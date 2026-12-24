@@ -101,7 +101,7 @@ body.tp-chips-off .tp-chips { display: none !important; }
 .tp-dlg .tp-close { min-width: 44px; min-height: 44px; }
 .tp-dlg .tp-list { list-style: none; margin: 0; padding: 4px; overflow-y: auto; max-height: calc(min(70vh, 640px) - 110px); }
 .tp-dlg .tp-opt { display: flex; gap: 10px; align-items: center; min-height: 44px; padding: 4px 10px; border-radius: 8px; cursor: pointer; }
-.tp-dlg .tp-opt[aria-selected="true"] { background: var(--accent); color: #fff; }
+.tp-dlg .tp-opt[aria-selected="true"] { background: var(--primary); color: var(--on-primary); }
 .tp-dlg .tp-opt b { font-family: var(--font-mono); min-width: 5.5em; }
 .tp-dlg .tp-opt .tp-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-dlg .tp-opt .tp-src { font-size: 11px; opacity: .7; }

@@ -61,18 +61,18 @@ const CSS = `
 .vc-mte{position:fixed;z-index:60;background:var(--bg2,#1b1f26);color:var(--fg,#e6e9ef);border:1px solid var(--accent,#2f7cf6);border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.55);padding:6px;display:flex;flex-direction:column;gap:6px;min-width:320px;max-width:min(720px,calc(100vw - 16px))}
 .vc-mte-bar{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
 .vc-mte-bar button{min-width:28px;height:28px;border:1px solid var(--line,#2e3542);background:var(--bg3,#232833);border-radius:5px;cursor:pointer;padding:0 6px}
-.vc-mte-bar button.on{background:var(--accent,#2f7cf6);color:#fff}
+.vc-mte-bar button.on{background:var(--primary);color:var(--on-primary)}
 .vc-mte-bar input,.vc-mte-bar select{width:auto;padding:0 6px;font-size:12px;height:28px;background:var(--bg,#14171c);color:inherit;border:1px solid var(--line,#2e3542);border-radius:5px}
 .vc-mte-bar .sep{width:1px;height:22px;background:var(--line,#2e3542);margin:0 3px}
 .vc-mte textarea{width:100%;min-height:90px;resize:vertical;background:var(--bg,#14171c);color:inherit;border:1px solid var(--line,#2e3542);border-radius:6px;padding:6px;font:inherit;line-height:1.35}
 .vc-mte-prev{max-height:160px;overflow:auto;background:#fff;color:#000;border-radius:6px;padding:6px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
-.vc-mte-prev .col{display:block;border-top:1px dashed #999;margin:4px 0;font-size:10px;color:#777}
+.vc-mte-prev .col{display:block;border-top:1px dashed #999;margin:4px 0;font-size:10px;color:#666}
 .vc-mte-prev .stk{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.7em;line-height:1}
 .vc-mte-prev .stk.frac>span:first-child{border-bottom:1px solid currentColor}
 .vc-mte-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font-size:12px}
 .vc-mte-foot label{display:flex;gap:4px;align-items:center}
 .vc-mte-foot input{width:64px;height:26px;background:var(--bg,#14171c);color:inherit;border:1px solid var(--line,#2e3542);border-radius:5px}
-.vc-dt{position:fixed;z-index:60;transform-origin:0 100%;background:rgba(20,23,28,.85);color:#ffb020;border:1px dashed #ffb020;border-radius:3px;padding:0 3px;font:inherit;outline:none;min-width:4em}
+.vc-dt{position:fixed;z-index:60;transform-origin:0 100%;background:var(--overlay);color:var(--accent2);border:1px dashed var(--accent2);border-radius:3px;padding:0 3px;font:inherit;outline:none;min-width:4em}
 `;
 let cssDone = false;
 export function ensureCss() {
@@ -165,7 +165,7 @@ export function openMTextEditor(opts = {}) {
     const bCol = btn('⫼', t('Sütun sonu ekle (\\N)'), (a) => { buf.insertColumnBreak(a); });
     const sym = h('select', { title: t('Simge ekle') }, h('option', { value: '' }, t('Simge')), ...['Ø', '°', '±', '≈', '≤', '≥', '²', '³', 'Ω', 'µ', '∆', '√'].map((s) => h('option', { value: s }, s)));
     sym.addEventListener('change', () => { const [a, b] = lastSel; const s = sym.value; sym.value = ''; if (!s) return; buf.setPlain(ta.value.slice(0, a) + s + ta.value.slice(b)); ta.value = buf.plain(); ta.focus(); ta.setSelectionRange(a + s.length, a + s.length); refresh(); });
-    const info = h('span', { class: 'muted', style: 'font-size:11px;opacity:.8' });
+    const info = h('span', { class: 'muted', style: 'font-size:11px' });
     const msg = (s) => { info.textContent = s; };
     const sep = () => h('span', { class: 'sep' });
     const bar = h('div', { class: 'vc-mte-bar' }, bB, bI, bU, bO, bK, sep(), fontIn, fontList, hIn, colSel, sep(), bStack, bUnstack, sep(), bL, bC, bR, sep(), bCol, sym);

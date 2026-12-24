@@ -597,10 +597,10 @@ const CSS = `
 .ac-badge.ac-sysvar { color: var(--accent2); } .ac-badge.ac-block, .ac-badge.ac-layer { color: var(--accent); }
 .ac-head { padding: 4px 9px 2px; font-size: 11.5px; color: var(--muted); }
 .cmd-recent { position: absolute; bottom: calc(100% + 6px); left: 0; max-width: min(760px, calc(100vw - 24px)); pointer-events: none; z-index: 30;
-  background: color-mix(in srgb, var(--bg2) 82%, transparent); border-radius: 6px; padding: 3px 8px; font: 12px var(--font-mono); transition: opacity .6s; }
+  background: var(--bg2); border-radius: 6px; padding: 3px 8px; font: 12px var(--font-mono); transition: opacity .6s; }
 .cmd-recent.faded { opacity: 0; }
 .cmd-recent .cr-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
-.cmd-recent .cr-err, .cmd-hist-win .chw-err { color: #e66; }
+.cmd-recent .cr-err, .cmd-hist-win .chw-err { color: var(--danger); }
 /* Model/pafta sekmelerini ve sol araç çubuğunu örtmesin */
 body:has(#layoutTabs:not(.hidden)) .cmd-recent { bottom: calc(100% + 50px); }
 @media (min-width: 901px) { body:not(.clean-screen) .cmd-recent { left: 92px; max-width: min(760px, calc(100vw - 480px)); } }

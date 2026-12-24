@@ -1,0 +1,70 @@
+/* COLORTHEME. Çizim renkleri ve önizlemelerden bağımsız arayüz renkleri.
+   --accent metin/simge, --primary beyaz yazılı düğme zeminidir. */
+:root {
+  color-scheme: dark;
+  --bg: #14171c;
+  --bg2: #1b1f26;
+  --bg3: #232833;
+  --line: #2e3542;
+  --control: #768398;
+  --fg: #e6e9ef;
+  --muted: #8b94a5;
+  --accent: #78adff;
+  --accent2: #ffb020;
+  --danger: #ff5d5d;
+  --ok: #3cc85a;
+  --primary: #2267cb;
+  --primary-hover: #1958b5;
+  --on-primary: #ffffff;
+  --active: #1f3d6e;
+  --active-line: #719fe8;
+  --sel: #1c2a42;
+  --overlay: #14171c;
+  --symbol: #ffd27a;
+  --symbol-bg: #2a2414;
+  --markup: #ff6b6b;
+  --preview: #9fd0ff;
+  --toast-error: #ffd0d0;
+}
+
+/* Kökün renk şeması tarayıcının kaydırma çubuklarını da belirler. */
+:root:has(> body.light) { color-scheme: light; }
+body.light {
+  color-scheme: light;
+  --bg: #ffffff;
+  --bg2: #f3f5f8;
+  --bg3: #e1e8f1;
+  --line: #b9c4d2;
+  --control: #667587;
+  --fg: #192537;
+  --muted: #455568;
+  --accent: #0753a9;
+  --accent2: #804500;
+  --danger: #a9212d;
+  --ok: #116531;
+  --primary: #155db8;
+  --primary-hover: #104e9b;
+  --active: #16589d;
+  --active-line: #074581;
+  --sel: #d5e6fb;
+  --overlay: #ffffff;
+  --symbol: #744500;
+  --symbol-bg: #fff0cb;
+  --markup: #ae2032;
+  --preview: #0753a9;
+  --toast-error: #a9212d;
+}
+
+/* Eklentilerde de kullanılan adlar. */
+body {
+  --err: var(--danger);
+  --warn: var(--accent2);
+  --accent-bg: var(--sel);
+  accent-color: var(--primary);
+}
+body ::placeholder { color: var(--muted); opacity: 1; }
+body :is(input:not([type]), input[type=text], input[type=number], input[type=search], select, textarea):not(:disabled) { border-color: var(--control); }
+body :is(input:focus, select:focus, textarea:focus),
+body :is(button, a, summary, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+body .vc-cm button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.btn.primary:hover { background: var(--primary-hover); }

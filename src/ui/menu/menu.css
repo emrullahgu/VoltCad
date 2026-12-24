@@ -15,7 +15,7 @@ body.vc-menubar .tb-param, body.vc-menubar .tb-tools { display: none; }
 .vc-rt { flex: none; padding: 4px 11px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .vc-rt:hover { color: var(--fg); background: var(--bg3); }
 .vc-rt.on { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
-.vc-rt.ctx { color: var(--accent2, var(--accent)); background: color-mix(in srgb, var(--accent) 14%, transparent); margin-inline-start: 4px; }
+.vc-rt.ctx { color: var(--accent2, var(--accent)); background: var(--sel); margin-inline-start: 4px; }
 .vc-rmin { flex: none; margin-inline-start: auto; padding: 0 10px; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .vc-rbody { display: flex; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; background: var(--bg2); padding: 3px 4px 0; border-top: 1px solid var(--line); }
 .vc-rbody[hidden], .vc-rib[hidden] { display: none; }
