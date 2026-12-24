@@ -17,7 +17,7 @@ import { takePrebuilt, takePrebuiltExtents, releasePrebuilt } from './perfworker
 import { nativizeMLeader, transformMLeader } from './mleader.js'; // d3b/annot
 import { annoHidden } from './annoscale.js'; // anno/annoscale
 import { t } from './i18n.js';
-import { scaleDv } from './dim/vars.js';
+import { scaleDv, swapEnds } from './dim/vars.js';
 
 let nextId = 1;
 /** Yeni oturum kimliği (öğe id). Belgeye dışarıdan nesne ekleyen modüller için (ör. src/collab/binding.js uzak ekleme). */
@@ -620,7 +620,7 @@ export function transformEntity(e, m) {
     case 'DIMENSION':
       if (e.rotationAngle != null) e.rotationAngle = phi(e.rotationAngle);
       // yay uzunluğu: firstPoint → arcPoint CCW ölçülür; aynada dönüş yönü tersine döner, uçlar yer değiştirmezse tümler yay ölçülür
-      if (mir && e._kind === 'arclen' && e.firstPoint && e.arcPoint) { const f = e.firstPoint; e.firstPoint = e.arcPoint; e.arcPoint = f; }
+      if (mir && e._kind === 'arclen' && e.firstPoint && e.arcPoint) { const f = e.firstPoint; e.firstPoint = e.arcPoint; e.arcPoint = f; if (e._dv) e._dv = swapEnds(e._dv); }
       e._dimTxt = (e._dimTxt || 2.5) * sc; if (e._dimAsz) e._dimAsz *= sc;
       if (sc !== 1) { for (const k of ['_dimExo', '_dimExe', '_dimGap']) if (e[k]) e[k] *= sc; if (e._dv) e._dv = scaleDv(e._dv, sc); }
       if (e._txtRot != null) e._txtRot = phi(e._txtRot);

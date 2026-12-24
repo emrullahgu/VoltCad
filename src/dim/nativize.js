@@ -1,7 +1,7 @@
 // Dosyadan gelen (blok grafikli) ölçü → VoltCAD ölçüsü: DIMSTYLE uygulama, DIMOVERRIDE, DIMEDIT, tutamaç ve yazı düzenleme
 // DWG / DXF'ten açılan ölçülerde de çalışsın. Değerler stil kaydından + DSTYLE geçersiz kılmalarından alınır.
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { dsState, findName, normalizeStyle, propsFromStyle, DXF_CODES, DS_VARS } from '../dimstyle.js';
+import { dsState, findName, normalizeStyle, propsFromStyle, DXF_CODES, DS_VARS, RESERVED_RE } from '../dimstyle.js';
 import { dstyleOverrides } from '../dxf/nativerec.js';
 import { varsFromPairs } from './dxfref.js';
 import { transformEntity } from '../document.js';
@@ -57,21 +57,29 @@ function twoLine(a, b, c, d, loc) {
   return { centerPoint: X, firstPoint: p, arcPoint: q };
 }
 
+/** Temel değişkenler (DXF_CODES) çiftlerden; out'ta bulunanlar korunur */
+function basicVars(m, out) {
+  for (const [k, c] of Object.entries(DXF_CODES)) {
+    if (!m.has(c) || out[k] !== undefined) continue;
+    const v = m.get(c);
+    if (k === 'DIMDSEP') { if (Number(v) > 0) out[k] = String.fromCharCode(Number(v)); } else out[k] = DS_VARS[k]?.kind === 'str' ? String(v) : Number(v);
+  }
+  return out;
+}
 /** Ölçünün etkin stil değişkenleri: tablo kaydı + kendi DSTYLE geçersiz kılmaları → {style, ovr} */
 export function dimVarsOf(doc, e) {
-  const s = dsState(doc), name = findName(s.tbl, e.styleName) || findName(s.tbl, 'Standard');
-  const base = (name && s.tbl[name]) || normalizeStyle({}), ovr = {};
+  const s = dsState(doc), name = findName(s.tbl, e.styleName) || findName(s.tbl, 'Standard'), ovr = {};
+  // VoltCAD'in stilsiz / adı tabloda olmayan ölçüsü: yazı boyu, renk, ok vb. dosyadaki VOLTCAD_n kaydındadır (Standard'ın değil)
+  const own = [e._dsrec, e.styleName].find((n) => RESERVED_RE.test(n || '')), rec = own && doc._nat?.ds?.[String(own).toUpperCase()];
+  const base = rec ? normalizeStyle(basicVars(new Map(rec.map(([c, v]) => [Number(c), v])), varsFromPairs(rec, doc._nat.syms || {})), name || 'Standard') : (name && s.tbl[name]) || normalizeStyle({});
   const m = dstyleOverrides(e._pass?.xd);
   if (m?.size) {
     const pairs = [...m].map(([c, v]) => [Number(c), String(v)]);
     Object.assign(ovr, varsFromPairs(pairs, doc._nat?.syms || {}, { dstyle: true }));
-    for (const [k, c] of Object.entries(DXF_CODES)) {
-      if (!m.has(c) || ovr[k] !== undefined) continue;
-      const v = m.get(c);
-      if (k === 'DIMDSEP') { if (Number(v) > 0) ovr[k] = String.fromCharCode(Number(v)); } else ovr[k] = DS_VARS[k]?.kind === 'str' ? String(v) : Number(v);
-    }
+    basicVars(m, ovr);
   }
-  return { name: base.name || name || 'Standard', style: base, ovr };
+  const kept = rec && e.styleName && !RESERVED_RE.test(e.styleName) ? e.styleName : ''; // tabloda olmayan (başka çizimden yapıştırılmış) ad korunur
+  return { name: kept || base.name || name || 'Standard', style: base, ovr };
 }
 
 /** Bu ölçü VoltCAD ölçüsüne çevrilebilir mi */
@@ -117,9 +125,9 @@ export function nativizeDim(doc, e0) {
     const c = kind === 4 ? def : { x: (def.x + p15.x) / 2, y: (def.y + p15.y) / 2, z: 0 }, r = Math.hypot(p15.x - c.x, p15.y - c.y);
     if (!(r > 0)) return null;
     const u = { x: (p15.x - c.x) / r, y: (p15.y - c.y) / r }, out = txt ? Math.max(0, (txt.x - c.x) * u.x + (txt.y - c.y) * u.y - r) : 0;
-    const L = out > 0 ? r + Math.max(+src.leaderLength || 0, r * 1e-3) : r * 0.7;
+    const ll = +src.leaderLength || 0, L = out > 0 ? r + Math.max(ll, r * 1e-3) : ll > 0 && ll < r ? r - ll : r * 0.7;
     Object.assign(e, { _kind: kind === 4 ? 'rad' : 'dia', centerPoint: c, radius: r, arcPoint: { x: c.x + u.x * L, y: c.y + u.y * L, z: 0 } });
-    if (txt) e._txtPt = txt;
+    if (txt && (moved || !src._dsrec)) e._txtPt = txt; // kendi ölçümüzde yazı ancak taşındıysa sabittir (128)
   } else {
     if (!p13 || !p14) return null;
     Object.assign(e, { _kind: 'ord', _axis: type & 64 ? 'X' : 'Y', basePoint: def, firstPoint: p13, textPoint: p14 });
@@ -132,6 +140,7 @@ export function nativizeDim(doc, e0) {
   Object.assign(e, propsFromStyle(normalizeStyle({ ...style, ...ovr, DIMTXT: ovr.DIMTXT || style.DIMTXT || 2.5 }, name), { h0: 2.5, units: doc.units }));
   e.styleName = name;
   if (Object.keys(ovr).length) e._dovr = ovr;
+  else if (src._dsrec && src._dovr) e._dovr = structuredClone(src._dovr);
   const tr = raw?.v[53] !== undefined ? +raw.v[53] / R2D : +src.textRotation || 0;
   if (tr) e._txtRot = tr;
   if (src._dassoc) e._dassoc = src._dassoc;

@@ -542,6 +542,8 @@ export function setDimXdata(e, v) {
   try { o = JSON.parse(String(v)); } catch { return false; }
   const n = cleanName(o?.s);
   if (!n) return false;
+  // ölçünün dosyadaki kayıt adı (VoltCAD ölçüsünün işareti). VOLTCAD_n: adı tabloda bulunmayan ölçünün gerçek değerleri oradadır (src/dim/nativize.js dimVarsOf)
+  if (e.styleName && !e._native) e._dsrec = e.styleName;
   e.styleName = n;
   const ov = normalizeOverrides(o.o);
   if (Object.keys(ov).length) e._dovr = ov; else delete e._dovr;

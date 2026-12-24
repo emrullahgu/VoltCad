@@ -11,6 +11,13 @@ registerXdataField({
   set: (e, v, doc, data) => restoreColumns(e, v, data),
 });
 
+// Çerçevesiz maske (TEXTMASK): çerçeve ayarı dosyada çizimin tümüne aittir; çerçeveli maske de varsa nesnenin kendi ayarı buradan gelir
+registerXdataField({
+  key: '_wframe', label: t('Çerçeve'),
+  get: (e) => (e.type === 'WIPEOUT' && e._frame === false ? '0' : undefined),
+  set: (e, v) => { if (e.type === 'WIPEOUT' && String(v) === '0') e._frame = false; },
+});
+
 // Renkli zeminin rengi DXF okuyucusunda (libredwg-web) kaybolur; kendi kaydımız XDATA'dan geri gelir
 registerXdataField({
   key: '_mtbg', label: t('Yazı zemini rengi'), geometry: true,

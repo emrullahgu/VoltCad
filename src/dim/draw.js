@@ -276,10 +276,10 @@ function drawArc(pen) {
   const a1 = Math.atan2(q.y - c.y, q.x - c.x), a2 = Math.atan2(p.y - c.y, p.x - c.x);
   const R = Math.max(hyp(loc, c), 1e-9) || pen.h * 4;
   let sw = a2 - a1; while (sw <= (len ? 0 : -1e-15)) sw += TAU;
-  let s0 = a1, sweep = sw, pts = [q, p];
+  let s0 = a1, sweep = sw, pts = [q, p], i0 = 0, i1 = 1; // i0 / i1: yayın başı ve sonu ölçünün kaçıncı ucu (DIMSE1, DIMSD1, DIMBLK1: firstPoint)
   if (!len) { // konum hangi açı aralığındaysa onu ölç (iç / dış açı)
     let rel = Math.atan2(loc.y - c.y, loc.x - c.x) - a1; while (rel < 0) rel += TAU;
-    if (rel > sw) { s0 = a2; sweep = TAU - sw; pts = [p, q]; }
+    if (rel > sw) { s0 = a2; sweep = TAU - sw; pts = [p, q]; i0 = 1; i1 = 0; }
   }
   const r0 = hyp(q, c), sym = len ? dv(e, 'DIMARCSYM') : 2;
   const str = dimString(e, len ? r0 * sw : sweep, { angular: !len, symbol: len && sym === 0 ? '⌒' : '' });
@@ -311,11 +311,11 @@ function drawArc(pen) {
   // uzatma çizgileri
   pts.forEach((pp, i) => {
     const L = len ? r0 : hyp(pp, c), t = i ? s0 + sweep : s0, b = P(t, L);
-    if (len ? Math.abs(R - L) > 1e-9 : L < R) pen.ext(i, b, P(t));
+    if (len ? Math.abs(R - L) > 1e-9 : L < R) pen.ext(i ? i1 : i0, b, P(t));
   });
-  const sd = [dv(e, 'DIMSD1'), dv(e, 'DIMSD2')];
+  const sd = i0 ? [dv(e, 'DIMSD2'), dv(e, 'DIMSD1')] : [dv(e, 'DIMSD1'), dv(e, 'DIMSD2')];
   if (fit.arrIn || dv(e, 'DIMTOFL')) {
-    let t0 = s0 + (fit.arrIn ? pen.cut(0) / R : 0), t1 = s0 + sweep - (fit.arrIn ? pen.cut(1) / R : 0);
+    let t0 = s0 + (fit.arrIn ? pen.cut(i0) / R : 0), t1 = s0 + sweep - (fit.arrIn ? pen.cut(i1) / R : 0);
     if (sd[0]) t0 = tb && fit.textIn ? tm : s0 + sweep / 2;
     if (sd[1]) t1 = tb && fit.textIn ? tm : s0 + sweep / 2;
     const half = (rot === 0 && tb ? (Math.abs(Math.sin(tm)) * w + Math.abs(Math.cos(tm)) * tb.h) / 2 : w / 2) + g;
@@ -328,10 +328,10 @@ function drawArc(pen) {
   }
   const bend = Math.min(a / (2 * R), 0.5); // okun iki ucu da yayın üstünde kalsın
   const T0 = s0 - Math.PI / 2, T1 = s0 + sweep + Math.PI / 2;
-  if (fit.arrIn) { if (!sd[0]) pen.head(0, P(s0), T0 + bend, T0); if (!sd[1]) pen.head(1, P(s0 + sweep), T1 - bend, T1); }
+  if (fit.arrIn) { if (!sd[0]) pen.head(i0, P(s0), T0 + bend, T0); if (!sd[1]) pen.head(i1, P(s0 + sweep), T1 - bend, T1); }
   else if (!noOut(e)) {
-    if (!sd[0]) { pen.head(0, P(s0), T0 + Math.PI - bend, T0); pen.arc('D', c, R, Math.min(s0 - (2 * a) / R, outT && outT[1] === s0 ? outT[0] : s0), s0 - pen.cut(0) / R); }
-    if (!sd[1]) { pen.head(1, P(s0 + sweep), T1 + Math.PI + bend, T1); pen.arc('D', c, R, s0 + sweep + pen.cut(1) / R, Math.max(s0 + sweep + (2 * a) / R, outT && outT[1] !== s0 ? outT[1] : 0)); }
+    if (!sd[0]) { pen.head(i0, P(s0), T0 + Math.PI - bend, T0); pen.arc('D', c, R, Math.min(s0 - (2 * a) / R, outT && outT[1] === s0 ? outT[0] : s0), s0 - pen.cut(i0) / R); }
+    if (!sd[1]) { pen.head(i1, P(s0 + sweep), T1 + Math.PI + bend, T1); pen.arc('D', c, R, s0 + sweep + pen.cut(i1) / R, Math.max(s0 + sweep + (2 * a) / R, outT && outT[1] !== s0 ? outT[1] : 0)); }
   }
   if (outT && (fit.arrIn || noOut(e)) && !sd[outT[1] === s0 ? 0 : 1]) pen.arc('D', c, R, outT[0], outT[1]);
   if (!tb) return;
@@ -484,7 +484,7 @@ export function dimParts(e, o) {
 
 /** Yazının ortası ve kutusu (DIMTEDIT, tutamaç, kılıf hesapları) ya da null */
 export function dimTextBox(e, o) {
-  const tx = dimParts(e, o).filter((p) => p.k === 'text');
+  const tx = dimParts(e._insp ? { ...e, _insp: undefined } : e, o).filter((p) => p.k === 'text'); // denetim etiketi / oranı yazının ortasını kaydırmaz
   if (!tx.length) return null;
   if (tx.length === 1 && tx[0].va === 'middle') return { x: tx[0].x, y: tx[0].y, rot: tx[0].rot, w: o.measure(tx[0].str, tx[0].h) * (tx[0].wf || 1), h: tx[0].h };
   const c = Math.cos(tx[0].rot), s = Math.sin(tx[0].rot);

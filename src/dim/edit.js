@@ -34,7 +34,7 @@ export function moveDimText(e, p) {
     }
     e.textPoint = q; e._textMoved = true;
   } else if (e._kind === 'rad' || e._kind === 'dia') {
-    if (tm === 0 && hyp(q, e.centerPoint) > 1e-9) e.arcPoint = q;
+    if (tm === 0 && hyp(q, e.centerPoint) > 1e-9) e.arcPoint = { ...q }; // ayrı nesne: ortak nokta dönüşümde iki kez taşınırdı
     e._txtPt = q;
   } else if (e._kind === 'ang' || e._kind === 'arclen') {
     if (tm === 0) {

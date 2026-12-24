@@ -115,7 +115,15 @@ export function styleFromDv(e) {
 export function scaleDv(v, f) {
   if (!v || f === 1) return v;
   const o = { ...v };
+  if (o.DIMFXLON && o.DIMFXL === undefined) o.DIMFXL = EXT_VARS.DIMFXL.def; // varsayılan boy ölçüde yazılı değildir
   for (const k of LEN_VARS) if (o[k] !== undefined) o[k] *= f;
+  return o;
+}
+/** Ölçünün iki ucu yer değiştirince (yay uzunluğunu aynalama) uca bağlı değişkenler de değişir; yeni nesne */
+export function swapEnds(v) {
+  if (!v) return v;
+  const o = { ...v };
+  for (const [a, b] of [['DIMSD1', 'DIMSD2'], ['DIMSE1', 'DIMSE2'], ['DIMBLK1', 'DIMBLK2']]) for (const [to, from] of [[a, b], [b, a]]) if (v[from] === undefined) delete o[to]; else o[to] = v[from];
   return o;
 }
 /** Eğik çizgi (tick) boyu; DIMTSZ taşımayan eski ölçüde ok boyunun yarısı (çizim aynı kalır) */
