@@ -43,6 +43,9 @@ export const STOPWORDS = new Set([
   'the', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'is', 'are', 'how', 'what', 'with', 'an', 'by', 'do', 'does',
 ]);
 
+/** Kullanım belgesi önde: düzeltme notları ve README'nin geniş tabloları konuyu anlatan bölümün önüne geçmesin */
+const fileWeight = (f) => (/-fix\.md$/.test(f) ? 0.5 : f === 'README.md' ? 0.75 : 1);
+
 /** Türkçe küçük harf + ASCII katlama */
 export function foldText(s) {
   return String(s ?? '').toLocaleLowerCase('tr').replace(/[çğıöşüâîû]/g, (c) => FOLD[c]).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -168,7 +171,7 @@ export function createHelpSearcher(idx) {
       if (!hits[d]) continue;
       // kapsama: sorgu sözcüklerinin hepsini içeren bölüm öne geçer (çok sözcüklü sorguda tek sözcüğe boğulmayı önler)
       const cover = hits[d] / qterms.length;
-      cand.push({ d, s: score[d] * (0.5 + 0.5 * cover * cover) });
+      cand.push({ d, s: score[d] * (0.5 + 0.5 * cover * cover) * fileWeight(files[docs[d].f].file) });
     }
     // belirlenimci sıra: puan, eşitlikte belge sırası
     cand.sort((a, b) => (b.s - a.s) || (a.d - b.d));

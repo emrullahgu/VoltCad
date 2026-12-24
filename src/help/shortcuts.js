@@ -32,6 +32,15 @@ export function aliasRows(known) {
   return Object.entries(effectiveAliases()).filter(([, c]) => known(c)).map(([alias, cmd]) => ({ alias, cmd, text: L.has(cmd) ? t(L.get(cmd)).replace(/…$/, '') : '' }));
 }
 
+/** Etkin aracın komut adları ve menüdeki adı: {names, text} | null. tables: komut → iç ad tabloları */
+export function commandInfo(tool, tables) {
+  if (!tool) return null;
+  const all = tables.flatMap((T) => Object.entries(T || {}).filter(([, v]) => (typeof v === 'string' ? v : v?.name) === tool).map(([k]) => k));
+  if (!all.length) return null;
+  const L = commandLabels(), main = all.find((c) => L.has(c)) || all.find((c) => c.length > 2) || all[0];
+  return { names: [main, ...all.filter((c) => c !== main)], text: L.has(main) ? t(L.get(main)).replace(/…$/, '') : '' };
+}
+
 const fold = (s) => String(s ?? '').toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 /** Süzgeç: aksansız ve büyük/küçük harf duyarsız; bütün sözcükler geçmeli */
 export function filterRows(rows, q) {

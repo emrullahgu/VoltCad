@@ -4,7 +4,9 @@ import { registerCommand, registerAction, registerInit, registry, getHost } from
 import { COMMANDS } from '../editor.js';
 import { shortcutApi } from './palettes.js';
 import { cuiState } from './cui.js';
-import { shortcutRows, aliasRows, filterRows } from '../help/shortcuts.js';
+import { shortcutRows, aliasRows, filterRows, commandInfo } from '../help/shortcuts.js';
+import { howtos } from '../help/howto.js';
+import { openHelpSearch } from './agent-help.js';
 import { acadNotes, acadPage } from '../help/acad.js';
 import { t } from '../i18n.js';
 
@@ -25,6 +27,7 @@ const basics = () => [
 
 export function openHelp(tab = 'start') {
   const H = getHost();
+  const active = commandInfo(H?.editor?.tool?.name, [COMMANDS, registry.commands]); // pencere komutu iptal etmez
   if (!H || document.getElementById('dlg')?.open) return null;
   const { h } = H;
   return H.openDlg((f, _resolve, close) => {
@@ -34,6 +37,9 @@ export function openHelp(tab = 'start') {
     const table = (rows) => h('table', {}, ...rows.map((r) => h('tr', {}, ...r.map((c) => h('td', {}, c)))));
     const pages = {
       start: () => [
+        ...(active ? [h('div', { class: 'vc-help-active' }, h('b', {}, t('Etkin komut: {name}', { name: active.names.slice(0, 4).join(', ') })), active.text ? ` — ${active.text}` : '',
+          h('p', { class: 'muted' }, H.editor.tool?.prompt ? String(H.editor.tool.prompt) : ''),
+          h('button', { class: 'btn small', type: 'button', onclick: () => { close(); openHelpSearch(active.names[0]); } }, t('Bu komutu yardımda ara')))] : []),
         table(basics()),
         h('div', { class: 'vc-help-links' },
           h('button', { class: 'btn', type: 'button', onclick: run('helpsearch') }, t('Yardımda ara…')),
@@ -41,6 +47,8 @@ export function openHelp(tab = 'start') {
           h('button', { class: 'btn', type: 'button', onclick: run('tour') }, t('Hızlı tur')),
           h('button', { class: 'btn', type: 'button', onclick: run('about') }, t('Hakkında'))),
       ],
+      howto: () => howtos().flatMap((x) => [h('h3', {}, x.title), h('ol', {}, ...x.steps.map((s) => h('li', {}, s))),
+        h('div', { class: 'vc-help-links' }, ...x.cmds.filter(known).map((c) => h('button', { class: 'btn small', type: 'button', onclick: run(c) }, c)))]),
       keys: () => {
         const list = h('div', {});
         const q = h('input', { type: 'search', placeholder: t('Kısayol ya da komut ara…'), 'aria-label': t('Kısayol ara'), oninput: () => fill() });
@@ -61,7 +69,7 @@ export function openHelp(tab = 'start') {
         ...(missing.length ? [h('p', { class: 'muted' }, t('Karşılığı olmayan AutoCAD komutları: {list}', { list: missing.join(', ') }))] : []),
       ]; },
     };
-    const tabs = [['start', t('Başlangıç')], ['keys', t('Kısayollar')], ['acad', t('AutoCAD\'den gelenler')]];
+    const tabs = [['start', t('Başlangıç')], ['howto', t('Nasıl yapılır?')], ['keys', t('Kısayollar')], ['acad', t('AutoCAD\'den gelenler')]];
     const btns = tabs.map(([k, label]) => h('button', { type: 'button', role: 'tab', class: 'vc-help-tab', onclick: () => show(k) }, label));
     const show = (k) => {
       tabs.forEach(([x], i) => { btns[i].classList.toggle('active', x === k); btns[i].setAttribute('aria-selected', String(x === k)); });
@@ -82,6 +90,7 @@ export function onHelpKey(e) {
 registerInit((H) => {
   H.app.openHelp = openHelp;
   globalThis.window?.addEventListener?.('keydown', onHelpKey);
+  if (typeof document === 'undefined') return;
   const s = document.createElement('style');
   s.textContent = `
 .vc-help { width: min(760px, calc(100vw - 40px)); }
@@ -95,6 +104,9 @@ registerInit((H) => {
 .vc-help-body td:first-child { white-space: nowrap; }
 .vc-help-body input[type=search] { width: 100%; }
 .vc-help-body li { margin: 4px 0; }
+.vc-help-body ol { margin: 4px 0; padding-inline-start: 22px; }
+.vc-help-active { border: 1px solid var(--accent); border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; }
+.vc-help-active p { margin: 4px 0 8px; }
 .vc-help-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }`;
   document.head?.append(s);
 });

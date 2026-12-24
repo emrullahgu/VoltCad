@@ -30,6 +30,7 @@ import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { encodeVcad, decodeVcad, isZip } from './vcadfile.js';
 import { fileHead, openAdvice } from './help/openerror.js';
+import { noLoadSymbol, nothingToPlot, view3dAdvice } from './help/advice.js';
 import { layoutUnitsOf } from './plot/pagesetup.js';
 import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
 import { registry as EXT, setHost, getHost, savePathNeedsRewrite, runSaveHandlers, getSysvar, setSysvar, holdTabs } from './ext-api.js';
@@ -748,7 +749,7 @@ async function exportPng(currentView) {
   else download(baseName() + '.png', blob);
 }
 function printDrawing() {
-  if (!doc.items.size) { toast(t('Yazdırılacak çizim yok'), true); return; }
+  if (!doc.items.size) { toast(nothingToPlot(), true); return; }
   const c = renderImage(renderer, { maxPx: 5000, darkBg: false });
   if (desktop?.printImage) { desktop.printImage(c.toDataURL('image/png'), baseName()); return; }
   if (!printCanvas(c, baseName())) toast(t('Açılır pencere engellendi — tarayıcı izin vermeli'), true);
@@ -1296,13 +1297,13 @@ app.toggle3D = async (force) => {
     v3.resize();
     const st = v3.build(doc);
     toast(t('3B: {faces} yüz, {segs} çizgi parçası{solidsNote}. Döndür: sol tık, kaydır: sağ tık, yakınlaştır: teker', { faces: st.faces, segs: st.segs, solidsNote: st.solids ? t(' — {solids} 3DSOLID/REGION gösterilemedi (ACIS verisi okunamıyor)', { solids: st.solids }) : '' }));
-  } catch (err) { console.error(err); toast(t('3B görünüm açılamadı: {msg}', { msg: err.message }), true); } finally { busy(false); }
+  } catch (err) { console.error(err); toast(t('3B görünüm açılamadı: {msg}', { msg: err.message }) + view3dAdvice(err), true); } finally { busy(false); }
 };
 
 // ---------- Ölçekli PDF / yazdırma ----------
 const plotState = { paper: 'A3', landscape: true, scale: 'fit', mono: true, lineMm: 0.18, useLw: true, area: 'extents', window: null, project: '', drawing: '', author: '' };
 function plotDialog() {
-  if (!doc.items.size) { toast(t('Yazdırılacak çizim yok'), true); return; }
+  if (!doc.items.size) { toast(nothingToPlot(), true); return; }
   const st = plotState;
   if (!st.drawing) st.drawing = baseName();
   openDlg((f, resolve, close) => {
@@ -1390,7 +1391,7 @@ app.circuitAssign = async () => {
     if (!got) return; // Esc ile iptal
     ids = got.filter((id) => isLoadSymbol(doc.items.get(id)?.e));
   }
-  if (!ids.length) { toast(t('Seçimde yük sembolü (priz, armatür) yok'), true); return; }
+  if (!ids.length) { toast(noLoadSymbol(), true); return; }
   const ents = ids.map((id) => doc.items.get(id).e);
   const types = new Map();
   for (const e of ents) { const t = typeKey(e); const r = types.get(t.key) || { ...t, n: 0 }; r.n++; types.set(t.key, r); }

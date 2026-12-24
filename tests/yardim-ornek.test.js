@@ -11,8 +11,9 @@ import { auditInstallation } from '../src/autocircuit.js';
 import { computeProject, panelEntities, rowIssues } from '../src/panel.js';
 import { pageSpec, sheetsForDoc } from '../src/plot/publish.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
-import { shortcutRows, aliasRows, filterRows } from '../src/help/shortcuts.js';
+import { shortcutRows, aliasRows, filterRows, commandInfo } from '../src/help/shortcuts.js';
 import { acadCommands, acadPage } from '../src/help/acad.js';
+import { howtos, findHowtos, howtoDoc } from '../src/help/howto.js';
 import { fileHead, openAdvice } from '../src/help/openerror.js';
 import { scanCommands, buildHelpIndex } from '../tools/build-help-index.mjs';
 import { createHelpSearcher } from '../src/agent/tools/help.js';
@@ -142,4 +143,35 @@ test('tek hat: az çıkışlı panoda bara yazısı besleme hattının üstüne 
   const label = entities.find((e) => e.type === 'TEXT' && e.text.startsWith('L1-L2-L3')), y = label.startPoint.y;
   const feed = entities.find((e) => e.type === 'LINE' && e.startPoint.x === e.endPoint.x && Math.max(e.startPoint.y, e.endPoint.y) > y && Math.min(e.startPoint.y, e.endPoint.y) < y);
   assert.ok(label.startPoint.x > feed.startPoint.x);
+});
+test('nasıl yapılır: komutlar kayıtlı, belge güncel, aksansız ve ekli sözcükle bulunur', () => {
+  const menuCmds = fs.readFileSync(path.join(ROOT, 'src/ext/menus.js'), 'utf8'); // def([...]) kayıtlarını scanCommands okumaz
+  for (const x of howtos()) {
+    assert.ok(x.steps.length >= 2 && x.cmds.length);
+    for (const c of [...x.cmds, ...x.steps.join(' ').match(/\b[A-Z]{5,}\b/g) || []]) assert.ok(cmds.has(c) || menuCmds.includes(`'${c}'`), c);
+  }
+  assert.equal(fs.readFileSync(path.join(ROOT, 'docs/features/nasil-yapilir.md'), 'utf8').replace(/\r\n/g, '\n'), howtoDoc(), 'node tools/build-help-index.mjs');
+  assert.deepEqual(findHowtos('sembolleri devreye baglama').map((x) => x.cmds[0]), ['DEVRE']);
+  assert.equal(findHowtos('zzqqxx').length, 0); assert.equal(findHowtos('').length, 0);
+});
+test('F1: sürmekte olan komutun adları ve menü adı', () => {
+  const a = commandInfo('trim', [COMMANDS]);
+  assert.equal(a.names[0], 'TRIM'); assert.ok(a.names.includes('TR')); assert.equal(a.text, 'Kırp');
+  assert.equal(commandInfo(null, [COMMANDS]), null); assert.equal(commandInfo('gc:x', [COMMANDS]), null);
+});
+test('yardım penceresi: dört sekme çizilir; komut sürerken adı ve arama düğmesi görünür, komut iptal olmaz', async () => {
+  installDom();
+  const { setHost } = await import('../src/ext-api.js');
+  const { openHelp } = await import('../src/ext/help.js');
+  const h = (tag, a = {}, ...kids) => { const e = new El(tag); for (const [k, v] of Object.entries(a)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); e.append(...kids.filter((x) => x != null)); return e; };
+  let f, ran = null;
+  const editor = { tool: { name: 'trim', prompt: 'Kesme kenarı' }, run: (c) => { ran = c; } };
+  setHost({ h, app: {}, editor, openDlg: (build) => { f = new El('form'); build(f, () => {}, () => {}); return f; } });
+  openHelp();
+  assert.match(f.textContent, /TRIM/); assert.match(f.textContent, /Kesme kenarı/);
+  assert.equal(ran, null); assert.equal(editor.tool.name, 'trim');
+  const tabs = f.querySelectorAll('button').filter((b) => b.getAttribute('role') === 'tab');
+  assert.equal(tabs.length, 4);
+  for (const [i, re] of [[1, /Sembolleri devreye bağla/], [2, /Ctrl\+S/], [3, /DWGSAVEBACK/]]) { tabs[i].click(); assert.match(f.textContent, re); }
+  editor.tool = null; openHelp(); assert.doesNotMatch(f.textContent, /Etkin komut/);
 });

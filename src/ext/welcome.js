@@ -103,6 +103,7 @@ export function shouldOffer({ seen, recent, automated, review, startVisible, wid
 }
 
 registerInit((H) => {
+  if (typeof document === 'undefined') return;
   const { h } = H, card = document.querySelector('#empty .empty-card');
   const s = document.createElement('style');
   s.textContent = `

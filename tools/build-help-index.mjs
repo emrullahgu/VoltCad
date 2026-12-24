@@ -20,10 +20,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { tokenize, encodePostings, HELP_INDEX_FORMAT, HELP_INDEX_VERSION, TITLE_WEIGHT, HEADING_WEIGHT } from '../src/agent/tools/help.js';
+import { howtoDoc } from '../src/help/howto.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ROOT = path.resolve(HERE, '..');
 export const OUT_REL = 'src/agent/help-index.json';
+export const GUIDE_REL = 'docs/features/nasil-yapilir.md';
 export const EXCERPT_CHARS = 240;
 export const MAX_COMMANDS = 8;
 /** Dizine alınmayan belgeler (gerekçe: dosya başı yorumu) */
@@ -281,6 +283,9 @@ function main(argv) {
   const rootArg = argv.find((a) => a.startsWith('--root='));
   const root = rootArg ? path.resolve(rootArg.slice(7)) : DEFAULT_ROOT;
   const out = path.join(root, OUT_REL);
+  const guide = path.join(root, GUIDE_REL), own = root === DEFAULT_ROOT; // --root: başka ağaç, kılavuz üretilmez
+  if (own && argv.includes('--check') && fs.readFileSync(guide, 'utf8').replace(/\r\n/g, '\n') !== howtoDoc()) { console.error(`${GUIDE_REL} güncel değil: node tools/build-help-index.mjs`); process.exit(1); }
+  if (own && !argv.includes('--check')) fs.writeFileSync(guide, howtoDoc());
   const text = serializeHelpIndex(buildHelpIndex({ root }));
   if (argv.includes('--check')) {
     const cur = fs.existsSync(out) ? fs.readFileSync(out, 'utf8').replace(/\r\n/g, '\n') : '';
