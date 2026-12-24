@@ -1,0 +1,199 @@
+// r6-pafta: pafta listesi, pencere komutları, MSPACE / VPMAX, CHSPACE (gerçek Editor, DOM'suz)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { LN } from './fixtures/u2-10a.mjs';
+import { registry, setHost } from '../src/ext-api.js';
+import { Editor, resolveCommand } from '../src/editor.js';
+import { CadDocument } from '../src/document.js';
+import { keywordConflicts } from '../src/prompt.js';
+import { KEYS, ARR, SETUP, ALIGN, applyScale, changeSpace } from '../src/ext/paper.js';
+import { ops, LAYOUT_KEYS } from '../src/ext/layouts.js';
+import { gripOptions, entityGrips, stretchByGrips } from '../src/grips.js';
+import { msPaperView, msZoomBox } from '../src/layout/vpdraw.js';
+import { splitBox, vpMap, vpScaleN, setVpTwist, clipRing, vpLocked, stretchVp, vpBox } from '../src/layout/vp.js';
+import { addLayout, renameLayout, deleteLayout, duplicateLayout, moveLayout } from '../src/layout/list.js';
+import { layoutNameError } from '../src/layout/names.js';
+import { captureState } from '../src/tabs/state.js';
+import { defsFor } from '../src/props/registry.js';
+
+const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) <= e, `${a} ≠ ${b}`);
+const line = (x0, y0, x1, y1) => ({ type: 'LINE', layer: '0', startPoint: { x: x0, y: y0, z: 0 }, endPoint: { x: x1, y: y1, z: 0 } });
+function world() {
+  const doc = new CadDocument();
+  doc.units = 4; // mm
+  doc.addEntities('x', [line(0, 0, 5000, 0), line(5000, 0, 5000, 3000)]);
+  doc.layouts = [{ name: 'P1', tab: 1, min: { x: 0, y: 0 }, max: { x: 420, y: 297 }, entities: [LN(5)], viewports: [] }, { name: 'P2', tab: 2, min: { x: 0, y: 0 }, max: { x: 420, y: 297 }, entities: [], viewports: [] }];
+  const msgs = [];
+  const r = { canvas: { style: {}, addEventListener() {}, setPointerCapture() {}, focus() {} }, doc, selection: new Set(), layout: null, view: { s: 2, cx: 210, cy: 150 }, W: 800, H: 600, requestOverlay() {}, request() {}, zoomAt() {},
+    paperView() { return this.layout?.active ? msPaperView(this) : this.view; },
+    zoomBox([a, b, c, d]) { if (this.layout?.active) this.view = msZoomBox(this, a, b, c - a, d - b, 0); }, zoomExtents() { this.view = { s: 2, cx: 210, cy: 150 }; },
+    toWorld(x, y) { const v = this.view; return [v.cx + (x - 400) / v.s, v.cy - (y - 300) / v.s]; }, toScreen(x, y) { const v = this.view; return [(x - v.cx) * v.s + 400, 300 - (y - v.cy) * v.s]; } };
+  const app = { renderer: r, doc, onSelection() {}, message: (s, bad) => msgs.push((bad ? '!' : '') + s), prompt() {}, onTool() {}, inLayout: false, layoutIndex: -1, aliases: {} };
+  app.setLayout = (i) => {
+    app.leaveMspace?.(); ed.cancel(true); ed.sel.clear();
+    if (i < 0) { app.inLayout = false; app.layoutIndex = -1; r.layout = null; return; }
+    const L = doc.layouts[i], pd = doc.paperDoc(L);
+    app.inLayout = true; app.layoutIndex = i;
+    r.layout = { L, name: L.name, paperDoc: pd, get viewports() { return L.viewports; }, limits: [0, 0, 420, 297] };
+  };
+  app.renderLayoutTabs = () => { const L = r.layout?.L; if (L && !doc.layouts.includes(L)) app.setLayout(-1); };
+  const ed = new Editor(app);
+  setHost({ app, editor: ed, renderer: r, get doc() { return ed.doc; }, modelDoc: doc, unitMm: () => 1, h: () => ({}), toast: () => {}, project: () => ({}), updateTitle() {} });
+  return { doc, app, ed, r, msgs, L: doc.layouts[0], pd: doc.paperDoc(doc.layouts[0]) };
+}
+const pt = (ed, x, y) => ed.tool.onPoint([x, y]);
+const type = (ed, s) => ed.submit ? ed.submit(s) : ed.input(s);
+
+test('seçenek kısaltmaları çakışmaz; komut adları çözülür', () => {
+  for (const S of [KEYS, SETUP, ALIGN, ARR, LAYOUT_KEYS]) assert.deepEqual(keywordConflicts(Object.values(S)), []);
+  for (const [c, n] of [['MV', 'mview'], ['MS', 'mspace'], ['PS', 'pspace'], ['VPCLIP', 'vpclip'], ['LO', 'layout'], ['VPMAX', 'vpmax'], ['CHSPACE', 'chspace'], ['MVSETUP', 'mvsetup'], ['VPORTS', 'vports'], ['MODEL', 'gomodel']]) assert.equal(resolveCommand(c), n, c);
+});
+
+test('MVIEW: iki köşe → standart ölçekli pencere, çizdirilmeyen katman, geri al / yinele', () => {
+  const { app, ed, L, doc, pd } = world();
+  ed.run('mview'); assert.ok(!ed.tool, 'modelde çalışmaz');
+  app.setLayout(0); ed.run('mview');
+  pt(ed, 20, 20); pt(ed, 220, 170);
+  assert.equal(L.viewports.length, 1); assert.ok(!ed.tool);
+  const vp = L.viewports[0];
+  near(vpScaleN(vp, 1), 25); // 5000 mm / 200 mm = 25
+  assert.equal(vp.layer, 'PENCERE'); assert.equal(doc.layers.get('PENCERE').plot, false);
+  const c = vpMap(vp).toPaper(2500, 1500); near(c[0], 120); near(c[1], 95);
+  pd.undo(); assert.equal(L.viewports.length, 0); pd.redo(); assert.equal(L.viewports.length, 1);
+});
+
+test('MVIEW 3 / 4, kapat, kilitle; çokgen ve nesneden pencere; VPCLIP çokgeni siler', () => {
+  const { app, ed, L, pd } = world();
+  app.setLayout(0); ed.run('mview'); type(ed, '4'); pt(ed, 0, 0); pt(ed, 405, 205);
+  assert.equal(L.viewports.length, 4); near(L.viewports[0].width, 200);
+  ed.sel.add([...pd.items.values()].find((it) => it.e === L.viewports[1]).id);
+  ed.run('mview'); type(ed, 'OFF'); assert.deepEqual(L.viewports.map((v) => !!v.off), [false, true, false, false]);
+  ed.run('mview'); type(ed, 'L'); type(ed, 'ON'); assert.ok(vpLocked(L.viewports[1]) && !vpLocked(L.viewports[0]));
+  app.setLayout(1); const L2 = L && app.renderer.layout.L, p2 = app.renderer.layout.paperDoc;
+  ed.run('mview'); type(ed, 'P'); pt(ed, 10, 10); pt(ed, 110, 10); pt(ed, 60, 90); type(ed, 'C');
+  const vp = L2.viewports[0];
+  assert.ok(vp.clipUid); assert.equal(clipRing(p2, vp).length >= 6, true); near(vp.width, 100); near(vp.height, 80);
+  assert.equal(ed.viewportAt(12, 85), null); assert.equal(ed.viewportAt(60, 30), vp);
+  p2.undo(); assert.equal(L2.viewports.length, 0); assert.equal(p2.order.length, 0); p2.redo(); assert.ok(clipRing(p2, L2.viewports[0]));
+  ed.run('vpclip'); type(ed, 'D');
+  assert.equal(L2.viewports[0].clipUid, null); assert.equal(p2.order.length, 0, 'çokgen sınır silindi');
+  p2.undo(); assert.ok(clipRing(p2, L2.viewports[0]), 'geri al sınırı ve bağı getirir');
+  const [cid] = p2.addEntities('d', [{ type: 'CIRCLE', layer: '0', center: { x: 200, y: 100, z: 0 }, radius: 40 }]);
+  ed.run('mview'); type(ed, 'O'); assert.ok(ed.tool);
+  ed.tool.spec.onSelection([cid]);
+  assert.equal(L2.viewports.length, 2); near(L2.viewports[1].width, 80, 1e-6);
+});
+
+test('VPCLIP nesne: pencere sınıra uyar, modelin kâğıttaki yeri değişmez', () => {
+  const { app, ed, L, pd } = world();
+  app.setLayout(0); ed.run('mview'); pt(ed, 20, 20); pt(ed, 220, 170);
+  const vp = L.viewports[0], a = vpMap(vp).toPaper(1000, 1000);
+  pd.addEntities('c', [{ type: 'CIRCLE', layer: '0', center: { x: 100, y: 100, z: 0 }, radius: 30 }]);
+  ed.run('vpclip'); pt(ed, 130, 100);
+  near(vp.width, 60, 1e-6); const b = vpMap(vp).toPaper(1000, 1000); near(a[0], b[0], 1e-6); near(a[1], b[1], 1e-6);
+  pd.undo(); near(vp.width, 200); assert.ok(!vp.clipUid);
+});
+
+test('MSPACE: araçlar modelde çalışır, görünüm değişikliği tek geri alma adımıdır; dönük ve kapalı pencereye girilmez', () => {
+  const { app, ed, r, L, doc, pd, msgs } = world();
+  app.setLayout(0); ed.run('mview'); pt(ed, 20, 20); pt(ed, 220, 170);
+  const vp = L.viewports[0], P0 = { ...r.view }, dc = { ...vp.displayCenter }, vh = vp.viewHeight, n = pd.undoStack.length;
+  ed.run('mspace');
+  assert.equal(ed.doc, doc); assert.equal(app.mspace, vp);
+  // aynı ekran noktası: kâğıttaki pencere merkezi = modelin görünen merkezi
+  const s = [(120 - P0.cx) * P0.s + 400, 300 - (95 - P0.cy) * P0.s], w = r.toWorld(...s); near(w[0], 2500, 1e-6); near(w[1], 1500, 1e-6);
+  ed.run('pspace'); assert.equal(ed.doc, pd); assert.equal(pd.undoStack.length, n, 'değişiklik yoksa adım yok');
+  ed.run('mspace'); r.view = { ...r.view, s: r.view.s * 2 }; r.paperView();
+  near(vp.viewHeight, vh / 2, 1e-6);
+  ed.run('pspace');
+  assert.deepEqual({ ...r.view }, P0); assert.equal(pd.undoStack.length, n + 1);
+  pd.undo(); near(vp.viewHeight, vh, 1e-6); near(vp.displayCenter.x, dc.x, 1e-6);
+  ed.run('mspace'); assert.ok(applyScale(vp, 50)); near(vpScaleN(vp, 1), 50); captureState({ app, editor: ed, renderer: r }, {}); assert.ok(app.inLayout && !r.layout.active, 'sekme değişirken kâğıt alanına dönülür');
+  setVpTwist(vp, 30); assert.equal(app.enterMspace(vp), false); assert.match(msgs.at(-1), /VPMAX/);
+  setVpTwist(vp, 0); vp.off = true; assert.equal(app.enterMspace(vp), false);
+});
+
+test('MSPACE kilitli: yakınlaştırma pencereyi değiştirmez, kâğıdı büyütür; ZOOM 1/50XP ölçek verir', () => {
+  const { app, ed, r, L } = world();
+  app.setLayout(0); ed.run('mview'); pt(ed, 20, 20); pt(ed, 220, 170);
+  const vp = L.viewports[0], vh = vp.viewHeight;
+  ed.run('mspace'); ed.run('zoom'); type(ed, '0.02XP'); r.paperView(); near(vpScaleN(vp, 1), 50, 1e-6);
+  ed.run('pspace'); vp.viewHeight = vh; vp.locked = true;
+  ed.run('mspace'); const s0 = r.paperView().s; r.view = { ...r.view, s: r.view.s * 3 }; near(r.paperView().s, s0 * 3, 1e-9); near(vp.viewHeight, vh, 1e-9);
+});
+
+test('VPMAX / VPMIN paftaya aynı görünümle döner', () => {
+  const { app, ed, r, L } = world();
+  app.setLayout(0); ed.run('mview'); pt(ed, 20, 20); pt(ed, 220, 170); r.view = { cx: 1, cy: 2, s: 3 };
+  const before = JSON.stringify(L.viewports[0]);
+  ed.run('vpmax'); assert.equal(r.layout, null); near(r.view.cx, 2500, 1e-6);
+  ed.run('vpmin'); assert.equal(r.layout.L, L); assert.deepEqual(r.view, { cx: 1, cy: 2, s: 3 }); assert.equal(JSON.stringify(L.viewports[0]), before);
+});
+
+test('CHSPACE: kâğıttan modele ve geri; yer ve boy ekranda değişmez, tek Ctrl+Z iki alanı da geri alır', () => {
+  const { app, ed, L, doc, pd } = world();
+  app.setLayout(0); ed.run('mview'); pt(ed, 20, 20); pt(ed, 220, 170);
+  const [id] = pd.addEntities('ç', [line(120, 95, 130, 95)]), uid = pd.items.get(id).e.uid, n = doc.order.length, m = pd.order.length;
+  ed.sel.add(id); ed.run('chspace');
+  assert.equal(doc.order.length, n + 1); assert.equal(pd.order.length, m - 1);
+  const e = doc.items.get(doc.order.at(-1)).e; near(e.startPoint.x, 2500, 1e-6); near(e.endPoint.x - e.startPoint.x, 250, 1e-6); assert.equal(e.uid, uid);
+  pd.undo(); assert.equal(doc.order.length, n); assert.equal(pd.order.length, m); pd.redo();
+  ed.run('mspace'); ed.sel.add(doc.order.at(-1)); ed.run('chspace');
+  assert.equal(doc.order.length, n); near(pd.items.get(pd.order.at(-1)).e.startPoint.x, 120, 1e-6);
+  assert.equal(changeSpace(pd, doc, [...pd.items.values()].filter((it) => it.e === L.viewports[0]).map((it) => it.id), [1, 0, 0, 1, 0, 0]), 0, 'pencere taşınmaz');
+});
+
+test('MVSETUP: yatay hizalama ve ölçek', () => {
+  const { app, ed, L } = world();
+  app.setLayout(0); ed.run('mview'); type(ed, '2'); type(ed, 'V'); pt(ed, 0, 0); pt(ed, 405, 200);
+  const [a, b] = L.viewports; b.displayCenter.y += 400;
+  const pa = vpMap(a).toPaper(2500, 0), pb = vpMap(b).toPaper(2500, 0); assert.ok(Math.abs(pa[1] - pb[1]) > 1);
+  ed.run('mvsetup'); type(ed, 'A'); type(ed, 'H'); pt(ed, ...pa); pt(ed, ...pb);
+  near(vpMap(b).toPaper(2500, 0)[1], pa[1], 1e-9); near(vpMap(b).toPaper(2500, 0)[0], pb[0], 1e-9);
+});
+
+test('tutamaç, ESNET ve özellikler', () => {
+  const { app, ed, L, pd } = world();
+  app.setLayout(0); ed.run('mview'); pt(ed, 20, 20); pt(ed, 220, 170);
+  const vp = L.viewports[0], g = entityGrips(vp, { doc: pd }); assert.deepEqual(g.map((x) => x.k), ['c0', 'c1', 'c2', 'c3', 'move']);
+  const e = structuredClone(vp), p = vpMap(e).toPaper(0, 0);
+  assert.ok(stretchByGrips(e, [g[2]], 30, 10)); near(e.width, 230); near(e.height, 160); near(vpMap(e).toPaper(0, 0)[0], p[0]); near(vpScaleN(e, 1), 25);
+  assert.ok(stretchByGrips(e, [g[4]], 5, 0)); near(vpMap(e).toPaper(0, 0)[0], p[0] + 5);
+  assert.equal(gripOptions(vp, 'c0').length, 1);
+  const f = structuredClone(vp); stretchVp(f, (q) => q.x > 200, 15, 0); assert.deepEqual(vpBox(f), [20, 20, 235, 170]);
+  const defs = defsFor('VIEWPORT', vp);
+  const sc = defs.find((d) => d.key === 'vpscale'); assert.ok(sc); sc.set(f, '1:50'); near(vpScaleN(f, 1), 50);
+});
+
+test('pafta listesi: ad kuralları, kopya, sıra, silme; ada bağlı veriler izlenir; hepsi geri alınır', () => {
+  const { doc } = world();
+  doc._pageSetups = { current: { P1: { paper: 'A3' } } }; doc.vcRefdes = { sheets: { P1: { pageNo: '7', plant: 'A' } } };
+  assert.ok(layoutNameError('model')); assert.ok(layoutNameError('a/b')); assert.ok(layoutNameError('p1', doc.layouts)); assert.equal(layoutNameError('Kat 1', doc.layouts), null);
+  const L = doc.layouts[0]; L.viewports.push({ type: 'VIEWPORT', viewportCenter: { x: 10, y: 10 }, width: 5, height: 5, viewHeight: 5, clipUid: null, frozenLayers: ['0'], locked: true });
+  doc.paperDoc(L);
+  renameLayout(doc, L, 'Zemin'); assert.equal(doc._pageSetups.current.Zemin.paper, 'A3'); assert.ok(!doc.vcRefdes.sheets.P1);
+  const N = duplicateLayout(doc, L); assert.deepEqual(doc.layouts.map((x) => x.name), ['Zemin', 'Zemin (2)', 'P2']);
+  assert.equal(N.viewports[0].locked, true); assert.deepEqual(N.viewports[0].frozenLayers, ['0']); assert.equal(doc._pageSetups.current['Zemin (2)'].paper, 'A3'); assert.equal(doc.vcRefdes.sheets['Zemin (2)'].pageNo, undefined);
+  moveLayout(doc, N, 2); deleteLayout(doc, L); assert.deepEqual(doc.layouts.map((x) => [x.name, x.tab]), [['P2', 1], ['Zemin (2)', 2]]); assert.ok(!doc._pageSetups.current.Zemin);
+  for (let i = 0; i < 4; i++) doc.undo();
+  assert.deepEqual(doc.layouts.map((x) => x.name), ['P1', 'P2']); assert.equal(doc._pageSetups.current.P1.paper, 'A3'); assert.equal(doc.vcRefdes.sheets.P1.pageNo, '7');
+  for (let i = 0; i < 4; i++) doc.redo();
+  assert.deepEqual(doc.layouts.map((x) => x.name), ['P2', 'Zemin (2)']);
+  assert.throws(() => addLayout(doc, { name: 'P2' }));
+});
+
+test('LAYOUT komutu ve sekme işlemleri: etkin pafta silinince modele geçilir, adım orada geri alınır', () => {
+  const { app, ed, r, doc, msgs } = world();
+  ed.run('layout'); type(ed, 'N'); type(ed, 'Kat planı'); assert.equal(r.layout.name, 'Kat planı'); assert.equal(doc.layouts.length, 3);
+  ed.run('layout'); type(ed, 'R'); type(ed, ''); type(ed, 'P1'); assert.match(msgs.at(-1), /^!/); type(ed, 'Kat 2'); assert.equal(doc.layouts[2].name, 'Kat 2');
+  ops.remove(doc.layouts[2]); assert.equal(r.layout, null); assert.equal(doc.layouts.length, 2); assert.equal(ed.doc, doc);
+  doc.undo(); assert.equal(doc.layouts[2].name, 'Kat 2');
+  app.setLayout(0); ops.copy(doc.layouts[0]); assert.equal(r.layout.name, 'P1 (2)');
+  doc.paperDoc(doc.layouts[0]).undo(); assert.equal(r.layout, null, 'geri alınan paftada kalınmaz');
+});
+
+test('pencere düzeni kutuları alanı boşluklu böler', () => {
+  for (const m of ['v', 'h', 'l', 'r', 't', 'b']) { const b = splitBox([0, 0, 105, 105], 3, m, 5); assert.equal(b.length, 3); for (const x of b) assert.ok(x[2] > x[0] && x[3] > x[1] && x[0] >= 0 && x[3] <= 105.0001); }
+  assert.equal(splitBox([0, 0, 105, 105], 4, 'v', 5).length, 4);
+  assert.ok(registry.tools.mview);
+});
