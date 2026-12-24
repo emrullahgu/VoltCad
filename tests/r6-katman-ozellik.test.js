@@ -415,3 +415,57 @@ test('parçalama: ByBlock çocuk bloğun gerçek rengini alır; aynı değeri ve
   const n = doc.undoStack.length;
   assert.equal(applyValues(doc, ids, { color: 256, ltype: 'BYLAYER', thickness: 0, ltscale: 1 }).n, 0); assert.equal(doc.undoStack.length, n);
 });
+
+// ------------------------------------------------------------------ ikinci bağımsız inceleme
+test('ortak özellikler her türde iki kayıt boyunca kalır: Türkçe katman, varsayılan kalınlık, saydamlık, ByLayer\'a dönüş', async () => {
+  const env = await createEnv();
+  const sig = (e) => { const D = (k) => defsFor(e.type, e, ctxOf()).find((d) => d.key === k).get(e); return [e.type, e.layer, ...['color', 'ltype', 'lweight', 'transp'].map(D)].join('|'); };
+  const all = (d) => new Map([...d.items.values()].map((i) => [String(i.e.handle).toUpperCase(), sig(i.e)]));
+  let d = sample(env, 'example_2000.dxf');
+  d.addLayer('Çığ Ş');
+  for (const v of [{ layer: 'Çığ Ş', color: '#0a0b0c', lweight: 31, transp: 40 }, { color: 0, lweight: 30, transp: 'BYBLOCK' }, { color: 3, lweight: 7, transp: 0 }, { color: 256, lweight: 29, transp: 'BYLAYER' }]) {
+    applyValues(d, [...d.order], v);
+    const want = all(d);
+    d = reopen(env, writeDxf2004(d));
+    assert.equal(PW.lastPatchReport.mode, 'patch');
+    assert.deepEqual(all(d), want);
+    assert.ok(![...d.layers.keys()].some((n) => n.includes('U+')));
+  }
+});
+
+test('yalnız 440 taşıyan (başka programın) saydamlığı palette doğru okunur', () => {
+  const e = { type: 'LINE', layer: '0', transparency: 0x02000099, transparencyType: 3 };
+  assert.equal(defsFor('LINE', e, ctxOf()).find((d) => d.key === 'transp').get(e), 40); // 0x99 = 153 → 1 − 153/255
+});
+
+test('Türkçe çizgi tipi: katmana atanır, gömülü yazısıyla DXF tam yazım ve yamada kalır', async () => {
+  const env = await createEnv(), d = new CadDocument();
+  addLtypes(d, parseLin('*KESİK_Ş,x\nA,12,-2,["Şİ",STANDARD,S=2],-6').defs); d.addLayer('A'); d.addLayer('B');
+  patchLayers(d, ['A'], { lt: 'KESİK_Ş' }); assert.equal(d.layers.get('A').lt, 'KESİK_Ş');
+  d.addEntities('x', [line(0, 'A'), line(1, 'B')]);
+  const r = reopen(env, writeDxf2004(d));
+  assert.equal(r.layers.get('A').lt, 'KESİK_Ş'); assert.equal(r.ltypes.get('KESİK_Ş').elems.find((e) => e.flag & 2).text, 'Şİ');
+  patchLayers(r, ['B'], { lt: 'KESİK_Ş' });
+  const q = reopen(env, writeDxf2004(r)); assert.equal(PW.lastPatchReport.mode, 'patch');
+  assert.equal(q.layers.get('B').lt, 'KESİK_Ş');
+});
+
+test('katman durumu: KABLO_I ile KABLO_İ karışmaz (geri yükleme, DXF, yeniden adlandırma)', async () => {
+  const env = await createEnv(), d = new CadDocument();
+  setLayerColor(d.addLayer('KABLO_I'), ACI[1], 1); setLayerColor(d.addLayer('KABLO_İ'), ACI[3], 3);
+  d.addEntities('x', [line(0, 'KABLO_I'), line(1, 'KABLO_İ')]);
+  LS.saveState(d, LS.captureState(d, 'D'));
+  const r = reopen(env, writeDxf2004(d));
+  for (const x of [d, r]) assert.deepEqual(LS.computeRestore(x, LS.getState(x, 'D')).edits.filter((e) => e.before.color !== e.after.color), []);
+  d.layers.set('YENİ', { ...d.layers.get('KABLO_I'), name: 'YENİ' }); d.layers.delete('KABLO_I'); LS.renameLayerRefs(d, 'KABLO_I', 'YENİ');
+  assert.deepEqual(LS.getState(d, 'D').layers.map((L) => L.name).sort(), ['0', 'KABLO_İ', 'YENİ']);
+});
+
+test('yazılan katman adı desenden önce gelir: KAT.1 yalnız kendisini, E#1 kendisini bulur', () => {
+  const n = ['KAT.1', 'KAT-1', 'E#1', 'E11', 'KABLO_I', 'KABLO_İ', 'a'];
+  assert.deepEqual(LS.namesMatching(n, 'KAT.1'), ['KAT.1']);
+  assert.deepEqual(LS.namesMatching(n, 'e#1, A'), ['E#1', 'a']);
+  assert.deepEqual(LS.namesMatching(n, 'KABLO_İ'), ['KABLO_İ']);
+  assert.deepEqual(LS.namesMatching(n, 'KAT*'), ['KAT.1', 'KAT-1']);
+  assert.deepEqual(LS.namesMatching(n, 'E.1'), []);
+});

@@ -42,7 +42,7 @@ const lowTr = (s) => String(s).toLocaleLowerCase('tr').replace(/i̇/g, 'i');
 export function searchMatch(name, q) {
   const s = String(q || '').trim();
   if (!s) return true;
-  return /[*?#@~]/.test(s) ? wcmatch(name, s) : lowTr(name).includes(lowTr(s)) || fold(name).includes(fold(s));
+  return (/[*?#@~]/.test(s) && wcmatch(name, s)) || lowTr(name).includes(lowTr(s)) || fold(name).includes(fold(s));
 }
 
 /** Gösterilecek katman adları: süzgeç + arama + sıralama. filter: (L) → bool */
@@ -114,7 +114,7 @@ function patchLayer(L, patch) {
     else if (k === 'transparency') { const n = Math.max(0, Math.min(90, Math.round(+v) || 0)); if (n !== (+L.transparency || 0)) L.transparency = n; }
     else if (k === 'desc') { const d = String(v ?? '').replace(/[\r\n]+/g, ' ').trim(); if (d !== (L.desc || '')) { if (d) L.desc = d; else delete L.desc; } }
     else if (k === 'vpFrozenNew') { if (!!L.vpFrozenNew !== !!v) { if (v) L.vpFrozenNew = true; else delete L.vpFrozenNew; } }
-    else if (k === 'lt') { const n = !v || fold(v) === 'CONTINUOUS' ? '' : fold(v); if (n !== (fold(L.lt || '') === 'CONTINUOUS' ? '' : L.lt || '')) L.lt = n; }
+    else if (k === 'lt') { const n = !v || fold(v) === 'CONTINUOUS' ? '' : String(v).toUpperCase(); if (n !== (fold(L.lt || '') === 'CONTINUOUS' ? '' : L.lt || '')) L.lt = n; }
     else if (k === 'lw') { if ((L.lw ?? null) !== v) L.lw = v; }
     else if (!!L[k] !== !!v) L[k] = !!v;
   }

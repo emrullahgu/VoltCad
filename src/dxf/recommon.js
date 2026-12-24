@@ -47,5 +47,11 @@ export function patchCommon(S, i, e, pe) {
   const k8 = at.find((k) => S.code[k] === 8);
   if (k8 === undefined) return false;
   for (const k of at) pe.set(k, { to: k + 1, pairs: k === k8 ? commonPairs(e) : [] });
+  // VOLTCAD XDATA'sındaki eski saydamlık (anahtar, değer): artık 440 geçerlidir, kalırsa ByLayer yapılan nesne açılışta eski değere dönerdi
+  let own = false;
+  for (let k = r.s + 1; k + 1 < r.e; k++) {
+    if (S.code[k] === 1001) own = /^VOLTCAD$/i.test(S.vl[k].trim());
+    else if (own && S.code[k] === 1000 && S.code[k + 1] === 1000) { if (S.vl[k] === 'transp') pe.set(k, { to: k + 2, pairs: [] }); k++; }
+  }
   return true;
 }

@@ -3,7 +3,7 @@
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerSysvar, registerCommitHook, registerLayerRename, registerInit, registerLoadHook, registerNativeHook, getHost, getSysvar } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
-import { wcmatch } from '../layerstates.js';
+import { namesMatching } from '../layerstates.js';
 import { layerNamed } from '../props/current.js';
 import { transformEntity } from '../document.js';
 import { newId } from '../editor.js';
@@ -136,7 +136,7 @@ registerTool('layvpi', (ed) => {
   return promptTool(ed, { start(z) {
     const lay = ed.app?.inLayout ? doc.layouts?.[ed.app.layoutIndex] : null;
     const names = (vp) => prompt(ed, z, t('Yalnız bu pencerede görünecek katman adları (virgülle, * ? kullanılabilir)'), { title, inputKind: 'string', spaces: true, onEnter: () => { ask(); return true; }, onValue: (s) => {
-      const l = [...doc.layers.keys()].filter((k) => wcmatch(k, s));
+      const l = namesMatching(doc.layers.keys(), s);
       if (!l.length) { say(ed, t('Eşleşen katman yok: {p}', { p: s }), true); return true; }
       const vps = (all ? doc.layouts : [lay]).flatMap((L) => L.viewports || []);
       const n = editVpLayers(doc, ed.doc, t('Pencerede yalıt'), () => isolateInVp(doc, vp, vps, l), () => refresh(ed));

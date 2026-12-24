@@ -8,8 +8,8 @@
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerSysvar, registerInit, getHost, getSysvar, setSysvar, registerDocState } from '../ext-api.js';
 import { t, tn, tc } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
-import { fold } from '../layerstates.js';
-import { wcmatch } from '../layerstates.js';
+import { wcmatch, namesMatching } from '../layerstates.js';
+import { layerNamed } from '../props/current.js';
 import { pickMany, pickPreview, hitAt, rawPoint } from '../props/picker.js';
 import {
   layerEdits, commitLayerEdits, isolateEdits, unisolateEdits, moveToLayer, layerRemovable, removeLayers, countByLayer, walkEdits, walkView, setWalkView, lockFade,
@@ -232,7 +232,7 @@ function askNames(ed, z, o, done) {
   prompt(ed, z, o.multi ? t('Katman adlarını girin (virgülle, * ? joker)') : t('Katman adını girin'), {
     title: o.title, inputKind: 'string', or: false, spaces: true, onEnter: () => { done([]); return true; },
     onValue: (s) => {
-      const v = sorted(ed.doc).filter((n) => (o.multi ? wcmatch(n, s.trim()) : fold(n) === fold(s.trim())));
+      const one = o.multi ? null : layerNamed(ed.doc, s), v = o.multi ? namesMatching(sorted(ed.doc), s) : one == null ? [] : [one];
       const ok = v.filter((n) => !o.blocked?.(n));
       if (!ok.length) say(ed, v.length ? o.blocked(v[0]) : t('Eşleşen katman yok: {p}', { p: s }), true);
       done(ok); return true;

@@ -1442,7 +1442,7 @@ function patchLayer(S, si, was, now, pe) {
     const pairs = colorChanged ? layerColorPairs(now) : [[62, String(now.off ? -aci : aci)]];
     if (k62 >= 0) pairs[0][0] = S.cl[k62];
     if (k62 >= 0) pe.set(k62, { to: k62 + 1, pairs }); else if (k70 >= 0) peInsertAfter(pe, S, k70, pairs);
-    if (colorChanged && k420 >= 0) pe.set(k420, { to: k420 + 1, pairs: [] });
+    if (colorChanged) for (const k of [k420, find(430)]) if (k >= 0) pe.set(k, { to: k + 1, pairs: [] }); // 430: eski renk kitabı adı
     changed = true;
   }
   // kaynakta grup yoksa (isteğe bağlı) bayrak grubunun ardına eklenir

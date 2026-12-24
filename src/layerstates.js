@@ -112,7 +112,7 @@ export function normalizeState(s) {
   const layers = [];
   for (const L of Array.isArray(s?.layers) ? s.layers : []) {
     if (!L || L.name == null || String(L.name) === '') continue;
-    const k = fold(L.name);
+    const k = String(L.name); // birebir ad: KABLO_I ile KABLO_İ iki ayrı katmandır
     if (seen.has(k)) continue;
     seen.add(k);
     layers.push({ name: String(L.name), ...snapLayer(L) });
@@ -132,20 +132,22 @@ const PROP_KEYS = LS_PROPS.map((p) => [p.bit, p.key]);
  * @returns {{edits: Array<{name, before, after}>, current: string|null, missing: string[], keptThawed: string|null}}
  */
 export function computeRestore(doc, state, { mask = state.mask, offMissing = false, setCurrent = true, currentLayer = null } = {}) {
-  const byName = new Map(state.layers.map((L) => [fold(L.name), L]));
   const edits = [];
   const docKeys = new Map([...doc.layers.keys()].map((n) => [fold(n), n]));
-  const missing = state.layers.filter((L) => !docKeys.has(fold(L.name))).map((L) => L.name);
+  const inDoc = (n) => (doc.layers.has(n) ? n : docKeys.get(fold(n))); // birebir ad önceliklidir (KABLO_I ≠ KABLO_İ)
+  const byName = new Map(); // çizimdeki katman → durum girdisi
+  for (const L of state.layers) { const n = inDoc(L.name); if (n != null && (!byName.has(n) || L.name === n)) byName.set(n, L); }
+  const missing = state.layers.filter((L) => inDoc(L.name) == null).map((L) => L.name);
   let current = currentLayer && doc.layers.has(currentLayer) ? currentLayer : null;
   if (setCurrent && state.current) {
-    const hit = docKeys.get(fold(state.current));
+    const hit = inDoc(state.current);
     if (hit) current = hit;
   }
   let keptThawed = null;
   for (const L of doc.layers.values()) {
     const before = snapLayer(L);
     const after = { ...before };
-    const s = byName.get(fold(L.name));
+    const s = byName.get(L.name);
     if (s) {
       for (const [bit, key] of PROP_KEYS) if (mask & bit) after[key] = s[key];
       if (mask & LS.COLOR) { if (s.aci) after.aci = s.aci; else delete after.aci; }
@@ -234,6 +236,21 @@ export function wcmatch(str, pattern) {
   if (!alts) return false;
   const s = fold(str);
   return alts.some((a) => a.re.test(s) !== a.neg);
+}
+/**
+ * Komut satırında yazılan katman adları / desenleri → listedeki adlar. Birebir ad (sonra harf duyarsız ad) desenden önce gelir:
+ * "KAT.1" yalnız KAT.1'dir (KAT-1 değil), "E#1" de bulunur. Joker içermeyen ve eşleşmeyen ad boş döner.
+ */
+export function namesMatching(names, text) {
+  const all = [...names], one = (p) => (all.includes(p) ? p : all.find((n) => fold(n) === fold(p)));
+  const s = String(text ?? '').trim(), whole = one(s);
+  if (whole !== undefined) return [whole];
+  const hit = new Set();
+  for (const p of splitAlts(s).map((x) => x.trim()).filter(Boolean)) {
+    const n = one(p);
+    if (n !== undefined) hit.add(n); else if (/[*?#@~[`]/.test(p)) for (const k of all) if (wcmatch(k, p)) hit.add(k);
+  }
+  return all.filter((n) => hit.has(n));
 }
 /** Desen geçerli mi (ör. [Z-A] ters aralığı geçersizdir) */
 export function wcValid(pattern) { return compileWc(pattern) !== null; }
@@ -371,10 +388,11 @@ export function deleteFilter(doc, name) {
 
 /** Grup filtresindeki ve kayıtlı durumlardaki katman adını izler (katman yeniden adlandırılınca; registerLayerRename kancasıyla çağrılır) */
 export function renameLayerRefs(doc, oldName, newName) {
-  for (const f of filtersOf(doc)) if (f.type === 'group') f.layers = f.layers.map((n) => (fold(n) === fold(oldName) ? newName : n));
+  const same = (n) => n === oldName || (fold(n) === fold(oldName) && !doc.layers.has(n)); // yalnız harfi farklı başka katman (KABLO_I / KABLO_İ) izlenmez
+  for (const f of filtersOf(doc)) if (f.type === 'group') f.layers = f.layers.map((n) => (same(n) ? newName : n));
   for (const s of statesOf(doc).values()) {
-    for (const L of s.layers) if (fold(L.name) === fold(oldName)) L.name = newName;
-    if (s.current && fold(s.current) === fold(oldName)) s.current = newName;
+    for (const L of s.layers) if (same(L.name)) L.name = newName;
+    if (s.current && same(s.current)) s.current = newName;
   }
 }
 
@@ -560,7 +578,7 @@ export function stateFromXrecord(name, data, { layerByHandle = new Map(), ltByHa
   // çizgi tipi tutamacı okunamadıysa dizin kaydındaki ad; o da yoksa çizgi tipi geri yüklenmez (yanlışlıkla Continuous yapmamak için)
   for (const L of st.layers) {
     if (L._lt) continue;
-    const ix = idx?.find((x) => fold(x.name) === fold(L.name)) ?? null;
+    const ix = idx?.find((x) => x.name === L.name) ?? idx?.find((x) => fold(x.name) === fold(L.name)) ?? null;
     if (ix && ix.lt != null) L.lt = String(ix.lt).toUpperCase(); else st.mask &= ~LS.LTYPE;
   }
   for (const L of st.layers) { delete L._90; delete L._lt; }
@@ -656,7 +674,7 @@ export function layerStatesDxfFinalizer(w) {
       if (P[i][0] !== 0 || P[i][1] !== type) continue;
       let h = null, n = null;
       for (let j = i + 1; j < to && P[j][0] !== 0; j++) { if (P[j][0] === 5 && h == null) h = P[j][1]; else if (P[j][0] === 2 && n == null) n = P[j][1]; }
-      if (h && n != null) m.set(fold(decDxf(n)), h);
+      if (h && n != null) m.set(fold(decDxf(n)), h).set('=' + decDxf(n), h); // '=': birebir ad
     }
     return m;
   };
@@ -668,7 +686,7 @@ export function layerStatesDxfFinalizer(w) {
   // adlandırılmış nesne sözlüğü (OBJECTS'in ilk DICTIONARY'si, sahibi 0)
   const nod = find((p, i) => p[0] === 0 && p[1] === 'DICTIONARY', os);
   const nodH = nod >= 0 && P[nod + 1]?.[0] === 5 ? P[nod + 1][1] : null;
-  const layerHandle = (n) => lyH.get(fold(n)), ltHandle = (n) => ltH.get(fold(n));
+  const layerHandle = (n) => lyH.get('=' + n) ?? lyH.get(fold(n)), ltHandle = (n) => ltH.get(fold(n));
   const xd = H(), lsd = H(), ixd = nodH ? H() : null;
   const recs = states.map((s) => ({ s, h: H(), ih: ixd ? H() : null }));
   const objs = [

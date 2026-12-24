@@ -51,6 +51,7 @@ class Pairs {
 function lwCode(idx) {
   const v = lwValue(idx);
   if (idx === 30) return -2;
+  if (idx === 31 || idx === -3) return -3; // r6: Varsayılan (ByLayer'a düşmesin)
   if (v == null) return -1;
   let best = LW_TABLE[0];
   for (const x of LW_TABLE) if (Math.abs(x - v) < Math.abs(best - v)) best = x;
@@ -164,7 +165,7 @@ export function writeDxf2004(doc, opts = {}) {
   let trApp = false, descApp = false;
   /** Katman kaydının gövdesi (2'den sonrası): renk ikiz indeksiyle (L.aci), çizdirilmeyen katman 290 = 0, saydamlık XDATA'sı */
   const layerBody = (L, noPlot) => {
-    const r = [[70, String((L.frozen ? 1 : 0) | (L.vpFrozenNew ? 2 : 0) | (L.locked ? 4 : 0))], ...layerColorPairs(L), [6, ltName(L.lt || 'CONTINUOUS')]];
+    const r = [[70, String((L.frozen ? 1 : 0) | (L.vpFrozenNew ? 2 : 0) | (L.locked ? 4 : 0))], ...layerColorPairs(L), [6, enc(ltName(L.lt || 'CONTINUOUS'))]];
     if (noPlot) r.push([290, '0']);
     r.push([370, String(L.lw != null ? L.lw : -3)]);
     if (plotStyle) r.push([390, plotStyle]);

@@ -32,6 +32,7 @@ registerXdataField({
   key: 'transp', label: t('Saydamlık'),
   get: (e) => (e.transparencyType === 3 && e.transparency < 255 ? String(e.transparency) : e.transparencyType === 1 ? 'B' : ''),
   set: (e, v) => {
+    if (e.transparencyType) return; // r6: kaydın kendi 440 değeri günceldir; XDATA yalnız 440 yazılmamış eski dosya için
     if (v === 'B') { e.transparencyType = 1; e.transparency = 0; return; }
     const n = Number(v);
     if (Number.isInteger(n) && n >= 0 && n <= 255) { e.transparencyType = 3; e.transparency = n; }

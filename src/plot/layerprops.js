@@ -116,6 +116,7 @@ export function applyDxfPlotProps(db, buffer) {
       const v = e.handle != null ? scan?.ents.get(normH(e.handle)) : undefined;
       if (v !== undefined) { e.transparency = v & PACKED ? v : 0; e.transparencyType = v & PACKED ? 3 : v & 0x01000000 ? 1 : 0; }
       else if (e.transparencyType) { e.transparency = 0; e.transparencyType = 0; } // alfa baytı bilinmiyor
+      if (e.attribs) fix(e.attribs); // r6: blok öznitelikleri
     }
   };
   fix(db?.entities);
