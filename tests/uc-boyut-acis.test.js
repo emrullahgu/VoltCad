@@ -9,7 +9,7 @@ import { writeDxf2004 } from '../src/dxf2004.js';
 import { uidTableFromLibredwg } from '../src/uiddxf.js';
 import { scanDxfPass, acisEncrypt, satBody } from '../src/dxfpass.js';
 import { collect3D } from '../src/view3d.js';
-import { solidInfo, createKernel } from '../src/kernel3d/api.js';
+import { solidInfo, createKernel, makeSolidEntity, solidWorldMesh } from '../src/kernel3d/api.js';
 import { checkClosed } from '../src/kernel3d/mesh.js';
 import { translate3, rotate3 } from '../src/kernel3d/solids.js';
 import { transform3Command } from '../src/xform3d.js';
@@ -127,6 +127,25 @@ test('DXF: 3DSOLID ve MESH okunur, 3B görünümde çizilir, katıya çevrilir, 
   const r = await convToSolidCommand(d, [...d.order], { kernel, delobj: 3 }); assert.ok(r.ok, r.msg); assert.equal(r.ids.length, 2); nr(r.ids.reduce((q, i) => q + vol(d, i), 0), 1000 + 250 * Math.PI, 2e-3);
   const b = reload(writeDxf2004(d)); assert.equal(of(b, 'VSOLID').length, 2); assert.ok(of(b, 'VSOLID').every((e) => solidInfo(e).closed));
   assert.ok(acisEncrypt('x'));
+});
+
+test('açık ağ: MASSPROP toplamına girmez, IFC yüzeyleri korur ve hacim yazmaz', () => {
+  const doc = new CadDocument();
+  const full = box([2, 3, 4], [10, 10, 10]);
+  const m = solidWorldMesh(full);
+  const open = makeSolidEntity({ pos: m.pos, tri: m.tri.slice(3) }, P);
+  const ids = doc.addEntities('x', [full, open]);
+  const text = solidMassProps(doc, ids);
+  assert.match(text, /Hacmi hesaplanan katılar: 1\/2/);
+  assert.match(text, /Toplam \(1 katı.*\nHacim: 24/);
+  assert.match(text, /su geçirmez değil/);
+  assert.doesNotMatch(solidMassProps(doc, [ids[1]]), /Hacim:|Kütle merkezi/);
+  const result = collectExport(doc);
+  const surface = result.items.find((it) => it.body?.closed === false);
+  assert.ok(surface);
+  assert.equal(surface.body.tri.length, m.tri.length - 3);
+  assert.equal(surface.p.volume, null);
+  assert.ok(result.warnings.some((w) => /Açık ağ/.test(w)));
 });
 
 test('dışa aktarma: IFC kapalı ACIS katısı ve hacmi; çözülemeyen katı / yüz uyarıyla bildirilir', () => {

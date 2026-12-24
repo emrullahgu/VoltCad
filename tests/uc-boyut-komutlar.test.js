@@ -9,7 +9,8 @@ import { keywordConflicts } from '../src/prompt.js';
 import { solidInfo, solidWorldMesh, createKernel } from '../src/kernel3d/api.js';
 import { meshBBox, meshMass, meshVolume } from '../src/kernel3d/mesh.js';
 import { KW3_SETS, primitiveEntity, sliceCommand, loftCommand, interfereSolids } from '../src/ext/solid3dcmds.js';
-import { KW_TAPER, KW_THICK, KW_MESH, extrudeCommand, solidMassProps } from '../src/ext/solid3d.js';
+import { KW_TAPER, KW_THICK, KW_MESH, extrudeCommand, revolveCommand, solidBooleanCommand, solidMassProps } from '../src/ext/solid3d.js';
+import { sweepCommand } from '../src/ext/sweeptray.js';
 import '../src/ext/solidface.js';
 import { KW_VIEWS, refreshDelay } from '../src/ext/view3dcmds.js';
 import { originOf } from '../src/view3d.js';
@@ -139,6 +140,62 @@ test('kaydet/aç: .vcad katıyı ve analitik değerleri korur', () => {
 test('MASSPROP: hazır katıda analitik, dilimde ağ değerleri ve atalet', () => {
   const R = rig(); R.go('SPHERE', '0,0', '2'); assert.match(solidMassProps(R.doc, [R.doc.order[0]]), /Kesin \(analitik\)/);
   R.go('BOX', '0,0', '2,2', '2'); assert.match(solidMassProps(R.doc, [R.doc.order[1]]), /[Aa]talet/);
+});
+
+test('açık sonuç ve sıfır hacim: kaynaklar ve geri alma geçmişi korunur', async () => {
+  const R = rig([rect(1, 1, 2, 3), rect(1, 1, 2, 3, 5), { type: 'LINE', ...B, startPoint: { x: 0, y: 0 }, endPoint: { x: 0, y: 0, z: 10 } }]);
+  const [a, b, path] = R.ids;
+  const before = R.doc.toNative(), n = R.doc.undoStack.length;
+  const inline = createKernel({ worker: false });
+  const kernel = { async run(op, p) {
+    const r = await inline.run(op, p);
+    if (op === 'loft') return { ...r, volume: 0 };
+    return { ...r, closed: false, mesh: { ...r.mesh, tri: r.mesh.tri.slice(3) } };
+  } };
+  const opts = { kernel, delobj: 3 };
+  for (const r of [
+    await extrudeCommand(R.doc, [a], 2, opts),
+    await revolveCommand(R.doc, [a], [0, 0], [1, 0], 360, opts),
+    await sweepCommand(R.doc, [a], path, opts),
+    await loftCommand(R.doc, [a, b], opts),
+  ]) {
+    assert.equal(r.ok, false, r.msg);
+    assert.match(r.msg, /su geçirmez değil|hacmi geçersiz/);
+  }
+  assert.deepEqual(R.doc.toNative(), before);
+  assert.equal(R.doc.undoStack.length, n);
+  const boxes = [0, 1, 2].map((x) => primitiveEntity('box', { dx: 3, dy: 2, dz: 2 }, [x, 0, 0], { props: B }));
+  const S = rig(boxes);
+  const original = structuredClone(S.all());
+  const r = await solidBooleanCommand(S.doc, 'union', S.ids, [], opts);
+  assert.equal(r.ok, false);
+  assert.match(r.msg, /su geçirmez değil/);
+  assert.equal(S.doc.undoStack.length, 1);
+  assert.deepEqual(S.all(), original);
+});
+
+test('iptal: sonraki profil ve farkın ikinci işlemi işçiye gönderilmez', async () => {
+  const R = rig([rect(1, 1, 2, 3), rect(5, 1, 2, 3)]);
+  const S = rig([0, 1, 2].map((x) => primitiveEntity('box', { dx: 3, dy: 2, dz: 2 }, [x, 0, 0], { props: B })));
+  const inline = createKernel({ worker: false });
+  for (const command of [
+    (opts) => extrudeCommand(R.doc, R.ids, 3, opts),
+    (opts) => revolveCommand(R.doc, R.ids, [0, 0], [1, 0], 360, opts),
+    (opts) => solidBooleanCommand(S.doc, 'subtract', S.ids.slice(0, 2), S.ids.slice(2), opts),
+  ]) {
+    const c = new AbortController();
+    let count = 0;
+    const kernel = { async run(op, p) {
+      count++;
+      const r = await inline.run(op, p);
+      c.abort();
+      return r;
+    } };
+    assert.equal((await command({ kernel, signal: c.signal })).cancelled, true);
+    assert.equal(count, 1);
+    assert.equal(R.doc.undoStack.length, 1);
+    assert.equal(S.doc.undoStack.length, 1);
+  }
 });
 
 test('Esc hesabı keser: sonuç yazılmaz, yeni komut etkilenmez; işçi yeniden kurulur', async () => {

@@ -5,6 +5,8 @@ import { unzipSync, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { CadDocument } from '../src/document.js';
 import '../src/ext/solid3d.js';
 import { export3D } from '../src/export3d.js';
+import { assignObjects, assignBlock, setLayerRule } from '../src/render/materials.js';
+import { commitMaterials, materialsStateOf } from '../src/ext/materials.js';
 import { makeSolidEntity } from '../src/kernel3d/api.js';
 import { primitive, xf3Mesh, translate3 } from '../src/kernel3d/solids.js';
 import { csgBoolean } from '../src/kernel3d/csg.js';
@@ -21,6 +23,41 @@ const read = {
     return makeMesh(get(p.attributes.POSITION).map((q, i) => q + T[i % 3]), get(p.indices));
   },
 };
+
+test('GLB ve glTF: aynı renkte ayrı malzemeler, blok ataması, seçim, geri al ve yeniden aç', () => {
+  const doc = new CadDocument();
+  const box = () => makeSolidEntity(primitive('box', { dx: 2, dy: 3, dz: 4 }), { layer: '0' });
+  doc.blocks.set('B', { name: 'B', basePoint: { x: 0, y: 0 }, entities: [box()] });
+  const [a, b] = doc.addEntities('x', [box(), { type: 'INSERT', layer: '0', name: 'B', insertionPoint: { x: 10, y: 0 } }]);
+  const render = (d, format, ids) => {
+    const r = export3D(d, format, { ids, materials: materialsStateOf(d) });
+    assert.ok(!r.error, r.error);
+    const data = r.files[0].data;
+    return JSON.parse(format === 'glb' ? strFromU8(data.slice(20, 20 + new DataView(data.buffer).getUint32(12, true))) : data);
+  };
+  const uid = doc.items.get(a).e.uid;
+  commitMaterials(doc, 'M', (s) => {
+    setLayerRule(s, '0', 'pano-boya-acik-gri');
+    assignBlock(s, 'B', 'cam-seffaf');
+    assignObjects(s, [uid], 'bakir-bara');
+  });
+  for (const format of ['gltf', 'glb']) {
+    const data = render(doc, format);
+    const surfaces = data.meshes[0].primitives.map((p) => data.materials[p.material]);
+    assert.deepEqual(surfaces.map((m) => m.extras.voltcad.id), ['bakir-bara', 'cam-seffaf']);
+    assert.equal(surfaces[0].pbrMetallicRoughness.metallicFactor, 1);
+    assert.equal(surfaces[1].extensions.KHR_materials_transmission.transmissionFactor, 0.9);
+    assert.deepEqual(data.extensionsUsed, ['KHR_materials_transmission']);
+    assert.equal(render(doc, format, [b]).materials.length, 1);
+  }
+  const restored = new CadDocument();
+  restored.loadNative(JSON.parse(JSON.stringify(doc.toNative())), 'kopya.vcad');
+  assert.deepEqual(render(restored, 'gltf').materials, render(doc, 'gltf').materials);
+  doc.undo();
+  assert.match(render(doc, 'gltf').materials[0].name, /^renk_/);
+  doc.redo();
+  assert.equal(render(doc, 'gltf').materials[0].extras.voltcad.id, 'bakir-bara');
+});
 
 test('delikli plaka ve küre: dört biçimde hacim, kapalılık, konum', () => {
   for (const { units, at, s, un } of [{ units: 4, at: [100, 200, 0], s: 100, un: 'mm' }, { units: 6, at: [500000, 4400000, 900], s: 1, un: 'm' }]) {

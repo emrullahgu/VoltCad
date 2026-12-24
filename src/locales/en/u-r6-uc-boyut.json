@@ -39,6 +39,10 @@
   "Düzlemin {n}. noktasını belirtin (x,y,z)": "Specify point {n} on the plane (x,y,z)",
   "SLICE: katı (VSOLID) seçilmedi": "SLICE: no solid (VSOLID) selected",
   "sonuç su geçirmez değil": "the result is not watertight",
+  "Katı hacmi geçersiz": "Invalid solid volume",
+  "Yüzey alanı: {area}": "Surface area: {area}",
+  "Hacmi hesaplanan katılar: {n}/{total}": "Solids with calculated volume: {n}/{total}",
+  "Açık ağ ({id}) IFC’ye yüzey olarak yazıldı, hacim hesaplanmadı.": "Open mesh ({id}) exported to IFC as a surface. Volume was not calculated.",
   "SLICE: işlem sırasında çizim değişti — yeniden deneyin": "SLICE: the drawing changed during the operation — try again",
   " — düzlem {n} katıyı kesmiyor (değişmedi)": {
     "one": " — the plane does not cut {n} solid (unchanged)",
@@ -195,6 +199,10 @@
     "one": " — {n} ACIS solid / mesh object can only be moved in the XY plane and was skipped: use CONVTOSOLID first",
     "other": " — {n} ACIS solids / mesh objects can only be moved in the XY plane and were skipped: use CONVTOSOLID first"
   },
+  "Malzeme dokuları aktarılmadı. Renk ve yüzey özellikleri yazıldı.": "Material textures were omitted. Colours and surface properties were exported.",
+  "3B tutamaçla taşı": "Move with 3D grip",
+  "{axis} ekseninde taşı (Esc: iptal)": "Move along the {axis} axis (Esc to cancel)",
+  " Atanmış render malzemeleri yüzlerde çizim renginin yerine geçer.": " Assigned render materials override drawing colours on faces.",
   "{n} blok parçalanamadı: içindeki ACIS katısı ağa çevrilemiyor ya da blok çok büyük; olduğu gibi bırakıldı": {
     "one": "{n} block could not be exploded: the ACIS solid inside cannot be converted to a mesh or the block is too large; left as it is",
     "other": "{n} blocks could not be exploded: the ACIS solids inside cannot be converted to a mesh or the blocks are too large; left as they are"

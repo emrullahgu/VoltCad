@@ -8,10 +8,100 @@ import '../src/ext/solid3d.js';
 import { primitiveEntity } from '../src/ext/solid3dcmds.js';
 import { ownerOf, pickObject, highlightLines, eachOwned } from '../src/pick3d.js';
 import { clickMode, givePoint } from '../src/ext/pick3d.js';
+import { gripSelection, moveGrip, projectGrips, gripDistance, attachGrips } from '../src/grip3d.js';
+import { solidInfo } from '../src/kernel3d/api.js';
 
 const box = (x, y, z, s) => ({ type: 'LWPOLYLINE', layer: '0', flag: 1, elevation: z, thickness: s, vertices: [[x, y], [x + s, y], [x + s, y + s], [x, y + s]].map(([a, b]) => ({ x: a, y: b, bulge: 0 })) });
 const line = (a, b) => ({ type: 'LINE', layer: '0', startPoint: { x: a[0], y: a[1], z: a[2] }, endPoint: { x: b[0], y: b[1], z: b[2] } });
 const col = () => '#ffffff';
+
+test('3B tutamaç: UTM, dik ve perspektif izdüşümde eksen boyunca uzaklık', () => {
+  const p = new THREE.Vector3(500000, 4400000, 100);
+  for (const camera of [new THREE.PerspectiveCamera(45, 4 / 3, 0.1, 1000), new THREE.OrthographicCamera(-40, 40, 30, -30, 0.1, 1000)]) {
+    camera.position.copy(p).add(new THREE.Vector3(30, -45, 60));
+    camera.up.set(0, 0, 1);
+    camera.lookAt(p);
+    const start = projectGrips(camera, p.toArray(), 800, 600);
+    for (const [i, axis] of start.axes.entries()) {
+      for (const d of [-12, 18]) {
+        const q = p.clone().setComponent(i, p.getComponent(i) + d).project(camera);
+        const dx = (q.x + 1) * 400 - start.x, dy = (1 - q.y) * 300 - start.y;
+        assert.ok(Math.abs(gripDistance(axis, dx, dy) - d) < 1e-7);
+      }
+    }
+    camera.position.copy(p).add(new THREE.Vector3(0, 0, 60));
+    camera.up.set(0, 1, 0);
+    camera.lookAt(p);
+    assert.equal(projectGrips(camera, p.toArray(), 800, 600).axes[2], null);
+  }
+});
+
+test('3B tutamaç: kilit, seçim değişikliği, tek geri alma, katı ve çizgi birlikte taşınır', () => {
+  const doc = new CadDocument();
+  const [a, b] = doc.addEntities('x', [primitiveEntity('box', { dx: 2, dy: 3, dz: 4 }, [0, 0, 0], { props: { layer: '0' } }), line([0, 0, 0], [2, 0, 1])]);
+  const ed = { doc, sel: new Set([a, b]) }, selected = gripSelection(ed, doc);
+  const n = doc.undoStack.length;
+  doc.layers.get('0').locked = true;
+  assert.equal(moveGrip(ed, doc, selected, [0, 0, 4]), null);
+  doc.layers.get('0').locked = false;
+  ed.sel.delete(b);
+  assert.equal(moveGrip(ed, doc, selected, [0, 0, 4]), null);
+  ed.sel.add(b);
+  assert.equal(moveGrip(ed, doc, selected, [0, 0, 0]), null);
+  assert.equal(doc.undoStack.length, n);
+  assert.ok(moveGrip(ed, doc, selected, [0, 0, 4]).ok);
+  assert.equal(doc.undoStack.length, n + 1);
+  const info = solidInfo(doc.items.get(a).e);
+  assert.ok(info.closed);
+  assert.equal(info.volume, 24);
+  assert.equal(info.area, 52);
+  assert.deepEqual(info.centroid, [1, 1.5, 6]);
+  assert.equal(doc.items.get(b).e.endPoint.z, 5);
+  assert.equal(moveGrip(ed, doc, selected, [0, 0, 4]), null, 'eski sürükleme tekrar uygulanamaz');
+  doc.undo();
+  assert.equal(doc.items.get(b).e.endPoint.z, 1);
+  assert.deepEqual(solidInfo(doc.items.get(a).e).centroid, [1, 1.5, 2]);
+});
+
+test('3B tutamaç: işaretçi önizlemesi, Esc, yakalama kaybı ve bırakma', () => {
+  const doc = new CadDocument(), ids = doc.addEntities('x', [line([0, 0, 0], [2, 0, 0])]);
+  const ed = { doc, sel: new Set(ids), app: { in3D: true }, r: {} };
+  const D = new EventTarget();
+  D.defaultView = new EventTarget();
+  D.createElement = () => ({
+    style: {}, children: [], append(child) { this.children.push(child); }, remove() {},
+    setPointerCapture() { this.captured = true; }, hasPointerCapture() { return this.captured; }, releasePointerCapture() { this.captured = false; },
+  });
+  const container = D.createElement();
+  container.ownerDocument = D;
+  const camera = new THREE.OrthographicCamera(-40, 40, 30, -30, 0.1, 1000);
+  camera.position.z = 50;
+  const hi = new THREE.Group();
+  const v = { container, doc, camera, canvas: { clientWidth: 800, clientHeight: 600 }, clip: { on: false }, render() { grips.draw(); } };
+  const grips = attachGrips(v, () => ed, hi);
+  try {
+    grips.sync([0, 0, 0, 2, 0, 0], true);
+    const button = container.children[0].children[1];
+    const ev = { pointerId: 1, button: 0, clientX: 100, clientY: 50, preventDefault() {} };
+    const drag = () => {
+      button.onpointerdown(ev);
+      button.onpointermove({ ...ev, clientX: 130 });
+      assert.equal(hi.position.x, 3);
+      assert.equal(doc.items.get(ids[0]).e.startPoint.x, 0);
+    };
+    drag();
+    D.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
+    assert.equal(hi.position.x, 0);
+    button.onpointerup(ev);
+    drag();
+    button.onlostpointercapture(ev);
+    assert.equal(hi.position.x, 0);
+    drag();
+    button.onpointerup(ev);
+    assert.equal(doc.items.get(ids[0]).e.startPoint.x, 3);
+    assert.equal(doc.undoStack.length, 2);
+  } finally { grips.dispose(); }
+});
 /** (x,y,z) noktasına bakan kamera ve o noktanın ekran konumunda sorgu */
 function query(eye, at, p, x = {}) {
   const c = new THREE.PerspectiveCamera(45, 800 / 600, 0.1, 1e5); c.up.set(0, 0, 1); c.position.set(...eye); c.lookAt(...at); c.updateMatrixWorld();

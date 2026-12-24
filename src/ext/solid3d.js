@@ -26,7 +26,7 @@ import { featureEdges, chainEdges, polyfaceChunks, makeMesh, makeWelder, orientO
 import { separateSheets } from '../kernel3d/localcsg.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 import { brepState, hasBrep, dropBrep, countBrep } from '../brep/entity.js'; // brep-solid-model
-import { runSolidJob, cancelled, isAborted } from '../solidjob.js';
+import { runSolidJob, cancelled, isAborted, checkedResult } from '../solidjob.js';
 import { promptTool, prompt } from '../prompt.js';
 import { exactProps, measureExact, inertiaSummary } from '../brep/massprop.js'; // brep-solid-model
 import { xf3Mesh } from '../kernel3d/solids.js';
@@ -293,7 +293,6 @@ const bodyIds = (doc, ids) => ids.filter((id) => isSolidLike(doc.items.get(id)?.
 /** Zaman uyumsuz işlem sırasında işlenen değişti mi (nesne nesnesi değiştiyse ya da silindiyse) */
 const snapshot = (doc, ids) => ids.map((id) => [id, doc.items.get(id)?.e]);
 const stale = (doc, snap) => snap.some(([id, e]) => doc.items.get(id)?.e !== e);
-const closedNote = (r) => (r.closed ? '' : t(' — Uyarı: sonuç su geçirmez değil ({boundary} açık / {nonManifold} manifold olmayan kenar)', { boundary: r.check?.boundary || 0, nonManifold: r.check?.nonManifold || 0 }));
 
 /**
  * KATIEXTRUDE / EXTRUDE: profillerden ekstrüzyon katıları. taper: koniklik açısı (derece; pozitif: uçta daralır).
@@ -306,8 +305,9 @@ export async function extrudeCommand(doc, ids, h, { taper = 0, signal = null, de
   const snap = snapshot(doc, prof);
   const made = [], errs = [];
   for (const id of prof) {
-    const e = doc.items.get(id).e;
-    try { made.push({ id, e, r: await extrudeSolid(e, +h, { segments, kernel, taper: ((+taper || 0) * Math.PI) / 180 }) }); } catch (err) { errs.push(String(err?.message || err)); }
+    if (isAborted(signal)) return cancelled('KATIEXTRUDE');
+    const e = doc.items.get(id)?.e;
+    try { made.push({ id, e, r: checkedResult(await extrudeSolid(e, +h, { segments, kernel, signal, taper: ((+taper || 0) * Math.PI) / 180 })) }); } catch (err) { errs.push(String(err?.message || err)); }
   }
   if (isAborted(signal)) return cancelled('KATIEXTRUDE');
   if (stale(doc, snap)) return { ok: false, msg: t('KATIEXTRUDE: işlem sırasında çizim değişti — yeniden deneyin'), ids: [] };
@@ -321,7 +321,7 @@ export async function extrudeCommand(doc, ids, h, { taper = 0, signal = null, de
   }
   doc.commit(`KATIEXTRUDE ${+h}`, changes);
   const vol = made.reduce((s, x) => s + (x.r.exact?.volume ?? x.r.volume), 0);
-  return { ok: true, ids: out, msg: t('KATIEXTRUDE: {n} katı, toplam hacim {vol}{v}{v1}', { n: made.length, vol: f3(vol, 6), v: errs.length ? tn(' — {n} profil atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : '', v1: made.map((x) => closedNote(x.r)).find(Boolean) || '' }) };
+  return { ok: true, ids: out, msg: t('KATIEXTRUDE: {n} katı, toplam hacim {vol}{v}{v1}', { n: made.length, vol: f3(vol, 6), v: errs.length ? tn(' — {n} profil atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : '', v1: '' }) };
 }
 
 /**
@@ -337,8 +337,9 @@ export async function revolveCommand(doc, ids, p0, p1, angleDeg = 360, { signal 
   const snap = snapshot(doc, prof);
   const made = [], errs = [];
   for (const id of prof) {
-    const e = doc.items.get(id).e;
-    try { made.push({ id, e, r: await revolveSolid(e, p0, p1, Math.max(-TAU, Math.min(TAU, ang)), { segments, kernel }) }); } catch (err) { errs.push(String(err?.message || err)); }
+    if (isAborted(signal)) return cancelled('DONDUR3B');
+    const e = doc.items.get(id)?.e;
+    try { made.push({ id, e, r: checkedResult(await revolveSolid(e, p0, p1, Math.max(-TAU, Math.min(TAU, ang)), { segments, kernel, signal })) }); } catch (err) { errs.push(String(err?.message || err)); }
   }
   if (isAborted(signal)) return cancelled('DONDUR3B');
   if (stale(doc, snap)) return { ok: false, msg: t('DONDUR3B: işlem sırasında çizim değişti — yeniden deneyin'), ids: [] };
@@ -364,6 +365,7 @@ export async function solidBooleanCommand(doc, kind, ids, subIds = [], { signal 
   const A = bodyIds(doc, ids);
   const B = kind === 'subtract' ? bodyIds(doc, subIds).filter((id) => !A.includes(id)) : [];
   const name = OP_TR[kind] || kind;
+  if (isAborted(signal)) return cancelled(name);
   if (kind === 'subtract') {
     if (!A.length) return { ok: false, msg: t('{name}: çıkarılacağı katı seçilmedi', { name }) };
     if (!B.length) return { ok: false, msg: t('{name}: çıkarılacak katı seçilmedi', { name }) };
@@ -374,11 +376,14 @@ export async function solidBooleanCommand(doc, kind, ids, subIds = [], { signal 
   let r, ents;
   try {
     ents = src.map((e) => solidOf(e));
+    if (ents.some((e) => !checkClosed(solidMesh(e)).closed)) return { ok: false, msg: t('Katı su geçirmez değil (açık yüzey); işlem yapılamadı') };
     if (kind === 'subtract') {
-      let base = A.length > 1 ? (await booleanSolids('union', ents.slice(0, A.length), { engine: eng, kernel })).mesh : solidWorldMesh(ents[0]);
+      let base = A.length > 1 ? checkedResult(await booleanSolids('union', ents.slice(0, A.length), { engine: eng, kernel })).mesh : solidWorldMesh(ents[0]);
+      if (isAborted(signal)) return cancelled(name);
       r = await kernel.run('boolean', { kind: 'subtract', meshes: [base, ...ents.slice(A.length).map((e) => solidWorldMesh(e))], engine: eng });
       base = null;
     } else r = await booleanSolids(kind, ents, { engine: eng, kernel });
+    if (r?.mesh?.tri?.length) checkedResult(r);
   } catch (err) { if (isAborted(signal)) return cancelled(name); return { ok: false, msg: t('{name}: işlem başarısız — {message}', { name, message: err?.message || err }) }; }
   if (isAborted(signal)) return cancelled(name);
   if (stale(doc, snap)) return { ok: false, msg: t('{name}: işlem sırasında çizim değişti — yeniden deneyin', { name }) };
@@ -389,7 +394,7 @@ export async function solidBooleanCommand(doc, kind, ids, subIds = [], { signal 
   doc.commit(t('Katı {name}', { name }), changes);
   // brep-solid-model (K-B6): ağ boolean'ı kesin B-rep'i taşıyamaz → sonuç ağ katısıdır, kullanıcıya bildirilir
   const brepDropped = ents.filter(hasBrep).length;
-  return { ok: true, id, brepDropped, msg: t('{name}: {n} katı → 1 katı, hacim {volume}, {mesh} üçgen (çekirdek: {backend}){r}', { name, n: all.length, volume: f3(r.volume, 6), mesh: triCount(r.mesh), backend: r.backend, r: closedNote(r) }) + (brepDropped ? brepDropNote(brepDropped) : '') + acisNote(src) };
+  return { ok: true, id, brepDropped, msg: t('{name}: {n} katı → 1 katı, hacim {volume}, {mesh} üçgen (çekirdek: {backend}){r}', { name, n: all.length, volume: f3(r.volume, 6), mesh: triCount(r.mesh), backend: r.backend, r: '' }) + (brepDropped ? brepDropNote(brepDropped) : '') + acisNote(src) };
 }
 
 /** Ağ boolean'ında düşen B-rep iletisi (OCCT komutuna yönlendirir) */
@@ -425,7 +430,7 @@ function exactLines(p, m) {
 /** ACIS katısının (3DSOLID / BODY) özellik metni; çözülemeyen katı nedeniyle bildirilir */
 function acisText(e) {
   let p;
-  try { p = acisProps(e); } catch (err) { return { volume: 0, text: t('{type}: özellikler hesaplanamadı — {message}', { type: e.type, message: err?.message || err }) }; }
+  try { p = acisProps(e); } catch (err) { return { volume: null, text: t('{type}: özellikler hesaplanamadı — {message}', { type: e.type, message: err?.message || err }) }; }
   const b = p.bbox;
   return { volume: p.volume, text: [
     t('{type} (ACIS katısı; eğri yüzlerde bağıl hata ~1e-4):', { type: e.type }),
@@ -445,14 +450,26 @@ export function solidMassProps(doc, ids, { live = null, needOcct = null } = {}) 
   const S = bodyIds(doc, ids);
   if (!S.length) return null;
   const parts = [];
-  let V = 0;
+  let V = 0, measured = 0;
   for (const [k, id] of S.entries()) {
     const e = doc.items.get(id).e;
-    if (isAcisSolid(e)) { const a = acisText(e); V += a.volume; parts.push((S.length > 1 ? t('Katı {k}\n', { k: k + 1 }) : '') + a.text); continue; }
+    const title = S.length > 1 ? t('Katı {k}\n', { k: k + 1 }) : '';
+    if (isAcisSolid(e)) {
+      const a = acisText(e);
+      if (a.volume != null) { V += a.volume; measured++; }
+      parts.push(title + a.text);
+      continue;
+    }
     const i = solidInfo(e);
+    if (!i.closed || !(i.volume > 0 && Number.isFinite(i.volume))) {
+      parts.push(title + t('Yüzey alanı: {area}', { area: f3(i.area, 6) }) + '\n'
+        + (i.closed ? t('Katı hacmi geçersiz') : t('Katı su geçirmez değil (açık yüzey); işlem yapılamadı')));
+      continue;
+    }
+    measured++;
     V += i.volume;
     const b = i.bbox || [0, 0, 0, 0, 0, 0];
-    let txt = t('{v}Hacim: {volume}\nYüzey alanı: {area}\n', { v: S.length > 1 ? t('Katı {k}\n', { k: k + 1 }) : '', volume: f3(i.volume, 6), area: f3(i.area, 6) })
+    let txt = t('{v}Hacim: {volume}\nYüzey alanı: {area}\n', { v: title, volume: f3(i.volume, 6), area: f3(i.area, 6) })
       + t('Sınır kutusu: X {v} – {v1}, Y {v2} – {v3}, Z {v4} – {v5}\n', { v: f3(b[0]), v1: f3(b[3]), v2: f3(b[1]), v3: f3(b[4]), v4: f3(b[2]), v5: f3(b[5]) })
       + t('Kütle merkezi (birim yoğunluk): {v}\n', { v: i.centroid.map((v) => f3(v, 4)).join('; ') })
       + t('Üçgen / köşe: {tris} / {verts} · su geçirmez: {v}', { tris: i.tris, verts: i.verts, v: i.closed ? t('evet') : t('HAYIR') });
@@ -464,7 +481,8 @@ export function solidMassProps(doc, ids, { live = null, needOcct = null } = {}) 
     if (needOcct?.has(id)) txt += '\n' + t('Bu dönüşümde alan/atalet önbellekten çıkarılamıyor. Kesin değer için B-rep modülünü kurun: OCCT komutu.');
     parts.push(txt);
   }
-  if (S.length > 1) parts.unshift(t('Toplam ({n} katı; örtüşen hacim iki kez sayılır)\nHacim: {V}', { n: S.length, V: f3(V, 6) }));
+  if (measured < S.length && S.length > 1) parts.unshift(t('Hacmi hesaplanan katılar: {n}/{total}', { n: measured, total: S.length }));
+  if (S.length > 1 && measured) parts.unshift(t('Toplam ({n} katı; örtüşen hacim iki kez sayılır)\nHacim: {V}', { n: measured, V: f3(V, 6) }));
   return parts.join('\n\n');
 }
 

@@ -171,6 +171,7 @@ const app = {
     $('#stSnap').textContent = snap ? { end: t('Uç nokta'), mid: t('Orta nokta'), center: t('Merkez'), ins: t('Ekleme noktası'), node: t('Nokta'), int: t('Kesişim'), quad: t('Çeyrek') }[snap.k] || '' : '';
   },
   onTool: (name) => {
+    if (app.in3D) v3?.render();
     document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('active', (b.dataset.cmd === (name || 'select'))));
     document.querySelectorAll('.sym-btn').forEach((b) => b.classList.toggle('active', name === 'symbol' && b.dataset.name === app.activeSymbol));
     $('#canvasWrap').classList.toggle('drawing', !!name && name !== 'pan');

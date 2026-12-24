@@ -111,10 +111,11 @@ export async function convToSolidCommand(doc, ids, { signal = null, delobj = get
   const changes = [], out = [];
   let vol = 0;
   for (const j of jobs) {
+    if (isAborted(signal)) return cancelled(N);
     const e = j.from[0][1];
     let mesh, exact = null;
     try {
-      if (isAcisSolid(e)) { mesh = solidWorldMesh(solidOf(e, segments)); } else if (j.mesh) mesh = healMesh(j.mesh); else { const r = await extrudeSolid(e, e.thickness * ocsSign(e), { segments, kernel }); mesh = r.mesh; exact = r.exact || null; }
+      if (isAcisSolid(e)) { mesh = solidWorldMesh(solidOf(e, segments)); } else if (j.mesh) mesh = healMesh(j.mesh); else { const r = await extrudeSolid(e, e.thickness * ocsSign(e), { segments, kernel, signal }); mesh = r.mesh; exact = r.exact || null; }
     } catch (err) { if (isAborted(signal)) break; errs.push(String(err?.message || err)); continue; }
     const c = checkClosed(mesh);
     if (!mesh.tri.length || !c.closed) { errs.push(t('yüzler kapalı bir hacim oluşturmuyor ({n} açık kenar)', { n: c.boundary + c.nonManifold })); continue; }

@@ -5,6 +5,7 @@
 // Saf dönüştürme kodu: src/export3d.js (three.js ile birlikte ilk kullanımda yüklenir).
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerExportItem, getHost } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
+import { materialsStateOf } from './materials.js';
 
 const PREF_KEY = 'voltcad.export3d';
 const DEF = { format: 'glb', unit: 'mm', origin: 'wcs', lines: true, yUp: true, mtl: true, selOnly: true };
@@ -37,7 +38,8 @@ async function runExport(format, o) {
   const F = M.FORMATS[format];
   const sel = o.selOnly ? modelSelection(H) : null;
   const name = String(H.app.fileName || 'cizim').replace(/\.(dwg|dxf|vcad)$/i, '');
-  const r = M.export3D(H.modelDoc, format, { ids: sel, lines: o.lines, origin: o.origin, unit: o.unit, yUp: o.yUp, mtl: o.mtl, name, date: new Date().toISOString().slice(0, 10) });
+  const materials = format === 'glb' || format === 'gltf' ? materialsStateOf(H.modelDoc) : null;
+  const r = M.export3D(H.modelDoc, format, { ids: sel, materials, lines: o.lines, origin: o.origin, unit: o.unit, yUp: o.yUp, mtl: o.mtl, name, date: new Date().toISOString().slice(0, 10) });
   if (r.error) { H.toast(`3DEXPORT: ${r.error}${r.warnings.length ? ' — ' + r.warnings.join('; ') : ''}`, true); return null; }
   let saved = 0;
   for (const f of r.files) {
@@ -91,7 +93,8 @@ async function exportDialog(preset = null) {
         obj: t('Wavefront OBJ: katman → nesne (o), renk → malzeme (usemtl, .mtl).'),
         '3mf': t('3MF: 3B baskı (PrusaSlicer, Cura, Bambu Studio). Katman → nesne, renk → temel malzeme. Z yukarı.'),
       };
-      info.textContent = notes[fmtSel.value] + (sel ? '' : t(' Seçim yok: tüm Model (kapalı/donuk katmanlar hariç) aktarılır.'));
+      const pbr = fmtSel.value === 'glb' || fmtSel.value === 'gltf';
+      info.textContent = notes[fmtSel.value] + (pbr ? t(' Atanmış render malzemeleri yüzlerde çizim renginin yerine geçer.') : '') + (sel ? '' : t(' Seçim yok: tüm Model (kapalı/donuk katmanlar hariç) aktarılır.'));
     };
     let lastUnit = o.unit;
     unitSel.addEventListener('change', () => { if (!unitSel.disabled) lastUnit = unitSel.value; });

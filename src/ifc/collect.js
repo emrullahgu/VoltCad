@@ -429,7 +429,13 @@ export function collectExport(doc, o = {}) {
         m = r.mesh;
       } else try { m = xfMesh(decodeMesh(e.mesh), e._xf || null, 0); } catch (err) { skipped.badGeometry++; warnings.push(t('VSOLID çözülemedi: {msg}', { msg: err.message })); continue; }
       const P = m.pos;
-      if (!P.length || !m.tri.length) { skipped.badGeometry++; continue; }
+      if (!P.length || !m.tri.length) {
+        skipped.badGeometry++;
+        warnings.push(t('VSOLID çözülemedi: {msg}', { msg: t('Katı hacmi geçersiz') }));
+        continue;
+      }
+      const closed = checkClosed(m).closed;
+      if (!closed) warnings.push(t('Açık ağ ({id}) IFC’ye yüzey olarak yazıldı, hacim hesaplanmadı.', { id: e.handle || id }));
       let mn = [Infinity, Infinity, Infinity];
       const W = new Float64Array(P.length);
       for (let i = 0; i < P.length; i += 3) {
@@ -447,8 +453,8 @@ export function collectExport(doc, o = {}) {
       const op = e.history?.op || 'import', nm = acis ? e.type : `VSOLID (${op})`;
       items.push({
         key: keyOf(e, id), uid: e.uid || null, cls: 'IfcBuildingElementProxy', pre: 'ELEMENT', name: nm, desc: tOut('VoltCAD katısı'),
-        typeKey: 'IfcBuildingElementProxy|ELEMENT|VSOLID', typeName: tOut('VoltCAD katısı'), at: mn, rot: 0, body: { kind: 'mesh', pos: W, tri: m.tri, closed: checkClosed(m).closed },
-        p: { uid: e.uid || null, source: acis ? `AutoCAD ${e.type}` : `VoltCAD VSOLID (${op})`, layer: e.layer || '0', volume: Math.abs(vol) || null },
+        typeKey: 'IfcBuildingElementProxy|ELEMENT|VSOLID', typeName: tOut('VoltCAD katısı'), at: mn, rot: 0, body: { kind: 'mesh', pos: W, tri: m.tri, closed },
+        p: { uid: e.uid || null, source: acis ? `AutoCAD ${e.type}` : `VoltCAD VSOLID (${op})`, layer: e.layer || '0', volume: closed ? Math.abs(vol) || null : null },
       });
     }
   }

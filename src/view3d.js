@@ -85,7 +85,7 @@ export function collect3D(doc, colorOf) {
     const lay = e.layer === '0' && layer ? layer : e.layer || '0';
     if (!layerShown(doc.layers, lay)) return;
     // nesne rengi (ACI 1–255 / gerçek renk / ByBlock: üst bloktan); ByLayer ise katman rengi (colorOf)
-    const col = colorOf({ layer: lay, color: entColor(e, color) ?? null, e });
+    const col = colorOf({ layer: lay, color: entColor(e, color) ?? null, e, block: chain?.name, insertUid: chain?.uid });
     if (pv3.length) for (const pv of pv3) { try { if (pv.entity?.(e, { ...papi, m, zOff, col, layer: lay, depth })) return; } catch (err) { console.warn('3B sağlayıcı', err); } } // d3a/kernel3d
     const P2 = (x, y) => apply(m, x, y);
     // OCS'si ters (ekstrüzyon 0,0,−1) nesneler: keyfi eksen algoritması → WCS (x, y, z) = (−x, y, −z); kalınlık ekstrüzyon yönünde
@@ -137,7 +137,7 @@ export function collect3D(doc, colorOf) {
         const blk = doc.blocks.get(e.name);
         if (!blk || inBlockChain(chain, e.name)) return; // döngüsel blok başvurusu: geri kenar atlanır (aksi halde üstel açılım)
         if (over()) return;
-        const sub = { name: e.name, up: chain };
+        const sub = { name: e.name, uid: e.uid, up: chain };
         const bp = blk.basePoint || { x: 0, y: 0 };
         const ip = e.insertionPoint;
         // OCS'si ters blok: 2B'deki gibi x aynalanır; Z (ekleme noktası, içerik, kalınlık) işaret değiştirir

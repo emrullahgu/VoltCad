@@ -81,6 +81,7 @@ export function attachViewerTools(v) {
     if (on) out.textContent = t('1. köşeyi seçin');
     else if (!v.lastMeasure) out.textContent = '';
     sync();
+    v.render();
   }
   const P = (p) => ({ x: p.x, y: p.y, z: p.z });
   function click(ev) {
@@ -113,7 +114,7 @@ export function attachViewerTools(v) {
       st.sec = { mode, pts: [] };
       v.canvas.style.cursor = 'crosshair';
       out.textContent = mode === 'p3' ? t('Kesit: 1. köşeyi seçin (3 köşe)') : t('Kesit: bir yüze tıklayın');
-      sync(); return;
+      sync(); v.render(); return;
     }
     sync();
   }

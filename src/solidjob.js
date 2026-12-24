@@ -7,6 +7,13 @@ import { t } from './i18n.js';
 export const cancelled = (name) => ({ ok: false, cancelled: true, ids: [], msg: t('{name} iptal edildi', { name }) });
 export const isAborted = (signal) => signal?.aborted === true;
 
+/** İşçinin denetlediği ağ, kaynak nesnelerin yerine geçmeden önce kapalı ve pozitif hacimli olmalı. */
+export function checkedResult(r) {
+  if (!r.closed) throw new Error(t('sonuç su geçirmez değil'));
+  if (!(r.volume > 0 && Number.isFinite(r.volume))) throw new Error(t('Katı hacmi geçersiz'));
+  return r;
+}
+
 /**
  * İşi etkin araca bağlar. tool null ise (eylemden gelen komut) bekleme aracı kurulur.
  * @param {(signal: AbortSignal) => Promise<{ok, msg, cancelled?}>} job
@@ -27,5 +34,5 @@ export function runSolidJob(ed, tool, name, job, report, { stop = () => sharedKe
     if (ed.tool === tool) ed.finishTool?.();
     report(ed, r);
   };
-  return Promise.resolve().then(() => job(ctl.signal)).then(done, (err) => done({ ok: false, ids: [], msg: `${name}: ${err?.message || err}` }));
+  return Promise.resolve().then(() => ctl.signal.aborted ? cancelled(name) : job(ctl.signal)).then(done, (err) => done({ ok: false, ids: [], msg: `${name}: ${err?.message || err}` }));
 }

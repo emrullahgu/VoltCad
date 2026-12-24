@@ -8,12 +8,12 @@ import { registerCommand, registerTool, registerMenuItem, getSysvar, getHost } f
 import { linePath, drawLabel, newId } from '../editor.js';
 import { prompt, promptTool } from '../prompt.js';
 import { askObjects, distOpts, msg } from '../commands/util.js';
-import { runSolidJob, cancelled, isAborted } from '../solidjob.js';
+import { runSolidJob, cancelled, isAborted, checkedResult } from '../solidjob.js';
 import { currentElevation } from './model3d.js';
 import { extrudeHeightFromPoints } from './solid3d.js';
 import { isSolid, isSolidProfile, makeSolidEntity, setAnalytic, solidWorldMesh, sharedKernel, styleProps } from '../kernel3d/api.js';
 import { solidProfileOf } from '../kernel3d/profile.js';
-import { encodeMesh, meshBBox, meshVolume } from '../kernel3d/mesh.js';
+import { encodeMesh, meshBBox, meshVolume, checkClosed } from '../kernel3d/mesh.js';
 import { primitive, primitiveProps, xf3Mesh, xf3Props, translate3, rotate3, mirror3, scale3, align3, mul3, cross3, sub3, dot3, unit3 } from '../kernel3d/solids.js';
 import { transform3Command } from '../xform3d.js';
 import { hasBrep, dropBrep } from '../brep/entity.js';
@@ -216,10 +216,16 @@ export async function sliceCommand(doc, ids, plane, { keep = 'both', signal = nu
   const src = S.map((id) => [id, doc.items.get(id).e]), changes = [], out = [], errs = [];
   let miss = 0, brep = 0, n = 0;
   for (const [id, e] of src) {
+    if (isAborted(signal)) return cancelled('SLICE');
     let r, s;
-    try { s = solidOf(e); r = await kernel.run('slice', { mesh: solidWorldMesh(s), n: plane.n, c: plane.c }); } catch (err) { if (isAborted(signal)) break; errs.push(String(err?.message || err)); continue; }
+    try {
+      s = solidOf(e);
+      const mesh = solidWorldMesh(s);
+      if (!checkClosed(mesh).closed) throw new Error(t('Katı su geçirmez değil (açık yüzey); işlem yapılamadı'));
+      r = await kernel.run('slice', { mesh, n: plane.n, c: plane.c });
+      if (r.pos && r.neg) { checkedResult(r.pos); checkedResult(r.neg); }
+    } catch (err) { if (isAborted(signal)) break; errs.push(String(err?.message || err)); continue; }
     if (!r.pos || !r.neg) { miss++; continue; }
-    if (!r.pos.closed || !r.neg.closed) { errs.push(t('sonuç su geçirmez değil')); continue; }
     n++;
     if (hasBrep(e)) brep++;
     (keep === 'both' ? [r.pos, r.neg] : [r[keep]]).forEach((q, k) => {
@@ -270,14 +276,17 @@ export async function loftCommand(doc, ids, { signal = null, delobj = getSysvar(
   if (sections.length < 2) return { ok: false, ids: [], msg: t('LOFT: en az iki kapalı kesit seçin (polyline, daire, elips, bölge; uçta nokta olabilir)') };
   sections.sort((a, b) => a.z - b.z);
   let r;
-  try { r = await kernel.run('loft', { sections: sections.map(({ rings, point, z }) => (rings ? { rings, z } : { point, z })) }); } catch (err) { return isAborted(signal) ? cancelled('LOFT') : { ok: false, ids: [], msg: 'LOFT: ' + (err?.message || err) }; }
+  if (isAborted(signal)) return cancelled('LOFT');
+  try {
+    r = checkedResult(await kernel.run('loft', { sections: sections.map(({ rings, point, z }) => (rings ? { rings, z } : { point, z })) }));
+  } catch (err) { return isAborted(signal) ? cancelled('LOFT') : { ok: false, ids: [], msg: 'LOFT: ' + (err?.message || err) }; }
   if (isAborted(signal)) return cancelled('LOFT');
   if (src.some(([id, e]) => doc.items.get(id)?.e !== e)) return { ok: false, ids: [], msg: t('LOFT: işlem sırasında çizim değişti — yeniden deneyin') };
   const first = sections.find((s) => s.rings).e, id = newId();
   const changes = [{ id, before: null, after: makeSolidEntity(r.mesh, styleProps(first), { op: 'loft', operands: sections.map((s) => s.e.uid) }) }];
   if (delobj) for (const s of sections) changes.push({ id: s.id, before: clone(s.e), after: null });
   doc.commit('LOFT', changes);
-  return { ok: true, ids: [id], msg: t('LOFT: {n} kesitten katı, hacim {v}', { n: sections.length, v: f3(r.volume, 6) }) + (r.closed ? '' : t(' — Uyarı: sonuç su geçirmez değil')) };
+  return { ok: true, ids: [id], msg: t('LOFT: {n} kesitten katı, hacim {v}', { n: sections.length, v: f3(r.volume, 6) }) };
 }
 registerCommand(['LOFT', 'KESITARASI', 'KESİTARASI'], 'solidLoft');
 registerTool('solidLoft', (ed) => {
@@ -291,8 +300,10 @@ registerMenuItem({ label: t('3B katı: Kesitler arası katı (LOFT)'), kbd: 'LOF
 // ---------------------------------------------------------------- INTERFERE
 /** Katı çiftlerinin kesişimi. @returns {Promise<{ok, msg, pairs: [{a, b, volume, mesh}]}>} */
 export async function interfereSolids(doc, ids, { signal = null, kernel = sharedKernel() } = {}) {
+  if (isAborted(signal)) return { ...cancelled('INTERFERE'), pairs: [] };
   const S = solidsOf(doc, ids).map((id) => { const e = doc.items.get(id).e, mesh = solidWorldMesh(solidOf(e)); return { id, e, mesh, b: meshBBox(mesh) }; });
   if (S.length < 2) return { ok: false, ids: [], pairs: [], msg: t('INTERFERE: en az iki katı (VSOLID) seçin') };
+  if (S.some(({ mesh }) => !checkClosed(mesh).closed)) return { ok: false, ids: [], pairs: [], msg: t('Katı su geçirmez değil (açık yüzey); işlem yapılamadı') };
   const pairs = [];
   for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) {
     const A = S[i], B = S[j];
@@ -300,8 +311,10 @@ export async function interfereSolids(doc, ids, { signal = null, kernel = shared
     let r;
     try { r = await kernel.run('boolean', { kind: 'intersect', meshes: [A.mesh, B.mesh], engine: getSysvar('VCSOLIDKERNEL', 'auto') }); } catch (err) { if (isAborted(signal)) return { ...cancelled('INTERFERE'), pairs: [] }; throw err; }
     if (isAborted(signal)) return { ...cancelled('INTERFERE'), pairs: [] };
+    if (r.mesh.tri.length) checkedResult(r);
     if (r.mesh.tri.length && r.volume > 1e-9 * Math.min(Math.abs(meshVolume(A.mesh)), Math.abs(meshVolume(B.mesh)))) pairs.push({ a: A.id, b: B.id, volume: r.volume, mesh: r.mesh });
   }
+  if (S.some(({ id, e }) => doc.items.get(id)?.e !== e)) return { ok: false, ids: [], pairs: [], msg: t('işlem sırasında çizim değişti — yeniden deneyin') };
   return { ok: true, pairs, ids: [...new Set(pairs.flatMap((p) => [p.a, p.b]))], msg: pairs.length ? tn('INTERFERE: {n} çakışma, toplam hacim {v}', pairs.length, { v: f3(pairs.reduce((s, p) => s + p.volume, 0), 6) }) : t('INTERFERE: seçilen katılar çakışmıyor') };
 }
 registerCommand(['INTERFERE', 'INF', 'GIRISIM', 'GİRİŞİM'], 'solidInterfere');

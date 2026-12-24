@@ -23,7 +23,7 @@ import {
   analyzeTrays, listRuns, applyLengths, replayLengths, feederKey,
 } from '../tray3d.js';
 import { registerTray3dPack, TRAY3D_PACK } from '../rules/tray3d.js';
-import { runSolidJob, cancelled, isAborted } from '../solidjob.js';
+import { runSolidJob, cancelled, isAborted, checkedResult } from '../solidjob.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 
 registerTray3dPack();
@@ -141,10 +141,11 @@ export async function sweepCommand(doc, profileIds, pathId, opts = {}) {
   const snap = [pathId, ...prof].map((id) => [id, doc.items.get(id)?.e]);
   const made = [], errs = [], warns = [];
   for (const id of prof) {
-    const e = doc.items.get(id).e;
+    if (isAborted(signal)) return cancelled('SUPUR');
+    const e = doc.items.get(id)?.e;
     try {
       const s = sweepEntities(e, path, { ...o, segments });
-      const r = await kernel.run('heal', { mesh: s.mesh });
+      const r = checkedResult(await kernel.run('heal', { mesh: s.mesh }));
       made.push({ id, e, r, s });
       warns.push(...s.warnings);
     } catch (err) { errs.push(String(err?.message || err)); }
@@ -162,12 +163,10 @@ export async function sweepCommand(doc, profileIds, pathId, opts = {}) {
   }
   doc.commit('SUPUR', changes);
   const vol = made.reduce((s, x) => s + x.r.volume, 0);
-  const open = made.find((x) => !x.r.closed);
   return {
     ok: true, ids,
     msg: t('SUPUR: {n} katı, yol boyu {n2}, toplam hacim {vol}', { n: made.length, n2: f1(made[0].s.length, 3), vol: f1(vol, 3) })
-      + `${warns.length ? t(' — Uyarı: {v}', { v: [...new Set(warns)].join('; ') }) : ''}${errs.length ? tn(' — {n} profil atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : ''}`
-      + `${open ? t(' — Uyarı: sonuç su geçirmez değil') : ''}`,
+      + `${warns.length ? t(' — Uyarı: {v}', { v: [...new Set(warns)].join('; ') }) : ''}${errs.length ? tn(' — {n} profil atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : ''}`,
   };
 }
 

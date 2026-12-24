@@ -197,7 +197,7 @@ export function setAnalytic(e, props) {
  * Profil nesnesinden ekstrüzyon ağı (REGION'da birden çok dış halka: ayrık katılar tek ağda).
  * @returns {Promise<{mesh, volume, closed, backend}>}
  */
-export async function extrudeSolid(e, h, { segments = 64, taper = 0, kernel = sharedKernel() } = {}) {
+export async function extrudeSolid(e, h, { segments = 64, taper = 0, kernel = sharedKernel(), signal = null } = {}) {
   const pr = solidProfileOf(e, { segments });
   if (!pr) throw new Error(t('Profil kapalı polyline, daire, elips ya da bölge (REGION) olmalı'));
   if (e.type === 'CIRCLE') { // tam daire: konik uç yarıçapı ve kütle özellikleri kesindir
@@ -210,7 +210,10 @@ export async function extrudeSolid(e, h, { segments = 64, taper = 0, kernel = sh
     return { ...r, exact: props };
   }
   const parts = [];
-  for (const rings of pr.groups) parts.push(await kernel.run('extrude', { rings, z0: pr.z, h, taper }));
+  for (const rings of pr.groups) {
+    signal?.throwIfAborted();
+    parts.push(await kernel.run('extrude', { rings, z0: pr.z, h, taper }));
+  }
   const ex = (r) => { const x = taper ? null : agrees(extrudeProps(e, h), r.volume); return x ? { ...r, exact: x } : r; }; // yaylı kenarlar: kesin değerler
   if (parts.length === 1) return ex(parts[0]);
   const mesh = concatMeshes(parts.map((p) => p.mesh));
@@ -222,11 +225,14 @@ export async function extrudeSolid(e, h, { segments = 64, taper = 0, kernel = sh
  * Profil nesnesinden döndürme ağı. Eksen: p0 → p1 (XY düzleminde), açı radyan (sağ el kuralı).
  * Bölgede bütün dış halkalar delikleriyle döndürülür.
  */
-export async function revolveSolid(e, p0, p1, angle = Math.PI * 2, { segments = 48, kernel = sharedKernel() } = {}) {
+export async function revolveSolid(e, p0, p1, angle = Math.PI * 2, { segments = 48, kernel = sharedKernel(), signal = null } = {}) {
   const pr = solidProfileOf(e, { segments: Math.max(16, segments) });
   if (!pr) throw new Error(t('Profil kapalı polyline, daire, elips ya da bölge (REGION) olmalı'));
   const parts = [];
-  for (const rings of pr.groups) parts.push(await kernel.run('revolve', { rings, p0: [p0[0], p0[1]], d: [p1[0] - p0[0], p1[1] - p0[1]], angle, seg: segments }));
+  for (const rings of pr.groups) {
+    signal?.throwIfAborted();
+    parts.push(await kernel.run('revolve', { rings, p0: [p0[0], p0[1]], d: [p1[0] - p0[0], p1[1] - p0[1]], angle, seg: segments }));
+  }
   let r = parts[0];
   if (parts.length > 1) {
     const mesh = concatMeshes(parts.map((p) => p.mesh)), c = checkClosed(mesh);

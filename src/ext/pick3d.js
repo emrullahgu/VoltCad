@@ -7,6 +7,7 @@ import { keepsPoint } from '../section3d.js';
 import { pickObject, highlightLines, rayFaces } from '../pick3d.js';
 import { isSelecting, pickId } from '../selection.js';
 import { t } from '../i18n.js';
+import { attachGrips } from '../grip3d.js';
 
 export const VERTEX_PX = 12;
 const HILITE = 0x2f9bff;
@@ -30,6 +31,7 @@ registerView3DAddon((v) => {
   marker.style.cssText = 'position:absolute;width:12px;height:12px;margin:-7px 0 0 -7px;border:2px solid #35d07f;pointer-events:none;display:none;z-index:3';
   v.container.append(marker);
   const hi = new THREE.Group(); hi.renderOrder = 998; v.scene.add(hi);
+  const grips = attachGrips(v, ed, hi);
   let down = null, raf = 0, sig = null;
 
   const view = (ev) => {
@@ -86,8 +88,9 @@ registerView3DAddon((v) => {
     sig = s;
     for (const o of hi.children) { o.geometry.dispose(); o.material.dispose(); }
     hi.clear();
-    if (!v.data || !ids.size) return true;
-    const { pts } = highlightLines(v.data, ids);
+    if (!v.data || !ids.size) { grips.sync([], false); return true; }
+    const { pts, ids: drawn } = highlightLines(v.data, ids);
+    grips.sync(pts, drawn.size === ids.size && pts.length < 6e5);
     if (!pts.length) return true;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', v._rel(pts));
     const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: HILITE, depthTest: false })); l.renderOrder = 998;
@@ -98,6 +101,7 @@ registerView3DAddon((v) => {
   if (app) app.on3DSelection = () => { if (app.in3D && sync()) v.render(); };
   return {
     onBuild: () => sync(true),
-    dispose() { v.canvas.removeEventListener('pointermove', onMove); v.canvas.removeEventListener('pointerdown', onDown); v.canvas.removeEventListener('pointerup', onUp); marker.remove(); if (app) app.on3DSelection = null; },
+    afterRender: grips.draw,
+    dispose() { grips.dispose(); v.canvas.removeEventListener('pointermove', onMove); v.canvas.removeEventListener('pointerdown', onDown); v.canvas.removeEventListener('pointerup', onUp); marker.remove(); if (app) app.on3DSelection = null; },
   };
 });

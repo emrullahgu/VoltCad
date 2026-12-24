@@ -28,6 +28,7 @@ Kayıt, uygulamanın ortak kaydetme yardımcısıyla yapılır (masaüstünde Ka
 - Birim: `ölçek = INSUNITS_metre / çıktı_birimi_metre` (INSUNITS tablosu: AutoCAD DXF Reference, `$INSUNITS` 1–21; 0/tanımsız → mm kabul edilir ve uyarı verilir). Örnek: metre çizim → STL mm: ×1000.
 - Eksen: Y-yukarı biçimlerde (x, y, z) → (x, z, −y) (sağ el sistemi korunur).
 - glTF konumu: köşeler modelin merkezine göre float32 yazılır, merkez kök düğümün `translation` değerinde (JSON, float64) tutulur → büyük koordinatlı çizimlerde hassasiyet kaybı olmadan WCS konumu korunur. *Model merkezi* seçilirse öteleme yoktur.
+- **GLB / glTF:** MALZEME ataması varsa yüzler nesne, blok, katman ve proje önceliğine göre PBR malzemesi alır. Aynı renkte farklı malzemeler ayrı ilkel olarak yazılır. Geçirgenlik, kırılma indisi, vernik ve ışımada gereken `KHR_materials_*` uzantıları bildirilir. Doku başvurusu varsa uyarı verilir. Atamasız yüzler ve çizgiler çizim rengini kullanır.
 - Renk uzayı: glTF `baseColorFactor` doğrusal (linear) olduğundan sRGB → doğrusal dönüşüm: c ≤ 0,04045 ise c/12,92, değilse ((c + 0,055)/1,055)^2,4. MTL `Kd` sRGB/255 yazılır.
 - Normaller: STL'de her üçgen için n = (B − A) × (C − A) / |…|. glTF'de normal yazılmaz; glTF 2.0 gereği istemci düz (flat) normal hesaplar (CAD yüzleri için doğru görünüm).
 
