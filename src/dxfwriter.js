@@ -71,6 +71,7 @@ function writeText(w, e, t, layer) {
   if (t.rotation) w.g(50, t.rotation * R2D);
   if (t.xScale && t.xScale !== 1) w.g(41, t.xScale);
   if (t.obliqueAngle) w.g(51, t.obliqueAngle * R2D); // eğiklik (derece)
+  if (t.generationFlag) w.i(71, t.generationFlag); // ters / baş aşağı yazı
   if (ha) w.i(72, ha);
   if (ha || va) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; w.g(11, p.x); w.g(21, p.y); w.g(31, 0); }
   if (va) w.i(73, va);
@@ -113,7 +114,7 @@ function writeExploded(w, e, blocks) {
     } else if (p.t === 'text') {
       const ha = { left: 0, center: 1, right: 2 }[p.ha] ?? 0;
       const va = { alphabetic: 0, bottom: 1, middle: 2, top: 3 }[p.va] ?? 0;
-      writeText(w, pe, { startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: p.h, rotation: p.rot, text: p.str, halign: ha, valign: va, xScale: p.wf, obliqueAngle: p.obl }, p.layer);
+      writeText(w, pe, { startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: p.h, rotation: p.rot, text: p.str, halign: ha, valign: va, xScale: Math.abs(p.wf || 1), obliqueAngle: p.wf < 0 && p.obl ? -p.obl : p.obl, generationFlag: p.wf < 0 ? 2 : 0 }, p.layer);
     }
   }
 }
@@ -155,6 +156,12 @@ function writeEntity(w, e, blocks) {
       w.g(10, t.startPoint.x); w.g(20, t.startPoint.y); w.g(30, 0); w.g(40, t.textHeight || 2.5);
       w.s(1, t.text || ''); w.s(3, e.prompt || e.tag || ''); w.s(2, e.tag || 'TAG'); w.i(70, e.flags || 0);
       if (t.rotation) w.g(50, t.rotation * R2D);
+      if (t.xScale && t.xScale !== 1) w.g(41, t.xScale);
+      if (t.obliqueAngle) w.g(51, t.obliqueAngle * R2D);
+      if (t.generationFlag) w.i(71, t.generationFlag);
+      if (t.halign) w.i(72, t.halign);
+      if (t.halign || t.valign) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; w.g(11, p.x); w.g(21, p.y); w.g(31, 0); }
+      if (t.valign) w.i(74, t.valign);
       return;
     }
     case 'INSERT': {
@@ -179,6 +186,8 @@ function writeEntity(w, e, blocks) {
           w.s(1, t.text || ''); w.s(2, a.tag || 'TAG'); w.i(70, a.flags || 0);
           if (t.rotation) w.g(50, t.rotation * R2D);
           if (t.xScale && t.xScale !== 1) w.g(41, t.xScale);
+          if (t.obliqueAngle) w.g(51, t.obliqueAngle * R2D);
+          if (t.generationFlag) w.i(71, t.generationFlag);
           if (t.halign) w.i(72, t.halign);
           if (t.halign || t.valign) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; w.g(11, p.x); w.g(21, p.y); w.g(31, 0); }
           if (t.valign) w.i(74, t.valign);

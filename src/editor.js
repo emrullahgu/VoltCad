@@ -1420,7 +1420,7 @@ const TOOLS = {
     const ids = [...ed.sel];
     let t;
     const ttl = () => (t.copy ? i18n.t('DÖNDÜR (kopya)') : i18n.t('DÖNDÜR'));
-    const ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]) - (ed.ucs?.a || 0); // yazılan açı gibi UCS'nin X ekseninden
     function apply(angle) {
       ed.app.rotAngle = Math.round(((angle * 180) / Math.PI) * 1e6) / 1e6; // AutoCAD: sonraki DÖNDÜR'de varsayılan
       if (Math.abs(angle) < 1e-12 && !t.copy) { ed.finishTool(); return; }
@@ -1461,7 +1461,7 @@ const TOOLS = {
         if (!t.pts.length || t.ref === 'ref' || t.ref === 'pts1') return;
         if (t.ref === 'pick2') { linePath(ctx, r, [t.refPts[0], c]); return; }
         const [bx, by] = t.pts[0];
-        const a = (t.ref === 'pts2' ? ang(t.newPts[0], c) : Math.atan2(c[1] - by, c[0] - bx)) - (t.ref === 'new' || t.ref === 'pts2' ? t.refAng : 0);
+        const a = (t.ref === 'pts2' ? ang(t.newPts[0], c) : ang(t.pts[0], c)) - (t.ref === 'new' || t.ref === 'pts2' ? t.refAng : 0);
         linePath(ctx, r, [t.ref === 'pts2' ? t.newPts[0] : t.pts[0], c]);
         previewPrims(ctx, r, ed, ids, mul(translate(bx, by), mul(rotate(a), translate(-bx, -by))));
         label(ctx, r, c, `${fmt(deg(a), 2)}°`);
@@ -1540,7 +1540,7 @@ const TOOLS = {
     return promptTool(ed, {
       pts: [], m: null,
       base: () => t.pts[0],
-      start(tt) { t = tt; if (cv(ed, 'MIRRTEXT') === 1) ed.app.message(i18n.t('MIRRTEXT = 1 desteklenmiyor: yazılar okunur kalır'), true); p1(); },
+      start(tt) { t = tt; p1(); },
       mat(a, b) {
         const an = Math.atan2(b[1] - a[1], b[0] - a[0]);
         const c = Math.cos(2 * an), s = Math.sin(2 * an);
@@ -2183,8 +2183,8 @@ function pointInRing(x, y, r) {
 function textHit(p, x, y) {
   const c = Math.cos(-p.rot), s = Math.sin(-p.rot);
   const dx = x - p.x, dy = y - p.y;
-  const u = dx * c - dy * s, v = dx * s + dy * c;
-  const w = p.str.length * p.h * 0.85 * (p.wf || 1);
+  const u = (dx * c - dy * s) * (p.wf < 0 ? -1 : 1), v = dx * s + dy * c; // eksi genişlik çarpanı: ters yazı
+  const w = p.str.length * p.h * 0.85 * Math.abs(p.wf || 1);
   const u0 = p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0;
   const v0 = p.va === 'middle' ? -p.h / 2 : p.va === 'top' ? -p.h : -p.h * 0.25;
   return u >= u0 && u <= u0 + w && v >= v0 && v <= v0 + p.h * 1.25;

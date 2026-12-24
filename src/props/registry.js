@@ -109,8 +109,7 @@ function pt(key, label, at, { put = null, ro = false, z = true, ...rest } = {}) 
   return out;
 }
 /** Nesneyi taşıyarak düzenlenen konum (INSERT, TEXT, MTEXT: bağlı noktalar ve öznitelikler birlikte) */
-// transformEntity TEXT noktalarını ham (OCS) koordinatta taşır; aynalı yazıda X kayması ters işaretle verilir
-const moves = { put: (e, w, d) => transformEntity(e, translate(e.type === 'TEXT' || e.type === 'ATTDEF' ? d[0] * fx(e) : d[0], d[1])) };
+const moves = { put: (e, w, d) => transformEntity(e, translate(d[0], d[1])) };
 const vec = (key, label, at) => ['x', 'y', 'z'].map((k) => ({ key: key + k.toUpperCase(), cat: 'geometry', label: `${label} ${k.toUpperCase()}`, kind: 'num', q: false, get: (e) => { const v = at(e); return v ? v[k] ?? 0 : k === 'z' ? 1 : 0; } }));
 const normal = vec('n', t('Normal'), (e) => e.extrusionDirection);
 

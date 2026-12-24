@@ -100,7 +100,7 @@ PDMODE nokta görünümünü seçer: 0 nokta, 1 yok, 2 artı, 3 çarpı, 4 çizg
 - **SPLINE.** Teğet verilmeyen uçlar doğal uçtur (ikinci türev sıfır). AutoCAD uçta çok az farklı bir eğri çizebilir. toLerance, eğriyi tolerans içinde tutarak gereksiz ara noktaları atar.
 - **TRIM, EXTEND.** PROJMODE saklanır ama 2B çizimde etkisizdir. İki kipte de öteki kipin seçenekleri istemde görünmese de yazılabilir (Hızlı'da `F` Çit ve `E` kenar uzantısı).
 - **FILLET, CHAMFER, LENGTHEN, JOIN, BLEND, EXPLODE.** Kurallar ve sınırlamalar: [duzenleme-secenekleri.md](duzenleme-secenekleri.md).
-- **MIRROR.** MIRRTEXT 1 (aynadaki gibi ters yazı) desteklenmez. Değer saklanır, komut uyarır ve yazı okunur kalır.
+- **MIRROR.** MIRRTEXT 0 ve 1 desteklenir: [duzenleme-secenekleri.md](duzenleme-secenekleri.md) ("Aynada yazı").
 - **ARRAY.** Yol ve polar diziler ayrı nesnelerdir; ilişkili dizi yalnız dikdörtgendir. Levels, Z direction, Axis of rotation ve Expression yok. ARRAYPATH yolun tıklanan uca yakın ucundan başlar. Eski diyalog ARRAYRECTDLG komutunda ve Araçlar menüsündedir.
 - **JOIN.** Birlikte seçilen nesnelerde seçim sırası önemsizdir: önce uç uca zincirler, sonra kalan eşdoğrusal çizgiler ve aynı çemberdeki yaylar kendi içinde birleşir (tek geri alma adımı). Spline, elips yayı ve 3B polyline içeren zincirler önce birleşir.
 - **PEDIT.** 3B polyline ve ağ düzenlenmez. Fit ve Spline'ın özgün köşeleri DXF'e yazılmaz; DXF'e eğrinin kendisi gider ve Decurve o dosyada geri dönemez.

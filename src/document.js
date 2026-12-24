@@ -1,7 +1,8 @@
 // Çizim dokümanı: katmanlar, bloklar, varlıklar, geri al / yinele
 import { transformMLine } from './mline.js';
+import { readableMirror, reseatText, reseatMText, toggleBackward } from './textmirror.js';
 import { ACI, ACI_TWIN, rgbIntToHex } from './colors.js';
-import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue, newTessPass, TESS_LIMITS } from './geometry.js';
+import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue, newTessPass, TESS_LIMITS, textWidth, cleanText } from './geometry.js';
 import { registry as EXT, notifyCommit } from './ext-api.js';
 import { layerPlotProps } from './plot/layerprops.js'; // Ü4.6
 import { solve as solveConstraints } from './constraints.js';
@@ -483,14 +484,15 @@ export class CadDocument {
   }
 
   transformIds(label, ids, m, copy = false) {
+    const o = +this.header?.MIRRTEXT === 1 ? { mirrText: true } : undefined; // yalnız aynalamada etkili
     if (copy) {
       // kopyalar zaten taze nesneler: addEntities'teki ikinci kopyalama atlanır (aynı sonuç)
       const out = [];
-      const changes = ids.map((id) => this.items.get(id)).filter(Boolean).map((it) => { const e = clone(it.e); transformEntity(e, m); freshIdentity(this, e); const nid = nextId++; out.push(nid); return { id: nid, before: null, after: e }; });
+      const changes = ids.map((id) => this.items.get(id)).filter(Boolean).map((it) => { const e = clone(it.e); transformEntity(e, m, o); freshIdentity(this, e); const nid = nextId++; out.push(nid); return { id: nid, before: null, after: e }; });
       this.commit(label, changes);
       return out;
     }
-    this.modifyIds(label, ids, (e) => transformEntity(e, m));
+    this.modifyIds(label, ids, (e) => transformEntity(e, m, o));
     return ids;
   }
 }
@@ -531,28 +533,24 @@ export function layerShown(layers, name) {
   return !L || (!L.off && !L.frozen);
 }
 
-/** Okunabilir yazı açısı (AutoCAD MIRRTEXT=0 davranışı) */
-function readableAngle(refl, rot) {
-  const a = refl, b = refl + Math.PI;
-  const d = (x) => Math.abs(Math.atan2(Math.sin(x - rot), Math.cos(x - rot)));
-  return d(a) <= d(b) ? a : b;
-}
+/** OCS'de saklanan türler (normal −Z iken x ters işaretlidir); ötekilerin noktaları WCS'dedir (tess ile aynı kural) */
+const OCS_TYPES = new Set(['INSERT', 'HATCH', 'SOLID', 'TRACE']);
 
 /**
  * m: afin matris (eşit ölçek + dönme + öteleme + isteğe bağlı ayna).
  * Eşit olmayan ölçek desteklenmez (yay/daire geometrisini bozar).
+ * opts.mirrText: aynalamada yazının kendisi de aynalanır (MIRRTEXT 1); yoksa okunur kalır (src/textmirror.js).
  */
-export function transformEntity(e, m) {
+export function transformEntity(e, m, opts) {
   if (e._anno?.off) e._anno.off = e._anno.off.map(([k, x, y]) => [k, m[0] * x + m[2] * y, m[1] * x + m[3] * y]); // Ü2.10b: ölçek başına konum farkları
   const det = m[0] * m[3] - m[1] * m[2];
   const sc = Math.sqrt(Math.abs(det)) || 1;
   const mir = det < 0;
-  const ang = Math.atan2(m[1], m[0]); // aynada: 2α (ayna ekseni açısının iki katı)
-  const phi = (a) => Math.atan2(m[1] * Math.cos(a) + m[3] * Math.sin(a), m[0] * Math.cos(a) + m[2] * Math.sin(a));
-  const rot = (r) => (mir ? ang - r : r + ang);
   normalizeOcs(e);
-  const flip = e.extrusionDirection && e.extrusionDirection.z < -0.5 && e.type !== 'MLINE' && e.type !== 'LEADER'; // (bu ikisinin köşeleri WCS'dedir) INSERT/TEXT/HATCH vb. (nadir)
-  const mm = flip ? mul([-1, 0, 0, 1, 0, 0], mul(m, [-1, 0, 0, 1, 0, 0])) : m;
+  const ocs = (x) => (x.extrusionDirection?.z < -0.5 ? [m[0], -m[1], -m[2], m[3], -m[4], m[5]] : m); // F·m·F, F = x işaretini çevirir
+  const mm = OCS_TYPES.has(e.type) ? ocs(e) : m;
+  const ang = Math.atan2(mm[1], mm[0]); // aynada: 2α (ayna ekseni açısının iki katı)
+  const phi = (a) => Math.atan2(mm[1] * Math.cos(a) + mm[3] * Math.sin(a), mm[0] * Math.cos(a) + mm[2] * Math.sin(a));
 
   if (isNativeML(e)) { transformMLeader(e, m); return; } // d3b/annot: yerel MLEADER noktaları dönüşür (_xf yerine)
   if (['ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'MULTILEADER', 'MLEADER', 'ACAD_TABLE', 'TOLERANCE', '3DSOLID', 'REGION', 'BODY', 'VSOLID', 'OLE2FRAME', 'OLEFRAME'].includes(e.type) // VSOLID: d3a/kernel3d (ağ _xf ile, kernel3d/mesh.js xfMesh)
@@ -562,12 +560,13 @@ export function transformEntity(e, m) {
   }
   if (e.type === 'TEXT' || e.type === 'ATTDEF' || e.type === 'ATTRIB') {
     const t = e.type === 'TEXT' ? e : (typeof e.text === 'object' ? e.text : e);
-    const nonZeroEnd = t.endPoint && (t.endPoint.x !== 0 || t.endPoint.y !== 0);
-    tp(t.startPoint, m); if (nonZeroEnd) tp(t.endPoint, m);
-    const r0 = t.rotation || 0;
-    t.rotation = mir ? readableAngle(ang - r0, r0 + 0) : r0 + ang;
-    t.textHeight = (t.textHeight || 2.5) * sc;
-    if (t !== e) tp(e.alignmentPoint, m);
+    const nonZeroEnd = t.endPoint && (t.endPoint.x !== 0 || t.endPoint.y !== 0), M = ocs(t), a = Math.atan2(M[1], M[0]);
+    tp(t.startPoint, M); if (nonZeroEnd) { tp(t.endPoint, M); if (!t.endPoint.x && !t.endPoint.y) t.endPoint.x = 1e-9; } // tam (0,0) "nokta yok" demektir
+    if (t !== e) tp(e.alignmentPoint, M);
+    const r0 = t.rotation || 0, h = t.textHeight = (t.textHeight || 2.5) * sc;
+    if (!mir) t.rotation = r0 + a;
+    else if (opts?.mirrText) { t.rotation = a - r0 + Math.PI; toggleBackward(t); }
+    else { const r = readableMirror(a - r0, r0); t.rotation = r.rot; reseatText(t, { flipU: r.flipU, h, width: () => textWidth(cleanText(typeof t.text === 'string' ? t.text : ''), h) * (t.xScale > 0 ? t.xScale : 1) }); }
     return;
   }
   for (const k of POINT_KEYS) tp(e[k], mm);
@@ -596,15 +595,15 @@ export function transformEntity(e, m) {
       e.xScale = (e.xScale ?? 1) * sc; e.yScale = (e.yScale ?? 1) * sc; e.zScale = (e.zScale ?? 1) * sc;
       if (mir) { e.rotation = ang - (e.rotation || 0); e.yScale = -e.yScale; } else e.rotation = (e.rotation || 0) + ang;
       e.columnSpacing = (e.columnSpacing || 0) * sc; e.rowSpacing = (e.rowSpacing || 0) * sc * (mir ? -1 : 1); // aynada yScale gibi satır yönü de döner (MINSERT)
-      for (const at of e.attribs || []) transformEntity(at, m);
+      for (const at of e.attribs || []) transformEntity(at, m, opts);
       break;
     }
     case 'MTEXT': {
       e.textHeight = (e.textHeight || 2.5) * sc; e.rectWidth = (e.rectWidth || 0) * sc;
       const hasDir = e.direction && (e.direction.x || e.direction.y);
       if (mir) {
-        const r0 = hasDir ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0;
-        const r1 = readableAngle(ang - r0, r0);
+        const refl = hasDir ? Math.atan2(e.direction.y, e.direction.x) : ang - (e.rotation || 0), r = readableMirror(refl, ang - refl), r1 = opts?.mirrText ? refl : r.rot; // direction yukarıda dönüştü
+        if (opts?.mirrText) e.extrusionDirection = { x: 0, y: 0, z: e.extrusionDirection?.z < -0.5 ? 1 : -1 }; else reseatMText(e, r.flipU);
         if (hasDir) { e.direction.x = Math.cos(r1); e.direction.y = Math.sin(r1); } else e.rotation = r1;
       } else if (!hasDir) e.rotation = (e.rotation || 0) + ang;
       break;
