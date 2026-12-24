@@ -92,6 +92,9 @@ registerMatchHandler('table', (src, dst) => { if (src.type !== 'ACAD_TABLE' || d
 - `registerMatchHandler` anahtarları: `MATCH_PROPS` içindeki `key` değerleri. `true` dönen uygulayıcı yerleşik kuralı atlar. `table` için yerleşik kural yoktur: tablo grafiği yeniden üretilmelidir.
 - Saydamlık LibreDWG alanlarıyla tutulur (`transparencyType` 3, `transparency` alfa 0–255) ve nesnede katmanınkini ezer. DXF'e 440 koduyla ve ayrıca VoltCAD XDATA'sıyla (`transp`) yazılır.
 
+- Gerçek renk (DXF 62 + 420, DWG RGB) nesnede `colorIndex` 257 ve `color` olarak tutulur. Dosyadaki en yakın ACI değeri kullanılmaz (`src/normalize.js`). Bloğu parçalamak ByBlock nesneye ekin gerçek rengini verir.
+- Betikte `CHPROP … C T r,g,b` gerçek renk verir. Zaten aynı olan değer değişiklik sayılmaz.
+
 ## Sınırlamalar
 
 - Parça başlangıç/bitiş genişlikleri gösterilir ama düzenlenmez: çizim ve DXF yazıcısı değişken genişliği işlemez.

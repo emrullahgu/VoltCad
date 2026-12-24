@@ -56,7 +56,7 @@ Görünüm geçicidir ve katman kayıtlarına yazılmaz: panel açıkken kaydedi
 
 Kod: `src/ext/laytools2.js` · testler: `tests/r6-katman-ozellik.test.js`.
 
-- **LAYERP** renk, açık/kapalı, donuk, kilitli, çizgi tipi, kalınlık, saydamlık, çizdirme, açıklama ve "yeni pencerelerde donuk" ayarlarını izler (son 200 değişiklik). Ad değişikliği, ekleme ve silme izlenmez. Kendisi de `U` ile geri alınır. `LAYERPMODE` 0 izlemeyi kapatır. Geçmiş oturumluktur; çizim açılınca sıfırlanır.
+- **LAYERP** renk, açık/kapalı, donuk, kilitli, çizgi tipi, kalınlık, saydamlık, çizdirme, açıklama ve "yeni pencerelerde donuk" ayarlarını izler (son 200 değişiklik). Ad değişikliği, ekleme ve silme geri alınmaz; adı değişen katmanın önceki ayarları yeni adla geri gelir. Kendisi de `U` ile geri alınır. `LAYERPMODE` 0 izlemeyi kapatır; o sırada yapılan değişiklik sonradan geri alınmaz. Geçmiş oturumluktur; çizim açılınca sıfırlanır.
 - **COPYTOLAYER** hedefi tıklanan nesneden ya da **Ad** seçeneğinden alır; baz nokta isteminde Enter yerinde kopyalar.
 - **LAYVPI** pafta sekmesinde çalışır; **Tüm paftalar** seçeneği öteki paftaların pencerelerini de kapsar. Katman adında `*`, `?` ve virgül geçerlidir.
 
