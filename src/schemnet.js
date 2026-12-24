@@ -69,7 +69,7 @@ export function inferPotType(name) {
   const full = fold(name).replace(/\s+/g, '');
   if (!full) return '';
   // pano kodlu bara adı (SEMAURET çok pano: "L1-MCC1", "PE-TP2") — tür kökten gelir
-  const n = /^(L[123]|N|PE|PEN)-[A-Z0-9]/.exec(full)?.[1] || full;
+  const n = /^(L[123]|N|PE|PEN)-[\p{L}\p{N}]/u.exec(full)?.[1] || full;
   if (n === 'PE' || /^PE\d+$/.test(n)) return 'PE';
   if (n === 'PEN') return 'PEN';
   if (n === 'N' || /^N\d+$/.test(n)) return 'N';
@@ -252,6 +252,30 @@ export function pinRefText(f, name) {
 // ---------------------------------------------------------------- ağ kurulumu
 
 /**
+ * Kontakların potansiyel aktarımı. Kontaklar kapalı sayılır; ancak aynı anda kapanmayan kontaklar (yıldız / üçgen, ileri / geri
+ * yol verme) farklı fazları tek potansiyel yapmaz: her ara parça kendisine en yakın fazın potansiyelini alır. Faz ile N / PE / DC
+ * arasında yalnız kontaklardan oluşan yol ve tanımlı iki fazı doğrudan bağlayan tek kontak kısa devre olarak birleşik kalır.
+ */
+function joinSwitched(pot, switched, nodes, st) {
+  if (!switched.length) return;
+  const declared = new Map(st.potentials.map((x) => [potKey(x.name), x.type]));
+  const phase = new Map(); // parça kökü → {k: faz adı, strong}
+  for (const n of nodes) {
+    const name = n.t === 'def' ? n.name : n.t === 'pin' && n.fn.kind === 'interrupt' ? String(n.fn.name || '').trim() : '';
+    if (!name) continue;
+    const k = potKey(name), r = pot.find(n.idx), strong = n.t === 'def', cur = phase.get(r);
+    if (((strong && n.type) || declared.get(k) || inferPotType(name)) !== 'L' || (cur && (cur.strong || !strong))) continue;
+    phase.set(r, { k, strong });
+  }
+  const edges = switched.map(([a, b]) => [pot.find(a), pot.find(b)]).filter(([a, b]) => a !== b);
+  const near = new Map(), label = new Map([...phase].sort((a, b) => a[0] - b[0]).map(([r, p]) => [r, p.k]));
+  for (const [a, b] of edges) for (const [x, y] of [[a, b], [b, a]]) { if (!near.has(x)) near.set(x, []); near.get(x).push(y); }
+  const queue = [...label.keys()];
+  for (let i = 0; i < queue.length; i++) for (const y of near.get(queue[i]) || []) if (!label.has(y)) { label.set(y, label.get(queue[i])); queue.push(y); }
+  for (const [a, b] of edges) if (label.get(a) === label.get(b) || (phase.get(a)?.strong && phase.get(b)?.strong)) pot.union(a, b);
+}
+
+/**
  * Şema ağını kurar.
  * @param {object} doc model belgesi (paftalar doc.layouts; yapı verisi doc.vcRefdes; ayarlar doc.vcSchemnet)
  * @param {{settings?, fns?, fnMap?}} opt fns: collectFunctions çıktısı (yeniden toplanmaz)
@@ -364,9 +388,10 @@ export function buildSchemNet(doc, opt = {}) {
   }
   for (const list of intGroups.values()) for (let i = 1; i < list.length; i++) join(list[0].idx, list[i].idx);
   // potansiyel aktarımı (cihaz içi) ve klemens köprüleri
+  const switched = []; // kontak uç çiftleri: klemens ve köprülerden sonra birleştirilir
   for (const [f, list] of byFn) {
     if (!TRANSFER_KINDS.has(f.kind) || (!st.transfer && !f.def.terminal)) continue;
-    for (let i = 1; i < list.length; i++) pot.union(list[0].idx, list[i].idx);
+    for (let i = 1; i < list.length; i++) { if (f.def.terminal) pot.union(list[0].idx, list[i].idx); else switched.push([list[0].idx, list[i].idx]); }
   }
   const bridges = new Map();
   for (const [f, list] of byFn) {
@@ -378,6 +403,7 @@ export function buildSchemNet(doc, opt = {}) {
     bridges.get(k).push(list[0]);
   }
   for (const list of bridges.values()) for (let i = 1; i < list.length; i++) pot.union(list[0].idx, list[i].idx);
+  joinSwitched(pot, switched, nodes, st);
 
   // ---- sinyaller
   const sigMap = new Map();

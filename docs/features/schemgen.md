@@ -68,7 +68,7 @@ Yeni türler (`src/devices.js FN_KINDS`): `trip` (ana işlev, ucu yok, potansiye
 
 ## Kesinti noktaları ve potansiyel adları
 - Her sayfanın sol ve sağ kenarında her bara için bir kesinti noktası vardır; zincirin ilk sayfasının solu ve son sayfasının sağı da kesinti noktasıdır. Böylece her ad her sayfada en az iki kez geçer (CREF.KESINTITEK çıkmaz) ve bara uçları boşta kalmaz (SCHEM.TELUCU çıkmaz).
-- Baralar **potansiyel tanım noktası (POT) kullanmaz**: kesinti noktası adı schemnet'te "zayıf" addır. Yıldız / üçgen makrosunun yıldız kontağı schemnet'te (kontaklar kapalı sayılır) fazları birleştirdiği için güçlü adlar SCHEM.KISADEVRE bulgusu verirdi. Potansiyel türü addan çıkarılır (L1 → L, N, PE).
+- Baralar **potansiyel tanım noktası (POT) kullanmaz**: kesinti noktası adı schemnet'te "zayıf" addır. Birden çok panoda bara adına pano kodu eklenir (`L1-TP1`; her yazı sisteminin harfleri korunur, kodu aynı çıkan panolara ada bağlı kısa ek gelir). Potansiyel türü addan çıkarılır (L1 → L, N, PE).
 - Birden çok pano zinciri varsa adlara pano kodu eklenir (`L1-TP1`, `N-TP1` …): zincirler birbirine bağlanmaz.
 - Çapraz başvuru kesinti noktası kipine göre yazılır (varsayılan zincir: her nokta bir sonrakini, sonuncusu bir öncekini gösterir; sayfa N sağ → sayfa N+1 sol). Biçim CAPRAZREF ayarlarıyla değişir (`docs/features/devices.md`).
 
@@ -91,7 +91,7 @@ Yeni türler (`src/devices.js FN_KINDS`): `trip` (ana işlev, ucu yok, potansiye
 - Kaynak yalnız pano projesidir (PANO devre listesi); ağ modeli (AGMODEL) yükleri ve tablo içe aktarma bu sürümde yok (saf API `generate(md, {circuits})` her listeyi kabul eder).
 - Sayfa boyu A3 ve 8 sütun sabittir; sayfa başına tek sıra (satır doluluğu yok). Sütun sırası devre sırasıdır (yeniden sıralama / sıkıştırma yapılmaz).
 - Kumanda devresi doğrudan L1–N'den beslenir; makine donanımında kumanda transformatörü ve koruması (IEC 60204-1) gerekiyorsa makro değiştirilmeli ya da kural tablosunda kendi makronuz gösterilmelidir. Motor PE bağlantısı ve motor klemens dizisi çizilmez; kablo / klemens planı ayrıca (KLEMENS, KABLO).
-- Yıldız / üçgen makrosunda schemnet kontakları kapalı varsaydığından L1 / L2 / L3 tek potansiyel görünür (`docs/features/vmac.md` sınırı); potansiyel adları zayıf kaldığından bulgu üretmez.
+- Yıldız / üçgen makrosunda L1 / L2 / L3 ayrı potansiyel kalır; kontaklar arasındaki tel parçası en yakın fazın adını taşır (`docs/features/schemnet.md`).
 - DT biçimi yalnız `{L}{N}` (sınıf + sayaç). Sayfa / sütun tabanlı DT için üretimden sonra DTNUM çalıştırılır (sayfayı "elle değişmiş" yapar — gerekirse kilit açılır).
 - Geri alma komutun çalıştırıldığı alanın yığınındadır; üretimden sonra yeni bir SEMAURET paftasına geçilirse geri almak için o alana (Model ya da öncü pafta) dönülür.
 - Yerleşik makrolar ve kural eşikleri kurgusal / örnektir; cihaz seçimi ve boyutlandırma için `docs/features/dimension.md` (BOYUTLANDIR) ve katalog (KATALOG) kullanılır.

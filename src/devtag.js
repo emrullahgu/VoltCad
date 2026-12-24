@@ -219,17 +219,29 @@ export function sameDevice(a, b) {
  *  - güç anahtarlayan bobin (kontaktör) IEC 81346-2'de Q sınıfıdır: -Q… etiketli bobin sınıf uyuşmazlığı sayılmaz.
  */
 function markDevices(devs, codeLevel, data) {
-  const heads = new Map();
+  const heads = new Map(); // tam tanım → (öğe bileşimi → Set<{seq, m: cihaz[]}>); uyum bileşim başına bir kez sınanır (aynı etiketli binlerce kopya)
+  let seq = 0;
+  const sig = (d) => `${effectiveBlockName(d.e)}|${[...pinSet(d.e)].sort().join(',')}`;
   const dist = (a, b) => (a.doc === b.doc ? 0 : 1e12) + Math.hypot(a.pt[0] - b.pt[0], a.pt[1] - b.pt[1]);
   for (const d of devs) {
     if (!d.prod) continue;
     if (effectiveBlockName(d.e) === 'VC_BOBIN' && !d.e._dtClass && !Object.prototype.hasOwnProperty.call(data?.classMap || {}, 'VC_BOBIN')
       && splitCode(d.prod[d.prod.length - 1]).letters?.startsWith('Q')) d.letters = codeLevel >= 2 ? 'QA' : 'Q';
     if (!elementGroup(d.e)) continue;
-    const list = heads.get(d.full) || [];
-    if (!list.length) heads.set(d.full, list);
-    const fit = list.filter((m) => m.every((x) => sameDevice(x, d))).sort((a, b) => dist(a[0], d) - dist(b[0], d))[0];
-    if (fit) { d.elementOf = fit[0]; fit.push(d); } else list.push([d]);
+    if (!heads.has(d.full)) heads.set(d.full, new Map());
+    const comps = heads.get(d.full);
+    let fit = null, from = null, bd = Infinity;
+    for (const [key, set] of comps) {
+      const sample = set.values().next().value;
+      if (!sample) { comps.delete(key); continue; }
+      if (!sample.m.every((x) => sameDevice(x, d))) continue;
+      for (const g of set) { const v = dist(g.m[0], d); if (v < bd || (v === bd && g.seq < fit.seq)) { bd = v; fit = g; from = set; } }
+    }
+    if (fit) { from.delete(fit); d.elementOf = fit.m[0]; } else fit = { seq: seq++, m: [] };
+    fit.m.push(d);
+    const key = fit.m.map(sig).sort().join('+');
+    if (!comps.has(key)) comps.set(key, new Set());
+    comps.get(key).add(fit);
   }
 }
 

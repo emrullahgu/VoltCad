@@ -15,7 +15,7 @@ import {
 } from '../ext-api.js';
 import {
   captureMacro, parseVmac, serializeVmac, normalizeMacro, normalizeStore, loadLibrary, searchLibrary, planPlacement, addBlocks,
-  instanceSignature, compareSignatures, connectionStatus, collectPlaceholders, resolveValues, previewPaths, placementMatrix, macroSummary,
+  instanceSignature, macroNet, compareSignatures, connectionStatus, collectPlaceholders, resolveValues, previewPaths, placementMatrix, macroSummary,
   nextVariantKey, VMAC_EXT, VMAC_MIME,
 } from '../macros.js';
 import { buildSchemNet } from '../schemnet.js';
@@ -194,7 +194,12 @@ export function placeMacro(macro, opt = {}, H = getHost()) {
     const sn = buildSchemNet(md);
     status = connectionStatus(md, sd, plan.inst, sn);
     const ref = m.net?.[plan.variant];
-    if (ref?.length) check = compareSignatures(ref, instanceSignature(md, plan.inst.instance, plan.dtMap, sn), { names: false });
+    if (ref?.length) {
+      const sig = instanceSignature(md, plan.inst.instance, plan.dtMap, sn);
+      check = compareSignatures(ref, sig, { names: false });
+      // eski sürümde kaydedilmiş başvuru ağı (ör. fazları birleşik yıldız / üçgen): makronun kendi çiziminden yeniden kurulan ağ geçerlidir
+      if (!check.same) { const now = compareSignatures(macroNet(m, { variant: plan.variant }), sig, { names: false }); if (now.same) check = now; }
+    }
   } catch (err) { console.warn('Makro denetimi', err); }
   const joined = status.filter((s) => s.joined).length;
   const text = tn('{name}: {n} nesne{dt}{conn}{check}{warn}', ids.length, { name: m.name, dt: dtText ? ` · ${dtText}` : '', conn: status.length ? tn(' · {joined}/{n} bağlantı noktası bağlı', status.length, { joined }) : '', check: check ? (check.same ? t(' · potansiyeller makroyla eş yapıda') : t(' · dış bağlantılar bazı potansiyelleri birleştirdi')) : '', warn: plan.warnings.length ? tn(' · {n} uyarı', plan.warnings.length) : '' });

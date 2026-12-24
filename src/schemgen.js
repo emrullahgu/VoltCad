@@ -239,11 +239,19 @@ export const colWidth = () => (PAGE.rect[2] - PAGE.rect[0]) / PAGE.cols;
 export const colX = (c) => PAGE.rect[0] + (c - 1) * colWidth();
 /** Bara uçları (sol / sağ) */
 export const busEnds = () => [PAGE.rect[0] + PAGE.band + PAGE.busInset, PAGE.rect[2] - PAGE.band - PAGE.busInset];
-/** Bara adı (birden çok pano zinciri varsa pano kodu eklenir: "L1-TP1") */
-export function busName(n, group, multi) {
+/** Pano adının bara kodu: her yazı sisteminin harf ve rakamları ("ÇATI" ile "ŞATI" ayrı kalır) */
+const busCode = (group) => String(group).normalize('NFC').toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/[^\p{L}\p{N}.]/gu, '');
+/** Bara adı (birden çok pano zinciri varsa pano kodu eklenir: "L1-TP1"); others: öteki panolar — kodu aynı çıkan ("TP-1" / "TP1", uzun adlar) panoya ada bağlı ek gelir */
+export function busName(n, group, multi, others = []) {
   if (!multi || !group) return n;
-  const code = String(group).toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/[^A-Z0-9.]/g, '').slice(0, 16);
-  return code ? `${n}-${code}` : n;
+  const cut = (g) => [...busCode(g)].slice(0, 16).join('');
+  let code = cut(group);
+  if (!code || others.some((g) => g && g !== group && cut(g) === code)) {
+    let h = 5381;
+    for (const ch of String(group)) h = (h * 33 + ch.codePointAt(0)) % 0x7fffffff;
+    code = `${[...code].slice(0, 11).join('')}${code ? '.' : ''}${h.toString(36).toUpperCase()}`;
+  }
+  return `${n}-${code}`;
 }
 
 /**
@@ -356,9 +364,7 @@ const rectPoly = (x0, y0, x1, y1, layer) => ({ type: 'LWPOLYLINE', layer, colorI
 
 /**
  * Sayfa donatısı: ızgara, antet, baralar ve bara uçlarında kesinti noktaları (sol: sayfa başı, sağ: sayfa sonu).
- * Zincirin başı ve sonu da kesinti noktasıdır (potansiyel tanım noktası DEĞİL): baralar zayıf adlı kalır; yıldız / üçgen
- * makrosunun yıldız kontağı schemnet'te (kontaklar kapalı sayılır) fazları birleştirdiğinden güçlü adlar kısa devre
- * bulgusu verirdi. Her ad her sayfada en az iki kez geçer (sol + sağ) → tek kalan kesinti noktası olmaz.
+ * Zincirin başı ve sonu da kesinti noktasıdır (potansiyel tanım noktası DEĞİL): baralar zayıf adlı kalır. Her ad her sayfada en az iki kez geçer (sol + sağ) → tek kalan kesinti noktası olmaz.
  * @param {{pageNo, desc, group, names: Object<string,string>}} o
  */
 export function pageFurniture(o) {
@@ -506,6 +512,7 @@ export function planGeneration(md, input = {}, opt = {}) {
   // bara zincirleri (grup başına)
   const groups = [...new Set(pages.map((p) => p.group))];
   const multi = groups.length > 1 || kept.some((k) => k.group && !groups.includes(k.group));
+  const allGroups = [...new Set([...groups, ...kept.map((k) => k.group)])];
   ensureSymbolBlock(md, 'VC_KESINTI');
   const usedPids = new Set([...kept.map((k) => k.pid), ...state.pages.filter((r) => kept.some((k) => k.pid === r.pid)).map((r) => r.pid)]);
   for (const g of groups) {
@@ -513,7 +520,7 @@ export function planGeneration(md, input = {}, opt = {}) {
     list.forEach((p) => {
       do { p.pid = mkPid(); } while (usedPids.has(p.pid) || !validPid(p.pid));
       usedPids.add(p.pid);
-      const names = Object.fromEntries(BUS_NAMES.map((b) => [b, busName(b, g, multi)]));
+      const names = Object.fromEntries(BUS_NAMES.map((b) => [b, busName(b, g, multi, allGroups)]));
       const L = { name: p.name, tab: 0, min: { x: 0, y: 0 }, max: { x: PAGE.W, y: PAGE.H }, entities: [], viewports: [], _vcSchem: p.pid };
       const pd = paperOf(md, L) || null;
       p.L = L; p.pd = pd;

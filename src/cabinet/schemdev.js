@@ -201,7 +201,8 @@ export function schemConsistency({ md, pn, schem, A = null, shared = {} }) {
   }
   if (!A) return out;
   const placed = new Set((A.pack?.placed || []).map((p) => p.tag));
-  const want = [...schem.protect.values(), ...schem.rcd.values(), ...schem.devices.map((d) => d.tag), ...[...schem.terms.values()].flat().map((x) => x.tag)];
+  const want = [...schem.protect.values(), ...schem.rcd.values(), ...schem.devices.map((d) => d.tag),
+    ...(A.cab?.settings?.terminals === false ? [] : [...schem.terms.values()].flat().map((x) => x.tag))]; // "Çıkış klemenslerini ekle" kapalıysa klemens aranmaz
   const lost = [...new Set(want.filter((x) => !placed.has(x)))];
   if (lost.length) F('PANO.CIHAZYOK', t('{panel}: şemadaki cihaz yerleşimde yok: {list}', { panel: pn.name, list: short(lost) }), lost);
   const door = new Set((A.cab?.door || []).map((d) => String(d.tag || '').trim()));

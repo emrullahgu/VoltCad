@@ -54,6 +54,9 @@ Her komut tek geri alma adımıdır; model ve paftalar birlikte değişiyorsa ö
 - **Potansiyel:** sinyaller + cihaz içi aktarım + klemens köprüleri.
   - Aktaran türler: klemens, ana kontak, NO / NC / değişken kontak, butonlar. Bobin, lamba, motor aktarmaz (yüktür).
     "Kontaklar aktarır" ayarı kapalıysa yalnız klemensler aktarır.
+  - Yıldız / üçgen ve ileri / geri yol vermede kontaklar farklı fazları tek potansiyel yapmaz: kontaklar arasındaki tel
+    parçası en yakın fazın potansiyelini alır. Faz ile N / PE / DC arasında yüksüz (yalnız kontaklı) yol, tanımlı iki fazı
+    doğrudan bağlayan tek kontak ve telle birleşen fazlar kısa devre bulgusudur.
   - Köprü: aynı klemens dizisinde aynı `KOPRU` değerini taşıyan klemensler (büyük/küçük harf duyarsız).
 - **Ad (sürücü önceliği):** potansiyel tanım noktası ve PE sembolü güçlü addır; kesinti noktası adı zayıf addır (güçlü ad
   yoksa kullanılır). Bir potansiyelde iki farklı güçlü ad → kısa devre bulgusu. Sinyal adı kendi tanımından, yoksa

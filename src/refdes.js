@@ -10,7 +10,7 @@
 //   Harf kodları IEC 81346-2 sınıflarıdır (data/iec81346-2.json): ilk harf ana sınıf, ikinci harf alt sınıf.
 // Bu modül yalnız sözdizimini denetler; kodların anlamını (hangi cihaza hangi harf) kullanıcı ve proje belirler.
 import TABLE from '../data/iec81346-2.json' with { type: 'json' };
-import { t } from './i18n.js';
+import { t, N_ } from './i18n.js';
 
 /** Önekler (uzun önce: "==" / "++" tek "=" / "+"dan önce denenir) */
 export const PREFIXES = ['==', '++', '=', '+', '&', '-'];
@@ -35,6 +35,16 @@ const TERMINAL_RE = /^[A-Za-z0-9._/]+$/;
 const CLASS = new Map();
 for (const c of TABLE.siniflar || []) CLASS.set(c.kod, { ...c, level: 1 });
 for (const c of TABLE.altSiniflar || []) CLASS.set(c.kod, { ...c, level: 2 });
+/** Sınıf adlarının çeviri anahtarları (data/iec81346-2.json "ad" alanları; rapor tOut, arayüz t ile çevirir) */
+export const CLASS_NAMES = [
+  N_('Birden çok ana amaçlı nesne'), N_('Algılama / ölçme'), N_('Depolama'), N_('Işınım / ısı verme'), N_('Doğrudan koruma'),
+  N_('Akış başlatma / üretme'), N_('Yeni ürün üretme'), N_('Sinyal / bilgi işleme'), N_('Mekanik hareket enerjisi'), N_('Bilgi sunma'),
+  N_('Denetimli anahtarlama / değiştirme'), N_('Sınırlama / kararlı tutma'), N_('Elle işlemi sinyale çevirme'), N_('Tür korunarak dönüştürme'), N_('Konumda tutma'),
+  N_('Malzeme işleme'), N_('Bir yerden başka yere iletme'), N_('Bağlama'), N_('Elektrik enerjisini kapasitif depolama'), N_('Işık üretme (aydınlatma)'),
+  N_('Aşırı gerilime karşı koruma'), N_('Aşırı akıma karşı koruma'), N_('Elektrik enerjisi üretme'), N_('Elektrik sinyali işleme'), N_('Elektrik motoruyla hareket'),
+  N_('Görsel gösterge / ölçü değeri sunma'), N_('Elektrik enerjisini anahtarlama / değiştirme'), N_('Elektrik enerjisini ayırma'), N_('Devreyi topraklama'), N_('Elle işlemi elektrik sinyaline çevirme'),
+  N_('Elektrik enerjisini dönüştürme (trafo)'), N_('Alçak gerilim enerjisi iletme'), N_('Sinyal iletme'), N_('Elektrik enerjisi bağlantısı'),
+];
 const UNUSED = new Set(TABLE.kullanilmaz || []);
 const RESERVED = new Set(TABLE.ayrilmis || []);
 

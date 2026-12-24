@@ -223,16 +223,19 @@ function deviceRows(ctx) {
   const data = ctx.data || {};
   let devs;
   try { devs = collectDevices(doc, data, { codeLevel: 2 }); } catch { devs = []; }
+  const elemCat = new Map(); // cihaz → öğelerinin katalog kimlikleri (lamba / kontak bloğu ayrı parça olabilir)
+  for (const d of devs) if (d.elementOf && d.e.catalogId) elemCat.set(d.elementOf, [...(elemCat.get(d.elementOf) || []), d.e.catalogId]);
   return devs.filter((d) => !d.elementOf).map((d) => { // aynı butonun NO + NC öğeleri tek cihazdır
-    const rec = catOf(ctx, d.e.catalogId);
+    const [catalogId = '', ...parts] = new Set([d.e.catalogId, ...(elemCat.get(d) || [])].filter(Boolean));
+    const rec = catOf(ctx, catalogId);
     const ci = classInfo(d.letters, data.classes) || classInfo(d.letters?.[0], data.classes);
     const pageNo = d.page ? d.page.no : '';
     const cell = d.cell ? `${d.cell.col}${d.cell.rowLabel}` : '';
     return {
       full: d.full || (d.dt ? d.dt : ''), dt: d.dt || '', fn: aspectsText(d.struct, ['==', '=']), loc: aspectsText(d.struct, ['++', '+']),
-      structure: d.structKey, cls: d.letters, clsName: ci?.ad || '', block: effectiveBlockName(d.e) || d.e.name || '',
+      structure: d.structKey, cls: d.letters, clsName: ci?.project ? ci.ad || '' : ci?.ad ? tOut(ci.ad) : '', block: effectiveBlockName(d.e) || d.e.name || '',
       page: pageNo, sheet: d.page && d.page.index >= 0 ? d.page.name : '', cell, address: pageNo ? `/${pageNo}${cell ? '.' + cell : ''}` : '',
-      catalogId: d.e.catalogId || '', description: rec?.description || '', maker: rec?.commercial?.maker || '', orderNo: rec?.commercial?.orderNo || '',
+      catalogId, parts, description: rec?.description || '', maker: rec?.commercial?.maker || '', orderNo: rec?.commercial?.orderNo || '',
       kind: rec?.kind || '', kindLabel: rec ? CAT_KINDS[rec.kind] || rec.kind : '', locked: d.locked, space: d.space === 'model' ? tOut('Model') : d.space,
       valid: d.valid, uid: d.e.uid || '', cap: str(getTag(d.e, 'KONTAKLAR')).trim(), cable: isCableDef(d.e), sgKey: parseMarker(d.e._sg)?.key || '',
     };
@@ -253,10 +256,10 @@ const symbolName = (d) => { const s = SYMBOLS.find((x) => x.name === d.block); r
 
 function bomRows(ctx, form) {
   const groups = new Map();
-  // side: 'sym' (çizim sembolü) | 'pan' (pano cetveli başvurusu); iki taraf aynı cihazı anlatabilir → options.panelMerge
+  // side: 'sym' (çizim sembolü) | 'pan' (pano cetveli başvurusu) | 'more' (cetvel satırının cihazından fazlası: her zaman eklenir); iki taraf aynı cihazı anlatabilir → options.panelMerge
   const add = (key, base, qty, tag, side = 'sym') => {
     let g = groups.get(key);
-    if (!g) { g = { ...base, qty: 0, tags: [], _q: { sym: 0, pan: 0 } }; groups.set(key, g); }
+    if (!g) { g = { ...base, qty: 0, tags: [], _q: { sym: 0, pan: 0, more: 0 } }; groups.set(key, g); }
     g._q[side] += qty;
     if (tag) g.tags.push(tag);
   };
@@ -269,11 +272,16 @@ function bomRows(ctx, form) {
   const rowOf = new Map();
   for (const pn of ctx.project?.list || []) for (const [k, x] of panelCircuits(pn)) if (!rowOf.has(k)) rowOf.set(k, x.raw);
   const fromSchedule = (d) => { const c = d.sgKey && rowOf.get(d.sgKey); return (c && (d.block === 'VC_KORUMA_TETIK' ? c.catalogId : d.block === 'VC_KAK_TETIK' ? c.rcdCatalogId : '')) || ''; };
+  const seenRow = new Set(); // satırın cihazı bir kez cetvelden sayılır; kopyalanmış devrenin cihazı ayrı parçadır
   for (const d of deviceRows(ctx)) {
     if (d.cable && bomProvider) continue; // kablo tanımı: metrajı sağlayıcıdan gelir
     const linked = d.catalogId ? '' : fromSchedule(d);
-    if (linked) add('c:' + linked, recBase(catOf(ctx, linked), linked), form?.options?.panels ? 0 : 1, d.full || d.dt); // adet cetvel satırından (aşağıda)
-    else if (d.catalogId) add('c:' + d.catalogId, recBase(catOf(ctx, d.catalogId), d.catalogId), 1, d.full || d.dt);
+    if (linked) {
+      const k = `${d.sgKey}|${d.block}`, first = !seenRow.has(k);
+      seenRow.add(k);
+      add('c:' + linked, recBase(catOf(ctx, linked), linked), first && form?.options?.panels ? 0 : 1, d.full || d.dt, first ? 'sym' : 'more'); // ilkinin adedi cetvel satırından (aşağıda)
+    }
+    else if (d.catalogId) for (const id of [d.catalogId, ...d.parts]) add('c:' + id, recBase(catOf(ctx, id), id), 1, d.full || d.dt);
     else if (form?.options?.uncataloged !== false) add(`b:${d.block}|${d.cap}`, { catalogId: '', description: tOut('{block} (katalog kaydı yok)', { block: symbolLabel(d) }), maker: '', orderNo: '', kind: '', kindLabel: d.clsName, unit: tOut('adet'), origin: tOut('sembol') }, 1, d.full || d.dt);
   }
   if (bomProvider && ctx.doc) {
@@ -300,7 +308,7 @@ function bomRows(ctx, form) {
   const sum = form?.options?.panelMerge === 'sum';
   const maxTags = Math.max(1, num(form?.options?.maxTags, 12));
   return [...groups.values()].map(({ _q, ...g }) => {
-    const qty = sum ? _q.sym + _q.pan : Math.max(_q.sym, _q.pan);
+    const qty = _q.more + (sum ? _q.sym + _q.pan : Math.max(_q.sym, _q.pan));
     const tags = g.tags.filter(Boolean).sort(natural);
     return { ...g, qty: +qty.toFixed(3), tagList: tags, tags: tags.length > maxTags ? `${tags.slice(0, maxTags).join(', ')} … (+${tags.length - maxTags})` : tags.join(', ') };
   });

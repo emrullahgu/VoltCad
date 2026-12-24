@@ -213,7 +213,7 @@ function renderClassMap(h, md, d) {
   for (const L of md.layouts || []) { const pd = md.paperDoc(L); scan(pd); }
   const tbl = classTable();
   const codes = [...tbl.classes.map((c) => c.kod), ...tbl.subclasses.map((c) => c.kod), ...(d.classes || []).map((c) => c.kod)];
-  const box = h('div', {});
+  const box = h('div', {}), className = (ci) => (ci?.ad && !ci.project ? t(ci.ad) : ci?.ad || '');
   const names = [...counts.keys()].sort((a, b) => a.localeCompare(b, 'tr'));
   if (!names.length) { box.append(h('div', { class: 'muted' }, t('Çizimde blok yok'))); return box; }
   for (const n of names) {
@@ -223,7 +223,7 @@ function renderClassMap(h, md, d) {
       onchange: () => mutateData(t('Sınıf eşlemesi: {name}', { name: n }), (w) => { if (sel.value === '*') delete w.classMap[n]; else w.classMap[n] = sel.value === '-' ? '' : sel.value; }),
     }, h('option', { value: '*', selected: own == null }, def ? t('Varsayılan ({cls})', { cls: def }) : t('Varsayılan (cihaz değil)')),
     h('option', { value: '-', selected: own === '' }, t('Cihaz değil')),
-    ...codes.map((c) => h('option', { value: c, selected: own === c }, `${c} — ${classInfo(c, d.classes)?.ad || ''}`)));
+    ...codes.map((c) => h('option', { value: c, selected: own === c }, `${c} — ${className(classInfo(c, d.classes))}`)));
     box.append(h('div', { class: 'row', style: 'gap:6px;align-items:center;justify-content:space-between' }, h('span', { title: n }, `${n} × ${counts.get(n)}`), sel));
   }
   return box;

@@ -5,12 +5,12 @@
 //   - Fiş (FIS özniteliği): dizi başına bir adet.
 //   - Kablo: uzunluk yazılmışsa metre, yazılmamışsa adet (malzeme adına "uzunluk yok" eklenir).
 import { coresText } from './cables.js';
-import { t, tOut, N_ } from './i18n.js';
+import { tOut, N_ } from './i18n.js';
 
 const KIND_SRC = { L: N_('Faz'), N: N_('Nötr'), PE: N_('Koruma (PE)'), FUSE: N_('Sigortalı'), DISC: N_('Ayırmalı') };
 const CARD_SRC = { DI: N_('Sayısal giriş'), DO: N_('Sayısal çıkış'), DIO: N_('Sayısal giriş/çıkış'), AI: N_('Analog giriş'), AO: N_('Analog çıkış'), CPU: N_('İşlemci'), PS: N_('Güç kaynağı'), CP: N_('Haberleşme') };
 const GENDER_SRC = { m: N_('Erkek'), f: N_('Dişi') };
-const stripName = (s) => s.full || s.dt || t('(DT yok)');
+const stripName = (s) => s.full || s.dt || tOut('(DT yok)');
 
 /**
  * @param {{strips: object[], cables: object[]}} M  schemModel çıktısı (src/schemrules.js)
