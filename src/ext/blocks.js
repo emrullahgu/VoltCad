@@ -327,7 +327,7 @@ export const placeTool = (ed, st, stage = null, o = {}) => insertTool(ed, st, { 
   place: (s, pt) => placeOne(ed, s, pt, stage?.pending ? stage : null), drop: () => { if (stage?.pending) stage.revert(); } });
 /** Bloklar ve Tasarım Merkezi paletlerinin yerleştirmesi (contentsrc.js): ekranda ya da verilen noktaya */
 function placeFlow(ed, st, stage = null) {
-  st = { ...st, askAtts: true }; // öznitelik değerleri ATTREQ / ATTDIA'ya göre sorulur (AutoCAD)
+  st = { ...st, askAtts: st.askAtts ?? true }; // öznitelik değerleri ATTREQ / ATTDIA'ya göre sorulur (AutoCAD)
   if (st.pickPoint) { placeTool(ed, st, stage); return !!ed.tool; }
   if (!st.explode && askedAttdefs(ed, ed.doc.blocks.get(st.name), { dialog: true }).length) { placeTool(ed, st, stage, { at: [st.x, st.y] }); return true; }
   const ok = placeOne(ed, st, [st.x, st.y], stage);

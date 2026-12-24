@@ -76,6 +76,8 @@ async function parse(name, data, whole = false) {
     try { d.loadNative(o, name); } finally { registry.nativeHooks = saved; }
     const ds = o.docExt?.dimstyle;
     if (ds?.tbl) d._dimStyles = structuredClone(ds);
+    const b = o.docExt?.actrec?.sysvars?.INSBASE; // BASE: kancalar kapalıyken yüklenmez
+    if (Array.isArray(b) && b.every(Number.isFinite)) (d.header ||= {}).INSBASE = { x: b[0], y: b[1], z: b[2] || 0 };
     return d;
   }
   const app = H()?.app;

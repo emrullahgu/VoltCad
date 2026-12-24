@@ -173,5 +173,9 @@
   "ATTEDIT — Öznitelikli blok seçin (Enter: bitir):": "ATTEDIT — Select a block with attributes (Enter: finish):",
   "Blok değiştir": "Replace block",
   "İç nesne kopyala": "Copy nested objects",
-  "Özellikli parçala": "Explode with properties"
+  "Özellikli parçala": "Explode with properties",
+  "{n} ekleme kilitli katmanda: değiştirilmedi": {
+    "one": "{n} insert is on a locked layer: not changed",
+    "other": "{n} inserts are on a locked layer: not changed"
+  }
 }

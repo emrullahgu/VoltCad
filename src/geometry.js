@@ -370,6 +370,13 @@ export function minsertGrid(e, max = TESS_LIMITS.minsert) {
   return { cols, rows, clamped };
 }
 
+const ONE_CELL = [[0, 0]];
+/** MINSERT hücrelerinin ilk hücreye göre dünya kayması [dx, dy] (ters OCS'de x işaret değiştirir) */
+export function* cellOffsets(e, full = false) {
+  const { cols, rows } = minsertGrid(e, full ? Infinity : undefined), a = e.rotation || 0, c = Math.cos(a), s = Math.sin(a), k = e.extrusionDirection?.z < -0.5 ? -1 : 1;
+  for (let r = 0; r < rows; r++) for (let i = 0; i < cols; i++) { const x = i * (e.columnSpacing || 0), y = r * (e.rowSpacing || 0); yield [k * (x * c - y * s), x * s + y * c]; }
+}
+
 /**
  * Blok içindeki ByBlock nesne, ByLayer eklemede EKLEMENİN katmanından devralır (kendi katmanından değil). İlkel bunu yalnız
  * gerektiğinde taşır: cl renk, tl çizgi tipi, wl çizgi kalınlığı katmanı (yoksa p.layer).
@@ -619,7 +626,12 @@ export function tess(e, ctx, out) {
       } else if (e.type !== 'INSERT' && e.textPoint) {
         dtext(e.textPoint.x, e.textPoint.y, 2.5, e.textRotation || 0, e.text || String(+(e.measurement || 0).toFixed(2)), 'center', 'middle');
       }
-      if (e.attribs) for (const a of e.attribs) { if (ctx.budget && !spend(ctx.budget)) break; const n0 = out.length, ac = { ...ctx, color, lt, lw, lts, cl: layer, tl: layer, wl: layer }; tess(a, ac, out); inheritLayers(a, ac, out, n0); } // ByBlock öznitelik eklemenin özelliklerini alır
+      if (e.attribs?.length) for (const [dx, dy] of e.columnCount > 1 || e.rowCount > 1 ? cellOffsets(e, ctx.pass?.full) : ONE_CELL) { // MINSERT: öznitelikler her hücrede
+        const extra = dx || dy, am = extra ? mul(m, translate(dx, dy)) : m, bud = ctx.budget || (extra ? ctx.pass : null);
+        if (bud && bud.left <= 0) { if (ctx.budget) bud.hit = true; else bud.truncated = true; break; }
+        if (bud && !ctx.budget) { bud.left -= e.attribs.length; bud.used += e.attribs.length; }
+        for (const a of e.attribs) { if (ctx.budget && !spend(ctx.budget)) break; const n0 = out.length, ac = { ...ctx, m: am, color, lt, lw, lts, cl: layer, tl: layer, wl: layer }; tess(a, ac, out); inheritLayers(a, ac, out, n0); } // ByBlock öznitelik eklemenin özelliklerini alır
+      }
       break;
     }
     case 'HATCH': {

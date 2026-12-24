@@ -58,68 +58,96 @@ export function renameError(doc, kind, from, to) {
   return hit != null && hit !== key ? t('Bu ad zaten kullanılıyor: {name}', { name: n }) : null;
 }
 
-/** Nesnedeki başvuruları yerinde değiştirir → değişti mi */
-function patcher(kind, from, to) {
-  const F = up(from);
-  const put = (o, k, v = to) => { if (o && typeof o[k] === 'string' && (kind === 'blocks' ? o[k] === from : up(o[k]) === F)) { o[k] = v; return true; } return false; };
-  if (kind === 'blocks') return (e) => { let c = false; if ('name' in e && e.type !== 'IMAGE') c = put(e, 'name'); if (e._ml) { c = put(e._ml.ins, 'name') || c; c = put(e._ml, 'block') || c; } return c; };
-  if (kind === 'ltypes') return (e) => { let c = put(e, 'lineType', up(to)); for (const a of e.attribs || []) c = put(a, 'lineType', up(to)) || c; return c; };
-  const text = (e) => { let c = DIM_STYLED.has(e.type) ? false : put(e, 'styleName'); c = put(e, 'textStyle') || c; if (e.text && typeof e.text === 'object') c = put(e.text, 'styleName') || c; return c; };
-  return (e) => { let c = text(e); for (const a of e.attribs || []) c = text(a) || c; return c; };
+/**
+ * Nesnedeki başvuruları yerinde değiştirir → değişti mi. map: eski ad → yeni ad (bloklarda birebir, ötekilerde BÜYÜK harf anahtar).
+ * dry: yalnız bakar (kopyalamadan önce: büyük çizimde her nesne kopyalanmasın)
+ */
+function patcher(kind, map) {
+  const key = kind === 'blocks' ? (s) => s : up, val = kind === 'ltypes' ? up : (s) => s;
+  const put = (o, k, dry) => { if (!o || typeof o[k] !== 'string') return false; const to = map.get(key(o[k])); if (to === undefined) return false; if (!dry) o[k] = val(to); return true; };
+  if (kind === 'blocks') return (e, dry) => { let c = false; if ('name' in e && e.type !== 'IMAGE') c = put(e, 'name', dry); if (e._ml) { c = put(e._ml.ins, 'name', dry) || c; c = put(e._ml, 'block', dry) || c; } return c; };
+  if (kind === 'ltypes') return (e, dry) => { let c = put(e, 'lineType', dry); for (const a of e.attribs || []) c = put(a, 'lineType', dry) || c; return c; };
+  const text = (e, dry) => { let c = DIM_STYLED.has(e.type) ? false : put(e, 'styleName', dry); c = put(e, 'textStyle', dry) || c; if (e.text && typeof e.text === 'object') c = put(e.text, 'styleName', dry) || c; return c; };
+  return (e, dry) => { let c = text(e, dry); for (const a of e.attribs || []) c = text(a, dry) || c; return c; };
 }
-const touched = (list, fix) => { let any = false; const out = (list || []).map((e) => { const c = structuredClone(e); if (!fix(c)) return e; any = true; return c; }); return any ? out : null; };
+const touched = (list, fix) => { let any = false; const out = (list || []).map((e) => { if (!e || !fix(e, true)) return e; any = true; const c = structuredClone(e); fix(c); return c; }); return any ? out : null; };
 
 /**
  * Blok / çizgi tipi / yazı stili adını değiştirir.
- * @param {{model:object, active?:object, onSide?:(fwd:boolean)=>void, refresh?:()=>void}} ctx  active: geri alma adımının yazılacağı belge
+ * @param {{model:object, active?:object, onSide?:(fwd:boolean, from:string, to:string)=>void, refresh?:()=>void}} ctx  active: geri alma adımının yazılacağı belge
  * @returns {{error?:string, name?:string, n?:number}}
  */
-export function renameInDrawing({ model, active = model, onSide = () => {}, refresh = () => {} }, kind, from, to) {
-  const err = renameError(model, kind, from, to);
-  if (err) return { error: err };
-  const key = renameKey(model, kind, from), map = model[RENAME_KINDS.find((k) => k.id === kind).map], name = String(to).trim();
-  const newKey = kind === 'blocks' ? name : up(name), oldName = kind === 'textStyles' ? map.get(key).name : key;
-  if (oldName === name) return { name, n: 0 };
-  const fix = patcher(kind, oldName, name);
+export function renameInDrawing(ctx, kind, from, to) {
+  const r = renameBatch(ctx, kind, [[from, to]]);
+  return r.error ? { error: r.error } : { name: String(to).trim(), n: r.n };
+}
+/**
+ * Birden çok ad (jokerli RENAME) tek geçişte ve tek geri alma adımında: çizim ad sayısı kadar değil bir kez gezilir.
+ * Geçersiz / çakışan çift atlanır, ilk nedeni error'da döner.
+ * @returns {{error?:string|null, done:number, n:number}}  done: değişen ad, n: değişen nesne sayısı
+ */
+export function renameBatch({ model, active = model, onSide = () => {}, refresh = () => {} }, kind, pairs, label = null) {
+  const mapKey = RENAME_KINDS.find((k) => k.id === kind).map, map = model[mapKey], steps = [], names = new Map();
+  const order = (ren) => { const all = [...map]; map.clear(); for (const [k, v] of all) map.set(ren.get(k) ?? k, v); };
+  let error = null;
+  // Adlar sırayla denetlenir (önceki çiftin boşalttığı ad kullanılabilir); denetim sahte bir tablo üzerindedir
+  const view = Object.create(model, { [mapKey]: { value: new Map(map) } }), vm = view[mapKey];
+  for (const [from, to] of pairs) {
+    const err = renameError(view, kind, from, to);
+    if (err) { error ||= err; continue; }
+    const key = renameKey(view, kind, from), name = String(to).trim(), newKey = kind === 'blocks' ? name : up(name), rec = map.get(key), old = kind === 'textStyles' ? rec.name : key;
+    if (old === name) continue;
+    steps.push({ key, newKey, old, name, rec, had: rec?.name, was: rec?.srcNames });
+    const v = vm.get(key); vm.delete(key); vm.set(newKey, kind === 'textStyles' ? { ...v, name } : v);
+    names.set(kind === 'blocks' ? old : up(old), name);
+  }
+  if (!steps.length) return { error, done: 0, n: 0 };
+  const fix = patcher(kind, names);
+  const docs = new Set([model, active, ...(model.layouts || []).map((L) => L._doc).filter(Boolean)]);
   const per = new Map(), side = [];
   let n = 0;
   const swap = (o, k, after) => { const before = o[k]; side.push((fwd) => { o[k] = fwd ? after : before; }); };
-  for (const d of new Set([model, active, ...(model.layouts || []).map((L) => L._doc).filter(Boolean)])) {
+  for (const d of docs) {
     const ch = [];
-    for (const [id, it] of d.items) { const after = structuredClone(it.e); if (fix(after)) ch.push({ id, before: structuredClone(it.e), after }); }
+    for (const [id, it] of d.items) if (fix(it.e, true)) { const after = structuredClone(it.e); fix(after); ch.push({ id, before: structuredClone(it.e), after }); }
     if (ch.length) per.set(d, ch);
     n += ch.length;
   }
   for (const L of model.layouts || []) if (!L._doc) { const a = touched(L.entities, fix); if (a) { swap(L, 'entities', a); n += a.length; } }
-  for (const b of model.blocks.values()) { const a = touched(b.entities, fix); if (a) swap(b, 'entities', a); }
+  for (const b of model.blocks.values()) { const a = touched(b?.entities, fix); if (a) swap(b, 'entities', a); }
   // Tablolar arası başvurular. Kayıtlar her seferinde canlı tablodan okunur: aradaki STYLE / DIMSTYLE geri almaları kayıt
   // nesnelerini yenileriyle değiştirebilir.
   const refs = (fwd) => {
-    const a = up(fwd ? oldName : name), b = fwd ? name : oldName;
-    const put = (o, k, v = b) => { if (o && typeof o[k] === 'string' && up(o[k]) === a) o[k] = v; };
+    const ren = new Map(steps.map((s) => (fwd ? [up(s.old), s.name] : [up(s.name), s.old])));
+    const put = (o, k) => { const v = o && typeof o[k] === 'string' ? ren.get(up(o[k])) : undefined; if (v !== undefined) o[k] = kind === 'ltypes' ? up(v) : v; };
     if (kind === 'ltypes') {
-      for (const L of model.layers.values()) put(L, 'lt', up(b));
-      for (const L of model.layouts || []) for (const v of L.viewports || []) for (const o of Object.values(v.layerOvr || {})) put(o, 'lt', up(b));
-      put(model.header, 'CELTYPE', up(b));
+      for (const L of model.layers.values()) put(L, 'lt');
+      for (const L of model.layouts || []) for (const v of L.viewports || []) for (const o of Object.values(v.layerOvr || {})) put(o, 'lt');
+      put(model.header, 'CELTYPE');
       return;
     }
     for (const s of [...Object.values(model._dimStyles?.tbl || {}), model._dimStyles?.ovr]) for (const k of kind === 'blocks' ? DIM_BLK : ['DIMTXSTY']) put(s, k);
+    if (kind === 'blocks') for (const s of Object.values(model._mlStyles || {})) put(s, 'block'); // çoklu kılavuz stilinin içerik bloğu
     if (kind === 'textStyles') for (const d of model.ltypes.values()) for (const x of d?.elems || []) put(x, 'style');
   };
-  // tablo: kayıt nesnesi (tutamacıyla) ve sırası aynı kalır
-  const had = map.get(key)?.name, was = map.get(key)?.srcNames; // srcNames: dosyadaki kayıt yerinde adlandırılsın (dxf/patchwriter.js)
-  const table = (a, b, label) => { const all = [...map]; map.clear(); for (const [k, v] of all) map.set(k === a ? b : k, v); const rec = map.get(b); if (!rec) return; if (had != null) rec.name = label; if (kind !== 'blocks') { if (b === newKey) rec.srcNames = [...(was || []), key]; else if (was) rec.srcNames = was; else delete rec.srcNames; } };
+  // tablo: kayıt nesnesi (tutamacıyla) ve sırası aynı kalır; srcNames: dosyadaki kayıt yerinde adlandırılsın (dxf/patchwriter.js)
   const run = (fwd) => {
-    if (fwd) table(key, newKey, name); else table(newKey, key, had);
+    order(new Map(steps.map((s) => (fwd ? [s.key, s.newKey] : [s.newKey, s.key]))));
+    for (const s of steps) {
+      const rec = map.get(fwd ? s.newKey : s.key);
+      if (!rec) continue;
+      if (s.had != null) rec.name = fwd ? s.name : s.had;
+      if (kind === 'blocks') continue;
+      if (fwd) rec.srcNames = [...(s.was || []), s.key]; else if (s.was) rec.srcNames = s.was; else delete rec.srcNames;
+    }
     refs(fwd);
     for (const f of side) f(fwd);
-    onSide(fwd);
+    for (const s of steps) onSide(fwd, s.old, s.name);
   };
   const redraw = () => { for (const d of new Set([model, active, ...(model.layouts || []).map((L) => L._doc).filter(Boolean)])) d.rebuildAll(); refresh(); };
-  const label = t('Yeniden adlandır: {from} → {to}', { from: oldName, to: name });
   run(true);
-  commitAcross(active, per, label, { undo: () => { run(false); redraw(); }, redo: () => { run(true); redraw(); } });
+  commitAcross(active, per, label || t('Yeniden adlandır: {from} → {to}', { from: steps[0].old, to: steps[0].name }), { undo: () => { run(false); redraw(); }, redo: () => { run(true); redraw(); } });
   redraw();
   model.dirty = true; active.dirty = true;
-  return { name, n };
+  return { error, done: steps.length, n };
 }

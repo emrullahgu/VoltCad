@@ -109,7 +109,8 @@ registerTool('blockreplace', (ed) => promptTool(ed, { start(tl) {
       if (beditName()) { ed.finishTool(); msg(ed, t('Blok düzenleyici açık: önce BSAVE ya da BCLOSE yapın'), true); return; }
       const p = planReplace(md, from, to, ids ? { doc: ed.doc, ids } : {});
       if (p.error) { ed.finishTool(); msg(ed, p.error, true); return; }
-      if (!p.n) { ed.finishTool(t('"{name}" bloğunun değiştirilecek eklemesi yok', { name: from })); return; }
+      if (p.locked) msg(ed, tn('{n} ekleme kilitli katmanda: değiştirilmedi', p.locked), true);
+      if (!p.n) { ed.finishTool(p.locked ? null : t('"{name}" bloğunun değiştirilecek eklemesi yok', { name: from })); return; }
       applyReplace(ed, p, t('Blok değiştir: {from} → {to}', { from, to }));
       ed.finishTool(tn('{n} ekleme değiştirildi: {from} → {to}', p.n, { from, to }));
     };
@@ -184,6 +185,7 @@ registerTool('ncopy', (ed) => {
     const n = !e ? null : e.type === 'INSERT' ? nestedAt(ed.doc, e, p[0], p[1], tol) : structuredClone(e);
     if (!n) { msg(ed, t('Bu noktada nesne yok'), true); return; }
     delete n.handle; delete n.uid;
+    if (got.some((x) => JSON.stringify(x) === JSON.stringify(n))) return; // aynı nesne ikinci kez seçildi
     got.push(n); msg(ed, tn('{n} nesne seçildi', got.length));
   };
   return promptTool(ed, {

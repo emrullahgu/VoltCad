@@ -41,7 +41,7 @@ function unusedDimStyles(doc) {
 /** purgeScan + korunacak bloklar (ör. BEDIT'te açık blok): eklemesi varmış gibi, içindekilerle birlikte kullanılmış sayılır */
 function scan(doc, o) {
   const keep = (o.keepBlocks || []).filter((n) => doc.blocks.has(n));
-  const M = keep.length ? { _x2: doc._x2, items: doc.items, blocks: doc.blocks, layers: doc.layers, ltypes: doc.ltypes, textStyles: doc.textStyles,
+  const M = keep.length ? { _x2: doc._x2, items: doc.items, blocks: doc.blocks, layers: doc.layers, ltypes: doc.ltypes, textStyles: doc.textStyles, _dimStyles: doc._dimStyles, _mlStyles: doc._mlStyles,
     layouts: [...(doc.layouts || []), { entities: keep.map((name) => ({ type: 'INSERT', layer: '0', name })) }] } : doc;
   return purgeScan(M, { keepLayers: o.currentLayer ? [o.currentLayer] : [], keepStyles: dimStyleNames(doc) });
 }

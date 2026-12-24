@@ -36,7 +36,7 @@ export function rebindInsert(blocks, e, to) {
  * @param {object} model
  * @param {{doc?: object, ids?: any[]}} [o]  ids: yalnız doc'taki bu eklemeler (blok tanımlarının içine dokunulmaz); yoksa model, bütün
  *   paftalar ve öteki blokların içi
- * @returns {{error?: string, per?: Map, blockChanges?: object[], n?: number}}
+ * @returns {{error?: string, per?: Map, blockChanges?: object[], n?: number, locked?: number}}
  */
 export function planReplace(model, from, to, o = {}) {
   const a = findBlockName(model, from), b = findBlockName(model, to), blocks = model.blocks;
@@ -44,7 +44,7 @@ export function planReplace(model, from, to, o = {}) {
   if (b == null) return { error: t('Blok yok: {name}', { name: to }) };
   if (a === b) return { error: t('İki blok aynı: {name}', { name: a }) };
   const hit = (e) => e?.type === 'INSERT' && e.name === a, per = new Map(), blockChanges = [];
-  let n = 0;
+  let n = 0, locked = 0; // kilitli katmandaki ekleme değişmez
   if (o.ids) {
     const ch = o.ids.filter((id) => hit(o.doc.items.get(id)?.e)).map((id) => { const e = o.doc.items.get(id).e; return { id, before: clone(e), after: rebindInsert(blocks, e, b) }; });
     if (ch.length) per.set(o.doc, ch);
@@ -52,7 +52,7 @@ export function planReplace(model, from, to, o = {}) {
   }
   for (const d of spacesWith(model, hit)) {
     const ch = [];
-    for (const [id, it] of d.items) if (hit(it.e)) ch.push({ id, before: clone(it.e), after: rebindInsert(blocks, it.e, b) });
+    for (const [id, it] of d.items) if (hit(it.e)) { if (d.isLocked?.(it)) locked++; else ch.push({ id, before: clone(it.e), after: rebindInsert(blocks, it.e, b) }); }
     if (ch.length) { per.set(d, ch); n += ch.length; }
   }
   for (const [name, blk] of blocks) {
@@ -60,7 +60,7 @@ export function planReplace(model, from, to, o = {}) {
     if (blockContains(blocks, b, name)) continue; // to bloğu bu tanımı içeriyor (ya da kendisi): değiştirilse kendini içerirdi
     blockChanges.push({ name, before: blk, after: { ...blk, entities: blk.entities.map((e) => { if (!hit(e)) return e; n++; return rebindInsert(blocks, e, b); }) } });
   }
-  return { per, blockChanges, n };
+  return { per, blockChanges, n, locked };
 }
 
 // ---------------------------------------------------------------- -ATTEDIT / GATTE

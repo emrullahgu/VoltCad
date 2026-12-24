@@ -57,14 +57,14 @@ export function planStart(doc, name, o = {}) {
   const changes = [];
   const ids = [];
   const src = new Map(); // kopya kimliği → tanımdaki asıl nesne ve kopyanın başlangıç hâli
-  for (const be of blk.entities || []) {
+  for (const [i, be] of (blk.entities || []).entries()) {
     const e = clone(be);
     freshIdentity(doc, e, { uid: true });
     transformEntity(e, M);
     e._bedit = key;
     const id = newId();
     ids.push(id);
-    src.set(id, { e: be, json: bare(e) });
+    src.set(id, { e: be, json: bare(e), i });
     changes.push({ id, before: null, after: e });
   }
   const session = { key, name, M, Mi, inPlace, src, insId: o.insId ?? null, ids, members: new Set(ids), attdefTags: attdefList(blk).map((a) => a.tag) };
@@ -97,18 +97,28 @@ export function trackChanges(doc, session, changes) {
 }
 
 /** Oturumun .vcad kaydı ve geri kurulması (nesneler _bedit işaretiyle dosyadadır) */
-export const sessionToNative = (s) => ({ v: 1, key: s.key, name: s.name, M: [...s.M], Mi: [...s.Mi], inPlace: !!s.inPlace, attdefTags: [...s.attdefTags] });
+export const sessionToNative = (s) => ({ v: 1, key: s.key, name: s.name, M: [...s.M], Mi: [...s.Mi], inPlace: !!s.inPlace, attdefTags: [...s.attdefTags],
+  own: [...(s.src || [])].map(([id, x]) => [s.doc?.items.get(id)?.e.uid, x.i]).filter(([u]) => u) }); // tanımdan gelen kopyalar: uid → tanımdaki sıra
 export function sessionFromNative(doc, d) {
   const mat = (m) => Array.isArray(m) && m.length === 6 && m.every(Number.isFinite);
   if (!d || typeof d.key !== 'string' || !d.key || !doc.blocks.has(d.name) || !mat(d.M) || !mat(d.Mi)) return null;
   const s = { key: d.key, name: d.name, M: d.M, Mi: d.Mi, inPlace: !!d.inPlace, insId: null, ids: [], members: new Set(), attdefTags: (Array.isArray(d.attdefTags) ? d.attdefTags : []).map(String) };
   s.ids = workingSet(doc, s);
   s.members = new Set(s.ids);
+  const own = new Map((Array.isArray(d.own) ? d.own : []).filter(Array.isArray)), ents = doc.blocks.get(d.name).entities || [];
+  s.src = new Map();
+  if (own.size) for (const [id, it] of doc.items) { // REFSET Çıkar ve "dokunulmayan nesne aynen" kuralı yeniden açılan dosyada da sürer
+    const i = own.get(it.e.uid), be = ents[i];
+    if (!be || (it.e._bedit !== s.key && it.e._bout !== s.key)) continue;
+    const e = clone(be);
+    transformEntity(e, s.M);
+    s.src.set(id, { e: be, json: bare(e), i });
+  }
   return s;
 }
 /** Oturumu olmayan artık işaretleri kaldırır (nesneler olağan çizim nesnesi olur) */
 export function clearMarks(doc, keepKey = null) {
-  for (const it of doc.items.values()) if (it.e?._bedit && it.e._bedit !== keepKey) { delete it.e._bedit; delete it.e._bjoin; delete it.e._bout; }
+  for (const it of doc.items.values()) if ((it.e?._bedit && it.e._bedit !== keepKey) || (it.e?._bout && it.e._bout !== keepKey)) { delete it.e._bedit; delete it.e._bjoin; delete it.e._bout; }
 }
 
 /** Çalışma kümesi (sıra: çizim sırası) */

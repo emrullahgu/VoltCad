@@ -2,7 +2,7 @@
 import { affineEntity } from './affine.js'; // Ü3.4
 import { explodeProxy } from './proxy/explode.js'; // Ü2.7
 import { tameAngle } from './angle.js'; // Ü7
-import { bulgePts, mul, translate, rotate, scale, I, tess, newTessPass, TESS_LIMITS, flatInsert } from './geometry.js';
+import { bulgePts, mul, translate, rotate, scale, I, tess, newTessPass, TESS_LIMITS, flatInsert, cellOffsets } from './geometry.js';
 import { transformEntity, normalizeOcs } from './document.js';
 import { curveOf, nearestParam, intersectCurveSegs, offsetCurve } from './curves.js';
 import { offsetEntities } from './offset2d.js';
@@ -495,9 +495,11 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
         }
       }
     }
-    if (!attdefs) for (const a of e.attribs || []) {
+    if (!attdefs && e.attribs?.length) for (const [dx, dy] of cellOffsets(e, true)) for (const a of e.attribs) {
       if (a.flags & 1) continue;
-      out.push(attText2(byBlockFrom(clone(a), e), e));
+      const x = attText2(byBlockFrom(clone(a), e), e);
+      if (dx || dy) transformEntity(x, translate(dx, dy));
+      out.push(x);
     }
     return out;
   }

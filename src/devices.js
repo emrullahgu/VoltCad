@@ -14,6 +14,7 @@
 // göre doğrulanmalıdır; numaralar proje kabulüdür ve BN özniteliğiyle elle değiştirilebilir.
 import { SCHEM_SYMBOLS, SCHEM_AUX_SYMBOLS } from './symbols.js';
 import { t, tOut } from './i18n.js';
+import { flatInsert } from './geometry.js';
 import { getTag, productLevels, ownStructure, effectiveBlockName, DT_TAG, FN_TAG, LOC_TAG } from './devtag.js';
 import { inherit, formatRefdes, natural, upCode } from './refdes.js';
 import { sheetMeta, sheetStructure, layoutRect, gridRect, gridCell, pageOfModelPoint, MODEL_SHEET, DEFAULT_GRID } from './projstruct.js';
@@ -122,6 +123,7 @@ export function capacityText(c) {
 
 /** INSERT dönüşümü (blok yerel → dünya): [a, b, c, d, e, f] */
 export function insertMatrix(e, basePoint = { x: 0, y: 0 }) {
+  e = flatInsert(e); // ters yönlü (−Z) ekleme
   const sx = e.xScale ?? 1, sy = e.yScale ?? 1, r = e.rotation || 0;
   const c = Math.cos(r), s = Math.sin(r);
   const ip = e.insertionPoint || { x: 0, y: 0 };

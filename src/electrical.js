@@ -5,7 +5,7 @@
 // (DWG/DXF ile taşınır). DEVRE görünür (sembol yanında küçük devre numarası), PANO ve GUC görünmezdir.
 // Linye güzergâhı: 'E-LINYE' katmanında LWPOLYLINE; ilişki _circuit alanında ('TP-1/3'), ayrıca güzergâh üzerinde etiket yazısı.
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
-import { mul, translate, rotate, scale, apply } from './geometry.js';
+import { mul, translate, rotate, scale, apply, flatInsert } from './geometry.js';
 
 export const ATTR_TAGS = ['PANO', 'DEVRE', 'GUC'];
 export const LINYE_LAYER = 'E-LINYE';
@@ -57,9 +57,9 @@ export function setAttr(doc, e, tag, value) {
     const def = b?.entities.find((x) => x.type === 'ATTDEF' && x.tag === tag);
     if (!def) return false;
     const bp = b.basePoint || { x: 0, y: 0 };
-    const m = mul(translate(e.insertionPoint.x, e.insertionPoint.y), mul(rotate(e.rotation || 0), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y))));
+    const f = flatInsert(e), m = mul(translate(f.insertionPoint.x, f.insertionPoint.y), mul(rotate(f.rotation || 0), mul(scale(f.xScale ?? 1, f.yScale ?? 1), translate(-bp.x, -bp.y))));
     const [x, y] = apply(m, def.startPoint.x, def.startPoint.y);
-    a = { type: 'ATTRIB', layer: e.layer, colorIndex: 256, tag, text: '', startPoint: { x, y }, endPoint: { x, y }, textHeight: def.textHeight * Math.abs(e.yScale ?? 1), rotation: e.rotation || 0, xScale: 1, halign: 0, valign: 0, flags: def.flags || 0 };
+    a = { type: 'ATTRIB', layer: e.layer, colorIndex: 256, tag, text: '', startPoint: { x, y }, endPoint: { x, y }, textHeight: def.textHeight * Math.abs(e.yScale ?? 1), rotation: f.rotation || 0, xScale: 1, halign: 0, valign: 0, flags: def.flags || 0 };
     e.attribs.push(a);
   }
   if (typeof a.text === 'object') a.text.text = String(value); else a.text = String(value);

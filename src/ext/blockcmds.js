@@ -12,7 +12,7 @@ import { wcmatch } from '../ops.js';
 import { planBlock, commitBlocks, blockNameError, findBlockName, userBlocks, blockUsage, allocId } from '../block/core.js';
 import { purgePreview, purgeApply } from '../block/purge.js';
 import { effectiveBlockName } from '../dxf/effname.js';
-import { RENAME_KINDS, renameNames, renameInDrawing, wildcardPairs } from '../block/rename.js';
+import { RENAME_KINDS, renameNames, renameBatch, wildcardPairs } from '../block/rename.js';
 import { isGroupOpen, undoBegin, undoEnd } from '../undomem.js';
 import { renameStyle, errorText, findName } from '../dimstyle.js';
 import { rename as renameLayerIn } from './layerpalette.js';
@@ -57,7 +57,7 @@ function insertCl(ed, multi) {
         const eq = /^([^=]*)=(.*)$/.exec(explode ? s.slice(1) : s), file = eq ? eq[2].trim() : /[\\/]|\.(dwg|dxf|vcad)$/i.test(s) ? (explode ? s.slice(1) : s) : null;
         if (file != null) { // "ad=dosya", "ad=" ya da dosya yolu: dosyanın tamamı blok olur
           ed.finishTool();
-          insertFile(ed, { path: file || null, name: eq?.[1].trim() || null, opts: { explode, askScale: explode ? true : 'xyz', askRot: true, uniform: false } });
+          insertFile(ed, { path: file || null, name: eq?.[1].trim() || null, opts: { explode, askScale: explode ? true : 'xyz', askRot: true, uniform: false, repeat: false, askAtts: 'cl', askArray: multi } });
           return;
         }
         const name = findBlockName(ed.doc, explode ? s.slice(1) : s);
@@ -143,7 +143,7 @@ function purgeCl(ed) {
     };
     const done = () => {
       refresh(ed); ed.finishTool();
-      msg(ed, Object.values(total).some(Boolean) ? t('PURGE: {b} blok, {l} katman, {lt} çizgi tipi, {s} yazı stili, {g} nesne temizlendi', { b: total.blocks, l: total.layers, lt: total.linetypes, s: total.textStyles, g: total.geometry }) : t('PURGE: temizlenecek bir şey yok'));
+      msg(ed, Object.values(total).some(Boolean) ? t('PURGE: {b} blok, {l} katman, {lt} çizgi tipi, {s} yazı stili, {g} nesne temizlendi', { b: total.blocks, l: total.layers, lt: total.linetypes, s: total.textStyles, g: total.geometry }) + (total.dimStyles ? ' · ' + tn('{n} ölçü stili', total.dimStyles) : '') : t('PURGE: temizlenecek bir şey yok'));
     };
     const pick = (kinds, pats) => {
       const all = purgePreview(md, ctx()).purgeable, hit = (n) => pats.some((p) => wcmatch(n, p));
@@ -189,15 +189,20 @@ export function renameAny(ed, kind, from, to) {
     commitStyles(ed, md, state, { label: t('Yeniden adlandır: {from} → {to}', { from: old, to: r.name }), renames: [[r.from, r.name]] });
     return null;
   }
-  if (kind === 'blocks' && beditName()) return t('Blok düzenleyici açık: önce BSAVE ya da BCLOSE yapın');
-  const r = renameInDrawing({ model: md, active: ed.doc, refresh: () => refresh(ed), onSide: kind === 'blocks' ? (fwd) => { blockRenamed(...(fwd ? [old, name] : [name, old])); if (lastInsert === (fwd ? old : name)) lastInsert = fwd ? name : old; } : undefined }, kind, old, name);
-  return r.error || null;
+  return renameDefs(ed, kind, [[old, name]]).error || null;
+}
+/** Blok / çizgi tipi / yazı stili adları (tek geçiş, tek geri alma adımı) */
+function renameDefs(ed, kind, pairs, label) {
+  if (kind === 'blocks' && beditName()) return { done: 0, error: t('Blok düzenleyici açık: önce BSAVE ya da BCLOSE yapın') };
+  const onSide = (fwd, old, name) => { blockRenamed(...(fwd ? [old, name] : [name, old])); if (lastInsert === (fwd ? old : name)) lastInsert = fwd ? name : old; };
+  return renameBatch({ model: modelOf(ed), active: ed.doc, refresh: () => refresh(ed), ...(kind === 'blocks' ? { onSide } : {}) }, kind, pairs, label);
 }
 /** Joker de kabul eder; hepsi TEK geri alma adımı → {n, error} (error: atlanan adların ilk nedeni) */
 export function renameMany(ed, kind, from, to) {
   const pairs = wildcardPairs(renameNames(modelOf(ed), kind), from, to);
   if (!pairs) { const error = renameAny(ed, kind, from, to); return { n: error ? 0 : 1, error }; }
   if (!pairs.length) return { n: 0, error: t('Yeniden adlandırılamaz ya da bulunamadı: {name}', { name: from }) };
+  if (kind !== 'layers' && kind !== 'dimStyles') { const r = renameDefs(ed, kind, pairs, t('Yeniden adlandır: {from} → {to}', { from, to })); return { n: r.done, error: r.error || null }; }
   const own = !isGroupOpen(ed.doc);
   let n = 0, error = null;
   if (own) undoBegin(ed.doc, t('Yeniden adlandır: {from} → {to}', { from, to }));
