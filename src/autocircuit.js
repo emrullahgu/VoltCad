@@ -9,7 +9,7 @@
 // Sınırlar ve sembol güçleri kullanıcı girdisidir (proje kabulü); bu modül hiçbir yönetmelik sınırı varsaymaz.
 import {
   isLoadSymbol, typeKey, getAttr, setAttr, ensureAttdefs, collectCircuits, routePoints, polyLength, circuitKey,
-  circuitOfRoute, newCircuitDefaults, symbolInfo, THREE_PHASE_KEYS, routeLengths, LINYE_LAYER, LOAD_CATS,
+  circuitOfRoute, newCircuitDefaults, symbolInfo, THREE_PHASE_KEYS, routeLengths, powerText, LINYE_LAYER, LOAD_CATS,
 } from './electrical.js';
 import { computeProject, cableName, rowIssues } from './panel.js';
 import { panelTopology } from './netgraph.js';
@@ -265,7 +265,7 @@ export function autoCircuitChanges(doc, circuits, { pano, start, newId, ortho = 
     for (const it of c.items) {
       const before = doc.items.get(it.id).e, e = clone(before);
       ensureAttdefs(doc, e.name);
-      const ok = setAttr(doc, e, 'PANO', pano) & setAttr(doc, e, 'DEVRE', c.no) & setAttr(doc, e, 'GUC', it.unitW);
+      const ok = setAttr(doc, e, 'PANO', pano) & setAttr(doc, e, 'DEVRE', c.no) & setAttr(doc, e, 'GUC', powerText(it.unitW));
       if (!ok) noBlock.add(e.name);
       changes.push({ id: it.id, before: clone(before), after: e });
     }

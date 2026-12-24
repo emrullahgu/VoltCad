@@ -203,7 +203,9 @@ test('kayıp hesabı pano besleme akımı etkin katsayıyla (k = Pt/Pk) hesaplan
   const res0 = computeProject(list, null);
   const base = networkLosses(list, res0, st);
   const I0 = base.items.find((i) => i.kind === 'main').I;
-  near(I0, (Math.max(...Object.values(res0.get('P1').phases)) * 0.7 * 1000) / (230 * res0.get('P1').cos), 1e-9, 'eski yol: ks');
+  // fazın kVA'sı: L1 0,8/0,95 · L2 2/0,9 · L3 2,5/0,85 (en büyük) + üç fazlı motor payı 5,5/0,89/0,85/3
+  const SL3 = 2.5 / 0.85 + 5.5 / 0.89 / 0.85 / 3;
+  near(I0, (SL3 * 0.7 * 1000) / 230, 1e-9, 'eski yol: ks');
   const off = setPanelDemand(D.makePanelDemandHook({ profileFor: () => GEN }));
   try {
     const res = computeProject(list, null);
@@ -212,7 +214,7 @@ test('kayıp hesabı pano besleme akımı etkin katsayıyla (k = Pt/Pk) hesaplan
     assert.notEqual(+r.demand.k.toFixed(6), 0.7);
     const net = networkLosses(list, res, st);
     const I1 = net.items.find((i) => i.kind === 'main').I;
-    near(I1, (Math.max(...Object.values(r.phases)) * r.demand.k * 1000) / (230 * r.cos), 1e-9, 'profil: etkin k');
+    near(I1, (SL3 * (r.Pt / r.cos / r.Sk) * 1000) / 230, 1e-9, 'profil: etkin k');
     near(I1, r.Imax, 1e-9, 'panel.js en yüklü faz akımıyla aynı');
   } finally { off(); }
 });

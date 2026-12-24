@@ -114,7 +114,7 @@ test('ReDoS: iç içe sınırsız niceleyicili kalıplar reddedilir, eşleştirm
   assert.equal(evalFacet(t, { facet: 'layer', value: { pattern: '(a+)+' } }, 'requirement'), false);
 });
 
-test('DRW.GUCNUM: iletide birimli değerin baştaki sayısının alındığı yazılır (0 W denmez)', () => {
+test('DRW.GUCNUM: birimli güç okunur; okunamayan metin bildirilir', () => {
   const fx = fixture();
   const e = [...fx.doc.items.values()].map((it) => it.e).find((x) => x.type === 'INSERT' && getAttr(x, 'GUC') != null);
   assert.ok(e);
@@ -122,7 +122,8 @@ test('DRW.GUCNUM: iletide birimli değerin baştaki sayısının alındığı ya
   assert.equal(getAttr(e, 'GUC'), '100W');
   const res = evaluate({ doc: fx.doc, project: fx.project }, { packs: ['drawing'] });
   const f = res.findings.find((x) => x.code === 'DRW.GUCNUM');
-  assert.ok(f);
-  assert.match(f.message, /baştaki sayı W olarak alınır/);
-  assert.doesNotMatch(f.message, /güç 0 W sayılır/);
+  assert.equal(f, undefined, 'parsePowerW 100W metnini okur');
+  setAttr(fx.doc, e, 'GUC', '3x100');
+  const g = evaluate({ doc: fx.doc, project: fx.project }, { packs: ['drawing'] }).findings.find((x) => x.code === 'DRW.GUCNUM');
+  assert.match(g.message, /okunamıyor/);
 });

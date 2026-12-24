@@ -16,7 +16,7 @@ import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
 import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
 import { frameEntities, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
-import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, getAttr, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute } from './electrical.js';
+import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute } from './electrical.js';
 import { commitWithPanels } from './autocircuit.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
 import { newPanel, computePanel, computeProject, panelEntities, riserEntities } from './panel.js';
@@ -1406,8 +1406,8 @@ app.circuitAssign = async () => {
     const pw = new Map();
     const grid = h('div', { class: 'prop-grid' });
     for (const t of types.values()) {
-      const cur = new Set(ents.filter((e) => typeKey(e).key === t.key).map((e) => getAttr(e, 'GUC') || ''));
-      const v = cur.size === 1 && [...cur][0] ? [...cur][0] : symPower[t.key] ?? DEFAULT_POWER[t.cat] ?? '';
+      const cur = new Set(ents.filter((e) => typeKey(e).key === t.key).map((e) => parsePowerW(getAttr(e, 'GUC')))); // "1.200" → 1200, "1,2 kW" → 1200
+      const v = cur.size === 1 && [...cur][0] != null ? [...cur][0] : symPower[t.key] ?? DEFAULT_POWER[t.cat] ?? '';
       const inp = h('input', { type: 'number', step: 'any', min: '0', value: String(v), placeholder: t('W girin') });
       pw.set(t.key, inp);
       grid.append(h('label', {}, i18n.t('{label} × {n} — güç [W/adet]', { label: t.label, n: t.n })), inp);
@@ -1436,7 +1436,7 @@ app.circuitAssign = async () => {
   for (const id of ids) {
     const before = doc.items.get(id).e, e = structuredClone(before);
     ensureAttdefs(doc, e.name);
-    setAttr(doc, e, 'PANO', res.pano); setAttr(doc, e, 'DEVRE', res.devre); setAttr(doc, e, 'GUC', res.power.get(typeKey(e).key));
+    setAttr(doc, e, 'PANO', res.pano); setAttr(doc, e, 'DEVRE', res.devre); setAttr(doc, e, 'GUC', powerText(res.power.get(typeKey(e).key)));
     ch.push({ id, before: structuredClone(before), after: e });
   }
   const key = circuitKey(res.pano, res.devre);
@@ -1551,7 +1551,8 @@ function placePanel(p) {
   const hgt = app.textHeight || editor.defaultTextHeight();
   if (app.panelPlaceMode === 'boq') {
     app.panelPlaceMode = null;
-    const ents = boqEntities(doc, projectBoq(panelProject.list, doc, panelProject.source), p, hgt);
+    let ents;
+    try { ents = boqEntities(doc, projectBoq(panelProject.list, doc, panelProject.source), p, hgt); } catch (err) { toast(err.message, true); return; }
     doc.addEntities(t('Metraj tablosu'), ents); renderLayers(); toast(t('Metraj tablosu: {length} nesne', { length: ents.length })); renderer.zoomExtents();
     return;
   }
@@ -1563,7 +1564,9 @@ function placePanel(p) {
     renderLayers(); toast(t('Kolon şeması: {length} pano, {length2} nesne', { length: panelProject.list.length, length2: out.entities.length })); renderer.zoomExtents();
     return;
   }
-  const { entities, res } = panelEntities(doc, panelData, p, hgt, panelProject.list, panelProject.source);
+  let pe;
+  try { pe = panelEntities(doc, panelData, p, hgt, panelProject.list, panelProject.source); } catch (err) { toast(err.message, true); return; }
+  const { entities, res } = pe;
   doc.addEntities(t('{name} tek hat şeması', { name: panelData.name }), entities);
   renderLayers();
   toast(t('{name}: {length} nesne eklendi — talep {Pt} kW, ana şalter 3x{main} A', { name: panelData.name, length: entities.length, Pt: fmt(res.Pt, 2), main: res.main }));

@@ -232,7 +232,7 @@ NETDENETIM diyaloğu (`src/ext/impact.js`) değişmedi. Bu diyaloğun bulgu şem
 | Kod | Şiddet | Kural |
 |---|---|---|
 | `DRW.GUC` | info | Yük sembolünde GUC özniteliği boş. Bağlı güç hesabında 0 W sayılır. |
-| `DRW.GUCNUM` | warning | GUC dolu ama yalın sayı değil (ör. "2 kW", "100W"). Hesap (electrical.js, netgraph.js) yalnız baştaki sayıyı W olarak alır: "2 kW" → 2 W, "100W" → 100 W; sayıyla başlamıyorsa 0 W. |
+| `DRW.GUCNUM` | warning | GUC dolu ama okunamıyor (ör. "3x100", "bilinmiyor"). `300`, `1,2 kW`, `100W`, `1.200` okunur (`electrical.js` `parsePowerW`); okunamayan güç hesaba katılmaz. |
 | `DRW.LAYER` | info | PANO öznitelikli sembol `E-…` katmanında değil. |
 
 ## Kalıcılık

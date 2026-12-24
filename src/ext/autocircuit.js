@@ -10,7 +10,7 @@ import {
   CAT_LABEL, DEFAULT_CAT_ORDER, planCat, applyCircuitKinds, loadItems, planCircuits, circuitNumbers, parseCircuitNo, usedNumbers, suggestStartNo,
   circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, auditInstallation, symbolCount, MAX_CIRCUIT_NO,
 } from '../autocircuit.js';
-import { polyLength } from '../electrical.js';
+import { polyLength, parsePowerW } from '../electrical.js';
 import { t, numLocale } from '../i18n.js';
 
 registerCommand(['AUTODEVRE', 'OTODEVRE'], 'autocircuit');
@@ -42,7 +42,7 @@ function sized(H, width, build) {
 }
 const curPanel = (proj) => proj.list[Math.max(0, Math.min(proj.cur || 0, proj.list.length - 1))];
 /** Öznitelikteki güç metni ("1,5" de olabilir) → sayı alanı değeri */
-const numText = (v) => String(v ?? '').trim().replace(',', '.');
+const numText = (v) => { const W = parsePowerW(v); return W == null ? '' : String(W); };
 /** syncPanel seçenekleri (pano cetvelindeki güzergâh payı / düşey pay) */
 const syncOpt = (p) => ({ extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0 });
 

@@ -2,9 +2,10 @@
 // Beklenen değerler program modülleri kullanılmadan, buradaki el bağıntılarıyla hesaplanır; sonra modüller birbiriyle karşılaştırılır.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { CadDocument } from '../src/document.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
-import { ensureAttdefs, setAttr, collectCircuits, syncPanel, parsePowerW, routeLengths, LINYE_LAYER } from '../src/electrical.js';
+import { ensureAttdefs, setAttr, collectCircuits, syncPanel, parsePowerW, powerText, routeLengths, LINYE_LAYER } from '../src/electrical.js';
 import { newPanel, computeProject, computePanel, rowIssues, panelCsv, panelEntities, riserEntities, balancePhases, sizeCircuits, cableName } from '../src/panel.js';
 import { commitWithPanels, auditInstallation } from '../src/autocircuit.js';
 import { parseCableText, withSection, cableConflicts, applyCableText, materialOf } from '../src/cabletext.js';
@@ -12,12 +13,18 @@ import { phaseDrops } from '../src/feedvd.js';
 import { buildNetModel } from '../src/net/model.js';
 import { scAnalyze } from '../src/net/shortcircuit.js';
 import { runLoadFlow } from '../src/net/loadflow.js';
-import { dimensionProject, applyDimension } from '../src/net/dimension.js';
+import { dimensionProject, applyDimension, cableLabel } from '../src/net/dimension.js';
 import { networkLosses } from '../src/losses.js';
+import { panelLosses, fillDefaults } from '../src/thermal.js';
 import { projectBoq } from '../src/boq.js';
 import { costQuantities } from '../src/boqcost.js';
 import { electricalReport } from '../src/elreport.js';
-import { setLang, getLang } from '../src/i18n.js';
+import { setLang, getLang, setOutLang, addCatalog } from '../src/i18n.js';
+import { evaluate } from '../src/rules.js';
+import { panelLevelIssues } from '../src/rules/panel-level.js';
+import { rowReportFinding } from '../src/rules/report.js';
+import { encodeVcad, decodeVcad } from '../src/vcadfile.js';
+import { world } from './_sekme-world.js';
 
 const near = (a, b, rel, msg = '') => assert.ok(Math.abs(a - b) <= Math.max(1e-9, Math.abs(b) * rel), `${msg} ${a} ≈ ${b}`);
 const K = { Cu: 56, Al: 35 };
@@ -69,8 +76,9 @@ test('konut: tek fazda toplanan daireler ana panoda o fazda toplanır (ana şalt
   const list = konut(), r = computeProject(list).get('ADP');
   const mot = 5.5 / 0.89;
   near(r.phases.L1, 6 * 0.6 * 7.6 + 0.4 + mot / 3, 1e-3); near(r.phases.L2, mot / 3, 1e-9);
-  const Imax = (r.phases.L1 * 1000) / (230 * r.cos);
-  near(r.Imax, Imax, 1e-9);
+  // fazın kendi kVA'sı: daireler kendi cosφ'siyle, aydınlatma 0,95, motor 0,84
+  const cosD = 7.6 / (0.6 / 0.95 + 4 / 0.9 + 3), Imax = ((6 * 0.6 * 7.6) / cosD + 0.4 / 0.95 + mot / 3 / 0.84) * 1000 / 230;
+  near(r.Imax, Imax, 1e-3);
   assert.ok(r.Imax > 2 * r.It, 'dengesiz yük üst panoda görünür');
   assert.ok(r.main >= r.Imax, `ana şalter ${r.main} ≥ ${r.Imax}`);
   // dengeli dağıtınca ana akım düşer, toplam güç değişmez
@@ -260,4 +268,95 @@ test('üst panoda dengesizlik kayıplara ve boyutlandırmaya da yansır', () => 
   const D = dimensionProject(P, { checkOnly: true });
   near(D.rows.find((x) => x.no === '→D1').Ib, r.Imax, 1e-9);
   assert.equal(sizeCircuits(structuredClone(P.list[1])).length >= 0, true);
+});
+
+// ---------------------------------------------------------------- bağımsız inceleme
+const dv = (no, phase, P, cos, ch = {}) => ({ no, desc: 'Yük', kind: 'diger', phase, P, cos, L: 10, cable: 'NYM 3x6', S: 6, curve: 'C', In: 0, rcd: true, ...ch });
+
+test('en yüklü faz akımı fazın kendi cosφ değeriyle bulunur; ana şalter devre akımından küçük seçilmez', () => {
+  const p = { ...newPanel(), name: 'P', ks: 1, Ze: 0.2, circuits: [dv('1', 'L1', 3, 0.6), dv('2', 'L2', 3, 1), dv('3', 'L3', 3, 1)] };
+  const u = { ...newPanel(), name: 'U', ks: 1, Ze: 0.1, circuits: [] }; p.parent = 'U';
+  const m = computeProject([u, p]), r = m.get('P');
+  near(r.Imax, 3000 / (230 * 0.6), 1e-9); // ortalama cosφ ile 15,9 A → 16 A şalter çıkardı
+  assert.equal(r.main, 25); near(m.get('U').Imax, r.Imax, 1e-3); assert.equal(m.get('U').main, 25);
+  // faz başına cosφ ile düşüm, bağımsız fazör toplamı
+  const cs = [0.6, 1, 1], I = cs.map((c) => 3000 / (230 * c)), R = 0.3, Xl = 0.05;
+  const ph = cs.map((c, i) => -Math.acos(c) - (i * 2 * Math.PI) / 3), Ix = I.map((v, i) => v * Math.cos(ph[i])), Iy = I.map((v, i) => v * Math.sin(ph[i]));
+  const nx = Ix.reduce((a, b) => a + b), ny = Iy.reduce((a, b) => a + b);
+  phaseDrops({ I, cos: cs, R, X: Xl, U0: 230 }).forEach((v, i) => {
+    const jx = Ix[i] + nx, jy = Iy[i] + ny, th = (-i * 2 * Math.PI) / 3; // Z·(I + In), faz gerilimi yönünde
+    near(v, (100 * ((R * jx - Xl * jy) * Math.cos(th) + (R * jy + Xl * jx) * Math.sin(th))) / 230, 1e-9);
+  });
+});
+
+test('aynı adlı iki pano: hesap, metraj ve rapor nedeniyle reddedilir; kural denetimi diğerlerini sürdürür', async () => {
+  const a = { ...newPanel(), name: 'A' }, b = { ...newPanel(), name: 'A' }, c = { ...newPanel(), name: 'B' };
+  assert.throws(() => computeProject([a, b, c]), /Aynı adlı.*A/);
+  assert.throws(() => projectBoq([a, b]), /Aynı adlı/);
+  await assert.rejects(electricalReport([a, b]), /Aynı adlı/);
+  const f = evaluate({ doc: null, project: { list: [a, b, c] } }, { packs: ['panel'] }).findings;
+  assert.ok(f.some((x) => x.code === 'PNL.CALC' && /Aynı adlı/.test(x.message)));
+  assert.ok(f.every((x) => x.refs?.panel !== 'A'));
+});
+
+test('motor katkısı: üst sınır KISADEVRE sonucunu kapsar; kesme kapasitesi aşılabiliyorsa uyarı', () => {
+  const P = sanayi(), m = computeProject(P.list, P.source);
+  const sc = scAnalyze(buildNetModel({ project: P }), { settings: { motors: 'on' } });
+  for (const b of sc.buses) { const r = m.get(b.id.slice(2)); assert.ok(b.Ik3max / 1000 > r.Ik3 && b.Ik3max / 1000 <= r.Ik3 + r.IkMotor, b.id); }
+  const kod = () => panelLevelIssues(P.list[0], computeProject(P.list, P.source).get('AGP'), String, (s) => s, () => '').map((q) => q.code);
+  assert.ok(!kod().includes('PNL.ICNMOT'));
+  P.list[0].Icn = 16; assert.ok(kod().includes('PNL.ICNMOT'));
+});
+
+test('pano ısıl hesabı, kayıp ve pano girişi aynı en yüklü faz akımını kullanır', () => {
+  const list = konut(); list[0].ks = 0.8;
+  const m = computeProject(list), r = m.get('ADP');
+  near(panelLosses(list[0], r, fillDefaults({ useKs: true, rdf: 1 })).Imax, r.Imax, 1e-3);
+  near(networkLosses(list, m, {}, {}).items.find((i) => i.key === 'm:ADP').I, r.Imax, 1e-9);
+});
+
+test('en küçük kısa devre akımı: pano cetveli ile IEC 60909 bileşen hesabı uyuşur, cetvel güvenli tarafta', () => {
+  const P = sanayi(), m = computeProject(P.list, P.source), sc = scAnalyze(buildNetModel({ project: P }), { settings: { motors: 'off' } });
+  for (const b of sc.buses) { const k = m.get(b.id.slice(2)).Ik1min / b.Ik1min; assert.ok(k <= 1 && k > 0.85, `${b.id} ${k}`); }
+  const c = m.get('MCC').rows[2]; near(c.loop.Ikmin, (0.95 * 230) / (m.get('MCC').Ze + loop(55, 10)), 1e-9);
+});
+
+test('kablo adı: tek damarlı, iç içe paralel, damar notu, ayrı PE; paralel sayısı addan silinince n de silinir', () => {
+  assert.equal(parseCableText('2x(3x(1x150))').n, 2); assert.equal(parseCableText('2xNYY 4x120').n, 2);
+  assert.equal(parseCableText('NYY 4x120 （2 根并联）').n, 2); assert.equal(parseCableText('NYY 3x70/35 (2 damar)').n, 1);
+  assert.equal(withSection('NYY 1x240', { S: 150, three: true }), 'NYY 1x150');
+  assert.deepEqual(cableConflicts({ cable: 'NYY 3x95 + H07V 1x50', S: 95, phase: '3F' }), []);
+  const c = { cable: '2x(5x120)', S: 120, n: 2 }; c.cable = '5x120'; applyCableText(c, '2x(5x120)'); assert.equal(c.n, undefined);
+  const e = { cable: '5x150', S: 120, n: 2 }; applyCableText(e, '5x120'); assert.equal(e.n, 2, 'elle girilmiş n korunur');
+  const l = cableLabel('2x(4x120) YVV', true, { S: 150, n: 3 }); assert.deepEqual([parseCableText(l).n, parseCableText(l).S], [3, 150]);
+});
+
+test('GUC yazımı ve okuması: yazılan değer 1000 kat okunmaz', () => {
+  for (const W of [12.125, 5.143, 1200, 300, 0.5, 1234.567]) near(parsePowerW(powerText(W)), W, 2e-3);
+});
+
+test('hesap raporu bulguları çıktı dilinde', () => {
+  const p = { ...newPanel(), circuits: [dv('1', 'L1', 9, 0.9, { L: 90, S: 1.5, cable: 'H07RN 3x1,5' })] }, r = computePanel(p).rows[0];
+  const L = new URL('../src/locales/', import.meta.url), oku = (u) => JSON.parse(readFileSync(new URL(u, L), 'utf8'));
+  addCatalog('en', Object.assign({}, ...readdirSync(new URL('en/', L)).filter((x) => x.endsWith('.json')).map((x) => oku('en/' + x))));
+  try {
+    setOutLang('en');
+    const x = rowReportFinding(p, r);
+    assert.match(x.message, /circuit 1/); assert.doesNotMatch(`${x.message} ${x.clause}`, /[ığşİ]|sınır|elle|kesit|Yönetmeli/);
+    assert.ok(rowIssues(p, r).some((i) => /sınır/.test(i.text)), 'arayüz dili değişmez');
+  } finally { setOutLang(null); }
+});
+
+test('.vcad kaydet/aç ve sekme değişimi pano sonuçlarını korur', async () => {
+  const snap = (P) => JSON.stringify([...computeProject(P.list, P.source)].map(([k, r]) => [k, r.Pt, r.Imax, r.Ik3, r.cumFeedMax, r.rows.map((x) => [x.I, x.pct, x.IzC])]));
+  const P = { ...sanayi(), cur: 0 }, s0 = snap(P);
+  for (const zip of [false, true]) {
+    const d = decodeVcad(encodeVcad(new CadDocument().toNative({ panels: P }), { zip }).data).obj;
+    const doc = new CadDocument(); doc.loadNative(d, 'a.vcad'); assert.equal(snap(d.panels), s0);
+  }
+  const w = world(); await w.open('a.dxf', 'C:/a.dxf'); w.setProject(P);
+  const ilk = w.tabs.active;
+  await w.open('b.dxf', 'C:/b.dxf'); assert.notEqual(w.project, P);
+  w.setProject({ list: konut(), cur: 0 });
+  await w.tabs.switchTo(ilk); assert.equal(snap(w.project), s0);
 });

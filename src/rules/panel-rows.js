@@ -7,8 +7,12 @@
 // Her kural: {kind, code, severity: 'error'|'warning', warn?: true, clause, fix, when(x), text(x)}
 // Sıra önemlidir: rowIssues çıktısındaki sırayla aynıdır.
 // Madde numaraları IEC 60364 serisine göredir (yalnız madde numarası ve kendi ifademiz; standart metni kopyalanmaz).
-import { t } from '../i18n.js';
+import { t as tUI, tOut } from '../i18n.js';
 import { cableConflicts } from '../cabletext.js';
+
+/** Çevirmen: arayüz dili; inOutLang içinde belgenin çıktı dili (çevrilen maddeler bu yüzden get ile okunur) */
+let t = tUI;
+export function inOutLang(fn) { const old = t; t = tOut; try { return fn(); } finally { t = old; } }
 
 const bad = (v) => v !== '' && v != null && !Number.isFinite(+v);
 /** Hesabı anlamsız kılan girdi: neden metni ya da null */
@@ -62,19 +66,19 @@ export const ROW_RULES = [
     kind: 'Iz', code: 'PNL.IZ', severity: 'error', clause: 'IEC 60364-4-43 433.1 (In ≤ Iz)',
     fix: t('Kesiti büyütün (pano düzenleyicisi: Kesitleri boyutlandır) ya da anma akımını düşürün'),
     when: (x) => x.row.okIz === false,
-    text: (x) => t('In {InUsed} A > Iz′ {v1} A (In ≤ Iz′ sağlanmıyor{v2})', { InUsed: x.row.InUsed, v1: x.nf(x.row.IzC, 1), v2: x.row.Sin ? `; en az ${x.nf(x.row.Sin, 1)} mm²` : '' }),
+    text: (x) => t('In {InUsed} A > Iz′ {v1} A (In ≤ Iz′ sağlanmıyor{v2})', { InUsed: x.row.InUsed, v1: x.nf(x.row.IzC, 1), v2: x.row.Sin ? t('; en az {v} mm²', { v: x.nf(x.row.Sin, 1) }) : '' }),
   },
   {
     kind: 'IzEl', code: 'PNL.IZEL', severity: 'error', clause: 'IEC 60364-5-52 523',
     fix: t('Kablonun akım taşıma kapasitesini (Iz′) cetvelde elle girin'),
     when: (x) => !!x.row.needIz,
-    text: (x) => t('Iz′ elle girilmeli{v1}', { v1: x.row.needIzWhy ? ` (${x.row.needIzWhy})` : '' }),
+    text: (x) => t('Iz′ elle girilmeli{v1}', { v1: x.izWhy ? ` (${x.izWhy})` : '' }),
   },
   {
-    kind: 'e', code: 'PNL.VD', severity: 'error', clause: t('IEC 60364-5-52 525; İç Tesisler Yönetmeliği gerilim düşümü sınırları'),
+    kind: 'e', code: 'PNL.VD', severity: 'error', get clause() { return t('IEC 60364-5-52 525; İç Tesisler Yönetmeliği gerilim düşümü sınırları'); },
     fix: t('Kesiti büyütün ya da hat boyunu kısaltın'),
     when: (x) => x.lim > 0 && x.row.pct > x.lim + x.EPS,
-    text: (x) => t('%e {v1} > sınır %{v2}{v3} (en az {v4} mm²)', { v1: x.nf(x.row.pct, 2), v2: x.nf(x.lim, 1), v3: x.row.kind && x.KINDS[x.row.kind] ? ` (${x.KINDS[x.row.kind].toLocaleLowerCase('tr')})` : '', v4: x.nf(x.row.Se, 1) }),
+    text: (x) => t('%e {v1} > sınır %{v2}{v3} (en az {v4} mm²)', { v1: x.nf(x.row.pct, 2), v2: x.nf(x.lim, 1), v3: x.row.kind && x.KINDS[x.row.kind] ? ` (${x.KINDS[x.row.kind].toLocaleLowerCase(x.lang)})` : '', v4: x.nf(x.row.Se, 1) }),
   },
   {
     kind: 'cum', code: 'PNL.VDSUM', severity: 'error', clause: 'IEC 60364-5-52 525',
@@ -119,7 +123,7 @@ export const ROW_RULES = [
     text: (x) => t('Priz devresinde KAK {v1} mA > 30 mA (411.3.3 ek koruma için ≤ 30 mA)', { v1: x.rcdOf(x.row).IdN }),
   },
   {
-    kind: 'motor', code: 'PNL.MOTOR', severity: 'error', clause: t('IEC 60898-1 ani açma bantları (B 3–5·In, C 5–10·In, D 10–20·In)'),
+    kind: 'motor', code: 'PNL.MOTOR', severity: 'error', get clause() { return t('IEC 60898-1 ani açma bantları (B 3–5·In, C 5–10·In, D 10–20·In)'); },
     fix: t('D eğrisi, daha büyük In ya da motor koruma şalteri seçin'),
     when: (x) => !!(x.row.motor && !x.row.motor.ok),
     text: (x) => t('Kalkışta açma riski: Ist ≈ {v1} × {v2} = {v3} A; {v4}{InUsed} ani açmama sınırı {v5} A < 1,2·Ist — D eğrisi, daha büyük In veya motor koruma şalteri seçin', { v1: x.nf(x.row.motor.kst, 1), v2: x.nf(x.row.I, 1), v3: x.nf(x.row.motor.Ist, 0), v4: x.row.curve || 'B', InUsed: x.row.InUsed, v5: x.nf(x.row.motor.noTrip, 0) }),
@@ -131,7 +135,7 @@ export const ROW_RULES = [
     text: (x) => t('Motor verimi girilmedi: η = {eta} kabul edildi (Pel = P/η)', { eta: x.nf(x.row.eta, 2) }),
   },
   {
-    kind: 'kg', code: 'PNL.KG', severity: 'warning', warn: true, clause: t('IEC 60364-5-52 Tablo B.52.18 / B.52.19'),
+    kind: 'kg', code: 'PNL.KG', severity: 'warning', warn: true, get clause() { return t('IEC 60364-5-52 Tablo B.52.18 / B.52.19'); },
     fix: t('Gömülü döşeme gruplama katsayısını pano ya da devre alanına girin'),
     when: (x) => !!x.row.kgMissing,
     text: () => t('Gömülü döşemede gruplama katsayısı (B.52.18/19) girilmedi: kg = 1 alındı'),

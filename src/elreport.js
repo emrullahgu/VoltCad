@@ -1,14 +1,14 @@
 // Elektrik iç tesisat hesap raporu (PDF): genel kabuller, proje özeti, pano cetvelleri,
 // her devre için bağıntıların sayısal açılımı (Ib, In, Iz′, %e, Zs), uygunsuzluk listesi.
 import { PdfDoc } from './pdfdoc.js';
-import { computeProject, rowIssues, rcdLabel, mainRcdLabel, KINDS_SRC, SUPPLY, SUPPLY_SRC, VD_DEFAULTS } from './panel.js';
+import { computeProject, rcdLabel, mainRcdLabel, KINDS_SRC, SUPPLY, SUPPLY_SRC, VD_DEFAULTS } from './panel.js';
 import { voltageDrop, K } from './calc.js';
 import { methodsOut, MAGNETIC, groupModesOut, isBuried, CMIN } from './ampacity.js';
 import { levelTextOut as levelText } from './selectivity.js';
 import { registry as EXT } from './ext-api.js';
 import { rowFindings, rowReportFinding, panelReportFinding, reportFinding, issueFindings, findingLine } from './rules/report.js';
 import { panelLevelIssues } from './rules/panel-level.js';
-import { cableConflictText } from './rules/panel-rows.js';
+import { cableConflictText, inOutLang } from './rules/panel-rows.js';
 import { tOut, tnOut, numLocale, getOutLang } from './i18n.js';
 
 // PDF raporu: tüm metinler belgenin çıktı dilinde (tOut), sayılar çıktı dilinin yerel biçiminde
@@ -24,11 +24,6 @@ function treeOrder(list) {
   return out;
 }
 
-/** Devre için kontroller ve gerekçeler (pano cetveli ile ortak ölçütler; uyarılar ayrı) */
-function checks(pn, r) {
-  const all = rowIssues(pn, r);
-  return { bad: all.filter((i) => !i.warn).map((i) => i.text), warn: all.filter((i) => i.warn).map((i) => i.text) };
-}
 const numOr = (v, d) => (v === '' || v == null || isNaN(+v) ? d : +v);
 
 /**
@@ -141,7 +136,7 @@ export async function electricalReport(list, meta = {}, src = null) {
     ], 8.5, 34);
     if (r.Ik3 > 0 && !(+p.Icn >= r.Ik3)) reportFinding(RC, panelReportFinding('PNL.ICN', p.name, tOut('{panel}: kesme kapasitesi Ik3 {ik} kA > Icn {icn} kA', { panel: p.name, ik: f(r.Ik3, 2), icn: f(p.Icn, 1) })));
     if (r.feedAmp?.okIz === false) reportFinding(RC, panelReportFinding('PNL.FEEDIZ', p.name, tOut('{panel}: besleme kablosu Iz′ {iz} A < ana şalter {main} A', { panel: p.name, iz: f(r.feedAmp.IzC, 1), main: r.main })));
-    for (const q of panelLevelIssues(p, r, f, tOut, cableConflictText)) reportFinding(RC, panelReportFinding(q.code, p.name, `${p.name}: ${q.text}`));
+    for (const q of panelLevelIssues(p, r, f, tOut, (c) => inOutLang(() => cableConflictText(c)))) reportFinding(RC, panelReportFinding(q.code, p.name, `${p.name}: ${q.text}`));
     const rows = r.rows.map((c) => {
       const fl = rowFindings(p, c);
       const bad = fl.filter((x) => !x.warn).map((x) => x.message);
@@ -176,7 +171,7 @@ export async function electricalReport(list, meta = {}, src = null) {
         rcd: c.loop.viaRcd ? ' → ' + tOut('KAK {rcd} ile: Zs·IΔn = {v} V ≤ U0 (TN-S, 411.4.5)', { rcd: rcdLabel(c), v: f(c.loop.Zs * (+c.rcdIdn || 30) / 1000, 2) }) : '',
         ik: f(c.loop.Ikmin, 0), lmax: f(c.loop.Lmax, 0),
       }));
-      for (const w of checks(p, c).warn) lines.push(tOut('Uyarı: {w}', { w }));
+      for (const { message: w } of rowFindings(p, c).filter((x) => x.warn)) lines.push(tOut('Uyarı: {w}', { w }));
       D.para((c.virtual ? tOut('{panel} beslemesi', { panel: c.no.slice(1) }) : tOut('Devre {no}', { no: c.no })) + ` — ${c.desc || ''}`, 8, { bold: true, gap: 0.2 });
       for (const t of lines) D.para(t, 7.8, { indent: 4, gap: 0.1 });
       D.space(0.8);

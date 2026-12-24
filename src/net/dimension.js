@@ -138,7 +138,7 @@ export function kValues({ mat = 'Cu', ins = 'PVC', S = 0, peSeparate = false } =
 /** Kablo adı (NYM/NYY/N2X… kalıbı; başka bir ad kullanıcınındır, korunur) */
 export function cableLabel(old, three, { S, n = 1, Spe = S, SN = S }) {
   const s = String(old || '').trim();
-  if (s && !/^(NYM|NYY|H05|H07|N2X|NA2X|NAY)/i.test(s)) { const w = withSection(s.replace(/\s*\(\d+[^()]*\)$/, ''), { S, Spe }); return w ? `${w}${n > 1 ? t(' ({n} paralel)', { n }) : ''}` : s; }
+  if (s && !/^(NYM|NYY|H05|H07|N2X|NA2X|NAY)/i.test(s)) { const w = withSection(s.replace(/\s*[(（]\d+[^()（）]*[)）]$/, '').replace(/^\s*\d+\s*[xX×*]\s*(?=\p{L})/u, '').replace(/\d+\s*[xX×*]\s*\((?!\s*1\s*[xX×*])((?:[^()]|\([^()]*\))*)\)/, '$1'), { S, Spe }); return w ? `${w}${n > 1 ? t(' ({n} paralel)', { n }) : ''}` : s; }
   if (s && !/^(NYM|NYY|H05|H07|N2X|NA2X|NAY)/i.test(s)) return s;
   const base = s.split(' ')[0] || (three ? 'NYY' : 'NYM');
   const f = (v) => String(v).replace('.', ',');

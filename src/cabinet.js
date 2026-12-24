@@ -658,7 +658,7 @@ export function ratingCheck(pn, res, rating = panelRating(pn)) {
     const Inc = +r.InUsed;
     const load = Inc * rdf;
     if (r.phase === '3F') { phases.L1 += load; phases.L2 += load; phases.L3 += load; } else if (phases[r.phase] != null) phases[r.phase] += load;
-    const Ib = +r.I || 0;
+    const Ib = Math.max(+r.I || 0, +r.Imax || 0); // tali pano: en yüklü faz
     return { no: r.no, desc: r.desc || '', phase: r.phase, Inc, rdf, load, Ib, over: Ib > load + 1e-9, motor };
   });
   const sumMax = Math.max(phases.L1, phases.L2, phases.L3);

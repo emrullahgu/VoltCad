@@ -450,17 +450,20 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
     rows.push(r);
   };
   for (const c of res.rows || []) {
-    const I = (+c.I || 0) * rdf;
+    // tali pano çıkışında tek fazlı yüklerin gerçek faz dağılımı (panel.js row.phS)
+    const Iph = c.phS ? PH.map((k) => 3 * (+c.I || 0) * rdf * (c.phS[k] || 0)) : null;
+    const I = Iph ? Math.max(...Iph) : (+c.I || 0) * rdf;
     const In = +c.InUsed || 0;
     const three = c.phase === '3F';
-    if (three) { phase.L1 += I; phase.L2 += I; phase.L3 += I; } else if (phase[c.phase] !== undefined) phase[c.phase] += I;
+    if (Iph) PH.forEach((k, i) => { phase[k] += Iph[i]; });
+    else if (three) { phase.L1 += I; phase.L2 += I; phase.L3 += I; } else if (phase[c.phase] !== undefined) phase[c.phase] += I;
     const id = c.virtual ? c.no : String(c.no);
     // d3c/cabcheck: KAK katalogdan ayrı satır olarak sayılıyorsa devre cihazı 1 kutuplu (KAK'ın kutupları KAK satırında).
     // Devre cihazı RCBO ise (pano yerleşimi src/cabinet.js devicesFromPanel ayrı KAK koymaz) ayrı KAK satırı açılmaz.
     const rcdSep = !!(look && In > 0 && c.rcd && c.rcdCatalogId && !isRcbo(c) && catPole(c.rcdCatalogId, In));
     const poles = three ? 3 : c.rcd && !rcdSep ? 2 : 1;
     const label = c.virtual ? tOut('{name} besleme şalteri', { name: c.no.slice(1) }) : tOut('Devre {no} {desc}', { no: c.no, desc: c.desc || '' }).trim();
-    if (In > 0) add({ key: 'c:' + id, kind: 'device', label: `${label} (${c.curve || 'B'}${In}, ${poles}K)`, In, Ib: I, poles, currents: Array(poles).fill(I), catalogId: c.catalogId || null });
+    if (In > 0) add({ key: 'c:' + id, kind: 'device', label: `${label} (${c.curve || 'B'}${In}, ${poles}K)`, In, Ib: I, poles, currents: Iph || Array(poles).fill(I), catalogId: c.catalogId || null });
     // d3c/cabcheck: katalog kaydı olan KAK (RCCB) — yalnız lookup ile ve kayıtta kayıp verisi varsa ayrı satır
     if (rcdSep) {
       const rp = three ? 4 : 2;
@@ -469,7 +472,7 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
     const S = +c.S || 0;
     if (Lw > 0 && S > 0) {
       const nc = three ? 3 : 2;
-      const cur = Array(nc).fill(I);
+      const cur = Iph || Array(nc).fill(I);
       add({ key: 'w:' + id, kind: 'wire', label: (c.virtual ? tOut('{name} pano içi iletken {nc}×{s} mm², {l} m', { name: c.no.slice(1), nc, s: fmtN(S, 1), l: fmtN(Lw, 2) }) : tOut('Devre {no} pano içi iletken {nc}×{s} mm², {l} m', { no: c.no, nc, s: fmtN(S, 1), l: fmtN(Lw, 2) })), Ib: I, S, L: Lw, nc, currents: cur, Pcalc: conductorLoss({ currents: cur, S, L: Lw, theta: thetaC, mat: c.mat || 'Cu' }) });
     }
   }

@@ -96,6 +96,9 @@ export function parsePowerW(text) {
   return Number.isFinite(v) ? v : null;
 }
 
+/** W → GUC metni: en çok 2 ondalık ("12.125" gibi üç haneli ondalık binlik sayılıp 1000 kat okunurdu) */
+export const powerText = (W) => String(+(+W).toFixed(2));
+
 export const circuitKey = (pano, devre) => `${pano}/${devre}`;
 
 /** Çizimdeki atanmış yük sembolleri: 'PANO/DEVRE' → {pano, devre, ids, W, types: Map(label → adet), pts} */

@@ -15,7 +15,7 @@ export const lineName = (c) => (c?.busway?.name || c?.busway?.type ? String(c.bu
 function perCable(c) {
   const s = c?.cable;
   if (!(parallelCount(c) > 1) || !s) return s;
-  return String(s).replace(/\d+\s*[xX×]\s*\((?!\s*1\s*[xX×])([^)]*)\)/, '$1').replace(/\s*\(\d+[^()]*\)\s*$/, '');
+  return String(s).replace(/^\s*\d+\s*[xX×*]\s*(?=\p{L})/u, '').replace(/\d+\s*[xX×*]\s*\((?!\s*1\s*[xX×*])((?:[^()]|\([^()]*\))*)\)/, '$1').replace(/\s*[(（]\d+[^()（）]*[)）]\s*$/, '');
 }
 /** 125 A üstü IEC 60898-1 kapsamı dışıdır: kompakt şalter */
 export const isMccbSize = (In) => +In > 125;

@@ -8,6 +8,7 @@ export const PANEL_LEVEL = {
   'PNL.NOMAIN': { severity: 'error', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
   'PNL.FEEDUNK': { severity: 'unchecked', clause: 'IEC 60364-5-52 523' },
   'PNL.FEEDCABLE': { severity: 'error', clause: 'IEC 60364-5-52 523' },
+  'PNL.ICNMOT': { severity: 'warning', clause: 'IEC 60909-0 (6.10)' },
   'PNL.FEEDVD': { severity: 'error', clause: 'IEC 60364-5-52 525' },
 };
 
@@ -25,6 +26,7 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   const root = !pn.parent || res.rootFeed !== false;
   if (Id > 0 && !res.main) out.push({ code: 'PNL.NOMAIN', text: t('Ana şalter seçilemedi: talep akımı {I} A için uygun anma akımı yok', { I: nf(Id, 0) }) });
   if (res.warnMain) out.push({ code: 'PNL.MAIN', text: t('Ana şalter {main} A < talep akımı {I} A (en yüklü faz)', { main: res.main, I: nf(Id, 1) }) });
+  if (res.IkMotor > 0 && +pn.Icn >= res.Ik3 && +pn.Icn < res.Ik3 + res.IkMotor) out.push({ code: 'PNL.ICNMOT', text: t('Kesme kapasitesi motor katkısıyla aşılabilir: Ik3 {ik} kA + motorlar en çok {mot} kA > Icn {icn} kA; KISADEVRE ile hesaplayın', { ik: nf(res.Ik3, 2), mot: nf(res.IkMotor, 2), icn: nf(+pn.Icn, 1) }) });
   if (!root) return out;
   if (!f.busway && cableConflicts(f).length) out.push({ code: 'PNL.FEEDCABLE', text: t('Kablo adı "{ad}" hesapla uyuşmuyor: {fark}', { ad: f.cable, fark: conflictText(f) }) });
   if (res.main && res.feedAmp?.needIz) out.push({ code: 'PNL.FEEDUNK', text: t('Besleme kablosu {cable}: Iz′ bilinmiyor, akım taşıma denetlenmedi', { cable: f.cable || '—' }) });

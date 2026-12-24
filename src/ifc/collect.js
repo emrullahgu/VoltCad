@@ -14,7 +14,7 @@
 //
 // Koordinat: IFC metre = (çizim − öteleme) · s; s = çizim birimi başına metre (ya da içe aktarılmış IFC modelinin
 // yerleşiminin tersi, federasyon). Z kat tabanına göredir (kat kotu ayrıca IfcBuildingStorey yerleşimindedir).
-import { symbolInfo, getAttr, LINYE_LAYER, circuitOfRoute } from '../electrical.js';
+import { symbolInfo, getAttr, parsePowerW, LINYE_LAYER, circuitOfRoute } from '../electrical.js';
 import { effectiveBlockName, getTag } from '../devtag.js';
 import { parseCable, estimateCableOd, normTray, isTrayPathType, TRAY_KEY } from '../tray3d.js';
 import { pathOfEntity, sweepProfile, getElevation } from '../model3d.js';
@@ -22,7 +22,7 @@ import { flattenBulgeLoop } from '../kernel3d/profile.js';
 import { decodeMesh, xfMesh } from '../kernel3d/mesh.js';
 import { ROOM_DEFAULTS } from '../light/room.js';
 import { IFC_CLASSES, predefinedOf } from './psets.js';
-import { t, tn, tOut, parseNum } from '../i18n.js'; // uyarılar arayüz (t); IFC'ye yazılan ad / açıklama / kaynak çıktı dili (tOut)
+import { t, tn, tOut } from '../i18n.js'; // uyarılar arayüz (t); IFC'ye yazılan ad / açıklama / kaynak çıktı dili (tOut)
 
 /** Montaj yükseklikleri (m, kat döşemesinden; PROJE KABULÜ — ayarlardan değiştirilir) */
 export const DEFAULT_HEIGHTS = Object.freeze({ light: 2.8, outlet: 0.4, switch: 1.1, board: 1.5, cable: 2.9, tray: 3.0, sensor: 2.9, meter: 1.5, junction: 2.9, camera: 2.6, other: 1.0 });
@@ -235,8 +235,7 @@ export function collectExport(doc, o = {}) {
       const z0 = anchor === 'top' ? -dz : anchor === 'center' ? -dz / 2 : 0;
       const pano = getAttr(e, 'PANO') || null, devre = getAttr(e, 'DEVRE') || null;
       const guc = getAttr(e, 'GUC');
-      const gucN = guc == null ? NaN : parseNum(String(guc).trim(), { lang: 'tr' }); // çizim verisi: dil bağımsız okunur (1,5 = 1.5)
-      const powerW = Number.isFinite(gucN) ? gucN : null;
+      const powerW = parsePowerW(guc); // pano cetveliyle aynı okuma
       const circuit = pano && devre && map.kind !== 'board' ? `${pano}/${devre}` : null;
       const dt = getTag(e, 'DT') || null;
       const label = info?.label || bn || e.name;
