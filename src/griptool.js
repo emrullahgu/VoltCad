@@ -83,7 +83,7 @@ export function gripAt(ed, sx, sy, touch = false) {
 const key = (g) => g.id + ':' + g.k;
 /** Aynı noktadaki tutamaçlar birlikte ısınır (AutoCAD: iki çizginin ortak ucu birlikte esner) */
 function coincident(ed, g) {
-  const eps = 1e-9 * Math.max(1, Math.abs(g.x), Math.abs(g.y));
+  const eps = 1e-9 + 32 * Number.EPSILON * Math.max(Math.abs(g.x), Math.abs(g.y)); // yalnız yuvarlama payı: metre çizimde 4 mm aralıklı uçlar birlikte esnemez
   const out = allGrips(ed).filter((q) => Math.abs(q.x - g.x) <= eps && Math.abs(q.y - g.y) <= eps);
   return out.some((q) => key(q) === key(g)) ? out : [g, ...out];
 }

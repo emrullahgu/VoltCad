@@ -346,17 +346,19 @@ function piecesDomain(e, edges) {
   const P = piecesOf(e);
   if (!P || !P.pieces.length) return null;
   const N = P.pieces.length;
-  const ts = [];
-  P.pieces.forEach((pc, i) => { for (const E of edges) for (const u of pieceHits(pc, E)) ts.push(i + u); });
+  const ts = [], len = P.pieces.map((pc) => (pc.k === 'L' ? Math.hypot(pc.b[0] - pc.a[0], pc.b[1] - pc.a[1]) : Math.abs(pc.sw) * pc.r));
+  // kesişimin yuvarlama payından kısa parça bırakılmaz: büyük koordinatta uca değen kenar görünmez kırıntı üretirdi
+  const tiny = 1e-14 * P.pieces.reduce((m, { k, a, b, c, r }) => Math.max(m, ...(k === 'L' ? [...a, ...b] : [Math.abs(c[0]) + r, Math.abs(c[1]) + r]).map(Math.abs)), 1);
+  const lengthOf = (a, b) => { let L = 0; for (let i = Math.floor(a); i < b; i++) L += len[((i % N) + N) % N] * (Math.min(b, i + 1) - Math.max(a, i)); return L; };
+  P.pieces.forEach((pc, i) => { for (const E of edges) for (const u of pieceHits(pc, E)) if (P.closed || (lengthOf(0, i + u) > tiny && lengthOf(i + u, N) > tiny)) ts.push(i + u); });
   const base = clone(e); delete base.handle; normalizeOcs(base);
   const twice = { ...P, pieces: [...P.pieces, ...P.pieces] };
   const cut = (a, b, whole = false) => {
     if (whole) return [base];
-    if (b - a < (P.circle ? 1e-9 : 1e-12)) return []; // açıklığı ~0 olan yay tam daire sayılırdı
+    if (b - a < (P.circle ? 1e-9 : 1e-12) || lengthOf(a, b) <= tiny || (e.type === 'ARC' && (b - a) * Math.abs(P.pieces[0].sw) < 1e-8)) return []; // açıklığı ~0 olan yay tam daire sayılırdı
     if (P.circle) {
       const pc = P.pieces[0];
       const out = { ...base, type: 'ARC', startAngle: norm(pc.a0 + TAU * a), endAngle: norm(pc.a0 + TAU * b), extrusionDirection: { x: 0, y: 0, z: 1 } };
-      delete out.thickness;
       return [out];
     }
     if (P.closed) { if (a < 0) { a += N; b += N; } if (a >= N) { a -= N; b -= N; } const r = subEntity(e, twice, a, b); return r ? [r] : []; }

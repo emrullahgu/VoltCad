@@ -20,7 +20,7 @@ export function geometryRule(doc, cmd, ops, at = [0, 0]) {
     const A0 = [...first.values()].filter(Boolean), B0 = [...last.values()].filter(Boolean);
     if ([...A0, ...B0].some((e) => WIDE(e) || /TEXT|DIMENSION|HATCH/.test(e.type))) continue; // yazı ve dolgu: geometri sınamasında (senaryo-duzenleme-geometri)
     const A = A0.flatMap(draw), B = B0.flatMap(draw); if (!A.length) continue; // RAY, SOLID…
-    const xs = [...A, ...B].flatMap((q) => [q[0], q[2]]), ys = [...A, ...B].flatMap((q) => [q[1], q[3]]), tol = 0.2 + 0.004 * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)); // örnekleme payı
+    const span = (k) => { let a = Infinity, b = -Infinity; for (const S of [A, B]) for (const q of S) { a = Math.min(a, q[k], q[k + 2]); b = Math.max(b, q[k], q[k + 2]); } return b - a; }, tol = 0.2 + 0.004 * Math.max(span(0), span(1)); // örnekleme payı
     if (rule !== 'ust') { const d = oneWay(B, A); if (d > tol) return `sonuç kaynağın dışında (${d.toPrecision(3)})`; }
     if (rule !== 'alt') { const d = oneWay(A, B); if (d > tol) return `kaynağın bir bölümü kayıp (${d.toPrecision(3)})`; }
   }
