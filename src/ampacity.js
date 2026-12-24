@@ -9,6 +9,7 @@
 // Alüminyum iletken ve 60 °C kauçuk yalıtımlı (H05RN-F / H07RN-F) kablolarda IEC tablosu kullanılmaz: Iz elle girilmelidir.
 // Not: D1/D2 ve F değerleri kullanıma almadan önce standardın geçerli baskısıyla bir kez karşılaştırılmalıdır.
 import { t, tOut } from './i18n.js';
+import { given } from './verdict.js';
 
 export const IZ_SECTIONS = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300];
 
@@ -103,6 +104,8 @@ export function tempFactor(ins, t, ground = false) {
   const k = keys.find((x) => x >= t - 1e-9);
   return k == null ? 0 : tab[k];
 }
+/** Toprak katsayısı için olabilirlik sınırı (standart değeri değildir): üstü, katsayı yerine K·m/W yazılmış sayılır */
+const KSOIL_MAX = 2;
 /** Demet düzeninde devre sayısı B.52.17'nin son sütununu (20) aşıyor mu: gerçek katsayı tablodaki son değerden küçüktür */
 export const groupBeyondTable = (n, mode = 'bunch') => (!KG[mode] || mode === 'bunch') && Math.round(+n || 1) > 20;
 /** Gruplama katsayısı (aradaki sayılarda bir üst devre sayısının katsayısı; tek sıra düzenlerinde 9'dan sonra azalma yok) */
@@ -127,20 +130,29 @@ export function izTable(S, { ins = 'PVC', method = 'C', loaded = 3 } = {}) {
  * Gömülü (D1/D2): kθ toprak tablosundan, kg = kgBuried (B.52.18/19 elle; boşsa 1 — birden fazla devrede kgMissing),
  * kρ = ksoil (B.52.16 elle; boşsa 1 = 2,5 K·m/W).
  * kgMissing / kgOut (demette 20'den çok devre): gerçek kg bilinmiyor, IzC yalnız üst sınırdır → In ≤ Iz′ "uygun" denemez.
+ * izMiss: silinmiş ya da geçersiz düzeltme girdileri ('ambient' | 'ground' | 'group' | 'kg' | 'ksoil'); izUnk: üçünden biri var.
  */
 export function izCorrected(S, o = {}) {
   const iz = izTable(S, o);
   if (iz == null) return null;
   const buried = isBuried(o.method);
-  const kt = buried ? tempFactor(o.ins || 'PVC', o.ground ?? 20, true) : tempFactor(o.ins || 'PVC', o.ambient ?? 30);
+  // alanı hiç olmayan eski kayıt: tablo referansı (30 / 20 °C, 1 devre; çıktıda yazılır). Silinmiş ya da geçersiz değer: izMiss
+  const izMiss = [];
+  const val = (v, d, key, ok) => (v == null ? d : given(v) && ok(+v) ? +v : (izMiss.push(key), d));
+  const kt = buried ? tempFactor(o.ins || 'PVC', val(o.ground, 20, 'ground', () => true), true) : tempFactor(o.ins || 'PVC', val(o.ambient, 30, 'ambient', () => true));
   let kg, kgMissing = false, kgOut = false;
   if (buried) {
-    kg = +o.kgBuried > 0 ? +o.kgBuried : 1;
-    kgMissing = !(+o.kgBuried > 0) && Math.round(+o.group || 1) > 1;
-  } else { kg = groupFactor(o.group ?? 1, o.groupMode); kgOut = groupBeyondTable(o.group ?? 1, o.groupMode); }
-  const ksoil = buried && +o.ksoil > 0 ? +o.ksoil : 1;
-  return { Iz: iz, kt, kg, ksoil, kgMissing, kgOut, IzC: iz * kt * kg * ksoil };
+    if (o.kgBuried != null && o.kgBuried !== '' && !(+o.kgBuried > 0 && +o.kgBuried <= 1)) izMiss.push('kg'); // 1'den büyük gruplama katsayısı olamaz (0,65 yerine 65)
+    kg = +o.kgBuried > 0 && +o.kgBuried <= 1 ? +o.kgBuried : 1;
+    if (o.kgBuried == null || o.kgBuried === '') kgMissing = Math.round(val(o.group, 1, 'group', (n) => n >= 1)) > 1;
+  } else { const g = val(o.group, 1, 'group', (n) => n >= 1); kg = groupFactor(g, o.groupMode); kgOut = groupBeyondTable(g, o.groupMode); }
+  if (buried && o.ksoil != null && o.ksoil !== '' && !(+o.ksoil > 0 && +o.ksoil <= KSOIL_MAX)) izMiss.push('ksoil');
+  const ksoil = buried && +o.ksoil > 0 && +o.ksoil <= KSOIL_MAX ? +o.ksoil : 1;
+  return { Iz: iz, kt, kg, ksoil, kgMissing, kgOut, izMiss, izUnk: kgMissing || kgOut || izMiss.length > 0, IzC: iz * kt * kg * ksoil };
 }
+
+/** izMiss kodlarının adı. T: çevirmen (arayüz: t, çıktı: tOut) */
+export const izMissText = (list, T = t) => (list || []).map((k) => ({ ambient: () => T('Hava sıcaklığı'), ground: () => T('Toprak sıcaklığı'), group: () => T('Gruplanan devre'), kg: () => T('kg (B.52.18/19)'), ksoil: () => 'kρ (B.52.16)' }[k]())).join(', ');
 
 /** In ≤ Iz' sağlayan en küçük kesit */
 export function minSectionForIn(In, o = {}) {

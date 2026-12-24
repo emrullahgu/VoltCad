@@ -54,7 +54,7 @@ export function kPof(RX, s = defaultDguvSettings()) {
 /**
  * DGUV değerlendirmesi.
  * @param {{Un_V, Ik3_kA, tk_s, a_mm, RX?, kP?, box?: boolean, kT?, settings?}} p
- * @returns {{ok, errors, warnings, W_LB_kJ, kP, Sk_MVA, classes: [{key, label, W_LBaeq_kJ, pass}], pick: string|null, unverified}}
+ * @returns {{ok, errors, warnings, W_LB_kJ, kP, Sk_MVA, classes: [{key, label, W_LBaeq_kJ, pass: true|false|null}], pick: string|null, unverified}}
  */
 export function dguvAssess(p) {
   const s = { ...defaultDguvSettings(), ...(p.settings || {}) };
@@ -66,19 +66,23 @@ export function dguvAssess(p) {
   if (!(a > 0)) errors.push(t('Çalışma mesafesi a pozitif olmalı'));
   let kP = fin(p.kP) && p.kP > 0 ? +p.kP : kPof(+p.RX, s);
   if (kP == null) errors.push(t('kP için R/X ya da doğrudan kP girin'));
+  const [kTmin, kTmax] = G.deviceFactor.range;
+  const kT = p.kT == null || p.kT === '' ? +s.kT : +p.kT;
+  if (!(kT >= kTmin && kT <= kTmax)) errors.push(t('kT {min} ile {max} arasında olmalı', { min: kTmin, max: kTmax }));
   if (errors.length) return { ok: false, errors, warnings, classes: [], pick: null, unverified: true };
   if (Un > 1000) warnings.push(t('DGUV-I 203-077 kutu testi değerlendirmesi AG içindir; OG için uygun değil'));
   const Sk = Math.sqrt(3) * Un * Ik * 1000; // VA
   const W_LB = (kP * Sk * tk) / 1000; // kJ
   const k = p.box === false ? s.kOpen : s.kBox;
-  const kT = fin(p.kT) && p.kT > 0 ? +p.kT : s.kT;
+  // a < a_test bağıntının geçerlilik aralığı dışında: enerji zaten aşılıyorsa yetersiz, aşılmıyorsa kontrol edilemedi (pass null)
+  const near = a < s.a_test_mm - 1e-9;
   const classes = s.classes.map((c) => {
     const W = (c.W_LP_kJ * (a / s.a_test_mm) ** k) * kT;
-    return { key: c.key, label: c.label, W_LP_kJ: c.W_LP_kJ, W_LBaeq_kJ: W, pass: W_LB <= W };
+    return { key: c.key, label: c.label, W_LP_kJ: c.W_LP_kJ, W_LBaeq_kJ: W, pass: W_LB <= W ? (near ? null : true) : false };
   });
-  if (a < s.a_test_mm - 1e-9) warnings.push(t('a = {a} mm < {a_test} mm: bağıntı yalnız a ≥ {a_test} mm için verilmiştir', { a, a_test: s.a_test_mm }));
+  if (near) warnings.push(t('a = {a} mm < {a_test} mm: bağıntı yalnız a ≥ {a_test} mm için verilmiştir', { a, a_test: s.a_test_mm }));
   const pick = classes.find((c) => c.pass)?.key ?? null;
-  if (!pick) warnings.push(t('Hiçbir kutu testi sınıfı beklenen ark enerjisini karşılamıyor — teknik / örgütsel önlem gerekir'));
+  if (classes.every((c) => c.pass === false)) warnings.push(t('Hiçbir kutu testi sınıfı beklenen ark enerjisini karşılamıyor — teknik / örgütsel önlem gerekir'));
   const unverified = !s.verified || s.classes.some((c) => c.verified === false);
   if (unverified) warnings.push(t('DGUV sınıf değerleri ve katsayıları "doğrulanacak varsayılan" — kullanıcı doğrulaması gerekir'));
   return { ok: true, errors, warnings, W_LB_kJ: W_LB, kP, k, kT, Sk_MVA: Sk / 1e6, classes, pick, unverified };

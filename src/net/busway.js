@@ -209,9 +209,10 @@ export function buswayCheck(o = {}) {
   const U = pos(o.U, 400), cos = Math.min(1, Math.max(0.05, num(o.cos, 0.9)));
   const kt = kTemp(bw, num(o.Ta, null));
   if (kt.assumed) warnings.push(t('Ortam sıcaklığı katsayı tablosu (kT) tipte yok — kT = 1 alındı'));
+  if (num(o.Ta, null) == null && !kt.assumed) warnings.push(t('Ortam sıcaklığı girilmedi — kT = 1 alındı'));
   const kH = pos(o.kH, 1), kM = pos(o.kM, 1);
   const Iz = bw.In * kt.k * kH * kM;
-  const Ib = num(o.Ib, null);
+  const Ib = pos(o.Ib);
   const rating = { In: bw.In, kT: kt.k, kH, kM, Iz, Ib, ok: Ib == null ? null : Ib <= Iz + 1e-9, util: Ib != null ? Ib / Iz : null };
   const phase = o.phase === 1 ? 1 : 3;
   const drop = buswayDrop({ bw, L, I: Ib, cos, U, phase, theta: num(o.theta, 20), dist: o.dist, taps: o.taps });
@@ -277,7 +278,7 @@ export function projectBusways(project, panels = null) {
     const f = pn.feeder || {};
     const bwF = normBuswayRef(f.busway, f.L);
     if (bwF) {
-      const check = buswayCheck({ bw: bwF, L: bwF.L, Ib: res?.It ?? null, cos: res?.cos ?? 0.9, U: pn.U || 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, Zs: zAt(pn.parent || null) });
+      const check = buswayCheck({ bw: bwF, L: bwF.L, Ib: res?.incomplete?.length ? null : res?.It ?? null, cos: res?.cos ?? 0.9, U: pn.U || 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, Zs: zAt(pn.parent || null) });
       out.push({ where: 'feeder', panel: pn.name, circuit: null, label: t('{name} besleme', { name: pn.name }), bw: bwF, L: bwF.L, check });
     }
     const rows = res?.rows || pn.circuits || [];

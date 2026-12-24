@@ -211,8 +211,8 @@ function editorView(st, ctx) {
     persist(); ctx.refresh(true);
   } }, t('Elle bara ekle'));
   const issues = R.issues.slice(0, 40).map((i) => h('p', { style: `font-size:11px;margin:2px 0;${SEV_STYLE[i.severity] || ''}` }, `${i.code}: ${i.text}`));
-  const dg = R.buses.filter((b) => b.dguv?.ok).map((b) => h('p', { style: 'font-size:11px;margin:2px 0' },
-    `${b.name}: W_LB = ${fmt(b.dguv.W_LB_kJ, 0)} kJ (kP ${fmt(b.dguv.kP, 3)}, kT ${fmt(b.dguv.kT, 1)}) → ${b.dguv.classes.map((x) => `${x.key} ${fmt(x.W_LBaeq_kJ, 0)} kJ ${x.pass ? '✓' : '✗'}`).join(' · ')}${b.dguv.unverified ? t(' — doğrulanacak varsayılan') : ''}`));
+  const dg = R.buses.filter((b) => b.dguv).map((b) => h('p', { style: 'font-size:11px;margin:2px 0' }, !b.dguv.ok ? `${b.name}: ${t('kontrol edilemedi')} — ${b.dguv.errors.join('; ')}` :
+    `${b.name}: W_LB = ${fmt(b.dguv.W_LB_kJ, 0)} kJ (kP ${fmt(b.dguv.kP, 3)}, kT ${fmt(b.dguv.kT, 1)}) → ${b.dguv.classes.map((x) => `${x.key} ${fmt(x.W_LBaeq_kJ, 0)} kJ ${x.pass ? '✓' : x.pass === false ? '✗' : `? (${t('kontrol edilemedi')})`}`).join(' · ')}${b.dguv.unverified ? t(' — doğrulanacak varsayılan') : ''}`));
   return h('div', { 'data-arc': 'root' },
     settings,
     h('div', { style: 'max-height:42vh;overflow:auto;margin-top:6px' }, ...cards),
@@ -312,7 +312,8 @@ registerReportSection((D, ctx = {}) => {
   if (rows.length) D.table([{ t: tOut('Bara'), w: 18 }, { t: tOut('Mod'), w: 14 }, { t: tOut('Durum'), w: 8 }, { t: 'Un V', w: 8 }, { t: 'Ibf kA', w: 9 }, { t: 'Iarc kA', w: 9 }, { t: tOut('Sen.'), w: 9 }, { t: 'T ms', w: 8 }, { t: 'E cal/cm²', w: 9 }, { t: 'AFB mm', w: 8 }],
     rows.map((r) => [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[10], r[11]]), { pt: 6.8 });
   for (const b of R.buses) if (b.dc?.ok) D.para(`${b.name} (DC): ${fmt(b.dc.E_cal, 2)} cal/cm², AFB ${fmt(b.dc.AFB_mm, 0)} mm — ${b.dc.method}. ${b.dc.noteOut ?? b.dc.note}`, 7.6);
-  for (const b of R.buses) if (b.dguv?.ok) D.para(tOut('{name} DGUV-I 203-077: W_LB {W_LB_kJ} kJ, kT = {kT}; {v} (doğrulanacak varsayılan).', { name: b.name, kT: fmt(b.dguv.kT, 1), W_LB_kJ: fmt(b.dguv.W_LB_kJ, 0), v: b.dguv.classes.map((x) => `${x.key} ${fmt(x.W_LBaeq_kJ, 0)} kJ ${x.pass ? tOut('yeterli') : tOut('yetersiz')}`).join(', ') }), 7.6);
+  for (const b of R.buses) if (b.dguv && !b.dguv.ok) D.para(`${b.name} DGUV-I 203-077: ${tOut('kontrol edilemedi')} — ${b.dguv.errors.join('; ')}`, 7.6);
+    else if (b.dguv) D.para(tOut('{name} DGUV-I 203-077: W_LB {W_LB_kJ} kJ, kT = {kT}; {v} (doğrulanacak varsayılan).', { name: b.name, kT: fmt(b.dguv.kT, 1), W_LB_kJ: fmt(b.dguv.W_LB_kJ, 0), v: b.dguv.classes.map((x) => `${x.key} ${fmt(x.W_LBaeq_kJ, 0)} kJ ${x.pass ? tOut('yeterli') : x.pass === false ? tOut('yetersiz') : tOut('kontrol edilemedi')}`).join(', ') }), 7.6);
   for (const i of R.issues) {
     if (i.severity === 'info') continue;
     D.para(`${i.code}: ${i.textOut ?? i.text}`, 7.4, { color: i.severity === 'error' ? '0.78 0.1 0.1' : '0.55 0.4 0.05', gap: 0.4 });

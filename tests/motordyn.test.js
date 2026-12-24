@@ -160,7 +160,7 @@ test('durma ve dönmeme: yük momenti büyük', () => {
 
 // ---------------------------------------------------------------- ağ modeli
 function motorProject({ L = 120, gen = false } = {}) {
-  const p = newPanel();
+  const p = newPanel(); p.feeder.L = 30; // yeni panoda besleme boyu boştur
   p.name = 'ADP';
   p.circuits = [
     { no: '1', desc: 'Pompa', kind: 'motor', phase: '3F', P: 22, eta: 0.92, cos: 0.85, kst: 7, cosst: 0.3, tlr: 2.0, L, cable: 'NYY 4x10', S: 10, curve: 'D', In: 50 },

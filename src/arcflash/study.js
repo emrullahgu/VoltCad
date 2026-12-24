@@ -91,6 +91,8 @@ export function protectionTime(cfg, I_A, { tcc = [], mv = [], Un_V = null } = {}
     const tm = m.tmax(I_A * ratio);
     if (!fin(tm)) return { t_s: null, source: `TCC: ${d.name}`, note: t('{I_A} A\'de açma yok (eğri dışında)', { I_A: Math.round(I_A * ratio) }), noTrip: true };
     const tOpen = num(p.tOpen_s, 0);
+    // eksi kesici süresi toplam süreyi (ve olay enerjisini) küçültürdü: süre belirsiz
+    if (tOpen < 0) return { t_s: null, source: `TCC: ${d.name}`, note: t('kesici açma süresi eksi olamaz') };
     return { t_s: tm + tOpen, source: `TCC: ${d.name}`, note: `tmax(${Math.round(I_A * ratio)} A) = ${tm.toFixed(3)} s${tOpen ? ` + ${tOpen} s` : ''}` };
   }
   if (p.src === 'mvprot') {
@@ -219,7 +221,9 @@ export function runArcStudy({ sc = null, state, tcc = [], mv = [], lookup = () =
         const tk = num(cfg.dguv?.tk_s) ?? (maxRow.res.full?.T_ms ?? maxRow.T_ms) / 1000;
         ent.dguv = dguvAssess({ Un_V: maxRow.Un_V, Ik3_kA: maxRow.Ibf_kA, tk_s: tk, a_mm: num(cfg.D), RX: maxRow.RX, kP: num(cfg.dguv?.kP), kT: num(cfg.dguv?.kT), box: !OPEN_AIR.has(cfg.config), settings: S.dguvSettings || defaultDguvSettings() });
         if (num(cfg.dguv?.kTold) > 0 && !(num(cfg.dguv?.kT) > 0)) issue('ARC.DGUV', 'warning', (T) => T('{name}: DGUV-I 203-077 — önceki kT = {kTold} değeri ters anlamda kullanılmıştı; kT = 1,0 (en olumsuz) alındı, kT değerini yeniden girin', { name: bus.name, kTold: cfg.dguv.kTold }), bus);
-        if (ent.dguv.ok && !ent.dguv.pick) issue('ARC.DGUV', 'warning', (T) => T('{name}: DGUV-I 203-077 — beklenen ark enerjisi {W_LB_kJ} kJ, hiçbir kutu testi sınıfı (APC) yeterli değil', { name: bus.name, W_LB_kJ: ent.dguv.W_LB_kJ.toFixed(0) }), bus, { W_LB_kJ: ent.dguv.W_LB_kJ });
+        const undone = !ent.dguv.ok ? ent.dguv.errors.join('; ') : !ent.dguv.pick && ent.dguv.classes.some((c) => c.pass == null) ? ent.dguv.warnings[0] : '';
+        if (undone) issue('ARC.DGUV', 'warning', (T) => T('{name}: DGUV-I 203-077 değerlendirmesi kontrol edilemedi — {why}', { name: bus.name, why: undone }), bus);
+        else if (!ent.dguv.pick) issue('ARC.DGUV', 'warning', (T) => T('{name}: DGUV-I 203-077 — beklenen ark enerjisi {W_LB_kJ} kJ, hiçbir kutu testi sınıfı (APC) yeterli değil', { name: bus.name, W_LB_kJ: ent.dguv.W_LB_kJ.toFixed(0) }), bus, { W_LB_kJ: ent.dguv.W_LB_kJ });
       }
     }
     // IEC TR 61641 iç ark beyanı (AG pano; ürün beyanı denetimi, hesap değildir)

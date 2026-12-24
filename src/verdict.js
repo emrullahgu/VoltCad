@@ -13,6 +13,11 @@ export const posOf = (v) => (given(v) && +v > 0 ? +v : null);
 /** Geçerli güç katsayısı (0 < cos φ ≤ 1) mı */
 export const cosGiven = (v) => given(v) && +v > 0 && +v <= 1;
 
+/** Yazılmış ama kullanılamayan değer: '' ve undefined (alan hiç yok) dışında, sayı değil ya da min'den küçük */
+export const wrong = (v, min = 0) => v != null && v !== '' && !(given(v) && +v >= min);
+/** AG gerilimi (IEC 60364: AC 1000 V'a kadar) */
+export const lvVolt = (v) => given(v) && +v > 0 && +v <= 1000;
+
 /**
  * Birden çok denetimin genel sonucu: biri sağlanmadıysa false; biri bile yapılamadıysa (ya da hiç denetim yoksa) null; yoksa true.
  * @param {(boolean|null|undefined)[]} list

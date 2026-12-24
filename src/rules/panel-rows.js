@@ -10,6 +10,8 @@
 // Madde numaraları IEC 60364 serisine göredir (yalnız madde numarası ve kendi ifademiz; standart metni kopyalanmaz).
 import { t as tUI, tOut } from '../i18n.js';
 import { cableConflicts } from '../cabletext.js';
+import { izMissText } from '../ampacity.js';
+import { lvVolt } from '../verdict.js';
 
 /** Çevirmen: arayüz dili; inOutLang içinde belgenin çıktı dili (çevrilen maddeler bu yüzden get ile okunur) */
 let t = tUI;
@@ -19,7 +21,7 @@ const bad = (v) => v !== '' && v != null && !Number.isFinite(+v);
 /** Hesabı anlamsız kılan girdi: neden metni ya da null */
 export function rowDataProblem({ pn, row }) {
   const U = row.phase === '3F' ? pn.U : pn.U1;
-  if (!(+U > 0)) return t('pano gerilimi geçersiz');
+  if (!lvVolt(U)) return t('pano gerilimi geçersiz');
   if (row.phase !== undefined && !['L1', 'L2', 'L3', '3F'].includes(row.phase)) return t('faz seçilmemiş');
   for (const [k, n] of [['P', 'P'], ['cos', 'cos φ'], ['L', 'L'], ['S', 'S'], ['In', 'In']]) if (bad(row[k])) return t('{alan} sayı değil', { alan: n });
   if (+row.P < 0 || +row.L < 0) return t('eksi güç ya da uzunluk');
@@ -30,7 +32,7 @@ export function rowDataProblem({ pn, row }) {
 }
 /** Ib biliniyor ama dizide onu karşılayan anma akımı yok: eksik girdi değil, uygunsuzluktur */
 const noRating = (row) => row.I > 0 && !row.InUsed;
-const MISSING = { P: () => t('güç P'), cos: () => 'cos φ', load: () => t('tali pano yükü'), lim: () => t('%e sınırı') };
+const MISSING = { P: () => t('güç P'), cos: () => 'cos φ', load: () => t('tali pano yükü'), lim: () => t('%e sınırı'), x: () => t('reaktans x′ geçersiz'), Spe: () => t('PE kesiti geçersiz'), IDN: () => t('KAK IΔn (mA)') };
 /** computePanel'in bulduğu eksik girdiler (gerilim ve kesit "data" kuralında, hat boyu "len" kuralında) */
 const missingOf = (row) => (row.missing || []).filter((k) => MISSING[k]);
 const conflictText = (q) => ({
@@ -166,6 +168,12 @@ export const ROW_RULES = [
     fix: t('Devreleri birden çok demete ayırın ya da üretici verisiyle Iz′ değerini elle girin'),
     when: (x) => !!x.row.kgOut,
     text: () => t('Demetteki devre sayısı B.52.17 tablosunun dışında (> 20): In ≤ Iz′ doğrulanamadı'),
+  },
+  {
+    kind: 'kg', code: 'PNL.IZIN', severity: 'unchecked', unk: true, clause: 'IEC 60364-5-52 523',
+    fix: t('Devrenin eksik ya da geçersiz girdisini düzeltin'),
+    when: (x) => x.row.izMiss?.length > 0,
+    text: (x) => t('Iz′ düzeltme girdisi eksik ya da geçersiz: {list} — denetlenemedi', { list: izMissText(x.row.izMiss, t) }),
   },
 ];
 

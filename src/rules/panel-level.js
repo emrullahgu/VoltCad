@@ -2,7 +2,10 @@
 // (src/elreport.js) aynı tanımı kullanır. Saf mantık, DOM yok. Belge: docs/features/pano-tutarlilik.md
 // Tali panonun besleme kablosu üst panonun "→" satırında denetlenir; burada yalnız kök panonun beslemesi bakılır.
 import { cableConflicts } from '../cabletext.js';
-import { given, posOf } from '../verdict.js';
+import { given, posOf, wrong } from '../verdict.js';
+
+/** Beslemenin gerilim düşümü hesaplanabilir mi (boy 0: pano kaynağın yanında — geçerli; boş ya da eksi değil) */
+export const feedDropKnown = (pn) => !!pn.feeder?.busway || (given(pn.feeder?.L) && +pn.feeder.L >= 0 && posOf(pn.feeder?.S) != null && !wrong(pn.x));
 
 export const PANEL_LEVEL = {
   'PNL.MAIN': { severity: 'error', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
@@ -34,7 +37,7 @@ export const icnWhy = (why, t) => (why === 'Ik3' ? t('Kesme kapasitesi denetlene
 /** Otomatik kesmenin denetlenemediği nedenler (panel.js loopMiss; hat boyu "len" satır kuralında) */
 export const loopMissText = (miss, t) => ({
   Ze: () => t('Ze bilinmiyor'), RA: () => t('TT: topraklayıcı direnci RA girilmedi'), In: () => t('koruma anma akımı bilinmiyor'), L: () => t('hat boyu girilmedi'), S: () => t('kesit girilmedi'), U: () => t('pano gerilimi geçersiz'),
-  TTZ: () => t('TT: KAK yok ve döngü empedansı ölçülmedi (türetilen Ze topraklayıcı dirençlerini içermez)'), ITKAK: () => t('IT: ikinci arızada KAK ile kesme elle doğrulanmalı'),
+  TTZ: () => t('TT: KAK yok ve döngü empedansı ölçülmedi (türetilen Ze topraklayıcı dirençlerini içermez)'), IDN: () => t('KAK IΔn (mA) girilmedi ya da geçersiz'), CURVE: () => t('açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, Z)'), Z: () => t('reaktans x′ ya da PE kesiti geçersiz'), ITKAK: () => t('IT: ikinci arızada KAK ile kesme elle doğrulanmalı'),
 }[miss] || (() => ''))();
 
 /**
@@ -64,11 +67,11 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   if (!root) return out;
   if (rows.length) {
     if (!(+pn.limitTotal > 0) && !['sayac', 'trafo'].includes(res.supply ?? pn.supply)) add('PNL.SUMUNK', t('Kaynaktan Σ%e sınırı denetlenmedi: besleme şekli seçilmedi'));
-    else if (!given(f.L) && !f.busway) add('PNL.SUMUNK', t('Kaynaktan Σ%e denetlenemedi: besleme hattının boyu girilmedi'));
+    else if (!feedDropKnown(pn)) add('PNL.SUMUNK', t('Kaynaktan Σ%e denetlenemedi: besleme hattının boyu girilmedi'));
   }
   if (!f.busway && cableConflicts(f).length) out.push({ code: 'PNL.FEEDCABLE', text: t('Kablo adı "{ad}" hesapla uyuşmuyor: {fark}', { ad: f.cable, fark: conflictText(f) }) });
   if (res.main && res.feedAmp?.needIz) out.push({ code: 'PNL.FEEDUNK', text: t('Besleme kablosu {cable}: Iz′ bilinmiyor, akım taşıma denetlenmedi', { cable: f.cable || '—' }) });
-  if (res.main && !res.feedAmp?.needIz && (res.feedAmp?.kgMissing || res.feedAmp?.kgOut) && res.feedAmp.okIz !== false) out.push({ code: 'PNL.FEEDUNK', text: t('Besleme kablosu {cable}: gruplama katsayısı bilinmiyor, akım taşıma denetlenemedi', { cable: f.cable || '—' }) });
+  if (res.main && !res.feedAmp?.needIz && (res.feedAmp?.kgMissing || res.feedAmp?.kgOut || res.feedAmp?.izMiss?.length) && res.feedAmp.okIz !== false) out.push({ code: 'PNL.FEEDUNK', text: t('Besleme kablosu {cable}: gruplama katsayısı bilinmiyor, akım taşıma denetlenemedi', { cable: f.cable || '—' }) });
   const lim = given(pn.limit) ? +pn.limit : 3; // boş: rowLimits ile aynı varsayılan (panel.js VD_DEFAULTS.limit)
   if (lim > 0 && res.feed?.pct > lim + 1e-9) out.push({ code: 'PNL.FEEDVD', text: t('Besleme gerilim düşümü %{pct} > sınır %{lim}', { pct: nf(res.feed.pct, 2), lim: nf(lim, 1) }) });
   return out;

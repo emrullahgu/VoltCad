@@ -4,7 +4,7 @@ import { registry as EXT, getHost } from '../ext-api.js';
 import { voltageDrop, minSection, SECTIONS, unitToMeter, rodResistance, rodResistanceDwight, parallelRods, meshResistance, thermalMinSection, thermalMaxCurrent, K_THERMAL } from '../calc.js';
 import { requiredQc, tanOf, stepPlan, resonance, detuned, compInputError, reactiveCheck, cosForRatio, REACTIVE_LIMITS } from '../compensation.js';
 import { networkZ, transformerZ, transformerIssue, cableZ, shortCircuit, add as zAdd } from '../sc60909.js';
-import { izCorrected, minSectionForIn, IZ_SECTIONS, GROUP_MODES, isBuried, METHODS } from '../ampacity.js';
+import { izCorrected, izMissText, minSectionForIn, IZ_SECTIONS, GROUP_MODES, isBuried, METHODS } from '../ampacity.js';
 import { piecesOf } from '../modify.js';
 import { given, posOf, cosGiven, uncheckedText } from '../verdict.js';
 import { t, tOut, fmtNum, fmtNumOut, numLocale } from '../i18n.js';
@@ -152,7 +152,7 @@ function renderComp() {
       }
     }
     if (det) {
-      out.push(h('div', {}, t('Reaktör p = %{p}: fr = 50/√p = {fr} Hz (h = {hr}), kondansatör gerilimi Uc = Un/(1−p) = ', { p: fmt(p, 2), fr: fmt(det.fr, 1), hr: fmt(det.hr, 2) }), h('span', { class: det.ok ? 'ok' : 'bad' }, `${fmt(det.Uc, 1)} V${+st.Ur > 0 ? (det.ok ? ` ≤ Ur ${fmt(st.Ur, 0)} V` : ` > Ur ${fmt(st.Ur, 0)} V — ` + t('daha yüksek anma gerilimli kondansatör seçin')) : ''}`)));
+      out.push(h('div', {}, t('Reaktör p = %{p}: fr = 50/√p = {fr} Hz (h = {hr}), kondansatör gerilimi Uc = Un/(1−p) = ', { p: fmt(p, 2), fr: fmt(det.fr, 1), hr: fmt(det.hr, 2) }), h('span', { class: !posOf(st.Ur) ? '' : det.ok ? 'ok' : 'bad' }, `${fmt(det.Uc, 1)} V${+st.Ur > 0 ? (det.ok ? ` ≤ Ur ${fmt(st.Ur, 0)} V` : ` > Ur ${fmt(st.Ur, 0)} V — ` + t('daha yüksek anma gerilimli kondansatör seçin')) : ''}`)));
       if (+st.Ur > 0 && plan) out.push(h('div', {}, t('Etiket gücü (Ur\'de) ihtiyacı: her kademe için Qr = Q·(1−p)·(Ur/Un)² → {steps} kVAr', { steps: plan.steps.map((q) => fmt(q * (1 - p / 100) * (+st.Ur / (+st.Un || 400)) ** 2, 2)).join(' / ') })));
     }
     res.replaceChildren(...out);
@@ -243,6 +243,7 @@ function renderIz() {
     const bur = isBuried(st.method);
     // eksik gruplama / sıcaklık katsayısında Iz′ yalnız üst sınırdır: yetmiyorsa kesin uygunsuz, yetiyorsa denetlenemedi
     const missIz = missOf([['In', posOf(st.In)], [t('Gruplanan devre'), +st.group >= 1], [bur ? t('Toprak sıcaklığı') : t('Hava sıcaklığı'), given(bur ? st.ground : st.ambient)]]);
+    for (const m of r.izMiss || []) if (m === 'kg' || m === 'ksoil') missIz.push(izMissText([m], t));
     if (r.kgMissing) missIz.push(t('kg (B.52.18/19)'));
     if (r.kgOut) missIz.push(t('kg (demette > 20 devre)'));
     const passIz = posOf(st.In) ? r.IzC >= st.In : null;

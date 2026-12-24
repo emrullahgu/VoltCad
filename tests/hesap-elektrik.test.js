@@ -24,7 +24,7 @@ import { newDevice } from '../src/mvprot.js';
 import { tmpFile } from './_env.js';
 
 const dv = (o = {}) => ({ no: '1', desc: 'Priz', kind: 'priz', phase: 'L1', P: 2, cos: 0.9, L: 20, cable: 'NYM 3x2,5', S: 2.5, mat: 'Cu', curve: 'B', In: 16, rcd: true, rcdIdn: 30, rcdType: 'A', ...o });
-const pano = (c, o = {}) => ({ ...newPanel(), name: 'P1', supply: 'trafo', Ze: 0.2, Ik3: 5, Icn: 6, circuits: [].concat(c), ...o });
+const pano = (c, o = {}) => ({ ...newPanel(), feeder: { cable: 'NYY 5x16', L: 30, S: 16, mat: 'Cu' }, name: 'P1', supply: 'trafo', Ze: 0.2, Ik3: 5, Icn: 6, circuits: [].concat(c), ...o });
 const satir = (c, o) => { const p = pano(c, o), res = computeProject([p]).get(p.name), row = res.rows[0]; return { p, res, row, st: rowStatus(p, row), issues: rowIssues(p, row) }; };
 const codes = (p) => evaluate({ doc: null, project: { list: [p] } }, { packs: ['panel'] }).findings.map((f) => `${f.code}:${f.severity}`);
 // poppler ya da xpdf pdftotext (ikisi de -enc ve -layout tanır)
@@ -41,6 +41,8 @@ test('ortak yargı: hiç denetim yoksa ya da biri yapılamadıysa "uygun" değil
 test('yeni pano boş açılır, besleme türü sayaçtan sonra (Σ%e 1,5); örnek devreler yalnız açık istekle', () => {
   const p = newPanel();
   assert.deepEqual(p.circuits, []); assert.equal(p.supply, 'sayac');
+  assert.equal(p.feeder.L, ''); // girilmemiş besleme boyu 30 m sayılmaz: Σ%e "kontrol edilemedi"
+  assert.notEqual(panelStatus(p, computePanel({ ...p, circuits: [dv()] })).status, 'ok');
   assert.equal(panelStatus(p, computePanel(p)).status, 'empty');
   assert.ok(examplePanel().circuits.length > 0);
   // kayıtlı projenin besleme türü değişmez
@@ -235,4 +237,59 @@ test('Hesap sekmesi: eksik girdide yeşil yok, adıyla "kontrol edilemedi"; tam 
   for (const [k, v] of [['Kısa devre akımı I [kA]', ''], ['Açma süresi t [s]', ''], ['Açma süresi t [s]', 6]]) { const r = hesap('therm', { [k]: v }); assert.match(r.res, /KONTROL EDİLEMEDİ/); assert.deepEqual(r.cls, []); }
   assert.equal(hesap('earth').cls.length, 2);
   assert.equal(hesap('earth', { 'Toprak özdirenci ρ [Ω·m]': '' }).cls.length, 0);
+});
+
+test('geçersiz yazılmış ikincil girdi (x′, PE, IΔn, eğri, gerilim, düzeltme katsayısı) "uygun" vermez', () => {
+  for (const o of [{ x: -1 }, { x: 'abc' }, { Spe: -2.5 }, { curve: 'K' }, { curve: '' }]) assert.notEqual(satir(dv(o)).st, 'ok', JSON.stringify(o));
+  for (const o of [{ x: -1 }, { U1: 1e6 }, { U1: '' }, { ambient: '' }, { ambient: 'abc' }, { group: '' }, { group: -1 }]) assert.notEqual(satir(dv(), o).st, 'ok', JSON.stringify(o));
+  for (const rcdIdn of ['', -30]) assert.equal(satir(dv({ rcdIdn }), { sys: 'TT', Ra: 20, Ze: '' }).st, 'unchecked', String(rcdIdn));
+  const gom = { method: 'D1', group: 3, kgBuried: 0.7, ksoil: 1.1 };
+  assert.equal(satir(dv(), gom).st, 'ok');
+  for (const o of [{ kgBuried: 70 }, { kgBuried: -1 }, { ksoil: 25 }]) assert.equal(satir(dv(), { ...gom, ...o }).st, 'unchecked', JSON.stringify(o));
+  assert.deepEqual(izCorrected(16, { method: 'C', ambient: '', group: '' }).izMiss, ['ambient', 'group']);
+  assert.deepEqual(izCorrected(16, { method: 'C' }).izMiss, []); // alanı hiç olmayan eski kayıt: tablo referansı
+});
+
+test('üst panodan türetilen Ze: besleme kesiti ya da boyu eksikse alt pano "uygun" değil', () => {
+  const kur = (f) => {
+    const ana = { ...pano([]), name: 'ANA' }, alt = { ...pano(dv()), parent: 'ANA', supply: '', Ze: '', feeder: { cable: 'NYY 4x10', L: 5, S: 10, mat: 'Cu', ...f } };
+    return panelStatus(alt, computeProject([ana, alt]).get('P1')).status;
+  };
+  assert.equal(kur({}), 'ok');
+  for (const f of [{ L: '' }, { L: -5 }, { S: '' }, { S: 0 }, { Spe: -10 }]) assert.notEqual(kur(f), 'ok', JSON.stringify(f));
+});
+
+test('boyutlandırma: aynı eksik girdilerde ölçüt "denetlenemedi"', () => {
+  const D = (c, o = {}) => dimensionProject({ list: [pano(dv(c), o)] }, { sc: () => null }).rows[0].criteria;
+  assert.deepEqual([D().c1.status, D().c3.status, D().c4.status], ['ok', 'ok', 'ok']);
+  for (const [k, c, o] of [['c1', {}, { ambient: '' }], ['c1', {}, { group: '' }], ['c3', { x: -1 }, {}], ['c4', { x: -1 }, {}], ['c3', { curve: '' }, {}], ['c3', {}, { U1: '' }], ['c3', { rcdIdn: '' }, { sys: 'TT', Ra: 20, Ze: '' }]]) assert.equal(D(c, o)[k].status, 'unchecked', JSON.stringify([k, c, o]));
+});
+
+test('DGUV: kT 1–2,4 dışında hesap yok; a < 300 mm iken "yeterli" denmez, aşılan enerji yine yetersiz', () => {
+  const d = (o) => dguvAssess({ Un_V: 400, Ik3_kA: 10, tk_s: 0.1, a_mm: 300, RX: 0.2, ...o });
+  for (const kT of [24, 0.5, -1, NaN]) assert.equal(d({ kT }).ok, false, String(kT));
+  assert.equal(d({ kT: 2.4 }).ok, true); assert.equal(d({ kT: null }).kT, 1);
+  assert.ok(d().classes.some((c) => c.pass === true));
+  const yakin = d({ a_mm: 290 });
+  assert.ok(yakin.classes.every((c) => c.pass !== true)); assert.equal(yakin.pick, null); assert.ok(yakin.classes.some((c) => c.pass === null));
+  assert.ok(d({ a_mm: 290, tk_s: 10 }).classes.every((c) => c.pass === false));
+});
+
+test('yıldırım: yarım komşu yapı ve V yazılmış UW hesaplanmaz; hat tanımlanmamışsa yazılır', () => {
+  const inp = (f) => { const x = sampleInput(); f(x); return riskR1(x); };
+  assert.equal(inp(() => {}).ok, true);
+  assert.equal(inp((x) => { x.lines[0].adj = { L: 20, W: '', H: 10, cd: 'isolated' }; }).ok, false);
+  assert.equal(inp((x) => { x.lines[0].adj = { L: '', W: '', H: '', cd: 'isolated' }; }).ok, true);
+  assert.equal(inp((x) => { x.lines[0].UW = 2500; }).ok, false); assert.equal(inp((x) => { x.zones[0].UW = 2500; }).ok, false);
+  const once = inp(() => {}).warnings.length; assert.equal(inp((x) => { x.lines = []; }).warnings.length, once + 1);
+});
+
+test('bara kanalı: sıfır ya da eksi akım denetlenmiş sayılmaz', () => {
+  for (const Ib of [0, -5, '', null]) { const c = buswayCheck({ bw: SAMPLE_TYPES[0], L: 10, Ib, IkStart: 5, ipStart: 8 }); assert.equal(c.rating.ok, null, String(Ib)); assert.notEqual(c.pass, true); }
+});
+
+test('besleme boyu girilmemiş panoda çıktı %e = 0 yazmaz', () => {
+  const p = pano(dv(), { feeder: { cable: 'NYY 5x16', L: '', S: 16, mat: 'Cu' } });
+  assert.match(panelCsv(p, [p]), /"Kaynaktan Σ%e \(pano girişi\)";"—"/);
+  assert.notEqual(panelStatus(p, computeProject([p]).get('P1')).status, 'ok');
 });

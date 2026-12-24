@@ -92,5 +92,20 @@
   "Örnek devreler": "Example circuits",
   "Tüm panolar silinip boş pano açılsın mı?": "Delete all panelboards and open an empty one?",
   "KONTROL EDİLEMEDİ — eksik ya da geçersiz: {list}": "NOT CHECKED — missing or invalid: {list}",
-  "{name}: DGUV-I 203-077 — önceki kT = {kTold} değeri ters anlamda kullanılmıştı; kT = 1,0 (en olumsuz) alındı, kT değerini yeniden girin": "{name}: DGUV-I 203-077 — the previous value kT = {kTold} was applied in the opposite sense; kT = 1.0 (most unfavourable) is used, enter kT again"
+  "{name}: DGUV-I 203-077 — önceki kT = {kTold} değeri ters anlamda kullanılmıştı; kT = 1,0 (en olumsuz) alındı, kT değerini yeniden girin": "{name}: DGUV-I 203-077 — the previous value kT = {kTold} was applied in the opposite sense; kT = 1.0 (most unfavourable) is used, enter kT again",
+  "kT {min} ile {max} arasında olmalı": "kT must be between {min} and {max}",
+  "kesici açma süresi eksi olamaz": "breaker opening time cannot be negative",
+  "{name}: DGUV-I 203-077 değerlendirmesi kontrol edilemedi — {why}": "{name}: DGUV-I 203-077 assessment could not be checked — {why}",
+  "{line}: UW kV olarak girilmeli (ör. 2,5)": "{line}: UW must be entered in kV (e.g. 2.5)",
+  "{line}: komşu yapı boyutları L, W, H > 0 olmalı (komşu yapı yoksa üçünü de boş bırakın)": "{line}: adjacent structure dimensions L, W, H must be > 0 (leave all three empty if there is no adjacent structure)",
+  "Yapıya giren hat tanımlanmadı: hatlardan gelen risk (RU, RV) hesaba katılmadı": "No line entering the structure is defined: the risk from lines (RU, RV) is not included",
+  "Ortam sıcaklığı girilmedi — kT = 1 alındı": "Ambient temperature not entered — kT = 1 assumed",
+  "Iz′ düzeltme girdisi eksik ya da geçersiz: {list} — denetlenemedi": "Iz′ correction input missing or invalid: {list} — not checked",
+  "Açma eğrisi girilmedi: otomatik kesme denetlenemedi": "Trip curve not entered: automatic disconnection could not be checked",
+  "KAK IΔn (mA) girilmedi ya da geçersiz": "RCD IΔn (mA) missing or invalid",
+  "Reaktans x′ ya da PE kesiti geçersiz — denetlenemedi": "Reactance x′ or PE cross-section invalid — not checked",
+  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, Z)": "the upper instantaneous trip limit of this curve is unknown (B, C, D, Z only)",
+  "reaktans x′ ya da PE kesiti geçersiz": "reactance x′ or PE cross-section invalid",
+  "reaktans x′ geçersiz": "reactance x′ invalid",
+  "PE kesiti geçersiz": "PE cross-section invalid"
 }

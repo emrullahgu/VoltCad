@@ -10,7 +10,7 @@
 // (girilen Ik3, IEC 60909 kaynak zincirinden I"k3 ve Ze'den U0/Ze'nin büyüğü) karşılaştırılır. Pano gövdesinin anma kısa devre dayanımı (IEC 61439 Icw / Icc)
 // üretici tasarım doğrulamasıdır; VoltCAD bunu hesaplamaz, yalnız hatırlatır.
 import { icnStatus, loopMissText } from '../../rules/panel-level.js';
-import { computeProject, computePanel, rowIssues, rowStatus, sizeCircuits, balancePhases, panelIk, KINDS_SRC } from '../../panel.js';
+import { known, computeProject, computePanel, rowIssues, rowStatus, sizeCircuits, balancePhases, panelIk, KINDS_SRC } from '../../panel.js';
 import { ELEC_SOURCE, ELEC_MAX_BYTES, ELEC_BUDGET, elecMeta, srcs, rd, checkInput, fitElec } from './elec-size.js';
 import { t } from '../../i18n.js';
 
@@ -35,10 +35,10 @@ export function panelTotals(pn, r) {
   const icn = icnStatus(pn, r), icnOk = icn.why === 'unit' || Ik == null || Icn == null ? null : Ik / 1000 > Icn + 1e-9 ? false : icn.ok;
   return {
     name: pn.name, parent: pn.parent || null, supply: r.supply || pn.supply || null, circuits: (pn.circuits || []).length,
-    Pk_kW: rd(r.Pk, 3), Pt_kW: rd(r.Pt, 3), demand_factor: r.demand ? rd(r.demand.k, 3) : rd(+pn.ks || 1, 3), cos_phi: rd(r.cos, 3),
+    Pk_kW: rd(r.Pk, 3), Pt_kW: rd(r.Pt, 3), demand_factor: r.demand ? rd(r.demand.k, 3) : rd(r.ks, 3), cos_phi: rd(r.cos, 3),
     It_A: rd(r.It, 1), Imax_phase_A: rd(r.Imax, 1), main_A: r.main ?? null, main_auto_A: r.mainAuto ?? null, main_low: !!r.warnMain,
     phases_kW: { L1: rd(r.phases.L1, 3), L2: rd(r.phases.L2, 3), L3: rd(r.phases.L3, 3) }, unbalance_pct: rd(r.unbalance, 1),
-    feeder: { cable: pn.feeder?.cable || '', L_m: rd(pn.feeder?.L === '' ? null : pn.feeder?.L, 2), vd_pct: rd(r.feed?.pct, 3) }, cum_vd_pct: rd(r.cumFeed, 3),
+    feeder: { cable: pn.feeder?.cable || '', L_m: rd(pn.feeder?.L === '' ? null : pn.feeder?.L, 2), vd_pct: rd(known(r, r.feed?.pct), 3) }, cum_vd_pct: rd(known(r, r.cumFeed), 3),
     Ze_ohm: rd(r.Ze, 4), Ze_from: r.zeFrom || (pn.Ze !== '' && pn.Ze != null ? 'elle' : null), Ik1min_A: rd(r.Ik1min, 0),
     Ik3_kA: r.sc ? rd(r.sc.Ik3 / 1000, 2) : (+pn.Ik3 > 0 ? +pn.Ik3 : null), ip_kA: r.sc ? rd(r.sc.ip / 1000, 2) : null,
     Ik_max_A: rd(Ik, 0), Icn_kA: Icn, icn_ok: icnOk,
@@ -109,7 +109,7 @@ export function panelSchedule(project, input = {}) {
   const r = res.get(pn.name);
   const totals = totalsOf(pn);
   if (r.demand) assumptions.push(t('Talep katsayısı profili: {name}', { name: r.demand.profileName || '' }));
-  else assumptions.push(t('Eşzamanlılık katsayısı ks = {ks} (pano alanı)', { ks: +pn.ks || 1 }));
+  else assumptions.push(t('Eşzamanlılık katsayısı ks = {ks} (pano alanı)', { ks: r.ks }));
   if (r.rows.some((x) => x.etaAssumed)) assumptions.push(t('Verimi girilmemiş motorlarda η = 0,85 alındı'));
   if (r.rows.some((x) => x.needIz)) warnings.push(t('Bazı satırlarda Iz tablo dışı (Al iletken / kauçuk yalıtım): elle girilmeli'));
   warnings.push(t('Pano gövdesinin kısa devre dayanımı (IEC 61439 Icw / Icc) üretici tasarım doğrulamasıyla belgelenmelidir; VoltCAD hesaplamaz'));
