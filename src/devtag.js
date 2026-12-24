@@ -259,7 +259,10 @@ export function checkDevices(devs) {
     if (!d.prod) { invalid.push({ dev: d, text: t('"{dt}" geçerli bir ürün tanımlayıcısı değil', { dt: d.dt }) }); continue; }
     const last = d.prod[d.prod.length - 1];
     const { letters } = splitCode(last);
-    if (letters && d.letters && !letters.startsWith(d.letters) && !d.letters.startsWith(letters)) mismatch.push({ dev: d, expected: d.letters, got: letters });
+    const fits = (x) => letters.startsWith(x.letters) || x.letters.startsWith(letters);
+    // çok öğeli cihazda (ışıklı buton) öğelerden birinin sınıfı uyması yeter
+    const head = d.elementOf || d;
+    if (letters && d.letters && !fits(d) && !devs.some((x) => (x === head || x.elementOf === head) && x !== d && fits(x))) mismatch.push({ dev: d, expected: d.letters, got: letters });
     else if (letters && letterStatus(letters[0]) === 'unused') invalid.push({ dev: d, text: t('"{dt}": {letter} harfi kullanılmaz', { dt: d.dt, letter: letters[0] }) });
     if (d.elementOf) continue; // aynı cihazın öteki öğesi (ör. aynı butonun NC kontağı)
     if (!byFull.has(d.full)) byFull.set(d.full, []);

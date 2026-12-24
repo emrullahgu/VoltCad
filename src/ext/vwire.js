@@ -73,6 +73,9 @@ export function computeFor(pn, doc = modelDoc(), settings = stateOf(pn)?.setting
   const M = cabinetModel(A, { lookup });
   let conns = [];
   try { conns = doc ? connectionsFromSchemNet(buildSchemNet(doc)) : []; } catch (err) { console.warn('Şema ağı kurulamadı', err); }
+  // saha cihazlarına (motor) giden bağlantı pano içi tel değildir: dış kablo — "yerleşimde yok" bulgusu verilmez
+  const field = new Set((A?.schem?.field || []).map((x) => x.tag));
+  if (field.size) conns = conns.filter((c) => !field.has(c.from.tag) && !field.has(c.to.tag));
   const R = routeAll(M, conns, settings || {});
   return { A, M, conns, R };
 }

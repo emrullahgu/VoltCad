@@ -65,12 +65,15 @@ export function planWireNumbers(sn, opt = {}) {
   let kept = 0, renewed = 0;
   const owner = new Map(); // korunan numara → potansiyel
   const counted = o.keep && /\{[Nn]\}/.test(fmt);
+  if (counted) { // numaranın sahibi en eski tel (kopyalar sonra eklenmiştir)
+    const first = (s) => Math.min(...s.wires.map((w) => w.id));
+    for (const s of [...sigs].sort((a, b) => first(a) - first(b))) { const cur = signalNo(s); if (cur && !owner.has(cur)) owner.set(cur, s.potential); }
+  }
   // korunanlar (keep ya da kapsam dışı sinyaller)
   for (const s of sigs) {
     let cur = signalNo(s);
     // kopyalanmış devre: aynı numara başka bir potansiyelde zaten tutulduysa korunmaz, yeni numara alır
-    if (cur && counted && (!only || only.has(s)) && owner.has(cur) && owner.get(cur) !== s.potential) { cur = ''; renewed++; }
-    if (cur && (o.keep || (only && !only.has(s)))) { if (!owner.has(cur)) owner.set(cur, s.potential); }
+    if (cur && counted && (!only || only.has(s)) && owner.get(cur) !== s.potential) { cur = ''; renewed++; }
     if (cur && (o.keep || (only && !only.has(s)))) { numbers.set(s, cur); used.add(cur); kept++; }
     else if (only && !only.has(s)) numbers.set(s, '');
   }

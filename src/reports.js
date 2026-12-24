@@ -241,7 +241,12 @@ let bomProvider = null;
 /** fn: (ctx, form) => [{key, catalogId, description, kindLabel, qty, unit, tag}] — kaldırma işlevi döner */
 export function setBomProvider(fn) { bomProvider = typeof fn === 'function' ? fn : null; return () => { if (bomProvider === fn) bomProvider = null; }; }
 /** Kataloğa bağlanmamış sembolün malzeme adı: sembol adı + kontak kapasitesi (kontaktör ile röle ayrılsın) */
-const symbolLabel = (d) => { const s = SYMBOLS.find((x) => x.name === d.block); return [s ? tOut(s.label) : d.block, d.cap].filter(Boolean).join(' '); };
+const BOM_NAMES = { VC_KORUMA_TETIK: N_('Devre kesici'), VC_KAK_TETIK: N_('Kaçak akım koruma şalteri'), VC_MOTOR_SEMA: N_('Motor') };
+const symbolLabel = (d) => {
+  const dev = d.block === 'VC_BOBIN' ? (/^Q/.test(d.cls) || /\d\s*P/i.test(d.cap) ? tOut('Kontaktör') : tOut('Röle')) : BOM_NAMES[d.block] ? tOut(BOM_NAMES[d.block]) : '';
+  return dev ? [dev, d.cap].filter(Boolean).join(' ') : symbolName(d);
+};
+const symbolName = (d) => { const s = SYMBOLS.find((x) => x.name === d.block); return [s ? tOut(s.label) : d.block, d.cap].filter(Boolean).join(' '); };
 
 function bomRows(ctx, form) {
   const groups = new Map();

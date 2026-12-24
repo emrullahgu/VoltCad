@@ -65,8 +65,10 @@ export function normColor(s) {
 
 /** Addan potansiyel türü (bilinmiyorsa 'SIG'; ad boşsa '') */
 export function inferPotType(name) {
-  const n = fold(name).replace(/\s+/g, '');
-  if (!n) return '';
+  const full = fold(name).replace(/\s+/g, '');
+  if (!full) return '';
+  // pano kodlu bara adı (SEMAURET çok pano: "L1-MCC1", "PE-TP2") — tür kökten gelir
+  const n = /^(L[123]|N|PE|PEN)-[A-Z0-9]/.exec(full)?.[1] || full;
   if (n === 'PE' || /^PE\d+$/.test(n)) return 'PE';
   if (n === 'PEN') return 'PEN';
   if (n === 'N' || /^N\d+$/.test(n)) return 'N';

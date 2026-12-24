@@ -125,7 +125,7 @@ test('malzeme listesi: katalog kimliğine göre miktar, katalogsuzlar sembole g�
   assert.equal(cable.qty, 25);
   assert.equal(cable.unit, 'm');
   assert.equal(cable.origin, 'katalogda yok');
-  assert.ok(rows.some((r) => /VC_KONTAKTOR \(katalog kaydı yok\)/.test(r.description) && r.qty === 1));
+  assert.ok(rows.some((r) => /Kontaktör \(katalog kaydı yok\)/.test(r.description) && r.qty === 1));
   // panels:false → yalnız çizim
   const f2 = normalizeForm({ ...JSON.parse(FORMS['malzeme-listesi.vform']), options: { panels: false } }).form;
   assert.equal(buildReport(f2, ctx).rows.find((r) => r.catalogId === 'gen-test-mcb').qty, 2);
