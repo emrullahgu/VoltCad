@@ -117,11 +117,13 @@ export function dragTable(doc, T, k, d, wide = false) {
   return true;
 }
 /** Sürükleme sırasında tek bir geçici blok kullanılır; asıl blok işlem kancasında kurulur */
+let pvTimer = 0;
 function preview(e, doc) {
   const S = styleFor(doc, e._tbl);
   growRows(doc, e._tbl, S);
   doc.blocks.set(PREVIEW, { name: PREVIEW, basePoint: { x: 0, y: 0, z: 0 }, entities: tableEntities(doc, e._tbl, S), _tkey: 'preview' });
   e.name = PREVIEW;
+  clearTimeout(pvTimer); pvTimer = setTimeout(() => doc.blocks.delete(PREVIEW), 5000); pvTimer?.unref?.(); // vazgeçilen sürükleme artık bırakmaz
   return true;
 }
 const delta = (e, k, dx, dy) => { const m = invert(tableMatrix(e)); if (!m) return null; return k.startsWith('tc') ? m[0] * dx + m[2] * dy : (m[1] * dx + m[3] * dy) * (e._tbl.up ? 1 : -1); };

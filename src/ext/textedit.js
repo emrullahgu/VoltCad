@@ -25,7 +25,7 @@ export function editableKind(doc, e) {
   if (e.type === 'TEXT') return 'text';
   if (e.type === 'MTEXT') return 'mtext';
   if (e.type === 'INSERT' && (e.attribs || []).some((a) => a?.type === 'ATTRIB' || a?.text != null)) return 'attrib';
-  if (isTableInsert(doc, e) || e.type === 'ACAD_TABLE') return 'table';
+  if (e._tbl || isTableInsert(doc, e) || e.type === 'ACAD_TABLE' || getHost()?.app?.isTableLike?.(doc, e)) return 'table';
   if (DIM_TYPES.has(e.type) && !isBlockDim(doc, e)) return 'dim'; // blok grafikli ölçü yeniden üretilmez
   return null;
 }
@@ -155,7 +155,8 @@ export async function editTextEntity(H, id) {
     case 'mtext': return editMText(H, id);
     case 'text': return editTextInPlace(H, id);
     case 'attrib': return editEntries(H, id, ['ATTRIB'], t('Öznitelikleri düzenle ({name})', { name: e.name }));
-    case 'table': return editEntries(H, id, ['TABLE'], t('Tablo metinleri'), t('Tablo hücre yazıları; biçim kodları korunur.'));
+    case 'table': { const r = await H.app?.editTable?.(id, H.editor.cursor); if (r != null) return r; } // r5/tablo: hücrelere ayrılamayan tablo metin listesiyle düzenlenir
+      return editEntries(H, id, ['TABLE'], t('Tablo metinleri'), t('Tablo hücre yazıları; biçim kodları korunur.'));
     case 'dim': return editDimText(H, id);
     default: return null;
   }

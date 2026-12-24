@@ -1639,12 +1639,6 @@ const TOOLS = {
     },
   }),
 
-  tableplace: (ed) => ({
-    prompt: t('TABLO — Sol üst köşe'),
-    onPoint(p) { ed.app.placeTable?.(p); ed.finishTool(); },
-    preview(ctx, r, c) { const T = ed.app.pendingTable; if (!T) return; const W = T.grid[0].length * T.w * 0.8, H = T.grid.length * T.h * 2; linePath(ctx, r, [c, [c[0] + W, c[1]], [c[0] + W, c[1] - H], [c[0], c[1] - H], c]); },
-  }),
-
   delcon: (ed) => ({
     prompt: t('KISITLAMA SİL — Nesneye tıklayın (tüm kısıtlamaları kaldırılır)'),
     onPoint(p) {

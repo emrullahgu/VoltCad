@@ -117,7 +117,9 @@ export const REVIEW_DENY = Object.freeze([
   'polygon', 'chamfer', 'dimrad', 'dimdia', 'dimang', 'dimstyle', 'table', 'xattach', 'aliasedit', 'break', 'join',
   'overkill', 'purge', 'undo', 'redo',
   // çekirdek iç araçları
-  'plotwin', 'imageplace', 'tableplace', 'panelplace',
+  'plotwin', 'imageplace', 'panelplace',
+  // table.js (r5/tablo)
+  'tableplace', 'tabledit', 'tablestyle', 'tableconvert', 'tableexport',
   // actrec.js
   'setvar', 'hpgaptol', 'surum', 'surumcl', 'gecmis', 'gunluk', 'gunlukcl', 'palettes', 'actrecord', 'actstop',
   'actbasepoint', 'actuserinput', 'actusermessage', 'actplay', 'actmanager', 'sysvarmonitor',
