@@ -23,7 +23,7 @@ import { mergePagePairs } from './dxf/x2model.js'; // u2-10a
 import { vpLtypes } from './vplayers.js'; // u2-10a
 import { x2Emitter, dwgTarget, writePassAttrib } from './dxfpass.js'; // u2-10a
 import { patchActive, patchDxf } from './dxf/patchwriter.js'; // u2-3-dxf-yama: kaynak belge + yama
-import { DXF_VERSIONS, upgradePairs, patchKeeps, noteUpgrade, srcDxfVersion } from './dxf/upgrade.js'; // DXF 2007–2018
+import { DXF_VERSIONS, upgradePairs, patchKeeps, srcDxfVersion } from './dxf/upgrade.js'; // DXF 2007–2018
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -72,7 +72,6 @@ export function writeDxf2004(doc, opts = {}) {
   if (opts?.version && opts.patch !== false && !patchKeeps(doc, ver)) opts = { ...opts, patch: false };
   // sürüm verilmeden kaynak yaması: kaynak R2007+ ise özniteliklerin konum kilidi (280) yazılır; yama olmazsa AC1018 için yeniden kurulur
   const lock = ver > 'AC1018' || (!opts?.version && opts?.patch !== false && srcDxfVersion(doc) > 'AC1018' && patchActive(doc, opts));
-  noteUpgrade(null);
   const P = parseTemplate(DXF2004_TEMPLATE);
   const find = (pred, from = 0) => { for (let i = from; i < P.length; i++) if (pred(P[i], i)) return i; return -1; };
   const hsIdx = find((p) => p[0] === 9 && p[1] === '$HANDSEED') + 1;
@@ -828,8 +827,7 @@ export function writeDxf2004(doc, opts = {}) {
   x2Full({ doc, P, H, vpH, order: drawOrder, em: x2Emitter(extW), dwg: dwgTarget(opts) });
   extW.final?.(); // x2Full kayıtları da P'deyken: onlara giden işaretçi kalır, onlardan yazılmayan nesneye giden boşalır
   setSeed();
-  const up = upgradePairs(P, ver); noteUpgrade({ ver, acis: up.acis }); // DXF 2007–2018: src/dxf/upgrade.js
-  return up.pairs.map(([c, v]) => `${String(c).padStart(3, ' ')}\r\n${v}`).join('\r\n') + '\r\n';
+  return upgradePairs(P, ver).map(([c, v]) => `${String(c).padStart(3, ' ')}\r\n${v}`).join('\r\n') + '\r\n';
 }
 
 function uniformKnots(n, deg) {

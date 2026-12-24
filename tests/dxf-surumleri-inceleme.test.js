@@ -7,7 +7,8 @@ import { checkDxf } from './dxf-structure.js';
 import { open } from './raster-fixture.js';
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
-import { DXF_VERSIONS } from '../src/dxf/upgrade.js';
+import { DXF_VERSIONS, satSolids } from '../src/dxf/upgrade.js';
+import { cube } from './acis3d-fixtures.js';
 import { shortenLines } from '../src/dxf/longlines.js';
 import { lastPatchReport, patchOptions } from '../src/dxf/patchwriter.js';
 import { wblockNative, wblockDxf, wblockAllDxf } from '../src/block/wblock.js';
@@ -91,4 +92,18 @@ test('WBLOCK istenen sürümde yazar; DXF\'ten açılan çizimin tamamı kendi s
   for (const v of VERS) { assert.equal(ok(wblockDxf(n, 'a.dxf', v), v).version, v); assert.equal(ok(wblockAllDxf(d, v), v).version, v); }
   assert.equal(checkDxf(enc(wblockDxf(n))).version, 'AC1018');
   assert.equal(checkDxf(enc(wblockAllDxf(open(writeDxf2004(d, { version: 'AC1024' })), 'AC1032'))).version, 'AC1024');
+});
+
+test('SAT katı sayımı: açılan 2013 / 2018 çizime sonradan eklenen katı da sayılır (kaynak yaması); eski sürümde uyarı yok', () => {
+  const dwg = open(new Uint8Array(fs.readFileSync(new URL('../samples/example_2018.dwg', import.meta.url))), 'example_2018.dwg');
+  const solid = fresh([...dwg.items.values()].find((i) => i.e.type === '3DSOLID').e); solid._pass = { sat: cube().B.sat(400) };
+  for (const ver of VERS) {
+    assert.equal(satSolids(writeDxf2004(dwg, { version: ver })), ver >= 'AC1027' ? 3 : 0, ver + ' tam yazım: 3DSOLID + 2 REGION');
+    const d = open(writeDxf2004(fixtureDoc(), { version: ver })); assert.equal(satSolids(writeDxf2004(d, { version: ver })), 0);
+    d.addEntities('yapıştır', [solid]); const t = writeDxf2004(d, { version: ver });
+    assert.equal(lastPatchReport.mode, 'patch'); assert.match(t, /\n3DSOLID\r/); assert.equal(satSolids(t), ver >= 'AC1027' ? 1 : 0, ver + ' yama');
+  }
+  const head = '  0\nSECTION\n  9\n$ACADVER\n  1\nAC1032\n';
+  assert.equal(satSolids(head + '  0\n3DSOLID\n  5\nA\n290\n1\n  0\nTEXT\n  1\n3DSOLID\n  0\nEOF\n'), 0, 'SAB verili katı ve sonraki yazı sayılmaz');
+  assert.equal(satSolids(head + '  0\nREGION\n  1\nx\n  1\ny\n  0\nBODY\n  1'), 2); assert.equal(satSolids(''), 0);
 });

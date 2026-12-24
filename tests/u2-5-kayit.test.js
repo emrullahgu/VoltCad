@@ -342,3 +342,14 @@ test('yeni çizim SAVEFORMAT = DXF2018 ile yazılır; Ctrl+S aynı dosyada ve s�
   await A.saver.save(false); const p = A.app.savePath; assert.ok(p); assert.equal(dxfVersion(A.disk[p]), 'AC1032');
   A.draw(2); await A.saver.save(false); assert.equal(A.saves.at(-1).path, p); assert.equal(dxfVersion(A.disk[p]), 'AC1032'); assert.equal(A.doc.dirty, false);
 });
+
+test('açılan 2018 DXF dosyasına eklenen 3B katı: Ctrl+S yazmadan önce uyarır (kaynak yaması yolu da)', async () => {
+  const text = ['  0', 'SECTION', '  2', 'HEADER', '  9', '$ACADVER', '  1', 'AC1032', '  0', '3DSOLID', '  5', 'A', '  1', 'sat', '  0', 'EOF', ''].join('\r\n');
+  const doc = new CadDocument(), dialogs = [], saves = [];
+  const app = { fileName: 'k.dxf', filePath: 'C:/is/k.dxf', savePath: null, version: 'AC1032' };
+  const s = createSaver({ doc, app, desktop: { saveFile: async (o) => { saves.push(o); return o.path; } }, EXT, h, toast() {}, getSysvar, setSysvar, updateTitle() {}, runSaveHandlers, savePathNeedsRewrite: () => false,
+    openDlg: (build) => new Promise((resolve) => { const f = h('form'); build(f, resolve, () => {}); dialogs.push(textOf(f)); resolve(null); }), writeDxf2004: () => text });
+  doc.addEntities('x', [LINE()]);
+  assert.equal(await s.save(false), false); assert.equal(saves.length, 0, 'Vazgeç yazmaz');
+  assert.match(dialogs[0], /3B katılar açılmayabilir.*: 1/);
+});

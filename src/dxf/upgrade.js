@@ -120,11 +120,11 @@ export function globalMaterial(P) {
  * Bitmiş AC1018 çiftleri → hedef sürümün çiftleri (yeni dizi).
  * @param {Array<[number, string]>} P
  * @param {string} ver AC1021 | AC1024 | AC1027 | AC1032
- * @returns {{pairs: Array, acis: Object}} acis: SAT metni taşıyan katı türleri → sayı (R2013+ düzeni ikili SAB bekler)
+ * @returns {Array<[number, string]>}
  */
 export function upgradePairs(P, ver) {
-  if (!DXF_VERSIONS[ver] || ver === 'AC1018') { classCounts(P); return { pairs: P, acis: {} }; }
-  const out = [], acis = {};
+  if (!DXF_VERSIONS[ver] || ver === 'AC1018') { classCounts(P); return P; }
+  const out = [];
   const material = globalMaterial(P);
   let sec = '';
   for (let i = 0; i < P.length;) {
@@ -143,13 +143,12 @@ export function upgradePairs(P, ver) {
         if (inv) { const a = r.findIndex((p) => p[0] === 71); let b = a; while (b < r.length && [71, 91, 14, 24].includes(r[b][0])) b++; if (a >= 0) r.splice(a, b - a, ...inv.map((p) => [...p])); }
         break;
       }
-      case '3DSOLID': case 'REGION': case 'BODY': if (r.some((p) => p[0] === 1)) acis[t] = (acis[t] || 0) + 1; versionGroups(t, r, ver, material); break;
       default: versionGroups(t, r, ver, material);
     }
     if (sec === 'ENTITIES' || sec === 'BLOCKS' || isProxyType(t)) r = recodeBody(t, r, ver);
     for (const p of utf8Pairs(t, r)) out.push(p);
   }
-  return { pairs: out, acis };
+  return out;
 }
 
 /** CLASS kayıtlarına örnek sayısı (91, R2004+): R2000 kaynağından gelen sınıflarda yoktur */
@@ -174,6 +173,18 @@ export const srcDxfVersion = (doc) => /\$ACADVER\s*\r?\n\s*1\s*\r?\n\s*(AC\d{4})
 /** Kaynak yaması hedef sürümü verir mi: aynı sürüm ya da DXF 2000 kaynağı DXF 2004 istenirken (sürüm yükseltmek için dosya baştan yazılmaz) */
 export const patchKeeps = (doc, ver) => { const s = srcDxfVersion(doc); return s === ver || (ver === 'AC1018' && s === 'AC1015'); };
 
-/** Son tam yazımın sürüm raporu (kayıt akışı okur): {ver, acis} */
-export let lastUpgrade = null;
-export const noteUpgrade = (r) => { lastUpgrade = r; };
+/** Yazılan DXF metninde SAT verisi (grup 1) taşıyan katı sayısı; R2013 öncesi sürümde 0. Kaynak yamasına eklenen katıyı da sayar */
+export function satSolids(text) {
+  if (!((/\$ACADVER\s*\r?\n\s*1\s*\r?\n\s*(AC\d{4})/.exec(text.slice(0, 8192))?.[1] || '') >= 'AC1027')) return 0;
+  const re = /\n[ \t]*0[ \t]*\r?\n(?:3DSOLID|REGION|BODY)[ \t]*\r?\n/g;
+  let n = 0;
+  while (re.exec(text)) {
+    for (let i = re.lastIndex; i < text.length;) {
+      const a = text.indexOf('\n', i), b = a < 0 ? -1 : text.indexOf('\n', a + 1), c = parseInt(text.slice(i, a < 0 ? text.length : a), 10);
+      if (c === 1) n++;
+      if (c === 0 || c === 1 || b < 0 || Number.isNaN(c)) break;
+      i = b + 1;
+    }
+  }
+  return n;
+}

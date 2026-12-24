@@ -25,7 +25,7 @@ Her sürüm LibreDWG ile yeniden okunur; ayrıca okuyucudan bağımsız bir dene
 
 ## Sınırlar
 - **AutoCAD'de açılarak doğrulanmadı.** Önemli teslimlerde hedef programda denetleyin; en çok sınanmış biçim DXF 2004'tür.
-- 3B katılar (3DSOLID, REGION, BODY) 2013 ve 2018'de de SAT metni olarak yazılır. AutoCAD bu sürümlerde ikili (SAB) veri bekler; kayıttan önce uyarılır. Katı içeren çizimde DXF 2010 ya da daha eskisini seçin.
+- 3B katılar (3DSOLID, REGION, BODY) 2013 ve 2018'de de SAT metni olarak yazılır. AutoCAD bu sürümlerde ikili (SAB) veri bekler; kayıttan önce uyarılır (açılan 2013+ çizime sonradan eklenen katı için de), WBLOCK uyarıyı sonuç iletisinde verir. Katı içeren çizimde DXF 2010 ya da daha eskisini seçin.
 - Yeni sürümlere özgü nesneler (ör. çok sütunlu MTEXT'in yeni alanları) üretilmez; içerik 2004 kapsamındadır.
 - Sürüm değiştiren kayıt dosyayı baştan yazar; [dxfpass](dxfpass.md) sınırları geçerlidir. Bu yolda başka programdan gelen MLEADER, LEADER + MTEXT; tablo (ACAD_TABLE) ise görünümü aynı kalan blok olur.
 - LibreDWG, yazıda düz metin olarak geçen `\U+00C7` gibi dizileri de karaktere çevirir (okuma sınırı).
