@@ -7,8 +7,9 @@
 // Eşlemeler ve fiyat listeleri proje verisinde saklanır (project.ext.boqcost → .vcad ve tarayıcı).
 import { registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem, registerInit, extData, getHost, onActiveDoc } from '../ext-api.js';
 import { defaultState, normalizeState, costQuantities, computeCost, autoMatch, resolvePrice, costCsv, CATS, UNASSIGNED, STATUS_TEXT, COST_NOTES } from '../boqcost.js';
-import { parsePriceList, priceListCsv, decodeBytes, TEMPLATE_CSV, EXAMPLE_CSV, currencyCode, unitLabel, newListId } from '../prices.js';
-import { t, getOutLang, numLocale, tOut } from '../i18n.js';
+import { parsePriceList, priceListCsv, decodeBytes, TEMPLATE_CSV, EXAMPLE_CSV, currencyCode, unitLabel, unitLabelOut, newListId } from '../prices.js';
+import { t, getLang, getOutLang, numLocale, tOut } from '../i18n.js';
+import { toOut } from '../i18nout.js';
 
 const KEY = 'boqcost';
 let fallback = null;
@@ -25,8 +26,8 @@ const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { 
 /** Oturumluk arayüz durumu */
 const UI = { open: new Set(), filter: '', view: null, last: null, sig: '' };
 
-const money = (v, cur) => `${(+v || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur}`;
-const qtyF = (v) => (+v || 0).toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+const money = (v, cur, loc = getLang(), max = 2) => `${(+v || 0).toLocaleString(numLocale(loc), { minimumFractionDigits: 2, maximumFractionDigits: max })} ${cur}`;
+const qtyF = (v, loc = getLang(), max = 2) => (+v || 0).toLocaleString(numLocale(loc), { maximumFractionDigits: max });
 
 /** Güncel miktar + maliyet (model uzayı çizimi ve pano projesi) */
 export function compute() {
@@ -333,21 +334,21 @@ registerReportSection((D, ctx = {}) => {
   const q = costQuantities(ctx.list || H.project().list || [], H.modelDoc || null, ctx.src ?? H.project().source ?? null, { nested: st.nested, linear: st.linear, linearRules: st.linearRules, extra: st.extra });
   const cost = computeCost(q.rows, st);
   const cur = cost.currency;
-  const m = (v) => money(v, cur);
+  const ol = getOutLang(), m = (v) => money(v, cur, ol); // belge dili (arayüzden bağımsız)
   D.heading(tOut('Keşif ve maliyet özeti'), 2);
   if (!cost.counts.mapped) { D.para(tOut('Fiyat listesi pozlarıyla eşlenmiş metraj kalemi yok; maliyet hesaplanmadı.'), 9); return; }
   D.kv([
     [tOut('Fiyat listeleri'), st.lists.map((l) => `${l.name}${l.date ? ` (${l.date})` : ''}`).join('; ') || '—'],
     [tOut('Kalemler'), tOut('{rows} kalem: {mapped} eşlendi, {unmapped} eşlenmedi{v}{v2}', { rows: cost.counts.rows, mapped: cost.counts.mapped, unmapped: cost.counts.unmapped, v: cost.counts.problems ? tOut(', {problems} sorunlu', { problems: cost.counts.problems }) : '', v2: cost.counts.skipped ? tOut(', {skipped} hariç', { skipped: cost.counts.skipped }) : '' })],
-    [tOut('Kur'), Object.entries(st.rates).filter(([k, v]) => k !== cur && v !== '' && v != null).map(([k, v]) => `1 ${k} = ${qtyF(v)} ${cur}`).join('; ') || '—'],
+    [tOut('Kur'), Object.entries(st.rates).filter(([k, v]) => k !== cur && v !== '' && v != null).map(([k, v]) => `1 ${k} = ${qtyF(v, ol, 6)} ${cur}`).join('; ') || '—'],
   ], 8.5, 40);
-  const rows = cost.lines.filter((L) => L.status === 'ok' || L.status === 'warn').map((L) => [L.item, `${qtyF(L.qty)} ${unitLabel(L.unit)}`, L.poz, L.wastePct ? `%${qtyF(L.wastePct)}` : '', L.unitPrice == null ? '' : `${qtyF(L.unitPrice)} ${L.currency}`, m(L.amount)]);
+  const rows = cost.lines.filter((L) => L.status === 'ok' || L.status === 'warn').map((L) => [toOut(L.item), `${qtyF(L.qty, ol, 3)} ${unitLabelOut(L.unit)}`, L.poz, L.wastePct ? `%${qtyF(L.wastePct, ol)}` : '', L.unitPrice == null ? '' : money(L.unitPrice, L.currency, ol, 4), m(L.amount)]);
   D.table([{ t: tOut('Kalem'), w: 42 }, { t: tOut('Miktar'), w: 14, align: 'right' }, { t: tOut('Poz'), w: 14 }, { t: tOut('Fire'), w: 7, align: 'right' }, { t: tOut('Birim fiyat'), w: 15, align: 'right' }, { t: tOut('Tutar'), w: 18, align: 'right' }], rows, { pt: 7.2 });
   D.table([{ t: tOut('Kategori'), w: 40 }, { t: tOut('Tutar'), w: 20, align: 'right' }, { t: tOut('İşçilik'), w: 20, align: 'right' }, { t: tOut('Fire payı'), w: 20, align: 'right' }],
-    cost.byCat.map((c) => [c.cat, m(c.amount), m(c.labor), m(c.waste)]), { pt: 7.5 });
-  if (cost.byPanel.length > 1 || cost.byPanel[0]?.panel !== UNASSIGNED) D.table([{ t: tOut('Pano'), w: 60 }, { t: tOut('Tutar'), w: 40, align: 'right' }], cost.byPanel.map((p) => [p.panel, m(p.amount)]), { pt: 7.5 });
+    cost.byCat.map((c) => [toOut(c.cat), m(c.amount), m(c.labor), m(c.waste)]), { pt: 7.5 });
+  if (cost.byPanel.length > 1 || cost.byPanel[0]?.panel !== UNASSIGNED) D.table([{ t: tOut('Pano'), w: 60 }, { t: tOut('Tutar'), w: 40, align: 'right' }], cost.byPanel.map((p) => [p.panel === UNASSIGNED ? toOut(p.panel) : p.panel, m(p.amount)]), { pt: 7.5 });
   D.kv([[tOut('Ara toplam (fire dahil)'), m(cost.subtotal)], [tOut('  içinde fire payı'), m(cost.waste)], [tOut('  içinde işçilik'), m(cost.labor)],
-    ...(cost.vatOn ? [[tOut('KDV %{pct}', { pct: qtyF(cost.vatPct) }), m(cost.vat)]] : []), [tOut('Genel toplam'), m(cost.total)],
-    ...Object.entries(cost.unconverted).map(([k, v]) => [tOut('Kuru girilmeyen ({currency})', { currency: k }), tOut('{v} — toplama katılmadı', { v: money(v, k) })])], 9, 50);
-  for (const n of COST_NOTES) D.para(n, 7.8, { color: '0.3 0.3 0.35', gap: 0.4 });
+    ...(cost.vatOn ? [[tOut('KDV %{pct}', { pct: qtyF(cost.vatPct, ol) }), m(cost.vat)]] : []), [tOut('Genel toplam'), m(cost.total)],
+    ...Object.entries(cost.unconverted).map(([k, v]) => [tOut('Kuru girilmeyen ({currency})', { currency: k }), tOut('{v} — toplama katılmadı', { v: money(v, k, ol) })])], 9, 50);
+  for (const n of COST_NOTES) D.para(toOut(n), 7.8, { color: '0.3 0.3 0.35', gap: 0.4 });
 });

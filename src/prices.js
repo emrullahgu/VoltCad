@@ -6,7 +6,8 @@
 //
 // Veri modeli fikri IfcOpenShell ifc5d (LGPL-3.0-or-later) maliyet çizelgelerinden alınmıştır (yalnız fikir, kod yok):
 // IfcCostSchedule (fiyat listesi) → IfcCostItem (poz) → IfcCostValue (birim fiyat, alt bileşen: işçilik payı).
-import { t, tn, N_ } from './i18n.js';
+import { t, tn, tOut, N_ } from './i18n.js';
+import { csvCell, csvSep, csvDec, csvUnguard } from './csvout.js';
 
 /** Şablon sütunları (sıra = başlıksız dosyada konumsal okuma sırası) */
 export const COLUMNS = [
@@ -41,7 +42,7 @@ const UNIT_ALIASES = {
   m3: ['m3', 'm³', 'metrekup'],
   goturu: ['goturu', 'gt', 'ls', 'lumpsum'],
 };
-const UNIT_LABEL = { m: 'm', km: 'km', '100m': '100 m', adet: 'adet', takim: 'takım', kg: 'kg', m2: 'm²', m3: 'm³', goturu: 'götürü' };
+const UNIT_LABEL = { m: 'm', km: 'km', '100m': '100 m', adet: N_('adet'), takim: N_('takım'), kg: 'kg', m2: 'm²', m3: 'm³', goturu: N_('götürü') };
 const UNIT_MAP = new Map(Object.entries(UNIT_ALIASES).flatMap(([k, a]) => a.map((x) => [x, k])));
 /** Birim kanonik anahtarı ('m', 'adet', …); tanınmazsa katlanmış metin */
 export function unitKey(u) {
@@ -50,6 +51,8 @@ export function unitKey(u) {
 }
 /** Kanonik birimin görünen adı */
 export const unitLabel = (u) => UNIT_LABEL[unitKey(u)] || String(u ?? '').trim();
+/** Belgeye yazılan birim adı (çıktı dili); tanınmayan birim olduğu gibi */
+export const unitLabelOut = (u) => { const k = UNIT_LABEL[unitKey(u)]; return k ? tOut(k) : String(u ?? '').trim(); };
 const PER_M = { m: 1, km: 1000, '100m': 100 };
 /**
  * Miktar biriminden fiyat birimine çarpan: miktar(qtyUnit) × çarpan = miktar(priceUnit).
@@ -189,7 +192,7 @@ export function parseCsv(text, delim = null) {
   let blank = true; // hücrede boşluk dışı karakter yok (Ü7: her tırnakta cell.trim() uzun hücrede karesel süre alıyordu)
   const add = (ch) => { cell += ch; if (blank && ch.trim()) blank = false; };
   const pushRow = () => {
-    row.push(cell); cell = ''; blank = true;
+    row.push(csvUnguard(cell)); cell = ''; blank = true;
     const first = row[0]?.trim() || '';
     const empty = row.every((c) => !c.trim());
     if (!empty && !(row.length === 1 && /^sep=.$/i.test(first)) && !(atStart && first.startsWith('#'))) rows.push(row);
@@ -202,7 +205,7 @@ export function parseCsv(text, delim = null) {
       add(ch); i++; continue;
     }
     if (ch === '"' && blank) { q = true; cell = ''; i++; continue; }
-    if (ch === d) { row.push(cell); cell = ''; blank = true; atStart = false; i++; continue; }
+    if (ch === d) { row.push(csvUnguard(cell)); cell = ''; blank = true; atStart = false; i++; continue; }
     if (ch === '\r') { if (s[i + 1] === '\n') i++; pushRow(); i++; continue; } // \r\n ya da tek \r (eski Mac)
     if (ch === '\n') { pushRow(); i++; continue; }
     add(ch); i++;
@@ -211,14 +214,13 @@ export function parseCsv(text, delim = null) {
   return rows;
 }
 
-const csvCell = (v) => {
-  const s = String(v ?? '');
-  return /[";\r\n]|^\s|\s$/.test(s) || s.includes(',') ? `"${s.replace(/"/g, '""')}"` : s;
-};
-/** Satırları ';' ayraçlı, UTF-8 BOM'lu CSV'ye çevirir (Türkçe Excel doğrudan açar) */
-export function toCsv(rows) { return '\ufeff' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n'; }
-/** Sayıyı Türkçe Excel'in okuyacağı biçimde yazar (ondalık virgül, binlik ayraçsız) */
-export const csvNum = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+(+v).toFixed(d)).toString().replace('.', ','));
+/** Satırları UTF-8 BOM'lu CSV'ye çevirir (ayırıcı çıktı diline göre, formül korumalı: csvout.js) */
+export function toCsv(rows, { sep = csvSep() } = {}) {
+  const cell = (v) => { const s = csvCell(v, sep); return s[0] !== '"' && s.includes(',') ? `"${s}"` : s; }; // virgül her ayırıcıda tırnaklı
+  return '\ufeff' + rows.map((r) => r.map(cell).join(sep)).join('\r\n') + '\r\n';
+}
+/** Sayıyı çıktı dilindeki Excel'in okuyacağı biçimde yazar (binlik ayraçsız) */
+export const csvNum = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+(+v).toFixed(d)).toString().replace('.', csvDec()));
 
 // ---------------------------------------------------------------- fiyat listesi
 
@@ -491,7 +493,7 @@ export const TEMPLATE_CSV = toCsv([
   ['# Zorunlu: Birim Fiyat ve (Poz No veya Tanım). Para Birimi boşsa liste para birimi (TRY). Fire % ve İşçilik % 0–100.'],
   ['# Eşleşme: otomatik eşleştirme kuralı — + VE, | VEYA (ör. MCB+B16 A 1P|C16 A 1P) ya da /düzenli ifade/. Boşsa tanım sözcükleri benzerliği.'],
   COLUMNS.map((c) => c.head),
-]);
+], { sep: ';' });
 
 /**
  * KURGUSAL örnek liste — gerçek/resmî birim fiyat DEĞİLDİR. Poz numaraları ve tutarlar uydurmadır; yalnız biçimi ve
@@ -515,4 +517,4 @@ export const EXAMPLE_CSV = toCsv([
   ['ORN-T.03', 'Örnek spot armatür', 'adet', '120', 'XTS', '', '30', 'Semboller / bloklar', 'Spot', 'Kurgusal'],
   ['ORN-B.01', 'Örnek kablo kanalı 100x60', 'm', '60', 'XTS', '5', '35', 'Kanal / boru', '/kanal|tava/', 'Kurgusal'],
   ['ORN-B.02', 'Örnek spiral boru Ø20', 'm', '6', 'XTS', '10', '40', 'Kanal / boru', '/boru|spiral/', 'Kurgusal'],
-]);
+], { sep: ';' });

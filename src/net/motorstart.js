@@ -34,6 +34,8 @@ import {
 } from './loadflow.js';
 import { ETA_DEFAULT, KST_DEFAULT } from '../panel.js';
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { csvRow } from '../csvout.js';
+import { toOut } from '../i18nout.js';
 
 const { C } = X;
 const SQ3 = Math.sqrt(3);
@@ -446,7 +448,6 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
 }
 
 // ---------------------------------------------------------------- CSV
-const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const fx = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 /** Sonuç CSV (noktalı virgül, ondalık virgül; Excel TR) */
 export function motorStartCsv(R) {
@@ -465,8 +466,8 @@ export function motorStartCsv(R) {
   for (const c of R.cases) caseRows(c);
   if (R.sequence) for (const c of R.sequence.steps) caseRows(c);
   rows.push([]);
-  for (const i of R.issues) rows.push([tOut('Bulgu'), i.severity, i.text]);
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+  for (const i of R.issues) rows.push([tOut('Bulgu'), i.severity, toOut(i.text)]);
+  return '﻿' + rows.map((r) => csvRow(r)).join('\r\n') + '\r\n';
 }
 
 /** Kural motoru için bulgu listesi (ham; ext katmanı kurallara dağıtır) */

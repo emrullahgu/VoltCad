@@ -22,7 +22,7 @@ import { autoMatch } from '../boqcost.js';
 import { compute, costState, refreshCostView } from './boqcost.js';
 import { lookup as catalogLookup, S as CAT } from './catalog.js';
 import { state as reportsState } from './reports.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, getOutLang, numLocale } from '../i18n.js';
 
 const KEY = 'budget';
 
@@ -95,7 +95,7 @@ export function makeSpec(id = null, { spec = null, form = null } = {}) {
   const res = buildSpec({
     lines: cost.lines, state: st, spec: tpl.spec, links: catalogLinks(P.list || [], modelInserts(), P.source || null, lookup),
     lookup, records,
-    meta: { project: baseName(H), date: new Date().toLocaleDateString('tr-TR'), author: st2.author || '', title: tpl.form?.title || '', currency: st.currency },
+    meta: { project: baseName(H), date: new Date().toLocaleDateString(numLocale(getOutLang())), author: st2.author || '', title: tpl.form?.title || '', currency: st.currency },
   });
   res.form = tpl.form || null;
   return res;

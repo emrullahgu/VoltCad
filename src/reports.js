@@ -12,7 +12,7 @@
 // Çıktılar aynı sayfa çiziminden (ilkel listesi: çizgi, yazı, dolgu — mm) üretilir: PDF (yer imi + iç bağlantılar),
 // çizim paftası (LINE/TEXT varlıkları), XLSX ve CSV (ham değerler).
 import { evaluateTemplate } from './fields.js';
-import { PdfDoc, textW } from './pdfdoc.js';
+import { PdfDoc, textW, wrap } from './pdfdoc.js';
 import { PAPERS, buildPdf } from './pdf.js';
 import { collectDevices, effectiveBlockName } from './devtag.js';
 import { listPages, pageDesignation, pageTypeOut } from './projstruct.js';
@@ -20,13 +20,23 @@ import { classInfo, natural, formatRefdes } from './refdes.js';
 import { computeProject, computePanel, KINDS as PANEL_KINDS, rcdLabel } from './panel.js';
 import { KINDS as CAT_KINDS } from './catalog.js';
 import { writeXlsx, toCsv } from './xlsx.js';
-import { t, tc, tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { t, tc, tOut, N_, numLocale, getOutLang, isRtl } from './i18n.js';
+import { toOut } from './i18nout.js';
 
 export const VFORM_SCHEMA = 'voltcad.vform/1';
 export const REPORT_LAYER = 'VC-RAPOR';
 const PT = 72 / 25.4;
 /** Yazı yüksekliği (mm, büyük harf) / punto: Helvetica büyük harf ≈ 0,718 em */
 const CAP = 0.718 / PT;
+/** Hücre içi satır aralığı (mm) ve yatay iç boşluk */
+const lineStep = (pt) => pt * CAP * 1.65;
+const CELL_PAD = 1.2;
+/** Hücre metni → satırlar: sütuna sığmayan metin kesilmez, alta geçer (uzun sözcük bölünür) */
+const cellLines = (s, pt, w, bold = false) => {
+  s = str(s).replace(/[ \t]+/g, ' ');
+  if (!s.includes('\n') && textW(s, pt, bold) <= w) return [s];
+  return s.split(/\s*\n\s*/).flatMap((x) => (x ? wrap(x, pt, w, bold) : ['']));
+};
 
 const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
 const str = (v) => (v == null ? '' : String(v));
@@ -174,7 +184,13 @@ export function sortRows(rows, sort) {
   }).map((x) => x.r);
 }
 
-const nf = (v, d) => v.toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: d, maximumFractionDigits: d });
+const NF = new Map(); // dil|ondalık → Intl.NumberFormat (binlerce satırda toLocaleString yavaş)
+const nf = (v, d) => {
+  const loc = numLocale(getOutLang()), k = `${loc}|${d}`;
+  let f = NF.get(k);
+  if (!f) NF.set(k, f = new Intl.NumberFormat(loc, { minimumFractionDigits: d, maximumFractionDigits: d }));
+  return f.format(v);
+};
 /**
  * Hücre metni. fmt: '' (olduğu gibi; sayılar en çok 3 ondalık) | 'int' | 'num:N' | 'pct:N' | 'upper' | 'lower' | 'bool' |
  * 'list' (dizi → ", " ile) ; unit: boş olmayan değere eklenir.
@@ -229,7 +245,7 @@ function deviceRows(ctx) {
       structure: d.structKey, cls: d.letters, clsName: ci?.ad || '', block: effectiveBlockName(d.e) || d.e.name || '',
       page: pageNo, sheet: d.page && d.page.index >= 0 ? d.page.name : '', cell, address: pageNo ? `/${pageNo}${cell ? '.' + cell : ''}` : '',
       catalogId: d.e.catalogId || '', description: rec?.description || '', maker: rec?.commercial?.maker || '', orderNo: rec?.commercial?.orderNo || '',
-      kind: rec?.kind || '', kindLabel: rec ? CAT_KINDS[rec.kind] || rec.kind : '', locked: d.locked, space: d.space === 'model' ? tOut('Model') : d.space,
+      kind: rec?.kind || '', kindLabel: rec ? toOut(CAT_KINDS[rec.kind]) || rec.kind : '', locked: d.locked, space: d.space === 'model' ? tOut('Model') : d.space,
       valid: d.valid, uid: d.e.uid || '',
     };
   });
@@ -246,7 +262,7 @@ function bomRows(ctx, form) {
   };
   const recBase = (rec, id, unit = tOut('adet')) => ({
     catalogId: id, description: rec?.description || id, maker: rec?.commercial?.maker || '', orderNo: rec?.commercial?.orderNo || '',
-    kind: rec?.kind || '', kindLabel: rec ? CAT_KINDS[rec.kind] || rec.kind : '', unit: rec?.commercial?.unit || unit,
+    kind: rec?.kind || '', kindLabel: rec ? toOut(CAT_KINDS[rec.kind]) || rec.kind : '', unit: rec?.commercial?.unit || unit,
     origin: rec ? (rec.source?.type === 'generic' ? tOut('jenerik') : rec.source?.type === 'import' ? tOut('içe aktarılmış') : tOut('kullanıcı')) : tOut('katalogda yok'),
   });
   for (const d of deviceRows(ctx)) {
@@ -302,7 +318,7 @@ function panelRows(ctx) {
     for (const c of r.rows || []) {
       const rec = catOf(ctx, c.catalogId);
       out.push({
-        panel: pn.name, parent: pn.parent || '', no: str(c.no), desc: str(c.desc), kind: c.virtual ? tOut('tali pano') : PANEL_KINDS[c.kind] || '', phase: c.phase || '',
+        panel: pn.name, parent: pn.parent || '', no: str(c.no), desc: str(c.desc), kind: c.virtual ? tOut('tali pano') : toOut(PANEL_KINDS[c.kind]) || '', phase: c.phase || '',
         P: num(c.P, null), Pel: num(c.Pel, null), cos: num(c.cos, null), I: num(c.I, null), protection: `${c.curve || 'B'}${c.InUsed ?? ''}`, rcd: rcdLabel(c),
         cable: str(c.cable), S: num(c.S, null), L: num(c.L, null), pct: num(c.pct, null), cum: num(c.cum, null),
         okIz: c.okIz == null ? '' : c.okIz ? tOut('uygun') : tOut('YETERSİZ'), catalogId: c.catalogId || '', description: rec?.description || '',
@@ -386,6 +402,9 @@ export function resolveSource(key, extra = null) {
 
 // ---------------------------------------------------------------- rapor (veri + sayfalama)
 
+/** Sütun başlığı metni (birim eklenmiş) */
+const headerText = (c) => c.header + (c.unit && !c.header.includes(c.unit) ? ` (${c.unit})` : '');
+
 /** Sayfa geometrisi (mm, alt-sol orijin): kâğıt, tablo alanı, satır sayısı */
 export function geometry(form) {
   let [W, H] = PAPERS[form.page.paper] || PAPERS.A4;
@@ -399,12 +418,15 @@ export function geometry(form) {
   const tbH = form.frame.titleBlock.length ? form.frame.titleBlockH : 0;
   const titleH = form.title ? Math.max(8, form.page.titlePt * 0.55) : 0;
   const rowH = form.page.rowH;
-  const colH = rowH * 1.25;
+  const wt = form.columns.reduce((s, c) => s + c.w, 0) || 1, hpt = form.page.headPt;
+  const headLines = form.columns.map((c) => cellLines(headerText(c), hpt, Math.max(1, (c.w / wt) * (x1 - x0) - CELL_PAD * 2), true));
+  const hn = Math.max(1, ...headLines.map((l) => l.length));
+  const colH = Math.max(rowH * 1.25, rowH * 1.25 + (hn - 1) * lineStep(hpt) - (hn > 1 ? rowH * 0.25 : 0));
   const tableTop = top - headH - titleH;
   const tableBottom = bottom + tbH + footH;
   const fit = Math.max(1, Math.floor((tableTop - colH - tableBottom - 0.5) / rowH));
   const rows = form.page.rowsPerPage > 0 ? Math.min(form.page.rowsPerPage, fit) : fit;
-  return { W, H, x0, x1, top, bottom, headH, footH, tbH, titleH, rowH, colH, tableTop, tableBottom, rows };
+  return { W, H, x0, x1, top, bottom, headH, footH, tbH, titleH, rowH, colH, headLines, tableTop, tableBottom, rows };
 }
 
 /** Sütun genişlikleri (mm): oransal w değerleri tablo genişliğine ölçeklenir */
@@ -428,7 +450,7 @@ export function buildReport(form, ctx = {}, opt = {}) {
   if (!src) notes.push(tOut('Veri kaynağı "{source}" yok.', { source: form.source }));
   else {
     try { rows = (src.rows(ctx, form) || []).filter(isObj); } catch (err) { notes.push(tOut('Kaynak hatası: {message}', { message: err.message })); rows = []; }
-    if (src.note && !rows.length) notes.push(src.note);
+    if (src.note && !rows.length) notes.push(toOut(src.note));
   }
   for (const c of form.filter) rows = rows.filter((r) => matchFilter(r, c));
   const sort = form.groupBy ? [{ field: form.groupBy.field, dir: 'asc' }, ...form.sort.filter((s) => s.field !== form.groupBy.field)] : form.sort;
@@ -459,13 +481,15 @@ export function buildReport(form, ctx = {}, opt = {}) {
   if (form.groupBy) {
     const g = form.groupBy;
     let cur = null, list = [];
+    const counts = new Map();
+    for (const r of rows) { const k = str(fieldValue(r, g.field)); counts.set(k, (counts.get(k) || 0) + 1); }
     const flush = () => { if (!list.length) return; pushRows(list); if (g.subtotal.length) sumItem('subtotal', tOut('Ara toplam'), list, g.subtotal, false); list = []; };
     for (const r of rows) {
       const key = str(fieldValue(r, g.field));
       if (cur === null || key !== cur) {
         flush();
         cur = key;
-        const n = rows.filter((x) => str(fieldValue(x, g.field)) === key).length;
+        const n = counts.get(key);
         const text = g.label.replace(/\{value\}/g, key || '—').replace(/\{count\}/g, String(n));
         items.push({ type: 'group', key, text: g.count && !g.label.includes('{count}') ? `${text} (${n})` : text, count: n, newPage: g.newPage, bookmark: g.bookmark });
       }
@@ -475,20 +499,57 @@ export function buildReport(form, ctx = {}, opt = {}) {
   } else pushRows(rows);
   if (form.totals && rows.length) sumItem('total', form.totals.label, rows, form.totals.fields, form.totals.count);
   const geo = geometry(form);
-  const pages = paginate(items, geo.rows);
-  return { form, source: src, rows, items, pages, pageCount: pages.length, notes, geometry: geo };
+  // satır yüksekliği (birim: tek satırlık satır) hücre sarmasından
+  const ws = columnWidths(form, geo).map((w) => Math.max(1, w - CELL_PAD * 2)), pt = form.page.fontPt, step = lineStep(pt) / geo.rowH;
+  for (const it of items) {
+    if (it.type === 'group') continue;
+    it.lines = it.cells.map((c, i) => cellLines(c, pt, ws[i], it.type !== 'row'));
+    it.h = 1 + (Math.max(1, ...it.lines.map((l) => l.length)) - 1) * step;
+  }
+  const pages = paginate(items, geo.rows, { step });
+  // notlar: son sayfaya sığmayanlar ek sayfalara yazılır (atılmaz)
+  const noteW = geo.x1 - geo.x0 - CELL_PAD * 2, tall = geo.tableTop - geo.tableBottom;
+  const noteLines = notes.flatMap((n) => wrap(tOut('Not: {text}', { text: n }), 7, noteW));
+  const used = geo.colH + geo.rowH * (pages[pages.length - 1].reduce((s, it) => s + (it.h || 1), 0) || 1);
+  const room = (free) => Math.max(0, Math.floor((free - 4 - 7 * CAP) / NOTE_STEP) + 1);
+  const notePages = pages.map(() => []);
+  let left = noteLines.slice();
+  notePages[notePages.length - 1] = left.splice(0, room(tall - used));
+  while (left.length) { pages.push([]); notePages.push(left.splice(0, Math.max(1, room(tall)))); }
+  return { form, source: src, rows, items, pages, notePages, pageCount: pages.length, notes, geometry: geo };
 }
+const NOTE_STEP = 7 * CAP * 1.8;
 
-/** Sayfalama: grup başlığı sayfa sonunda yalnız kalmaz; newPage grupları yeni sayfada başlar. Boş rapor bir sayfadır. */
-export function paginate(items, perPage) {
+/**
+ * Sayfalama: grup başlığı sayfa sonunda yalnız kalmaz; newPage grupları yeni sayfada başlar. Boş rapor bir sayfadır.
+ * Öğe yüksekliği it.h (birim: tek satırlık satır, yoksa 1). Sayfadan uzun satır, satırları (it.lines) bölünerek
+ * sonraki sayfada sürer ({cont: true} parçaları yalnız pages içindedir; items değişmez).
+ */
+export function paginate(items, perPage, { step = 0 } = {}) {
   const n = Math.max(1, perPage | 0);
-  const pages = [[]];
+  const pages = [[]], E = 1e-6;
+  let used = 0;
+  const open = () => { pages.push([]); used = 0; };
   for (let i = 0; i < items.length; i++) {
-    const it = items[i];
-    let page = pages[pages.length - 1];
-    const startNew = (it.type === 'group' && it.newPage && page.length) || page.length >= n || (it.type === 'group' && page.length >= n - 1 && i < items.length - 1 && page.length);
-    if (startNew) { page = []; pages.push(page); }
-    page.push(it);
+    const it = items[i], next = items[i + 1];
+    let h = it.h || 1;
+    const has = pages[pages.length - 1].length > 0;
+    // grup başlığı ardından gelen satırla birlikte sığmalı (satır sayfadan uzunsa yalnız ilk parçası)
+    const need = it.type === 'group' && next ? h + Math.min(next.h || 1, n - 1) : h;
+    if (has && ((it.type === 'group' && it.newPage) || (used + need > n + E && (h <= n + E || used > n - 1 + E)))) open();
+    if (step > 0 && it.lines && h > n - used + E) {
+      let from = 0;
+      const total = Math.max(1, ...it.lines.map((l) => l.length));
+      while (from < total) {
+        const take = Math.max(1, Math.floor((n - used - 1 + E) / step) + 1);
+        const part = { ...it, cont: from > 0, more: from + take < total, lines: it.lines.map((l) => l.slice(from, from + take)) };
+        h = part.h = 1 + (Math.min(take, total - from) - 1) * step;
+        pages[pages.length - 1].push(part); used += h; from += take;
+        if (from < total) open();
+      }
+      continue;
+    }
+    pages[pages.length - 1].push(it); used += h;
   }
   return pages;
 }
@@ -503,6 +564,13 @@ export function fitText(s, pt, maxW, bold = false) {
   let lo = 0, hi = s.length;
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (textW(s.slice(0, mid) + '…', pt, bold) <= maxW) lo = mid; else hi = mid - 1; }
   return lo ? s.slice(0, lo).trimEnd() + '…' : '';
+}
+
+/** Tek satırlık alan: sığmazsa önce punto küçülür (en çok %35), sonra "…" ile kısalır */
+function fitShrink(s, pt, maxW, bold = false) {
+  s = str(s).replace(/\s*\n\s*/g, ' ');
+  const w = textW(s, pt, bold), k = w > maxW && maxW > 0 ? Math.max(0.65, (maxW / w) * 0.995) : 1;
+  return [fitText(s, pt * k, maxW, bold), pt * k];
 }
 
 /** Alan değerlendirme bağlamı (rapor sayfası) */
@@ -537,52 +605,58 @@ export function drawPage(rep, pi, o = {}) {
   // üst bilgi
   const band = (y0, h, hf, pt) => {
     const ty = y0 + (h - cap(pt)) / 2, w3 = (x1 - x0 - 4) / 3;
-    text(x0 + 2, ty, fitText(evalField(hf.left, ctx), pt, hf.center ? w3 : (x1 - x0 - 4) * 0.62), pt);
-    text((x0 + x1) / 2, ty, fitText(evalField(hf.center, ctx), pt, w3), pt, { align: 'center' });
-    text(x1 - 2, ty, fitText(evalField(hf.right, ctx), pt, hf.center ? w3 : (x1 - x0 - 4) * 0.36), pt, { align: 'right' });
+    text(x0 + 2, ty, ...fitShrink(evalField(hf.left, ctx), pt, hf.center ? w3 : (x1 - x0 - 4) * 0.62));
+    text((x0 + x1) / 2, ty, ...fitShrink(evalField(hf.center, ctx), pt, w3), { align: 'center' });
+    text(x1 - 2, ty, ...fitShrink(evalField(hf.right, ctx), pt, hf.center ? w3 : (x1 - x0 - 4) * 0.36), { align: 'right' });
   };
   if (g.headH) { band(top - g.headH, g.headH, form.header, 7.5); line(x0, top - g.headH, x1, top - g.headH, 0.25); }
   if (g.titleH) {
     const ty = top - g.headH - g.titleH + (g.titleH - cap(form.page.titlePt)) / 2;
-    text(x0 + 2, ty, fitText(form.title, form.page.titlePt, x1 - x0 - 24, true), form.page.titlePt, { bold: true });
+    text(x0 + 2, ty, ...fitShrink(form.title, form.page.titlePt, x1 - x0 - 24, true), { bold: true });
     if (rep.pageCount > 1) text(x1 - 2, ty, `${pi + 1}/${rep.pageCount}`, 7.5, { align: 'right' });
   }
   // tablo
   const ws = columnWidths(form, g);
-  const pad = 1.2;
+  const pad = CELL_PAD;
   let y = g.tableTop;
   const colX = [x0];
   ws.forEach((w) => colX.push(colX[colX.length - 1] + w));
-  const cellText = (cells, y0, h, pt, bold) => cells.forEach((c, i) => {
-    const al = form.columns[i].align, w = ws[i] - pad * 2;
-    const s = fitText(c, pt, w, bold);
-    const tx = al === 'right' ? colX[i + 1] - pad : al === 'center' ? (colX[i] + colX[i + 1]) / 2 : colX[i] + pad;
-    text(tx, y0 + (h - cap(pt)) / 2, s, pt, { bold, align: al });
-  });
+  // tek satır dikey ortalı; çok satırlı satırda hücreler üstten hizalı
+  const cellText = (cells, y0, h, pt, bold) => {
+    const n = Math.max(1, ...cells.map((l) => l.length)), ls = lineStep(pt);
+    const y1 = y0 + (h - cap(pt) - (n - 1) * ls) / 2 + (n - 1) * ls;
+    cells.forEach((l, i) => {
+      const al = form.columns[i].align;
+      const tx = al === 'right' ? colX[i + 1] - pad : al === 'center' ? (colX[i] + colX[i + 1]) / 2 : colX[i] + pad;
+      l.forEach((s, k) => text(tx, y1 - k * ls, s, pt, { bold, align: al }));
+    });
+  };
+  const page = rep.pages[pi] || [];
+  const noteOnly = pi > 0 && !page.length;
+  if (!noteOnly) {
   prims.push({ t: 'rect', x: x0, y: y - g.colH, w: x1 - x0, h: g.colH, fill: '0.86 0.9 0.96' });
   line(x0, y, x1, y, 0.3);
-  cellText(form.columns.map((c) => c.header + (c.unit && !c.header.includes(c.unit) ? ` (${c.unit})` : '')), y - g.colH, g.colH, hpt, true);
+  cellText(g.headLines, y - g.colH, g.colH, hpt, true);
   y -= g.colH;
   line(x0, y, x1, y, 0.3);
-  const page = rep.pages[pi] || [];
   const rowTop = y;
   page.forEach((it, k) => {
-    const yb = y - g.rowH;
+    const rh = g.rowH * (it.h || 1), yb = y - rh;
     if (it.type === 'group') {
       prims.push({ t: 'rect', x: x0, y: yb, w: x1 - x0, h: g.rowH, fill: '0.93 0.94 0.96' });
       text(x0 + pad, yb + (g.rowH - cap(fpt)) / 2, fitText(it.text, fpt, x1 - x0 - pad * 2, true), fpt, { bold: true });
       if (it.bookmark) marks.push({ title: it.text, y: y });
       line(x0, yb, x1, yb, 0.15);
     } else {
-      if (it.type === 'total' || it.type === 'subtotal') prims.push({ t: 'rect', x: x0, y: yb, w: x1 - x0, h: g.rowH, fill: '0.95 0.95 0.95' });
-      else if (k % 2) prims.push({ t: 'rect', x: x0, y: yb, w: x1 - x0, h: g.rowH, fill: '0.975 0.98 0.985' });
-      cellText(it.cells, yb, g.rowH, fpt, it.type !== 'row');
+      if (it.type === 'total' || it.type === 'subtotal') prims.push({ t: 'rect', x: x0, y: yb, w: x1 - x0, h: rh, fill: '0.95 0.95 0.95' });
+      else if (k % 2) prims.push({ t: 'rect', x: x0, y: yb, w: x1 - x0, h: rh, fill: '0.975 0.98 0.985' });
+      cellText(it.lines, yb, rh, fpt, it.type !== 'row');
       line(x0, yb, x1, yb, it.type === 'total' ? 0.3 : 0.12);
       if (it.type === 'row') {
         const r = it.row || {};
-        if (r._bookPage != null) links.push({ x: x0, y: yb, w: x1 - x0, h: g.rowH, target: { bookPage: r._bookPage } });
+        if (r._bookPage != null) links.push({ x: x0, y: yb, w: x1 - x0, h: rh, target: { bookPage: r._bookPage } });
         else form.columns.forEach((c, i) => {
-          if (c.link === 'sheet' && r.sheet) links.push({ x: colX[i], y: yb, w: ws[i], h: g.rowH, target: { sheet: r.sheet } });
+          if (c.link === 'sheet' && r.sheet) links.push({ x: colX[i], y: yb, w: ws[i], h: rh, target: { sheet: r.sheet } });
         });
       }
     }
@@ -594,17 +668,11 @@ export function drawPage(rep, pi, o = {}) {
     if (i === 0 || i === colX.length - 1) { line(colX[i], g.tableTop, colX[i], y, 0.25); continue; }
     line(colX[i], g.tableTop, colX[i], rowTop, 0.15);
     let yy = rowTop;
-    for (const it of page) { const yb = yy - g.rowH; if (it.type !== 'group') line(colX[i], yy, colX[i], yb, 0.15); yy = yb; }
+    for (const it of page) { const yb = yy - g.rowH * (it.h || 1); if (it.type !== 'group') line(colX[i], yy, colX[i], yb, 0.15); yy = yb; }
   }
-  // notlar (son sayfa)
-  if (pi === rep.pageCount - 1 && rep.notes.length) {
-    let ny = y - 3;
-    for (const t of rep.notes) {
-      if (ny - cap(7) < g.tableBottom + 1) break;
-      text(x0 + pad, ny - cap(7), fitText(`Not: ${t}`, 7, x1 - x0 - pad * 2), 7);
-      ny -= cap(7) * 1.8;
-    }
   }
+  // notlar (son sayfa ve gerekirse ek sayfalar)
+  (rep.notePages?.[pi] || []).forEach((s, k) => text(x0 + pad, y - 3 - cap(7) - k * NOTE_STEP, s, 7));
   // alt bilgi + antet
   if (g.footH) { const fy = bottom + g.tbH; line(x0, fy + g.footH, x1, fy + g.footH, 0.25); band(fy, g.footH, form.footer, 7); }
   if (g.tbH) {
@@ -614,19 +682,29 @@ export function drawPage(rep, pi, o = {}) {
     tb.forEach((c, i) => {
       const w = (c.w / tot) * (x1 - x0);
       if (i) line(x, bottom, x, bottom + g.tbH, 0.2);
-      text(x + 1.5, bottom + g.tbH - 1.5 - cap(5.5), fitText(c.label, 5.5, w - 3), 5.5);
-      text(x + 1.5, bottom + 2.2, fitText(evalField(c.value, ctx), 8.5, w - 3, true), 8.5, { bold: true });
+      text(x + 1.5, bottom + g.tbH - 1.5 - cap(5.5), ...fitShrink(c.label, 5.5, w - 3));
+      text(x + 1.5, bottom + 2.2, ...fitShrink(evalField(c.value, ctx), 8.5, w - 3, true), { bold: true });
       x += w;
     });
   }
+  if (isRtl(getOutLang())) mirrorX(g.W, prims, links);
   return { W: g.W, H: g.H, prims, links, marks };
+}
+
+/** Sağdan sola belge: sayfa düzeni yatay aynalanır (ilk sütun sağda); yazılar aynalanmaz, hizası döner */
+function mirrorX(W, prims, links) {
+  const flip = { left: 'right', right: 'left', center: 'center' };
+  for (const p of prims) {
+    if (p.t === 'line') { p.x1 = W - p.x1; p.x2 = W - p.x2; } else if (p.t === 'rect') p.x = W - p.x - p.w; else { p.x = W - p.x; p.align = flip[p.align]; }
+  }
+  for (const l of links) l.x = W - l.x - l.w;
 }
 
 // ---------------------------------------------------------------- rapor kitabı (birleşik çıktı)
 
 /**
  * Birden çok raporu tek kitapta birleştirir: [içindekiler] + raporlar + [paftalar]. İçindekiler sayfa numaraları ve
- * bağlantıları kitap sayfasına göredir. Sayfa sayıları sabit satır yüksekliğinden önceden bilinir (tek geçiş yeter).
+ * bağlantıları kitap sayfasına göredir. Sayfa sayıları buildReport'ta hücre sarmasıyla birlikte hesaplanır (tek geçiş yeter).
  * @param {object[]} forms     rapor şablonları (sıralı)
  * @param {object} ctx         veri bağlamı (buildReport)
  * @param {{tocForm?, drawings?: {sheet, title, pageNo?}[], sources?}} opt  drawings: kitaba eklenecek paftalar (her biri 1 sayfa)
@@ -800,7 +878,7 @@ export function reportsXlsx(reps, meta = {}) {
   return writeXlsx(reps.map((rep) => {
     const t = reportTable(rep);
     const rows = t.rows.slice();
-    if (rep.notes.length) { rows.push([]); for (const n of rep.notes) rows.push([`Not: ${n}`]); }
+    if (rep.notes.length) { rows.push([]); for (const n of rep.notes) rows.push([tOut('Not: {text}', { text: n })]); }
     return { name: rep.form.title || rep.form.name, rows, header: 1, widths: t.widths, styles: t.styles, autoFilter: !rep.form.groupBy };
   }), meta);
 }

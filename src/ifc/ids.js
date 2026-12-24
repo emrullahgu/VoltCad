@@ -23,6 +23,7 @@ import { parseStep, isRef, num, str, enumOf } from './step.js';
 import { unitsOf } from './model.js';
 import { compilePattern, PatternBudgetError } from './xsdpattern.js'; // Ü7
 import { t, tOut } from '../i18n.js'; // XML hataları arayüz (t); doğrulama nedenleri / notları rapora ve CSV'ye yazılır (tOut)
+import { csvRow, csvCellQ } from '../csvout.js';
 
 // ---------------------------------------------------------------- küçük XML okuyucu
 
@@ -569,12 +570,11 @@ function failRec(o, reasons) {
 
 /** Doğrulama raporu → CSV (belirtim; durum; nesne; GlobalId; ad; neden) */
 export function idsReportCsv(rep) {
-  const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
-  const rows = [[tOut('Belirtim'), tOut('Durum'), tOut('Uygulanabilir'), tOut('Geçen'), tOut('Kalan'), tOut('IFC sınıfı'), 'GlobalId', tOut('Ad'), tOut('Neden')].map(q).join(';')];
+  const rows = [csvRow([tOut('Belirtim'), tOut('Durum'), tOut('Uygulanabilir'), tOut('Geçen'), tOut('Kalan'), tOut('IFC sınıfı'), 'GlobalId', tOut('Ad'), tOut('Neden')], csvCellQ)];
   for (const s of rep.specs) {
     const st = s.status === 'pass' ? tOut('GEÇTİ') : s.status === 'skip' ? tOut('ATLANDI') : tOut('KALDI');
-    if (!s.failures.length) rows.push([s.name, st, s.applicable, s.passed, s.failed, '', '', '', s.note].map(q).join(';'));
-    for (const f of s.failures) rows.push([s.name, st, s.applicable, s.passed, s.failed, f.type, f.guid, f.name, f.reasons.join(' · ')].map(q).join(';'));
+    if (!s.failures.length) rows.push(csvRow([s.name, st, s.applicable, s.passed, s.failed, '', '', '', s.note], csvCellQ));
+    for (const f of s.failures) rows.push(csvRow([s.name, st, s.applicable, s.passed, s.failed, f.type, f.guid, f.name, f.reasons.join(' · ')], csvCellQ));
   }
   return rows.join('\r\n') + '\r\n';
 }

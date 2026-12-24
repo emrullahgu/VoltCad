@@ -43,6 +43,7 @@ import { annexE2009, annexE2024 } from '../harmonics.js';
 import { disconnectTime, isFinalCircuit, earthingResolver, PROT_CLAUSE } from './protection.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 import * as i18n from '../i18n.js';
+import { csvRow, csvCellQ } from '../csvout.js';
 // Çevirmen seçimi: işlev içinde `const i18n = out ? I18N_OUT : I18N_UI` — çıkarıcı `i18n.t('…')` anahtarlarını toplar,
 // çalışma anında arayüz dili (t) ya da çıktı dili (tOut) kullanılır.
 const I18N_UI = i18n;
@@ -748,7 +749,7 @@ export function dimensionCsv(R) {
       f(lt?.i2t, 0), f((r.k * r.to.S * r.to.n) ** 2, 0), c.c3.t == null ? '' : isFinite(c.c3.t) ? f(c.c3.t, 3) : '∞', f(r.tA?.t, 2),
       statusTextOut(c.c1.status), statusTextOut(c.c2.status), statusTextOut(c.c3.status), statusTextOut(c.c4.status), governingTextOut(r.governing), r.notes.join(' · ')];
   });
-  return '﻿' + [head, ...lines].map((row) => row.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  return '﻿' + [head, ...lines].map((row) => csvRow(row, csvCellQ)).join('\r\n');
 }
 
 /** Rapor / komut satırı özeti */

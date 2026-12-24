@@ -29,6 +29,7 @@ import { LINYE_LAYER } from './electrical.js';
 import { LAYER as EARTH_LAYER, NOTE_LAYER } from './earthgrid.js';
 import { TB_LAYER } from './titleblock.js';
 import { t, tn, tOut, tnOut, tcOut, N_, numLocale, getOutLang } from './i18n.js';
+import { csvRow, csvCellQ } from './csvout.js';
 
 export const FORMAT = 'voltcad-standards';
 export const FILE_EXT = 'vcstd';
@@ -785,7 +786,6 @@ export function problemIds(doc, p) {
 }
 
 // ---------------------------------------------------------------- rapor
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 /** Excel uyumlu CSV (UTF-8 BOM, ";" ayraç) */
 export function reportCsv(result, { drawing = '', date = new Date() } = {}) {
   const head = [tOut('Tür'), tOut('Sorun'), tOut('Ad'), tOut('Kullanım'), tcOut('rapor sütunu', 'Özellik'), tOut('Çizimde'), tOut('Standartta'), tOut('Öneri'), tOut('Durum')];
@@ -797,7 +797,7 @@ export function reportCsv(result, { drawing = '', date = new Date() } = {}) {
     for (const d of p.diffs) rows.push([...base, d.label, d.actualText, d.expectedText, p.recommended || '', st]);
   }
   const meta = [[tOut('Çizim'), drawing], [tOut('Standart'), result.standard], [tOut('Tarih'), date.toLocaleString(numLocale(getOutLang()))], [tOut('Sorun'), result.problems.filter((p) => !p.ignored).length], []];
-  return '\ufeff' + [...meta, head, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+  return '\ufeff' + [...meta, head, ...rows].map((r) => csvRow(r, csvCellQ)).join('\r\n') + '\r\n';
 }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /** Bağımsız HTML rapor (yazdırılabilir) */

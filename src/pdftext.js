@@ -15,6 +15,12 @@ let provider = null, rasterizer = null, onMissing = null;
 export function setPdfFontProvider(fn) { provider = typeof fn === 'function' ? fn : null; }
 export function setPdfTextRasterizer(fn) { rasterizer = typeof fn === 'function' ? fn : null; }
 export function setPdfMissingListener(fn) { onMissing = typeof fn === 'function' ? fn : null; }
+/** Karakterleri kapsayan yazı tipleri (sağlayıcı yoksa / hata verirse boş) */
+export async function pdfFontsFor(needed, { lang = '' } = {}) {
+  if (!needed.size || !provider) return [];
+  try { return (await provider(needed, { lang })) || []; } catch (err) { try { console.warn('PDF: yazı tipi sağlanamadı', err); } catch { /* yok say */ } return []; }
+}
+export function notifyMissing(chars) { try { onMissing?.([...chars]); } catch { /* yok say */ } }
 
 /** Karakter gömülü yazı tipi olmadan basılabiliyor mu */
 export const isPlainChar = (ch) => hasBuiltinGlyph(ch) || DING[ch] !== undefined;
@@ -216,9 +222,7 @@ export class PdfFonts {
   static async load(texts, { lang = '' } = {}) {
     const needed = new Set();
     for (const s of texts) for (const ch of displayText(s)) if (!isPlainChar(ch) && !/\s/.test(ch)) needed.add(ch);
-    let fonts = [];
-    if (needed.size && provider) { try { fonts = (await provider(needed, { lang })) || []; } catch (err) { try { console.warn('PDF: yazı tipi sağlanamadı', err); } catch { /* yok say */ } } }
-    return new PdfFonts(fonts);
+    return new PdfFonts(await pdfFontsFor(needed, { lang }));
   }
   /** Sözcük parçaları: {f: EmbeddedFont | null, s}; hiçbir yazı tipinde olmayan karakter varsa null */
   runs(disp) {

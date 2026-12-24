@@ -5,6 +5,7 @@ import { thermalAnalysis, calcSteps, advice, fillDefaults, ARRANGEMENTS, BAR_SIZ
 import { computeProject, computePanel } from '../panel.js';
 import { lookup as catLookup } from './catalog.js'; // d3c/cabcheck: katalog Pv ısıl hesaba otomatik girer
 import { t, tOut, N_, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { toOut } from '../i18nout.js';
 import { dict } from '../safeobj.js'; // Ü7 O-1
 const thOpts = { lookup: (id) => { try { return catLookup(id) || null; } catch { return null; } } };
 
@@ -284,9 +285,9 @@ export function reportSection(D, ctx = {}) {
     if (b?.ok) {
       D.para(tOut('Ana bara {v}{size} mm Cu {v1}: Itab = {Itab} A, kn = {kn}, kd = {kd}, k2 = {k2} (θa = {Ta} °C, θmax = {thetaMax} °C) → Iizin = {Iallow} A; I = {I} A → θbara ≈ {theta} °C — {v2}', { v: b.n > 1 ? b.n + ' × ' : '', size: b.size, v1: b.painted ? tOut('boyalı') : tOut('çıplak'), Itab: f(b.Itab, 0), kn: f(b.kn, 2), kd: f(b.kd, 2), k2: f(b.k2, 3), Ta: f(b.Ta, 1), thetaMax: f(b.thetaMax, 0), Iallow: f(b.Iallow, 0), I: f(b.I, 1), theta: f(b.theta, 1), v2: b.pass ? tOut('UYGUN') : tOut('UYGUN DEĞİL') }), 8.5, { bold: true, color: b.pass ? OK : BAD, gap: 0.6 });
       if (!b.pass) ctx.issues?.push(tOut('Ana bara ({v}): I = {I} A > Iizin = {Iallow} A{v1}', { v: pn ? pn.name : '', I: f(b.I, 1), Iallow: f(b.Iallow, 0), v1: b.Iallow > 0 ? '' : ' (θa ≥ θmax)' }));
-      for (const tt of b.warnings) D.para(tOut('Uyarı: {v}', { v: tt }), 7.8, { color: WARNC, gap: 0.3 });
+      for (const tt of b.warnings) D.para(tOut('Uyarı: {v}', { v: toOut(tt) }), 7.8, { color: WARNC, gap: 0.3 });
     } else if (b && !b.ok) D.para(tOut('Bara kontrolü yapılamadı: {v}', { v: b.errors.join('; ') }), 8.5, { color: BAD });
-    for (const tt of a.warnings) D.para(tOut('Uyarı: {v}', { v: tt }), 7.8, { color: WARNC, gap: 0.3 });
+    for (const tt of a.warnings) D.para(tOut('Uyarı: {v}', { v: toOut(tt) }), 7.8, { color: WARNC, gap: 0.3 });
     D.para(note(tOut), 7.4, { color: '0.3 0.3 0.35' });
   }
 }

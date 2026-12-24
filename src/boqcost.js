@@ -13,7 +13,7 @@ import { collectInstances, blockLabel } from './count.js';
 import { normCable, parallelCount } from './boq.js';
 import { entLength } from './qprops.js';
 import { unitToMeter } from './calc.js';
-import { fold, unitFactor, unitLabel, currencyCode, toCsv, csvNum } from './prices.js';
+import { fold, unitFactor, unitLabel, unitLabelOut, currencyCode, toCsv, csvNum } from './prices.js';
 import { t, tOut, N_ } from './i18n.js';
 
 /** Kategori sırası (METRAJ ile aynı adlar) */
@@ -359,8 +359,8 @@ export function costCsv(cost, { title = tOut('Keşif / maliyet özeti'), notes =
   const R = [[title], [],
     [tOut('Kategori'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Poz No'), tOut('Poz tanımı'), tOut('Fiyat listesi'), tOut('Fire %'), tOut('Miktar (fire dahil)'), tOut('Fiyat birimi'), tOut('Birim fiyat'), tOut('Para birimi'), tOut('Kur'), tOut('Tutar ({cur})', { cur }), tOut('İşçilik ({cur})', { cur }), tOut('Malzeme ({cur})', { cur }), tOut('Durum')]];
   for (const L of cost.lines) {
-    R.push([tOut(L.cat), L.item, csvNum(L.qty, 3), unitLabel(L.unit), L.poz || L.ref?.poz || '', L.pozDesc || '', L.listName || '', L.poz ? csvNum(L.wastePct, 2) : '', L.poz ? csvNum(L.qtyGross, 3) : '',
-      L.poz ? unitLabel(L.priceUnit) : '', L.unitPrice != null ? csvNum(L.unitPrice, 4) : '', L.currency || '', L.rate != null && L.currency !== cur ? csvNum(L.rate, 6) : '',
+    R.push([tOut(L.cat), L.item, csvNum(L.qty, 3), unitLabelOut(L.unit), L.poz || L.ref?.poz || '', L.pozDesc || '', L.listName || '', L.poz ? csvNum(L.wastePct, 2) : '', L.poz ? csvNum(L.qtyGross, 3) : '',
+      L.poz ? unitLabelOut(L.priceUnit) : '', L.unitPrice != null ? csvNum(L.unitPrice, 4) : '', L.currency || '', L.rate != null && L.currency !== cur ? csvNum(L.rate, 6) : '',
       L.status === 'ok' || L.status === 'warn' ? csvNum(L.amount) : L.amountForeign != null ? `(${csvNum(L.amountForeign)} ${L.currency})` : '',
       L.status === 'ok' || L.status === 'warn' ? csvNum(L.labor) : '', L.status === 'ok' || L.status === 'warn' ? csvNum(L.material) : '',
       [STATUS_TEXT[L.status] ? tOut(STATUS_TEXT[L.status]) : '', ...(L.warningsOut || L.warnings)].filter(Boolean).join('; ')]);

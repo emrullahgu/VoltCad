@@ -21,6 +21,7 @@ import { effectiveBlockName } from './dxf/effname.js'; // u2-10a
 import { checkStandards, fixProblems, commitFix, getDimStyleTable } from './standards.js';
 import { combineOps, isGroupOpen } from './undomem.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { csvRow, csvCellQ } from './csvout.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -140,7 +141,6 @@ export function hygieneSummary(R) {
   if (!rows.length) return t('Temizlenecek bir şey bulunamadı');
   return rows.map((r) => `${r.fixLabel}: ${r.count}`).join(' · ');
 }
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 const num = (v) => (Number.isFinite(v) ? String(+v.toFixed(6)).replace('.', ',') : '');
 /** Excel uyumlu CSV (UTF-8 BOM, ";" ayraç): özet sayaçlar + nesne listesi */
 export function hygieneCsv(R, { drawing = '', date = new Date() } = {}) {
@@ -148,7 +148,7 @@ export function hygieneCsv(R, { drawing = '', date = new Date() } = {}) {
   for (const r of reportRows(R, tOut)) lines.push([r.label, r.fixLabel, r.count]);
   lines.push([], [tOut('Adım'), tOut('Düzeltme'), tOut('Nesne türü'), tOut('Katman'), tOut('Ad'), 'UID', 'X', 'Y', tOut('Açıklama')]);
   for (const S of R.steps) for (const it of S.items) lines.push([tOut(S.label), fixLabel(it.fix, tOut), it.type, it.layer, it.name, it.uid, num(it.x), num(it.y), it.desc]);
-  return '﻿' + lines.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+  return '﻿' + lines.map((r) => csvRow(r, csvCellQ)).join('\r\n') + '\r\n';
 }
 
 // ---------------------------------------------------------------- 1) AUDIT

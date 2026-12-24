@@ -19,6 +19,7 @@ import {
   REV_ROW_BLOCK, REV_HEAD_BLOCK,
 } from './titleblock.js';
 import { t, tOut, tnOut, numLocale, getOutLang } from './i18n.js';
+import { toOut } from './i18nout.js';
 
 export const REV_LAYER = 'REVİZYON';
 export const REV_LAYER_COLOR = '#ff0000';
@@ -320,7 +321,7 @@ export async function buildRevisionPdf(r, meta = {}) {
   if (s) {
     D.heading(tOut('Özet'), 2);
     D.table([{ t: tOut('Değişiklik'), w: 50 }, { t: tOut('Adet'), w: 20, align: 'right' }], [
-      ...KINDS.map((k) => ({ cells: [KIND_LABEL[k], String(s[k] || 0)], colors: [RGB[k], null] })),
+      ...KINDS.map((k) => ({ cells: [toOut(KIND_LABEL[k]), String(s[k] || 0)], colors: [RGB[k], null] })),
       [tOut('Katman farkı'), String(s.layers || 0)], [tOut('Blok tanımı farkı'), String(s.blocks || 0)], [tOut('Pano satırı farkı'), String(s.panelRows || 0)],
     ]);
   }
@@ -329,7 +330,7 @@ export async function buildRevisionPdf(r, meta = {}) {
   D.heading(tOut('Değişiklik listesi'), 2);
   if (r.changes?.length) {
     D.table([{ t: tOut('No'), w: 9, align: 'right' }, { t: tOut('Değişiklik'), w: 18 }, { t: tOut('Nesne'), w: 28 }, { t: tOut('Katman'), w: 22 }, { t: tOut('Konum (X; Y)'), w: 26 }, { t: tOut('Ayrıntı'), w: 71 }],
-      r.changes.slice(0, max).map((c) => ({ cells: [String(c.n), c.kindLabel || KIND_LABEL[c.kind] || c.kind, c.object, c.layer, c.xy, c.detail || '—'], colors: [null, RGB[c.kind] || null] })), { pt: 7.5 });
+      r.changes.slice(0, max).map((c) => ({ cells: [String(c.n), toOut(c.kindLabel || KIND_LABEL[c.kind] || c.kind), c.object, c.layer, c.xy, c.detail || '—'], colors: [null, RGB[c.kind] || null] })), { pt: 7.5 });
     const more = Math.max(0, r.changes.length - max) + (r.truncated || 0);
     if (more) D.para(tnOut('… {n} değişiklik daha listelenmedi.', more), 8);
   } else D.para(tOut('Değişiklik yok (ya da taban sürüm seçilmedi).'), 9);
@@ -337,7 +338,7 @@ export async function buildRevisionPdf(r, meta = {}) {
   if (hist.length) {
     D.bookmark(tOut('Revizyon geçmişi'), 1);
     D.heading(tOut('Revizyon geçmişi'), 2);
-    D.table([{ t: 'Rev.', w: 14 }, { t: tOut('Tarih'), w: 24 }, { t: tOut('Açıklama'), w: 70 }, { t: tOut('Hazırlayan'), w: 30 }, { t: tOut('Kontrol'), w: 36 }],
+    D.table([{ t: tOut('Rev.'), w: 14 }, { t: tOut('Tarih'), w: 24 }, { t: tOut('Açıklama'), w: 70 }, { t: tOut('Hazırlayan'), w: 30 }, { t: tOut('Kontrol'), w: 36 }],
       hist.map((h) => [str(h.rev), str(h.date), str(h.desc), str(h.by), str(h.checked)]), { pt: 8 });
   }
   D.para(tOut('Değişiklik listesi model alanı karşılaştırmasından (KARŞILAŞTIR) üretilir; paftalar, kısıtlamalar ve gruplar karşılaştırılmaz. Ayrıntı: docs/features/eplanrules.md.'), 7.5, { color: '0.4 0.4 0.45' });

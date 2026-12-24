@@ -19,6 +19,8 @@ import * as X from './cmatrix.js';
 import { lineFromSpec, phaseIdx, scaleMat, seqMatrix } from './linecalc.js';
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
 import * as i18n from '../i18n.js';
+import { csvRow } from '../csvout.js';
+import { toOut } from '../i18nout.js';
 
 const { C } = X;
 const SQ3 = Math.sqrt(3);
@@ -537,7 +539,6 @@ export function ubFindings(S, st = normalizeUbSettings(), { isBus = null } = {})
 }
 
 // ---------------------------------------------------------------- CSV
-const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 /** Sonuç CSV (noktalı virgül, ondalık virgül) */
 export function unbalCsv(U) {
@@ -557,8 +558,8 @@ export function unbalCsv(U) {
   rows.push([]);
   const t = S.totals;
   rows.push([tOut('Toplam'), tOut('Pyük {Pload} kW', { Pload: fx(t.Pload, 3) }), tOut('Qyük {Qload} kVAr', { Qload: fx(t.Qload, 3) }), tOut('Pkayıp {Ploss} kW', { Ploss: fx(t.Ploss, 3) }), tOut('Pkaynak {Psrc} kW', { Psrc: fx(t.Psrc, 3) })]);
-  for (const i of U.issues || []) rows.push([tOut('Bulgu'), i.severity, i.text]);
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+  for (const i of U.issues || []) rows.push([tOut('Bulgu'), i.severity, toOut(i.text)]);
+  return '﻿' + rows.map((r) => csvRow(r)).join('\r\n') + '\r\n';
 }
 
 export { seqMatrix, scaleMat };

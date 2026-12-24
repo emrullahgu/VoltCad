@@ -33,6 +33,8 @@ import { buswayImpedance } from './busway.js'; // d3b/busbar
 
 const { C } = X;
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { csvRow } from '../csvout.js';
+import { toOut } from '../i18nout.js';
 const SQ3 = Math.sqrt(3);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
@@ -766,7 +768,6 @@ export function lossAdapter(L, M) {
 }
 
 // ---------------------------------------------------------------- CSV
-const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 /** Sonuç CSV (noktalı virgül, ondalık virgül; Excel TR) */
 export function loadFlowCsv(L) {
@@ -800,7 +801,7 @@ export function loadFlowCsv(L) {
   rows.push([]);
   const t = L.totals;
   rows.push([tOut('Toplam'), tOut('Pyük {Pload} kW', { Pload: fx(t.Pload, 3) }), tOut('Qyük {Qload} kVAr', { Qload: fx(t.Qload, 3) }), tOut('Pkayıp (dallar) {Ploss} kW', { Ploss: fx(t.Ploss, 3) }), tOut('Pkayıp (kaynak içi) {PlossSrc} kW', { PlossSrc: fx(t.PlossSrc, 3) }), tOut('Pkaynak {Psrc} kW', { Psrc: fx(t.Psrc, 3) })]);
-  for (const i of L.issues) rows.push([tOut('Bulgu'), i.severity, i.text]);
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+  for (const i of L.issues) rows.push([tOut('Bulgu'), i.severity, toOut(i.text)]);
+  return '﻿' + rows.map((r) => csvRow(r)).join('\r\n') + '\r\n';
 }
 

@@ -11,6 +11,7 @@
 import { tanOf, requiredQc, stepPlan, cosForRatio, REACTIVE_LIMITS } from './compensation.js';
 import { PdfDoc } from './pdfdoc.js';
 import { tOut, tnOut, N_, fmtNumOut, numLocale, getOutLang } from './i18n.js';
+import { csvRow, csvDec } from './csvout.js';
 
 export const TABLE_SCHEMA = 'voltcad.reaktifceza/1';
 export const BILLING = ['all', 'excess'];
@@ -237,12 +238,11 @@ export const ADVICE_TEXT = {
 
 /** CSV (; ayraçlı, BOM'lu) */
 export function reactiveCsv(A) {
-  const f = (v, d = 2) => (v == null ? '' : String(+(+v).toFixed(d)).replace('.', ','));
+  const f = (v, d = 2) => (v == null ? '' : String(+(+v).toFixed(d)).replace('.', csvDec()));
   const head = [tOut('Dönem'), tOut('Aktif (kWh)'), tOut('Endüktif (kVArh)'), tOut('Kapasitif (kVArh)'), tOut('Endüktif oran (%)'), tOut('Kapasitif oran (%)'), tOut('Bedellenen endüktif (kVArh)'), tOut('Bedellenen kapasitif (kVArh)'), tOut('Reaktif bedel')];
   const rows = A.periods.map((p) => [p.period, f(p.Wa, 0), f(p.Wri, 0), f(p.Wrc, 0), f(p.ri), f(p.rc), f(p.billInd, 0), f(p.billCap, 0), p.cost == null ? (p.valid ? '?' : '') : f(p.cost)]);
   rows.push([tOut('Toplam'), f(A.totals.Wa, 0), f(A.totals.Wri, 0), f(A.totals.Wrc, 0), f(A.totals.ri), f(A.totals.rc), f(A.totals.billInd, 0), f(A.totals.billCap, 0), f(A.totals.penalty)]);
-  const esc = (c) => (/[;"\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : String(c));
-  return '\ufeff' + [head, ...rows].map((r) => r.map(esc).join(';')).join('\r\n') + '\r\n';
+  return '\ufeff' + [head, ...rows].map((r) => csvRow(r)).join('\r\n') + '\r\n';
 }
 
 /**

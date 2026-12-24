@@ -19,6 +19,8 @@ import { unitToMeter } from './calc.js';
 import { scaleN, DEFAULT_SCALES } from './scalelist.js';
 import { validUid } from './uid.js';
 import { tOut, N_ } from './i18n.js';
+import { csvRow } from './csvout.js';
+import { toOut } from './i18nout.js';
 
 export const PRECHECK_VERSION = 1;
 export const PACK_ID = 'precheck';
@@ -507,8 +509,7 @@ export function statusText(res) {
 
 /** CSV (; ayraçlı, rapor dili) */
 export function precheckCsv(res) {
-  const q = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const R = [[tOut('Kategori'), tOut('Kod'), tOut('Şiddet'), tOut('Açıklama'), tOut('Pano'), tOut('Devre'), tOut('Öneri')]];
-  for (const f of res.items) R.push([catLabel(f.cat), f.code, f.severity, f.message, f.refs.panel ?? '', f.refs.circuit ?? '', f.fix ?? '']);
-  return '\ufeff' + R.map((r) => r.map(q).join(';')).join('\r\n') + '\r\n';
+  for (const f of res.items) R.push([catLabel(f.cat), f.code, f.severity, toOut(f.message), f.refs.panel ?? '', f.refs.circuit ?? '', toOut(f.fix ?? '')]);
+  return '\ufeff' + R.map((r) => csvRow(r)).join('\r\n') + '\r\n';
 }

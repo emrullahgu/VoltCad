@@ -34,6 +34,7 @@
 import { intensityC, localAngles, prepareInstance, bracket, lampSetFlux, lampSetScale } from './illum.js';
 import { luminousFlux } from '../photometry.js';
 import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
+import { csvRow, csvCell } from '../csvout.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 
@@ -477,16 +478,16 @@ const csvNum = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d).replace('.', dec
 export function ugrTableCsv(tab, { title = '', corrected = false } = {}) {
   const add = corrected ? tab.correction : 0;
   const rows = [];
-  if (title) rows.push(title);
-  rows.push(tOut('UGR tablosu (CIE 117 / CIE 190 tablo yöntemi; S = {v}H; {v2})', { v: String(tab.S).replace('.', decimalSep(getOutLang())), v2: corrected ? tOut('Φ = {actual} lm için düzeltilmiş', { actual: Math.round(tab.actual) }) : tOut('{norm} lm\'ye normalize', { norm: tab.norm }) }));
-  rows.push([tOut('ρ tavan'), ...tab.refl.map((r) => csvNum(r[0], 2)), ...tab.refl.map((r) => csvNum(r[0], 2))].join(';'));
-  rows.push([tOut('ρ duvar'), ...tab.refl.map((r) => csvNum(r[1], 2)), ...tab.refl.map((r) => csvNum(r[1], 2))].join(';'));
-  rows.push([tOut('ρ zemin'), ...tab.refl.map((r) => csvNum(r[2], 2)), ...tab.refl.map((r) => csvNum(r[2], 2))].join(';'));
-  rows.push([tOut('Oda X × Y'), ...tab.refl.map(() => tOut('enine')), ...tab.refl.map(() => tOut('boyuna'))].join(';'));
-  tab.rooms.forEach((r, i) => rows.push([`${r[0]}H × ${r[1]}H`, ...tab.cross[i].map((v) => csvNum(v + add)), ...tab.end[i].map((v) => csvNum(v + add))].join(';')));
-  if (!corrected && tab.norm > 0) rows.push(tOut('Başka akı için: UGR = UGR_tablo + 8·log10(Φ/{norm}); bu tip için Φ = {actual} lm → {v}{correction}', { norm: tab.norm, actual: Math.round(tab.actual), v: tab.correction >= 0 ? '+' : '', correction: csvNum(tab.correction, 2) }));
-  if (tab.axis) rows.push(tOut('Armatür ekseni {v} (ışık yayan alanın uzun kenarı); enine: eksen görüş çizgisine dik, boyuna: eksen görüş çizgisine paralel', { v: tab.axis === 'C0' ? 'C0–C180' : 'C90–C270' }));
-  rows.push(tOut('Lb: kutu oda karşılıklı yansıma yaklaşımı (duvar dolaylı aydınlık düzeyi / π); VoltCAD hesabıdır, üretici veri sayfasıyla karşılaştırılmalıdır.'));
+  if (title) rows.push(csvCell(title));
+  rows.push(csvCell(tOut('UGR tablosu (CIE 117 / CIE 190 tablo yöntemi; S = {v}H; {v2})', { v: String(tab.S).replace('.', decimalSep(getOutLang())), v2: corrected ? tOut('Φ = {actual} lm için düzeltilmiş', { actual: Math.round(tab.actual) }) : tOut('{norm} lm\'ye normalize', { norm: tab.norm }) })));
+  rows.push(csvRow([tOut('ρ tavan'), ...tab.refl.map((r) => csvNum(r[0], 2)), ...tab.refl.map((r) => csvNum(r[0], 2))]));
+  rows.push(csvRow([tOut('ρ duvar'), ...tab.refl.map((r) => csvNum(r[1], 2)), ...tab.refl.map((r) => csvNum(r[1], 2))]));
+  rows.push(csvRow([tOut('ρ zemin'), ...tab.refl.map((r) => csvNum(r[2], 2)), ...tab.refl.map((r) => csvNum(r[2], 2))]));
+  rows.push(csvRow([tOut('Oda X × Y'), ...tab.refl.map(() => tOut('enine')), ...tab.refl.map(() => tOut('boyuna'))]));
+  tab.rooms.forEach((r, i) => rows.push(csvRow([`${r[0]}H × ${r[1]}H`, ...tab.cross[i].map((v) => csvNum(v + add)), ...tab.end[i].map((v) => csvNum(v + add))])));
+  if (!corrected && tab.norm > 0) rows.push(csvCell(tOut('Başka akı için: UGR = UGR_tablo + 8·log10(Φ/{norm}); bu tip için Φ = {actual} lm → {v}{correction}', { norm: tab.norm, actual: Math.round(tab.actual), v: tab.correction >= 0 ? '+' : '', correction: csvNum(tab.correction, 2) })));
+  if (tab.axis) rows.push(csvCell(tOut('Armatür ekseni {v} (ışık yayan alanın uzun kenarı); enine: eksen görüş çizgisine dik, boyuna: eksen görüş çizgisine paralel', { v: tab.axis === 'C0' ? 'C0–C180' : 'C90–C270' })));
+  rows.push(csvCell(tOut('Lb: kutu oda karşılıklı yansıma yaklaşımı (duvar dolaylı aydınlık düzeyi / π); VoltCAD hesabıdır, üretici veri sayfasıyla karşılaştırılmalıdır.')));
   return '﻿' + rows.join('\r\n') + '\r\n';
 }
 
@@ -517,10 +518,10 @@ export function luminanceTable(type, { C = [0, 15, 30, 45, 60, 75, 90, 105, 120,
 /** Parıltı tablosu CSV */
 export function luminanceTableCsv(t, { title = '' } = {}) {
   const rows = [];
-  if (title) rows.push(title);
-  rows.push(tOut('Ortalama parıltı L(C, γ) [cd/m²] = I / A_p (yeni durum)'));
-  rows.push(['γ \\ C', ...t.C.map((c) => `C${c}`)].join(';'));
-  t.gamma.forEach((g, i) => rows.push([`${g}°`, ...t.L[i].map((v) => (v == null ? '' : String(Math.round(v))))].join(';')));
-  rows.push(tOut('γ ≥ {limitFrom}° en büyük: {max} cd/m²{v}{v2}', { limitFrom: t.limitFrom, max: Math.round(t.max), v: t.maxAt ? ` (C${t.maxAt.C}, γ ${t.maxAt.gamma}°)` : '', v2: t.limit ? tOut('; sınır {limit} cd/m² → {v}', { limit: t.limit, v: t.over ? tOut('{over} değer aşıyor', { over: t.over }) : tOut('uygun') }) : '' }));
+  if (title) rows.push(csvCell(title));
+  rows.push(csvCell(tOut('Ortalama parıltı L(C, γ) [cd/m²] = I / A_p (yeni durum)')));
+  rows.push(csvRow(['γ \\ C', ...t.C.map((c) => `C${c}`)]));
+  t.gamma.forEach((g, i) => rows.push(csvRow([`${g}°`, ...t.L[i].map((v) => (v == null ? '' : String(Math.round(v))))])));
+  rows.push(csvCell(tOut('γ ≥ {limitFrom}° en büyük: {max} cd/m²{v}{v2}', { limitFrom: t.limitFrom, max: Math.round(t.max), v: t.maxAt ? ` (C${t.maxAt.C}, γ ${t.maxAt.gamma}°)` : '', v2: t.limit ? tOut('; sınır {limit} cd/m² → {v}', { limit: t.limit, v: t.over ? tOut('{over} değer aşıyor', { over: t.over }) : tOut('uygun') }) : '' })));
   return '﻿' + rows.join('\r\n') + '\r\n';
 }

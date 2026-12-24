@@ -440,7 +440,7 @@ export async function pdfImageRecord(name, img) {
 }
 
 /** Sayfalarda kullanılan gömülü fontların buildPdf parçaları (src/ttf.js EmbeddedFont) */
-async function fontParts(pageOpts) {
+export async function plotFontParts(pageOpts) {
   const out = [];
   for (const f of new Set(pageOpts.map((o) => o?.font).filter((f) => f && typeof f.pdfParts === 'function'))) {
     if (f.used?.size) out.push(await f.pdfParts(deflate));
@@ -456,7 +456,7 @@ async function outputAllowed(pages) {
 export async function plotPdf(doc, o) {
   await outputAllowed([{ doc, opts: o }]);
   const pg = await pageContent(doc, o);
-  const fonts = await fontParts([o]);
+  const fonts = await plotFontParts([o]);
   return { bytes: buildPdf([pg], o.title?.drawing || 'VoltCAD', fonts.length ? { fonts } : {}), scaleText: pg.scaleText };
 }
 
@@ -466,7 +466,7 @@ export async function plotPage(doc, o) { return pageContent(doc, { ...o, keepCon
 /** Çok sayfalı PDF (PUBLISH): pages = [{doc, opts}] ; pdfOpts: buildPdf seçenekleri (outline) */
 export async function plotPdfMulti(pages, title = 'VoltCAD', pdfOpts = {}) {
   const pgs = await plotPages(pages);
-  const fonts = await fontParts(pages.map((p) => p.opts));
+  const fonts = await plotFontParts(pages.map((p) => p.opts));
   return buildPdf(pgs, title, fonts.length ? { ...pdfOpts, fonts: [...(pdfOpts.fonts || []), ...fonts] } : pdfOpts);
 }
 /** Çizdirilmiş sayfa nesneleri (buildPdf girdisi) — rapor kitabında rapor sayfalarıyla birleştirmek için */

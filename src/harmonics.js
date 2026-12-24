@@ -10,6 +10,7 @@
 //   FHL = Σ(Ih/I1)²h² / Σ(Ih/I1)²  (h = 1…50);  Imax(pu) = √(PLL-R(pu) / (1 + FHL·PEC-R(pu)))
 import { harmFindings, reportFinding } from './rules/calcfind.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { csvRow, csvDec } from './csvout.js';
 
 // analyze() iletileri (errors / warnings, yük ve kablo devresi adları) hem diyalogda hem PDF raporunda gösterilir:
 // N_ ile işaretlenir, tl() o anki dilde çevirir — varsayılan arayüz dili (t, sayılar fmtUI); harmonicsReport
@@ -481,10 +482,10 @@ export function parseSpectrumCsv(text) {
 
 /** Sonuç tablosu CSV (; ayırıcı, ondalık virgül) */
 export function resultsCsv(r) {
-  const n = (v, d) => (v == null || !Number.isFinite(v) ? (v === Infinity ? '∞' : '') : v.toFixed(d).replace('.', ','));
-  const out = [tOut('h;f [Hz];Ih [A];Ih/I1 [%];Ih/IL [%];IEEE 519 sınırı [% IL];|Z(h)| [Ω];Büyütme |Z|/|Zs|;Vh [V];Vh/U1 [%];IEEE 519 sınırı [%]')];
-  for (const x of r.rows) out.push([x.h, n(x.h * r.f, 0), n(x.I, 3), n(x.pctI1, 3), n(x.pctIL, 3), n(x.lim, 2), n(x.Z, 6), n(x.amp, 3), n(x.V, 3), n(x.pctV, 3), n(x.vlim, 1)].join(';'));
-  out.push(`THDi [%];${n(r.THDi, 3)}`, `TDD [%];${n(r.TDD, 3)}`, `THDv [%];${n(r.THDv, 3)}`);
+  const n = (v, d) => (v == null || !Number.isFinite(v) ? (v === Infinity ? '∞' : '') : v.toFixed(d).replace('.', csvDec()));
+  const out = [csvRow(tOut('h;f [Hz];Ih [A];Ih/I1 [%];Ih/IL [%];IEEE 519 sınırı [% IL];|Z(h)| [Ω];Büyütme |Z|/|Zs|;Vh [V];Vh/U1 [%];IEEE 519 sınırı [%]').split(';'))];
+  for (const x of r.rows) out.push(csvRow([x.h, n(x.h * r.f, 0), n(x.I, 3), n(x.pctI1, 3), n(x.pctIL, 3), n(x.lim, 2), n(x.Z, 6), n(x.amp, 3), n(x.V, 3), n(x.pctV, 3), n(x.vlim, 1)]));
+  out.push(csvRow(['THDi [%]', n(r.THDi, 3)]), csvRow(['TDD [%]', n(r.TDD, 3)]), csvRow(['THDv [%]', n(r.THDv, 3)]));
   return out.join('\r\n') + '\r\n';
 }
 

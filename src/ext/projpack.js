@@ -8,6 +8,8 @@ import { buildProjectPackage, PACK_SECTIONS, selectedParts, mergePartPref } from
 import { writeDxf2004 } from '../dxf2004.js';
 import { encodeVcad } from '../vcadfile.js';
 import { plotPdfMulti, plotPdf } from '../pdf.js';
+import { toOut } from '../i18nout.js';
+import { bindDrawingFont } from '../plot/bookfont.js';
 import { PAPERS } from '../pdf.js';
 import { paperFor, layoutWindow } from '../reports.js';
 import { electricalReport } from '../elreport.js';
@@ -55,10 +57,13 @@ registerPackPart({
         const fits = (lim[2] - lim[0]) * unitMm <= PAPERS[pf.paper][0] + 0.5;
         return { doc: pd, opts: { ...pf, window: lim, scaleN: fits ? 1 : null, margin: 0, noFrame: true, mono: false, lineMm: 0.25, useLw: true, layout: { viewports: L.viewports, modelDoc: md }, title: null } };
       });
+      await bindDrawingFont(pages);
       bytes = await plotPdfMulti(pages, ctx.meta.project || ctx.base);
     } else {
       const ext = md.extents(false) || [0, 0, 420, 297];
-      bytes = (await plotPdf(md, { paper: 'A3', landscape: (ext[2] - ext[0]) >= (ext[3] - ext[1]), window: ext, scaleN: null, margin: 10, mono: false, lineMm: 0.25, useLw: true, title: null })).bytes;
+      const pg = { doc: md, opts: { paper: 'A3', landscape: (ext[2] - ext[0]) >= (ext[3] - ext[1]), window: ext, scaleN: null, margin: 10, mono: false, lineMm: 0.25, useLw: true, title: null } };
+      await bindDrawingFont([pg]);
+      bytes = (await plotPdf(pg.doc, pg.opts)).bytes;
     }
     return [{ name: `${ctx.base}_paftalar.pdf`, data: bytes, mime: 'application/pdf', title: ls.length ? tOut('Paftalar ({n})', { n: ls.length }) : tOut('Model çizimi (sığdırılmış)') }];
   },
@@ -113,7 +118,7 @@ registerPackPart({
     const head = [tOut('Rev.'), tOut('Tarih'), tOut('Açıklama'), tOut('Hazırlayan'), tOut('Kontrol'), tOut('Onay')];
     const out = [{ name: `${ctx.base}_revizyon_listesi.csv`, data: toCsv([head, ...ctx.revisions.map((r) => [r.rev, r.date, r.desc, r.by, r.checked, r.approved])]), mime: 'text/csv', title: tOut('Revizyon listesi (CSV)') }];
     const ch = revisionChangeRows(list);
-    if (ch.length) out.push({ name: `${ctx.base}_revizyon_degisiklikleri.csv`, data: toCsv([CHANGE_FIELDS.map(([, l]) => l), ...ch.map((r) => CHANGE_FIELDS.map(([k]) => r[k] ?? ''))]), mime: 'text/csv', title: tOut('Revizyon değişiklikleri (CSV)') });
+    if (ch.length) out.push({ name: `${ctx.base}_revizyon_degisiklikleri.csv`, data: toCsv([CHANGE_FIELDS.map(([, l]) => toOut(l)), ...ch.map((r) => CHANGE_FIELDS.map(([k]) => r[k] ?? ''))]), mime: 'text/csv', title: tOut('Revizyon değişiklikleri (CSV)') });
     const last = list[list.length - 1];
     if (last) out.push({ name: `${ctx.base}_revizyon_${last.rev}.pdf`, data: await buildRevisionPdf(last, { project: ctx.meta.project, file: ctx.host?.app?.fileName || '', history: ctx.revisions }), mime: 'application/pdf', title: tOut('Revizyon {rev} — değişiklik raporu', { rev: last.rev }) });
     return out;

@@ -8,7 +8,7 @@
 // SUMPRODUCT, ABS, MIN, MAX) değerlendirip önbellek değerleriyle karşılaştırır (testlerde ve dışa aktarım öncesi öz denetim).
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { xmlEscape, colName, cellRef, sheetName, LIMITS } from '../xlsx.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, isRtl, getOutLang } from '../i18n.js';
 
 const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const RNS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -74,7 +74,7 @@ export function writeXlsxF(sheets, meta = {}) {
   const sst = [], sstIndex = new Map();
   let sstCount = 0;
   const si = (s) => { sstCount++; let i = sstIndex.get(s); if (i == null) { i = sst.length; sst.push(s); sstIndex.set(s, i); } return i; };
-  const files = {};
+  const files = {}, rtl = isRtl(getOutLang()) ? ' rightToLeft="1"' : '';
   list.forEach((sh, k) => {
     const rows = (sh.rows || []).slice(0, LIMITS.rows);
     let maxC = 0;
@@ -102,8 +102,8 @@ export function writeXlsxF(sheets, meta = {}) {
     const dim = maxC && rows.length ? `A1:${cellRef(rows.length - 1, maxC - 1)}` : 'A1';
     const fr = Number.isInteger(sh.freeze) && sh.freeze > 0 && rows.length > sh.freeze ? sh.freeze : 0;
     const view = fr
-      ? `<sheetViews><sheetView workbookViewId="0"${k === 0 ? ' tabSelected="1"' : ''}><pane ySplit="${fr}" topLeftCell="A${fr + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
-      : `<sheetViews><sheetView workbookViewId="0"${k === 0 ? ' tabSelected="1"' : ''}/></sheetViews>`;
+      ? `<sheetViews><sheetView${rtl} workbookViewId="0"${k === 0 ? ' tabSelected="1"' : ''}><pane ySplit="${fr}" topLeftCell="A${fr + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
+      : `<sheetViews><sheetView${rtl} workbookViewId="0"${k === 0 ? ' tabSelected="1"' : ''}/></sheetViews>`;
     const widths = Array.isArray(sh.widths) ? sh.widths : [];
     const cols = widths.length ? `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${Math.max(2, Math.min(120, +w || 10)).toFixed(2)}" customWidth="1"/>`).join('')}</cols>` : '';
     const setup = `<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${sh.landscape ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/>`;

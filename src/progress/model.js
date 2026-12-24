@@ -6,8 +6,9 @@ import { normalizeContract, emptyContract, contractTotal } from './contract.js';
 import { normalizePeriods, computeQuantities, snapshotOf } from './periods.js';
 import { keepIdentity } from './contract.js';
 import { normalizeTemplate, emptyTemplate, computeIcmal } from './icmal.js';
-import { toCsv, csvNum, unitLabel } from '../prices.js';
+import { toCsv, csvNum, unitLabelOut } from '../prices.js';
 import { tOut, N_ } from '../i18n.js';
+import { toOut, dateOut } from '../i18nout.js';
 
 export const PROGRESS_KEY = 'progress';
 export const PROGRESS_VERSION = 1;
@@ -77,11 +78,11 @@ export function progressCsv(st, res, idx) {
   const P = res.q[idx], I = res.icmal[idx];
   if (!P) return toCsv([[tOut('Hak ediş dönemi yok')]]);
   const cur = st.contract.currency;
-  const R = [[tOut('{no} No\'lu hak ediş — {date}', { no: P.p.no, date: P.p.date || '' })], [],
+  const R = [[tOut('{no} No\'lu hak ediş — {date}', { no: P.p.no, date: dateOut(P.p.date) })], [],
     [tOut('Sıra'), tOut('Poz No'), tOut('Tanım'), tOut('Birim'), tOut('Sözleşme miktarı'), tOut('Birim fiyat ({cur})', { cur }), tOut('Önceki kümülatif'), tOut('Bu dönem'), tOut('Kümülatif'), tOut('Önceki tutar ({cur})', { cur }), tOut('Kümülatif tutar ({cur})', { cur }), tOut('Bu dönem tutar ({cur})', { cur }), tOut('Gerçekleşme %')]];
   for (const it of st.contract.items) {
     const r = P.items.get(it.id);
-    R.push([it.no, it.poz, it.desc, unitLabel(it.unit), n3(it.qty), csvNum(it.price, 4), n3(r.prev), n3(r.now), n3(r.cum), n2(r.amtPrev), n2(r.amtCum), n2(r.amtNow), r.pct == null ? '' : n2(r.pct)]);
+    R.push([it.no, it.poz, it.desc, unitLabelOut(it.unit), n3(it.qty), csvNum(it.price, 4), n3(r.prev), n3(r.now), n3(r.cum), n2(r.amtPrev), n2(r.amtCum), n2(r.amtNow), r.pct == null ? '' : n2(r.pct)]);
   }
   R.push(['', '', tOut('Toplam'), '', '', '', '', '', '', n2(P.work.prev), n2(P.work.cum), n2(P.work.now), '']);
   R.push([], [tOut('İcmal'), '', '', tOut('Kümülatif'), tOut('Önceki'), tOut('Bu dönem')]);
@@ -89,7 +90,7 @@ export function progressCsv(st, res, idx) {
     if (k === 'ded') { for (const d of I.ded) R.push([d.label, '', '', n2(d.cum), n2(d.prev), n2(d.now)]); continue; }
     R.push([label(I), '', '', n2(I.cum[k]), n2(I.prev[k]), n2(I.now[k])]);
   }
-  if (P.warnings.length || I.warnings.length) { R.push([], [tOut('Uyarılar')]); for (const w of [...new Set(I.warnings)]) R.push(['', w]); }
+  if (P.warnings.length || I.warnings.length) { R.push([], [tOut('Uyarılar')]); for (const w of [...new Set(I.warnings)]) R.push(['', toOut(w)]); }
   R.push([], [tOut('Not'), tOut(PROGRESS_NOTES[0])]);
   return toCsv(R);
 }

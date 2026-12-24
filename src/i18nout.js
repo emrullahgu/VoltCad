@@ -1,0 +1,89 @@
+// Arayüz dilinde üretilmiş metnin belgenin çıktı diline çevrilmesi — saf mantık, DOM yok. Belge: docs/features/i18n.md
+//
+// Hesap çekirdekleri uyarı ve bulgu iletilerini, modül düzeyindeki etiket tabloları da adları arayüz için t() ile üretir.
+// Bunlar CSV / XLSX / PDF'e yazılırken belge dili arayüzden farklıysa karışık dilli dosya çıkar. toOut(metin) metni arayüz
+// dilinin katalog kalıplarıyla ("Dönem tarihi ({date}) …") eşler, parametreleri geri alır ve çıktı dilinde yeniden kurar.
+// Eşleşme yoksa (kullanıcı metni, zaten çıktı dilinde) metin değişmeden döner. YALNIZ program iletilerine uygulanır:
+// kullanıcının yazdığı alanlara (tanım, ad, not) uygulanmaz.
+import { getLang, getOutLang, tOut, tnOut, tcOut, catalogOf, catalogRevision, numLocale, SOURCE_LANG } from './i18n.js';
+
+const CTX = '\u0004';
+const RX = /[.*+?^${}()|[\]\\]/g;
+let cache = null; // {id, exact, tpl, memo}
+
+function build(from, to) {
+  const exact = new Map(), tpl = [];
+  const add = (shown, key) => {
+    if (typeof shown !== 'string' || !shown) return;
+    if (!/\{\w+\}/.test(shown)) { const old = exact.get(shown); if (old == null || (old.includes(CTX) && !key.includes(CTX))) exact.set(shown, key); return; }
+    const lits = shown.split(/\{\w+\}/), len = lits.reduce((s, x) => s + (x.match(/\p{L}/gu) || []).length, 0);
+    if (len >= 4) tpl.push({ shown, key, len, anchor: lits.reduce((a, b) => (b.length > a.length ? b : a)), rx: null, names: null });
+  };
+  const src = catalogOf(from === SOURCE_LANG ? to : from) || {};
+  for (const [key, v] of Object.entries(src)) {
+    if (from === SOURCE_LANG) { const i = key.indexOf(CTX); add(i < 0 ? key : key.slice(i + 1), key); } else if (typeof v === 'string') add(v, key); else if (v) for (const f of Object.values(v)) add(f, key);
+  }
+  tpl.sort((a, b) => b.len - a.len);
+  // kalıplar en uzun sabit parçalarının ilk 4 karakteriyle dizinlenir (her metinde 10 000 kalıp taranmasın)
+  const grams = new Map();
+  tpl.forEach((e, i) => { e.i = i; const g = e.anchor.slice(0, 4), a = grams.get(g); if (a) a.push(e); else grams.set(g, [e]); });
+  return { exact, grams, memo: new Map(), rev: catalogRevision() };
+}
+function match(e, text) {
+  if (!text.includes(e.anchor)) return null;
+  if (!e.rx) {
+    e.names = [];
+    e.rx = new RegExp('^' + e.shown.split(/(\{\w+\})/).map((p) => {
+      const m = /^\{(\w+)\}$/.exec(p);
+      if (!m) return p.replace(RX, '\\$&');
+      const i = e.names.indexOf(m[1]);
+      if (i >= 0) return `\\${i + 1}`;
+      e.names.push(m[1]); return '([\\s\\S]*?)';
+    }).join('') + '$');
+  }
+  const m = e.rx.exec(text);
+  return m && Object.fromEntries(e.names.map((n, i) => [n, m[i + 1]]));
+}
+
+/** Program iletisi / etiketi (arayüz dilinde) → belgenin çıktı dilinde */
+export function toOut(text, depth = 0) {
+  if (typeof text !== 'string' || !text) return text ?? '';
+  const from = getLang(), to = getOutLang();
+  if (from === to) return text;
+  const id = from + '>' + to, src = catalogOf(from === SOURCE_LANG ? to : from);
+  if (!src) return text;
+  if (!cache || cache.id !== id || cache.src !== src || cache.rev !== catalogRevision()) cache = { id, src, ...build(from, to) };
+  const hit = cache.memo.get(text);
+  if (hit !== undefined) return hit;
+  const say = (key, p) => {
+    const i = key.indexOf(CTX);
+    if (i >= 0) return tcOut(key.slice(0, i), key.slice(i + 1), p);
+    if (p && 'n' in p) { const n = Number(String(p.n).replace(',', '.')); return Number.isFinite(n) ? tnOut(key, n, p) : tOut(key, p); }
+    return tOut(key, p);
+  };
+  let out = text;
+  const key = cache.exact.get(text);
+  if (key != null) out = say(key);
+  else {
+    const cand = new Set();
+    for (let i = 0; i < text.length; i++) for (let n = 1; n <= 4; n++) for (const e of cache.grams.get(text.slice(i, i + n)) || []) if (e.anchor.length >= 4 ? n === 4 : e.anchor.length === n) cand.add(e);
+    for (const e of [...cand].sort((a, b) => a.i - b.i)) {
+      const p = match(e, text);
+      if (!p) continue;
+      if (depth < 2) for (const k of Object.keys(p)) if (p[k].length >= 8 && /\s/.test(p[k])) p[k] = toOut(p[k], depth + 1); // iç içe ileti
+      out = say(e.key, p); break;
+    }
+  }
+  if (cache.memo.size > 20000) cache.memo.clear();
+  cache.memo.set(text, out);
+  return out;
+}
+
+/** ISO tarih ("2026-05-01") → belge dilinde yazılı tarih (tr: 01.05.2026, en: May 1, 2026); tarih değilse olduğu gibi */
+export function dateOut(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? '').trim());
+  if (!m) return String(iso ?? '');
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])), lang = getOutLang();
+  if (d.getUTCDate() !== +m[3]) return m[0];
+  return d.toLocaleDateString(numLocale(lang), lang === SOURCE_LANG ? { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' } : { timeZone: 'UTC', dateStyle: 'medium' });
+}

@@ -5,6 +5,7 @@ import { PdfDoc } from '../pdfdoc.js';
 import { tripModel, deviceBand, deviceLabel } from './devices.js';
 import { cableOverlay, trafoOverlay, motorOverlay, ikLines } from './overlays.js';
 import { tOut } from '../i18n.js';
+import { dateOut } from '../i18nout.js';
 
 export const OVERLAY_COLORS = { cable: { hex: '#bf8700', aci: 42 }, trafo: { hex: '#a371f7', aci: 200 }, motor: { hex: '#2da44e', aci: 94 } };
 const IK_COLORS = { max: { hex: '#d29922', aci: 30 }, min: { hex: '#db6d28', aci: 20 }, x: { hex: '#8b949e', aci: 8 } };
@@ -145,7 +146,7 @@ export function dragValues(hd, I, t) {
 
 /** PDF (A4 yatay): grafik + sonuç tablosu satırları ({cols, rows}) + notlar; Uint8Array döner */
 export async function tccPdf(m, { title = tOut('Zaman–akım (TCC) çalışması'), header = 'VoltCAD — TCC', table = null, notes = [] } = {}) {
-  const D = new PdfDoc({ W: 297, H: 210, margin: [14, 12, 14, 14], header, footer: new Date().toISOString().slice(0, 10), title });
+  const D = new PdfDoc({ W: 297, H: 210, margin: [14, 12, 14, 14], header, footer: dateOut(new Date().toISOString().slice(0, 10)), title });
   D.heading(title, 1);
   drawChartPdf(D, { ...m, legend: m.legend.map((l) => ({ ...l, label: l.label.replace(/🔒/g, tOut('(kilitli)')) })) }, { h: 128 });
   if (table && table.rows.length) D.table(table.cols, table.rows, { pt: 7.5 });

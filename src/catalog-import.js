@@ -11,6 +11,7 @@ import { unzipLimited, ZipLimitError } from './zipsafe.js';
 import { fold, parseCsv, parseNumber, detectDecimal, decimalHint, detectDelimiter, decodeBytes, toCsv } from './prices.js';
 import { normalizeRecord, validateRecord, toNumList, toNum, packageItems, KINDS, CATALOG_SCHEMA } from './catalog.js';
 import { t } from './i18n.js';
+import { csvDec } from './csvout.js';
 
 const headKey = (s) => fold(s).replace(/[^a-z0-9]/g, '');
 
@@ -268,7 +269,7 @@ export function completeFromText(rec) {
 // ---------------------------------------------------------------- CSV dışa aktarma (gidiş-dönüş)
 
 const getPath = (o, p) => p.split('.').reduce((x, k) => (x == null ? undefined : x[k]), o);
-const cellNum = (n) => String(+(+n).toPrecision(10)).replace('.', ',');
+const cellNum = (n) => String(+(+n).toPrecision(10)).replace('.', csvDec());
 /** Kayıtlar → ';' ayraçlı CSV (UTF-8 BOM); başlıklar TARGET_FIELDS.head (geri okumada aynı eşleme bulunur) */
 export function catalogCsv(records, fields = TARGET_FIELDS) {
   const used = fields.filter((f) => records.some((r) => { const v = getPath(r, f.path); return v != null && v !== '' && !(Array.isArray(v) && !v.length); }));

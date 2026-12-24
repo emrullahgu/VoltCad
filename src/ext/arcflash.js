@@ -12,7 +12,7 @@ import { arcRulePack } from '../rules/arc.js';
 import { registerPack, getPack } from '../rules.js';
 import { lookup as catLookup } from './catalog.js';
 import { linePath } from '../editor.js';
-import { t, tOut, N_ } from '../i18n.js';
+import { t, tOut, N_, getLang, getOutLang, numLocale } from '../i18n.js';
 import PKG from '../../package.json' with { type: 'json' };
 
 const KEY = 'arcflash';
@@ -36,7 +36,7 @@ let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 const ext = () => getHost()?.project?.()?.ext || {};
 const lookup = (id) => { try { return catLookup(id) || null; } catch { return null; } };
-const fmt = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const fmt = (v, d = 2, loc = getLang()) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(loc), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const clean = (s) => String(s || '').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'ark';
 const today = () => new Date().toISOString().slice(0, 10);
 const SEV_STYLE = { error: 'color:#c0392b', warning: 'color:#c98a00', info: 'color:var(--muted)', unchecked: 'color:var(--muted)' };
@@ -310,8 +310,8 @@ registerReportSection((D, ctx = {}) => {
   const rows = resultRows(R, { out: true });
   if (rows.length) D.table([{ t: tOut('Bara'), w: 18 }, { t: tOut('Mod'), w: 14 }, { t: tOut('Durum'), w: 8 }, { t: 'Un V', w: 8 }, { t: 'Ibf kA', w: 9 }, { t: 'Iarc kA', w: 9 }, { t: tOut('Sen.'), w: 9 }, { t: 'T ms', w: 8 }, { t: 'E cal/cm²', w: 9 }, { t: 'AFB mm', w: 8 }],
     rows.map((r) => [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[10], r[11]]), { pt: 6.8 });
-  for (const b of R.buses) if (b.dc?.ok) D.para(`${b.name} (DC): ${fmt(b.dc.E_cal, 2)} cal/cm², AFB ${fmt(b.dc.AFB_mm, 0)} mm — ${b.dc.method}. ${b.dc.noteOut ?? b.dc.note}`, 7.6);
-  for (const b of R.buses) if (b.dguv?.ok) D.para(tOut('{name} DGUV-I 203-077: W_LB {W_LB_kJ} kJ; {v} (doğrulanacak varsayılan).', { name: b.name, W_LB_kJ: fmt(b.dguv.W_LB_kJ, 0), v: b.dguv.classes.map((x) => `${x.key} ${fmt(x.W_LBaeq_kJ, 0)} kJ ${x.pass ? tOut('yeterli') : tOut('yetersiz')}`).join(', ') }), 7.6);
+  for (const b of R.buses) if (b.dc?.ok) D.para(`${b.name} (DC): ${fmt(b.dc.E_cal, 2, getOutLang())} cal/cm², AFB ${fmt(b.dc.AFB_mm, 0, getOutLang())} mm — ${b.dc.method}. ${b.dc.noteOut ?? b.dc.note}`, 7.6);
+  for (const b of R.buses) if (b.dguv?.ok) D.para(tOut('{name} DGUV-I 203-077: W_LB {W_LB_kJ} kJ; {v} (doğrulanacak varsayılan).', { name: b.name, W_LB_kJ: fmt(b.dguv.W_LB_kJ, 0, getOutLang()), v: b.dguv.classes.map((x) => `${x.key} ${fmt(x.W_LBaeq_kJ, 0, getOutLang())} kJ ${x.pass ? tOut('yeterli') : tOut('yetersiz')}`).join(', ') }), 7.6);
   for (const i of R.issues) {
     if (i.severity === 'info') continue;
     D.para(`${i.code}: ${i.textOut ?? i.text}`, 7.4, { color: i.severity === 'error' ? '0.78 0.1 0.1' : '0.55 0.4 0.05', gap: 0.4 });

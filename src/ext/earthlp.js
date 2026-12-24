@@ -17,6 +17,7 @@ import { registerEarthLpPack, EARTHLP_PACK } from '../rules/earthlp.js';
 import { DEFAULTS as LPS_DEFAULTS } from './lightning.js';
 import { calcInputChanged } from './findings.js';
 import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { toOut } from '../i18nout.js';
 
 registerEarthLpPack();
 export { EARTHLP_PACK };
@@ -378,7 +379,7 @@ registerReportSection((D, ctx = {}) => {
   const lt = getHost()?.project?.()?.ext?.[LKEY];
   if (sel.required && sel.cls && lt?.cls) D.para(tOut('YK penceresindeki LPS sınıfı: {cls} (risk analizi önerisi: {cls2})', { cls: lt.cls, cls2: sel.cls }), 8.5, { gap: 0.6 });
   if (!r.tolerable) ctx.issues?.push(tOut('Yıldırım risk analizi: R1 = {v} > RT = {v2} (mevcut önlemlerle)', { v: E(r.R1), v2: E(r.RT) }));
-  for (const w of r.warnings) D.para(tOut('Uyarı: ') + w, 8, { color: WARNC, gap: 0.4 });
+  for (const w of r.warnings) D.para(tOut('Uyarı: ') + toOut(w), 8, { color: WARNC, gap: 0.4 });
   D.para(tOut(NOTE_SRC), 7.6, { color: '0.3 0.3 0.35' });
 });
 

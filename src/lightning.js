@@ -14,7 +14,7 @@
 //   iki uç arasında kürenin sehimi (penetrasyon derinliği)  p = R − √(R² − (d/2)²)
 import { pathOf, pointAt } from './modify2.js';
 import { planarGraph, faceCycles } from './boundtools.js';
-import { t, tOut, tnOut } from './i18n.js';
+import { t, tOut, tnOut, getOutLang, numLocale } from './i18n.js';
 
 export const LPS = Object.freeze({
   I: Object.freeze({ R: 20, w: 5, d: 10, ki: 0.08 }),
@@ -42,7 +42,7 @@ export const DOWN_BLOCK = 'VC_YK_INIS';
 const TAU = Math.PI * 2;
 const num = (v) => (v === '' || v == null ? NaN : +String(v).replace(',', '.'));
 /** Türkçe sayı biçimi */
-export const fmtN = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+export const fmtN = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 
 // ---------------- Tablo değerleri ve temel bağıntılar ----------------
 /** LPS sınıfı değerleri (Tablo 2, Tablo 4, Tablo 10) ya da null */

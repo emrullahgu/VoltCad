@@ -17,6 +17,7 @@
 //   Sınırlar Tablo 4 (normal çevrimsel / uzun süreli acil / kısa süreli acil yükleme).
 // Kayıp oranı R = Pk/P0 kayıp verisinden (src/net/sources.js transformerLossRatio) alınır.
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { csvRow } from '../csvout.js';
 
 export const REFS = {
   model: t('IEC 60076-7:2005 §8.2.3 ve Ek C (fark denklemleri); 2018 baskısı Ek F'),
@@ -264,8 +265,8 @@ export function agingChartSvg(res, { w = 560, h = 220, dark = false } = {}) {
 export function agingCsv(res) {
   if (!res?.ok) return '';
   const f = (v, d = 2) => (v == null || !isFinite(v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
-  const lines = [tOut('Saat;K (p.u.);θa (°C);θo (°C);θh en yüksek (°C);V ortalama')];
-  for (const r of res.hourly) lines.push([`${String(r.h).padStart(2, '0')}:00`, f(r.K, 3), f(r.thetaA, 1), f(r.thetaO, 1), f(r.thetaH, 1), f(r.V, 4)].join(';'));
-  lines.push(tOut('Günlük ömür kaybı (h);{v1}', { v1: f(res.Lh, 3) }));
+  const lines = [csvRow(tOut('Saat;K (p.u.);θa (°C);θo (°C);θh en yüksek (°C);V ortalama').split(';'))];
+  for (const r of res.hourly) lines.push(csvRow([`${String(r.h).padStart(2, '0')}:00`, f(r.K, 3), f(r.thetaA, 1), f(r.thetaO, 1), f(r.thetaH, 1), f(r.V, 4)]));
+  lines.push(csvRow([tOut('Günlük ömür kaybı (h);{v1}', { v1: '' }).replace(/;$/, ''), f(res.Lh, 3)]));
   return lines.join('\r\n');
 }

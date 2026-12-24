@@ -5,6 +5,8 @@ import { insertCount } from './count.js';
 import { effectiveBlockName } from './dxf/effname.js';
 import { registry as EXT } from './ext-api.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
+import { csvRow, csvCellQ, csvDec } from './csvout.js';
+import { toOut } from './i18nout.js';
 
 // paralel kablo sayısı (devre / besleme alanı n; boyutlandırma motoru yazar): metraj boyu n·L
 export const parallelCount = (c) => Math.max(1, Math.round(+c?.n || 1));
@@ -45,7 +47,7 @@ export function projectBoq(list, doc = null, src = null) {
   const skip = new Set(), extNotes = [];
   if (doc) for (const fn of EXT.boqSections || []) { try { const r = fn(doc); if (!r) continue; rows.push(...(r.rows || [])); extNotes.push(...(r.notes || [])); for (const n of r.skipBlocks || []) skip.add(n); } catch { /* eklenti hatası metrajı engellemez */ } }
   if (doc) {
-    const lbl = new Map([...SYMBOLS, ...DYNAMIC_SYMBOLS].map((s) => [s.name, s.label]));
+    const lbl = new Map([...SYMBOLS, ...DYNAMIC_SYMBOLS].map((s) => [s.name, toOut(s.label)]));
     const sym = new Map();
     for (const id of doc.order) {
       const e = doc.items.get(id)?.e;
@@ -69,9 +71,9 @@ export function projectBoq(list, doc = null, src = null) {
 
 export function boqCsv(b) {
   const head = [tOut('Grup'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Not')];
-  const f = (v) => (typeof v === 'number' ? v.toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 1 }) : v);
+  const f = (v) => (typeof v === 'number' ? String(+v.toFixed(3)).replace('.', csvDec()) : v);
   const lines = [head, ...b.rows.map((r) => [r.grp, r.item, f(r.qty), r.unit, r.note || '']), [], ...b.notes.map((n) => [tOut('Not'), n])];
-  return '﻿' + lines.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  return '﻿' + lines.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
 
 /** Çizime metraj tablosu (çizgi + yazı) */
@@ -90,7 +92,7 @@ export function boqEntities(doc, b, at, h) {
   const grpRows = [];
   for (const r of b.rows) {
     if (r.grp !== grp) { grp = r.grp; grpRows.push(data.length); data.push(['', grp.toUpperCase(), '', '']); }
-    data.push([String(++n), r.item, r.qty.toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 1 }), r.unit]);
+    data.push([String(++n), r.item, r.qty.toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 3 }), r.unit]);
   }
   const top = y;
   line(x0, y, x0 + tw, y);

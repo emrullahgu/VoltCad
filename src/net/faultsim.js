@@ -38,6 +38,7 @@ import { deviceOf } from './dimension.js';
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 import * as i18n from '../i18n.js';
+import { csvRow, csvCellQ } from '../csvout.js';
 
 export const FAULTSIM_VERSION = 1;
 export const FAULTSIM_KEY = 'faultsim';
@@ -558,7 +559,6 @@ export function scanFaults(M, o = {}) {
 }
 
 // ---------------------------------------------------------------- rapor
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 /** Simülasyon raporu (';' ayraçlı, UTF-8 BOM) */
 export function faultCsv(M, R) {
   const rows = [[tOut('Arıza simülasyonu ve seçicilik')], [tOut('Arıza noktası'), R.label], [tOut('İşletme modu'), R.mode?.name || ''], []];
@@ -573,7 +573,7 @@ export function faultCsv(M, R) {
     rows.push([]);
   }
   if (R.findings.length) { rows.push([tOut('BULGULAR')], [tOut('Kod'), tOut('Açıklama')]); for (const f of R.findings) rows.push([f.code, f.message]); }
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
+  return '﻿' + rows.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
 
 /** Tarama raporu (';' ayraçlı, UTF-8 BOM) */
@@ -586,7 +586,7 @@ export function scanCsv(M, S) {
   }
   rows.push([], [tOut('BULGULAR')], [tOut('Kod'), tOut('Açıklama')]);
   for (const f of S.findings) rows.push([f.code, f.message]);
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
+  return '﻿' + rows.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
 
 /** Ön ayar notu (belge / arayüz) */

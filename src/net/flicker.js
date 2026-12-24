@@ -20,6 +20,8 @@
 //     G = (L_OG^α − T^α·L_YG^α)^(1/α),  E_i = G·(S_i / S_t)^(1/α)  (T: YG → OG aktarım katsayısı).
 //   Gerilim değişimi yaklaşık: d ≈ (R·ΔP + X·ΔQ)/U² (doğrusal; motor kalkışı için src/net/motorstart.js approxDipZ).
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { csvRow } from '../csvout.js';
+import { toOut } from '../i18nout.js';
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
 const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
@@ -215,7 +217,6 @@ export function runFlicker({ rows = [], settings = {} } = {}) {
   return { settings: st, rows: out, total, tchk, plan, ok: out.every((r) => r.ok) && tchk.pst && tchk.plt && (!plan || (plan.okPst && plan.okPlt)), issues };
 }
 
-const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 /** Flicker sonucu CSV */
 export function flickerCsv(R) {
@@ -225,7 +226,7 @@ export function flickerCsv(R) {
   for (const r of R.rows) rows.push([r.name, r.origin || tOut('el ile'), fx(r.d, 3), fx(r.F, 2), fx(r.perHour, 2), fx(r.tf, 2), fx(r.pst, 4), fx(r.pstWorst, 4), fx(r.plt, 4), fx(r.dc, 3), fx(r.tmax, 3), fx(r.dLim, 3), r.ok ? tOut('uygun') : tOut('aşıldı')]);
   rows.push([tOut('Toplam'), `α = ${R.settings.alpha}`, '', '', '', '', fx(R.total.pst, 4), fx(R.total.pstWorst, 4), fx(R.total.plt, 4)]);
   rows.push([]);
-  for (const i of R.issues) rows.push([tOut('Bulgu'), i.severity, i.text]);
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+  for (const i of R.issues) rows.push([tOut('Bulgu'), i.severity, toOut(i.text)]);
+  return '﻿' + rows.map((r) => csvRow(r)).join('\r\n') + '\r\n';
 }
 export const FLK_RULES = { 'FLK.PST': ['flkPst', 'flkTotalPst', 'flkPlanPst'], 'FLK.PLT': ['flkPlt', 'flkTotalPlt', 'flkPlanPlt'], 'FLK.D': ['flkDmax', 'flkDc', 'flkTmax'] };

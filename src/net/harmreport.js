@@ -4,6 +4,8 @@ import { LAWS, SKIN, TRIPLEN, HF_REFS } from './harmflow.js';
 import { FILTER_TYPES } from './filters.js';
 import { limitsCitation } from './harmlimits.js';
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { csvRow } from '../csvout.js';
+import { toOut } from '../i18nout.js';
 
 export const fmt = (v, d = 2) => (v === Infinity ? '∞' : v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -25,14 +27,14 @@ export const HF_ASSUMPTIONS = [
 export function harmflowCsv(S) {
   const n = (v, d = 4) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
   const L = [];
-  L.push(tOut('Bölüm;Kimlik;Ad;Un V;THDv %;En büyük Vh h;En büyük Vh %;IEEE THD sınırı %;Durum'));
-  for (const b of S.buses) L.push([tOut('Bara'), b.id, b.name, n(b.Un, 0), n(b.THDv), b.worst?.h ?? '', n(b.worst?.pct), n(b.lim?.thd, 1), b.okThd === false || b.badV.length ? tOut('AŞIM') : tOut('uygun')].join(';'));
+  L.push(csvRow(tOut('Bölüm;Kimlik;Ad;Un V;THDv %;En büyük Vh h;En büyük Vh %;IEEE THD sınırı %;Durum').split(';')));
+  for (const b of S.buses) L.push(csvRow([tOut('Bara'), b.id, b.name, n(b.Un, 0), n(b.THDv), b.worst?.h ?? '', n(b.worst?.pct), n(b.lim?.thd, 1), b.okThd === false || b.badV.length ? tOut('AŞIM') : tOut('uygun')]));
   L.push('');
-  L.push(tOut('Bölüm;Kimlik;Ad;I1 A;Ih,rms A;Irms A;THDi %;K;IN A'));
-  for (const b of S.branches) L.push([tOut('Dal'), b.id, b.name, n(b.I1, 3), n(b.Ihrms, 3), n(b.Irms, 3), n(b.THDi, 3), n(b.K, 3), n(b.IN, 3)].join(';'));
+  L.push(csvRow(tOut('Bölüm;Kimlik;Ad;I1 A;Ih,rms A;Irms A;THDi %;K;IN A').split(';')));
+  for (const b of S.branches) L.push(csvRow([tOut('Dal'), b.id, b.name, n(b.I1, 3), n(b.Ihrms, 3), n(b.Irms, 3), n(b.THDi, 3), n(b.K, 3), n(b.IN, 3)]));
   L.push('');
-  L.push(['h', ...S.buses.map((b) => `${b.name} Vh %`), ...S.branches.map((b) => `${b.name} Ih A`)].join(';'));
-  for (const h of S.orders) L.push([h, ...S.buses.map((b) => n(b.pct[h])), ...S.branches.map((b) => n(b.Ih[h], 4))].join(';'));
+  L.push(csvRow(['h', ...S.buses.map((b) => `${b.name} Vh %`), ...S.branches.map((b) => `${b.name} Ih A`)]));
+  for (const h of S.orders) L.push(csvRow([h, ...S.buses.map((b) => n(b.pct[h])), ...S.branches.map((b) => n(b.Ih[h], 4))]));
   return L.join('\r\n');
 }
 
@@ -130,7 +132,7 @@ export function harmflowReport(D, S, { top = 30 } = {}) {
     D.table([{ t: 'h', w: 8, align: 'right' }, { t: 'α', w: 8, align: 'right' }, { t: 'L %', w: 10, align: 'right' }, { t: 'G_h %', w: 11, align: 'right' }, { t: 'E_U %', w: 11, align: 'right' }, { t: 'Vh %', w: 11, align: 'right' }, { t: 'E_I A', w: 12, align: 'right' }, { t: 'Ih A', w: 12, align: 'right' }, { t: tOut('Durum'), w: 13 }],
       e.rows.map((r) => [r.h, fmt(r.alpha, 1), fmt(r.L, 2), fmt(r.G, 3), fmt(r.EU, 3), fmt(r.V, 3), fmt(r.EI, 2), fmt(r.I, 2), r.okV === false || r.okI === false ? tOut('AŞIM') : r.EU == null ? '—' : tOut('uygun')]), { pt: 7.2 });
   }
-  for (const i of S.issues.filter((x) => x.severity !== 'info').slice(0, 25)) D.para(`${i.severity === 'error' ? tOut('Hata') : tOut('Uyarı')}: ${i.text}`, 7.8);
+  for (const i of S.issues.filter((x) => x.severity !== 'info').slice(0, 25)) D.para(`${i.severity === 'error' ? tOut('Hata') : tOut('Uyarı')}: ${toOut(i.text)}`, 7.8);
   D.para(tOut('Kabuller: {list}', { list: HF_ASSUMPTIONS.join(' ') }), 7.2, { color: '0.3 0.3 0.35' });
   D.para(tOut('Kaynaklar: {list}.', { list: Object.values(HF_REFS).join('; ') }), 7.2, { color: '0.3 0.3 0.35', gap: 0.4 });
 }

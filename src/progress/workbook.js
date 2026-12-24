@@ -13,13 +13,14 @@
 // Her formül hücresine JS'te hesaplanmış değer önbellek olarak yazılır; checkFormulas() ikisinin tutarlılığını denetler.
 import { ST, sheetRef, A1, writeXlsxF } from './xlsxf.js';
 import { round } from '../boqcost.js';
-import { unitLabel } from '../prices.js';
+import { unitLabelOut } from '../prices.js';
 import { contractTotal } from './contract.js';
 import { evalQtyExpr, qtyExprSyntax } from './periods.js';
 import { DED_BASES } from './icmal.js';
 import { PROGRESS_NOTES } from './model.js';
 import { DIFF_STATUS } from './revdiff.js';
 import { tOut } from '../i18n.js';
+import { toOut, dateOut } from '../i18nout.js';
 
 const money = (v) => ({ v: +v || 0, s: ST.money });
 const qty = (v) => ({ v: +v || 0, s: ST.qty });
@@ -59,12 +60,12 @@ export function progressSheets(st, res, o = {}) {
   // ---- Sözleşme
   {
     const rows = [hdr(tOut('Sözleşme keşfi{name}', { name: C.name ? ` — ${C.name}` : '' })), ...metaRows,
-      ['Dondurulma', C.frozenAt || '—', 'Para birimi', cur], [],
+      [tOut('Dondurulma'), dateOut(C.frozenAt) || '—', tOut('Para birimi'), cur], [],
       [tOut('Sıra'), tOut('Poz No'), tOut('Tanım'), tOut('Birim'), tOut('Miktar'), tOut('Birim fiyat ({cur})', { cur }), tOut('Tutar ({cur})', { cur }), tOut('Kaynak')].map(head)];
     const r0 = rows.length;
     items.forEach((it, k) => {
       const r = r0 + k;
-      rows.push([it.no, it.poz, it.desc, unitLabel(it.unit), qty(it.qty), money(it.price), F(`ROUND(${A1(r, 4)}*${A1(r, 5)},2)`, round(it.qty * it.price, 2)), it.src === 'manual' ? tOut('elle') : tOut('keşif')]);
+      rows.push([it.no, it.poz, it.desc, unitLabelOut(it.unit), qty(it.qty), money(it.price), F(`ROUND(${A1(r, 4)}*${A1(r, 5)},2)`, round(it.qty * it.price, 2)), it.src === 'manual' ? tOut('elle') : tOut('keşif')]);
     });
     const rt = rows.length;
     rows.push(['', '', bold(tOut('Sözleşme bedeli')), '', '', '', items.length ? F(`SUM(${A1(r0, 6)}:${A1(rt - 1, 6)})`, contractTotal(C), ST.totalMoney) : { v: 0, s: ST.totalMoney }]);
@@ -77,7 +78,7 @@ export function progressSheets(st, res, o = {}) {
   for (let n = 0; n <= upTo; n++) {
     const P = res.q[n], p = P.p, name = pSheet(p);
     const rows = [hdr(tOut('{no} No\'lu hak ediş — yeşil defter / metraj icmali', { no: p.no })), ...metaRows,
-      [tOut('Dönem'), `${p.start ? p.start + ' – ' : ''}${p.date || ''}`, tOut('Durum'), p.locked ? tOut('onaylı (kilitli){frozen}', { frozen: P.frozen ? tOut(' — onay anındaki değerler') : '' }) : tOut('taslak')], [],
+      [tOut('Dönem'), `${p.start ? dateOut(p.start) + ' – ' : ''}${dateOut(p.date)}`, tOut('Durum'), p.locked ? tOut('onaylı (kilitli){frozen}', { frozen: P.frozen ? tOut(' — onay anındaki değerler') : '' }) : tOut('taslak')], [],
       [tOut('Sıra'), tOut('Poz No'), tOut('Tanım'), tOut('Birim'), tOut('Sözleşme miktarı'), tOut('Birim fiyat ({cur})', { cur }), tOut('Önceki kümülatif miktar'), tOut('Bu dönem miktar'), tOut('Kümülatif miktar'),
         tOut('Önceki tutar ({cur})', { cur }), tOut('Kümülatif tutar ({cur})', { cur }), tOut('Bu dönem tutar ({cur})', { cur }), tOut('Gerçekleşme %')].map(head)];
     const r0 = rows.length;
@@ -85,7 +86,7 @@ export function progressSheets(st, res, o = {}) {
       const r = r0 + k, x = P.items.get(it.id), xp = n > 0 ? res.q[n - 1].items.get(it.id) : null;
       const G = prevSheet ? Fx(`${sheetRef(prevSheet)}${A1(firstRow + k, 8)}`, x.prev, xp?.cum ?? 0, ST.qty, 1e-9) : qty(x.prev);
       const J = prevSheet ? Fx(`${sheetRef(prevSheet)}${A1(firstRow + k, 10)}`, x.amtPrev, xp?.amtCum ?? 0) : Fx(`ROUND(${A1(r, 6)}*${A1(r, 5)},2)`, x.amtPrev, round(x.prev * it.price, 2));
-      rows.push([it.no, it.poz, it.desc, unitLabel(it.unit), qty(it.qty), money(it.price), G,
+      rows.push([it.no, it.poz, it.desc, unitLabelOut(it.unit), qty(it.qty), money(it.price), G,
         F(`${A1(r, 8)}-${A1(r, 6)}`, x.now, ST.qty), qty(x.cum),
         J, Fx(`ROUND(${A1(r, 8)}*${A1(r, 5)},2)`, x.amtCum, round(x.cum * it.price, 2)), F(`${A1(r, 10)}-${A1(r, 9)}`, x.amtNow),
         it.qty > 0 ? F(`${A1(r, 8)}/${A1(r, 4)}`, x.cum / it.qty, ST.pct) : '']);
@@ -93,7 +94,7 @@ export function progressSheets(st, res, o = {}) {
     const rt = rows.length, last = rt - 1;
     const sum = (c, v) => (items.length ? F(`SUM(${A1(r0, c)}:${A1(last, c)})`, v, ST.totalMoney) : { v: 0, s: ST.totalMoney });
     rows.push(['', '', bold(tOut('Toplam')), '', '', '', '', '', '', sum(9, P.work.prev), sum(10, P.work.cum), sum(11, P.work.now), '']);
-    if (P.warnings.length) { rows.push([]); rows.push([bold(tOut('Uyarılar'))]); for (const w of P.warnings) rows.push(['', note(w)]); }
+    if (P.warnings.length) { rows.push([]); rows.push([bold(tOut('Uyarılar'))]); for (const w of P.warnings) rows.push(['', note(toOut(w))]); }
     sheets.push({ name, rows, widths: [6, 14, 44, 8, 12, 12, 13, 12, 12, 15, 15, 15, 11], freeze: r0, landscape: true });
     periodRefs.push({ name, totalRow: rt, P });
     prevSheet = name; firstRow = r0;
@@ -114,13 +115,13 @@ export function progressSheets(st, res, o = {}) {
         const r = rows.length;
         const ev = L.expr ? evalQtyExpr(L.expr) : { value: L.value, error: null };
         const fx = L.expr ? exprFormula(L.expr) : null;
-        rows.push([++k, it?.poz || '?', it?.desc || tOut('(sözleşmede yok)'), L.desc, L.expr || '', fx && ev.error == null ? F(fx, ev.value, ST.qty) : qty(ev.value ?? 0), unitLabel(it?.unit), { manual: 'elle', sel: tOut('çizim seçimi'), layer: tOut('katman'), boq: 'metraj' }[L.src] || L.src]);
+        rows.push([++k, it?.poz || '?', it?.desc || tOut('(sözleşmede yok)'), L.desc, L.expr || '', fx && ev.error == null ? F(fx, ev.value, ST.qty) : qty(ev.value ?? 0), unitLabelOut(it?.unit), { manual: 'elle', sel: tOut('çizim seçimi'), layer: tOut('katman'), boq: 'metraj' }[L.src] || L.src]);
         void r;
       }
       const cums = items.filter((it) => Object.prototype.hasOwnProperty.call(p.cum, it.id));
       if (cums.length) {
         rows.push([], [bold(tOut('Doğrudan girilen kümülatif miktarlar'))], [tOut('Sıra'), tOut('Poz No'), tOut('Tanım'), '', '', tOut('Kümülatif'), tOut('Birim'), ''].map(head));
-        cums.forEach((it, j) => rows.push([j + 1, it.poz, it.desc, '', '', qty(p.cum[it.id]), unitLabel(it.unit), '']));
+        cums.forEach((it, j) => rows.push([j + 1, it.poz, it.desc, '', '', qty(p.cum[it.id]), unitLabelOut(it.unit), '']));
       }
       if (!p.lines.length && !cums.length) rows.push(['', note(tOut('Bu dönemde ölçüm satırı yok (miktarlar önceki dönemden taşındı)'))]);
       sheets.push({ name: tOut('Ataşman {no}', { no: p.no }), rows, widths: [6, 14, 40, 30, 20, 12, 8, 12], freeze: 3, landscape: true });
@@ -168,7 +169,7 @@ export function progressSheets(st, res, o = {}) {
     }
     // icmal
     {
-      const rows = [hdr(tOut('{no} No\'lu hak ediş — icmal', { no: p.no })), ...metaRows, [tOut('Dönem'), `${p.start ? p.start + ' – ' : ''}${p.date || ''}`], [],
+      const rows = [hdr(tOut('{no} No\'lu hak ediş — icmal', { no: p.no })), ...metaRows, [tOut('Dönem'), `${p.start ? dateOut(p.start) + ' – ' : ''}${dateOut(p.date)}`], [],
         [tOut('Kalem'), tOut('Kümülatif ({cur})', { cur }), tOut('Önceki ({cur})', { cur }), tOut('Bu dönem ({cur})', { cur }), tOut('Oran %'), tOut('Taban')].map(head)];
       const at = {};
       const row = (label, B, Cc, D, extra = []) => { const r = rows.length; rows.push([label, B, Cc, D, ...extra]); return r; };
@@ -199,7 +200,7 @@ export function progressSheets(st, res, o = {}) {
       const sumD = (c, v) => (I.ded.length ? F(`SUM(${A1(d0, c)}:${A1(d1, c)})`, v) : money(0));
       at.dedTotal = row(bold(tOut('Kesintiler toplamı')), sumD(1, I.cum.dedTotal), sumD(2, I.prev.dedTotal), sumD(3, I.now.dedTotal));
       at.pay = row(bold(tOut('Ödenecek tutar')), F(`${A1(rG, 1)}-${A1(rD, 1)}`, I.cum.pay, ST.totalMoney), F(`${A1(rG, 2)}-${A1(rD, 2)}`, I.prev.pay, ST.totalMoney), F(`${A1(rG, 3)}-${A1(rD, 3)}`, I.now.pay, ST.totalMoney));
-      if (I.warnings.length) { rows.push([]); rows.push([bold(tOut('Uyarılar'))]); for (const w of [...new Set(I.warnings)]) rows.push([note(w)]); }
+      if (I.warnings.length) { rows.push([]); rows.push([bold(tOut('Uyarılar'))]); for (const w of [...new Set(I.warnings)]) rows.push([note(toOut(w))]); }
       if (st.template.fictional) rows.push([], [note(tOut('UYARI: KURGUSAL örnek şablon kullanılıyor — oranlar gerçek değildir.'))]);
       sheets.push({ name: tOut('İcmal {no}', { no: p.no }), rows, widths: [46, 18, 18, 18, 9, 22], freeze: 0 });
     }
@@ -213,7 +214,7 @@ export function progressSheets(st, res, o = {}) {
     const n = Math.min(upTo, res.icmal.length - 1);
     for (let k = 0; k <= n; k++) {
       const I = res.icmal[k], r = rows.length;
-      rows.push([I.p.no, I.p.date, money(I.now.work), money(I.now.esc), money(I.now.vat), money(I.now.gross), money(I.now.dedTotal), money(I.now.pay),
+      rows.push([I.p.no, dateOut(I.p.date), money(I.now.work), money(I.now.esc), money(I.now.vat), money(I.now.gross), money(I.now.dedTotal), money(I.now.pay),
         k === 0 ? F(A1(r, 2), I.cum.work) : F(`${A1(r - 1, 8)}+${A1(r, 2)}`, I.cum.work), total > 0 ? F(`${A1(r, 8)}/${total}`, I.cum.work / total, ST.pct) : '']);
     }
     if (n >= 0) {
@@ -234,7 +235,7 @@ export function progressSheets(st, res, o = {}) {
     for (const x of D.rows) {
       const r = rows.length;
       const priced = x.price != null;
-      rows.push([x.cat, x.item, x.poz, unitLabel(x.unit), qty(x.qOld), qty(x.qNew), F(`${A1(r, 5)}-${A1(r, 4)}`, x.dQty, ST.qty), x.qOld > 0 ? F(`${A1(r, 6)}/${A1(r, 4)}`, x.dQty / x.qOld, ST.pct) : '',
+      rows.push([x.cat, x.item, x.poz, unitLabelOut(x.unit), qty(x.qOld), qty(x.qNew), F(`${A1(r, 5)}-${A1(r, 4)}`, x.dQty, ST.qty), x.qOld > 0 ? F(`${A1(r, 6)}/${A1(r, 4)}`, x.dQty / x.qOld, ST.pct) : '',
         priced ? { v: x.price, s: ST.idx } : '', priced ? F(`ROUND(${A1(r, 4)}*${A1(r, 8)},2)`, x.aOld) : '', priced ? F(`ROUND(${A1(r, 5)}*${A1(r, 8)},2)`, x.aNew) : '',
         priced ? F(`${A1(r, 10)}-${A1(r, 9)}`, x.dAmt) : '', tOut(DIFF_STATUS[x.status])]);
     }

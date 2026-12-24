@@ -72,6 +72,7 @@ export function langInfo(code = lang) {
 export function addCatalog(code, obj) {
   if (!code || !obj || typeof obj !== 'object') return;
   const c = catalogs[code] || (catalogs[code] = Object.create(null));
+  catalogRev++;
   for (const [k, v] of Object.entries(obj)) if (!k.startsWith('//')) c[k] = v;
 }
 
@@ -218,6 +219,11 @@ function pluralIn(code, singular, plural, n, params) {
   return interpolate(src, p);
 }
 
+/** Dilin yüklü kataloğu (anahtar: Türkçe kaynak); yalnız okunur — src/i18nout.js */
+export function catalogOf(code) { return catalogs[code] || null; }
+let catalogRev = 0;
+/** Katalog eklendikçe artar (türetilmiş dizinlerin tazeliği) */
+export function catalogRevision() { return catalogRev; }
 /** Arayüz metni */
 export function t(msg, params) { return translateIn(lang, msg, params); }
 /**
@@ -273,7 +279,12 @@ export function fmtNum(v, digits = 3, { lang: code = lang, group = false } = {})
   return (+n.toFixed(digits)).toLocaleString(numLocale(code), { maximumFractionDigits: digits, useGrouping: group });
 }
 /** Çıktı dilinde sayı (rapor/çizim metni) */
-export function fmtNumOut(v, digits = 3, opts = {}) { return fmtNum(v, digits, { ...opts, lang: getOutLang() }); }
+export function fmtNumOut(v, digits = 3, { group = false } = {}) {
+  const n = Number(v), a = Math.abs(n), code = getOutLang();
+  // belgede tutar ve miktar üslü yazılmaz ("1.2346e+6" değil "1.234.567,8")
+  if (a >= 1e6 && a < 1e15) return (+n.toFixed(digits)).toLocaleString(numLocale(code), { maximumFractionDigits: digits, useGrouping: group });
+  return fmtNum(v, digits, { group, lang: code });
+}
 
 /** Dilin binlik ayırıcısı (tr '.', en ',') */
 export function groupSep(code = lang) {

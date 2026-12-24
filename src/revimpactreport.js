@@ -4,6 +4,7 @@ import { PdfDoc } from './pdfdoc.js';
 import { kindLabelOut, KINDS } from './compare.js';
 import { fmtNum, fmtVal, fieldLabelOut, SUMMARY_LABELS, hasChanges } from './revimpact.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
+import { toOut } from './i18nout.js';
 
 const RGB = { added: '0.1 0.55 0.2', deleted: '0.8 0.1 0.1', modified: '0.6 0.45 0', moved: '0.1 0.35 0.8', props: '0.5 0.2 0.7', removed: '0.8 0.1 0.1', changed: '0.6 0.45 0', result: '0.35 0.35 0.4' };
 const RED = '0.75 0.1 0.1', GREEN = '0.1 0.5 0.2', MUTED = '0.4 0.4 0.45';
@@ -27,7 +28,7 @@ export async function buildRevImpactPdf(imp, meta = {}) {
     ...(meta.user ? [[tOut('Hazırlayan'), String(meta.user)]] : []),
   ]);
   D.para(imp.summary || '', 10.5, { bold: true });
-  for (const w of imp.warnings || []) D.para(w, 8.5, { color: '0.55 0.35 0' });
+  for (const w of imp.warnings || []) D.para(toOut(w), 8.5, { color: '0.55 0.35 0' });
 
   // ---- tek bakışta: yük ve keşif
   D.heading(tOut('Özet'), 2);
@@ -107,8 +108,8 @@ export async function buildRevImpactPdf(imp, meta = {}) {
     D.heading(tOut('Uygunsuzluklar'), 2);
     D.para(tOut('Pano denetimi: eski revizyonda {a}, yeni revizyonda {b} uygunsuzluk / uyarı.', { a: F.before, b: F.after }), 9);
     const fr = [
-      ...F.added.map((f) => ({ cells: [tOut('Yeni'), f.code, [f.panel, f.circuit].filter((x) => x != null).join('/'), f.message], colors: [RED] })),
-      ...F.resolved.map((f) => ({ cells: [tOut('Giderildi'), f.code, [f.panel, f.circuit].filter((x) => x != null).join('/'), f.message], colors: [GREEN] })),
+      ...F.added.map((f) => ({ cells: [tOut('Yeni'), f.code, [f.panel, f.circuit].filter((x) => x != null).join('/'), toOut(f.message)], colors: [RED] })),
+      ...F.resolved.map((f) => ({ cells: [tOut('Giderildi'), f.code, [f.panel, f.circuit].filter((x) => x != null).join('/'), toOut(f.message)], colors: [GREEN] })),
     ];
     D.table([{ t: tOut('Durum'), w: 20 }, { t: tOut('Kod'), w: 24 }, { t: tOut('Yer'), w: 24 }, { t: tOut('Açıklama'), w: 106 }], fr.slice(0, max), { pt: 7.5 });
   }
@@ -134,7 +135,7 @@ export async function buildRevImpactPdf(imp, meta = {}) {
     D.heading(tOut('Gerekçelerin tamamı'), 2);
     for (const c of imp.redo) {
       D.para(c.label, 9, { bold: true });
-      for (const r of c.reasons.slice(0, 60)) D.para(`• ${r.text}`, 8, { indent: 3, gap: 0.6 });
+      for (const r of c.reasons.slice(0, 60)) D.para(`• ${toOut(r.text)}`, 8, { indent: 3, gap: 0.6 });
       if (c.reasons.length > 60) D.para(tOut('… {n} gerekçe daha', { n: c.reasons.length - 60 }), 8, { indent: 3 });
     }
   }

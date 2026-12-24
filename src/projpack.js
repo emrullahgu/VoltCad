@@ -11,9 +11,10 @@
 // PDF/A uygunluğu iddia edilmez (bkz. src/pdfmerge.js).
 
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
-import { PdfDoc, textW } from './pdfdoc.js';
+import { PdfDoc, textW, wrap } from './pdfdoc.js';
 import { mergePdfs, parsePdf } from './pdfmerge.js';
 import { tOut, N_ } from './i18n.js';
+import { csvRow } from './csvout.js';
 
 export const PACK_SCHEMA = 'voltcad.projepaket/1';
 
@@ -86,11 +87,10 @@ export function indexRows(placed, { starts = null } = {}) {
 
 /** Dizin CSV'si (; ayraçlı, BOM'lu) */
 export function indexCsv(rows, meta = {}) {
-  const esc = (c) => (/[;"\n]/.test(String(c ?? '')) ? `"${String(c).replace(/"/g, '""')}"` : String(c ?? ''));
   const head = [tOut('No'), tOut('Bölüm'), tOut('Dosya'), tOut('Başlık'), tOut('Tür'), tOut('Sayfa'), tOut('Birleşik PDF sayfaları'), tOut('Boyut (bayt)'), 'SHA-256'];
   const lines = [[tOut('Proje'), meta.project || ''], [tOut('Tarih'), meta.date || ''], [], head,
     ...rows.map((r) => [r.no, r.sectionLabel, r.path, r.title, r.kind, r.pages ?? '', r.from ? `${r.from}–${r.to}` : '', r.size, r.sha256 || ''])];
-  return '\ufeff' + lines.map((l) => l.map(esc).join(';')).join('\r\n') + '\r\n';
+  return '\ufeff' + lines.map((l) => csvRow(l)).join('\r\n') + '\r\n';
 }
 
 /** manifest.json nesnesi */
@@ -144,10 +144,12 @@ export async function buildIndexPdf(meta, rows, revisions = [], o = {}) {
   const cols = [{ t: tOut('No'), w: 9 }, { t: tOut('Bölüm'), w: 30 }, { t: tOut('Başlık / dosya'), w: 95 }, { t: tOut('Tür'), w: 13 }, { t: tOut('Sayfa'), w: 30 }];
   const cw = W - ML - MR, k = cw / cols.reduce((s, c) => s + c.w, 0);
   const ws = cols.map((c) => c.w * k);
+  // sağdan sola belgede sütunlar sağdan başlar
+  const at = (x, y, s, pt, opt = {}) => (D.rtl ? D.text(2 * ML + cw - x, y, s, pt, { ...opt, align: 'right' }) : D.text(x, y, s, pt, opt));
   const drawHead = () => {
     D.rect(ML, D.y - ROW, cw, ROW, '0.86 0.9 0.96');
     let x = ML;
-    cols.forEach((c, i) => { D.text(x + 1.2, D.y - ROW + 1.9, c.t, 8, { bold: true }); x += ws[i]; });
+    cols.forEach((c, i) => { at(x + 1.2, D.y - ROW + 1.9, fit(c.t, 8, ws[i] - 1.6, true), 8, { bold: true }); x += ws[i]; });
     D.y -= ROW;
   };
   drawHead();
@@ -163,9 +165,12 @@ export async function buildIndexPdf(meta, rows, revisions = [], o = {}) {
     const cells = [String(r.no), r.sectionLabel, null, r.kind, pages];
     cells.forEach((c, i) => {
       if (i === 2) {
-        D.text(x + 1.2, top - 3.6, fit(r.title, 8.5, ws[i] - 2.4, true), 8.5, { bold: true, color: r.from ? '0.05 0.25 0.6' : null });
-        D.text(x + 1.2, top - 7.6, fit(r.path + '  ·  ' + fmtSize(r.size), 7, ws[i] - 2.4), 7, { color: '0.4 0.4 0.45' });
-      } else D.text(x + 1.2, top - 4.2, fit(c, 8, ws[i] - 2.4), 8);
+        at(x + 1.2, top - 3.6, fit(r.title, 8.5, ws[i] - 2.4, true), 8.5, { bold: true, color: r.from ? '0.05 0.25 0.6' : null });
+        at(x + 1.2, top - 7.6, fit(r.path + '  ·  ' + fmtSize(r.size), 7, ws[i] - 2.4), 7, { color: '0.4 0.4 0.45' });
+      } else {
+        const L = wrap(c, 8, ws[i] - 2.4);
+        (L.length > 2 ? [L[0], fit(L.slice(1).join(' '), 8, ws[i] - 2.4)] : L).forEach((s, j) => at(x + 1.2, top - (L.length > 1 ? 3.6 : 4.2) - j * 3.6, s, 8));
+      }
       x += ws[i];
     });
     D.line(ML, top - h2, ML + cw, top - h2, 0.12);

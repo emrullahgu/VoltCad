@@ -10,7 +10,8 @@
 // Okuma: src/catalog-import.js readXlsx (paylaşılan dizgiler + sayfa XML'i; biçim/formül yorumlanmaz) — burada tüm sayfalar.
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { readXlsx, unzipXlsx } from './catalog-import.js';
-import { tOut } from './i18n.js';
+import { tOut, isRtl, getOutLang } from './i18n.js';
+import { csvCell, csvSep, csvUnguard } from './csvout.js';
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -78,7 +79,7 @@ export function writeXlsx(sheets, meta = {}) {
   const sst = [], sstIndex = new Map();
   let sstCount = 0;
   const si = (s) => { sstCount++; let i = sstIndex.get(s); if (i == null) { i = sst.length; sst.push(s); sstIndex.set(s, i); } return i; };
-  const files = {};
+  const files = {}, rtl = isRtl(getOutLang()) ? ' rightToLeft="1"' : '';
   let formulas = 0;
   list.forEach((sh, k) => {
     const rows = (sh.rows || []).slice(0, LIMITS.rows);
@@ -103,8 +104,8 @@ export function writeXlsx(sheets, meta = {}) {
     });
     const dim = maxC && rows.length ? `A1:${cellRef(rows.length - 1, maxC - 1)}` : 'A1';
     const freeze = sh.freeze !== false && header > 0 && rows.length > header
-      ? `<sheetViews><sheetView workbookViewId="0"${k === 0 ? ' tabSelected="1"' : ''}><pane ySplit="${header}" topLeftCell="A${header + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
-      : `<sheetViews><sheetView workbookViewId="0"${k === 0 ? ' tabSelected="1"' : ''}/></sheetViews>`;
+      ? `<sheetViews><sheetView${rtl} workbookViewId="0"${k === 0 ? ' tabSelected="1"' : ''}><pane ySplit="${header}" topLeftCell="A${header + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
+      : `<sheetViews><sheetView${rtl} workbookViewId="0"${k === 0 ? ' tabSelected="1"' : ''}/></sheetViews>`;
     const widths = Array.isArray(sh.widths) ? sh.widths : autoWidths(rows);
     const cols = widths.length ? `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${Math.max(2, Math.min(120, +w || 10)).toFixed(2)}" customWidth="1"/>`).join('')}</cols>` : '';
     const af = sh.autoFilter && header > 0 && maxC ? `<autoFilter ref="A${header}:${cellRef(Math.max(header - 1, rows.length - 1), maxC - 1)}"/>` : '';
@@ -162,18 +163,18 @@ export function readWorkbook(bytes, o = {}) {
 
 // ---------------------------------------------------------------- CSV (RFC 4180 benzeri; Excel Türkçe yerel ayarı için ';')
 
-const csvCell = (v, sep) => {
-  if (v == null) return '';
-  let s = isNum(v) ? String(v).replace('.', sep === ';' ? ',' : '.') : String(typeof v === 'object' && 'v' in v ? v.v ?? '' : v);
-  if (isNum(v)) return s;
-  if (s.includes('"') || s.includes(sep) || /[\r\n]/.test(s) || /^\s|\s$/.test(s)) s = `"${s.replace(/"/g, '""')}"`;
-  return s;
+const cellOut = (v, sep, dec, guard) => {
+  if (v != null && typeof v === 'object' && 'v' in v) v = v.v;
+  if (guard) return csvCell(v, sep, dec);
+  const s = isNum(v) ? String(v).replace('.', dec) : String(v ?? '');
+  return s.includes(sep) || /["\r\n]|^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 /**
- * Satırlar → CSV metni. sep ';' iken ondalık ayırıcı virgüldür (Excel Türkçe). bom: UTF-8 BOM (Excel Türkçe karakterleri tanısın).
+ * Satırlar → CSV metni. Ayırıcı ve ondalık çıktı dilinden (csvout.js); sep verilirse ';' ile virgül, ötekilerle nokta.
+ * guard: formül koruması — yalnız makine okuyacak dosyalarda (SCADA) kapatılır. bom: UTF-8 BOM (Excel Türkçe karakterleri tanısın).
  */
-export function toCsv(rows, { sep = ';', bom = true, eol = '\r\n' } = {}) {
-  return (bom ? '﻿' : '') + (rows || []).map((r) => (r || []).map((v) => csvCell(v, sep)).join(sep)).join(eol);
+export function toCsv(rows, { sep = csvSep(), dec = sep === ';' ? ',' : '.', bom = true, eol = '\r\n', guard = true } = {}) {
+  return (bom ? '﻿' : '') + (rows || []).map((r) => (r || []).map((v) => cellOut(v, sep, dec, guard)).join(sep)).join(eol);
 }
 
 /** CSV metni → satırlar (tırnaklı alanlar, kaçışlı tırnak, CRLF). sep verilmezse ilk satırdan ; , ya da sekme seçilir */
@@ -193,10 +194,10 @@ export function parseCsv(text, sep = null) {
       continue;
     }
     if (ch === '"' && cell === '') q = true;
-    else if (ch === sep) { row.push(cell); cell = ''; }
-    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && s[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (ch === sep) { row.push(csvUnguard(cell)); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && s[i + 1] === '\n') i++; row.push(csvUnguard(cell)); rows.push(row); row = []; cell = ''; }
     else cell += ch;
   }
-  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  if (cell !== '' || row.length) { row.push(csvUnguard(cell)); rows.push(row); }
   return rows.filter((r) => r.some((c) => c !== ''));
 }
