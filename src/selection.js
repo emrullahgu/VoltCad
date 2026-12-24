@@ -12,6 +12,7 @@ import { t, tn } from './i18n.js';
 import { pickPx } from './options/sysvars.js'; // Ü5.5: PICKBOX
 import { SYSVARS } from './sysvars.js';
 import { ACI, hexToRgb } from './colors.js';
+import { screenQuad } from './layout/region.js'; // r6-pafta
 import { polySelect, simplifyPath, ptsBox } from './selectgeom.js';
 import * as SO from './selectobj.js'; // Ü3.2: "Nesneleri seçin" oturumu
 
@@ -148,6 +149,8 @@ export function finishWindow(ed, b, shift = false) {
 }
 const isCrossing = (a, b, force) => (force === 'window' ? false : force === 'crossing' || b[0] < a[0]);
 export function applyWindow(ed, a, b, shift = false, force = null) {
+  const q = screenQuad(ed.r, a, b); // dönük pencerenin içi (MSPACE): ekrandaki dikdörtgen modelde çokgendir
+  if (q) { applyPoly(ed, q.pts, (force === 'box' || !force ? q.left : force === 'crossing') ? 'crossing' : 'window', shift); return; }
   const crossing = isCrossing(a, b, force);
   const box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
   ed._lastClick = null;

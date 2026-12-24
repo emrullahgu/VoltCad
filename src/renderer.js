@@ -10,6 +10,8 @@ import { hatchGradientStyle, drawHatchSegments } from './hatchdraw.js';
 import { annoViewOf } from './annoscale.js'; // anno/annoscale
 import { vpOff, vpValid } from './layout/vp.js'; // r6-pafta
 import { drawViewport, drawVpFrames, msPaperView, msZoomBox } from './layout/vpdraw.js';
+import { tilesOf, tileRect, regionOf, regionBox, centerView, activeRot, rotFwd, rotInv } from './layout/region.js';
+import { drawTiles, drawTileFrames, syncTiles } from './layout/tiles.js';
 import { gridSpacing } from './tracking.js'; // Ü1.8: GRIDUNIT
 import { shxEnabled, layoutShx, mappedTtf } from './shx/registry.js'; // u2-9-shx-font: tek çizgili SHX yazısı
 
@@ -94,8 +96,9 @@ export class Renderer {
     this.draw();
   }
 
-  toScreen(x, y) { const v = this.view; return [(x - v.cx) * v.s + this.W / 2, this.H / 2 - (y - v.cy) * v.s]; }
-  toWorld(sx, sy) { const v = this.view; return [(sx - this.W / 2) / v.s + v.cx, (this.H / 2 - sy) / v.s + v.cy]; }
+  // R: dönük pencerenin içindeyken (MSPACE) model ekranda döner (src/layout/region.js)
+  toScreen(x, y) { const v = this.view, R = activeRot(this), d = R ? rotFwd(R, x - v.cx, y - v.cy) : [x - v.cx, y - v.cy]; return [d[0] * v.s + this.W / 2, this.H / 2 - d[1] * v.s]; }
+  toWorld(sx, sy) { const v = this.view, R = activeRot(this), u = (sx - this.W / 2) / v.s, w = (this.H / 2 - sy) / v.s; if (!R) return [u + v.cx, w + v.cy]; const d = rotInv(R, u, w); return [d[0] + v.cx, d[1] + v.cy]; }
 
   /** Pafta görünümü: kâğıt, kâğıt alanı nesneleri ve kırpılmış ölçekli model pencereleri */
   drawLayout(ctx, W, H, v, opts = {}) {
@@ -117,15 +120,15 @@ export class Renderer {
   zoomExtents() {
     if (this.layout && !this.layout.active) { const [a, b, c, d] = this.layout.limits; this.zoomBox([a, b, c, d], 0.04); return; }
     const ext = this.doc.extents();
-    if (!ext) { this.view = { cx: 0, cy: 0, s: 1 }; this.request(); return; }
+    if (!ext) { this.view = tilesOf(this) ? centerView(this, [0, 0], 1) : { cx: 0, cy: 0, s: 1 }; this.request(); return; }
     this.zoomBox(ext);
   }
 
   zoomBox([x0, y0, x1, y1], pad = 0.05) {
     const w = Math.max(x1 - x0, 1e-6), h = Math.max(y1 - y0, 1e-6);
     if (this.layout?.active) { this.view = msZoomBox(this, x0, y0, w, h, pad); this.request(); return; } // r6-pafta: MSPACE — pencereye sığdır
-    const s = Math.min(this.W / (w * (1 + 2 * pad)), this.H / (h * (1 + 2 * pad)));
-    this.view = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, s: isFinite(s) && s > 0 ? s : 1 };
+    const g = regionOf(this), s = Math.min(g[2] / (w * (1 + 2 * pad)), g[3] / (h * (1 + 2 * pad))); // g: tuval ya da etkin bölme (VPORTS)
+    this.view = centerView(this, [(x0 + x1) / 2, (y0 + y1) / 2], isFinite(s) && s > 0 ? s : 1, g);
     this.request();
   }
 
@@ -144,12 +147,13 @@ export class Renderer {
     const [wx, wy] = this.toWorld(sx, sy);
     const v = this.view;
     v.s = Math.min(1e9, Math.max(1e-9, v.s * factor));
-    v.cx = wx - (sx - this.W / 2) / v.s;
-    v.cy = wy - (this.H / 2 - sy) / v.s;
+    const [dx, dy] = rotInv(activeRot(this), (sx - this.W / 2) / v.s, (this.H / 2 - sy) / v.s);
+    v.cx = wx - dx;
+    v.cy = wy - dy;
     this.request();
   }
 
-  panBy(dx, dy) { this.interact(); this.view.cx -= dx / this.view.s; this.view.cy += dy / this.view.s; this.request(); }
+  panBy(dx, dy) { this.interact(); const [x, y] = rotInv(activeRot(this), dx / this.view.s, -dy / this.view.s); this.view.cx -= x; this.view.cy -= y; this.request(); }
 
   /** Tam yeniden çizim iste (görünüm, çizim, seçim veya katman değişti) */
   request() {
@@ -215,10 +219,8 @@ export class Renderer {
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a.toFixed(2)})`;
   }
 
-  viewRect() {
-    const [x0, y1] = this.toWorld(0, 0), [x1, y0] = this.toWorld(this.W, this.H);
-    return [x0, y0, x1, y1];
-  }
+  /** Görünen dünya kutusu (bölünmüş model alanında etkin bölmeninki) */
+  viewRect() { return regionBox(this); }
 
   /** Belirli bir bağlama (ekran veya dışa aktarım) çizer */
   drawTo(ctx, W, H, view, opts = {}) {
@@ -484,6 +486,8 @@ export class Renderer {
 
   draw() {
     const ctx = this.ctx;
+    syncTiles(this);
+    const tiles = tilesOf(this), act = tiles ? tileRect(tiles.list[tiles.act].box, this.W, this.H) : null; // VPORTS: src/layout/tiles.js
     const W = this.W, H = this.H, dpr = this.dpr;
     const now = performance.now();
     const v = this.view, cv = this.cacheView;
@@ -494,10 +498,13 @@ export class Renderer {
       // önbellek görüntüsünü yeni görünüme dönüştür (anlık kaydırma/yakınlaştırma)
       const k = v.s / cv.s;
       const ox = (W / 2) * (1 - k) + (cv.cx - v.cx) * v.s, oy = (H / 2) * (1 - k) - (cv.cy - v.cy) * v.s;
+      ctx.save();
+      if (act) { ctx.drawImage(this.cache, 0, 0); ctx.beginPath(); ctx.rect(...act.map((q) => q * dpr)); ctx.clip(); } // öteki bölmeler yerinde kalır
       ctx.fillStyle = this.backColor();
       ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
       ctx.setTransform(k, 0, 0, k, ox * dpr, oy * dpr);
       ctx.drawImage(this.cache, 0, 0);
+      ctx.restore();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     } else {
       if (this._full || !sameView || this.cache.width !== this.canvas.width || this.cache.height !== this.canvas.height) {
@@ -506,6 +513,7 @@ export class Renderer {
         const cctx = this.cache.getContext('2d');
         cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         if (this.layout) this.drawLayout(cctx, W, H, this.paperView());
+        else if (tiles) drawTiles(this, cctx, W, H);
         else this.drawTo(cctx, W, H, v);
         this.cacheView = { cx: v.cx, cy: v.cy, s: v.s, W, H, dpr };
         this._full = false;
@@ -514,6 +522,7 @@ export class Renderer {
       ctx.drawImage(this.cache, 0, 0);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (tiles) { drawTileFrames(this, ctx, W, H); ctx.save(); ctx.beginPath(); ctx.rect(...act); ctx.clip(); } // imleç ve önizleme yalnız etkin bölmede
     if (this.hover != null && !this.selection.has(this.hover)) {
       const it = ((!this.layout?.active && this.layout?.paperDoc) || this.doc).items.get(this.hover);
       if (it) {
@@ -522,11 +531,12 @@ export class Renderer {
         for (const p of it.prims) {
           const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
           for (const r of rings) { const [a, b] = this.toScreen(r[0], r[1]); path.moveTo(a, b); for (let i = 2; i < r.length; i += 2) { const [x, y] = this.toScreen(r[i], r[i + 1]); path.lineTo(x, y); } }
-          if (p.t === 'text') { const b = it.bbox; const [a, c] = this.toScreen(b[0], b[3]); const [d, e] = this.toScreen(b[2], b[1]); path.rect(a, c, d - a, e - c); }
+          if (p.t === 'text') { const b = it.bbox; [[b[0], b[3]], [b[2], b[3]], [b[2], b[1]], [b[0], b[1]]].forEach(([x, y], i) => path[i ? 'lineTo' : 'moveTo'](...this.toScreen(x, y))); path.closePath(); }
         }
         ctx.stroke(path); ctx.restore();
       }
     }
     if (this.overlay) { ctx.save(); this.overlay(ctx, this); ctx.restore(); }
+    if (tiles) ctx.restore();
   }
 }

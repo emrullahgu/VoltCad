@@ -17,6 +17,7 @@ import { msModelView, msPaperView } from '../layout/vpdraw.js';
 import { enterMspace, leaveMspace, clickOutside, vpMax, vpMin } from '../layout/mspace.js';
 import { syncTransDims, rebindTransDims } from '../layout/transdim.js';
 import { scalePicker } from './scalelist.js';
+import { modelVports } from './tiles.js';
 import { isReviewActive } from './review.js';
 import { t, tn } from '../i18n.js';
 
@@ -24,6 +25,8 @@ import { t, tn } from '../i18n.js';
 export const VP_LAYER = 'PENCERE';
 const H = () => getHost(), md = () => H().modelDoc, unit = () => H().unitMm();
 const say = (m, bad = false) => H().app.message?.(m, bad);
+/** Akış araç ed.tool olduktan sonra başlar (autoRun): hiç istem göstermeden biten komut (pencere yok, kilitli…) açık kalmaz */
+const paperTool = (name, start) => registerTool(name, (ed) => { const z = promptTool(ed, { start() {}, autoRun: () => start(ed, z) }); return z; });
 const curL = () => { const h = H(); return h.renderer?.layout?.L || (h.app?.inLayout ? h.modelDoc.layouts?.[h.app.layoutIndex] : null) || null; };
 const pdoc = () => H().renderer?.layout?.paperDoc || null;
 const std = () => scaleListOf(md()).map(scaleN);
@@ -119,7 +122,7 @@ function askMany(ed, z, title, n) {
 }
 
 // ---------------------------------------------------------------- MVIEW
-registerTool('mview', (ed) => promptTool(ed, { start(z) {
+paperTool('mview', (ed, z) => {
   const title = t('GÖRÜNÜM PENCERESİ'), pd = ed.doc;
   const state = (label, fn) => pickVps(ed, z, title, (vps) => { const n = editVps(pd, label, vps, fn); say(n ? tn('{n} pencere değişti', n) : t('Değişiklik yok')); ed.finishTool(); });
   prompt(ed, z, t('Pencerenin ilk köşesini belirtin'), { title, keywords: Object.values(KEYS), default: 'fit',
@@ -139,17 +142,18 @@ registerTool('mview', (ed) => promptTool(ed, { start(z) {
       else askMany(ed, z, title, +id.slice(1));
       return true;
     } });
-} }));
+});
 registerCommand(['PENCEREEKLE'], 'mview'); // MV, MVIEW, PENCERE: çekirdek (src/editor.js)
 
-registerTool('vports', (ed) => promptTool(ed, { start(z) {
-  if (!ed.app.inLayout) { say(t('Model alanı tek görünümlüdür; pencereleri pafta sekmesinde oluşturun (MVIEW)'), true); prompt(ed, z, '', {}); queueMicrotask(() => ed.tool === z && ed.finishTool()); return; }
+paperTool('vports', (ed, z) => {
+  if (ed.r.layout?.active) { say(t('Pencere düzeni kâğıt alanında oluşturulur (PSPACE)'), true); ed.finishTool(); return; }
+  if (!ed.app.inLayout) { modelVports(ed, z); return; }
   prompt(ed, z, t('Pencere sayısı (1–4)'), { title: 'VPORTS', inputKind: 'int', default: 1, onValue: (n) => { if (n >= 1 && n <= 4) askMany(ed, z, 'VPORTS', n); else say(t('1–4 arasında bir sayı girin'), true); return true; } });
-} }));
+});
 registerCommand(['VPORTS', '-VPORTS', 'PENCERELER'], 'vports');
 
 // ---------------------------------------------------------------- VPCLIP
-registerTool('vpclip', (ed) => promptTool(ed, { start(z) {
+paperTool('vpclip', (ed, z) => {
   const title = 'VPCLIP', pd = ed.doc;
   pickOne(ed, z, title, (vp) => {
     const own = clipItem(pd, vp);
@@ -171,14 +175,15 @@ registerTool('vpclip', (ed) => promptTool(ed, { start(z) {
         change(t('Pencereyi kırp'), ensureUid(e));
       } });
   });
-} }));
+});
 registerCommand(['VPCLIP', 'PENCEREKIRP'], 'vpclip');
 
 // ---------------------------------------------------------------- döndürme
 function askTwist(ed, z, title, vp) {
+  if (vpLocked(vp)) { say(t('Pencere kilitli — görünüm döndürülemez'), true); ed.finishTool(); return; }
   prompt(ed, z, t('Görünümün dönüş açısı (derece)'), { title, inputKind: 'real', default: +norm360(vp.twistAngle || 0).toFixed(6), onValue: (d) => { editVps(ed.doc, t('Pencere görünümünü döndür'), [vp], (v) => setVpTwist(v, d)); ed.finishTool(); return true; } });
 }
-registerTool('vprotate', (ed) => promptTool(ed, { start(z) { pickOne(ed, z, t('PENCERE DÖNDÜR'), (vp) => askTwist(ed, z, t('PENCERE DÖNDÜR'), vp)); } }));
+paperTool('vprotate', (ed, z) => { pickOne(ed, z, t('PENCERE DÖNDÜR'), (vp) => askTwist(ed, z, t('PENCERE DÖNDÜR'), vp)); });
 registerCommand(['VPROTATE', 'PENCEREDONDUR', 'PENCEREDÖNDÜR'], 'vprotate');
 
 // ---------------------------------------------------------------- MSPACE / PSPACE / MODEL / VPMAX
@@ -200,7 +205,7 @@ registerAction('vpmax', () => {
   else if (vp) vpMax(h, vp);
   else h.editor.run('vpmaxpick');
 });
-registerTool('vpmaxpick', (ed) => promptTool(ed, { start(z) { pickOne(ed, z, 'VPMAX', (vp) => { ed.finishTool(); vpMax(H(), vp); }); } }));
+paperTool('vpmaxpick', (ed, z) => { pickOne(ed, z, 'VPMAX', (vp) => { ed.finishTool(); vpMax(H(), vp); }); });
 registerAction('vpmin', () => vpMin(H()));
 registerCommand(['MSPACE', 'MS'], 'mspace');
 registerCommand(['PSPACE', 'PS'], 'pspace');
@@ -224,7 +229,7 @@ export function applyScale(vp, N) {
 }
 
 // ---------------------------------------------------------------- MVSETUP
-registerTool('mvsetup', (ed) => promptTool(ed, { start(z) {
+paperTool('mvsetup', (ed, z) => {
   const title = 'MVSETUP', pd = ed.doc;
   /** b noktası (pencerede) kâğıtta istenen yere gelecek biçimde görünüm kaydırılır */
   const shift = (vp, dx, dy) => { const k = vpMap(vp).k; editVps(pd, t('Pencereleri hizala'), [vp], (v) => { v.displayCenter = { ...v.displayCenter, x: (v.displayCenter?.x || 0) - dx / k, y: (v.displayCenter?.y || 0) - dy / k }; }); };
@@ -241,12 +246,12 @@ registerTool('mvsetup', (ed) => promptTool(ed, { start(z) {
     } });
     return true;
   } });
-  const scale = () => pickVps(ed, z, title, (vps) => prompt(ed, z, t('Ölçek (ör. 1:50)'), { title, inputKind: 'string', default: scaleName(vps[0]), onEnter: () => { main(); return true; }, onValue: (s) => {
+  const scale = () => pickVps(ed, z, title, (all) => { const vps = all.filter((v) => !vpLocked(v)); if (vps.length < all.length) say(t('Pencere kilitli — ölçek değişmez'), true); if (!vps.length) { ed.finishTool(); return; } prompt(ed, z, t('Ölçek (ör. 1:50)'), { title, inputKind: 'string', default: scaleName(vps[0]), onEnter: () => { main(); return true; }, onValue: (s) => {
     const p = parseScale(s), N = p ? scaleN(p) : NaN;
     if (!(N > 0)) { say(t('Geçerli bir ölçek yazın (ör. 1:75 ya da 2:1)'), true); return true; }
     const n = editVps(pd, t('Pencere ölçeği'), vps, (v) => setVpScaleN(v, N, unit()));
     say(n ? tn('{n} pencere değişti', n) : t('Değişiklik yok')); main(); return true;
-  } }));
+  } }); });
   const main = () => prompt(ed, z, t('Seçenek girin'), { title, or: false, inputKind: 'keyword', keywords: Object.values(SETUP), onEnter: () => { ed.finishTool(); return true; }, onKeyword: (id) => {
     if (id === 'align') align();
     else if (id === 'scale') scale();
@@ -255,7 +260,7 @@ registerTool('mvsetup', (ed) => promptTool(ed, { start(z) {
     return true;
   } });
   main();
-} }));
+});
 registerCommand(['MVSETUP', 'PENCEREDUZENLE'], 'mvsetup');
 
 // ---------------------------------------------------------------- CHSPACE
@@ -267,9 +272,9 @@ export function changeSpace(from, to, ids, m, label = t('Alan değiştir')) {
   commitAcross(from, new Map([[from, src.map(({ id, e }) => ({ id, before: structuredClone(e), after: null }))], [to, out.map((e) => ({ id: newItemId(), before: null, after: e, keepUid: true }))]]), label);
   return src.length;
 }
-registerTool('chspace', (ed) => promptTool(ed, { start(z) {
+paperTool('chspace', (ed, z) => {
   const title = 'CHSPACE', h = H(), pd = pdoc(), ms = h.app.mspace;
-  if (!pd) { say(t('CHSPACE pafta sekmesinde çalışır'), true); prompt(ed, z, '', {}); queueMicrotask(() => ed.tool === z && ed.finishTool()); return; }
+  if (!pd) { say(t('CHSPACE pafta sekmesinde çalışır'), true); ed.finishTool(); return; }
   const clips = new Set((curL()?.viewports || []).map((v) => v.clipUid).filter(Boolean));
   const go = (ids, vp) => {
     const mat = vpMap(vp).matrix(), inv = (([a, b, c, d, e, f]) => { const D = a * d - b * c; return [d / D, -b / D, -c / D, a / D, (c * f - d * e) / D, (b * e - a * f) / D]; })(mat);
@@ -286,7 +291,7 @@ registerTool('chspace', (ed) => promptTool(ed, { start(z) {
     pickOne(ed, z, title, (vp) => go(ok, vp), t('Nesnelerin taşınacağı pencereye tıklayın'));
   };
   if (ed.sel.size) chosen([...ed.sel]); else askObjects(ed, z, { title, onDone: chosen });
-} }));
+});
 registerCommand(['CHSPACE', 'ALANDEGISTIR'], 'chspace');
 
 // ---------------------------------------------------------------- tutamaç ve özellikler

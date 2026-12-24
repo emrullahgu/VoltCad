@@ -2,6 +2,7 @@
 // görünüm bağıntısı. src/renderer.js çağırır. Belge: docs/features/pafta.md
 import { annoViewOf, viewportN, unitMmOf } from '../annoscale.js';
 import { withVpLayers } from '../vplayers.js';
+import { activeRot, rotFwd, rotInv, rotOf } from './region.js';
 import { vpTwist, vpBox, vpLocked, vpModelCenter, setVpModelCenter, clipRing } from './vp.js';
 
 /** Model penceresinin içeriği (kırpılmış, ölçekli, gerekirse dönük) */
@@ -56,32 +57,38 @@ export function drawVpFrames(r, ctx, W, H, v, dark) {
 // ---------------------------------------------------------------- MSPACE görünüm bağıntısı
 // Etkin pencerede r.view MODEL görünümüdür: toWorld/toScreen, yakalama, tutamaç ve bütün araçlar değişmeden modelde çalışır.
 // Kâğıt görünümü (active.P) sabittir; kaydırma ve yakınlaştırma pencerenin görünümünü değiştirir. Kilitli pencerede tersine
-// pencere sabit kalır, kâğıt birlikte kayar/yakınlaşır (AutoCAD davranışı). Yalnız dönük olmayan pencerede.
+// pencere sabit kalır, kâğıt birlikte kayar/yakınlaşır (AutoCAD davranışı). Dönük pencerede ekran dönüşü active.rot'tur (region.js).
 
 /** Pencereye giriş: kâğıt görünümünden model görünümü */
 export function msModelView(P, vp) {
   const vs = vp.height / vp.viewHeight, [mx, my] = vpModelCenter(vp), c = vp.viewportCenter, s = P.s * vs;
-  return { cx: mx - ((c.x - P.cx) * P.s) / s, cy: my - ((c.y - P.cy) * P.s) / s, s };
+  const [dx, dy] = rotInv(rotOf(vp), ((c.x - P.cx) * P.s) / s, ((c.y - P.cy) * P.s) / s);
+  return { cx: mx - dx, cy: my - dy, s };
 }
 /** r.view ile pencere arasındaki bağıntıyı günceller, kâğıt görünümünü döndürür */
 export function msPaperView(r) {
   const { vp, P } = r.layout.active, v = r.view, c = vp.viewportCenter;
   if (!(v.s > 0)) return P;
+  const R = (r.layout.active.rot = rotOf(vp));
   if (vpLocked(vp)) {
     const [mx, my] = vpModelCenter(vp), s = (v.s * vp.viewHeight) / vp.height;
-    P.s = s; P.cx = c.x - ((mx - v.cx) * v.s) / s; P.cy = c.y - ((my - v.cy) * v.s) / s;
+    const [u, w] = rotFwd(R, mx - v.cx, my - v.cy);
+    P.s = s; P.cx = c.x - (u * v.s) / s; P.cy = c.y - (w * v.s) / s;
     return P;
   }
   const n = msModelView(P, vp), eps = 1e-9;
   if (Math.abs(n.s / v.s - 1) < eps && Math.abs(n.cx - v.cx) * v.s < 1e-6 && Math.abs(n.cy - v.cy) * v.s < 1e-6) return P; // değişmedi: yuvarlama birikmesin
   r.layout.active.onTouch?.();
   vp.viewHeight = (vp.height * P.s) / v.s;
-  setVpModelCenter(vp, v.cx + ((c.x - P.cx) * P.s) / v.s, v.cy + ((c.y - P.cy) * P.s) / v.s);
+  const [dx, dy] = rotInv(R, ((c.x - P.cx) * P.s) / v.s, ((c.y - P.cy) * P.s) / v.s);
+  setVpModelCenter(vp, v.cx + dx, v.cy + dy);
   return P;
 }
 /** ZOOM pencere/kapsam: kutu etkin pencereye sığdırılır */
 export function msZoomBox(r, x0, y0, w, h, pad) {
   const { vp } = r.layout.active, P = msPaperView(r), c = vp.viewportCenter;
-  const s = Math.min((vp.width * P.s) / (w * (1 + 2 * pad)), (vp.height * P.s) / (h * (1 + 2 * pad)));
-  return { cx: x0 + w / 2 - ((c.x - P.cx) * P.s) / s, cy: y0 + h / 2 - ((c.y - P.cy) * P.s) / s, s };
+  const R = activeRot(r), ca = R ? Math.abs(R.c) : 1, sa = R ? Math.abs(R.n) : 0, bw = ca * w + sa * h, bh = sa * w + ca * h; // dönük kutunun ekrandaki boyu
+  const s = Math.min((vp.width * P.s) / (bw * (1 + 2 * pad)), (vp.height * P.s) / (bh * (1 + 2 * pad)));
+  const [dx, dy] = rotInv(R, ((c.x - P.cx) * P.s) / s, ((c.y - P.cy) * P.s) / s);
+  return { cx: x0 + w / 2 - dx, cy: y0 + h / 2 - dy, s };
 }

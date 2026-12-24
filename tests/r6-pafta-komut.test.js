@@ -94,7 +94,7 @@ test('VPCLIP nesne: pencere sınıra uyar, modelin kâğıttaki yeri değişmez'
   pd.undo(); near(vp.width, 200); assert.ok(!vp.clipUid);
 });
 
-test('MSPACE: araçlar modelde çalışır, görünüm değişikliği tek geri alma adımıdır; dönük ve kapalı pencereye girilmez', () => {
+test('MSPACE: araçlar modelde çalışır, görünüm değişikliği tek geri alma adımıdır; kapalı pencereye girilmez', () => {
   const { app, ed, r, L, doc, pd, msgs } = world();
   app.setLayout(0); ed.run('mview'); pt(ed, 20, 20); pt(ed, 220, 170);
   const vp = L.viewports[0], P0 = { ...r.view }, dc = { ...vp.displayCenter }, vh = vp.viewHeight, n = pd.undoStack.length;
@@ -109,8 +109,7 @@ test('MSPACE: araçlar modelde çalışır, görünüm değişikliği tek geri a
   assert.deepEqual({ ...r.view }, P0); assert.equal(pd.undoStack.length, n + 1);
   pd.undo(); near(vp.viewHeight, vh, 1e-6); near(vp.displayCenter.x, dc.x, 1e-6);
   ed.run('mspace'); assert.ok(applyScale(vp, 50)); near(vpScaleN(vp, 1), 50); captureState({ app, editor: ed, renderer: r }, {}); assert.ok(app.inLayout && !r.layout.active, 'sekme değişirken kâğıt alanına dönülür');
-  setVpTwist(vp, 30); assert.equal(app.enterMspace(vp), false); assert.match(msgs.at(-1), /VPMAX/);
-  setVpTwist(vp, 0); vp.off = true; assert.equal(app.enterMspace(vp), false);
+  vp.off = true; assert.equal(app.enterMspace(vp), false); assert.match(msgs.at(-1), /kapalı/);
 });
 
 test('MSPACE kilitli: yakınlaştırma pencereyi değiştirmez, kâğıdı büyütür; ZOOM 1/50XP ölçek verir', () => {

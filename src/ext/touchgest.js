@@ -10,6 +10,7 @@ import {
   registerCommand, registerAction, registerSysvar, getSysvar, setSysvar, registerInit, registerPointerFilter, getHost,
 } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
+import { regionOf } from '../layout/region.js'; // r6-pafta
 import { createGestureRecognizer, toGestureEvent, gestureAction, pointerKind } from '../touch/gestures.js';
 import { createLoupeSession, loupePlacement, loupeSource, LOUPE_DEFAULTS } from '../touch/loupe.js';
 
@@ -61,7 +62,7 @@ function toggleLoupe() {
   toast(v ? t('Büyüteç: araçta her dokunuşta') : t('Büyüteç: araçta uzun basınca'));
 }
 registerAction('loupe', toggleLoupe);
-const zoomCenter = (f) => { const r = getHost()?.renderer; if (r) r.zoomAt(r.W / 2, r.H / 2, f); };
+const zoomCenter = (f) => { const r = getHost()?.renderer; if (r) { const g = regionOf(r); r.zoomAt(g[0] + g[2] / 2, g[1] + g[3] / 2, f); } };
 registerCommand(['YAKINLAS', 'ZOOMIN'], 'zoomin');
 registerAction('zoomin', () => zoomCenter(2));
 registerCommand(['UZAKLAS', 'ZOOMOUT'], 'zoomout');

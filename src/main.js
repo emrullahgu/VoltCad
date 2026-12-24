@@ -40,6 +40,7 @@ import { scalePicker } from './ext/scalelist.js';
 import { formatN } from './scalelist.js';
 import { findLayout, layoutNameError, nextLayoutName } from './layout/names.js'; // r6-pafta
 import { addLayout } from './layout/list.js';
+import { rememberView, recallView, packView, applyView, openedView } from './layout/spaceview.js';
 import { isMod, undoRedoOf, isMacCtrlClick, isMac } from './platform.js';
 import { previousIds, savePrevious, isSelecting } from './selectobj.js'; // Ü3.2
 import { spaceSubmits, F_KEYS, exclusiveOrthoPolar } from './cmdkeys.js'; // Ü1.1
@@ -543,7 +544,7 @@ async function openBuffer(name, buffer, path = null) {
     pushRecent(path);
     editor.currentLayer = doc.layers.has('0') ? '0' : [...doc.layers.keys()][0];
     $('#empty').classList.add('hidden');
-    renderer.zoomExtents();
+    openedView(renderer); // r6-pafta: VPORTS bölmeleri ya da tümü
     renderLayers(); renderProps(); updateStatus(); updateTitle();
     toast(t('{name} açıldı — {n} nesne, {layers} katman ({sec} sn)', { name, n: doc.items.size.toLocaleString(numLocale()), layers: doc.layers.size, sec: ((performance.now() - t0) / 1000).toLocaleString(numLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }));
     const cyc = (res.db.warnings || []).filter((w) => w?.code === 'blockCycle'); // src/parsecore.js blockCycles
@@ -835,7 +836,7 @@ function askHatch({ scale }) {
 }
 
 // ---------- VoltCAD projesi (.vcad) ----------
-function vcadData() { return doc.toNative({ panel: panelData, panels: panelProject, ucs: editor.ucs || null, view: renderer.view, app: 'VoltCAD', saved: new Date().toISOString() }); }
+function vcadData() { return doc.toNative({ panel: panelData, panels: panelProject, ucs: editor.ucs || null, view: packView(doc, null, renderer), app: 'VoltCAD', saved: new Date().toISOString() }); }
 function vcadJson() { return JSON.stringify(vcadData()); }
 async function openVcad(name, buffer, path = null) {
   if (!(await openTarget(path))) return;
@@ -852,7 +853,7 @@ async function openVcad(name, buffer, path = null) {
     if (o.panels?.list?.length) setPanelProject(o.panels); else if (o.panel) setPanelProject({ list: [o.panel], cur: 0 });
     app.fileName = name; app.filePath = path; app.savePath = null; pushRecent(path);
     $('#empty').classList.add('hidden');
-    if (o.view) { renderer.view = o.view; renderer.request(); } else renderer.zoomExtents();
+    applyView(renderer, o.view); // r6-pafta: model görünümü ve VPORTS bölmeleri
     renderLayers(); renderProps(); updateStatus(); updateTitle();
     toast(t('{name} açıldı — {n} nesne', { name, n: doc.items.size }) + (fromVer < VCAD_VERSION ? t(' (.vcad v{fromVer} → v{VCAD_VERSION} yükseltildi; kaydedince yeni sürümde yazılır)', { fromVer, VCAD_VERSION }) : ''));
     if (pack.warnings.length) toast(pack.warnings.join(' · '), true);
@@ -984,6 +985,7 @@ function layoutLimits(L, pd) {
 }
 function setLayout(i) {
   app.leaveMspace?.(); // r6-pafta: etkin pencere görünümü kaydedilir
+  if (doc.layouts[i] || i < 0) rememberView(renderer); // r6-pafta: her alan görünümünü korur
   editor.cancel(true); // Ü1.1: etkin komut, alan değişmeden önce kendi alanında biter (PLINE Esc'i parçaları paftaya yazmasın)
   if (i < 0) { app.inLayout = false; app.layoutIndex = -1; renderer.layout = null; }
   else {
@@ -996,7 +998,7 @@ function setLayout(i) {
     editor.sel.clear();
   }
   renderLayoutTabs();
-  renderer.zoomExtents();
+  if (!recallView(renderer)) renderer.zoomExtents();
   app.prompt(app.inLayout ? t('Pafta: {name} — {n} pencere (MV: yeni pencere; pencerenin içine çift tık: modeli düzenle, kenarına çift tık: ölçek)', { name: doc.layouts[i].name, n: doc.layouts[i].viewports.length }) : t('Komut:'));
   renderProps(); updateStatus();
 }

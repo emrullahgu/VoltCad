@@ -1,5 +1,6 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
-import { inVp, stretchVp } from './layout/vp.js'; // r6-pafta
+import { inVp, stretchVp, vpTwist } from './layout/vp.js'; // r6-pafta
+import { regionOf } from './layout/region.js'; // r6-pafta
 import { vpSnapCands } from './layout/vpsnap.js'; // r6-pafta
 import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as scaleM } from './geometry.js';
 import { registry as EXT, pointerFiltered, holdTabs } from './ext-api.js';
@@ -281,7 +282,7 @@ export class Editor {
       if (d.pushView && (sx !== d.last[0] || sy !== d.last[1])) { d.pushView = false; this.pushView(); } // tıklama/çift tık yığını doldurmaz
       this.r.panBy(sx - d.last[0], sy - d.last[1]); d.last = [sx, sy]; return;
     }
-    if (d?.kind === 'zoomrt') { this.r.zoomAt(this.r.W / 2, this.r.H / 2, Math.exp((d.last[1] - sy) * 0.01)); d.last = [sx, sy]; return; }
+    if (d?.kind === 'zoomrt') { { const g = regionOf(this.r); this.r.zoomAt(g[0] + g[2] / 2, g[1] + g[3] / 2, Math.exp((d.last[1] - sy) * 0.01)); } d.last = [sx, sy]; return; }
     if (d?.kind === 'select' && d.touch && Math.hypot(sx - d.start[0], sy - d.start[1]) > 6) {
       // dokunmatik: tek parmakla sürükleme = kaydırma
       this.drag = { kind: 'pan', last: [sx, sy] };
@@ -523,10 +524,10 @@ export class Editor {
   /** UCS simgesi: orijin görünürse orijinde, değilse sol altta */
   drawUcsIcon(ctx, r) {
     if (this.app.inLayout) return;
-    const c = this.ucs, a = c?.a || 0;
-    let [sx, sy] = c ? r.toScreen(c.o[0], c.o[1]) : [30, r.H - 70];
-    const atOrigin = c && sx > 20 && sy > 20 && sx < r.W - 60 && sy < r.H - 20;
-    if (!atOrigin) { sx = 30; sy = r.H - 70; }
+    const c = this.ucs, a = (c?.a || 0) + (r.layout?.active ? vpTwist(r.layout.active.vp) : 0);
+    let [sx, sy] = c ? r.toScreen(c.o[0], c.o[1]) : [0, 0];
+    const [gx, gy, gw, gh] = regionOf(r), atOrigin = c && sx > gx + 20 && sy > gy + 20 && sx < gx + gw - 60 && sy < gy + gh - 20; // bölge: tuval, bölme (VPORTS) ya da pencere
+    if (!atOrigin) { sx = gx + 30; sy = gy + gh - 70; }
     const L = 34, dx = Math.cos(a), dy = -Math.sin(a);
     ctx.save(); ctx.lineWidth = 1.5; ctx.font = '11px system-ui, sans-serif';
     const arrow = (vx, vy, col, lbl) => {

@@ -5,6 +5,7 @@
 // Süren kayıt biterken beklenir, süren komut iptal edilir; komut bitmiyorsa kullanıcı geçişi reddedilir.
 import { captureState, applyState, saveModules, restoreModules, forgetModules } from './state.js';
 import { pathKey, neighbor, afterClose, moveTab, uniqueName, memoryPressure } from './model.js';
+import { packView, savedModelView } from '../layout/spaceview.js';
 import { recKey, newId } from './session.js';
 import { projectKeys, projectFor, storeProject, readProjects } from './projects.js';
 
@@ -252,7 +253,7 @@ export function createTabs(o) {
   function snapshot(tab) {
     if (tab === active) return H.vcadData();
     const s = tab.state, p = s.project;
-    return tab.doc.toNative({ panel: p?.list?.[p.cur || 0], panels: p, ucs: s.ucs || null, view: s.view, app: 'VoltCAD', saved: new Date(now()).toISOString() });
+    return tab.doc.toNative({ panel: p?.list?.[p.cur || 0], panels: p, ucs: s.ucs || null, view: packView(tab.doc, s.layout ? savedModelView(tab.doc) : s.view), app: 'VoltCAD', saved: new Date(now()).toISOString() });
   }
   async function writeRec(tab) {
     if (!idbOf) return;
