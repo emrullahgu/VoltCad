@@ -14,6 +14,7 @@
 | `U`, **Ctrl+Z** | Son işlemi geri alır |
 | `REDO`, **Ctrl+Y**, Ctrl+Shift+Z | Son geri alınanı yineler |
 | `UNDO`, `GERIAL` | Seçenekli geri alma (aşağıda) |
+| `OOPS`, `SILINENIGETIR` | Son SİL'in (ya da BLOCK / WBLOCK'un) sildiği nesneleri geri getirir; aradaki işlemler kalır. Tek geri alma adımıdır. Geometrik kısıtları geri getirmez (`src/oops.js`) |
 | `UNDOMEM`, `GERIALBELLEK` | Geri alma bellek bütçesini gösterir / ayarlar (Araçlar menüsünde de var) |
 
 ### UNDO seçenekleri

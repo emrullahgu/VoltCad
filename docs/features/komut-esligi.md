@@ -62,6 +62,8 @@ Durum: **tam** — istem sırası ve seçenekler karşılandı, otomatik testi v
 | JOIN | Select source object or multiple objects → Select objects to join (yay ve elips yayı kaynakta [cLose]) | tam |
 | EXPLODE | Select objects | tam |
 | PEDIT | Select polyline or [Multiple] → (turn it into one? `<Y>`) → [Close(Open)/Join/Width/Edit vertex/Fit/Spline/Decurve/Ltype gen/Reverse/Undo] · Multiple'da [Close/Open/Join/Width/Fit/Spline/Decurve/Ltype gen/Reverse/Undo], Join: fuzz distance or [Jointype] `<0>` · köşede [Next/Previous/Break/Insert/Move/Regen/Straighten/Tangent/Width/eXit] | kısmi |
+| SPLINEDIT | Select spline → [Close(Open)/Join/Fit data/Edit vertex/convert to Polyline/Reverse/Undo/eXit] · Fit data: [Add/Close(Open)/Delete/Move/Purge/Tangents/eXit] · Edit vertex: [Add/Delete/Elevate order/Move/Weight/eXit] | kısmi (Kink, toLerance yok) |
+| OOPS | — | tam |
 | LENGTHEN | Select an object to measure or [DElta/Percent/Total/DYnamic] `<Total>` → Select an object to change or [Undo] · DElta ve Total'de [Angle] | tam |
 | ALIGN | Select objects → first source/destination → second source/destination → third source point `<continue>` → Scale objects? `<No>` | kısmi |
 | ERASE | Select objects | tam |

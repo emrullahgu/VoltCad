@@ -1,0 +1,48 @@
+{
+  "AYNALA’da yazı (0: okunur kalır, 1: yazı da aynalanır)": "Text in MIRROR (0: stays readable, 1: text is mirrored too)",
+  "Bu işlem bu spline’da yapılamaz": "This operation cannot be done on this spline",
+  "Spline seçin": "Select spline",
+  "Spline ya da PEDIT Spline ile uydurulmuş polyline seçin": "Select a spline or a polyline fitted with PEDIT Spline",
+  "SPLINEDIT Kapat": "SPLINEDIT Close",
+  "SPLINEDIT Aç": "SPLINEDIT Open",
+  "SPLINEDIT Ters çevir": "SPLINEDIT Reverse",
+  "Kapalı spline birleştirilemez": "A closed spline cannot be joined",
+  "Spline ile uç uca gelen nesne yok": "No object meets the spline end to end",
+  "SPLINEDIT birleştir": "SPLINEDIT Join",
+  "{n} nesne spline’a eklendi": {
+    "one": "{n} object added to the spline",
+    "other": "{n} objects added to the spline"
+  },
+  "Noktayı seçin": "Select point",
+  "Yeni yeri belirtin": "Specify new location",
+  "SPLINEDIT Nokta taşı": "SPLINEDIT Move point",
+  "Silinecek noktayı seçin": "Select point to delete",
+  "SPLINEDIT Nokta sil": "SPLINEDIT Delete point",
+  "Bu nokta silinemez: eğri için yeterli nokta kalmaz": "This point cannot be deleted: too few points would remain for the curve",
+  "Uydurma verisi seçeneğini girin": "Enter a fit data option",
+  "SPLINEDIT Uydurma verisini temizle": "SPLINEDIT Purge fit data",
+  "Var olan uydurma noktasını seçin": "Select existing fit point",
+  "Eklenecek yeni uydurma noktasını belirtin": "Specify new fit point to add",
+  "SPLINEDIT Uydurma noktası ekle": "SPLINEDIT Add fit point",
+  "Başlangıç teğetinin yönünü belirtin <doğal uç>": "Specify start tangent direction <natural end>",
+  "Bitiş teğetinin yönünü belirtin <doğal uç>": "Specify end tangent direction <natural end>",
+  "SPLINEDIT Teğetler": "SPLINEDIT Tangents",
+  "Yeni ağırlığı girin (geçerli: {w})": "Enter new weight (current: {w})",
+  "SPLINEDIT Ağırlık": "SPLINEDIT Weight",
+  "Spline üzerinde bir nokta belirtin": "Specify a point on the spline",
+  "SPLINEDIT Denetim noktası ekle": "SPLINEDIT Add control point",
+  "Yeni mertebeyi girin (derece + 1)": "Enter new order (degree + 1)",
+  "Mertebe {a} ile 26 arasında olmalı": "Order must be between {a} and 26",
+  "SPLINEDIT Derece yükselt": "SPLINEDIT Elevate order",
+  "{n} silinen nesne geri getirildi": {
+    "one": "{n} erased object restored",
+    "other": "{n} erased objects restored"
+  },
+  "{n} blok örneği geri getirilemedi: blok tanımı çizimde yok": {
+    "one": "{n} block reference could not be restored: its definition is not in the drawing",
+    "other": "{n} block references could not be restored: their definitions are not in the drawing"
+  },
+  "Geri getirilecek silinmiş nesne yok": "No erased objects to restore",
+  "Spline düzenle": "Edit Spline",
+  "Son silineni geri getir": "Restore Last Erased"
+}

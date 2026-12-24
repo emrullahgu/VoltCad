@@ -352,7 +352,7 @@ function piecesDomain(e, edges) {
   const twice = { ...P, pieces: [...P.pieces, ...P.pieces] };
   const cut = (a, b, whole = false) => {
     if (whole) return [base];
-    if (b - a < 1e-12) return [];
+    if (b - a < (P.circle ? 1e-9 : 1e-12)) return []; // açıklığı ~0 olan yay tam daire sayılırdı
     if (P.circle) {
       const pc = P.pieces[0];
       const out = { ...base, type: 'ARC', startAngle: norm(pc.a0 + TAU * a), endAngle: norm(pc.a0 + TAU * b), extrusionDirection: { x: 0, y: 0, z: 1 } };
@@ -381,7 +381,7 @@ function curveDomain(e, edges) {
   const eps = Math.max(span * 1e-7, (span * 1e-14 * mag) / (len || 1));
   const cut = (a, b, whole = false) => {
     if (whole) { const o = clone(e); delete o.handle; return [o]; }
-    if (b - a < Math.max(span * 1e-9, eps * 1e-2)) return [];
+    if (b - a < Math.max(span * 1e-9, eps * 1e-2, e.type === 'ELLIPSE' ? 1e-8 : 0)) return [];
     if (!C.closed || C.periodic || b <= C.t1 + span * 1e-12) return [C.make(a, Math.min(b, C.periodic ? b : C.t1))];
     // kapalı (periyodik olmayan) spline: dikiş noktasını aşan aralık iki eğriye bölünür
     const out = [];
