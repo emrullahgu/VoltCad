@@ -346,7 +346,7 @@ export function createContext(input = {}) {
   };
   ctx.list = () => (Array.isArray(ctx.project?.list) ? ctx.project.list : []);
   /**
-   * computeProject sonucu. Hata olursa (ör. besleme döngüsü) ctx.panelError atanır ve döngüdeki panolar dışarıda
+   * computeProject sonucu. Hata olursa (ör. besleme döngüsü, aynı adlı panolar) ctx.panelError atanır ve bu panolar dışarıda
    * bırakılarak yeniden denenir (ctx.panelSkipped); o da olmazsa null.
    */
   ctx.panels = () => {
@@ -357,7 +357,7 @@ export function createContext(input = {}) {
     catch (err) {
       ctx.panelError = err; ctx._panels = null;
       try {
-        const skip = new Set(panelTopology(list).cycles.flat());
+        const topo = panelTopology(list), skip = new Set([...topo.cycles.flat(), ...topo.duplicates]);
         if (skip.size) {
           const rest = list.filter((p) => !skip.has(p?.name) && !skip.has(p?.parent));
           ctx._panels = computeProject(rest, src);

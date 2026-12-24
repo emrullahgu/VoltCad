@@ -41,6 +41,7 @@ import { kValue } from '../tcc/overlays.js';
 import { evaluatePair, pairText } from '../tcc/coord.js';
 import { annexE2009, annexE2024 } from '../harmonics.js';
 import { disconnectTime, isFinalCircuit, earthingResolver, PROT_CLAUSE } from './protection.js';
+import { withSection, stripParallel } from '../cabletext.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 import * as i18n from '../i18n.js';
 // Çevirmen seçimi: işlev içinde `const i18n = out ? I18N_OUT : I18N_UI` — çıkarıcı `i18n.t('…')` anahtarlarını toplar,
@@ -137,6 +138,7 @@ export function kValues({ mat = 'Cu', ins = 'PVC', S = 0, peSeparate = false } =
 /** Kablo adı (NYM/NYY/N2X… kalıbı; başka bir ad kullanıcınındır, korunur) */
 export function cableLabel(old, three, { S, n = 1, Spe = S, SN = S }) {
   const s = String(old || '').trim();
+  if (s && !/^(NYM|NYY|H05|H07|N2X|NA2X|NAY)/i.test(s)) { const w = withSection(stripParallel(s), { S, Spe }); return w ? `${w}${n > 1 ? t(' ({n} paralel)', { n }) : ''}` : s; }
   if (s && !/^(NYM|NYY|H05|H07|N2X|NA2X|NAY)/i.test(s)) return s;
   const base = s.split(' ')[0] || (three ? 'NYY' : 'NYM');
   const f = (v) => String(v).replace('.', ',');
@@ -239,7 +241,8 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const U0 = pos(pn.U1) ?? 230;
   const U = three ? (pos(pn.U) ?? 400) : U0;
   const ibExt = typeof opts.ib === 'function' ? pos(opts.ib(pn, row)) : null;
-  const Ib = ibExt ?? (num(row.I, 0));
+  const Ib = ibExt ?? Math.max(num(row.I, 0), num(row.Imax, 0)); // tali pano beslemesinde en yüklü faz
+  const Ivd = ibExt ?? num(row.I, 0); // %e dengeli yük akımıyla (panel.js ile aynı)
   const userIn = pos(target.In);
   let In = row.virtual ? (pos(row.In) ?? pos(row.InUsed)) : (userIn ?? nextRating(Ib));
   let inChanged = false;
@@ -286,8 +289,8 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const cumBase = num(res.cumFeed, 0);
   const { k, kpe, peBasis } = kValues({ mat, ins, S: num(row.S, 0), peSeparate: st.peSeparate });
   return {
-    pn, res, row, target, devRow, three, loaded: three ? 3 : 2, U, U0, Ib, ibFrom: ibExt != null ? t('yük akışı') : t('pano cetveli'), ibSrc: ibExt != null ? 'lf' : 'panel', In, inChanged, userIn, dev, model, i2,
-    mat, ins, k, kpe, peBasis, L: num(row.L, 0), cos: num(row.cos, 1) || 1, x: num(pn.x, 0.08),
+    pn, res, row, target, devRow, three, loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibFrom: ibExt != null ? t('yük akışı') : t('pano cetveli'), ibSrc: ibExt != null ? 'lf' : 'panel', In, inChanged, userIn, dev, model, i2,
+    mat, ins, k, kpe, peBasis, L: num(row.L, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
     IkmaxStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, annex, lim, limT, cumBase, st, list,
     ltStart: IkmaxStart && model?.ok ? { ...letThrough(model, devRow, IkmaxStart, { fallback: st.i2tFallback }), Ik: IkmaxStart } : null,
   };
@@ -423,10 +426,10 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   }
   // ---- ölçüt 4
   const c4 = { key: 'c4', lines: [], status: 'ok' };
-  const vd = voltageDrop({ phase: X.three ? 3 : 1, U: X.U, I: X.Ib, cosphi: X.cos, L: X.L, S, mat: X.mat, x: X.x, parallel: n });
+  const vd = voltageDrop({ phase: X.three ? 3 : 1, U: X.U, I: X.Ivd, cosphi: X.cos, L: X.L, S, mat: X.mat, x: X.x, parallel: n });
   c4.pct = vd.pct; c4.cum = X.cumBase + vd.pct;
   const f3 = X.three ? '√3' : '2';
-  c4.lines.push(`%e = 100·${f3}·I·(R·cosφ + X·sinφ)/U = 100 × ${f3} × ${nf(X.Ib, 2)} × (${nf(vd.R, 4)} × ${nf(X.cos, 2)} + ${nf(vd.X, 4)} × ${nf(Math.sqrt(1 - X.cos * X.cos), 2)}) / ${nf(X.U, 0)} = %${nf(vd.pct, 2)}; R = L/(k·n·S) = ${nf(X.L, 1)}/(${vd.k}×${n > 1 ? `${n}×` : ''}${sec(S)})`);
+  c4.lines.push(`%e = 100·${f3}·I·(R·cosφ + X·sinφ)/U = 100 × ${f3} × ${nf(X.Ivd, 2)} × (${nf(vd.R, 4)} × ${nf(X.cos, 2)} + ${nf(vd.X, 4)} × ${nf(Math.sqrt(1 - X.cos * X.cos), 2)}) / ${nf(X.U, 0)} = %${nf(vd.pct, 2)}; R = L/(k·n·S) = ${nf(X.L, 1)}/(${vd.k}×${n > 1 ? `${n}×` : ''}${sec(S)})`);
   const okL = X.lim == null || vd.pct <= X.lim + 1e-9, okT = X.limT == null || c4.cum <= X.limT + 1e-9;
   if (X.lim != null) c4.lines.push(t('Devre: %{pct} {v1} %{lim}', { pct: nf(vd.pct, 2), v1: okL ? '≤' : '>', lim: nf(X.lim, 2) }));
   if (X.limT != null) c4.lines.push(i18n.t('Kaynaktan Σ%e = {base} + {pct} = %{cum} {op} %{limT} ({clause})', { base: nf(X.cumBase, 2), pct: nf(vd.pct, 2), cum: nf(c4.cum, 2), op: okT ? '≤' : '>', limT: nf(X.limT, 2), clause: X.st.normProfile === 'IEC' ? DIM_CLAUSE.vd : DIM_CLAUSE.vdTR }));

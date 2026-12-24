@@ -21,7 +21,7 @@ import { typesFromLibrary } from '../light/phfile.js';
 import { resolveInstances, lampSetFlux } from '../light/illum.js';
 import { luminairesFromInserts, ringArea } from '../photometry.js';
 import { buildNetGraph } from '../netgraph.js';
-import { getAttr, setAttr, ensureAttdefs, isLoadSymbol } from '../electrical.js';
+import { getAttr, setAttr, parsePowerW, ensureAttdefs, isLoadSymbol } from '../electrical.js';
 import { registerPack, getPack, createContext } from '../rules.js';
 import { validUid } from '../uid.js';
 import { t, tn, tOut, N_, parseNum } from '../i18n.js';
@@ -98,7 +98,7 @@ function circuitResolver(doc, G = undefined) {
   for (const n of graph?.nodes?.values?.() || []) if (n.kind === 'load' && n.uid && n.pano && n.devre) byUid.set(n.uid, { pano: n.pano, devre: n.devre });
   return (top) => byUid.get(top?.uid) || { pano: getAttr(top?.e || {}, 'PANO') || '', devre: getAttr(top?.e || {}, 'DEVRE') || '' };
 }
-const numAttr = (e, tag) => { const v = getAttr(e || {}, tag); const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
+const numAttr = (e, tag) => parsePowerW(getAttr(e || {}, tag));
 
 /**
  * Çizimdeki armatürler: üst düzey ekleme başına {id, uid, e, pano, devre, n, P, unknownP, declared, drivers, noDriver, perLeafP}

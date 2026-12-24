@@ -10,7 +10,9 @@
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
 import { collectInstances, blockLabel } from './count.js';
-import { normCable, parallelCount } from './boq.js';
+import { normCable, parallelCount, lineName, isMccbSize } from './boq.js';
+
+export const deviceName = (curve, In, three) => (isMccbSize(In) ? `Kompakt şalter (MCCB) ${In} A ${three ? '3P' : '1P'}` : `Otomatik sigorta (MCB) ${curve}${In ?? '?'} A ${three ? '3P' : '1P'}`);
 import { entLength } from './qprops.js';
 import { unitToMeter } from './calc.js';
 import { fold, unitFactor, unitLabel, currencyCode, toCsv, csvNum } from './prices.js';
@@ -96,16 +98,17 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
   if (list.length) { try { res = computeProject(list, src); } catch (err) { issues.push(t('Pano hesabı yapılamadı: {msg}', { msg: err.message })); } }
   for (const pn of list) {
     const r = res.get(pn.name);
-    for (const c of pn.circuits || []) {
-      add('Kablolar', normCable(c.cable), 'm', (+c.L || 0) * parallelCount(c), pn.name);
-      const row = r?.rows?.find((x) => x.no === c.no && !x.virtual);
+    for (const [ci, c] of (pn.circuits || []).entries()) {
+      add('Kablolar', normCable(lineName(c)), 'm', (+c.L || 0) * parallelCount(c), pn.name);
+      const row = r?.rows?.[ci];
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
-      add('Şalt', `Otomatik sigorta (MCB) ${c.curve || 'B'}${In ?? '?'} A ${three ? '3P' : '1P'}`, 'adet', 1, pn.name);
+      add('Şalt', deviceName(c.curve || 'B', In, three), 'adet', 1, pn.name);
       const k = rcdOf(c);
       if (k) add('Şalt', `Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, 'adet', 1, pn.name);
     }
-    if (pn.feeder?.cable) add('Kablolar', normCable(pn.feeder.cable), 'm', (+pn.feeder.L || 0) * parallelCount(pn.feeder), pn.name, t('pano besleme hatları dahil'));
+    for (const v of r?.rows || []) if (v.virtual) add('Şalt', deviceName(v.curve || 'C', v.InUsed, true), 'adet', 1, pn.name);
+    if (lineName(pn.feeder)) add('Kablolar', normCable(lineName(pn.feeder)), 'm', (+pn.feeder.L || 0) * parallelCount(pn.feeder), pn.name, t('pano besleme hatları dahil'));
     if (r?.main) add('Şalt', `Pano ana şalteri 3x${r.main} A`, 'adet', 1, pn.name);
     if (mainRcdLabel(pn)) add('Şalt', `Kaçak akım rölesi (KAK) ${+pn.mainRcd} mA ${pn.mainRcdType || 'A'} tipi 4P (pano girişi)`, 'adet', 1, pn.name);
     add('Pano', 'Dağıtım panosu', 'adet', 1, pn.name);

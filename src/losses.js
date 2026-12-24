@@ -273,11 +273,13 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       const ov = cur('circuit', pn, row);
       const rf = row.virtual ? 1 : rdf; // tali pano beslemesi: alt panonun talep akımı (ks dahil), RDF yok
       const Ib = Array.isArray(ov) ? Math.max(...ov) : ov != null ? +ov : (+row.I || 0) * rf;
-      const currents = Array.isArray(ov) ? ov : three ? [Ib, Ib, Ib] : [Ib, Ib];
+      // tali pano beslemesi: tek fazlı yüklerin gerçek faz dağılımı ve nötr akımı (panel.js row.phS)
+      const IL3 = ov == null && row.phS ? ['L1', 'L2', 'L3'].map((k) => 3 * Ib * (row.phS[k] || 0)) : null;
+      const currents = Array.isArray(ov) ? ov : IL3 ? [...IL3, neutralCurrent(...IL3)] : three ? [Ib, Ib, Ib] : [Ib, Ib];
       const child = row.virtual ? byName.get(String(row.no).slice(1)) : null;
       const nPar = child ? Math.max(1, Math.round(+child.feeder?.n || 1)) : Math.max(1, Math.round(+row.n || 1));
       const Iz = +row.IzC > 0 ? +row.IzC : null;
-      const t = tempFor(pn, row, Ib, Iz);
+      const t = tempFor(pn, row, IL3 ? Math.max(...IL3) : Ib, Iz);
       if (t.assumed) assumedTheta++;
       const cab = cableLoss({ currents, S: +row.S || 0, L: +row.L || 0, mat: row.mat || 'Cu', theta: t.theta, nPar });
       const no = String(row.no);
@@ -291,7 +293,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       const In = +row.InUsed || 0;
       if (In > 0) {
         const poles = three ? 3 : row.rcd ? 2 : 1;
-        const devCur = Array.isArray(ov) ? ov.slice(0, poles) : Array(poles).fill(Ib);
+        const devCur = Array.isArray(ov) ? ov.slice(0, poles) : IL3 ? IL3.slice(0, poles) : Array(poles).fill(Ib);
         Pd = breakerLoss({ In, currents: devCur });
         push({ key: key + ':d', panel: pn.name, kind: 'device', label: `${label} — ${row.curve || 'B'}${In} ${poles}K`, I: Ib, In, poles, Ppole: poleLoss(In), P: Pd });
       }
@@ -305,7 +307,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
     const cosP = num(res.cos, 1) > 0 ? num(res.cos, 1) : 1;
     const U1 = num(pn.U1, 230) || 230;
     const ovF = cur('feeder', pn, null);
-    let IL = Array.isArray(ovF) ? ovF.slice(0, 3) : ['L1', 'L2', 'L3'].map((k) => ((+res.phases?.[k] || 0) * ks * 1000) / (U1 * cosP));
+    let IL = Array.isArray(ovF) ? ovF.slice(0, 3) : ['L1', 'L2', 'L3'].map((k) => (res.phS && res.Sk > 0 ? ((+res.phS[k] || 0) * ((+res.Pt || 0) / cosP / res.Sk) * 1000) / U1 : ((+res.phases?.[k] || 0) * ks * 1000) / (U1 * cosP))); // panel.js Imax ile aynı: fazın kendi kVA'sı
     if (!Array.isArray(ovF) && ovF != null) IL = [+ovF, +ovF, +ovF];
     const IN = Array.isArray(ovF) && ovF.length > 3 ? +ovF[3] : neutralCurrent(IL[0], IL[1], IL[2]);
     const Imax = Math.max(...IL);

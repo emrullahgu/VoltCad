@@ -12,7 +12,7 @@
 import {
   loadItems, planCircuits, circuitNumbers, usedNumbers, suggestStartNo, circuitRoute, autoCircuitChanges, CAT_LABEL, DEFAULT_CAT_ORDER, planCat,
 } from '../../autocircuit.js';
-import { isLoadSymbol, typeKey, getAttr, panelLocation, polyLength, DEFAULT_POWER } from '../../electrical.js';
+import { isLoadSymbol, typeKey, getAttr, parsePowerW, panelLocation, polyLength, DEFAULT_POWER } from '../../electrical.js';
 import { unitToMeter } from '../../calc.js';
 import {
   ELEC_SOURCE, ELEC_MAX_BYTES, ELEC_BUDGET, elecMeta, rd, checkInput, fitElec, idIndex, uidOfId, sandboxOps, boxIdGen, rationaleText,
@@ -83,7 +83,7 @@ export function circuitPlanCore(doc, project, input, selection = []) {
     const e = doc.items.get(id).e, tk = typeKey(e);
     if (power.has(tk.key)) continue;
     if (Object.prototype.hasOwnProperty.call(given, tk.key)) { power.set(tk.key, +given[tk.key]); continue; }
-    const a = parseFloat(String(getAttr(e, 'GUC') ?? '').replace(',', '.'));
+    const a = parsePowerW(getAttr(e, 'GUC')) ?? NaN;
     if (Number.isFinite(a) && a >= 0) { power.set(tk.key, a); assumptions.push(t('{label}: güç GUC özniteliğinden {W} W', { label: tk.label, W: a })); continue; }
     const pc = planCat(e) === 'priz3f' ? 'priz' : tk.cat;
     if (DEFAULT_POWER[pc] != null) { power.set(tk.key, DEFAULT_POWER[pc]); assumptions.push(t('{label}: güç {W} W/adet alındı (proje kabulü)', { label: tk.label, W: DEFAULT_POWER[pc] })); }

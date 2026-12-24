@@ -8,9 +8,9 @@ import { balancePhases } from '../panel.js';
 import { unitToMeter } from '../calc.js';
 import {
   CAT_LABEL, DEFAULT_CAT_ORDER, planCat, applyCircuitKinds, loadItems, planCircuits, circuitNumbers, parseCircuitNo, usedNumbers, suggestStartNo,
-  circuitRoute, autoCircuitChanges, balanceNewPhases, panelDiff, applyPanelDiff, auditInstallation, symbolCount, MAX_CIRCUIT_NO,
+  circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, auditInstallation, symbolCount, MAX_CIRCUIT_NO,
 } from '../autocircuit.js';
-import { polyLength } from '../electrical.js';
+import { polyLength, parsePowerW } from '../electrical.js';
 import { t, numLocale } from '../i18n.js';
 
 registerCommand(['AUTODEVRE', 'OTODEVRE'], 'autocircuit');
@@ -42,29 +42,9 @@ function sized(H, width, build) {
 }
 const curPanel = (proj) => proj.list[Math.max(0, Math.min(proj.cur || 0, proj.list.length - 1))];
 /** Öznitelikteki güç metni ("1,5" de olabilir) → sayı alanı değeri */
-const numText = (v) => String(v ?? '').trim().replace(',', '.');
+const numText = (v) => { const W = parsePowerW(v); return W == null ? '' : String(W); };
 /** syncPanel seçenekleri (pano cetvelindeki güzergâh payı / düşey pay) */
 const syncOpt = (p) => ({ extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0 });
-
-/**
- * Çizim değişikliği + pano cetveli değişikliği tek geri alma adımında: mutate(panolar) commit'ten sonra cetvelleri
- * değiştirir; geri al / yinele yalnız bu farkı uygular (aradaki elle düzenlemeler korunur).
- */
-function commitWithPanels(H, doc, label, changes, names, mutate) {
-  const pns = names.map((n) => H.project().list.find((p) => p.name === n)).filter(Boolean);
-  const before = pns.map((p) => structuredClone(p));
-  let diffs = [];
-  const replay = (dir) => {
-    const list = H.project()?.list || [];
-    for (const d of diffs) { const p = list.find((x) => x.name === d.name); if (p) applyPanelDiff(p, d, dir); }
-    H.saveProject();
-  };
-  doc.commit(label, changes, { undo: () => replay('undo'), redo: () => replay('redo') });
-  const result = mutate(pns);
-  diffs = pns.map((p, i) => panelDiff(before[i], p));
-  H.saveProject();
-  return result;
-}
 
 // ---------------- AUTODEVRE ----------------
 async function autoCircuit() {

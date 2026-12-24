@@ -1,12 +1,15 @@
 // Elektrik iç tesisat hesap raporu (PDF): genel kabuller, proje özeti, pano cetvelleri,
 // her devre için bağıntıların sayısal açılımı (Ib, In, Iz′, %e, Zs), uygunsuzluk listesi.
 import { PdfDoc } from './pdfdoc.js';
-import { computeProject, rowIssues, rcdLabel, mainRcdLabel, KINDS, SUPPLY, VD_DEFAULTS } from './panel.js';
+import { computeProject, rcdLabel, mainRcdLabel, KINDS_SRC, SUPPLY, SUPPLY_SRC, VD_DEFAULTS } from './panel.js';
 import { voltageDrop, K } from './calc.js';
 import { methodsOut, MAGNETIC, groupModesOut, isBuried, CMIN } from './ampacity.js';
 import { levelTextOut as levelText } from './selectivity.js';
 import { registry as EXT } from './ext-api.js';
 import { rowFindings, rowReportFinding, panelReportFinding, reportFinding, issueFindings, findingLine } from './rules/report.js';
+import { cableShown } from './cabletext.js';
+import { panelLevelIssues } from './rules/panel-level.js';
+import { cableConflictText, inOutLang } from './rules/panel-rows.js';
 import { tOut, tnOut, numLocale, getOutLang } from './i18n.js';
 
 // PDF raporu: tüm metinler belgenin çıktı dilinde (tOut), sayılar çıktı dilinin yerel biçiminde
@@ -22,11 +25,6 @@ function treeOrder(list) {
   return out;
 }
 
-/** Devre için kontroller ve gerekçeler (pano cetveli ile ortak ölçütler; uyarılar ayrı) */
-function checks(pn, r) {
-  const all = rowIssues(pn, r);
-  return { bad: all.filter((i) => !i.warn).map((i) => i.text), warn: all.filter((i) => i.warn).map((i) => i.text) };
-}
 const numOr = (v, d) => (v === '' || v == null || isNaN(+v) ? d : +v);
 
 /**
@@ -60,7 +58,7 @@ export async function electricalReport(list, meta = {}, src = null) {
     [tOut('Gerilim düşümü sınırı'), list.map((p) => {
       const sup = res.get(p.name)?.supply && SUPPLY[res.get(p.name).supply];
       const tot = +p.limitTotal > 0 ? tOut('; kaynaktan Σ %{lim}', { lim: f(p.limitTotal, 1) })
-        : sup ? tOut('; kaynaktan Σ: {supply} (aydınlatma/priz %{light}, motor/diğer %{motor})', { supply: sup.label.toLocaleLowerCase('tr'), light: f(sup.aydinlatma, 1), motor: f(sup.motor, 1) })
+        : sup ? tOut('; kaynaktan Σ: {supply} (aydınlatma/priz %{light}, motor/diğer %{motor})', { supply: tOut(SUPPLY_SRC[res.get(p.name).supply]).toLocaleLowerCase(getOutLang()), light: f(sup.aydinlatma, 1), motor: f(sup.motor, 1) })
           : tOut('; kaynaktan Σ: kontrol yok');
       return tOut('{panel}: aydınlatma %{light}, priz %{socket}, motor %{motor}, diğer %{other}', { panel: p.name, light: f(numOr(p.limitLight, VD_DEFAULTS.limitLight), 1), socket: f(numOr(p.limitSocket, VD_DEFAULTS.limitSocket), 1), motor: f(numOr(p.limitMotor, VD_DEFAULTS.limitMotor), 1), other: f(numOr(p.limit, VD_DEFAULTS.limit), 1) }) + tot;
     }).join('; ')],
@@ -75,8 +73,10 @@ export async function electricalReport(list, meta = {}, src = null) {
     'R = L / (k · S)  [Ω],  X = x′ · L / 1000  [Ω]',
     tOut('%e = 100 · c · Ib · (R·cosφ + X·sinφ) / U,  c = √3 (3 faz, U hat gerilimi), c = 2 (1 faz, U = U0)'),
     tOut('Koşul: Ib ≤ In ≤ Iz′,  Iz′ = Iz · kθ · kg  (IEC 60898 / 60947-2 cihazlarında I2 ≤ 1,45·Iz kendiliğinden sağlanır)'),
-    tOut('Zs = Ze + 1,2 · L/(k·S) + 1,2 · L/(k·S_PE)   (1,2: iletkenin ~70 °C işletme sıcaklığındaki direnç kabulü)'),
+    tOut('Zs = Ze + √(R² + X²),  R = 1,2 · L/(k·S) + 1,2 · L/(k·S_PE),  X = 2 · x′ · L/1000   (1,2: iletkenin ~70 °C işletme sıcaklığındaki direnç kabulü)'),
     tOut('Σ%e (kaynaktan) = üst panonun Σ%e değeri + besleme %e + devre %e'),
+    tOut('Besleme %e dengeli yük içindir; Σ%e sınırı ayrıca en yüklü fazda, nötr akımının düşümüyle birlikte denetlenir'),
+    tOut('n paralel kabloda R ve X, n ile bölünür; Iz′ n ile çarpılır'),
   ]) D.para(line, 9, { indent: 4, gap: 0.6 });
   D.space(2);
   D.para(tOut('Eşzamanlılık: tali panonun talep gücü (kendi ks katsayısı uygulanmış) üst panoya 3 fazlı çıkış devresi olarak eklenir; üst panonun ks katsayısı bu toplamın üzerine uygulanır.'), 8.5, { color: '0.3 0.3 0.35' });
@@ -88,7 +88,7 @@ export async function electricalReport(list, meta = {}, src = null) {
   order.map(({ p, d }) => {
     const r = res.get(p.name);
     const fa = r.feedAmp || {};
-    return { cells: [`${'· '.repeat(d)}${p.name}`, p.parent || tOut('kaynak'), f(r.Pk), r.demand ? f(r.demand.k, 3) : f(p.ks), f(r.Pt), f(r.cos, 3), f(r.It, 1), `3x${r.main ?? '?'} A`, p.feeder?.cable || '', f(p.feeder?.L, 1), f(r.feed.pct), f(r.cumFeed), fa.IzC == null ? '—' : f(fa.IzC, 1)],
+    return { cells: [`${'· '.repeat(d)}${p.name}`, p.parent || tOut('kaynak'), f(r.Pk), r.demand ? f(r.demand.k, 3) : f(p.ks), f(r.Pt), f(r.cos, 3), f(r.It, 1), `3x${r.main ?? '?'} A`, cableShown(p.feeder, tOut) || '', f(p.feeder?.L, 1), f(r.feed.pct), f(r.cumFeed), fa.IzC == null ? '—' : f(fa.IzC, 1)],
       colors: { 12: fa.okIz === false ? BAD : null } };
   }), { pt: 7.5 });
 
@@ -128,7 +128,7 @@ export async function electricalReport(list, meta = {}, src = null) {
     const ikText = r.Ik3 > 0 ? f(r.Ik3, 2) + ' kA' + (r.ik3Auto ? ' (IEC 60909)' : '') : tOut('girilmedi');
     const icnOk = r.Ik3 > 0 ? (+p.Icn >= r.Ik3 ? ' — ' + tOut('uygun') : ' — ' + tOut('UYGUN DEĞİL')) : '';
     D.kv([
-      [tOut('Besleme'), tOut('{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}', { from: p.parent ? tOut('{panel} panosundan', { panel: p.parent }) : tOut('Kaynaktan'), cable: p.feeder?.cable || '—', L: f(p.feeder?.L, 1), pct: f(r.feed.pct), cum: f(r.cumFeed) })],
+      [tOut('Besleme'), tOut('{from}, {cable}, L = {L} m, %e = {pct}, pano girişinde Σ%e = {cum}', { from: p.parent ? tOut('{panel} panosundan', { panel: p.parent }) : tOut('Kaynaktan'), cable: cableShown(p.feeder, tOut) || '—', L: f(p.feeder?.L, 1), pct: f(r.feed.pct), cum: f(r.cumFeed) }) + (r.cumFeedMax > r.cumFeed + 0.005 ? tOut(' (en yüklü fazda {v})', { v: f(r.cumFeedMax) }) : '')],
       [tOut('Güçler'), tOut('Kurulu {pk} kW × {factor} = talep {pt} kW, cosφ(ort) {cos}, talep akımı {it} A, en yüklü faz {imax} A → ana şalter 3x{main} A', { pk: f(r.Pk), factor: r.demand ? tOut('talep katsayısı {k} ({profile})', { k: f(r.demand.k, 3), profile: r.demand.profileName }) : `ks ${f(p.ks)}`, pt: f(r.Pt), cos: f(r.cos, 3), it: f(r.It, 1), imax: f(r.Imax, 1), main: r.main ?? '?' })],
       [tOut('Faz yükleri'), tOut('L1 {l1} kW · L2 {l2} kW · L3 {l3} kW, dengesizlik %{u}', { l1: f(r.phases.L1), l2: f(r.phases.L2), l3: f(r.phases.L3), u: f(r.unbalance, 1) })],
       [tOut('Döşeme / ortam'), tOut('{method}; {env}; gruplama {n} devre ({mode})', { method: methodsOut()[p.method || 'C'] || p.method, env: envText, n: f(p.group || 1, 0), mode: groupModesOut()[p.groupMode] || groupModesOut().bunch })],
@@ -137,11 +137,12 @@ export async function electricalReport(list, meta = {}, src = null) {
     ], 8.5, 34);
     if (r.Ik3 > 0 && !(+p.Icn >= r.Ik3)) reportFinding(RC, panelReportFinding('PNL.ICN', p.name, tOut('{panel}: kesme kapasitesi Ik3 {ik} kA > Icn {icn} kA', { panel: p.name, ik: f(r.Ik3, 2), icn: f(p.Icn, 1) })));
     if (r.feedAmp?.okIz === false) reportFinding(RC, panelReportFinding('PNL.FEEDIZ', p.name, tOut('{panel}: besleme kablosu Iz′ {iz} A < ana şalter {main} A', { panel: p.name, iz: f(r.feedAmp.IzC, 1), main: r.main })));
+    for (const q of panelLevelIssues(p, r, f, tOut, (c) => inOutLang(() => cableConflictText(c)))) reportFinding(RC, panelReportFinding(q.code, p.name, `${p.name}: ${q.text}`));
     const rows = r.rows.map((c) => {
       const fl = rowFindings(p, c);
       const bad = fl.filter((x) => !x.warn).map((x) => x.message);
       if (bad.length) reportFinding(RC, rowReportFinding(p, c, fl));
-      return { cells: [c.virtual ? '→' : c.no, c.desc, c.phase, f(c.Pel ?? c.P), f(c.cos), f(c.I, 1), `${c.curve || 'B'}${c.InUsed ?? '?'}`, c.rcd ? rcdLabel(c) : '—', c.cable, f(c.L, 1), f(c.pct), f(c.cum), c.IzC == null ? '—' : f(c.IzC, 1) + (c.izManual ? '*' : ''), c.loop ? f(c.loop.Zs, 3) : '—', c.sel ? { tam: tOut('tam'), kısmi: tOut('kısmi'), 'kısmi?': tOut('kısmi'), yok: tOut('yok') }[c.sel.level] : '—', bad.length ? tOut('Uygun değil') : tOut('Uygun')],
+      return { cells: [c.virtual ? '→' : c.no, c.desc, c.phase, f(c.Pel ?? c.P), f(c.cos), f(Math.max(c.I, c.Imax || 0), 1), `${c.curve || 'B'}${c.InUsed ?? '?'}`, c.rcd ? rcdLabel(c) : '—', cableShown(c, tOut), f(c.L, 1), f(c.pct), f(c.cum), c.IzC == null ? '—' : f(c.IzC, 1) + (c.izManual ? '*' : ''), c.loop ? f(c.loop.Zs, 3) : '—', c.sel ? { tam: tOut('tam'), kısmi: tOut('kısmi'), 'kısmi?': tOut('kısmi'), yok: tOut('yok') }[c.sel.level] : '—', bad.length ? tOut('Uygun değil') : tOut('Uygun')],
         colors: { 14: c.sel?.level === 'tam' ? OK : c.sel?.level === 'yok' ? BAD : '0.6 0.45 0.05', 15: bad.length ? BAD : OK } };
     });
     D.table([{ t: tOut('No'), w: 5 }, { t: tOut('Açıklama'), w: 19 }, { t: tOut('Faz'), w: 5 }, { t: 'Pel kW', w: 7, align: 'right' }, { t: 'cosφ', w: 6, align: 'right' }, { t: 'Ib A', w: 7, align: 'right' },
@@ -152,23 +153,26 @@ export async function electricalReport(list, meta = {}, src = null) {
     D.para(tOut('Devre hesap ayrıntıları'), 9, { bold: true, gap: 0.8 });
     for (const c of r.rows) {
       const three = c.phase === '3F', U = three ? p.U : p.U1;
-      const vd = voltageDrop({ phase: three ? 3 : 1, U, P: +c.Pel || +c.P || 0, cosphi: +c.cos || 1, L: +c.L || 0, S: +c.S || 1.5, mat: c.mat || 'Cu', x: p.x });
+      const np = Math.max(1, Math.round(+c.n || 1));
+      const vd = voltageDrop({ phase: three ? 3 : 1, U, P: +c.Pel || +c.P || 0, cosphi: +c.cos || 1, L: +c.L || 0, S: +c.S || 1.5, mat: c.mat || 'Cu', x: c.x ?? p.x, parallel: np });
+      if (c.busway) { vd.R = c.R; vd.X = c.X; }
       const k = vd.k, cos = Math.min(1, Math.max(0.01, +c.cos || 1)), sin = Math.sqrt(1 - cos * cos);
       const lines = [];
       const PelW = (c.Pel ?? c.P) * 1000;
       if (c.eta) lines.push(tOut('Motor: Pel = P / η = {p} / {eta}{assumed} = {pel} kW', { p: f(c.P, 2), eta: f(c.eta, 3), assumed: c.etaAssumed ? ' ' + tOut('(kabul)') : '', pel: f(c.Pel, 3) }));
       lines.push(three ? `Ib = ${f(PelW, 0)} / (√3 · ${f(U, 0)} · ${f(cos, 2)}) = ${f(c.I, 2)} A` : `Ib = ${f(PelW, 0)} / (${f(U, 0)} · ${f(cos, 2)}) = ${f(c.I, 2)} A`);
       if (c.motor) lines.push(tOut('Kalkış: Ist = {kst} · {ib} = {ist} A; {dev} ani açmama sınırı {notrip} A {op} 1,2·Ist = {ist12} A', { kst: f(c.motor.kst, 1), ib: f(c.I, 2), ist: f(c.motor.Ist, 0), dev: `${c.curve || 'B'}${c.InUsed}`, notrip: f(c.motor.noTrip, 0), op: c.motor.ok ? '≥' : '<', ist12: f(1.2 * c.motor.Ist, 0) }));
+      if (c.Imax > c.I * 1.0001) lines.push(tOut('En yüklü fazın akımı {i} A (tek fazlı yüklerin dağılımıyla); koruma bununla seçilir', { i: f(c.Imax, 2) }));
       lines.push(`In = ${c.InUsed ?? '?'} A (${c.curve || 'B'}) ${c.warnIn ? '<' : '≥'} Ib`);
       if (c.IzC != null) lines.push(c.izManual ? tOut('Iz′ = {izc} A (elle) {op} In', { izc: f(c.IzC, 1), op: c.okIz ? '≥' : '<' }) : tOut('Iz′ = {iz} · {kt} · {kg} = {izc} A {op} In  [{ins}, {method}, {n} yüklü iletken]', { iz: f(c.Iz, 1), kt: f(c.kt, 2), kg: f(c.kg, 2), izc: f(c.IzC, 1), op: c.okIz ? '≥' : '<', ins: c.ins, method: c.method, n: three ? 3 : 2 }));
-      lines.push(`R = ${f(c.L, 1)} / (${k} · ${f(c.S, 1)}) = ${f(vd.R, 4)} Ω, X = ${f(vd.X, 4)} Ω → %e = 100 · ${three ? '√3' : '2'} · ${f(c.I, 2)} · (${f(vd.R, 4)}·${f(cos, 2)} + ${f(vd.X, 4)}·${f(sin, 2)}) / ${f(U, 0)} = ${f(c.pct, 3)} ${c.pct <= c.lim + 1e-9 ? '≤' : '>'} %${f(c.lim, 1)} (${c.virtual ? tOut('besleme') : (KINDS[c.kind] || '').toLocaleLowerCase('tr')})  (Σ%e = ${f(c.cum, 3)}${c.limT != null ? ` ${c.cum <= c.limT + 1e-9 ? '≤' : '>'} %${f(c.limT, 1)}` : ''})`);
+      lines.push(`R = ${c.busway ? `R′20 · ${f(c.L, 1)}` : `${f(c.L, 1)} / (${k} · ${np > 1 ? `${np} · ` : ''}${f(c.S, 1)})`} = ${f(vd.R, 4)} Ω, X = ${f(vd.X, 4)} Ω → %e = 100 · ${three ? '√3' : '2'} · ${f(c.I, 2)} · (${f(vd.R, 4)}·${f(cos, 2)} + ${f(vd.X, 4)}·${f(sin, 2)}) / ${f(U, 0)} = ${f(c.pct, 3)} ${c.pct <= c.lim + 1e-9 ? '≤' : '>'} %${f(c.lim, 1)} (${c.virtual ? tOut('besleme') : (KINDS_SRC[c.kind] ? tOut(KINDS_SRC[c.kind]) : '').toLocaleLowerCase(getOutLang())})  (Σ%e = ${f(c.cum, 3)}${c.limT != null ? ` ${c.cum <= c.limT + 1e-9 ? '≤' : '>'} %${f(c.limT, 1)}` : ''})`);
       if (c.sel) lines.push(tOut('Seçicilik (ana şalter ile): {sel}', { sel: levelText(c.sel) }) + (c.sel.overload ? '' : '; ' + tOut('aşırı yük bantları örtüşüyor')));
       if (c.loop) lines.push(tOut('Zs = {zs} Ω, Ia = {mag} · {In} = {ia} A, Zs·Ia = {zsia} V {op} {u0} V{rcd}, I"k1min ≈ cmin·U0/Zs = {ik} A, en büyük hat boyu (MCB) {lmax} m', {
         zs: f(c.loop.Zs, 3), mag: MAGNETIC[c.curve || 'B'] || 5, In: c.InUsed, ia: f(c.loop.Ia, 0), zsia: f(c.loop.Zs * c.loop.Ia, 1), op: c.loop.ok ? '≤' : '>', u0: f(p.U1, 0),
         rcd: c.loop.viaRcd ? ' → ' + tOut('KAK {rcd} ile: Zs·IΔn = {v} V ≤ U0 (TN-S, 411.4.5)', { rcd: rcdLabel(c), v: f(c.loop.Zs * (+c.rcdIdn || 30) / 1000, 2) }) : '',
         ik: f(c.loop.Ikmin, 0), lmax: f(c.loop.Lmax, 0),
       }));
-      for (const w of checks(p, c).warn) lines.push(tOut('Uyarı: {w}', { w }));
+      for (const { message: w } of rowFindings(p, c).filter((x) => x.warn)) lines.push(tOut('Uyarı: {w}', { w }));
       D.para((c.virtual ? tOut('{panel} beslemesi', { panel: c.no.slice(1) }) : tOut('Devre {no}', { no: c.no })) + ` — ${c.desc || ''}`, 8, { bold: true, gap: 0.2 });
       for (const t of lines) D.para(t, 7.8, { indent: 4, gap: 0.1 });
       D.space(0.8);
@@ -191,6 +195,8 @@ export async function electricalReport(list, meta = {}, src = null) {
   const result = issueFindings(issues, findings);
   if (!result.length) D.para(tOut('Tüm panolar ve devreler için Ib ≤ In ≤ Iz′, gerilim düşümü sınırları{ze} ve girilmiş ise kesme kapasitesi koşulları sağlanmaktadır.', { ze: list.some((p) => r0Ze(res, p)) ? tOut(', otomatik kesme koşulu') : '' }), 9.5, { color: OK });
   else { D.para(tnOut('{n} uygunsuzluk tespit edilmiştir:', '{n} uygunsuzluk tespit edilmiştir:', result.length), 9.5, { bold: true, color: BAD }); for (const x of result) D.para('• ' + findingLine(x), 9, { indent: 3, gap: 0.5 }); }
+  const noLen = order.flatMap(({ p }) => (res.get(p.name)?.rows || []).filter((c) => +c.P > 0 && !(+c.L > 0)).map((c) => `${p.name}/${c.no}`));
+  if (noLen.length) D.para(tOut('Hat boyu girilmediği için gerilim düşümü ve otomatik kesme denetimi yapılmayan devreler: {list}.', { list: noLen.join(', ') }), 8.5, { color: '0.45 0.35 0.1' });
   const noZe = list.filter((p) => res.get(p.name)?.Ze == null).map((p) => p.name);
   if (noZe.length) D.para(tOut('Ze girilmediği için otomatik kesme kontrolü yapılmayan panolar: {list}.', { list: noZe.join(', ') }), 8.5, { color: '0.45 0.35 0.1' });
   D.para(tOut('Seçicilik değerlendirmesi IEC 60898-1 / 60947-2 standart açma noktalarıyla yapılmıştır (akım seçiciliği: Is = üst cihazın en düşük ani açma akımı). Kısmi seçicilik durumunda Is üzerindeki akımlar için üretici seçicilik tabloları esas alınmalıdır.'), 8.5, { color: '0.3 0.3 0.35' });

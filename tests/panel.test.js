@@ -60,10 +60,10 @@ test('tali panoda Ze üst panodan türetilir', async () => {
   const ana = newPanel(); ana.name = 'ADP'; ana.Ze = 0.2;
   const tp = newPanel(); tp.name = 'TP-1'; tp.parent = 'ADP'; tp.feeder = { cable: 'NYY 5x10', L: 30, S: 10, mat: 'Cu' };
   const r = computeProject([ana, tp]).get('TP-1');
-  // 0,2 + 2·1,2·30/(56·10) = 0,2 + 0,128571
-  assert.ok(r.zeDerived && Math.abs(r.Ze - 0.328571) < 1e-5, String(r.Ze));
-  assert.ok(r.rows[0].loop && Math.abs(r.rows[0].loop.Zs - (r.Ze + 2 * 1.2 * 25 / (56 * 1.5))) < 1e-9);
+  // 0,2 + |2·1,2·30/(56·10) + j·2·0,08·30/1000| = 0,2 + |0,128571 + j0,0048| (reaktans dahil)
+  assert.ok(r.zeDerived && Math.abs(r.Ze - (0.2 + Math.hypot(2 * 1.2 * 30 / 560, 0.0048))) < 1e-9, String(r.Ze));
+  assert.ok(r.rows[0].loop && Math.abs(r.rows[0].loop.Zs - (r.Ze + Math.hypot(2 * 1.2 * 25 / (56 * 1.5), 0.004))) < 1e-9);
   tp.feeder.Spe = 6;
   const r2 = computeProject([ana, tp]).get('TP-1');
-  assert.ok(Math.abs(r2.Ze - (0.2 + 1.2 * 30 / 560 + 1.2 * 30 / 336)) < 1e-9);
+  assert.ok(Math.abs(r2.Ze - (0.2 + Math.hypot(1.2 * 30 / 560 + 1.2 * 30 / 336, 0.0048))) < 1e-9);
 });

@@ -3,31 +3,33 @@
 // bu modülü kullanan bölümler ayrıca ctx.findings dizisine şemalı bulguyu (kod, şiddet, madde, öneri) ekler. Sonuç listesi
 // issueFindings() ile bulgulardan kurulur: şemalı bulgusu olmayan düz metinler textFinding() ile sınıflandırılır.
 // Belge: docs/features/findings.md · Testler: tests/findings.test.js
-import { ROW_RULES } from './panel-rows.js';
+import { ROW_RULES, inOutLang } from './panel-rows.js';
 import { rowRuleContext } from '../panel.js';
 import { reportFinding } from './calcfind.js';
-import { t } from '../i18n.js';
+import { PANEL_LEVEL } from './panel-level.js';
+import { t, tOut } from '../i18n.js';
 
 /** panel paketinin şiddet farkı (src/rules/panel.js ile aynı): "Iz′ elle girilmeli" denetlenemeyen durumdur */
 const ROW_SEVERITY = { IzEl: 'unchecked' };
 
 /** Pano düzeyi rapor uygunsuzluklarının kodları (src/rules/panel.js kurallarıyla aynı kod ve madde) */
 export const PANEL_CODES = {
-  'PNL.ICN': { severity: 'error', clause: t('IEC 60364-4-43 434.5.1 (kesme kapasitesi ≥ beklenen kısa devre akımı)'), fix: t('Daha yüksek kesme kapasiteli cihaz seçin ya da kaskadı üretici tablosuyla doğrulayın') },
+  ...PANEL_LEVEL,
+  'PNL.ICN': { severity: 'error', get clause() { return tOut('IEC 60364-4-43 434.5.1 (kesme kapasitesi ≥ beklenen kısa devre akımı)'); }, fix: t('Daha yüksek kesme kapasiteli cihaz seçin ya da kaskadı üretici tablosuyla doğrulayın') },
   'PNL.FEEDIZ': { severity: 'error', clause: 'IEC 60364-4-43 433.1 (In ≤ Iz)', fix: t('Besleme kablosu kesitini büyütün') },
 };
 
 /**
- * Cetvel satırının bulguları (panel.js rowIssues ile aynı kurallar, aynı sıra, aynı metin) — şemalı.
+ * Cetvel satırının bulguları (panel.js rowIssues ile aynı kurallar, aynı sıra, aynı metin) — şemalı; metinler belgenin çıktı dilinde.
  * @returns {{code, severity, message, clause, fix, kind, warn: boolean}[]}
  */
 export function rowFindings(pn, row) {
-  const x = rowRuleContext(pn, row);
+  const x = rowRuleContext(pn, row, true);
   const out = [];
-  for (const r of ROW_RULES) {
+  inOutLang(() => { for (const r of ROW_RULES) {
     if (!r.when(x)) continue;
     out.push({ code: r.code, severity: ROW_SEVERITY[r.kind] || r.severity, message: r.text(x), clause: r.clause || '', fix: r.fix ?? null, kind: r.kind, warn: !!r.warn });
-  }
+  } });
   return out;
 }
 
@@ -39,7 +41,7 @@ export function rowFindings(pn, row) {
 export function rowReportFinding(pn, row, list = rowFindings(pn, row)) {
   const bad = list.filter((x) => !x.warn);
   if (!bad.length) return null;
-  const where = row.virtual ? t('{no} beslemesi', { no: String(row.no).slice(1) }) : t('devre {no}', { no: row.no });
+  const where = row.virtual ? tOut('{no} beslemesi', { no: String(row.no).slice(1) }) : tOut('devre {no}', { no: row.no });
   const sev = bad.some((x) => x.severity === 'error') ? 'error' : bad[0].severity;
   return {
     code: bad.length === 1 ? bad[0].code : 'PNL.ROW', severity: sev,

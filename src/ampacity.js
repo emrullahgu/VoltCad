@@ -150,17 +150,18 @@ export function minSectionForIn(In, o = {}) {
 export const MAGNETIC = { B: 5, C: 10, D: 20 };
 export const CMIN = 0.95; // IEC 60909-0 Tablo 1, AG en küçük kısa devre akımı için gerilim faktörü
 /**
- * Arıza döngü empedansı: Zs = Ze + (Rf + Rpe), R = c·L/(k·S); c = 1,2 (iletkenin 20 °C → ~70 °C işletme sıcaklığına çıkışı için kabul)
- * PE kesiti verilmezse faz kesitine eşit kabul edilir (çok damarlı kablo). Reaktans ihmal.
+ * Arıza döngü empedansı: Zs = Ze + √((Rf + Rpe)² + (2·x·L/n)²), R = c·L/(k·S); c = 1,2 (iletkenin 20 °C → ~70 °C işletme sıcaklığına çıkışı için kabul)
+ * PE kesiti verilmezse faz kesitine eşit kabul edilir (çok damarlı kablo). x: Ω/km (iletken başına), n: paralel
+ * kablo sayısı (S ve Spe toplam kesit verilir); büyüklükler aritmetik toplanır (güvenli taraf; src/net/dimension.js ile aynı).
  * rcd: {IdN [mA]} verilirse KAK ile otomatik kesme de değerlendirilir (TN-S, IEC 60364-4-41 411.4.5): Zs · IΔn ≤ U0
  * Ikmin ≈ cmin·U0/Zs (en küçük faz-PE arıza akımı)
  */
-export function loopCheck({ Ze, L, S, Spe, k = 56, curve = 'B', In, U0 = 230, c = 1.2, rcd = null }) {
-  const R = (c * L) / (k * S) + (c * L) / (k * (Spe || S));
-  const Zs = (+Ze || 0) + R;
+export function loopCheck({ Ze, L, S, Spe, k = 56, curve = 'B', In, U0 = 230, c = 1.2, rcd = null, x = 0, n = 1 }) {
+  const z1 = Math.hypot(c / (k * S) + c / (k * (Spe || S)), (2 * (x > 0 ? x : 0)) / 1000 / n); // Ω/m
+  const Zs = (+Ze || 0) + z1 * L;
   const Ia = (MAGNETIC[curve] || 5) * In;
   const Ik = U0 / Zs;
-  const Lmax = Ia > 0 ? Math.max(0, (U0 / Ia - (+Ze || 0)) / ((c / (k * S)) + (c / (k * (Spe || S))))) : null;
+  const Lmax = Ia > 0 ? Math.max(0, (U0 / Ia - (+Ze || 0)) / z1) : null;
   const ok = Zs * Ia <= U0 + 1e-9;
   const IdN = rcd && +rcd.IdN > 0 ? +rcd.IdN / 1000 : null;
   const okRcd = IdN != null ? Zs * IdN <= U0 + 1e-9 : null;

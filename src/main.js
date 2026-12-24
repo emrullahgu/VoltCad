@@ -16,7 +16,8 @@ import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
 import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
 import { frameEntities, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
-import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, getAttr, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute } from './electrical.js';
+import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute } from './electrical.js';
+import { commitWithPanels } from './autocircuit.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
 import { newPanel, computePanel, computeProject, panelEntities, riserEntities } from './panel.js';
 import { Lisp, show as lispShow } from './lisp.js';
@@ -859,7 +860,7 @@ async function openVcad(name, buffer, path = null) {
     doc.loadNative(o, name);
     saver.adoptDisk(disk);
     editor.setUcs(o.ucs || null);
-    if (o.panels?.list?.length) setPanelProject(o.panels); else if (o.panel) setPanelProject({ list: [o.panel], cur: 0 });
+    if (o.panels?.list?.length) setPanelProject(o.panels); else setPanelProject({ list: [o.panel || newPanel()], cur: 0 }); // projesiz dosyada önceki çizimin panoları kalmaz
     app.fileName = name; app.filePath = path; app.savePath = null; pushRecent(path);
     $('#empty').classList.add('hidden');
     if (o.view) { renderer.view = o.view; renderer.request(); } else renderer.zoomExtents();
@@ -1419,8 +1420,8 @@ app.circuitAssign = async () => {
     const pw = new Map();
     const grid = h('div', { class: 'prop-grid' });
     for (const t of types.values()) {
-      const cur = new Set(ents.filter((e) => typeKey(e).key === t.key).map((e) => getAttr(e, 'GUC') || ''));
-      const v = cur.size === 1 && [...cur][0] ? [...cur][0] : symPower[t.key] ?? DEFAULT_POWER[t.cat] ?? '';
+      const cur = new Set(ents.filter((e) => typeKey(e).key === t.key).map((e) => parsePowerW(getAttr(e, 'GUC')))); // "1.200" → 1200, "1,2 kW" → 1200
+      const v = cur.size === 1 && [...cur][0] != null ? [...cur][0] : symPower[t.key] ?? DEFAULT_POWER[t.cat] ?? '';
       const inp = h('input', { type: 'number', step: 'any', min: '0', value: String(v), placeholder: t('W girin') });
       pw.set(t.key, inp);
       grid.append(h('label', {}, i18n.t('{label} × {n} — güç [W/adet]', { label: t.label, n: t.n })), inp);
@@ -1449,7 +1450,7 @@ app.circuitAssign = async () => {
   for (const id of ids) {
     const before = doc.items.get(id).e, e = structuredClone(before);
     ensureAttdefs(doc, e.name);
-    setAttr(doc, e, 'PANO', res.pano); setAttr(doc, e, 'DEVRE', res.devre); setAttr(doc, e, 'GUC', res.power.get(typeKey(e).key));
+    setAttr(doc, e, 'PANO', res.pano); setAttr(doc, e, 'DEVRE', res.devre); setAttr(doc, e, 'GUC', powerText(res.power.get(typeKey(e).key)));
     ch.push({ id, before: structuredClone(before), after: e });
   }
   const key = circuitKey(res.pano, res.devre);
@@ -1488,12 +1489,13 @@ app.circuitAssign = async () => {
     }
     toast(t('Linye {key}: {polyLength} m güzergâh', { key, polyLength: fmt(polyLength(rp) * unitToMeter(doc.units), 1) }));
   }
-  doc.commit(t('Devre ataması {key}', { key }), ch);
-  // pano cetveline aktar
+  // çizim + pano cetveli (eski panolar dahil) tek geri alma adımında
   const pn = panelByName(res.pano);
+  const names = [...new Set([res.pano, ...ents.map((e) => getAttr(e, 'PANO') || '')])].filter((n) => panelByName(n));
+  const synced = commitWithPanels({ project: () => panelProject, saveProject: savePanel }, doc, t('Devre ataması {key}', { key }), ch, names,
+    (pns) => pns.map((p) => [p, syncPanel(p, doc, unitToMeter(doc.units), { extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, autoPhase: true })]));
   if (pn) {
-    const r = syncPanel(pn, doc, unitToMeter(doc.units), { extraPct: +pn.routeExtra || 0, vertical: +pn.vertical || 0 });
-    savePanel();
+    const r = synced.find(([p]) => p === pn)[1];
     toast(t('{key}: {n} sembol atandı{added}{changes}', { key, n: ids.length, added: r.added.length ? t(' — cetvele {list} nolu devre eklendi', { list: r.added.join(', ') }) : '', changes: r.changes.length ? ` — ${r.changes.join('; ')}` : '' }));
   }
   renderLayers();
@@ -1563,7 +1565,8 @@ function placePanel(p) {
   const hgt = app.textHeight || editor.defaultTextHeight();
   if (app.panelPlaceMode === 'boq') {
     app.panelPlaceMode = null;
-    const ents = boqEntities(doc, projectBoq(panelProject.list, doc, panelProject.source), p, hgt);
+    let ents;
+    try { ents = boqEntities(doc, projectBoq(panelProject.list, doc, panelProject.source), p, hgt); } catch (err) { toast(err.message, true); return; }
     doc.addEntities(t('Metraj tablosu'), ents); renderLayers(); toast(t('Metraj tablosu: {length} nesne', { length: ents.length })); renderer.zoomExtents();
     return;
   }
@@ -1575,7 +1578,9 @@ function placePanel(p) {
     renderLayers(); toast(t('Kolon şeması: {length} pano, {length2} nesne', { length: panelProject.list.length, length2: out.entities.length })); renderer.zoomExtents();
     return;
   }
-  const { entities, res } = panelEntities(doc, panelData, p, hgt, panelProject.list, panelProject.source);
+  let pe;
+  try { pe = panelEntities(doc, panelData, p, hgt, panelProject.list, panelProject.source); } catch (err) { toast(err.message, true); return; }
+  const { entities, res } = pe;
   doc.addEntities(t('{name} tek hat şeması', { name: panelData.name }), entities);
   renderLayers();
   toast(t('{name}: {length} nesne eklendi — talep {Pt} kW, ana şalter 3x{main} A', { name: panelData.name, length: entities.length, Pt: fmt(res.Pt, 2), main: res.main }));

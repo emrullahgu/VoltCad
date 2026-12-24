@@ -160,8 +160,7 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
 - Vσ / VF program hesabıdır (SDOF, sönüm varsayılan 0, süre Tk ile sınırlı). Rezonans bölgesinde (fc/f ≈ 1 ya da 2) sonuç en büyük
   değerlerle sınırlanır ve uyarı verilir. Alt iletkenlerin bağlantı parçalarıyla bileşik eğilmesi (standarttaki ara değerler) yalnız
   "bağımsız" ve "tam rijit" uçlarıyla temsil edilir; ara değer elle Z/β ile verilmelidir.
-- Pano cetvelindeki eski tek panoluk ΔU hesabı (`panel.js computePanel` besleme satırı) bara kanalını bilmez ve besleme kablosunun kesitini
-  kullanmaya devam eder; bara kanalı ΔU'su BARAKANALI tablosunda, raporda ve ağ yük akışında (YUKAKISI) doğrudur.
+- Pano cetvelindeki besleme satırı ve üst panonun "→" satırı bara kanalının R′20 / X′ değerleriyle hesaplanır (kablo kesiti kullanılmaz).
 - Klasik proje zinciri (`sc60909.projectShortCircuit`, pano cetvelindeki Ik3 ve buna bağlı BARAKUVVET ip'si, kesici denetimleri) pano
   beslemesi bara kanalıysa kablo bağıntısı yerine tipin R′20 / X′ değerlerini kullanır (`feederBuswayZ`); faz-PE döngüsü (Ze) de
   c = 1,2·(R′20 + R′pe)·L + j·2·X′·L ile bara kanalından alınır. Besleme satırındaki eski kablo kesiti (S) sonucu etkilemez. Ağ kısa

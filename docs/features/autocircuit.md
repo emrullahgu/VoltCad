@@ -20,7 +20,7 @@ Ayrı ayrı listelenir (her satırda ilgili nesneleri seçen "Seç" düğmesi): 
 - Ib ≤ In ≤ Iz′ — IEC 60364-4-43, 433.1 (Ib < In ise "In ≥ Ib sağlanmıyor").
 - Iz′ = Iz · kθ · kg — Iz: IEC 60364-5-52 Tablo B.52.2–B.52.5 (PVC/XLPE; yüklü iletken 1F: 2, 3F: 3), kθ: Tablo B.52.14, kg: Tablo B.52.17.
 - %e ≤ pano %e sınırı; kaynaktan Σ%e ≤ proje Σ sınırı (girilmişse).
-- Otomatik kesme Zs·Ia ≤ U0 — IEC 60364-4-41, 411.4.4; Ze girilmiş ya da türetilmişse. Zs = Ze + 1,2·L/(k·S) + 1,2·L/(k·Spe), Spe = S; Ia = 5/10/20·In (B/C/D, IEC 60898-1 ani açma üst sınırı). Besleme döngüsü hatası da raporlanır.
+- Otomatik kesme Zs·Ia ≤ U0 — IEC 60364-4-41, 411.4.4; Ze girilmiş ya da türetilmişse. Zs = Ze + √(R² + X²), R = 1,2·L/(k·S) + 1,2·L/(k·Spe), X = 2·x′·L, Spe = S; Ia = 5/10/20·In (B/C/D, IEC 60898-1 ani açma üst sınırı). Besleme döngüsü hatası da raporlanır.
 
 ## Kabuller
 - Devre sınırları ve sembol güçleri kullanıcı girdisidir (proje kabulü); program yönetmelik sınırı uygulamaz. Boş sınır uygulanmaz, ancak her kategori için en az bir sınır zorunludur.
