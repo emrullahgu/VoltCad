@@ -287,6 +287,7 @@ test('DXF: çok öznitelikli ve çok ölçekli, ayrı konumlu nesnenin ek açık
 test('DXF: "1:N" biçiminde olmayan CANNOSCALE okunur ve ölçek değişmedikçe dosyada kalır', () => {
   const d = new CadDocument(); d._scaleList = [{ name: 'Büyük', paper: 1, drawing: 30 }, { name: '1:50', paper: 1, drawing: 50 }]; A.setCannoscale(d, 'Büyük'); d.addEntities('x', [line()]);
   const r = open(writeDxf2004(d)); assert.equal(A.cfgOf(r).cur, 'Büyük'); near(A.curN(r), 30);
+  r.addEntities('z', [line()]); for (const o of [{}, { patch: false }]) assert.equal(open(writeDxf2004(r, o))._nat.scales.length, 2, 'varsayılan ölçekler dosyaya eklenmez');
   A.cfgRef(r).auto = 0; r.addEntities('y', [line()]);
   for (const o of [{}, { patch: false }]) { const z = open(writeDxf2004(r, o)); assert.equal(z._nat.canno, 'Büyük'); assert.equal(z._nat.scales.find((s) => s.name === 'Büyük').drawing, 30); }
   A.setCannoscale(r, '1:50'); const z = open(writeDxf2004(r)); assert.equal(z._nat.canno, '1:50'); z._scaleList = structuredClone(d._scaleList); A.setCannoscale(z, 'Büyük'); assert.equal(open(writeDxf2004(z))._nat.canno, 'Büyük');

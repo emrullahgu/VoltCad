@@ -446,7 +446,8 @@ export function scaleHandles(w) {
   const m = (w._scaleH = new Map()), doc = w.doc, src = doc?._nat?.scales || [];
   w._scalePend = [];
   const cn = w.opts?.dwg ? null : cannoOut(doc); // CANNOSCALE'in adı listede bulunmalı
-  const list = [...(Array.isArray(doc?._scaleList) && doc._scaleList.length ? doc._scaleList : src.length || !cn ? src : scaleListOf(doc)), ...(cn ? [cn] : [])];
+  const own = Array.isArray(doc?._scaleList) && doc._scaleList.length && JSON.stringify(doc._scaleList) !== doc?._nat?.autoList; // autoList: açılışta kurulan liste (annoctx.js addFileScale)
+  const list = [...(own ? doc._scaleList : src.length || !cn ? src : scaleListOf(doc)), ...(cn ? [cn] : [])];
   const usedN = new Set(doc?._nat?.usedScales || []);
   const keys = new Set(src.map((s) => up(s.key)));
   let n = 0;

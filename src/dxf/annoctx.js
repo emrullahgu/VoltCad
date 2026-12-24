@@ -32,7 +32,7 @@ export function addFileScale(doc, name) {
   const nat = doc?._nat, s = (nat?.scales || []).find((x) => up(x.name) === up(name) && x.paper > 0 && x.drawing > 0);
   if (!s) return;
   doc._scaleList = sanitizeList([...scaleListOf(doc), { name: s.name, paper: s.paper, drawing: s.drawing }]);
-  nat.usedScales = [...new Set([...(nat.usedScales || []), ...nat.scales.map((x) => up(x.name))])];
+  nat.autoList = JSON.stringify(doc._scaleList); // kullanıcı değiştirmedikçe bu liste dosyaya yazılmaz (nativerec.js scaleHandles)
 }
 /** Nesnenin bağlam kayıtları: {mgr, dict, list: [{h, key, rec, type, sh, name, def, body}]} ya da null */
 export function contextsOf(e, nat) {
