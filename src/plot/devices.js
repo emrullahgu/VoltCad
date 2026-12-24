@@ -43,8 +43,8 @@ export async function printSvg(svg, opts, env) {
   const d = desk(env);
   const printer = String(opts.device || '').startsWith('printer:') ? opts.device.slice(8) : null;
   if (d?.isDesktop && typeof d.call === 'function') {
-    await d.call('plot', 'print', { svg, widthMm: opts.widthMm, heightMm: opts.heightMm, printer, copies: opts.copies || 1, title: opts.title || 'VoltCAD' });
-    return { ok: true, how: printer ? 'printer' : 'system' };
+    const r = await d.call('plot', 'print', { svg, widthMm: opts.widthMm, heightMm: opts.heightMm, printer, copies: opts.copies || 1, title: opts.title || 'VoltCAD' });
+    return { ok: !r?.canceled, how: printer ? 'printer' : 'system' };
   }
   return browserPrint(svg, opts, env);
 }

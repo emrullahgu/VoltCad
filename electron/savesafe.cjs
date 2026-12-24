@@ -73,6 +73,19 @@ function writeSynced(fsx, file, data) {
   } finally { fsx.closeSync(fd); }
 }
 
+/** Hedefin içeriğini yerinde değiştirir; yarıda kalırsa eski içeriği geri koyar (yedek yoksa önce geçici kopya alınır) */
+function copyInPlace(fsx, from, target, bak) {
+  let keep = bak;
+  if (!keep) { keep = from + '.eski'; fsx.copyFileSync(target, keep); }
+  const size = fsx.statSync(target).size, mtime = fsx.statSync(target).mtimeMs;
+  let broken = false;
+  try { fsx.copyFileSync(from, target); } catch (e) {
+    try { const s = fsx.statSync(target); broken = s.size !== size || s.mtimeMs !== mtime; } catch { broken = true; }
+    if (broken) { try { fsx.copyFileSync(keep, target); broken = false; } catch { e.message += ' (' + keep + ')'; e.kept = keep; } }
+    throw e;
+  } finally { if (!bak && !broken) { try { fsx.unlinkSync(keep); } catch { /* yok */ } } }
+}
+
 /**
  * Güvenli kayıt. Dönüş {path, backup: .bak yolu | null, atomic: boolean, backupError: hata kodu | null}.
  *   backup: true (varsayılan) → hedef varsa ve çizimse önce .bak alınır (o da atomik: kopya → geçici → yeniden adlandırma)
@@ -81,6 +94,8 @@ function writeSynced(fsx, file, data) {
  * Hedef bir sembolik bağlantıysa bağlantının gösterdiği dosyaya yazılır (bağlantı korunur).
  * Yeniden adlandırma kalıcı olarak başarısız olursa (ör. dosya başka programda açık ve paylaşım silmeye kapalı)
  * .bak alındıktan sonra geçici dosyanın içeriği hedefe kopyalanır (atomic:false); geçici dosya her durumda silinir.
+ * Bu kopyalama yarıda kalırsa (dolu disk, ağ) eski içerik .bak'tan ya da kopyalamadan önce alınan geçici yedekten geri konur.
+ * Salt okunur işaretli dosyanın üzerine yazılmaz (kod READONLY): POSIX'te yeniden adlandırma bu işareti aşardı.
  */
 function safeWrite(fsx, file, data, { backup = true } = {}) {
   let target = path.resolve(file);
@@ -88,6 +103,9 @@ function safeWrite(fsx, file, data, { backup = true } = {}) {
   const dir = path.dirname(target), base = path.basename(target);
   let st = null;
   try { st = fsx.statSync(target); } catch { /* yeni dosya */ }
+  if (st && st.isFile()) {
+    try { fsx.accessSync(target, fsx.constants.W_OK); } catch (e) { if (e && ['EPERM', 'EACCES', 'EROFS'].includes(e.code)) throw Object.assign(new Error('salt okunur'), { code: e.code === 'EROFS' ? 'EROFS' : 'READONLY' }); }
+  }
   const tmp = path.join(dir, `.${base}.${process.pid}.${rnd()}.vctmp`);
   let bak = null, atomic = true, backupError = null;
   try {
@@ -105,7 +123,7 @@ function safeWrite(fsx, file, data, { backup = true } = {}) {
     }
     try { renameRetry(fsx, tmp, target); } catch (e) {
       if (!st || !e || !BUSY.includes(e.code)) throw e;
-      fsx.copyFileSync(tmp, target); // atomik değil; ama .bak alındıysa eski sürüm orada ve veri fsync'li geçici dosyadan gelir
+      copyInPlace(fsx, tmp, target, bak); // atomik değil; ama .bak alındıysa eski sürüm orada ve veri fsync'li geçici dosyadan gelir
       atomic = false;
     }
   } finally { try { if (fsx.existsSync(tmp)) fsx.unlinkSync(tmp); } catch { /* yok */ } }

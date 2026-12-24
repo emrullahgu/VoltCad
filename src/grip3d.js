@@ -1,5 +1,5 @@
 // 3B görünümde eksen boyunca taşıma. Ekran uzaklığı perspektifte doğrusal değildir.
-import * as THREE from 'three';
+import { THREE } from './three-late.js';
 import { getSysvar, registerCommitHook } from './ext-api.js';
 import { translate3 } from './kernel3d/solids.js';
 import { transform3Command } from './xform3d.js';

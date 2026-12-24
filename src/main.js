@@ -59,6 +59,8 @@ import { POLAR_INCS, parseAddAng } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
 import { loadPgp } from './cmdline/pgp.js'; // Ü1.3: acad.pgp takma adları (ALIASEDIT: src/ext/pgpedit.js)
 import { nfc, extOf, safeFileName, normalizeEol, nameKey } from './filename.js';
+import { pathKey as fileKey } from './tabs/model.js';
+import { serialQueue } from './openqueue.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
 import { createDialogs } from './ui/dialogs.js';
 import { ownsActivation } from './ui/focus.js';
@@ -545,7 +547,9 @@ const confirmDiscard = (nextPath = null) => saver.confirmUnsaved({ nextPath });
 /** Ü5.9: çizim yeni sekmede açılır (açıksa o sekmeye geçilir → false); sekme yoksa (görüntüleyici) değişiklikler sorulur */
 async function openTarget(path) { return EXT.fileTabs ? EXT.fileTabs.beforeOpen(path) : confirmDiscard(path); }
 
-async function openBuffer(name, buffer, path = null) {
+const inOpenQueue = serialQueue(); // art arda gelen dosyalar geliş sırasıyla açılır
+const openBuffer = (name, buffer, path = null) => inOpenQueue(() => loadBuffer(name, buffer, path));
+async function loadBuffer(name, buffer, path = null) {
   if (!/\.(dwg|dxf)$/i.test(name)) { toast(t('Yalnızca .dwg ve .dxf dosyaları desteklenir'), true); return; }
   if (!(await openTarget(path))) return;
   const disk = saver.readDisk(path, buffer); // Ü2.5: arabellek işçiye aktarılmadan önce; özet çizim yüklenince KENDİ sekmesine yazılır (Ü5.9)
@@ -601,7 +605,7 @@ async function openByType(name, buffer, path = null) {
   name = nfc(name); // macOS dosya seçici / sürükle-bırak adları NFD (ayrışık) gelir: görüntü, karşılaştırma ve uzantı için NFC
   const ext = extOf(name); // büyük/küçük harf duyarsız (.DXF = .dxf)
   if (ext === 'dwg' || ext === 'dxf') return openBuffer(name, buffer, path);
-  if (ext === 'vcad') return openVcad(name, buffer, path);
+  if (ext === 'vcad') return inOpenQueue(() => openVcad(name, buffer, path));
   if (ext === 'dwt' && EXT.templates) return EXT.templates.openFile(name, buffer); // şablon: yeni çizim (src/ext/templates.js)
   if (['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'].includes(ext)) return attachImage(name, buffer, ext);
   const text = () => normalizeEol(decodeText(buffer)); // \r\n, \n ve tek \r (eski Mac) satır sonları
@@ -708,11 +712,24 @@ function newDrawing(tpl = null) {
 const wrap = $('#canvasWrap');
 ['dragenter', 'dragover'].forEach((ev) => wrap.addEventListener(ev, (e) => { e.preventDefault(); wrap.classList.add('dragover'); }));
 ['dragleave', 'drop'].forEach((ev) => wrap.addEventListener(ev, (e) => { e.preventDefault(); if (ev === 'dragleave' && wrap.contains(e.relatedTarget)) return; wrap.classList.remove('dragover'); }));
-wrap.addEventListener('drop', async (e) => {
+const onDropFiles = async (e) => {
   // Ü5.7: dosya tutamağı (Chromium) bırakma olayı içinde istenir → Kaydet aynı dosyaya yazabilir; yoksa düz File
   const items = [...(e.dataTransfer.items || [])].filter((i) => i.kind === 'file'), files = [...e.dataTransfer.files];
   const got = !desktop && items.length && items[0].getAsFileSystemHandle ? items.map((i) => ({ f: i.getAsFile(), h: i.getAsFileSystemHandle().catch(() => null) })) : files.map((f) => ({ f, h: null }));
-  for (const { f, h } of got) { const fh = await h; if (f && fh?.kind !== 'directory') await openFile(f, fh || null); }
+  const own = desktop?.openDropped ? got.map(({ f }) => desktop.openDropped(f).catch(() => null)) : []; // masaüstü: diskteki yoluyla açılır → Ctrl+S aynı dosyaya
+  for (const [i, { f, h }] of got.entries()) {
+    const fh = await h, r = await own[i];
+    if (r?.error) toast(t('Dosya açılamadı: {message}', { message: `${r.name} — ${r.error}` }), true);
+    else if (r) await openAny(r.name, r.data, r.path);
+    else if (f && fh?.kind !== 'directory') await openFile(f, fh || null).catch((err) => toast(t('Dosya açılamadı: {message}', { message: `${f.name} — ${err.message}` }), true));
+  }
+};
+wrap.addEventListener('drop', onDropFiles);
+// Tuvalin dışına (şerit, sekme çubuğu, paletler) bırakılan dosya da açılır; kendi bırakma alanı olan paletler ve pencereler etkilenmez
+for (const ev of ['dragenter', 'dragover', 'drop']) document.addEventListener(ev, (e) => {
+  if (e.defaultPrevented || !e.dataTransfer?.types?.includes('Files') || e.target?.closest?.('dialog, input[type=file]')) return;
+  e.preventDefault();
+  if (ev === 'drop') onDropFiles(e);
 });
 
 // ?file=https://... ile uzak dosya açma (CORS izin veriyorsa)
@@ -784,7 +801,10 @@ async function exportPng(currentView) {
 function printDrawing() {
   if (!doc.items.size) { toast(t('Yazdırılacak çizim yok'), true); return; }
   const c = renderImage(renderer, { maxPx: 5000, darkBg: false });
-  if (desktop?.printImage) { desktop.printImage(c.toDataURL('image/png'), baseName()); return; }
+  if (desktop?.printImage) {
+    desktop.printImage(c.toDataURL('image/png'), baseName()).then((r) => toast(r?.canceled ? t('Yazdırma iptal edildi') : t('Yazıcıya gönderildi')), (err) => toast(t('Yazdırma başarısız: {msg}', { msg: err?.message || err }), true));
+    return;
+  }
   if (!printCanvas(c, baseName())) toast(t('Açılır pencere engellendi — tarayıcı izin vermeli'), true);
 }
 
@@ -1782,12 +1802,12 @@ const IDB = {
       try {
         const r = indexedDB.open('voltcad', 1);
         r.onupgradeneeded = () => r.result.createObjectStore('kv');
-        r.onsuccess = () => { this.db = r.result; res(this.db); };
+        r.onsuccess = () => { const db = r.result; this.db = db; db.onclose = () => { if (this.db === db) this.db = null; }; res(db); }; // depo zorla kapandıysa sonraki yazım yeniden açar
         r.onerror = () => rej(r.error);
       } catch (e) { rej(e); }
     });
   },
-  async put(k, v) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); },
+  async put(k, v) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite', { durability: 'strict' }); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = tx.onabort = () => rej(tx.error); }); },
   async get(k) { const db = await this.open(); return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
   async del(k) { const db = await this.open(); return new Promise((res) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete = res; tx.onerror = res; }); },
 };
@@ -1807,7 +1827,7 @@ async function checkRecovery() {
     const ok = await confirmDialog(t('Kurtarılabilir çizim bulundu'), t('"{name}" için {when} tarihli otomatik kayıt var (kaydedilmemiş değişiklikler). Açılsın mı?', { name: r.name, when }), t('Kurtar'));
     if (ok) {
       const base0 = (r.name || 'kurtarilan').replace(/\.(dwg|dxf|vcad)$/i, '');
-      if (r.vcad) await openVcad(base0 + '_kurtarilan.vcad', recordBytes(r.vcad));
+      if (r.vcad) await inOpenQueue(() => openVcad(base0 + '_kurtarilan.vcad', recordBytes(r.vcad)));
       else await openBuffer(base0 + '_kurtarilan.dxf', new TextEncoder().encode(r.dxf).buffer);
       doc.dirty = true; updateTitle();
     } else await IDB.del('recovery');
@@ -1818,18 +1838,19 @@ async function checkRecovery() {
 function recentFiles() { try { return JSON.parse(localStorage.getItem('voltcad.recent') || '[]'); } catch { return []; } }
 function pushRecent(path) {
   if (!path) return;
-  const list = [path, ...recentFiles().filter((p) => p !== path)].slice(0, 10);
+  const list = [path, ...recentFiles().filter((p) => fileKey(p) !== fileKey(path))].slice(0, 10); // c:\A.dwg = C:\a.dwg (Windows)
   try { localStorage.setItem('voltcad.recent', JSON.stringify(list)); } catch { /* yok say */ }
   renderRecent();
 }
 /** Son dosyayı aç (.vcad dahil); açılamazsa false */
 async function openRecent(p) {
-  const f = await desktop?.openPath?.(p);
+  const f = await desktop?.openPath?.(p, { why: true });
+  if (f?.error) { toast(t('Dosya açılamadı: {message}', { message: `${p} — ${f.error}` }), true); return false; }
   if (!f) { toast(t('Dosya bulunamadı veya erişim izni yok (bir kez "Aç" penceresinden açın): ') + p, true); return false; }
   await openAny(f.name, f.data, f.path);
   return true;
 }
-app.recentFiles = { list: recentFiles, open: (p) => openRecent(p), set: (l) => { try { localStorage.setItem('voltcad.recent', JSON.stringify(l)); } catch { /* yok say */ } renderRecent(); } }; // SONDOSYALAR (src/ui/recentdlg.js)
+app.recentFiles = { list: recentFiles, open: (p) => openRecent(p), set: (l) => { if (!l.length) desktop?.clearRecent?.(); try { localStorage.setItem('voltcad.recent', JSON.stringify(l)); } catch { /* yok say */ } renderRecent(); } }; // SONDOSYALAR (src/ui/recentdlg.js)
 function renderRecent() {
   const box = $('#recentList');
   if (!box) return;

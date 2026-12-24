@@ -13,16 +13,16 @@ const ARG_EXT = /\.(dwg|dxf|vcad|pdf|lsp|scr)$/i;
 const pathFor = (platform) => (!platform || platform === process.platform ? path : platform === 'win32' ? path.win32 : path.posix);
 
 /**
- * Bağımsız değişken listesinden (process.argv ya da 'second-instance' argv'si) açılacak ilk dosyayı bulur.
+ * Bağımsız değişken listesinden (process.argv ya da 'second-instance' argv'si) açılacak dosyaları bulur (yinelenenler bir kez).
  *  - Windows Gezgini ve macOS/Linux kabukları yolu düz metin verir; Linux masaüstü ortamları (.desktop "Exec=… %U")
  *    file:// adresi de verebilir: url.fileURLToPath ile çözülür (Türkçe karakter / boşluk yüzde-kodlu gelir).
  *  - Göreli yol, o örneğin çalışma klasörüne göre çözülür (ikinci örnekte 'second-instance' workingDirectory'si).
  *  - Chromium / Electron anahtarları ("--allow-file-access…", macOS "-psn_…") atlanır.
  * opts: {skip, cwd, exists, platform, ext}
  */
-function fileFromArgv(argv, { skip = 1, cwd = process.cwd(), exists = () => true, platform = process.platform, ext = ARG_EXT } = {}) {
-  if (!Array.isArray(argv)) return null;
-  const P = pathFor(platform);
+function filesFromArgv(argv, { skip = 1, cwd = process.cwd(), exists = () => true, platform = process.platform, ext = ARG_EXT } = {}) {
+  if (!Array.isArray(argv)) return [];
+  const P = pathFor(platform), out = new Map();
   for (const raw of argv.slice(skip)) {
     if (typeof raw !== 'string' || !raw || raw.startsWith('-') || raw.includes('\0')) continue;
     let p = raw;
@@ -31,10 +31,12 @@ function fileFromArgv(argv, { skip = 1, cwd = process.cwd(), exists = () => true
     }
     if (!ext.test(p)) continue;
     p = P.resolve(typeof cwd === 'string' && cwd ? cwd : process.cwd(), p);
-    try { if (exists(p)) return p; } catch { /* erişilemiyor: sıradakine bak */ }
+    try { if (exists(p) && !out.has(pathKey(p, platform))) out.set(pathKey(p, platform), p); } catch { /* erişilemiyor: sıradakine bak */ }
   }
-  return null;
+  return [...out.values()];
 }
+/** İlk dosya ya da null */
+const fileFromArgv = (argv, opts) => filesFromArgv(argv, opts)[0] || null;
 
 /**
  * Güvenilir yol anahtarı: Windows'ta büyük/küçük harf duyarsız; macOS'ta Unicode NFC (HFS+ / Finder adları NFD verebilir:
@@ -103,7 +105,7 @@ function menuTemplate(platform = process.platform, { appName = 'VoltCad 2026', i
         { type: 'separator' }, { role: 'quit', label: t('{app} uygulamasından çık', { app: appName }) },
       ],
     },
-    { label: t('Dosya'), role: 'fileMenu', submenu: [{ role: 'close', label: t('Pencereyi kapat') }] },
+    { label: t('Dosya'), role: 'fileMenu', submenu: [{ role: 'recentDocuments', label: t('Son dosyalar'), submenu: [{ role: 'clearRecentDocuments', label: t('Listeyi temizle') }] }, { type: 'separator' }, { role: 'close', label: t('Pencereyi kapat') }] },
     {
       label: t('Düzen'), role: 'editMenu', submenu: [
         { role: 'undo', label: t('Geri al') }, { role: 'redo', label: t('Yinele') }, { type: 'separator' },
@@ -189,4 +191,4 @@ function pinUserData(app) {
   } catch { return false; }
 }
 
-module.exports = { pinUserData, DATA_DIR_NAME, ARG_EXT, fileFromArgv, pathKey, resolveAppPath, iconPath, menuTemplate, closePrompt, quitOnAllClosed, dialogDir, dirExists, dialogDefaultPath };
+module.exports = { pinUserData, DATA_DIR_NAME, ARG_EXT, filesFromArgv, fileFromArgv, pathKey, resolveAppPath, iconPath, menuTemplate, closePrompt, quitOnAllClosed, dialogDir, dirExists, dialogDefaultPath };

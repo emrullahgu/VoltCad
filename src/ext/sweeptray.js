@@ -9,7 +9,8 @@
 // hesabı varsa renk: sınır aşıldı kırmızı, uyarı sarı. Kalıcılık: _tray nesnede (.vcad) ve DXF 2004 VOLTCAD XDATA'sında;
 // ayarlar ve kablo seçimi .vcad belge verisi 'tray3d' (registerNativeHook). Kural paketi: src/rules/tray3d.js.
 // Saf mantık: src/model3d.js (sweepProfile, pathOfEntity), src/tray3d.js. Belge: docs/features/sweeptray.md
-import { ShapeUtils, Vector2 } from 'three';
+import { ShapeUtils } from 'three/src/extras/ShapeUtils.js'; // yalnız üçgenleyici: three.js'in tamamı ilk yüklemeye girmez
+import { Vector2 } from 'three/src/math/Vector2.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerNativeHook, registerXdataField, registerView3dProvider, getSysvar, getHost,
 } from '../ext-api.js';

@@ -287,6 +287,9 @@ export function createTabs(o) {
     if (x) return writeRec(x);
   }
 
+  /** İşletim sistemi oturumu kapanıyor: kaydedilmemiş bütün çizimlerin kurtarma kaydı hemen yazılır */
+  async function flush() { for (const x of [...tabs]) if (unsaved(x) && (x.doc.items.size || x.projDirty)) await writeRec(x); }
+
   // ---------------- belge olayları ----------------
   function onDoc(kind, inf) {
     if (inf?.switch) return;
@@ -332,7 +335,7 @@ export function createTabs(o) {
     openElsewhere: (p) => { const k = pathKey(p); return !!k && tabs.some((x) => x !== active && [info(x).filePath, info(x).savePath].some((q) => pathKey(q) === k)); }, paint: () => changed('mark'), handleElsewhere,
     /** Öbür sekmelerin dosyaları: ana süreç, kayıt penceresinde bunlardan biri seçilirse yazmaz */
     pathsElsewhere: () => [...new Set(tabs.filter((x) => x !== active).flatMap((x) => [info(x).filePath, info(x).savePath]).filter(Boolean))],
-    saveTab, projectChanged, saved, background, onDoc, tick, writeRec, keepProject, handleOf, activateHandle, byPath,
+    saveTab, projectChanged, saved, background, onDoc, tick, flush, writeRec, keepProject, handleOf, activateHandle, byPath,
     _doSwitch: doSwitch,
   };
 }

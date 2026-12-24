@@ -167,7 +167,7 @@ function loadMain(userData, { versions, lock = true, answer = 0 } = {}) {
       isPackaged: true, getName: () => 'VoltCAD Viewer', getVersion: () => '0.8.1',
       getPath: (n) => (n === 'userData' ? ctl.userData : path.join(userData, '..', n)),
       setPath: (n, p) => { ctl.order.push('setPath'); ctl.setPath.push([n, p]); if (n === 'userData') ctl.userData = p; },
-      requestSingleInstanceLock: () => { ctl.order.push('lock'); return lock; },
+      requestSingleInstanceLock: (d) => { ctl.order.push('lock'); if (!lock) fs.writeFileSync(path.join(ctl.userData, 'instance-ack'), d.ack); return lock; }, // çalışan program işareti yanıtlar (electron/instance.cjs)
       quit() { ctl.quit++; }, on: (ev, f) => { appEvents[ev] = f; }, whenReady: () => readyP,
     },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} },
@@ -256,7 +256,8 @@ test('main: ikinci örnek (kilit alınamadı) yedek almaz; Electron sürümü bi
   const ud = makeProfile(path.join(tmpDir(), 'VoltCAD Viewer'), { marker: markerOf(E39) });
   try {
     const M = loadMain(ud, { versions: E45, lock: false });
-    assert.equal(M.ctl.quit, 1);
+    await wait(50);
+    assert.equal(M.ctl.quit, 1); assert.equal(M.windows.length, 0);
     assert.equal(fs.existsSync(path.join(ud, G.BACKUP_DIR)), false);
     const ud2 = makeProfile(path.join(tmpDir(), 'VoltCAD Viewer'), { marker: markerOf(E45) });
     const N = loadMain(ud2, { versions: { electron: undefined, chrome: undefined } });

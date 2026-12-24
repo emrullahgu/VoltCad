@@ -3,6 +3,7 @@
 // Not: 3DSOLID/REGION/BODY (ACIS) geometrisini src/acis (registerView3dProvider) çizer; verisi çözülemeyen katı burada sayılıp bildirilir.
 import { tameAngle } from './angle.js'; // Ü7
 import * as THREE from 'three';
+import { setThree } from './three-late.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { mul, translate, rotate, scale, apply, bulgePts, tess, I, entColor, FLIP_OCS, inBlockChain, minsertGrid, wholeTessPass, budgetShare, TESS_LIMITS } from './geometry.js';
 import { displayColor } from './colors.js';
@@ -14,6 +15,7 @@ import { isTilted, isTiltedOcs, normalOf, ocsAxes, planeCopy } from './ocs.js'; 
 import { activePlane, clipPlaneParams, makePlane, sectionBasis, sectionCaps, triangleComponents } from './section3d.js'; // d3b/section3d
 import { buildBVH } from './geom/bvh.js'; // d3b/section3d
 import { ownedArray } from './pick3d.js'; // 3B seçim: parça → nesne kimliği
+setThree(THREE); // src/ext/pick3d.js, src/grip3d.js
 
 const TAU = Math.PI * 2;
 /** Bloğu tess() ile açılan türler (2B tesselasyon yolu) */

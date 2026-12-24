@@ -74,6 +74,6 @@ Bir eklenti çizime bağlı veriyi modül değişkeninde tutuyorsa sekme değiş
   denetim ve revizyon etkisi sonuçları. Karşılaştırma ve 3B görünüm kapanır.
 - LISP değişkenleri ile ORTHO, SNAP, ızgara gibi yardımcılar bütün çizimlerde ortaktır.
 - Belgeler bellekte tam tutulur; arka plandaki çizim boşaltılmaz. Bellek azalınca uyarı verilir.
-- Masaüstünde diskteki değişiklik yalnız etkin çizim için anında izlenir; diğerleri sekmesine geçince denetlenir.
+- Masaüstünde bütün sekmelerin dosyaları izlenir ([masaustu](masaustu.md)); arka plandaki değişikliğin sorusu sekmesine geçince sorulur.
 - Arka plandayken yeni adla kaydedilen çizimin kilidi sekmesine dönünce yenilenir.
 - Web görüntüleyicide çizim sekmesi yoktur.

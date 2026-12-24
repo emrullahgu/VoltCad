@@ -96,7 +96,7 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'cabinet.js': ['xdataFields'],
   'cabviews.js': ['xdataFields', 'view3dProviders'], // 3B pano önizlemesi yalnız .vcad proje panolarından
   'catalog.js': ['xdataFields'],
-  'checkout.js': ['fileReady'], // dosya kilidi denetimi
+  'checkout.js': ['fileReady', 'changedOnDisk'], // dosya kilidi denetimi; diskte değişti işareti (seçmeli çağrılır)
   'count.js': ['loadHooks'], // sayım tablosunun canlı güncellenmesi (tablo çizimde olduğu gibi görünür)
   'devices.js': ['loadHooks', 'xdataFields', 'nativeHooks'], // önceki belgenin durumunu siler
   'emergency.js': ['xdataFields', 'nativeHooks'],

@@ -177,7 +177,8 @@ export async function runPlot(setup, ctx, H = getHost(), { copies = 1, toFile = 
       return true;
     }
     const r = await printSvg(svg, { device: s.device, widthMm: wmm, heightMm: hmm, copies, title: base });
-    say(r.how === 'printer' ? t('Yazıcıya gönderildi: {name}', { name: s.device.slice(8) }) : t('Yazdırma diyaloğu açıldı'));
+    if (!r.ok) return cancelled();
+    say(r.how === 'printer' ? t('Yazıcıya gönderildi: {name}', { name: s.device.slice(8) }) : r.how === 'system' ? t('Yazıcıya gönderildi') : t('Yazdırma diyaloğu açıldı'));
     return true;
   } catch (err) {
     console.error(err);

@@ -1,13 +1,18 @@
 // Masaüstü köprüsü: yalnızca dar ve güvenli bir API açılır
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+// Electron'un "Error invoking remote method '…': Error: " öneki kullanıcıya gösterilmez
+const plain = (e) => { throw new Error(String(e?.message || e).replace(/^Error invoking remote method '[^']*': (?:\w*Error: )?/, '')); };
 
 contextBridge.exposeInMainWorld('desktop', {
   isDesktop: true,
-  openFile: (filters, opts) => ipcRenderer.invoke('open-file', filters, opts),
-  openPath: (p) => ipcRenderer.invoke('open-path', p),
-  saveFile: (opts) => ipcRenderer.invoke('save-file', opts),
+  openFile: (filters, opts) => ipcRenderer.invoke('open-file', filters, opts).catch(plain),
+  openPath: (p, opts) => ipcRenderer.invoke('open-path', p, opts),
+  // bırakılan dosya: yol yalnız işletim sisteminin verdiği File nesnesinden okunur; sayfanın ürettiği File için boş döner
+  openDropped: (file) => { let p = ''; try { p = webUtils.getPathForFile(file); } catch { /* File değil */ } return p ? ipcRenderer.invoke('open-dropped', p) : Promise.resolve(null); },
+  clearRecent: () => ipcRenderer.send('recent-clear'),
+  saveFile: (opts) => ipcRenderer.invoke('save-file', opts).catch(plain),
   setState: (s) => ipcRenderer.send('set-state', s),
-  printImage: (dataUrl, title) => ipcRenderer.invoke('print-image', { dataUrl, title }),
+  printImage: (dataUrl, title) => ipcRenderer.invoke('print-image', { dataUrl, title }).catch(plain),
   onOpenFile: (cb) => ipcRenderer.on('open-file', (_e, f) => cb(f)),
   // oluşturucu hazır: abonelikler kuruldu, ana süreç bekleyen dosyayı (komut satırı / ikinci örnek / Finder) şimdi gönderir
   rendererReady: () => ipcRenderer.send('renderer-ready'),
@@ -16,7 +21,7 @@ contextBridge.exposeInMainWorld('desktop', {
   releaseLock: (p) => ipcRenderer.invoke('lock-release', p),
   queryLock: (p) => ipcRenderer.invoke('lock-query', p),
   whoHas: () => ipcRenderer.invoke('lock-whohas'),
-  watchFile: (p) => ipcRenderer.invoke('watch-file', p),
+  watchFile: (p, opts) => ipcRenderer.invoke('watch-file', p, opts), // opts.background: arka plandaki sekmelerin yolları
   checkFile: () => ipcRenderer.invoke('check-file'),
   reloadFile: (p) => ipcRenderer.invoke('reload-file', p),
   onExternalChange: (cb) => ipcRenderer.on('file-event', (_e, ev) => cb(ev)),
