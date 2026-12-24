@@ -176,5 +176,11 @@
   "Çoklu kılavuz stili": "Multileader style",
   "Kılavuz sayısı": "Leader count",
   "Ok": "Arrowhead",
-  "Çoklu çizgi stili": "Multiline style"
+  "Çoklu çizgi stili": "Multiline style",
+  "özellik\u0004Sabit": "Constant",
+  "özellik\u0004Doğrula": "Verify",
+  "Hacim": "Volume",
+  "Yüzey alanı": "Surface area",
+  "Açıklama deseni (AutoCAD joker: * ? # @ . [..] ~ ,)": "Description pattern (AutoCAD wildcards: * ? # @ . [..] ~ ,)",
+  "Geçersiz açıklama deseni: {pattern}": "Invalid description pattern: {pattern}"
 }

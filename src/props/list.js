@@ -17,7 +17,7 @@ function valueText(def, v, c, unit) {
   if (def.kind === 'enum' || def.kind === 'lw') return String((def.opts?.(c, null) || []).find(([k]) => k === v)?.[1] ?? v);
   if (typeof v !== 'number') return String(v ?? '');
   const s = Math.abs(v) < 1e-3 && v !== 0 ? String(+v.toPrecision(4)) : fmtNum(+v.toFixed(4), 12);
-  return def.unit === 'deg' ? s + '°' : def.unit === 'A' && unit ? `${s} ${unit}²` : def.unit === 'L' && unit ? `${s} ${unit}` : s;
+  return def.unit === 'deg' ? s + '°' : def.unit === 'A' && unit ? `${s} ${unit}²` : def.unit === 'V' && unit ? `${s} ${unit}³` : def.unit === 'L' && unit ? `${s} ${unit}` : s;
 }
 
 /** Nesnenin LIST satırları. o: {ctx (editorCtx), space: 'Model' | pafta adı, unit: birim adı, f: sayı biçimi} */

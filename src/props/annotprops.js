@@ -1,10 +1,12 @@
-// R6 — Çoklu kılavuz, kılavuz, çoklu çizgi, maske, tolerans ve tablo için palet / QSELECT / LIST alanları. DOM yok.
+// R6 — Çoklu kılavuz, kılavuz, çoklu çizgi, maske, öznitelik tanımı, tolerans ve 3B katı için palet / QSELECT / LIST alanları. DOM yok.
 // Yalnız VoltCAD'in kurduğu (yerel) çoklu kılavuz düzenlenir; ötekiler salt okunurdur (dosyadaki kayıt olduğu gibi yazılır).
 // Belge: docs/features/ozellikler.md
-import { t } from '../i18n.js';
-import { registerEntityProps } from './registry.js';
+import { t, tc } from '../i18n.js';
+import { registerEntityProps, defsFor, textPos } from './registry.js';
 import { isNativeML, layoutMLeader } from '../mleader.js';
 import { cleanMText } from '../geometry.js';
+import { ATT_FLAGS, attText, tagError } from '../block/core.js';
+import { solidInfo } from '../kernel3d/api.js';
 
 const fin = Number.isFinite;
 const num = (v) => (fin(+v) && v !== null && v !== '' ? +v : NaN);
@@ -35,4 +37,34 @@ registerEntityProps('MLINE', [
 ]);
 registerEntityProps('WIPEOUT', [
   { key: 'iframe', cat: 'misc', label: t('Çerçeve'), kind: 'bool', get: (e) => e._frame !== false },
+]);
+
+// ---- öznitelik tanımı: yazı alanları düz nesnede ya da (DWG) e.text içindedir; ikisi de TEXT alanlarıyla düzenlenir
+const onText = (d) => ({ ...d, get: (e, c) => d.get(attText(e), c), set: d.set && ((e, v, c) => d.set(attText(e), v, c)), valid: d.valid && ((v, e, c) => d.valid(v, attText(e), c)),
+  opts: d.opts && ((c, e) => d.opts(c, e && attText(e))) });
+const flag = (k, label) => ({ key: 'att' + k, cat: 'misc', label, kind: 'bool', get: (e) => ((e.flags || 0) & ATT_FLAGS[k]) !== 0, set: (e, v) => { e.flags = v ? (e.flags || 0) | ATT_FLAGS[k] : (e.flags || 0) & ~ATT_FLAGS[k]; } });
+registerEntityProps('ATTDEF', [
+  { key: 'tag', cat: 'text', label: t('Etiket'), kind: 'text', get: (e) => e.tag || '', set: (e, v) => { e.tag = String(v).trim().toUpperCase(); }, valid: (v) => !tagError(v) },
+  { key: 'prompt', cat: 'text', label: t('İstem'), kind: 'text', get: (e) => e.prompt || '', set: (e, v) => { e.prompt = String(v); } },
+  ...defsFor('TEXT').filter((d) => d.cat === 'text').map((d) => onText(d.key === 'contents' ? { ...d, label: t('Varsayılan') } : d)),
+  ...textPos((e) => attText(e)),
+  flag('invisible', t('Görünmez')), flag('constant', tc('özellik', 'Sabit')), flag('verify', tc('özellik', 'Doğrula')), flag('preset', t('Ön ayarlı')),
+]);
+
+// ---- tolerans: dosyadaki kayıt olduğu gibi yazılır, bu yüzden salt okunur
+const tolText = (e) => String(e.text ?? '').replace(/\{\\Fgdt;([a-z])\}/gi, '$1').replace(/%%v/gi, ' | ').replace(/\^J|\n/g, ' / ').replace(/(\s*\|\s*)+(?=\/|$)/g, ' ').trim();
+const moved = (e, k) => { const p = e.insertionPoint, m = e._xf; if (!p) return null; return m ? [m[0] * p.x + m[2] * p.y + m[4], m[1] * p.x + m[3] * p.y + m[5]][k] : [p.x, p.y][k]; };
+registerEntityProps('TOLERANCE', [
+  { key: 'contents', cat: 'text', label: t('İçerik'), kind: 'text', get: tolText },
+  { key: 'dimstyle', cat: 'misc', label: t('Ölçü stili'), kind: 'text', get: (e) => e.styleName || 'Standard' },
+  ...[0, 1].map((k) => ({ key: 'pos' + 'XY'[k], cat: 'geometry', label: `${t('Konum')} ${'XY'[k]}`, kind: 'num', unit: 'L', get: (e, c) => (e.insertionPoint ? c.toU([moved(e, 0), moved(e, 1)])[k] : NaN) })),
+]);
+
+// ---- 3B katı (VSOLID): yalnız tek seçimde hesaplanır (ağdan ya da kesin B-rep önbelleğinden)
+const infos = new WeakMap();
+const info = (e) => { if (!infos.has(e)) { let i = null; try { i = solidInfo(e); } catch { /* ağ okunamadı */ } infos.set(e, i); } return infos.get(e); };
+const measure = (key, label, get, unit) => ({ key, cat: 'geometry', label, kind: 'num', single: true, q: false, unit, get: (e) => { const i = info(e); return i ? get(i) : NaN; } });
+registerEntityProps('VSOLID', [
+  measure('volume', t('Hacim'), (i) => i.volume, 'V'), measure('sarea', t('Yüzey alanı'), (i) => i.area, 'A'),
+  ...['X', 'Y', 'Z'].map((k, n) => measure('size' + k, `${t('Boyut')} ${k}`, (i) => i.bbox[n + 3] - i.bbox[n], 'L')),
 ]);

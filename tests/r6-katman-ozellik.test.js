@@ -22,7 +22,12 @@ import { setProps } from '../src/ext/layerpalette.js';
 import { isVpFrozen } from '../src/vplayers.js';
 import { buildMLeader } from '../src/mleader.js';
 import { applyField } from '../src/props/model.js';
-import { adoptCurrent, noteCurrent, vcadCurrent } from '../src/props/current.js';
+import { adoptCurrent, layerNamed, noteCurrent, vcadCurrent } from '../src/props/current.js';
+import * as LS from '../src/layerstates.js';
+import { ACI, setLayerColor } from '../src/colors.js';
+import { makeAttdef } from '../src/block/core.js';
+import { makeSolidEntity } from '../src/kernel3d/api.js';
+import { makeMesh } from '../src/kernel3d/mesh.js';
 import '../src/ext/laytools.js';
 import '../src/ext/laytools2.js';
 import '../src/ext/propspalette.js';
@@ -263,4 +268,63 @@ test('DWG: geçerli katman, renk ve çizgi tipi başlıktan okunur', async () =>
     const { doc: d } = openDocument(env, f, new Uint8Array(fs.readFileSync(new URL('../samples/' + f, import.meta.url))));
     assert.ok(d.layers.has(d.header.CLAYER), f); assert.equal(d.header.CECOLOR, 256); assert.equal(d.header.CELTYPE, 'BYLAYER');
   }
+});
+
+test('özellikler: öznitelik tanımının alanları düzenlenir (düz ve iç içe yazı) ve DXF\'te korunur', async () => {
+  const doc = new CadDocument();
+  const flat = makeAttdef({ tag: 'NO', prompt: 'Numara', value: '1', height: 2.5, pt: [10, 20], layer: '0' });
+  const nested = { type: 'ATTDEF', layer: '0', colorIndex: 256, tag: 'AD', prompt: 'Ad', flags: 1, text: { startPoint: { x: 1, y: 2 }, endPoint: { x: 0, y: 0 }, textHeight: 3, rotation: 0, styleName: 'Standard', halign: 0, valign: 0 } };
+  const ids = doc.addEntities('x', [flat, nested]);
+  const c = ctxOf({ doc }), defs = defsFor('ATTDEF', null, c), D = (k) => defs.find((d) => d.key === k);
+  const set = (k, v, on = ids) => applyField(doc, on, D(k), v, c);
+  assert.equal(set('height', 5).n, 2);
+  assert.equal(set('prompt', 'Yeni istem').n, 2);
+  assert.equal(set('contents', 'varsayılan').n, 2);
+  assert.equal(set('attconstant', true).n, 2);
+  assert.equal(set('attinvisible', false).n, 1);
+  assert.equal(set('posX', 100).n, 2);
+  assert.ok(set('tag', 'BOŞ LUK').error);
+  assert.equal(set('tag', 'pano', [ids[0]]).n, 1);
+  const get = (id, k) => D(k).get(doc.items.get(id).e, c);
+  for (const id of ids) assert.deepEqual(['height', 'prompt', 'contents', 'attconstant', 'attinvisible', 'posX'].map((k) => get(id, k)), [5, 'Yeni istem', 'varsayılan', true, false, 100]);
+  assert.equal(typeof doc.items.get(ids[1]).e.text, 'object');
+  const env = await createEnv({ fork: false });
+  const back = [...openDocument(env, 'a.dxf', new TextEncoder().encode(writeDxf2004(doc))).doc.items.values()].map((i) => i.e).filter((e) => e.type === 'ATTDEF');
+  assert.deepEqual(back.map((e) => ['tag', 'prompt', 'contents', 'height', 'attconstant', 'posX'].map((k) => D(k).get(e, c))),
+    [['PANO', 'Yeni istem', 'varsayılan', 5, true, 100], ['AD', 'Yeni istem', 'varsayılan', 5, true, 100]]);
+  doc.undo(); assert.equal(get(ids[0], 'tag'), 'NO');
+});
+
+test('özellikler: 3B katıda hacim, alan ve boyut; toleransta içerik ve konum', () => {
+  const pos = [0, 0, 0, 2, 0, 0, 2, 3, 0, 0, 3, 0, 0, 0, 4, 2, 0, 4, 2, 3, 4, 0, 3, 4];
+  const tri = [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7];
+  const e = makeSolidEntity(makeMesh(pos, tri), { layer: '0' }), c = ctxOf();
+  const v = Object.fromEntries(defsFor('VSOLID', e, c).filter((d) => d.cat === 'geometry').map((d) => [d.key, d.get(e, c)]));
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-4, `${a} ≠ ${b}`);
+  near(v.volume, 24); near(v.sarea, 52); near(v.sizeX, 2); near(v.sizeY, 3); near(v.sizeZ, 4);
+  const tol = { type: 'TOLERANCE', layer: '0', styleName: 'ISO-25', insertionPoint: { x: 5, y: 6, z: 0 }, text: '{\\Fgdt;j}%%v0.1%%vA', _xf: [1, 0, 0, 1, 10, 0] };
+  const T = Object.fromEntries(defsFor('TOLERANCE', tol, c).map((d) => [d.key, d]));
+  assert.equal(T.contents.get(tol, c), 'j | 0.1 | A'); assert.equal(T.contents.set, undefined);
+  assert.deepEqual([T.posX.get(tol, c), T.posY.get(tol, c)], [15, 6]);
+});
+
+test('katman durumu: renkten bulunamayan ACI (10, 50 …) geri yüklemede korunur, renk değişince eskisi kalmaz', () => {
+  const doc = new CadDocument();
+  setLayerColor(doc.addLayer('A'), ACI[10], 10);
+  assert.equal(doc.layers.get('A').aci, 10);
+  const s = LS.captureState(doc, '0', { name: 'D' });
+  setLayerColor(doc.layers.get('A'), ACI[3], 3);
+  const r = LS.computeRestore(doc, s);
+  LS.applyEdits(doc, r.edits, 'after'); assert.equal(doc.layers.get('A').aci, 10); assert.equal(doc.layers.get('A').color, ACI[10]);
+  LS.applyEdits(doc, r.edits, 'before'); assert.equal(doc.layers.get('A').aci, undefined); assert.equal(doc.layers.get('A').color, ACI[3]);
+  assert.equal([LS.parseLas(LS.exportLas([s]))].flat().map((x) => x.states?.[0] ?? x)[0].layers.find((L) => L.name === 'A').aci, 10);
+});
+
+test('katman süzgeci: çizdir ve açıklama koşulu; ad eşleşmesi i/I ayrımı yapmaz', () => {
+  const doc = new CadDocument();
+  doc.addLayer('WIRING').plot = false; doc.addLayer('B').desc = 'Kuvvet tesisatı';
+  const m = (rules) => [...doc.layers.values()].filter((L) => LS.filterMatch(L, LS.normalizeFilter({ type: 'prop', name: 'F', rules }))).map((L) => L.name);
+  assert.deepEqual(m({ plot: false }), ['WIRING']);
+  assert.deepEqual(m({ desc: 'Kuvvet*' }), ['B']);
+  assert.equal(layerNamed(doc, 'wiring'), 'WIRING');
 });

@@ -54,8 +54,8 @@ function roText(H, def, f) {
   if (def.kind === 'color') return colorText(v);
   if (def.kind === 'enum' || def.kind === 'lw') return (def.opts?.(null, null) || []).find(([k]) => k === v)?.[1] ?? String(v);
   if (typeof v !== 'number') return String(v ?? '');
-  const u = def.unit === 'A' ? H.editor.unitName() : '';
-  return numText(v) + (u ? ` ${u}²` : '');
+  const u = def.unit === 'A' || def.unit === 'V' ? H.editor.unitName() : '';
+  return numText(v) + (u ? ` ${u}${def.unit === 'V' ? '³' : '²'}` : '');
 }
 const labelOf = (def) => (def.unit === 'deg' ? `${def.label} (°)` : def.label);
 

@@ -231,6 +231,8 @@ const justKey = (e) => `${e.halign || 0},${e.valign || 0}`;
 /** Yazının çizildiği nokta: hizalı yazıda hizalama noktası, sola dayalıda başlangıç noktası */
 const textAnchor = (e) => ((e.halign || e.valign) && e.endPoint && (e.endPoint.x !== 0 || e.endPoint.y !== 0) ? e.endPoint : e.startPoint);
 const TSTYLE = { key: 'tstyle', cat: 'text', label: t('Stil'), kind: 'tstyle', get: (e) => String(e.styleName || 'Standard').toUpperCase(), set: (e, v) => { e.styleName = v; } };
+/** Yazı konumu alanları; hold(e): yazı alanlarını taşıyan nesne (öznitelik tanımında e.text olabilir) */
+export const textPos = (hold) => pt('pos', t('Konum'), (e) => textAnchor(hold(e)), moves);
 const TEXT = [
   { key: 'contents', cat: 'text', label: t('İçerik'), kind: 'text', get: (e) => e.text ?? '', set: (e, v) => { e.text = v; } }, TSTYLE,
   { key: 'justify', cat: 'text', label: tc('özellik', 'Hizalama'), kind: 'enum', get: justKey, opts: (c, e) => JUST.filter(([k]) => !/^[35],/.test(k) || (e && justKey(e) === k)),
@@ -241,7 +243,7 @@ const TEXT = [
   { key: 'rotation', cat: 'text', label: t('Dönme açısı'), kind: 'num', unit: 'deg', get: (e, c) => deg360((e.rotation || 0) - c.ua), set: (e, v, c) => { e.rotation = v / R2D + c.ua; }, valid: fin },
   { key: 'widthFactor', cat: 'text', label: t('Genişlik faktörü'), kind: 'num', get: (e) => e.xScale || 1, set: (e, v) => { e.xScale = v; }, valid: pos },
   { key: 'oblique', cat: 'text', label: t('Eğiklik'), kind: 'num', unit: 'deg', get: (e) => (e.obliqueAngle || 0) * R2D, set: (e, v) => { e.obliqueAngle = v / R2D; }, valid: (v) => fin(v) && Math.abs(v) <= 85 },
-  ...pt('pos', t('Konum'), textAnchor, moves),
+  ...textPos((e) => e),
   { key: 'upside', cat: 'misc', label: t('Baş aşağı'), kind: 'bool', q: false, get: (e) => (e.generationFlag & 4) === 4 },
   { key: 'backward', cat: 'misc', label: t('Ters yazı'), kind: 'bool', q: false, get: (e) => (e.generationFlag & 2) === 2 },
 ];
@@ -258,7 +260,6 @@ const MTEXT = [
   { key: 'defWidth', cat: 'text', label: t('Tanımlı genişlik'), kind: 'num', unit: 'L', get: (e) => e.rectWidth || 0, set: (e, v) => { e.rectWidth = v; }, valid: nonNeg },
   ...pt('pos', t('Konum'), (e) => e.insertionPoint, moves),
 ];
-const ATTDEF = [{ key: 'tag', cat: 'text', label: t('Etiket'), kind: 'text', get: (e) => e.tag || '' }];
 
 // ------------------------------------------------------------------ blok
 const scaleF = (k, L) => ({ key: k, cat: 'geometry', label: t('Ölçek {k}', { k: L }), kind: 'num', get: (e) => e[k] ?? 1, set: (e, v) => setInsertAxisScale(e, k, v), valid: (v) => fin(v) && v !== 0 });
@@ -358,7 +359,7 @@ const IMAGE = [
 
 const TYPES = {
   LINE, CIRCLE, ARC, LWPOLYLINE: POLY, POLYLINE2D: POLY, POLYLINE3D: POLY3D, ELLIPSE, SPLINE, POINT, RAY, XLINE: RAY,
-  SOLID: SOLID2, TRACE: SOLID2, '3DFACE': SOLID2, TEXT, MTEXT, ATTDEF, INSERT, HATCH, DIMENSION, IMAGE, REGION: [areaF],
+  SOLID: SOLID2, TRACE: SOLID2, '3DFACE': SOLID2, TEXT, MTEXT, INSERT, HATCH, DIMENSION, IMAGE, REGION: [areaF],
 };
 
 /** Türün bütün alanları (genel + türe özgü + kayıtlı ekler); e: örnek nesne (öznitelik gibi nesneye bağlı alanlar için) */

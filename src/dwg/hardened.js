@@ -7,6 +7,8 @@
 //   3) Dizi boyu dosyadan gelir (ör. SPLINE num_ctrl_pts = 1,7 milyar, işaretçi NULL): dizi okuyucular boş işaretçide ve
 //      WASM belleğine sığmayan boyda boş dizi döndürür (eskiden JS yığını bitip işçi çöküyordu). Geometrisi böyle boş kalan
 //      varlık sayısı ayrıca döner (damaged): kullanıcı özgün dosyanın üzerine kaydetmeden önce bilmeli.
+//   4) ATTDEF varsayılan değeri (default_value): dönüştürücü okuyup atıyor, yazı nesnesini 'text_value' alanından yeniden kuruyor
+//      (ATTDEF'te o alan yok). Aynı varlığın 'text_value' isteği okunan varsayılanla yanıtlanır.
 import { N_ } from '../i18n.js';
 
 /** dizi okuyucu → öğe başına en az bayt (WASM belleğindeki C yapısı; bilinmeyen yapılar için güvenli alt sınır 4) */
@@ -33,6 +35,13 @@ export function convertHardened(lib, ptr, { maxBad = MAX_BAD_ENTITIES } = {}) {
   L.dwg_object_to_entity = (p) => { if (bad.has(p)) return 0; last = p; return lib.dwg_object_to_entity(p); };
   L.get_first_owned_entity = (o) => { budget = nObj ??= Math.max(1, lib.dwg_get_num_objects(ptr) || 0); return lib.get_first_owned_entity(o); };
   L.get_next_owned_entity = (o, p) => { if (--budget < 0) { cut = true; return 0; } return lib.get_next_owned_entity(o, p); };
+  let defPtr = null, defVal;
+  L.dwg_dynapi_entity_data = (p, name, ...a) => {
+    if (name === 'text_value' && p === defPtr) return defVal;
+    const v = lib.dwg_dynapi_entity_data(p, name, ...a);
+    if (name === 'default_value') { defPtr = p; defVal = v; }
+    return v;
+  };
   for (const [k, size] of Object.entries(ELEM)) {
     const f = `dwg_ptr_to_${k}_array`;
     if (typeof lib[f] === 'function') L[f] = (p, n) => {
