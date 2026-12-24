@@ -16,7 +16,7 @@
 // Belge değişiklikleri tek geri alma adımıdır: blok tablosu değişikliği commit kancalarıyla (undo / redo) nesne
 // değişiklikleriyle aynı adıma bağlanır (commitBlocks).
 import { srcUnits, dstUnits } from '../options/sysvars.js';
-import { mul, translate, rotate, scale, apply } from '../geometry.js';
+import { mul, translate, rotate, scale, apply, flatInsert } from '../geometry.js';
 import { transformEntity } from '../document.js';
 import { freshIdentity } from '../dxfident.js';
 import { attribsFor, unitFactor, unitUnconverted } from '../palettes.js';
@@ -193,7 +193,7 @@ export function planBlock(doc, o) {
     if (e.type === 'INSERT' && (e.name === name || blockContains(doc.blocks, e.name, name))) return { error: t('Seçimde "{name}" bloğunun kendisine başvuran ekleme var', { name }) };
   }
   const m = translate(-base[0], -base[1]);
-  const entities = ids.map((id) => { const e = clone(doc.items.get(id).e); freshIdentity(doc, e, { uid: true }); delete e._bedit; transformEntity(e, m); return e; });
+  const entities = ids.map((id) => { const e = clone(doc.items.get(id).e); freshIdentity(doc, e, { uid: true }); delete e._bedit; delete e._bjoin; delete e._bout; transformEntity(e, m); return e; });
   const before = doc.blocks.get(name) || null;
   // _vis (görünürlük durumları) ve sayım tablosu verisi eski nesne listesine aittir: yeni içerikle taşınmaz
   const def = { ...(before && o.redefine ? Object.fromEntries(Object.entries(before).filter(([k]) => !['_vis', '_countTable', '_countSig', 'entities', 'basePoint', 'description', 'units', 'explodable', 'scaleUniform', 'annotative'].includes(k))) : {}),
@@ -216,6 +216,7 @@ export function planBlock(doc, o) {
 // ---------------------------------------------------------------- INSERT
 /** Ekleme dönüşümü: dünya ← blok (taban noktası ekleme noktasına) */
 export function insertMatrix(ins, blk) {
+  ins = flatInsert(ins);
   const bp = blk?.basePoint || { x: 0, y: 0 };
   const p = ins.insertionPoint || { x: 0, y: 0 };
   return mul(translate(p.x, p.y), mul(rotate(ins.rotation || 0), mul(scale(ins.xScale ?? 1, ins.yScale ?? 1), translate(-(bp.x || 0), -(bp.y || 0)))));

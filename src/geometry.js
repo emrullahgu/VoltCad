@@ -28,6 +28,13 @@ export const rotate = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c
 export const scale = (sx, sy) => [sx, 0, 0, sy, 0, 0];
 export const apply = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
 export const FLIP_OCS = [-1, 0, 0, 1, 0, 0];
+/** Ters OCS'li (extrusion −Z: AutoCAD 3B ayna) INSERT'in dünya koordinatındaki eşdeğeri: X ölçeği ve dönüş işaret değiştirir. Öteki ekleme kendisi döner */
+export function flatInsert(e) {
+  if (!(e?.extrusionDirection?.z < -0.5)) return e;
+  const p = e.insertionPoint || { x: 0, y: 0 };
+  return { ...e, extrusionDirection: { x: 0, y: 0, z: 1 }, insertionPoint: { x: -p.x, y: p.y, z: -(p.z || 0) }, rotation: -(e.rotation || 0),
+    xScale: -(e.xScale ?? 1), zScale: -(e.zScale ?? 1), columnSpacing: -(e.columnSpacing || 0) };
+}
 const TAU = Math.PI * 2;
 
 // ---------- Yardımcılar ----------

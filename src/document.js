@@ -499,6 +499,8 @@ export class CadDocument {
 const POINT_KEYS = ['startPoint', 'endPoint', 'center', 'insertionPoint', 'position', 'corner1', 'corner2', 'corner3', 'corner4',
   'definitionPoint', 'textPoint', 'subDefinitionPoint1', 'subDefinitionPoint2', 'centerPoint', 'arcPoint', 'leaderEndPoint',
   'firstPoint', 'basePoint', 'location', 'alignmentPoint', 'textLocation'];
+/** Noktaları nesne koordinatında (OCS) saklanan türler (CIRCLE / ARC / polyline normalizeOcs ile zaten çevrilir) */
+const OCS_TYPES = new Set(['INSERT', 'SOLID', 'TRACE', 'HATCH', 'SHAPE']);
 const VEC_KEYS = ['majorAxisEndPoint', 'direction', 'unitDirection', 'uPixel', 'vPixel', 'horizontalDirection'];
 
 function tp(p, m) { if (p && typeof p.x === 'number') { const [x, y] = apply(m, p.x, p.y); p.x = x; p.y = y; } }
@@ -547,12 +549,14 @@ export function transformEntity(e, m) {
   const det = m[0] * m[3] - m[1] * m[2];
   const sc = Math.sqrt(Math.abs(det)) || 1;
   const mir = det < 0;
-  const ang = Math.atan2(m[1], m[0]); // aynada: 2α (ayna ekseni açısının iki katı)
-  const phi = (a) => Math.atan2(m[1] * Math.cos(a) + m[3] * Math.sin(a), m[0] * Math.cos(a) + m[2] * Math.sin(a));
-  const rot = (r) => (mir ? ang - r : r + ang);
   normalizeOcs(e);
-  const flip = e.extrusionDirection && e.extrusionDirection.z < -0.5 && e.type !== 'MLINE' && e.type !== 'LEADER'; // (bu ikisinin köşeleri WCS'dedir) INSERT/TEXT/HATCH vb. (nadir)
+  // r6-blok: ters OCS'li (−Z) nesnede yalnız noktaları OCS'de duranlar eşlenik matrisle döner; MTEXT, ELLIPSE, SPLINE… DXF'te WCS'dedir
+  const txt = e.type === 'TEXT' ? e : e.type === 'ATTDEF' || e.type === 'ATTRIB' ? (typeof e.text === 'object' && e.text ? e.text : e) : null;
+  const flip = txt ? txt.extrusionDirection?.z < -0.5 : e.extrusionDirection?.z < -0.5 && OCS_TYPES.has(e.type);
   const mm = flip ? mul([-1, 0, 0, 1, 0, 0], mul(m, [-1, 0, 0, 1, 0, 0])) : m;
+  const ang = Math.atan2(mm[1], mm[0]); // aynada: 2α (ayna ekseni açısının iki katı)
+  const phi = (a) => Math.atan2(mm[1] * Math.cos(a) + mm[3] * Math.sin(a), mm[0] * Math.cos(a) + mm[2] * Math.sin(a));
+  const rot = (r) => (mir ? ang - r : r + ang);
 
   if (isNativeML(e)) { transformMLeader(e, m); return; } // d3b/annot: yerel MLEADER noktaları dönüşür (_xf yerine)
   if (['ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'MULTILEADER', 'MLEADER', 'ACAD_TABLE', 'TOLERANCE', '3DSOLID', 'REGION', 'BODY', 'VSOLID', 'OLE2FRAME', 'OLEFRAME'].includes(e.type) // VSOLID: d3a/kernel3d (ağ _xf ile, kernel3d/mesh.js xfMesh)
@@ -560,14 +564,14 @@ export function transformEntity(e, m) {
     e._xf = mul(m, e._xf || I); // blok tabanlı geometri
     return;
   }
-  if (e.type === 'TEXT' || e.type === 'ATTDEF' || e.type === 'ATTRIB') {
-    const t = e.type === 'TEXT' ? e : (typeof e.text === 'object' ? e.text : e);
+  if (txt) {
+    const t = txt;
     const nonZeroEnd = t.endPoint && (t.endPoint.x !== 0 || t.endPoint.y !== 0);
-    tp(t.startPoint, m); if (nonZeroEnd) tp(t.endPoint, m);
+    tp(t.startPoint, mm); if (nonZeroEnd) tp(t.endPoint, mm);
     const r0 = t.rotation || 0;
     t.rotation = mir ? readableAngle(ang - r0, r0 + 0) : r0 + ang;
     t.textHeight = (t.textHeight || 2.5) * sc;
-    if (t !== e) tp(e.alignmentPoint, m);
+    if (t !== e) tp(e.alignmentPoint, mm);
     return;
   }
   for (const k of POINT_KEYS) tp(e[k], mm);

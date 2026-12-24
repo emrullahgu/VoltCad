@@ -2,7 +2,7 @@
 import { affineEntity } from './affine.js'; // Ü3.4
 import { explodeProxy } from './proxy/explode.js'; // Ü2.7
 import { tameAngle } from './angle.js'; // Ü7
-import { bulgePts, mul, translate, rotate, scale, I, tess, newTessPass, TESS_LIMITS } from './geometry.js';
+import { bulgePts, mul, translate, rotate, scale, I, tess, newTessPass, TESS_LIMITS, flatInsert } from './geometry.js';
 import { transformEntity, normalizeOcs } from './document.js';
 import { curveOf, nearestParam, intersectCurveSegs, offsetCurve } from './curves.js';
 import { offsetEntities } from './offset2d.js';
@@ -461,10 +461,13 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
   if (e.type === 'INSERT') {
     const blk = doc.blocks.get(e.name);
     if (!blk) return null;
+    e = flatInsert(e); // r6-blok: ters OCS (−Z) ekleme çizildiği yerde parçalanır
     // görünürlük durumlu (dinamik) blok: yalnız etkin durumun nesneleri (geometry.js çizimiyle aynı; önceden tüm durumlar üst üste)
     const vis = blk._vis?.states?.length ? blk._vis.states.find((s) => s.name === e._state) || blk._vis.states[0] : null;
     const keep = vis ? new Set(vis.idx) : null;
-    const bents = keep ? (blk.entities || []).filter((_, i) => keep.has(i)) : blk.entities || [];
+    // r6-blok: AutoCAD dinamik blok örneği (*U…) etkin olmayan görünürlük durumlarını gizli nesne olarak taşır: parçalanınca çizimde görünmez kalıntı bırakmaz
+    const dyn = /^\*U/i.test(e.name);
+    const bents = (blk.entities || []).filter((x, i) => (!keep || keep.has(i)) && !(dyn && x.isVisible === false));
     const xs = e.xScale ?? 1, ys = e.yScale ?? 1;
     const uniform = Math.abs(Math.abs(xs) - Math.abs(ys)) < 1e-9 * Math.max(1, Math.abs(xs));
     const out = [];

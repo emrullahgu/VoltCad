@@ -9,7 +9,7 @@
 //   preset { layer, color, layerColor }                geçerli katman / renk ön ayarı
 // Kısayollar (localStorage 'voltcad.shortcuts'): [{ combo: 'Ctrl+Shift+X', label, macro | itemId }]
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
-import { mul, translate, rotate, scale, apply, tess, newTessPass, primsBBox } from './geometry.js';
+import { mul, translate, rotate, scale, apply, tess, newTessPass, primsBBox, flatInsert } from './geometry.js';
 import { LINYE_LAYER } from './electrical.js';
 import { CAD_SANS } from './fontstack.js';
 import { t, N_ } from './i18n.js';
@@ -218,6 +218,7 @@ export const unitUnconverted = (from, to) => from !== to && !!from && !!to && !(
 export function attribsFor(block, ins) {
   const defs = (block?.entities || []).filter((x) => x?.type === 'ATTDEF' && !(x.flags & 2));
   if (!defs.length) return [];
+  ins = flatInsert(ins);
   const bp = block.basePoint || { x: 0, y: 0 };
   const sx = ins.xScale ?? 1, sy = ins.yScale ?? 1;
   const m = mul(translate(ins.insertionPoint.x, ins.insertionPoint.y), mul(rotate(ins.rotation || 0), mul(scale(sx, sy), translate(-bp.x, -bp.y))));

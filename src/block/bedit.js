@@ -11,7 +11,7 @@
 //      yerine parça koyan adımın (KOPAR, X…) parçaları çizimde kalır. Kopya işareti taşır. Uzak eş adımları izlenmez.
 //   3) Kaydet: küme ters dönüşümle blok çerçevesine alınır, tanım değiştirilir, kopyalar silinir (tek geri alma adımı);
 //      tüm eklemeler yeniden çizilir. Kapat (kaydetmeden): kopyalar silinir, tanım değişmez.
-import { mul, translate, rotate, scale } from '../geometry.js';
+import { mul, translate, rotate, scale, flatInsert } from '../geometry.js';
 import { transformEntity } from '../document.js';
 import { freshIdentity } from '../dxfident.js';
 import { blockContains, allocId, attdefList } from './core.js';
@@ -28,6 +28,7 @@ let keySeq = 0;
 export function beditMatrix(blk, ins = null) {
   const bp = blk?.basePoint || { x: 0, y: 0 };
   if (!ins) { const M = translate(0, 0); return { M, Mi: M, inPlace: false }; }
+  ins = flatInsert(ins);
   const p = ins.insertionPoint || { x: 0, y: 0 };
   const sx = ins.xScale ?? 1, sy = ins.yScale ?? 1;
   const uniform = sx > 0 && Math.abs(sx - sy) <= 1e-9 * Math.max(1, Math.abs(sx));
@@ -55,6 +56,7 @@ export function planStart(doc, name, o = {}) {
   const newId = o.newId || (() => allocId(doc));
   const changes = [];
   const ids = [];
+  const src = new Map(); // kopya kimliği → tanımdaki asıl nesne ve kopyanın başlangıç hâli
   for (const be of blk.entities || []) {
     const e = clone(be);
     freshIdentity(doc, e, { uid: true });
@@ -62,11 +64,15 @@ export function planStart(doc, name, o = {}) {
     e._bedit = key;
     const id = newId();
     ids.push(id);
+    src.set(id, { e: be, json: bare(e) });
     changes.push({ id, before: null, after: e });
   }
-  const session = { key, name, M, Mi, inPlace, insId: o.insId ?? null, ids, members: new Set(ids), attdefTags: attdefList(blk).map((a) => a.tag) };
+  const session = { key, name, M, Mi, inPlace, src, insId: o.insId ?? null, ids, members: new Set(ids), attdefTags: attdefList(blk).map((a) => a.tag) };
   return { session, changes };
 }
+
+/** Kimlik ve oturum işareti dışında nesnenin içeriği (değişti mi karşılaştırması) */
+const bare = (e) => JSON.stringify(e, (k, v) => (k === 'uid' || k === 'handle' || k === '_bedit' || k === '_bjoin' || k === '_bout' ? undefined : v));
 
 /** Nesne oturumun çalışma kümesinde mi (members: işareti düşmüş üyeler için yedek, ör. eşin güncellediği kopya) */
 const isMember = (session, id, e) => e?._bedit === session.key || session.members.has(id);
@@ -79,7 +85,7 @@ export function trackChanges(doc, session, changes) {
   const live = (c) => doc.items.get(c.id)?.e;
   const outside = changes.some((c) => c.after == null && live(c) && !isMember(session, c.id, live(c)));
   for (const c of changes) {
-    if (c.after == null) continue;
+    if (c.after == null || session.leaving?.has(c.id)) continue; // REFSET Çıkar
     const cur = live(c);
     if (cur) { if (isMember(session, c.id, cur) && c.after._bedit !== session.key) c.after = { ...c.after, _bedit: session.key }; continue; }
     if (c.after._bedit !== session.key) {
@@ -102,7 +108,7 @@ export function sessionFromNative(doc, d) {
 }
 /** Oturumu olmayan artık işaretleri kaldırır (nesneler olağan çizim nesnesi olur) */
 export function clearMarks(doc, keepKey = null) {
-  for (const it of doc.items.values()) if (it.e?._bedit && it.e._bedit !== keepKey) delete it.e._bedit;
+  for (const it of doc.items.values()) if (it.e?._bedit && it.e._bedit !== keepKey) { delete it.e._bedit; delete it.e._bjoin; delete it.e._bout; }
 }
 
 /** Çalışma kümesi (sıra: çizim sırası) */
@@ -128,22 +134,30 @@ export function planSave(doc, session) {
   for (const id of ids) {
     const e = clone(doc.items.get(id).e);
     if (e.type === 'INSERT' && blockContains(doc.blocks, e.name, session.name)) return { error: t('"{name}" bloğu kendisini içeremez (döngüsel başvuru)', { name: session.name }) };
-    delete e._bedit; delete e.uid; delete e.handle;
+    const from = session.src?.get(id);
+    // dokunulmayan nesne tanımdaki hâliyle döner: gidiş dönüş dönüşümünün yuvarlaması ve tutamaç / ek veri kaybı olmaz
+    if (from && bare(e) === from.json) { entities.push(clone(from.e)); continue; }
+    delete e._bedit; delete e._bjoin; delete e.uid; delete e.handle;
+    if (from) for (const k of ['uid', 'handle']) if (from.e[k] != null) e[k] = from.e[k];
     for (const a of Array.isArray(e.attribs) ? e.attribs : []) { delete a.uid; delete a.handle; }
     transformEntity(e, session.Mi);
     entities.push(e);
   }
   const def = { ...blk, basePoint: { ...(blk.basePoint || { x: 0, y: 0, z: 0 }) }, entities };
   const changes = ids.map((id) => ({ id, before: clone(doc.items.get(id).e), after: null }));
+  for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e?._bout === session.key) { const after = clone(e); delete after._bout; changes.push({ id, before: clone(e), after }); } }
   const tagsNow = entities.filter((e) => e.type === 'ATTDEF').map((e) => String(e.tag).toUpperCase());
   const tagsChanged = tagsNow.join('\u0001') !== session.attdefTags.map((x) => String(x).toUpperCase()).join('\u0001');
   return { def, before: blk, changes, count: entities.length, tagsChanged };
 }
 
-/** Kaydetmeden kapatma planı: çalışma kümesi (kopyalar + oturumda çizilip kümeye giren nesneler) silinir; başka nesneye dokunulmaz */
+/** Kaydetmeden kapatma planı: çalışma kümesi (kopyalar + oturumda çizilip kümeye giren nesneler) silinir; REFSET ile katılanlar çizimde kalır, başka nesneye dokunulmaz */
 export function planDiscard(doc, session) {
-  const ids = workingSet(doc, session);
-  return { changes: ids.map((id) => ({ id, before: clone(doc.items.get(id).e), after: null })) };
+  // REFSET Çıkar ile kümeden atılan blok kopyası: kaydetmeden kapatınca tanımda durduğundan çizimden silinir
+  const ids = [...workingSet(doc, session), ...doc.order.filter((id) => doc.items.get(id)?.e._bout === session.key)];
+  // REFSET ile çizimden katılan nesne (_bjoin) silinmez, çizimde kalır
+  const left = (e) => { if (!e._bjoin) return null; const c = clone(e); delete c._bedit; delete c._bjoin; return c; };
+  return { changes: ids.map((id) => ({ id, before: clone(doc.items.get(id).e), after: left(doc.items.get(id).e) })) };
 }
 
 /** İlkel süzgeci: oturumdaki bloğun model eklemeleri gizlenir (veri değişmez) */

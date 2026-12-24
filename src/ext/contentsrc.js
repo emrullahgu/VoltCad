@@ -65,7 +65,7 @@ export const sourceById = (id) => (!id ? currentSource() : open.get(id) || null)
 export const closeSource = (id) => open.delete(id);
 
 const decodeText = (b) => { try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return new TextDecoder('windows-1254').decode(b); } };
-async function parse(name, data) {
+async function parse(name, data, whole = false) {
   const buf = data instanceof ArrayBuffer ? data.slice(0) : new Uint8Array(data).slice().buffer;
   const d = new CadDocument();
   if (/\.vcad$/i.test(name)) {
@@ -84,16 +84,17 @@ async function parse(name, data) {
   // model alanı nesneleri tanım listesinde gösterilmez: büyük çizimde geometri hesabı yapılmasın
   const ms = (db.blocks || []).find((b) => /^\*model_space$/i.test(b.name))?.handle;
   const paper = new Set((db.layouts || []).map((l) => l.br).filter((x) => x && x !== ms));
-  loadQuiet(d, { ...db, entities: (db.entities || []).filter((e) => e.isInPaperSpace || paper.has(e.ownerBlockRecordSoftId)) }, name, await contentLoadSteps());
+  loadQuiet(d, whole ? db : { ...db, entities: (db.entities || []).filter((e) => e.isInPaperSpace || paper.has(e.ownerBlockRecordSoftId)) }, name, await contentLoadSteps());
   if (db.dimstyles?.length) importDimStyles(d, db.dimstyles);
   return d;
 }
-/** Dosya içeriğini kaynak olarak yükler; aynı dosya yeniden açılırsa yenilenir */
-export async function openData(name, data, path = null) {
+/** Dosya içeriğini kaynak olarak yükler; aynı dosya yeniden açılırsa yenilenir. whole: model alanı da okunur, tek kullanımlıktır (INSERTFILE) */
+export async function openData(name, data, path = null, whole = false) {
   if (!isDrawingFile(name)) throw new Error(t('Desteklenmeyen dosya: {name}', { name }));
   busy(true);
   try {
-    const doc = await parse(name, data), id = path || `mem:${name}`;
+    const doc = await parse(name, data, whole), id = path || `mem:${name}`;
+    if (whole) return { id, name, path: null, doc };
     open.delete(id);
     open.set(id, { id, name, path, doc });
     while (open.size > MAX_OPEN) open.delete(open.keys().next().value);
@@ -107,19 +108,19 @@ function busy(on) {
   const el = document.querySelector('#busyText'); if (el && on) el.textContent = t('Okunuyor…');
 }
 /** Kayıtlı yolu açar (masaüstü; yalnız uygulamanın güvendiği yollar okunur) */
-export async function openPath(path, name = path.split(/[\\/]/).pop()) {
-  const hit = open.get(path);
+export async function openPath(path, name = path.split(/[\\/]/).pop(), whole = false) {
+  const hit = whole ? null : open.get(path);
   if (hit) return hit;
   const r = path.startsWith('mem:') ? null : await desk()?.openPath?.(path);
   if (!r?.data) throw new Error(t('"{name}" okunamadı: dosya taşınmış olabilir. "Çizim aç…" ile yeniden seçin.', { name }));
-  return openData(r.name || name, r.data, r.path || path);
+  return openData(r.name || name, r.data, r.path || path, whole);
 }
 /** Dosya seçtirir → kaynak | null */
-export async function pickSource() {
+export async function pickSource(whole = false) {
   const dk = desk();
-  if (dk?.openFile) { const r = await dk.openFile([{ name: t('Çizim'), extensions: ['dwg', 'dxf', 'vcad'] }]); return r ? openData(r.name, r.data, r.path || null) : null; }
+  if (dk?.openFile) { const r = await dk.openFile([{ name: t('Çizim'), extensions: ['dwg', 'dxf', 'vcad'] }]); return r ? openData(r.name, r.data, r.path || null, whole) : null; }
   const [f] = await pickInput({ accept: '.dwg,.dxf,.vcad' });
-  return f ? openData(f.name, await f.arrayBuffer()) : null;
+  return f ? openData(f.name, await f.arrayBuffer(), null, whole) : null;
 }
 function pickInput({ accept = '', folder = false }) {
   return new Promise((res) => {

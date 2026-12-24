@@ -12,10 +12,12 @@ import { wcmatch } from '../ops.js';
 import { planBlock, commitBlocks, blockNameError, findBlockName, userBlocks, blockUsage, allocId } from '../block/core.js';
 import { purgePreview, purgeApply } from '../block/purge.js';
 import { effectiveBlockName } from '../dxf/effname.js';
-import { RENAME_KINDS, renameNames, renameInDrawing } from '../block/rename.js';
+import { RENAME_KINDS, renameNames, renameInDrawing, wildcardPairs } from '../block/rename.js';
+import { isGroupOpen, undoBegin, undoEnd } from '../undomem.js';
 import { renameStyle, errorText, findName } from '../dimstyle.js';
 import { rename as renameLayerIn } from './layerpalette.js';
 import { commitStyles } from './dimstyle.js';
+import { insertFile } from './blockedit.js';
 import { placeTool, modelOf, refresh, beditName, blockRenamed } from './blocks.js';
 
 const msg = (ed, s, err = false) => ed.app?.message?.(s, err);
@@ -23,7 +25,7 @@ const YES = { key: 'Yes', tr: 'Evet' }, NO = { key: 'No', tr: 'Hayır' };
 const YN = [YES, NO];
 const DISP = [{ key: 'Normal', tr: 'Normal' }, { key: 'ON', tr: 'Açık' }, { key: 'OFF', tr: 'Kapalı' }];
 const PURGE = [{ key: 'Blocks', tr: 'Bloklar' }, { key: 'LAyers', tr: 'Katmanlar' }, { key: 'LTypes', tr: 'Çizgi tipleri', id: 'linetypes' },
-  { key: 'textSTyles', tr: 'Yazı stilleri', id: 'textStyles' }, { key: 'Zero-length', tr: 'Sıfır uzunluklu', en: 'Zero-length geometry', id: 'zero' }, { key: 'All', tr: 'Tümü' }];
+  { key: 'textSTyles', tr: 'Yazı stilleri', id: 'textStyles' }, { key: 'Dimstyles', tr: 'Ölçü stilleri', id: 'dimStyles' }, { key: 'Zero-length', tr: 'Sıfır uzunluklu', en: 'Zero-length geometry', id: 'zero' }, { key: 'All', tr: 'Tümü' }];
 const RENAME = [{ key: 'Block', tr: 'Blok', id: 'blocks' }, { key: 'Dimstyle', tr: 'Ölçü stili', id: 'dimStyles' }, { key: 'LAyer', tr: 'Katman', id: 'layers' },
   { key: 'LType', tr: 'Çizgi tipi', id: 'ltypes' }, { key: 'Style', tr: 'Yazı stili', id: 'textStyles' }];
 export const BLOCK_KW_SETS = [YN, DISP, PURGE, RENAME];
@@ -52,7 +54,12 @@ function insertCl(ed, multi) {
         if (s === '~') { ed.finishTool(); ed.run('INSERTDLG'); return; }
         const explode = s.startsWith('*');
         if (explode && multi) { msg(ed, t('MINSERT ile eklenen blok parçalanamaz: adın başındaki * kabul edilmez'), true); return; }
-        if (s.includes('=')) { msg(ed, t('"ad=dosya" biçimi desteklenmiyor: bloğu Tasarım Merkezi ile (ADCENTER) dosyadan alın'), true); return; }
+        const eq = /^([^=]*)=(.*)$/.exec(explode ? s.slice(1) : s), file = eq ? eq[2].trim() : /[\\/]|\.(dwg|dxf|vcad)$/i.test(s) ? (explode ? s.slice(1) : s) : null;
+        if (file != null) { // "ad=dosya", "ad=" ya da dosya yolu: dosyanın tamamı blok olur
+          ed.finishTool();
+          insertFile(ed, { path: file || null, name: eq?.[1].trim() || null, opts: { explode, askScale: explode ? true : 'xyz', askRot: true, uniform: false } });
+          return;
+        }
         const name = findBlockName(ed.doc, explode ? s.slice(1) : s);
         if (name == null || /^\*/.test(name)) { msg(ed, t('Blok yok: {name}', { name: s }), true); return; }
         lastInsert = name;
@@ -60,7 +67,7 @@ function insertCl(ed, multi) {
         placeTool(ed, { name, sx: 1, sy: 1, sz: 1, rotDeg: 0, uniform: false, explode, repeat: false, unitScale: true, values: {},
           askScale: explode ? true : 'xyz', askRot: true, askAtts: 'cl', askArray: multi }, null, { title });
       };
-      prompt(ed, tl, t('Blok adını girin veya [?]'), { title, inputKind: 'string', spaces: true, ...(def ? { defaultText: def, onEnter: () => go(def) } : {}), onValue: go });
+      prompt(ed, tl, t('Blok adını (ya da dosya yolunu) girin veya [?]'), { title, inputKind: 'string', spaces: true, ...(def ? { defaultText: def, onEnter: () => go(def) } : {}), onValue: go });
     };
     ask();
   } });
@@ -128,7 +135,7 @@ registerTool('attdisp', (ed) => {
 function purgeCl(ed) {
   const title = '-PURGE', md = modelOf(ed);
   const ctx = () => ({ currentLayer: ed.currentLayer, keepBlocks: beditName() ? [beditName()] : [] });
-  const total = { blocks: 0, layers: 0, linetypes: 0, textStyles: 0, geometry: 0 };
+  const total = { blocks: 0, layers: 0, linetypes: 0, textStyles: 0, dimStyles: 0, geometry: 0 };
   return promptTool(ed, { start(tl) {
     const apply = (sel, geometry = false) => {
       const r = purgeApply(md, sel, { ...ctx(), geometry, lead: ed.doc, onRestore: () => refresh(ed) });
@@ -149,7 +156,7 @@ function purgeCl(ed) {
         if (id === 'no') { list.forEach(add); if (list.length) apply(sel); done(); return; }
         const step = (i) => {
           if (i >= list.length) { if (Object.keys(sel).length) apply(sel); done(); return; }
-          prompt(ed, tl, t('{kind} "{name}" temizlensin mi?', { kind: t({ blocks: 'Blok', layers: 'Katman', linetypes: 'Çizgi tipi', textStyles: 'Yazı stili' }[list[i][0]]), name: list[i][1] }), {
+          prompt(ed, tl, t('{kind} "{name}" temizlensin mi?', { kind: t({ blocks: 'Blok', layers: 'Katman', linetypes: 'Çizgi tipi', textStyles: 'Yazı stili', dimStyles: 'Ölçü stili' }[list[i][0]]), name: list[i][1] }), {
             title, inputKind: 'keyword', keywords: YN, default: 'no', onKeyword: (y) => { if (y === 'yes') add(list[i]); step(i + 1); } });
         };
         step(0);
@@ -157,7 +164,7 @@ function purgeCl(ed) {
     };
     prompt(ed, tl, t('Temizlenecek kullanılmayan nesnelerin türünü girin'), { title, inputKind: 'keyword', or: false, keywords: PURGE, onKeyword: (id) => {
       if (id === 'zero') { apply({}, true); done(); return; }
-      const kinds = id === 'all' ? ['blocks', 'layers', 'linetypes', 'textStyles'] : [id];
+      const kinds = id === 'all' ? ['blocks', 'layers', 'linetypes', 'textStyles', 'dimStyles'] : [id];
       prompt(ed, tl, t('Temizlenecek adları girin'), { title, inputKind: 'string', spaces: true, defaultText: '*', onEnter: () => verify(kinds, ['*']), onValue: (s) => verify(kinds, s.split(',').map((x) => x.trim()).filter(Boolean)) });
     } });
   } });
@@ -186,16 +193,28 @@ export function renameAny(ed, kind, from, to) {
   const r = renameInDrawing({ model: md, active: ed.doc, refresh: () => refresh(ed), onSide: kind === 'blocks' ? (fwd) => { blockRenamed(...(fwd ? [old, name] : [name, old])); if (lastInsert === (fwd ? old : name)) lastInsert = fwd ? name : old; } : undefined }, kind, old, name);
   return r.error || null;
 }
+/** Joker de kabul eder; hepsi TEK geri alma adımı → {n, error} (error: atlanan adların ilk nedeni) */
+export function renameMany(ed, kind, from, to) {
+  const pairs = wildcardPairs(renameNames(modelOf(ed), kind), from, to);
+  if (!pairs) { const error = renameAny(ed, kind, from, to); return { n: error ? 0 : 1, error }; }
+  if (!pairs.length) return { n: 0, error: t('Yeniden adlandırılamaz ya da bulunamadı: {name}', { name: from }) };
+  const own = !isGroupOpen(ed.doc);
+  let n = 0, error = null;
+  if (own) undoBegin(ed.doc, t('Yeniden adlandır: {from} → {to}', { from, to }));
+  try { for (const [a, b] of pairs) { if (a === b) continue; const e = renameAny(ed, kind, a, b); if (e) error ||= e; else n++; } } finally { if (own) undoEnd(ed.doc); }
+  return { n, error };
+}
 registerCommand(['-RENAME', '-YENIDENADLANDIR', '-YENİDENADLANDIR'], '-rename');
 registerTool('-rename', (ed) => promptTool(ed, { start(tl) {
   const title = '-RENAME';
   prompt(ed, tl, t('Yeniden adlandırılacak nesne türünü girin'), { title, inputKind: 'keyword', or: false, keywords: RENAME, onKeyword: (kind) => {
     const askOld = () => prompt(ed, tl, t('Eski adı girin'), { title, inputKind: 'string', spaces: true, onValue: (from) => {
-      if (!renameNames(modelOf(ed), kind).some((n) => n.toUpperCase() === from.toUpperCase())) { msg(ed, t('Yeniden adlandırılamaz ya da bulunamadı: {name}', { name: from }), true); return; }
+      if (!/[*?]/.test(from) && !renameNames(modelOf(ed), kind).some((n) => n.toUpperCase() === from.toUpperCase())) { msg(ed, t('Yeniden adlandırılamaz ya da bulunamadı: {name}', { name: from }), true); return; }
       prompt(ed, tl, t('Yeni adı girin'), { title, inputKind: 'string', spaces: true, onValue: (to) => {
-        const err = renameAny(ed, kind, from, to);
-        if (err) { msg(ed, err, true); return; }
-        ed.finishTool(t('Yeniden adlandırıldı: {from} → {to}', { from, to }));
+        const r = renameMany(ed, kind, from, to);
+        if (r.error) msg(ed, r.error, true);
+        if (r.error && !r.n) return;
+        ed.finishTool(/[*?]/.test(from) ? tn('{n} ad değiştirildi: {from} → {to}', r.n, { from, to }) : t('Yeniden adlandırıldı: {from} → {to}', { from, to }));
       } });
     } });
     askOld();
@@ -220,9 +239,10 @@ async function renameDialog(ed) {
       const to = newEl.value.trim();
       if (!old) { err.textContent = t('Listeden bir ad seçin'); return false; }
       if (to === old) return true;
-      const e = renameAny(ed, kind, old, to);
-      err.textContent = e || '';
-      if (e) return false;
+      const r = renameMany(ed, kind, old, to);
+      err.textContent = r.error || '';
+      if (r.error) { if (r.n) fill(); return false; }
+      if (/[*?]/.test(old)) { msg(ed, tn('{n} ad değiştirildi: {from} → {to}', r.n, { from: old, to })); old = oldEl.value = newEl.value = ''; fill(); return true; }
       old = to; oldEl.value = to; fill();
       return true;
     };

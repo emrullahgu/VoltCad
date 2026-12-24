@@ -33,6 +33,18 @@ export function renameKey(doc, kind, name) {
   for (const k of map?.keys?.() || []) if (up(k) === up(name)) return k;
   return null;
 }
+/**
+ * Jokerli yeniden adlandırma (AutoCAD RENAME): "XR$0$*" → "*", "KAPI?" → "DOOR?". Yeni addaki jokerler sırayla eski addakilerin
+ * karşılığını alır.
+ * @returns {[string,string][]|null}  [eski, yeni] çiftleri; from joker içermiyorsa null
+ */
+export function wildcardPairs(names, from, to) {
+  if (!/[*?]/.test(from)) return null;
+  const re = new RegExp('^' + String(from).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '(.*)').replace(/\?/g, '(.)') + '$', 'is');
+  const out = [];
+  for (const n of names) { const m = re.exec(n); if (!m) continue; let i = 0; out.push([n, String(to).replace(/[*?]/g, () => m[++i] ?? '')]); }
+  return out;
+}
 /** Hata metni ya da null */
 export function renameError(doc, kind, from, to) {
   const key = renameKey(doc, kind, from), n = String(to ?? '').trim();

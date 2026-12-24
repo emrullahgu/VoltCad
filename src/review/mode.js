@@ -367,6 +367,8 @@ export const REVIEW_DENY = Object.freeze([
   'blockdlg', 'insertdlg', 'attdef', 'eattedit', 'battman', 'attsync', 'bedit', 'bsave', 'bclose', 'wblock', 'purgedlg', 'audit', 'blockprops',
   // r6-blok (src/ext/blockcmds.js); 'bcount' yalnız sayar, izinlidir
   '-insert', 'minsert', '-block', 'base', 'attdisp', '-purge', 'rename', '-rename',
+  // src/ext/blockedit.js
+  'insertfile', 'blockreplace', 'xplode', 'ncopy', '-attdef', '-attedit', 'gatte', '-wblock', 'refedit', 'refclose', 'refset',
   // Ü6.9 cloud.js (bulut depo: buluta veri gönderir, belgeyi değiştirir / başka çizim açar)
   'cloudPanel', 'cloudSave', 'cloudSaveAs', 'cloudSync', 'cloudVersions', 'cloudShare', 'cloudOpenLink', 'cloudPassphrase', 'cloudErase', 'cloudToken',
 ]);

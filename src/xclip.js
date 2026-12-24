@@ -18,11 +18,12 @@
 //     kırpar; VoltCAD'de yazı bütün kalır — belgelenmiş sınır).
 // Kaynak fikir: ezdxf xclip modülü (MIT, src/ezdxf/xclip.py) — kod kopyalanmadı, yalnız veri modeli karşılaştırıldı.
 
-import { mul, translate, rotate, scale, apply } from './geometry.js';
+import { mul, translate, rotate, scale, apply, flatInsert } from './geometry.js';
 import { t } from './i18n.js';
 
 /** INSERT'in blok koordinatından dünya koordinatına dönüşümü (geometry.js tess ile aynı sıra; ilk dizi hücresi) */
 export function insertMatrix(e, block) {
+  e = flatInsert(e);
   const bp = block?.basePoint || { x: 0, y: 0 };
   const ip = e.insertionPoint || { x: 0, y: 0 };
   return mul(translate(ip.x, ip.y), mul(rotate(e.rotation || 0), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y))));

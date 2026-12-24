@@ -39,7 +39,7 @@ export const MENUS = Object.freeze([
     ['UCS', N_('Kullanıcı koordinat sistemi (UCS)')], '-', ['INCELE', N_('Salt okunur inceleme modu')],
   ] },
   { id: 'insert', label: N_('Ekle'), items: [
-    'INSERTDLG', ['ADCENTER', N_('Semboller ve bloklar')], ['PALETLER', N_('Araç paletleri')], '-',
+    'INSERTDLG', 'INSERTFILE', ['ADCENTER', N_('Semboller ve bloklar')], ['PALETLER', N_('Araç paletleri')], '-',
     'XREF', ['XATTACH', N_('Dış referans bağla…')], 'XCLIP', ['IMAGEATTACH', N_('Resim / taranmış PDF altlık…')], ['-IMAGEATTACH', N_('Resim ekle — dosya başvurusu (DXF/DWG\'ye yazılır)…')], ['IMAGECLIP', N_('Resmi kırp — IMAGECLIP')], ['IMAGEADJUST', N_('Resim ayarı — parlaklık, karşıtlık, soldurma')], ['PDFICEAKTAR', N_('PDF (vektörel → çizgi)…')], '-',
     'FIELD', 'UPDATEFIELD', 'FIELDEVAL', 'VERITABLO', '-', L(N_('IFC modeli'), ['IFCAL', 'IFCKAT', 'IFCMODELLER']), ['ANTET', N_('Çerçeve ve antet')],
   ] },
@@ -74,7 +74,7 @@ export const MENUS = Object.freeze([
   ] },
   { id: 'modify', label: N_('Değiştir'), items: [
     ['PROPERTIES', N_('Özellikler')], ['MATCHPROP', N_('Özellik eşle')], ['MATCHPROPAYAR', N_('Özellik eşle ayarları…')],
-    L(N_('Nesne'), ['HATCHEDIT', ['PEDIT', N_('Polyline düzenle')], ['TEXTEDIT', N_('Yazıyı düzenle')], 'ARRAYEDIT', 'BEDIT', ['EATTEDIT', N_('Öznitelikleri düzenle')], 'BATTMAN', ['REVERSE', N_('Yönü ters çevir')]]), '-',
+    L(N_('Nesne'), ['HATCHEDIT', ['PEDIT', N_('Polyline düzenle')], ['TEXTEDIT', N_('Yazıyı düzenle')], 'ARRAYEDIT', 'BEDIT', ['EATTEDIT', N_('Öznitelikleri düzenle')], 'BATTMAN', ['BLOCKREPLACE', N_('Blok değiştir')], ['NCOPY', N_('İç nesne kopyala')], ['XPLODE', N_('Özellikli parçala')], ['REVERSE', N_('Yönü ters çevir')]]), '-',
     ['ERASE', N_('Sil')], ['COPY', N_('Kopyala')], ['MIRROR', N_('Aynala')], ['OFFSET', N_('Ötele')], L(N_('Dizi'), ['ARRAYRECTDLG', ['ARRAYPOLAR', N_('Dairesel dizi')], 'ARRAYPATH']),
     ['MOVE', N_('Taşı')], ['ROTATE', N_('Döndür')], ['SCALE', N_('Ölçekle')], ['STRETCH', N_('Esnet')], ['LENGTHEN', N_('Boy değiştir')], ['ALIGN', N_('Hizala')], '-',
     ['TRIM', N_('Kırp')], ['EXTEND', N_('Uzat')], ['BREAK', N_('Kopar')], ['JOIN', N_('Birleştir')], ['CHAMFER', N_('Pah kır')], ['FILLET', N_('Yuvarla')], '-',
