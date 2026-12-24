@@ -113,7 +113,7 @@ export function sweepEntities(profile, path, { align = 'centroid', twist = 0, sc
     for (const g of pr.groups) {
       const c = ringsCentroid(g);
       let a = 0;
-      g.forEach((r, i) => { let s = 0; for (let k = 0; k < r.length; k++) { const p = r[k], q = r[(k + 1) % r.length]; s += p[0] * q[1] - q[0] * p[1]; } a += (i ? -1 : 1) * Math.abs(s / 2); });
+      g.forEach((r, i) => { let s = 0; for (let k = 0; k < r.length; k++) { const p = r[k], q = r[(k + 1) % r.length], o = r[0]; s += (p[0] - o[0]) * (q[1] - o[1]) - (q[0] - o[0]) * (p[1] - o[1]); } a += (i ? -1 : 1) * Math.abs(s / 2); });
       A += a; cx += c[0] * a; cy += c[1] * a;
     }
     base = A > 0 ? [cx / A, cy / A] : [0, 0];
@@ -121,7 +121,7 @@ export function sweepEntities(profile, path, { align = 'centroid', twist = 0, sc
   const parts = [], warnings = [];
   let length = 0, area = 0;
   for (const g of pr.groups) {
-    const r = sweepProfile(g, pa.pts, { closed: pa.closed, base, twist: (+twist || 0) * Math.PI / 180, scale: +scale || 1, capTris: g.length > 1 ? earcutCaps : null });
+    const r = sweepProfile(g, pa.pts, { closed: pa.closed, base, twist: (+twist || 0) * Math.PI / 180, scale: Number.isFinite(+scale) ? +scale : 1, capTris: g.length > 1 ? earcutCaps : null });
     parts.push(r.mesh); warnings.push(...r.warnings); length = r.length; area += r.area;
   }
   return { mesh: parts.length === 1 ? parts[0] : concatMeshes(parts), length, area, warnings: [...new Set(warnings)] };

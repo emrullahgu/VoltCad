@@ -41,11 +41,11 @@ export function hlrBasis(dir, up = [0, 0, 1]) {
   return viewBasis([-dir[0] / l, -dir[1] / l, -dir[2] / l], up);
 }
 
-/** Üçgen çorbasını görünüş koordinatlarına (x = p·u, y = p·v, z = p·w; büyük z göze yakın) çevirir */
-export function toViewCoords(tris, B) {
+/** Üçgen çorbasını görünüş koordinatlarına (x = p·u, y = p·v, z = p·w; büyük z göze yakın) çevirir. o: çıkarılacak yerel başlangıç */
+export function toViewCoords(tris, B, o = [0, 0, 0]) {
   const out = new Float64Array(tris.length);
   for (let i = 0; i < tris.length; i += 3) {
-    const p = [tris[i], tris[i + 1], tris[i + 2]];
+    const p = [tris[i] - o[0], tris[i + 1] - o[1], tris[i + 2] - o[2]];
     out[i] = dot(p, B.u); out[i + 1] = dot(p, B.v); out[i + 2] = dot(p, B.w);
   }
   return out;
@@ -172,21 +172,24 @@ export function computeHLR(input) {
   const B = hlrBasis(dir, up);
   const tris = input.tris instanceof Float64Array ? input.tris : Float64Array.from(input.tris || []);
   const lines = input.lines ? Array.from(input.lines) : [];
-  const V = toViewCoords(tris, B);
+  // hesap yerel başlangıçta yapılır: UTM ölçeğinde izdüşüm yuvarlaması ve ona göre büyütülen toleranslar siluet / gizli ayrımını bozardı
+  const src = tris.length >= 3 ? tris : lines, O = [0, 1, 2].map((k) => Math.round(+src[k]) || 0);
+  const V = toViewCoords(tris, B, O);
   // ölçek ve toleranslar
   let maxAbs = 0, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   const grow = (x, y, z) => { if (x < lo[0]) lo[0] = x; if (y < lo[1]) lo[1] = y; if (z < lo[2]) lo[2] = z; if (x > hi[0]) hi[0] = x; if (y > hi[1]) hi[1] = y; if (z > hi[2]) hi[2] = z; };
   for (let i = 0; i < V.length; i += 3) grow(V[i], V[i + 1], V[i + 2]);
   const LV = [];
   for (let i = 0; i + 5 < lines.length; i += 6) {
-    const a = [lines[i], lines[i + 1], lines[i + 2]], b = [lines[i + 3], lines[i + 4], lines[i + 5]];
+    const a = [lines[i] - O[0], lines[i + 1] - O[1], lines[i + 2] - O[2]], b = [lines[i + 3] - O[0], lines[i + 4] - O[1], lines[i + 5] - O[2]];
     const s = [dot(a, B.u), dot(a, B.v), dot(a, B.w), dot(b, B.u), dot(b, B.v), dot(b, B.w)];
     LV.push(...s); grow(s[0], s[1], s[2]); grow(s[3], s[4], s[5]);
   }
   const diag = Number.isFinite(lo[0]) ? Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) : 1;
   for (const v of [...lo, ...hi]) if (Number.isFinite(v)) maxAbs = Math.max(maxAbs, Math.abs(v));
+  const far = Math.max(...O.map(Math.abs)); // girdinin kendi yuvarlaması (yerel başlangıç bunu gidermez)
   const size = Math.max(diag, 1e-9 * maxAbs, 1e-12);
-  const eps2 = Math.max(size * 1e-7, maxAbs * 1e-12), epsZ = Math.max(size * 1e-6, maxAbs * 1e-11), minLen = size * 1e-6;
+  const eps2 = Math.max(size * 1e-7, maxAbs * 1e-12, far * 1e-14), epsZ = Math.max(size * 1e-6, maxAbs * 1e-11, far * 1e-13), minLen = size * 1e-6;
   const cand = candidateEdges(V, { featureAngle, tol: size * 1e-9 });
   const E = cand.edges.concat(LV);
   const nTri = V.length / 9;
@@ -225,9 +228,14 @@ export function computeHLR(input) {
   }
   const merged = mergeSegments(vis, wantHidden ? hid : [], { tol: Math.max(eps2 * 10, size * 1e-7) });
   const tolC = Math.max(eps2 * 10, size * 1e-7);
+  const vc = chainSegments(merged.visible, tolC), hc = chainSegments(merged.hidden, tolC), ou = dot(O, B.u), ov = dot(O, B.v);
+  if (ou || ov) {
+    for (const L of [merged.visible, merged.hidden]) for (const q of L) { q[0] += ou; q[1] += ov; q[2] += ou; q[3] += ov; }
+    for (const L of [vc, hc]) for (const c of L) c.pts = c.pts.map((q) => [q[0] + ou, q[1] + ov]);
+  }
   return {
     visible: merged.visible, hidden: merged.hidden,
-    visibleChains: chainSegments(merged.visible, tolC), hiddenChains: chainSegments(merged.hidden, tolC),
+    visibleChains: vc, hiddenChains: hc,
     basis: B,
     stats: { triangles: nTri, candidates: E.length / 6, ...cand.kinds, wires: LV.length / 6 },
   };
@@ -248,7 +256,7 @@ export function mergeSegments(vis, hid, { tol = 1e-9 } = {}) {
     if (!(l > tol)) return;
     if (dx < 0 || (Math.abs(dx) <= 1e-12 * l && dy < 0)) { [x0, y0, x1, y1] = [x1, y1, x0, y0]; dx = -dx; dy = -dy; }
     let th = Math.atan2(dy, dx); // (−π/2, π/2]
-    if (th <= -Math.PI / 2 + 1e-12) th += Math.PI;
+    if (th <= -Math.PI / 2 + 1e-7) th += Math.PI; // eşik kümeleme toleransı: UTM gürültüsü düşey parçayı −π/2 yanında bırakıyordu
     const ux = Math.cos(th), uy = Math.sin(th);
     const rho = -uy * x0 + ux * y0;
     // th π kadar dolandıysa (dx ≈ −0 gürültüsüyle yer değiştirilmiş düşey parça) uçların sırası ters döner: aralığı sırala

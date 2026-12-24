@@ -4,7 +4,7 @@ import { registerCommand, registerTool, registerMenuItem, registerView3DAddon, r
 import { prompt, promptTool } from '../prompt.js';
 import { t } from '../i18n.js';
 
-let viewer = null, timer = 0, cost = 0;
+let viewer = null, timer = 0, told = null;
 /** Bu süreden uzun kurulan modelde kendiliğinden yenileme yapılmaz ("Yenile" düğmesi kullanılır) */
 export const AUTO_LIMIT_MS = 1500;
 registerView3DAddon((v) => { viewer = v; return {}; });
@@ -12,15 +12,19 @@ registerView3DAddon((v) => { viewer = v; return {}; });
 /** Değişiklikten sonra beklenecek süre (ms); null: kendiliğinden yenileme yok */
 export const refreshDelay = (ms) => (ms > AUTO_LIMIT_MS ? null : Math.max(120, Math.min(1000, ms * 2)));
 registerCommitHook(({ doc }) => {
-  const H = getHost(), d = refreshDelay(cost);
-  if (!viewer || !H?.editor?.app?.in3D || viewer.doc !== doc || d == null) return;
+  // süre görüntüleyicinin son kurulumundan okunur: başka (küçük) çizim açılınca ya da "Yenile" kısa sürünce yenileme geri gelir
+  const H = getHost(), d = refreshDelay(viewer?.buildMs || 0);
+  if (!viewer || !H?.editor?.app?.in3D || viewer.doc !== doc) return;
   clearTimeout(timer);
+  if (d == null) {
+    if (told !== doc) H.editor.app.message?.(t('3B model büyük: değişiklikler kendiliğinden çizilmeyecek, "Yenile" düğmesini kullanın'));
+    told = doc;
+    return;
+  }
+  told = null;
   timer = setTimeout(() => {
     if (!H.editor.app.in3D || viewer.doc !== doc) return;
-    const t0 = performance.now();
     try { viewer.refresh(doc); } catch (err) { console.error(err); }
-    cost = performance.now() - t0;
-    if (cost > AUTO_LIMIT_MS) H.editor.app.message?.(t('3B model büyük: değişiklikler kendiliğinden çizilmeyecek, "Yenile" düğmesini kullanın'));
   }, d);
 });
 

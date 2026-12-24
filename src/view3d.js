@@ -210,6 +210,9 @@ export function originOf(maps) {
   return [0, 0, 0];
 }
 
+/** Yeniden kurulumda kamera korunur mu: eski kutu yenisiyle kesişiyor ya da önceki nesnelerden biri duruyor (uzağa taşınmış olabilir) */
+export const keepsCamera = (old, box, order, items) => !!old && !box.isEmpty() && (old.intersectsBox(box) || !!order?.some((id) => items.has(id)));
+
 export class Viewer3D {
   constructor(container, renderer2d) {
     this.r2 = renderer2d;
@@ -274,6 +277,7 @@ export class Viewer3D {
     return new THREE.BufferAttribute(f, 3);
   }
   build(doc, { keep = false } = {}) {
+    const t0 = performance.now();
     const old = keep && this.doc === doc && this.box && !this.box.isEmpty() ? this.box : null;
     this.doc = doc;
     // önceki modelin GPU kaynaklarını bırak
@@ -303,7 +307,8 @@ export class Viewer3D {
     }
     this.group.updateMatrixWorld(true);
     this.box = new THREE.Box3().setFromObject(this.group);
-    keep = !!old && old.intersectsBox(this.box); // başka çizim açıldıysa (kutular ayrık) eski kamera boşluğa bakardı
+    keep = keepsCamera(old, this.box, this._order, doc.items); // başka çizim açıldıysa eski kamera boşluğa bakardı
+    this._order = doc.order.slice();
     // görünüme sığdırma: XY'de 2B "tümünü göster" ile aynı aykırı-dışlamalı sınırlar (perf.robustExtents); çok uzaktaki
     // tek blok/nesne (ör. samples/example_2018.dwg 'bloko') modeli noktaya küçültmesin. Z aralığı tüm modelden.
     const ext = doc.extents?.();
@@ -323,6 +328,7 @@ export class Viewer3D {
     if (keep) this._clipDepth(size); else this.view('iso');
     this._addon('onBuild');
     this.render();
+    this.buildMs = performance.now() - t0; // kendiliğinden yenileme kararı (src/ext/view3dcmds.js)
     return data.stats;
   }
   /** Görsel stil: wire | shaded | shadedEdges | hidden */

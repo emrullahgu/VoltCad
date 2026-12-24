@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { csgBoolean } from '../src/kernel3d/csg.js';
 import { separateSheets } from '../src/kernel3d/localcsg.js';
 import { primitive, sliceMesh, xf3Mesh, mul3, translate3, rotate3 } from '../src/kernel3d/solids.js';
-import { meshVolume as V, checkClosed, meshBBox, concatMeshes } from '../src/kernel3d/mesh.js';
+import { meshVolume as V, checkClosed, meshBBox, concatMeshes, decodeMesh } from '../src/kernel3d/mesh.js';
 
 const P = (k, p, at = [0, 0, 0], ax = [0, 0, 1], a = 0, s = 64) => xf3Mesh(primitive(k, p, s), mul3(translate3(...at), rotate3([0, 0, 0], ax, a)));
 const near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e * Math.max(1e-12, Math.abs(b)), `${m}: ${a} ≈ ${b}`);
@@ -83,4 +83,16 @@ test('BSP yedeği yerel kesimle aynı hacmi verir; separateSheets açık ağa do
   const two = concatMeshes([a, xf3Mesh(a, translate3(20, 0, 0))]);
   assert.equal(separateSheets(two), two);
   assert.deepEqual(meshBBox(l.union.mesh), [0, 0, -1, 10, 10, 11]);
+});
+
+test('UTM: art arda döndürülüp dilimlenmiş katı, komşu kutuyla birleşince ve farkta kapalı kalır', () => {
+  // rastgele işlem dizisinden (dilimleme, birleşim, döndürme; y ≈ 4 000 000) alınan gerçek ağlar: eş yüzler toleranstan biraz ayrık
+  const [a, b] = ['vcm1:TZQNTJVVGMevcNGbcpUL4uUqX/IhkKQJlOQHS5DUicYWKQubpJKJZA5bKn5cVFC8Qn6lqX3IRBojGo3UZjk5kPJZUlsiVisCU2YrUNQAJT2/+553g+2/539+5znPe85zDndJwqJpkQaDIUWKvwfvxSUcyvOfM98z/PqOvMVzDIa21C0/+4islgWrDkpujHtlo8bbu07d9BB1jb6fkt+XOK1Y48kHk2Z5i8yu/ZPgn5TP+1XjppqGNh/xYLBz0CF5yrHL+Rrv6d9UZhStqbXn3pfcHua+TuOGnJUhI0VhnGvNTsn3+S522+nk6/NCba7C31HdtFvyyJ6Ob7T8XGv8VBexKyqwcYfkB/66FUz+w3v2nKN+bqLjcFYpfI25byL8n7rKIMMuo1h/uP0M373yW5GvVv/ZZ0a+bhNt9fbJfDcxIi4C7lNZ96Ojfri4FWVdWCB5a/WC7fCGGalVR0t9xNLTXxv3Sp7WmlYA32Ls7do4fbzwCIjYxD5Pf3dvFfx+eHvTl1VjRXmpX/suya0xHqtzJY+5emfU5TFmsWKKZ3O+5IfsyxfAZR9cLmSZRXdmxefkD/4yfRV88cNi36pId/Ho4+RC9rO6KCxByzfNKXJYxJQcvw3sZ/5CS5TG2179d7VFuA46ns+TPLZIrIVvCH6U8Dh/tOjb/NrsPdxvd2+aln/M/fsLFpFb0JHNfkzjbm+F10yq8GrvtgiP0D058MJZKdvg1e7J/lkGTxFz5lINfS7xOdnAvSRtOPHhkXqjaLzpPpt+HjSfXQqfe27m/OCjw8WywpevwcPsa5uoE/3nuv6/20wivSU1n/23J95W+y/OKXjbIsKDYh3w7PiQaI2nVo94xyLeLclsK5S8eN4Kh8bf+qA53Ev4+4nHRZJ3hFwt0/iB8QO1XuL/LWnb90tueaOiV+N9lS4Wb+ESnxvIO08K2piovav085bt48SlN6PXwFdOy8hU/xf5X3lZxUf9Zfvo/5IrW+O536ojyd67/W3CHmAth8/0NqfAlx/rCQzNsIn/PpvaAE+/szYDfqIqdvNguU2YMzsr4S/VZyyF/x5raTmebRMz8n7YRp9PBcTa2edPd8vq3Eye4v61ZifPDp/u5HHG6hvDJLfVNjj5/vTnnLzp5BffDozwFHcvXnTyyONTndw+IdbeKfn5/EVd3HtMRfQNzvXHCwNz15RYRdTcJhvv9mzSi9fJX3Zkr4sp20vwGzGMR6l+L1zVGBml3FQcLjVCRZPUUyp35JB85vTcUSrPXeWYpUarPMZ4IvMwxqzBE6kxRspDyqKip5SX1Fg11ue91dw45WF4IrlWxWE+qjb7tymvM8bjlSdyXmoQGeOJ7Eef47zsicgYP0GNke+QHsIZIz/Fkb86Nx7OGAUM6W2guiM8nDGaqDjC8wcPkgpWnqjPEbk3hOcOED5EeSL3RYSHKuGpNUmdIUwJH66Ej1DC03c8Ub8HuH6XRPqC8Hp/2LfeCyJnRnj97E+rc05Wa/R9MWYOTySX98Vb420hPO8Tcf+8ByJ3yztAeO6bN8QZeD8Iz1k4L9+kB+yDHtEf+kZ9ekikrv4d3ix1idTRa1OHetRhPbWIrNFrkMc6cvGcE+E5J2INNchnrM8xZu4J',
+    'vcm1:hY07DoAgEETxb2Fp7R28AcZaS8+DCa1H8K7ui0uIGuIk6yxvcNjmZWyNMZ1M0OGHScw5v+LI8jl/+P7ioSfFY0+f6H/y2HPzb39vc32okKllGplSGVmm50pzBOOMcHIY97nDjpPB6KaXHSeDIf5lx8ku'].map(decodeMesh);
+  assert.ok(checkClosed(a).closed && checkClosed(b).closed);
+  for (const [k, v] of [['union', V(a) + V(b)], ['subtract', V(a)]]) {
+    const r = csgBoolean(k, [a, b]);
+    assert.ok(r.closed, k + ' ' + JSON.stringify(r.check));
+    near(V(r.mesh), v, 1e-8, k);
+  }
 });

@@ -472,7 +472,22 @@ export function csgBoolean(kind, meshes, { merge = true, method = 'auto' } = {})
     if (first.closed || !first.mesh.tri.length || method === 'local') return first;
   }
   const second = done(bspBoolean(kind, local, eps, tol, merge), 'bsp');
-  return !first || second.closed || second.check.boundary + second.check.nonManifold < first.check.boundary + first.check.nonManifold ? second : first;
+  const best = !first || second.closed || second.check.boundary + second.check.nonManifold < first.check.boundary + first.check.nonManifold ? second : first;
+  return best.closed || !first ? best : wideRetry(kind, local, eps, B, best, done) || best;
+}
+
+/**
+ * Büyük koordinatta (UTM) art arda işlemlerin biriken yuvarlaması, eş düzlemli olması gereken yüzleri toleranstan biraz fazla ayırır ve
+ * sonuç kapanmaz. Kutu köşegeninin 4e-6'sını aşmayan daha geniş toleransla yinelenir; hacmi koruyan kapalı sonuç yoksa null.
+ */
+function wideRetry(kind, local, eps, B, best, done) {
+  const cap = 4e-6 * Math.hypot(B[3] - B[0], B[4] - B[1], B[5] - B[2]), v = meshVolume(best.mesh), area = local.reduce((s, m) => s + meshArea(m), 0);
+  for (const k of [300, 1000, 3000]) {
+    if (eps * k > cap) break;
+    const r = done(localChain(kind, local, eps * k, eps * k * 4, false), 'local');
+    if (r.closed && r.mesh.tri.length && Math.abs(meshVolume(r.mesh) - v) <= area * eps * k) return r;
+  }
+  return null;
 }
 
 function localChain(kind, L, eps, tol, merge) {

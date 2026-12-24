@@ -8,7 +8,7 @@
 //   taperRings(rings, z0, h, a)  konik ekstrüzyon (AutoCAD: pozitif açı içe daralır)
 //   xf3Mesh / xf3Props        3×4 afin [r00 r01 r02 tx · r10 r11 r12 ty · r20 r21 r22 tz] uygulanması
 import { ShapeUtils, Vector2 } from 'three';
-import { makeMesh, checkClosed, meshBBox, extrudeRings, cylinder, ringArea, cleanRing, orientOutward, vertCount } from './mesh.js';
+import { makeMesh, checkClosed, meshBBox, extrudeRings, cylinder, ringArea, ringTol, cleanRing, orientOutward, vertCount } from './mesh.js';
 import { groupRings } from './rings.js';
 import { separateSheets } from './localcsg.js';
 import { healMesh, toleranceOf } from './csg.js';
@@ -259,7 +259,7 @@ export function capLoops(loops, uv, tol = 0) {
         for (let i = (s + 1) % n; i !== e; i = (i + 1) % n) mid.push(L[i]);
         if (mid.length) split.set(`${L[s]},${L[e]}`, mid);
       });
-      simple.push(keep.map((i) => new Vector2(R[i][0], R[i][1])));
+      simple.push(keep.map((i) => new Vector2(R[i][0] - g[0][0][0], R[i][1] - g[0][0][1]))); // yerel: earcut UTM koordinatında yuvarlanır
       for (const i of keep) all.push(L[i]);
     });
     if (!simple.length) continue;
@@ -424,8 +424,7 @@ export function loftRings(sections) {
   let ref = null;
   const sec = S.map((s) => {
     if (s.point) return { ids: [add(s.point[0], s.point[1], s.z)], t: [0] };
-    let sc = 0; for (const p of s.rings[0]) sc = Math.max(sc, Math.abs(p[0]), Math.abs(p[1]));
-    let r = cleanRing(s.rings[0], sc * 1e-12);
+    let r = cleanRing(s.rings[0], ringTol(s.rings).tol);
     if (r.length < 3 || !(Math.abs(ringArea(r)) > 0)) throw new Error(N_('Profil geçersiz (alan sıfır)'));
     if (ringArea(r) < 0) r = r.slice().reverse();
     const c = [r.reduce((q, p) => q + p[0], 0) / r.length, r.reduce((q, p) => q + p[1], 0) / r.length];
@@ -491,8 +490,8 @@ export function taperRings(rings, z0, h, angle) {
   if (!(Math.abs(h) > 0)) throw new Error(N_('Yükseklik sıfır olamaz'));
   if (!(Math.abs(angle) < Math.PI / 2 - 1e-6)) throw new Error(N_('Koniklik açısı −90° ile 90° arasında olmalı'));
   const bad = () => new Error(N_('Koniklik açısı bu profil ve yükseklik için çok büyük'));
-  let sc = 1e-12; for (const r of rings) for (const p of r) sc = Math.max(sc, Math.abs(p[0]), Math.abs(p[1]));
-  const lo = rings.map((r, i) => { const q = cleanRing(r, sc * 1e-12); return (ringArea(q) > 0) === (i === 0) ? q : q.reverse(); });
+  const { tol } = ringTol(rings);
+  const lo = rings.map((r, i) => { const q = cleanRing(r, tol); return (ringArea(q) > 0) === (i === 0) ? q : q.reverse(); });
   if (lo.some((r) => r.length < 3)) throw new Error(N_('Profil geçersiz (alan sıfır)'));
   const d = Math.abs(h) * Math.tan(angle);
   const hi = lo.map((r) => insetRing(r, d));

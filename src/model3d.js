@@ -104,7 +104,8 @@ export function applyCurrent3D(e, { elevation = 0, thickness = 0 } = {}) {
 /** İşaretli alan (shoelace / Gauss alan formülü): A = ½ Σ (xᵢ·yᵢ₊₁ − xᵢ₊₁·yᵢ); saat yönü tersi (CCW) pozitif */
 export function signedArea(pts) {
   let a = 0;
-  for (let i = 0, n = pts.length; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; a += p[0] * q[1] - q[0] * p[1]; }
+  const [ox, oy] = pts[0] || [0, 0]; // ilk köşeye göre: UTM koordinatında küçük profilin alanı ve yönü yuvarlamada kaybolmasın
+  for (let i = 0, n = pts.length; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; a += (p[0] - ox) * (q[1] - oy) - (q[0] - ox) * (p[1] - oy); }
   return a / 2;
 }
 
@@ -530,17 +531,20 @@ function normRing(r, outer) {
   return (a > 0) === outer ? c : c.slice().reverse();
 }
 
-/** Halkalar (dış + delikler) için ağırlık merkezi (alan ağırlıklı) */
+/** Halkaların (ilki dış, sonrakiler delik; yönleri önemsiz) ağırlık merkezi. İlk köşeye göre hesaplanır: UTM koordinatında duyarlık korunur */
 export function ringsCentroid(rings) {
+  const o = rings[0]?.[0] || [0, 0];
   let A = 0, cx = 0, cy = 0;
   rings.forEach((r, k) => {
+    let a = 0, x = 0, y = 0;
     for (let i = 0, n = r.length; i < n; i++) {
-      const p = r[i], q = r[(i + 1) % n], c = p[0] * q[1] - q[0] * p[1];
-      A += c; cx += (p[0] + q[0]) * c; cy += (p[1] + q[1]) * c;
+      const p = r[i], q = r[(i + 1) % n], px = p[0] - o[0], py = p[1] - o[1], qx = q[0] - o[0], qy = q[1] - o[1], c = px * qy - qx * py;
+      a += c; x += (px + qx) * c; y += (py + qy) * c;
     }
-    void k;
+    const s = (a < 0 ? -1 : 1) * (k ? -1 : 1);
+    A += s * a; cx += s * x; cy += s * y;
   });
-  return Math.abs(A) > 0 ? [cx / (3 * A), cy / (3 * A)] : [0, 0];
+  return Math.abs(A) > 0 ? [o[0] + cx / (3 * A), o[1] + cy / (3 * A)] : [0, 0];
 }
 
 /**

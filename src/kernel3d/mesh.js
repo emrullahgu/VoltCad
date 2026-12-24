@@ -219,10 +219,13 @@ export function orientOutward(m) {
     nc++;
   }
   // bileşen başına hacim işareti
-  const vol = new Float64Array(nc), P = m.pos;
+  // (bileşenin ilk köşesine göre: UTM koordinatında küçük gövdenin işareti yuvarlamada kaybolmasın)
+  const vol = new Float64Array(nc), P = m.pos, org = new Int32Array(nc).fill(-1);
   for (let t = 0; t < nT; t++) {
     const a = T[t * 3] * 3, b = T[t * 3 + 1] * 3, c = T[t * 3 + 2] * 3;
-    vol[comp[t]] += P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]);
+    if (org[comp[t]] < 0) org[comp[t]] = a;
+    const o = org[comp[t]], ax = P[a] - P[o], ay = P[a + 1] - P[o + 1], az = P[a + 2] - P[o + 2], bx = P[b] - P[o], by = P[b + 1] - P[o + 1], bz = P[b + 2] - P[o + 2], cx = P[c] - P[o], cy = P[c + 1] - P[o + 1], cz = P[c + 2] - P[o + 2];
+    vol[comp[t]] += ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx);
   }
   // iç içe kabuklar (boşluk): bir bileşen diğerinin içindeyse yönü ters olmalı — kapsayıcı kabuk sayısının paritesi
   const sign = new Int8Array(nc).fill(1);
@@ -369,8 +372,20 @@ export function cylinder(cx, cy, z0, r, h, seg = 48) {
 /** 2B halka alanı (işaretli; CCW pozitif) */
 export function ringArea(r) {
   let s = 0;
-  for (let i = 0, n = r.length; i < n; i++) { const p = r[i], q = r[(i + 1) % n]; s += p[0] * q[1] - q[0] * p[1]; }
+  const [ox, oy] = r[0] || [0, 0]; // ilk köşeye göre: UTM koordinatında küçük halkanın alanı ve yönü yuvarlamada kaybolmasın
+  for (let i = 0, n = r.length; i < n; i++) { const p = r[i], q = r[(i + 1) % n]; s += (p[0] - ox) * (q[1] - oy) - (q[0] - ox) * (p[1] - oy); }
   return s / 2;
+}
+
+/**
+ * Halkaların uzunluk toleransı (boyutun 1e-12'si; koordinatın kendi yuvarlamasından küçük değil) ve en küçük geçerli alanı.
+ * Boyut mutlak koordinattan alınmaz: UTM metre çiziminde birkaç milimetrelik profil de geçerlidir.
+ */
+export function ringTol(rings) {
+  let far = 1e-300, ext = 1e-300;
+  const o = rings[0]?.[0] || [0, 0];
+  for (const r of rings) for (const p of r) { far = Math.max(far, Math.abs(p[0]), Math.abs(p[1])); ext = Math.max(ext, Math.abs(p[0] - o[0]), Math.abs(p[1] - o[1])); }
+  return { tol: Math.max(ext * 1e-12, far * 1e-15), area: Math.max(ext * ext * 1e-18, ext * far * 1e-15) };
 }
 
 /** Halkayı temizler: kapanış tekrarı, ardışık çakışan ve doğrusal köşeler atılır */
@@ -401,9 +416,8 @@ export function cleanRing(r, tol = 1e-9) {
  */
 export function extrudeRings(rings, z0, h) {
   if (!(Math.abs(h) > 0)) throw new Error(N_('Yükseklik sıfır olamaz'));
-  let scale = 1e-12;
-  for (const r of rings) for (const p of r) scale = Math.max(scale, Math.abs(p[0]), Math.abs(p[1]));
-  let rs = rings.map((r) => cleanRing(r, scale * 1e-12)).filter((r) => r.length >= 3 && Math.abs(ringArea(r)) > scale * scale * 1e-18);
+  const lim = ringTol(rings);
+  let rs = rings.map((r) => cleanRing(r, lim.tol)).filter((r) => r.length >= 3 && Math.abs(ringArea(r)) > lim.area);
   if (!rs.length) throw new Error(N_('Profil geçersiz (alan sıfır)'));
   rs = rs.map((r, i) => ((ringArea(r) > 0) === (i === 0) ? r : r.slice().reverse())); // dış CCW, delik CW
   const za = h > 0 ? z0 : z0 + h, zb = h > 0 ? z0 + h : z0;
@@ -413,8 +427,9 @@ export function extrudeRings(rings, z0, h) {
   for (const r of rs) { base.push(n); for (const p of r) pos.push(p[0], p[1], za); n += r.length; }
   for (const r of rs) for (const p of r) pos.push(p[0], p[1], zb);
   // kapaklar (earcut: dış + delikler; dönüş üçgen köşeleri birleşik numaralarla)
-  const contour = rs[0].map((p) => new Vector2(p[0], p[1]));
-  const holes = rs.slice(1).map((r) => r.map((p) => new Vector2(p[0], p[1])));
+  const [ox, oy] = rs[0][0], v2 = (p) => new Vector2(p[0] - ox, p[1] - oy); // yerel: earcut alan işaretini mutlak koordinattan hesaplar
+  const contour = rs[0].map(v2);
+  const holes = rs.slice(1).map((r) => r.map(v2));
   const faces = ShapeUtils.triangulateShape(contour, holes);
   if (!faces.length) throw new Error(N_('Profil üçgenlenemedi'));
   for (const [a, b, c] of faces) {

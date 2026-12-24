@@ -12,12 +12,20 @@ import '../src/ext/solid3d.js';
 import '../src/ext/acis3d.js';
 import { primitiveEntity } from '../src/ext/solid3dcmds.js';
 import { polysolidCommand } from '../src/ext/solid3dmore.js';
+import { extrudeCommand, revolveCommand } from '../src/ext/solid3d.js';
+import { sweepCommand, sweepEntities } from '../src/ext/sweeptray.js';
+import { convToSolidCommand } from '../src/ext/solidface.js';
 import { solidInfo } from '../src/kernel3d/api.js';
 import { csgBoolean } from '../src/kernel3d/csg.js';
-import { primitive, sliceMesh, xf3Mesh } from '../src/kernel3d/solids.js';
+import { primitive, sliceMesh, xf3Mesh, mul3, translate3, rotate3 } from '../src/kernel3d/solids.js';
 import { checkClosed, meshVolume } from '../src/kernel3d/mesh.js';
 import { flatshotCommand } from '../src/ext/section3d.js';
-import { NAMED_VIEWS } from '../src/hlr.js';
+import { NAMED_VIEWS, computeHLR } from '../src/hlr.js';
+import * as THREE from 'three';
+import { registry, getHost, setHost } from '../src/ext-api.js';
+import { keepsCamera } from '../src/view3d.js';
+import { transform3Command } from '../src/xform3d.js';
+import '../src/ext/view3dcmds.js';
 import * as F from './acis3d-fixtures.js';
 
 const B = { layer: '0', colorIndex: 256 };
@@ -147,4 +155,87 @@ test('EXPLODE: çevrilemeyen ACIS katısı Z kayacaksa blok olduğu gibi kalır;
   const [a, b] = d.addEntities('x', [ins(0), ins(5)]), p = explodePlan(d, [a, b]);
   assert.deepEqual(p.done.map((q) => [q.id, q.parts[0]._acisSat]), [[a, 'bozuk']]);
   assert.deepEqual(p.fail, { solid: 1 });
+});
+
+test('HLR: UTM gürültüsü düşey kenarı −π/2 yanında bıraksa da arkadaki kenar gizli olarak ikinci kez yazılmaz', () => {
+  for (const o of [500000, 4400000]) {
+    const d = new CadDocument(), [b] = d.addEntities('x', [primitiveEntity('box', { dx: 4, dy: 3, dz: 2 }, [o, o, 0], { props: B })]);
+    for (const [ax, a] of [[[0, 0, 1], 0.7], [[1, 1, 0], 0.3], [[1, 1, 0], -0.3], [[0, 0, 1], -0.7]]) transform3Command(d, 'r', [b], rotate3([o + 1, o + 1, 0], ax, a));
+    const tris = [...collect3D(d, () => 'k').faces.values()].flat();
+    for (const k of ['top', 'front', 'right']) {
+      const r = computeHLR({ tris, ...NAMED_VIEWS[k] });
+      assert.deepEqual([r.visible.length, r.hidden.length], [4, 0], `${o} ${k}`);
+    }
+  }
+});
+
+test('3B yenileme: tek nesne kutusundan uzağa taşınınca kamera korunur, başka çizimde korunmaz', () => {
+  const box = (x) => new THREE.Box3(new THREE.Vector3(x, 0, 0), new THREE.Vector3(x + 1, 1, 1)), items = new Map([[7, {}]]);
+  assert.equal(keepsCamera(box(0), box(50), [7], items), true);
+  assert.equal(keepsCamera(box(0), box(50), [3], items), false);
+  assert.equal(keepsCamera(box(0), box(0.5), [3], items), true);
+  assert.equal(keepsCamera(null, box(0), [7], items), false);
+  assert.equal(keepsCamera(box(0), new THREE.Box3(), [7], items), false);
+});
+
+test('3B yenileme: yavaş kurulan modelden sonra küçük çizimde kendiliğinden yenileme geri gelir', async () => {
+  const old = getHost(), msgs = [], d = new CadDocument();
+  let n = 0;
+  const v = { doc: d, buildMs: 5000, refresh() { n++; } };
+  const add = registry.view3dAddons.find((fn) => String(fn).includes('viewer = v; return {}'));
+  add(v);
+  setHost({ editor: { app: { in3D: true, message: (m) => msgs.push(m) } } });
+  try {
+    const put = (x) => d.addEntities('x', [{ type: 'POINT', ...B, position: P3(x, 0, 0) }]);
+    put(0); put(1);
+    assert.equal(msgs.length, 1, 'bir kez bildirilir');
+    v.buildMs = 10; put(2);
+    await new Promise((r) => setTimeout(r, 250));
+    assert.equal(n, 1);
+  } finally { setHost(old); }
+});
+
+test('HLR: eğri katıda UTM koordinatı görünür / gizli çizgi boylarını değiştirmez', () => {
+  const soup = (o) => {
+    const T = (at, ax, a) => xf3Mesh(primitive('torus', { R: 3, r: 1.5 }, 24), mul3(translate3(o[0] + at[0], o[1] + at[1], o[2] + at[2]), rotate3([0, 0, 0], ax, a)));
+    const m = csgBoolean('union', [T([0, 0, 0], [1, 2, 3], 0.7), T([1.3, 0.4, 1.1], [3, 1, 1], 2.1)]).mesh;
+    return Array.from(m.tri).flatMap((i) => [m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]]);
+  };
+  const a = soup([0, 0, 0]), b = soup([500000.25, 4000002, 10]);
+  for (const k of ['iso', 'front', 'top']) {
+    const [p, q] = [a, b].map((tris) => { const r = computeHLR({ tris, ...NAMED_VIEWS[k] }); return [r.visible, r.hidden].map((L) => L.reduce((s, z) => s + Math.hypot(z[2] - z[0], z[3] - z[1]), 0)); });
+    near(q[0], p[0], 1e-5, k + ' görünür'); near(q[1], p[1], 1e-5, k + ' gizli');
+  }
+});
+
+test('UTM metre çiziminde milimetrik profiller: ekstrüzyon, döndürme, süpürme, kalınlıktan katı', async () => {
+  const [x, y] = [512345.678, 4456789.123], pl = (v, o = {}) => ({ type: 'LWPOLYLINE', ...B, flag: 1, elevation: 0, vertices: v.map(([a, b, c = 0]) => ({ x: a, y: b, bulge: c })), ...o });
+  const run = async (ents, fn) => {
+    const d = new CadDocument(), r = await fn(d, d.addEntities('x', ents));
+    assert.ok(r.ok, r.msg);
+    const i = solidInfo(d.items.get(r.ids[0]).e);
+    assert.ok(i.closed); return i;
+  };
+  for (const k of [0.005, 0.001]) {
+    const slot = (dx) => [[x + dx, y], [x + dx + 4 * k, y, 1], [x + dx + 4 * k, y + 2 * k], [x + dx, y + 2 * k]], A = (8 + Math.PI / 2) * k * k;
+    const near2 = (a, b, m) => near(a / b, 1, 2e-3, m);
+    near2((await run([{ type: 'CIRCLE', ...B, center: { x, y, z: 0 }, radius: k }], (d, i) => extrudeCommand(d, i, 3 * k))).mesh.volume, 3 * Math.PI * k ** 3, 'daire');
+    near2((await run([pl(slot(0))], (d, i) => extrudeCommand(d, i, 3 * k))).mesh.volume, 3 * k * A, 'yaylı profil');
+    near2((await run([pl(slot(0), { thickness: 3 * k })], (d, i) => convToSolidCommand(d, i))).mesh.volume, 3 * k * A, 'kalınlık');
+    // Pappus: 200° · ∫x dA (dikdörtgen + yarım daire)
+    const M = 8 * k * k * 5 * k + (Math.PI / 2) * k * k * (7 * k + (4 * k) / (3 * Math.PI));
+    near2((await run([pl(slot(3 * k))], (d, i) => revolveCommand(d, i, [x, y], [x, y + 1], 200))).mesh.volume, ((200 * Math.PI) / 180) * M, 'döndürme');
+    near2((await run([pl(slot(0)), { type: 'LINE', ...B, startPoint: P3(x, y, 0), endPoint: P3(x, y + 1, 0) }], (d, i) => sweepCommand(d, [i[0]], i[1]))).mesh.volume, A, 'süpürme');
+  }
+});
+
+test('SUPUR: delikli bölgenin ağırlık merkezi delik yönünden bağımsız, UTM koordinatında da yola oturur; sıfır ölçek bildirilir', () => {
+  const line = { type: 'LINE', ...B, startPoint: P3(0, 0, 0), endPoint: P3(0, 100, 0) }, c = (100 * 5 - 16 * 3) / 84;
+  const sq = (x, y, w, rev) => { const p = [[x, y], [x + w, y], [x + w, y + w], [x, y + w]].map(([a, b]) => ({ x: a, y: b, bulge: 0 })); return rev ? p.reverse() : p; };
+  for (const [o, k] of [[[0, 0], 1], [[500000, 4400000], 0.01]]) for (const a of [0, 1]) for (const b of [0, 1]) {
+    const m = sweepEntities({ type: 'REGION', layer: '0', loops: [sq(o[0], o[1], 10 * k, a), sq(o[0] + k, o[1] + k, 4 * k, b)] }, line).mesh.pos;
+    let x0 = Infinity, z0 = Infinity; for (let i = 0; i < m.length; i += 3) { x0 = Math.min(x0, m[i]); z0 = Math.min(z0, m[i + 2]); }
+    near(x0 / k, -c, 1e-6); near(z0 / k, -c, 1e-6);
+  }
+  assert.equal(sweepEntities({ type: 'CIRCLE', ...B, center: P3(0, 0, 0), radius: 1 }, line, { scale: 0 }).warnings.length, 1);
 });
