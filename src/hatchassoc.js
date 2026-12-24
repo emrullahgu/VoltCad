@@ -15,6 +15,9 @@ import { tess, I, primsBBox, bulgePts } from './geometry.js';
 import { offsetPline, plineFromEntity } from './offset2d.js';
 import { interiorPoint, ringArea } from './hatchpat.js';
 import { pickRegion } from './gaptol.js';
+import { curveArcs } from './exactbound.js';
+import { textIslands } from './hatchgeom.js';
+import { curveOf } from './curves.js';
 import { newUid, validUid } from './uid.js';
 import { t } from './i18n.js';
 
@@ -42,8 +45,8 @@ export function isClosedBoundary(e) {
 
 /** Polyline yolu (bulge'lı köşeler) */
 const polyPath = (v) => ({ boundaryPathTypeFlag: 3, hasBulge: v.some((q) => q.bulge), isClosed: true, numberOfVertices: v.length, vertices: v });
-/** Düz halka → sınır yolu */
-export const ringPath = (r) => { const v = []; for (let i = 0; i < r.length; i += 2) v.push({ x: r[i], y: r[i + 1], bulge: 0 }); return polyPath(v); };
+/** Halka → sınır yolu: iç nokta aramasının kesin (yaylı) köşeleri varsa onlar (r.bv, src/exactbound.js), yoksa düz kenarlar */
+export const ringPath = (r) => { if (r.bv?.length >= 2) return polyPath(r.bv.map((q) => ({ x: q.x, y: q.y, bulge: q.bulge || 0 }))); const v = []; for (let i = 0; i < r.length; i += 2) v.push({ x: r[i], y: r[i + 1], bulge: 0 }); return polyPath(v); };
 
 /**
  * Nesneden tarama sınır yolu (DXF 92 = 3: dış + polyline). editor.js boundaryPath ile aynı sonuç (daire, kapalı polyline)
@@ -53,6 +56,15 @@ export function boundaryPathOf(e0) {
   if (!isClosedBoundary(e0)) return null;
   const e = clone(e0);
   if (e.type === 'ELLIPSE' || e.type === 'SPLINE') {
+    let C = null;
+    try { C = curveOf(e); } catch { C = null; }
+    if (C) { // yay parçalarıyla (sapma ≤ 10⁻⁶ · boy)
+      let S = 0;
+      const p0 = C.ev(C.t0);
+      for (let k = 1; k < 32; k++) { const p = C.ev(C.t0 + ((C.t1 - C.t0) * k) / 32); S = Math.max(S, Math.hypot(p[0] - p0[0], p[1] - p0[1])); }
+      const v = curveArcs(C.ev, C.t0, C.t1, 1e-6 * S);
+      if (S > 0 && v.length >= 2 && v.every((q) => Number.isFinite(q.x + q.y + q.bulge))) return polyPath(v);
+    }
     const prims = [];
     tess(e, { m: I, layer: null, color: null, depth: 0 }, prims);
     const pl = prims.find((p) => p.t === 'pl' && p.pts.length >= 6);
@@ -188,7 +200,7 @@ export function objectsOnRings(doc, rings, { exclude = new Set(), tol = null, li
   for (const id of doc.query(x0 - T, y0 - T, x1 + T, y1 + T)) {
     if (exclude.has(id)) continue;
     const it = doc.items.get(id);
-    if (!it?.prims || !doc.isVisible?.(it)) continue;
+    if (!it?.prims || doc.isVisible?.(it) === false) continue;
     if (++n > limit) break;
     let hit = false;
     for (const p of it.prims) {
@@ -213,20 +225,18 @@ export function objectsOnRings(doc, rings, { exclude = new Set(), tol = null, li
  * veren bölge kipinden adalar. exclude: aramada yok sayılacak öğe (taramanın kendisi — dolu tarama sınır sayılır).
  * @returns {{outer:number[], islands:number[][]}|null}
  */
-export function findRegionAt(doc, x, y, { gapTol = 0, islands = true, view = null, exclude = null, maxSegs = undefined } = {}) {
+export function findRegionAt(doc, x, y, { gapTol = 0, islands = true, nested = false, texts = true, view = null, exclude = null, maxSegs = undefined } = {}) {
   const hidden = [];
   for (const id of exclude || []) { const it = doc.items.get(id); if (it) { hidden.push([it, it.prims]); it.prims = []; } }
   try {
     const rect = view || doc.extents?.(false) || [x - 1, y - 1, x + 1, y + 1];
-    const ring = pickRegion(doc, x, y, rect, { gapTol, maxSegs, mode: 'ring' });
-    if (!ring || ring.tooMany) return null;
-    let isl = [];
-    if (islands) {
-      const reg = pickRegion(doc, x, y, ring.rect || rect, { gapTol, maxSegs, islands: true, mode: 'region' });
-      const A = Math.abs(ringArea(ring.outer));
-      if (reg && !reg.tooMany && reg.islands?.length && Math.abs(Math.abs(ringArea(reg.outer)) - A) <= 1e-6 * A + 1e-12) isl = reg.islands;
+    const reg = pickRegion(doc, x, y, rect, { gapTol, maxSegs, islands, nested, mode: 'hatch' });
+    if (!reg || reg.tooMany) return null;
+    if (texts && islands) { // yazılar da ada (AutoCAD): kutuları boş kalır, taşınınca tarama güncellenir
+      const T = textIslands(doc, reg.outer, reg.islands);
+      if (T.rings.length) { reg.islands = [...reg.islands, ...(nested ? T.rings : T.rings.filter((r) => r.depth === 1))]; reg.texts = T.uids; }
     }
-    return { outer: ring.outer, islands: isl };
+    return reg;
   } finally {
     for (const [it, p] of hidden) it.prims = p;
   }
@@ -275,10 +285,11 @@ export function regenHatch(doc, it, ctx = {}) {
       const oldPaths = e.boundaryPaths || [];
       let k = (a.o || []).length;
       const newSeeds = [], counts = [], bset = new Set(a.b || []);
-      const allMoved = ctx.moved && (a.b || []).length && (a.b || []).every((u) => ctx.moved.has(u));
+      const geo = (a.b || []).filter((u) => !/TEXT$/.test(byUid.get(u)?.e?.type || '')); // yazı adaları konum belirlemez
+      const allMoved = ctx.moved && geo.length && geo.every((u) => ctx.moved.has(u));
       let tr = null;
       if (allMoved) {
-        const ds = (a.b || []).map((u) => ctx.moved.get(u));
+        const ds = geo.map((u) => ctx.moved.get(u));
         if (ds.every((d) => d && Math.abs(d.dx - ds[0].dx) <= 1e-9 * (1 + Math.abs(ds[0].dx)) && Math.abs(d.dy - ds[0].dy) <= 1e-9 * (1 + Math.abs(ds[0].dy)))) tr = ds[0];
       }
       for (let si = 0; si < seeds.length; si++) {
@@ -294,7 +305,7 @@ export function regenHatch(doc, it, ctx = {}) {
         if (!ctx.selfChanged && ip) cands.push(ip);
         let got = null;
         for (const c of cands) {
-          const reg = find(doc, c[0], c[1], { gapTol: a.g || 0, islands: a.i !== false, exclude: [it.id], view: ctx.view || null });
+          const reg = find(doc, c[0], c[1], { gapTol: a.g || 0, islands: a.i !== false, nested: !(+e.hatchStyle), exclude: [it.id], view: ctx.view || null });
           if (!reg?.outer) continue;
           // geçerlilik: yeni sınır eski sınır nesnelerinden en az birine dayanmalı (başka odaya atlamasın)
           const on = objectsOnRings(doc, [reg.outer, ...(reg.islands || [])], { exclude: new Set([it.id]) });
@@ -306,7 +317,7 @@ export function regenHatch(doc, it, ctx = {}) {
         paths.push(ringPath(got.reg.outer), ...(got.reg.islands || []).map(ringPath));
         counts.push(1 + (got.reg.islands?.length || 0));
         newSeeds.push([got.seed[0], got.seed[1]]);
-        for (const u of got.on) bset.add(u);
+        for (const u of [...got.on, ...(got.reg.texts || [])]) bset.add(u);
       }
       after._hassoc = { ...a, s: newSeeds, n: counts, b: [...bset].filter((u) => byUid.has(u)) };
     }
@@ -452,6 +463,9 @@ function resolveCopyRefs(doc, changes) {
 export function assocAfterCommit(doc, changes, ctx = {}) {
   if (!Array.isArray(changes) || !changes.length) return [];
   resolveCopyRefs(doc, changes);
+  const gone = new Map(); // silinen nesne: uid → önceki hâli
+  // silinen nesne taramanın ŞİMDİKİ sınırında mı (yazı adası ya da artık sınırda olmayan nesne silinince ilişki sürer)
+  const onBoundary = (e, g) => { const prims = []; try { tess(g, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, prims); } catch { return true; } return objectsOnRings({ query: () => [0], items: new Map([[0, { e: g, prims }]]) }, pathRings(e.boundaryPaths)).length > 0; };
   const touched = new Map(); // uid → {deleted, dx, dy}
   const selfIds = new Set();
   const selfMoved = []; // sınırı değişmeden yalnız kendisi taşınan / sınır yolu değişen ilişkili taramalar
@@ -473,6 +487,7 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
       }
     }
     touched.set(u, { deleted: !c.after, mv });
+    if (!c.after) gone.set(u, { ...c.before, uid: u });
   }
   // AutoCAD gibi: ilişkili tarama sınır nesneleri olmadan tek başına taşınır/biçimlenirse ilişki kalkar
   const SEP = t('tarama sınırından ayrı düzenlendi');
@@ -501,7 +516,7 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
   for (const it of hits) {
     const a = it.e._hassoc;
     let r;
-    const del = assocUids(a).some((u) => touched.get(u)?.deleted);
+    const del = assocUids(a).some((u) => touched.get(u)?.deleted && (a.p === u || a.o?.includes(u) || onBoundary(it.e, gone.get(u))));
     if (del) r = { lost: true, reason: t('sınır nesnesi silindi') };
     else {
       try { r = regenHatch(doc, it, { byUid, find: ctx.find, moved, selfChanged: selfIds.has(it.id), view: ctx.view }); } catch (err) { r = { lost: true, reason: String(err?.message || err) }; }
@@ -531,7 +546,7 @@ export function makeAssoc(doc, { ids = [], regions = [], gapTol = 0, islands = t
     a.s = regions.map((r) => [r.seed[0], r.seed[1]]);
     a.n = regions.map((r) => 1 + (r.islands?.length || 0));
     const b = new Set();
-    for (const r of regions) for (const u of objectsOnRings(doc, [r.outer, ...(r.islands || [])])) b.add(u);
+    for (const r of regions) for (const u of objectsOnRings(doc, [r.outer, ...(r.islands || [])]).concat(r.texts || [])) b.add(u);
     a.b = [...b];
     if (gapTol > 0) a.g = gapTol;
     if (!islands) a.i = false;

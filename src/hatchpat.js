@@ -289,7 +289,7 @@ function ringInside(ri, rj, bi, bj) {
 /** Halkaların iç içelik derinliği (0 = en dış; 1 = ada; 2 = adanın içindeki ada …) */
 export function ringDepths(rings) {
   const n = rings.length, boxes = rings.map(ringBox), d = new Array(n).fill(0);
-  if (n < 2 || n > 400) return d;
+  if (n < 2 || n > 6000) return d;
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j && ringInside(rings[i], rings[j], boxes[i], boxes[j])) d[i]++;
   return d;
 }

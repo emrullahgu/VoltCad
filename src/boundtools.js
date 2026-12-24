@@ -35,6 +35,7 @@ export function pointInRing(x, y, r) {
   return inside;
 }
 
+const ringBoxOf = (r) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < r.length; i += 2) { if (r[i] < a) a = r[i]; if (r[i] > c) c = r[i]; if (r[i + 1] < b) b = r[i + 1]; if (r[i + 1] > d) d = r[i + 1]; } return [a, b, c, d]; };
 const reverseRing = (r) => { const o = []; for (let i = r.length - 2; i >= 0; i -= 2) o.push(r[i], r[i + 1]); return o; };
 
 /** Belgedeki görünür ilkellerden doğru parçaları (region: [x0,y0,x1,y1] dünya dikdörtgeni) */
@@ -59,9 +60,10 @@ export function collectSegments(doc, region, maxSegs = 40000) {
 
 /**
  * Parçalardan düzlemsel graf: kesişimlerde ve çakışık (aynı doğru üzerinde üst üste binen) parçaların uçlarında bölünür.
- * @returns {{V: number[][], adj: Map<number, number[]>}} adj: açıya göre (CCW) sıralı komşular; sarkan kenarlar budanmış
+ * @returns {{V: number[][], adj: Map<number, number[]>, raw: Map<number, number>}} adj: açıya göre (CCW) sıralı komşular;
+ *   sarkan kenarlar budanmış; raw: köşe → budamadan ÖNCEKİ bağlı bileşen numarası; segV: parça → ilk köşesi
  */
-export function planarGraph(segs) {
+export function planarGraph(segs, minEps = 0) {
   segs = segs.filter((s) => Math.abs(s[2] - s[0]) + Math.abs(s[3] - s[1]) > 0);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const s of segs) { x0 = Math.min(x0, s[0], s[2]); y0 = Math.min(y0, s[1], s[3]); x1 = Math.max(x1, s[0], s[2]); y1 = Math.max(y1, s[1], s[3]); }
@@ -69,7 +71,7 @@ export function planarGraph(segs) {
   // birleştirme toleransı: bölge boyutunun 10⁻⁹'u, ama koordinatların kendi yuvarlama hatasından (büyük mutlak koordinatta,
   // ör. UTM'de ulp ≈ 10⁻⁹ m) küçük olmamalı — yoksa aynı noktada buluşan uçlar ayrı köşe sayılır
   const M = Math.max(Math.abs(x0), Math.abs(y0), Math.abs(x1), Math.abs(y1));
-  const eps = Math.max(diag * 1e-9, M * 64 * Number.EPSILON);
+  const eps = Math.max(diag * 1e-9, M * 64 * Number.EPSILON, minEps); // minEps: yerel aramada görünümün toleransı (gaptol.js)
   const N = segs.length;
   // ızgara kovaları: yalnız yakın parçalar sınanır
   const cell = diag / Math.max(8, Math.sqrt(N));
@@ -89,8 +91,11 @@ export function planarGraph(segs) {
     const d = Math.abs((x - s[0]) * dy - (y - s[1]) * dx) / Math.sqrt(L2);
     return d <= eps * 4 ? Math.min(1, Math.max(0, t)) : null;
   };
+  const bx = segs.map((s) => [Math.min(s[0], s[2]) - eps * 4, Math.min(s[1], s[3]) - eps * 4, Math.max(s[0], s[2]) + eps * 4, Math.max(s[1], s[3]) + eps * 4]);
   const testPair = (i, j) => {
     if (i === j) return;
+    const p = bx[i], q = bx[j]; // kutuları değmeyen çift kesişmez (kalabalık çizimde asıl kazanç)
+    if (p[0] > q[2] || q[0] > p[2] || p[1] > q[3] || q[1] > p[3]) return;
     const key = i < j ? i * N + j : j * N + i;
     if (done.has(key)) return; done.add(key);
     const a = segs[i], b = segs[j];
@@ -116,7 +121,10 @@ export function planarGraph(segs) {
   const vid = new Map(), V = [];
   const vertex = (x, y) => {
     const kx = Math.round(x / eps), ky = Math.round(y / eps);
+    const own = vid.get(kx + ',' + ky);
+    if (own !== undefined && Math.abs(V[own][0] - x) <= eps && Math.abs(V[own][1] - y) <= eps) return own;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      if (!a && !b) continue;
       const id = vid.get((kx + a) + ',' + (ky + b));
       if (id !== undefined && Math.abs(V[id][0] - x) <= eps && Math.abs(V[id][1] - y) <= eps) return id;
     }
@@ -129,14 +137,17 @@ export function planarGraph(segs) {
     (nb.get(p) || nb.set(p, new Set()).get(p)).add(q);
     (nb.get(q) || nb.set(q, new Set()).get(q)).add(p);
   };
+  const segV = new Map();
   segs.forEach((s, i) => {
     const ts = [...new Set(params[i])].sort((p, q) => p - q);
     let prev = vertex(s[0] + (s[2] - s[0]) * ts[0], s[1] + (s[3] - s[1]) * ts[0]);
+    segV.set(s, prev);
     for (let k = 1; k < ts.length; k++) {
       const cur = vertex(s[0] + (s[2] - s[0]) * ts[k], s[1] + (s[3] - s[1]) * ts[k]);
       addEdge(prev, cur); prev = cur;
     }
   });
+  const raw = components(nb);
   // sarkan kenarları buda (derecesi 1 olan köşeler; kapı yayı çizgisi, yarım kalmış duvar ucu vb.)
   const stack = [...nb.keys()].filter((v) => nb.get(v).size <= 1);
   while (stack.length) {
@@ -152,21 +163,27 @@ export function planarGraph(segs) {
     const [vx, vy] = V[v];
     adj.set(v, [...set].map((w) => ({ w, a: Math.atan2(V[w][1] - vy, V[w][0] - vx) })).sort((p, q) => p.a - q.a).map((o) => o.w));
   }
-  return { V, adj, eps };
+  return { V, adj, eps, raw, segV };
+}
+
+/** Komşuluk → köşe başına bağlı bileşen numarası */
+function components(nb) {
+  const comp = new Map();
+  let nc = 0;
+  for (const v of nb.keys()) {
+    if (comp.has(v)) continue;
+    const st = [v]; comp.set(v, nc);
+    while (st.length) { const x = st.pop(); for (const w of nb.get(x)) if (!comp.has(w)) { comp.set(w, nc); st.push(w); } }
+    nc++;
+  }
+  return comp;
 }
 
 /** Tüm yüz çevrimleri: [{ring, area, comp}] (yüz, yönlü kenarın solundadır) */
 export function faceCycles(G, maxSteps = 2e6) {
   const { V, adj } = G;
   // bağlı bileşenler
-  const comp = new Map();
-  let nc = 0;
-  for (const v of adj.keys()) {
-    if (comp.has(v)) continue;
-    const st = [v]; comp.set(v, nc);
-    while (st.length) { const x = st.pop(); for (const w of adj.get(x)) if (!comp.has(w)) { comp.set(w, nc); st.push(w); } }
-    nc++;
-  }
+  const comp = components(adj);
   const used = new Map(); // v -> Set(w): izlenmiş yönlü kenarlar v→w
   const isUsed = (v, w) => used.get(v)?.has(w);
   const mark = (v, w) => (used.get(v) || used.set(v, new Set()).get(v)).add(w);
@@ -185,7 +202,7 @@ export function faceCycles(G, maxSteps = 2e6) {
         u = v; v = next;
         if (++steps > maxSteps) return out;
       }
-      if (ring.length >= 6) out.push({ ring, area: ringArea(ring), comp: comp.get(s) });
+      if (ring.length >= 6) out.push({ ring, area: ringArea(ring), comp: comp.get(s), v0: s });
     }
   }
   return out;
@@ -218,11 +235,12 @@ export function simplifyRing(r, eps = 0) {
 
 /**
  * Parçalardan iç noktanın bölgesi.
- * @returns {{outer:number[], islands:number[][], area:number}|null} halkalar CCW; area = dış − adalar
+ * nested: adaların içindeki halkalar da döner (DXF 75 = 0 Normal: iç içe adalar sırayla boş/dolu; ring.depth 1, 2, …)
+ * @returns {{outer:number[], islands:number[][], area:number, G:object}|null} halkalar CCW; area = dış − (birinci derinlik) adalar
  */
-export function regionFromSegments(segs, px, py, { islands = true } = {}) {
+export function regionFromSegments(segs, px, py, { islands = true, nested = false, minEps = 0 } = {}) {
   if (!segs || segs.length < 3) return null;
-  const G = planarGraph(segs);
+  const G = planarGraph(segs, minEps);
   if (!G.adj.size) return null;
   const cycles = faceCycles(G);
   const tiny = (G.eps * 1e3) ** 2;
@@ -238,14 +256,22 @@ export function regionFromSegments(segs, px, py, { islands = true } = {}) {
   const isl = [];
   if (islands) {
     const cand = cycles.filter((c) => c.area < -tiny && c.comp !== outer.comp && pointInRing(c.ring[0], c.ring[1], outer.ring));
-    for (const c of cand) {
-      if (cand.some((d) => d !== c && -d.area > -c.area && pointInRing(c.ring[0], c.ring[1], d.ring))) continue; // başka adanın içinde
+    const box = cand.map((c) => ringBoxOf(c.ring));
+    cand.forEach((c, i) => {
+      const [x, y] = c.ring;
+      let depth = 1; // başka adaların içinde kaçıncı derinlikte
+      for (let k = 0; k < cand.length; k++) {
+        const b = box[k];
+        if (k === i || x < b[0] || x > b[2] || y < b[1] || y > b[3] || -cand[k].area <= -c.area || !pointInRing(x, y, cand[k].ring)) continue;
+        depth++;
+        if (!nested) return;
+      }
       const r = simplifyRing(reverseRing(c.ring), G.eps);
-      if (r.length >= 6) isl.push(r);
-    }
+      if (r.length >= 6) { r.depth = depth; isl.push(r); }
+    });
   }
-  const area = ringArea(outRing) - isl.reduce((s, r) => s + ringArea(r), 0);
-  return { outer: outRing, islands: isl, area };
+  const area = ringArea(outRing) - isl.reduce((s, r) => s + (r.depth === 1 ? ringArea(r) : 0), 0);
+  return { outer: outRing, islands: isl, area, G, outerV: outer.v0 };
 }
 
 /** Belgede iç noktanın bölgesi (region: aranacak dünya dikdörtgeni, genelde görünür ekran) */
@@ -274,6 +300,7 @@ const angAt = (c, p, q) => { const ax = p[0] - c.x, ay = p[1] - c.y, bx = q[0] -
  * @returns {{x:number,y:number,bulge:number}[]}
  */
 export function ringToVertices(ring, { arcs = true, maxTurnDeg = 4.5, tol = 1e-6 } = {}) {
+  if (arcs && ring.bv) return ring.bv.map((v) => ({ ...v })); // iç nokta araması kesin köşeleri verdi (src/exactbound.js)
   // hesap ilk köşeye göre yerel koordinatta (büyük mutlak koordinatta çember merkezi/açı hassasiyeti için); çıkışta geri ötelenir
   const ox = ring[0] || 0, oy = ring[1] || 0;
   const P = [];

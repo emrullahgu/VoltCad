@@ -480,8 +480,11 @@ test('hızlı önizleme bütçesi: çok nesneli görünümde arama yapılmaz, ya
     const c = fakeCtx(); tool.preview(c, ed.r, [55, 55]);
     return { tool, ed, drawn: c.calls.stroke > 0, count: () => queries };
   };
-  const big = await run(grid(60), 60);                                                      // 7200 çizgi > bütçe
-  assert.ok(60 * 60 * 2 > HOVER_MAX_SEGS);
+  assert.equal((await run(grid(60), 60)).drawn, true);                                       // kalabalık ama yerel: noktanın çevresi yeter
+  const crowd = grid(60); for (const [id, it] of [...crowd.items]) { const e = it.e, w = e.startPoint; if (w.x >= 40 && w.x < 60 && w.y >= 40 && w.y < 60) crowd.items.get(id).prims = []; }
+  crowd.addEntities('x', Array.from({ length: 4100 }, (_, i) => line(51 + (i % 64) * 0.05, 51 + Math.floor(i / 64) * 0.05, 51.02 + (i % 64) * 0.05, 51 + Math.floor(i / 64) * 0.05)));
+  const big = await run(crowd, 60);                                                          // bölgenin içinde 4100 parça > bütçe
+  assert.ok(4100 > HOVER_MAX_SEGS);
   assert.equal(big.drawn, false);
   big.tool.onPoint([55, 55]); assert.match(big.tool.prompt, /1 sınır/);                      // tıklamada sınır yok
   const small = await run(grid(8), 8);

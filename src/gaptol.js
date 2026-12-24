@@ -3,7 +3,8 @@
 // Yöntem (kenar grafı): ezdxf `edgeminer.py` / `edgesmith.py` (Manfred Moitzi, MIT lisansı) fikrinden JS'te yeniden yazıldı;
 // kod kopyalanmadı. edgeminer gevşek kenarları uç noktalarından tolerans içinde eşleyip kapalı halkaları arar; burada
 // aynı fikir VoltCAD'in düzlemsel graf çözücüsüne (src/boundtools.js) uyarlanır:
-//   1) görünür ilkellerden doğru parçaları toplanır (yaylar çizim parçalamasından),
+//   1) görünür ilkellerden parçalar toplanır; yay/elips/spline kirişleri gerçek eğri üstündeki kesişimlerden bölünür
+//      (src/exactbound.js),
 //   2) "serbest uç" = başka hiçbir parçaya (ucuna ya da içine) değmeyen parça ucu (kesişimden bölünmemiş grafta derece 1),
 //   3) her serbest uç, tolerans içindeki serbest uçlara (yakından uzağa en çok 6) ve EN YAKIN parça noktasına
 //      (T-boşluğu: duvara varmayan çizgi) düz köprü parçasıyla bağlanır,
@@ -11,8 +12,8 @@
 //      ile adalar bulunur (regionFromSegments).
 // Köprü boyu ≤ tolerans olduğundan yalnız tolerans ölçeğindeki açıklıkları kapatır; tolerans 0 iken köprü yoktur
 // (eski davranış). Bölge ekranda tam görünmüyorsa arama dikdörtgeni bulunan sınırı (ve toleransı) kapsayana dek büyütülür.
-import { collectSegments, regionFromSegments, ringArea } from './boundtools.js';
-import { findBoundary } from './boundary.js';
+import { regionFromSegments } from './boundtools.js';
+import { collectBoundary, splitExact, exactVertices, vertsArea } from './exactbound.js';
 import { t } from './i18n.js';
 
 /** Bir serbest ucun bağlanacağı en çok serbest uç sayısı (yoğun uç kümelerinde köprü patlamasını önler) */
@@ -72,12 +73,13 @@ function mergeEps(segs) {
  * @param {number} tol boşluk toleransı (çizim birimi); ≤ 0 → []
  * @returns {number[][]} köprü parçaları (her biri ≤ tol uzunlukta, tekrarsız)
  */
-export function bridgeSegments(segs, tol) {
+export function bridgeSegments(segs, tol, minEps = 0) {
   if (!(tol > 0) || !segs?.length) return [];
   const S = segs.filter((s) => s.every(Number.isFinite) && Math.abs(s[2] - s[0]) + Math.abs(s[3] - s[1]) > 0);
   const N = S.length;
   if (!N) return [];
-  const { eps, box, diag } = mergeEps(S);
+  const { eps: eps0, box, diag } = mergeEps(S);
+  const eps = Math.max(eps0, minEps);
   const touch = eps * 4; // planarGraph'ın "parça üzerinde" ölçütü
   // ızgara: hücre ≥ tol → tolerans çevresi en çok 3×3 hücre
   const cell = Math.max(tol, diag / Math.max(8, Math.sqrt(N)));
@@ -158,11 +160,12 @@ function bridgeOnRing(b, ring, tolD) {
  * @returns {{outer:number[], islands:number[][], area:number, bridges:number[][]}|null}
  *   bridges: sınırın (dış veya ada) parçası olan köprüler
  */
-export function regionWithGaps(segs, px, py, { gapTol = 0, islands = true } = {}) {
+export function regionWithGaps(segs, px, py, { gapTol = 0, islands = true, nested = false, minEps = 0 } = {}) {
   if (!segs || segs.length < 1) return null;
-  const all = gapTol > 0 ? segs.concat(bridgeSegments(segs, gapTol)) : segs;
-  const reg = regionFromSegments(all, px, py, { islands });
+  const all = gapTol > 0 ? segs.concat(bridgeSegments(segs, gapTol, minEps)) : segs;
+  const reg = regionFromSegments(all, px, py, { islands, nested, minEps });
   if (!reg) return null;
+  reg.segs = all;
   const added = all.length > segs.length ? all.slice(segs.length) : [];
   const [x0, y0, x1, y1] = bboxOf([reg.outer]);
   const tolD = Math.max(1e-9 * Math.hypot(x1 - x0, y1 - y0), 1e-12);
@@ -170,30 +173,56 @@ export function regionWithGaps(segs, px, py, { gapTol = 0, islands = true } = {}
   return reg;
 }
 
-/**
- * Halka kipi doğrulaması: noktadan sağa (+x) atılan ışının çarptığı ilk parça, bulunan bölgenin dış halkasında ya da
- * bir adasında olmalı. Değilse ilk engel budanmış sarkan bir kenardır — ör. açıklığı toleranstan büyük bir oda: graf
- * çözücü o odanın çizgilerini budayıp noktayı saran bir sonraki kapalı halkayı (pafta çerçevesi, bina dış hattı)
- * döndürür; HATCH bunu tümüyle tarardı. Eski findBoundary'nin de kullandığı "sağa ışın" ölçütü.
- */
-function rayHitsCycle(segs, px, py, reg) {
-  let bx = Infinity;
+/** (x, y)'den verilen yöne ışının çarptığı ilk parça: {s, d} ya da null */
+function firstHit(segs, x, y, ux, uy) {
+  let bd = Infinity, best = null;
   for (const s of segs) {
-    if ((s[1] <= py) === (s[3] <= py)) continue;
-    const x = s[0] + ((py - s[1]) * (s[2] - s[0])) / (s[3] - s[1]);
-    if (x > px && x < bx) bx = x;
+    const a = ux * (s[1] - y) - uy * (s[0] - x), b = ux * (s[3] - y) - uy * (s[2] - x);
+    if ((a <= 0) === (b <= 0)) continue;
+    const k = a / (a - b), d = (s[0] + (s[2] - s[0]) * k - x) * ux + (s[1] + (s[3] - s[1]) * k - y) * uy;
+    if (d > 0 && d < bd) { bd = d; best = s; }
   }
-  if (!Number.isFinite(bx)) return false;
+  return best && { s: best, d: bd };
+}
+
+/** Boşta duran açık çizgilerin noktayı çevreleme oranı bu değeri aşarsa "açıklıklı oda" sayılır */
+const OPEN_ROOM = 0.8;
+
+/**
+ * Halka kipi doğrulaması: açıklığı toleranstan büyük bir odada graf çözücü odanın çizgilerini budar ve noktayı saran bir
+ * sonraki kapalı halkayı (pafta çerçevesi, bina dış hattı) döndürür; HATCH bunu tümüyle tarardı. Noktadan sağa giden ışın
+ *   • bulunan dış halkaya ya da bir adaya çarpıyorsa,
+ *   • dış halkaya BAĞLI açık bir çizgiye (duvardan çıkan yarım bölme) çarpıyorsa kabul edilir;
+ *   • boşta duran açık bir çizgiye çarpıyorsa bu çizgi grubunun noktayı ne kadar çevrelediğine bakılır (72 yön): %80'in
+ *     altındaysa oda içindeki dağınık çizgidir (kablo, eksen, gösterge) ve sınırı etkilemez; üstündeyse açıklıklı odadır.
+ */
+function acceptRegion(px, py, reg) {
+  const { segs, G } = reg;
+  const h = firstHit(segs, px, py, 1, 0);
+  if (!h) return false;
   const { eps, diag } = mergeEps(segs);
   const tolD = Math.max(eps * 1e3, diag * 1e-7);
-  const onRing = (r) => {
-    for (let i = 0, n = r.length; i < n; i += 2) {
-      const j = (i + 2) % n;
-      if (nearestOnSeg(bx, py, [r[i], r[i + 1], r[j], r[j + 1]]).d <= tolD) return true;
-    }
-    return false;
+  const onCycle = ({ s, d }, x, y, ux, uy) => {
+    const hx = x + ux * d, hy = y + uy * d;
+    const on = (r) => { for (let i = 0, n = r.length; i < n; i += 2) { const j = (i + 2) % n; if (nearestOnSeg(hx, hy, [r[i], r[i + 1], r[j], r[j + 1]]).d <= tolD) return true; } return false; };
+    return on(reg.outer) || reg.islands.some(on);
   };
-  return onRing(reg.outer) || reg.islands.some(onRing);
+  const compOf = (s) => G.raw.get(G.segV.get(s)), outer = G.raw.get(reg.outerV);
+  if (compOf(h.s) === outer || onCycle(h, px, py, 1, 0)) return true;
+  const enclosed = (x, y) => {
+    const N = 72;
+    let n = 0;
+    for (let k = 0; k < N; k++) {
+      const a = (k + 0.37) * 2 * Math.PI / N, ux = Math.cos(a), uy = Math.sin(a), q = firstHit(segs, x, y, ux, uy);
+      if (q && compOf(q.s) !== outer && !onCycle(q, x, y, ux, uy)) n++;
+    }
+    return n / N;
+  };
+  if (enclosed(px, py) >= OPEN_ROOM) return false;
+  // nokta açıklığın hemen yanında olabilir: çizgi grubunun kutusunun ortasından da bakılır
+  const c = compOf(h.s), own = segs.filter((s) => compOf(s) === c), b = mergeEps(own).box;
+  if (px < b[0] || px > b[2] || py < b[1] || py > b[3]) return true;
+  return enclosed((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) < OPEN_ROOM;
 }
 
 const covers = (a, b) => a[0] <= b[0] && a[1] <= b[1] && a[2] >= b[2] && a[3] >= b[3];
@@ -201,62 +230,81 @@ const union = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[
 const grow = (r, m) => [r[0] - m, r[1] - m, r[2] + m, r[3] + m];
 const validRect = (r) => Array.isArray(r) && r.length >= 4 && r.slice(0, 4).every(Number.isFinite) && r[2] >= r[0] && r[3] >= r[1];
 
+/** Görünümde bu kadardan çok parça varsa arama önce noktanın çevresinde yapılır, bölge sığana dek büyütülür */
+const LOCAL_FROM = 4000;
+
 /**
- * Belgede iç noktanın bölgesi — boşluk toleranslı ve ekranla sınırlı olmayan arama.
- * İlk arama `view` dikdörtgeninde yapılır (eski davranış); bulunan sınır (toleransla genişletilmiş kutusu) dikdörtgenin
- * dışına taşıyorsa ya da sınır bulunamazsa dikdörtgen büyütülerek (en çok çizim kapsamına dek) yeniden aranır.
- * Sonuç, kutusu arama dikdörtgeni içinde kaldığında kesindir: o kutuya değen her nesne aramaya girmiştir.
+ * Belgede iç noktanın bölgesi — boşluk toleranslı, ekranla sınırlı olmayan ve yayları kesin veren arama.
+ * İlk arama `view` dikdörtgeninde (kalabalık çizimde noktanın çevresinde) yapılır; bulunan sınır (toleransla genişletilmiş
+ * kutusu) dikdörtgenin dışına taşıyorsa ya da sınır bulunamazsa dikdörtgen büyütülerek (en çok çizim kapsamına dek) yeniden
+ * aranır. Sonuç, kutusu arama dikdörtgeni içinde kaldığında kesindir: o kutuya değen her nesne aramaya girmiştir.
  * @param {object} doc CadDocument (query, items, isVisible, primVisible, extents)
  * @param {number[]} view [x0,y0,x1,y1] ilk arama dikdörtgeni (genelde görünür ekran)
- * @param {{gapTol?:number, islands?:boolean, maxSegs?:number, mode?:'region'|'ring'}} opts
- *   mode 'ring': HATCH/ışık/alan — tolerans 0 iken önce boundary.js/findBoundary (eski çözücü) denenir; graf çözücünün
- *   sonucu yalnız sağa ışının ilk çarptığı parça bulunan dış halka ya da bir ada üzerindeyse kabul edilir (açık bir
- *   odada dıştaki çerçeve döndürülmez); sonuçta ada yok
+ * @param {{gapTol?:number, islands?:boolean, nested?:boolean, maxSegs?:number, mode?:'region'|'ring'|'hatch'}} opts
+ *   'region': BOUNDARY · 'ring': ışık/alan (yalnız dış halka) · 'hatch': tarama (dış halka + adalar). ring ve hatch açıklıklı
+ *   bir odada dıştaki çerçeveyi döndürmez (acceptRegion). nested: ada içindeki adalar da döner.
  * @returns {{outer, islands, area, bridges, rect, expanded:boolean}|{tooMany:true}|null}
+ *   Halkaların .bv alanı kesin (bulge'lı) köşelerdir; area bu köşelerden, yaylar dahil tam hesaplanır.
  */
-export function pickRegion(doc, px, py, view, { gapTol = 0, islands = true, maxSegs = 40000, mode = 'region' } = {}) {
+export function pickRegion(doc, px, py, view, { gapTol = 0, islands = true, nested = false, maxSegs = 40000, mode = 'region' } = {}) {
   const tol = gapTol > 0 ? gapTol : 0;
   const ext = doc.extents?.(false);
   const full = validRect(ext) ? grow(ext, tol) : null;
   let rect = validRect(view) ? view.slice(0, 4) : full ? full.slice() : [px - 1, py - 1, px + 1, py + 1];
   rect = union(rect, [px, py, px, py]);
-  const ringMode = mode === 'ring';
-  const solve = (R) => {
-    if (ringMode && !tol) {
-      const ring = findBoundary(doc, px, py, R, maxSegs);
-      if (ring) return { outer: ring, islands: [], area: ringArea(ring), bridges: [] };
-    }
-    const segs = collectSegments(doc, R, maxSegs);
-    if (!segs) return { tooMany: true };
-    if (!ringMode) return regionWithGaps(segs, px, py, { gapTol: tol, islands });
-    // halka kipi: adalar yalnız doğrulama için hesaplanır, sonuçta yer almaz (HATCH/ışık/alan tek dış halka bekler)
-    const reg = regionWithGaps(segs, px, py, { gapTol: tol, islands: true });
-    if (!reg || !rayHitsCycle(segs.concat(reg.bridges), px, py, reg)) return null;
-    return { outer: reg.outer, islands: [], area: ringArea(reg.outer), bridges: reg.bridges };
+  const base = rect;
+  const minEps = Math.hypot(rect[2] - rect[0], rect[3] - rect[1]) * 1e-9; // yerel aramada da görünümün birleştirme toleransı
+  const guard = mode === 'ring' || mode === 'hatch';
+  const solve = (R, cap = maxSegs) => {
+    const raw = collectBoundary(doc, R, cap);
+    if (!raw) return { tooMany: true };
+    const segs = splitExact(raw, minEps);
+    // halka kipinde adalar yalnız doğrulama için hesaplanır, sonuçta yer almaz (ışık/alan tek dış halka bekler)
+    const reg = regionWithGaps(segs, px, py, { gapTol: tol, islands: islands || guard, nested, minEps });
+    if (!reg || (guard && !acceptRegion(px, py, reg))) return null;
+    if (mode === 'ring' || !islands) reg.islands = [];
+    return reg;
   };
+  const done = (reg) => {
+    if (!reg?.G) return reg;
+    const { segs, G } = reg;
+    let A = 0;
+    for (const r of [reg.outer, ...reg.islands]) { Object.defineProperty(r, 'bv', { value: exactVertices(r, segs, G.eps), enumerable: false, configurable: true, writable: true }); if (r === reg.outer) A += vertsArea(r.bv); else if (r.depth === 1) A -= vertsArea(r.bv); }
+    reg.area = A;
+    delete reg.segs; delete reg.G; delete reg.outerV;
+    return reg;
+  };
+  // kalabalık görünüm: önce noktanın çevresi
+  let first = null;
+  if (collectBoundary(doc, rect, Math.min(LOCAL_FROM, maxSegs))) first = rect;
+  else {
+    const s = Math.max(rect[2] - rect[0], rect[3] - rect[1]) / 64;
+    rect = [px - s, py - s, px + s, py + s];
+  }
+  const outside = (reg) => { const bb = bboxOf([reg.outer]); return !covers(base, bb); };
   let best = null;
-  for (let it = 0; it < 8; it++) {
+  for (let it = 0; it < 14; it++) {
     const reg = solve(rect);
-    if (reg?.tooMany) return it === 0 ? reg : best;
+    if (reg?.tooMany) return best ? done(best) : reg;
     let next;
     if (reg) {
       const bb = bboxOf([reg.outer]);
       const need = grow(bb, tol);
-      reg.rect = rect; reg.expanded = it > 0;
-      if (covers(rect, need)) return reg;
+      reg.rect = rect; reg.expanded = first ? it > 0 : outside(reg);
+      if (covers(rect, need)) return done(reg);
       best = reg;
       const m = Math.max(bb[2] - bb[0], bb[3] - bb[1]) * 0.05;
       next = union(rect, grow(need, m));
     } else {
-      if (!full || covers(rect, full)) return best;
+      if (!full || covers(rect, full)) return done(best);
       const w = rect[2] - rect[0], h = rect[3] - rect[1], s = Math.max(w, h, 1e-9);
       next = grow(rect, s); // her kenardan bir boy: ~3 kat
-      if (full) next = [Math.max(next[0], Math.min(rect[0], full[0])), Math.max(next[1], Math.min(rect[1], full[1])), Math.min(next[2], Math.max(rect[2], full[2])), Math.min(next[3], Math.max(rect[3], full[3]))];
+      next = [Math.max(next[0], Math.min(rect[0], full[0])), Math.max(next[1], Math.min(rect[1], full[1])), Math.min(next[2], Math.max(rect[2], full[2])), Math.min(next[3], Math.max(rect[3], full[3]))];
     }
-    if (covers(rect, next)) return reg || best;
+    if (covers(rect, next)) return done(reg || best);
     rect = next;
   }
   // son çare: tüm çizim
-  if (full && !covers(rect, full)) { const reg = solve(union(rect, full)); if (reg && !reg.tooMany) { reg.rect = union(rect, full); reg.expanded = true; return reg; } }
-  return best;
+  if (full && !covers(rect, full)) { const reg = solve(union(rect, full)); if (reg && !reg.tooMany) { reg.rect = union(rect, full); reg.expanded = true; return done(reg); } }
+  return done(best);
 }

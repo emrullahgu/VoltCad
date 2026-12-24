@@ -22,6 +22,7 @@
 import { tameAngle } from './angle.js'; // Ü7
 import { _internal as OX, arcGeom } from './offset2d.js';
 import { curveOf } from './curves.js';
+import { curveArcs } from './exactbound.js';
 import { normalizeOcs } from './document.js';
 import { t } from './i18n.js';
 
@@ -688,12 +689,13 @@ export function curveLoopOf(e0, tol) {
     case 'ELLIPSE': case 'SPLINE': {
       const C = curveOf(e);
       if (!C) return null;
-      const pts = sampleCurve(C.ev, C.t0, C.t1, tol);
-      const n = pts.length;
-      const ends = n > 2 && hyp(pts[0][0] - pts[n - 1][0], pts[0][1] - pts[n - 1][1]) <= Math.max(tol * 1e-3, 1e-9);
+      // yay parçaları (kiriş değil): aynı parça sayısında sapma ~100 kat küçük, alan ≤ 10⁻⁶ bağıl
+      const v = curveArcs(C.ev, C.t0, C.t1, tol * 1e-2).map((p) => ({ x: p.x, y: p.y, b: p.bulge }));
+      const [ex, ey] = C.ev(C.t1);
+      const ends = hyp(v[0].x - ex, v[0].y - ey) <= Math.max(tol * 1e-3, 1e-9);
       const closed = !!(C.closed || ends || (e.type === 'SPLINE' && (e.flag & 1)));
-      if (closed && ends) pts.pop();
-      return { v: pts.map(([x, y]) => ({ x, y, b: 0 })), closed, approx: true };
+      if (!ends) v.push({ x: ex, y: ey, b: 0 });
+      return { v, closed, approx: true };
     }
     default: return null;
   }

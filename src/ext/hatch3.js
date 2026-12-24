@@ -51,7 +51,7 @@ for (const [name, init, desc, normalize] of SV) {
 export function boundaryPaths(doc, ids, rings) {
   const paths = [];
   for (const id of ids) { const e = doc.items.get(id)?.e; const p = e && boundaryPathOf(e); if (p) paths.push(p); }
-  for (const r of rings) { paths.push(ringPath(Array.from(r.outer || r))); for (const isl of r.islands || []) paths.push(ringPath(isl)); }
+  for (const r of rings) { paths.push(ringPath(r.outer || r)); for (const isl of r.islands || []) paths.push(ringPath(isl)); }
   return paths;
 }
 
@@ -149,7 +149,7 @@ export function hatchTool(ed) {
   const clearHover = () => { if (hover.timer) clearTimeout(hover.timer); hover.timer = null; hover.pv = null; hover.key = null; hover.reg = null; };
   const insidePicked = (x, y) => rings.some((rg) => pointInRing(x, y, rg.outer)) || [...picked].some((id) => { const e = ed.doc.items.get(id)?.e; const rr = e && pathRings([boundaryPathOf(e)].filter(Boolean)); return rr?.some((r) => pointInRing(x, y, r)); });
   // adalar her zaman bulunur; hangilerinin boş kalacağını önizlemede ada algılama biçimi belirler (AD sonradan değişebilir)
-  const regionAt = (x, y, maxSegs) => findRegionAt(ed.doc, x, y, { gapTol: getSysvar('HPGAPTOL', 0) || 0, islands: true, view: ed.r?.viewRect?.() || null, maxSegs });
+  const regionAt = (x, y, maxSegs) => findRegionAt(ed.doc, x, y, { gapTol: getSysvar('HPGAPTOL', 0) || 0, islands: true, nested: true, view: ed.r?.viewRect?.() || null, maxSegs });
   const inHoverRegion = (x, y) => !!hover.reg && pointInRing(x, y, hover.reg.outer) && !(hover.reg.islands || []).some((r) => pointInRing(x, y, r));
   const hoverPreview = () => { try { return hatchPreview(boundaryPaths(ed.doc, [], [hover.reg]), S0(), ed.r?.view?.s || 1); } catch { return null; } };
   // Desen adı olduğu gibi aranır (.PAT adlarındaki Türkçe harfler korunur); bulunamazsa Türkçe büyük harfle, sonra harfler sadeleştirilerek
@@ -168,9 +168,9 @@ export function hatchTool(ed) {
       const reg = ring ? null : regionAt(p[0], p[1]);
       const outer = ring || reg?.outer;
       if (!outer) { msg(ed, t('Kapalı sınır bulunamadı (açıklık varsa T ile boşluk toleransı — HPGAPTOL — verin)'), true); return; }
-      let islands = reg?.islands || [];
-      if (ring) { const rr = regionAt(p[0], p[1]); if (rr?.islands?.length && rr.outer?.length === ring.length) islands = rr.islands; }
-      rings.push({ outer: Array.from(outer), islands, seed: [p[0], p[1]] });
+      let islands = reg?.islands || [], texts = reg?.texts || null;
+      if (ring) { const rr = regionAt(p[0], p[1]); if (rr?.islands?.length && rr.outer?.length === ring.length) { islands = rr.islands; texts = rr.texts; } }
+      rings.push({ outer, islands, texts, seed: [p[0], p[1]] });
       refresh();
     },
     onValue(s) {
@@ -207,7 +207,7 @@ export function hatchTool(ed) {
       const doc = ed.doc;
       const paths = boundaryPaths(doc, [...picked], []);
       for (const r of rings) paths.push(ringPath(r.outer));
-      const ringArg = rings.map((r) => Object.assign(Array.from(r.outer), { seed: r.seed }));
+      const ringArg = rings.map((r) => Object.assign(Array.from(r.outer), { seed: r.seed, bv: r.outer.bv, islands: r.islands, texts: r.texts }));
       const ents = registry.hatchBuilder?.(ed, { paths, ids: [...picked], rings: ringArg, res });
       if (!ents?.length) { msg(ed, t('Tarama oluşturulamadı'), true); ed.finishTool(); return; }
       const mode = getSysvar('HPDRAWORDER', 3);

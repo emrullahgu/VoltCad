@@ -182,13 +182,17 @@ export function buildHatches(ed, { ids = [], rings = [], res, keep = false }) { 
   const objs = [];
   for (const id of ids) { const e = doc.items.get(id)?.e; const bp = e && boundaryPathOf(e); if (bp) objs.push({ id, path: bp }); }
   const regions = rings.map((r) => {
-    let islands = [];
-    if (S.style !== 2 && r.seed) {
-      const reg = findRegionAt(doc, r.seed[0], r.seed[1], { gapTol, islands: true, view: ed.r?.viewRect?.() || null });
-      const A = Math.abs(ringAreaOf(r));
-      if (reg?.islands?.length && Math.abs(Math.abs(ringAreaOf(reg.outer)) - A) <= 1e-6 * A + 1e-12) islands = reg.islands;
+    let islands = [], texts = r.texts || null;
+    if (S.style !== 2) {
+      if (r.islands) islands = r.islands; // araç adaları zaten buldu (hatch3)
+      else if (r.seed) {
+        const reg = findRegionAt(doc, r.seed[0], r.seed[1], { gapTol, islands: true, nested: true, view: ed.r?.viewRect?.() || null });
+        const A = Math.abs(ringAreaOf(r));
+        if (reg?.islands?.length && Math.abs(Math.abs(ringAreaOf(reg.outer)) - A) <= 1e-6 * A + 1e-12) { islands = reg.islands; texts = reg.texts; }
+      }
+      if (S.style === 1) islands = islands.filter((q) => (q.depth || 1) === 1); // Dış: yalnız doğrudan adalar
     }
-    return { seed: r.seed || null, outer: Array.from(r), islands };
+    return { seed: r.seed || null, outer: r, islands, texts: islands.length ? texts : null };
   });
   const groups = S.separate ? [...objs.map((o) => ({ objs: [o], regs: [] })), ...regions.map((g) => ({ objs: [], regs: [g] }))] : [{ objs, regs: regions }];
   const out = [];

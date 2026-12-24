@@ -12,6 +12,7 @@ import { registry as EXT } from './ext-api.js';
 import { styleTableSetup, ltypeDxfRecord } from './textltype.js';
 import { planHandles } from './dxfident.js';
 import { defLinesOf, gradientDxfPairs } from './hatchpat.js';
+import { pathVertices } from './hatchgeom.js';
 import { decodeMesh, xfMesh, polyfaceChunks } from './kernel3d/mesh.js'; // d3a/kernel3d: VSOLID → POLYFACE MESH
 import { isOle, olePairsFromDwg } from './ole.js'; // u2-1-ole: DWG OLE2FRAME → DXF
 import { layerColorPairs, layerTrPairs, TR_APP, entityTrCode, blockProps, blockXdataPairs, pagePlotPairs, pageXItems } from './dxf/tableprops.js'; // katman / blok / sayfa ayarı kayıtları
@@ -531,10 +532,8 @@ export function writeDxf2004(doc, opts = {}) {
   }
 
   function writeHatch(e, owner) {
-    const prims = [];
-    tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, pass: fullTessPass() }, prims);
-    const rings = prims.find((p) => p.t === 'fill')?.rings || [];
-    const paths = e.boundaryPaths || [];
+    // kenar tipli yollar (doğru/yay/elips/spline) yaylı köşelere çevrilir (src/hatchgeom.js); boş yol yazılmaz
+    const paths = (e.boundaryPaths || []).map((bp) => ({ bp, vertices: bp.vertices || pathVertices(bp) })).filter((p) => p.vertices.length >= 2);
     if (!paths.length) return;
     common('HATCH', e, owner, 'AcDbHatch');
     out.f(10, 0); out.f(20, 0); out.f(30, 0);
@@ -543,21 +542,13 @@ export function writeDxf2004(doc, opts = {}) {
     const solid = e.solidFill === 1 || /^SOLID$/i.test(e.patternName || '');
     out.s(2, solid ? 'SOLID' : e.patternName || 'ANSI31'); out.i(70, solid ? 1 : 0); out.i(71, 0);
     out.i(91, paths.length);
-    paths.forEach((bp, k) => {
-      if (bp.vertices) {
-        out.i(92, (bp.boundaryPathTypeFlag || 1) | 2);
-        const hasB = bp.vertices.some((v) => v.bulge);
-        out.i(72, hasB ? 1 : 0); out.i(73, 1); out.i(93, bp.vertices.length);
-        for (const v of bp.vertices) { out.f(10, v.x); out.f(20, v.y); if (hasB) out.f(42, v.bulge || 0); }
-      } else {
-        // kenar tipli sınır: tesselasyondan çokgen olarak
-        const r = rings[k] || [];
-        out.i(92, ((bp.boundaryPathTypeFlag || 1) & ~2) | 2);
-        out.i(72, 0); out.i(73, 1); out.i(93, r.length / 2);
-        for (let i = 0; i < r.length; i += 2) { out.f(10, r[i]); out.f(20, r[i + 1]); }
-      }
+    for (const { bp, vertices } of paths) {
+      out.i(92, (bp.boundaryPathTypeFlag || 1) | 2);
+      const hasB = vertices.some((v) => v.bulge);
+      out.i(72, hasB ? 1 : 0); out.i(73, 1); out.i(93, vertices.length);
+      for (const v of vertices) { out.f(10, v.x); out.f(20, v.y); if (hasB) out.f(42, v.bulge || 0); }
       out.i(97, 0);
-    });
+    }
     out.i(75, e.hatchStyle || 0); out.i(76, !solid && [0, 2].includes(e.patternType) ? e.patternType : 1); // 0 kullanıcı tanımlı, 1 öntanımlı, 2 özel (.PAT)
     if (!solid) {
       out.f(52, ((e.patternAngle || 0) * R2D)); out.f(41, e.patternScale || 1); out.i(77, e.patternDouble ? 1 : 0);
