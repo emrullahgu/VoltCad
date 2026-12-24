@@ -6,6 +6,8 @@ import { birlesik, kararImi, kararMetni, pozitif, sayi, sinir } from '../src/kar
 import { prepareScene } from '../src/light/illum.js';
 import { antiPanic, emergencyTypes, emphasisCheck, evalRoute, glareCheck, highRisk, sampleEmergencyType, summaryLine, toFindings } from '../src/light/emergency.js';
 import { placeEmergency, placementSummary } from '../src/light/emerg-auto.js';
+import { checkDesign, designVerdict, stringOptions } from '../src/pv/strings.js';
+import { INV, MOD, SITE } from './pvstrings-fixtures.js';
 
 const yakin = (a, b, tol) => assert.ok(Math.abs(a - b) <= tol, `beklenen ${b}, bulunan ${a}`);
 
@@ -80,4 +82,56 @@ test('acil yerleşim: acil akı yokken aralık hesaplanmaz; mevcut armatürün a
   assert.equal(tam.ok, true); assert.match(placementSummary(tam, [YOL]), /bulgusu yok/);
   const r = placeEmergency({ routes: [YOL], type: ornek, existing: [{ x: 6, y: 0, z: 2.8, typeId: 'A1', type: bos }] });
   assert.equal(r.ok, null); assert.match(placementSummary(r, [YOL]), /kontrol edilemedi/);
+});
+
+// ------------------------------------------------------------------ FV string
+
+const kod = (r, c) => r.checks.filter((x) => x.code === c);
+const tasarim = (ek = {}) => ({ id: 'd', module: { ...MOD, ...ek.module }, inverter: { ...INV, ...ek.inverter }, site: { ...SITE, ...ek.site }, config: { ns: 18, np: 2, nInv: 1, ...ek.config } });
+
+test('string: tam girdide sayılar ve karar değişmez', () => {
+  const r = checkDesign(tasarim());
+  assert.equal(r.ok, true); assert.deepEqual(r.missing, []); assert.equal(designVerdict(r).startsWith('Tasarım uygun'), true);
+  yakin(kod(r, 'PV.VOC.INV')[0].value, 18 * 49.5 * (1 - 0.0027 * -40), 1e-6);
+});
+
+test('string: boş en düşük sıcaklık −10 °C sayılıp Voc onaylanmaz', () => {
+  for (const Tmin of [null, '', undefined]) {
+    const r = checkDesign(tasarim({ site: { Tmin }, config: { ns: 20 } }));
+    // −30 °C'lik sahada 20 × 49,5 × 1,1485 = 1137 V > 1100 V olurdu; −10 °C ile 1083 V "uygun" çıkıyordu
+    for (const c of [...kod(r, 'PV.VOC.INV'), ...kod(r, 'PV.VOC.MOD'), ...kod(r, 'PV.VMP.MAX')]) { assert.equal(c.ok, null, c.code); assert.match(c.message, /en düşük ortam sıcaklığı/); }
+    assert.equal(r.ok, null); assert.match(designVerdict(r), /kontrol edilemedi.*en düşük ortam sıcaklığı/);
+  }
+  assert.equal(checkDesign(tasarim({ site: { Tmin: null, TcellMin: -20 } })).ok, true, 'elle hücre sıcaklığı yeterlidir');
+  assert.equal(kod(checkDesign(tasarim({ site: { Tmin: null }, config: { ns: 23 } })), 'PV.VOC.INV')[0].ok, false, '25 °C’de bile aşan string uygunsuzdur');
+  const h = checkDesign(tasarim({ site: { TambMax: null } }));
+  assert.equal(kod(h, 'PV.VMP.MIN')[0].ok, null); assert.equal(h.ok, null);
+});
+
+test('string: artı işaretli sıcaklık katsayısı reddedilir, eksik βVoc ile Voc onaylanmaz', () => {
+  for (const k of ['betaVoc_pct', 'gammaPmp_pct', 'betaVmp_pct']) {
+    const r = checkDesign(tasarim({ module: { [k]: 0.27 } }));
+    assert.equal(r.ok, false); assert.match(r.errors.join(), /eksi olmalı/);
+  }
+  const r = checkDesign(tasarim({ module: { betaVoc_pct: null } }));
+  assert.equal(kod(r, 'PV.VOC.INV')[0].ok, null); assert.match(kod(r, 'PV.VOC.INV')[0].message, /βVoc/); assert.equal(r.ok, null);
+});
+
+test('string: eksik veri genel kararı "uygun" yapmaz, seçenekler de "uygun" görünmez', () => {
+  for (const ek of [{ module: { Pmax_W: null } }, { inverter: { Pac_nom_W: null } }, { module: { VsysMax_V: null } }, { inverter: { Isc_max_mppt_A: null, Imax_mppt_A: null } }, { module: { ImaxOCPR_A: null } }, { inverter: { inputsPerMppt: null } }]) {
+    const r = checkDesign(tasarim(ek));
+    assert.equal(r.ok, null, JSON.stringify(ek)); assert.ok(r.missing.length, JSON.stringify(ek));
+  }
+  const r = checkDesign(tasarim({ module: { Pmax_W: null } }));
+  assert.equal(kod(r, 'PV.DCAC')[0].ok, null); assert.equal(r.totals.Pdc_W, null);
+  assert.ok(stringOptions({ ...MOD, Pmax_W: null }, INV, SITE).options.every((o) => o.status !== 'ok'));
+  assert.ok(stringOptions(MOD, INV, SITE).options.some((o) => o.status === 'ok'));
+  assert.equal(checkDesign(tasarim({ config: { np: null } })).ok, false, 'boşaltılan Np 1 sayılmaz');
+});
+
+test('string: W / kW karışıklığı (DC/AC > 3 ya da < 0,1) hatadır', () => {
+  for (const Pac_nom_W of [20, 20e6]) {
+    const r = checkDesign(tasarim({ inverter: { Pac_nom_W } }));
+    assert.equal(r.ok, false); assert.equal(kod(r, 'PV.DCAC')[0].severity, 'error'); assert.match(kod(r, 'PV.DCAC')[0].message, /W \/ kW/);
+  }
 });
