@@ -876,7 +876,7 @@ export function dimSpecial(e, pl, fill, text) {
   const mid = s0 + sweep / 2;
   const deg = (sweep * 180) / Math.PI;
   const prec = e._aprec ?? 0;
-  const s = (e.text && e.text !== '<>' ? e.text.replace('<>', '') : '') || (deg.toFixed(prec).replace('.', e._dsep || ',') + '°');
+  const s = (e.text || '<>').replace('<>', deg.toFixed(prec).replace('.', e._dsep || ',') + '°');
   text(c.x + (R + txt * 0.4) * Math.cos(mid), c.y + (R + txt * 0.4) * Math.sin(mid), txt, readable(mid - Math.PI / 2), s, 'center', 'bottom');
 }
 
