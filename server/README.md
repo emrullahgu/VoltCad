@@ -131,6 +131,8 @@ setInterval(() => billing.service.runDueJobs().then(bridge.reconcile), 3_600_000
 - Yöneticinin elle verdiği kademe (`user.grant`) ve ekip ataması (`team.grant`) satın alınandan ayrı saklanır: satın alma, iptal
   ya da iade onları silmez. Kişisel kademede iyi olan, ekipte uzun süre ve büyük koltuk sayısı geçerlidir.
 - iyzico aboneliği ilk başarılı siparişe kadar yetki vermez (`pendingPayment`); saatlik iş durumu yeniden okur.
+- Kullanıcı ödeyip tarayıcı geri dönmezse saatlik iş, ödeme formunun sonucunu 3 gün boyunca iyzico'ya sorar ve aboneliği bağlar
+  (denetimde `checkout_recovered`).
 - Team aboneliği yalnız ekip sahibine satılır (`E_TEAM_REQUIRED`) ve ilk uygulamada o ekibe bağlanır; sahiplik devri bağı bozmaz.
   Sağlayıcıda koltuk üye sayısının altına indirilirse üye atılmaz, koltuk üye sayısında kalır (yeni davet açılmaz),
   denetime `billing.seats_below_members` yazılır.
@@ -194,7 +196,7 @@ Ayrıntılı belge: `docs/features/hesap-yetki.md`.
 | Yasal onay | Kayıtta hizmet koşulları ve KVKK aydınlatması ayrı kutularla onaylanır; sunucu sürüm ve özeti kendi metinleriyle karşılaştırır (`src/legal.js`), kaydı hesapta tutar. Metnin büyük / küçük sürümü değişince `GET /v1/me` → `legal_pending`; deneme onaysız başlamaz (`legal_required`). |
 | Diğer hizmetler | Hesap silme ve ekipten çıkarma depoya, hesap silme ödeme birimine iş kutusuyla bildirilir (`src/outbox.js`): hizmet kapalıysa 1 dakikadan 6 saate artan aralıkla, ulaşana kadar yinelenir. |
 | Denetim kaydı | Yalnız eklenir, karma zinciri; gizli alanlar yazılmaz; IP /24 (IPv6 /48) kısaltılır; hesap silinince takma ad (zincir bozulmaz). |
-| KVKK | `GET /v1/account/export` (md. 11 b), `POST /v1/account/delete` (md. 7), ticari ileti onayı ayrı ve varsayılan kapalı. |
+| KVKK | `GET /v1/account/export` (md. 11 b), `POST /v1/account/delete` (md. 7), `/account/email` (md. 11 d, düzeltme), ticari ileti onayı ayrı ve varsayılan kapalı. |
 | Yetki belirteci | JWS compact, `alg: EdDSA`, `typ: vc-ent+jwt`, `kid`; 24 saat çevrimiçi ömür, 14 gün çevrimdışı tolerans (`grace`), cihaz özeti (`dev`), plan, özellikler, sınırlar. |
 | Hizmet belirteci | `POST /v1/entitlements/service-token {audience, device}`: 10 dakika, `typ: vc-svc+jwt`, `aud: voltcad-storage`, talepler `plan, features, limits, seat {team, role} (etkin koltuk), member {team, role} (üyelik), dev`. Sözleşme: `storage/README.md`. |
 | Cihaz | Koltuk başına etkin cihaz sınırı (Standard 2, Pro 3, Team 3, Deneme 2, Eğitim 2). Cihaz kaldırılınca belirteçleri iptal listesine girer. |
@@ -214,7 +216,7 @@ Hesap: `POST /v1/accounts`, `/v1/accounts/verify`, `/v1/accounts/verify/resend`,
 
 `POST /v1/accounts` gövdesinde `legal` (onay kanıtı) zorunludur. `POST /v1/account/legal {proof}`: eksik onayı sonradan tamamlar.
 
-Tarayıcı sayfaları: `/legal/<kimlik>.html`, `/signup`, `/verify`, `/forgot`, `/reset`, `/invite`, `/account/mfa` (kapatma, yeni kurtarma kodları), `/account/delete`,
+Tarayıcı sayfaları: `/legal/<kimlik>.html`, `/signup`, `/verify`, `/forgot`, `/reset`, `/invite`, `/account/mfa` (kapatma, yeni kurtarma kodları), `/account/delete`, `/account/email` (adres değiştirme; `/account/email/confirm`),
 `/account/subscription` (abonelik, iptal, yenileme onayı; ödeme birimi bağlıysa). Sağlık denetimi: `GET /healthz`.
 
 Yetki: `POST /v1/entitlements/activate`, `POST /v1/entitlements/refresh`, `POST /v1/entitlements/service-token`, `GET /v1/devices`, `DELETE /v1/devices/:id`,

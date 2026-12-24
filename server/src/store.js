@@ -23,8 +23,9 @@ export function createStore({ file = null, now = () => Date.now(), log = console
     lastAudit = audit || lastAudit;
     if (!file) return;
     dirty = true;
-    clearTimeout(saveTimer);
+    if (saveTimer) return; // bekleyen yazım ertelenmez: 50 ms'den sık istek alan sunucu hiç yazamazdı
     saveTimer = setTimeout(() => {
+      saveTimer = null;
       try { flush(); } catch (err) { log('[depo] yazılamadı, yeniden denenecek:', err?.code || err?.message || err); persist(lastAudit, Math.min(30000, delay * 4)); }
     }, delay);
     saveTimer.unref?.();

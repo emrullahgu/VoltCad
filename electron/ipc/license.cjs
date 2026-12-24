@@ -79,13 +79,14 @@ function createLicenseVault({ safeStorage, dir, fs = nodeFs, platform = process.
 
   function clear() { const p = file(CACHE_FILE); try { if (p) fs.unlinkSync(p); } catch { /* yok */ } return { cleared: true }; }
 
+  let sessionId = null; // dosya okunamıyor / yazılamıyorsa oturum boyunca aynı kimlik (her çağrı yeni cihaz sayılmasın)
   function deviceId() {
     const p = file(DEVICE_FILE);
-    let raw = null;
-    try { const j = JSON.parse(fs.readFileSync(p, 'utf8')); if (typeof j.id === 'string' && /^[A-Za-z0-9_-]{43}$/.test(j.id)) raw = j.id; } catch { /* yok */ }
+    let raw = sessionId, writable = true;
+    try { const j = JSON.parse(fs.readFileSync(p, 'utf8')); if (typeof j.id === 'string' && /^[A-Za-z0-9_-]{43}$/.test(j.id)) raw = j.id; } catch (e) { writable = !e.code || e.code === 'ENOENT'; /* kilitli dosyadaki kimliğin üzerine yazılmaz */ }
     if (!raw) {
-      raw = crypto.randomBytes(32).toString('base64url');
-      if (p) { try { atomicWrite(fs, p, JSON.stringify({ v: 1, id: raw })); } catch { /* yazılamadı: oturum boyunca aynı */ } }
+      raw = sessionId = crypto.randomBytes(32).toString('base64url');
+      if (p && writable) { try { atomicWrite(fs, p, JSON.stringify({ v: 1, id: raw })); } catch { /* yazılamadı: oturum boyunca aynı */ } }
     }
     return { device: crypto.createHash('sha256').update('voltcad-device-v1:' + raw).digest('base64url') };
   }
@@ -131,8 +132,9 @@ function createLoopbackAuth({ openExternal, timeoutMs = AUTH_TIMEOUT_MS, httpMod
       const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'", 'Referrer-Policy': 'no-referrer' };
       if (req.method !== 'GET' || u?.pathname !== '/callback') { res.writeHead(404, headers); res.end(); return; }
       const q = u.searchParams;
-      // başka bir sayfanın / programın bu kapıya gönderdiği istek girişi bozmasın: yalnız beklenen state kabul edilir
-      if (f.state && q.get('state') !== f.state) { res.writeHead(400, headers); res.end(); return; }
+      // başka bir sayfanın / programın bu kapıya gönderdiği istek girişi bozmasın: yalnız beklenen state kabul edilir (giriş
+      // sayfası henüz açılmadıysa hiçbiri)
+      if (!f.opened || (f.state && q.get('state') !== f.state)) { res.writeHead(400, headers); res.end(); return; }
       const result = { code: q.get('code') || '', state: q.get('state') || '', iss: q.get('iss') || '', error: q.get('error') || '', error_description: (q.get('error_description') || '').slice(0, 300) };
       const ok = !!result.code && !result.error;
       res.writeHead(200, headers);
@@ -158,6 +160,7 @@ function createLoopbackAuth({ openExternal, timeoutMs = AUTH_TIMEOUT_MS, httpMod
       throw err('SCHEMA', t('Giriş adresi hesap sunucusuyla eşleşmiyor'));
     }
     f.state = u.searchParams.get('state') || '';
+    f.opened = true;
     await openExternal(u.toString());
     return { opened: true };
   }

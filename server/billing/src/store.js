@@ -50,6 +50,8 @@ export class MemoryStore {
   async saveOrder(o) { this.orders.set(o.no, clone(o)); this._changed(); return clone(o); }
   async getOrder(no) { return clone(this.orders.get(no)); }
   async listOrdersByUser(userId) { return [...this.orders.values()].filter((o) => o.userId === userId).sort((a, b) => a.createdAt - b.createdAt).map(clone); }
+  /** Bu andan sonra bu sağlayıcıda ödeme sayfası açılmış siparişler (dönüşü kaybolan ödemeyi arayan iş) */
+  async listCheckouts(provider, since) { return [...this.orders.values()].filter((o) => o.checkout?.provider === provider && o.checkout.ref && o.checkout.at >= since).map(clone); }
   /** Onaylanmamış ve süresi geçmiş siparişler (alıcı adı / adresi gereksiz durmasın) */
   async pruneOrders(before) {
     let n = 0;

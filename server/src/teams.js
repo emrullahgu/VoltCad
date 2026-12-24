@@ -5,6 +5,7 @@ import { HttpError } from './http.js';
 import { requireUser, teamOf, memberRole } from './accounts.js';
 import { parseUntil } from './entitlements.js';
 import { newId, randomToken, sha256Hex, normEmail, cleanLine, DAY } from './util.js';
+import { actorRef } from './audit.js';
 import { PLANS } from '../../src/license/plans.js';
 
 export const INVITE_TTL = 7 * DAY;
@@ -116,7 +117,7 @@ export function createTeams(ctx) {
     delete tm.members[target];
     for (const d of ctx.store.filter('devices', (x) => x.user === target)) ctx.entitlements.revokeDevice(d, 'team_removed');
     ctx.outbox.add('storage.removeTeamMember', { teamId: tm.id, userId: target });
-    ctx.audit.append('team.member_removed', { actor: actor.id, ip: req.ip, details: { team: tm.id, member: target } });
+    ctx.audit.append('team.member_removed', { actor: actor.id, ip: req.ip, details: { team: tm.id, member: actorRef(target) } });
     ctx.store.persist(ctx.audit);
     return { body: view(tm) };
   }
@@ -136,7 +137,7 @@ export function createTeams(ctx) {
       if (role === 'admin' && tm.members[target] === 'admin' && target !== user.id) throw new HttpError(403, 'forbidden');
       tm.members[target] = want;
     }
-    ctx.audit.append('team.role_changed', { actor: user.id, ip: req.ip, details: { team: tm.id, member: target, role: want } });
+    ctx.audit.append('team.role_changed', { actor: user.id, ip: req.ip, details: { team: tm.id, member: actorRef(target), role: want } });
     ctx.store.persist(ctx.audit);
     return { body: view(tm) };
   }

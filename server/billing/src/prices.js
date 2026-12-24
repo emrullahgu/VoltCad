@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { BillingError, addMonths } from './util.js';
 
 export const INTERVALS = Object.freeze(['monthly', 'yearly']);
+/** Hesap sunucusunun ekip üst sınırı (server/src/teams.js): fazlası ödenir ama hiçbir zaman etkinleşmezdi */
+export const MAX_SEATS = 10000;
 export const PAID_PLANS = Object.freeze(['standard', 'pro', 'team']);
 
 const DEFAULT_PATH = new URL('../config/prices.json', import.meta.url);
@@ -53,6 +55,7 @@ export function quote(table, { plan, interval, currency, seats = 1, founder = fa
   const p = table.plans[plan];
   const n = p.perSeat ? Math.max(1, Math.trunc(Number(seats) || 0)) : 1;
   if (p.perSeat && n < p.seatsMin) throw new BillingError('E_SEATS', `${plan} için en az ${p.seatsMin} koltuk`);
+  if (n > MAX_SEATS) throw new BillingError('E_SEATS', `${plan} için en çok ${MAX_SEATS} koltuk`);
   const unitList = p.prices?.[currency]?.[interval];
   if (!Number.isInteger(unitList)) throw new BillingError('E_CURRENCY', `${plan} ${currency} fiyatı yok`);
   const useFounder = !!(founder && table.founderDiscount?.enabled);

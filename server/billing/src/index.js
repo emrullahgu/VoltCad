@@ -28,7 +28,7 @@ export { createBillingHandler, publicSub } from './http.js';
 export { BillingError, Secret } from './util.js';
 
 /** Hepsi bir arada kurulum. Anahtarı tanımlı olmayan sağlayıcı devre dışı kalır (ilgili uçlar 503). */
-export function createBilling({ env = process.env, overrides = {}, store = new MemoryStore(), fetch: fetchImpl = globalThis.fetch, invoiceProvider = null, billingProfile = null, onEntitlementChange = null, purchaseProblem = null, authenticate, trials, returnUrl, now, legal = createLegal(now ? { now } : {}) } = {}) {
+export function createBilling({ env = process.env, overrides = {}, store = new MemoryStore(), fetch: fetchImpl = globalThis.fetch, invoiceProvider = null, billingProfile = null, onEntitlementChange = null, purchaseProblem = null, authenticate, trials, returnUrl, now, log = console.error, legal = createLegal(now ? { now } : {}) } = {}) {
   const config = loadBillingConfig(env, overrides);
   const table = loadPriceTable(overrides.priceTablePath);
   const ready = providerReadiness(config);
@@ -36,6 +36,6 @@ export function createBilling({ env = process.env, overrides = {}, store = new M
   if (ready.paddle) providers.paddle = new PaddleClient(config.paddle, { fetch: fetchImpl });
   if (ready.iyzico) providers.iyzico = new IyzicoClient(config.iyzico, { fetch: fetchImpl });
   const service = new BillingService({ config, table, store, providers, invoiceProvider, billingProfile, onEntitlementChange, purchaseProblem, legal, ...(now ? { now } : {}) });
-  const handler = createBillingHandler(service, { authenticate, trials, returnUrl: returnUrl ?? env.BILLING_RETURN_URL ?? '' });
+  const handler = createBillingHandler(service, { authenticate, trials, log, returnUrl: returnUrl ?? env.BILLING_RETURN_URL ?? '' });
   return { config, table, service, handler, ready };
 }

@@ -50,7 +50,8 @@ gerilim düşümü ve kablo kesiti kilitlenmez. Açma, kaydetme, dışa aktarma 
 - **Masaüstü (RFC 8252):** ana süreç 127.0.0.1 üzerinde rastgele portta geçici dinleyici açar (yalnız `GET /callback`), sistem
   tarayıcısında hesap sunucusunun `/oauth/authorize` sayfası açılır. Açılacak adresin kökeni, yolu, `redirect_uri` ve
   `code_challenge_method=S256` denetlenir; başka adres açılmaz. Parola uygulamaya hiç girilmez: parola isteyen
-  işlemler (hesap silme, MFA kapatma, yeni kurtarma kodları) sunucunun `/account/delete` ve `/account/mfa` sayfalarındadır.
+  işlemler (hesap silme, e-posta değiştirme, MFA kapatma, yeni kurtarma kodları) sunucunun `/account/delete`, `/account/email` ve
+  `/account/mfa` sayfalarındadır.
   Çıkış izni tarayıcı açılmadan sorulur; yetkilendirme kodu 5 dakika geçerlidir. Bekleme penceresi kapatılırsa (Esc) giriş iptal olur.
 - **Web:** aynı sekmede yönlendirme; PKCE doğrulayıcısı `sessionStorage`'da, dönüşte kod adres çubuğundan hemen silinir.
 - Tarayıcıda açık oturum varsa masaüstüne kod sessizce verilmez: kullanıcı "Bu hesapla devam et" ya da "Başka hesapla giriş"
@@ -58,6 +59,8 @@ gerilim düşümü ve kablo kesiti kilitlenmez. Açma, kaydetme, dışa aktarma 
 - `state` (CSRF) ve RFC 9207 `iss` denetlenir. Kod tek kullanımlık; yenileme belirteci her kullanımda döner, eskisi yeniden
   kullanılırsa sunucu bütün oturum ailesini kapatır. Yanıt ağda kaybolduysa aynı belirteç 2 dakika içinde bir kez yinelenebilir;
   böylece bağlantı kopması kullanıcıyı oturumdan atmaz.
+- E-posta adresi `HESAP` → "Verilerim (KVKK)" → "E-posta adresini değiştir" ile değişir: yeni adrese giden bağlantı ve hesap
+  parolası birlikte istenir, eski adres uyarılır, bütün oturumlar kapanır. Eski adresle yeni deneme açılamaz.
 - Parola değişince, iki adımlı doğrulama kapatılınca ve hesap silinince sahibine e-posta gider. Parola sıfırlama giriş kilidini
   açar (iki adımlı doğrulama açıksa açmaz). Parola isteyen işlemlerdeki yanlış denemeler de kilide sayılır.
 
@@ -147,4 +150,4 @@ ile `applySubscription` ve `applyTeamSubscription` çağırır. Satın alma mant
 - Komut → özellik listesinin kesin hâli ürün kararıdır.
 - Ed25519 plan gereği seçildi (mağaza güven zinciriyle aynı doğrulayıcı). Kuantum sonrası imzaya (ML-DSA) geçiş `kid` / `typ`
   ile yeni anahtar türü eklenerek yapılabilir; bugün uygulanmadı.
-- Hesabın e-posta adresini değiştirme ekranı ve ucu yoktur (KVKK md. 11 düzeltme hakkı): başvuru şimdilik destek üzerinden karşılanmalıdır.
+- E-posta değişikliği ödeme kuruluşundaki müşteri kaydını değiştirmez; eski siparişler ve faturalar eski adresle kalır.

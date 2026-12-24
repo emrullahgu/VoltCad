@@ -29,7 +29,7 @@ işaretlenir; "Engel" bölümü bitmeden müşteri kabul edilmez. Değişkenleri
 - [ ] TLS'i ters vekil sonlandırıyor (TLS 1.2+); hizmetler 127.0.0.1'i dinliyor, portları dışarı kapalı.
 - [ ] `VOLTCAD_TRUST_PROXY=1` yalnız tam **bir** vekil varsa; `STORAGE_TRUST_PROXY` vekil sayısı. Yanlış değer hız sınırını deler.
 - [ ] Vekil `/billing/webhooks/*` gövdesini değiştirmiyor (imza ham gövdeyle doğrulanır) ve `X-Forwarded-For` ekliyor.
-- [ ] Vekil günlüğü sorgu dizgisini yazmıyor: `/verify` ve `/reset` bağlantıları tek kullanımlık belirteç taşır.
+- [ ] Vekil günlüğü sorgu dizgisini yazmıyor: `/verify`, `/reset` ve `/account/email/confirm` bağlantıları tek kullanımlık belirteç taşır.
 - [ ] Depoda `STORAGE_HSTS=1`; CORS kökenleri yalnız kendi web adresleri.
 
 ## 4. Gizli değerler

@@ -146,6 +146,8 @@ export async function login(ctx, req, res) {
     if (ar.pendingUser) {
       const user = ctx.store.get('users', ar.pendingUser);
       if (!user || ar.pendingExp < ctx.now()) { ar.pendingUser = null; return showLogin(ctx, res, 400, ar, { error: 'Süre doldu; yeniden giriş yapın.' }); }
+      // iki adımlı doğrulama bu arada başka yerden kapatılmış: doğrulanacak sır kalmadı, giriş baştan yapılır
+      if (!user.mfa.enabled) { ar.pendingUser = null; return showLogin(ctx, res, 400, ar, { error: 'İki adımlı doğrulama ayarınız değişti; yeniden giriş yapın.' }); }
       verifySecondFactor(ctx, user, req.body.otp, req.ip);
       ctx.lockout.success(user.email);
       ctx.audit.append('login.success', { actor: user.id, ip: req.ip, details: { mfa: true } });

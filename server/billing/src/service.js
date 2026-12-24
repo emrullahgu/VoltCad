@@ -21,6 +21,11 @@ const REFUND_VOID = Object.freeze(['rejected', 'failed']);
 const FOUNDER_SLACK_MS = 3 * DAY_MS;
 /** Bu süreden uzun 'işleniyor' kalan webhook kaydı yarıda ölmüş sürecindir: sağlayıcının yeniden denemesi onu devralır */
 const EVENT_LEASE_MS = 10 * 60_000;
+/** Tarayıcı ödeme formundan dönmediyse sonuç bu süre boyunca iyzico'ya sorulur; ilk dakikalarda kullanıcı hâlâ formdadır */
+const LOST_CALLBACK_MS = 3 * DAY_MS;
+const LOST_CALLBACK_WAIT_MS = 5 * 60_000;
+/** Sonuçlanmış iade, geciken 'pending' bildirimiyle geri açılmaz */
+const REFUND_FINAL = Object.freeze(['completed', 'rejected', 'failed']);
 
 /** Sağlayıcı isteği kesin reddetti mi. Zaman aşımı, 5xx ve okunamayan yanıtta işlem yapılmış olabilir → false. */
 function definitelyRejected(err) {
@@ -326,9 +331,11 @@ export class BillingService {
   async exportUser(userId) {
     const subs = await this.store.findSubscriptionsByUser(userId);
     const payments = (await Promise.all(subs.map((s) => this.store.listPayments(s.id)))).flat();
+    const refunds = (await Promise.all(payments.map((p) => this.store.listRefunds(p.id)))).flat();
     return {
-      subscriptions: subs.map((s) => ({ id: s.id, plan: s.plan, interval: s.interval, currency: s.currency, seats: s.seats, status: s.status, provider: s.provider, period_end: s.periodEnd, created_at: s.createdAt })),
+      subscriptions: subs.map((s) => ({ id: s.id, plan: s.plan, interval: s.interval, currency: s.currency, seats: s.seats, status: s.status, provider: s.provider, period_end: s.periodEnd, created_at: s.createdAt, renewal: s.renewal ? { period_end: s.renewal.periodEnd, decision: s.renewal.decision, evidence: s.renewal.evidence } : null })),
       payments: payments.map((p) => ({ amount: p.amount, currency: p.currency, paid_at: p.paidAt, invoice: p.invoice?.number || null })),
+      refunds: refunds.map((r) => ({ amount: r.amount, currency: r.currency, status: r.status, created_at: r.createdAt, document: r.invoice?.number || null })),
       orders: (await this.store.listOrdersByUser(userId)).map((o) => ({ no: o.no, status: o.status, created_at: o.createdAt, fields: o.fields, acceptance: o.acceptance })),
     };
   }
@@ -341,7 +348,31 @@ export class BillingService {
     const result = await p.getCheckoutResult(token);
     if (!result?.referenceCode) throw new BillingError('E_PROVIDER', 'abonelik referansı yok', { status: 502 });
     await this.store.putIdempotent(`iyzico-sub:${result.referenceCode}`, pending);
-    return this.#withLock(await this.#lockKeyFor('iyzico', result.referenceCode), () => this.#syncIyzico(result.referenceCode, { eventId: `checkout:${token}` }));
+    const sub = await this.#withLock(await this.#lockKeyFor('iyzico', result.referenceCode), () => this.#syncIyzico(result.referenceCode, { eventId: `checkout:${token}` }));
+    if (sub) await this.store.putIdempotent(`iyzico-token:${token}`, { ...pending, doneAt: this.now() });
+    return sub;
+  }
+
+  /**
+   * Kullanıcı ödedi ama tarayıcı geri dönmedi (sekme kapandı, bağlantı koptu, o an iyzico'ya ulaşılamadı). Webhook aboneliğin
+   * kime ait olduğunu taşımaz; bağ yalnız ödeme formunun belirtecindedir. Sonuçlanmamış formlar burada yeniden sorulur.
+   */
+  async #recoverIyzicoCheckouts(now, summary) {
+    if (!this.providers.iyzico) return;
+    for (const o of await this.store.listCheckouts('iyzico', now - LOST_CALLBACK_MS)) {
+      const token = o.checkout.ref;
+      const pending = await this.store.getIdempotent(`iyzico-token:${token}`);
+      if (!pending || pending.doneAt || now - o.checkout.at < LOST_CALLBACK_WAIT_MS) continue;
+      try {
+        const sub = await this.completeIyzicoCheckout(token);
+        if (!sub) continue;
+        summary.checkoutsRecovered++;
+        await this.#audit('checkout_recovered', { subscriptionId: sub.id, orderNo: o.no });
+      } catch (err) {
+        // ödenmemiş form olağandır; yalnız ulaşılamama dışındaki beklenmeyen hata kayda geçer
+        if (!(err instanceof BillingError)) await this.#audit('checkout_recover_failed', { orderNo: o.no, error: err.message });
+      }
+    }
   }
 
   // ───────────────────────── webhook ─────────────────────────
@@ -682,7 +713,7 @@ export class BillingService {
       }
     }
     if (!r) return { type: e.type, ignored: 'unknown_refund' };
-    if (r.status === e.status) return { type: e.type, refundId: r.id, status: r.status };
+    if (r.status === e.status || (e.status === 'pending' && REFUND_FINAL.includes(r.status))) return { type: e.type, refundId: r.id, status: r.status };
     r.status = e.status;
     r.updatedAt = this.now();
     await this.store.saveRefund(r);
@@ -984,8 +1015,9 @@ export class BillingService {
     const now = this.now();
     const summary = {
       trialExpired: 0, periodEnded: 0, dunningCanceled: 0, consentRequested: 0, consentReminded: 0, consentExpired: 0, providerCancelRetried: 0,
-      founderEnded: 0, resynced: 0, invoicesIssued: 0, invoiceWarnings: 0, refundDocsIssued: 0,
+      founderEnded: 0, resynced: 0, invoicesIssued: 0, invoiceWarnings: 0, refundDocsIssued: 0, checkoutsRecovered: 0,
     };
+    await this.#recoverIyzicoCheckouts(now, summary);
     for (const s of await this.store.listSubscriptions()) {
       if (s.status === 'canceled' && !s.providerCancelPending) continue;
       // O an başka işlem sürüyorsa bu abonelik sonraki turda işlenir

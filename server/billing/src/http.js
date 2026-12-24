@@ -57,11 +57,12 @@ function json(raw) {
 
 /**
  * @param {import('./service.js').BillingService} service
- * @param {{ authenticate?:(req)=>Promise<{userId:string,isAdmin?:boolean,email?:string}|null>, prefix?:string, returnUrl?:string, trials?:boolean }} [opts]
+ * @param {{ authenticate?:(req)=>Promise<{userId:string,isAdmin?:boolean,email?:string}|null>, prefix?:string, returnUrl?:string, trials?:boolean, log?:Function }} [opts]
  *   trials false: deneme hesap sunucusundadır (server/src/billing-bridge.js); buradaki deneme uçları 404
+ *   log: beklenmeyen hata (500) günlüğü; istek gövdesi ve kimlik yazılmaz
  * @returns {(req, res) => Promise<boolean>} istek bu yönlendiriciye aitse true
  */
-export function createBillingHandler(service, { authenticate = async () => null, prefix = '/billing', returnUrl = '', trials = true } = {}) {
+export function createBillingHandler(service, { authenticate = async () => null, prefix = '/billing', returnUrl = '', trials = true, log = () => {} } = {}) {
   const maxBytes = service.policy.maxBodyBytes;
   const subRe = new RegExp(`^${prefix}/subscriptions/([A-Za-z0-9_]{4,64})/(cancel|resume|renewal-consent|refund)$`);
   const refundRe = new RegExp(`^${prefix}/refunds/([A-Za-z0-9_]{4,64})/resolve$`);
@@ -175,6 +176,7 @@ export function createBillingHandler(service, { authenticate = async () => null,
     } catch (err) {
       const status = err instanceof BillingError ? err.status : 500;
       const code = err instanceof BillingError ? err.code : 'E_INTERNAL';
+      if (status === 500) log('[ödeme hatası]', req.method, path, err?.stack || err);
       // Ayrıntı (sağlayıcı hata kodu) yalnız 5xx olmayan ya da sağlayıcı hatalarında döner; iç ileti sızdırılmaz
       send(res, status, { error: code, ...(err?.detail?.code ? { providerCode: err.detail.code } : {}), ...(Array.isArray(err?.detail?.ids) ? { ids: err.detail.ids } : {}), ...(Array.isArray(err?.detail?.fields) ? { fields: err.detail.fields } : {}), ...(err?.detail?.refundId ? { refundId: err.detail.refundId } : {}) });
       return true;

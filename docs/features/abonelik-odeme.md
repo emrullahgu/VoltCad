@@ -26,6 +26,7 @@ veri.
   bildirimi tek başına aboneliği değiştirmez; durum her seferinde iyzico'dan okunur.
 - Bildirimler sırasız, gecikmeli ya da işleme ortasında kesilmiş gelse de abonelik doğru durumda kalır. Ters ibraz ve sağlayıcı
   panelinden yapılan iade de kayda geçer.
+- iyzico'da ödeme yapılıp tarayıcı kapanırsa abonelik en geç bir saat içinde kendiliğinden açılır.
 - İptal ve iade istekleri aynı anda iki kez gelse de para bir kez iade edilir.
 - API anahtarları yalnız sunucunun ortam değişkenlerindedir. Günlüğe ve hata yanıtlarına düşmez.
 - TCKN, VKN ve fatura adresi yalnız fatura düzenlenirken entegratöre iletilir. Ödeme kayıtlarında yalnız belge

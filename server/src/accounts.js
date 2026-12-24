@@ -27,12 +27,12 @@ export function requireUser(ctx, req) {
   return { user, token: rec };
 }
 
-function issueEmailToken(ctx, kind, user, ttl, extra = {}) {
+export function issueEmailToken(ctx, kind, user, ttl, extra = {}) {
   const token = randomToken();
   ctx.store.put('emailTokens', sha256Hex(token), { kind, user: user.id, exp: ctx.now() + ttl, ...extra });
   return token;
 }
-function peekEmailToken(ctx, kind, token) {
+export function peekEmailToken(ctx, kind, token) {
   const rec = ctx.store.get('emailTokens', sha256Hex(String(token || '')));
   return !rec || rec.kind !== kind || rec.exp < ctx.now() ? null : rec;
 }
@@ -42,12 +42,12 @@ function consumeEmailToken(ctx, kind, token) {
   return rec;
 }
 
-function mailAllowed(ctx, email) { return ctx.limiter.hit('email_send', email).ok; }
+export function mailAllowed(ctx, email) { return ctx.limiter.hit('email_send', email).ok; }
 /** Gönderim beklenmez: yanıt süresi hesabın var olup olmadığını (e-posta gidip gitmediğini) sızdırmasın */
-function sendMail(ctx, m) { Promise.resolve().then(() => ctx.mailer.send(m)).catch((err) => ctx.log('[e-posta]', m.kind, err?.message || err)); }
+export function sendMail(ctx, m) { Promise.resolve().then(() => ctx.mailer.send(m)).catch((err) => ctx.log('[e-posta]', m.kind, err?.message || err)); }
 
 /** Güvenlik bildirimi: hesap ele geçirilmişse sahibi hemen öğrensin */
-const notify = (ctx, to, kind, subject, text) => sendMail(ctx, { to, kind, subject, text: `${text}\nBu işlemi siz yapmadıysanız parolanızı hemen sıfırlayın: ${ctx.config.issuer}/forgot` });
+export const notify = (ctx, to, kind, subject, text) => sendMail(ctx, { to, kind, subject, text: `${text}\nBu işlemi siz yapmadıysanız parolanızı hemen sıfırlayın: ${ctx.config.issuer}/forgot` });
 
 /** Kullanıcının TOTP sırrı (depoda şifreli durur: server/src/seal.js) */
 const totpSecret = (ctx, user, field = 'secret') => ctx.sealer.open(user.mfa[field], user.id);
@@ -218,15 +218,16 @@ export function revokeAllSessions(ctx, userId) {
 }
 
 /** Parola doğru mu. Özet hesaplanırken (yüzlerce ms) parola sıfırlanmış ya da hesap silinmişse eski parola GEÇMEZ */
-async function passwordOk(ctx, user, password) {
+export async function passwordOk(ctx, user, password) {
   const h = user.passwordHash;
   return (await ctx.hasher.verify(String(password ?? ''), h)) && user.passwordHash === h && ctx.store.get('users', user.id) === user;
 }
 
 /**
  * Parola + (MFA açıksa) TOTP ya da kurtarma kodu ile kimlik doğrulama. Dönüş: {user} | {mfaRequired: true} (fırlatır: 401/429/423)
+ * precheck(user): parola doğrulandıktan sonra, tek kullanımlık kod harcanmadan önce; işlem yapılamayacaksa fırlatır
  */
-export async function authenticate(ctx, { email: rawEmail, password, otp, ip }) {
+export async function authenticate(ctx, { email: rawEmail, password, otp, ip, precheck = null }) {
   if (!ctx.limiter.hit('login_ip', rateIp(ip)).ok) throw new HttpError(429, 'rate_limited', 'Çok fazla deneme; biraz sonra yeniden deneyin');
   const email = normEmail(rawEmail) || '';
   if (!ctx.limiter.hit('login_account', email || '-').ok) throw new HttpError(429, 'rate_limited', 'Çok fazla deneme; biraz sonra yeniden deneyin');
@@ -245,6 +246,7 @@ export async function authenticate(ctx, { email: rawEmail, password, otp, ip }) 
     ctx.audit.append('login.unverified', { actor: user.id, ip });
     throw new HttpError(403, 'email_unverified', 'E-posta adresiniz doğrulanmamış; gelen kutunuzdaki bağlantıyı açın (yeni bir bağlantı gönderildi)');
   }
+  precheck?.(user);
   if (user.mfa?.enabled) {
     // parola doğru ama ikinci adım eksik: çağıran oturum AÇMAZ, yalnız bekleyen kullanıcı kimliğini saklar
     if (!otp) return { mfaRequired: true, pendingUserId: user.id, user: null };
@@ -412,7 +414,7 @@ export async function deleteAccount(ctx, req) {
   return { body: eraseAccount(ctx, user, req.ip) };
 }
 
-function assertDeletable(ctx, user) {
+export function assertDeletable(ctx, user) {
   const tm = teamOf(ctx, user.id);
   if (tm && tm.team.owner === user.id && Object.keys(tm.team.members).length > 1) throw new HttpError(409, 'team_owner', 'Ekipte başka üyeler var; önce sahipliği devredin (VoltCAD: EKIP komutu)');
   return tm;
@@ -423,6 +425,11 @@ const trialKey = (ctx, email) => ctx.sealer.mac('trial-mark', email);
 export function trialMark(ctx, email) {
   const m = ctx.store.get('trialMarks', trialKey(ctx, email));
   return m && m.until > ctx.now() ? m : null;
+}
+
+/** Bu adresin denemesi kullanıldı: adres hesaptan ayrılınca (silme, e-posta değişikliği) yeni bir hesapla yinelenmesin */
+export function markTrial(ctx, user) {
+  if (user.trial) ctx.store.put('trialMarks', trialKey(ctx, user.email), { extended: !!user.trial.extended, until: ctx.now() + TRIAL_MARK_TTL });
 }
 
 /** Kimliği doğrulanmış kullanıcının hesabını sil (API ve /account/delete sayfası) */
@@ -436,7 +443,7 @@ export function eraseAccount(ctx, user, ip) {
   }
   // Denemenin silip yeniden açarak tekrarlanmaması için en az veri: e-postanın anahtarlı özeti (HMAC) ve kullanım bilgisi,
   // süreli. Hukuki dayanak KVKK md. 5/2-f (meşru menfaat: kötüye kullanımın önlenmesi); docs/features/hesap-yetki.md
-  if (user.trial) ctx.store.put('trialMarks', trialKey(ctx, user.email), { extended: !!user.trial.extended, until: ctx.now() + TRIAL_MARK_TTL });
+  markTrial(ctx, user);
   const alias = removeUser(ctx, user, 'account_deleted');
   ctx.outbox.add('storage.eraseUser', { userId: user.id });
   ctx.outbox.add('billing.closeUser', { userId: user.id });
@@ -447,7 +454,7 @@ export function eraseAccount(ctx, user, ip) {
 }
 
 /** Kullanıcı kaydı ve ona bağlı her şey; denetim kaydında takma ad. Dönüş: takma ad */
-function removeUser(ctx, user, reason) {
+export function removeUser(ctx, user, reason) {
   revokeAllSessions(ctx, user.id);
   dropDevices(ctx, user.id, reason);
   for (const [k, v] of ctx.store.t.emailTokens) if (v.user === user.id) ctx.store.del('emailTokens', k);
