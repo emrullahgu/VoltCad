@@ -43,6 +43,7 @@ export function cizim() {
     const L = doc.layouts[i];
     app.inLayout = !!L; app.layoutIndex = L ? i : -1;
     renderer.layout = L ? { name: L.name, paperDoc: doc.paperDoc(L), viewports: L.viewports, limits: [L.min.x, L.min.y, L.max.x, L.max.y] } : null;
+    ed.restoreUcs(); // main.js setLayout gibi
     if (L) renderer.zoomBox(renderer.layout.limits); else renderer.zoomExtents();
   };
   app.addViewport = (vp) => { Object.assign(vp, { displayCenter: { x: 0, y: 0 }, viewHeight: vp.height, targetPoint: { x: 0, y: 0, z: 0 } }); changeViewports(app, ed, 'Pencere', () => doc.layouts[app.layoutIndex].viewports.push(vp)); };

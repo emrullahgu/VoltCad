@@ -98,6 +98,7 @@ export function enterViewport(ed, vp, { max = false } = {}) {
       if (max) Object.assign(vp, structuredClone(before));
       if (at < 0) { if (app.setLayout) app.setLayout(-1); return; }
       app.inLayout = true; app.layoutIndex = at; r.layout = layout; r.view = max ? paperView : { ...P };
+      ed.restoreUcs?.(); // paftanın kendi UCS'si
       if (record && !max && JSON.stringify(after) !== JSON.stringify(before)) {
         Object.assign(vp, structuredClone(before));
         changeViewports(app, ed, t('Pencere görünümü'), () => Object.assign(vp, structuredClone(after)));
@@ -108,6 +109,7 @@ export function enterViewport(ed, vp, { max = false } = {}) {
   };
   app.floating = F; r.floating = F;
   app.inLayout = false; app.layoutIndex = -1; r.layout = null;
+  ed.restoreUcs?.(); // model alanının UCS'si: yazılan koordinat ve dosyaya kaydedilen UCS paftanınki olmasın
   r.view = modelView(vp, P); last = { ...r.view }; seen = JSON.stringify(before);
   // seçim ve yakalama yalnız pencerede görünenlerle: pencere dışındaki ya da bu pencerede donuk nesneler seçilmez
   const base = Object.getPrototypeOf(ed), own = (k) => (Object.hasOwn(ed, k) ? null : base[k]);

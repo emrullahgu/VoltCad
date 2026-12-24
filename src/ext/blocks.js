@@ -36,7 +36,7 @@ import { tess, newTessPass, I, translate, apply } from '../geometry.js';
 import { encodeVcad } from '../vcadfile.js';
 import { dxfVerOf, dxfIdOf, idOfSaveFormat, formatLabel, lossLines } from '../savefmt.js';
 import { satSolids } from '../dxf/upgrade.js';
-import { noteErased } from '../oops.js';
+import { erasing, noteErased } from '../oops.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 import { setPlacer, pushRecentBlock } from './contentsrc.js';
 import { renderBlocksPalette } from './blockspalette.js';
@@ -231,7 +231,7 @@ async function blockDialog(ed, st0 = null) {
   if (p.error) { msg(p.error, true); blockDialog(ed, st); return; }
   st.name = p.name;
   const fl = redefine && !doc.isPaper ? flagRefs(doc, st.name, p.before?.annotative, p.def.annotative) : { linked: new Map(), blocks: [] }; // açıklayıcı işareti değişti: eklemeler boyutunu korur
-  commitBlocks(doc, t('Blok tanımla: {name}', { name: st.name }), [{ name: st.name, before: p.before, after: p.def }, ...fl.blocks], [...p.changes, ...(fl.linked.get(doc) || [])], { onRestore: onRestore(ed), model: modelOf(ed), linked: fl.linked });
+  erasing(doc, st.ids || [], () => commitBlocks(doc, t('Blok tanımla: {name}', { name: st.name }), [{ name: st.name, before: p.before, after: p.def }, ...fl.blocks], [...p.changes, ...(fl.linked.get(doc) || [])], { onRestore: onRestore(ed), model: modelOf(ed), linked: fl.linked })); // OOPS
   ed.sel.clear(); if (p.insId != null) ed.sel.add(p.insId);
   refresh(ed);
   pushRecent(st.name);
