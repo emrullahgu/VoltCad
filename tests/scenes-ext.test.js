@@ -259,3 +259,27 @@ test('sekme: bayat rozeti, sahne düzeyi kaydırıcısı anında sonuç verir, �
   await sleep(200); // zamanlanmış denetim
   assert.equal(study.stale.stale, false);
 });
+
+test('bayatlama: kapsayıcı blok / dizi içindeki armatür değişince sonuç bayatlar, geri alınca güncel; eski kayıt boşuna bayatlamaz', async () => {
+  const { doc, ed } = setup();
+  const def = (x) => ({ name: 'ODA_TIPI', basePoint: { x: 0, y: 0, z: 0 }, entities: [ins(x, 1000), ins(3000, 1000)] });
+  doc.blocks.set('ODA_TIPI', def(1000));
+  ed.sel = new Set(doc.addEntities('blok', [ins(0, 0, { name: 'ODA_TIPI', xScale: 1, yScale: 1, zScale: 1 }), room()]));
+  ed.run('SAHNE');
+  const study = stateOf(doc).studies.at(-1);
+  assert.ok(study.perGroup, study.issues.join('; '));
+  assert.equal(study.stale.stale, false);
+  // blok düzenleyici gibi: nesne değişikliği yok, blok tanımı işlem kancasıyla değişir
+  const set = (x) => doc.blocks.set('ODA_TIPI', def(x));
+  set(2000); doc.commit('blok düzenle', [], { undo: () => set(1000), redo: () => set(2000) });
+  await sleep(250);
+  assert.equal(study.stale.stale, true); assert.equal(study.stale.counts.changed, 1);
+  doc.undo(); await sleep(250);
+  assert.equal(study.stale.stale, false);
+  doc.redo(); await sleep(250);
+  assert.equal(study.stale.stale, true);
+  recalcStale(doc); assert.equal(study.stale.stale, false);
+  // içerik parmak izi olmayan eski kayıt
+  study.lums = study.lums.map((l) => ({ ...l, fp: l.fp.split('|')[0] }));
+  recheckAll(doc); assert.equal(study.stale.stale, false);
+});

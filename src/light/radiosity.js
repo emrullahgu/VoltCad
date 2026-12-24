@@ -1103,13 +1103,19 @@ export function roomFingerprint(room) {
   }));
 }
 
+/** Tipin içeriği: aynı kodla başka fotometri dosyası ya da ışık yayan alan → başka anahtar */
+const typeKey = (x) => {
+  const T = x.type, ph = x.ph || T?.ph;
+  return [T?.id ?? x.typeId ?? '', T?.hash ?? `${r6(ph?.Imax)}/${r6(ph?.phiLamp)}/${ph?.sym ?? ''}`, r6(x.emitL || 0), r6(x.emitW || 0)].join('/');
+};
+
 /**
  * Odadaki armatürlerin imzası: konum, duruş ve tip anahtarlarının özeti (hash) + sıralı akı çarpanları k. Konum / tip
  * değişirse hash değişir; yalnız k'ler aynı oranda değişirse (ör. MF) sonuç ölçeklenebilir (sceneScale).
  */
 export function sceneSignature(scene, ring = null) {
   const L = (scene || []).filter((x) => !ring || inRoomPlan(ring, x.x, x.y))
-    .map((x) => ({ key: [r6(x.x), r6(x.y), r6(x.z), ...(x.R || []).map(r6), x.s < 0 ? -1 : 1, x.type?.id ?? x.typeId ?? ''].join(','), k: +x.k || 0 }))
+    .map((x) => ({ key: [r6(x.x), r6(x.y), r6(x.z), ...(x.R || []).map(r6), x.s < 0 ? -1 : 1, typeKey(x)].join(','), k: +x.k || 0 }))
     .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   return { hash: hashStr(L.map((x) => x.key).join(';')), k: L.map((x) => x.k), n: L.length };
 }

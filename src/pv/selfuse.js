@@ -4,7 +4,7 @@
 //   Öz tüketim oranı = Σ E_öz / Σ E_üretim ; öz yeterlilik (otarşi) = Σ E_öz / Σ E_tüketim
 //   İhracat sınırı (kW) verilirse sınır üstü ihracat kısılır (curtailment).
 // Batarya, talep yönetimi ve tarifeler bu birimde yoktur. Örnek profiller KURGUSALDIR (gerçek ölçüm değildir).
-import { parseTimeStamp, slashDayFirst } from './weather.js';
+import { parseTimeStamp, parseClock, slashDayFirst } from './weather.js';
 
 import { t, fmtNum } from '../i18n.js';
 const numv = (v) => { if (v === '' || v == null) return null; if (typeof v === 'number') return Number.isFinite(v) ? v : null;
@@ -109,8 +109,11 @@ export function parseLoadCsv(text, opts = {}) {
     if (dF.ambiguous) warnings.push(t('Tarih sırası belirsiz (gün/ay): ay/gün/yıl kabul edildi — GG.AA.YYYY ya da YYYY-AA-GG biçimini kullanın'));
     for (let i = 0; i < rows.length; i++) {
       let s = rows[i][tCol];
-      if (hCol != null) { const hh = numv(String(rows[i][hCol]).split(':')[0]); s = `${s} ${String(Math.floor(hh ?? 0)).padStart(2, '0')}:00`; }
       ts[i] = parseTimeStamp(s, tz, dF.dayFirst);
+      if (hCol != null && !/:/.test(s)) { // ayrı saat sütunu: "7", "07:15", "24:00" (dakika korunur: 15 dk'lık sayaç dökümleri)
+        const c = String(rows[i][hCol] ?? '').split(/\s*[-–]\s*/)[0], hh = c ? parseClock(c) : 0;
+        s = `${s} ${rows[i][hCol] ?? ''}`; ts[i] = Number.isFinite(ts[i]) ? ts[i] + hh * H_MS : NaN;
+      }
       if (!Number.isFinite(ts[i])) throw new Error(t('Zaman okunamadı (satır {v}): {s}', { v: i + 1, s }));
     }
   }

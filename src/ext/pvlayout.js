@@ -506,8 +506,12 @@ export function pvBoq(doc, layouts = getHost()?.project?.()?.ext?.[KEY]?.layouts
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
     if (e?.type !== 'INSERT' || e.name !== MOD_BLOCK) continue;
-    if (e.pvLayout) count.set(e.pvLayout, (count.get(e.pvLayout) || 0) + 1); else free.n++;
+    const k = Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1); // MINSERT
+    if (e.pvLayout) count.set(e.pvLayout, (count.get(e.pvLayout) || 0) + k); else free.n += k;
   }
+  // kaydı silinmiş / başka projeden (ör. DXF) gelen yerleşimin modülleri metrajdan sessizce düşmesin
+  const known = new Set(layouts.filter((L) => L.last?.boq).map((L) => L.id));
+  for (const [id, n] of count) if (!known.has(id)) free.n += n;
   for (const L of layouts) {
     const n = count.get(L.id) || 0;
     if (!n || !L.last?.boq) continue;

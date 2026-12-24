@@ -105,7 +105,9 @@ export function acSide(inv = {}, nInv = 1, ac = ELEC_DEFAULTS.ac, sit = {}) {
   const vd = Iac != null && R != null ? (ph === 1 ? (100 * 2 * Iac * R * cos) / Vac : (100 * Math.sqrt(3) * Iac * R * cos) / Vac) : null; // % evirici AC geriliminde (ör. 800 V)
   const Itot = Iac != null ? Iac * nInv : null;
   const mainIn = numv(ac.mainIn) ?? (Itot != null ? AC_RATINGS.find((x) => x >= Itot - EPS) ?? null : null);
-  const spd = acSpdCheck({ spd: ac.spd, spdInv: ac.spdInv, U0, sys: ac.sys, lps: sit.lps, uwCat: ac.uwCat, L: numv(ac.Lspd) ?? L });
+  // ayardaki U0'dan yüksek gerilimli evirici (ör. 800 V): SPD faz-toprak gerilimi evirici geriliminden (Vac/√3)
+  const U0inv = ph === 3 ? Vac / Math.sqrt(3) : Vac, U0spd = U0inv > 1.1 * U0 ? U0inv : U0;
+  const spd = acSpdCheck({ spd: ac.spd, spdInv: ac.spdInv, U0: U0spd, sys: ac.sys, lps: sit.lps, uwCat: ac.uwCat, L: numv(ac.Lspd) ?? L });
   const loss = Iac != null && R != null ? (ph === 1 ? 2 : 3) * Iac * Iac * R : null;
   const label = S != null ? `${ac.cableType || 'N2XH'} ${ph === 1 ? '3' : '5'}×${f(S)} mm²` : '—';
   return { ph, P, Iac, In, S, auto, iz, L, vd, loss, Itot, mainIn, spd, label, notes, U: ph === 1 ? U : Vac, U0, Pac_W: P * nInv };

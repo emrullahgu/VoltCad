@@ -170,7 +170,8 @@ export function iesTokens(text, skip = () => 0) {
  * Yatay açı aralığından simetri: son=0 dönel; 0…90 çeyrek; 0…180 C0–C180; 90…270 C90–C270; 0…360 simetri yok.
  */
 export function parseIes(text, name = '') {
-  const lines = String(text).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
+  // baştaki boş satırlar atılır: sürüm satırı okunmazsa LM-63-2019 dosya türü kodu balast çarpanı sanılır
+  const lines = String(text).replace(/^[\uFEFF\s]*\n/, '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
   const warnings = [];
   let i = 0, version = 'LM-63-1986';
   const first = (lines[0] || '').trim();

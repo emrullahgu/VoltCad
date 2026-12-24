@@ -22,7 +22,7 @@ const num = (s, what) => {
  * @returns {{head:string[], tilt:string, tok:string[]}}
  */
 function splitIes(text) {
-  const lines = String(text).replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n');
+  const lines = String(text).replace(/^[\uFEFF\s]*\n/, '').replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n');
   const i = lines.findIndex((l) => /^\s*TILT\s*=/i.test(l));
   if (i < 0) throw new Error(t('IES: TILT= satırı bulunamadı (LM-63 dosyası değil)'));
   return { head: lines.slice(0, i), tilt: lines[i].trim().replace(/^TILT\s*=\s*/i, '').trim(), body: lines.slice(i + 1).join(' ') };
