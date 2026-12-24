@@ -214,6 +214,7 @@ export function dispatchValue(ed, tool, input) {
   // UNITS: 1'6", 1/2, 45d30', 0.5r … iç birime çevrilir; nokta ('other') çevrilmez, Editor.parsePoint çevirir
   if ((r.type === 'value' || r.type === 'other' || r.type === 'invalid') && (spec.inputKind === 'distance' || spec.inputKind === 'angle')) {
     const src = NFC(input).trim(), cv = convertInput(src, unitsOf(ed?.doc), { kind: spec.inputKind, angle: spec.angle });
+    if (cv === null && r.type === 'value') r = { type: 'invalid', message: t('Sayı gerekli.') }; // 1'6 (kesirli birimde fit yok): 16 sayılmaz
     if (cv != null && cv !== src && !/[,;<]/.test(cv)) r = readInput({ ...spec, keywords: [] }, cv);
   }
   if (r.type === 'enter') return dispatchEnter(ed, tool);

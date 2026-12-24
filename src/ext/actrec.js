@@ -107,7 +107,7 @@ const selCrit = (ed, name) => (name === 'stretch' ? stretchCrit(ed) : critFor(ed
  * Dönüş: çözülen nokta ya da null (sayı değil / taban yok / parsePoint yok).
  */
 function directDistance(ed, s) {
-  if (!/^[\d.]+$/.test(s) || typeof ed.parsePoint !== 'function') return null;
+  if (!/^[\d.]+$/.test(ed.unitPoint?.(s) ?? s) || typeof ed.parsePoint !== 'function') return null;
   try { if (!ed.tool?.base?.()) return null; const p = ed.parsePoint(s); return Array.isArray(p) ? p : null; } catch { return null; }
 }
 const samePt = (a, b) => Array.isArray(a) && Array.isArray(b) && [0, 1, 2].every((i) => Math.abs((a[i] || 0) - (b[i] || 0)) <= 1e-9 * Math.max(1, Math.abs(b[i] || 0)));

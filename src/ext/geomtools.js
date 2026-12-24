@@ -4,7 +4,7 @@
 //   WIPEOUT  noktalar (Enter: oluştur) | P = kapalı polyline'dan | Ç = çerçeveler AÇIK/KAPALI (çizimdeki tüm maskeler)
 //   MEA  M = mesafe (Ç: çoklu nokta) | Y = yarıçap | A = açı (yay, daire, iki çizgi veya Enter: köşe) | L = alan (N nesne, E ekle, Ç çıkar)
 //   MA   kaynak nesne (önceden tek nesne seçiliyse o) → hedefler (tıklama veya boş alanda pencere); Ayarlar = temel + özel özellikler
-import { uL, uA, uD, uLU, unDeg } from '../units.js';
+import { uL, uA, uD, uLU, unDeg, unitsOf, isFeet, areaText as unitArea } from '../units.js';
 import { registerCommand, registerTool, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, getHost, getSysvar } from '../ext-api.js';
 import { linePath, previewEntity, drawLabel, newId } from '../editor.js';
 import { bulgePts } from '../geometry.js';
@@ -60,6 +60,7 @@ const centroid = (pts) => [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.r
 
 /** Alan metni: "12,5 mm² = 0,0000125 m²" (birim biliniyorsa m² karşılığı) */
 export function areaText(ed, A) {
+  if (isFeet(unitsOf(ed.doc))) return unitArea(ed.doc, A);
   const u = ed.unitName?.() || '';
   const m2 = toSquareMeters(A, ed.doc.units);
   return `${fmt(A)}${u ? ' ' + u + '²' : ''}${m2 != null && ed.doc.units !== 6 ? ` = ${fmt(m2, Math.abs(m2) < 1 ? 6 : 3)} m²` : ''}`;

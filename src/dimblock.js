@@ -57,7 +57,7 @@ export function retextDim(ents, from, to, dd = null) {
     let old = t0, val = null;
     if (t0.includes('<>')) { val = dimIsUnit(dd?.lunit) ? findUnitValue(e.text, from.m, dd) : findValue(e.text, from.m, dd); if (!val) continue; old = t0.replace('<>', () => val.s); }
     const f = val || { dec: Number.isInteger(dd?.dec) && dd.dec >= 0 ? dd.dec : 2, sep: dd?.sep === '.' ? '.' : ',', trim: true };
-    const num = dimIsUnit(dd?.lunit) ? dimLengthText(Math.abs(to.m), dd.lunit, f.dec, f.sep) : formatDim(Math.abs(to.m), f.dec, f.sep, f.trim);
+    const num = dimIsUnit(dd?.lunit) ? dimLengthText(Math.abs(to.m), dd.lunit, f.dec, f.sep, dd.zin) : formatDim(Math.abs(to.m), f.dec, f.sep, f.trim);
     const now = t1.replace('<>', () => num);
     const at = e.text.indexOf(old);
     if (at >= 0) { e.text = e.text.slice(0, at) + now + e.text.slice(at + old.length); return true; }

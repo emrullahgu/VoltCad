@@ -7,7 +7,7 @@
 //   toggleHot(ed, g)                 Shift+tık: birden çok sıcak tutamaç (ed.hotGrips: 'kimlik:anahtar')
 //   escape(ed)                       Esc: önce tutamaç kipini, sonra sıcak tutamaçları bırakır; seçim kalır
 //   drawGrips(ctx, r, ed)            tutamaçları çizer (GRIPCOLOR / GRIPHOT / GRIPHOVER / GRIPCONTOUR)
-import { uA, uLU, unDeg } from './units.js';
+import { uR, uLU, unDeg } from './units.js';
 import { t, tn } from './i18n.js';
 import { SYSVARS } from './sysvars.js';
 import { ACI } from './colors.js';
@@ -355,7 +355,7 @@ export function startGrip(ed, g, { opt = 'stretch' } = {}) {
       const M = matrix(c);
       if (!M) return;
       previewPrims(ctx, r, ed, ids, M);
-      if (gs.mode === 'rotate') drawLabel(ctx, r, c, unDeg(`${uA(ed, (((angleTo(c) - (gs.ref ?? 0)) / D2R) % 360 + 360) % 360)}°`));
+      if (gs.mode === 'rotate') drawLabel(ctx, r, c, unDeg(`${uR(ed, (((angleTo(c) - (gs.ref ?? 0)) / D2R) % 360 + 360) % 360)}°`));
       else if (gs.mode === 'scale') drawLabel(ctx, r, c, `×${fmt(M[0], 4)}`);
       else if (gs.mode === 'move') drawLabel(ctx, r, c, uLU(ed, Math.hypot(...delta(c))));
     },

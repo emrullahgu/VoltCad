@@ -3,7 +3,7 @@
 //
 // İç hesap her zaman çizim birimi ve derece/radyandır (0° = +X, saat yönünün tersi). Bu dosya yalnız gösterimi ve
 // yazılan girdiyi çevirir. Ondalık birim + ondalık derece + standart yön (varsayılan) için girdi hiç değiştirilmez.
-import { parseNum } from './i18n.js';
+import { parseNum, numLocale } from './i18n.js';
 
 const D2R = Math.PI / 180;
 export const LUNITS = Object.freeze({ SCI: 1, DEC: 2, ENG: 3, ARCH: 4, FRAC: 5 });
@@ -27,7 +27,7 @@ export const isPlainAngle = (u) => u.aunits === 0 && !u.angbase && !u.angdir;
 export const isFeet = (u) => u.lunits === 3 || u.lunits === 4;
 
 // ------------------------------------------------------------------ uzunluk
-const decimalText = (v, d) => (Math.abs(v) >= 1e15 ? v.toExponential(4) : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const decimalText = (v, d) => (Math.abs(v) >= 1e15 ? v.toExponential(4) : (+(+v).toFixed(d) || 0).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const gcd = (a, b) => { while (b) [a, b] = [b, a % b]; return a; };
 
 /** Pozitif değer → {n: tam, a, b} (en küçük payda 2^prec) */
@@ -70,13 +70,13 @@ export function formatLength(v, u, o = {}) {
 }
 
 const UNUM = String.raw`(?:\d+\.?\d*|\.\d+)`;
-const FT_IN = new RegExp(String.raw`^([+-])?(?:(${UNUM})')?-?(?:(?:(\d+)(?:-|\s+))?(\d+)\/(\d+)|(${UNUM}))?("|'')?$`);
+const FT_IN = new RegExp(String.raw`^([+-])?(?:(${UNUM})'-?)?(?:(?:(\d+)(?:-|\s+))?(\d+)\/(\d+)|(${UNUM}))?("|'')?$`);
 /**
  * Uzunluk girdisi: 1'6", 1'-6 1/2", 1'6-1/2", 6-1/2, 1/2, 1.5E+01. Geçersizse NaN.
  * Fit/inç işareti yalnız LUNITS 3 ve 4'te; kesir ondalık dışındaki birimlerde. İşaretsiz sayı çizim birimidir (inç).
  */
 export function parseLength(str, u) {
-  const s = String(str ?? '').trim().replace(/[′’]/g, "'").replace(/[″”]/g, '"').replace(/\s*(['"-])\s*/g, '$1');
+  const s = String(str ?? '').trim().replace(/[′’]/g, "'").replace(/[″”]|''/g, '"').replace(/\s*(['"-])\s*/g, '$1');
   if (!s) return NaN;
   if (u.lunits === LUNITS.DEC) return parseNum(s);
   const m = FT_IN.exec(s);
@@ -89,7 +89,7 @@ export function parseLength(str, u) {
     if (b != null && !+b) return NaN;
     if (marks || a != null) return (sg === '-' ? -1 : 1) * ((+ft || 0) * 12 + (a != null ? (+n || 0) + +a / +b : +dec || 0));
   }
-  return parseNum(s);
+  return /['"/]/.test(s) ? NaN : parseNum(s); // parseNum ' işaretini binlik sayıp atar: 1'1' → 11 olmasın
 }
 
 // ------------------------------------------------------------------ açı
@@ -111,7 +111,7 @@ function angleUnitText(d, u, o = {}) {
     case AUNITS.DMS: return dms(d, p, o.sym);
     case AUNITS.GRAD: return `${num(d / 0.9)}g`;
     case AUNITS.RAD: return `${num(d * D2R)}r`;
-    default: return (o.fixed ? num(d) : (+d.toFixed(p) || 0).toLocaleString('tr-TR', { maximumFractionDigits: p, useGrouping: false })) + (o.bare ? '' : '°');
+    default: return (o.fixed ? num(d) : (+d.toFixed(p) || 0).toLocaleString(numLocale(), { maximumFractionDigits: p, useGrouping: false })) + (o.bare ? '' : '°');
   }
 }
 /** Yön (kerteriz): dünya/UCS açısı (derece) → N 45d0'0" E; tam yönlerde N/S/E/W */
@@ -127,7 +127,7 @@ function surveyor(a, p, sym) {
 /** İç açı (derece, CCW, 0 = doğu) → kullanıcının ölçtüğü derece (ANGBASE, ANGDIR), 0–360 */
 export const toUserAngle = (d, u) => norm360((u.angdir ? -1 : 1) * (d - u.angbase / D2R));
 /** Kullanıcının ölçtüğü derece → iç derece */
-export const fromUserAngle = (d, u) => (u.angdir ? -d : d) + u.angbase / D2R;
+export const fromUserAngle = (d, u) => (u.angdir || u.angbase ? norm360((u.angdir ? -d : d) + u.angbase / D2R) : d);
 
 /** Yön açısı metni (derece girer). ANGBASE/ANGDIR uygulanır; 360'a yuvarlanan 0 yazılır. */
 export function formatDirection(d, u, o = {}) {
@@ -265,6 +265,8 @@ export const pointText = (doc, p, sep = ', ') => { const u = unitsOf(doc); retur
 const NODEG = '\u2060';
 const bareDeg = (u, s) => (u.aunits === 0 ? s : s + NODEG);
 export const unDeg = (s) => String(s).replace(/\u2060°?/g, '');
+/** Araçların kendi çözdüğü açı metni (Z45d30', A=50g) → derece; mode: parseAngle kipi. Varsayılan ayarda düz sayı olduğu gibi okunur */
+export const uAngleIn = (ed, s, mode = 'dir') => { const x = convertInput(String(s).trim(), unitsOf(ed?.doc), { kind: 'angle', angle: mode }); return /[.,;][^]*[.,;]|\s/.test(x) ? NaN : parseNum(x); };
 /** Uzunluk */
 export const uL = (ed, v) => lenText(ed?.doc, v);
 /** Uzunluğun yanına yazılacak birim adı (fit-inç yazımında boş) */
@@ -276,10 +278,13 @@ export const uD = (ed, d) => { const u = unitsOf(ed?.doc); return bareDeg(u, for
 /** Açı büyüklüğü (derece girer) — şablonda "°" izler; sonuç unDeg() ile yazılır */
 export const uA = (ed, d) => { const u = unitsOf(ed?.doc); return bareDeg(u, formatAngle(d, u, { bare: true })); };
 
+/** Dönüş miktarı (derece girer): ANGDIR 1 ise saat yönünde ölçülür (0–360) — şablonda "°" izler */
+export const uR = (ed, d) => uA(ed, unitsOf(ed?.doc).angdir ? norm360(-d) : d);
+
 // ------------------------------------------------------------------ ölçü yazısı (DIMLUNIT / DIMAUNIT)
 /** Ölçü değeri ondalık dışında mı yazılır (6: Windows masaüstü → ondalık) */
 export const dimIsUnit = (lunit) => lunit === 1 || lunit === 3 || lunit === 4 || lunit === 5;
-/** Doğrusal ölçü değeri: hane DIMDEC (mimari ve kesirlide payda 2 üzeri hane), DIMZIN 0 (0 fit ve 0 inç yazılmaz) */
-export const dimLengthText = (v, lunit, dec, dsep = '.') => formatLength(v, { lunits: lunit, luprec: dec }, { dsep, zin: 0 });
+/** Doğrusal ölçü değeri: hane DIMDEC (mimari ve kesirlide payda 2 üzeri hane), zin: DIMZIN (0: 0 fit ve 0 inç yazılmaz) */
+export const dimLengthText = (v, lunit, dec, dsep = '.', zin = 0) => formatLength(v, { lunits: lunit, luprec: dec }, { dsep, zin });
 /** Açısal ölçü değeri (derece girer): DIMAUNIT 1 derece/dakika/saniye, 2 grad, 3 radyan */
 export const dimAngleText = (d, aunit, dec, dsep = '.') => formatAngle(d, { aunits: aunit, auprec: dec }, { dsep, sym: '°' });

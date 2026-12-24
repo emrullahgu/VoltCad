@@ -391,8 +391,17 @@ export class Lisp {
     };
     d('GETREAL', getNum(false)); d('GETINT', getNum(true));
     d('GETDIST', async (a) => { const [p, msg] = typeof a[0] === 'string' ? [null, a[0]] : [a[0], a[1]]; const r = await this.host.getPoint(msg ?? t('Mesafe: '), p ? pt(p) : null, ig(), true); if (r == null) return null; if (typeof r === 'string') { const v = Number(convertInput(r, uo(true), { kind: 'distance' }).replace(',', '.')); return isNaN(v) ? null : v; } if (!p) { const q = await this.host.getPoint(t('İkinci nokta: '), r); return q ? Math.hypot(q[0] - r[0], q[1] - r[1]) : null; } const b = pt(p); return Math.hypot(r[0] - b[0], r[1] - b[1]); });
-    d('GETANGLE', async (a) => { const [p, msg] = typeof a[0] === 'string' ? [null, a[0]] : [a[0], a[1]]; const r = await this.host.getPoint(msg ?? t('Açı: '), p ? pt(p) : null, ig(), true); if (r == null) return null; if (typeof r === 'string') { const v = Number(convertInput(r, uo(false), { kind: 'angle', angle: 'dir' }).replace(',', '.')); return isNaN(v) ? null : v * D2R; } const b = p ? pt(p) : r; const q = p ? r : await this.host.getPoint(t('İkinci nokta: '), r); let ang = Math.atan2(q[1] - b[1], q[0] - b[0]); if (ang < 0) ang += 2 * Math.PI; return ang; });
-    d('GETORIENT', (a) => this.globals.get(sym('GETANGLE'))(a));
+    // GETANGLE: 0 yönü ANGBASE'tir; GETORIENT: 0 hep doğudur. İkisinde de yazılan değer ANGBASE / ANGDIR'e göre okunur, sonuç saat yönünün tersinedir (AutoCAD)
+    const getAng = async (a, orient) => {
+      const [p, msg] = typeof a[0] === 'string' ? [null, a[0]] : [a[0], a[1]], T = 2 * Math.PI, wrap = (x) => ((x % T) + T) % T;
+      const r = await this.host.getPoint(msg ?? t('Açı: '), p ? pt(p) : null, ig(), true), u = uo(false);
+      if (r == null) return null;
+      if (typeof r === 'string') { const v = Number(convertInput(r, u, { kind: 'angle', angle: 'dir' }).replace(',', '.')) * D2R; return isNaN(v) ? null : u.angdir || u.angbase || u.aunits === 4 ? wrap(orient ? v : v - u.angbase) : v; }
+      const b = p ? pt(p) : r, q = p ? r : await this.host.getPoint(t('İkinci nokta: '), r);
+      return q ? wrap(Math.atan2(q[1] - b[1], q[0] - b[0]) - (orient ? 0 : u.angbase)) : null;
+    };
+    d('GETANGLE', (a) => getAng(a, false));
+    d('GETORIENT', (a) => getAng(a, true));
     d('GETSTRING', async (a) => { const [sp, msg] = typeof a[0] === 'string' ? [false, a[0]] : [truthy(a[0]), a[1]]; const r = await this.host.getString(msg ?? t('Metin: '), sp); return r ?? ''; });
     d('GETKWORD', async ([msg]) => { const g = ig(); for (;;) { const r = await this.host.getString(msg ?? t('Seçenek: ')); if (r == null || r === '') { if (g && g.bits & 1n) continue; return null; } const k = kwMatch(g, r); if (k) return k; this.out('\n' + t('Geçersiz seçenek.')); } });
     // çizim ve nesne erişimi

@@ -108,7 +108,7 @@ function onCmdKey(e, ed, input) {
   const submit = e.key === 'Enter' || (e.key === ' ' && spaceSubmits(input.value, ed.tool));
   if (submit && F) {
     const r = F.compose(input.value, ctxOf(ed));
-    if (r.text != null) { input.value = r.text; if (r.raw) ed.rawInput = r.text; }
+    if (r.text != null) input.value = r.text;
   }
 }
 

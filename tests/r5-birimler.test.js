@@ -12,7 +12,7 @@ import { setHost, getHost } from '../src/ext-api.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { writeDwgFromDxf, DWG_DXF_OPTS } from '../src/dwg/pipeline.js';
 import * as PW from '../src/dxf/patchwriter.js';
-import { formatLength, parseLength, formatDirection, formatAngle, parseAngle, convertInput, UNIT_METERS } from '../src/units.js';
+import { formatLength, parseLength, formatDirection, formatAngle, parseAngle, convertInput, unitsOf, UNIT_METERS } from '../src/units.js';
 import { dimText } from '../src/geometry.js';
 import { retextDim } from '../src/dimblock.js';
 import { dsState, createStyle, propsFromStyle } from '../src/dimstyle.js';
@@ -21,6 +21,7 @@ import { unitFactor } from '../src/xref.js';
 import { parseNumberFormat, formatNumber } from '../src/fields.js';
 import { keywordConflicts } from '../src/prompt.js';
 import { Lisp, show } from '../src/lisp.js';
+import { DynFields, pointInputText } from '../src/cmdline/dyn.js';
 
 const EXT = new URL('../src/ext/', import.meta.url);
 for (const f of fs.readdirSync(EXT).filter((x) => x.endsWith('.js')).sort()) await import(new URL(f, EXT));
@@ -234,4 +235,54 @@ test('katman açıklaması DXF turunda ve kaynak yamasında korunur', () => {
   d2.layers.get('PANO').desc = 'Yeni'; d2.layers.get('0').desc = 'Sıfır'; d2.dirty = true;
   const t = writeDxf2004(d2); assert.equal(PW.lastPatchReport.mode, 'patch');
   const d3 = open(t); assert.equal(d3.layers.get('PANO').desc, 'Yeni'); assert.equal(d3.layers.get('0').desc, 'Sıfır'); assert.equal(d3.layers.get('PANO').transparency, 30);
+});
+
+// ---------------------------------------------------------------- inceleme düzeltmeleri
+test('uzunluk girdisi: bozuk fit-inç yazımı sessizce başka sayı olmaz', () => {
+  const a = U({ lunits: 4 });
+  for (const s of ["1'1'", '--6"', '+-6"', '1,234"', '6"-1/2']) assert.ok(Number.isNaN(parseLength(s, a)), s);
+  assert.equal(formatLength(-0.00001, U()), '0');
+  const r = rig({ LUNITS: 5 }); r.ed.run('CIRCLE'); r.go('0,0', "1'6"); assert.equal(r.last(), undefined, "kesirlide 1'6 → 16 değil");
+});
+test('LIST: ölçek katsayısı ve alan fit-inç uzunluğu gibi yazılmaz', () => {
+  const r = rig(ARCH, [{ type: 'CIRCLE', layer: '0', center: { x: 0, y: 0, z: 0 }, radius: 10 }, { type: 'INSERT', layer: '0', name: 'B', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 2, yScale: 1, rotation: 0 },
+    { type: 'LWPOLYLINE', layer: '0', flag: 1, vertices: [{ x: 0, y: 0 }, { x: 24, y: 0 }, { x: 24, y: 12 }, { x: 0, y: 12 }] }]);
+  for (const i of r.ids) r.ed.sel.add(i);
+  r.ed.run('LIST'); const s = r.texts.join('\n');
+  assert.match(s, /alan 314,1593 in² \(2,1817 ft²\)/); assert.match(s, /ölçek 2 × 1 /); assert.match(s, /çevre 6'-0"/); assert.match(s, /alan 288 in² \(2 ft²\)/);
+});
+test('ÖTELE ve DTEXT fit-inç mesafe / yükseklik okur; DTEXT açısı çizimin açı birimindedir', () => {
+  const r = rig(ARCH, [line()]); r.ed.run('OFFSET'); r.go("1'6"); assert.match(r.ed.tool.prompt, /18/);
+  const q = rig({ ...ARCH, AUNITS: 1, ANGBASE: Math.PI / 2 }); q.ed.run('TEXT'); q.go('0,0', "1'6"); assert.match(q.ed.tool.prompt, /270d0'/);
+});
+test('dinamik giriş: yön metni yeniden yazılınca aynı noktayı verir; boşluklu kesir bozulmaz', () => {
+  for (const [v, typed] of [[{ ANGBASE: Math.PI / 2 }, '30'], [{ ANGDIR: 1 }, '30'], [{ AUNITS: 2 }, '50'], [{ AUNITS: 4 }, 'N45E']]) {
+    const r = rig(v), F = new DynFields('polar', unitsOf(r.doc)), c = { base: [0, 0], cursor: [5, 5], hasBase: true, relative: true };
+    F.tab('10', c); const { text } = F.compose(typed, c), p = r.ed.parsePoint(text), a = parseAngle(typed, unitsOf(r.doc)) * Math.PI / 180;
+    near(p[0], 10 * Math.cos(a), 1e-6); near(p[1], 10 * Math.sin(a), 1e-6);
+  }
+  assert.equal(pointInputText('1\'-6 1/2",2\'', { hasBase: true, relative: true, units: U({ lunits: 4 }) }), '@1\'-6-1/2",2\'');
+});
+test('getangle ANGBASE yönünden, getorient doğudan ölçer', async () => {
+  const run = async (vars, answer, f) => { const { doc } = rig(vars); return Number(show(await new Lisp({ doc, print() {}, getPoint: async () => answer }).evalString(`(${f} "x")`))); };
+  const B = { ANGBASE: Math.PI / 2 };
+  near(await run(B, '30', 'getangle'), Math.PI / 6, 1e-4); near(await run(B, '30', 'getorient'), (2 * Math.PI) / 3, 1e-4);
+  near(await run({ ANGDIR: 1 }, '90', 'getangle'), 1.5 * Math.PI, 1e-3); near(await run({}, '-30', 'getangle'), -Math.PI / 6, 1e-4);
+});
+test('UCS Z dönüşü açı birimini ve yönünü okur', () => {
+  const r = rig({ ANGDIR: 1 }); r.ed.run('UCS'); r.go("Z45d30'"); near(r.ed.ucs.a, (-45.5 * Math.PI) / 180, 1e-12);
+  const q = rig(); q.ed.run('UCS'); q.go('Z30'); near(q.ed.ucs.a, Math.PI / 6, 1e-12); assert.match(q.msgs.at(-1), /Z 30°/);
+});
+test('katman açıklaması: tek XDATA grubu, DWG turu, silme, 255 bayt sınırı', () => {
+  const { doc } = rig({}, [line()]); doc.addLayer('P', '#ff0000', { desc: 'Şalt ğ' }); doc.addLayer('Q', '#ff0000', { desc: 'ş'.repeat(200) });
+  const n = (s) => s.split(/\r?\n/).filter((x, i, a) => x === 'AcAecLayerStandard' && a[i - 1].trim() === '1001').length;
+  const d = open(writeDxf2004(doc)); d.layers.get('P').desc = 'Yeni ı';
+  const s = writeDxf2004(d, DWG_DXF_OPTS); assert.equal(n(s), 2, 'uygulama grubu yinelenmez');
+  assert.ok(s.split(/\r?\n/).every((x) => x.length <= 255)); assert.equal(d.layers.get('Q').desc, 'ş'.repeat(36));
+  const w = writeDwgFromDxf(s, { lib: env.lib, backend: 'js', dwgType: 0 }), g = open(w.data ?? w.bytes ?? w, 'a.dwg');
+  assert.equal(g.layers.get('P').desc, 'Yeni ı'); delete g.layers.get('P').desc;
+  const e = open(writeDxf2004(g)); assert.equal(e.layers.get('P').desc, undefined, 'silinen açıklama geri gelmez'); assert.equal(n(writeDxf2004(g)), 1);
+});
+test('dosyadan gelen mimari ölçüde DIMZIN uygulanır', () => {
+  for (const [zin, want] of [[0, "3'"], [1, '3\'-0"'], [2, "3'"], [3, '3\'-0"']]) { const e = [{ type: 'MTEXT', text: '1\'-6"' }]; assert.ok(retextDim(e, { text: '', m: 18 }, { text: '', m: 36 }, { lunit: 4, dec: 4, lfac: 1, zin })); assert.equal(e[0].text, want); }
 });

@@ -46,13 +46,13 @@ INSUNITS blok ve dış referans eklemede ölçek çarpanını verir. Bilinen bü
 
 ## LISP ve alanlar
 
-`rtos`, `angtos`, `distof`, `angtof` kip bağımsız değişkenini destekler; verilmezse çizimin birim ayarı kullanılır. `getdist` ve `getangle` yazılan birimli değeri okur. Alan biçimlerinde `%lu1`–`%lu6` ve `%au0`–`%au5` geçerlidir ([fields.md](fields.md)).
+`rtos`, `angtos`, `distof`, `angtof` kip bağımsız değişkenini destekler; verilmezse çizimin birim ayarı kullanılır. `getdist`, `getangle` ve `getorient` yazılan birimli değeri okur; `getangle` sonucu ANGBASE yönünden, `getorient` sonucu doğudan ölçer, ikisi de saat yönünün tersinedir. Alan biçimlerinde `%lu1`–`%lu6` ve `%au0`–`%au5` geçerlidir ([fields.md](fields.md)).
 
 ## Sınırlar
 
-- Ölçü yazısında kesir düz yazılır (`1/2`); yığılmış kesir (DIMFRAC) ve DIMZIN seçenekleri uygulanmaz: 0 fit ve 0 inç hep atlanır. Kaynak dosyadaki değerler korunur. Yığılmış kesirli eski ölçü ölçeklenince kesri düz yazıya döner.
+- Ölçü yazısında kesir düz yazılır (`1/2`); yığılmış kesir (DIMFRAC) yazılmaz. DIMZIN yalnız dosyadan gelen ölçünün yazısı yenilenirken uygulanır; yeni ölçüde 0 fit ve 0 inç atlanır. Kaynak dosyadaki değerler korunur. Yığılmış kesirli eski ölçü ölçeklenince kesri düz yazıya döner.
 - İkincil birim (DIMALT) yazılmaz.
-- UCS Z dönüşü ve INSERT satırındaki `A=` açısı ondalık derece ister.
+- Katman açıklaması DXF ve DWG'de 255 baytla sınırlıdır (ş, ğ gibi karakterler 7 bayt sayılır); uzun metnin sonu kesilir. .vcad'de 255 karakter tam saklanır. R2007 ve sonrası DWG'de okunamayan açıklama kayıp raporunda sayılır.
 - Silindirik ve küresel koordinat (`@10<45<30`) desteklenmez.
 - Ölçek isteminde yalnız düz sayı geçer.
 - Mühendislik hesabı kutuları (gerilim düşümü, aydınlatma vb.) kendi birimlerini kullanır; bu ayarlardan etkilenmez.

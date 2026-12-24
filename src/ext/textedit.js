@@ -6,6 +6,7 @@
 // Çift tık: editor.js onDblClick → app.editEntity(id); bu modül app.editEntity'yi sarar (önceki işleyici zinciri korunur).
 import { registerCommand, registerTool, registerAction, registerInit, registerMenuItem, getHost } from '../ext-api.js';
 import { t } from '../i18n.js';
+import { uL, uD, unDeg, uAngleIn, unitsOf, isDecimal, isPlainAngle } from '../units.js';
 import { isMod } from '../platform.js';
 import { isReviewActive } from './review.js';
 import { CAP, textWidth, cleanText } from '../geometry.js';
@@ -183,8 +184,8 @@ registerTool('dtext', (ed) => {
     if (st.just !== 'A' && !st.fixed) { promptHeight(); return; }
     if (st.p2) startLines(); else promptRot();
   };
-  const promptHeight = () => { st.phase = 'height'; setPrompt(t('Yükseklik <{h}>:', { h: +st.height.toPrecision(6) })); };
-  const promptRot = () => { st.phase = 'rot'; setPrompt(t('Yazı açısı <{a}>:', { a: +st.deg.toFixed(4) })); };
+  const promptHeight = () => { st.phase = 'height'; setPrompt(t('Yükseklik <{h}>:', { h: isDecimal(unitsOf(ed.doc)) ? +st.height.toPrecision(6) : uL(ed, st.height) })); };
+  const promptRot = () => { st.phase = 'rot'; setPrompt(t('Yazı açısı <{a}>:', { a: isPlainAngle(unitsOf(ed.doc)) ? +st.deg.toFixed(4) : unDeg(uD(ed, st.deg)) })); };
   const place = () => {
     if (!st.box || !st.session) return;
     const p = st.session.point;
@@ -245,7 +246,7 @@ registerTool('dtext', (ed) => {
         st.height = n; if (st.p2) startLines(); else promptRot(); return true;
       }
       if (st.phase === 'rot') {
-        const n = Number(v.replace(',', '.'));
+        const p = Number(v.replace(',', '.')), n = isPlainAngle(unitsOf(ed.doc)) && Number.isFinite(p) ? p : uAngleIn(ed, v);
         if (!Number.isFinite(n)) { ed.app.message(t('Açı bir sayı olmalı'), true); return true; }
         st.deg = n; startLines(); return true;
       }

@@ -15,6 +15,7 @@ import { userPatterns, lookup as patternOf } from './hatch2.js';
 import { showMenu } from './ctxmenu.js';
 import { isReviewActive } from './review.js';
 import { t, tn, N_ } from '../i18n.js';
+import { uAngleIn } from '../units.js';
 
 const DND_TYPE = 'application/x-voltcad-palette';
 const CAT_NAMES = { priz: t('Prizler'), anahtar: t('Anahtarlar'), aydinlatma: t('Aydınlatma'), pano: t('Pano / dağıtım'), zayif: t('Zayıf akım'), topraklama: t('Topraklama'), tek_hat: t('Tek hat') };
@@ -253,7 +254,7 @@ registerTool('palblock', (ed) => {
     },
     onValue(s) {
       let m;
-      if ((m = s.match(/^[Aa]\s*(-?\d+(?:[.,]\d+)?)$/))) { rot = (+m[1].replace(',', '.') * Math.PI) / 180; ed.setPrompt(prompt()); return true; }
+      if ((m = s.match(/^[Aa]\s*(.*\d.*)$/)) && Number.isFinite(m.deg = uAngleIn(ed, m[1]))) { rot = (m.deg * Math.PI) / 180; ed.setPrompt(prompt()); return true; }
       if ((m = s.match(/^[ÖöSs]\s*(\d*[.,]?\d+)$/)) && +m[1].replace(',', '.') > 0) { sc = +m[1].replace(',', '.'); ed.setPrompt(prompt()); return true; }
       return false;
     },

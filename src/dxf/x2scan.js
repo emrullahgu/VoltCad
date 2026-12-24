@@ -24,7 +24,7 @@ export const OVR = {
 const OVR_KIND = new Map(Object.entries(OVR).map(([k, o]) => [o.key, k]));
 export const SORT_KEY = 'ACAD_SORTENTS';
 /** VoltCAD'in kendi yazdığı XDATA uygulamaları: kaynaktan taşınmaz (güncel değerle yeniden üretilir) */
-const OWN_APPS = { layer: new Set(['VOLTCAD', 'ACCMTRANSPARENCY']), br: new Set(['VOLTCAD']), lay: new Set(['VOLTCAD']), vp: new Set(['VOLTCAD']) };
+const OWN_APPS = { layer: new Set(['VOLTCAD', 'ACCMTRANSPARENCY', 'ACAECLAYERSTANDARD']), br: new Set(['VOLTCAD']), lay: new Set(['VOLTCAD']), vp: new Set(['VOLTCAD']) };
 
 /** Geçersiz kılma XRECORD'unun grupları → [{vp, value}] (335 pencere tutamacı, ardından değer; tutamaç değer: 343) */
 export function ovrGroups(kind, pairs) {
@@ -291,6 +291,8 @@ export function x2FromLibredwg(lib, ptr, db, T, version = '', xd = null) {
     if (!h) return;
     const nm = kind === 'layer' ? o.lh[h] : kind === 'br' ? o.bh[h] : (db?.objects?.LAYOUT || []).find((l) => normH(l.handle) === h)?.layoutName;
     let f = X.foreign(tags, kind);
+    const ds = kind === 'layer' && xd.groups(tags).find((g) => up(g[0][1]) === 'ACAECLAYERSTANDARD')?.filter((p) => p[0] === 1000); // katman açıklaması: ikinci dizgi
+    if (ds?.length > 1) { const L = (db?.tables?.LAYER?.entries || []).find((l) => normH(l.handle) === h), d = decU(ds.at(-1)[1]).trim(); if (d && L) L.layerDescription = d; else if (wide) o.dwgLost++; }
     if (wide) f = xd.groups(f).filter((g) => { const bad = g.some((p) => p[0] === 1000 && p[1] === ''); if (bad) o.dwgLost++; return !bad; }).flat(); // R2007+: libredwg metni boş döndürebiliyor; bozuk veri yazılmaz
     if (nm == null || !f.length) return;
     const m = kind === 'layer' ? o.layers : kind === 'br' ? o.brs : o.lays;

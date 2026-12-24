@@ -32,8 +32,10 @@ export function layerTrPairs(L) { const c = trToCode(L?.transparency); return c 
 
 export const DESC_APP = 'AcAecLayerStandard';
 export const layerDesc = (L) => String(L?.desc ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 255);
+/** XDATA dizgisi en çok 255 bayttır; ASCII dışı karakter \U+XXXX (7 bayt) sayılır. Uzun açıklamanın sonu kesilir (.vcad'de tamdır) */
+const fitXstr = (s) => { let n = 0, o = ''; for (const c of s) { for (let i = 0; i < c.length; i++) n += c.charCodeAt(i) > 126 ? 7 : 1; if (n > 255) break; o += c; } return o; };
 /** Katman açıklaması XDATA'sı (AutoCAD: 1001 AcAecLayerStandard / 1000 '' / 1000 açıklama); yoksa [] */
-export function layerDescPairs(L, enc = (s) => s) { const d = layerDesc(L); return d ? [[1001, DESC_APP], [1000, ''], [1000, enc(d)]] : []; }
+export function layerDescPairs(L, enc = (s) => s) { const d = fitXstr(layerDesc(L)); return d ? [[1001, DESC_APP], [1000, ''], [1000, enc(d)]] : []; }
 
 /**
  * Nesne saydamlığının DXF 440 değeri ya da null (katmandan). Açık alfa paketli (0x02000000 | alfa) ya da libredwg'nin DWG

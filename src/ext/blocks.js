@@ -34,6 +34,7 @@ import { rebuildBlockRefs } from '../arrays.js';
 import { tess, newTessPass, I, translate, apply } from '../geometry.js';
 import { encodeVcad } from '../vcadfile.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
+import { uAngleIn } from '../units.js';
 import { setPlacer, pushRecentBlock } from './contentsrc.js';
 import { renderBlocksPalette } from './blockspalette.js';
 
@@ -362,9 +363,9 @@ function placeTool(ed, st0, stage = null) {
       next();
     },
     onValue(s) {
-      const m = /^([AaÖöSs])?\s*(-?\d*[.,]?\d+)$/.exec(String(s).trim());
+      const m = /^([AaÖöSs])?\s*(-?\d*[.,]?\d+)$/.exec(String(s).trim()) || (phase === 'rot' ? /^([Aa])?\s*(.*\d.*)$/ : /^([Aa])\s*(.*\d.*)$/).exec(String(s).trim());
       if (!m || (!m[1] && phase === 'point')) return false;
-      const v = parseNum(m[2]), rot = m[1] ? /a/i.test(m[1]) : phase === 'rot';
+      const rot = m[1] ? /a/i.test(m[1]) : phase === 'rot', v = rot ? uAngleIn(ed, m[2]) : parseNum(m[2]);
       if (!Number.isFinite(v) || (!rot && !v)) return false;
       if (rot) setRot(v); else setScale(v);
       if (m[1]) ed.setPrompt(prompt()); else next();

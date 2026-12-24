@@ -10,7 +10,7 @@
 //   - Açı alanı 0–180° gösterilir ve imlecin bulunduğu yarıda ölçülür: imleç tabanın altındayken 30 yazmak 330° verir.
 //   - Yalnız uzunluk yazıp Enter: imleç yönünde doğrudan mesafe (izleme/polar yolu varsa yol boyunca).
 //   - "<45" açı geçersiz kılma: sonraki nokta 45° ışınına kilitlenir (DYN kapalıyken de çalışır; editor.js).
-import { unitsOf, isDecimal, isPlainAngle, convertInput, parseLength, parseAngle, formatLength, formatDirection, formatAngle } from '../units.js';
+import { unitsOf, isDecimal, isPlainAngle, convertInput, parseLength, parseAngle, formatLength, formatDirection, formatAngle, toUserAngle } from '../units.js';
 
 const D2R = Math.PI / 180;
 const STD_UNITS = unitsOf(null);
@@ -75,7 +75,7 @@ export function fieldKind(f, { pointPrompt, hasBase }) {
  * @param {{hasBase: boolean, relative: boolean}} o relative: DYN işaretçi girişi açık ve DYNPICOORDS=0
  */
 export function pointInputText(str, { hasBase = false, relative = false, units = STD_UNITS } = {}) {
-  const s = String(str ?? '').trim().replace(/\s+/g, '');
+  const s = String(str ?? '').trim().replace(/(\d)\s+(?=\d+\/\d)/g, '$1-').replace(/\s+/g, ''); // 6 1/2 → 6-1/2 (61/2 değil)
   if (!hasBase || !relative || /^[#@*]/.test(s)) return s;
   const c = convertInput(s, units) ?? s; // 1'6",2' · 10<45d30' (UNITS)
   if (/^-?[\d.]+[,;]-?[\d.]+([,;]-?[\d.]+)?$/.test(c) || /^-?[\d.]+<-?[\d.]+$/.test(c)) return '@' + s;
@@ -276,7 +276,7 @@ export class DynFields {
       const abs = this.active === 1 || this.f[1].abs == null ? this.absAngle(ang, du) : this.f[1].abs;
       const a = abs * D2R;
       const L = len != null ? len : Math.max(0, du[0] * Math.cos(a) + du[1] * Math.sin(a));
-      return { text: `@${numText(L)}<${numText(abs)}`, ...(isPlainAngle(this.u) ? {} : { raw: true }) }; // raw: açı iç birimde
+      return { text: `@${numText(L)}<${isPlainAngle(this.u) ? numText(abs) : `${numText(toUserAngle(abs, this.u))}d`}` }; // kullanıcının ölçtüğü derece: geçmiş ve makro kaydı yeniden aynı okunur
     }
     // Yalnız X alanında sayı, hiçbir alan kilitli değil: canlı Y eklenmez, metin olduğu gibi gider. Eski (spec'siz)
     // araçların sayı istemleri (ÇOKGEN kenar sayısı, BÖL parça sayısı, SEMBOL açısı) ve doğrudan mesafe bunu okur;
