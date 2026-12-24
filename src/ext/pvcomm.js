@@ -281,7 +281,7 @@ export function earthNodes(r) {
   const st = earthWorst(r), out = [];
   out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` }, `${SEV_MARK[st]} ${r.ok ? (st === 'ok' || st === 'info' ? t('Topraklama ve eşpotansiyel bağlama uygun') : t('Uygun (uyarılarla / denetlenmeyenlerle)')) : t('UYGUN DEĞİL')}`));
   for (const k of r.checks) out.push(h('div', { style: `${SEV_STYLE[k.severity] || ''};font-size:12px`, 'data-code': k.code, title: k.clause }, `${SEV_MARK[k.severity] || '•'} ${k.message}`));
-  for (const n of r.notes || []) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, 'Not: ' + n));
+  for (const n of r.notes || []) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, tUi('Not: {n}', { n })));
   return out;
 }
 
@@ -406,7 +406,7 @@ export function summaryNodes(m) {
   out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` },
     t('{v} {measured}/{strings} string ölçüldü · {ok} uygun · {fail} uygun değil · sistem gerilimi {Usys} V → yalıtım testi {testV} V, en az {min} MΩ · tolerans ±%{tol}', { v: SEV_MARK[st], measured: s.measured, strings: s.strings, ok: s.ok, fail: s.fail, Usys: f(s.Usys, 0), testV: f(s.iso.testV, 0), min: f(s.iso.min, 2), tol: f(s.tol) })));
   for (const x of m.findings) out.push(h('div', { style: `${SEV_STYLE[x.severity] || ''};font-size:12px`, 'data-code': x.code }, `${SEV_MARK[x.severity] || '•'} ${x.code}: ${x.message}`));
-  for (const n of m.notes || []) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, 'Not: ' + n));
+  for (const n of m.notes || []) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, tUi('Not: {n}', { n })));
   return out;
 }
 

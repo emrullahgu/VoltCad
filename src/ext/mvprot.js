@@ -105,7 +105,7 @@ function deviceCard(st, d, i, onChange) {
     add('Gerilim U [kV]', I.num(d, 'U', { min: '0' }), t('Rölenin ölçtüğü akımın bulunduğu gerilim seviyesi'));
     add(t('Ayar girişi'), I.sel(d, 'setMode', [['prim', t('Birincil akım [A]')], ['sec', t('Sekonder akım [A] + AT oranı')]]));
     if (d.setMode === 'sec') {
-      add(t('Faz AT oranı [A/A]'), h('div', { class: 'row' }, I.num(d.ct, 'p', { min: '0', placeholder: 'birincil' }), h('span', { style: 'flex:0 0 auto' }, '/'), I.num(d.ct, 's', { min: '0', placeholder: 'sekonder' })));
+      add(t('Faz AT oranı [A/A]'), h('div', { class: 'row' }, I.num(d.ct, 'p', { min: '0', placeholder: t('birincil') }), h('span', { style: 'flex:0 0 auto' }, '/'), I.num(d.ct, 's', { min: '0', placeholder: 'sekonder' })));
       add(t('Toprak AT oranı (boş: faz AT)'), h('div', { class: 'row' }, I.num(d.ect, 'p', { min: '0', placeholder: t('ör. çekirdek dengeli AT') }), h('span', { style: 'flex:0 0 auto' }, '/'), I.num(d.ect, 's', { min: '0' })));
     }
     add(t('TMS adımı (röle)'), I.num(d, 'tmsStep', { min: '0', step: '0.001' }), t('Röle kılavuzundaki TMS/TD ayar adımı'));

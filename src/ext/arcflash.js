@@ -13,6 +13,7 @@ import { registerPack, getPack } from '../rules.js';
 import { lookup as catLookup } from './catalog.js';
 import { linePath } from '../editor.js';
 import { t, tOut, N_ } from '../i18n.js';
+import { tData } from '../i18n-data.js';
 import PKG from '../../package.json' with { type: 'json' };
 
 const KEY = 'arcflash';
@@ -134,7 +135,7 @@ function busCard(st, bus, R, ctx) {
   const add = (l, el, title = null) => g.append(h('label', { title }, l), el);
   const sec = (s) => g.append(h('div', { style: 'grid-column:1/-1;margin-top:6px;font-weight:700;font-size:12px' }, s));
   sec(t('Donanım (IEEE 1584-2018 Tablo 8/10 tipik değerleri yalnız başlangıçtır — gerçek ölçüleri girin)'));
-  add(t('Tipik sınıf'), h('select', { 'data-k': 'typical', onchange: (e) => { applyTypical(cfg, e.target.value); save(true); } }, h('option', { value: '' }, '—'), ...TYPICAL.map((tv) => h('option', { value: tv.key, selected: cfg.typical === tv.key }, tv.label))));
+  add(t('Tipik sınıf'), h('select', { 'data-k': 'typical', onchange: (e) => { applyTypical(cfg, e.target.value); save(true); } }, h('option', { value: '' }, '—'), ...TYPICAL.map((tv) => h('option', { value: tv.key, selected: cfg.typical === tv.key }, tData(tv.label)))));
   add(t('Ekipman adı (etiket)'), txt(cfg, 'equipLabel'));
   add(t('Elektrot düzeni'), sel(cfg, 'config', CONFIGS.map((c) => [c, CONFIG_LABEL[c]]), true));
   add(t('İletken aralığı G [mm]'), num(cfg, 'G'));
@@ -143,11 +144,11 @@ function busCard(st, bus, R, ctx) {
   add(t('Elle Un [V] (boş: ağ modeli)'), num(cfg, 'Un_V'));
   add(t('Elle Ibf [kA] (boş: KISADEVRE)'), num(cfg, 'Ibf_kA'), t('Dolu ise tek durum olarak bu akım kullanılır'));
   sec(t('Ark süresi — üst koruma cihazı (en geç açma; ark akımında)'));
-  add('Kaynak', sel(cfg.prot, 'src', Object.entries(PROT_SOURCES), true));
+  add(t('Kaynak'), sel(cfg.prot, 'src', Object.entries(PROT_SOURCES), true));
   if (cfg.prot.src === 'manual') add(t('Süre [s]'), num(cfg.prot, 't_s'));
   else {
     const list = cfg.prot.src === 'tcc' ? ctx.tcc.map((d) => [d.id, d.name]) : ctx.mv.filter((d) => d.kind !== 'trafo').map((d) => [d.id, `${d.name} (${d.kind})`]);
-    add('Cihaz', list.length ? sel(cfg.prot, 'id', [['', t('— seçin —')], ...list]) : h('span', { class: 'muted' }, cfg.prot.src === 'tcc' ? t('TCC çalışmasında cihaz yok (TCC komutu)') : t('OG koruma çalışmasında cihaz yok')));
+    add(t('Cihaz'), list.length ? sel(cfg.prot, 'id', [['', t('— seçin —')], ...list]) : h('span', { class: 'muted' }, cfg.prot.src === 'tcc' ? t('TCC çalışmasında cihaz yok (TCC komutu)') : t('OG koruma çalışmasında cihaz yok')));
     add(t('Akım oranı (cihaz/bara)'), num(cfg.prot, 'ratio'), t('Cihaz başka gerilim tarafındaysa: I_cihaz = I_bara · oran (boş: 1; OG rölesinde Ubara/Ucihaz)'));
     add(t('Kesici açma süresi [s]'), num(cfg.prot, 'tOpen_s'), t('Röle süresine eklenir (IEEE 1584: toplam açma süresi)'));
   }
@@ -288,13 +289,13 @@ function renderTab(el) {
       h('button', { class: 'btn small primary', type: 'button', onclick: () => openWindow() }, t('Çalışma…')),
       h('button', { class: 'btn small', type: 'button', onclick: () => exportCsv() }, 'CSV'),
       h('button', { class: 'btn small', type: 'button', onclick: () => exportLabelsPdf() }, t('Etiket PDF')),
-      h('button', { class: 'btn small', type: 'button', onclick: () => renderTab(el) }, 'Yenile')),
+      h('button', { class: 'btn small', type: 'button', onclick: () => renderTab(el) }, t('Yenile'))),
     R.buses.length
-      ? h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, h('th', {}, 'Bara'), h('th', {}, 'E'), h('th', {}, 'AFB'), h('th', {}, 'T'))), h('tbody', {}, ...rows))
+      ? h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, h('th', {}, t('Bara')), h('th', {}, 'E'), h('th', {}, 'AFB'), h('th', {}, 'T'))), h('tbody', {}, ...rows))
       : h('p', { class: 'muted' }, t('Bara yok — pano projesi, ağ modeli ve kısa devre gerekir.')),
     ...R.issues.filter((i) => i.severity === 'error' || i.severity === 'warning').slice(0, 8).map((i) => h('p', { style: `font-size:11px;margin:2px 0;${SEV_STYLE[i.severity]}` }, i.text)));
 }
-registerTab({ key: 'arc', label: 'Ark', render: (el) => renderTab(el) });
+registerTab({ key: 'arc', label: t('Ark'), render: (el) => renderTab(el) });
 
 // ---------------------------------------------------------------- elektrik hesap raporu
 registerReportSection((D, ctx = {}) => {

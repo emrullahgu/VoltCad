@@ -26,6 +26,7 @@ import { writeRefdesXrecord } from '../refdesdxf.js';
 import { commitAcross } from '../multicommit.js';
 import { newId } from '../editor.js';
 import { t, tn } from '../i18n.js';
+import { tData } from '../i18n-data.js';
 
 // ---------------------------------------------------------------- kalıcılık (DOM'suz kayıtlar)
 
@@ -205,6 +206,12 @@ function renderPalette(el) {
   );
 }
 
+/** Sınıf adı: IEC 81346-2 tablosundan gelen ad arayüz dilinde, projede tanımlanan sınıf adı aynen */
+function classText(code, own) {
+  const ad = classInfo(code, own)?.ad || '';
+  return (own || []).some((c) => c.kod === code) ? ad : tData(ad);
+}
+
 /** Çizimdeki blok türleri ve sınıf eşlemesi (proje eşlemesi → varsayılan) */
 function renderClassMap(h, md, d) {
   const counts = new Map();
@@ -223,7 +230,7 @@ function renderClassMap(h, md, d) {
       onchange: () => mutateData(t('Sınıf eşlemesi: {name}', { name: n }), (w) => { if (sel.value === '*') delete w.classMap[n]; else w.classMap[n] = sel.value === '-' ? '' : sel.value; }),
     }, h('option', { value: '*', selected: own == null }, def ? t('Varsayılan ({cls})', { cls: def }) : t('Varsayılan (cihaz değil)')),
     h('option', { value: '-', selected: own === '' }, t('Cihaz değil')),
-    ...codes.map((c) => h('option', { value: c, selected: own === c }, `${c} — ${classInfo(c, d.classes)?.ad || ''}`)));
+    ...codes.map((c) => h('option', { value: c, selected: own === c }, `${c} — ${classText(c, d.classes)}`)));
     box.append(h('div', { class: 'row', style: 'gap:6px;align-items:center;justify-content:space-between' }, h('span', { title: n }, `${n} × ${counts.get(n)}`), sel));
   }
   return box;

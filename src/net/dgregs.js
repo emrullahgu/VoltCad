@@ -20,6 +20,7 @@
 //     skShare         ΣSr / S"k,min üst sınırı [%]
 import TR_REGS from '../../data/regs/tr-lisanssiz.json' with { type: 'json' };
 import { t } from '../i18n.js';
+import { tData } from '../i18n-data.js';
 
 export const REG_FORMAT = 'voltcad-regs';
 export const REG_KINDS = {
@@ -126,8 +127,8 @@ export function normalizeRegOverrides(raw) {
 
 /** Denetim satırının kısa dayanak metni (rapor ve bulgu "clause" alanı) */
 export function regClause(c) {
-  const parts = [c.dayanak || ''];
-  if (c.madde) parts.push(`madde: ${c.madde}`);
+  const parts = [tData(c.dayanak || '')];
+  if (c.madde) parts.push(t('madde: {madde}', { madde: c.madde }));
   parts.push(DURUM_TR[c.durum] || c.durum || '');
   return parts.filter(Boolean).join(' — ');
 }

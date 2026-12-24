@@ -27,6 +27,7 @@ import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { sharedSolver } from '../net/solver.js';
 import { calcInputChanged } from './findings.js';
 import { t, tn, tOut } from '../i18n.js';
+import { tData } from '../i18n-data.js';
 
 const KEY = 'harmflow';
 /** İşçi yoksa satır içi yedek için 'harm', 'harmscan', 'harmfilter' işlemlerini kaydeder (tembel; çözücü parçasıyla yüklenir) */
@@ -197,8 +198,8 @@ export function render(el) {
   const srcOpts = M ? M.sources.map((id) => [id, M.nodes.get(id)?.name || id]) : [];
   add(t('PCC (kaynak)'), selIn(st, 'pcc', [[null, t('Proje kaynağı')], ...srcOpts]));
   add('IL [A] (IEEE 519)', numIn(st, 'IL', { placeholder: t('oto') }), t('En büyük talep akımı. Boş: yük akışı kaynak akımı, yoksa bağlı yük temel akımı'));
-  add(t('Sınır profili (PCC)'), selIn(st, 'profile', BUILTIN_LIMITS.filter((p) => p.kind === 'ieee519').concat(st.userLimits.filter((p) => p.kind === 'ieee519')).map((p) => [p.id, p.name])));
-  add(t('Planlama profili (OG/YG)'), selIn(st, 'iecProfile', BUILTIN_LIMITS.filter((p) => p.kind === 'iec61000-3-6').concat(st.userLimits.filter((p) => p.kind === 'iec61000-3-6')).map((p) => [p.id, `${p.name}${p.status === 'sablon' ? t(' — boş şablon') : ''}`])));
+  add(t('Sınır profili (PCC)'), selIn(st, 'profile', BUILTIN_LIMITS.filter((p) => p.kind === 'ieee519').concat(st.userLimits.filter((p) => p.kind === 'ieee519')).map((p) => [p.id, tData(p.name)])));
+  add(t('Planlama profili (OG/YG)'), selIn(st, 'iecProfile', BUILTIN_LIMITS.filter((p) => p.kind === 'iec61000-3-6').concat(st.userLimits.filter((p) => p.kind === 'iec61000-3-6')).map((p) => [p.id, `${tData(p.name)}${p.status === 'sablon' ? t(' — boş şablon') : ''}`])));
   for (const [k, l] of [['loadDamping', t('Doğrusal yükleri sönüm olarak ekle (R ∥ jhX)')], ['useLf', t('IL için yük akışını kullan (YUKAKISI)')], ['useLfComp', t('YUKAKISI kompanzasyon kademelerini ekle')], ['report', t('Elektrik hesap raporuna ekle')]]) g.append(h('div', { style: 'grid-column:1/-1' }, chk(st, k, l)));
   add(t('  YUKAKISI kademeleri p [%]'), numIn(st, 'lfCompP', { placeholder: t('0: reaktörsüz') }));
 

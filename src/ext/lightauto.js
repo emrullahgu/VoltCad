@@ -22,6 +22,7 @@ import { buildRoom, cleanRingInfo, walls, ringCentroid } from '../light/room.js'
 import { autoLayout, sampleGeneralType, layoutSummary, AUTO_DEFAULTS, SAMPLE_LABEL } from '../light/autolayout.js';
 import { placeEmergency, placementSummary, project, routeFrame, REASONS } from '../light/emerg-auto.js';
 import { tOut, t, tn, decimalSep, getOutLang, parseNum } from '../i18n.js';
+import { tData } from '../i18n-data.js';
 import {
   DEFAULT_EN50172, DEFAULT_TR, parseProfileJson, markVerified, validateProfile, usageOptions, requiredDuration, batterySizing, testPlan,
   sanitizeRecord, reportSources, RESULTS, isoDate, parseDate,
@@ -536,7 +537,7 @@ async function layoutDialog(ed, ids) {
       h('p', { class: 'note' }, t('Yöntem: N = Ē·A/(Φ·UF·MF) (lighting.js lumenCalc) → aralık ≤ SHR_max·hm, kenara yarım aralık → çalışma düzleminde doğrudan hesap (illum.js, EN 12464-1 ızgarası ve 0,5 m kenar bandı) + düzgün dolaylı bileşen → gerekirse ±1 sıra/sütun. SHR_max armatür üreticisinin değeridir; varsayılan {shrMax} proje kabulüdür. {SAMPLE_LABEL} tip yalnız ön tasarım içindir.', { shrMax: AUTO_DEFAULTS.shrMax, SAMPLE_LABEL })),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
-        h('button', { class: 'btn', type: 'button', onclick: calc }, 'Hesapla'),
+        h('button', { class: 'btn', type: 'button', onclick: calc }, t('Hesapla')),
         h('button', { class: 'btn primary', type: 'button', onclick: place }, t('Yerleştir'))));
     calc();
   });
@@ -574,7 +575,7 @@ async function emergDialog(ed) {
       h('p', { class: 'note' }, t('Girdiler: KACISYOLU, ANTIPANIK ve VURGUNOKTA etiketleri, ODA kapıları. Yerleşim: zorunlu noktalar (≤ {dist} m) → aralık tablosu (S, Se; ikili arama) → doğrulama döngüsü (emergency.js) bulgu kalmayana dek. Yalnız doğrudan bileşen (yansıma 0). Tasarım yardımıdır; yönetmelik, itfaiye onayı ve mühendis doğrulaması esastır.', { dist: EMX.activeRules(doc).vurgu?.mesafe_max_m ?? 2 })),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
-        h('button', { class: 'btn', type: 'button', onclick: () => run(false) }, 'Hesapla'),
+        h('button', { class: 'btn', type: 'button', onclick: () => run(false) }, t('Hesapla')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => { const r = run(true); if (r) { resolve(r); } } }, t('Yerleştir'))));
     run(false);
   });
@@ -591,7 +592,7 @@ async function docDialog(ed) {
     const refresh = () => {
       const { en, tr } = profilesOf(doc);
       const d = docData(doc, H);
-      status.textContent = t('EN 50172 profili: {version} — {en} · TR profili: {tr}', { version: en.surum, en: en.kullanici_dogruladi ? t('kullanıcı doğruladı') : t('DOĞRULANMADI'), tr: tr.kullanici_dogruladi ? t('kullanıcı doğruladı') : t('DOĞRULANMADI') });
+      status.textContent = t('EN 50172 profili: {version} — {en} · TR profili: {tr}', { version: tData(en.surum), en: en.kullanici_dogruladi ? t('kullanıcı doğruladı') : t('DOĞRULANMADI'), tr: tr.kullanici_dogruladi ? t('kullanıcı doğruladı') : t('DOĞRULANMADI') });
       out.replaceChildren(
         h('div', {}, t('Gerekli özerklik: {min} dk (belirleyen: {src}{unverified})', { min: d.req.min, src: d.req.governing.src, unverified: d.req.governing.verified ? '' : t(', doğrulanmadı') })),
         h('div', {}, [tn('{n} acil armatür', d.instances.length), tn('{n} planlı test', d.plan ? d.plan.length : 0), tn('{n} kayıt', d.records.length)].join(' · ')),
@@ -614,7 +615,7 @@ async function docDialog(ed) {
     const chk = (kind) => { const cur = profilesOf(doc)[kind]; return h('input', { type: 'checkbox', checked: !!cur.kullanici_dogruladi, onchange: (e) => { setVerified(doc, kind, e.target.checked); refresh(); } }); };
     f.append(h('h2', {}, t('Acil aydınlatma belgeleri (EN 50172) ve TR profili')),
       grid(h, [
-        [t('Bina kullanımı'), selectFor(h, P, 'use', usageOptions(profilesOf(doc).en, profilesOf(doc).tr))],
+        [t('Bina kullanımı'), selectFor(h, P, 'use', Object.fromEntries(Object.entries(usageOptions(profilesOf(doc).en, profilesOf(doc).tr)).map(([k, v]) => [k, tData(v)])))],
         [t('Test çizelgesi başlangıcı (yyyy-aa-gg)'), inputFor(h, P, 'start', { text: true })], [t('Kaç yıl'), inputFor(h, P, 'years')],
         [t('Merkezi akü sistemi'), checkFor(h, P, 'central')], [t('Akü gerilimi U [V]'), inputFor(h, P, 'U')], [t('Armatür başına acil güç [W]'), inputFor(h, P, 'lumW')],
         [t('η / DoD / yaşlanma (boş: profil)'), h('span', {}, inputFor(h, P, 'eta', { style: 'width:60px' }), inputFor(h, P, 'DoD', { style: 'width:60px' }), inputFor(h, P, 'aging', { style: 'width:60px' }))],
@@ -640,7 +641,7 @@ async function recordDialog(ed) {
   const H = getHost(), { h } = H;
   const doc = ed?.doc || modelDoc(H);
   const d = { date: isoDate(parseDate(new Date()) || new Date()), kind: 'aylik', result: 'uygun', by: '', note: '' };
-  const kinds = { ...Object.fromEntries((profilesOf(doc).en.testler || []).map((t) => [t.id, t.ad])), devreye: t('Devreye alma'), ariza: t('Arıza / onarım'), diger: t('Diğer') };
+  const kinds = { ...Object.fromEntries((profilesOf(doc).en.testler || []).map((x) => [x.id, tData(x.ad)])), devreye: t('Devreye alma'), ariza: t('Arıza / onarım'), diger: t('Diğer') };
   return H.openDlg((f, resolve, close) => {
     f.append(h('h2', {}, t('Acil aydınlatma test kaydı')),
       grid(h, [

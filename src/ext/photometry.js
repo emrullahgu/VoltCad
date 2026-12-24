@@ -14,6 +14,7 @@ import { transformEntity } from '../document.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { publishLightResult } from '../ext-api.js'; // d2y/lightviz: sahte renk / izolüks / fotometrik katı
 import { t, tOut, tn, N_, numLocale, getOutLang, parseNum } from '../i18n.js';
+import { blockText } from '../symtext.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'photometry';
@@ -205,7 +206,7 @@ function lumKind(e, blocks) {
   return hasLumSymbol(blocks, e.name) ? 'container' : 'leaf';
 }
 const lumsOf = (ents, blocks, c0 = 0) => luminairesFromInserts(ents, c0, { blocks, classify: (e) => lumKind(e, blocks) });
-const blockLabel = (n) => symbolInfo(n)?.label || n;
+const blockLabel = (n) => blockText(n);
 /** "LED panel armatür ×4, ARM60 ×2" */
 function lumBreakdown(lums) {
   const by = new Map();
@@ -313,7 +314,7 @@ function blockMapEditor(names, onChange) {
         h('td', {}, `${blockLabel(n)} ×${k}`),
         h('td', {}, h('select', { onchange: (e) => set('type', e.target.value) },
           h('option', { value: '', selected: !m.type }, t('(öznitelik / varsayılan)')), ...types.map((tt) => h('option', { value: tt.id, selected: m.type === tt.id }, `${tt.id} — ${tt.ph.info?.lumName || tt.file}`)))),
-        h('td', {}, h('input', { type: 'number', step: 'any', style: 'width:70px', value: m.z ?? '', placeholder: 'tip / genel', onchange: (e) => set('z', e.target.value === '' ? '' : +e.target.value) })));
+        h('td', {}, h('input', { type: 'number', step: 'any', style: 'width:70px', value: m.z ?? '', placeholder: t('tip / genel'), onchange: (e) => set('z', e.target.value === '' ? '' : +e.target.value) })));
     });
     box.replaceChildren(h('h3', {}, t('Seçimdeki armatürler (blok adına göre)')),
       h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, h('th', {}, t('Blok')), h('th', {}, t('Tip')), h('th', {}, t('Montaj Z [m]'))), ...rows),

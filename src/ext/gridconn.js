@@ -24,6 +24,7 @@ import {
 import { DEFAULT_REGS, parseRegsJson, DURUM_TR, REG_KINDS } from '../net/dgregs.js';
 import { cableLookup } from './loadflow.js';
 import { t, tn, tOut, numLocale, getOutLang } from '../i18n.js';
+import { tData } from '../i18n-data.js';
 
 const KEY = 'gridconn';
 let fallback = null;
@@ -199,7 +200,7 @@ async function loadRegsFlow() {
   const text = await pickJson();
   if (text == null) return;
   const { set, errors } = loadRegsText(text);
-  H.toast(tn('Kural kümesi yüklendi: {name} ({n} denetim){v}', set.checks.length, { name: set.name, v: errors.length ? tn(' — {n} satır atlandı', errors.length) : '' }));
+  H.toast(tn('Kural kümesi yüklendi: {name} ({n} denetim){v}', set.checks.length, { name: tData(set.name), v: errors.length ? tn(' — {n} satır atlandı', errors.length) : '' }));
   showTab();
 }
 
@@ -263,9 +264,9 @@ export function render(el) {
     const val = 'value' in o ? o.value : c.value;
     return h('tr', {},
       td(h('input', { type: 'checkbox', checked: enabled, onchange: (e) => { o.enabled = e.target.checked; rerender(); } }), false),
-      td(c.id, false), td(c.label, false, { title: `${REG_KINDS[c.kind]} — ${c.note || ''}` }),
+      td(c.id, false), td(tData(c.label), false, { title: `${REG_KINDS[c.kind]} — ${tData(c.note || '')}` }),
       td(h('input', { type: 'number', step: 'any', value: val == null ? '' : String(val), placeholder: c.value == null ? t('girilmedi') : String(c.value), style: 'width:60px', onchange: (e) => { o.value = e.target.value === '' ? null : +e.target.value; rerender(); } })),
-      td(c.unit, false), td(('value' in o && o.value !== c.value) ? t('kullanıcı tanımlı') : (DURUM_TR[c.durum] || c.durum), false), td([c.dayanak, c.madde ? t('md. {madde}', { madde: c.madde }) : ''].filter(Boolean).join(' — '), false, { style: 'font-size:10px' }));
+      td(c.unit, false), td(('value' in o && o.value !== c.value) ? t('kullanıcı tanımlı') : (DURUM_TR[c.durum] || c.durum), false), td([tData(c.dayanak), c.madde ? t('md. {madde}', { madde: c.madde }) : ''].filter(Boolean).join(' — '), false, { style: 'font-size:10px' }));
   });
   const kids = [
     h('div', { class: 'row', style: 'gap:6px;margin-bottom:6px;flex-wrap:wrap' },
@@ -278,7 +279,7 @@ export function render(el) {
     title(t('Ayarlar')), g,
     title(t('Üretim kaynakları (AGMODELI ile eklenir)')),
     srcRows.length ? tbl(['', t('Kaynak'), 'Sr kVA', 'P kW', 'cos φ', 'Q', t('Bağlantı'), 'k (Ik/Ir)', 'BESS', t('Pşarj kW'), t('Kablo L / S')], srcRows) : h('div', { class: 'muted' }, t('Ağ modelinde FV evirici ya da depolama kaynağı yok — AGMODELI ile "FV evirici" / "Depolama (evirici)" kaynağı ekleyin.')),
-    title(t('Kural kümesi — {name}', { name: regsSet.name })),
+    title(t('Kural kümesi — {name}', { name: tData(regsSet.name) })),
     h('div', { class: 'muted', style: 'font-size:11px' }, t('{v}durum: {v2}. Değerler EDAŞ bağlantı görüşü ve yürürlükteki mevzuatla doğrulanmalıdır.', { v: regsSet.date ? t('Tarih {date}; ', { date: regsSet.date }) : '', v2: DURUM_TR[regsSet.status] || regsSet.status })),
     tbl(['', t('Kimlik'), t('Denetim'), t('Değer'), t('Birim'), t('Durum'), t('Dayanak')], regRows),
   ];
@@ -303,7 +304,7 @@ function resultNodes(A, { h, f, title, tbl, td }) {
       + (p.approx != null ? t('  ·  yaklaşık (R·P + X·Q)/U² %{approx}', { approx: f(p.approx, 3) }) : '')
       + (p.mv ? t('  ·  OG (S"kQ {v} {Sk} MVA) %{rise}', { v: p.mv.skMin ? 'min' : 'max', Sk: f(p.mv.Sk, 0), rise: f(p.mv.rise, 3) }) : '')));
   }
-  out.push(title('Bara gerilimleri — durumlar'));
+  out.push(title(t('Bara gerilimleri — durumlar')));
   out.push(tbl([t('Bara'), `U ${CASES.ref} %`, t('U üretimde %'), 'ΔU %', t('U normal (min) %'), t('U şarj (min) %')], A.buses.map((b) => h('tr', {},
     td(b.name, false), td(f(b.Uref, 2)), td(f(b.Ugen, 2)), td(f(b.rise, 3)), td(f(b.Unormal, 2)), td(f(b.Ucharge, 2))))));
   out.push(title(t('Ters güç akışı')));
@@ -323,7 +324,7 @@ function resultNodes(A, { h, f, title, tbl, td }) {
   }
   out.push(title(t('Kural kümesi denetimleri')));
   out.push(tbl([t('Kimlik'), t('Denetim'), t('Sınır'), t('Bulunan'), t('Sonuç')], A.checks.map((c) => h('tr', {},
-    td(c.id, false), td(c.label, false), td(c.value == null ? '—' : `${f(c.value, 2)} ${c.unit}`), td(c.actual == null ? '—' : `${f(c.actual, 2)} ${c.unit}`),
+    td(c.id, false), td(tData(c.label), false), td(c.value == null ? '—' : `${f(c.value, 2)} ${c.unit}`), td(c.actual == null ? '—' : `${f(c.actual, 2)} ${c.unit}`),
     td(!c.enabled ? t('kapalı') : c.ok == null ? (c.note || t('denetlenmedi')) : c.ok ? t('✓ uygun') : t('✖ uygun değil'), false, { class: c.ok === false ? 'bad' : '' })))));
   return out;
 }

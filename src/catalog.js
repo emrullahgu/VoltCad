@@ -10,6 +10,7 @@
 // alır; çizimdeki sembol eklemeleri (INSERT) e.catalogId taşır (.vcad'de doğrudan, DXF'te VOLTCAD XDATA "catid").
 import { fold } from './prices.js';
 import { t, numLocale, tn } from './i18n.js';
+import { tData } from './i18n-data.js';
 import { normalizePv, checkPv, pvSummary, pvSortKey, PV_KINDS } from './pv/schema.js'; // d2z/pvstrings
 import { normalizeDc, checkDc, dcSummary, dcSortKey, DC_KINDS } from './dc/schema.js'; // d3a/dcsys
 import { normalizeEx, checkEx, exSummary } from './atex.js'; // d3b/atex: Ex ekipman alanı (EPL, grup, T sınıfı)
@@ -499,7 +500,7 @@ const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.a
 /** Arama için metin yığını */
 export function haystack(r) {
   const el = r.electrical || {};
-  return fold([r.id, KINDS[r.kind], r.kind, r.manufacturer, r.partNo, r.series, r.description, r.classification?.etim, r.classification?.eclass,
+  return fold([r.id, KINDS[r.kind], r.kind, r.manufacturer, r.partNo, r.series, r.description, recordText(r), r.classification?.etim, r.classification?.eclass,
     ...(r.tags || []), r.trip?.params?.curve, el.std, el.insulation, el.rcdType && `tip ${el.rcdType}`, el.cores?.map((c) => `${c}x`).join(' '),
     r.commercial?.orderNo, r.commercial?.poz_no, r.ex && `ex ${exSummary(r.ex)} ${r.ex.cert || ''}`].filter(Boolean).join(' ')); // d3b/atex: Ex işareti
 }
@@ -533,7 +534,7 @@ export function searchCatalog(entries, q = {}) {
     if (!pq.words.every((w) => hay.includes(w))) continue;
     let score = 0;
     const id = fold(rec.id), pn = fold(rec.partNo || '');
-    for (const w of pq.words) { if (id === w || pn === w) score += 100; else if (pn.startsWith(w) || id.startsWith(w)) score += 20; else if (fold(rec.description).includes(w)) score += 5; }
+    for (const w of pq.words) { if (id === w || pn === w) score += 100; else if (pn.startsWith(w) || id.startsWith(w)) score += 20; else if (fold(rec.description).includes(w) || fold(recordText(rec)).includes(w)) score += 5; }
     if (layer === 'project') score += 2; else if (layer === 'user') score += 1;
     res.push({ rec, layer, score });
   }
@@ -632,6 +633,8 @@ export function rangeText(list, unit = 'A') {
 }
 
 /** Tek satırlık Türkçe özet */
+/** Kaydın gösterilen açıklaması: VoltCAD'in jenerik kaydı arayüz dilinde, içe aktarılan / kullanıcı metni aynen (kayıt değişmez) */
+export const recordText = (r) => (r?.source?.type === 'import' ? String(r.description || '') : tData(String(r?.description || '')));
 export function recordSummary(r) {
   const el = r.electrical || {}, p = [];
   if (r.kind === 'CABLE') p.push(`${nf(el.S_mm2)} mm² ${el.mat || 'Cu'}`, el.R20_ohm_km ? `R20 ${nf(el.R20_ohm_km, 4)} Ω/km` : '', el.X_ohm_km != null ? `X ${nf(el.X_ohm_km, 3)} Ω/km` : '');
@@ -642,8 +645,8 @@ export function recordSummary(r) {
     if (el.poles) p.push(`${el.poles}P`);
     if (r.trip?.params?.curve) p.push(r.trip.params.curve);
     if (el.In?.length) p.push(rangeText(el.In));
-    if (el.IdN_mA?.length) p.push(rangeText(el.IdN_mA, 'mA') + (el.rcdType ? ` tip ${el.rcdType}` : ''));
-    if (el.Uc_V?.length) p.push(`bobin ${el.Uc_V.map((x) => nf(x, 0)).join('/')} V${el.UcType ? ' ' + (el.UcType === 'ACDC' ? 'AC/DC' : el.UcType) : ''}`); // d3c/eplanrules
+    if (el.IdN_mA?.length) p.push(rangeText(el.IdN_mA, 'mA') + (el.rcdType ? t(' tip {rcdType}', { rcdType: el.rcdType }) : ''));
+    if (el.Uc_V?.length) p.push(`${t('bobin')} ${el.Uc_V.map((x) => nf(x, 0)).join('/')} V${el.UcType ? ' ' + (el.UcType === 'ACDC' ? 'AC/DC' : el.UcType) : ''}`); // d3c/eplanrules
     if (el.auxNO || el.auxNC) p.push(`${el.auxNO || 0}NO+${el.auxNC || 0}NC`);
     const ic = el.Icn_kA ?? el.Icu_kA;
     if (ic != null) p.push(`${nf(ic, 1)} kA`);

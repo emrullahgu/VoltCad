@@ -18,6 +18,7 @@ import SAMPLES from '../../data/mvcable/ornek-kablolar-kurgusal.json' with { typ
 import { t as tUi, tOut as tOutDoc } from '../i18n.js';
 const tLabels = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, tUi(v)]));
 import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { tData } from '../i18n-data.js';
 
 const KEY = 'thermeq';
 let fallback = null;
@@ -134,7 +135,7 @@ function cableEditor(h, st, rebuild) {
   const res = h('div', { 'data-og': 'result' });
   const studySel = h('select', { onchange: (e) => { st.active = +e.target.value; persist(); rebuild(); } }, ...st.studies.map((x, i) => h('option', { value: String(i), selected: i === st.active }, x.name || t('Etüt {i}', { i: i + 1 }))));
   const sampleSel = h('select', { 'data-k': 'sample', onchange: (e) => { const x = SAMPLE_CABLES.find((q) => q.id === e.target.value); if (x) { const { id, name, ...cc } = x; s.cable = clone(cc); s.sample = id; persist(); rebuild(); } } },
-    h('option', { value: '' }, t('— örnek yapı yükle (kurgusal) —')), ...SAMPLE_CABLES.map((x) => h('option', { value: x.id, selected: false }, x.name)));
+    h('option', { value: '' }, t('— örnek yapı yükle (kurgusal) —')), ...SAMPLE_CABLES.map((x) => h('option', { value: x.id, selected: false }, tData(x.name))));
   const name = h('input', { value: s.name || '', style: 'width:160px', onchange: (e) => { s.name = e.target.value; persist(); } });
   const g1 = h('div', { class: 'prop-grid' });
   g1.append(...row2(h, t('Damar sayısı'), selField(h, c, 'cores', { 1: t('Tek damarlı'), 3: t('Üç damarlı (ayrı ekranlı)') }, () => { c.cores = +c.cores; upd(); })));

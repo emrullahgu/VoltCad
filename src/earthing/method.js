@@ -19,6 +19,7 @@
 import EN50522 from '../../data/regs/earthing/en50522.json' with { type: 'json' };
 import TR_ETTY from '../../data/regs/earthing/tr-topraklama.json' with { type: 'json' };
 import { fmtNum, numLocale, t } from '../i18n.js';
+import { tData } from '../i18n-data.js';
 
 export const PROFILE_FORMAT = 'voltcad-earthing-utp';
 export const PROFILE_IDS = ['en50522', 'tr'];
@@ -108,7 +109,7 @@ export function interpLogLog(points, x) {
 export function utpAt(profile, tf) {
   if (!profile) return { ok: false, error: t('Profil yok') };
   if (!(tf > 0)) return { ok: false, error: t('Arıza süresi tf > 0 olmalı') };
-  if (!profile.noktalar?.length) return { ok: false, error: t('"{ad}" profilinde UTp(tf) noktası tanımlı değil', { ad: profile.ad || profile.id }) };
+  if (!profile.noktalar?.length) return { ok: false, error: t('"{ad}" profilinde UTp(tf) noktası tanımlı değil', { ad: tData(profile.ad || profile.id) }) };
   const r = interpLogLog(profile.noktalar, tf);
   return { ok: true, UTp: r.y, clamped: r.clamped };
 }
@@ -150,7 +151,7 @@ export function resolveUTp(o = {}) {
   const head = profile ? { id: profile.id, ad: profile.ad, surum: profile.surum, kaynak_madde: profile.kaynak_madde, kullanici_dogruladi: profile.kullanici_dogruladi, userPoints: !!profile.userPoints } : null;
   if (manual > 0) {
     return { UTp: manual, source: 'manual', method, profile: head, verified: null, clamped: null, unverified: false, missingCurve: false,
-      text: t('UTp = {manual} V (elle girildi{v})', { manual: fmt(manual, 0), v: profile ? t('; {ad} eğrisi yerine', { ad: profile.ad || profile.id }) : '' }), warnings };
+      text: t('UTp = {manual} V (elle girildi{v})', { manual: fmt(manual, 0), v: profile ? t('; {ad} eğrisi yerine', { ad: tData(profile.ad || profile.id) }) : '' }), warnings };
   }
   if (profile) {
     const tf = num(o.tf);
@@ -160,9 +161,9 @@ export function resolveUTp(o = {}) {
       if (r.clamped === 'high') warnings.push(t('tf = {tf} s eğrinin en büyük süresinden uzun: UTp eğrinin son noktasında sabit alındı', { tf: fmt(tf, 3) }));
       for (const e of profile.errors) warnings.push(t('Profil verisi: {e}', { e }));
       const unverified = !profile.kullanici_dogruladi;
-      if (unverified) warnings.push(t('{ad} eğrisi kullanıcı tarafından doğrulanmadı (TOPRAK.VERI) — kaynak: {kaynak_madde}', { ad: profile.ad || profile.id, kaynak_madde: profile.kaynak_madde || '—' }));
+      if (unverified) warnings.push(t('{ad} eğrisi kullanıcı tarafından doğrulanmadı (TOPRAK.VERI) — kaynak: {kaynak_madde}', { ad: tData(profile.ad || profile.id), kaynak_madde: tData(profile.kaynak_madde || '—') }));
       return { UTp: r.UTp, source: 'curve', method, profile: head, verified: profile.kullanici_dogruladi, clamped: r.clamped, unverified, missingCurve: false,
-        text: t('UTp(tf = {tf} s) = {UTp} V — {ad}; {surum}; {kaynak_madde}; log-log enterpolasyon; {v}', { tf: fmt(tf, 3), UTp: fmt(r.UTp, 1), ad: profile.ad || profile.id, surum: profile.surum || t('sürüm —'), kaynak_madde: profile.kaynak_madde || t('madde —'), v: profile.kullanici_dogruladi ? t('kullanıcı doğruladı') : t('DOĞRULANMADI') }),
+        text: t('UTp(tf = {tf} s) = {UTp} V — {ad}; {surum}; {kaynak_madde}; log-log enterpolasyon; {v}', { tf: fmt(tf, 3), UTp: fmt(r.UTp, 1), ad: tData(profile.ad || profile.id), surum: tData(profile.surum) || t('sürüm —'), kaynak_madde: tData(profile.kaynak_madde) || t('madde —'), v: profile.kullanici_dogruladi ? t('kullanıcı doğruladı') : t('DOĞRULANMADI') }),
         warnings };
     }
     warnings.push(r.error);
@@ -216,11 +217,11 @@ export function verifyFinding(utp, where = 'Topraklama') {
   if (!utp) return null;
   if (utp.source === 'curve' && utp.unverified) {
     return { code: 'TOPRAK.VERI', severity: 'warning', key: `${utp.method}|unverified`,
-      message: t('{where}: UTp {ad} eğrisinden alındı, eğri kullanıcı tarafından doğrulanmadı ({kaynak_madde})', { where, ad: utp.profile?.ad || utp.method, kaynak_madde: utp.profile?.kaynak_madde || t('kaynak —') }) };
+      message: t('{where}: UTp {ad} eğrisinden alındı, eğri kullanıcı tarafından doğrulanmadı ({kaynak_madde})', { where, ad: tData(utp.profile?.ad || utp.method), kaynak_madde: tData(utp.profile?.kaynak_madde) || t('kaynak —') }) };
   }
   if (utp.source === 'none' && utp.missingCurve) {
     return { code: 'TOPRAK.VERI', severity: 'unchecked', key: `${utp.method}|missing`,
-      message: t('{where}: {ad} profilinde UTp(tf) eğrisi tanımlı değil ve elle UTp girilmedi — dokunma gerilimi yönetmelik sınırıyla denetlenmedi', { where, ad: utp.profile?.ad || utp.method }) };
+      message: t('{where}: {ad} profilinde UTp(tf) eğrisi tanımlı değil ve elle UTp girilmedi — dokunma gerilimi yönetmelik sınırıyla denetlenmedi', { where, ad: tData(utp.profile?.ad || utp.method) }) };
   }
   return null;
 }

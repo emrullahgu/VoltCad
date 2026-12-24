@@ -8,10 +8,12 @@
 //   COUNTUPDATE, SAYGUNCELLE  tüm sayım tablolarını zorla yeniden kur · COUNTCLOSE, SAYKAPAT  vurguyu kaldır
 import { registerCommand, registerTool, registerAction, registerMenuItem, registerTab, registerLoadHook, getHost, onActiveDoc } from '../ext-api.js';
 import { effectiveBlockName } from '../dxf/effname.js';
-import { countBlocks, countCsv, createCountTable, refreshCountTables, restoreCountTables, blockLabel, scopeText, fmtCount, normalizeOptions } from '../count.js';
+import { countBlocks, countCsv, createCountTable, refreshCountTables, restoreCountTables, scopeText, fmtCount, normalizeOptions } from '../count.js';
 import { voltcadXdata } from '../dxfcompat.js';
 import { newId } from '../editor.js';
 import { t, numLocale } from '../i18n.js';
+import { blockText, stateText, countText } from '../symtext.js';
+import { matchesShown } from '../i18n-data.js';
 
 const PREF_KEY = 'voltcad.count';
 const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
@@ -224,18 +226,18 @@ function renderPalette(el) {
   const table = h('table', { class: 'count-table' });
   const head = h('tr', {}, h('th', {}, t('Blok / sembol')), ...o.attrs.map((tv) => h('th', {}, tv)), o.byLayer ? h('th', {}, t('Katman')) : null, h('th', { style: 'text-align:right' }, t('Adet')), h('th', { title: t('Olası hata') }, ''));
   const fillRows = () => {
-    const q = S.filter.trim().toLocaleLowerCase('tr');
-    const rows = r.rows.filter((x) => !q || `${x.label} ${x.name} ${Object.values(x.attrs).join(' ')} ${x.layer}`.toLocaleLowerCase('tr').includes(q));
+    const q = S.filter.trim();
+    const rows = r.rows.filter((x) => matchesShown(q, `${x.label} ${x.name} ${Object.values(x.attrs).join(' ')} ${x.layer}`, countText(x)));
     table.replaceChildren(head);
     for (const x of rows) {
       const warn = [x.dup ? t('{n} üst üste kopya', { n: x.dup }) : '', x.exploded ? t('{n} patlatılmış olabilir', { n: x.exploded }) : ''].filter(Boolean).join(', ');
       const tr = h('tr', {
-        title: t('{name}{state}\nÜst düzey: {top} · iç içe: {nested}\nKatman: {layers}\nTıkla: vurgula + seç · Çift tıkla: yakınlaş', { name: x.name, state: x.state ? t(' · durum: {state}', { state: x.state }) : '', top: fmtCount(x.top), nested: fmtCount(x.nested), layers: [...x.layers].join(', ') }),
+        title: t('{name}{state}\nÜst düzey: {top} · iç içe: {nested}\nKatman: {layers}\nTıkla: vurgula + seç · Çift tıkla: yakınlaş', { name: x.name, state: x.state ? t(' · durum: {state}', { state: stateText(x.name, x.state) }) : '', top: fmtCount(x.top), nested: fmtCount(x.nested), layers: [...x.layers].join(', ') }),
         style: S.hl === x.key ? 'background:var(--bg3)' : null,
-        onclick: () => { S.hl = x.key; setMarks(doc, x.pts, 'hl'); selectIds(x.ids); fillRows(); H.app.message?.(t('{label}: {n} adet{nested}', { label: x.label, n: fmtCount(x.count), nested: x.nested ? t(' ({n} iç içe — seçimde üst bloklar)', { n: fmtCount(x.nested) }) : '' })); },
+        onclick: () => { S.hl = x.key; setMarks(doc, x.pts, 'hl'); selectIds(x.ids); fillRows(); H.app.message?.(t('{label}: {n} adet{nested}', { label: countText(x), n: fmtCount(x.count), nested: x.nested ? t(' ({n} iç içe — seçimde üst bloklar)', { n: fmtCount(x.nested) }) : '' })); },
         ondblclick: () => zoomPts(x.pts),
       },
-      h('td', {}, x.label),
+      h('td', {}, countText(x)),
       ...o.attrs.map((tv) => h('td', {}, x.attrs[tv] || '—')),
       o.byLayer ? h('td', {}, x.layer) : null,
       h('td', { class: 'n' }, fmtCount(x.count), x.nested && x.top ? h('small', { class: 'muted', title: t('iç içe') }, t(' ({n} iç)', { n: fmtCount(x.nested) })) : x.nested ? h('small', { class: 'muted' }, t(' (iç)')) : null),
@@ -275,14 +277,14 @@ function renderIssues(h, r, doc, el) {
     h('button', { style: 'flex:1;min-width:0', title: t('Göster ve seç'), onclick }, text, h('small', {}, sub)), extra));
   const at = (pt) => `(${nf(pt[0])}; ${nf(pt[1])})`;
   for (const g of I.duplicates.slice(0, 200)) {
-    item(`⚠ ${g.label}${g.state ? ` — ${g.state}` : ''} × ${fmtCount(g.n)}`, t('üst üste {at}', { at: at(g.pt) }), () => { setMarks(doc, [g.pt], 'issue'); selectIds(g.ids); zoomPts([g.pt]); },
+    item(`⚠ ${countText(g)} × ${fmtCount(g.n)}`, t('üst üste {at}', { at: at(g.pt) }), () => { setMarks(doc, [g.pt], 'issue'); selectIds(g.ids); zoomPts([g.pt]); },
       g.ids.length > 1 ? h('button', { class: 'btn small', type: 'button', title: t('İlki dışındaki kopyaları seç (Del ile silebilirsiniz)'), onclick: () => { setMarks(doc, [g.pt], 'issue'); selectIds(g.ids.slice(1)); } }, t('Fazlayı seç')) : null);
   }
   for (const g of I.exploded.slice(0, 200)) {
-    item(`⚠ ${g.label}${g.state ? ` — ${g.state}` : ''}`, t('patlatılmış olabilir {at} · {n} nesne', { at: at(g.pt), n: g.ids.length }), () => { setMarks(doc, [g.pt], 'issue'); selectIds(g.ids); zoomPts([g.pt]); },
+    item(`⚠ ${countText(g)}`, t('patlatılmış olabilir {at} · {n} nesne', { at: at(g.pt), n: g.ids.length }), () => { setMarks(doc, [g.pt], 'issue'); selectIds(g.ids); zoomPts([g.pt]); },
       h('button', { class: 'btn small', type: 'button', title: t('Bu nesneleri silip yerine aynı konum/açı/ölçekte blok ekler (geri alınabilir)'), onclick: () => { reblock(doc, g); } }, t('Bloğa çevir')));
   }
-  for (const m of I.missing) item(`⚠ ${m.label} × ${fmtCount(m.count)}`, t('blok tanımı yok'), () => { selectIds(m.ids); });
+  for (const m of I.missing) item(`⚠ ${blockText(m.name)} × ${fmtCount(m.count)}`, t('blok tanımı yok'), () => { selectIds(m.ids); });
   return h('details', { open: S.issuesOpen, ontoggle: (e) => { S.issuesOpen = e.target.open; } },
     h('summary', { class: 'section-title', style: 'cursor:pointer' }, t('Olası hatalar — {list}', { list: [nDup && t('{n} kopya', { n: nDup }), I.exploded.length && t('{n} patlatılmış', { n: I.exploded.length }), I.missing.length && t('{n} tanımsız', { n: I.missing.length })].filter(Boolean).join(', ') || '—' })),
     list,
@@ -302,9 +304,9 @@ function reblock(doc, g) {
   const ins = { type: 'INSERT', layer, colorIndex: 256, name: g.name, insertionPoint: { x: r12(g.pt[0]), y: r12(g.pt[1]), z: 0 }, xScale: g.sc, yScale: g.mir ? -g.sc : g.sc, zScale: g.sc, rotation: r12(g.rot), columnCount: 1, rowCount: 1 };
   if (g.state) ins._state = g.state;
   const nid = newId();
-  doc.commit(t('Bloğa çevir: {name}', { name: blockLabel(g.name) }), [...g.ids.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null })), { id: nid, before: null, after: ins }]);
+  doc.commit(t('Bloğa çevir: {name}', { name: blockText(g.name) }), [...g.ids.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null })), { id: nid, before: null, after: ins }]);
   selectIds([nid]);
-  H.toast(t('{name}: {n} nesne bloğa çevrildi', { name: blockLabel(g.name), n: g.ids.length }));
+  H.toast(t('{name}: {n} nesne bloğa çevrildi', { name: blockText(g.name), n: g.ids.length }));
 }
 
 // ---------------- araçlar ----------------
@@ -320,10 +322,10 @@ function countPickTool(ed) {
       const r = countBlocks(ed.doc, opts);
       const pts = r.rows.flatMap((x) => x.pts), ids = [...new Set(r.rows.flatMap((x) => x.ids))];
       picked.push(bn);
-      S.filter = blockLabel(bn);
+      S.filter = blockText(bn);
       setMarks(ed.doc, pts, 'hl');
       ed.sel.clear(); for (const x of ids) ed.sel.add(x); ed.selectionChanged();
-      ed.app.message?.(t('{name}: {n} adet ({scope}{nested}) — başka bloğa tıklayın, Enter: liste', { name: blockLabel(bn), n: fmtCount(r.total), scope: scopeText(r.options), nested: r.nested ? t(', {n} iç içe', { n: fmtCount(r.nested) }) : '' }));
+      ed.app.message?.(t('{name}: {n} adet ({scope}{nested}) — başka bloğa tıklayın, Enter: liste', { name: blockText(bn), n: fmtCount(r.total), scope: scopeText(r.options), nested: r.nested ? t(', {n} iç içe', { n: fmtCount(r.nested) }) : '' }));
     },
     onValue(s) {
       const v = up(s);

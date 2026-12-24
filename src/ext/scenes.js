@@ -613,7 +613,7 @@ function studyPanel(H, doc, st, study, rerender) {
   showResult();
   return h('div', {},
     h('h4', {}, t('Çalışma')),
-    h('div', { class: 'row' }, h('label', {}, 'Ad '), studyName),
+    h('div', { class: 'row' }, h('label', {}, t('Ad') + ' '), studyName),
     h('div', { class: 'muted' }, t('Alan {v} m² · {n} armatür eklemesi · hesap {v1}', { v: fmt(ringArea(study.ring) * (study.toM || 1) ** 2, 2), n: study.lums.length, v1: study.computedAt ? study.computedAt.slice(0, 16).replace('T', ' ') : '—' })),
     h('div', { class: 'row', style: 'flex-wrap:wrap' },
       h('label', {}, t('Çalışma düzlemi m ')), pin('wp'), h('label', {}, ' MF '), pin('MF', { min: '0', max: '1', step: '0.01' }),

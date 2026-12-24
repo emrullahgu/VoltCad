@@ -43,6 +43,7 @@ import { newId } from '../editor.js';
 import { S as CAT, loadGeneric, applyToProject, syncProjectLayer } from './catalog.js';
 import { updateFieldsNow } from './fields.js';
 import { t, tn, numLocale, getOutLang } from '../i18n.js';
+import { recordText } from '../catalog.js';
 
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc;
@@ -220,7 +221,7 @@ async function devSelectDialog() {
       const btn = (label, title, onclick) => h('button', { class: 'btn small', type: 'button', title, onclick }, label);
       const rows = r.results.slice(0, 200).map((x, i) => h('tr', {},
         h('td', { style: 'text-align:right' }, String(i + 1)),
-        h('td', { title: x.rec.id }, x.rec.description),
+        h('td', { title: x.rec.id }, recordText(x.rec)),
         h('td', {}, KINDS[x.rec.kind] || x.rec.kind),
         h('td', { style: 'text-align:right' }, x.In != null ? `${x.In} A` : '—'),
         h('td', { style: 'text-align:right' }, x.Icap != null ? `${x.Icap} kA` : '—'),
@@ -229,7 +230,7 @@ async function devSelectDialog() {
           btn(t('Ata'), st.target ? t('{label} ana işlevine ata', { label: st.target.label }) : t('Seçili sembollere ata'), () => { try { const n = assignToTarget(x.rec, st.target, h0.editor); msg(tn('{id} atandı ({n} sembol)', n, { id: x.rec.id })); } catch (err) { msg(err.message, true); } }),
           st.circuit && canApplyToCircuit(x.rec) ? btn(t('Devreye'), t('{label} devresine uygula', { label: st.circuit.label }), () => { try { const ch = applyToProject(x.rec.id, { type: 'circuit', panel: st.circuit.panel, index: st.circuit.index, part: 'device' }); msg(tn('{label}: {n} alan güncellendi{v}', ch.length, { label: st.circuit.label, v: ch.warnings?.length ? ' — ' + ch.warnings.map((w) => w.msg).join('; ') : '' })); } catch (err) { msg(err.message, true); } }) : null)));
       const fs = failStats(r.rejected);
-      const rejRows = st.showRejected ? r.rejected.map((x) => h('tr', { class: 'muted' }, h('td', {}, '✕'), h('td', {}, x.rec.description), h('td', {}, KINDS[x.rec.kind] || x.rec.kind), h('td', { colspan: 4, style: 'white-space:normal' }, x.fails.map((c) => c.text).join(' · ')))) : [];
+      const rejRows = st.showRejected ? r.rejected.map((x) => h('tr', { class: 'muted' }, h('td', {}, '✕'), h('td', {}, recordText(x.rec)), h('td', {}, KINDS[x.rec.kind] || x.rec.kind), h('td', { colspan: 4, style: 'white-space:normal' }, x.fails.map((c) => c.text).join(' · ')))) : [];
       out.replaceChildren(
         h('p', {}, h('b', {}, tn('{n} uygun kayıt', r.results.length)), ` — ${requirementText(st.req)}${r.rejected.length ? t(' · elenen {n}{v}', { n: r.rejected.length, v: fs.length ? t(' (en sık: {v})', { v: fs.slice(0, 3).map((x) => `${x.key} ${x.n}`).join(', ') }) : '' }) : ''}`),
         h('table', { class: 'grid' }, h('tr', {}, ...['#', t('Kayıt'), t('Tür'), 'In', t('Kesme'), t('Özet / sıralama nedeni'), ''].map((tl) => h('th', {}, tl))), ...rows, ...rejRows));

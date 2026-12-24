@@ -6,11 +6,22 @@
 //   COSTEXPORT, MALIYETCSV             maliyet tablosunu CSV (Excel) olarak kaydeder
 // Eşlemeler ve fiyat listeleri proje verisinde saklanır (project.ext.boqcost → .vcad ve tarayıcı).
 import { registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem, registerInit, extData, getHost, onActiveDoc } from '../ext-api.js';
-import { defaultState, normalizeState, costQuantities, computeCost, autoMatch, resolvePrice, costCsv, CATS, UNASSIGNED, STATUS_TEXT, COST_NOTES } from '../boqcost.js';
+import { defaultState, normalizeState, costQuantities, computeCost, autoMatch, resolvePrice, costCsv, CATS, UNASSIGNED, STATUS_TEXT, COST_NOTES, DEFAULT_LINEAR_RULES } from '../boqcost.js';
 import { parsePriceList, priceListCsv, decodeBytes, TEMPLATE_CSV, EXAMPLE_CSV, currencyCode, unitLabel, newListId } from '../prices.js';
-import { t, getOutLang, numLocale, tOut } from '../i18n.js';
+import { t, getOutLang, numLocale, tOut, N_ } from '../i18n.js';
+import { tData, matchesShown } from '../i18n-data.js';
+import { itemText, unitText } from '../symtext.js';
 
 const KEY = 'boqcost';
+// Gösterim yardımcıları: satır anahtarı, eşleme, CSV ve rapor Türkçe kaynak metni kullanır; yalnız sekmedeki yazı çevrilir
+const EXTRA_CAT = N_('Ek kalemler');
+const unitShown = (u) => unitText(unitLabel(u));
+const catShown = (c) => (CATS.includes(c) ? t(c) : c);
+const panelShown = (p) => (p === UNASSIGNED ? t(UNASSIGNED) : p);
+/** Kalemin adı: elle eklenen (kullanıcı) kalem aynen, çizim / cetvel kalemi arayüz dilinde */
+const itemShown = (L, st) => (st.extra.some((x) => x.item === L.item && (x.cat || EXTRA_CAT) === L.cat) ? L.item : itemText(L.item));
+/** Gösterilen metni saklanan Türkçe karşılığına çevirir (alan değiştirilmeden bırakıldıysa) */
+const toStored = (shown, sources, show) => sources.find((s) => show(s) === shown) ?? shown;
 let fallback = null;
 
 /** Proje kapsamlı durum (proje yoksa oturumluk) */
@@ -200,17 +211,17 @@ function render(el) {
 
   // poz önerileri (datalist)
   const dl = h('datalist', { id: 'boqcost-poz' });
-  for (const l of st.lists) for (const it of l.items) dl.append(h('option', { value: it.poz }, `${it.desc} — ${it.price == null ? t('fiyat yok') : money(it.price, it.currency)}/${unitLabel(it.unit) || '?'}${st.lists.length > 1 ? ` [${l.name}]` : ''}`));
+  for (const l of st.lists) for (const it of l.items) dl.append(h('option', { value: it.poz }, `${it.desc} — ${it.price == null ? t('fiyat yok') : money(it.price, it.currency)}/${unitShown(it.unit) || '?'}${st.lists.length > 1 ? ` [${l.name}]` : ''}`));
 
   const tableBox = h('div');
   function rowEl(L) {
     const open = UI.open.has(L.key);
     const amt = L.status === 'ok' || L.status === 'warn' ? money(L.amount, cur) : L.amountForeign != null ? money(L.amountForeign, L.currency) : '';
     const flag = L.status === 'ok' ? '' : L.status === 'skip' ? '—' : L.status === 'unmapped' ? '○' : '⚠';
-    const tr = h('tr', { title: [L.poz ? `${L.poz}: ${L.pozDesc}` : STATUS_TEXT[L.status], ...L.warnings].filter(Boolean).join('\n'), onclick: () => { if (open) UI.open.delete(L.key); else UI.open.add(L.key); drawTable(); } },
-      h('td', {}, h('span', { style: L.status === 'ok' ? '' : L.status === 'unmapped' || L.status === 'skip' ? 'opacity:.65' : 'color:var(--danger)' }, `${flag ? flag + ' ' : ''}${L.item}`),
+    const tr = h('tr', { title: [L.poz ? `${L.poz}: ${L.pozDesc}` : STATUS_TEXT[L.status] && t(STATUS_TEXT[L.status]), ...L.warnings].filter(Boolean).join('\n'), onclick: () => { if (open) UI.open.delete(L.key); else UI.open.add(L.key); drawTable(); } },
+      h('td', {}, h('span', { style: L.status === 'ok' ? '' : L.status === 'unmapped' || L.status === 'skip' ? 'opacity:.65' : 'color:var(--danger)' }, `${flag ? flag + ' ' : ''}${itemShown(L, st)}`),
         L.poz ? h('div', { class: 'muted', style: 'font-size:11px' }, `${L.poz}${L.ref?.auto ? t(' (oto)') : ''}${L.wastePct ? t(' · fire %{wastePct}', { wastePct: qtyF(L.wastePct) }) : ''}`) : null),
-      h('td', { class: 'n' }, `${qtyF(L.qty)} ${unitLabel(L.unit)}`),
+      h('td', { class: 'n' }, `${qtyF(L.qty)} ${unitShown(L.unit)}`),
       h('td', { class: 'n' }, amt));
     if (!open) return [tr];
     return [tr, h('tr', {}, h('td', { colspan: '3', style: 'cursor:default' }, editor(L)))];
@@ -221,24 +232,23 @@ function render(el) {
       onchange: (e) => set(() => { const v = e.target.value.trim(); if (!v) delete st.map[L.key]; else { const hit = resolvePrice(st.lists, { poz: v }); st.map[L.key] = { ...m, poz: hit ? hit.item.poz : v, list: hit?.list.id, auto: false, skip: false }; } }) });
     const wasteIn = h('input', { type: 'number', min: '0', max: '100', step: 'any', value: m.waste ?? '', placeholder: L.item_?.waste != null ? t('poz: {waste}', { waste: qtyF(L.item_.waste) }) : st.catWaste[L.cat] != null && st.catWaste[L.cat] !== '' ? t('kategori: {v}', { v: qtyF(st.catWaste[L.cat]) }) : '0',
       onchange: (e) => set(() => { const v = e.target.value; st.map[L.key] = { ...m }; if (v === '') delete st.map[L.key].waste; else st.map[L.key].waste = Math.min(100, Math.max(0, +v)); }) });
-    const panels = Object.entries(L.byPanel || {}).map(([p, v]) => `${p}: ${qtyF(v)}${L.byPanelAmount?.[p] != null ? ` (${money(L.byPanelAmount[p], cur)})` : ''}`).join(' · ');
+    const panels = Object.entries(L.byPanel || {}).map(([p, v]) => `${panelShown(p)}: ${qtyF(v)}${L.byPanelAmount?.[p] != null ? ` (${money(L.byPanelAmount[p], cur)})` : ''}`).join(' · ');
     return h('div', { class: 'prop-grid', style: 'padding:4px 0', onclick: (e) => e.stopPropagation() },
       h('label', {}, t('Poz')), pozIn,
       h('label', {}, t('Fire %')), wasteIn,
       L.poz ? h('label', {}, t('Birim fiyat')) : null,
-      L.poz ? h('div', { class: 'ro' }, t('{v} / {v2}{v3} · işçilik %{laborPct} · {listName}', { v: L.unitPrice == null ? '—' : money(L.unitPrice, L.currency), v2: unitLabel(L.priceUnit) || '?', v3: L.rate != null && L.currency !== cur ? ` × ${qtyF(L.rate)}` : '', laborPct: qtyF(L.laborPct), listName: L.listName })) : null,
+      L.poz ? h('div', { class: 'ro' }, t('{v} / {v2}{v3} · işçilik %{laborPct} · {listName}', { v: L.unitPrice == null ? '—' : money(L.unitPrice, L.currency), v2: unitShown(L.priceUnit) || '?', v3: L.rate != null && L.currency !== cur ? ` × ${qtyF(L.rate)}` : '', laborPct: qtyF(L.laborPct), listName: L.listName })) : null,
       L.poz ? h('label', {}, t('Miktar (fire)')) : null,
-      L.poz ? h('div', { class: 'ro' }, `${qtyF(L.qtyGross)} ${unitLabel(L.unit)}${L.factor !== 1 && L.factor != null ? ` → ×${L.factor} ${unitLabel(L.priceUnit)}` : ''}`) : null,
-      h('label', {}, 'Panolar'), h('div', { class: 'ro' }, panels || '—'),
-      L.note ? h('label', {}, 'Not') : null, L.note ? h('div', { class: 'ro' }, L.note) : null,
+      L.poz ? h('div', { class: 'ro' }, `${qtyF(L.qtyGross)} ${unitShown(L.unit)}${L.factor !== 1 && L.factor != null ? ` → ×${L.factor} ${unitShown(L.priceUnit)}` : ''}`) : null,
+      h('label', {}, t('Panolar')), h('div', { class: 'ro' }, panels || '—'),
+      L.note ? h('label', {}, t('Not')) : null, L.note ? h('div', { class: 'ro' }, L.note) : null,
       ...L.warnings.map((w) => h('div', { style: 'grid-column:1/-1;color:var(--danger);font-size:11px' }, w)),
       h('div', { style: 'grid-column:1/-1;display:flex;gap:4px;flex-wrap:wrap' },
         h('label', { class: 'chk', title: t('Kalem maliyete girmez (ör. antet bloğu)') }, h('input', { type: 'checkbox', checked: !!m.skip, onchange: (e) => set(() => { st.map[L.key] = { ...m, skip: e.target.checked }; }) }), t('Hariç tut')),
         m.poz || m.skip || m.waste != null ? btn(t('Eşlemeyi kaldır'), '', () => set(() => { delete st.map[L.key]; })) : null));
   }
   function drawTable() {
-    const f = UI.filter.trim().toLocaleLowerCase('tr-TR');
-    const match = (L) => !f || `${L.cat} ${L.item} ${L.poz || ''} ${L.pozDesc || ''}`.toLocaleLowerCase('tr-TR').includes(f);
+    const match = (L) => matchesShown(UI.filter.trim(), `${L.cat} ${L.item} ${L.poz || ''} ${L.pozDesc || ''}`, `${catShown(L.cat)} ${itemShown(L, st)} ${L.poz || ''} ${L.pozDesc || ''}`);
     const body = h('tbody');
     const head = (tv, extra = '') => body.append(h('tr', {}, h('th', { colspan: '3', style: 'text-align:left' }, tv, extra ? h('span', { class: 'muted', style: 'float:right;font-weight:400' }, extra) : null)));
     const lines = cost.lines.filter(match);
@@ -246,7 +256,7 @@ function render(el) {
       const panelNames = [...new Set(lines.flatMap((L) => Object.keys(L.byPanel || {})))].sort((a, b) => (a === UNASSIGNED) - (b === UNASSIGNED) || a.localeCompare(b, 'tr', { numeric: true }));
       for (const p of panelNames) {
         const tot = cost.byPanel.find((x) => x.panel === p);
-        head(p, tot ? money(tot.amount, cur) : '');
+        head(panelShown(p), tot ? money(tot.amount, cur) : '');
         for (const L of lines.filter((x) => x.byPanel?.[p])) {
           const share = { ...L, qty: L.byPanel[p], amount: L.byPanelAmount?.[p] ?? 0, amountForeign: L.amountForeign != null && L.qty ? L.amountForeign * L.byPanel[p] / L.qty : null };
           body.append(...rowEl(share));
@@ -257,7 +267,7 @@ function render(el) {
       const cats = [...new Set(list.map((L) => L.cat))];
       for (const k of cats) {
         const tot = cost.byCat.find((x) => x.cat === k);
-        head(k, tot ? money(tot.amount, cur) : '');
+        head(catShown(k), tot ? money(tot.amount, cur) : '');
         for (const L of list.filter((x) => x.cat === k)) body.append(...rowEl(L));
       }
       if (!list.length) body.append(h('tr', {}, h('td', { colspan: '3', class: 'muted' }, view === 'todo' ? t('Eşlenmemiş ya da sorunlu kalem yok') : t('Metraj kalemi yok — pano cetveli (PANO) oluşturun ya da çizime sembol ekleyin'))));
@@ -292,35 +302,35 @@ function render(el) {
         h('input', { type: 'checkbox', checked: !!st.vatOn, onchange: (e) => set(() => { st.vatOn = e.target.checked; }) }),
         h('input', { type: 'number', min: '0', max: '100', step: 'any', value: st.vatPct, style: 'width:70px', title: t('KDV oranı % (proje tarihindeki yürürlükteki oran)'), onchange: (e) => set(() => { st.vatPct = Math.min(100, Math.max(0, +e.target.value || 0)); }) }), '%'),
       ...[...new Set(curs)].flatMap((k) => [h('label', {}, `1 ${k} =`), h('div', { class: 'row', style: 'gap:4px;align-items:center' },
-        h('input', { type: 'number', min: '0', step: 'any', value: st.rates[k] ?? '', placeholder: 'kur', style: 'width:100px', onchange: (e) => set(() => { st.rates[k] = e.target.value === '' ? '' : Math.max(0, +e.target.value); }) }), cur)]),
+        h('input', { type: 'number', min: '0', step: 'any', value: st.rates[k] ?? '', placeholder: t('kur'), style: 'width:100px', onchange: (e) => set(() => { st.rates[k] = e.target.value === '' ? '' : Math.max(0, +e.target.value); }) }), cur)]),
       h('div', { style: 'grid-column:1/-1;font-weight:700;font-size:12px;margin-top:4px' }, t('Kategori varsayılan fire %')),
-      ...[...new Set([...CATS.filter((k) => q.rows.some((r) => r.cat === k)), ...q.rows.map((r) => r.cat)])].flatMap((k) => [h('label', {}, k),
+      ...[...new Set([...CATS.filter((k) => q.rows.some((r) => r.cat === k)), ...q.rows.map((r) => r.cat)])].flatMap((k) => [h('label', {}, catShown(k)),
         h('input', { type: 'number', min: '0', max: '100', step: 'any', value: st.catWaste[k] ?? '', placeholder: '0', title: t('Pozda ya da kalemde fire belirtilmemişse'), onchange: (e) => set(() => { if (e.target.value === '') delete st.catWaste[k]; else st.catWaste[k] = Math.min(100, Math.max(0, +e.target.value)); }) })]),
       h('div', { style: 'grid-column:1/-1;font-weight:700;font-size:12px;margin-top:4px' }, t('Miktar kaynakları')),
       h('label', { class: 'chk', style: 'grid-column:1/-1' }, h('input', { type: 'checkbox', checked: !!st.nested, onchange: (e) => set(() => { st.nested = e.target.checked; }) }), t('İç içe blokları say (COUNT ile aynı model)')),
       h('label', { class: 'chk', style: 'grid-column:1/-1' }, h('input', { type: 'checkbox', checked: !!st.linear, onchange: (e) => set(() => { st.linear = e.target.checked; }) }), t('Kanal / boru boylarını katmandan al')),
       h('label', {}, t('Katman kuralları')),
       h('textarea', { rows: '3', style: 'width:100%;font-family:var(--font-mono);font-size:11px', title: t('Her satır: düzenli ifade => kalem adı (katman adında aranır, Türkçe karakter/büyük-küçük harf duyarsız)'),
-        onchange: (e) => set(() => { st.linearRules = e.target.value.split(/\r\n|\r|\n/).map((s) => s.trim()).filter(Boolean).map((s) => { const [p, ...l] = s.split('=>'); return { pattern: p.trim(), label: (l.join('=>').trim() || p.trim()) }; }); }) },
-      st.linearRules.map((r) => `${r.pattern} => ${r.label}`).join('\n'))));
+        onchange: (e) => set(() => { st.linearRules = e.target.value.split(/\r\n|\r|\n/).map((s) => s.trim()).filter(Boolean).map((s) => { const [p, ...l] = s.split('=>'); return { pattern: p.trim(), label: toStored(l.join('=>').trim() || p.trim(), DEFAULT_LINEAR_RULES.map((r) => r.label), tData) }; }); }) },
+      st.linearRules.map((r) => `${r.pattern} => ${tData(r.label)}`).join('\n'))));
 
   // ek kalemler
-  const xin = { cat: h('input', { placeholder: t('kategori'), value: 'Ek kalemler', style: 'width:100%' }), item: h('input', { placeholder: t('kalem (ör. Topraklama işçiliği)'), style: 'width:100%' }), unit: h('input', { placeholder: 'birim', value: 'adet', style: 'width:70px' }), qty: h('input', { type: 'number', step: 'any', min: '0', placeholder: 'miktar', style: 'width:80px' }), panel: h('input', { placeholder: t('pano (isteğe bağlı)'), style: 'width:100%' }) };
+  const xin = { cat: h('input', { placeholder: t('kategori'), value: t(EXTRA_CAT), style: 'width:100%' }), item: h('input', { placeholder: t('kalem (ör. Topraklama işçiliği)'), style: 'width:100%' }), unit: h('input', { placeholder: t('birim'), value: t('adet'), style: 'width:70px' }), qty: h('input', { type: 'number', step: 'any', min: '0', placeholder: t('miktar'), style: 'width:80px' }), panel: h('input', { placeholder: t('pano (isteğe bağlı)'), style: 'width:100%' }) };
   const extra = h('details', {},
     h('summary', { class: 'muted', style: 'cursor:pointer' }, t('Ek kalemler ({length})', { length: st.extra.length })),
     ...st.extra.map((x) => h('div', { class: 'row', style: 'gap:4px;align-items:center;margin-top:3px' },
-      h('span', { style: 'flex:1' }, `${x.item} — ${qtyF(x.qty)} ${x.unit}`, h('span', { class: 'muted' }, ` (${x.cat}${x.panel ? ', ' + x.panel : ''})`)),
+      h('span', { style: 'flex:1' }, `${x.item} — ${qtyF(x.qty)} ${unitShown(x.unit)}`, h('span', { class: 'muted' }, ` (${catShown(x.cat)}${x.panel ? ', ' + x.panel : ''})`)),
       btn(t('Sil'), '', () => set(() => { st.extra = st.extra.filter((y) => y !== x); }), 'btn small danger'))),
     h('div', { class: 'prop-grid', style: 'margin-top:6px' }, h('label', {}, t('Kategori')), xin.cat, h('label', {}, t('Kalem')), xin.item, h('label', {}, t('Miktar')), h('div', { class: 'row', style: 'gap:4px' }, xin.qty, xin.unit), h('label', {}, t('Pano')), xin.panel),
     btn(t('Ekle'), t('Çizimde/cetvelde olmayan kalem (işçilik, sarf malzemesi…)'), () => {
       const item = xin.item.value.trim(), qty = +xin.qty.value;
       if (!item || !(qty > 0)) { H.toast(t('Kalem adı ve pozitif miktar girin'), true); return; }
-      set(() => { st.extra.push({ id: newListId(), cat: xin.cat.value.trim() || 'Ek kalemler', item, unit: unitLabel(xin.unit.value) || 'adet', qty, panel: xin.panel.value.trim() }); });
+      set(() => { st.extra.push({ id: newListId(), cat: toStored(xin.cat.value.trim() || EXTRA_CAT, CATS, catShown), item, unit: unitLabel(toStored(xin.unit.value.trim(), ['adet', 'takım', 'götürü'], unitText)) || 'adet', qty, panel: xin.panel.value.trim() }); });
     }));
 
   el.replaceChildren(h('div', { class: 'muted', style: 'font-weight:700;margin-bottom:4px' }, t('Keşif / maliyet (canlı)')), sum, tools, viewSel, dl, tableBox,
     ...q.issues.map((tv) => h('p', { class: 'note', style: 'color:var(--danger)' }, tv)),
-    lists, settings, extra, ...COST_NOTES.map((n) => h('p', { class: 'note' }, n)));
+    lists, settings, extra, ...COST_NOTES.map((n) => h('p', { class: 'note' }, t(n))));
   el.scrollTop = keepScroll;
 }
 

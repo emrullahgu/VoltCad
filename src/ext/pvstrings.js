@@ -15,6 +15,8 @@ import { checkDesign, stringOptions, normalizeDesign, worstStatus, DEFAULTS, REF
 import { pvSummary, PV_KIND_LABEL } from '../pv/schema.js';
 import { registerPvPack, PV_PACK } from '../rules/pv-strings.js';
 import { t, tOut, tn, N_, numLocale, getOutLang } from '../i18n.js';
+import { recordText } from '../catalog.js';
+import { tData } from '../i18n-data.js';
 
 const KEY = 'pvstrings';
 let fallback = null;
@@ -125,7 +127,7 @@ export function importPanOndFile(name, data, { layer: layer0 = 'user' } = {}) {
     const rec = res.record;
     const rows = rec ? Object.entries(rec.pv).map(([k, v]) => h('tr', {}, h('td', {}, k), h('td', {}, Array.isArray(v) ? (Array.isArray(v[0]) ? tn('{n} nokta', v.length) : v.join(' / ')) : String(v)))) : [];
     f.append(h('h2', {}, t('FV verisi içe aktar — {name}', { name })),
-      rec ? h('p', {}, `${PV_KIND_LABEL[rec.kind]}: `, h('b', {}, rec.description), ` — ${pvSummary(rec)}`) : null,
+      rec ? h('p', {}, `${PV_KIND_LABEL[rec.kind]}: `, h('b', {}, recordText(rec)), ` — ${pvSummary(rec)}`) : null,
       ...res.errors.map((e) => h('div', { class: 'bad' }, e)),
       res.warnings.length ? h('details', { open: true }, h('summary', {}, tn('Uyarılar ({n})', res.warnings.length)), ...res.warnings.map((w) => h('div', { class: 'muted', style: 'font-size:11px' }, '• ' + w))) : null,
       rec ? h('div', { style: 'max-height:40vh;overflow:auto' }, h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, h('th', {}, t('Alan')), h('th', {}, t('Değer')))), h('tbody', {}, ...rows))) : null,
@@ -176,8 +178,8 @@ function view(onClose = null) {
     const recSel = (kind, slot) => {
       const list = pvRecords(kind);
       const cur = d[`${slot}Id`];
-      const opts = list.map((r) => h('option', { value: r.id, selected: r.id === cur }, `${r.description}${r.source?.typical ? t(' · örnek') : ''}`));
-      if (cur && !list.some((r) => r.id === cur)) opts.unshift(h('option', { value: cur, selected: true }, t('{v} (tasarımdaki kopya)', { v: d[`${slot}Label`] || cur })));
+      const opts = list.map((r) => h('option', { value: r.id, selected: r.id === cur }, `${recordText(r)}${r.source?.typical ? t(' · örnek') : ''}`));
+      if (cur && !list.some((r) => r.id === cur)) opts.unshift(h('option', { value: cur, selected: true }, t('{v} (tasarımdaki kopya)', { v: tData(d[`${slot}Label`] || cur) })));
       if (!cur) opts.unshift(h('option', { value: '', selected: true }, t('— seçin —')));
       return h('select', { 'data-k': slot, onchange: (e) => { const r = CAT.store.get(e.target.value); if (r) { assignRecord(d, r); persist(); build(); } } }, ...opts);
     };
@@ -190,7 +192,7 @@ function view(onClose = null) {
     add(t('En düşük ortam sıcaklığı [°C]'), num(d.site, 'Tmin'), t('Voc,maks bu sıcaklıkta (şafakta hücre ≈ ortam) hesaplanır — meteoroloji kayıtlarındaki en düşük değer'));
     add(t('En yüksek ortam sıcaklığı [°C]'), num(d.site, 'TambMax'), t('Vmp,min için en yüksek hücre sıcaklığı = ortam + (NOCT − 20)·G/800'));
     add(t('Işınım G [W/m²]'), num(d.site, 'G', { min: '0' }));
-    add(t('En yüksek hücre sıcaklığı elle [°C]'), num(d.site, 'TcellMax', { placeholder: 'NOCT\'tan' }), t('Boş: NOCT/NMOT bağıntısı; çatıya bitişik montajda daha yüksek değer girin'));
+    add(t('En yüksek hücre sıcaklığı elle [°C]'), num(d.site, 'TcellMax', { placeholder: t('NOCT\'tan') }), t('Boş: NOCT/NMOT bağıntısı; çatıya bitişik montajda daha yüksek değer girin'));
 
     sec(t('Ölçütler'));
     add('K_I (ISC MAX = K_I·ISC STC)', num(d.opts, 'kI', { min: String(KI_MIN), step: '0.05', placeholder: t('boş: kayıt önerisi / 1,25') }), t('{iscmax}; çift yüzlü modül ya da yansıma varsa daha büyük değer girin', { iscmax: REFS.iscmax }));

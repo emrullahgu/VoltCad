@@ -21,6 +21,7 @@ import { registerPvProtPack, PV_PROT_PACK } from '../rules/pv-protection.js';
 import { ensureSymbolBlock } from '../symbols.js';
 import { linePath } from '../editor.js';
 import { t, tOut, tn, tnOut, N_, fmtNum, fmtNumOut, parseNum, numLocale, getOutLang } from '../i18n.js';
+import { tData } from '../i18n-data.js';
 
 const KEY = 'pvelec';
 let fallback = null;
@@ -111,7 +112,7 @@ function view() {
     secT(t('String kablosu (H1Z2Z2-K)'));
     add(t('Uzunluk (tek yön) [m]'), num(c.string, 'L', { min: '0' }), t('En uzun string için modülden birleştirici kutuya / eviriciye'));
     add(t('Kesit'), sel(c.string, 'S', sOpts));
-    add(t('Döşeme'), sel(c.string, 'install', INSTALLS.map((k) => [k, INSTALL_LABEL[k]])));
+    add(t('Döşeme'), sel(c.string, 'install', INSTALLS.map((k) => [k, tData(INSTALL_LABEL[k])])));
     add(t('Ortam sıcaklığı [°C]'), num(c.string, 'Tamb'), t('Modül altında / güneşte: 70 °C ve üstü olabilir'));
     add(t('Gruplanan devre sayısı'), num(c.string, 'group', { min: '1', step: '1' }));
     add(t('Gruplama düzeni'), sel(c.string, 'groupMode', Object.entries(GROUP_MODES)));
@@ -120,7 +121,7 @@ function view() {
     add(t('MPPT başına kutu (alt dizi) sayısı'), num(c, 'nSub', { min: '1', step: '1' }));
     add(t('Ana DC kablo uzunluğu [m]'), num(c.main, 'L', { min: '0' }), t('Kutu → evirici (0: kutu evirici yanında)'));
     add(t('Ana DC kesit'), sel(c.main, 'S', sOpts));
-    add(t('Ana DC döşeme'), sel(c.main, 'install', INSTALLS.map((k) => [k, INSTALL_LABEL[k]])));
+    add(t('Ana DC döşeme'), sel(c.main, 'install', INSTALLS.map((k) => [k, tData(INSTALL_LABEL[k])])));
     add(t('Ana DC ortam [°C]'), num(c.main, 'Tamb'));
     add(t('Ana DC gruplanan devre'), num(c.main, 'group', { min: '1', step: '1' }));
     secT(t('Gerilim düşümü sınırları [%]'));
@@ -267,8 +268,8 @@ registerAction('pvtrreport', () => {
     const list = h('div', { style: 'max-height:30vh;overflow:auto;font-size:12px', 'data-pve': 'checklist' },
       ...(model?.checklist || []).map((it) => h('div', { title: it.refs.join('; ') },
         it.status === 'manual' || it.status === 'done'
-          ? h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!st.checklist[it.id]?.done, 'data-k': `cl-${it.id}`, onchange: (e) => { st.checklist[it.id] = { ...(st.checklist[it.id] || {}), done: e.target.checked }; persist(); } }), `${it.id} ${it.metin}`)
-          : h('span', {}, `${it.id} ${it.metin} — `, h('b', {}, it.label)))));
+          ? h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!st.checklist[it.id]?.done, 'data-k': `cl-${it.id}`, onchange: (e) => { st.checklist[it.id] = { ...(st.checklist[it.id] || {}), done: e.target.checked }; persist(); } }), `${it.id} ${tData(it.metin)}`)
+          : h('span', {}, `${it.id} ${tData(it.metin)} — `, h('b', {}, it.label)))));
     const make = async () => {
       try {
         const { bytes } = await buildTrReport(d, st.meta, st.checklist);
@@ -278,7 +279,7 @@ registerAction('pvtrreport', () => {
     };
     f.append(h('h2', {}, t('Lisanssız GES proje dosyası — {name}', { name: d.name || d.id })), g,
       h('h3', {}, tn('Kontrol listesi ({n} madde; hesapla denetlenenler otomatik)', TR_CHECKLIST.items.length)), list, msg,
-      h('p', { class: 'note' }, TR_CHECKLIST.notice),
+      h('p', { class: 'note' }, tData(TR_CHECKLIST.notice)),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
         h('button', { class: 'btn primary', type: 'button', onclick: make }, t('PDF oluştur'))));

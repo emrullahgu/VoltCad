@@ -16,6 +16,7 @@ import {
   transformerForDemand, summaryCsv, classify, parseSteps, formatSteps, PROFILE_FORMAT, REFS,
 } from '../demand.js';
 import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { tData } from '../i18n-data.js';
 
 const KEY = 'demand';
 export const DEFAULTS = { profile: '', useKs: false, buildingFactor: 1, reserve: 20, maxLoading: 100, n: 1, redundant: false, report: false, userProfiles: [] };
@@ -220,7 +221,7 @@ export function render(el) {
   const rerender = () => { persist(); render(el); };
   const S = () => demandState(); // yazma: ext verisini oluşturur
   const profs = allProfiles(st);
-  const profOpts = (cur, extra) => [...extra, ...profs.map((p) => [p.id, `${p.name}${p.builtin ? '' : t(' [kullanıcı]')}`])].map(([v, l]) => h('option', { value: v, selected: String(cur ?? '') === String(v) }, l));
+  const profOpts = (cur, extra) => [...extra, ...profs.map((p) => [p.id, p.builtin ? tData(p.name) : `${p.name}${t(' [kullanıcı]')}`])].map(([v, l]) => h('option', { value: v, selected: String(cur ?? '') === String(v) }, l));
   const title = (tt) => h('div', { class: 'section-title', style: 'margin:10px 0 4px;font-weight:700' }, tt);
 
   const A = computeDemand({ st });
@@ -235,7 +236,7 @@ export function render(el) {
 
   const out = [h('h3', { style: 'margin:4px 0' }, t('Talep katsayıları ve yük özeti')), g];
   const usedVerify = sum.panels.filter((p) => p.method === 'profil' && p.verify);
-  if (usedVerify.length) out.push(h('div', { style: `${WARN};font-size:12px;margin:6px 0` }, t('⚠ Kullanılan profil(ler) "kullanıcı doğrulamalı": {v} — katsayıları yürürlükteki yönetmelik/şartname ve EDAŞ koşullarıyla doğrulayın.', { v: [...new Set(usedVerify.map((p) => p.profileName))].join(', ') })));
+  if (usedVerify.length) out.push(h('div', { style: `${WARN};font-size:12px;margin:6px 0` }, t('⚠ Kullanılan profil(ler) "kullanıcı doğrulamalı": {v} — katsayıları yürürlükteki yönetmelik/şartname ve EDAŞ koşullarıyla doğrulayın.', { v: [...new Set(usedVerify.map((p) => tData(p.profileName)))].join(', ') })));
   if (A.error) out.push(h('div', { class: 'bad' }, t('Pano hesabı yapılamadı: {error}', { error: A.error })));
   for (const w of profileWarnings(st, P.list || [])) out.push(h('div', { style: `${WARN};font-size:12px;margin:6px 0`, 'data-demand': 'warn' }, '⚠ ' + w));
   for (const ip of st.invalidProfiles || []) {
@@ -259,7 +260,7 @@ export function render(el) {
         h('td', {}, h('input', { type: 'number', min: '1', step: '1', 'data-k': 'punits', style: 'width:52px', value: pn.demand?.units ?? '', placeholder: '1', title: t('Bu pano üst panoda kaç birim sayılır (ör. daire adedi) — "adede göre" tali kuralı için'), onchange: (e) => setD('units', +e.target.value > 0 ? Math.round(+e.target.value) : '') })),
         h('td', { style: 'text-align:right' }, f(r.installed)),
         h('td', { style: 'text-align:right' }, f(r.Pk)),
-        h('td', { style: 'text-align:right', title: r.method === 'profil' ? r.profileName : t('pano ks') }, `${f(r.k, 3)}${r.method === 'ks' ? ' (ks)' : ''}`),
+        h('td', { style: 'text-align:right', title: r.method === 'profil' ? tData(r.profileName) : t('pano ks') }, `${f(r.k, 3)}${r.method === 'ks' ? ' (ks)' : ''}`),
         h('td', { style: 'text-align:right;font-weight:600' }, f(r.Pt)),
         h('td', { style: 'text-align:right' }, f(r.S)),
         h('td', { style: 'text-align:right' }, f(r.I, 1)));
@@ -293,11 +294,11 @@ export function render(el) {
   for (const p of withCls) {
     const pn = byName2.get(p.name);
     const res = A.res.get(p.name);
-    const det = h('details', { 'data-demand-panel': p.name, style: 'margin:4px 0' }, h('summary', {}, `${p.name} — ${p.profileName}: ${f(p.Pk)} kW → ${f(p.Pt)} kW (k = ${f(p.k, 3)})`));
+    const det = h('details', { 'data-demand-panel': p.name, style: 'margin:4px 0' }, h('summary', {}, `${p.name} — ${tData(p.profileName)}: ${f(p.Pk)} kW → ${f(p.Pt)} kW (k = ${f(p.k, 3)})`));
     det.append(h('table', { class: 'count-table', style: 'font-size:11px' },
       h('thead', {}, h('tr', {}, ...[t('Sınıf'), t('Adet'), t('Kurulu kW'), t('Yöntem'), 'k', t('Talep kW'), t('Açılım')].map((tt) => h('th', {}, tt)))),
       h('tbody', {}, ...p.classes.map((c) => h('tr', {}, h('td', {}, c.label), h('td', { style: 'text-align:right' }, f(c.n, 0)), h('td', { style: 'text-align:right' }, f(c.P)),
-        h('td', { title: c.rule?.note || '' }, `${METHODS[c.method] || c.method}${c.ruleFrom === 'varsayılan' ? ' (vars.)' : ''}`), h('td', { style: 'text-align:right' }, f(c.f, 3)), h('td', { style: 'text-align:right' }, f(c.Pd)), h('td', {}, c.text))))));
+        h('td', { title: tData(c.rule?.note || '') }, `${METHODS[c.method] || c.method}${c.ruleFrom === t('varsayılan') ? t(' (vars.)') : ''}`), h('td', { style: 'text-align:right' }, f(c.f, 3)), h('td', { style: 'text-align:right' }, f(c.Pd)), h('td', {}, c.text))))));
     if (pn?.circuits?.length) {
       const rowsBy = new Map((res?.rows || []).filter((x) => !x.virtual).map((x) => [x.no, x]));
       det.append(h('div', { style: 'font-size:11px;margin-top:4px' }, t('Devre sınıfları (otomatik: açıklama ve devre türünden):')),
@@ -325,8 +326,8 @@ export function render(el) {
     h('button', { class: 'btn small', type: 'button', 'data-act': 'export', onclick: () => { if (vp) H.saveBlob(`${vp.id}.json`, profileJson(vp), 'application/json', [{ name: t('Talep profili (JSON)'), extensions: ['json'] }]); } }, t('JSON dışa aktar')),
     vp && !vp.builtin ? h('button', { class: 'btn small', type: 'button', 'data-act': 'delete', onclick: () => { deleteProfile(vp.id); viewId = null; render(el); } }, t('Sil')) : ''));
   if (vp) {
-    out.push(h('div', { style: 'font-size:11px;margin:4px 0' }, `${vp.status === 'kurgusal' ? t('KURGUSAL örnek') : vp.verify ? t('Kullanıcı doğrulamalı') : t('Doğrulandı (kullanıcı beyanı)')} · ${vp.source || t('kaynak belirtilmedi')}${vp.date ? ` · ${vp.date}` : ''}`),
-      ...(vp.notes || []).map((n) => h('div', { style: 'font-size:11px;opacity:.8' }, '• ' + n)));
+    out.push(h('div', { style: 'font-size:11px;margin:4px 0' }, `${vp.status === 'kurgusal' ? t('KURGUSAL örnek') : vp.verify ? t('Kullanıcı doğrulamalı') : t('Doğrulandı (kullanıcı beyanı)')} · ${tData(vp.source) || t('kaynak belirtilmedi')}${vp.date ? ` · ${vp.date}` : ''}`),
+      ...(vp.notes || []).map((n) => h('div', { style: 'font-size:11px;opacity:.8' }, '• ' + tData(n))));
     const editable = !vp.builtin;
     const live = editable ? demandState().userProfiles.find((x) => x.id === vp.id) : null;
     const setRule = (cls, patch) => {
@@ -358,7 +359,7 @@ export function render(el) {
         const from = vp.rules[cls] ? '' : t(' (varsayılan)');
         return h('tr', {}, h('td', {}, LOAD_CLASSES[cls] + from),
           h('td', {}, editable ? h('select', { onchange: (e) => setRule(cls, { method: e.target.value }) }, ...Object.entries(METHODS).map(([k, l]) => h('option', { value: k, selected: r.method === k }, l))) : METHODS[r.method] || r.method),
-          ruleCell(cls, r), h('td', {}, r.note || ''));
+          ruleCell(cls, r), h('td', {}, tData(r.note || '')));
       }))));
     if (editable) {
       out.push(h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(110px,45%) 1fr;margin-top:4px' },

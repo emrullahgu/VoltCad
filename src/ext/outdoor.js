@@ -18,6 +18,7 @@ import { computeObtrusive, normalizeObtrusiveRules, validateObtrusiveRules, DEFA
 import { _internal as LC } from './lightcalc.js';
 import { linePath } from '../editor.js';
 import { t, tOut, N_, numLocale, getOutLang, tn } from '../i18n.js';
+import { tData } from '../i18n-data.js';
 
 export const LAYER = 'E-AYD-DIS';
 const KEY = 'outdoor';
@@ -256,7 +257,7 @@ function openAreaDialog(ed, ids) {
     add(t('Ad (rapor)'), h('input', { value: P.name, oninput: (e) => { P.name = e.target.value; } }));
     add(t('Görev profili (DISKURAL tablosu)'), h('select', { onchange: (e) => { P.ref = e.target.value; last = null; } },
       h('option', { value: '', selected: !P.ref }, t('— elle gereksinim —')),
-      ...rules.profiles.map((p) => h('option', { value: p.ref, selected: P.ref === p.ref }, `${p.ref} — ${p.name}${p.sample ? t(' (KURGUSAL)') : ''}`))));
+      ...rules.profiles.map((p) => h('option', { value: p.ref, selected: P.ref === p.ref }, `${p.ref} — ${tData(p.name)}${p.sample ? t(' (KURGUSAL)') : ''}`))));
     add(t('Gereksinim Em [lx] / Uo / GRL / Ra (boş: profilden)'), h('span', { style: 'display:flex;gap:4px' }, num('Em', { style: 'width:70px', placeholder: 'Em' }), num('Uo', { style: 'width:60px', placeholder: 'Uo' }), num('GRL', { style: 'width:60px', placeholder: 'GRL' }), num('Ra', { style: 'width:60px', placeholder: 'Ra' })));
     add(t('Kurulu armatür Ra (boş: Ra denetlenmez)'), num('RaInst', { min: '0', max: '100', style: 'width:70px', placeholder: 'Ra' }));
     add(t('Yüzey kotu z [m] / eğim [°] / yükselen yön [°]'), h('span', { style: 'display:flex;gap:4px' }, num('z', { style: 'width:70px' }), num('slope', { style: 'width:60px' }), num('az', { style: 'width:60px' })));
@@ -350,7 +351,7 @@ function openObtrusiveDialog(ed, lines) {
     const add = (l, el) => g.append(h('label', {}, l), el);
     add(t('Ad (rapor)'), h('input', { value: P.name, oninput: (e) => { P.name = e.target.value; } }));
     add(t('Çevre bölgesi (kullanıcı seçer)'), h('select', { onchange: (e) => { P.zone = e.target.value; } },
-      ...ZONES.map((z) => h('option', { value: z, selected: P.zone === z }, `${z} — ${rules.zones.get(z)?.name || z}`))));
+      ...ZONES.map((z) => h('option', { value: z, selected: P.zone === z }, `${z} — ${tData(rules.zones.get(z)?.name) || z}`))));
     add(t('Dönem'), h('select', { onchange: (e) => { P.period = e.target.value; } },
       ...Object.entries(PERIODS).map(([k, l]) => h('option', { value: k, selected: P.period === k }, l))));
     add(t('Pencere alt / üst kotu [m]'), h('span', { style: 'display:flex;gap:4px' }, num('z0', { style: 'width:70px' }), num('z1', { style: 'width:70px' })));
@@ -364,7 +365,7 @@ function openObtrusiveDialog(ed, lines) {
         const r = cmdObtrusive(ed, lines, {});
         const z = r.res.zone;
         out.replaceChildren(
-          h('div', {}, t('{nLum} armatür (MF = 1); bölge {code} — {name}, {v}', { nLum: r.nLum, code: z.code, name: z.name, v: PERIODS[z.period] })),
+          h('div', {}, t('{nLum} armatür (MF = 1); bölge {code} — {name}, {v}', { nLum: r.nLum, code: z.code, name: tData(z.name), v: PERIODS[z.period] })),
           h('table', { class: 'tbl', style: 'font-size:12px' },
             h('tr', {}, ...[t('Pencere'), t('Ev maks lx'), t('Ev ort lx'), t('I maks cd'), t('Armatür')].map((tt) => h('th', {}, tt))),
             ...r.res.windows.map((w) => h('tr', {}, h('td', {}, w.name), h('td', {}, fx(w.EvMax, 2)), h('td', {}, fx(w.EvAvg, 2)), h('td', {}, fx(w.Imax, 0)), h('td', {}, w.Ilum?.name || w.Ilum?.typeId || '—')))),

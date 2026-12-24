@@ -219,7 +219,7 @@ async function hygieneDialog(ed) {
           : h('p', { class: 'muted' }, t('Ne yapılacağını görmek için "Önizle"ye basın (çizim değişmez).'));
         const ok = o.overkillOpts;
         f.replaceChildren(
-          h('h2', {}, 'Proje hijyeni (HIJYEN / CLEANUP)'),
+          h('h2', {}, t('Proje hijyeni (HIJYEN / CLEANUP)')),
           h('p', { class: 'muted' }, tn('Çizim: {name} · {size} nesne. Tüm adımlar tek geri alma adımıdır; önce önizleyin.', doc.items.size, { name: doc.name, size: fmtN(doc.items.size) })),
           h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:4px 24px' },
             h('div', {},
@@ -228,7 +228,7 @@ async function hygieneDialog(ed) {
               h('b', { style: 'display:block;margin-top:8px' }, t(STEPS[1].label)), box(o, 'degenerate', t('Sıfır uzunluklu / bozuk geometriyi sil')), box(o, 'emptyText', t('Boş yazıları sil')),
               h('b', { style: 'display:block;margin-top:8px' }, t(STEPS[2].label)), box(o, 'overkill', t('OVERKILL çalıştır')),
               h('div', { style: 'margin-left:20px' },
-                h('label', { class: 'chk' }, 'Tolerans ', numIn(ok, 'tol')),
+                h('label', { class: 'chk' }, t('Tolerans') + ' ', numIn(ok, 'tol')),
                 box(ok, 'plines', t('Polyline parçalarını iyileştir')), box(ok, 'overlap', t('Örtüşenleri birleştir')), box(ok, 'endToEnd', t('Uç uca olanları birleştir')),
                 box(ok, 'ignoreWidths', t('Parça genişliklerini yok say')),
                 h('div', { class: 'chk', style: 'flex-wrap:wrap' }, t('Yok say: '), ...IGNORE_PROPS.map((p) => h('label', { style: 'margin-right:6px' }, h('input', { type: 'checkbox', checked: ok.ignore.includes(p.key), onchange: (e) => { ok.ignore = e.target.checked ? [...new Set([...ok.ignore, p.key])] : ok.ignore.filter((k) => k !== p.key); res = null; render(); } }), ' ', p.label.toLowerCase()))),

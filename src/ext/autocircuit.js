@@ -381,7 +381,7 @@ async function auditDialog() {
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
         un.ids.length ? h('button', { class: 'btn', type: 'button', title: t('Atanmamış sembolleri seçip AUTODEVRE ile devrelere ayır'), onclick: () => { resolve(null); close(); const { editor } = H; editor.sel.clear(); for (const id of un.ids) editor.sel.add(id); editor.selectionChanged(); setTimeout(() => guard(autoCircuit, 'AUTODEVRE'), 0); } }, t('Atanmamışları AUTODEVRE ile dağıt')) : '',
         h('span', { style: 'flex:1' }),
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); setTimeout(() => guard(auditDialog, 'TESISATDENETIM'), 0); } }, 'Yenile'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); setTimeout(() => guard(auditDialog, 'TESISATDENETIM'), 0); } }, t('Yenile')),
         h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(null); close(); } }, t('Kapat'))));
   });
 }
