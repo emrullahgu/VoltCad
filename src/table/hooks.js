@@ -71,7 +71,7 @@ registerNativeHook({
 if (!(EXT.collabFields || []).some((x) => x.key === 'tablestyles')) registerCollabField({ key: 'tablestyles', label: t('Tablo stilleri') });
 registerLoadHook((db, doc) => { loadTables(db, doc); mergeXdataStyles(doc); });
 registerXdataField({ key: '_tbl', label: t('Tablo verisi'), inBlocks: true, get: () => '', set() {}, items: tableXdata, load: tableFromXdata });
-registerXdataField({ key: '_tlost', label: t('Tablo işareti'), get: (e) => (e._tlost ? '1' : ''), set: (e, v) => { if (e.type === 'INSERT' && v === '1') e._tlost = true; } });
+registerXdataField({ key: '_tlost', label: t('Tablo işareti'), get: (e) => (e._tlost ? '1' : ''), set: (e, v) => { if ((e.type === 'INSERT' || e.type === 'ACAD_TABLE') && v === '1') e._tlost = true; } });
 registerDxfWriter(writeTable);
 
 // ---------------------------------------------------------------- modeli olmayan tablo → model

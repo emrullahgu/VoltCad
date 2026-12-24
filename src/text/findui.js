@@ -90,6 +90,7 @@ export function openFindDialog(H, { initial = '' } = {}) {
     search();
     if (patch.locked) info.textContent += ` — ${tn('{n} eşleşme kilitli katmanda, değiştirilmedi', '{n} eşleşme kilitli katmanda, değiştirilmedi', patch.locked)}`;
     if (patch.skipped) info.textContent += ` — ${tn('{n} ölçü eşleşmesi değiştirilmedi (ölçü bloğundaki yazı farklı)', '{n} ölçü eşleşmesi değiştirilmedi (ölçü bloğundaki yazı farklı)', patch.skipped)}`;
+    if (patch.tables) info.textContent += ` — ${t('{n} tablo eşleşmesi değiştirilmedi (tablonun bir hücresindeki blok bulunamadı)', { n: patch.tables })}`;
   };
   q.addEventListener('input', () => { matches = []; });
   q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); search(); if (matches[0]) zoomTo(matches[0]); } });

@@ -15,6 +15,8 @@ import '../src/ext/vcad2.js';
 import { setText, cellAt, copyCells, pasteCells, sanitizeTable } from '../src/table/model.js';
 import { tableEntities, styleFor } from '../src/table/geom.js';
 import { editTable } from '../src/ext/table.js';
+import { findInDoc, buildReplacePatch } from '../src/text/findreplace.js';
+import { saveReport } from '../src/lossreport.js';
 
 const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
 function open(txt) {
@@ -109,7 +111,11 @@ test('bloğu hiç bulunamayan hücre: tablo düzenlenmez, çizimi ve kaydı duru
   assert.equal(msg[0][1], true);
   assert.match(save(doc), /ACAD_TABLE[\s\S]*PANO-A1/, 'dokunulmayan tablo kaynaktaki gibi yazılır');
   doc.modifyIds('taşı', [it.id], (e) => { e.insertionPoint = { ...e.insertionPoint, x: 150 }; });
-  const d2 = open(save(doc)), e2 = [...d2.items.values()][0].e;
+  const q = { query: 'Ad', matchCase: true }, rp = buildReplacePatch(doc, findInDoc(doc, 'Ad', q), 'Yeni', q);
+  assert.deepEqual([rp.count, rp.tables, rp.blocks.size], [0, 1, 0], 'yalnız çizimi değişen tablo kayıtta geri dönerdi');
+  const s2 = save(doc), d2 = open(s2), e2 = [...d2.items.values()][0].e;
+  assert.match(s2, /\n *0\r\nACAD_TABLE\r\n[\s\S]*PANO-A1/, 'taşınan tablo da ACAD_TABLE kalır');
+  assert.equal(saveReport(doc, { patch: true }).kept.ACAD_TABLE, 1);
   assert.equal(e2.insertionPoint.x, 150);
   assert.ok(slanted(d2, e2));
   assert.equal(toTable(d2, e2), null, 'yeniden açılınca da düzenlenmez');

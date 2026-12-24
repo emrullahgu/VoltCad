@@ -85,8 +85,10 @@ export function parseAcadTable(rec, ctx = {}) {
   for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) {
     const b = T.cells[r][c].blk;
     if (!b) continue;
+    const nul = b.nul; // bloksuz blok hücresi: çizimde de yoksa boştur (öznitelik kaydı ya da _tlost işareti varsa tutamaç sonradan kaybolmuştur)
+    delete b.nul;
     b.name ||= ctx.drawn?.(o, T, r, c) || '';
-    if (!b.name) { delete T.cells[r][c].blk; if (!covered(T, r, c)) o.lost = 1; } else if (b.att) b.att = ctx.attList?.(b.name, b.att) || b.att.map(([, s]) => ['', s]);
+    if (!b.name) { delete T.cells[r][c].blk; if (!nul && !covered(T, r, c)) o.lost = 1; } else if (b.att) b.att = ctx.attList?.(b.name, b.att) || b.att.map(([, s]) => ['', s]);
   }
   o.T = sanitizeTable(T);
   return o.T ? o : null;
@@ -94,7 +96,7 @@ export function parseAcadTable(rec, ctx = {}) {
 function parseCell(rec, s, e, ctx) {
   const x = {}, b = {};
   const att = [];
-  let text = '', inner = '', shown = '', nest = false, type = 1, w = 1, h = 1, fill = null, bg = null;
+  let text = '', inner = '', shown = '', nest = false, type = 1, w = 1, h = 1, fill = null, bg = null, nul = false;
   for (let i = s; i < e; i++) {
     const [c, v] = rec[i];
     if (nest) { if (c === 304) nest = false; else if (c === 1 || c === 2) inner += v; else if (c === 302 || c === 303) shown += v; continue; }
@@ -103,7 +105,7 @@ function parseCell(rec, s, e, ctx) {
     else if (c === 145) { const d = ((Math.round((num(v) * 180) / Math.PI) % 360) + 360) % 360; if (d) x.rot = d; } else if (c === 344) x.fd = hx(v);
     else if (c === 7) x.st = dec(v); else if (c === 140) x.h = num(v); else if (c === 170) x.al = int(v);
     else if (c === 64) { const k = col(v); if (k != null) x.c = k; } else if (c === 63) bg = col(v); else if (c === 283) fill = int(v);
-    else if (c === 340) { if (hx(v)) x.blk = { name: ctx.blockName?.(hx(v)) || '', k: 1, auto: 0 }; } else if (c === 144 && x.blk) x.blk.k = num(v);
+    else if (c === 340) { x.blk = { name: ctx.blockName?.(hx(v)) || '', k: 1, auto: 0 }; nul = !hx(v); } else if (c === 144 && x.blk) x.blk.k = num(v);
     else if (c === 331) att.push([hx(v), '']); else if (c === 300 && att.length) att.at(-1)[1] += dec(v); // bloğun öznitelikleri: ATTDEF tutamacı + değer
     else if (SIDE[c]) { const [k, p] = SIDE[c]; (b[k] ||= {})[p] = p === 'v' ? (int(v) ? 1 : 0) : int(v); }
   }
@@ -111,7 +113,7 @@ function parseCell(rec, s, e, ctx) {
   if (fill === 0) x.bg = 0; else if (bg != null) x.bg = bg;
   if (Object.keys(b).length) x.b = b;
   if (w > 1 || h > 1) x.ms = [Math.max(1, h), Math.max(1, w)];
-  if (type === 2) { if (x.blk && att.length) x.blk.att = att; } else {
+  if (type === 2) { if (x.blk && att.length) x.blk.att = att; if (nul && !att.length && !ctx.lost) x.blk.nul = 1; } else {
     delete x.blk;
     x.t = dec(text || inner || shown);
     const f = x.fd && ctx.formula?.(x.fd);
@@ -142,7 +144,8 @@ export function loadTables(db, doc) {
   /** ATTDEF tutamacı + değer → etiket + değer, blok tanımındaki sırayla (aynı etiketliler sırayla eşlenir: yazılmamış olanı varsayılanıyla araya girer). Tutamaç tanınmazsa bloğun i. (sabit olmayan) tanımı */
   const attList = (name, att) => {
     const b = doc.blocks.get(name), D = (b?.entities || []).filter((x) => x.type === 'ATTDEF' && !(x.flags & 2)), val = new Map(), rest = [];
-    att.forEach(([h, s], i) => { const k = D.findIndex((x) => x.handle && hx(x.handle) === h), n = k < 0 ? i : k; if (D[n] && !val.has(n)) val.set(n, s); else rest.push(['', s]); });
+    const at = att.map(([h]) => D.findIndex((x) => x.handle && hx(x.handle) === h)), fixed = (h) => (b?.entities || []).some((x) => x.type === 'ATTDEF' && x.flags & 2 && x.handle && hx(x.handle) === h);
+    att.forEach(([h, s], i) => { if (at[i] < 0 && fixed(h)) return; const n = at[i] >= 0 ? at[i] : at.includes(i) ? -1 : i; if (D[n] && !val.has(n)) val.set(n, s); else rest.push(['', s]); }); // sabit özniteliğin değeri bloktadır
     const def = attribsFor(b, { insertionPoint: { x: 0, y: 0 } });
     return [...D.flatMap((d, i) => (val.has(i) ? [[d.tag || '', val.get(i)]] : D.some((x, k) => k > i && val.has(k) && up(x.tag) === up(d.tag)) ? [[d.tag || '', def[i].text]] : [])), ...rest];
   };
@@ -157,15 +160,16 @@ export function loadTables(db, doc) {
   const conv = (e) => {
     const rec = e?.type === 'ACAD_TABLE' && P.tbl[hx(e.handle)];
     if (!rec) return null;
-    const o = parseAcadTable(rec, ctx), name = o && [o.name, blockName(o.br)].find((n) => n && doc.blocks.get(n)?.entities?.length);
+    const o = parseAcadTable(rec, { ...ctx, lost: e._tlost }), name = o && [o.name, blockName(o.br)].find((n) => n && doc.blocks.get(n)?.entities?.length);
     if (!o || !name || o.z < 0) { rep.failed++; return null; }
     const ins = { type: 'INSERT' };
     for (const k of KEEP) if (e[k] !== undefined) ins[k] = e[k];
     if (ins._pass?.xdict || ins._pass?.objs) { ins._pass = { ...ins._pass }; delete ins._pass.xdict; delete ins._pass.objs; if (!Object.keys(ins._pass).length) delete ins._pass; } // sözlükteki eski içerik (ACAD_XREC_ROUNDTRIP) bloğa taşınmaz; yama yolu kaynaktan yazar
     Object.assign(ins, { name, insertionPoint: o.ip, xScale: 1, yScale: 1, zScale: 1, rotation: Math.atan2(o.dir.y, o.dir.x), columnCount: 1, rowCount: 1, columnSpacing: 0, rowSpacing: 0, _table: true });
-    if (o.lost) { ins._tlost = true; rep.failed++; return ins; } // bloğu bulunamayan hücre: model kurulmaz, tablo çizimiyle kalır (düzenleme onu silerdi)
-    Object.assign(ins, { _tbl: o.T,
-      _tsrc: { rec, h: hx(e.handle), key: contentHash({ t: o.T }), name, nid: doc._nat?.id ?? null } });
+    // bloğu bulunamayan hücre: model kurulmaz, tablo çizimi ve kaynak kaydıyla kalır (düzenleme hücreyi silerdi)
+    Object.assign(ins, o.lost ? { _tlost: true } : { _tbl: o.T });
+    ins._tsrc = { rec, h: hx(e.handle), key: o.lost ? blockSig(doc.blocks.get(name)) : contentHash({ t: o.T }), name, nid: doc._nat?.id ?? null };
+    if (o.lost) { rep.failed++; return ins; }
     rep.tables++;
     return ins;
   };
@@ -180,7 +184,7 @@ export function loadTables(db, doc) {
 export function keepsNative(e, doc, patch) {
   const s = e?._tsrc;
   // kopya kaynak kaydını kullanmaz: iki ACAD_TABLE aynı *T bloğunu paylaşmasın
-  return !!(patch && s && Array.isArray(s.rec) && s.h && hx(e.handle) === s.h && s.nid === (doc?._nat?.id ?? null) && e.name === s.name && isTable(e) && contentHash({ t: e._tbl }) === s.key
+  return !!(patch && s && Array.isArray(s.rec) && s.h && hx(e.handle) === s.h && s.nid === (doc?._nat?.id ?? null) && e.name === s.name && (e._tlost ? blockSig(doc.blocks.get(e.name)) : isTable(e) && contentHash({ t: e._tbl })) === s.key
     && Math.abs((e.xScale ?? 1) - 1) < 1e-9 && Math.abs((e.yScale ?? 1) - 1) < 1e-9 && !(e.extrusionDirection?.z < 0) && !((e.columnCount || 1) > 1 || (e.rowCount || 1) > 1));
 }
 const COMMON = new Set([5, 6, 8, 48, 60, 62, 67, 100, 330, 370, 420, 440, 92, 160, 310]);
