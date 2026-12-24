@@ -16,6 +16,7 @@ import { nextGripMode, gripModeOf, gripModeMatrix } from './gripedit.js';
 import { entityGrips, stretchByGrips, gripOptions, applyGripOption, gripCenter } from './grips.js';
 import { isSelecting } from './selectobj.js';
 import { CLICK_PX } from './selection.js';
+import { softRequest } from './render/surface.js';
 import { previewEntity, previewPrims, linePath, drawLabel, fmt } from './editor.js'; // döngüsel içe aktarma: yalnız çalışma anında kullanılır
 
 const int = (init, extra, desc) => ({ type: 'int', scope: 'registry', init, ...extra, desc });
@@ -362,7 +363,7 @@ export function startGrip(ed, g, { opt = 'stretch' } = {}) {
   ed.tool = tool;
   ask();
   ed.app.onTool?.('gripmode');
-  ed.r.request();
+  softRequest(ed.r);
   return true;
 }
 

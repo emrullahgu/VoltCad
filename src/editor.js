@@ -912,7 +912,7 @@ export class Editor {
     if (this.tool.autoRun) { this.tool.autoRun(); if (!this.tool) return; } // önceden seçili nesnelerle istemsiz biten komut (JOIN, AREA)
     app.prompt(this.tool.prompt, activeSpec(this.tool));
     app.onTool?.(name);
-    this.r.request();
+    softRequest(this.r); // komut başlangıcı çizimi değiştirmez
   }
 
   /** LISP / betik istemi: kind = 'point' | 'string' ; Promise döner (Esc: reddedilir) */
@@ -924,7 +924,7 @@ export class Editor {
         this.tool = prev && prev.name !== 'lispask' ? prev : null;
         if (trans && !this.tool) resumeTransparent(this, null, { quiet: true });
         else { this.app.onTool?.(this.tool?.name || null); this.app.prompt(this.tool?.prompt || t('Komut:')); }
-        this.r.request(); resolve(v);
+        softRequest(this.r); resolve(v);
       };
       this.tool = {
         name: 'lispask', prompt, pts: base ? [base] : [], spaces: kind === 'string' && !!spaces, // getstring T: Boşluk metne girer
@@ -1086,7 +1086,7 @@ export class Editor {
     if (SO.input(this, str)) return; // Ü3.2: seçim istemi (W, C, F, P, L, ALL…, koordinat) ve pencerenin karşı köşesi
     if (this.tool) {
       if (this.tool.onValue?.(str) || EXT.toolOptions?.[this.tool.name]?.onValue?.(this, str, this.tool)) { this.r.request(); return; }
-      if (this.inputHook?.(str)) { this.r.request(); return; } // nokta isteminde OSNAP geçersiz kılma (PER, TAN, FROM…) — eklenti
+      if (this.inputHook?.(str)) { softRequest(this.r); return; } // nokta isteminde OSNAP geçersiz kılma (PER, TAN, FROM…) — eklenti
       // Ü1.5: "<45" açı geçersiz kılma — sonraki nokta tabandan 45° ışınında (AutoCAD "Açı geçersiz kılma: 45")
       const ao = this.tool.onPoint ? parseAngleOverride(str) : null;
       if (ao != null) {
@@ -1094,7 +1094,7 @@ export class Editor {
         if (!b) { this.app.message(t('Açı geçersiz kılma için önce baz noktası gerekli.'), true); return; }
         this.inputLock = { src: 'override', tool: this.tool, base: [b[0], b[1]], a: (ao * Math.PI) / 180 + (this.ucs?.a || 0) };
         this.app.message(t('Açı geçersiz kılma: {a}°', { a: fmt(ao, 4) }));
-        this.refreshCursor(); this.r.request();
+        this.refreshCursor(); softRequest(this.r);
         return;
       }
       const p = this.parsePoint(str);

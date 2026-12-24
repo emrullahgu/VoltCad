@@ -107,3 +107,14 @@ test('küçük çizim eski yolda kalır', { skip }, () => {
   assert.equal(r.surface, undefined);
   assert.equal(diff(px(r.canvas), reference(r)), 0);
 });
+
+test('komut başlatma ve seçim kaynakları bütün çizimi istemez (yumuşak istek); küçük çizimde softRequest olağan çizimdir', { skip }, async () => {
+  const { readFileSync } = await import('node:fs'), { softRequest } = await import('../src/render/surface.js');
+  const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+  assert.match(src('editor.js'), /app\.onTool\?\.\(name\);\r?\n\s+softRequest\(this\.r\)/);
+  for (const f of ['selection.js', 'selectobj.js']) assert.doesNotMatch(src(f), /ed\.r\.request\(\)/, f);
+  const { r, S } = make(), b0 = S.stats.bodyStart;
+  for (let i = 0; i < 5; i++) { softRequest(r); frame(); }
+  assert.equal(S.stats.bodyStart, b0);
+  let n = 0; softRequest({ request() { n++; } }); assert.equal(n, 1, 'requestSelection olmayan çizici');
+});
