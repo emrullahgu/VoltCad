@@ -20,8 +20,10 @@ const ML = [
   { key: 'height', cat: 'text', label: t('Yükseklik'), kind: 'num', unit: 'L', get: (e) => num(e.textHeight), set: (e, v) => { e.textHeight = v; layoutMLeader(e); }, valid: (v, e) => isText(e) && v > 0 && fin(v) },
   { key: 'mlarrow', cat: 'dim', label: t('Ok boyu'), kind: 'num', unit: 'L', get: (e) => num(e.arrowheadSize), set: (e, v) => { e.arrowheadSize = v; }, valid: (v, e) => native(e) && v > 0 && fin(v) },
 ];
-registerEntityProps('MULTILEADER', ML);
-registerEntityProps('MLEADER', ML);
+// dosyadan gelen çoklu kılavuzda alanlar palette salt okunur görünür
+const mlDefs = (e) => ML.map((d) => (!d.set || !e || (d.key === 'mlarrow' ? native(e) : isText(e)) ? d : { ...d, set: undefined, valid: undefined }));
+registerEntityProps('MULTILEADER', mlDefs);
+registerEntityProps('MLEADER', mlDefs);
 registerEntityProps('LEADER', [
   { key: 'dimstyle', cat: 'misc', label: t('Ölçü stili'), kind: 'text', get: (e) => e.styleName || e.dimensionStyle || 'Standard' },
   { key: 'arrow', cat: 'dim', label: t('Ok'), kind: 'bool', get: (e) => !!e.isArrowheadEnabled },
