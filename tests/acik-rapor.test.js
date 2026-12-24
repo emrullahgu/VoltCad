@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { setLang, setOutLang, addCatalog, _resetI18n } from '../src/i18n.js';
 import { CadDocument } from '../src/document.js';
 import { projectBoq } from '../src/boq.js';
-import { countBlocks, countCsv } from '../src/count.js';
+import { countBlocks, countCsv, tableData } from '../src/count.js';
 import { parseVform, composeBook, SOURCES } from '../src/reports.js';
 
 const load = (c) => { for (const f of readdirSync(new URL(`../src/locales/${c}/`, import.meta.url))) if (f.endsWith('.json') && !f.startsWith('_')) addCatalog(c, JSON.parse(readFileSync(new URL(`../src/locales/${c}/${f}`, import.meta.url), 'utf8'))); };
@@ -24,6 +24,25 @@ test('standart sembol adı her arayüz / belge dili çiftinde belge dilinde; kul
       const csv = countCsv(countBlocks(doc, {}));
       assert.ok(csv.replaceAll('","', '";"').includes(`"VC_PRIZ_TOPRAKLI";"${want[out]}"`) && /"Kablo"[;,]"Kablo"/.test(csv), `sayım ${ui} → ${out}\n${csv}`);
     }
+  } finally { _resetI18n(); }
+});
+
+test('dinamik sembolün adı ve durumu sayım CSV ve tablosunda belge dilinde; çevirisi eksikse ad yine çevrilir', () => {
+  _resetI18n(); for (const c of ['en', 'de']) load(c);
+  const doc = new CadDocument();
+  for (const n of ['VC_DIN_KORUMA', 'VC_DIN_PRIZ', 'Kablo']) doc.blocks.set(n, { name: n, basePoint: { x: 0, y: 0 }, entities: [] });
+  doc.addEntities('x', [{ ...ins('VC_DIN_KORUMA', 1), _state: 'Sigorta' }, { ...ins('VC_DIN_PRIZ', 2), _state: 'Topraklı' }, { ...ins('Kablo', 3), _state: 'Sigorta' }]);
+  const res = countBlocks(doc, {}), at = (n) => res.rows.findIndex((r) => r.name === n);
+  try {
+    for (const ui of ['tr', 'en']) {
+      setLang(ui, { persist: false }); setOutLang('en');
+      const lines = countCsv(res).split('\r\n').slice(1).map((l) => l.replaceAll('"', '').split(/[;,]/));
+      assert.deepEqual(lines[at('VC_DIN_KORUMA')].slice(0, 3), ['VC_DIN_KORUMA', 'Protective device', 'fuse']);
+      assert.deepEqual(lines[at('Kablo')].slice(0, 3), ['Kablo', 'Kablo', 'Sigorta'], 'kullanıcının bloğu');
+      assert.equal(tableData(res)[at('VC_DIN_PRIZ')][1], 'Socket-outlet — earthed');
+    }
+    setOutLang('tr'); assert.deepEqual(tableData(res).map((r) => r[1]).sort(), res.rows.map((r) => r.label).sort());
+    setOutLang('de'); assert.doesNotMatch(tableData(res)[at('VC_DIN_PRIZ')][1], /^Priz/);
   } finally { _resetI18n(); }
 });
 
