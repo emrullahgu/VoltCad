@@ -3,7 +3,7 @@
 Kod: `src/lisp.js` (yorumlayıcı), `src/lispent.js` (nesne, seçim, tablo), `src/lispext.js`, `src/lispmore.js`, `src/lispdict.js` + `src/lispdictdxf.js` (sözlükler), `src/diesel.js`, `src/cmdengine.js` + `src/cmdscript.js` + `src/cmdscript2.js` (komut ve betik motoru). ActiveX: [vlisp](vlisp.md). Testler: `tests/lisp.test.js`, `tests/r5-lisp-*.test.js`; 40 örnek rutin `tests/fixtures/r5-lisp/`.
 
 ## Dil
-- Dinamik kapsam, `*error*`, `initget` + anahtar sözcükler, `vl-catch-all-apply`, tam sayı / gerçek ayrımı, dosya işlevleri (uygulamanın kendi sanal klasöründe), DCL dışındaki belgelenmiş çekirdek işlevler.
+- Dinamik kapsam, `*error*`, `initget` + anahtar sözcükler, `vl-catch-all-apply`, tam sayı / gerçek ayrımı, dosya işlevleri (uygulamanın kendi sanal klasöründe), DCL pencereleri ve belgelenmiş çekirdek işlevler.
 - `entmod`, `entmake`, `entdel` geçersiz kayıtta ya da kilitli katmanda hata fırlatmaz: nil döner, ERRNO ayarlanır, neden komut satırına yazılır. Korumalı ajan yorumlayıcısında hata olarak görünür.
 - `getvar "DATE"` yerel saattir ve tam sayı gece yarısında değişir.
 - `layerstate-getnames / -has / -save / -restore / -delete` katman durumlarını kullanır (maske bağımsız değişkeni yok sayılır, bütün özellikler kaydedilir).
