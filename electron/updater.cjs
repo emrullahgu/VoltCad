@@ -237,7 +237,8 @@ function downloadVerified({ net, fs, crypto, url, dest, size, sha256, allowedUrl
     const part = dest + '.part';
     let done = false, hops = 0, got = 0, out = null, timer = null, idle = null, req = null;
     const hash = crypto.createHash('sha256');
-    const cleanup = () => { try { out && out.destroy(); } catch { /* yok */ } try { fs.rmSync(part, { force: true }); } catch { /* yok */ } };
+    const rmPart = () => { try { fs.rmSync(part, { force: true }); } catch { /* yok */ } };
+    const cleanup = () => { try { if (out) { out.once('close', rmPart); out.destroy(); } } catch { /* yok */ } rmPart(); }; // 'close': dosya henüz açılıyorken kesildiyse sonradan oluşur
     const bad = (code, msg) => { if (done) return; done = true; clearTimeout(timer); clearTimeout(idle); try { req && req.abort(); } catch { /* yok */ } cleanup(); reject(new UpdateError(code, msg)); };
     // bağlantı koptu ama işletim sistemi hata vermedi (kablo çekildi, Wi-Fi değişti): idleMs boyunca veri gelmezse bırakılır
     const alive = () => { clearTimeout(idle); idle = setTimeout(() => bad('NET', 'Sunucudan yanıt gelmiyor'), idleMs); idle.unref?.(); };
