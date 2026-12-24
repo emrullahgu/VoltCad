@@ -70,5 +70,9 @@
   "PDF dosyasının sonu eksik (yarım kopyalanmış olabilir): sayfa ya da çizgi eksik olabilir.": "The end of the PDF file is missing (it may have been copied only partly): pages or lines may be missing.",
   "Dosyanın sonu eksik (yarım kopyalanmış olabilir): resmin bir bölümü boş görünebilir.": "The end of the file is missing (it may have been copied only partly): part of the image may appear blank.",
   "Dosyanın sonu eksik": "End of file missing",
-  "Dosya yarım, bozuk ya da çizim stili tablosu (.ctb / .stb) değil.": "The file is cut off, damaged or not a plot style table (.ctb / .stb)."
+  "Dosya yarım, bozuk ya da çizim stili tablosu (.ctb / .stb) değil.": "The file is cut off, damaged or not a plot style table (.ctb / .stb).",
+  "Çizim parolayla korunuyor. Parolayı AutoCAD içinde kaldırıp yeniden kaydedin, sonra açın.": "The drawing is password protected. Remove the password in AutoCAD, save it again, then open it.",
+  "Dosya boş (0 bayt). Kopyalama ya da buluttan indirme yarım kalmış olabilir; varsa .bak yedeğini KURTAR komutuyla açın.": "The file is empty (0 bytes). A copy or cloud download may have been interrupted; if there is a .bak backup, open it with the RECOVER command.",
+  "Dosyanın içi boş (yalnız sıfırlardan oluşuyor): kayıt ya da kopyalama yarıda kalmış. Varsa .bak yedeğini KURTAR komutuyla açın.": "The file has no content (it contains only zeros): a save or copy was interrupted. If there is a .bak backup, open it with the RECOVER command.",
+  "Dosyanın içeriği DWG ya da DXF çizimi değil (başka bir dosyanın uzantısı değiştirilmiş ya da indirme sayfası kaydedilmiş olabilir).": "The file does not contain a DWG or DXF drawing (another file may have been renamed, or a download page saved instead)."
 }

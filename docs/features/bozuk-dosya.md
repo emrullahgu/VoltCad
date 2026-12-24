@@ -10,19 +10,30 @@ Yarım kopyalanmış, bozulmuş ya da kasıtlı bozuk dosyalar için ilkeler:
 
 | Dosya | Yapılan |
 |---|---|
-| DWG 2000, 2004, 2010, 2013, 2018 | Sağlama toplamı (CRC) tutmayan kayıtlar ayıklanır, kalanlar açılır. Nesne haritası kayıpsa sağlam kayıtlar taranarak bulunur (`src/dwg/repair.js`). |
+| DWG 2000, 2004, 2010, 2013, 2018 | Sağlama toplamı (CRC) tutmayan kayıtlar ayıklanır, kalanlar açılır. Nesne haritası kayıpsa sağlam kayıtlar taranarak bulunur. DWG 2000'de dosya başı ya da bölüm konumları bozuk / kaymışsa bölümler nöbetçi baytlarından bulunur, bulunamayan ayar bölümü yerine boş bölüm konur (`src/dwg/repair.js`). |
+| DWG R13, R14 | Onarılmaz; bozuk kayıtlar sayılır ve bildirilir. |
 | DXF (metin, ikili) | Yarım son nesne atılır, açık kalan blok ve bölümler kapatılır, araya giren çöp satırlar geçilir, okunamayan sayı yerine 0 yazılır (`src/dxf/repair.js`). |
 | .vcad | Yarım JSON ya da zip baştan okunabildiği yere kadar açılır; zip girdilerinin CRC'si denetlenir (`src/vcadrecover.js`). |
 
 DXF'te sağlama toplamı olmadığından ayrıca **eksiksizlik denetimi** vardır (`src/dxf/complete.js`): dosyadaki nesne, katman ve blok
 kayıtları sayılır, okunanlarla karşılaştırılır. Sayı tutmazsa ya da nesne adı, tutamaç, alt sınıf adı, blok adı, kod sayfası bozuksa
-çizim eksik olabilir diye bildirilir.
+çizim eksik olabilir diye bildirilir. Yazı / ölçü / çizgi tipi stilleri ve paftalar da sayılır. Satır düzeni bozulmayan kayıplar için basit nesnelerin
+(çizgi, daire, yay, nokta, yazı, polyline, elips, blok) alt sınıfı ve zorunlu koordinatları denetlenir: iki nesnenin birleşmesi böyle
+anlaşılır. Metinde bulunamayacak baytlar (sıfır dolu disk sektörü) da hasar sayılır.
 
 Açılışta kapatılana kadar duran bir pencere neyin kaybolduğunu yazar. Belge "hasarlı" işaretlenir: **Kaydet** yeni ad sorar, özgün
 dosyanın adı seçilse de üzerine yazılmaz. DWG yerinde kaydedilmez.
 
 Eskiden 11–18 sn süren (bazıları hiç bitmeyen) bozuk DWG açılışının nedeni, okuyucunun CRC'ye bakmadan çöp kayıtları nesne sanıp
 milyarlarca tur dönmesiydi. Ayıklamadan sonra aynı dosyalar yaklaşık 60 ms'de okunur.
+
+Kap hiç çözülemediği halde bir şeyler okunabildiyse ya da katı cisim verisi bölümü bozuksa çizim yine "eksik olabilir" diye işaretlenir.
+
+## Açılamayan dosyada neden
+
+* Tür uzantıdan değil içerikten anlaşılır (`src/drawingkind.js`): adı `.dxf` olan DWG ve adı `.dwg` olan DXF doğrudan açılır.
+* Boş dosya (0 bayt), yalnız sıfırlardan oluşan dosya, çizim olmayan içerik (PDF, zip, indirme sayfası) ve parola korumalı DWG ayrı
+  iletiyle bildirilir. Parola sorulup dosya çözülmez.
 
 ## KURTAR (RECOVER)
 
@@ -59,12 +70,14 @@ Açık çizimler etkilenmez.
 
 ## Sınırlar
 
-* R13 / R14 ve R2007 (AC1021) DWG onarılmaz; LibreDWG ne okursa o açılır. Askıda kalırsa Vazgeç ya da süre sınırı keser.
+* R13 / R14 ve R2007 (AC1021) DWG onarılmaz; LibreDWG ne okursa o açılır. R2007'de kayıt sağlaması denetlenemez: yalnız LibreDWG'nin
+  kritik hatası bildirilir, daha küçük eksikler sessiz kalabilir. Askıda kalırsa Vazgeç ya da süre sınırı keser.
+* R14 denetimi gerçek R14 dosyasıyla değil, sürüm dizgisi değiştirilmiş DWG 2000 örneğiyle sınandı.
 * DXF'te değeri bozulan ama biçimi geçerli kalan veri anlaşılamaz: `7.5` yerine `1.5`, katman adında bir harf, başka bir nesnenin
-  tutamacına dönüşen tutamaç.
+  tutamacına dönüşen tutamaç, tümüyle silinmiş nesne ya da ayar satırı, katı cisim (ACIS) metninde değişen harf.
 * G4 sıkıştırmalı TIFF'te şerit içindeki hasar anlaşılamaz.
 * LIN ve DXB dosyası açılmaz (program bu türleri içe aktarmaz).
 * Çökme, yanıt vermeme ve Vazgeç pencereleri birim sınamalarıyla denendi; gerçek Electron penceresinde denenmedi.
 
-Sınamalar: `tests/dwg-repair.test.js`, `tests/dxf-repair.test.js`, `tests/vcad-recover.test.js`, `tests/save-damage.test.js`,
+Sınamalar: `tests/dwg-repair.test.js`, `tests/dxf-repair.test.js`, `tests/drawing-kind.test.js`, `tests/vcad-recover.test.js`, `tests/save-damage.test.js`,
 `tests/crashguard.test.js`, `tests/raster-cut.test.js`, `tests/fuzz-regress.test.js`.

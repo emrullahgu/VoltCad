@@ -35,6 +35,7 @@ import { sortBlocks, fixViewportIds } from './dxf/x2model.js'; // u2-10a
 import { convertHardened, readFile } from './dwg/hardened.js'; // Ü7
 import { repairDwg } from './dwg/repair.js'; // r6: bozuk kayıtlar LibreDWG'ye verilmeden ayıklanır
 import { repairDxf } from './dxf/repair.js';
+import { drawingKind, notDrawingReason } from './drawingkind.js';
 
 /**
  * Blok tanımları arasındaki INSERT döngülerini (A→B→A, A→A) yinelemeli DFS ile bulur.
@@ -109,7 +110,9 @@ function countUnreadProxies(lib, ptr) {
  */
 export function parseDrawing(lib, consts, name, buffer) {
   const { Dwg_File_Type, Dwg_Object_Type } = consts;
-  const isDxf = /\.dxf$/i.test(name);
+  const raw = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), not = notDrawingReason(raw); // r6: içerik uzantıyı geçersiz kılar
+  if (not) throw new Error(not);
+  const isDxf = drawingKind(raw, name) === 'dxf', wrongExt = isDxf !== /\.dxf$/i.test(name);
   if (isDxf) buffer = fixLoneCr(buffer); // tek CR (eski Mac) satır sonları → LF; \r\n ve \n aynen
   // r6 bozuk-dosya: sağlam dosyada baytlar aynen; bozuksa onarılmış KOPYA okunur ve db.damage ile bildirilir (docs/features/bozuk-dosya.md)
   const origSize = buffer.byteLength, damage = (isDxf ? repairDxf : repairDwg)(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
@@ -121,7 +124,7 @@ export function parseDrawing(lib, consts, name, buffer) {
   let pass = null;
   if (text) { try { pass = scanDxfPass(text); } catch { pass = null; } } // d2/dxfpass: bilinmeyen veri (XDATA, uzantı sözlüğü, ham varlık)
   const srcDxf = text ? sourceDxf(text) : null; // u2-3-dxf-yama: kaynak belge (kayıtta değişmeyen her şey aynen yazılır)
-  let dwgSource = isDxf ? null : dwgSourceOf(buffer); // Ü2.6: yerinde kayıt için özgün bayt kopyası (okumadan önce)
+  let dwgSource = isDxf || wrongExt ? null : dwgSourceOf(buffer); // Ü2.6: yerinde kayıt için özgün bayt kopyası (okumadan önce)
   if (dwgSource && (damage.status === 'repaired' || damage.status === 'unrepaired' || damage.status === 'failed' || damage.part)) dwgSource = { version: dwgSource.version, size: origSize, damaged: true }; // onarılmış içerik yerinde yazılmaz
   const dwgVer = isDxf ? '' : dwgVersionOf(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)) || '';
   const cel = isDxf ? dxfCurrentProps(buffer) : null; // Ü3.6: $CELTYPE, $CELTSCALE, $CELWEIGHT
