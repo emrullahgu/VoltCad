@@ -1904,7 +1904,7 @@ const lispHost = {
   loadSource: async (name) => { const lib = await getLispLib(); const f = lib.find((x) => nameKey(x.name) === nameKey(name) || nameKey(x.name) === nameKey(name + '.lsp')); return f?.code ?? null; },
 };
 const lisp = new Lisp(lispHost);
-const cmdEngine = new CommandEngine({ get doc() { return doc; }, editor, app, getPoint: lispHost.getPoint, getString: lispHost.getString, getSelection: lispHost.getSelection, lisp, print: lispPrint,
+const cmdEngine = new CommandEngine({ get doc() { return doc; }, editor, app, getPoint: lispHost.getPoint, getString: lispHost.getString, getSelection: lispHost.getSelection, lisp, print: lispPrint, onCommand: (phase, name) => lispHost.onCommand?.(phase, name),
   evalLisp: (s) => lisp.evalString(s), runLispCommand: (n) => runLispCmd(n),
   get lastPoint() { return lispHost.lastPoint; }, set lastPoint(v) { lispHost.lastPoint = v; },
   get prevSelection() { return lispHost.prevSelection; }, set prevSelection(v) { lispHost.prevSelection = v; } });

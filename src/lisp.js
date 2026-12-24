@@ -156,6 +156,7 @@ export class Lisp {
     this.host = host;
     this.globals = new Map();
     this.initget = null;
+    this.specials = new Map(); // Sym → (biçim, ip) => değer
     this.stacks = new Map();   // Sym → [{fr, v}]: etkin fonksiyonların parametre/yerel bağları (AutoLISP dinamik kapsam)
     this.steps = 0;
     this.maxSteps = host?.breathe ? Infinity : 5e7; // etkileşimli ortamda uzun rutin Esc ile kesilir
@@ -264,7 +265,7 @@ export class Lisp {
         }
         case 'DEFUN': case 'DEFUN-Q': { const name = x[1]; if (!(name instanceof Sym)) throw new LispError(t('defun: sembol bekleniyordu')); this.assign(name, this.makeClosure(name.name, x[2], x.slice(3), null)); return name; }
         case 'LAMBDA': return this.makeClosure(null, x[1], x.slice(2), env);
-        default: break;
+        default: { const sp = this.specials.get(head); if (sp) return sp(x, this); break; } // eklenti özel biçimleri (vlax-for)
       }
     }
     const f = await this.eval(head, env);

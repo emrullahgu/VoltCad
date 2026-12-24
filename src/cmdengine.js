@@ -77,7 +77,7 @@ export class CommandEngine {
         if (tk == null || tk === '') continue;
         if (typeof tk === 'object' && tk.lisp) { await this.withFeed(() => this.host.evalLisp(tk.lisp)); this.q = myQ; continue; }
         if (typeof tk !== 'string') throw new LispError(t('komut adı bekleniyordu: {tok}', { tok: String(tk) }));
-        try { this.inCmd = 1; if (this.sess?.q === myQ) this.sess.cmd = this.opt(tk).replace(/^['-]+/, ''); await this.exec(tk); } catch (err) { if (!err?.scrCancel) throw err; } finally { this.inCmd = 0; this.q = myQ; } // d2x/actrec: "^C" yalnız o komutu iptal eder
+        try { this.inCmd = 1; if (this.sess?.q === myQ) this.sess.cmd = this.opt(tk).replace(/^['-]+/, ''); this.host.onCommand?.('start', tk); await this.exec(tk); this.host.onCommand?.('end', tk); } catch (err) { this.host.onCommand?.(err?.scrCancel || err?.lispCancel ? 'cancel' : 'fail', tk); if (!err?.scrCancel) throw err; } finally { this.inCmd = 0; this.q = myQ; } // d2x/actrec: "^C" yalnız o komutu iptal eder
       }
     } finally {
       this.q = saved; this.inCmd = cmd;

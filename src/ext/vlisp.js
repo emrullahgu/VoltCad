@@ -2,5 +2,6 @@
 // VARIANT / SAFEARRAY sarmalayıcıları. Mantık src/vlisp.js içindedir; burada yalnız LISP yorumlayıcısına kayıt yapılır.
 import { registerLispInstaller } from '../ext-api.js';
 import { installVlisp } from '../vlisp.js';
+import { installReactors } from '../lispreact.js';
 
-registerLispInstaller((lisp, host) => { installVlisp(lisp, host); });
+registerLispInstaller((lisp, host) => { installVlisp(lisp, host); installReactors(lisp, host); });
