@@ -82,7 +82,7 @@ async function pline(eng) {
   let closed = false, w = [gw, gw], arc = false, dir = null;
   const v = [{ ...v2(r0.p), w }], P = (q) => [q.x, q.y];
   const seg = (p, bulge = 0) => { const a = v.at(-1); a.bulge = bulge; a.w = w; const chord = ang(P(a), p); dir = chord + 2 * Math.atan(bulge); v.push({ ...v2(p), w: [w[1], w[1]] }); if (w[0] !== w[1]) w = [w[1], w[1]]; };
-  const tangent = (p) => { const a = P(v.at(-1)), h = (ang(a, p) - (dir ?? 0)); return Math.tan(Math.atan2(Math.sin(h), Math.cos(h)) / 2); };
+  const tangent = (p) => { const a = P(v.at(-1)), h = (ang(a, p) - (dir ?? 0)), b = Math.tan(Math.atan2(Math.sin(h), Math.cos(h)) / 2); if (Math.abs(b) > 1e9) throw new LispError(t('yay açısı sıfır ya da tam tur olamaz')); return b; };
   for (;;) {
     if (await eng.scriptEnd()) break;
     const last = P(v.at(-1));
@@ -115,12 +115,17 @@ async function circle(eng) {
 }
 
 async function arcCmd(eng) {
-  const put = (c, r, a, b) => eng.add(t('Yay'), [{ type: 'ARC', ...eng.props(), center: { x: c[0], y: c[1], z: 0 }, radius: r, startAngle: a, endAngle: b, extrusionDirection: { ...Z } }]);
+  const flat = () => { throw new LispError(t('yay açısı sıfır ya da tam tur olamaz')); };
+  const put = (c, r, a, b) => { // sonsuz / sıfır yarıçaplı yay çizime girmez
+    if (![c[0], c[1], r, a, b].every(Number.isFinite) || !(r > 1e-12)) throw new LispError(t('yarıçap sıfırdan büyük olmalı'));
+    if (Math.abs(Math.sin((b - a) / 2)) < 1e-9) flat();
+    return eng.add(t('Yay'), [{ type: 'ARC', ...eng.props(), center: { x: c[0], y: c[1], z: 0 }, radius: r, startAngle: a, endAngle: b, extrusionDirection: { ...Z } }]);
+  };
   const angle = async (base) => { const q = await eng.ask(t('Açı: '), { base, num: true }); return q.p ? ang(base, q.p) : (q.n || 0) * D2R; };
   const fromCenter = async (c, s) => {
     const a = ang(c, s), rad = dist(c, s), r = await eng.ask(t('Bitiş noktası: '), { base: c, kws: ['Angle', 'chord Length'] });
     if (r.kw === 'Angle') { const x = await angle(c); if (x >= 0) put(c, rad, a, a + x); else put(c, rad, a + x, a); }
-    else if (r.kw) { const l = await eng.val(t('Uzunluk: ')), x = 2 * Math.asin(Math.min(1, Math.abs(l) / (2 * rad))); put(c, rad, a, a + (l < 0 ? 2 * Math.PI - x : x)); }
+    else if (r.kw) { const l = await eng.val(t('Uzunluk: ')); if (Math.abs(l) > 2 * rad * (1 + 1e-9)) throw new LispError(t('yarıçap kirişten kısa')); const x = 2 * Math.asin(Math.min(1, Math.abs(l) / (2 * rad))); put(c, rad, a, a + (l < 0 ? 2 * Math.PI - x : x)); }
     else if (r.p) put(c, rad, a, ang(c, r.p));
   };
   const r = await eng.ask(t('İlk nokta: '), { kws: ['Center'] }); if (r.end) return;
@@ -129,7 +134,7 @@ async function arcCmd(eng) {
   if (q.kw === 'Center') return fromCenter(await eng.point(s), s);
   if (q.kw === 'End') {
     const e = await eng.point(s), z = await eng.ask(t('Merkez: '), { base: s, kws: ['Angle', 'Radius', 'Direction'] }), m = [(s[0] + e[0]) / 2, (s[1] + e[1]) / 2], ch = dist(s, e), a = ang(s, e);
-    const byAngle = (x) => { const rad = ch / (2 * Math.sin(Math.abs(x) / 2)), h = (ch / 2) / Math.tan(x / 2), c = [m[0] - h * Math.sin(a), m[1] + h * Math.cos(a)]; if (x > 0) put(c, rad, ang(c, s), ang(c, e)); else put(c, rad, ang(c, e), ang(c, s)); };
+    const byAngle = (x0) => { const x = x0 % (2 * Math.PI); if (Math.abs(Math.sin(x / 2)) < 1e-9) flat(); const rad = ch / (2 * Math.sin(Math.abs(x) / 2)), h = (ch / 2) / Math.tan(x / 2), c = [m[0] - h * Math.sin(a), m[1] + h * Math.cos(a)]; if (x > 0) put(c, rad, ang(c, s), ang(c, e)); else put(c, rad, ang(c, e), ang(c, s)); };
     if (z.p) return put(z.p, dist(z.p, s), ang(z.p, s), ang(z.p, e));
     if (z.kw === 'Angle') return byAngle(await angle(s));
     if (z.kw === 'Radius') { const rad = await eng.val(t('Yarıçap: ')), h = Math.abs(rad); if (h * 2 < ch) throw new LispError(t('yarıçap kirişten kısa')); const x = 2 * Math.asin(ch / (2 * h)); return byAngle(rad < 0 ? 2 * Math.PI - x : x); }
@@ -144,7 +149,7 @@ async function arcCmd(eng) {
 
 async function polygon(eng) {
   const n = Math.round(await eng.val(t('Kenar sayısı: '), { def: Number(eng.getVar('POLYSIDES')) || 4 })); if (!(n >= 3 && n <= 1024)) throw new LispError(t('kenar sayısı 3 ile 1024 arasında olmalı'));
-  const put = (c, r, a0) => eng.add(t('Çokgen'), [{ type: 'LWPOLYLINE', ...eng.props(), flag: 1, constantWidth: 0, vertices: Array.from({ length: n }, (_, k) => v2([c[0] + r * Math.cos(a0 + (k * 2 * Math.PI) / n), c[1] + r * Math.sin(a0 + (k * 2 * Math.PI) / n)])) }]);
+  const put = (c, r, a0) => { if (!(r > 0)) throw new LispError(t('yarıçap sıfırdan büyük olmalı')); return eng.add(t('Çokgen'), [{ type: 'LWPOLYLINE', ...eng.props(), flag: 1, constantWidth: 0, vertices: Array.from({ length: n }, (_, k) => v2([c[0] + r * Math.cos(a0 + (k * 2 * Math.PI) / n), c[1] + r * Math.sin(a0 + (k * 2 * Math.PI) / n)])) }]); };
   eng.setVar('POLYSIDES', BigInt(n));
   const q = await eng.ask(t('Merkez: '), { kws: ['Edge'] }); if (q.end) return;
   if (q.kw) { const a = await eng.point(), b = await eng.point(a), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], h = dist(a, b) / 2 / Math.tan(Math.PI / n), d = ang(a, b), c = [m[0] - h * Math.sin(d), m[1] + h * Math.cos(d)]; put(c, dist(c, a), ang(c, a)); return; }

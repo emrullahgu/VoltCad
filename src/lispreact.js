@@ -26,12 +26,13 @@ export class Reactor { constructor(type, data, owners) { Object.assign(this, { t
 export function installReactors(lisp, host) {
   const d = (n, f) => lisp.def(n, f), all = new Set(), fail = (m) => { throw new LispError(m); };
   const arg = (r) => (r instanceof Reactor ? r : fail(t('reaktör bekleniyordu: {x}', { x: show(r) })));
-  let queue = [], flushing = false, wired = false, current = null, timer = null;
+  let queue = [], flushing = false, wired = false, current = null, timer = null, undoing = false, refused = false;
+  const gone = new Set(); // silinen nesneler: aynı kimlikle dönen nesne yeni değil, geri gelmiştir (entdel, OOPS)
   const wants = (ev) => { for (const r of all) if (r.on && r.react.some((x) => x.ev === ev)) return true; return false; };
 
-  const emit = (ev, params, id = null) => {
+  const emit = (ev, params, id = null, undo = false) => {
     if (flushing || !wants(ev)) return;
-    if (queue.length < MAX_QUEUE) queue.push({ ev, params, id });
+    if (queue.length < MAX_QUEUE) queue.push({ ev, params, id, undo });
     if (!timer) timer = setTimeout(() => { timer = null; if (!lisp.running) flush(); }, 0);
   };
   /** Kuyruktaki olayları sırayla teslim eder */
@@ -47,27 +48,46 @@ export function installReactors(lisp, host) {
           if (r.type === 'VLR-OBJECT-REACTOR') { owner = r.owners.find((o) => o.id === e.id); if (!owner) continue; }
           for (const x of r.react) {
             if (x.ev !== e.ev) continue;
-            current = sym(':VLR-' + e.ev);
+            current = sym(':VLR-' + e.ev); undoing = e.undo; refused = false;
             try { lisp.steps = 0; await lisp.session(() => lisp.apply(x.fn, owner ? [owner, r, listOf(e.params)] : [r, listOf(e.params)])); }
             catch (err) { if (!err?.lispCancel) host.print?.('\n; ' + t('reaktör hatası ({name}): {msg}', { name: String(x.fn?.name || 'lambda'), msg: err.message })); }
+            if (refused) host.print?.('\n; ' + t('reaktör: geri al / yinele olayında çizim değiştirilemez'));
           }
         }
       }
-    } finally { flushing = false; current = null; }
+    } finally { flushing = false; current = null; undoing = false; }
   }
   lisp.flushReactors = flush;
 
   const canon = (n) => { const u = String(n || '').toUpperCase().replace(/^[_.'-]+/, ''); return lookupDefault(u) || u; };
+  /** Tek nesne değişikliği → veritabanı ve nesne olayı */
+  const changed = (doc, id, kind, undo) => {
+    const [db, ob] = { add: ['OBJECTAPPENDED', 'UNERASED'], back: ['OBJECTUNERASED', 'UNERASED'], del: ['OBJECTERASED', 'ERASED'], mod: ['OBJECTMODIFIED', 'MODIFIED'] }[kind];
+    emit(db, [doc.name || null, new Ename(id)], id, undo); emit(ob, [], id, undo);
+  };
   /** Olay kaynakları ilk reaktörle birlikte bağlanır */
   function wire() {
     if (wired) return; wired = true;
     (EXT.txHooks ||= []).push({ before: (doc, changes) => {
-      if (doc !== host.doc || flushing || !all.size) return;
+      if (doc !== host.doc || !all.size) return;
+      // geri al / yinele olayına yanıt veren işlev yeni adım açarsa yineleme yığını silinir, geri al aynı adımda döner: değişiklik reddedilir
+      if (undoing && changes.length) { changes.length = 0; refused = true; return; }
       for (const c of changes) {
-        const [db, ob] = c.before == null ? (doc.items.has(c.id) ? [] : ['OBJECTAPPENDED', 'UNERASED']) : c.after == null ? ['OBJECTERASED', 'ERASED'] : ['OBJECTMODIFIED', 'MODIFIED'];
-        if (db) { emit(db, [doc.name || null, new Ename(c.id)], c.id); emit(ob, [], c.id); }
+        if (c.before == null && doc.items.has(c.id)) continue;
+        const kind = c.before == null ? (gone.delete(c.id) ? 'back' : 'add') : c.after == null ? 'del' : 'mod';
+        if (kind === 'del') gone.add(c.id);
+        changed(doc, c.id, kind, false);
       }
     } });
+    (EXT.commitHooks ||= []).push(({ doc, kind, op }) => { // geri al / yinele: yaratması geri alınan nesne silinmiş, yinelenen geri gelmiş sayılır
+      if (doc !== host.doc || !all.size || (kind !== 'undo' && kind !== 'redo')) return;
+      const undo = kind === 'undo', flat = (o) => [...(o.changes || []), ...(o.ops || []).flatMap(flat)], list = flat(op); // birleşik adım: alt adımlar
+      for (const c of undo ? list.reverse() : list) {
+        const [a, b] = undo ? [c.after, c.before] : [c.before, c.after]; if (a == null && b == null) continue;
+        if (b == null) gone.add(c.id); else if (a == null) gone.delete(c.id);
+        changed(doc, c.id, a == null ? 'back' : b == null ? 'del' : 'mod', true);
+      }
+    });
     host.onCommand = (phase, name) => emit({ start: 'COMMANDWILLSTART', end: 'COMMANDENDED', cancel: 'COMMANDCANCELLED', fail: 'COMMANDFAILED' }[phase], [canon(name)]);
     const ed = host.editor, app = host.app; let cur = null;
     if (typeof ed?.run === 'function' && typeof ed.cancel === 'function') { // ekrandan / komut satırından verilen komutlar
