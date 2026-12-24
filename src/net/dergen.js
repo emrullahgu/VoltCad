@@ -165,7 +165,7 @@ export function invSC(src, cfg = null) {
 
 /**
  * Durum için evirici enjeksiyonu (şebekeye doğru +): {P kW, Q kVAr}.
- *   FV: maxgen'de P = ayar P ?? Sr·cos φ (Sr ile sınırlı), diğer durumlarda 0.
+ *   FV: maxgen'de P = ayar P ?? Sr·cos φ (Sr·cos φ ile sınırlı: S ≤ Sr), diğer durumlarda 0.
  *   Depolama: maxgen'de kipine göre (+P deşarj, −Pch şarj, 0 boşta); charge durumunda −Pch; diğerlerinde 0.
  *   Q = P·tan(acos cos φ); 'cap' +, 'ind' − (şarjda cos φ = 1 kabul).
  */
@@ -174,8 +174,8 @@ export function injection(src, cfg, kase) {
   const Sr = pos(p.Sr);
   if (!cfg?.on || !Sr) return { P: 0, Q: 0 };
   const pf = clamp(cfg.pf, 0.1, 1, 1);
-  const Pmax = Math.min(pos(cfg.P) ?? Sr * pf, Sr);
-  const Pch = Math.min(pos(cfg.Pch) ?? Pmax, Sr);
+  const Pmax = Math.min(pos(cfg.P) ?? Sr * pf, Sr * pf); // S = P/cos φ ≤ Sr
+  const Pch = Math.min(pos(cfg.Pch) ?? pos(cfg.P) ?? Sr * pf, Sr); // şarjda cos φ = 1 → Sr'ye kadar
   const qOf = (P) => { const q = P * Math.tan(Math.acos(pf)); return cfg.q === 'cap' ? q : -q; };
   if (src.srcKind === 'pv') return kase === 'maxgen' ? { P: Pmax, Q: qOf(Pmax) } : { P: 0, Q: 0 };
   if (kase === 'maxgen') {
@@ -285,10 +285,11 @@ export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null,
     const bus = dgBus(M, n.id);
     const Sr = pos(n.params?.Sr);
     const pf = clamp(cfg.pf, 0.1, 1, 1);
-    const row = { id: n.id, name: n.name, kind: n.srcKind, kindLabel: SOURCE_KINDS[n.srcKind], on: cfg.on, Sr, U: sc?.U ?? pos(n.params?.Ur) ?? 400, conn: cfg.conn, pf, q: cfg.q, bess: n.srcKind === 'storage' ? cfg.bess : null, bus, busName: bus ? M.nodes.get(bus)?.name : null, Pmax: Sr ? Math.min(pos(cfg.P) ?? Sr * pf, Sr) : null, Ir: sc?.Ir ?? null, k: sc?.k ?? null, Ilim: sc?.Ilim ?? null, single: !!sc?.single, U0: sc?.U0 ?? null, scNote: sc?.note || '' };
+    const row = { id: n.id, name: n.name, kind: n.srcKind, kindLabel: SOURCE_KINDS[n.srcKind], on: cfg.on, Sr, U: sc?.U ?? pos(n.params?.Ur) ?? 400, conn: cfg.conn, pf, q: cfg.q, bess: n.srcKind === 'storage' ? cfg.bess : null, bus, busName: bus ? M.nodes.get(bus)?.name : null, Pmax: Sr ? Math.min(pos(cfg.P) ?? Sr * pf, Sr * pf) : null, Ir: sc?.Ir ?? null, k: sc?.k ?? null, Ilim: sc?.Ilim ?? null, single: !!sc?.single, U0: sc?.U0 ?? null, scNote: sc?.note || '' };
     A.dg.push(row);
     if (!Sr) issue('GEN.INPUT', t('{name}: Sr (kVA) girilmemiş — üretim ve kısa devre katkısı hesaplanamadı', { name: n.name }), [n.id]);
     else if (pos(cfg.P) && cfg.P > Sr + 1e-9) issue('GEN.INPUT', t('{name}: ayarlanan P = {P} kW > Sr = {Sr} kVA — Sr ile sınırlandı', { name: n.name, P: nf(cfg.P, 1), Sr: nf(Sr, 1) }), [n.id], { severity: 'warning' });
+    else if (pos(cfg.P) && cfg.P > Sr * pf + 1e-9) issue('GEN.INPUT', t('{name}: ayarlanan P = {P} kW, cos φ = {pf} ile Sr = {Sr} kVA değerini aşıyor — P = {Pm} kW ile sınırlandı', { name: n.name, P: nf(cfg.P, 1), pf: nf(pf, 3), Sr: nf(Sr, 1), Pm: nf(Sr * pf, 1) }), [n.id], { severity: 'warning' });
     if (!bus) issue('GEN.INPUT', t('{name}: bağlandığı bara modelde yok', { name: n.name }), [n.id]);
   }
   const on = A.dg.filter((d) => d.on && d.Sr);

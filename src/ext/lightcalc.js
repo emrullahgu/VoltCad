@@ -158,7 +158,7 @@ function surfDialog({ title, def = {}, mode = 'closed', multi = false, note = ''
     const txt = (k, ph = '') => h('input', { value: d[k] ?? '', placeholder: multi ? t('değiştirme') : ph, oninput: (e) => { d[k] = e.target.value; } });
     const sel = (k, opts, on) => h('select', { onchange: (e) => { d[k] = e.target.value; on?.(); } }, ...Object.entries(opts).map(([v, l]) => h('option', { value: v, selected: String(d[k] ?? '') === v }, l)));
     add(t('Ad'), txt('n', t('ör. Çalışma düzlemi')));
-    if (mode !== 'line') add('Rol', sel('r', { free: ROLES.free, room: ROLES.room }));
+    if (mode !== 'line') add(t('Rol'), sel('r', { free: ROLES.free, room: ROLES.room }));
     const oSel = mode === 'closed' ? add(t('Yön'), sel('o', { h: t('Yatay'), i: t('Eğik (planda çokgen, eğimli düzleme kaldırılır)') }, () => vis()))[1] : null;
     add(mode === 'line' ? t('Alt kot z [m]') : t('Kot z [m] (eğik: ilk köşede)'), txt('z', mode === 'line' ? '0' : '0,85'));
     const rowsV = [add(t('Yükseklik [m]'), txt('h', '3'))];

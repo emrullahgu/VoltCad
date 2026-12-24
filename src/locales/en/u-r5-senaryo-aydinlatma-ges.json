@@ -43,5 +43,9 @@
   "AC kablosu ?": "AC cable ?",
   "YKS durumu bilinmiyor — Tip 2 kabul edildi (YKS varsa denetleyin)": "LPS status unknown — Type 2 assumed (check if an LPS is present)",
   "ortam + {d} K": "ambient + {d} K",
-  "{tag}Voc,maks = {ns} × {voc} V = {vocMax} V (T = {T} °C) {op} evirici {Vdc} V": "{tag}Voc,max = {ns} × {voc} V = {vocMax} V (T = {T} °C) {op} inverter {Vdc} V"
+  "{tag}Voc,maks = {ns} × {voc} V = {vocMax} V (T = {T} °C) {op} evirici {Vdc} V": "{tag}Voc,max = {ns} × {voc} V = {vocMax} V (T = {T} °C) {op} inverter {Vdc} V",
+  "{name}: ayarlanan P = {P} kW, cos φ = {pf} ile Sr = {Sr} kVA değerini aşıyor — P = {Pm} kW ile sınırlandı": "{name}: the set P = {P} kW exceeds Sr = {Sr} kVA at cos φ = {pf} — limited to P = {Pm} kW",
+  "Armatür çalışma düzleminin üzerinde değil: H − çalışma düzlemi − sarkma > 0 olmalı": "The luminaire is not above the working plane: H − working plane − suspension must be > 0",
+  "Hedef Ē, Φ, UF ve MF sıfırdan büyük olmalı": "Target Ē, Φ, UF and MF must be greater than zero",
+  "Armatür boyu C90–C270 doğrultusunda. Çizim sembolünün uzun kenarı yerel X ekseninde ise (ör. Lineer sembolü) tip tablosunda C0 ofsetine 90 girin; yoksa dağılım 90° dönük hesaplanır.": "The luminaire length lies along C90–C270. If the long side of the drawing symbol is on its local X axis (e.g. the Linear symbol), enter 90 as the C0 offset in the type table; otherwise the distribution is calculated rotated by 90°."
 }

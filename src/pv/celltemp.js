@@ -14,6 +14,8 @@
 import { t } from '../i18n.js';
 
 const fin = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+/** Ayar değeri: boş / null alan 0 değil, varsayılan sayılır */
+const opt = (v, d) => (v === '' || v == null ? d : fin(+String(v).replace(',', '.'), d));
 
 export const FAIMAN_DEFAULTS = Object.freeze({ u0: 25.0, u1: 6.84 });
 export const PVSYST_DEFAULTS = Object.freeze({ uc: 29.0, uv: 0.0, etaM: 0.1, alpha: 0.9 });
@@ -65,17 +67,17 @@ export function sapmCell(E, Ta, ws = 1, a = -3.56, b = -0.075, deltaT = 3) {
 export function cellTempFn(p = {}) {
   const m = String(p.model || 'faiman').toLowerCase();
   if (m === 'faiman') {
-    const u0 = fin(+p.u0, FAIMAN_DEFAULTS.u0), u1 = fin(+p.u1, FAIMAN_DEFAULTS.u1);
+    const u0 = opt(p.u0, FAIMAN_DEFAULTS.u0), u1 = opt(p.u1, FAIMAN_DEFAULTS.u1);
     return (E, Ta, ws) => faiman(E, Ta, ws, u0, u1);
   }
   if (m === 'pvsyst') {
-    const o = { uc: fin(+p.uc, PVSYST_DEFAULTS.uc), uv: fin(+p.uv, PVSYST_DEFAULTS.uv), etaM: fin(+p.etaM, PVSYST_DEFAULTS.etaM), alpha: fin(+p.alpha, PVSYST_DEFAULTS.alpha) };
+    const o = { uc: opt(p.uc, PVSYST_DEFAULTS.uc), uv: opt(p.uv, PVSYST_DEFAULTS.uv), etaM: opt(p.etaM, PVSYST_DEFAULTS.etaM), alpha: opt(p.alpha, PVSYST_DEFAULTS.alpha) };
     return (E, Ta, ws) => pvsystCell(E, Ta, ws, o);
   }
-  if (m === 'noct') { const n = fin(+p.noct, 45); return (E, Ta) => noctCell(E, Ta, n); }
+  if (m === 'noct') { const n = opt(p.noct, 45); return (E, Ta) => noctCell(E, Ta, n); }
   if (m === 'sapm') {
     const pre = SAPM_PRESETS[p.preset] || SAPM_PRESETS.open_rack_glass_polymer;
-    const a = fin(+p.a, pre.a), b = fin(+p.b, pre.b), dT = fin(+p.deltaT, pre.deltaT);
+    const a = opt(p.a, pre.a), b = opt(p.b, pre.b), dT = opt(p.deltaT, pre.deltaT);
     return (E, Ta, ws) => sapmCell(E, Ta, ws, a, b, dT);
   }
   throw new Error(t('Bilinmeyen hücre sıcaklığı modeli: {model}', { model: p.model }));

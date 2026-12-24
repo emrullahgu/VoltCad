@@ -685,13 +685,13 @@ export function calcSurfaces(room, { rules = DEFAULT_RULES, workplane = true, ce
 export function lumenParams(room) { return { ring: room.ring.slice(), toM: 1, H: room.H, wp: room.wp, susp: room.susp || 0 }; }
 
 /**
- * Lümen yöntemi (lighting.js lumenCalc) + genel oda indeksi. lumenCalc'ın k'sı sınır kutusundan (kBox) hesaplanır; dikdörtgen
- * olmayan odada genel k = 2A/(hm·P) kullanılmalıdır (k alanı).
+ * Lümen yöntemi (lighting.js lumenCalc) + genel oda indeksi. k: genel oda indeksi 2A/(hm·P); kBox: sınır kutusundan
+ * (dikdörtgen olmayan odada büyük çıkar, yalnız bilgi).
  * @param {{E, phi, P?, UF, MF?}} o
  */
 export function lumenFromRoom(room, o) {
   const r = lumenCalc({ ...lumenParams(room), E: o.E, phi: o.phi, P: o.P || 0, UF: o.UF, MF: o.MF ?? room.MF });
-  return { ...r, kBox: r.k, k: roomIndex(room) };
+  return { ...r, k: roomIndex(room) };
 }
 
 /** Aynı alan ve çevreli eşdeğer dikdörtgen (P² < 16A ise — daireye yakın oda — aynı alanlı kare) */

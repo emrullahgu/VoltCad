@@ -932,6 +932,7 @@ app.lightDialog = (ring) => {
     function upd() {
       try { localStorage.setItem('voltcad.light', JSON.stringify(st)); } catch { /* yok say */ }
       res = lumenCalc({ ring, toM, ...st });
+      if (res.bad) { out.replaceChildren(h('div', { class: 'bad' }, res.bad === 'hm' ? t('Armatür çalışma düzleminin üzerinde değil: H − çalışma düzlemi − sarkma > 0 olmalı') : t('Hedef Ē, Φ, UF ve MF sıfırdan büyük olmalı'))); return; }
       out.replaceChildren(
         h('div', {}, t('A = {A} m²   ({Lm} × {Wm} m dış ölçü)   hm = {hm} m   k = {k}', { A: fmt(res.A, 2), Lm: fmt(res.Lm, 2), Wm: fmt(res.Wm, 2), hm: fmt(res.hm, 2), k: fmt(res.k, 2) })),
         h('div', {}, `N = E·A/(Φ·UF·MF) = ${fmt(res.Nreq, 2)} → `, h('b', {}, t('{N} armatür', { N: res.N })), t('   yerleşim {nx}×{ny} → {n} adet', { nx: res.nx, ny: res.ny, n: res.n })),
@@ -939,7 +940,7 @@ app.lightDialog = (ring) => {
         h('div', {}, t('Toplam güç {Ptot} W   {wpm2} W/m²   {wpm2_100lx} W/m²/100 lx', { Ptot: fmt(res.Ptot, 0), wpm2: fmt(res.wpm2, 2), wpm2_100lx: fmt(res.wpm2_100lx, 2) })));
     }
     const place = () => {
-      if (!res?.points.length) return;
+      if (!res?.points.length || res.bad) return;
       ensureSymbolBlock(doc, st.sym);
       const L = 'E-AYDINLATMA';
       if (!doc.layers.has(L)) doc.addLayer(L, '#ffff00');
@@ -950,7 +951,7 @@ app.lightDialog = (ring) => {
       const th = 0.18 / toM;
       const fo = (v, d) => fmtNumOut(v, d, { group: true }); // çizime yazılır → çıktı dili
       ents.push({ type: 'MTEXT', layer: 'E-HESAP', colorIndex: 256, insertionPoint: { x: cx, y: cy, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 5, rotation: 0, lineSpacing: 1,
-        text: [tOut('A={a} m²  Ē={e} lx (hedef {target})', { a: fo(res.A, 1), e: fo(res.Eavg, 0), target: st.E }), `${res.n} × ${fo(st.phi, 0)} lm / ${fo(st.P, 0)} W  UF=${st.UF} MF=${st.MF}`, `${fo(res.wpm2, 1)} W/m²`].join('\\P') });
+        text: [tOut('A={a} m²  Ē={e} lx (hedef {target})', { a: fo(res.A, 1), e: fo(res.Eavg, 0), target: st.E }), `${res.n} × ${fo(st.phi, 0)} lm / ${fo(st.P, 0)} W  UF=${fo(st.UF, 2)} MF=${fo(st.MF, 2)}`, `${fo(res.wpm2, 1)} W/m²`].join('\\P') });
       doc.addEntities(t('Aydınlatma: {n} armatür', { n: res.n }), ents);
       renderLayers();
       toast(t('{n} armatür yerleştirildi — Ē ≈ {Eavg} lx', { n: res.n, Eavg: fmt(res.Eavg, 0) }));

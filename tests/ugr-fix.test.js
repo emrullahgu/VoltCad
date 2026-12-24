@@ -48,16 +48,16 @@ function linearLdt() {
   return lines.join('\r\n');
 }
 
-test('tablo ekseni: uzun kenar (emitDims L = yerel X / C0) armatür ekseni sayılır; enine görünüşte eksen görüş çizgisine diktir', () => {
+test('tablo ekseni: uzun kenar (EULUMDAT boyu C90 doğrultusunda) armatür ekseni sayılır; enine görünüşte eksen görüş çizgisine diktir', () => {
   const ph = parsePhotometryEx(linearLdt(), 'lin.ldt');
   const dims = emitDims(ph);
-  near(dims.L, 1.2); near(dims.W, 0.1);
+  near(dims.L, 0.1); near(dims.W, 1.2);
   const h = [0.05, 0.05, 0.05, 0.05];
-  const lenX = { id: 'X', ph, emitL: dims.L, emitW: dims.W, emitH: h };
+  const lenX = { id: 'X', ph, emitL: dims.W, emitW: dims.L, emitH: h };
   assert.equal(tableAxis(lenX), 'C0');
   // görüş +Y; enine: yerel X (uzun eksen) dünya X'te kalır → dönüş 0; boyuna → π/2
   near(tableRotZ(lenX, 'cross'), 0); near(tableRotZ(lenX, 'end'), Math.PI / 2);
-  const lenY = { ...lenX, id: 'Y', emitL: dims.W, emitW: dims.L };
+  const lenY = { ...lenX, id: 'Y', emitL: dims.L, emitW: dims.W };
   assert.equal(tableAxis(lenY), 'C90');
   near(tableRotZ(lenY, 'cross'), Math.PI / 2); near(tableRotZ(lenY, 'end'), 0);
   // kare alan: önceki kabul (eksen C90) korunur

@@ -25,7 +25,7 @@
 - Kullanıcı lamba akısı girerse ölçek = Φ_kullanıcı / Φ_dosya.
 
 **Kabuller**
-- C0 yönü = armatür bloğunun yerel +X ekseninin çizimdeki yönü, yani eklemenin dönüş açısı (iç içe/dizi bloğunda üst eklemelerin dönüşüyle birlikte) + isteğe bağlı C0 ofseti. C planda saat yönünün tersine artar, aynalı eklemede saat yönünde. Her iki biçimde de aynı C yönü kabul edilmiştir; C0–C180 düzlemine göre simetrik armatürlerde yön farkı sonucu değiştirmez, asimetrik armatürde üretici belgesiyle doğrulayın.
+- C0 yönü = armatür bloğunun yerel +X ekseninin çizimdeki yönü, yani eklemenin dönüş açısı (iç içe/dizi bloğunda üst eklemelerin dönüşüyle birlikte) + isteğe bağlı C0 ofseti. C planda saat yönünün tersine artar, aynalı eklemede saat yönünde. Her iki biçimde de aynı C yönü kabul edilmiştir; C0–C180 düzlemine göre simetrik armatürlerde yön farkı sonucu değiştirmez, asimetrik armatürde üretici belgesiyle doğrulayın. EULUMDAT'ta doğrusal armatürün boyu C90–C270 doğrultusundadır; sembolün uzun kenarı yerel X ekseninde ise (Lineer sembolü) tipin C0 ofseti 90° girilmelidir. Tip bilgisinde bunun için uyarı çıkar; ofset kendiliğinden değiştirilmez.
 - Izgara: her yönde n = ⌈boyut/aralık⌉ hücre, nokta = hücre merkezi; çokgen dışı noktalar atlanır. Izgara UCS eksenlerine hizalıdır (UCS yoksa dünya eksenleri); UCS döndürülmüşse yazılar UCS açısında yazılır. Eş aydınlık eğrileri yarı aralıklı ayrı ağda marching squares ile (eyer hücrelerinde merkez ortalaması) hesaplanır.
 - Varsayılanlar (montaj 2,8 m, çalışma düzlemi 0,85 m, MF 0,80, ızgara 0,5 m) proje kabulüdür ve arayüzde öyle etiketlenmiştir.
 

@@ -2,9 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseLdt, parseIes, luminousFlux, fmtLux } from '../src/photometry.js';
-import { parsePhotometryEx } from '../src/light/phfile.js';
+import { parsePhotometryEx, emitDims } from '../src/light/phfile.js';
+import { writeIes } from '../src/light/ieswrite.js';
+import { buildRoom, utilisationFactor } from '../src/light/room.js';
+import { lumenCalc } from '../src/lighting.js';
+import { antiPanic, toFindings } from '../src/light/emergency.js';
 import { prepareScene, eHoriz, eVert } from '../src/light/illum.js';
-import { ugrAt, ugrTable } from '../src/light/glare.js';
+import { ugrAt, ugrTable, tableAxis, luminousGeometry } from '../src/light/glare.js';
 import { foFromFA } from '../src/light/energy.js';
 import { setLang, setOutLang } from '../src/i18n.js';
 import { ldtText, iesText, G19, C24 } from './photometry-fixtures.js';
@@ -85,4 +89,53 @@ test('UGR tablosu her arayüz dilinde aynı uyarı sayısını verir', () => {
 test('çizim etiketi ondalık ayracı çıktı dilinde; doluluk katsayısı eksiye düşmez', () => {
   setOutLang('en'); assert.equal(fmtLux(1.25 + 1e-9), '1.3'); setOutLang('tr'); assert.equal(fmtLux(1.3), '1,3'); setOutLang(null);
   assert.equal(foFromFA(0.4, 0.95), 0); assert.ok(Math.abs(foFromFA(0.8, 0.5) - 0.5) < 1e-12); assert.ok(Math.abs(foFromFA(0.8, 0.1) - 0.9) < 1e-12);
+});
+
+test('ışık yayan alan doğrultusu: EULUMDAT boyu C90, IES boyu C0 doğrultusunda; UGR tablosunun ekseni buna göre', () => {
+  const lines = ldtText({ Isym: 1, Mc: 24, Dc: 15, cAngles: C24, gAngles: G19, planes: [G19.map((g) => (g < 90 ? 300 * Math.cos(g * D) : 0))], flux: 4000 }).split('\r\n');
+  lines[15] = '1200'; lines[16] = '100';
+  const L = parsePhotometryEx(lines.join('\r\n'), 'a.ldt');
+  assert.deepEqual(emitDims(L), { L: 0.1, W: 1.2 });
+  assert.equal(tableAxis({ ph: L, emitL: 0.1, emitW: 1.2 }), 'C90');
+  const I = { format: 'IES', info: { utype: 2, dims: { width: 0.1, length: 1.2, height: 0 } } };
+  assert.deepEqual(emitDims(I), { L: 1.2, W: 0.1 });
+  // yuvarlak: yalnız bir ölçü negatif verilse de çap iki yönde; biri eksi biri artı (yatay silindir) yuvarlak değildir
+  assert.deepEqual(emitDims({ format: 'IES', info: { utype: 2, dims: { width: 0, length: -0.2, height: 0 } } }), { L: 0.2, W: 0.2 });
+  assert.equal(luminousGeometry({ ph: { format: 'IES', info: { utype: 2, dims: { width: -0.03, length: 1.2, height: -0.03 } } }, emitL: 1.2, emitW: 0.03 }).shape, 'rect');
+  // LDT → IES → aynı yerel ölçüler
+  const back = parsePhotometryEx(writeIes(L).text, 'a.ies');
+  rel(emitDims(back).L, 0.1, 1e-9); rel(emitDims(back).W, 1.2, 1e-9);
+});
+
+test('kullanım faktörü ρ = 0: çalışma düzlemine doğrudan düşen akı oranı (bağımsız sayısal integral)', () => {
+  const type = { id: 'A', ph: lambert(1000 / Math.PI) };
+  const S = prepareScene([{ x: 3, y: 2, z: 2.85, typeId: 'A', type }], [type]);
+  const { room } = buildRoom({ ring: [0, 0, 6, 0, 6, 4, 0, 4], def: { H: 2.85, wp: 0.85, rc: 0, rw: 0, rf: 0 } });
+  let F = 0; const n = 600, h = 2;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = ((i + 0.5) * 6) / n - 3, y = ((j + 0.5) * 4) / n - 2; F += ((h * h) / (Math.PI * (x * x + y * y + h * h) ** 2)) * (24 / (n * n)); }
+  rel(utilisationFactor(room, S, { dC: 2, dG: 1 }).UF, F, 0.02, 'UF');
+});
+
+test('lümen yöntemi: L biçimli odada oda indeksi 2A/(hm·P); armatür çalışma düzleminin altındaysa sonuç geçersiz', () => {
+  const o = { toM: 1, H: 2.85, wp: 0.85, susp: 0, E: 500, phi: 4000, P: 36, UF: 0.6, MF: 0.8 };
+  const ring = [0, 0, 8, 0, 8, 3, 3, 3, 3, 8, 0, 8]; // A = 39, P = 32
+  const r = lumenCalc({ ...o, ring });
+  rel(r.A, 39, 1e-12); rel(r.k, (2 * 39) / (2 * 32), 1e-12); rel(r.Nreq, (500 * 39) / (4000 * 0.6 * 0.8), 1e-12); assert.equal(r.bad, null);
+  assert.equal(lumenCalc({ ...o, ring, H: 0.8 }).bad, 'hm');
+  assert.equal(lumenCalc({ ...o, ring, UF: 0 }).bad, 'akı');
+});
+
+test('acil aydınlatma: anti-panik bulguları rapor dilinde tek dilli; kamaşma azimutu yuvarlanır', () => {
+  const scene = prepareScene([{ x: 1, y: 1, z: 2.5, typeId: 'A', type: { id: 'A', ph: isoIes(100) } }], [{ id: 'A', ph: isoIes(100) }]);
+  const a = antiPanic(scene, { ring: [0, 0, 3, 0, 3, 3, 0, 3], label: 'X' });
+  assert.ok(a.small && a.note && a.noteOut);
+  setOutLang('en');
+  try {
+    const b = antiPanic(scene, { ring: [0, 0, 3, 0, 3, 3, 0, 3], label: 'X' });
+    assert.ok(b.note.includes('9')); // arayüz metni ayrı tutulur
+    const m = toFindings([b], { out: true }).find((f) => f.code === 'EM.ANTIPANIK.ALAN').message;
+    assert.ok(m.includes(b.noteOut));
+  } finally { setOutLang('tr'); }
+  const g = toFindings([{ kind: 'glare', ok: false, typeId: 'A', h: 2.5, gamma: 60, az: 123.45678901, Imax: 900, limit: 500, clause: '' }])[0].message;
+  assert.ok(g.includes('123°') && !g.includes('123.4'));
 });

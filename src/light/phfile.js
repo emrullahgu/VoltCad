@@ -306,23 +306,28 @@ export function typesFromLibrary(lib, { emitFromFile = true } = {}) {
   return { types: out, errors };
 }
 
+/** IES açıklığı yuvarlak mı: en az bir ölçü negatif, diğeri artı değil (biri artı, biri eksi: yatay silindir → dikdörtgen izdüşüm) */
+export const iesRound = (d) => !!d && (d.width < 0 || d.length < 0) && !(d.width > 0) && !(d.length > 0);
+
 /**
  * Işık yayan yüzey boyutları [m] → {L: yerel X (C0–C180) doğrultusu, W: yerel Y (C90–C270) doğrultusu}.
- * EULUMDAT satır 16–17 (ışık yayan alan boy/çap ve en, mm; en 0 → yuvarlak): boy C0–C180 doğrultusunda kabul edilir.
- * IES LM-63: genişlik C0–C180, boy C90–C270 doğrultusunda kabul edilir (birim 1 = ft, 2 = m; negatif değer yuvarlak biçim).
- * Doğrultu kabulleri üretici belgesiyle doğrulanmalıdır; tip kaydında emitL / emitW ile elle verilebilir.
+ * EULUMDAT satır 16–17 (ışık yayan alan boy/çap ve en, mm; en 0 → yuvarlak): C0 düzlemi armatürün kısa eksenine paraleldir;
+ * boy C90–C270, en C0–C180 doğrultusundadır (GLDF şemasıyla aynı).
+ * IES LM-63: C0 düzlemi armatür boyuna paraleldir; boy C0–C180, genişlik C90–C270 doğrultusundadır (birim 1 = ft, 2 = m;
+ * negatif değer yuvarlak biçim). Kurala uymayan üretici dosyasında tip kaydındaki emitL / emitW ile elle verilir.
  */
 export function emitDims(ph) {
   const i = ph?.info || {};
   if (ph?.format === 'EULUMDAT') {
     const a = i.emitL ?? 0, b = i.emitW ?? 0;
-    if (a > 0) return { L: a / 1000, W: (b > 0 ? b : a) / 1000 };
+    if (a > 0) return { L: (b > 0 ? b : a) / 1000, W: a / 1000 };
     return { L: 0, W: 0 };
   }
   if (ph?.format === 'IES' && i.dims) {
     const k = i.utype === 1 ? 0.3048 : 1;
     const w = Math.abs(i.dims.width || 0) * k, l = Math.abs(i.dims.length || 0) * k;
-    return { L: w, W: l };
+    if (iesRound(i.dims)) return { L: Math.max(w, l), W: Math.max(w, l) };
+    return { L: l, W: w };
   }
   return { L: 0, W: 0 };
 }

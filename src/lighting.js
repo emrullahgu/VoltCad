@@ -1,6 +1,6 @@
 // Aydınlatma hesabı: lümen (ortalama aydınlık düzeyi) yöntemi ve ızgara yerleşimi
 //   N = E · A / (Φ · UF · MF)          Ē = N · Φ · UF · MF / A
-//   Oda indeksi k = L·W / (hm·(L+W))    hm = tavan yüksekliği − çalışma düzlemi − sarkma
+//   Oda indeksi k = 2A / (hm·P) (dikdörtgende L·W / (hm·(L+W)))    hm = tavan yüksekliği − çalışma düzlemi − sarkma
 // UF (kullanım faktörü) armatür üreticisinin UF tablosundan k ve yansıtma katsayılarına göre alınmalıdır.
 
 import { t } from './i18n.js';
@@ -40,15 +40,21 @@ export function lumenCalc(o) {
   const A = polyArea(r) * o.toM * o.toM;
   const Lm = (x1 - x0) * o.toM, Wm = (y1 - y0) * o.toM;
   const hm = Math.max(0.1, o.H - o.wp - (o.susp || 0));
-  const k = (Lm * Wm) / (hm * (Lm + Wm));
+  let per = 0;
+  for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; per += Math.hypot(r[j] - r[i], r[j + 1] - r[i + 1]); }
+  per *= o.toM;
+  // genel oda indeksi 2A/(hm·P): dikdörtgende L·W/(hm·(L+W)) ile aynı, L biçimli odada da doğru; kBox: dış ölçülerden
+  const k = per > 0 ? (2 * A) / (hm * per) : 0, kBox = (Lm * Wm) / (hm * (Lm + Wm));
   const eff = o.phi * o.UF * o.MF;
+  // geçersiz girdi: 'hm' armatür çalışma düzleminin altında / üzerinde değil, 'akı' Φ·UF·MF ya da Ē sıfır (sonuç kullanılmaz)
+  const bad = !(o.H - o.wp - (o.susp || 0) > 0) ? 'hm' : !(eff > 0) || !(o.E > 0) ? 'akı' : null;
   const Nreq = eff > 0 ? (o.E * A) / eff : 0;
   const N = Math.max(1, Math.ceil(Nreq - 1e-9));
   const layout = gridLayout(r, [x0, y0, x1, y1], N);
   const n = layout.points.length;
   const Eavg = (n * eff) / A;
   const Ptot = n * (o.P || 0);
-  return { A, Lm, Wm, hm, k, Nreq, N, n, Eavg, Ptot, wpm2: A ? Ptot / A : 0, wpm2_100lx: A && Eavg ? (Ptot / A / Eavg) * 100 : 0, ...layout, sxm: layout.sx * o.toM, sym: layout.sy * o.toM };
+  return { bad, A, Lm, Wm, hm, k, kBox, Nreq, N, n, Eavg, Ptot, wpm2: A ? Ptot / A : 0, wpm2_100lx: A && Eavg ? (Ptot / A / Eavg) * 100 : 0, ...layout, sxm: layout.sx * o.toM, sym: layout.sy * o.toM };
 }
 
 /** En az N noktalı, odaya oranlı ızgara; dikdörtgen olmayan odada iç noktalar süzülür */

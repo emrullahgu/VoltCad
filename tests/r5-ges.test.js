@@ -8,6 +8,9 @@ import { shadedFraction, shadingPitch, pitchForSun } from '../src/pv/rowshade.js
 import { parseTimeStamp, slashDayFirst, parsePvgisTmyCsv, parseWeatherCsv, packWeather, unpackWeather } from '../src/pv/weather.js';
 import { stringLimits } from '../src/pv/strings.js';
 import { acSide } from '../src/pv/elecdesign.js';
+import { structureBoq } from '../src/pv/cabling.js';
+import { cellTempFn } from '../src/pv/celltemp.js';
+import { injection, normalizeDg } from '../src/net/dergen.js';
 import { parseLoadCsv } from '../src/pv/selfuse.js';
 import { setOutLang, setLang, addCatalog } from '../src/i18n.js';
 import * as ext from '../src/ext/pvlayout.js';
@@ -140,4 +143,23 @@ test('metraj belgenin çıktı dilinde; modül adedi her dilde çizimdeki sayıd
   } finally { setOutLang(null); }
   assert.ok(ext.pvBoq(doc, [L]).rows.some((r) => /^FV modülü/.test(r.item) && r.unit === 'adet'));
   setLang('tr', { persist: false });
+});
+
+test('taşıyıcı metrajı: kelepçe sayısı ray sayısıyla değişir', () => {
+  const L = { tables: [{ w: 10, lanes: 2, cols: 8 }] };
+  const n = (r) => { const s = structureBoq(L, 'flat', { railsPerLane: r }); return [s.rails, s.endClamps, s.midClamps]; };
+  assert.deepEqual(n(2), [4, 8, 28]); assert.deepEqual(n(3), [6, 12, 42]);
+});
+
+test('şebeke bağlantısı: P ve cos φ birlikte girilince görünür güç Sr değerini aşmaz', () => {
+  const c = normalizeDg({ sources: { a: { P: 100, pf: 0.9, q: 'ind' } } }).sources.a;
+  const i = injection({ srcKind: 'pv', params: { Sr: 100 } }, c, 'maxgen');
+  near(i.P, 90, 1e-9); near(Math.hypot(i.P, i.Q), 100, 1e-9);
+  // şarj cos φ = 1: anma gücüne kadar
+  near(injection({ srcKind: 'storage', params: { Sr: 50 } }, { ...c, P: 50 }, 'charge').P, -50, 1e-9);
+});
+
+test('hücre sıcaklığı: boş ısıl katsayı 0 değil varsayılan sayılır', () => {
+  near(cellTempFn({ model: 'faiman', u0: '', u1: null })(800, 20, 1), 20 + 800 / 31.84, 1e-9);
+  near(cellTempFn({ model: 'noct', noct: '' })(800, 20), 45, 1e-9);
 });

@@ -107,6 +107,7 @@ function typeInfo(T) {
     h('div', {}, t('Dağılımdan armatür akısı ≈ {v} lm{v2}{v3}', { v: fmt((T._flux ??= luminousFlux(ph)), 0), v2: fl.watt ? t(' · güç {watt} W', { watt: fmt(fl.watt, 1) }) : '', v3: T.emitL || T.emitW ? t(' · ışık yayan alan {emitL} × {emitW} m', { emitL: fmt(T.emitL, 3), emitW: fmt(T.emitW, 3) }) : '' })),
   ];
   for (const w of ph.warnings) rows.push(h('div', { class: 'bad' }, '⚠ ' + w));
+  if (ph.sym !== 'rot' && T.emitW > 1.5 * T.emitL && !(+T.c0)) rows.push(h('div', { class: 'bad' }, '⚠ ' + t('Armatür boyu C90–C270 doğrultusunda. Çizim sembolünün uzun kenarı yerel X ekseninde ise (ör. Lineer sembolü) tip tablosunda C0 ofsetine 90 girin; yoksa dağılım 90° dönük hesaplanır.')));
   return h('div', { class: 'result', style: 'margin:4px 0' }, ...rows);
 }
 
@@ -414,7 +415,7 @@ function openDialog() {
       S.runs = S.runs.filter((x) => x.name !== run.name).concat(run);
       P.name = '';
       save();
-      H.toast(t('Fotometri: Eort {Eavg} lx, U0 {U0} — {n} nesne {LAYER} katmanına yazıldı; sonuç rapora kaydedildi', { Eavg: fmtLux(res.Eavg), U0: res.U0.toFixed(2), n: ents.length, LAYER }));
+      H.toast(t('Fotometri: Eort {Eavg} lx, U0 {U0} — {n} nesne {LAYER} katmanına yazıldı; sonuç rapora kaydedildi', { Eavg: fmtLux(res.Eavg), U0: fmt(res.U0, 2), n: ents.length, LAYER }));
       resolve(run); close();
     };
     f.append(h('h2', {}, t('Fotometrik hesap — 3B noktasal aydınlık düzeyi')), types, bm.box, g, out,

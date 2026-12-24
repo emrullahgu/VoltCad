@@ -33,6 +33,7 @@
 // Standart metni ve çizelgeleri kopyalanmamıştır; bağıntılar ilk ilkelerden yeniden türetilmiştir (docs/features/ugr.md).
 import { intensityC, localAngles, prepareInstance, bracket, lampSetFlux, lampSetScale } from './illum.js';
 import { luminousFlux } from '../photometry.js';
+import { iesRound } from './phfile.js';
 import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
@@ -123,7 +124,7 @@ export function luminousGeometry(type, prep = null) {
   let round = typeof type?.round === 'boolean' ? type.round : false;
   if (typeof type?.round !== 'boolean') {
     if (ph?.format === 'EULUMDAT') round = i.emitL > 0 && !(i.emitW > 0);
-    else if (ph?.format === 'IES' && i.dims) round = i.dims.width < 0 || i.dims.length < 0;
+    else if (ph?.format === 'IES' && i.dims) round = iesRound(i.dims);
   }
   let h = [0, 0, 0, 0];
   if (Array.isArray(type?.emitH) && type.emitH.length === 4) h = type.emitH.map((v) => (Number.isFinite(+v) && +v > 0 ? +v : 0));
@@ -389,7 +390,7 @@ export function referenceFlux(type) {
 }
 
 /**
- * Tablo yöntemi için armatür ekseni: ışık yayan alanın uzun kenarı (emitDims kabulü: L yerel X / C0–C180, W yerel Y / C90–C270).
+ * Tablo yöntemi için armatür ekseni: ışık yayan alanın uzun kenarı (emitDims: L yerel X / C0–C180, W yerel Y / C90–C270; EULUMDAT'ta boy C90, IES'te boy C0 doğrultusunda).
  * L > W → eksen C0–C180; aksi halde (W ≥ L, kare / yuvarlak dahil) C90–C270 kabul edilir.
  * @returns {'C0'|'C90'}
  */

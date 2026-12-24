@@ -174,8 +174,8 @@ export function structureBoq(layout, mount = 'flat', opts = {}) {
     const L = t.w + 2 * Math.max(0, fin(o.railOverhang) ?? 0);
     rails += t.lanes * rpl;
     rail += t.lanes * rpl * L;
-    endC += t.lanes * 2 * 2; // her şerit: iki uçta, iki ray hattında (modül kenarı başına)
-    midC += t.lanes * 2 * Math.max(0, t.cols - 1);
+    endC += t.lanes * 2 * rpl; // her şerit: iki uçta, her ray hattında (modül kenarı başına)
+    midC += t.lanes * rpl * Math.max(0, t.cols - 1);
     if (mount === 'inplane') hooks += t.lanes * rpl * (Math.ceil(L / Math.max(0.1, fin(o.hookSpacing) ?? 1.2)) + 1);
     else supports += Math.ceil(t.w / Math.max(0.1, fin(o.supportSpacing) ?? 2.5)) + 1;
   }
