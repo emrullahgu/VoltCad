@@ -7,8 +7,9 @@ import { ltypeTextsFor, DEFAULT_FONT } from './textltype.js';
 import { withFallbacks } from './fontstack.js';
 import { orderedCandidates } from './perf.js';
 import { hatchGradientStyle, drawHatchSegments } from './hatchdraw.js';
-import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
-import { withVpLayers } from './vplayers.js'; // u2-10a
+import { annoViewOf } from './annoscale.js'; // anno/annoscale
+import { vpOff, vpValid } from './layout/vp.js'; // r6-pafta
+import { drawViewport, drawVpFrames, msPaperView, msZoomBox } from './layout/vpdraw.js';
 import { gridSpacing } from './tracking.js'; // Ü1.8: GRIDUNIT
 import { shxEnabled, layoutShx, mappedTtf } from './shx/registry.js'; // u2-9-shx-font: tek çizgili SHX yazısı
 
@@ -107,24 +108,14 @@ export class Renderer {
     ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 12;
     ctx.fillRect(X(lx0), Y(ly1), (lx1 - lx0) * v.s, (ly1 - ly0) * v.s);
     ctx.shadowBlur = 0;
-    for (const vp of L.viewports) {
-      const vs = vp.height / vp.viewHeight;
-      const c = vp.viewportCenter, dc = vp.displayCenter;
-      const mv = { cx: dc.x - (c.x - v.cx) / vs, cy: dc.y - (c.y - v.cy) / vs, s: vs * v.s };
-      const sx0 = X(c.x - vp.width / 2), sy0 = Y(c.y + vp.height / 2), sw = vp.width * v.s, sh = vp.height * v.s;
-      ctx.save(); ctx.beginPath(); ctx.rect(sx0, sy0, sw, sh); ctx.clip();
-      // PSLTSCALE=1: pencere içindeki çizgi tipi desenleri kâğıt birimiyle (pencere ölçeğinden bağımsız)
-      // anno/annoscale: ek açıklamalı nesneler pencere ölçeğinde (görüntü dönüşümü; belge değişmez)
-      const annoView = annoViewOf(this.doc, { vpN: viewportN(vp, unitMmOf(this.doc)) });
-      withVpLayers(this.doc, vp, () => this.drawTo(ctx, W, H, mv, { ...opts, noClear: true, noGrid: true, noSelection: true, lockFade: !opts.noSelection, darkBg: dark, ltK: this.doc.psltscale === 0 ? 1 : 1 / vs, annoView })); // u2-10a: pencerede donuk / geçersiz kılınan katmanlar
-      ctx.restore();
-      ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.3)'; ctx.setLineDash([4, 3]); ctx.strokeRect(sx0 + 0.5, sy0 + 0.5, sw, sh); ctx.restore();
-    }
+    for (const vp of L.viewports) if (!vpOff(vp) && vpValid(vp)) this.drawViewport(ctx, W, H, v, vp, dark, opts); // r6-pafta: src/layout/vpdraw.js
     this.drawTo(ctx, W, H, v, { ...opts, doc: L.paperDoc, noClear: true, noGrid: true, darkBg: dark });
+    if (!opts.noSelection) drawVpFrames(this, ctx, W, H, v, dark);
   }
+  drawViewport(ctx, W, H, v, vp, dark, opts) { drawViewport(this, ctx, W, H, v, vp, dark, opts); }
 
   zoomExtents() {
-    if (this.layout) { const [a, b, c, d] = this.layout.limits; this.zoomBox([a, b, c, d], 0.04); return; }
+    if (this.layout && !this.layout.active) { const [a, b, c, d] = this.layout.limits; this.zoomBox([a, b, c, d], 0.04); return; }
     const ext = this.doc.extents();
     if (!ext) { this.view = { cx: 0, cy: 0, s: 1 }; this.request(); return; }
     this.zoomBox(ext);
@@ -132,10 +123,14 @@ export class Renderer {
 
   zoomBox([x0, y0, x1, y1], pad = 0.05) {
     const w = Math.max(x1 - x0, 1e-6), h = Math.max(y1 - y0, 1e-6);
+    if (this.layout?.active) { this.view = msZoomBox(this, x0, y0, w, h, pad); this.request(); return; } // r6-pafta: MSPACE — pencereye sığdır
     const s = Math.min(this.W / (w * (1 + 2 * pad)), this.H / (h * (1 + 2 * pad)));
     this.view = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, s: isFinite(s) && s > 0 ? s : 1 };
     this.request();
   }
+
+  /** Kâğıt görünümü {cx, cy, s}; MSPACE'te (layout.active) this.view modeldir, kâğıt görünümü ondan türetilir */
+  paperView() { return this.layout?.active ? msPaperView(this) : this.view; }
 
   /** Etkileşim (kaydır/yakınlaştır): büyük çizimlerde önbellek görüntüsü dönüştürülür, durunca tam çizilir */
   interact() {
@@ -493,7 +488,7 @@ export class Renderer {
     const now = performance.now();
     const v = this.view, cv = this.cacheView;
     const sameView = cv && cv.cx === v.cx && cv.cy === v.cy && cv.s === v.s && cv.W === W && cv.H === H && cv.dpr === dpr;
-    const fast = !sameView && cv && now < this._interactUntil && this.lastFullMs > 25 && this.cache.width === this.canvas.width;
+    const fast = !sameView && !this.layout?.active && cv && now < this._interactUntil && this.lastFullMs > 25 && this.cache.width === this.canvas.width;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (fast) {
       // önbellek görüntüsünü yeni görünüme dönüştür (anlık kaydırma/yakınlaştırma)
@@ -510,7 +505,7 @@ export class Renderer {
         if (this.cache.width !== this.canvas.width || this.cache.height !== this.canvas.height) { this.cache.width = this.canvas.width; this.cache.height = this.canvas.height; }
         const cctx = this.cache.getContext('2d');
         cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        if (this.layout) this.drawLayout(cctx, W, H, v);
+        if (this.layout) this.drawLayout(cctx, W, H, this.paperView());
         else this.drawTo(cctx, W, H, v);
         this.cacheView = { cx: v.cx, cy: v.cy, s: v.s, W, H, dpr };
         this._full = false;
@@ -520,7 +515,7 @@ export class Renderer {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.hover != null && !this.selection.has(this.hover)) {
-      const it = (this.layout?.paperDoc || this.doc).items.get(this.hover);
+      const it = ((!this.layout?.active && this.layout?.paperDoc) || this.doc).items.get(this.hover);
       if (it) {
         ctx.save(); ctx.strokeStyle = 'rgba(77,163,255,.9)'; ctx.lineWidth = 2.5;
         const path = new Path2D();

@@ -18,6 +18,7 @@ import { layerColorPairs, layerTrPairs, TR_APP, entityTrCode, blockProps, blockX
 import { docPageSetups, isModelSetup } from './plot/pagesetup.js';
 import { unitToMeter } from './calc.js';
 import { isNativeDim, nativeBlockRefs } from './dxf/nativerec.js'; // Ü2.10b
+import { vpFlags } from './layout/vp.js'; // r6-pafta
 import { x2ExtraBlocks, x2Note, x2Full, ensureClass } from './dxf/x2write.js'; // u2-10a
 import { mergePagePairs } from './dxf/x2model.js'; // u2-10a
 import { vpLtypes } from './vplayers.js'; // u2-10a
@@ -660,6 +661,7 @@ export function writeDxf2004(doc, opts = {}) {
   }
 
   // ---------- Paftalar ----------
+  const clipH = new Map(); // r6-pafta: pencere sınırı nesnesinin UID'si → yazılan tutamaç
   const vpH = new Map(), forDwg = dwgTarget(opts); // u2-10a: pencere → yazılan tutamaç
   if (lays.length) {
     const psBr = (() => { const i = find((p, k) => p[0] === 2 && p[1] === '*Paper_Space' && k > brT.s && k < brT.e); for (let k = i; k > brT.s; k--) if (P[k][0] === 5) return P[k][1]; return null; })();
@@ -695,12 +697,13 @@ export function writeDxf2004(doc, opts = {}) {
       if (forDwg && !overall && vp.handle) HP.note(vp.handle, vh); // DWG'de pencere numarası yok: LibreDWG en küçük tutamaçlıyı genel pencere sayar, o yüzden genel pencere önce numaralanır
       if (!overall) vpH.set(vp, vh);
       out.pt(10, vp.viewportCenter); out.f(40, vp.width); out.f(41, vp.height);
-      out.i(68, overall ? 1 : id); out.i(69, id);
+      out.i(68, overall ? 1 : vp.off ? 0 : id); out.i(69, id);
       out.f(12, vp.displayCenter?.x || 0); out.f(22, vp.displayCenter?.y || 0);
       out.f(13, 0); out.f(23, 0); out.f(14, 10); out.f(24, 10); out.f(15, 10); out.f(25, 10);
       out.f(16, 0); out.f(26, 0); out.f(36, 1); out.pt(17, vp.targetPoint || { x: 0, y: 0, z: 0 });
       out.f(42, 50); out.f(43, 0); out.f(44, 0); out.f(45, vp.viewHeight || vp.height); out.f(50, 0); out.f(51, vp.twistAngle || 0);
-      out.i(72, 1000); out.i(90, 32864 | (vp.locked ? 16384 : 0)); out.raw(1, ''); out.i(281, 0); out.i(71, 1); out.i(74, 0);
+      out.i(72, 1000); out.i(90, overall ? 32864 : vpFlags(vp, 32864)); // r6-pafta: kilit, kapalı
+      out.raw(1, ''); out.i(281, 0); out.i(71, 1); out.i(74, 0);
       out.f(110, 0); out.f(120, 0); out.f(130, 0); out.f(111, 1); out.f(121, 0); out.f(131, 0); out.f(112, 0); out.f(122, 1); out.f(132, 0); out.i(79, 0); out.f(146, 0);
     };
     const writeLayoutEnts = (L, owner, lim) => {
@@ -708,7 +711,12 @@ export function writeDxf2004(doc, opts = {}) {
       const cx = (lim[0] + lim[2]) / 2, cy = (lim[1] + lim[3]) / 2, w = lim[2] - lim[0], hh = lim[3] - lim[1];
       writeVp({ viewportCenter: { x: cx, y: cy }, width: w * 1.05, height: hh * 1.05, displayCenter: { x: cx, y: cy }, viewHeight: hh * 1.05 }, owner, 1, true);
       for (const vp of L.l.viewports || []) writeVp(vp, owner, vpId++, false);
-      for (const e of L.ents) writeEnt(e, owner);
+      const clips = new Set((L.l.viewports || []).map((v) => v.clipUid).filter(Boolean));
+      for (const e of L.ents) {
+        const a0 = out.a.length;
+        writeEnt(e, owner);
+        if (clips.has(e.uid)) for (let k = a0; k < out.a.length; k++) if (out.a[k][0] === 5) { clipH.set(e.uid, out.a[k][1]); break; }
+      }
       inPaper = false; markLayout = null;
     };
     const loDict = find((p, i) => p[0] === 0 && p[1] === 'DICTIONARY' && P[i + 1][0] === 5 && P[i + 1][1] === 'D');
@@ -815,7 +823,7 @@ export function writeDxf2004(doc, opts = {}) {
     undo?.();
   }
   // u2-10a: pencere katmanları, çizim sırası, uzantı sözlükleri ve dinamik blok verisi (kayıt düzeyinde; yeni tutamaçlar → tohum yenilenir)
-  x2Full({ doc, P, H, vpH, order: drawOrder, em: x2Emitter(extW), dwg: dwgTarget(opts) });
+  x2Full({ doc, P, H, vpH, clipH, order: drawOrder, em: x2Emitter(extW), dwg: dwgTarget(opts) });
   extW.final?.(); // x2Full kayıtları da P'deyken: onlara giden işaretçi kalır, onlardan yazılmayan nesneye giden boşalır
   setSeed();
   return P.map(([c, v]) => `${String(c).padStart(3, ' ')}\r\n${v}`).join('\r\n') + '\r\n';

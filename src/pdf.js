@@ -1,6 +1,7 @@
 // Ölçekli vektörel PDF çıktı (plot). Harici kütüphane kullanmaz.
 // Yazı tipi: PDF standart Helvetica + Türkçe glifler için /Differences (cp1254 konumları).
 import { withVpLayers } from './vplayers.js'; // u2-10a
+import { vpOff, vpTwist, vpModelCenter, clipRing } from './layout/vp.js'; // r6-pafta
 import { displayColor, hexToRgb } from './colors.js';
 import { textWidth } from './geometry.js';
 import { unitToMeter } from './calc.js';
@@ -342,19 +343,23 @@ async function pageContent(doc, o) {
   // pafta (layout): model pencereleri kırpılarak ölçekli çizilir
   for (const vp of o.layout?.viewports || []) {
     const vs = vp.height / vp.viewHeight;
-    if (!(vs > 0)) continue;
+    if (!(vs > 0) || vpOff(vp)) continue; // r6-pafta: kapalı pencere çizdirilmez
     const save = { X, Y, k, inWin };
     const k0 = save.k;
     const Xp = (x) => (cxp + (x - cxw) * k0) * PT, Yp = (y) => (cyp + (y - cyw) * k0) * PT; // kâğıt -> pt (sabit ölçek)
-    const c = vp.viewportCenter, dc = vp.displayCenter;
+    const c = vp.viewportCenter, [dx, dy] = vpModelCenter(vp), dc = { x: dx, y: dy }, tw = vpTwist(vp); // r6-pafta: hedef noktası ve dönüklük
     X = (mx) => Xp(c.x + (mx - dc.x) * vs); Y = (my) => Yp(c.y + (my - dc.y) * vs);
     k = save.k * vs;
     ltk = o.layout.modelDoc?.psltscale === 0 ? null : save.k;
-    const mw = vp.width / vs / 2, mh = vp.height / vs / 2;
+    const rot = Math.abs(Math.sin(tw)) > 1e-12 || Math.cos(tw) < 0, md = Math.hypot(vp.width, vp.height) / vs / 2;
+    const mw = rot ? md : vp.width / vs / 2, mh = rot ? md : vp.height / vs / 2;
     const mx0 = dc.x - mw, mx1 = dc.x + mw, my0 = dc.y - mh, my1 = dc.y + mh;
     inWin = (b) => !(b[2] < mx0 || b[0] > mx1 || b[3] < my0 || b[1] > my1);
     const px0 = Xp(c.x - vp.width / 2), py0 = Yp(c.y - vp.height / 2), px1 = Xp(c.x + vp.width / 2), py1 = Yp(c.y + vp.height / 2);
     ops.push(`q ${n(px0)} ${n(py0)} ${n(px1 - px0)} ${n(py1 - py0)} re W n`);
+    const ring = clipRing(doc, vp); // r6-pafta: dikdörtgen olmayan sınır
+    if (ring) { let q = ''; for (let i = 0; i < ring.length; i += 2) q += `${n(Xp(ring[i]))} ${n(Yp(ring[i + 1]))} ${i ? 'l' : 'm'} `; ops.push(`${q}h W* n`); }
+    if (rot) { const ca = Math.cos(tw), sa = Math.sin(tw), x0 = Xp(c.x), y0 = Yp(c.y), f = (v) => +v.toFixed(8); ops.push(`${f(ca)} ${f(sa)} ${f(-sa)} ${f(ca)} ${n(x0 - ca * x0 + sa * y0)} ${n(y0 - sa * x0 - ca * y0)} cm`); }
     curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null;
     // u2-10a: pencerede donuk / geçersiz kılınan katmanlar (katman rengi ve kalınlığı doc'tan da okunur: ikisi birlikte)
     withVpLayers(o.layout.modelDoc, vp, () => withVpLayers(doc === o.layout.modelDoc ? null : doc, vp, () => drawDoc(o.layout.modelDoc, annoViewOf(o.layout.modelDoc, { vpN: viewportN(vp, unitMmOf(o.layout.modelDoc) / (o.unitMm > 0 ? o.unitMm : 1)) }))));

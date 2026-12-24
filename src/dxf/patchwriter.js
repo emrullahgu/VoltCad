@@ -57,7 +57,7 @@ export function stateKeys(doc) {
   const add = (pfx, e) => { const h = normHandle(e?.handle); if (h) { const k = pfx + '|' + h; if (!m.has(k)) m.set(k, e); } };
   for (const it of doc?.items?.values?.() || []) add('s', it?.e);
   for (const L of doc?.layouts || []) {
-    if (L?._doc) { for (const it of L._doc.items.values()) add('s', it?.e); } else for (const e of L?.entities || []) add('s', e);
+    if (L?._doc) { for (const it of L._doc.items.values()) if (it?.e?.type !== 'VIEWPORT') add('s', it?.e); } else for (const e of L?.entities || []) add('s', e);
     for (const vp of L?.viewports || []) add('v', vp);
   }
   for (const [name, b] of doc?.blocks || []) {
