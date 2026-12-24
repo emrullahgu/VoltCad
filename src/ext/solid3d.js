@@ -424,7 +424,7 @@ function acisText(e) {
   try { p = acisProps(e); } catch (err) { return { volume: 0, text: t('{type}: özellikler hesaplanamadı — {message}', { type: e.type, message: err?.message || err }) }; }
   const b = p.bbox;
   return { volume: p.volume, text: [
-    t('{type} (ACIS katısı; eğri yüzlerde bağıl hata ~1e-5):', { type: e.type }),
+    t('{type} (ACIS katısı; eğri yüzlerde bağıl hata ~1e-4):', { type: e.type }),
     t('Hacim: {volume}\nYüzey alanı: {area}', { volume: f3(p.volume, 6), area: f3(p.area, 6) }),
     t('Sınır kutusu: X {v} – {v1}, Y {v2} – {v3}, Z {v4} – {v5}\n', { v: f3(b[0]), v1: f3(b[3]), v2: f3(b[1]), v3: f3(b[4]), v4: f3(b[2]), v5: f3(b[5]) }) + t('Kütle merkezi (birim yoğunluk): {v}\n', { v: p.centroid.map((v) => f3(v, 4)).join('; ') }).trimEnd(),
     ...inertiaLines(p.inertia, p.volume),

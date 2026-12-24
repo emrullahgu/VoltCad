@@ -136,8 +136,63 @@
   "Katının yüzüne tıklayın (3B görünümde her yüz, planda üst yüz) ya da x,y,z yazın": "Click a face of the solid (any face in the 3D view, top face in plan) or type x,y,z",
   "3B katı: Yüzü çek / it (PRESSPULL)": "3D solid: Push / pull face (PRESSPULL)",
   "3B katı: Katıya çevir (CONVTOSOLID)": "3D solid: Convert to solid (CONVTOSOLID)",
-  "CONVTOSOLID: 3DFACE, ağ (POLYFACE) ya da kalınlığı olan kapalı nesne seçin": "CONVTOSOLID: select 3DFACEs, a mesh (POLYFACE) or a closed object with thickness",
   "yüzler kapalı bir hacim oluşturmuyor ({n} açık kenar)": "the faces do not enclose a volume ({n} open edges)",
   "CONVTOSOLID: katı oluşturulamadı": "CONVTOSOLID: no solid could be created",
-  "CONVTOSOLID: {n} katı, toplam hacim {v}": "CONVTOSOLID: {n} solids, total volume {v}"
+  "CONVTOSOLID: {n} katı, toplam hacim {v}": "CONVTOSOLID: {n} solids, total volume {v}",
+  "ACIS katısı değil": "Not an ACIS solid",
+  "ACIS verisi okunamadı ({message})": "ACIS data could not be read ({message})",
+  "{n} yüz çözülemedi (spline / NURBS yüzey; ayrıntı: ACISRAPOR)": {
+    "one": "{n} face could not be decoded (spline / NURBS surface; details: ACISREPORT)",
+    "other": "{n} faces could not be decoded (spline / NURBS surfaces; details: ACISREPORT)"
+  },
+  "ACIS verisinde yüz yok": "The ACIS data has no faces",
+  "{type} katıya çevrilemedi: {error}": "{type} could not be converted to a solid: {error}",
+  " — {n} ACIS katısı üçgen ağına çevrildi (eğri yüzeyler çokgenle yaklaşık)": {
+    "one": " — {n} ACIS solid converted to a triangle mesh (curved surfaces are approximated by facets)",
+    "other": " — {n} ACIS solids converted to triangle meshes (curved surfaces are approximated by facets)"
+  },
+  "{n} ACIS yüzü çözülemedi (spline / NURBS): dosyada bu yüzlerin yeri açık kalır (ACISRAPOR)": {
+    "one": "{n} ACIS face could not be decoded (spline / NURBS): it is missing from the file and leaves a gap (ACISREPORT)",
+    "other": "{n} ACIS faces could not be decoded (spline / NURBS): they are missing from the file and leave gaps (ACISREPORT)"
+  },
+  "{type}: özellikler hesaplanamadı — {message}": "{type}: properties could not be calculated — {message}",
+  "{type} (ACIS katısı; eğri yüzlerde bağıl hata ~1e-4):": "{type} (ACIS solid; relative error about 1e-4 on curved faces):",
+  "Hacim: {volume}\nYüzey alanı: {area}": "Volume: {volume}\nSurface area: {area}",
+  "Uyarı: {n} kenar doğru parçasıyla yaklaşıldı; değerler sapabilir (ACISRAPOR)": {
+    "one": "Warning: {n} edge was approximated by a straight segment; values may deviate (ACISREPORT)",
+    "other": "Warning: {n} edges were approximated by straight segments; values may deviate (ACISREPORT)"
+  },
+  "yol yatay olmalı (bütün noktalar aynı Z'de)": "the path must be horizontal (all points at the same Z)",
+  "duvar katısı oluşturulamadı": "the wall solid could not be created",
+  "Başlangıç noktasını belirtin (genişlik {w}, yükseklik {h})": "Specify start point (width {w}, height {h})",
+  "Genişliği belirtin": "Specify width",
+  "Yol duvarın neresinde (gidiş yönüne göre)": "Position of the path in the wall (relative to its direction)",
+  "Yol nesnesini seçin (çizgi, polyline, yay, daire)": "Select path object (line, polyline, arc, circle)",
+  "Burada uygun nesne yok": "No suitable object here",
+  "3B katı: Çoklu katı / duvar (POLYSOLID)": "3D solid: Polysolid / wall (POLYSOLID)",
+  "3DARRAY: tek elemanlı dizi — değişiklik yok": "3DARRAY: one-element array — no change",
+  "3DARRAY: {n} kopya sınırı aşılıyor": "3DARRAY: the limit of {n} copies would be exceeded",
+  "Satır sayısını girin (Y yönü)": "Enter number of rows (Y direction)",
+  "Sütun sayısını girin (X yönü)": "Enter number of columns (X direction)",
+  "Kat sayısını girin (Z yönü)": "Enter number of levels (Z direction)",
+  "Satır aralığını belirtin (Y)": "Specify distance between rows (Y)",
+  "Sütun aralığını belirtin (X)": "Specify distance between columns (X)",
+  "Kat aralığını belirtin (Z)": "Specify distance between levels (Z)",
+  "Eleman sayısını girin (kaynak dahil)": "Enter number of items (including the source)",
+  "Doldurulacak açıyı belirtin (derece; +: saat yönünün tersi)": "Specify angle to fill (degrees; +: counterclockwise)",
+  "Açı sıfır olamaz ve 360° aşamaz": "The angle cannot be zero or exceed 360°",
+  "Dizilen nesneler döndürülsün mü?": "Rotate arrayed objects?",
+  "Z yönü": "Z direction",
+  "Dizi türünü seçin": "Enter type of array",
+  "3B: 3B dizi (3DARRAY)": "3D: 3D array (3DARRAY)",
+  "CONVTOSOLID: 3DSOLID, 3DFACE, ağ (POLYFACE, MESH) ya da kalınlığı olan kapalı nesne seçin": "CONVTOSOLID: select a 3DSOLID, 3DFACE, mesh (POLYFACE, MESH) or closed object with thickness",
+  "Genişlik ve yükseklik sıfırdan büyük olmalı": "Width and height must be greater than zero",
+  "Yolun en az iki farklı noktası olmalı": "The path must have at least two different points",
+  "Yol kendi üzerine geri dönüyor": "The path turns back on itself",
+  "Genişlik bu yol için fazla: duvar kendi içine katlanıyor": "The width is too large for this path: the wall folds into itself",
+  "Duvar kendisiyle kesişiyor": "The wall intersects itself",
+  " — {n} ACIS katısı / ağ nesnesi yalnız XY düzleminde taşınabilir, atlandı: önce CONVTOSOLID": {
+    "one": " — {n} ACIS solid / mesh object can only be moved in the XY plane and was skipped: use CONVTOSOLID first",
+    "other": " — {n} ACIS solids / mesh objects can only be moved in the XY plane and were skipped: use CONVTOSOLID first"
+  }
 }

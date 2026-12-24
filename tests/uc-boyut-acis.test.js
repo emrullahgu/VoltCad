@@ -25,6 +25,8 @@ import '../src/ext/acis3d.js';
 import { solidBooleanCommand, solidMassProps } from '../src/ext/solid3d.js';
 import { primitiveEntity, sliceCommand, interfereSolids } from '../src/ext/solid3dcmds.js';
 import { convToSolidCommand, findFace, presspullCommand } from '../src/ext/solidface.js';
+import { collectExport } from '../src/ifc/collect.js';
+import { export3D } from '../src/export3d.js';
 import * as F from './acis3d-fixtures.js';
 
 const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)));
@@ -125,4 +127,14 @@ test('DXF: 3DSOLID ve MESH okunur, 3B görünümde çizilir, katıya çevrilir, 
   const r = await convToSolidCommand(d, [...d.order], { kernel, delobj: 3 }); assert.ok(r.ok, r.msg); assert.equal(r.ids.length, 2); nr(r.ids.reduce((q, i) => q + vol(d, i), 0), 1000 + 250 * Math.PI, 2e-3);
   const b = reload(writeDxf2004(d)); assert.equal(of(b, 'VSOLID').length, 2); assert.ok(of(b, 'VSOLID').every((e) => solidInfo(e).closed));
   assert.ok(acisEncrypt('x'));
+});
+
+test('dışa aktarma: IFC kapalı ACIS katısı ve hacmi; çözülemeyen katı / yüz uyarıyla bildirilir', () => {
+  const d = new CadDocument(); d.units = 4;
+  d.addEntities('x', [ac(F.cylinder()), box([2, 3, 4], [50, 0, 0])]);
+  const r = collectExport(d), S = r.items.filter((i) => /solid/i.test(i.name)); assert.equal(S.length, 2); assert.ok(S.every((i) => i.body.closed));
+  const A = S.find((i) => i.name === '3DSOLID'), B = S.find((i) => i !== A); nr(A.p.volume / B.p.volume, (250 * Math.PI) / 24, 4e-3);
+  assert.deepEqual(export3D(d, 'stl', {}).warnings.filter((w) => /ACIS/.test(w)), []);
+  d.addEntities('x', [ac(F.withSpline())]);
+  assert.ok(collectExport(d).warnings.some((w) => /3DSOLID/.test(w))); assert.ok(export3D(d, 'stl', {}).warnings.some((w) => /ACIS/.test(w)));
 });

@@ -77,7 +77,7 @@ function build(e, angle) {
   if (bad) return { error: tn('{n} yüz çözülemedi (spline / NURBS yüzey; ayrıntı: ACISRAPOR)', bad) };
   if (!s.tri.length) return { error: t('ACIS verisinde yüz yok') };
   const r = closeSoup(s.tri);
-  if (!r.check.closed) return { error: tn('yüzler kapalı bir hacim oluşturmuyor ({n} açık kenar)', r.check.boundary + r.check.nonManifold) };
+  if (!r.check.closed) return { error: t('yüzler kapalı bir hacim oluşturmuyor ({n} açık kenar)', { n: r.check.boundary + r.check.nonManifold }) };
   return { mesh: r.mesh, volume: meshVolume(r.mesh), approx: s.report.approxEdges };
 }
 const tryNull = (fn) => { try { return fn(); } catch { return null; } };

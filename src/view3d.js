@@ -1,6 +1,6 @@
 // 3B görüntüleyici (three.js): 3DFACE, 3B çizgi/polyline, kalınlık (thickness) ile yükseltilmiş 2B nesneler, yükseklik (elevation)
 // Görsel stiller (tel kafes / gölgeli / gölgeli+kenar / gizli çizgi yaklaşımı), dik/perspektif izdüşüm, Z / keyfi kesit düzlemi (kapaklı; src/section3d.js), 3B ölçüm.
-// Not: 3DSOLID/REGION/BODY (ACIS) geometrisi DWG içinde şifreli SAT olarak tutulur; okunamaz, sayılıp bildirilir.
+// Not: 3DSOLID/REGION/BODY (ACIS) geometrisini src/acis (registerView3dProvider) çizer; verisi çözülemeyen katı burada sayılıp bildirilir.
 import { tameAngle } from './angle.js'; // Ü7
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';

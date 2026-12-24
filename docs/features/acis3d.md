@@ -98,12 +98,14 @@ DXF başvurusundaki POLYLINE / VERTEX grupları: POLYLINE 70 bayrağı 64 çok y
 ## Varsayımlar ve sınırlar
 
 - Desteklenen yüzeyler: düzlem, dairesel / eliptik silindir ve koni, küre, tor. **spline / NURBS, meshsurf, offset, sweep ve diğer yüzeyler çizilmez**; türüyle sayılır (ACISRAPOR "Desteklenmeyen türler").
-- `intcurve` kenarları (iki eğri yüzün kesişimi; ör. silindire dik silindir) uç noktaları arasında doğru parçasıyla yaklaşılır; bu yüzlerin sınırında görünür sapma olabilir (raporda "yaklaşık kenar").
+- `intcurve` kenarları (iki eğri yüzün kesişimi; ör. silindire dik silindir) kayıttaki yaklaşık B-spline (`nubs` / `nurbs`) ile örneklenir (`src/acis/bs3.js`). Eğri kenarın köşelerinden geçmiyorsa ya da kayıt başka alt türe başvuruyorsa (`ref`) uçlar arası doğru kullanılır (raporda "yaklaşık kenar"). Sınama yalnız kendi ürettiğimiz kayıtlarla yapıldı; gerçek AutoCAD `intcurve` verisiyle doğrulanmadı.
 - Çift periyodik halka (tor üzerinde iki yönde birden dolanan halka), ikiden çok çevresel halka ve sınırsız yüzler üçgenlenmez ("üçgenlenemeyen" + neden).
 - DXF 2004 ve DWG R2000 kaydında SAB verisi SAT 4.00 metnine çevrilir (`src/acis/sabsat.js`). Spline yüzeyli, toleranslı ya da telli gövdeler çevrilemez; bu kayıtlarda kaybolur ve raporlanır. R2013+ DXF kaynak yamasında veri `ACDSDATA`'da kalır.
 - Geometri dışı ACIS verisi (geçmiş verisi, öznitelikler, renk öznitelikleri) okunmaz; renk varlığın katman / nesne renginden gelir.
 - Plan görünüşü kenar izdüşümüdür; gizli çizgi yoktur (FLATSHOT ile alınabilir).
-- ACIS yazma, katı düzenleme ve boolean yoktur; ACIS katısı TAŞI/DÖNDÜR/ÖLÇEKLE/AYNALA ile dönüştürülebilir (`_xf`).
+- ACIS yazma yoktur; ACIS katısı TAŞI/DÖNDÜR/ÖLÇEKLE/AYNALA ile XY'de dönüştürülebilir (`_xf`). Z'de ya da eğik dönüşüm uygulanmaz (atlanır, iletide yazar).
+- **Katı komutları** (`src/acis/solid.js`): 3DSOLID / BODY bütün yüzleri çözülebiliyorsa kapalı ağa çevrilir ve kernel3d komutlarına girer. MASSPROP salt okunurdur: iki açı adımındaki ağ değerleri birleştirilir (Richardson); düz yüzlü katıda kesin, eğri yüzlüde bağıl hata ~1e-5, spline kenarlıda ~1e-4. Çevirme ana iş parçacığında yapılır (tor gibi ağır katıda 1–2 s; Esc yalnız sonraki hesabı keser). IFC dışa aktarımı bu katıları kapalı gövde olarak yazar; çözülemeyen katı uyarıda sayılır.
+- **MESH** (AcDbSubDMesh; `src/acis/subdmesh.js`) DXF'ten okunup planda ve 3B görünümde çizilir: denetim ağı, nesnenin yumuşatma düzeyi kadar Catmull–Clark ile bölünür (kıvrım değerleri ve açık sınırlar dahil; en çok ~200 000 yüz). Yüz bazlı renk / malzeme geçersiz kılmaları okunmaz; MESH düzenleme ve DWG'den okuma yoktur. Kapalıysa CONVTOSOLID ile katı olur.
 
 ## Sınama verisi
 
