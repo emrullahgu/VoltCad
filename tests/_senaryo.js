@@ -11,6 +11,7 @@ import { OSMODE_BITS } from '../src/snaps.js';
 const EXT_DIR = new URL('../src/ext/', import.meta.url);
 for (const f of fs.readdirSync(EXT_DIR).filter((x) => x.endsWith('.js')).sort()) await import(new URL(f, EXT_DIR));
 const { __osnap } = await import('../src/ext/osnap.js');
+const { changeViewports } = await import('../src/plot/floating.js');
 const { Lisp } = await import('../src/lisp.js');
 
 /** Yazılan komut satırı: go('L', '0,0', '@10<0', '') — boş dizge Enter; [x,y] fare tıklaması (yakalamalı) */
@@ -19,14 +20,14 @@ export function cizim() {
   trimSettings.quick = true; trimSettings.edgeExtend = false;
   for (const [n, v] of [['TRIMMODE', 1], ['ARRAYTYPE', 0], ['ARRAYASSOCIATIVITY', 1], ['PEDITACCEPT', 0], ['PROJMODE', 1]]) SYSVARS.set(n, v);
   const doc = new CadDocument();
-  const view = { s: 1, cx: 0, cy: 0 }, W = 800, H = 600;
+  const W = 800, H = 600;
   const renderer = {
-    canvas: { style: {}, addEventListener() {} }, selection: new Set(), view, W, H, layout: null,
-    viewRect: () => [view.cx - W / 2 / view.s, view.cy - H / 2 / view.s, view.cx + W / 2 / view.s, view.cy + H / 2 / view.s],
-    toScreen: (x, y) => [(x - view.cx) * view.s + W / 2, H / 2 - (y - view.cy) * view.s],
-    toWorld: (x, y) => [(x - W / 2) / view.s + view.cx, (H / 2 - y) / view.s + view.cy],
+    canvas: { style: {}, addEventListener() {} }, selection: new Set(), view: { s: 1, cx: 0, cy: 0 }, W, H, layout: null,
+    viewRect: () => [renderer.view.cx - W / 2 / renderer.view.s, renderer.view.cy - H / 2 / renderer.view.s, renderer.view.cx + W / 2 / renderer.view.s, renderer.view.cy + H / 2 / renderer.view.s],
+    toScreen: (x, y) => [(x - renderer.view.cx) * renderer.view.s + W / 2, H / 2 - (y - renderer.view.cy) * renderer.view.s],
+    toWorld: (x, y) => [(x - W / 2) / renderer.view.s + renderer.view.cx, (H / 2 - y) / renderer.view.s + renderer.view.cy],
     request() {}, requestOverlay() {},
-    zoomBox([a, b, c, d]) { view.cx = (a + c) / 2; view.cy = (b + d) / 2; view.s = Math.min(W / (c - a), H / (d - b)); },
+    zoomBox([a, b, c, d]) { renderer.view.cx = (a + c) / 2; renderer.view.cy = (b + d) / 2; renderer.view.s = Math.min(W / (c - a), H / (d - b)); },
     zoomExtents() { const b = doc.extents?.() || [0, 0, 100, 100]; this.zoomBox(b); },
   };
   const msgs = [], prompts = [], texts = [];
@@ -36,6 +37,15 @@ export function cizim() {
   };
   const ed = new Editor(app);
   app.editor = ed;
+  // main.js setLayout / addViewport karşılığı (arayüzsüz)
+  app.setLayout = (i) => {
+    app.floating?.leave(); ed.cancel(true); ed.sel.clear();
+    const L = doc.layouts[i];
+    app.inLayout = !!L; app.layoutIndex = L ? i : -1;
+    renderer.layout = L ? { name: L.name, paperDoc: doc.paperDoc(L), viewports: L.viewports, limits: [L.min.x, L.min.y, L.max.x, L.max.y] } : null;
+    if (L) renderer.zoomBox(renderer.layout.limits); else renderer.zoomExtents();
+  };
+  app.addViewport = (vp) => { Object.assign(vp, { displayCenter: { x: 0, y: 0 }, viewHeight: vp.height, targetPoint: { x: 0, y: 0, z: 0 } }); changeViewports(app, ed, 'Pencere', () => doc.layouts[app.layoutIndex].viewports.push(vp)); };
   setHost({ app, editor: ed, renderer, get doc() { return doc; }, modelDoc: doc, toast: (m, e) => msgs.push([m, !!e]), renderLayers() {} });
   __osnap.reset(ed); __osnap.st.tool = null;
   ed.inputHook = (s) => { if (__osnap.st.tool !== ed.tool) { __osnap.reset(ed); __osnap.st.tool = ed.tool; } return __osnap.inputHook(ed, s); };

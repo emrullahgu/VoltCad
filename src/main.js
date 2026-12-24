@@ -980,6 +980,7 @@ function layoutLimits(L, pd) {
   return b || [0, 0, 420, 297];
 }
 function setLayout(i) {
+  app.floating?.leave();
   editor.cancel(true); // Ü1.1: etkin komut, alan değişmeden önce kendi alanında biter (PLINE Esc'i parçaları paftaya yazmasın)
   if (i < 0) { app.inLayout = false; app.layoutIndex = -1; renderer.layout = null; }
   else {
@@ -992,17 +993,17 @@ function setLayout(i) {
   }
   renderLayoutTabs();
   renderer.zoomExtents();
-  app.prompt(app.inLayout ? t('Pafta: {name} — {n} pencere (MV: yeni pencere, pencereye çift tık: ölçek/merkez)', { name: doc.layouts[i].name, n: doc.layouts[i].viewports.length }) : t('Komut:'));
+  app.prompt(app.inLayout ? t('Pafta: {name} — {n} pencere (MV: yeni pencere, çift tık: model alanına gir, VPS: ölçek)', { name: doc.layouts[i].name, n: doc.layouts[i].viewports.length }) : t('Komut:'));
   renderProps(); updateStatus();
 }
 function renderLayoutTabs() {
   const ls = doc.layouts || [];
   layoutBar.classList.toggle('hidden', !app.fileName);
-  layoutBar.replaceChildren(h('button', { class: 'ltab' + (!app.inLayout ? ' active' : ''), onclick: () => setLayout(-1) }, t('Model')),
-    ...ls.map((L, i) => h('button', { class: 'ltab' + (app.inLayout && app.layoutIndex === i ? ' active' : ''), title: `${L.viewports.length} pencere`, onclick: () => setLayout(i) }, L.name)),
+  layoutBar.replaceChildren(h('button', { class: 'ltab' + (!app.inLayout && !app.floating ? ' active' : ''), onclick: () => setLayout(-1) }, t('Model')),
+    ...ls.map((L, i) => h('button', { class: 'ltab' + ((app.inLayout ? app.layoutIndex : app.floating?.index) === i ? ' active' : ''), title: `${L.viewports.length} pencere`, onclick: () => setLayout(i) }, L.name)),
     h('button', { class: 'ltab', title: t('Yeni pafta (LAYOUTNEW)'), onclick: () => app.layoutNew() }, '+'));
 }
-onDoc((k, info) => { if (k === 'load' && !info?.switch) { renderer.layout = null; app.inLayout = false; app.layoutIndex = -1; renderLayoutTabs(); } });
+onDoc((k, info) => { if (k === 'load' && !info?.switch) { app.floating?.leave(); renderer.layout = null; app.inLayout = false; app.layoutIndex = -1; renderLayoutTabs(); } });
 
 // ---------- PUBLISH: tüm paftalar tek PDF ----------
 function paperFor(w, h) {
@@ -1030,7 +1031,7 @@ async function publishLayouts() {
   } catch (err) { console.error(err); toast(t('PUBLISH başarısız: {msg}', { msg: err.message }), true); } finally { busy(false); }
 }
 app.publish = publishLayouts;
-app.setLayout = (i) => setLayout(i); app.renderLayoutTabs = () => renderLayoutTabs(); // eklentiler (RAPORLAR: rapor paftaları)
+app.setLayout = (i) => setLayout(i); app.renderLayoutTabs = () => renderLayoutTabs(); app.vpChange = (l, m) => vpChange(l, m); app.updateStatus = () => updateStatus(); // eklentiler (RAPORLAR: rapor paftaları)
 
 // ---------- DIMSTYLE ----------
 app.dimStyleDialog = () => openDlg((f, resolve, close) => {

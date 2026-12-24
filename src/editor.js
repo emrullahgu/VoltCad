@@ -353,7 +353,8 @@ export class Editor {
     const [wx, wy] = this.r.toWorld(sx, sy);
     const id = this.hitTest(wx, wy, this.tol(8));
     if (id == null) {
-      if (this.app.inLayout) { const vp = this.viewportAt(wx, wy); if (vp) this.app.viewportDialog?.(vp); }
+      const F = this.app.floating;
+      if (F ? !F.inside(wx, wy) : this.app.inLayout) this.app.mspaceAt?.(sx, sy); // AutoCAD: pencereye çift tık → MSPACE, dışına → PSPACE
       return;
     }
     if (SYSVARS.get('DBLCLKEDIT') === 0 || this.app.dblClickAction?.(id)) return; // Ü5.5: CUI çift tık eylemi
@@ -799,6 +800,7 @@ export class Editor {
     if (!pw.dash) { const nw = newerCommand(name, up); if (nw && (EXT.tools[nw] || EXT.actions[nw])) name = nw; }
     this.cancel(true);
     if (name === 'cancel') { this.cancel(); return; } // ESC takma adı: temiz durum; son komut değişmez
+    if (app.floating && ['mview', 'vpscale', 'plot', 'titleblock', 'layoutnew'].includes(name)) app.floating.leave(); // kâğıt alanı komutları
     if (app.inLayout && ['panel', 'light', 'xattach', 'image', 'hatch', 'areapick'].includes(name)) {
       app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true);
       return;
@@ -982,7 +984,7 @@ export class Editor {
 
   /** ZOOM Önceki için görünüm geçmişi (en çok 10) — Model ve her pafta ayrı listede (AutoCAD) */
   get viewStack() {
-    const k = this.app.inLayout ? 'L' + (this.app.layoutIndex ?? 0) : 'M';
+    const k = this.app.floating ? 'V' + this.app.floating.index : this.app.inLayout ? 'L' + (this.app.layoutIndex ?? 0) : 'M';
     return ((this.viewStacks ||= {})[k] ||= []);
   }
   pushView() {
@@ -1758,22 +1760,7 @@ const TOOLS = {
     return t;
   },
 
-  mview: (ed) => {
-    const t = {
-      prompt: i18n.t('GÖRÜNÜM PENCERESİ — İlk köşe'), pts: [],
-      base: () => t.pts[0],
-      onPoint(p) {
-        if (!t.pts.length) { t.pts.push(p); ed.setPrompt(i18n.t('GÖRÜNÜM PENCERESİ — Karşı köşe')); return; }
-        const a = t.pts[0];
-        const vp = { type: 'VIEWPORT', viewportCenter: { x: (a[0] + p[0]) / 2, y: (a[1] + p[1]) / 2, z: 0 }, width: Math.abs(p[0] - a[0]), height: Math.abs(p[1] - a[1]), status: 2, viewportId: 0 };
-        if (!(vp.width > 0 && vp.height > 0)) { ed.finishTool(); return; }
-        ed.finishTool();
-        ed.app.addViewport?.(vp);
-      },
-      preview(ctx, r, c) { if (t.pts.length) { const a = t.pts[0]; ctx.setLineDash([6, 4]); linePath(ctx, r, [a, [c[0], a[1]], c, [a[0], c[1]], a]); ctx.setLineDash([]); } },
-    };
-    return t;
-  },
+  // mview (GÖRÜNÜM PENCERESİ): src/ext/layoutcli.js
   vpscale: (ed) => ({
     prompt: t('PENCERE ÖLÇEĞİ — Görünüm penceresinin içine tıklayın'),
     onPoint(p) { const vp = ed.viewportAt(p[0], p[1]); if (!vp) { ed.app.message(t('Pencere bulunamadı')); return; } ed.finishTool(); ed.app.viewportDialog?.(vp); },

@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { cizim } from './_senaryo.js';
+import { modelView } from '../src/plot/floating.js';
+
+const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol, `${a} ≠ ${b}`);
+/** 6 × 4 m oda (mm), LAYOUT New / Set, boş pafta */
+function pafta(...seq) {
+  const c = cizim();
+  c.go('REC', '0,0', '6000,4000', '-LAYOUT', 'N', 'Kat planı', 'LO', 'S', 'Kat planı');
+  assert.deepEqual(c.errs(), []);
+  c.vp = () => c.doc.layouts[0].viewports.at(-1);
+  return c.go(...seq);
+}
+const olcek = (vp) => vp.viewHeight / vp.height;
+
+test('-LAYOUT New + Set: pafta tek pencereyle açılır, model sığar', () => {
+  const c = pafta();
+  assert.equal(c.app.inLayout, true);
+  assert.equal(c.doc.layouts[0].name, 'Kat planı');
+  assert.equal(c.doc.layouts[0].viewports.length, 1);
+  near(olcek(c.vp()), 20);
+});
+
+test('MS → ZOOM 1/50XP → PS: pencere ölçeği tam 1:50; tek geri alma adımı', () => {
+  const c = pafta('MS');
+  assert.ok(c.app.floating); assert.equal(c.app.inLayout, false); assert.equal(c.ed.doc, c.doc);
+  c.go('Z', '1/50XP');
+  near(olcek(c.vp()), 50);
+  near(c.vp().displayCenter.x, 3000); near(c.vp().displayCenter.y, 2000);
+  c.go('PS');
+  assert.equal(c.app.floating, null); assert.equal(c.app.inLayout, true);
+  near(olcek(c.vp()), 50);
+  const n = c.ed.doc.undoStack.length;
+  c.go('U');
+  assert.equal(c.ed.doc.undoStack.length, n - 1);
+  near(olcek(c.vp()), 20);
+  c.go('REDO'); near(olcek(c.vp()), 50);
+});
+
+test('Pencerenin içinde çizilen nesne modele, dışında PS ile çizilen paftaya gider', () => {
+  const c = pafta('MS', 'L', '100,100', '200,200', '', 'PS', 'L', '15,15', '30,15', '');
+  assert.equal(c.all('LINE').length, 1);
+  const pd = c.doc.paperDoc(c.doc.layouts[0]);
+  assert.equal(pd.order.length, 1);
+  assert.equal(pd.items.get(pd.order[0]).e.type, 'LINE');
+});
+
+test('ZOOM E ve C pencereye göredir; kâğıt görünümü kımıldamaz', () => {
+  const c = pafta('MS');
+  const P = c.app.floating.paperScale;
+  c.go('Z', 'E');
+  assert.ok(c.vp().viewHeight >= 4000); near(c.vp().displayCenter.x, 3000);
+  c.go('Z', 'C', '1000,1000', '2770');
+  near(c.vp().viewHeight, 2770); near(c.vp().displayCenter.x, 1000); near(c.vp().displayCenter.y, 1000);
+  near(c.app.floating.paperScale, P);
+});
+
+test('Kilitli pencerede yakınlaştırma ölçeği değiştirmez', () => {
+  const c = pafta('MV', 'L', 'ON', 'ALL');
+  assert.equal(c.vp().locked, true);
+  c.go('MS', 'Z', '2X', 'PS');
+  near(olcek(c.vp()), 20); near(c.vp().displayCenter.x, 3000);
+  const v = modelView(c.vp(), c.app.renderer.view);
+  near(v.s, c.app.renderer.view.s / 20);
+});
+
+test('VPMAX pencerenin görünümünü bozmaz; VPMIN paftaya döner', () => {
+  const c = pafta(), before = structuredClone(c.vp()), view = { ...c.app.renderer.view };
+  c.go('VPMAX', 'Z', '3X', 'L', '0,0', '10,10', '', 'VPMIN');
+  assert.deepEqual(c.vp(), before); assert.deepEqual(c.app.renderer.view, view);
+  assert.equal(c.all('LINE').length, 1);
+});
+
+test('Pencere dışındaki nesne seçilmez; çift tık girer / çıkar', () => {
+  const c = pafta('MS', 'L', '50000,0', '50000,100', '', 'PS');
+  const q = c.app.renderer.toScreen(200, 150); c.app.mspaceAt(...q); assert.ok(c.app.floating);
+  assert.deepEqual(c.ed.hitCandidates(50000, 50, 5), []);
+  assert.ok(c.ed.hitCandidates(0, 1000, 5).length);
+  const h = c.app.floating.view(); // kâğıt sınırının dışı
+  c.app.mspaceAt(...c.app.renderer.toScreen(h.cx - 500 / h.s, h.cy)); assert.equal(c.app.floating, null);
+  assert.ok(!Object.hasOwn(c.ed, 'hitCandidates'));
+});
+
+test('MODEL ve pafta değişimi pencereden temiz çıkar', () => {
+  const c = pafta('MS', 'MODEL');
+  assert.equal(c.app.floating, null); assert.equal(c.app.inLayout, false); assert.equal(c.app.renderer.layout, null);
+  c.go('MS'); assert.match(c.msg, /pafta sekmesinde/);
+});
+
+test('-LAYOUT Copy / Rename / Delete geri alınır; ad kuralları', () => {
+  const c = pafta('L', '15,15', '30,15', '', 'LO', 'C', '', '');
+  assert.deepEqual(c.doc.layouts.map((l) => l.name), ['Kat planı', 'Kat planı (2)']);
+  const e = c.doc.layouts[1].entities; assert.equal(e.length, 1);
+  const o = c.doc.paperDoc(c.doc.layouts[0]); assert.notEqual(e[0].handle, o.items.get(o.order[0]).e.handle);
+  c.go('LO', 'R', 'Kat planı (2)', 'kat PLANI'); assert.match(c.msg, /zaten var/);
+  c.go('Kesit'); assert.equal(c.doc.layouts[1].name, 'Kesit');
+  c.go('U'); assert.equal(c.doc.layouts[1].name, 'Kat planı (2)');
+  c.go('LO', 'D', ''); assert.deepEqual(c.doc.layouts.map((l) => l.name), ['Kat planı (2)']); assert.equal(c.app.inLayout, false);
+  c.go('U'); assert.deepEqual(c.doc.layouts.map((l) => l.name), ['Kat planı', 'Kat planı (2)']);
+  c.go('LO', 'N', ''); assert.equal(c.doc.layouts[2].name, 'Layout1');
+});
+
+test('MVIEW: iki köşe, Fit (Enter) ve 4 pencere', () => {
+  const c = pafta('MV', '20,20', '120,100');
+  near(c.vp().width, 100); near(c.vp().height, 80);
+  c.go('MV', ''); assert.equal(c.doc.layouts[0].viewports.length, 3);
+  c.go('MV', '4', '10,10', '210,110'); assert.equal(c.doc.layouts[0].viewports.length, 7); near(c.vp().width, 100); near(c.vp().height, 50);
+  c.go('U'); assert.equal(c.doc.layouts[0].viewports.length, 3);
+});
