@@ -14,7 +14,7 @@ import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { effectiveBlockName } from './dxf/effname.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
-import { toOut } from './i18nout.js';
+import { srcOut } from './i18nout.js';
 
 const TAU = Math.PI * 2;
 /** MINSERT hücreleri bu sayıdan fazlaysa tek tek açılmaz (ekleme noktasında ağırlıklı tek örnek) */
@@ -697,7 +697,7 @@ export function restoreCountTables(doc, readXdata) {
 export function countCsv(res) {
   const o = res.options;
   const head = [tOut('Blok'), tOut('Açıklama'), ...(o.states ? [tOut('Durum')] : []), ...o.attrs, ...(o.byLayer ? [tOut('Katman')] : []), tOut('Adet'), tOut('Üst düzey'), tOut('İç içe'), tOut('Olası kopya'), tOut('Patlatılmış?')];
-  const lines = [head, ...res.rows.map((r) => [r.name, toOut(blockLabel(r.name)), ...(o.states ? [r.state] : []), ...o.attrs.map((t) => r.attrs[t] || ''), ...(o.byLayer ? [r.layer] : []), r.count, r.top, r.nested, r.dup, r.exploded]),
+  const lines = [head, ...res.rows.map((r) => [r.name, LABELS.has(r.name) ? srcOut(blockLabel(r.name)) : r.name, ...(o.states ? [r.state] : []), ...o.attrs.map((t) => r.attrs[t] || ''), ...(o.byLayer ? [r.layer] : []), r.count, r.top, r.nested, r.dup, r.exploded]),
     [tOut('TOPLAM'), '', ...(o.states ? [''] : []), ...o.attrs.map(() => ''), ...(o.byLayer ? [''] : []), res.total, res.top, res.nested, '', '']];
   return '﻿' + lines.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }

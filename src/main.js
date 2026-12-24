@@ -51,7 +51,7 @@ import { createDialogs } from './ui/dialogs.js';
 import * as i18n from './i18n.js';
 import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum, fmtNumOut } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
 import { csvRow, csvCellQ } from './csvout.js';
-import { toOut, todayIso } from './i18nout.js';
+import { srcOut, todayIso } from './i18nout.js';
 applyDom(document.documentElement); // <head><title> da çevrilir
 
 const $ = (s) => document.querySelector(s);
@@ -1785,8 +1785,8 @@ function renderCounts() {
   };
   const csv = h('button', { class: 'btn small', onclick: () => {
     const rows = fill();
-    const lbl = (n) => SYMBOLS.find((s) => s.name === n)?.label || n;
-    const txt = '﻿' + csvRow(tOut('Blok;Açıklama;Katman;Adet').split(';')) + '\r\n' + rows.map((r) => csvRow([r.name, toOut(lbl(r.name)), [...r.layers].join(' '), r.count], csvCellQ)).join('\r\n');
+    const lbl = (n) => { const s = SYMBOLS.find((x) => x.name === n); return s ? srcOut(s.label) : n; }; // sembol adı Türkçe saklanır
+    const txt = '﻿' + csvRow(tOut('Blok;Açıklama;Katman;Adet').split(';')) + '\r\n' + rows.map((r) => csvRow([r.name, lbl(r.name), [...r.layers].join(' '), r.count], csvCellQ)).join('\r\n');
     saveBlob(baseName() + '_metraj.csv', txt, 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
   } }, t('CSV (Excel) indir'));
   onSlChange = fill;

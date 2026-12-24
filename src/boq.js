@@ -6,7 +6,7 @@ import { effectiveBlockName } from './dxf/effname.js';
 import { registry as EXT } from './ext-api.js';
 import { tOut, N_, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ, csvDec } from './csvout.js';
-import { toOut, srcOut } from './i18nout.js';
+import { srcOut } from './i18nout.js';
 import { round } from './report-round.js';
 
 /** Dinamik sembollerin metraj adları (ad — durum): adlar Türkçe saklanır, belgeye bu anahtarlarla çevrilir (srcOut) */
@@ -56,7 +56,7 @@ export function projectBoq(list, doc = null, src = null) {
   const skip = new Set(), extNotes = [];
   if (doc) for (const fn of EXT.boqSections || []) { try { const r = fn(doc); if (!r) continue; rows.push(...(r.rows || [])); extNotes.push(...(r.notes || [])); for (const n of r.skipBlocks || []) skip.add(n); } catch { /* eklenti hatası metrajı engellemez */ } }
   if (doc) {
-    const lbl = new Map([...SYMBOLS, ...DYNAMIC_SYMBOLS].map((s) => [s.name, toOut(s.label)]));
+    const lbl = new Map([...SYMBOLS, ...DYNAMIC_SYMBOLS].map((s) => [s.name, srcOut(s.label)]));
     const sym = new Map();
     for (const id of doc.order) {
       const e = doc.items.get(id)?.e;

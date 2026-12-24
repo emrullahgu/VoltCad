@@ -727,7 +727,7 @@ function mirrorX(W, prims, links) {
 
 /**
  * Birden çok raporu tek kitapta birleştirir: [içindekiler] + raporlar + [paftalar]. İçindekiler sayfa numaraları ve
- * bağlantıları kitap sayfasına göredir. Sayfa sayıları buildReport'ta hücre sarmasıyla birlikte hesaplanır (tek geçiş yeter).
+ * bağlantıları kitap sayfasına göredir. Sayfa sayıları buildReport'ta hücre sarmasıyla birlikte hesaplanır.
  * @param {object[]} forms     rapor şablonları (sıralı)
  * @param {object} ctx         veri bağlamı (buildReport)
  * @param {{tocForm?, drawings?: {sheet, title, pageNo?}[], sources?}} opt  drawings: kitaba eklenecek paftalar (her biri 1 sayfa)
@@ -736,23 +736,23 @@ function mirrorX(W, prims, links) {
 export function composeBook(forms, ctx = {}, opt = {}) {
   const reps = forms.map((f) => buildReport(f, ctx, opt));
   const drawings = (opt.drawings || []).filter((d) => d && d.sheet);
-  let tocRep = null, tocCount = 0;
+  let tocRep = null;
   const parts = [];
-  // önce içindekiler dışı parçaların sayfa sayıları; içindekiler satır sayısı onlardan bağımsız
   const entries = [...reps.map((r) => ({ kind: tOut('Rapor'), title: r.form.title, rep: r })), ...drawings.map((d) => ({ kind: tOut('Pafta'), title: d.title || d.sheet, sheet: d.sheet, pageNo: d.pageNo }))];
+  let total = 0;
+  const place = (p) => { for (const e of entries) { e.start = p; e.count = e.rep ? e.rep.pageCount : 1; p += e.count; } total = p; };
+  place(0);
   if (opt.tocForm) {
-    const tmp = buildReport(opt.tocForm, { ...ctx, book: { toc: entries.map((e) => ({ title: e.title, kind: e.kind, page: 0 })) } }, opt);
-    tocCount = tmp.pageCount;
-  }
-  let p = tocCount;
-  for (const e of entries) { e.start = p; e.count = e.rep ? e.rep.pageCount : 1; p += e.count; }
-  const total = p;
-  const sheetPage = new Map(entries.filter((e) => e.sheet).map((e) => [e.sheet, e.start]));
-  if (opt.tocForm) {
-    const toc = entries.map((e) => ({ title: e.title, kind: e.kind, page: e.start + 1, designation: e.pageNo ? `/${e.pageNo}` : '', sheet: e.sheet || '', _bookPage: e.start }));
-    tocRep = buildReport(opt.tocForm, { ...ctx, book: { toc } }, opt);
+    // içindekilerin sayfa sayısı kendi satırlarına (sarma, sayfa no basamakları) bağlıdır: varsayılan sayı tutana dek gerçek satırlarla kurulur
+    for (let n = 1, i = 0; i < 10; i++, n = tocRep.pageCount) {
+      place(n);
+      const toc = entries.map((e) => ({ title: e.title, kind: e.kind, page: e.start + 1, designation: e.pageNo ? `/${e.pageNo}` : '', sheet: e.sheet || '', _bookPage: e.start }));
+      tocRep = buildReport(opt.tocForm, { ...ctx, book: { toc } }, opt);
+      if (tocRep.pageCount === n) break;
+    }
     parts.push({ kind: 'toc', title: tocRep.form.title, rep: tocRep, start: 0, count: tocRep.pageCount });
   }
+  const sheetPage = new Map(entries.filter((e) => e.sheet).map((e) => [e.sheet, e.start]));
   for (const e of entries) parts.push(e.rep ? { kind: 'report', title: e.title, rep: e.rep, start: e.start, count: e.count } : { kind: 'drawing', title: e.title, sheet: e.sheet, start: e.start, count: 1 });
   return { parts, pageCount: total, sheetPage };
 }
