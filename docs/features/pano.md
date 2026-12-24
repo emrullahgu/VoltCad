@@ -20,7 +20,7 @@ Komutlar sağ tık menüsündeki **Pano** alt menüsünde de vardır. macOS'ta C
 - Çizim birimleri (INSUNITS) farklıysa nesneler ölçeklenir (ör. metreden milimetreye ×1000). Biri birimsizse ölçeklenmez.
 - Yapıştırma tek geri alma adımıdır. Geri alınca yapıştırmayla gelen katman, blok, çizgi tipi ve yazı stili tanımları da silinir; bu arada başka yerde (ör. bir paftada) kullanılan tanım kalır. Yineleme tanımları geri koyar.
 - Betikte, makroda ve LISP `(command …)` içinde sonraki komut, pano okunup yapıştırma bitince çalışır.
-- Panoda düz metin varken çizimde Ctrl+V çok satırlı yazı (MTEXT) ekler. İmleç komut satırındaysa ya da bir komut sürüyorsa metin çizime eklenmez.
+- Panoda düz metin varken çizimde Ctrl+V çok satırlı yazı (MTEXT) ekler. Metin sekme içeriyorsa (Excel hücreleri) [tablo](tablo.md) eklenir. İmleç komut satırındaysa ya da bir komut sürüyorsa metin çizime eklenmez.
 - Komut satırında, bir panelde ya da pencerede yazı seçiliyse Ctrl+C o yazıyı kopyalar.
 - İnceleme modunda kopyalama çalışır, kesme ve yapıştırma çalışmaz.
 

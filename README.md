@@ -68,6 +68,7 @@ Aşağıdaki modüller `src/ext/*.js` eklentileri olarak otomatik yüklenir (kay
 
 | Modül | Komutlar | Belge |
 |---|---|---|
+| Tablolar: hücre düzenleme, formül, stil, Excel yapıştırma, CSV | `TABLE`, `TABLEDIT`, `TABLESTYLE`, `TABLEEXPORT` | [tablo](docs/features/tablo.md) |
 | Otomatik devre oluşturma ve tesisat denetimi | `AUTODEVRE`, `TESISATDENETIM` | [autocircuit](docs/features/autocircuit.md) |
 | Fotometri (EULUMDAT .ldt / IES LM-63) ve noktasal aydınlık düzeyi | `FOTOMETRI`, Hesap → fotometri | [photometry](docs/features/photometry.md) |
 | Topraklama ağı — IEEE Std 80-2013 adım/dokunma gerilimleri | `TOPRAKAG`, Hesap → IEEE 80 | [earthgrid](docs/features/earthgrid.md) |

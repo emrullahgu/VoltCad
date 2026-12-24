@@ -52,7 +52,7 @@ export function openTableStyles(H, src, { textStyles = ['Standard'], used = new 
       const s = S(), c = s[cls];
       side.replaceChildren(stylePreview(s),
         h('div', { class: 'cls' }, num(t('Yatay hücre boşluğu'), s.hm, (v) => set((z) => { z.hm = v; })), num(t('Dikey hücre boşluğu'), s.vm, (v) => set((z) => { z.vm = v; })), pick(t('Tablo yönü'), [[0, t('Aşağı')], [1, t('Yukarı')]], s.up, (v) => set((z) => { z.up = +v; })),
-          check(t('Başlık satırı yok'), s.nt, (v) => set((z) => { z.nt = v ? 1 : 0; })), check(t('Sütun başlıkları yok'), s.nh, (v) => set((z) => { z.nh = v ? 1 : 0; }))),
+          check(t('Üst başlık satırı yok'), s.nt, (v) => set((z) => { z.nt = v ? 1 : 0; })), check(t('Sütun başlıkları yok'), s.nh, (v) => set((z) => { z.nh = v ? 1 : 0; }))),
         h('div', { class: 'cls' }, pick(t('Hücre türü'), [['data', t('Veri')], ['header', t('Sütun başlığı')], ['title', t('Başlık')]], cls, (v) => { cls = v; draw(); }),
           pick(t('Yazı stili'), [...new Set([...textStyles, c.st])].map((n) => [n, n]), c.st, (v) => set((z) => { z[cls].st = v; })), num(t('Yazı yüksekliği'), c.h, (v) => { if (v > 0) set((z) => { z[cls].h = v; }); else draw(); }),
           pick(t('Hizalama'), alignNames().map((a, i) => [i + 1, a]), c.al, (v) => set((z) => { z[cls].al = +v; })),

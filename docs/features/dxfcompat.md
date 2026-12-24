@@ -37,4 +37,4 @@ DXF 2004 (AC1018) kaydında VoltCAD'e özgü veriyi taşır ve dosya LibreDWG il
 - Paftadaki yay uzunluğu ölçüsü pafta adıyla eşlenir; pafta başka CAD'de yeniden adlandırılırsa ölçü model alanına (pafta koordinatlarıyla) geri kurulur.
 - ARC_DIMENSION 40/41 (yay başı/sonu parametresi) değerleri AutoCAD ile doğrulanmadı (bkz. (b)); ezdxf ölçümü 13/14/15 noktalarından hesaplar.
 - Diğer uygulamaların XDATA'sı okunur ama yeniden yazılmaz. R12 yazımında (`dxfwriter.js`) XDATA yoktur.
-- DXF'ten (DWG değil) okunan ACAD_TABLE'larda libredwg blok ve konum vermediğinden tablo dönüştürülemez. VoltCAD'in TABLO komutu zaten adlı blok (`TABLO_n`) + INSERT üretir; bu davranış değişmedi.
+- DXF'ten okunan ACAD_TABLE'ı libredwg vermez; kaydı `src/table/dxf.js` kendisi çözer ve tablo düzenlenebilir gelir. Kayıt kuralları: [tablo.md](tablo.md).
