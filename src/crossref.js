@@ -12,7 +12,7 @@
 //     Görüntü nesneleri (LINE/ARC/TEXT) VC-CAPRAZREF katmanındadır ve _cref = "img:<bobin UID>" alanını taşır (DXF: XDATA).
 //   - Kesinti noktaları: aynı adlılar eşleşir; zincir (her nokta bir sonrakini, sonuncusu bir öncekini gösterir) ya da yıldız
 //     (merkez tüm ötekileri, ötekiler merkezi gösterir; merkez YILDIZ=1 özniteliği ya da sıradaki ilk nokta).
-import { newItemId } from './document.js';
+import { newItemId } from './itemid.js';
 import { cellAddress } from './projstruct.js';
 import {
   projectModel, functionOrder, insertMatrix, applyM, pinWorld, symbolSize, setAttr, contactCounts, capacityExcess, pinClashes,

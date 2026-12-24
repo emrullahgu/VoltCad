@@ -24,7 +24,7 @@
 // Kalıcılık: model belgesinde doc.vcSchemgen {v, settings, pages: [{pid, name, pageNo, group, hash, locked, circuits}]}
 // (.vcad docExt.schemgen); paftada L._vcSchem = pid; üretilen nesnelerde _sg = "pid" (sayfa donatısı) ya da "pid:devre"
 // (makro nesneleri), kilitli sayfanın antet çerçevesinde "pid!" — DXF'te VOLTCAD XDATA "schemgen" alanı (src/ext/schemgen.js).
-import { newItemId } from './document.js';
+import { newItemId } from './itemid.js';
 import { kindOf } from './panel.js';
 import { getTag } from './devtag.js';
 import { setAttr, INT_TAG } from './devices.js';

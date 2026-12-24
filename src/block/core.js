@@ -17,7 +17,8 @@
 // değişiklikleriyle aynı adıma bağlanır (commitBlocks).
 import { srcUnits, dstUnits } from '../options/sysvars.js';
 import { mul, translate, rotate, scale } from '../geometry.js';
-import { transformEntity, newItemId } from '../document.js';
+import { transformEntity } from '../document.js';
+import { newItemId } from '../itemid.js';
 import { freshIdentity } from '../dxfident.js';
 import { attribsFor, unitFactor, unitUnconverted } from '../palettes.js';
 import { dependentBlocks, rebuildBlockRefs } from '../arrays.js';

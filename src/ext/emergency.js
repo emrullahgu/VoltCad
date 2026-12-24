@@ -11,7 +11,7 @@
 //   ACILETIKETSIL, EMUNTAG                   seçili nesnelerin acil etiketini kaldırır
 // Etiket nesnenin _acil alanındadır: .vcad'de nesneyle, DXF 2004'te VOLTCAD XDATA'sında (_acil) saklanır.
 // Belge ayarları (acil tip kayıtları, parametreler, kullanıcı sınır tablosu) .vcad belge verisinde (registerNativeHook 'emergency').
-import { newItemId } from '../document.js';
+import { newItemId } from '../itemid.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerNativeHook, registerXdataField, registerReportSection, getHost, extData,
 } from '../ext-api.js';

@@ -11,7 +11,7 @@
 // (registerNativeHook); altlık nesneleri çizimdedir, _ifc etiketi DXF 2004'te VOLTCAD XDATA'sında (registerXdataField).
 // 3B referans modeli registerView3dProvider (kernel3d) ile collect3D'ye verilir (seçilemez, düzenlenemez; IFC-3B katmanı
 // kapalıysa gizlenir). Mahaller registerRoomProvider ile getRooms'a verilir (src/light/room.js değişmez).
-import { newItemId } from '../document.js';
+import { newItemId } from '../itemid.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerFileImporter, registerNativeHook, registerXdataField, registerSysvar, getSysvar,
   registerView3dProvider, registerRoomProvider, registerIfcSource, getHost,

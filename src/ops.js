@@ -19,7 +19,7 @@
 //  - Uygulama TEK geri alma adımıdır (document.commit); katman / değişken / blok / sıra değişiklikleri kancalarla aynı adımdadır.
 //  - dryRun: belge değişmez; özet ve ters işlemler yine üretilir (önizleme / AI ajanı onayı için).
 //  - Ters işlemler (inverse): uygulanınca belge önceki durumuna döner (geri al ile aynı sonuç, fakat yeni bir adım olarak).
-import { newItemId } from './document.js';
+import { newItemId } from './itemid.js';
 import { validUid, newUid } from './uid.js';
 import { safeJson } from './histstore.js';
 import { t, tn } from './i18n.js';

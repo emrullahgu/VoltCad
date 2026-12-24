@@ -9,7 +9,7 @@
 //   Rapor kaynağı "exliste"             RAPORLAR .vform şablonlarında
 // Kalıcılık: proje verisi ext.atex (.vcad); çizim nesneleri e._exz (DXF XDATA "exzone", JSON) ve katman adı EX-BOLGE-n.
 // Saf mantık: src/atex.js, src/atex-zones.js. Belge: docs/features/atex.md
-import { newItemId } from '../document.js';
+import { newItemId } from '../itemid.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerXdataField, registerReportSource, extData, getHost, registry,
 } from '../ext-api.js';
