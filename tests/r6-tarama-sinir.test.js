@@ -9,8 +9,11 @@ import { trimHatchAt } from '../src/hatchtrim.js';
 import { entityAreaInfo } from '../src/measuregeom.js';
 import { buildRegions, combineLoops, loopArea } from '../src/region.js';
 import { familySegments } from '../src/hatchpat.js';
-import { buildHatches, currentHatchSettings } from '../src/ext/hatch2.js';
-import { hatchTool } from '../src/ext/hatch3.js';
+import { applyHatchEdits, buildHatches, currentHatchSettings } from '../src/ext/hatch2.js';
+import { registry } from '../src/ext-api.js';
+import { areaTool } from '../src/commands/inquiry.js';
+import { measureGeomTool } from '../src/ext/geomtools.js';
+import { addHatchesOrdered, hatchTool } from '../src/ext/hatch3.js';
 import { boundaryEntities, hatchWithOrigin } from '../src/ext/hatch4.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 
@@ -24,6 +27,14 @@ const V = [-500, -500, 1500, 1500];
 const find = (d, x, y, o = {}) => findRegionAt(d, x, y, { view: V, ...o });
 const hatchOf = (reg, st = 0) => ({ type: 'HATCH', layer: '0', colorIndex: 256, patternName: 'SOLID', solidFill: 1, hatchStyle: st, boundaryPaths: [reg.outer, ...reg.islands].map(ringPath) });
 const PI = Math.PI;
+
+function editor(doc) {
+  return {
+    doc, sel: new Set(), app: { message() {} }, r: { viewRect: () => V, view: { s: 1 } },
+    tol: () => 1, unitName: () => 'mm', hitTest: () => null, setPrompt() {}, selectionChanged() {},
+    finishTool() {}, newEntityProps: () => ({ layer: '0', colorIndex: 256 }),
+  };
+}
 
 test('daire kirişle bölünür: tarama alanı dilimin tam alanıdır, sınır yay olarak saklanır', () => {
   const r = find(mk([C(0, 0, 100), L(-120, 30, 120, 30)]), 0, 60);
@@ -219,4 +230,147 @@ test('REGION boolean alanları: daire–kare ve iki daire merceği', () => {
   near(A(combineLoops([c(0, r)], [c(dd, r)], 'intersect')), lens);
   near(A(combineLoops([c(0, r)], [c(dd, r)], 'union')), 200 * PI - lens);
   near(A(combineLoops([c(0, r)], [c(dd, r)], 'subtract')), 100 * PI - lens);
+});
+
+test('aynı yüzü tekrar seçmek taramayı silmez, adanın içi ayrıca seçilebilir', async () => {
+  const d = mk([R(0, 0, 100, 100), C(50, 50, 20)]);
+  const ed = editor(d);
+  ed.app.askHatch = async () => ({ ...currentHatchSettings(), kind: 'solid', style: 0, assoc: true, separate: false });
+  const tool = ed.tool = hatchTool(ed);
+  tool.onPoint([10, 10]);
+  tool.onPoint([80, 80]);
+  tool.onPoint([50, 50]);
+  await tool.finish();
+  const h = [...d.items.values()].find((it) => it.e.type === 'HATCH').e;
+  assert.equal(h._hassoc.s.length, 2);
+  near(hatchNetArea(h), 10000);
+});
+
+test('HATCHEDIT: Yok say → Dış → Normal, ada boyutu değişince ve geri alındığında alan', () => {
+  const d = mk([R(0, 0, 100, 100), C(50, 50, 30), C(50, 50, 10)]);
+  const ed = editor(d);
+  const reg = find(d, 5, 5, { nested: true });
+  const args = { ...currentHatchSettings(), kind: 'solid', style: 2, separate: false, assoc: true };
+  const ring = Object.assign(reg.outer, { seed: [5, 5], islands: reg.islands });
+  const [hid] = d.addEntities('h', buildHatches(ed, { rings: [ring], res: args, keep: true }));
+  const h = d.items.get(hid);
+  near(hatchNetArea(h.e), 10000);
+  applyHatchEdits(ed, [h], { ...args, style: 1 });
+  near(hatchNetArea(h.e), 10000 - 900 * PI);
+  applyHatchEdits(ed, [h], { ...args, style: 0 });
+  near(hatchNetArea(h.e), 10000 - 800 * PI);
+  assert.equal(h.e._hassoc.b.length, 3);
+  const inner = [...d.items.values()].find((it) => it.e.radius === 10);
+  d.modifyIds('r', [inner.id], (e) => { e.radius = 15; });
+  near(hatchNetArea(h.e), 10000 - 675 * PI);
+  d.undo();
+  near(hatchNetArea(h.e), 10000 - 800 * PI);
+  d.undo();
+  near(hatchNetArea(h.e), 10000 - 900 * PI);
+  d.redo();
+  near(hatchNetArea(h.e), 10000 - 800 * PI);
+});
+
+test('HATCHEDIT ayrı taramalar: Dış/Yok say iç halkayı bağımsız dolgu yapmaz, sıra ve kimlik korunur', () => {
+  for (const style of [1, 2]) {
+    const d = mk([R(0, 0, 100, 100), C(50, 50, 30), C(50, 50, 10), R(200, 0, 210, 10)]);
+    const ed = editor(d);
+    const S = { ...currentHatchSettings(), kind: 'solid', style, assoc: true, separate: false };
+    const [hid] = d.addEntities('h', buildHatches(ed, { ids: d.order, res: S, keep: true }));
+    const [top] = d.addEntities('x', [L(0, 0, 200, 90)]);
+    const h = d.items.get(hid), uid = h.e.uid, before = d.order.slice();
+    applyHatchEdits(ed, [h], { ...S, separate: true });
+    const after = d.order.slice();
+    assert.deepEqual(after.slice(-3), [hid, after.at(-2), top]);
+    assert.equal(h.e.uid, uid);
+    assert.equal(h.e._hassoc.o.length, 3);
+    near(hatchNetArea(h.e), style === 1 ? 10000 - 900 * PI : 10000);
+    near(hatchNetArea(d.items.get(after.at(-2)).e), 100);
+    d.undo();
+    assert.deepEqual(d.order, before);
+    d.redo();
+    assert.deepEqual(d.order, after);
+  }
+});
+
+test('HPSEPARATE: her tarama kendi sınırının önüne veya arkasına girer, geri al ve yinele', () => {
+  for (const mode of [3, 4]) {
+    const d = mk([R(0, 0, 10, 10), L(0, 0, 30, 10), R(20, 0, 30, 10)]);
+    const [a, middle, b] = d.order;
+    const res = { ...currentHatchSettings(), kind: 'solid', assoc: true, separate: true };
+    const ents = buildHatches(editor(d), { ids: [b, a], res, keep: true });
+    const [hb, ha] = addHatchesOrdered(d, 'h', ents, [a, b], mode);
+    const expected = mode === 3 ? [ha, a, middle, hb, b] : [a, ha, middle, b, hb];
+    assert.deepEqual(d.order, expected);
+    d.undo();
+    assert.deepEqual(d.order, [a, middle, b]);
+    d.redo();
+    assert.deepEqual(d.order, expected);
+  }
+});
+
+test('HATCHSETBOUNDARY: yeni nesneyle ilişki sonraki sınır düzenlemesinde çalışır', () => {
+  const d = mk([C(0, 0, 10), C(50, 0, 5)]);
+  const ed = editor(d), [old, next] = d.order;
+  const [hid] = d.addEntities('h', buildHatches(ed, { ids: [old], res: { ...currentHatchSettings(), kind: 'solid', assoc: true }, keep: true }));
+  ed.sel.add(hid);
+  ed.hitTest = () => next;
+  const tool = registry.tools.hatchsetboundary(ed);
+  tool.onPoint([55, 0]);
+  tool.finish();
+  const h = d.items.get(hid);
+  assert.deepEqual(h.e._hassoc.o, [d.items.get(next).e.uid]);
+  d.modifyIds('r', [next], (e) => { e.radius = 7; });
+  near(hatchNetArea(h.e), 49 * PI);
+  d.undo();
+  near(hatchNetArea(h.e), 25 * PI);
+  d.undo();
+  near(hatchNetArea(h.e), 100 * PI);
+});
+
+test('AREA ve MEASUREGEOM: çakışık kenarlı dikdörtgenler, delik ve ayrı taramanın toplamı', () => {
+  const a = hatchOf({ outer: [], islands: [] });
+  a.boundaryPaths = [R(0, 0, 10, 10), R(5, 0, 15, 10)].map(boundaryPathOf);
+  const b = { ...a, boundaryPaths: [C(40, 0, 10), C(40, 0, 5)].map(boundaryPathOf) };
+  const d = mk([a, b]), ed = editor(d);
+  ed.sel = new Set(d.order);
+  areaTool(ed).autoRun();
+  near(ed.app.lastArea, 100 + 75 * PI);
+  near(ed.app.lastPerimeter, 60 + 30 * PI);
+  const tool = measureGeomTool(ed);
+  tool.onValue('L'); tool.onValue('E'); tool.onValue('N');
+  ed.hitTest = () => d.order[0];
+  tool.onPoint([2, 2]);
+  ed.hitTest = () => d.order[1];
+  tool.onPoint([48, 0]);
+  near(tool.total.total, 100 + 75 * PI);
+  assert.equal(tool.areaRings[1].islands.length, 1);
+  tool.onValue('Ç'); tool.onValue('N'); tool.onPoint([48, 0]);
+  near(tool.total.total, 100);
+  tool.onValue('G');
+  near(tool.total.total, 100 + 75 * PI);
+});
+
+test('yayların kirişleri kesişmese bile mercek düşülür, yakın iç ada doğru hesaplanır', () => {
+  const r = 10, d = 19.5, angle = PI / 8;
+  const lens = 2 * r * r * Math.acos(d / (2 * r)) - d * Math.sqrt(r * r - d * d / 4);
+  const paths = [C(0, 0, r), C(d * Math.cos(angle), d * Math.sin(angle), r)].map(boundaryPathOf);
+  near(hatchNetArea({ boundaryPaths: paths }), 200 * PI - 2 * lens);
+  const inner = boundaryPathOf(C(0, 0, 9.9));
+  for (const p of inner.vertices) { p.y = p.x * Math.sin(angle); p.x *= Math.cos(angle); }
+  near(hatchNetArea({ boundaryPaths: [paths[0], inner] }), (100 - 9.9 ** 2) * PI);
+});
+
+test('6000 sınırını aşan adalarda alan ve kaynak nesneleri eksiksiz', () => {
+  const count = 6001, outer = R(0, 0, 300, 300);
+  const holes = Array.from({ length: count }, (_, i) => R(3 * (i % 100) + 1, 3 * Math.floor(i / 100) + 1, 3 * (i % 100) + 2, 3 * Math.floor(i / 100) + 2));
+  const d = mk([outer, ...holes]);
+  const region = find(d, 0.5, 0.5);
+  assert.equal(makeAssoc(d, { regions: [{ ...region, seed: [0.5, 0.5] }] }).b.length, count + 1);
+  const e = hatchOf(region, 1);
+  near(hatchNetArea(e), 90000 - count);
+  e.hatchStyle = 2;
+  near(hatchNetArea(e), 90000);
+  const [hid] = d.addEntities('h', [e]);
+  assert.equal(d.items.get(hid).prims[0].rings.length, 1);
 });

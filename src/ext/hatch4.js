@@ -11,7 +11,7 @@ import { defLinesOf, gradientSpec, findPattern, patternToDefLines } from '../hat
 import { boundaryPathOf, isClosedBoundary, findRegionAt, ringPath, makeAssoc, dropAssoc } from '../hatchassoc.js';
 import { LIBRARY_PATTERNS } from '../hatchlib.js';
 import { userPatterns } from './hatch2.js';
-import { hatchTool, startTool } from './hatch3.js';
+import { hatchTool, startTool, alreadyPicked } from './hatch3.js';
 import { sysvarTool } from './gaptol.js';
 import { t, tn } from '../i18n.js';
 
@@ -107,7 +107,9 @@ registerTool('hatchsetboundary', (ed) => {
     const st = +ed.doc.items.get(tool.ids[0])?.e.hatchStyle || 0;
     const reg = findRegionAt(ed.doc, p[0], p[1], { gapTol: getSysvar('HPGAPTOL', 0) || 0, islands: st !== 2, nested: st === 0, exclude: tool.ids, view: ed.r?.viewRect?.() || null });
     if (!reg) { ed.app.message(t('Kapalı sınır bulunamadı (açıklık varsa HPGAPTOL ile boşluk toleransı verin)'), true); return; }
-    regions.push({ ...reg, seed: [p[0], p[1]] }); ask();
+    reg.seed = [p[0], p[1]];
+    if (!alreadyPicked(regions, reg)) regions.push(reg);
+    ask();
   };
   tool.finish = () => {
     if (!tool.ids || !(ids.size + regions.length)) { ed.finishTool(); return; }
@@ -117,7 +119,7 @@ registerTool('hatchsetboundary', (ed) => {
     const after = { ...dropAssoc(e), boundaryPaths: paths, numberOfBoundaryPaths: paths.length };
     const a = getSysvar('HPASSOC', 1) ? makeAssoc(doc, { ids: [...ids], regions, gapTol: getSysvar('HPGAPTOL', 0) || 0, islands: +e.hatchStyle !== 2 }) : null;
     if (a) { after._hassoc = a; after.associativity = 1; }
-    doc.commit(t('Tarama sınırı değiştir'), [{ id: hid, before: clone(e), after }]);
+    doc.commit(t('Tarama sınırı değiştir'), [{ id: hid, before: clone(e), after, _hatchBoundary: true }]);
     ed.finishTool(t('Tarama yeni sınıra geçirildi'));
   };
   return tool;

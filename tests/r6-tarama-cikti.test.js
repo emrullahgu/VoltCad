@@ -45,6 +45,32 @@ test('çıktı taraması yarım kalmaz: bütçe aşılınca bütün alan seyrek 
   assert.equal(q.segs.length, 50);
 });
 
+test('uzak orijin ve aşırı boyuna kayma: çizgi ve kesik sayaçları takılmaz, eksik desen patlatılmaz', () => {
+  const rings = [sq(0, 0, 10)];
+  const far = { ...fam(1), base: { x: 0, y: -1e16 } };
+  assert.equal(familySegments(rings, far).skipped, 'precision');
+  const shifted = { ...fam(10, [0.01, -0.01]), offset: { x: 1e15, y: 10 } };
+  const shiftedRings = [sq(0, 10, 10)];
+  assert.equal(familySegments(shiftedRings, shifted).truncated, true);
+  const r = plotHatchSegments({ rings: shiftedRings, lines: [shifted] }, { minPeriod: 0 });
+  assert.equal(r.thinned, true);
+  near(len(r.segs), 10, 1e-9);
+  const h = hatch(10, 10, 'ANSI31');
+  h.definitionLines = [far];
+  assert.equal(explodeEntity(doc(), h), null);
+});
+
+test('küçük ve büyük ölçekte çizgiler: sınır içindeki uzunluk ve parça bütçesi', () => {
+  for (const s of [1e-14, 1e12]) {
+    const r = familySegments([sq(0, 0, 10 * s)], fam(s));
+    assert.equal(r.segs.length, 10);
+    near(len(r.segs) / s, 100, 1e-8);
+  }
+  const r = familySegments([sq(0, 0, 10)], fam(20, [1, -1]), { maxSegs: 3 });
+  assert.equal(r.truncated, true);
+  assert.ok(r.segs.length <= 3);
+});
+
 test('PDF: çok büyük alanda ince desen tam basılır; pafta penceresinde yalnız görünen kısım', async () => {
   // sıkıştırmasız içerik: sayfa akışındaki çizgi parçaları (pt)
   const segs = async (d, o) => {

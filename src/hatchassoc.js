@@ -257,6 +257,18 @@ export function findRegionAt(doc, x, y, { gapTol = 0, islands = true, nested = f
 }
 
 // ============================================================ yeniden kurma
+/** Yeni çözülen yüzlerde grafın kaynakları kullanılır. Eski/haricî halkalarda geometrik eşleme gerekir. */
+function regionSources(doc, reg, exclude) {
+  const rings = [reg.outer, ...(reg.islands || [])];
+  if (!reg.outer.sources?.size) return objectsOnRings(doc, rings, { exclude });
+  const uids = new Set();
+  for (const ring of rings) for (const id of ring.sources || []) {
+    const uid = doc.items.get(id)?.e?.uid;
+    if (validUid(uid) && !exclude?.has(id)) uids.add(uid);
+  }
+  return [...uids];
+}
+
 function uidIndex(doc) {
   const m = new Map();
   for (const it of doc.items.values()) if (it.e?.uid) m.set(it.e.uid, it);
@@ -298,7 +310,7 @@ export function regenHatch(doc, it, ctx = {}) {
       const find = ctx.find || ((d, x, y, o) => findRegionAt(d, x, y, o));
       const oldPaths = e.boundaryPaths || [];
       let k = (a.o || []).length;
-      const newSeeds = [], counts = [], bset = new Set(a.b || []), texts = new Set();
+      const newSeeds = [], counts = [], bset = new Set(a.b || []), texts = new Set(), sources = new Set();
       const allMoved = ctx.moved && (a.b || []).length && (a.b || []).every((u) => ctx.moved.has(u));
       let tr = null;
       if (allMoved) {
@@ -321,7 +333,7 @@ export function regenHatch(doc, it, ctx = {}) {
           const reg = find(doc, c[0], c[1], { gapTol: a.g || 0, islands: a.i !== false, nested: !(+e.hatchStyle), exclude: [it.id], view: ctx.view || null, ...(a.x === 0 ? { texts: false } : {}) });
           if (!reg?.outer) continue;
           // geçerlilik: yeni sınır eski sınır nesnelerinden en az birine dayanmalı (başka odaya atlamasın)
-          const on = objectsOnRings(doc, [reg.outer, ...(reg.islands || [])], { exclude: new Set([it.id]) });
+          const on = regionSources(doc, reg, new Set([it.id]));
           if (bset.size && !on.some((u) => bset.has(u))) continue;
           got = { reg, seed: c, on };
           break;
@@ -330,10 +342,10 @@ export function regenHatch(doc, it, ctx = {}) {
         paths.push(ringPath(got.reg.outer), ...(got.reg.islands || []).map(ringPath));
         counts.push(1 + (got.reg.islands?.length || 0));
         newSeeds.push([got.seed[0], got.seed[1]]);
-        for (const u of got.on) bset.add(u);
+        for (const u of got.on) sources.add(u);
         for (const u of got.reg.texts || []) texts.add(u);
       }
-      after._hassoc = { ...a, s: newSeeds, n: counts, b: [...bset].filter((u) => byUid.has(u)) };
+      after._hassoc = { ...a, s: newSeeds, n: counts, b: [...sources] };
       if (texts.size) after._hassoc.t = [...texts]; else delete after._hassoc.t;
     }
     after.boundaryPaths = paths;
@@ -494,7 +506,7 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
     if (c._adopt) { if (c._adopt === 2) srcLost++; continue; }
     const e = c.after || c.before;
     if (e?.type === 'HATCH') {
-      if (c.after) { selfIds.add(c.id); if (c.after._hassoc && JSON.stringify(c.after.boundaryPaths) !== JSON.stringify(c.before.boundaryPaths)) selfMoved.push(c); }
+      if (c.after) { selfIds.add(c.id); if (!c._hatchBoundary && c.after._hassoc && JSON.stringify(c.after.boundaryPaths) !== JSON.stringify(c.before.boundaryPaths)) selfMoved.push(c); }
       continue;
     }
     const u = c.after?.uid ?? c.before?.uid;
@@ -566,7 +578,7 @@ export function makeAssoc(doc, { ids = [], regions = [], gapTol = 0, islands = t
     a.s = regions.map((r) => [r.seed[0], r.seed[1]]);
     a.n = regions.map((r) => 1 + (r.islands?.length || 0));
     const b = new Set();
-    for (const r of regions) for (const u of objectsOnRings(doc, [r.outer, ...(r.islands || [])])) b.add(u);
+    for (const r of regions) for (const u of regionSources(doc, r)) b.add(u);
     a.b = [...b];
     const tx = [...new Set(regions.flatMap((r) => r.texts || []))].filter((u) => !b.has(u));
     if (tx.length) a.t = tx;

@@ -18,11 +18,11 @@ import {
   GRADIENT_NAMES, GRADIENT_LABELS, gradientPaint, gradientSpec, hexToRgbArr, rgbArrToHex, tintColor, separateRingGroups, userDefLines,
 } from '../hatchpat.js';
 import {
-  boundaryPathOf, isClosedBoundary, ringPath, pathRings, stripPaths, findRegionAt, makeAssoc, assocBeforeCommit, assocAfterCommit,
+  boundaryPathOf, isClosedBoundary, ringPath, pathRings, stripPaths, findRegionAt, makeAssoc, regenHatch, assocBeforeCommit, assocAfterCommit,
   ASSOC_XKEYS, assocXdataPart, assocXdataSet, dropAssoc, pathPline,
 } from '../hatchassoc.js';
 import { LIBRARY_PATTERNS, LIBRARY_PAT, lintPat } from '../hatchlib.js';
-import { adoptSources, hatchSourceFinalizer } from '../hatchsource.js';
+import { adoptSources, deriveAssoc, hatchSourceFinalizer } from '../hatchsource.js';
 import { buildPalette } from '../hatchpalette.js';
 import { newId } from '../editor.js';
 import { sysvarTool } from './gaptol.js';
@@ -215,13 +215,19 @@ export function buildHatches(ed, { ids = [], rings = [], res, keep = false }) { 
 function ringAreaOf(r) { let a = 0; for (let i = 0, n = r.length; i < n; i += 2) { const j = (i + 2) % n; a += (r[i] - r[0]) * (r[j + 1] - r[1]) - (r[j] - r[0]) * (r[i + 1] - r[1]); } return a / 2; }
 
 /** HATCHEDIT: düzenlenmiş varlık (sınır yolları ve genel özellikler korunur) */
-export function editedHatch(e, S) {
+export function editedHatch(e, S, doc = null, id = null) {
   const keep = { ...clone(e) };
   for (const k of ['patternName', 'solidFill', 'patternType', 'patternAngle', 'patternScale', 'patternDouble', 'numberOfDefinitionLines', 'definitionLines',
     'gradientFlag', 'gradientName', 'gradientRotation', 'gradientDefinition', 'colorTint', 'gradientColorFlag', 'numberOfColors', 'gradientColors', 'hatchStyle', '_hatchOrigin', 'associativity']) delete keep[k];
   const f = fieldsFor(S, e.boundaryPaths || [], e._hatchOrigin || null);
   const out = { ...keep, ...f, boundaryPaths: clone(e.boundaryPaths || []), numberOfBoundaryPaths: (e.boundaryPaths || []).length };
   if (!S.assoc) { delete out._hassoc; delete out._hsrc; out.associativity = 0; } else out.associativity = out._hassoc || out._hsrc ? 1 : 0;
+  // İç noktayla oluşturulurken Yok say/Dış kipinde alınmayan adaları yeniden bul.
+  if (doc && out._hassoc?.s?.length && out.hatchStyle < +e.hatchStyle) {
+    delete out._hassoc.i;
+    const rebuilt = regenHatch(doc, { id, e: out });
+    if (rebuilt?.after) return rebuilt.after;
+  }
   return out;
 }
 
@@ -233,7 +239,7 @@ export function separateHatch(e) {
   const paths = e.boundaryPaths || [];
   if (paths.length < 2) return null;
   const rr = ringsPerPath(paths);
-  const groups = separateRingGroups(rr);
+  const groups = separateRingGroups(rr, +e.hatchStyle || 0);
   if (groups.length < 2) return null;
   const a = e._hassoc;
   // yol → ilişki parçası: nesne (o[i]) ya da tohum bölgesi (s[j], n[j] yol)
@@ -247,6 +253,7 @@ export function separateHatch(e) {
     const idx = [...g].sort((x, y) => x - y);
     const x = { ...clone(e), boundaryPaths: idx.map((i) => clone(paths[i])), numberOfBoundaryPaths: idx.length };
     delete x.handle; delete x.uid; delete x._hsrc;
+    if (!a) x.associativity = 0;
     if (a && !a.p) {
       const o = [], seeds = new Set();
       let ok = true;
@@ -341,7 +348,7 @@ export function hatchDialog(init, o = {}) {
   S.gradient = { ...defaults().gradient, ...(init?.gradient || {}) };
   if (S.patternObj) S.unknown = S.patternObj; // çizimdeki tanım (HATCHEDIT): ölçek/açı değişince bundan üretilir
   return H.openDlg((f, resolve, close) => {
-    const num = (v, attrs = {}) => h('input', { type: 'number', step: 'any', value: String(+(+v).toFixed(6)), ...attrs });
+    const num = (v, attrs = {}) => h('input', { type: 'number', step: 'any', value: String(+v), ...attrs });
     const sel = (opts, cur) => h('select', {}, ...Object.entries(opts).map(([k, v]) => h('option', { value: k, selected: String(k) === String(cur) }, v)));
     const kind = sel(KIND_LABELS, S.kind);
     // desen
@@ -504,20 +511,35 @@ export async function hatchEdit(ed, ids) {
   const init = { ...cur, patternObj: cur.kind === 'pattern' ? cur.drawn || null : null, originMode: 'current', origin: cur.origin || { x: 0, y: 0 }, separate: false };
   const S = await hatchDialog(init, { title: t('Taramayı düzenle{v}', { v: its.length > 1 ? ` (${its.length})` : '' }), ok: t('Uygula'), edit: true });
   if (!S) return;
+  applyHatchEdits(ed, its, S);
+}
+
+/** Birden fazla tarama ayrılırken ekleme yerlerini çizim sırasına göre hesapla. */
+export function applyHatchEdits(ed, its, S) {
+  const doc = ed.doc;
+  const positions = new Map(doc.order.map((id, index) => [id, index]));
   const changes = [];
+  let added = 0;
   let sepN = 0, reN = 0, reFail = 0;
-  for (const it of its) {
-    let after = editedHatch(it.e, S);
+  for (const it of [...its].sort((a, b) => positions.get(a.id) - positions.get(b.id))) {
+    let after = editedHatch(it.e, S, doc, it.id);
     if (S.assoc && !after._hassoc && !after._hsrc) {
       const a = reassociate(doc, it);
       if (a) { after._hassoc = a; after.associativity = 1; reN++; } else { after.associativity = 0; reFail++; }
     }
-    const parts = S.separate ? separateHatch(after) : null;
+    const source = S.separate && after._hsrc && !after._hassoc ? deriveAssoc(doc, { id: it.id, e: after }) : null;
+    const parts = S.separate ? separateHatch(source || after) : null;
     if (parts) {
-      changes.push({ id: it.id, before: clone(it.e), after: null });
-      for (const p of parts) changes.push({ id: newId(), before: null, after: p });
+      // İlk parça kimliğini ve sırasını korur. Diğerleri aynı konumda, hemen üstünde yer alır.
+      const [first, ...rest] = parts;
+      first.uid = it.e.uid;
+      if (it.e.handle) first.handle = it.e.handle;
+      changes.push({ id: it.id, before: clone(it.e), after: first, _hatchBoundary: true });
+      const index = positions.get(it.id) + 1 + added;
+      rest.forEach((p, i) => changes.push({ id: newId(), before: null, after: p, index: index + i }));
+      added += rest.length;
       sepN++;
-    } else changes.push({ id: it.id, before: clone(it.e), after });
+    } else changes.push({ id: it.id, before: clone(it.e), after, _hatchBoundary: after.hatchStyle !== +it.e.hatchStyle });
   }
   doc.commit(t('Tarama düzenle{v}', { v: S.separate ? t(' (ayrı)') : '' }), changes);
   remember(S);

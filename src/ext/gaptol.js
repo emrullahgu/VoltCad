@@ -150,12 +150,16 @@ registerToolOption('hatch', {
 });
 
 // ---------------- iç noktadan halka (HATCH, ışık, alan) ----------------
+export function reportRegion(ed, reg, kind, tol) {
+  const n = reg.bridges?.length || 0;
+  if (n || reg.expanded) ed.app?.message?.(`${kind === 'hatch' ? t('Tarama sınırı bulundu') : t('Sınır bulundu')}${n ? tn(' — {n} boşluk köprülendi (HPGAPTOL = {tol})', n, { tol: fmtNum(tol) }) : ''}${reg.expanded ? t(' — bölge ekran dışına taşıyor, tüm sınır kullanıldı') : ''}`);
+}
+
 registerRingFinder((ed, p, kind) => {
   const tol = getSysvar('HPGAPTOL', 0);
   const view = ed.r?.viewRect?.() || ed.doc.extents?.(false);
   const reg = pickRegion(ed.doc, p[0], p[1], view, { gapTol: tol, mode: 'ring' });
   if (!reg || reg.tooMany) return null;
-  const n = reg.bridges?.length || 0;
-  if (n || reg.expanded) ed.app?.message?.(`${kind === 'hatch' ? t('Tarama sınırı bulundu') : t('Sınır bulundu')}${n ? tn(' — {n} boşluk köprülendi (HPGAPTOL = {tol})', n, { tol: fmtNum(tol) }) : ''}${reg.expanded ? t(' — bölge ekran dışına taşıyor, tüm sınır kullanıldı') : ''}`);
+  reportRegion(ed, reg, kind, tol);
   return reg.outer;
 });

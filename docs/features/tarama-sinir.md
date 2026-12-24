@@ -8,6 +8,8 @@ Kod: `src/exactbound.js` (eğri bilgili sınır parçaları, kesin bölme, yayl�
 - **Kalabalık çizim**: arama noktanın çevresinden başlar ve bölge sığana dek büyür. 40 000 daireli planda bir hücre ~0,2 sn'de bulunur; görünümdeki toplam nesne sayısı sınır değildir.
 - **Yazılar ada olur**: bölgenin içindeki yazı, çok satırlı yazı, ölçü yazısı ve blok yazılarının kutusu (yüksekliğin %30'u kadar payla) boş kalır. Yazı taşınınca ilişkili tarama güncellenir; yazı silinince boşluk dolar, ilişki kalkmaz.
 - **Ada biçimi** Normal iken adanın içindeki adalar sırayla taranır; Dış yalnız ilk adaları boş bırakır; Yok say hepsini tarar.
+- **İç nokta seçimi** Aynı yüzü ikinci kez seçmek dolguyu iptal etmez. Adanın içindeki ayrı bir yüz de seçilebilir. İlişkili iç nokta taramasında HATCHEDIT ile Yok say veya Dış kipinden Normal'e geçince eksik adalar yeniden aranır.
+- **Ayrı taramalar** HPSEPARATE ile ilişkili taramalar kendi sınırlarının önüne veya arkasına yerleşir (HPDRAWORDER 4 veya 3). HATCHEDIT ile ayırmada ilk parça kimliğini ve çizim sırasını korur. Dış ve Yok say kiplerinde gizli halkalar bağımsız dolguya dönüşmez.
 - **İlişki**: sınır uzun bir çizginin yalnız bir bölümünü kullansa da o çizgi taşınınca tarama güncellenir. Sınırda olmayan nesnenin silinmesi ilişkiyi kaldırmaz.
 - **KIRP (TRIM)**: taramaya tıklayın; kesici kenarlarla ayrılan parça çıkarılır. Sonuç ilişkisizdir.
 - **AutoCAD'den gelen ilişkili tarama** (DWG ve DXF): sınır nesnesi düzenlenince tarama aynı geri alma adımında güncellenir. Kaydederken ilişki AutoCAD'in kendi kodlarıyla yazılır (71 = 1, 97/330 ve sınır nesnesinde tepki kaydı). Dosyadaki sınır, taramanın alanıyla uyuşmuyorsa ilişki kurulmaz ve mesajla bildirilir.
@@ -26,13 +28,14 @@ Kod: `src/exactbound.js` (eğri bilgili sınır parçaları, kesin bölme, yayl�
 | `HATCHSETORIGIN`, `TARAMAORIJIN` | Desen başlangıç noktasını taşır |
 | `HPORIGIN` | Yeni taramaların desen orijini (X,Y; varsayılan 0,0; oturumluk) |
 
-Birden çok taramanın toplam alanı: taramaları seçip `AREA` çalıştırın.
+Birden çok taramanın toplam alanı için taramaları seçip `AREA` çalıştırın. `MEASUREGEOM` → Alan → Ekle/Çıkar → Nesne ile tek tek ölçün. Kaplama, delikleri ve ayrı dış halkaları çift-tek kuralıyla gösterir.
 
 ## Hesap
 1. Her çizim kirişine kaynak eğrisi iliştirilir (daire/elips parametrik, spline NURBS; blok içi ve bulge'lı yaylarda kiriş noktalarından çember).
 2. Kirişler gerçek eğri kesişimlerinden bölünür: doğru–elips kapalı çözüm, daire–daire kapalı çözüm, ötekiler Newton. Eğrinin 10⁻⁶·boy yakınında biten uç eğri üstünde sayılır.
 3. Düzlemsel grafta yüz bulunur (`boundtools.js`); kenarlar yeniden eğrilerine atanıp yaylı köşe olur. Elips/spline yay parçalarıyla yazılır, sapma ≤ 10⁻⁶ · eğri boyu.
-4. Tarama alanı: ada biçimi uygulanmış halkaların tam yay alanı; yollar kesişiyorsa çift-tek bölge (XOR) alanı.
+4. Tarama alanında yayların gerçek kutuları, kesişimleri ve sarım sayıları kullanılır. Kesişen yolların ortak alanı çift-tek kuralıyla çıkarılır. İç içelik hesabında 6000 halka sınırı kaldırıldı.
+5. İç nokta taramasının kaynakları, sınır sadeleştirilmeden önce her yüzün kenarlarından alınır. Kalabalık çizimde ilişki kaydı için ilk 4000 nesneyle sınırlı geometrik arama gerekmez.
 
 **Açık oda koruması**: noktayı saran kapalı halkaya bağlı olmayan çizgi grubu 72 yönün %80'inden çoğunda görünüyorsa "açıklıklı oda" sayılır ve dıştaki çerçeve taranmaz.
 
@@ -41,6 +44,7 @@ Doğrulama: daire dilimi, halka dilimi, elips, parabol, iki daire merceği ve da
 ## Düzeltilen dosya/düzen hataları
 - DXF kaydı: kenar tipli yolları olan taramada (başka programdan gelen) ada biçimi Dış/Yok say iken yollar birbirine karışabiliyordu; artık her yol kendi yaylı köşeleriyle yazılır.
 - Aynalama: elips yayı kenarı ters açıyla kalıyordu. Taşınan taramanın özel desen orijini de taşınır.
+- Çok uzak orijin veya büyük boyuna kayma yüzünden çizgi ya da kesik sayacı ilerleyemezse hesap durur. Çıktıda desen seyreltilir veya kesikler düz çizgiye çevrilir. Bu durumda EXPLODE taramayı korur.
 
 ## Sınırlar
 - Bölgenin çevresinde 120 000'den çok çizgi parçası varsa (ör. 25 000'den çok ada) "çok fazla nesne" denir; 10 000 adalı bölge ~1,5 sn sürer.

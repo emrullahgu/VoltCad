@@ -286,11 +286,31 @@ function ringInside(ri, rj, bi, bj) {
   return yes > no;
 }
 
+/** X boyunca süpürme: yalnız kutuları çakışan halka çiftlerini incele. */
+export function visitRingPairs(boxes, visit) {
+  const order = boxes.map((_, i) => i).sort((a, b) => boxes[a][0] - boxes[b][0]);
+  const active = [];
+  for (const i of order) {
+    const b = boxes[i];
+    let n = 0;
+    for (const j of active) {
+      const a = boxes[j];
+      if (a[2] < b[0]) continue;
+      active[n++] = j;
+      if (a[1] <= b[3] && a[3] >= b[1]) visit(i, j);
+    }
+    active.length = n;
+    active.push(i);
+  }
+}
+
 /** Halkaların iç içelik derinliği (0 = en dış; 1 = ada; 2 = adanın içindeki ada …) */
 export function ringDepths(rings) {
   const n = rings.length, boxes = rings.map(ringBox), d = new Array(n).fill(0);
-  if (n < 2 || n > 6000) return d;
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j && ringInside(rings[i], rings[j], boxes[i], boxes[j])) d[i]++;
+  visitRingPairs(boxes, (i, j) => {
+    if (ringInside(rings[i], rings[j], boxes[i], boxes[j])) d[i]++;
+    if (ringInside(rings[j], rings[i], boxes[j], boxes[i])) d[j]++;
+  });
   return d;
 }
 
@@ -308,18 +328,20 @@ export function selectRingsByStyle(rings, style) {
  * "Ayrı taramalar" (HATCHEDIT): her çift derinlikli halka, kendi içindeki doğrudan (bir derin) adalarıyla bir grup.
  * @returns {number[][]} halka sıra numarası grupları
  */
-export function separateRingGroups(rings) {
+export function separateRingGroups(rings, style = 0) {
   const n = rings.length;
   if (n < 2) return n ? [[0]] : [];
   const boxes = rings.map(ringBox), d = ringDepths(rings);
   const groups = [];
   const owner = new Map();
-  rings.forEach((_, i) => { if (d[i] % 2 === 0) { owner.set(i, groups.length); groups.push([i]); } });
+  // Dış/Yok say kipinde gizlenen yollar da kendi dış sınırında kalır (sonraki HATCHEDIT için).
+  const root = (i) => d[i] === 0 || (!style && d[i] % 2 === 0);
+  rings.forEach((_, i) => { if (root(i)) { owner.set(i, groups.length); groups.push([i]); } });
   rings.forEach((_, i) => {
-    if (d[i] % 2 === 0) return;
-    // doğrudan kapsayan (derinliği bir eksik) çift halka
+    if (root(i)) return;
     let best = -1;
-    for (let j = 0; j < n; j++) if (d[j] === d[i] - 1 && ringInside(rings[i], rings[j], boxes[i], boxes[j])) { best = j; break; }
+    const parentDepth = style ? 0 : d[i] - 1;
+    for (let j = 0; j < n; j++) if (d[j] === parentDepth && ringInside(rings[i], rings[j], boxes[i], boxes[j])) { best = j; break; }
     if (best >= 0) groups[owner.get(best)].push(i); else groups.push([i]);
   });
   return groups;
@@ -368,9 +390,8 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
   const dashes = L.dashes || L.dashLengths || [];
   const period = dashes.reduce((s, v) => s + Math.abs(v), 0);
   const res = { segs: out, lines: 0, step: Math.abs(step), period };
-  if (!(Math.abs(step) > 1e-12) || !rings?.length) { res.skipped = 'spacing'; return res; }
-  let sgn = 1;
-  if (step < 0) { nx = -nx; ny = -ny; step = -step; sgn = -1; }
+  if (!(Math.abs(step) > 0) || !Number.isFinite(step) || !rings?.length) { res.skipped = 'spacing'; return res; }
+  if (step < 0) { nx = -nx; ny = -ny; step = -step; }
   const along = ox * dx + oy * dy; // komşu çizginin evre kayması (dx)
   const bx = L.base?.x || 0, by = L.base?.y || 0;
   // köşe uzaklıkları (her köşe için bir kez: ortak köşeyi paylaşan iki kenar aynı değeri görür)
@@ -385,11 +406,16 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
     dmin = Math.max(dmin, Math.min(...q)); dmax = Math.min(dmax, Math.max(...q));
   }
   const k0 = Math.ceil(dmin / step), k1 = Math.ceil(dmax / step) - 1;
+  if (dmin > dmax) return res;
+  if (!Number.isFinite(k0) || !Number.isFinite(k1)) { res.skipped = 'precision'; return res; }
   if (!(k1 >= k0)) return res;
   res.lines = k1 - k0 + 1;
   if (res.lines > maxLines) { res.skipped = 'dense'; return res; }
+  // k++ güvenli tamsayı aralığının dışında ilerlemeyebilir (uzak orijin, çok küçük adım).
+  if (!Number.isSafeInteger(k0) || !Number.isSafeInteger(k1)) { res.skipped = 'precision'; return res; }
   const buckets = new Array(res.lines);
-  rings.forEach((r, ri) => {
+  let crossings = 0;
+  for (const [ri, r] of rings.entries()) {
     const d = D[ri], m = d.length;
     for (let i = 0; i < m; i++) {
       const j = i + 1 === m ? 0 : i + 1;
@@ -398,6 +424,9 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
       const lo = da < db ? da : db, hi = da < db ? db : da;
       const ka = Math.max(k0, Math.ceil(lo / step)), kb = Math.min(k1, Math.ceil(hi / step) - 1);
       if (kb < ka) continue;
+      // Çok adalı bir taramada parça bütçesi aşılmadan önce kesişim listeleri belleği tüketebilir.
+      crossings += kb - ka + 1;
+      if (crossings > 2 * maxSegs + 2 * maxLines) { res.truncated = true; return res; }
       const ax = r[2 * i], ay = r[2 * i + 1], ex = r[2 * j] - ax, ey = r[2 * j + 1] - ay, dd = db - da;
       for (let k = ka; k <= kb; k++) {
         const lam = (k * step - da) / dd;
@@ -406,9 +435,11 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
         (buckets[k - k0] ||= []).push(t);
       }
     }
-  });
-  // evre toplamı koordinatın kayan nokta duyarlığının altındaysa (aşırı küçük ölçek, UTM) c += len ilerlemez: düz çizgi
-  const useDash = dashed && dashes.length > 0 && period > 1e-11 * (Math.abs(bx) + Math.abs(by) + Math.abs(dmin) + Math.abs(dmax) + rings[0].slice(0, 2).reduce((s, v) => s + Math.abs(v), 0)) && dashes.some((v) => v < 0);
+  }
+  const dashRequested = dashed && period > 0 && dashes.some((v) => v < 0);
+  const coord = Math.max(Math.abs(rings[0][0]), Math.abs(rings[0][1]));
+  const useDash = dashRequested && period > Number.EPSILON * coord;
+  if (dashRequested && !useDash) res.simplified = true;
   let budget = maxSegs - out.length;
   for (let q = 0; q < buckets.length; q++) {
     const ts = buckets[q];
@@ -423,7 +454,7 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
         if (Math.abs(dx) > 1e-12) { const u = (clip[0] - lx) / dx, v = (clip[2] - lx) / dx; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); }
         if (Math.abs(dy) > 1e-12) { const u = (clip[1] - ly) / dy, v = (clip[3] - ly) / dy; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); }
       }
-      if (!(t1 - t0 > 1e-12 * (1 + Math.abs(t0)))) continue;
+      if (!(t1 > t0)) continue;
       if (!useDash) {
         if (budget-- <= 0) { res.truncated = true; return res; }
         out.push([lx + dx * t0, ly + dy * t0, lx + dx * t1, ly + dy * t1]);
@@ -432,13 +463,23 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
       // kesik desen: evre çizgi orijininden (t = 0) başlar
       if (((t1 - t0) / period) * dashes.length > budget) { res.truncated = true; return res; }
       let c = Math.floor(t0 / period) * period;
+      if (!Number.isFinite(c)) { res.truncated = true; return res; }
       while (c < t1) {
         for (let e = 0; e < dashes.length; e++) {
           const v = dashes[e], len = Math.abs(v);
+          // Büyük boyuna kayma (k·offset) yüzünden kesik boyu bu noktada temsil edilemeyebilir.
+          if (len && c + len === c) { res.truncated = true; return res; }
           if (v > 0) {
             const u0 = c > t0 ? c : t0, u1 = c + len < t1 ? c + len : t1;
-            if (u1 > u0) { out.push([lx + dx * u0, ly + dy * u0, lx + dx * u1, ly + dy * u1]); budget--; }
-          } else if (v === 0 && c >= t0 && c <= t1) { const x = lx + dx * c, y = ly + dy * c; out.push([x, y, x, y]); budget--; }
+            if (u1 > u0) {
+              if (budget-- <= 0) { res.truncated = true; return res; }
+              out.push([lx + dx * u0, ly + dy * u0, lx + dx * u1, ly + dy * u1]);
+            }
+          } else if (v === 0 && c >= t0 && c <= t1) {
+            if (budget-- <= 0) { res.truncated = true; return res; }
+            const x = lx + dx * c, y = ly + dy * c;
+            out.push([x, y, x, y]);
+          }
           c += len;
           if (c >= t1) break;
         }

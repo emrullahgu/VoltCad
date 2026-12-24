@@ -14,7 +14,7 @@ function famSegs(p, i, dashed) {
   const key = dashed ? 'd' : 'f';
   if (!e[key]) {
     const r = familySegments(p.rings, p.lines[i], { dashed, maxLines: MAX_LINES, maxSegs: MAX_SEGS });
-    e[key] = r.skipped === 'dense' || r.truncated ? { segs: null, step: r.step, period: r.period } : { segs: r.segs, step: r.step, period: r.period };
+    e[key] = r.skipped || r.truncated ? { segs: null, step: r.step, period: r.period } : { segs: r.segs, step: r.step, period: r.period };
     if (e[key].segs) {
       // aile kutusu (görünüm dışı ailede döngüye girmemek için)
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;

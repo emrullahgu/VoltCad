@@ -4,10 +4,9 @@
 //   textIslands   bölgedeki yazıların kutuları (AutoCAD: yazı ada sayılır, desen yazının üstünden geçmez)
 //   subtractAt    tıklanan parçayı taramadan çıkarma (TRIM)
 import { textWidth } from './geometry.js';
-import { ringDepths } from './hatchpat.js';
 import { ellCurve, curveArcs, vertsArea } from './exactbound.js';
 import { curveOf } from './curves.js';
-import { combineLoops, loopArea, reverseLoop, OPS } from './region.js';
+import { combineLoops, loopArea, loopRelations, reverseLoop, OPS } from './region.js';
 import { tameAngle } from './angle.js';
 
 const TAU = Math.PI * 2;
@@ -74,11 +73,6 @@ export function pathVertices(bp) {
 const toLoop = (v) => v.map((p) => ({ x: p.x, y: p.y, b: p.bulge || 0 }));
 const ccwLoop = (lp) => (loopArea(lp) < 0 ? reverseLoop(lp) : lp);
 const flat = (v) => { const r = []; for (const p of v) r.push(p.x, p.y); return r; };
-const sampled = (v) => { // iç içelik sınaması için yay ortaları eklenmiş halka
-  const r = [];
-  v.forEach((p, i) => { r.push(p.x, p.y); const q = v[(i + 1) % v.length], b = p.bulge || 0; if (b) for (const k of [0.25, 0.5, 0.75]) { const th = 4 * Math.atan(b), dx = q.x - p.x, dy = q.y - p.y, c = hyp(dx, dy); if (!c) continue; const R = c / (2 * Math.sin(th / 2)), h = R * Math.cos(th / 2), ox = (p.x + q.x) / 2 - (h * dy) / c, oy = (p.y + q.y) / 2 + (h * dx) / c, a = Math.atan2(p.y - oy, p.x - ox) + th * k; r.push(ox + Math.abs(R) * Math.cos(a), oy + Math.abs(R) * Math.sin(a)); } });
-  return r;
-};
 const boxOf = (r) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < r.length; i += 2) { a = Math.min(a, r[i]); c = Math.max(c, r[i]); b = Math.min(b, r[i + 1]); d = Math.max(d, r[i + 1]); } return [a, b, c, d]; };
 
 /** Yollar kesişiyor mu (iç içe ya da ayrık değil): kenar kesişimi, kutu ön elemesiyle */
@@ -108,16 +102,16 @@ function anyCross(rings, boxes) {
  * @returns {{x,y,b}[][]} dış halkalar CCW, delikler CW
  */
 export function hatchLoops(e) {
-  const V = (e.boundaryPaths || []).map(pathVertices).filter((v) => v.length >= 2);
-  const rings = V.map(sampled), d = ringDepths(rings), st = +e.hatchStyle || 0;
-  const idx = V.map((_, i) => i).filter((i) => (st === 2 ? d[i] === 0 : st === 1 ? d[i] <= 1 : true));
-  const R = idx.map((i) => rings[i]);
-  if (anyCross(R, R.map(boxOf))) {
+  const loops = (e.boundaryPaths || []).map(pathVertices).filter((v) => v.length >= 2).map(toLoop).map(ccwLoop);
+  const { depth, crossing } = loopRelations(loops);
+  const st = +e.hatchStyle || 0;
+  const idx = loops.map((_, i) => i).filter((i) => !st || depth[i] < (st === 2 ? 1 : 2));
+  if (crossing) {
     let acc = [];
-    for (const i of idx) acc = acc.length ? combineLoops(acc, [ccwLoop(toLoop(V[i]))], OPS.XOR) : [ccwLoop(toLoop(V[i]))];
+    for (const i of idx) acc = acc.length ? combineLoops(acc, [loops[i]], OPS.XOR) : [loops[i]];
     return acc;
   }
-  return idx.map((i) => { const lp = ccwLoop(toLoop(V[i])); return d[i] % 2 ? reverseLoop(lp) : lp; });
+  return idx.map((i) => depth[i] % 2 ? reverseLoop(loops[i]) : loops[i]);
 }
 
 /** Taramanın net alanı (yaylar tam; elips/spline ≤ 10⁻⁶ bağıl) */

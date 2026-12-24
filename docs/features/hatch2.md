@@ -71,10 +71,10 @@ Aile için d(p) = (p − taban)·n̂; k. çizgi d = k·adım (adım = |kayma·n�
 3. Kesik: evre her çizginin kendi orijininden (taban + k·kayma) başlar; parçalar [t₀,t₁] aralığına kırpılır, 0 uzunluk nokta olur.
 4. Yoğunluk koruması: aile başına > 20 000 çizgi ya da > 500 000 parça üretilmez (ekran/PDF: atlanır).
 
-Ekranda: aralık < 2,5 piksel olan aile çizilmez; kesik periyodu < 3 piksel ise sürekli çizilir; parçalar ilkel başına önbelleklenir ve görünüm dışındakiler atlanır. Hiçbir aile çizilemiyorsa eskisi gibi saydam dolguya düşülür. PDF'te k·adım < 0,05 mm aileler atlanır.
+Ekranda aralık < 2,5 piksel olan aile çizilmez. Kesik periyodu < 3 piksel ise sürekli çizilir. Parçalar önbelleklenir, büyük taramalarda görünür pencere için yeniden hesaplanır. Hiçbir aile çizilemiyorsa saydam dolgu gösterilir. PDF'te k·adım < 0,05 mm olan aileler 0,2 mm aralığa seyreltilir.
 
 ### Ada algılama (DXF 75)
-Halkaların iç içelik derinliği (köşe çoğunluk oylamasıyla nokta-içinde testi) hesaplanır: **0 Normal** tüm halkalar (çift-tek), **1 Dış** derinlik ≤ 1, **2 Yok say** yalnız derinlik 0. Ekran, PDF ve DXF aynı kuralı kullanır. İç nokta ile taramada adalar `gaptol.pickRegion` bölge kipinden alınır (dış sınır halka kipiyle aynıysa).
+Halkaların iç içelik derinliği hesaplanır. **0 Normal** tüm halkalar (çift-tek), **1 Dış** derinlik ≤ 1, **2 Yok say** yalnız derinlik 0. İç nokta ile taramada sınır ve adalar tek aramada bulunur. Alan hesabı yayları ve kesişimleri doğrudan kullanır ([tarama-sinir](tarama-sinir.md)).
 
 ### Gradyan (ezdxf `entities/gradient.py`, MIT — ad listesi ve grup kodları; boya modeli VoltCAD)
 Gradyan çerçevesi u = (cos θ, sin θ), v = (−sin θ, cos θ); sınırın u/v kutusu [u₀,u₁]×[v₀,v₁]. Kaydırılmış (DXF 461 = 1) odak u yönünde −¼, v yönünde +¼ genişlik kayar.

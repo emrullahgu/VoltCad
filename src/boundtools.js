@@ -133,8 +133,12 @@ export function planarGraph(segs, minEps = 0) {
     return id;
   };
   const nb = new Map();
-  const addEdge = (p, q) => {
+  // Sadeleştirme öncesinde her gerçek kenarın kaynak nesnesini sakla (uzun duvarın yalnız bir bölümü kullanılsa da).
+  const sources = new Map();
+  const edgeKey = (p, q) => p < q ? `${p},${q}` : `${q},${p}`;
+  const addEdge = (p, q, id) => {
     if (p === q) return;
+    if (id != null) sources.set(edgeKey(p, q), id);
     (nb.get(p) || nb.set(p, new Set()).get(p)).add(q);
     (nb.get(q) || nb.set(q, new Set()).get(q)).add(p);
   };
@@ -145,7 +149,7 @@ export function planarGraph(segs, minEps = 0) {
     segV.set(s, prev);
     for (let k = 1; k < ts.length; k++) {
       const cur = vertex(s[0] + (s[2] - s[0]) * ts[k], s[1] + (s[3] - s[1]) * ts[k]);
-      addEdge(prev, cur); prev = cur;
+      addEdge(prev, cur, s.id); prev = cur;
     }
   });
   const raw = components(nb);
@@ -164,7 +168,7 @@ export function planarGraph(segs, minEps = 0) {
     const [vx, vy] = V[v];
     adj.set(v, [...set].map((w) => ({ w, a: Math.atan2(V[w][1] - vy, V[w][0] - vx) })).sort((p, q) => p.a - q.a).map((o) => o.w));
   }
-  return { V, adj, eps, raw, segV };
+  return { V, adj, eps, raw, segV, sourceOf: (p, q) => sources.get(edgeKey(p, q)) };
 }
 
 /** Komşuluk → köşe başına bağlı bileşen numarası */
@@ -194,16 +198,19 @@ export function faceCycles(G, maxSteps = 2e6) {
     for (const t of list) {
       if (isUsed(s, t)) continue;
       const ring = [];
+      const sources = new Set();
       let u = s, v = t;
       while (!isUsed(u, v)) {
         mark(u, v);
+        const id = G.sourceOf?.(u, v);
+        if (id != null) sources.add(id);
         ring.push(V[u][0], V[u][1]);
         const l = adj.get(v);
         const next = l[(l.indexOf(u) - 1 + l.length) % l.length];
         u = v; v = next;
         if (++steps > maxSteps) return out;
       }
-      if (ring.length >= 6) out.push({ ring, area: ringArea(ring), comp: comp.get(s), v0: s });
+      if (ring.length >= 6) out.push({ ring, area: ringArea(ring), comp: comp.get(s), v0: s, sources });
     }
   }
   return out;
@@ -254,6 +261,7 @@ export function regionFromSegments(segs, px, py, { islands = true, nested = fals
   if (!outer) return null;
   const outRing = simplifyRing(outer.ring, G.eps);
   if (outRing.length < 6) return null;
+  Object.defineProperty(outRing, 'sources', { value: outer.sources });
   const isl = [];
   if (islands) {
     const cand = cycles.filter((c) => c.area < -tiny && c.comp !== outer.comp && pointInRing(c.ring[0], c.ring[1], outer.ring));
@@ -268,7 +276,11 @@ export function regionFromSegments(segs, px, py, { islands = true, nested = fals
         if (!nested) return;
       }
       const r = simplifyRing(reverseRing(c.ring), G.eps);
-      if (r.length >= 6) { r.depth = depth; isl.push(r); }
+      if (r.length >= 6) {
+        r.depth = depth;
+        Object.defineProperty(r, 'sources', { value: c.sources });
+        isl.push(r);
+      }
     });
   }
   const area = ringArea(outRing) - isl.reduce((s, r) => s + (r.depth === 1 ? ringArea(r) : 0), 0);

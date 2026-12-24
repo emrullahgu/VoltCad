@@ -19,11 +19,11 @@ import { boundaryPathOf, ringPath, pathRings, findRegionAt, objectsOnRings, asso
 import { pointInRing, selectRingsByStyle } from '../hatchpat.js';
 import { currentHatchSettings, fieldsFor, lookup, userPatterns, editedHatch, takePendingKind } from './hatch2.js';
 import { buildPalette } from '../hatchpalette.js';
-import { sysvarTool } from './gaptol.js';
+import { sysvarTool, reportRegion } from './gaptol.js';
 import { newId, resolveCommand } from '../editor.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 
-const fmtNum = (v) => (+(+v).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6 });
+const fmtNum = (v) => v && Math.abs(v) < 1e-6 ? Number(v).toExponential(5) : (+(+v).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6 });
 const msg = (ed, s, err = false) => (ed?.app || getHost()?.app)?.message?.(s, err);
 const up = (s) => String(s ?? '').trim().toLocaleUpperCase('tr-TR').replace(/[İÇŞĞÜÖ]/g, (c) => ({ İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' })[c]);
 
@@ -102,6 +102,13 @@ function drawPreview(ctx, r, pv, { color = '#ffb020', alpha = 0.18, dash = null 
 // ================================================================ TARA aracı (canlı önizlemeli)
 const boundaryOk = (it) => it && (((it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1)) || it.e.type === 'CIRCLE' || !!registry.hatchBoundaryOk?.(it.e));
 
+/** Aynı yüz iki kez eklenirse çift-tek dolgu birbirini götürür. Ada içindeki ayrı bir yüz seçilebilir. */
+export function alreadyPicked(regions, reg) {
+  const contains = (r, [x, y]) => pointInRing(x, y, r.outer)
+    && !r.islands.some((island) => island.sources && island.depth === 1 && pointInRing(x, y, island));
+  return regions.some((r) => contains(r, reg.seed) && contains(reg, r.seed));
+}
+
 /** Taramanın sınır nesnelerinin kimlikleri (HPDRAWORDER 3/4): seçilen nesneler + bölge sınırına oturan nesneler */
 export function boundaryIdsFor(doc, ents, pickedIds = []) {
   const uids = new Set();
@@ -118,7 +125,22 @@ export function boundaryIdsFor(doc, ents, pickedIds = []) {
 export function addHatchesOrdered(doc, label, ents, boundaryIds, mode = getSysvar('HPDRAWORDER', 3)) {
   const at = hatchInsertIndex(doc.order, boundaryIds, mode);
   const ids = ents.map(() => newId());
-  doc.commit(label, ents.map((e, i) => ({ id: ids[i], before: null, after: e, ...(at >= 0 ? { index: at + i } : {}) })));
+  const changes = ents.map((e, i) => ({ id: ids[i], before: null, after: e, ...(at >= 0 ? { index: at + i } : {}) }));
+  // HPSEPARATE: her taramayı kendi sınırına göre yerleştir. Aradaki nesnelerin örtülme sırası korunur.
+  if (ents.length > 1 && (mode === 3 || mode === 4) && ents.every((e) => e._hassoc)) {
+    const positions = new Map(doc.order.map((id, i) => [doc.items.get(id)?.e?.uid, i]));
+    for (const change of changes) {
+      let index = mode === 3 ? doc.order.length : 0;
+      for (const uid of assocUids(change.after._hassoc)) {
+        const pos = positions.get(uid);
+        if (pos != null) index = mode === 3 ? Math.min(index, pos) : Math.max(index, pos + 1);
+      }
+      change.index = mode === 4 && index === 0 ? doc.order.length : index;
+    }
+    changes.sort((a, b) => a.index - b.index);
+    changes.forEach((c, i) => { c.index += i; });
+  }
+  doc.commit(label, changes);
   return ids;
 }
 
@@ -165,13 +187,12 @@ export function hatchTool(ed, { dialog = true } = {}) { // dialog false: -HATCH 
         if (picked.has(id)) { picked.delete(id); ed.sel.delete(id); } else { picked.add(id); ed.sel.add(id); }
         ed.selectionChanged?.(); refresh(); return;
       }
-      const ring = registry.ringFinder ? registry.ringFinder(ed, p, 'hatch') : null;
-      const reg = ring ? null : regionAt(p[0], p[1]);
-      const outer = ring || reg?.outer;
-      if (!outer) { msg(ed, t('Kapalı sınır bulunamadı (açıklık varsa T ile boşluk toleransı — HPGAPTOL — verin)'), true); return; }
-      let islands = reg?.islands || [], texts = reg?.texts || null;
-      if (ring) { const rr = regionAt(p[0], p[1]); if (rr?.islands?.length && rr.outer?.length === ring.length) { islands = rr.islands; texts = rr.texts; } }
-      rings.push({ outer, islands, texts, seed: [p[0], p[1]] });
+      const reg = regionAt(p[0], p[1]);
+      if (!reg?.outer) { msg(ed, t('Kapalı sınır bulunamadı (açıklık varsa T ile boşluk toleransı — HPGAPTOL — verin)'), true); return; }
+      reg.seed = [p[0], p[1]];
+      if (alreadyPicked(rings, reg)) return;
+      reportRegion(ed, reg, 'hatch', getSysvar('HPGAPTOL', 0));
+      rings.push(reg);
       refresh();
     },
     onValue(s) {
@@ -208,7 +229,7 @@ export function hatchTool(ed, { dialog = true } = {}) { // dialog false: -HATCH 
       const doc = ed.doc;
       const paths = boundaryPaths(doc, [...picked], []);
       for (const r of rings) paths.push(ringPath(r.outer));
-      const ringArg = rings.map((r) => Object.assign(Array.from(r.outer), { seed: r.seed, bv: r.outer.bv, islands: r.islands, texts: r.texts }));
+      const ringArg = rings.map((r) => Object.assign(Array.from(r.outer), { seed: r.seed, bv: r.outer.bv, sources: r.outer.sources, islands: r.islands, texts: r.texts }));
       const ents = registry.hatchBuilder?.(ed, { paths, ids: [...picked], rings: ringArg, res });
       if (!ents?.length) { msg(ed, t('Tarama oluşturulamadı'), true); ed.finishTool(); return; }
       const mode = getSysvar('HPDRAWORDER', 3);
@@ -315,7 +336,7 @@ export function applyPatternTo(ed, ids, name) {
     if (it?.e?.type !== 'HATCH') continue;
     const e = it.e;
     const S = { ...currentHatchSettings(), kind: k === 'SOLID' ? 'solid' : 'pattern', patternName: k, patternObj: null, scale: +e.patternScale > 0 ? +e.patternScale : 1,
-      angle: (+e.patternAngle || 0) * 180 / Math.PI, style: +e.hatchStyle || 0, assoc: !!e._hassoc, originMode: 'current' };
+      angle: (+e.patternAngle || 0) * 180 / Math.PI, style: +e.hatchStyle || 0, assoc: !!(e._hassoc || e._hsrc), originMode: 'current' };
     if (k === '_USER') S.kind = 'user';
     changes.push({ id, before: structuredClone(e), after: editedHatch(e, S) });
   }

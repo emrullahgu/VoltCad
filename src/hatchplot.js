@@ -18,14 +18,16 @@ export function plotHatchSegments(p, { k = 1, clip = null, minStep = 0.05, thin 
   let thinned = false;
   for (const L of p?.lines || []) {
     const ox = L.offset?.x || 0, oy = L.offset?.y || 0, a = L.angle || 0, step = Math.abs(-Math.sin(a) * ox + Math.cos(a) * oy) * k;
-    if (!(step > 0) || !Number.isFinite(step)) continue;
+    if (!(step > 0) || !Number.isFinite(step)) { thinned = true; continue; }
     let m = step < minStep ? Math.ceil(thin / step) : 1;
     const period = (L.dashes || L.dashLengths || []).reduce((s, v) => s + Math.abs(v), 0) * k;
     let dashed = period >= minPeriod;
     for (let n = 0; n < 40; n++) {
       const segs = [], r = familySegments(p.rings, m > 1 ? { ...L, offset: { x: ox * m, y: oy * m } } : L, { dashed, maxLines, maxSegs, out: segs, clip });
-      if (r.skipped === 'dense') { m *= Math.max(2, Math.ceil(r.lines / maxLines)); continue; }
+      if (r.skipped === 'dense' || r.skipped === 'precision') { m *= Math.max(2, Math.ceil(r.lines / maxLines)); continue; }
+      if (r.skipped) { thinned = true; break; }
       if (r.truncated) { if (dashed) { dashed = false; thinned = true; } else m *= 2; continue; }
+      if (r.simplified) thinned = true;
       for (const s of segs) out.push(s);
       break;
     }

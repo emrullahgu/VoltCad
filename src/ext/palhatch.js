@@ -22,7 +22,7 @@ export function hatchAt(ed, it, [x, y]) {
   try {
     if (it.layer) { if (!doc.layers.has(it.layer)) doc.addLayer(it.layer); ed.currentLayer = it.layer; }
     if (it.color != null) ed.currentColor = it.color;
-    ents = buildHatches(ed, { rings: [Object.assign(Array.from(reg.outer), { seed: [x, y], bv: reg.outer.bv, islands: reg.islands, texts: reg.texts })], res: hatchSettings(it), keep: true });
+    ents = buildHatches(ed, { rings: [Object.assign(Array.from(reg.outer), { seed: [x, y], bv: reg.outer.bv, sources: reg.outer.sources, islands: reg.islands, texts: reg.texts })], res: hatchSettings(it), keep: true });
   } finally { [ed.currentLayer, ed.currentColor] = was; }
   if (!ents?.length) return null;
   const mode = getSysvar('HPDRAWORDER', 3);
