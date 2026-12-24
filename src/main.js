@@ -486,7 +486,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { escapeAll(); return; }
   if (e.key === 'Delete' || e.key === 'Backspace') { if (editor.sel.size && !isSelecting(editor)) editor.run('erase'); e.preventDefault(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && ownsActivation(document.activeElement)) return; // klavyeyle gelinen düğme
-  if (e.key === 'Enter') { editor.enter(); return; }
+  if (e.key === 'Enter') { e.preventDefault(); editor.enter(); return; } // fareyle tıklanmış düğme (OSNAP, Geri al) ayrıca basılmasın
   if (e.key === ' ') { e.preventDefault(); if (!app.spaceDown) { app.spaceDown = true; spaceUsedForPan = false; $('#canvasWrap').classList.add('panning'); } return; }
   if (!ctrl && !e.altKey && e.key.length === 1 && /[\p{L}\d@.,<\-]/u.test(e.key)) {
     $('#cmdInput').focus(); // yazmaya başlayınca komut satırına yönlendir
