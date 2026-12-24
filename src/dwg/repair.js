@@ -76,24 +76,25 @@ function scanRecords(b, from, to, r2010, skip, have) {
  * Kaydın tutamacı haritadakiyle aynı ve CRC'si doğru olmalı; çakışan kayıtlarda toplam CRC işi dosya boyuyla sınırlıdır.
  */
 function checkMap(b, map, r2010) {
-  const good = [], bad = [], spans = []; let work = 0;
+  const good = [], bad = [], spans = []; let work = 0, noCrc = 0;
   for (const [h, at] of map) {
     let ok = false;
     if (at > 0 && at < b.length && work <= 3 * b.length + 65536) {
       const p = recordAt(b, at, r2010, false);
-      if (p) { work += p.len; ok = p.handle === h && p.crcOk; if (ok) spans.push([at, at + p.len]); }
+      if (p) { work += p.len; ok = p.handle === h && p.crcOk; if (p.handle === h && !p.crcOk) noCrc++; if (ok) spans.push([at, at + p.len]); }
     }
     if (ok) good.push([h, at]); else bad.push(h);
   }
   spans.sort((x, y) => x[0] - y[0]);
-  return { good, bad, spans };
+  return { good, bad, spans, noCrc };
 }
 
 /** Sağlam kayıtlar + kayıp harita bölümleri için tarama → {locs: [[h, at]…] artan, dropped: [h…], rescued} | null (denetlenemez) */
 function buildLocs(b, m, r2010, from, to) {
   const c = checkMap(b, m.map, r2010);
-  // CRC yazmayan bir üretici: kayıtların çoğu "bozuk" görünür → dosyaya dokunulmaz
-  if (c.bad.length > c.good.length && !m.bad && m.ended) return null;
+  // CRC yazmayan bir üretici: kayıtların çoğu yerinde ve tutamacı doğru ama CRC'si tutmaz → dosyaya dokunulmaz (ortası sıfırlarla
+  // dolu yarım indirmede ise kayıtların tutamacı da tutmaz)
+  if (c.noCrc > c.good.length && !m.bad && m.ended) return null;
   let rescued = 0; const locs = c.good, dropped = [];
   if (m.bad || !m.ended) {
     const have = new Set(c.good.map((x) => x[0]));
@@ -174,6 +175,9 @@ export function blankClasses(v, m) {
   return blankSection([0x8D, 0xA1, 0xC4, 0xB8, 0xC4, 0xA9, 0xF8, 0xC5, 0xC0, 0xDC, 0xF4, 0x5F, 0xE7, 0xCF, 0xB6, 0x8A], v, m, w.toBytes());
 }
 
+/** Çizim içeriği taşıyan ama kayıt CRC'siyle denetlenmeyen bölümde (katı cisim verisi) bozuk sayfa var mı */
+const sideLoss = (doc) => doc.sections.some((s) => /^AcDb:AcDs/.test(s.name) && s.pages.some((p) => p.sumOk === false));
+
 /** Bütün sayfa sağlamaları tutuyor mu (açmadan, hızlı) — parseR2004'ün aynısı ama veri üretmez */
 function repairR2004(b, version) {
   let doc = null;
@@ -192,7 +196,7 @@ function repairR2004(b, version) {
   let classObjs = 0;
   // başlık / sınıf bölümü CRC'siyle denetlenir; bozuksa ham verisi LibreDWG'yi şaşırtmasın diye boş bölümle değiştirilir
   const lostSections = ['AcDb:Header', 'AcDb:Classes'].filter((n) => { const s = doc.section(n); return !s || !sectionOk(s.data, version, b[0x0B]); });
-  if (!L.dropped.length && !L.rescued && !L.mapLost && !doc.scanned && !lostSections.length) return { status: 'harmless', pagesBad };
+  if (!L.dropped.length && !L.rescued && !L.mapLost && !doc.scanned && !lostSections.length) return { status: 'harmless', pagesBad, part: sideLoss(doc) };
   if (!hs) { hs = { id: 4, name: 'AcDb:Handles', size: 0, maxSize: 0x7400, unk: 1, compressed: 2, encrypted: 0, data: new Uint8Array(0), pages: [] }; doc.sections.push(hs); }
   const put = { 'AcDb:Handles': encodeObjectMap(L.locs) };
   // Kesik dosyada başlık ve sınıflar yoktur; LibreDWG bu iki bölüm olmadan hiçbir nesneyi okumaz → boş bölüm konur
@@ -203,8 +207,9 @@ function repairR2004(b, version) {
     doc.sections.push({ id, name: n, size: 0, maxSize: 0x7400, unk: 1, compressed: 2, encrypted: 0, data: build(version, b[0x0B]), pages: [] });
   }
   if (lostSections.includes('AcDb:Classes')) for (const [, at] of L.locs) if (typeAt(obj.data, at, r2010) >= 500) classObjs++;
+  const part = sideLoss(doc);
   const out = writeR2004(doc, put, { level: 0 });
-  return { status: 'repaired', bytes: out.bytes, pagesBad, lostSections, classObjs, ...L, locs: undefined, kept: L.locs.length, truncated: !!doc.scanned, headerLost: lostSections.includes('AcDb:Header') };
+  return { status: 'repaired', bytes: out.bytes, pagesBad, lostSections, classObjs, ...L, locs: undefined, kept: L.locs.length, truncated: !!doc.scanned, headerLost: lostSections.includes('AcDb:Header'), part };
 }
 
 // ---------------------------------------------------------------- R13–R2000
@@ -258,48 +263,104 @@ function ownerEnds(s, h) {
 }
 function isLink(s, own, h, which) { const x = ownerEnds(s, own); return !!x && x[which] === h; }
 
+const HDR_SENTINEL = [0xCF, 0x7B, 0x1F, 0x23, 0xFD, 0xDE, 0x38, 0xA9, 0x5F, 0x7C, 0x68, 0xB8, 0x4E, 0x6D, 0x33, 0x5F];
+const CLS_SENTINEL = [0x8D, 0xA1, 0xC4, 0xB8, 0xC4, 0xA9, 0xF8, 0xC5, 0xC0, 0xDC, 0xF4, 0x5F, 0xE7, 0xCF, 0xB6, 0x8A];
+/** R13–R2000 başlık / sınıf bölümü: 'ok' | 'soft' (nöbetçileri yerinde, içeriği bozuk) | '' */
+function section2000(b, at, sig) {
+  if (!(at >= 0x20 && at + 38 <= b.length) || !sig.every((x, i) => b[at + i] === x)) return '';
+  const end = at + 20 + u32(b, at + 16);
+  if (end + 18 > b.length) return '';
+  if ((b[end] | (b[end + 1] << 8)) === crc16(b, 0xC0C1, at + 16, end)) return 'ok';
+  return sig.every((x, i) => b[end + 2 + i] === (~x & 0xFF)) ? 'soft' : '';
+}
+/** Bölümü nöbetçisinden ara: {at, size, state} | null */
+function findSection2000(b, at, sig) {
+  const got = (p) => { const state = section2000(b, p, sig); return state && { at: p, size: 38 + u32(b, p + 16), state }; };
+  let soft = got(at); if (soft?.state === 'ok') return soft;
+  for (let p = b.indexOf(sig[0], 0x20), k = 0; p >= 0 && k < 1e6; p = b.indexOf(sig[0], p + 1), k++) { if (b[p + 1] !== sig[1] || b[p + 2] !== sig[2]) continue; const x = got(p); if (x?.state === 'ok') return x; soft ||= x; }
+  return soft;
+}
+/**
+ * Dosya başındaki konumlayıcılar, başlık ya da sınıf bölümü bozuk / kaymışsa (araya giren ya da silinen baytlar): bölümler nöbetçilerinden
+ * bulunur, bulunamayan yerine boş bölüm konur, dosya başı yeniden dizilir. Nesne haritası konumları da kaydığından nesneler taranır.
+ */
+function rebuildFront2000(b, hdr, cls) {
+  const h = findSection2000(b, hdr?.at ?? 0, HDR_SENTINEL), c = findSection2000(b, cls?.at ?? 0, CLS_SENTINEL);
+  const hb = h ? b.subarray(h.at, h.at + h.size) : blankSection(HDR_SENTINEL, 'AC1015', 0, new Uint8Array(1400));
+  const cb = c ? b.subarray(c.at, c.at + c.size) : blankSection(CLS_SENTINEL, 'AC1015', 0, new Uint8Array(0));
+  const front = 0x19 + 5 * 9 + 18, from = c ? c.at + c.size : h ? h.at + h.size : 0x19;
+  const out = new Uint8Array(front + hb.length + cb.length + b.length - from), dv = new DataView(out.buffer);
+  out.set(b.subarray(0, 0x15)); dv.setUint32(0x15, 5, true); dv.setUint32(0x0D, 0, true); // önizleme adresi yok
+  const loc = (i, nr, at, size) => { out[0x19 + i * 9] = nr; dv.setUint32(0x1A + i * 9, at, true); dv.setUint32(0x1E + i * 9, size, true); };
+  loc(0, 0, front, hb.length); loc(1, 1, front + hb.length, cb.length); loc(2, 2, out.length, 0); loc(3, 3, 0, 0); loc(4, 4, 0, 0);
+  out.set([0x95, 0xA0, 0x4E, 0x28, 0x99, 0x82, 0x1A, 0xE5, 0x5E, 0x41, 0xE0, 0x5F, 0x9D, 0x3A, 0x4D, 0x00], front - 16);
+  out.set(hb, front); out.set(cb, front + hb.length); out.set(b.subarray(from), front + hb.length + cb.length);
+  return { b: out, hdr: { at: front, size: hb.length }, cls: { at: front + hb.length, size: cb.length }, om: { at: out.length, size: 0 }, headerLost: !h, classesLost: !c };
+}
+
 function repairR2000(b) {
-  const n = u32(b, 0x15); let om = null, cls = null, hdr = null;
-  if (n < 3 || n > 16) return { status: 'failed' };
-  for (let i = 0; i < n; i++) { const o = 0x19 + i * 9, l = { at: u32(b, o + 1), size: u32(b, o + 5) }; if (b[o] === 2) om = l; else if (b[o] === 1) cls = l; else if (b[o] === 0) hdr = l; }
-  if (!om || !cls || !hdr || cls.at + cls.size > b.length || hdr.at + hdr.size > b.length) return { status: 'failed' };
+  const n = u32(b, 0x15); let om = null, cls = null, hdr = null, front = null, soft = false;
+  if (n >= 3 && n <= 16) for (let i = 0; i < n; i++) { const o = 0x19 + i * 9, l = { at: u32(b, o + 1), size: u32(b, o + 5) }; if (b[o] === 2) om = l; else if (b[o] === 1) cls = l; else if (b[o] === 0) hdr = l; }
+  const hs = hdr ? section2000(b, hdr.at, HDR_SENTINEL) : '', cs = cls ? section2000(b, cls.at, CLS_SENTINEL) : '';
+  if (!om || !hs || !cs) { front = rebuildFront2000(b, hdr, cls); ({ b, hdr, cls, om } = front); } else soft = hs !== 'ok' || cs !== 'ok';
   const m = om.at < b.length ? readMapTolerant(b, om.at) : { map: new Map(), bad: 1, ended: false };
-  const L = buildLocs(b, m, false, cls.at + cls.size, Math.min(b.length, om.at));
+  const L = buildLocs(b, m, false, cls.at + cls.size, m.map.size ? Math.min(b.length, om.at) : b.length);
   if (!L) return { status: 'unreliable' };
-  if (!L.dropped.length && !L.mapLost) return { status: 'clean' };
+  if (!L.dropped.length && !L.mapLost) return { status: soft ? 'harmless' : 'clean', part: soft };
   if (!L.locs.length) return { status: 'failed' };
   const doc = parseR2000(b, { map: new Map(L.locs) });
   const removed = new Set(L.dropped);
-  let replace = new Map(), orphans = 0;
-  if (doc.version === 'AC1015') {
-    if (L.mapLost) { // çıkarılanların tam listesi bilinmiyor: sağlam varlıkların gösterdiği, haritada olmayan her komşu kayıptır
-      const probe = new InplaceR2000(b, doc);
-      for (const h of doc.objects.keys()) {
-        const note = (x) => { if (x > 0 && !doc.objects.has(x)) removed.add(x); };
-        try { const i = probe.open(h); if (i.kind === 'entity' && i.o && !i.o.nolinks) { note(i.o.prev); note(i.o.next); } } catch { /* tür çözülemedi */ }
-        const e = ownerEnds(probe, h); if (e) { note(e.first); note(e.last); }
-      }
-      for (const h of [...doc.objects.keys()]) { if (!doc.objects.has(h + 1)) removed.add(h + 1); if (h > 1 && !doc.objects.has(h - 1)) removed.add(h - 1); }
+  let replace = new Map(), orphans = 0, classObjs = 0;
+  if (front?.classesLost) for (const o of doc.objects.values()) if (o.type >= 500) classObjs++;
+  if (L.mapLost) { // çıkarılanların tam listesi bilinmiyor: sağlam varlıkların gösterdiği, haritada olmayan her komşu kayıptır
+    const probe = new InplaceR2000(b, doc);
+    for (const h of doc.objects.keys()) {
+      const note = (x) => { if (x > 0 && !doc.objects.has(x)) removed.add(x); };
+      try { const i = probe.open(h); if (i.kind === 'entity' && i.o && !i.o.nolinks) { note(i.o.prev); note(i.o.next); } } catch { /* tür çözülemedi */ }
+      const e = ownerEnds(probe, h); if (e) { note(e.first); note(e.last); }
     }
-    if (doc.handseed) { const s = new InplaceR2000(b, doc); orphans = relinkR2000(s, removed); replace = s.replace; }
+    for (const h of [...doc.objects.keys()]) { if (!doc.objects.has(h + 1)) removed.add(h + 1); if (h > 1 && !doc.objects.has(h - 1)) removed.add(h - 1); }
   }
+  if (doc.handseed) { const s = new InplaceR2000(b, doc); orphans = relinkR2000(s, removed); replace = s.replace; }
   doc.locators = doc.locators.map((l) => (l.nr !== 2 && l.at + l.size > b.length ? { ...l, at: 0, size: 0 } : l)); // kesik dosyada olmayan bölüm
   const out = writeR2000(doc, { replace });
-  return { status: 'repaired', bytes: out.bytes, pagesBad: 0, lostSections: [], ...L, locs: undefined, kept: L.locs.length, orphans, truncated: om.at >= b.length, headerLost: false };
+  return { status: 'repaired', bytes: out.bytes, pagesBad: 0, lostSections: [], ...L, locs: undefined, kept: L.locs.length, orphans, classObjs, truncated: !front && om.at >= b.length, headerLost: !!front?.headerLost, part: soft };
+}
+
+/**
+ * R13 / R14: kayıt düzeni R2000'den farklıdır, onarılmaz; nesne haritası ve kayıt CRC'leri aynı olduğundan hasar SAYILIP bildirilir.
+ * Kayıt: MS boy, gövde, RS CRC.
+ */
+function checkR13(b) {
+  const n = u32(b, 0x15); let om = 0;
+  if (n >= 3 && n <= 16) for (let i = 0; i < n; i++) if (b[0x19 + i * 9] === 2) om = u32(b, 0x1A + i * 9);
+  if (!om || om >= b.length) return { status: 'unrepaired', truncated: om >= b.length, mapLost: true, dropped: 0, part: true };
+  const m = readMapTolerant(b, om); let dropped = 0, work = 0;
+  for (const at of m.map.values()) {
+    const ms = at > 0 && at + 6 < b.length ? readModularShort(b, at) : null, end = ms ? ms.next + ms.value : 0;
+    if (!ms || !(ms.value >= 4) || end + 2 > b.length || (work += end - at) > 3 * b.length + 65536 || (b[end] | (b[end + 1] << 8)) !== crc16(b, 0xC0C1, at, end)) dropped++;
+  }
+  const mapLost = !!m.bad || !m.ended;
+  if (!dropped && !mapLost) return { status: 'clean' };
+  if (dropped > m.map.size / 2 && !mapLost) return { status: 'unreliable' };
+  return { status: 'unrepaired', dropped, mapLost, part: true };
 }
 
 /**
  * DWG'yi denetle, gerekiyorsa onar. Hiç hata atmaz.
  * @param {Uint8Array} bytes
- * @returns {{status: 'clean'|'harmless'|'repaired'|'unreliable'|'unsupported'|'failed', bytes: Uint8Array, dropped?: number[], kept?: number,
+ * @returns {{status: 'clean'|'harmless'|'repaired'|'unrepaired'|'unreliable'|'unsupported'|'encrypted'|'failed', bytes: Uint8Array, dropped?: number[], kept?: number,
  *   rescued?: number, mapLost?: boolean, truncated?: boolean, headerLost?: boolean, orphans?: number, pagesBad?: number}}
+ *   'unrepaired': hasar sayıldı ama onarılmadı (R13 / R14); part: bir bölüm eksik olabilir (sayısı bilinmiyor)
  *   bytes: LibreDWG'ye verilecek içerik ('repaired' dışında özgün baytların kendisi)
  */
 export function repairDwg(bytes) {
   const v = dwgVersionOf(bytes);
+  const enc = v >= 'AC1018' && v < 'AC2' && bytes.length > 0x100 && bytes[0x18] & 1 && !bytes[0x19] && !bytes[0x1A] && !bytes[0x1B]; // güvenlik bayrağı: veri parolayla şifreli
   try {
     if (v === 'AC1015') return { bytes, ...repairR2000(bytes) };
-    if (R2004_VERSIONS.includes(v)) return { bytes, ...repairR2004(bytes, v) };
-  } catch (err) { return { status: 'failed', bytes, error: String(err?.message || err) }; }
-  return { status: 'unsupported', bytes };
+    if (v === 'AC1012' || v === 'AC1014') return { bytes, ...checkR13(bytes) };
+    if (R2004_VERSIONS.includes(v)) { const r = repairR2004(bytes, v); return enc && r.status === 'failed' ? { status: 'encrypted', bytes } : { bytes, ...r }; }
+  } catch (err) { return { status: enc ? 'encrypted' : 'failed', bytes, error: String(err?.message || err) }; }
+  return { status: enc ? 'encrypted' : 'unsupported', bytes };
 }

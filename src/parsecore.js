@@ -83,9 +83,10 @@ export function sourceDxf(text) {
 /** Okuma eksikse / onarıldıysa ana tarafa giden özet; dosya sağlamsa null */
 export function damageReport(d, readError, isDxf) {
   const critical = readError >= 128 && !(d.headerLost && !(readError & ~(4 | 64 | 256 | 2048))); // boş başlıkla okuma bu kodları kendisi üretir
-  if (d.status !== 'repaired' && !critical) return null;
+  // 'failed': kap çözülemedi ama LibreDWG bir şeyler okuyabildi → tam olduğu bilinemez
+  if (d.status !== 'repaired' && d.status !== 'unrepaired' && d.status !== 'failed' && !d.part && !critical) return null;
   return { dropped: (Array.isArray(d.dropped) ? d.dropped.length : d.dropped) || 0, unknown: !!d.mapLost, truncated: !!d.truncated, badNumbers: d.badNumbers || 0,
-    headerLost: !!d.headerLost, classObjs: d.classObjs || 0, orphans: d.orphans || 0, critical: critical || !!d.part, kind: isDxf ? 'dxf' : 'dwg' };
+    headerLost: !!d.headerLost, classObjs: d.classObjs || 0, orphans: d.orphans || 0, critical: critical || !!d.part || d.status === 'failed', kind: isDxf ? 'dxf' : 'dwg' };
 }
 
 /** DWG başlığındaki komut değişkenleri; convert() bazılarını (PELLIPSE) aktarmadığından doğrudan okunur */
@@ -112,6 +113,7 @@ export function parseDrawing(lib, consts, name, buffer) {
   if (isDxf) buffer = fixLoneCr(buffer); // tek CR (eski Mac) satır sonları → LF; \r\n ve \n aynen
   // r6 bozuk-dosya: sağlam dosyada baytlar aynen; bozuksa onarılmış KOPYA okunur ve db.damage ile bildirilir (docs/features/bozuk-dosya.md)
   const origSize = buffer.byteLength, damage = (isDxf ? repairDxf : repairDwg)(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
+  if (damage.status === 'encrypted') throw new Error(N_('Çizim parolayla korunuyor. Parolayı AutoCAD içinde kaldırıp yeniden kaydedin, sonra açın.'));
   if (damage.status === 'repaired' || damage.binary) { const u = damage.bytes; buffer = u.byteOffset || u.byteLength !== u.buffer.byteLength ? u.slice().buffer : u.buffer; }
   const userInts = isDxf ? dxfUserInts(buffer) : null; // d2x/actrec: $USERI1…5 (LibreDWG DXF okuyucusu aktarmıyor)
   let text = null;
@@ -120,7 +122,7 @@ export function parseDrawing(lib, consts, name, buffer) {
   if (text) { try { pass = scanDxfPass(text); } catch { pass = null; } } // d2/dxfpass: bilinmeyen veri (XDATA, uzantı sözlüğü, ham varlık)
   const srcDxf = text ? sourceDxf(text) : null; // u2-3-dxf-yama: kaynak belge (kayıtta değişmeyen her şey aynen yazılır)
   let dwgSource = isDxf ? null : dwgSourceOf(buffer); // Ü2.6: yerinde kayıt için özgün bayt kopyası (okumadan önce)
-  if (dwgSource && damage.status === 'repaired') dwgSource = { version: dwgSource.version, size: origSize, damaged: true }; // onarılmış içerik yerinde yazılmaz
+  if (dwgSource && (damage.status === 'repaired' || damage.status === 'unrepaired' || damage.status === 'failed' || damage.part)) dwgSource = { version: dwgSource.version, size: origSize, damaged: true }; // onarılmış içerik yerinde yazılmaz
   const dwgVer = isDxf ? '' : dwgVersionOf(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)) || '';
   const cel = isDxf ? dxfCurrentProps(buffer) : null; // Ü3.6: $CELTYPE, $CELTSCALE, $CELWEIGHT
   const { ptr, error: readError } = readFile(lib, buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG, isDxf);

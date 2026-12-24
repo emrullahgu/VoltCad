@@ -32,7 +32,7 @@ export function damageMessages(d) {
     if (d.badNumbers) L.push(tn('{n} nesnede okunamayan sayı var; yerine 0 yazıldı, geometrisini denetleyin.', d.badNumbers, { n: d.badNumbers }));
     if (d.headerLost) L.push(t('Çizim ayarları (birim, ölçek, geçerli katman) okunamadı; varsayılanlar kullanıldı.'));
     if (d.orphans) L.push(tn('{n} nesne bağlı olduğu bloğu bulunamadığı için gösterilemiyor.', d.orphans, { n: d.orphans }));
-    if (d.critical) L.push(t('Dosyanın bir bölümü okunamadı; çizim eksik olabilir.'));
+    if (d.critical || d.classObjs) L.push(t('Dosyanın bir bölümü okunamadı; çizim eksik olabilir.'));
   }
   L.push(t('Özgün dosya korunuyor: Kaydet yeni bir ad sorar. Varsa .bak yedeğini KURTAR komutuyla açıp karşılaştırın.'));
   return L;

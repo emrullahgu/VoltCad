@@ -21,6 +21,7 @@ const ENTS = new Set(('3DFACE 3DLINE 3DSOLID ACAD_PROXY_ENTITY ACAD_TABLE ARC AR
   + 'OLEFRAME PDFUNDERLAY PLANESURFACE POINT POINTCLOUD POINTCLOUDEX POLYLINE RAY REGION REPEAT ENDREP REVOLVEDSURFACE RTEXT SECTION SECTIONOBJECT SEQEND SHAPE SOLID SPLINE SURFACE SWEPTSURFACE TEXT TOLERANCE TRACE UNDERLAY VERTEX '
   + 'VIEWPORT WIPEOUT XLINE').split(' '));
 const CODEPAGE = /^(ANSI_\d{3,5}|DOS\d{3}|ISO[-_]?8859[-_]?\d+|UTF-?(8|16)|MACINTOSH|BIG5|KSC5601|JOHAB|GB2312|ASCII|US_ASCII|CP\d+)$/i;
+const markText = (b, s, e) => { let r = ''; for (let i = s; i < e && i < s + 64; i++) r += String.fromCharCode(b[i]); return r.trim(); };
 const upText = (b, s, e) => { let r = ''; for (let i = s; i < e && i < s + 260; i++) r += String.fromCharCode(b[i]); return r.trim().toUpperCase(); };
 /** Bilinen bir varlık adının bir-iki harfi bozulmuş hâli mi (eklenti nesnesinin adı değildir; CLASSES kaydı olmayan eklenti nesnesi olağandır) */
 const nearName = (nm) => {
@@ -77,6 +78,21 @@ function numOk(b, s, e) {
   return digits > 0;
 }
 
+/** Tam sayı bekleyen kodlar */
+const isInt = (c) => (c >= 60 && c < 100) || (c >= 170 && c < 180) || (c >= 270 && c < 290) || (c >= 370 && c < 390) || (c >= 400 && c < 410) || (c >= 420 && c < 430) || (c >= 440 && c < 460) || (c >= 1060 && c < 1072);
+/** Metin DXF'te bulunamayacak baytlar: denetim karakterleri (sekme, satır sonu, Ctrl-Z dışında), DEL ve art arda dört 0xFF (boş disk sektörü) */
+export function hasJunk(b) {
+  let ff = 0;
+  for (let i = 0; i < b.length; i++) { const c = b[i]; if (c > 126) { if (c === 127) return true; ff = c === 255 ? ff + 1 : 0; if (ff > 3) return true; } else { ff = 0; if (c < 32 && c !== NL && c !== CR && c !== TAB && c !== 0x1A && c !== 27) return true; } }
+  return false;
+}
+/**
+ * Basit nesnelerde olması gerekenler: [alt sınıf, zorunlu kodlar]. Arada silinen baytlar iki nesneyi tek nesnede birleştirir ya da
+ * koordinatını yok eder; dosyanın satır düzeni bozulmadığından başka türlü anlaşılmaz.
+ */
+const SHAPE = { LINE: ['AcDbLine', [10, 20, 11, 21]], CIRCLE: ['AcDbCircle', [10, 20, 40]], ARC: ['AcDbCircle AcDbArc', [10, 20, 40, 50, 51]], POINT: ['AcDbPoint', [10, 20]],
+  TEXT: ['AcDbText', [10, 20, 40]], LWPOLYLINE: ['AcDbPolyline', [10, 20]], ELLIPSE: ['AcDbEllipse', [10, 20, 11, 21, 40]], INSERT: ['AcDbBlockReference AcDbMInsertBlock', [2, 10, 20]] };
+
 /**
  * @param {Uint8Array} b metin DXF (satır sonu \n ya da \r\n)
  * @returns {{status: 'clean'|'repaired', bytes: Uint8Array, dropped: number, badNumbers: number, truncated: boolean, resync: number, odd: number}}
@@ -90,6 +106,9 @@ export function repairDxfText(b) {
   /** at'tan bir satır: [baş, son) ve sonraki satır başı; dosya sonunda satır yoksa false. ended: satır sonu görüldü mü */
   let ls = 0, le = 0, ln = 0, ended = true;
   const line = (p) => { if (p >= n) return false; const i = b.indexOf(NL, p); ended = i >= 0; le = i < 0 ? n : i; ln = i < 0 ? n : i + 1; ls = p; if (le > ls && b[le - 1] === CR) le--; return true; };
+  /** Biten nesnenin denetimi: shape (SHAPE kaydı), got (görülen kodlar), alien (başka türün alt sınıfı ya da ikinci tutamaç) */
+  let shape = null; const got = new Set(); let alien = false, app = false;
+  const checkShape = () => { if (shape && (alien || shape[1].some((c) => !got.has(c)))) odd++; shape = null; };
   const parts = []; let keep = 0; // [keep, …) henüz yazılmamış sağlam aralık
   const cut = (from, to) => { if (from > keep) parts.push(b.subarray(keep, from)); keep = Math.max(keep, to); };
   const add = (at2, s) => { cut(at2, at2); parts.push(enc.encode(s)); };
@@ -132,7 +151,7 @@ export function repairDxfText(b) {
     if (half && code !== 0) break; // son satır yarım: kesik dosya
     if (half) { recAt = s1; rec = ''; break; }
     if (bad) {
-      resync++;
+      resync++; shape = null;
       const to = sync(s1);
       const drop = rec && !STRUCT.has(rec) && sec !== 'HEADER';
       if (drop) { if (!recBad) dropped++; cut(recAt, to < 0 ? n : to); } else { if (sec !== 'HEADER') dropped++; cut(s1, to < 0 ? n : to); }
@@ -142,6 +161,7 @@ export function repairDxfText(b) {
     }
     at = ln;
     if (code === 0) {
+      checkShape();
       if (name === 'EOF') { closeTo(s1, 'SECTION'); eof = true; break; }
       if (name === 'SECTION') { closeTo(s1, 'SECTION'); wantSec = true; } else if (name === 'ENDSEC') { closeTo(s1, 'ENDSEC'); if (!sec) { cut(s1, at); } sec = ''; }
       else if (name === 'TABLE') { closeTo(s1, 'TABLE'); table = true; } else if (name === 'ENDTAB') table = false;
@@ -149,7 +169,16 @@ export function repairDxfText(b) {
       else if (name === 'POLYLINE') { if (poly) closeTo(s1, 'SEQEND'); poly = true; } else if (name === 'SEQEND') poly = false; else if (poly && name !== 'VERTEX') closeTo(s1, 'SEQEND');
       if (!wantSec && ((sec === 'TABLES' && !TABLES.has(name)) || ((sec === 'ENTITIES' || sec === 'BLOCKS') && !ENTS.has(name) && !classes.has(name) && nearName(name)))) odd++;
       rec = name; recAt = s1; recBad = false;
-    } else if (wantSec) { if (code === 2) sec = nameOf(b, s2, e2) || '?'; if (!SECTIONS.has(sec)) odd++; wantSec = false; }
+      if (sec === 'ENTITIES' || sec === 'BLOCKS') { shape = Object.hasOwn(SHAPE, name) ? SHAPE[name] : null; if (shape) { got.clear(); alien = false; app = false; } }
+      continue;
+    }
+    if (shape && !app) { // XDATA'dan önce
+      if (code >= 1000) app = true;
+      else if (code === 5 && got.has(5)) alien = true;
+      else if (code === 100) { const m = markText(b, s2, e2); if (m !== 'AcDbEntity' && !shape[0].split(' ').includes(m)) alien = true; }
+      got.add(code);
+    }
+    if (wantSec) { if (code === 2) sec = nameOf(b, s2, e2) || '?'; if (!SECTIONS.has(sec)) odd++; wantSec = false; }
     else if (isHandle(code)) { if (!hexOk(b, s2, e2) && sec !== 'HEADER') odd++; }
     else if (code === 2 && ((rec === 'BLOCK_RECORD' && sec === 'TABLES') || (rec === 'BLOCK' && sec === 'BLOCKS'))) (rec === 'BLOCK' ? blkNames : recNames).add(upText(b, s2, e2));
     else if (code === 100) { if (sec !== 'OBJECTS' && badMark(b, s2, e2)) odd++; }
@@ -160,10 +189,13 @@ export function repairDxfText(b) {
     else if (codepage && code === 3) { // tanınmayan kod sayfasıyla LibreDWG bütün adları bozuk çözer
       codepage = false; if (!CODEPAGE.test(upText(b, s2, e2))) { odd++; cut(s2, e2); parts.push(enc.encode('ANSI_1254')); }
     } else if (code === 1 && rec === 'CLASS') classes.add(nameOf(b, s2, e2));
+    else if (isInt(code) && e2 > s2 && !numOk(b, s2, e2)) odd++; // LibreDWG 0 okur (renk, bayrak, sayı)
     else if (isReal(code) && !numOk(b, s2, e2)) { // okunamayan sayı: 0 yazılır (LibreDWG burada okumayı bırakıyordu), nesne "geometrisi hatalı" sayılır
       cut(s2, e2); parts.push(enc.encode('0.0')); if (!recBad) { badNumbers++; recBad = true; }
     }
   }
+  if (eof) checkShape();
+  if (!odd && hasJunk(b)) odd++;
   if (recNames.size) for (const k of blkNames) if (!recNames.has(k)) { odd++; break; } // blok ile tablo kaydının adı tutmuyor: içerik yanlış bloğa düşer
   if (!eof) {
     truncated = true;

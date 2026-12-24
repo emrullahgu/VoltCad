@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { repairDwg } from '../src/dwg/repair.js';
-import { parseDrawing } from '../src/parsecore.js';
+import { parseDrawing, damageReport } from '../src/parsecore.js';
 import { fuzzLibreDwg } from './fuzz/targets.mjs';
 import { rng } from './fuzz/lib.mjs';
 import { budget } from './_env.js';
@@ -58,4 +58,47 @@ test('R2000: rastgele kayıt hasarında sağlam nesne kaybolmaz, atlanan kayıt 
 
 test('çöp ve boş girdi: onarıcı hata atmaz', () => {
   for (const u of [new Uint8Array(0), new Uint8Array(6), new TextEncoder().encode('AC1032'), new TextEncoder().encode('AC1015' + 'x'.repeat(5000)), new TextEncoder().encode('<html>404</html>')]) assert.equal(typeof repairDwg(u).status, 'string');
+});
+
+test('R2000: araya giren / silinen baytlar ve bozuk dosya başı: bölümler nöbetçiden bulunur, nesneler kaybolmaz', () => {
+  const src = sample('example_2000.dwg');
+  const ins = (at, n) => { const b = new Uint8Array(src.length + n); b.set(src.subarray(0, at)); b.set(src.subarray(at), at + n); return b; };
+  const cases = { 'başlıktan önce ekleme': ins(11293, 50), 'başlık içinde ekleme': ins(24800, 50), 'sınıflar içinde ekleme': ins(26000, 50), 'konumlayıcı sayısı': src.slice() };
+  cases['konumlayıcı sayısı'][0x15] = 99;
+  for (const [what, b] of Object.entries(cases)) {
+    const d = open(b);
+    const cls = what.startsWith('sınıflar'); // sınıf tanımları kayboldu: özel sınıflı nesneler okunamaz ve sayılır
+    assert.ok(cls ? d.entities.length >= 61 && d.damage.classObjs > 0 : d.entities.length === 65, `${what}: ${d.entities.length}`); assert.ok(d.damage, what); assert.equal(d.dwgSource.bytes, undefined, what);
+  }
+  assert.equal(open(cases['başlık içinde ekleme']).damage.headerLost, true);
+});
+
+test('ortası sıfırla dolu DWG (yarım indirme): sağlam nesneler açılır, bildirilir', () => {
+  for (const n of ['example_2000.dwg', 'example_2018.dwg']) {
+    const b = sample(n); b.fill(0, Math.floor(b.length * 0.3), Math.floor(b.length * 0.9));
+    const d = open(b);
+    assert.ok(d.damage?.dropped > 0 || d.damage?.unknown, n); assert.ok(d.entities.length > 0, n);
+  }
+});
+
+test('kabı çözülemeyen dosyadan okunabilen içerik "eksik olabilir" diye bildirilir', () => {
+  assert.equal(damageReport({ status: 'failed' }, 0, false).critical, true);
+  assert.equal(damageReport({ status: 'harmless', part: true }, 0, false).critical, true);
+  assert.equal(damageReport({ status: 'clean' }, 0, false), null);
+});
+
+test('parola korumalı DWG: açık ileti; bozuk bayrak sağlam dosyayı engellemez', () => {
+  const b = new Uint8Array(4096); b.set(new TextEncoder().encode('AC1021')); b[0x18] = 1;
+  assert.equal(repairDwg(b).status, 'encrypted'); assert.throws(() => open(b), /parola/i);
+  const ok = sample('example_2018.dwg'); ok[0x18] = 1;
+  assert.equal(open(ok).entities.length, 65);
+});
+
+test('R14: onarılmaz ama bozuk kayıt sayılıp bildirilir', () => {
+  const b = sample('example_2000.dwg'); b.set(new TextEncoder().encode('AC1014')); // kap düzeni (konumlayıcı, harita, CRC) aynıdır
+  assert.equal(repairDwg(b).status, 'clean');
+  b[200000] ^= 0x55;
+  const r = repairDwg(b);
+  assert.equal(r.status, 'unrepaired'); assert.equal(r.dropped, 1); assert.equal(damageReport(r, 0, false).dropped, 1);
+  assert.equal(repairDwg(b.subarray(0, 300000)).truncated, true);
 });

@@ -101,3 +101,18 @@ test('CLASSES kaydı olmayan eklenti nesnesi hasar sayılmaz', () => {
   const s = FULL.slice(0, i) + '0\r\nACME_WIDGET\r\n  5\r\nFFFF0\r\n100\r\nAcDbEntity\r\n  8\r\n0\r\n' + '  ' + FULL.slice(i);
   assert.equal(repairDxf(new TextEncoder().encode(s)).odd, 0);
 });
+
+test('satır düzeni bozulmayan kayıp: birleşen iki nesne, eksik koordinat, boş sektör, kaybolan stil bildirilir', () => {
+  const S = fs.readFileSync(new URL('../samples/layout_test.dxf', import.meta.url), 'latin1'), at = S.indexOf('\n  2\nENTITIES\n');
+  assert.equal(repairDxf(enc(S)).odd, 0);
+  const cut = (from, to) => { const i = S.indexOf(from, at) + from.length, j = S.indexOf(to, i); assert.ok(i > at && j > i, from); return S.slice(0, i) + S.slice(j); };
+  const cases = {
+    'daire ile yazı birleşti': cut('AcDbCircle\n', '100\nAcDbText\n'), 'yarıçap yok': cut('AcDbCircle\n 10\n2500.0\n 20\n3000.0\n 30\n0.0\n', '  0\n'),
+    'sıfır dolu sektör': S.slice(0, at + 40) + '\0'.repeat(512) + S.slice(at + 552), 'renk okunamıyor': S.slice(0, at) + S.slice(at).replace(' 62\n2\n', ' 62\nx\n'),
+    'STYLE kaydı bozuk': S.replace('0\nSTYLE\n', '0\nSTYLF\n'),
+  };
+  for (const [what, s] of Object.entries(cases)) {
+    assert.notEqual(s, S, what);
+    const d = open(enc(s)); assert.ok(d.damage, what);
+  }
+});
