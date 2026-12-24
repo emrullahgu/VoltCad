@@ -57,7 +57,10 @@ function boxOf(items) {
 export function buildClip(doc, ids, { base = null, name = doc.name } = {}) {
   const set = new Set(ids);
   const items = doc.order.filter((id) => set.has(id)).map((id) => doc.items.get(id)).filter(Boolean); // çizim sırası korunur
-  const entities = items.map((it) => cleanEnt(it.e)).filter(Boolean);
+  const entities = [], at = new Map(); // kimlik → sıra (grup üyeliği için)
+  for (const it of items) { const e = cleanEnt(it.e); if (e) { at.set(it.id, entities.length); entities.push(e); } }
+  const groups = []; // bütün üyeleri kopyalanan gruplar (yapıştırınca adsız grup: replaced.js copyGroups)
+  for (const g of doc.groups?.values?.() || []) { const m = g.ids.filter((id) => doc.items.has(id)); if (m.length > 1 && m.every((id) => at.has(id))) groups.push({ desc: g.desc || '', selectable: g.selectable !== false, i: m.map((id) => at.get(id)) }); }
   if (!entities.length) return null;
   const blocks = new Map(), layers = new Map(), ltypes = new Map(), styles = new Map();
   const addLtype = (n) => { const k = String(n || '').toUpperCase(); const d = k && doc.ltypes?.get(k); if (d) ltypes.set(k, d); };
@@ -82,7 +85,7 @@ export function buildClip(doc, ids, { base = null, name = doc.name } = {}) {
   const b = base || (bbox ? [bbox[0], bbox[1]] : [0, 0]);
   return {
     format: 'voltcad-clip', version: 1, id: newUid(), name: String(name || ''), units: Number.isInteger(doc.units) ? doc.units : 0,
-    base: [b[0], b[1]], entities, blocks: [...blocks.values()],
+    base: [b[0], b[1]], entities, ...(groups.length ? { groups } : {}), blocks: [...blocks.values()],
     layers: [...layers.values()].map((L) => { const o = jsonSafe(L); delete o.uid; delete o.handle; delete o._pass; return o; }),
     ltypes: [...ltypes].map(([key, def]) => ({ key, def: jsonSafe(def) })), textStyles: [...styles.values()].map((s) => jsonSafe(s)),
   };
@@ -118,7 +121,7 @@ export function decodeClip(text, mem = null) {
   try { o = JSON.parse(text.slice(m[0].length), (k, v) => (BAD_KEYS.has(k) ? undefined : v)); } catch { return null; }
   if (!isObj(o) || o.format !== 'voltcad-clip' || o.version !== 1 || !Array.isArray(o.entities)) return null;
   const arr = (v) => (Array.isArray(v) ? v : []);
-  const entities = o.entities.filter(entOk).map(trimSrc);
+  const entities = o.entities.filter(entOk).map(trimSrc), whole = entities.length === o.entities.length;
   if (!entities.length) return null;
   const base = Array.isArray(o.base) && o.base.length === 2 && o.base.every(Number.isFinite) ? o.base : [0, 0];
   return {
@@ -127,6 +130,7 @@ export function decodeClip(text, mem = null) {
     layers: arr(o.layers).filter((L) => isObj(L) && nameOk(L.name)).map((L) => ({ ...L, color: /^#[0-9a-f]{6}$/i.test(L.color) ? L.color : '#ffffff' })),
     ltypes: arr(o.ltypes).filter((x) => isObj(x) && nameOk(x.key) && isObj(x.def) && Array.isArray(x.def.pattern)),
     textStyles: arr(o.textStyles).filter((s) => isObj(s) && nameOk(s.name)),
+    groups: whole ? arr(o.groups).filter((g) => isObj(g) && Array.isArray(g.i) && g.i.every((k) => Number.isInteger(k) && k >= 0 && k < entities.length)).map((g) => ({ desc: String(g.desc || ''), selectable: g.selectable !== false, i: [...new Set(g.i)] })) : [],
   };
 }
 
@@ -259,6 +263,7 @@ export function planPaste(doc, clip) {
     e._srcUid = olds[i] || e.uid; // "kopya" işareti (annoscale.js); commit sonunda silinir
     plan.ents.push(e);
   });
+  plan.groups = clip.groups || [];
   for (const { key, def } of clip.ltypes) if (!doc.ltypes.has(key)) plan.ltypes.set(key, structuredClone(def));
   for (const s of clip.textStyles) { const k = String(s.name).toUpperCase(); if (!doc.textStyles.has(k)) plan.textStyles.set(k, structuredClone(s)); }
   return plan;
@@ -326,7 +331,8 @@ const add = (e) => ({ id: newItemId(), before: null, after: e, keepUid: true });
 /** Planı (dx, dy) ötelemesiyle uygular; plan tek kullanımlıktır. opts: bkz. installTables. Dönen: yeni nesne kimlikleri */
 export function commitPaste(doc, plan, [dx, dy], label, opts) {
   if (dx || dy) { const m = translate(dx, dy); for (const e of plan.ents) transformEntity(e, m); }
-  const ch = plan.ents.map(add), ids = ch.map((c) => c.id);
+  const ch = plan.ents.map((e) => ({ ...add(e), grp: [] })), ids = ch.map((c) => c.id);
+  for (const g of plan.groups || []) for (const i of g.i) ch[i]?.grp.push(g);
   doc.commit(label, ch, installTables(doc, plan, ids, opts));
   return ids;
 }

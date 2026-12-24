@@ -6,6 +6,9 @@ import { CadDocument, transformEntity } from '../src/document.js';
 import { mul, rotate, scale, translate, tess, I, newTessPass } from '../src/geometry.js';
 import { explodeEntity, breakEntity } from '../src/modify.js';
 import { stretchEntity } from '../src/stretch.js';
+import { offsetEntities } from '../src/offset2d.js';
+import { curveLength, lengthenCurve } from '../src/editgeom.js';
+import { curveOf, nearestParam } from '../src/curves.js';
 import { reverseEntity } from '../src/modify2.js';
 
 const doc = addBlocks(new CadDocument());
@@ -63,4 +66,31 @@ test('ESNET: pencere nesnenin tümünü kapsarsa TAŞI ile aynıdır; TERS ÇEV�
     const r = reverseEntity(e); if (r) { const g = shapeDiff(segments(prims(e)), segments(prims(r))); if (g > tolOf(x + y, 1)) bad.push(`ters ${k} @${x} h=${g}`); }
   }
   assert.deepEqual(bad, []);
+});
+
+test('ÖTELE: sonuç kaynağa öteleme uzaklığından yakın değildir (elips ve spline iç ötelemesinde ilmek kalmaz)', () => {
+  const bad = [], dist = (p, S) => { let d = Infinity; for (const [a, b, c, f] of S) { const L = (c - a) ** 2 + (f - b) ** 2, t = L ? Math.max(0, Math.min(1, ((p[0] - a) * (c - a) + (p[1] - b) * (f - b)) / L)) : 0; d = Math.min(d, Math.hypot(a + (c - a) * t - p[0], b + (f - b) * t - p[1])); } return d; };
+  for (const [x, y] of AT) for (const k of TYPES.filter((q) => /^(line|arc|circle|ellipse|earc|pline|poly2d|spline)/.test(q) && !/Wide|Taper/.test(q))) for (const d of [0.5, 2, 6]) for (const [sx, sy] of [[60, 50], [-60, -50], [0.3, 0.2]]) {
+    const e = ENT[k](x, y), loc = (S) => S.map((q) => q.map((v, i) => v - (i % 2 ? y : x))), A = loc(segments(prims(e)));
+    for (const r of offsetEntities(e, d, x + sx, y + sy)) for (const [a, b] of loc(segments(prims(r)))) { const g = dist([a, b], A); if (d - g > 0.1) { bad.push(`${k} d=${d} @${x}: ${g.toPrecision(3)}`); break; } }
+  }
+  assert.deepEqual(bad, []);
+  const E = { type: 'ELLIPSE', center: { x: 0, y: 0, z: 0 }, majorAxisEndPoint: { x: 10, y: 0, z: 0 }, axisRatio: 0.4, startAngle: 0, endAngle: 2 * Math.PI };
+  assert.equal(offsetEntities(E, 5, 0.1, 0).length, 0, 'iç öteleme küçük yarı eksenden büyükse sonuç yok');
+});
+
+test('UZUNLUK DEĞİŞTİR: fark, yüzde, toplam kesin uzunluğu verir (her iki uç)', () => {
+  const bad = [];
+  for (const [x, y] of AT) for (const k of TYPES) {
+    const e = ENT[k](x, y), L = curveLength(e), S = segments(prims(e)); if (!L || !S.length) continue;
+    for (const end of [S[0].slice(0, 2), S.at(-1).slice(2)]) for (const [m, v, w] of [['delta', 1, L + 1], ['delta', -1, L - 1], ['percent', 50, L / 2], ['total', L * 1.2, L * 1.2]]) {
+      const r = lengthenCurve(e, m, v, end); if (r && Math.abs(curveLength(r) - w) > 1e-4 * (1 + w)) bad.push(`${k} ${m} ${v}: ${curveLength(r)} ≠ ${w}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('en yakın nokta: kendini kesen eğride doğru kol seçilir', () => {
+  const C = curveOf({ type: 'SPLINE', flag: 9, degree: 3, knots: [0, 0, 0, 0, 38, 38, 38, 240, 240, 240, 240], controlPoints: [[0, 0], [10, 8], [22, 3], [30, 12], [58.6, 44.2], [-33.6, -26.9], [0, 0]].map(([x, y]) => ({ x, y, z: 0 })), weights: [], fitPoints: [] });
+  for (let i = 0; i <= 200; i++) { const p = C.ev((240 * i) / 200); assert.ok(nearestParam(C, p[0], p[1]).d < 1e-6, String(i)); }
 });

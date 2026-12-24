@@ -23,7 +23,8 @@
 // İşaretli mesafe: d > 0 → gidiş yönünün SOLU (CCW kapalı polyline'da içe), d < 0 → sağı.
 import { tameAngle } from './angle.js'; // Ü7
 import { normalizeOcs } from './document.js';
-import { curveOf, nearestParam, offsetCurve } from './curves.js';
+import { curveOf, nearestParam } from './curves.js';
+import { offsetFree } from './offsetcurve.js';
 
 const TAU = Math.PI * 2;
 const norm = (a) => ((a % TAU) + TAU) % TAU;
@@ -1032,7 +1033,7 @@ function plineToEntity(src, r) {
  */
 export function offsetEntities(e0, d, sx, sy, opts = {}) {
   if (!e0 || !(d > 0)) return [];
-  if (e0.type === 'ELLIPSE' || e0.type === 'SPLINE') { const C = curveOf(e0); const r = C ? offsetCurve(structuredClone(e0), C, d, sx, sy) : null; return r ? [r] : []; }
+  if (e0.type === 'ELLIPSE' || e0.type === 'SPLINE') { const C = curveOf(e0); return C ? offsetFree(structuredClone(e0), C, d, sx, sy) : []; }
   const e = structuredClone(e0);
   delete e.handle;
   normalizeOcs(e);

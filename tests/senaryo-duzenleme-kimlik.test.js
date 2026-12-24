@@ -42,3 +42,17 @@ test('kırp: tek parça kalırsa ölçü yeni ucu izler', () => {
   assert.deepEqual([D.subDefinitionPoint1.x, D.subDefinitionPoint2.x], [60, 100]);
   assert.ok(D._dassoc.r.every((r) => !r.k));
 });
+
+test('grup kopyası: KOPYALA ve pano, bütün üyeleri kopyalanan grubun kopyasını adsız grup yapar; geri al / yinele tam', async () => {
+  const S = setup(), { doc, ed, a, top, s0 } = S, names = (D) => [...D.groups.values()].map((g) => [g.name, g.ids.filter((i) => D.items.has(i)).length]);
+  const sel = (...ids) => { ed.sel.clear(); for (const i of ids) ed.sel.add(i); };
+  sel(a, top); ed.input('COPY'); ed.tool.onPoint([0, 0]); ed.tool.onPoint([0, 50]); ed.tool.onPoint([0, 90]); ed.input('');
+  assert.deepEqual(names(doc), [['G', 2], ['*A1', 2], ['*A2', 2]]);
+  const s1 = snap(doc); while (snap(doc) !== s0 && doc.undoStack.length) doc.undo();
+  assert.equal(snap(doc), s0); while (doc.redoStack.length) doc.redo(); assert.equal(snap(doc), s1);
+  sel(a); ed.input('COPY'); ed.tool.onPoint([0, 0]); ed.tool.onPoint([0, 50]); ed.input(''); assert.equal(doc.groups.size, 3, 'tek üye: grup oluşmaz');
+  sel(a, top); ed.input('COPYCLIP');
+  const B = rig(), b0 = snap(B.doc); B.ed.input('PASTEORIG'); await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(names(B.doc), [['*A1', 2]]); assert.equal(check(B.doc), null);
+  B.doc.undo(); assert.equal(snap(B.doc), b0);
+});

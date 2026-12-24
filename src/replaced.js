@@ -3,6 +3,8 @@
 //
 // AutoCAD'de kırpılan nesne aynı nesnedir: tutamacı, çizim sırası ve grup üyeliği sürer. Burada kırpma sil + ekle olduğundan üçü de aktarılır.
 
+import { groupsOf, gkey } from './groups.js';
+
 /** Silinen → yerini alan ekleme çiftleri: [{del, add}] */
 export function replacedPairs(changes) {
   let gone = null;
@@ -47,4 +49,34 @@ export function keepReplaced(doc, changes, hooks) {
   if (!swaps.length) return hooks;
   for (const s of swaps) s.g.ids = s.to;
   return { ...hooks, undo: () => { hooks?.undo?.(); for (const s of swaps) s.g.ids = s.from; }, redo: () => { for (const s of swaps) s.g.ids = s.to; hooks?.redo?.(); } };
+}
+
+/**
+ * Grup kopyası (AutoCAD): bir grubun bütün üyeleri birlikte kopyalanınca (KOPYALA, AYNALA, DİZİ, yapıştırma) kopyalar da adsız bir
+ * grup olur. Kaynak eşlemesi: kopyanın _srcUid'si (dxfident.js freshIdentity); yapıştırmada değişikliğin grp alanı (clip.js).
+ */
+export function copyGroups(doc, changes, hooks) {
+  const adds = changes.filter((c) => c && c.before == null && c.after), pasted = adds.filter((c) => c.grp);
+  if (!pasted.length && !(doc.groups?.size && adds.some((c) => c.after._srcUid))) return hooks;
+  const sets = []; // [{ids, desc, selectable}]
+  if (pasted.length) {
+    const by = new Map();
+    for (const c of pasted) { for (const g of c.grp) { if (!by.has(g)) by.set(g, []); by.get(g).push(c.id); } delete c.grp; }
+    for (const [g, ids] of by) sets.push({ ids, desc: g.desc, selectable: g.selectable });
+  } else {
+    const src = new Map();
+    for (const c of adds) if (c.after._srcUid) { const u = c.after._srcUid; if (!src.has(u)) src.set(u, []); src.get(u).push(c.id); }
+    for (const g of doc.groups.values()) {
+      const copies = g.ids.filter((id) => doc.items.has(id)).map((id) => src.get(doc.items.get(id).e.uid));
+      if (copies.length < 2 || copies.some((l) => !l || l.length !== copies[0].length)) continue; // eksik kopyalanan grup çoğalmaz
+      for (let k = 0; k < copies[0].length; k++) sets.push({ ids: copies.map((l) => l[k]), desc: g.desc, selectable: g.selectable });
+    }
+  }
+  if (!sets.length) return hooks;
+  const G = groupsOf(doc), made = [];
+  let n = 1;
+  for (const s of sets) { while (G.has(gkey('*A' + n))) n++; made.push({ name: '*A' + n, desc: String(s.desc || ''), selectable: s.selectable !== false, unnamed: true, ids: s.ids }); n++; }
+  const put = () => { const T = groupsOf(doc); for (const g of made) T.set(gkey(g.name), g); };
+  put();
+  return { ...hooks, undo: () => { const T = groupsOf(doc); for (const g of made) T.delete(gkey(g.name)); hooks?.undo?.(); }, redo: () => { hooks?.redo?.(); put(); } };
 }

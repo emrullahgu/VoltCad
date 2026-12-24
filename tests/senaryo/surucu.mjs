@@ -56,7 +56,7 @@ export function rig({ view = [0, 0] } = {}) {
   const doc = addBlocks(new CadDocument());
   const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => (k === 'measureText' ? { width: 1 } : undefined)), set: (o, k, v) => { o[k] = v; return true; } });
   const renderer = {
-    canvas: { addEventListener() {}, style: {} }, selection: new Set(), view: { s: 10, cx: view[0], cy: view[1] }, W: 1600, H: 1200, ctx,
+    canvas: { addEventListener() {}, style: {}, focus() {} }, selection: new Set(), view: { s: 10, cx: view[0], cy: view[1] }, W: 1600, H: 1200, ctx,
     viewRect: () => [view[0] - 300, view[1] - 300, view[0] + 300, view[1] + 300], toScreen: (x, y) => [(x - view[0]) * 10, (view[1] - y) * 10], toWorld: (x, y) => [x / 10 + view[0], view[1] - y / 10],
     request() {}, requestOverlay() {}, zoomExtents() {}, zoomBox() {},
   };

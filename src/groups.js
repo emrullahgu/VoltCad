@@ -78,7 +78,10 @@ export function removeGroups(doc, names, label = t('Grubu çöz')) {
   const G = groupsOf(doc);
   const gone = [...new Set(names.map(gkey))].filter((k) => G.has(k)).map((k) => [k, G.get(k)]);
   if (!gone.length) return 0;
-  commitGroups(doc, label, () => { for (const [k] of gone) G.delete(k); }, () => { for (const [k, g] of gone) G.set(k, g); });
+  const order = [...G.keys()];
+  /** Geri alınca grup sırası da döner; bu arada eklenen gruplar (ortak çalışma) sonda kalır */
+  const back = () => { const now = new Map([...G, ...gone]); G.clear(); for (const k of new Set([...order, ...now.keys()])) if (now.has(k)) G.set(k, now.get(k)); };
+  commitGroups(doc, label, () => { for (const [k] of gone) G.delete(k); }, back);
   return gone.length;
 }
 
