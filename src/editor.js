@@ -439,7 +439,7 @@ export class Editor {
       const on = this.snapFilter, X = PS.pathHit(raw, ap, pl, [sp]) || ((!on || on('int')) && PS.pathHit(raw, ap, [sp], this.snapShapes(raw[0], raw[1], ap).filter((n) => !n.sh.approx || n.d < ap / 2).map((n) => n.sh)));
       if (X) {
         this.snap = { ...this.snap, x: X.x, y: X.y }; x = X.x; y = X.y;
-        if (X.l) this.alignHit = { kind: 'int', x, y, paths: [X.l], t: [(x - X.l.o[0]) * Math.cos(X.l.a) + (y - X.l.o[1]) * Math.sin(X.l.a)], base: base ? [base[0], base[1]] : null };
+        if (X.l) this.alignHit = { kind: 'int', object: true, x, y, paths: [X.l], t: [(x - X.l.o[0]) * Math.cos(X.l.a) + (y - X.l.o[1]) * Math.sin(X.l.a)], base: base ? [base[0], base[1]] : null };
       }
     }
     if (!this.snap) {
@@ -2231,6 +2231,7 @@ function trackTip(h) {
     const who = l.src === 'polar' ? t('Polar') : l.src === 'ortho' ? t('Dik') : l.src === 'lock' ? t('Açı kilidi') : S.SNAP_NAMES[l.pt?.kind] || t('İz');
     return `${who}: ${d}< ${a}`;
   };
+  if (h.object) return `${part(h.paths[0], h.t[0], true)}, ${S.SNAP_NAMES.int}`; // r6: yol ∩ nesne
   return h.kind === 'int' ? h.paths.map((l, i) => part(l, h.t[i], false)).join(', ') : part(h.paths[0], h.t[0], true);
 }
 function label(ctx, r, p, s) {

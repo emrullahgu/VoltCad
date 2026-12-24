@@ -39,7 +39,7 @@ AutoCAD'in dinamik girişi. F12 ya da durum çubuğundaki **DYN** düğmesi aça
 | `#10,5` | mutlak | mutlak |
 | `@10,5` | göreli | göreli |
 | `*10,5` | dünya (WCS) mutlak | dünya mutlak |
-| `10` | doğrudan mesafe | doğrudan mesafe |
+| `10`, `-10` | doğrudan mesafe (eksi: ters yönde) | doğrudan mesafe |
 | `<45` | açı geçersiz kılma | açı geçersiz kılma |
 
 - İlk nokta her zaman mutlaktır.

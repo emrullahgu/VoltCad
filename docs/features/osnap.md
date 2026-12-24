@@ -73,7 +73,11 @@ Tutamaç kipleri (ESNET → TAŞI → …) Ü3.3 ile ayrı modüle taşındı: [
 - **Pafta (kâğıt alanı):** görünüm penceresinden görünen model geometrisine tüm türler yakalanır; pencerede donuk katman ve pencere dışı hariç. Pencere çerçevesinin köşeleri ve kenarları da yakalanır (`src/vpsnap.js`).
 - **İç içe girdi:** FROM, M2P, TT ve nokta süzgeçleri birbirinin içinde kullanılabilir (FROM ↵ M2P ↵ …). Süzgeçler etkin UCS koordinatını alır.
 - **UCS** her alana özgüdür: modelin ve her paftanın kendi UCS'si vardır; dosyaya model UCS'si yazılır (pafta UCS'si oturumluktur).
-- **LISP** `(osnap nokta "_end,_mid")` gerçek yakalama yapar; nokta yoksa `nil`.
+- **LISP** `(osnap nokta "_end,_mid")` gerçek yakalama yapar; nokta yoksa `nil`. `ENTSEL` seçim kutusuyla sorar, nokta tıklanan yerdir.
+- **Nesneye değmek yeter:** imleç nesnenin üzerindeyse noktası açıklık dışında olsa da en yakın END/MID/QUA (ve üzerindeki yazı/bloğun INS'i, eğrinin CEN'i) önerilir. Açıklıktaki her aday önce gelir; Ortho, polar, iz yolu ve ızgara da bu uzak öneriye üstündür (CEN/GCEN dışında). Uzak öneri OTRACK noktası olarak edinilmez. Skor `tol·(1 − 10⁻⁶/(1 + uzaklık/tol))` (`src/pathsnap.js`, `snaps.farD`).
+- **Nesne seçme istemi** (OFSET, KIRP, YUVARLA, ÖLÇ Alan › Nesne…): yakalama, Ortho, polar ve ızgara çalışmaz, imleç seçim kutusudur, altındaki nesne vurgulanır. Araç `inputKind: 'pick'` ya da `picking` ile bildirir; bildirmeyen araçta `hitTest` yakalanan noktayı değil tıklanan yeri kullanır. Tek seferlik geçersiz kılma yazılırsa yakalama yine çalışır.
+- **Yol ∩ nesne:** INT açıkken polar/iz yolunun ve uzantının (EXT) ya da paralelin (PAR) nesneyi kestiği nokta tam bulunur ("Polar: 50 < 0°, Kesişim"). Uzantı ayrıca polar, Ortho ve iz yollarıyla kesişir.
+- **INS:** ortalanmış/sağa yaslı yazıda hizalama noktası, −Z yönlü (aynalı) blok ve yazıda gerçek yeri, blok içindeki yazı ve bloklarda da.
 
 ## Sınırlamalar
 - Teğet ve tam dik hesabı LINE, XLINE, RAY, CIRCLE, ARC, ELLIPSE ve bulge'lı 2B polyline için kesindir; Ü1.7'den beri blok içinde de. Spline, ölçü vb. için çizim parçaları (tessellate edilmiş doğrular) kullanılır: bunlarda NEA/PER/APP/INT yaklaşık çalışır, TAN çalışmaz. XCLIP'li bloklarda kırpılmış çizim parçaları kullanılır (yaklaşık). Blok içinde kapalı/donuk katmandaki geometri yakalanmaz (r6).

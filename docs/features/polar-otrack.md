@@ -53,6 +53,11 @@ Betikte (`.scr`): `ORTHO ON`, `SNAP 5`, `SNAP OFF`, `GRID 10`, `GRID 2X`, `GRID 
 
 Tüm komutlar inceleme modunda izinlidir (yalnız imleç yardımcısıdır, geometriye dokunmaz).
 
+### Sayı girişi ve yol kesişimi (r6)
+- Koordinatta `+5`, `1/2`, `1e3` geçerlidir; `1.2.3` gibi bozuk sayı reddedilir. `@100<90` gibi eksen açıları tam sonuç verir.
+- Doğrudan mesafe Ortho'da imleçten hesaplanan açıyı değil eksenin kendisini kullanır (döndürülmüş UCS ve izometrikte büyük koordinatta da tam).
+- INT açıkken polar/iz yolu yakınındaki nesneyi kesiyorsa imleç kesişime oturur; mesafe yine yol boyunca ölçülür.
+
 ### İzometrik çizim (r6)
 - `ISODRAFT` (`IZOMETRIK`): `[Dik izdüşüm (O) / Sol (L) / Üst (T) / Sağ (R)]`. Aynı seçenekler SNAP düğmesinin sağ tık menüsünde ve DSETTINGS › Yakalama ve Izgara'da. **F5** ya da **Ctrl+E** (`ISOPLANE`) düzlemi sol → üst → sağ sırayla değiştirir; komut sürerken de çalışır.
 - Etkin düzlemin eksenleri: sol 90°/150°, üst 30°/150°, sağ 30°/90°. Izgara, F9 yakalaması, Ortho, OTRACK dik yolları ve artı imleci bu eksenleri kullanır; Polar açıksa izometrik doğrultular da izlenir. Izgara ve yakalamada yalnız Y aralığı geçerlidir (AutoCAD); düğümler `(i·s·cos30°, i·s/2 + j·s)`.
