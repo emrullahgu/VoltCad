@@ -518,10 +518,11 @@ export class Editor {
 
   /** UCS simgesi: orijin görünürse orijinde, değilse sol altta */
   drawUcsIcon(ctx, r) {
-    if (this.app.inLayout) return;
+    const vis = SYSVARS.has('UCSICON') ? SYSVARS.get('UCSICON') : 3; // 1 görünür, +2 orijinde
+    if (this.app.inLayout || !(vis & 1)) return;
     const c = this.ucs, a = c?.a || 0;
     let [sx, sy] = c ? r.toScreen(c.o[0], c.o[1]) : [30, r.H - 70];
-    const atOrigin = c && sx > 20 && sy > 20 && sx < r.W - 60 && sy < r.H - 20;
+    const atOrigin = c && (vis & 2) && sx > 20 && sy > 20 && sx < r.W - 60 && sy < r.H - 20;
     if (!atOrigin) { sx = 30; sy = r.H - 70; }
     const L = 34, dx = Math.cos(a), dy = -Math.sin(a);
     ctx.save(); ctx.lineWidth = 1.5; ctx.font = '11px system-ui, sans-serif';
