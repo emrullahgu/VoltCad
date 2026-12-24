@@ -35,6 +35,7 @@ import { lookupDefault, parseCommandWord, hasPrefix, pgpState } from './cmdline/
 import { runTransparent, resumeTransparent, cancelTransparent, isTransparentInput } from './cmdline/transparent.js'; // Ü1.3: şeffaf komut yığını
 import * as SO from './selectobj.js'; // Ü3.2: "Nesneleri seçin" motoru
 import { inPoly } from './selectgeom.js';
+import { beginCommandUndo, endCommandUndo } from './cmdundo.js'; // bir komut = bir geri alma adımı
 import { drawCursor } from './options/cursor.js'; // Ü5.5: CURSORSIZE, PICKBOX
 import { wheelFactor } from './options/sysvars.js'; // Ü5.5: ZOOMFACTOR, ZOOMWHEEL
 import * as SEL from './selection.js'; // Ü3.1: AutoCAD seçim modeli (PICKADD, tık-tık pencere, önizleme, döngü, PICKFIRST)
@@ -916,6 +917,7 @@ export class Editor {
       if (SYSVARS.has(up)) { this.sysvarPrompt(up); return; }
       app.message(t('Bilinmeyen komut: "{cmd}"', { cmd: up }), true); return;
     }
+    if (!this._transRun) beginCommandUndo(this);
     this.tool = factory(this);
     this.tool.name = name;
     if (this.tool.autoRun) { this.tool.autoRun(); if (!this.tool) return; } // önceden seçili nesnelerle istemsiz biten komut (JOIN, AREA)
@@ -1012,6 +1014,7 @@ export class Editor {
     this.clearHoverTimer(); this._hoverSnap = null;
     this.snapCycle = null;
     if (this.transStack?.length && !this._transRun) { resumeTransparent(this, msg); return; } // Ü1.3: dış komut sürer
+    endCommandUndo(this);
     this.app.onTool?.(null);
     this.app.prompt(t('Komut:'));
     SEL.endCommand(this); // Ü3.1: seçim kullanan komut bitti
@@ -1028,7 +1031,7 @@ export class Editor {
     if (!this._transRun) this._selCmd = false;
     SO.abort(this);
     if (this.lispSelect && !silent) { const r = this.lispSelect.resolve; this.lispSelect = null; r(null); }
-    if (this.tool) { this.tool.cancel?.(); this.tool = null; this.app.onTool?.(null); }
+    if (this.tool) { this.tool.cancel?.(); this.tool = null; this.app.onTool?.(null); if (!this._transRun) endCommandUndo(this); }
     this.clearHoverTimer(); this._hoverSnap = null;
     this.snapCycle = null;
     this.inputLock = null; // Ü1.5: açı geçersiz kılma / DYN kilitleri

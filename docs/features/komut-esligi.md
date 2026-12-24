@@ -9,7 +9,9 @@ Kod: `src/commands/` (`draw.js`, `modify.js`, `corner.js`, `blend.js`, `explode.
 - Seçenekler AutoCAD harfiyle ya da Türkçe karşılığıyla yazılır. Türkçe arayüzde de **AutoCAD harfi her zaman kendi seçeneğini seçer**. Bu yüzden bazı Türkçe seçeneklerin kısaltması ilk harf değildir: PLINE'da `U` Geri al kalsın diye Uzunluk `Z`'dir (`uZunluk`).
 - Kısaltma, istemde büyük yazılan harflerdir. `YArım genişlik` için `YA` yazılır.
 - Enter ya da Boşluk `<…>` içindeki değeri kabul eder.
-- Mesafe ve açı istemlerinde `2,5` bir sayıdır. Bu istemlerde nokta vermek için tıklayın ya da `@dx,dy` yazın.
+- Mesafe ve açı istemlerinde (yarıçap, dönme açısı…) `a,b` ondalık ayırıcısı virgül olan dillerde (Türkçe) sayıdır, ötekilerde AutoCAD'deki gibi noktadır. Türkçede `0,0`, `30.5,40` ve `10,-5` her zaman noktadır; kesin nokta için `#30,40` ya da `@dx,dy` yazın. Virgüllü sayı ilk kez okunduğunda komut satırı bunu bildirir.
+- PLINE iki noktadan sonra **Kapat** sunar. BREAK'te ikinci nokta dairenin üstüne tıklanınca Merkez yakalaması yok sayılır, imlecin yeri alınır.
+- ZOOM ölçeği kesirli yazılabilir: `1/50XP`, `1/2X`.
 - Çok adımlı komutlarda `U` (Geri al) komuttan çıkmadan son adımı geri alır.
 
 ## Komut tablosu

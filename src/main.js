@@ -39,6 +39,7 @@ import { onGeometryMessage, failGeometry, adoptWorkerGeometry, geomWorkerEnabled
 import.meta.glob('./ext/*.js', { eager: true });
 import { scalePicker } from './ext/scalelist.js';
 import { formatN } from './scalelist.js';
+import { undoKey } from './cmdundo.js';
 import { isMod, undoRedoOf, isMacCtrlClick, isMac } from './platform.js';
 import { previousIds, savePrevious, isSelecting } from './selectobj.js'; // Ü3.2
 import { spaceSubmits, F_KEYS, exclusiveOrthoPolar } from './cmdkeys.js'; // Ü1.1
@@ -451,7 +452,7 @@ window.addEventListener('keydown', (e) => {
   const cmdEmpty = document.activeElement?.id === 'cmdInput' && !document.activeElement.value;
   if (typing() && !(cmdEmpty && ctrl && ['z', 'y', 'a', 'f'].includes(e.key.toLowerCase()))) return; // Ü3.1: Ctrl+A "Nesneleri seçin" isteminde de
   const ur = undoRedoOf(e); // Ctrl/⌘+Z geri al; Ctrl+Y, Ctrl/⌘+Shift+Z, ⌘Y yinele
-  if (ur) { e.preventDefault(); editor.run(ur === 'redo' ? 'redo' : 'U'); return; }
+  if (ur) { e.preventDefault(); if (ur === 'redo') editor.run('redo'); else undoKey(editor); return; }
   if (ctrl && e.key.toLowerCase() === 'a') { e.preventDefault(); editor.selectAll(); return; }
   if (ctrl && e.key.toLowerCase() === 'f') { e.preventDefault(); editor.run('FIND'); return; }
   if (e.key === 'Escape') { escapeAll(); return; }

@@ -31,5 +31,20 @@
   "Halkanın dış çapını belirtin": "Specify outside diameter of donut",
   "Halkanın iç çapını belirtin": "Specify inside diameter of donut",
   "Dairenin üçüncü teğeti için nesne üzerinde bir nokta belirtin": "Specify point on object for third tangent of circle",
-  "Bu seçimlerle teğet daire yok": "No tangent circle exists for these selections"
+  "Bu seçimlerle teğet daire yok": "No tangent circle exists for these selections",
+  "{input} sayı olarak okundu ({value}). Nokta için #{input} yazın.": "{input} was read as a number ({value}). Type #{input} for a point.",
+  "ÖZNİTELİK TANIMI": "ATTRIBUTE DEFINITION",
+  "Kipler: {state} — değiştirilecek seçeneği girin": "Modes: {state} — enter an option to change",
+  "bitti": "done",
+  "Öznitelik etiketini girin": "Enter attribute tag name",
+  "Öznitelik istemini girin": "Enter attribute prompt",
+  "Sabit öznitelik değerini girin": "Enter constant attribute value",
+  "Varsayılan öznitelik değerini girin": "Enter default attribute value",
+  "Yazı taban çizgisinin ilk ucunu belirtin": "Specify first endpoint of text baseline",
+  "Yazı taban çizgisinin ikinci ucunu belirtin": "Specify second endpoint of text baseline",
+  "Yazının başlangıç noktasını belirtin": "Specify start point of text",
+  "Yüksekliği belirtin": "Specify height",
+  "Yazının dönme açısını belirtin": "Specify rotation angle of text",
+  "Yazı stili yok: {v}": "Text style not found: {v}",
+  "\"{tag}\" öznitelik tanımı eklendi (yükseklik {h})": "Attribute definition \"{tag}\" added (height {h})"
 }

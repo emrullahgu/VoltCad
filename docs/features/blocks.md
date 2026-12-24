@@ -11,6 +11,7 @@ Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTED
 | `BLOCKDLG` | `BLOKDLG`, `BLOKDIYALOG` | Blok tanımla diyaloğu |
 | `INSERTDLG` | `BLOKEKLE`, `EKLEDLG` | Önizlemeli blok ekleme diyaloğu |
 | `ATTDEF` | `ATT`, `OZNTANIM` | Öznitelik tanımı |
+| `-ATTDEF` | `-ATT`, `-OZNTANIM` | Komut satırından öznitelik tanımı: kipler, etiket, istem, değer, [Yasla/Stil] nokta, yükseklik, açı; noktada Enter öncekinin altına hizalar (Annotative ve Multiple lines kipleri yok) |
 | `EATTEDIT` | `ATTEDIT`, `OZNDUZENLE` | Bir eklemenin özniteliklerini düzenle |
 | `BATTMAN` | `OZNYONETICI` | Öznitelik yöneticisi |
 | `ATTSYNC` | `OZNESITLE` | Eklemelerin özniteliklerini tanımla eşitle |

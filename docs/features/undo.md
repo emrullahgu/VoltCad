@@ -6,6 +6,7 @@
 - **200 adım sınırı kalktı.** Geri alma geçmişi artık adım sayısıyla değil, **bellek bütçesiyle** sınırlıdır (varsayılan **256 MB**). Bütçe aşılmadıkça hiçbir adım atılmaz; 650 adımlık bir oturum baştan sona geri alınır ve yinelenir (test edildi).
 - Bütçe aşıldığında yalnız **en eski** adımlar atılır. **En yeni adım her zaman tutulur** — tek başına bütçeden büyük olsa bile (ör. 300 bin nesnelik bir SİL).
 - Geri al / yinele anlamı değişmedi: aynı adım nesneleri, aynı sıra; yeni bir işlem yinele yığınını boşaltır.
+- **Bir komut = bir adım** (`src/cmdundo.js`): on parçalı ÇİZGİ, yinelenen ÖTELE / KOPYALA / KIRP tek `U` ile geri alınır; betikte ve LISP `command` çağrısında da öyledir. Komut sürerken adımlar ayrıdır: komutun **Geri al** seçeneği ve **Ctrl+Z** yalnız son adımı alır. Esc ile kesilen komut da tek adımdır. Komut sürerken pafta/çizim değişirse yalnız başladığı belgedeki adımlar birleşir.
 - `UNDO` komutu AutoCAD'deki gibi seçenek sorar; `U`, **Ctrl+Z** ve araç çubuğundaki düğme tek adım geri alır (eskisi gibi).
 
 ## Komutlar

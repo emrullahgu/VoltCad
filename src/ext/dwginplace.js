@@ -7,6 +7,7 @@
 // Komutlar: DWGSAVEBACK / DWGYERINDE / DWGGERIKAYDET · Dışa aktar menüsü · Sistem değişkeni DWGINPLACE (1 açık, 0 kapalı).
 // Ctrl+S bağlantısı: ext-api registerSaveHandler; main.js'te runSaveHandlers çağrısı (docs/features/dwg-yerinde.md §Bağlantı).
 // AutoCAD / ODA ile açma doğrulaması henüz SAHİP tarafından yapılmadı (docs/arastirma/2026-12-21-dwg-poc.md §7).
+import { eachChange } from '../undomem.js';
 import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, registerLoadHook, registerSaveHandler, registerSavePathHook, getHost, extData, registry, holdTabs } from '../ext-api.js';
 import { abortable } from '../ui/dialogs.js';
 import { snapshotDoc, planInplace, bindFresh } from '../dwg/inplace/plan.js';
@@ -138,7 +139,7 @@ async function fallback(H, title, lines, opts) {
 function adoptHandle(doc, id, temp, h) {
   const fix = (e) => { if (e && normHandle(e.handle) === temp) e.handle = h; };
   fix(doc.items.get(id)?.e);
-  for (const op of [...(doc.undoStack || []), ...(doc.redoStack || [])]) for (const c of op.changes || []) if (c.id === id) { fix(c.before); fix(c.after); }
+  for (const op of [...(doc.undoStack || []), ...(doc.redoStack || [])]) for (const c of eachChange(op)) if (c.id === id) { fix(c.before); fix(c.after); }
   noteHandle(doc, h); // sonraki yeni varlık bu tutamacı almasın
 }
 

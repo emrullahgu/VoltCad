@@ -16,7 +16,7 @@
 //
 // Anahtar sözcük metinleri (Kapat, Geri al…) t() ile SARILMAZ: kullanıcı onları yazar; çevirileri eşleşmeyi bozar.
 // Türkçe arayüzde Türkçe karşılık, öteki dillerde AutoCAD'in İngilizce (evrensel) anahtar sözcüğü gösterilir.
-import { getLang, t, parseNum } from './i18n.js';
+import { getLang, t, parseNum, decimalSep } from './i18n.js';
 import { fractionNum } from './cmdline/coord.js'; // 1/2, 1-3/4
 
 const NFC = (s) => String(s ?? '').normalize('NFC');
@@ -114,7 +114,12 @@ export function keywordConflicts(keywords) {
 }
 
 // ------------------------------------------------------------------ sayı girdisi
-/** Tek ayırıcılı sayı ('2', '2,5', '-0.5'); '1,2' gibi nokta sözdizimi sayıdır (AutoCAD'de mesafe isteminde de öyle) */
+/**
+ * Nokta da kabul eden sayı isteminde (yarıçap, açı, ölçek…) 'a,b' nokta mı? AutoCAD'de her zaman noktadır. Ondalık ayırıcısı
+ * virgül olmayan dillerde burada da öyle; virgüllü dillerde (Türkçe) '2,5' sayıdır, yalnız '0,0' (başlangıç noktası) noktadır.
+ */
+const pointLike = (s) => { const m = /^([-+]?\d*\.?\d+),([-+]?\d*\.?\d+)$/.exec(s); return !!m && (decimalSep() !== ',' || /[.+-]/.test(m[2]) || m[1].includes('.') || (!+m[1] && !+m[2])); };
+/** Tek ayırıcılı sayı ('2', '2,5', '-0.5'); virgüllü dilde '1,2' sayıdır (nokta isteyen '#1,2' ya da '@1,2' yazar) */
 const numOf = (s) => { const v = String(s ?? '').trim(); const f = fractionNum(v); if (f != null) return f; return /[.,;][^]*[.,;]|\s/.test(v) ? NaN : parseNum(v); };
 /** Sayı biçimi (editor.js fmt ile aynı) */
 export const fmtNum = (v, d = 4) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
@@ -135,6 +140,7 @@ export function readInput(spec, input) {
   const kind = spec?.inputKind || 'point';
   if (kind === 'string') return { type: 'value', value: s };
   if (kind === 'int' || kind === 'real' || kind === 'distance' || kind === 'angle') {
+    if (spec.points && pointLike(s)) return { type: 'other', text: s };
     const n = numOf(s);
     if (Number.isFinite(n)) {
       if (kind === 'int' && !Number.isInteger(n)) return { type: 'invalid', message: t('Tam sayı gerekli.') };
@@ -196,6 +202,7 @@ export function prompt(ed, tool, text, opts = {}) {
 export function activeSpec(tool) { return tool?.spec && tool.spec.text === tool.prompt ? tool.spec : null; }
 
 // ------------------------------------------------------------------ dağıtıcılar (araç onValue/onPoint/finish içinden)
+let commaTold = false;
 /**
  * Metin girdisini geçerli isteme dağıtır. Dönüş true: işlendi (geçersiz girdi iletisi dahil); false: araç/editor
  * kendi ayrıştırsın (ör. nokta).
@@ -208,6 +215,10 @@ export function dispatchValue(ed, tool, input) {
   if (r.type === 'keyword') {
     if (spec.onKeyword) { const res = spec.onKeyword(r.id, r.kw); return res !== false; }
     return false;
+  }
+  if (r.type === 'value' && spec.points && !commaTold && /^[-+]?\d+,\d+$/.test(NFC(input).trim())) {
+    commaTold = true; // oturumda bir kez: AutoCAD'e alışkın kullanıcı nokta yazdığını sanabilir
+    ed.app?.message?.(t('{input} sayı olarak okundu ({value}). Nokta için #{input} yazın.', { input: NFC(input).trim(), value: fmtNum(r.value) }));
   }
   if (r.type === 'value' && spec.onValue) { const res = spec.onValue(r.value); return res !== false; }
   if (r.type === 'invalid') { ed.app?.message?.(r.message, true); return true; }

@@ -261,6 +261,32 @@ export function undoEnd(doc) {
   return op;
 }
 
+/** Adımdaki bütün değişiklikler (birleşik adımlar düzleştirilir) */
+export function* eachChange(op) {
+  yield* op?.changes || [];
+  for (const o of op?.ops || []) yield* eachChange(o);
+}
+
+/**
+ * top adımından sonra eklenen adımları tek adıma çevirir (src/cmdundo.js: bir komut = bir geri alma adımı).
+ * Kancasız adımların değişiklikleri düz listede toplanır; kancalı adım varsa combineOps kullanılır. Yığın değiştiyse, top
+ * artık yığında değilse ya da arada işaret (Mark) varsa dokunulmaz. Dönüş: birleşik adım | null
+ */
+export function mergeSince(doc, stack, top) {
+  const st = doc?.undoStack;
+  if (!st || st !== stack) return null;
+  const start = top ? st.lastIndexOf(top) + 1 : 0;
+  if ((top && !start) || st.length - start < 2) return null;
+  const ops = st.slice(start);
+  if (ops.slice(0, -1).some((o) => o[MARK])) return null;
+  const names = [...new Set(ops.map((o) => o.label).filter(Boolean))];
+  const label = names.length > 3 ? `${names.slice(0, 3).join(', ')} …` : names.join(', ');
+  const op = ops.some((o) => o.hooks) ? combineOps(doc, ops, label) : { label, changes: ops.flatMap((o) => o.changes), hooks: null };
+  if (ops.at(-1)[MARK]) op[MARK] = true;
+  st.splice(start, ops.length, op);
+  return op;
+}
+
 // ---------------- Mark / Back / sayı ----------------
 /** UNDO Mark: geçerli konuma işaret koyar (en üstteki adım; yığın boşsa "en baş") */
 export function undoMark(doc) {

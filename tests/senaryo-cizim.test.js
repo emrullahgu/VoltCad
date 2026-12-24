@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cizim } from './_senaryo.js';
-import { makeAttdef, planBlock, commitBlocks, allocId } from '../src/block/core.js';
+import { planBlock, commitBlocks, allocId } from '../src/block/core.js';
 import { dimValue } from '../src/smartdim.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { frameEntities } from '../src/titleblock.js';
@@ -33,7 +33,8 @@ test('konut kat planı: katmanlar, duvarlar, öznitelikli kapı bloğu, tarama, 
   c.go('CLAYER', 'KAPI', 'L', '4100,1000', '@900,0', '', 'ARC', 'C', '4100,1000', '@900,0', '@0,900');
   near(c.last('ARC').radius, 900); near(c.last('ARC').endAngle - c.last('ARC').startAngle, Math.PI / 2);
   const doorIds = doc.order.filter((id) => ['LINE', 'ARC'].includes(doc.items.get(id).e.type) && doc.items.get(id).e.layer === 'KAPI');
-  doorIds.push(...doc.addEntities('öznitelik', [makeAttdef({ tag: 'KAPINO', prompt: 'Kapı no', value: 'K1', pt: [4300, 1200], height: 150, layer: 'KAPI' })]));
+  c.go('-ATTDEF', '', 'KAPINO', 'Kapı no', 'K1', '4300,1200', '150', '0');
+  doorIds.push(doc.order.at(-1));
   // BLOCK iletişim kutusunun kurduğu işlem (kutu arayüz ister)
   const pb = planBlock(doc, { name: 'KAPI90', ids: doorIds, base: [4100, 1000], props: ed.newEntityProps(), newId: () => allocId(doc) });
   assert.ok(!pb.error, pb.error); commitBlocks(doc, 'Blok', [{ name: pb.name, before: pb.before, after: pb.def }], pb.changes);

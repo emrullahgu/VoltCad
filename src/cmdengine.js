@@ -5,7 +5,7 @@ import { transformEntity } from './document.js';
 import { ensureSymbolBlock, SYMBOLS } from './symbols.js';
 import { explodeEntity } from './modify.js';
 import { ACI, setLayerColor } from './colors.js';
-import { runUndoTokens } from './undomem.js';
+import { runUndoTokens, mergeSince } from './undomem.js';
 import { parseModeList } from './snaps.js';
 import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
@@ -84,7 +84,8 @@ export class CommandEngine {
         if (tk == null || tk === '') continue;
         if (typeof tk === 'object' && tk.lisp) { await this.host.evalLisp(tk.lisp); continue; }
         if (typeof tk !== 'string') throw new LispError(t('komut adı bekleniyordu: {tok}', { tok: String(tk) }));
-        try { await this.exec(tk); } catch (err) { if (!err?.scrCancel) throw err; } // d2x/actrec: "^C" yalnız o komutu iptal eder
+        const st = this.doc?.undoStack, top = st?.at(-1); // bir komut = bir geri alma adımı (src/cmdundo.js ile aynı kural)
+        try { await this.exec(tk); } catch (err) { if (!err?.scrCancel) throw err; } finally { mergeSince(this.doc, st, top); } // d2x/actrec: "^C" yalnız o komutu iptal eder
       }
     } finally {
       this.q = saved;

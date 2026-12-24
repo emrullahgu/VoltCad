@@ -27,6 +27,8 @@ export function parseZoomInput(s) {
   if (!v) return null;
   if (ZOOM_KEYWORDS[v]) return { opt: ZOOM_KEYWORDS[v] };
   // "1,5" tek başına nokta sözdizimiyle (x,y) karışır: virgüllü ondalık yalnız X sonekiyle ("0,5X") kabul edilir
+  const fr = v.match(/^(\d+)\/(\d+)(XP|X)?$/); // 1/50XP
+  if (fr) return +fr[1] > 0 && +fr[2] > 0 ? { scale: fr[1] / fr[2], rel: !!fr[3] } : null;
   const m = v.match(/^(\d+(?:[.,]\d*)?|[.,]\d+)(XP|X)?$/);
   if (!m || (!m[2] && m[1].includes(','))) return null;
   const f = parseFloat(m[1].replace(',', '.'));
