@@ -4,7 +4,7 @@ import { oops } from '../oops.js';
 import { prompt, promptTool } from '../prompt.js';
 import { askObjects, distOpts, clearSel, ucsA } from '../commands/util.js';
 import { unionBox } from '../commands/array.js';
-import { rectParams, createRectArray, createPathArray } from '../arrays.js';
+import { rectParams, createRectArray, createPathArray, MAX_ARRAY_ENTITIES } from '../arrays.js';
 import { rotate, translate } from '../geometry.js';
 import { savePrevious, lastId } from '../selectobj.js';
 import { newId } from '../editor.js';
@@ -22,16 +22,17 @@ registerTool('arraycl', (ed) => {
   const rect = () => count(t('Satır sayısını girin'), (rows) => count(t('Sütun sayısını girin'), (cols) => {
     if (rows * cols < 2) { ed.app.message(t('Tek öğeli dizi, yapılacak bir şey yok'), true); rect(); return; }
     const make = (rs, cs) => end(createRectArray(doc, ids, rectParams({ rows, cols, rowSpacing: rs, colSpacing: cs, angle: ucsA(ed) }), { newId }));
-    const colD = (rs) => (cols < 2 ? make(rs, 0) : ask(t('Sütunlar arasındaki mesafeyi belirtin'), { inputKind: 'distance', onValue: nonZero((v) => make(rs, v), () => colD(rs)) }));
+    const colD = (rs) => (cols < 2 ? make(rs, 0) : ask(t('Sütunlar arasındaki mesafeyi belirtin'), distOpts(ed, tl, { title, onValue: nonZero((v) => make(rs, v), () => colD(rs)) })));
     if (rows < 2) { colD(0); return; }
-    const rowD = () => ask(cols < 2 ? t('Satırlar arasındaki mesafeyi belirtin') : t('Satırlar arasındaki mesafeyi ya da birim hücreyi belirtin'), { ...distOpts(ed, tl, { title, onValue: nonZero(colD, rowD) }),
-      onPoint: (a) => { tl.from = a; ask(t('Karşı köşeyi belirtin'), { onPoint: (b) => { tl.from = null; const u = ed.toU(a), v = ed.toU(b); if (u[0] === v[0] || u[1] === v[1]) { ed.app.message(t('Aralık sıfır olamaz'), true); rowD(); } else make(v[1] - u[1], v[0] - u[0]); } }); } });
+    const rowD = () => ask(cols < 2 ? t('Satırlar arasındaki mesafeyi belirtin') : t('Satırlar arasındaki mesafeyi ya da birim hücreyi belirtin'), { ...distOpts(ed, tl, { title, onValue: nonZero(colD, rowD) }), // tek sütun: iki nokta satır aralığıdır; birim hücre yalnız çok sütunda
+      ...(cols < 2 ? {} : { onPoint: (a) => { tl.from = a; ask(t('Karşı köşeyi belirtin'), { onPoint: (b) => { tl.from = null; const u = ed.toU(a), v = ed.toU(b); if (u[0] === v[0] || u[1] === v[1]) { ed.app.message(t('Aralık sıfır olamaz'), true); rowD(); } else make(v[1] - u[1], v[0] - u[0]); } }); } }) });
     rowD();
   }));
   const polar = () => {
     let base = null;
+    const tooMany = (n) => { if (n * ids.length <= MAX_ARRAY_ENTITIES) return false; ed.app.message(t('Dizi çok büyük'), true); return true; }; // öğeler kurulmadan denetlenir
     const center = () => ask(t('Dizinin merkez noktasını belirtin'), { keywords: [{ key: 'Base', tr: 'Baz noktası', id: 'base' }], onKeyword: () => ask(t('Baz noktasını belirtin'), { onPoint: (p) => { base = p; center(); } }), onPoint: items });
-    const items = (c) => { tl.from = c; ask(t('Dizideki öğe sayısını girin'), { inputKind: 'int', positive: true, onEnter: () => { fill(c, null); return true; }, onValue: (n) => { if (n < 2) { ed.app.message(t('Tek öğeli dizi, yapılacak bir şey yok'), true); items(c); } else fill(c, n); return true; } }); }; // Enter: sayı yerine aralarındaki açı
+    const items = (c) => { tl.from = c; ask(t('Dizideki öğe sayısını girin'), { inputKind: 'int', positive: true, onEnter: () => { fill(c, null); return true; }, onValue: (n) => { if (n < 2) { ed.app.message(t('Tek öğeli dizi, yapılacak bir şey yok'), true); items(c); } else if (tooMany(n)) items(c); else fill(c, n); return true; } }); }; // Enter: sayı yerine aralarındaki açı
     const fill = (c, n) => ask(t('Doldurulacak açıyı belirtin (+: saat yönünün tersi, -: saat yönü)'), { inputKind: 'real', default: 360, onValue: (deg) => {
       const f = Math.max(-360, Math.min(360, deg));
       if (!deg && n == null) { ed.app.message(t('Açı sıfır olamaz'), true); fill(c, n); } else if (!deg || n == null) between(c, n, f); else turn(c, n, (f * Math.PI) / 180 / (Math.abs(f) === 360 ? n : n - 1));
@@ -40,7 +41,7 @@ registerTool('arraycl', (ed) => {
     // öğe sayısı verilmedi: doldurulan açıya sığdığı kadar; doldurma açısı 0: sayı × aralarındaki açı (AutoCAD)
     const between = (c, n, f) => ask(t('Öğeler arasındaki açıyı belirtin'), { inputKind: 'real', onValue: (a) => {
       const k = n ?? (Math.abs(f) === 360 ? Math.floor(360 / Math.abs(a) + 1e-9) : Math.floor(Math.abs(f / a) + 1e-9) + 1);
-      if (!a || !Number.isFinite(k)) { ed.app.message(t('Açı sıfır olamaz'), true); between(c, n, f); } else if (k < 2) { ed.app.message(t('Tek öğeli dizi, yapılacak bir şey yok'), true); between(c, n, f); } else turn(c, k, ((n == null ? Math.abs(a) * Math.sign(f) : a) * Math.PI) / 180);
+      if (!a || !Number.isFinite(k)) { ed.app.message(t('Açı sıfır olamaz'), true); between(c, n, f); } else if (k < 2) { ed.app.message(t('Tek öğeli dizi, yapılacak bir şey yok'), true); between(c, n, f); } else if (tooMany(k)) between(c, n, f); else turn(c, k, ((n == null ? Math.abs(a) * Math.sign(f) : a) * Math.PI) / 180);
       return true;
     } });
     const turn = (c, n, step) => ask(t('Dizilen nesneler döndürülsün mü?'), { inputKind: 'keyword', keywords: [{ key: 'Yes', tr: 'Evet', id: 'yes' }, { key: 'No', tr: 'Hayır', id: 'no' }], default: 'yes', onKeyword: (k) => {

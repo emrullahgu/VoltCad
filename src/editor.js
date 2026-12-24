@@ -50,7 +50,7 @@ const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed
 const parseVal = (s) => { const v = String(s ?? '').trim(); return /[.,;][^]*[.,;]|\s/.test(v) ? NaN : parseNum(v); };
 const deg = (r) => ((r * 180) / Math.PI + 360) % 360;
 const DIM_REF = new WeakMap(); // belge → ölçü yazısı yüksekliğinin alındığı ölçü (stil yokken)
-const LAST_POINT = new WeakMap(); // belge → son nokta (LASTPOINT)
+const LAST_POINT = new WeakMap(); // belgenin geri alma yığını (dosya yüklenince yenilenir) → son nokta (LASTPOINT)
 const SHAPE_CACHE = new WeakMap(); // Ü1.7: it.prims → yakalama şekilleri (ilkeller her yeniden kurulumda yenilenir)
 
 export const COMMANDS = {
@@ -1158,8 +1158,8 @@ export class Editor {
   }
 
   /** Son girilen nokta (LASTPOINT): çizim alanı başına ayrı; taban noktası olmayan istemde "@" ve "@dx,dy" bundan ölçülür */
-  get lastPoint() { return (this.app && LAST_POINT.get(this.doc)) || null; }
-  set lastPoint(p) { if (p && Number.isFinite(+p[0]) && Number.isFinite(+p[1])) LAST_POINT.set(this.doc, p.length > 2 && Number.isFinite(+p[2]) ? [+p[0], +p[1], +p[2]] : [+p[0], +p[1]]); }
+  get lastPoint() { return (this.app && LAST_POINT.get(this.doc.undoStack || this.doc)) || null; }
+  set lastPoint(p) { if (p && Number.isFinite(+p[0]) && Number.isFinite(+p[1])) LAST_POINT.set(this.doc.undoStack || this.doc, p.length > 2 && Number.isFinite(+p[2]) ? [+p[0], +p[1], +p[2]] : [+p[0], +p[1]]); }
   /** Noktayı araca verir; nesne seçme istemi dışında son nokta olur (promptTool yakalama zincirinden çıkan kesin noktayı ayrıca yazar) */
   givePoint(p, e) { if (activeSpec(this.tool)?.inputKind !== 'pick') this.lastPoint = p; this.tool.onPoint?.(p, e); }
 

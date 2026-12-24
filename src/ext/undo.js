@@ -53,11 +53,12 @@ export function undoTool(ed) {
   };
   const doNumber = (n) => {
     const l = undoNumber(ed.doc, n);
+    if (l.length && ed.doc.undoBlocked) app.message(ed.doc.undoBlocked);
     done(l.length ? t('Geri alındı{v}: {l}', { v: l.length > 1 ? tn(' ({n} adım)', l.length) : '', l: shortList(l) }) : ed.doc.undoBlocked || t('Geri alınacak işlem yok'));
   };
   const doBack = () => {
     const r = undoBack(ed.doc);
-    done(r.count ? t('İşarete kadar geri alındı ({count} adım){v}', { count: r.count, v: r.mark ? '' : t(' — işaret yoktu, tümü geri alındı') }) : r.mark ? t('İşarete ulaşıldı (geri alınacak adım yok)') : t('Geri alınacak işlem yok'));
+    done(r.blocked ? r.blocked : r.count ? t('İşarete kadar geri alındı ({count} adım){v}', { count: r.count, v: r.mark ? '' : t(' — işaret yoktu, tümü geri alındı') }) : r.mark ? t('İşarete ulaşıldı (geri alınacak adım yok)') : t('Geri alınacak işlem yok'));
   };
   const tt = {
     prompt: '',

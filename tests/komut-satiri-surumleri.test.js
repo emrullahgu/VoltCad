@@ -120,3 +120,25 @@ test('-MTEXT Tam satır aralığı DXF grup 73 = 2 yazılır', () => {
   const c = cizim().go('-MTEXT', '0,0', 'L', 'E', '1x', '100,-50', 'a', '');
   assert.match(writeDxf2004(c.doc).toString('latin1').replace(/\r/g, ''), /AcDbMText[^]*?\n *73\n *2\n *44\n *1\.0/);
 });
+
+test('-ARRAY: satır ve sütun aralığı iki noktayla gösterilir; birim hücre yalnız çok sütunda', () => {
+  const xy = (...s) => cizim().go('C', '0,0', '1', '-AR', 'L', '', 'R', ...s).all('CIRCLE').map((e) => [e.center.x, e.center.y]);
+  assert.deepEqual(xy('3', '1', '0,0', '#0,10'), [[0, 0], [0, 10], [0, 20]]);
+  assert.deepEqual(xy('1', '3', '0,0', '#5,0'), [[0, 0], [5, 0], [10, 0]]);
+  assert.deepEqual(xy('2', '2', '0,0', '#5,8').sort(), [[0, 0], [0, 8], [5, 0], [5, 8]]);
+});
+
+test('-ARRAY polar: aşırı öğe sayısı kurulmadan reddedilir, istem sürer', () => {
+  const c = cizim().go('C', '10,0', '1', '-AR', 'L', '', 'P', '0,0', '', '360', '0.000000001');
+  assert.match(c.msg, /çok büyük/); c.go('90', ''); assert.equal(c.all('CIRCLE').length, 4);
+  c.go('-AR', 'L', '', 'P', '0,0', '5000000000'); assert.match(c.msg, /çok büyük/);
+  c.go('2', '180', ''); assert.equal(c.all('CIRCLE').length, 5);
+});
+
+test('OOPS, @ ve TEXT Enter: belgeye başka dosya yüklenince önceki çizimin nesnesi ve noktası gelmez', () => {
+  const c = cizim().go('TEXT', '50,50', '5', '0', 'a', '', 'L', '70,70', '80,80', '', 'E', 'L', '');
+  c.doc.load({ layers: [], blocks: [], entities: [], header: {} }, 'yeni');
+  c.go('OOPS'); assert.match(c.msg, /yok/); assert.equal(c.all().length, 0);
+  c.go('L', '@1,1', '@1,1', ''); assert.deepEqual([c.last().startPoint.x, c.last().endPoint.x], [1, 2]);
+  c.go('TEXT', ''); assert.equal(c.ed.tool, null);
+});

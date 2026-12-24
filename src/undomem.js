@@ -225,6 +225,7 @@ export function combineOps(doc, ops, label = null) {
     label: lbl, changes: [], ops: list,
     hooks: {
       bytes,
+      veto: () => { for (const o of list) { const why = o.hooks?.veto?.(); if (why) return why; } return null; }, // document.js undo
       undo: () => { for (let i = list.length - 1; i >= 0; i--) { const o = list[i]; doc._applyChanges([...o.changes].reverse(), 'before'); o.hooks?.undo?.(); } },
       redo: () => { for (const o of list) { doc._applyChanges(o.changes, 'after'); o.hooks?.redo?.(); } },
     },
@@ -311,17 +312,17 @@ export function hasMark(doc) {
 export function undoBack(doc) {
   if (isGroupOpen(doc)) undoEnd(doc);
   const labels = [];
-  let mark = false;
+  let mark = false, blocked = null;
   for (;;) {
     const st = doc.undoStack;
     const top = st[st.length - 1];
     if (!top) { mark = baseMarks.get(doc) === st; baseMarks.delete(doc); break; }
     if (top[MARK]) { delete top[MARK]; mark = true; break; }
     const l = doc.undo();
-    if (l == null) break;
+    if (l == null) { blocked = doc.undoBlocked || null; break; }
     labels.push(l);
   }
-  return { count: labels.length, labels, mark };
+  return { count: labels.length, labels, mark, ...(blocked ? { blocked } : {}) };
 }
 
 /** UNDO <sayı>: n adım geri alır (açık grup önce kapatılır). Dönüş: geri alınan adım etiketleri. */
@@ -408,11 +409,11 @@ export async function runUndoTokens(doc, next, docs = [doc]) {
   const o = parseUndoOption(tok);
   if (!o) throw new Error(t('UNDO: geçersiz seçenek "{opt}"', { opt: tok }));
   switch (o.kind) {
-    case 'number': { const l = undoNumber(doc, o.n); return l.length ? t('Geri alındı: {list}', { list: l.join(', ') }) : t('Geri alınacak işlem yok'); }
+    case 'number': { const l = undoNumber(doc, o.n); return l.length ? t('Geri alındı: {list}', { list: l.join(', ') }) : doc.undoBlocked || t('Geri alınacak işlem yok'); }
     case 'begin': undoBegin(doc); return t('Geri alma grubu başladı');
     case 'end': { const op = undoEnd(doc); return op ? t('Geri alma grubu kapandı: {label}', { label: op.label }) : t('Geri alma grubu kapandı'); }
     case 'mark': undoMark(doc); return t('İşaret konuldu');
-    case 'back': { const r = undoBack(doc); return (r.mark ? tn('{n} adım geri alındı (işarete kadar)', r.count) : tn('{n} adım geri alındı (işaret yok: tümü)', r.count)); }
+    case 'back': { const r = undoBack(doc); if (r.blocked) return r.blocked; return (r.mark ? tn('{n} adım geri alındı (işarete kadar)', r.count) : tn('{n} adım geri alındı (işaret yok: tümü)', r.count)); }
     case 'auto': { const v = parseOnOff(await next()); if (v != null) undoSettings.auto = v; return (undoSettings.auto ? t('UNDO Auto açık (her komut zaten tek geri alma adımıdır)') : t('UNDO Auto kapalı (her komut zaten tek geri alma adımıdır)')); }
     case 'control': {
       const t2 = await next();

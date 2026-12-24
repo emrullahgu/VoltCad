@@ -167,5 +167,5 @@
   "Öğeler arasındaki açıyı belirtin": "Specify angle between items",
   "{n} silinen nesne geri geldi": {"one":"{n} erased object restored","other":"{n} erased objects restored"},
   "Geri getirilecek silinmiş nesne yok": "No erased objects to restore",
-  "\"{n}\" paftasında çizim var, oluşturulması geri alınmadı — silmek için -LAYOUT Sil": "Layout \"{n}\" contains work, so its creation was not undone — use -LAYOUT Delete to remove it"
+  "\"{n}\" paftasında çizim var, oluşturulması geri alınmadı — silmek için -LAYOUT Sil, bu adımı atlamak için yeniden U": "Layout \"{n}\" contains work, so its creation was not undone — use -LAYOUT Delete to remove it, or U again to skip this step"
 }

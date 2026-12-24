@@ -146,3 +146,43 @@ test('-LAYOUT Kopyala: sayfa ayarı kopyayla gelir, geri alınınca kalkar', () 
   c.go('LO', 'C', 'Kat planı', 'B'); assert.ok(docPageSetups(c.doc).current.B);
   c.go('U'); assert.equal(docPageSetups(c.doc).current.B, undefined);
 });
+
+test('MSPACE içinde ZOOM Merkez nXP: pencere ölçeği kâğıda göredir', () => {
+  const c = pafta('MS', 'Z', 'C', '1000,1000', '1/50XP');
+  near(olcek(c.vp()), 50); near(c.vp().displayCenter.x, 1000); near(c.vp().displayCenter.y, 1000);
+  c.go('Z', 'C', '1000,1000', '2X'); near(olcek(c.vp()), 25);
+});
+
+test('Çalışılmış paftanın adımı altındaki geri alma adımlarını kilitlemez (modelde ve paftada)', () => {
+  const c = cizim().go('L', '0,0', '9,9', '', 'LO', 'N', 'L1', 'LO', 'S', 'L1', 'L', '1,1', '2,2', '', 'LO', 'N', 'L2', 'LO', 'S', 'L2', 'L', '1,1', '2,2', '', 'LO', 'S', 'L1', 'U');
+  const p1 = c.doc.paperDoc(c.doc.layouts[0]);
+  assert.match(c.msg, /yeniden U/); assert.equal(p1.order.length, 1);
+  c.go('U'); assert.equal(p1.order.length, 0); assert.equal(c.doc.layouts.length, 2);
+  c.go('REDO', 'MODEL', 'U'); assert.match(c.msg, /yeniden U/); assert.equal(c.all().length, 1);
+  c.go('U'); assert.equal(c.all().length, 0); assert.equal(c.doc.layouts.length, 2);
+  assert.equal(c.doc.paperDoc(c.doc.layouts[1]).order.length, 1);
+  c.go('REDO'); assert.equal(c.all().length, 1);
+});
+
+test('UNDO grubundaki çalışılmış pafta da korunur; grubun öteki işleri geri alınır, yinelenir', () => {
+  const c = cizim().go('UNDO', 'BE', 'L', '0,0', '1,1', '', 'LO', 'N', 'A', 'UNDO', 'E', 'LO', 'S', 'A', 'L', '1,1', '2,2', '', 'MODEL', 'U');
+  assert.match(c.msg, /yeniden U/); assert.deepEqual([c.doc.layouts.length, c.all().length], [1, 1]);
+  c.go('U'); assert.deepEqual([c.doc.layouts.length, c.all().length], [1, 0]);
+  c.go('REDO'); assert.deepEqual([c.doc.layouts.length, c.all().length], [1, 1]);
+  assert.equal(c.doc.paperDoc(c.doc.layouts[0]).order.length, 1);
+});
+
+test('Ayrı geri alma yığınları aynı adlı iki pafta üretmez', () => {
+  const ad = (c) => c.doc.layouts.map((l) => l.name).sort();
+  assert.deepEqual(ad(cizim().go('LO', 'N', 'A', 'LO', 'N', 'X', 'LO', 'D', 'X', 'LO', 'S', 'A', 'LO', 'N', 'X', 'MODEL', 'U')), ['A', 'X', 'X (2)']);
+  assert.deepEqual(ad(cizim().go('LO', 'N', 'A', 'LO', 'N', 'X', 'LO', 'S', 'A', 'LO', 'R', 'X', 'Y', 'MODEL', 'LO', 'N', 'X', 'LO', 'S', 'A', 'U')), ['A', 'X', 'X (2)']);
+});
+
+test('Silinen paftanın sayfa ayarı aynı adlı yeni paftaya geçmez; silme geri alınınca geri gelir', () => {
+  const c = pafta('MODEL'), cur = () => docPageSetups(c.doc).current; setCurrentPageSetup(c.doc, 'Kat planı', { scale: 2 });
+  const once = structuredClone(cur()['Kat planı']); assert.ok(once);
+  c.go('LO', 'D', 'Kat planı', 'LO', 'N', 'Kat planı'); assert.equal(cur()['Kat planı'], undefined);
+  c.go('U', 'U'); assert.deepEqual(cur()['Kat planı'], once);
+  c.go('LO', 'R', 'Kat planı', 'KAT PLANI'); assert.deepEqual(cur(), { 'KAT PLANI': once });
+  c.go('U'); assert.deepEqual(cur(), { 'Kat planı': once });
+});

@@ -98,12 +98,14 @@ export function tangentDiameter(k1, k2) {
     const c = [1, -1].map((s) => [k.c[0] + (s * dx * k.r) / L, k.c[1] + (s * dy * k.r) / L]);
     return hyp(c[0][0] - k.p[0], c[0][1] - k.p[1]) <= hyp(c[1][0] - k.p[0], c[1][1] - k.p[1]) ? c[0] : c[1];
   };
+  // doğru + daire: çap doğruya diktir ve merkezden geçer (doğru merkezden geçse de yön bellidir); seçime yakın uç
+  const along = (k, n) => { const c = [1, -1].map((s) => [k.c[0] + s * n[0] * k.r, k.c[1] + s * n[1] * k.r]); return hyp(c[0][0] - k.p[0], c[0][1] - k.p[1]) <= hyp(c[1][0] - k.p[0], c[1][1] - k.p[1]) ? c[0] : c[1]; };
   let a, b;
   if (k1.t === 'pt') { a = k1.c; b = foot(k2, a); }
   else if (k2.t === 'pt') { b = k2.c; a = foot(k1, b); }
   else if (k1.t === 'line' && k2.t === 'line') { if (Math.abs(k1.n[0] * k2.n[1] - k1.n[1] * k2.n[0]) > 1e-9) return null; a = foot(k1, k1.p); b = foot(k2, a); } // paralel doğrular
-  else if (k1.t === 'line') { b = foot(k2, foot(k1, k2.c)); a = foot(k1, k2.c); }
-  else if (k2.t === 'line') { a = foot(k1, foot(k2, k1.c)); b = foot(k2, k1.c); }
+  else if (k1.t === 'line') { b = along(k2, k1.n); a = foot(k1, k2.c); }
+  else if (k2.t === 'line') { a = along(k1, k2.n); b = foot(k2, k1.c); }
   else { a = foot(k1, k2.c); b = foot(k2, k1.c); }
   return a && b && hyp(a[0] - b[0], a[1] - b[1]) > 1e-12 ? [a, b] : null;
 }

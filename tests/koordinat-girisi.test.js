@@ -73,3 +73,12 @@ test('nesne seçme isteminde çalışan yakalama imleci merkeze kaydırmaz (OFFS
   c.go('C', '300,0', '20', 'C', 'T', [217, -18.2], [286, 14.2], '60');
   assert.equal(c.last('CIRCLE').radius, 60);
 });
+
+test('CIRCLE 2N TAN TAN: doğru dairenin merkezinden geçse de çözülür; büyük koordinatta kesin', () => {
+  for (const [picks, x] of [[['TAN', [0, 3], 'TAN', [10, 0]], 5], [['TAN', [-10, 0], 'TAN', [0, 3]], -5]]) {
+    const c = cizim().go('C', '0,0', '10', 'L', '0,-20', '0,20', '', 'C', '2P', ...picks);
+    near(c.last('CIRCLE').radius, 5); pt([c.last('CIRCLE').center.x, c.last('CIRCLE').center.y], [x, 0]);
+  }
+  const d = cizim().go('L', '5000000,0', '5000100,0', '', 'C', '5000050,50', '10', 'C', '2P', 'TAN', [5000050, 0], 'TAN', [5000050, 60]);
+  near(d.last('CIRCLE').radius, 30);
+});

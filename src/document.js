@@ -436,7 +436,16 @@ export class CadDocument {
 
   undo() {
     // hooks.veto(): adım şimdi geri alınamaz (ör. içinde çizim yapılmış paftanın oluşturulması) → neden undoBlocked'dadır
-    this.undoBlocked = this.undoStack.at(-1)?.hooks?.veto?.() || null;
+    // Hemen ardından gelen ikinci GERİ AL o adımı atlar: yalnız reddedilen işten oluşan adım yığından düşer, birleşik adımın
+    // öteki parçaları geri alınır (kanca reddettiği parçaya dokunmaz). Yoksa altındaki adımlara bir daha ulaşılamazdı.
+    const vetoOf = (o) => o?.hooks?.veto?.() || null, only = (o) => (o.ops ? o.ops.every(only) : !o.changes?.length && !!vetoOf(o));
+    let top = this.undoStack.at(-1);
+    this.undoBlocked = vetoOf(top);
+    if (this.undoBlocked && this._undoSkip === top) {
+      this.undoBlocked = null;
+      if (only(top)) { this.undoStack.pop(); top = this.undoStack.at(-1); this.undoBlocked = vetoOf(top); }
+    }
+    this._undoSkip = this.undoBlocked ? top : null;
     if (this.undoBlocked) return null;
     const op = this.undoStack.pop();
     if (!op) return null;

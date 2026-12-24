@@ -127,7 +127,8 @@ export function zoomTool(ed, { linePath = () => {} } = {}) {
         // yükseklik isteminde nokta beklenmez: "2,5" virgüllü ondalıktır (x,y değil)
         const o = parseZoomInput(s) || parseZoomInput(String(s).trim().replace(',', '.'));
         if (!o?.scale) { ed.app.message?.(t('Geçersiz giriş'), true); return true; }
-        done(() => setView({ cx: c[0], cy: c[1], s: o.rel ? r.view.s * o.scale : H / o.scale }));
+        const xp = F && /XP\s*$/i.test(s); // nXP: kâğıt birimi / model birimi
+        done(() => setView({ cx: c[0], cy: c[1], s: xp ? F.paperScale * o.scale : o.rel ? r.view.s * o.scale : H / o.scale }));
         return true;
       },
       onEnter: () => { done(() => setView({ ...r.view, cx: c[0], cy: c[1] })); },

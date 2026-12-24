@@ -20,7 +20,7 @@ const lastOf = new WeakMap();
 
 registerCommand(['-ATTDEF', '-ATT', '-OZNTANIM'], 'attdefcl');
 registerTool('attdefcl', (ed) => {
-  const title = t('ÖZNİTELİK TANIMI'), doc = ed.doc, last = lastOf.get(doc);
+  const title = t('ÖZNİTELİK TANIMI'), doc = ed.doc, last = lastOf.get(doc.undoStack || doc);
   const s = { tag: '', prompt: '', value: '', just: 'L', style: last?.styleName || '', p: null, p2: null, height: last?.textHeight || ed.defaultTextHeight(), deg: 0 };
   let tl;
   const ask = (text, opts) => prompt(ed, tl, text, { title, ...opts });
@@ -95,7 +95,7 @@ registerTool('attdefcl', (ed) => {
       height: s.height, rotation: (s.deg * Math.PI) / 180, halign, valign, styleName: s.style || undefined, layer: props.layer, colorIndex: props.colorIndex }) };
     if (s.p2) a.endPoint = { x: s.p2[0], y: s.p2[1], z: 0 };
     doc.addEntities(t('Öznitelik tanımı: {tag}', { tag: a.tag }), [a]);
-    lastOf.set(doc, a);
+    lastOf.set(doc.undoStack || doc, a);
     ed.finishTool(t('"{tag}" öznitelik tanımı eklendi (yükseklik {h})', { tag: a.tag, h: fmtNum(s.height) }));
   }
   return promptTool(ed, { base: () => s.p, start(tt) { tl = tt; askModes(); } });

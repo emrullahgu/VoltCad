@@ -165,7 +165,7 @@ export async function editTextEntity(H, id) {
 
 // ------------------------------------------------------------------ DTEXT
 let lastJust = 'L', lastDeg = null;
-const lastText = new WeakMap(); // belge → son TEXT komutunun ayarları ve sonraki satır noktası (Enter: altına devam)
+const lastText = new WeakMap(); // belgenin geri alma yığını (dosya yüklenince yenilenir) → son TEXT komutunun ayarları ve sonraki satır noktası (Enter: altına devam)
 registerTool('dtext', (ed) => {
   const H = getHost();
   const st = { phase: 'start', just: lastJust, height: ed.defaultTextHeight(), deg: lastDeg ?? +(((ed.ucs?.a || 0) * R2D).toFixed(6)), style: 'Standard', fixed: 0, wf: 1, obl: 0, p: null, p2: null, session: null, box: null, raf: 0 };
@@ -204,7 +204,7 @@ registerTool('dtext', (ed) => {
     st.raf = 0;
     if (st.box) { const v = st.box.value; st.box.close(); st.box = null; if (v && v.trim() && st.session) commit(v); }
     if (st.session) { if (st.just !== 'A' && !st.fixed) ed.app.textHeight = st.height; lastJust = st.just; lastDeg = +(st.session.rotation * R2D).toFixed(6); }
-    if (st.session?.lines.length) lastText.set(ed.doc, { ...st, p: [...st.session.point], p2: st.session.p2 && [...st.session.p2], session: null, box: null, raf: 0 });
+    if (st.session?.lines.length) lastText.set(ed.doc.undoStack || ed.doc, { ...st, p: [...st.session.point], p2: st.session.p2 && [...st.session.p2], session: null, box: null, raf: 0 });
   };
   const end = () => { close(); st.phase = 'done'; ed.finishTool(st.session?.lines.length ? t('{n} satır yazı eklendi', { n: st.session.lines.length }) : undefined); };
   const startLines = () => {
@@ -279,7 +279,7 @@ registerTool('dtext', (ed) => {
       if (st.phase === 'height') { if (st.p2) startLines(); else promptRot(); return; }
       if (st.phase === 'rot') { startLines(); return; }
       if (st.phase === 'just' || st.phase === 'style') { st.phase = 'start'; promptStart(); return; }
-      const last = st.phase === 'start' && lastText.get(ed.doc);
+      const last = st.phase === 'start' && lastText.get(ed.doc.undoStack || ed.doc);
       if (last) { Object.assign(st, last, { p: [...last.p], p2: last.p2 && [...last.p2] }); startLines(); return; } // AutoCAD: son yazının altına, aynı ayarlarla
       end();
     },
