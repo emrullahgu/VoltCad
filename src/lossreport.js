@@ -11,6 +11,7 @@ import { nativeKept } from './dxf/nativerec.js'; // Ü2.10b
 import { imageWritable, invertedLoss } from './raster/dxfimage.js'; // Ü2.4
 import { customInfo } from './proxy/custom.js';
 import { proxyEntities } from './proxy/display.js';
+import { keepsNative } from './table/dxf.js';
 import { isOle, oleHasData, oleInfo } from './ole.js';
 
 const ACIS = new Set(['3DSOLID', 'REGION', 'BODY', 'SURFACE', 'EXTRUDEDSURFACE', 'LOFTEDSURFACE', 'REVOLVEDSURFACE', 'SWEPTSURFACE', 'PLANESURFACE', 'NURBSURFACE']);
@@ -116,6 +117,7 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
     if (dwg && t === 'ARC_DIMENSION') { bump(r.converted, t); continue; }
     if (t === 'IMAGE' && imageWritable(e)) { bump(invertedLoss(e) ? r.converted : r.kept, t); continue; } // Ü2.4: ters kırpma R2010 öncesinde eşdeğer çokgen olur
     if (t === 'IMAGE' || t === 'WIPEOUT' || t === 'MLINE' || t === 'LEADER' || t === 'LARGE_RADIAL_DIMENSION') { bump(r.converted, t); continue; }
+    if (t === 'INSERT' && e._tbl) { bump(keepsNative(e, doc, patch) ? r.kept : r.converted, 'ACAD_TABLE'); continue; } // r5/tablo: düzenlenen / yeni tablo blok olarak yazılır
     if (t === 'INSERT' && !doc.blocks?.has?.(e.name)) { bump(drawCount(e, doc).real ? r.converted : r.lost, t); continue; } // tanımı okunamayan blok (dxf2004.js patlatır)
     if (SAME.has(t) || t === 'VSOLID' || (t === 'MULTILEADER' || t === 'MLEADER')) continue;
     if (EXT.entityTess?.[t] || DRAWN.has(t)) { bump(r.converted, t); continue; }

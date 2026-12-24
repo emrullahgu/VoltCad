@@ -3,7 +3,8 @@
 //
 // Tablo, çizimde INSERT + anonim blok olarak durur (seçme, taşıma, yazdırma, DWG hepsi hazır çalışır); veri e._tbl alanındadır:
 //   {v:1, style:'Standard', rows:[yükseklik…], cols:[genişlik…], cells:[[hücre|null …] …], nt?:1 (başlık satırı yok), nh?:1 (sütun
-//    başlığı yok), up?:1 (satırlar yukarı doğru), ds?:',' (ondalık ayırıcı)}
+//    başlığı yok), up?:1 (satırlar yukarı doğru), ds?:',' (ondalık ayırıcı),
+//    hm?, vm? (tabloya özgü yatay / dikey hücre boşluğu; yoksa stilden), k?: stil ölçeği (yazı yüksekliği ve boşluklar × k)}
 // Hücre (bütün alanlar isteğe bağlı; olmayan alan stilden gelir):
 //   t metin (MTEXT kodlu) · f formül ('=SUM(A1:A5)'; t son hesaplanan değerdir) · al hizalama 1–9 · h yazı yüksekliği · st yazı stili ·
 //   c yazı rengi · bg zemin rengi (0: zemin yok) · rot açı (derece, 0/90/180/270) · b kenarlıklar {t,r,b,l: {v,w,c}} ·
@@ -481,6 +482,8 @@ export function sanitizeTable(o) {
   const T = { v: 1, style: String(o.style || 'Standard'), rows: o.rows.slice(), cols: o.cols.slice(), cells: [] };
   for (const k of ['nt', 'nh', 'up']) if (o[k]) T[k] = 1;
   if (o.ds === ',' || o.ds === '.') T.ds = o.ds;
+  if (o.k > 0 && Number.isFinite(o.k)) T.k = o.k;
+  for (const k of ['hm', 'vm']) if (Number.isFinite(o[k]) && o[k] >= 0) T[k] = o[k];
   for (let r = 0; r < nr; r++) {
     const row = [];
     for (let c = 0; c < nc; c++) row.push(cleanCell(o.cells[r]?.[c]));

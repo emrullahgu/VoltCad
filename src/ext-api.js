@@ -50,6 +50,7 @@ export function extData(key, init = {}) {
 //   registerXdataField({key, label?, inBlocks?, get(e, doc), set(e, value, doc)})
 //     DXF 2004'te nesnenin VOLTCAD XDATA'sına ek dizgi alanı (get boş dönerse yazılmaz); yüklemede set ile geri yüklenir
 //     (model/pafta nesneleri). inBlocks: blok tanımındaki nesnelere de yazılır (geri okuması eklentinin işidir). geometry: set çizimi değiştirir → nesne yeniden kurulur.
+//     Birden çok parçalı alan (r5/tablo): items(e, doc, w) → [[anahtar, dizgi ≤ 255], …], load(e, Map(anahtar → değer), doc) → nesne değişti mi (get / set yerine)
 registry.xdataFields = [];
 export function registerXdataField(f) { registry.xdataFields.push(f); }
 

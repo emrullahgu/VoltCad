@@ -1,0 +1,157 @@
+// Tablo — belge kancaları (DOM yok): değişen tablonun bloğu, eksik bloğun onarımı, stillerin saklanması, DXF alanları, tutamaçlar.
+// Arayüz ve komutlar: src/ext/table.js. Belge: docs/features/tablo.md
+import { registry as EXT, registerPrimFilter, registerTxHook, registerNativeHook, registerCollabField, registerLoadHook, registerXdataField, registerDxfWriter, registerGripProvider, getHost } from '../ext-api.js';
+import { tess, I } from '../geometry.js';
+import { t } from '../i18n.js';
+import { isTable, normalizeTableStyle, styleTable, nCols, nRows, sanitizeTable } from './model.js';
+import { healTable, refreshTable, pruneTableBlocks, tableMatrix, invert, tableWidth, tableHeight, growRows, styleFor, tableEntities, neededHeight, restyledTables, tableInsert } from './geom.js';
+import { loadTables, mergeXdataStyles, writeTable, tableXdata, tableFromXdata } from './dxf.js';
+import { tableFromEntities } from './recon.js';
+
+const PREVIEW = '*U99999999';
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+registerPrimFilter((e, prims, doc) => {
+  if (!isTable(e) || !healTable(doc, e)) return undefined;
+  const out = [];
+  tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, out);
+  return out;
+});
+registerTxHook({
+  before(doc, changes) {
+    for (const c of changes) {
+      const a = c.after;
+      if (!isTable(a)) continue;
+      if (doc.blocks.has(a.name) && a.name !== PREVIEW && (!c.before || (same(c.before._tbl, a._tbl) && c.before.name === a.name))) continue;
+      if (doc.blocks.has(a.name) && c.before && same(c.before._tbl, a._tbl)) continue; // yalnız blok adı değişti (ör. yeniden adlandırma)
+      refreshTable(doc, a);
+    }
+  },
+  after(doc, changes) {
+    const old = new Set();
+    for (const c of changes) if (isTable(c.before) && c.before.name !== c.after?.name) old.add(c.before.name);
+    if (doc.blocks.has(PREVIEW)) old.add(PREVIEW);
+    if (old.size) pruneTableBlocks(doc, old);
+  },
+});
+
+registerNativeHook({
+  key: 'tablestyles',
+  save: (doc) => (doc.tableStyles?.tbl ? { cur: doc.tableStyles.cur, tbl: doc.tableStyles.tbl } : undefined),
+  load: (doc, d) => {
+    delete doc.tableStyles;
+    if (d?.tbl && typeof d.tbl === 'object') { const tbl = {}; for (const [n, s] of Object.entries(d.tbl)) tbl[n] = normalizeTableStyle(s, n); if (Object.keys(tbl).length) { doc.tableStyles = { cur: String(d.cur || 'Standard'), tbl }; styleTable(doc); } }
+    for (const it of doc.items.values()) if (it.e._tbl) { const T = sanitizeTable(it.e._tbl); if (T) it.e._tbl = T; else delete it.e._tbl; }
+    pruneTableBlocks(doc, new Set(doc.blocks.keys())); // önizleme / artık bloklar
+  },
+});
+if (!(EXT.collabFields || []).some((x) => x.key === 'tablestyles')) registerCollabField({ key: 'tablestyles', label: t('Tablo stilleri') });
+registerLoadHook((db, doc) => { loadTables(db, doc); mergeXdataStyles(doc); });
+registerXdataField({ key: '_tbl', label: t('Tablo verisi'), get: () => '', set() {}, items: tableXdata, load: tableFromXdata });
+registerDxfWriter(writeTable);
+
+// ---------------------------------------------------------------- modeli olmayan tablo → model
+
+/** Tablo görünümlü INSERT → modelli yeni nesne (çizgi / yazılardan); tanınmazsa null. Zaten modelliyse kopyası. */
+export function toTable(doc, e) {
+  if (isTable(e)) return structuredClone(e);
+  const b = e?.type === 'INSERT' && doc.blocks.get(e.name);
+  if (!b || (e.attribs || []).length || (e.columnCount || 1) > 1 || (e.rowCount || 1) > 1) return null;
+  const S = styleTable(doc), o = tableFromEntities(b.entities, { style: S.cur, st: styleFor(doc, { style: S.cur }) });
+  if (!o) return null;
+  const x = structuredClone(e), m = tableMatrix(e, b), f = e.extrusionDirection?.z < 0 ? -1 : 1;
+  x.insertionPoint = { x: f * (m[0] * o.x + m[2] * o.y + m[4]), y: m[1] * o.x + m[3] * o.y + m[5], z: e.insertionPoint?.z || 0 };
+  x._table = true; x._tbl = o.T;
+  return x;
+}
+
+// ---------------------------------------------------------------- stiller
+
+/** Tablo stillerini tek geri alma adımıyla değiştirir; stili kullanan tablolar (model ve paftalar) yenilenir. next: {cur, tbl}, ren: Map(eski ad → yeni ad) */
+export function applyTableStyles(doc, next, label, ren = new Map()) {
+  const main = doc._model || doc, old = structuredClone(styleTable(main));
+  if (same(old, next)) return false;
+  const up = (s) => String(s).toUpperCase(), docs = [main, ...(main.layouts || []).map((L) => main.paperDoc(L))];
+  main.tableStyles = structuredClone(next);
+  const changed = new Set([...Object.keys(old.tbl), ...Object.keys(next.tbl)].filter((n) => !same(old.tbl[n], next.tbl[n])));
+  const jobs = [];
+  for (const d of docs) {
+    const L = [];
+    for (const it of d.items.values()) {
+      if (!isTable(it.e)) continue;
+      const to = [...ren].find(([a]) => up(a) === up(it.e._tbl.style))?.[1];
+      if (!to && ![...changed].some((n) => up(n) === up(it.e._tbl.style))) continue;
+      const a = structuredClone(it.e); if (to) a._tbl.style = to;
+      L.push({ id: it.id, before: structuredClone(it.e), after: refreshTable(d, a) });
+    }
+    if (L.length) jobs.push([d, L]);
+  }
+  const other = jobs.filter(([d]) => d !== doc), put = (side) => { main.dirty = true; for (const [d, L] of other) { d._applyChanges(L, side); d.emit('change'); } };
+  put('after');
+  doc.commit(label, jobs.find(([d]) => d === doc)?.[1] || [], { undo: () => { main.tableStyles = structuredClone(old); put('before'); }, redo: () => { main.tableStyles = structuredClone(next); put('after'); } });
+  return true;
+}
+export { restyledTables, tableInsert };
+
+// ---------------------------------------------------------------- tutamaçlar: sütun genişliği, satır yüksekliği
+
+const MAXG = 120;
+const lines = (a) => { const o = [0]; for (const v of a) o.push(o.at(-1) + v); return o; };
+const plain = (e) => isTable(e) && !((e.columnCount || 1) > 1 || (e.rowCount || 1) > 1);
+/** Sütunun daralabileceği en küçük genişlik */
+const minCol = (S) => 2 * S.hm + S.data.h * 0.5;
+
+/** (k, d) tutamaç değişikliği modele: tc/tr çizgi numarası, ts köşe; wide: yalnız o satır / sütun (tablo büyür). false: olmaz */
+export function dragTable(doc, T, k, d, wide = false) {
+  const S = styleFor(doc, T), n = +k.slice(2);
+  if (k.startsWith('tc')) {
+    if (n === nCols(T) && !wide) { const W = tableWidth(T), f = (W + d) / W; if (!(f > 0) || T.cols.some((w) => w * f < minCol(S))) return false; T.cols = T.cols.map((w) => w * f); return true; }
+    const a = T.cols[n - 1] + d, b = T.cols[n] - d;
+    if (a < minCol(S) || (!wide && b < minCol(S))) return false;
+    T.cols[n - 1] = a; if (!wide) T.cols[n] = b;
+    return true;
+  }
+  const floor = (r) => { let m = 0; for (let c = 0; c < nCols(T); c++) m = Math.max(m, T.cells[r][c]?.ms?.[0] > 1 ? 0 : neededHeight(doc, T, S, r, c)); return m; };
+  if (n === nRows(T) && !wide) { const H = tableHeight(T), f = (H + d) / H; if (!(f > 0)) return false; T.rows = T.rows.map((h, r) => Math.max(h * f, Math.min(h, floor(r)))); return true; }
+  T.rows[n - 1] = Math.max(T.rows[n - 1] + d, Math.min(T.rows[n - 1], floor(n - 1)));
+  return true;
+}
+/** Sürükleme sırasında tek bir geçici blok kullanılır; asıl blok işlem kancasında kurulur */
+function preview(e, doc) {
+  const S = styleFor(doc, e._tbl);
+  growRows(doc, e._tbl, S);
+  doc.blocks.set(PREVIEW, { name: PREVIEW, basePoint: { x: 0, y: 0, z: 0 }, entities: tableEntities(doc, e._tbl, S), _tkey: 'preview' });
+  e.name = PREVIEW;
+  return true;
+}
+const delta = (e, k, dx, dy) => { const m = invert(tableMatrix(e)); if (!m) return null; return k.startsWith('tc') ? m[0] * dx + m[2] * dy : (m[1] * dx + m[3] * dy) * (e._tbl.up ? 1 : -1); };
+const gripPt = (e, k) => { const T = e._tbl, m = tableMatrix(e), n = +k.slice(2), c = k.startsWith('tc'), x = c ? lines(T.cols)[n] : 0, y = c ? 0 : lines(T.rows)[n] * (T.up ? 1 : -1); return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]; };
+const curDoc = () => getHost()?.editor?.doc;
+registerGripProvider('INSERT', {
+  grips(e) {
+    if (!plain(e)) return null;
+    const T = e._tbl, out = [], G = (k) => { const [x, y] = gripPt(e, k); out.push({ k, x, y }); };
+    const m = tableMatrix(e);
+    out.push({ k: 'move', x: m[4], y: m[5] });
+    for (let j = nCols(T) > MAXG ? nCols(T) : 1; j <= nCols(T); j++) G('tc' + j);
+    for (let i = nRows(T) > MAXG ? nRows(T) : 1; i <= nRows(T); i++) G('tr' + i);
+    return out;
+  },
+  stretch(e, grips, dx, dy) {
+    const doc = curDoc();
+    if (!plain(e) || !doc || !grips.every((g) => /^t[cr]\d+$/.test(g.k))) return null;
+    for (const g of grips) { const d = delta(e, g.k, dx, dy); if (d == null || !dragTable(doc, e._tbl, g.k, d)) return false; }
+    return preview(e, doc);
+  },
+  options(e, k) {
+    if (!plain(e) || !/^t[cr]\d+$/.test(k)) return null;
+    return k[1] === 'c' ? [{ id: 'stretch', label: t('Sütun genişliği'), prompt: t('Yeni konum') }, { id: 'wide', label: t('Yalnız bu sütun (tablo genişler)'), prompt: t('Yeni konum') }]
+      : [{ id: 'stretch', label: t('Satır yüksekliği'), prompt: t('Yeni konum') }, { id: 'wide', label: t('Yalnız bu satır'), prompt: t('Yeni konum') }];
+  },
+  apply(e, k, id, p) {
+    const doc = curDoc();
+    if (!plain(e) || !/^t[cr]\d+$/.test(k) || !doc || !p) return null;
+    const g = gripPt(e, k), d = delta(e, k, p[0] - g[0], p[1] - g[1]);
+    return d != null && dragTable(doc, e._tbl, k, d, id === 'wide') && preview(e, doc);
+  },
+});

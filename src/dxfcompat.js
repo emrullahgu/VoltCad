@@ -123,6 +123,7 @@ export function entityXdataItems(doc, e, index, w = null) {
   // eklenti alanları (registerXdataField, ör. kalıcı UID)
   for (const f of EXT.xdataFields || []) {
     if (inBlockDef && !f.inBlocks) continue;
+    if (f.items) { try { for (const [k, v] of f.items(e, doc, w) || []) put(k, v); } catch { /* alan yazılamadı: atlanır */ } continue; }
     try { put(f.key, f.get(e, doc, w)); } catch { /* alan yazılamadı: atlanır */ }
   }
   return items;
@@ -374,7 +375,7 @@ export function restoreFromDxf(db, doc) {
     const e = ref.e;
     const d = voltcadXdata(e, true);
     if (!d) continue;
-    for (const f of EXT.xdataFields || []) if (d.has(f.key)) { try { f.set(e, d.get(f.key), doc); if (f.geometry) touch(ref); } catch { /* yok say */ } }
+    for (const f of EXT.xdataFields || []) if (f.items) { try { if (f.load(e, d, doc)) touch(ref); } catch { /* yok say */ } } else if (d.has(f.key)) { try { f.set(e, d.get(f.key), doc); if (f.geometry) touch(ref); } catch { /* yok say */ } }
     for (const k of ['_circuit', '_autoScale']) if (typeof d.get(k) === 'string') { e[k] = d.get(k); rep.fields++; }
     const lbl = d.get('_circuitLabel');
     if (typeof lbl === 'string') {

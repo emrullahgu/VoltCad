@@ -1,0 +1,221 @@
+// Tablo — DXF okuma / yazma (saf mantık). Belge: docs/features/tablo.md, docs/features/dxfcompat.md §(c)
+//
+// Okuma: ACAD_TABLE kaydı (dxfpass.js scanDxfPass → pass.tbl) → aynı tutamaçlı INSERT (*T grafik bloğu) + e._tbl modeli.
+//   TABLESTYLE nesneleri → doc.tableStyles. e._tsrc: kaynak kayıt (taşınan ama içeriği değişmeyen tablo yine ACAD_TABLE yazılır).
+// Yazma: değişmeyen kaynak tablo kaynak yamasında aynen kalır (src/dxf/patchwriter.js); yalnız yeri / dönüklüğü / katmanı değişen
+//   tablo kendi kaydıyla yazılır; içeriği düzenlenen ya da yeni tablo INSERT + anonim blok olur, modeli VOLTCAD XDATA'sında kalır
+//   (sıkıştırılmış, ≤ 255 baytlık parçalar) ve VoltCAD'de yeniden tablo olarak açılır. Kayıp raporu bunu "dönüştürülen" sayar.
+import { deflateSync, inflateSync, strToU8, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
+import { sanitizeTable, normalizeTableStyle, styleTable, tableStyleOf, isTable } from './model.js';
+import { hx, dec, up } from './scan.js';
+import { contentHash } from '../dxfident.js';
+
+const num = (v) => Number(v) || 0;
+const int = (v) => parseInt(v, 10) || 0;
+
+// ---------------------------------------------------------------- TABLESTYLE
+
+/** AcDbTableStyle çiftleri → stil (R2004 düzeni: Veri, Başlık, Sütun başlığı grupları) */
+export function tableStyleFromPairs(name, rec) {
+  const i0 = rec.findIndex((p) => p[0] === 100 && String(p[1]).trim() === 'AcDbTableStyle');
+  if (i0 < 0) return null;
+  const S = { name, title: { b: {} }, header: { b: {} }, data: { b: {} } }, order = ['data', 'title', 'header'], B = ['top', 'inH', 'bottom', 'left', 'inV', 'right'];
+  let g = -1;
+  for (let i = i0 + 1; i < rec.length; i++) {
+    const [c, v] = rec[i];
+    if (c === 100 || c >= 1000) break;
+    if (c === 7) { if (++g > 2) break; S[order[g]].st = dec(v); continue; }
+    if (g < 0) {
+      if (c === 3) S.desc = dec(v); else if (c === 70) S.up = int(v) === 1 ? 1 : 0; else if (c === 40) S.hm = num(v); else if (c === 41) S.vm = num(v);
+      else if (c === 280 && S.nt == null) S.nt = int(v); else if (c === 281) S.nh = int(v);
+      continue;
+    }
+    const k = S[order[g]], bd = (j) => (k.b[B[j]] ||= {});
+    if (c === 140) k.h = num(v); else if (c === 170) k.al = int(v); else if (c === 62) k.c = int(v); else if (c === 63) k._bg = int(v); else if (c === 283) k._fill = int(v);
+    else if (c >= 274 && c <= 279) bd(c - 274).w = int(v); else if (c >= 284 && c <= 289) bd(c - 284).v = int(v) ? 1 : 0; else if (c >= 64 && c <= 69) bd(c - 64).c = int(v);
+  }
+  if (g < 0) return null;
+  for (const n of order) { const k = S[n]; k.bg = k._fill ? (k._bg === 257 ? 0 : k._bg) || 0 : 0; delete k._bg; delete k._fill; }
+  return normalizeTableStyle(S, name);
+}
+
+// ---------------------------------------------------------------- ACAD_TABLE → model
+
+/** 63 / 64 / 65… renk değeri: 257 "yok" */
+const col = (v) => { const n = int(v); return n >= 0 && n <= 256 ? n : null; };
+const SIDE = { 69: ['t', 'c'], 65: ['r', 'c'], 66: ['b', 'c'], 68: ['l', 'c'], 279: ['t', 'w'], 275: ['r', 'w'], 276: ['b', 'w'], 278: ['l', 'w'], 289: ['t', 'v'], 285: ['r', 'v'], 286: ['b', 'v'], 288: ['l', 'v'] };
+
+/**
+ * ACAD_TABLE kaydı → {T, name, br, styleH, ip, dir} ya da null. ctx: {styleName(tutamaç), blockName(tutamaç), formula(alan tutamacı)}
+ * Metin: 1 / 2 grupları; R2007+ kaydında yoksa CELL_VALUE bölümündeki değer.
+ */
+export function parseAcadTable(rec, ctx = {}) {
+  const at = (n) => rec.findIndex((p) => p[0] === 100 && String(p[1]).trim() === n);
+  const ir = at('AcDbBlockReference'), it = at('AcDbTable');
+  if (it < 0) return null;
+  const o = { name: null, br: null, styleH: null, ip: { x: 0, y: 0, z: 0 }, dir: { x: 1, y: 0 }, z: 1 };
+  if (ir >= 0) for (let i = ir + 1; i < rec.length && rec[i][0] !== 100; i++) {
+    const [c, v] = rec[i];
+    if (c === 2) o.name = dec(v); else if (c === 10) o.ip.x = num(v); else if (c === 20) o.ip.y = num(v); else if (c === 30) o.ip.z = num(v); else if (c === 230) o.z = num(v);
+  }
+  let i = it + 1, nr = 0, nc = 0;
+  const T = { v: 1, style: 'Standard', rows: [], cols: [], cells: [] };
+  for (; i < rec.length && rec[i][0] !== 171 && rec[i][0] !== 100; i++) {
+    const [c, v] = rec[i];
+    if (c === 342) o.styleH = hx(v); else if (c === 343) o.br = hx(v); else if (c === 11) o.dir.x = num(v); else if (c === 21) o.dir.y = num(v);
+    else if (c === 91 && !nr) nr = int(v); else if (c === 92 && !nc) nc = int(v); else if (c === 141) T.rows.push(num(v)); else if (c === 142) T.cols.push(num(v));
+    else if (c === 70) { if (int(v) === 1) T.up = 1; } else if (c === 40) T.hm = num(v); else if (c === 41) T.vm = num(v);
+    else if (c === 280 && o.styleH != null) { if (int(v)) T.nt = 1; } else if (c === 281) { if (int(v)) T.nh = 1; }
+  }
+  if (!nr || !nc || T.rows.length !== nr || T.cols.length !== nc) return null;
+  const st = ctx.styleName?.(o.styleH);
+  if (st) T.style = st;
+  const cells = [];
+  while (i < rec.length && rec[i][0] === 171) {
+    const s = i++; let nest = false;
+    while (i < rec.length && rec[i][0] !== 100 && (nest || rec[i][0] !== 171)) { if (rec[i][0] === 301 && /^CELL_VALUE/.test(String(rec[i][1]).trim())) nest = true; else if (rec[i][0] === 304 && /^ACVALUE_END/.test(String(rec[i][1]).trim())) nest = false; i++; }
+    cells.push(parseCell(rec, s, i, ctx));
+  }
+  if (cells.length !== nr * nc) return null;
+  for (let r = 0; r < nr; r++) T.cells.push(cells.slice(r * nc, (r + 1) * nc));
+  o.T = sanitizeTable(T);
+  return o.T ? o : null;
+}
+function parseCell(rec, s, e, ctx) {
+  const x = {}, b = {};
+  let text = '', inner = '', shown = '', nest = false, type = 1, w = 1, h = 1, fill = null, bg = null;
+  for (let i = s; i < e; i++) {
+    const [c, v] = rec[i];
+    if (nest) { if (c === 304) nest = false; else if (c === 1 || c === 2) inner += v; else if (c === 302) shown = v; continue; }
+    if (c === 301) { nest = true; continue; }
+    if (c === 171) type = int(v); else if (c === 175) w = int(v); else if (c === 176) h = int(v); else if (c === 1 || c === 2 || c === 3) text += v;
+    else if (c === 145) { const d = ((Math.round((num(v) * 180) / Math.PI) % 360) + 360) % 360; if (d) x.rot = d; } else if (c === 344) x.fd = hx(v);
+    else if (c === 7) x.st = dec(v); else if (c === 140) x.h = num(v); else if (c === 170) x.al = int(v);
+    else if (c === 64) { const k = col(v); if (k != null) x.c = k; } else if (c === 63) bg = col(v); else if (c === 283) fill = int(v);
+    else if (c === 340) x.blk = { name: ctx.blockName?.(hx(v)) || '', k: 1, auto: 0 }; else if (c === 144 && x.blk) x.blk.k = num(v);
+    else if (SIDE[c]) { const [k, p] = SIDE[c]; (b[k] ||= {})[p] = p === 'v' ? (int(v) ? 1 : 0) : int(v); }
+  }
+  for (const k of Object.values(b)) k.v ??= 1;
+  if (fill === 0) x.bg = 0; else if (bg != null) x.bg = bg;
+  if (Object.keys(b).length) x.b = b;
+  if (w > 1 || h > 1) x.ms = [Math.max(1, h), Math.max(1, w)];
+  if (type === 2) { if (!x.blk?.name) delete x.blk; } else {
+    delete x.blk;
+    x.t = dec(text || inner || shown);
+    const f = x.fd && ctx.formula?.(x.fd);
+    if (f) x.f = f;
+  }
+  if (!x.fd) delete x.fd;
+  return x;
+}
+
+// ---------------------------------------------------------------- yükleme
+
+const KEEP = ['uid', 'handle', 'layer', 'color', 'colorIndex', 'colorName', 'lineType', 'lineweight', 'lineTypeScale', 'isVisible', 'transparency', 'transparencyType', 'ownerBlockRecordSoftId', '_pass'];
+/** Yükleme kancası: tablo stilleri ve ACAD_TABLE nesneleri. @returns {{tables, styles, failed}} */
+export function loadTables(db, doc) {
+  const rep = { tables: 0, styles: 0, failed: 0 }, P = db?.pass;
+  delete doc.tableStyles;
+  const names = new Map();
+  if (P?.tblObj?.styles?.length) {
+    const tbl = {};
+    for (const s of P.tblObj.styles) { const S = tableStyleFromPairs(s.name, s.rec); if (S) { tbl[S.name] = S; names.set(s.h, S.name); rep.styles++; } }
+    if (rep.styles) doc.tableStyles = { cur: Object.keys(tbl).find((k) => up(k) === 'STANDARD') || Object.keys(tbl)[0], tbl };
+  }
+  if (!P?.tbl) return rep;
+  const syms = P.nat?.syms || {}, byBr = new Map();
+  for (const b of doc.blocks.values()) if (b.handle) byBr.set(hx(b.handle), b.name);
+  const blockName = (h) => (syms[h]?.[0] === 'BLOCK_RECORD' ? syms[h][1] : byBr.get(h)) || null;
+  const ctx = { styleName: (h) => names.get(h), blockName, formula: (h) => P.tblObj?.fx?.[h] };
+  const conv = (e) => {
+    const rec = e?.type === 'ACAD_TABLE' && P.tbl[hx(e.handle)];
+    if (!rec) return null;
+    const o = parseAcadTable(rec, ctx), name = o && [o.name, blockName(o.br)].find((n) => n && doc.blocks.get(n)?.entities?.length);
+    if (!o || !name || o.z < 0) { rep.failed++; return null; }
+    const ins = { type: 'INSERT' };
+    for (const k of KEEP) if (e[k] !== undefined) ins[k] = e[k];
+    Object.assign(ins, { name, insertionPoint: o.ip, xScale: 1, yScale: 1, zScale: 1, rotation: Math.atan2(o.dir.y, o.dir.x), columnCount: 1, rowCount: 1, columnSpacing: 0, rowSpacing: 0, _table: true, _tbl: o.T,
+      _tsrc: { rec, key: contentHash({ t: o.T }), name, nid: doc._nat?.id ?? null } });
+    rep.tables++;
+    return ins;
+  };
+  for (const it of doc.items.values()) { const e = conv(it.e); if (e) { it.e = e; doc._build(it); } }
+  for (const L of doc.layouts || []) (L.entities || []).forEach((x, i) => { const e = conv(x); if (e) L.entities[i] = e; });
+  return rep;
+}
+
+// ---------------------------------------------------------------- yazma
+
+/** Tablo kaynak kaydıyla (ACAD_TABLE) yazılabilir mi: kaynak yaması sürüyor, içerik ve blok kaynaktaki gibi, ölçeksiz ve aynasız */
+export function keepsNative(e, doc, patch) {
+  const s = e?._tsrc;
+  return !!(patch && s && Array.isArray(s.rec) && s.nid === (doc?._nat?.id ?? null) && e.name === s.name && isTable(e) && contentHash({ t: e._tbl }) === s.key
+    && Math.abs((e.xScale ?? 1) - 1) < 1e-9 && Math.abs((e.yScale ?? 1) - 1) < 1e-9 && !(e.extrusionDirection?.z < 0) && !((e.columnCount || 1) > 1 || (e.rowCount || 1) > 1));
+}
+const COMMON = new Set([5, 6, 8, 48, 60, 62, 67, 100, 330, 370, 420, 440, 92, 160, 310]);
+/** registerDxfWriter: yeri / özellikleri değişen kaynak tablo kendi kaydıyla */
+export function writeTable(e, owner, w) {
+  if (e?.type !== 'INSERT' || !e._tsrc || w.inBlockDef || !keepsNative(e, w.doc, w.srcPtr)) return false;
+  const rec = e._tsrc.rec, ai = rec.findIndex((p) => p[0] === 100 && String(p[1]).trim() === 'AcDbEntity');
+  let k = ai + 1; while (k < rec.length && rec[k][0] !== 100) k++;
+  if (ai < 0 || k >= rec.length) return false;
+  const a = w.out.a, start = a.length, put = (c, v) => {
+    if ((c >= 320 && c <= 369) || (c >= 390 && c <= 399)) { const h = hx(v), n = h ? w.H() : '0'; if (h) w.srcPtr.set(hx(n), h); a.push([c, n]); return; }
+    a.push([c, w.enc(String(v))]);
+  };
+  w.common('ACAD_TABLE', e, owner, null);
+  for (let i = ai + 1; i < k; i++) if (!COMMON.has(rec[i][0]) && rec[i][0] !== 102) put(...rec[i]);
+  const p = e.insertionPoint, r = e.rotation || 0, P = { 10: p.x, 20: p.y, 30: p.z || 0 }, D = { 11: Math.cos(r), 21: Math.sin(r), 31: 0 };
+  let sub = '', seen = new Set();
+  for (let i = k; i < rec.length; i++) {
+    const [c, v] = rec[i];
+    if (c === 100) sub = String(v).trim();
+    const m = sub === 'AcDbBlockReference' ? P : sub === 'AcDbTable' ? D : null;
+    if (m && m[c] !== undefined && !seen.has(c)) { seen.add(c); a.push([c, w.num(m[c])]); } else put(c, v);
+  }
+  (w.tail ||= new WeakSet()).add(a[start]);
+  return true;
+}
+
+export const XKEY = '_tbl', CHUNK = 250, MAX_CHUNKS = 48; // XDATA nesne başına 16 KB ile sınırlıdır
+const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+/** Tablo bloğunun metin özeti: başka CAD'de blok değiştirildiyse kayıtlı model geçersizdir */
+export const blockSig = (b) => contentHash({ t: (b?.entities || []).filter((x) => x.type === 'MTEXT' || x.type === 'TEXT').map((x) => dec(x.text).replace(/\s+/g, '')) });
+/** Model + stil → XDATA parçaları ([] sığmıyorsa) */
+export function tableChunks(doc, e) {
+  const { fd, ...S } = tableStyleOf(doc, e._tbl.style);
+  const s = b64(deflateSync(strToU8(JSON.stringify({ T: e._tbl, S, g: blockSig(doc.blocks.get(e.name)) })), { level: 9 }));
+  const out = [];
+  for (let i = 0; i < s.length; i += CHUNK) out.push(s.slice(i, i + CHUNK));
+  return out.length <= MAX_CHUNKS ? out : [];
+}
+/** VOLTCAD XDATA'sına yazılacak alanlar (registerXdataField.items) */
+export function tableXdata(e, doc, w) {
+  if (!isTable(e) || w?.inBlockDef || (w && keepsNative(e, w.doc, w.srcPtr))) return [];
+  const L = tableChunks(doc, e);
+  return L.map((s, i) => [`${XKEY}${i}`, i ? s : `${L.length}:${s}`]);
+}
+/** XDATA → e._tbl (ve belgede olmayan stil) */
+export function tableFromXdata(e, d, doc) {
+  const s0 = d.get(`${XKEY}0`);
+  if (typeof s0 !== 'string' || e.type !== 'INSERT') return false;
+  const m = /^(\d+):(.*)$/s.exec(s0);
+  if (!m || +m[1] > MAX_CHUNKS) return false;
+  let s = m[2];
+  for (let i = 1; i < +m[1]; i++) { const x = d.get(`${XKEY}${i}`); if (typeof x !== 'string') return false; s += x; }
+  let o; try { o = JSON.parse(strFromU8(inflateSync(unb64(s)))); } catch { return false; }
+  const T = sanitizeTable(o?.T);
+  if (!T || (o.g && blockSig(doc.blocks.get(e.name)) !== o.g)) return false;
+  e._table = true; e._tbl = T;
+  if (o.S?.name) (doc._tblS ||= {})[o.S.name] = o.S; // stiller dosyanın kendi stilleri okunduktan sonra eklenir
+  return true;
+}
+/** XDATA ile gelen stiller: dosyada aynı adlı stil yoksa eklenir */
+export function mergeXdataStyles(doc) {
+  const L = doc._tblS; delete doc._tblS;
+  if (!L) return;
+  if (!doc.tableStyles) doc.tableStyles = { cur: Object.keys(L)[0], tbl: {} };
+  for (const [n, S] of Object.entries(L)) if (!Object.keys(doc.tableStyles.tbl).some((k) => up(k) === up(n))) doc.tableStyles.tbl[n] = normalizeTableStyle(S, n);
+  styleTable(doc);
+}

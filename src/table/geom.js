@@ -7,6 +7,14 @@ import { layoutMText } from '../text/mtextlayout.js';
 import { hexToRgb } from '../colors.js';
 import { isTable, nRows, nCols, cellAt, covered, mergeRoot, merges, cellFormat, edgeStyle, tableStyleOf, minRow, rowClass, recalc } from './model.js';
 
+/** Tablonun geçerli stili: tablo stili × tablo ölçeği (T.k) + tabloya özgü hücre boşlukları (T.hm, T.vm) */
+export function styleFor(doc, T) {
+  const S = tableStyleOf(doc, T.style), k = T.k > 0 ? T.k : 1;
+  if (T.hm == null && T.vm == null && k === 1) return S;
+  const cls = (c) => ({ ...c, h: c.h * k });
+  return { ...S, hm: T.hm ?? S.hm * k, vm: T.vm ?? S.vm * k, title: cls(S.title), header: cls(S.header), data: cls(S.data) };
+}
+
 const sum = (a, i, j) => { let s = 0; for (let k = i; k < j; k++) s += a[k]; return s; };
 export const tableWidth = (T) => sum(T.cols, 0, T.cols.length);
 export const tableHeight = (T) => sum(T.rows, 0, T.rows.length);
@@ -179,7 +187,7 @@ function hash(s) {
 }
 /** Tablonun çizim anahtarı: model + stil + kullanılan yazı stillerinin genişlikleri */
 export function tableKey(doc, T) {
-  const S = tableStyleOf(doc, T.style);
+  const S = styleFor(doc, T);
   return hash(JSON.stringify([T, S]));
 }
 /** Modelden bloğu kurar (varsa kullanır) ve adını döndürür */
@@ -188,7 +196,7 @@ export function ensureTableBlock(doc, T) {
   for (let k = n; ; k++) {
     const name = '*U' + k, b = doc.blocks.get(name);
     if (b && b._tkey !== key) continue; // özet çakışması ya da dosyadaki başka blok
-    if (!b) doc.blocks.set(name, { name, basePoint: { x: 0, y: 0, z: 0 }, entities: tableEntities(doc, T, tableStyleOf(doc, T.style)), _tkey: key });
+    if (!b) doc.blocks.set(name, { name, basePoint: { x: 0, y: 0, z: 0 }, entities: tableEntities(doc, T, styleFor(doc, T)), _tkey: key });
     return name;
   }
 }
@@ -207,7 +215,7 @@ export function pruneTableBlocks(doc, names) {
 }
 /** Değişen tabloyu hazırlar: formüller, satır yükseklikleri, blok. e yerinde değişir. grow: satırlar içeriğe göre büyüsün */
 export function refreshTable(doc, e, { grow = true } = {}) {
-  const S = tableStyleOf(doc, e._tbl.style);
+  const S = styleFor(doc, e._tbl);
   recalc(e._tbl);
   if (grow) growRows(doc, e._tbl, S);
   e.name = ensureTableBlock(doc, e._tbl);
