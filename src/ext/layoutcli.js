@@ -166,7 +166,7 @@ export function splitBox([x0, y0, x1, y1], how) {
     '4': [[x0, ym, xm, y1], [xm, ym, x1, y1], [x0, y0, xm, ym], [xm, y0, x1, ym]],
   }[how];
 }
-registerCommand(['MVIEW', 'MV', '-VPORTS', 'PENCERE'], 'mview');
+registerCommand(['-VPORTS'], 'mview'); // MVIEW, MV, PENCERE: çekirdek (editor.js)
 registerTool('mview', (ed) => {
   const title = t('GÖRÜNÜM PENCERESİ'), app = ed.app, s = { a: null, how: null };
   let tl;
