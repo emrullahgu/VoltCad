@@ -10,6 +10,7 @@ import { unitFactor } from './palettes.js';
 import { t, N_ } from './i18n.js';
 import { copyName, findLayout } from './layout/names.js';
 import { scaleVpModel } from './layout/vp.js';
+import { upName } from './vplayers.js';
 
 /** İçerik türleri (DesignCenter ağacındaki sıra) */
 export const KINDS = Object.freeze([
@@ -129,12 +130,13 @@ export function copyLayout(dst, src, L, name) {
   for (const v of vps) {
     if (v.clipUid) v.clipUid = by.has(v.clipUid) ? ensureUid(list[by.get(v.clipUid)]) : null;
     if (v.frozenLayers) v.frozenLayers = v.frozenLayers.map((n) => findCi(dst.layers.keys(), n)).filter(Boolean);
-    if (v.layerOvr) v.layerOvr = Object.fromEntries(Object.entries(v.layerOvr).map(([n, o]) => [findCi(dst.layers.keys(), n), o]).filter(([n]) => n != null));
+    if (v.layerOvr) v.layerOvr = Object.fromEntries(Object.entries(v.layerOvr).filter(([n]) => findCi(dst.layers.keys(), n) != null).map(([n, o]) => [upName(n), o])); // anahtar büyük harf (src/vplayers.js)
+    for (const o of Object.values(v.layerOvr || {})) if (o?.lt) addLtype(dst, src, o.lt);
   }
   // aynı çizimde: penceredeki model noktalarına bağlı ölçüler kopyanın kendi penceresine bağlanır (src/layout/transdim.js)
   if (dst === src && clip && list.length === ents.length) {
     const to = new Map((L.viewports || []).map((v, i) => [v.uid, ensureUid(vps[i])]));
-    ents.forEach((e, i) => { const r = e._dassoc?.r; if (r?.length && r.every((x) => x?.v && to.has(x.v))) list[i]._dassoc = { ...structuredClone(e._dassoc), r: r.map((x) => ({ ...x, v: to.get(x.v) })) }; });
+    ents.forEach((e, i) => { const r = e._dassoc?.r; if (r?.some(Boolean) && r.every((x) => !x || (x.v && to.has(x.v)))) list[i]._dassoc = { ...structuredClone(e._dassoc), r: r.map((x) => x && { ...x, v: to.get(x.v) }) }; });
   }
   dst.layouts = [...(dst.layouts || []), { ...extra, name, tab: (dst.layouts || []).length + 1, entities: list, viewports: vps }];
   for (const v of vps) {

@@ -36,6 +36,7 @@ import { x2State, x2Diff, entKey } from './x2model.js'; // u2-10a
 import { x2Patch } from './x2write.js'; // u2-10a
 import { isDynParam } from './x2prune.js'; // u2-10a
 import { vpLtypes } from '../vplayers.js'; // u2-10a
+import { vportSig } from '../layout/vportdxf.js'; // r6-pafta
 import { DXF_CODES, STANDARD, defaultStyle, normalizeStyle } from '../dimstyle.js';
 
 export const patchOptions = { enabled: true };
@@ -115,7 +116,7 @@ export function takeSnapshot(doc) {
   if (doc?.layerStates instanceof Map) for (const [k, s] of doc.layerStates) lstates.set(k, contentHash(s));
   const groups = new Map();
   if (doc?.groups instanceof Map) for (const [k, g] of doc.groups) groups.set(up(k), { name: g.name, desc: g.desc || '', selectable: g.selectable !== false, unnamed: !!g.unnamed, ids: [...(g.ids || [])] });
-  return { x2: x2State(doc), dims: dimState(doc), pages: pageState(doc), unitMm: unitToMeter(doc?.units) * 1000, ents, blocks, layers, luid, styles, ltypes, lstates, groups, own: ownNod(doc), layouts: layoutSig(doc), hdr: { units: doc?.units, ltscale: doc?.ltscale, psltscale: doc?.psltscale } };
+  return { vports: vportSig(doc), x2: x2State(doc), dims: dimState(doc), pages: pageState(doc), unitMm: unitToMeter(doc?.units) * 1000, ents, blocks, layers, luid, styles, ltypes, lstates, groups, own: ownNod(doc), layouts: layoutSig(doc), hdr: { units: doc?.units, ltscale: doc?.ltscale, psltscale: doc?.psltscale } };
 }
 
 /** Bu yazımda yama yolu denenecek mi */
@@ -452,6 +453,22 @@ function patchCore(doc, P, ctx) {
     return true;
   };
 
+  // ---------- r6-pafta: VPORTS bölmeleri ve adlı düzenler: değişen adın kaynak kayıtları tazeleriyle değişir (VoltCAD'in almadığı düzen aynen)
+  const vportAdd = [];
+  if (snap.vports) {
+    const st = sTab.get('VPORT'), ft = fTab.get('VPORT'), now = vportSig(doc);
+    const of = (D, tb, nu) => (tb?.recs || []).filter((i) => D.recs[i].type === 'VPORT' && up(recVal(D, D.recs[i], 2)) === nu);
+    for (const nu of new Set([...snap.vports.keys(), ...now.keys()])) {
+      if (snap.vports.get(nu) === now.get(nu)) continue;
+      const fresh = of(F, ft, nu), old = of(S, st, nu);
+      if (!fresh.length && (now.has(nu) || nu === '*ACTIVE')) { stats.tabNotWritten++; continue; }
+      for (const i of old) dropRec(i);
+      if (old.length) tabDelta.set('VPORT', (tabDelta.get('VPORT') || 0) - old.length);
+      vportAdd.push(...fresh);
+      stats.tabPatched++;
+    }
+  }
+
   // ---------- katman adı değişikliği (UID ile): kaynak kayıt yerinde yeniden adlandırılır (tutamaç, XDATA, uzantı sözlüğü kalır)
   const sLayer = sTab.get('LAYER'), fLayer = fTab.get('LAYER');
   const curLayers = new Map();
@@ -572,6 +589,7 @@ function patchCore(doc, P, ctx) {
   // ---------- kök sözlük ve sözlükler
   const sNodI = nodIndex(S), fNodI = nodIndex(F);
   const seeds = [];    // ilk içe alınacak taze kayıtlar [fi, yer]
+  for (const fi of vportAdd) seeds.push([fi, 'tab']);
   const groupCmp = []; // [fi, si] eşleşen GROUP nesneleri
   const replacedRoots = new Set();
   const matchDict = (fi, si, depth) => {

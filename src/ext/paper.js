@@ -12,7 +12,7 @@ import { initVpLayers, setEditingViewport } from '../vplayers.js';
 import { ensureUid, newUid } from '../uid.js';
 import { linePath } from '../editor.js';
 import { askObjects } from '../commands/util.js';
-import { vpBox, setVpBox, vpMap, vpLocked, vpOff, vpScaleN, setVpScaleN, setVpTwist, vpModelCenter, setVpModelCenter, fitVp, splitBox, clipCandidate, clipItem, transformVp, norm360 } from '../layout/vp.js';
+import { vpBox, setVpBox, vpMap, vpLocked, vpOff, vpScaleN, setVpScaleN, setVpTwist, vpModelCenter, setVpModelCenter, fitVp, splitBox, clipCandidate, clipItem, clipRing, transformVp, norm360 } from '../layout/vp.js';
 import { isVp, vpIdOf, editVps } from '../layout/vpitems.js';
 import { msModelView, msPaperView } from '../layout/vpdraw.js';
 import { enterMspace, leaveMspace, clickOutside, vpMax, vpMin, commitMspaceView } from '../layout/mspace.js';
@@ -72,11 +72,23 @@ function addVps(pd, boxes) {
 }
 /** Kapalı nesneyi pencere sınırı yapar */
 function addClipped(pd, clip, ents = []) {
-  const uid = ensureUid(clip), tmp = ents.length ? null : [...pd.items.values()].find((it) => it.e === clip);
+  const uid = ensureUid(clip);
+  if (flatRing(ents.length ? ringOfPts(clip.vertices) : clipRing(pd, { clipUid: uid }))) { say(t('Pencere boyutu sıfırdan büyük olmalı'), true); return false; }
+  const tmp = ents.length ? null : [...pd.items.values()].find((it) => it.e === clip);
   const b = tmp?.bbox || polyBox(clip), vp = makeViewport(b);
   vp.clipUid = uid;
   pd.commit(t('Görünüm penceresi'), [...ents, vp].map((e) => ({ id: newItemId(), before: null, after: e, keepUid: true })));
   say(tn('{n} pencere eklendi — ölçek {s}', 1, { s: scaleName(vp) }));
+  return true;
+}
+const ringOfPts = (V) => V.flatMap((v) => [v.x, v.y]);
+/** Halkanın bütün noktaları tek doğru üzerinde (alanı yok): pencere sınırı olamaz */
+function flatRing(r) {
+  if (!r) return false;
+  let far = 0, ux = 0, uy = 0;
+  for (let i = 2; i < r.length; i += 2) { const dx = r[i] - r[0], dy = r[i + 1] - r[1], d = Math.hypot(dx, dy); if (d > far) { far = d; ux = dx / d; uy = dy / d; } }
+  for (let i = 2; i < r.length; i += 2) if (Math.abs((r[i] - r[0]) * uy - (r[i + 1] - r[1]) * ux) > 1e-6) return false;
+  return true;
 }
 const polyBox = (e) => { const X = e.vertices.map((v) => v.x), Y = e.vertices.map((v) => v.y); return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; };
 const polyEnt = (pts) => ({ type: 'LWPOLYLINE', uid: newUid(), _vpBoundary: true, layer: VP_LAYER, colorIndex: 256, flag: 1, vertices: pts.map(([x, y]) => ({ x, y, bulge: 0 })) });
@@ -106,7 +118,7 @@ function askPoly(ed, z, title, done, first = null) {
   const pts = first ? [first] : [];
   z.base = () => pts.at(-1);
   z.preview = (ctx, r, c) => { if (pts.length) { ctx.setLineDash([6, 4]); linePath(ctx, r, [...pts, c, pts[0]]); ctx.setLineDash([]); } };
-  const finish = () => { if (pts.length < 3) { say(t('En az 3 nokta gerekli'), true); return; } z.base = z.preview = undefined; done(pts); };
+  const finish = () => { if (pts.length < 3) { say(t('En az 3 nokta gerekli'), true); return; } if (flatRing(pts.flat())) { say(t('Pencere boyutu sıfırdan büyük olmalı'), true); return; } z.base = z.preview = undefined; done(pts); };
   const next = () => prompt(ed, z, pts.length ? t('Sonraki noktayı belirtin') : t('Başlangıç noktasını belirtin'), { title, keywords: pts.length > 1 ? [PLINE_KEYS.close, PLINE_KEYS.undo] : [],
     onPoint: (p) => { pts.push([p[0], p[1]]); next(); }, onEnter: () => { if (pts.length) finish(); else ed.finishTool(); return true; },
     onKeyword: (id) => { if (id === 'close') finish(); else { pts.pop(); next(); } return true; } });
@@ -174,7 +186,9 @@ paperTool('vpclip', (ed, z) => {
         const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => !isVp(it.e)), e = pd.items.get(id)?.e;
         if (!e || !clipCandidate(e)) { say(t('Kapalı çoklu çizgi, daire, elips, spline ya da bölge seçin'), true); return; }
         if (pd._vps.L.viewports.some((v) => v !== vp && v.clipUid && v.clipUid === e.uid)) { say(t('Bu nesne zaten bir pencerenin sınırı'), true); return; }
-        change(t('Pencereyi kırp'), ensureUid(e));
+        const uid = ensureUid(e);
+        if (flatRing(clipRing(pd, { clipUid: uid }))) { say(t('Pencere boyutu sıfırdan büyük olmalı'), true); return; }
+        change(t('Pencereyi kırp'), uid);
       } });
   });
 });
@@ -274,9 +288,10 @@ function dimSpace(e, s, paper, vp) {
   if (dimKind(e) !== 'ang') e._lfac = +((e._lfac || 1) / s).toPrecision(12);
   const r = e._dassoc?.r, n = dimSlots(e).length;
   if (paper) { // z: katsayıya uygulanmış oran — bağ kurulurken ikinci kez çarpılmasın (transdim.js TRANS.scale)
-    if (vp?.uid && dimKind(e) === 'lin') e._dassoc = { v: 1, r: Array.from({ length: n }, (_, i) => ({ ...(r?.[i]?.v ? {} : r?.[i]), v: vp.uid, z: s, f: e._lfac })) };
+    if (vp?.uid && ['lin', 'ang'].includes(dimKind(e)) && r?.some((x) => x && !x.v)) e._dassoc = { ...e._dassoc, r: r.map((x) => (x ? { ...x, v: vp.uid, z: s, ...(dimKind(e) === 'lin' ? { f: e._lfac } : {}) } : null)) }; // bağsız uç bağsız kalır
+    else if (vp?.uid && dimKind(e) === 'lin') e._dassoc = { v: 1, r: Array.from({ length: n }, (_, i) => ({ v: vp.uid, z: s, f: e._lfac })) };
   } else if (r) {
-    if (vp && r.every((x) => x?.v === vp.uid)) e._dassoc = { v: 1, r: r.map(({ v, z, f, ...x }) => { void v; void z; void f; return x; }) };
+    if (vp && r.some(Boolean) && r.every((x) => !x || x.v === vp.uid)) e._dassoc = { v: 1, r: r.map((x) => { if (!x) return null; const { v, z, f, ...q } = x; void v; void z; void f; return q; }) };
     else delete e._dassoc;
   }
 }

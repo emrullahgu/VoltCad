@@ -524,7 +524,7 @@ export class Editor {
   /** UCS simgesi: orijin görünürse orijinde, değilse sol altta */
   drawUcsIcon(ctx, r) {
     if (this.app.inLayout) return;
-    const c = this.ucs, a = (c?.a || 0) + (r.layout?.active ? vpTwist(r.layout.active.vp) : 0);
+    const c = this.ucs, a = (c?.a || 0) + vpTwist(r.layout?.active?.vp || r.maxView?.vp);
     let [sx, sy] = c ? r.toScreen(c.o[0], c.o[1]) : [0, 0];
     const [gx, gy, gw, gh] = regionOf(r), atOrigin = c && sx > gx + 20 && sy > gy + 20 && sx < gx + gw - 60 && sy < gy + gh - 20; // bölge: tuval, bölme (VPORTS) ya da pencere
     if (!atOrigin) { sx = gx + 30; sy = gy + gh - 70; }

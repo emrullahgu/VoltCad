@@ -2,6 +2,7 @@
 // Dosya "Şablondan pafta" ile yeniden alınır. Belge: docs/features/pafta.md
 import { CadDocument } from '../document.js';
 import { copyLayout } from '../content.js';
+import { upName } from '../vplayers.js';
 
 export function layoutTemplateDoc(doc, L) {
   const d = new CadDocument();
@@ -9,10 +10,10 @@ export function layoutTemplateDoc(doc, L) {
   if (doc._dimStyles) d._dimStyles = structuredClone(doc._dimStyles);
   // pencerede donuk / geçersiz kılınan katmanlar: şablonu alan çizimde de aynı adlı katmana uygulanır
   for (const v of L.viewports || []) for (const n of [...(v.frozenLayers || []), ...Object.keys(v.layerOvr || {})]) {
-    const y = !d.layers.has(n) && doc.layers.get(n);
-    if (!y) continue;
+    const [key, y] = [...doc.layers].find(([k]) => upName(k) === upName(n)) || []; // geçersiz kılma anahtarı büyük harftir
+    if (!y || d.layers.has(key)) continue;
     const { uid, handle, ...rec } = structuredClone(y); void uid; void handle;
-    d.layers.set(n, rec);
+    d.layers.set(key, rec);
     const lt = String(rec.lt || '').toUpperCase(), def = lt && !d.ltypes.has(lt) && doc.ltypes.get(lt);
     if (def) d.ltypes.set(lt, structuredClone(def));
   }
