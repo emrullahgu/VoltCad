@@ -12,7 +12,7 @@ import { SHORTCUTMENU_DEFAULT, SHORTCUTMENUDURATION_DEFAULT } from '../cmdkeys.j
 import { menuMode, buildCanvasMenu, rmbFromBits, bitsFromRmb, commandDisplayName } from '../cmdline/ctxmenu.js';
 import { parsePromptOptions } from '../touch/palette.js';
 import { isAllowedInReview } from '../review/mode.js';
-import { keyboardOpener } from '../ui/focus.js';
+import { keyboardOpener, noCtrl } from '../ui/focus.js';
 import { showHints } from '../ui/menu/keytips.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
@@ -171,7 +171,7 @@ function onKey(e) {
     case 'Tab': stop(); if (i >= 0) leaveMenu(true); return;
     case 'Backspace': if (hints) { stop(); hints.back(); } return;
     default:
-      if (e.key.length !== 1 || e.ctrlKey || e.metaKey) return;
+      if (e.key.length !== 1 || !noCtrl(e)) return;
       if (hints) { stop(); if (e.repeat) return; const b = hints.pick(e.key, e.code); if (b) { b.focus(); activate(level, b); } return; }
       if (e.altKey) return;
       if (i < 0) { closeMenus(); return; } // yazmaya başlamak odaksız menüyü kapatır

@@ -78,6 +78,7 @@ test('Alt: bırakınca harfler çıkar, menü harfi menüyü, öğe harfi komutu
 test('Alt+harf tek adımda açar; uzun basış ipucunu iptal etmez; Alt+tık ve Alt+rakam açmaz; komut satırından da çalışır', () => {
   const w = world(), inp = new El('input'); body.append(inp); inp.focus();
   press('Alt', { altKey: true }); press('d', { altKey: true }); assert.ok(menuOpen()); press('Alt', {}, 'keyup'); assert.ok(menuOpen());
+  press('k', { ctrlKey: true }); assert.deepEqual(w.log, [], 'Ctrl+harf ipucu değildir'); press('k', { altKey: true }); assert.deepEqual(w.log, ['QSAVE'], 'Alt basılı tutulabilir');
   closeMenus(); inp.focus();
   press('Alt', { altKey: true }); press('Alt', { altKey: true, repeat: true }); press('Alt', {}, 'keyup'); assert.ok(w.tips.active);
   alt(); assert.ok(!w.tips.active); assert.equal(document.activeElement, inp, 'ikinci Alt odağı geri verir');

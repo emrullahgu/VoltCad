@@ -1,6 +1,7 @@
 // Tuş ipuçları (AutoCAD KeyTips): Alt sonrası menü, şerit sekmesi ve düğmelerde görünen harfler.
 // Harfler görünen etiketlerden üretilir. Kısayol atamaları ve komut çözümlemesi değişmez.
 import { t } from '../../i18n.js';
+import { noCtrl } from '../focus.js';
 
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const fold = (s) => s.toUpperCase().normalize('NFD').replace(/[^A-Z]/g, '');
@@ -121,7 +122,7 @@ export function installKeyTips({ chrome, bar, ribbon, launcher, alt, menuOpen, c
   window.addEventListener('keydown', (e) => {
     const was = armed;
     armed = false;
-    if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.getModifierState?.('AltGraph') || blocked()) { clear(); return; }
+    if (e.defaultPrevented || e.isComposing || !noCtrl(e) || e.getModifierState?.('AltGraph') || blocked()) { clear(); return; }
     if (e.key === 'Alt') { armed = alt && !e.shiftKey && !editing(e.target) && !menuOpen() && (!e.repeat || was); return; }
     if (!hints && e.altKey && !e.shiftKey && !e.repeat && !menuOpen() && !editing(e.target)) {
       if (!alt && e.code === 'KeyM') { stop(e); start(); return; }

@@ -11,6 +11,10 @@ if (HAS_DOM && window.addEventListener && document.addEventListener) {
   window.addEventListener('blur', () => { away = { el: document.activeElement, was: keyFocus }; }); // Alt+Tab dönüşünde aynı öğe eski türünü korur
 }
 const CONTROL = 'button, summary, a, [role="button"], [role="tab"], [role="menuitem"]';
+/** Ctrl ve ⌘ basılı değil (Alt olabilir: tuş ipuçlarında Alt basılı tutulabilir) */
+export const noCtrl = (e) => !e.ctrlKey && !e.metaKey;
+/** Ctrl, ⌘ ve Alt basılı değil: gezinme tuşları değiştiricili basışı uygulama kısayollarına bırakır */
+const plainKey = (e) => noCtrl(e) && !e.altKey;
 /**
  * Enter / Boşluk odaktaki düğmenin mi: yalnız düğmeye klavyeyle gelindiyse. Fareyle tıklanan araç düğmesi odakta kalsa da
  * Boşluk ve Enter komutundur (son komutu yineler).
@@ -53,7 +57,7 @@ export function arrowGroup(o) {
   }
   /** @returns {boolean} tuş kullanıldı mı */
   function key(e) {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
+    if (!plainKey(e) || e.shiftKey) return false;
     const L = list(), i = L.indexOf(e.target);
     if (i < 0) return false;
     let k;
@@ -107,7 +111,7 @@ export function moveRegion(canvas, dir) {
 /** Masaüstü: F6 / Shift+F6. Tarayıcıda F6 tarayıcının kendi bölge tuşudur, dokunulmaz */
 export function installRegionKeys({ canvas, blocked }) {
   window.addEventListener('keydown', (e) => {
-    if (e.key !== 'F6' || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented || blocked()) return;
+    if (e.key !== 'F6' || !plainKey(e) || e.defaultPrevented || blocked()) return;
     e.preventDefault(); e.stopPropagation();
     if (!e.repeat) moveRegion(canvas, e.shiftKey ? -1 : 1);
   }, true);
@@ -152,7 +156,7 @@ export function installTabs(root, sel) {
   root.addEventListener('keydown', (e) => {
     const L = all(), i = L.indexOf(e.target), rtl = document.documentElement?.dir === 'rtl', n = L.length;
     const k = { ArrowRight: i + (rtl ? -1 : 1), ArrowLeft: i + (rtl ? 1 : -1), Home: 0, End: n - 1 }[e.key];
-    if (i < 0 || k == null || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (i < 0 || k == null || !plainKey(e)) return;
     e.preventDefault(); e.stopPropagation();
     const b = L[(k + n) % n];
     b.click(); paint(); b.focus();
@@ -175,7 +179,7 @@ export function installDialogKeys(dlg) {
   if (typeof MutationObserver !== 'undefined') new MutationObserver(name).observe(dlg, { childList: true, subtree: true });
   dlg.addEventListener('keydown', (e) => {
     const f = e.target;
-    if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || f.tagName !== 'INPUT' || f.closest('.dcl')) return;
+    if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || !plainKey(e) || e.shiftKey || f.tagName !== 'INPUT' || f.closest('.dcl')) return;
     if (!dlg.querySelector('.actions .btn.primary')) return;
     e.preventDefault();
     // tabloda satır doldururken ve arama kutusunda Enter pencereyi kapatmaz
