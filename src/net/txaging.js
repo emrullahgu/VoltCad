@@ -156,6 +156,10 @@ export function simulateSeries(series, params, opts = {}) {
 export function simulateCycle(input = {}) {
   const p = normalizeParams(input.params || {});
   if (p.errors.length) return { ok: false, errors: p.errors, warnings: [] };
+  // okunamayan değer sessizce 0 yük / 20 °C sayılmaz: sonuç iyimser çıkardı
+  const bad = (v, min) => !(num(v) >= min);
+  if (Array.isArray(input.profile) && input.profile.some((v) => bad(v, 0))) return { ok: false, errors: [t('Yük profilinde okunamayan ya da negatif değer var (K ≥ 0 girin)')], warnings: [] };
+  if (input.ambient != null && (Array.isArray(input.ambient) ? input.ambient : [input.ambient]).some((v) => bad(v, -273))) return { ok: false, errors: [t('Ortam sıcaklığında okunamayan değer var')], warnings: [] };
   const prof = (Array.isArray(input.profile) ? input.profile : []).map((v) => Math.max(0, num(v, 0)));
   if (prof.length !== 24) return { ok: false, errors: [t('Yük profili 24 saatlik değer içermeli')], warnings: [] };
   const amb = Array.isArray(input.ambient) ? input.ambient.map((v) => num(v, 20)) : Array(24).fill(num(input.ambient, 20));

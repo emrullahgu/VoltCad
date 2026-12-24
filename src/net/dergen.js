@@ -165,7 +165,7 @@ export function invSC(src, cfg = null) {
 
 /**
  * Durum için evirici enjeksiyonu (şebekeye doğru +): {P kW, Q kVAr}.
- *   FV: maxgen'de P = ayar P ?? Sr·cos φ (Sr ile sınırlı), diğer durumlarda 0.
+ *   FV: maxgen'de P = ayar P ?? Sr·cos φ (S = P/cos φ ≤ Sr olacak biçimde sınırlı), diğer durumlarda 0.
  *   Depolama: maxgen'de kipine göre (+P deşarj, −Pch şarj, 0 boşta); charge durumunda −Pch; diğerlerinde 0.
  *   Q = P·tan(acos cos φ); 'cap' +, 'ind' − (şarjda cos φ = 1 kabul).
  */
@@ -174,7 +174,7 @@ export function injection(src, cfg, kase) {
   const Sr = pos(p.Sr);
   if (!cfg?.on || !Sr) return { P: 0, Q: 0 };
   const pf = clamp(cfg.pf, 0.1, 1, 1);
-  const Pmax = Math.min(pos(cfg.P) ?? Sr * pf, Sr);
+  const Pmax = Math.min(pos(cfg.P) ?? Sr * pf, Sr * pf); // görünür güç S = P/cos φ ≤ Sr (P = Sr alınsa Q fazladan sayılır, endüktif ayarda yükselme düşük çıkardı)
   const Pch = Math.min(pos(cfg.Pch) ?? Pmax, Sr);
   const qOf = (P) => { const q = P * Math.tan(Math.acos(pf)); return cfg.q === 'cap' ? q : -q; };
   if (src.srcKind === 'pv') return kase === 'maxgen' ? { P: Pmax, Q: qOf(Pmax) } : { P: 0, Q: 0 };

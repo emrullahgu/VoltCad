@@ -79,3 +79,20 @@ test('IEC 60287: metal olmayan bitişik borularda T4 Kennelly (ρ/2π·[ln 2u + 
   const p = rateCable(C240, { ...inst, duct: 'PE' });
   assert.ok(p.ok, p.errors?.join()); assert.match(p.T4method, /metal olmayan/); assert.equal(p.T3k, 1);
 });
+
+test('evirici: görünür güç S = √(P² + Q²) ≤ Sr (P girilse de cos φ ayarı Sr içinde kalır)', async () => {
+  const { injection, normalizeDg } = await import('../src/net/dergen.js');
+  const cfg = normalizeDg({ sources: { a: {} } }).sources.a;
+  const i = injection({ srcKind: 'pv', params: { Sr: 100 } }, { ...cfg, P: 100, pf: 0.9, q: 'ind' }, 'maxgen');
+  assert.ok(Math.abs(Math.hypot(i.P, i.Q) - 100) < 1e-9);
+  assert.ok(Math.abs(i.P - 90) < 1e-9 && i.Q < 0);
+});
+
+test('trafo yaşlanması: okunamayan yük ya da ortam değeri 0 sayılmaz, reddedilir', async () => {
+  const { simulateCycle } = await import('../src/net/txaging.js');
+  const params = { cooling: 'DIST', R: 6, dThetaOr: 55, dThetaHr: 23 };
+  assert.ok(simulateCycle({ params, profile: Array(24).fill(1), ambient: 20 }).ok);
+  assert.ok(simulateCycle({ params, profile: Array(24).fill(1) }).ok);
+  for (const v of ['1.0.0', '', -0.2]) assert.equal(simulateCycle({ params, profile: [...Array(23).fill(1), v], ambient: 20 }).ok, false);
+  assert.equal(simulateCycle({ params, profile: Array(24).fill(1), ambient: 'sıcak' }).ok, false);
+});

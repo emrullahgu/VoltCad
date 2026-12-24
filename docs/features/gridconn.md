@@ -52,7 +52,7 @@ değerlendirmesi (CSV)…" vardır. LISP: `(vc:gesbaglanti-du)` bağlantı nokta
 
 - **Ayarlar**: temel işletme modu, bağlantı noktası barası (boş: proje kaynağının bağlantı noktası), bağlantı seviyesi
   (otomatik / AG / OG), en düşük ve en yüksek yük yüzdesi (bağlı güce göre; pano ks ayrıca uygulanır), ihracat sınırı.
-- **Üretim kaynakları** (AGMODELI ile eklenir): açık / kapalı, P (boş: Sr·cos φ, Sr ile sınırlı), cos φ ve Q yönü
+- **Üretim kaynakları** (AGMODELI ile eklenir): açık / kapalı, P (boş: Sr·cos φ; girilen değer de Sr·cos φ ile sınırlanır, görünür güç Sr'yi aşamaz), cos φ ve Q yönü
   (endüktif: Q çeker, kapasitif: Q verir), bağlantı (3F / L1 / L2 / L3), k = Ik/Ir (boş: kaynağın "Ik sınırı" parametresi,
   o da yoksa 1,5), depolama kipi (deşarj / şarj / boşta) ve şarj gücü, evirici bağlantı kablosu (L, S).
 - **Kural kümesi**: her denetim açılıp kapatılabilir, değeri değiştirilebilir (dosyadaki değer yer tutucu olarak görünür;
