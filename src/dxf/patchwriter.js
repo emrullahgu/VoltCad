@@ -14,6 +14,7 @@
 // Uygun olmayan durumda (kaynak yok/bozuk, R12, DXFPASS = 0, pafta yapısı değişti, hata) null döner: çağıran tam yeniden yazar.
 import { isProxyType, proxyClassId, classKey, recodeBody } from '../proxy/data.js'; // Ü2.7
 import { contentHash, normHandle } from '../dxfident.js';
+import { fingerprint } from './fingerprint.js'; // varlık: aynı oturumda değişti mi
 import { acdsRecord } from '../acis/decrypt.js';
 import { prunePatchLinks, nullDeadPointers } from './patchlinks.js';
 import { passOptions } from '../dxfpass.js';
@@ -99,11 +100,11 @@ const OWN_NOD = {
 const ownNod = (doc) => { const o = new Set(); for (const [k, fn] of Object.entries(OWN_NOD)) { try { if (fn(doc)) o.add(k); } catch { o.add(k); } } return o; };
 
 /**
- * Yükleme sonrası (tüm yükleme kancalarından sonra) durum görüntüsü: değişiklik algısı içerik özetiyle (dxfident contentHash).
+ * Yükleme sonrası (tüm yükleme kancalarından sonra) durum görüntüsü: değişiklik algısı içerik özetiyle (varlık: fingerprint.js, tanım: dxfident contentHash).
  */
 export function takeSnapshot(doc) {
   const ents = new Map();
-  for (const [k, e] of stateKeys(doc)) ents.set(k, contentHash(e));
+  for (const [k, e] of stateKeys(doc)) ents.set(k, fingerprint(e));
   const blocks = new Map();
   for (const [name, b] of doc?.blocks || []) if (!SPACE_RE.test(name)) blocks.set(up(name), blockSig(doc, b, name));
   const layers = new Map(), luid = new Map();
@@ -128,7 +129,7 @@ export function patchUnchanged(doc, opts = {}) {
   const out = new Set();
   const snap = doc?._srcSnap;
   if (!patchActive(doc, opts) || !snap) return out;
-  for (const [k, e] of stateKeys(doc)) { const h = snap.ents.get(k); if (h && contentHash(e) === h) out.add(e); }
+  for (const [k, e] of stateKeys(doc)) { const h = snap.ents.get(k); if (h && fingerprint(e) === h) out.add(e); }
   return out;
 }
 
@@ -384,7 +385,7 @@ function patchCore(doc, P, ctx) {
         const e = cur.get(key);
         if (!e) { for (const i of g) dropRec(i); stats.deleted++; continue; }
         if (f) f.used = true;
-        if (contentHash(e) === snap.ents.get(key)) { stats.kept++; keptE.push({ g, e, f }); continue; }
+        if (fingerprint(e) === snap.ents.get(key)) { stats.kept++; keptE.push({ g, e, f }); continue; }
         if (!f) { stats.notWritten++; continue; } // yazıcı bu nesneyi yazmadı: kaynak korunur (değişiklik kayıp raporunda)
         repl.set(g[0], { g, f });
         for (let k = 1; k < g.length; k++) drop.add(g[k]);
@@ -393,7 +394,7 @@ function patchCore(doc, P, ctx) {
       }
       if (c.pfx === 's' && snap.ents.has('v|' + h)) { // pafta penceresi: yazıcı özgün tutamacı taşımaz → değişiklik yazılamaz
         const e = cur.get('v|' + h);
-        if (!e) { for (const i of g) dropRec(i); stats.deleted++; } else if (contentHash(e) !== snap.ents.get('v|' + h)) stats.vpChanged++;
+        if (!e) { for (const i of g) dropRec(i); stats.deleted++; } else if (fingerprint(e) !== snap.ents.get('v|' + h)) stats.vpChanged++;
         else stats.kept++;
         continue;
       }
