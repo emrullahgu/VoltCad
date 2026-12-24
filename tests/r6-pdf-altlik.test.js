@@ -165,9 +165,12 @@ test('IPC: PDF yalnız %PDF- imzasıyla okunur; resim uzantılı PDF reddedilir'
 });
 
 test('DWG hattı çerçeve yazar; .vcad ve blok içi altlık korunur; kırpılmış altlıktan çizgi çıkarma dünya koordinatında', async () => {
-  const { toNative, fromNative } = await import('../src/native.js').catch(() => ({})), V = await import('../src/ext/imagevector.js'), { vectorize } = await import('../src/raster/vectorize.js');
+  const V = await import('../src/ext/imagevector.js'), { vectorize } = await import('../src/raster/vectorize.js');
   const d = X.open(underlayDxf()), o = writeDxf2004(d, { dwg: true, patch: false }); assert.equal(U(o).length, 0); assert.ok(X.recsOf(o).filter((r) => /LINE$/.test(r.type)).length >= 3);
-  if (toNative && fromNative) { const q = fromNative(JSON.parse(JSON.stringify(toNative(d)))); assert.equal(unders(q).length, 2); }
+  const frames = (q) => [...q.items.values()].filter((i) => isPdfUnderlay(i.e)).map((i) => i.prims.filter((p) => p.t !== 'img').length);
+  assert.ok(frames(d).some((n) => n > 0)); d._pdfFrame = 0;
+  const q = new d.constructor(); q.loadNative(JSON.parse(JSON.stringify(d.toNative())), 'a.vcad'); assert.equal(q._pdfFrame, 0); assert.equal(rasterState(q.blocks).pdfFrame, 0);
+  assert.deepEqual([...q.items.values()].map((i) => i.e).filter(isPdfUnderlay), JSON.parse(JSON.stringify([...d.items.values()].map((i) => i.e).filter(isPdfUnderlay)))); assert.ok(frames(q).every((n) => n > 0), 'dosya bulunamadıkça çerçeve hep görünür'); d._pdfFrame = undefined;
   d.blocks.set('ALT', { name: 'ALT', basePoint: { x: 0, y: 0, z: 0 }, entities: [makePdfUnderlay({ path: 'b.pdf', key: 'b - 1', wpt: 10, hpt: 10, x: 0, y: 0, scale: 1 })] });
   d.addEntities('e', [{ type: 'INSERT', layer: '0', name: 'ALT', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }]);
   for (const w of [writeDxf2004(d), writeDxf2004(d, { patch: false })]) { assert.equal(U(w).length, 3); assert.equal(X.open(w).blocks.get('ALT').entities[0]._idef.path, 'b.pdf'); }

@@ -8,13 +8,14 @@ DXF ve DWG çizimlerindeki dosya başvurulu resimler (vaziyet planı, taranmış
 
 | Komut | Takma adlar | İşlev |
 |---|---|---|
-| `-IMAGEATTACH` | `RESIMBAGLA` | Resim dosyasını başvuru olarak ekler: dosya → yol türü (tam / göreli / yalnız ad) → sol alt köşe → genişlik |
+| `IMAGEATTACH` | `IMAGE`, `RESIM`, `-IMAGEATTACH`, `RESIMBAGLA` | Resim dosyasını başvuru olarak ekler (PDF seçilirse [PDF altlığı](pdf-altlik.md)): dosya → yol türü (tam / göreli / yalnız ad) → sol alt köşe → genişlik |
 | `IMAGECLIP` | `ICL`, `RESIMKIRP` | Kırpma: Aç, Kapat, Sil, Yeni sınır (dikdörtgen, çokgen, ters) |
 | `IMAGEADJUST` | `IAD`, `RESIMAYAR` | Parlaklık, karşıtlık, soldurma (0–100) |
 | `-IMAGE` | `IMAGELIST`, `RESIMLISTE` | Resim listesini (Dış referanslar paleti) açar |
 | `IMAGEFRAME` | – | Sistem değişkeni: 0 çerçeve yok, 1 ekranda ve çıktıda, 2 yalnız ekranda |
 
-- `IMAGE` ve `IMAGEATTACH` şimdilik eski **gömülü altlık** komutunu açar (taranmış plan üstüne çizim). Gömülü altlık DXF/DWG'ye resim olarak yazılmaz. DXF/DWG'ye gidecek resim için `-IMAGEATTACH` kullanın.
+- Ekleme penceresinde **Çizime göm** seçilirse resim `.vcad` içinde saklanır, DXF/DWG'ye resim olarak yazılmaz. Web sürümünde varsayılan budur; TIFF gömülemez. Eski gömülü altlık penceresi `ALTLIK` komutundadır.
+- Taranmış planı iki noktadan ölçeklemek için `ALTLIKOLCEK`, çizgiye çevirmek için `RESIMCIZGI` ([pdf-altlik](pdf-altlik.md)).
 - Özellikler paletinde resmin parlaklık, karşıtlık, soldurma ve kırpma durumu değiştirilebilir.
 - Resim parçalanamaz (`EXPLODE`).
 
@@ -45,7 +46,7 @@ Resim yolu çizim dosyasından gelir, yani güvenilmez:
 
 ## Biçimler
 
-PNG, JPEG, BMP, GIF, WebP ve TIFF. TIFF kendi çözücümüzle açılır (şerit düzeni; sıkıştırmasız, PackBits, LZW, Deflate, CCITT Grup 4). Karo düzenli, JPEG sıkıştırmalı, CMYK, Grup 3 ve BigTIFF dosyaları açılmaz. ECW, MrSID, JPEG 2000 ve PDF altlığı bu birimin dışındadır; bu dosyalar "Okunamadı" ya da "Engellendi" olarak listelenir ama çizimdeki kayıtları korunur.
+PNG, JPEG, BMP, GIF, WebP ve TIFF. TIFF kendi çözücümüzle açılır (şerit düzeni; sıkıştırmasız, PackBits, LZW, Deflate, CCITT Grup 4). Karo düzenli, JPEG sıkıştırmalı, CMYK, Grup 3 ve BigTIFF dosyaları açılmaz. PDF için [pdf-altlik](pdf-altlik.md). ECW, MrSID ve JPEG 2000 desteklenmez; bu dosyalar "Okunamadı" ya da "Engellendi" olarak listelenir ama çizimdeki kayıtları korunur.
 
 JPEG'in EXIF yönü uygulanmaz (AutoCAD gibi ham piksel düzeni kullanılır).
 
