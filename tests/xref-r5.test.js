@@ -191,6 +191,28 @@ test('eksik dosya: en uygun yol; masaüstü köprüsü yalnız DWG / DXF okur, s
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('masaüstü arama sırası: kayıtlı yol, ana çizim klasöründeki aynı adlı güvenilir dosyadan önce gelir; neden bildirilir', async () => {
+  const stored = 'D:\\Mimari\\plan.dxf', near = 'D:\\Proje\\plan.dxf', disk = new Map([[stored, 'dogru'], [near, 'yanlis']]);
+  const had = globalThis.window;
+  globalThis.window = { desktop: {
+    openPath: async (p) => (p === near && disk.has(p) ? { name: 'plan.dxf', path: p, data: enc(disk.get(p)) } : null), // yalnız ana çizim klasörü güvenilir
+    call: async (_n, m, { paths } = {}) => (m === 'folders' ? [] : paths[0].startsWith('\\\\') ? { path: paths[0], why: 'blocked' } : disk.has(paths[0]) ? { path: paths[0], bytes: new TextEncoder().encode(disk.get(paths[0])) } : null),
+  } };
+  try {
+    X.S.dirs = null;
+    const rd = async (...a) => { const f = await X.readCandidates(...a); return f && [f.path, new TextDecoder().decode(f.data)]; };
+    assert.deepEqual(await rd([stored, near], 'D:\\Proje\\ana.dxf', stored), [stored, 'dogru']);
+    disk.delete(stored);
+    assert.deepEqual(await rd([stored, near], 'D:\\Proje\\ana.dxf', stored), [near, 'yanlis']);
+    const why = [];
+    assert.equal(await rd(['\\\\srv\\p\\plan.dxf'], 'D:\\Proje\\ana.dxf', 'plan.dxf', why), null);
+    assert.match(why[0], /ağ klasörüne/);
+  } finally { X.S.dirs = null; if (had === undefined) delete globalThis.window; else globalThis.window = had; }
+  const d = withPlan(); d.blocks.get('PLAN')._xref.note = 'bulunamadı';
+  loadXref(d, 'PLAN', buildXrefContent(parseDxf(planTxt), 'PLAN', { doc: d }));
+  assert.equal(d.blocks.get('PLAN')._xref.note, undefined, 'yüklenince eski açıklama kalkar');
+});
+
 test('komutlar kayıtlı: XBIND ayrı, XKAT tümünü bağlar', () => {
   for (const c of ['XBIND', '-XBIND', 'XRENAME', 'XOPEN', 'REFEDIT', 'REFCLOSE']) assert.ok(registry.commands[c] && registry.actions[registry.commands[c]], c);
   assert.equal(registry.commands.XKAT, 'xrefbind');

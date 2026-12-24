@@ -27,7 +27,7 @@ import { srcUnits as insSource, dstUnits } from '../options/sysvars.js';
 import { newId } from '../editor.js';
 import { IMAGE_STATUS, onImages, browseImage, pathDialogImage, reloadImages, searchFolder, detachImage, selectImages } from './images.js'; // Ü2.4
 import { imageList } from '../raster/store.js';
-import { t, tn, numLocale } from '../i18n.js';
+import { t, tn, N_, numLocale } from '../i18n.js';
 
 const INSUNITS_NAME = { 0: t('birimsiz'), 1: t('inç'), 2: t('fit'), 3: t('mil'), 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 10: t('yarda'), 14: 'dm' };
 const S = { panelEl: null, cache: new Map(), perDoc: new WeakMap(), dirs: null, opened: new Set(), pendingAttach: null, sel: null, checking: false };
@@ -237,20 +237,27 @@ async function pickFile(title = 'DWG / DXF') {
     i.click();
   });
 }
-/** Aday yolları sırayla dener (masaüstü: yalnız güvenilir yollar okunabilir — electron/main.cjs 'open-path') */
-async function readCandidates(cands, host = hostPath(), stored = null) {
+const WHY = { net: N_('ağ klasörüne izin verilmedi; "Eksik dosyaları klasörde ara…" ile klasörü seçin'), big: N_('dosya çok büyük (en çok 512 MB)'), bad: N_('dosya okunamadı ya da DWG / DXF değil') };
+/**
+ * Aday yolları SIRAYLA dener: her aday önce güvenilir listeden ('open-path', electron/main.cjs), sonra yalnız okuma köprüsünden
+ * (electron/ipc/xrefs.cjs) okunur; böylece ana çizim klasöründeki aynı adlı başka dosya kayıtlı yolun önüne geçmez. En sonda arama
+ * klasörleri. why: verilirse dosya var ama okunamadıysa nedeni eklenir.
+ */
+async function readCandidates(cands, host = hostPath(), stored = null, why = []) {
   const dk = desk();
   if (!dk?.openPath) return null;
-  for (const p of cands) {
-    try { const r = await dk.openPath(p); if (r?.data) return { name: r.name || baseName(p), path: r.path || p, data: r.data }; } catch { /* sonraki aday */ }
-  }
-  // güvenilir listede olmayan yollar: yalnız okuma köprüsü (yerel DWG/DXF; electron/ipc/xrefs.cjs) + arama klasörleri
-  if (!dk.call) return null;
-  if (!S.dirs) { try { S.dirs = await dk.call('xrefs', 'folders', null); } catch { S.dirs = []; } }
+  if (dk.call && !S.dirs) { try { S.dirs = await dk.call('xrefs', 'folders', null); } catch { S.dirs = []; } }
   const base = baseName(stored || cands[0] || '');
-  const paths = [...cands, ...(base ? (S.dirs || []).map((d) => joinPath(d, base)) : [])].slice(0, 12);
-  if (!paths.length) return null;
-  try { const r = await dk.call('xrefs', 'read', { paths, host }); if (r?.bytes) { const u = r.bytes; return { name: baseName(r.path), path: r.path, data: u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) }; } } catch { /* köprü yok / reddedildi */ }
+  for (const p of [...cands, ...(base ? (S.dirs || []).map((d) => joinPath(d, base)) : [])]) {
+    try { const r = await dk.openPath(p); if (r?.data) return { name: r.name || baseName(p), path: r.path || p, data: r.data }; } catch { /* köprüyü dene */ }
+    if (!dk.call) continue;
+    try {
+      const r = await dk.call('xrefs', 'read', { paths: [p], host });
+      if (r?.bytes) { const u = r.bytes; return { name: baseName(r.path), path: r.path, data: u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) }; }
+      const k = r?.why === 'blocked' ? (/^[\\/]{2}/.test(p) ? 'net' : null) : r?.why;
+      if (WHY[k]) why.push(t(WHY[k]));
+    } catch { /* köprü yok / reddedildi: sonraki aday */ }
+  }
   return null;
 }
 /**
@@ -300,9 +307,10 @@ async function prepare(doc, name, f, parsed = null, { chain = [], depth = 0, tak
     const cands = candidatePaths(n.path, f.path || null, ex?._xref?.found || null);
     const me = [...chain, f.path || f.name];
     if (cands.some((p) => me.some((c) => samePath(c, p))) || me.some((c) => baseName(c).toUpperCase() === baseName(n.path).toUpperCase() && !f.path)) { dropNested(content, n.name); missing.push({ name: n.src || n.name, reason: t('döngüsel başvuru'), cyclic: true }); continue; }
-    let nf = await readCandidates(cands, f.path || null, n.path);
+    const why = [];
+    let nf = await readCandidates(cands, f.path || null, n.path, why);
     if (!nf && !desk()) nf = cacheGet(doc, n.path, ex?._xref?.hash);
-    if (!nf) { missing.push({ name: n.name, reason: t('bulunamadı') }); continue; }
+    if (!nf) { missing.push({ name: n.name, reason: why[0] || t('bulunamadı') }); continue; }
     const sub = await prepare(doc, n.name, nf, null, { chain: me, depth: depth + 1, taken, shared, done });
     items.push(...sub.items); missing.push(...sub.missing);
   }
@@ -332,8 +340,9 @@ async function resolveAll(doc, { silent = true, host = hostPath() } = {}) {
     const b = doc.blocks.get(r.name);
     if (!isXrefBlock(b) || (b.entities || []).length) continue;
     if (r.nestedIn.length && !r.count) continue; // iç içe: üstüyle birlikte yüklenir
-    const f = (await readCandidates(candidatePaths(b._xref.path, host, b._xref.found), host, b._xref.path)) || (!desk() ? cacheGet(doc, b._xref.path || b._xref.file, b._xref.hash) : null);
-    if (!f) { if (b._xref.status !== XREF_STATUS.NOTFOUND) applySilently(doc, () => setXrefMeta(doc, r.name, { status: XREF_STATUS.NOTFOUND })); continue; }
+    const why = [];
+    const f = (await readCandidates(candidatePaths(b._xref.path, host, b._xref.found), host, b._xref.path, why)) || (!desk() ? cacheGet(doc, b._xref.path || b._xref.file, b._xref.hash) : null);
+    if (!f) { if (b._xref.status !== XREF_STATUS.NOTFOUND || b._xref.note !== why[0]) applySilently(doc, () => setXrefMeta(doc, r.name, { status: XREF_STATUS.NOTFOUND, note: why[0] })); continue; }
     try {
       const prep = await prepare(doc, r.name, f, null, { host });
       if (silent) applySilently(doc, () => applyPrepared(doc, prep)); else xtx(doc, t('XREF yükle: {name}', { name: r.name }), () => applyPrepared(doc, prep));
@@ -1040,6 +1049,6 @@ registerSavePathHook((path) => {
 });
 
 // LISP / test erişimi
-export const _xrefInternals = { prepare, applyPrepared, attachFlow, attachExisting, reloadXrefs, unloadXrefs, detachXrefs, bindXrefs, renderPalette, checkStatus, resolveAll, cacheGet, cachePut, S };
+export const _xrefInternals = { prepare, applyPrepared, attachFlow, attachExisting, reloadXrefs, unloadXrefs, detachXrefs, bindXrefs, renderPalette, checkStatus, resolveAll, readCandidates, cacheGet, cachePut, S };
 /** src/ext/xrefdlg.js için ortak yardımcılar */
 export const xrefUi = { S, H, model, desk, hostPath, msg, xtx, layerHooks, askNames, readCandidates, cachePut, cacheGet, resolveAll, reloadXrefs, checkStatus, onRefresh };

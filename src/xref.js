@@ -591,7 +591,7 @@ export function loadXref(doc, name, content, meta = {}, { visretain = true } = {
   }
   for (const k of prev.keys()) if (!keep.has(k) && !uses.layers.has(k)) doc.layers.delete(k);
   const x = { ...x0, ...meta, status: XREF_STATUS.LOADED, nested: content.nested.map((n) => n.name), units: content.units };
-  delete x.saved;
+  delete x.saved; delete x.note; // önceki "bulunamadı" açıklaması
   doc.blocks.set(name, { name, basePoint: old?.basePoint || content.basePoint || { x: 0, y: 0, z: 0 }, entities: content.entities, _xref: x });
   // iç içe referans yer tutucuları (içerikleri ayrıca yüklenir)
   for (const n of content.nested) {

@@ -45,5 +45,8 @@
   "\"{name}\" iç içe dış referanstır; adı üst referans dosyasından gelir ve burada değiştirilemez": "\"{name}\" is a nested external reference; its name comes from the parent reference file and cannot be changed here",
   "Geçersiz ad: {name} (< > / \\ \" : ; ? * | , = ` kullanılamaz)": "Invalid name: {name} (< > / \\ \" : ; ? * | , = ` cannot be used)",
   "\"{name}|…\" adlı semboller zaten var; başka ad girin": "Symbols named \"{name}|…\" already exist; enter another name",
-  "Dış referans arama klasörü": "External reference search folder"
+  "Dış referans arama klasörü": "External reference search folder",
+  "ağ klasörüne izin verilmedi; \"Eksik dosyaları klasörde ara…\" ile klasörü seçin": "access to the network folder is not allowed; choose the folder with \"Search a folder for missing files…\"",
+  "dosya çok büyük (en çok 512 MB)": "the file is too large (512 MB at most)",
+  "dosya okunamadı ya da DWG / DXF değil": "the file could not be read or is not DWG / DXF"
 }

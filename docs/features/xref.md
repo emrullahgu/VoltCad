@@ -115,10 +115,12 @@ Eksik referans varsa üst çubukta **Eksik dosyaları klasörde ara…** görün
 3. En son bulunduğu yol.
 4. Seçilmiş arama klasörleri (masaüstü).
 
+Yollar tam bu sırayla denenir: ana çizim klasöründe aynı adlı başka bir dosya olsa da kayıtlı yoldaki dosya yüklenir. Dosya var ama okunamıyorsa (ağ izni, boyut, biçim) neden, paletin **Not** satırında yazar.
+
 İç içe referanslar üst referans dosyasının klasörüne göre aranır. Döngüsel başvuru (A → B → A) kırılır: döngüyü kuran ekleme çizilmez ve bildirilir, dosyaların kendisi yüklenir. Çizim kendisine bağlanamaz. 8'den derin iç içelik yüklenmez.
 
 ### Masaüstü (Electron) güvenlik modeli
-Önce `open-path` köprüsü denenir (yalnız kullanıcının seçtiği, açtığı ya da kaydettiği **güvenilir** yollar). Olmazsa `xrefs` köprüsü (`electron/ipc/xrefs.cjs`) **yalnız okur** ve resim köprüsünün kurallarını kullanır:
+Her yol için önce `open-path` köprüsü denenir (yalnız kullanıcının seçtiği, açtığı ya da kaydettiği **güvenilir** yollar). Olmazsa `xrefs` köprüsü (`electron/ipc/xrefs.cjs`) **yalnız okur** ve resim köprüsünün kurallarını kullanır:
 - Yalnız mutlak yerel yol, `.dwg` / `.dxf` uzantısı ve DWG / DXF içerik imzası; en çok 512 MB. URL, aygıt adı ve `\\?\` yolları reddedilir.
 - Ağ yolu yalnız ana çizim aynı paylaşımdaysa ya da kullanıcı o klasörü seçtiyse açılır. Sembolik bağın hedefi de denetlenir.
 - Okunan yol yazma için güvenilir sayılmaz. Klasör araması yalnız kullanıcının seçtiği klasörlerdedir.
