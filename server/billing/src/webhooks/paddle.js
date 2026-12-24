@@ -89,7 +89,7 @@ export function lookupPlanByRef(refs, ref) {
 
 /**
  * Paddle olayı → ortak olay listesi.
- * Ortak olaylar: subscription.sync | payment.succeeded | payment.failed | refund.updated | ignored
+ * Ortak olaylar: subscription.sync | payment.succeeded | payment.failed | refund.updated | chargeback | ignored
  */
 export function normalizePaddleEvent(evt, planRefs = {}) {
   if (!evt || typeof evt !== 'object' || typeof evt.event_id !== 'string' || typeof evt.event_type !== 'string' || !evt.data) {
@@ -125,6 +125,7 @@ export function normalizePaddleEvent(evt, planRefs = {}) {
     return [{ ...base, type: 'payment.failed', providerSubscriptionId: d.subscription_id, providerPaymentId: d.id }];
   }
   if (type === 'adjustment.created' || type === 'adjustment.updated') {
+    if (d.action === 'chargeback') return [{ ...base, type: 'chargeback', providerPaymentId: d.transaction_id, providerSubscriptionId: d.subscription_id || null, amount: Number.parseInt(d.totals?.total ?? '0', 10) }];
     if (d.action !== 'refund') return [{ ...base, type: 'ignored', reason: `düzeltme: ${d.action}` }];
     return [{
       ...base,
