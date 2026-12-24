@@ -12,6 +12,7 @@ import { translate, scale as scaleM } from '../geometry.js';
 import { freshIdentity } from '../dxfident.js';
 import { newUid } from '../uid.js';
 import { vpValid, vpBox, scaleVpModel } from '../layout/vp.js'; // r6-pafta
+import { mapOvr } from '../vplayers.js';
 import { assocUids, dropAssoc } from '../hatchassoc.js';
 import { jsonSafe, unitFactor, unitUnconverted } from '../palettes.js';
 import { estimateBytes } from '../undomem.js';
@@ -273,7 +274,7 @@ export function planPaste(doc, clip) {
     v.layer = typeof v.layer === 'string' && v.layer ? mapLayer(v.layer) : '0';
     v.clipUid = (was && uidMap.get(was)) || null; // sınırı panoda yoksa dikdörtgen olur
     if (v.frozenLayers) v.frozenLayers = v.frozenLayers.map(findLayer).filter(Boolean);
-    if (v.layerOvr) v.layerOvr = Object.fromEntries(Object.entries(v.layerOvr).map(([n, o]) => [findLayer(n), o]).filter(([n]) => n != null));
+    if (v.layerOvr) v.layerOvr = mapOvr(v.layerOvr, findLayer);
     if (m) transformEntity(v, m);
     scaleVpModel(v, modelF); // 1:N ölçeği ve gösterilen yer korunur
     plan.ents.push(v);

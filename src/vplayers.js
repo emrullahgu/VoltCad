@@ -11,6 +11,8 @@ export const OVR_FIELDS = ['color', 'aci', 'lt', 'lw', 'tr'];
 
 export const isVpFrozen = (vp, name) => { const u = upName(name); return !!vp?.frozenLayers?.some((n) => upName(n) === u); };
 export const ovrOf = (vp, name) => vp?.layerOvr?.[upName(name)] || null;
+/** Pencere başka çizime / paftaya kopyalanırken: find(ad) hedefteki katman adı ya da null (katman yok → ayarı taşınmaz). Anahtar yine BÜYÜK harftir */
+export const mapOvr = (ovr, find) => Object.fromEntries(Object.entries(ovr).map(([n, o]) => [find(n), o]).filter(([n]) => n != null).map(([n, o]) => [upName(n), o]));
 export const hasVpLayers = (vp) => !!(vp?.frozenLayers?.length || (vp?.layerOvr && Object.keys(vp.layerOvr).length));
 
 // MSPACE: modeldeki seçim ve yakalama etkin pencerenin görünürlüğünü izler.

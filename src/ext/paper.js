@@ -12,7 +12,7 @@ import { initVpLayers, setEditingViewport } from '../vplayers.js';
 import { ensureUid, newUid } from '../uid.js';
 import { linePath } from '../editor.js';
 import { askObjects } from '../commands/util.js';
-import { vpBox, setVpBox, vpMap, vpLocked, vpOff, vpScaleN, setVpScaleN, setVpTwist, vpModelCenter, setVpModelCenter, fitVp, splitBox, clipCandidate, clipItem, transformVp, norm360 } from '../layout/vp.js';
+import { vpBox, setVpBox, vpMap, vpLocked, vpOff, vpScaleN, setVpScaleN, setVpTwist, vpModelCenter, setVpModelCenter, fitVp, splitBox, clipCandidate, clipItem, itemRing, flatRing, transformVp, norm360 } from '../layout/vp.js';
 import { isVp, vpIdOf, editVps } from '../layout/vpitems.js';
 import { msModelView, msPaperView } from '../layout/vpdraw.js';
 import { enterMspace, leaveMspace, clickOutside, vpMax, vpMin, commitMspaceView } from '../layout/mspace.js';
@@ -72,8 +72,10 @@ function addVps(pd, boxes) {
 }
 /** Kapalı nesneyi pencere sınırı yapar */
 function addClipped(pd, clip, ents = []) {
-  const uid = ensureUid(clip), tmp = ents.length ? null : [...pd.items.values()].find((it) => it.e === clip);
-  const b = tmp?.bbox || polyBox(clip), vp = makeViewport(b);
+  const tmp = ents.length ? null : [...pd.items.values()].find((it) => it.e === clip);
+  const b = tmp ? tmp.bbox : polyBox(clip), ring = tmp ? itemRing(tmp) : clip.vertices.flatMap((v) => [v.x, v.y]);
+  if (!b || !(b[2] - b[0] > 1e-6 && b[3] - b[1] > 1e-6) || (ring && flatRing(ring))) { say(t('Pencere boyutu sıfırdan büyük olmalı'), true); return; }
+  const uid = ensureUid(clip), vp = makeViewport(b);
   vp.clipUid = uid;
   pd.commit(t('Görünüm penceresi'), [...ents, vp].map((e) => ({ id: newItemId(), before: null, after: e, keepUid: true })));
   say(tn('{n} pencere eklendi — ölçek {s}', 1, { s: scaleName(vp) }));

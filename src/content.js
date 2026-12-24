@@ -10,6 +10,7 @@ import { unitFactor } from './palettes.js';
 import { t, N_ } from './i18n.js';
 import { copyName, findLayout } from './layout/names.js';
 import { scaleVpModel } from './layout/vp.js';
+import { mapOvr } from './vplayers.js';
 
 /** İçerik türleri (DesignCenter ağacındaki sıra) */
 export const KINDS = Object.freeze([
@@ -129,7 +130,7 @@ export function copyLayout(dst, src, L, name) {
   for (const v of vps) {
     if (v.clipUid) v.clipUid = by.has(v.clipUid) ? ensureUid(list[by.get(v.clipUid)]) : null;
     if (v.frozenLayers) v.frozenLayers = v.frozenLayers.map((n) => findCi(dst.layers.keys(), n)).filter(Boolean);
-    if (v.layerOvr) v.layerOvr = Object.fromEntries(Object.entries(v.layerOvr).map(([n, o]) => [findCi(dst.layers.keys(), n), o]).filter(([n]) => n != null));
+    if (v.layerOvr) v.layerOvr = mapOvr(v.layerOvr, (n) => findCi(dst.layers.keys(), n));
   }
   // aynı çizimde: penceredeki model noktalarına bağlı ölçüler kopyanın kendi penceresine bağlanır (src/layout/transdim.js)
   if (dst === src && clip && list.length === ents.length) {

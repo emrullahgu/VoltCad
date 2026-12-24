@@ -203,7 +203,10 @@ export function clipItem(pd, vp) {
 }
 /** Kırpma halkası [x0, y0, x1, y1, …] (kâğıt); pencere dikdörtgense ya da sınır bulunamıyorsa null */
 export function clipRing(pd, vp) {
-  const it = clipItem(pd, vp);
+  return itemRing(clipItem(pd, vp));
+}
+/** Öğenin kapalı halkası [x0, y0, x1, y1, …] ya da null */
+export function itemRing(it) {
   if (!it) return null;
   let best = null;
   for (const p of it.prims || []) {
@@ -211,6 +214,13 @@ export function clipRing(pd, vp) {
     if (r?.length >= 6 && (!best || r.length > best.length)) best = r;
   }
   return best;
+}
+/** Halka alan kaplamıyor mu: bütün noktalar tek noktada ya da tek doğru üzerinde (kendini kesen halka geçerlidir) */
+export function flatRing(r, tol = 1e-6) {
+  let far = 0, dx = 0, dy = 0;
+  for (let i = 2; i < r.length; i += 2) { const u = r[i] - r[0], v = r[i + 1] - r[1], d = Math.hypot(u, v); if (d > far) { far = d; dx = u / d; dy = v / d; } }
+  for (let i = 2; i < r.length; i += 2) if (Math.abs((r[i] - r[0]) * dy - (r[i + 1] - r[1]) * dx) > tol) return false;
+  return true;
 }
 export function pointInRing(r, x, y) {
   let c = false;
