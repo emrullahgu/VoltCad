@@ -9,6 +9,7 @@
 //   - public/ altındaki sözleşme metinleri (legal/) çıktıya ve çevrimdışı önbellek planına girmez (VIEWER_EXCLUDED_PUBLIC);
 //   - dar CSP <meta> olarak eklenir (src/viewer/csp.js); özel alan adı yer tutucusu (%VIEWER_DOMAIN%) ortam
 //     değişkeninden doldurulur;
+//   - dil katalogları dil başına tek, süzülmüş parçaya indirgenir (tools/viewer-locales.mjs);
 //   - PWA bildirimi görüntüleyiciye uyarlanır (.vcad ilişkilendirmesi yok; viewerWebManifest);
 //   - GPL-3 yükümlülükleri: LICENSE.txt ve THIRD-PARTY.txt pakete eklenir (tools/viewer-notices.mjs), Hakkında
 //     penceresi yayımlanan sürümün kaynak kodunu gösterir (VITE_VIEWER_SOURCE_URL);
@@ -20,7 +21,7 @@ import { execFileSync } from 'node:child_process';
 import { defineConfig, loadEnv } from 'vite';
 import preloadMain from './tools/vite-preload-main.mjs';
 import { serviceWorker } from './vite.config.js';
-import { localeOf } from './src/pwa/plan.js';
+import { viewerLocales } from './tools/viewer-locales.mjs';
 import { rewriteExtGlob, bundleViolations, viewerWebManifest, isExcludedPublic, VIEWER_EXCLUDED_EXT, VIEWER_EXCLUDED_PUBLIC } from './src/viewer/manifest.js';
 import { removeEmbindCodegen, codegenViolations } from './src/viewer/noeval.js';
 import { injectCsp } from './src/viewer/csp.js';
@@ -110,16 +111,12 @@ export default defineConfig(({ mode }) => {
       chunkSizeWarningLimit: 2000,
       outDir: 'dist-viewer',
       emptyOutDir: true,
-      rollupOptions: {
-        input: { viewer: path.resolve('viewer.html') },
-        // Dil başına onlarca bağımsız istek yerine tek tembel parça. Farklı diller asla birleşmez.
-        output: { codeSplitting: { groups: [{
-          name(id) { const lang = localeOf([id]); return lang ? 'locale-' + lang : null; },
-        }] } },
-      },
+      rollupOptions: { input: { viewer: path.resolve('viewer.html') } },
     },
     optimizeDeps: { exclude: ['@mlightcad/libredwg-web'] },
     // sıra önemli: viewerPlugin generateBundle (post) viewer.html → index.html adını, serviceWorker'dan ÖNCE değiştirir
-    plugins: [noEvalPlugin(), viewerPlugin({ env }), serviceWorker({ skipPublic: isExcludedPublic }), preloadMain()],
+    plugins: [noEvalPlugin(), viewerPlugin({ env }),
+      viewerLocales({ entries: ['src/viewer/boot.js', 'viewer.html'], transform: (code, f) => (f === MAIN ? rewriteExtGlob(code) : code) }),
+      serviceWorker({ skipPublic: isExcludedPublic }), preloadMain()],
   };
 });

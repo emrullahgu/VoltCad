@@ -50,7 +50,7 @@ const excludedFrom = {};
 const order = [];
 const visitExcluded = (f) => {
   if (order.includes(f) || !EXCLUDED.has(f)) return;
-  for (const m of rd('src/ext/' + f).matchAll(/^\s*(?:import|export)\s[^'";]*from\s*'\.\/([^'\/]+\.js)'/gm)) visitExcluded(m[1]);
+  for (const m of rd('src/ext/' + f).matchAll(/^\s*(?:import|export)\s(?:[^'";]*from\s*)?'\.\/([^'\/]+\.js)'/gm)) visitExcluded(m[1]);
   order.push(f);
 };
 VIEWER_EXCLUDED_EXT.forEach(visitExcluded);

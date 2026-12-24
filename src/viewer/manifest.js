@@ -50,6 +50,17 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   'brepruntime.js', 'dimension.js', 'dwginplace.js', 'dwgout.js', 'export3d.js', 'netsolver.js',
   // otomatik kayıt (.sv$) ve çizim kurtarma: görüntüleyicide düzenleme yok, çizim tarayıcıda saklanmamalı
   'savesafe.js',
+  // fotometri, acil aydınlatma, render, ağ modeli, FV yerleşimi ve atmosfer dosyaları: sonuçları .vcad verisindedir (görüntüleyici
+  // .vcad açmaz) ya da hesapla üretilir; DWG / DXF / PDF çizimini etkilemez
+  'agtasarim.js', 'atex.js', 'emergency.js', 'gldf.js', 'lightauto.js', 'lightviz.js', 'materials.js', 'netmodel.js',
+  'photometry.js', 'pvlayout.js', 'pvstrings.js', 'pvweather.js', 'radiosity.js', 'renderscene.js', 'sc2.js', 'scenes.js',
+  // pano, PLC, şema, katalog, cihaz etiketi, makro ve raporlar (yalnız düzenleme / üretim komutları)
+  'cabinet.js', 'cabviews.js', 'catalog.js', 'devices.js', 'eplanrules.js', 'formula.js', 'macros.js', 'messages.js', 'plc.js',
+  'plcpages.js', 'refdes.js', 'reports.js', 'schemgen.js', 'schemnet.js', 'vwire.js',
+  // IFC alma / verme, bloklaştırma, canlı sayım tablosu, katman araçları, dosya kilidi, CAD standart denetimi
+  'blockify.js', 'checkout.js', 'count.js', 'editcmds.js', 'ifc.js', 'ifcout.js', 'laytools.js', 'standards.js',
+  // üçüncü taraf eklenti çalıştırıcısı, LISP uzantısı, eylem kaydı, takma ad düzenleyici: görüntüleyicide kod yüklenmez
+  'actrec.js', 'pgpedit.js', 'pluginhost.js', 'vlisp.js',
   // çizim sekmeleri (Ü5.9): görüntüleyici tek çizim gösterir; kurtarma kaydı ve son oturum listesi de tutulmaz
   'filetabs.js',
 ]);
@@ -64,6 +75,9 @@ export const VIEWER_DROPPED_ALLOWED = Object.freeze([
   'licensestatus', 'cloudConfig', 'cloudLock',
   'filetabshow', 'filetabhide', 'filetabnext', 'filetabprev', 'restoresession', // çizim sekmeleri (tek çizimlik görüntüleyicide yok)
   'ribbon', 'ribbonclose', 'ribbonminimize', 'menubartoggle', 'toolbar', 'selall', 'dwginfo', ...REVIEW_PALETTES, // menü ve şerit (menus.js)
+  'pluginnetlog', // eklenti çalıştırıcısı yok (pluginhost.js)
+  'crefGo', // yalnız .vcad'de saklanan çapraz referans listesi (devices.js)
+  'checkoutwhohas', // dosya kilidi klasör erişimi ister (checkout.js)
   'precheck', 'precheckpdf', 'revimpact', 'revimpactpdf', 'reactivepenaltypdf', // hesap / denetim raporları
 ]);
 
@@ -71,6 +85,43 @@ export const VIEWER_DROPPED_ALLOWED = Object.freeze([
 export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'cloud.js': ['loadHooks', 'nativeHooks'], // çizimin bulut bağını unutur / .vcad'e yazar
   'dwginplace.js': ['loadHooks'], // yerinde kayıt için özgün DWG baytlarını saklar (görüntüleyicide gereksiz bellek)
+  // xdataFields: VoltCAD'in kendi nesne etiketlerini okur / DXF'e yazar (çizim onlarsız aynı görünür); nativeHooks: yalnız .vcad
+  'actrec.js': ['nativeHooks'],
+  'agtasarim.js': ['xdataFields'],
+  'atex.js': ['xdataFields'],
+  'blockify.js': ['nativeHooks'],
+  'cabinet.js': ['xdataFields'],
+  'cabviews.js': ['xdataFields', 'view3dProviders'], // 3B pano önizlemesi yalnız .vcad proje panolarından
+  'catalog.js': ['xdataFields'],
+  'checkout.js': ['fileReady'], // dosya kilidi denetimi
+  'count.js': ['loadHooks'], // sayım tablosunun canlı güncellenmesi (tablo çizimde olduğu gibi görünür)
+  'devices.js': ['loadHooks', 'xdataFields', 'nativeHooks'], // önceki belgenin durumunu siler
+  'emergency.js': ['xdataFields', 'nativeHooks'],
+  'eplanrules.js': ['loadHooks', 'xdataFields', 'nativeHooks'], // önceki belgenin durumunu siler
+  'gldf.js': ['view3dAddons', 'fileImporters'], // armatür gövdesi .vcad proje kütüphanesinden; .gldf görüntüleyicide açılmaz
+  'ifc.js': ['xdataFields', 'nativeHooks', 'fileImporters', 'roomProviders', 'view3dProviders', 'ifcSources'], // ağ yalnız .ifc alınınca / .vcad
+  'ifcout.js': ['nativeHooks'],
+  'lightauto.js': ['xdataFields', 'nativeHooks'],
+  'lightviz.js': ['view3dAddons'], // hesap sonucu yüzeyleri (hesap görüntüleyicide yok)
+  'macros.js': ['loadHooks', 'xdataFields', 'nativeHooks', 'fileImporters'], // .vmac görüntüleyicide açılmaz
+  'materials.js': ['layerRename'],
+  'netmodel.js': ['nativeHooks'],
+  'photometry.js': ['xdataFields'],
+  'plc.js': ['loadHooks', 'nativeHooks'], // PLC modeli (çizimde görünmez)
+  'plcpages.js': ['loadHooks', 'xdataFields', 'nativeHooks'],
+  'pluginhost.js': ['lispAutoloadGuards', 'lispOpenGuards'], // yerine src/viewer/app.js her LISP / betik yüklemesini reddeder
+  'pvlayout.js': ['xdataFields'],
+  'pvstrings.js': ['fileImporters'],
+  'pvweather.js': ['fileImporters'],
+  'radiosity.js': ['nativeHooks'],
+  'refdes.js': ['loadHooks', 'xdataFields', 'nativeHooks'], // etiket kuralları (etiket yazısı çizimdedir)
+  'renderscene.js': ['nativeHooks'],
+  'sc2.js': ['nativeHooks'],
+  'scenes.js': ['xdataFields', 'nativeHooks'],
+  'schemgen.js': ['loadHooks', 'xdataFields', 'nativeHooks'],
+  'schemnet.js': ['loadHooks', 'xdataFields', 'nativeHooks'],
+  'standards.js': ['loadHooks'], // ölçü stili tablosu yalnız standart denetimi ve PURGE içindir
+  'vwire.js': ['xdataFields'],
 });
 
 /** Pakete hiç girmemesi gereken kaynak klasörleri (src/ altında): hesap, lisans, bulut, güncelleme, sözleşme metinleri. */
