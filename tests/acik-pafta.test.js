@@ -84,3 +84,25 @@ test('MVIEW: kendini kesen ya da yaylı sınır geçerlidir', () => {
   ed.run('mview'); type(ed, 'O'); ed.tool.spec.onSelection([id]);
   assert.equal(L.viewports.length, 2); assert.ok(L.viewports[1].viewHeight > 0);
 });
+
+test('VPCLIP: alanı olmayan sınır pencereyi değiştirmez, geçerli sınır kırpar', () => {
+  const { ed, pd, L, msgs } = withOverride(), vp = () => L.viewports[0], was = [vp().width, vp().height];
+  ed.hitTest = () => flat;
+  const [flat] = pd.addEntities('d', [{ type: 'LWPOLYLINE', layer: '0', flag: 1, vertices: [30, 60, 90].map((x) => ({ x, y: x, bulge: 0 })) }]);
+  ed.run('vpclip'); pt(ed, 60, 60);
+  assert.ok(!vp().clipUid); assert.match(msgs.at(-1), /^!/); if (ed.tool) ed.finishTool();
+  const clip = (P) => { ed.run('vpclip'); type(ed, 'P'); for (const [x, y] of P) pt(ed, x, y); type(ed, 'C'); };
+  const n = pd.order.length;
+  clip([[30, 30], [60, 60], [90, 90]]);
+  assert.ok(!vp().clipUid && !ed.tool); assert.equal(pd.order.length, n); assert.deepEqual([vp().width, vp().height], was); assert.match(msgs.at(-1), /^!/);
+  clip([[30, 30], [130, 30], [80, 90]]);
+  assert.ok(vp().clipUid); assert.equal(vp().width, 100); assert.ok(vp().viewHeight > 0);
+});
+
+test('MVIEW Nesne: yarıçapı sıfır daire ve düz kalın çoklu çizgi reddedilir; daire ve elips kabul edilir', () => {
+  const P = (x, y) => ({ x, y, z: 0 }), run = (e) => { const w = world(), [id] = w.pd.addEntities('d', [e]); w.ed.run('mview'); type(w.ed, 'O'); w.ed.tool?.spec.onSelection([id]); return w.L.viewports.length; };
+  assert.equal(run({ type: 'CIRCLE', layer: '0', center: P(50, 50), radius: 0 }), 0);
+  assert.equal(run({ type: 'LWPOLYLINE', layer: '0', flag: 1, constantWidth: 4, vertices: [10, 60, 110].map((x) => ({ x, y: 20, bulge: 0 })) }), 0);
+  assert.equal(run({ type: 'CIRCLE', layer: '0', center: P(50, 50), radius: 20 }), 1);
+  assert.equal(run({ type: 'ELLIPSE', layer: '0', center: P(90, 90), majorAxisEndPoint: P(40, 0), axisRatio: 0.5, startAngle: 0, endAngle: 2 * Math.PI }), 1);
+});

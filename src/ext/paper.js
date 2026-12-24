@@ -70,11 +70,17 @@ function addVps(pd, boxes) {
   say(tn('{n} pencere eklendi — ölçek {s}', ids.length, { s: scaleName(list[0]) }));
   return ids;
 }
+/** Sınırın kutusu (kâğıt); alan kaplamıyorsa ileti verir, null. Nesne belgede yoksa yeni çizilen çokgendir */
+function clipBox(pd, clip) {
+  const it = [...pd.items.values()].find((q) => q.e === clip), b = it ? it.bbox : polyBox(clip), ring = it ? itemRing(it) : clip.vertices.flatMap((v) => [v.x, v.y]);
+  if (b && b[2] - b[0] > 1e-6 && b[3] - b[1] > 1e-6 && !(ring && flatRing(ring))) return b;
+  say(t('Pencere boyutu sıfırdan büyük olmalı'), true);
+  return null;
+}
 /** Kapalı nesneyi pencere sınırı yapar */
 function addClipped(pd, clip, ents = []) {
-  const tmp = ents.length ? null : [...pd.items.values()].find((it) => it.e === clip);
-  const b = tmp ? tmp.bbox : polyBox(clip), ring = tmp ? itemRing(tmp) : clip.vertices.flatMap((v) => [v.x, v.y]);
-  if (!b || !(b[2] - b[0] > 1e-6 && b[3] - b[1] > 1e-6) || (ring && flatRing(ring))) { say(t('Pencere boyutu sıfırdan büyük olmalı'), true); return; }
+  const b = clipBox(pd, clip);
+  if (!b) return;
   const uid = ensureUid(clip), vp = makeViewport(b);
   vp.clipUid = uid;
   pd.commit(t('Görünüm penceresi'), [...ents, vp].map((e) => ({ id: newItemId(), before: null, after: e, keepUid: true })));
@@ -169,14 +175,14 @@ paperTool('vpclip', (ed, z) => {
       pd.commit(label, ch);
       ed.finishTool();
     };
-    const poly = () => askPoly(ed, z, title, (pts) => { const pl = polyEnt(pts); change(t('Pencereyi kırp'), pl.uid, [pl]); });
+    const poly = () => askPoly(ed, z, title, (pts) => { const pl = polyEnt(pts); if (!clipBox(pd, pl)) { ed.finishTool(); return; } change(t('Pencereyi kırp'), pl.uid, [pl]); });
     prompt(ed, z, t('Kırpma nesnesini seçin'), { title, keywords: own ? CLIP_KEYS : [CLIP_KEYS[0]], default: 'poly',
       onKeyword: (id) => { if (id === 'poly') poly(); else change(t('Pencere kırpmasını sil'), null); return true; },
       onPoint: (p) => {
         const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => !isVp(it.e)), e = pd.items.get(id)?.e;
         if (!e || !clipCandidate(e)) { say(t('Kapalı çoklu çizgi, daire, elips, spline ya da bölge seçin'), true); return; }
         if (pd._vps.L.viewports.some((v) => v !== vp && v.clipUid && v.clipUid === e.uid)) { say(t('Bu nesne zaten bir pencerenin sınırı'), true); return; }
-        change(t('Pencereyi kırp'), ensureUid(e));
+        if (clipBox(pd, e)) change(t('Pencereyi kırp'), ensureUid(e));
       } });
   });
 });
