@@ -5,6 +5,9 @@
 // (DWG/DXF ile taşınır). DEVRE görünür (sembol yanında küçük devre numarası), PANO ve GUC görünmezdir.
 // Linye güzergâhı: 'E-LINYE' katmanında LWPOLYLINE; ilişki _circuit alanında ('TP-1/3'), ayrıca güzergâh üzerinde etiket yazısı.
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
+import { polyLength as polyLen } from './gripedit.js';
+import { withSection } from './cabletext.js';
+import { t } from './i18n.js';
 import { mul, translate, rotate, scale, apply } from './geometry.js';
 
 export const ATTR_TAGS = ['PANO', 'DEVRE', 'GUC'];
@@ -73,6 +76,26 @@ export function newCircuitDefaults(cats) {
   return isLight ? { kind: 'aydinlatma', cos: 0.95, cable: 'NYM 3x1,5', S: 1.5, rcd: true, rcdIdn: 30, rcdType: 'A' } : { kind: 'priz', cos: 0.9, cable: 'NYM 3x2,5', S: 2.5, rcd: true, rcdIdn: 30, rcdType: 'A' };
 }
 
+/** Üç fazlı priz sembolü türleri (typeKey anahtarı) */
+export const THREE_PHASE_KEYS = new Set(['VC_PRIZ_TRIFAZE', 'VC_DIN_PRIZ|Trifaze']);
+
+/**
+ * GUC özniteliği metni → W ya da null (okunamadı). "300", "1,5", "1200 W", "1,2 kW", "1.200" (binlik ayırıcı), "1.200,5".
+ * Birimsiz değer W'tır; "1.200" gibi üçlü gruplar binlik sayılır (1,2 W anlamsızdır), kW yazılmışsa ondalık sayılır.
+ */
+export function parsePowerW(text) {
+  const m = /^([\d.,\s]*\d)\s*(k?w)?$/i.exec(String(text ?? '').trim());
+  if (!m) return null;
+  let s = m[1].replace(/\s/g, '');
+  const kw = /^k/i.test(m[2] || '');
+  const dot = s.lastIndexOf('.'), com = s.lastIndexOf(',');
+  if (dot >= 0 && com >= 0) { const dec = dot > com ? '.' : ',', th = dec === '.' ? ',' : '.'; s = s.split(th).join('').replace(dec, '.'); }
+  else if (!kw && /^[1-9]\d{0,2}([.,]\d{3})+$/.test(s)) s = s.replace(/[.,]/g, '');
+  else s = s.replace(',', '.');
+  const v = Number(s) * (kw ? 1000 : 1);
+  return Number.isFinite(v) ? v : null;
+}
+
 export const circuitKey = (pano, devre) => `${pano}/${devre}`;
 
 /** Çizimdeki atanmış yük sembolleri: 'PANO/DEVRE' → {pano, devre, ids, W, types: Map(label → adet), pts} */
@@ -85,10 +108,11 @@ export function collectCircuits(doc) {
     const pano = getAttr(e, 'PANO'), devre = getAttr(e, 'DEVRE');
     if (!pano || !devre) { unassigned.push(id); continue; }
     const k = circuitKey(pano, devre);
-    const c = m.get(k) || { pano, devre, ids: [], W: 0, types: new Map(), cats: new Set(), pts: [] };
+    const c = m.get(k) || { pano, devre, ids: [], W: 0, types: new Map(), cats: new Set(), pts: [], keys: new Set(), badPower: 0 };
     const n = Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1);
-    c.ids.push(id); c.W += (parseFloat(String(getAttr(e, 'GUC') || '0').replace(',', '.')) || 0) * n;
-    const t = typeKey(e); c.types.set(t.label, (c.types.get(t.label) || 0) + n); c.cats.add(t.cat);
+    const guc = getAttr(e, 'GUC'), W = guc == null || guc.trim() === '' ? 0 : parsePowerW(guc);
+    c.ids.push(id); c.W += (W ?? 0) * n; if (W == null) c.badPower += n;
+    const t = typeKey(e); c.types.set(t.label, (c.types.get(t.label) || 0) + n); c.cats.add(t.cat); c.keys.add(t.key);
     c.pts.push([e.insertionPoint.x, e.insertionPoint.y]);
     m.set(k, c);
   }
@@ -163,9 +187,7 @@ export function routeLengths(doc) {
     if (!e || e.type !== 'LWPOLYLINE') continue;
     const key = circuitOfRoute(doc, e);
     if (!key) continue;
-    const v = e.vertices || [];
-    let L = 0; for (let i = 1; i < v.length; i++) L += Math.hypot(v[i].x - v[i - 1].x, v[i].y - v[i - 1].y);
-    m.set(key, (m.get(key) || 0) + L);
+    m.set(key, (m.get(key) || 0) + polyLen(e)); // yay parçaları (bulge) gerçek uzunluğuyla
   }
   return m;
 }
@@ -179,14 +201,22 @@ export function panelLocation(doc, name) {
   return null;
 }
 
+/** En az yüklü faz (yeni tek fazlı devre için) */
+export function lightestPhase(pn) {
+  const s = { L1: 0, L2: 0, L3: 0 };
+  for (const c of pn.circuits) if (s[c.phase] != null) s[c.phase] += Math.max(+c.P || 0, 1e-6);
+  return Object.keys(s).sort((a, b) => s[a] - s[b])[0];
+}
+
 /**
  * Çizimden pano cetveline aktarım.
  * - Sembolü olan her devre için P = ΣGUC, açıklama = içerik özeti (elle değiştirilmişse korunur), faz/kablo korunur
  * - Güzergâhı olan devrelerde L = güzergâh × m/birim × (1 + pay%) + düşey pay (m)
  * - Cetvelde olmayan devre numaraları yeni satır olarak eklenir (kategoriye göre varsayılan kesit)
- * @returns {{changes: string[], added: string[]}}
+ * autoPhase: yeni tek fazlı satır en az yüklü faza yazılır (kapalıysa L1).
+ * @returns {{changes: string[], added: string[], stale: string[]}}
  */
-export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0 } = {}) {
+export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhase = false } = {}) {
   const { circuits } = collectCircuits(doc);
   const routes = routeLengths(doc);
   const changes = [], added = [];
@@ -195,11 +225,14 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0 } = {}) {
     let row = pn.circuits.find((x) => String(x.no) === String(c.devre));
     if (!row) {
       row = { no: String(c.devre), desc: '', phase: 'L1', P: 0, L: 0, curve: 'B', In: 0, ...newCircuitDefaults(c.cats) };
+      if ([...c.keys].some((k) => THREE_PHASE_KEYS.has(k))) { row.phase = '3F'; row.cable = withSection(row.cable, { S: row.S, three: true }); }
+      else if (autoPhase) row.phase = lightestPhase(pn);
       pn.circuits.push(row); added.push(row.no);
     }
     const summary = [...c.types].map(([k, n]) => `${n} ${k.toLowerCase()}`).join(', ');
     const P = +(c.W / 1000).toFixed(3);
-    if (+row.P !== P) { changes.push(`${row.no}: P ${row.P} → ${P} kW`); row.P = P; }
+    if (c.badPower) changes.push(t('{no}: {n} sembolün gücü okunamadı, P değiştirilmedi', { no: row.no, n: c.badPower }));
+    else if (+row.P !== P) { changes.push(`${row.no}: P ${row.P} → ${P} kW`); row.P = P; }
     if (!row.desc || row.desc === row._autoDesc) { row.desc = summary; }
     row._autoDesc = summary;
     const r = routes.get(circuitKey(pn.name, c.devre));
@@ -208,6 +241,9 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0 } = {}) {
       if (+row.L !== L) { changes.push(`${row.no}: L ${row.L} → ${L} m`); row.L = L; }
     }
   }
+  // sembolü kalmamış (silinmiş, geri alınmış, başka devreye taşınmış) satırlar: silinmez, bildirilir
+  const stale = pn.circuits.filter((r) => r._autoDesc != null && !circuits.has(circuitKey(pn.name, r.no))).map((r) => String(r.no));
+  if (stale.length) changes.push(t('Çizimde sembolü kalmayan devreler: {list}', { list: stale.join(', ') }));
   pn.circuits.sort((a, b) => String(a.no).localeCompare(String(b.no), 'tr', { numeric: true }));
-  return { changes, added };
+  return { changes, added, stale };
 }

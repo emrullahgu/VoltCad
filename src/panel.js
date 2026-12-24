@@ -134,7 +134,7 @@ export function computePanel(pn, virtual = []) {
     const bwl = feederBuswayZ(c, { loop: true }); // bara kanalı: döngü direnci k·S = 2,4·L/R eşdeğeriyle
     const loop = pn.Ze !== '' && pn.Ze != null && In ? loopCheck(bwl?.R > 0 && +c.L > 0 ? { Ze: +pn.Ze, L: +c.L, S: (2.4 * +c.L) / bwl.R, k: 1, curve: c.curve || 'B', In, U0: pn.U1, rcd: rcdOf(c), x: (bwl.X * 500) / +c.L } : { Ze: +pn.Ze, L: +c.L || 0, S: (+c.S || 1.5) * np, Spe: +c.Spe ? +c.Spe * np : undefined, k: (c.mat || 'Cu') === 'Al' ? 35 : 56, curve: c.curve || 'B', In, U0: pn.U1, rcd: rcdOf(c), x: numOr(c.x ?? pn.x, 0.08), n: np }) : null;
     const Se = minSection(vdIn, lim);
-    const row = { ...c, kind, lim, limT, Pel: pe.Pel, eta: pe.eta, etaAssumed: pe.etaAssumed, I: r.I, pct: r.pct, dU: r.dU, sug, InUsed: In, warnIn: In && In < Math.max(r.I, +c.Imax || 0) - 1e-9, ...amp, loop, Se, Sneed: Math.max(amp.Sin || 0, Se || 0) || null };
+    const row = { ...c, kind, lim, limT, Pel: pe.Pel, eta: pe.eta, etaAssumed: pe.etaAssumed, I: r.I, pct: r.pct, dU: r.dU, ...(r.busway ? { R: r.R, X: r.X } : {}), sug, InUsed: In, warnIn: In && In < Math.max(r.I, +c.Imax || 0) - 1e-9, ...amp, loop, Se, Sneed: Math.max(amp.Sin || 0, Se || 0) || null };
     if (kind === 'motor' && !c.virtual && In) row.motor = motorCheck(row);
     return row;
   });
@@ -223,6 +223,7 @@ export function computeProject(list, src = null) {
     eff.supply = supplyOf(pn);
     if (ik3Auto) eff.Ik3 = +(sc.Ik3 / 1000).toFixed(3);
     const res = computePanel(eff, virtual);
+    res.rootFeed = !(pn.parent && byName.has(pn.parent)); // beslemesi üst panoda satır olarak denetlenmiyor
     res.Ze = ze.z; res.zeDerived = ze.derived; res.zeFrom = ze.from; res.sc = sc; res.supply = eff.supply;
     res.Ik1min = ze.z > 0 ? (CMIN * (+pn.U1 || 230)) / ze.z : null; res.ik3Auto = !!ik3Auto; res.Ik3 = +eff.Ik3 || null;
     busy.delete(pn.name);

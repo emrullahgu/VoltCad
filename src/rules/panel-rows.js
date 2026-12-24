@@ -27,6 +27,7 @@ const conflictText = (q) => ({
   mat: () => t('iletken adda {a}, hesapta {b}', { a: q.text, b: q.calc }),
   S: () => t('kesit adda {a} mm², hesapta {b} mm²', { a: q.text, b: q.calc }),
   Spe: () => t('koruma iletkeni adda {a} mm², hesapta {b} mm²', { a: q.text, b: q.calc }),
+  cores: () => t('üç fazlı devrede kablo {a} damarlı', { a: q.text }),
   n: () => t('paralel kablo adda {a}, hesapta {b}', { a: q.text, b: q.calc }),
 }[q.key]());
 /** Kablo adı ↔ hesap uyuşmazlığı metni (yoksa '') */

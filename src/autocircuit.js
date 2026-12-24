@@ -9,15 +9,14 @@
 // Sınırlar ve sembol güçleri kullanıcı girdisidir (proje kabulü); bu modül hiçbir yönetmelik sınırı varsaymaz.
 import {
   isLoadSymbol, typeKey, getAttr, setAttr, ensureAttdefs, collectCircuits, routePoints, polyLength, circuitKey,
-  circuitOfRoute, newCircuitDefaults, symbolInfo, routeLengths, LINYE_LAYER, LOAD_CATS,
+  circuitOfRoute, newCircuitDefaults, symbolInfo, THREE_PHASE_KEYS, routeLengths, LINYE_LAYER, LOAD_CATS,
 } from './electrical.js';
 import { computeProject, cableName, rowIssues } from './panel.js';
 import { panelTopology } from './netgraph.js';
-import { t, fmtNum } from './i18n.js';
+import { t, fmtNum, numLocale } from './i18n.js';
 
 export const CAT_LABEL = { aydinlatma: t('Aydınlatma'), priz: t('Priz'), priz3f: t('Trifaze priz') };
 export const DEFAULT_CAT_ORDER = ['aydinlatma', 'priz', 'priz3f'];
-const THREE_PHASE_KEYS = new Set(['VC_PRIZ_TRIFAZE', 'VC_DIN_PRIZ|Trifaze']);
 /** Gruplama kategorisi: aydinlatma / priz / priz3f (trifaze priz, dinamik priz 'Trifaze' durumu dahil) */
 export function planCat(e) {
   const t = typeKey(e);
@@ -40,7 +39,7 @@ export function circuitCable(row, cat) {
 }
 const EPS = 1e-9;
 const clone = (o) => structuredClone(o);
-const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '?' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '?' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 
 /** İki nokta arası güzergâh uzaklığı (routePoints ile aynı ölçü) */
@@ -398,6 +397,27 @@ export function applyPanelDiff(pn, d, dir) {
     pn.circuits.sort(byNo);
   }
   return pn;
+}
+
+/** H: {project(), saveProject()} (uzantı host'u ya da main.js bağlamı) */
+/**
+ * Çizim değişikliği + pano cetveli değişikliği tek geri alma adımında: mutate(panolar) commit'ten sonra cetvelleri
+ * değiştirir; geri al / yinele yalnız bu farkı uygular (aradaki elle düzenlemeler korunur).
+ */
+export function commitWithPanels(H, doc, label, changes, names, mutate) {
+  const pns = names.map((n) => H.project().list.find((p) => p.name === n)).filter(Boolean);
+  const before = pns.map((p) => structuredClone(p));
+  let diffs = [];
+  const replay = (dir) => {
+    const list = H.project()?.list || [];
+    for (const d of diffs) { const p = list.find((x) => x.name === d.name); if (p) applyPanelDiff(p, d, dir); }
+    H.saveProject();
+  };
+  doc.commit(label, changes, { undo: () => replay('undo'), redo: () => replay('redo') });
+  const result = mutate(pns);
+  diffs = pns.map((p, i) => panelDiff(before[i], p));
+  H.saveProject();
+  return result;
 }
 
 // ---------------- Tesisat denetimi ----------------

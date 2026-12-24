@@ -66,8 +66,8 @@ export function withSection(cable, { S, Spe = null, three = null }) {
 
 /**
  * Kablo adı ile hesap alanları arasındaki uyuşmazlıklar.
- * @param {object} c {cable, S, Spe, n, mat}
- * @returns {{key: 'S'|'Spe'|'n'|'mat', text, calc}[]}
+ * @param {object} c {cable, S, Spe, n, mat, phase?}
+ * @returns {{key: 'S'|'Spe'|'n'|'mat'|'cores', text, calc}[]}
  */
 export function cableConflicts(c) {
   const out = [];
@@ -77,6 +77,7 @@ export function cableConflicts(c) {
   if (!p) return out;
   if (+c.S > 0 && Math.abs(p.S - +c.S) > 1e-6) out.push({ key: 'S', text: p.S, calc: +c.S });
   else if (p.Spe != null && p.Spe < (+c.Spe > 0 ? +c.Spe : +c.S || p.S) - 1e-6) out.push({ key: 'Spe', text: p.Spe, calc: +c.Spe > 0 ? +c.Spe : +c.S });
+  if (c.phase === '3F' && !p.single && p.cores + p.extras.length < 4) out.push({ key: 'cores', text: p.cores + p.extras.length, calc: 4 });
   const n = Math.max(1, Math.round(+c.n || 1));
   if (p.n > 1 && p.n !== n) out.push({ key: 'n', text: p.n, calc: n });
   return out;

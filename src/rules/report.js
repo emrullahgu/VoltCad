@@ -6,6 +6,7 @@
 import { ROW_RULES } from './panel-rows.js';
 import { rowRuleContext } from '../panel.js';
 import { reportFinding } from './calcfind.js';
+import { PANEL_LEVEL } from './panel-level.js';
 import { t } from '../i18n.js';
 
 /** panel paketinin şiddet farkı (src/rules/panel.js ile aynı): "Iz′ elle girilmeli" denetlenemeyen durumdur */
@@ -13,6 +14,7 @@ const ROW_SEVERITY = { IzEl: 'unchecked' };
 
 /** Pano düzeyi rapor uygunsuzluklarının kodları (src/rules/panel.js kurallarıyla aynı kod ve madde) */
 export const PANEL_CODES = {
+  ...PANEL_LEVEL,
   'PNL.ICN': { severity: 'error', clause: t('IEC 60364-4-43 434.5.1 (kesme kapasitesi ≥ beklenen kısa devre akımı)'), fix: t('Daha yüksek kesme kapasiteli cihaz seçin ya da kaskadı üretici tablosuyla doğrulayın') },
   'PNL.FEEDIZ': { severity: 'error', clause: 'IEC 60364-4-43 433.1 (In ≤ Iz)', fix: t('Besleme kablosu kesitini büyütün') },
 };

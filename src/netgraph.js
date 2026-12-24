@@ -16,7 +16,7 @@
 //  - Enerjisiz baralar: pandapower pandapower/topology/graph_searches.py `unsupplied_buses` ve create_graph.py
 //    (açık anahtar kenarı keser; BSD-3-Clause, © pandapower geliştiricileri) — kaynaktan açık şalterleri geçmeden
 //    erişilemeyen her düğüm enerjisizdir; `elements_on_path` karşılığı upstreamPath.
-import { symbolInfo, isLoadSymbol, getAttr, typeKey, circuitKey, LINYE_LAYER } from './electrical.js';
+import { symbolInfo, isLoadSymbol, getAttr, typeKey, parsePowerW, circuitKey, LINYE_LAYER } from './electrical.js';
 import { validUid } from './uid.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 
@@ -33,7 +33,7 @@ const natural = (a, b) => COLL.compare(String(a), String(b));
 const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const nfOut = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const symCount = (e) => Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1);
-const gucW = (e) => parseFloat(String(getAttr(e, 'GUC') || '0').replace(',', '.')) || 0;
+const gucW = (e) => parsePowerW(getAttr(e, 'GUC')) || 0;
 
 // ---------------------------------------------------------------- pano topolojisi
 /**
