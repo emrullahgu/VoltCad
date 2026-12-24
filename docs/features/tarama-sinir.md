@@ -1,6 +1,6 @@
 # Tarama ve sınır: kesin çözücü, yazı adaları, kırpma (r6)
 
-Kod: `src/exactbound.js` (eğri bilgili sınır parçaları, kesin bölme, yaylı köşeler) · `src/hatchgeom.js` (sınır yolu → yaylı köşe, dolu alan, yazı adaları) · `src/hatchtrim.js` (kırpma) · `src/ext/hatch4.js` (komutlar) · `src/gaptol.js` (arama) · testler `tests/r6-tarama-sinir.test.js`.
+Kod: `src/exactbound.js` (eğri bilgili sınır parçaları, kesin bölme, yaylı köşeler) · `src/hatchgeom.js` (sınır yolu → yaylı köşe, dolu alan, yazı adaları) · `src/hatchtrim.js` (kırpma) · `src/ext/hatch4.js` (komutlar) · `src/gaptol.js` (arama) · `src/dwg/hatchread.js`, `src/hatchsource.js` (AutoCAD ilişkisi) · `src/hatchplot.js` (çıktı parçaları) · testler `tests/r6-tarama-sinir.test.js`, `tests/r6-tarama-iliski.test.js`, `tests/r6-tarama-cikti.test.js`.
 
 ## Kullanıcı ne görür
 - **İç nokta** (HATCH, BOUNDARY, ALAN, ışık): daire, yay, elips, spline ve yaylı polyline sınırları gerçek eğri üstünde kesiştirilir. Dışarıdan gelip yayın üstünde biten çizgi de sınırı kapatır. Tarama ve BO sınırı yayları yay olarak saklar.
@@ -10,6 +10,10 @@ Kod: `src/exactbound.js` (eğri bilgili sınır parçaları, kesin bölme, yayl�
 - **Ada biçimi** Normal iken adanın içindeki adalar sırayla taranır; Dış yalnız ilk adaları boş bırakır; Yok say hepsini tarar.
 - **İlişki**: sınır uzun bir çizginin yalnız bir bölümünü kullansa da o çizgi taşınınca tarama güncellenir. Sınırda olmayan nesnenin silinmesi ilişkiyi kaldırmaz.
 - **KIRP (TRIM)**: taramaya tıklayın; kesici kenarlarla ayrılan parça çıkarılır. Sonuç ilişkisizdir.
+- **AutoCAD'den gelen ilişkili tarama** (DWG ve DXF): sınır nesnesi düzenlenince tarama aynı geri alma adımında güncellenir. Kaydederken ilişki AutoCAD'in kendi kodlarıyla yazılır (71 = 1, 97/330 ve sınır nesnesinde tepki kaydı). Dosyadaki sınır, taramanın alanıyla uyuşmuyorsa ilişki kurulmaz ve mesajla bildirilir.
+- **Çıktı** (PDF, SVG, R12 DXF): tarama yarım kalmaz ve kaybolmaz. Kâğıtta 0,05 mm'den sık desen 0,2 mm aralığa seyreltilir; parça bütçesi aşılırsa önce kesikler düz çizgi olur, sonra çizgiler seyrelir. Pafta penceresinde yalnız görünen bölüm hesaplanır. SVG'de desen çizgileri ve gradyan yazılır.
+- **Çok büyük taramada ince desen**: yakınlaşınca desen görünen bölgede çizilir (eskiden saydam dolgu kalırdı).
+- **PATLAT (EXPLODE)**: desen çizgilere, desendeki noktalar nokta nesnesine ayrılır; dolu ve gradyan tarama sınırına ayrılır. 200 000'den çok parça çıkaracak tarama patlatılmaz, olduğu gibi kalır.
 
 ## Komutlar
 | Komut | Ne yapar |
@@ -44,5 +48,10 @@ Doğrulama: daire dilimi, halka dilimi, elips, parabol, iki daire merceği ve da
 - Düzgün olmayan ölçekli bloktaki daireler (elips olur) kiriş çokgeniyle alınır (bağıl alan hatası ≈ 7·10⁻⁴).
 - KIRP çiti taramayı kesmez, imleç önizlemesi göstermez; yalnız tıklama. Aynalanmış düzlemdeki (Z = −1) tarama kırpılamaz.
 - `HATCHSETBOUNDARY` Z = −1 taramada çalışmaz.
-- AutoCAD ilişki kayıtları (DXF 97/330) okunmaz ve yazılmaz; VoltCAD ilişkisi XDATA ile korunur.
+- AutoCAD ilişkisi yalnız model uzayındaki taramada okunur ve yazılır; pafta ve blok içindekiler ilişkisizdir. Yol boyunca şerit ve Z = −1 düzlemindeki tarama da AutoCAD'e ilişkisiz gider.
+- Dosyadan gelip henüz sınırı düzenlenmemiş ilişkili taramanın kopyası ilişkisizdir.
+- Kaynak dosyayı koruyan DXF kaydında, değişmemiş eski bir nesneye bağlanan yeni taramada o nesneye tepki kaydı eklenmez.
+- İlişki ve çıktı gerçek AutoCAD'de denenmedi; örnek dosyalar ve libredwg ile doğrulandı.
+- Aralık toleransı iki ucu da eksik köşeyi düz çizgiyle kapatır (100 × 50 odada 1 birimlik eksik köşe başına alan 0,5 küçük çıkar).
+- Görünümün yaklaşık 10⁻⁶'sından küçük ada boş bırakılmaz, o kadar küçük oda bulunmaz; yakınlaştırıp seçin.
 - Elips/spline kenarlar DXF'e yay parçalı polyline yolu olarak yazılır.

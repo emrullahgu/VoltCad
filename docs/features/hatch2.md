@@ -100,7 +100,7 @@ Kayıt `e._hassoc` (kalıcı UID'lerle, `src/uid.js`):
 - Tarama, sınır nesneleri olmadan tek başına taşınır/biçimlenirse ilişki kalkar (AutoCAD gibi).
 - **Önce**: tarama sınırlarıyla birlikte kopyalanırsa kopya, sınırların kopyalarına bağlanır (kesin UID'ler damgadan sonra çözülür); yalnız tarama kopyalanırsa kopya ilişkisizdir.
 
-Saklama: `.vcad`'de varlıkla birlikte; DXF 2004'te VOLTCAD XDATA'sında (JSON ≤ 8 × 240 karakter parça; `_hatchOpt` alanında desen orijini ve çift bayrağı). AutoCAD için DXF 71 = 0 yazılır (330 sınır başvuruları yazılmaz), yani AutoCAD'de tarama ilişkisiz görünür; VoltCAD'e geri açılınca ilişki geri gelir.
+Saklama: `.vcad`'de varlıkla birlikte; DXF 2004'te VOLTCAD XDATA'sında (JSON ≤ 8 × 240 karakter parça; `_hatchOpt` alanında desen orijini ve çift bayrağı). AutoCAD ilişkisi (71, 97/330) de okunur ve yazılır: [tarama-sinir.md](tarama-sinir.md).
 
 ### Yol boyunca tarama
 Yolun iki yanına `src/offset2d.js` (CavalierContours yöntemi) ile ötelenmiş eğriler kurulur, açık yolda uçlardan kapatılır (yaylar bulge olarak korunur); kapalı yolda iki halka (çift-tek: şerit) olur. Hizalama: O ±w/2, S 0…+w, SA −w…0. Öteleme başarısız olursa (kendini kesen dar köşe) yay çokgenleştirilip köşe başına açıortay (gönye ≤ 4w) ötelemesine düşülür. HPASSOC açıksa şerit yola ilişkilidir: yol düzenlenince yeniden kurulur.
@@ -116,6 +116,6 @@ Paylaşılan dosyalardaki dokunuşlar: `document.js` (iki kanca döngüsü), `ed
 - AutoCAD ilişkisi (DXF 330 sınır başvuruları, 97 sayısı) yazılmaz/okunmaz: AutoCAD'den gelen ilişkili taramalar VoltCAD'de ilişkisizdir; gerekirse HATCHEDIT → İlişkili ile (aynı biçimli kapalı nesneler varsa) yeniden ilişkilendirilebilir.
 - İç nokta ilişkisinde bölge yeniden **aranır**: sınır, iç noktayı başka bir odaya düşürecek kadar değişirse ilişki kalkar.
 - Gradyan renkleri AutoCAD'e yakındır, birebir değildir (ton ve kaydırma modeli varsayımlıdır). PDF'te gölgeleme desteklemeyen görüntüleyiciler düz renk gösterebilir; R12 DXF (eski yazıcı) gradyanı düz dolgu olarak yazar.
-- Ölçek < ~1/1000 gibi aşırı sık desenler yoğunluk korumasıyla çizilmez (ekranda saydam dolgu).
+- Ekranda 2,5 pikselden sık desen saydam dolgu görünür; yakınlaşınca ya da çıktıda çizgiler çizilir.
 - `.PAT` kütüphanesi tarayıcıda (localStorage) saklanır; çizime gömülmez — çizimdeki desen tanımı HATCH varlığında (DXF 53…49) zaten taşınır.
 - Yol boyunca taramada kendini kesen yol/çok dar yaylar için şerit sınırı kendini kesebilir (çift-tek kural yine uygulanır).
