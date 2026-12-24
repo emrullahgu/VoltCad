@@ -162,8 +162,16 @@ export function riskR1(inp = {}, over = null) {
   const zones = Array.isArray(inp.zones) ? inp.zones.filter(isObj) : [];
   if (!zones.length) errors.push(t('En az bir bölge (zon) tanımlanmalı'));
   const lines = Array.isArray(inp.lines) ? inp.lines.filter(isObj) : [];
-  const nzSum = zones.reduce((a, z) => a + (numv(z.nz) || 0), 0);
+  // Kişi sayısı girilmemiş bölge 0 kişi sayılmaz (bölgenin bütün riski silinirdi): tek bölgede nz = nt, birden çok bölgede hata
+  const nzOf = (z) => (numv(z.nz) >= 0 ? numv(z.nz) : zones.length === 1 && numv(inp.nt) > 0 ? numv(inp.nt) : NaN);
+  zones.forEach((z, i) => {
+    if (numv(z.nz) >= 0) return;
+    if (nzOf(z) > 0) warnings.push(t('{zone}: kişi sayısı nz girilmedi, tek bölge olduğundan nz = nt = {nt} alındı', { zone: z.name || `Z${i + 1}`, nt: numv(inp.nt) }));
+    else errors.push(t('{zone}: kişi sayısı nz girilmedi ya da geçersiz (boş bölge için 0 yazın)', { zone: z.name || `Z${i + 1}` }));
+  });
+  const nzSum = zones.reduce((a, z) => a + (nzOf(z) || 0), 0);
   const nt = numv(inp.nt) > 0 ? numv(inp.nt) : nzSum;
+  if (!errors.length && numv(inp.nt) > 0 && nzSum < nt - 1e-9) errors.push(t('Bölgelerdeki kişi toplamı ({sum}) nt = {nt} değerinden küçük: risk eksik hesaplanır, kabul edilebilirlik denetlenemez', { sum: nzSum, nt }));
   if (!(nt > 0)) errors.push(t('Yapıdaki toplam kişi sayısı nt > 0 olmalı'));
   const RT = numv(inp.RT) > 0 ? numv(inp.RT) : RT_DEFAULT.L1;
   if (errors.length) return { ok: false, errors, warnings };
@@ -201,7 +209,7 @@ export function riskR1(inp = {}, over = null) {
   });
 
   const Z = zones.map((z, i) => {
-    const nz = numv(z.nz) >= 0 ? numv(z.nz) : 0, tz = numv(z.tz) >= 0 ? Math.min(HOURS, numv(z.tz)) : HOURS;
+    const nz = nzOf(z), tz = numv(z.tz) >= 0 ? Math.min(HOURS, numv(z.tz)) : HOURS;
     const share = (nz / nt) * (tz / HOURS);
     const rt = pick(RT_OPTS, z.rt, 'agri'), PTA = pick(PTA_OPTS, z.pta, 'none'), PTU = pick(PTU_OPTS, z.ptu, 'none');
     let rp = pick(RP_OPTS, z.rp, 'none');
