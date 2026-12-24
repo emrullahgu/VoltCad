@@ -9,7 +9,7 @@ import { layerEdits, commitLayerEdits } from './laytools.js';
 import { planInsert, planBlock, attdefList, blockNameError } from './block/core.js';
 import { SYSVARS } from './sysvars.js';
 import { LISP_VARS } from './lispvars.js';
-import { findKey } from './lispent.js';
+import { findKey, newLayer } from './lispent.js';
 import { t } from './i18n.js';
 import { SCRIPT_CMDS2, pick } from './cmdscript2.js';
 import { circleTtr } from './cmdscript3.js';
@@ -175,7 +175,7 @@ async function text(eng) {
   let at = p, first = true;
   for (;;) {
     if (!first && await eng.scriptEnd()) return;
-    const s = await eng.str(t('Metin: '), { def: '' }); if (s === '') return;
+    const s = await eng.line(t('Metin: ')); if (s === '') return;
     eng.add(t('Yazı'), [{ type: 'TEXT', ...eng.props(), text: s, startPoint: { x: at[0], y: at[1] }, endPoint: p2 ? { x: p2[0], y: p2[1] } : ha || va ? { x: at[0], y: at[1] } : { x: 0, y: 0 }, textHeight: h, rotation: rot, xScale: st?.widthFactor || 1, ...(st?.obliqueAngle ? { obliqueAngle: st.obliqueAngle } : {}), halign: ha, valign: va, styleName: style }]);
     if (p2 || eng.name !== 'DTEXT') return; // TEXT (command …) içinde tek satırdır
     at = [at[0] + h * (5 / 3) * Math.sin(rot), at[1] - h * (5 / 3) * Math.cos(rot)]; first = false;
@@ -198,7 +198,7 @@ async function mtext(eng) {
     else await eng.str('');
   }
   const lines = [];
-  for (;;) { if (await eng.scriptEnd()) break; const s = await eng.str(t('Metin: '), { def: '' }); if (s === '') break; lines.push(s); }
+  for (;;) { if (await eng.scriptEnd()) break; const s = await eng.line(t('Metin: ')); if (s === '') break; lines.push(s); }
   if (lines.length) eng.add(t('Yazı'), [{ type: 'MTEXT', ...eng.props(), insertionPoint: xyz(ins), textHeight: h, rectWidth: w, attachmentPoint: at, text: lines.join('\\P'), rotation: rot, styleName: style, lineSpacing: ls }]);
 }
 
@@ -255,7 +255,7 @@ async function chprop(eng) {
   for (;;) {
     if (await eng.scriptEnd()) return;
     const raw = await eng.str(t('Özellik: '), { def: '' }), k = eng.opt(raw); if (k === '') return;
-    if (k === 'LA' || k === 'LAYER') { const v = await eng.str(t('Katman: ')); const key = findKey(D.layers, v); if (!key) D.addLayer(v); D.modifyIds(t('Katman'), ids, (e) => { e.layer = key || v; }); }
+    if (k === 'LA' || k === 'LAYER') { const v = await eng.str(t('Katman: ')); const key = findKey(D.layers, v); if (!key) newLayer(D, eng.host, v); D.modifyIds(t('Katman'), ids, (e) => { e.layer = key || v; }); }
     else if (k === 'C' || k === 'COLOR') { const v = await askColor(eng); D.modifyIds(t('Renk'), ids, (e) => applyColor(e, v)); }
     else if (k === 'LT' || k === 'LTYPE') { const v = ltypeOf(D, await eng.str(t('Çizgi tipi: '))); D.modifyIds(t('Çizgi tipi'), ids, (e) => { e.lineType = v === 'BYLAYER' ? '' : v; }); }
     else if (k === 'S' || k === 'LTSCALE') { const v = await eng.val(t('Ölçek: ')); D.modifyIds(t('Tip ölçeği'), ids, (e) => { e.lineTypeScale = v; }); }
@@ -282,7 +282,7 @@ async function layer(eng) {
     const after = ls.map((L) => ({ ...L })), put = (l) => { ls.forEach((L, k) => { for (const q of Object.keys(L)) if (!(q in l[k])) delete L[q]; Object.assign(L, l[k]); }); refresh(); };
     if (JSON.stringify(before) !== JSON.stringify(after)) D.commit(label, [], { undo: () => put(before), redo: () => put(after) });
   };
-  const make = (v) => { v = v.trim(); if (!v || /[<>/\\":;?*|=`]/.test(v)) throw new LispError(t('geçersiz katman adı: {name}', { name: v })); const k = findKey(D.layers, v); if (!k) D.addLayer(v); return k || v; };
+  const make = (v) => { v = v.trim(); if (!v || /[<>/\\":;?*|,=`]/.test(v)) throw new LispError(t('geçersiz katman adı: {name}', { name: v })); const k = findKey(D.layers, v); if (!k) newLayer(D, eng.host, v); return k || v; };
   for (;;) {
     if (await eng.scriptEnd()) break;
     const raw = await eng.str(t('LAYER seçeneği [Make/Set/New/ON/OFF/Color/Ltype/LWeight/Plot/Freeze/Thaw/LOck/Unlock]: '), { def: '' }), k = eng.opt(raw);

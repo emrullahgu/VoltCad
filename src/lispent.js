@@ -343,6 +343,16 @@ const blockRec = (k, B) => {
 };
 const ltypeRec = (n, v) => { const p = v?.pattern || v?.dashes || (Array.isArray(v) ? v : []), d = Array.isArray(p) ? p.filter((x) => typeof x === 'number') : []; return [c(0, 'LTYPE'), c(2, n), i(70, 0), c(3, v?.desc || v?.description || ''), i(72, 65), i(73, d.length), c(40, d.reduce((s, x) => s + Math.abs(x), 0)), ...d.map((x) => c(49, x))]; };
 
+/** Yeni katman, geri alınabilir: U katmanı (üstünde nesne kalmadıysa) ve etkin katman seçimini eski hâline getirir */
+export function newLayer(doc, host, name) {
+  const ed = host?.editor, prev = ed?.currentLayer, L = doc.addLayer(name), show = () => { host?.app?.onLayers?.(); };
+  doc.commit(t('Yeni katman'), [], {
+    undo: () => { if ([...doc.items.values()].some((it) => it.e.layer === name)) return; doc.layers.delete(name); if (ed?.currentLayer === name) ed.currentLayer = prev !== name && doc.layers.has(prev) ? prev : '0'; show(); },
+    redo: () => { if (!doc.layers.has(name)) doc.layers.set(name, L); show(); },
+  });
+  return L;
+}
+
 /** Katman özelliğini tek geri alma adımıyla değiştirir */
 export function commitLayer(doc, host, label, L, fn) {
   const before = { ...L };
@@ -484,13 +494,14 @@ export function installEntityFns(ip) {
       if (/[<>/\\":;?*|,=`]/.test(name) && !findKey(D.layers, name)) throw new LispError(t('geçersiz katman adı: {name}', { name }));
       const key = findKey(D.layers, r ? r.key : name);
       if (r && up(name) !== up(r.key)) throw new LispError(t('entmod: katman yeniden adlandırılamaz; -RENAME kullanın'));
-      const L = key ? D.layers.get(key) : D.addLayer(name);
+      const lt6 = get(6) === undefined ? null : str(get(6)); if (lt6 != null && !/^continuous$/i.test(lt6) && !D.ltypes.has(up(lt6))) throw new LispError(t('çizgi tipi yüklü değil: {name}', { name: lt6 })); // katman yaratılmadan önce
+      const L = key ? D.layers.get(key) : newLayer(D, host, name);
       commitLayer(D, host, 'LISP LAYER', L, (x) => {
         const aci = get(62), rgb = get(420), fl = get(70);
         if (aci !== undefined) { const n = toNum(aci), a = Math.abs(n); x.off = n < 0; if (a >= 1 && a <= 255 && a !== aciOfLayer(x)) setLayerColor(x, ACI[a], a); }
         if (rgb !== undefined && (aci === undefined || Math.abs(toNum(aci)) === aciOfLayer(x))) setLayerColor(x, '#' + (toNum(rgb) & 0xffffff).toString(16).padStart(6, '0'));
         if (fl !== undefined) { const f = toNum(fl); x.frozen = !!(f & 1); x.locked = !!(f & 4); }
-        if (get(6) !== undefined) { const lt = str(get(6)); if (!/^continuous$/i.test(lt) && !D.ltypes.has(up(lt))) throw new LispError(t('çizgi tipi yüklü değil: {name}', { name: lt })); x.lt = up(lt); }
+        if (lt6 != null) x.lt = up(lt6);
         if (get(370) !== undefined) { const w = toNum(get(370)); x.lw = w < 0 ? null : w; }
         if (get(290) !== undefined) { if (toNum(get(290)) === 0) x.plot = false; else delete x.plot; }
       });

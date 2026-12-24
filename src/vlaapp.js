@@ -11,7 +11,7 @@ import { offsetEntity, explodeEntity } from './modify.js';
 import { commitBlocks, attdefList, planInsert } from './block/core.js';
 import { SYSVARS } from './sysvars.js';
 import { findName, styleTable } from './dimstyle.js';
-import { aciOfLayer, commitLayer, findKey, up } from './lispent.js';
+import { aciOfLayer, commitLayer, newLayer, findKey, up } from './lispent.js';
 import { parseScript } from './cmdengine.js';
 import { undoBegin, undoEnd } from './undomem.js';
 import { itemShapes, extIntersectionsAll, onShape } from './snaps.js';
@@ -237,7 +237,7 @@ export function installVlaApp(lisp, host, base) {
     Save: async () => { await host.command(['QSAVE']); return null; },
   };
   const TABLE = {
-    LAYERS: { Add: (o, n) => { const s = str(n); if (!s || /[<>/\\":;?*|,=`]/.test(s)) fail(t('geçersiz katman adı: {name}', { name: s })); const k = findKey(doc().layers, s) ?? (doc().addLayer(s), host.app?.onLayers?.(), s); return O(`T|LAYER|${k}`); } },
+    LAYERS: { Add: (o, n) => { const s = str(n); if (!s || /[<>/\\":;?*|,=`]/.test(s)) fail(t('geçersiz katman adı: {name}', { name: s })); const k = findKey(doc().layers, s) ?? (newLayer(doc(), host, s), host.app?.onLayers?.(), s); return O(`T|LAYER|${k}`); } },
     BLOCKS: { Add: (o, p, n) => { const s = str(n), k = findKey(doc().blocks, s), q = pt(p); if (k) return O(`B|${k}`); commitBlocks(doc(), 'VLA AddBlock', [{ name: s, before: null, after: { name: s, basePoint: xyz(q), entities: [] } }]); return O(`B|${s}`); } },
   };
   const REC = { Delete: (o) => fail(t('{name}: tablo kaydı LISP ile silinemez; PURGE kullanın', { name: rec(o).name })) };

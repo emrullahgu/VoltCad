@@ -4,7 +4,7 @@ import { SCRIPT_CMDS, setNamed } from './cmdscript.js';
 import { closestSnap } from './lispsnap.js';
 import { LISP_VARS } from './lispvars.js';
 import { commitBlocks } from './block/core.js';
-import { runUndoTokens } from './undomem.js';
+import { runUndoTokens, combineOps, isGroupOpen, hasMark } from './undomem.js';
 import { parseModeList } from './snaps.js';
 import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
@@ -19,7 +19,7 @@ import { pgpState, lookupDefault, upName } from './cmdline/pgp.js'; // Ü1.3
 const D2R = Math.PI / 180;
 /** .scr metnini belirteçlere ayırır: boşluk/satır sonu = Enter; (...) LISP ifadesi tek belirteç */
 export function parseScript(text) {
-  const toks = [];
+  const toks = [], at = []; // at[k]: k. belirtecin metindeki yeri (LISP ve tırnaklı belirteçte ~yer)
   let cur = '', i = 0;
   const lines = String(text ?? '').replace(/\r\n?/g, '\n'); // \r\n, \n ve tek \r satır sonları
   while (i < lines.length) {
@@ -32,24 +32,28 @@ export function parseScript(text) {
         if (inStr) { if (c === '\\') j++; else if (c === '"') inStr = false; continue; }
         if (c === '"') inStr = true; else if (c === '(') depth++; else if (c === ')') { depth--; if (depth === 0) break; }
       }
-      toks.push({ lisp: lines.slice(i, j + 1) });
+      toks.push({ lisp: lines.slice(i, j + 1) }); at.push(~i);
       i = j + 1;
       if (lines[i] === ' ' || lines[i] === '\n') i++;
       continue;
     }
-    if (ch === ' ' || ch === '\n') { toks.push(cur); cur = ''; i++; continue; }
+    if (ch === ' ' || ch === '\n') { at.push(i - cur.length); toks.push(cur); cur = ''; i++; continue; }
     if (cur === '' && ch === '"') { // tırnaklı değer ("Oda planı.dwg"): içindeki boşluk Enter sayılmaz; tırnaklar değere girmez
       const j = lines.indexOf('"', i + 1), nl = lines.indexOf('\n', i);
       const after = lines[j + 1];
       if (j > i && (nl < 0 || j < nl) && (after === undefined || after === ' ' || after === '\n')) {
-        toks.push(lines.slice(i + 1, j)); i = j + 2; continue;
+        toks.push(lines.slice(i + 1, j)); at.push(~i); i = j + 2; continue;
       }
     }
     cur += ch; i++;
   }
-  if (cur) toks.push(cur);
+  if (cur) { at.push(i - cur.length); toks.push(cur); }
+  Object.defineProperty(toks, 'lines', { value: { src: lines, at } });
   return toks;
 }
+
+const LINES = new WeakMap(); // belirteç kuyruğu → {src, at}: yazı isteminde satırın kalanı (kuyruk yalnız baştan tüketilir)
+const keepLines = (from, q) => { const l = from.lines || LINES.get(from); if (l) LINES.set(q, l); return q; };
 
 export class CommandEngine {
   /** host: { doc, editor, app, getPoint(prompt, base), getSelection(prompt), evalLisp(src), runLispCommand(name), lastPoint, prevSelection } */
@@ -63,7 +67,7 @@ export class CommandEngine {
   get running() { return (this.depth | 0) > 0; }
 
   async run(tokens, own = false) {
-    const saved = this.q, myQ = this.q = own ? tokens : [...tokens], cmd = this.inCmd; // own: kuyruk paylaşılır (artımlı oturum, betik)
+    const saved = this.q, myQ = this.q = own ? tokens : keepLines(tokens, [...tokens]), cmd = this.inCmd; // own: kuyruk paylaşılır (artımlı oturum, betik)
     this.inCmd = 0;
     this.depth = (this.depth | 0) + 1;
     let tick = Date.now();
@@ -76,7 +80,7 @@ export class CommandEngine {
         if (tk == null || tk === '') continue;
         if (typeof tk === 'object' && tk.lisp) { await this.withFeed(() => this.host.evalLisp(tk.lisp)); this.q = myQ; continue; }
         if (typeof tk !== 'string') throw new LispError(t('komut adı bekleniyordu: {tok}', { tok: show(tk) }));
-        try { this.inCmd = 1; if (this.sess?.q === myQ) this.sess.cmd = this.opt(tk).replace(/^['-]+/, ''); this.host.onCommand?.('start', tk); await this.exec(tk); this.host.onCommand?.('end', tk); } catch (err) { this.host.onCommand?.(err?.scrCancel || err?.lispCancel ? 'cancel' : 'fail', tk); if (!err?.scrCancel) throw err; } finally { this.inCmd = 0; this.q = myQ; } // d2x/actrec: "^C" yalnız o komutu iptal eder
+        try { this.inCmd = 1; if (this.sess?.q === myQ) this.sess.cmd = this.opt(tk).replace(/^['-]+/, ''); this.host.onCommand?.('start', tk); await this.oneStep(() => this.exec(tk)); this.host.onCommand?.('end', tk); } catch (err) { this.host.onCommand?.(err?.scrCancel || err?.lispCancel ? 'cancel' : 'fail', tk); if (!err?.scrCancel) throw err; } finally { this.inCmd = 0; this.q = myQ; } // d2x/actrec: "^C" yalnız o komutu iptal eder
       }
     } finally {
       this.q = saved; this.inCmd = cmd;
@@ -137,7 +141,7 @@ export class CommandEngine {
 
   // ---------------------------------------------------------------- betik: DELAY, RSCRIPT, RESUME
   /** .scr betiğini çalıştırır; Esc ya da hata betiği askıya alır, RESUME kaldığı yerden sürdürür */
-  async runScript(tokens, name = '') { const S = { tokens: [...tokens], q: [...tokens], name }; this.lastScript = S; return this.playScript(S); }
+  async runScript(tokens, name = '') { const S = { tokens: keepLines(tokens, [...tokens]), q: keepLines(tokens, [...tokens]), name }; this.lastScript = S; return this.playScript(S); }
   async playScript(S) {
     const up = this.script; this.script = S; this.suspended = null;
     try { await this.run(S.q, true); } catch (err) { if (S.q.length) this.suspended = S; throw err; } finally { this.script = up || null; }
@@ -197,6 +201,19 @@ export class CommandEngine {
   }
   /** Metin; Enter → def (verilmediyse '') */
   async str(prompt, { def = '' } = {}) { const tk = await this.raw(prompt); return this.isEnd(tk) ? def : String(tk); }
+  /** Yazı içeriği: .scr betiğinde satırın kalanı boşluklarıyla tek yanıttır (AutoCAD: metin isteminde boşluk Enter sayılmaz) */
+  async line(prompt) {
+    const L = LINES.get(this.q);
+    if (L && this.q.length) {
+      const k = L.at.length - this.q.length, from = L.at[k];
+      if (from >= 0) {
+        let end = L.src.indexOf('\n', from), n = 1; if (end < 0) end = L.src.length;
+        while (k + n < L.at.length && (L.at[k + n] < 0 ? ~L.at[k + n] : L.at[k + n]) < end) n++;
+        this.q.splice(0, n); return L.src.slice(from, end);
+      }
+    }
+    return this.str(prompt, { def: '' });
+  }
   /** Sayı ya da (base varsa) baz noktaya uzaklık; Enter → def */
   async val(prompt = t('Değer: '), { base = null, def } = {}) {
     const tk = await this.raw(prompt);
@@ -341,6 +358,14 @@ export class CommandEngine {
 
   props() { return this.ed.newEntityProps(); }
   add(label, ents) { return this.doc.addEntities(label, ents); }
+
+  /** Bir komutun bütün değişiklikleri tek geri alma adımıdır (AutoCAD: U son komutu geri alır); açık UNDO grubu ve işaretler korunur */
+  async oneStep(fn) {
+    const D = this.doc, st = D?.undoStack, n = st?.length || 0, top = st?.[n - 1];
+    try { return await fn(); } finally {
+      if (st && this.doc === D && D.undoStack === st && st.length > n + 1 && st[n - 1] === top && !isGroupOpen(D) && !hasMark(D)) { const ops = st.splice(n); st.push(combineOps(D, ops, ops[0].label)); }
+    }
+  }
 
   async exec(raw) {
     const name = raw.toUpperCase().replace(/^[_.']+/, '');
