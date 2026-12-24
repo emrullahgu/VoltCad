@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { lib, openBuf, full, audit, LN, VP } from './fixtures/u2-10a.mjs';
 import { DWG_DXF_OPTS, writeDwgFromDxf, adaptFork } from '../src/dwg/pipeline.js';
+import { vportRecords } from '../src/layout/vportdxf.js';
+import '../src/ext/tiles.js';
 import { CadDocument } from '../src/document.js';
 import { clipRing, vpLocked, vpMap } from '../src/layout/vp.js';
 
@@ -32,5 +34,22 @@ for (const backend of ['js', 'wasm']) {
     assert.deepEqual(vpMap(V[0]).toPaper(7, 3).map((x) => +x.toFixed(6)), vpMap(src[0]).toPaper(7, 3).map((x) => +x.toFixed(6)));
     assert.deepEqual(V.map((v) => [!!v.off, vpLocked(v)]), [[false, true], [true, false], [false, false]]);
     assert.ok(V[2].clipUid && clipRing(pd, V[2]), 'sınır bağı');
+  });
+}
+
+for (const backend of ['js', 'wasm']) {
+  test(`model alanı bölmeleri DWG'de (${backend})`, { skip: backend === 'wasm' && NO_FORK }, async () => {
+    const doc = new CadDocument(); doc._insert(LN(1)); doc.reindex();
+    const q = (box, cx) => ({ box, cx, cy: 5, s: 20 });
+    doc.vtiles = { list: [q([0, 0, 0.5, 1], 1), q([0.5, 0, 1, 1], 40)], act: 1, W: 1000, H: 500 };
+    doc.vtileSaved = { 'KAT 1': { list: [q([0, 0, 1, 0.5], 7), q([0, 0.5, 1, 1], 8)], act: 0, W: 1000, H: 500 } };
+    const want = vportRecords(doc), dxf = full(doc, DWG_DXF_OPTS); audit(dxf);
+    const r = writeDwgFromDxf(dxf, { lib, fork: backend === 'wasm' ? await fork() : null, backend });
+    assert.ok(r.check.ok, JSON.stringify(r.check.errors));
+    const d = openBuf(Buffer.from(r.bytes), 'k.dwg');
+    for (const [L, w] of [[d.vtiles.list, want.get('*Active')], [d.vtileSaved['KAT 1'].list, want.get('KAT 1')]]) {
+      assert.deepEqual(L.map((x) => [x.box, x.cx, x.cy, +x.vh.toFixed(6), +x.vw.toFixed(6)]), w.map((x) => [x.box, x.cx, x.cy, x.h, +(x.h * x.a).toFixed(6)]));
+    }
+    assert.equal(d.vtiles.list[0].cx, 40, 'etkin bölme ilk kayıttır');
   });
 }

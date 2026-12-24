@@ -279,3 +279,45 @@ test('izometrik pencerenin bakış yönü tam DXF yazımında kalır', () => {
   app.setLayout(0); ed.run('mview'); pt(ed, 20, 20); pt(ed, 220, 170); L.viewports[0].viewDirection = { x: 1, y: -1, z: 1 };
   const v = openDxf(full(doc)).layouts[0].viewports[0].viewDirection; assert.deepEqual([v.x, v.y, v.z], [1, -1, 1]);
 });
+
+// ---------------------------------------------------------------- LAYOUT SAveas → şablondan pafta
+import { layoutTemplateDoc, templateFileName } from '../src/layout/template.js';
+import { importInto, openData } from '../src/ext/contentsrc.js';
+import { setCurrentPageSetup, currentPageSetup } from '../src/plot/pagesetup.js';
+import { writeDxf2004 } from '../src/dxf2004.js';
+import { getHost } from '../src/ext-api.js';
+import { lib } from './fixtures/u2-10a.mjs';
+import { Dwg_File_Type, Dwg_Object_Type } from '@mlightcad/libredwg-web';
+import { parseDrawing } from '../src/parsecore.js';
+
+test('LAYOUT Farklı kaydet: şablon dosyası yalnız paftayı taşır, başka çizime sayfa ayarı ve pencereleriyle alınır', async () => {
+  const { app, ed, doc, msgs } = world();
+  doc.layers.set('ANTET', { name: 'ANTET', color: '#00ff00', off: false, frozen: false, locked: false });
+  doc.blocks.set('KUTU', { name: 'KUTU', base: { x: 0, y: 0 }, entities: [line(0, 0, 9, 9)] });
+  app.setLayout(0);
+  const pd = doc.paperDoc(doc.layouts[0]);
+  pd.addEntities('x', [{ type: 'INSERT', name: 'KUTU', layer: 'ANTET', insertionPoint: { x: 5, y: 5, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }]);
+  ed.run('mview'); type(ed, 'P'); pt(ed, 10, 10); pt(ed, 110, 10); pt(ed, 60, 90); type(ed, 'C');
+  setCurrentPageSetup(doc, 'P1', { ...currentPageSetup(doc, 'P1'), area: 'extents', offsetX: 7 });
+  const before = JSON.stringify([doc.layouts.length, doc.items.size]);
+  let out = null;
+  Object.assign(getHost(), { saveBlob: async (name, data) => { out = { name, data }; return name; } });
+  ed.run('layout'); type(ed, 'SA'); type(ed, 'P1');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.ok(out, msgs.join('\n')); assert.match(out.name, /_P1\.dxf$/); assert.equal(ed.tool, null);
+  assert.equal(JSON.stringify([doc.layouts.length, doc.items.size]), before, 'açık çizim değişmez');
+
+  const w = world(), n0 = w.doc.layouts.length;
+  w.app.parseCad = async (name, buf) => ({ db: parseDrawing(lib, { Dwg_File_Type, Dwg_Object_Type }, name, buf) });
+  const b = Buffer.from(out.data, 'latin1');
+  const src = await openData('sablon.dxf', b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+  assert.deepEqual(src.doc.layouts.map((L) => L.name), ['P1']); assert.equal(src.doc.items.size, 0, 'model boş');
+  assert.equal(importInto(src, 'layouts', ['P1']), 1);
+  const N = w.doc.layouts[n0], pn = w.doc.paperDoc(N);
+  assert.equal(N.name, 'P1 (2)'); assert.equal(N.viewports.length, 1); assert.ok(clipRing(pn, N.viewports[0]));
+  assert.ok(w.doc.blocks.has('KUTU') && w.doc.layers.has('ANTET'));
+  const pg = currentPageSetup(w.doc, 'P1 (2)'); assert.equal(pg.area, 'extents');
+  w.doc.undo(); assert.equal(w.doc.layouts.length, n0); assert.ok(!w.doc._pageSetups?.current?.['P1 (2)']);
+  w.doc.redo(); assert.equal(w.doc.layouts.length, n0 + 1); assert.equal(currentPageSetup(w.doc, 'P1 (2)').area, 'extents');
+  assert.equal(templateFileName({ name: 'A/B' }, 'x.dwg'), 'x_A_B.dxf'); assert.ok(layoutTemplateDoc && writeDxf2004);
+});

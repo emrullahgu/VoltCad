@@ -13,6 +13,7 @@ import { blockPreviewSvg } from '../palettes.js';
 import { installFrom, importDefs, kindNoun, normalizeFiles, normalizeFavs, isDrawingFile } from '../content.js';
 import { tableTx, stageTables } from '../tabletx.js';
 import { isReviewActive } from './review.js';
+import { setDocPageSetups, setCurrentPageSetup } from '../plot/pagesetup.js';
 import { t, tn } from '../i18n.js';
 
 const KEY = 'voltcad.content';
@@ -76,6 +77,7 @@ async function parse(name, data) {
     try { d.loadNative(o, name); } finally { registry.nativeHooks = saved; }
     const ds = o.docExt?.dimstyle;
     if (ds?.tbl) d._dimStyles = structuredClone(ds);
+    if (o.docExt?.pagesetups) setDocPageSetups(d, o.docExt.pagesetups);
     return d;
   }
   const app = H()?.app;
@@ -86,6 +88,7 @@ async function parse(name, data) {
   const paper = new Set((db.layouts || []).map((l) => l.br).filter((x) => x && x !== ms));
   loadQuiet(d, { ...db, entities: (db.entities || []).filter((e) => e.isInPaperSpace || paper.has(e.ownerBlockRecordSoftId)) }, name, await contentLoadSteps());
   if (db.dimstyles?.length) importDimStyles(d, db.dimstyles);
+  (await import('./plot.js')).loadPageSetups(db, d); // r6-pafta: şablon paftası sayfa ayarıyla gelir
   return d;
 }
 /** Dosya içeriğini kaynak olarak yükler; aynı dosya yeniden açılırsa yenilenir */
@@ -165,8 +168,10 @@ export function importInto(src, kind, names, { redefine = false } = {}) {
   if (src.doc === dst && kind !== 'layouts') { say(t('Bu içerik zaten geçerli çizimde.')); return 0; }
   const label = `${kindNoun(kind)}: ${names.length === 1 ? names[0] : names.length}`;
   let res;
+  const putPages = () => { for (const [n, p] of res?.pages || []) setCurrentPageSetup(dst, n, p); }, pageHooks = { undo: () => { for (const [n] of res?.pages || []) if (dst._pageSetups?.current) delete dst._pageSetups.current[n]; }, redo: putPages };
   try {
-    res = tableTx(txCtx(), label, () => (redefine && kind === 'blocks' ? { added: names.map((n) => installFrom(dst, src.doc, n, { redefine }).name), kept: [] } : importDefs(dst, src.doc, kind, names))).res;
+    res = tableTx({ ...txCtx(), hooks: pageHooks }, label, () => (redefine && kind === 'blocks' ? { added: names.map((n) => installFrom(dst, src.doc, n, { redefine }).name), kept: [] } : importDefs(dst, src.doc, kind, names))).res;
+    putPages();
   } catch (err) { say(err.message, true); return 0; }
   const parts = [];
   if (res.added.length) parts.push(tn('{n} tanım eklendi', res.added.length));

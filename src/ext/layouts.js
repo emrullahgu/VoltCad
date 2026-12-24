@@ -2,6 +2,8 @@
 // Saf mantık: src/layout/list.js, src/layout/names.js · belge: docs/features/pafta.md
 import { registerCommand, registerTool, registerMenuItem, registerInit, getHost } from '../ext-api.js';
 import { prompt, promptTool } from '../prompt.js';
+import { layoutTemplateDoc, templateFileName } from '../layout/template.js';
+import { writeDxf2004 } from '../dxf2004.js';
 import { addLayout, renameLayout, deleteLayout, moveLayout, duplicateLayout } from '../layout/list.js';
 import { copyName, findLayout, layoutNameError, nextLayoutName } from '../layout/names.js';
 import { isReviewActive } from './review.js';
@@ -31,6 +33,12 @@ export const ops = {
     const ok = op((o) => deleteLayout(md(), L, o));
     if (ok) say(t('Pafta silindi: {name} (Ctrl+Z geri getirir)', { name: L.name }));
     return ok;
+  },
+  /** Paftayı şablon dosyası olarak yazar (geçerli çizim değişmez) */
+  async saveAs(L) {
+    if (isReviewActive()) { say(t('İnceleme modunda kaydetme kapalı'), true); return null; }
+    H().app.leaveMspace?.();
+    return H().saveBlob(templateFileName(L, md().name || undefined), writeDxf2004(layoutTemplateDoc(md(), L)), 'application/dxf', [{ name: 'DXF', extensions: ['dxf'] }]);
   },
   /** Başka çizimin paftaları (şablon): kaynak seçilir, paftalar işaretlenir */
   async template() {
@@ -72,6 +80,7 @@ function renameDialog(L) {
 // ---------------------------------------------------------------- LAYOUT
 export const LAYOUT_KEYS = {
   copy: { key: 'Copy', tr: 'Kopyala', id: 'copy' }, del: { key: 'Delete', tr: 'Sil', id: 'del' }, new: { key: 'New', tr: 'Yeni', id: 'new' }, tpl: { key: 'Template', tr: 'şaBlon', id: 'tpl' },
+  saveas: { key: 'SAveas', tr: 'Farklı kaydet', id: 'saveas' },
   ren: { key: 'Rename', tr: 'yeniden Adlandır', id: 'ren' }, move: { key: 'Move', tr: 'Taşı', id: 'move' }, set: { key: 'Set', tr: 'Geç', id: 'set' }, list: { key: '?', tr: '?', id: 'list' },
 };
 registerTool('layout', (ed) => promptTool(ed, { start(z) {
@@ -85,6 +94,7 @@ registerTool('layout', (ed) => promptTool(ed, { start(z) {
     else if (!lays().length) { say(t('Çizimde pafta yok'), true); end(); }
     else if (id === 'list') { lays().forEach((L, i) => say(`${i + 1}. ${L.name} — ${tn('{n} pencere', L.viewports.length)}`)); end(); }
     else if (id === 'copy') which(t('Kopyalanacak pafta'), (L) => askName(t('Kopyanın adı'), copyName(lays(), L.name), (s) => fresh(s, () => { end(); ops.copy(L, s); })));
+    else if (id === 'saveas') which(t('Şablon olarak kaydedilecek pafta'), (L) => { end(); ops.saveAs(L).catch((err) => say(err.message, true)); });
     else if (id === 'del') which(t('Silinecek pafta'), (L) => { end(); ops.remove(L); });
     else if (id === 'ren') which(t('Yeniden adlandırılacak pafta'), (L) => askName(t('Yeni ad'), L.name, (s) => { const bad = layoutNameError(s, lays(), L); if (bad) say(bad, true); else { end(); ops.rename(L, s); } }));
     else if (id === 'move') which(t('Taşınacak pafta'), (L) => prompt(ed, z, t('Yeni sıra no'), { title, inputKind: 'int', default: lays().indexOf(L) + 1, onValue: (n) => { end(); ops.move(L, n - 1); return true; } }));
@@ -102,6 +112,7 @@ function tabMenu(L, x, y) {
     { label: t('Yeni pafta…'), disabled: ro, run: () => H().app.layoutNew?.() }, { label: t('Şablondan pafta…'), disabled: ro, run: () => ops.template().catch((err) => say(err.message, true)) }, '-',
     ...(L ? [
       { label: t('Yeniden adlandır…'), disabled: ro, run: () => renameDialog(L) }, { label: t('Kopyasını oluştur'), disabled: ro, run: () => ops.copy(L) },
+      { label: t('Şablon olarak kaydet…'), disabled: ro, run: () => ops.saveAs(L).catch((err) => say(err.message, true)) },
       { label: t('Sola taşı'), disabled: ro || i <= 0, run: () => ops.move(L, i - 1) }, { label: t('Sağa taşı'), disabled: ro || i >= n - 1, run: () => ops.move(L, i + 1) }, { label: t('Sil'), disabled: ro, run: () => ops.remove(L) }, '-',
       { label: t('Sayfa ayarı…'), disabled: ro, run: () => { go(L); ed.run('pagesetup'); } }, { label: t('Çizdir…'), disabled: ro, run: () => { go(L); ed.run('plot'); } },
     ] : [{ label: t('Bütün paftaları yayımla…'), disabled: ro || !n, run: () => ed.run('publish') }]),

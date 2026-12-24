@@ -71,6 +71,8 @@ export function installFrom(dst, src, name, { redefine = false } = {}) {
 const noun = { layers: N_('Katman'), ltypes: N_('Çizgi tipi'), textStyles: N_('Yazı stili'), dimStyles: N_('Ölçü stili'), layouts: N_('Pafta'), blocks: N_('Blok') };
 export const kindNoun = (kind) => t(noun[kind] || kind);
 
+/** Ölçülerin kullandığı ölçü stilleri */
+const dimStylesOf = (ents) => [...new Set(ents.filter((e) => e.type === 'DIMENSION' || e.type === 'LEADER').map((e) => e.styleName).filter(Boolean))];
 /** Pafta adını çizimde tekil yapar: "A1" → "A1 (2)" */
 function layoutName(dst, name) {
   let n = name, i = 2;
@@ -85,7 +87,7 @@ function addStyle(dst, src, name) { const k = up(name), s = src.textStyles.get(k
  * @returns {{added: string[], kept: string[]}}
  */
 export function importDefs(dst, src, kind, names) {
-  const added = [], kept = [];
+  const added = [], kept = [], pages = []; // pages: [[pafta adı, sayfa ayarı]] (çağıran geri alınabilir yazar)
   const strip = (o) => { const c = structuredClone(o); delete c.uid; delete c.handle; return c; };
   for (const n of names) {
     let ok = false, as = n;
@@ -100,11 +102,11 @@ export function importDefs(dst, src, kind, names) {
       if (s && findCi(Object.keys(D.tbl), n) == null) { D.tbl[n] = structuredClone(s); if (s.DIMTXSTY) addStyle(dst, src, s.DIMTXSTY); ok = true; }
     } else if (kind === 'layouts') {
       const L = (src.layouts || []).find((x) => x.name === n);
-      if (L) { as = layoutName(dst, n); copyLayout(dst, src, L, as); ok = true; }
+      if (L) { as = layoutName(dst, n); copyLayout(dst, src, L, as); ok = true; importDefs(dst, src, 'dimStyles', dimStylesOf(dst.layouts.at(-1).entities)); const p = src._pageSetups?.current?.[n]; if (p) pages.push([as, structuredClone(p)]); }
     }
     (ok ? added : kept).push(as);
   }
-  return { added, kept };
+  return { added, kept, pages };
 }
 export function copyLayout(dst, src, L, name) {
   const ents = L._doc ? L._doc.order.map((id) => L._doc.items.get(id)?.e).filter(Boolean) : L.entities || [];

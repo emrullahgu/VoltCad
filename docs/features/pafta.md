@@ -9,8 +9,10 @@ Pafta (layout) kâğıttır; görünüm penceresi modelin bir bölümünü ölç
 | Yeni | `+` sekmesi ya da `LAYOUTNEW`: ad, kâğıt, yön, antet, isteğe bağlı modeli gösteren pencere |
 | Kopyala, yeniden adlandır, sırala, sil | Sekmede sağ tık. Çift tık: yeniden adlandır. Sürükle: sırala |
 | Şablondan | Sekmede sağ tık › **Şablondan pafta…**: DWG, DXF ya da VCAD seçin, paftaları işaretleyin |
-| Komut satırı | `LAYOUT` (`LO`): `Copy Delete New Template Rename Move Set ?` |
+| Şablon yap | Sekmede sağ tık › **Şablon olarak kaydet…**: yalnız o paftayı (antet, pencereler, sayfa ayarı, stiller) boş modelli DXF dosyasına yazar |
+| Komut satırı | `LAYOUT` (`LO`): `Copy Delete New Template SAveas Rename Move Set ?` |
 
+- Şablondan alınan pafta sayfa ayarı ve ölçü stilleriyle gelir; işlem tek adımda geri alınır.
 - Ad kuralı AutoCAD ile aynıdır: en çok 255 karakter; `< > / \ " : ; ? * | , = `` ` `` yasak; "Model" ayrılmıştır; büyük/küçük harf ayrımı yoktur.
 - Sayfa ayarı ve sayfa özellikleri (`SAYFA`) adla birlikte taşınır; kopyada elle verilmiş sayfa numarası boş kalır.
 - Antetteki pafta adı, pafta no (`PAFTANO`) ve ölçek canlı alandır; sıra değişince numara alan güncellemesinde (kayıt, çizdirme, `UPDATEFIELD`) yenilenir. Pafta dizini: `RAPORLAR` › Sayfa listesi.
@@ -21,7 +23,7 @@ Pafta (layout) kâğıttır; görünüm penceresi modelin bir bölümünü ölç
 | Komut | Ne yapar |
 |---|---|
 | `MVIEW` (`MV`) | İki köşe; `ON` / `OFF`, `Fit` (kâğıda sığdır), `Lock`, `Object` (kapalı nesneden), `Polygonal`, `2` / `3` / `4` |
-| `VPORTS` | Paftada 1–4 pencere düzeni |
+| `VPORTS` | Paftada 1–4 pencere düzeni; modelde ekran bölmeleri (aşağıda) |
 | `VPCLIP` | Pencereyi nesneyle ya da çokgenle kırpar; `Delete` sınırı kaldırır |
 | `VPSCALE` | Ölçek, model merkezi, dönüş, kilit, açık/kapalı (pencerenin kenarına çift tık da açar) |
 | `VPROTATE` | Görünümü döndürür (derece) |
@@ -36,9 +38,20 @@ Pafta (layout) kâğıttır; görünüm penceresi modelin bir bölümünü ölç
 - Durum çubuğunda **KÂĞIT / MODEL**, seçili ya da etkin pencerenin ölçeği ve kilidi bulunur.
 - Kilitli pencerede MSPACE içindeki yakınlaştırma pencereyi değil kâğıdı büyütür. MSPACE'te `ZOOM 1/50` yerine `0.02XP` yazılır.
 - Köşe tutamacı, `STRETCH` ve boyut özellikleri ölçeği ve modelin kâğıttaki yerini korur.
+- Dönük pencere MSPACE'te dönük görünür: çizim, yakalama, pencere seçimi ve kaydırma dönüşe göre çalışır.
+- Model ve her pafta kendi görünümünü hatırlar; sekme değiştirmek yakınlaştırmayı sıfırlamaz. `.vcad` model görünümünü saklar.
 - MSPACE'te yapılan kaydırma ve yakınlaştırma çıkışta tek geri alma adımıdır.
 - Dönüş, kapalılık, kilit ve kırpma sınırı DXF'te (tam yazım ve yama), DWG R2000 yazımında ve PDF'te korunur.
 - Pencere `Ctrl+C` / `Ctrl+V` ile başka paftaya ya da çizime geçer (sınırı, ölçeği, katman ayarlarıyla). Modele ve blok içine yapıştırılmaz.
+
+## Model alanı bölmeleri
+
+Model sekmesinde `VPORTS` ekranı 2, 3 ya da 4 bölmeye ayırır; her bölme aynı modeli kendi yeri ve büyütmesiyle gösterir.
+
+- Etkin olmayan bölmeye tık ya da tekerlek onu etkinleştirir. Komut sürerken de geçilir: çizginin bir ucu bir bölmede, öbürü başka bölmede verilebilir.
+- `Single` tek bölmeye döner, `Join` bölmeyi etkin bölmeyle birleştirir (sonuç dikdörtgen olmalı), `Toggle` önceki düzene geçer, `Save` / `Restore` / `Delete` adlı düzenleri yönetir.
+- Bölmeler görünümdür: geri alma adımı oluşturmaz. `.vcad`, DXF (tam yazım) ve DWG (R2000 yazımı) dosyalarında VPORT tablosuyla saklanır.
+- Tam DXF ve R2000 DWG yazımı bölme yokken de geçerli model görünümünü yazar.
 
 ## Kâğıttan modele yakalama ve ölçü
 
@@ -48,14 +61,15 @@ Pafta (layout) kâğıttır; görünüm penceresi modelin bir bölümünü ölç
 
 ## Sınırlar
 
-- Dönük pencere yerinde düzenlenemez (MSPACE); `VPMAX` modeli düz gösterir.
-- Model alanı tek görünümlüdür: döşeli `VPORTS` yoktur.
+- `VPMAX` dönük pencerenin modelini düz gösterir. Dönük MSPACE'te yazı düzenleme önizlemesi dönmez.
+- Model bölmeleri plandır: dosyadaki 3B bakışlı ya da dönük bölme düzeni alınmaz. Karşılaştırma ve sayım gibi ek işaretler yalnız etkin bölmede çizilir. Tek görünümlü dosya kayıtlı görünümüyle değil, sığdırılarak açılır.
+- Açılan DXF yamayla ya da DWG yerinde kaydedilirse dosyanın özgün VPORT kayıtları kalır; bölmeler yazılmaz.
 - 3B bakış yönlü pencereler plan olarak çizilir.
 - Kâğıttan modele dik, teğet, en yakın, uzantı ve paralel yakalama yoktur. Yarıçap, çap, koordinat ve yay uzunluğu ölçüleri pencere içindeki nesneye bağlanmaz; `MSPACE` içinde ölçülendirin.
 - Pencerede bağlı ölçü DXF ve DWG'ye katsayılı (`DIMLFAC`) ölçü olarak yazılır; AutoCAD'in alanlar arası ilişkisi (DIMASSOC nesnesi) yazılmaz, bağ VoltCAD'de sürer.
-- `LAYOUT SAveas` yoktur. Dosyadaki varsayılan adlı boş paftalar (Layout1, Layout2) gösterilmez.
+- `LAYOUT SAveas` DWT değil DXF yazar; modele bağlı ölçüler şablonda bağsız kalır. Dosyadaki varsayılan adlı boş paftalar (Layout1, Layout2) gösterilmez.
 - DWG yazımı VoltCAD'in kendi okuyucusuyla sınandı; AutoCAD'de açılıp denetlenmedi.
 
 ## Geliştirici
 
-`src/layout/vp.js` matematik · `vpitems.js` pencere ↔ belge öğesi · `vpdraw.js` çizim · `mspace.js` alan geçişi · `vpsnap.js` kâğıttan modele yakalama · `transdim.js` alanlar arası ölçü · `list.js`, `names.js` pafta listesi · `src/ext/paper.js`, `src/ext/layouts.js` komutlar ve arayüz. Testler: `tests/r6-pafta*.test.js`.
+`src/layout/vp.js` matematik · `vpitems.js` pencere ↔ belge öğesi · `vpdraw.js` çizim · `mspace.js` alan geçişi · `vpsnap.js` kâğıttan modele yakalama · `transdim.js` alanlar arası ölçü · `list.js`, `names.js` pafta listesi · `template.js` şablon · `region.js` etkin bölge ve dönüş · `tiles.js` model bölmeleri · `spaceview.js` alan başına görünüm · `vportdxf.js` VPORT tablosu · `src/ext/paper.js`, `src/ext/layouts.js`, `src/ext/tiles.js` komutlar ve arayüz. Testler: `tests/r6-pafta*.test.js`.

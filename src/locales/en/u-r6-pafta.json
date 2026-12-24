@@ -145,5 +145,8 @@
   "Bölme düzeni kaydedildi: {name}": "Tile configuration saved: {name}",
   "Geri yüklenecek bölme düzeni": "Tile configuration to restore",
   "Silinecek bölme düzeni": "Tile configuration to delete",
-  "Geçersiz ad": "Invalid name"
+  "Geçersiz ad": "Invalid name",
+  "İnceleme modunda kaydetme kapalı": "Saving is disabled in review mode",
+  "Şablon olarak kaydedilecek pafta": "Layout to save as a template",
+  "Şablon olarak kaydet…": "Save as template…"
 }
