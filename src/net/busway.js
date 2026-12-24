@@ -18,6 +18,7 @@
 import { voltageDrop } from '../calc.js';
 import { RHO20, ALPHA20 } from '../losses.js';
 import { shortCircuit, projectShortCircuit } from '../sc60909.js';
+import { overall } from '../verdict.js';
 import { t, numLocale } from '../i18n.js';
 
 export const BUSWAY_SCHEMA = 'voltcad.busway/1';
@@ -236,7 +237,9 @@ export function buswayCheck(o = {}) {
   if (tk > (bw.tcw ?? 1) + 1e-9) warnings.push(t('Arıza süresi tk = {tk} s > tcw = {tcw} s — I²t eşdeğeri kullanıldı', { tk: fmt(tk, 2), tcw: fmt(bw.tcw ?? 1, 2) }));
   const sc = { IkStart, ipStart, IkEnd, ipEnd, tk, Icw: bw.Icw ?? null, tcw: bw.tcw ?? null, Ipk: bw.Ipk ?? null, Z: zb };
   const checks = { rating: rating.ok, drop: okDrop, icw: okIcw, ipk: okIpk };
-  return { ok: true, errors, warnings, rating, drop, sc, checks, L, pass: Object.values(checks).every((x) => x !== false) };
+  // zorunlu denetimler: anma, Icw, Ipk (ΔU yalnız sınır girildiyse); biri yapılamadıysa genel sonuç null (kontrol edilemedi)
+  const missing = [...(rating.ok == null ? ['Ib'] : []), ...(okIcw == null ? [IkStart == null ? 'Ik' : 'Icw'] : []), ...(okIpk == null ? [ipStart == null ? 'ip' : 'Ipk'] : []), ...(duMax && okDrop == null ? ['ΔU'] : [])];
+  return { ok: true, errors, warnings, rating, drop, sc, checks, L, missing, pass: overall([rating.ok, okIcw, okIpk, ...(duMax ? [okDrop] : [])]) };
 }
 
 /** Bara kanalı eşdeğer kesiti (yalnız bilgi): aynı R′20'yi veren bakır kesit S = ρ20,Cu / R′20 */
