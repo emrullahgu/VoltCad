@@ -247,6 +247,7 @@ export class CadDocument {
     this.layouts = (o.layouts || []).map((l) => ({ ...l }));
     for (const k of EXT.nativeHooks || []) { try { k.load(this, o.docExt?.[k.key]); } catch (err) { console.warn('Eklenti proje kancası hatası', err); } }
     this.reindex();
+    this.dirty = false; // kancaların geri yüklediği değişkenler (CTABLESTYLE, ANNOAUTOSCALE…) yeni açılan çizimi kirletmez
     this.emit('load');
   }
 
