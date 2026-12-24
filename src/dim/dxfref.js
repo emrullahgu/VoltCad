@@ -40,10 +40,10 @@ export function dimBlockNames(doc) {
   return [...out];
 }
 
-/** Stil kaydına eklenecek VOLTCAD XDATA'sı (R2007+ değişkenlerinden varsayılandan farklı olanlar) */
+/** Stil kaydına eklenecek VOLTCAD XDATA'sı (R2007+ değişkenlerinden varsayılandan farklı olanlar; sabit boy açıksa boyu hep yazılır) */
 export function latePairs(rec) {
   const o = {};
-  for (const k of LATE_VARS) if (rec[k] !== undefined && rec[k] !== EXT_VARS[k].def) o[k] = rec[k];
+  for (const k of LATE_VARS) if (rec[k] !== undefined && (rec[k] !== EXT_VARS[k].def || (k === 'DIMFXL' && rec.DIMFXLON))) o[k] = rec[k];
   return Object.keys(o).length ? [[1001, 'VOLTCAD'], [1000, LATE_KEY], [1000, JSON.stringify(o)]] : [];
 }
 /** DIMSTYLE kaydının XDATA'sından LATE_KEY değeri (dizge) ya da null */

@@ -4,6 +4,7 @@
 import { dsState, findName, normalizeStyle, propsFromStyle, DXF_CODES, DS_VARS, RESERVED_RE } from '../dimstyle.js';
 import { dstyleOverrides } from '../dxf/nativerec.js';
 import { varsFromPairs } from './dxfref.js';
+import { LATE_VARS } from './vars.js';
 import { transformEntity } from '../document.js';
 import { restoreNative } from '../dimassoc.js';
 
@@ -79,6 +80,8 @@ export function dimVarsOf(doc, e) {
     basicVars(m, ovr);
   }
   const kept = rec && e.styleName && !RESERVED_RE.test(e.styleName) ? e.styleName : ''; // tabloda olmayan (başka çizimden yapıştırılmış) ad korunur
+  // R2007+ değişkenleri AC1018 DSTYLE'ında yazılamaz: VOLTCAD XDATA'sındakiler (_dovr) eklenir; dosyanın DSTYLE'ında varsa o geçerlidir
+  if (e._dsrec) for (const k of LATE_VARS) if (e._dovr?.[k] !== undefined && ovr[k] === undefined) ovr[k] = e._dovr[k];
   return { name: kept || base.name || name || 'Standard', style: base, ovr };
 }
 
@@ -139,8 +142,9 @@ export function nativizeDim(doc, e0) {
   const { name, style, ovr } = dimVarsOf(doc, src);
   Object.assign(e, propsFromStyle(normalizeStyle({ ...style, ...ovr, DIMTXT: ovr.DIMTXT || style.DIMTXT || 2.5 }, name), { h0: 2.5, units: doc.units }));
   e.styleName = name;
-  if (Object.keys(ovr).length) e._dovr = ovr;
-  else if (src._dsrec && src._dovr) e._dovr = structuredClone(src._dovr);
+  if (Object.keys(ovr).some((k) => !LATE_VARS.includes(k))) e._dovr = ovr;
+  else if (src._dsrec && src._dovr) e._dovr = { ...structuredClone(src._dovr), ...ovr };
+  else if (Object.keys(ovr).length) e._dovr = ovr;
   const tr = raw?.v[53] !== undefined ? +raw.v[53] / R2D : +src.textRotation || 0;
   if (tr) e._txtRot = tr;
   if (src._dassoc) e._dassoc = src._dassoc;

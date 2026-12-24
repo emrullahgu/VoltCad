@@ -7,6 +7,8 @@ import {
   styleTable, normalizeStyle, cleanStyleName, BALLOON_BLOCK, BUILTIN_STYLES, ATTACH_TYPES, isNativeML, canNativize, nativizeMLeader, layoutMLeader, restyleMLeader, getStyle,
 } from '../mleader.js';
 import { rawToVal, toRaw, RGB_BASE } from '../mleaderdraw.js';
+import { commitAcross } from '../multicommit.js';
+import { forEachEntity } from '../standards.js';
 import { ARROWS, arrowKey, arrowLabel } from '../dim/vars.js';
 import { t, tc } from '../i18n.js';
 
@@ -70,20 +72,49 @@ registerEntityProps('LEADER', [
 ]);
 
 // ================================================================ MLEADERSTYLE
-/** Stil değişikliklerini tabloya ve o stildeki MLEADER'lara (nesnede ezilenler hariç) tek geri alma adımıyla uygular */
+/** Stil belgenin herhangi bir yerinde (model, bütün paftalar, blok tanımları) kullanılıyor mu */
+export function mlStyleUsed(doc, name) {
+  let n = 0;
+  forEachEntity(doc._model || doc, (e) => { if ((e._ml?.style || e._mlr?.style) === name) n++; });
+  return n > 0;
+}
+/**
+ * Stil değişikliklerini tabloya ve o stildeki MLEADER'lara (nesnede ezilenler hariç) tek geri alma adımıyla uygular: model, bütün
+ * paftalar ve blok tanımları. Hiç açılmamış pafta, yalnız değişecek nesnesi varsa belgeye çevrilir. @returns {number} güncellenen nesne
+ */
 export function commitStyles(ed, work) {
-  const md = ed.doc._model || ed.doc, before = clone(styleTable(md)), after = clone(work), changes = [];
-  for (const [id, it] of ed.doc.items) {
-    const n = it.e?._ml?.style, so = n && before[n], sn = n && after[n];
-    if (!so || !sn || !isNativeML(it.e) || JSON.stringify(so) === JSON.stringify(sn)) continue;
-    const x = clone(it.e);
-    if (restyleMLeader(x, so, sn, ed.doc.blocks, ed.doc.textStyles)) changes.push({ id, before: clone(it.e), after: x });
+  const md = ed.doc._model || ed.doc, before = clone(styleTable(md)), after = clone(work), per = new Map(), blocks = [];
+  let count = 0;
+  const next = (e) => {
+    const n = e?._ml?.style, so = n && before[n], sn = n && after[n];
+    if (!so || !sn || !isNativeML(e) || JSON.stringify(so) === JSON.stringify(sn)) return null;
+    const x = clone(e);
+    return restyleMLeader(x, so, sn, md.blocks, md.textStyles) ? x : null;
+  };
+  const scan = (d) => {
+    const ch = [];
+    for (const [id, it] of d.items) { const x = next(it.e); if (x) ch.push({ id, before: clone(it.e), after: x }); }
+    if (ch.length) { per.set(d, ch); count += ch.length; }
+  };
+  scan(md);
+  for (const L of md.layouts || []) if (L._doc || (L.entities || []).some(next)) scan(L._doc || md.paperDoc(L));
+  for (const b of md.blocks?.values() || []) {
+    if (/^\*(model|paper)_space/i.test(b.name || '')) continue;
+    let m = 0;
+    const list = (b.entities || []).map((e) => { const x = next(e); if (x) m++; return x || e; });
+    if (m) { blocks.push({ b, before: b.entities, after: list }); count += m; }
   }
-  const set = (v) => { md._mlStyles = clone(v); styleTable(md); md.dirty = true; };
+  const set = (v, side) => {
+    md._mlStyles = clone(v); styleTable(md); md.dirty = true;
+    if (!blocks.length) return;
+    for (const x of blocks) x.b.entities = x[side];
+    md.rebuildAll();
+    for (const L of md.layouts || []) L._doc?.rebuildAll();
+  };
   if (JSON.stringify(before) === JSON.stringify(after)) return 0;
-  set(after);
-  ed.doc.commit(t('MLEADER stilleri'), changes, { undo: () => set(before), redo: () => set(after) });
-  return changes.length;
+  set(after, 'after');
+  commitAcross(ed.doc, per, t('MLEADER stilleri'), { undo: () => set(before, 'before'), redo: () => set(after, 'after') });
+  return count;
 }
 
 export function mleaderStyleDialog(ed) {
@@ -118,7 +149,7 @@ export function mleaderStyleDialog(ed) {
     });
     const del = btn(t('Sil'), () => {
       if (BUILTIN_STYLES[cur]) { H.toast?.(t('Yerleşik stil silinemez'), true); return; }
-      if ([...doc.items.values()].some((it) => (it.e?._ml?.style || it.e?._mlr?.style) === cur)) { H.toast?.(t('Stil çizimde kullanılıyor'), true); return; }
+      if (mlStyleUsed(doc, cur)) { H.toast?.(t('Stil çizimde kullanılıyor'), true); return; }
       delete work[cur]; if (getSysvar('CMLEADERSTYLE', 'Standard') === cur) setSysvar('CMLEADERSTYLE', 'Standard'); cur = 'Standard'; fill(); show();
     });
 

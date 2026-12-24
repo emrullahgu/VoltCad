@@ -50,7 +50,8 @@ export const RESERVED_RE = /^VOLTCAD(_\d+)?$/i;
 const ACAD_STANDARD = { DIMSCALE: 1, DIMTXT: 2.5, DIMASZ: 2.5, DIMEXO: 0.625, DIMEXE: 1.25, DIMDEC: 2, DIMLFAC: 1, DIMPOST: '', DIMTSZ: 0,
   // kayıtta varsa şunlar da şablondaki gibi olmalı (kullanıcının özelleştirdiği Standard kendi değerleriyle alınır)
   DIMTAD: 1, DIMJUST: 0, DIMTIH: 0, DIMTOH: 0, DIMTOL: 0, DIMLIM: 0, DIMALT: 0, DIMSD1: 0, DIMSD2: 0, DIMSE1: 0, DIMSE2: 0, DIMCLRD: 0, DIMCLRE: 0, DIMCLRT: 0,
-  DIMATFIT: 3, DIMTIX: 0, DIMTOFL: 1, DIMSAH: 0, DIMLUNIT: 2, DIMRND: 0, DIMZIN: 8, DIMAUNIT: 0, DIMDLE: 0 };
+  DIMATFIT: 3, DIMTIX: 0, DIMTOFL: 1, DIMSAH: 0, DIMLUNIT: 2, DIMRND: 0, DIMZIN: 8, DIMAUNIT: 0, DIMDLE: 0,
+  DIMTFILL: 0, DIMFXLON: 0, DIMARCSYM: 0, DIMJOGANG: 45 };
 
 export const defaultStyle = (name = STANDARD) => ({ name, desc: '', ...Object.fromEntries(VAR_NAMES.map((k) => [k, DS_VARS[k].def])) });
 
@@ -419,13 +420,14 @@ export function styleFromRecord(r) {
   for (const k of VAR_NAMES) if (r?.[k] !== undefined) o[k] = r[k];
   // libredwg: tek harfli alanlar ve metin adları ("STANDARD"); eksik değişken AutoCAD şablonundaki değil VoltCAD varsayılanındadır
   if (typeof r?.DIMDSEP === 'number') o.DIMDSEP = String.fromCharCode(r.DIMDSEP);
+  if (typeof o.DIMJOGANG === 'number' && Math.abs(o.DIMJOGANG) <= 2) o.DIMJOGANG = (o.DIMJOGANG * 180) / Math.PI; // DWG'de radyan
   return normalizeStyle(o, r?.name);
 }
 /** Okunan Standard AutoCAD şablon değerlerinde mi (o zaman VoltCAD otomatik Standard'ı kalır) */
 export function isAcadDefaultStandard(r) {
   return Object.entries(ACAD_STANDARD).every(([k, v]) => {
-    const x = k === 'DIMPOST' ? String(r?.[k] ?? '') : num(typeof r?.[k] === 'boolean' ? +r[k] : r?.[k] ?? v);
-    return typeof v === 'number' ? Math.abs(x - v) < 1e-9 : x === v;
+    const x = k === 'DIMPOST' ? String(r?.[k] ?? '') : num(typeof r?.[k] === 'boolean' ? +r[k] : r?.[k] ?? v) * (k === 'DIMJOGANG' && Math.abs(r?.[k]) <= 2 ? 180 / Math.PI : 1); // DWG'de radyandır
+    return typeof v === 'number' ? Math.abs(x - v) < 1e-9 || (k === 'DIMJOGANG' && x === 0) : x === v; // 0: sürümünde bu değişken yok
   });
 }
 /**
@@ -529,11 +531,28 @@ export function dimOverridePairs(e, rec, ref = null) {
 
 // ================================================================ XDATA (VOLTCAD "_dimstyle" alanı)
 const asciiJson = (o) => JSON.stringify(o).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
-/** Ölçünün stil adı + geçersiz kılmaları (ASCII JSON, ≤ 240 karakter; sığmazsa yalnız ad) */
-export function dimXdata(e) {
-  if (!isStyledDim(e) || !e.styleName || RESERVED_RE.test(e.styleName)) return '';
-  const o = normalizeOverrides(e._dovr);
+const lateOnly = (o) => Object.fromEntries(LATE_VARS.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]));
+/** Ölçünün çizildiği R2007+ değerlerinden stil kaydındakinden farklı olanlar (DSTYLE'da yerleri yoktur) */
+function lateDiff(e, rec) {
+  const st = styleFromDv(e), o = {};
+  for (const k of LATE_VARS) {
+    if (!inUse(k, st)) continue;
+    const v = (st[k] ?? EXT_VARS[k].def) / (LEN_VARS.includes(k) ? rec.DIMSCALE || 1 : 1), w = rec[k] ?? EXT_VARS[k].def;
+    if (Math.abs(v - w) > 1e-9 * Math.max(1, Math.abs(v), Math.abs(w))) o[k] = v;
+  }
+  return o;
+}
+/**
+ * Ölçünün stil adı + geçersiz kılmaları (ASCII JSON, ≤ 240 karakter; sığmazsa ötekiler DSTYLE'da da bulunduğundan yalnız R2007+ olanlar).
+ * rec: ölçünün başvurduğu dimStyleRecords kaydı; verilirse yalnız _dv'de duran R2007+ farkları da yazılır.
+ */
+export function dimXdata(e, rec = null) {
+  // dosyadan açılıp düzenlenmemiş kendi ölçümüz (_dsrec) de yazılır: yoksa ikinci kayıtta R2007+ geçersiz kılmaları düşer
+  const kept = e?.type === 'DIMENSION' && !e._native && !e._xf && !!e._dsrec;
+  if (!(isStyledDim(e) || kept) || !e.styleName || RESERVED_RE.test(e.styleName)) return '';
+  const o = { ...normalizeOverrides(e._dovr), ...(rec && !kept ? normalizeOverrides(lateDiff(e, rec)) : {}) };
   let s = asciiJson(Object.keys(o).length ? { s: e.styleName, o } : { s: e.styleName });
+  if (s.length > 240) s = asciiJson({ s: e.styleName, o: lateOnly(o) });
   if (s.length > 240) s = asciiJson({ s: e.styleName });
   return s.length > 240 ? '' : s;
 }
