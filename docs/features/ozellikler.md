@@ -81,6 +81,6 @@ registerMatchHandler('table', (src, dst) => { if (src.type !== 'ACAD_TABLE' || d
 - Parça başlangıç/bitiş genişlikleri gösterilir ama düzenlenmez: çizim ve DXF yazıcısı değişken genişliği işlemez.
 - Çizdirme stili ve malzeme salt okunurdur. Köprü (hyperlink) alanı yoktur. Geçerli köşe çizimde X ile işaretlenmez.
 - Dosyadan gelen (blok tabanlı) ölçülerde yalnız stil adı ve ölçülen değer görünür; VoltCAD ölçülerinde ok boyu, yazı yüksekliği, duyarlık, ölçek, son ek ve metin düzenlenir.
-- Desen adı yalnız yerleşik desenler arasında değişir; .PAT ve gradyan için `HATCHEDIT`.
+- Desen adı yerleşik ve kütüphane desenleri arasında değişir; yüklenen .PAT ve gradyan için `HATCHEDIT`.
 - Görünüm pencereleri tıklanarak seçilemediği için palet ve MA'da görünmez; MATCHPROP kuralı hazırdır.
 - PDF çıktısı nesne ve katman saydamlığını uygulamaz.

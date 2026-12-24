@@ -199,7 +199,7 @@ export function measureEntities(doc, ents, mode = 'length') {
   for (const e of ents || []) {
     if (!e) continue;
     if (mode === 'count') { const w = e.type === 'INSERT' ? Math.max(1, e.columnCount | 0 || 1) * Math.max(1, e.rowCount | 0 || 1) : 1; v += w; n++; continue; }
-    const x = mode === 'area' ? entArea(e) : entLength(e);
+    const x = mode === 'area' ? (e.type === 'HATCH' ? null : entArea(e)) : entLength(e); // tarama, sınır nesnesiyle iki kez sayılmasın
     if (x == null || !(x > 0)) { skipped++; continue; }
     v += mode === 'area' ? x * um * um : x * um; n++;
   }

@@ -168,3 +168,16 @@ test('birden çok taramanın toplam alanı Özellikler ve Hızlı Özellikler\'d
   near(geo.find((f) => f.def.key === 'areaSum').value, 100 + 100 * PI);
   near(entArea(es[1]), 100 * PI);
 });
+
+test('Özellikler: kütüphane deseni (BRICK, ANSI33) seçilebilir; ölçek ve açı korunur', async () => {
+  const { setHatchPattern } = await import('../src/props/registry.js');
+  const e = { type: 'HATCH', layer: '0', colorIndex: 256, ...fieldsFor({ ...currentHatchSettings(), kind: 'pattern', patternName: 'ANSI31', patternObj: null, scale: 2, angle: 30 }, [boundaryPathOf(R(0, 0, 100, 100))]) };
+  for (const n of ['BRICK', 'ANSI33']) {
+    setHatchPattern(e, n);
+    const s = hatchSettingsOf(e);
+    assert.deepEqual([e.patternName, s.kind, s.scale, s.angle], [n, 'pattern', 2, 30]);
+    assert.ok(e.definitionLines.length > 0);
+  }
+  const def = propsModel([e], { doc: new CadDocument() }).cats.flatMap((c) => c.fields).find((f) => f.def.key === 'pname').def;
+  assert.ok(def.valid('BRICK', e) && !def.valid('YOKBOYLE', e) && def.opts(null, e).some(([k]) => k === 'BRICK'));
+});

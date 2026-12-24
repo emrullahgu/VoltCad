@@ -15,7 +15,8 @@
 //   registerEntityProps('ACAD_TABLE', [alan, …] | (e, c) => [alan, …])  → kaydı silen işlev
 //   aynı key'li alan yerleşik tanımın yerine geçer.
 import { t, tc } from '../i18n.js';
-import { BUILTIN_PATTERNS, patternToDefLines, userDefLines } from '../hatchpat.js';
+import { BUILTIN_PATTERNS, findPattern, patternToDefLines, userDefLines } from '../hatchpat.js';
+import { LIBRARY_PATTERNS } from '../hatchlib.js';
 import { transformEntity, normalizeOcs } from '../document.js';
 import { effectiveBlockName, dynamicBlockKind } from '../dxf/effname.js';
 import { translate, cleanMText } from '../geometry.js';
@@ -305,7 +306,7 @@ export function setHatchAngle(e, a) {
 export function setHatchScale(e, s) { turnDefLines(e, 0, s / (e.patternScale > 0 ? e.patternScale : 1)); e.patternScale = s; }
 const GRAD_KEYS = ['gradientFlag', 'gradientName', 'gradientRotation', 'gradientDefinition', 'colorTint', 'gradientColorFlag', 'numberOfColors', 'gradientColors'];
 export function setHatchPattern(e, name) {
-  const p = BUILTIN_PATTERNS.get(String(name).toUpperCase());
+  const p = findPattern(String(name).toUpperCase(), LIBRARY_PATTERNS);
   if (!p) return;
   const keep = patterned(e) && e.patternScale > 0; // kullanıcı tanımlı aralık ölçek değildir
   for (const k of [...GRAD_KEYS, 'patternDouble']) delete e[k];
@@ -317,8 +318,8 @@ export function setHatchPattern(e, name) {
 const hatchName = (e) => String((isGrad(e) ? e.gradientName : e.patternName) || '').toUpperCase();
 const HATCH = [
   { key: 'htype', cat: 'pattern', label: t('Tür'), kind: 'enum', get: hKind, opts: () => [['pre', t('Öntanımlı')], ['user', t('Kullanıcı tanımlı')], ['custom', t('Özel')], ['solid', t('Dolu')], ['grad', t('Gradyan')]] },
-  { key: 'pname', cat: 'pattern', label: t('Desen adı'), kind: 'enum', get: hatchName, set: setHatchPattern, valid: (v) => BUILTIN_PATTERNS.has(String(v).toUpperCase()),
-    opts: (c, e) => { const cur = e && hatchName(e), o = [...BUILTIN_PATTERNS.keys()].map((n) => [n, n]); if (cur && !o.some(([k]) => k === cur)) o.unshift([cur, cur]); return o; } },
+  { key: 'pname', cat: 'pattern', label: t('Desen adı'), kind: 'enum', get: hatchName, set: setHatchPattern, valid: (v) => !!findPattern(String(v).toUpperCase(), LIBRARY_PATTERNS),
+    opts: (c, e) => { const cur = e && hatchName(e), o = [...new Set([...BUILTIN_PATTERNS.keys(), ...LIBRARY_PATTERNS.keys()])].map((n) => [n, n]); if (cur && !o.some(([k]) => k === cur)) o.unshift([cur, cur]); return o; } },
   { key: 'pangle', cat: 'pattern', label: t('Açı'), kind: 'num', unit: 'deg', get: (e, c) => (hKind(e) === 'solid' ? NaN : deg360((isGrad(e) ? e.gradientRotation || 0 : e.patternAngle || 0) - c.ua)), set: (e, v, c) => setHatchAngle(e, v / R2D + c.ua), valid: (v, e) => fin(v) && hKind(e) !== 'solid' },
   { key: 'pscale', cat: 'pattern', label: t('Ölçek'), kind: 'num', get: (e) => (patterned(e) ? e.patternScale || 1 : NaN), set: setHatchScale, valid: (v, e) => pos(v) && patterned(e) },
   { key: 'pspacing', cat: 'pattern', label: t('Aralık'), kind: 'num', unit: 'L', get: (e) => (hKind(e) === 'user' ? e.patternScale || 1 : NaN), set: setHatchScale, valid: (v, e) => pos(v) && hKind(e) === 'user' },

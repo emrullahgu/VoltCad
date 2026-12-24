@@ -188,7 +188,8 @@ export function qpModel(ents) {
       // karma seçim: kablo/hat metrajı için doğrusal nesnelerin toplam boyu
       const lin = ents.filter((e) => entLength(e) != null);
       if (lin.length) F.push({ key: 'tlen', label: t('Toplam uzunluk ({n})', { n: lin.length }), kind: 'ro', unit: 'L', value: sum(lin, entLength) });
-      const ar = ents.filter((e) => entArea(e) != null);
+      // sınır nesnesi de seçiliyse tarama toplanmaz (aynı alan iki kez sayılmasın)
+      const ar0 = ents.filter((e) => entArea(e) != null), nh = ar0.filter((e) => e.type !== 'HATCH'), ar = nh.length ? nh : ar0;
       if (ar.length) F.push({ key: 'ta', label: t('Toplam alan ({n})', { n: ar.length }), kind: 'ro', unit: 'A', value: sum(ar, entArea) });
     }
   }

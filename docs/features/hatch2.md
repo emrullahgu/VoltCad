@@ -113,8 +113,7 @@ Yolun iki yanına `src/offset2d.js` (CavalierContours yöntemi) ile ötelenmiş 
 Paylaşılan dosyalardaki dokunuşlar: `document.js` (iki kanca döngüsü), `editor.js` (sınır süzgeci, tohum, kurucu çağrısı), `geometry.js` (tanım çizgilerinin dünya dönüşümü, ada biçimi, gradyan), `renderer.js` (gradyan + parça çizimi), `pdf.js` (gölgeleme, ortak kırpıcı), `dxf2004.js` (76/77, tanım çizgisi yedeği, 450–470).
 
 ## Sınırlamalar
-- AutoCAD ilişkisi (DXF 330 sınır başvuruları, 97 sayısı) yazılmaz/okunmaz: AutoCAD'den gelen ilişkili taramalar VoltCAD'de ilişkisizdir; gerekirse HATCHEDIT → İlişkili ile (aynı biçimli kapalı nesneler varsa) yeniden ilişkilendirilebilir.
-- İç nokta ilişkisinde bölge yeniden **aranır**: sınır, iç noktayı başka bir odaya düşürecek kadar değişirse ilişki kalkar.
+- AutoCAD ilişkisi ve ilişkili taramanın yeniden kurulması: [tarama-sinir](tarama-sinir.md).
 - Gradyan renkleri AutoCAD'e yakındır, birebir değildir (ton ve kaydırma modeli varsayımlıdır). PDF'te gölgeleme desteklemeyen görüntüleyiciler düz renk gösterebilir; R12 DXF (eski yazıcı) gradyanı düz dolgu olarak yazar.
 - Ekranda 2,5 pikselden sık desen saydam dolgu görünür; yakınlaşınca ya da çıktıda çizgiler çizilir.
 - `.PAT` kütüphanesi tarayıcıda (localStorage) saklanır; çizime gömülmez — çizimdeki desen tanımı HATCH varlığında (DXF 53…49) zaten taşınır.

@@ -1,6 +1,6 @@
 # Tarama ve sınır: kesin çözücü, yazı adaları, kırpma (r6)
 
-Kod: `src/exactbound.js` (eğri bilgili sınır parçaları, kesin bölme, yaylı köşeler) · `src/hatchgeom.js` (sınır yolu → yaylı köşe, dolu alan, yazı adaları) · `src/hatchtrim.js` (kırpma) · `src/ext/hatch4.js` (komutlar) · `src/gaptol.js` (arama) · `src/dwg/hatchread.js`, `src/hatchsource.js` (AutoCAD ilişkisi) · `src/hatchplot.js` (çıktı parçaları) · testler `tests/r6-tarama-sinir.test.js`, `tests/r6-tarama-iliski.test.js`, `tests/r6-tarama-cikti.test.js`.
+Kod: `src/exactbound.js` (eğri bilgili sınır parçaları, kesin bölme, yaylı köşeler) · `src/hatchgeom.js` (sınır yolu → yaylı köşe, dolu alan, yazı adaları) · `src/hatchtrim.js` (kırpma) · `src/ext/hatch4.js` (komutlar) · `src/gaptol.js` (arama) · `src/dwg/hatchread.js`, `src/hatchsource.js` (AutoCAD ilişkisi) · `src/hatchplot.js` (çıktı parçaları) · `src/hatchregen.js` (ilişkili taramanın yalnız kendi kaynaklarından kurulması) · `src/hatchselect.js` (nesne seçerek tarama) · testler `tests/r6-tarama-sinir.test.js`, `tests/r6-tarama-iliski.test.js`, `tests/r6-tarama-cikti.test.js`, `tests/r6-tarama-kaynak.test.js`.
 
 ## Kullanıcı ne görür
 - **İç nokta** (HATCH, BOUNDARY, ALAN, ışık): daire, yay, elips, spline ve yaylı polyline sınırları gerçek eğri üstünde kesiştirilir. Dışarıdan gelip yayın üstünde biten çizgi de sınırı kapatır. Tarama ve BO sınırı yayları yay olarak saklar.
@@ -11,6 +11,12 @@ Kod: `src/exactbound.js` (eğri bilgili sınır parçaları, kesin bölme, yayl�
 - **İç nokta seçimi** Aynı yüzü ikinci kez seçmek dolguyu iptal etmez. Adanın içindeki ayrı bir yüz de seçilebilir. İlişkili iç nokta taramasında HATCHEDIT ile Yok say veya Dış kipinden Normal'e geçince eksik adalar yeniden aranır.
 - **Ayrı taramalar** HPSEPARATE ile ilişkili taramalar kendi sınırlarının önüne veya arkasına yerleşir (HPDRAWORDER 4 veya 3). HATCHEDIT ile ayırmada ilk parça kimliğini ve çizim sırasını korur. Dış ve Yok say kiplerinde gizli halkalar bağımsız dolguya dönüşmez.
 - **İlişki**: sınır uzun bir çizginin yalnız bir bölümünü kullansa da o çizgi taşınınca tarama güncellenir. Sınırda olmayan nesnenin silinmesi ilişkiyi kaldırmaz.
+- **Yalnız kendi sınırı**: ilişkili tarama kendi kaynak nesnelerinden yeniden kurulur. Sonradan çizilen çizgi ya da nesne, duvar esnetilince taramayı bölmez. Ada iç noktanın üstüne gelirse ya da ara duvar iç noktayı geçerse tarama kendi yüzünde kalır. Odadan çıkarılıp geri getirilen ada yeniden boş bırakılır. Sınırın katmanı kapatılınca ilişki bozulmaz.
+- **Toplu taşıma**: sınırlarıyla birlikte taşınan taramalar yeniden aranmaz, kaydırılır (1000 ilişkili tarama ~1,2 sn; eskiden ~48 sn).
+- **Nesne seç**: HATCH'ten önce ya da komut içinde `S` ile seçilen çizgi, yay, bölge ve blokların kapattığı alanlar taranır; seçilmeyen nesneler yok sayılır, içteki seçili nesneler ve yazılar adadır. Alan oluşmuyorsa bildirilir. En çok 2000 ayrı yüz.
+- **Birden çok taramada HATCHEDIT**: yalnız iletişim kutusunda değiştirilen ayar hepsine geçer; desen, ölçek, açı, renkleri farklı taramalar kendi değerlerini korur. Orijin seçimi ve Ayrı taramalar hepsine uygulanır.
+- **Toplam alan**: birden çok tarama seçilince Özellikler paletinde (daire, polyline ve bölgede de) ve Hızlı Özellikler'de görünür. Hızlı Özellikler'de sınır nesnesi de seçiliyse tarama toplama girmez.
+- **Özellikler paletinde desen adı** kütüphane desenlerini de (BRICK, ANSI33, ISO…) listeler.
 - **KIRP (TRIM)**: taramaya tıklayın; kesici kenarlarla ayrılan parça çıkarılır. Sonuç ilişkisizdir.
 - **AutoCAD'den gelen ilişkili tarama** (DWG ve DXF): sınır nesnesi düzenlenince tarama aynı geri alma adımında güncellenir. Kaydederken ilişki AutoCAD'in kendi kodlarıyla yazılır (71 = 1, 97/330 ve sınır nesnesinde tepki kaydı). Dosyadaki sınır, taramanın alanıyla uyuşmuyorsa ilişki kurulmaz ve mesajla bildirilir.
 - **Çıktı** (PDF, SVG, R12 DXF): tarama yarım kalmaz ve kaybolmaz. Kâğıtta 0,05 mm'den sık desen 0,2 mm aralığa seyreltilir; parça bütçesi aşılırsa önce kesikler düz çizgi olur, sonra çizgiler seyrelir. Pafta penceresinde yalnız görünen bölüm hesaplanır. SVG'de desen çizgileri ve gradyan yazılır.
@@ -28,7 +34,7 @@ Kod: `src/exactbound.js` (eğri bilgili sınır parçaları, kesin bölme, yayl�
 | `HATCHSETORIGIN`, `TARAMAORIJIN` | Desen başlangıç noktasını taşır |
 | `HPORIGIN` | Yeni taramaların desen orijini (X,Y; varsayılan 0,0; oturumluk) |
 
-Birden çok taramanın toplam alanı için taramaları seçip `AREA` çalıştırın. `MEASUREGEOM` → Alan → Ekle/Çıkar → Nesne ile tek tek ölçün. Kaplama, delikleri ve ayrı dış halkaları çift-tek kuralıyla gösterir.
+Birden çok taramanın toplam alanı için taramaları seçip Özellikler paletine bakın ya da `AREA` çalıştırın. `MEASUREGEOM` → Alan → Ekle/Çıkar → Nesne ile tek tek ölçün. Kaplama, delikleri ve ayrı dış halkaları çift-tek kuralıyla gösterir.
 
 ## Hesap
 1. Her çizim kirişine kaynak eğrisi iliştirilir (daire/elips parametrik, spline NURBS; blok içi ve bulge'lı yaylarda kiriş noktalarından çember).
@@ -47,6 +53,8 @@ Doğrulama: daire dilimi, halka dilimi, elips, parabol, iki daire merceği ve da
 - Çok uzak orijin veya büyük boyuna kayma yüzünden çizgi ya da kesik sayacı ilerleyemezse hesap durur. Çıktıda desen seyreltilir veya kesikler düz çizgiye çevrilir. Bu durumda EXPLODE taramayı korur.
 
 ## Sınırlar
+- Eğriye ekran kirişi sapmasından (boyunun ~10⁻⁴'ü) yakın iç nokta komşu yüzü seçebilir.
+- 1000 adalı bölgede bütün adaların birden düzenlenmesi ~8 sn sürer.
 - Bölgenin çevresinde 120 000'den çok çizgi parçası varsa (ör. 25 000'den çok ada) "çok fazla nesne" denir; 10 000 adalı bölge ~1,5 sn sürer.
 - Sınıra ya da adaya taşan yazı ada olmaz; desen o yazının üstünden geçer.
 - Düzgün olmayan ölçekli bloktaki daireler (elips olur) kiriş çokgeniyle alınır (bağıl alan hatası ≈ 7·10⁻⁴).
