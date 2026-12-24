@@ -4,17 +4,29 @@ import { t } from '../i18n.js';
 /** Arabellek işçiye aktarılmadan önce alınır */
 export const fileHead = (buffer) => ({ size: buffer?.byteLength || 0, bytes: new Uint8Array((buffer || new ArrayBuffer(0)).slice(0, 32)) });
 
+const headText = (head) => String.fromCharCode(...(head?.bytes || [])).replace(/^\xEF\xBB\xBF/, '');
+const isDxf = (s) => /^\s*(0|999)\r?\n/.test(s) || s.startsWith('AutoCAD Binary DXF');
+
+/** Tanınmayan uzantı (.bak, .sv$, .dwt …): içerik açılabilir bir çizimse uzantının neye çevrileceği, değilse boş */
+export function unsupportedAdvice(name, head) {
+  const s = headText(head);
+  if (/^AC\d{4}/.test(s)) return t('Dosyanın içeriği DWG: uzantısını .dwg yapıp yeniden açın.');
+  if (isDxf(s)) return t('Dosyanın içeriği DXF: uzantısını .dxf yapıp yeniden açın.');
+  if (/^\s*\{\s*"format"\s*:\s*"voltcad"/.test(s) || (s.startsWith('PK') && /\.vcad\.[^.]+$/i.test(name))) return t('Dosyanın içeriği VoltCAD projesi: uzantısını .vcad yapıp yeniden açın.');
+  return '';
+}
+
 /** @returns {string} kullanıcının yapabileceği iş. err.code 'newer': dosya sağlam, program eski */
 export function openAdvice(name, head, err = null) {
   if (err?.code === 'newer') return t('Dosya sağlam: programı güncelleyip (GUNCELLEME) yeniden açın.');
   const ext = /\.([^.]+)$/.exec(String(name))?.[1]?.toLowerCase() || '';
-  const s = String.fromCharCode(...(head?.bytes || [])).replace(/^\xEF\xBB\xBF/, '');
+  const s = headText(head);
   if (!head?.size) return t('Dosya boş (0 bayt). Bulut klasöründeyse eşitlenmesini bekleyin ya da dosyayı yeniden alın; yanında .bak varsa onu deneyin.');
   if (/^\s*<(!doctype|html)/i.test(s)) return t('Dosyanın içeriği bir web sayfası: indirme yarım kalmış ya da oturum istemiş. Dosyayı yeniden indirin.');
   if (s.startsWith('PK')) return ext === 'vcad' ? t('Arşiv yarım kalmış olabilir: yanındaki .bak kopyasını deneyin.') : t('Dosya bir zip arşivi: önce arşivi çıkarın, içindeki çizimi açın.');
   const dwg = /^(?:AC(\d{4})|AC\d\.\d|MC0\.0)/.exec(s); // AC1.50 … AC2.10: R12 öncesi
   if ((ext === 'dxf' || ext === 'vcad') && dwg) return t('Dosyanın içeriği DWG: uzantısını .dwg yapıp yeniden açın.');
-  if (ext === 'dwg' && (/^\s*(0|999)\r?\n/.test(s) || s.startsWith('AutoCAD Binary DXF'))) return t('Dosyanın içeriği DXF: uzantısını .dxf yapıp yeniden açın.');
+  if (ext === 'dwg' && isDxf(s)) return t('Dosyanın içeriği DXF: uzantısını .dxf yapıp yeniden açın.');
   if (ext === 'dwg') {
     const v = dwg && (dwg[1] || '0');
     if (!v) return t('Dosya DWG içeriği taşımıyor (uzantısı değişmiş ya da bozulmuş). Dosyayı gönderenden yeniden isteyin.');

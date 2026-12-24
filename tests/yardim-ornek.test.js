@@ -14,7 +14,7 @@ import { writeDxf2004 } from '../src/dxf2004.js';
 import { shortcutRows, aliasRows, filterRows, commandInfo } from '../src/help/shortcuts.js';
 import { acadCommands, acadPage } from '../src/help/acad.js';
 import { howtos, findHowtos, howtoDoc } from '../src/help/howto.js';
-import { fileHead, openAdvice } from '../src/help/openerror.js';
+import { fileHead, openAdvice, unsupportedAdvice } from '../src/help/openerror.js';
 import { scanCommands, buildHelpIndex } from '../tools/build-help-index.mjs';
 import { createHelpSearcher } from '../src/agent/tools/help.js';
 import { SHORTCUTS } from '../src/ui/menu/spec.js';
@@ -202,4 +202,45 @@ test('pafta birimi: inç sayfa ayarı mm çizimde de geçerli; mm boyutlu paftad
   assert.equal(layoutUnitMm(D(4, 17, 11, 'in'), 'P'), 25.4);
   assert.equal(layoutUnitMm(D(4, 420, 297, 'in'), 'P'), 1);
   assert.equal(layoutUnitMm(D(5, 420, 297), 'P'), 1); assert.equal(layoutUnitMm(D(1, 17, 11), 'P'), 25.4); assert.equal(layoutUnitMm(D(1, 420, 297), 'P'), 1);
+});
+test('pafta birimi: güncellenmemiş sınırlı (12 × 9) A3 mm pafta inç çizimde de A3 ve 1:1 yayınlanır; inç pafta inç kalır', () => {
+  const page = (w, h, units) => {
+    const doc = new CadDocument(); doc.units = 1;
+    const L = (a, b, c, d) => ({ type: 'LINE', layer: '0', startPoint: { x: a, y: b, z: 0 }, endPoint: { x: c, y: d, z: 0 } });
+    doc.layouts.push({ name: 'P', tab: 1, min: { x: 0, y: 0 }, max: { x: 12, y: 9 }, viewports: [], entities: [L(0, 0, w, 0), L(w, 0, w, h)] });
+    if (units) doc._pageSetups = { v: 1, named: {}, current: { P: { units } } };
+    const { opts } = pageSpec(sheetsForDoc(doc)[0], doc, {});
+    return [opts.paper, opts.landscape, opts.scaleN, opts.unitMm];
+  };
+  assert.deepEqual(page(420, 297, 'mm'), ['A3', true, 1, 1]);
+  assert.deepEqual(page(420, 297), ['A3', true, 1, 1]);
+  assert.deepEqual(page(17, 11, 'in'), ['A2', true, 1, 25.4]); // 431,8 × 279,4 mm
+  assert.deepEqual(page(17, 11), ['A2', true, 1, 25.4]);
+});
+test('desteklenmeyen uzantı: .bak / .sv$ / .dwt içeriğine göre yeni uzantı söylenir', () => {
+  const adv = (name, s) => unsupportedAdvice(name, fileHead(new TextEncoder().encode(s).buffer));
+  assert.match(adv('pano.bak', 'AC1032\0'), /uzantısını \.dwg/); assert.match(adv('a.dwt', 'AC1027\0'), /uzantısını \.dwg/);
+  assert.match(adv('pano.dxf.bak', '  0\nSECTION'), /uzantısını \.dxf/);
+  const native = JSON.stringify(new CadDocument().toNative({}));
+  assert.match(adv('pano.vcad.bak', native), /uzantısını \.vcad/); assert.match(adv('pano.vcad.bak', 'PK\u0003\u0004'), /uzantısını \.vcad/);
+  assert.equal(adv('a.xyz', 'merhaba'), ''); assert.equal(adv('a.zip', 'PK\u0003\u0004'), ''); assert.equal(unsupportedAdvice('a.xyz', fileHead(new ArrayBuffer(0))), '');
+});
+test('Enter / Boşluk: kısayol aramasında pencere kapanmaz, tur kartında son komut yinelenmez', async () => {
+  installDom();
+  const { setHost } = await import('../src/ext-api.js');
+  const { openHelp } = await import('../src/ext/help.js');
+  const h = (tag, a = {}, ...kids) => { const e = new El(tag); for (const [k, v] of Object.entries(a)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); e.append(...kids.filter((x) => x != null)); return e; };
+  let f; const H = { h, app: {}, editor: { tool: null }, modelDoc: { items: new Map() }, openDlg: (build) => { f = new El('form'); build(f, () => {}, () => {}); return f; } };
+  setHost(H); openHelp('keys');
+  const q = f.querySelectorAll('input')[0];
+  assert.ok(q.key('Enter').defaultPrevented); assert.ok(!q.key('a').defaultPrevented);
+  const card = W.startTour(H), next = card.querySelectorAll('button').at(-1);
+  assert.ok(next.key('Enter').stopped); assert.ok(next.key(' ').stopped); assert.ok(!next.key('l').stopped); // yazılan harf komut satırına gider
+  W.stopTour();
+});
+test('AutoCAD rehberi: PRESSPULL için önerilen komut gerçekten katı üretir', async () => {
+  const { registry } = await import('../src/ext-api.js');
+  await import('../src/ext/solid3d.js');
+  const [, v] = acadCommands().find(([a]) => a === 'PRESSPULL');
+  assert.deepEqual(v.map((c) => registry.commands[c]), ['solidExtrude']); // EXTRUDE kalınlık / 3DFACE ağıdır
 });

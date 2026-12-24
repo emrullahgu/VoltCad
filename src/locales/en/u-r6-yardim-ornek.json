@@ -152,6 +152,7 @@
   "Dosya sağlam: programı güncelleyip (GUNCELLEME) yeniden açın.": "The file is not damaged: update the program (UPDATECHECK) and open it again.",
   "Dosyanın içeriği DWG: uzantısını .dwg yapıp yeniden açın.": "The file contains DWG data: change its extension to .dwg and open it again.",
   "Dosyanın içeriği DXF: uzantısını .dxf yapıp yeniden açın.": "The file contains DXF data: change its extension to .dxf and open it again.",
+  "Dosyanın içeriği VoltCAD projesi: uzantısını .vcad yapıp yeniden açın.": "The file contains a VoltCAD project: change its extension to .vcad and open it again.",
   "Blok tanımını blok düzenleyicide değiştirir": "Changes the block definition in the block editor",
   "Silinen nesneleri geri getirir": "Brings back erased objects"
 }

@@ -12,7 +12,7 @@
 
 ## Açılamayan dosya
 
-Hata iletisi nedenin yanında yapılacak işi de söyler. Dosyanın ilk baytlarına bakılır: boş dosya, web sayfası, zip arşivi, uzantısı yanlış DWG ya da DXF, DWG olmayan içerik, R14 öncesi DWG, daha yeni sürümde kaydedilmiş proje, bozuk DWG / DXF / VCAD.
+Hata iletisi nedenin yanında yapılacak işi de söyler. Dosyanın ilk baytlarına bakılır: boş dosya, web sayfası, zip arşivi, uzantısı yanlış DWG ya da DXF, DWG olmayan içerik, R14 öncesi DWG, daha yeni sürümde kaydedilmiş proje, bozuk DWG / DXF / VCAD. Uzantısı tanınmayan dosyada (`.bak`, `.sv$`, `.dwt`) içerik DWG, DXF ya da VoltCAD projesiyse uzantının neye çevrileceği yazılır.
 
 ## Sınırlar
 

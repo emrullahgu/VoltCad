@@ -22,7 +22,7 @@ Programda: `AUTOCADREHBERI` ya da F1 → "AutoCAD'den gelenler".
 | ETRANSMIT | PROJEPAKET | Çizim, PDF ve raporlar tek pakette |
 | SHEETSET, BATCHPLOT | PUBLISH | Birden çok pafta ve çizim, tek PDF |
 | DATAEXTRACTION | METRAJ | Blok, kablo ve malzeme listesi |
-| PRESSPULL | EXTRUDE | Kapalı sınırdan katı |
+| PRESSPULL | KATIEXTRUDE | Kapalı sınırdan katı (`EXTRUDE` kalınlık ya da yüzey ağı verir) |
 | MLINE | PLINE, OFFSET | İki yana ötele |
 | LAYERP | U, LAYERSTATE | Kayıtlı katman durumu |
 | REFEDIT | BEDIT | Blok düzenleyici |

@@ -51,7 +51,7 @@ registerPackPart({
       const pages = ls.map((L) => {
         const pd = md.paperDoc(L);
         const lim = layoutWindow(L, pd);
-        const um = layoutUnitMm(md, L.name); // kâğıt birimi (INSUNITS'ten bağımsız)
+        const um = layoutUnitMm(md, L.name, lim); // kâğıt birimi (INSUNITS'ten bağımsız)
         const pf = paperFor((lim[2] - lim[0]) * um, (lim[3] - lim[1]) * um);
         return { doc: pd, opts: { ...pf, window: lim, unitMm: um, scaleN: fitScale(pf, (lim[2] - lim[0]) * um, (lim[3] - lim[1]) * um), margin: 0, noFrame: true, mono: false, lineMm: 0.25, useLw: true, layout: { viewports: L.viewports, modelDoc: md }, title: null } };
       });

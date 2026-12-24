@@ -131,7 +131,7 @@ export function pageSpec(sheet, doc, o = {}) {
   if (!L) return null;
   const pd = doc.paperDoc(L);
   const lim = layoutWindow(L, pd);
-  const um = layoutUnitMm(doc, L.name); // kâğıt birimi: INSUNITS yalnız model içindir (cm / m çizimde de A3 pafta A3'tür)
+  const um = layoutUnitMm(doc, L.name, lim); // kâğıt birimi: INSUNITS yalnız model içindir (cm / m çizimde de A3 pafta A3'tür)
   const wMm = (lim[2] - lim[0]) * um, hMm = (lim[3] - lim[1]) * um;
   const auto = paperFor(wMm, hMm);
   const paper = s.paper === 'auto' ? auto.paper : s.paper;

@@ -25,7 +25,7 @@ export const acadCommands = () => [
   ['ETRANSMIT', ['PROJEPAKET'], t('Çizim, PDF ve hesap raporlarını tek pakette toplar')],
   ['SHEETSET, BATCHPLOT', ['PUBLISH'], t('Birden çok paftayı ve çizimi tek PDF olarak yayınlar')],
   ['DATAEXTRACTION', ['METRAJ'], t('Blok, kablo ve malzeme listesi')],
-  ['PRESSPULL', ['EXTRUDE'], t('Kapalı sınırdan katı oluşturur')],
+  ['PRESSPULL', ['KATIEXTRUDE'], t('Kapalı sınırdan katı oluşturur')],
   ['MLINE', ['PLINE', 'OFFSET'], t('Çizgiyi çizip iki yana öteleyin')],
   ['LAYERP', ['U', 'LAYERSTATE'], t('Geri al ya da kayıtlı katman durumu')],
   ['REFEDIT', ['BEDIT'], t('Blok tanımını blok düzenleyicide değiştirir')],

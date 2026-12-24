@@ -29,7 +29,7 @@ import { estimateBytes } from './undomem.js';
 import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { encodeVcad, decodeVcad, isZip } from './vcadfile.js';
-import { fileHead, openAdvice } from './help/openerror.js';
+import { fileHead, openAdvice, unsupportedAdvice } from './help/openerror.js';
 import { noLoadSymbol, nothingToPlot, view3dAdvice } from './help/advice.js';
 import { layoutUnitMm } from './plot/pagesetup.js';
 import { fitScale } from './plot/publish.js';
@@ -589,7 +589,8 @@ async function openByType(name, buffer, path = null) {
   if (ext === 'csv' || ext === 'txt') return importCoords(name, text());
   if (EXT.fileImporters?.[ext]) return EXT.fileImporters[ext](name, buffer, { path, ensureDrawing, busy }); // d2/pdfimport2
   if (ext === 'pdf') return importPdfFile(name, buffer);
-  toast(t('Desteklenmeyen dosya: {name}. Açılabilen türler: DWG, DXF, VCAD, PDF, PNG, JPG, CSV, TXT, LSP, SCR.', { name }), true);
+  const advice = unsupportedAdvice(name, fileHead(buffer)); // .bak, .sv$, .dwt …
+  toast(t('Desteklenmeyen dosya: {name}. Açılabilen türler: DWG, DXF, VCAD, PDF, PNG, JPG, CSV, TXT, LSP, SCR.', { name }) + (advice ? ` ${advice}` : ''), true);
 }
 function decodeText(buffer) {
   const u8 = new Uint8Array(buffer);
@@ -1022,7 +1023,7 @@ async function publishLayouts() {
     const pages = ls.map((L) => {
       const pd = doc.paperDoc(L);
       const lim = layoutLimits(L, pd);
-      const k = layoutUnitMm(doc, L.name);
+      const k = layoutUnitMm(doc, L.name, lim);
       const pf = paperFor((lim[2] - lim[0]) * k, (lim[3] - lim[1]) * k);
       return { doc: pd, opts: { ...pf, window: lim, unitMm: k, scaleN: fitScale(pf, (lim[2] - lim[0]) * k, (lim[3] - lim[1]) * k), margin: 0, noFrame: true, mono: plotState.mono, lineMm: plotState.lineMm, useLw: plotState.useLw, layout: { viewports: L.viewports, modelDoc: doc }, title: null } };
     });
