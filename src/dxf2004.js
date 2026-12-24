@@ -4,7 +4,7 @@
 import { polyWidths } from './dxf/polywidth.js';
 import { DXF2004_TEMPLATE } from './dxf-template.js';
 import { nearestAci } from './colors.js';
-import { tess, I, dimGeometry, fullTessPass } from './geometry.js';
+import { tess, I, dimGeometry, fullTessPass, textWidth } from './geometry.js';
 import { primsToEntities } from './modify.js';
 import { staticBlockFor } from './symbols.js';
 import { lwValue, LW_TABLE } from './geometry.js';
@@ -18,6 +18,7 @@ import { layerColorPairs, layerTrPairs, TR_APP, entityTrCode, blockProps, blockX
 import { docPageSetups, isModelSetup } from './plot/pagesetup.js';
 import { unitToMeter } from './calc.js';
 import { styleFromDim, dimStylePairs } from './dimstyle.js';
+import { dimTextBox } from './dim/draw.js';
 import { dimBlockNames, dimRefHandle, latePairs } from './dim/dxfref.js'; // r5
 import { isNativeDim, nativeBlockRefs } from './dxf/nativerec.js'; // Ü2.10b
 import { x2ExtraBlocks, x2Note, x2Full, ensureClass } from './dxf/x2write.js'; // u2-10a
@@ -281,7 +282,7 @@ export function writeDxf2004(doc, opts = {}) {
     // subDefinitionPoint1/2 = 13/14, leaderLength = 40; 2 doğrulu açı (2) ve eksik noktalı ölçü patlatılarak yazılır
     const s12 = !!(e.subDefinitionPoint1 && e.subDefinitionPoint2);
     const rawKind = raw === 3 || raw === 4 ? !!e.centerPoint : raw === 5 ? s12 && !!e.centerPoint : raw === 6 ? s12 : false;
-    if (!linear && !rawKind && !['rad', 'dia', 'ang', 'ord'].includes(k)) return false;
+    if (!linear && !rawKind && !['rad', 'dia', 'ang', 'ord', 'jog'].includes(k)) return false;
     // blok içeriği: ölçünün çizimi (katman 0, renk ByBlock)
     const e0 = e;
     let ents;
@@ -308,17 +309,18 @@ export function writeDxf2004(doc, opts = {}) {
       type = aligned ? 1 : 0;
       def = e.definitionPoint || e.subDefinitionPoint2;
       if (!mid) mid = { x: (g.q1.x + g.q2.x) / 2, y: (g.q1.y + g.q2.y) / 2 };
+      if (e._textMoved && e.textPoint) type |= 128;
       // DXF: 50 (döndürme açısı) AcDbAlignedDimension altında, ardından AcDbRotatedDimension işareti
-      sub = [['AcDbAlignedDimension', [[13, e.subDefinitionPoint1], [14, e.subDefinitionPoint2]], aligned ? null : (e.rotationAngle || 0) * R2D]];
+      sub = [['AcDbAlignedDimension', [[13, e.subDefinitionPoint1], [14, e.subDefinitionPoint2]], aligned ? null : (e.rotationAngle || 0) * R2D, null, e._obl != null ? (e._obl + Math.atan2(g.uy, g.ux)) * R2D : null]];
       if (!aligned) sub.push(['AcDbRotatedDimension', []]);
       e = { ...e, _meas: g.meas * (e._lfac || 1) };
-    } else if (k === 'rad' || k === 'dia') {
+    } else if (k === 'rad' || k === 'dia' || k === 'jog') {
       const c = e.centerPoint, a = e.arcPoint, L = Math.hypot(a.x - c.x, a.y - c.y) || 1, r = e.radius;
       const on = { x: c.x + (a.x - c.x) / L * r, y: c.y + (a.y - c.y) / L * r }, opp = { x: c.x - (a.x - c.x) / L * r, y: c.y - (a.y - c.y) / L * r };
-      type = k === 'rad' ? 4 : 3;
-      def = k === 'rad' ? c : opp;
+      type = k === 'dia' ? 3 : 4;
+      def = k === 'dia' ? opp : c;
       mid = mid || a;
-      sub = [[k === 'rad' ? 'AcDbRadialDimension' : 'AcDbDiametricDimension', [[15, on]], null, Math.abs(L - r)]];
+      sub = [[k === 'dia' ? 'AcDbDiametricDimension' : 'AcDbRadialDimension', [[15, on]], null, Math.abs(L - r)]];
     } else if (k === 'ang') {
       type = 5; def = e.textPoint || e.arcPoint;
       sub = [['AcDb3PointAngularDimension', [[13, e.firstPoint], [14, e.arcPoint], [15, e.centerPoint]]]];
@@ -326,17 +328,20 @@ export function writeDxf2004(doc, opts = {}) {
       type = 6 | (e._axis === 'X' ? 64 : 0); def = e.basePoint || { x: 0, y: 0 };
       sub = [['AcDbOrdinateDimension', [[13, e.firstPoint], [14, e.textPoint]]]];
     }
+    if (e0._native) { const tb = dimTextBox(e0, { measure: textWidth }); if (tb) mid = tb; if (e0._txtPt) type |= 128; } // 11: yazının gerçek ortası
     common('DIMENSION', e, owner, 'AcDbDimension');
     out.s(2, name); out.pt(10, P3(def)); out.pt(11, P3(mid || def));
     out.i(70, type | 32); out.i(71, 5);
     if (e._meas != null) out.f(42, e._meas);
     out.s(1, e.text && e.text !== '<>' ? e.text : '');
+    if (e0._native && e0._txtRot) out.f(53, e0._txtRot * R2D);
     out.s(3, dimStyleFor(e));
-    for (const [cls, pts, rot, leader] of sub) {
+    for (const [cls, pts, rot, leader, obl] of sub) {
       out.raw(100, cls);
       for (const [c, p] of pts) out.pt(c, P3(p));
       if (leader != null) out.f(40, leader);
       if (rot != null) out.f(50, rot);
+      if (obl != null) out.f(52, obl);
     }
     dimXdata(e0);
     return true;

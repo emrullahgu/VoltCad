@@ -5,8 +5,9 @@
 //      libredwg-web ARC_DIMENSION nesnesini okumadığından *D bloğuna 'Defpoints' katmanında bir işaret noktası (POINT) konur;
 //      XDATA'sındaki tanımla ölçü yeniden yüklemede düzenlenebilir VoltCAD ölçüsü olarak geri kurulur.
 //  (c) ACAD_TABLE nesneleri anonim blok (*U) + INSERT olarak taşınır (yerel ACAD_TABLE ezdxf ile doğrulanamıyor; bkz. docs).
-import { tess, fullTessPass, I, mul, translate, rotate } from './geometry.js';
+import { tess, textWidth, fullTessPass, I, mul, translate, rotate } from './geometry.js';
 import { primsToEntities } from './modify.js';
+import { dimTextBox } from './dim/draw.js';
 import { DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { registry as EXT } from './ext-api.js';
 import { t } from './i18n.js';
@@ -128,6 +129,17 @@ export function entityXdataItems(doc, e, index, w = null) {
   return items;
 }
 
+/** Ölçünün nesne değerli alanları: JSON parçaları (anahtar__0, anahtar__1 …) */
+const JSON_PROPS = new Set(['_dv', '_insp', '_brk', '_dovr']);
+function joinJsonProps(e) {
+  for (const k of JSON_PROPS) {
+    if (e[k + '__0'] === undefined) continue;
+    let s = '';
+    for (let i = 0; e[`${k}__${i}`] !== undefined; i++) { s += e[`${k}__${i}`]; delete e[`${k}__${i}`]; }
+    try { e[k] = JSON.parse(s); } catch { /* bozuk veri yok sayılır */ }
+  }
+}
+
 /** Ölçü tanımının XDATA öğeleri (geri kurma işareti için): dizgi, sayı, mantıksal ve nokta alanları */
 export function propsXdataItems(e) {
   const items = [];
@@ -135,6 +147,7 @@ export function propsXdataItems(e) {
     if (SKIP_PROPS.has(k) || !KEY_RE.test(k)) continue;
     if (typeof v === 'string') { if (v) items.push([1000, k], [1000, v]); } else if (typeof v === 'number') { if (Number.isFinite(v)) items.push([1000, k], [1040, v]); } else if (typeof v === 'boolean') items.push([1000, k], [1070, v]);
     else if (v && typeof v === 'object' && !Array.isArray(v) && Number.isFinite(v.x) && Number.isFinite(v.y) && Object.keys(v).every((q) => q === 'x' || q === 'y' || q === 'z')) items.push([1000, k], [1010, v]);
+    else if (JSON_PROPS.has(k) && v) { const s = JSON.stringify(v).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')); for (let i = 0; i * 240 < s.length; i++) items.push([1000, `${k}__${i}`], [1000, s.slice(i * 240, (i + 1) * 240)]); }
   }
   return items;
 }
@@ -288,7 +301,7 @@ export function writeArcDimension(e, owner, w) {
   const style = w.dimStyleFor(e);
   const o = w.out;
   w.common('ARC_DIMENSION', e, owner, 'AcDbDimension');
-  o.s(2, name); o.pt(10, g.loc); o.pt(11, g.textMid);
+  o.s(2, name); o.pt(10, g.loc); o.pt(11, dimTextBox(e, { measure: textWidth }) || g.textMid);
   o.i(70, 5 | 32); o.i(71, 5); // R2004–R2013: ARC_DIMENSION dimtype = 5 (ezdxf ArcDimension.versioned_dimtype); 32: blok yalnız bu ölçüye ait
   o.f(42, g.length);           // gerçek ölçü: L = r·θ (çizim birimi; DIMLFAC uygulanmamış)
   o.s(1, e.text && e.text !== '<>' ? e.text : '');
@@ -421,6 +434,7 @@ export function restoreFromDxf(db, doc) {
     if (d.get('_restore') !== 'DIMENSION') continue;
     const e = { type: 'DIMENSION' };
     for (const [k, v] of d) if (k !== '_restore' && k !== '_space') e[k] = v;
+    joinJsonProps(e);
     if (e._kind !== 'arclen' || !arcLenGeom(e)) continue;
     e._native = true;
     const space = d.get('_space');

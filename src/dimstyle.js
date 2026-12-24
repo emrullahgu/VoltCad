@@ -268,6 +268,13 @@ export function styleFromDim(e, name = 'Yeni') {
 }
 
 export const isStyledDim = (e) => e?.type === 'DIMENSION' && !!e._native && !e._xf;
+/** Dosyadan gelen ölçüyü VoltCAD ölçüsüne çeviren işlev (src/dim/nativize.js; döngüsel içe aktarma olmasın diye bağlanır) */
+let toNative = null;
+export const nativeDim = (doc, e) => styled(doc, e);
+export function setNativizer(fn) { toNative = fn; }
+/** Stil uygulanabilir ölçü (gerekirse çevrilmiş kopya) ya da null */
+const styled = (doc, e) => (isStyledDim(e) ? e : e?.type === 'DIMENSION' && !e._native ? toNative?.(doc, e) || null : null);
+export const isAnyDim = (e) => isStyledDim(e) || (/DIMENSION$/.test(e?.type || '') && !e._native);
 /** Ölçüye stil (ve geçersiz kılmaları) uygular; e değiştirilir */
 export function applyStyleToDim(e, st, ovr = e._dovr, o = {}) {
   const o2 = normalizeOverrides(ovr);
@@ -285,7 +292,7 @@ export function dimsUsing(doc, name) {
 /** Stil adı (büyük harf) → kullanan yerel ölçü sayısı: model, blok tanımları ve bütün paftalar (hiç açılmamış olanlar dahil) */
 export function styleUsage(doc) {
   const m = new Map();
-  forEachEntity(doc, (e) => { if (isStyledDim(e) && e.styleName) { const k = String(e.styleName).toUpperCase(); m.set(k, (m.get(k) || 0) + 1); } });
+  forEachEntity(doc, (e) => { if (isAnyDim(e) && e.styleName) { const k = String(e.styleName).toUpperCase(); m.set(k, (m.get(k) || 0) + 1); } });
   return m;
 }
 export const usageCount = (doc, name) => styleUsage(doc).get(String(name).toUpperCase()) || 0;
@@ -305,8 +312,13 @@ export function renamedTo(name, renames = []) {
 export function restyleChanges(doc, tbl, { renames = [], touched = [], update = true, ...o } = {}) {
   const hot = new Set(update ? touched.map((x) => x.toUpperCase()) : []);
   const next = (e) => {
-    if (!isStyledDim(e)) return null;
+    if (!isAnyDim(e)) return null;
     const name = renamedTo(e.styleName, renames), k = findName(tbl, name);
+    if (!e._native) { // dosyadan gelen ölçü: ad değişikliği yerinde; stil değiştiyse çevrilip yeniden çizilir
+      const y = k && hot.has(k.toUpperCase()) ? styled(doc, e) : null;
+      if (y) return applyStyleToDim({ ...y, styleName: name }, tbl[k], y._dovr, o);
+      return name !== e.styleName ? { ...clone(e), styleName: name } : null;
+    }
     const x = { ...clone(e), styleName: name };
     if (k && hot.has(k.toUpperCase())) applyStyleToDim(x, tbl[k], e._dovr, o);
     return x.styleName !== e.styleName || !sameProps(x, e) ? x : null;
@@ -339,12 +351,12 @@ export function updateDimsChanges(doc, names = null, o = {}) {
   const tbl = styleTable(doc), want = names ? new Set(names.map((n) => String(n).toUpperCase())) : null;
   const out = [];
   for (const [id, it] of doc.items) {
-    const e = it.e;
-    if (!isStyledDim(e)) continue;
+    const e = isAnyDim(it.e) && (it.e._native || want?.has(String(it.e.styleName || '').toUpperCase())) ? styled(doc, it.e) : null;
+    if (!e) continue;
     const k = findName(tbl, e.styleName);
     if (!k || (want && !want.has(k.toUpperCase()))) continue;
     const x = applyStyleToDim(clone(e), tbl[k], e._dovr, o);
-    if (!sameProps(x, e)) out.push({ id, before: clone(e), after: x });
+    if (e !== it.e || !sameProps(x, e)) out.push({ id, before: clone(it.e), after: x });
   }
   return out;
 }
@@ -352,9 +364,9 @@ export function updateDimsChanges(doc, names = null, o = {}) {
 export function applyCurrentChanges(doc, ids, o = {}) {
   const s = dsState(doc), out = [];
   for (const id of ids) {
-    const e = doc.items.get(id)?.e;
-    if (!isStyledDim(e)) continue;
-    out.push({ id, before: clone(e), after: applyStyleToDim(clone(e), s.tbl[s.cur], s.ovr, o) });
+    const e0 = doc.items.get(id)?.e, e = styled(doc, e0);
+    if (!e) continue;
+    out.push({ id, before: clone(e0), after: applyStyleToDim(clone(e), s.tbl[s.cur], s.ovr, o) });
   }
   return out;
 }
@@ -362,13 +374,13 @@ export function applyCurrentChanges(doc, ids, o = {}) {
 export function overrideDimsChanges(doc, ids, vars, { clear = false, ...o } = {}) {
   const tbl = styleTable(doc), out = [];
   for (const id of ids) {
-    const e = doc.items.get(id)?.e;
-    if (!isStyledDim(e)) continue;
+    const e0 = doc.items.get(id)?.e, e = styled(doc, e0);
+    if (!e) continue;
     const base = tbl[findName(tbl, e.styleName)] || styleFromDim(e, e.styleName || STANDARD);
     const ovr = clear ? {} : { ...(e._dovr || {}), ...normalizeOverrides(vars) };
     const x = applyStyleToDim(clone(e), base, ovr, o);
     if (!tbl[findName(tbl, e.styleName)]) x.styleName = e.styleName; // tabloda olmayan (eski) stil adı korunur
-    out.push({ id, before: clone(e), after: x });
+    out.push({ id, before: clone(e0), after: x });
   }
   return out;
 }

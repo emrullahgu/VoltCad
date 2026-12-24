@@ -12,10 +12,11 @@ import {
 import {
   DS_VARS, VAR_NAMES, STANDARD, dsState, effectiveStyle, setCurrent, setOverride, clearOverrides, saveOverridesToStyle, createStyle,
   renameStyle, deleteStyle, errorText, compareStyles, propsFromStyle, fromLegacy, toLegacy, normalizeStyle, normalizeOverrides,
-  findName, styleUsage, renamedTo, restyleChanges, isStyledDim, applyCurrentChanges, overrideDimsChanges, serialize, load, importDimStyles,
+  findName, styleUsage, renamedTo, restyleChanges, isAnyDim, nativeDim, setNativizer, applyCurrentChanges, overrideDimsChanges, serialize, load, importDimStyles,
   dimStyleRecords, dimStylePairs, dimOverridePairs, dimXdata, setDimXdata, suffixOf, postOf, nameError, styleFromDim, hasOverrides,
 } from '../dimstyle.js';
 import { dimRefHandle, latePairs, varsFromPairs } from '../dim/dxfref.js';
+import { nativizeDim } from '../dim/nativize.js';
 import { asciiEscape, decodeU } from '../dxf/sourcedoc.js';
 import { commitAcross } from '../multicommit.js';
 import { t, numLocale, parseNum } from '../i18n.js';
@@ -96,6 +97,9 @@ export function sampleText(st, units = 4) {
   const post = String(st.DIMPOST || '');
   return post.includes('<>') ? post.replace('<>', s) : s + post;
 }
+
+// dosyadan gelen (blok grafikli) ölçüler: stil / geçersiz kılma uygulanınca VoltCAD ölçüsüne çevrilir
+setNativizer(nativizeDim);
 
 // ================================================================ kalıcılık
 registerNativeHook({ key: 'dimstyle', save: (doc) => serialize(doc), load: (doc, data) => { if (data) load(doc, data); else delete doc._dimStyles; } });
@@ -286,12 +290,12 @@ export function dimStyleManager(ed) {
       touched.delete(sel); sel = S().cur; fill(); show();
     });
     const bFromDim = btn(t('Seçili ölçüden'), () => {
-      const id = [...ed.sel].find((i) => isStyledDim(ed.doc.items.get(i)?.e));
+      const id = [...ed.sel].find((i) => isAnyDim(ed.doc.items.get(i)?.e));
       if (id == null) { toast(t('Önce bir VoltCAD ölçüsü seçin'), true); return; }
       const name = nameIn.value || t('Ölçüden');
       const err = nameError(S().tbl, name);
       if (err) { toast(errorText(err), true); return; }
-      const st = styleFromDim(ed.doc.items.get(id).e, name);
+      const st = styleFromDim(nativeDim(ed.doc, ed.doc.items.get(id).e) || ed.doc.items.get(id).e, name);
       S().tbl[st.name] = st; sel = st.name; touched.add(st.name); nameIn.value = ''; fill(); show();
     }, t('Seçili ölçünün özelliklerinden yeni stil'));
     const ovrRow = h('div', { class: 'row', style: 'display:none' },
@@ -366,7 +370,7 @@ export function dimStyleCl(ed) {
         if (v === 'ST' || v === 'DURUM' || v === 'STATUS') { for (const L of statusLines(doc)) msg(L); return true; }
         if (v === '?' || v === 'L' || v === 'LISTE') { const s2 = dsState(doc), use = styleUsage(doc); msg(Object.keys(s2.tbl).map((k) => `${k}${k === s2.cur ? ' *' : ''} (${use.get(k.toUpperCase()) || 0})`).join(' · ')); return true; }
         if (v === 'A' || v === 'UYGULA' || v === 'APPLY') {
-          const ids = [...ed.sel].filter((id) => isStyledDim(ed.doc.items.get(id)?.e));
+          const ids = [...ed.sel].filter((id) => isAnyDim(ed.doc.items.get(id)?.e));
           if (ids.length) { applyIds(ids); return true; }
           tv.st = 'apply'; ed.setPrompt(t('-DIMSTYLE Uygula — Ölçüleri seçin (Enter: bitir)')); return true;
         }
@@ -413,16 +417,16 @@ export function dimStyleCl(ed) {
         const work = { _dimStyles: clone(doc._dimStyles) }, S = dsState(work);
         if (!e.styleName || !setCurrent(work, e.styleName)) {
           // tabloda olmayan ölçüden: özellikleri yeni stile alınır
-          if (!isStyledDim(e)) { msg(t('Bu ölçünün stili tabloda yok'), true); return; }
+          if (!isAnyDim(e)) { msg(t('Bu ölçünün stili tabloda yok'), true); return; }
           let name = t('Ölçüden'), k = 2;
           while (nameError(S.tbl, name)) name = `${t('Ölçüden')}_${k++}`;
-          S.tbl[name] = styleFromDim(e, name); S.cur = name; S.ovr = {};
+          S.tbl[name] = styleFromDim(nativeDim(ed.doc, e) || e, name); S.cur = name; S.ovr = {};
         }
         commitStyles(ed, doc, S, { label: t('Geçerli ölçü stili') });
         ed.finishTool(t('Geçerli ölçü stili: {cur}', { cur: dsState(doc).cur }));
         return;
       }
-      if (tv.st === 'apply' && isStyledDim(e) && !tv.picked.includes(id)) { tv.picked.push(id); msg(t('{n} ölçü seçildi', { n: tv.picked.length })); }
+      if (tv.st === 'apply' && isAnyDim(e) && !tv.picked.includes(id)) { tv.picked.push(id); msg(t('{n} ölçü seçildi', { n: tv.picked.length })); }
     },
     finish() {
       if (tv.st === 'apply' && tv.picked.length) { applyIds(tv.picked); return; }
@@ -447,7 +451,7 @@ registerTool('dimoverride', (ed) => dimOverrideTool(ed));
 export function dimOverrideTool(ed) {
   const H = getHost(), doc = styleDoc(H) || ed.doc;
   const vars = {};
-  const pre = [...ed.sel].filter((id) => isStyledDim(ed.doc.items.get(id)?.e));
+  const pre = [...ed.sel].filter((id) => isAnyDim(ed.doc.items.get(id)?.e));
   const tv = {
     st: 'var', key: null, clear: false, picked: [...pre],
     prompt: t('DIMOVERRIDE — Değişken adı (örn. DIMTXT) veya [Temizle(C)] (Enter: {what})', { what: pre.length ? t('{n} seçili ölçüye uygula', { n: pre.length }) : t('ölçü seç') }),
@@ -463,7 +467,7 @@ export function dimOverrideTool(ed) {
         return true;
       }
       if (tv.st === 'val') {
-        const val = DS_VARS[tv.key].kind === 'str' || DS_VARS[tv.key].kind === 'sep' ? s : parseNum(s);
+        const val = ['str', 'sep', 'blk', 'sty', 'color'].includes(DS_VARS[tv.key].kind) ? (s === '.' && DS_VARS[tv.key].kind !== 'sep' ? '' : s) : /^(on|off|a[cç]ık|kapal[ıi])$/i.test(s) ? (/^(on|a)/i.test(s) ? 1 : 0) : parseNum(s);
         if (normalizeOverrides({ [tv.key]: val })[tv.key] === undefined) { msg(t('Geçersiz değer: {s}', { s }), true); return true; }
         vars[tv.key] = val; tv.st = 'var';
         ed.setPrompt(t('DIMOVERRIDE — Başka değişken adı (Enter: uygula)'));
@@ -484,7 +488,7 @@ export function dimOverrideTool(ed) {
     },
     onPoint(p) {
       if (tv.st !== 'pick') return;
-      const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => isStyledDim(it.e));
+      const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => isAnyDim(it.e));
       if (id == null) { msg(t('VoltCAD ölçüsü seçin')); return; }
       if (!tv.picked.includes(id)) tv.picked.push(id);
       msg(t('{n} ölçü seçildi', { n: tv.picked.length }));

@@ -100,7 +100,9 @@ class Pen {
   /** Yazıyı c ortalı, rot açılı yazar */
   text(tb, c, rot) {
     if (!tb) return;
-    const e = this.e, u = ang(rot), n = XY(-u.y, u.x), P = (x, y) => XY(c.x + u.x * x + n.x * y, c.y + u.y * x + n.y * y);
+    const e = this.e;
+    if (Number.isFinite(e._txtRot)) rot = e._txtRot; // DIMTEDIT Açı
+    const u = ang(rot), n = XY(-u.y, u.x), P = (x, y) => XY(c.x + u.x * x + n.x * y, c.y + u.y * x + n.y * y);
     const ring = (dx, dy) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([i, j]) => { const q = P(i * dx, j * dy); return [q.x, q.y]; });
     const W = tb.w / 2 + this.g, H = tb.h / 2 + this.g, fillK = dv(e, 'DIMTFILL');
     if (fillK === 1) this.out.push({ k: 'wipe', part: 'T', rings: [ring(W, H)] });
@@ -114,6 +116,13 @@ class Pen {
     if (e._insp) this.inspection(e._insp, tb, P, H);
   }
 
+  /** Denetim çerçevesinin yazının solunda / sağında kapladığı ek boy */
+  inspExt(tb) {
+    const s = this.e._insp;
+    if (!s || !tb) return [0, 0];
+    const cap = s.shape === 'none' ? 0 : tb.h / 2, w = (x) => (x ? this.o.measure(x, this.h) * (this.o.font?.wf || 1) + 2 * this.g : 0);
+    return [w(s.label) + cap, w(s.rate) + cap];
+  }
   /** Denetim ölçüsü (DIMINSPECT): etiket | değer | oran, yuvarlak uçlu / açılı çerçeve */
   inspection(s, tb, P, H) {
     const g = this.g, h = this.h, wOf = (x) => (x ? this.o.measure(x, h) * (this.o.font?.wf || 1) : 0);
@@ -213,6 +222,7 @@ function drawLinear(pen) {
   }
   // uzatma çizgileri
   for (const [i, p, q] of [[0, G.p1, G.q1], [1, G.p2, G.q2]]) pen.ext(i, p, q, pen.jext?.[0] === i ? Math.max(pen.exe, pen.jext[1]) : pen.exe);
+  if (tb && !overExt && Number.isFinite(e._txtRot)) rot = e._txtRot;
   // ölçü çizgisi
   const sd = [dv(e, 'DIMSD1'), dv(e, 'DIMSD2')], showIn = fit.arrIn || !!dv(e, 'DIMTOFL');
   if (showIn) {
@@ -221,8 +231,9 @@ function drawLinear(pen) {
     if (sd[1]) s1 = tb && fit.textIn ? s : D / 2;
     const half = tb && !overExt ? (Math.abs(Math.cos(rot - dirA)) * w + Math.abs(Math.sin(rot - dirA)) * tb.h) / 2 + g : 0;
     const hv = tb ? (Math.abs(Math.sin(rot - dirA)) * w + Math.abs(Math.cos(rot - dirA)) * tb.h) / 2 : 0;
+    const [iL, iR] = pen.inspExt(tb);
     const crossing = tb && !overExt && !tb2 && Math.abs(off) < hv + g * 0.5 && s + half > s0 && s - half < s1;
-    jogged(pen, at, s1 > s0 ? (crossing ? [[s0, s - half], [s + half, s1]] : [[s0, s1]]).filter(([x, y]) => y > x) : [], u, up);
+    jogged(pen, at, s1 > s0 ? (crossing ? [[s0, s - half - iL], [s + half + iR, s1]] : [[s0, s1]]).filter(([x, y]) => y > x) : [], u, up);
   }
   // oklar
   if (fit.arrIn) { if (!sd[0]) pen.head(0, G.q1, dirA + Math.PI, base); if (!sd[1]) pen.head(1, G.q2, dirA, base); }
