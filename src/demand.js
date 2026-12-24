@@ -7,6 +7,7 @@
 //       {method: 'constant'|'byCount'|'byLoad'|'largestMotor', factor?, steps?: [{upTo, factor}], basis?: 'kW'|'kVA', largest?}
 //   - Pano talebi = Σ sınıf talepleri (isteğe bağlı olarak × ks). Profil seçilmemişse panel.js eski yolu (Pt = Pk · ks) kullanır.
 // Katsayılar mühendislik varsayımıdır: yönetmelik/standart değerleri kullanıcı tarafından yürürlükteki metinden doğrulanmalıdır.
+import { csvSafe } from './csvsafe.js';
 import { kindOf } from './panel.js';
 import { selectTransformer } from './net/sources.js';
 import TR_PROFILE from '../data/demand/tr-ic-tesisler.json' with { type: 'json' };
@@ -434,7 +435,7 @@ export function summaryCsv(sum) {
     rows.push([`${p.name} — ${p.profileName}`, tOut('Sınıf'), tOut('Adet'), tOut('Kurulu kW'), tOut('Yöntem'), 'k', tOut('Talep kW'), tOut('Açılım')]);
     for (const c of p.classes) rows.push(['', CLS[c.cls] || c.label, f(c.n, 0), f(c.P), MTH[c.method] || c.method, f(c.f, 3), f(c.Pd), c.textOut ?? c.text]);
   }
-  return '﻿' + rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  return '﻿' + rows.map((r) => r.map((v) => `"${csvSafe(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
 }
 
 export const REFS = {

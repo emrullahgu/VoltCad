@@ -6,6 +6,7 @@
 //
 // Veri modeli fikri IfcOpenShell ifc5d (LGPL-3.0-or-later) maliyet çizelgelerinden alınmıştır (yalnız fikir, kod yok):
 // IfcCostSchedule (fiyat listesi) → IfcCostItem (poz) → IfcCostValue (birim fiyat, alt bileşen: işçilik payı).
+import { csvSafe, csvUnguard } from './csvsafe.js';
 import { t, tn, N_ } from './i18n.js';
 
 /** Şablon sütunları (sıra = başlıksız dosyada konumsal okuma sırası) */
@@ -189,7 +190,7 @@ export function parseCsv(text, delim = null) {
   let blank = true; // hücrede boşluk dışı karakter yok (Ü7: her tırnakta cell.trim() uzun hücrede karesel süre alıyordu)
   const add = (ch) => { cell += ch; if (blank && ch.trim()) blank = false; };
   const pushRow = () => {
-    row.push(cell); cell = ''; blank = true;
+    row.push(csvUnguard(cell)); cell = ''; blank = true;
     const first = row[0]?.trim() || '';
     const empty = row.every((c) => !c.trim());
     if (!empty && !(row.length === 1 && /^sep=.$/i.test(first)) && !(atStart && first.startsWith('#'))) rows.push(row);
@@ -202,7 +203,7 @@ export function parseCsv(text, delim = null) {
       add(ch); i++; continue;
     }
     if (ch === '"' && blank) { q = true; cell = ''; i++; continue; }
-    if (ch === d) { row.push(cell); cell = ''; blank = true; atStart = false; i++; continue; }
+    if (ch === d) { row.push(csvUnguard(cell)); cell = ''; blank = true; atStart = false; i++; continue; }
     if (ch === '\r') { if (s[i + 1] === '\n') i++; pushRow(); i++; continue; } // \r\n ya da tek \r (eski Mac)
     if (ch === '\n') { pushRow(); i++; continue; }
     add(ch); i++;
@@ -212,7 +213,7 @@ export function parseCsv(text, delim = null) {
 }
 
 const csvCell = (v) => {
-  const s = String(v ?? '');
+  const s = csvSafe(v);
   return /[";\r\n]|^\s|\s$/.test(s) || s.includes(',') ? `"${s.replace(/"/g, '""')}"` : s;
 };
 /** Satırları ';' ayraçlı, UTF-8 BOM'lu CSV'ye çevirir (Türkçe Excel doğrudan açar) */

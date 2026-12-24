@@ -27,6 +27,7 @@
 //   Yaklaşık denetim (elle hesap biçimi): d ≈ S_kalkış/(S_kalkış + S_k), S_k = U²/|Z_th| (busSk).
 //   Eşikler kullanıcı parametresidir: motor ucunda çökme ≤ %15 ve U ≥ %80 Un, diğer bara / yüklerde çökme ≤ %10 ve U ≥ %85 Un
 //   başlangıç değerleri YAYGIN UYGULAMADIR (standart değeri değildir).
+import { csvSafe } from '../csvsafe.js';
 import * as X from './cmatrix.js';
 import { topology } from './opmodes.js';
 import {
@@ -446,7 +447,7 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
 }
 
 // ---------------------------------------------------------------- CSV
-const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const csvCell = (v) => { const s = csvSafe(v); return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const fx = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 /** Sonuç CSV (noktalı virgül, ondalık virgül; Excel TR) */
 export function motorStartCsv(R) {

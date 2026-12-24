@@ -14,6 +14,7 @@
 //       Î_açma = √2 · m_min · In · k(tw);   n_max = ⌊Î_açma / Ipeak⌋
 //     m_min: IEC 60898-1 anlık açma aralığının alt sınırı (B 3, C 5, D 10 × In; doğrulanmalı). k(tw): darbe süresi
 //     düzeltmesi — varsayılan TEMKİNLİ (k = 1); üretici "MCB başına en çok sürücü" tablosu varsa o kullanılır.
+import { isUnsafeKey } from '../safeobj.js';
 import DEFAULTS_JSON from '../rules/en15193-defaults.json' with { type: 'json' };
 import LPD_JSON from '../rules/lpd-limits.json' with { type: 'json' };
 import { fcLinear } from './maintenance.js';
@@ -41,7 +42,7 @@ export { nf as fmtTr };
 function deepMerge(a, b) {
   if (!isObj(a) || !isObj(b)) return b === undefined ? a : b;
   const out = { ...a };
-  for (const [k, v] of Object.entries(b)) out[k] = isObj(v) && isObj(a[k]) ? deepMerge(a[k], v) : v;
+  for (const [k, v] of Object.entries(b)) if (!isUnsafeKey(k)) out[k] = isObj(v) && isObj(a[k]) ? deepMerge(a[k], v) : v;
   return out;
 }
 

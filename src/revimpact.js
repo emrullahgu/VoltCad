@@ -12,6 +12,7 @@
 //   redo     yeniden yapılması gereken hesaplar / raporlar: değişen alan → hesap eşlemesi (FIELD_CALCS, PANEL_CALCS, katman
 //            kuralları), her birinin gerekçe satırlarıyla
 // Varsayım: eşleme pano adıyla, devre satırı devre numarasıyla yapılır (compare.js / autocircuit.js panelDiff ile aynı).
+import { csvSafe } from './csvsafe.js';
 import { compareDocs, comparePanels, panelList, statsOf, KINDS } from './compare.js';
 import { computeProject } from './panel.js';
 import { costQuantities, computeCost, normalizeState as normalizeCost } from './boqcost.js';
@@ -430,7 +431,7 @@ export function impactSummary(imp) {
 
 /** CSV (; ayraçlı, rapor dili): yeniden yapılacaklar + kablo değişiklikleri + metraj farkı */
 export function impactCsv(imp) {
-  const q = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const q = (v) => { const s = csvSafe(v); return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const R = [[tOut('Bölüm'), tOut('Konu'), tOut('Pano'), tOut('Devre'), tOut('Ayrıntı')]];
   for (const c of imp.redo) for (const r of c.reasons) R.push([tOut('Yeniden yapılacak'), c.label, r.panel ?? '', r.circuit ?? '', r.text]);
   for (const c of imp.cables) R.push([tOut('Kablo'), c.desc, c.panel, c.circuit ?? '', `${c.from} → ${c.to}`]);

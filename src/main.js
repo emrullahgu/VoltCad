@@ -1,3 +1,4 @@
+import { csvSafe } from './csvsafe.js';
 import { CadDocument, transformEntity } from './document.js';
 import { Renderer } from './renderer.js';
 import { Editor, fmt, COMMANDS, newId as newEntityId } from './editor.js';
@@ -1781,7 +1782,7 @@ function renderCounts() {
   const csv = h('button', { class: 'btn small', onclick: () => {
     const rows = fill();
     const lbl = (n) => SYMBOLS.find((s) => s.name === n)?.label || n;
-    const txt = '﻿' + tOut('Blok;Açıklama;Katman;Adet') + '\r\n' + rows.map((r) => [r.name, lbl(r.name), [...r.layers].join(' '), r.count].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    const txt = '﻿' + tOut('Blok;Açıklama;Katman;Adet') + '\r\n' + rows.map((r) => [r.name, lbl(r.name), [...r.layers].join(' '), r.count].map((v) => `"${csvSafe(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
     saveBlob(baseName() + '_metraj.csv', txt, 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
   } }, t('CSV (Excel) indir'));
   onSlChange = fill;

@@ -8,6 +8,7 @@
 //   mv     OG koruma (src/mvprot.js) cihazları — deviceTime(dev, I, 0, 'down') + kesici açma süresi
 //   lookup katalog kimliği → kayıt (IEC TR 61641 internalArc beyanı için)
 // Sonuç: satırlar, bara başına zarf (en büyük olay enerjisi, belirleyici mod/durum), DGUV ve DC sonuçları, bulgular.
+import { csvSafe } from '../csvsafe.js';
 import { arcFlash, suggestTypical, typicalFor, OPEN_AIR, calToJ, levelOf, boundaryForThreshold } from './ieee1584.js';
 import { dguvAssess, dcDoan, defaultDguvSettings } from './dguv.js';
 import { tripModel } from '../tcc/devices.js';
@@ -264,7 +265,7 @@ export function resultRows(R, { out = false } = {}) {
 /** CSV (; ayraçlı, UTF-8 BOM) */
 export function arcCsv(R, { title = null } = {}) {
   title = title ?? tOut('VoltCAD ark parlaması çalışması (IEEE 1584-2018)');
-  const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const cell = (v) => `"${csvSafe(v).replace(/"/g, '""')}"`;
   const lines = [cell(title), resultColsOut().map(cell).join(';'), ...resultRows(R, { out: true }).map((r) => r.map(cell).join(';'))];
   if (R.issues.length) { lines.push(''); lines.push(cell(tOut('Bulgular'))); for (const i of R.issues) lines.push([i.severity, i.code, i.textOut ?? i.text].map(cell).join(';')); }
   return '﻿' + lines.join('\r\n');

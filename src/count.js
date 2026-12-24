@@ -9,6 +9,7 @@
 //   3) Gruplama anahtarı: blok adı (+ dinamik görünürlük durumu) (+ seçilen öznitelik değerleri, ör. PANO/DEVRE) (+ katman).
 //   4) Olası hatalar: üst üste binen kopyalar (aynı ad/durum/konum/açı/ölçek), patlatılmış semboller
 //      (blok geometrisinin INSERT olmadan, benzerlik dönüşümüyle çizimde bulunması), tanımsız blok başvuruları.
+import { csvSafe } from './csvsafe.js';
 import { I, mul, translate, rotate, scale, apply, FLIP_OCS, textWidth } from './geometry.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { effectiveBlockName } from './dxf/effname.js';
@@ -697,5 +698,5 @@ export function countCsv(res) {
   const head = [tOut('Blok'), tOut('Açıklama'), ...(o.states ? [tOut('Durum')] : []), ...o.attrs, ...(o.byLayer ? [tOut('Katman')] : []), tOut('Adet'), tOut('Üst düzey'), tOut('İç içe'), tOut('Olası kopya'), tOut('Patlatılmış?')];
   const lines = [head, ...res.rows.map((r) => [r.name, blockLabel(r.name), ...(o.states ? [r.state] : []), ...o.attrs.map((t) => r.attrs[t] || ''), ...(o.byLayer ? [r.layer] : []), r.count, r.top, r.nested, r.dup, r.exploded]),
     [tOut('TOPLAM'), '', ...(o.states ? [''] : []), ...o.attrs.map(() => ''), ...(o.byLayer ? [''] : []), res.total, res.top, res.nested, '', '']];
-  return '﻿' + lines.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  return '﻿' + lines.map((r) => r.map((v) => `"${csvSafe(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
 }

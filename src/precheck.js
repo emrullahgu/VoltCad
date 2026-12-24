@@ -10,6 +10,7 @@
 // pafta zorunluluğu ve hesap uyarılarının dahil olup olmadığı. Kullanıcı profili (customizeProfile) üzerine yazar.
 // Profil adları kontrol masasının kendi listesi DEĞİLDİR: VoltCAD'in önerdiği başlangıç listesidir ("EDAŞ onaylı" denmez).
 // Ek madde: registerPrecheckCheck({code, cat, title, run(ctx) → ham bulgu dizisi | null}).
+import { csvSafe } from './csvsafe.js';
 import { makeFinding, evaluate, createContext, sortFindings, countFindings, severityRank } from './rules.js';
 import { auditInstallation } from './autocircuit.js';
 import { getAttr, symbolInfo, LINYE_LAYER } from './electrical.js';
@@ -507,7 +508,7 @@ export function statusText(res) {
 
 /** CSV (; ayraçlı, rapor dili) */
 export function precheckCsv(res) {
-  const q = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const q = (v) => { const s = csvSafe(v); return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const R = [[tOut('Kategori'), tOut('Kod'), tOut('Şiddet'), tOut('Açıklama'), tOut('Pano'), tOut('Devre'), tOut('Öneri')]];
   for (const f of res.items) R.push([catLabel(f.cat), f.code, f.severity, f.message, f.refs.panel ?? '', f.refs.circuit ?? '', f.fix ?? '']);
   return '\ufeff' + R.map((r) => r.map(q).join(';')).join('\r\n') + '\r\n';

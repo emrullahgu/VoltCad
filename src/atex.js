@@ -11,6 +11,7 @@
 //   ortam sıcaklığı        IEC 60079-0 (işaretsiz Ta aralığı −20 °C … +40 °C)
 // Madde numaraları IEC 60079-14:2013 baskısına göredir; standart metni kopyalanmamıştır (yalnız madde numarası ve kural).
 // Sıcaklık sınıfı üst sınırları (T1 450 … T6 85 °C) IEC 60079-0'ın genel kabul görmüş sınıf değerleridir.
+import { csvSafe } from './csvsafe.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 
 // ---------------------------------------------------------------- sabitler
@@ -668,7 +669,7 @@ export function requirementText(req) {
 
 /** CSV (noktalı virgül; Türkçe Excel) */
 export function exListCsv(rows, { title = 'VoltCAD Ex ekipman listesi', date = null } = {}) {
-  const q = (v) => { const s = String(v ?? ''); return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const q = (v) => { const s = csvSafe(v); return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const lines = [`# ${title}${date ? ' — ' + date : ''}`, LIST_FIELDS.map((f) => q(f.label)).join(';')];
   for (const r of rows) lines.push(LIST_FIELDS.map((f) => q(r[f.key])).join(';'));
   return '﻿' + lines.join('\r\n') + '\r\n';

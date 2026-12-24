@@ -14,6 +14,7 @@
 // Önizleme: runHygiene() belgenin kopyala-yaz modeli üzerinde çalışır, belge DEĞİŞMEZ; rapor sayaçları + nesne listesi.
 // Uygulama: commitHygiene() modeli belgeyle karşılaştırıp tek commit (+ tablo kancaları) yapar; standart düzeltmesi ayrı
 // commit olur ve ikisi undomem.js combineOps ile TEK geri alma adımında birleştirilir.
+import { csvSafe } from './csvsafe.js';
 import { overkillEntities, isDegenerate, propKey, normalizeOverkillOptions, simplifyPolyline, OVERKILL_COUNT_LABELS } from './overkill.js';
 import { normalizeOcs, DEFAULT_LTYPES } from './document.js';
 import { cleanMText, LW_TABLE } from './geometry.js';
@@ -140,7 +141,7 @@ export function hygieneSummary(R) {
   if (!rows.length) return t('Temizlenecek bir şey bulunamadı');
   return rows.map((r) => `${r.fixLabel}: ${r.count}`).join(' · ');
 }
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+const csvCell = (v) => `"${csvSafe(v).replace(/"/g, '""')}"`;
 const num = (v) => (Number.isFinite(v) ? String(+v.toFixed(6)).replace('.', ',') : '');
 /** Excel uyumlu CSV (UTF-8 BOM, ";" ayraç): özet sayaçlar + nesne listesi */
 export function hygieneCsv(R, { drawing = '', date = new Date() } = {}) {

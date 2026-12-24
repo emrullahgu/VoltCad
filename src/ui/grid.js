@@ -16,6 +16,7 @@
 //   validate?(value, row) → hata metni | null, unit?, title?}
 // Satır kimliği: opts.key(row, i) (varsayılan row.key ?? i) — düzenlemeler bu kimlikle tutulur, sıralama/süzgeçten etkilenmez.
 
+import { csvSafe, csvUnguard } from '../csvsafe.js';
 import { isMod, isModClick } from '../platform.js';
 import { t, numLocale } from '../i18n.js';
 
@@ -181,7 +182,7 @@ export function parseTsv(text) {
       while (j < n && s[j] !== '\t' && s[j] !== '\n' && s[j] !== '\r') j++;
       cell = s.slice(i, j); i = j;
     }
-    row.push(cell);
+    row.push(csvUnguard(cell));
     if (i >= n) { endRow(); break; }
     const ch = s[i];
     if (ch === '\t') { i++; if (i === n) { row.push(''); endRow(); break; } continue; }
@@ -196,7 +197,7 @@ export function parseTsv(text) {
 /** Satırlar → Excel TSV (sekme / satır sonu / tırnak içeren hücreler tırnaklanır; satırlar CRLF ile ayrılır) */
 export function toTsv(rows) {
   const q = (v) => {
-    const s = v == null ? '' : String(v);
+    const s = csvSafe(v);
     return /[\t\r\n"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return (rows || []).map((r) => (r || []).map(q).join('\t')).join('\r\n');

@@ -189,6 +189,8 @@ OpenAI uyumlu sunucusu, eklenti manifestindeki adres) rızayla kullanılabilir.
 | `https://api.anthropic.com https://api.openai.com https://*.openai.azure.com` | Bulut LLM (K-A1: varsayılan kapalı, rızayla) |
 | `https://*.github.io https://raw.githubusercontent.com` | Eklenti mağazası kataloğu. K-S1 kararı (katalog alan adı) verilince daraltılmalı. |
 
+`form-action 'self'`: form gönderimiyle dış adrese veri çıkmaz (`connect-src` formları kapsamaz).
+
 Önceki `https:` (her HTTPS kökeni) kaldırıldı. Sonraki birimler CSP'ye dokunmaz, hedeflerini çalışma anında `registerEgressTarget` ile bildirir.
 `tests/egress.test.js` üç kopyanın (meta, saf modül, Electron) aynı olduğunu denetler.
 
@@ -202,6 +204,7 @@ OpenAI uyumlu sunucusu, eklenti manifestindeki adres) rızayla kullanılabilir.
 | `?file=https://…` ile uzaktan çizim açma (`src/main.js`) | İçeri veri alır, dışarı çizim göndermez. K-P2: **aynı köken ya da kullanıcı onayı**. Aynı köken `src/main.js`'in olağan yolundan açılır. Başka köken (CSP'de bulunan mağaza kökenleri `*.github.io`, `raw.githubusercontent.com` dahil) için `src/ext/privacy.js` parametreyi `main.js` okumadan adres çubuğundan kaldırır (`fileParamDecision`, `history.replaceState`; ext modülleri `main.js` gövdesinden önce yüklenir) ve onay ister. Onaylanırsa çizim çerezsiz, yönlendirensiz (`referrerPolicy: 'no-referrer'`) indirilip açılır ve kayda `sent` (HTTP durumuyla) düşer; reddedilirse `denied`; köken CSP'de yoksa `blocked` (`csp`). Masaüstünde (`app://`) bu yol kullanılmaz; kullanılırsa istek `webRequest` süzgecinde kesilir. |
 | `src/dwgwriter.worker.js` WASM yüklemesi | Aynı köken (`'self'`) |
 | `electron/main.cjs` `app://` işleyicisi (`net.fetch(file://…)`) | Yerel dosya; ağ değil |
+| Chromium yazım denetimi sözlüğü (Google CDN) | Kapalı: `spellcheck: false` + `setSpellCheckerEnabled(false)` (`electron/security.cjs`) |
 | Dış bağlantılar (`shell.openExternal`, `<a target=_blank>`) | Gezinme; `connect-src` kapsamında değil, veri göndermez |
 
 ## Sınırlar ve doğrulanmamışlar

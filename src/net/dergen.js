@@ -26,6 +26,7 @@
 //   Sempatik açma (yönsüz koruma) göstergesi: dalın aşağısındaki eviricilerin Σ Ik sınırı > dal korumasının ani açma eşiği
 //       (feeder.Ii, yoksa eğri alt sınırı m·In — IEC 60898-1 ani açma bölgeleri B 3–5, C 5–10, D 10–20·In; alt sınır alınır).
 //       Σ Ik birkaç·In ise termik (dakika) bölgesindedir; arıza süresinde açma beklenmez, gösterge yalnız ani bölgeye bakar.
+import { csvSafe } from '../csvsafe.js';
 import * as X from './cmatrix.js';
 import { buildLfNetwork, solveLoadFlow, summarize, normalizeLfSettings, pickMode, LF_SOLVERS, cableImpedance, X_DEFAULT } from './loadflow.js';
 import { topology } from './opmodes.js';
@@ -623,7 +624,7 @@ function finish(A, regs, issue) {
 }
 
 // ---------------------------------------------------------------- CSV
-const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const csvCell = (v) => { const s = csvSafe(v); return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 const SEV_TR = () => ({ error: tOut('Hata'), warning: tOut('Uyarı'), unchecked: tOut('Denetlenmedi'), info: tOut('Bilgi') });
 /** Sonuç CSV (noktalı virgül, ondalık virgül; UTF-8 BOM) */

@@ -16,6 +16,7 @@
 //  - Enerjisiz baralar: pandapower pandapower/topology/graph_searches.py `unsupplied_buses` ve create_graph.py
 //    (açık anahtar kenarı keser; BSD-3-Clause, © pandapower geliştiricileri) — kaynaktan açık şalterleri geçmeden
 //    erişilemeyen her düğüm enerjisizdir; `elements_on_path` karşılığı upstreamPath.
+import { csvSafe } from './csvsafe.js';
 import { symbolInfo, isLoadSymbol, getAttr, typeKey, circuitKey, LINYE_LAYER } from './electrical.js';
 import { validUid } from './uid.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
@@ -664,7 +665,7 @@ export function nodeLabel(G, key, tr = null) {
 }
 
 // ---------------------------------------------------------------- rapor
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+const csvCell = (v) => `"${csvSafe(v).replace(/"/g, '""')}"`;
 /**
  * Etki / şalter simülasyonu raporu (Excel için ';' ayraçlı, UTF-8 BOM).
  * @param {object} G grafik

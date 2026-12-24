@@ -27,6 +27,7 @@
 // Kabuller (belgede ayrıntılı): radyal akım kabulü — yol üzerindeki her cihazdan arıza akımının tamamı geçer (paralel kaynak
 // ve motor katkısında üst cihazlar için üst sınır, seçicilik açısından güvenli taraf); cihaz modelleri ve toleranslar
 // src/tcc ön ayarlarıdır; 80 ms altındaki çakışmada eğri karşılaştırması geçerli değildir (üretici tablosu gerekir).
+import { csvSafe } from '../csvsafe.js';
 import { topology, feedPath, NORMAL_MODE } from './opmodes.js';
 import { solveMode, normalizeSc } from './shortcircuit.js';
 import { netLabel } from './model.js';
@@ -558,7 +559,7 @@ export function scanFaults(M, o = {}) {
 }
 
 // ---------------------------------------------------------------- rapor
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+const csvCell = (v) => `"${csvSafe(v).replace(/"/g, '""')}"`;
 /** Simülasyon raporu (';' ayraçlı, UTF-8 BOM) */
 export function faultCsv(M, R) {
   const rows = [[tOut('Arıza simülasyonu ve seçicilik')], [tOut('Arıza noktası'), R.label], [tOut('İşletme modu'), R.mode?.name || ''], []];

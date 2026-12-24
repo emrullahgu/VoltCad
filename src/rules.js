@@ -24,6 +24,7 @@
 //    mode, refs: {uids: [], panel, circuit, ents: [{sheet, id, uid}]}, uid (= refs.uids), data}
 //   id = kod + başvuruların kararlı özeti → aynı sorun yeniden değerlendirmede aynı kimliği alır (yok sayma listesi bununla tutulur).
 
+import { csvSafe } from './csvsafe.js';
 import { computeProject } from './panel.js';
 import { buildNetGraph, sheetEntities, panelTopology } from './netgraph.js';
 import { getAttr, circuitKey } from './electrical.js';
@@ -644,7 +645,7 @@ export function filterFindings(list, flt = {}) {
 
 // ---------------------------------------------------------------- CSV
 
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+const csvCell = (v) => `"${csvSafe(v).replace(/"/g, '""')}"`;
 /** Bulgular → CSV (';' ayraçlı, UTF-8 BOM; Excel Türkçe yerel ayarı) */
 export function findingsCsv(list, { title = tOut('VoltCAD kural denetimi'), date = null } = {}) {
   const rows = [[title], ...(date ? [[tOut('Tarih'), date]] : []), [],

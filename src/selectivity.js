@@ -101,6 +101,7 @@ function levelTextTcc(r, fa, tr) {
 }
 
 /** TCC grafiği (SVG, log-log): cihazlar = [{dev, label, color}], Ik dikey çizgisi isteğe bağlı */
+const xesc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export function tccSvg(items, { w = 620, h = 420, Ik = null, dark = false } = {}) {
   const I0 = 1, I1 = 100000, T0 = 0.001, T1 = 10000;
   const ml = 52, mr = 12, mt = 12, mb = 38;
@@ -112,16 +113,17 @@ export function tccSvg(items, { w = 620, h = 420, Ik = null, dark = false } = {}
   for (let e = -3; e <= 4; e++) for (let k = 1; k < 10; k++) { const tv = k * 10 ** e; if (tv > T1) break; parts.push(`<line x1="${ml}" y1="${Y(tv)}" x2="${w - mr}" y2="${Y(tv)}" stroke="${grid}" stroke-width="${k === 1 ? 1 : 0.4}"/>`); }
   for (let e = 0; e <= 5; e++) parts.push(`<text x="${X(10 ** e)}" y="${h - mb + 14}" font-size="10" text-anchor="middle" fill="${fg}">${10 ** e >= 1000 ? 10 ** e / 1000 + 'k' : 10 ** e}</text>`);
   for (let e = -3; e <= 4; e++) parts.push(`<text x="${ml - 5}" y="${Y(10 ** e) + 3}" font-size="10" text-anchor="end" fill="${fg}">${10 ** e < 1 ? (10 ** e).toString() : 10 ** e}</text>`);
-  parts.push(`<text x="${(ml + w - mr) / 2}" y="${h - 6}" font-size="11" text-anchor="middle" fill="${fg}">${t('Akım [A]')}</text>`);
-  parts.push(`<text x="12" y="${(mt + h - mb) / 2}" font-size="11" text-anchor="middle" fill="${fg}" transform="rotate(-90 12 ${(mt + h - mb) / 2})">${t('Süre [s]')}</text>`);
+  parts.push(`<text x="${(ml + w - mr) / 2}" y="${h - 6}" font-size="11" text-anchor="middle" fill="${fg}">${xesc(t('Akım [A]'))}</text>`);
+  parts.push(`<text x="12" y="${(mt + h - mb) / 2}" font-size="11" text-anchor="middle" fill="${fg}" transform="rotate(-90 12 ${(mt + h - mb) / 2})">${xesc(t('Süre [s]'))}</text>`);
   const clip = (pts) => pts.map(([I, t]) => [Math.min(I1, Math.max(I0, I)), Math.min(T1, Math.max(T0, t))]);
-  for (const it of items) {
+  for (const it0 of items) {
+    const it = { ...it0, color: xesc(it0.color) };
     const b = band(it.dev);
     if (b.mccb) {
       parts.push(`<rect x="${X(b.magLo)}" y="${Y(1)}" width="${X(b.magHi) - X(b.magLo)}" height="${Y(T0) - Y(1)}" fill="${it.color}" fill-opacity="0.18"/>`);
       parts.push(`<line x1="${X(b.magLo)}" y1="${Y(1)}" x2="${X(b.magLo)}" y2="${Y(T0)}" stroke="${it.color}" stroke-dasharray="4 3" stroke-width="1.4"/><line x1="${X(b.magHi)}" y1="${Y(1)}" x2="${X(b.magHi)}" y2="${Y(T0)}" stroke="${it.color}" stroke-width="1.8"/>`);
       for (const [I, dash] of [[b.thLo, true], [b.thHi, false]]) parts.push(`<line x1="${X(I)}" y1="${Y(b.tc * 1.6)}" x2="${X(I)}" y2="${Y(b.tc / 1.6)}" stroke="${it.color}" stroke-width="2"${dash ? ' stroke-dasharray="3 2"' : ''}/>`);
-      parts.push(`<text x="${X(b.thHi) + 4}" y="${Y(b.tc) + 4}" font-size="11" fill="${it.color}" font-weight="600">${t('{label} (ısıl eğri: üretici)', { label: it.label })}</text>`);
+      parts.push(`<text x="${X(b.thHi) + 4}" y="${Y(b.tc) + 4}" font-size="11" fill="${it.color}" font-weight="600">${xesc(t('{label} (ısıl eğri: üretici)', { label: it.label }))}</text>`);
       continue;
     }
     const lo = clip(b.lo), hi = clip(b.hi);
@@ -129,7 +131,7 @@ export function tccSvg(items, { w = 620, h = 420, Ik = null, dark = false } = {}
     parts.push(`<polygon points="${poly}" fill="${it.color}" fill-opacity="0.18" stroke="none"/>`);
     parts.push(`<polyline points="${lo.map(([I, t]) => `${X(I).toFixed(1)},${Y(t).toFixed(1)}`).join(' ')}" fill="none" stroke="${it.color}" stroke-width="1.4" stroke-dasharray="4 3"/>`);
     parts.push(`<polyline points="${hi.map(([I, t]) => `${X(I).toFixed(1)},${Y(t).toFixed(1)}`).join(' ')}" fill="none" stroke="${it.color}" stroke-width="1.8"/>`);
-    parts.push(`<text x="${X(b.thHi) + 4}" y="${Y(3000) + 4}" font-size="11" fill="${it.color}" font-weight="600">${it.label}</text>`);
+    parts.push(`<text x="${X(b.thHi) + 4}" y="${Y(3000) + 4}" font-size="11" fill="${it.color}" font-weight="600">${xesc(it.label)}</text>`);
   }
   if (Ik) parts.push(`<line x1="${X(Ik)}" y1="${mt}" x2="${X(Ik)}" y2="${h - mb}" stroke="#d29922" stroke-width="1.5" stroke-dasharray="6 3"/><text x="${X(Ik) + 4}" y="${mt + 12}" font-size="10" fill="#d29922">Ik ${Ik >= 1000 ? (Ik / 1000).toFixed(2) + ' kA' : Math.round(Ik) + ' A'}</text>`);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="system-ui, sans-serif">${parts.join('')}</svg>`;

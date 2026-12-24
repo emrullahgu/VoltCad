@@ -19,6 +19,7 @@
 //   Sonsuz kaynaklı (S"kQ yok) bir modda baraya sonuç verilmez; zarfta o bara / devre için en büyük akımlar ∞ (null) olur.
 //   Z-bus tam ters alınmadan seyrek LDLᵀ ile okunur (sczbus.js zSolve): radyal ağda doğrusal, büyük projede ana iş
 //   parçacığını kilitlemez.
+import { csvSafe } from '../csvsafe.js';
 import {
   transformerZ, gridZ, transformerZ0, generatorZ, motorZ, converterSource, cableSeqZ, cFactor, kappaOf, kappaB, kappaC,
   peakOf, ithOf, muFactor, qFactor, faultCurrents, VG_Z0,
@@ -456,7 +457,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
 const nf = (v, d = 3) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const kA = (v) => nf(v == null ? null : v / 1000, 3);
 const kAi = (inf, v) => (inf && v == null ? '∞' : kA(v)); // sonsuz kaynak: en büyük akım verilmez
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+const csvCell = (v) => `"${csvSafe(v).replace(/"/g, '""')}"`;
 const SEV_TR = () => ({ error: tOut('Hata'), warn: tOut('Uyarı'), unchecked: tOut('Denetlenemedi'), info: tOut('Bilgi') });
 /** Kısa devre listesi (';' ayraçlı, UTF-8 BOM; akımlar kA, empedanslar mΩ) */
 export function scCsv(M, R = scAnalyze(M)) {

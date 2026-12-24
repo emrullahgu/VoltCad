@@ -19,6 +19,7 @@
 // minLength, maxLength). Gerçek sayılar 1e-6 göreli toleransla karşılaştırılır.
 // Kardinalite: gereksinimlerde required (varsayılan) / optional / prohibited; uygulanabilirlikte minOccurs / maxOccurs
 // (minOccurs ≥ 1: en az bir uygulanabilir nesne olmalı; maxOccurs = 0: uygulanabilir nesne olmamalı).
+import { csvSafe } from '../csvsafe.js';
 import { parseStep, isRef, num, str, enumOf } from './step.js';
 import { unitsOf } from './model.js';
 import { compilePattern, PatternBudgetError } from './xsdpattern.js'; // Ü7
@@ -569,7 +570,7 @@ function failRec(o, reasons) {
 
 /** Doğrulama raporu → CSV (belirtim; durum; nesne; GlobalId; ad; neden) */
 export function idsReportCsv(rep) {
-  const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
+  const q = (s) => `"${csvSafe(s).replace(/"/g, '""')}"`;
   const rows = [[tOut('Belirtim'), tOut('Durum'), tOut('Uygulanabilir'), tOut('Geçen'), tOut('Kalan'), tOut('IFC sınıfı'), 'GlobalId', tOut('Ad'), tOut('Neden')].map(q).join(';')];
   for (const s of rep.specs) {
     const st = s.status === 'pass' ? tOut('GEÇTİ') : s.status === 'skip' ? tOut('ATLANDI') : tOut('KALDI');

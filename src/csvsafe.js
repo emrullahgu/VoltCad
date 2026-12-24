@@ -1,0 +1,30 @@
+// Dışa aktarılan CSV / panoya kopyalanan TSV hücrelerinde formül (CSV injection) koruması. Saf, DOM yok.
+// Ayrıntı: docs/features/guvenlik-sertlestirme.md
+//
+// Sorun: çizimden gelen bir metin (katman, blok, öznitelik, tip adı) =HYPERLINK(…), =WEBSERVICE(…) ya da =cmd|'/C …'!A0
+//   biçimindeyse, tırnaklı da olsa Excel / LibreOffice CSV'yi açınca onu FORMÜL sayar: veri dışarı sızar ya da komut sorulur.
+// Kural: yalnız tehlikeli olabilen biçim etkisizleştirilir (başına ' konur): = + - @ ile başlayan VE işlev çağrısı "AD(",
+//   DDE "|" ya da dış sayfa başvurusu "!" içeren metin. "-5,2", "+24V", "-Q1", "=A1+B2-K1", "-X1:3" gibi sayı ve cihaz
+//   etiketleri OLDUĞU GİBİ kalır. Uygulamanın CSV okuyucuları csvUnguard ile öneki geri alır (gidiş dönüş kayıpsız).
+
+const LEAD = /^[\s\u0000-\u001f\u00a0]*[=+\-@\uff0b\uff0d\uff1d\uff20]/;
+// harf / _ ile başlayan, rakam içermeyen ad + "(" (HYPERLINK( , WEBSERVICE (); "Q1(", "24V (" işlev değildir
+const CALL = /(?:^|[^\p{L}\p{N}_.])[\p{L}_][\p{L}_.]*\s*\(/u;
+const REF = /\||!\s*[$A-Za-z#'"\p{L}]/u;
+
+/** Tablo programı bu metni zararlı olabilecek formül sayar mı? */
+export function isFormulaRisk(s) {
+  return LEAD.test(s) && (CALL.test(s) || REF.test(s));
+}
+
+/** Hücre değeri → metin; riskli formül metninin başına ' konur. null / undefined → '' */
+export function csvSafe(v) {
+  if (v == null) return '';
+  const s = String(v);
+  return typeof v !== 'number' && isFormulaRisk(s) ? `'${s}` : s;
+}
+
+/** csvSafe'in tersi: yalnız kendi koyduğu ' önekini kaldırır */
+export function csvUnguard(s) {
+  return typeof s === 'string' && s[0] === "'" && isFormulaRisk(s.slice(1)) ? s.slice(1) : s;
+}

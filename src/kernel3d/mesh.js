@@ -7,7 +7,8 @@
 //   encodeMesh / decodeMesh                           'vcm1:' + base64(deflate(başlık + Float64 köşe + Uint32 üçgen))
 //   box / cylinder / extrudeRings / revolveRing       ilkel katılar ve profil katıları (su geçirmez üretilir)
 //   featureEdges / polyfaceChunks / xfMesh            plan çizimi, DXF POLYFACE parçaları, 2B afin dönüşüm (_xf)
-import { deflateSync, inflateSync } from 'three/examples/jsm/libs/fflate.module.js';
+import { deflateSync } from 'three/examples/jsm/libs/fflate.module.js';
+import { inflateLimited, INFLATE_LIMITS } from '../inflatesafe.js';
 import { ShapeUtils, Vector2 } from 'three';
 import { bytesToBase64, base64ToBytes } from '../vcadfile.js';
 import { N_ } from '../i18n.js';
@@ -314,7 +315,7 @@ export function decodeMesh(s) {
   const hit = cache.get(s);
   if (hit) { cache.delete(s); cache.set(s, hit); return hit; }
   let bytes;
-  try { bytes = inflateSync(base64ToBytes(s.slice(MESH_PREFIX.length))); } catch (err) { throw new Error('Katı ağı verisi bozuk: ' + (err?.message || err)); }
+  try { bytes = inflateLimited(base64ToBytes(s.slice(MESH_PREFIX.length)), INFLATE_LIMITS.mesh); } catch (err) { throw new Error('Katı ağı verisi bozuk: ' + (err?.message || err)); }
   if (bytes.length < 16) throw new Error(N_('Katı ağı verisi kısa'));
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (dv.getUint32(0, true) !== MAGIC) throw new Error(N_('Katı ağı biçimi tanınmıyor'));

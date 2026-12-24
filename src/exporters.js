@@ -11,7 +11,7 @@ export function exportSvg(doc, { darkBg = false } = {}) {
   const w = x1 - x0 || 1, h = y1 - y0 || 1;
   const sw = Math.max(w, h) / 1500;
   const layerCol = (n) => doc.layers.get(n)?.color || '#ffffff';
-  const col = (p) => p.tc || displayColor(p.color || layerCol(p.layer), darkBg); // u2-2-ole-onizleme: OLE önizlemesi gerçek renk
+  const col = (p) => esc(p.tc || displayColor(p.color || layerCol(p.layer), darkBg)); // u2-2-ole-onizleme: OLE önizlemesi gerçek renk
   const out = [];
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${-y1} ${w} ${h}" width="${Math.round(Math.min(4000, 1600 * (w / Math.max(w, h))))}" height="${Math.round(Math.min(4000, 1600 * (h / Math.max(w, h))))}">`);
   out.push(`<rect x="${x0}" y="${-y1}" width="${w}" height="${h}" fill="${darkBg ? '#1b1f24' : '#ffffff'}"/>`);
@@ -40,7 +40,7 @@ export function exportSvg(doc, { darkBg = false } = {}) {
       } else if (p.t === 'text') {
         const anchor = p.ha === 'center' ? 'middle' : p.ha === 'right' ? 'end' : 'start';
         const base = { alphabetic: 'auto', middle: 'middle', top: 'hanging', bottom: 'text-after-edge' }[p.va] || 'auto';
-        out.push(`<text x="0" y="0" transform="translate(${f(p.x)} ${f(-p.y)}) rotate(${f((-p.rot * 180) / Math.PI)})${p.obl ? ` skewX(${f((-p.obl * 180) / Math.PI)})` : ''}${p.wf && p.wf !== 1 ? ` scale(${p.wf} 1)` : ''}" font-family="${esc(p.ff || CAD_SANS)}"${p.fi ? ' font-style="italic"' : ''}${p.fb ? ' font-weight="bold"' : ''} font-size="${f(p.h / 0.716)}" text-anchor="${anchor}" dominant-baseline="${base}" fill="${c}" stroke="none">${esc(p.str)}</text>`);
+        out.push(`<text x="0" y="0" transform="translate(${f(p.x)} ${f(-p.y)}) rotate(${f((-p.rot * 180) / Math.PI)})${p.obl ? ` skewX(${f((-p.obl * 180) / Math.PI)})` : ''}${p.wf && p.wf !== 1 ? ` scale(${+p.wf || 1} 1)` : ''}" font-family="${esc(p.ff || CAD_SANS)}"${p.fi ? ' font-style="italic"' : ''}${p.fb ? ' font-weight="bold"' : ''} font-size="${f(p.h / 0.716)}" text-anchor="${anchor}" dominant-baseline="${base}" fill="${c}" stroke="none">${esc(p.str)}</text>`);
       }
     }
     out.push('</g>');

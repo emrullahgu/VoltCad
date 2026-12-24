@@ -18,6 +18,7 @@
 //     "layerMap":   [{ "from": "PRIZ*,*SOCKET*", "to": "E-PRIZ" }],   // LAYTRANS çeviri kuralları (WCMATCH jokerleri)
 //     "linetypeMap": [...], "textStyleMap": [...], "dimStyleMap": [...],
 //     "options": { "check": { "layers": true, "linetypes": true, "textStyles": true, "dimStyles": true } } }
+import { csvSafe } from './csvsafe.js';
 import { ACI, rgbIntToHex } from './colors.js';
 import { LW_TABLE, lwValue } from './geometry.js';
 import { parseStyles, ltypeDef, withFont } from './textltype.js';
@@ -785,7 +786,7 @@ export function problemIds(doc, p) {
 }
 
 // ---------------------------------------------------------------- rapor
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+const csvCell = (v) => `"${csvSafe(v).replace(/"/g, '""')}"`;
 /** Excel uyumlu CSV (UTF-8 BOM, ";" ayraç) */
 export function reportCsv(result, { drawing = '', date = new Date() } = {}) {
   const head = [tOut('Tür'), tOut('Sorun'), tOut('Ad'), tOut('Kullanım'), tcOut('rapor sütunu', 'Özellik'), tOut('Çizimde'), tOut('Standartta'), tOut('Öneri'), tOut('Durum')];

@@ -56,6 +56,7 @@ function resolveAppPath(dist, reqUrl, platform = process.platform) {
   const P = pathFor(platform);
   let u;
   try { u = new URL(String(reqUrl)); } catch { return null; }
+  if (u.protocol !== 'app:' || u.host !== 'local') return null; // tek köken: app://local (app://baska/ içerik vermez)
   let rel;
   try { rel = decodeURIComponent(u.pathname); } catch { return null; }
   if (rel.includes('\0')) return null;

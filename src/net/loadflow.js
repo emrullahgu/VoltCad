@@ -23,6 +23,7 @@
 //   ΔU (yaklaşık, calc.js ile aynı biçim): 3F √3·I·(R cosφ + X sinφ), 1F 2·I·(R cosφ + X sinφ) — karşılaştırma için
 //   Kompanzasyon: Qc = P·(tanφ1 − tanφ2) (src/compensation.js requiredQc); kondansatör sabit empedans (Q ∝ U²), üçgen bağlı
 //   Gerilim dengesizliği: VUF = |V2|/|V1| (simetrili bileşenler)
+import { csvSafe } from '../csvsafe.js';
 import * as X from './cmatrix.js';
 import { topology, NORMAL_MODE, modesOf } from './opmodes.js';
 import { resolveBus } from './model.js';
@@ -766,7 +767,7 @@ export function lossAdapter(L, M) {
 }
 
 // ---------------------------------------------------------------- CSV
-const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const csvCell = (v) => { const s = csvSafe(v); return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 /** Sonuç CSV (noktalı virgül, ondalık virgül; Excel TR) */
 export function loadFlowCsv(L) {

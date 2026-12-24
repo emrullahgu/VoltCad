@@ -16,6 +16,7 @@
 //     nötr yolundan ve PE üzerinden dolaşır (kaçak nötr akımı, EMU ve G koruması hatalı açması).
 //   - PEN bir kez N ve PE olarak ayrıldıktan sonra yeniden birleştirilemez (TN-S'nin aşağısında TN-C olamaz) →
 //     IEC 60364-5-54:2011 543.4 "PEN, PEL or PEM conductors" (543.4.3).
+import { csvSafe } from '../csvsafe.js';
 import { natural, resolveBus, switchList, incomerSwitches, netLabel, sourceKindOut } from './model.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 
@@ -355,7 +356,7 @@ export function modeMatrix(M, modes = modesOf(M, { all: true }), { circuits = fa
   return switchList(M, { circuits }).map((sw) => ({ sw, cells: modes.map((m) => ({ state: switchState(M, m, sw.id), explicit: m.sw?.[sw.id] != null })) }));
 }
 
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+const csvCell = (v) => `"${csvSafe(v).replace(/"/g, '""')}"`;
 const SEV_TR = () => ({ error: tOut('Hata'), dimfail: tOut('Boyutlandırma'), warn: tOut('Uyarı'), unchecked: tOut('Denetlenemedi'), info: tOut('Bilgi') });
 /** İşletme modları raporu (';' ayraçlı, UTF-8 BOM) */
 export function modesCsv(M, A = analyze(M)) {

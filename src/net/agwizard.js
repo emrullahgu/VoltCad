@@ -14,6 +14,7 @@
 // varsayılanlar değiştirilebilir ürün kabulleridir (standart değeri değildir). Örnek şablon (WIZ_SAMPLE) KURGUSALDIR.
 // Rapor: model özeti, işletme modları, kısa devre (IEC 60909-0, scAnalyze), BOYUTLANDIR, arıza simülasyonu (faultsim),
 // VFD yükleri (vfdload), bara kanalı denetimi (busbar / busway) ve dengesiz akış (unbal1) sonuçları.
+import { csvSafe } from '../csvsafe.js';
 import { newPanel, computeProject } from '../panel.js';
 import { buildNetModel, normalizeNet, modelSummary, SOURCE_KINDS, EARTHING, natural } from './model.js';
 import { analyze, suggestModes, NORMAL_MODE } from './opmodes.js';
@@ -329,7 +330,7 @@ export function reportLines(rep) {
 }
 /** Rapor CSV (iki sütun: Bölüm; Sonuç) */
 export function reportCsv(rep, { title = tOut('AGTASARIM raporu') } = {}) {
-  const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const cell = (v) => `"${csvSafe(v).replace(/"/g, '""')}"`;
   const rows = [[title], [], [tOut('Bölüm'), tOut('Sonuç')], ...reportLines(rep).map((l) => { const i = l.indexOf(':'); return i > 0 ? [l.slice(0, i), l.slice(i + 1).trim()] : ['', l]; })];
   return '﻿' + rows.map((r) => r.map(cell).join(';')).join('\r\n');
 }

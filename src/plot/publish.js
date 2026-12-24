@@ -397,7 +397,7 @@ export function decodePng(b) {
   let tot = 0; for (const d of idat) tot += d.length;
   const z = new Uint8Array(tot); let q = 0; for (const d of idat) { z.set(d, q); q += d.length; }
   let raw;
-  try { raw = unzlibSync(z); } catch { return null; }
+  try { raw = unzlibSync(z, { out: new Uint8Array((w * ch + 1) * h) }); } catch { return null; }
   const stride = w * ch;
   if (raw.length < (stride + 1) * h) return null;
   const px = new Uint8Array(stride * h);

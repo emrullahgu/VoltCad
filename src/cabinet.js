@@ -8,6 +8,7 @@
 // y yukarı. Standart metni gömülmez; yalnız bağıntılar, madde/tablo numaraları ve kendi sözlerimizle açıklamalar verilir.
 // Dağıtılan jenerik ölçüler "tipik" diye işaretlidir ve hiçbir üreticinin verisi değildir — gerçek ölçüler kullanıcı
 // tarafından katalog içe aktarmayla (src/catalog-import.js) girilir.
+import { csvSafe } from './csvsafe.js';
 import { thermalAnalysis, fillDefaults as thermalDefaults } from './thermal.js';
 // d3c/cabcheck: 2,5B çakışma, ısıl entegrasyon girdileri ve bulgu kodları (bu iki modül cabinet.js'i içe aktarmaz)
 import { modelFromAnalysis, collisions25d, deviceHeights, extraLossRows, heatDensity } from './cabinet/checks.js';
@@ -847,7 +848,7 @@ export function bomRows(A) {
   return out;
 }
 export function bomCsv(A, sep = ';') {
-  const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
+  const q = (s) => `"${csvSafe(s).replace(/"/g, '""')}"`;
   return [tOut('Kalem'), tOut('Miktar'), tOut('Birim')].map(q).join(sep) + '\r\n' + bomRows(A).map((r) => [q(r.item), String(r.qty).replace('.', ','), q(r.unit)].join(sep)).join('\r\n') + '\r\n';
 }
 

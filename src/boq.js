@@ -1,4 +1,5 @@
 // Metraj / keşif özeti: pano projesinden kablolar ve koruma elemanları + çizimdeki sembol adetleri
+import { csvSafe } from './csvsafe.js';
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { insertCount } from './count.js';
@@ -71,7 +72,7 @@ export function boqCsv(b) {
   const head = [tOut('Grup'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Not')];
   const f = (v) => (typeof v === 'number' ? v.toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 1 }) : v);
   const lines = [head, ...b.rows.map((r) => [r.grp, r.item, f(r.qty), r.unit, r.note || '']), [], ...b.notes.map((n) => [tOut('Not'), n])];
-  return '﻿' + lines.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  return '﻿' + lines.map((r) => r.map((v) => `"${csvSafe(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
 }
 
 /** Çizime metraj tablosu (çizgi + yazı) */

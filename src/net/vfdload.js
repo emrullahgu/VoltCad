@@ -4,13 +4,14 @@
 //
 // Pano cetveli satırlarından VFD yükü olan / olabilecek devreleri listeler ve satır alanlarını (start, loadType, pfIn, vfdSpec)
 // düzenler. Kestirim (koruma modülünün açıklama sezgisi loadTypeOf) yalnız ÖNERİDİR; satıra kendiliğinden yazılmaz.
+import { csvSafe } from '../csvsafe.js';
 import { vfdOfRow, VFD_DEFAULTS } from './model.js';
 import { loadTypeOf } from './protection.js';
 import { kindOf } from '../panel.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 
 const num = (v) => (v === '' || v == null || !Number.isFinite(+v) ? null : +v);
-const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const csvCell = (v) => { const s = csvSafe(v); return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 /** VFD atamasının kaynağı (okunur) */

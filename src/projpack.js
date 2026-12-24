@@ -10,6 +10,7 @@
 //   <proje>_proje_dosyasi.pdf  birleşik PDF (dizin + tüm PDF'ler; isteğe bağlı)
 // PDF/A uygunluğu iddia edilmez (bkz. src/pdfmerge.js).
 
+import { csvSafe } from './csvsafe.js';
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { PdfDoc, textW } from './pdfdoc.js';
 import { mergePdfs, parsePdf } from './pdfmerge.js';
@@ -86,7 +87,7 @@ export function indexRows(placed, { starts = null } = {}) {
 
 /** Dizin CSV'si (; ayraçlı, BOM'lu) */
 export function indexCsv(rows, meta = {}) {
-  const esc = (c) => (/[;"\n]/.test(String(c ?? '')) ? `"${String(c).replace(/"/g, '""')}"` : String(c ?? ''));
+  const esc = (c) => (/[;"\n\r]/.test(String(c ?? '')) ? `"${csvSafe(c).replace(/"/g, '""')}"` : csvSafe(c));
   const head = [tOut('No'), tOut('Bölüm'), tOut('Dosya'), tOut('Başlık'), tOut('Tür'), tOut('Sayfa'), tOut('Birleşik PDF sayfaları'), tOut('Boyut (bayt)'), 'SHA-256'];
   const lines = [[tOut('Proje'), meta.project || ''], [tOut('Tarih'), meta.date || ''], [], head,
     ...rows.map((r) => [r.no, r.sectionLabel, r.path, r.title, r.kind, r.pages ?? '', r.from ? `${r.from}–${r.to}` : '', r.size, r.sha256 || ''])];

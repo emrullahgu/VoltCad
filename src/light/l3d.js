@@ -11,7 +11,8 @@
 //     yönünde yayılır (KABUL — belge yayılma yönünü tanımlamaz; VoltCAD tip C çerçevesiyle aynı: nadir −Z, C0 +X).
 //   • FaceAssignment faceIndex sıfır tabanlıdır; groupIndex verilmişse indeks o OBJ grubunun ("g") içindeki yüz sırasıdır,
 //     verilmemişse dosyadaki tüm yüzlerin sırasıdır (KABUL).
-import { deflateSync, inflateSync, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
+import { deflateSync, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
+import { inflateLimited, INFLATE_LIMITS } from '../inflatesafe.js';
 import { parseXml } from '../catalog-import.js';
 import { unzipEntries, decodeBytes } from './gldf.js';
 import { bytesToBase64, base64ToBytes } from '../vcadfile.js';
@@ -319,7 +320,7 @@ const q16 = (arr, mn, mx) => {
 };
 const dq16 = (u16, mn, mx) => { const out = new Float32Array(u16.length); for (let i = 0; i < u16.length; i++) { const a = i % 3; out[i] = mn[a] + (u16[i] / 65535) * (mx[a] - mn[a]); } return out; };
 const pack = (u16) => bytesToBase64(deflateSync(new Uint8Array(u16.buffer, u16.byteOffset, u16.byteLength), { level: 9 }));
-const unpack = (s) => { const b = inflateSync(base64ToBytes(s)); return new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+const unpack = (s) => { const b = inflateLimited(base64ToBytes(s), INFLATE_LIMITS.luminaire); return new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 
 /** Kutu (12 üçgen) — çok büyük ağlar için yer tutucu */
 export function boxTris(mn, mx) {

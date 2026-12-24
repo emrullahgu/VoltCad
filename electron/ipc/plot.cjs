@@ -83,7 +83,7 @@ function createPlotService({ BrowserWindow, fs, os, lock = () => {}, getWin = ()
       const file = nodePath.join(dir, 'plot.html');
       fs.writeFileSync(file, printDoc(req), 'utf8');
       const cleanup = () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* yok */ } };
-      const pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } });
+      const pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false, spellcheck: false } });
       try { lock(pw.webContents); } catch { /* yok */ }
       try {
         await pw.loadFile(file);

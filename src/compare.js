@@ -27,6 +27,7 @@
 //   - geometri yalnız ötelenmiş      → moved ("Taşındı"; özellik farkı da varsa alanlarda listelenir)
 //   - diğer                          → modified ("Değişti"); INSERT öznitelik değer farkları attribs listesinde
 // Katman tablosu, blok tanımları ve pano cetvelleri (autocircuit.js panelDiff) ayrıca karşılaştırılır.
+import { csvSafe } from './csvsafe.js';
 import { contentHash, normHandle } from './dxfident.js';
 import { transformEntity, translate, CadDocument } from './document.js';
 import { validUid } from './uid.js';
@@ -745,7 +746,7 @@ export const entityLabel = (it) => {
 
 // ---------------------------------------------------------------- CSV
 
-const csvCell = (v, sep) => { const s = String(v ?? ''); return s.includes(sep) || /["\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const csvCell = (v, sep) => { const s = csvSafe(v); return s.includes(sep) || /["\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 /** Karşılaştırma raporu CSV (Türkçe Excel: ';' ayırıcı, ondalık virgül, UTF-8 BOM) */
 export function compareCsv(res, { sep = ';', meta = {} } = {}) {
   const rows = [];

@@ -18,6 +18,7 @@
 //   cables       bara / kablo listesi: ağ modelindeki dallar (giriş, besleme, kuplaj, devre), ortam kablo ya da bara kanalı
 //   selectivity  seçicilik dokümanı: değerlendirilen cihaz çiftleri (src/net/dimension.js selectivitySummary)
 //   unevaluated  değerlendirilmeyen cihazlar: seçicilik çiftlerinde yer almayan şalterler ve nedeni
+import { csvSafe } from '../../csvsafe.js';
 import { SOURCE_KINDS, branchType, natural } from '../../net/model.js';
 import { deviceLabel, MODELS } from '../../tcc/devices.js';
 import { N_, t, tOut, tcOut, numLocale, getOutLang } from '../../i18n.js';
@@ -72,7 +73,7 @@ export const docHeaders = (kind) => (DOC_CSV_SCHEMA[kind]?.columns || []).map((c
 
 const nf = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
 const kA = (v) => (v == null ? '' : nf(v / 1000, 3));
-const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+const cell = (v) => `"${csvSafe(v).replace(/"/g, '""')}"`;
 
 /**
  * Satır nesnelerinden CSV (şema sütun sırası; şemada olmayan alanlar yazılmaz).

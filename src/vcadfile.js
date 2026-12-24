@@ -147,7 +147,7 @@ export function decodeVcad(input) {
   const obj = parseJson(strFromU8(files[main]), (k, v) => {
     if (k === 'mesh' && typeof v === 'string' && v.startsWith(MESH_REF_PREFIX)) { // d3a/kernel3d: ikili ağ girdisi → 'vcm1:' dizgisi
       const path = v.slice(MESH_REF_PREFIX.length), f = files[path];
-      if (f) return MESH_DATA_PREFIX + bytesToBase64(f);
+      if (f) { if (!cache.has(v)) cache.set(v, MESH_DATA_PREFIX + bytesToBase64(f)); return cache.get(v); } // aynı girdi bir kez çözülür (bellek)
       warnings.push(t('Katı ağı bulunamadı: {path}', { path }));
       return v;
     }
@@ -155,7 +155,7 @@ export function decodeVcad(input) {
       const body = v.slice(BREP_REF_PREFIX.length), hash = body.indexOf('#');
       const path = hash >= 0 ? body.slice(0, hash) : body, kind = hash >= 0 ? body.slice(hash + 1) : 'bin';
       const f = files[path];
-      if (f && BREP_PREFIX_OF[kind]) return BREP_PREFIX_OF[kind] + bytesToBase64(f);
+      if (f && BREP_PREFIX_OF[kind]) { if (!cache.has(v)) cache.set(v, BREP_PREFIX_OF[kind] + bytesToBase64(f)); return cache.get(v); }
       warnings.push(t('Katının B-rep verisi bulunamadı (ağıyla açıldı): {path}', { path }));
       return v;
     }

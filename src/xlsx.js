@@ -8,6 +8,7 @@
 // §18.3.1.40 <f>, önbellek değeriyle: t="str" metin, t="b", t="e" hata; çalışma kitabına fullCalcOnLoad yazılır — formül
 // dili: src/formula/parser.js toText({xlsx: true})). Biçimler: 0 normal, 1 kalın (başlık), 2 kalın + gri dolgu (grup satırı), 3 iki ondalıklı sayı.
 // Okuma: src/catalog-import.js readXlsx (paylaşılan dizgiler + sayfa XML'i; biçim/formül yorumlanmaz) — burada tüm sayfalar.
+import { csvSafe, csvUnguard } from './csvsafe.js';
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { readXlsx, unzipXlsx } from './catalog-import.js';
 import { tOut } from './i18n.js';
@@ -166,6 +167,7 @@ const csvCell = (v, sep) => {
   if (v == null) return '';
   let s = isNum(v) ? String(v).replace('.', sep === ';' ? ',' : '.') : String(typeof v === 'object' && 'v' in v ? v.v ?? '' : v);
   if (isNum(v)) return s;
+  s = csvSafe(s);
   if (s.includes('"') || s.includes(sep) || /[\r\n]/.test(s) || /^\s|\s$/.test(s)) s = `"${s.replace(/"/g, '""')}"`;
   return s;
 };
@@ -193,10 +195,10 @@ export function parseCsv(text, sep = null) {
       continue;
     }
     if (ch === '"' && cell === '') q = true;
-    else if (ch === sep) { row.push(cell); cell = ''; }
-    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && s[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (ch === sep) { row.push(csvUnguard(cell)); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && s[i + 1] === '\n') i++; row.push(csvUnguard(cell)); rows.push(row); row = []; cell = ''; }
     else cell += ch;
   }
-  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  if (cell !== '' || row.length) { row.push(csvUnguard(cell)); rows.push(row); }
   return rows.filter((r) => r.some((c) => c !== ''));
 }
