@@ -39,7 +39,10 @@ const gridOut = (i0, j0, i1, j1) => !(Math.abs(i0) <= GRID_MAX_INDEX && Math.abs
 
 /** Basit uzamsal ızgara: fare altı sorguları (seçim, yakalama) için O(1)'e yakın erişim */
 export class SpatialGrid {
-  constructor(size) { this.size = size; this.cells = new Map(); this.big = new Set(); }
+  constructor(size) { this.size = size; this.cells = new Map(); this.big = new Set(); this.dirty = 'all'; }
+  /** Ekran yaması için: son sorudan beri eklenen/silinen kutular ([kutu…] | 'all': çok | null: yok). src/render/surface.js */
+  takeDirty() { const d = this.dirty; this.dirty = null; return d; }
+  _mark(b) { const d = this.dirty; if (d === 'all') return; if (!d) this.dirty = [b]; else if (d.length < 64) d.push(b); else this.dirty = 'all'; }
   _range(b) {
     const s = this.size;
     return [Math.floor(b[0] / s), Math.floor(b[1] / s), Math.floor(b[2] / s), Math.floor(b[3] / s)];
@@ -47,6 +50,7 @@ export class SpatialGrid {
   add(it) {
     const b = it.bbox;
     if (!b) return;
+    this._mark(b);
     const s = this.size;
     const i0 = Math.floor(b[0] / s), j0 = Math.floor(b[1] / s), i1 = Math.floor(b[2] / s), j1 = Math.floor(b[3] / s);
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 256 || !isFinite(i0 + j0 + i1 + j1) || gridOut(i0, j0, i1, j1)) { this.big.add(it.id); it.cells = 'big'; return; }
@@ -59,6 +63,7 @@ export class SpatialGrid {
     it.cells = keys;
   }
   remove(it) {
+    if (it.cells && it.bbox) this._mark(it.bbox);
     if (it.cells === 'big') this.big.delete(it.id);
     else if (it.cells) for (const k of it.cells) this.cells.get(k)?.delete(it.id);
     it.cells = null;

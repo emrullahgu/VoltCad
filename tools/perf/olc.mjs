@@ -5,6 +5,7 @@
 // bütün kare ve zamanlayıcıların meşgul süresi, "en uzun" = ana iş parçacığını kesintisiz tutan en uzun tek iş.
 import fs from 'node:fs';
 import v8 from 'node:v8';
+import { Session } from 'node:inspector/promises';
 import { bootApp } from './uygulama.mjs';
 
 const file = process.argv[2], only = (process.argv.find((a) => a.startsWith('yalnız=')) || '').slice(7).split(',').filter(Boolean);
@@ -19,11 +20,23 @@ const { app, editor, renderer: r } = A;
 const flush = () => { r.ctx.getImageData(0, 0, 1, 1); }; // Skia kaydını rasterle
 const idle = (ms) => new Promise((k) => realSetTimeout(k, ms));
 const rows = [];
+// --profil: her adım için en çok süren işlevler (toplam süreye göre; yalnız src/ içindekiler)
+const prof = process.argv.includes('--profil') ? new Session() : null;
+if (prof) { prof.connect(); await prof.post('Profiler.enable'); await prof.post('Profiler.setSamplingInterval', { interval: 1000 }); }
+function top(p, n = 22) {
+  const by = new Map(p.nodes.map((x) => [x.id, x])), self = new Map(), tot = new Map(), own = new Map();
+  for (const x of p.nodes) for (const c of x.children || []) by.get(c).up = x;
+  p.samples.forEach((id, i) => self.set(id, (self.get(id) || 0) + (p.timeDeltas[i] || 0)));
+  const nm = (x) => `${x.callFrame.functionName || '·'} ${x.callFrame.url.split('/src/').pop().split('/').slice(-3).join('/')}:${x.callFrame.lineNumber + 1}`;
+  for (const [id, t] of self) { let x = by.get(id); own.set(nm(x), (own.get(nm(x)) || 0) + t); const seen = new Set(); for (; x; x = x.up) { const k = nm(x); if (seen.has(k)) continue; seen.add(k); tot.set(k, (tot.get(k) || 0) + t); } }
+  return [...tot].filter(([k]) => !/^\((root|program|idle)\)|perf\/(olc|uygulama)/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `      ${(v / 1000).toFixed(0).padStart(6)} ms (öz ${((own.get(k) || 0) / 1000).toFixed(0)}) ${k}`).join('\n');
+}
 /** fn: kullanıcı olayı; ilk kare + sonraki işler ayrı ölçülür */
 async function step(name, fn, { wait = 900, settle = true } = {}) {
   if (only.length && !only.some((o) => name.includes(o))) { fn(); A.settle(); await idle(5); return null; }
   busy.on = false; A.settle(); await idle(30); A.settle(); gc();
   Object.assign(busy, { on: true, max: 0, sum: 0, list: [] });
+  if (prof) await prof.post('Profiler.start');
   const t = now();
   const ret = fn(); const tEv = now() - t;
   A.frame(); flush(); const first = now() - t;
@@ -36,6 +49,7 @@ async function step(name, fn, { wait = 900, settle = true } = {}) {
   const row = { ad: name, olay: +tEv.toFixed(1), ilk: +first.toFixed(1), toplam: +busy.sum.toFixed(1), enuzun: +busy.max.toFixed(1), işler: busy.list.slice(0, 6) };
   rows.push(row);
   console.log(`${name.padEnd(38)} olay ${String(row.olay).padStart(8)}  ilk ${String(row.ilk).padStart(8)}  toplam ${String(row.toplam).padStart(9)}  en uzun ${String(row.enuzun).padStart(8)} ms  ${row.işler.map((x) => x.join(' ')).join(' | ')}`);
+  if (prof) console.log(top((await prof.post('Profiler.stop')).profile));
   return ret;
 }
 let db = v8.deserialize(fs.readFileSync(file));
