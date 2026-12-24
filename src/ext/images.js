@@ -298,6 +298,7 @@ registerTool('imageclip', (ed) => {
   };
   const isOne = (k, ...w) => w.includes(k);
   return {
+    picking: () => stage === 'pick',
     prompt: stage === 'pick' ? t('IMAGECLIP — kırpılacak resmin çerçevesine tıklayın:') : OPT,
     base: () => (mode === 'rect' ? a : poly[poly.length - 1] || null),
     onPoint(p) {

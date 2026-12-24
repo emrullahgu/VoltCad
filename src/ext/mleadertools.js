@@ -31,6 +31,7 @@ export function mleaderAlignTool(ed) {
   }
   const NAMES = { align: t('Hizala'), distribute: t('Dağıt'), parallel: t('Paralel'), spacing: t('Aralık') };
   const tv = {
+    picking: () => tv.st === 'ref',
     st: 'ref', mode: 'align', spacing: 0, refIndex: null, ref: null, p1: null,
     skipSnapIds: new Set(ids),
     refresh() {
@@ -170,6 +171,7 @@ export function collectAt(ed, ids, ents0, o, p = null) {
 registerCommand(['AIMLEADEREDITREMOVE', 'MLEADERREMOVE', 'KILAVUZKALDIR'], 'mleaderremove');
 registerTool('mleaderremove', (ed) => {
   const tv = {
+    picking: () => tv.id == null,
     id: selML(ed)[0] ?? null,
     refresh() { ed.setPrompt(tv.id == null ? t('Kılavuz kaldır — MLEADER seçin') : t('Kılavuz kaldır — Kaldırılacak kılavuzun ucunu seçin <bitir>')); },
     onPoint(p) {

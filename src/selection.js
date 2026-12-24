@@ -161,7 +161,9 @@ export function applyPoly(ed, pts, mode, shift = false) {
   let area = null;
   if (mode === 'crossing') { area = ptsBox(pts); area.poly = pts; } // ESNET: yalnız çokgenin içindeki uçlar esner
   ed._lastClick = null;
-  commitPick(ed, polySelect(ed.doc, pts, mode), { shift, area });
+  const locked = [];
+  commitPick(ed, polySelect(ed.doc, pts, mode, locked), { shift, area });
+  if (isSelecting(ed)) sayLocked(ed, locked.length); // r6
 }
 /** Pencere açıkken komut satırına yazılan koordinat ikinci köşedir (@ ilk köşeye göredir). Dönüş: işlendi mi */
 export function typedCorner(ed, str) {
@@ -324,6 +326,12 @@ export function windowPreview(ed, w) {
   const [a, b, force] = w;
   const ids = ed.boxSelect([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], isCrossing(a, b, force)).filter((id) => !ed.sel.has(id));
   if (ids.length) { ed.r.hover = ids[0]; ed.r.hoverMore = ids.slice(0, PREVIEW_MAX); }
+}
+/** r6: tek nesne seçtiren istemde (OFSET, YUVARLA…) imleç altındaki nesne vurgulanır (SELECTIONPREVIEW 2) */
+export function pickPreview(ed, [sx, sy]) {
+  const [x, y] = ed.r.toWorld(sx, sy);
+  ed.hoverCands = null; ed.hoverLocked = false; ed.r.hoverMore = null;
+  ed.r.hover = sv('SELECTIONPREVIEW') & 2 ? pickCandidates(ed, x, y, ed.tol(8))[0] ?? null : null;
 }
 /** Fare hareketinde (araç ve sürükleme yokken) vurgulanacak nesne */
 export function updateHover(ed, [sx, sy]) {

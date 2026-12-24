@@ -479,7 +479,7 @@ export function collectSnaps(o) {
     }
   }
   if (kinds.has('ext')) {
-    for (const a of extAcq) { const s = extensionSnap(a, q, tol); if (s) add({ x: s.p[0], y: s.p[1], k: 'ext', d: Math.max(s.perp, 0.8 * tol), from: s.from, arc: s.arc }); }
+    for (const a of extAcq) { const s = extensionSnap(a, q, tol); if (s) add({ x: s.p[0], y: s.p[1], k: 'ext', d: Math.max(s.perp, 0.8 * tol), from: s.from, arc: s.arc, acq: a }); }
     for (let i = 0; i < extAcq.length; i++) for (let j = i + 1; j < extAcq.length; j++) {
       const p = extExtIntersection(extAcq[i], extAcq[j]);
       if (p && pd(p) < tol) add({ x: p[0], y: p[1], k: 'ext', d: pd(p) * 0.9, from: extAcq[i].p, from2: extAcq[j].p });
@@ -594,7 +594,16 @@ function walkInsert(e, blocks, M, depth, chain, acc, sid, lay) {
     for (const k of idx) {
       if (out.length >= max) { acc.cut = true; return; }
       const be = blk.entities[k];
-      if (!be || be.isVisible === false || NO_SHAPE.has(be.type)) continue;
+      if (!be || be.isVisible === false) continue;
+      if (acc.ins) { // r6: yalnız ekleme noktaları (insPts)
+        if (acc.ins.length >= max) return;
+        const Mb = be._xf ? mul(Mi, be._xf) : Mi, el = be.layer === '0' && lay ? lay : be.layer || '0';
+        const p = be.type === 'ATTDEF' ? null : insOf(be);
+        if (p) { const [x, y] = apM(Mb, p); acc.ins.push({ x, y, layer: el, nested: true }); }
+        if (be.type === 'INSERT') { walkInsert(be, blocks, Mb, depth + 1, ch, acc, '', el); for (const a of be.attribs || []) if (!(a.flags & 1)) { const q = insOf(a), w = q && apM(Mb, q); if (w) acc.ins.push({ x: w[0], y: w[1], layer: el, nested: true }); } }
+        continue;
+      }
+      if (NO_SHAPE.has(be.type)) continue;
       const id = `${sid}${sid ? '.' : ''}${k}${cell}`;
       const Mb = be._xf ? mul(Mi, be._xf) : Mi;
       const el = be.layer === '0' && lay ? lay : be.layer || '0'; // etkin katman (yakalama anında görünürlük süzgeci)
@@ -617,6 +626,27 @@ function walkInsert(e, blocks, M, depth, chain, acc, sid, lay) {
       }
     }
   }
+}
+
+/** Yazı, blok ve özniteliğin ekleme noktası [x, y] (WCS): yaslanmış yazıda hizalama noktası (AutoCAD), aynalı OCS'de x ters */
+function insOf(e) {
+  if (e.type === 'MTEXT') return e.insertionPoint ? [e.insertionPoint.x, e.insertionPoint.y] : null; // MTEXT noktası WCS'dedir
+  let p, o = e;
+  if (e.type === 'INSERT') p = e.insertionPoint;
+  else if (e.type === 'TEXT' || e.type === 'ATTRIB' || e.type === 'ATTDEF') {
+    o = e.type !== 'TEXT' && e.text && typeof e.text === 'object' ? e.text : e;
+    const ha = o.halign || 0, al = (ha || o.valign) && ha !== 3 && ha !== 5 && o.endPoint && (o.endPoint.x || o.endPoint.y);
+    p = (al ? o.endPoint : o.startPoint) || o.insertionPoint;
+  }
+  return p ? [(o.extrusionDirection ?? e.extrusionDirection)?.z < -0.5 ? -p.x : p.x, p.y] : null;
+}
+/** INS noktaları: nesnenin kendisi, görünür öznitelikleri ve blok içindeki yazılar/bloklar (nested) */
+export function insPts(e, blocks) {
+  const own = insOf(e), out = own && !(e.type === 'ATTRIB' && e.flags & 1) ? [{ x: own[0], y: own[1] }] : [];
+  if (e.type !== 'INSERT') return out;
+  for (const a of e.attribs || []) { const p = a.flags & 1 ? null : insOf(a); if (p) out.push({ x: p[0], y: p[1] }); }
+  if (!e._xclip) walkInsert(e, blocks, e._xf || IDENT, 0, null, { out: [], max: 3000, cut: false, ins: out }, '', e.layer || '0');
+  return out;
 }
 
 /**
@@ -759,6 +789,8 @@ export function quadPts(sh, ref = 0) {
  * açıklıkta başka nokta yokken görünür.
  */
 export const hoverD = (tol) => tol * (1 - 1e-6);
+/** r6: uzak noktalar (merkez, uç, orta, çeyrek…) kendi aralarında imlece yakın olandan başlar; hepsi açıklıktaki adayların gerisindedir */
+export const farD = (tol, d) => tol * (1 - 1e-6 / (1 + d / tol));
 
 /**
  * Şekil tabanlı nokta adayları (blok içi dahil):
@@ -769,11 +801,11 @@ export const hoverD = (tol) => tol * (1 - 1e-6);
  */
 export function shapePointCands(near, q, tol, on = () => true, ref = 0) {
   const out = [];
-  const add = (p, k, d) => { if (d < tol && Number.isFinite(p[0]) && Number.isFinite(p[1])) out.push({ x: p[0], y: p[1], k, d }); };
+  const add = (p, k, d, far) => { if (d < tol && Number.isFinite(p[0]) && Number.isFinite(p[1])) out.push(far ? { x: p[0], y: p[1], k, d, far } : { x: p[0], y: p[1], k, d }); };
   for (const n of near) {
     const sh = n.sh;
     if (sh.t === 'seg') continue;
-    if (on('center')) { const dc = dist(sh.c, q); add(sh.c, 'center', dc < tol ? dc : hoverD(tol)); }
+    if (on('center')) { const dc = dist(sh.c, q); if (dc < tol) add(sh.c, 'center', dc); else add(sh.c, 'center', farD(tol, dc), true); }
     if (on('quad')) for (const p of quadPts(sh, ref)) add(p, 'quad', dist(p, q));
     if (n.blk && on('mid') && !sh.full) { const p = arcMid(sh); add(p, 'mid', dist(p, q) * 1.15); }
   }

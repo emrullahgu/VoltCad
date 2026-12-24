@@ -42,6 +42,7 @@ export function offsetTool(ed) {
   const S = offsetSettings;
   const msg = (s, err = false) => ed.app.message?.(s, err);
   const tt = {
+    picking: () => tt.phase === 'pick', // r6: nesne seçerken yakalama yok
     phase: 'dist', // 'dist' | 'dist2' | 'erase' | 'layer' | 'pick' | 'side'
     d: null,       // sayısal mesafe (Noktadan geçende null)
     p1: null,      // iki noktayla mesafe: ilk nokta

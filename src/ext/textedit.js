@@ -337,7 +337,7 @@ function pickTool(ed, name, prompt, accept) {
   const H = getHost();
   let busy = false;
   const tool = {
-    name, prompt,
+    name, prompt, picking: true,
     async onPoint(p) {
       if (busy) return;
       const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => accept(ed.doc, it.e));

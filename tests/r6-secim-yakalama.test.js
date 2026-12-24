@@ -56,7 +56,8 @@ test('MID: yay ortası kesin; elips yayında yay uzunluğunun yarısı; kapalı 
   const a = (0.1 + 1.234567) / 2, m = ed.findSnap(1000 * Math.cos(a) + 1, 1000 * Math.sin(a), 5);
   nearP([m.x, m.y], [1000 * Math.cos(a), 1000 * Math.sin(a)], 1e-9);
   const e = ed.findSnap(5001, 100, 5); nearP([e.x, e.y], [5000, 100], 1e-6);
-  assert.equal(ed.findSnap(0, -100, 3), null);
+  const far = ed.findSnap(0, -100, 3); // köşede orta nokta yok; kenarın gerçek ortası uzaktan önerilir
+  assert.ok(far.far); assert.ok([[20, -100], [0, -80]].some(([x, y]) => x === far.x && y === far.y));
   assert.ok(ed.findSnap(0, -80, 3), 'kapanış kenarının ortası');
 });
 
@@ -93,7 +94,8 @@ test('QUA: etkin UCS ile döner; döndürülmüş bloktaki dairenin çeyrekleri 
   ed.setUcs({ o: [0, 0], a });
   const q = ed.findSnap(100 * Math.cos(a), 100 * Math.sin(a) + 1, 5);
   assert.ok(q); nearP([q.x, q.y], [100 * Math.cos(a), 100 * Math.sin(a)], 1e-9);
-  assert.equal(ed.findSnap(100, 0, 5), null);
+  const w = ed.findSnap(100, 0, 5); // WCS çeyreği değil; en yakın UCS çeyreği uzaktan önerilir
+  assert.ok(w.far); assert.ok(Math.abs(w.y) > 1);
 });
 
 test('blok içinde kapalı katmandaki geometri yakalanmaz', () => {

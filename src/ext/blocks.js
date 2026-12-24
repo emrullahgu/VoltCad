@@ -161,7 +161,7 @@ function pickInsert(ed, prompt, filter = () => true) {
   if (ids.length === 1) return Promise.resolve(ids[0]);
   return new Promise((resolve) => {
     ed.tool = {
-      name: 'blockpick', prompt,
+      name: 'blockpick', picking: true, prompt,
       onPoint(p) {
         const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e?.type === 'INSERT' && filter(it.e));
         if (id == null) { msg(t('Bu noktada uygun blok eklemesi yok')); return; }

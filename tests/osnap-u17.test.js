@@ -373,7 +373,7 @@ test('eğri üzerindeki CEN açıklıktaki uç/çeyrek/kesişimin gerisinde kal�
   const a = Math.asin(0.7 / 10), q = [10 * Math.cos(a), 10 * Math.sin(a)]; // yay üzerinde, uca ~0,70
   const cands = shapePointCands([{ sh: arc, d: 0 }], q, tol);
   const cen = cands.find((v) => v.k === 'center'), qua = cands.find((v) => v.k === 'quad');
-  near(cen.d, hoverD(tol)); assert.ok(qua.d < cen.d, 'QUA önce');
+  assert.ok(cen.far && cen.d < tol && cen.d >= hoverD(tol)); assert.ok(qua.d < cen.d, 'QUA önce'); // r6: uzak noktalar kendi aralarında yakından uzağa
   const close = shapePointCands([{ sh: circ([0, 0], 0.5), d: 0 }], [0.5, 0], tol).find((v) => v.k === 'center');
   near(close.d, 0.5);
   // düzenleyici: yay ucu (END) 0,7·tol uzakta → END; doğru/daire kesişimi 0,6·tol uzakta → INT

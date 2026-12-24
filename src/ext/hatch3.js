@@ -360,6 +360,7 @@ export function drawOrderTool(ed) {
     ed.finishTool(ok ? tn('{n} nesne {v}', moving.length, { v: DO_LABEL[w] }) : t('Çizim sırası değişmedi'));
   };
   const tool = {
+    picking: true,
     prompt: t('ÇİZİM SIRASI — {n} nesne. Seçenek [Nesnelerin üstüne (Ü) / Nesnelerin altına (AL) / En üste (ÖN) / En alta (AR)] <En alta>:', { n: moving.length }),
     onValue(s) {
       if (where) return false;

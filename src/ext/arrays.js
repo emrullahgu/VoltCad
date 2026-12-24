@@ -33,7 +33,7 @@ registerAction('arrayedit', (ed) => {
   if (ids.length > 1) ed.app.message(t('Birden çok dizi seçili — düzenlenecek tek diziyi seçin'));
   // seçim yoksa tıklayarak seç
   ed.tool = {
-    name: 'arrayedit', prompt: t('DİZİ DÜZENLE — İlişkili diziyi seçin (VC_ARRAY bloğu ya da MINSERT)'),
+    name: 'arrayedit', picking: true, prompt: t('DİZİ DÜZENLE — İlişkili diziyi seçin (VC_ARRAY bloğu ya da MINSERT)'),
     onPoint(p) {
       const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => isArrayInsert(it.e));
       if (id == null) { ed.app.message(t('Bu noktada ilişkili dizi yok')); return; }

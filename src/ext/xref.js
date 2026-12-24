@@ -812,6 +812,7 @@ registerTool('xclip', (ed) => {
   const has = () => ids.some((id) => doc.items.get(id)?.e?._xclip);
   const apply1 = (label, fn) => { doc.modifyIds(label, ids, fn); ed.r.request(); };
   const tt = {
+    picking: () => stage === 'pick' || (stage === 'new' && mode === 'sel'),
     prompt: stage === 'pick' ? t('XCLIP — Kırpılacak blok / dış referans eklemesine tıklayın (birden çok seçim için önce seçip XCLIP yazın):') : OPT,
     pts: [],
     base: () => (mode === 'rect' && a ? a : mode === 'poly' && poly.length ? poly[poly.length - 1] : null),

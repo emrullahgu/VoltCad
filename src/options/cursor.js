@@ -24,7 +24,7 @@ export function drawCursor(ctx, r, ed, selecting) {
     mouse: ed.pointerKind === 'mouse' || ed.pointerKind === 'pen', arrow: SYSVARS.get('CURSORTYPE') === 1,
   });
   if (!parts.cross && !parts.box) return;
-  const [x0, y0] = parts.cross && ed.tool ? r.toScreen(ed.cursor[0], ed.cursor[1]) : ed.cursorScreen;
+  const [x0, y0] = parts.cross && ed.tool && !ed.snap?.far ? r.toScreen(ed.cursor[0], ed.cursor[1]) : ed.cursorScreen;
   const x = Math.round(x0) + 0.5, y = Math.round(y0) + 0.5;
   const b = SYSVARS.get('PICKBOX') ?? 3;
   ctx.save();

@@ -39,7 +39,7 @@ export function pickMany(ed, tool, o) {
     ed.selectionChanged();
   };
   const ask = () => prompt(ed, tool, tool.win ? t('Karşı köşeyi belirtin') : o.text, {
-    title: o.title, keywords: tool.win ? [] : o.keywords,
+    title: o.title, inputKind: 'pick', keywords: tool.win ? [] : o.keywords,
     onKeyword: o.onKeyword,
     onPoint: (p, ev) => {
       const q = rawPoint(ed, p, ev);

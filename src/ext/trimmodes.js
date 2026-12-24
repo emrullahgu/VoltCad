@@ -49,6 +49,7 @@ export function trimExtendTool(ed, kind) {
   const NAME = isTrim ? 'KIRP' : 'UZAT';
   const msg = (s, err = false) => ed.app.message?.(s, err);
   const tt = {
+    picking: () => tt.phase === 'main' || tt.phase === 'erase' || tt.phase === 'edges', // r6: nesne seçerken yakalama yok
     phase: 'main', // 'main' | 'edges' | 'fence' | 'seg' (iki noktalı çit) | 'cross' | 'erase' | 'edge' | 'project' | 'mode'
     edges: null,   // Set<id>: seçili kenarlar; null: tüm nesneler (hızlı mod)
     picked: null,  // kenar seçimi sırasında: Set<id>

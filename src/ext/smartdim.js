@@ -102,7 +102,7 @@ const PICK_TYPES = new Set(['LINE', 'LWPOLYLINE', 'POLYLINE2D', 'CIRCLE', 'ARC']
  */
 export function pickObject(ed, p, { force = false, anySnap = false, types = PICK_TYPES } = {}) {
   // dörtte bir (quad) yakalaması daireyi seçmeyi engellemesin: küçük armatür dairelerinde çevrenin çoğu quad toleransında kalır
-  if (!force && ((!anySnap && ed.snap && ed.snap.k !== 'quad') || !isPointer(ed, p))) return null;
+  if (!force && ((!anySnap && ed.snap && !ed.snap.far && ed.snap.k !== 'quad') || !isPointer(ed, p))) return null;
   const w = force ? p : rawWorld(ed, p);
   const id = ed.hitTest(w[0], w[1], ed.tol(8), (it) => types.has(it.e.type));
   if (id == null) return null;
@@ -352,6 +352,7 @@ export function chainTool(ed, mode, opts = {}) {
     : t('{NAME} — 2. uzatma çizgisi başlangıcı [Seç(S)/Geri al(U)] <Seç>', { NAME }));
   const pSel = t('{NAME} — Taban ölçüsünü seçin (doğrusal, hizalı, açısal, koordinat) (Enter: bitir)', { NAME });
   const tt = {
+    picking: () => tt.st === 'sel',
     st: 'sel', chain: null, hist: [], made: [], count: 0, pts: [],
     base: () => (tt.chain?.kind === 'linear' ? tt.chain.from : tt.chain?.kind === 'ang' ? tt.chain.c : null),
     begin(e, pick, quiet = false) {

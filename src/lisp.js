@@ -515,7 +515,7 @@ function installEntityFns(ip) {
   });
   d('HANDENT', ([h]) => { for (const it of doc().items.values()) if (it.e.handle === h) return new Ename(it.id); return null; });
   d('ENTSEL', async ([msg]) => {
-    const p = await host.getPoint(msg ?? t('Nesne seçin: '), null, null);
+    const p = await host.getPoint(msg ?? t('Nesne seçin: '), null, null, false, true); // r6: seçim kutusu, yakalama yok
     if (!Array.isArray(p)) return null;
     const id = host.editor.hitTest(p[0], p[1], host.editor.tol(8));
     return id == null ? null : [new Ename(id), p];

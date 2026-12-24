@@ -444,6 +444,7 @@ export function dimOverrideTool(ed) {
   const vars = {};
   const pre = [...ed.sel].filter((id) => isStyledDim(ed.doc.items.get(id)?.e));
   const tv = {
+    picking: () => tv.st === 'pick',
     st: 'var', key: null, clear: false, picked: [...pre],
     prompt: t('DIMOVERRIDE — Değişken adı (örn. DIMTXT) veya [Temizle(C)] (Enter: {what})', { what: pre.length ? t('{n} seçili ölçüye uygula', { n: pre.length }) : t('ölçü seç') }),
     onValue(raw) {

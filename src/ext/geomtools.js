@@ -217,6 +217,7 @@ export function polylinePoints(e) {
 export function wipeoutTool(ed) {
   const isClosedPl = (it) => (it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1) === 1;
   const tool = {
+    picking: () => tool.phase === 'pline', // r6: nesne seçerken yakalama yok
     phase: 'pts', // 'pts' | 'pline' | 'erase' | 'frames'
     pts: [], plId: null,
     prompt: '',
@@ -304,6 +305,7 @@ const RX = {
 export function measureGeomTool(ed) {
   const total = new AreaTotal();
   const tool = {
+    picking: () => tool.mode === 'rad' || (tool.mode === 'ang' && (tool.phase === 0 || tool.phase === 'line2')) || (tool.mode === 'area' && tool.phase === 'obj'), // r6
     mode: 'dist', phase: 0, pts: [], multi: false,
     areaMode: 0,     // 0: tek ölçüm, +1: ekle, −1: çıkar
     areaRings: [],   // [{ring, sign}] kaplamada gösterilen alanlar
@@ -552,6 +554,7 @@ const SETTINGS_KW = { key: 'Settings', tr: 'Ayarlar', id: 'settings' };
 export function matchPropTool(ed) {
   const st = geomSettings.matchprop;
   const tool = {
+    picking: true, // r6: seçim ve seçim penceresi yakalamadan etkilenmez
     src: null, srcId: null, win: null, applied: 0,
     prompt: '',
     base: () => tool.win,
