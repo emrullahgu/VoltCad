@@ -168,7 +168,9 @@ export function autoLayout(room, o = {}) {
   const ufSrc = UF ? t('kullanıcı') : t('yaklaşık (room.js utilisationFactor)');
   let lumen = null, grid = null;
   const layoutFor = (uf) => {
+    if (!(uf > 0)) throw new Error(t('UF sıfır: armatür ışığı çalışma düzlemine ulaşmıyor'));
     lumen = lumenFromRoom(room, { E, phi, P: num(o.P, type.P || 0), UF: uf, MF });
+    if (lumen.errors.length) throw new Error(lumen.errors.join('; '));
     if (lumen.N > maxLum) throw new Error(t('Gereken armatür sayısı {N} > {maxLum} — armatür akısını ya da UF\'yi denetleyin', { N: lumen.N, maxLum }));
     grid = shrGrid(room.ring, lumen.N, { hm, shrMax });
   };

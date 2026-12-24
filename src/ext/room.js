@@ -458,7 +458,7 @@ registerAction('roomuf', (ed, app) => {
             h('td', {}, `${fmt(r.room.rho.ceil, 2)}/${fmt(r.room.rho.wall, 2)}/${fmt(r.room.rho.floor, 2)}`), h('td', {}, fmt(r.st.rhoWallEff, 2)),
             r.uf ? h('td', {}, t('{UF} (yaklaşık)', { UF: fmt(r.uf.UF, 3) })) : h('td', { class: 'bad' }, r.err || '—'),
             h('td', {}, r.uf ? fmt(r.uf.lampFlux, 0) : '—'),
-            h('td', {}, r.lm ? t('{N} adet / {Eavg} lx (odada {n})', { N: r.lm.N, Eavg: fmt(r.lm.Eavg, 0), n: r.n }) : '—')))),
+            r.lm?.errors.length ? h('td', { class: 'bad' }, r.lm.errors.join('; ')) : h('td', {}, r.lm ? t('{N} adet / {Eavg} lx (odada {n})', { N: r.lm.N, Eavg: fmt(r.lm.Eavg, 0), n: r.n }) : '—')))),
         ...rows.flatMap((r) => r.warnings.map((w) => h('div', { class: 'bad' }, `⚠ ${r.room.name}: ${w}`))));
     };
     f.append(h('h2', {}, t('Oda indeksi k ve kullanım faktörü (UF) yaklaşığı')),

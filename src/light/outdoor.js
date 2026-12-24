@@ -137,6 +137,8 @@ export function checkOutdoor(v = {}, req = {}) {
   add('Ra', t('Ra (renksel geriverim)'), v.Ra, req.Ra, '≥');
   return out;
 }
+/** Değeri bilinmediği için denetlenemeyen gereksinimler (kısa ad: Em, Uo, GR, Ra) */
+export const uncheckedOf = (checks) => (checks || []).filter((c) => c.ok == null && c.limit != null).map((c) => c.key);
 /** Denetim listesinin özeti: true (hepsi uygun), false (biri uygun değil), null (denetim yok / değer eksik) */
 export function verdictOf(checks) {
   if (!checks.length) return null;
@@ -289,10 +291,10 @@ export function computeOutdoor(area, scene, o = {}) {
   }
   const values = { Em: st.Em, Uo: st.Uo, GR: gr ? gr.max.GR : NaN, Ra: numOrNull(o.Ra) ?? NaN };
   const checks = checkOutdoor(values, req);
-  // Ra gereksinimi var ama kurulu (armatür) Ra verilmedi: Ra denetimi listede “—” kalır, alan kararını belirsiz yapmaz
+  // Ra gereksinimi var ama kurulu (armatür) Ra verilmedi: gereksinimlerden biri denetlenmemiştir, alan kararı “kontrol edilemedi” olur
   const raOpen = checks.find((c) => c.key === 'Ra' && c.value == null);
   if (raOpen) warnings.push(t('Ra gereksinimi {limit}: kurulu (armatür) Ra girilmedi — Ra denetlenmedi', { limit: raOpen.limit }));
-  const ok = verdictOf(checks.filter((c) => c !== raOpen));
+  const ok = verdictOf(checks);
   if (!rules.verified) warnings.push(t('Kural tablosu doğrulanmamış (src/rules/en12464-2.json “dogrulandi”: false)'));
   if (req.sample) warnings.push(t('Profil {ref} KURGUSAL örnektir — gerçek değerleri TS EN 12464-2\'den girin', { ref: req.ref }));
   return { surface: s, grid: res.grid, values: res.values, stats: st, Ehav: res.Ehav, area: res.area ?? loopsArea(s.loops), gr, req, checks, ok, warnings, measure: res.measure };
