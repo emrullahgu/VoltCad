@@ -138,6 +138,8 @@ arkasındaki sabit E′ ile modellenir (AVR / hız regülatörü yok).
   kullanıcı okur — eğri değerleri kopyalanmadı, varsayılan 1 güvenli taraftadır).
 - Saatte N değişim: Tp = 600 s'de ortalama N/6 değişim (en kötü aralık seçeneğinde ⌈N/6⌉). Plt için 2 saatteki 2N değişim 12
   aralığa olabildiğince eşit dağıtılır.
+- Seyrek olay (10 dk'da ortalama < 1): Pst olayın bulunduğu aralık için n = 1 ile hesaplanır (ortalama sayı Pst'yi düşük
+  gösterirdi: saatte 1 kalkışta ~%43). Plt'de de 2 saatte en az bir olay sayılır.
 - İzin verilen dmax (ters hesap): dmax = [Pst_sınır^3,2·Tp/(n·2,3)]^(1/3,2)/F.
 - Dinamik kalkış satırlarında d parametreleri ODN barasının zaman serisinden okunur (IEC 61000-3-3 tanımları): d(t) =
   U_önce − U(t) [% Un]; dmax = en büyük |d(t)|; dc = |U_önce − U_son|; Tmax = d(t) > %3,3 olan toplam süre.
