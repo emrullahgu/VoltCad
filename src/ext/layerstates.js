@@ -51,6 +51,13 @@ registerLispInstaller((lisp) => {
   lisp.def('VC:LAYERSTATE-SAVE', ([a]) => { try { saveCurrent(str(a), { overwrite: true }); return T; } catch (e) { msg(e.message, true); return null; } });
   lisp.def('VC:LAYERSTATE-PRESET', ([a]) => (applyPreset(str(a)) ? T : null));
   lisp.def('VC:LAYERSTATE-LIST', () => listStates(mdoc()).map((s) => s.name));
+  // belgelenmiş AutoLISP adları; özellik maskesi verilmezse hepsi kaydedilir
+  const names = () => listStates(mdoc()).map((s) => s.name);
+  lisp.def('LAYERSTATE-GETNAMES', () => { const l = names(); return l.length ? l : null; });
+  lisp.def('LAYERSTATE-HAS', ([a]) => (getState(mdoc(), str(a)) ? T : null));
+  lisp.def('LAYERSTATE-SAVE', ([a]) => { try { saveCurrent(str(a), { overwrite: true }); return T; } catch { return null; } });
+  lisp.def('LAYERSTATE-RESTORE', ([a]) => (getState(mdoc(), str(a)) && restoreNamed(str(a)) ? T : null));
+  lisp.def('LAYERSTATE-DELETE', ([a]) => { try { return deleteState(mdoc(), str(a)) ? T : null; } catch { return null; } });
 });
 
 // ---------------- Ortak yardımcılar ----------------

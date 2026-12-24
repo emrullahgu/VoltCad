@@ -64,10 +64,10 @@ function altStars(alt) {
   return k;
 }
 /**
- * Kalıbın seçenekleri. src/lisp.js wcmatch kalıbı ` kaçışına bakmadan her virgülde böler; kestirim de aynı bölmeyi
+ * Kalıbın seçenekleri. src/lisp.js wcmatch kalıbı ` ile kaçırılmamış her virgülde böler; kestirim de aynı bölmeyi
  * kullanır (yorumlayıcının gerçekte derleyip denediği seçenekler).
  */
-const wcAlts = (pattern) => String(pattern).split(',');
+const wcAlts = (pattern) => String(pattern).split(/(?<!`),/);
 /** Kalıbın seçenekleri içindeki en büyük yıldız sayısı */
 export function wcStars(pattern) {
   let max = 0;
@@ -92,8 +92,12 @@ export function wcCost(n, pattern) {
 const WC_FIELDS = {
   0: (e) => String(e.type || ''),
   8: (e) => String(e.layer || '0'),
-  2: (e) => (e.type === 'INSERT' ? String(e.name || '') : null),
-  1: (e) => (typeof e.text === 'string' ? e.text : null),
+  2: (e) => (e.type === 'INSERT' ? String(e.name || '') : e.type === 'HATCH' ? String(e.patternName || '') : e.type === 'ATTDEF' ? String(e.tag || '') : null),
+  1: (e) => (typeof e.text === 'string' ? e.text : typeof e.text?.text === 'string' ? e.text.text : null),
+  3: (e) => String(e.styleName || (typeof e.text === 'string' ? e.text : '') || e.prompt || ''),
+  6: (e) => String(e.lineType || 'BYLAYER'),
+  7: (e) => String(e.styleName || e.text?.styleName || 'Standard'),
+  410: () => 'Model',
 };
 
 /**
@@ -235,6 +239,8 @@ export function makeSandbox(src, opts = {}) {
   };
   const host = {
     doc, editor,
+    bigInts: true, // tam sayı LISP_MAX_INT_BITS sınırına kadar tam değerdir
+    noTableWrites: true, // öneri yalnız nesne / katman / belge değişkeni taşır: blok ve yazı stili tablosu yazılmaz
     print: (s) => { const x = String(s); if (outLen < 16000) { out.push(x); outLen += x.length; } },
     getPoint: async () => noInteract(), getString: async () => noInteract(), getSelection: async () => noInteract(),
     command: async () => { throw new LispError(t('Korumalı LISP: COMMAND kapalı; ENTMAKE / ENTMOD / ENTDEL kullanın')); },

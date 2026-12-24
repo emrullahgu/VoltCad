@@ -20,6 +20,7 @@ import {
 import { getTag } from './devtag.js';
 import { natural } from './refdes.js';
 import { t } from './i18n.js';
+import { newItemId } from './document.js';
 
 export const CREF_LAYER = 'VC-CAPRAZREF';
 export const IMG_PREFIX = 'img:';
@@ -157,8 +158,7 @@ const sig = (list) => list.map((e) => {
 
 // ---------------------------------------------------------------- plan
 
-let _cid = 2e9;
-const localId = () => ++_cid;
+const localId = () => newItemId();
 
 /**
  * Proje genelinde çapraz referans planı (değişiklik uygulanmaz).

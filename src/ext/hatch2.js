@@ -459,6 +459,7 @@ async function loadPatFile({ inch } = {}) {
 
 // ================================================================ komutlar
 registerHatchBuilder((ed, a) => buildHatches(ed, a));
+registry.hatchLookup = lookup; // betikten HATCH: yüklenen .PAT desenleri (src/cmdscript2.js)
 registerHatchBoundaryFilter((e) => isClosedBoundary(e)); // + ELLIPSE (tam), kapalı SPLINE, ucu başına değen polyline
 
 let nextKind = null; // GRADIENT komutu: başlattığı TARA aracı gradyan türünde çalışır (önizleme ve iletişim kutusu)

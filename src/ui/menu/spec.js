@@ -54,7 +54,7 @@ export const MENUS = Object.freeze([
     L(N_('Ölç ve sorgula'), [['DIST', N_('Mesafe')], ['AREA', N_('Alan')], ['ALANIC', N_('İç noktadan alan')], 'MEASUREGEOM', ['ID', N_('Nokta koordinatı')], ['LIST', N_('Nesne listesi')], 'MASSPROP']),
     ['DRAWORDER', N_('Çizim sırası…')], L(N_('Grup'), ['GROUP', 'UNGROUP', 'GRUPLAR', ['PICKSTYLE', N_('Grup seçimi aç/kapa')]]), '-',
     L(N_('Karşılaştır ve sürümler'), ['COMPARE', 'REVETKI', 'REVISION', 'SURUM', 'GECMIS', 'PRECHECK']), L(N_('Sayım ve veri'), ['COUNT', 'COUNTTABLE', 'VERITABLO', 'BLOKLASTIR', 'BLOKLASTIRTUMU']), '-',
-    L(N_('LISP, betik ve makro'), [['APPLOAD', N_('LISP / DCL yükle…')], ['SCRIPT', N_('Betik çalıştır (.scr)…')], '-', 'ACTRECORD', 'ACTSTOP', 'ACTPLAY', 'ACTMANAGER']), 'PLUGINS',
+    L(N_('LISP, betik ve makro'), [['APPLOAD', N_('LISP / DCL yükle…')], ['SCRIPT', N_('Betik çalıştır (.scr)…')], ['RSCRIPT', N_('Betiği yeniden başlat')], ['RESUME', N_('Askıdaki betiği sürdür')], '-', 'ACTRECORD', 'ACTSTOP', 'ACTPLAY', 'ACTMANAGER']), 'PLUGINS',
     L(N_('Yapay zekâ ajanı'), ['AJAN', 'AJANSAGLAYICI', 'AJANGIZLILIK', 'AJANARACLARI', 'AJANELEKTRIK']), '-',
     'KISAYOL', ['DSETTINGS', N_('Çizim yardımcısı ayarları…')], 'OSNAP', ['ISODRAFT', N_('İzometrik çizim kipi')], 'QPROPS', 'SYSVARMONITOR',
     L(N_('Bakım ve tanılama'), ['DXFPASS', ['DXFUYUM', N_('DXF uyumluluğu…')], 'ACISRAPOR', 'KIMLIK', 'BELLEKBUTCE', 'OCCT', ['MISSINGFONTS', N_('Eksik yazı tipleri…')]]), ['DIL', N_('Arayüz dili (Language)…')], '-', ['CUI', N_('Arayüzü özelleştir…')], ['OPTIONS', N_('Seçenekler…')], { label: N_('Diğer'), dynamic: 'rest' },

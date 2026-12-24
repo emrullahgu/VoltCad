@@ -122,6 +122,7 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'schemgen.js': ['loadHooks', 'xdataFields', 'nativeHooks'],
   'schemnet.js': ['loadHooks', 'xdataFields', 'nativeHooks'],
   'standards.js': ['loadHooks'], // ölçü stili tablosu yalnız standart denetimi ve PURGE içindir
+  'vlisp.js': ['loadHooks', 'nativeHooks'], // LISP sözlükleri (ldata / dictadd): çizimde görünmez
   'vwire.js': ['xdataFields'],
 });
 

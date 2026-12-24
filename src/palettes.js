@@ -8,6 +8,7 @@
 //   block  { block: BlokYükü, scale, rotation, layer } çizimden alınmış blok tanımı (JSON) — başka çizimlere eklenebilir
 //   preset { layer, color, layerColor }                geçerli katman / renk ön ayarı
 // Kısayollar (localStorage 'voltcad.shortcuts'): [{ combo: 'Ctrl+Shift+X', label, macro | itemId }]
+import { expandMacro, plainParen, VALUE_PAREN } from './diesel.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { mul, translate, rotate, scale, apply, tess, newTessPass, primsBBox } from './geometry.js';
 import { LINYE_LAYER } from './electrical.js';
@@ -468,20 +469,22 @@ export function mergePalettes(store, incoming, mode = 'merge') {
  *   TEK_SÖZCÜK             → {t:'word', text}  (komut başlat ya da etkin komuta değer gönder)
  *   KOMUT arg arg …        → {t:'script', tokens}  (.scr: boşluk = Enter, "\" = kullanıcı girdisi, "çift tırnak" boşluklu metin)
  *   ; açıklama, boş satır  → yok sayılır
- * Belirteçler: dize | {lisp} | {pause: true}. → { steps, errors: [{line, msg}] }
+ *   *^C^C_KOMUT            → repeat: true (yalnız ilk satırda; makro Esc'e kadar yinelenir)
+ *   … $M=$(diesel)         → {t:'diesel', src} (çalışırken değerlendirilir, sonuç CUI makro satırıdır: expandDieselStep)
+ * Belirteçler: dize | {lisp} | {pause: true}. → { steps, errors: [{line, msg}], repeat }
  */
 export function parseMacro(text) {
   const src = String(text ?? '').replace(/\r\n?/g, '\n');
   const lines = src.split('\n').map((t, i) => ({ t, no: i + 1 }));
   const steps = [], errors = [];
-  let li = 0;
+  let li = 0, repeat = false, first = true;
   while (li < lines.length) {
     const lineNo = lines[li].no;
     let line = lines[li].t.trim();
     li++;
     if (!line || line.startsWith(';')) continue;
-    if (/^\*\^[Cc]/.test(line)) { errors.push({ line: lineNo, msg: 'yinelenen makro (*^C^C) desteklenmez' }); continue; }
-    if (/^\$[A-Za-z]+=/.test(line)) { errors.push({ line: lineNo, msg: t('DIESEL / menü ifadeleri ($M=…) desteklenmez') }); continue; }
+    if (/^\*\^[Cc]/.test(line)) { if (!first) { errors.push({ line: lineNo, msg: t('yinelenen makro (*^C^C) yalnız ilk satırda kullanılabilir') }); continue; } repeat = true; line = line.slice(1); }
+    first = false;
     let cui = false;
     const pre = /^(?:\^[CcPp])+/.exec(line);
     if (pre) {
@@ -489,6 +492,11 @@ export function parseMacro(text) {
       if (/\^[Cc]/.test(pre[0])) steps.push({ t: 'cancel', line: lineNo });
       line = line.slice(pre[0].length).trim();
       if (!line) continue;
+    }
+    if (/^\$(?!M=)[A-Za-z]+\d*=/i.test(line)) { errors.push({ line: lineNo, msg: t('menü ifadeleri ($P=, $S= …) desteklenmez; yalnız $M= (DIESEL)') }); continue; }
+    if (/\$M=/i.test(line) && (cui || /^\$M=/i.test(line))) {
+      if (expandMacro(line, null).error) errors.push({ line: lineNo, msg: t('kapanmamış parantez') }); else steps.push({ t: 'diesel', src: line, line: lineNo });
+      continue;
     }
     if (line.startsWith('(') && !cui) {
       // LISP: parantezler dengelenene kadar sonraki satırları da al
@@ -511,7 +519,18 @@ export function parseMacro(text) {
     else if (toks.length === 1 && t0.lisp) steps.push({ t: 'lisp', src: t0.lisp, line: lineNo });
     else steps.push({ t: 'script', tokens: toks, line: lineNo });
   }
-  return { steps, errors };
+  if (repeat && !steps.some((s) => s.t !== 'cancel')) errors.push({ line: 1, msg: t('komut boş') });
+  return { steps, errors, repeat };
+}
+/** DIESEL adımı → çalıştırılacak adımlar. İfadenin ürettiği LISP çalıştırılmaz (kaynakta yazılmış olmalı) */
+export function expandDieselStep(step, env) {
+  const r = expandMacro(step.src, env); if (!r.text.trim()) return [];
+  const p = parseMacro('^P' + (r.lispOk ? r.marked : r.text).trim());
+  if (p.errors.length) throw new Error(p.errors[0].msg);
+  const lisp = p.steps.flatMap((s) => (s.t === 'lisp' || s.t === 'diesel' ? [s.src] : (s.tokens || []).filter((x) => x?.lisp).map((x) => x.lisp)));
+  if (lisp.length && (!r.lispOk || lisp.some((x) => x.includes(VALUE_PAREN)))) throw new Error(t('DIESEL sonucu LISP ifadesi olarak çalıştırılmaz'));
+  const txt = (x) => (typeof x === 'string' ? plainParen(x) : x);
+  return p.steps.filter((s) => s.t !== 'cancel').map((s) => ({ ...s, ...(s.t === 'word' ? { text: txt(s.text) } : s.tokens ? { tokens: s.tokens.map(txt) } : {}), line: step.line }));
 }
 
 /** s[i]'den başlayan LISP ifade(ler)inin sonu: {end, depth, inStr} (yorum ve dizeler atlanır) */
@@ -566,13 +585,15 @@ export const isValueWord = (w) => /^[@*]?[-+]?(\d|\.\d)/.test(w) || /^@\*?[-+]?(
 
 /** Adımların kısa açıklaması (öğe düzenleyici önizlemesi) */
 export function describeMacro(text) {
-  const { steps, errors } = parseMacro(text);
+  const { steps, errors, repeat } = parseMacro(text);
   const d = steps.map((s) => {
+    if (s.t === 'diesel') return 'DIESEL ' + s.src.slice(0, 60);
     if (s.t === 'cancel') return t('iptal (^C)');
     if (s.t === 'lisp') return 'LISP ' + s.src.replace(/\s+/g, ' ').slice(0, 40);
     if (s.t === 'word') return (isValueWord(s.text) ? t('değer {text}', { text: s.text }) : t('komut {text}', { text: s.text }));
     return t('betik {steps}', { steps: s.tokens.map((t) => (typeof t === 'string' ? (t === '' ? '↵' : t) : t.pause ? '\\' : '(…)')).join(' ') });
   });
+  if (repeat && d.length) d.push(t('Esc\'e kadar yinele'));
   return { steps: d, errors: errors.map((e) => t('satır {line}: {msg}', { line: e.line, msg: e.msg })) };
 }
 

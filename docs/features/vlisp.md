@@ -37,4 +37,11 @@ Her `put` bir `doc.modifyIds` → `doc.commit` adımıdır (GERİ AL / YİNELE i
 - POLYLINE2D'de eğri uydurma köşeleri olduğu gibi kullanılır, spline kontrol köşeleri (bayrak 16) atlanır; POLYLINE3D desteklenmez.
 - Gerçek renkli nesnede Color en yakın ACI'yi döndürür (VoltCAD kabulü); bilinmeyen türlerde ObjectName AcDbEntity'dir. SAFEARRAY en çok 10⁷ eleman (VoltCAD kabulü).
 - Tutamacı olmayan nesneye ilk Handle sorgusunda benzersiz tutamaç atanır (geri alma adımı değildir; DXF 2004 yazıcısı tutamaçları yeniden numaralandırır). TEXT'te InsertionPoint değişince hizalama noktası da aynı ötelemeyle taşınır.
-- Pafta (layout) modunda da LISP yorumlayıcısı model belgesiyle çalışır (lisp.js ile aynı). Nesne ekleme (vla-addLine vb.), ModelSpace/ActiveDocument ve reaktörler kapsam dışıdır.
+- Pafta (layout) modunda da LISP yorumlayıcısı model belgesiyle çalışır (lisp.js ile aynı).
+
+**Belge ve koleksiyonlar** (`src/vlaapp.js`, `src/vlamore.js`): `vlax-get-acad-object` → ActiveDocument, ModelSpace, Layers, Blocks, Linetypes, TextStyles, Layouts, Utility, ActiveLayer, ActiveSelectionSet (son `ssget` sonucu); `vlax-for`, `vlax-map-collection`, `vlax-invoke(-method)`, `vlax-method-applicable-p`, `vlax-dump-object`.
+- Ekleme (ModelSpace ve blok tanımı): AddLine, AddCircle, AddArc, AddPoint, AddText, AddMText, AddLightWeightPolyline, AddPolyline, Add3DPoly, AddEllipse, AddXline, AddRay, AddSolid, AddSpline, AddHatch (AppendOuterLoop / AppendInnerLoop: tek kapalı nesne ya da uç uca çizgi ve yaylar), AddDimAligned, AddDimRotated, InsertBlock.
+- Nesne: Move, Rotate, ScaleEntity, Mirror, Copy, Offset, Explode, Delete, TransformBy (yalnız XY düzleminde düzgün ölçek), ArrayRectangular, ArrayPolar, IntersectWith, GetBoundingBox, GetAttributes, GetBulge / SetBulge, GetWidth / SetWidth, AddVertex, GetXData / SetXData.
+- Belge: StartUndoMark / EndUndoMark, Regen, GetVariable / SetVariable, HandleToObject, ObjectIdToObject, SendCommand (`(command …)` ile aynı izinler), PurgeAll, Save.
+- Reaktörler (`src/lispreact.js`): komut, düzenleyici, LISP, sistem değişkeni, veritabanı ve nesne reaktörlerinin temel olayları; desteklenmeyen tür ya da olay hata verir.
+- **Yok:** dış COM (`vlax-create-object` nil döner: Excel, FileSystemObject …), PaperSpace, TrueColor nesnesi, SelectionSets koleksiyonu, Dictionaries / uzantı sözlüğü nesneleri, dinamik blok özellikleri, AddTable, AddLeader / AddMLeader, AddRegion, `vlax-queueexpr`. Tablo kaydı (katman, blok) `vla-delete` ile silinmez; PURGE kullanın.

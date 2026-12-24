@@ -27,6 +27,7 @@ import {
 import { gcRecordPairs, GC_XRECORD } from '../gcdxf.js';
 import { plcRecordPairs, PLC_XRECORD } from '../plcdxf.js';
 import { refdesRecordPairs, REFDES_XRECORD } from '../refdesdxf.js';
+import { lispDictPairs, LISPDICT_XRECORD } from '../lispdictdxf.js';
 import { INDEX_DICT } from '../layerstates.js';
 import { patchCanno } from './canno.js'; // CANNOSCALE
 import { layerAci, layerColorPairs, layerTrPairs, TR_APP, blockProps, blockGroups, designCenterItems, blockXItems, blockAnnoItems, isBlockAnno, BLOCK_X, BLOCK_GROUPS_VERSION, pagePlotPairs, pageXItems } from './tableprops.js';
@@ -95,6 +96,7 @@ const idEnc = (v) => String(v ?? '');
 const OWN_NOD = {
   [GC_XRECORD]: (doc) => !!gcRecordPairs(doc, idEnc),
   [PLC_XRECORD]: (doc) => !!plcRecordPairs(doc?.vcPlc),
+  [LISPDICT_XRECORD]: (doc) => !!lispDictPairs(doc?.vcLispDict),
   [REFDES_XRECORD]: (doc) => !!refdesRecordPairs(doc?.vcRefdes),
   [INDEX_DICT]: (doc) => doc?.layerStates instanceof Map && doc.layerStates.size > 0,
 };

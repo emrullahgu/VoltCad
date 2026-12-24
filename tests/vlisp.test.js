@@ -330,5 +330,5 @@ test('VARIANT ve SAFEARRAY sarmalayıcıları', async () => {
   await assert.rejects(() => ev(lisp, '(vlax-safearray-get-element m 3 0)'), /sınır dışında/);
   await assert.rejects(() => ev(lisp, "(vlax-safearray-fill m '((1.5 2 3)))"), /tam sayı bekleniyordu/);
   // var olan TYPE davranışı bozulmaz
-  assert.equal(show(await ev(lisp, "(list (type 1) (type 1.0) (type \"a\") (type 'a) (type nil))")), '(INT REAL STR SYM NIL)');
+  assert.equal(show(await ev(lisp, "(list (type 1) (type 1.0) (type \"a\") (type 'a) (type nil))")), '(INT REAL STR SYM nil)');
 });

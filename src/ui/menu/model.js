@@ -29,7 +29,7 @@ export function itemCommand(it, { resolve, known }) {
  *   resolve: komut adı → iç ad; known: iç ad çalıştırılabilir mi
  */
 export function createModel(o) {
-  const extra = new Set(['APPLOAD', 'SCRIPT']); // app.lispCommand (src/main.js) işler
+  const extra = new Set(['APPLOAD', 'SCRIPT', 'RSCRIPT', 'RESUME']); // app.lispCommand (src/main.js) işler
   const key = (c) => String(o.resolve(c));
   const exists = (c) => extra.has(c) || o.known(key(c));
   // iç ad → kayıtlı uzun etiket (ilk kayıt)

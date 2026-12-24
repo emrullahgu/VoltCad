@@ -80,6 +80,7 @@ export class CadDocument {
     this.layers = new Map(); // name -> {name,color,off,frozen,locked}
     this.blocks = new Map(); // name -> {name,basePoint,entities}
     this.items = new Map();  // id -> {id,e,prims,bbox}
+    this.hatchItems = new Set(); // kurulmuş tarama öğeleri (eskiyenler okunurken ayıklanır): her commit bütün çizimi taramasın (hatchassoc.js)
     this.tessUsed = 0;         // Ü7 O-2: bütün blok başvurularının açılım harcaması (sınır: geometry.js TESS_LIMITS.doc)
     this.truncated = new Set(); // Ü7 O-2: açılımı sınırda kesilen öğeler — ekranda ve çıktıda EKSİK (src/ext/tesslimit.js uyarır)
     this.layouts = [];       // [{name, tab, min, max, entities, viewports}]
@@ -281,6 +282,7 @@ export class CadDocument {
   query(x0, y0, x1, y1) { if (!this.grid) this.reindex(); return this.grid.query(x0, y0, x1, y1, this.items); }
 
   _build(it) {
+    if (it.e?.type === 'HATCH') this.hatchItems.add(it);
     if (this.grid && it.cells) this.grid.remove(it);
     const pre = takePrebuilt(it.e); // d2/perfworker: doc.load sırasında işçide hazırlanmış ilkeller (yoksa null)
     if (it.cost) this._uncost(it);

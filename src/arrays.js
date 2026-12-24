@@ -8,7 +8,7 @@
 // için ROTATE). Bu yüzden blok içeriği −açı kadar ters döndürülerek saklanır: ilişkili ve ilişkisiz sonuç aynı geometriyi verir.
 import { tameAngle } from './angle.js'; // Ü7
 import { mul, translate, rotate, apply, splinePts, tess, newTessPass, primsBBox, I } from './geometry.js';
-import { transformEntity, normalizeOcs } from './document.js';
+import { transformEntity, normalizeOcs, newItemId } from './document.js';
 import { freshIdentity } from './dxfident.js';
 import { estimateBytes } from './undomem.js';
 import { t, fmtNum } from './i18n.js';
@@ -330,8 +330,7 @@ export function blockInUse(docs, blocks, name, exceptId = null) {
   return false;
 }
 
-let _seq = 0;
-const defaultId = () => 2e9 + ++_seq;
+const defaultId = () => newItemId();
 
 /**
  * Dikdörtgen dizi oluşturur (tek geri al adımı).

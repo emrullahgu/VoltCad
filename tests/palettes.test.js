@@ -50,11 +50,26 @@ test('makro: AutoCAD CUI biçimi (^C^C, ; = Enter, \\ = duraklama)', () => {
   assert.equal(P.parseMacro('^P^C^C_LINE').steps.length, 2);
 });
 
+test('makro: *^C^C yineleme ve $M= (DIESEL) adımı', () => {
+  let r = P.parseMacro('*^C^C_LINE');
+  assert.equal(r.repeat, true); assert.deepEqual(r.steps.map((x) => x.t), ['cancel', 'word']);
+  assert.equal(P.parseMacro('^C^C_LINE').repeat, false);
+  assert.match(P.describeMacro('*^C^C_LINE').steps.at(-1), /yinele/);
+  r = P.parseMacro("^C^C$M=$(if,$(getvar,orthomode),'_orthomode;0,'_orthomode;1)");
+  assert.deepEqual(r.steps.map((x) => x.t), ['cancel', 'diesel']);
+  const env = { getvar: () => '1' };
+  assert.deepEqual(P.expandDieselStep(r.steps[1], env).map((x) => x.tokens), [["'_orthomode", '0']]);
+  const evil = P.parseMacro('^C^C-LAYER;S;$M=$(getvar,dwgname);;').steps[1];
+  assert.deepEqual(P.expandDieselStep(evil, { getvar: () => 'a;ERASE' })[0].tokens.slice(0, 4), ['-LAYER', 'S', 'a', 'ERASE'], 'boşluk da ayırıcıdır; ayrı komut satırı oluşmaz');
+  assert.throws(() => P.expandDieselStep(P.parseMacro('$M=$(getvar,dwgname)').steps[0], { getvar: () => '(startapp)' }), /LISP/);
+});
+
 test('makro: hatalar satır numarasıyla bildirilir', () => {
   assert.deepEqual(P.parseMacro('L\n(foo').errors, [{ line: 2, msg: 'kapanmamış parantez' }]);
   assert.equal(P.parseMacro('(princ "abc)').errors[0].msg, 'kapanmamış tırnak (")');
-  assert.match(P.parseMacro('*^C^CLINE').errors[0].msg, /yinelenen/);
-  assert.match(P.parseMacro('$M=$(getvar,clayer)').errors[0].msg, /DIESEL/);
+  assert.match(P.parseMacro('LINE\n*^C^CLINE').errors[0].msg, /ilk satırda/);
+  assert.match(P.parseMacro('$P1=*').errors[0].msg, /menü ifadeleri/);
+  assert.match(P.parseMacro('$M=$(getvar,clayer').errors[0].msg, /parantez/);
   assert.match(P.parseMacro('\\').errors[0].msg, /komut adıyla/);
   assert.match(P.parseMacro('TEXT 0,0 1 0 "abc').errors[0].msg, /tırnak/);
   assert.equal(P.describeMacro('PL\n(x').errors[0], 'satır 2: kapanmamış parantez');

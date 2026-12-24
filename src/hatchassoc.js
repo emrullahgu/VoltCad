@@ -444,6 +444,13 @@ function resolveCopyRefs(doc, changes) {
   }
 }
 
+/** Belgedeki taramalar: CadDocument'in tarama kümesinden (yaşayanlar); küme yoksa bütün öğeler */
+function hatchItems(doc) {
+  const s = doc.hatchItems; if (!s) return doc.items.values();
+  for (const it of s) if (doc.items.get(it.id) !== it || it.e?.type !== 'HATCH') s.delete(it);
+  return s;
+}
+
 /**
  * commit() sonunda: değişen/silinen sınır nesnelerine bağlı ilişkili taramalar yeniden kurulur.
  * @param {{find?:Function, view?:number[], onLost?:(n:number, reasons:string[])=>void, onRegen?:(n:number)=>void}} ctx
@@ -485,7 +492,7 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
   const early = () => { if (pre.length) ctx.onLost?.(pre.length, pre.map(() => SEP)); return pre; };
   if (!touched.size) return early();
   const hits = [];
-  for (const it of doc.items.values()) {
+  for (const it of hatchItems(doc)) {
     const a = it.e?.type === 'HATCH' && it.e._hassoc;
     if (!a) continue;
     if (pre.some((c) => c.id === it.id)) continue;
