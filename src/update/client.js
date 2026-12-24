@@ -44,7 +44,7 @@ export function errorMessage(code, fallback = '') {
     HASH: t('İndirilen dosyanın SHA-256 özeti uyuşmuyor; dosya silindi.'),
     SIZE: t('İndirilen dosyanın boyutu uyuşmuyor; dosya silindi.'),
     HTTP: t('Sunucu dosyayı vermedi.'),
-    NET: t('Ağ hatası.'),
+    NET: t('Sunucuya ulaşılamadı. İnternet bağlantınızı denetleyip yeniden deneyin.'),
     TIMEOUT: t('İndirme zaman aşımına uğradı.'),
     NO_PENDING: t('Önce güncelleme denetlenmeli.'),
     NOT_DOWNLOADED: t('Önce güncelleme indirilmeli.'),

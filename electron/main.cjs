@@ -229,6 +229,7 @@ function createWindow() {
     if (place.maximized) { win.maximize(); win.show(); }
   } catch { /* sınama penceresi */ }
   const savePlace = winstate.track(win, { fs, dir: dataDir, screen });
+  win.on('page-title-updated', (e) => e.preventDefault()); // başlığı 'set-state' verir; sayfanın web başlığı ("Online DWG / DXF…") görev çubuğunda görünmez
   win.loadURL('app://local/index.html');
   // yeniden yükleme / gezinme: yeni sayfa abone olana kadar dosyalar bekletilir ('renderer-ready' IPC'si aşağıda)
   win.webContents.on('did-start-loading', () => { rendererReady = false; });
@@ -271,7 +272,7 @@ async function rendererGone(d) {
   const r = await dialog.showMessageBox(win, {
     type: 'error', buttons: [t('Yeniden başlat'), t('Kapat')], defaultId: 0, cancelId: 1, noLink: true, title: 'VoltCad 2026',
     message: t('Çizim penceresi beklenmedik biçimde durdu.'),
-    detail: (d?.reason === 'oom' ? t('Bellek yetmedi.') + ' ' : '') + t('Yeniden başlatınca kaydedilmemiş çizimler için son kurtarma kaydı sunulur (en çok bir dakika öncesi).'),
+    detail: (d?.reason === 'oom' ? t('Bellek yetmedi.') + ' ' : '') + t('Yeniden başlatınca kaydedilmemiş çizimler için son kurtarma kaydı sunulur (yaklaşık bir dakika öncesine kadar).'),
   });
   if (!hasWin()) return;
   if (r.response === 0) win.webContents.reload(); else win.close();
@@ -357,6 +358,8 @@ else {
     buildMenu();
     i18n.onLangChange(() => { if (profileMarkerWritten) writeProfileMarker(); }); // açılış iletişim kutusu sonraki açılışta aynı dilde
     i18n.onLangChange(buildMenu); // dil değişince (IPC 'i18n:set') macOS menüsü yeni dilde yeniden kurulur
+    // macOS / Linux: bilgisayar kapanıyor — kurtarma kaydı hemen yazılır, sonra kaydetme sorusu (Windows: 'query-session-end')
+    try { require('electron').powerMonitor?.on('shutdown', (e) => { if (!state.dirty) return; e?.preventDefault?.(); sendFileEvent({ kind: 'flush' }); setTimeout(() => app.quit(), 1500); }); } catch { /* desteklenmiyor */ }
     appReady = true;
     if (!openQueue.length) openQueue.push(...fileArgs(process.argv, process.cwd())); // macOS 'open-file' önceden geldiyse ezilmez
     createWindow();

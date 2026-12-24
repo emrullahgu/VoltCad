@@ -232,13 +232,15 @@ function decide(manifest, { current, channel, platform, arch, env = {}, state = 
  * fs: node:fs, crypto: node:crypto. dest yazılmadan önce dest + '.part' kullanılır; hata olursa .part silinir.
  * @returns {Promise<{path, size, sha256}>}
  */
-function downloadVerified({ net, fs, crypto, url, dest, size, sha256, allowedUrl, onProgress = () => {}, timeoutMs = 30 * 60000, maxRedirects = 5 }) {
+function downloadVerified({ net, fs, crypto, url, dest, size, sha256, allowedUrl, onProgress = () => {}, timeoutMs = 30 * 60000, idleMs = 60000, maxRedirects = 5 }) {
   return new Promise((resolve, reject) => {
     const part = dest + '.part';
-    let done = false, hops = 0, got = 0, out = null, timer = null, req = null;
+    let done = false, hops = 0, got = 0, out = null, timer = null, idle = null, req = null;
     const hash = crypto.createHash('sha256');
     const cleanup = () => { try { out && out.destroy(); } catch { /* yok */ } try { fs.rmSync(part, { force: true }); } catch { /* yok */ } };
-    const bad = (code, msg) => { if (done) return; done = true; clearTimeout(timer); try { req && req.abort(); } catch { /* yok */ } cleanup(); reject(new UpdateError(code, msg)); };
+    const bad = (code, msg) => { if (done) return; done = true; clearTimeout(timer); clearTimeout(idle); try { req && req.abort(); } catch { /* yok */ } cleanup(); reject(new UpdateError(code, msg)); };
+    // bağlantı koptu ama işletim sistemi hata vermedi (kablo çekildi, Wi-Fi değişti): idleMs boyunca veri gelmezse bırakılır
+    const alive = () => { clearTimeout(idle); idle = setTimeout(() => bad('NET', 'Sunucudan yanıt gelmiyor'), idleMs); idle.unref?.(); };
     if (!/^https:\/\//i.test(String(url)) || !allowedUrl(url)) { reject(new UpdateError('NOT_ALLOWED', 'İndirme adresi çıkış izin listesinde değil')); return; }
     try { req = net.request({ url, method: 'GET', redirect: 'manual', credentials: 'omit', useSessionCookies: false, cache: 'no-store' }); } catch (err) { reject(new UpdateError('NET', String(err && err.message || err))); return; }
     req.on('redirect', (_status, _m, next) => {
@@ -252,6 +254,7 @@ function downloadVerified({ net, fs, crypto, url, dest, size, sha256, allowedUrl
       out.on('error', (err) => bad('FS', String(err && err.message || err)));
       res.on('data', (c) => {
         if (done) return;
+        alive();
         got += c.length;
         if (got > size) return bad('SIZE', 'İndirilen dosya bildirilen boyuttan büyük');
         hash.update(c);
@@ -266,15 +269,17 @@ function downloadVerified({ net, fs, crypto, url, dest, size, sha256, allowedUrl
           if (got !== size) return bad('SIZE', 'İndirilen dosyanın boyutu uyuşmuyor');
           if (sum !== sha256) return bad('HASH', 'İndirilen dosyanın SHA-256 özeti uyuşmuyor');
           try { fs.rmSync(dest, { force: true }); fs.renameSync(part, dest); } catch (err) { return bad('FS', String(err && err.message || err)); }
-          done = true; clearTimeout(timer);
+          done = true; clearTimeout(timer); clearTimeout(idle);
           resolve({ path: dest, size: got, sha256: sum });
         });
       });
       res.on('error', (err) => bad('NET', String(err && err.message || err)));
+      res.on('aborted', () => bad('NET', 'Bağlantı koptu'));
     });
     req.on('error', (err) => bad('NET', String(err && err.message || err)));
     timer = setTimeout(() => bad('TIMEOUT', 'İndirme zaman aşımına uğradı'), timeoutMs);
     if (timer.unref) timer.unref();
+    alive();
     req.end();
   });
 }

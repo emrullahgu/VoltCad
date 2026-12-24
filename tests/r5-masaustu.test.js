@@ -217,3 +217,28 @@ test('pencere arkadayken zamanlayıcılar kısılmaz (açma / kurtarma kaydı du
   assert.equal(w.opts.webPreferences.backgroundThrottling, false);
   assert.equal(w.opts.webPreferences.sandbox, true);
 });
+test('pencere başlığı: sayfanın web başlığı görev çubuğuna yazılmaz', async () => {
+  const M = loadMain(tmpDir()), w = await M.start();
+  let stop = 0;
+  w.ev['page-title-updated']({ preventDefault() { stop++; } });
+  assert.equal(stop, 1);
+});
+test('güncelleme indirmesi: veri kesilirse (kablo çekildi) uzun süre asılı kalmaz, yarım dosya silinir', async () => {
+  const U = require('../electron/updater.cjs'), { EventEmitter } = await import('node:events'), crypto = await import('node:crypto');
+  const dir = tmpDir(), dest = path.join(dir, 'kur.exe');
+  const run = (feed) => {
+    const req = Object.assign(new EventEmitter(), { abort() {}, followRedirect() {}, end() { setTimeout(() => { const res = Object.assign(new EventEmitter(), { statusCode: 200 }); req.emit('response', res); feed(res); }, 1); } });
+    return U.downloadVerified({ net: { request: () => req }, fs, crypto, url: 'https://a.test/x', dest, size: 100, sha256: '0'.repeat(64), allowedUrl: () => true, idleMs: 60 });
+  };
+  await assert.rejects(run((res) => res.emit('data', Buffer.alloc(10))), (e) => e.code === 'NET');
+  await assert.rejects(run((res) => { res.emit('data', Buffer.alloc(10)); res.emit('aborted'); }), (e) => e.code === 'NET');
+  await until(() => !fs.readdirSync(dir).length);
+  assert.deepEqual(fs.readdirSync(dir), []);
+});
+test('Windows kurulumu: dosya türü adları package.json ile aynı; sahip korunur, kaldırınca varsayılan temizlenir', () => {
+  const nsh = fs.readFileSync(new URL('../build/installer.nsh', import.meta.url), 'utf8');
+  const fa = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).build.fileAssociations;
+  const listed = [...nsh.matchAll(/!insertmacro (?:\$\{DO\}|vcForget) "(\w+)" "([^"]+)"/g)].map((m) => m.slice(1, 3));
+  assert.deepEqual(listed.sort(), fa.map((x) => [x.ext, x.name]).sort());
+  for (const m of ['customInit', 'customInstall', 'customUnInstall']) assert.match(nsh, new RegExp('!macro ' + m + '\\r?\\n'));
+});
