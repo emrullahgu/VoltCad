@@ -106,8 +106,10 @@ registerInit((H) => {
   const { h } = H, card = document.querySelector('#empty .empty-card');
   const s = document.createElement('style');
   s.textContent = `
+#empty { grid-template-rows: minmax(0, 1fr); }
 .vc-samples { display: grid; gap: 6px; margin: 8px 0; }
 .vc-sample { display: grid; gap: 2px; text-align: start; }
+.empty-card { max-height: 100%; overflow: auto; box-sizing: border-box; }
 .empty-card .vc-sample span { display: none; }
 .empty-card .vc-samples { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
 .empty-card .vc-sample { font-size: 12px; text-align: center; }

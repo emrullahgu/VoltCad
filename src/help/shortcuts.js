@@ -7,10 +7,12 @@ import { cmdOf } from '../ui/menu/model.js';
 
 /** Klavye: yerleşik (src/palettes.js) + değiştirilmiş (CUI) + kullanıcının eklediği kısayollar → [{combo, text}] */
 export function shortcutRows(user, state, itemText) {
-  return keyRows(user, state, itemText).map((r) => ({
+  const rows = keyRows(user, state, itemText).map((r) => ({
     combo: r.combo, kind: r.kind,
     text: r.kind === 'builtin' ? r.label : r.kind === 'user' ? r.label || r.target : `${r.target} (${t('özelleştirilmiş')})`,
   }));
+  if (!rows.some((r) => r.combo === 'F2')) rows.push({ combo: 'F2', kind: 'builtin', text: t('Komut geçmişi penceresi') }); // ayrılmış değil: kullanıcı F2'ye kendi komutunu atayabilir
+  return rows;
 }
 
 let labels = null;

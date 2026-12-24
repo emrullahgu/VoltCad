@@ -1761,7 +1761,7 @@ function renderCounts() {
     const lbl = (n) => SYMBOLS.find((s) => s.name === n)?.label || n;
     for (const r of rows) table.append(h('tr', { title: t('Tıkla: bu bloğun tüm eklemelerini seç'), onclick: () => { editor.sel.clear(); for (const [id, it] of doc.items) if (it.e.type === 'INSERT' && it.e.name === r.name) editor.sel.add(id); editor.selectionChanged(); } },
       h('td', {}, lbl(r.name)), h('td', {}, [...r.layers].join(', ')), h('td', { class: 'n' }, String(r.count))));
-    if (!rows.length) table.append(h('tr', {}, h('td', { colspan: '3', class: 'muted' }, t('Çizimde blok ekleme yok'))));
+    if (!rows.length) table.append(h('tr', {}, h('td', { colspan: '3', class: 'muted' }, t('Çizimde sembol ya da blok yok. Sembol sekmesinden ya da I komutuyla ekleyin.'))));
     return rows;
   };
   const csv = h('button', { class: 'btn small', onclick: () => {

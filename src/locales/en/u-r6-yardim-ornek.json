@@ -101,5 +101,7 @@
   "pusula\u0004K": "N",
   "Örnek GES projesi": "Sample solar plant project",
   "GES yerleşim planı": "Solar plant layout",
-  "FV tek hat şeması": "PV single-line diagram"
+  "FV tek hat şeması": "PV single-line diagram",
+  "Çizimde sembol ya da blok yok. Sembol sekmesinden ya da I komutuyla ekleyin.": "No symbols or blocks in the drawing. Add them from the Symbols tab or with the I command.",
+  "Tanımlı blok yok. Seçili nesnelerden blok için B komutu.": "No blocks defined. Use the B command to make one from selected objects."
 }

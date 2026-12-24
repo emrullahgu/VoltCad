@@ -63,7 +63,7 @@ test('kısayol ve kısaltma listesi çalışan kayıtlardan gelir, aksansız sü
   const find = (c) => rows.find((r) => r.combo === c)?.text;
   assert.equal(find('Ctrl+S'), 'Kaydet');
   assert.ok(find('F1'));
-  assert.ok(find('F8'));
+  assert.ok(find('F8')); assert.ok(find('F2'));
   const al = aliasRows((c) => cmds.has(c));
   for (const [a, c] of [['L', 'LINE'], ['TR', 'TRIM'], ['O', 'OFFSET']]) assert.equal(al.find((r) => r.alias === a)?.cmd, c);
   assert.ok(al.every((r) => cmds.has(r.cmd)));

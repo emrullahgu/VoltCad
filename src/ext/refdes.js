@@ -215,7 +215,7 @@ function renderClassMap(h, md, d) {
   const codes = [...tbl.classes.map((c) => c.kod), ...tbl.subclasses.map((c) => c.kod), ...(d.classes || []).map((c) => c.kod)];
   const box = h('div', {});
   const names = [...counts.keys()].sort((a, b) => a.localeCompare(b, 'tr'));
-  if (!names.length) { box.append(h('div', { class: 'muted' }, t('Çizimde blok yok'))); return box; }
+  if (!names.length) { box.append(h('div', { class: 'muted' }, t('Çizimde sembol ya da blok yok. Sembol sekmesinden ya da I komutuyla ekleyin.'))); return box; }
   for (const n of names) {
     const own = Object.prototype.hasOwnProperty.call(d.classMap, n) ? d.classMap[n] : null;
     const def = SYMBOL_CLASS[effectiveBlockName({ type: 'INSERT', name: n })] || SYMBOL_CLASS[n] || '';
