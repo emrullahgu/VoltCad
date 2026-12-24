@@ -1,12 +1,12 @@
 # Tablolar (TABLE, TABLEDIT, TABLESTYLE, TABLEEXPORT)
 
-Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancaları) · `src/ext/table.js` (komutlar) · `src/ui/tableeditor.js`, `src/ui/tablestyle.js` (pencereler). Testler: `tests/tablo-model.test.js`, `tests/tablo-dxf.test.js`, `tests/tablo-ui.test.js`, `tests/tablo-inceleme.test.js`, `tests/tablo-inceleme2.test.js`.
+Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancaları) · `src/ext/table.js` (komutlar) · `src/ui/tableeditor.js`, `src/ui/tablestyle.js` (pencereler). Testler: `tests/tablo-model.test.js`, `tests/tablo-dxf.test.js`, `tests/tablo-ui.test.js`, `tests/tablo-inceleme.test.js`, `tests/tablo-inceleme2.test.js`, `tests/tablo-inceleme3.test.js`.
 
 ## Komutlar
 
 | Komut | Kısaltma | Ne yapar |
 |---|---|---|
-| `TABLE` | `TB`, `TABLO` | Tablo ekler: stil, sütun, veri satırı, genişlik, yazı yüksekliği. Boş tablo yerleşince düzenleyici açılır |
+| `TABLE` | `TB`, `TABLO` | Tablo ekler: stil, sütun, veri satırı, genişlik, yazı yüksekliği. Pencere geçerli stille ve stilin yazı yüksekliğiyle açılır (değiştirilmemiş `Standard` stilinde çizimin yazı yüksekliği). Boş tablo yerleşince düzenleyici açılır |
 | `TABLEDIT` | `TABLODUZENLE` | Tablo düzenleyicisini açar. Tabloya çift tık aynı işi yapar ve tıklanan hücreyi seçer |
 | `TABLESTYLE` | `TS`, `TABLOSTILI` | Tablo stilleri: yeni, ad değiştir, sil, geçerli yap; veri, sütun başlığı ve başlık hücrelerinin yazısı, rengi, hizası, kenarlıkları |
 | `TABLEEXPORT` | `TABLOAKTAR` | Hücrelerin görünen değerlerini CSV olarak kaydeder (UTF-8; ondalık virgüllü tabloda ayırıcı `;`, yoksa `,`) |
@@ -15,7 +15,7 @@ Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancalar�
 
 ## Düzenleyici
 
-- Hücre, satır ve sütun seçimi (sürükle, Shift, satır / sütun başlığı, Ctrl+A).
+- Hücre, satır ve sütun seçimi (sürükle, Shift, satır / sütun başlığı, Ctrl+A). Sütun başlığından seçimde bütün sütunları kaplayan birleşik hücreler (tablo başlığı, ara başlık) seçime ve biçime girmez.
 - Yazmaya başlamak hücreyi değiştirir, F2 düzenler, Enter alta, Sekme sağa geçer (son hücrede yeni satır), Alt+Enter hücrede satır açar.
 - Satır / sütun ekleme ve silme, birleştirme (tümü, satır satır, sütun sütun) ve çözme, hizalama, yazı stili, yükseklik, 90° dönüş, yazı ve zemin rengi, kenarlık (kalınlık, renk), kilit, aşağı / sağa doldurma.
 - Excel ile iki yönlü kopyala / yapıştır (sekmeyle ayrılmış; tırnaklı ve çok satırlı hücreler). Gerekirse satır ve sütun eklenir. Birleşik ya da kilitli hücreye düşen değerler yazılmaz ve sayısı bildirilir.
@@ -23,11 +23,14 @@ Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancalar�
 - Sayılar: ondalık ayırıcı tablodaki kesin yazımlardan bulunur (`2,5`, `1.250,00`); buna göre `1.250` virgüllü tabloda 1250'dir. Tabloda yalnız `1.250` gibi iki anlamlı sayılar varsa ayırıcı ondalık sayılır (1,25).
 - Formül: `=SUM(A1:A5)`, `AVERAGE`, `COUNT`, `MAX`, `MIN` (Türkçe `TOPLA`, `ORTALAMA`… da olur), dört işlem, `^`, ayraç. Başvurular (`A1`, `A1:B5`, `B:B`) satır / sütun eklenince ve silinince kayar. Hatalı ya da döngülü formül `####` gösterir. `=` ile başlayan düz metin `'=` diye yazılır.
 - Boşluk yalnız binlik ayırıcı sayılır (`1 250,5`); `3 4` sayı değildir. Kilitli hücre içeren aralık birleştirilmez.
+- Seçili aralıkta Σ sonucu seçimin altındaki ilk boş satıra yazar; dolu hücrenin üstüne yazmaz.
 - Pencerenin kendi geri al / yinele'si vardır. **Tamam** bütün değişikliği tek geri alma adımı olarak uygular. Kaydedilmemiş değişiklikte ilk Esc uyarır.
 
 Tutamaçlar: sütun çizgisi komşu sütunla paylaşarak, son çizgi bütün sütunları orantılı değiştirir; **Yalnız bu sütun / satır** seçeneği tabloyu genişletir. Satır yazısından küçük olamaz. 120'den çok satırda yalnız son satır tutamacı çıkar.
 
 Çizimde Ctrl+V: panodaki metin sekme içeriyorsa tablo olarak eklenir (ilk satır sütun başlığı); sekmesizse eskisi gibi MTEXT olur. Tablo başka çizime yapıştırılırsa stili de gelir (hedefte aynı adlı stil varsa hedefinki geçerlidir); birim farklıysa ölçüler ve yazılar çevrilir. WBLOCK da stili taşır. `MIRROR` tabloyu yer olarak aynalar, yazılar okunur kalır. `FIND` tablo hücrelerini de arar ve değiştirir; formül sonuçlarına ve kilitli hücrelere dokunmaz.
+
+`TABLESTYLE` penceresinde yazı yüksekliği ya da hücre boşluğu değiştirilirse o stildeki tablolar yeni ölçüyü aynen alır (yerleştirirken seçilen farklı yazı yüksekliği kalkar); hücreye verilen yükseklik korunur.
 
 ## Saklama
 
