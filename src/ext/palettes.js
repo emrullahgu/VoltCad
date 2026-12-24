@@ -362,7 +362,7 @@ function injectStyle() {
 .pal-ctl span{padding:0 4px;font-size:11px;line-height:16px;border-radius:4px;border:1px solid var(--line);background:var(--bg3);cursor:pointer}
 .pal-ctl span:hover{border-color:var(--accent)}
 .pal-swatch{width:30px;height:30px;border-radius:6px;border:1px solid var(--line);display:flex;align-items:flex-end;justify-content:flex-end;margin:2px 0}
-.pal-swatch i{width:12px;height:12px;border-radius:50%;border:1px solid #0008;margin:2px}
+.pal-swatch i{width:12px;height:12px;border-radius:50%;border:1px solid var(--control);margin:2px}
 .pal-kv{display:grid;grid-template-columns:110px 1fr;gap:6px 8px;align-items:center}.pal-kv>label{color:var(--muted);font-size:12px}
 .pal-mono{font-family:var(--font-mono);font-size:12px}
 .pal-msg{font-size:12px;color:var(--muted);white-space:pre-wrap}.pal-msg.bad{color:var(--danger)}.pal-msg.ok{color:var(--ok)}
@@ -388,7 +388,7 @@ function itemIcon(it) {
   if (it.kind === 'block') {
     let svg = previewCache.get(it.id);
     if (!svg) { try { svg = P.blockPreviewSvg(it.block, 34); } catch { svg = ''; } previewCache.set(it.id, svg); }
-    return h('span', { html: svg, style: 'color:#9fd0ff' });
+    return h('span', { html: svg, style: 'color:var(--preview)' });
   }
   if (it.kind === 'preset') {
     const dot = it.color >= 1 && it.color <= 255 ? ACI[it.color] : it.color === 0 ? '#888888' : it.layerColor;
@@ -778,7 +778,7 @@ function itemDialog(pal, item, isNew) {
       const size = JSON.stringify(b).length;
       row(t('Blok'), h('span', { class: 'pal-mono' }, b.name));
       row(t('İçerik'), h('span', {}, tn('{n} nesne · {n2} iç blok · {n3} katman · {v} KB · birim: {v2}', b.entities.length, { n2: b.deps.length, n3: b.layers.length, v: (size / 1024).toFixed(1), v2: P.UNIT_NAMES[b.units] ?? b.units })));
-      row(t('Önizleme'), h('span', { html: P.blockPreviewSvg(b, 64), style: 'color:#9fd0ff' }));
+      row(t('Önizleme'), h('span', { html: P.blockPreviewSvg(b, 64), style: 'color:var(--preview)' }));
       row(t('Ölçek'), scale); row(t('Açı (° · UCS)'), rot); row(t('Katman'), layer);
       const refresh = !isNew && doc.blocks.has(b.name) ? h('button', { class: 'btn small', type: 'button', onclick: () => {
         try { d.block = P.serializeBlock(doc, b.name); status.className = 'pal-msg ok'; status.textContent = t('Tanım bu çizimdeki "{name}" bloğundan güncellenecek ({n} nesne). Kaydet ile onaylayın.', { name: b.name, n: d.block.entities.length }); } catch (err) { status.className = 'pal-msg bad'; status.textContent = err.message; }

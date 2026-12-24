@@ -44,7 +44,6 @@ Helvetica (PDF standart yazı tipi) Türkçe karakterleri zaten doğru basar (cp
 - DWG'de katman saydamlığı okunamaz (libredwg-web katman XDATA'sını vermiyor); nesne saydamlığı yalnız ayrıştırıcı geçerli bir alfa baytı verirse kullanılır. DXF'te ikisi de ham dosyadan okunur.
 - Blok içindeki nesnelerin kendi saydamlığı kullanılmaz: eklemenin (INSERT) ya da içerik katmanının saydamlığı geçerlidir.
 - DXF 2004 kaydı katmanın çizdirme bayrağını (290), katman saydamlığını (`AcCmTransparency`) ve nesne saydamlığını (440) yazar. DWG R2000'de nesne saydamlığı yoktur.
-- CTB/STB çizim stili tabloları (Ü4.4) yok: yalnız renkli / siyah-beyaz.
+- CTB/STB çizim stili tablosu yalnız paftanın sayfa ayarından (PAGESETUP) gelir; yayın listesinin kendi seçeneği renkli / siyah-beyazdır ([plotstyles.md](plotstyles.md)).
 - Arka planda yayınlama, DWF/DWFx çıktısı, şifreli PDF, PDF/A yok.
 - OLE nesneleri: `src/ole/` önizleme bitmap'i `img` ilkeli olarak üretirse kendiliğinden basılır; bu bağlantı OLE biriminde yapılacak.
-- Ana menüdeki eski "Tüm paftalar → çok sayfalı PDF" öğesi henüz eski hızlı yolu çağırıyor (bağlantı noktası: `src/main.js` menü öğesi `editor.run('PUBLISH')` olmalı).

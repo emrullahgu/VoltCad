@@ -290,8 +290,8 @@ async function recover() {
         if (M.info(tab).name !== name || (tab === before && had)) continue; // açılamadı: kayıt durur
         tab.doc.dirty = true; tab.rev++;
         host.tabCore.titleChanged();
-        await M.writeRec(tab); // yeni kayıt yazıldıktan sonra eskisi silinir
-        if (tab.rec) await idb.del(r.key);
+        // Hasarlı kaydın okunamayan bölümleri yeni kopyada yoktur. Eski kayıt yalnız eksiksiz aktarımda silinir.
+        if (await M.writeRec(tab) && !tab.doc._damaged) await idb.del(r.key);
       }
     }
   } catch (err) { console.warn('Kurtarma', err); }

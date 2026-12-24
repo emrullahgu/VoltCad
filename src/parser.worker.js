@@ -1,6 +1,8 @@
 // DWG/DXF ayrıştırma işçisi: libredwg (WASM) arayüzü kilitlenmeden arka planda çalışır.
 import { LibreDwg, Dwg_File_Type, Dwg_Object_Type } from '@mlightcad/libredwg-web';
 import { parseDrawing } from './parsecore.js'; // ayrıştırma çekirdeği (testler de aynı yolu kullanır)
+import { readProject } from './vcadrecover.js';
+import { withMessageTrace } from './i18n.js';
 import { streamGeometry, stopGeometry, stopAllGeometry } from './perfworker.js'; // d2/perfworker: işçide tesselasyon + kutu + sınırlar
 
 let libPromise = null;
@@ -27,6 +29,14 @@ self.onmessage = async (ev) => {
   active++;
   stopAllGeometry(); // d2/perfworker: önceki açılışın süren geometri akışı (varsa) durur
   try {
+    if (ev.data.project) {
+      self.postMessage(withMessageTrace((m) => { // iletiler ana tarafta çevrilir (src/i18n.js unpackMessage)
+        try { const pack = readProject(buffer); pack.warnings = pack.warnings.map((w) => m(w)); return { id, ok: true, pack }; } catch (err) {
+          const e = m(String(err?.message || err)); return { id, ok: false, error: e.msg, params: e.params, code: err?.code };
+        }
+      }));
+      return;
+    }
     const lib = await getLib();
     const out = parseDrawing(lib, { Dwg_File_Type, Dwg_Object_Type }, name, buffer, { viewer: ev.data.viewer === true });
     const geom = ev.data.geom | 0; // d2/perfworker: önce çizim, ardından (ana taraf onu açarken) parça parça geometri

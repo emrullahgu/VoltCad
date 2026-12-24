@@ -22,7 +22,7 @@ const open = (buf, name) => {
   const doc = new CadDocument(); doc.load(db, name); return { doc, db };
 };
 const sample = (f) => fs.readFileSync(new URL(`../samples/${f}`, import.meta.url));
-const VARS = [['FILLETRAD', 12.5], ['PDMODE', 34], ['MIRRTEXT', 1], ['LTSCALE', 3]];
+const VARS = [['FILLETRAD', 12.5], ['PDMODE', 34], ['MIRRTEXT', 1], ['LTSCALE', 3], ['FILLMODE', 0], ['QTEXTMODE', 1]];
 
 test('DXF: yalnız başlık değişkeni değişen çizim kaydedilip açılınca yeni değer gelir', () => {
   const { doc } = open(sample('example_2000.dxf'), 'a.dxf');

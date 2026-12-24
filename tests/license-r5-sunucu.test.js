@@ -13,7 +13,7 @@ const walk = (d) => fs.readdirSync(new URL(`../${d}`, import.meta.url), { withFi
 test('aç / kaydet / dışa aktar / yazdır komutları hiçbir kademe istemez', () => {
   const gated = Object.values(DEFAULT_FEATURE_COMMANDS).flat();
   // hesap raporunun CSV / etiket dökümü çizim verisi değildir
-  const allowed = new Set(['arclabelpdf', 'arccsv', 'harmflowcsv', 'loadflowcsv', 'motorstartcsv', 'pricelist', 'costexport']);
+  const allowed = new Set(['arclabelpdf', 'arccsv', 'harmflowcsv', 'loadflowcsv', 'motorstartcsv', 'pricelist', 'costexport', 'costpdf']); // costpdf: birim fiyatlı keşif raporu (fiyat kataloğu özelliği); çizim PDF'i değil
   for (const n of gated) assert.ok(allowed.has(n) || !/open|save|export|plot|print|publish|pdf|dxf|dwg|import|recover|backup/i.test(n), n);
 });
 

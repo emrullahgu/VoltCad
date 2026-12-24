@@ -104,4 +104,4 @@ registerMatchHandler('table', (src, dst) => { if (src.type !== 'ACAD_TABLE' || d
 - Dosyadan gelen (blok tabanlı) ölçülerde yalnız stil adı ve ölçülen değer görünür; VoltCAD ölçülerinde ok boyu, yazı yüksekliği, duyarlık, ölçek, son ek ve metin düzenlenir.
 - Desen adı yerleşik ve kütüphane desenleri arasında değişir; yüklenen .PAT ve gradyan için `HATCHEDIT`.
 - Görünüm pencereleri tıklanarak seçilemediği için palet ve MA'da görünmez; MATCHPROP kuralı hazırdır.
-- PDF çıktısı nesne ve katman saydamlığını uygulamaz.
+- Saydamlık PDF'e yalnız `PUBLISH` ile geçer; `PLOT` (Ctrl+P) çıktısı nesneleri opak basar.

@@ -107,7 +107,7 @@ CalcSurface { id, name, role: 'free'|'room'|'task'|'surround'|'background', orie
 - Denetim: Em ≥ gerekli Em ve Uo ≥ gerekli Uo. Sonuçta ✓/✗, rapor tablosunda "uygun" ya da "UYGUN DEĞİL" yazılır.
 
 ## Kabuller ve sınırlar
-- **Yalnız doğrudan bileşen** hesaplanır. Tavan, duvar ve zemin yansımaları yoktur, bu yüzden Em ve Uo gerçek değerin altında kalır. Duvar ve tavan Em'i radyozite (L9) gelmeden "alt sınır"dır. Engel ve gölge hesaba katılmaz.
+- Varsayılan olarak **yalnız doğrudan bileşen** hesaplanır. Tavan, duvar ve zemin yansımaları eklenmez, bu yüzden Em ve Uo gerçek değerin altında kalır. Duvar ve tavan Em'i bu yüzden "alt sınır"dır; oda tanımlayıp `RADYOZITE` çalıştırınca yansıyan bileşen "Dolaylı bileşen" seçeneğiyle eklenir ([radiosity.md](radiosity.md)). Engel ve gölge hesaba katılmaz.
 - Yakın çevre ve arka plan yalnız **yatay** görev alanında türetilir. Görev ve bantlar aynı kottadır.
 - Mahal sınırı tek bir kapalı polyline'dır. Mahalin delikleri (kolon vb.) için birden çok halka henüz desteklenmez.
 - Arka plan Em gereksinimi, yakın çevrenin **ölçülen** değerinden değil **gereksiniminden** türetilir. Bu bir tasarım kabulüdür.

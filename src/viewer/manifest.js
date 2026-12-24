@@ -48,6 +48,8 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   'menus.js',
   // yayın listesi: listeyi projeye yazar; görüntüleyicide bütün paftaların PDF'i REVIEWPUBLISH iledir (reviewprint.js)
   'publish.js',
+  // yardım penceresi, örnek çizimler ve hızlı tur: düzenleyiciyi anlatır; görüntüleyicinin kendi yardımı vardır
+  'help.js', 'welcome.js',
   // dışa aktarma ve kayıt (DWG yazıcı, DWG'yi yerinde kaydetme, 3B), ölçü motoru seçimi, ağ çözücü ve 3B katı modelleme çalışma zamanı
   'brepruntime.js', 'dimension.js', 'dwginplace.js', 'dwgout.js', 'export3d.js', 'netsolver.js',
   // otomatik kayıt (.sv$) ve çizim kurtarma: görüntüleyicide düzenleme yok, çizim tarayıcıda saklanmamalı
@@ -64,6 +66,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   'blockify.js', 'checkout.js', 'count.js', 'editcmds.js', 'ifc.js', 'ifcout.js', 'laytools.js', 'standards.js',
   // üçüncü taraf eklenti çalıştırıcısı, LISP uzantısı, eylem kaydı, takma ad düzenleyici: görüntüleyicide kod yüklenmez
   'actrec.js', 'pgpedit.js', 'pluginhost.js', 'vlisp.js',
+  'recover.js',
   // çizim sekmeleri (Ü5.9): görüntüleyici tek çizim gösterir; kurtarma kaydı ve son oturum listesi de tutulmaz
   'filetabs.js',
 ]);
@@ -74,6 +77,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
  */
 export const VIEWER_DROPPED_ALLOWED = Object.freeze([
   'helpsearch', // tam ürünün yardım dizini yerine görüntüleyiciye özgü yardım (dialogs.js)
+  'help', 'acadguide', // düzenleyici yardımı (help.js)
   'appupdate', // masaüstü güncellemesi (görüntüleyiciyi service worker günceller)
   'licensestatus', 'cloudConfig', 'cloudLock',
   'filetabshow', 'filetabhide', 'filetabnext', 'filetabprev', 'restoresession', // çizim sekmeleri (tek çizimlik görüntüleyicide yok)
@@ -126,6 +130,7 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'standards.js': ['loadHooks'], // ölçü stili tablosu yalnız standart denetimi ve PURGE içindir
   'vlisp.js': ['loadHooks', 'nativeHooks'], // LISP sözlükleri (ldata / dictadd): çizimde görünmez
   'vwire.js': ['xdataFields'],
+  'recover.js': ['loadHooks', 'nativeHooks', 'fileImporters'], // açılış sayacı; .bak / .sv$ açma (görüntüleyici zaten kabul etmez)
 });
 
 /** Pakete hiç girmemesi gereken kaynak klasörleri (src/ altında): hesap, lisans, bulut, güncelleme, sözleşme metinleri. */

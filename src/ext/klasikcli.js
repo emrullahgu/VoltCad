@@ -1,7 +1,8 @@
 // Klasik AutoCAD komut satırı sürümleri: -ARRAY, SOLID, MREDO; nesne seçin istemlerinde L (Son)
-import { registerCommand, registerTool, registerInit } from '../ext-api.js';
+import { registerCommand, registerTool, registerInit, registerMenuItem, getHost } from '../ext-api.js';
 import { prompt, promptTool } from '../prompt.js';
 import { askObjects, distOpts, clearSel, ucsA } from '../commands/util.js';
+import { solidTool } from '../commands/sketch.js';
 import { unionBox } from '../commands/array.js';
 import { rectParams, createRectArray, createPathArray, MAX_ARRAY_ENTITIES } from '../arrays.js';
 import { rotate, translate } from '../geometry.js';
@@ -10,7 +11,7 @@ import { newId } from '../editor.js';
 import { t, tn } from '../i18n.js';
 
 // ------------------------------------------------------------------ -ARRAY (ayrı kopyalar)
-registerCommand(['-ARRAY', '-DIZI'], 'arraycl');
+registerCommand(['-ARRAY', '-AR', '-DIZI'], 'arraycl');
 registerTool('arraycl', (ed) => {
   const title = t('DİZİ'), doc = ed.doc;
   let ids = [...ed.sel], tl;
@@ -57,15 +58,9 @@ registerTool('arraycl', (ed) => {
 });
 
 // ------------------------------------------------------------------ SOLID (2B dolu üçgen / dörtgen; 3. ve 4. nokta çapraz sırada)
-registerCommand(['SOLID', '2DSOLID', 'DOLUYUZEY'], 'solid2d');
-registerTool('solid2d', (ed) => promptTool(ed, { base: null, start(tl) {
-  const title = t('DOLU YÜZEY'), ask = (text, o) => prompt(ed, tl, text, { title, ...o });
-  const pt = ([x, y]) => ({ x, y, z: 0 });
-  const add = (a, b, c, d) => ed.doc.addEntities(title, [{ type: 'SOLID', ...ed.newEntityProps(), corner1: pt(a), corner2: pt(b), corner3: pt(c), corner4: pt(d), thickness: 0 }]);
-  const third = (a, b) => ask(t('Üçüncü noktayı belirtin'), { onEnter: () => { ed.finishTool(); return true; }, onPoint: (c) => ask(t('Dördüncü noktayı belirtin'), { defaultText: t('çıkış'), onEnter: () => { add(a, b, c, c); ed.finishTool(); return true; }, onPoint: (d) => { add(a, b, c, d); third(c, d); } }) });
-  const first = () => ask(t('İlk noktayı belirtin'), { onEnter: () => { ed.finishTool(); return true; }, onPoint: (a) => ask(t('İkinci noktayı belirtin'), { onPoint: (b) => third(a, b) }) });
-  first();
-} }));
+registerCommand(['SOLID', 'SO', '2DSOLID', 'DOLUYUZEY', 'DOLUALAN'], 'solid2d');
+registerTool('solid2d', solidTool);
+registerMenuItem({ label: t('2B dolu alan (SOLID)'), kbd: 'SOLID', run: () => getHost().editor.run('solid2d') });
 
 // ------------------------------------------------------------------ MREDO
 registerCommand(['MREDO', 'COKLUYINELE'], 'mredo');

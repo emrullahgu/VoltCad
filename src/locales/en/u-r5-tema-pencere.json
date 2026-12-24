@@ -1,0 +1,16 @@
+{
+  "tema\u0004Koyu": "Dark",
+  "tema\u0004Açık": "Light",
+  "tema\u0004Beyaz": "White",
+  "Çizim alanı zemini": "Drawing area background",
+  "Çizim alanı zemini (0 koyu, 1 beyaz)": "Drawing area background (0 dark, 1 white)",
+  "Saydamlık…": "Transparency…",
+  "Palet saydamlığı": "Palette transparency",
+  "Palet saydamlığı…": "Palette transparency…",
+  "Palet saydamlığı: {name}": "Palette transparency: {name}",
+  "Görünürlük (%)": "Opacity (%)",
+  "Üstüne gelince görünürlük (%)": "Opacity on rollover (%)",
+  "Tüm paletlere uygula": "Apply to all palettes",
+  "Tüm palet saydamlıklarını kapat": "Turn off transparency for all palettes",
+  "Yüzen ve şeritten açılan paletlerde uygulanır; kenara yapışık palet çizimi örtmediği için opaktır.": "Applies to floating palettes and palettes opened from the edge strip; docked palettes stay opaque because they do not cover the drawing."
+}

@@ -4,6 +4,7 @@
 
 import { tameAngle } from './angle.js'; // Ü7
 import { ellipseAxes, isTilted } from './ocs.js';
+import { checkSplineDegree } from './drawinglimits.js';
 const TAU = Math.PI * 2;
 const norm = (a) => ((a % TAU) + TAU) % TAU;
 
@@ -30,6 +31,7 @@ function catmullToNurbs(fp, closed) {
 export function nurbsOf(e) {
   if (e.controlPoints?.length >= 2) {
     const deg = e.degree || 3, n = e.controlPoints.length;
+    checkSplineDegree(deg);
     const knots = e.knots?.length === n + deg + 1 ? [...e.knots] : uniformKnots(n, deg);
     const w = e.weights?.length === n ? [...e.weights] : e.controlPoints.map((p) => p.weight ?? 1);
     return { deg, ctrl: e.controlPoints.map((p) => ({ x: p.x, y: p.y, z: p.z || 0 })), knots, w };

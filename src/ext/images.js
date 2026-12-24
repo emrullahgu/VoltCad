@@ -69,6 +69,8 @@ registerInit(() => {
         const net = bad.some((r) => r.st === 'blocked') ? t('; ağ yolundakiler güvenlik için okunmadı') : '';
         msg(tn('{n} resim gösterilemiyor ({names}) — Dış referanslar paletinden (XREF) dosyayı gösterin{net}', bad.length, { names, net }), true);
       }
+      const cut = st.notify ? imageList(doc).filter((r) => r.st === 'ok' && r.cut) : [];
+      if (cut.length) setTimeout(() => msg(tn('{n} resim dosyasının sonu eksik ya da bozuk ({names}): resmin bir bölümü boş görünür. Dosyayı kaynağından yeniden kopyalayın.', cut.length, { n: cut.length, names: cut.slice(0, 3).map((r) => fileOf(r.path) || r.key).join(', ') }), true), bad.length ? 6000 : 0); // r6
       st.notify = false;
       changed();
     },

@@ -138,7 +138,7 @@ if (!getPack(PACK.id)) registerPack(PACK);
 function refreshRules() { try { if (RULES_STATE?.everRun) runRuleCheck({ quiet: true }); } catch (err) { console.warn('Kural denetimi', err); } }
 
 // ---------------- sekme ----------------
-const SEVC = { error: 'var(--danger)', warn: '#c98a00', info: 'var(--muted)' };
+const SEVC = { error: 'var(--danger)', warn: 'var(--warn)', info: 'var(--muted)' };
 const NOTE = () => t('Kalkan motor kilitli rotor empedansıyla (Z_LR = Un²/S_LR, S_LR = kst·Pn/(η·cos φ); kst yerine sLR [kVA/kW] ya da kod harfi girilebilir) yük akışına eklenir; diğer yükler yük akışı ayarındaki modeldedir. Yıldız-üçgen hat gücünü 1/3, oto-trafo a² ile küçültür; yumuşak yol verici ve frekans çevirici sabit akım (k·In) olarak alınır. Jeneratör, geçici reaktans x′d arkasında kalkış öncesi durumdan türetilen sabit EMK ile modellenir (AVR tepkisi ve hızlanma dinamiği yok). Çökme kalkış öncesi gerilime göredir. Eşik başlangıç değerleri yaygın uygulamadır, standart değeri değildir; üretici verisi esastır.');
 
 /** Sekmede düzenlenebilir motor satırları — hesapla aynı kural (panel.js kindOf; yük akışı motorsOf) */

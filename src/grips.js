@@ -20,6 +20,7 @@ import {
 } from './gripedit.js';
 import { ocsMatrix, ocsApply, ocsInverse, isTiltedOcs, isTilted, planeCopy, ellipseAxes } from './ocs.js';
 import { t } from './i18n.js';
+import { tameAngle } from './angle.js';
 
 const TAU = Math.PI * 2;
 const norm = (a) => ((a % TAU) + TAU) % TAU;
@@ -52,7 +53,7 @@ function arcThrough(e, [a, m, b]) {
 /** Yarı eksen vektörleri: P(t) = C + M cos t + m sin t */
 const axes = (e) => { const { U, V } = ellipseAxes(e); return { M: U, m: V }; };
 const ellAt = (e, a) => { const { M, m } = axes(e), c = Math.cos(a), s = Math.sin(a); return [e.center.x + M[0] * c + m[0] * s, e.center.y + M[1] * c + m[1] * s]; };
-const ellSweep = (e) => { let d = (e.endAngle ?? TAU) - (e.startAngle ?? 0); while (d <= 1e-9) d += TAU; return d; };
+const ellSweep = (e) => { let d = tameAngle((e.endAngle ?? TAU) - (e.startAngle ?? 0)); while (d <= 1e-9) d += TAU; return d; };
 const ellFull = (e) => ellSweep(e) >= TAU - 1e-9;
 function ellParam(e, p) {
   const { M, m } = axes(e), dx = p[0] - e.center.x, dy = p[1] - e.center.y;

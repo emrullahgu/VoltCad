@@ -63,6 +63,8 @@ export function buildPvSld(res, o = {}) {
     main: -14.7, mainSpd: -14.7, meter: -16.4, trafo: -18.3, grid: -20.3 };
   const hasTrafo = cfg.ac?.connection === 'OG';
   if (!hasTrafo) Y.grid = -18.3;
+  // birden çok evirici: evirici SPD'sinin toprağı ortak baranın üstünde kalsın
+  if (drawInv > 1) for (const k of ['bus', 'main', 'mainSpd', 'meter', 'trafo', 'grid']) Y[k] -= 1;
 
   // başlık
   const T = res.totals || {};
@@ -110,7 +112,7 @@ export function buildPvSld(res, o = {}) {
       // DC yük ayırıcı
       ln(x, Y.spd, x, Y.sw + 0.5);
       ins('dcsw', x, Y.sw);
-      lines(x + 0.45, Y.sw + 0.1, [tOut('DC yük ayırıcı{v}', { v: cfg.sw?.integrated !== false ? tOut(' (evirici içi)') : '' }), `Ue ≥ ${f(g.sw?.UeReq, 0)} V, Ie ≥ ${f(g.sw?.IeReq, 1)} A`]);
+      lines(x + 0.2, Y.sw - 0.62, [tOut('DC yük ayırıcı{v}', { v: cfg.sw?.integrated !== false ? tOut(' (evirici içi)') : '' }), `Ue ≥ ${f(g.sw?.UeReq, 0)} V, Ie ≥ ${f(g.sw?.IeReq, 1)} A`]);
       ln(x, Y.sw - 0.5, x, Y.coll);
       ln(x, Y.coll, xInv, Y.coll);
     });
@@ -125,6 +127,7 @@ export function buildPvSld(res, o = {}) {
     if (cfg.ac?.spdInv || ac.spd?.needInv) {
       ln(xInv, Y.brk - 0.7, xInv - 1.1, Y.brk - 0.7);
       ins('spd', xInv - 1.1, Y.brk - 1.2);
+      ins('earth', xInv - 1.1, Y.brk - 2.1);
       tx(xInv - 2.9, Y.brk - 1.1, tOut('AC SPD Tip {type}{v}', { type: cfg.ac?.spdInv?.type || '2', v: cfg.ac?.spdInv ? '' : tOut(' (öngörülmeli)') }), th);
     }
     ln(xInv, Y.brk - 0.5, xInv, Y.bus);

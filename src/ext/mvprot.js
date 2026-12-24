@@ -228,7 +228,7 @@ function resultsView(st, coord, onApply) {
   const H = getHost(), { h, fmt } = H;
   const out = [];
   for (const e of coord.errors) out.push(h('div', { class: 'bad', style: 'font-size:12px;color:var(--danger)' }, e));
-  for (const w of coord.warns) out.push(h('div', { style: 'color:#c98a00;font-size:12px' }, '⚠ ' + w));
+  for (const w of coord.warns) out.push(h('div', { style: 'color:var(--warn);font-size:12px' }, '⚠ ' + w));
   if (coord.pairs.length) {
     const rows = [];
     for (const p of coord.pairs) {
@@ -460,7 +460,7 @@ function curveCalc(st) {
         h('div', {}, `= ${fmtN(mult, 4)} · ${fmtN(base, 5)} = `, h('b', {}, `${fmtN(tm, 4)} s`)),
       ];
       const lo = RANGE_LO, hi = Math.min(cv.rhi || Infinity, gd);
-      if (M < lo || M > hi) lines.push(h('div', { style: 'color:#c98a00' }, t('⚠ I/Is = {M} etkin aralığın ({lo} … {hi}) dışında — eğri doğruluğu bu bölgede garanti edilmez', { M: fmt(M, 3), lo, hi: fmtN(hi, 2) })));
+      if (M < lo || M > hi) lines.push(h('div', { style: 'color:var(--warn)' }, t('⚠ I/Is = {M} etkin aralığın ({lo} … {hi}) dışında — eğri doğruluğu bu bölgede garanti edilmez', { M: fmt(M, 3), lo, hi: fmtN(hi, 2) })));
       res.replaceChildren(...lines.filter(Boolean));
     } catch (err) { res.replaceChildren(h('div', { class: 'bad', style: 'color:var(--danger)' }, err.message)); }
   };

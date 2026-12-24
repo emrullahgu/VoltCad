@@ -7,6 +7,7 @@ import { adjustPixels, needsAdjust, rasterEntities, isRaster, isSpaceBlock } fro
 import { isPdfUnderlay, underKey, pageOf } from './pdfunder.js';
 import { env, BASE_MAX, PLOT_MAX, fitK, withPdf, dropPdfs, pageInfo, pdfLayers, renderPart, registerTiles, dropTiles, underRec } from './pdfrender.js';
 import { tiffInfo, decodeTiff } from './tiff.js';
+import { imageCut } from './cut.js';
 import { decodePng, jpegSize } from '../plot/publish.js';
 import { rebuildRefs } from '../xref.js';
 
@@ -89,9 +90,11 @@ async function toRecord(bytes) {
   if (s.type === 'tif') {
     const d = await decodeTiff(bytes);
     if (!d) return { ...out, st: 'bad', why: 'tif' };
+    if (d.lost) out.cut = true;
     blob = new Blob([bmpOf(d)], { type: 'image/bmp' });
   } else {
     if (s.w * s.h > MAX_PIXELS) return { ...out, st: 'big' };
+    if (imageCut(bytes)) out.cut = true; // tarayıcı yarım resmi hatasız açar
     blob = new Blob([s.type === 'jpg' ? neutralJpeg(bytes) : bytes], { type: s.mime });
   }
   const src = URL.createObjectURL(blob);
@@ -172,7 +175,7 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
         } else res = { st: got?.why === 'big' ? 'big' : got?.why === 'bad' ? 'bad' : got?.why === 'blocked' || c.blocked ? 'blocked' : 'missing', why: c.blocked || got?.why || null, found: got?.path || null };
         if (st.gen !== gen) { release(res); return; } // bu arada başka çizim açıldı
         release(rec);
-        delete rec.src; Object.assign(rec, res);
+        delete rec.src; delete rec.cut; Object.assign(rec, res);
         if (rec.with && rec.src) registerTiles(rec.src, rec);
         sum[res.st === 'ok' ? 'ok' : 'fail']++;
       };
@@ -214,7 +217,7 @@ export function imageList(doc) {
     if (!d) continue;
     const pdf = isPdfUnderlay(e), id = `${String(d.key || '').toUpperCase()}\n${d.path}`;
     let r = m.get(id);
-    if (!r) { const f = st.files.get(pdf ? underKey(e) : d.path) || {}; m.set(id, (r = { id, key: d.key || '', path: d.path || '', w: pdf ? e.imageSize.x : d.w, h: pdf ? e.imageSize.y : d.h, ...(pdf ? { pdf: true, page: pageOf(e), pages: f.pages || 0, sized: !!e._und?.sz } : {}), count: 0, st: f.st || 'want', found: f.found || null, why: f.why || null, fw: f.w || 0, fh: f.h || 0, type: f.type || '', size: f.size || 0 })); }
+    if (!r) { const f = st.files.get(pdf ? underKey(e) : d.path) || {}; m.set(id, (r = { id, key: d.key || '', path: d.path || '', w: pdf ? e.imageSize.x : d.w, h: pdf ? e.imageSize.y : d.h, ...(pdf ? { pdf: true, page: pageOf(e), pages: f.pages || 0, sized: !!e._und?.sz } : {}), count: 0, st: f.st || 'want', found: f.found || null, why: f.why || null, cut: !!f.cut, fw: f.w || 0, fh: f.h || 0, type: f.type || '', size: f.size || 0 })); }
     r.count++;
     r.xref = r.xref !== false && foreign.has(e);
   }

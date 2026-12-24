@@ -358,7 +358,7 @@ function initStatus(H) {
       st.textContent = `.status .st-anno { display: inline-flex; gap: 4px; align-items: center; }
 .status .st-anno select { font: inherit; background: transparent; color: var(--fg); border: 1px solid var(--line, #3a4352); border-radius: 3px; padding: 0 2px; max-width: 110px; }
 .status .st-anno button { font: inherit; font-size: 11px; background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 3px; }
-.status .st-anno button.on { color: var(--accent); font-weight: 600; }`;
+.status .st-anno button.on { color: var(--link); font-weight: 600; }`;
       document.head.append(st);
     }
     const { h } = H;

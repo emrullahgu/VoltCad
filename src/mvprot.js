@@ -17,6 +17,7 @@
 //   3 faz 1,0 · faz-faz 2/√3 ≈ 1,15 (bir fazda; AG faz-faz akımı = (√3/2)·Ik3 olduğundan OG'de en büyük hat akımı = Ik3 indirgenmiş)
 //   · faz-toprak 1/√3 ≈ 0,58 (iki fazda) — türetme: simetrili bileşenler, üçgen sargıda sıfır bileşen dolaşır; S&C Data Bulletin 240-110 Tablo III,
 //   Basler "Transformer Protection Application Guide" 10.3. Üçgen sargı sıfır bileşen akımını hatta geçirmez: OG toprak kademesi AG toprak arızasını görmez.
+import { inkOn } from './chartink.js';
 import { band } from './selectivity.js';
 import { t, tOut, N_, numLocale, getLang, getOutLang, decimalSep } from './i18n.js';
 import { pctOut } from './i18nout.js';
@@ -544,7 +545,7 @@ export function chartSvg(m, { w = 760, h = 520, dark = false } = {}) {
   if (m.error) return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} 60" width="${w}" height="60"><text x="10" y="30" font-size="13" fill="#c33">${esc(m.error)}</text></svg>`;
   const A = chartAxes(m, w, h);
   const { X, Y } = A;
-  const fg = dark ? '#c9d1d9' : '#24292f', grid = dark ? '#30363d' : '#d0d7de';
+  const fg = dark ? '#c9d1d9' : '#24292f', grid = dark ? '#30363d' : '#d0d7de', bg = dark ? '#0d1117' : '#ffffff';
   const P = (pts) => pts.map(([I, t]) => `${X(I).toFixed(1)},${Y(t).toFixed(1)}`).join(' ');
   const o = [`<rect x="0" y="0" width="${w}" height="${h}" fill="${dark ? '#0d1117' : '#ffffff'}"/>`];
   for (const t of A.xt) o.push(`<line x1="${X(t.v).toFixed(1)}" y1="${A.mt}" x2="${X(t.v).toFixed(1)}" y2="${h - A.mb}" stroke="${grid}" stroke-width="${t.major ? 1 : 0.4}"/>`);
@@ -568,11 +569,11 @@ export function chartSvg(m, { w = 760, h = 520, dark = false } = {}) {
     else if (k.shape === 'bar') o.push(`<line x1="${x}" y1="${y - 10}" x2="${x}" y2="${y + 10}" stroke="${k.color}" stroke-width="2"/>`);
     // daire işareti (Dyn faz-toprak) etiketi sola-aşağı, diğerleri sağa-yukarı: yakın noktalarda üst üste binmez
     if (k.label) o.push(k.shape === 'o'
-      ? `<text x="${(x - 8).toFixed(1)}" y="${(y + 15).toFixed(1)}" font-size="10" text-anchor="end" fill="${k.color}">${esc(k.label)}</text>`
-      : `<text x="${(x + 7).toFixed(1)}" y="${(y - 6).toFixed(1)}" font-size="10" fill="${k.color}">${esc(k.label)}</text>`);
+      ? `<text x="${(x - 8).toFixed(1)}" y="${(y + 15).toFixed(1)}" font-size="10" text-anchor="end" fill="${inkOn(k.color, bg)}">${esc(k.label)}</text>`
+      : `<text x="${(x + 7).toFixed(1)}" y="${(y - 6).toFixed(1)}" font-size="10" fill="${inkOn(k.color, bg)}">${esc(k.label)}</text>`);
   }
   o.push('</g>');
-  m.vlines.forEach((v, i) => o.push(`<text x="${(X(v.I) + 3).toFixed(1)}" y="${h - A.mb - 6 - i * 12}" font-size="10" fill="${v.color}">${esc(v.label)}</text>`));
+  m.vlines.forEach((v, i) => o.push(`<text x="${(X(v.I) + 3).toFixed(1)}" y="${h - A.mb - 6 - i * 12}" font-size="10" fill="${inkOn(v.color, bg)}">${esc(v.label)}</text>`));
   // açıklama (sağ üst)
   const lw = Math.min(330, w * 0.46), lx = w - A.mr - lw - 4, ly = A.mt + 4;
   if (m.legend.length) {

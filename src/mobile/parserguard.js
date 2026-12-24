@@ -40,6 +40,7 @@ export function isParseRequest(msg) {
  */
 export function openKind(msg, geomMode) {
   if (!isParseRequest(msg)) return null;
+  if (msg.project) return 'main'; // .vcad: geometri akışı yok, açılış öncesi bellek denetimi var
   if (!Object.prototype.hasOwnProperty.call(msg, 'geom')) return 'side';
   if ((msg.geom | 0) !== 0) return 'main';
   return (geomMode | 0) === 0 ? 'maybe' : 'side';

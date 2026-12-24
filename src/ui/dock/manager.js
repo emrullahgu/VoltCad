@@ -10,6 +10,7 @@ import * as M from './model.js';
 import { t } from '../../i18n.js';
 import { el } from './views.js';
 import { RAIL } from './palettes.js';
+import { alphaOf, setAlpha, paintAlpha } from './alpha.js';
 import { createDrag, trackPointer } from './drag.js';
 import { arrowGroup } from '../focus.js';
 
@@ -141,6 +142,7 @@ export function createDock(o) {
     e.classList.toggle('float', !zone);
     e.classList.toggle('fly', isFly);
     e.classList.toggle('rolled', rolled);
+    paintAlpha(e, L, s.active, !zone || isFly);
     e.setAttribute('aria-label', nameOf(s.active));
     if (!zone) {
       const r = M.clampRect(s.rect, innerWidth, innerHeight);
@@ -382,6 +384,7 @@ export function createDock(o) {
       { label: t('Yapıştırmaya izin ver'), checked: can, run: () => { pids.forEach((p) => M.setDockable(L, p, !can)); commit(); } },
       { label: t('Otomatik gizle'), checked: s.mode === 'auto', run: () => setMode(sid, s.mode === 'auto' ? 'pin' : 'auto') },
       { label: t('Küçült'), checked: s.mode === 'min', run: () => setMode(sid, s.mode === 'min' ? 'pin' : 'min') },
+      { label: t('Saydamlık…'), run: () => transparency(pid ? [pid] : [...s.tabs], one) },
       '-',
       { label: t('Kapat: {name}', { name: shortOf(one) }), run: () => close(one) },
       ...(s.tabs.length > 1 && !pid ? [{ label: t('Yığındaki tüm paletleri kapat'), run: () => { [...s.tabs].forEach((p) => M.closePalette(L, p)); commit(); } }] : []),
@@ -530,6 +533,24 @@ export function createDock(o) {
     Z.hidden = !Z.hidden;
     commit();
   }
+  /** Saydamlık penceresi; pids null: tüm paletler (komut) */
+  async function transparency(pids = null, one = null) {
+    const old = { alpha: L.alpha, alphaOff: L.alphaOff }, layout = L;
+    const put = (v) => { Object.assign(L, old); L.alphaOff = v.off; if (v.touched !== false || (pids && v.all)) setAlpha(L, v.all || !pids ? [...known] : pids, v); sync(); };
+    const least = [...known].map((p) => alphaOf(L, p)).reduce((x, y) => (y.a < x.a ? y : x)); // komut: en saydam paletin değeri
+    const v = await o.askAlpha?.({ name: one ? shortOf(one) : '', value: one ? alphaOf(L, one) : pids ? alphaOf(L, pids[0]) : least, off: L.alphaOff, all: !pids, preview: put });
+    if (L !== layout) return; // pencere açıkken düzen değişti (çalışma alanı)
+    if (v) put(v); else Object.assign(L, old);
+    commit();
+  }
+  /** Tema değişti: görünen paletler (grafik renkleri) yeniden çizilir; dar çekmecede de. İçine yazılan palete dokunulmaz (tema başka pencerede değişmiş olabilir) */
+  function repaint() {
+    const act = document.activeElement, typing = /^(INPUT|TEXTAREA)$/.test(act?.tagName || '');
+    for (const p of on ? [...visible] : [...known].filter((x) => bodyOf(x)?.classList.contains('hidden') === false)) {
+      if (p === CMD || (typing && bodyOf(p)?.contains(act))) continue;
+      try { o.render(p); } catch (err) { console.warn('Palet çizimi', p, err); } // biri çizilemezse ötekiler ve tema ayarı etkilenmez
+    }
+  }
   function reset() { apply(M.defaultLayout({ rtl })); }
   /** Yerleşimi bütünüyle değiştirir (Ü5.2 çalışma alanı); temiz ekran ve "tüm paletleri gizle" kapanır */
   function apply(layout) {
@@ -577,7 +598,7 @@ export function createDock(o) {
 
   return {
     fit, dismiss, get on() { return on; }, get layout() { return L; }, get hidden() { return hideAll; },
-    open, close, toggle, isOpen, toggleSide, setClean, setHideAll, reset, apply, onCmdLine, rtl,
+    open, close, toggle, isOpen, toggleSide, setClean, setHideAll, reset, apply, transparency, repaint, onCmdLine, rtl,
     togglePin(pid) { const r = M.togglePin(L, pid); commit(); return r; },
     setGroup(id, op) { if (op === !L.closedGroups.includes(id)) return; L.closedGroups = op ? L.closedGroups.filter((g) => g !== id) : [...L.closedGroups, id]; save(); },
     /** Nesne seçilince Özellikler öne gelir; yalnız sabit yığında Katmanlar / Modüller öndeyken (çalışılan modülü kapatmaz) */

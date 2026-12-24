@@ -5,6 +5,7 @@ import { mlinePaths } from './mline.js';
 import { dimDisplayBlock } from './dimblock.js'; // Ü2.10b
 import { tessRaster, imgBox } from './raster/prims.js'; // Ü2.4
 import { tameAngle } from './angle.js'; // Ü7
+import { checkSplineDegree } from './drawinglimits.js';
 import { ACI, rgbIntToHex } from './colors.js';
 import { wipeoutRing } from './wipeout.js';
 import { textProps, DEFAULT_FONT } from './textltype.js';
@@ -141,6 +142,7 @@ export function polySnapPts(verts, closed, m = null) {
 
 /** NURBS (de Boor) değerlendirmesi. shape: örnek sıklığını belirleyen denetim noktaları (Z ayrı örneklenirken XY'ninkiler: model3d.js splinePts3) */
 function nurbsPts(deg, ctrl, knots, weights, shape = ctrl) {
+  checkSplineDegree(deg);
   const n = ctrl.length;
   if (n < 2) return ctrl.flatMap((p) => [p.x, p.y]);
   if (!knots || knots.length !== n + deg + 1) {

@@ -71,7 +71,8 @@ ayrı bir işçide bellek, yığın ve askı sınırıyla çalışır. Kullanıc
 
 | Durum | Davranış |
 |---|---|
-| Dosya LibreDWG'yi sonsuz döngüye sokuyor | Ayrıştırma işçisi 180 sn + MB başına 20 sn sonra durdurulur ve "Dosya bozuk olabilir" iletisi çıkar. Açık çizim etkilenmez. |
+| Dosya LibreDWG'yi sonsuz döngüye sokuyor | Ayrıştırma işçisi 180 sn + MB başına 20 sn sonra durdurulur ve "Dosya bozuk olabilir" iletisi çıkar. Beklemek istemeyen 3 sn sonra çıkan **Vazgeç** düğmesini (Esc) kullanır. Açık çizim etkilenmez. |
+| Yarım kopyalanmış ya da bozulmuş DWG / DXF / .vcad | Okunabilen her şey açılır, eksikler bildirilir, özgün dosyanın üzerine yazılamaz: [bozuk-dosya](bozuk-dosya.md). |
 | Dosyadaki birkaç nesne okunamıyor | En çok 24 bozuk nesne atlanır, çizim açılır ve atlanan sayı kapatılana kadar duran bir pencerede bildirilir. Özgün dosyanın üzerine kaydetmeyin, farklı adla kaydedin. |
 | Bir nesnenin köşe, denetim noktası ya da hücre dizisi okunamıyor | Nesne boş ya da eksik geometriyle açılır; sayısı aynı pencerede ayrı satırla bildirilir. |
 | Blok eklemeleri çok fazla çizim öğesi üretiyor (iç içe bloklar, dev MINSERT, boş yapraklı bloklar dahil) | Yalnız görünüm ve çıktı kısalır, tek kalıcı uyarı verilir. Nesne belgede ve DXF kaydında tamdır. PARÇALA (EXPLODE) böyle bir nesneyi değiştirmez. Sınırlar ve ayrıntı: [guvenlik-sertlestirme](guvenlik-sertlestirme.md), "Hizmet dışı bırakma (O-2)". |

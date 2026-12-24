@@ -41,7 +41,7 @@ const lookup = (id) => { try { return catLookup(id) || null; } catch { return nu
 const fmt = (v, d = 2, loc = getLang()) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(loc), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const clean = (s) => String(s || '').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'ark';
 const today = () => todayIso();
-const SEV_STYLE = { error: 'color:#c0392b', warning: 'color:#c98a00', info: 'color:var(--muted)', unchecked: 'color:var(--muted)' };
+const SEV_STYLE = { error: 'color:var(--danger)', warning: 'color:var(--warn)', info: 'color:var(--muted)', unchecked: 'color:var(--muted)' };
 
 /** Çalışmayı hesaplar (kısa devre: getShortCircuit; TCC ve OG koruma cihazları proje verisinden) */
 export function computeArc(st = peekState()) {

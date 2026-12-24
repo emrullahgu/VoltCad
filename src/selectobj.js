@@ -170,7 +170,7 @@ export function lastId(doc, { locked = false } = {}) {
 /** ALL: donuk ve kilitli katmanlardakiler dışında hepsi — kapalı katmandakiler dahil (AutoCAD) */
 export const allIds = (doc) => [...doc.order, ...vpIds(doc)].filter((id) => {
   const name = doc.items.get(id)?.e.layer, L = doc.layers.get(name);
-  return !(L?.frozen || L?.locked || editingFrozen(doc, name));
+  return !(L?.frozen || L?.locked || editingFrozen(doc, name) || doc._isoHidden?.has(id)); // HIDEOBJECTS ile gizlenen seçilmez
 });
 export function groupIds(doc, name) {
   const g = groupsOf(doc).get(gkey(name));

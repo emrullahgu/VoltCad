@@ -7,7 +7,7 @@ import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as sca
 import { registry as EXT, pointerFiltered, holdTabs } from './ext-api.js';
 import { CAD_SANS } from './fontstack.js';
 import { isSecondaryClick, classifyWheel } from './platform.js';
-import { reverseEntity, donut, entityInfo } from './modify2.js';
+import { reverseEntity, entityInfo } from './modify2.js';
 import { overkillIds, purgeInfo } from './modify.js';
 import { currentProps, colorProps } from './props/common.js'; // Ü3.6
 import { noteCurrent } from './props/current.js'; // r6: CLAYER / CECOLOR çizimle saklanır
@@ -41,6 +41,7 @@ import { parseAngleOverride, lockPoint, dynFlags, dynShowsLenAng } from './cmdli
 import { KW } from './commands/kw.js'; // Ü1.10: komutlar
 import { gv as cv } from './cmdvars.js'; // Ü1.10: FILLETRAD, OFFSETDIST, PDMODE…
 import * as C1 from './commands/draw.js';
+import * as RC from './commands/revcloud.js';
 import * as C2 from './commands/modify.js';
 import { explodeCommand } from './commands/explode.js';
 import * as C3 from './commands/inquiry.js';
@@ -337,6 +338,7 @@ export class Editor {
       this.drag = d.live ? d : null;
     }
     this.updateCursor(sx, sy);
+    if (this.ptTool) this.tool.onHover?.(this.cursor); // serbest çizim (SKETCH, REVCLOUD)
     SEL.pointerMove(this, [sx, sy]);
     if (!this.ptTool && !d) {
       SEL.updateHover(this, [sx, sy]); // Ü3.1: SELECTIONPREVIEW
@@ -606,10 +608,11 @@ export class Editor {
 
   /** UCS simgesi: orijin görünürse orijinde, değilse sol altta */
   drawUcsIcon(ctx, r) {
-    if (this.app.inLayout && !this.ucs) return; // paftada yalnız paftanın kendi UCS'si varsa
+    const vis = SYSVARS.has('UCSICON') ? SYSVARS.get('UCSICON') : 3; // 1 görünür, +2 orijinde
+    if (!(vis & 1) || (this.app.inLayout && !this.ucs)) return; // paftada yalnız paftanın kendi UCS'si varsa
     const c = this.ucs, a = (c?.a || 0) + (r.layout?.active ? vpTwist(r.layout.active.vp) : 0);
     let [sx, sy] = c ? r.toScreen(c.o[0], c.o[1]) : [0, 0];
-    const [gx, gy, gw, gh] = regionOf(r), atOrigin = c && sx > gx + 20 && sy > gy + 20 && sx < gx + gw - 60 && sy < gy + gh - 20; // bölge: tuval, bölme (VPORTS) ya da pencere
+    const [gx, gy, gw, gh] = regionOf(r), atOrigin = c && (vis & 2) && sx > gx + 20 && sy > gy + 20 && sx < gx + gw - 60 && sy < gy + gh - 20; // bölge: tuval, bölme (VPORTS) ya da pencere
     if (!atOrigin) { sx = gx + 30; sy = gy + gh - 70; }
     const L = 34, dx = Math.cos(a), dy = -Math.sin(a);
     ctx.save(); ctx.lineWidth = 1.5; ctx.font = '11px system-ui, sans-serif';
@@ -1376,18 +1379,6 @@ function drawMeasure(ctx, r, m) {
   ctx.restore();
 }
 
-function cloudVerts(x0, y0, x1, y1, arc) {
-  const corners = [[Math.min(x0, x1), Math.min(y0, y1)], [Math.max(x0, x1), Math.min(y0, y1)], [Math.max(x0, x1), Math.max(y0, y1)], [Math.min(x0, x1), Math.max(y0, y1)]];
-  const v = [];
-  for (let i = 0; i < 4; i++) {
-    const a = corners[i], b = corners[(i + 1) % 4];
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const n = Math.max(1, Math.round(L / arc));
-    for (let k = 0; k < n; k++) v.push({ x: a[0] + ((b[0] - a[0]) * k) / n, y: a[1] + ((b[1] - a[1]) * k) / n, bulge: 0.55 });
-  }
-  return v;
-}
-
 const TOOLS = {
   pan: () => ({ prompt: t('Kaydır: sürükleyin (Esc: çıkış)') }),
   zoom: (ed) => zoomTool(ed, { linePath }), // Ü1.3: src/cmdline/zoom.js
@@ -1433,29 +1424,7 @@ const TOOLS = {
     },
   }),
 
-  cloud: (ed) => {
-    const t = {
-      prompt: i18n.t('REVİZYON BULUTU — İlk köşe'), pts: [],
-      base: () => t.pts[0],
-      onPoint(p) {
-        if (!t.pts.length) { t.pts.push(p); ed.setPrompt(i18n.t('REVİZYON BULUTU — Karşı köşe')); return; }
-        const a = t.pts[0];
-        const arc = Math.max(Math.abs(p[0] - a[0]), Math.abs(p[1] - a[1])) / 8;
-        ed.doc.addEntities(i18n.t('Revizyon bulutu'), [{ type: 'LWPOLYLINE', ...ed.markupLayer(), flag: 1, constantWidth: 0, vertices: cloudVerts(a[0], a[1], p[0], p[1], arc) }]);
-        ed.finishTool(i18n.t('Revizyon bulutu eklendi (katman: {layer})', { layer: ed.markupLayer().layer }));
-      },
-      preview(ctx, r, c) {
-        if (!t.pts.length) return;
-        const a = t.pts[0];
-        const arc = Math.max(Math.abs(c[0] - a[0]), Math.abs(c[1] - a[1])) / 8 || 1;
-        const v = cloudVerts(a[0], a[1], c[0], c[1], arc);
-        const pts = bulgePts(v, true);
-        const P = []; for (let i = 0; i < pts.length; i += 2) P.push([pts[i], pts[i + 1]]);
-        linePath(ctx, r, P);
-      },
-    };
-    return t;
-  },
+  cloud: RC.revcloudTool, donut: RC.donutTool, // src/commands/revcloud.js
 
   note: (ed) => {
     const t = {
@@ -1841,7 +1810,7 @@ const TOOLS = {
 
   dimlin: (ed) => CD.linearDimTool(ed, false), dimal: (ed) => CD.linearDimTool(ed, true), // src/commands/dims.js
   dimrad: (ed) => CD.radialDimTool(ed, 'rad'), dimdia: (ed) => CD.radialDimTool(ed, 'dia'), dimjogged: (ed) => CD.radialDimTool(ed, 'jog'),
-  dimang: CD.angularDimTool, dimarc: CD.arcLengthDimTool, dimord: CD.ordinateDimTool, donut: CD.donutTool,
+  dimang: CD.angularDimTool, dimarc: CD.arcLengthDimTool, dimord: CD.ordinateDimTool,
 
   // matchprop (ÖZELLİK EŞLE): src/ext/geomtools.js — Ayarlar (A) seçeneği ve pencere ile hedef seçimiyle
 };

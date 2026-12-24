@@ -40,4 +40,3 @@ Seçili nesneleri dikdörtgen ızgarada ya da bir yol boyunca çoğaltır. Kod: 
 - ARRAYEDIT öğe bazında düzenleme (kaynak değiştirme/öğe silme) ve 3B "seviye" desteklemez; ayrı nesneye dönüştürmek için PARÇALA (X).
 - X/Y ölçeği eşit olmayan dizilerde ARRAYEDIT ile açı değiştirilemez.
 - ELLIPSE yolu tur başına 1440 noktalı, SPLINE yolu geometry.js örneklemesiyle (kontrol noktalı NURBS en çok 400 adım; yalnız uydurma noktalı spline, VoltCAD'in çizdiği Catmull-Rom eğrisi, parça başına 12 adım) çokgenleştirilir; bu yollarda konum/teğet yaklaşıktır (testte tam elipste < 5·10⁻³ birim).
-- Komut adları (ARRAYRECT, ARRAYPATH, ARRAYEDIT ve Türkçe karşılıkları) komut satırı otomatik tamamlamasında listelenmez (otomatik tamamlama yalnız çekirdek komut tablosunu okur); yazılınca çalışır.

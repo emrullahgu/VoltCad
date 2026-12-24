@@ -250,7 +250,7 @@ function render(el) {
     const amt = L.status === 'ok' || L.status === 'warn' ? money(L.amount, cur) : L.amountForeign != null ? money(L.amountForeign, L.currency) : '';
     const flag = L.status === 'ok' ? '' : L.status === 'skip' ? '—' : L.status === 'unmapped' ? '○' : '⚠';
     const tr = h('tr', { title: [L.poz ? `${L.poz}: ${L.pozDesc}` : STATUS_TEXT[L.status] && t(STATUS_TEXT[L.status]), ...L.warnings].filter(Boolean).join('\n'), onclick: () => { if (open) UI.open.delete(L.key); else UI.open.add(L.key); drawTable(); } },
-      h('td', {}, h('span', { style: L.status === 'ok' ? '' : L.status === 'unmapped' || L.status === 'skip' ? 'opacity:.65' : 'color:var(--danger)' }, `${flag ? flag + ' ' : ''}${itemShown(L, st)}`),
+      h('td', {}, h('span', { style: L.status === 'ok' ? '' : L.status === 'unmapped' || L.status === 'skip' ? 'opacity:max(.65, var(--dim-min))' : 'color:var(--danger)' }, `${flag ? flag + ' ' : ''}${itemShown(L, st)}`),
         L.poz ? h('div', { class: 'muted', style: 'font-size:11px' }, `${L.poz}${L.ref?.auto ? t(' (oto)') : ''}${L.wastePct ? t(' · fire %{wastePct}', { wastePct: qtyF(L.wastePct) }) : ''}`) : null),
       h('td', { class: 'n' }, `${qtyF(L.qty)} ${unitShown(L.unit)}`),
       h('td', { class: 'n' }, amt));

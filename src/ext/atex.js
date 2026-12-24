@@ -270,7 +270,7 @@ function sourceCard(s0, rebuild) {
           if (!k) return;
           s.zones.push(normalizeZoneEntry({ zone: k, r_m: r }));
         }, true) }, t('+ bölge')))),
-    warns.length ? h('div', {}, ...warns.map((w) => h('div', { style: 'color:#c98a00;font-size:12px' }, '⚠ ' + w))) : null,
+    warns.length ? h('div', {}, ...warns.map((w) => h('div', { style: 'color:var(--warn);font-size:12px' }, '⚠ ' + w))) : null,
     h('div', { class: 'row', style: 'gap:6px;margin-top:4px' },
       h('button', { class: 'btn small', type: 'button', onclick: () => { const r = drawZones(modelDoc(), [sid]); say(t('{sid}: {added} nesne çizildi', { sid, added: r.added })); } }, t('Bu kaynağı çiz')),
       h('button', { class: 'btn small', type: 'button', 'data-ex': `${sid}-del`, onclick: () => {
@@ -302,7 +302,7 @@ function estimateDialog(target) {
         h('div', {}, t('x = {x_m} m → önerilen yayılım r = {r_m} m', { x_m: fmt(last.x_m, 3), r_m: fmt(last.r_m, 1) })),
         h('div', { class: 'muted', style: 'font-size:11px' }, t('{v} (p/pa = {ratio}, sınır {crit}); eşdeğer çap {d_eff_mm} mm', { v: last.choked ? t('Kısılmış akış') : t('Kısılmamış akış'), ratio: fmt(last.ratio, 2), crit: fmt(last.crit, 2), d_eff_mm: fmt(last.d_eff_mm, 2) })),
         h('div', { class: 'bad', style: 'font-size:12px' }, `${last.method}`),
-        ...last.warnings.map((w) => h('div', { style: 'color:#c98a00;font-size:12px' }, '⚠ ' + w)),
+        ...last.warnings.map((w) => h('div', { style: 'color:var(--warn);font-size:12px' }, '⚠ ' + w)),
         h('ul', { style: 'font-size:11px;margin:4px 0 0 16px' }, ...last.assumptions.map((a) => h('li', {}, a))));
     };
     const field = (k, label, title = null) => [h('label', { title }, label), h('input', { type: 'number', step: 'any', value: inp[k], 'data-ex': `est-${k}`, oninput: (e) => { inp[k] = e.target.value; run(); } })];
@@ -352,7 +352,7 @@ function listDialog() {
         h('div', {}, t('{length} bölge, {length2} ekipman; {v}{v2}', { length: a.zones.length, length2: a.rows.length, v: bad ? t('{bad} uygun değil / denetlenemedi', { bad }) : t('tümü uygun'), v2: a.zoneNotes.length ? t(' — {length} bölgede madde verisi eksik', { length: a.zoneNotes.length }) : '' })),
         a.rows.length ? h('div', { style: 'max-height:55vh;overflow:auto;margin-top:6px' }, h('table', { class: 'count-table', 'data-ex': 'list' }, head, ...rows))
           : h('p', { class: 'note' }, t('Bölgelerin içinde ekipman (VoltCAD sembolü, katalog bağlantılı ya da Ex işaretli blok) yok.')),
-        ...a.zoneNotes.map((z) => h('div', { style: 'color:#c98a00;font-size:12px' }, t('⚠ {v}{v2}: madde verisi eksik ({v3})', { v: ZONES[z.zone].label, v2: z.sid ? ` (${z.sid})` : '', v3: z.missing.join(', ') }))));
+        ...a.zoneNotes.map((z) => h('div', { style: 'color:var(--warn);font-size:12px' }, t('⚠ {v}{v2}: madde verisi eksik ({v3})', { v: ZONES[z.zone].label, v2: z.sid ? ` (${z.sid})` : '', v3: z.missing.join(', ') }))));
       body._audit = a;
     };
     build();
@@ -393,7 +393,7 @@ function markDialog(ed) {
         p.dust ? h('div', {}, t('Toz: {part}', { part: partText(p.dust, true) })) : null,
         p.ta ? h('div', {}, `Ta: ${p.ta[0]} … ${p.ta[1]} °C`) : null,
         p.cert ? h('div', {}, t('Sertifika: {cert}', { cert: p.cert })) : null,
-        ...p.errors.map((x) => h('div', { class: 'bad' }, x)), ...p.warnings.map((x) => h('div', { style: 'color:#c98a00' }, '⚠ ' + x)));
+        ...p.errors.map((x) => h('div', { class: 'bad' }, x)), ...p.warnings.map((x) => h('div', { style: 'color:var(--warn)' }, '⚠ ' + x)));
     };
     show();
     const nonEq = ids.filter((id) => !isEquipment(ed.doc.items.get(id).e)).length;

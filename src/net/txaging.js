@@ -16,6 +16,7 @@
 //   Isıl sabitler Tablo 5'ten (soğutma türüne göre önerilen değerler); trafoya özgü değerler girilebilir.
 //   Sınırlar Tablo 4 (normal çevrimsel / uzun süreli acil / kısa süreli acil yükleme).
 // Kayıp oranı R = Pk/P0 kayıp verisinden (src/net/sources.js transformerLossRatio) alınır.
+import { inkOn } from '../chartink.js';
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
 import { csvRow } from '../csvout.js';
 
@@ -241,6 +242,7 @@ export function maxProfileScale(input, { limitH = null, tol = 0.002 } = {}) {
 export function agingChartSvg(res, { w = 560, h = 220, dark = false } = {}) {
   if (!res?.ok) return '';
   const fg = dark ? '#ddd' : '#333', grid = dark ? '#444' : '#ddd';
+  const ink = (s) => s.replace(/fill="(#[0-9a-f]{3})"/g, (_, c) => `fill="${inkOn(c, dark ? '#1b1f26' : '#f3f5f8')}"`); // yazılar pencere zemininde okunsun
   const L = 42, Rm = 36, T = 12, B = 26, W = w - L - Rm, H = h - T - B;
   const rows = res.rows;
   const lim = res.lim?.h;
@@ -253,14 +255,14 @@ export function agingChartSvg(res, { w = 560, h = 220, dark = false } = {}) {
   const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="sans-serif" font-size="10">`];
   for (let v = y0; v <= y1; v += 10) parts.push(`<line x1="${L}" x2="${L + W}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${grid}"/><text x="${L - 4}" y="${(Y(v) + 3).toFixed(1)}" text-anchor="end" fill="${fg}">${v}</text>`);
   for (let hh = 0; hh <= 24; hh += 3) parts.push(`<text x="${X(hh * 60).toFixed(1)}" y="${h - 10}" text-anchor="middle" fill="${fg}">${String(hh).padStart(2, '0')}</text>`);
-  for (let k = 0; k <= kMax + 1e-9; k += 0.5) parts.push(`<text x="${L + W + 4}" y="${(YK(k) + 3).toFixed(1)}" fill="#7a5">${k.toFixed(1).replace('.', decimalSep(getOutLang()))}</text>`);
-  if (lim) parts.push(tOut('<line x1="{L}" x2="{v1}" y1="{v2}" y2="{v2}" stroke="#c33" stroke-dasharray="5 3"/><text x="{v3}" y="{v4}" fill="#c33">θh sınırı {lim} °C</text>', { L, v1: L + W, v2: Y(lim).toFixed(1), v3: L + 4, v4: (Y(lim) - 3).toFixed(1), lim }));
+  for (let k = 0; k <= kMax + 1e-9; k += 0.5) parts.push(ink(`<text x="${L + W + 4}" y="${(YK(k) + 3).toFixed(1)}" fill="#7a5">${k.toFixed(1).replace('.', decimalSep(getOutLang()))}</text>`));
+  if (lim) parts.push(ink(tOut('<line x1="{L}" x2="{v1}" y1="{v2}" y2="{v2}" stroke="#c33" stroke-dasharray="5 3"/><text x="{v3}" y="{v4}" fill="#c33">θh sınırı {lim} °C</text>', { L, v1: L + W, v2: Y(lim).toFixed(1), v3: L + 4, v4: (Y(lim) - 3).toFixed(1), lim })));
   parts.push(`<path d="${path((r) => r.K, YK)}" fill="none" stroke="#7a5" stroke-width="1"/>`);
   parts.push(`<path d="${path((r) => r.thetaA)}" fill="none" stroke="#888" stroke-width="1"/>`);
   parts.push(`<path d="${path((r) => r.thetaO)}" fill="none" stroke="#36c" stroke-width="1.5"/>`);
   parts.push(`<path d="${path((r) => r.thetaH)}" fill="none" stroke="#d62" stroke-width="1.8"/>`);
   parts.push(`<rect x="${L}" y="${T}" width="${W}" height="${H}" fill="none" stroke="${fg}"/>`);
-  parts.push(tOut('<text x="{v1}" y="{v2}" text-anchor="end" fill="{fg}"><tspan fill="#d62">θh</tspan>  <tspan fill="#36c">θo</tspan>  <tspan fill="#888">θa</tspan> (°C, sol)  <tspan fill="#7a5">K (p.u., sağ)</tspan></text>', { v1: L + W - 4, v2: T + 12, fg }));
+  parts.push(ink(tOut('<text x="{v1}" y="{v2}" text-anchor="end" fill="{fg}"><tspan fill="#d62">θh</tspan>  <tspan fill="#36c">θo</tspan>  <tspan fill="#888">θa</tspan> (°C, sol)  <tspan fill="#7a5">K (p.u., sağ)</tspan></text>', { v1: L + W - 4, v2: T + 12, fg })));
   parts.push(`<text x="${L + W / 2}" y="${h - 1}" text-anchor="middle" fill="${fg}">${tOut('saat')}</text></svg>`);
   return parts.join('');
 }

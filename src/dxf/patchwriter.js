@@ -123,9 +123,10 @@ export function takeSnapshot(doc) {
   for (const [k, st] of doc?.textStyles || []) styles.set(up(k), contentHash(st));
   for (const [k, def] of doc?.ltypes || []) ltypes.set(up(k), contentHash(def));
   if (doc?.layerStates instanceof Map) for (const [k, s] of doc.layerStates) lstates.set(k, contentHash(s));
+  const views = new Map([...(doc?.views || [])].map(([k, v]) => [up(k), contentHash(v)]));
   const groups = new Map();
   if (doc?.groups instanceof Map) for (const [k, g] of doc.groups) groups.set(up(k), { name: g.name, desc: g.desc || '', selectable: g.selectable !== false, unnamed: !!g.unnamed, ids: [...(g.ids || [])] });
-  return { duid: doc?.uid || null, x2: x2State(doc), dims: dimState(doc), pages: pageState(doc), unitMm: unitToMeter(doc?.units) * 1000, ents, parts, bare, blocks, layers, luid, styles, ltypes, lstates, groups, own: ownNod(doc), layNames: stampLayouts(doc), hdr: { units: doc?.units, ltscale: doc?.ltscale, psltscale: doc?.psltscale } };
+  return { duid: doc?.uid || null, x2: x2State(doc), dims: dimState(doc), pages: pageState(doc), unitMm: unitToMeter(doc?.units) * 1000, ents, parts, bare, blocks, layers, luid, styles, ltypes, views, lstates, groups, own: ownNod(doc), layNames: stampLayouts(doc), hdr: { units: doc?.units, ltscale: doc?.ltscale, psltscale: doc?.psltscale } };
 }
 
 /** Bu yazımda yama yolu denenecek mi */
@@ -756,7 +757,7 @@ function patchCore(doc, P, ctx) {
     if (!st || !was) return;
     const kept = new Set();
     for (const [k, v] of cur || []) {
-      const rn = tabRenames[table].get(up(k));
+      const rn = tabRenames[table]?.get(up(k)); // VIEW'da ad izi yok: silinen + eklenen kayıt
       if (rn && !drop.has(rn.si)) {
         const fi = ft?.byName.get(up(k)), gc = table === 'LTYPE' ? 6 : 7, name = v.name || k;
         for (const i of refs.name.get(table + '|' + rn.old) || []) { // korunan kayıtlar ve başlık ($TEXTSTYLE …) yeni adı izler
@@ -784,6 +785,7 @@ function patchCore(doc, P, ctx) {
   };
   tableDiff('LTYPE', doc.ltypes, snap.ltypes, new Set(['BYLAYER', 'BYBLOCK', 'CONTINUOUS']));
   tableDiff('STYLE', doc.textStyles, snap.styles, new Set(['STANDARD']));
+  tableDiff('VIEW', doc.views, snap.views, new Set());
 
   // ---------- ölçü stilleri: değişen değişken kaynak kaydında yerinde yamanır (VoltCAD'in modellemediği gruplar aynen), yeni stil eklenir
   const dimNow = dimState(doc);

@@ -276,7 +276,7 @@ function stateManager() {
             st.desc ? h('p', { class: 'muted', style: 'margin:0 0 4px' }, st.desc) : null,
             h('p', { class: 'muted vc-ls-note', style: 'margin:0' }, tn('{n} katman ({vis} görünür){current}{missing}', st.layers.length, { vis, current: st.current ? t(' · geçerli: {current}', { current: st.current }) : '', missing: missing.length ? tn(' · {n} katman çizimde yok', missing.length) : '' })),
             h('details', {}, h('summary', { class: 'muted vc-ls-note' }, t('Katmanlar')),
-              h('div', { class: 'vc-ls-lay' }, ...st.layers.map((L) => h('div', { class: 'vc-ls-note', style: present.has(fold(L.name)) ? '' : 'opacity:.5' },
+              h('div', { class: 'vc-ls-lay' }, ...st.layers.map((L) => h('div', { class: 'vc-ls-note', style: present.has(fold(L.name)) ? '' : 'opacity:max(.5, var(--dim-min))' },
                 `${L.name}: ${L.off ? tc('katman', 'kapalı') : tc('katman', 'açık')}${L.frozen ? t(', donuk') : ''}${L.locked ? t(', kilitli') : ''}, ${L.color}, ${L.lt || 'CONTINUOUS'}, ${L.lw == null ? t('varsayılan') : (L.lw / 100).toFixed(2) + ' mm'}${L.transparency ? `, %${L.transparency}` : ''}`))))),
           h('div', { class: 'vc-ls-sec' }, h('h3', {}, t('Geri yüklenecek özellikler')), pc.el,
             h('label', { class: 'chk' }, offMissing, t('Durumda bulunmayan katmanları kapat')),

@@ -1,5 +1,6 @@
 // Ağ harmonik çalışması (HARMONIKAG) için rapor bölümü, CSV ve frekans taraması grafiği — saf mantık, DOM yok.
 // Kullanan: src/ext/harmflow.js · Belge: docs/features/harmflow.md
+import { inkOn } from '../chartink.js';
 import { LAWS, SKIN, TRIPLEN, HF_REFS } from './harmflow.js';
 import { FILTER_TYPES } from './filters.js';
 import { limitsCitation } from './harmlimits.js';
@@ -78,7 +79,7 @@ export function scanSvg(scan, { theme = 'dark', width = 640, height = 260, order
     s.Z.forEach((z, i) => { if (z == null || !Number.isFinite(z)) { pen = false; return; } d += `${pen ? 'L' : 'M'}${r2(X(hs[i]))},${r2(Y(z))}`; pen = true; });
     const c = T.series[k % T.series.length];
     o.push(`<path d="${d}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"><title>${esc(s.name)}</title></path>`);
-    o.push(`<text x="${r2(m.l + 6 + k * 120)}" y="${m.t + 11}" font-size="10" fill="${c}">■ ${esc(s.name.slice(0, 18))}</text>`);
+    o.push(`<text x="${r2(m.l + 6 + k * 120)}" y="${m.t + 11}" font-size="10" fill="${inkOn(c, T.bg === 'none' ? '#1b1f26' : T.bg)}">■ ${esc(s.name.slice(0, 18))}</text>`);
   });
   for (const r of scan.resonances || []) {
     if (r.type !== 'parallel' || !ser.some((s) => s.id === r.node)) continue;

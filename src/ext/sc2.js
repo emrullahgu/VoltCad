@@ -86,7 +86,7 @@ async function exportCsv() {
 const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const kA = (v, d = 2) => (v == null ? '—' : nf(v / 1000, d));
 const kAi = (inf, v, d = 2) => (inf && v == null ? '∞' : kA(v, d)); // sonsuz kaynaklı modda en büyük akım verilmez
-const SEV = { error: [t('Hata'), 'var(--danger)'], warn: [t('Uyarı'), '#e0a030'], unchecked: [t('Denetlenemedi'), '#a080e0'], info: [t('Bilgi'), 'var(--muted)'] };
+const SEV = { error: [t('Hata'), 'var(--danger)'], warn: [t('Uyarı'), 'var(--warn)'], unchecked: [t('Denetlenemedi'), 'var(--unchecked)'], info: [t('Bilgi'), 'var(--muted)'] };
 
 // ---------------- sekme ----------------
 let panelEl = null, timer = 0;

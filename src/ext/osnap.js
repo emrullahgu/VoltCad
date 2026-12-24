@@ -9,6 +9,7 @@ import * as S from '../snaps.js';
 import { isSnapMenuClick } from '../platform.js';
 import { t } from '../i18n.js';
 import { uiHasKeys } from '../ui/focus.js';
+import { isLightTheme } from '../ui/theme.js';
 import { SYSVARS } from '../sysvars.js';
 import { parseColor } from '../options/sysvars.js'; // Ü5.5
 import { POLAR_INCS, POLARMODE_BITS, parseAddAng, formatAddAng, MAX_ADDANG } from '../tracking.js'; // Ü1.8
@@ -453,7 +454,7 @@ function glyphCanvas(k) {
   const dpr = window.devicePixelRatio || 1;
   c.width = 18 * dpr; c.height = 18 * dpr;
   const ctx = c.getContext('2d');
-  if (ctx) { ctx.scale(dpr, dpr); ctx.strokeStyle = '#1fbf6a'; ctx.lineWidth = 1.6; ctx.beginPath(); S.glyphPath(ctx, k, 9, 9, 5.5); ctx.stroke(); }
+  if (ctx) { ctx.scale(dpr, dpr); ctx.strokeStyle = isLightTheme() ? '#116531' : '#1fbf6a'; ctx.lineWidth = 1.6; ctx.beginPath(); S.glyphPath(ctx, k, 9, 9, 5.5); ctx.stroke(); }
   return c;
 }
 

@@ -488,7 +488,7 @@ function writeDxf(doc, opts) {
         if (e.type === 'POLYLINE2D') return writePolyline(e, owner, { out, common }, (q, a0) => writePassAttrib(q, a0, extW));
         const v = (e.vertices || []).filter((q) => !(q.flag & 16));
         common('LWPOLYLINE', e, owner, 'AcDbPolyline');
-        out.i(90, v.length); out.i(70, e.flag & 129); // 1 kapalı, 128 çizgi tipi üretimi
+        out.i(90, v.length); out.i(70, (e.flag || 0) & 129); // 1 kapalı, 128 çizgi tipi üretimi
         const W = polyWidths(e, v);
         if (W.constant) out.f(43, W.constant);
         if (e.elevation) out.f(38, e.elevation);

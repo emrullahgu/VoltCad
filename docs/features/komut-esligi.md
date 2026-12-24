@@ -4,6 +4,8 @@ Kod: `src/commands/` (`draw.js`, `modify.js`, `corner.js`, `blend.js`, `explode.
 
 Çekirdek çizim, düzenleme ve sorgu komutları AutoCAD'in sorduğu sırayla sorar. Seçenekler, `<varsayılan>` değerler ve hatırlanan ayarlar da AutoCAD'dekiler gibidir.
 
+Bütün 2B komut, takma ad ve değişkenlerin çalıştırılmış durumu: [komut denetimi](../arastirma/2026-12-24-komut-denetimi.md). REVCLOUD, DONUT, SKETCH, VIEW, TIME ve Express araçları: [komut-denetimi.md](komut-denetimi.md).
+
 ## Kullanım
 
 - Seçenekler AutoCAD harfiyle ya da Türkçe karşılığıyla yazılır. Türkçe arayüzde de **AutoCAD harfi her zaman kendi seçeneğini seçer**. Bu yüzden bazı Türkçe seçeneklerin kısaltması ilk harf değildir: PLINE'da `U` Geri al kalsın diye Uzunluk `Z`'dir (`uZunluk`).
@@ -129,7 +131,7 @@ PDMODE nokta görünümünü seçer: 0 nokta, 1 yok, 2 artı, 3 çarpı, 4 çizg
 - **JOIN.** Birlikte seçilen nesnelerde seçim sırası önemsizdir: önce uç uca zincirler, sonra kalan eşdoğrusal çizgiler ve aynı çemberdeki yaylar kendi içinde birleşir (tek geri alma adımı). Spline, elips yayı ve 3B polyline içeren zincirler önce birleşir.
 - **PEDIT.** 3B polyline ve ağ düzenlenmez. Fit ve Spline'ın özgün köşeleri DXF'e yazılmaz; DXF'e eğrinin kendisi gider ve Decurve o dosyada geri dönemez.
 - **ALIGN.** Üçüncü nokta çifti yalnız 3B'de anlamlıdır; istem sorulur, nokta kabul edilmez.
-- **Seçim istemi.** Select objects isteminde W/C/F/ALL/P/L/R/A/U seçenekleri henüz yok (planda ayrı birim).
+- **Seçim istemi.** Select objects isteminin seçenekleri (W, C, F, WP, CP, ALL, P, L, R, A, U) için bkz. [secim.md](secim.md).
 - **Eylem kaydedici.** ESNET ve PEDIT önceden seçili nesnelerle başlatılırsa makro seçimi kaydetmez. Kayıtta önce komutu yazıp sonra seçin.
 
 ## Eski VoltCAD yazımları

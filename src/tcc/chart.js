@@ -1,5 +1,6 @@
 // TCC (zaman–akım) grafiği: model, SVG (sürüklenebilir ayar tutamaklarıyla), PDF ve çizim nesneleri (DOM'suz).
 // Eksen eşlemesi, PDF çizimi ve CAD nesneleri src/mvprot.js ile ortaktır (aynı görünüm).
+import { inkOn } from '../chartink.js';
 import { chartAxes, chartEntities, drawChartPdf, PALETTE, tickA, tickT } from '../mvprot.js';
 import { PdfDoc } from '../pdfdoc.js';
 import { tripModel, deviceBand, deviceLabel } from './devices.js';
@@ -113,15 +114,15 @@ export function tccChartSvg(m, { w = 760, h = 520, dark = false, handles = false
     if (k.shape === 'x') o.push(`<path d="M${x - s} ${y - s}L${x + s} ${y + s}M${x - s} ${y + s}L${x + s} ${y - s}" stroke="${k.color}" stroke-width="2"/>`);
     else if (k.shape === 'd') o.push(`<path d="M${x} ${y - s - 1}L${x + s + 1} ${y}L${x} ${y + s + 1}L${x - s - 1} ${y}Z" fill="${k.color}"/>`);
     else if (k.shape === 'bar') o.push(`<line x1="${x}" y1="${y - 10}" x2="${x}" y2="${y + 10}" stroke="${k.color}" stroke-width="2"/>`);
-    if (k.label) o.push(`<text x="${(x + 7).toFixed(1)}" y="${(y - 6).toFixed(1)}" font-size="10" fill="${k.color}">${esc(k.label)}</text>`);
+    if (k.label) o.push(`<text x="${(x + 7).toFixed(1)}" y="${(y - 6).toFixed(1)}" font-size="10" fill="${inkOn(k.color, bg)}">${esc(k.label)}</text>`);
   }
   o.push('</g>');
-  m.vlines.forEach((v, i) => o.push(`<text x="${(X(v.I) + 3).toFixed(1)}" y="${h - A.mb - 6 - i * 12}" font-size="10" fill="${v.color}">${esc(v.label)}</text>`));
+  m.vlines.forEach((v, i) => o.push(`<text x="${(X(v.I) + 3).toFixed(1)}" y="${h - A.mb - 6 - i * 12}" font-size="10" fill="${inkOn(v.color, bg)}">${esc(v.label)}</text>`));
   if (handles) for (const hd of m.handles) {
     const x = X(hd.I), y = Y(hd.t);
     const cur = hd.axis === 'I' ? 'ew-resize' : 'move';
     o.push(`<g class="tcc-h" data-dev="${esc(hd.devId)}" data-param="${hd.param}" style="cursor:${cur}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="transparent"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="${bg}" stroke="${hd.color}" stroke-width="2"/>`
-      + `<text x="${(x + 7).toFixed(1)}" y="${(y + 14).toFixed(1)}" font-size="9" fill="${hd.color}">${esc(hd.ground ? 'G' : hd.param === 'Isd' ? 'S' : hd.param === 'Ii' ? 'I' : 'L')}</text></g>`);
+      + `<text x="${(x + 7).toFixed(1)}" y="${(y + 14).toFixed(1)}" font-size="9" fill="${inkOn(hd.color, bg)}">${esc(hd.ground ? 'G' : hd.param === 'Isd' ? 'S' : hd.param === 'Ii' ? 'I' : 'L')}</text></g>`);
   }
   const lw = Math.min(380, w * 0.5), lx = w - A.mr - lw - 4, ly = A.mt + 4;
   if (m.legend.length) {

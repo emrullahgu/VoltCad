@@ -230,9 +230,9 @@ export class CadDocument {
   }
 
   /** VoltCAD yerel proje biçiminden yükle (.vcad) */
-  loadNative(o, name) {
+  loadNative(o, name, { migrated = false } = {}) {
     clearErased(this);
-    o = migrateVcad(o); // v1 → v2 …: kalıcı UID'ler (vcad-migrate.js)
+    if (!migrated) o = migrateVcad(o); // v1 → v2 …: kalıcı UID'ler (vcad-migrate.js)
     this.uid = o.uid;
     this.name = name;
     this.layers.clear(); this.blocks.clear(); this.items.clear(); this.order = [];
@@ -345,7 +345,7 @@ export class CadDocument {
   }
 
   isVisible(it) {
-    if (!layerShown(this.layers, it.e.layer) || editingFrozen(this, it.e.layer)) return false;
+    if (!layerShown(this.layers, it.e.layer) || editingFrozen(this, it.e.layer) || this._isoHidden?.has(it.id)) return false; // _isoHidden: ISOLATEOBJECTS / HIDEOBJECTS
     return !(it.e?._anno && annoHidden(this, it.e)); // anno/annoscale: ANNOALLVISIBLE = 0 iken geçerli ölçeği desteklemeyen
   }
 

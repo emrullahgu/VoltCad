@@ -5,6 +5,7 @@ import { mipFor } from './raster/mip.js';
 import { tileFor } from './raster/pdfrender.js'; // r6
 import { displayColor } from './colors.js';
 import { CAP } from './geometry.js';
+import { displayModes, displayPrims } from './dispmode.js'; // FILL / QTEXT
 import { ltypeTextsFor, DEFAULT_FONT } from './textltype.js';
 import { withFallbacks } from './fontstack.js';
 import { orderedCandidates } from './perf.js';
@@ -360,11 +361,12 @@ export class Renderer {
     let tick = 0;
     // yakın görünümde yalnız ızgara adayları (çizim sırası korunur); uzakta doc.order
     // anno/annoscale: pencerede büyüyen ek açıklamalı nesneler için ızgara sorgusu payı (kayıtlı sınır CANNOSCALE boyutunda)
+    const dMode = displayModes(doc);
     const aPad = annoView?.pad && doc.order.length >= 4096 ? annoView.pad() : 0;
     for (const id of orderedCandidates(doc, vx0 - aPad, vy0 - aPad, vx1 + aPad, vy1 + aPad)) {
       if ((++tick & 127) === 0 && performance.now() >= dl) { dl = yield; this._lockAlpha = lockA; this._cull = opts.cull || null; }
       let it = doc.items.get(id);
-      if (!it || !pickBox(it)) continue;
+      if (!it || !pickBox(it) || doc._isoHidden?.has(id)) continue; // ISOLATEOBJECTS / HIDEOBJECTS
       if (annoView && it.e._anno) { const v = annoView(it); if (!v || !v.bbox) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox }; }
       const b = it.bbox || [vx0, vy0, vx1, vy1]; // r6: sonsuz çizgi görünüme kırpılır
       if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
@@ -372,7 +374,7 @@ export class Renderer {
       this._entAlpha = it.e.transparencyType === 3 ? Math.max(0.1, ((it.e.transparency ?? 255) & 255) / 255) : null;
       // çok küçük varlıklar tek nokta olarak
       const pxSize = Math.max(b[2] - b[0], b[3] - b[1]) * s;
-      for (let p of it.prims) {
+      for (let p of dMode ? displayPrims(it.prims, dMode, it.e.type) : it.prims) {
         if (!this.doc.primVisible(p) || (opts.noPlot && (p.noplot || p.oleFrame || opts.noPlot.has(p.layer)))) continue; // noPlot: baskıda çizilmeyen katmanlar
         if (p.infinite && !(p = clipInfinite(p, [vx0, vy0, vx1, vy1], (this.dashFor(p, s, ltK) || []).reduce((n, v) => n + v, 0) / s))) continue;
         const col = it.e._paper ? opts.bg ?? this.backColor(opts.darkBg) : this.colorOf(p, dark); // _paper: PDF'in kâğıt beyazı (src/viewer/pdfopen.js)

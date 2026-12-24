@@ -188,10 +188,9 @@ async function matchprop(eng) {
 
 // ------------------------------------------------------------------ çizim
 async function donutCmd(eng) {
-  const app = eng.host.app || {}, st = app.donut || { din: 0, dout: 1 };
-  const din = await eng.val(t('İç çap: '), { def: st.din }), dout = await eng.val(t('Dış çap: '), { def: st.dout });
+  const din = await eng.val(t('İç çap: '), { def: eng.getVar('DONUTID') }), dout = await eng.val(t('Dış çap: '), { def: eng.getVar('DONUTOD') });
   if (!(din >= 0 && dout > din && Number.isFinite(dout))) throw new LispError(t('Dış çap iç çaptan büyük olmalı'));
-  app.donut = { din, dout };
+  eng.setVar('DONUTID', din); eng.setVar('DONUTOD', dout); // etkileşimli HALKA ile ortak
   for (;;) { if (await eng.scriptEnd()) return; const r = await eng.ask(t('Halka merkezi: ')); if (r.end) return; eng.add(t('Halka'), [donut(r.p[0], r.p[1], din, dout, eng.props())]); }
 }
 async function solid(eng) {

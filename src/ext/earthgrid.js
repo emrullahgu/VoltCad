@@ -58,7 +58,7 @@ function formView(st, { lockDims = false, onChange }) {
     add(t('Yüzey özdirenci ρs [Ω·m]'), inp('rhoS'), t('Yüzey tabakası malzemesinin (ör. kırma taş) ıslak özdirenci — ölçüm/üretici verisi (proje kabulü)'));
     add(t('Yüzey kalınlığı hs [m]'), inp('hs', { min: '0' }), t('0: yüzey tabakası yok (Cs = 1, ρs = ρ)'));
     sec(t('Ağ geometrisi (dikdörtgen)'));
-    const lock = lockDims ? { disabled: true, style: 'opacity:.6', title: t('Seçilen dikdörtgenden alındı') } : {};
+    const lock = lockDims ? { disabled: true, style: 'opacity:max(.6, var(--dim-min))', title: t('Seçilen dikdörtgenden alındı') } : {};
     add(t('Ağ boyu Lx [m]'), inp('Lx', lock));
     add(t('Ağ eni Ly [m]'), inp('Ly', lock));
     add(t('İletken düzeni'), sel('mode', [['D', t('Aralık D ile')], ['N', t('İletken sayıları ile')]], true));
@@ -99,7 +99,7 @@ function formView(st, { lockDims = false, onChange }) {
   return wrap;
 }
 
-const WARN = 'color:#c98a00';
+const WARN = 'color:var(--warn)';
 /** Ayrıntılı sonuç (Hesap sekmesi) */
 function resultNodes(r, { full = true } = {}) {
   const { h, fmt } = getHost();

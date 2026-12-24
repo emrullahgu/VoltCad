@@ -152,8 +152,8 @@ export async function exportCsv() {
 }
 
 // ---------------- sekme ----------------
-const WARN = 'color:#c98a00';
-const SEVC = { error: 'var(--danger)', warn: '#c98a00', info: 'var(--muted)', unchecked: '#a080e0', dimfail: 'var(--danger)' };
+const WARN = 'color:var(--warn)';
+const SEVC = { error: 'var(--danger)', warn: 'var(--warn)', info: 'var(--muted)', unchecked: 'var(--unchecked)', dimfail: 'var(--danger)' };
 const NOTE = () => t('Yük akışı geri/ileri süpürme ile faz bazında (L1, L2, L3, N) karmaşık olarak çözülür. Pano eşzamanlılık katsayısı ks, panel.js ile aynı kabulle baranın giriş dalına uygulanır (devreler tam yükte). 3F yükler üçgen eşdeğeriyle (nötr akımı çekmez), 1F yükler faz-nötr bağlanır. Kablo direnci R(θ) = R20·[1 + α(θ − 20)] (R20: IEC 60228 ya da katalog), reaktans katalogdan ya da pano x alanından alınır; karşılıklı endüktans ve PE/toprak dönüş yolu ihmal edilir. Trafo ve şebeke empedansı c = 1 ile (K düzeltmesiz) alınır; jeneratör ve eviriciler uç gerilimi ayarlı ideal kaynaktır. "ΔU yaklaşık" aynı akım, R ve X ile calc.js biçimindeki doğrusal formüldür; "Σ%e panel.js" pano cetvelindeki (k = 56, ks dahil) değerdir. Sonuçlar tasarım kontrolüdür; ölçüm ve üretici verisi esastır.');
 
 export function render(el) {

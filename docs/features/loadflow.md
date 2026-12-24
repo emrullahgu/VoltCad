@@ -204,7 +204,7 @@ bir sağlayıcı kaydeder; boyutlandırma (2c-8) ve ağ şeması etiketleri sonu
 - Jeneratör / evirici gerilim ayarlı ideal kaynaktır; reaktif güç sınırı ve PV-bara davranışı modellenmez.
 - Faz iletkenleri arası karşılıklı empedans, PE / toprak dönüş yolu, CEP dışındaki nötr-PE bağlantıları ve kablo kapasitansı
   ihmal edilir. Çok kaynaklı ağlarda nötrler kaynakta topraklı (Vn = 0) kabul edilir.
-- Bara kanalı (dağıtık yük) ve segment ks henüz yoktur (S12 birimi).
+- Bara kanalı ([busbar.md](busbar.md)) tek dal olarak hesaba girer; kanal boyunca dağıtık yük ve segment ks yoktur.
 - 3F yükler üçgen eşdeğeridir; yıldız bağlı nötrlü 3F yük (ör. faz başına farklı 1F yük grubu) ayrı 1F devreler olarak girilmelidir.
 - Eşzamanlılık KCL'yi bilinçli olarak bozar; kayıplar tasarım tepe yükündedir (yıllık enerji için KAYIPRAPOR LLF kullanır).
 - Kompanzasyon kademe seçimi Qgerek'i aşmayan en büyük birim kattır; gerçek reaktif güç rölesi davranışı (gecikme, histerezis,

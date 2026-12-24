@@ -23,7 +23,7 @@ Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTED
 | `AUDIT` | `DENETLE` | Denetim raporu ve onarım |
 | `BLOCKPROPS` | `BLOKOZELLIK` | Blok tanımı özellikleri |
 
-`B` / `BLOCK` komut satırından hızlı blok yapar, `I` / `INSERT` Semboller sekmesini açar, `PU` / `PURGE` temizleme diyaloğunu açar.
+`B` / `BLOCK`, `I` / `INSERT` ve `PU` / `PURGE` bu diyalogları açar.
 
 ### Komut satırı komutları (`src/ext/blockcmds.js`)
 
@@ -153,7 +153,9 @@ Bütün komutlar inceleme modunda **yasaktır** (`src/review/mode.js REVIEW_DENY
 
 ## Entegrasyon (başka oturumların dosyaları)
 
+- `src/editor.js`: `B` / `BLOCK` → `blockdlg`, `I` / `INSERT` → `insertdlg`, `PU` / `PURGE` → `purgedlg`.
 - Blok alanları dosyaya bağlandı (`src/dxf/tableprops.js`): `description` → BLOCK 4; `units`, `explodable`, `scaleUniform` → R2007+ kaynakta BLOCK_RECORD 70 / 280 / 281. Bu gruplar DXF 2004'te yoktur: birim AutoCAD'in `ACAD` "DesignCenter Data" XDATA'sına, diğer ikisi `VOLTCAD` XDATA'sına yazılır. DWG'den birim ve parçalanabilirlik yalnız R2007+ dosyada okunur. Açıklayıcı işaret `VOLTCAD` XDATA'sında (`_blockanno`) gidip gelir; AutoCAD'in `AcadAnnotative` işareti okunur, doğrulanamadığı için yazılmaz.
+- Çekirdek `PURGE` taraması (`src/modify.js purgeInfo`) model + bütün paftalara bakar; yalnız eklenti yüklenmemişse kullanılan yedektir ve geri alınamaz.
 - Çekirdek `PURGE`, BEDIT gizleme süzgecinden etkilenmez.
 
 - **Dosya:** hiç eklemesi olmayan blok tanımı da DXF'e yazılır (önceden sessizce düşüyordu); yalnız PURGE siler. Anonim, dış referansa bağlı ve sayım tablosu blokları hariçtir. Eklemesi olmayan görünürlük durumlu bloğun ilk durumu yazılır. DXF'ten açılan çizimde adı değişen çizgi tipi ve yazı stili kaynak kaydında, tutamacı değişmeden yeni adı alır (`src/dxf/patchwriter.js`).

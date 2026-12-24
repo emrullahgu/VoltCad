@@ -52,7 +52,8 @@ export function crc32(data, seed = 0) {
 /** Ü7 fuzz: açılmış sayfa / bölüm boyu üst sınırı (bozuk boy alanı 4 GB ayırmaya çalışıyordu); gerçek dosyada sayfa ≈ 29 KB */
 export const R2004_MAX_BYTES = 256 * 1024 * 1024;
 
-export function decompress2004(src, outSize, from = 0, to = src.length) {
+/** partial: bozuk akışta hata vermez, bozulmadan önce açılabilen baş kısmı döner (src/dwg/repair.js; nesneler sonra CRC ile denetlenir) */
+export function decompress2004(src, outSize, from = 0, to = src.length, { partial = false } = {}) {
   if (!(outSize >= 0 && outSize <= R2004_MAX_BYTES)) throw new Error(N_('R2004 sıkıştırılmış veri bozuk (boy sınırı aşıldı)'));
   const dst = new Uint8Array(outSize); let d = 0; let s = from;
   const litLen = () => {
@@ -64,6 +65,7 @@ export function decompress2004(src, outSize, from = 0, to = src.length) {
   const longOff = () => { let t = 0; let x = src[s++]; if (x === 0) { t = 0xFF; while ((x = src[s++]) === 0) t += 0xFF; } return t + x; };
   const twoByte = () => { const a = src[s++], b2 = src[s++]; return [(a >> 2) | (b2 << 6), a & 3]; };
   const lit = (n) => { if (d + n > outSize || s + n > to) throw new Error(N_('R2004 sıkıştırılmış veri bozuk (taşma)')); dst.set(src.subarray(s, s + n), d); d += n; s += n; };
+  try {
   let [n, op] = litLen();
   lit(n);
   while (s < to) {
@@ -82,6 +84,7 @@ export function decompress2004(src, outSize, from = 0, to = src.length) {
     for (let k = 0; k < cb; k++) dst[d++] = dst[from2 + k];
     lit(ll);
   }
+  } catch (e) { if (!partial) throw e; }
   return d === outSize ? dst : dst.subarray(0, d);
 }
 
@@ -199,9 +202,11 @@ function dataPageHeader(b, at) {
 }
 
 /**
+ * tolerant (src/dwg/repair.js): bozuk / eksik veri sayfası bütün dosyayı reddettirmez; sayfanın okunabilen başı alınır, kalanı sıfırdır
+ * (pg.sumOk = false). Bu kip yazma yolunda KULLANILMAZ.
  * R2004+ dosyasını ayrıştır → {version, header, pages, sections: [{name, id, data (açılmış), pages, compressed, encrypted, maxSize}]}
  */
-export function parseR2004(input) {
+export function parseR2004(input, { tolerant = false } = {}) {
   const b = input instanceof Uint8Array ? input : new Uint8Array(input);
   const version = String.fromCharCode(...b.subarray(0, 6));
   if (!R2004_VERSIONS.includes(version)) throw new Error(N_('Bu kap okuyucusu yalnız R2004 / R2010 / R2013 / R2018 DWG dosyalarını açar (R2007 desteklenmez)'));
@@ -235,7 +240,8 @@ export function parseR2004(input) {
     if ((work += s.size + (s.compressed === 2 ? s.pageCount * s.maxSize : 0)) > 4 * R2004_MAX_BYTES) throw new Error(N_('R2004 bölüm haritası bozuk'));
     const out = new Uint8Array(s.size);
     for (const pg of s.pages) {
-      const loc = pages.get(pg.num); if (!loc) throw new Error(N_('R2004 sayfası bulunamadı'));
+      const loc = pages.get(pg.num);
+      if (!loc || (tolerant && loc.addr + 32 > b.length)) { if (tolerant) { pg.sumOk = false; pageSumBad++; continue; } throw new Error(N_('R2004 sayfası bulunamadı')); }
       const ph = dataPageHeader(b, loc.addr);
       const dataAt = loc.addr + 32;
       const dsum = pageChecksum(0, b, dataAt, dataAt + ph.csize);
@@ -244,8 +250,9 @@ export function parseR2004(input) {
       const hsum = pageChecksum(dsum, hh);
       pg.sumOk = dsum === ph.dataSum && hsum === ph.headerSum; if (!pg.sumOk) pageSumBad++;
       pg.header = ph; pg.addr = loc.addr; pg.pageSize = loc.size;
-      const chunk = s.compressed === 2 ? decompress2004(b, s.maxSize, dataAt, dataAt + ph.csize) : b.subarray(dataAt, dataAt + ph.csize);
+      const chunk = s.compressed === 2 ? decompress2004(b, s.maxSize, dataAt, dataAt + ph.csize, { partial: tolerant && !pg.sumOk }) : b.subarray(dataAt, dataAt + ph.csize);
       if (s.encrypted === 1) throw new Error(N_('Şifreli (parola korumalı) R2004 bölümü desteklenmiyor'));
+      if (tolerant && !(pg.offset >= 0 && pg.offset < s.size)) continue;
       out.set(chunk.subarray(0, Math.min(chunk.length, s.size - pg.offset)), pg.offset);
     }
     s.data = out;

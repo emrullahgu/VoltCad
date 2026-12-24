@@ -1,0 +1,66 @@
+// "Nasıl yapılır?": günlük işler için kısa adımlar. Yardım penceresinde sekme, yardım aramasında ilk sonuçlar;
+// docs/features/nasil-yapilir.md bu listeden üretilir (tools/build-help-index.mjs). Komutlar testte kayıtlara karşı denetlenir.
+import { t } from '../i18n.js';
+import { tokenize } from '../agent/tools/help.js';
+
+/** [{title, steps: [metin], cmds: [komut]}] — cmds: pencereden doğrudan çalıştırılabilen komutlar */
+export const howtos = () => [
+  { title: t('Sembolleri devreye bağla'), cmds: ['DEVRE'], steps: [
+    t('Sağ paneldeki Sembol sekmesinden priz, anahtar ve armatürleri yerleştirin.'),
+    t('Sembolleri seçip DEVRE yazın; pano, devre no ve sembol başına gücü girin.'),
+    t('Linye güzergâhı ve etiketi çizilir; güç ve uzunluk pano cetveline aktarılır.')] },
+  { title: t('Bütün devreleri otomatik oluştur ve denetle'), cmds: ['AUTODEVRE', 'TESISATDENETIM'], steps: [
+    t('AUTODEVRE yazın, devre başına en fazla sembol ve güç sınırını girin; semboller devrelere dağıtılır.'),
+    t('TESISATDENETIM atanmamış sembolleri ve cetvelle uyuşmayan devreleri listeler.')] },
+  { title: t('Pano cetveli ve tek hat şeması'), cmds: ['PANO'], steps: [
+    t('PANO yazın, panonun ve devrelerin verisini girin. Uygun olmayan değerler satırında gösterilir.'),
+    t('"Tek hat + cetveli çizime yerleştir" düğmesine basın ve çizimde yerini gösterin.')] },
+  { title: t('Gerilim düşümü ve kablo kesiti'), cmds: ['GERILIMDUSUMU'], steps: [
+    t('Kablo güzergâhını (çizgi ya da polyline) seçin ve GERILIMDUSUMU yazın.'),
+    t('"Seçimden al" uzunluğu doldurur. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.')] },
+  { title: t('Metraj ve hesap raporu'), cmds: ['METRAJ', 'RAPOR'], steps: [
+    t('METRAJ kablo boylarını, şalt malzemesini ve sembol adetlerini listeler; CSV olarak kaydedilir ya da çizime konur.'),
+    t('RAPOR bütün panoların hesap raporunu PDF olarak yazar.')] },
+  { title: t('Ölçekli PDF ya da yazıcı çıktısı'), cmds: ['PLOT'], steps: [
+    t('Ctrl+P ile yazdırma penceresini açın; kâğıdı, yazdırma alanını ve ölçeği seçin.'),
+    t('Önizlemeyi denetleyin, sonra yazdırın. PDF vektöreldir.')] },
+  { title: t('Pafta oluştur ve ölçek ver'), cmds: ['YENIPAFTA'], steps: [
+    t('YENIPAFTA yazın, kâğıdı seçin; antetli pafta oluşur.'),
+    t('Paftada MV yazıp iki köşe gösterin: görünüm penceresi açılır. Pencereye çift tıklayıp ölçeğini girin.')] },
+  { title: t('Bütün paftaları tek PDF yap'), cmds: ['PUBLISH'], steps: [
+    t('PUBLISH yazın; geçerli çizimin paftaları listelenir. Başka çizim de ekleyebilirsiniz.'),
+    t('Sırayı ve sayfa ayarlarını denetleyip yayınlayın.')] },
+  { title: t('AutoCAD kullanan birine dosya ver'), cmds: ['SAVEAS'], steps: [
+    t('Ctrl+Shift+S ile DXF 2004 olarak kaydedin ve bu dosyayı gönderin.'),
+    t('Pano ve hesap verisi için kendi çalışma dosyanızı .vcad olarak ayrıca saklayın.')] },
+  { title: t('Mimari altlığı bağla'), cmds: ['XATTACH', 'PDFIMPORT'], steps: [
+    t('DWG ya da DXF altlık için XATTACH yazıp dosyayı seçin; altlık değişince XRELOAD ile yenilenir.'),
+    t('Altlık PDF ise PDFIMPORT ile çizgiye çevirerek alın.')] },
+  { title: t('İki sürümü karşılaştır'), cmds: ['COMPARE'], steps: [
+    t('Yeni çizimi açın, COMPARE yazın ve eski dosyayı seçin; eklenen, silinen ve değişen nesneler renklendirilir.'),
+    t('COMPAREEXPORT farkları PDF ya da CSV olarak yazar.')] },
+  { title: t('Yalnız bir katmanla çalış'), cmds: ['LAYISO', 'LAYUNISO'], steps: [
+    t('LAYISO yazıp katmandan bir nesne seçin; öteki katmanlar kapanır ya da kilitlenir.'),
+    t('LAYUNISO katmanları eski hâline getirir.')] },
+  { title: t('Kaydedilmemiş çizimi kurtar'), cmds: ['DRAWINGRECOVERY'], steps: [
+    t('DRAWINGRECOVERY yazın; otomatik kayıtlar listelenir.'),
+    t('Doğru kaydı açın ve yeni bir adla kaydedin. Önceki sürüm çizimin yanındaki .bak dosyasıdır: uzantısını özgün uzantıya çevirip açın.')] },
+];
+
+/**
+ * Sorgudaki bütün kökleri taşıyan işler (yardım araması ile aynı katlama: aksansız, ekli sözcük de bulunur). Tam eşleşme
+ * yoksa köklerin en az üçte ikisini (ve en az ikisini) taşıyanlar: "gerilim düşümü nasıl hesaplanır".
+ */
+export function findHowtos(q, list = howtos()) {
+  const w = [...new Set(tokenize(q))];
+  if (!w.length) return [];
+  const n = list.map((x) => { const s = new Set(tokenize([x.title, ...x.steps, ...x.cmds].join(' '))); return w.filter((k) => s.has(k)).length; });
+  const full = list.filter((_, i) => n[i] === w.length);
+  return full.length ? full : list.filter((_, i) => n[i] >= 2 && n[i] * 3 >= w.length * 2);
+}
+
+/** docs/features/nasil-yapilir.md içeriği (Türkçe kaynak metin) */
+export function howtoDoc(list = howtos()) {
+  return `# Nasıl yapılır?\n\nGünlük işlerin kısa adımları. Programda: F1 → "Nasıl yapılır?". Bu dosya \`src/help/howto.js\` listesinden üretilir (\`node tools/build-help-index.mjs\`); elle düzenlemeyin.\n\n${
+    list.map((x) => `## ${x.title}\n\n${x.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}\n\nKomutlar: ${x.cmds.map((c) => `\`${c}\``).join(', ')}\n`).join('\n')}`;
+}

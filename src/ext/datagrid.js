@@ -281,7 +281,7 @@ export function openDataGrid(o = {}) {
     const selCb = h('input', { type: 'checkbox', checked: onlySel || undefined, disabled: selUids.length ? undefined : true });
     const editedCb = h('input', { type: 'checkbox' });
     const applyBtn = h('button', { class: 'btn primary', type: 'button' }, t('Uygula'));
-    const setInfo = (tv, err = false) => { info.textContent = tv || ''; info.style.color = err ? '#e5484d' : ''; };
+    const setInfo = (tv, err = false) => { info.textContent = tv || ''; info.style.color = err ? 'var(--danger)' : ''; };
 
     for (const [k, v] of Object.entries(KIND_LABEL)) kindSel.append(opt(h, k, v, k === kind));
     const fillParams = () => {
@@ -542,7 +542,7 @@ async function attIn(H = getHost()) {
 }
 
 // ---------------- komutlar ----------------
-registerCommand(['DATAGRID', 'VERITABLO', 'VTABLO'], 'dataGrid');
+registerCommand(['DATAGRID', 'VERITABLO', 'VTABLO', 'DATAEXTRACTION', 'EATTEXT'], 'dataGrid'); // AutoCAD adları: nesne / öznitelik verisi → XLSX, CSV
 registerAction('dataGrid', () => guard(() => openDataGrid(), 'VERITABLO'));
 registerCommand(['ATTOUT', 'OZNDISA'], 'dataAttOut');
 registerAction('dataAttOut', () => guard(() => attOut(), 'ATTOUT'));

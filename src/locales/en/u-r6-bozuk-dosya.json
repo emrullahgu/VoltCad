@@ -1,0 +1,88 @@
+{
+  "Dosyada çözülemeyen karakterler var. Bazı yazılar ya da adlar yanlış olabilir.": "The file contains characters that could not be decoded. Some texts or names may be wrong.",
+  "Eğri derecesi geçersiz ya da çok büyük. Çizim açılmadı.": "The curve degree is invalid or too large. The drawing was not opened.",
+  "IFC dosyasında {n} bozuk kayıt var. Model eksik olabilir.": "The IFC file contains {n} damaged records. The model may be incomplete.",
+  "Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı.": "The project structure is damaged. An object, layer or definition list could not be read.",
+  "Nesne kimlikleri tutarsız. Gruplar ya da kısıtlamalar eksik olabilir.": "Object IDs are inconsistent. Groups or constraints may be incomplete.",
+  "Proje arşivi çok büyük.": "The project archive is too large.",
+  "Projede {n} gömülü dosya eksik. Resimler ya da katı cisimler eksik görünebilir.": {
+    "one": "One embedded file is missing from the project. Images or solids may be incomplete.",
+    "other": "{n} embedded files are missing from the project. Images or solids may be incomplete."
+  },
+  "Çizim belleğe sığmadı; dosya çok büyük ya da bozuk.": "The drawing did not fit in memory; the file is too large or damaged.",
+  "Dosya hasarlı okundu; özgün dosyanın üzerine yazılmaz": "The file was read as damaged; the original file is not overwritten",
+  "Proje dosyası yarım ya da bozuk: baştan {n} nesne kurtarıldı, dosyanın geri kalanı okunamadı.": {
+    "one": "The project file is cut off or damaged: {n} object was recovered from the beginning; the rest of the file could not be read.",
+    "other": "The project file is cut off or damaged: {n} objects were recovered from the beginning; the rest of the file could not be read."
+  },
+  "Proje dosyasının içeriği bozulmuş (sağlama tutmuyor: {names}); çizimde yanlış veri olabilir.": "The contents of the project file are corrupted (checksum mismatch: {names}); the drawing may contain wrong data.",
+  "Dosyanın sonu eksik (yarım kopyalanmış ya da indirilmiş olabilir): yalnız okunabilen kısım açıldı.": "The end of the file is missing (it may have been copied or downloaded only partly): only the readable part was opened.",
+  "Dosya bozuk: {n} kayıt okunamadı ve atlandı (nesne, katman ya da başka bir tanım olabilir).": {
+    "one": "Damaged file: {n} record could not be read and was skipped (it may be an object, a layer or another definition).",
+    "other": "Damaged file: {n} records could not be read and were skipped (they may be objects, layers or other definitions)."
+  },
+  "Dosyanın içindekiler tablosu bozuk: kayıtlar tek tek aranarak bulundu, eksik olabilir.": "The file's index is damaged: records were found by searching one by one, so some may be missing.",
+  "{n} nesnede okunamayan sayı var; yerine 0 yazıldı, geometrisini denetleyin.": {
+    "one": "{n} object has an unreadable number; 0 was used instead. Check its geometry.",
+    "other": "{n} objects have an unreadable number; 0 was used instead. Check their geometry."
+  },
+  "Çizim ayarları (birim, ölçek, geçerli katman) okunamadı; varsayılanlar kullanıldı.": "The drawing settings (units, scale, current layer) could not be read; defaults were used.",
+  "{n} nesne bağlı olduğu bloğu bulunamadığı için gösterilemiyor.": {
+    "one": "{n} object cannot be shown because its block was not found.",
+    "other": "{n} objects cannot be shown because their block was not found."
+  },
+  "Dosyanın bir bölümü okunamadı; çizim eksik olabilir.": "Part of the file could not be read; the drawing may be incomplete.",
+  "Özgün dosya korunuyor: Kaydet yeni bir ad sorar. Varsa .bak yedeğini KURTAR komutuyla açıp karşılaştırın.": "The original file is protected: Save asks for a new name. If there is a .bak backup, open it with the RECOVER command and compare.",
+  "{name} hasarlı: eksik okundu. Ayrıntı için dosyayı KURTAR komutuyla açın.": "{name} is damaged and was read incompletely. Open it with the RECOVER command for details.",
+  "{name} tanınan bir çizim değil (DWG, DXF ya da VoltCAD projesi içeriği yok).": "{name} is not a recognized drawing (no DWG, DXF or VoltCAD project content).",
+  "Çizimler ve yedekleri": "Drawings and backups",
+  "Dosya yapısı sağlam: okunamayan kayıt yok.": "The file structure is sound: no unreadable records.",
+  "Denetim: çizimde sorun bulunmadı.": "Audit: no problems found in the drawing.",
+  "Denetim: {n} sorun bulundu, onarılabilenler onarıldı (tek adımda geri alınır).": {
+    "one": "Audit: {n} problem found; what could be fixed was fixed (undone in one step).",
+    "other": "Audit: {n} problems found; those that could be fixed were fixed (undone in one step)."
+  },
+  "Denetim: {n} sorun bulundu; kendiliğinden onarılamıyor. Ayrıntı: DENETLE": {
+    "one": "Audit: {n} problem found; it cannot be fixed automatically. Details: AUDIT",
+    "other": "Audit: {n} problems found; they cannot be fixed automatically. Details: AUDIT"
+  },
+  "Açılan içerik: {n} nesne, {layers} katman.": "Opened: {n} objects, {layers} layers.",
+  "Kurtarma onarımı": "Recovery repair",
+  "Kurtarma sonucu: dosya hasarlı": "Recovery result: file is damaged",
+  "Kurtarma sonucu: dosya sağlam": "Recovery result: file is sound",
+  "Otomatik kayıt yapılamıyor: {msg} Çalışmanızı elle kaydedin.": "Autosave is failing: {msg} Save your work manually.",
+  "Dosyanın sonu eksik (yarım kopyalanmış olabilir): model eksik yüklendi": "The end of the file is missing (it may have been copied only partly): the model was loaded incompletely",
+  "Açılıştan vazgeçildi": "Opening cancelled",
+  "{name} açılamadı: resim dosyası bozuk ya da eksik.": "Could not open {name}: the image file is damaged or incomplete.",
+  "{name} hasarlı okundu; elinizdeki tek kopya olabileceği için üzerine yazılmaz. Farklı bir ad seçin.": "{name} was read as damaged; it may be your only copy, so it is not overwritten. Choose a different name.",
+  "Okuma uzun sürüyor. Dosya çok büyük ya da bozuk olabilir; beklemeyi sürdürebilir ya da vazgeçebilirsiniz.": "Reading is taking a long time. The file may be very large or damaged; you can keep waiting or cancel.",
+  "Hasarlı dosyayı kurtar…": "Recover damaged file…",
+  "{what}: \"{name}\" bozuk (sağlama tutmuyor)": "{what}: \"{name}\" is corrupted (checksum mismatch)",
+  "Diskte yer kalmadı ya da kotanız doldu. Dosyanın önceki hali duruyor; yer açıp yeniden kaydedin ya da başka bir sürücü seçin.": "The disk is full or your quota is used up. The previous version of the file is intact; free some space and save again, or choose another drive.",
+  "Sürücü salt okunur; başka bir klasöre kaydedin.": "The drive is read-only; save to another folder.",
+  "Dosyaya yazılamadı: salt okunur, başka bir programda açık ya da yazma izniniz yok. Dosyanın önceki hali duruyor.": "Could not write to the file: it is read-only, open in another program, or you do not have write permission. The previous version of the file is intact.",
+  "Klasör bulunamadı (taşınmış ya da ağ sürücüsü kopmuş olabilir).": "The folder was not found (it may have been moved, or the network drive may be disconnected).",
+  "Sürücüye yazılırken hata oluştu (bağlantı kopmuş ya da disk arızalı olabilir). Dosyanın önceki hali duruyor; başka bir sürücüye kaydedin.": "An error occurred while writing to the drive (the connection may be lost or the disk may be failing). The previous version of the file is intact; save to another drive.",
+  "Dosya bu sürücünün izin verdiği boyutu aşıyor; başka bir sürücü seçin.": "The file is larger than this drive allows; choose another drive.",
+  "Kayıt yarıda kesildi ve dosya bozuldu. Önceki sağlam hali şurada: {path}": "Saving was interrupted and the file was damaged. The previous good version is here: {path}",
+  "Yeniden aç": "Reopen",
+  "Bekle": "Wait",
+  "Zorla yeniden başlat": "Force restart",
+  "Bellek yetmediği için çizim penceresi kapandı.": "The drawing window closed because the computer ran out of memory.",
+  "Çizim penceresi beklenmedik biçimde kapandı.": "The drawing window closed unexpectedly.",
+  "Diskteki dosyalarınız değişmedi. Kaydedilmemiş çalışmanın son otomatik kaydı saklandı; pencere yeniden açılınca Çizim Kurtarma Yöneticisi ile geri alabilirsiniz.": "Your files on disk have not changed. The last autosave of your unsaved work was kept; when the window reopens you can restore it with the Drawing Recovery Manager.",
+  "Program yanıt vermiyor.": "The program is not responding.",
+  "Büyük bir işlem sürüyor olabilir; beklerseniz hiçbir şey kaybolmaz. Zorla yeniden başlatırsanız son otomatik kayıttan sonraki değişiklikler kaybolur.": "A large operation may still be running; if you wait, nothing is lost. If you force a restart, changes made after the last autosave are lost.",
+  "{n} resim dosyasının sonu eksik ya da bozuk ({names}): resmin bir bölümü boş görünür. Dosyayı kaynağından yeniden kopyalayın.": {
+    "one": "The end of {n} image file is missing or damaged ({names}): part of the image appears blank. Copy the file again from its source.",
+    "other": "The end of {n} image files is missing or damaged ({names}): part of each image appears blank. Copy the files again from their source."
+  },
+  "PDF dosyasının sonu eksik (yarım kopyalanmış olabilir): sayfa ya da çizgi eksik olabilir.": "The end of the PDF file is missing (it may have been copied only partly): pages or lines may be missing.",
+  "Dosyanın sonu eksik (yarım kopyalanmış olabilir): resmin bir bölümü boş görünebilir.": "The end of the file is missing (it may have been copied only partly): part of the image may appear blank.",
+  "Dosyanın sonu eksik": "End of file missing",
+  "Dosya yarım, bozuk ya da çizim stili tablosu (.ctb / .stb) değil.": "The file is cut off, damaged or not a plot style table (.ctb / .stb).",
+  "Çizim parolayla korunuyor. Parolayı AutoCAD içinde kaldırıp yeniden kaydedin, sonra açın.": "The drawing is password protected. Remove the password in AutoCAD, save it again, then open it.",
+  "Dosya boş (0 bayt). Kopyalama ya da buluttan indirme yarım kalmış olabilir; varsa .bak yedeğini KURTAR komutuyla açın.": "The file is empty (0 bytes). A copy or cloud download may have been interrupted; if there is a .bak backup, open it with the RECOVER command.",
+  "Dosyanın içi boş (yalnız sıfırlardan oluşuyor): kayıt ya da kopyalama yarıda kalmış. Varsa .bak yedeğini KURTAR komutuyla açın.": "The file has no content (it contains only zeros): a save or copy was interrupted. If there is a .bak backup, open it with the RECOVER command.",
+  "Dosyanın içeriği DWG ya da DXF çizimi değil (başka bir dosyanın uzantısı değiştirilmiş ya da indirme sayfası kaydedilmiş olabilir).": "The file does not contain a DWG or DXF drawing (another file may have been renamed, or a download page saved instead)."
+}

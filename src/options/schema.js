@@ -3,7 +3,7 @@
 import { SYSVARS } from '../sysvars.js';
 import { LINEWEIGHTS } from './sysvars.js';
 import { UNIT_NAMES } from '../palettes.js';
-import { t } from '../i18n.js';
+import { t, tc } from '../i18n.js';
 import { FORMATS, formatLabel } from '../savefmt.js';
 
 const chk = (sv, label, o = {}) => ({ kind: 'check', sv, label, ...o });
@@ -28,7 +28,7 @@ export const OPTION_TABS = [
     [t('Destek dosyaları'), [link(t('Güvenilir yollar…'), 'TRUSTEDPATHS'), link(t('Eklentiler…'), 'PLUGINS'), link(t('Çizim stili tabloları (CTB/STB)…'), 'STYLESMANAGER'), link(t('Komut takma adları (PGP)…'), 'ALIASEDIT')]],
   ] },
   { id: 'display', label: t('Görünüm'), groups: [
-    [t('Pencere öğeleri'), [sel('COLORTHEME', t('Renk teması'), [[0, t('Koyu')], [1, t('Açık')]]), range('VCUIFONT', t('Arayüz yazı boyutu (%)'), 80, 150, { step: 5 }), num('VCCMDFONT', t('Komut satırı yazı boyutu (piksel; 0: varsayılan)')), num('CLIPROMPTLINES', t('Komut satırında gösterilen geçmiş satırı'))]],
+    [t('Pencere öğeleri'), [sel('COLORTHEME', t('Renk teması'), [[0, tc('tema', 'Koyu')], [1, tc('tema', 'Açık')]]), sel('VCLIGHTBG', t('Çizim alanı zemini'), [[0, tc('tema', 'Koyu')], [1, tc('tema', 'Beyaz')]]), range('VCUIFONT', t('Arayüz yazı boyutu (%)'), 80, 150, { step: 5 }), num('VCCMDFONT', t('Komut satırı yazı boyutu (piksel; 0: varsayılan)')), num('CLIPROMPTLINES', t('Komut satırında gösterilen geçmiş satırı'))]],
     [t('Renkler'), [col('VCMODELBG', t('Model alanı arka planı')), col('VCPAPERBG', t('Pafta kâğıdı')), col('VCLAYOUTBG', t('Pafta çevresi')), col('VCCURSORCOLOR', t('Artı imleç')), col('VCGRIDCOLOR', t('Izgara'))]],
     [t('Artı imleç boyu'), [range('CURSORSIZE', t('Ekranın yüzdesi'), 1, 100), chk('CURSORTYPE', t('Artı yerine işletim sistemi oku'))]],
     [t('Görüntü'), [range('LAYLOCKFADECTL', t('Kilitli katman soldurması (%)'), -90, 90), chk('LWDISPLAY', t('Çizgi kalınlıklarını göster')), chk('VCSHXDRAW', t('SHX yazıları tek çizgili glifle çiz')), chk('GRIDMODE', t('Izgarayı göster (F7)'))]],
@@ -151,6 +151,7 @@ export function snapshotOptions(sysvars = SYSVARS, ctx = null) {
 export function cleanValues(raw, sysvars = SYSVARS) {
   const values = {}; let skipped = 0;
   const allow = new Set(profileVars(sysvars));
+  if (raw && Object.hasOwn(raw, 'COLORTHEME') && !Object.hasOwn(raw, 'VCLIGHTBG')) raw = { ...raw, COLORTHEME: 0, VCLIGHTBG: raw.COLORTHEME }; // r5 öncesi profil: COLORTHEME çizim zeminiydi
   for (const [k, v] of Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {})) {
     if (!allow.has(k) || !['number', 'string'].includes(typeof v) || String(v).length > 500) { skipped++; continue; }
     try { values[k] = sysvars.normalize(k, v); } catch { skipped++; }

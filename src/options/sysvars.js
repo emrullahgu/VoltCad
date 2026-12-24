@@ -5,6 +5,7 @@
 // Renk değişkenleri '#rrggbb' ya da '' (otomatik: açık / koyu temaya göre) değerini alır.
 import { SYSVARS } from '../sysvars.js';
 import { t } from '../i18n.js';
+import { isLightTheme, setLightTheme } from '../ui/theme.js';
 
 const int = (init, extra, desc) => ({ type: 'int', scope: 'registry', init, ...extra, desc });
 const onoff = (init, desc) => int(init, { values: [0, 1] }, desc);
@@ -60,10 +61,14 @@ if (!SYSVARS.has('LWDISPLAY')) {
   });
 }
 if (!SYSVARS.has('COLORTHEME')) {
-  SYSVARS.define('COLORTHEME', { // kalıcılık: main.js voltcad.prefs.dark
+  SYSVARS.define('COLORTHEME', { // yalnız arayüz (AutoCAD); kalıcılık: src/ui/theme.js
     type: 'int', scope: 'registry', values: [0, 1], default: 0, desc: t('Arayüz teması (0 koyu, 1 açık)'),
-    get: (c) => (c.app?.theme ? (c.app.theme.light ? 1 : 0) : undefined),
-    set: (v, c) => { c.app?.theme?.set(!!v); },
+    get: () => (isLightTheme() ? 1 : 0), set: (v) => setLightTheme(v),
+  });
+  SYSVARS.define('VCLIGHTBG', { // kalıcılık: main.js voltcad.prefs.dark
+    type: 'int', scope: 'registry', values: [0, 1], default: 0, desc: t('Çizim alanı zemini (0 koyu, 1 beyaz)'),
+    get: (c) => (c.app?.canvasBg ? (c.app.canvasBg.light ? 1 : 0) : undefined),
+    set: (v, c) => { c.app?.canvasBg?.set(!!v); },
   });
 }
 

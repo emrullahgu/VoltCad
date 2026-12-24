@@ -242,7 +242,7 @@ export function geomFromEntities(ents, blocks = new Map()) {
 }
 
 // ---------------- pencere ----------------
-const SEV = { bad: 'color:#c0392b', warn: 'color:#c98a00', ok: 'color:#2e9d57' };
+const SEV = { bad: 'color:var(--danger)', warn: 'color:var(--warn)', ok: 'color:var(--ok)' };
 
 function view(L0 = null, { onPlace = null } = {}) {
   const H = getHost(), { h, fmt } = H;

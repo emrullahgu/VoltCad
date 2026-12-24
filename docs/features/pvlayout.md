@@ -41,7 +41,7 @@ Yerleşim kayıtları pano projesinin eklenti verisinde: `extData('pvlayout') = 
 - VOLTCAD XDATA alanları (`registerXdataField`): **`pvLayout`** (yerleşim kimliği) ve **`pvString`** (string adı; kablo hattında `+`/`−` ekli). DXF'ten geri yüklemede metraj ve yeniden yerleştirme bu alanlarla çalışır.
 
 ## Güneş konumu (`src/pv/sun.js`)
-`src/light/sky.js` (2d) henüz bulunmadığından araştırma belgesi §4.2/1 gereği güneş konumu bu birimde öne çekildi.
+Güneş konumu bu birimde hesaplanır; gök modelleri ayrı birimdedir ([daylight-sky](daylight-sky.md)).
 - **Meeus (varsayılan):** J. Meeus, *Astronomical Algorithms* 2. bs. böl. 25 düşük doğruluk güneş koordinatları (görünür boylam: Ω terimiyle nütasyon + sapınç; eğiklik 22.2 + Ω düzeltmesi), böl. 12 Greenwich ortalama yıldız zamanı (12.4), yerel saat açısı H = θ0 + λ − α. Zenit: cos z = sinφ sinδ + cosφ cosδ cosH; azimut kuzeyden saat yönünde atan2(−sinH, tanδ cosφ − sinφ cosH). Paralaks 8,794″·sin z.
 - **PSA:** Blanco-Muriel vd., *Solar Energy* 70(5):431–441 (2001) katsayıları (1999–2015'e uyarlanmış; sonrasında hata yavaşça büyür).
 - **Kırılma:** SPA (Reda & Andreas 2004, *Solar Energy* 76(5):577–589; NREL/TP-560-34302) biçimi Δe = (P/1010)(283/(273+T))·1,02/(60·tan(e + 10,3/(e + 5,11))); varsayılan 1010 mbar, 10 °C.
