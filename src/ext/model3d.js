@@ -8,6 +8,7 @@ import {
   THICK_TYPES, VISUAL_STYLES, getElevation, setElevation, getThickness, setThickness, applyCurrent3D,
   isProfile, extrudeProfile, make3dFace,
 } from '../model3d.js';
+import { SYSVARS } from '../sysvars.js';
 import { t, tn, parseNum, numLocale } from '../i18n.js';
 
 /** Geçerli yükseklik / kalınlık (AutoCAD ELEVATION / THICKNESS sistem değişkenleri karşılığı; oturum boyunca) */
@@ -15,6 +16,7 @@ const cur = { elevation: 0, thickness: 0 };
 registerDocState({ key: 'model3d', save: () => ({ ...cur }), restore: (doc, st) => { Object.assign(cur, st || { elevation: 0, thickness: 0 }); } }); // Ü5.9: ELEV / THICKNESS her çizimin
 /** Yeni nesnelerin geçerli yüksekliği (ELEV) */
 export const currentElevation = () => cur.elevation;
+for (const [n, k, desc] of [['ELEVATION', 'elevation', t('Yeni nesnelerin varsayılan yüksekliği (Z)')], ['THICKNESS', 'thickness', t('Yeni nesnelerin varsayılan 3B kalınlığı')]]) SYSVARS.define(n, { type: 'real', scope: 'session', init: 0, default: 0, desc, get: () => cur[k], set: (v) => { cur[k] = v; } });
 const f = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d });
 const num = (s) => { const v = parseNum(String(s ?? '').trim()); return Number.isFinite(v) ? v : null; };
 const refreshProps = () => { const H = getHost(); H?.editor.selectionChanged(); };

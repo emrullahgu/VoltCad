@@ -413,7 +413,7 @@ export function prunePickWindow(ed) {
   if (!pw.boxes.size) ed.pickWindow = null;
 }
 const CHANGES_PICKSET = new Set(['move', 'rotate', 'scale', 'stretch', 'mirror', 'erase', 'explode', 'burst', 'join', 'align', 'reverse', 'array', 'arraypolar', 'pedit', 'lengthen',
-  'arrayrect', 'arraypath', 'arrayrectdlg', 'arrayedit', 'splinedit', 'cutclip', 'block']);
+  'arrayrect', 'arraypath', 'arrayrectdlg', 'arrayedit', 'splinedit', 'cutclip', 'block', 'mocoro', 'tcount', 'flatten']);
 /** Komut başlarken ön seçimi uygular. needsSel: komut nesne ister. fromEnter: seçim isteminden geliyor */
 export function preparePickset(ed, name, needsSel, fromEnter = false) {
   if (CHANGES_PICKSET.has(name) && ed.sel.size) { // seçildikten sonra katmanı kilitlenen nesne değiştirilmez (AutoCAD)

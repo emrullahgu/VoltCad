@@ -1,13 +1,14 @@
 import { decodeU } from './dxf/sourcedoc.js';
 
 // libredwg çıktısının normalleştirilmesi (çalışan iş parçacığı ve testler ortak kullanır)
+// LWPOLYLINE bayrağı (DWG biti → DXF 70): 512 kapalı → 1, 256 çizgi tipi üretimi → 128. Ham bit 1 'kapalı' DEĞİL, 'ekstrüzyonu var' demektir.
+// Model alanı nesneleri hem db.entities hem blok kaydında aynı nesnedir: ikinci dönüşüm bayrağı bozmasın diye her nesne bir kez işlenir.
+const mapped = new WeakSet();
 export function normalizeLibredwg(db) {
-  const seen = new Set(); // model uzayı varlıkları hem db.entities'te hem *Model_Space kaydında aynı nesnedir: bir kez çevrilir
   // LWPOLYLINE ham bayrağı: 512 kapalı, 256 çizgi tipi üretimi; bit 1 kapalılık değil "ekstrüzyon var"dır (açık −Z polyline kapanıyordu)
   const normLw = (e) => {
-    if (e && e.type === 'LWPOLYLINE' && typeof e.flag === 'number' && !seen.has(e)) { seen.add(e); e.flag = (e.flag & 512 ? 1 : 0) | (e.flag & 256 ? 128 : 0); }
+    if (e && e.type === 'LWPOLYLINE' && typeof e.flag === 'number' && !mapped.has(e)) { mapped.add(e); e.flag = (e.flag & 512 ? 1 : 0) | (e.flag & 256 ? 128 : 0); }
     if (e?.type === 'ATTDEF' && typeof e.text?.text === 'string') e.text.text = decodeU(e.text.text); // dönüştürücü yalnız bu alanda \U+XXXX'i çözmez
-
     if (e?.attribs) e.attribs.forEach(normLw);
   };
   (db.entities || []).forEach(normLw);

@@ -55,15 +55,16 @@ export function buildTable(doc, { style, rows, cols, h, colW, grid = null, rowLi
   growRows(doc, T, S);
   return T;
 }
-const insertOf = (ed, T, p) => { const e = tableInsert(ed.doc, T, p, ed.newEntityProps()); if (ed.ucs?.a) e.rotation = ed.ucs.a; return e; };
-function addTable(H, T, p, edit) {
-  const ed = H.editor, [id] = ed.doc.addEntities(t('Tablo'), [insertOf(ed, structuredClone(T), p)]);
+const insertOf = (ed, T, p, props) => { const e = tableInsert(ed.doc, T, p, props || ed.newEntityProps()); if (ed.ucs?.a) e.rotation = ed.ucs.a; return e; };
+function addTable(H, T, p, edit, props = null) {
+  const ed = H.editor, [id] = ed.doc.addEntities(t('Tablo'), [insertOf(ed, structuredClone(T), p, props)]);
   ed.app.message?.(t('{r} satır × {c} sütun tablo eklendi', { r: nRows(T), c: nCols(T) }));
   if (edit && id != null) setTimeout(() => { ed.sel.clear(); ed.sel.add(id); ed.selectionChanged(); editTable(H, id); }, 0);
   return id;
 }
 let last = { cols: 4, rows: 4, lines: 1, style: null };
-function tableDialog() {
+/** props: ADDSELECTED kaynak tablonun genel özelliklerini verir */
+function tableDialog(props = null) {
   const H = getHost(), { h, app, editor: ed } = H, doc = ed.doc, th = app.textHeight || ed.defaultTextHeight();
   return H.openDlg((f, resolve, close) => {
     const N = (v, a = {}) => h('input', { type: 'number', min: '1', step: '1', value: String(v), ...a });
@@ -75,7 +76,7 @@ function tableDialog() {
       if (!(r >= 1) || !(c >= 1) || !(+hh.value > 0) || !(+cw.value > 0) || !(+lines.value >= 1)) { msg.textContent = t('Bütün değerler sıfırdan büyük olmalı'); return; }
       if (r + 2 > MAX_ROWS || c > MAX_COLS || (r + 2) * c > MAX_CELLS) { msg.textContent = t('Tablo çok büyük (en çok {r} satır, {c} sütun, {n} hücre)', { r: MAX_ROWS, c: MAX_COLS, n: MAX_CELLS }); return; }
       last = { cols: +cols.value || 4, rows: +rows.value || 4, lines: +lines.value, style: style.value };
-      app.pendingTable = { T: buildTable(doc, { style: style.value, rows: r, cols: c, h: +hh.value, colW: +cw.value, grid, rowLines: Math.min(20, Math.round(+lines.value)) }), edit: !grid };
+      app.pendingTable = { T: buildTable(doc, { style: style.value, rows: r, cols: c, h: +hh.value, colW: +cw.value, grid, rowLines: Math.min(20, Math.round(+lines.value)) }), edit: !grid, props };
       resolve(true); close(); ed.run('tableplace');
     };
     f.append(h('h2', {}, t('Tablo ekle')), h('div', { class: 'row' }, h('label', {}, t('Tablo stili'), style), h('label', {}, t('Veri yazısı yüksekliği'), hh)),
@@ -89,7 +90,7 @@ registerTool('tableplace', (ed) => {
   let prims = null;
   return {
     prompt: t('TABLO — Ekleme noktası (sol üst köşe):'),
-    onPoint(p) { ed.finishTool(); if (P) { ed.app.pendingTable = undefined; addTable(getHost(), P.T, p, P.edit); } },
+    onPoint(p) { ed.finishTool(); if (P) { ed.app.pendingTable = undefined; addTable(getHost(), P.T, p, P.edit, P.props); } },
     preview(ctx, r, c) {
       if (!P || typeof Path2D === 'undefined') return;
       const a = ed.ucs?.a || 0, W = tableWidth(P.T), H = tableHeight(P.T) * (P.T.up ? -1 : 1), at = (x, y) => r.toScreen(c[0] + x * Math.cos(a) - y * Math.sin(a), c[1] + x * Math.sin(a) + y * Math.cos(a));

@@ -132,7 +132,7 @@ export function transformTool(ed, copy) {
   });
 }
 /** Aynı nesnelerin birden çok matrisle kopyası — tek geri alma adımı */
-function copyMany(doc, label, ids, mats) {
+export function copyMany(doc, label, ids, mats) {
   const src = ids.map((id) => doc.items.get(id)?.e).filter(Boolean);
   return doc.addEntities(label, mats.flatMap((m) => src.map((e0) => { const e = clone(e0); transformEntity(e, m); freshIdentity(doc, e); return e; })));
 }

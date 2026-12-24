@@ -9,6 +9,7 @@ import { _test, localPins } from '../src/ext/cloud.js';
 import { createCloudClient } from '../src/cloud/client.js';
 import { utf8 } from '../src/cloud/format.js';
 import { BASE, world } from './_cloud-world.js';
+import '../src/ext/cmdparity.js'; // docExt.time (TIME sayacı) saatle ilerler: kayıt sonrası çizim yine temiz sayılmalı
 
 const line = (x) => ({ type: 'LINE', layer: '0', startPoint: { x, y: 0 }, endPoint: { x: x + 10, y: 5 } });
 const bytesOf = (doc) => { const p = encodeVcad(doc.toNative()); return typeof p.data === 'string' ? utf8(p.data) : new Uint8Array(p.data); };

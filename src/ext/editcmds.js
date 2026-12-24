@@ -14,7 +14,7 @@ registerCommand(['BLEND', 'GECISEGRISI'], 'blend');
 registerTool('blend', (ed) => blendTool(ed));
 registerCommand(['BURST', 'YAZIYAPARCALA'], 'burst');
 registerAction('burst', (ed) => { const ids = [...ed.sel]; endCommand(ed); explodeCommand(ed, ids, { burst: true }); }, { needsSel: true });
-registerCommand(['SPLINEDIT', 'SPLINEDUZENLE'], 'splinedit');
+registerCommand(['SPLINEDIT', 'SPE', 'SPLINEDUZENLE'], 'splinedit');
 registerTool('splinedit', (ed) => splineditTool(ed));
 // OOPS: son SİL / BLOK / WBLOCK ile silinenler geri gelir, sonraki işlemler korunur
 registerCommand(['OOPS', 'SILINENIGETIR'], 'oops');

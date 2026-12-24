@@ -6,7 +6,7 @@ import { uL, uU } from '../units.js';
 import { prompt, promptTool } from '../prompt.js';
 import { isIso, isoCircle } from '../draftframe.js';
 import { KW } from './kw.js';
-import { gv, sv } from '../cmdvars.js';
+import { gv, sv, plineGen } from '../cmdvars.js';
 import { linePath, previewEntity, lenLabel, fmt, rectVertices } from '../editor.js';
 import {
   ang, dist, polar, mid, norm, bulge3, centerArc, arcFromBulge, tangentBulge, flipBulge, endDir, circum, ttrCircle, pieceEntity,
@@ -89,7 +89,7 @@ export function plineTool(ed) {
   function write(closed) {
     const v = E.S.v;
     if (v.length < 2) return false;
-    const ids = doc0.addEntities('Polyline', [polyEntity(v, closed, ed.newEntityProps())]);
+    const ids = doc0.addEntities('Polyline', [polyEntity(v, closed, ed.newEntityProps(), plineGen(ed) ? { flag: (closed ? 1 : 0) | 128 } : {})]);
     if (doc0 === ed.doc && !closed) { const p = v.at(-2), q = v.at(-1); setLast(ed, ids, [q.x, q.y], endDir([p.x, p.y], [q.x, q.y], p.bulge), !!p.bulge); }
     return true;
   }
@@ -479,7 +479,7 @@ export function rectTool(ed) {
     const { vertices, note } = rectVertices(corners(a, p), o), u = toF(a, p);
     if (Math.abs(u[0]) < 1e-12 || Math.abs(u[1]) < 1e-12) { msg(ed, t('Dikdörtgenin kenarı sıfır olamaz'), true); return; }
     if (note) msg(ed, note);
-    ed.doc.addEntities(t('Dikdörtgen'), [{ type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: 1, constantWidth: o.width || 0, vertices, ...(o.elev ? { elevation: o.elev } : {}), ...(o.thick ? { thickness: o.thick } : {}) }]);
+    ed.doc.addEntities(t('Dikdörtgen'), [{ type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: 1 | plineGen(ed), constantWidth: o.width || 0, vertices, ...(o.elev ? { elevation: o.elev } : {}), ...(o.thick ? { thickness: o.thick } : {}) }]);
     ed.finishTool(t('Dikdörtgen: {w} × {h} {unit}', { w: uL(ed, Math.abs(u[0])), h: uL(ed, Math.abs(u[1])), unit: uU(ed) }));
   }
   return promptTool(ed, {
@@ -510,7 +510,7 @@ export function polygonTool(ed) {
     while (out.length < tl.n) { d += TAU / tl.n; out.push(polar(out.at(-1), d, L)); }
     return out;
   }
-  const ent = (pts) => ({ type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: 1, constantWidth: 0, vertices: pts.map(([x, y]) => ({ x, y, bulge: 0 })) });
+  const ent = (pts) => ({ type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: 1 | plineGen(ed), constantWidth: 0, vertices: pts.map(([x, y]) => ({ x, y, bulge: 0 })) });
   const add = (pts) => { ed.doc.addEntities(t('Çokgen'), [ent(pts)]); ed.finishTool(); return true; };
   const sides = () => ask(t('Kenar sayısını girin'), { inputKind: 'int', default: gv(ed, 'POLYSIDES'), onValue: (n) => {
     if (!(n >= 3 && n <= 1024)) { msg(ed, t('Kenar sayısı 3 ile 1024 arasında olmalı'), true); return true; }

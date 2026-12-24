@@ -88,6 +88,10 @@ export const REVIEW_ALLOW = Object.freeze([
   'copyclip', 'copybase',
   // Ü3.6: seçim komutları (yalnız seçim kümesi değişir)
   'selectsimilar', 'selectsimilarpick',
+  // komut denetimi: yalnız ekran (geçici gizleme, kayıtlı görünüme gitme) ve bilgi
+  'viewgo', 'timecmd', 'statuscmd', 'regenauto', 'ucsicon', 'fastsel', 'deselect', 'qcclose_alias',
+  // kısa adlar: asıl komutu çalıştırır, izin orada denetlenir
+  'alias_rectangle', 'alias_ddview', 'alias_ddinsert', 'alias_ddatte', 'alias_rtpan', 'alias_ddunits', 'alias_ddgrips', 'alias_ddselect',
   // bu birim (VCREVIEW değişken adı yazılarak da moddan çıkılabilsin: VCREVIEW → 0)
   'reviewmode', 'sv_vcreview',
   // Ü6.9 cloud.js: kasayı kilitle (anahtarları bellekten siler), depo adresi ayarı (uygulama ayarı; veri göndermez)
@@ -145,7 +149,8 @@ export const REVIEW_DENY = Object.freeze([
   // arrays.js
   'arrayrect', 'arrayrectdlg', 'arraypath', 'arrayedit',
   // commands/ (Ü1.10)
-  'point',
+  'point', 'sketch', 'breakline', 'tcircle', 'arctext', 'tcount', 'flatten', 'geomconstraint', 'dimconstraint', 'ptype', 'viewmgr', 'viewcl', 'copym', 'mocoro', 'extrim', 'multiple', 'dxfout', 'importcmd', 'addselected', 'fillcmd', 'qtextcmd',
+  'isolateobjects', 'hideobjects', 'unisolateobjects', // geri alma adımı yazarlar
   // atex.js
   'atex_zone', 'atex_list', 'atex_mark', 'atex_est',
   // autocircuit.js
@@ -375,7 +380,7 @@ export const REVIEW_DENY = Object.freeze([
   '-plot', 'pagesetup', 'plotpreview', 'plotwinpick', 'limits',
   // u3-7-yazi (textedit.js): yazı ekleme / düzenleme; BUL penceresi DEĞİŞTİR de içerir
   // layoutcli.js, blockcli.js, hatchcli.js, mtextcli.js, propcli.js, klasikcli.js (komut satırı sürümleri)
-  'layoutcl', 'blockcl', 'insertcl', 'hatchcl', 'mtextcl', 'colorcl', 'chprop', 'change', 'setbylayer', 'arraycl', 'solid2d', 'mredo', 'oops',
+  'layoutcl', 'blockcl', 'insertcl', 'hatchcl', 'mtextcl', 'colorcl', 'chprop', 'change', 'setbylayer', 'arraycl', 'solid2d', 'mredo',
   'dtext', 'mtextnew', 'textedit', 'attedit', 'findreplace',
   // Ü3.9 bloklar (src/ext/blocks.js): tanım / ekleme / öznitelik / blok düzenleyici / temizleme / onarım belgeyi değiştirir;
   // WBLOCK dış dosya yazar

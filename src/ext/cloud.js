@@ -273,8 +273,8 @@ const exclusive = (fn) => async (...a) => {
 };
 
 // ---------------------------------------------------------------- yerel çizim
-/** İçerik imzası: kayıt sırasında çizim değişti mi (kayıt zamanı, görünüm ve bulut bağı hariç) */
-const contentSig = (data) => JSON.stringify({ ...data, saved: null, view: null, docExt: { ...data.docExt, cloud: null } });
+/** İçerik imzası: kayıt sırasında çizim değişti mi (kayıt zamanı, görünüm, bulut bağı ve saatle ilerleyen TIME sayacı hariç) */
+const contentSig = (data) => { const { cloud, time, ...docExt } = data.docExt || {}; return JSON.stringify({ ...data, saved: null, view: null, docExt }); }; // çıkarılır, null yapılmaz: bağ kurulunca anahtar sırası değişirdi
 /** Gönderilecek anlık görüntü. Yükleme sürerken kullanıcı çizmeye devam edebilir ya da başka çizim açabilir. */
 function takeSnapshot() {
   const d = H().modelDoc, data = H().vcadData();

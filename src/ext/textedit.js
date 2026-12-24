@@ -241,7 +241,8 @@ registerTool('dtext', (ed) => {
         st.just = j; st.phase = 'start'; promptStart(); return true;
       }
       if (st.phase === 'style') {
-        const s2 = (!up.includes('|') && ed.doc.textStyles?.get(up)) || (up === 'STANDARD' ? { name: 'Standard' } : null);
+        const own = up.includes('|') ? null : ed.doc.textStyles?.get(v.toUpperCase()) || ed.doc.textStyles?.get(up); // dış başvurunun (AD|stil) stili seçilemez
+        const s2 = own || (up === 'STANDARD' ? { name: 'Standard' } : null);
         if (!s2) { ed.app.message(t('Yazı stili yok: {v}', { v }), true); return true; }
         useStyle(s2);
         st.phase = 'start'; promptStart(); return true;
@@ -304,6 +305,7 @@ registerTool('mtextnew', (ed) => {
   const st = { c1: null, busy: false, opt: newMtextOpts() };
   const tool = {
     name: 'mtextnew',
+    styleName: 'Standard', // ADDSELECTED kaynağın stilini yazar
     prompt: t('MTEXT — İlk köşe:'),
     base: () => st.c1,
     async onPoint(p, ev) {
@@ -329,9 +331,9 @@ registerTool('mtextnew', (ed) => {
   };
   async function create(x, y, width) {
     const h0 = ed.defaultTextHeight();
-    const res = await openMTextEditor({ src: '', height: st.opt.height || h0, screen: screenOf(H, x, y), pxPerUnit: H.renderer?.view?.s || 4, baseFont: styleFont(ed.doc, 'Standard'), fonts: fontNames(ed.doc), title: t('Yeni çok satırlı yazı') });
+    const res = await openMTextEditor({ src: '', height: st.opt.height || h0, screen: screenOf(H, x, y), pxPerUnit: H.renderer?.view?.s || 4, baseFont: styleFont(ed.doc, tool.styleName), fonts: fontNames(ed.doc), title: t('Yeni çok satırlı yazı') });
     if (res && mtextPlain(res.text).trim()) {
-      const e = { type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x, y, z: 0 }, textHeight: res.height, rectWidth: width, attachmentPoint: 1, text: res.text, rotation: (ed.ucs?.a || 0), styleName: 'Standard', lineSpacing: 1 };
+      const e = { type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x, y, z: 0 }, textHeight: res.height, rectWidth: width, attachmentPoint: 1, text: res.text, rotation: (ed.ucs?.a || 0), styleName: tool.styleName, lineSpacing: 1 };
       applyColumns(e, res.columns);
       ed.app.textHeight = res.height;
       Object.assign(e, mtextFields(st.opt)); // karşı köşe istemindeki seçenekler

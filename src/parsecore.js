@@ -204,6 +204,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
       LIMMIN: db.header?.LIMMIN, LIMMAX: db.header?.LIMMAX, // Ü4.5 u4-plot: çizim sınırları (LIMITS)
       DIMSTYLE: typeof db.header?.DIMSTYLE === 'string' ? db.header.DIMSTYLE : undefined }, // Ü3.8: geçerli ölçü stilinin adı
     srcHeader: pickHeader(db.header), // dosya uyumu: tam yazımda korunan başlık değişkenleri
+    times: { create: db.header?.TDCREATE, update: db.header?.TDUPDATE, edit: db.header?.TDINDWG }, // TIME komutu (Jülyen gün)
     layers: db.tables.LAYER.entries,
     ltypes: db.tables.LTYPE.entries,
     styles: db.tables.STYLE?.entries || [],

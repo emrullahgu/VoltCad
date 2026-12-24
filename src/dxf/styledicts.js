@@ -3,6 +3,9 @@
 //  - scanStyleDicts: okuma (src/dxfpass.js scanDxfPass) · stylePtr: işaretçi çözümü (nativerec.js symbolHandle) · writeStyleDicts: yazım
 // Kaynak yamasında bu nesneler dosyada zaten durur: yalnız işaretçileri kaynaktaki tutamaca bağlanır (w.srcPtr).
 
+import { decodeU } from './sourcedoc.js';
+import { viewFromPairs, viewKey } from '../views.js';
+
 const up = (s) => String(s ?? '').trim().toUpperCase();
 const hx = (h) => up(h).replace(/^0+/, '');
 const DICTS = { ACAD_MLEADERSTYLE: 'MLEADERSTYLE', ACAD_TABLESTYLE: 'TABLESTYLE', ACAD_MATERIAL: 'MATERIAL', ACAD_VISUALSTYLE: 'VISUALSTYLE', ACAD_COLOR: 'DBCOLOR' };
@@ -25,7 +28,7 @@ export function dwgLostObjects(raw, { kept = null, own = false } = {}) {
 const DWG_TABLES = new Set(['LAYER', 'STYLE', 'APPID', 'LTYPE', 'BLOCK_HEADER', 'BLOCK_RECORD', 'DIMSTYLE', 'VPORT', 'VX_TABLE_RECORD', 'DUMMY', 'LONG_TRANSACTION']);
 /** Şablonda hazır duran kayıtlar */
 const BUILTIN = { ACAD_MATERIAL: new Set(['BYBLOCK', 'BYLAYER', 'GLOBAL']), ACAD_PLOTSTYLENAME: new Set(['NORMAL']) };
-/** VoltCAD'in modelinde yeri olmayan tablo kayıtları: adlı görünüm ve UCS (kayıt özgün gövdesiyle taşınır) */
+/** Adlı görünüm ve UCS kayıtları özgün gövdesiyle taşınır (canlı kesit, fon, UCS…); VIEW'da geçerli tanım doc.views'dur (keepView) */
 const TABS = new Set(['VIEW', 'UCS']);
 const VIEW_NEW = new Set([73, 332, 333, 334, 335, 348, 361]); // VIEW'ın R2007+ alanları
 const MAX = 2000;
@@ -116,6 +119,19 @@ export function stylePtr(h, w) {
   return m.get(h);
 }
 
+/** Kaynak VIEW kaydı yalnız görünüm silinmemiş ve değişmemişse yazılır; diğerlerini src/ext/views.js yazar */
+function keepView(doc, rec, dec) {
+  if (!(doc?.views instanceof Map)) return true;
+  const v = viewFromPairs(rec, dec); if (!v) return true; // VoltCAD'in okuyamadığı kayıt
+  return JSON.stringify(doc.views.get(viewKey(v.name))) === JSON.stringify(v);
+}
+/** Tam yazımda özgün gövdesiyle yazılacak görünümlerin anahtarları (src/ext/views.js bunları yazmaz; sonlandırıcı sırasından bağımsız) */
+export function keptViews(w) {
+  const sty = w.doc?._nat?.sty, out = new Set();
+  if (!sty || w.srcPtr || w.opts?.dwg) return out;
+  for (const h of sty.tabs?.VIEW || []) { const r = sty.objs[h], v = r && viewFromPairs(r, decodeU); if (v && keepView(w.doc, r, decodeU)) out.add(viewKey(v.name)); }
+  return out;
+}
 function writeTabs(w, sty, st, { emit, append }) {
   let n = 0;
   for (const [T, list] of Object.entries(sty.tabs || {})) {
@@ -125,7 +141,7 @@ function writeTabs(w, sty, st, { emit, append }) {
     for (let i = r.s; i < r.e; i++) if (w.P[i][0] === 0 && w.P[i][1] === T) for (let k = i + 1; k < r.e && w.P[k][0] !== 0; k++) if (w.P[k][0] === 2) { have.add(up(w.P[k][1])); break; }
     for (const h of list) {
       const src = sty.objs[h];
-      if (!src) continue;
+      if (!src || (T === 'VIEW' && !keepView(w.doc, src, decodeU))) continue;
       const pairs = emit(sty.objs, [h], st.map, r.h, sty.cls);
       let k = 1; while (k < pairs.length && pairs[k][0] !== 0) k++;
       const rec = pairs.slice(0, k).filter((p) => !(p[0] >= 331 && p[0] <= 369 && p[1] === '0')), nm = up(rec.find((p) => p[0] === 2)?.[1]);

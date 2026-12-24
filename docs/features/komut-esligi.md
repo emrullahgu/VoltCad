@@ -4,6 +4,8 @@ Kod: `src/commands/` (`draw.js`, `modify.js`, `corner.js`, `blend.js`, `explode.
 
 Çekirdek çizim, düzenleme ve sorgu komutları AutoCAD'in sorduğu sırayla sorar. Seçenekler, `<varsayılan>` değerler ve hatırlanan ayarlar da AutoCAD'dekiler gibidir.
 
+Bütün 2B komut, takma ad ve değişkenlerin çalıştırılmış durumu: [komut denetimi](../arastirma/2026-12-24-komut-denetimi.md). REVCLOUD, DONUT, SKETCH, VIEW, TIME ve Express araçları: [komut-denetimi.md](komut-denetimi.md).
+
 ## Kullanım
 
 - Seçenekler AutoCAD harfiyle ya da Türkçe karşılığıyla yazılır. Türkçe arayüzde de **AutoCAD harfi her zaman kendi seçeneğini seçer**. Bu yüzden bazı Türkçe seçeneklerin kısaltması ilk harf değildir: PLINE'da `U` Geri al kalsın diye Uzunluk `Z`'dir (`uZunluk`).

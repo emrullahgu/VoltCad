@@ -542,7 +542,7 @@ async function attIn(H = getHost()) {
 }
 
 // ---------------- komutlar ----------------
-registerCommand(['DATAGRID', 'VERITABLO', 'VTABLO'], 'dataGrid');
+registerCommand(['DATAGRID', 'VERITABLO', 'VTABLO', 'DATAEXTRACTION', 'EATTEXT'], 'dataGrid'); // AutoCAD adları: nesne / öznitelik verisi → XLSX, CSV
 registerAction('dataGrid', () => guard(() => openDataGrid(), 'VERITABLO'));
 registerCommand(['ATTOUT', 'OZNDISA'], 'dataAttOut');
 registerAction('dataAttOut', () => guard(() => attOut(), 'ATTOUT'));
