@@ -1,6 +1,6 @@
 # DXF 2007, 2010, 2013 ve 2018 yazımı
 
-**Dosyalar:** `src/dxf/upgrade.js` (sürüm yükseltme), `src/dxf/utf8in.js` (UTF-8 DXF okuma), `src/dxf2004.js` (`opts.version`), `src/savefmt.js`, `src/savedrawing.js`. Testler: `tests/dxf-surumleri.test.js`, `tests/dxf-structure.js` (bağımsız yapı denetçisi), `tests/roundtrip.test.js`.
+**Dosyalar:** `src/dxf/upgrade.js` (sürüm yükseltme), `src/dxf/utf8in.js` (UTF-8 DXF okuma), `src/dxf/longlines.js` (4096 bayttan uzun satırlar), `src/dxf2004.js` (`opts.version`), `src/savefmt.js`, `src/savedrawing.js`. Testler: `tests/dxf-surumleri.test.js`, `tests/dxf-structure.js` (bağımsız yapı denetçisi), `tests/roundtrip.test.js`.
 
 ## Kullanım
 - SAVEAS penceresinde ve komut satırında (`-SAVEAS` > 2018, 2013, 2010, 2007), EXPORT'ta ve betikte (`(command "SAVEAS" "2018" "C:/is/a.dxf")`).
@@ -18,7 +18,7 @@
 | Nesneler | ATTRIB / ATTDEF, DIMENSION ve tablo sürüm alanları, kırpma alanı; gerçek renk, saydamlık, MTEXT, LWPOLYLINE, HATCH, paftalar ve resimler |
 | Tutamaçlar | `$HANDSEED` bütün tutamaçlardan büyüktür; sahip ve sözlük bağları denetlenir |
 
-Açılan 2007+ DXF'e kaynak yaması uygulanırken yeni kayıtlar da UTF-8 yazılır. 2007+ DXF okunurken Türkçe ve diğer ASCII dışı yazılar doğru çözülür.
+Açılan 2007+ DXF'e kaynak yaması uygulanırken yeni kayıtlar da UTF-8 ve aynı sürüm gruplarıyla yazılır. 2007+ DXF okunurken Türkçe ve diğer ASCII dışı yazılar doğru çözülür. LibreDWG'nin 4096 bayt satır sınırını aşan yazı (her DXF sürümünde) okumadan önce kısa işaretle değiştirilip geri konur; sonraki nesneler kaybolmaz.
 
 ## Doğrulama
 Her sürüm LibreDWG ile yeniden okunur; ayrıca okuyucudan bağımsız bir denetçi bölüm sırasını, zorunlu tabloları, sınıfları, alt sınıf işaretlerini, tutamaç tekilliğini, sahip bağlarını ve UTF-8 geçerliliğini denetler.
@@ -29,6 +29,5 @@ Her sürüm LibreDWG ile yeniden okunur; ayrıca okuyucudan bağımsız bir dene
 - Yeni sürümlere özgü nesneler (ör. çok sütunlu MTEXT'in yeni alanları) üretilmez; içerik 2004 kapsamındadır.
 - Sürüm değiştiren kayıt dosyayı baştan yazar; [dxfpass](dxfpass.md) sınırları geçerlidir. Bu yolda başka programdan gelen MLEADER, LEADER + MTEXT; tablo (ACAD_TABLE) ise görünümü aynı kalan blok olur.
 - LibreDWG, yazıda düz metin olarak geçen `\U+00C7` gibi dizileri de karaktere çevirir (okuma sınırı).
-- 2007+ DXF okunurken tek satırda yaklaşık 580'den çok Türkçe harf (kaçışlı biçimde 4096 bayt) taşıyan TEXT boş okunur (LibreDWG satır sınırı). MTEXT 250 karakterlik parçalara bölündüğü için etkilenmez.
-- WBLOCK, proje paketi ve paylaşma DXF 2004 yazar (`SAVEFORMAT`'a bakmaz).
+- Proje paketi ve paylaşma `SAVEFORMAT`'a bakmaz: yeni çizim DXF 2004, DXF'ten açılan çizim kendi sürümüyle yazılır. WBLOCK `SAVEFORMAT` sürümünü kullanır.
 - İkili DXF yazılmaz.

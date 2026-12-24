@@ -1,0 +1,94 @@
+// DXF 2007–2018 incelemesi: kaynak yamasında sürüm grupları ve UTF-8 adlar, 2004'e indirme, uzun satır, şablon kimliği, WBLOCK sürümü.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { fixtureDoc } from './dwgwrite-fixture.js';
+import { checkDxf } from './dxf-structure.js';
+import { open } from './raster-fixture.js';
+import { CadDocument } from '../src/document.js';
+import { writeDxf2004 } from '../src/dxf2004.js';
+import { DXF_VERSIONS } from '../src/dxf/upgrade.js';
+import { shortenLines } from '../src/dxf/longlines.js';
+import { lastPatchReport, patchOptions } from '../src/dxf/patchwriter.js';
+import { wblockNative, wblockDxf, wblockAllDxf } from '../src/block/wblock.js';
+import { createGroup } from '../src/groups.js';
+import { newUid } from '../src/uid.js';
+import '../src/ext/annot.js';
+import '../src/ext/gripsqp.js';
+import '../src/ext/dxfcompat.js';
+import '../src/ext/vcad2.js';
+
+const VERS = Object.keys(DXF_VERSIONS), NEW = VERS.slice(1), P = (x, y, z = 0) => ({ x, y, z });
+const enc = (s) => new TextEncoder().encode(s), ok = (t, label) => { const r = checkDxf(enc(t)); assert.deepEqual(r.errors, [], label); return r; };
+const grp = (r, c) => r.p.filter((q) => q[0] === c).map((q) => q[1]);
+const line = (x) => ({ type: 'LINE', layer: '0', startPoint: P(x, 0), endPoint: P(x, 9) });
+const fresh = (e) => { const c = structuredClone(e); for (const x of [c, ...(c.attribs || [])]) { delete x.handle; delete x.uid; delete x._pass; } return c; };
+
+test('açılan 2007+ DXF\'e eklenen ölçü, öznitelik, tanım ve katman kaynağın sürüm gruplarını taşır', () => {
+  for (const ver of NEW) {
+    const d = open(writeDxf2004(fixtureDoc(), { version: ver })), E = [...d.items.values()].map((i) => i.e);
+    d.addLayer('Yeni-ŞÖ', '#ff0000');
+    d.addEntities('x', [fresh(E.find((e) => e.attribs?.length)), fresh(E.find((e) => e.type === 'DIMENSION')), { ...line(3), layer: 'Yeni-ŞÖ' },
+      { type: 'ATTDEF', layer: '0', startPoint: P(1, 1), textHeight: 2, text: 'ş', tag: 'YENI', prompt: 'ğ', lockPosition: true }]);
+    for (const version of [ver, undefined]) { // sürüm verilmeden (paylaşma, paket) de aynı dosya
+      const r = ok(writeDxf2004(d, { version }), ver), all = [...r.handles.values()];
+      assert.equal(lastPatchReport.mode, 'patch'); assert.equal(r.version, ver);
+      assert.deepEqual(grp(all.find((x) => x.t === 'ATTDEF' && grp(x, 2)[0] === 'YENI'), 280), ver >= 'AC1024' ? ['0', '1'] : ['1'], 'konum kilidi');
+      assert.equal(all.filter((x) => x.t === 'DIMENSION').length, 2);
+      for (const l of all.filter((x) => x.t === 'LAYER')) assert.equal(r.handles.get(grp(l, 347)[0])?.t, 'MATERIAL', grp(l, 2)[0]);
+    }
+  }
+});
+
+test('kaynak yaması kapalıyken sürümsüz kayıt 2004 düzenindedir (konum kilidi grubu yok)', () => {
+  const d = open(writeDxf2004(fixtureDoc(), { version: 'AC1032' }));
+  patchOptions.enabled = false;
+  try { const r = ok(writeDxf2004(d)); assert.equal(r.version, 'AC1018'); for (const x of r.handles.values()) if (x.t === 'ATTRIB' || x.t === 'ATTDEF') assert.deepEqual(grp(x, 280), []); } finally { patchOptions.enabled = true; }
+});
+
+test('2010+ kaynağı 2004 / 2007 olarak yazılınca ölçüde R2010 sürüm numarası kalmaz', () => {
+  const src = writeDxf2004(fixtureDoc(), { version: 'AC1032' });
+  for (const ver of VERS) {
+    const dims = [...ok(writeDxf2004(open(src), { version: ver }), ver).handles.values()].filter((x) => x.t === 'DIMENSION');
+    assert.equal(dims.length, 1); assert.equal(grp(dims[0], 280).length, ver >= 'AC1024' ? 1 : 0, ver);
+  }
+});
+
+test('var olan sözlüğe eklenen grup adı 2018 dosyasında UTF-8 yazılır', () => {
+  let d = open(writeDxf2004(fixtureDoc(), { version: 'AC1032' }));
+  const add = (name) => { createGroup(d, { name, ids: [...d.items.keys()].slice(0, 2) }); d.addEntities('x', [line(1)]); const t = writeDxf2004(d, { version: 'AC1032' }); assert.equal(lastPatchReport.mode, 'patch'); ok(t); return t; };
+  d = open(add('Ilk'));
+  const t = add('Şalt-Grup'); assert.ok(t.includes('Şalt-Grup')); assert.doesNotMatch(t, /\\U\+015Ealt/i);
+  assert.deepEqual([...open(t).groups.values()].map((g) => g.name).sort(), ['Ilk', 'Şalt-Grup']);
+});
+
+test('4096 bayttan uzun satır: yazı tam okunur, sonraki nesneler kaybolmaz (her sürüm)', () => {
+  for (const s of ['Ş'.repeat(586), 'A'.repeat(5000), 'ğ日😀'.repeat(900)]) for (const version of VERS) {
+    const d = new CadDocument();
+    d.addEntities('x', [line(0), { type: 'TEXT', layer: '0', startPoint: P(0, 0), textHeight: 1, text: s }, line(1), { type: 'TEXT', layer: '0', startPoint: P(9, 0), textHeight: 1, text: s + 'son' }, line(2), line(3)]);
+    const b = open(writeDxf2004(d, { version })); assert.equal(b.items.size, 6, version);
+    assert.deepEqual([...b.items.values()].filter((i) => i.e.type === 'TEXT').map((i) => i.e.text === s || i.e.text === s + 'son'), [true, true]);
+  }
+  const u = enc('  1\r\nkısa\r\n'.repeat(3000)); assert.equal(shortenLines(u).buffer, u, 'uzun satır yoksa kopya yok');
+  const last = shortenLines(enc('  1\n' + 'x'.repeat(5000))); assert.equal(last.long[0].length, 5000); assert.equal(new TextDecoder().decode(last.buffer), '  1\n~VCUZUN0~');
+});
+
+test('şablondan yeni çizim: hiç değişmese de kendi belge kimliğiyle yazılır', () => {
+  const tpl = writeDxf2004(fixtureDoc(), { version: 'AC1032' }), d = open(tpl), old = d.uid;
+  assert.equal(writeDxf2004(d, { version: 'AC1032' }), tpl, 'kimlik aynıysa dosya aynen kalır');
+  d.uid = newUid(); const t = writeDxf2004(d, { version: 'AC1032' });
+  assert.ok(!t.includes(old)); assert.equal(open(t).uid, d.uid); ok(t);
+  assert.match(fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /doc\.uid = newUid\(\);[^\n]*_srcDxf\?\.acadver < 'AC1018'\) doc\._srcDxf = doc\._srcSnap = null/, 'DXF 2000 şablonu sürümünü dayatmaz');
+});
+
+test('sıfır dolgulu tutamaçlı tablo da görünür', () => {
+  const s = fs.readFileSync(new URL('../samples/example_2000.dxf', import.meta.url), 'latin1').replace(/(ACAD_TABLE\r?\n\s*5\r?\n)4F2/, '$1004F2');
+  assert.ok([...open(new Uint8Array(Buffer.from(s, 'latin1'))).items.values()].some((i) => i.e._table && i.e.type === 'INSERT'));
+});
+
+test('WBLOCK istenen sürümde yazar; DXF\'ten açılan çizimin tamamı kendi sürümünü korur', () => {
+  const d = fixtureDoc(), n = wblockNative(d, { source: 'block', name: 'VC_PRIZ_ORNEK' }).native;
+  for (const v of VERS) { assert.equal(ok(wblockDxf(n, 'a.dxf', v), v).version, v); assert.equal(ok(wblockAllDxf(d, v), v).version, v); }
+  assert.equal(checkDxf(enc(wblockDxf(n))).version, 'AC1018');
+  assert.equal(checkDxf(enc(wblockAllDxf(open(writeDxf2004(d, { version: 'AC1024' })), 'AC1032'))).version, 'AC1024');
+});

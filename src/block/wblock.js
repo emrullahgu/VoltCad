@@ -56,12 +56,12 @@ function wholeNative(doc) {
   return { native, stats: { entities, blocks: native.blocks.filter((b) => !/^\*/.test(b.name)).length, layers: native.layers.length, layouts: layouts.length } };
 }
 /** Tüm çizim → DXF: normal DXF kaydının aynısı, yalnız kullanılmayan tanımlar tablolardan geçici olarak çıkarılır */
-export function wblockAllDxf(doc) {
+export function wblockAllDxf(doc, version) {
   const u = unusedDefs(doc);
   const keep = { blocks: doc.blocks, layers: doc.layers, ltypes: doc.ltypes, textStyles: doc.textStyles };
   try {
     for (const k of Object.keys(keep)) doc[k] = new Map([...keep[k]].filter(([n]) => !u[k].has(n)));
-    return writeDxf2004(doc);
+    return writeDxf2004(doc, doc._srcDxf ? {} : { version }); // DXF'ten açılan çizim kendi sürümünü ve tanınmayan verisini korur
   } finally { Object.assign(doc, keep); }
 }
 
@@ -132,9 +132,9 @@ export function docFromNative(native, name = 'wblock.dxf') {
   return d;
 }
 
-/** Yerel nesneden DXF 2004 metni */
-export function wblockDxf(native, name = 'wblock.dxf') {
-  return writeDxf2004(docFromNative(native, name));
+/** Yerel nesneden DXF metni. version: AC1018 (varsayılan) … AC1032 */
+export function wblockDxf(native, name = 'wblock.dxf', version = undefined) {
+  return writeDxf2004(docFromNative(native, name), { version });
 }
 
 /** Önerilen dosya adı (geçersiz karakterler _) */
