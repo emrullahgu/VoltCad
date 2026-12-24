@@ -114,12 +114,19 @@ export function pctOut(v, digits = 2) {
   return p[0] + s + p[1];
 }
 
-/** ISO tarih ("2026-05-01") → belge dilinde yazılı tarih (tr: 01.05.2026, en: May 1, 2026); tarih değilse olduğu gibi */
+/** Bugün, KULLANICININ takvim günü ("2026-05-01"). toISOString() UTC günüdür: Türkiye'de gece 00–03 arası dünü yazar. */
+export const todayIso = (d = new Date()) => `${String(d.getFullYear()).padStart(4, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/**
+ * Tarih → belge dilinde yazılı tarih (tr: 01.05.2026, en: May 1, 2026). Girdi ISO ("2026-05-01") ya da projede saklanan
+ * noktalı gün.ay.yıl ("01.05.2026", tek anlamlı); başka her metin olduğu gibi kalır.
+ */
 export function dateOut(iso) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? '').trim());
+  const s = String(iso ?? '').trim(), dm = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(s);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dm ? `${dm[3]}-${dm[2].padStart(2, '0')}-${dm[1].padStart(2, '0')}` : s);
   if (!m) return String(iso ?? '');
   const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])), lang = getOutLang();
-  if (d.getUTCDate() !== +m[3]) return m[0];
+  if (d.getUTCDate() !== +m[3] || d.getUTCMonth() !== +m[2] - 1) return s;
   return d.toLocaleDateString(numLocale(lang), lang === SOURCE_LANG ? { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' } : { timeZone: 'UTC', dateStyle: 'medium' });
 }
 /**
@@ -128,4 +135,7 @@ export function dateOut(iso) {
  */
 export const srcOut = (text) => toOut(text, 0, SOURCE_LANG);
 /** Metraj kalem adı → çıktı dili. "Ek kalemler" kullanıcının yazdığı adlardır, çevrilmez. */
-export const itemOut = (r) => (!r || r.cat === 'Ek kalemler' ? String(r?.item ?? '') : srcOut(r.item));
+export const itemOut = (r) => {
+  const s = String(r?.item ?? ''), i = r?.cat === 'Kanal / boru' ? s.indexOf(' — ') : -1;
+  return !r || r.cat === 'Ek kalemler' ? s : i > 0 ? srcOut(s.slice(0, i)) + s.slice(i) : srcOut(s); // "Boru — E-BORU": katman adı çevrilmez
+};

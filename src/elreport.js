@@ -8,7 +8,7 @@ import { levelTextOut as levelText } from './selectivity.js';
 import { registry as EXT } from './ext-api.js';
 import { rowFindings, rowReportFinding, panelReportFinding, reportFinding, issueFindings, findingLine } from './rules/report.js';
 import { tOut, tnOut, numLocale, getOutLang } from './i18n.js';
-import { pctOut, toOut } from './i18nout.js';
+import { pctOut, toOut, dateOut } from './i18nout.js';
 
 // PDF raporu: tüm metinler belgenin çıktı dilinde (tOut), sayılar çıktı dilinin yerel biçiminde
 const f = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
@@ -40,13 +40,13 @@ const numOr = (v, d) => (v === '' || v == null || isNaN(+v) ? d : +v);
 export async function electricalReport(list, meta = {}, src = null, { Doc = PdfDoc } = {}) {
   const res = computeProject(list, src);
   const order = treeOrder(list);
-  const D = new Doc({ header: tOut('{project} — Elektrik İç Tesisat Hesap Raporu', { project: meta.project || tOut('Proje') }), footer: `${meta.author ? meta.author + ' · ' : ''}${meta.date || ''} · VoltCAD`, title: tOut('{project} hesap raporu', { project: meta.project || tOut('Proje') }) });
+  const D = new Doc({ header: tOut('{project} — Elektrik İç Tesisat Hesap Raporu', { project: meta.project || tOut('Proje') }), footer: `${meta.author ? meta.author + ' · ' : ''}${dateOut(meta.date)} · VoltCAD`, title: tOut('{project} hesap raporu', { project: meta.project || tOut('Proje') }) });
 
   // ---------- Kapak ----------
   D.space(40);
   D.para(tOut('ELEKTRİK İÇ TESİSAT'), 20, { bold: true, gap: 2 });
   D.para(tOut('HESAP RAPORU'), 20, { bold: true, gap: 10 });
-  D.kv([[tOut('Proje'), meta.project || '—'], [tOut('Yer / ada-parsel'), meta.location || '—'], [tOut('Yapı sahibi'), meta.owner || '—'], [tOut('Hazırlayan'), meta.author || '—'], [tOut('Tarih'), meta.date || '—'],
+  D.kv([[tOut('Proje'), meta.project || '—'], [tOut('Yer / ada-parsel'), meta.location || '—'], [tOut('Yapı sahibi'), meta.owner || '—'], [tOut('Hazırlayan'), meta.author || '—'], [tOut('Tarih'), dateOut(meta.date) || '—'],
     [tOut('Panolar'), order.map(({ p, d }) => `${'  '.repeat(d)}${p.name}`).join(', ')]], 11, 45);
   if (meta.note) { D.space(4); D.para(meta.note, 10); }
   D.space(10);

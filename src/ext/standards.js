@@ -8,6 +8,7 @@ import {
   problemIds, reportCsv, reportHtml, newViolations, setDimStyleTable, KIND_LABEL, FILE_EXT, key,
 } from '../standards.js';
 import { t, tn, getLang } from '../i18n.js';
+import { todayIso } from '../i18nout.js';
 
 const KEY = 'standards';
 const store = () => {
@@ -148,7 +149,7 @@ function applyFix(std, items) {
   msg(tn('{n} sorun düzeltildi{v} (Ctrl+Z ile geri alınır)', plan.fixed.length, { v: plan.skipped.length ? t(', {n} atlandı', { n: plan.skipped.length }) : '' }));
   return plan;
 }
-const stamp = () => new Date().toISOString().slice(0, 10);
+const stamp = () => todayIso();
 const baseName = (doc) => String(doc?.name || 'cizim').replace(/\.[^.]+$/, '');
 
 // ---------------------------------------------------------------- CHECKSTANDARDS

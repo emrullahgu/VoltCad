@@ -104,7 +104,7 @@ async function exportDoc(kind) {
 function pickFile() {
   return new Promise((res) => {
     const i = document.createElement('input');
-    i.type = 'file'; i.accept = '.csv,.txt,.tsv,text/csv,text/plain';
+    i.type = 'file'; i.accept = '.csv,.xlsx,.xlsm,.pdf,.txt,.tsv,text/csv,text/plain';
     i.onchange = () => res(i.files?.[0] || null);
     i.click();
   });
@@ -114,7 +114,8 @@ async function loadListFile() {
   const H = getHost();
   const f = await pickFile();
   if (!f) return;
-  if (/\.xlsx?$/i.test(f.name)) { H.toast(t('Excel dosyasını "CSV UTF-8 (virgülle ayrılmış)" olarak kaydedip yükleyin'), true); return; }
+  if (/\.(xls[xm]|pdf)$/i.test(f.name)) { try { await (await import('./budget.js')).priceImportFlow({ name: f.name, data: await f.arrayBuffer() }); } catch (err) { H.toast(t('Dosya okunamadı: {message}', { message: err.message }), true); } return; } // sütun eşleme penceresi (FIYATAL)
+  if (/\.xls$/i.test(f.name)) { H.toast(t('Eski .xls biçimi okunmaz: Excel\'de .xlsx ya da CSV UTF-8 olarak kaydedip yükleyin'), true); return; }
   let text;
   try { text = decodeBytes(new Uint8Array(await f.arrayBuffer())); } catch (err) { H.toast(t('Dosya okunamadı: {message}', { message: err.message }), true); return; }
   addList(text, f.name.replace(/\.[^.]+$/, ''), f.name);
@@ -211,7 +212,7 @@ function render(el) {
     h('div', { class: 'muted', style: 'margin-top:4px' }, t('{rows} kalem: {mapped} eşlendi, {unmapped} eşlenmedi{v}{v2}', { rows: c.rows, mapped: c.mapped, unmapped: c.unmapped, v: c.problems ? t(', {problems} sorunlu', { problems: c.problems }) : '', v2: c.skipped ? t(', {skipped} hariç', { skipped: c.skipped }) : '' })));
 
   const tools = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin:6px 0' },
-    btn(t('Fiyat listesi yükle…'), t('CSV fiyat listesi (PRICELIST / FIYATLISTESI)'), () => loadListFile(), 'btn small primary'),
+    btn(t('Fiyat listesi yükle…'), t('CSV, XLSX ya da PDF fiyat listesi (PRICELIST / FIYATLISTESI)'), () => loadListFile(), 'btn small primary'),
     btn(t('Otomatik eşle'), t('Eşlenmemiş kalemler için poz önerisi (elle yapılan eşlemeler korunur)'), () => { const n = runAutoMatch(false); H.toast(t('{n} kalem eşlendi', { n })); render(el); }),
     btn('CSV', t('Maliyet tablosu → CSV (Excel) — MALIYETCSV'), () => exportCsv()),
     btn('XLSX', t('Formüllü Excel — {cmd}', { cmd: 'MALIYETXLSX' }), () => exportDoc('xlsx')),

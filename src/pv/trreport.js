@@ -9,7 +9,7 @@ import { cableLabel, INSTALL_LABEL, fmtTR as f } from './dccable.js';
 import { EARTHING } from './dcprotect.js';
 
 import { tOut, N_ } from '../i18n.js';
-import { pctOut } from '../i18nout.js';
+import { pctOut, dateOut } from '../i18nout.js';
 export const TR_CHECKLIST = CHECKLIST;
 export const DISCLAIMER = N_('Bu belge VoltCAD ile hazırlanmış bir proje dosyası ŞABLONUDUR: resmî başvuru formu, mevzuat yorumu ya da onaylı hesap değildir. Hesaplar IEC 62548-1:2023, IEC 60364-7-712:2017 ve IEC 61643-32 esaslı ön tasarım denetimidir; madde numaraları, çarpanlar ve kablo verisi lisanslı metinden / üretici verisinden doğrulanmalıdır. Kontrol listesi maddeleri hatırlatmadır ve "kullanıcı doğrulamalı" durumundadır; yürürlükteki mevzuat, EDAŞ bağlantı görüşü ve onay kurumunun kesin proje kapsamı esas alınır. Proje müellifi tüm değerleri doğrulamakla yükümlüdür.');
 export const META_FIELDS = [
@@ -134,7 +134,7 @@ export function trReportModel(input = {}) {
 const statusColors = () => ({ [tOut('UYGUN DEĞİL')]: '0.78 0.1 0.1', [tOut('uyarı')]: '0.55 0.4 0.05', [tOut('denetlenmedi')]: '0.4 0.35 0.6', [tOut('uygun')]: '0.05 0.5 0.2' });
 /** Modeli PDF'e yazar → Promise<Uint8Array> */
 export async function trReportPdf(model, { author = '', date = '' } = {}) {
-  const D = new PdfDoc({ header: model.title, footer: tOut('{v}{date} · VoltCAD — şablon, kullanıcı doğrulamalı', { v: author ? author + ' · ' : '', date }), title: model.title });
+  const D = new PdfDoc({ header: model.title, footer: tOut('{v}{date} · VoltCAD — şablon, kullanıcı doğrulamalı', { v: author ? author + ' · ' : '', date: dateOut(date) }), title: model.title });
   const COLORS = statusColors();
   D.space(30);
   D.para(tOut('LİSANSSIZ GÜNEŞ ENERJİSİ'), 19, { bold: true, gap: 2 });

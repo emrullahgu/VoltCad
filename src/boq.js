@@ -4,9 +4,17 @@ import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { insertCount } from './count.js';
 import { effectiveBlockName } from './dxf/effname.js';
 import { registry as EXT } from './ext-api.js';
-import { tOut, numLocale, getOutLang } from './i18n.js';
+import { tOut, N_, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ, csvDec } from './csvout.js';
-import { toOut } from './i18nout.js';
+import { toOut, srcOut } from './i18nout.js';
+
+/** Dinamik sembollerin metraj adları (ad — durum): adlar Türkçe saklanır, belgeye bu anahtarlarla çevrilir (srcOut) */
+export const DYN_ITEMS = [
+  N_('Priz — Topraklı'), N_('Priz — Çift'), N_('Priz — Etanj'), N_('Priz — Trifaze'),
+  N_('Anahtar — Adi'), N_('Anahtar — Komütatör'), N_('Anahtar — Vavien'), N_('Anahtar — Buton'),
+  N_('Armatür — LED panel'), N_('Armatür — Lineer'), N_('Armatür — Spot'), N_('Armatür — Aplik'), N_('Armatür — Acil'),
+  N_('Koruma elemanı — MCB'), N_('Koruma elemanı — KAK'), N_('Koruma elemanı — Sigorta'), N_('Koruma elemanı — Kontaktör'),
+];
 
 // paralel kablo sayısı (devre / besleme alanı n; boyutlandırma motoru yazar): metraj boyu n·L
 export const parallelCount = (c) => Math.max(1, Math.round(+c?.n || 1));
@@ -56,7 +64,7 @@ export function projectBoq(list, doc = null, src = null) {
       if (bn.startsWith('*') || skip.has(bn)) continue;
       const n = insertCount(e); // MINSERT: sütun × satır (count.js ortak kuralı)
       const dyn = DYNAMIC_SYMBOLS.find((d) => d.name === e.name);
-      const name = dyn ? `${dyn.label.replace(' (dinamik)', '')} — ${e._state || dyn.states[0][0]}` : lbl.get(bn) || bn;
+      const name = dyn ? srcOut(`${dyn.label.replace(' (dinamik)', '')} — ${e._state || dyn.states[0][0]}`) : lbl.get(bn) || bn;
       add(sym, name, n);
     }
     for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: tOut('Semboller / bloklar'), item: k, qty: v, unit: tOut('adet') });

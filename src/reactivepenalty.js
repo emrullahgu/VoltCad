@@ -11,7 +11,7 @@
 import { tanOf, requiredQc, stepPlan, cosForRatio, REACTIVE_LIMITS } from './compensation.js';
 import { PdfDoc } from './pdfdoc.js';
 import { tOut, tnOut, N_, fmtNumOut, numLocale, getOutLang } from './i18n.js';
-import { pctOut } from './i18nout.js';
+import { pctOut, dateOut, todayIso } from './i18nout.js';
 import { csvRow, csvDec } from './csvout.js';
 
 export const TABLE_SCHEMA = 'voltcad.reaktifceza/1';
@@ -260,7 +260,7 @@ export async function buildReactivePdf(A, meta = {}) {
   D.heading(tOut('Reaktif enerji ceza analizi — yönetici özeti'), 1);
   D.kv([
     [tOut('Proje / tesis'), meta.project || '—'], [tOut('Yer'), meta.site || '—'], [tOut('Abone grubu'), tOut(A.group.label || '—')],
-    [tOut('Hazırlayan'), meta.author || '—'], [tOut('Tarih'), meta.date || new Date().toISOString().slice(0, 10)],
+    [tOut('Hazırlayan'), meta.author || '—'], [tOut('Tarih'), dateOut(meta.date || todayIso())],
     [tOut('Analiz edilen dönem'), tnOut('{n} dönem', '{n} dönem', T.n, { n: T.n })],
   ]);
   const head = T.exInd || T.exCap

@@ -7,7 +7,8 @@
 //   - Doğrudan çizilen grafikler (text / line / rect / path / circle / image) Word'e vektörel EMF ya da PNG resim olarak girer.
 //   - Belge dili (lang) yazım denetimini, Arapça belge paragraf / tablo yönünü (bidi) belirler.
 import { zipSync, strToU8, zlibSync } from 'three/examples/jsm/libs/fflate.module.js';
-import { PdfDoc } from './pdfdoc.js';
+import { PdfDoc, textW } from './pdfdoc.js';
+import { fitColumns } from './colfit.js';
 import { xmlEscape } from './xlsx.js';
 import { numLocale, tOut } from './i18n.js';
 import { emf } from './emf.js';
@@ -61,7 +62,7 @@ export class DocxDoc extends PdfDoc {
   table(cols, rows, { pt = 8, head = true, zebra = true } = {}) {
     this._flush();
     const g = this._gap(); if (g) this.body.push(this._p('', { after: g }));
-    const tot = cols.reduce((s, c) => s + c.w, 0), ws = cols.map((c) => Math.max(200, tw((this.cw * c.w) / tot)));
+    const ws = fitColumns(cols, rows, { width: this.cw, pad: 2.7, head, measure: (s, b) => textW(s, pt, b) * 1.02 }).map((w) => Math.max(200, tw(w)));
     const row = (cells, { bold, fill, colors, hd } = {}) => `<w:tr><w:trPr><w:cantSplit/>${hd ? '<w:tblHeader/>' : ''}</w:trPr>${cols.map((c, i) => this._cell(ws[i], this._p(this._run(cells[i] ?? '', { pt, bold, color: colors?.[i] }), { align: c.align }), { fill })).join('')}</w:tr>`;
     const out = head ? [row(cols.map((c) => c.t), { bold: true, fill: '0.86 0.9 0.96', hd: true })] : [];
     rows.forEach((r, i) => { const o = Array.isArray(r) ? { cells: r } : r; out.push(row(o.cells || [], { bold: o.bold, colors: o.colors, fill: o.fill || (zebra && i % 2 ? '0.97 0.975 0.98' : null) })); });

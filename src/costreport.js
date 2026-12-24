@@ -8,7 +8,7 @@ import { STATUS_TEXT, UNASSIGNED, COST_NOTES } from './boqcost.js';
 import { unitLabelOut } from './prices.js';
 import { writeXlsxF, ST, sheetRef } from './progress/xlsxf.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
-import { pctOut, srcOut, itemOut } from './i18nout.js';
+import { pctOut, srcOut, itemOut, dateOut } from './i18nout.js';
 
 const num = (v, min, max) => (+v || 0).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: min, maximumFractionDigits: max });
 const money = (v, cur, max = 2) => `${num(v, 2, max)} ${cur}`;
@@ -25,7 +25,7 @@ const metaRows = (cost, st) => {
   const c = cost.counts, cur = cost.currency;
   const rates = Object.entries(st.rates || {}).filter(([k, v]) => k !== cur && v !== '' && v != null).map(([k, v]) => `1 ${k} = ${num(v, 0, 6)} ${cur}`);
   return [
-    [tOut('Fiyat listeleri'), (st.lists || []).map((l) => `${l.name}${l.date ? ` (${l.date})` : ''}`).join('; ') || '—'],
+    [tOut('Fiyat listeleri'), (st.lists || []).map((l) => `${l.name}${l.date ? ` (${dateOut(l.date)})` : ''}`).join('; ') || '—'],
     [tOut('Kalemler'), tOut('{rows} kalem: {mapped} eşlendi, {unmapped} eşlenmedi{v}{v2}', { rows: c.rows, mapped: c.mapped, unmapped: c.unmapped, v: c.problems ? tOut(', {problems} sorunlu', { problems: c.problems }) : '', v2: c.skipped ? tOut(', {skipped} hariç', { skipped: c.skipped }) : '' })],
     [tOut('Kur'), rates.join('; ') || '—'],
   ];
@@ -59,10 +59,10 @@ export function costSection(D, cost, st) {
  */
 export async function costDocument(cost, st, o = {}) {
   const title = tOut('Keşif ve maliyet özeti');
-  const D = new (o.Doc || PdfDoc)({ title: o.project ? `${o.project} — ${title}` : title, header: tOut('VoltCAD — Keşif / maliyet'), footer: [o.project, o.date].filter(Boolean).join(' · ').slice(0, 120) });
+  const D = new (o.Doc || PdfDoc)({ title: o.project ? `${o.project} — ${title}` : title, header: tOut('VoltCAD — Keşif / maliyet'), footer: [o.project, dateOut(o.date)].filter(Boolean).join(' · ').slice(0, 120) });
   D.bookmark(title, 0);
   D.heading(title, 1);
-  D.kv([...[[tOut('Proje'), o.project], [tOut('Tarih'), o.date], [tOut('Hazırlayan'), o.author]].filter(([, v]) => v), ...metaRows(cost, st)], 9, 40);
+  D.kv([...[[tOut('Proje'), o.project], [tOut('Tarih'), dateOut(o.date)], [tOut('Hazırlayan'), o.author]].filter(([, v]) => v), ...metaRows(cost, st)], 9, 40);
   D.space(2);
   if (cost.counts.mapped) {
     D.kv(summaryRows(cost), 10, 60);

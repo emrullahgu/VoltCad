@@ -25,7 +25,7 @@ import { getAttr, setAttr, ensureAttdefs, isLoadSymbol } from '../electrical.js'
 import { registerPack, getPack, createContext } from '../rules.js';
 import { validUid } from '../uid.js';
 import { t, tn, tOut, N_, parseNum } from '../i18n.js';
-import { pctOut } from '../i18nout.js';
+import { pctOut, todayIso } from '../i18nout.js';
 
 const KEY = 'lightenergy';
 const DRIVER_TAGS = ['SURUCU', 'SÜRÜCÜ', 'DRIVER'];
@@ -187,7 +187,7 @@ export function lpdFromResult(res, S = store()) {
   const pw = instancesPower(res.instances || [], (i) => typePower(i.type, S));
   const r = lpd({ P: pw.unknown === pw.n ? null : pw.P, A, Eavg: res.stats?.Eavg });
   return {
-    name: String(res.name || res.source || t('Alan')).slice(0, LIMITS.name), source: res.source || '', date: new Date().toISOString().slice(0, 10),
+    name: String(res.name || res.source || t('Alan')).slice(0, LIMITS.name), source: res.source || '', date: todayIso(),
     n: pw.n, unknown: pw.unknown, P: r.P, A, Eavg: r.Eavg, lpd: r.lpd, lpdn: r.lpdn, measure: res.measure || 'Eh',
   };
 }

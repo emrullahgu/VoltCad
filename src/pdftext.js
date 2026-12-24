@@ -104,7 +104,7 @@ export function wrapUnits(s, maxU, k = 1) {
   const lim = Math.max(maxU, 1);
   for (const para of String(s ?? '').split('\n')) {
     let line = '', lw = 0;
-    for (const word of para.split(/\s+/)) {
+    for (const word of para.trimEnd().split(/\s+/)) { // sondaki boşluk boş satır üretmesin
       const ww = textUnits(word) * k, sp = line ? HW[0] * k : 0;
       if (lw + sp + ww <= lim) { line = line ? line + ' ' + word : word; lw += sp + ww; continue; }
       if (ww <= lim && !hasWide(word)) { if (line) out.push(line); line = word; lw = ww; continue; }

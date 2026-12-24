@@ -16,7 +16,7 @@ import { pathOf } from '../modify2.js';
 import { newId } from '../editor.js';
 import { S as CAT } from './catalog.js';
 import { t, tOut, tn, N_, numLocale, getOutLang } from '../i18n.js';
-import { toOut } from '../i18nout.js';
+import { toOut, todayIso } from '../i18nout.js';
 
 const KEY = 'pvlayout';
 export const MOD_BLOCK = 'VC_FV_MODUL';
@@ -213,7 +213,7 @@ export function summary(L, res) {
   const { layout, cabling, structure } = res;
   if (!layout?.ok) return null;
   return {
-    date: new Date().toISOString().slice(0, 10),
+    date: todayIso(),
     modules: layout.totals.modules, tables: layout.totals.tables, rows: layout.totals.rows, kWp: layout.totals.kWp,
     pitch: layout.pitch.pitch, gcr: layout.pitch.gcr, limitAngle: layout.pitch.limitAngle, mode: layout.pitch.mode,
     worst: layout.pitch.shade?.worst ? { hour: layout.pitch.shade.worst.hour, elevation: layout.pitch.shade.worst.elevation, azimuth: layout.pitch.shade.worst.azimuth } : null,

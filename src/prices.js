@@ -8,6 +8,7 @@
 // IfcCostSchedule (fiyat listesi) → IfcCostItem (poz) → IfcCostValue (birim fiyat, alt bileşen: işçilik payı).
 import { t, tn, tOut, N_ } from './i18n.js';
 import { csvCell, csvSep, csvDec, csvUnguard } from './csvout.js';
+import { todayIso } from './i18nout.js';
 
 /** Şablon sütunları (sıra = başlıksız dosyada konumsal okuma sırası) */
 export const COLUMNS = [
@@ -275,7 +276,7 @@ export function parsePriceList(input, o = {}) {
     delim = detectDelimiter(src);
     rows = parseCsv(src, delim);
   }
-  const list = { id: o.id || newListId(), name: String(o.name || t('Fiyat listesi')).trim() || t('Fiyat listesi'), currency: currencyCode(o.currency, 'TRY'), source: o.source || '', date: o.date || new Date().toISOString().slice(0, 10), items: [] };
+  const list = { id: o.id || newListId(), name: String(o.name || t('Fiyat listesi')).trim() || t('Fiyat listesi'), currency: currencyCode(o.currency, 'TRY'), source: o.source || '', date: o.date || todayIso(), items: [] };
   if (!rows.length || rows.every((r) => r.every((c) => cellText(c).trim() === ''))) { errors.push(t('Dosyada satır yok')); return { list, warnings, errors }; }
   let hRow = Number.isInteger(o.headerRow) ? o.headerRow : isRows ? findHeaderRow(rows).index : 0;
   if (hRow >= rows.length) hRow = rows.length - 1;

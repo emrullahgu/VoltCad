@@ -16,7 +16,7 @@ import { electricalReport } from '../elreport.js';
 import { projectBoq, boqCsv } from '../boq.js';
 import { costCsv, COST_NOTES } from '../boqcost.js';
 import { costDocument, costXlsx } from '../costreport.js';
-import { writeXlsx } from '../xlsx.js';
+import { boqXlsx } from '../boqreport.js';
 import { revStateOf, reportEntry, buildRevisionPdf, revisionChangeRows, CHANGE_FIELDS } from '../revisions.js';
 import { toCsv } from '../xlsx.js';
 import { makeBook, selectedForms } from './reports.js';
@@ -102,7 +102,7 @@ registerPackPart({
     const out = [];
     if (b.rows.length) {
       out.push({ name: `${ctx.base}_metraj.csv`, data: boqCsv(b), mime: 'text/csv', title: tOut('Metraj özeti (CSV)') });
-      out.push({ name: `${ctx.base}_metraj.xlsx`, data: writeXlsx([{ name: tOut('Metraj'), rows: [[tOut('Grup'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Not')], ...b.rows.map((r) => [r.grp, r.item, r.qty, r.unit, r.note || '']), [], ...b.notes.map((n) => [tOut('Not'), n])], freeze: true, autoFilter: true }], { title: tOut('Metraj') }), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Metraj özeti (Excel)') });
+      out.push({ name: `${ctx.base}_metraj.xlsx`, data: boqXlsx(b), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Metraj özeti (Excel)') });
     }
     try {
       const { cost, st } = costCompute();

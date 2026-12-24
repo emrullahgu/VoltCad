@@ -11,7 +11,7 @@
 //                Ödenecek = Tahakkuk − Kesintiler toplamı
 //   Metraj farkı: Δ = yeni − eski · tutar = ROUND(miktar·fiyat;2) · artış % = ΣΔT / ΣT_eski
 // Her formül hücresine JS'te hesaplanmış değer önbellek olarak yazılır; checkFormulas() ikisinin tutarlılığını denetler.
-import { ST, sheetRef, A1, writeXlsxF } from './xlsxf.js';
+import { ST, sheetRef, A1, writeXlsxF, dateCell } from './xlsxf.js';
 import { round } from '../boqcost.js';
 import { unitLabelOut } from '../prices.js';
 import { contractTotal } from './contract.js';
@@ -20,7 +20,7 @@ import { DED_BASES } from './icmal.js';
 import { PROGRESS_NOTES } from './model.js';
 import { DIFF_STATUS } from './revdiff.js';
 import { tOut, fmtNumOut } from '../i18n.js';
-import { toOut, srcOut, dateOut, itemOut } from '../i18nout.js';
+import { toOut, srcOut, dateOut, itemOut, todayIso } from '../i18nout.js';
 
 const money = (v) => ({ v: +v || 0, s: ST.money });
 const qty = (v) => ({ v: +v || 0, s: ST.qty });
@@ -214,7 +214,7 @@ export function progressSheets(st, res, o = {}) {
     const n = Math.min(upTo, res.icmal.length - 1);
     for (let k = 0; k <= n; k++) {
       const I = res.icmal[k], r = rows.length;
-      rows.push([I.p.no, dateOut(I.p.date), money(I.now.work), money(I.now.esc), money(I.now.vat), money(I.now.gross), money(I.now.dedTotal), money(I.now.pay),
+      rows.push([I.p.no, dateCell(I.p.date), money(I.now.work), money(I.now.esc), money(I.now.vat), money(I.now.gross), money(I.now.dedTotal), money(I.now.pay),
         k === 0 ? F(A1(r, 2), I.cum.work) : F(`${A1(r - 1, 8)}+${A1(r, 2)}`, I.cum.work), total > 0 ? F(`${A1(r, 8)}/${total}`, I.cum.work / total, ST.pct) : '']);
     }
     if (n >= 0) {
@@ -247,7 +247,7 @@ export function progressSheets(st, res, o = {}) {
   }
 
   // ---- notlar
-  sheets.push({ name: tOut('Notlar'), rows: [hdr(tOut('Kabuller ve sınırlar')), [], ...PROGRESS_NOTES.map((n) => [{ v: tOut(n), s: ST.wrap }]), [], [note(tOut('VoltCAD ile üretildi — {v}', { v: new Date().toISOString().slice(0, 10) }))]], widths: [120], freeze: 0 });
+  sheets.push({ name: tOut('Notlar'), rows: [hdr(tOut('Kabuller ve sınırlar')), [], ...PROGRESS_NOTES.map((n) => [{ v: tOut(n), s: ST.wrap }]), [], [note(tOut('VoltCAD ile üretildi — {v}', { v: dateOut(todayIso()) }))]], widths: [120], freeze: 0 });
   for (const s of sheets) delete s._total;
   return sheets;
 }

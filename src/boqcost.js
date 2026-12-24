@@ -23,8 +23,8 @@ export const CATS = [N_('Kablolar'), N_('Şalt'), N_('Pano'), N_('Semboller / bl
 export const UNASSIGNED = N_('(pano dışı)');
 /** Kanal / boru: katman adı (büyük/küçük harf ve Türkçe karakter duyarsız düzenli ifade) → kalem adı */
 export const DEFAULT_LINEAR_RULES = [
-  { pattern: '^E[-_].*(KANAL|TAVA|TRAY)', label: 'Kablo kanalı / tava' },
-  { pattern: '^E[-_].*(BORU|SPIRAL|CONDUIT|PIPE)', label: 'Boru' },
+  { pattern: '^E[-_].*(KANAL|TAVA|TRAY)', label: N_('Kablo kanalı / tava') },
+  { pattern: '^E[-_].*(BORU|SPIRAL|CONDUIT|PIPE)', label: N_('Boru') },
 ];
 
 /** Varsayılan proje durumu (project.ext.boqcost) */

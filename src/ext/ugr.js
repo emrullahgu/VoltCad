@@ -14,6 +14,7 @@ import { bulgePts } from '../geometry.js';
 import { linePath } from '../editor.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { todayIso } from '../i18nout.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'ugr';
@@ -220,7 +221,7 @@ function openPointDialog() {
       doc.addEntities(t('UGR noktası: {name}', { name: P.name || '' }), ents);
       H.renderLayers();
       const run = {
-        name: P.name || 'UGR', date: new Date().toISOString().slice(0, 10), eyeH: +P.eyeH, rho: [+P.rc, +P.rw, +P.rf], nLum: last.nLum, used: last.used.join(', '),
+        name: P.name || 'UGR', date: todayIso(), eyeH: +P.eyeH, rho: [+P.rc, +P.rw, +P.rf], nLum: last.nLum, used: last.used.join(', '),
         sweep: `${+P.from}–${+P.to}°/${+P.step}°`, eyes: last.eyes.map((E) => ({ x: E.x, y: E.y, UGR: Number.isFinite(E.max.UGR) ? E.max.UGR : null, az: E.max.az, Lb: E.Lb, LbSrc: E.LbSrc })),
       };
       S.runs = S.runs.filter((x) => x.name !== run.name).concat(run);
@@ -298,7 +299,7 @@ function openTableDialog() {
     const fileBase = () => `UGR_${String(T?.id || 'tip').replace(/[^\w-]+/g, '_')}`;
     const keep = () => {
       if (!tab || !T) return;
-      const rec = { typeId: T.id, name: T.ph.info?.lumName || T.file, file: T.file, date: new Date().toISOString().slice(0, 10), axis: tab.axis, cross: tab.cross, end: tab.end, correction: tab.correction, actual: tab.actual, fluxKind: tab.fluxKind, Lmax65: lt ? lt.max : null, limit: lt?.limit ?? null, over: lt?.over ?? 0 };
+      const rec = { typeId: T.id, name: T.ph.info?.lumName || T.file, file: T.file, date: todayIso(), axis: tab.axis, cross: tab.cross, end: tab.end, correction: tab.correction, actual: tab.actual, fluxKind: tab.fluxKind, Lmax65: lt ? lt.max : null, limit: lt?.limit ?? null, over: lt?.over ?? 0 };
       S.tables = S.tables.filter((x) => x.typeId !== rec.typeId).concat(rec);
       save();
       H.toast(t('UGR tablosu ({id}) rapora kaydedildi', { id: T.id }));

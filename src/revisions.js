@@ -19,7 +19,7 @@ import {
   REV_ROW_BLOCK, REV_HEAD_BLOCK,
 } from './titleblock.js';
 import { t, tOut, tnOut, numLocale, getOutLang } from './i18n.js';
-import { toOut } from './i18nout.js';
+import { toOut, dateOut } from './i18nout.js';
 
 export const REV_LAYER = 'REVİZYON';
 export const REV_LAYER_COLOR = '#ff0000';
@@ -310,7 +310,7 @@ export async function buildRevisionPdf(r, meta = {}) {
   D.bookmark(tOut('Revizyon {rev}', { rev: r.rev }), 0);
   D.heading(tOut('Revizyon {rev} — değişiklik listesi', { rev: r.rev }), 1);
   D.kv([
-    [tOut('Revizyon'), r.rev], [tOut('Tarih'), r.date || '—'], [tOut('Açıklama'), r.desc || '—'], [tOut('Hazırlayan'), r.by || '—'], [tOut('Kontrol'), r.checked || '—'],
+    [tOut('Revizyon'), r.rev], [tOut('Tarih'), dateOut(r.date) || '—'], [tOut('Açıklama'), r.desc || '—'], [tOut('Hazırlayan'), r.by || '—'], [tOut('Kontrol'), r.checked || '—'],
     ...(r.approved ? [[tOut('Onay'), r.approved]] : []),
     [tOut('Taban sürüm'), r.base ? `${r.base.name}${r.base.t ? ` (${new Date(r.base.t).toLocaleString(numLocale(getOutLang()))})` : ''}` : tOut('— (karşılaştırma yok)')],
     [tOut('Paftalar'), r.sheets?.length ? r.sheets.join(', ') : '—'],
@@ -339,7 +339,7 @@ export async function buildRevisionPdf(r, meta = {}) {
     D.bookmark(tOut('Revizyon geçmişi'), 1);
     D.heading(tOut('Revizyon geçmişi'), 2);
     D.table([{ t: tOut('Rev.'), w: 14 }, { t: tOut('Tarih'), w: 24 }, { t: tOut('Açıklama'), w: 70 }, { t: tOut('Hazırlayan'), w: 30 }, { t: tOut('Kontrol'), w: 36 }],
-      hist.map((h) => [str(h.rev), str(h.date), str(h.desc), str(h.by), str(h.checked)]), { pt: 8 });
+      hist.map((h) => [str(h.rev), dateOut(h.date), str(h.desc), str(h.by), str(h.checked)]), { pt: 8 });
   }
   D.para(tOut('Değişiklik listesi model alanı karşılaştırmasından (KARŞILAŞTIR) üretilir; paftalar, kısıtlamalar ve gruplar karşılaştırılmaz. Ayrıntı: docs/features/eplanrules.md.'), 7.5, { color: '0.4 0.4 0.45' });
   return D.build();

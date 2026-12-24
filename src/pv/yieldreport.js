@@ -4,7 +4,7 @@ import { PdfDoc } from '../pdfdoc.js';
 import { toCsv } from '../xlsx.js';
 import { waterfallGroups } from './yield.js';
 import { tOut, N_, numLocale, getOutLang } from '../i18n.js';
-import { pctOut } from '../i18nout.js';
+import { pctOut, dateOut } from '../i18nout.js';
 
 const AY = [N_('Oca'), N_('Şub'), N_('Mar'), N_('Nis'), N_('May'), N_('Haz'), N_('Tem'), N_('Ağu'), N_('Eyl'), N_('Eki'), N_('Kas'), N_('Ara')];
 const ayOut = (m) => tOut(AY[m - 1]);
@@ -140,7 +140,7 @@ function waterfallChart(D, res) {
 
 /** Rapor modelini PDF'e yazar → Promise<Uint8Array> */
 export async function yieldReportPdf(model, res) {
-  const D = new PdfDoc({ header: model.title, footer: tOut('{v}{date} · VoltCAD — ön fizibilite benzetimi', { v: model.author ? model.author + ' · ' : '', date: model.date }), title: model.title });
+  const D = new PdfDoc({ header: model.title, footer: tOut('{v}{date} · VoltCAD — ön fizibilite benzetimi', { v: model.author ? model.author + ' · ' : '', date: dateOut(model.date) }), title: model.title });
   D.space(18);
   D.para(tOut('GES YILLIK ENERJİ VERİMİ'), 18, { bold: true, gap: 6 });
   D.kv(model.meta, 9.5, 52);

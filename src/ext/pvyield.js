@@ -20,7 +20,7 @@ import { pvwStore } from './pvweather.js';
 import { elecResult } from './pvelec.js';
 import { pvlStore, computeLayout } from './pvlayout.js';
 import { t, tOut, parseNum } from '../i18n.js';
-import { pctOut } from '../i18nout.js';
+import { pctOut, todayIso } from '../i18nout.js';
 
 const KEY = 'pvyield';
 const VERSION = 1;
@@ -322,7 +322,7 @@ function openDlg(focus = null) {
   };
   const exportPdf = async () => {
     try {
-      const model = yieldReportModel(last.res, last.self, { project: H.project?.()?.name || '', weatherName: last.info.weatherName, systemName: last.info.systemName, date: new Date().toISOString().slice(0, 10), loadName: last.load?.name, loadSample: last.load?.sample });
+      const model = yieldReportModel(last.res, last.self, { project: H.project?.()?.name || '', weatherName: last.info.weatherName, systemName: last.info.systemName, date: todayIso(), loadName: last.load?.name, loadSample: last.load?.sample });
       const bytes = await yieldReportPdf(model, last.res);
       await H.saveBlob(`${safeName(last.info.systemName)}_yillik_verim.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
     } catch (err) { msg(t('PDF oluşturulamadı: {message}', { message: err.message }), true); }

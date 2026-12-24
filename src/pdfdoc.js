@@ -4,6 +4,7 @@
 import { textOps, buildPdf, deflate, pdfImageRecord } from './pdf.js';
 import { tOut, getOutLang, isRtl } from './i18n.js';
 import { textUnits, wrapUnits, needsFont, PdfFonts } from './pdftext.js';
+import { fitColumns } from './colfit.js';
 
 const PT = 72 / 25.4;
 const n = (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(3)).toString());
@@ -129,17 +130,17 @@ export class PdfDoc {
   }
   /**
    * Tablo: cols = [{t: başlık, w: mm (oransal), align}], rows = [[...]] ; satır nesnesi {cells, bold, fill, color:[idx→'r g b']}
-   * Sayfa sonunda bölünür, başlık yinelenir. Sütun genişlikleri içerik alanına ölçeklenir.
+   * Sayfa sonunda bölünür, başlık yinelenir. Sütun genişlikleri içerik alanına ölçeklenir; sığmayan sözcük / tutar varsa dar sütun genişler (colfit.js).
    */
   table(cols, rows, { pt = 8, head = true, zebra = true } = {}) {
+    const pad = 1.1, lh = pt / PT * 1.25;
+    let ws = fitColumns(cols, rows, { width: this.cw, pad: pad * 2 + 0.05, head, measure: (s, b) => textW(s, pt, b) });
     if (this.rtl) { // Arapça belge: ilk sütun sağda, metin sağa yaslı
+      ws = ws.slice().reverse();
       const rev = (a) => (a ? Array.from({ length: cols.length }, (_, i) => a[cols.length - 1 - i]) : a);
       rows = rows.map((r) => (Array.isArray(r) ? rev(r) : { ...r, cells: rev(r.cells), colors: rev(r.colors) }));
       cols = cols.map((c) => ({ ...c, align: { right: 'left', center: 'center' }[c.align] || 'right' })).reverse();
     }
-    const tot = cols.reduce((s, c) => s + c.w, 0), k = this.cw / tot;
-    const ws = cols.map((c) => c.w * k);
-    const pad = 1.1, lh = pt / PT * 1.25;
     const cellLines = (cells, bold) => cols.map((_, i) => wrap(String(cells[i] ?? ''), pt, ws[i] - pad * 2, bold));
     const heightOf = (L) => Math.max(1, ...L.map((x) => x.length)) * lh + pad * 1.4;
     const pageH = () => this.H - this.mt - (this.header ? 6 : 0) - (this.mb + 6);

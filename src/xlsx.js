@@ -48,6 +48,12 @@ export function sheetName(name, taken = new Set()) {
   return out;
 }
 
+/** Yazdırma: alt bilgide sayfa adı ve "1 / 5" (alan kodları; dilden bağımsız) */
+export const PAGE_FOOT = '<headerFooter><oddFooter>&amp;L&amp;A&amp;R&amp;P / &amp;N</oddFooter></headerFooter>';
+/** Her yazdırma sayfasında yinelenen başlık satırı (_xlnm.Print_Titles; row: 1 tabanlı) */
+export const printTitle = (name, sheet, row) => `<definedName name="_xlnm.Print_Titles" localSheetId="${sheet}">${xmlEscape(`'${String(name).replace(/'/g, "''")}'!$${row}:$${row}`)}</definedName>`;
+export const definedNames = (list) => (list.length ? `<definedNames>${list.join('')}</definedNames>` : '');
+
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 /** Hücre değeri → {t: 'n'|'b'|'s', v} ya da null (boş hücre) */
 function cellOf(v) {
@@ -67,7 +73,7 @@ function cellOf(v) {
  *          styles?: Record<number, number>}[]} sheets
  *   rows: satırlar (hücre: sayı, metin, mantıksal, Date ya da {v, s} biçimli değer); header: kalın yazılacak baştaki satır
  *   sayısı (varsayılan 1); widths: sütun genişlikleri (karakter); freeze: başlık satırlarını dondur; autoFilter: başlığa
- *   süzgeç; styles: satır indeksi → biçim (2: grup satırı)
+ *   süzgeç (filterRows: kapsadığı veri satırı sayısı, notlar dışarıda kalsın); landscape: yatay yazdırma (verilmezse genişlikten); styles: satır indeksi → biçim (2: grup satırı)
  * @param {{title?: string, creator?: string, date?: Date}} meta
  * @returns {Uint8Array} .xlsx baytları
  */
@@ -81,6 +87,7 @@ export function writeXlsx(sheets, meta = {}) {
   const si = (s) => { sstCount++; let i = sstIndex.get(s); if (i == null) { i = sst.length; sst.push(s); sstIndex.set(s, i); } return i; };
   const files = {}, rtl = isRtl(getOutLang()) ? ' rightToLeft="1"' : '';
   let formulas = 0;
+  const titles = [];
   list.forEach((sh, k) => {
     const rows = (sh.rows || []).slice(0, LIMITS.rows);
     const header = Number.isInteger(sh.header) ? Math.max(0, sh.header) : 1;
@@ -107,16 +114,18 @@ export function writeXlsx(sheets, meta = {}) {
       ? `<sheetViews><sheetView${rtl} workbookViewId="0"${k === 0 ? ' tabSelected="1"' : ''}><pane ySplit="${header}" topLeftCell="A${header + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
       : `<sheetViews><sheetView${rtl} workbookViewId="0"${k === 0 ? ' tabSelected="1"' : ''}/></sheetViews>`;
     const widths = Array.isArray(sh.widths) ? sh.widths : autoWidths(rows);
+    const landscape = sh.landscape ?? widths.reduce((s, w) => s + Math.min(120, +w || 10), 0) > 95; // dikey A4'e okunur ölçekte sığmayan tablo yatay
+    if (header > 0 && rows.length > header) titles.push(printTitle(names[k], k, header));
     const cols = widths.length ? `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${Math.max(2, Math.min(120, +w || 10)).toFixed(2)}" customWidth="1"/>`).join('')}</cols>` : '';
-    const af = sh.autoFilter && header > 0 && maxC ? `<autoFilter ref="A${header}:${cellRef(Math.max(header - 1, rows.length - 1), maxC - 1)}"/>` : '';
-    files[`xl/worksheets/sheet${k + 1}.xml`] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="${NS}" xmlns:r="${RNS}"><dimension ref="${dim}"/>${freeze}<sheetFormatPr defaultRowHeight="15"/>${cols}<sheetData>${rowXml.join('')}</sheetData>${af}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>`;
+    const af = sh.autoFilter && header > 0 && maxC ? `<autoFilter ref="A${header}:${cellRef(Math.max(header - 1, sh.filterRows != null ? header - 1 + sh.filterRows : rows.length - 1), maxC - 1)}"/>` : '';
+    files[`xl/worksheets/sheet${k + 1}.xml`] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="${NS}" xmlns:r="${RNS}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="${dim}"/>${freeze}<sheetFormatPr defaultRowHeight="15"/>${cols}<sheetData>${rowXml.join('')}</sheetData>${af}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${landscape ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/>${PAGE_FOOT}</worksheet>`;
   });
   const now = (meta.date instanceof Date ? meta.date : new Date()).toISOString().replace(/\.\d+Z$/, 'Z');
   files['[Content_Types].xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${list.map((_, k) => `<Override PartName="/xl/worksheets/sheet${k + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>`;
   files['_rels/.rels'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="${PNS}"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>`;
   files['docProps/core.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xmlEscape(meta.title || '')}</dc:title><dc:creator>${xmlEscape(meta.creator || 'VoltCAD')}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`;
   files['docProps/app.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>VoltCAD</Application></Properties>`;
-  files['xl/workbook.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="${NS}" xmlns:r="${RNS}"><bookViews><workbookView/></bookViews><sheets>${names.map((n, k) => `<sheet name="${xmlEscape(n)}" sheetId="${k + 1}" r:id="rId${k + 1}"/>`).join('')}</sheets>${formulas ? '<calcPr calcId="191029" fullCalcOnLoad="1"/>' : ''}</workbook>`;
+  files['xl/workbook.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="${NS}" xmlns:r="${RNS}"><bookViews><workbookView/></bookViews><sheets>${names.map((n, k) => `<sheet name="${xmlEscape(n)}" sheetId="${k + 1}" r:id="rId${k + 1}"/>`).join('')}</sheets>${definedNames(titles)}${formulas ? '<calcPr calcId="191029" fullCalcOnLoad="1"/>' : ''}</workbook>`;
   files['xl/_rels/workbook.xml.rels'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="${PNS}">${list.map((_, k) => `<Relationship Id="rId${k + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${k + 1}.xml"/>`).join('')}<Relationship Id="rId${list.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId${list.length + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>`;
   files['xl/styles.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="${NS}"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.00"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6EAF0"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   files['xl/sharedStrings.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<sst xmlns="${NS}" count="${sstCount}" uniqueCount="${sst.length}">${sst.map((s) => `<si><t${/^\s|\s$|\n/.test(s) ? ' xml:space="preserve"' : ''}>${xmlEscape(s)}</t></si>`).join('')}</sst>`;

@@ -15,6 +15,7 @@ import { PdfDoc, textW, wrap } from './pdfdoc.js';
 import { mergePdfs, parsePdf } from './pdfmerge.js';
 import { tOut, N_ } from './i18n.js';
 import { csvRow } from './csvout.js';
+import { dateOut } from './i18nout.js';
 
 export const PACK_SCHEMA = 'voltcad.projepaket/1';
 
@@ -88,7 +89,7 @@ export function indexRows(placed, { starts = null } = {}) {
 /** Dizin CSV'si (; ayraçlı, BOM'lu) */
 export function indexCsv(rows, meta = {}) {
   const head = [tOut('No'), tOut('Bölüm'), tOut('Dosya'), tOut('Başlık'), tOut('Tür'), tOut('Sayfa'), tOut('Birleşik PDF sayfaları'), tOut('Boyut (bayt)'), 'SHA-256'];
-  const lines = [[tOut('Proje'), meta.project || ''], [tOut('Tarih'), meta.date || ''], [], head,
+  const lines = [[tOut('Proje'), meta.project || ''], [tOut('Tarih'), dateOut(meta.date)], [], head,
     ...rows.map((r) => [r.no, r.sectionLabel, r.path, r.title, r.kind, r.pages ?? '', r.from ? `${r.from}–${r.to}` : '', r.size, r.sha256 || ''])];
   return '\ufeff' + lines.map((l) => csvRow(l)).join('\r\n') + '\r\n';
 }
@@ -133,7 +134,7 @@ export async function buildIndexPdf(meta, rows, revisions = [], o = {}) {
   D.para(meta.project || tOut('(proje adı girilmedi)'), 16, { bold: true, gap: 10 });
   D.kv([
     [tOut('Yer / ada-parsel'), meta.location || '—'], [tOut('Yapı sahibi / işveren'), meta.owner || '—'], [tOut('Hazırlayan'), meta.author || '—'],
-    [tOut('Tarih'), meta.date || '—'], [tOut('Son revizyon'), meta.revision || '—'], [tOut('Dosya sayısı'), String(rows.length)],
+    [tOut('Tarih'), dateOut(meta.date) || '—'], [tOut('Son revizyon'), meta.revision || '—'], [tOut('Dosya sayısı'), String(rows.length)],
   ], 10.5, 55);
   if (meta.note) D.para(meta.note, 10);
   D.space(6);
@@ -185,7 +186,7 @@ export async function buildIndexPdf(meta, rows, revisions = [], o = {}) {
   D.heading(tOut('Revizyon listesi'), 2);
   if (revs.length) {
     D.table([{ t: tOut('Rev.'), w: 12 }, { t: tOut('Tarih'), w: 22 }, { t: tOut('Açıklama'), w: 70 }, { t: tOut('Hazırlayan'), w: 28 }, { t: tOut('Kontrol'), w: 26 }, { t: tOut('Onay'), w: 22 }],
-      revs.map((r) => [r.rev, r.date, r.desc, r.by, r.checked, r.approved].map((v) => String(v ?? ''))), { pt: 8 });
+      revs.map((r) => [r.rev, dateOut(r.date), r.desc, r.by, r.checked, r.approved].map((v) => String(v ?? ''))), { pt: 8 });
   } else D.para(tOut('Revizyon kaydı yok (REVIZYON komutuyla eklenir).'), 9);
   const bytes = await D.build();
   return { bytes, pageCount: D.pages.length, links };

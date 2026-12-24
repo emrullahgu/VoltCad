@@ -7,6 +7,7 @@ import { HYGIENE_DEFAULTS, STEPS, normalizeHygieneOptions, runHygiene, commitHyg
 import { activeStandard } from './standards.js';
 import { lastId } from '../selectobj.js'; // Ü3.2
 import { t, tn, numLocale, parseNum } from '../i18n.js';
+import { todayIso } from '../i18nout.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
 registerAction('overkilldlg', (ed) => overkillDialog(ed)); // editor.js kancası
@@ -28,7 +29,7 @@ export const hygienePrefs = () => normalizeHygieneOptions(loadPref(HY_KEY, HYGIE
 
 // ---------------- Yardımcılar ----------------
 const msg = (s, err = false) => { const H = getHost(); if (H?.app?.message) H.app.message(s, err); else H?.toast?.(s, err); };
-const stamp = () => new Date().toISOString().slice(0, 10);
+const stamp = () => todayIso();
 const baseName = (doc) => String(doc?.name || 'cizim').replace(/\.[^.]+$/, '');
 const fmtN = (v) => (Number(v) || 0).toLocaleString(numLocale());
 function stdIgnored(doc) { try { return extData('standards', {})?.ignored?.[String(doc?.name || '')] || []; } catch { return []; } }

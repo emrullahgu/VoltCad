@@ -24,7 +24,7 @@ import { typesFromLibrary } from './phfile.js';
 import { luminousFlux } from '../photometry.js';
 import { DEFAULT_RULES_JSON } from './calcsurf.js';
 import { N_, t, tOut, numLocale, getOutLang } from '../i18n.js';
-import { toOut, pctOut } from '../i18nout.js';
+import { toOut, pctOut, dateOut } from '../i18nout.js';
 
 export const SCHEMA = 'voltcad.aydrapor/1';
 export const LIMITS = Object.freeze({ rooms: 200, types: 100, surfaces: 40, emergency: 400, ugr: 200, imagePx: 640 });
@@ -508,7 +508,7 @@ const chk = (c, d) => (c ? `${fmt(c.value, d)} ${c.op} ${fmt(c.req, d)}` : '—'
 export function buildLightReport(model, opts = {}) {
   const M = model || assembleModel({});
   const P = M.project || {};
-  const D = new PdfDoc({ header: tOut('{name} — Aydınlatma Tasarım Raporu', { name: P.name || tOut('Proje') }), footer: [P.author, P.date, 'VoltCAD'].filter(Boolean).join(' · '), title: tOut('{name} aydınlatma raporu', { name: P.name || tOut('Proje') }) });
+  const D = new PdfDoc({ header: tOut('{name} — Aydınlatma Tasarım Raporu', { name: P.name || tOut('Proje') }), footer: [P.author, dateOut(P.date), 'VoltCAD'].filter(Boolean).join(' · '), title: tOut('{name} aydınlatma raporu', { name: P.name || tOut('Proje') }) });
   const pal = M.options?.palette || 'viridis';
   const rooms = M.rooms || [];
   const nOk = rooms.filter((R) => R.ok === true).length, nBad = rooms.filter((R) => R.ok === false).length;
@@ -518,7 +518,7 @@ export function buildLightReport(model, opts = {}) {
   D.space(34);
   D.para(tOut('AYDINLATMA'), 22, { bold: true, gap: 2 });
   D.para(tOut('TASARIM RAPORU'), 22, { bold: true, gap: 10 });
-  D.kv([[tOut('Proje'), P.name || '—'], [tOut('Yer'), P.location || '—'], [tOut('Yapı sahibi / işveren'), P.owner || '—'], [tOut('Hazırlayan'), P.author || '—'], [tOut('Tarih'), P.date || '—'], ...(P.ref ? [[tOut('Rapor no'), P.ref]] : []),
+  D.kv([[tOut('Proje'), P.name || '—'], [tOut('Yer'), P.location || '—'], [tOut('Yapı sahibi / işveren'), P.owner || '—'], [tOut('Hazırlayan'), P.author || '—'], [tOut('Tarih'), dateOut(P.date) || '—'], ...(P.ref ? [[tOut('Rapor no'), P.ref]] : []),
     [tOut('Hesap motoru'), M.engineLabel || tOut(ENGINES.direct)], [tOut('Kapsam'), tOut('{v} armatür tipi, {length} mahal / hesap alanı{v2}{v3}', { v: (M.types || []).length, length: rooms.length, v2: M.emergency ? tOut(', acil aydınlatma') : '', v3: M.energy?.rows?.length ? tOut(', enerji') : '' })]], 11, 48);
   if (rooms.length) {
     D.space(3);
@@ -614,7 +614,7 @@ export function buildLightReport(model, opts = {}) {
         D.newPage();
         D.bookmark(R.name, 1);
         D.heading(`3.${idx + 1} ${R.name}`, 2);
-        D.kv([[tOut('Kaynak'), tOut('{src} hesabı{v}', { src: R.src, v: R.date ? ` (${R.date})` : '' })], [tOut('Alan'), `${fmt(R.area, 2)} m²`], [tOut('Çalışma düzlemi / ölçü'), `${fmt(R.wp, 2)} m / ${R.measure || 'Eh'}`],
+        D.kv([[tOut('Kaynak'), tOut('{src} hesabı{v}', { src: R.src, v: R.date ? ` (${dateOut(R.date)})` : '' })], [tOut('Alan'), `${fmt(R.area, 2)} m²`], [tOut('Çalışma düzlemi / ölçü'), `${fmt(R.wp, 2)} m / ${R.measure || 'Eh'}`],
           [tOut('Bakım faktörü MF'), fmt(R.MF, 2)], [tOut('Armatür'), tOut('{nLum} adet{v}', { nLum: fmt(R.nLum, 0), v: R.counts?.size ? ` (${[...R.counts].map(([k, v]) => `${k} ×${v}`).join(', ')})` : R.typesText ? ` (${R.typesText})` : '' })],
           ...(R.grid ? [[tOut('Izgara'), R.grid]] : []), [tOut('Gereksinim profili'), R.req?.profile ? `${R.req.profile}${R.req.profileName ? ` — ${R.req.profileName}` : ''}${R.req.sample ? tOut(' (kurgusal örnek)') : ''}` : tOut('atanmamış')]], 9, 46);
         if (R.plan) {

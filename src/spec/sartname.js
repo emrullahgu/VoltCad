@@ -18,7 +18,7 @@ import { parseVform } from '../reports.js';
 import { PdfDoc, wrap } from '../pdfdoc.js';
 
 import { numLocale, getOutLang, tOut, t, N_ } from '../i18n.js';
-import { pctOut, srcOut, itemOut } from '../i18nout.js';
+import { pctOut, srcOut, itemOut, dateOut } from '../i18nout.js';
 export const SPEC_SCHEMA = 'voltcad.sartname/1';
 /** Rapor kaynağı adı (registerReportSource) */
 export const SPEC_SOURCE = 'sartname';
@@ -441,10 +441,10 @@ export function specTableRows(res) {
  * @returns {Promise<Uint8Array>}
  */
 export async function specPdf(res, { Doc = PdfDoc } = {}) {
-  const D = new Doc({ header: `${res.meta.project ? res.meta.project + ' — ' : ''}${res.title}`, footer: tOut('VoltCAD teknik şartname{v}', { v: res.meta.date ? ' · ' + res.meta.date : '' }), title: res.title });
+  const D = new Doc({ header: `${res.meta.project ? res.meta.project + ' — ' : ''}${res.title}`, footer: tOut('VoltCAD teknik şartname{v}', { v: res.meta.date ? ' · ' + dateOut(res.meta.date) : '' }), title: res.title });
   D.bookmark(res.title, 0);
   D.heading(res.title, 1);
-  const kv = [[tOut('Proje'), res.meta.project], [tOut('Tarih'), res.meta.date], [tOut('Hazırlayan'), res.meta.author]].filter(([, v]) => v);
+  const kv = [[tOut('Proje'), res.meta.project], [tOut('Tarih'), dateOut(res.meta.date)], [tOut('Hazırlayan'), res.meta.author]].filter(([, v]) => v);
   if (kv.length) D.kv(kv, 9, 30);
   for (const t of res.intro) D.para(t, 9);
   const block = (b) => { D.bookmark(`${b.no}. ${b.title}`, 1); D.heading(`${b.no}. ${b.title}`, 2); b.text.forEach((t, i) => D.para(`${b.no}.${i + 1}. ${t}`, 9)); };

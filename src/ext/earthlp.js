@@ -17,7 +17,7 @@ import { registerEarthLpPack, EARTHLP_PACK } from '../rules/earthlp.js';
 import { DEFAULTS as LPS_DEFAULTS } from './lightning.js';
 import { calcInputChanged } from './findings.js';
 import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
-import { toOut } from '../i18nout.js';
+import { toOut, todayIso } from '../i18nout.js';
 
 registerEarthLpPack();
 export { EARTHLP_PACK };
@@ -128,7 +128,7 @@ function methodDialog() {
       const msg = h('div', { class: 'muted', style: 'font-size:11px' });
       const field = (k, label, val) => h('input', { type: 'text', value: val || '', 'data-em': k, oninput: (e) => { cur()[k] = e.target.value; persist(); } });
       const ver = h('input', { type: 'checkbox', checked: prof.kullanici_dogruladi, 'data-em': 'verified', onchange: (e) => {
-        const o = cur(); o.kullanici_dogruladi = e.target.checked; o.dogrulama_tarihi = e.target.checked ? new Date().toISOString().slice(0, 10) : null; persist(); build();
+        const o = cur(); o.kullanici_dogruladi = e.target.checked; o.dogrulama_tarihi = e.target.checked ? todayIso() : null; persist(); build();
       } });
       const preview = h('div', { class: 'result', 'data-em': 'preview' });
       const showPreview = (p) => {

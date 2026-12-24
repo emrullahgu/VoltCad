@@ -18,7 +18,7 @@ import { computeObtrusive, normalizeObtrusiveRules, validateObtrusiveRules, DEFA
 import { _internal as LC } from './lightcalc.js';
 import { linePath } from '../editor.js';
 import { t, tOut, N_, numLocale, getLang, getOutLang, tn } from '../i18n.js';
-import { pctOut } from '../i18nout.js';
+import { pctOut, todayIso } from '../i18nout.js';
 
 export const LAYER = 'E-AYD-DIS';
 const KEY = 'outdoor';
@@ -57,7 +57,7 @@ export function obtrusiveRulesNow() {
 const numOr = (v, d) => (v !== '' && v != null && Number.isFinite(+v) ? +v : d);
 const fx = (v, d = 1, lang = getLang()) => (Number.isFinite(+v) && v != null ? (+v).toLocaleString(numLocale(lang), { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false }) : '—');
 const fo = (v, d) => fx(v, d, getOutLang()); // çizime yazılan değer: belge dili
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIso();
 const modelDoc = (H = getHost()) => H?.modelDoc || H?.doc || null;
 const ensureLayer = (doc) => { if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#66ccff'); };
 const textEnt = (text, x, y, th) => ({ type: 'TEXT', layer: LAYER, colorIndex: 256, text, startPoint: { x, y, z: 0 }, endPoint: { x, y, z: 0 }, textHeight: th, rotation: 0, xScale: 1, halign: 0, valign: 0, styleName: 'Standard' });
