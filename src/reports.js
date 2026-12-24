@@ -14,13 +14,17 @@
 import { evaluateTemplate } from './fields.js';
 import { PdfDoc, textW } from './pdfdoc.js';
 import { PAPERS, buildPdf } from './pdf.js';
-import { collectDevices, effectiveBlockName } from './devtag.js';
+import { collectDevices, effectiveBlockName, getTag } from './devtag.js';
 import { listPages, pageDesignation, pageTypeOut } from './projstruct.js';
 import { classInfo, natural, formatRefdes } from './refdes.js';
 import { computeProject, computePanel, KINDS as PANEL_KINDS, rcdLabel } from './panel.js';
 import { parallelCount } from './boq.js';
 import { KINDS as CAT_KINDS } from './catalog.js';
 import { writeXlsx, toCsv } from './xlsx.js';
+import { SYMBOLS } from './symbols.js';
+import { parseMarker } from './schemgen.js';
+import { isCableDef } from './cables.js';
+import { panelCircuits } from './cabinet/schemdev.js';
 import { t, tc, tOut, N_, numLocale, getOutLang } from './i18n.js';
 
 export const VFORM_SCHEMA = 'voltcad.vform/1';
@@ -220,28 +224,43 @@ function deviceRows(ctx) {
   const data = ctx.data || {};
   let devs;
   try { devs = collectDevices(doc, data, { codeLevel: 2 }); } catch { devs = []; }
-  return devs.map((d) => {
-    const rec = catOf(ctx, d.e.catalogId);
+  const elemCat = new Map(); // cihaz → öğelerinin katalog kimlikleri (lamba / kontak bloğu ayrı parça olabilir)
+  for (const d of devs) if (d.elementOf && d.e.catalogId) elemCat.set(d.elementOf, [...(elemCat.get(d.elementOf) || []), d.e.catalogId]);
+  return devs.filter((d) => !d.elementOf).map((d) => { // aynı butonun NO + NC öğeleri tek cihazdır
+    const [catalogId = '', ...parts] = new Set([d.e.catalogId, ...(elemCat.get(d) || [])].filter(Boolean));
+    const rec = catOf(ctx, catalogId);
     const ci = classInfo(d.letters, data.classes) || classInfo(d.letters?.[0], data.classes);
     const pageNo = d.page ? d.page.no : '';
     const cell = d.cell ? `${d.cell.col}${d.cell.rowLabel}` : '';
     return {
       full: d.full || (d.dt ? d.dt : ''), dt: d.dt || '', fn: aspectsText(d.struct, ['==', '=']), loc: aspectsText(d.struct, ['++', '+']),
-      structure: d.structKey, cls: d.letters, clsName: ci?.ad || '', block: effectiveBlockName(d.e) || d.e.name || '',
+      structure: d.structKey, cls: d.letters, clsName: ci?.project ? ci.ad || '' : ci?.ad ? tOut(ci.ad) : '', block: effectiveBlockName(d.e) || d.e.name || '',
       page: pageNo, sheet: d.page && d.page.index >= 0 ? d.page.name : '', cell, address: pageNo ? `/${pageNo}${cell ? '.' + cell : ''}` : '',
-      catalogId: d.e.catalogId || '', description: rec?.description || '', maker: rec?.commercial?.maker || '', orderNo: rec?.commercial?.orderNo || '',
+      catalogId, parts, description: rec?.description || '', maker: rec?.commercial?.maker || '', orderNo: rec?.commercial?.orderNo || '',
       kind: rec?.kind || '', kindLabel: rec ? CAT_KINDS[rec.kind] || rec.kind : '', locked: d.locked, space: d.space === 'model' ? tOut('Model') : d.space,
-      valid: d.valid, uid: d.e.uid || '',
+      valid: d.valid, uid: d.e.uid || '', cap: str(getTag(d.e, 'KONTAKLAR')).trim(), cable: isCableDef(d.e), sgKey: parseMarker(d.e._sg)?.key || '',
     };
   });
 }
 
+// Sembolden gelmeyen malzemeler (klemens, fiş, kablo): src/ext/schemnet.js şema ağından verir
+let bomProvider = null;
+/** fn: (ctx, form) => [{key, catalogId, description, kindLabel, qty, unit, tag}] — kaldırma işlevi döner */
+export function setBomProvider(fn) { bomProvider = typeof fn === 'function' ? fn : null; return () => { if (bomProvider === fn) bomProvider = null; }; }
+/** Kataloğa bağlanmamış sembolün malzeme adı: sembol adı + kontak kapasitesi (kontaktör ile röle ayrılsın) */
+const BOM_NAMES = { VC_KORUMA_TETIK: N_('Devre kesici'), VC_KAK_TETIK: N_('Kaçak akım koruma şalteri'), VC_MOTOR_SEMA: N_('Motor') };
+const symbolLabel = (d) => {
+  const dev = d.block === 'VC_BOBIN' ? (/^Q/.test(d.cls) || /\d\s*P/i.test(d.cap) ? tOut('Kontaktör') : tOut('Röle')) : BOM_NAMES[d.block] ? tOut(BOM_NAMES[d.block]) : '';
+  return dev ? [dev, d.cap].filter(Boolean).join(' ') : symbolName(d);
+};
+const symbolName = (d) => { const s = SYMBOLS.find((x) => x.name === d.block); return [s ? tOut(s.label) : d.block, d.cap].filter(Boolean).join(' '); };
+
 function bomRows(ctx, form) {
   const groups = new Map();
-  // side: 'sym' (çizim sembolü) | 'pan' (pano cetveli başvurusu); iki taraf aynı cihazı anlatabilir → options.panelMerge
+  // side: 'sym' (çizim sembolü) | 'pan' (pano cetveli başvurusu) | 'more' (cetvel satırının cihazından fazlası: her zaman eklenir); iki taraf aynı cihazı anlatabilir → options.panelMerge
   const add = (key, base, qty, tag, side = 'sym') => {
     let g = groups.get(key);
-    if (!g) { g = { ...base, qty: 0, tags: [], _q: { sym: 0, pan: 0 } }; groups.set(key, g); }
+    if (!g) { g = { ...base, qty: 0, tags: [], _q: { sym: 0, pan: 0, more: 0 } }; groups.set(key, g); }
     g._q[side] += qty;
     if (tag) g.tags.push(tag);
   };
@@ -250,9 +269,29 @@ function bomRows(ctx, form) {
     kind: rec?.kind || '', kindLabel: rec ? CAT_KINDS[rec.kind] || rec.kind : '', unit: rec?.commercial?.unit || unit,
     origin: rec ? (rec.source?.type === 'generic' ? tOut('jenerik') : rec.source?.type === 'import' ? tOut('içe aktarılmış') : tOut('kullanıcı')) : tOut('katalogda yok'),
   });
+  // SEMAURET koruma cihazı, cetvel satırındaki katalog kaydının aynısıdır: "katalog kaydı yok" diye ikinci kez sayılmaz
+  const rowOf = new Map();
+  for (const pn of ctx.project?.list || []) for (const [k, x] of panelCircuits(pn)) if (!rowOf.has(k)) rowOf.set(k, x.raw);
+  const fromSchedule = (d) => { const c = d.sgKey && rowOf.get(d.sgKey); return (c && (d.block === 'VC_KORUMA_TETIK' ? c.catalogId : d.block === 'VC_KAK_TETIK' ? c.rcdCatalogId : '')) || ''; };
+  const seenRow = new Set(); // satırın cihazı bir kez cetvelden sayılır; kopyalanmış devrenin cihazı ayrı parçadır
   for (const d of deviceRows(ctx)) {
-    if (d.catalogId) add('c:' + d.catalogId, recBase(catOf(ctx, d.catalogId), d.catalogId), 1, d.full || d.dt);
-    else if (form?.options?.uncataloged !== false) add('b:' + d.block, { catalogId: '', description: tOut('{block} (katalog kaydı yok)', { block: d.block }), maker: '', orderNo: '', kind: '', kindLabel: d.clsName, unit: tOut('adet'), origin: tOut('sembol') }, 1, d.full || d.dt);
+    if (d.cable && bomProvider) continue; // kablo tanımı: metrajı sağlayıcıdan gelir
+    const linked = d.catalogId ? '' : fromSchedule(d);
+    if (linked) {
+      const k = `${d.sgKey}|${d.block}`, first = !seenRow.has(k);
+      seenRow.add(k);
+      add('c:' + linked, recBase(catOf(ctx, linked), linked), first && form?.options?.panels ? 0 : 1, d.full || d.dt, first ? 'sym' : 'more'); // ilkinin adedi cetvel satırından (aşağıda)
+    }
+    else if (d.catalogId) for (const id of [d.catalogId, ...d.parts]) add('c:' + id, recBase(catOf(ctx, id), id), 1, d.full || d.dt);
+    else if (form?.options?.uncataloged !== false) add(`b:${d.block}|${d.cap}`, { catalogId: '', description: tOut('{block} (katalog kaydı yok)', { block: symbolLabel(d) }), maker: '', orderNo: '', kind: '', kindLabel: d.clsName, unit: tOut('adet'), origin: tOut('sembol') }, 1, d.full || d.dt);
+  }
+  if (bomProvider && ctx.doc) {
+    let extra = [];
+    try { extra = bomProvider(ctx, form) || []; } catch (err) { console.warn('Malzeme listesi: klemens / kablo', err); }
+    for (const x of extra) {
+      if (x.catalogId) add((x.metre ? 'm:' : 'c:') + x.catalogId, recBase(catOf(ctx, x.catalogId), x.catalogId, x.unit), x.qty, x.tag);
+      else if (form?.options?.uncataloged !== false) add('x:' + x.key, { catalogId: '', description: x.description, maker: '', orderNo: '', kind: '', kindLabel: x.kindLabel || '', unit: x.unit || tOut('adet'), origin: tOut('sembol') }, x.qty, x.tag);
+    }
   }
   if (form?.options?.panels) {
     for (const pn of ctx.project?.list || []) {
@@ -270,7 +309,7 @@ function bomRows(ctx, form) {
   const sum = form?.options?.panelMerge === 'sum';
   const maxTags = Math.max(1, num(form?.options?.maxTags, 12));
   return [...groups.values()].map(({ _q, ...g }) => {
-    const qty = sum ? _q.sym + _q.pan : Math.max(_q.sym, _q.pan);
+    const qty = _q.more + (sum ? _q.sym + _q.pan : Math.max(_q.sym, _q.pan));
     const tags = g.tags.filter(Boolean).sort(natural);
     return { ...g, qty: +qty.toFixed(3), tagList: tags, tags: tags.length > maxTags ? `${tags.slice(0, maxTags).join(', ')} … (+${tags.length - maxTags})` : tags.join(', ') };
   });

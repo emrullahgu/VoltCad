@@ -26,6 +26,7 @@ import { normalizeMacro, instantiate, addBlocks, resolveValues } from '../macros
 import { pageHash } from '../schemgen.js';
 import { commitAcross } from '../multicommit.js';
 import { natural } from '../refdes.js';
+import { potDefEntity, ensurePotBlock } from '../schemnet.js';
 import { newUid } from '../uid.js';
 import { t, tOut } from '../i18n.js';
 
@@ -39,6 +40,8 @@ export const PAGE = Object.freeze({
   lp: -55, m: -65,
 });
 export const LAYER = 'E-PLC';
+/** Kanal ve potansiyel telleri: şema ağının tel katmanlarındandır (E-TEL-*) */
+export const WIRE_LAYER = 'E-TEL-PLC';
 export const ANTET_LAYER = 'VC-PLC-ANTET';
 export const PP_CATEGORY = 'PLC';
 export const PP_SOURCE = t('VoltCAD PLC kanal makrosu (kurgusal; üretici / standart grafiği ya da verisi içermez)');
@@ -59,6 +62,7 @@ const PARAMS = [
 const NOT_SPARE = { '!=': [{ var: 'YEDEK' }, '1'] };
 const IS_SPARE = { '==': [{ var: 'YEDEK' }, '1'] };
 const L = (x0, y0, x1, y1) => ({ type: 'LINE', layer: LAYER, colorIndex: 256, startPoint: { x: x0, y: y0, z: 0 }, endPoint: { x: x1, y: y1, z: 0 } });
+const W = (...a) => ({ ...L(...a), layer: WIRE_LAYER });
 const T = (s, x, y, h, o = {}) => ({ type: 'TEXT', layer: o.layer || LAYER, colorIndex: 256, text: s, startPoint: { x, y, z: 0 }, endPoint: { x, y, z: 0 }, textHeight: h, rotation: o.rot || 0, xScale: 1, halign: o.ha ?? 1, valign: o.va ?? 2 });
 const R = (x0, y0, x1, y1) => ({ type: 'LWPOLYLINE', layer: LAYER, colorIndex: 256, flag: 1, vertices: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => ({ x, y, bulge: 0 })) });
 /** Öznitelik yerleşimi (sembol birimi): DT sağ üstte, BN sağ altta */
@@ -73,7 +77,7 @@ function common() {
   return [
     { e: T('{$KANAL}', 0, 22, 2.5) }, { e: T('{$ADRES}', 0, 12, 2) },
     { e: INS('VC_KLEMENS', 0, -5, { DT: '{$KARTDT}', BN: '{$UC}' }) },
-    { e: L(0, -10, 0, -25) },
+    { e: W(0, -10, 0, -25), when: NOT_SPARE },
     { e: T('{$SEMBOL}', -5, -170, 2.2, { rot: Math.PI / 2, ha: 0 }) },
     { e: T('{$ACIKLAMA}', 0, -170, 2, { rot: Math.PI / 2, ha: 0 }) },
     { e: T('{$CIHAZ}', 5, -170, 2, { rot: Math.PI / 2, ha: 0 }) },
@@ -82,7 +86,7 @@ function common() {
   ];
 }
 function macroOf(name, desc, field, busY) {
-  const ents = [...common(), ...field.map((x) => ({ ...x, when: NOT_SPARE })), { e: L(0, -35, 0, busY), when: NOT_SPARE }];
+  const ents = [...common(), ...field.map((x) => ({ ...x, when: NOT_SPARE })), { e: W(0, -35, 0, busY), when: NOT_SPARE }];
   return normalizeMacro({
     format: 'voltcad-vmac', version: 1, name, desc, category: PP_CATEGORY, source: PP_SOURCE, created: CREATED, units: 'mm',
     variants: [{ key: 'A', label: t('Kanal (kart ucu + saha cihazı)') }], params: PARAMS,
@@ -265,9 +269,9 @@ export function pageFurniture(o) {
   for (let i = 1; i < n; i++) out.push(L(xi0 + i * cw, y0, xi0 + i * cw, y0 + 8));
   if (o.cardDt) out.push(T(o.cardDt, xi0 + 2, y1 - 3, 2.5, { ha: 0 }));
   // potansiyel hatları
-  for (const [name, dy] of [['L+', PAGE.lp], ['M', PAGE.m]]) {
+  for (const [name, dy, type] of [['L+', PAGE.lp, 'DCP'], ['M', PAGE.m, 'DCM']]) {
     const y = y0 + dy;
-    out.push(L(xi0, y, xi1, y), T(name, xi0 + 1, y + 1.2, 2.2, { ha: 0, va: 0 }));
+    out.push(W(xi0, y, xi1, y), potDefEntity(xi0, y, name, type, S, setAttr));
   }
   out.push(T(tOut('Sembol · Açıklama · Cihaz (DT)'), xi0 + 1, y0 - 182, 1.8, { ha: 0 }));
   return out;
@@ -323,6 +327,7 @@ export function planPages(md, input = {}, opt = {}) {
   const usedNos = new Set((md.layouts || []).map((Ly, i) => (removedSet.has(Ly) ? null : String(sheetMeta(data, Ly.name, i).pageNo))).filter(Boolean));
   let n = settings.startPage;
   const usedPids = new Set(kept.map((k) => k.pid));
+  if (parts.length) ensurePotBlock(md);
   const pages = [];
   const byCard = new Map();
   for (const p of parts) byCard.set(p.card.uid, (byCard.get(p.card.uid) || 0) + 1);

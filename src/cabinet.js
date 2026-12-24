@@ -84,7 +84,7 @@ export const DEFAULTS = {
   moduleW: 17.5, gap: 0, groupGap: 0, reserve: 0.2,
   margin: 10, sideClear: 10, ductClear: 20, rows: 0,
   ductH: 'gen-kanal-40x60', ductV: 'gen-kanal-60x80', rail: 'gen-ray-th35-7.5',
-  terminals: true, plateOffset: 20, doorGap: 25,
+  terminals: true, schem: true, plateOffset: 20, doorGap: 25,
   fillWarn: 0.4, fillMax: 0.5, mount: 'any', rdfTable: '61439-2', thermal: true,
 };
 
@@ -291,12 +291,16 @@ function recMech(rec, mw) {
  * lookup: kimlik → katalog kaydı | null. Dönen öğe:
  *   {key, tag, label, group, kind, mount:'rail'|'plate', role:''|'X', modules, w, h, d, In, poles, clearance, wires:[{S, n}], catalogId, src}
  */
-export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, extra = [] } = {}) {
+export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, extra = [], schem = null } = {}) {
   const mw = num(settings.moduleW, 17.5) === 18 ? 18 : 17.5;
   const out = [];
   const add = (o) => { out.push({ role: '', clearance: {}, wires: [], catalogId: null, ...o, w: r2(o.w), h: o.h ?? DIN_H, d: o.d ?? DIN_D }); };
   const dinDev = (count) => ({ w: modW(count, mw), h: DIN_H, d: DIN_D, modules: count, mount: 'rail', src: t('jenerik (DIN 43880 modül)') });
   const fromRec = (id) => { const r = id ? lookup(id) : null; const m = r ? recMech(r, mw) : null; return m ? { ...m, w: m.W, h: m.H, d: m.D, src: `katalog ${r.id}`, rec: r } : null; };
+  // şemadaki DT'ler (src/cabinet/schemdev.js): devre cihazları şemadaki etiketi alır; cetvelden türetilen etiket başka bir şema
+  // cihazınınkiyle çakışırsa harf eki alır (ana şalter: şemada -Q1 kontaktörse -Q0)
+  const usedTags = new Set([...(schem?.tags || []), ...extra.map((x) => x.tag).filter(Boolean)]);
+  const freeTag = (tag, alt = null) => { if (!schem || !usedTags.has(tag)) return tag; if (alt && !usedTags.has(alt)) return alt; for (const c of 'ABCDEFGHJKLMNPRSTUVWXYZ') if (!usedTags.has(tag + c)) return tag + c; return tag; };
   // ana şalter (+ ana KAK)
   const main = +res?.main || 0;
   if (main > 0) {
@@ -307,9 +311,9 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
     else if (mccb) { const [W, H, D] = mccbTypical(main); g = { w: W, h: H, d: D, modules: null, mount: 'plate', src: t('tipik MCCB gövdesi (kabul)') }; }
     else g = dinDev(3);
     const lb = tOut('Ana şalter {type}{In} A 3K', { type: mccb ? 'MCCB' : (pn.mainCurve || 'C'), In: main });
-    add({ key: 'main', tag: '-Q1', label: lb, bom: g.src?.startsWith('katalog') ? `${lb} — ${g.src}` : lb, group: 'Q', kind: mccb ? 'MCCB' : 'MCB', In: main, poles: 3, catalogId: pn.mainCatalogId || null, ...stripRec(g),
+    add({ key: 'main', tag: freeTag('-Q1', '-Q0'), label: lb, bom: g.src?.startsWith('katalog') ? `${lb} — ${g.src}` : lb, group: 'Q', kind: mccb ? 'MCCB' : 'MCB', In: main, poles: 3, catalogId: pn.mainCatalogId || null, ...stripRec(g),
       wires: feederWires(pn) });
-    if (+pn.mainRcd > 0) add({ key: 'mainrcd', tag: '-F0', label: tOut('Ana KAK 4K {idn} mA', { idn: +pn.mainRcd }), bom: tOut('Ana KAK 4K {idn} mA', { idn: +pn.mainRcd }), group: 'Q', kind: 'RCD', In: main, poles: 4, ...dinDev(4) });
+    if (+pn.mainRcd > 0) add({ key: 'mainrcd', tag: freeTag('-F0'), label: tOut('Ana KAK 4K {idn} mA', { idn: +pn.mainRcd }), bom: tOut('Ana KAK 4K {idn} mA', { idn: +pn.mainRcd }), group: 'Q', kind: 'RCD', In: main, poles: 4, ...dinDev(4) });
   }
   // devreler (tali pano besleme satırları dahil)
   const seen = new Map();
@@ -332,28 +336,43 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
     if (row.rcd && !isRcbo) {
       const rr = fromRec(row.rcdCatalogId) || dinDev(three ? 4 : 2);
       const rb = tOut('KAK {poles} {idn} mA tip {type}', { poles: three ? '4K' : '2K', idn: +row.rcdIdn || 30, type: row.rcdType || 'A' });
-      add({ key: `r:${id}`, tag: `-F${id}.1`, label: tOut('{dev} (devre {no})', { dev: rb, no }), bom: rr.src?.startsWith('katalog') ? `${rb} — ${rr.src}` : rb, group, kind: 'RCD', In, poles: three ? 4 : 2,
+      add({ key: `r:${id}`, tag: schem?.rcd.get(id) || freeTag(`-F${id}.1`), label: tOut('{dev} (devre {no})', { dev: rb, no }), bom: rr.src?.startsWith('katalog') ? `${rb} — ${rr.src}` : rb, group, kind: 'RCD', In, poles: three ? 4 : 2,
         catalogId: row.rcdCatalogId || null, ...stripRec(rr) });
     }
     const mb = `${isRcbo ? 'RCBO' : 'MCB'} ${poles}K ${row.curve || 'C'}${In || '?'} A`;
-    add({ key: `c:${id}`, tag: row.virtual ? `-F${nm}` : `-F${id}`, label: `${row.virtual ? tOut('{name} besleme', { name: nm }) : tOut('Devre {no}', { no }) + (row.desc ? ' ' + row.desc : '')} ${row.curve || 'C'}${In || '?'} A ${poles}K${isRcbo ? ' (RCBO)' : ''}`,
+    add({ key: `c:${id}`, tag: (!row.virtual && schem?.protect.get(id)) || freeTag(row.virtual ? `-F${nm}` : `-F${id}`), label: `${row.virtual ? tOut('{name} besleme', { name: nm }) : tOut('Devre {no}', { no }) + (row.desc ? ' ' + row.desc : '')} ${row.curve || 'C'}${In || '?'} A ${poles}K${isRcbo ? ' (RCBO)' : ''}`,
       bom: rec ? `${mb} — ${rec.src}` : mb, group, kind: isRcbo ? 'RCBO' : 'MCB', In, poles, catalogId: row.catalogId || null, ...stripRec(g), wires });
     if (settings.terminals !== false) {
       const tw = terminalWidth(S);
-      for (let i = 0; i < cores; i++) {
+      const st = row.virtual ? null : schem?.terms.get(id); // şemada klemens varsa şemadaki dizi ve numaralar
+      if (st?.length) st.forEach((x, i) => {
+        const pe = x.kind === 'PE' || (!x.kind && i === st.length - 1 && st.length >= 3);
+        add({ key: `x:${id}:${i + 1}`, tag: x.tag, label: tOut('Klemens {s} mm²{pe} (devre {no})', { s: fmtNOut(S, 2), pe: pe ? ' PE' : '', no }), termLabel: tOut('Klemens {s} mm²', { s: fmtNOut(S, 2) }), group: 'X', kind: 'TERMINAL', role: 'X', w: tw, h: 50, d: 45, modules: null, mount: 'rail', src: t('tipik klemens genişliği (kabul)'), In: 0, poles: 1, catalogId: x.catalogId });
+      });
+      else for (let i = 0; i < cores; i++) {
         const pe = i === cores - 1 && cores >= 3;
         add({ key: `x:${id}:${i + 1}`, tag: `-X1:${id}.${i + 1}`, label: tOut('Klemens {s} mm²{pe} (devre {no})', { s: fmtNOut(S, 2), pe: pe ? ' PE' : '', no }), termLabel: tOut('Klemens {s} mm²', { s: fmtNOut(S, 2) }), group: 'X', kind: 'TERMINAL', role: 'X',
           w: tw, h: 50, d: 45, modules: null, mount: 'rail', src: t('tipik klemens genişliği (kabul)'), In: 0, poles: 1 });
       }
     }
   }
+  // şemadaki öteki cihazlar (kontaktör, röle, sürücü) ve devresi olmayan klemensler; elle eklenmiş aynı etiketli cihaz önceliklidir
+  const manual = new Set(extra.map((x) => x.tag).filter(Boolean));
+  for (const x of schem?.devices || []) {
+    if (manual.has(x.tag)) continue;
+    const rec = fromRec(x.catalogId);
+    const g = rec || (x.modules ? dinDev(x.modules) : { w: x.W, h: x.H, d: x.D, modules: null, mount: x.mount, src: t('tipik gövde ölçüsü (kabul)') });
+    const lb = x.name + (rec ? '' : tOut(' (tipik ölçü)'));
+    add({ key: x.key, tag: x.tag, label: x.no ? tOut('{dev} (devre {no})', { dev: x.name, no: x.no }) : x.name, bom: rec ? `${lb} — ${rec.src}` : lb, group: x.no ? `C:${x.no}` : `S:${x.tag}`, kind: x.kind, In: 0, poles: 0, catalogId: x.catalogId || null, ...stripRec(g) });
+  }
+  if (settings.terminals !== false) (schem?.terms.get('') || []).forEach((x, i) => add({ key: `xs:${x.uid || i}`, tag: x.tag, label: tOut('Klemens {s} mm²', { s: fmtNOut(2.5, 2) }), termLabel: tOut('Klemens {s} mm²', { s: fmtNOut(2.5, 2) }), group: 'X', kind: 'TERMINAL', role: 'X', w: terminalWidth(2.5), h: 50, d: 45, modules: null, mount: 'rail', src: t('tipik klemens genişliği (kabul)'), In: 0, poles: 1, catalogId: x.catalogId }));
   // elle eklenen ek cihazlar (güç kaynağı, kontaktör, ölçü aleti…)
   extra.forEach((x, i) => {
     const rec = fromRec(x.catalogId);
     const count = pos(x.modules);
     const g = rec || (count ? dinDev(count) : { w: pos(x.W) ?? 35, h: pos(x.H) ?? DIN_H, d: pos(x.D) ?? DIN_D, modules: null, mount: x.mount === 'plate' ? 'plate' : 'rail', src: 'elle' });
     const qty = Math.max(1, Math.min(200, Math.round(num(x.qty, 1))));
-    for (let q = 0; q < qty; q++) add({ key: `e:${i}:${q}`, tag: x.tag ? `${x.tag}${qty > 1 ? '.' + (q + 1) : ''}` : `-K${i + 1}${qty > 1 ? '.' + (q + 1) : ''}`, label: x.name || 'Ek cihaz', group: `E:${i}`, kind: 'OTHER', In: 0, poles: 0, catalogId: x.catalogId || null, ...stripRec(g) });
+    for (let q = 0; q < qty; q++) add({ key: `e:${i}:${q}`, tag: x.tag ? `${x.tag}${qty > 1 ? '.' + (q + 1) : ''}` : `${freeTag(`-K${i + 1}`)}${qty > 1 ? '.' + (q + 1) : ''}`, label: x.name || 'Ek cihaz', group: `E:${i}`, kind: 'OTHER', In: 0, poles: 0, catalogId: x.catalogId || null, ...stripRec(g) });
   });
   return out;
 }
@@ -728,18 +747,18 @@ const F = (code, message, o = {}) => ({ code, severity: o.severity || FINDING_CO
  * @param {{pn, res, cab, lookup?, enclosures?, ducts?, thermalSt?}} input
  *   cab: normalizeCabinet durumu; lookup: katalog kimliği → kayıt; enclosures: ENCLOSURE kayıtları (otomatik seçim için)
  */
-export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, enclosures = null, thermalSt = null } = {}) {
+export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, enclosures = null, thermalSt = null, schem = null } = {}) {
   const cab = normalizeCabinet(structuredClone(cab0));
   const s = cab.settings;
   const look = (id) => (id ? lookup(id) || genericById(id) : null);
   const ductH = ductOf(look(s.ductH)) || ductOf(genericById(DEFAULTS.ductH));
   const ductV = ductOf(look(s.ductV)) || ductOf(genericById(DEFAULTS.ductV));
   const railRec = look(s.rail) || genericById(DEFAULTS.rail);
-  const devices = devicesFromPanel(pn || { feeder: {} }, res || { rows: [] }, { lookup: look, settings: s, extra: cab.extra });
+  const devices = devicesFromPanel(pn || { feeder: {} }, res || { rows: [] }, { lookup: look, settings: s, extra: cab.extra, schem: s.schem === false ? null : schem });
   const encList = (enclosures && enclosures.length ? enclosures : genericRecords().filter((r) => r.kind === 'ENCLOSURE'));
   const rating = ratingCheck(pn, res, pn ? panelRating(pn) : RATING_DEFAULTS);
   // d3c/cabcheck: katalog Pv (lookup) ve ek cihazların sabit kayıpları ısıl hesaba otomatik girer
-  const thOpts = { lookup: look, extra: extraLossRows(cab.extra, look) };
+  const thOpts = { lookup: look, extra: extraLossRows([...cab.extra, ...(s.schem === false ? [] : schem?.devices || []).filter((x) => x.catalogId && !cab.extra.some((y) => y.tag === x.tag))], look) };
   let enc = null, selection = null, encRec = null;
   if (cab.mode === 'catalog' && cab.enclosureId) { encRec = look(cab.enclosureId); enc = enclosureOf(encRec); }
   if (!enc && cab.mode === 'manual') enc = manualEnclosure(cab.enclosure);
@@ -996,11 +1015,11 @@ export function frontViewSvg(A, { width = 360, theme = 'auto' } = {}) {
  */
 export function cabinetRulePack(getter) {
   const cache = new WeakMap();
-  const run = (t) => {
+  const run = (t, ctx) => {
     if (!t?.pn || !t.res) return null;
     if (cache.has(t.res)) return cache.get(t.res);
     let a = null;
-    try { const g = getter(t.pn); a = g?.cab ? analyzeCabinet({ pn: t.pn, res: t.res, ...g }) : null; } catch { a = null; }
+    try { const g = getter(t.pn, ctx); a = g?.cab ? analyzeCabinet({ pn: t.pn, res: t.res, ...g }) : null; } catch { a = null; }
     cache.set(t.res, a);
     return a;
   };
@@ -1009,8 +1028,8 @@ export function cabinetRulePack(getter) {
     desc: t('Ray dizme, çakışma, kanal doluluğu, derinlik, InA/RDF, Icw/Ipk, ısıl (IEC TR 60890), iç ayırma biçimi, IP/IK'),
     rules: Object.entries(FINDING_CODES).map(([code, d]) => ({
       code, scope: 'panel', severity: d.severity, clause: d.clause, fix: d.fix, fixCmd: 'PANOYERLESIM',
-      check: (t) => {
-        const a = run(t);
+      check: (t, ctx) => {
+        const a = run(t, ctx);
         if (!a) return null;
         const list = a.findings.filter((f) => f.code === code);
         return list.length ? list.map((f, i) => ({ message: `${t.pn.name}: ${f.message}`, severity: f.severity, clause: f.clause, data: f.data, ...(i ? { key: `#${i + 1}` } : {}) })) : null;

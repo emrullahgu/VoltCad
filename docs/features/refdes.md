@@ -59,6 +59,8 @@ doc.vcRefdes = {
 - **Kipler:** *yalnız etiketsiz* (DT'si olmayan ya da geçersiz olanlar); *yalnız çakışan / geçersiz* (sırada ilk örnek korunur, sonrakiler yeniden numaralanır); *tümü* (kilitsizler). Kilitli cihazlar her zaman korunur ve atlananlar listesinde nedeniyle gösterilir.
 - **Teklik** tam tanım üzerinden denetlenir (numaralamada dolu tanımlar projenin yön sırasından bağımsız, kanonik sırayla karşılaştırılır): aynı `-F1` farklı `=`/`+` yapılarında çakışma değildir. DT harfinin sembol sınıfıyla uyuşmaması (önek ilişkisi yoksa) "sınıf uyuşmazlığı" olarak bildirilir.
 
+- **Çok öğeli cihaz:** uçları çakışmayan aynı DT'li öğeler (NO + NC buton, ışıklı buton, iki bobinli röle, RCBO açtırıcıları) tek cihazdır; çakışma sayılmaz, birlikte numaralanır (öğelerden biri seçiliyse cihaz seçilidir). DTATA ile ana işlevin DT'si değişince kontak, klemens ve öteki öğeler bütün sayfalarda aynı geri alma adımında izler.
+
 ## Izgara ve adres formülleri
 - Izgara dikdörtgeni `[x0, y0, x1, y1]`: kayıtlı `rect`, yoksa pafta sınırı (layout min/max, yoksa görünüm pencerelerinin kapsamı) − kenar payı.
 - Hücre: `sütun = ⌊(x − x0)/(x1 − x0) · n⌋ + 1`, `satır = ⌊(y1 − y)/(y1 − y0) · m⌋ + 1` (sütunlar soldan sağa, satırlar yukarıdan aşağı; sağ / alt kenar son hücreye sayılır; dışarıdaki nokta hücresizdir).

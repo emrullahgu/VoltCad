@@ -182,6 +182,7 @@ yığınına girmez.
 yazılımın form, makro ya da biçiminden alınmamıştır. Örnek veri içermezler.
 
 ## Varsayımlar ve sınırlar
+- Malzeme listesinde cihaz bir kez sayılır (aynı DT'li NO + NC buton, ışıklı buton, iki bobinli röle). Şemadaki klemens, fiş ve kablo (`options.terminals` / `options.cables`: false kapatır) ile PLC kartları (`options.plc`) eklenir. Uzunluğu girilmemiş kablo adetle ve "uzunluk yok" notuyla yazılır. SEMAURET koruma cihazı, cetvel satırındaki katalog kaydıyla aynı cihazdır: `panelMerge` ne olursa olsun bir kez sayılır.
 
 - Satır yüksekliği sabittir; çok satırlı hücre yoktur (metin kesilir). Uzun açıklamalar için sütun genişletilmeli ya da
   XLSX kullanılmalıdır.

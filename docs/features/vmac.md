@@ -69,6 +69,6 @@ Kontak uç numaraları IEC 60947-1 Ek L alışkanlığını izler (bobin A1-A2, 
 - Kesinti noktası adları korunur (potansiyel adıdır); makro içinde yalnız iç bağlantı için kullanılan kesinti noktası adları iki yerleştirmede birbirine bağlanır — iç bağlantılar tel ile çizilmelidir ya da potansiyel eşlemesiyle ad değiştirilir.
 - Klemens dizisi (`-X1`) yer tutucuya çevrilir; mevcut bir diziye klemens eklenecekse yerleştirme diyaloğunda DT elle verilir (`-X1`), klemens numaraları sonra UCNUM / KLEMENS ile düzenlenir.
 - Bağlantı noktaları yalnız aynı alanda (model ya da aynı pafta) geometrik olarak bağlanır; paftalar arası bağlantı kesinti noktalarıyladır.
-- schemnet kontak ve klemenslerde potansiyel aktarır; fazları kontaklarla birbirine bağlayabilen devrelerde (yıldız / üçgen) başvuru ağı tek potansiyel olabilir. Eş yapı denetimi yine anlamlıdır ama potansiyel adlarının ayrımı zayıflar.
+- schemnet kontak ve klemenslerde potansiyel aktarır; yıldız / üçgen ve ileri / geri yol vermede farklı fazlar ayrı potansiyel kalır, kontaklar arasındaki tel parçası en yakın fazın adını alır.
 - Koşullar yalnız tanımlı JSON işlemleriyle değerlendirilir (eval yok). Değerlendirilemeyen koşul "sağlanmadı" sayılır (nesne yerleşmez).
 - Tescilli makro / şablon biçimleri okunmaz ve yazılmaz; marka adları komut ve arayüzde kullanılmaz.

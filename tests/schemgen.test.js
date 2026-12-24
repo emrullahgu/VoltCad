@@ -156,7 +156,7 @@ test('kabul: 6 motorlu örnekten 3 sayfa, kesinti noktaları eşli, CAPRAZREF bu
   // DT'ler tekil ve sıralı
   assert.deepEqual(designationClashes(md), []);
   const all = new Set(md.layouts.flatMap((L) => [...dtsOn(md, L)]));
-  for (const dt of ['-F1', '-F6', '-Q1', '-Q12', '-K4', '-T1', '-M6', '-S12', '-H1']) assert.ok(all.has(dt), dt);
+  for (const dt of ['-F1', '-F6', '-Q1', '-Q12', '-K4', '-T1', '-M6', '-S12', '-P1']) assert.ok(all.has(dt), dt);
   assert.ok(!all.has('-F7'));
   // VFD sayfası: sürücü ve motor bağlı
   const fns = collectFunctions(md, md.vcRefdes);

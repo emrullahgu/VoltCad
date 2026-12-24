@@ -61,7 +61,7 @@ L = Σ plan uzunluğu (erişim bacakları + kanal orta çizgisi)
 | `TEL.UC` | uyarı | Bir uca ikiden çok tel bağlanıyor (ikiz yüksük en çok iki tel alır; madde: DIN 46228-4) | Ara klemens, köprü tarağı ya da dağıtım bloğu kullanın; bağlantıyı zincirleyin |
 | `TEL.YERSIZ` | bilgi | Bağlantının bir ucu panoda, öteki pano yerleşiminde olmayan bir cihazda | Cihazı yerleşime ekleyin ya da DT'yi eşleyin (`PANOYERLESIM`) |
 
-Klemens ucundan pano dışındaki bir cihaza giden bağlantı saha kablosudur (pano içi tel değildir); bulgu üretilmez, tel listesine girmez. İki ucu da panoda olmayan bağlantılar başka panoya aittir ve yok sayılır.
+Klemens ucundan pano dışındaki bir cihaza giden bağlantı saha kablosudur (pano içi tel değildir); bulgu üretilmez, tel listesine girmez. Şemada saha cihazı olan motorların bağlantıları da böyledir. İki ucu da panoda olmayan bağlantılar başka panoya aittir ve yok sayılır.
 
 ## Tel listesi (rapor kaynağı `wirelist`)
 `registerReportSource('wirelist', …)` ile kaydedilir (`src/reports.js` değiştirilmez). Alanlar: pano, tel no, kaynak, hedef, boy (mm), kesit (mm²), renk kodu ve adı, uç tipi / yüksük / soyma (kaynak ve hedef), güzergâh (kanal sırası ya da "ray kenarı"), potansiyel, kıvrım sayısı, not (otomatik bağlantı sırası, varsayılan kesit, kuraldan uç konumu). Klemens uçları yüzüyle yazılır: `-X1:3 (üst)` / `(alt)`.
