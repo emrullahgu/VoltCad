@@ -365,7 +365,8 @@ function piecesDomain(e, edges, self = false) {
   const ts = [], len = P.pieces.map((pc) => (pc.k === 'L' ? Math.hypot(pc.b[0] - pc.a[0], pc.b[1] - pc.a[1]) : Math.abs(pc.sw) * pc.r));
   // kesişimin yuvarlama payından kısa parça bırakılmaz: büyük koordinatta uca değen kenar görünmez kırıntı üretirdi
   const tiny = 1e-14 * P.pieces.reduce((m, { k, a, b, c, r }) => Math.max(m, ...(k === 'L' ? [...a, ...b] : [Math.abs(c[0]) + r, Math.abs(c[1]) + r]).map(Math.abs)), 1);
-  const lengthOf = (a, b) => { let L = 0; for (let i = Math.floor(a); i < b; i++) L += len[((i % N) + N) % N] * (Math.min(b, i + 1) - Math.max(a, i)); return L; };
+  /** [a, b] aralığının boyu; tiny aşılınca durur (uzun polyline'da her kesişim için baştan sona toplanmaz) */
+  const lengthOf = (a, b) => { let L = 0; for (let i = Math.floor(a); i < b && L <= tiny; i++) L += len[((i % N) + N) % N] * (Math.min(b, i + 1) - Math.max(a, i)); return L; };
   P.pieces.forEach((pc, i) => { for (const E of edges) for (const u of pieceHits(pc, E)) if (P.closed || (lengthOf(0, i + u) > tiny && lengthOf(i + u, N) > tiny)) ts.push(i + u); });
   if (self && P.poly && N < 2000) { // polyline kendini kestiği yerden de kırpılır (AutoCAD); ortak köşe kesişim değildir
     const box = P.pieces.map((q) => (q.k === 'L' ? [Math.min(q.a[0], q.b[0]), Math.min(q.a[1], q.b[1]), Math.max(q.a[0], q.b[0]), Math.max(q.a[1], q.b[1])] : [q.c[0] - q.r, q.c[1] - q.r, q.c[0] + q.r, q.c[1] + q.r]));

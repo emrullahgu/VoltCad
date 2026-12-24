@@ -1,7 +1,9 @@
 // libredwg çıktısının normalleştirilmesi (çalışan iş parçacığı ve testler ortak kullanır)
 export function normalizeLibredwg(db) {
+  const seen = new Set(); // model uzayı varlıkları hem db.entities'te hem *Model_Space kaydında aynı nesnedir: bir kez çevrilir
+  // LWPOLYLINE ham bayrağı: 512 kapalı, 256 çizgi tipi üretimi; bit 1 kapalılık değil "ekstrüzyon var"dır (açık −Z polyline kapanıyordu)
   const normLw = (e) => {
-    if (e && e.type === 'LWPOLYLINE' && typeof e.flag === 'number') e.flag = ((e.flag & 512) || (e.flag & 1) ? 1 : 0) | (e.flag & 256 ? 128 : 0);
+    if (e && e.type === 'LWPOLYLINE' && typeof e.flag === 'number' && !seen.has(e)) { seen.add(e); e.flag = (e.flag & 512 ? 1 : 0) | (e.flag & 256 ? 128 : 0); }
     if (e?.attribs) e.attribs.forEach(normLw);
   };
   (db.entities || []).forEach(normLw);

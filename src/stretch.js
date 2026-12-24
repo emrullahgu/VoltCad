@@ -16,7 +16,7 @@ const nonZero = (p) => p && (p.x || p.y);
 function anchorOf(e) {
   const t = typeof e.text === 'object' && e.text ? e.text : e, f = (t.extrusionDirection || e.extrusionDirection)?.z < -0.5 && e.type !== 'ELLIPSE' && e.type !== 'MTEXT' && e.type !== 'IMAGE' ? -1 : 1;
   const just = (t.halign || t.valign) && t.halign !== 3 && t.halign !== 5 && nonZero(t.endPoint);
-  const p = e.insertionPoint || e.center || (just ? t.endPoint : t.startPoint) || e.position;
+  const p = e.insertionPoint || e.center || (just ? t.endPoint : t.startPoint) || e.position || e.firstPoint || e.basePoint; // firstPoint: XLINE / RAY
   return p && { x: p.x * f, y: p.y };
 }
 /** Uçları A ve B'ye giden yay (A'dan B'ye saat yönünün tersi), yay yüksekliği korunur */
@@ -49,6 +49,11 @@ export function stretchEntity(e, win, dx, dy, bbox = null) {
     case 'LINE': pts([e.startPoint, e.endPoint]); return;
     case 'LWPOLYLINE': case 'POLYLINE2D': pts(e.vertices, f); return;
     case 'POLYLINE3D': case 'LEADER': pts(e.vertices); return;
+    case 'MLINE': { // köşeler WCS'dedir; yön ve gönye çizimde / kayıtta yeniden hesaplanır (mline.js)
+      const v = (e.vertices || []).map((q) => q.vertex || q);
+      if (pts(v) && e.startPoint) { e.startPoint.x = v[0].x; e.startPoint.y = v[0].y; }
+      return;
+    }
     case 'SOLID': case 'TRACE': pts(CORNERS.map((k) => e[k]), f); return;
     case '3DFACE': pts(CORNERS.map((k) => e[k])); return;
     case 'SPLINE': {

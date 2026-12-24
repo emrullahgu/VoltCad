@@ -1,6 +1,7 @@
 // DXF 2004 (AC1018) yazıcı — MTEXT, LWPOLYLINE, HATCH, SPLINE, ELLIPSE, çizgi kalınlığı, gerçek renk korunur.
 // İskelet (tablolar, sözlükler, yerleşimler) ezdxf ile üretilmiş şablondan gelir; bu modül kayıtları ve varlıkları ekler.
 // Ölçü (DIMENSION), MLEADER, TABLE, LEADER blok/ilkel geometri olarak patlatılarak yazılır.
+import { beziersOf, splineOf } from './joincurves.js';
 import { polyWidths } from './dxf/polywidth.js';
 import { DXF2004_TEMPLATE } from './dxf-template.js';
 import { nearestAci } from './colors.js';
@@ -412,7 +413,7 @@ export function writeDxf2004(doc, opts = {}) {
       case 'LWPOLYLINE': case 'POLYLINE2D': {
         const v = (e.vertices || []).filter((q) => !(q.flag & 16));
         common('LWPOLYLINE', e, owner, 'AcDbPolyline');
-        out.i(90, v.length); out.i(70, (e.flag & 1) ? 1 : 0);
+        out.i(90, v.length); out.i(70, e.flag & 129); // 1 kapalı, 128 çizgi tipi üretimi
         const W = polyWidths(e, v);
         if (W.constant) out.f(43, W.constant);
         if (e.elevation) out.f(38, e.elevation);
@@ -429,6 +430,9 @@ export function writeDxf2004(doc, opts = {}) {
         return;
       }
       case 'SPLINE': {
+        if (opts.dwg && (e.flag & 1) && !(e.controlPoints?.length >= 2) && e.fitPoints?.length > 2) { // R2000 DWG'de uydurma eğrisinin kapalı bayrağı yok: denetim noktalarıyla
+          const B = beziersOf(e); if (B?.length) e = { ...e, ...splineOf(B, {}, true) };
+        }
         const cps = e.controlPoints || [], fps = e.fitPoints || [];
         if (cps.length < 2 && fps.length < 2) return;
         common('SPLINE', e, owner, 'AcDbSpline');
@@ -555,7 +559,7 @@ export function writeDxf2004(doc, opts = {}) {
         const r = rings[k] || [];
         out.i(92, ((bp.boundaryPathTypeFlag || 1) & ~2) | 2);
         out.i(72, 0); out.i(73, 1); out.i(93, r.length / 2);
-        for (let i = 0; i < r.length; i += 2) { out.f(10, r[i]); out.f(20, r[i + 1]); }
+        for (let i = 0; i < r.length; i += 2) { out.f(10, r[i] * z); out.f(20, r[i + 1]); } // halka WCS, kayıt OCS (normal −Z)
       }
       out.i(97, 0);
     });

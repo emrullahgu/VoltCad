@@ -613,7 +613,7 @@ export function transformEntity(e, m, opts) {
       if (mir) {
         const refl = hasDir ? Math.atan2(e.direction.y, e.direction.x) : ang - (e.rotation || 0), r = readableMirror(refl, ang - refl), r1 = opts?.mirrText ? refl : r.rot; // direction yukarıda dönüştü
         if (opts?.mirrText) e.extrusionDirection = { x: 0, y: 0, z: e.extrusionDirection?.z < -0.5 ? 1 : -1 }; else reseatMText(e, r.flipU);
-        if (hasDir) { e.direction.x = Math.cos(r1); e.direction.y = Math.sin(r1); } else e.rotation = r1;
+        if (hasDir || opts?.mirrText) { e.direction = { x: Math.cos(r1), y: Math.sin(r1), z: 0 }; e.rotation = r1; } else e.rotation = r1; // normal −Z'de DXF 50 açısı OCS'ye göredir: yön (11) yazılır
       } else if (!hasDir) e.rotation = (e.rotation || 0) + ang;
       break;
     }

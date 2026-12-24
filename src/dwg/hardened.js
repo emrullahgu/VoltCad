@@ -31,6 +31,13 @@ export function convertHardened(lib, ptr, { maxBad = MAX_BAD_ENTITIES } = {}) {
   let last = null, budget = 0, cut = false, nObj = null;
   const L = Object.create(lib);
   L.dwg_object_to_entity = (p) => { if (bad.has(p)) return 0; last = p; return lib.dwg_object_to_entity(p); };
+  // 4) SPLINE bayrağı: LibreDWG 'splineflags' alanı DXF 70 değildir (bit 0: uydurma yöntemi); AutoCAD DWG'sindeki açık uydurma eğrisi
+  //    kapalı görünüyordu. DXF 70 (1 kapalı, 2 periyodik, 4 rasyonel, 8 düzlemsel) ayrı alanlardan kurulur; R2013+ kapalılık: splineflags bit 2.
+  L.dwg_dynapi_entity_data = (p, f) => {
+    const g = (k) => lib.dwg_dynapi_entity_data(p, k);
+    if (f !== 'splineflags') return g(f);
+    return 8 | (g('closed_b') || g(f) & 4 ? 1 : 0) | (g('periodic') ? 2 : 0) | (g('rational') || g('weighted') ? 4 : 0);
+  };
   L.get_first_owned_entity = (o) => { budget = nObj ??= Math.max(1, lib.dwg_get_num_objects(ptr) || 0); return lib.get_first_owned_entity(o); };
   L.get_next_owned_entity = (o, p) => { if (--budget < 0) { cut = true; return 0; } return lib.get_next_owned_entity(o, p); };
   for (const [k, size] of Object.entries(ELEM)) {
