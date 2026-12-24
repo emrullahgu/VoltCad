@@ -258,7 +258,7 @@ export function separateHatch(e) {
         const objIdx = idx.filter((i) => owner[i]?.o), regIdx = idx.filter((i) => owner[i]?.s != null);
         x.boundaryPaths = [...objIdx, ...regIdx].map((i) => clone(paths[i]));
         x._hassoc = { ...a, o, s: sj.map((j) => a.s[j]), n: sj.map((j) => a.n?.[j] ?? 1) };
-        if (!x._hassoc.s.length) { delete x._hassoc.s; delete x._hassoc.n; delete x._hassoc.b; }
+        if (!x._hassoc.s.length) { delete x._hassoc.s; delete x._hassoc.n; delete x._hassoc.b; delete x._hassoc.t; }
       } else { delete x._hassoc; x.associativity = 0; }
     } else if (a?.p) { delete x._hassoc; x.associativity = 0; }
     return x;

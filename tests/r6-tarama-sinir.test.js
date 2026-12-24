@@ -96,7 +96,7 @@ test('yazı ada olur; üst üste binen yazılar birleşir; yazı silinince iliş
   const r = find(d, 5, 5);
   assert.equal(r.islands.length, 1); assert.equal(r.texts.length, 2);
   near(find(d, 5, 5, { texts: false }).area, 6000);
-  const e = hatchOf(r); e._hassoc = makeAssoc(d, { regions: [{ ...r, seed: [5, 5] }] }); assert.equal(e._hassoc.b.length, 3);
+  const e = hatchOf(r); e._hassoc = makeAssoc(d, { regions: [{ ...r, seed: [5, 5] }] }); assert.deepEqual([e._hassoc.b.length, e._hassoc.t.length], [1, 2]);
   const [hid] = d.addEntities('h', [e]);
   const txt = [...d.items.values()].find((q) => q.e.text === '24 m2');
   const before = structuredClone(txt.e), after = structuredClone(txt.e); after.startPoint.x += 40; after.startPoint.y += 20;
@@ -109,6 +109,7 @@ test('yazı ada olur; üst üste binen yazılar birleşir; yazı silinince iliş
   d.commit('sil', [{ id: txt.id, before: b2, after: null }]);
   assert.ok(!assocAfterCommit(d, [{ id: txt.id, before: b2, after: null }]).some((c) => !c.after._hassoc));
   assert.ok(d.items.get(hid).e._hassoc);
+  assert.equal(d.items.get(hid).e.boundaryPaths.length, 2, 'silinen yazının boşluğu doldu');
 });
 
 test('ilişki: daire adası büyüyünce tam alan güncellenir; sınır nesnesi silinince ilişki kalkar', () => {

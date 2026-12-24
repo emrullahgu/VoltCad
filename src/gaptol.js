@@ -246,7 +246,7 @@ const LOCAL_FROM = 4000;
  * @returns {{outer, islands, area, bridges, rect, expanded:boolean}|{tooMany:true}|null}
  *   Halkaların .bv alanı kesin (bulge'lı) köşelerdir; area bu köşelerden, yaylar dahil tam hesaplanır.
  */
-export function pickRegion(doc, px, py, view, { gapTol = 0, islands = true, nested = false, maxSegs = 40000, mode = 'region' } = {}) {
+export function pickRegion(doc, px, py, view, { gapTol = 0, islands = true, nested = false, maxSegs = 120000, mode = 'region' } = {}) {
   const tol = gapTol > 0 ? gapTol : 0;
   const ext = doc.extents?.(false);
   const full = validRect(ext) ? grow(ext, tol) : null;
@@ -267,7 +267,7 @@ export function pickRegion(doc, px, py, view, { gapTol = 0, islands = true, nest
   };
   const done = (reg) => {
     if (!reg?.G) return reg;
-    const { segs, G } = reg;
+    const { G } = reg, segs = reg.segs.filter((s) => s.c); // köşe ataması yalnız eğri parçalarına bakar
     let A = 0;
     for (const r of [reg.outer, ...reg.islands]) { Object.defineProperty(r, 'bv', { value: exactVertices(r, segs, G.eps), enumerable: false, configurable: true, writable: true }); if (r === reg.outer) A += vertsArea(r.bv); else if (r.depth === 1) A -= vertsArea(r.bv); }
     reg.area = A;

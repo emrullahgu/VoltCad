@@ -119,16 +119,17 @@ export function planarGraph(segs, minEps = 0) {
 
   // köşeler: eps içindeki noktalar birleştirilir (komşu hücreler de aranır)
   const vid = new Map(), V = [];
+  const NEAR = [[0, 0], [-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+  const cellKey = (a, b) => Math.imul(a, 73856093) ^ Math.imul(b, 19349663);
   const vertex = (x, y) => {
     const kx = Math.round(x / eps), ky = Math.round(y / eps);
-    const own = vid.get(kx + ',' + ky);
-    if (own !== undefined && Math.abs(V[own][0] - x) <= eps && Math.abs(V[own][1] - y) <= eps) return own;
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-      if (!a && !b) continue;
-      const id = vid.get((kx + a) + ',' + (ky + b));
-      if (id !== undefined && Math.abs(V[id][0] - x) <= eps && Math.abs(V[id][1] - y) <= eps) return id;
+    for (let q = 0; q < 9; q++) { // önce kendi hücresi (dizgi anahtar yerine sayı karması: çok adalı bölgede asıl süre buydu)
+      const l = vid.get(cellKey(kx + NEAR[q][0], ky + NEAR[q][1]));
+      if (l) for (const id of l) if (Math.abs(V[id][0] - x) <= eps && Math.abs(V[id][1] - y) <= eps) return id;
     }
-    const id = V.length; vid.set(kx + ',' + ky, id); V.push([x, y]);
+    const id = V.length, k = cellKey(kx, ky), l = vid.get(k);
+    if (l) l.push(id); else vid.set(k, [id]);
+    V.push([x, y]);
     return id;
   };
   const nb = new Map();

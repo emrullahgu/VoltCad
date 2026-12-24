@@ -298,12 +298,11 @@ export function regenHatch(doc, it, ctx = {}) {
       const find = ctx.find || ((d, x, y, o) => findRegionAt(d, x, y, o));
       const oldPaths = e.boundaryPaths || [];
       let k = (a.o || []).length;
-      const newSeeds = [], counts = [], bset = new Set(a.b || []);
-      const geo = (a.b || []).filter((u) => !/TEXT$/.test(byUid.get(u)?.e?.type || '')); // yazı adaları konum belirlemez
-      const allMoved = ctx.moved && geo.length && geo.every((u) => ctx.moved.has(u));
+      const newSeeds = [], counts = [], bset = new Set(a.b || []), texts = new Set();
+      const allMoved = ctx.moved && (a.b || []).length && (a.b || []).every((u) => ctx.moved.has(u));
       let tr = null;
       if (allMoved) {
-        const ds = geo.map((u) => ctx.moved.get(u));
+        const ds = (a.b || []).map((u) => ctx.moved.get(u));
         if (ds.every((d) => d && Math.abs(d.dx - ds[0].dx) <= 1e-9 * (1 + Math.abs(ds[0].dx)) && Math.abs(d.dy - ds[0].dy) <= 1e-9 * (1 + Math.abs(ds[0].dy)))) tr = ds[0];
       }
       for (let si = 0; si < seeds.length; si++) {
@@ -331,9 +330,11 @@ export function regenHatch(doc, it, ctx = {}) {
         paths.push(ringPath(got.reg.outer), ...(got.reg.islands || []).map(ringPath));
         counts.push(1 + (got.reg.islands?.length || 0));
         newSeeds.push([got.seed[0], got.seed[1]]);
-        for (const u of [...got.on, ...(got.reg.texts || [])]) bset.add(u);
+        for (const u of got.on) bset.add(u);
+        for (const u of got.reg.texts || []) texts.add(u);
       }
       after._hassoc = { ...a, s: newSeeds, n: counts, b: [...bset].filter((u) => byUid.has(u)) };
+      if (texts.size) after._hassoc.t = [...texts]; else delete after._hassoc.t;
     }
     after.boundaryPaths = paths;
   }
@@ -350,8 +351,9 @@ export function dropAssoc(e) {
   return x;
 }
 
-/** Taramanın başvurduğu tüm UID'ler */
+/** Taramanın sınırını oluşturan nesnelerin UID'leri (a.t: yazı adaları — sınır değildir, yalnız güncelleme tetikler) */
 export const assocUids = (a) => (a ? (a.p ? [a.p] : [...(a.o || []), ...(a.b || [])]) : []);
+const allUids = (a) => (a?.t?.length ? [...assocUids(a), ...a.t] : assocUids(a));
 
 /**
  * commit() başında (UID damgasından önce): kopyalanan ilişkili taramalar.
@@ -424,6 +426,7 @@ export function assocBeforeCommit(doc, changes) {
       if (a.p) na.p = m(a.p);
       if (a.o) na.o = a.o.map(m);
       if (a.b) na.b = a.b.map(m);
+      if (a.t) na.t = a.t.filter((u) => copies.has(u)).map(m); // yazı kopyalanmadıysa kopyada boşluğu bir sonraki güncellemeye dek kalır
       c.after = { ...e, _hassoc: na };
     } else {
       c.after = dropAssoc(e);
@@ -458,11 +461,12 @@ function resolveCopyRefs(doc, changes) {
   const m = (u) => (pending.has(u) ? pending.get(u).after?.uid ?? u : u);
   for (const c of changes) {
     const a = c?.after?.type === 'HATCH' && c.before == null && c.after._hassoc;
-    if (!a || !assocUids(a).some((u) => pending.has(u))) continue;
+    if (!a || !allUids(a).some((u) => pending.has(u))) continue;
     const na = { ...a };
     if (a.p) na.p = m(a.p);
     if (a.o) na.o = a.o.map(m);
     if (a.b) na.b = a.b.map(m);
+    if (a.t) na.t = a.t.map(m);
     c.after._hassoc = na; // c.after bu commit'in kendi kopyası (geri alma kaydı)
     const it = doc.items.get(c.id);
     if (it?.e && it.e !== c.after) it.e._hassoc = structuredClone(na);
@@ -518,8 +522,7 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
     const a = it.e?.type === 'HATCH' && it.e._hassoc;
     if (!a) continue;
     if (pre.some((c) => c.id === it.id)) continue;
-    const refs = assocUids(a);
-    if (refs.some((u) => touched.has(u))) hits.push(it);
+    if (allUids(a).some((u) => touched.has(u))) hits.push(it);
   }
   if (!hits.length) return early();
   const byUid = uidIndex(doc);
@@ -560,8 +563,10 @@ export function makeAssoc(doc, { ids = [], regions = [], gapTol = 0, islands = t
     a.s = regions.map((r) => [r.seed[0], r.seed[1]]);
     a.n = regions.map((r) => 1 + (r.islands?.length || 0));
     const b = new Set();
-    for (const r of regions) for (const u of objectsOnRings(doc, [r.outer, ...(r.islands || [])]).concat(r.texts || [])) b.add(u);
+    for (const r of regions) for (const u of objectsOnRings(doc, [r.outer, ...(r.islands || [])])) b.add(u);
     a.b = [...b];
+    const tx = [...new Set(regions.flatMap((r) => r.texts || []))].filter((u) => !b.has(u));
+    if (tx.length) a.t = tx;
     if (gapTol > 0) a.g = gapTol;
     if (!islands) a.i = false;
   }
