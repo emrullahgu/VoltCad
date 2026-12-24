@@ -29,7 +29,7 @@ const U = (s) => String(s ?? '').toUpperCase();
 const TEXTY = new Set(['TEXT', 'MTEXT', 'ATTDEF', 'ATTRIB', 'DIMENSION', 'LEADER', 'MULTILEADER', 'MLEADER']);
 
 function strip(e) {
-  delete e.uid; delete e.handle; delete e._bedit; delete e.ownerBlockRecordSoftId; delete e.ownerHandle;
+  delete e.uid; delete e.handle; delete e._bedit; delete e._bjoin; delete e._bout; delete e.ownerBlockRecordSoftId; delete e.ownerHandle;
   for (const a of Array.isArray(e.attribs) ? e.attribs : []) { delete a.uid; delete a.handle; }
   return e;
 }

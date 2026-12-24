@@ -65,7 +65,7 @@ class Pairs {
 // DXF 370 değerleri (mm*100) -> en yakın standart
 function lwCode(idx) {
   const v = lwValue(idx);
-  if (idx === 30) return -2;
+  if (idx === 30 || idx === -2) return -2;
   if (v == null) return -1;
   let best = LW_TABLE[0];
   for (const x of LW_TABLE) if (Math.abs(x - v) < Math.abs(best - v)) best = x;
@@ -82,6 +82,7 @@ const DIM_CLASSES = [['ARC_DIMENSION', 'AcDbArcDimension'], ['LARGE_RADIAL_DIMEN
  * @param {boolean} [opts.mleaderNative] yerel MULTILEADER yazılsın mı (verilmezse MLEADERDXF); DWG R2000 yolu false verir
  */
 export function writeDxf2004(doc, opts = {}) {
+  if (EXT.writeView && !opts._view) return EXT.writeView(doc, () => writeDxf2004(doc, { ...opts, _view: true })); // açık BEDIT oturumu (src/ext/blocks.js)
   const undo = [];
   try {
     for (const fn of EXT.dxfPrepares || []) undo.push(fn(doc));
@@ -189,7 +190,7 @@ function writeDxf(doc, opts) {
   // yeniden üretilen (_derived) bloklar hariç; görünürlük durumlu bloğun ilk durumu yazılır
   { const names = new Set([...usedSet].map((n) => n.toUpperCase()));
     for (const [n, b] of [...doc.blocks]) {
-      if (/^\*|\|/.test(n) || !b || b._xdep || b._xref?.parents?.length || b._derived || names.has(n.toUpperCase()) || dynUsed.has(n)) continue;
+      if (/^\*|\|/.test(n) || !b || b._xdep || b._xref?.parents?.length || b._derived || b._countTable || names.has(n.toUpperCase()) || dynUsed.has(n)) continue;
       names.add(n.toUpperCase()); visit([dyn({ type: 'INSERT', name: n })]);
     } }
   for (const [n, d] of doc.ltypes) if (Array.isArray(d?.pattern) && !d._xdep && !/\|/.test(n) && !['BYLAYER', 'BYBLOCK', 'CONTINUOUS'].includes(n) && String(d.pattern) !== String(DEFAULT_LTYPES[n])) usedLt.add(n); // yüklenmiş ama kullanılmayan çizgi tipi

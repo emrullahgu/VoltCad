@@ -22,7 +22,7 @@ export const MENUS = Object.freeze([
     ]),
     L(N_('Bulut'), ['BULUTDEPO', ['BULUTKAYDET', N_('Buluta kaydet (şifreli)…')], 'BULUTBAGLANTI']), '-',
     'PAGESETUP', 'STYLESMANAGER', 'PREVIEW', ['PLOT', N_('Yazdır / ölçekli PDF…')], ['PUBLISH', N_('Yayınla: tüm paftalar tek PDF…')], ['QPRINT', N_('Hızlı yazdır (ekran görüntüsü)')], '-',
-    L(N_('Çizim yardımcıları'), ['DWGPROPS', ['DWGINFO', N_('Çizim bilgileri')], 'DOSYARAPORU', ['UNITS', N_('Birimler…')], ['LIMITS', N_('Çizim sınırları')], 'AUDIT', 'PURGEDLG', 'OVERKILL', 'HIJYEN', 'DOSYAKILIDI', 'SURUM', 'GECMIS']),
+    L(N_('Çizim yardımcıları'), ['DWGPROPS', ['DWGINFO', N_('Çizim bilgileri')], 'DOSYARAPORU', ['UNITS', N_('Birimler…')], ['LIMITS', N_('Çizim sınırları')], 'AUDIT', 'PURGEDLG', 'RENAME', 'OVERKILL', 'HIJYEN', 'DOSYAKILIDI', 'SURUM', 'GECMIS']),
   ] },
   { id: 'edit', label: N_('Düzen'), items: [
     ['U', N_('Geri al')], ['REDO', N_('Yinele')], 'UNDOMEM', '-',
@@ -39,7 +39,7 @@ export const MENUS = Object.freeze([
     ['UCS', N_('Kullanıcı koordinat sistemi (UCS)')], '-', ['INCELE', N_('Salt okunur inceleme modu')],
   ] },
   { id: 'insert', label: N_('Ekle'), items: [
-    'INSERTDLG', ['ADCENTER', N_('Semboller ve bloklar')], ['PALETLER', N_('Araç paletleri')], '-',
+    'INSERTDLG', 'INSERTFILE', ['ADCENTER', N_('Semboller ve bloklar')], ['PALETLER', N_('Araç paletleri')], '-',
     'XREF', ['XATTACH', N_('Dış referans bağla…')], 'XCLIP', 'XBIND', 'XOPEN', ['IMAGEATTACH', N_('Resim / taranmış PDF altlık…')], ['-IMAGEATTACH', N_('Resim ekle — dosya başvurusu (DXF/DWG\'ye yazılır)…')], ['IMAGECLIP', N_('Resmi kırp — IMAGECLIP')], ['IMAGEADJUST', N_('Resim ayarı — parlaklık, karşıtlık, soldurma')], ['PDFICEAKTAR', N_('PDF (vektörel → çizgi)…')], '-',
     'FIELD', 'UPDATEFIELD', 'FIELDEVAL', 'VERITABLO', '-', L(N_('IFC modeli'), ['IFCAL', 'IFCKAT', 'IFCMODELLER']), ['ANTET', N_('Çerçeve ve antet')],
   ] },
@@ -74,7 +74,7 @@ export const MENUS = Object.freeze([
   ] },
   { id: 'modify', label: N_('Değiştir'), items: [
     ['PROPERTIES', N_('Özellikler')], ['MATCHPROP', N_('Özellik eşle')], ['MATCHPROPAYAR', N_('Özellik eşle ayarları…')],
-    L(N_('Nesne'), ['HATCHEDIT', 'HATCHSETORIGIN', 'HATCHSETBOUNDARY', 'HATCHGENERATEBOUNDARY', ['PEDIT', N_('Polyline düzenle')], ['SPLINEDIT', N_('Spline düzenle')], ['TEXTEDIT', N_('Yazıyı düzenle')], 'ARRAYEDIT', 'BEDIT', ['EATTEDIT', N_('Öznitelikleri düzenle')], 'BATTMAN', ['REVERSE', N_('Yönü ters çevir')]]), '-',
+    L(N_('Nesne'), ['HATCHEDIT', 'HATCHSETORIGIN', 'HATCHSETBOUNDARY', 'HATCHGENERATEBOUNDARY', ['PEDIT', N_('Polyline düzenle')], ['SPLINEDIT', N_('Spline düzenle')], ['TEXTEDIT', N_('Yazıyı düzenle')], 'ARRAYEDIT', 'BEDIT', ['EATTEDIT', N_('Öznitelikleri düzenle')], 'BATTMAN', ['BLOCKREPLACE', N_('Blok değiştir')], ['NCOPY', N_('İç nesne kopyala')], ['XPLODE', N_('Özellikli parçala')], ['REVERSE', N_('Yönü ters çevir')]]), '-',
     ['ERASE', N_('Sil')], ['OOPS', N_('Son silineni geri getir')], ['COPY', N_('Kopyala')], ['MIRROR', N_('Aynala')], ['OFFSET', N_('Ötele')], L(N_('Dizi'), ['ARRAYRECTDLG', ['ARRAYPOLAR', N_('Dairesel dizi')], 'ARRAYPATH']),
     ['MOVE', N_('Taşı')], ['ROTATE', N_('Döndür')], ['SCALE', N_('Ölçekle')], ['STRETCH', N_('Esnet')], ['LENGTHEN', N_('Boy değiştir')], ['ALIGN', N_('Hizala')], '-',
     ['TRIM', N_('Kırp')], ['EXTEND', N_('Uzat')], ['BREAK', N_('Kopar')], ['JOIN', N_('Birleştir')], ['CHAMFER', N_('Pah kır')], ['FILLET', N_('Yuvarla')], '-',

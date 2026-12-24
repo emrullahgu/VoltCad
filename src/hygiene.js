@@ -569,6 +569,13 @@ export function purgeScan(M, { keepLayers = [], keepStyles = [] } = {}) {
     for (const v of l.viewports || []) visit(v);
   }
   for (const [n, b] of M.blocks) if (/^\*(model|paper)_space/i.test(n) || isXrefBlock(b) || b._countTable) { if (!usedB.has(n)) { usedB.add(n); for (const x of b.entities || []) visit(x); } }
+  // ölçü stilinin yazı stili ve ok blokları, kılavuz stilinin içerik bloğu: nesne olmasa da kullanılmış sayılır (AutoCAD)
+  const ds = M._dimStyles || M.src?._dimStyles, ml = M._mlStyles || M.src?._mlStyles;
+  for (const st of [...Object.values(ds?.tbl || {}), ds?.ovr]) {
+    if (st?.DIMTXSTY) usedSt.add(U(st.DIMTXSTY));
+    for (const k of ['DIMBLK', 'DIMBLK1', 'DIMBLK2', 'DIMLDRBLK']) if (st?.[k] && typeof st[k] === 'string') for (const n of [st[k], '_' + st[k]]) if (byUpper.has(U(n))) visit({ name: n });
+  }
+  for (const [k, st] of Object.entries(ml || {})) if (st?.block && k !== 'DEVREBALON' && byUpper.has(U(st.block))) visit({ name: st.block });
   const layers = [...M.layers.keys()].filter((n) => !usedL.has(U(n)) && !String(n).includes('|'));
   const blocks = [...M.blocks.keys()].filter((n) => !usedB.has(n));
   const goneL = new Set(layers);

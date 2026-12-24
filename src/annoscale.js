@@ -409,7 +409,7 @@ function scaledPrims(doc, it, N) {
   if (doc.truncated?.has(it)) return { prims: it.prims, bbox: it.bbox }; // Ü7: sınırda kesilen başvuru her ölçekte yeniden açılmaz
   const e2 = displayEntity(doc, it.e, N);
   const prims = [];
-  try { tess(e2, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, prims); } catch { return { prims: it.prims, bbox: it.bbox }; }
+  try { tess(e2, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles, attmode: doc.header?.ATTMODE }, prims); } catch { return { prims: it.prims, bbox: it.bbox }; }
   const r = { prims, bbox: primsBBox(prims) };
   if (m.size > 8) m.clear();
   m.set(key, { src: it.prims, e: it.e, r });

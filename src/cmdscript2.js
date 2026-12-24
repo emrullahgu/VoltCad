@@ -170,7 +170,7 @@ async function explode(eng) {
     if (eng.q.length && more(eng.q[0])) { eng.q.unshift(...ids.map((id) => new Ename(id))); ids = await eng.selection(); }
   } else ids = await eng.selection();
   const ch = [];
-  for (const id of ids) { const it = D.items.get(id); if (!it || D.isLocked(it)) continue; const parts = explodeEntity(D, it.e); if (parts?.length) ch.push({ id, before: clone(it.e), after: null }, ...parts.map((e) => ({ id: newId(), before: null, after: e }))); }
+  for (const id of ids) { const it = D.items.get(id); if (!it || D.isLocked(it)) continue; const parts = explodeEntity(D, it.e, { attdefs: true }); if (parts?.length) ch.push({ id, before: clone(it.e), after: null }, ...parts.map((e) => ({ id: newId(), before: null, after: e }))); }
   if (ch.length) D.commit(t('Parçala'), ch); // tek geri alma adımı
   eng.host.prevSelection = ch.filter((c) => c.after).map((c) => c.id); // Previous: parçalanan nesneler (AutoCAD)
 }

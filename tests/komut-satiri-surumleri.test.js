@@ -142,3 +142,10 @@ test('OOPS, @ ve TEXT Enter: belgeye başka dosya yüklenince önceki çizimin n
   c.go('L', '@1,1', '@1,1', ''); assert.deepEqual([c.last().startPoint.x, c.last().endPoint.x], [1, 2]);
   c.go('TEXT', ''); assert.equal(c.ed.tool, null);
 });
+
+test('-ATTDEF: sabit yükseklikli yazı stilinde yükseklik sorulmaz', () => {
+  const c = cizim(); c.doc.textStyles.set('SABIT', { name: 'SABIT', font: 'txt.shx', fixedHeight: 5, widthFactor: 1 });
+  c.go('-ATTDEF', '', 'NO', '', 'A1', 'S', 'SABIT', '10,20', '0');
+  const a = c.last('ATTDEF');
+  assert.equal(a.text?.textHeight ?? a.textHeight, 5); assert.equal(c.ed?.tool ?? null, null);
+});

@@ -11,6 +11,7 @@ import { isTilted } from './ocs.js';
 import { drawingLimits } from './plot/plotcalc.js';
 import { writeR12Mesh } from './dxf/r12poly.js'; // dosya uyumu: çokgen ağı / çok yüzlü ağ
 import { r12Tables, r12TableRecords } from './dxf/r12tables.js';
+import { registry as EXT } from './ext-api.js';
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -258,7 +259,8 @@ function collectBlocks(ents, blocks, used, map = (x) => x) {
 }
 
 /** @param doc CadDocument  @returns string (ASCII DXF) */
-export function writeDxf(doc) {
+export function writeDxf(doc, view = false) {
+  if (EXT.writeView && !view) return EXT.writeView(doc, () => writeDxf(doc, true)); // açık BEDIT oturumu (src/ext/blocks.js)
   const w = new W();
   w.T = r12Tables(doc);
   // dinamik blok → duruma özel statik blok (blok tanımlarındaki eklemeler, ör. ilişkili dizi VC_ARRAY_n, dahil)

@@ -213,8 +213,9 @@ test('masaüstü arama sırası: kayıtlı yol, ana çizim klasöründeki aynı 
   assert.equal(d.blocks.get('PLAN')._xref.note, undefined, 'yüklenince eski açıklama kalkar');
 });
 
-test('komutlar kayıtlı: XBIND ayrı, XKAT tümünü bağlar', () => {
-  for (const c of ['XBIND', '-XBIND', 'XRENAME', 'XOPEN', 'REFEDIT', 'REFCLOSE']) assert.ok(registry.commands[c] && registry.actions[registry.commands[c]], c);
+test('komutlar kayıtlı: XBIND ayrı, XKAT tümünü bağlar', async () => {
+  await import('../src/ext/blockedit.js'); // REFCLOSE ve blokta REFEDIT
+  for (const c of ['XBIND', '-XBIND', 'XRENAME', 'XOPEN', 'REFEDIT', 'REFCLOSE']) assert.ok(registry.commands[c] && (registry.actions[registry.commands[c]] || registry.tools[registry.commands[c]]), c);
   assert.equal(registry.commands.XKAT, 'xrefbind');
 });
 

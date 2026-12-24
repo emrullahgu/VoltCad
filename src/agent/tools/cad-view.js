@@ -96,7 +96,7 @@ export function viewToSvg(doc, opts = {}) {
     const layerColor = doc.layers.get(it.e?.layer ?? '0')?.color;
     for (const p of it.prims) {
       if (p.infinite) continue;
-      const col = ink(p.color || layerColor);
+      const col = ink(p.color || (p.cl && doc.layers.get(p.cl)?.color) || layerColor);
       if (p.t === 'pl') {
         if (points + p.pts.length / 2 > VIEW_MAX_POINTS) { truncated = true; break outer; }
         let d = '';

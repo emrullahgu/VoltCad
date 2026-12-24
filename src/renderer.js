@@ -213,7 +213,7 @@ export class Renderer {
 
   /** Çizgi tipi deseni → ekran pikseli cinsinden kesik dizisi (ltK: pafta penceresi PSLTSCALE katsayısı) */
   dashFor(p, s, ltK = 1) {
-    const L = this.doc.layers.get(p.layer);
+    const L = this.doc.layers.get(p.tl ?? p.layer);
     const name = p.lt ?? L?.lt;
     if (!name || name === 'CONTINUOUS' || name === 'BYLAYER' || name === 'BYBLOCK') return null;
     const def = this.doc.ltypes.get(name);
@@ -233,7 +233,7 @@ export class Renderer {
 
   /** Karmaşık çizgi tipinin gömülü yazıları (GAS vb.) yazı kuyruğuna eklenir; vb: görünüm sınırı [x0,y0,x1,y1] (dışındakiler atlanır) */
   ltypeTexts(p, s, ltK, col, isSel, texts, vb = null) {
-    const name = p.lt ?? this.doc.layers.get(p.layer)?.lt;
+    const name = p.lt ?? this.doc.layers.get(p.tl ?? p.layer)?.lt;
     const def = name && this.doc.ltypes.get(name);
     if (!def?.elems) return;
     for (const q of ltypeTextsFor(p, def, (this.doc.ltscale || 1) * (p.lts || 1) * ltK, this.doc.textStyles)) {
@@ -246,7 +246,7 @@ export class Renderer {
 
   lineWidthFor(p) {
     if (!this.showLw) return 1;
-    const L = this.doc.layers.get(p.layer);
+    const L = this.doc.layers.get(p.wl ?? p.layer);
     let v = p.lw ?? L?.lw ?? this.lwDefault;
     if (v < 0) v = this.lwDefault; // -3: Varsayılan
     return Math.max(1, Math.min(12 * Math.max(1, this.lwScale), (v / 100 / 25.4) * 96 * this.lwScale));
@@ -254,7 +254,7 @@ export class Renderer {
 
   layerColor(name) { return this.doc.layers.get(name)?.color || '#ffffff'; }
   colorOf(p, dark = this.darkBg) { // dark: çizilen zemin (dışa aktarım / baskı ekrandakinden farklı olabilir)
-    const hex = p.tc || displayColor(p.color || this.layerColor(p.layer), dark); // u2-2-ole-onizleme: tc = OLE önizlemesinin gerçek rengi
+    const hex = p.tc || displayColor(p.color || this.layerColor(p.cl ?? p.layer), dark); // u2-2-ole-onizleme: tc = OLE önizlemesinin gerçek rengi
     const L = this.doc.layers.get(p.layer);
     const a = (this._entAlpha ?? 1 - Math.min(90, L?.transparency || 0) / 100) * (L?.locked ? this._lockAlpha ?? 1 : 1); // Ü3.6: nesne saydamlığı katmanınkini ezer; LAYLOCKFADECTL
     if (a >= 1) return hex;

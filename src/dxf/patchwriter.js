@@ -489,6 +489,17 @@ function patchCore(doc, P, ctx) {
     layerRenames.set(nu, { si, old });
   }
 
+  // çizgi tipi / yazı stili adı değişikliği (RENAME, src/block/rename.js srcNames): kaynak kayıt tutamacıyla yerinde kalır
+  const tabRenames = { LTYPE: new Map(), STYLE: new Map() }; // yeni AD → {si, old}
+  for (const [table, cur, was] of [['LTYPE', doc.ltypes, snap.ltypes], ['STYLE', doc.textStyles, snap.styles]]) {
+    const st = sTab.get(table), now = new Set([...(cur?.keys?.() || [])].map(up));
+    for (const [k, v] of cur || []) {
+      if (!v?.srcNames || !st || st.byName.has(up(k))) continue;
+      const old = v.srcNames.map(up).find((o) => st.byName.has(o) && was?.has(o) && !now.has(o));
+      if (old != null) tabRenames[table].set(up(k), { si: st.byName.get(old), old });
+    }
+  }
+
   // ---------- tutamaç eşlemesi (taze → çıktı)
   const M = new Map();
   const usedOut = new Set(S.byHandle.keys());
@@ -542,7 +553,7 @@ function patchCore(doc, P, ctx) {
       if (ft.name === 'BLOCK_RECORD' && renames.has(raw)) continue; // yeni ad alan anonim blok: kaynaktaki aynı adlı kayda eşlenmez (tutamaç yinelenirdi)
       let nm = up(raw);
       if (ft.name === 'DIMSTYLE' && dsNames.has(nm)) nm = up(dsNames.get(nm));
-      const si = nm ? st.byName.get(nm) ?? (ft.name === 'LAYER' ? layerRenames.get(nm)?.si : null) : null;
+      const si = nm ? st.byName.get(nm) ?? (ft.name === 'LAYER' ? layerRenames : tabRenames[ft.name])?.get(nm)?.si ?? null : null;
       if (si == null || drop.has(si)) continue;
       setM(F.recs[fi].h, S.recs[si].h);
       align(fi, si);
@@ -732,7 +743,21 @@ function patchCore(doc, P, ctx) {
   const tableDiff = (table, cur, was, protect) => {
     const st = sTab.get(table), ft = fTab.get(table);
     if (!st || !was) return;
+    const kept = new Set();
     for (const [k, v] of cur || []) {
+      const rn = tabRenames[table].get(up(k));
+      if (rn && !drop.has(rn.si)) {
+        const fi = ft?.byName.get(up(k)), gc = table === 'LTYPE' ? 6 : 7, name = v.name || k;
+        for (const i of refs.name.get(table + '|' + rn.old) || []) { // korunan kayıtlar ve başlık ($TEXTSTYLE …) yeni adı izler
+          if (drop.has(i) || repl.has(i)) continue;
+          const ri = S.recs[i];
+          for (let q = ri.s + 1; q < ri.e; q++) if (S.code[q] === gc && up(S.vl[q]) === rn.old && !pe.has(q)) pe.set(q, { to: q + 1, pairs: [[S.cl[q], name]] });
+        }
+        if (fi != null) tabRepl.set(rn.si, fi);
+        else { const r = S.recs[rn.si]; for (let q = r.s + 1; q < r.e; q++) if (S.code[q] === 2) { pe.set(q, { to: q + 1, pairs: [[S.cl[q], name]] }); break; } }
+        kept.add(rn.old); stats.tabPatched++;
+        continue;
+      }
       const nu = up(k), si = st.byName.get(nu), fi = ft?.byName.get(nu);
       if (si == null) { if (!was.has(nu) || was.get(nu) !== contentHash(v)) { if (fi != null) seeds.push([fi, 'tab']); else if (!hasXref) stats.tabNotWritten++; } continue; } // yeni kayıt (stil kullanılmasa da; yazıcı kullanılmayan çizgi tipini yazmaz → rapor)
       if (!was.has(nu) || was.get(nu) === contentHash(v) || drop.has(si)) continue;
@@ -741,7 +766,7 @@ function patchCore(doc, P, ctx) {
     }
     const curU = new Set([...(cur?.keys?.() || [])].map(up));
     for (const nu of was.keys()) {
-      if (curU.has(nu) || protect.has(nu)) continue;
+      if (curU.has(nu) || protect.has(nu) || kept.has(nu)) continue;
       const si = st.byName.get(nu);
       if (si != null && !drop.has(si) && dropSymbol(table, si, nu, table === 'LTYPE' ? ltMoved : null)) stats.tabDropped++;
     }
@@ -999,6 +1024,7 @@ function patchCore(doc, P, ctx) {
     if (!nu || nu === 'BYLAYER' || nu === 'BYBLOCK') return;
     if (table === 'BLOCK_RECORD') { importBlock(up(renameOf(String(name).trim()))); return; }
     if (table === 'DIMSTYLE' && dimRenames.has(nu)) return;
+    if (tabRenames[table]?.has(nu)) return;
     if (table === 'LAYER' && layerRenames.has(nu)) return; // kaynak kayıt yerinde yeniden adlandırıldı
     const st = sTab.get(table), su = table === 'DIMSTYLE' && dsNames.has(nu) ? up(dsNames.get(nu)) : nu;
     if (st?.byName.has(su) && !drop.has(st.byName.get(su))) return;

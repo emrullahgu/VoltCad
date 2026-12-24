@@ -520,6 +520,7 @@ export function dxfHeaderPairs(table = SYSVARS, ctx = null) {
     const v = table.get(e.name, ctx);
     if (v == null) continue;
     if (e.dxfPair) { out.push([`$${e.name}`, [e.dxfPair(v)]]); continue; }
+    if (e.type === 'point') { out.push([`$${e.name}`, v.slice(0, 3).map((x, i) => [10 + i * 10, Number.isInteger(x) ? x.toFixed(1) : String(x)])]); continue; } // $INSBASE
     out.push([`$${e.name}`, [[e.type === 'int' ? 70 : 40, e.type === 'int' ? String(Math.round(Number(v))) : (Number.isInteger(v) ? Number(v).toFixed(1) : String(v))]]]);
   }
   return out;

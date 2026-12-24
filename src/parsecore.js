@@ -142,7 +142,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   let unreadProxies = 0;
   let db, skipped = 0, damaged = 0, xref = null, nat = null, raster = null, x2 = null;
   try {
-    ({ db, skipped, damaged } = convertHardened(lib, ptr)); // Ü7: tek bozuk varlık açılışı düşürmez
+    ({ db, skipped, damaged } = convertHardened(lib, ptr, { dwg: !isDxf, linked: !isDxf && dwgVer <= 'AC1015' })); // Ü7: tek bozuk varlık açılışı düşürmez
     try { enrichTables(lib, ptr, db, Dwg_Object_Type); } catch { /* STYLE sabit yükseklik / LTYPE stil başvurusu okunamadı */ }
     if (!isDxf) { try { extractDwgAcis(lib, db); } catch { /* ACIS okunamadı */ } } // d2/dxfpass: 3DSOLID SAT (dwg_free öncesi)
     if (!isDxf) { try { nat = readDwgNative(lib, ptr, Dwg_Object_Type); } catch { nat = null; } } // Ü2.10b: ölçü / LEADER / MLINE bütün alanlarıyla
@@ -255,6 +255,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   sortBlocks(out.blocks, out.x2?.sort); // u2-10a: blok içi çizim sırası, INSERT geometrisi (işçide ya da doc.load'da) kurulmadan önce
   for (const [k, v] of Object.entries(cmdVars)) { try { out.header[k] = SYSVARS.normalize(k, isDxf && SYSVARS.entry(k)?.fromDxf ? SYSVARS.entry(k).fromDxf(v) : v); } catch { /* aralık dışı değer: varsayılan kullanılır */ } }
   if (cel) Object.assign(out.header, cel);
+  if (xref?.insbase) out.header.INSBASE = xref.insbase; // BASE (src/cmdvars.js)
   const cycles = blockCycles(out.blocks);
   if (cycles.length) out.warnings = cycles.map((c) => ({ code: 'blockCycle', blocks: c })); // ana taraf uyarı gösterir
   if (cut) (out.warnings ||= []).push({ code: 'dxfCut' }); // src/ext/openguard.js

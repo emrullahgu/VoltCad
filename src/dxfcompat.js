@@ -363,8 +363,15 @@ export function restoreFromDxf(db, doc) {
   for (const it of doc.items.values()) refs.push({ e: it.e, it });
   for (const L of doc.layouts || []) (L.entities || []).forEach((e, i) => refs.push({ e, L, i }));
   const referenced = new Set();
-  for (const e of db?.entities || []) if (e?.name) referenced.add(e.name);
-  for (const b of db?.blocks || []) for (const e of b.entities || []) if (e?.name) referenced.add(e.name);
+  // tablonun kendi grafik bloğu (*T) başvuru sayılmaz (yoksa dönüşümden sonra eski kopya çizimde kalır); aynı bloğu gösteren ikinci tablo sayılır
+  const tables = new Map(), refer = (e) => {
+    if (!e?.name) return;
+    if (e.type !== 'ACAD_TABLE') referenced.add(e.name);
+    else if (!tables.has(e.name)) tables.set(e.name, e.handle);
+    else if (tables.get(e.name) !== e.handle) referenced.add(e.name);
+  };
+  for (const e of db?.entities || []) refer(e);
+  for (const b of db?.blocks || []) for (const e of b.entities || []) refer(e);
   const setE = (ref, e) => { ref.e = e; if (ref.it) { ref.it.e = e; rebuild.add(ref.it); } else ref.L.entities[ref.i] = e; };
   const touch = (ref) => { if (ref.it) rebuild.add(ref.it); };
   const derived = (name) => { const b = doc.blocks.get(name); if (b) b._derived = true; };

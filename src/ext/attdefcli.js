@@ -18,7 +18,7 @@ const START_KW = [{ key: 'Justify', tr: 'Yasla', id: 'justify' }, { key: 'Style'
 const modes = { invisible: false, constant: false, verify: false, preset: false, lockPosition: true };
 const lastOf = new WeakMap();
 
-registerCommand(['-ATTDEF', '-ATT', '-OZNTANIM'], 'attdefcl');
+registerCommand(['-ATTDEF', '-ATT', '-OZNTANIM', '-ÖZNTANIM'], 'attdefcl');
 registerTool('attdefcl', (ed) => {
   const title = t('ÖZNİTELİK TANIMI'), doc = ed.doc, last = lastOf.get(doc.undoStack || doc);
   const s = { tag: '', prompt: '', value: '', just: 'L', style: last?.styleName || '', p: null, p2: null, height: last?.textHeight || ed.defaultTextHeight(), deg: 0 };

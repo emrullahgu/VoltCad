@@ -364,7 +364,7 @@ function pickTool(ed, name, prompt, accept) {
   return tool;
 }
 registerTool('textedit', (ed) => pickTool(ed, 'textedit', t('TEXTEDIT — Düzenlenecek yazı, öznitelikli blok, tablo ya da ölçü seçin (Enter: bitir):'), (doc, e) => !!editableKind(doc, e)));
-registerTool('attedit', (ed) => pickTool(ed, 'attedit', t('EATTEDIT — Öznitelikli blok seçin (Enter: bitir):'), (doc, e) => editableKind(doc, e) === 'attrib'));
+registerTool('attedit', (ed) => pickTool(ed, 'attedit', t('ATTEDIT — Öznitelikli blok seçin (Enter: bitir):'), (doc, e) => editableKind(doc, e) === 'attrib'));
 
 // ------------------------------------------------------------------ BUL / DEĞİŞTİR
 registerAction('findreplace', (ed) => {
@@ -377,7 +377,7 @@ registerAction('findreplace', (ed) => {
 registerCommand(['DTEXT', 'DYAZI'], 'dtext');
 registerCommand(['MTEXT', 'COKYAZI'], 'mtextnew');
 registerCommand(['TEXTEDIT', 'DDEDIT', 'ED', 'MTEDIT', 'YAZIDUZENLE'], 'textedit');
-registerCommand(['EATTEDIT', 'ATTEDIT', 'ATE', 'OZNITELIKDUZENLE'], 'attedit');
+registerCommand(['ATTEDIT', 'ATE', 'OZNITELIKDUZENLE'], 'attedit'); // yalnız değerler; EATTEDIT (yükseklik, stil, katman, renk) blocks.js'tedir
 registerCommand(['FIND', 'BUL', 'BULDEGISTIR'], 'findreplace');
 
 registerMenuItem({ label: t('Tek satırlı yazı (DTEXT)'), kbd: 'DTEXT', run: () => getHost().editor.run('DTEXT') });
