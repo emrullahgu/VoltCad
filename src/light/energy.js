@@ -19,6 +19,7 @@ import LPD_JSON from '../rules/lpd-limits.json' with { type: 'json' };
 import { fcLinear } from './maintenance.js';
 import { levelOf } from './scenes.js';
 import { numLocale, t } from '../i18n.js';
+import { tData } from '../i18n-data.js';
 
 export const DEFAULTS = DEFAULTS_JSON;
 export const LPD_LIMITS = LPD_JSON;
@@ -180,7 +181,7 @@ export function foFromFA(FOC, FA) {
 export function usageHours(zone = {}, table = DEFAULTS) {
   const b = table.bina_tipleri?.[zone.profile] || null;
   const tD = finite(zone.tD, finite(b?.tD)), tN = finite(zone.tN, finite(b?.tN));
-  return { tD, tN, src: zone.tD != null && zone.tD !== '' ? 'elle' : b ? t('bina tipi: {ad}', { ad: b.ad || zone.profile }) : t('yok') };
+  return { tD, tN, src: zone.tD != null && zone.tD !== '' ? 'elle' : b ? t('bina tipi: {ad}', { ad: tData(b.ad || zone.profile) }) : t('yok') };
 }
 /** Doluluk faktörü → {FO, FOC, FA, src} */
 export function occupancyFactor(zone = {}, table = DEFAULTS) {
@@ -190,7 +191,7 @@ export function occupancyFactor(zone = {}, table = DEFAULTS) {
   const FOC = finite(zone.FOC, finite(opt.FOC, 1));
   const b = table.bina_tipleri?.[zone.profile] || null;
   const FA = finite(zone.FA, finite(b?.FA));
-  return { FO: foFromFA(FOC, FA), FOC, FA, src: `${opt.ad || zone.control || 'elle'}${FA != null ? `, FA ${nf(FA, 2)}` : ''}` };
+  return { FO: foFromFA(FOC, FA), FOC, FA, src: `${tData(opt.ad) || zone.control || 'elle'}${FA != null ? `, FA ${nf(FA, 2)}` : ''}` };
 }
 /** Gün ışığı faktörü: FD = 1 − FD,S · FD,C · (A_D / A) → {FD, FDS, FDC, share, src} */
 export function daylightFactor(zone = {}, table = DEFAULTS) {
@@ -201,7 +202,7 @@ export function daylightFactor(zone = {}, table = DEFAULTS) {
   const A = finite(zone.A), AD = finite(zone.AD);
   const share = AD != null && A > 0 ? Math.min(1, Math.max(0, AD / A)) : (FDS > 0 ? 1 : 0);
   const FD = 1 - FDS * FDC * share;
-  return { FD, FDS, FDC, share, src: k.ad || zone.daylight || t('yok') };
+  return { FD, FDS, FDC, share, src: tData(k.ad) || zone.daylight || t('yok') };
 }
 /** Sabit aydınlık düzeyi faktörü → {FC, src} */
 export function constantIlluminance(zone = {}) {

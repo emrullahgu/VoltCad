@@ -279,7 +279,7 @@ async function buswayDialog() {
       };
       body.replaceChildren(
         h('div', { style: 'font-weight:700;font-size:12px' }, t('Denetim ayarları')), settings,
-        h('div', { style: 'font-weight:700;font-size:12px;margin-top:8px' }, 'Atama'), assign,
+        h('div', { style: 'font-weight:700;font-size:12px;margin-top:8px' }, t('Atama')), assign,
         h('div', { style: 'font-weight:700;font-size:12px;margin-top:8px' }, t('Projedeki bara kanalları')), rows.length ? tbl : h('p', { class: 'muted' }, t('Projede bara kanalı yok — yukarıdan pano beslemesine ya da devreye atayın.')),
         h('div', { style: 'font-weight:700;font-size:12px;margin-top:8px' }, t('Proje tip tablosu (kullanıcı verisi; R20, X, Rpe mΩ/m · Icw, Ipk kA)')), ta,
         h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'btn', type: 'button', 'data-bw': 'save-types', onclick: saveTypes }, t('Tipleri kaydet'))), msg,

@@ -18,6 +18,10 @@ import { freshIdentity } from '../dxfident.js';
 import { newId } from '../editor.js';
 import { apply } from '../geometry.js';
 import { t } from '../i18n.js';
+import { blockText } from '../symtext.js';
+
+/** Eşleşmenin gösterilen adı: VoltCAD sembolü arayüz dilinde, başka blokta kendi etiketi */
+const shownLabel = (m) => { const s = blockText(m.name); return s === m.name ? m.label || m.name : s; };
 
 /** Oturum durumu */
 const S = {
@@ -122,7 +126,7 @@ function startSample(ed) {
   const ident = identifyTemplate(T0, library, o);
   if (ident) {
     S.ident = ident; S.template = ident.T; S.newBlock = null; S.name = ident.name;
-    ed.app.message?.(t('BLOKLAŞTIR: örnek "{label}" bloğuyla aynı — çizimde aranıyor…', { label: ident.label }));
+    ed.app.message?.(t('BLOKLAŞTIR: örnek "{label}" bloğuyla aynı — çizimde aranıyor…', { label: shownLabel(ident) }));
     runSearch();
     return;
   }
@@ -246,7 +250,7 @@ function applyResult(ed) {
       if (swapped.length) rebuildBlockRefs(doc, swapped);
     },
   } : null;
-  const names = [...new Set(list.map((m) => m.label || m.name))];
+  const names = [...new Set(list.map((m) => shownLabel(m)))];
   doc.commit(t('Bloklaştır: {length} ekleme ({v}{v2})', { length: plan.inserts.length, v: names.slice(0, 3).join(', '), v2: names.length > 3 ? '…' : '' }), plan.changes, hooks);
   selectIds(plan.inserts);
   H.toast(t('{length} blok eklendi, {entities} nesne kaldırıldı{v} — tek adımda geri alınabilir', { length: plan.inserts.length, entities: plan.entities, v: plan.texts ? t(', {texts} yazı öznitelik oldu', { texts: plan.texts }) : '' }));
@@ -327,7 +331,7 @@ function renderPanel(el) {
   const T = S.template;
   el.append(h('p', { class: 'muted' },
     S.mode === 'library' ? t('Kütüphane kipi: {length} şablon{v}', { length: R.templates.length, v: S.scopeIds ? t(' · seçim ({length} nesne)', { length: S.scopeIds.length }) : t(' · tüm çizim') })
-      : `${S.ident ? t('Tanınan blok: {label}', { label: S.ident.label }) : t('Yeni blok: {name}', { name: S.name })} · ${templateSummary(T)}`,
+      : `${S.ident ? t('Tanınan blok: {label}', { label: shownLabel(S.ident) }) : t('Yeni blok: {name}', { name: S.name })} · ${templateSummary(T)}`,
     h('br'), t('{length} eşleşme · {length2} şüpheli · {lastMs} ms{v}', { length: R.matches.length, length2: R.suspicious.length, lastMs: nf(S.lastMs, 0), v: R.truncated ? t(' · süre sınırı aşıldı') : '' })));
   const list = selectedList();
   const texts = o.attrs ? assignTexts(doc, list, { ...o, filter: usable(doc) }) : new Map();
@@ -337,7 +341,7 @@ function renderPanel(el) {
     nText ? h('span', { class: 'muted' }, t('{nText} yazı öznitelik olacak', { nText })) : null));
   // eşleşmeler (ada göre)
   const groups = new Map();
-  for (const m of R.matches) { const g = groups.get(m.name) || { label: m.label || m.name, items: [] }; g.items.push(m); groups.set(m.name, g); }
+  for (const m of R.matches) { const g = groups.get(m.name) || { label: shownLabel(m), items: [] }; g.items.push(m); groups.set(m.name, g); }
   const ml = h('div', { class: 'find-results' });
   for (const g of groups.values()) {
     ml.append(h('div', { class: 'row', style: 'gap:4px;align-items:center' },
@@ -356,7 +360,7 @@ function renderPanel(el) {
       const cb = s.convertible ? h('input', { type: 'checkbox', title: t('Yine de dönüştür'), checked: S.accept.has(s.key), onchange: (e) => { if (e.target.checked) S.accept.add(s.key); else S.accept.delete(s.key); H.renderer.request(); renderPanel(el); } }) : null;
       sl.append(h('div', { class: 'row', style: 'gap:4px;align-items:center' }, cb,
         h('button', { style: 'flex:1;min-width:0', title: t('Göster ve seç'), onclick: () => { zoomTo(s); selectIds(s.ids); } },
-          `⚠ ${s.label || s.name} — ${REASON_LABEL[s.reason] || s.reason}`, h('small', {}, ` ${s.detail}`))));
+          `⚠ ${shownLabel(s)} — ${REASON_LABEL[s.reason] || s.reason}`, h('small', {}, ` ${s.detail}`))));
     }
     const tek = R.suspicious.filter((s) => s.reason === 'tek');
     el.append(h('details', { open: true }, h('summary', { class: 'section-title', style: 'cursor:pointer' }, t('Şüpheli — {length}', { length: R.suspicious.length })), sl,

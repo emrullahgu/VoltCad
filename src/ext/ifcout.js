@@ -251,7 +251,7 @@ export function idsReportDialog(rep, H = getHost(), { idsName = '', ifcName = ''
     const rows = rep.specs.map((s) => h('details', { open: s.status === 'fail' },
       h('summary', {}, `${s.status === 'pass' ? '✔' : s.status === 'skip' ? '–' : '✘'} ${s.identifier ? `${s.identifier} ` : ''}${s.name} — ${s.status === 'pass' ? t('GEÇTİ') : s.status === 'skip' ? t('ATLANDI') : t('KALDI')} (${s.passed}/${s.applicable})`),
       s.note ? h('p', { class: 'muted' }, s.note) : null,
-      s.failures.length ? h('table', { class: 'grid' }, h('tr', {}, h('th', {}, t('Sınıf')), h('th', {}, 'Ad'), h('th', {}, 'GlobalId'), h('th', {}, t('Neden'))),
+      s.failures.length ? h('table', { class: 'grid' }, h('tr', {}, h('th', {}, t('Sınıf')), h('th', {}, t('Ad')), h('th', {}, 'GlobalId'), h('th', {}, t('Neden'))),
         ...s.failures.slice(0, 100).map((x) => h('tr', {}, h('td', {}, x.type), h('td', {}, x.name), h('td', {}, x.guid), h('td', {}, x.reasons.join(' · '))))) : null));
     f.append(h('h2', {}, t('IDS doğrulama — {v}', { v: rep.ok ? t('GEÇTİ') : t('KALDI') })),
       h('p', { class: 'muted' }, t('{v} · {ifcName} ({schema}) · {n} geçti, {n2} kaldı, {n3} atlandı', { v: rep.title || idsName, ifcName, schema: rep.schema, n: rep.specs.filter((s) => s.status === 'pass').length, n2: rep.specs.filter((s) => s.status === 'fail').length, n3: rep.specs.filter((s) => s.status === 'skip').length })),

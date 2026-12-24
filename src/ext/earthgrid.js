@@ -280,14 +280,14 @@ registerReportSection((D, ctx = {}) => {
   D.para(tOut('Es = {v} V {v2} Eadım,{w} = {v3} V — {v4}', { v: f(r.Es, 1), v2: r.checks.step ? '≤' : '>', w, v3: f(r.Estep, 1), v4: r.checks.step ? tOut('UYGUN') : tOut('UYGUN DEĞİL') }), 9, { bold: true, color: r.checks.step ? OK : BAD, gap: 0.6 });
   D.para(tOut('GPR = IG·Rg = {v} V {v2} Edokunma,{w}', { v: f(r.GPR, 0), v2: r.checks.gpr ? '≤' : '>', w }), 8.5, { gap: 1 });
   if (r.UTp != null) {
-    D.para(tOut('UTp kaynağı: {text}', { text: r.utp?.text || '—' }), 8.2, { gap: 0.4 });
+    D.para(tOut('UTp kaynağı: {text}', { text: r.utp?.textOut || '—' }), 8.2, { gap: 0.4 });
     D.para(`${utpTag(r, true)}: Em = ${f(r.Em, 1)} V ${r.checks.etty ? '≤' : '>'} UTp = ${f(r.UTp, 0)} V — ${r.checks.etty ? tOut('UYGUN') : tOut('UYGUN DEĞİL')}; GPR ${r.checks.ettyGpr ? '≤' : '>'} UTp`, 9, { bold: true, color: r.checks.etty ? OK : BAD, gap: 0.6 });
     if (r.UE != null) D.para(`UE = r·IE·ZE = ${f(r.rFactor, 3)}·${f(r.IE, 0)} A·${f(r.Rg, 3)} Ω = ${f(r.UE, 0)} V ${r.checks.ue ? '≤' : '>'} UTp (EN 50522)`, 8.5, { gap: 0.6 });
     if (!r.checks.etty) ctx.issues?.push(tOut('Topraklama ağı ({v}): Em = {v2} V > UTp = {v3} V', { v: utpTag(r, true), v2: f(r.Em, 1), v3: f(r.UTp, 0) }));
   } else {
-    D.para(tOut('İzin verilen dokunma gerilimi (UTp) belirlenemedi ({text}) — EN 50522 / Topraklamalar Yönetmeliği kontrolü bu raporda yapılmamıştır.', { text: r.utp?.text || tOut('girilmedi') }), 8.5, { color: WARNC, gap: 0.6 });
+    D.para(tOut('İzin verilen dokunma gerilimi (UTp) belirlenemedi ({text}) — EN 50522 / Topraklamalar Yönetmeliği kontrolü bu raporda yapılmamıştır.', { text: r.utp?.textOut || tOut('girilmedi') }), 8.5, { color: WARNC, gap: 0.6 });
   }
-  for (const tl of r.warnings) D.para(tOut('Uyarı: ') + tl, 8, { color: WARNC, gap: 0.4 });
+  for (const tl of r.warningsOut || r.warnings) D.para(tOut('Uyarı: ') + tl, 8, { color: WARNC, gap: 0.4 });
   D.para(tOut(NOTE_SRC), 7.8, { color: '0.3 0.3 0.35' });
   if (!r.checks.touch) ctx.issues?.push(tOut('Topraklama ağı (IEEE 80): Em = {v} V > Edokunma,{w} = {v2} V', { v: f(r.Em, 1), w, v2: f(r.Etouch, 1) }));
   if (!r.checks.step) ctx.issues?.push(tOut('Topraklama ağı (IEEE 80): Es = {v} V > Eadım,{w} = {v2} V', { v: f(r.Es, 1), w, v2: f(r.Estep, 1) }));

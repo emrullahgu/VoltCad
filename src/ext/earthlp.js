@@ -17,6 +17,7 @@ import { registerEarthLpPack, EARTHLP_PACK } from '../rules/earthlp.js';
 import { DEFAULTS as LPS_DEFAULTS } from './lightning.js';
 import { calcInputChanged } from './findings.js';
 import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { tData } from '../i18n-data.js';
 
 registerEarthLpPack();
 export { EARTHLP_PACK };
@@ -125,7 +126,8 @@ function methodDialog() {
       const cur = () => { const x = edit(); return (x.profiles[id] ||= {}); };
       const txt = h('textarea', { rows: 9, style: 'width:100%;font-family:monospace', 'data-em': 'points', placeholder: t('tf [s]  UTp [V] — her satıra bir nokta (ör. 0,5 220)') }, formatPoints(prof.noktalar));
       const msg = h('div', { class: 'muted', style: 'font-size:11px' });
-      const field = (k, label, val) => h('input', { type: 'text', value: val || '', 'data-em': k, oninput: (e) => { cur()[k] = e.target.value; persist(); } });
+      const shown = { surum: tData(prof.surum || ''), kaynak_madde: tData(prof.kaynak_madde || '') }; // gösterilen metin aynen geri yazılırsa kaynak metin saklanır
+      const field = (k, label, val) => h('input', { type: 'text', value: val || '', 'data-em': k, oninput: (e) => { cur()[k] = e.target.value === shown[k] ? prof[k] : e.target.value; persist(); } });
       const ver = h('input', { type: 'checkbox', checked: prof.kullanici_dogruladi, 'data-em': 'verified', onchange: (e) => {
         const o = cur(); o.kullanici_dogruladi = e.target.checked; o.dogrulama_tarihi = e.target.checked ? new Date().toISOString().slice(0, 10) : null; persist(); build();
       } });
@@ -147,10 +149,10 @@ function methodDialog() {
       const reset = () => { const x = earthState(); if (x?.profiles?.[id]) { delete x.profiles[id]; persist(); } build(); };
       showPreview(prof);
       rows.push(
-        h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, prof.aciklama || ''),
+        h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, tData(prof.aciklama || '')),
         h('div', { class: 'prop-grid', style: 'grid-template-columns:200px 1fr;margin-top:6px' },
-          h('label', {}, t('Sürüm')), field('surum', t('Sürüm'), prof.surum),
-          h('label', {}, t('Kaynak madde / şekil')), field('kaynak_madde', t('Kaynak'), prof.kaynak_madde),
+          h('label', {}, t('Sürüm')), field('surum', t('Sürüm'), shown.surum),
+          h('label', {}, t('Kaynak madde / şekil')), field('kaynak_madde', t('Kaynak'), shown.kaynak_madde),
           h('label', {}, t('Doğrulayan')), field('dogrulayan', t('Doğrulayan'), prof.dogrulayan)),
         h('div', { style: 'margin-top:6px;font-weight:700;font-size:12px' }, t('UTp(tf) noktaları {v}', { v: prof.userPoints ? t('(proje verisi)') : t('(dağıtılan veri)') })),
         txt,
@@ -200,8 +202,8 @@ function riskForm(rs, onChange, { cols = '220px 1fr' } = {}) {
     const kids = [
       sec(t('Yapı ve konum')),
       g(L(t('Yer yıldırım yoğunluğu NG [1/km²/yıl]'), t('Yerel yıldırım verisi (ölçüm ağı / harita); proje girdisi')), numOf(inp, 'NG', onChange, { 'data-lr': 'NG' }),
-        L('Boy L [m]'), numOf(inp.structure, 'L', onChange, { 'data-lr': 'L' }),
-        L('En W [m]'), numOf(inp.structure, 'W', onChange, { 'data-lr': 'W' }),
+        L(t('Boy L [m]')), numOf(inp.structure, 'L', onChange, { 'data-lr': 'L' }),
+        L(t('En W [m]')), numOf(inp.structure, 'W', onChange, { 'data-lr': 'W' }),
         L(t('Yükseklik H [m]')), numOf(inp.structure, 'H', onChange, { 'data-lr': 'H' }),
         L(t('Çıkıntı yüksekliği Hp [m]'), t('Çatıdaki baca / anten gibi yüksek çıkıntı (isteğe bağlı): AD\' = π·(3Hp)²')), numOf(inp.structure, 'Hp', onChange, { placeholder: t('isteğe bağlı') }),
         L(t('Konum katsayısı CD')), selOf(inp.structure, 'cd', CD_OPTS, onChange),
@@ -215,7 +217,7 @@ function riskForm(rs, onChange, { cols = '220px 1fr' } = {}) {
     inp.zones.forEach((z, i) => {
       kids.push(h('div', { class: 'row', style: 'margin-top:10px;gap:6px;align-items:center' }, h('b', {}, t('Bölge {v}', { v: i + 1 })),
         inp.zones.length > 1 ? h('button', { class: 'btn small', type: 'button', onclick: () => { inp.zones.splice(i, 1); build(); onChange(); } }, t('Sil')) : null));
-      kids.push(g(L('Ad'), txtOf(z, 'name', onChange),
+      kids.push(g(L(t('Ad')), txtOf(z, 'name', onChange),
         L(t('Kişi nz')), numOf(z, 'nz', onChange), L(t('Bulunma süresi tz [saat/yıl]')), numOf(z, 'tz', onChange),
         L(t('Zemin rt')), selOf(z, 'rt', RT_OPTS, onChange), L(t('Dokunma/adım önlemi PTA')), selOf(z, 'pta', PTA_OPTS, onChange),
         L(t('Hat girişi dokunma önlemi PTU')), selOf(z, 'ptu', PTU_OPTS, onChange),
@@ -234,7 +236,7 @@ function riskForm(rs, onChange, { cols = '220px 1fr' } = {}) {
         h('button', { class: 'btn small', type: 'button', onclick: () => { inp.lines.splice(i, 1); build(); onChange(); } }, t('Sil'))));
       l.adj ||= null;
       const adjChk = h('input', { type: 'checkbox', checked: !!l.adj, onchange: (e) => { l.adj = e.target.checked ? { L: '', W: '', H: '', cd: 'isolated' } : null; build(); onChange(); } });
-      kids.push(g(L('Ad'), txtOf(l, 'name', onChange),
+      kids.push(g(L(t('Ad')), txtOf(l, 'name', onChange),
         L(t('Tür')), selOf(l, 'type', [{ key: 'power', label: t('Enerji') }, { key: 'telecom', label: t('Haberleşme / veri') }], onChange),
         L(t('Uzunluk LL [m]'), t('Bilinmiyorsa 1000 m alınır')), numOf(l, 'LL', onChange),
         L(t('Tesis CI')), selOf(l, 'ci', CI_OPTS, onChange), L(t('Çevre CE')), selOf(l, 'ce', CE_OPTS, onChange), L(t('Hat tipi CT')), selOf(l, 'ct', CT_OPTS, onChange),

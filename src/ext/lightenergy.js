@@ -25,6 +25,7 @@ import { getAttr, setAttr, ensureAttdefs, isLoadSymbol } from '../electrical.js'
 import { registerPack, getPack, createContext } from '../rules.js';
 import { validUid } from '../uid.js';
 import { t, tn, tOut, N_, parseNum } from '../i18n.js';
+import { tData } from '../i18n-data.js';
 
 const KEY = 'lightenergy';
 const DRIVER_TAGS = ['SURUCU', 'SÜRÜCÜ', 'DRIVER'];
@@ -357,7 +358,7 @@ function lpdTableEl(h, results, prof) {
 
 // ---------------- LENI diyaloğu ----------------
 const num = (v) => { const s = String(v ?? '').trim(); const x = parseNum(s); return s === '' ? '' : Number.isFinite(x) ? x : ''; };
-function optionsOf(obj, key) { return Object.entries(obj || {}).filter(([k]) => !k.startsWith('_')).map(([k, v]) => [k, v?.ad || k, v?.[key]]); }
+function optionsOf(obj, key) { return Object.entries(obj || {}).filter(([k]) => !k.startsWith('_')).map(([k, v]) => [k, tData(v?.ad || k), v?.[key]]); }
 
 /** Sahne programı metni "Tam ışık=2000; Akşam=500" ↔ [{scene, h}] */
 export function parseSchedule(text) {
@@ -458,7 +459,7 @@ export function openLeniDialog() {
       const ta = h('textarea', { rows: 3, style: 'width:100%', placeholder: t('en15193-defaults.json biçiminde (yalnız değişen alanlar yeterli) ya da lpd-limits.json biçiminde JSON') });
       const msg = h('div', { class: 'muted' });
       tabBox.replaceChildren(h('h3', {}, t('Varsayılan ve sınır tabloları')),
-        h('div', {}, t('EN 15193 varsayılanları: {state}', { state: S.defaultsUser ? t('kullanıcı tablosu (varsayılanın üstüne birleştirildi)') : `${tb.surum} — kullanici_dogruladi: false` })),
+        h('div', {}, t('EN 15193 varsayılanları: {state}', { state: S.defaultsUser ? t('kullanıcı tablosu (varsayılanın üstüne birleştirildi)') : `${tData(tb.surum)} — kullanici_dogruladi: false` })),
         h('div', {}, t('LPD sınırları: {state} · ', { state: S.lpdUser ? t('kullanıcı tablosu') : t('varsayılan BOŞ (VoltCAD sınır değeri dağıtmaz)') }),
           h('select', { onchange: (e) => { S.lpdProfile = e.target.value; save(); } }, h('option', { value: '', selected: !S.lpdProfile }, t('(denetim yok)')),
             ...Object.entries(profs).map(([k, p]) => h('option', { value: k, selected: S.lpdProfile === k }, p.ad || k)))),

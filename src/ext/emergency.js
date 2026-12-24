@@ -29,6 +29,7 @@ import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { DYNAMIC_SYMBOLS } from '../symbols.js';
 import { validUid } from '../uid.js';
 import { t, tn, tOut } from '../i18n.js';
+import { tData } from '../i18n-data.js';
 
 export const LAYER = 'E-ACIL-HESAP';
 const SAMPLE_ID = 'ACIL-ORNEK';
@@ -603,7 +604,7 @@ function resultDialog(res) {
       ...glare.map((g) => h('div', { class: g.ok ? '' : 'bad' }, t('Kamaşma: tip {typeId}, h {h} m, Imax({gamma_min}–{gamma_max}°) {Imax} / {limit} cd {v}', { typeId: g.typeId, h: fmtTr(g.h), gamma_min: res.rules.kamasma.gamma_min, gamma_max: res.rules.kamasma.gamma_max, Imax: fmtTr(g.Imax, 0), limit: fmtTr(g.limit, 0), v: g.ok ? '✓' : '✗' }))),
       ...res.findings.filter((x) => x.severity !== 'error' && !/^EM\.(KACIS|ANTIPANIK|YR)/.test(x.code)).slice(0, 30).map((x) => h('div', { class: 'muted' }, `• ${x.message}`)),
       ...res.issues.slice(0, 20).map((tl) => h('div', { class: 'muted' }, `⚠ ${tl}`)),
-      h('p', { class: 'note' }, t('Kabuller: {DISCLAIMER} MF {v}; Φ_acil = Φ_anma · BLF ya da üreticinin acil akısı. Sınır tablosu: {surum}.', { DISCLAIMER, v: fmtTr(docState(modelDoc(H)).params.MF), surum: res.rules.surum })),
+      h('p', { class: 'note' }, t('Kabuller: {DISCLAIMER} MF {v}; Φ_acil = Φ_anma · BLF ya da üreticinin acil akısı. Sınır tablosu: {surum}.', { DISCLAIMER, v: fmtTr(docState(modelDoc(H)).params.MF), surum: tData(res.rules.surum) })),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(null); close(); } }, t('Kapat'))));
   });
 }
@@ -642,7 +643,7 @@ async function typeDialog(ed) {
       num('MF', t('Bakım faktörü MF')), num('Hm', t('Varsayılan montaj yüksekliği [m]')), num('step', t('Kaçış yolu örnek aralığı [m]')), num('spacing', t("Alan ızgarası [m] ('auto': EN 12464-1'den)")),
       num('sampleFlux', t('Örnek tip acil akısı [lm]')), num('requiredMin', t('Gerekli süre [dk]')),
       h('div', { class: 'row' }, h('label', {}, t('Ekipman noktası ölçüsü ')), eqSel),
-      h('p', { class: 'note' }, `MF: ${DEFAULT_RULES.genel.bakim_faktoru.not}`),
+      h('p', { class: 'note' }, `MF: ${tData(DEFAULT_RULES.genel.bakim_faktoru.not)}`),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(null); close(); refreshRules(); } }, t('Kapat'))));
   });
 }
@@ -652,7 +653,7 @@ async function rulesDialog(ed) {
   const doc = ed?.doc || modelDoc(H);
   const st = docState(doc);
   return H.openDlg((f, resolve, close) => {
-    const status = h('div', {}, st.rules ? t('Kullanıcı tablosu etkin (varsayılanın üzerine birleştirildi).') : t('Varsayılan tablo: {surum}.', { surum: DEFAULT_RULES.surum }));
+    const status = h('div', {}, st.rules ? t('Kullanıcı tablosu etkin (varsayılanın üzerine birleştirildi).') : t('Varsayılan tablo: {surum}.', { surum: tData(DEFAULT_RULES.surum) }));
     const load = () => {
       const i = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json' });
       i.onchange = async () => {

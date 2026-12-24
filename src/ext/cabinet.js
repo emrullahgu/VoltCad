@@ -20,6 +20,7 @@ import { S as CAT, lookup as catLookup } from './catalog.js';
 import { linePath } from '../editor.js';
 import { ensureUid, newUid, validUid } from '../uid.js';
 import { t, N_, tOut } from '../i18n.js';
+import { recordText } from '../catalog.js';
 import { dict, own } from '../safeobj.js'; // Ü7 O-1: pano adı sözlükleri prototipsiz
 
 const KEY = 'cabinet';
@@ -125,7 +126,7 @@ function view({ onPlace = null } = {}) {
     if (cab.mode === 'catalog') {
       const encs = recordsOf('ENCLOSURE').map((r) => [r, enclosureOf(r)]).filter(([, e]) => e).sort((a, b) => a[1].W * a[1].H - b[1].W * b[1].H);
       if (!cab.enclosureId && encs.length) cab.enclosureId = encs[0][0].id;
-      add(t('Muhafaza'), sel(cab, 'enclosureId', encs.map(([r, e]) => [r.id, `${e.W}×${e.H}×${e.D} ${e.mount === 'floor' ? t('dikili') : t('duvar')} — ${r.description}`])));
+      add(t('Muhafaza'), sel(cab, 'enclosureId', encs.map(([r, e]) => [r.id, `${e.W}×${e.H}×${e.D} ${e.mount === 'floor' ? t('dikili') : t('duvar')} — ${recordText(r)}`])));
     }
     if (cab.mode === 'manual') {
       const e = cab.enclosure;
@@ -136,9 +137,9 @@ function view({ onPlace = null } = {}) {
     add(t('Modül adımı'), sel(s, 'moduleW', [[17.5, '17,5 mm (DIN 43880)'], [18, '18 mm']]), REFS.module);
     add(t('Ray yedek payı'), num(s, 'reserve', { min: '0', max: '0.9', step: '0.05' }), t('Otomatik dizmede her rayın boş bırakılan oranı (0,2 = %20)'));
     add(t('Gruplar arası boşluk [mm]'), num(s, 'groupGap', { min: '0' }), t('Farklı devre grupları arasında bırakılan boşluk'));
-    add(t('Yatay kanal'), sel(s, 'ductH', recordsOf('DUCT').map((r) => [r.id, r.description])));
-    add(t('Dikey kanal'), sel(s, 'ductV', recordsOf('DUCT').map((r) => [r.id, r.description])));
-    add('Ray', sel(s, 'rail', recordsOf('RAIL').map((r) => [r.id, r.description])));
+    add(t('Yatay kanal'), sel(s, 'ductH', recordsOf('DUCT').map((r) => [r.id, recordText(r)])));
+    add(t('Dikey kanal'), sel(s, 'ductV', recordsOf('DUCT').map((r) => [r.id, recordText(r)])));
+    add(t('Ray'), sel(s, 'rail', recordsOf('RAIL').map((r) => [r.id, recordText(r)])));
     add(t('En çok ray sayısı'), num(s, 'rows', { min: '0', step: '1', placeholder: t('otomatik') }), t('0: plakaya sığdığı kadar'));
     add(t('Kanal doluluk uyarı / sınır'), h('span', {}, num(s, 'fillWarn', { min: '0', max: '1', step: '0.05', style: 'width:60px' }), ' / ', num(s, 'fillMax', { min: '0', max: '1', step: '0.05', style: 'width:60px' })), REFS.fill);
     full(chk(s, 'terminals', t('Çıkış klemenslerini ekle (en alt ray klemens rayı)')));
@@ -147,7 +148,7 @@ function view({ onPlace = null } = {}) {
     add('InA [A]', num(rt, 'InA', { min: '0', placeholder: t('ana şalter In') }), REFS.InA);
     add(t('Ana bara anma akımı [A]'), num(rt, 'busIn', { min: '0' }), t('InA girilmezse bara ile ana şalterin küçüğü alınır'));
     add(t('RDF tablosu'), sel(rt, 'rdfTable', Object.entries(RDF_TABLES).map(([k, v]) => [k, v.label])));
-    add(t('RDF elle'), num(rt, 'rdf', { min: '0', max: '1', step: '0.05', placeholder: 'tablodan' }), REFS.rdfDef);
+    add(t('RDF elle'), num(rt, 'rdf', { min: '0', max: '1', step: '0.05', placeholder: t('tablodan') }), REFS.rdfDef);
     add('Icw [kA]', num(rt, 'Icw', { min: '0' }), REFS.Icw);
     add('tcw [s]', num(rt, 'tcw', { min: '0', step: '0.1' }));
     add('Ipk [kA]', num(rt, 'Ipk', { min: '0', placeholder: 'n·Icw' }), REFS.Ipk);
@@ -158,7 +159,7 @@ function view({ onPlace = null } = {}) {
     add(t('Kurulum yeri'), sel(rt, 'location', [['ic', t('İç ortam')], ['dis', t('Dış ortam')]]));
     sec(t('Ek cihazlar (güç kaynağı, kontaktör, ölçü…)'));
     cab.extra.forEach((x, i) => full(h('div', { class: 'row', style: 'gap:4px' },
-      h('input', { value: x.name || '', placeholder: 'Ad', style: 'flex:1', onchange: (e) => { x.name = e.target.value; update(); } }),
+      h('input', { value: x.name || '', placeholder: t('Ad'), style: 'flex:1', onchange: (e) => { x.name = e.target.value; update(); } }),
       h('input', { type: 'number', min: '0', step: '1', value: String(x.modules ?? ''), placeholder: t('modül'), title: t('Modül sayısı (DIN 43880)'), style: 'width:60px', onchange: (e) => { x.modules = +e.target.value || ''; update(); } }),
       h('input', { type: 'number', min: '1', step: '1', value: String(x.qty ?? 1), title: t('Adet'), style: 'width:50px', onchange: (e) => { x.qty = +e.target.value || 1; update(); } }),
       h('button', { class: 'btn small', type: 'button', onclick: () => { cab.extra.splice(i, 1); persist(); build(); } }, '×'))));

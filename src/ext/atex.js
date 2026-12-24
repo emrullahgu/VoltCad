@@ -25,7 +25,8 @@ import { lookup as catalogLookup } from './catalog.js';
 import { sheetEntities } from '../netgraph.js';
 import { findBoundary } from '../boundary.js';
 import { calcInputChanged } from './findings.js';
-import { t } from '../i18n.js';
+import { t, tc } from '../i18n.js';
+import { tData } from '../i18n-data.js';
 import SAMPLE_SUBSTANCES from '../../data/atex/ornek-maddeler.json' with { type: 'json' };
 
 setAtexCatalogLookup((id) => { try { return catalogLookup(id); } catch { return null; } });
@@ -228,7 +229,7 @@ function sourceCard(s0, rebuild) {
   const tcSel = h('select', { 'data-ex': `${sid}-tclass`, title: t('Gazın sıcaklık sınıfı (tutuşma sıcaklığı bilinmiyorsa)'), onchange: (e) => ch((s) => { s.substance = normalizeSubstance({ ...s.substance, tclass: e.target.value || null }) || {}; }, true) },
     h('option', { value: '' }, '— T —'), ...T_KEYS.map((tv) => h('option', { value: tv, selected: sub.tclass === tv }, tv)));
   const sampleSel = h('select', { title: t('Kurgusal örnek madde ile doldur'), onchange: (e) => { const m = SAMPLES[+e.target.value]; if (m) ch((s) => { s.substance = clone(m); }, true); } },
-    h('option', { value: '' }, t('Örnek madde (kurgusal)…')), ...SAMPLES.map((m, i) => h('option', { value: String(i) }, m.name)));
+    h('option', { value: '' }, t('Örnek madde (kurgusal)…')), ...SAMPLES.map((m, i) => h('option', { value: String(i) }, tData(m.name))));
   const zoneRows = sortedZones(s0).map((z) => {
     const idx = s0.zones.indexOf(z);
     const zSel = h('select', { 'data-ex': `${sid}-z${idx}`, onchange: (e) => ch((s) => { s.zones[idx].zone = e.target.value; }, true) }, ...ZONE_KEYS.map((k) => h('option', { value: k, selected: z.zone === k }, ZONES[k].label)));
@@ -244,11 +245,11 @@ function sourceCard(s0, rebuild) {
   return h('fieldset', { style: 'margin-top:8px', 'data-ex': `src-${sid}` },
     h('legend', {}, t('{sid} — {v} ({length} nokta)', { sid, v: SOURCE_KINDS[s0.kind], length: s0.pts.length })),
     h('div', { class: 'prop-grid', style: 'grid-template-columns:150px 1fr' },
-      h('label', {}, 'Ad'), h('input', { type: 'text', value: s0.name, 'data-ex': `${sid}-name`, onchange: (e) => ch((s) => { s.name = e.target.value.trim(); }) }),
+      h('label', {}, t('Ad')), h('input', { type: 'text', value: s0.name, 'data-ex': `${sid}-name`, onchange: (e) => ch((s) => { s.name = e.target.value.trim(); }) }),
       h('label', {}, t('Salım derecesi')), h('div', { class: 'row', style: 'gap:6px;align-items:center' },
         h('select', { 'data-ex': `${sid}-grade`, onchange: (e) => ch((s) => { s.grade = e.target.value; }, true) }, ...Object.entries(GRADES).map(([k, l]) => h('option', { value: k, selected: s0.grade === k }, l))),
         sug ? h('span', { class: 'muted', style: 'font-size:11px', title: sug.note }, t('başlangıç önerisi: {v} (doğrulanmalı)', { v: ZONES[sug.zone].label })) : null),
-      h('label', {}, 'Madde'), h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;align-items:center' },
+      h('label', {}, tc('atex', 'Madde')), h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;align-items:center' },
         h('input', { type: 'text', placeholder: t('madde adı'), style: 'width:12em', value: sub.name || '', 'data-ex': `${sid}-sname`, onchange: (e) => ch((s) => { s.substance = normalizeSubstance({ ...s.substance, name: e.target.value }) || {}; }) }),
         grpSel, sampleSel),
       h('label', { title: t('Gaz: tutuşma sıcaklığı (AIT) ya da gazın T sınıfı') }, t('Gaz: tutuşma [°C] / T')), h('div', { class: 'row', style: 'gap:6px' }, subIn('ait_C'), tcSel, h('span', { class: 'muted' }, 'LFL [%]'), subIn('lfl_pct', '4.5em'), h('span', { class: 'muted' }, t('bağıl yoğ.')), subIn('rd', '4.5em')),
@@ -344,7 +345,7 @@ function listDialog() {
       const head = h('tr', {}, ...LIST_FIELDS.filter((x) => x.key !== 'codes').map((x) => h('th', {}, x.label)), h('th', {}, ''));
       const rows = a.rows.map((r) => h('tr', { 'data-ex': 'row', class: r.status === 'ok' ? '' : r.status === 'partial' ? 'warn-row' : 'bad-row', title: r.issues.map((q) => `${q.code}: ${q.message}`).join('\n') },
         ...LIST_FIELDS.filter((x) => x.key !== 'codes').map((x) => h('td', { class: x.key === 'result' ? cls(r) : '' }, String(r[x.key] ?? ''))),
-        h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => goToRow(r) }, 'Git'))));
+        h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => goToRow(r) }, t('Git')))));
       body.replaceChildren(
         h('div', {}, t('{length} bölge, {length2} ekipman; {v}{v2}', { length: a.zones.length, length2: a.rows.length, v: bad ? t('{bad} uygun değil / denetlenemedi', { bad }) : t('tümü uygun'), v2: a.zoneNotes.length ? t(' — {length} bölgede madde verisi eksik', { length: a.zoneNotes.length }) : '' })),
         a.rows.length ? h('div', { style: 'max-height:55vh;overflow:auto;margin-top:6px' }, h('table', { class: 'count-table', 'data-ex': 'list' }, head, ...rows))
@@ -357,7 +358,7 @@ function listDialog() {
       h('p', { class: 'note' }, t('Denetim: ekipmanın ekleme noktası bölge sınırının içindeyse en ağır bölgenin gerektirdiği EPL, en zorlu madde grubu ve en düşük tutuşma sıcaklığı uygulanır. Ex verisi önceliği: EXISARET > blok özniteliği (EX) > katalog kaydı. ')
         + t('Bulgular MESAJLAR panelinde "atex" paketiyle de görünür.')),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => build() }, 'Yenile'),
+        h('button', { class: 'btn', type: 'button', onclick: () => build() }, t('Yenile')),
         h('button', { class: 'btn', type: 'button', 'data-ex': 'csv', onclick: () => { const a = body._audit || runAudit(); H().saveBlob(`ex_ekipman_listesi_${new Date().toISOString().slice(0, 10)}.csv`, exListCsv(a.rows, { date: new Date().toLocaleDateString('tr-TR') }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]); } }, 'CSV'),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });

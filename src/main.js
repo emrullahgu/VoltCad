@@ -49,6 +49,7 @@ import { nfc, extOf, safeFileName, normalizeEol, nameKey } from './filename.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
 import { createDialogs } from './ui/dialogs.js';
 import * as i18n from './i18n.js';
+import { symText, blockText, stateText } from './symtext.js';
 import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum, fmtNumOut } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
 applyDom(document.documentElement); // <head><title> da çevrilir
 
@@ -820,7 +821,7 @@ function askName(title, value) {
 
 function askHatch({ scale }) {
   return openDlg((f, resolve, close) => {
-    const pat = h('select', {}, ...Object.entries(HATCH_PATTERNS).map(([k, v]) => h('option', { value: k, selected: k === (app.hatchPattern || 'ANSI31') }, v.label)));
+    const pat = h('select', {}, ...Object.entries(HATCH_PATTERNS).map(([k, v]) => h('option', { value: k, selected: k === (app.hatchPattern || 'ANSI31') }, t(v.label))));
     const sc = h('input', { type: 'number', step: 'any', min: '0', value: String(scale) });
     const an = h('input', { type: 'number', step: 'any', value: '0' });
     const ok = () => { app.hatchPattern = pat.value; resolve({ pattern: pat.value, scale: +sc.value || scale, angle: +an.value || 0 }); close(); };
@@ -920,7 +921,7 @@ app.lightDialog = (ring) => {
     const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k]), ...a, oninput: (e) => { st[k] = +e.target.value; upd(); } });
     const preset = h('select', { onchange: (e) => { const v = +e.target.value; if (v) { st.E = v; eIn.value = String(v); } upd(); } }, ...LUX_PRESETS.map(([l, v]) => h('option', { value: String(v), selected: v === st.E }, v ? `${l} — ${v} lx` : l)));
     const eIn = inp('E');
-    const symSel = h('select', { onchange: (e) => { st.sym = e.target.value; } }, ...['VC_ARMATUR_PANEL', 'VC_ARMATUR_LINEER', 'VC_SPOT', 'VC_PROJEKTOR'].map((n) => h('option', { value: n, selected: n === st.sym }, SYMBOLS.find((s) => s.name === n)?.label || n)));
+    const symSel = h('select', { onchange: (e) => { st.sym = e.target.value; } }, ...['VC_ARMATUR_PANEL', 'VC_ARMATUR_LINEER', 'VC_SPOT', 'VC_PROJEKTOR'].map((n) => h('option', { value: n, selected: n === st.sym }, symText(n))));
     const g = h('div', { class: 'prop-grid' });
     const add = (l, el) => g.append(h('label', {}, l), el);
     add(t('Mahal türü'), preset); add(t('Hedef Ē [lx]'), eIn);
@@ -1731,16 +1732,16 @@ function renderSymbols() {
   for (const s of SYMBOLS) {
     if (s.cat !== cat) { cat = s.cat; grid.append(h('div', { class: 'cat-title' }, `${CAT_NAMES[cat] ? t(CAT_NAMES[cat]) : cat} → ${SYMBOL_LAYERS[cat] || ''}`)); }
     grid.append(h('button', {
-      class: 'sym-btn' + (app.activeSymbol === s.name ? ' active' : ''), 'data-name': s.name, title: `${s.label} (${s.name})`, html: symbolSvg(s, tess, 40),
+      class: 'sym-btn' + (app.activeSymbol === s.name ? ' active' : ''), 'data-name': s.name, title: `${symText(s.name)} (${s.name})`, 'aria-label': symText(s.name), html: symbolSvg(s, tess, 40),
       onclick: () => { app.activeSymbol = s.name; editor.run('symbol:' + s.name); canvas.focus(); },
     }));
-    grid.lastChild.append(h('span', {}, s.label));
+    grid.lastChild.append(h('span', {}, symText(s.name)));
   }
   const dynGrid = h('div', { class: 'sym-grid' }, h('div', { class: 'cat-title' }, t('Dinamik semboller (görünürlük durumu: Özellik panelinden)')),
     ...DYNAMIC_SYMBOLS.map((d) => {
       const first = SYMBOLS.find((s) => s.name === d.states[0][1]);
-      const b = h('button', { class: 'sym-btn', 'data-name': d.name, title: `${d.label}: ${d.states.map((s) => s[0]).join(' / ')}`, html: first ? symbolSvg(first, tess, 40) : '', onclick: () => { app.activeSymbol = d.name; editor.run('symbol:' + d.name); canvas.focus(); } });
-      b.append(h('span', {}, d.label)); return b;
+      const b = h('button', { class: 'sym-btn', 'data-name': d.name, title: `${symText(d.name)}: ${d.states.map((s) => stateText(d.name, s[0])).join(' / ')}`, 'aria-label': symText(d.name), html: first ? symbolSvg(first, tess, 40) : '', onclick: () => { app.activeSymbol = d.name; editor.run('symbol:' + d.name); canvas.focus(); } });
+      b.append(h('span', {}, symText(d.name))); return b;
     }));
   box.replaceChildren(
     dynGrid,
@@ -1772,9 +1773,8 @@ function renderCounts() {
   const fill = () => {
     const rows = countBlocks(doc, onlySel.checked && editor.sel.size ? [...editor.sel] : null);
     table.replaceChildren(h('tr', {}, h('th', {}, t('Blok / sembol')), h('th', {}, t('Katman')), h('th', { style: 'text-align:right' }, t('Adet'))));
-    const lbl = (n) => SYMBOLS.find((s) => s.name === n)?.label || n;
     for (const r of rows) table.append(h('tr', { title: t('Tıkla: bu bloğun tüm eklemelerini seç'), onclick: () => { editor.sel.clear(); for (const [id, it] of doc.items) if (it.e.type === 'INSERT' && it.e.name === r.name) editor.sel.add(id); editor.selectionChanged(); } },
-      h('td', {}, lbl(r.name)), h('td', {}, [...r.layers].join(', ')), h('td', { class: 'n' }, String(r.count))));
+      h('td', {}, blockText(r.name)), h('td', {}, [...r.layers].join(', ')), h('td', { class: 'n' }, String(r.count))));
     if (!rows.length) table.append(h('tr', {}, h('td', { colspan: '3', class: 'muted' }, t('Çizimde blok ekleme yok'))));
     return rows;
   };

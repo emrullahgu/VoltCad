@@ -17,6 +17,8 @@ import { computeProject, mainDevice } from '../panel.js';
 import { S as CAT } from './catalog.js';
 import { linePath } from '../editor.js';
 import { t, tn, tOut, N_, fmtNum, parseNum, getOutLang } from '../i18n.js';
+import { recordText } from '../catalog.js';
+import { tData } from '../i18n-data.js';
 
 const KEY = 'tcc';
 const W = 760, HH = 520;
@@ -144,12 +146,12 @@ function pointsEditor(d, onChange) {
   return h('div', { style: 'margin-top:4px' },
     h('div', { class: 'row', style: 'gap:4px;align-items:center;font-size:11.5px' },
       h('span', { style: 'flex:1' }, t('Nokta tablosu (her satır: akım; süre)')),
-      h('span', { style: 'flex:0 0 auto' }, 'birim'), I.sel(d.curves, 'unit', [['A', 'A'], ['xIn', '×In']], { style: 'flex:0 0 auto;width:auto', disabled: d.locked }),
+      h('span', { style: 'flex:0 0 auto' }, t('birim')), I.sel(d.curves, 'unit', [['A', 'A'], ['xIn', '×In']], { style: 'flex:0 0 auto;width:auto', disabled: d.locked }),
       small(t('CSV içe aktar…'), imp, { style: 'flex:0 0 auto', disabled: d.locked, title: t('I;t satırları ya da egri;I;t (egri: min/max). WebPlotDigitizer CSV desteklenir.') })),
     h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:2px' },
       h('div', {}, h('div', { class: 'muted', style: 'font-size:10.5px' }, t('en erken / erime öncesi (min)')), ta('min', t('boş: en geç eğriden türetilir'))),
       h('div', {}, h('div', { class: 'muted', style: 'font-size:10.5px' }, t('en geç / toplam kesme (max)')), ta('max', t('ör. 160; 7200')))),
-    h('div', { class: 'muted', style: 'font-size:10.5px' }, t('Kaynak: {src}', { src: `${d.source.type}${d.source.ref ? ' — ' + d.source.ref : ''}${d.source.date ? ', ' + d.source.date : ''}` })));
+    h('div', { class: 'muted', style: 'font-size:10.5px' }, t('Kaynak: {src}', { src: `${d.source.type}${d.source.ref ? ' — ' + tData(d.source.ref) : ''}${d.source.date ? ', ' + d.source.date : ''}` })));
 }
 
 // ---------------------------------------------------------------- kaplama kartı
@@ -191,7 +193,7 @@ function catalogPicker(st, onChange) {
   let list = [];
   const fill = () => {
     try { list = CAT.store.search({ text: q.value, kind: ['MCB', 'RCBO', 'MCCB', 'ACB', 'FUSE'], limit: 60 }).map((x) => x.rec); } catch { list = []; }
-    res.replaceChildren(...list.map((r, i) => h('option', { value: String(i) }, `${r.kind} · ${r.description || r.id}`)));
+    res.replaceChildren(...list.map((r, i) => h('option', { value: String(i) }, `${r.kind} · ${recordText(r) || r.id}`)));
     if (!list.length) res.append(h('option', { disabled: true }, t('Kayıt yok — KATALOG ile kütüphaneyi yükleyin')));
     fillIn();
   };

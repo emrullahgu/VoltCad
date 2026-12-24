@@ -21,6 +21,7 @@ import { symbolInfo } from '../electrical.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { linePath } from '../editor.js';
 import { t, tn, tOut, N_, fmtNum, numLocale, getOutLang, decimalSep, parseNum } from '../i18n.js';
+import { tName } from '../i18n-data.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'lightcalc';
@@ -317,7 +318,7 @@ function taskDialog({ title, def = {}, roomInfo = '', multi = false }) {
       d.p = p ? p.ref : '';
       if (p) { d.E = String(p.Em); eIn.value = d.E; if (p.Uo != null) { d.U = String(p.Uo); uIn.value = d.U; } }
       upd();
-    } }, h('option', { value: '', selected: !d.p }, t('(elle gir)')), ...R.profiles.map((p) => h('option', { value: p.ref, selected: d.p === p.ref }, `${p.ref} — ${p.name}: ${p.Em} lx${p.Uo != null ? `, Uo ${p.Uo}` : ''}`)));
+    } }, h('option', { value: '', selected: !d.p }, t('(elle gir)')), ...R.profiles.map((p) => h('option', { value: p.ref, selected: d.p === p.ref }, `${p.ref} — ${tName(p.name)}: ${p.Em} lx${p.Uo != null ? `, Uo ${p.Uo}` : ''}`)));
     add(t('Ad'), txt('n', t('ör. Masa 1')));
     add(t('Kot z [m] (çalışma düzlemi)'), txt('z', '0,85'));
     add(t('Etkinlik profili (src/rules/en12464-1.json)'), prof);

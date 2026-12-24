@@ -35,6 +35,7 @@ import { linePath } from '../editor.js';
 import { collectFunctions } from '../devices.js';
 import { collectDevices } from '../devtag.js';
 import { t, tOut, tn, tnOut, numLocale, getOutLang } from '../i18n.js';
+import { tData, tName } from '../i18n-data.js';
 
 // ---------------------------------------------------------------- kalıcılık ve kurallar (DOM'suz)
 
@@ -109,7 +110,7 @@ async function mainDialog() {
       const alloc = allocate(m);
       const cap = capacity(m);
       // proje ayarları
-      const tplSel = h('select', {}, ...templates(m).map((tt) => h('option', { value: tt.id, selected: tt.id === m.template }, tt.name)));
+      const tplSel = h('select', {}, ...templates(m).map((tt) => h('option', { value: tt.id, selected: tt.id === m.template }, tName(tt.name))));
       tplSel.onchange = () => { m = normalizeModel({ ...m, template: tplSel.value }); render(); };
       const spare = h('input', { type: 'number', min: '0', max: '100', value: String(m.settings.spareMin), style: 'width:60px' });
       spare.onchange = () => { m = normalizeModel({ ...m, settings: { ...m.settings, spareMin: +spare.value } }); };
@@ -117,7 +118,7 @@ async function mainDialog() {
       nameTpl.onchange = () => { m = normalizeModel({ ...m, settings: { ...m.settings, nameTpl: nameTpl.value } }); };
       body.append(h('div', { class: 'prop-grid' },
         h('label', {}, t('Adres şablonu')), tplSel, h('label', {}, t('Yedek hedefi %')), spare, h('label', {}, t('Sembol deseni')), nameTpl),
-      h('p', { class: 'muted', style: 'margin:2px 0 8px' }, templateOf(m, null).desc));
+      h('p', { class: 'muted', style: 'margin:2px 0 8px' }, tData(templateOf(m, null).desc)));
       // istasyonlar
       const stRow = h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;align-items:center' }, h('b', {}, t('İstasyonlar:')),
         ...m.stations.map((s) => h('button', { class: 'btn' + (s.uid === sel ? ' primary' : ''), type: 'button', onclick: () => { sel = s.uid; render(); } }, `${s.name}${s.dt ? ` ${s.dt}` : ''}`)),
@@ -126,14 +127,14 @@ async function mainDialog() {
       const s = stationByUid(m, sel);
       if (!s) { body.append(h('p', { class: 'muted' }, t('Henüz PLC istasyonu yok. "+ İstasyon" ile ekleyin.'))); return; }
       const inp = (v, w, on) => { const i = h('input', { value: v ?? '', style: `width:${w}px` }); i.onchange = () => on(i.value); return i; };
-      const sTpl = h('select', {}, h('option', { value: '' }, t('(proje şablonu)')), ...templates(m).map((tt) => h('option', { value: tt.id, selected: tt.id === s.template }, tt.name)));
+      const sTpl = h('select', {}, h('option', { value: '' }, t('(proje şablonu)')), ...templates(m).map((tt) => h('option', { value: tt.id, selected: tt.id === s.template }, tName(tt.name))));
       sTpl.onchange = () => { m = updateStation(m, s.uid, { template: sTpl.value }); render(); };
       const par = h('select', {}, h('option', { value: '' }, t('(bağımsız işlemci)')), ...m.stations.filter((x) => x.uid !== s.uid).map((x) => h('option', { value: x.uid, selected: x.uid === s.parent }, t('uzak G/Ç → {name}', { name: x.name }))));
       par.onchange = () => { m = updateStation(m, s.uid, { parent: par.value }); render(); };
       const capTxt = Object.entries(cap[s.uid] || {}).map(([k, v]) => `${k} ${v.used}/${v.total}${v.spare ? t(' (+{spare} yedek)', { spare: v.spare }) : ''}`).join(' · ') || t('G/Ç kartı yok');
       body.append(h('div', { class: 'prop-grid', style: 'margin-top:6px' },
-        h('label', {}, 'Ad'), inp(s.name, 90, (v) => { m = updateStation(m, s.uid, { name: v }); render(); }),
-        h('label', {}, 'DT / Konum'), h('span', {}, inp(s.dt, 90, (v) => { m = updateStation(m, s.uid, { dt: v }); }), ' ', inp(s.loc, 90, (v) => { m = updateStation(m, s.uid, { loc: v }); })),
+        h('label', {}, t('Ad')), inp(s.name, 90, (v) => { m = updateStation(m, s.uid, { name: v }); render(); }),
+        h('label', {}, `DT / ${t('Konum')}`), h('span', {}, inp(s.dt, 90, (v) => { m = updateStation(m, s.uid, { dt: v }); }), ' ', inp(s.loc, 90, (v) => { m = updateStation(m, s.uid, { loc: v }); })),
         h('label', {}, t('Şablon')), sTpl, h('label', {}, t('Bağlantı')), par,
         h('label', {}, t('Saha veri yolu')), inp(s.bus, 200, (v) => { m = updateStation(m, s.uid, { bus: v }); }),
         h('label', {}, t('Kullanım')), h('span', { class: 'muted' }, capTxt)));
@@ -218,7 +219,7 @@ async function listDialog() {
         && (!q || [r.symbol, r.address, r.comment, r.device].some((x) => String(x).toLocaleLowerCase('tr').includes(q))));
       const shown = rows.slice(0, 800);
       const tbl = h('table', { class: 'grid', style: 'width:100%;font-size:12px' },
-        h('tr', {}, ...[t('İst.'), t('Kart'), 'K', 'G/Ç', t('Adres'), t('Sembol'), t('Veri tipi'), t('Açıklama'), t('Cihaz (DT)'), t('Sayfa/Süt.'), t('Yedek')].map((tt) => h('th', {}, tt))));
+        h('tr', {}, ...[t('İst.'), t('Kart'), 'K', t('G/Ç'), t('Adres'), t('Sembol'), t('Veri tipi'), t('Açıklama'), t('Cihaz (DT)'), t('Sayfa/Süt.'), t('Yedek')].map((tt) => h('th', {}, tt))));
       for (const r of shown) {
         const at = { card: r.card.uid, ch: r.ch };
         const upd = (patch) => { m = setPoint(m, at, patch); };
@@ -478,13 +479,13 @@ async function ioDialog() {
       const i = h('input', { type: 'number', min: '0', value: String(qty.get(tt.id) || 0), style: 'width:56px' });
       i.oninput = show; inputs.set(tt.id, i);
       const c = countsOf(tt);
-      return h('tr', {}, h('td', {}, tt.label), h('td', { class: 'muted' }, IO_KINDS.filter((k) => c[k]).map((k) => `${c[k]} ${k}`).join(' + ')), h('td', {}, i));
+      return h('tr', {}, h('td', {}, tData(tt.label)), h('td', { class: 'muted' }, IO_KINDS.filter((k) => c[k]).map((k) => `${c[k]} ${k}`).join(' + ')), h('td', {}, i));
     });
     spare.oninput = show; for (const k of IO_KINDS) sizes[k].oninput = show;
     show();
     f.append(h('h2', {}, t('Ön proje G/Ç sayımı (IOSAYIM)')),
-      h('p', { class: 'muted' }, t('Çizimden: {n} cihaz tipiğe eşlendi{v}. {note}', { n: counted.devices.length, v: counted.unmatched ? t(', {unmatched} cihaz eşlenmedi', { unmatched: counted.unmatched }) : '', note: DEFAULT_TYPICALS.note })),
-      h('div', { style: 'max-height:32vh;overflow:auto' }, h('table', { class: 'grid', style: 'width:100%;font-size:12px' }, h('tr', {}, h('th', {}, t('Tipik')), h('th', {}, 'G/Ç'), h('th', {}, t('Adet'))), ...rows)),
+      h('p', { class: 'muted' }, t('Çizimden: {n} cihaz tipiğe eşlendi{v}. {note}', { n: counted.devices.length, v: counted.unmatched ? t(', {unmatched} cihaz eşlenmedi', { unmatched: counted.unmatched }) : '', note: tData(DEFAULT_TYPICALS.note) })),
+      h('div', { style: 'max-height:32vh;overflow:auto' }, h('table', { class: 'grid', style: 'width:100%;font-size:12px' }, h('tr', {}, h('th', {}, t('Tipik')), h('th', {}, t('G/Ç')), h('th', {}, t('Adet'))), ...rows)),
       h('div', { class: 'row', style: 'gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0' }, t('Yedek %'), spare, t('Kart kanalı:'), ...IO_KINDS.flatMap((k) => [k, sizes[k]])),
       out,
       h('div', { class: 'actions' },
