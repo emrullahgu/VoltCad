@@ -23,6 +23,9 @@ import { cuiState } from '../src/ext/cui.js';
 import { panelProject } from '../src/samples/panel.js';
 import { houseSample } from '../src/samples/house.js';
 import { pvSample } from '../src/samples/pvplant.js';
+import { layoutUnitMm } from '../src/plot/pagesetup.js';
+import { migrateVcad, VCAD_VERSION } from '../src/vcad-migrate.js';
+import { isTransparentName } from '../src/cmdline/transparent.js';
 import * as W from '../src/ext/welcome.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -77,6 +80,9 @@ test('AutoCAD rehberi: önerilen komutlar var; aynı adla var olan komut listele
   for (const [, v] of acadCommands()) for (const c of v) assert.ok(cmds.has(c), c);
   const now = acadPage((c) => cmds.has(c));
   for (const c of now.missing) assert.ok(!cmds.has(c), c);
+  for (const c of ['SPLINEDIT', 'VIEW', 'SLICE', 'RENAME']) assert.ok(cmds.has(c) || now.missing.includes(c), c); // sık kullanılan eksik komut gizlenmez
+  const page = fs.readFileSync(path.join(ROOT, 'docs/features/autocadden-gelenler.md'), 'utf8');
+  for (const c of now.missing) assert.ok(new RegExp(`\\b${c}\\b`).test(page), `belgede yok: ${c}`);
   for (const [a] of now.rows) for (const c of a.split(', ')) if (!c.includes('(')) assert.ok(!cmds.has(c), c);
   const later = acadPage((c) => cmds.has(c) || c === 'TOLERANCE' || c === 'MLINE' || c === 'BATCHPLOT');
   assert.ok(!later.missing.includes('TOLERANCE'));
@@ -95,6 +101,11 @@ test('açılamayan dosya: neden ayrılır, yapılacak iş söylenir', () => {
   assert.match(openAdvice('a.dwg', head('AC1032')), /RECOVER/);
   assert.match(openAdvice('a.dwg', head('merhaba')), /DWG içeriği taşımıyor/);
   assert.match(openAdvice('a.dxf', head('  0\nSECTION')), /DXF 2000/);
+  assert.match(openAdvice('a.dwg', head('AC1.50\0')), /R14 öncesi/); assert.match(openAdvice('a.dwg', head('AC2.10\0')), /R14 öncesi/);
+  assert.match(openAdvice('a.dxf', head('AC1032')), /uzantısını \.dwg/);
+  assert.match(openAdvice('a.dwg', head('  0\r\nSECTION')), /uzantısını \.dxf/); assert.match(openAdvice('a.dwg', head('AutoCAD Binary DXF\r\n')), /uzantısını \.dxf/);
+  assert.match(openAdvice('a.dxf', head('\ufeff<!DOCTYPE html>')), /web sayfası/);
+  assert.throws(() => migrateVcad({ format: 'voltcad', version: VCAD_VERSION + 1 }), (e) => /güncelleyip/.test(openAdvice('a.vcad', head('{"format"'), e)) && !/\.bak/.test(openAdvice('a.vcad', head('{'), e)));
 });
 
 test('hızlı tur: adım yapılınca ilerler, Esc ile kapanır, bir kez önerilir', () => {
@@ -152,6 +163,8 @@ test('nasıl yapılır: komutlar kayıtlı, belge güncel, aksansız ve ekli sö
   }
   assert.equal(fs.readFileSync(path.join(ROOT, 'docs/features/nasil-yapilir.md'), 'utf8').replace(/\r\n/g, '\n'), howtoDoc(), 'node tools/build-help-index.mjs');
   assert.deepEqual(findHowtos('sembolleri devreye baglama').map((x) => x.cmds[0]), ['DEVRE']);
+  assert.ok(findHowtos('gerilim dusumu nasil hesaplanir').some((x) => x.cmds[0] === 'GERILIMDUSUMU')); // fazladan sözcük
+  assert.equal(findHowtos('kablo zzqqxx').length, 0);
   assert.equal(findHowtos('zzqqxx').length, 0); assert.equal(findHowtos('').length, 0);
 });
 test('F1: sürmekte olan komutun adları ve menü adı', () => {
@@ -173,5 +186,19 @@ test('yardım penceresi: dört sekme çizilir; komut sürerken adı ve arama dü
   const tabs = f.querySelectorAll('button').filter((b) => b.getAttribute('role') === 'tab');
   assert.equal(tabs.length, 4);
   for (const [i, re] of [[1, /Sembolleri devreye bağla/], [2, /Ctrl\+S/], [3, /DWGSAVEBACK/]]) { tabs[i].click(); assert.match(f.textContent, re); }
-  editor.tool = null; openHelp(); assert.doesNotMatch(f.textContent, /Etkin komut/);
+  // arama düğmesi süren komutu iptal etmez: şeffaf girdi olarak verilir
+  let typed = null; editor.input = (x) => { typed = x; }; tabs[0].click();
+  const press = (re) => f.querySelectorAll('button').find((b) => re.test(b.textContent)).click();
+  press(/Yardımda ara…/); assert.equal(typed, "'helpsearch"); assert.equal(ran, null);
+  press(/Örnek çizimler/); assert.equal(ran, 'sample');
+  assert.ok(isTransparentName('help'));
+  editor.tool = null; editor.pendingCommand = 'move'; openHelp(); assert.match(f.textContent, /Etkin komut: MOVE/); // "Nesneleri seçin" istemi
+  editor.pendingCommand = null; openHelp(); assert.doesNotMatch(f.textContent, /Etkin komut/);
+  typed = null; press(/Yardımda ara…/); assert.equal(typed, null); assert.equal(ran, 'helpsearch');
+});
+test('pafta birimi: inç sayfa ayarı mm çizimde de geçerli; mm boyutlu paftada 72 = 0 kodu yok sayılır', () => {
+  const D = (units, w, h, u) => ({ units, layouts: [{ name: 'P', min: { x: 0, y: 0 }, max: { x: w, y: h } }], _pageSetups: u ? { v: 1, named: {}, current: { P: { units: u } } } : undefined });
+  assert.equal(layoutUnitMm(D(4, 17, 11, 'in'), 'P'), 25.4);
+  assert.equal(layoutUnitMm(D(4, 420, 297, 'in'), 'P'), 1);
+  assert.equal(layoutUnitMm(D(5, 420, 297), 'P'), 1); assert.equal(layoutUnitMm(D(1, 17, 11), 'P'), 25.4); assert.equal(layoutUnitMm(D(1, 420, 297), 'P'), 1);
 });

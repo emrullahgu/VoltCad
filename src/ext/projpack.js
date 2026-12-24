@@ -9,7 +9,7 @@ import { writeDxf2004 } from '../dxf2004.js';
 import { encodeVcad } from '../vcadfile.js';
 import { plotPdfMulti, plotPdf } from '../pdf.js';
 import { PAPERS } from '../pdf.js';
-import { layoutUnitsOf } from '../plot/pagesetup.js';
+import { layoutUnitMm } from '../plot/pagesetup.js';
 import { paperFor, layoutWindow } from '../reports.js';
 import { electricalReport } from '../elreport.js';
 import { projectBoq, boqCsv } from '../boq.js';
@@ -51,7 +51,7 @@ registerPackPart({
       const pages = ls.map((L) => {
         const pd = md.paperDoc(L);
         const lim = layoutWindow(L, pd);
-        const um = layoutUnitsOf(md, L.name) === 'in' ? 25.4 : 1; // kâğıt birimi (INSUNITS'ten bağımsız)
+        const um = layoutUnitMm(md, L.name); // kâğıt birimi (INSUNITS'ten bağımsız)
         const pf = paperFor((lim[2] - lim[0]) * um, (lim[3] - lim[1]) * um);
         const fits = (lim[2] - lim[0]) * um <= PAPERS[pf.paper][0] + 0.5;
         return { doc: pd, opts: { ...pf, window: lim, unitMm: um, scaleN: fits ? 1 : null, margin: 0, noFrame: true, mono: false, lineMm: 0.25, useLw: true, layout: { viewports: L.viewports, modelDoc: md }, title: null } };

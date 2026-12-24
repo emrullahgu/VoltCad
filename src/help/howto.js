@@ -47,10 +47,16 @@ export const howtos = () => [
     t('Doğru kaydı açın ve yeni bir adla kaydedin. Önceki sürüm çizimin yanındaki .bak dosyasıdır: uzantısını özgün uzantıya çevirip açın.')] },
 ];
 
-/** Sorgudaki bütün kökleri taşıyan işler (yardım araması ile aynı katlama: aksansız, ekli sözcük de bulunur) */
+/**
+ * Sorgudaki bütün kökleri taşıyan işler (yardım araması ile aynı katlama: aksansız, ekli sözcük de bulunur). Tam eşleşme
+ * yoksa köklerin en az üçte ikisini (ve en az ikisini) taşıyanlar: "gerilim düşümü nasıl hesaplanır".
+ */
 export function findHowtos(q, list = howtos()) {
   const w = [...new Set(tokenize(q))];
-  return w.length ? list.filter((x) => { const s = new Set(tokenize([x.title, ...x.steps, ...x.cmds].join(' '))); return w.every((k) => s.has(k)); }) : [];
+  if (!w.length) return [];
+  const n = list.map((x) => { const s = new Set(tokenize([x.title, ...x.steps, ...x.cmds].join(' '))); return w.filter((k) => s.has(k)).length; });
+  const full = list.filter((_, i) => n[i] === w.length);
+  return full.length ? full : list.filter((_, i) => n[i] >= 2 && n[i] * 3 >= w.length * 2);
 }
 
 /** docs/features/nasil-yapilir.md içeriği (Türkçe kaynak metin) */

@@ -13,7 +13,7 @@
 //   toDsd / parseDsd / parseDsdOptions   AutoCAD DSD (yayın listesi) metni — sayfa listesinin taşınması
 //   decodePng / jpegSize / imageFromDataUrl   IMAGE çıktısı için saf görüntü çözücüler (PNG 8 bit, JPEG olduğu gibi)
 import { PAPERS, needsUnicodeFont } from '../pdf.js';
-import { layoutUnitsOf } from './pagesetup.js';
+import { layoutUnitMm } from './pagesetup.js';
 import { samePath, isAbsPath, joinPath, dirName } from '../xref.js';
 import { unzlibSync } from 'three/examples/jsm/libs/fflate.module.js';
 
@@ -126,7 +126,7 @@ export function pageSpec(sheet, doc, o = {}) {
   if (!L) return null;
   const pd = doc.paperDoc(L);
   const lim = layoutWindow(L, pd);
-  const um = layoutUnitsOf(doc, L.name) === 'in' ? 25.4 : 1; // kâğıt birimi: INSUNITS yalnız model içindir (cm / m çizimde de A3 pafta A3'tür)
+  const um = layoutUnitMm(doc, L.name); // kâğıt birimi: INSUNITS yalnız model içindir (cm / m çizimde de A3 pafta A3'tür)
   const wMm = (lim[2] - lim[0]) * um, hMm = (lim[3] - lim[1]) * um;
   const auto = paperFor(wMm, hMm);
   const paper = s.paper === 'auto' ? auto.paper : s.paper;

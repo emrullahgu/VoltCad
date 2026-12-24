@@ -4,15 +4,19 @@ import { t } from '../i18n.js';
 /** Arabellek işçiye aktarılmadan önce alınır */
 export const fileHead = (buffer) => ({ size: buffer?.byteLength || 0, bytes: new Uint8Array((buffer || new ArrayBuffer(0)).slice(0, 32)) });
 
-/** @returns {string} kullanıcının yapabileceği iş */
-export function openAdvice(name, head) {
+/** @returns {string} kullanıcının yapabileceği iş. err.code 'newer': dosya sağlam, program eski */
+export function openAdvice(name, head, err = null) {
+  if (err?.code === 'newer') return t('Dosya sağlam: programı güncelleyip (GUNCELLEME) yeniden açın.');
   const ext = /\.([^.]+)$/.exec(String(name))?.[1]?.toLowerCase() || '';
-  const s = String.fromCharCode(...(head?.bytes || []));
+  const s = String.fromCharCode(...(head?.bytes || [])).replace(/^\xEF\xBB\xBF/, '');
   if (!head?.size) return t('Dosya boş (0 bayt). Bulut klasöründeyse eşitlenmesini bekleyin ya da dosyayı yeniden alın; yanında .bak varsa onu deneyin.');
   if (/^\s*<(!doctype|html)/i.test(s)) return t('Dosyanın içeriği bir web sayfası: indirme yarım kalmış ya da oturum istemiş. Dosyayı yeniden indirin.');
   if (s.startsWith('PK')) return ext === 'vcad' ? t('Arşiv yarım kalmış olabilir: yanındaki .bak kopyasını deneyin.') : t('Dosya bir zip arşivi: önce arşivi çıkarın, içindeki çizimi açın.');
+  const dwg = /^(?:AC(\d{4})|AC\d\.\d|MC0\.0)/.exec(s); // AC1.50 … AC2.10: R12 öncesi
+  if (ext === 'dxf' && dwg) return t('Dosyanın içeriği DWG: uzantısını .dwg yapıp yeniden açın.');
+  if (ext === 'dwg' && (/^\s*(0|999)\r?\n/.test(s) || s.startsWith('AutoCAD Binary DXF'))) return t('Dosyanın içeriği DXF: uzantısını .dxf yapıp yeniden açın.');
   if (ext === 'dwg') {
-    const v = /^AC(\d{4})/.exec(s)?.[1];
+    const v = dwg && (dwg[1] || '0');
     if (!v) return t('Dosya DWG içeriği taşımıyor (uzantısı değişmiş ya da bozulmuş). Dosyayı gönderenden yeniden isteyin.');
     if (+v < 1014) return t('Dosya R14 öncesi bir DWG sürümünde. AutoCAD ya da DWG dönüştürücüyle 2000 veya daha yeni sürüme kaydedip yeniden deneyin.');
     return t('AutoCAD\'de RECOVER ile onarıp DXF olarak kaydedin ve DXF dosyasını açın; yanında .bak varsa uzantısını .dwg yapıp deneyin.');

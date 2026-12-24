@@ -8,7 +8,6 @@
   "Kısayolları değiştir…": "Change shortcuts…",
   "Kısaltmaları değiştir…": "Change aliases…",
   "Adı farklı olan komutlar": "Commands with a different name",
-  "Karşılığı olmayan AutoCAD komutları: {list}": "AutoCAD commands without an equivalent: {list}",
   "AutoCAD'den gelenler": "Coming from AutoCAD",
   "Yardım sekmeleri": "Help tabs",
   "Örnek çizim açılamadı: {message}. Uygulamayı yeniden başlatıp bir daha deneyin.": "Could not open the sample drawing: {message}. Restart the application and try again.",
@@ -148,5 +147,11 @@
   "Nasıl yapılır?": "How do I…?",
   "Sembol sekmesinden yerleştirilen sembolleri seçin; başka programdan gelen çizgi hâlindeki sembolleri BLOKLASTIR ile dönüştürün.": "Select symbols placed from the Symbols tab; convert symbols that came from another program as plain lines with BLOCKIFY.",
   "Ekran kartı sürücüsünü güncelleyin; tarayıcıda donanım hızlandırmanın açık olduğunu denetleyin.": "Update the graphics driver; in the browser, check that hardware acceleration is on.",
-  "Önce bir çizim açın ya da nesne çizin.": "Open a drawing or draw something first."
+  "Önce bir çizim açın ya da nesne çizin.": "Open a drawing or draw something first.",
+  "Karşılığı olmayan sık kullanılan AutoCAD komutları: {list}": "Common AutoCAD commands without an equivalent: {list}",
+  "Dosya sağlam: programı güncelleyip (GUNCELLEME) yeniden açın.": "The file is not damaged: update the program (UPDATECHECK) and open it again.",
+  "Dosyanın içeriği DWG: uzantısını .dwg yapıp yeniden açın.": "The file contains DWG data: change its extension to .dwg and open it again.",
+  "Dosyanın içeriği DXF: uzantısını .dxf yapıp yeniden açın.": "The file contains DXF data: change its extension to .dxf and open it again.",
+  "Blok tanımını blok düzenleyicide değiştirir": "Changes the block definition in the block editor",
+  "Silinen nesneleri geri getirir": "Brings back erased objects"
 }

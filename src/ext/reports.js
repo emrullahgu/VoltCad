@@ -18,7 +18,7 @@ import { fieldEnv } from '../fields.js';
 import { decodeBytes } from '../prices.js';
 import { ensureData } from '../projstruct.js';
 import { plotPages, PAPERS } from '../pdf.js';
-import { layoutUnitsOf } from '../plot/pagesetup.js';
+import { layoutUnitMm } from '../plot/pagesetup.js';
 import { lookup as catalogLookup } from './catalog.js';
 import { t, tn } from '../i18n.js';
 
@@ -103,7 +103,7 @@ async function drawingsFor(H) {
   const pages = ls.map((L) => {
     const pd = md.paperDoc(L);
     const lim = layoutWindow(L, pd);
-    const um = layoutUnitsOf(md, L.name) === 'in' ? 25.4 : 1; // kâğıt birimi (INSUNITS'ten bağımsız)
+    const um = layoutUnitMm(md, L.name); // kâğıt birimi (INSUNITS'ten bağımsız)
     const pf = paperFor((lim[2] - lim[0]) * um, (lim[3] - lim[1]) * um);
     const fits = (lim[2] - lim[0]) * um <= PAPERS[pf.paper][0] + 0.5;
     return { doc: pd, opts: { ...pf, window: lim, unitMm: um, scaleN: fits ? 1 : null, margin: 0, noFrame: true, mono: false, lineMm: 0.25, useLw: true, layout: { viewports: L.viewports, modelDoc: md }, title: null } };

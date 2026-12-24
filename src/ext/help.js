@@ -6,6 +6,7 @@ import { shortcutApi } from './palettes.js';
 import { cuiState } from './cui.js';
 import { shortcutRows, aliasRows, filterRows, commandInfo } from '../help/shortcuts.js';
 import { howtos } from '../help/howto.js';
+import { isTransparentName } from '../cmdline/transparent.js';
 import { openHelpSearch } from './agent-help.js';
 import { acadNotes, acadPage } from '../help/acad.js';
 import { t } from '../i18n.js';
@@ -27,13 +28,14 @@ const basics = () => [
 
 export function openHelp(tab = 'start') {
   const H = getHost();
-  const active = commandInfo(H?.editor?.tool?.name, [COMMANDS, registry.commands]); // pencere komutu iptal etmez
+  const active = commandInfo(H?.editor?.tool?.name || H?.editor?.pendingCommand, [COMMANDS, registry.commands]); // pencere komutu iptal etmez
   if (!H || document.getElementById('dlg')?.open) return null;
   const { h } = H;
   return H.openDlg((f, _resolve, close) => {
     f.classList?.add('vc-help');
     const body = h('div', { class: 'vc-help-body', role: 'tabpanel', tabindex: '0' });
-    const run = (cmd) => () => { close(); H.editor.run(cmd); };
+    // komut sürerken şeffaf olabilen düğme (arama, kısayollar) onu iptal etmez
+    const run = (cmd) => () => { close(); if ((H.editor.tool || H.editor.pendingCommand) && isTransparentName(cmd)) H.editor.input(`'${cmd}`); else H.editor.run(cmd); };
     const table = (rows) => h('table', {}, ...rows.map((r) => h('tr', {}, ...r.map((c) => h('td', {}, c)))));
     const pages = {
       start: () => [
@@ -66,7 +68,7 @@ export function openHelp(tab = 'start') {
       acad: () => { const { rows, missing } = acadPage(known); return [
         ...acadNotes().flatMap(([title, items]) => [h('h3', {}, title), h('ul', {}, ...items.map((x) => h('li', {}, x)))]),
         h('h3', {}, t('Adı farklı olan komutlar')), table(rows.map(([a, v, d]) => [a, v.join(', '), d])),
-        ...(missing.length ? [h('p', { class: 'muted' }, t('Karşılığı olmayan AutoCAD komutları: {list}', { list: missing.join(', ') }))] : []),
+        ...(missing.length ? [h('p', { class: 'muted' }, t('Karşılığı olmayan sık kullanılan AutoCAD komutları: {list}', { list: missing.join(', ') }))] : []),
       ]; },
     };
     const tabs = [['start', t('Başlangıç')], ['howto', t('Nasıl yapılır?')], ['keys', t('Kısayollar')], ['acad', t('AutoCAD\'den gelenler')]];

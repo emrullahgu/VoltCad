@@ -50,7 +50,7 @@ export function migrateVcad(o, info = null) {
   if (!o || typeof o !== 'object' || Array.isArray(o) || o.format !== VCAD_FORMAT) throw new Error(t('VoltCAD proje dosyası değil'));
   const from = vcadVersionOf(o);
   if (!Number.isInteger(from) || from < 1) throw new Error(t('Geçersiz .vcad sürümü: {v}', { v: String(o.version) }));
-  if (from > VCAD_VERSION) throw new Error(t('Bu proje daha yeni bir VoltCAD sürümüyle kaydedilmiş (.vcad v{from}); bu sürüm en çok v{max} açabilir', { from, max: VCAD_VERSION }));
+  if (from > VCAD_VERSION) throw Object.assign(new Error(t('Bu proje daha yeni bir VoltCAD sürümüyle kaydedilmiş (.vcad v{from}); bu sürüm en çok v{max} açabilir', { from, max: VCAD_VERSION })), { code: 'newer' });
   let v = from;
   const rep = { assigned: 0, duplicates: 0 };
   while (v < VCAD_VERSION) {

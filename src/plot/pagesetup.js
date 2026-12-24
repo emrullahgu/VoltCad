@@ -79,6 +79,18 @@ export function layoutUnitsOf(doc, layoutName) {
   return m > 0 && m <= 70 ? 'in' : 'mm';
 }
 
+/**
+ * Paftanın 1 biriminin mm karşılığı (yayın, rapor ve proje paketi). Kayıtlı sayfa ayarı inç diyorsa ve sınırlar inç kâğıda
+ * uyuyorsa çizim birimi mm olsa da 25,4 (mm boyutlu paftada unutulmuş 72 = 0 kodu yok sayılır).
+ */
+export function layoutUnitMm(doc, layoutName) {
+  if (layoutUnitsOf(doc, layoutName) === 'in') return 25.4;
+  if (doc?._pageSetups?.current?.[layoutName]?.units !== 'in') return 1;
+  const L = (doc.layouts || []).find((x) => x.name === layoutName);
+  const m = L?.min && L?.max ? Math.max(L.max.x - L.min.x, L.max.y - L.min.y) : 0;
+  return m > 0 && m <= 70 ? 25.4 : 1;
+}
+
 /** Pafta (layout) için varsayılan: 1:1, alan = pafta, çerçeve/antet yok, pay yok */
 export function layoutDefault(over = {}) {
   return defaultPageSetup({ area: 'layout', scale: 1, frame: false, titleBlock: false, fitPad: 0, ...over });

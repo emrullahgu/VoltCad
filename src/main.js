@@ -31,7 +31,7 @@ import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { encodeVcad, decodeVcad, isZip } from './vcadfile.js';
 import { fileHead, openAdvice } from './help/openerror.js';
 import { noLoadSymbol, nothingToPlot, view3dAdvice } from './help/advice.js';
-import { layoutUnitsOf } from './plot/pagesetup.js';
+import { layoutUnitMm } from './plot/pagesetup.js';
 import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
 import { registry as EXT, setHost, getHost, savePathNeedsRewrite, runSaveHandlers, getSysvar, setSysvar, holdTabs } from './ext-api.js';
 import { createSaver } from './savedrawing.js'; // Ü2.5
@@ -855,7 +855,7 @@ async function openVcad(name, buffer, path = null) {
     renderLayers(); renderProps(); updateStatus(); updateTitle();
     toast(t('{name} açıldı — {n} nesne', { name, n: doc.items.size }) + (fromVer < VCAD_VERSION ? t(' (.vcad v{fromVer} → v{VCAD_VERSION} yükseltildi; kaydedince yeni sürümde yazılır)', { fromVer, VCAD_VERSION }) : ''));
     if (pack.warnings.length) toast(pack.warnings.join(' · '), true);
-  } catch (err) { EXT.fileTabs?.openFailed(); toast(`${t('Proje açılamadı: {msg}', { msg: err.message })} ${openAdvice(name, fileHead(buffer))}`, true); }
+  } catch (err) { EXT.fileTabs?.openFailed(); toast(`${t('Proje açılamadı: {msg}', { msg: err.message })} ${openAdvice(name, fileHead(buffer), err)}`, true); }
 }
 
 // ---------- Resim / taranmış PDF altlık ----------
@@ -1021,10 +1021,10 @@ async function publishLayouts() {
     const pages = ls.map((L) => {
       const pd = doc.paperDoc(L);
       const lim = layoutLimits(L, pd);
-      const inch = layoutUnitsOf(doc, L.name) === 'in', k = inch ? 25.4 : 1;
+      const k = layoutUnitMm(doc, L.name);
       const pf = paperFor((lim[2] - lim[0]) * k, (lim[3] - lim[1]) * k);
       const fits = (lim[2] - lim[0]) * k <= PAPERS[pf.paper][0] + 0.5;
-      return { doc: pd, opts: { ...pf, window: lim, unitMm: inch ? 25.4 : 1, scaleN: fits ? 1 : null, margin: 0, noFrame: true, mono: plotState.mono, lineMm: plotState.lineMm, useLw: plotState.useLw, layout: { viewports: L.viewports, modelDoc: doc }, title: null } };
+      return { doc: pd, opts: { ...pf, window: lim, unitMm: k, scaleN: fits ? 1 : null, margin: 0, noFrame: true, mono: plotState.mono, lineMm: plotState.lineMm, useLw: plotState.useLw, layout: { viewports: L.viewports, modelDoc: doc }, title: null } };
     });
     const bytes = await plotPdfMulti(pages, baseName());
     await saveBlob(`${baseName()}_paftalar.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
