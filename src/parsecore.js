@@ -11,7 +11,7 @@ import { uidTableFromLibredwg } from './uiddxf.js';
 import { readDxfText, scanDxfPass, extractDwgAcis, xdataTagsFromLibredwg, xdataGroups } from './dxfpass.js';
 import { sourceInfo, sourceRejectReason } from './dxf/sourcedoc.js'; // u2-3-dxf-yama
 import { readDwgNative, hexBytes } from './dwg/nativeread.js';
-import { readHatchSources } from './dwg/hatchread.js'; // r6: AutoCAD ilişkili tarama (97 / 330)
+import { readHatchSources, readDxfEdgeWeights } from './dwg/hatchread.js'; // r6: AutoCAD ilişkili tarama (97 / 330)
 import { readAcdsSab } from './dwg/acds.js';
 import { gcFromLibredwg } from './gcdxf.js';
 import { xrefInfoFromLibredwg } from './xref.js';
@@ -132,6 +132,7 @@ export function parseDrawing(lib, consts, name, buffer) {
     for (const [h, b] of readAcdsSab(buffer)) { const x = nat.ents[h]; if (x && !x.raw && !x.rec && !x.sat && !x.sab) x.sab = hexBytes(b); }
   }
   if (isDxf) applyDxfPlotProps(db, buffer); // Ü4.6: libredwg DXF girişinde çizdirme bayrağı ve alfa baytı güvenilmez
+  if (text) { try { readDxfEdgeWeights(text, db); } catch { /* ağırlıklar okunamadı */ } }
   normalizeLibredwg(db); // LWPOLYLINE kapalı bayrağı: DWG 512 -> DXF 1
   // DXF: ham metinden (libredwg-web LAYOUT'un çizdirme alanlarını ve tablo XDATA'sını vermez). DWG: 70/280/281 karşılıkları yalnız R2007+
   let tprops = null;

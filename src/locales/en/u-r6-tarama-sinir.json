@@ -32,5 +32,6 @@
   "Seçimde çok fazla nesne var — daha az nesne seçin ya da iç noktaya tıklayın": "Too many objects in the selection — select fewer objects or pick an internal point",
   "Seçilen nesneler kapalı bir alan oluşturmuyor": "The selected objects do not enclose an area",
   "TARAMA — Sınır nesnelerini seçin, ardından Enter (Esc: vazgeç)": "HATCH — Select the boundary objects, then press Enter (Esc: cancel)",
-  " · S=Nesne seç": " · S=Select objects"
+  " · S=Nesne seç": " · S=Select objects",
+  "Taramada çok fazla nesne var — yalnız kesici kenarları seçip tekrar deneyin": "Too many objects in the hatch — select only the cutting edges and try again"
 }

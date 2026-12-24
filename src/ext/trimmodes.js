@@ -265,7 +265,7 @@ export function trimExtendTool(ed, kind) {
     const doc = ed.doc, id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e.type === 'HATCH');
     if (id == null) return false;
     const it = doc.items.get(id), r = trimHatchAt(doc, it, p[0], p[1], { ids: tt.edges });
-    if (!r.after) { msg(r.none === 'outside' ? t('Taranan alanın içine tıklayın') : t('Kesici kenarlar taramayı bölmüyor')); return true; }
+    if (!r.after) { msg(r.none === 'outside' ? t('Taranan alanın içine tıklayın') : r.none === 'many' ? t('Taramada çok fazla nesne var — yalnız kesici kenarları seçip tekrar deneyin') : t('Kesici kenarlar taramayı bölmüyor')); return true; }
     commit(t('Tarama kırp'), [{ id, before: clone(it.e), after: r.after }]);
     return true;
   }
