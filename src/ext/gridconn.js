@@ -204,7 +204,7 @@ async function loadRegsFlow() {
 }
 
 // ---------------- sekme ----------------
-const SEVC = { error: 'var(--danger)', warning: '#c98a00', info: 'var(--muted)', unchecked: '#7a6fb0' };
+const SEVC = { error: 'var(--danger)', warning: 'var(--warn)', info: 'var(--muted)', unchecked: 'var(--unchecked)' };
 const SEVM = { error: '✖', warning: '⚠', info: 'ℹ', unchecked: '?' };
 const NOTE = t('Bağlantı Görüşü Ön Değerlendirmesi: eviriciler sabit güç enjeksiyonu olarak faz bazında yük akışına (YUKAKISI ayarları: θ, R20, eşzamanlılık) katılır. Gerilim yükselmesi "en yüksek üretim + en düşük yük" ile "üretim yok + en düşük yük" durumlarının farkıdır; OG bağlantı noktası için ΔU ≈ (R·P + X·Q)/U² yaklaşımı S"kQ min ile kullanılır. Evirici kısa devre katkısı akım sınırlı (k·Ir, üretici verisi) kabul edilir ve KISADEVRE ayarlarıyla hesaplanır. Eşikler data/regs/tr-lisanssiz.json kümesindedir ve tamamı kullanıcı doğrulamalıdır; sonuç resmî başvuru formu ya da EDAŞ bağlantı görüşü değildir.');
 

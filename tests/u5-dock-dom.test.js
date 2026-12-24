@@ -67,7 +67,7 @@ const { createDock } = await import('../src/ui/dock/manager.js');
 const { renderModules } = await import('../src/ui/dock/views.js');
 const { buildCatalog } = await import('../src/ui/dock/palettes.js');
 
-function setup(layout = null) {
+function setup(layout = null, askAlpha = null) {
   body.replaceChildren(); body.set.clear(); mq.matches = false;
   body.append(
     mk('div', { class: 'workspace' }, mk('div', { id: 'toolbar' }), mk('div', { id: 'canvasWrap' }),
@@ -76,7 +76,7 @@ function setup(layout = null) {
   const catalog = buildCatalog([...IDS, 'cmd'].map((id) => ({ id, label: id })));
   const narrow = [];
   const D = createDock({
-    catalog, showMenu() {}, toast() {}, load: () => layout, save() {}, cmdLines: () => [], openHistory() {}, narrow: (p) => narrow.push(p), web: false,
+    catalog, askAlpha, showMenu() {}, toast() {}, load: () => layout, save() {}, cmdLines: () => [], openHistory() {}, narrow: (p) => narrow.push(p), web: false,
     render: (p) => { if (p === 'x-modules') renderModules(body.querySelector('#tab-x-modules'), { catalog, canPin: true, closedGroups: () => [], open: (id) => D.open(id), isOpen: (id) => D.isOpen(id), isPinned: (id) => D.layout.pins.includes(id), togglePin: (id) => D.togglePin(id), setGroup() {} }); },
   });
   D.fit();
@@ -163,4 +163,22 @@ test('Ü5.2 apply: çalışma alanı düzeni bütünüyle uygulanır; temiz ekra
   assert.equal(document.getElementById('cmdForm').parentNode.classList.contains('dock-cmd'), true);
   // gövdeler belgede kalır (eklenti sözleşmesi)
   for (const id of IDS) assert.ok(document.getElementById('tab-' + id), id);
+});
+
+test('saydamlık penceresi: canlı önizleme, vazgeçince geri alınır, Tamam saklar; Modüller komutu bütün paletlere uygular', async () => {
+  const { D } = setup(null, (x) => ask(x));
+  let ask = (x) => { x.preview({ a: 50, h: 100, all: false, off: false }); return null; };
+  body.querySelector('.dock-title').fire('dblclick'); // yüzdür
+  const fl = () => body.querySelector('.float');
+  const live = [];
+  ask = (x) => { x.preview({ a: 50, h: 100, all: false, off: false }); live.push(fl().classList.contains('see')); return null; };
+  await D.transparency(['layers'], 'layers');
+  assert.deepEqual(live, [true]); assert.ok(!fl().classList.contains('see')); assert.deepEqual(D.layout.alpha, {});
+  ask = () => ({ a: 60, h: 80, all: false, off: false });
+  await D.transparency(['layers'], 'layers');
+  assert.ok(fl().classList.contains('see')); assert.deepEqual(D.layout.alpha, { layers: { a: 60, h: 80 } });
+  await D.transparency();
+  assert.ok(['layers', 'props', 'calc', 'cmd'].every((p) => D.layout.alpha[p].a === 60));
+  ask = () => ({ a: 60, h: 80, all: false, off: true });
+  await D.transparency(); assert.ok(!fl().classList.contains('see')); assert.equal(D.layout.alphaOff, true);
 });

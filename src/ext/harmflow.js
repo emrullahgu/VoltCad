@@ -149,7 +149,7 @@ registerReportSection((D, ctx = {}) => {
 });
 
 // ---------------- sekme ----------------
-const SEVC = { error: 'var(--danger)', warn: '#c98a00', info: 'var(--muted)' };
+const SEVC = { error: 'var(--danger)', warn: 'var(--warn)', info: 'var(--muted)' };
 const NOTE = t('Ağ harmonik akışı akım enjeksiyonu yöntemiyle her harmonik mertebesi için ayrı çözülür (seyrek karmaşık LU). Yük spektrumları üretici / ölçüm verisi olmalıdır; ideal 6/12 darbeli spektrum teoridir. Sınır profilleri data/regs/harmonic-limits altındadır ve doğrulanmalıdır. Sonuçlar tasarım tahminidir; IEEE 519 uygunluğu PCC\'de ölçümle değerlendirilir.');
 
 function svgNode(str) {

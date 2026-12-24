@@ -597,7 +597,7 @@ registerInit((host) => { if (model()?.on) onActiveDoc((k) => { if (k === 'load')
 
 const fmtSize = (n) => (!n ? '—' : n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const fmtDate = (s) => { if (!s) return '—'; try { return new Date(s).toLocaleString(numLocale(), { dateStyle: 'short', timeStyle: 'short' }); } catch { return s; } };
-const STATUS_COLOR = { loaded: 'var(--ok, #3fb950)', unloaded: 'var(--muted)', notfound: 'var(--danger, #f85149)', reload: 'var(--accent2)', unresolved: 'var(--danger, #f85149)' };
+const STATUS_COLOR = { loaded: 'var(--ok, #3fb950)', unloaded: 'var(--muted)', notfound: 'var(--danger, #f85149)', reload: 'var(--warn)', unresolved: 'var(--danger, #f85149)' };
 
 /** Başka eklentilerin referans türleri (registerXrefSource); hatalı kaynak listeyi kırmaz */
 function otherRows(doc) {
@@ -874,7 +874,7 @@ registerTool('xclip', (ed) => {
       if (mode === 'rect' && a) { const q = rectPts(a, c); pts = []; for (let i = 0; i < q.length; i += 2) pts.push([q[i], q[i + 1]]); }
       else if (mode === 'poly' && poly.length) pts = [...poly, c];
       if (!pts) return;
-      ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = invert ? 'var(--danger)' : '#00c8ff'; ctx.beginPath();
+      ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = invert ? '#ff7b72' : '#00c8ff'; ctx.beginPath();
       pts.map(([x, y]) => r.toScreen(x, y)).forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
       ctx.closePath(); ctx.stroke(); ctx.restore();
     },

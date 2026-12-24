@@ -338,7 +338,7 @@ document.addEventListener('contextmenu', (e) => {
   else items = [{ label: t('Nesne izleme ayarları…'), run: () => draftingSettings('polar') }];
   popMenu(e.clientX, e.clientY, items);
 });
-app.theme = { get light() { return toggles.bg.get(); }, set: (v) => { toggles.bg.set(v); refreshToggles(); } }; // Ü5.5: COLORTHEME
+app.canvasBg = { get light() { return toggles.bg.get(); }, set: (v) => { toggles.bg.set(v); refreshToggles(); } }; // VCLIGHTBG; arayüz teması (COLORTHEME): src/ui/theme.js
 function refreshToggles() { document.querySelectorAll('[data-toggle]').forEach((b) => b.classList.toggle('on', toggles[b.dataset.toggle].get())); }
 const panelBtn = h('button', { class: 'tbtn', title: t('Paneli aç/kapat'), html: ICON.panel, onclick: () => { if (app.dock?.on) app.dock.toggleSide(); else $('#panel').classList.toggle('open'); } });
 $('#toggleGroup').append(panelBtn);

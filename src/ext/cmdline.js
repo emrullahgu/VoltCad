@@ -594,7 +594,7 @@ const CSS = `
 .autocomplete { max-height: min(46vh, 380px); overflow-y: auto; max-width: min(620px, calc(100vw - 100px)); }
 .ac-item .ac-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .ac-badge { font-style: normal; font-size: 10.5px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; align-self: center; }
-.ac-badge.ac-sysvar { color: var(--accent2); } .ac-badge.ac-block, .ac-badge.ac-layer { color: var(--accent); }
+.ac-badge.ac-sysvar { color: var(--accent2); } .ac-badge.ac-block, .ac-badge.ac-layer { color: var(--link); }
 .ac-head { padding: 4px 9px 2px; font-size: 11.5px; color: var(--muted); }
 .cmd-recent { position: absolute; bottom: calc(100% + 6px); left: 0; max-width: min(760px, calc(100vw - 24px)); pointer-events: none; z-index: 30;
   background: var(--bg2); border-radius: 6px; padding: 3px 8px; font: 12px var(--font-mono); transition: opacity .6s; }

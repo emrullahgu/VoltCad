@@ -98,7 +98,7 @@ function formView(st, { lockDims = false, onChange }) {
   return wrap;
 }
 
-const WARN = 'color:#c98a00';
+const WARN = 'color:var(--warn)';
 /** Ayrıntılı sonuç (Hesap sekmesi) */
 function resultNodes(r, { full = true } = {}) {
   const { h, fmt } = getHost();

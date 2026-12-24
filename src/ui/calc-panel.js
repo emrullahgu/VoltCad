@@ -227,7 +227,7 @@ function renderIz() {
     const bur = isBuried(st.method);
     res.replaceChildren(
       h('div', {}, `Iz (${bur ? t('tablo, toprak 20 °C, 2,5 K·m/W') : t('tablo, hava 30 °C')}) = ${fmt(r.Iz, 1)} A   kθ = ${fmt(r.kt, 2)}   kg = ${fmt(r.kg, 2)}${bur ? `   kρ = ${fmt(r.ksoil, 2)}` : ''}`),
-      r.kgMissing ? h('div', { style: 'color:#d29922' }, t('Gömülü gruplama katsayısı girilmedi: kg = 1 alındı (B.52.18/19 ile girin)')) : '',
+      r.kgMissing ? h('div', { style: 'color:var(--warn)' }, t('Gömülü gruplama katsayısı girilmedi: kg = 1 alındı (B.52.18/19 ile girin)')) : '',
       h('div', {}, `Iz′ = ${fmt(r.Iz, 1)} × ${fmt(r.kt, 2)} × ${fmt(r.kg, 2)}${bur ? ` × ${fmt(r.ksoil, 2)}` : ''} = `, h('span', { class: r.IzC >= st.In ? 'ok' : 'bad' }, `${fmt(r.IzC, 1)} A`), `  → In ${fmt(st.In, 0)} A ${r.IzC >= st.In ? '≤ Iz′ ' + t('UYGUN') : '> Iz′ ' + t('UYGUN DEĞİL')}`),
       h('div', {}, t('In = {In} A için en küçük kesit: {need} mm²', { In: fmt(st.In, 0), need: need ?? '>300' })));
   }

@@ -497,7 +497,7 @@ function paramsDialog() {
   const dlg = host.$?.('#dlg'), prevW = dlg?.style.width;
   if (dlg) dlg.style.width = 'min(860px, calc(100vw - 24px))';
   return host.openDlg((f, resolve, close) => {
-    const err = h('p', { style: 'color:#d32f2f;min-height:1.2em;margin:4px 0' });
+    const err = h('p', { style: 'color:var(--danger);min-height:1.2em;margin:4px 0' });
     const vals = () => { try { return evaluateDoc(doc).values; } catch { return new Map(); } };
     const body = h('tbody');
     const inp = (obj, key, attrs = {}) => h('input', { type: 'text', value: obj[key], style: 'width:100%;box-sizing:border-box', oninput: (ev) => { obj[key] = ev.target.value; }, ...attrs });

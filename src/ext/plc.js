@@ -181,7 +181,7 @@ async function mainDialog() {
       body.append(h('div', { style: 'max-height:42vh;overflow:auto;margin-top:6px' }, tbl),
         h('div', { class: 'row', style: 'gap:4px;flex-wrap:wrap;margin-top:4px' }, ...KIND_KEYS.map(addBtn),
           h('button', { class: 'btn', type: 'button', style: 'margin-left:auto', onclick: async () => { if (await host.confirm?.(t('İstasyonu sil'), t('{name} istasyonu, kartları ve kanal atamaları silinsin mi? (Kaydet sonrası geri alınabilir)', { name: s.name }), t('Sil'))) { m = removeStation(m, s.uid); sel = m.stations[0]?.uid || null; render(); } } }, t('İstasyonu sil'))),
-        conf.length ? h('p', { style: 'color:#d55' }, tn('{n} adres çakışması: ', conf.length), conf.map((k) => `${cardLabel(m, stationCard(m, k.a))} ↔ ${cardLabel(m, stationCard(m, k.b))}`).join(', ')) : '');
+        conf.length ? h('p', { style: 'color:var(--danger)' }, tn('{n} adres çakışması: ', conf.length), conf.map((k) => `${cardLabel(m, stationCard(m, k.a))} ↔ ${cardLabel(m, stationCard(m, k.b))}`).join(', ')) : '');
     };
     render();
     f.append(h('h2', {}, t('PLC istasyonları ve kartları (PLCKART)')), body,
@@ -222,10 +222,10 @@ async function listDialog() {
       for (const r of shown) {
         const at = { card: r.card.uid, ch: r.ch };
         const upd = (patch) => { m = setPoint(m, at, patch); };
-        const cell = (v, w, key, extra = {}) => { const i = h('input', { value: v, style: `width:${w}px`, ...extra }); i.onchange = () => { upd({ [key]: i.value.trim() }); if (key === 'symbol') i.style.color = identProblem(i.value.trim()) && i.value.trim() ? '#d55' : ''; if (key === 'addr') render(); }; return i; };
+        const cell = (v, w, key, extra = {}) => { const i = h('input', { value: v, style: `width:${w}px`, ...extra }); i.onchange = () => { upd({ [key]: i.value.trim() }); if (key === 'symbol') i.style.color = identProblem(i.value.trim()) && i.value.trim() ? 'var(--danger)' : ''; if (key === 'addr') render(); }; return i; };
         const addr = cell(r.auto ? '' : r.address, 92, 'addr', { placeholder: r.autoAddress, title: t('Otomatik: {autoAddress} — elle adres yazılırsa onu kullanır', { autoAddress: r.autoAddress }) });
         const sym = cell(r.symbol, 150, 'symbol');
-        if (r.symbol && identProblem(r.symbol)) sym.style.color = '#d55';
+        if (r.symbol && identProblem(r.symbol)) sym.style.color = 'var(--danger)';
         const io = CARD_KINDS[r.card.kind].io;
         const dt = h('select', {}, h('option', { value: '' }, `(${r.dataTypeSet ? t('varsayılan') : r.dataType})`), ...Object.keys(DATA_TYPES).map((k) => h('option', { value: k, selected: r.dataTypeSet && k === r.dataType }, k)));
         dt.onchange = () => upd({ dataType: dt.value });

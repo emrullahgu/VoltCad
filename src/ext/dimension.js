@@ -155,7 +155,7 @@ registerLispInstaller((lisp) => {
 // ---------------- diyalog ----------------
 const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const cfg = (o) => (o ? `${o.n > 1 ? `${o.n}×` : ''}${nf(o.S, 1)}${o.Spe !== o.S ? `/${nf(o.Spe, 1)}` : ''}` : '—');
-const ST_COLOR = { ok: 'var(--ok, #2da44e)', bad: 'var(--danger, #d32f2f)', unchecked: '#7c6fd0', na: 'var(--muted, #888)' };
+const ST_COLOR = { ok: 'var(--ok, #2da44e)', bad: 'var(--danger, #d32f2f)', unchecked: 'var(--unchecked)', na: 'var(--muted, #888)' };
 
 async function dialog() {
   const H = getHost();

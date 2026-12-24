@@ -81,7 +81,7 @@ export function commitNet(next, label = t('Ağ modeli')) {
 
 // ---------------- diyalog ----------------
 const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
-const SEV = { error: [t('Hata'), 'var(--danger)'], dimfail: [t('Boyutlandırma'), 'var(--danger)'], warn: [t('Uyarı'), '#e0a030'], unchecked: [t('Denetlenemedi'), '#a080e0'], info: [t('Bilgi'), 'var(--muted)'] };
+const SEV = { error: [t('Hata'), 'var(--danger)'], dimfail: [t('Boyutlandırma'), 'var(--danger)'], warn: [t('Uyarı'), 'var(--warn)'], unchecked: [t('Denetlenemedi'), 'var(--unchecked)'], info: [t('Bilgi'), 'var(--muted)'] };
 const fileBase = (H) => String(H.modelDoc?.name || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
 function sized(H, width, build) {
   const dlg = H.$('#dlg');

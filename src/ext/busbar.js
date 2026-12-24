@@ -25,7 +25,7 @@ export { FIRE_PACK, BUSBAR_PACK };
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } calcInputChanged(); }, 250); };
 const clone = (o) => JSON.parse(JSON.stringify(o));
-const WARN = 'color:#c98a00', BADC = 'color:#c0392b', OKC = 'color:#1e8449';
+const WARN = 'color:var(--warn)', BADC = 'color:var(--danger)', OKC = 'color:var(--ok)';
 const project = () => getHost()?.project?.() || null;
 const panelList = () => project()?.list || [];
 function panelsResult() {

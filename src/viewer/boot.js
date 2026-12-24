@@ -5,6 +5,9 @@ import { initI18n, dir, htmlLang } from '../i18n.js';
 import '../locales/index.js';
 import { installDropGuard } from '../dropguard.js';
 import { clearRecovery } from './recovery.js';
+import { applyTheme } from '../ui/theme.js';
+
+applyTheme();
 
 installDropGuard();
 

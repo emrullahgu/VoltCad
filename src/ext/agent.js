@@ -252,7 +252,7 @@ function fieldTable(h, fields, more) {
       h('td', { style: cell }, h('code', {}, f.key)),
       h('td', { style: cell + ';color:var(--danger, #e5484d)' }, formatValue(f.before)),
       h('td', { style: cell }, '→'),
-      h('td', { style: cell + ';color:#2fbf71' }, formatValue(f.after)))),
+      h('td', { style: cell + ';color:var(--ok)' }, formatValue(f.after)))),
     more ? h('tr', {}, h('td', { colspan: 4, class: 'muted', style: cell }, tn('… ve {n} alan daha', '… ve {n} alan daha', more))) : null));
 }
 
@@ -295,7 +295,7 @@ function entryView(h, e) {
     case 'tool': return h('div', { class: 'muted', style: 'font-size:11px;margin:2px 0' },
       `${e.status === 'running' ? '⏳' : e.status === 'error' ? '✗' : '✓'} ${t('Araç')}: ${e.name}${e.status === 'error' && e.result ? ' — ' + e.result.slice(0, 160) : ''}`);
     case 'proposal': { const p = proposals.get(e.id); return p ? proposalView(h, p) : null; }
-    case 'notice': return h('div', { style: `font-size:11px;margin:4px 0;${e.level === 'error' ? 'color:var(--danger, #e5484d)' : e.level === 'warn' ? 'color:#c98a00' : ''}` }, e.text);
+    case 'notice': return h('div', { style: `font-size:11px;margin:4px 0;${e.level === 'error' ? 'color:var(--danger, #e5484d)' : e.level === 'warn' ? 'color:var(--warn)' : ''}` }, e.text);
     default: return null;
   }
 }

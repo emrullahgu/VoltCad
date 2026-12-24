@@ -57,7 +57,7 @@ const CSS = `
 #tab-layers.lp.hidden { display: none; }
 .lp-bar { display: flex; gap: 4px; margin-bottom: 6px; align-items: center; flex: none; }
 .lp-bar input { flex: 1; min-width: 40px; }
-.lp-bar input[type=search] { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 5px; height: 26px; padding: 0 7px; }
+.lp-bar input[type=search] { background: var(--bg); color: var(--fg); border: 1px solid var(--control); border-radius: 5px; height: 26px; padding: 0 7px; }
 .lp-ib { width: 26px; height: 26px; flex: none; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); background: var(--bg3); color: var(--fg); border-radius: 5px; cursor: pointer; }
 .lp-ib svg, .lp-c svg { width: 15px; height: 15px; }
 .lp-ib:hover, .lp-ib[aria-pressed="true"] { border-color: var(--accent); }

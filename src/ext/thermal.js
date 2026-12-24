@@ -42,7 +42,7 @@ function panelResult(pn) {
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 
-const WARN = 'color:#c98a00';
+const WARN = 'color:var(--warn)';
 const LEVELS = [['1.0', t('1,0h — üst (en sıcak, güvenli taraf)')], ['0.75', '0,75h'], ['0.5', t('0,5h — yarı yükseklik')]];
 
 // ---------------- Görünüm ----------------

@@ -161,7 +161,7 @@ if (!getPack(PACK.id)) registerPack(PACK);
 function refreshRules() { try { if (RULES_STATE?.everRun) runRuleCheck({ quiet: true }); } catch (err) { console.warn('Kural denetimi', err); } }
 
 // ---------------- sekme ----------------
-const SEVC = { error: 'var(--danger)', warn: '#c98a00', info: 'var(--muted)' };
+const SEVC = { error: 'var(--danger)', warn: 'var(--warn)', info: 'var(--muted)' };
 const NOTE = t('Radyal ağ abc faz koordinatlarında ileri-geri süpürmeyle çözülür. Hat tanımı verilmeyen dallar mevcut yük akışıyla aynı modeldedir (faz ve nötr kablo R/X, açık nötr, karşılıklı endüktans yok) — dengeli yükte iki hesap aynı sonucu verir. Havai hat geometrisi ve eş merkezli nötrlü kablo değiştirilmiş Carson denklemleri + Kron indirgemesiyle (nötr her iki uçta topraklı), simetrili bileşen verisi tam çaprazlanmış hat kabulüyle faz matrisine çevrilir. VUF = |V2|/|V1| faz-faz gerilimlerinden hesaplanır. Gözlü ağ, birden fazla paralel kaynak ve otomatik kademe ayarı aşama 2 (Dalga 4) kapsamındadır. Sonuçlar tasarım kontrolüdür; ölçüm ve şebeke işletmecisi verisi esastır.');
 
 export function render(el) {

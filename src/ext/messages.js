@@ -7,7 +7,7 @@ import { R, onFindings, runCheck, ignore, unignore, findingEnts, exportCsv, isLi
 import { t, tn, numLocale } from '../i18n.js';
 
 const MAX_ROWS = 400;
-const SEV_COLOR = { error: 'var(--danger, #d32f2f)', dimfail: '#c2410c', warning: '#e0a030', info: 'var(--muted, #888)', unchecked: '#7c6fd0' };
+const SEV_COLOR = { error: 'var(--danger, #d32f2f)', dimfail: 'var(--dimfail)', warning: 'var(--warn)', info: 'var(--muted, #888)', unchecked: 'var(--unchecked)' };
 const SEV_MARK = { error: '●', dimfail: '◆', warning: '▲', info: 'ℹ', unchecked: '?' };
 
 /** Palet süzgeci (oturumluk; şiddet seçimi tarayıcıda saklanır) */

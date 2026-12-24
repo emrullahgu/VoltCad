@@ -344,7 +344,7 @@ async function listDialog() {
 // ---------------- bulgular ----------------
 // Görünüm, kural motorunun "net" paketiyle aynı bulgulardır (src/rules/views.js netFindings): kod, öneri, kararlı kimlik,
 // yok sayma (MESAJLAR ile ortak liste) ve çizim başvuruları paletteki ile aynıdır.
-const SEV_COLOR = { error: 'var(--danger)', dimfail: '#c2410c', warning: '#e0a030', info: 'var(--muted)', unchecked: '#7c6fd0' };
+const SEV_COLOR = { error: 'var(--danger)', dimfail: 'var(--dimfail)', warning: 'var(--warn)', info: 'var(--muted)', unchecked: 'var(--unchecked)' };
 async function issuesDialog() {
   const H = getHost(), { h } = H;
   const G = graph(true);

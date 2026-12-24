@@ -274,7 +274,7 @@ function planDialog(ring, rods, auto) {
       const dmax = res.pairs.reduce((m, p) => Math.max(m, p.d), 0) * tm;
       if (dmax > 0) rows.push(h('div', { class: 'muted' }, t('En büyük komşu aralık d = {dmax} m → bu aralık için gereken uç yüksekliği h ≥ p = {p}', { dmax: fmt(dmax, 2), p: isFinite(sphereSag(c.R, dmax)) ? fmt(sphereSag(c.R, dmax), 3) + ' m' : '— (d/2 > R)' })));
       rows.push(h('div', { style: 'margin-top:6px' }, ...boldIn(h, t('Çatı alanı {roof} m², korunmayan alan {unprotected}', { roof: fmt(res.roofArea * tm * tm, 2), unprotected: '\u0001' }), `${fmt(res.area * tm * tm, 2)} m² (%${fmt(res.ratio * 100, 2)})`), '  ', okSpan(res.protected, t('ÇATI KORUNUYOR'), t('KORUNMAYAN ALAN VAR'))));
-      for (const w of res.warnings) rows.push(h('div', { style: 'color:#c98a00' }, '⚠ ' + w));
+      for (const w of res.warnings) rows.push(h('div', { style: 'color:var(--warn)' }, '⚠ ' + w));
       out.replaceChildren(...rows);
     };
     const place = () => {
@@ -376,7 +376,7 @@ function sectionDialog(segs, nEnt, nLps) {
         rows.push(h('div', { class: 'bad' }, tc.k === 'pt' ? t('nokta: x = {x} m, kot {z} m', { x: fmt(nz((tc.p[0] - res.xmin) * tm, 2), 2), z: z(tc.p[1]) })
           : t('yüzey: x = {x1} … {x2} m, kot {z1} … {z2} m', { x1: fmt(nz((tc.a[0] - res.xmin) * tm, 2), 2), x2: fmt(nz((tc.b[0] - res.xmin) * tm, 2), 2), z1: z(tc.a[1]), z2: z(tc.b[1]) })));
       }
-      for (const w of res.warnings) rows.push(h('div', { style: 'color:#c98a00' }, '⚠ ' + w));
+      for (const w of res.warnings) rows.push(h('div', { style: 'color:var(--warn)' }, '⚠ ' + w));
       out.replaceChildren(...rows);
     };
     const place = () => {
@@ -544,7 +544,7 @@ function downDialog(ring0, start) {
         h('div', {}, tn('Yerleşim: {n} iniş, çevre boyunca en büyük aralık {spacing} m', pos.pts.length, { spacing: fmt(pos.spacing * tm, 2) }), st.downMode === 'corner' ? tn(' ({n} dışbükey köşe)', pos.corners) : ''),
       ];
       if (pos.pts.length < req.n) rows.push(h('div', { class: 'bad' }, t('Yerleşim gerekli sayının altında ({length} < {n})', { length: pos.pts.length, n: req.n })));
-      if (!(num(st.Hb) > 0)) rows.push(h('div', { style: 'color:#c98a00' }, t('⚠ İniş boyu girilmedi: metrajda iniş iletkeni boyu hesaplanmaz')));
+      if (!(num(st.Hb) > 0)) rows.push(h('div', { style: 'color:var(--warn)' }, t('⚠ İniş boyu girilmedi: metrajda iniş iletkeni boyu hesaplanmaz')));
       out.replaceChildren(...rows);
     };
     const place = () => {
@@ -616,7 +616,7 @@ function sepResultNodes(st) {
     h('div', {}, `s = ki · (kc / km) · l = ${fmt(r.ki, 2)} · (${fmt(r.kc, 2)} / ${fmt(r.km, 2)}) · ${fmt(r.l, 2)} = `, h('b', {}, `${fmt(r.s, 3)} m`), h('span', { style: 'color:var(--muted)' }, '   [6.3, Denk. 4]')),
   ];
   if (r.pass != null) out.push(h('div', {}, `d = ${fmt(r.dist, 3)} m ${r.pass ? '≥' : '<'} s = ${fmt(r.s, 3)} m  `, okSpan(r.pass)));
-  if (st.kcMode !== 'user' && Math.round(num(st.nDown)) === 1) out.push(h('div', { style: 'color:#c98a00' }, t('⚠ kc = 1 (tek iniş) Tablo 12\'de yalnız yalıtılmış YKS için verilmiştir')));
+  if (st.kcMode !== 'user' && Math.round(num(st.nDown)) === 1) out.push(h('div', { style: 'color:var(--warn)' }, t('⚠ kc = 1 (tek iniş) Tablo 12\'de yalnız yalıtılmış YKS için verilmiştir')));
   if (st.kcMode !== 'user') out.push(h('div', { class: 'muted' }, t('Tablo 12 notu: değerler B tipi topraklama düzenlerinde; A tipinde yalnız komşu elektrot dirençleri en çok 2 kat farklıysa geçerlidir, aksi halde kc = 1 alınır.')));
   return out;
 }

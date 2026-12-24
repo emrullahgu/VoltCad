@@ -228,7 +228,7 @@ export function plotSvg(r, { W = 420, Hh = 190 } = {}) {
 }
 
 // ---------------- sekme: dinamik kalkış ----------------
-const SEVC = { error: 'var(--danger)', warn: '#c98a00', info: 'var(--muted)' };
+const SEVC = { error: 'var(--danger)', warn: 'var(--warn)', info: 'var(--muted)' };
 const NOTE_D = N_('Hareket denklemi J·dω/dt = Tm(s, U) − TL(ω) dördüncü mertebe Runge–Kutta ile çözülür. Motor momenti çift kafes eşdeğer devresinden (etiket verisinden uydurulur; kilitli rotor empedansı statik kalkışla aynıdır, moment etiket noktalarına düzeltilir), üretici eğrisinden ya da kullanıcı devresinden gelir. Ağ, motorun o anki hat empedansıyla her adımda yük akışıyla çözülür (adım içinde Thevenin eşdeğeri). Elektromanyetik geçici olaylar (ilk tepe akımı, geçiş darbesi) modellenmez; jeneratör x′d arkasında sabit E′ ile (AVR yok). Atalet ve yük momenti üretici / proses verisidir; girilmeyenler kabul olarak işaretlenir.');
 
 export function renderDyn(el) {

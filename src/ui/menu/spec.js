@@ -115,7 +115,7 @@ export const MENUS = Object.freeze([
     L(N_('Raporlar'), [['RAPOR', N_('Elektrik hesap raporu (PDF)')], 'RAPORLAR', ['RAPORPDF', N_('Rapor kitabı (PDF, yer imli)')], ['RAPORXLSX', N_('Raporlar (XLSX)')], 'AYDRAPOR', 'GESRAPOR', 'KAYIPRAPOR', 'PROJEPAKET']),
   ] },
   { id: 'window', label: N_('Pencere'), items: [
-    'MODULLER', { label: N_('Paletler'), dynamic: 'palettes' }, ['HIDEPALETTES', N_('Tüm paletleri gizle')], ['SHOWPALETTES', N_('Tüm paletleri göster')], 'PALETDUZENI', '-',
+    'MODULLER', { label: N_('Paletler'), dynamic: 'palettes' }, ['HIDEPALETTES', N_('Tüm paletleri gizle')], ['SHOWPALETTES', N_('Tüm paletleri göster')], 'PALETDUZENI', 'PALETSAYDAMLIK', '-',
     ['COMMANDLINE', N_('Komut satırı')], ['TEXTSCR', N_('Komut geçmişi penceresi')], '-',
     L(N_('Çizim sekmeleri'), [['NEXTDRAWING', N_('Sonraki çizim')], ['PREVDRAWING', N_('Önceki çizim')], '-', ['CLOSEALLOTHER', N_('Diğer çizimleri kapat')], ['CLOSEALL', N_('Tüm çizimleri kapat')], ['RESTORESESSION', N_('Son oturumdaki çizimleri aç')], '-', ['FILETAB', N_('Sekme çubuğunu göster')], ['FILETABCLOSE', N_('Sekme çubuğunu gizle')]]),
     { label: N_('Çalışma alanları'), dynamic: 'workspaces' }, ['WSSAVE', N_('Geçerli düzeni farklı kaydet…')], 'WSSETTINGS', 'WSRESET',
