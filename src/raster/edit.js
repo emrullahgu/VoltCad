@@ -5,6 +5,7 @@ import { isRaster, isSpaceBlock } from './image.js';
 import { rebuildImages } from './store.js';
 
 const up = (s) => String(s ?? '').toUpperCase();
+const normH = (h) => up(h).trim().replace(/^0+/, '');
 const clone = (e) => structuredClone(e);
 export const sameDef = (e, d) => isRaster(e) && !!e._idef && (d.anyKey || up(e._idef.key) === up(d.key)) && e._idef.path === d.path;
 /** Dış referans içeriği başka dosyaya aittir, burada değiştirilmez */
@@ -64,6 +65,8 @@ function* allEntities(doc) {
 export function detachDef(doc, cur, d, label) {
   const h = new Set();
   for (const e of allEntities(doc)) if (sameDef(e, d) && e._idef.h0) h.add(e._idef.h0);
+  // yorumlanamadan (ham) taşınan altlık hâlâ bu tanımı gösteriyorsa tanım dosyada kalır (r6)
+  for (const e of allEntities(doc)) if (e?.type === 'PDFUNDERLAY' && e._pass?.raw) for (const [c, v] of e._pass.raw) if (c === 340) for (const x of h) if (normH(x) === normH(v)) h.delete(x);
   const before = doc._raster || null;
   const after = [...(before?.removed || []), ...h];
   // yalnız 'removed' geri alınır: arada değişen çerçeve ayarı (IMAGEFRAME) korunur

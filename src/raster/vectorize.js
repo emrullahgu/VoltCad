@@ -24,8 +24,10 @@ export function otsu(g) {
 }
 /** Zhang–Suen inceltme, yerinde. b: 1 çizgi; kenar pikselleri 0 olmalı */
 export function thin(b, w, h) {
+  // yalnız boş komşusu olan pikseller silinebilir: her turda sınır listesi gezilir (dolu alanda alan × yarıçap yerine alan kadar iş)
+  const N8 = [-w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1], inq = new Uint8Array(b.length);
   let act = [];
-  for (let i = 0; i < b.length; i++) if (b[i]) act.push(i);
+  for (let i = 0; i < b.length; i++) if (b[i] && !(b[i - w] && b[i - w + 1] && b[i + 1] && b[i + w + 1] && b[i + w] && b[i + w - 1] && b[i - 1] && b[i - w - 1])) { act.push(i); inq[i] = 1; }
   for (let on = true; on;) {
     on = false;
     for (let s = 0; s < 2; s++) {
@@ -39,7 +41,7 @@ export function thin(b, w, h) {
         if (s ? (p2 && p4 && p8) || (p2 && p6 && p8) : (p2 && p4 && p6) || (p4 && p6 && p8)) continue;
         del.push(i);
       }
-      if (del.length) { on = true; for (const i of del) b[i] = 0; act = act.filter((i) => b[i]); }
+      if (del.length) { on = true; for (const i of del) b[i] = 0; act = act.filter((i) => b[i]); for (const i of del) for (const d of N8) { const j = i + d; if (b[j] && !inq[j]) { inq[j] = 1; act.push(j); } } }
     }
   }
   return b;

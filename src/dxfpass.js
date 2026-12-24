@@ -1245,17 +1245,22 @@ function writeNod(w, st) {
   if (!rootH) return;
   const have = new Set();
   for (let i = ni + 1; i < ne; i++) if (P[i][0] === 3) have.add(up(P[i][1]));
-  const entries = [], roots = [];
+  const entries = [], roots = [], gone = new Set((w.doc?._raster?.removed || []).map(normH));
+  let objs = nod.objs;
   for (const [key, h] of Object.entries(nod.keys)) {
     if (have.has(up(key)) || !nod.objs[h] || dropObj(w, nod.objs[h])) continue;
-    if (/^ACAD_(IMAGE_DICT|PDFDEFINITIONS)$/.test(up(key)) && w.doc?._raster?.removed?.length) continue; // Ü2.4: son resim de ayrıldı; tanımı geri gelmesin
+    if (gone?.size && /^ACAD_(IMAGE_DICT|PDFDEFINITIONS)$/.test(up(key))) { // Ü2.4: ayrılan tanım geri gelmesin; öbür tanımlar kalır (r6)
+      const rec = nod.objs[h].filter((p, i, a) => !((p[0] === 3 && gone.has(normH(a[i + 1]?.[1]))) || ((p[0] === 350 || p[0] === 360) && a[i - 1]?.[0] === 3 && gone.has(normH(p[1])))));
+      if (!rec.some((p) => p[0] === 3)) continue;
+      objs = { ...objs, [h]: rec };
+    }
     roots.push(h);
     entries.push([3, enc(w, key)], [350, map.get(h) || h]);
   }
   if (!roots.length) return;
   const out = [];
   st.pclsAll = nod.pcls; // Ü2.7
-  emitTree(nod.objs, roots, map, () => rootH, nod.cls, w, st, out);
+  emitTree(objs, roots, map, () => rootH, nod.cls, w, st, out);
   P.splice(ne, 0, ...entries);
   appendObjects(w, out);
   st.stats.nod = roots.length;

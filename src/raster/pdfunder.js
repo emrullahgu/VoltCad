@@ -85,7 +85,7 @@ export function underlayFromRaw(raw, defs, xd = []) {
   const W = Math.max(...clip.map((p) => p.x * PT_IN), clip.length ? 1 : 595.28), H = Math.max(...clip.map((p) => p.y * PT_IN), clip.length ? 1 : 841.89);
   const lay = [];
   for (let i = 0, on = false; i < xd.length; i++) { if (xd[i][0] === 1001) on = up(xd[i][1]) === APP; else if (on && xd[i][0] === 1000) lay.push(decU(xd[i][1])); }
-  return {
+  const g = {
     position: { x: v[10], y: v[20], z: v[30] || 0 },
     uPixel: { x: (sx / PT_IN) * Math.cos(a), y: (sx / PT_IN) * Math.sin(a), z: 0 }, vPixel: { x: (-sy / PT_IN) * Math.sin(a), y: (sy / PT_IN) * Math.cos(a), z: 0 }, imageSize: { x: W, y: H },
     flags: (fl & 2 ? IMG_SHOW | IMG_SHOW_ROTATED : 0) | (fl & 1 ? IMG_CLIP : 0), clipping: fl & 1 && clip.length > 1 ? 1 : 0, clipMode: fl & 16 ? 1 : 0, contrast: v[281] ?? 100, fade: v[282] ?? 0,
@@ -93,7 +93,11 @@ export function underlayFromRaw(raw, defs, xd = []) {
     clippingBoundaryPath: clip.length > 1 ? clip.map((p) => ({ x: p.x * PT_IN - 0.5, y: H - p.y * PT_IN - 0.5 })) : fullPath(W, H),
     _idef: { ...d }, _und: { mono: fl & 4 ? 1 : 0, bg: fl & 8 ? 1 : 0, lay, sz: 0, ...(fl & ~31 ? { hi: fl & ~31 } : {}), ...(x.length ? { x } : {}), ...(Math.abs((v[43] ?? sx) - sx) > 1e-9 ? { sz3: v[43] } : {}) },
   };
+  if (x.some((p) => p[0] === 12)) g._und.cs = clipSig({ type: 'PDFUNDERLAY', ...g });
+  return g;
 }
+/** Kırpma sınırının imzası: ters kırpmanın türetilmiş köşeleri (12/22) yalnız sınır değişmediyse geri yazılır */
+const clipSig = (e) => JSON.stringify([underlayIdentity(e).clip, e.clipMode ? 1 : 0]);
 let ready = false;
 export const enablePdfUnderlays = () => { ready = true; };
 /** Geçiş verisiyle gelen ham PDFUNDERLAY'leri yerel nesneye çevirir (dxfpass.js applyPassthrough). Dönüş: çevrilen sayısı */
@@ -127,7 +131,8 @@ export function underlayGroups(e) {
     if (e.clippingBoundaryType === 1) { const X = pts.map((p) => p[0]), Y = pts.map((p) => p[1]); pts = [[Math.min(...X), Math.min(...Y)], [Math.max(...X), Math.max(...Y)]]; }
     for (const [x, y] of pts) out.push([11, x], [21, y]);
   }
-  for (const p of U.x || []) out.push([p[0], String(p[1])]);
+  const stale = U.cs != null && U.cs !== clipSig(e);
+  for (const p of U.x || []) if (!stale || ![12, 22, 170].includes(p[0])) out.push([p[0], String(p[1])]);
   return out;
 }
 
@@ -135,12 +140,16 @@ const states = new WeakMap();
 /** dxfpass.js kurar (nodHandle): ham varlıklarla aynı tutamaç eşlemesi. İçe aktarma döngüsü olmasın diye bağ ters yönde */
 export const link = { nod: () => null };
 const handle = (w, h) => (h && (link.nod(w, normH(h)) || w.handles?.keep?.(h))) || w.H();
+const sameFile = (a, b) => a.path === b.path && String(a.page) === String(b.page);
 function stateOf(w) {
   let st = states.get(w);
-  if (!st) states.set(w, (st = { defs: new Map(), n: 0, src: sourceDefs(w.doc) }));
+  if (!st) {
+    states.set(w, (st = { defs: new Map(), n: 0, src: sourceDefs(w.doc), live: new Set() }));
+    // hâlâ özgün dosyasını gösteren tanımlar: başka çizimden gelen (bağlanan dış referans, eklenen blok) aynı adlı altlık bunları ele geçirmesin
+    for (const e of docEntities(w.doc)) if (isPdfUnderlay(e) && e._idef) { const s = st.src.find((q) => q.h0 === e._idef.h0 && up(q.key) === up(e._idef.key) && sameFile(q, e._idef)); if (s) st.live.add(s); }
+  }
   return st;
 }
-const sameFile = (a, b) => a.path === b.path && String(a.page) === String(b.page);
 /** Aynı ad + aynı dosya / sayfa = aynı tanım; başka dosyayı gösteren aynı ad yeni ad alır. Yolu değişen özgün tanım tutamacını korur */
 function defFor(w, st, d) {
   const base = d.key || defKeyOf(d.path, d.page);
@@ -148,8 +157,9 @@ function defFor(w, st, d) {
     const key = n === 1 ? base : `${base}_${n}`, r = st.defs.get(up(key));
     if (r) { if (sameFile(r.d, d)) return r; continue; }
     const own = st.src.find((q) => up(q.key) === up(key));
-    if (own && !sameFile(own, d) && own.h0 !== d.h0) continue; // kaynaktaki başka tanımın adı
-    const x = { key, d, re: [], h: handle(w, own?.h0 || d.h0) };
+    if (own && !sameFile(own, d) && (own.h0 !== d.h0 || st.live.has(own))) continue; // kaynaktaki başka tanımın adı
+    // d.h0 başka dosyanın tutamacı olabilir (bağlanan referans): kaynakta karşılığı olmayan tutamaç ancak boşsa kullanılır, sözlük ağacına çözülmez
+    const x = { key, d, own, re: [], h: own ? handle(w, own.h0) : (d.h0 && !link.nod(w, normH(d.h0)) && w.handles?.keep?.(d.h0)) || w.H() };
     st.defs.set(up(key), x);
     return x;
   }
@@ -169,7 +179,7 @@ export function underlayDxfFinalizer(w) {
   const st = states.get(w);
   if (!st?.n) return; // altlık yok: kaynağın kullanılmayan tanımlarını dxfpass.js taşır
   const P = w.P;
-  for (const d of st.src) if (![...st.defs.values()].some((r) => r.d.h0 === d.h0 || up(r.key) === up(d.key))) defFor(w, st, d);
+  for (const d of st.src) if (![...st.defs.values()].some((r) => r.own === d)) defFor(w, st, d);
   const os = w.find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1]?.[1] === 'OBJECTS');
   const root = os < 0 ? -1 : w.find((p) => p[0] === 0 && p[1] === 'DICTIONARY', os);
   if (root < 0 || P[root + 1][0] !== 5) return;
@@ -189,13 +199,16 @@ export function underlayDxfFinalizer(w) {
     .flatMap(([c, cpp, fl, ent, n]) => [[0, 'CLASS'], [1, c], [2, cpp], [3, 'ObjectDBX Classes'], [90, fl], [91, String(n)], [280, '0'], [281, ent]]));
 }
 
+function* docEntities(doc) {
+  for (const it of doc?.items?.values?.() || []) yield it?.e;
+  for (const L of doc?.layouts || []) { if (L?._doc) for (const it of L._doc.items.values()) yield it?.e; else yield* L?.entities || []; }
+  for (const [n, b] of doc?.blocks || []) if (!isSpaceBlock(n)) yield* b?.entities || [];
+}
 const defKeyOf = (path, page) => `${(stemOf(path) || 'PDF').slice(0, 200)} - ${page || 1}`;
 /** Çizimde kullanılmayan tanım adı (AutoCAD gibi "dosya - sayfa") */
 export function freePdfKey(doc, path, page) {
-  const used = new Map(), put = (d) => { if (d && !used.has(up(d.key))) used.set(up(d.key), d); }, one = (e) => { if (isPdfUnderlay(e)) put(e._idef); };
-  for (const it of doc.items.values()) one(it.e);
-  for (const L of doc.layouts || []) { if (L._doc) for (const it of L._doc.items.values()) one(it.e); else for (const e of L.entities || []) one(e); }
-  for (const [n, b] of doc.blocks) if (!isSpaceBlock(n)) for (const e of b?.entities || []) one(e);
+  const used = new Map(), put = (d) => { if (d && !used.has(up(d.key))) used.set(up(d.key), d); };
+  for (const e of docEntities(doc)) if (isPdfUnderlay(e)) put(e._idef);
   sourceDefs(doc).forEach(put);
   const base = defKeyOf(path, page), want = { path, page: String(page) };
   let k = base;

@@ -868,7 +868,7 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
           else if (op === OPS.fill || op === OPS.eoFill) emitFill(cf, m, oc);
           else if (op === OPS.fillStroke || op === OPS.eoFillStroke || op === OPS.closeFillStroke || op === OPS.closeEOFillStroke) {
             emitFill(cf.map((s) => ({ ...s, segs: s.segs.slice() })), m, oc);
-            emitStroke(subs, m, oc, rel === 'in');
+            emitStroke(subs, m, oc, rel === 'in' && (op === OPS.closeFillStroke || op === OPS.closeEOFillStroke)); // B / B*: açık yolun kapanış çizgisi çizilmez
           }
           break;
         }

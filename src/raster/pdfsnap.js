@@ -6,15 +6,15 @@ import { imgOrigin, imgU, imgV, clipOn, clipInverted, clipPixels, worldToPixel }
 import { layOf, pageOf } from './pdfunder.js';
 import { env } from './pdfrender.js';
 
-const N = 128, MAX_ENTS = 200000, MAX_NEAR = 200;
+const N = 128, MAX_ENTS = 200000, MAX_NEAR = 200, MAX_SCAN = 2000;
 /** Sayfa nesneleri → {near(x, y, r)}: r puntoluk karede kutusu değen şekiller */
 export function snapIndex(ents, W, H) {
-  const cell = Math.max(W, H) / N, map = new Map(), shapes = [], c = (v) => Math.max(0, Math.min(N, Math.floor(v / cell)));
+  const cell = Math.max(W, H) / N, map = new Map(), shapes = [], boxes = [], c = (v) => Math.max(0, Math.min(N, Math.floor(v / cell)));
   const put = (i, x, y) => { const k = x * (N + 1) + y, a = map.get(k); if (a) a.push(i); else map.set(k, [i]); };
   for (const e of ents) for (const sh of entityShapes(e) || []) {
     const b = shapeBox(sh), i = shapes.length;
     if (!b.every(Number.isFinite)) continue;
-    shapes.push(sh);
+    shapes.push(sh); boxes.push(b);
     const y0 = c(b[1]), y1 = c(b[3]);
     for (let x = c(b[0]), x1 = c(b[2]); x <= x1; x++) {
       let p = y0, q = y1;
@@ -28,10 +28,13 @@ export function snapIndex(ents, W, H) {
   return {
     size: shapes.length,
     near(x, y, r) {
-      const out = new Set();
-      for (let i = c(x - r), n = c(x + r); i <= n; i++) for (let j = c(y - r), m = c(y + r); j <= m; j++) for (const k of map.get(i * (N + 1) + j) || []) {
-        const b = shapeBox(shapes[k]);
-        if (b[0] <= x + r && b[2] >= x - r && b[1] <= y + r && b[3] >= y - r) out.add(k);
+      const out = new Set(), cx = c(x), cy = c(y), i0 = c(x - r), i1 = c(x + r), j0 = c(y - r), j1 = c(y + r), far = Math.max(cx - i0, i1 - cx, cy - j0, j1 - cy);
+      const cell2 = (i, j) => { for (const k of map.get(i * (N + 1) + j) || []) { const b = boxes[k]; if (b[0] <= x + r && b[2] >= x - r && b[1] <= y + r && b[3] >= y - r) out.add(k); } };
+      // imleçten dışa doğru halka halka; uzaktan bakarken (karede binlerce çizgi) yakındakiler yeter
+      for (let q = 0; q <= far && out.size < MAX_SCAN; q++) for (let i = Math.max(i0, cx - q); i <= Math.min(i1, cx + q); i++) {
+        if (Math.abs(i - cx) === q) { for (let j = Math.max(j0, cy - q); j <= Math.min(j1, cy + q); j++) cell2(i, j); continue; }
+        if (cy - q >= j0) cell2(i, cy - q);
+        if (cy + q <= j1) cell2(i, cy + q);
       }
       return [...out].map((i) => ({ i, sh: shapes[i] }));
     },

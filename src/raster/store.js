@@ -152,10 +152,14 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
       if (!todo.length) break;
       const seen = new Set(), sizeOf = (p, n) => (seen.has(p) ? 0 : (seen.add(p), n || 0)); // aynı PDF'in sayfaları bir kez sayılır
       let total = 0; for (const r of st.files.values()) if (r.st === 'ok') total += sizeOf(r.path, r.size);
+      const reads = new Map(), left = new Map(); // çok sayfalı PDF diskten bir kez okunur
+      for (const r of todo) if (r.pdf) left.set(r.path, (left.get(r.path) || 0) + 1);
+      const readFor = (rec, q) => { if (!rec.pdf) return io.read(q); if (!reads.has(rec.path)) reads.set(rec.path, Promise.resolve().then(() => io.read(q))); return reads.get(rec.path); };
+      const done = (rec) => { if (!rec.pdf) return; const n = left.get(rec.path) - 1; left.set(rec.path, n); if (!n) reads.delete(rec.path); };
       const one = async (rec) => {
         const c = imageCandidates(rec.path, { host, dirs: [...xrefDirs(blocks, rec.path), ...sup] });
         let res = null, got = null;
-        try { got = await io.read({ paths: c.paths, host, name: rec.path }); } catch (err) { got = { why: 'bad' }; console.warn('Resim okunamadı', err?.message || err); }
+        try { got = await readFor(rec, { paths: c.paths, host, name: rec.path }); } catch (err) { got = { why: 'bad' }; console.warn('Resim okunamadı', err?.message || err); }
         if (got?.bytes) {
           const b = got.bytes instanceof Uint8Array ? got.bytes : new Uint8Array(got.bytes);
           if (b.length > MAX_FILE || total + (seen.has(rec.path) ? 0 : b.length) > MAX_TOTAL) res = { st: 'big' };
@@ -173,7 +177,7 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
         sum[res.st === 'ok' ? 'ok' : 'fail']++;
       };
       let i = 0;
-      await Promise.all(Array.from({ length: PARALLEL }, async () => { while (i < todo.length && st.gen === gen) await one(todo[i++]); }));
+      await Promise.all(Array.from({ length: PARALLEL }, async () => { while (i < todo.length && st.gen === gen) { const rec = todo[i++]; await one(rec); done(rec); } }));
       rebuildImages(doc);
     }
     if (sum.ok || sum.fail) onSettled?.(doc, sum);

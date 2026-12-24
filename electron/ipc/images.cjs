@@ -40,7 +40,7 @@ function isImageBytes(b) {
   return a.startsWith('\x89PNG') || a.startsWith('\xff\xd8') || a.startsWith('GIF8') || a.startsWith('BM') || a.startsWith('II*\0') || a.startsWith('MM\0*') || (a.startsWith('RIFF') && a.slice(8) === 'WEBP');
 }
 
-const isPdfBytes = (b) => !!b && b.length >= 8 && b.toString('latin1', 0, 5) === '%PDF-';
+const isPdfBytes = (b) => !!b && b.length >= 8 && b.toString('latin1').includes('%PDF-'); // imza ilk 1 KB içinde olabilir (başında yazıcı / posta başlığı olan PDF)
 
 function createImageStore({ fs = nodeFs, path = nodePath, platform = process.platform, userData, isTrusted = () => false }) {
   const cfgFile = () => path.join(typeof userData === 'function' ? userData() : userData, CONFIG);
@@ -84,9 +84,9 @@ function createImageStore({ fs = nodeFs, path = nodePath, platform = process.pla
       const st = await fh.stat();
       if (!st.isFile()) return null;
       if (st.size > MAX_BYTES) return { path: p, why: 'big' };
-      const head = Buffer.alloc(12);
-      await fh.read(head, 0, 12, 0);
-      if (!(/\.pdf$/i.test(p) ? isPdfBytes(head) : isImageBytes(head))) return { path: p, why: 'bad' };
+      const pdf = /\.pdf$/i.test(p), head = Buffer.alloc(pdf ? 1024 : 12);
+      await fh.read(head, 0, head.length, 0);
+      if (!(pdf ? isPdfBytes(head) : isImageBytes(head))) return { path: p, why: 'bad' };
       const buf = Buffer.alloc(st.size);
       let n = 0;
       while (n < buf.length) { const { bytesRead } = await fh.read(buf, n, buf.length - n, n); if (!bytesRead) break; n += bytesRead; }
