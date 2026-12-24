@@ -285,9 +285,10 @@ function dimSpace(e, s, paper, vp) {
   if (dimKind(e) !== 'ang') e._lfac = +((e._lfac || 1) / s).toPrecision(12);
   const r = e._dassoc?.r, n = dimSlots(e).length;
   if (paper) { // z: katsayıya uygulanmış oran — bağ kurulurken ikinci kez çarpılmasın (transdim.js TRANS.scale)
-    if (vp?.uid && dimKind(e) === 'lin') e._dassoc = { v: 1, r: Array.from({ length: n }, (_, i) => ({ ...(r?.[i]?.v ? {} : r?.[i]), v: vp.uid, z: s, f: e._lfac })) };
+    if (vp?.uid && ['lin', 'ang'].includes(dimKind(e)) && r?.some((x) => x && !x.v)) e._dassoc = { ...e._dassoc, r: r.map((x) => (x ? { ...x, v: vp.uid, z: s, ...(dimKind(e) === 'lin' ? { f: e._lfac } : {}) } : null)) }; // bağsız uç bağsız kalır
+    else if (vp?.uid && dimKind(e) === 'lin') e._dassoc = { v: 1, r: Array.from({ length: n }, (_, i) => ({ v: vp.uid, z: s, f: e._lfac })) };
   } else if (r) {
-    if (vp && r.every((x) => x?.v === vp.uid)) e._dassoc = { v: 1, r: r.map(({ v, z, f, ...x }) => { void v; void z; void f; return x; }) };
+    if (vp && r.some(Boolean) && r.every((x) => !x || x.v === vp.uid)) e._dassoc = { v: 1, r: r.map((x) => { if (!x) return null; const { v, z, f, ...q } = x; void v; void z; void f; return q; }) };
     else delete e._dassoc;
   }
 }

@@ -105,5 +105,5 @@ export function rebindTransDims(model) {
 /** Aynı oranlı, ölçünün bütün noktalarını şimdiki yerinde veren pencere */
 function twin(vps, e, ref, place) {
   const refs = e._dassoc.r, P = e.subDefinitionPoint1 && !e._kind ? [e.subDefinitionPoint1, e.subDefinitionPoint2] : [e.centerPoint, e.firstPoint, e.arcPoint];
-  return vps.find((vp) => vpValid(vp) && Math.abs(vpMap(vp).k / (ref.z || NaN) - 1) < 1e-6 && refs.every((r, i) => { const q = r?.v && P[i] && place(vp, r, [P[i].x, P[i].y]); return q && Math.hypot(q.p[0] - P[i].x, q.p[1] - P[i].y) < 1e-4 * Math.max(1, vp.width / 100); })) || null;
+  return vps.find((vp) => vpValid(vp) && Math.abs(vpMap(vp).k / (ref.z || NaN) - 1) < 1e-6 && refs.some(Boolean) && refs.every((r, i) => { if (!r) return true; const q = r.v && P[i] && place(vp, r, [P[i].x, P[i].y]); return q && Math.hypot(q.p[0] - P[i].x, q.p[1] - P[i].y) < 1e-4 * Math.max(1, vp.width / 100); })) || null;
 }

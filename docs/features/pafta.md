@@ -54,7 +54,7 @@ Model sekmesinde `VPORTS` ekranı 2, 3 ya da 4 bölmeye ayırır; her bölme ayn
 
 - Etkin olmayan bölmeye tık ya da tekerlek onu etkinleştirir. Komut sürerken de geçilir: çizginin bir ucu bir bölmede, öbürü başka bölmede verilebilir.
 - `Single` tek bölmeye döner, `Join` bölmeyi etkin bölmeyle birleştirir (sonuç dikdörtgen olmalı), `Toggle` önceki düzene geçer, `Save` / `Restore` / `Delete` adlı düzenleri yönetir.
-- Bölmeler görünümdür: geri alma adımı oluşturmaz. `.vcad`, DXF (tam yazım) ve DWG (R2000 yazımı) dosyalarında VPORT tablosuyla saklanır.
+- Bölmeler görünümdür: geri alma adımı oluşturmaz. `.vcad`, DXF ve DWG (R2000 yazımı) dosyalarında VPORT tablosuyla saklanır.
 - Tam DXF ve R2000 DWG yazımı bölme yokken de geçerli model görünümünü yazar.
 
 ## Kâğıttan modele yakalama ve ölçü
@@ -71,7 +71,7 @@ Model sekmesinde `VPORTS` ekranı 2, 3 ya da 4 bölmeye ayırır; her bölme ayn
 - Dönük MSPACE'te yazı düzenleme önizlemesi dönmez.
 - `MSPACE` ve `VPMAX` içinde kaydırma ve yakınlaştırma her karede tam çizilir; çok büyük çizimde model sekmesinden yavaştır.
 - Model bölmeleri plandır: dosyadaki 3B bakışlı ya da dönük bölme düzeni alınmaz. Karşılaştırma ve sayım gibi ek işaretler yalnız etkin bölmede çizilir. Tek görünümlü dosya kayıtlı görünümüyle değil, sığdırılarak açılır.
-- Açılan DXF yamayla ya da DWG yerinde kaydedilirse dosyanın özgün VPORT kayıtları kalır; bölmeler yazılmaz.
+- Açılan DXF yamayla kaydedilirken VPORT kaydı yalnız bölme düzeni ya da adlı düzen değiştiyse yenilenir; yalnız kaydırma ve yakınlaştırma yazılmaz. Açılan DWG yerinde kaydedilirse dosyanın özgün VPORT kayıtları kalır; bölmeler yazılmaz.
 - 3B bakış yönlü pencereler plan olarak çizilir.
 - Yarıçap, çap, koordinat ve yay uzunluğu ölçüleri pencere içindeki nesneye bağlanmaz; `MSPACE` içinde ölçülendirin.
 - Pencerede bağlı ölçü DXF ve DWG'ye katsayılı (`DIMLFAC`) ölçü olarak yazılır; AutoCAD'in alanlar arası ilişkisi (DIMASSOC nesnesi) yazılmaz, bağ VoltCAD'de sürer.

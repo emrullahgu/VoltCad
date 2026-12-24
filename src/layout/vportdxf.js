@@ -17,8 +17,19 @@ export function vportRecords(doc, r = null) {
     const e = doc.extents?.(false), a = 1.6;
     if (e) out.set('*Active', [{ ...one, cx: (e[0] + e[2]) / 2, cy: (e[1] + e[3]) / 2, h: Math.max(e[3] - e[1], (e[2] - e[0]) / a) * 1.05, a }]);
   }
-  for (const [k, T] of Object.entries(P?.saved || {})) if (sized(T)) out.set(k, conf(T, T.W, T.H));
+  for (const [k, T] of Object.entries(P?.saved || {})) if (sized(T)) { const L = conf(T, T.W, T.H); L.unshift(...L.splice(T.act, 1)); out.set(k, L); }
   for (const [k, L] of out) if (!L.every((q) => fin(q.cx) && fin(q.cy) && fin(q.h) && q.h > 0 && fin(q.a) && q.a > 0)) out.delete(k);
+  return out;
+}
+
+/**
+ * DXF kaynak yaması (src/dxf/patchwriter.js): AD → düzenin özeti. '*ACTIVE' yalnız bölme kutularıyla karşılaştırılır (kaydırma ve
+ * yakınlaştırma çizim değişikliği değildir: değişmeyen dosya aynen yazılır); adlı düzen görünümleriyle.
+ */
+export function vportSig(doc) {
+  const P = packTiles(doc), out = new Map();
+  if (P?.cur) out.set('*ACTIVE', JSON.stringify(P.cur.list.map((q) => q.box.map((v) => +v.toFixed(6))).sort()));
+  for (const [k, T] of Object.entries(P?.saved || {})) out.set(k.trim().toUpperCase(), JSON.stringify(T));
   return out;
 }
 
