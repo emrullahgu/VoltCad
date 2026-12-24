@@ -157,12 +157,13 @@ export function rescaleHatch(e, ch) {
 }
 /** Türe özgü grubu değiştirilemeyen nesne: istenen değişiklik sessizce yok sayılmaz */
 function refuseChanged(base, items, codes = null) {
-  const own = entToList(0, base), k0 = own.findLastIndex((x) => car(x) === 100), seen = new Map();
+  const own = entToList(0, base), k0 = own.findLastIndex((x) => Number(car(x)) === 100), seen = new Map(), all = (l, code) => l.filter((v) => Number(car(v)) === code);
   for (const x of own.slice(k0 + 1)) {
     const code = Number(car(x)); if (code < 0 || [6, 8, 39, 48, 60, 62, 67, 370, 410, 420].includes(code) || (codes && !codes.includes(code))) continue;
     const n = seen.get(code) || 0; seen.set(code, n + 1);
-    const y = items.filter((v) => Number(car(v)) === code)[n];
-    if (y !== undefined && !equal(cdr(x), cdr(y), 1e-9)) throw new LispError(t('entmod: {type} nesnesinin {code} grubu değiştirilemez', { type: dxfType(base), code }));
+    // tek grupta sonuncusu geçerlidir (sona eklenen); yinelenen grupta (köşeler) sıra ve sayı aynı kalmalı
+    const ys = all(items, code), many = all(own.slice(k0 + 1), code).length, y = many > 1 ? ys[n] : ys.at(-1);
+    if ((y !== undefined && !equal(cdr(x), cdr(y), 1e-9)) || (many > 1 && ys.length > many)) throw new LispError(t('entmod: {type} nesnesinin {code} grubu değiştirilemez', { type: dxfType(base), code }));
   }
 }
 
@@ -276,7 +277,7 @@ export function listToEnt(list, base = null, { layer = '0' } = {}) {
   if (type === 'INSERT') for (const k of ['xScale', 'yScale', 'zScale']) if (e[k] === 0 && base?.[k] !== 0) throw new LispError(t('ölçek sıfır olamaz'));
   if (type === 'ELLIPSE' && e.axisRatio !== base?.axisRatio && !(e.axisRatio > 0 && e.axisRatio <= 1 + 1e-9)) throw new LispError(t('elips eksen oranı 0 ile 1 arasında olmalı'));
   if (!base && (type === 'ARC' || type === 'CIRCLE')) e.extrusionDirection ??= { ...Z };
-  const xd = items.find((x) => Number(car(x)) === -3); if (xd) putXdata(e, xd);
+  for (const xd of items) if (Number(car(xd)) === -3) putXdata(e, xd); // sona eklenen -3 grubu da geçerlidir
   return e;
 }
 
@@ -318,12 +319,16 @@ export function compileFilter(filter) {
     if (code === -3) { const apps = asList(v).map((g) => up(car(g))); return (l, e) => apps.every((a) => !!xdataList(e || l.e, [a])); }
     const ops = op.split(',').map((s) => s.trim());
     for (const o of ops) rel(o, 1, 1);
+    // aynı metnin / tür adının seçenekleri: olumlu eşleşme herhangi biriyle aranır, olumsuzluk (/=, "~kalıp") sonuca bir kez uygulanır
+    const ne = ['!=', '/=', '<>'].includes(op), pats = typeof v === 'string' && (code === 0 || code === 1) ? v.split(/(?<!`),/) : null;
+    const alt = (vals) => pats.some((p) => { const neg = p[0] === '~', q = neg ? p.slice(1).replace(/^~/, '`~') : p; return vals.some((a) => typeof a === 'string' && wcmatch(a, q, true)) !== neg; }) !== ne;
     return (x) => {
       const vals = x.list.filter((g) => Number(car(g)) === code).map(value);
       if (!vals.length && code in DEFAULTS) vals.push(DEFAULTS[code]);
       if (code === 0 && x.e.type === 'POLYLINE2D') vals.push('POLYLINE');
       if (code === 1 && x.e.type === 'MTEXT') vals.push(cleanMText(String(x.e.text || '')));
       if (code === 2 && x.e.type !== 'INSERT' && x.e.type !== 'HATCH' && x.e.type !== 'ATTDEF') return op === '!=' || op === '/=' || op === '<>';
+      if (pats && vals.length) return alt(vals);
       const one = (a) => {
         if (typeof v === 'string') { const m = typeof a === 'string' && (STR_CODES.has(code) ? wcmatch(a, v, true) : a === v); return ['!=', '/=', '<>'].includes(op) ? !m : m; }
         if (Array.isArray(v)) { const q = asList(a); return Array.isArray(a) && v.every((n, j) => q[j] == null || rel(ops[Math.min(j, ops.length - 1)], toNum(q[j]), toNum(n))); }
@@ -500,7 +505,7 @@ export function installEntityFns(ip) {
         break;
       }
       case 'attrib': locked(r.it); { const na = checked(l, r.e); doc().modifyIds('LISP entmod', [r.it.id], (e) => { e.attribs[r.k] = { ...na, type: e.attribs[r.k].type || 'ATTRIB' }; }); } break;
-      case 'vertex': { locked(r.it); const q = asList(l).find((x) => x != null && Number(car(x)) === 10); if (q) { const p = toPoint(cdr(q)); doc().modifyIds('LISP entmod', [r.it.id], (e) => { Object.assign(e.vertices[r.k], { x: p[0], y: p[1], z: p[2] }); }); } break; }
+      case 'vertex': { locked(r.it); const q = asList(l).findLast((x) => x != null && Number(car(x)) === 10); if (q) { const p = toPoint(cdr(q)); doc().modifyIds('LISP entmod', [r.it.id], (e) => { Object.assign(e.vertices[r.k], { x: p[0], y: p[1], z: p[2] }); }); } break; }
       case 'blockent': {
         noTables();
         const ents = [...r.B.entities]; ents[r.k] = checked(l, r.e);
@@ -514,9 +519,11 @@ export function installEntityFns(ip) {
   });
   d('ENTUPD', ([en]) => (resolve(en) ? en : null));
 
+  /** Listedeki grubun değeri; aynı kod birden çoksa sonuncusu geçerlidir (listToEnt gibi) */
+  const lastGroup = (l) => { const items = asList(l); return (code) => { const it = items.findLast((x) => x != null && Number(car(x)) === code); return it == null ? undefined : it instanceof Cons ? it.cdr : cdr(it); }; };
   /** LAYER / STYLE kaydı oluşturur ya da günceller */
   function putTable(l, r = null) {
-    const items = asList(l), get = (code) => { const it = items.find((x) => x != null && Number(car(x)) === code); return it == null ? undefined : it instanceof Cons ? it.cdr : cdr(it); };
+    const get = lastGroup(l);
     const tbl = r ? r.tbl : up(str(get(0) ?? '')), name = str(get(2) ?? ''); if (!name) throw new LispError(t('entmake: {type} için {code} grubu gerekli', { type: tbl, code: 2 }));
     const D = doc();
     if (tbl === 'LAYER') {
@@ -524,15 +531,17 @@ export function installEntityFns(ip) {
       const key = findKey(D.layers, r ? r.key : name);
       if (r && up(name) !== up(r.key)) throw new LispError(t('entmod: katman yeniden adlandırılamaz; -RENAME kullanın'));
       const lt6 = get(6) === undefined ? null : str(get(6)); if (lt6 != null && !/^continuous$/i.test(lt6) && !D.ltypes.has(up(lt6))) throw new LispError(t('çizgi tipi yüklü değil: {name}', { name: lt6 })); // katman yaratılmadan önce
+      const [aci, rgb, fl, lw, plot] = [62, 420, 70, 370, 290].map((code) => (get(code) === undefined ? undefined : toNum(get(code)))); // hatalı değer: katman yaratılmadan hata
       const L = key ? D.layers.get(key) : newLayer(D, host, name);
       commitLayer(D, host, 'LISP LAYER', L, (x) => {
-        const aci = get(62), rgb = get(420), fl = get(70);
-        if (aci !== undefined) { const n = toNum(aci), a = Math.abs(n); x.off = n < 0; if (a >= 1 && a <= 255 && a !== aciOfLayer(x)) setLayerColor(x, ACI[a], a); }
-        if (rgb !== undefined && (aci === undefined || Math.abs(toNum(aci)) === aciOfLayer(x))) setLayerColor(x, '#' + (toNum(rgb) & 0xffffff).toString(16).padStart(6, '0'));
-        if (fl !== undefined) { const f = toNum(fl); x.frozen = !!(f & 1); x.locked = !!(f & 4); }
+        const hex = rgb === undefined ? null : '#' + (rgb & 0xffffff).toString(16).padStart(6, '0'), a = Math.abs(aci ?? 0), newAci = a >= 1 && a <= 255 && a !== aciOfLayer(x);
+        const oldRgb = key && hex === String(x.color || '').toLowerCase(); // entget'ten gelen eski gerçek renk yeni ACI'yi ezmez
+        if (aci !== undefined) { x.off = aci < 0; if (newAci) setLayerColor(x, ACI[a], a); }
+        if (hex && !(newAci && oldRgb)) setLayerColor(x, hex);
+        if (fl !== undefined) { x.frozen = !!(fl & 1); x.locked = !!(fl & 4); }
         if (lt6 != null) x.lt = up(lt6);
-        if (get(370) !== undefined) { const w = toNum(get(370)); x.lw = w < 0 ? null : w; }
-        if (get(290) !== undefined) { if (toNum(get(290)) === 0) x.plot = false; else delete x.plot; }
+        if (lw !== undefined) x.lw = lw < 0 ? null : lw;
+        if (plot !== undefined) { if (plot === 0) x.plot = false; else delete x.plot; }
       });
       host.app?.onLayers?.();
       return true;
@@ -553,8 +562,7 @@ export function installEntityFns(ip) {
   const finish = (e) => { if (blk) { blk.entities.push(e); return new Ename(`E|${blk.name}|${blk.entities.length - 1}`); } const [id] = doc().addEntities('LISP entmake', [e]); return new Ename(id); };
   /** Dönüş: {en, value} — value entmake'in, en entmakex'in sonucu */
   const make = (l) => {
-    const D = doc(), items = asList(l), v0 = items.find((x) => x != null && Number(car(x)) === 0), type = up(v0 ? str(v0 instanceof Cons ? v0.cdr : cdr(v0)) : '');
-    const get = (code) => { const it = items.find((x) => x != null && Number(car(x)) === code); return it == null ? undefined : it instanceof Cons ? it.cdr : cdr(it); };
+    const D = doc(), items = asList(l), get = lastGroup(l), v0 = get(0), type = up(v0 === undefined ? '' : str(v0));
     if (type === 'LAYER' || type === 'STYLE') { putTable(l); return { en: new Ename(`T|${type}|${str(get(2))}`), value: l }; }
     if ((type === 'DICTIONARY' || type === 'XRECORD') && ip.dictMake) return { en: ip.dictMake(type, l), value: l };
     if (type === 'BLOCK') {

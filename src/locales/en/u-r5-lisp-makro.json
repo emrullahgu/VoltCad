@@ -12,6 +12,8 @@
   "yarıçap sıfırdan büyük olmalı": "radius must be greater than zero",
   "Çap: ": "Diameter: ",
   "Bitiş noktası: ": "End point: ",
+  "yay açısı sıfır ya da tam tur olamaz": "arc angle must not be zero or a full turn",
+  "reaktör: geri al / yinele olayında çizim değiştirilemez": "reactor: the drawing cannot be changed in an undo / redo event",
   "yarıçap kirişten kısa": "radius is shorter than the chord requires",
   "Kenar sayısı: ": "Number of sides: ",
   "kenar sayısı 3 ile 1024 arasında olmalı": "number of sides must be between 3 and 1024",

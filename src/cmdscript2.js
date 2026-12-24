@@ -3,7 +3,7 @@
 // betiklerinde etkileşimli araçların (iletişim kutusu, hızlı kip) yerine AutoCAD istem sırasını izler: docs/features/autolisp.md
 import { Ename, PickSet, PAUSE, LispError, toPoint } from './lisp.js';
 import { TRIM_TYPES, EXTEND_TYPES, collectEdges, trimAt, extendAt, fenceTrim, fenceExtend } from './trimmodes.js';
-import { offsetEntities } from './offset2d.js';
+import { offsetEntities, entityDistance } from './offset2d.js';
 import { explodeEntity } from './modify.js';
 import { donut } from './modify2.js';
 import { matchProps, defaultMatchSettings } from './matchprop.js';
@@ -109,7 +109,7 @@ async function trimExtend(eng) {
 // ------------------------------------------------------------------ ÖTELE / PARÇALA / ÖZELLİK EŞLE
 async function offset(eng) {
   const D = eng.doc, def = Number(eng.getVar('OFFSETDIST'));
-  let d = null, erase = false, cur = false, n = 0;
+  let d = null, erase = false, cur = false;
   while (d == null) {
     const r = await eng.ask(t('Öteleme mesafesi: '), { num: true, kws: ['Through', 'Erase', 'Layer'] });
     if (r.end) { d = def > 0 ? def : 0; break; }
@@ -120,18 +120,35 @@ async function offset(eng) {
   }
   if (!(d >= 0)) throw new LispError(t('öteleme mesafesi sıfırdan büyük olmalı'));
   eng.setVar('OFFSETDIST', d > 0 ? d : -1);
+  const hist = [], gap = { gapType: Number(eng.getVar('OFFSETGAPTYPE')) || 0 };
+  /** Son ötelemeyi geri alır → ötelemeden önceki {src, cur, multi} (geri alınacak yoksa null) */
+  const undo = () => { const h = hist.pop(); if (h) D.undo(); else eng.say(t('Geri alınacak öteleme yok')); return h || null; };
+  const over = (re) => hist.length && eng.q.length && !more(eng.q[0]) && !re.test(String(eng.q[0]));
   for (;;) {
-    if (n && eng.q.length && !more(eng.q[0]) && !/^[_.]*(E|EXIT|U|UNDO)$/i.test(String(eng.q[0]))) return;
+    if (over(/^[_.]*(E|EXIT|U|UNDO)$/i)) return;
     const r = await pick(eng, t('Ötelenecek nesneyi seçin: '), { kws: ['Exit', 'Undo'] });
     if (r.end || r.kw === 'Exit') return;
-    if (r.kw) { if (n) { D.undo(); n--; } continue; }
+    if (r.kw) { undo(); continue; }
     if (r.miss) { eng.say(t('Seçilen noktada nesne yok.')); continue; }
-    const e = D.items.get(r.id).e, q = await eng.ask(d ? t('Öteleme tarafı: ') : t('Geçiş noktası: '), { base: r.p, kws: ['Exit', 'Multiple', 'Undo'] });
-    if (q.end || q.kw === 'Exit') return; if (!q.p) continue;
-    const dd = d || throughDist(e, q.p), out = offsetEntities(e, dd, q.p[0], q.p[1], { gapType: Number(eng.getVar('OFFSETGAPTYPE')) || 0 });
-    if (!out.length) { eng.say(t('Bu nesne ötelenemiyor.')); continue; }
-    for (const x of out) { delete x.uid; delete x.handle; if (cur) x.layer = eng.ed.currentLayer; }
-    D.commit(t('Ötele'), [...(erase && !D.isLocked(D.items.get(r.id)) ? [{ id: r.id, before: clone(e), after: null }] : []), ...out.map((x) => ({ id: newId(), before: null, after: x }))]); n++;
+    // Multiple: her nokta son sonucu öteler (geçiş noktası: ilk seçilen nesneyi), Enter sonraki nesneye geçer
+    let st = { src: r.id, cur: r.id, multi: false }, base = r.p;
+    for (;;) {
+      if (st.multi && over(/^[_.]*(E|EXIT|U|UNDO|M|MULTIPLE)$/i)) return;
+      const q = await eng.ask(d ? t('Öteleme tarafı: ') : t('Geçiş noktası: '), { base, kws: ['Exit', 'Multiple', 'Undo'] });
+      if (q.kw === 'Exit' || (q.end && !st.multi)) return;
+      if (q.end) break;
+      if (q.kw === 'Multiple') { st = { ...st, multi: true }; continue; }
+      if (q.kw) { st = undo() || st; continue; }
+      const it = D.items.get(d ? st.cur : st.src) || D.items.get(st.cur), e = it.e, src = D.items.get(st.src);
+      const dd = d || throughDist(e, q.p), out = offsetEntities(e, dd, q.p[0], q.p[1], gap);
+      if (!out.length) { eng.say(t('Bu nesne ötelenemiyor.')); if (st.multi) continue; break; }
+      for (const x of out) { delete x.uid; delete x.handle; if (cur) x.layer = eng.ed.currentLayer; }
+      const add = out.map((x) => ({ id: newId(), before: null, after: x }));
+      D.commit(t('Ötele'), [...(erase && src && !D.isLocked(src) ? [{ id: st.src, before: clone(src.e), after: null }] : []), ...add]);
+      hist.push(st); base = q.p;
+      if (!st.multi) break;
+      st = { ...st, cur: add.reduce((b, x) => { const m = entityDistance(x.after, q.p[0], q.p[1]); return m < b[0] ? [m, x.id] : b; }, [Infinity, add[0].id])[1] };
+    }
   }
 }
 /** Geçiş noktasının nesneye uzaklığı (OFFSET Through) */
@@ -170,7 +187,7 @@ async function matchprop(eng) {
 async function donutCmd(eng) {
   const app = eng.host.app || {}, st = app.donut || { din: 0, dout: 1 };
   const din = await eng.val(t('İç çap: '), { def: st.din }), dout = await eng.val(t('Dış çap: '), { def: st.dout });
-  if (!(din >= 0 && dout > din)) throw new LispError(t('Dış çap iç çaptan büyük olmalı'));
+  if (!(din >= 0 && dout > din && Number.isFinite(dout))) throw new LispError(t('Dış çap iç çaptan büyük olmalı'));
   app.donut = { din, dout };
   for (;;) { if (await eng.scriptEnd()) return; const r = await eng.ask(t('Halka merkezi: ')); if (r.end) return; eng.add(t('Halka'), [donut(r.p[0], r.p[1], din, dout, eng.props())]); }
 }
