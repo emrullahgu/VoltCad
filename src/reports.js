@@ -206,7 +206,8 @@ export function formatCell(v, col = {}) {
   if (Array.isArray(v)) s = v.map(str).join(', ');
   else if (k === 'int' && asNum(v) != null) s = nf(round(asNum(v), 0), 0);
   else if ((k === 'num' || k === 'pct') && asNum(v) != null) {
-    s = nf(asNum(v), clamp(Math.round(num(a, 2)), 0, 8));
+    const d = clamp(Math.round(num(a, 2)), 0, 8);
+    s = nf(round(asNum(v), d), d); // dosyadaki (rawCell) ve toplamdaki değerle aynı yuvarlama
     if (k === 'pct') s = pctOut(s);
   }
   else if (k === 'upper') s = str(v).toLocaleUpperCase(numLocale(getOutLang()));
@@ -476,6 +477,12 @@ export function buildReport(form, ctx = {}, opt = {}) {
   if (gs) sort[0] = gs;
   rows = sortRows(rows, sort);
   const cols = form.columns;
+  if (form.groupBy) {
+    // doğal sıralama "01" ile "1", "A" ile "a" değerlerini eşit sayar: iç içe girip aynı grubu iki kez açmasın
+    const by = new Map();
+    for (const r of rows) { const k = str(fieldValue(r, form.groupBy.field)); const l = by.get(k); if (l) l.push(r); else by.set(k, [r]); }
+    rows = [...by.values()].flat();
+  }
   // birim sütun başlığında yazılır; hücreye eklenmez
   const cellsOf = (r) => cols.map((c) => formatCell(fieldValue(r, c.field), { ...c, unit: '' }));
   const items = [];
@@ -727,7 +734,7 @@ function mirrorX(W, prims, links) {
 
 /**
  * Birden çok raporu tek kitapta birleştirir: [içindekiler] + raporlar + [paftalar]. İçindekiler sayfa numaraları ve
- * bağlantıları kitap sayfasına göredir. Sayfa sayıları buildReport'ta hücre sarmasıyla birlikte hesaplanır (tek geçiş yeter).
+ * bağlantıları kitap sayfasına göredir. İçindekiler, kendi sayfa sayısı durulana dek yeniden kurulur.
  * @param {object[]} forms     rapor şablonları (sıralı)
  * @param {object} ctx         veri bağlamı (buildReport)
  * @param {{tocForm?, drawings?: {sheet, title, pageNo?}[], sources?}} opt  drawings: kitaba eklenecek paftalar (her biri 1 sayfa)
@@ -736,21 +743,27 @@ function mirrorX(W, prims, links) {
 export function composeBook(forms, ctx = {}, opt = {}) {
   const reps = forms.map((f) => buildReport(f, ctx, opt));
   const drawings = (opt.drawings || []).filter((d) => d && d.sheet);
-  let tocRep = null, tocCount = 0;
+  let tocRep = null, tocCount = 0, total = 0, sheetPage = null;
   const parts = [];
-  // önce içindekiler dışı parçaların sayfa sayıları; içindekiler satır sayısı onlardan bağımsız
   const entries = [...reps.map((r) => ({ kind: tOut('Rapor'), title: r.form.title, rep: r })), ...drawings.map((d) => ({ kind: tOut('Pafta'), title: d.title || d.sheet, sheet: d.sheet, pageNo: d.pageNo }))];
+  const place = () => {
+    let p = tocCount;
+    for (const e of entries) { e.start = p; e.count = e.rep ? e.rep.pageCount : 1; p += e.count; }
+    total = p;
+    sheetPage = new Map(entries.filter((e) => e.sheet).map((e) => [e.sheet, e.start]));
+  };
+  place();
   if (opt.tocForm) {
-    const tmp = buildReport(opt.tocForm, { ...ctx, book: { toc: entries.map((e) => ({ title: e.title, kind: e.kind, page: 0 })) } }, opt);
-    tocCount = tmp.pageCount;
-  }
-  let p = tocCount;
-  for (const e of entries) { e.start = p; e.count = e.rep ? e.rep.pageCount : 1; p += e.count; }
-  const total = p;
-  const sheetPage = new Map(entries.filter((e) => e.sheet).map((e) => [e.sheet, e.start]));
-  if (opt.tocForm) {
-    const toc = entries.map((e) => ({ title: e.title, kind: e.kind, page: e.start + 1, designation: e.pageNo ? `/${e.pageNo}` : '', sheet: e.sheet || '', _bookPage: e.start }));
-    tocRep = buildReport(opt.tocForm, { ...ctx, book: { toc } }, opt);
+    // sayfa tanımı ve numaralar satırı uzatıp içindekileri bir sayfa büyütebilir: numaralar son sayfa sayısıyla yazılmalı
+    for (let k = 0; k < 8; k++) {
+      const toc = entries.map((e) => ({ title: e.title, kind: e.kind, page: e.start + 1, designation: e.pageNo ? `/${e.pageNo}` : '', sheet: e.sheet || '', _bookPage: e.start }));
+      tocRep = buildReport(opt.tocForm, { ...ctx, book: { toc } }, opt);
+      if (tocRep.pageCount === tocCount) break;
+      // salınım olursa (n ↔ n+1) büyük olanda kal: eksik sayfa boş sayfayla tamamlanır
+      tocCount = k > 3 ? Math.max(tocCount, tocRep.pageCount) : tocRep.pageCount;
+      place();
+    }
+    while (tocRep.pageCount < tocCount) { tocRep.pages.push([]); tocRep.notePages.push([]); tocRep.pageCount++; }
     parts.push({ kind: 'toc', title: tocRep.form.title, rep: tocRep, start: 0, count: tocRep.pageCount });
   }
   for (const e of entries) parts.push(e.rep ? { kind: 'report', title: e.title, rep: e.rep, start: e.start, count: e.count } : { kind: 'drawing', title: e.title, sheet: e.sheet, start: e.start, count: 1 });

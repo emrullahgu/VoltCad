@@ -80,7 +80,7 @@ export function breakWord(word, maxU, firstU = maxU, k = 1) {
   let line = [], w = 0, room = firstU;
   for (const ch of chars) {
     const cw = textUnits(ch) * k;
-    if (line.length && w + cw > room) {
+    while (line.length && w + cw > room) { // yumuşak kırmadan artan parça + yeni harf de taşabilir
       // tercih: / - _ , ; sonrası ya da iki CJK karakteri arası; yoksa tam burası
       let cut = line.length;
       for (let i = line.length; i > Math.max(0, line.length - 24); i--) {

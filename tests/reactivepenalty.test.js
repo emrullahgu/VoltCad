@@ -232,7 +232,7 @@ test('REAKTIFCEZAPDF: pencere A projesinde açıldıktan sonra B projesinde A ve
   const saved = [], msgs = [];
   app.message = (s) => msgs.push(s);
   setHost({ h, project: () => proj, app, saveBlob: async (name, data) => { saved.push([name, Buffer.from(data)]); return name; }, saveProject() {}, openDlg: (fn) => { fn(el(), () => {}, () => {}); } });
-  const same = async (o) => { const { analyzeStored } = await import('../src/ext/reactivepenalty.js'); return buildReactivePdf(analyzeStored(o.ext.reactive), { project: o.meta.project, site: '', author: '', date: new Date().toISOString().slice(0, 10), currency: 'TL' }); };
+  const same = async (o) => { const { analyzeStored } = await import('../src/ext/reactivepenalty.js'), { todayIso } = await import('../src/i18nout.js'); return buildReactivePdf(analyzeStored(o.ext.reactive), { project: o.meta.project, site: '', author: '', date: todayIso(), currency: 'TL' }); };
   const norm = (b) => Buffer.from(b).toString('latin1').replace(/D:\d+[^)]*/g, '');
   try {
     _openDialog();

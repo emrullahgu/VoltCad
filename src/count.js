@@ -14,7 +14,7 @@ import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { effectiveBlockName } from './dxf/effname.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
-import { toOut } from './i18nout.js';
+import { symbolOut } from './i18nout.js';
 
 const TAU = Math.PI * 2;
 /** MINSERT hücreleri bu sayıdan fazlaysa tek tek açılmaz (ekleme noktasında ağırlıklı tek örnek) */
@@ -481,10 +481,15 @@ export function tableColumns(o) {
   return [tOut('No'), tOut('Blok / sembol'), ...o.attrs, ...(o.byLayer ? [tOut('Katman')] : []), tOut('Adet')];
 }
 
+/** Satır adı belge dilinde (etiketler Türkçe saklanır); kullanıcı bloğunun adı olduğu gibi */
+const rowLabelOut = (r) => (LABELS.has(r.name) ? symbolOut(r.label) : r.label);
+/** Dinamik sembol durumu belge dilinde ("Anahtar — Vavien" kaleminin ikinci parçası) */
+const stateOut = (r) => (LABELS.has(r.name) && r.state ? rowLabelOut(r).split(' — ')[1] || r.state : r.state);
+
 /** Tablo verisi (başlık hariç satırlar) */
 export function tableData(res) {
   const o = res.options;
-  return res.rows.map((r, i) => [String(i + 1), r.label, ...o.attrs.map((t) => r.attrs[t] || '—'), ...(o.byLayer ? [r.layer] : []), fmtCount(r.count)]);
+  return res.rows.map((r, i) => [String(i + 1), rowLabelOut(r), ...o.attrs.map((t) => r.attrs[t] || '—'), ...(o.byLayer ? [r.layer] : []), fmtCount(r.count)]);
 }
 export const fmtCount = (n) => Number(n).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 0 });
 
@@ -697,7 +702,7 @@ export function restoreCountTables(doc, readXdata) {
 export function countCsv(res) {
   const o = res.options;
   const head = [tOut('Blok'), tOut('Açıklama'), ...(o.states ? [tOut('Durum')] : []), ...o.attrs, ...(o.byLayer ? [tOut('Katman')] : []), tOut('Adet'), tOut('Üst düzey'), tOut('İç içe'), tOut('Olası kopya'), tOut('Patlatılmış?')];
-  const lines = [head, ...res.rows.map((r) => [r.name, toOut(blockLabel(r.name)), ...(o.states ? [r.state] : []), ...o.attrs.map((t) => r.attrs[t] || ''), ...(o.byLayer ? [r.layer] : []), r.count, r.top, r.nested, r.dup, r.exploded]),
+  const lines = [head, ...res.rows.map((r) => [r.name, LABELS.has(r.name) ? symbolOut(blockLabel(r.name)) : r.name, ...(o.states ? [stateOut(r)] : []), ...o.attrs.map((t) => r.attrs[t] || ''), ...(o.byLayer ? [r.layer] : []), r.count, r.top, r.nested, r.dup, r.exploded]),
     [tOut('TOPLAM'), '', ...(o.states ? [''] : []), ...o.attrs.map(() => ''), ...(o.byLayer ? [''] : []), res.total, res.top, res.nested, '', '']];
   return '﻿' + lines.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
