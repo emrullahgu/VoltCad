@@ -30,7 +30,7 @@ export function parseZoomInput(s) {
   const m = v.match(/^(\d+(?:[.,]\d*)?|[.,]\d+)(XP|X)?$/);
   if (!m || (!m[2] && m[1].includes(','))) return null;
   const f = parseFloat(m[1].replace(',', '.'));
-  return f > 0 ? { scale: f, rel: !!m[2], ...(m[2] === 'XP' ? { xp: true } : {}) } : null;
+  return f > 0 ? { scale: f, rel: !!m[2] } : null;
 }
 
 /** ZOOM seçenekleri (AutoCAD anahtar sözcüğü + Türkçe karşılık) */
@@ -62,7 +62,7 @@ export function zoomTool(ed, { linePath = () => {} } = {}) {
     else { r.zoomExtents(); r.view = { ...r.view, s: r.view.s * o.scale }; } // n: tam görünüme göre
   });
   /** sayı ya da nX/nXP metni; değilse false (nokta olabilir) */
-  const scaleText = (s) => { const o = parseZoomInput(s); if (o?.scale) { scaleBy(o); return true; } return false; };
+  const scaleText = (s) => { const o = parseZoomInput(s); if (o?.scale) { scaleBy({ ...o, xp: /xp\s*$/i.test(s) }); return true; } return false; };
 
   const main = () => {
     z.pts = []; z.mode = null; z.realtime = null; delete z.realtimeTool;

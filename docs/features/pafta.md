@@ -1,0 +1,54 @@
+# Paftalar ve görünüm pencereleri
+
+Pafta (layout) kâğıttır; görünüm penceresi modelin bir bölümünü ölçekli gösterir. Pencereler seçilebilir nesnedir: taşınır, kopyalanır, esnetilir, silinir ve her değişiklik geri alınır.
+
+## Paftalar
+
+| İşlem | Nasıl |
+|---|---|
+| Yeni | `+` sekmesi ya da `LAYOUTNEW`: ad, kâğıt, yön, antet, isteğe bağlı modeli gösteren pencere |
+| Kopyala, yeniden adlandır, sırala, sil | Sekmede sağ tık. Çift tık: yeniden adlandır. Sürükle: sırala |
+| Şablondan | Sekmede sağ tık › **Şablondan pafta…**: DWG, DXF ya da VCAD seçin, paftaları işaretleyin |
+| Komut satırı | `LAYOUT` (`LO`): `Copy Delete New Template Rename Move Set ?` |
+
+- Ad kuralı AutoCAD ile aynıdır: en çok 255 karakter; `< > / \ " : ; ? * | , = `` ` `` yasak; "Model" ayrılmıştır; büyük/küçük harf ayrımı yoktur.
+- Sayfa ayarı ve sayfa özellikleri (`SAYFA`) adla birlikte taşınır; kopyada elle verilmiş sayfa numarası boş kalır.
+- Antetteki pafta adı, pafta no (`PAFTANO`) ve ölçek canlı alandır; sıra değişince numara alan güncellemesinde (kayıt, çizdirme, `UPDATEFIELD`) yenilenir. Pafta dizini: `RAPORLAR` › Sayfa listesi.
+- Etkin pafta silinince modele geçilir ve adım model alanının geri alma yığınına yazılır.
+
+## Pencereler
+
+| Komut | Ne yapar |
+|---|---|
+| `MVIEW` (`MV`) | İki köşe; `ON` / `OFF`, `Fit` (kâğıda sığdır), `Lock`, `Object` (kapalı nesneden), `Polygonal`, `2` / `3` / `4` |
+| `VPORTS` | Paftada 1–4 pencere düzeni |
+| `VPCLIP` | Pencereyi nesneyle ya da çokgenle kırpar; `Delete` sınırı kaldırır |
+| `VPSCALE` | Ölçek, model merkezi, dönüş, kilit, açık/kapalı (pencerenin kenarına çift tık da açar) |
+| `VPROTATE` | Görünümü döndürür (derece) |
+| `MSPACE` / `PSPACE` (`MS` / `PS`) | Pencerenin içinde modeli düzenle / kâğıda dön. Pencerenin içine çift tık girer, dışına çift tık çıkar, başka pencereye tık onu etkinleştirir |
+| `VPMAX` / `VPMIN` | Pencerenin görünümünü modelde açar / paftaya döner; pencere değişmez |
+| `MVSETUP` | `Align` (yatay, düşey, açılı, görünümü döndür), `Create`, `Scale viewports`, `Title block` |
+| `CHSPACE` | Nesneleri kâğıt ile model alanı arasında, ekrandaki yer ve boyları değişmeden taşır |
+| `VPLAYER` | Pencereye özgü katman ayarı (`uyum-ikinci-tur-a.md`) |
+| `MODEL` | Model sekmesine geçer |
+
+- Yeni pencere modeli çizimin ölçek listesindeki ilk yeterli ölçekle gösterir ve çizdirilmeyen `PENCERE` katmanına konur. VoltCAD pencere çerçevesini hiçbir katmanda çizdirmez; kırpma sınırı olarak seçilen nesne ise sıradan nesnedir ve kendi katmanına göre çizdirilir.
+- Durum çubuğunda **KÂĞIT / MODEL**, seçili ya da etkin pencerenin ölçeği ve kilidi bulunur.
+- Kilitli pencerede MSPACE içindeki yakınlaştırma pencereyi değil kâğıdı büyütür. MSPACE'te `ZOOM 1/50` yerine `0.02XP` yazılır.
+- Köşe tutamacı, `STRETCH` ve boyut özellikleri ölçeği ve modelin kâğıttaki yerini korur.
+- MSPACE'te yapılan kaydırma ve yakınlaştırma çıkışta tek geri alma adımıdır.
+- Dönüş, kapalılık, kilit ve kırpma sınırı DXF'te (tam yazım ve yama) ve PDF'te korunur.
+
+## Sınırlar
+
+- Dönük pencere yerinde düzenlenemez (MSPACE); `VPMAX` modeli düz gösterir.
+- Model alanı tek görünümlüdür: döşeli `VPORTS` yoktur.
+- 3B bakış yönlü pencereler plan olarak çizilir.
+- Panoya (`Ctrl+C`) pencere girmez; pencere `COPY` ile, pafta sekme menüsüyle kopyalanır.
+- Kâğıt alanından penceredeki model noktalarına yakalama yoktur (`MVSETUP Align` noktaları elle gösterilir).
+- `LAYOUT SAveas` yoktur. Dosyadaki varsayılan adlı boş paftalar (Layout1, Layout2) gösterilmez.
+- DWG yazımında dönüklük, kapalılık ve kırpma ayrıca sınanmamıştır.
+
+## Geliştirici
+
+`src/layout/vp.js` matematik · `vpitems.js` pencere ↔ belge öğesi · `vpdraw.js` çizim · `mspace.js` alan geçişi · `list.js`, `names.js` pafta listesi · `src/ext/paper.js`, `src/ext/layouts.js` komutlar ve arayüz. Testler: `tests/r6-pafta*.test.js`.

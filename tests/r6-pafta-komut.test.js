@@ -197,3 +197,11 @@ test('pencere düzeni kutuları alanı boşluklu böler', () => {
   assert.equal(splitBox([0, 0, 105, 105], 4, 'v', 5).length, 4);
   assert.ok(registry.tools.mview);
 });
+
+test('çokgen pencereli paftanın kopyası kendi sınırına bağlanır', () => {
+  const { app, ed, L, doc, r } = world();
+  app.setLayout(0); ed.run('mview'); type(ed, 'P'); pt(ed, 10, 10); pt(ed, 110, 10); pt(ed, 60, 90); type(ed, 'C');
+  const N = duplicateLayout(doc, L), pn = doc.paperDoc(N), v = N.viewports[0];
+  assert.ok(v.clipUid && v.clipUid !== L.viewports[0].clipUid); assert.ok(clipRing(pn, v));
+  assert.ok(r.layout.L === L);
+});

@@ -779,9 +779,11 @@ function refreshAll() {
   for (const b of document.querySelectorAll('.tab-body:not(.hidden)')) { try { renderTab(b.id.replace(/^tab-/, '')); } catch (err) { console.warn('Palet çizimi', b.id, err); } }
   updateTitle(); renderer._full = true; renderer.request();
 }
+let shownLayouts = null;
 onDoc((kind) => {
   if (kind === 'change') {
     for (const id of [...editor.sel]) if (!doc.items.has(id)) editor.sel.delete(id);
+    if (doc.layouts !== shownLayouts) { shownLayouts = doc.layouts; layoutsChanged(); } // r6-pafta: liste başka eşten ya da geri almayla değişti
     renderer.request(); updateTitle(); renderLayerCounts(); renderProps();
     if (!$('#tab-symbols').classList.contains('hidden')) onSlChange?.();
   }

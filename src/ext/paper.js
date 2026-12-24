@@ -361,20 +361,19 @@ let st = null;
 const activeVp = () => { const h = H(); if (h.app.mspace) return h.app.mspace; if (!h.app.inLayout || h.editor.sel.size > 2 || !h.editor.sel.size) return null; const v = vpsOf(pdoc(), h.editor.sel); return v.length === 1 ? v[0] : null; };
 function status() {
   if (!st) return;
-  const h = H(), L = h.renderer.layout, vp = L ? activeVp() : null, ro = isReviewActive();
-  st.wrap.style.display = L ? '' : 'none';
-  if (!L) return;
+  const h = H(), L = h.renderer.layout, show = !!L && !isReviewActive(), vp = show ? activeVp() : null;
+  st.wrap.style.display = show ? '' : 'none';
+  if (!show) return;
   st.space.textContent = h.app.mspace ? t('MODEL') : t('KÂĞIT');
-  st.space.disabled = ro;
   st.sel.style.display = st.lock.style.display = vp ? '' : 'none';
   if (!vp) return;
-  const cur = scaleName(vp), key = `${cur}|${vpLocked(vp)}|${ro}|${md()._scaleList?.length}`;
+  const cur = scaleName(vp), key = `${cur}|${vpLocked(vp)}|${md()._scaleList?.length}`;
   if (st.key === key && st.vp === vp) return;
   st.key = key; st.vp = vp;
   const names = scaleListOf(md()).map((s) => formatN(scaleN(s)));
   st.sel.replaceChildren(...[...new Set([...names, cur])].map((n) => h.h('option', { value: n, selected: n === cur }, n)), h.h('option', { value: '' }, t('Özel…')));
-  st.sel.value = cur; st.sel.disabled = ro || vpLocked(vp);
-  st.lock.textContent = vpLocked(vp) ? t('Kilitli') : t('Kilitsiz'); st.lock.disabled = ro;
+  st.sel.value = cur; st.sel.disabled = vpLocked(vp);
+  st.lock.textContent = vpLocked(vp) ? t('Kilitli') : t('Kilitsiz');
 }
 function buildStatus(host) {
   if (typeof document === 'undefined') return;
