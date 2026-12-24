@@ -38,6 +38,7 @@ import { isDynParam } from './x2prune.js'; // u2-10a
 import { vpLtypes } from '../vplayers.js'; // u2-10a
 import { DXF_CODES, STANDARD, defaultStyle, normalizeStyle } from '../dimstyle.js';
 import { stampLayouts, patchLayouts, skipViewports } from './patchlayouts.js';
+import { staleDimBlocks } from './patchdims.js';
 
 export const patchOptions = { enabled: true };
 /** Son DXF kaydının yama raporu (arayüz ve testler): {mode: 'patch' | 'fallback', reason?, …sayılar} */
@@ -376,6 +377,12 @@ function patchCore(doc, P, ctx) {
   const keptE = []; // [{g, e}] değişmeyen VoltCAD varlıkları (UID kalıcılığı için)
   const containers = [{ pfx: 's', groups: groupEntities(S, sEnt.a + 1, sEnt.b) }];
   for (const b of sB) if (!droppedBlocks.has(b)) containers.push({ pfx: SPACE_RE.test(b.name) ? 's' : 'b|' + up(b.name), groups: b.groups });
+  const refs = buildRefs(S);
+  // değişen / silinen ölçünün boşta kalan eski *D bloğu (içeriği döngüde işlenmez)
+  for (const b of staleDimBlocks({ S, F, sB, refs, containers, snap, cur, fg, up, skip: droppedBlocks, brOf: (n) => { const i = sTab.get('BLOCK_RECORD')?.byName.get(n); return i != null ? S.recs[i].h : null; } })) {
+    blockCand.push(b); droppedBlocks.add(b);
+    const k = containers.findIndex((c) => c.groups === b.groups); if (k > 0) containers.splice(k, 1);
+  }
   for (const c of containers) {
     for (const g of c.groups) {
       const r = S.recs[g[0]], h = r.h;
@@ -408,7 +415,6 @@ function patchCore(doc, P, ctx) {
   // ---------- kaynakta kalan kayıtların sembol başvuruları (silinen katman/blok/stil/çizgi tipi hâlâ kullanılıyor mu)
   // ad (8 katman, 6 çizgi tipi, 7 yazı stili, INSERT/DIMENSION 2 blok) ve tutamaç (330 sahip/reaktör dışı işaretçiler) başvuruları;
   // VoltCAD'in yeniden ürettiği VOLTCAD_* kök sözlük ağaçları sayılmaz.
-  const refs = buildRefs(S);
   const candOf = new Map(); // silinmek istenen bloğun kayıtları → blok
   for (const b of blockCand) {
     for (let i = b.begin; i <= b.end; i++) candOf.set(i, b);
