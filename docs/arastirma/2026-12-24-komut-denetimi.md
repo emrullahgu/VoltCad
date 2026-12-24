@@ -34,7 +34,7 @@ Bu tablo `node tools/komut-denetimi.mjs --write` ile üretilir: her ad gerçek d
 | HATCH | çalışıyor | istem: TARAMA [ANSI31 0,38 / 0°] — 0 sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: u |  |
 | BOUNDARY | çalışıyor | istem: SINIR (BO) [ada algılama: AÇIK] — İç noktaya tıklayın (0 bölge) · A=Ada algılama G=Geri al |  |
 | REGION | çalışıyor | istem: Nesneleri seçin: |  |
-| ADDSELECTED | kısmi | istem: ADDSELECTED — Nesne seçin: | tablo, görüntü, altlık ve 3B katı eklenmez; gradyan renkleri taşınmaz |
+| ADDSELECTED | kısmi | istem: ADDSELECTED — Nesne seçin: | tabloda yalnız genel özellikler taşınır; görüntü, altlık ve 3B katı eklenmez; gradyan renk |
 | WIPEOUT | kısmi | istem: WIPEOUT — İlk nokta veya [P=Polyline Ç=Çerçeveler] <Polyline: Enter> | istem harfleri AutoCAD'inkiyle aynı; yalnız görünür ve yazdırılmayan çerçeve kipi yok |
 | MLINE | yok | — | ölçü ve yazı |
 | TRACE | yok | — |  |

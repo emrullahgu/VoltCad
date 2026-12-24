@@ -101,7 +101,14 @@ registerMenuItem({ label: t('Nesne yalıtımını sonlandır'), kbd: 'UNISOLATEO
 
 // ---------------------------------------------------------------- OOPS: son silinenleri geri getirir (sonraki işlemler korunur)
 // doc._lastErased: son silme adımının {id, before, index} kayıtları (document.js deleteIds; başka bir komutun yalnız silen adımı buradan)
-registerCommitHook(({ doc, kind, op }) => { if (kind === 'commit' && op?.changes?.length && op.changes.every((c) => c.before && !c.after)) doc._lastErased = op.changes; });
+// Kayıt geri alma ile birlikte yürür (oopsAt: adım → {önce, sonra}): SİL geri alınınca ondan önceki silme geçerli olur, OOPS geri alınınca yeniden OOPS yapılabilir
+const oopsAt = new WeakMap();
+registerCommitHook(({ doc, kind, op }) => {
+  if (!op) return;
+  if (kind === 'commit') { oopsAt.set(op, { was: doc._lastErased || null }); if (op.changes?.length && op.changes.every((c) => c.before && !c.after)) doc._lastErased = op.changes; return; }
+  const q = kind === 'undo' || kind === 'redo' ? oopsAt.get(op) : null;
+  if (q && kind === 'undo') { q.now = doc._lastErased; doc._lastErased = q.was; } else if (q) doc._lastErased = q.now ?? null;
+});
 registerAction('oops', (ed) => {
   const doc = ed.doc, gone = (doc._lastErased || []).filter((c) => !doc.items.has(c.id));
   const l = gone.filter((c) => c.before.type !== 'INSERT' || doc.blocks.has(c.before.name)); // tanımı bu arada temizlenen (PURGE) blok geri gelmez

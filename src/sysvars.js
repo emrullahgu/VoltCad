@@ -148,7 +148,7 @@ export class SysvarTable {
     const e = this.entry(n);
     const c = ctx || this.ctx || {};
     const old = this.get(e.name, c);
-    if (e.set) e.set(val, c, e);
+    if (e.set) e.set(val, c, e, source);
     e.value = val; // erişimcili kayıtta yedek değer
     try { e.onChange?.(val); } catch { /* yok say */ }
     if (e.scope === 'registry' && !e.get) this.saveRegistry();

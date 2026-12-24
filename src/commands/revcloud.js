@@ -119,7 +119,11 @@ export function revcloudTool(ed) {
     ed.finishTool(t('Revizyon bulutu eklendi (katman: {layer})', { layer: e.layer }));
     return true;
   };
-  const rectPts = (a, c) => [[a[0], a[1]], [c[0], a[1]], [c[0], c[1]], [a[0], c[1]]];
+  /** Köşeler: kenarlar geçerli UCS eksenlerine paraleldir (RECTANG ile aynı) */
+  const rectPts = (a, c) => {
+    if (!ed.ucs) return [[a[0], a[1]], [c[0], a[1]], [c[0], c[1]], [a[0], c[1]]];
+    const p = ed.toU(a), q = ed.toU(c); return [[a[0], a[1]], ed.toW([q[0], p[1]]), [c[0], c[1]], ed.toW([p[0], q[1]])];
+  };
 
   function start() {
     S.stage = 'start'; S.pts = [];
@@ -156,8 +160,8 @@ export function revcloudTool(ed) {
   function corner() {
     S.stage = 'rect';
     ask(t('Karşı köşeyi belirtin'), { onPoint: (p) => {
-      const a = S.pts[0];
-      if (a[0] === p[0] || a[1] === p[1]) { msg(ed, t('Dikdörtgenin alanı sıfır olamaz'), true); return; }
+      const a = S.pts[0], u = ed.toU(a), w = ed.toU(p);
+      if (Math.abs(u[0] - w[0]) < 1e-12 || Math.abs(u[1] - w[1]) < 1e-12) { msg(ed, t('Dikdörtgenin alanı sıfır olamaz'), true); return; }
       done(make(rectPts(a, p), true));
     } });
   }

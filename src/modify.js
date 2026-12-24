@@ -653,7 +653,7 @@ export function cornerPolyline(e0, mode, a, b = a, only = null) {
   }
   e.type = 'LWPOLYLINE';
   e.vertices = out;
-  e.flag = closed ? 1 : 0;
+  e.flag = (closed ? 1 : 0) | ((e.flag || 0) & 128); // 128: çizgi tipi üretimi korunur
   if (!uniformWidth(e)) writeWidths(e, closed ? ws : ws.slice(0, -1));
   return { e, done, skipped };
 }

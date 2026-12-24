@@ -65,7 +65,7 @@ const lim = (n, i) => {
   SYSVARS.define(n, {
     type: 'point', scope: 'session', desc: i ? t('Çizim sınırlarının sağ üst köşesi (LIMITS)') : t('Çizim sınırlarının sol alt köşesi (LIMITS)'),
     get: (c) => { const d = c?.editor?.doc; return d ? pair(d.header)[i] : undefined; },
-    set: (v, c) => { const d = c?.editor?.doc; if (!d) return; const p = pair(d.header); p[i] = [v[0], v[1]]; d.header ||= {}; ['LIMMIN', 'LIMMAX'].forEach((k, q) => { d.header[k] = { x: p[q][0], y: p[q][1] }; }); d.dirty = true; },
+    set: (v, c) => { const d = c?.editor?.doc; if (!d) return; const p = pair(d.header); p[i] = [v[0], v[1]]; d.header ||= {}; ['LIMMIN', 'LIMMAX'].forEach((k, q) => { d.header[k] = { x: p[q][0], y: p[q][1] }; }); (d._model || d).dirty = true; },
   });
 };
 lim('LIMMIN', 0); lim('LIMMAX', 1);
