@@ -140,6 +140,8 @@ Ek ayrıntılar:
 - **Korunur:** VISUALSTYLE, MATERIAL, TABLESTYLE, CELLSTYLEMAP, MLEADERSTYLE gibi stil sözlükleri, adlı görünüm (VIEW) ve UCS (`src/dxf/styledicts.js`); çoklu çizgi köşelerinin tutamacı, sözlüğü ve XDATA'sı; kullanılmayan blok ve çizgi tipleri.
 - **Kendi türünde taşınır:** AutoCAD'in çoklu kılavuzu (MULTILEADER), TOLERANCE, ağ ve LIGHT taşınınca ya da döndürülünce bloğa çevrilmez (`src/dxf/rawmove.js`).
 - **Kaybolur:** işlenmiş ACAD_TABLE nesnesi (bloğu kalır), dosyada sahibi yazılmayan nesneler, DWG kaynaklı çizimin stil sözlükleri, DIMASSOC ve başka uygulama XRECORD'ları. Hepsi `DOSYARAPORU`'nda tür tür sayılır. Yalnız görünüşü etkileyen stil kayıtları kayıt iletisinde anılmaz.
+- **MTEXT dolgusu:** Dolgu rengi yazının renginden ayrı okunur. Gerçek renk AutoCAD gibi 63 + 421 ile yazılır.
+- Aynalanan ya da eğik düzlemdeki AutoCAD çoklu kılavuzu LEADER + yazı olarak yazılır (raporda "dönüştürülen").
 - DWG'den açılan çoklu kılavuz DXF'e LEADER + yazı olarak yazılır (raporda "dönüştürülen").
 
 ### Okuma güvenliği, R12 ve başlık

@@ -3,7 +3,7 @@
 //   dwgExtra(lib, ptr)     aynı ek alanlar LibreDWG belleğinden (DWG; dwg_free'den ÖNCE)
 //   applyExtra(db, map)    ek alanları varlıklara işler ve dönüştürücünün bilinen yanlışlarını düzeltir
 // Ek alanlar: th kalınlık (39) · el kot (SOLID, 2B POLYLINE, HATCH) · dv ATTDEF öntanımlı değeri (1) · sf SPLINE bayrakları (70)
-//   mh MTEXT tanımlı yükseklik (46) · bg dolgu rengi (63 / 420) · bh tarama yollarının sınır nesnesi tutamaçları (330) · v köşe kayıtları [{h, xd?, xdict?}] · se SEQEND kaydı
+//   mh MTEXT tanımlı yükseklik (46) · bg dolgu rengi (63 / 421) · bh tarama yollarının sınır nesnesi tutamaçları (330) · ca çoklu kılavuzda 42 yok · v köşe kayıtları [{h, xd?, xdict?}] · se SEQEND kaydı
 import { normHandle } from '../dxfident.js';
 
 const THICK = new Set(['LINE', 'CIRCLE', 'ARC', 'POINT', 'SOLID', 'TRACE']);
@@ -26,6 +26,20 @@ function hatchHandles(r) {
   return any ? out : null;
 }
 
+/** RGB dolgu rengi tek sayıda: 0–255 arası (siyah, koyu maviler) ACI ile karışmasın diye 0x1000000 işaretli saklanır (src/dxf/entwrite.js writeMTextFill) */
+const rgbFill = (v) => { const c = v & 0xffffff; return c > 255 ? c : c | 0x1000000; };
+/** MTEXT dolgu rengi: AcDbMText'teki 90'dan sonraki 63 / 420–429 (AutoCAD 421 yazar); öndeki 420 yazının kendi rengidir */
+function mtextFill(r) {
+  let i = r.findIndex((p) => p[0] === 100 && String(p[1]).trim() === 'AcDbMText'), on = false, aci = null;
+  for (i++; i < r.length; i++) {
+    const [c, v] = r[i];
+    if (c >= 1000 || c === 101) break;
+    if (c === 90) on = true;
+    else if (on && c >= 420 && c <= 429) { const q = parseInt(v, 10); if (Number.isFinite(q)) return rgbFill(q); } else if (on && c === 63) { const q = parseInt(v, 10); if (q >= 1 && q <= 255) aci = q; }
+  }
+  return aci;
+}
+
 /** DXF kaydı → ek alanlar ya da null (varsayılan değerler saklanmaz) */
 export function scanExtra(t, r) {
   const x = {};
@@ -37,7 +51,8 @@ export function scanExtra(t, r) {
   else if (t === 'POLYLINE') { const f = parseInt(first(r, 70), 10) || 0, z = num(first(r, 30)); if (!(f & 88) && z) put('el', z); }
   else if (t === 'ATTDEF') { const v = first(r, 1); if (v) put('dv', String(v)); }
   else if (t === 'SPLINE') put('sf', parseInt(first(r, 70), 10) || 0);
-  else if (t === 'MTEXT') { const h = num(first(r, 46)), c = first(r, 420) ?? first(r, 63); if (h) put('mh', h); if (first(r, 90) != null && c != null && +c > 0) put('bg', parseInt(c, 10)); }
+  else if (t === 'MTEXT') { const h = num(first(r, 46)), c = mtextFill(r); if (h) put('mh', h); if (c != null) put('bg', c); }
+  else if (t === 'MULTILEADER' || t === 'MLEADER') { const i = r.findIndex((p) => p[0] === 301 && String(p[1]).trim() === '}'); if (i > 0 && !(num(first(r.slice(i), 42)) > 0)) put('ca', 1); }
   return any ? x : null;
 }
 
@@ -68,7 +83,7 @@ export function dwgExtra(lib, ptr, opts = {}) {
     const o = lib.dwg_get_object(ptr, i);
     let nm;
     try { nm = lib.dwg_object_get_dxfname(o); } catch { continue; }
-    if (!nm || !/^(LINE|CIRCLE|ARC|POINT|SOLID|TRACE|HATCH|ATTDEF|SPLINE|POLYLINE\w*)$/.test(nm)) continue;
+    if (!nm || !/^(LINE|CIRCLE|ARC|POINT|SOLID|TRACE|HATCH|ATTDEF|SPLINE|MTEXT|POLYLINE\w*)$/.test(nm)) continue;
     const tio = lib.dwg_object_to_entity_tio(o);
     if (!tio) continue;
     const x = {};
@@ -78,6 +93,7 @@ export function dwgExtra(lib, ptr, opts = {}) {
       if (THICK.has(nm)) { const th = thick(nm, tio); if (Number.isFinite(th) && th) put('th', th); }
       if (nm === 'SOLID' || nm === 'TRACE' || nm === 'HATCH') { const z = val(tio, 'elevation'); if (z) put('el', z); }
       if (nm === 'ATTDEF') { const s = val(tio, 'default_value'); if (typeof s === 'string' && s) put('dv', s); }
+      if (nm === 'MTEXT' && val(tio, 'bg_fill_flag') === 1) { const c = val(tio, 'bg_fill_color'), rgb = c?.rgb >>> 0; if ((c?.method || rgb >>> 24) === 0xc2) put('bg', rgbFill(rgb)); } // C2 gerçek renk (C3 ACI): dönüştürücü en yakın ACI'yi ya da koyu mavide yanlış ACI'yi verir
       if (nm === 'SPLINE') put('sf', (val(tio, 'closed_b') ? 1 : 0) | (val(tio, 'periodic') ? 2 : 0) | (val(tio, 'rational') ? 4 : 0));
       if (nm.startsWith('POLYLINE')) {
         const v = [];
@@ -114,8 +130,9 @@ export function applyExtra(db, map) {
       if (ed.type === 3 && ed.end) ed.lengthOfMinorAxis = (ed.lengthOfMinorAxis || 0) * Math.hypot(ed.end.x, ed.end.y); // gelen değer orandır
     }
     // çoklu kılavuzun ok boyu genel ölçekten (45) önceki değerdir; yazı ve kırılma boyları ölçekli gelir: 1:50 kılavuzda ok 50 kat küçük kalıyordu
-    if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && e.contentScale > 0 && e.contentScale !== 1 && e.arrowheadSize > 0) e.arrowheadSize *= e.contentScale;
+    // (nesnede ok boyu (42) yoksa gelen değer bağlam verisinin ölçekli 140'ıdır: x.ca)
     const x = map?.[normHandle(e.handle)] || {};
+    if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && !x.ca && e.contentScale > 0 && e.contentScale !== 1 && e.arrowheadSize > 0) e.arrowheadSize *= e.contentScale;
     if (x.th && THICK.has(e.type)) e.thickness = x.th;
     if (x.el) {
       if (e.type === 'SOLID' || e.type === 'TRACE') { for (const k of ['corner1', 'corner2', 'corner3', 'corner4']) if (e[k]) e[k].z = x.el; } else if (!e.elevation) e.elevation = x.el;
@@ -125,7 +142,7 @@ export function applyExtra(db, map) {
     if ((e.type === 'TEXT' || e.type === 'ATTDEF' || e.type === 'ATTRIB') && tx.elevation) for (const p of [tx.startPoint, tx.endPoint]) if (p && p.z == null) p.z = tx.elevation;
     if (e.type === 'ATTDEF' && x.dv != null && isObj(e.text) && e.text.text == null) e.text.text = x.dv;
     if (e.type === 'SPLINE' && x.sf != null) e.flag = x.sf; // dönüştürücünün "splineflags" alanı DXF 70 değildir (R2013: 1 = uydurma yöntemi)
-    if (e.type === 'MTEXT' && x.bg && e.backgroundFillColor == null) e.backgroundFillColor = x.bg; // ACI 1–255 ya da RGB
+    if (e.type === 'MTEXT' && x.bg) e.backgroundFillColor = x.bg; // ACI 1–255 ya da RGB (rgbFill)
     if (e.type === 'MTEXT' && x.mh && !e.rectHeight) e.rectHeight = x.mh;
     if (e.type === 'HATCH' && x.bh?.length === e.boundaryPaths?.length) e._bh = x.bh;
     const pas = (q) => ({ ...(q.xd ? { xd: q.xd } : {}), ...(q.objs ? { xdict: q.xdict, objs: q.objs } : {}) });

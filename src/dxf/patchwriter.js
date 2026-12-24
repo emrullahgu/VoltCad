@@ -590,9 +590,11 @@ function patchCore(doc, P, ctx) {
     if (!DICT_TYPES.has(fr.type) || !DICT_TYPES.has(sr.type)) return;
     const ses = new Map(dictEntries(S, sr).map((e) => [up(e.key), e])); // sözlük anahtarı büyük/küçük harf duyarsız
     for (const fe of dictEntries(F, fr)) {
-      const se = ses.get(up(fe.key));
       const fci = fe.h != null ? F.byHandle.get(fe.h) : null;
       if (fci == null) continue;
+      // pafta listesi değiştiyse sözlük adı yanıltır (eski ad yeni paftada olabilir): LAYOUT yukarıda kurulan eşlemeyle bulunur, eşi yoksa yenidir
+      const lay = LP && F.recs[fci].type === 'LAYOUT' && up(fe.key) !== 'MODEL';
+      const se = lay ? (M.has(fe.h) ? { h: M.get(fe.h) } : null) : ses.get(up(fe.key));
       if (se && se.h != null) {
         const sci = S.byHandle.get(se.h);
         if (sci == null) continue;
@@ -1182,7 +1184,7 @@ function patchCore(doc, P, ctx) {
     const sh = M.get(o), si = sh != null ? S.byHandle.get(sh) : null;
     if (si == null || drop.has(si) || !DICT_TYPES.has(S.recs[si].type)) continue;
     const fe = dictEntries(F, F.recs[oi]).find((e) => e.h === fr.h);
-    if (!fe || dictEntries(S, S.recs[si]).some((e) => up(e.key) === up(fe.key) && !gone(e.h))) continue;
+    if (!fe || dictEntries(S, S.recs[si]).some((e) => up(e.key) === up(fe.key) && !gone(e.h) && !(LP && F.recs[fi].type === 'LAYOUT'))) continue; // paftada kaynaktaki ad başka paftaya geçmiş olabilir
     appendPairs(si, [[3, fe.key], [F.code[fe.p], mapH(fe.h)]]);
   }
 

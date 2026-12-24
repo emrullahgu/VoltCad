@@ -27,10 +27,12 @@ function pointAt(p, i, m, s, vec = false) {
 }
 const subStart = (body, name) => body.findIndex((t) => t[0] === 100 && String(t[1]).trim() === name);
 const copy = (b) => b.map((t) => [t[0], t[1]]);
+/** p[i]'de başlayan yön +Z mi */
+const plusZ = (p, i) => near(num(p[i][1]), 0) && near(num(p[i + 1]?.[1]), 0) && num(p[i + 2]?.[1]) > 0;
 /** Normal (210) verilmemiş ya da +Z mi */
 function upright(body, from) {
   const i = body.findIndex((t, k) => k > from && t[0] === 210);
-  return i < 0 || (near(num(body[i][1]), 0) && near(num(body[i + 1]?.[1]), 0) && num(body[i + 2]?.[1]) > 0);
+  return i < 0 || plusZ(body, i);
 }
 
 function tolerance(raw, m, s) {
@@ -152,11 +154,11 @@ export function mleaderBody(raw, m, { text = null, ver2004 = false } = {}) {
     if (!move) continue;
     if (c === 111 || c === 112) pointAt(p, i, m, s, true);
     else if (content === 'text') {
-      if (c === 11) { if (!(num(p[i + 2]?.[1]) > 0)) return null; }
+      if (c === 11) { if (!plusZ(p, i)) return null; }
       else if (c === 12) pointAt(p, i, m, s); else if (c === 13) pointAt(p, i, m, s, true);
       else if (c === 42) rot(i); else if (c === 43 || c === 44 || c === 142 || c === 143 || c === 144) mul(i);
     } else if (content === 'block') {
-      if (c === 14) { if (!(num(p[i + 2]?.[1]) > 0)) return null; }
+      if (c === 14) { if (!plusZ(p, i)) return null; }
       else if (c === 15) pointAt(p, i, m, s);
       else if (c === 16 || c === 26 || c === 36) mul(i); else if (c === 46) rot(i); else if (c === 47) mtx.push(i);
     } else if (c === 10) pointAt(p, i, m, s);

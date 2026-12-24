@@ -63,13 +63,13 @@ export function writeSpline(e, out, uniform) {
   for (const p of fps) out.pt(11, p);
 }
 
-/** MTEXT arka plan dolgusu (90/63/420/45/441; 90 & 2: çizim penceresi rengi): R2004 (2005) ve sonrası */
+/** MTEXT arka plan dolgusu (90/63/421/45/441; 90 & 2: çizim penceresi rengi): R2004 (2005) ve sonrası */
 export function writeMTextFill(e, out) {
   const f = e.backgroundFill | 0;
   if (!(f & 3)) return;
   out.i(90, f);
-  const c = e.backgroundFillColor; // ACI 1–255 ya da RGB
-  if (c > 255) { out.i(63, nearestAci('#' + (c & 0xffffff).toString(16).padStart(6, '0'))); out.i(420, c & 0xffffff); } else out.i(63, c >= 0 ? c : 256);
+  const c = e.backgroundFillColor; // ACI 1–255 ya da RGB (0–255 arası RGB 0x1000000 işaretli: entextra.js); gerçek renk 421 (420 varlığın kendi rengi)
+  if (c > 255) { out.i(63, nearestAci('#' + (c & 0xffffff).toString(16).padStart(6, '0'))); out.i(421, c & 0xffffff); } else out.i(63, c >= 0 ? c : 256);
   out.f(45, e.fillBoxScale > 0 ? e.fillBoxScale : 1.5);
   out.i(441, e.backgroundFillTransparency || 0);
 }
@@ -114,9 +114,10 @@ export function writeEdges(bp, out) {
 /**
  * Taramanın kaynaktaki sınır nesnesi bağı (71 = 1, yol başına 330). Sınır nesnesi silindiyse ya da tarama ondan ayrı taşındıysa bağ
  * yazılmaz (AutoCAD de ayrı taşınan taramanın bağını kaldırır): her yol, bağlı nesnelerinin kapsadığı alanda olmalı.
+ * ring(k): k. yolun halkası (WCS düz dizi)
  * @returns {string[][]|null} yol başına yazılan tutamaçlar
  */
-export function hatchLinks(e, rings, w) {
+export function hatchLinks(e, ring, w) {
   if (!Array.isArray(e._bh) || e._bh.length !== e.boundaryPaths.length) return null;
   const box = (pts) => { let b = null; for (const p of pts) for (let i = 0; i + 1 < p.length; i += 2) b = b ? [Math.min(b[0], p[i]), Math.min(b[1], p[i + 1]), Math.max(b[2], p[i]), Math.max(b[3], p[i + 1])] : [p[i], p[i + 1], p[i], p[i + 1]]; return b; };
   const out = [];
@@ -132,7 +133,7 @@ export function hatchLinks(e, rings, w) {
       bb = bb ? [Math.min(bb[0], b[0]), Math.min(bb[1], b[1]), Math.max(bb[2], b[2]), Math.max(bb[3], b[3])] : [...b];
       list.push(normHandle(n));
     }
-    if (bb) { const r = box([rings[k] || []]), tol = 1e-3 * (1 + bb[2] - bb[0] + bb[3] - bb[1]); if (!r || r[0] < bb[0] - tol || r[1] < bb[1] - tol || r[2] > bb[2] + tol || r[3] > bb[3] + tol) return null; }
+    if (bb) { const r = box([ring(k)]), tol = 1e-3 * (1 + bb[2] - bb[0] + bb[3] - bb[1]); if (!r || r[0] < bb[0] - tol || r[1] < bb[1] - tol || r[2] > bb[2] + tol || r[3] > bb[3] + tol) return null; }
     out.push(list);
   }
   return out;

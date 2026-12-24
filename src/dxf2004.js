@@ -10,7 +10,7 @@ import { staticBlockFor } from './symbols.js';
 import { lwValue, LW_TABLE } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
 import { styleTableSetup, ltypeDxfRecord } from './textltype.js';
-import { planHandles } from './dxfident.js';
+import { planHandles, normHandle } from './dxfident.js';
 import { isTilted } from './ocs.js';
 import { DEFAULT_LTYPES } from './document.js';
 import { defLinesOf, gradientDxfPairs } from './hatchpat.js';
@@ -535,14 +535,13 @@ export function writeDxf2004(doc, opts = {}) {
   const hatchRx = new Map();
   let entIdx = null;
   const entByHandle = (h) => {
-    if (!entIdx) { entIdx = new Map(); const add = (l) => { for (const x of l || []) if (x?.handle && !entIdx.has(x.handle)) entIdx.set(x.handle, x); }; add(ents); for (const L of lays) add(L.ents); for (const n of used) add(doc.blocks.get(n)?.entities); }
+    if (!entIdx) { entIdx = new Map(); const add = (l) => { for (const x of l || []) { const n = normHandle(x?.handle); if (n && !entIdx.has(n)) entIdx.set(n, x); } }; add(ents); for (const L of lays) add(L.ents); for (const n of used) add(doc.blocks.get(n)?.entities); }
     return entIdx.get(h);
   };
   function writeHatch(e, owner) {
-    const prims = [];
-    tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, pass: fullTessPass() }, prims);
-    const rings = prims.find((p) => p.t === 'fill')?.rings || [];
     const paths = e.boundaryPaths || [];
+    // tek yolun halkası: bütün taramadan alınsa ada biçimi (75) iç yolları eler, sıra kayardı. plane: normalsiz (OCS) — kayıttaki köşeler OCS'dedir
+    const ring = (k, plane) => { const o = []; tess(Object.assign(Object.create(e), { boundaryPaths: [paths[k]], hatchStyle: 0, solidFill: 1 }, plane && { extrusionDirection: null }), { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, pass: fullTessPass() }, o); return o.find((p) => p.t === 'fill')?.rings[0] || []; };
     if (!paths.length) return;
     common('HATCH', e, owner, 'AcDbHatch');
     const hh = out.a[out.a.findLastIndex((p) => p[0] === 0) + 1][1];
@@ -550,7 +549,7 @@ export function writeDxf2004(doc, opts = {}) {
     if (e.extrusionDirection?.z < -0.5 || isTilted(e.extrusionDirection)) extr(e); else { out.f(210, 0); out.f(220, 0); out.f(230, 1); }
     const solid = e.solidFill === 1 || /^SOLID$/i.test(e.patternName || '');
     out.s(2, solid ? 'SOLID' : e.patternName || 'ANSI31'); out.i(70, solid ? 1 : 0);
-    const links = dwgTarget(opts) ? null : hatchLinks(e, rings, { HP, blocks: doc.blocks, byHandle: entByHandle });
+    const links = dwgTarget(opts) ? null : hatchLinks(e, ring, { HP, blocks: doc.blocks, byHandle: entByHandle });
     out.i(71, links ? 1 : 0);
     out.i(91, paths.length);
     paths.forEach((bp, k) => {
@@ -561,7 +560,7 @@ export function writeDxf2004(doc, opts = {}) {
         for (const v of bp.vertices) { out.f(10, v.x); out.f(20, v.y); if (hasB) out.f(42, v.bulge || 0); }
       } else if (!writeEdges(bp, out)) {
         // birebir yazılamayan kenar tipli sınır (ör. düğümsüz eğri): tesselasyondan çokgen olarak
-        const r = rings[k] || [];
+        const r = ring(k, true);
         out.i(92, ((bp.boundaryPathTypeFlag || 1) & ~2) | 2);
         out.i(72, 0); out.i(73, 1); out.i(93, r.length / 2);
         for (let i = 0; i < r.length; i += 2) { out.f(10, r[i]); out.f(20, r[i + 1]); }
