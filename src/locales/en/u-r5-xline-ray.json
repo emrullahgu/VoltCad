@@ -1,0 +1,5 @@
+{
+  "{v} ötelenemez (LINE, XLINE, RAY, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE desteklenir)": "{v} cannot be offset (LINE, XLINE, RAY, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE are supported)",
+  "Kırpılabilir nesne yok (LINE, XLINE, RAY, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE)": "No trimmable object (LINE, XLINE, RAY, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE)",
+  "Uzatılabilir nesne yok (LINE, RAY, ARC, açık POLYLINE, elips yayı)": "No extendable object (LINE, RAY, ARC, open POLYLINE, elliptical arc)"
+}

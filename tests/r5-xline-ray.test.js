@@ -16,6 +16,7 @@ import { plotPage } from '../src/pdf.js';
 import { exportSvg } from '../src/exporters.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { parseDrawing } from '../src/parsecore.js';
+import { clipPrims } from '../src/xclip.js';
 import { clipInf, forView } from '../src/infline.js';
 import '../src/ext/offset2d.js';
 import '../src/ext/trimmodes.js';
@@ -123,6 +124,16 @@ test('önizleme: dönüşüm uygulanacak ilkel, dönüşüm sonrası görünüme
   nr(p.pts[1], 0); nr(p.pts[0], -11); nr(p.pts[2], 11);
   assert.equal(forView(doc.items.get(ids[0]).prims, r, [1, 0, 0, 1, 0, 500]).length, 0);
   assert.equal(clipInf(doc.items.get(ids[0]).prims[0], [0, 1, 1, 2]), null);
+});
+
+test('XCLIP: içi sonlu parça; ters kırpmada dışarı giden ışınlar, sınıra değmeyen doğru aynen', () => {
+  const { doc, ids } = rig([xline(1e6, 5, 0), ray(5, 5, 0), xline(0, 50, 0)]), P = ids.map((id) => doc.items.get(id).prims[0]), SQ = [0, 0, 10, 0, 10, 10, 0, 10];
+  const [a, b, ...none] = clipPrims(P, SQ);
+  assert.equal(none.length, 0); assert.ok(!a.infinite && !b.infinite);
+  nr(a.pts[0], 0); nr(a.pts[2], 10); nr(b.pts[0], 5); nr(b.pts[2], 10);
+  const q = clipPrims(P, SQ, true);
+  assert.equal(q.length, 4); assert.ok(q.every((p) => p.infinite)); assert.equal(q[3], P[2]);
+  nr(q[0].pts[0], 0); assert.ok(q[0].pts[2] < 0); nr(q[1].pts[0], 10); assert.ok(q[1].pts[2] > 10); nr(q[2].pts[0], 10);
 });
 
 // ---------------------------------------------------------------- seçim ve yakalama

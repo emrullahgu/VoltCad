@@ -68,7 +68,7 @@ Sonuç ilk seçilen polyline'ın yerini alır ve onun özelliklerini taşır. Ge
 
 - Elips ya da spline içeren köşede çok sığ (neredeyse teğet) kesişimler bulunamayabilir.
 - PEDIT duyarlığı VoltCAD'de "her spline aralığı duyarlık + 1 doğru parçası" demektir; AutoCAD'in köşe sayısıyla aynı olmayabilir. PLINECONVERTMODE (yaylarla dönüştürme) yok.
-- XLINE ve RAY bu komutların hiçbirinde kullanılamaz (KIRP / UZAT kenarı da olamaz).
+- XLINE ve RAY yuvarlatılır, pahlanır, ötelenir, koparılır, kırpılır; tür kuralları ve sınırlar: `docs/features/xline-ray.md`. BİRLEŞTİR, UZUNLUK, BÖL ve ÖLÇ bunlara uygulanmaz (AutoCAD gibi).
 - BLEND eğrisi ilişkili değildir: uçları sonradan taşınırsa eğri izlemez. Kol uzunluğu AutoCAD'inkiyle karşılaştırılmadı.
 - 3B polyline'da FILLET, CHAMFER, LENGTHEN ve PEDIT yok. Taramada KIRP yok.
 - Eşit olmayan ölçekte yazının eğimi yaklaşıktır; ölçü ve tarama çizim ilkellerine (çizgi, dolgu, yazı) ayrılır.

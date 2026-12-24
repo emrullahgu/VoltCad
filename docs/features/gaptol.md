@@ -16,7 +16,7 @@ Mimari tasarım ve elektrik projelerinde odalar çoğu zaman tam kapalı çizilm
 ## Yöntem (kenar grafı)
 ezdxf `edgeminer.py` / `edgesmith.py` (Manfred Moitzi, **MIT**) fikrinden JavaScript'te yeniden yazıldı; kod kopyalanmadı. edgeminer gevşek kenarları uç noktalarından tolerans içinde eşleyip kapalı halkaları arar. VoltCAD'de aynı fikir mevcut düzlemsel graf çözücüsüne (`src/boundtools.js`) uyarlanır:
 
-1. Görünür ilkellerden doğru parçaları toplanır (yay/daire/spline çizim parçalamasından; XLINE/RAY, yazı ve desenli tarama hariç — eskisi gibi).
+1. Görünür ilkellerden doğru parçaları toplanır (yay/daire/spline çizim parçalamasından; XLINE/RAY arama bölgesine kırpılarak girer; yazı ve desenli tarama hariç).
 2. **Serbest uç**: başka hiçbir parçanın ucuna ya da içine değmeyen parça ucu (kesişimlerden bölünmemiş grafta derecesi 1 olan köşe). "Değme" ölçütü köşe birleştirme toleransının 4 katıdır: ε = max(10⁻⁹·köşegen, 64·2,2·10⁻¹⁶·|koordinat|ₘₐₓ) — büyük koordinatta (UTM) yuvarlama hatasının altına inmez.
 3. **Köprüler** (her biri ≤ HPGAPTOL uzunlukta, tekrarsız):
    - serbest uçtan tolerans içindeki serbest uçlara (yakından uzağa en çok 6; aynı parçanın öbür ucu hariç) — köşe açıklığı, çift çizgili duvarda söve kapağı **ve** kapı açıklığı birlikte kapanır;

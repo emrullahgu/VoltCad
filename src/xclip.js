@@ -18,6 +18,7 @@
 //     kırpar; VoltCAD'de yazı bütün kalır — belgelenmiş sınır).
 // Kaynak fikir: ezdxf xclip modülü (MIT, src/ezdxf/xclip.py) — kod kopyalanmadı, yalnız veri modeli karşılaştırıldı.
 
+import { infPrim, infSpan } from './infline.js';
 import { mul, translate, rotate, scale, apply } from './geometry.js';
 import { t } from './i18n.js';
 
@@ -191,6 +192,24 @@ function lineX(px, py, cx, cy, ax, ay, bx, by) {
   return [px + dx * t, py + dy * t];
 }
 
+/** XLINE / RAY kırpma: içte kalan parça sonlu; ters kırpmada dışa giden uçlar ışın olarak sonsuz kalır (kapsam büyümez) */
+function clipInfinite(p, poly, pb, invert, out) {
+  const g = infPrim(p), pad = 1 + Math.max(pb[2] - pb[0], pb[3] - pb[1]);
+  const span = g && infSpan(g, pb[0] - pad, pb[1] - pad, pb[2] + pad, pb[3] + pad);
+  if (!span) { if (invert) out.push(p); return; }
+  const at = (t) => [g.x + g.dx * t, g.y + g.dy * t], [t0, t1] = span;
+  const pieces = clipPolyline([...at(t0), ...at(t1)], false, poly, invert);
+  if (!invert) { for (const pts of pieces) out.push({ ...p, pts, infinite: undefined, ray: undefined }); return; }
+  const lo = !(g.ray && t0 <= 0), touch = (x, y, t) => Math.hypot(x - at(t)[0], y - at(t)[1]) < 1e-9 * pad; // lo: çizgi geriye de sonsuz
+  if (pieces.length === 1 && touch(pieces[0][0], pieces[0][1], t0) && touch(pieces[0].at(-2), pieces[0].at(-1), t1)) { out.push(p); return; }
+  const ray = (x, y, s) => ({ ...p, pts: [x, y, x + s * g.dx * 1e7, y + s * g.dy * 1e7], infinite: true, ray: true });
+  for (const q of pieces) {
+    if (touch(q.at(-2), q.at(-1), t1)) out.push(ray(q[0], q[1], 1));
+    else if (lo && touch(q[0], q[1], t0)) out.push(ray(q.at(-2), q.at(-1), -1));
+    else out.push({ ...p, pts: q, infinite: undefined, ray: undefined });
+  }
+}
+
 /**
  * Çizim ilkellerini (geometry.js tess çıktısı) dünya koordinatındaki kırpma çokgenine göre kırpar.
  * @param {object[]} prims  {t:'pl'|'fill'|'wipe'|'text'|'img', ...}
@@ -202,9 +221,10 @@ export function clipPrims(prims, poly, invert = false) {
   const pb = bboxOf(poly);
   const out = [];
   for (const p of prims) {
+    if (p.infinite) { clipInfinite(p, poly, pb, invert, out); continue; }
     if (p.t === 'pl') {
-      const b = p.infinite ? null : bboxOf(p.pts);
-      if (b && !boxesOverlap(b, pb)) { if (invert) out.push(p); continue; } // tamamen dışarıda
+      const b = bboxOf(p.pts);
+      if (!boxesOverlap(b, pb)) { if (invert) out.push(p); continue; } // tamamen dışarıda
       for (const piece of clipPolyline(p.pts, !!p.closed, poly, invert)) {
         const closedWhole = p.closed && piece.length === p.pts.length + 2 && piece[0] === p.pts[0] && piece[1] === p.pts[1];
         out.push(closedWhole ? { ...p, pts: p.pts } : { ...p, pts: piece, closed: false, infinite: undefined });
