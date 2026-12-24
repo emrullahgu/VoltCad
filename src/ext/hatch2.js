@@ -511,17 +511,39 @@ export async function hatchEdit(ed, ids) {
   const init = { ...cur, patternObj: cur.kind === 'pattern' ? cur.drawn || null : null, originMode: 'current', origin: cur.origin || { x: 0, y: 0 }, separate: false };
   const S = await hatchDialog(init, { title: t('Taramayı düzenle{v}', { v: its.length > 1 ? ` (${its.length})` : '' }), ok: t('Uygula'), edit: true });
   if (!S) return;
-  applyHatchEdits(ed, its, S);
+  applyHatchEdits(ed, its, S, init);
+}
+
+/**
+ * Birden çok tarama düzenlenirken yalnız iletişim kutusunda DEĞİŞTİRİLEN ayarlar öteki taramalara geçer; farklı desen,
+ * ölçek, renk ya da orijinleri ilk seçilenin değerleriyle ezilmez.
+ */
+export function mergeHatchEdit(S, init, e) {
+  const own = hatchSettingsOf(e, [userPatterns, LIBRARY_PATTERNS]), eq = (p, q) => JSON.stringify(p) === JSON.stringify(q);
+  const same = (k) => (typeof S[k] === 'number' ? Math.abs(S[k] - (init[k] ?? NaN)) <= 1e-9 * Math.max(1, Math.abs(S[k])) : eq(S[k], init[k]));
+  const patKept = S.kind === init.kind && (S.kind !== 'pattern' || (!!S.patternObj === !!init.patternObj && S.patternName === (init.patternObj?.name ?? init.patternName)));
+  const out = { ...S, originMode: S.originMode, separate: S.separate };
+  if (patKept) { out.kind = own.kind; out.patternName = own.patternName; out.patternObj = own.kind === 'pattern' ? own.drawn || null : null; }
+  if (out.kind === own.kind) {
+    for (const k of ['scale', 'angle', 'double']) if (S.kind !== init.kind ? own[k] != null : own[k] != null && (init[k] == null || same(k))) out[k] = own[k];
+    if (own.kind === 'gradient') { // gradyanda da yalnız değişen alt alanlar
+      out.gradient = { ...own.gradient };
+      for (const k of Object.keys(S.gradient || {})) if (init.gradient && !eq(S.gradient[k], init.gradient[k])) out.gradient[k] = S.gradient[k];
+    }
+  } else for (const k of ['scale', 'angle']) if (patKept || out[k] == null) out[k] = own[k] ?? S[k];
+  for (const k of ['style', 'assoc']) if (same(k)) out[k] = own[k];
+  return out;
 }
 
 /** Birden fazla tarama ayrılırken ekleme yerlerini çizim sırasına göre hesapla. */
-export function applyHatchEdits(ed, its, S) {
+export function applyHatchEdits(ed, its, S0, init = null) {
   const doc = ed.doc;
   const positions = new Map(doc.order.map((id, index) => [id, index]));
   const changes = [];
   let added = 0;
   let sepN = 0, reN = 0, reFail = 0;
   for (const it of [...its].sort((a, b) => positions.get(a.id) - positions.get(b.id))) {
+    const S = init && it !== its[0] ? mergeHatchEdit(S0, init, it.e) : S0;
     let after = editedHatch(it.e, S, doc, it.id);
     if (S.assoc && !after._hassoc && !after._hsrc) {
       const a = reassociate(doc, it);
@@ -541,8 +563,8 @@ export function applyHatchEdits(ed, its, S) {
       sepN++;
     } else changes.push({ id: it.id, before: clone(it.e), after, _hatchBoundary: after.hatchStyle !== +it.e.hatchStyle });
   }
-  doc.commit(t('Tarama düzenle{v}', { v: S.separate ? t(' (ayrı)') : '' }), changes);
-  remember(S);
+  doc.commit(t('Tarama düzenle{v}', { v: S0.separate ? t(' (ayrı)') : '' }), changes);
+  remember(S0);
   ed.sel.clear(); ed.selectionChanged();
   msg(tn('{n} tarama düzenlendi{v}{v2}{v3}', its.length, { v: sepN ? tn(' — {sepN} tarama ayrı taramalara bölündü', sepN, { sepN }) : '', v2: reN ? tn(' — {reN} tarama yeniden ilişkilendirildi', reN, { reN }) : '', v3: reFail ? tn(' — {reFail} taramanın sınır nesneleri bulunamadı (ilişkisiz kaldı)', reFail, { reFail }) : '' }));
 }
@@ -654,7 +676,7 @@ registerInit((H) => {
   };
   // HATCH istem seçenekleri: AS (ilişkili), AD (ada algılama); diğerleri (T boşluk toleransı) önceki işleyiciye
   const prev = registry.toolOptions?.hatch;
-  const hint = (ed, tool) => t(' · AS=İlişkili ({assoc}) AD=Ada ({island}){more}', { assoc: getSysvar('HPASSOC', 1) ? t('Evet') : t('Hayır'), island: [t('Normal'), t('Dış'), t('Yok say')][getSysvar('HPISLANDDETECTION', 1)], more: prev?.hint?.(ed, tool) ?? '' });
+  const hint = (ed, tool) => t(' · AS=İlişkili ({assoc}) AD=Ada ({island}){more}', { assoc: getSysvar('HPASSOC', 1) ? t('Evet') : t('Hayır'), island: [t('Normal'), t('Dış'), t('Yok say')][getSysvar('HPISLANDDETECTION', 1)], more: prev?.hint?.(ed, tool) ?? '' }) + t(' · S=Nesne seç');
   registry.toolOptions.hatch = {
     hint,
     onValue: (ed, s, tool) => {

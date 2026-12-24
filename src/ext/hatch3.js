@@ -20,6 +20,7 @@ import { pointInRing, selectRingsByStyle } from '../hatchpat.js';
 import { currentHatchSettings, fieldsFor, lookup, userPatterns, editedHatch, takePendingKind } from './hatch2.js';
 import { buildPalette } from '../hatchpalette.js';
 import { sysvarTool, reportRegion } from './gaptol.js';
+import { regionsOfObjects } from '../hatchselect.js';
 import { newId, resolveCommand } from '../editor.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 
@@ -151,12 +152,19 @@ export function addHatchesOrdered(doc, label, ents, boundaryIds, mode = getSysva
 export const HOVER_MAX_SEGS = 4000, HOVER_SLOW_MS = 80;
 export const nextHoverBudget = (budget, ms) => (ms > HOVER_SLOW_MS ? Math.max(100, Math.floor(budget / 2)) : budget);
 
-export function hatchTool(ed, { dialog = true } = {}) { // dialog false: -HATCH (geçerli ayarlarla, iletişim kutusuz)
-  let kind = takePendingKind(); // 'gradient': GRADIENT komutuyla başladı
+export function hatchTool(ed, { dialog = true, keep = null } = {}) { // dialog false: -HATCH (geçerli ayarlarla, iletişim kutusuz) · keep: S (Nesne seç) öncesi seçimler
+  let kind = keep ? keep.kind : takePendingKind(); // 'gradient': GRADIENT komutuyla başladı
   // hiç saklı ölçek yoksa görünüme göre öneri — önizleme, istem ve iletişim kutusu aynı değeri kullanır
   const scale0 = ed.app?.hatchScale || +((12 / (ed.r?.view?.s || 1)) / 3.175).toPrecision(2);
   const picked = new Set([...ed.sel].filter((id) => boundaryOk(ed.doc.items.get(id))));
   const rings = []; // {outer, islands, seed} — findRegionAt sonucu (adalar önizlemede de görünür)
+  // önceden (ya da S ile) seçilmiş çizgi, yay, bölge, blok …: kapattıkları alanlar iç nokta seçilmiş gibi eklenir
+  const open = [...ed.sel].filter((id) => !picked.has(id) && ed.doc.items.get(id) && ed.doc.items.get(id).e.type !== 'HATCH');
+  const closedBy = open.length ? regionsOfObjects(open.map((id) => ed.doc.items.get(id)), { gapTol: getSysvar('HPGAPTOL', 0) || 0 }) : { regions: [] };
+  if (keep) { for (const id of keep.picked) picked.add(id); rings.push(...keep.rings); }
+  for (const r of closedBy.regions) if (!alreadyPicked(rings, r)) rings.push(r);
+  if (closedBy.tooMany) msg(ed, t('Seçimde çok fazla nesne var — daha az nesne seçin ya da iç noktaya tıklayın'), true);
+  else if (keep?.asked && !closedBy.regions.length && picked.size === keep.picked.length) msg(ed, t('Seçilen nesneler kapalı bir alan oluşturmuyor'), true);
   ed.sel.clear(); for (const id of picked) ed.sel.add(id); ed.selectionChanged?.();
   const hover = { key: null, timer: null, pv: null, at: null, reg: null, budget: HOVER_MAX_SEGS };
   let cache = { key: null, pv: null };
@@ -210,6 +218,15 @@ export function hatchTool(ed, { dialog = true } = {}) { // dialog false: -HATCH 
       if (v === 'OL' || v === 'OLCEK' || v === 'SC' || v === 'SCALE') { if (kind === 'gradient') { msg(ed, t('Gradyan dolguda ölçek kullanılmaz'), true); return true; } phase = 'scale'; refresh(); return true; }
       if (v === 'AC' || v === 'ACI' || v === 'AN' || v === 'ANGLE') { phase = 'angle'; refresh(); return true; }
       if (v === 'PL' || v === 'PALET' || v === 'PALETTE') { openPalette(ed, { thenHatch: false }).then((name) => { if (name) kind = null; refresh(); }); return true; }
+      if (v === 'S' || v === 'NESNE' || v === 'SELECT') { // AutoCAD "Select objects"
+        const was = { picked: [...picked], rings: [...rings], kind };
+        clearHover();
+        Promise.resolve(ed.askSelection?.(t('TARAMA — Sınır nesnelerini seçin, ardından Enter (Esc: vazgeç)'))).then((got) => {
+          ed.sel.clear(); for (const id of got || []) ed.sel.add(id);
+          startTool(ed, 'hatch', (x) => hatchTool(x, { dialog, keep: { ...was, asked: !!got?.length } }));
+        });
+        return true;
+      }
       if (v === 'G' || v === 'GERI' || v === 'U' || v === 'UNDO') {
         if (rings.length) rings.pop(); else if (picked.size) { const last = [...picked].pop(); picked.delete(last); ed.sel.delete(last); ed.selectionChanged?.(); }
         refresh(); return true;

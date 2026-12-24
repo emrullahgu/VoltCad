@@ -335,6 +335,7 @@ export function regenHatch(doc, it, ctx = {}) {
       // aynı adımda eklenen parçalar (KIRP / BÖL / YUVARLAT) da kaynak sayılır
       const own = !ctx.full && !a.f && src.length ? sourceView([...src, ...txt, ...(ctx.added || [])].filter((x) => x.id !== it.id && x.prims)) : null;
       let local = !!own;
+      const objIds = (a.o || []).filter((u) => !bset.has(u)).map((u) => byUid.get(u).id); // ayrı yolu olan nesne bölgede ada sayılmasın
       for (let si = 0; si < seeds.length; si++) {
         const cnt = a.n?.[si] ?? 1;
         const regionRings = pathRings(oldPaths.slice(k, k + cnt));
@@ -356,7 +357,7 @@ export function regenHatch(doc, it, ctx = {}) {
           if (got) got.on = regionSources(own, got.reg);
         }
         if (!got) for (const c of cands) {
-          const reg = find(doc, c[0], c[1], { ...opts, exclude: [it.id], view: ctx.view || null });
+          const reg = find(doc, c[0], c[1], { ...opts, exclude: [it.id, ...objIds], view: ctx.view || null });
           if (!reg?.outer) continue;
           // geçerlilik: yeni sınır eski sınır nesnelerinden en az birine dayanmalı (başka odaya atlamasın)
           const on = regionSources(doc, reg, new Set([it.id]));

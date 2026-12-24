@@ -28,5 +28,9 @@
   "Tarama orijinini taşı": "Move hatch origin",
   "Taranan alanın içine tıklayın": "Click inside the hatched area",
   "Kesici kenarlar taramayı bölmüyor": "The cutting edges do not divide the hatch",
-  "Tarama kırp": "Trim hatch"
+  "Tarama kırp": "Trim hatch",
+  "Seçimde çok fazla nesne var — daha az nesne seçin ya da iç noktaya tıklayın": "Too many objects in the selection — select fewer objects or pick an internal point",
+  "Seçilen nesneler kapalı bir alan oluşturmuyor": "The selected objects do not enclose an area",
+  "TARAMA — Sınır nesnelerini seçin, ardından Enter (Esc: vazgeç)": "HATCH — Select the boundary objects, then press Enter (Esc: cancel)",
+  " · S=Nesne seç": " · S=Select objects"
 }

@@ -53,10 +53,19 @@ export function propsModel(ents, ctx, type = null) {
       // hiçbir nesnede yoksa ya da düzenleme bu nesnede geçersizse alan gri
       f.ro = !d.set || !!f.none;
       return f;
-    }),
+    }).concat(!one && key === 'geometry' ? areaSum(sub, defs, c) : []),
   })).filter((x) => x.fields.length);
   const title = all.length === 1 ? types[0].label : tn('Tümü ({n})', all.length);
   return { title, types, type, count: sub.length, ents: sub, cats };
+}
+
+/** Birden çok tarama / polyline / daire / bölge seçiliyken toplam alan (AutoCAD "Cumulative Area") */
+function areaSum(ents, defs, c) {
+  const d = defs.find((x) => x.key === 'area' && x.unit === 'A');
+  if (!d) return [];
+  let S = 0;
+  for (const e of ents) { const v = d.get(e, c); if (Number.isFinite(v)) S += v; }
+  return [{ def: { key: 'areaSum', cat: 'geometry', label: t('Toplam alan'), kind: 'num', unit: 'A', get: () => S }, value: S, ro: true }];
 }
 
 /** Özellik bu nesnede yok mu (get → NaN) */

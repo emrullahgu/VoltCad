@@ -102,3 +102,69 @@ function hatchFast(d, x, y) { // görünüm yalnız bu oda
   const r = findRegionAt(d, x + 3, y + 3, { view: [x, y, x + 90, y + 90], nested: true });
   return d.addEntities('h', buildHatches(ed, { rings: [Object.assign(Array.from(r.outer), { seed: [x + 3, y + 3], bv: r.outer.bv, sources: r.outer.sources, islands: r.islands })], res: { ...currentHatchSettings(), kind: 'solid', style: 0, assoc: true }, keep: true }))[0];
 }
+
+// ---------------------------------------------------------------- nesne seçerek tarama
+const { hatchTool } = await import('../src/ext/hatch3.js');
+const { setSysvar } = await import('../src/ext-api.js');
+const { regionCommand, subtractCommand } = await import('../src/ext/region.js');
+async function hatchSelected(d, sel) {
+  const ed = { doc: d, sel: new Set(sel), app: { message() {} }, r: { viewRect: () => V, view: { s: 1 } }, tol: () => 1, hitTest: () => null, setPrompt() {}, selectionChanged() {}, finishTool() {}, newEntityProps: () => ({ layer: '0', colorIndex: 256 }) };
+  setSysvar('HPISLANDDETECTION', 0); setSysvar('HPNAME', 'SOLID');
+  const t = hatchTool(ed, { dialog: false });
+  await t.finish();
+  return ids(d, (e) => e.type === 'HATCH').at(-1);
+}
+
+test('nesne seçerek: dört çizgi + içteki daire + yazı; ada boş, seçilmeyen nesne yok sayılır, ilişki sürer', async () => {
+  const d = mk([L(-20, 0, 120, 0), L(100, -20, 100, 120), L(120, 100, -20, 100), L(0, 120, 0, -20), C(50, 50, 10), C(20, 80, 5)]);
+  const sel = ids(d, (e) => e.type === 'LINE' || e.radius === 10), h = await hatchSelected(d, sel);
+  near(area(d, h), 1e4 - 100 * PI); assert.ok(linked(d, h));
+  d.transformIds('m', ids(d, (e) => e.type === 'LINE' && e.startPoint.x === 100), mv(20, 0)); near(area(d, h), 12000 - 100 * PI);
+  d.modifyIds('r', ids(d, (e) => e.radius === 10), (e) => { e.radius = 20; }); near(area(d, h), 12000 - 400 * PI);
+});
+
+test('nesne seçerek: bölmeli oda, delikli bölge ve blok; açık çizgiler tarama oluşturmaz', async () => {
+  const d = mk([L(0, 0, 100, 0), L(100, 0, 100, 100), L(100, 100, 0, 100), L(0, 100, 0, 0), L(30, 0, 30, 100)]);
+  near(area(d, await hatchSelected(d, ids(d, () => true))), 1e4);
+  const g = mk([R(0, 0, 100, 100), C(50, 50, 10)]), r = regionCommand(g, ids(g, () => true)), s = subtractCommand(g, [r.ids[0]], [r.ids[1]]);
+  const h = await hatchSelected(g, [s.id]); near(area(g, h), 1e4 - 100 * PI);
+  g.transformIds('m', [s.id], mv(7, 0)); assert.equal(g.items.get(h).bbox[0], 7); assert.ok(linked(g, h));
+  const o = mk([L(0, 0, 100, 0), L(100, 0, 100, 100)]);
+  assert.equal(await hatchSelected(o, ids(o, () => true)), undefined);
+});
+
+// ---------------------------------------------------------------- çoklu HATCHEDIT ve toplam alan
+const { applyHatchEdits, fieldsFor } = await import('../src/ext/hatch2.js');
+const { boundaryPathOf } = await import('../src/hatchassoc.js');
+const { hatchSettingsOf } = await import('../src/hatchpat.js');
+const { propsModel } = await import('../src/props/model.js');
+const { entArea } = await import('../src/qprops.js');
+const EDH = (d) => ({ doc: d, sel: new Set(), app: { message() {} }, r: { viewRect: () => V }, selectionChanged() {} });
+
+test('HATCHEDIT birden çok tarama: yalnız değiştirilen ayar geçer, farklı desen/ölçek/açı/gradyan korunur', () => {
+  const base = { ...currentHatchSettings(), originMode: 'current', style: 0, assoc: false, separate: false };
+  const mkH = (x, o) => { const p = [boundaryPathOf(R(x, 0, x + 10, 10))]; return { type: 'HATCH', layer: '0', colorIndex: 256, ...fieldsFor({ ...base, ...o }, p) }; };
+  const d = new CadDocument();
+  const hs = d.addEntities('h', [mkH(0, { kind: 'pattern', patternName: 'ANSI31', scale: 1, angle: 0 }), mkH(20, { kind: 'pattern', patternName: 'ANSI37', scale: 3, angle: 30 }), mkH(40, { kind: 'solid' }), mkH(60, { kind: 'gradient', gradient: { name: 'LINEAR', angle: 45, centered: true, one: false, tint: 1, color1: '#ff0000', color2: '#00ff00' } })]);
+  const its = hs.map((id) => d.items.get(id));
+  const cur = hatchSettingsOf(its[0].e), init = { ...base, ...cur, patternObj: cur.drawn, originMode: 'current' };
+  const S1 = { ...structuredClone(init), scale: 2, gradient: base.gradient, pattern: 'ANSI31' };
+  applyHatchEdits(EDH(d), its, S1, init);
+  const s = hs.map((id) => hatchSettingsOf(d.items.get(id).e));
+  assert.deepEqual(s.map((q) => q.kind), ['pattern', 'pattern', 'solid', 'gradient']);
+  assert.deepEqual([s[0].patternName, s[0].scale, s[1].patternName, s[1].scale, s[1].angle], ['ANSI31', 2, 'ANSI37', 2, 30]);
+  assert.equal(s[3].gradient.color1, '#ff0000');
+  d.undo(); assert.equal(hatchSettingsOf(d.items.get(hs[1]).e).scale, 3);
+  // desen değişikliği hepsine geçer; açı ve ölçekleri kendilerinde kalır
+  applyHatchEdits(EDH(d), hs.map((id) => d.items.get(id)), { ...structuredClone(init), kind: 'solid', gradient: base.gradient, pattern: 'SOLID' }, init);
+  assert.ok(hs.every((id) => d.items.get(id).e.solidFill === 1 && hatchSettingsOf(d.items.get(id).e).kind === 'solid'));
+});
+
+test('birden çok taramanın toplam alanı Özellikler ve Hızlı Özellikler\'de', () => {
+  const h = (e) => ({ type: 'HATCH', layer: '0', colorIndex: 256, patternName: 'SOLID', solidFill: 1, hatchStyle: 0, boundaryPaths: [boundaryPathOf(e)] });
+  const es = [h(R(0, 0, 10, 10)), h(C(50, 50, 10))];
+  const geo = propsModel(es, { doc: new CadDocument() }).cats.find((q) => q.key === 'geometry').fields;
+  assert.equal(geo.find((f) => f.def.key === 'area').varies, true);
+  near(geo.find((f) => f.def.key === 'areaSum').value, 100 + 100 * PI);
+  near(entArea(es[1]), 100 * PI);
+});
