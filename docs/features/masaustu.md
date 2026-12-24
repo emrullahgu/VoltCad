@@ -16,6 +16,8 @@
 | Sürükle-bırak | Pencerenin her yerine bırakılabilir. Çizim kendi yoluyla açılır; Ctrl+S aynı dosyaya yazar |
 | Son dosyalar | Uygulama içi liste ve (paketlenmiş sürümde) Windows atlama listesi / macOS *Son Açılanlar*. Listeyi temizlemek ikisini de temizler |
 
+Açık bir dosya başka bir yolla (eşlenmiş sürücü ↔ ağ yolu, simgesel klasör) yeniden açılırsa var olan sekmesine geçilir (`electron/samefile.cjs`). *Farklı kaydet* penceresinde böyle bir yol seçilirse üzerine yazılmaz.
+
 Açılamayan dosyalar tek iletide, nedeniyle listelenir. Okuma 0,7 saniyeyi aşarsa "okunuyor" bildirilir; yavaş ağ pencereyi dondurmaz. Kısa süreli kilitte (virüs tarayıcı, eşitleme) okuma birkaç kez denenir.
 
 | Durum | Ne olur |
@@ -32,6 +34,7 @@ Açık bütün çizimler 2 saniyede bir denetlenir. Arka plandaki dosya değişi
 ## Çökme ve kapanma
 
 - Kaydedilmemiş çizimlerin kurtarma kaydı 60 saniyede bir yazılır (15 sn aralıklı denetim) ve diske işlenir. Süreç öldürülür ya da elektrik kesilirse sonraki açılışta sunulur.
+- Program kapanırken ya da çöktükten hemen sonra yeniden açılırsa önceki süreç profil dosyalarını birkaç saniye tutabilir. Depo açılana dek en çok 10 sn beklenir (`src/storageready.js`); kurtarma kayıtları okunamazsa söylenir. Okunamayan katalog kütüphanesinin üzerine yazılmaz.
 - Arayüz süreci çökerse (ör. bellek yetmedi) boş pencere yerine *Yeniden başlat* sorulur.
 - İşletim sistemi oturumu kapanırken kaydedilmemiş çizim varsa kapanış bekletilir ve kurtarma kaydı hemen yazılır.
 
@@ -45,7 +48,7 @@ Açılışta ağ isteği yoktur; denetim yalnız kullanıcı isteyince yapılır
 
 ## Sınırlar
 
-- Aynı dosya hem yerel hem ağ yoluyla açılırsa iki ayrı dosya sayılır.
+- Eşlenmiş sürücü ile ağ yolunun aynı dosya olduğu, dosya izleme ya da kilit açıkken ve dosya adı aynıysa anlaşılır. Dosya numarası vermeyen bazı ağ depolarında iki ayrı dosya sayılır.
 - Kurtarma kaydı en çok yaklaşık 75 saniye eskidir; aradaki değişiklikler kaybolur.
 - Windows atlama listesi yalnız kurulu sürümde çalışır; taşınabilir sürüm dosya türü kaydetmez.
 - Kurulum betiği derlenerek denendi; kurup kaldırarak ve AutoCAD yüklü bir bilgisayarda denenmedi.

@@ -275,3 +275,20 @@ test('kurtarma: çöken süreç depoyu hâlâ tutuyorsa yeniden denenir; hiç a�
   assert.deepEqual((await _test.readOrphans(idb(2), 3, 1)).map((r) => r.key), ['rec:eski:1']);
   n = 0; await assert.rejects(_test.readOrphans(idb(9), 3, 1), /kilitli/); assert.equal(n, 3);
 });
+test('depo hazır mı: önceki süreç dosyaları bırakana dek beklenir; süre dolarsa uygulama yine açılır', async () => {
+  const { waitForStorage } = await import('../src/storageready.js');
+  const fake = (bad) => { let n = 0, closed = 0; return { get n() { return n; }, get closed() { return closed; }, open() { const r = {}; setTimeout(() => (++n <= bad ? r.onerror({ preventDefault() {} }) : ((r.result = { close() { closed++; } }), r.onsuccess())), 1); return r; } }; };
+  const a = fake(2); assert.equal(await waitForStorage(a, { pause: 1 }), true); assert.equal(a.n, 3); assert.equal(a.closed, 1);
+  assert.equal(await waitForStorage(fake(1e9), { limit: 60, pause: 5 }), false);
+  assert.equal(await waitForStorage({ open: () => ({}) }, { limit: 30, pause: 5 }), false, 'yanıtsız depo');
+  assert.equal(await waitForStorage(null), false);
+});
+test('katalog: açılışta okunamayan kullanıcı kütüphanesinin üzerine yazılmaz', async () => {
+  const { S, initLibrary, flushLibrary } = await import('../src/ext/catalog.js'), { memoryLibrary } = await import('../src/catalog.js');
+  let saved = 0, bad = true;
+  const lib = { ...memoryLibrary(), load: async () => { if (bad) throw new Error('kilitli'); return null; }, save: async () => { saved++; } };
+  const warn = console.warn; console.warn = () => {};
+  try { await initLibrary(lib); } finally { console.warn = warn; }
+  await flushLibrary(); assert.equal(saved, 0); assert.equal(S.libUnread, true);
+  bad = false; await initLibrary(lib); await flushLibrary(); assert.equal(saved, 1);
+});

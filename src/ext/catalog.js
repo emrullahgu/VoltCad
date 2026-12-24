@@ -56,18 +56,20 @@ let libTimer = 0;
 /** Kütüphane deposunu bağlar ve yükler (varsayılan IndexedDB; yoksa bellek) */
 export async function initLibrary(lib = null) {
   S.lib = lib || (typeof indexedDB !== 'undefined' ? idbLibrary() : memoryLibrary());
+  S.libUnread = false;
   try {
     const pkg = await S.lib.load();
     if (pkg) { S.loading = true; try { S.store.load('user', pkg, { replace: true }); } finally { S.loading = false; } }
-  } catch (err) { console.warn('Katalog kütüphanesi okunamadı', err); }
+  } catch (err) { S.libUnread = true; console.warn('Katalog kütüphanesi okunamadı', err); } // okunamayan kütüphanenin üzerine yazılmaz
   rerender();
 }
 function saveLibrary() {
   clearTimeout(libTimer);
+  if (S.libUnread) { getHost()?.toast?.(t('Katalog kütüphaneniz açılışta okunamadı; üzerine yazılmaması için bu değişiklik kalıcı kaydedilmedi. Programı yeniden başlatın.'), true); return; }
   libTimer = setTimeout(() => { S.lib?.save(S.store.exportPackage('user')).catch?.((err) => getHost()?.toast?.(t('Katalog kütüphanesi kaydedilemedi: {message}', { message: err.message }), true)); }, 200);
 }
 /** Testler: bekleyen kütüphane kaydını hemen yazar */
-export async function flushLibrary() { clearTimeout(libTimer); await S.lib?.save(S.store.exportPackage('user')); }
+export async function flushLibrary() { clearTimeout(libTimer); if (!S.libUnread) await S.lib?.save(S.store.exportPackage('user')); }
 
 // ---------------- proje katmanı (pano projesinin eklenti verisi) ----------------
 /** Proje katmanını, projenin eklenti verisiyle eşler (proje değiştiyse — .vcad açıldı — yeniden yükler) */

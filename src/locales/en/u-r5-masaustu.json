@@ -25,5 +25,6 @@
   "Çizim penceresi beklenmedik biçimde durdu.": "The drawing window stopped unexpectedly.",
   "Bellek yetmedi.": "Out of memory.",
   "Yeniden başlatınca kaydedilmemiş çizimler için son kurtarma kaydı sunulur (yaklaşık bir dakika öncesine kadar).": "After restarting, you will be offered the last recovery copy of unsaved drawings (up to about one minute old).",
-  "Kurtarma kayıtları okunamadı ({msg}). Programı kapatıp yeniden açın.": "Recovery copies could not be read ({msg}). Close the program and open it again."
+  "Kurtarma kayıtları okunamadı ({msg}). Programı kapatıp yeniden açın.": "Recovery copies could not be read ({msg}). Close the program and open it again.",
+  "Katalog kütüphaneniz açılışta okunamadı; üzerine yazılmaması için bu değişiklik kalıcı kaydedilmedi. Programı yeniden başlatın.": "Your catalog library could not be read at startup; this change was not saved permanently so that the library is not overwritten. Restart the program."
 }
