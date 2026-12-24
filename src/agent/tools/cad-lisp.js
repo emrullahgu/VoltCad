@@ -239,6 +239,7 @@ export function makeSandbox(src, opts = {}) {
   };
   const host = {
     doc, editor,
+    bigInts: true, // tam sayı LISP_MAX_INT_BITS sınırına kadar tam değerdir
     noTableWrites: true, // öneri yalnız nesne / katman / belge değişkeni taşır: blok ve yazı stili tablosu yazılmaz
     print: (s) => { const x = String(s); if (outLen < 16000) { out.push(x); outLen += x.length; } },
     getPoint: async () => noInteract(), getString: async () => noInteract(), getSelection: async () => noInteract(),

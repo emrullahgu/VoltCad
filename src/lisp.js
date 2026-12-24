@@ -328,7 +328,8 @@ export class Lisp {
     this.globals.set(sym('PI'), Math.PI);
     this.globals.set(sym('PAUSE'), PAUSE);
     // aritmetik
-    const wide = (v) => (typeof v === 'bigint' && (v > 2147483647n || v < -2147483648n) ? Number(v) : v); // 32 bit dışına taşan sonuç → REAL (okuyucudaki kural)
+    const big = () => !!this.host?.bigInts; // korumalı ajan yorumlayıcısı: tam sayı kendi bit sınırına kadar tam kalır (cad-lisp.js)
+    const wide = (v) => (typeof v === 'bigint' && !big() && (v > 2147483647n || v < -2147483648n) ? Number(v) : v); // 32 bit dışına taşan sonuç → REAL (okuyucudaki kural)
     const fin = (v, x) => { if (Number.isNaN(v) || !Number.isFinite(v)) throw new LispError(t('işlev bu değer için tanımsız: {x}', { x: show(x) })); return v; };
     const arith = (op, a, init) => {
       if (!a.length) return init;
@@ -350,8 +351,8 @@ export class Lisp {
     d('SQRT', ([a]) => fin(Math.sqrt(num(a)), a)); d('SIN', ([a]) => Math.sin(num(a))); d('COS', ([a]) => Math.cos(num(a)));
     d('ATAN', ([a, b]) => (b === undefined ? Math.atan(num(a)) : Math.atan2(num(a), num(b))));
     d('EXP', ([a]) => Math.exp(num(a))); d('LOG', ([a]) => fin(Math.log(num(a)), a));
-    d('EXPT', ([a, b]) => { const v = Math.pow(num(a), num(b)); return typeof a === 'bigint' && typeof b === 'bigint' && b >= 0n && Math.abs(v) <= 2147483648 ? wide(BigInt(v)) : fin(v, a); });
-    d('FIX', ([a]) => { const v = Math.trunc(fin(num(a), a)); return Math.abs(v) > 2147483648 ? v : wide(BigInt(v)); }); d('FLOAT', ([a]) => num(a));
+    d('EXPT', ([a, b]) => { if (big() && typeof a === 'bigint' && typeof b === 'bigint' && b >= 0n) return a ** b; const v = Math.pow(num(a), num(b)); return typeof a === 'bigint' && typeof b === 'bigint' && b >= 0n && Math.abs(v) <= 2147483648 ? wide(BigInt(v)) : fin(v, a); });
+    d('FIX', ([a]) => { const v = Math.trunc(fin(num(a), a)); return Math.abs(v) > 2147483648 && !big() ? v : wide(BigInt(v)); }); d('FLOAT', ([a]) => num(a));
     d('GCD', ([a, b]) => { let x = int(a), y = int(b); while (y) [x, y] = [y, x % y]; return x < 0n ? -x : x; });
     d('LOGAND', (a) => a.reduce((s, v) => s & int(v), -1n)); d('LOGIOR', (a) => a.reduce((s, v) => s | int(v), 0n));
     d('~', ([a]) => ~int(a)); d('LSH', ([a, n]) => { const k = Number(int(n)); return Math.abs(k) > 31 ? 0n : BigInt.asIntN(32, k >= 0 ? int(a) << BigInt(k) : BigInt.asUintN(32, int(a)) >> BigInt(-k)); }); // 32 bit mantıksal kaydırma
@@ -420,7 +421,7 @@ export class Lisp {
     d('STRCAT', (a) => a.map(str).join('')); d('STRLEN', (a) => BigInt(a.map(str).join('').length));
     d('SUBSTR', ([s, st, n]) => { const i = Number(int(st)) - 1; if (i < 0) throw new LispError(t('hatalı bağımsız değişken değeri: pozitif tam sayı bekleniyordu: {n}', { n: i + 1 })); return str(s).substr(i, n == null ? undefined : Number(int(n))); });
     d('STRCASE', ([s, lower]) => (truthy(lower) ? str(s).replace(/İ/g, 'i').toLowerCase() : str(s).toUpperCase()));
-    d('ITOA', ([n]) => int(n).toString()); d('ATOI', ([s]) => { const v = parseInt(str(s), 10) || 0; return Math.abs(v) > 2147483648 ? v : wide(BigInt(v)); }); d('ATOF', ([s]) => atof(str(s)));
+    d('ITOA', ([n]) => int(n).toString()); d('ATOI', ([s]) => { const v = parseInt(str(s), 10) || 0; return Math.abs(v) > 2147483648 && !big() ? v : wide(BigInt(v)); }); d('ATOF', ([s]) => atof(str(s)));
     d('CHR', ([n]) => String.fromCharCode(Number(int(n)))); d('ASCII', ([s]) => BigInt(str(s).charCodeAt(0) || 0));
     const uv = (n, def) => { const v = this.unitVar?.(n); return v == null ? def : Number(v); };
     const arg = (x, n, def) => (x == null ? uv(n, def) : Number(int(x)));
