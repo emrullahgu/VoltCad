@@ -257,7 +257,7 @@ function fieldTable(h, fields, more) {
 }
 
 const KIND_MARK = { add: '+', mod: '~', del: '−', layer: 'K', block: 'B', setvar: '$', order: '↕' };
-const KIND_COLOR = { add: '#2fbf71', mod: '#ff9f1c', del: '#e5484d' };
+const KIND_COLOR = { add: 'var(--ok)', mod: 'var(--warn)', del: 'var(--danger)' };
 
 function proposalView(h, p) {
   const doc = getDoc();

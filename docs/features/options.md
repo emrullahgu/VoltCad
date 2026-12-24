@@ -41,7 +41,8 @@ Kod: `src/options/schema.js` (saf: sekmeler, arama, taslak, profiller) · `src/o
 | `LWDISPLAY`, `LWDEFAULT` | 0, 25 | Çizgi kalınlığını göster; varsayılan kalınlık (1/100 mm) |
 | `INSUNITSDEFSOURCE`, `INSUNITSDEFTARGET` | 0, 0 | Birimsiz blok / çizim için varsayılan birim |
 | `STARTMODE` | 1 | 0: başlangıç ekranı yerine boş çizim |
-| `COLORTHEME` | 0 | 1: açık |
+| `COLORTHEME` | 0 | Arayüz teması; 1: açık |
+| `VCLIGHTBG` | 0 | Çizim alanı zemini; 1: beyaz (AÇIK ZEMİN düğmesi) |
 | `SELECTIONEFFECTCOLOR` | 0 | Seçim vurgusunun rengi (ACI) |
 | `PICKSTYLE` | 1 | Grubu birlikte seç |
 
@@ -55,11 +56,21 @@ Profil bütün kullanıcı seçeneklerini saklar. Profil değiştirilince öncek
 
 Dışa aktarılan dosya `{"format":"voltcad-options","version":1,…}` JSON'dur. İçe aktarılan dosyaya güvenilmez: yalnız bilinen seçenekler alınır, değerler doğrulanır, profil listeye eklenir ama kendiliğinden uygulanmaz. Palet düzeni için ayrı dosya vardır: [workspaces](workspaces.md).
 
+## Arayüz teması (`COLORTHEME`)
+
+`COLORTHEME` 1 ya da **Seçenekler › Görünüm › Renk teması: Açık**: menü çubuğu, şerit, paletler, pencereler, sağ tık menüleri, komut satırı ve durum çubuğu açık renge geçer. Hemen uygulanır ve bu cihazda saklanır (`voltcad.theme`).
+
+AutoCAD'deki gibi çizim alanını değiştirmez: beyaz zemin için **AÇIK ZEMİN** düğmesi, `VCLIGHTBG` ya da `VCMODELBG`. Eski sürümde kaydedilen profildeki `COLORTHEME` çizim zemini olarak okunur; görünüm değişmez.
+
+Geliştirici: renkler `src/ui/theme.css`'teki değişkenlerdedir; açık tema `<html data-theme="light">` ile seçilir (`src/ui/theme.js`: `isLightTheme`, `onThemeChange`). Yazıda `--link`, `--danger`, `--warn`, `--ok`; beyaz yazılı düğmede `--primary` kullanın. Tuval (`ctx`) `var()` kabul etmez. `tests/r5-tema.test.js` kontrastları ve koda gömülü durum renklerini denetler.
+
 ## Sınırlar
 
 - Yay ve daire yumuşaklığı (`VIEWRES`) yok: yaylar sabit parça sayısıyla çizilir.
 - Çizim alanında kaydırma çubuğu yok.
-- `COLORTHEME` çizim alanını değiştirir; panel ve pencereler şimdilik hep koyudur.
+- Arayüz teması sistem ayarını izlemez; elle seçilir. Açık temada açılışta kısa süre koyu zemin görünebilir.
+- Dinamik giriş kutusu ve dokunmatik gezinme düğmeleri arayüz temasını değil, çizim zeminini (`VCLIGHTBG`) izler. Baskı, yazı ve tarama önizlemeleri kâğıt gibi hep beyazdır.
+- Koyu temada girdi kutusu kenarlıkları eski soluk renginde bırakıldı (3:1'in altında); yazılar iki temada da en az 4,5:1'dir.
 - `LWDISPLAY` AutoCAD'de çizimde saklanır, burada kullanıcı tercihidir.
 - `CURSORSIZE` yalnız fare ve kalemde geçerlidir; dokunmatikte artı yalnız komut sürerken görünür.
 - Destek ve şablon arama yolları eklenemez; tarayıcıda klasör yolu yoktur.
