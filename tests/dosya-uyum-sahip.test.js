@@ -19,8 +19,8 @@ const list = (es) => es.map((e) => `${e.type.replace(/^(LW)?POLYLINE\w*/, 'PL')}
 const model = (d) => list(d.order.map((id) => d.items.get(id).e));
 const block = (d, n) => list(d.blocks.get(n)?.entities || []);
 
-/** rec: BLOCK_RECORD tablosu ('hepsi' | 'eksik' | null) · h: tutamaç · own: blok üyelerinin 330'u (null: yok) · ms: *Model_Space bloğu */
-function sample(ver, { rec = 'hepsi', h = true, own = null, ms = true } = {}) {
+/** rec: BLOCK_RECORD tablosu ('hepsi' | 'eksik' | null) · h: tutamaç · own: blok üyelerinin 330'u (null: yok) · ms: *Model_Space bloğu · eown: ENTITIES'teki nesnelerin 330'u */
+function sample(ver, { rec = 'hepsi', h = true, own = null, ms = true, eown = null } = {}) {
   let n = 0x30;
   const H = () => (h ? ['5', (n++).toString(16).toUpperCase()] : []);
   const ent = (t, sub, ...b) => ['0', t, H(), '102', '{ACAD_REACTORS', '330', 'F1', '102', '}', own && (own === '0' || !/^(VERTEX|SEQEND|ATTRIB)$/.test(t)) ? ['330', own] : [], '100', 'AcDbEntity', '8', '0', sub ? ['100', sub] : [], b];
@@ -34,7 +34,7 @@ function sample(ver, { rec = 'hepsi', h = true, own = null, ms = true } = {}) {
   const tab = rec ? sec('TABLES', '0', 'TABLE', '2', 'BLOCK_RECORD', '5', '1', '100', 'AcDbSymbolTable', '70', String(names.length), names.map((nm) => ['0', 'BLOCK_RECORD', H(), '330', '1', '100', 'AcDbSymbolTableRecord', '100', 'AcDbBlockTableRecord', '2', nm]), '0', 'ENDTAB') : [];
   return dxf(sec('HEADER', '9', '$ACADVER', '1', ver, '9', '$DWGCODEPAGE', '3', 'ANSI_1254'), tab,
     sec('BLOCKS', ms ? [blk('*Model_Space'), blk('*Paper_Space')] : [], blk('PRİZ', line('1'), poly('2')), blk('İÇ', line('3'), ins('PRİZ', '4', att, ent('SEQEND', '')))),
-    (own = null, sec('ENTITIES', line('50'), ins('PRİZ', '60'), ins('İÇ', '70'))));
+    (own = eown, sec('ENTITIES', line('50'), ins('PRİZ', '60'), ins('İÇ', '70'))));
 }
 const checkBlocks = (d, m) => {
   assert.deepEqual(model(d), ['LINE@50', 'INSERT@60:PRİZ', 'INSERT@70:İÇ'], m + ' model');
@@ -50,6 +50,17 @@ test('Blok üyelerinde sahip (330) yok: nesneler model uzayına düşmez, blok k
       assert.equal(d.blocks.get('PRİZ').entities[1].vertices.length, 3, m);
       assert.equal(d.blocks.get('İÇ').entities[1].attribs?.length, 1, m);
     }
+  }
+});
+
+test("ENTITIES'teki sahip hiçbir blok kaydını göstermiyor: model boş açılmaz, 67 = 1 paftaya gider", () => {
+  for (const ver of ['AC1015', 'AC1032']) for (const eown of ['1F', 'ABC', '0']) for (const o of [{}, { rec: 'eksik' }, { rec: null }, { rec: null, ms: false }, { rec: null, own: '1F' }]) {
+    const src = sample(ver, { ...o, eown }), m = `${ver} ${eown} ${JSON.stringify(o)}`, d = open(bytes(src, ver));
+    checkBlocks(d, m);
+    checkBlocks(open(writeDxf2004(d)), m + ' kayıt');
+    if (o.ms === false) continue;
+    const i = src.lastIndexOf('AcDbEntity\n', src.lastIndexOf('AcDbLine')) + 11, p = open(bytes(src.slice(0, i) + '67\n1\n' + src.slice(i), ver)); // ENTITIES'teki çizgi kâğıtta
+    assert.deepEqual([model(p), paper(p)], [['INSERT@60:PRİZ', 'INSERT@70:İÇ'], ['LINE@50']], m);
   }
 });
 

@@ -227,7 +227,7 @@ export function scanDxfPass(text) {
     closeParent();
     const old = isOldMesh(t, r) ? parseInt(val(r, 70), 10) : 0;
     if (old) r = markMesh(r);
-    const s = splitRecord(r), ex = scanExtra(t, r, !blk && !s.own); // dosya uyumu: dönüştürücünün vermediği alanlar
+    const s = splitRecord(r), ex = scanExtra(t, r, !blk && !(s.own && need.own.knows(s.own))); // dosya uyumu: dönüştürücünün vermediği alanlar
     if (ex && s.handle) out.ext[s.handle] = ex;
     seq.step(blk, t, s.handle, ex);
     // d3a/kernel3d: POLYFACE (70 & 64) ve çokgen ağı (70 & 16) POLYLINE'ları libredwg-web hiç okumuyor → ham saklanır
