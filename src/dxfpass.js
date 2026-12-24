@@ -30,6 +30,7 @@ import { isProxyType, proxyClassId, classKey, graphicsBytes, graphicNames, ltype
 import { decodeMetafile } from './proxy/metafile.js';
 import { proxyEntities } from './proxy/display.js';
 import { customInfo } from './proxy/custom.js';
+import { adoptPdfUnderlays } from './raster/pdfunder.js';
 
 export const PASS_VERSION = 1;
 export const passOptions = { enabled: true };
@@ -702,6 +703,7 @@ export function applyPassthrough(db, doc, opts = {}) {
     for (const L of doc.layouts || []) for (const e of L.entities || []) visit(e);
     for (const b of doc.blocks.values()) for (const e of b?.entities || []) visit(e);
   }
+  adoptPdfUnderlays(doc, touched); // r6: PDF altlıkları yerel nesne olur (src/raster/pdfunder.js)
   for (const e of touched) {
     const p = e._pass;
     if (p.rec && !p.xd && !p.objs) continue; // yalnız yerel kayıt: VoltCAD'in kendi okuduğu nesne
@@ -807,6 +809,9 @@ function planNod(w, st) {
   if (nod?.objs && passOptions.enabled) planTree(nod.objs, w, st.nodMap);
   return st.nodMap;
 }
+
+/** r6: kök sözlük ağacındaki özgün nesnenin bu yazımdaki tutamacı (ham varlıkların işaretçileriyle aynı); yoksa null */
+export const nodHandle = (w, h) => (w.doc?._passNod && passOptions.enabled ? planNod(w, stateOf(w)).get(h) || null : null);
 
 /** Varlık düzeyi işaretçi: yazılmış nesnenin tutamacı, ya da korunacak (belgede var, şablonla çakışmayan) tutamaç */
 function resolveEntityPtr(v, w, st) {
@@ -1240,7 +1245,7 @@ function writeNod(w, st) {
   const entries = [], roots = [];
   for (const [key, h] of Object.entries(nod.keys)) {
     if (have.has(up(key)) || !nod.objs[h] || dropObj(w, nod.objs[h])) continue;
-    if (up(key) === 'ACAD_IMAGE_DICT' && w.doc?._raster?.removed?.length) continue; // Ü2.4: son resim de ayrıldı; tanımı geri gelmesin
+    if (/^ACAD_(IMAGE_DICT|PDFDEFINITIONS)$/.test(up(key)) && w.doc?._raster?.removed?.length) continue; // Ü2.4: son resim de ayrıldı; tanımı geri gelmesin
     roots.push(h);
     entries.push([3, enc(w, key)], [350, map.get(h) || h]);
   }

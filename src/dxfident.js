@@ -12,6 +12,7 @@
 // Bu modül document.js tarafından içe aktarılır: ağır modül içe aktarmayın.
 
 import { newUid } from './uid.js';
+import { underlayIdentity } from './raster/image.js';
 
 const HEX_RE = /^[0-9A-Fa-f]{1,16}$/;
 // Yeni tutamaçların alt sınırı: DXF 2004 şablonunun sabit tutamaçları (tablolar, kök sözlükler; $HANDSEED 32h) bunun altında kalır
@@ -289,7 +290,7 @@ function canon(v, top, depth) {
 }
 
 /** Nesnenin normalleştirilmiş içerik dizgisi: kimlik alanları atılır, anahtarlar sıralanır, sayılar 12 anlamlı haneye yuvarlanır */
-export function canonicalContent(e) { return canon(e, true, 0); }
+export function canonicalContent(e) { return canon(e?.type === 'PDFUNDERLAY' ? underlayIdentity(e) : e, true, 0); }
 
 /** FNV-1a (32 bit) — iki farklı başlangıçla 64 bitlik özet */
 function fnv(s, h) {

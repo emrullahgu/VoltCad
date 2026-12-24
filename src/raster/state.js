@@ -2,7 +2,8 @@
 // Anahtar doc.blocks'tur: model ve bütün paftalar aynı Map'i paylaşır, tess bağlamında hazırdır; kayıt çizime yazılmaz.
 //   kayıt: {path, st, src, w, h, type, size, found, why, blob}   st: want | ok | missing | blocked | bad | big
 const states = new WeakMap();
-let onWant = null;
+let onWant = null, onRelease = null;
+export function setReleaseHandler(fn) { onRelease = fn; }
 /** Yükleyici: tess bilinmeyen bir yol görünce çağrılır (blocks) */
 export function setWantHandler(fn) { onWant = typeof fn === 'function' ? fn : null; }
 export function rasterState(blocks) {
@@ -20,18 +21,18 @@ export function resetState(blocks) {
 }
 /** blob: URL → Blob (PDF çıktısı özgün baytları buradan alır) */
 export const BLOBS = new Map();
-export function release(r) { if (r?.src?.startsWith?.('blob:')) { BLOBS.delete(r.src); try { URL.revokeObjectURL(r.src); } catch { /* yok say */ } } }
+export function release(r) { if (r?.src?.startsWith?.('blob:')) { BLOBS.delete(r.src); onRelease?.(r.src); try { URL.revokeObjectURL(r.src); } catch { /* yok say */ } } }
 /** tess: yolun kaydı; yoksa istek bırakır. Yükleyici yoksa (testler, dışa aktarım) null */
-export function fileRecord(blocks, path) {
+export function fileRecord(blocks, path, key = path, pdf = null) { // r6: pdf {page, off}: PDF altlığı (key: pdfunder.js underKey)
   if (!blocks || !path) return null;
-  const s = states.get(blocks), r = s?.files.get(path);
+  const s = states.get(blocks), r = s?.files.get(key);
   if (r || !onWant) return r || null;
   if (rasterState(blocks).files.size >= MAX_FILES) return null;
-  const n = { path, st: 'want' };
-  rasterState(blocks).files.set(path, n);
+  const n = pdf ? { path, st: 'want', pdf } : { path, st: 'want' };
+  rasterState(blocks).files.set(key, n);
   onWant(blocks);
   return n;
 }
 /** Bir çizimde izlenen farklı dosya sayısı sınırı */
 export const MAX_FILES = 2000;
-export const frameMode = (blocks) => peekState(blocks)?.frame ?? 1;
+export const frameMode = (blocks, pdf = false) => peekState(blocks)?.[pdf ? 'pdfFrame' : 'frame'] ?? 1; // r6: PDFFRAME ayrı
