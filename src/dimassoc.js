@@ -11,6 +11,7 @@
 // Akış (src/hatchassoc.js deseni): document.commit → registerTxHook.after → dimAssocAfterCommit. Değişen / silinen
 // nesneye bağlı ölçüler yeniden hesaplanır; değişiklikler AYNI geri alma adımına eklenir (tek geri al).
 import { validUid } from './uid.js';
+import { replacedPairs } from './replaced.js';
 import { entityShapes, extIntersections } from './snaps.js';
 import { t, tc } from './i18n.js';
 
@@ -430,6 +431,21 @@ export function dimAssocAfterCommit(doc, changes, ctx = {}) {
     const u = c.after?.uid ?? c.before?.uid;
     if (u) touched.set(u, !c.after);
   }
+  // kırpılan / koparılan nesne yaşıyor: ölçü yeni ucu izler; ölçülen nokta aynı adımda doğan öteki parçada kaldıysa oraya bağlanır
+  const reborn = new Set();
+  for (const { add } of replacedPairs(changes)) if (add.after.type !== 'DIMENSION') { touched.set(add.after.uid, false); reborn.add(add.after.uid); }
+  const born = reborn.size ? changes.filter((c) => c && c.before == null && c.after && !reborn.has(c.after.uid)).map((c) => doc.items.get(c.id)?.e).filter(Boolean) : [];
+  const rebind = (e) => {
+    const slots = dimSlots(e), r = e._dassoc.r.map((ref, i) => {
+      const p = ref && !ref.k && reborn.has(ref.u) && xy(e[slots[i]?.key]);
+      if (!p) return ref;
+      const T = 1e-6 * (1 + Math.abs(p[0]) + Math.abs(p[1])), now = resolveRef(ref, idx(), p);
+      if (now && dist(now.p, p) <= T) return ref;
+      for (const x of born) for (const q of refPoints(x)) if (q.s === ref.s && dist([q.x, q.y], p) <= T) return { u: x.uid, s: q.s, ...(q.i ? { i: q.i } : {}) };
+      return ref;
+    });
+    return { ...e, _dassoc: { ...e._dassoc, r } };
+  };
   if (!touched.size && !selfDims.size) return [];
   const deleted = new Set([...touched].filter(([, del]) => del).map(([u]) => u));
   const out = [];
@@ -459,11 +475,12 @@ export function dimAssocAfterCommit(doc, changes, ctx = {}) {
       droppedN++;
       return;
     }
+    if (born.length) base = rebind(base);
     const r = recomputeDim(base, idx(), { deleted });
     if (!r) return;
     const newly = r.broken - brokenCount(a);
-    if (!r.changed) return;
-    out.push({ id: it.id, before: clone(base), after: r.after });
+    if (!r.changed && base === it.e) return;
+    out.push({ id: it.id, before: clone(it.e), after: r.after });
     if (newly > 0) brokenN++; else regenN++;
   };
   for (const it of doc.items.values()) visit(it);

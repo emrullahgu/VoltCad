@@ -127,8 +127,16 @@ function nurbsPts(deg, ctrl, knots, weights) {
   // düğüm aralığı başına örnek: köşeli (çok katlı düğümlü) birleşik eğride köşe kesilmez, çok aralıklı eğri kabalaşmaz
   const spans = [];
   for (let i = deg; i < n; i++) if (knots[i + 1] > knots[i]) spans.push(i);
-  const per = Math.max(spans.length > 1000 ? 2 : spans.length > 100 ? 4 : 12, Math.ceil(16 / (spans.length || 1)));
-  const out = [], T = spans.flatMap((i) => Array.from({ length: per }, (_, s) => [knots[i] + ((knots[i + 1] - knots[i]) * s) / per, i]));
+  const base = Math.max(spans.length > 1000 ? 2 : spans.length > 100 ? 4 : 12, Math.ceil(32 / (spans.length || 1)));
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of ctrl) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  const tol = 2e-4 * Math.hypot(x1 - x0, y1 - y0); // uzun ve kıvrımlı aralık daha sık örneklenir: kiriş sapması ≤ d(d−1)·M / (8n²), M: denetim noktalarının ikinci farkı
+  const stepsOf = (i) => {
+    let M = 0;
+    for (let j = i - deg + 1; j < i; j++) M = Math.max(M, Math.hypot(ctrl[j - 1].x - 2 * ctrl[j].x + ctrl[j + 1].x, ctrl[j - 1].y - 2 * ctrl[j].y + ctrl[j + 1].y));
+    return Math.max(base, Math.min(64, tol > 0 ? Math.ceil(Math.sqrt((deg * (deg - 1) * M) / (8 * tol))) : 0));
+  };
+  const out = [], T = spans.flatMap((i) => { const per = stepsOf(i); return Array.from({ length: per }, (_, s) => [knots[i] + ((knots[i + 1] - knots[i]) * s) / per, i]); });
   T.push([t1, spans.at(-1) ?? n - 1]);
   for (const [t, k] of T) {
     const d = [];

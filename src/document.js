@@ -11,6 +11,7 @@ import { parseStyles, ltypeDef } from './textltype.js';
 import { robustExtents, removeFromOrder, placeInserted } from './perf.js';
 import { ensureUid, stampChanges, ensureDocUids } from './uid.js';
 import { migrateVcad, VCAD_VERSION } from './vcad-migrate.js';
+import { keepReplaced } from './replaced.js';
 import { trimUndo } from './undomem.js';
 import { freshIdentity, ensureUniqueHandles } from './dxfident.js';
 import { takePrebuilt, takePrebuiltExtents, releasePrebuilt } from './perfworker.js'; // d2/perfworker
@@ -338,6 +339,7 @@ export class CadDocument {
     for (const h of EXT.txHooks || []) { try { h.before?.(this, changes); } catch (err) { console.warn('Eklenti işlem kancası', err); } } // ör. kopyalanan ilişkili tarama (ext-api d2/hatch2)
     if (!changes.length && !hooks) return; // Ü2.7: kanca bütün değişiklikleri reddetti (proxy izin bayrakları): boş geri alma adımı olmaz
     stampChanges(this, changes); // UID: yeni nesneye yeni, değişene aynı (uid.js)
+    hooks = keepReplaced(this, changes, hooks); // kırpılan nesne: tutamaç, çizim sırası, grup (replaced.js)
     ensureUniqueHandles(this, changes); // tutamaç (handle): eklenen nesne canlı nesneyle çakışmaz (dxfident.js)
     this._applyChanges(changes, 'after');
     // silinen nesnelerin kısıtlamaları kaldırılır; kalanlar çözülür ve düzeltmeler aynı geri al adımına eklenir

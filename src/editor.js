@@ -33,6 +33,7 @@ import * as SO from './selectobj.js'; // Ü3.2: "Nesneleri seçin" motoru
 import { stretchEntity } from './stretch.js';
 import { drawCursor } from './options/cursor.js'; // Ü5.5: CURSORSIZE, PICKBOX
 import { wheelFactor } from './options/sysvars.js'; // Ü5.5: ZOOMFACTOR, ZOOMWHEEL
+import { noteErased } from './oops.js';
 import * as SEL from './selection.js'; // Ü3.1: AutoCAD seçim modeli (PICKADD, tık-tık pencere, önizleme, döngü, PICKFIRST)
 import { zoomTool, parseZoomInput, ZOOM_KEYWORDS } from './cmdline/zoom.js'; // Ü1.3: ZOOM seçenekleri, gerçek zamanlı
 export { parseZoomInput, ZOOM_KEYWORDS };
@@ -815,7 +816,7 @@ export class Editor {
       case 'zoomext': this.pushView(); this.r.zoomExtents(); return;
       case 'erase': {
         const ids = [...this.sel];
-        this.doc.deleteIds(t('{length} nesne silindi', { length: ids.length }), ids);
+        this.doc.deleteIds(t('{length} nesne silindi', { length: ids.length }), ids); noteErased(this.doc); // OOPS
         this.sel.clear(); this.selectionChanged();
         app.message(t('{length} nesne silindi', { length: ids.length }));
         return;
@@ -1702,7 +1703,7 @@ const TOOLS = {
         ed.doc.blocks.set(name, { name, basePoint: { x: 0, y: 0, z: 0 }, entities: ents });
         const ins = { type: 'INSERT', ...ed.newEntityProps(), name, insertionPoint: { x: p[0], y: p[1], z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
         const insId = newId();
-        ed.doc.commit(i18n.t('Blok oluştur: {name}', { name }), [...ids.map((id) => ({ id, before: structuredClone(ed.doc.items.get(id).e), after: null })), { id: insId, before: null, after: ins }]);
+        ed.doc.commit(i18n.t('Blok oluştur: {name}', { name }), [...ids.map((id) => ({ id, before: structuredClone(ed.doc.items.get(id).e), after: null })), { id: insId, before: null, after: ins }]); noteErased(ed.doc);
         ed.sel.clear(); ed.sel.add(insId); ed.selectionChanged();
         ed.finishTool(i18n.t('"{name}" bloğu oluşturuldu ({length} nesne)', { name, length: ents.length }));
       },

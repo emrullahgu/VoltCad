@@ -9,7 +9,7 @@ export const PICK_CMDS = ['OFFSET', 'FILLET', 'CHAMFER', 'TRIM', 'EXTEND', 'BREA
 
 /** Komutun sonucu ile kaynağı arasında olması gereken ilişki: 'alt' sonuç kaynağın üstünde, 'ust' kaynak sonucun üstünde, 'es' ikisi de */
 const RULE = { TRIM: 'alt', BREAK: 'alt', BREAKATPOINT: 'es', EXTEND: 'ust', JOIN: 'ust', REVERSE: 'es', EXPLODE: 'es', BURST: 'es', ERASE: 'alt', OVERKILL: 'es' };
-const plain = (e) => JSON.stringify(e && { ...e, _dassoc: undefined }); // ölçü ilişki kaydı (kaynak silindi imi) çizimi değiştirmez
+const plain = (e) => JSON.stringify(e && { ...e, _dassoc: undefined, _dimText: undefined }); // ölçü ilişki kaydı (kaynak silindi imi) çizimi değiştirmez
 const WIDE = (e) => e && (e.constantWidth || (e.vertices || []).some((v) => v.startWidth || v.endWidth));
 export function geometryRule(doc, cmd, ops, at = [0, 0]) {
   const rule = RULE[cmd]; if (!rule) return null;
@@ -19,7 +19,8 @@ export function geometryRule(doc, cmd, ops, at = [0, 0]) {
     for (const c of op.changes) { if (!first.has(c.id)) first.set(c.id, c.before); last.set(c.id, c.after); }
     const A0 = [...first.values()].filter(Boolean), B0 = [...last.values()].filter(Boolean);
     if ([...A0, ...B0].some((e) => WIDE(e) || /TEXT|DIMENSION|HATCH/.test(e.type))) continue; // yazı ve dolgu: geometri sınamasında (senaryo-duzenleme-geometri)
-    const A = A0.flatMap(draw), B = B0.flatMap(draw), tol = 0.25;
+    const A = A0.flatMap(draw), B = B0.flatMap(draw); if (!A.length) continue; // RAY, SOLID…
+    const xs = [...A, ...B].flatMap((q) => [q[0], q[2]]), ys = [...A, ...B].flatMap((q) => [q[1], q[3]]), tol = 0.2 + 0.004 * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)); // örnekleme payı
     if (rule !== 'ust') { const d = oneWay(B, A); if (d > tol) return `sonuç kaynağın dışında (${d.toPrecision(3)})`; }
     if (rule !== 'alt') { const d = oneWay(A, B); if (d > tol) return `kaynağın bir bölümü kayıp (${d.toPrecision(3)})`; }
   }
@@ -54,10 +55,10 @@ export async function session(seed, { steps = 12, at = null, types = null, cmds 
       await null;
     } catch (err) { if (err.why) throw err; fail(`${cmd} fırlattı: ${err.stack.split('\n').slice(0, 4).join(' | ')}`); }
     const bad = check(doc); if (bad) fail(bad);
-    // kilitli katmandaki nesne değişmez
+    // kilitli katmandaki nesne değişmez (ilişkili ölçü ve tarama ölçtüğü nesneyi izler)
     if (!['U', 'REDO', 'UNDO'].includes(cmd)) {
       const a = JSON.parse(before).order, now = new Map(doc.order.map((id) => [id, doc.items.get(id).e]));
-      for (const [id, e] of a) if (e.layer === 'KILIT' && plain(now.get(id)) !== plain(e)) fail(`${cmd}: kilitli katmandaki ${e.type} #${id} değişti`);
+      for (const [id, e] of a) if (e.layer === 'KILIT' && !e._dassoc && !e._hassoc && plain(now.get(id)) !== plain(e)) fail(`${cmd}: kilitli katmandaki ${e.type} #${id} değişti`);
       if (doc.undoStack.length > depth) { // bu komutun adımları geri alınınca önceki belge birebir döner, yineleyince aynı sonuç
         const g = geometryRule(doc, cmd, doc.undoStack.slice(depth), at); if (g) fail(`${cmd}: ${g}\n    ${JSON.stringify(doc.undoStack.slice(depth).map((o) => o.changes.map((c) => [c.before, c.after]))).slice(0, 1500)}`);
         const after = snap(doc), kn = doc.undoStack.length - depth;

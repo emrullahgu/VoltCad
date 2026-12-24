@@ -33,6 +33,7 @@ import { blockPreviewSvg, UNIT_NAMES } from '../palettes.js';
 import { rebuildBlockRefs } from '../arrays.js';
 import { tess, newTessPass, I, translate, apply } from '../geometry.js';
 import { encodeVcad } from '../vcadfile.js';
+import { noteErased } from '../oops.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 import { setPlacer, pushRecentBlock } from './contentsrc.js';
 import { renderBlocksPalette } from './blockspalette.js';
@@ -671,7 +672,7 @@ async function wblockDialog(ed, st0 = null) {
     else path = await H.saveBlob(base + '.dxf', all ? wblockAllDxf(md) : wblockDxf(w.native, base + '.dxf'), 'application/dxf', [{ name: 'DXF', extensions: ['dxf'] }]);
   } catch (err) { msg(t('WBLOCK yazılamadı: {msg}', { msg: err.message }), true); return; }
   if (!path) return;
-  if (st.source === 'objects' && st.objects === 'delete') { doc.deleteIds(t('WBLOCK: nesneler silindi'), st.ids.filter((id) => doc.items.has(id))); refresh(ed); }
+  if (st.source === 'objects' && st.objects === 'delete') { doc.deleteIds(t('WBLOCK: nesneler silindi'), st.ids.filter((id) => doc.items.has(id))); noteErased(doc); refresh(ed); }
   msg(t('WBLOCK: {n} nesne, {b} iç blok, {l} katman yazıldı', { n: w.stats.entities, b: w.stats.blocks, l: w.stats.layers }) + (w.stats.layouts ? ' · ' + tn('{n} pafta', w.stats.layouts) : ''));
 }
 
