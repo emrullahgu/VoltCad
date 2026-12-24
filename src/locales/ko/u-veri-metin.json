@@ -321,5 +321,9 @@
   "birincil": "1차",
   "tip / genel": "유형 / 일반",
   "NOCT'tan": "NOCT 기준",
-  "Proje hijyeni (HIJYEN / CLEANUP)": "프로젝트 정리 (HIJYEN / CLEANUP)"
+  "Proje hijyeni (HIJYEN / CLEANUP)": "프로젝트 정리 (HIJYEN / CLEANUP)",
+  "sekonder": "2차",
+  "atex\u0004Madde": "물질",
+  "veri\u0004Kaynak": "출처",
+  "bina\u0004Eğitim": "교육"
 }

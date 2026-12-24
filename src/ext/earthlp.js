@@ -126,7 +126,8 @@ function methodDialog() {
       const cur = () => { const x = edit(); return (x.profiles[id] ||= {}); };
       const txt = h('textarea', { rows: 9, style: 'width:100%;font-family:monospace', 'data-em': 'points', placeholder: t('tf [s]  UTp [V] — her satıra bir nokta (ör. 0,5 220)') }, formatPoints(prof.noktalar));
       const msg = h('div', { class: 'muted', style: 'font-size:11px' });
-      const field = (k, label, val) => h('input', { type: 'text', value: val || '', 'data-em': k, oninput: (e) => { cur()[k] = e.target.value; persist(); } });
+      const shown = { surum: tData(prof.surum || ''), kaynak_madde: tData(prof.kaynak_madde || '') }; // gösterilen metin aynen geri yazılırsa kaynak metin saklanır
+      const field = (k, label, val) => h('input', { type: 'text', value: val || '', 'data-em': k, oninput: (e) => { cur()[k] = e.target.value === shown[k] ? prof[k] : e.target.value; persist(); } });
       const ver = h('input', { type: 'checkbox', checked: prof.kullanici_dogruladi, 'data-em': 'verified', onchange: (e) => {
         const o = cur(); o.kullanici_dogruladi = e.target.checked; o.dogrulama_tarihi = e.target.checked ? new Date().toISOString().slice(0, 10) : null; persist(); build();
       } });
@@ -150,8 +151,8 @@ function methodDialog() {
       rows.push(
         h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, tData(prof.aciklama || '')),
         h('div', { class: 'prop-grid', style: 'grid-template-columns:200px 1fr;margin-top:6px' },
-          h('label', {}, t('Sürüm')), field('surum', t('Sürüm'), tData(prof.surum || '')),
-          h('label', {}, t('Kaynak madde / şekil')), field('kaynak_madde', t('Kaynak'), tData(prof.kaynak_madde || '')),
+          h('label', {}, t('Sürüm')), field('surum', t('Sürüm'), shown.surum),
+          h('label', {}, t('Kaynak madde / şekil')), field('kaynak_madde', t('Kaynak'), shown.kaynak_madde),
           h('label', {}, t('Doğrulayan')), field('dogrulayan', t('Doğrulayan'), prof.dogrulayan)),
         h('div', { style: 'margin-top:6px;font-weight:700;font-size:12px' }, t('UTp(tf) noktaları {v}', { v: prof.userPoints ? t('(proje verisi)') : t('(dağıtılan veri)') })),
         txt,

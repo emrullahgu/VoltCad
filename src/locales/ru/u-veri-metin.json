@@ -323,5 +323,9 @@
   "birincil": "первичный",
   "tip / genel": "тип / общее",
   "NOCT'tan": "по NOCT",
-  "Proje hijyeni (HIJYEN / CLEANUP)": "Очистка проекта (HIJYEN / CLEANUP)"
+  "Proje hijyeni (HIJYEN / CLEANUP)": "Очистка проекта (HIJYEN / CLEANUP)",
+  "sekonder": "вторичный",
+  "atex\u0004Madde": "Вещество",
+  "veri\u0004Kaynak": "Источник",
+  "bina\u0004Eğitim": "Образование"
 }

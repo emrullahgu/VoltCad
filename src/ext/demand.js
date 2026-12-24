@@ -16,7 +16,7 @@ import {
   transformerForDemand, summaryCsv, classify, parseSteps, formatSteps, PROFILE_FORMAT, REFS,
 } from '../demand.js';
 import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
-import { tData } from '../i18n-data.js';
+import { tData, tName } from '../i18n-data.js';
 
 const KEY = 'demand';
 export const DEFAULTS = { profile: '', useKs: false, buildingFactor: 1, reserve: 20, maxLoading: 100, n: 1, redundant: false, report: false, userProfiles: [] };
@@ -236,7 +236,7 @@ export function render(el) {
 
   const out = [h('h3', { style: 'margin:4px 0' }, t('Talep katsayıları ve yük özeti')), g];
   const usedVerify = sum.panels.filter((p) => p.method === 'profil' && p.verify);
-  if (usedVerify.length) out.push(h('div', { style: `${WARN};font-size:12px;margin:6px 0` }, t('⚠ Kullanılan profil(ler) "kullanıcı doğrulamalı": {v} — katsayıları yürürlükteki yönetmelik/şartname ve EDAŞ koşullarıyla doğrulayın.', { v: [...new Set(usedVerify.map((p) => tData(p.profileName)))].join(', ') })));
+  if (usedVerify.length) out.push(h('div', { style: `${WARN};font-size:12px;margin:6px 0` }, t('⚠ Kullanılan profil(ler) "kullanıcı doğrulamalı": {v} — katsayıları yürürlükteki yönetmelik/şartname ve EDAŞ koşullarıyla doğrulayın.', { v: [...new Set(usedVerify.map((p) => tName(p.profileName)))].join(', ') })));
   if (A.error) out.push(h('div', { class: 'bad' }, t('Pano hesabı yapılamadı: {error}', { error: A.error })));
   for (const w of profileWarnings(st, P.list || [])) out.push(h('div', { style: `${WARN};font-size:12px;margin:6px 0`, 'data-demand': 'warn' }, '⚠ ' + w));
   for (const ip of st.invalidProfiles || []) {
@@ -260,7 +260,7 @@ export function render(el) {
         h('td', {}, h('input', { type: 'number', min: '1', step: '1', 'data-k': 'punits', style: 'width:52px', value: pn.demand?.units ?? '', placeholder: '1', title: t('Bu pano üst panoda kaç birim sayılır (ör. daire adedi) — "adede göre" tali kuralı için'), onchange: (e) => setD('units', +e.target.value > 0 ? Math.round(+e.target.value) : '') })),
         h('td', { style: 'text-align:right' }, f(r.installed)),
         h('td', { style: 'text-align:right' }, f(r.Pk)),
-        h('td', { style: 'text-align:right', title: r.method === 'profil' ? tData(r.profileName) : t('pano ks') }, `${f(r.k, 3)}${r.method === 'ks' ? ' (ks)' : ''}`),
+        h('td', { style: 'text-align:right', title: r.method === 'profil' ? tName(r.profileName) : t('pano ks') }, `${f(r.k, 3)}${r.method === 'ks' ? ' (ks)' : ''}`),
         h('td', { style: 'text-align:right;font-weight:600' }, f(r.Pt)),
         h('td', { style: 'text-align:right' }, f(r.S)),
         h('td', { style: 'text-align:right' }, f(r.I, 1)));
@@ -294,7 +294,7 @@ export function render(el) {
   for (const p of withCls) {
     const pn = byName2.get(p.name);
     const res = A.res.get(p.name);
-    const det = h('details', { 'data-demand-panel': p.name, style: 'margin:4px 0' }, h('summary', {}, `${p.name} — ${tData(p.profileName)}: ${f(p.Pk)} kW → ${f(p.Pt)} kW (k = ${f(p.k, 3)})`));
+    const det = h('details', { 'data-demand-panel': p.name, style: 'margin:4px 0' }, h('summary', {}, `${p.name} — ${tName(p.profileName)}: ${f(p.Pk)} kW → ${f(p.Pt)} kW (k = ${f(p.k, 3)})`));
     det.append(h('table', { class: 'count-table', style: 'font-size:11px' },
       h('thead', {}, h('tr', {}, ...[t('Sınıf'), t('Adet'), t('Kurulu kW'), t('Yöntem'), 'k', t('Talep kW'), t('Açılım')].map((tt) => h('th', {}, tt)))),
       h('tbody', {}, ...p.classes.map((c) => h('tr', {}, h('td', {}, c.label), h('td', { style: 'text-align:right' }, f(c.n, 0)), h('td', { style: 'text-align:right' }, f(c.P)),

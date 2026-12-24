@@ -12,7 +12,7 @@ import { arcRulePack } from '../rules/arc.js';
 import { registerPack, getPack } from '../rules.js';
 import { lookup as catLookup } from './catalog.js';
 import { linePath } from '../editor.js';
-import { t, tOut, N_ } from '../i18n.js';
+import { t, tc, tOut, N_ } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 import PKG from '../../package.json' with { type: 'json' };
 
@@ -144,7 +144,7 @@ function busCard(st, bus, R, ctx) {
   add(t('Elle Un [V] (boş: ağ modeli)'), num(cfg, 'Un_V'));
   add(t('Elle Ibf [kA] (boş: KISADEVRE)'), num(cfg, 'Ibf_kA'), t('Dolu ise tek durum olarak bu akım kullanılır'));
   sec(t('Ark süresi — üst koruma cihazı (en geç açma; ark akımında)'));
-  add(t('Kaynak'), sel(cfg.prot, 'src', Object.entries(PROT_SOURCES), true));
+  add(tc('veri', 'Kaynak'), sel(cfg.prot, 'src', Object.entries(PROT_SOURCES), true));
   if (cfg.prot.src === 'manual') add(t('Süre [s]'), num(cfg.prot, 't_s'));
   else {
     const list = cfg.prot.src === 'tcc' ? ctx.tcc.map((d) => [d.id, d.name]) : ctx.mv.filter((d) => d.kind !== 'trafo').map((d) => [d.id, `${d.name} (${d.kind})`]);

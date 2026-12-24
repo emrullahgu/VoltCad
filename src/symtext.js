@@ -4,7 +4,7 @@
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { blockLabel } from './count.js';
 import { t, tc } from './i18n.js';
-import { tData } from './i18n-data.js';
+import { tData, dataSource } from './i18n-data.js';
 
 const BY_NAME = new Map([...SYMBOLS, ...DYNAMIC_SYMBOLS].map((s) => [s.name, s]));
 const DYN = new Map(DYNAMIC_SYMBOLS.map((d) => [d.name, d]));
@@ -31,16 +31,23 @@ export const stateText = (name, state) => (DYN.get(name)?.states.some((s) => s[0
 export const countText = (x) => (x?.state ? `${blockText(x.name)} — ${stateText(x.name, x.state)}` : blockText(x?.name));
 
 const LABEL_NAME = new Map([...BY_NAME.values()].map((s) => [blockLabel(s.name), s.name]));
+// Metrajın kendi ürettiği kalem adları (src/boqcost.js, src/boq.js). Yalnız bunlar çevrilir: "motor" ya da "priz" adlı
+// kullanıcı bloğu ve kullanıcının kural adı, başka bir veri metniyle aynı yazılsa da olduğu gibi kalır.
+const BOQ_SRC = new Set([
+  'Dağıtım panosu', 'Kablo kanalı / tava', 'Boru', 'Otomatik sigorta (MCB) {c} A {p}', 'Kaçak akım rölesi (KAK) {i} mA {x} tipi {p}',
+  'Kaçak akım rölesi (KAK) {i} mA {x} tipi 4P (pano girişi)', 'Pano ana şalteri {a} A',
+]);
+const boqText = (s) => (BOQ_SRC.has(dataSource(s)) ? tData(s) : s);
 /** Metraj kalemi adı (satır anahtarındaki Türkçe metin) → gösterim: sembol, "Sembol — Durum", "Kural — KATMAN", MCB / KAK / pano */
 export function itemText(item) {
   const s = String(item ?? '');
   if (LABEL_NAME.has(s)) return blockText(LABEL_NAME.get(s));
-  const shown = tData(s);
+  const shown = boqText(s);
   if (shown !== s) return shown;
   const i = s.indexOf(' — ');
   if (i <= 0) return s;
   const head = s.slice(0, i), tail = s.slice(i + 3), name = LABEL_NAME.get(head);
-  return name ? `${blockText(name)} — ${stateText(name, tail)}` : `${tData(head)} — ${tail}`;
+  return name ? `${blockText(name)} — ${stateText(name, tail)}` : `${boqText(head)} — ${tail}`;
 }
 /** Metraj biriminin gösterimi (saklanan: 'adet', 'takım', 'götürü'; m, kg, m² evrenseldir) */
 export const unitText = (u) => (u === 'adet' ? t('adet') : u === 'takım' ? t('takım') : u === 'götürü' ? t('götürü') : String(u ?? ''));

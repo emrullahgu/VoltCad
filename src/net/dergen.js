@@ -34,7 +34,7 @@ import { solveMode, normalizeSc } from './shortcircuit.js';
 import { converterSource } from '../sc60909.js';
 import { DEFAULT_REGS, applyRegOverrides, normalizeRegOverrides, normalizeRegs, regClause, DURUM_TR } from './dgregs.js';
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
-import { tData } from '../i18n-data.js';
+import { tName } from '../i18n-data.js';
 
 export const DG_VERSION = 1;
 export const DG_KINDS = new Set(['pv', 'storage']);
@@ -498,7 +498,7 @@ function shortCircuitStudy(M, base, st, A, { scSettings, panelRes, byName, issue
 }
 
 // ---------------------------------------------------------------- kural kümesi denetimleri
-function finish(A, regs, issue) {
+function finish(A, regs, addIssue) {
   // Bağlantı noktası S"k,min [MVA]: OG'de S"kQ (min, yoksa max); AG'de baranın üretimsiz en küçük I"k3'ü (yoksa en büyük) → √3·Un·I"k
   const pccSk = () => {
     const p = A.pcc;
@@ -516,12 +516,15 @@ function finish(A, regs, issue) {
     return s?.Sr ?? null;
   };
   for (const c of regs.checks) {
-    const out = { id: c.id, kind: c.kind, label: c.label, unit: c.unit, value: c.value, enabled: c.enabled, severity: c.severity, durum: c.durum, overridden: !!c.overridden, clause: regClause(c), level: c.level, actual: null, ok: null, note: '' };
+    const out = { id: c.id, kind: c.kind, label: c.label, unit: c.unit, value: c.value, enabled: c.enabled, severity: c.severity, durum: c.durum, overridden: !!c.overridden, clause: regClause(c), clauseOut: regClause(c, { out: true }), level: c.level, actual: null, ok: null, note: '' };
+    // CSV ve rapor kural kümesinin kendi metnini taşır; arayüz diline çevrilmiş ad / dayanak yalnız ekrandadır (textOut)
+    const label = tName(c.label);
+    const issue = (code, text, ids, extra) => addIssue(code, text, ids, { ...extra, textOut: text.replace(`${c.id} ${label}`, () => `${c.id} ${c.label}`).replace(out.clause, () => out.clauseOut) });
     A.checks.push(out);
     if (!c.enabled) { out.note = t('kapalı'); continue; }
     const needValue = c.kind !== 'exportLimit';
-    if (needValue && c.value == null) { out.note = t('değer girilmedi'); issue('GEN.REG.UNSET', t('{id} {label}: değer girilmemiş ({v1}) — denetlenmedi', { id: c.id, label: tData(c.label), v1: DURUM_TR[c.durum] || c.durum }), [], { rule: c.id }); continue; }
-    const fail = (text, ids = []) => { out.ok = false; issue('GEN.REG', `${c.id} ${tData(c.label)}: ${text} [${out.clause}]`, ids, { severity: c.severity, rule: c.id, clause: out.clause }); };
+    if (needValue && c.value == null) { out.note = t('değer girilmedi'); issue('GEN.REG.UNSET', t('{id} {label}: değer girilmemiş ({v1}) — denetlenmedi', { id: c.id, label: label, v1: DURUM_TR[c.durum] || c.durum }), [], { rule: c.id }); continue; }
+    const fail = (text, ids = []) => { out.ok = false; issue('GEN.REG', `${c.id} ${label}: ${text} [${out.clause}]`, ids, { severity: c.severity, rule: c.id, clause: out.clause }); };
     switch (c.kind) {
       // kurulu güç eşikleri evirici anma gücü Sr ile karşılaştırılır (ayarlanan P ya da Sr·cos φ değil: cos φ düşürmek ya da
       // P'yi kısmak büyük eviriciyi eşiğin altına indirmez)
@@ -583,7 +586,7 @@ function finish(A, regs, issue) {
         const lim = A.export?.limit;
         out.value = lim;
         out.actual = A.export?.P ?? null;
-        if (lim == null) { out.note = t('ihracat sınırı girilmedi'); issue('GEN.REG.UNSET', t('{id} {label}: değer girilmemiş — denetlenmedi', { id: c.id, label: tData(c.label) }), [], { rule: c.id }); break; }
+        if (lim == null) { out.note = t('ihracat sınırı girilmedi'); issue('GEN.REG.UNSET', t('{id} {label}: değer girilmemiş — denetlenmedi', { id: c.id, label: label }), [], { rule: c.id }); break; }
         out.ok = (A.export.P ?? 0) <= lim + 1e-9;
         A.export.ok = out.ok; A.export.checkedBy = c.id;
         if (!out.ok) issue('GEN.EXPORT', t('Bağlantı noktasından şebekeye {P} kW > ihracat sınırı {lim} kW ({v1})', { P: nf(A.export.P, 1), lim: nf(lim, 1), v1: A.export.from === 'ayar' ? t('GESBAGLANTI ayarı') : out.clause }), A.pcc?.id ? [A.pcc.id] : [], { severity: c.severity, rule: c.id });
@@ -615,7 +618,7 @@ function finish(A, regs, issue) {
     A.export.limit = lim; A.export.from = 'ayar';
     A.export.ok = (A.export.P ?? 0) <= lim + 1e-9;
     A.export.checkedBy = 'ayar';
-    if (!A.export.ok) issue('GEN.EXPORT', t('Bağlantı noktasından şebekeye {P} kW > ihracat sınırı {lim} kW (GESBAGLANTI ayarı)', { P: nf(A.export.P, 1), lim: nf(lim, 1) }), A.pcc?.id ? [A.pcc.id] : []);
+    if (!A.export.ok) addIssue('GEN.EXPORT', t('Bağlantı noktasından şebekeye {P} kW > ihracat sınırı {lim} kW (GESBAGLANTI ayarı)', { P: nf(A.export.P, 1), lim: nf(lim, 1) }), A.pcc?.id ? [A.pcc.id] : []);
   }
   const sev ={ error: 0, warning: 1, unchecked: 2, info: 3 };
   A.issues.sort((a, b) => (sev[a.severity] ?? 9) - (sev[b.severity] ?? 9));
@@ -657,9 +660,9 @@ export function dgCsv(A) {
   }
   rows.push([tOut('Kural kümesi'), A.regs?.name || '', A.regs?.date || '', A.regs?.status || '']);
   rows.push([tOut('Denetim'), tOut('Açıklama'), tOut('Sınır'), tOut('Birim'), tOut('Bulunan'), tOut('Sonuç'), tOut('Durum'), tOut('Dayanak')]);
-  for (const c of A.checks) rows.push([c.id, c.label, fx(c.value, 3), c.unit, fx(c.actual, 3), !c.enabled ? tOut('kapalı') : c.ok == null ? (c.note || tOut('denetlenmedi')) : c.ok ? tOut('uygun') : tOut('UYGUN DEĞİL'), DURUM_TR[c.durum] || c.durum, c.clause]);
+  for (const c of A.checks) rows.push([c.id, c.label, fx(c.value, 3), c.unit, fx(c.actual, 3), !c.enabled ? tOut('kapalı') : c.ok == null ? (c.note || tOut('denetlenmedi')) : c.ok ? tOut('uygun') : tOut('UYGUN DEĞİL'), DURUM_TR[c.durum] || c.durum, c.clauseOut ?? c.clause]);
   rows.push([]);
-  for (const i of A.issues) rows.push([tOut('Bulgu'), SEV_TR()[i.severity] || i.severity, i.code, i.text]);
+  for (const i of A.issues) rows.push([tOut('Bulgu'), SEV_TR()[i.severity] || i.severity, i.code, i.textOut ?? i.text]);
   rows.push([DG_REFS.disclaimer]);
   return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
 }

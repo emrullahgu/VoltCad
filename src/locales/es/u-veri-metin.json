@@ -267,7 +267,7 @@
   "Jenerik MCB {p} {c} eğrisi {k} kA (IEC 60898-1)": "MCB genérico {p} curva {c} {k} kA (IEC 60898-1)",
   "Jenerik kaçak akım korumalı MCB (RCBO) {p} {c} eğrisi tip {x} {i} mA {k} kA": "MCB con protección diferencial genérico (RCBO) {p} curva {c} tipo {x} {i} mA {k} kA",
   "Jenerik kaçak akım rölesi (RCCB) {p} tip {x}": "Interruptor diferencial genérico (RCCB) {p} tipo {x}",
-  "Jenerik kompakt şalter {a} A çerçeve {p} termik-manyetik (IEC 60947-2), tipik {k} kA": "Interruptor de caja moldeada genérico {a} A bastidor {p} termomagnético (IEC 60947-2), típico {k} kA",
+  "Jenerik kompakt şalter {a} A çerçeve {p} termik-manyetik (IEC 60947-2), tipik {k} kA": "Interruptor automático de caja moldeada genérico {a} A bastidor {p} termomagnético (IEC 60947-2), típico {k} kA",
   "Jenerik kontaktör {p} AC-3 {a} A, bobin {u}, {n} (IEC 60947-4-1), tipik": "Contactor genérico {p} AC-3 {a} A, bobina {u}, {n} (IEC 60947-4-1), típico",
   "Jenerik sıra klemensi {s} mm² (genişlik {w} mm, tipik)": "Borne genérico {s} mm² (ancho {w} mm, típico)",
   "Jenerik yağlı dağıtım trafosu {s} kVA {g}, AG {u} V (tipik değerler)": "Transformador de distribución en aceite genérico {s} kVA {g}, BT {u} V (valores típicos)",
@@ -321,5 +321,9 @@
   "birincil": "primario",
   "tip / genel": "tipo / general",
   "NOCT'tan": "según NOCT",
-  "Proje hijyeni (HIJYEN / CLEANUP)": "Limpieza del proyecto (HIJYEN / CLEANUP)"
+  "Proje hijyeni (HIJYEN / CLEANUP)": "Limpieza del proyecto (HIJYEN / CLEANUP)",
+  "sekonder": "secundario",
+  "atex\u0004Madde": "Sustancia",
+  "veri\u0004Kaynak": "Fuente",
+  "bina\u0004Eğitim": "Educación"
 }

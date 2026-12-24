@@ -7,7 +7,7 @@
 // Kural: saklanan, karşılaştırılan ve çizime / rapora yazılan değer Türkçe kaynak metin olarak KALIR; yalnız ekrana basılırken
 // tData() çağrılır. Yalnız burada kayıtlı (N_) metinler ve şablonlara uyan metinler çevrilir: kullanıcının yazdığı ya da
 // dosyasından gelen metin çevrilmez. Yeni jenerik veri eklendiğinde metni de buraya ekleyin (tests/veri-metin.test.js denetler).
-import { t, N_, getLang, decimalSep, SOURCE_LANG } from './i18n.js';
+import { t, tc, N_, getLang, decimalSep, SOURCE_LANG } from './i18n.js';
 
 /** Birebir metinler */
 const EXACT = new Set([
@@ -261,16 +261,30 @@ function lookup(s) {
   return hit;
 }
 
+// Aynı sözcük başka yerde başka anlamda anahtar (lisans türü "Eğitim" → "Учебный"): bina kullanımı bağlamlı çevrilir
+const CONTEXT = { Eğitim: () => tc('bina', 'Eğitim') };
+
 /** Metin VoltCAD'in kendi verisinden mi (kayıtlı metin ya da şablon) */
 export const isDataText = (s) => typeof s === 'string' && !!lookup(s);
 
 /** Veri metnini arayüz dilinde gösterir; kayıtlı olmayan (kullanıcı) metin aynen döner */
 export function tData(s) {
   if (typeof s !== 'string' || !s || getLang() === SOURCE_LANG) return s;
+  if (Object.prototype.hasOwnProperty.call(CONTEXT, s)) return CONTEXT[s]();
   const hit = lookup(s);
   if (!hit) return s;
   return hit.params ? t(hit.src, Object.fromEntries(Object.entries(hit.params).map(([k, v]) => [k, localNumber(v)]))) : t(hit.src);
 }
+
+/** Kullanıcının da yazabileceği kısa, genel sözcük mü ("Büro", "motor", "Boru"): sayı / ayraç taşımayan kısa kayıtlı metin */
+const isPlainWord = (s) => EXACT.has(s) && s.length <= 34 && !/[\d()—]/.test(s);
+/**
+ * Kaynağı belli olmayan AD (VoltCAD'in verisi de kullanıcının yazdığı da olabilir: talep profili, kural kümesi, yüklenen tablo).
+ * tData gibi çevirir, ama genel sözcükleri çevirmez: kullanıcının "Büro" adlı profili "Office" görünmesin.
+ */
+export const tName = (s) => (typeof s === 'string' && isPlainWord(s) ? s : tData(s));
+/** Metin bu şablon / kayıtlı metinlerden birinden mi geliyor (kaynak anahtarla karşılaştırır) */
+export const dataSource = (s) => (typeof s === 'string' ? lookup(s)?.src ?? null : null);
 
 /** Arama: aranan metin, Türkçe kaynakta ya da gösterilen çeviride geçiyor mu (küçük harfe Türkçe ve kök kuralla) */
 export function matchesShown(query, ...texts) {

@@ -321,5 +321,9 @@
   "birincil": "primaire",
   "tip / genel": "type / général",
   "NOCT'tan": "d’après NOCT",
-  "Proje hijyeni (HIJYEN / CLEANUP)": "Nettoyage du projet (HIJYEN / CLEANUP)"
+  "Proje hijyeni (HIJYEN / CLEANUP)": "Nettoyage du projet (HIJYEN / CLEANUP)",
+  "sekonder": "secondaire",
+  "atex\u0004Madde": "Substance",
+  "veri\u0004Kaynak": "Source",
+  "bina\u0004Eğitim": "Enseignement"
 }

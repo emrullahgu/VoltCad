@@ -35,6 +35,8 @@ import { itemText, unitText } from '../symtext.js';
 
 /** Birimin ekranda gösterimi (saklanan, CSV ve rapordaki birim değişmez) */
 const unitShown = (u) => unitText(unitLabel(u));
+/** Giriş alanındaki birim → saklanan Türkçe birim (alan arayüz dilinde "adet" ile dolu gelir) */
+const unitStored = (v) => ['adet', 'takım', 'götürü'].find((u) => unitText(u) === String(v).trim()) ?? v;
 
 let fallback = null;
 /** Proje kapsamlı durum (proje yoksa oturumluk) */
@@ -510,14 +512,14 @@ function render(el) {
         h('label', {}, t('Yüklenici')), h('input', { value: m.contractor, onchange: (e) => set(() => { m.contractor = e.target.value; }) }),
         h('label', { class: 'chk', style: 'grid-column:1/-1', title: t('Dondururken fire dahil miktar (MALIYET ara toplamıyla aynı) ya da net metraj') },
           h('input', { type: 'checkbox', checked: C.includeWaste, onchange: (e) => set(() => { C.includeWaste = e.target.checked; }) }), t('Keşif miktarına fire payı dahil (sonraki dondurmada)'))),
-      h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, h('th', {}, t('Poz')), h('th', {}, 'Miktar / fiyat'), h('th', {}, t('Tutar ({cur})', { cur })))), tb),
+      h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, h('th', {}, t('Poz')), h('th', {}, `${t('Miktar')} / ${t('Fiyat')}`), h('th', {}, t('Tutar ({cur})', { cur })))), tb),
       h('details', {}, h('summary', { class: 'muted', style: 'cursor:pointer' }, t('Elle sözleşme kalemi ekle (ek keşif / yeni birim fiyat)')),
         h('div', { class: 'prop-grid', style: 'margin-top:6px' }, h('label', {}, t('Poz')), xin.poz, h('label', {}, t('Tanım')), xin.desc, h('label', {}, t('Miktar')), h('div', { class: 'row', style: 'gap:4px' }, xin.qty, xin.unit), h('label', {}, t('Birim fiyat')), xin.price),
         btn(t('Ekle'), '', () => {
           const q = +xin.qty.value, pr = +xin.price.value;
           if (!xin.desc.value.trim() && !xin.poz.value.trim()) { toast(t('Poz ya da tanım girin'), true); return; }
           if (!(q >= 0) || !(pr >= 0) || xin.price.value === '') { toast(t('Miktar ve birim fiyat girin'), true); return; }
-          set(() => { C.items.push(manualItem({ poz: xin.poz.value.trim(), desc: xin.desc.value.trim(), unit: xin.unit.value, qty: q, price: pr })); C.items.forEach((it, i) => { it.no = String(i + 1); }); });
+          set(() => { C.items.push(manualItem({ poz: xin.poz.value.trim(), desc: xin.desc.value.trim(), unit: unitStored(xin.unit.value), qty: q, price: pr })); C.items.forEach((it, i) => { it.no = String(i + 1); }); });
         })));
   }
 }

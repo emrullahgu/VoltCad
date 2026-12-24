@@ -25,7 +25,7 @@ import { lookup as catalogLookup } from './catalog.js';
 import { sheetEntities } from '../netgraph.js';
 import { findBoundary } from '../boundary.js';
 import { calcInputChanged } from './findings.js';
-import { t } from '../i18n.js';
+import { t, tc } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 import SAMPLE_SUBSTANCES from '../../data/atex/ornek-maddeler.json' with { type: 'json' };
 
@@ -249,7 +249,7 @@ function sourceCard(s0, rebuild) {
       h('label', {}, t('Salım derecesi')), h('div', { class: 'row', style: 'gap:6px;align-items:center' },
         h('select', { 'data-ex': `${sid}-grade`, onchange: (e) => ch((s) => { s.grade = e.target.value; }, true) }, ...Object.entries(GRADES).map(([k, l]) => h('option', { value: k, selected: s0.grade === k }, l))),
         sug ? h('span', { class: 'muted', style: 'font-size:11px', title: sug.note }, t('başlangıç önerisi: {v} (doğrulanmalı)', { v: ZONES[sug.zone].label })) : null),
-      h('label', {}, t('Madde')), h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;align-items:center' },
+      h('label', {}, tc('atex', 'Madde')), h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;align-items:center' },
         h('input', { type: 'text', placeholder: t('madde adı'), style: 'width:12em', value: sub.name || '', 'data-ex': `${sid}-sname`, onchange: (e) => ch((s) => { s.substance = normalizeSubstance({ ...s.substance, name: e.target.value }) || {}; }) }),
         grpSel, sampleSel),
       h('label', { title: t('Gaz: tutuşma sıcaklığı (AIT) ya da gazın T sınıfı') }, t('Gaz: tutuşma [°C] / T')), h('div', { class: 'row', style: 'gap:6px' }, subIn('ait_C'), tcSel, h('span', { class: 'muted' }, 'LFL [%]'), subIn('lfl_pct', '4.5em'), h('span', { class: 'muted' }, t('bağıl yoğ.')), subIn('rd', '4.5em')),

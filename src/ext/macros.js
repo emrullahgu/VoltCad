@@ -29,6 +29,8 @@ import { tData, matchesShown } from '../i18n-data.js';
 
 /** VoltCAD ile gelen (jenerik) makronun metni arayüz dilinde; proje / kullanıcı / dosya makrosu aynen. Makro verisi değişmez. */
 const shown = (it, text) => (it?.source === 'generic' ? tData(text) : text);
+/** Yerleştirilmiş örneğin adı: jenerik makronun adıysa arayüz dilinde, kullanıcının makrosuysa aynen */
+const instName = (name) => (genericLibrary().some((it) => it.macro.name === name) ? tData(name) : name);
 let GENERIC_RAW = {};
 try { GENERIC_RAW = import.meta.glob('../../data/macros/generic/*.vmac', { query: '?raw', import: 'default', eager: true }); } catch { GENERIC_RAW = {}; }
 const USER_KEY = 'voltcad.vmac.user';
@@ -428,7 +430,7 @@ function renderPalette(el) {
     S.genericErrors.length ? h('p', { class: 'muted' }, tn('{n} jenerik makro okunamadı', S.genericErrors.length)) : '',
     h('h4', { style: 'margin:8px 0 2px' }, t('Yerleştirilmiş örnekler ({inst})', { inst: inst.length })),
     ...inst.slice(-50).reverse().map((r) => h('div', { class: 'row', style: 'gap:6px;align-items:center' },
-      h('span', { style: 'flex:1' }, `${tData(r.name)} [${r.variant}]`), h('span', { class: 'muted' }, `${Object.values(r.dts).join(' ')} · ${r.space}`),
+      h('span', { style: 'flex:1' }, `${instName(r.name)} [${r.variant}]`), h('span', { class: 'muted' }, `${Object.values(r.dts).join(' ')} · ${r.space}`),
       btn(t('Seç'), t('Geçerli alandaki nesneleri seç'), () => {
         const ids = instanceIds(r.id);
         if (!ids.length) { H.toast(t('Örneğin nesneleri bu alanda değil (ya da silinmiş)'), true); return; }

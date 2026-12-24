@@ -321,5 +321,9 @@
   "birincil": "primary",
   "tip / genel": "type / general",
   "NOCT'tan": "from NOCT",
-  "Proje hijyeni (HIJYEN / CLEANUP)": "Project hygiene (HIJYEN / CLEANUP)"
+  "Proje hijyeni (HIJYEN / CLEANUP)": "Project hygiene (HIJYEN / CLEANUP)",
+  "sekonder": "secondary",
+  "atex\u0004Madde": "Substance",
+  "veri\u0004Kaynak": "Source",
+  "bina\u0004Eğitim": "Education"
 }

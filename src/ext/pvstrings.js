@@ -16,7 +16,7 @@ import { pvSummary, PV_KIND_LABEL } from '../pv/schema.js';
 import { registerPvPack, PV_PACK } from '../rules/pv-strings.js';
 import { t, tOut, tn, N_, numLocale, getOutLang } from '../i18n.js';
 import { recordText } from '../catalog.js';
-import { tData } from '../i18n-data.js';
+import { tName } from '../i18n-data.js';
 
 const KEY = 'pvstrings';
 let fallback = null;
@@ -179,7 +179,7 @@ function view(onClose = null) {
       const list = pvRecords(kind);
       const cur = d[`${slot}Id`];
       const opts = list.map((r) => h('option', { value: r.id, selected: r.id === cur }, `${recordText(r)}${r.source?.typical ? t(' · örnek') : ''}`));
-      if (cur && !list.some((r) => r.id === cur)) opts.unshift(h('option', { value: cur, selected: true }, t('{v} (tasarımdaki kopya)', { v: tData(d[`${slot}Label`] || cur) })));
+      if (cur && !list.some((r) => r.id === cur)) opts.unshift(h('option', { value: cur, selected: true }, t('{v} (tasarımdaki kopya)', { v: tName(d[`${slot}Label`] || cur) })));
       if (!cur) opts.unshift(h('option', { value: '', selected: true }, t('— seçin —')));
       return h('select', { 'data-k': slot, onchange: (e) => { const r = CAT.store.get(e.target.value); if (r) { assignRecord(d, r); persist(); build(); } } }, ...opts);
     };

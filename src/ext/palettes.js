@@ -15,7 +15,7 @@ import { userPatterns, lookup as patternOf } from './hatch2.js';
 import { showMenu } from './ctxmenu.js';
 import { isReviewActive } from './review.js';
 import { t, tn, N_ } from '../i18n.js';
-import { tData } from '../i18n-data.js';
+import { tName } from '../i18n-data.js';
 import { symText } from '../symtext.js';
 
 const DND_TYPE = 'application/x-voltcad-palette';
@@ -171,7 +171,7 @@ const readOnly = () => { if (!isReviewActive()) return false; H().toast(t('İnce
 /** Öğenin gösterilen adı: adı değiştirilmemiş sembol öğesi arayüz dilinde; kullanıcının verdiği ad aynen */
 export const itemLabel = (it) => (it.kind === 'symbol' && it.label === P.symbolLabel(it.symbol) ? symText(it.symbol) : it.label);
 /** Makro ipucu: açıklama satırları ("; …") VoltCAD'in kendi metniyse arayüz dilinde (saklanan makro değişmez) */
-const macroTip = (macro) => macro.split('\n').slice(0, 6).map((l) => (l.startsWith('; ') ? '; ' + tData(l.slice(2)) : l)).join('\n');
+const macroTip = (macro) => macro.split('\n').slice(0, 6).map((l) => (l.startsWith('; ') ? '; ' + tName(l.slice(2)) : l)).join('\n');
 function runItem(it) {
   const host = H(), ed = host.editor;
   toolProps?.end(); // önceki aracın katmanı / rengi yeni aracın "eski" değeri sayılmasın

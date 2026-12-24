@@ -18,7 +18,7 @@ import { computeObtrusive, normalizeObtrusiveRules, validateObtrusiveRules, DEFA
 import { _internal as LC } from './lightcalc.js';
 import { linePath } from '../editor.js';
 import { t, tOut, N_, numLocale, getOutLang, tn } from '../i18n.js';
-import { tData } from '../i18n-data.js';
+import { tData, tName } from '../i18n-data.js';
 
 export const LAYER = 'E-AYD-DIS';
 const KEY = 'outdoor';
@@ -257,7 +257,7 @@ function openAreaDialog(ed, ids) {
     add(t('Ad (rapor)'), h('input', { value: P.name, oninput: (e) => { P.name = e.target.value; } }));
     add(t('Görev profili (DISKURAL tablosu)'), h('select', { onchange: (e) => { P.ref = e.target.value; last = null; } },
       h('option', { value: '', selected: !P.ref }, t('— elle gereksinim —')),
-      ...rules.profiles.map((p) => h('option', { value: p.ref, selected: P.ref === p.ref }, `${p.ref} — ${tData(p.name)}${p.sample ? t(' (KURGUSAL)') : ''}`))));
+      ...rules.profiles.map((p) => h('option', { value: p.ref, selected: P.ref === p.ref }, `${p.ref} — ${tName(p.name)}${p.sample ? t(' (KURGUSAL)') : ''}`))));
     add(t('Gereksinim Em [lx] / Uo / GRL / Ra (boş: profilden)'), h('span', { style: 'display:flex;gap:4px' }, num('Em', { style: 'width:70px', placeholder: 'Em' }), num('Uo', { style: 'width:60px', placeholder: 'Uo' }), num('GRL', { style: 'width:60px', placeholder: 'GRL' }), num('Ra', { style: 'width:60px', placeholder: 'Ra' })));
     add(t('Kurulu armatür Ra (boş: Ra denetlenmez)'), num('RaInst', { min: '0', max: '100', style: 'width:70px', placeholder: 'Ra' }));
     add(t('Yüzey kotu z [m] / eğim [°] / yükselen yön [°]'), h('span', { style: 'display:flex;gap:4px' }, num('z', { style: 'width:70px' }), num('slope', { style: 'width:60px' }), num('az', { style: 'width:60px' })));
