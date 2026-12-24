@@ -103,7 +103,8 @@ export function normalizeForm(o, { sources = null } = {}) {
   };
   const hf = (x, def) => (x === null ? { left: '', center: '', right: '' } : isObj(x) ? { left: str(x.left), center: str(x.center), right: str(x.right) } : { ...def });
   f.header = hf(o.header, DEFAULT_HEADER);
-  f.footer = hf(o.footer, { ...DEFAULT_FOOTER, right: tOut('Sayfa %<PAFTANO>% / %<PAFTASAYISI>%') });
+  // varsayılan metinler Türkçe saklanır, belge diline rapor üretilirken çevrilir (localizeForm): dil sonradan değişebilir
+  f.footer = hf(o.footer, { ...DEFAULT_FOOTER, right: N_('Sayfa %<PAFTANO>% / %<PAFTASAYISI>%') });
   f.columns = (Array.isArray(o.columns) ? o.columns : []).filter((c) => isObj(c) && c.field).map((c) => ({
     field: str(c.field), header: str(c.header ?? c.field), w: Math.max(1, num(c.w, 20)), align: ALIGNS.includes(c.align) ? c.align : 'left',
     fmt: str(c.fmt), unit: str(c.unit), link: c.link === 'sheet' || c.link === 'page' ? c.link : null,
@@ -117,11 +118,11 @@ export function normalizeForm(o, { sources = null } = {}) {
     if (x.op && !FILTER_OPS.includes(x.op)) warnings.push(t('Süzgeç işleci "{op}" tanınmadı, "eq" kullanıldı', { op: x.op }));
     return { field: str(x.field), op, value: x.value };
   });
-  f.totals = isObj(o.totals) ? { label: str(o.totals.label || tOut('TOPLAM')), fields: (Array.isArray(o.totals.fields) ? o.totals.fields : []).map(str), count: !!o.totals.count } : null;
+  f.totals = isObj(o.totals) ? { label: str(o.totals.label || N_('TOPLAM')), fields: (Array.isArray(o.totals.fields) ? o.totals.fields : []).map(str), count: !!o.totals.count } : null;
   f.export = (Array.isArray(o.export) ? o.export : EXPORTS).filter((x) => EXPORTS.includes(x));
   if (!f.export.length) f.export = EXPORTS.slice();
   f.notes = (Array.isArray(o.notes) ? o.notes : o.notes ? [o.notes] : []).map(str).filter(Boolean);
-  f.empty = str(o.empty || tOut('Kayıt yok'));
+  f.empty = str(o.empty || N_('Kayıt yok'));
   return { form: f, errors, warnings };
 }
 

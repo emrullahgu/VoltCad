@@ -284,7 +284,7 @@ registerReportSection((D, ctx) => {
     }
   }
   D.table([{ t: tOut('Oda'), w: 18 }, { t: tOut('Yüzey'), w: 18 }, { t: 'A m²', w: 9, align: 'right' }, { t: 'ρ', w: 7, align: 'right' }, { t: 'Edir lx', w: 10, align: 'right' },
-    { t: 'Eind lx', w: 10, align: 'right' }, { t: 'E lx', w: 10, align: 'right' }, { t: 'L cd/m²', w: 10, align: 'right' }], rows.slice(0, 400), { pt: 7.5 });
+    { t: 'Eind lx', w: 10, align: 'right' }, { t: 'E lx', w: 10, align: 'right' }, { t: 'L cd/m²', w: 10, align: 'right' }], rows, { pt: 7.5 });
   D.para(tOut('Kabuller: {text}', { text: ASSUME.map((a) => tOut(a)).join(' ') }), 8.5, { color: '0.3 0.3 0.35' });
 });
 

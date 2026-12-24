@@ -96,14 +96,14 @@ export function harmflowReport(D, S, { top = 30 } = {}) {
   D.kv([
     [tOut('İşletme modu'), S.mode?.name || 'normal'],
     [tOut('Yöntem'), `${HF_REFS.method}; h = ${S.orders.length ? `${S.orders[0]}…${S.orders[S.orders.length - 1]} ${tOut('({n} mertebe)', { n: S.orders.length })}` : '—'}`],
-    [tOut('Toplama'), LAWS[st.law]],
-    [tOut('Kablo R(h)'), SKIN[st.skin]],
-    [tOut('3\'ün katı harmonikler'), TRIPLEN[st.triplen]],
+    [tOut('Toplama'), toOut(LAWS[st.law])],
+    [tOut('Kablo R(h)'), toOut(SKIN[st.skin])],
+    [tOut('3\'ün katı harmonikler'), toOut(TRIPLEN[st.triplen])],
     [tOut('Sınır profilleri'), `${limitsCitation(S.profiles?.ieee)}; ${limitsCitation(S.profiles?.iec)}`],
   ], 8.5, 40);
   if (S.buses.length) {
     D.table([{ t: tOut('Bara'), w: 30 }, { t: 'Un V', w: 11, align: 'right' }, { t: 'THDv %', w: 12, align: 'right' }, { t: tOut('Sınır %'), w: 11, align: 'right' }, { t: tOut('En büyük Vh'), w: 18, align: 'right' }, { t: tOut('Durum'), w: 18 }],
-      S.buses.slice(0, 60).map((b) => [b.name, fmt(b.Un, 0), fmt(b.THDv, 2), fmt(b.lim?.thd, 1), b.worst ? `h${b.worst.h}: ${pctOut(fmt(b.worst.pct, 2))}` : '—', b.okThd === false || b.badV.length ? tOut('AŞIM') : b.planBad?.length || b.okPlanThd === false ? tOut('planlama aşımı') : tOut('uygun')]), { pt: 7.5 });
+      S.buses.map((b) => [b.name, fmt(b.Un, 0), fmt(b.THDv, 2), fmt(b.lim?.thd, 1), b.worst ? `h${b.worst.h}: ${pctOut(fmt(b.worst.pct, 2))}` : '—', b.okThd === false || b.badV.length ? tOut('AŞIM') : b.planBad?.length || b.okPlanThd === false ? tOut('planlama aşımı') : tOut('uygun')]), { pt: 7.5 });
   }
   const br = [...S.branches].filter((b) => b.THDi != null).sort((a, b) => (b.Ihrms || 0) - (a.Ihrms || 0)).slice(0, top);
   if (br.length) {
@@ -122,7 +122,7 @@ export function harmflowReport(D, S, { top = 30 } = {}) {
   }
   if (S.caps.length) {
     D.table([{ t: tOut('Kondansatör / filtre'), w: 34 }, { t: tOut('Tür'), w: 16 }, { t: 'Qeff / Qc / Qr kVAr', w: 22, align: 'right' }, { t: 'Ur V', w: 9, align: 'right' }, { t: tOut('Vrms/Vtepe/Irms/kvar %'), w: 26, align: 'right' }],
-      S.caps.map((c) => [c.name, FILTER_TYPES[c.F.type], `${fmt(c.F.Qeff, 1)} / ${fmt(c.F.Qc, 1)} / ${fmt(c.F.Qr, 1)}`, fmt(c.F.Ur, 0), ['Vrms', 'Vpeak', 'Irms', 'Q'].map((k) => fmt(c.duty.pct[k], 0)).join(' / ') + (c.duty.ok ? '' : tOut(' AŞIM'))]), { pt: 7.2 });
+      S.caps.map((c) => [c.name, toOut(FILTER_TYPES[c.F.type]), `${fmt(c.F.Qeff, 1)} / ${fmt(c.F.Qc, 1)} / ${fmt(c.F.Qr, 1)}`, fmt(c.F.Ur, 0), ['Vrms', 'Vpeak', 'Irms', 'Q'].map((k) => fmt(c.duty.pct[k], 0)).join(' / ') + (c.duty.ok ? '' : tOut(' AŞIM'))]), { pt: 7.2 });
   }
   for (const r of (S.risks || []).filter((x) => x.near.length)) D.para(tOut('Rezonans: {name} h ≈ {h} ({f} Hz) — {near}. harmoniğe yakın.', { name: r.name, h: fmt(r.h, 2), f: fmt(r.f, 0), near: r.near.join(', ') }), 8);
   const e = S.emission;
@@ -132,7 +132,7 @@ export function harmflowReport(D, S, { top = 30 } = {}) {
     D.table([{ t: 'h', w: 8, align: 'right' }, { t: 'α', w: 8, align: 'right' }, { t: 'L %', w: 10, align: 'right' }, { t: 'G_h %', w: 11, align: 'right' }, { t: 'E_U %', w: 11, align: 'right' }, { t: 'Vh %', w: 11, align: 'right' }, { t: 'E_I A', w: 12, align: 'right' }, { t: 'Ih A', w: 12, align: 'right' }, { t: tOut('Durum'), w: 13 }],
       e.rows.map((r) => [r.h, fmt(r.alpha, 1), fmt(r.L, 2), fmt(r.G, 3), fmt(r.EU, 3), fmt(r.V, 3), fmt(r.EI, 2), fmt(r.I, 2), r.okV === false || r.okI === false ? tOut('AŞIM') : r.EU == null ? '—' : tOut('uygun')]), { pt: 7.2 });
   }
-  for (const i of S.issues.filter((x) => x.severity !== 'info').slice(0, 25)) D.para(`${i.severity === 'error' ? tOut('Hata') : tOut('Uyarı')}: ${toOut(i.text)}`, 7.8);
+  for (const i of S.issues.filter((x) => x.severity !== 'info')) D.para(`${i.severity === 'error' ? tOut('Hata') : tOut('Uyarı')}: ${toOut(i.text)}`, 7.8);
   D.para(tOut('Kabuller: {list}', { list: HF_ASSUMPTIONS.join(' ') }), 7.2, { color: '0.3 0.3 0.35' });
   D.para(tOut('Kaynaklar: {list}.', { list: Object.values(HF_REFS).join('; ') }), 7.2, { color: '0.3 0.3 0.35', gap: 0.4 });
 }

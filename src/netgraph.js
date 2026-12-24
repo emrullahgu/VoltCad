@@ -32,7 +32,7 @@ export const TR = 'TR';
 const COLL = new Intl.Collator('tr', { numeric: true });
 const natural = (a, b) => COLL.compare(String(a), String(b));
 const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
-const nfOut = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nfOut = (v, d = 2) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
 const symCount = (e) => Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1);
 const gucW = (e) => parseFloat(String(getAttr(e, 'GUC') || '0').replace(',', '.')) || 0;
 

@@ -31,7 +31,7 @@ import { validUid } from './uid.js';
 import { BUILTIN_PACKS } from './rules/index.js';
 import { t, tOut, N_, numLocale } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
-import { toOut } from './i18nout.js';
+import { toOut, clauseOut } from './i18nout.js';
 
 // ---------------------------------------------------------------- sabitler
 
@@ -650,7 +650,7 @@ export function filterFindings(list, flt = {}) {
 export function findingsCsv(list, { title = tOut('VoltCAD kural denetimi'), date = null } = {}) {
   const rows = [[title], ...(date ? [[tOut('Tarih'), date]] : []), [],
     [tOut('Şiddet'), tOut('Durum'), tOut('Kod'), tOut('Paket'), tOut('İleti'), tOut('Pano'), tOut('Devre'), tOut('Madde'), tOut('Öneri'), tOut('Nesne UID'), tOut('Kimlik')]];
-  for (const f of list) rows.push([SEVERITY_SRC[f.severity] ? tOut(SEVERITY_SRC[f.severity]) : f.severity, STATE_SRC[f.state] ? tOut(STATE_SRC[f.state]) : f.state, f.code, f.pack || '', toOut(f.message), f.refs.panel ?? '', f.refs.circuit ?? '', f.clause || '', toOut(f.fix || ''), f.refs.uids.join(' '), f.id]);
+  for (const f of list) rows.push([SEVERITY_SRC[f.severity] ? tOut(SEVERITY_SRC[f.severity]) : f.severity, STATE_SRC[f.state] ? tOut(STATE_SRC[f.state]) : f.state, f.code, f.pack || '', toOut(f.message), f.refs.panel ?? '', f.refs.circuit ?? '', clauseOut(f.clause), toOut(f.fix || ''), f.refs.uids.join(' '), f.id]);
   return '﻿' + rows.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
 

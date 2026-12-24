@@ -20,6 +20,7 @@ import { S as CAT, lookup as catLookup } from './catalog.js';
 import { linePath } from '../editor.js';
 import { ensureUid, newUid, validUid } from '../uid.js';
 import { t, N_, tOut } from '../i18n.js';
+import { toOut, clauseOut } from '../i18nout.js';
 import { dict, own } from '../safeobj.js'; // Ü7 O-1: pano adı sözlükleri prototipsiz
 
 const KEY = 'cabinet';
@@ -355,8 +356,8 @@ export function reportSection(D, ctx = {}) {
     if (leg.length) D.table([{ t: tOut('Poz'), w: 8 }, { t: 'DT', w: 16 }, { t: tOut('Açıklama'), w: 58 }, { t: tOut('Modül'), w: 9, align: 'right' }, { t: tOut('Adet'), w: 9, align: 'right' }], leg, { pt: 7 });
     for (const f of A.findings) {
       const bad = f.severity === 'error' || f.severity === 'dimfail';
-      D.para(`${sevText(f.severity, true)} · ${f.code}: ${f.message} [${f.clause}]`, 7.8, { color: bad ? BAD : f.severity === 'warning' ? WARNC : null, gap: 0.3 });
-      if (bad) ctx.issues?.push(tOut('Pano yerleşimi ({name}): {message}', { name: pn.name, message: f.message }));
+      D.para(`${sevText(f.severity, true)} · ${f.code}: ${toOut(f.message)} [${clauseOut(f.clause)}]`, 7.8, { color: bad ? BAD : f.severity === 'warning' ? WARNC : null, gap: 0.3 });
+      if (bad) ctx.issues?.push(tOut('Pano yerleşimi ({name}): {message}', { name: pn.name, message: toOut(f.message) }));
     }
     D.para(NOTE(tOut), 7.4, { color: '0.3 0.3 0.35' });
   }

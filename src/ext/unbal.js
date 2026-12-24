@@ -18,6 +18,7 @@ import { normalizeUbSettings, unbalCsv, UB_DEFAULTS, UB_RULES, UB_REFS, XF_CONNS
 import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { commitNet } from './netmodel.js';
 import { t, tOut, tnOut, numLocale, getOutLang } from '../i18n.js';
+import { toOut } from '../i18nout.js';
 
 const KEY = 'unbal';
 let fallback = null;
@@ -315,6 +316,6 @@ export function ubReport(D, U, M) {
   const brs = [...S.branches.values()].filter((b) => !b.deenergized && b.kind !== 'switch').sort((a, b) => (b.In ?? 0) - (a.In ?? 0)).slice(0, 30);
   if (brs.length) D.table([{ t: tOut('Dal'), w: 34 }, { t: 'Ia/Ib/Ic A', w: 26, align: 'right' }, { t: 'IN A', w: 12, align: 'right' }, { t: 'P kW', w: 12, align: 'right' }],
     brs.map((b) => [b.name, b.mag.map((x) => f(x, 1)).join(' / '), f(b.In, 1), f(b.P, 2)]), { pt: 7.2 });
-  for (const i of U.issues.filter((x) => x.severity !== 'info').slice(0, 20)) D.para(i.severity === 'error' ? tOut('Hata: {v}', { v: i.text }) : tOut('Uyarı: {v}', { v: i.text }), 7.8);
+  for (const i of U.issues.filter((x) => x.severity !== 'info')) D.para(i.severity === 'error' ? tOut('Hata: {v}', { v: toOut(i.text) }) : tOut('Uyarı: {v}', { v: toOut(i.text) }), 7.8);
   D.para(tOut('Kaynaklar: {v}.', { v: `${UB_REFS.method}; ${UB_REFS.carson}; ${UB_REFS.vuf}` }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }

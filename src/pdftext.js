@@ -98,13 +98,15 @@ export function breakWord(word, maxU, firstU = maxU, k = 1) {
   return out;
 }
 const hasWide = (s) => { for (const ch of s) if (isWide(ch.codePointAt(0))) return true; return false; };
+/** Bölünmez boşluk (fr / ru / pl binlik ayırıcısı, "12,5 %"): sayı satır sonunda ikiye ayrılmaz; ancak satıra hiç sığmıyorsa oradan bölünür */
+const unglue = (w, lim, k) => { if (!/[\u00a0\u202f]/.test(w)) return [w]; const x = w.replace(/\u202f/g, '\u00a0'); return textUnits(x) * k <= lim ? [x] : x.split(/\u00a0+/).filter(Boolean); };
 /** Satır kaydırma (em × 1000 biriminde maxU). Satıra sığmayan sözcük bölünür; CJK metni karakterler arasından kırılır. */
 export function wrapUnits(s, maxU, k = 1) {
   const out = [];
   const lim = Math.max(maxU, 1);
   for (const para of String(s ?? '').split('\n')) {
     let line = '', lw = 0;
-    for (const word of para.trimEnd().split(/\s+/)) { // sondaki boşluk boş satır üretmesin
+    for (const word of para.trimEnd().split(/[^\S\u00a0\u202f]+/).flatMap((x) => unglue(x, lim, k))) { // sondaki boşluk boş satır üretmesin
       const ww = textUnits(word) * k, sp = line ? HW[0] * k : 0;
       if (lw + sp + ww <= lim) { line = line ? line + ' ' + word : word; lw += sp + ww; continue; }
       if (ww <= lim && !hasWide(word)) { if (line) out.push(line); line = word; lw = ww; continue; }

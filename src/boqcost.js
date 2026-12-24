@@ -305,8 +305,8 @@ export function computeCost(rows, st) {
     L.qtyGross = r.qty * (1 + L.wastePct / 100);
     const uf = unitFactor(r.unit, L.priceUnit);
     L.factor = uf.factor;
-    if (!uf.ok) { L.warnings.push(t('Birim uyumsuz: metraj {u1}, poz {u2} (1:1 alındı)', { u1: unitLabel(r.unit), u2: unitLabel(L.priceUnit) })); L.warningsOut.push(tOut('Birim uyumsuz: metraj {u1}, poz {u2} (1:1 alındı)', { u1: unitLabel(r.unit), u2: unitLabel(L.priceUnit) })); }
-    else if (uf.warn) { L.warnings.push(t('Birim: {u1} ↔ {u2} 1:1 alındı', { u1: unitLabel(r.unit), u2: unitLabel(L.priceUnit) })); L.warningsOut.push(tOut('Birim: {u1} ↔ {u2} 1:1 alındı', { u1: unitLabel(r.unit), u2: unitLabel(L.priceUnit) })); }
+    if (!uf.ok) { L.warnings.push(t('Birim uyumsuz: metraj {u1}, poz {u2} (1:1 alındı)', { u1: unitLabel(r.unit), u2: unitLabel(L.priceUnit) })); L.warningsOut.push(tOut('Birim uyumsuz: metraj {u1}, poz {u2} (1:1 alındı)', { u1: unitLabelOut(r.unit), u2: unitLabelOut(L.priceUnit) })); }
+    else if (uf.warn) { L.warnings.push(t('Birim: {u1} ↔ {u2} 1:1 alındı', { u1: unitLabel(r.unit), u2: unitLabel(L.priceUnit) })); L.warningsOut.push(tOut('Birim: {u1} ↔ {u2} 1:1 alındı', { u1: unitLabelOut(r.unit), u2: unitLabelOut(L.priceUnit) })); }
     if (it.price == null) { L.status = 'noprice'; L.warnings.push(t('Pozun birim fiyatı boş')); L.warningsOut.push(tOut('Pozun birim fiyatı boş')); nProblem++; continue; }
     const rate = rateOf(st, L.currency);
     L.rate = rate;

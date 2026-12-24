@@ -9,6 +9,7 @@
 import { t, tn, tOut, N_ } from './i18n.js';
 import { csvCell, csvSep, csvDec, csvUnguard } from './csvout.js';
 import { todayIso } from './i18nout.js';
+import { round } from './report-round.js';
 
 /** Şablon sütunları (sıra = başlıksız dosyada konumsal okuma sırası) */
 export const COLUMNS = [
@@ -221,7 +222,7 @@ export function toCsv(rows, { sep = csvSep() } = {}) {
   return '\ufeff' + rows.map((r) => r.map(cell).join(sep)).join('\r\n') + '\r\n';
 }
 /** Sayıyı çıktı dilindeki Excel'in okuyacağı biçimde yazar (binlik ayraçsız) */
-export const csvNum = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+(+v).toFixed(d)).toString().replace('.', csvDec()));
+export const csvNum = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (round(+v, d) + 0).toString().replace('.', csvDec()));
 
 // ---------------------------------------------------------------- fiyat listesi
 

@@ -288,7 +288,7 @@ export function buildSpec(p = {}) {
   const lists = p.state?.lists || [];
   const links = p.links || new Map();
   const lookup = typeof p.lookup === 'function' ? p.lookup : () => null;
-  const mvars = { PROJE: meta.project || '—', TARIH: meta.date || '', HAZIRLAYAN: meta.author || '', BASLIK: meta.title || '', PARA: meta.currency || '' };
+  const mvars = { PROJE: meta.project || '—', TARIH: dateOut(meta.date), HAZIRLAYAN: meta.author || '', BASLIK: meta.title || '', PARA: meta.currency || '' };
   const fillMeta = (t) => fillTemplate(t, mvars);
   const secMap = new Map();
   const other = { id: 'diger', title: tOut('Diğer kalemler'), cats: [], kinds: [], match: '', intro: [], clauses: [], items: {} };
@@ -376,8 +376,8 @@ export function buildSpec(p = {}) {
 /** Düz metin (UTF-8; numaralı maddeler) */
 export function specText(res) {
   const out = [res.title, ''];
-  if (res.meta.project) out.push(`Proje: ${res.meta.project}`);
-  if (res.meta.date) out.push(`Tarih: ${res.meta.date}`);
+  if (res.meta.project) out.push(`${tOut('Proje')}: ${res.meta.project}`);
+  if (res.meta.date) out.push(`${tOut('Tarih')}: ${dateOut(res.meta.date)}`);
   if (res.meta.project || res.meta.date) out.push('');
   for (const t of res.intro) out.push(t, '');
   const block = (b) => { out.push(`${b.no}. ${b.title}`); b.text.forEach((t, i) => out.push(`${b.no}.${i + 1}. ${t}`)); out.push(''); };
@@ -394,7 +394,7 @@ export function specText(res) {
     out.push('');
   }
   res.closing.forEach(block);
-  if (res.warnings.length) { out.push('UYARILAR'); for (const w of res.warnings) out.push(`${w.no}: ${w.text}`); out.push(''); }
+  if (res.warnings.length) { out.push(tOut('UYARILAR')); for (const w of res.warnings) out.push(`${w.no}: ${w.text}`); out.push(''); }
   return out.join('\n');
 }
 

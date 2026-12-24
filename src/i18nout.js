@@ -34,12 +34,14 @@ function match(e, text) {
   if (!text.includes(e.anchor)) return null;
   if (!e.rx) {
     e.names = [];
-    e.rx = new RegExp('^' + e.shown.split(/(\{\w+\})/).map((p) => {
+    e.rx = new RegExp('^' + e.shown.split(/(\{\w+\})/).map((p, j, all) => {
       const m = /^\{(\w+)\}$/.exec(p);
       if (!m) return p.replace(RX, '\\$&');
       const i = e.names.indexOf(m[1]);
       if (i >= 0) return `\\${i + 1}`;
-      e.names.push(m[1]); return '([\\s\\S]*?)';
+      e.names.push(m[1]);
+      // "%{v2}{v3}": bitişik iki parametrede baştaki sayı ilkine aittir ("3 (motor)" → "3", " (motor)")
+      return all[j + 1] === '' && all[j + 2] ? '([-−+]?\\d(?:[\\d.,]|[ \\u00a0\\u202f](?=\\d))*|[\\s\\S]*?)' : '([\\s\\S]*?)';
     }).join('') + '$');
   }
   const m = e.rx.exec(text);
@@ -96,6 +98,17 @@ export function toOut(text, depth = 0, from = getLang()) {
   if (cache.memo.size > 20000) cache.memo.clear();
   cache.memo.set(text, out);
   return out;
+}
+
+/** Bulgu maddeleri ("A; B; C") → çıktı dili. Kendi içinde "; " geçen madde metni bütün olarak aranır */
+export function clauseOut(s) {
+  const p = String(s ?? '').split('; '), out = [];
+  for (let i = 0; i < p.length;) {
+    let n = p.length - i, x = '';
+    for (; n > 1; n--) { const y = p.slice(i, i + n).join('; '); x = toOut(y); if (x !== y) break; }
+    out.push(n > 1 ? x : toOut(p[i])); i += n;
+  }
+  return out.join('; ');
 }
 
 const PCT = new Map();

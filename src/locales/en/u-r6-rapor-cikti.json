@@ -123,5 +123,6 @@
   "Uç (H)": "End (T)",
   "Yüksük (H)": "Ferrule (T)",
   "Excel sayfa sınırı aşıldı: {sheet} (en çok {rows} satır, {cols} sütun).": "Excel sheet limit exceeded: {sheet} (maximum {rows} rows, {cols} columns).",
-  "Excel hücre sınırı aşıldı: {sheet}!{ref} (en çok {n} karakter).": "Excel cell limit exceeded: {sheet}!{ref} (maximum {n} characters)."
+  "Excel hücre sınırı aşıldı: {sheet}!{ref} (en çok {n} karakter).": "Excel cell limit exceeded: {sheet}!{ref} (maximum {n} characters).",
+  "UYARILAR": "WARNINGS"
 }

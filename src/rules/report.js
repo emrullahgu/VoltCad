@@ -7,7 +7,7 @@ import { ROW_RULES } from './panel-rows.js';
 import { rowRuleContext } from '../panel.js';
 import { reportFinding } from './calcfind.js';
 import { t, tOut } from '../i18n.js';
-import { toOut } from '../i18nout.js';
+import { toOut, clauseOut } from '../i18nout.js';
 
 /** panel paketinin şiddet farkı (src/rules/panel.js ile aynı): "Iz′ elle girilmeli" denetlenemeyen durumdur */
 const ROW_SEVERITY = { IzEl: 'unchecked' };
@@ -103,4 +103,4 @@ export function issueFindings(issues = [], findings = []) {
 }
 
 /** Rapor satırı: "metin [madde]" (madde yoksa yalnız metin) */
-export const findingLine = (f) => `${toOut(f.message)}${f.clause ? ` [${f.clause.split('; ').map((c) => toOut(c)).join('; ')}]` : ''}`;
+export const findingLine = (f) => `${toOut(f.message)}${f.clause ? ` [${clauseOut(f.clause)}]` : ''}`;

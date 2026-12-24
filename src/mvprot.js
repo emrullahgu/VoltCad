@@ -18,7 +18,7 @@
 //   · faz-toprak 1/√3 ≈ 0,58 (iki fazda) — türetme: simetrili bileşenler, üçgen sargıda sıfır bileşen dolaşır; S&C Data Bulletin 240-110 Tablo III,
 //   Basler "Transformer Protection Application Guide" 10.3. Üçgen sargı sıfır bileşen akımını hatta geçirmez: OG toprak kademesi AG toprak arızasını görmez.
 import { band } from './selectivity.js';
-import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { t, tOut, N_, numLocale, decimalSep, getOutLang } from './i18n.js';
 import { pctOut } from './i18nout.js';
 
 // Hesap iletileri (hata, uyarı, kademe adı, değerlendirilemedi nedeni, trafo kontrol etiketi) hem diyalogda hem PDF
@@ -528,8 +528,8 @@ export function chartAxes(m, w, h, { ml = 56, mr = 14, mt = 14, mb = 40 } = {}) 
   for (let e = Math.round(lt0); e <= Math.round(lt1); e++) for (let k = 1; k < 10; k++) { const v = k * 10 ** e; if (v > m.T1 * 1.0001) break; if (v >= m.T0 * 0.9999) yt.push({ v, major: k === 1 }); }
   return { X, Y, xt, yt, ml, mr, mt, mb, w, h };
 }
-export const tickA = (v) => (v >= 1e6 ? `${+(v / 1e6).toPrecision(3)}M` : v >= 1000 ? `${+(v / 1000).toPrecision(3)}k` : `${+v.toPrecision(3)}`.replace('.', ','));
-export const tickT = (v) => `${+v.toPrecision(3)}`.replace('.', ',');
+export const tickA = (v) => (v >= 1e6 ? `${+(v / 1e6).toPrecision(3)}M` : v >= 1000 ? `${+(v / 1000).toPrecision(3)}k` : `${+v.toPrecision(3)}`).replace('.', decimalSep(getOutLang()));
+export const tickT = (v) => `${+v.toPrecision(3)}`.replace('.', decimalSep(getOutLang()));
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 

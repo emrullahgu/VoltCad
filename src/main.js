@@ -51,7 +51,7 @@ import { createDialogs } from './ui/dialogs.js';
 import * as i18n from './i18n.js';
 import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum, fmtNumOut } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
 import { csvRow, csvCellQ } from './csvout.js';
-import { toOut } from './i18nout.js';
+import { toOut, todayIso } from './i18nout.js';
 applyDom(document.documentElement); // <head><title> da çevrilir
 
 const $ = (s) => document.querySelector(s);
@@ -1489,7 +1489,7 @@ app.circuitAssign = async () => {
 
 app.reportDialog = () => openDlg((f, resolve, close) => {
   const meta = panelProject.meta = panelProject.meta || {};
-  if (!meta.date) meta.date = new Date().toLocaleDateString(numLocale(getOutLang()));
+  if (!meta.date) { const d = new Date().toLocaleDateString(numLocale(getOutLang())); meta.date = /^\d+\.\d+\.\d{4}$/.test(d) ? d : todayIso(); } // "12/24/2026" saklanırsa belge dili değişince çevrilemez
   const inp = (k, ph = '') => h('input', { value: meta[k] || '', placeholder: ph, oninput: (e) => { meta[k] = e.target.value; savePanel(); } });
   const note = h('textarea', { rows: 3, placeholder: t('İsteğe bağlı açıklama (kapakta yer alır)'), oninput: (e) => { meta.note = e.target.value; savePanel(); } }, meta.note || '');
   const go = async (word = false) => {

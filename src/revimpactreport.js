@@ -19,6 +19,7 @@ const STATUS = () => ({ added: tOut('Eklendi'), removed: tOut('Kalktı'), change
 export async function buildRevImpactPdf(imp, meta = {}) {
   const K = kindLabelOut(), ST = STATUS();
   const max = meta.maxRows > 0 ? meta.maxRows : 400;
+  const more = (list) => { if (list.length > max) D.para(tOut('… {n} satır daha (tam liste CSV raporunda).', { n: list.length - max }), 8); }; // sınır yalnız CSV'de tam olan listelere (kablo, metraj) uygulanır
   const D = new PdfDoc({ header: tOut('VoltCAD — Revizyon etki raporu'), footer: `${meta.project || ''} · ${meta.old || ''} → ${meta.new || ''}`.slice(0, 120), title: tOut('Revizyon etki raporu') });
   D.heading(tOut('Revizyon etki raporu'), 1);
   D.kv([
@@ -64,11 +65,12 @@ export async function buildRevImpactPdf(imp, meta = {}) {
     if (imp.cables.length) {
       D.table([{ t: tOut('Pano'), w: 26 }, { t: tOut('Devre'), w: 16 }, { t: tOut('Açıklama'), w: 40 }, { t: tOut('Önce'), w: 34 }, { t: tOut('Sonra'), w: 34 }, { t: tOut('Yön'), w: 24 }],
         imp.cables.slice(0, max).map((c) => ({ cells: [c.panel, c.feeder ? tOut('besleme') : c.circuit, c.desc, c.from || '—', c.to || '—', dirTxt[c.dir] || ''], colors: [null, null, null, null, null, c.dir === 'down' ? RED : c.dir === 'up' ? GREEN : null] })), { pt: 8 });
+      more(imp.cables);
     }
     if (imp.undersized?.length) {
       D.para(tOut('Yük değişikliği nedeniyle kesiti yetersiz kalan devreler (yeni revizyon):'), 9, { bold: true, color: RED });
       D.table([{ t: tOut('Pano'), w: 30 }, { t: tOut('Devre'), w: 18 }, { t: tOut('Açıklama'), w: 50 }, { t: tOut('Kablo'), w: 36 }, { t: tOut('Gereken kesit'), w: 40, align: 'right' }],
-        imp.undersized.slice(0, max).map((u) => [u.panel, u.circuit, u.desc, u.cable || `${fmtNum(u.S)} mm²`, `${fmtNum(u.Sneed)} mm²`]), { pt: 8 });
+        imp.undersized.map((u) => [u.panel, u.circuit, u.desc, u.cable || `${fmtNum(u.S)} mm²`, `${fmtNum(u.Sneed)} mm²`]), { pt: 8 });
     }
   }
 
@@ -94,12 +96,12 @@ export async function buildRevImpactPdf(imp, meta = {}) {
       for (const r of p.rows.added) rr.push({ cells: [K.added, String(r.no ?? ''), String(r.desc ?? ''), '—', `${fmtNum(+r.P || 0)} kW · ${r.cable || ''}`], colors: [RGB.added] });
       for (const r of p.rows.deleted) rr.push({ cells: [K.deleted, String(r.no ?? ''), String(r.desc ?? ''), `${fmtNum(+r.P || 0)} kW · ${r.cable || ''}`, '—'], colors: [RGB.deleted] });
       for (const c of p.rows.changed) rr.push({ cells: [K.modified, String(c.no), fieldLabelOut(c.field), fmtVal(c.from), fmtVal(c.to)], colors: [RGB.modified] });
-      if (rr.length) D.table([{ t: tOut('Satır'), w: 22 }, { t: tOut('No'), w: 12 }, { t: tOut('Alan / açıklama'), w: 46 }, { t: tOut('Önce'), w: 46 }, { t: tOut('Sonra'), w: 46 }], rr.slice(0, max), { pt: 7.5 });
+      if (rr.length) D.table([{ t: tOut('Satır'), w: 22 }, { t: tOut('No'), w: 12 }, { t: tOut('Alan / açıklama'), w: 46 }, { t: tOut('Önce'), w: 46 }, { t: tOut('Sonra'), w: 46 }], rr, { pt: 7.5 });
       // devre hesap sonuçları (akım, %e, Σ%e, In)
       const cr = p.circuits.filter((c) => c.before && c.after).map((c) => [c.no, c.desc,
         `${fmtNum(c.before.I, 1)} → ${fmtNum(c.after.I, 1)}`, `${fmtNum(c.before.In, 0)} → ${fmtNum(c.after.In, 0)}`,
         `${fmtNum(c.before.pct, 2)} → ${fmtNum(c.after.pct, 2)}`, `${fmtNum(c.before.cum, 2)} → ${fmtNum(c.after.cum, 2)}`]);
-      if (cr.length) D.table([{ t: tOut('No'), w: 12 }, { t: tOut('Devre'), w: 40 }, { t: 'Ib (A)', w: 30 }, { t: 'In (A)', w: 24 }, { t: '%e', w: 32 }, { t: 'Σ%e', w: 32 }], cr.slice(0, max), { pt: 7.5 });
+      if (cr.length) D.table([{ t: tOut('No'), w: 12 }, { t: tOut('Devre'), w: 40 }, { t: 'Ib (A)', w: 30 }, { t: 'In (A)', w: 24 }, { t: '%e', w: 32 }, { t: 'Σ%e', w: 32 }], cr, { pt: 7.5 });
     }
   }
 
@@ -112,7 +114,7 @@ export async function buildRevImpactPdf(imp, meta = {}) {
       ...F.added.map((f) => ({ cells: [tOut('Yeni'), f.code, [f.panel, f.circuit].filter((x) => x != null).join('/'), toOut(f.message)], colors: [RED] })),
       ...F.resolved.map((f) => ({ cells: [tOut('Giderildi'), f.code, [f.panel, f.circuit].filter((x) => x != null).join('/'), toOut(f.message)], colors: [GREEN] })),
     ];
-    D.table([{ t: tOut('Durum'), w: 20 }, { t: tOut('Kod'), w: 24 }, { t: tOut('Yer'), w: 24 }, { t: tOut('Açıklama'), w: 106 }], fr.slice(0, max), { pt: 7.5 });
+    D.table([{ t: tOut('Durum'), w: 20 }, { t: tOut('Kod'), w: 24 }, { t: tOut('Yer'), w: 24 }, { t: tOut('Açıklama'), w: 106 }], fr, { pt: 7.5 });
   }
 
   // ---- metraj farkı
@@ -121,14 +123,14 @@ export async function buildRevImpactPdf(imp, meta = {}) {
     const cur = B.currency || '';
     D.table([{ t: tOut('Kalem'), w: 62 }, { t: tOut('Birim'), w: 12 }, { t: tOut('Eski'), w: 20, align: 'right' }, { t: tOut('Yeni'), w: 20, align: 'right' }, { t: tOut('Δ'), w: 20, align: 'right' }, { t: tOut('Δ tutar ({cur})', { cur }), w: 26, align: 'right' }, { t: tOut('Durum'), w: 16 }],
       B.rows.slice(0, max).map((r) => ({ cells: [`${srcOut(r.cat)} / ${itemOut(r)}`, unitLabelOut(r.unit), fmtNum(r.qOld, 3), fmtNum(r.qNew, 3), signed(r.dQty, 3), r.dAmt == null ? '—' : signed(r.dAmt), ST[r.status] || r.status], colors: [null, null, null, null, null, null, RGB[r.status] || null] })), { pt: 7.5 });
-    if (B.rows.length > max) D.para(tOut('… {n} satır daha (tam liste CSV raporunda).', { n: B.rows.length - max }), 8);
+    more(B.rows);
   }
 
   // ---- çizim farkı (katman bazında)
   if (imp.drawing?.total) {
     D.heading(tOut('Çizim farkı (katman bazında)'), 2);
     D.table([{ t: tOut('Katman'), w: 54 }, ...KINDS.map((k) => ({ t: K[k], w: 22, align: 'right' }))],
-      imp.drawing.layers.slice(0, max).map((L) => [L.layer, ...KINDS.map((k) => String(L[k] || 0))]), { pt: 7.5 });
+      imp.drawing.layers.map((L) => [L.layer, ...KINDS.map((k) => String(L[k] || 0))]), { pt: 7.5 });
   }
 
   // ---- tüm gerekçeler

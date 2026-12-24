@@ -25,7 +25,7 @@ import { getAttr, setAttr, ensureAttdefs, isLoadSymbol } from '../electrical.js'
 import { registerPack, getPack, createContext } from '../rules.js';
 import { validUid } from '../uid.js';
 import { t, tn, tOut, N_, parseNum } from '../i18n.js';
-import { pctOut, todayIso } from '../i18nout.js';
+import { pctOut, toOut, todayIso } from '../i18nout.js';
 
 const KEY = 'lightenergy';
 const DRIVER_TAGS = ['SURUCU', 'SÜRÜCÜ', 'DRIVER'];
@@ -541,7 +541,7 @@ registerReportSection((D, ctx) => {
       { t: 'FD', w: 6, align: 'right' }, { t: 'FC', w: 6, align: 'right' }, { t: 'W_L kWh/a', w: 10, align: 'right' }, { t: 'W_P kWh/a', w: 9, align: 'right' }, { t: 'LENI', w: 8, align: 'right' }],
     [...r.zones.map((z) => [z.name, z.method === 'program' ? tOut('program') : tOut('basit'), f(z.A, 1), f(z.Pn, 0), z.method === 'program' ? `Σ ${f(z.opHours, 0)}` : `${f(z.tD, 0)}/${f(z.tN, 0)}`, f(z.FO, 3), f(z.FD, 3), f(z.FC, 3), f(z.WL, 1), f(z.WP, 1), f(z.LENI, 2)]),
       [tOut('Toplam'), '', f(r.A, 1), f(r.Pn, 0), '', '', '', '', f(r.WL, 1), f(r.WP, 1), f(r.LENI, 2)]], { pt: 7.5 });
-    if (r.issues.length) D.para(tOut('Uyarılar: {list}', { list: r.issues.slice(0, 10).join('; ') }), 8.5, { color: '0.6 0.2 0.1' });
+    if (r.issues.length) D.para(tOut('Uyarılar: {list}', { list: r.issues.map((x) => toOut(x)).join('; ') }), 8.5, { color: '0.6 0.2 0.1' });
   }
   if (hasRes) {
     const prof = lpdProfiles(lpdTable(S))[S.lpdProfile];

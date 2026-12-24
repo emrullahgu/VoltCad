@@ -27,7 +27,7 @@ import { findBoundary } from '../boundary.js';
 import { calcInputChanged } from './findings.js';
 import { t } from '../i18n.js';
 import SAMPLE_SUBSTANCES from '../../data/atex/ornek-maddeler.json' with { type: 'json' };
-import { todayIso } from '../i18nout.js';
+import { todayIso, dateOut } from '../i18nout.js';
 
 setAtexCatalogLookup((id) => { try { return catalogLookup(id); } catch { return null; } });
 registerAtexPack();
@@ -359,7 +359,7 @@ function listDialog() {
         + t('Bulgular MESAJLAR panelinde "atex" paketiyle de görünür.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => build() }, 'Yenile'),
-        h('button', { class: 'btn', type: 'button', 'data-ex': 'csv', onclick: () => { const a = body._audit || runAudit(); H().saveBlob(`ex_ekipman_listesi_${todayIso()}.csv`, exListCsv(a.rows, { date: new Date().toLocaleDateString('tr-TR') }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]); } }, 'CSV'),
+        h('button', { class: 'btn', type: 'button', 'data-ex': 'csv', onclick: () => { const a = body._audit || runAudit(); H().saveBlob(`ex_ekipman_listesi_${todayIso()}.csv`, exListCsv(a.rows, { date: dateOut(todayIso()) }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]); } }, 'CSV'),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
 }

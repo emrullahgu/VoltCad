@@ -21,6 +21,8 @@ import { LINYE_LAYER } from './electrical.js';
 import { TB_LAYER } from './titleblock.js';
 import { tOut, N_, numLocale, getOutLang } from './i18n.js';
 import { csvRow } from './csvout.js';
+import { srcOut, itemOut } from './i18nout.js';
+import { unitLabelOut } from './prices.js';
 
 export const REVIMPACT_FORMAT = 'voltcad-revimpact';
 export const REVIMPACT_VERSION = 1;
@@ -434,7 +436,7 @@ export function impactCsv(imp) {
   const R = [[tOut('Bölüm'), tOut('Konu'), tOut('Pano'), tOut('Devre'), tOut('Ayrıntı')]];
   for (const c of imp.redo) for (const r of c.reasons) R.push([tOut('Yeniden yapılacak'), c.label, r.panel ?? '', r.circuit ?? '', r.text]);
   for (const c of imp.cables) R.push([tOut('Kablo'), c.desc, c.panel, c.circuit ?? '', `${c.from} → ${c.to}`]);
-  for (const r of imp.boq?.rows || []) R.push([tOut('Metraj'), `${r.cat} / ${r.item}`, '', '', `${fmtNum(r.qOld, 3)} → ${fmtNum(r.qNew, 3)} ${r.unit}${r.dAmt != null ? ` (Δ ${fmtNum(r.dAmt)} ${imp.boq.currency || ''})` : ''}`]);
+  for (const r of imp.boq?.rows || []) R.push([tOut('Metraj'), `${srcOut(r.cat)} / ${itemOut(r)}`, '', '', `${fmtNum(r.qOld, 3)} → ${fmtNum(r.qNew, 3)} ${unitLabelOut(r.unit)}${r.dAmt != null ? ` (Δ ${fmtNum(r.dAmt)} ${imp.boq.currency || ''})` : ''}`]);
   return '\ufeff' + R.map((row) => csvRow(row)).join('\r\n') + '\r\n';
 }
 

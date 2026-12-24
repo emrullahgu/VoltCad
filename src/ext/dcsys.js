@@ -17,6 +17,7 @@ import { UPS_REF } from '../dc/ups.js';
 import { VENT_REF } from '../dc/ventilation.js';
 import { DC_ARC_METHODS } from '../arcflash/dcarc.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { toOut } from '../i18nout.js';
 import { csvRow } from '../csvout.js';
 
 export const KEY = 'dcsys';
@@ -399,7 +400,7 @@ export function reportSection(D, raw) {
       D.para(tOut('DC ark — {label}', { label: m.labelText }) + `: Ibf = ${fo(R.arc.Ibf_kA, 3)} kA, Iarc = ${fo(m.Iarc_kA, 3)} kA, E = ${fo(m.E_J, 2)} J/cm² (${fo(m.E_cal, 2)} cal/cm²) @ ${fo(st.arc.D_mm, 0)} mm, AFB = ${fo(m.AFB_mm, 0)} mm, T = ${fo(st.arc.T_s, 3)} s`, 8.5);
       if (m.method === 'doan') D.para(tOut('Doan yöntemi muhafazakâr bir yaklaşımdır (ark direnci = sistem direnci, en büyük güç); IEEE 1584\'te DC yöntemi yoktur.'), 7.8, { color: C });
     }
-    for (const i of R.issues.filter((x) => x.severity !== 'info')) D.para(i.severity === 'error' ? tOut('Hata: {text}', { text: i.text }) : tOut('Uyarı: {text}', { text: i.text }), 7.8, { color: i.severity === 'error' ? BAD : C });
+    for (const i of R.issues.filter((x) => x.severity !== 'info')) D.para(i.severity === 'error' ? tOut('Hata: {text}', { text: toOut(i.text) }) : tOut('Uyarı: {text}', { text: toOut(i.text) }), 7.8, { color: i.severity === 'error' ? BAD : C });
     if (R.sc.parts.some((p) => p.approx)) D.para(tOut('"yaklaşık": standart şekillerinden okunan değer girilmediği için kestirim kullanıldı (docs/features/dcsys.md).'), 7.5, { color: C });
   }
   let B = null;
@@ -410,15 +411,15 @@ export function reportSection(D, raw) {
     D.table([{ t: tOut('Periyot'), w: 10 }, { t: tOut('Açıklama'), w: 46 }, { t: 'A [A]', w: 14, align: 'right' }, { t: tOut('M [dk]'), w: 14, align: 'right' }], b.periods.map((p, i) => [String(i + 1), p.label || '', fo(p.A, 1), fo(p.M, 1)]), { pt: 7.5 });
     D.table([{ t: tOut('Bölüm'), w: 20 }, { t: 'Fs [Ah]', w: 20, align: 'right' }], b.sections.map((s) => [`S${s.s}`, fo(s.F, 2)]), { pt: 7.5 });
     D.kv([
-      [tOut('Kimya'), b.chemLabel], [tOut('Düzeltilmemiş boyut F'), tOut('{f} Ah (en büyük bölüm S{s}{fr})', { f: fo(b.F, 2), s: b.sMax, fr: b.FR ? tOut(' + rastgele yük {v} Ah', { v: fo(b.FR, 2) }) : '' })],
-      [tOut('Çarpanlar'), `Tt = ${fo(b.Tt, 3)} (${b.TtSrc}), DM = ${fo(b.DM, 2)}, AF = ${fo(b.AF, 2)}`],
+      [tOut('Kimya'), toOut(b.chemLabel)], [tOut('Düzeltilmemiş boyut F'), tOut('{f} Ah (en büyük bölüm S{s}{fr})', { f: fo(b.F, 2), s: b.sMax, fr: b.FR ? tOut(' + rastgele yük {v} Ah', { v: fo(b.FR, 2) }) : '' })],
+      [tOut('Çarpanlar'), `Tt = ${fo(b.Tt, 3)} (${toOut(b.TtSrc)}), DM = ${fo(b.DM, 2)}, AF = ${fo(b.AF, 2)}`],
       [tOut('Gereken anma kapasitesi'), `${fo(b.C, 1)} Ah${b.pick ? tOut(' → seçilen {v} Ah', { v: fo(b.pick, 0) }) : ''}`],
       [tOut('Hücre sayısı'), b.cells?.ok ? tOut('{n} (bitiş {v} V/hücre)', { n: b.cells.n, v: fo(b.cells.Vend, 3) }) : '—'],
       [tOut('Kt kaynağı'), b.userTable ? tOut('boşalma tablosu (girdi / katalog)') : tOut('kurgusal Peukert eğrisi — ön boyutlandırma')],
     ], 8.5, 40);
     if (B.ups?.autonomy?.ok) D.para(tOut('KGK özerkliği (IEC 62040-3 tasarım tahmini): ≈ {a} dk; istenen {t} dk için ≈ {c} Ah/dizi.', { a: fo(B.ups.autonomy.t_min, 1), t: fo(st.ups.t_min, 0), c: fo(B.ups.required.C_Ah, 1) }), 8.5);
     if (B.vent?.ok) D.para(tOut('Akü odası havalandırması (IEC 62485-2): Q = 0,05 · n · Igas · Crt · 10⁻³ = 0,05 · {n} · {igas} · {crt} · 10⁻³ = {q} m³/h; doğal havalandırma açıklığı A = {a} cm².', { n: B.vent.n, igas: fo(B.vent.Igas, 2), crt: fo(B.vent.Crt, 0), q: fo(B.vent.Q_m3h, 3), a: fo(B.vent.A_cm2, 0) }), 8.5);
-    for (const i of B.issues.filter((x) => x.severity !== 'info')) D.para(i.severity === 'error' ? tOut('Hata: {text}', { text: i.text }) : tOut('Uyarı: {text}', { text: i.text }), 7.8, { color: i.severity === 'error' ? BAD : C });
-    D.para(BATTERY_REF.note, 7.5, { color: C });
+    for (const i of B.issues.filter((x) => x.severity !== 'info')) D.para(i.severity === 'error' ? tOut('Hata: {text}', { text: toOut(i.text) }) : tOut('Uyarı: {text}', { text: toOut(i.text) }), 7.8, { color: i.severity === 'error' ? BAD : C });
+    D.para(toOut(BATTERY_REF.note), 7.5, { color: C });
   }
 }

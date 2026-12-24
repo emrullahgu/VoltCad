@@ -8,6 +8,7 @@
 //   T_eski = round₂(q_eski · p), T_yeni = round₂(q_yeni · p), ΔT = T_yeni − T_eski
 //   Keşif artışı % = ΣΔT / ΣT_eski · 100 (yalnız fiyatı bilinen kalemler)
 import { round } from '../boqcost.js';
+import { unitLabelOut } from '../prices.js';
 import { tOut, N_ } from '../i18n.js';
 import { srcOut, itemOut, pctOut } from '../i18nout.js';
 
@@ -97,7 +98,7 @@ export function contractRows(contract) {
 /** Fark tablosu CSV satırları (; ayraçlı; prices.js toCsv ile yazılır) */
 export function diffTableRows(diff, { currency = '' } = {}) {
   const R = [[tOut('Kategori'), tOut('Kalem'), tOut('Poz'), tOut('Birim'), tOut('Eski miktar'), tOut('Yeni miktar'), tOut('Δ miktar'), 'Δ %', tOut('Birim fiyat ({currency})', { currency }), tOut('Eski tutar ({currency})', { currency }), tOut('Yeni tutar ({currency})', { currency }), tOut('Δ tutar ({currency})', { currency }), tOut('Durum')]];
-  for (const r of diff.rows) R.push([srcOut(r.cat), itemOut(r), r.poz, r.unit, r.qOld, r.qNew, r.dQty, r.pct == null ? '' : round(r.pct, 2), r.price == null ? '' : round(r.price, 4), r.aOld ?? '', r.aNew ?? '', r.dAmt ?? '', tOut(DIFF_STATUS[r.status])]);
+  for (const r of diff.rows) R.push([srcOut(r.cat), itemOut(r), r.poz, unitLabelOut(r.unit), r.qOld, r.qNew, r.dQty, r.pct == null ? '' : round(r.pct, 2), r.price == null ? '' : round(r.price, 4), r.aOld ?? '', r.aNew ?? '', r.dAmt ?? '', tOut(DIFF_STATUS[r.status])]);
   R.push([tOut('Toplam'), '', '', '', '', '', '', '', '', diff.totals.old, diff.totals.new, diff.totals.d, diff.totals.pct == null ? '' : `${tOut('Keşif artışı')} ${pctOut(diff.totals.pct)}`]);
   return R;
 }

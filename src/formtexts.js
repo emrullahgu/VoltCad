@@ -174,6 +174,7 @@ export const FORM_TEXTS = new Set([
   N_('Yüksük (H)'),
   N_('Güzergâh'),
   N_('TOPLAM'),
+  N_('Kayıt yok'),
 ]);
 
 const tx = (s) => (FORM_TEXTS.has(s) ? tOut(s) : s);
@@ -183,7 +184,7 @@ const map = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k
 export function localizeForm(form) {
   if (getOutLang() === SOURCE_LANG) return form;
   return {
-    ...form, title: tx(form.title), name: tx(form.name), header: map(form.header), footer: map(form.footer), notes: form.notes.map(tx),
+    ...form, title: tx(form.title), name: tx(form.name), empty: tx(form.empty), header: map(form.header), footer: map(form.footer), notes: form.notes.map(tx),
     columns: form.columns.map((c) => ({ ...c, header: tx(c.header), unit: tx(c.unit) })),
     groupBy: form.groupBy && { ...form.groupBy, label: tx(form.groupBy.label) }, totals: form.totals && { ...form.totals, label: tx(form.totals.label) },
     frame: { ...form.frame, titleBlock: form.frame.titleBlock.map((c) => ({ ...c, label: tx(c.label), value: tx(c.value) })) },

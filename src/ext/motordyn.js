@@ -22,6 +22,7 @@ import { runFlicker, normalizeFlkSettings, flickerCsv, dParams, FLK_LIMITS, FLK_
 import { computeLoadFlow, cableLookup } from './loadflow.js';
 import { msRead } from './motorstart.js';
 import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { toOut } from '../i18nout.js';
 
 const KEY = 'motordyn', FKEY = 'flicker';
 let fbD = null, fbF = null;
@@ -384,7 +385,7 @@ registerReportSection((Dd, ctx = {}) => {
 
 const rf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 /** Rapor bölümü: dinamik kalkış (PdfDoc) — test edilebilir */
-export function mdReport(Dd, D, { top = 30 } = {}) {
+export function mdReport(Dd, D) {
   const st = D.settings;
   Dd.heading(tOut('Dinamik motor kalkışı (hızlanma)'), 2);
   Dd.kv([
@@ -393,14 +394,14 @@ export function mdReport(Dd, D, { top = 30 } = {}) {
     [tOut('Hızlanma süresi'), tOut('{pct} % ns hızına ulaşma anı', { pct: rf(st.endFrac * 100, 0) })],
   ], 8.5, 40);
   if (D.results.length) Dd.table([{ t: 'Motor', w: 30 }, { t: tOut('Yöntem'), w: 18 }, { t: 'J kg·m²', w: 10, align: 'right' }, { t: tOut('Süre s'), w: 10, align: 'right' }, { t: tOut('Uç çökme %'), w: 11, align: 'right' }, { t: 'U min %', w: 10, align: 'right' }, { t: tOut('Durum'), w: 11 }],
-    D.results.slice(0, top).map((r) => [r.name, r.methodLabel, rf(r.mdl.J, 3), rf(r.sim.tAcc, 2), rf(r.dip0, 2), rf(r.sim.Umin, 2), mdStatusOut(r.sim.status)]), { pt: 7.3 });
-  for (const i of D.issues.filter((x) => x.severity !== 'info').slice(0, 20)) Dd.para(`${i.severity === 'error' ? tOut('Hata') : tOut('Uyarı')}: ${i.text}`, 7.8);
+    D.results.map((r) => [r.name, toOut(r.methodLabel), rf(r.mdl.J, 3), rf(r.sim.tAcc, 2), rf(r.dip0, 2), rf(r.sim.Umin, 2), mdStatusOut(r.sim.status)]), { pt: 7.3 });
+  for (const i of D.issues.filter((x) => x.severity !== 'info')) Dd.para(`${i.severity === 'error' ? tOut('Hata') : tOut('Uyarı')}: ${toOut(i.text)}`, 7.8);
   Dd.para(tOut('Kaynaklar: {refs}.', { refs: [MD_REFS.eq, MD_REFS.slr, MD_REFS.guide, MD_REFS.rk4].join('; ') }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }
 /** Çıktı (rapor/CSV) için satır adları çıktı dilinde: name/origin arayüz dilinde, outName/outOrigin çıktı dilinde */
 export const flkOutRows = (F) => ({ ...F, rows: F.rows.map((x) => ({ ...x, name: x.outName ?? x.name, origin: x.outOrigin ?? x.origin })) });
 /** Rapor bölümü: flicker (PdfDoc) — test edilebilir */
-export function flkReport(Dd, F, { top = 30 } = {}) {
+export function flkReport(Dd, F) {
   const L = F.settings.limits;
   Dd.heading(tOut('Gerilim dalgalanması / flicker'), 2);
   Dd.kv([
@@ -409,7 +410,7 @@ export function flkReport(Dd, F, { top = 30 } = {}) {
     [tOut('Toplam'), `α = ${F.settings.alpha}: Pst = ${rf(F.total.pst, 3)}, Plt = ${rf(F.total.plt, 3)} — ${F.ok ? tOut('uygun') : tOut('sınır aşıldı')}`],
   ], 8.5, 40);
   if (F.rows.length) Dd.table([{ t: tOut('Kaynak'), w: 34 }, { t: 'd %', w: 9, align: 'right' }, { t: 'F', w: 7, align: 'right' }, { t: tOut('1/saat'), w: 9, align: 'right' }, { t: 'Pst', w: 10, align: 'right' }, { t: 'Plt', w: 10, align: 'right' }, { t: tOut('Sonuç'), w: 12 }],
-    F.rows.slice(0, top).map((x) => [x.outName ?? x.name, rf(x.d, 2), rf(x.F, 2), rf(x.perHour, 1), rf(x.pst, 3), rf(x.plt, 3), x.ok ? tOut('uygun') : tOut('aşıldı')]), { pt: 7.3 });
-  for (const i of F.issues.slice(0, 20)) Dd.para(tOut('Uyarı: {text}', { text: i.text }), 7.8);
+    F.rows.map((x) => [x.outName ?? x.name, rf(x.d, 2), rf(x.F, 2), rf(x.perHour, 1), rf(x.pst, 3), rf(x.plt, 3), x.ok ? tOut('uygun') : tOut('aşıldı')]), { pt: 7.3 });
+  for (const i of F.issues) Dd.para(tOut('Uyarı: {text}', { text: toOut(i.text) }), 7.8);
   Dd.para(tOut('Kaynaklar: {refs}.', { refs: [FLK_REFS.m33, FLK_REFS.m37, FLK_REFS.m415].join('; ') }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }

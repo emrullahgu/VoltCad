@@ -60,6 +60,7 @@ export async function buildComparePdf(res, meta = {}) {
     const rows = [];
     for (const it of attr) for (const a of it.attribs) rows.push([String(it.n), entityLabel(it), a.tag, a.from ?? '—', a.to ?? '—']);
     D.table([{ t: tOut('No'), w: 9, align: 'right' }, { t: tOut('Blok'), w: 34 }, { t: tOut('Etiket'), w: 26 }, { t: tOut('Önce'), w: 45 }, { t: tOut('Sonra'), w: 45 }], rows.slice(0, max), { pt: 7.5 });
+    if (rows.length > max) D.para(tOut('… {n} satır daha (tam liste CSV raporunda).', { n: rows.length - max }), 8);
   }
 
   if (res.layers.length) {
