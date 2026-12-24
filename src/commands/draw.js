@@ -1,5 +1,6 @@
 // Ü1.10 — Çizim komutları (AutoCAD istem sırası ve seçenekleri). Tablo: docs/features/komut-esligi.md
 // LINE, PLINE, CIRCLE, ARC, ELLIPSE, RECTANG, POLYGON, SPLINE, XLINE, RAY, POINT, DIVIDE, MEASURE
+import { ocsMatrix, ocsApply } from '../ocs.js';
 import { t } from '../i18n.js';
 import { uL, uU } from '../units.js';
 import { prompt, promptTool } from '../prompt.js';
@@ -728,8 +729,9 @@ export function divideTool(ed, isMeasure) {
   /** Açık nesnenin uçları (MEASURE seçime yakın uçtan başlar) */
   function endsOf(e) {
     if (e.type === 'LINE') return [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]];
-    if (e.type === 'ARC') return [e.startAngle, e.endAngle].map((a) => polar([e.center.x, e.center.y], a, e.radius));
-    if (e.vertices && !(e.flag & 1)) return [e.vertices[0], e.vertices.at(-1)].map((v) => [v.x, v.y]);
+    const M = ocsMatrix(e); // aynalı / eğik düzlem: uçlar çizildikleri yerde
+    if (e.type === 'ARC') return [e.startAngle, e.endAngle].map((a) => ocsApply(M, polar([e.center.x, e.center.y], a, e.radius)));
+    if (e.vertices && !(e.flag & 1)) return [e.vertices[0], e.vertices.at(-1)].map((v) => ocsApply(M, [v.x, v.y]));
     return null;
   }
   function make(v) {

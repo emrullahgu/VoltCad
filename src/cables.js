@@ -9,6 +9,7 @@
 //   (kablo UID'si) ve _wire.core (damar kimliği) alanlarıdır.
 //   Damar renkleri: HD 308 S2 renk dizileri (veri olarak; "G" = yeşil-sarılı, "x" = yeşil-sarısız; 5'ten çok damarda
 //   numaralı siyah damarlar). Tip metni ayrıştırılamazsa ve katalog kaydı yoksa damar listesi boştur (bulgu verilir).
+import { insXY } from './ocs.js';
 import { schemSpaces, makeLocator, locAddress, normColor, potKey, COLORS } from './schemnet.js';
 import { getTag, DT_TAG, productLevels, ownStructure } from './devtag.js';
 import { sheetStructure } from './projstruct.js';
@@ -122,8 +123,7 @@ export function collectCables(doc, opt = {}) {
     for (const id of sp.doc.order || []) {
       const e = sp.doc.items.get(id)?.e;
       if (!isCableDef(e)) continue;
-      const ip = e.insertionPoint || { x: 0, y: 0 };
-      const loc = locate(sp, ip.x, ip.y);
+      const loc = locate(sp, ...insXY(e));
       const dt = (getTag(e, DT_TAG) || '').trim();
       const prod = productLevels(dt);
       const struct = inherit(loc.page ? sheetStructure(loc.page.meta) : null, ownStructure(e));

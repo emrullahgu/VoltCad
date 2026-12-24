@@ -9,6 +9,7 @@
 // kayıt/çizdirme tarihi), hedef nesnede _fid (kalıcı alan kimliği). Yazının kendisi (text) her zaman değerlendirilmiş metindir:
 // ekran, PDF ve DXF/DWG okuyucuları değeri görür; şablon DXF'te VOLTCAD_FIELD XDATA'sı ile taşınır.
 import { formatLength, formatAngle, formatDirection, unitsOf } from './units.js';
+import { ocsMatrix, ocsApply } from './ocs.js';
 import { tameAngle } from './angle.js'; // Ü7
 import { entityAreaInfo, bulgePolyInfo, ellipseArcLength } from './measuregeom.js';
 import { unitToMeter } from './calc.js';
@@ -378,7 +379,7 @@ export function objectProperty(e, prop, { blocks = new Map(), tag = '' } = {}) {
       if (e.type === 'LINE') return Math.hypot(e.endPoint.x - e.startPoint.x, e.endPoint.y - e.startPoint.y);
       if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') return bulgePolyInfo(e.vertices, (e.flag & 1) === 1).perimeter;
       if (e.type === 'POLYLINE3D') { let s = 0; const v = e.vertices || []; for (let i = 1; i < v.length + ((e.flag & 1) && v.length > 2 ? 1 : 0); i++) { const a = v[i - 1], b = v[i % v.length]; s += Math.hypot(b.x - a.x, b.y - a.y, (b.z || 0) - (a.z || 0)); } return s; }
-      if (e.type === 'ELLIPSE') { const a = Math.hypot(e.majorAxisEndPoint.x, e.majorAxisEndPoint.y); let t0 = e.startAngle || 0, sw = ((e.endAngle ?? TAU) - t0) % TAU; if (sw <= 1e-12) sw += TAU; return ellipseArcLength(a, a * e.axisRatio, t0, t0 + sw); }
+      if (e.type === 'ELLIPSE') { const a = Math.hypot(e.majorAxisEndPoint.x, e.majorAxisEndPoint.y, e.majorAxisEndPoint.z || 0); let t0 = e.startAngle || 0, sw = ((e.endAngle ?? TAU) - t0) % TAU; if (sw <= 1e-12) sw += TAU; return ellipseArcLength(a, a * e.axisRatio, t0, t0 + sw); }
       const r = entityAreaInfo(e, blocks); return r ? r.perimeter : null;
     }
     case 'RADIUS': return e.type === 'CIRCLE' || e.type === 'ARC' ? e.radius : null;
@@ -389,8 +390,8 @@ export function objectProperty(e, prop, { blocks = new Map(), tag = '' } = {}) {
       const r = e.rotation ?? (typeof e.text === 'object' ? e.text?.rotation : null);
       return r != null ? ((r * 180 / Math.PI) % 360 + 360) % 360 : null;
     }
-    case 'X': return ins ? ins.x : null;
-    case 'Y': return ins ? ins.y : null;
+    case 'X': return ins ? ocsApply(ocsMatrix(e), [ins.x, ins.y])[0] : null; // çizildiği yer
+    case 'Y': return ins ? ocsApply(ocsMatrix(e), [ins.x, ins.y])[1] : null;
     case 'LAYER': return e.layer ?? null;
     case 'NAME': return e.type === 'INSERT' ? e.name ?? null : null;
     case 'TEXT': { if (!['TEXT', 'MTEXT', 'ATTRIB', 'ATTDEF'].includes(e.type)) return null; const t = typeof e.text === 'object' ? e.text?.text : e.text; return typeof t === 'string' ? plainText(t) : null; }

@@ -1,6 +1,7 @@
 // AUTODEVRE (OTODEVRE): seçili priz / armatür sembollerini otomatik devrelere ayırır.
 // TESISATDENETIM: atanmamış semboller, projede olmayan panolar, güzergâhsız devreler ve cetvelde uygunsuz devreler.
 // Saf mantık: src/autocircuit.js — bu dosya yalnız arayüz ve kayıt.
+import { insXY } from '../ocs.js';
 import { registerCommand, registerAction, registerMenuItem, getHost } from '../ext-api.js';
 import { newId } from '../editor.js';
 import { isLoadSymbol, typeKey, getAttr, panelLocation, symbolInfo, syncPanel, DEFAULT_POWER } from '../electrical.js';
@@ -76,7 +77,7 @@ async function autoCircuit() {
     const pid = editor.hitTest(p[0], p[1], editor.tol(10), (it) => it.e.type === 'INSERT' && symbolInfo(it.e.name)?.cat === 'pano');
     if (pid != null) {
       const pe = doc.items.get(pid).e, cur = getAttr(pe, 'PANO');
-      start = [pe.insertionPoint.x, pe.insertionPoint.y];
+      start = insXY(pe);
       if (!cur) panoSymbolId = pid;
       else H.toast(t('Gösterilen pano sembolü "{cur}" olarak etiketli — yalnız konumu kullanıldı', { cur }));
     }

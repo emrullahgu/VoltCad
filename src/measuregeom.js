@@ -7,6 +7,7 @@
 //   yay/elips yayı alanı: yay + kapatan kiriş (Green teoremi): A = ½·a·b·Δt + ½·(x₁·y₀ − x₀·y₁) (merkeze göre)
 // AutoCAD AREA/MEASUREGEOM kabulü: açık nesne, uçları birleştiren kirişle kapalıymış gibi alanlanır; kiriş uzunluğu çevreye katılmaz.
 import { UNIT_METERS } from './units.js';
+import { isTiltedOcs, ocsMatrix, ocsInverse, ocsApply, planeCopy } from './ocs.js';
 import { tess, I } from './geometry.js';
 import { regionAreaInfo, loopArea, loopLength } from './region.js';
 import { hatchLoops } from './hatchgeom.js';
@@ -93,6 +94,10 @@ export function ellipseArcLength(a, b, t0, t1, steps = 2048) {
  * düz parça → {kind:'line', i, a:[x,y], b:[x,y]} ; yay parçası → {kind:'arc', i, a, b, center:[x,y], r, theta}
  */
 export function polySegmentAt(e, p) {
+  if (isTiltedOcs(e)) { // eğik düzlem: seçim düzleme indirilir, uçlar ve merkez çizildikleri yerde döner (r, theta gerçek)
+    const M = ocsMatrix(e), V = ocsInverse(M), s = V && polySegmentAt(planeCopy(e), ocsApply(V, p));
+    return s && { ...s, a: ocsApply(M, s.a), b: ocsApply(M, s.b), ...(s.center ? { center: ocsApply(M, s.center) } : {}) };
+  }
   const f = e.extrusionDirection?.z < -0.5 ? -1 : 1;
   const v = (e.vertices || []).filter((q) => !(q.flag & 16)).map((q) => ({ x: q.x * f, y: q.y, bulge: (q.bulge || 0) * f }));
   const closed = (e.flag & 1) === 1;
@@ -129,12 +134,10 @@ export function arcCenter(p, q, b) {
   return { x: (p.x + q.x) / 2 - (h * dy) / c, y: (p.y + q.y) / 2 + (h * dx) / c };
 }
 
-const ocs = (e) => (e.extrusionDirection?.z < -0.5 ? -1 : 1);
-
 /** YARIÇAP: daire, yay veya polyline yay parçası → {r, d, center} ; düz parça/desteklenmeyen → null */
 export function radiusInfo(e, p = [0, 0]) {
   if (!e) return null;
-  if (e.type === 'CIRCLE' || e.type === 'ARC') return { r: e.radius, d: 2 * e.radius, center: [e.center.x * ocs(e), e.center.y], kind: e.type };
+  if (e.type === 'CIRCLE' || e.type === 'ARC') return { r: e.radius, d: 2 * e.radius, center: ocsApply(ocsMatrix(e), [e.center.x, e.center.y]), kind: e.type };
   if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') {
     const s = polySegmentAt(e, p);
     if (s?.kind !== 'arc') return null;
@@ -199,7 +202,7 @@ export function entityAreaInfo(e, blocks = new Map()) {
       return { area: 0.5 * r * r * (sw - Math.sin(sw)), perimeter: r * sw, kind: t('Yay (kirişle kapalı)'), exact: true, closed: false };
     }
     case 'ELLIPSE': {
-      const a = Math.hypot(e.majorAxisEndPoint.x, e.majorAxisEndPoint.y), b = a * e.axisRatio;
+      const a = Math.hypot(e.majorAxisEndPoint.x, e.majorAxisEndPoint.y, e.majorAxisEndPoint.z || 0), b = a * e.axisRatio;
       let t0 = e.startAngle || 0, t1 = e.endAngle ?? TAU;
       let sw = (t1 - t0) % TAU; if (sw <= 1e-12) sw += TAU;
       const full = Math.abs(sw - TAU) < 1e-9;

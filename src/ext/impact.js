@@ -9,6 +9,7 @@
 //   ETKILISTE, IMPACTLIST     şalter ağacı (durum, bağlı yük, etki, aç/kapat) · ETKIKAPAT, IMPACTCLEAR  vurguyu ve simülasyonu kaldırır
 //   NETDENETIM, NETCHECK      bağlantı grafiği bulguları (döngü, enerjisiz yük, sürücü çakışması, sahipsiz sembol…) —
 //                         kural motoru "net" paketinin bulgu görünümü (kod, öneri, yok say; MESAJLAR ile ortak; src/rules/views.js)
+import { insXY } from '../ocs.js';
 import { registerCommand, registerTool, registerAction, registerMenuItem, registerInit, getHost, onActiveDoc } from '../ext-api.js';
 import {
   buildNetGraph, impact, simulateOpen, breakerOf, breakerList, resolveTarget, nodeOfEntity, nodeLabel, impactCsv,
@@ -179,7 +180,7 @@ function drawRefs(ctx, r, doc, refs, sheet, { color, width = 3, dash = null, cro
       const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
       for (const g of rings) { if (!g || g.length < 2) continue; const [a, b] = r.toScreen(g[0], g[1]); path.moveTo(a, b); for (let i = 2; i < g.length; i += 2) { const [x, y] = r.toScreen(g[i], g[i + 1]); path.lineTo(x, y); } }
     }
-    if (cross && it.e?.type === 'INSERT' && it.e.insertionPoint) marks.push(r.toScreen(it.e.insertionPoint.x, it.e.insertionPoint.y));
+    if (cross && it.e?.type === 'INSERT' && it.e.insertionPoint) marks.push(r.toScreen(...insXY(it.e)));
   }
   ctx.save();
   ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round';
@@ -211,7 +212,7 @@ function drawOverlay(ctx, r) {
         if (ref.sheet !== sheet || ref.id == null) continue;
         const e = doc.items.get(ref.id)?.e;
         if (!e?.insertionPoint) continue;
-        const [x, y] = r.toScreen(e.insertionPoint.x, e.insertionPoint.y);
+        const [x, y] = r.toScreen(...insXY(e));
         ctx.save(); ctx.strokeStyle = '#ff4d4f'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI * 2); ctx.stroke();
         ctx.fillStyle = '#ff4d4f'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(n.breaker === 'main' ? t('AÇIK') : t('AÇIK {circuit}', { circuit: n.devre ?? '→' + n.child }), x + 18, y - 10); ctx.restore();
       }

@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createEnv, openDocument } from './roundtrip/harness.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
+import { explodeEntity } from '../src/modify.js';
+import { tess, I } from '../src/geometry.js';
+import { wcsPoint } from '../src/ocs.js';
+import { stretchEntity } from '../src/stretch.js';
 import { CadDocument, transformEntity } from '../src/document.js';
 
 const env = await createEnv();
@@ -38,5 +42,24 @@ test('eğik düzlemdeki nesne taşınınca normali korunur, −Z nesnesi doğru 
   const a = c(n), b = c({ x: 0, y: 0, z: -1 });
   transformEntity(a, [1, 0, 0, 1, 10, 0]); transformEntity(b, [1, 0, 0, 1, 10, 0]);
   assert.ok(Math.abs(a.extrusionDirection.y + 1) < 1e-9 && Math.abs(a.radius - 1) < 1e-9);
-  assert.ok(Math.abs(b.center.x + 9) < 1e-9 && Math.abs(b.center.y - 2) < 1e-9); // OCS x = −dünya x
+  const w = wcsPoint(b, b.center); assert.ok(Math.hypot(w.x - 9, w.y - 2) < 1e-9, JSON.stringify(b)); // dünya x = −1 + 10 (kayıt OCS ya da WCS olabilir)
+});
+
+test('kotlu blok içindeki eğik nesne: parçalanınca çizildiği yerde kalır, Z kotu eklenir (dosya-uyum + uc-boyut)', () => {
+  const d = new CadDocument(), N = { x: 0.6, y: 0, z: 0.8 };
+  for (const x of [{ type: 'CIRCLE', layer: '0', center: { x: 3, y: 1, z: 2 }, radius: 4, extrusionDirection: N }, { type: 'LWPOLYLINE', layer: '0', flag: 1, elevation: 2, vertices: [{ x: 3, y: 1 }, { x: 9, y: 1 }, { x: 9, y: 5 }], extrusionDirection: N }]) {
+    d.blocks.set('B', { name: 'B', basePoint: { x: 0, y: 0, z: 0 }, entities: [x] });
+    const ins = { type: 'INSERT', layer: '0', name: 'B', insertionPoint: { x: 100, y: 7, z: 50 } }, [q] = explodeEntity(d, ins);
+    const pts = (e) => { const o = []; tess(e, { m: I, layer: null, color: null, depth: 0, blocks: d.blocks, styles: new Map() }, o); return o.flatMap((p) => p.pts); };
+    const a = pts(q), b = pts(ins); assert.equal(a.length, b.length); a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-6, `${x.type} ${v} ≠ ${b[i]}`));
+    const W = (e) => wcsPoint(e, e.center || { ...e.vertices[0], z: e.elevation });
+    assert.ok(Math.abs(W(q).z - W(x).z - 50) < 1e-6);
+  }
+});
+
+test('STRETCH eğik düzlemde: yalnız çizildiği yeri pencerede olan köşe kayar ve imleci izler', () => {
+  const e = { type: 'LWPOLYLINE', layer: '0', vertices: [{ x: 100, y: 0 }, { x: 110, y: 0 }], extrusionDirection: { x: 0.6, y: 0, z: 0.8 } }; // çizim: (0,100) (0,110)
+  stretchEntity(e, [-1, 109, 1, 111], 8, 5);
+  assert.deepEqual([e.vertices[0].x, e.vertices[0].y], [100, 0]);
+  const p = wcsPoint(e, e.vertices[1]); assert.ok(Math.hypot(p.x - 8, p.y - 115) < 1e-9, JSON.stringify(p));
 });

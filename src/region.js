@@ -19,6 +19,7 @@
 // Halka gösterimi: [{x, y, b}] — b: köşeden sonraki parçanın bulge değeri (DXF 42, CCW > 0), son köşe ilkine bağlanır.
 // Bölge varlığı (REGION): { type:'REGION', loops: [[{x, y, bulge}]], _xf? } — iç bölge her halkanın solundadır.
 //   _xf: TAŞI/DÖNDÜR/ÖLÇEKLE/AYNALA'nın (document.js transformEntity) biriktirdiği afin matris; regionLoops() uygular.
+import { isTiltedOcs } from './ocs.js';
 import { tameAngle } from './angle.js'; // Ü7
 import { _internal as OX, arcGeom } from './offset2d.js';
 import { curveOf } from './curves.js';
@@ -693,6 +694,7 @@ function sampleCurve(ev, t0, t1, tol) {
 
 /** Nesnenin bölge sınırı olarak gösterimi: {v:[{x,y,b}], closed, approx} ya da null */
 export function curveLoopOf(e0, tol) {
+  if (isTiltedOcs(e0)) return null; // eğik düzlemdeki nesneden düz bölge kurulmaz
   const e = structuredClone(e0);
   normalizeOcs(e);
   switch (e.type) {

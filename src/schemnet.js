@@ -19,6 +19,7 @@
 //   Potansiyel türü: POTTUR özniteliği → ayarlardaki potansiyel listesi → addan çıkarım (L1/L2/L3 → L, N, PE, PEN,
 //     24V / L+ → DC+, 0V / M / L- → DC−, diğerleri SIG).
 // Tel verisi nesnenin kendisinde: e._wire = {no?, color?, cs?, cable?, core?} (.vcad'de olduğu gibi, DXF'te XDATA "wire").
+import { insXY, ocsMatrix, ocsApply } from './ocs.js';
 import { collectFunctions, schemSymbol, insertMatrix, applyM, symbolSize } from './devices.js';
 import { settingsOf as crefSettings, addressOf as crefAddress } from './crossref.js';
 import { getTag } from './devtag.js';
@@ -178,7 +179,7 @@ export function isWire(e, match) {
 export function wirePoints(e) {
   if (e.type === 'LINE') return finite(e.startPoint) && finite(e.endPoint) ? [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]] : null;
   if (!Array.isArray(e.vertices)) return null;
-  const v = e.vertices.filter(finite).map((p) => [p.x, p.y]);
+  const M = ocsMatrix(e), v = e.vertices.filter(finite).map((p) => ocsApply(M, [p.x, p.y]));
   if ((e.flag & 1 || e.closed) && v.length > 2) v.push(v[0]);
   return v.length >= 2 ? v : null;
 }
@@ -296,7 +297,7 @@ export function buildSchemNet(doc, opt = {}) {
       if (e.type === 'INSERT' && getTag(e, POT_TAG) != null && String(getTag(e, POT_TAG)).trim() && !spFns.some((f) => f.id === id)) {
         const sym = schemSymbol(e.name);
         const bp = d.blocks?.get?.(e.name)?.basePoint;
-        const [x, y] = sym?.pins?.length ? applyM(insertMatrix(e, bp), sym.pins[0].x, sym.pins[0].y) : [e.insertionPoint?.x || 0, e.insertionPoint?.y || 0];
+        const [x, y] = sym?.pins?.length ? applyM(insertMatrix(e, bp), sym.pins[0].x, sym.pins[0].y) : insXY(e);
         const type = String(getTag(e, POTTYPE_TAG) ?? '').trim().toUpperCase();
         const pname = String(getTag(e, POT_TAG)).trim();
         const n = addNode({ t: 'def', e, id, uid: e.uid || null, sp, x, y, name: pname, ref: pname, type: POT_TYPES[type] ? type : '', wire: null });

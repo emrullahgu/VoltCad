@@ -9,6 +9,7 @@
 // (ikili yığın). İniş boyu: 'ortho' |Δz| + yatay uzaklık (varsayılan), 'direct' 3B uzaklık.
 // Doluluk (trayFill): her ağ kenarında Σ(π·d²/4 · n) / (w · h · faydalı oran). Sınır proje girdisi (varsayılan uyarı %40,
 // sınır %50 — "yaygın uygulama %40–50, doğrulanmalı"; IEC 61537 tava taşıma/deney standardıdır, doluluk sınırı vermez).
+import { wcsPoint } from './ocs.js';
 import { pathOfEntity } from './model3d.js';
 import { collectCircuits, circuitKey, getAttr, symbolInfo } from './electrical.js';
 import { t } from './i18n.js';
@@ -411,7 +412,7 @@ export function cableArea(c = {}) {
 export function panelPoint(doc, name) {
   for (const id of doc?.order || []) {
     const e = doc.items.get(id)?.e;
-    if (e?.type === 'INSERT' && symbolInfo(e.name)?.cat === 'pano' && getAttr(e, 'PANO') === name) return P3(e.insertionPoint);
+    if (e?.type === 'INSERT' && symbolInfo(e.name)?.cat === 'pano' && getAttr(e, 'PANO') === name) return P3(wcsPoint(e, e.insertionPoint));
   }
   return null;
 }
@@ -437,7 +438,7 @@ export function cableRuns(doc, project, { unitMm = 1, settings = TRAY_SETTINGS }
     for (const row of pn.circuits || []) {
       const key = circuitKey(pn.name, row.no);
       const c = circuits.get(key);
-      const targets = (c?.ids || []).map((id) => doc.items.get(id)?.e).filter(Boolean).map((e) => lift(P3(e.insertionPoint), st.loadH));
+      const targets = (c?.ids || []).map((id) => doc.items.get(id)?.e).filter(Boolean).map((e) => lift(P3(wcsPoint(e, e.insertionPoint)), st.loadH));
       out.push({ key, kind: 'circuit', panel: pn.name, no: String(row.no), from, targets, cable: row.cable || '', S: +row.S || null, n: +row.n || 1, phase: row.phase, row, pn });
     }
     if (pn.parent) {

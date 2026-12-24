@@ -11,6 +11,9 @@ import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynam
 import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
 import { transformEntity } from './document.js';
 import { newItemId } from './itemid.js';
+import { isTiltedOcs, ocsMatrix, ocsApply } from './ocs.js';
+import { boundaryPathOf } from './hatchassoc.js';
+
 import { freshIdentity } from './dxfident.js';
 import { bulgePolyInfo } from './measuregeom.js';
 import { findBoundary } from './boundary.js';
@@ -56,13 +59,6 @@ const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed
 // girdi ('2.000,300', '1,000,000', '1.000,5') sayı sayılmaz (NaN) → Editor.input() onu nokta girişi olarak işler.
 const parseVal = (s) => { const v = String(s ?? '').trim(); return /[.,;][^]*[.,;]|\s/.test(v) ? NaN : parseNum(v); };
 const deg = (r) => ((r * 180) / Math.PI + 360) % 360;
-/** Düz [x, y, …] kırık çizgisinin uzunlukça ortası (spline MID: yaklaşık) */
-function midAlong(p) {
-  let L = 0;
-  for (let i = 2; i < p.length; i += 2) L += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
-  for (let i = 2, r = L / 2; i < p.length; i += 2) { const d = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); if (d >= r && d > 0) return [p[i - 2] + ((p[i] - p[i - 2]) * r) / d, p[i - 1] + ((p[i + 1] - p[i - 1]) * r) / d]; r -= d; }
-  return [p[0], p[1]];
-}
 const DIM_REF = new WeakMap(); // belge → ölçü yazısı yüksekliğinin alındığı ölçü (stil yokken)
 const LAST_POINT = new WeakMap(); // belgenin geri alma yığını (dosya yüklenince yenilenir) → son nokta (LASTPOINT)
 const SHAPE_CACHE = new WeakMap(); // Ü1.7: it.prims → yakalama şekilleri (ilkeller her yeniden kurulumda yenilenir)
@@ -631,52 +627,7 @@ export class Editor {
   /** Ü1.7: AUTOSNAP bitleri (1 işaret, 2 ipucu, 4 mıknatıs, 32 izleme ipucu; 8/16 polar/OTRACK ayrı tutulur) */
   magnet() { return ((this.autosnapBits ?? 39) & 4) !== 0; }
 
-  snapsOf(it) {
-    if (it.snaps) return it.snaps;
-    const out = [];
-    const e = it.e;
-    let lay = null; // r6: noktanın geldiği ilkelin katmanı (blok içinde kapalı/donuk katman yakalanmaz)
-    const add = (x, y, k) => out.push(lay == null ? { x, y, k } : { x, y, k, layer: lay });
-    if (e.type === 'CIRCLE' || e.type === 'ARC') {
-      const cx = e.center.x * (e.extrusionDirection?.z < -0.5 ? -1 : 1), cy = e.center.y;
-      add(cx, cy, 'center');
-      if (e.type === 'CIRCLE') for (let k = 0; k < 4; k++) add(cx + e.radius * Math.cos((k * Math.PI) / 2), cy + e.radius * Math.sin((k * Math.PI) / 2), 'quad');
-    }
-    for (const p of S.insPts(e, this.doc.blocks)) { lay = p.layer ?? null; add(p.x, p.y, 'ins'); if (p.nested) out.at(-1).nested = true; } // r6: yaslanmış yazı, aynalı OCS, blok içindeki blok ve yazılar
-    lay = null;
-    if (e.type === 'POINT') add(e.position.x, e.position.y, 'node');
-    if (e.type === 'XLINE' || e.type === 'RAY') { const sh = S.entityShapes(e)?.[0]; if (sh) add(sh.a[0], sh.a[1], sh.inf === 1 ? 'end' : 'mid'); } // r6: yapı çizgisinin kök noktası MID, ışının başlangıcı END (AutoCAD)
-    // Ü1.7: ölçü tanım noktaları ve yazı orijini (NOD), kapalı polyline/spline ağırlık merkezi (GCEN)
-    if (/DIMENSION$/.test(e.type)) for (const k of ['definitionPoint', 'subDefinitionPoint1', 'subDefinitionPoint2', 'textPoint']) if (e[k]) add(e[k].x, e[k].y, 'node');
-    const gc = S.gcenOf(e, it.prims);
-    if (gc) add(gc[0], gc[1], 'gcen');
-    let budget = 3000;
-    for (const p of it.prims) {
-      if (p.t !== 'pl' || p.infinite) continue;
-      const pts = p.pts, n = pts.length;
-      lay = p.layer ?? null;
-      if (p.point) { add(pts[0], pts[1], 'node'); continue; } // Ü1.7: nokta nesnesi (blok içindekiler dahil) NOD verir, END değil
-      if (p.sn) { // yaylı polyline: gerçek köşeler (END) ve parça ortaları (MID) — geometry.js polySnapPts
-        const sn = p.sn;
-        for (let i = 0; i + 2 < sn.length && budget > 0; i += 3, budget--) add(sn[i], sn[i + 1], sn[i + 2] ? 'mid' : 'end');
-        continue;
-      }
-      if (p.curve) { // r6: tam daire ve elipsin uç noktası yoktur (AutoCAD); yay ortaları kesin
-        const full = p.closed || Math.hypot(pts[0] - pts[n - 2], pts[1] - pts[n - 1]) < 1e-9 * (1 + Math.abs(pts[0]) + Math.abs(pts[1]));
-        if (!full || e.type === 'SPLINE' || e.type === 'ARC') { add(pts[0], pts[1], 'end'); add(pts[n - 2], pts[n - 1], 'end'); }
-        if (e.type === 'ARC' || e.type === 'ELLIPSE') { const m = S.entityShapes(e)?.[0], c = m && S.arcMid(m); if (c) add(c[0], c[1], 'mid'); }
-        else if (e.type === 'SPLINE' && !p.closed) { const c = midAlong(pts); add(c[0], c[1], 'mid'); }
-        continue;
-      }
-      for (let i = 0; i < n && budget > 0; i += 2, budget--) {
-        add(pts[i], pts[i + 1], 'end');
-        if (i + 3 < n) add((pts[i] + pts[i + 2]) / 2, (pts[i + 1] + pts[i + 3]) / 2, 'mid');
-      }
-      if (p.closed && n >= 4 && (pts[0] !== pts[n - 2] || pts[1] !== pts[n - 1])) add((pts[0] + pts[n - 2]) / 2, (pts[1] + pts[n - 1]) / 2, 'mid');
-    }
-    it.snaps = out;
-    return out;
-  }
+  snapsOf(it) { return it.snaps ||= S.itemSnapPts(it.e, it.prims, this.doc.blocks); }
 
   /**
    * Ü1.7: imleç çevresindeki kesin yakalama şekilleri [{sh, d, id, sid, blk}] (yakından uzağa). Blok (INSERT) içi
@@ -1686,7 +1637,7 @@ const TOOLS = {
         const res = await ed.app.askHatch?.({ scale: ed.app.hatchScale || +((12 / ed.r.view.s) / 3.175).toPrecision(2) });
         if (!res) { ed.finishTool(); return; }
         ed.app.hatchScale = res.scale;
-        const paths = [...picked].map((id) => boundaryPath(ed.doc.items.get(id).e));
+        const paths = [...picked].map((id) => boundaryPath(ed.doc.items.get(id).e)).filter(Boolean);
         for (const r of rings) { const v = []; for (let i = 0; i < r.length; i += 2) v.push({ x: r[i], y: r[i + 1], bulge: 0 }); paths.push({ boundaryPathTypeFlag: 3, hasBulge: false, isClosed: true, numberOfVertices: v.length, vertices: v }); }
         ed.doc.addEntities(i18n.t('Tarama {pattern}', { pattern: res.pattern }), EXT.hatchBuilder?.(ed, { paths, ids: [...picked], rings, res }) || [makeHatch(ed, paths, res)]); // .PAT/gradyan/ilişkili: src/ext/hatch2.js
         ed.sel.clear(); ed.selectionChanged();
@@ -1837,7 +1788,7 @@ const TOOLS = {
           const e = ed.doc.items.get(id).e;
           let A, B;
           if (e.type === 'LINE') { A = [e.startPoint.x, e.startPoint.y]; B = [e.endPoint.x, e.endPoint.y]; }
-          else { const v = e.vertices; let bi = 0, bd = Infinity; for (let i = 0; i + 1 < v.length + ((e.flag & 1) ? 1 : 0); i++) { const a = v[i], b = v[(i + 1) % v.length]; const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy; const u = L ? Math.max(0, Math.min(1, ((p[0] - a.x) * dx + (p[1] - a.y) * dy) / L)) : 0; const d = Math.hypot(a.x + dx * u - p[0], a.y + dy * u - p[1]); if (d < bd) { bd = d; bi = i; } } A = [v[bi].x, v[bi].y]; B = [v[(bi + 1) % v.length].x, v[(bi + 1) % v.length].y]; }
+          else { const M = ocsMatrix(e), v = e.vertices.map((q) => { const [x, y] = ocsApply(M, [q.x, q.y]); return { x, y }; }); let bi = 0, bd = Infinity; for (let i = 0; i + 1 < v.length + ((e.flag & 1) ? 1 : 0); i++) { const a = v[i], b = v[(i + 1) % v.length]; const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy; const u = L ? Math.max(0, Math.min(1, ((p[0] - a.x) * dx + (p[1] - a.y) * dy) / L)) : 0; const d = Math.hypot(a.x + dx * u - p[0], a.y + dy * u - p[1]); if (d < bd) { bd = d; bi = i; } } A = [v[bi].x, v[bi].y]; B = [v[(bi + 1) % v.length].x, v[(bi + 1) % v.length].y]; }
           // seçilen noktaya yakın uç orijin olur
           if (Math.hypot(p[0] - B[0], p[1] - B[1]) < Math.hypot(p[0] - A[0], p[1] - A[1])) [A, B] = [B, A];
           ed.ucsPrev = ed.ucs; ed.setUcs({ o: A, a: Math.atan2(B[1] - A[1], B[0] - A[0]) });
@@ -1879,6 +1830,7 @@ export const HATCH_PATTERNS = {
 };
 
 function boundaryPath(e0) {
+  if (isTiltedOcs(e0)) return boundaryPathOf(e0);
   const e = structuredClone(e0);
   if (e.extrusionDirection?.z < -0.5) {
     if (e.type === 'CIRCLE') e.center.x = -e.center.x;

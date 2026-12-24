@@ -11,6 +11,7 @@
 //      yerine parça koyan adımın (KOPAR, X…) parçaları çizimde kalır. Kopya işareti taşır. Uzak eş adımları izlenmez.
 //   3) Kaydet: küme ters dönüşümle blok çerçevesine alınır, tanım değiştirilir, kopyalar silinir (tek geri alma adımı);
 //      tüm eklemeler yeniden çizilir. Kapat (kaydetmeden): kopyalar silinir, tanım değişmez.
+import { insXY, ocsMatrix } from '../ocs.js';
 import { mul, translate, rotate, scale } from '../geometry.js';
 import { transformEntity } from '../document.js';
 import { freshIdentity } from '../dxfident.js';
@@ -29,9 +30,9 @@ let keySeq = 0;
 export function beditMatrix(blk, ins = null) {
   const bp = blk?.basePoint || { x: 0, y: 0 };
   if (!ins) { const M = translate(0, 0); return { M, Mi: M, inPlace: false }; }
-  const p = ins.insertionPoint || { x: 0, y: 0 };
+  const [px, py] = insXY(ins), p = { x: px, y: py };
   const sx = ins.xScale ?? 1, sy = ins.yScale ?? 1;
-  const uniform = sx > 0 && Math.abs(sx - sy) <= 1e-9 * Math.max(1, Math.abs(sx));
+  const uniform = !ocsMatrix(ins) && sx > 0 && Math.abs(sx - sy) <= 1e-9 * Math.max(1, Math.abs(sx));
   const M = uniform
     ? mul(translate(p.x, p.y), mul(rotate(ins.rotation || 0), mul(scale(sx, sy), translate(-(bp.x || 0), -(bp.y || 0)))))
     : translate(p.x - (bp.x || 0), p.y - (bp.y || 0));

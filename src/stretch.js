@@ -7,6 +7,7 @@ import { transformEntity, normalizeOcs } from './document.js';
 import { translate } from './geometry.js';
 import { isNativeML, stretchMLeader } from './mleader.js';
 import { inPoly } from './selectgeom.js';
+import { ocsMatrix, ocsInverse, ocsApply, isTiltedOcs, normalOf } from './ocs.js';
 
 const TAU = Math.PI * 2, norm = (a) => ((a % TAU) + TAU) % TAU;
 const CORNERS = ['corner1', 'corner2', 'corner3', 'corner4'];
@@ -14,10 +15,12 @@ const nonZero = (p) => p && (p.x || p.y);
 
 /** Yazı, blok, daire… için tek tanım noktası (WCS) */
 function anchorOf(e) {
-  const t = typeof e.text === 'object' && e.text ? e.text : e, f = (t.extrusionDirection || e.extrusionDirection)?.z < -0.5 && e.type !== 'ELLIPSE' && e.type !== 'MTEXT' && e.type !== 'IMAGE' ? -1 : 1;
+  const t = typeof e.text === 'object' && e.text ? e.text : e;
   const just = (t.halign || t.valign) && t.halign !== 3 && t.halign !== 5 && nonZero(t.endPoint);
   const p = e.insertionPoint || e.center || (just ? t.endPoint : t.startPoint) || e.position || e.firstPoint || e.basePoint; // firstPoint: XLINE / RAY
-  return p && { x: p.x * f, y: p.y };
+  if (!p) return p;
+  const q = ocsApply(ocsMatrix({ ...e, extrusionDirection: normalOf(t) || normalOf(e) }), [p.x, p.y]); // −Z: ayna, eğik: izdüşüm
+  return { x: q[0], y: q[1] };
 }
 /** Uçları A ve B'ye giden yay (A'dan B'ye saat yönünün tersi), yay yüksekliği korunur */
 function reshapeArc(e, A, B) {
@@ -45,6 +48,13 @@ export function stretchEntity(e, win, dx, dy, bbox = null) {
   const pts = (list, f = 1) => { let n = 0; for (const p of list || []) if (p && inw({ x: p.x * f, y: p.y })) { p.x += dx * f; p.y += dy; n++; } return n; };
   if (bbox && areas.some((w) => inside(bbox[0], bbox[1], w) && inside(bbox[2], bbox[3], w) && inside(bbox[0], bbox[3], w) && inside(bbox[2], bbox[1], w))) { whole(); return; }
   const f = e.extrusionDirection?.z < -0.5 ? -1 : 1;
+  if (isTiltedOcs(e) && ['LWPOLYLINE', 'POLYLINE2D', 'SOLID', 'TRACE'].includes(e.type)) { // eğik düzlem: köşe çizildiği yerde sınanır, düzlem içindeki karşılığıyla kayar
+    const M = ocsMatrix(e), V = ocsInverse(M), list = (e.vertices || CORNERS.map((k) => e[k])).filter(Boolean), at = (v) => { const q = ocsApply(M, [v.x, v.y]); return { x: q[0], y: q[1] }; };
+    if (!V) { if (list.every((v) => inw(at(v)))) whole(); return; } // kenardan görünen düzlem: yalnız bütünü taşınır
+    for (const v of list) if (inw(at(v))) { v.x += V[0] * dx + V[2] * dy; v.y += V[1] * dx + V[3] * dy; }
+    return;
+  }
+  if (e.type === 'ARC' && isTiltedOcs(e)) { const c = anchorOf(e); if (!c || inw(c)) whole(); return; }
   switch (e.type) {
     case 'LINE': pts([e.startPoint, e.endPoint]); return;
     case 'LWPOLYLINE': case 'POLYLINE2D': pts(e.vertices, f); return;

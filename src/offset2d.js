@@ -21,6 +21,7 @@
 //
 // Polyline gösterimi: { v: [{x, y, b}], closed } — b: köşeden sonraki parçanın bulge değeri (DXF 42).
 // İşaretli mesafe: d > 0 → gidiş yönünün SOLU (CCW kapalı polyline'da içe), d < 0 → sağı.
+import { isTiltedOcs } from './ocs.js';
 import { tameAngle } from './angle.js'; // Ü7
 import { normalizeOcs } from './document.js';
 import { curveOf, nearestParam } from './curves.js';
@@ -1034,6 +1035,7 @@ function plineToEntity(src, r) {
 export function offsetEntities(e0, d, sx, sy, opts = {}) {
   if (!e0 || !(d > 0)) return [];
   if (e0.type === 'ELLIPSE' || e0.type === 'SPLINE') { const C = curveOf(e0); return C ? offsetFree(structuredClone(e0), C, d, sx, sy) : []; }
+  if (isTiltedOcs(e0)) return [];
   const e = structuredClone(e0);
   delete e.handle;
   normalizeOcs(e);
@@ -1066,6 +1068,7 @@ export function offsetEntities(e0, d, sx, sy, opts = {}) {
 export function entityDistance(e0, x, y) {
   if (!e0) return NaN;
   if (e0.type === 'ELLIPSE' || e0.type === 'SPLINE') { const C = curveOf(e0); return C ? nearestParam(C, x, y).d : NaN; }
+  if (isTiltedOcs(e0)) return NaN; // eğik düzlem ötelenmez
   const e = structuredClone(e0);
   normalizeOcs(e);
   if (e.type === 'LINE') {

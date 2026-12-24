@@ -1,4 +1,5 @@
 import { uL } from './units.js';
+import { insXY } from './ocs.js';
 import { CadDocument, transformEntity } from './document.js';
 import { vpModelCenter, vpDisplayCenter } from './plot/vpview.js'; // r5-plot
 import { Renderer } from './renderer.js';
@@ -1432,14 +1433,14 @@ app.circuitAssign = async () => {
           ensureAttdefs(doc, pe.name); setAttr(doc, pe, 'PANO', res.pano);
           // pano sembolünde devre numarası gösterilmez
           ch.push({ id: pid, before: structuredClone(pb), after: pe });
-          start = [pe.insertionPoint.x, pe.insertionPoint.y];
+          start = insXY(pe);
         }
       } catch { return; }
     }
     // aynı devrenin eski güzergâhı ve etiketi silinir
     for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e && ((e.type === 'LWPOLYLINE' && circuitOfRoute(doc, e) === key) || e._circuitLabel === key || (e.type === 'TEXT' && e.layer === LINYE_LAYER && (e.text || '').split(/\s/)[0] === key))) ch.push({ id, before: structuredClone(e), after: null }); }
     const all = collectCircuits(doc).circuits.get(key);
-    const pts = [...new Map([...(all?.pts || []), ...ids.map((id) => { const e = doc.items.get(id).e; return [e.insertionPoint.x, e.insertionPoint.y]; })].map((p) => [p.join(','), p])).values()];
+    const pts = [...new Map([...(all?.pts || []), ...ids.map((id) => insXY(doc.items.get(id).e))].map((p) => [p.join(','), p])).values()];
     const rp = routePoints(start, pts, res.ortho);
     if (!doc.layers.has(LINYE_LAYER)) doc.addLayer(LINYE_LAYER, '#ff5050');
     ch.push({ id: newEntityId(), before: null, after: { type: 'LWPOLYLINE', layer: LINYE_LAYER, colorIndex: 256, flag: 0, _circuit: key, vertices: rp.map(([x, y]) => ({ x, y, bulge: 0 })) } });

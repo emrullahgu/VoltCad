@@ -5,6 +5,7 @@
 //   MEA  M = mesafe (Ç: çoklu nokta) | Y = yarıçap | A = açı (yay, daire, iki çizgi veya Enter: köşe) | L = alan (N nesne, E ekle, Ç çıkar)
 //   MA   kaynak nesne (önceden tek nesne seçiliyse o) → hedefler (tıklama veya boş alanda pencere); Ayarlar = temel + özel özellikler
 import { uL, uA, uD, uLU, unDeg, unitsOf, isFeet, areaText as unitArea } from '../units.js';
+import { isTiltedOcs, ocsMatrix, ocsApply, planeCopy } from '../ocs.js';
 import { registerCommand, registerTool, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, getHost, getSysvar } from '../ext-api.js';
 import { linePath, previewEntity, drawLabel, newId } from '../editor.js';
 import { bulgePts } from '../geometry.js';
@@ -212,6 +213,7 @@ export function setWipeoutFrames(doc, on) {
 
 /** Kapalı polyline köşelerinden (yaylar parçalanarak) dünya noktaları */
 export function polylinePoints(e) {
+  if (isTiltedOcs(e)) { const M = ocsMatrix(e); return polylinePoints(planeCopy(e)).map((p) => ocsApply(M, p)); }
   const f = e.extrusionDirection?.z < -0.5 ? -1 : 1;
   const v = (e.vertices || []).filter((q) => !(q.flag & 16)).map((q) => ({ x: q.x * f, y: q.y, bulge: (q.bulge || 0) * f }));
   return ptsOf(bulgePts(v, true));
@@ -388,14 +390,12 @@ export function measureGeomTool(ed) {
       if (id == null) { msg(ed, t('Yay, daire veya çizgi seçin (köşe yöntemi için Enter)')); return; }
       const e = ed.doc.items.get(id).e;
       if (e.type === 'ARC') {
-        const f = e.extrusionDirection?.z < -0.5 ? -1 : 1, c = [e.center.x * f, e.center.y];
-        const end = (a) => [c[0] + e.radius * Math.cos(a) * f, c[1] + e.radius * Math.sin(a)];
+        const M = ocsMatrix(e), end = (a, r = e.radius) => ocsApply(M, [e.center.x + r * Math.cos(a), e.center.y + r * Math.sin(a)]), c = end(0, 0);
         tool.show([unDeg(t('Yay açısı: {v}°', { v: uA(ed, arcAngle(e)) })), t('Yay uzunluğu: {value}', { value: lenText(ed, (e.radius * arcAngle(e) * Math.PI) / 180) })], { pts: [end(e.startAngle), c, end(e.endAngle)], at: c });
         return;
       }
       if (e.type === 'CIRCLE') {
-        const f = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-        tool.angRef = { center: [e.center.x * f, e.center.y], p1: p }; tool.pts = [tool.angRef.center]; tool.phase = 'circle2'; tool.refresh(); return;
+        tool.angRef = { center: ocsApply(ocsMatrix(e), [e.center.x, e.center.y]), p1: p }; tool.pts = [tool.angRef.center]; tool.phase = 'circle2'; tool.refresh(); return;
       }
       if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') {
         const s = polySegmentAt(e, p);

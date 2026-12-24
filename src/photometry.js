@@ -11,6 +11,7 @@
 // saat yönünün tersine artar (aynalanmış eklemede saat yönünde). γ: düşey aşağı yönden (nadir) ölçülür.
 
 // C katlama, I(C, γ) enterpolasyonu ve 3B nokta hesabı src/light/illum.js çekirdeğindedir; bu modül eski API'yi korur.
+import { ocsMatrix, planMul, wcsPoint } from './ocs.js';
 import { foldC, intensityC, prepareInstance, contribution, measureSpec } from './light/illum.js';
 import { t, tc } from './i18n.js';
 export { foldC };
@@ -265,7 +266,7 @@ export function luminairesFromInserts(ents, c0Offset = 0, { blocks = null, class
       if (kind === 'container' && (!blk || depth >= maxDepth)) continue;
       const rot = e.rotation || 0, sx = e.xScale ?? 1, sy = e.yScale ?? 1;
       const cr = Math.cos(rot), sr = Math.sin(rot);
-      const f = e.extrusionDirection?.z < -0.5 ? -1 : 1; // OCS Z = −1: dünya x = −OCS x
+      const om = ocsMatrix(e); // normal −Z: ayna, eğik: izdüşüm
       const bp = blk?.basePoint || { x: 0, y: 0 };
       const ip = e.insertionPoint;
       const nc = Math.max(1, e.columnCount || 1), nr = Math.max(1, e.rowCount || 1);
@@ -274,8 +275,8 @@ export function luminairesFromInserts(ents, c0Offset = 0, { blocks = null, class
         const ox = c * (e.columnSpacing || 0), oy = r * (e.rowSpacing || 0);
         const m0 = cr * sx, m1 = sr * sx, m2 = -sr * sy, m3 = cr * sy;
         const tx = ip.x + ox * cr - oy * sr - (m0 * (bp.x || 0) + m2 * (bp.y || 0)), ty = ip.y + ox * sr + oy * cr - (m1 * (bp.x || 0) + m3 * (bp.y || 0));
-        const M = mul(P, [f * m0, m1, f * m2, m3, f * tx, ty]);
-        const z = z0 + (Number.isFinite(ip.z) ? ip.z * (e.extrusionDirection?.z < -0.5 ? -1 : 1) : 0);
+        const M = mul(P, planMul(om, [m0, m1, m2, m3, tx, ty]));
+        const z = z0 + wcsPoint(e, { x: ip.x + ox * cr - oy * sr, y: ip.y + ox * sr + oy * cr, z: ip.z }).z;
         if (kind === 'container') { walk(blk.entities || [], M, depth + 1, [...chain, e], z); continue; }
         const s = M[0] * M[3] - M[1] * M[2] < 0 ? -1 : 1;
         out.push({ x: M[4], y: M[5], a0: Math.atan2(M[1], M[0]) + s * c0Offset * D2R, s, name: e.name || '', e, path: [...chain, e], z });

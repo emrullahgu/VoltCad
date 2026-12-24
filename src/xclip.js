@@ -18,7 +18,8 @@
 //     kırpar; VoltCAD'de yazı bütün kalır — belgelenmiş sınır).
 // Kaynak fikir: ezdxf xclip modülü (MIT, src/ezdxf/xclip.py) — kod kopyalanmadı, yalnız veri modeli karşılaştırıldı.
 
-import { mul, translate, rotate, scale, apply, FLIP_OCS } from './geometry.js';
+import { mul, translate, rotate, scale, apply } from './geometry.js';
+import { ocsMatrix, planMul } from './ocs.js';
 import { t } from './i18n.js';
 
 /** INSERT'in blok koordinatından dünya koordinatına dönüşümü (geometry.js tess ile aynı sıra; ilk dizi hücresi) */
@@ -31,7 +32,7 @@ export function insertMatrix(e, block) {
 /** Eklemenin blok → bulunduğu alan matrisi, geometry.js tess ile aynı: serbest dönüşüm (_xf) ve ters ekstrüzyon (0,0,-1: X aynalanır) dahil */
 export function clipMatrix(e, block) {
   let m = insertMatrix(e, block);
-  if (e.extrusionDirection?.z < -0.5) m = mul(FLIP_OCS, m);
+  m = planMul(ocsMatrix(e), m); // −Z normal: ayna, eğik: izdüşüm
   return e._xf ? mul(e._xf, m) : m;
 }
 

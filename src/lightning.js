@@ -663,7 +663,7 @@ export function getAttrText(e, tag) { const a = (e?.attribs || []).find((x) => S
 /** "h=2,5 m" → 2.5 */
 export function parseNum(s) { const m = String(s ?? '').match(/-?\d+(?:[.,]\d+)?/); return m ? +m[0].replace(',', '.') : NaN; }
 /** INSERT ekleme noktası (OCS −Z: x ters) */
-export const insertXY = (e) => [(e.extrusionDirection?.z < -0.5 ? -1 : 1) * e.insertionPoint.x, e.insertionPoint.y];
+export { insXY as insertXY } from './ocs.js';
 
 const hatchOf = (loops, layer, size) => {
   const sc = Math.max(1e-6, size / (60 * 3.175)), d = 3.175 * sc, a = Math.PI / 4;

@@ -7,6 +7,7 @@
 //   DALIDENETIM, DALİDENETİM, DALICHECK                              DALI adres / grup / akım / gerilim düşümü denetimi
 // Kalıcılık: çalışmalar + DALI hatları → .vcad docExt.scenes (registerNativeHook); armatür grubu / DALI verisi (e._lgrp)
 // nesneyle (.vcad) ve DXF 2004 VOLTCAD XDATA'sında ("_lgrp"). Bayatlama: registerCommitHook + UID / parmak izi.
+import { flatToWorld } from '../geometry.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerInit, registerCommitHook, registerNativeHook,
   registerXdataField, registerReportSection, opUidSummary, getHost, extData, onActiveDoc,
@@ -338,8 +339,7 @@ let pending = null; // {ids} alan seçimi bekleyen çalışma
 const isClosedPoly = (e) => (e?.type === 'LWPOLYLINE' || e?.type === 'POLYLINE2D') && (e.flag & 1) && (e.vertices?.length || 0) >= 3;
 function ringOf(e) {
   const r = bulgePts(e.vertices, true);
-  if (e.extrusionDirection?.z < -0.5) for (let i = 0; i < r.length; i += 2) r[i] = -r[i];
-  return r;
+  return flatToWorld(e, r);
 }
 function startStudy(ids, ring) {
   const H = H_();

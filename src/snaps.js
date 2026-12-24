@@ -16,7 +16,9 @@
 //   Paralel (PAR)  : son noktadan edinilen doğrultuya paralel ışın üzerine izdüşüm.
 //   M2P            : (A + B) / 2.
 import { t } from './i18n.js';
-import { tess, minsertGrid, mul, translate, rotate, scale as scaleM, FLIP_OCS, I as IDENT, inBlockChain } from './geometry.js';
+import { ocsMatrix, ocsApply, isTiltedOcs, isTilted, ellipseAxes, planeCopy, normalOf } from './ocs.js';
+import { tess, minsertGrid, mul, translate, rotate, scale as scaleM, I as IDENT, inBlockChain } from './geometry.js';
+
 
 const TAU = Math.PI * 2;
 const EPS = 1e-12;
@@ -114,6 +116,10 @@ export function along(p, d) {
 /** Varlığın tam (eğri korunarak) şekilleri; desteklenmeyen türde null (çağıran tessellate edilmiş parçaları kullanır) */
 export function entityShapes(e) {
   if (!e || e._xf) return null;
+  if (isTiltedOcs(e)) { // eğik düzlem: şekiller izdüşümüyle (daire → elips); kenardan görünüyorsa null → çizim parçaları
+    const M = ocsMatrix(e), out = entityShapes(planeCopy(e))?.map((s) => transformShape(s, M));
+    return out?.every(Boolean) ? out.filter((s) => s.t !== 'seg' || dist(s.a, s.b) >= EPS) : null;
+  }
   const flip = e.extrusionDirection?.z < -0.5;
   const fx = flip ? -1 : 1;
   switch (e.type) {
@@ -136,9 +142,10 @@ export function entityShapes(e) {
       const m = [e.majorAxisEndPoint.x, e.majorAxisEndPoint.y];
       if (len(m) < EPS || !(e.axisRatio > 0)) return [];
       const t0 = e.startAngle ?? 0, t1 = e.endAngle ?? TAU;
-      const u0 = flip ? t1 : t0, u1 = flip ? t0 : t1;
+      const u0 = flip ? -t1 : t0, u1 = flip ? -t0 : t1; // −Z normal: küçük eksen ters, parametre işaret değiştirir
       let sw = normA(u1 - u0); const full = sw < 1e-9 || Math.abs(Math.abs(t1 - t0) - TAU) < 1e-9;
       if (full) sw = TAU;
+      if (isTilted(e.extrusionDirection)) { const { U, V } = ellipseAxes(e), t2 = t0 + (normA(t1 - t0) || TAU), s = conicShape([e.center.x, e.center.y], U, V, t0, t2, full); return s ? [s] : null; }
       return [{ t: 'ell', c: [e.center.x, e.center.y], m, ratio: e.axisRatio, u0: full ? 0 : u0, u1: full ? TAU : u0 + sw, full }];
     }
     case 'LWPOLYLINE': case 'POLYLINE2D': {
@@ -592,7 +599,7 @@ function walkInsert(e, blocks, M, depth, chain, acc, sid, lay) {
   const blk = blocks?.get?.(e.name);
   if (!blk || depth > 16 || inBlockChain(chain, e.name)) return;
   const ch = { name: e.name, up: chain };
-  const mo = e.extrusionDirection?.z < -0.5 ? mul(M, FLIP_OCS) : M;
+  const om = ocsMatrix(e), mo = om ? mul(M, om) : M;
   const bp = blk.basePoint || { x: 0, y: 0 }, ip = e.insertionPoint || { x: 0, y: 0 };
   const { cols, rows } = minsertGrid(e);
   let idx = (blk.entities || []).map((_, i) => i);
@@ -640,7 +647,7 @@ function walkInsert(e, blocks, M, depth, chain, acc, sid, lay) {
   }
 }
 
-/** Yazı, blok ve özniteliğin ekleme noktası [x, y] (WCS): yaslanmış yazıda hizalama noktası (AutoCAD), aynalı OCS'de x ters */
+/** Yazı, blok ve özniteliğin ekleme noktası [x, y] (WCS): yaslanmış yazıda hizalama noktası (AutoCAD), aynalı / eğik düzlemde çizildiği yer */
 function insOf(e) {
   if (e.type === 'MTEXT') return e.insertionPoint ? [e.insertionPoint.x, e.insertionPoint.y] : null; // MTEXT noktası WCS'dedir
   let p, o = e;
@@ -650,7 +657,7 @@ function insOf(e) {
     const ha = o.halign || 0, al = (ha || o.valign) && ha !== 3 && ha !== 5 && o.endPoint && (o.endPoint.x || o.endPoint.y);
     p = (al ? o.endPoint : o.startPoint) || o.insertionPoint;
   }
-  return p ? [(o.extrusionDirection ?? e.extrusionDirection)?.z < -0.5 ? -p.x : p.x, p.y] : null;
+  return p ? ocsApply(ocsMatrix({ type: e.type, extrusionDirection: normalOf(o) || normalOf(e), startPoint: o.startPoint, insertionPoint: e.insertionPoint }), [p.x, p.y]) : null;
 }
 /** INS noktaları: nesnenin kendisi, görünür öznitelikleri ve blok içindeki yazılar/bloklar (nested) */
 export function insPts(e, blocks) {
@@ -846,6 +853,59 @@ export function gcenOf(e, prims) {
   if (!closed) return null;
   const p = (prims || []).find((x) => x.t === 'pl' && !x.infinite && !x.point && x.pts?.length >= 6);
   return p ? polygonCentroid(p.pts) : null;
+}
+
+/** Düz [x, y, …] kırık çizgisinin uzunlukça ortası (spline MID: yaklaşık) */
+function midAlong(p) {
+  let L = 0;
+  for (let i = 2; i < p.length; i += 2) L += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
+  for (let i = 2, r = L / 2; i < p.length; i += 2) { const d = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); if (d >= r && d > 0) return [p[i - 2] + ((p[i] - p[i - 2]) * r) / d, p[i - 1] + ((p[i + 1] - p[i - 1]) * r) / d]; r -= d; }
+  return [p[0], p[1]];
+}
+/** Nesnenin yakalama noktaları [{x, y, k, layer?, nested?}] (dünya koordinatı). prims: çizim ilkelleri; blocks: blok içi ekleme noktaları için */
+export function itemSnapPts(e, prims, blocks = null) {
+  const out = [];
+  let lay = null; // r6: noktanın geldiği ilkelin katmanı (blok içinde kapalı/donuk katman yakalanmaz)
+  const add = (x, y, k) => out.push(lay == null ? { x, y, k } : { x, y, k, layer: lay });
+  if (e.type === 'CIRCLE' || e.type === 'ARC') { // aynalı / eğik düzlem: çizildiği yer; eğikte izdüşüm elipsinin çeyrekleri
+    const M = ocsMatrix(e), w = (x, y, k) => add(...ocsApply(M, [x, y]), k), sh = isTiltedOcs(e) ? entityShapes(e)?.[0] : null;
+    w(e.center.x, e.center.y, 'center');
+    if (e.type === 'CIRCLE' && sh) for (const q of quadPts(sh)) add(q[0], q[1], 'quad');
+    else if (e.type === 'CIRCLE') for (let k = 0; k < 4; k++) w(e.center.x + e.radius * Math.cos((k * Math.PI) / 2), e.center.y + e.radius * Math.sin((k * Math.PI) / 2), 'quad');
+  }
+  for (const p of insPts(e, blocks)) { lay = p.layer ?? null; add(p.x, p.y, 'ins'); if (p.nested) out.at(-1).nested = true; } // r6: yaslanmış yazı, aynalı OCS, blok içindeki blok ve yazılar
+  lay = null;
+  if (e.type === 'POINT') add(e.position.x, e.position.y, 'node');
+  if (e.type === 'XLINE' || e.type === 'RAY') { const sh = entityShapes(e)?.[0]; if (sh) add(sh.a[0], sh.a[1], sh.inf === 1 ? 'end' : 'mid'); } // r6: yapı çizgisinin kök noktası MID, ışının başlangıcı END (AutoCAD)
+  // Ü1.7: ölçü tanım noktaları ve yazı orijini (NOD), kapalı polyline/spline ağırlık merkezi (GCEN)
+  if (/DIMENSION$/.test(e.type)) for (const k of ['definitionPoint', 'subDefinitionPoint1', 'subDefinitionPoint2', 'textPoint']) if (e[k]) add(e[k].x, e[k].y, 'node');
+  const gc = gcenOf(e, prims);
+  if (gc) add(gc[0], gc[1], 'gcen');
+  let budget = 3000;
+  for (const p of prims || []) {
+    if (p.t !== 'pl' || p.infinite) continue;
+    const pts = p.pts, n = pts.length;
+    lay = p.layer ?? null;
+    if (p.point) { add(pts[0], pts[1], 'node'); continue; } // Ü1.7: nokta nesnesi (blok içindekiler dahil) NOD verir, END değil
+    if (p.sn) { // yaylı polyline: gerçek köşeler (END) ve parça ortaları (MID) — geometry.js polySnapPts
+      const sn = p.sn;
+      for (let i = 0; i + 2 < sn.length && budget > 0; i += 3, budget--) add(sn[i], sn[i + 1], sn[i + 2] ? 'mid' : 'end');
+      continue;
+    }
+    if (p.curve) { // r6: tam daire ve elipsin uç noktası yoktur (AutoCAD); yay ortaları kesin
+      const full = p.closed || Math.hypot(pts[0] - pts[n - 2], pts[1] - pts[n - 1]) < 1e-9 * (1 + Math.abs(pts[0]) + Math.abs(pts[1]));
+      if (!full || e.type === 'SPLINE' || e.type === 'ARC') { add(pts[0], pts[1], 'end'); add(pts[n - 2], pts[n - 1], 'end'); }
+      if (e.type === 'ARC' || e.type === 'ELLIPSE') { const m = entityShapes(e)?.[0], c = m && arcMid(m); if (c) add(c[0], c[1], 'mid'); }
+      else if (e.type === 'SPLINE' && !p.closed) { const c = midAlong(pts); add(c[0], c[1], 'mid'); }
+      continue;
+    }
+    for (let i = 0; i < n && budget > 0; i += 2, budget--) {
+      add(pts[i], pts[i + 1], 'end');
+      if (i + 3 < n) add((pts[i] + pts[i + 2]) / 2, (pts[i + 1] + pts[i + 3]) / 2, 'mid');
+    }
+    if (p.closed && n >= 4 && (pts[0] !== pts[n - 2] || pts[1] !== pts[n - 1])) add((pts[0] + pts[n - 2]) / 2, (pts[1] + pts[n - 1]) / 2, 'mid');
+  }
+  return out;
 }
 
 // ---------------- Tab döngüsü ----------------

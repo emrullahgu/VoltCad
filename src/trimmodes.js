@@ -5,6 +5,7 @@
 //  - Çit (fence): çite kesen her nesnenin kesilen parçası kırpılır / çite değen ucu uzatılır
 // Çizgi–çizgi, çizgi–çember ve çember–çember kesişimleri analitik çözülür; ELLIPSE/SPLINE gerçek eğri denklemi üzerinde
 // (örnekleme + ikiye bölme, eğri–eğri için Newton) çözülür; bloklar, yazılar gibi diğer nesneler çizim ilkelleriyle temsil edilir.
+import { isTiltedOcs } from './ocs.js';
 import { tameAngle } from './angle.js'; // Ü7
 import { normalizeOcs } from './document.js';
 import { textWidth } from './geometry.js';
@@ -467,6 +468,7 @@ function arcExtend(c, r, aEnd, dir, rest, edges) {
  * @returns {{e: object, end: 'start'|'end'}|null}
  */
 export function extendAt(e0, x, y, edges, force = null) {
+  if (isTiltedOcs(e0)) return null;
   const e = clone(e0);
   normalizeOcs(e);
   const d2 = (p) => Math.hypot(x - p.x, y - p.y);

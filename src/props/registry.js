@@ -14,6 +14,7 @@
 // Başka birimler kendi türleri için alan ekler (ölçü, tablo, çoklu kılavuz, görünüm penceresi …):
 //   registerEntityProps('ACAD_TABLE', [alan, …] | (e, c) => [alan, …])  → kaydı silen işlev
 //   aynı key'li alan yerleşik tanımın yerine geçer.
+import { isTiltedOcs, ocsMatrix, ocsInverse, ocsApply, planeCopy } from '../ocs.js';
 import { t, tc } from '../i18n.js';
 import { BUILTIN_PATTERNS, findPattern, patternToDefLines, userDefLines, hatchOriginOf } from '../hatchpat.js';
 import { LIBRARY_PATTERNS } from '../hatchlib.js';
@@ -92,11 +93,18 @@ export function wcsOf(e) {
  * X/Y/Z alan üçlüsü (UCS'de). at(e, c) → nokta nesnesi; put(e, w, d, c): dünya noktası w ve kayma d (yoksa noktaya doğrudan yazılır).
  */
 function pt(key, label, at, { put = null, ro = false, z = true, ...rest } = {}) {
-  const u2 = (e, c) => { const p = at(wcsOf(e), c); return p ? c.toU([p.x * fx(e), p.y]) : [NaN, NaN]; };
+  const u2 = (e, c) => { const T = isTiltedOcs(e), p = at(T ? planeCopy(e) : wcsOf(e), c); return p ? c.toU(T ? ocsApply(ocsMatrix(e), [p.x, p.y]) : [p.x * fx(e), p.y]) : [NaN, NaN]; };
   const edit = (i) => (e, v, c) => {
     if (NORMALIZED.has(e.type)) normalizeOcs(e);
     const p = at(e, c);
     if (!p) return;
+    if (isTiltedOcs(e)) { // eğik düzlem: dünya noktası düzlemdeki karşılığına indirilir (kenardan görünüyorsa değişmez)
+      const M = ocsMatrix(e), V = ocsInverse(M), o = ocsApply(M, [p.x, p.y]), u = [...c.toU(o)];
+      u[i] = v;
+      const w = c.toW(u);
+      if (put) put(e, w, [w[0] - o[0], w[1] - o[1]], c); else if (V) [p.x, p.y] = ocsApply(V, w);
+      return;
+    }
     const f = fx(e), x = p.x * f, u = [...c.toU([x, p.y])];
     u[i] = v;
     const w = c.toW(u);

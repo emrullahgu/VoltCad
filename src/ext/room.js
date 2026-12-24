@@ -8,6 +8,7 @@
 //   _roomob : engel — kapalı polyline ya da blok eklemesi (izi: dönüşe hizalı sınır dikdörtgeni)
 // Adı kapı / pencere desenine uyan bloklar (KAPI, DOOR, PENCERE, WINDOW …) oda tanımında "ao" kapatılmadıkça kendiliğinden
 // açıklık sayılır (kalıcı veri yazılmaz). Proje ayarları extData('room').
+import { worldVerts } from '../geometry.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, registerXdataField, registerTab, registerView3DAddon,
   registerRoomProvider, registry, getHost, extData, getRooms,
@@ -52,10 +53,7 @@ registerXdataField({ key: '_roomob', label: t('Oda engeli'), get: (e) => (e?._ro
 
 const toMeter = () => { const u = getHost()?.unitMm?.(); return u > 0 ? u / 1000 : 1; };
 /** Polyline köşeleri (dünya; OCS Z = −1'de x ve bulge işareti çevrilir) */
-function vertsOf(e) {
-  const f = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-  return (e.vertices || []).map((v) => ({ x: f * v.x, y: v.y, b: f * (v.bulge || 0) }));
-}
+const vertsOf = (e) => worldVerts(e);
 const ringOf = (e, k) => flattenLoop(vertsOf(e)).map((v) => v * k);
 /** Nesnenin çizim ilkellerinden plan noktaları (yazılar hariç) */
 function primPoints(it, k) {

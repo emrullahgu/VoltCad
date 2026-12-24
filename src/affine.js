@@ -3,7 +3,7 @@
 // çağıran (modify.js explodeEntity) çizim ilkellerini kullanır. Belge: docs/features/duzenleme-secenekleri.md
 import { apply, mul, rotate, scale, tess, newTessPass } from './geometry.js';
 import { normalizeOcs, transformEntity } from './document.js';
-import { isTilted } from './ocs.js';
+import { isTilted, normalOf } from './ocs.js';
 import { piecesOf, explodeEntity, primsToEntities, KEEP_WHOLE } from './modify.js';
 import { curveOf } from './curves.js';
 
@@ -50,7 +50,7 @@ function affineText(e, m) {
  */
 export function affineEntity(doc, e0, m, depth = 0) {
   const e = clone(e0), P2 = (p) => { const [x, y] = apply(m, p.x, p.y); return { ...p, x, y }; }, V = (x, y) => [m[0] * x + m[2] * y, m[1] * x + m[3] * y];
-  if (!(Math.abs(m[0] * m[3] - m[1] * m[2]) > 1e-300) || isTilted(e.extrusionDirection) || e.extrusionDirection?.z < -0.5 && !['CIRCLE', 'ARC', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE2D'].includes(e.type)) return null;
+  if (!(Math.abs(m[0] * m[3] - m[1] * m[2]) > 1e-300) || isTilted(normalOf(e)) || normalOf(e)?.z < -0.5 && !['CIRCLE', 'ARC', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE2D'].includes(e.type)) return null;
   normalizeOcs(e); delete e.handle;
   switch (e.type) {
     case 'LINE': return [{ ...e, startPoint: P2(e.startPoint), endPoint: P2(e.endPoint) }];

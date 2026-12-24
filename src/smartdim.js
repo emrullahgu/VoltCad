@@ -11,6 +11,7 @@
 //   açısal zincir: merkez c, ok yayı yarıçapı R; taban modunda Rₖ = R₀ + k·DIMDLI, yön (CCW/CW) taban ölçüsünden alınır
 // Kaynak notu: ölçü noktası kabulleri DXF başvurusu (Autodesk, DIMENSION grup kodları 10/13/14/15/50) ve
 // ezdxf `render/dim_linear.py` (MIT) belgelendirmesindeki tanımlarla aynıdır; kod alınmamıştır, burada yazılmıştır.
+import { isTiltedOcs, ocsMatrix, ocsApply, planeCopy } from './ocs.js';
 import { t } from './i18n.js';
 
 export const TAU = Math.PI * 2;
@@ -209,6 +210,10 @@ export function dimValue(e) {
  */
 export function analyzePick(e, p, segPoly = null) {
   if (!e) return null;
+  if (isTiltedOcs(e)) { // eğik düzlem: yay üstten görünüşte yay değil; daire merkezi ve düz kenar çizildikleri yerde
+    if (e.type === 'CIRCLE') return e.radius > 0 ? { kind: 'circle', center: ocsApply(ocsMatrix(e), [e.center.x, e.center.y]), radius: e.radius } : null;
+    if (e.type === 'ARC' || segPoly?.(e, p)?.kind === 'arc') return null;
+  }
   const fl = e.extrusionDirection?.z < -0.5 ? -1 : 1;
   switch (e.type) {
     case 'LINE': {
@@ -369,6 +374,12 @@ export function qdimCollect(ents) {
   const add = (x, y) => { if (Number.isFinite(x) && Number.isFinite(y)) points.push([x, y]); };
   for (const e of ents) {
     if (!e) continue;
+    if (isTiltedOcs(e) && e.type !== 'INSERT') {
+      const M = ocsMatrix(e), Q = qdimCollect([planeCopy(e)]);
+      for (const q of Q.points) add(...ocsApply(M, q));
+      for (const c of Q.circles) circles.push({ center: ocsApply(M, c.center), radius: c.radius });
+      continue;
+    }
     const fl = e.extrusionDirection?.z < -0.5 ? -1 : 1;
     switch (e.type) {
       case 'LINE': add(e.startPoint.x, e.startPoint.y); add(e.endPoint.x, e.endPoint.y); break;
@@ -383,7 +394,7 @@ export function qdimCollect(ents) {
         circles.push({ center: pk.center, radius: pk.radius });
         break;
       }
-      case 'INSERT': if (e.insertionPoint) add(e.insertionPoint.x, e.insertionPoint.y); break;
+      case 'INSERT': if (e.insertionPoint) add(...ocsApply(ocsMatrix(e), [e.insertionPoint.x, e.insertionPoint.y])); break;
       case 'POINT': if (e.position) add(e.position.x, e.position.y); break;
       case 'ELLIPSE': if (e.center) add(e.center.x, e.center.y); break;
       case 'SPLINE': { const cp = e.fitPoints?.length ? e.fitPoints : e.controlPoints || []; if (cp.length) { add(cp[0].x, cp[0].y); add(cp.at(-1).x, cp.at(-1).y); } break; }

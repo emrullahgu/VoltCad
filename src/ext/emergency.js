@@ -12,6 +12,8 @@
 // Etiket nesnenin _acil alanındadır: .vcad'de nesneyle, DXF 2004'te VOLTCAD XDATA'sında (_acil) saklanır.
 // Belge ayarları (acil tip kayıtları, parametreler, kullanıcı sınır tablosu) .vcad belge verisinde (registerNativeHook 'emergency').
 import { newItemId } from '../itemid.js';
+import { insXY, planAngle } from '../ocs.js';
+import { flatToWorld } from '../geometry.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerNativeHook, registerXdataField, registerReportSection, getHost, extData,
 } from '../ext-api.js';
@@ -131,8 +133,7 @@ const isLineish = (e) => e?.type === 'LINE' || (isPoly(e) && (e.vertices?.length
 export function entityPts(e, closed = false) {
   if (e?.type === 'LINE') return [e.startPoint.x, e.startPoint.y, e.endPoint.x, e.endPoint.y];
   const r = bulgePts(e.vertices || [], closed);
-  if (e.extrusionDirection?.z < -0.5) for (let i = 0; i < r.length; i += 2) r[i] = -r[i];
-  return r;
+  return flatToWorld(e, r);
 }
 const scaleFlat = (a, k) => a.map((v) => v * k);
 
@@ -229,7 +230,7 @@ export function emergencyInstances(doc, types, P, toM, ents = modelEnts(doc)) {
 
 const toMOf = (H) => { const u = +H?.unitMm?.(); return u > 0 ? u / 1000 : 0.001; };
 /** Ekleme dönüşünden varsayılan yüz yönü [rad]: blok yerel −Y'ye bakar (dönüş 0'da planda aşağı) — işaret ve vurgu noktası için ortak kabul */
-export const faceDir = (e) => (e?.rotation || 0) - Math.PI / 2;
+export const faceDir = (e) => planAngle(e, (e?.rotation || 0) - Math.PI / 2);
 /**
  * Etiketli tüm nesneleri denetler.
  * tags: henüz uygulanmamış etiketler (Map id → etiket | null) — komut etiketi ve işaretleyicileri tek adımda yazmak için.
@@ -269,7 +270,8 @@ export function analyze(doc = modelDoc(), { H = getHost(), only = null, tags = n
     for (const [id, e] of tagged) {
       const tl = sanitizeTag(e._acil);
       if (tl.k !== 'emphasis' || !e.insertionPoint) continue;
-      pts.push({ x: e.insertionPoint.x * toM, y: e.insertionPoint.y * toM, kind: tl.t, az: tl.az ?? (faceDir(e) * 180) / Math.PI, label: tl.ad || `${EMPHASIS_KINDS[tl.t]} #${id}`, uid: validUid(e.uid) ? e.uid : null });
+      const [x, y] = insXY(e);
+      pts.push({ x: x * toM, y: y * toM, kind: tl.t, az: tl.az ?? (faceDir(e) * 180) / Math.PI, label: tl.ad || `${EMPHASIS_KINDS[tl.t]} #${id}`, uid: validUid(e.uid) ? e.uid : null });
     }
     if (pts.length) results.push(...emphasisCheck(scene, pts, { rules, measure: P.equipMeasure || null }));
   }
@@ -319,7 +321,8 @@ function signsOf(ents, P, toM) {
     const il = tl?.il || (ai.startsWith('d') || ai.startsWith('e') ? 'dis' : ai.startsWith('i') ? 'ic' : P.signIllum);
     // işaret yüzü: blok yerel −Y yönüne (dönüş 0'da planda aşağı) bakar — vurgu noktasıyla aynı kabul (faceDir)
     const dir = faceDir(e);
-    out.push({ x: e.insertionPoint.x * toM, y: e.insertionPoint.y * toM, dir: tl?.az != null ? (tl.az * Math.PI) / 180 : dir, h, illum: il, uid: validUid(e.uid) ? e.uid : null });
+    const [x, y] = insXY(e);
+    out.push({ x: x * toM, y: y * toM, dir: tl?.az != null ? (tl.az * Math.PI) / 180 : dir, h, illum: il, uid: validUid(e.uid) ? e.uid : null });
   }
   return out;
 }

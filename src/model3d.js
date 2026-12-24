@@ -1,6 +1,7 @@
 // 3B modelleme yardımcıları (DOM'suz, three.js'siz): yükseklik (elevation) / kalınlık (thickness),
 // EXTRUDE profil ağı, 3DFACE, kulak kırpma (ear clipping) üçgenlemesi ve 3B ölçüm için köşe yakalama.
 // Kalınlık, DXF'te grup kodu 39 ile taşınır; 3DFACE görünmez kenar bayrakları grup kodu 70 (1,2,4,8).
+import { isTiltedOcs, planeCopy, wcsPoint } from './ocs.js';
 import { tameAngle } from './angle.js'; // Ü7
 import { bulgePts, splinePts } from './geometry.js';
 import { t, tn } from './i18n.js';
@@ -260,7 +261,7 @@ export const isProfile = (e) => !!e && ((e.type === 'CIRCLE' && e.radius > 0) ||
  * Daire `segments` (4'ün katına yuvarlanır) kenarlı düzgün çokgen olarak örneklenir; yaylı polyline yayları geometry.bulgePts ile.
  */
 export function profileOf(e, { segments = 64 } = {}) {
-  if (!isProfile(e)) return null;
+  if (!isProfile(e) || isTiltedOcs(e)) return null; // eğik düzlem: Z yönünde profil değildir
   const flip = e.extrusionDirection && e.extrusionDirection.z < -0.5;
   const fx = flip ? -1 : 1;
   let raw = [], corners = new Set();
@@ -660,6 +661,10 @@ export function splinePts3(e) {
  */
 export function pathOfEntity(e, { segments = 64 } = {}) {
   if (!e) return null;
+  if (isTiltedOcs(e)) { // eğik düzlem: yol 3B konumunda (uzunluk gerçek)
+    const r = pathOfEntity(planeCopy(e), { segments });
+    return r && { ...r, pts: r.pts.map(([x, y, z]) => { const p = wcsPoint(e, { x, y, z }); return [p.x, p.y, p.z]; }) };
+  }
   const fx = ocsSign(e) < 0 ? -1 : 1;
   const arcPts = (cx, cy, r, a0, a1, z) => {
     let sweep = tameAngle(a1 - a0);

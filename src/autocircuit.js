@@ -7,6 +7,7 @@
 // veya güç sınırını aşacaksa devre kapanır ve yeni devre yine panodan başlar. Eşit uzaklıkta x, sonra y, sonra kimlik
 // sırası esas alınır: aynı girdi her zaman aynı sonucu verir (seçim sırasından bağımsız).
 // Sınırlar ve sembol güçleri kullanıcı girdisidir (proje kabulü); bu modül hiçbir yönetmelik sınırı varsaymaz.
+import { insXY, ocsMatrix, ocsApply } from './ocs.js';
 import {
   isLoadSymbol, typeKey, getAttr, setAttr, ensureAttdefs, collectCircuits, routePoints, polyLength, circuitKey,
   circuitOfRoute, newCircuitDefaults, symbolInfo, THREE_PHASE_KEYS, routeLengths, powerText, LINYE_LAYER, LOAD_CATS,
@@ -66,7 +67,7 @@ export function loadItems(doc, ids, power) {
       m.n += n; missing.set(t.key, m);
       continue;
     }
-    items.push({ id, cat: planCat(e), key: t.key, label: t.label, pt: [e.insertionPoint.x, e.insertionPoint.y], n, unitW: +pw, W: +pw * n });
+    items.push({ id, cat: planCat(e), key: t.key, label: t.label, pt: insXY(e), n, unitW: +pw, W: +pw * n });
   }
   return { items, missing: [...missing.values()] };
 }
@@ -282,7 +283,7 @@ export function autoCircuitChanges(doc, circuits, { pano, start, newId, ortho = 
     const hadLabel = !!r?.labels.length;
     removeKey(key);
     if (!rem.length) { if (!newKeys.has(key)) emptied.push(key); continue; }
-    if (firstRoute) redraw.push({ key, c, rem, st: [firstRoute.vertices[0].x, firstRoute.vertices[0].y], hadLabel });
+    if (firstRoute) redraw.push({ key, c, rem, st: ocsApply(ocsMatrix(firstRoute), [firstRoute.vertices[0].x, firstRoute.vertices[0].y]), hadLabel });
   }
   for (const key of newKeys) removeKey(key);
   // çizimde kalan linye etiketleri: yeni etiketler bunların üzerine binmesin

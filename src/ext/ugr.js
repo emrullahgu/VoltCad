@@ -2,6 +2,7 @@
 // (CIE 117 formülü, Guth konum indeksi); UGRTABLO — armatür tipinin CIE 190 tablo yöntemiyle UGR tablosu ve ortalama
 // parıltı (luminans) sınır tablosu, CSV dışa aktarma; elektrik hesap raporunda "Ek hesaplar" bölümü.
 // Hesap kodu: src/light/glare.js (saf). Armatür tipleri FOTOMETRİ kitaplığından (extData('photometry')) okunur.
+import { flatToWorld } from '../geometry.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, getHost, extData, ugrBackground } from '../ext-api.js';
 import { luminairesFromInserts } from '../photometry.js';
 import { prepareScene, resolveInstances } from '../light/illum.js';
@@ -51,8 +52,7 @@ function library() {
 const isClosedPoly = (e) => (e?.type === 'LWPOLYLINE' || e?.type === 'POLYLINE2D') && (e.flag & 1) && (e.vertices?.length || 0) >= 3;
 function ringOf(e) {
   const r = bulgePts(e.vertices, true);
-  if (e.extrusionDirection?.z < -0.5) for (let i = 0; i < r.length; i += 2) r[i] = -r[i];
-  return r;
+  return flatToWorld(e, r);
 }
 const isLumSymbol = (name) => symbolInfo(name)?.cat === 'aydinlatma';
 function hasLumSymbol(blocks, name, depth = 0, seen = new Set()) {

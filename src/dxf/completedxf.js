@@ -8,8 +8,10 @@ const VIRTUAL_LT = new Set(['', 'BYLAYER', 'BYBLOCK', 'CONTINUOUS']);
 
 /** Taramada (src/dxfpass.js scanDxfPass) kullanılan ve tanımlı adları toplar */
 export class NeedCollector {
-  constructor() { this.used = new Map(); this.usedLt = new Map(); this.usedSt = new Map(); this.have = { LAYER: new Set(), LTYPE: new Set(), STYLE: new Set() }; this.secs = new Set(); this.sub = false; this.ents = 0; this.seed = 0; this.top = 0; }
+  constructor() { this.used = new Map(); this.usedLt = new Map(); this.usedSt = new Map(); this.have = { LAYER: new Set(), LTYPE: new Set(), STYLE: new Set() }; this.secs = new Set(); this.sub = false; this.ents = 0; this.seed = 0; this.top = 0; this.model = false; }
   section(n) { this.secs.add(n); }
+  /** BLOCKS bölümündeki blok adı */
+  block(n) { if (/^[*$]MODEL_SPACE$/i.test(n)) this.model = true; }
   /** Başlıktaki $HANDSEED (onaltılık) */
   handseed(v) { this.seed = parseInt(v, 16) || 0; }
   table(t, r) { const h = r.find((p) => p[0] === 5 || p[0] === 105); if (h) this.top = Math.max(this.top, parseInt(h[1], 16) || 0); const s = this.have[t], v = s && r.find((p, i) => i && p[0] === 2)?.[1]; if (v != null) s.add(nameKey(v)); }
@@ -30,7 +32,9 @@ export class NeedCollector {
     const header = !this.secs.has('HEADER') && this.ents > 0;
     // tohum yok ya da küçük: LibreDWG blok başlığına sonraki bir varlığın tutamacını veriyor, blok eklemesi adsız kalıyordu
     const seed = this.top >= this.seed && this.top > 0 ? (this.top + 1).toString(16).toUpperCase() : null;
-    return layers.length || ltypes.length || styles.length || header || seed ? { layers, ltypes, styles, header, seed, sub: this.sub } : null;
+    // *Model_Space bloğu yok (yalnız ENTITIES bölümlü dosya): LibreDWG nesnelerin hiçbirini vermiyor ya da ilk bloğu model uzayı sayıyordu
+    const model = !this.model && this.ents > 0;
+    return model || layers.length || ltypes.length || styles.length || header || seed ? { layers, ltypes, styles, header, seed, model, sub: this.sub } : null;
   }
 }
 
@@ -46,7 +50,7 @@ function encoder(label) {
   };
 }
 
-/** Tablo bölümünün satır taraması (bayt düzeyinde; TABLES dosyanın başındadır, varlıklara inilmez) */
+/** Tablo bölümünün satır taraması (bayt düzeyinde; BLOCKS / ENTITIES başında durur, varlıklara inilmez) */
 function findTables(u8) {
   let pos = u8[0] === 0xef && u8[1] === 0xbb ? 3 : 0;
   const line = () => { if (pos >= u8.length) return null; let e = u8.indexOf(10, pos); if (e < 0) e = u8.length; let s = ''; for (let i = pos; i < e && i - pos < 80; i++) s += String.fromCharCode(u8[i]); pos = e + 1; return s.trim(); };
@@ -58,10 +62,10 @@ function findTables(u8) {
     if (c === '0') {
       prev = v.toUpperCase();
       if (prev === 'ENDTAB' && cur) { out.tab[cur] = at; cur = null; }
-      if (prev === 'ENDSEC') { if (sec === 'HEADER') { out.headerEnd = pos; out.headerAt = at; } if (sec === 'TABLES') { out.tablesEnd = at; return out; } sec = ''; }
+      if (prev === 'ENDSEC') { if (sec === 'HEADER') { out.headerEnd = pos; out.headerAt = at; } if (sec === 'TABLES') out.tablesEnd = at; sec = ''; }
       if (prev === 'SECTION') out.secAt = at;
     } else if (c === '2') {
-      if (prev === 'SECTION') { sec = v.toUpperCase(); if (sec === 'TABLES') out.tables = pos; if (sec === 'BLOCKS' || sec === 'ENTITIES') { out.entities = out.secAt; return out; } prev = ''; } else if (prev === 'TABLE') { cur = v.toUpperCase(); prev = ''; }
+      if (prev === 'SECTION') { sec = v.toUpperCase(); if (sec === 'TABLES') out.tables = pos; if (sec === 'BLOCKS' || sec === 'ENTITIES') { out.entities = out.secAt; if (sec === 'BLOCKS') out.blocks = pos; return out; } prev = ''; } else if (prev === 'TABLE') { cur = v.toUpperCase(); prev = ''; }
     }
   }
   return out;
@@ -87,6 +91,10 @@ export function completeDxf(u8, need, label = 'windows-1252', ver = '') {
   }
   if (whole && F.tablesEnd >= 0) ins.push([F.tablesEnd, whole]);
   else if (whole) { const at = F.headerEnd >= 0 ? F.headerEnd : F.start; ins.push([at, text([['0', 'SECTION', '2', 'TABLES']]) + whole + text([['0', 'ENDSEC']])]); }
+  if (need.model && F.entities >= 0) {
+    const def = (n) => ['0', 'BLOCK', '8', '0', '2', n, '70', '0', '10', '0.0', '20', '0.0', '30', '0.0', '3', n, '1', '', '0', 'ENDBLK', '8', '0'], both = text([def('*Model_Space'), def('*Paper_Space')]);
+    ins.push(F.blocks != null ? [F.blocks, both] : [F.entities, text([['0', 'SECTION', '2', 'BLOCKS']]) + both + text([['0', 'ENDSEC']])]);
+  }
   if (head) ins.unshift([F.start, head]);
   ins.sort((a, b) => a[0] - b[0]); // aynı konumda sıra korunur
   const parts = ins.map(([at, s]) => [at, enc(s)]), out = new Uint8Array(u8.length + parts.reduce((s, p) => s + p[1].length, 0));

@@ -5,6 +5,7 @@
 // Bulge (DXF grup kodu 42): b = tan(θ/4); θ, i. köşeden (i+1). köşeye giden parçanın işaretli kapsam açısıdır
 // (+: saat yönü tersi). Kiriş c, sehim (sagitta) s = b·c/2, yarıçap r = c / (2·sin(θ/2)).
 
+import { isTiltedOcs, ocsMatrix, ocsInverse, ocsApply } from './ocs.js';
 import { tameAngle } from './angle.js'; // Ü7
 import { mleaderGrips as mlGrips, moveMLeaderGrip, isNativeML } from './mleader.js'; // d3b/annot
 
@@ -262,6 +263,7 @@ export function gripModeMatrix(mode, base, p, opts = {}) {
 /** Tek tutamaçla esnetme (editor.applyGrip ile aynı kurallar; 'move' tutamacı için false — çağıran öteler).
  *  p dünya koordinatıdır; aynalı (extrusion z<0) varlıkta x işareti burada çevrilir. */
 export function stretchGripEntity(e, k, p) {
+  if (isTiltedOcs(e)) { const V = ocsInverse(ocsMatrix(e)), n = e.extrusionDirection; if (!V) return false; e.extrusionDirection = { x: 0, y: 0, z: 1 }; try { return stretchGripEntity(e, k, ocsApply(V, p)); } finally { e.extrusionDirection = n; } }
   const flip = e.extrusionDirection?.z < -0.5 ? -1 : 1;
   if (k === 'start' && e.startPoint) { e.startPoint.x = p[0]; e.startPoint.y = p[1]; return true; }
   if (k === 'end' && e.endPoint) { e.endPoint.x = p[0]; e.endPoint.y = p[1]; return true; }

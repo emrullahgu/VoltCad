@@ -16,6 +16,7 @@
 //  - Enerjisiz baralar: pandapower pandapower/topology/graph_searches.py `unsupplied_buses` ve create_graph.py
 //    (açık anahtar kenarı keser; BSD-3-Clause, © pandapower geliştiricileri) — kaynaktan açık şalterleri geçmeden
 //    erişilemeyen her düğüm enerjisizdir; `elements_on_path` karşılığı upstreamPath.
+import { insXY, ocsMatrix, ocsApply } from './ocs.js';
 import { symbolInfo, isLoadSymbol, getAttr, typeKey, parsePowerW, circuitKey, LINYE_LAYER } from './electrical.js';
 import { validUid } from './uid.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
@@ -152,7 +153,7 @@ export function sheetEntities(doc) {
 const routePts = (e) => {
   if (e.type === 'LINE' && e.startPoint && e.endPoint) return [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]];
   if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') && Array.isArray(e.vertices)) {
-    const v = e.vertices.filter((p) => p && isFinite(p.x) && isFinite(p.y)).map((p) => [p.x, p.y]);
+    const M = ocsMatrix(e), v = e.vertices.filter((p) => p && isFinite(p.x) && isFinite(p.y)).map((p) => ocsApply(M, [p.x, p.y]));
     if ((e.flag & 1 || e.closed) && v.length > 2) v.push(v[0]);
     return v;
   }
@@ -166,10 +167,10 @@ const JOINT_SYMS = new Set(['VC_BUAT', 'VC_SAYAC']);
  *  çizginin kapanış parçası yok, ardışık köşe çiftleri */
 const labelSegs = (e) => {
   if (!Array.isArray(e.vertices)) return [];
-  const v = e.vertices, out = [];
+  const v = e.vertices, M = ocsMatrix(e), out = [];
   for (let i = 1; i < v.length; i++) {
     const a = v[i - 1], b = v[i];
-    if (a && b && isFinite(a.x) && isFinite(a.y) && isFinite(b.x) && isFinite(b.y)) out.push([[a.x, a.y], [b.x, b.y]]);
+    if (a && b && isFinite(a.x) && isFinite(a.y) && isFinite(b.x) && isFinite(b.y)) out.push([ocsApply(M, [a.x, a.y]), ocsApply(M, [b.x, b.y])]);
   }
   return out;
 };
@@ -256,12 +257,12 @@ export function buildNetGraph(doc, project = null, opt = {}) {
     const e = it.e, r = { id: it.id, idx: it.idx, sheet: it.sheet, uid: e.uid };
     if (e.type === 'TEXT' && e.layer === LINYE_LAYER) {
       const m = /^(\S+\/\S+)/.exec(e.text || ''); const p = e.halign || e.valign ? e.endPoint : e.startPoint;
-      if (m && p) { let a = labels.get(it.sheet); if (!a) labels.set(it.sheet, (a = [])); a.push({ key: m[1], x: p.x, y: p.y, h: +e.textHeight || 1 }); }
+      if (m && p) { const [px, py] = ocsApply(ocsMatrix(e), [p.x, p.y]); let a = labels.get(it.sheet); if (!a) labels.set(it.sheet, (a = [])); a.push({ key: m[1], x: px, y: py, h: +e.textHeight || 1 }); }
       continue;
     }
     if (isRoute(e)) { const pts = routePts(e); if (pts && pts.length >= 2) { routes.push({ e, ref: r, pts, tag: e._circuit || null }); for (const p of pts) grow(p[0], p[1]); } continue; }
     if (e.type !== 'INSERT' || !e.insertionPoint) continue;
-    const pt = [e.insertionPoint.x, e.insertionPoint.y];
+    const pt = insXY(e);
     if (isLoadSymbol(e)) { loads.push({ e, ref: r, pt }); grow(pt[0], pt[1]); sheets.add(it.sheet); }
     else if (isPanelSym(e)) {
       // bara ucu yalnız bir panoyu adlandıran semboldür (PANO dolu, buat / sayaç değil); buat, sayaç ve adsız pano
