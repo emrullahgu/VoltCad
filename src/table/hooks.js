@@ -71,6 +71,7 @@ registerNativeHook({
 if (!(EXT.collabFields || []).some((x) => x.key === 'tablestyles')) registerCollabField({ key: 'tablestyles', label: t('Tablo stilleri') });
 registerLoadHook((db, doc) => { loadTables(db, doc); mergeXdataStyles(doc); });
 registerXdataField({ key: '_tbl', label: t('Tablo verisi'), inBlocks: true, get: () => '', set() {}, items: tableXdata, load: tableFromXdata });
+registerXdataField({ key: '_tlost', label: t('Tablo işareti'), get: (e) => (e._tlost ? '1' : ''), set: (e, v) => { if (e.type === 'INSERT' && v === '1') e._tlost = true; } });
 registerDxfWriter(writeTable);
 
 // ---------------------------------------------------------------- modeli olmayan tablo → model
@@ -78,6 +79,7 @@ registerDxfWriter(writeTable);
 /** Tablo görünümlü INSERT → modelli yeni nesne (çizgi / yazılardan); tanınmazsa null. Zaten modelliyse kopyası. */
 export function toTable(doc, e) {
   if (isTable(e)) return structuredClone(e);
+  if (e?._tlost) return null;
   const b = e?.type === 'INSERT' && doc.blocks.get(e.name);
   if (!b || (e.attribs || []).length || (e.columnCount || 1) > 1 || (e.rowCount || 1) > 1) return null;
   const S = styleTable(doc), o = tableFromEntities(b.entities, { style: S.cur, st: styleFor(doc, { style: S.cur }) });

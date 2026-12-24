@@ -27,6 +27,7 @@ export async function editTable(H, id, p = null) {
   if (!it) return null;
   if (doc.isLocked?.(it)) { H.app.message?.(t('Nesne kilitli katmanda; düzenlenemez'), true); return false; }
   if (isReviewActive()) { H.app.message?.(t('İnceleme modu: tablo düzenlenemez (çıkmak için INCELE)'), true); return false; }
+  if (it.e._tlost) { unknown(H, it.e); return false; }
   const e = toTable(doc, it.e), was = isTable(it.e), src = !!it.e._tsrc;
   if (!e) return null;
   let at = null;
@@ -121,9 +122,9 @@ function pickTable(ed, name, prompt, run) {
   if (ed.sel.size === 1 && pre.length === 1) setTimeout(() => { if (ed.tool === tool) go(pre[0], null); }, 0);
   return tool;
 }
-const unknown = (H) => H.app.message?.(t('Bu tablo hücrelere ayrılamadı (yalnız yatay ve düşey çizgili ızgaralar tanınır)'), true);
+const unknown = (H, e) => H.app.message?.(e?._tlost ? t('Tablo düzenlenemez: bir hücresinin bloğu bulunamadı; düzenleme o hücrenin içeriğini silerdi') : t('Bu tablo hücrelere ayrılamadı (yalnız yatay ve düşey çizgili ızgaralar tanınır)'), true);
 registerTool('tabledit', (ed) => pickTable(ed, 'tabledit', t('TABLEDIT — Bir tablo hücresi seçin:'), async (H, id, p) => { if (await editTable(H, id, p) === null) unknown(H); }));
-registerTool('tableexport', (ed) => pickTable(ed, 'tableexport', t('TABLEEXPORT — Bir tablo seçin:'), async (H, id) => { const e = toTable(ed.doc, ed.doc.items.get(id).e); if (e) await exportTable(H, e._tbl); else unknown(H); }));
+registerTool('tableexport', (ed) => pickTable(ed, 'tableexport', t('TABLEEXPORT — Bir tablo seçin:'), async (H, id) => { const e = toTable(ed.doc, ed.doc.items.get(id).e); if (e) await exportTable(H, e._tbl); else unknown(H, ed.doc.items.get(id).e); }));
 /** Seçili çizgi / yazı blokları (eski TABLO blokları, DWG tabloları) → düzenlenebilir tablo */
 registerAction('tableconvert', (ed) => {
   const doc = ed.doc, ids = [...ed.sel].filter((id) => { const it = doc.items.get(id); return it?.e.type === 'INSERT' && !isTable(it.e) && !doc.isLocked?.(it) && !doc.blocks.get(it.e.name)?._countTable && toTable(doc, it.e); });

@@ -180,7 +180,7 @@ function blockEntity(doc, blk, q, S) {
   const ins = { type: 'INSERT', layer: '0', colorIndex: 0, name: blk.name, insertionPoint: { x: (q.x1 + q.x2) / 2 - cx * k, y: (q.y1 + q.y2) / 2 - cy * k, z: 0 }, xScale: k, yScale: k, zScale: k, rotation: 0, columnCount: 1, rowCount: 1 }, attribs = cellAttribs(b, blk, ins);
   return attribs.length ? { ...ins, attribs } : ins;
 }
-function blockBox(doc, ents) {
+export function blockBox(doc, ents) {
   const prims = [];
   try { for (const be of ents || []) if (be.type !== 'ATTDEF') tess(be, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles }, prims); } catch { return null; }
   let b = null;
