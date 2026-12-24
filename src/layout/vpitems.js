@@ -36,9 +36,10 @@ export function loadVpItems(pd, L) {
     if (want.has(ref)) have.set(ref, id);
     else { const twin = L.viewports.find((v) => v.uid && v.uid === ref.uid && !have.has(v)); if (twin) { S.refs.set(id, twin); it.e = twin; have.set(twin, id); } else pd._dropItem(id); }
   }
+  const old = new Map([...S.refs].map(([id, ref]) => [ref, id])); // geri gelen pencere eski kimliğini alır (geri alma kayıtları)
   for (const vp of L.viewports) {
     const id = have.get(vp);
-    if (id != null) { pd.items.get(id).e = vp; pd._build(pd.items.get(id)); } else S.refs.set(pd._insert(vp).id, vp);
+    if (id != null) { pd.items.get(id).e = vp; pd._build(pd.items.get(id)); } else S.refs.set(pd._insert(vp, old.has(vp) && !pd.items.has(old.get(vp)) ? old.get(vp) : undefined).id, vp);
   }
 }
 

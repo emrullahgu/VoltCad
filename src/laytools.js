@@ -122,7 +122,7 @@ export function removeLayers({ model, active, ed, refresh = () => {}, rename = n
       const c = a.length !== b.length || a.some((e, i) => e !== b[i]);
       if (c) { n += b.filter((e) => set.has(e.layer)).length; side.push((fwd) => { s.layout.entities = fwd ? a : b; }); }
     }
-    if (s.layout?.viewports?.some((v) => set.has(v.layer))) {
+    if (!s.doc && s.layout?.viewports?.some((v) => set.has(v.layer))) {
       const L = s.layout, b = [...L.viewports], a = target == null ? b.filter((v) => !set.has(v.layer)) : b;
       // pencere nesneleri başvuruyla tutulur (görünüm düzenleme): yalnız katman alanı değişir
       const was = b.map((v) => v.layer);

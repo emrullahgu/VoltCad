@@ -8,6 +8,7 @@
 //   method  süren alt istem {k: 'rect'|'fence'|'wpoly'|'cpoly'|'group'|'multiple', pts, spec, force, shift}
 //   outer   aracın seçim isteminden önceki seçim (istem bitince geri gelir)
 // Pencerenin karşı köşe isteminde Çit/PÇokgen/KÇokgen komut yokken de yazılabilir: o zaman oturum 'idle' anahtarlıdır.
+import { vpIds } from './layout/vpitems.js'; // r6-pafta
 import { pickPx } from './options/sysvars.js'; // Ü5.5: PICKBOX
 import { t } from './i18n.js';
 import { makeSpec, matchKeyword, specOptions, activeSpec, kwLabel } from './prompt.js';
@@ -165,7 +166,7 @@ export function lastId(doc, { locked = false } = {}) {
   return best;
 }
 /** ALL: donuk ve kilitli katmanlardakiler dışında hepsi — kapalı katmandakiler dahil (AutoCAD) */
-export const allIds = (doc) => doc.order.filter((id) => { const L = doc.layers.get(doc.items.get(id)?.e.layer); return !(L?.frozen || L?.locked); });
+export const allIds = (doc) => [...doc.order, ...vpIds(doc)].filter((id) => { const L = doc.layers.get(doc.items.get(id)?.e.layer); return !(L?.frozen || L?.locked); });
 export function groupIds(doc, name) {
   const g = groupsOf(doc).get(gkey(name));
   return g ? g.ids.filter((id) => editable(doc, id)) : null;
