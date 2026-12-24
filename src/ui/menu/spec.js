@@ -123,7 +123,7 @@ export const MENUS = Object.freeze([
     { label: N_('Çalışma alanları'), dynamic: 'workspaces' }, ['WSSAVE', N_('Geçerli düzeni farklı kaydet…')], 'WSSETTINGS', 'WSRESET',
   ] },
   { id: 'help', label: N_('Yardım'), items: [
-    ['HELP', N_('Yardım')], ['HELPSEARCH', N_('Yardımda ara…')], ['AUTOCADREHBERI', N_('AutoCAD\'den gelenler')], ['ORNEK', N_('Örnek çizimler')], ['TUR', N_('Hızlı tur')], '-', 'KISAYOL', ['CMDPALETTE', N_('Komut ara…')], '-',
+    ['HELP', N_('Yardım')], ['HELPSEARCH', N_('Yardımda ara…')], ['AUTOCADREHBERI', N_('AutoCAD\'den gelenler')], ['ORNEK', N_('Örnek çizimler')], 'ORNEKPROJE', ['TUR', N_('Hızlı tur')], '-', 'KISAYOL', ['CMDPALETTE', N_('Komut ara…')], '-',
     'GUNCELLEME', '-', 'HESAP', 'GIZLILIK', 'YASAL', 'CEREZ', '-', 'HAKKINDA',
   ] },
 ]);

@@ -354,7 +354,7 @@ export const REVIEW_DENY = Object.freeze([
   'vfdload', 'vfdloadcsv',
   // cmdwrap.js (Ü1.3): katman komut satırı, birimler, dosya yazma/kapatma, blok merkezi (ekleme), UNDEFINE/REDEFINE/REINIT
   'saveascl', 'saveall', 'export', // Ü2.5 filecmds.js: dosya yazar
-  'layercl', 'units', 'unitscl', 'filenew', 'qnew', 'templates', 'savetemplate', 'qsave', 'saveas', 'fileclose', 'closeall', 'closeallother', 'adcenter', 'undefine', 'redefine', 'reinit',
+  'layercl', 'units', 'unitscl', 'filenew', 'qnew', 'templates', 'savetemplate', 'sampleproject', 'qsave', 'saveas', 'fileclose', 'closeall', 'closeallother', 'adcenter', 'undefine', 'redefine', 'reinit',
   // Ü4.6 publish.js: yayın listesini projeye yazar, dosya kaydeder (plot ile aynı sınıf)
   'publish',
   // welcome.js: örnek yeni çizim olarak açılır; tur çizim yaptırır

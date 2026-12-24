@@ -40,7 +40,7 @@ test('OOPS (senaryo-cizim + senaryo-duzenleme): elle SİL, betik ERASE ve -BLOCK
 test('OOPS: bloğu artık olmayan ekleme geri getirilmez', () => {
   const d = new CadDocument(); d.blocks.set('B', { name: 'B', entities: [line(0)] });
   const [i] = d.addEntities('x', [{ type: 'INSERT', layer: '0', name: 'B', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }]);
-  return import('../src/oops.js').then(({ noteErased }) => { noteErased(d, d.deleteIds('sil', [i])); d.blocks.delete('B'); assert.deepEqual(restoreErased(d), { ids: [], missing: 1 }); assert.equal(d.items.size, 0); });
+  return import('../src/oops.js').then(({ noteErased }) => { noteErased(d, d.deleteIds('sil', [i])); d.blocks.delete('B'); assert.deepEqual(restoreErased(d), { ids: [], missing: 1, noLayer: 0 }); assert.equal(d.items.size, 0); });
 });
 
 test('kopya kimlikleri (senaryo-cizim + senaryo-duzenleme): iki çizimde kopyalanan nesnelerin kimliği çakışmaz', () => {
