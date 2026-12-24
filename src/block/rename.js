@@ -6,7 +6,7 @@
 import { nameOk } from '../ops.js';
 import { commitAcross } from '../multicommit.js';
 import { t, N_ } from '../i18n.js';
-import { blockNameError, findBlockName, userBlocks } from './core.js';
+import { blockNameError, findBlockName, userBlocks, blockUsage } from './core.js';
 
 const up = (s) => String(s ?? '').toUpperCase();
 /** RENAME'in türleri; map: belge tablosu */
@@ -102,6 +102,9 @@ export function renameBatch({ model, active = model, onSide = () => {}, refresh 
     names.set(kind === 'blocks' ? old : up(old), name);
   }
   if (!steps.length) return { error, done: 0, n: 0 };
+  // görünürlük durumlu blokta eski addan türetilmiş statik durum blokları (AD_DURUM, dosya yazılırken kurulur) çöp kalmasın
+  const vis = kind === 'blocks' ? steps.filter((s) => s.rec?._vis).map((s) => s.key + '_') : [], use = vis.length ? blockUsage(model) : null;
+  const stale = vis.length ? [...map].filter(([k, b]) => b?._derived && !use.has(k) && vis.some((p) => k.startsWith(p))) : [];
   const fix = patcher(kind, names);
   const docs = new Set([model, active, ...(model.layouts || []).map((L) => L._doc).filter(Boolean)]);
   const per = new Map(), side = [];
@@ -132,6 +135,7 @@ export function renameBatch({ model, active = model, onSide = () => {}, refresh 
   };
   // tablo: kayıt nesnesi (tutamacıyla) ve sırası aynı kalır; srcNames: dosyadaki kayıt yerinde adlandırılsın (dxf/patchwriter.js)
   const run = (fwd) => {
+    if (fwd) for (const [k] of stale) map.delete(k); else for (const [k, b] of stale) map.set(k, b);
     order(new Map(steps.map((s) => (fwd ? [s.key, s.newKey] : [s.newKey, s.key]))));
     for (const s of steps) {
       const rec = map.get(fwd ? s.newKey : s.key);

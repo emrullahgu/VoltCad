@@ -1,9 +1,9 @@
 // Ü3.4 — Eşit olmayan ölçek ve eğimin kesin uygulanması (EXPLODE: xScale ≠ yScale blok). Doğrular doğru, daire ve yaylar elips
 // (yayı), spline'lar spline kalır; yaylı polyline parçalarına ayrılır (AutoCAD gibi). Yazı, tarama ve ölçü burada yoktur → null:
 // çağıran (modify.js explodeEntity) çizim ilkellerini kullanır. Belge: docs/features/duzenleme-secenekleri.md
-import { apply, mul, rotate, scale, tess, newTessPass } from './geometry.js';
+import { apply, mul, rotate, scale, tess, newTessPass, flatInsert } from './geometry.js';
 import { normalizeOcs, transformEntity } from './document.js';
-import { piecesOf, explodeEntity, primsToEntities, KEEP_WHOLE } from './modify.js';
+import { piecesOf, explodeEntity, primsToEntities, keepByBlock, KEEP_WHOLE } from './modify.js';
 import { curveOf } from './curves.js';
 
 const TAU = Math.PI * 2, UP = { x: 0, y: 0, z: 1 };
@@ -48,6 +48,7 @@ function affineText(e, m) {
  * @returns {object[]|null} null: bu tür için kesin karşılık yok
  */
 export function affineEntity(doc, e0, m, depth = 0) {
+  if (e0.type === 'INSERT' && !e0.attribs?.some((q) => (q.extrusionDirection || q.text?.extrusionDirection)?.z < -0.5)) e0 = flatInsert(e0); // ters OCS'li iç blok da blok kalır
   const e = clone(e0), P2 = (p) => { const [x, y] = apply(m, p.x, p.y); return { ...p, x, y }; }, V = (x, y) => [m[0] * x + m[2] * y, m[1] * x + m[3] * y];
   if (!(Math.abs(m[0] * m[3] - m[1] * m[2]) > 1e-300) || e.extrusionDirection?.z < -0.5 && !['CIRCLE', 'ARC', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE2D'].includes(e.type)) return null;
   normalizeOcs(e); delete e.handle;
@@ -97,7 +98,7 @@ function affinePrims(doc, e, m) {
   if (KEEP_WHOLE.has(e.type)) { const x = clone(e); delete x.handle; transformEntity(x, m); return [x]; }
   const prims = [], pass = newTessPass();
   tess(e, { m, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles, pass }, prims);
-  return pass.truncated ? null : primsToEntities(prims);
+  return pass.truncated ? null : keepByBlock(primsToEntities(prims), e);
 }
 /** İç içe blok: eksenleri dik kalıyorsa blok kalır (yeni ölçek ve açı), eğiliyorsa parçalanıp dönüştürülür */
 function affineInsert(doc, e, m, depth) {

@@ -47,9 +47,9 @@ export function allocId(doc) {
 export const editNum = (v, d = 4) => (Number.isFinite(+v) ? String(+(+v).toFixed(d)).replace('.', decimalSep()) : '');
 
 // ---------------------------------------------------------------- blok tablosu
-/** Kullanıcıya gösterilecek bloklar (sistem / dış başvuru blokları hariç), ada göre sıralı */
+/** Kullanıcıya gösterilecek bloklar (sistem / dış başvuru blokları ve görünürlük durumundan türetilenler hariç), ada göre sıralı */
 export function userBlocks(doc) {
-  return [...doc.blocks.entries()].filter(([n, b]) => !isSystemBlock(n) && !isXref(b) && !b?._countTable)
+  return [...doc.blocks.entries()].filter(([n, b]) => !isSystemBlock(n) && !isXref(b) && !b?._countTable && !b?._derived)
     .map(([n]) => n).sort((a, b) => a.localeCompare(b, 'tr'));
 }
 

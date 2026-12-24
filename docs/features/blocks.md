@@ -110,7 +110,7 @@ Eklemeyi seçin (önceden seçiliyse doğrudan açılır). Tabloda her özniteli
 6. Dokunulmayan nesneler tanımda aynen (tutamaç ve ek veriyle) kalır, değişenler tutamacını korur; DXF yaması yalnız değişeni yazar.
 7. Geri alma tutarlıdır: BSAVE geri alınınca oturum yeniden açılır; oturum başlangıcı geri alınınca oturum kapanır.
 
-Sınırlar: dinamik parametreler (esnetme, dizi, eylem) yoktur. Görünürlük durumlu bloklar BEDIT'te açılmaz (DYNBLOCK kullanın). Anonim (`*U`, `*D`…) ve dış başvuru blokları düzenlenmez. Oturum açıkken kaydedilen (ya da çökmeden sonra kurtarılan) `.vcad` açılınca oturum kaldığı yerden sürer (tanımdan gelen kopyalar tanınır; REFSET ile çıkarılanlar vazgeçince çizimde kalmaz). DXF'te oturum bilgisi yoktur, kopyalar olağan nesne olarak yazılır; DXF kaydından önce BSAVE ya da BCLOSE yapın. Başka bir çizim açılınca oturum sona erer. BSAVE / BCLOSE oturumun açıldığı sekmede çalışır.
+Sınırlar: dinamik parametreler (esnetme, dizi, eylem) yoktur. Görünürlük durumlu bloklar BEDIT'te açılmaz (DYNBLOCK kullanın). Anonim (`*U`, `*D`…) ve dış başvuru blokları düzenlenmez. Oturum açıkken kaydedilen (ya da çökmeden sonra kurtarılan) `.vcad` açılınca oturum kaldığı yerden sürer (tanımdan gelen kopyalar tanınır; REFSET ile çıkarılanlar vazgeçince çizimde kalmaz). DXF ve DWG'de oturum bilgisi yoktur: açıkken yapılan kayda blok tanımı o anki (BSAVE edilmiş gibi) hâliyle yazılır, çalışma kopyaları çizime karışmaz; oturum ekranda sürer. Başka bir çizim açılınca oturum sona erer. BSAVE / BCLOSE oturumun açıldığı sekmede çalışır.
 
 ## WBLOCK
 

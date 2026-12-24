@@ -7,6 +7,7 @@ import { layerAci } from './dxf/tableprops.js';
 import { tess, I, fullTessPass } from './geometry.js';
 import { hatchSegments } from './pdf.js';
 import { staticBlockFor } from './symbols.js';
+import { registry as EXT } from './ext-api.js';
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
@@ -233,7 +234,8 @@ function collectBlocks(ents, blocks, used, map = (x) => x) {
 }
 
 /** @param doc CadDocument  @returns string (ASCII DXF) */
-export function writeDxf(doc) {
+export function writeDxf(doc, view = false) {
+  if (EXT.writeView && !view) return EXT.writeView(doc, () => writeDxf(doc, true)); // açık BEDIT oturumu (src/ext/blocks.js)
   const w = new W();
   // dinamik blok → duruma özel statik blok (blok tanımlarındaki eklemeler, ör. ilişkili dizi VC_ARRAY_n, dahil)
   const dyn = (e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? { ...e, name: staticBlockFor(doc, e) } : e);

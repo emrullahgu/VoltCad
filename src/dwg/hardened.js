@@ -1,5 +1,5 @@
 // LibreDWG (WASM) dönüştürücüsünü bozuk dosyaya karşı sağlamlaştırır (Ü7 fuzz). DOM yok.
-// node_modules değiştirilmez: lib'den türetilen bir nesne üzerinde yalnız iki uç yöntem sarılır.
+// node_modules değiştirilmez: lib'den türetilen bir nesne üzerinde yalnız birkaç uç yöntem sarılır.
 //   1) Tek bir bozuk varlık (ör. köşe çizgi dizisi olmayan MLINE) dönüştürücüde TypeError atıyor, dosyanın TAMAMI
 //      açılmıyordu. Son dönüştürülen varlık izlenir; hata olursa o varlık atlanıp dönüşüm yinelenir ve atlananlar bildirilir.
 //   2) Sahiplik zinciri (get_next_owned_entity) bozuk dosyada döngüsel olabilir: dizi bellek bitene dek büyür. Bir blokta
@@ -23,16 +23,35 @@ export const MAX_BAD_ENTITIES = 24;
 
 /**
  * lib.convert(ptr) yerine kullanılır.
+ * @param {{maxBad?: number, dwg?: boolean, linked?: boolean}} [o] dwg: çizgi tipi bayrakları okunur (DXF'te ad yazılıdır); linked: R13–R2000 DWG (varlıklar bağlı listededir): öznitelik tanımlarının sırası onarılır
  * @returns {{db: object, skipped: number, damaged: number}} skipped: okunamadığı için atlanan varlık sayısı; damaged: açılan ama
  *   dizi verisi (köşe, denetim noktası, hücre …) okunamadığı için boş kalan nesne sayısı (en az)
  */
-export function convertHardened(lib, ptr, { maxBad = MAX_BAD_ENTITIES } = {}) {
+export function convertHardened(lib, ptr, { maxBad = MAX_BAD_ENTITIES, dwg = false, linked = false } = {}) {
   const bad = new Set(), damaged = new Set();
   let last = null, budget = 0, cut = false, nObj = null;
   const L = Object.create(lib);
   L.dwg_object_to_entity = (p) => { if (bad.has(p)) return 0; last = p; return lib.dwg_object_to_entity(p); };
   L.get_first_owned_entity = (o) => { budget = nObj ??= Math.max(1, lib.dwg_get_num_objects(ptr) || 0); return lib.get_first_owned_entity(o); };
   L.get_next_owned_entity = (o, p) => { if (--budget < 0) { cut = true; return 0; } return lib.get_next_owned_entity(o, p); };
+  // DWG'de ByBlock ve Continuous çizgi tipi tutamaçla değil 2 bitlik bayrakla yazılır; kitaplık ikisini de ByLayer sanır
+  const flagLt = new Map(); // varlık tutamacı → çizgi tipi adı
+  if (dwg) L.dwg_object_entity_get_ltype_object_ref = (p) => {
+    const r = lib.dwg_object_entity_get_ltype_object_ref(p);
+    if (!r?.handleref?.value && last) {
+      const f = Number(lib.dwg_dynapi_common_data(lib.dwg_object_to_entity_tio(last), 'ltype_flags'));
+      if (f === 1 || f === 2) flagLt.set(lib.dwg_object_entity_get_handle_object(p).value.toString(16).toUpperCase(), f === 1 ? 'ByBlock' : 'Continuous');
+    }
+    return r;
+  };
+  // kitaplık ATTDEF'in varsayılan değerini (default_value) okuyup atar, yazıyı yalnız TEXT'te bulunan text_value'dan alır: değer kaybolurdu
+  let defOf = null, defVal;
+  L.dwg_dynapi_entity_data = (p, f) => {
+    if (f === 'text_value' && defOf !== null && p === defOf) return defVal ?? '';
+    const v = lib.dwg_dynapi_entity_data.call(L, p, f);
+    if (f === 'default_value') { defOf = p; defVal = v; }
+    return v;
+  };
   for (const [k, size] of Object.entries(ELEM)) {
     const f = `dwg_ptr_to_${k}_array`;
     if (typeof lib[f] === 'function') L[f] = (p, n) => {
@@ -42,10 +61,12 @@ export function convertHardened(lib, ptr, { maxBad = MAX_BAD_ENTITIES } = {}) {
     };
   }
   for (;;) {
-    last = null; damaged.clear();
+    last = null; damaged.clear(); flagLt.clear();
     try {
       const db = L.convert(ptr);
       if (L.decoder) lib.decoder = L.decoder; // convert() kod sayfası çözücüsünü örneğe yazar; sonraki lib çağrıları da onu kullanır
+      if (flagLt.size) for (const list of [db.entities, ...(db.tables?.BLOCK_RECORD?.entries || []).map((b) => b.entities)]) for (const e of list || []) for (const x of e.attribs?.length ? [e, ...e.attribs] : [e]) if (!x.lineType && flagLt.has(x.handle)) x.lineType = flagLt.get(x.handle);
+      if (linked) fixAttdefOrder(lib, ptr, db);
       return { db, skipped: bad.size + (cut ? 1 : 0), damaged: damaged.size };
     } catch (err) {
       // dönüştürme WASM belleğini yalnız okur: okuma kapanı (RuntimeError) da o varlık atlanarak aşılabilir
@@ -53,5 +74,37 @@ export function convertHardened(lib, ptr, { maxBad = MAX_BAD_ENTITIES } = {}) {
       if (last == null || bad.has(last) || bad.size >= maxBad) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
       bad.add(last);
     }
+  }
+}
+
+/**
+ * LibreDWG R13–R2000 sahiplik gezintisinde ATTDEF'leri atlar; dönüştürücü onları sona, son varlık olanı en öne koyar: öznitelik
+ * sırası (istem sırası) her aç–kaydet turunda dönerdi. Gerçek sıra varlıkların next_entity bağındadır (nolinks: tutamaç + 1).
+ */
+function fixAttdefOrder(lib, ptr, db) {
+  const hex = (h) => h.toString(16).toUpperCase();
+  for (const b of db.tables?.BLOCK_RECORD?.entries || []) {
+    const list = b.entities || [];
+    if (list.filter((e) => e.type === 'ATTDEF').length < 2) continue;
+    try {
+      const find = (h) => lib.dwg_resolve_handle_silent(ptr, BigInt(h)), first = lib.get_first_owned_entity(find(Number.parseInt(b.handle, 16)));
+      const rank = new Map(), left = new Set(list.map((e) => e.handle));
+      for (let o = first, h = first ? Number(lib.dwg_object_get_handle_object(first).value) : 0; o && !rank.has(hex(h)) && lib.dwg_object_get_supertype(o) === 0;) { // 0: varlık
+        rank.set(hex(h), rank.size);
+        if (left.delete(hex(h)) && !left.size) break;
+        const tio = lib.dwg_object_to_entity_tio(o);
+        if (!tio) break;
+        const ref = Number(lib.dwg_dynapi_common_data(tio, 'nolinks')) ? null : lib.dwg_dynapi_common_data(tio, 'next_entity');
+        h = ref === null ? h + 1 : ref ? Number(lib.dwg_ref_get_absref(ref)) : 0;
+        o = h ? find(h) : 0;
+      }
+      if (left.size) continue; // zincir eksik: kitaplığın sırası kalır
+      for (const l of new Set([list, db.entities])) {
+        const at = [];
+        l.forEach((e, i) => { if (rank.has(e.handle)) at.push(i); });
+        const sorted = at.map((i) => l[i]).sort((x, y) => rank.get(x.handle) - rank.get(y.handle));
+        at.forEach((i, k) => { l[i] = sorted[k]; });
+      }
+    } catch { /* bağ okunamadı: kitaplığın sırası kalır */ }
   }
 }

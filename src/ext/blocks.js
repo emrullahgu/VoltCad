@@ -18,7 +18,7 @@
 //   blockprops BLOCKPROPS, BLOKOZELLIK             blok tanımı özellikleri (açıklama, birim, parçalanabilir…)
 // Çekirdek B / BLOCK, I / INSERT, PU / PURGE takma adları editor.js'te kalır (entegrasyon noktası: belge "Entegrasyon").
 import { registerCommand, registerAction, registerMenuItem, registerTab, registerExploder, registerPrimFilter, registerTxHook,
-  registerLoadHook, registerNativeHook, getHost, registerDocState,
+  registerLoadHook, registerNativeHook, getHost, registerDocState, registry,
 } from '../ext-api.js';
 import {
   planBlock, planInsert, commitBlocks, makeAttdef, tagError, belowPoint, attdefList, attributedBlocks, userBlocks, reorderAttdefs, updateAttdef,
@@ -80,6 +80,16 @@ registerExploder('INSERT', (doc, e) => explodeGuard(doc, e));
 registerPrimFilter((e, prims, doc) => (e?.type === 'INSERT' && doc === S.bedit?.doc && e.name === S.bedit.name && alive(S.bedit) ? [] : undefined));
 // BEDIT çalışma kümesi: her yerel adımda üyelik izlenir (uzak eş adımlarında bu kanca çalışmaz)
 registerTxHook({ before: (doc, changes) => { if (S.bedit?.doc === doc && alive(S.bedit)) trackChanges(doc, S.bedit, changes); } });
+// DXF / DWG'de oturum bilgisi yoktur: açıkken yapılan kayda tanım BSAVE edilmiş hâliyle, çizim çalışma kopyaları olmadan yazılır.
+// Bellekteki çizim ve oturum değişmez (yazıcı eşzamanlıdır; görünüm yazım bitince geri alınır).
+registry.writeView = (doc, run) => {
+  const s = S.bedit, p = s && s.model === doc && alive(s) ? planSave(s.doc, s) : null;
+  if (!p || p.error) return run();
+  const d = s.doc, { items, order } = d, gone = new Set(p.changes.filter((c) => !c.after).map((c) => c.id));
+  d.items = new Map([...items].filter(([id]) => !gone.has(id))); d.order = order.filter((id) => !gone.has(id));
+  if (p.edited) doc.blocks.set(s.name, p.def);
+  try { return run(); } finally { d.items = items; d.order = order; doc.blocks.set(s.name, p.before); }
+};
 // Başka çizim açılınca oturum biter (uygulamada tek CadDocument vardır, dosya onun içine yüklenir). Açık oturumla
 // kaydedilmiş ya da kurtarılmış .vcad'de oturum kaldığı yerden sürer.
 registerLoadHook((db, doc) => { endSession(doc); });
@@ -334,7 +344,7 @@ function placeFlow(ed, st, stage = null) {
   if (!ok && stage?.pending) stage.revert();
   return ok;
 }
-setPlacer({ place: placeFlow, defaults: defaultIns });
+setPlacer({ place: placeFlow, defaults: defaultIns, editing: () => beditName() });
 
 // ---------------- ATTDEF ----------------
 async function attdefDialog(ed) {
@@ -413,6 +423,7 @@ async function eattedit(ed) {
 
 // ---------------- BATTMAN ----------------
 async function battmanDialog(ed, startName = null) {
+  if (session()) { msg(t('Blok düzenleyici açık: önce BSAVE ya da BCLOSE yapın'), true); return; } // BSAVE eski ATTDEF kopyalarını yazıp yöneticideki değişikliği ezerdi
   const H = getHost(), { h } = H, doc = ed.doc;
   const names = userBlocks(doc);
   if (!names.length) { msg(t('Çizimde blok tanımı yok'), true); return; }

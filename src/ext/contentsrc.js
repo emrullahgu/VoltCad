@@ -166,6 +166,7 @@ export function importInto(src, kind, names, { redefine = false } = {}) {
   if (blocked() || !names.length) return 0;
   const dst = modelDoc();
   if (src.doc === dst && kind !== 'layouts') { say(t('Bu içerik zaten geçerli çizimde.')); return 0; }
+  if (redefine && kind === 'blocks' && placer?.editing?.()) { say(t('Blok düzenleyici açık: önce BSAVE ya da BCLOSE yapın'), true); return 0; } // BSAVE yeni tanımı ezerdi
   const label = `${kindNoun(kind)}: ${names.length === 1 ? names[0] : names.length}`;
   let res;
   try {
@@ -178,7 +179,7 @@ export function importInto(src, kind, names, { redefine = false } = {}) {
   return res.added.length;
 }
 
-let placer = null; // blocks.js: {place(ed, st, stage), defaults(doc, name)}
+let placer = null; // blocks.js: {place(ed, st, stage), defaults(doc, name), editing(): BEDIT'te açık blok}
 export function setPlacer(p) { placer = p; }
 /**
  * Bloğu yerleştirir: tanım (yoksa) kurulur ve ilk ekleme ile AYNI geri alma adımına yazılır; vazgeçilirse tanım kalmaz.

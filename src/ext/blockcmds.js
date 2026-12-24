@@ -176,7 +176,7 @@ registerTool('-purge', purgeCl);
 /** Her tür için tek giriş → hata metni ya da null */
 export function renameAny(ed, kind, from, to) {
   const md = modelOf(ed), name = String(to ?? '').trim();
-  const find = (l) => l.find((n) => n.toUpperCase() === String(from).toUpperCase());
+  const find = (l) => l.find((n) => n === from) ?? l.find((n) => n.toUpperCase() === String(from).toUpperCase());
   const old = find(renameNames(md, kind));
   if (!old) return t('Yeniden adlandırılamaz ya da bulunamadı: {name}', { name: from });
   if (!name) return t('Geçersiz ad: {name}', { name });

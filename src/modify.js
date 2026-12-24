@@ -435,6 +435,16 @@ function byBlockFrom(x, e) {
   if (x.lineweight === 30 || x.lineweight === -2) { if (e.lineweight != null) x.lineweight = e.lineweight; else delete x.lineweight; }
   return x;
 }
+/** İlkellere indirgenen ByBlock nesnenin parçaları ByBlock kalır (ilkelde bu bilgi yoktur): sonra eklemeninkini alırlar */
+export function keepByBlock(parts, e) {
+  if (/INSERT|DIMENSION|TABLE/.test(e.type)) return parts; // blok tabanlı: içindekilerin kendi özellikleri
+  for (const x of parts) {
+    if (e.colorIndex === 0 && x.colorIndex === 256) x.colorIndex = 0;
+    if (!x.lineType && String(e.lineType || '').toUpperCase() === 'BYBLOCK') x.lineType = 'BYBLOCK';
+    if (e.lineweight != null) x.lineweight = e.lineweight;
+  }
+  return parts;
+}
 /** Öznitelik (ATTRIB / sabit ATTDEF) → aynı görünen yazı */
 function attText2(a, e) {
   const t = a.text && typeof a.text === 'object' ? a.text : a;
@@ -487,7 +497,7 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
           if (x._anno && typeof x._anno === 'object') { delete x._anno.paper; delete x._anno.k; }
         }
         else if ((parts = affineEntity(doc, be, m))) { if (out.length + parts.length > TESS_LIMITS.explode * 2) return null; } // Ü3.4: kesin geometri (elips, spline, iç içe blok)
-        else { const prims = []; tess(be, { m, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles, pass }, prims); if (pass.truncated || out.length + prims.length > TESS_LIMITS.explode * 2) return null; parts = primsToEntities(prims); } // kesik açılımla değiştirme: veri kaybı
+        else { const prims = []; tess(be, { m, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles, pass }, prims); if (pass.truncated || out.length + prims.length > TESS_LIMITS.explode * 2) return null; parts = keepByBlock(primsToEntities(prims), be); } // kesik açılımla değiştirme: veri kaybı
         for (const x of parts) {
           if (!x.layer || x.layer === '0') x.layer = e.layer;
           byBlockFrom(x, e);

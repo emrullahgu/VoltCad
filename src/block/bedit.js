@@ -134,7 +134,7 @@ export function workingSet(doc, session) {
 
 /**
  * Kaydetme planı (belge değişmez): yeni tanım + kopyaların silinmesi.
- * @returns {{error?:string, def?:object, before?:object, changes?:any[], count?:number}}
+ * @returns {{error?:string, def?:object, before?:object, changes?:any[], count?:number, edited?:boolean}} edited: tanım gerçekten değişti
  */
 export function planSave(doc, session) {
   const blk = doc.blocks.get(session.name);
@@ -158,7 +158,8 @@ export function planSave(doc, session) {
   for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e?._bout === session.key) { const after = clone(e); delete after._bout; changes.push({ id, before: clone(e), after }); } }
   const tagsNow = entities.filter((e) => e.type === 'ATTDEF').map((e) => String(e.tag).toUpperCase());
   const tagsChanged = tagsNow.join('\u0001') !== session.attdefTags.map((x) => String(x).toUpperCase()).join('\u0001');
-  return { def, before: blk, changes, count: entities.length, tagsChanged };
+  const edited = entities.length !== (blk.entities || []).length || JSON.stringify(entities) !== JSON.stringify(blk.entities);
+  return { def, before: blk, changes, count: entities.length, tagsChanged, edited };
 }
 
 /** Kaydetmeden kapatma planı: çalışma kümesi (kopyalar + oturumda çizilip kümeye giren nesneler) silinir; REFSET ile katılanlar çizimde kalır, başka nesneye dokunulmaz */

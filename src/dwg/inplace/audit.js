@@ -22,7 +22,7 @@ function oddities(c, line, lineType) {
   if (c.numReactors) out.push('reactors');
   if (c.noXdic === undefined ? c.xdic : !c.noXdic) out.push('xdictionary');
   if (c.picture) out.push('preview');
-  if (c.ltflags && !lineType) out.push('linetype');
+  if (c.ltflags && (c.ltflags !== 3 || !lineType)) out.push('linetype');
   if (c.psflags) out.push('plotstyle');
   if (c.mflags) out.push('material');
   if (c.shadow) out.push('shadow');
