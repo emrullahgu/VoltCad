@@ -121,6 +121,8 @@ export function ratedFlux(type) {
   if (!(type._fluxDist > 0)) type._fluxDist = luminousFlux(type.ph);
   return type._fluxDist * lampSetScale(type.ph, type.lampSet ?? 0) * (type.fluxScale ?? 1);
 }
+/** Acil akı anma akısını aşamaz (pay: katalog yuvarlaması); aşan değer geçersizdir, "veri yok" sayılır */
+const EM_FLUX_TOL = 1.05;
 /**
  * Acil işletme akı çarpanı k_acil = Φ_acil / Φ_anma.
  * Öncelik: kayıttaki emFlux → kayıttaki BLF → tipin kendi acil verisi (type.emergency: GLDF vb.) → 1 (veri yok, uyarı).
@@ -131,11 +133,11 @@ export function emergencyFactor(type, rec = null) {
   const own = normEmergency(type?.emergency);
   const rated = ratedFlux(type);
   const pick = (e, src) => {
-    if (e.emFlux > 0 && rated > 0) return { k: e.emFlux / rated, src, emFlux: e.emFlux, rated };
+    if (e.emFlux > 0 && rated > 0 && e.emFlux <= rated * EM_FLUX_TOL) return { k: e.emFlux / rated, src, emFlux: e.emFlux, rated };
     if (e.blf > 0) return { k: e.blf, src: src === 'emFlux' ? 'blf' : src, emFlux: rated * e.blf, rated };
     return null;
   };
-  return pick(em, 'emFlux') || pick(own, 'tip') || { k: 1, src: 'yok', emFlux: rated, rated };
+  return pick(em, 'emFlux') || pick(own, 'tip') || { k: 1, src: 'yok', emFlux: rated, rated, over: rated > 0 && (em.emFlux > 0 || own.emFlux > 0) };
 }
 /** Tip için birleşik acil verisi (kayıt alanı boşsa tipin kendi verisi) */
 export function emergencyData(type, rec = null) {
@@ -638,7 +640,8 @@ export function toFindings(results, { out: outLang = false } = {}) {
       if (r.value == null) push('EM.RA', 'unchecked', T(N_('Acil armatür tipi {typeId}: Ra kontrol edilemedi — fotometri dosyasında renksel geriverim yok (gerekli ≥ {limit})'), { typeId: r.typeId, limit: r.limit }), r, { key: r.typeId, clause: 'EN 1838 4.2 / 4.3', limit: r.limit });
       else if (r.value < r.limit) push('EM.RA', 'warning', T('Acil armatür tipi {typeId}: Ra {value} < {limit}', { typeId: r.typeId, value: r.value, limit: r.limit }), r, { key: r.typeId, clause: 'EN 1838 4.2 / 4.3', value: r.value, limit: r.limit });
     } else if (r.kind === 'flux') {
-      if (r.src === 'yok') push('EM.AKI', 'unchecked', T('Acil armatür tipi {typeId}: acil akı (Φ_acil) ya da BLF girilmemiş — anma akısının tamamı kullanıldı', { typeId: r.typeId }), r, { key: r.typeId, clause: 'EN 1838 4.1' });
+      if (r.src === 'yok' && r.over) push('EM.AKI', 'unchecked', T('Acil armatür tipi {typeId}: girilen acil akı (Φ_acil) anma akısından büyük, geçersiz — anma akısının tamamı kullanıldı', { typeId: r.typeId }), r, { key: r.typeId, clause: 'EN 1838 4.1' });
+      else if (r.src === 'yok') push('EM.AKI', 'unchecked', T('Acil armatür tipi {typeId}: acil akı (Φ_acil) ya da BLF girilmemiş — anma akısının tamamı kullanıldı', { typeId: r.typeId }), r, { key: r.typeId, clause: 'EN 1838 4.1' });
       if (r.sample) push('EM.ORNEK', 'info', T('Acil armatür tipi {typeId}: {SAMPLE_LABEL} — gerçek fotometri yükleyin', { typeId: r.typeId, SAMPLE_LABEL }), r, { key: r.typeId, clause: '' });
     }
   }

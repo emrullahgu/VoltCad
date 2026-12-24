@@ -116,9 +116,9 @@ test('gPV sigorta: gereksinim (Np, Ns değil), anma aralığı ve kutup sayısı
   // bir kutbu topraklı dizi → tek kutup
   assert.equal(stringProtection({ mod: MOD, np: 3, iscMax: ISCMAX, earthing: 'neg' }).count, 3);
   assert.equal(protectedPoles('floating'), 2); assert.equal(protectedPoles('pos'), 1);
-  // "sigorta yok" seçilmiş ama gerekli → uyarı
+  // "sigorta yok" seçilmiş ama gerekli → hata
   const n = stringProtection({ mod: MOD, np: 3, iscMax: ISCMAX, mode: 'none' });
-  assert.deepEqual(n.checks.map((c) => [c.code, c.ok, c.severity]), [['PVE.FUSE.NEED', false, 'warning']]);
+  assert.deepEqual(n.checks.map((c) => [c.code, c.ok, c.severity]), [['PVE.FUSE.NEED', false, 'error']]);
   // aralık dışı kullanıcı değeri, düşük anma gerilimi
   const bad = stringProtection({ mod: MOD, np: 3, iscMax: ISCMAX, In: 25, Un: 800, vocMax: VOCMAX });
   assert.equal(bad.checks.find((c) => c.code === 'PVE.FUSE.WIN').ok, false);

@@ -154,7 +154,7 @@ function view() {
     add(t('Aşırı gerilim kategorisi (Uw)'), sel(c.ac, 'uwCat', Object.entries(UW_KV).map(([k, v]) => [k, `${k} — ${fmtNum(v)} kV`])));
     add(t('Evirici – pano SPD arası [m]'), num(c.ac, 'Lspd', { placeholder: t('AC kablo boyu') }));
     spdBox(c.ac, 'spd', { label: t('Bağlantı panosu AC SPD tanımlı'), items: [['Uc', 'Uc [V]'], ['Up', 'Up [kV]'], ['lead', t('Bağlantı boyu [m]')]] }, ['1', '1+2', '2', '3']);
-    spdBox(c.ac, 'spdInv', { label: t('Evirici AC çıkışı SPD tanımlı'), items: [['Uc', 'Uc [V]'], ['Up', 'Up [kV]']] }, ['1+2', '2', '3']);
+    spdBox(c.ac, 'spdInv', { label: t('Evirici AC çıkışı SPD tanımlı'), items: [['Uc', 'Uc [V]'], ['Up', 'Up [kV]'], ['lead', t('Bağlantı boyu [m]')]] }, ['1+2', '2', '3']);
     add(t('Şebeke bağlantısı'), sel(c.ac, 'connection', [['AG', 'AG'], ['OG', t('OG (trafo üzerinden)')]]));
     add(t('Trafo gücü [kVA]'), num(c.ac, 'trafo_kVA'));
     full(h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!c.report, 'data-k': 'report', onchange: (e) => { c.report = e.target.checked; persist(); } }), t('Elektrik hesap raporuna ekle (3A. Ek hesaplar)')));

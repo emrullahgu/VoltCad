@@ -120,6 +120,10 @@ export function sizeCable(o = {}) {
   const vdLimit = numv(o.vdLimit);
   const fixed = numv(o.S);
   const minS = numv(o.minS) ?? 0;
+  // Boşaltılmış (null / '') ortam sıcaklığı ya da devre sayısı: hesap en iyimser katsayıyla (k = 1) yapılır; yalnız "yetmiyor"
+  // sonucu kesindir, "yetiyor" denemez. Alan hiç verilmemişse (undefined) tablo tabanı geçerlidir.
+  const blank = (v) => v !== undefined && numv(v) == null;
+  const gap = [blank(o.Tamb) && t('ortam sıcaklığı'), o.group !== undefined && !(numv(o.group) >= 1) && t('gruplanan devre sayısı')].filter(Boolean);
   const evalS = (S) => {
     const iz = izPv(S, o);
     if (!iz) return null;
@@ -149,7 +153,10 @@ export function sizeCable(o = {}) {
   if (!r) return { ok: false, S, auto, iz: null, theta: null, drop: null, okIz: false, okVd: false, sIz, sVd, Ireq, Iop, L, U, vdLimit, notes: [...notes, t('Kesit {S} mm² veri tablosunda yok', { S: fmt(S) })] };
   if (!r.iz.verified) notes.push(t('Iz gösterge veriden (doğrulanmamış) alındı'));
   if (L == null) notes.push(t('Kablo uzunluğu girilmedi: kesit yalnız akım taşımaya göre, gerilim düşümü hesaplanmadı'));
-  return { ok: birlesik([r.okIz, r.okVd]), S, auto, iz: r.iz, theta: r.theta, drop: r.drop, okIz: r.okIz, okVd: r.okVd, sIz, sVd, Ireq, Iop, L, U, vdLimit, notes };
+  const okIz = gap.length && r.okIz ? null : r.okIz, okVd = gap.length && r.okVd !== false ? null : r.okVd;
+  const drop = gap.length && okVd === null ? { R: null, dU: null, pct: null, P: null } : r.drop;
+  if (gap.length) notes.push(t('kontrol edilemedi: {v} girilmemiş', { v: gap.join(', ') }));
+  return { ok: birlesik([okIz, okVd]), S, auto, iz: r.iz, theta: r.theta, drop, okIz, okVd, sIz, sVd, Ireq, Iop, L, U, vdLimit, gap, notes };
 }
 
 /** Kablo gösterimi: "H1Z2Z2-K 1×6 mm²" */

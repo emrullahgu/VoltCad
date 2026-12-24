@@ -93,7 +93,7 @@ test('FD = 1 − FD,S·FD,C·(A_D/A); saat kaynağı', () => {
   const d = daylightFactor({ daylight: 'otomatik_karartma', FDS: 0.6, A: 100, AD: 40 });
   near(d.FD, 1 - 0.6 * DEFAULTS.FD.kontrol.otomatik_karartma.FDC * 0.4);
   assert.equal(daylightFactor({ daylight: 'yok', FDS: 0.6 }).FD, 1);
-  near(daylightFactor({ daylight: 'elle', FDS: 0.5 }).FD, 1 - 0.5 * 0.2, 1e-12, 'A_D yoksa tüm alan gün ışıklı');
+  near(daylightFactor({ daylight: 'elle', FDS: 0.5 }).FD, 1, 1e-12, 'A_D yoksa tasarruf sayılmaz (güvenli taraf)');
   assert.equal(usageHours({ tD: 100, tN: 10 }).src, 'elle');
   assert.equal(usageHours({}).tD, null);
 });

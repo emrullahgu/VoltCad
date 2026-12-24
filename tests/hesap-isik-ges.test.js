@@ -18,7 +18,7 @@ import { assembleModel } from '../src/light/lightreport.js';
 import { checkOutdoor, uncheckedOf, verdictOf } from '../src/light/outdoor.js';
 import { reportRows } from '../src/ext/outdoor.js';
 import { lumenCalc } from '../src/lighting.js';
-import { foFromFA, leni, lpdCheck, lpdFindings, zoneEnergy } from '../src/light/energy.js';
+import { foFromFA, leni, lpdCheck, lpdFindings, normZone, zoneEnergy } from '../src/light/energy.js';
 import { newScene } from '../src/light/scenes.js';
 import { sunPosition } from '../src/pv/sun.js';
 import { parseWeatherCsv } from '../src/pv/weather.js';
@@ -154,7 +154,7 @@ test('string: W / kW karışıklığı (DC/AC > 3 ya da < 0,1) hatadır', () => 
 
 // ------------------------------------------------------------------ FV elektrik tasarımı
 
-const SPD = { spd: { lps: 'no', dc: { type: '2', Ucpv: 1100, Iscpv: 60, Up: 3.5, lead: 0.3 }, UwInv: 6, Lcable: 8 }, ac: { L: 10, Lspd: 5, spd: { type: '2', Uc: 275, Up: 1.5, lead: 0.3 } } };
+const SPD = { fuse: { Un: 1100 }, spd: { lps: 'no', dc: { type: '2', Ucpv: 1100, Iscpv: 60, Up: 3.5, lead: 0.3 }, UwInv: 6, Lcable: 8 }, ac: { L: 10, Lspd: 5, spd: { type: '2', Uc: 275, Up: 1.5, lead: 0.3 } } };
 const birlestir = (a, b) => { const o = { ...a }; for (const [k, v] of Object.entries(b || {})) o[k] = v && typeof v === 'object' && !Array.isArray(v) ? birlestir(a?.[k] || {}, v) : v; return o; };
 const kutulu = tasarim({ inverter: { Isc_max_mppt_A: 40, Imax_mppt_A: 40, Vac_V: 400 }, config: { np: 3 } });
 const elek = (cfg, d = kutulu) => analyzePvElec(d, birlestir(birlestir(SPD, { string: { L: 30 }, main: { L: 40 } }), cfg), { sit: { lps: false } });
@@ -336,4 +336,85 @@ test('aydınlatma raporu: kural tablosunda olmayan profil "uygun" bırakmaz', ()
   const mk = (profile) => assembleModel({ photometry: { runs: [run] }, rooms: { Ofis: { Em: 500, ...(profile ? { profile } : {}) } } }).rooms[0];
   assert.equal(mk('').ok, true);
   assert.equal(mk('YOK-1').ok, null);
+});
+
+// ------------------------------------------------------------------ bağımsız denetimde bulunanlar
+
+test('GESDC: boşaltılan ortam sıcaklığı ya da devre sayısı kabloyu "uygun" yapmaz', () => {
+  for (const [cfg, kodlar] of [[{ string: { Tamb: null } }, ['PVE.STR.IZ', 'PVE.STR.VD']], [{ string: { group: '' } }, ['PVE.STR.IZ']], [{ main: { Tamb: '' } }, ['PVE.MAIN.IZ', 'PVE.MAIN.VD']], [{ main: { group: null } }, ['PVE.MAIN.IZ']], [{ ac: { Tamb: null } }, ['PVE.AC.CABLE', 'PVE.AC.VD']], [{ ac: { group: null } }, ['PVE.AC.CABLE', 'PVE.AC.VD']]]) {
+    const r = elek(cfg);
+    for (const k of kodlar) { const c = kod(r, k)[0]; assert.equal(c.ok, null, `${k} ${JSON.stringify(cfg)}`); assert.match(c.message, /ortam sıcaklığı|devre sayısı/); }
+    assert.equal(r.ok, null);
+  }
+  assert.equal(sizeCable({ Ireq: 500, Iop: 9, L: 10, U: 700, S: 4, Tamb: null }).okIz, false, 'en iyimser katsayıyla bile yetmeyen kablo uygunsuzdur');
+});
+
+test('GESDC: sigorta Un ve SPD bağlantı boyu girilmemişse denetim yapılmış sayılmaz; aşım yine kesindir', () => {
+  assert.equal(kod(elek({ fuse: { Un: null } }), 'PVE.FUSE.UN')[0].ok, null);
+  for (const [cfg, k] of [[{ spd: { dc: { lead: null } } }, 'PVE.SPD.UP'], [{ ac: { spd: { lead: '' } } }, 'PVE.AC.SPD.UP']]) {
+    const r = elek(cfg); assert.equal(kod(r, k)[0].ok, null, k); assert.match(kod(r, k)[0].message, /bağlantı iletkeni/); assert.equal(r.ok, null);
+  }
+  assert.equal(kod(elek({ spd: { dc: { lead: null, Up: 5 } } }), 'PVE.SPD.UP')[0].ok, false);
+  // 0 / eksi uzunluk girilmemiş sayılır: 30 + 40 m kablo 10 m kuralını aşar
+  for (const Lcable of [0, -5]) assert.equal(kod(elek({ spd: { Lcable } }), 'PVE.SPD.NEAR')[0].ok, false);
+});
+
+test('GESDC: gerekli aşırı akım koruması yoksa karar "uygun (uyarılarla)" olmaz', () => {
+  const r = elek({ fuse: { mode: 'none' } });
+  assert.equal(kod(r, 'PVE.FUSE.NEED')[0].severity, 'error'); assert.equal(r.ok, false);
+  const oto = elek({});
+  assert.equal(oto.ok, true, 'STRING\'deki PV.REV, GESDC sigortayla çözünce taşınmaz');
+  assert.match(JSON.stringify(buildPvSld(elek({ string: { S: 2.5 }, vd: { string: 0.1 } }), { s: 1, origin: [0, 0] }).ents), /UYARILARLA.*PVE\.STR\.VD/);
+});
+
+test('GESDC: evirici akım, güç ve gerilimi bağdaşmıyorsa AC tarafı onaylanmaz', () => {
+  const d = (inverter) => ({ ...kutulu, inverter: { ...kutulu.inverter, ...inverter } });
+  // 20 kW, 400 V → 28,9 A
+  yakin(elek({}).ac.Iac, 20000 / (Math.sqrt(3) * 400), 1e-9);
+  for (const Iac_max_A of [0, -5, '']) yakin(elek({}, d({ Iac_max_A })).ac.Iac, 28.8675, 1e-3);
+  yakin(elek({}, d({ Pac_max_W: 22 })).ac.Iac, 28.8675, 1e-3);
+  for (const inv of [{ Iac_max_A: 0.032 }, { Iac_max_A: 32, Vac_V: 0.4 }, { Vac_V: 0.8 }]) {
+    const r = elek({}, d(inv));
+    for (const k of ['PVE.AC.BRK', 'PVE.AC.CABLE', 'PVE.AC.VD', ...(inv.Vac_V ? ['PVE.AC.SPD.UC'] : [])]) assert.equal(kod(r, k)[0].ok, null, `${k} ${JSON.stringify(inv)}`);
+    assert.equal(r.ok, null);
+  }
+  assert.equal(elek({}, d({ Iac_max_A: 32 })).ok, true);
+});
+
+test('string: birim hatası, yer değiştirmiş değer ve yarım MPPT satırı "uygun" vermez', () => {
+  for (const module of [{ betaVoc_pct: -0.0027 }, { gammaPmp_pct: -0.0035 }, { Vmp_V: 49.5, Voc_V: 41.3 }, { Imp_A: 11 }]) { const r = checkDesign(tasarim({ module })); assert.equal(r.ok, false); assert.ok(r.errors.length, JSON.stringify(module)); }
+  const m = (mppts) => checkDesign(tasarim({ config: { ns: null, mppts } }));
+  assert.equal(m([{ ns: 18, np: 2 }, { ns: 18, np: 0 }]).ok, true, 'Np = 0 kullanılmayan MPPT');
+  for (const y of [{ ns: 18, np: null }, { ns: null, np: 2 }, { ns: 0, np: 2 }]) { const r = m([{ ns: 18, np: 2 }, y]); assert.equal(r.ok, null, JSON.stringify(y)); assert.match(designVerdict(r), /MPPT 2/); }
+});
+
+test('acil: anma akısından büyük acil akı geçersizdir', () => {
+  const [T] = emergencyTypes([normalTip(200)], { A1: { emFlux: 1200 } });
+  assert.equal(T.em.src, 'yok'); assert.equal(T.em.k, 1); assert.equal(T.em.over, true);
+  assert.notEqual(evalRoute(prepareScene(dizi(T), [T]), YOL).ok, true);
+  assert.equal(emergencyTypes([normalTip(200)], { A1: { emFlux: 200 } })[0].em.k, 1);
+  assert.match(toFindings([{ kind: 'flux', typeId: 'A1', src: 'yok', over: true }])[0].message, /anma akısından büyük/);
+});
+
+test('aydınlatma: 0 W armatür, eksi güç, olanaksız sınır ve yüzde UF', () => {
+  assert.equal(lpdCheck({ lpd: 0, lpdn: 0 }, { lpd_max: 10, lpdn_max: 2 }).ok, null);
+  const z = { A: 100, tD: 2000, tN: 500, groups: [{ id: 'g', P: -400 }] };
+  for (const x of [z, normZone(z)]) assert.equal(zoneEnergy(x).LENI, null);
+  // A_D boş: 1000 W · 2500 h / 100 m² = 25 kWh/(m²·a), gün ışığı tasarrufu yok
+  const g = zoneEnergy({ A: 100, Pn: 1000, tD: 2000, tN: 500, control: 'elle', daylight: 'otomatik_karartma', FDS: 0.6 });
+  yakin(g.LENI, 25, 1e-9); assert.match(g.issues.join(), /güvenli taraf/);
+  assert.equal(checkOutdoor({ Em: 5 }, { Em: 0 })[0].ok, null);
+  assert.equal(checkOutdoor({ Ra: 800 }, { Ra: 80 })[0].ok, null);
+  const o = { ring: [0, 0, 10, 0, 10, 6, 0, 6], toM: 1, H: 3, wp: 0.85, susp: 0, E: 500, phi: 4000, P: 36, UF: 0.6, MF: 0.8 };
+  for (const b of [{ UF: 60 }, { susp: -1 }]) assert.ok(lumenCalc({ ...o, ...b }).errors.length);
+});
+
+test('GES: bağdaşmayan modül verisi, olanaksız NOCT / Uw, boş evirici sayısı ve gerilimi', () => {
+  for (const module of [{ Imp_A: 0.00969 }, { Vmp_V: 0.0413 }]) assert.match(checkDesign(tasarim({ module })).errors.join(), /bağdaşmıyor/);
+  assert.equal(kod(checkDesign(tasarim({ module: { NOCT_C: 0 } })), 'PV.VMP.MIN')[0].ok, null);
+  for (const nInv of [null, '', 0]) { const r = checkDesign(tasarim({ config: { nInv } })); assert.equal(r.ok, null); assert.match(designVerdict(r), /evirici sayısı/); }
+  const u = elek({ spd: { UwInv: 6000 } }); assert.equal(kod(u, 'PVE.SPD.UP')[0].ok, null); assert.match(kod(u, 'PVE.SPD.UP')[0].message, /olanaksız/);
+  const v = elek({ ac: { U: null } }, { ...kutulu, inverter: { ...kutulu.inverter, Vac_V: null } });
+  assert.equal(kod(v, 'PVE.AC.BRK')[0].ok, null); assert.match(kod(v, 'PVE.AC.BRK')[0].message, /AC gerilimi girilmemiş/);
+  for (const group of [0, -2]) { assert.equal(kod(elek({ string: { group } }), 'PVE.STR.IZ')[0].ok, null); assert.equal(kod(elek({ ac: { group } }), 'PVE.AC.CABLE')[0].ok, null); }
 });

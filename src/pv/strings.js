@@ -40,6 +40,10 @@ export const DEFAULTS = Object.freeze({
 export const KI_MIN = 1.25;
 /** Fiziksel olarak anlamlı DC/AC oranı aralığı: dışı birim hatasıdır (W / kW), tasarım tercihi değildir */
 export const DCAC_SANE = [0.1, 3];
+/** Gerilim / güç sıcaklık katsayısının olabilir en küçük büyüklüğü [%/K]: altı birim hatasıdır (program ölçütü, standart değeri değildir) */
+export const COEF_MIN = 0.05;
+/** Pmax = Vmp · Imp tanımından izin verilen sapma (yuvarlama payı; üstü birim / yazım hatasıdır — program ölçütü) */
+export const PMP_TOL = 0.2;
 export const REV_FACTORS = [[1, 'IEC 62548-1: (Np − 1)·ISC MAX > I_MOD_MAX_OCPR'], [1.35, t('IEC 60364-7-712 seçeneği: > 1,35·I_MOD_MAX_OCPR')]];
 /** Tipik gPV sigorta anma akımları [A] (IEC 60269-6 serisi; bilgi amaçlı, üretici yelpazesi farklı olabilir) */
 export const GPV_RATINGS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 16, 20, 25, 30, 32, 35, 40, 50, 63];
@@ -87,8 +91,9 @@ export function cellTemps(mod = {}, site = {}, opts = {}) {
     const Ta = Tg ?? DEFAULTS.site.TambMax, G = Gg > 0 ? Gg : 1000;
     if (Tg == null) { maxMissing = t('en yüksek ortam sıcaklığı'); notes.push(t('En yüksek ortam sıcaklığı girilmemiş: değerler {v} °C ile gösterildi, MPPT alt sınırı bununla onaylanmaz', { v: Ta })); }
     if ('G' in s && !(Gg > 0)) notes.push(t('Işınım girilmemiş: G = 1000 W/m² alındı'));
-    const ref = fin(mod.NOCT_C) ?? fin(mod.NMOT_C);
-    if (ref != null) { Tmax = Ta + ((ref - 20) * G) / 800; basis = fin(mod.NOCT_C) != null ? 'NOCT' : 'NMOT'; }
+    const tn = (v) => (fin(v) > 20 ? v : null); // NOCT / NMOT 20 °C ortamda ölçülür: 20 °C ve altı olanaksızdır, girilmemiş sayılır
+    const ref = tn(mod.NOCT_C) ?? tn(mod.NMOT_C);
+    if (ref != null) { Tmax = Ta + ((ref - 20) * G) / 800; basis = tn(mod.NOCT_C) != null ? 'NOCT' : 'NMOT'; }
     else { const d = opts.dTcellDefault ?? DEFAULTS.opts.dTcellDefault; Tmax = Ta + d; basis = `ortam + ${d} K`; maxMissing ??= t('modülün NOCT / NMOT değeri'); notes.push(t('NOCT/NMOT yok: en yüksek hücre sıcaklığı ortam + {d} K kabul edildi', { d })); }
   }
   return { Tmin, Tmax, basis, notes, minMissing, maxMissing };
@@ -123,6 +128,10 @@ export function stringLimits(mod = {}, inv = {}, site = {}, opts = {}) {
   const notes = [...coeffs.notes, ...T.notes];
   // Sıcaklık arttıkça Voc, Vmp ve Pmp AZALIR (silisyum ve ince film): artı ya da 0 katsayı işaret hatasıdır, soğukta Voc'yi düşük gösterir
   for (const [k, l] of [['betaVoc_pct', 'βVoc'], ['betaVmp_pct', 'βVmp'], ['gammaPmp_pct', 'γPmp']]) if (fin(mod[k]) != null && mod[k] >= 0) errors.push(t('Modül {l} = {v} %/K: sıcaklık katsayısı eksi olmalı (veri sayfasındaki işareti denetleyin)', { l, v: f1(mod[k], 3) }));
+  // %/K yerine 1/K girilmiş katsayı (−0,27 yerine −0,0027) soğuktaki Voc artışını yok eder
+  for (const [k, l] of [['betaVoc_pct', 'βVoc'], ['betaVmp_pct', 'βVmp'], ['gammaPmp_pct', 'γPmp']]) if (mod[k] < 0 && mod[k] > -COEF_MIN) errors.push(t('Modül {l} = {v} %/K: olanaksız küçük — birimi (%/K) denetleyin', { l, v: f1(mod[k], 5) }));
+  if (mod.Vmp_V >= mod.Voc_V) errors.push(t('Modül Vmp değeri Voc değerinden küçük olmalı'));
+  if (mod.Imp_A > mod.Isc_A) errors.push(t('Modül Imp değeri Isc değerinden büyük olamaz'));
   if (T.Tmax <= T.Tmin) errors.push(t('En yüksek hücre sıcaklığı en düşükten büyük olmalı'));
   if (errors.length) return { ok: false, errors, notes };
   const cold = moduleAt(mod, T.Tmin, o), hot = moduleAt(mod, T.Tmax, o);
@@ -234,6 +243,7 @@ export function checkDesign(design = {}) {
   const mod = d.module, inv = d.inverter, o = d.opts;
   const L = stringLimits(mod, inv, d.site, o);
   if (!L.ok) return { ok: false, errors: L.errors, checks: [], limits: L, totals: null, rev: [], notes: L.notes || [], design: d };
+  if (mod.Pmax_W > 0 && mod.Vmp_V > 0 && mod.Imp_A > 0 && Math.abs((mod.Vmp_V * mod.Imp_A) / mod.Pmax_W - 1) > PMP_TOL) return { ok: false, errors: [t('Modül verisi bağdaşmıyor: Vmp · Imp = {v} W, Pmax = {v2} W — değerleri ve birimlerini denetleyin', { v: f1(mod.Vmp_V * mod.Imp_A, 2), v2: f1(mod.Pmax_W, 2) })], checks: [], limits: L, totals: null, rev: [], notes: L.notes, design: d };
   const checks = [];
   const add = (code, ok, severity, mppt, value, limit, unit, message, clause) => checks.push({ code, ok, severity: ok === true ? 'ok' : ok === null ? 'unchecked' : severity, mppt, value, limit, unit, message, clause });
   const isc = L.iscMax;
@@ -249,6 +259,18 @@ export function checkDesign(design = {}) {
   if (!(inv.nMppt > 0) && d.config.mppts.length > 1) missing.add(t('evirici MPPT sayısı'));
   add('PV.MPPT', !(inv.nMppt > 0) && d.config.mppts.length > 1 ? null : d.config.mppts.length <= nM, 'error', null, d.config.mppts.length, nM, '',
     t('Kullanılan MPPT sayısı {length}, eviricide {nM} MPPT var', { length: d.config.mppts.length, nM }), REFS.mppt);
+  // yarım doldurulmuş MPPT satırı "kullanılmıyor" sayılıp atlanmaz (Np = 0 açıkça yazılmışsa kullanılmıyordur)
+  (Array.isArray(design.config?.mppts) ? design.config.mppts : []).forEach((m, i) => {
+    const ns = numv(m?.ns) ?? numv(design.config.ns), np = numv(m?.np);
+    const lack = np > 0 && !(ns > 0) ? t('seri modül sayısı (Ns)') : ns > 0 && (np == null || np < 0) ? t('paralel string sayısı (Np)') : null;
+    if (!lack) return;
+    missing.add(`MPPT ${i + 1} ${lack}`);
+    add('PV.MPPT', null, 'unchecked', i, null, null, '', t('MPPT {n} kontrol edilemedi: {v} girilmemiş (kullanılmıyorsa Np = 0 yazın)', { n: i + 1, v: lack }), REFS.mppt);
+  });
+  if ([null, ''].includes(design.config?.nInv) || numv(design.config?.nInv) <= 0 && design.config?.nInv !== undefined) {
+    missing.add(t('evirici sayısı'));
+    add('PV.DCAC', null, 'unchecked', null, null, null, '', t('Evirici sayısı girilmemiş: toplam güç ve akımlar 1 evirici için hesaplandı, onaylanmadı'), REFS.dcac);
+  }
   const rev = [];
   d.config.mppts.forEach((m, i) => {
     if (!(m.np > 0 && m.ns > 0)) return;
@@ -299,7 +321,7 @@ export function checkDesign(design = {}) {
       t('{tag}(Np − 1) · ISC MAX = {Irev} A ≤ {v}I_MOD_MAX_OCPR {ocpr} A: string aşırı akım koruması gerekmez', { tag, Irev: f1(r.Irev, 2), v: o.revFactor !== 1 ? f1(o.revFactor, 2) + ' × ' : '', ocpr: f1(r.ocpr, 0) }), REFS.ocpr);
     else {
       const range = r.fuseOptions.length ? t('gösterge gPV aralığı {fuseLo}…{fuseHi} A (ör. {fuseOptions} A)', { fuseLo: f1(r.fuseLo, 1), fuseHi: f1(r.fuseHi, 1), fuseOptions: r.fuseOptions.join(', ') }) : t('gösterge aralıkta ({fuseLo}…{fuseHi} A) standart gPV değeri yok — veri sayfasını denetleyin', { fuseLo: f1(r.fuseLo, 1), fuseHi: f1(r.fuseHi, 1) });
-      add('PV.REV', d.stringFuse ? true : false, 'warning', i, r.Irev, r.limit, 'A',
+      add('PV.REV', d.stringFuse ? true : false, 'error', i, r.Irev, r.limit, 'A',
         t('{tag}(Np − 1) · ISC MAX = ({ng} − 1) × {isc} A = {Irev} A > {v}I_MOD_MAX_OCPR {ocpr} A: string aşırı akım koruması gerekli{v2}; {range}', { tag, ng, isc: f1(isc, 2), Irev: f1(r.Irev, 2), v: o.revFactor !== 1 ? f1(o.revFactor, 2) + ' × ' : '', ocpr: f1(r.ocpr, 0), v2: d.stringFuse ? t(' (tasarımda var)') : t(' — tasarımda yok'), range }), REFS.ocpr);
     }
   });

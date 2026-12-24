@@ -12,6 +12,9 @@ export const LUX_PRESETS = [
   [t('WC / lavabo'), 200], [t('Kapalı otopark (araç yolu)'), 75], [t('Endüstriyel mutfak'), 500], [t('Elektrik / pano odası'), 200], [t('Özel değer'), 0],
 ];
 
+/** UF için üst sınır: üstü yüzde girilmiş demektir (program ölçütü, standart değeri değildir) */
+const UF_MAX = 2;
+
 function polyArea(ring) {
   let a = 0;
   for (let i = 0; i < ring.length; i += 2) { const j = (i + 2) % ring.length; a += ring[i] * ring[j + 1] - ring[j] * ring[i + 1]; }
@@ -52,6 +55,8 @@ export function lumenCalc(o) {
   if (pozitif(o.E) == null) errors.push(t('Hedef Ē > 0 olmalı'));
   if (pozitif(o.phi) == null) errors.push(t('Armatür akısı Φ girilmedi (> 0 olmalı)'));
   if (pozitif(o.UF) == null) errors.push(t('Kullanım faktörü UF girilmedi (> 0 olmalı)'));
+  else if (sayi(o.UF) > UF_MAX) errors.push(t('Kullanım faktörü UF = {v} olanaksız: yüzde değil oran girin (ör. 0,6)', { v: String(o.UF) }));
+  if (sayi(o.susp) < 0) errors.push(t('Sarkma eksi olamaz'));
   if (!(MF > 0 && MF <= 1)) errors.push(t('Bakım faktörü 0 < MF ≤ 1 olmalı'));
   const k = hm != null && Lm + Wm > 0 ? (Lm * Wm) / (hm * (Lm + Wm)) : null;
   if (errors.length) return { errors, A, Lm, Wm, hm, k, Nreq: null, N: null, n: 0, Eavg: null, Ptot: null, wpm2: null, wpm2_100lx: null, points: [], nx: 0, ny: 0, sx: 0, sy: 0, sxm: null, sym: null };

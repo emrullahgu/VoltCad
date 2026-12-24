@@ -6,7 +6,7 @@ import { checkDesign, limitGaps } from './strings.js';
 import { sizeCable, stringCableCurrent, cableLabel, conductorTemp, ALPHA20, CABLE_REFS, fmtTR as f } from './dccable.js';
 import { stringProtection, subArrayProtection, dcSwitch, combinerLayout, PROT_REFS, DC_RATINGS } from './dcprotect.js';
 import { riskOutcome } from '../lightning/risk.js';
-import { lpsSituation, dcSpdCheck, acSpdCheck, SPD_REFS, UP_MARGIN, NEAR_LIMIT_M } from './spd.js';
+import { lpsSituation, dcSpdCheck, acSpdCheck, SPD_REFS, UP_MARGIN, NEAR_LIMIT_M, UW_SANE_KV } from './spd.js';
 import { izCorrected, minSectionForIn, IZ_SECTIONS } from '../ampacity.js';
 import { kcSimple, KM_TABLE } from '../lightning.js';
 
@@ -41,7 +41,7 @@ export const ELEC_DEFAULTS = Object.freeze({
 const EPS = 1e-9;
 const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : +String(v).replace(',', '.'); return Number.isFinite(n) ? n : null; };
 /** Boşaltılınca varsayılana DÖNMEYEN alanlar: eksik kalır, ilgili denetim "kontrol edilemedi" olur */
-const NO_DEFAULT = new Set(['L', 'Tamb', 'vdLimit', 'main', 'total', 'string']);
+const NO_DEFAULT = new Set(['L', 'U', 'Tamb', 'group', 'vdLimit', 'main', 'total', 'string']);
 const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
 const pick = (src, def) => {
   const out = {};
@@ -91,20 +91,32 @@ export function lpsFromProject(project, spdCfg = {}) {
   return lpsSituation({ lps, sepKept, sep, risk });
 }
 
+/** Bunun altındaki evirici AC gerilimi birim hatası sayılır (program ölçütü, standart değeri değildir) */
+export const VAC_MIN = 100;
+
 /** AC kısmı: evirici başına akım, kesici, kablo, gerilim düşümü; toplam ve SPD */
 export function acSide(inv = {}, nInv = 1, ac = ELEC_DEFAULTS.ac, sit = {}) {
   // Gerilim önce evirici kaydından (Vac: üç fazlıda hat, tek fazlıda faz gerilimi); ayar yalnız kayıtta yoksa kullanılır
   const Uset = pozitif(ac.U) ?? 400, U0set = pozitif(ac.U0) ?? 230, VacRec = pozitif(inv.Vac_V), cos = Math.min(1, Math.max(0.1, numv(ac.cosphi) ?? 1));
   const ph = inv.phases === 1 ? 1 : 3;
-  const P = numv(inv.Pac_max_W) ?? numv(inv.Pac_nom_W) ?? 0;
+  const Pnom = pozitif(inv.Pac_nom_W), Pmax = pozitif(inv.Pac_max_W);
+  const P = Math.max(Pnom ?? 0, Pmax ?? 0); // anma gücünden küçük "en büyük güç" olanaksızdır (W / kW): büyük olan alınır
   const U = ph === 3 ? VacRec ?? Uset : Uset;
   // faz-toprak gerilimi U ile tutarlı olmalı (400 V'ta anma 230 V korunur; 800 V'ta 462 V)
   const U0 = ph === 1 ? VacRec ?? U0set : Math.abs(U / Math.sqrt(3) - U0set) <= 1 ? U0set : U / Math.sqrt(3);
   const Vac = ph === 1 ? U0 : U;
-  const Iac = numv(inv.Iac_max_A) ?? (P > 0 ? (ph === 1 ? P / (Vac * cos) : P / (Math.sqrt(3) * Vac * cos)) : null);
+  const Irec = pozitif(inv.Iac_max_A);
+  const Iac = Irec ?? (P > 0 ? (ph === 1 ? P / (Vac * cos) : P / (Math.sqrt(3) * Vac * cos)) : null);
   const notes = [];
   if (VacRec == null) notes.push(t('Evirici kaydında AC gerilimi yok: {v} V alındı (GESDC ayarı)', { v: f(Vac, 0) }));
-  if (numv(inv.Iac_max_A) == null && Iac != null) notes.push(t('Evirici en büyük AC akımı verisi yok: I = P/({v}·cosφ) = {Iac} A alındı', { v: ph === 1 ? 'U0' : '√3·U', Iac: f(Iac) }));
+  if (Pnom != null && Pmax != null && Pmax < Pnom) notes.push(t('Evirici en büyük AC gücü ({v} W) anma gücünden ({v2} W) küçük: anma gücü kullanıldı — birimi denetleyin', { v: f(Pmax, 0), v2: f(Pnom, 0) }));
+  // Akım, güç ve gerilim birbirini tutmalı: I ≥ P/(√3·U). Tutmuyorsa biri yanlış birimdedir (V / kV, A / kA, W / kW); hiçbir AC sonucu onaylanmaz
+  const Ip = Pnom != null ? Pnom / ((ph === 1 ? 1 : Math.sqrt(3)) * Vac) : null;
+  const bad = ph === 3 && VacRec == null && pozitif(ac.U) == null ? t('evirici AC gerilimi girilmemiş') : Vac < VAC_MIN ? t('evirici AC gerilimi {v} V olanaksız — birimi (V / kV) denetleyin', { v: f(Vac) })
+    : Irec != null && Ip != null && Irec < 0.9 * Ip ? t('evirici en büyük AC akımı {v} A, {P} kW ve {U} V ile bağdaşmıyor (en az {v2} A olmalı) — değerleri ve birimlerini denetleyin', { v: f(Irec), P: f(Pnom / 1000), U: f(Vac, 0), v2: f(Ip, 1) }) : null;
+  // boş ortam sıcaklığı / devre sayısı varsayılanla doldurulmaz
+  const gap = [numv(ac.Tamb) == null && t('ortam sıcaklığı'), !(numv(ac.group) >= 1) && t('gruplanan devre sayısı')].filter(Boolean);
+  if (Irec == null && Iac != null) notes.push(t('Evirici en büyük AC akımı verisi yok: I = P/({v}·cosφ) = {Iac} A alındı', { v: ph === 1 ? 'U0' : '√3·U', Iac: f(Iac) }));
   const In = numv(ac.In) ?? (Iac != null ? AC_RATINGS.find((x) => x >= Iac - EPS) ?? null : null);
   const o = { ins: 'XLPE', method: ac.method || 'C', ambient: numv(ac.Tamb) ?? 30, group: numv(ac.group) ?? 1, loaded: ph === 1 ? 2 : 3 };
   let S = numv(ac.S), auto = false;
@@ -114,17 +126,20 @@ export function acSide(inv = {}, nInv = 1, ac = ELEC_DEFAULTS.ac, sit = {}) {
   // Gerilim düşümü iletkenin işletme sıcaklığındaki dirençle (XLPE 90 °C; θ = Ta + (90 − Ta)·(I/Iz′)²), 20 °C direnciyle değil
   const theta = iz && Iac != null ? conductorTemp(Iac, iz.IzC, o.ambient, 90) : null;
   const R = S > 0 && L != null && theta != null ? (L / (56 * S)) * (1 + ALPHA20 * (theta - 20)) : null;
-  const vd = Iac != null && R != null ? (ph === 1 ? (100 * 2 * Iac * R * cos) / U0 : (100 * Math.sqrt(3) * Iac * R * cos) / U) : null;
+  const vd = !gap.length && Iac != null && R != null ? (ph === 1 ? (100 * 2 * Iac * R * cos) / U0 : (100 * Math.sqrt(3) * Iac * R * cos) / U) : null;
   const Itot = Iac != null ? Iac * nInv : null;
-  const mainIn = numv(ac.mainIn) ?? (Itot != null ? AC_RATINGS.find((x) => x >= Itot - EPS) ?? null : null);
-  const spd = acSpdCheck({ spd: ac.spd, spdInv: ac.spdInv, U0, sys: ac.sys, lps: sit.lps, uwCat: ac.uwCat, L: numv(ac.Lspd) ?? L });
-  const loss = Iac != null && R != null ? (ph === 1 ? 2 : 3) * Iac * Iac * R : null;
+  const mainIn = pozitif(ac.mainIn) ?? (Itot != null ? AC_RATINGS.find((x) => x >= Itot - EPS) ?? null : null);
+  const spd = acSpdCheck({ spd: ac.spd, spdInv: ac.spdInv, U0, sys: ac.sys, lps: sit.lps, uwCat: ac.uwCat, L: pozitif(ac.Lspd) ?? L });
+  const loss = !gap.length && Iac != null && R != null ? (ph === 1 ? 2 : 3) * Iac * Iac * R : null;
   const label = S != null ? `${ac.cableType || 'N2XH'} ${ph === 1 ? '3' : '5'}×${f(S)} mm²` : '—';
-  return { ph, P, Iac, In, S, auto, iz, L, theta, vd, loss, Itot, mainIn, spd, label, notes, U, U0, Pac_W: P > 0 ? P * nInv : null };
+  return { ph, P, Iac, In, S, auto, iz, L, theta, vd, loss, Itot, mainIn, spd, label, notes, bad, gap, U, U0, Pac_W: P > 0 ? P * nInv : null };
 }
 
 /** Sınırı string Voc,maks olan denetimler */
 const VOC_CODES = new Set(['PVE.FUSE.UN', 'PVE.SW.UE', 'PVE.SPD.UCPV']);
+/** Kablo sonucundaki eksik girdiler: akım taşıma iletisinin eki ve gerilim düşümünü engelleyen girdi */
+const gapText = (c) => (c.okIz === null && c.gap?.length ? t(' — kontrol edilemedi: {v} girilmemiş', { v: c.gap.join(', ') }) : '');
+const vdLack = (c) => (c.L == null ? t('kablo uzunluğu') : c.gap?.length ? c.gap.join(', ') : t('gerilim düşümü sınırı'));
 const tagOf = (g, many) => (many ? `MPPT ${g.mppt + 1}: ` : '');
 
 /**
@@ -156,9 +171,10 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
   const mnopt = { install: c.main.install, Tamb: c.main.Tamb, group: c.main.group, groupMode: c.main.groupMode, izOverride: c.izOverride, Tcond: c.main.Tcond };
   // STRING boyutlandırma hataları (Voc,maks, ISC, giriş sayısı, MPPT sayısı …) elektrik kararına taşınır; kablo / koruma
   // hesapları yine yapılır. Ayrı kod (PVE.STRING): "pv" kural paketinde STRING paketiyle çift bulgu üretmez.
+  // PV.REV hariç: string koruması gereksinimini GESDC kendi sigorta ayarıyla denetler (PVE.FUSE.NEED).
   // PV.INPUTS hariç: giriş sayısı aşımını GESDC birleştirici kutu ile çözer (gerekirse PVE.BOX.NEED aşağıda).
   for (const k of r.checks || []) {
-    if (k.ok === false && k.severity === 'error' && k.code !== 'PV.INPUTS') add('PVE.STRING', false, 'error', `STRING denetimi (${k.code}): ${k.message}`, k.clause, k.mppt != null ? { mppt: k.mppt } : null, { src: k.code });
+    if (k.ok === false && k.severity === 'error' && k.code !== 'PV.INPUTS' && k.code !== 'PV.REV') add('PVE.STRING', false, 'error', `STRING denetimi (${k.code}): ${k.message}`, k.clause, k.mppt != null ? { mppt: k.mppt } : null, { src: k.code });
     else if (k.ok === null && !(k.code === 'PV.INPUTS' && c.combiner === 'yes')) add('PVE.STRING', null, 'unchecked', `STRING denetimi (${k.code}): ${k.message}`, k.clause, k.mppt != null ? { mppt: k.mppt } : null, { src: k.code });
   }
   let lossUnknown = false; // bir kablo boyu bile bilinmiyorsa toplam kayıp yazılmaz
@@ -181,22 +197,22 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
       else if (k.code === 'PVE.FUSE.WIN') add(k.code, k.ok, k.severity, k.value == null
         ? t('{tag}gPV anma aralığında ({lo} < In < {hi} A{v}) standart değer yok — modül / koruma düzenini değiştirin', { tag, lo: f(g.fuse.win.lo, 1), hi: f(g.fuse.win.hi, 1), v: g.fuse.win.ocpr != null ? `, In ≤ ${f(g.fuse.win.ocpr, 0)} A` : '' })
         : t('{tag}gPV In = {value} A {v}{lo} < In < {hi} A{v2}', { tag, value: f(k.value, 0), v: k.ok ? '' : t('DEĞİL: '), lo: f(g.fuse.win.lo, 1), hi: f(g.fuse.win.hi, 1), v2: g.fuse.win.ocpr != null ? t(' ve In ≤ I_MOD_MAX_OCPR {ocpr} A', { ocpr: f(g.fuse.win.ocpr, 0) }) : '' }), k.clause, g);
-      else if (k.code === 'PVE.FUSE.UN') add(k.code, k.ok, k.severity, t('{tag}Sigorta anma gerilimi {value} V {v} Voc,maks {limit} V', { tag, value: f(k.value, 0), v: k.ok ? '≥' : '<', limit: f(k.limit, 0) }), k.clause, g);
+      else if (k.code === 'PVE.FUSE.UN') add(k.code, k.ok, k.severity, k.value == null ? t('{tag}Sigorta anma gerilimi girilmedi (gereken Un ≥ {limit} V)', { tag, limit: f(k.limit, 0) }) : t('{tag}Sigorta anma gerilimi {value} V {v} Voc,maks {limit} V', { tag, value: f(k.value, 0), v: k.ok ? '≥' : '<', limit: f(k.limit, 0) }), k.clause, g);
     }
     // string kablosu
     g.strCurrent = stringCableCurrent({ iscMax, np: g.npRev, protectedIn: g.fuse.provided ? g.fuse.In : null });
     g.strCable = sizeCable({ ...stopt, Ireq: g.strCurrent.Ireq, Iop: g.Imp, L: c.string.L, U: g.Ump, vdLimit: c.vd.string, S: c.string.S });
     const sc = g.strCable;
     if (sc.iz) {
-      add('PVE.STR.IZ', sc.okIz, 'error', `${tag}String kablosu ${cableLabel(sc.S)}: Iz′ = ${f(sc.iz.Iz, 0)} × ${f(sc.iz.kt)} × ${f(sc.iz.kg)} = ${f(sc.iz.IzC, 1)} A ${sc.okIz ? '≥' : '<'} gerekli ${f(sc.Ireq, 2)} A (${g.strCurrent.basis})`, CABLE_REFS.iz, g);
+      add('PVE.STR.IZ', sc.okIz, 'error', `${tag}String kablosu ${cableLabel(sc.S)}: Iz′ = ${f(sc.iz.Iz, 0)} × ${f(sc.iz.kt)} × ${f(sc.iz.kg)} = ${f(sc.iz.IzC, 1)} A ${sc.okIz !== false ? '≥' : '<'} gerekli ${f(sc.Ireq, 2)} A (${g.strCurrent.basis})${gapText(sc)}`, CABLE_REFS.iz, g);
       const okVd = c.vd.string == null ? null : sc.okVd;
-      add('PVE.STR.VD', okVd, 'warning', okVd === null ? t('{tag}String kablosu gerilim düşümü kontrol edilemedi: {v} girilmedi', { tag, v: sc.L == null ? t('kablo uzunluğu') : t('gerilim düşümü sınırı') }) : `${tag}String kablosu ΔU = 2 × ${f(sc.L, 1)} m × ${f(g.Imp)} A × R′(${f(sc.theta, 0)} °C) = ${f(sc.drop.dU)} V → %${f(sc.drop.pct)} ${sc.okVd ? '≤' : '>'} %${f(c.vd.string)}`, CABLE_REFS.vd, g);
+      add('PVE.STR.VD', okVd, 'warning', okVd === null ? t('{tag}String kablosu gerilim düşümü kontrol edilemedi: {v} girilmedi', { tag, v: vdLack(sc) }) : `${tag}String kablosu ΔU = 2 × ${f(sc.L, 1)} m × ${f(g.Imp)} A × R′(${f(sc.theta, 0)} °C) = ${f(sc.drop.dU)} V → %${f(sc.drop.pct)} ${sc.okVd ? '≤' : '>'} %${f(c.vd.string)}`, CABLE_REFS.vd, g);
     } else add('PVE.STR.IZ', false, 'error', `${tag}String kablosu: ${sc.notes.join('; ')}`, CABLE_REFS.iz, g);
     // birleştirici kutu
     const inputs = numv(Array.isArray(inv.inputsPerMppt) ? inv.inputsPerMppt[Math.min(m.mppt, inv.inputsPerMppt.length - 1)] : inv.inputsPerMppt);
     g.combinerUsed = c.combiner === 'yes' || (c.combiner === 'auto' && (inputs > 0 ? m.np > inputs : g.fuse.provided && m.np > 2));
     g.layout = combinerLayout({ np: m.np, nSub: g.combinerUsed ? c.nSub : 1, fuse: g.fuse, earthing: c.earthing });
-    if (c.combiner === 'none' && inputs > 0 && m.np > inputs) add('PVE.BOX.NEED', false, 'warning', t('{tag}{np} string, MPPT başına {inputs} giriş: birleştirici kutu (ya da Y bağlantı) gerekir', { tag, np: m.np, inputs }), PROT_REFS.box, g);
+    if (c.combiner === 'none' && inputs > 0 && m.np > inputs) add('PVE.BOX.NEED', false, 'error', t('{tag}{np} string, MPPT başına {inputs} giriş: birleştirici kutu (ya da Y bağlantı) gerekir', { tag, np: m.np, inputs }), PROT_REFS.box, g);
     // ana DC (alt dizi) kablosu
     g.mainCable = null; g.sub = null;
     if (g.combinerUsed) {
@@ -214,12 +230,12 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
       g.mainCable = mc; g.sub = sub;
       const basis = sub.provided ? t('In alt dizi {In} A', { In: f(sub.In, 0) }) : nSub > 1 && sub.Irev > base ? t('(n_alt − 1)·ISC MAX,alt = {Irev} A', { Irev: f(sub.Irev) }) : `${spb} × ISC MAX`;
       if (mc.iz) {
-        add('PVE.MAIN.IZ', mc.okIz, 'error', t('{tag}Ana DC kablosu {S}: Iz′ = {IzC} A {v} gerekli {Ireq} A ({basis})', { tag, S: cableLabel(mc.S), IzC: f(mc.iz.IzC, 1), v: mc.okIz ? '≥' : '<', Ireq: f(mc.Ireq, 2), basis }), CABLE_REFS.iz, g);
+        add('PVE.MAIN.IZ', mc.okIz, 'error', t('{tag}Ana DC kablosu {S}: Iz′ = {IzC} A {v} gerekli {Ireq} A ({basis})', { tag, S: cableLabel(mc.S), IzC: f(mc.iz.IzC, 1), v: mc.okIz !== false ? '≥' : '<', Ireq: f(mc.Ireq, 2), basis }) + gapText(mc), CABLE_REFS.iz, g);
         const okVd = c.vd.main == null ? null : mc.okVd;
-        add('PVE.MAIN.VD', okVd, 'warning', okVd === null ? t('{tag}Ana DC kablosu (birleştirici kutu → evirici) gerilim düşümü kontrol edilemedi: {v} girilmedi', { tag, v: mc.L == null ? t('kablo uzunluğu') : t('gerilim düşümü sınırı') }) : t('{tag}Ana DC kablosu ΔU = 2 × {L} m × {iop} A × R′({theta} °C) = {dU} V → %{pct} {v} %{main}', { tag, L: f(mc.L, 1), iop: f(iop), theta: f(mc.theta, 0), dU: f(mc.drop.dU), pct: f(mc.drop.pct), v: mc.okVd ? '≤' : '>', main: f(c.vd.main) }), CABLE_REFS.vd, g);
+        add('PVE.MAIN.VD', okVd, 'warning', okVd === null ? t('{tag}Ana DC kablosu (birleştirici kutu → evirici) gerilim düşümü kontrol edilemedi: {v} girilmedi', { tag, v: vdLack(mc) }) : t('{tag}Ana DC kablosu ΔU = 2 × {L} m × {iop} A × R′({theta} °C) = {dU} V → %{pct} {v} %{main}', { tag, L: f(mc.L, 1), iop: f(iop), theta: f(mc.theta, 0), dU: f(mc.drop.dU), pct: f(mc.drop.pct), v: mc.okVd ? '≤' : '>', main: f(c.vd.main) }), CABLE_REFS.vd, g);
       } else add('PVE.MAIN.IZ', false, 'error', t('{tag}Ana DC kablosu: {notes}', { tag, notes: mc.notes.join('; ') }), CABLE_REFS.iz, g);
       for (const k of sub.checks) {
-        if (k.code === 'PVE.SUB.NEED') add(k.code, false, 'warning', t('{tag}{nSub} alt dizi paralel: (n − 1)·ISC MAX,alt = {value} A > ana kablo Iz′ {limit} A — alt dizi koruması gerekli', { tag, nSub, value: f(k.value), limit: f(k.limit, 1) }), k.clause, g);
+        if (k.code === 'PVE.SUB.NEED') add(k.code, false, 'error', t('{tag}{nSub} alt dizi paralel: (n − 1)·ISC MAX,alt = {value} A > ana kablo Iz′ {limit} A — alt dizi koruması gerekli', { tag, nSub, value: f(k.value), limit: f(k.limit, 1) }), k.clause, g);
         else if (k.code === 'PVE.SUB.WIN') add(k.code, k.ok, 'error', k.value == null ? t('{tag}Alt dizi koruması için {lo} … {hi} A aralığında standart değer yok', { tag, lo: f(sub.lo, 1), hi: f(sub.hi, 1) }) : t('{tag}Alt dizi koruması In = {value} A {v}{lo} ≤ In ≤ {hi} A (ISC MAX,alt … min(2,4·ISC,alt, Iz′))', { tag, value: f(k.value, 0), v: k.ok ? '' : t('DEĞİL: '), lo: f(sub.lo, 1), hi: f(sub.hi, 1) }), k.clause, g);
         else if (k.code === 'PVE.SUB.INFO') add(k.code, k.ok, 'info', t('{tag}{nSub} alt dizi paralel: ikiden fazla paralel alt dizide koruma düzenini standart metniyle doğrulayın', { tag, nSub }), k.clause, g);
       }
@@ -231,7 +247,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
     const known = parts.reduce((a, x) => a + (x ?? 0), 0), partial = parts.some((x) => x == null);
     g.vdTotal = partial ? null : known;
     const okTot = partial && sinir(known, '≤', c.vd.total) !== false ? null : sinir(known, '≤', c.vd.total);
-    if (g.vdTotal == null || c.vd.total == null) add('PVE.VD.TOTAL', okTot, 'warning', okTot === null ? t('{tag}DC toplam gerilim düşümü kontrol edilemedi: {v} girilmedi', { tag, v: partial ? t('kablo uzunluğu') : t('gerilim düşümü sınırı') }) : t('{tag}DC toplam gerilim düşümü: bilinen parça tek başına %{known} > %{total}', { tag, known: f(known), total: f(c.vd.total) }), CABLE_REFS.vd, g);
+    if (g.vdTotal == null || c.vd.total == null) add('PVE.VD.TOTAL', okTot, 'warning', okTot === null ? t('{tag}DC toplam gerilim düşümü kontrol edilemedi: {v} girilmedi', { tag, v: partial ? vdLack(sc.drop?.pct == null ? sc : g.mainCable) : t('gerilim düşümü sınırı') }) : t('{tag}DC toplam gerilim düşümü: bilinen parça tek başına %{known} > %{total}', { tag, known: f(known), total: f(c.vd.total) }), CABLE_REFS.vd, g);
     else add('PVE.VD.TOTAL', okTot, 'warning', t('{tag}DC toplam gerilim düşümü %{vdTotal} {v} %{total}', { tag, vdTotal: f(g.vdTotal), v: okTot ? '≤' : '>', total: f(c.vd.total) }), CABLE_REFS.vd, g);
     // DC yük ayırıcı (evirici girişi; kutu varsa kutu çıkışı da)
     g.sw = dcSwitch({ vocMax: g.vocMax, iMax: m.np * iscMax, Ue: c.sw.Ue, Ie: c.sw.Ie, where: c.sw.integrated ? t('evirici (entegre)') : t('evirici girişi') });
@@ -239,7 +255,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
     for (const k of g.sw.checks) add(k.code, k.ok, k.severity, t('{tag}DC yük ayırıcı {v}', { tag, v: k.code === 'PVE.SW.UE' ? `Ue = ${f(k.value, 0)} V ${k.ok ? '≥' : '<'} Voc,maks ${f(k.limit, 0)} V` : `Ie = ${f(k.value, 1)} A ${k.ok ? '≥' : '<'} Np·ISC MAX ${f(k.limit, 2)} A` }), k.clause, g);
     if (!c.sw.integrated && c.sw.Ue == null && c.sw.Ie == null) add('PVE.SW.DATA', null, 'unchecked', t('{tag}Evirici girişindeki DC yük ayırıcının Ue / Ie değerleri girilmedi (gereken: Ue ≥ {vocMax} V, Ie ≥ {v} A)', { tag, vocMax: f(g.vocMax, 0), v: f(m.np * iscMax, 1) }), PROT_REFS.sw, g);
     // DC SPD
-    const Lc = numv(c.spd.Lcable) ?? (c.string.L > 0 && (!g.combinerUsed || c.main.L > 0) ? c.string.L + (g.combinerUsed ? c.main.L : 0) : null);
+    const Lc = pozitif(c.spd.Lcable) ?? (c.string.L > 0 && (!g.combinerUsed || c.main.L > 0) ? c.string.L + (g.combinerUsed ? c.main.L : 0) : null);
     g.spd = dcSpdCheck({ vocMax: g.vocMax, iscMax: m.np * iscMax, iscMaxNear: (g.combinerUsed ? (g.spb ?? m.np) : 1) * iscMax, spd: c.spd.dc, spdNear: c.spd.near, UwInv: c.spd.UwInv, UwMod: c.spd.UwMod, Lcable: Lc, sit });
     g.spdLcable = Lc;
     for (const k of g.spd.checks) {
@@ -249,7 +265,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
         'PVE.SPD.TYPE': k.ok === null ? t('{tag}{w}: Tip {value} — yapıda dış yıldırımlık (YKS) olup olmadığı girilmedi, tipin yeterliliği kontrol edilemedi', { tag, w, value: k.value }) : t('{tag}{w}: Tip {value} — gereken Tip 1 (ya da 1+2): {reason}', { tag, w, value: k.value, reason: g.spd.req.reason }),
         'PVE.SPD.UCPV': k.value == null ? t('{tag}{w}: Ucpv girilmedi (gereken ≥ {limit} V)', { tag, w, limit: f(k.limit, 0) }) : `${tag}${w}: Ucpv = ${f(k.value, 0)} V ${k.ok ? '≥' : '<'} Voc,maks ${f(k.limit, 0)} V`,
         'PVE.SPD.ISCPV': k.value == null ? t('{tag}{w}: Iscpv girilmedi (gereken ≥ {limit} A)', { tag, w, limit: f(k.limit, 1) }) : t('{tag}{w}: Iscpv = {value} A {v} ISC MAX toplamı {limit} A', { tag, w, value: f(k.value, 1), v: k.ok ? '≥' : '<', limit: f(k.limit, 1) }),
-        'PVE.SPD.UP': k.limit == null ? t('{tag}{w}: korunan donanımın darbe dayanım gerilimi Uw girilmedi — Up ≤ {UP_MARGIN}·Uw denetlenemedi', { tag, w, UP_MARGIN: f(UP_MARGIN) }) : k.value == null ? t('{tag}{w}: Up girilmedi (gereken Up,etkin ≤ {limit} kV)', { tag, w, limit: f(k.limit) }) : `${tag}${w}: Up,etkin = ${f(k.value)} kV ${k.ok ? '≤' : '>'} ${f(UP_MARGIN)}·Uw = ${f(k.limit)} kV`,
+        'PVE.SPD.UP': k.limit == null ? numv(k.where === 'near' ? c.spd.UwMod : c.spd.UwInv) > UW_SANE_KV ? t('{tag}{w}: Uw = {v} kV olanaksız — birimi (V / kV) denetleyin; Up denetlenemedi', { tag, w, v: f(numv(k.where === 'near' ? c.spd.UwMod : c.spd.UwInv)) }) : t('{tag}{w}: korunan donanımın darbe dayanım gerilimi Uw girilmedi — Up ≤ {UP_MARGIN}·Uw denetlenemedi', { tag, w, UP_MARGIN: f(UP_MARGIN) }) : k.value == null ? t('{tag}{w}: Up girilmedi (gereken Up,etkin ≤ {limit} kV)', { tag, w, limit: f(k.limit) }) : k.ok === null ? t('{tag}{w}: SPD bağlantı iletkeni boyu girilmedi — Up,etkin ≤ {limit} kV denetlenemedi', { tag, w, limit: f(k.limit) }) : `${tag}${w}: Up,etkin = ${f(k.value)} kV ${k.ok ? '≤' : '>'} ${f(UP_MARGIN)}·Uw = ${f(k.limit)} kV`,
         'PVE.SPD.LEAD': t('{tag}{w}: bağlantı iletkenleri {value} m > {limit} m', { tag, w, value: f(k.value), limit: f(k.limit) }),
         'PVE.SPD.NEAR': k.ok === null ? t('{tag}Evirici SPD\'si ile modüller arası kablo uzunluğu bilinmiyor — {NEAR_LIMIT_M} m kuralı denetlenemedi', { tag, NEAR_LIMIT_M }) : t('{tag}Evirici SPD\'si ile modüller arası kablo {value} m > {NEAR_LIMIT_M} m: modül / birleştirici kutu tarafında ek DC SPD gerekli', { tag, value: f(k.value, 1), NEAR_LIMIT_M }),
       }[k.code];
@@ -270,12 +286,15 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
   // AC tarafı
   const ac = acSide(inv, nInv, c.ac, sit);
   if (ac.Iac == null) add('PVE.AC.BRK', null, 'unchecked', t('Evirici AC gücü / akımı yok — AC kesici ve kablo seçilemedi'), AC_REFS.brk);
+  else if (ac.bad) for (const [code, ref] of [['PVE.AC.BRK', AC_REFS.brk], ['PVE.AC.CABLE', AC_REFS.cable], ['PVE.AC.VD', AC_REFS.vd]]) add(code, null, 'unchecked', t('Evirici AC tarafı kontrol edilemedi: {v}', { v: ac.bad }), ref);
   else {
+    if (ac.mainIn != null && ac.mainIn < ac.Itot - EPS) add('PVE.AC.BRK', false, 'error', t('Ana kesici In = {In} A < ΣIb = {Itot} A', { In: f(ac.mainIn, 0), Itot: f(ac.Itot, 1) }), AC_REFS.brk, null, { where: 'main' });
     add('PVE.AC.BRK', ac.In != null && ac.In >= ac.Iac - EPS, 'error', ac.In == null ? t('Evirici AC akımı {Iac} A için standart kesici değeri yok', { Iac: f(ac.Iac, 1) }) : t('Evirici çıkış kesicisi In = {In} A {v} Ib = {Iac} A', { In: f(ac.In, 0), v: ac.In >= ac.Iac - EPS ? '≥' : '<', Iac: f(ac.Iac, 1) }), AC_REFS.brk);
     if (ac.In == null) add('PVE.AC.CABLE', null, 'unchecked', t('Evirici AC kablosu kontrol edilemedi: kesici anma akımı belirlenemedi'), AC_REFS.cable);
+    else if (ac.gap.length) add('PVE.AC.CABLE', null, 'unchecked', t('Evirici AC kablosu kontrol edilemedi: {v} girilmemiş', { v: ac.gap.join(', ') }), AC_REFS.cable);
     else if (ac.iz) add('PVE.AC.CABLE', ac.iz.IzC >= ac.In - EPS, 'error', `Evirici AC kablosu ${ac.label}: Iz′ = ${f(ac.iz.IzC, 1)} A ${ac.iz.IzC >= (ac.In ?? 0) - EPS ? '≥' : '<'} In ${f(ac.In, 0)} A`, AC_REFS.cable);
     else add('PVE.AC.CABLE', false, 'error', t('Evirici AC kablosu: In = {In} A için {IZ_SECTIONS} mm²\'ye kadar uygun kesit bulunamadı', { In: f(ac.In, 0), IZ_SECTIONS: IZ_SECTIONS[IZ_SECTIONS.length - 1] }), AC_REFS.cable);
-    if (ac.vd == null || c.ac.vdLimit == null) add('PVE.AC.VD', null, 'unchecked', t('Evirici AC kablosu gerilim düşümü kontrol edilemedi: {v} girilmedi', { v: ac.L == null ? t('kablo uzunluğu') : c.ac.vdLimit == null ? t('gerilim düşümü sınırı') : t('kesit') }), AC_REFS.vd);
+    if (ac.vd == null || c.ac.vdLimit == null) add('PVE.AC.VD', null, 'unchecked', t('Evirici AC kablosu gerilim düşümü kontrol edilemedi: {v} girilmedi', { v: ac.L == null ? t('kablo uzunluğu') : ac.gap.length ? ac.gap.join(', ') : c.ac.vdLimit == null ? t('gerilim düşümü sınırı') : t('kesit') }), AC_REFS.vd);
     else add('PVE.AC.VD', ac.vd <= c.ac.vdLimit + EPS, 'warning', `Evirici AC kablosu ΔU = %${f(ac.vd)} ${ac.vd <= c.ac.vdLimit + EPS ? '≤' : '>'} %${f(c.ac.vdLimit)} (L = ${f(ac.L, 1)} m, ${f(ac.ph === 1 ? ac.U0 : ac.U, 0)} V, θ = ${f(ac.theta, 0)} °C)`, AC_REFS.vd);
   }
   for (const k of ac.spd.checks) {
@@ -284,11 +303,13 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
       'PVE.AC.SPD.MISSING': t('Bağlantı (ana dağıtım) panosunda AC SPD tanımlı değil{v}', { v: sit.lps === true ? t(' — yapıda YKS var: Tip 1 (ya da 1+2) gerekir') : '' }),
       'PVE.AC.SPD.TYPE': k.ok === null ? t('{w}: Tip {value} — yapıda dış yıldırımlık (YKS) olup olmadığı girilmedi, tipin yeterliliği kontrol edilemedi', { w, value: k.value }) : t('{w}: Tip {value} — yapıda YKS var, Tip 1 (ya da 1+2) gerekir', { w, value: k.value }),
       'PVE.AC.SPD.UC': k.value == null ? t('{w}: Uc girilmedi (gereken ≥ {limit} V)', { w, limit: f(k.limit, 0) }) : `${w}: Uc = ${f(k.value, 0)} V ${k.ok ? '≥' : '<'} ${f(k.limit, 0)} V (${c.ac.sys})`,
-      'PVE.AC.SPD.UP': k.value == null ? t('{w}: Up girilmedi — Up,etkin ≤ Uw = {limit} kV denetlenemedi', { w, limit: f(k.limit) }) : `${w}: Up,etkin = ${f(k.value)} kV ${k.ok ? '≤' : '>'} Uw = ${f(k.limit)} kV`,
+      'PVE.AC.SPD.UP': k.value == null ? t('{w}: Up girilmedi — Up,etkin ≤ Uw = {limit} kV denetlenemedi', { w, limit: f(k.limit) }) : k.ok === null ? t('{tag}{w}: SPD bağlantı iletkeni boyu girilmedi — Up,etkin ≤ {limit} kV denetlenemedi', { tag: '', w, limit: f(k.limit) }) : `${w}: Up,etkin = ${f(k.value)} kV ${k.ok ? '≤' : '>'} Uw = ${f(k.limit)} kV`,
       'PVE.AC.SPD.LEAD': t('{w}: bağlantı iletkenleri {value} m > {limit} m', { w, value: f(k.value), limit: f(k.limit) }),
       'PVE.AC.SPD.NEAR': k.ok === null ? t('Evirici ile bağlantı panosu SPD\'si arası uzunluk girilmedi: {NEAR_LIMIT_M} m kuralı kontrol edilemedi', { NEAR_LIMIT_M }) : t('Evirici ile bağlantı panosu SPD\'si arası {value} m > {NEAR_LIMIT_M} m: evirici AC uçlarında ek SPD (Tip 2) gerekli', { value: f(k.value, 1), NEAR_LIMIT_M }),
     }[k.code];
-    add(k.code, k.ok, k.severity, msg, k.clause, null, { where: k.where });
+    // Uc alt sınırı evirici geriliminden gelir: gerilim olanaksızsa "uygun" denmez
+    const blind = ac.bad && k.code === 'PVE.AC.SPD.UC' && k.ok === true;
+    add(k.code, blind ? null : k.ok, k.severity, blind ? `${msg} — ${ac.bad}` : msg, k.clause, null, { where: k.where });
   }
   // veri doğrulama bilgisi
   const unverified = groups.some((g) => g.strCable.iz && !g.strCable.iz.verified) || groups.some((g) => g.mainCable?.iz && !g.mainCable.iz.verified);

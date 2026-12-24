@@ -146,9 +146,9 @@ export function lpdCheck(r, profile) {
   if (b != null && r?.lpdn != null && r.lpdn > b + 1e-12) fails.push({ k: 'lpdn', val: r.lpdn, max: b });
   const missing = [];
   if (a == null && b == null) missing.push(t('profilde LPD sınırı'));
-  if ((a != null || b != null) && r?.lpd == null) missing.push(t('armatür gücü ya da alan'));
+  if ((a != null || b != null) && !(r?.lpd > 0)) missing.push(t('armatür gücü ya da alan')) /* 0 W/m²: güç girilmemiş ya da armatür yok */;
   if (r?.unknown > 0) missing.push(t('{n} armatürün gücü', { n: r.unknown }));
-  if (b != null && r?.lpd != null && r?.lpdn == null) missing.push(t('ortalama aydınlık Ē'));
+  if (b != null && r?.lpd > 0 && !(r?.lpdn > 0)) missing.push(t('ortalama aydınlık Ē'));
   return { ok: fails.length ? false : missing.length ? null : true, fails, missing, profile };
 }
 
@@ -167,7 +167,7 @@ export function instancesPower(instances, powerOf) {
     const id = i?.typeId ?? i?.type?.id ?? '?';
     const t = byType.get(id) || { n: 0, P: 0, W };
     t.n++;
-    if (W != null && W >= 0) { P += W; t.P += W; } else unknown++;
+    if (W > 0) { P += W; t.P += W; } else unknown++;
     byType.set(id, t);
   }
   return { P, n, unknown, byType };
@@ -212,7 +212,7 @@ export function daylightFactor(zone = {}, table = DEFAULTS) {
   const k = table.FD?.kontrol?.[zone.daylight || 'yok'] || { FDC: 0 };
   const FDC = finite(k.FDC, 0), FDS = Math.min(1, Math.max(0, finite(zone.FDS, 0)));
   const A = finite(zone.A), AD = finite(zone.AD);
-  const share = AD != null && A > 0 ? Math.min(1, Math.max(0, AD / A)) : (FDS > 0 ? 1 : 0);
+  const share = AD != null && A > 0 ? Math.min(1, Math.max(0, AD / A)) : 0; // A_D bilinmiyor: gün ışığı tasarrufu sayılmaz (güvenli taraf)
   const FD = 1 - FDS * FDC * share;
   return { FD, FDS, FDC, share, src: tData(k.ad) || zone.daylight || t('yok') };
 }
@@ -247,7 +247,7 @@ export function scheduleEnergy(groups, schedule, { p0 = DEFAULTS.karartma?.p0 ??
   let complete = true;
   for (const g of groups || []) {
     perGroup[g.id] = 0;
-    if (finite(g.P) == null || g.unknown > 0) { complete = false; issues.push(t('"{name}" grubunda gücü bilinmeyen armatür var', { name: g.name || g.id })); }
+    if (finite(g.P) == null || finite(g.P) < 0 || g.unknown > 0) { complete = false; issues.push(t('"{name}" grubunda gücü bilinmeyen armatür var', { name: g.name || g.id })); }
   }
   for (const s of (schedule || []).slice(0, LIMITS.schedule)) {
     const h = finite(s?.h, 0);
@@ -276,7 +276,7 @@ export function normZone(z, i = 0) {
   }
   for (const k of ['profile', 'control', 'daylight', 'fc', 'parasitic', 'study', 'source']) if (typeof z[k] === 'string' && z[k]) out[k] = z[k].slice(0, 60);
   if (Array.isArray(z.groups)) {
-    out.groups = z.groups.slice(0, LIMITS.groups).filter(isObj).map((g) => ({ id: String(g.id ?? '').slice(0, 120), name: clampName(g.name, String(g.id ?? '')), P: finite(g.P) == null ? null : Math.max(0, +g.P), n: Math.max(0, Math.round(finite(g.n, 0))), ...(g.unknown > 0 ? { unknown: Math.round(g.unknown) } : {}) })).filter((g) => g.id);
+    out.groups = z.groups.slice(0, LIMITS.groups).filter(isObj).map((g) => ({ id: String(g.id ?? '').slice(0, 120), name: clampName(g.name, String(g.id ?? '')), P: finite(g.P) >= 0 ? finite(g.P) : null, n: Math.max(0, Math.round(finite(g.n, 0))), ...(g.unknown > 0 ? { unknown: Math.round(g.unknown) } : {}) })).filter((g) => g.id);
   }
   if (Array.isArray(z.schedule)) {
     out.schedule = z.schedule.slice(0, LIMITS.schedule).filter(isObj).map((s) => ({ scene: String(s.scene ?? '').slice(0, 60), h: Math.max(0, finite(s.h, 0)) })).filter((s) => s.scene);
@@ -297,7 +297,7 @@ export function zoneEnergy(zone, table = DEFAULTS) {
   const issues = [];
   const ty = finite(table.ty_h, 8760);
   const A = finite(zone.A);
-  const gKnown = Array.isArray(zone.groups) && zone.groups.length > 0 && zone.groups.every((g) => finite(g.P) != null && !(g.unknown > 0));
+  const gKnown = Array.isArray(zone.groups) && zone.groups.length > 0 && zone.groups.every((g) => finite(g.P) != null && finite(g.P) >= 0 && !(g.unknown > 0));
   const gP = gKnown ? zone.groups.reduce((s, g) => s + finite(g.P), 0) : null;
   const Pn = finite(zone.Pn, gP);
   const nUnk = Array.isArray(zone.groups) ? zone.groups.reduce((s, g) => s + (g.unknown > 0 ? g.unknown : 0), 0) : 0;
@@ -324,7 +324,7 @@ export function zoneEnergy(zone, table = DEFAULTS) {
     const o = occupancyFactor(zone, table); FO = Number.isFinite(o.FO) ? o.FO : null; foSrc = o.src;
     if (FO == null) issues.push(t('Doluluk faktörü FO hesaplanamadı: FOC {FOC} ile FA {FA} bağıntının geçerlik alanı dışında', { FOC: nf(o.FOC, 2), FA: nf(o.FA, 2) }));
     const d = daylightFactor(zone, table); FD = d.FD; fdSrc = d.src;
-    if (d.FDS > 0 && d.FDC > 0 && finite(zone.AD) == null) issues.push(t('A_D girilmedi: bölgenin tamamı gün ışığı alanı kabul edildi'));
+    if (d.FDS > 0 && d.FDC > 0 && finite(zone.AD) == null) issues.push(t('A_D girilmedi: gün ışığı tasarrufu sayılmadı (güvenli taraf)'));
     const hOk = tD != null && tN != null && !hBad;
     WL = Pn >= 0 && Pn != null && FO != null && hOk ? Pn * FC * FO * (tD * FD + tN) / 1000 : null;
     opHours = hOk ? tD + tN : null;

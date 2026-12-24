@@ -128,7 +128,9 @@ export function checkOutdoor(v = {}, req = {}) {
   const out = [];
   const add = (key, label, value, limit, op) => {
     if (limit == null) return;
-    const ok = Number.isFinite(value) ? (op === '≥' ? value >= limit - 1e-9 : value <= limit + 1e-9) : null;
+    // sınır 0 / eksi ya da değer olanaksız (Ra > 100, Uo > 1): denetim yapılmış sayılmaz
+    const absurd = !(limit > 0) || (key === 'Ra' && !(value > 0 && value <= 100)) || (key === 'Uo' && value > 1 + 1e-9);
+    const ok = Number.isFinite(value) && !absurd ? (op === '≥' ? value >= limit - 1e-9 : value <= limit + 1e-9) : null;
     out.push({ key, label, value: Number.isFinite(value) ? value : null, limit, op, ok });
   };
   add('Em', t('Em (ortalama)'), v.Em, req.Em, '≥');

@@ -298,7 +298,7 @@ export function analyze(doc = modelDoc(), { H = getHost(), only = null, tags = n
       const d = durationCheck(em, P.requiredMin, rules);
       results.push({ kind: 'duration', typeId: id, ...d });
       results.push({ kind: 'ra', typeId: id, value: typeRa(T), limit: +rules.genel.ra_min });
-      results.push({ kind: 'flux', typeId: id, src: em.src, sample: !!T.sample, k: em.k, emFlux: em.emFlux });
+      results.push({ kind: 'flux', typeId: id, src: em.src, over: !!em.over, sample: !!T.sample, k: em.k, emFlux: em.emFlux });
     }
   }
   const findings = toFindings(results);
@@ -632,7 +632,7 @@ async function typeDialog(ed) {
         h('td', {}, inp('emFlux', T.sample ? String(P.sampleFlux) : 'lm')), h('td', {}, inp('blf', '0…1')), h('td', {}, inp('durationMin', '60')),
         h('td', {}, sel('mode', MODES)), h('td', {}, sel('supply', SUPPLIES)));
     });
-    const num = (k, label) => { const el = h('input', { value: String(P[k]), style: 'width:80px', onchange: (e) => { const v = e.target.value.trim().replace(',', '.'); P[k] = k === 'spacing' && (v === '' || v === 'auto') ? 'auto' : sayi(v); Object.assign(P, cleanParams(P)); markDirty(doc); } }); return h('div', { class: 'row' }, h('label', {}, label + ' '), el); };
+    const num = (k, label) => { const el = h('input', { value: String(P[k]), style: 'width:80px', onchange: (e) => { const v = e.target.value.trim().replace(',', '.'); P[k] = k === 'spacing' && (v === '' || v === 'auto') ? 'auto' : sayi(v); Object.assign(P, cleanParams(P)); el.value = String(P[k]); markDirty(doc); } }); return h('div', { class: 'row' }, h('label', {}, label + ' '), el); };
     const defSel = h('select', { onchange: (e) => { P.defType = e.target.value; markDirty(doc); } },
       h('option', { value: '', selected: !P.defType }, t('({SAMPLE_ID} — kurgusal örnek)', { SAMPLE_ID })), ...types.filter((tl) => !tl.sample).map((tl) => h('option', { value: tl.id, selected: P.defType === tl.id }, tl.id)));
     const eqSel = h('select', { onchange: (e) => { P.equipMeasure = e.target.value; markDirty(doc); } },
