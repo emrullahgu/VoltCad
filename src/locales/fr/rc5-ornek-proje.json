@@ -1,0 +1,5 @@
+{
+  "Örnek proje": "Projet exemple",
+  "Örnek proje açılamadı: {msg}": "Impossible d’ouvrir le projet exemple : {msg}",
+  "Örnek projenin bir kopyası açıldı. Kaydederken yeni dosya adı sorulur; örnek değişmez.": "Une copie du projet exemple est ouverte. À l’enregistrement, un nouveau nom de fichier est demandé ; l’exemple ne change pas."
+}

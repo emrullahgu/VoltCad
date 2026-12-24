@@ -1,0 +1,5 @@
+{
+  "Örnek proje": "示例项目",
+  "Örnek proje açılamadı: {msg}": "无法打开示例项目：{msg}",
+  "Örnek projenin bir kopyası açıldı. Kaydederken yeni dosya adı sorulur; örnek değişmez.": "已打开示例项目的副本。保存时会要求输入新文件名；示例本身不会更改。"
+}

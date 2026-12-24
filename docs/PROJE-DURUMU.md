@@ -32,7 +32,7 @@ Güncelleme tarihi: 2026-12-20
 
 ### 2.3 Regresyon ve veri bütünlüğü
 
-- `samples/example_2000.dxf` ayrıştırılırken hata veriyor ("Maximum call stack size exceeded"); dosya 0 nesneyle açılıyor.
+- `samples/example_2000.dxf` açılış hatası ("Maximum call stack size exceeded") giderildi (21 Aralık, `src/sysvars.js`; test: `tests/parse-stack.test.js`).
 - Komut satırıyla verilen dosya ekranda açılmıyor; yalnız güvenilir yollar listesine ekleniyor.
 - Bu iki hata Electron 39'da da vardı, yükseltmeden gelmiyor.
 - **Veri kaybı riski:** Electron 45 ile açılan bir profil eski sürümle açılırsa tarayıcı tarafındaki IndexedDB verisi silinir. Testlerde ayrı profil kullanılıyor; saha ve müşteri kullanımında sürüm/profil kilidi şart.
@@ -49,7 +49,7 @@ Güncelleme tarihi: 2026-12-20
 | Öncelik | Konu | Etki alanı | Somut adım |
 |---|---|---|---|
 | 1 (Hemen) | 4B kapanışı ve profil koruması | `dalga-4` | Kalan 3 birimi ve 487 metnin çevirisini tamamla. Sürüm/profil uyumsuzluk kilidiyle IndexedDB silinmesini engelle. |
-| 2 (Hemen) | Birleştirme stratejisi | `main` / `dalga-4` | `example_2000.dxf` ve komut satırı açılış hatasını düzelt ya da kayda geçir. `dalga-4`'ü kademeli ya da etiketli (release candidate) birleştir. |
+| 2 (Hemen) | Birleştirme stratejisi | `main` / `dalga-4` | Komut satırı açılış hatasını düzelt ya da kayda geçir (`example_2000.dxf` giderildi). `dalga-4`'ü kademeli ya da etiketli (release candidate) birleştir. |
 | 3 (Kısa vade) | CI ve paket doğrulama | Yayın / DevOps | Faturalama kilidini çöz ya da kendi barındırılan runner ile Windows/Linux/macOS duman testlerini kur. |
 | 4 (Kısa vade) | Kapsam kesme (plan §7) | 4C–4F | Gecikme riski doğarsa önce kendi sunucuda render düğümünü, yıllık gün ışığı zincirini ve yol tam paketini dondur. Dalga 5'i ticari geri bildirime bırak. |
 | 5 (Yayın öncesi) | Hukuk ve standart onayı | SMM / Kurumsal | KVKK/açık rıza metinlerini onaylat. Telifli r-tablosu içe aktarma akışını ve kritik hesap katsayılarını belgele. |
@@ -74,7 +74,7 @@ Mevcut elektrik modülleri SMM, YG işletme sorumluluğu, periyodik kontrol ve k
 
 Bu yüzden ilk ticari/saha denemesinde, 3B render ya da çok kullanıcılı ortak çalışmadan önce şu üç başlık öne alınmalı:
 
-1. **DXF/DWG gidiş-dönüş doğruluğu:** `example_2000.dxf` ve komut satırı açılış hatalarının giderilmesi.
+1. **DXF/DWG gidiş-dönüş doğruluğu:** komut satırı açılış hatasının giderilmesi (`example_2000.dxf` 21 Aralık'ta giderildi).
 2. **Hesap ve rapor tutarlılığı:** "Doğrulanmalı" standart değerlerinin teyidi.
 3. **Profil ve veri güvenliği:** Electron 45 / IndexedDB koruma kilidi.
 
@@ -257,7 +257,7 @@ Ayrıntılı plan: `docs/arastirma/2026-12-13-dalga-4-plani.md`
 - **Çeviriler:** Yapay zekâ ile yapıldı; her dili anadili konuşan bir mühendisin gözden geçirmesi gerekiyor.
 - **Mühendislik değerleri:** "Doğrulanmalı" işaretli standart değerleri kendi standart nüshanızla kontrol etmelisiniz. Telifli tablolar (CIE r-tabloları vb.) dağıtılmaz, kullanıcı içe aktarır.
 - **Yükseltmeden önce de olan hatalar:**
-  - `example_2000.dxf` açılırken hata veriyor.
+  - `example_2000.dxf` açılırken hata veriyordu; 21 Aralık'ta giderildi.
   - Komut satırıyla verilen dosya ekranda açılmıyor.
 - **Veri kaybı uyarısı:** Electron 45 ile açılan profil eski bir sürümle açılırsa tarayıcı tarafı IndexedDB verisi silinir. Test sırasında bir kez yaşandı; uygulama artık testlerde her zaman ayrı profille açılıyor.
 - **Bekleyen birleştirme:** `dalga-4` dalı `main`'e birleştirilmedi; birleştirme kararı sizde.

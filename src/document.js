@@ -245,6 +245,7 @@ export class CadDocument {
     restoreGroups(this, o.groups, map);
     this.layouts = (o.layouts || []).map((l) => ({ ...l }));
     for (const k of EXT.nativeHooks || []) { try { k.load(this, o.docExt?.[k.key]); } catch (err) { console.warn('Eklenti proje kancası hatası', err); } }
+    this.dirty = false; // kancaların geri koyduğu çizim değişkenleri (CELTYPE, IMAGEFRAME …) düzenleme değildir: dokunulmamış proje kapanırken kayıt sorulmaz
     this.reindex();
     this.emit('load');
   }

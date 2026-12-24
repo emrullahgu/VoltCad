@@ -53,6 +53,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   // otomatik kayıt (.sv$) ve çizim kurtarma: görüntüleyicide düzenleme yok, çizim tarayıcıda saklanmamalı
   'savesafe.js',
   'templates.js', // çizim şablonları (NEW / QNEW)
+  'sampleproject.js', // örnek proje (.vcad açar; görüntüleyici .vcad açmaz)
   // fotometri, acil aydınlatma, render, ağ modeli, FV yerleşimi ve atmosfer dosyaları: sonuçları .vcad verisindedir (görüntüleyici
   // .vcad açmaz) ya da hesapla üretilir; DWG / DXF / PDF çizimini etkilemez
   'agtasarim.js', 'atex.js', 'emergency.js', 'gldf.js', 'lightauto.js', 'lightviz.js', 'materials.js', 'netmodel.js',
@@ -136,7 +137,7 @@ export const VIEWER_FORBIDDEN_DIRS = Object.freeze(['agent/providers', 'cloud', 
  * metinleri (docs/legal/, taslak); görüntüleyicinin gizlilik ve Hakkında metinleri kendisinindir (src/viewer/dialogs.js).
  */
 export const VIEWER_EXCLUDED_PUBLIC = Object.freeze([
-  'legal', 'wasm/occt', 'wasm/libredwg-write.mjs', 'wasm/libredwg-write.wasm', 'wasm/libredwg-write.SOURCE.txt',
+  'legal', 'ornekler', 'wasm/occt', 'wasm/libredwg-write.mjs', 'wasm/libredwg-write.wasm', 'wasm/libredwg-write.SOURCE.txt',
 ]);
 
 /** public/ köküne göreli yol görüntüleyici çıktısının dışında mı. */

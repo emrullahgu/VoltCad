@@ -122,7 +122,7 @@ export const MENUS = Object.freeze([
     { label: N_('Çalışma alanları'), dynamic: 'workspaces' }, ['WSSAVE', N_('Geçerli düzeni farklı kaydet…')], 'WSSETTINGS', 'WSRESET',
   ] },
   { id: 'help', label: N_('Yardım'), items: [
-    ['HELPSEARCH', N_('Yardımda ara…')], 'KISAYOL', ['CMDPALETTE', N_('Komut ara…')], '-',
+    ['HELPSEARCH', N_('Yardımda ara…')], 'KISAYOL', ['CMDPALETTE', N_('Komut ara…')], 'ORNEKPROJE', '-',
     'GUNCELLEME', '-', 'HESAP', 'GIZLILIK', 'YASAL', 'CEREZ', '-', 'HAKKINDA',
   ] },
 ]);

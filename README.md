@@ -144,6 +144,7 @@ Aşağıdaki modüller Dalga 2'de eklendi (elektrik zekâsı, SIMARIS/EPLAN mant
 | DXF kayıpsızlığı — inceleme düzeltmeleri (d2/dxfpass-fix) | [dxfpass-fix](docs/features/dxfpass-fix.md) |
 | DXF 2007, 2010, 2013 ve 2018 yazımı (SAVEAS, SAVEFORMAT) | [dxf-surumleri](docs/features/dxf-surumleri.md) |
 | Çizim şablonları: NEW, QNEW, SAVETEMPLATE, TEMPLATES (.dwt / .dxf / .vcad) | [sablonlar](docs/features/sablonlar.md) |
+| Örnek proje (ORNEKPROJE): 3+1 daire elektrik planı, kopya olarak açılır | [ornek-proje](docs/features/ornek-proje.md) |
 | DXF kayıpsızlığı (passthrough) ve DXF'te kimlik kalıcılığı (tutamaç + UID) | [dxfpass](docs/features/dxfpass.md) |
 | EN 1838 acil aydınlatma paketi (Dalga 2d — L5) | [emergency](docs/features/emergency.md) |
 | Bulguların kural motoruna taşınması (Dalga 2c-14b) | [findings](docs/features/findings.md) |

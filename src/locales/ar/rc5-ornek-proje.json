@@ -1,0 +1,5 @@
+{
+  "Örnek proje": "مشروع نموذجي",
+  "Örnek proje açılamadı: {msg}": "تعذر فتح المشروع النموذجي: {msg}",
+  "Örnek projenin bir kopyası açıldı. Kaydederken yeni dosya adı sorulur; örnek değişmez.": "تم فتح نسخة من المشروع النموذجي. يُطلب اسم ملف جديد عند الحفظ، ولا يتغير النموذج."
+}
