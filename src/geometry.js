@@ -805,6 +805,12 @@ export function dimSpecial(e, pl, fill, text) {
   const c = e.centerPoint, p = e.arcPoint;
   if (e._kind === 'ord') {
     // firstPoint: özellik noktası, textPoint: kılavuz ucu, basePoint: orijin
+    if (e._rot) { // döndürülmüş UCS'te ölçü: UCS eksenlerinde çizilir, geri döndürülür
+      const a = e._rot, c0 = Math.cos(a), s0 = Math.sin(a), R = (x, y) => [x * c0 - y * s0, x * s0 + y * c0], U = (p) => p && { x: p.x * c0 + p.y * s0, y: p.y * c0 - p.x * s0 };
+      dimSpecial({ ...e, _rot: 0, firstPoint: U(e.firstPoint), textPoint: U(e.textPoint), basePoint: U(e.basePoint) }, (l) => { const q = []; for (let i = 0; i < l.length; i += 2) q.push(...R(l[i], l[i + 1])); pl(q); }, fill,
+        (x, y, h, r, s, ha, va) => { const v = readable(r + a), flip = Math.abs(v - r - a) > 1; text(...R(x, y), h, v, s, flip ? { left: 'right', right: 'left' }[ha] || ha : ha, va); });
+      return;
+    }
     const f = e.firstPoint, t = e.textPoint, o = e.basePoint || { x: 0, y: 0 };
     const isY = e._axis === 'Y';
     const val = isY ? f.y - o.y : f.x - o.x;

@@ -250,9 +250,9 @@ export function smartDimTool(ed) {
           ed.setPrompt(t('DIM AÇI — Ölçü yayının konumu [Yazı(T)/Geri(U)]')); return;
         }
         case 'ordF': {
-          const f = p, og = ed.app.ordOrigin || [0, 0];
+          const f = p, og = ed.app.ordOrigin || ed.ucs?.o || [0, 0], rot = ed.ucs?.a || 0;
           tt.pts = [f]; tt.kind = 'ord'; tt.st = 'place';
-          tt.mk = (c, opt) => ordinateDim(f, c, og, ordinateAxis(f, c), opt);
+          tt.mk = (c, opt) => ordinateDim(f, c, og, ordinateAxis(f, c, rot), { ...opt, rot });
           ed.setPrompt(t('DIM KOORDİNAT — Kılavuz ucu (yatay → Y, düşey → X değeri) [Yazı(T)/Geri(U)]')); return;
         }
         default: break;

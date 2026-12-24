@@ -9,13 +9,16 @@ import { t } from '../i18n.js';
 const KEYS = ['displayCenter', 'viewHeight'];
 const snap = (vp) => structuredClone(Object.fromEntries(KEYS.map((k) => [k, vp[k]])));
 
+/** Görünümü kilitli mi: VoltCAD ayarı, yoksa dosyadan gelen durum bayrağı (DXF 90, 0x4000) */
+export const vpLocked = (vp) => vp.locked ?? !!((vp.statusBitFlags | 0) & 16384);
+
 /** Pencerenin ekrandaki model görünümü (renderer.drawLayout ile aynı dönüşüm). P: pafta görünümü {s, cx, cy} */
 export function modelView(vp, P) {
   const vs = vp.height / vp.viewHeight, c = vp.viewportCenter, d = vp.displayCenter;
   return { s: vs * P.s, cx: d.x - (c.x - P.cx) / vs, cy: d.y - (c.y - P.cy) / vs };
 }
 /** Pencereyi (kilitliyse pafta görünümünü) model görünümü v'ye uydurur */
-export function syncViewport(vp, P, v, locked = !!vp.locked) {
+export function syncViewport(vp, P, v, locked = vpLocked(vp)) {
   const c = vp.viewportCenter;
   if (locked) {
     const vs = vp.height / vp.viewHeight, d = vp.displayCenter;
@@ -27,6 +30,7 @@ export function syncViewport(vp, P, v, locked = !!vp.locked) {
   }
 }
 
+const VIEWS = new WeakMap(); // pencere → ZOOM Önceki görünümleri (pencere alanlarıyla: kâğıt görünümü değişse de geçerli)
 const PROTO = ['hitCandidates', 'boxSelect', 'findSnap', 'selectAll'];
 
 /** Pencereye girer. o: {max: true} pencereyi ekrana sığdırır, çıkışta pencerenin görünümü değişmeden kalır (VPMAX) */
@@ -47,6 +51,7 @@ export function enterViewport(ed, vp, { max = false } = {}) {
   const px = () => ({ x: (vp.viewportCenter.x - P.cx) * P.s, y: (vp.viewportCenter.y - P.cy) * P.s });
   const F = {
     vp, index, layout, max,
+    views: max || vpLocked(vp) ? [] : (VIEWS.get(vp) || []).map((s) => modelView({ ...vp, ...s }, P)), // ZOOM Önceki yığını (editor.js viewStack)
     get H() { return vp.height * P.s; }, // pencerenin ekrandaki yüksekliği (ZOOM Merkez)
     get paperScale() { return P.s; },
     inside: (x, y) => { const vs = vp.height / vp.viewHeight, d = vp.displayCenter; return Math.abs(x - d.x) * vs <= vp.width / 2 && Math.abs(y - d.y) * vs <= vp.height / 2; },
@@ -56,7 +61,7 @@ export function enterViewport(ed, vp, { max = false } = {}) {
     sync() {
       const v = r.view;
       if (last && v.s === last.s && v.cx === last.cx && v.cy === last.cy) return;
-      syncViewport(vp, P, v, max || !!vp.locked);
+      syncViewport(vp, P, v, max || vpLocked(vp));
       last = { ...v }; seen = JSON.stringify(snap(vp));
     },
     /** Geri al / yinele / uzak değişiklik pencereyi değiştirdiyse model görünümü pencereye uyar; pencere kalktıysa paftaya dönülür */
@@ -89,6 +94,7 @@ export function enterViewport(ed, vp, { max = false } = {}) {
       if (app.floating !== F) return;
       ed.cancel(true);
       F.sync();
+      if (!max && !vpLocked(vp)) VIEWS.set(vp, F.views.map((q) => { const s = { ...vp }; syncViewport(s, P, q, false); return snap(s); }));
       app.floating = null; r.floating = null;
       for (const k of PROTO) delete ed[k];
       for (const k of ['zoomBox', 'zoomExtents']) if (own0[k]) r[k] = own0[k]; else delete r[k];
@@ -122,7 +128,7 @@ export function enterViewport(ed, vp, { max = false } = {}) {
     };
   }
   r.zoomBox = (b, pad = 0.05) => {
-    const free = !max && !vp.locked, w = free ? vp.width * P.s : r.W, h = free ? vp.height * P.s : r.H;
+    const free = !max && !vpLocked(vp), w = free ? vp.width * P.s : r.W, h = free ? vp.height * P.s : r.H;
     const s = Math.min(w / (Math.max(b[2] - b[0], 1e-6) * (1 + 2 * pad)), h / (Math.max(b[3] - b[1], 1e-6) * (1 + 2 * pad)));
     const v = { cx: (b[0] + b[2]) / 2, cy: (b[1] + b[3]) / 2, s: s > 0 && isFinite(s) ? s : 1 };
     if (free) F.setView(v); else { r.view = v; F.sync(); }

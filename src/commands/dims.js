@@ -201,7 +201,7 @@ export function ordinateDimTool(ed) {
   return promptTool(ed, {
     f: null, axis: null, text: '',
     base: () => tl.f || undefined,
-    make: (c, text) => ordinateDim(tl.f, c, origin(), tl.axis || ordinateAxis(tl.f, c), { props: props(ed), text }),
+    make: (c, text) => ordinateDim(tl.f, c, origin(), tl.axis || ordinateAxis(tl.f, c, ucsA(ed)), { props: props(ed), text, rot: ucsA(ed) }),
     start(tt) { tl = tt; tl.preview = previewLoc(ed, tl); feature(); },
   });
 }

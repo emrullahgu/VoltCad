@@ -179,11 +179,12 @@ export function angularLinesDim(l1, l2, loc, opts = {}) {
 }
 
 /** Koordinat ölçüsü: axis 'X' (X değeri, kılavuz düşey) | 'Y'; leader: kılavuz ucu */
-export function ordinateDim(feature, leader, origin, axis, { props = {}, text = '' } = {}) {
-  return { type: 'DIMENSION', _native: true, _kind: 'ord', _axis: axis === 'Y' ? 'Y' : 'X', ...props, text: text || '', basePoint: P(origin || [0, 0]), firstPoint: P(feature), textPoint: P(leader) };
+export function ordinateDim(feature, leader, origin, axis, { props = {}, text = '', rot = 0 } = {}) { // rot: UCS X ekseninin açısı (_rot, DXF 51)
+  return { type: 'DIMENSION', _native: true, _kind: 'ord', _axis: axis === 'Y' ? 'Y' : 'X', ...(rot ? { _rot: rot } : {}), ...props, text: text || '', basePoint: P(origin || [0, 0]), firstPoint: P(feature), textPoint: P(leader) };
 }
 /** DOR kuralı: kılavuz yatay yönde baskınsa Y, düşey yönde baskınsa X koordinatı */
-export const ordinateAxis = (feature, leader) => (Math.abs(leader[0] - feature[0]) >= Math.abs(leader[1] - feature[1]) ? 'Y' : 'X');
+export const ordinateAxis = (feature, leader, rot = 0) => { const [x, y] = turn(sub(leader, feature), -rot); return Math.abs(x) >= Math.abs(y) ? 'Y' : 'X'; };
+const turn = ([x, y], a) => (a ? [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)] : [x, y]);
 
 /** Ölçü değeri (çizim birimi; açısal: derece) — iletiler ve testler için */
 export function dimValue(e) {
@@ -194,7 +195,7 @@ export function dimValue(e) {
   if (!info) return null;
   if (info.kind === 'linear') { const u = [Math.cos(info.rot), Math.sin(info.rot)]; return Math.abs(dot(sub(info.p2, info.p1), u)); }
   if (info.kind === 'ang') return (info.sweep * 180) / Math.PI;
-  if (info.kind === 'ord') return info.axis === 'X' ? info.f[0] - info.o[0] : info.f[1] - info.o[1];
+  if (info.kind === 'ord') return turn(sub(info.f, info.o), -info.rot)[info.axis === 'X' ? 0 : 1];
   return null;
 }
 
@@ -279,9 +280,9 @@ export function dimInfo(e) {
     return { kind: 'ang', c, f, a, A1, A2, dir, sweep, R: len(sub(t, c)) || len(sub(f, c)) };
   }
   if (k === 'ord') {
-    if (e._kind) return { kind: 'ord', o: A(e.basePoint || { x: 0, y: 0 }), f: A(e.firstPoint), t: A(e.textPoint), axis: e._axis === 'Y' ? 'Y' : 'X' };
+    if (e._kind) return { kind: 'ord', o: A(e.basePoint || { x: 0, y: 0 }), f: A(e.firstPoint), t: A(e.textPoint), axis: e._axis === 'Y' ? 'Y' : 'X', rot: e._rot || 0 };
     if (!e.subDefinitionPoint1 || !e.subDefinitionPoint2) return null;
-    return { kind: 'ord', o: A(e.definitionPoint || { x: 0, y: 0 }), f: A(e.subDefinitionPoint1), t: A(e.subDefinitionPoint2), axis: (e.dimensionType ?? 0) & 64 ? 'X' : 'Y' };
+    return { kind: 'ord', o: A(e.definitionPoint || { x: 0, y: 0 }), f: A(e.subDefinitionPoint1), t: A(e.subDefinitionPoint2), axis: (e.dimensionType ?? 0) & 64 ? 'X' : 'Y', rot: 0 };
   }
   return null;
 }
@@ -317,7 +318,7 @@ export function startChain(e, mode, pick = null, style = {}) {
     return { kind: 'ang', mode, c: info.c, fromA, fromP, dir, R: info.R, n: 0, style };
   }
   // koordinat: aynı orijin ve eksen; kılavuz uçları taban ölçüsününkiyle hizalı
-  return { kind: 'ord', mode, o: info.o, axis: info.axis, t: info.t, n: 0, style };
+  return { kind: 'ord', mode, o: info.o, axis: info.axis, rot: info.rot, t: info.t, n: 0, style };
 }
 
 /**
@@ -350,8 +351,8 @@ export function chainNext(chain, pick, { dli = 0, text = '' } = {}) {
     const next = chain.mode === 'baseline' ? { ...chain, R, n: chain.n + 1 } : { ...chain, fromA: ap, fromP: p, n: chain.n + 1 };
     return { ent, chain: next };
   }
-  const lead = chain.axis === 'X' ? [p[0], chain.t[1]] : [chain.t[0], p[1]];
-  const ent = ordinateDim(p, lead, chain.o, chain.axis, { props, text });
+  const q = turn(p, -chain.rot), l = turn(chain.t, -chain.rot), lead = turn(chain.axis === 'X' ? [q[0], l[1]] : [l[0], q[1]], chain.rot);
+  const ent = ordinateDim(p, lead, chain.o, chain.axis, { props, text, rot: chain.rot });
   return { ent, chain: { ...chain, n: chain.n + 1 } };
 }
 

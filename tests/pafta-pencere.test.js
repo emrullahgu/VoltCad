@@ -186,3 +186,24 @@ test('Silinen paftanın sayfa ayarı aynı adlı yeni paftaya geçmez; silme ger
   c.go('LO', 'R', 'Kat planı', 'KAT PLANI'); assert.deepEqual(cur(), { 'KAT PLANI': once });
   c.go('U'); assert.deepEqual(cur(), { 'Kat planı': once });
 });
+
+test('Dosyadan kilitli gelen pencere (DXF 90 bayrağı) MSPACE içinde ölçeğini korur', () => {
+  const c = pafta(), vp = c.vp(); vp.statusBitFlags = 32864 | 16384; assert.equal(vp.locked, undefined);
+  c.go('MS', 'Z', '2X', 'PS'); near(olcek(vp), 20); near(vp.displayCenter.x, 3000);
+  c.go('MV', 'L', 'OFF', 'ALL', 'MS', 'Z', '2X', 'PS'); near(olcek(vp), 10); // kullanıcı açtıysa bayrak geçersizdir
+});
+
+test('ZOOM Önceki: her pencerenin kendi geçmişi; kâğıt yakınlaştırması araya girse de ölçek döner', () => {
+  const c = pafta('MV', '20,20', '120,100'), [a, b] = c.doc.layouts[0].viewports, n = olcek(b);
+  c.go('MS', 'Z', '2X', 'PS'); near(olcek(a), 10);
+  c.app.mspaceAt(...c.app.renderer.toScreen(70, 60)); assert.equal(c.app.floating.vp, b);
+  c.go('Z', 'P', 'PS'); near(olcek(b), n);
+  c.go('Z', '3X', 'MS'); assert.equal(c.app.floating.vp, b);
+  c.go('PS'); c.app.mspaceAt(...c.app.renderer.toScreen(300, 200)); assert.equal(c.app.floating.vp, a);
+  c.go('Z', 'P', 'PS'); near(olcek(a), 20); near(a.displayCenter.x, 3000);
+});
+
+test('Başka sekmede silinmiş pafta, oluşturma adımı geri alınıp yinelenince geri gelmez', () => {
+  const c = cizim().go('LO', 'N', 'A', 'LO', 'S', 'A', 'LO', 'N', 'B', 'MODEL', 'LO', 'D', 'B', 'LO', 'S', 'A', 'U', 'REDO');
+  assert.deepEqual(c.doc.layouts.map((l) => l.name), ['A']);
+});

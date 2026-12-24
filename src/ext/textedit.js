@@ -164,11 +164,13 @@ export async function editTextEntity(H, id) {
 }
 
 // ------------------------------------------------------------------ DTEXT
+const norm180 = (d) => d - 360 * Math.round(d / 360);
 let lastJust = 'L', lastDeg = null;
 const lastText = new WeakMap(); // belgenin geri alma yığını (dosya yüklenince yenilenir) → son TEXT komutunun ayarları ve sonraki satır noktası (Enter: altına devam)
 registerTool('dtext', (ed) => {
   const H = getHost();
-  const st = { phase: 'start', just: lastJust, height: ed.defaultTextHeight(), deg: lastDeg ?? +(((ed.ucs?.a || 0) * R2D).toFixed(6)), style: 'Standard', fixed: 0, wf: 1, obl: 0, p: null, p2: null, session: null, box: null, raf: 0 };
+  const st = { phase: 'start', just: lastJust, height: ed.defaultTextHeight(), deg: lastDeg ?? 0, style: 'Standard', fixed: 0, wf: 1, obl: 0, p: null, p2: null, session: null, box: null, raf: 0 };
+  const uDeg = () => (ed.ucs?.a || 0) * R2D; // açılar (st.deg, yazılan ve önerilen) UCS X eksenine göredir
   const setPrompt = (s) => { tool.prompt = s; ed.app.prompt(s); };
   const promptStart = () => setPrompt(needsTwoPoints(st.just)
     ? t('DTEXT — Satırın ilk ucu ya da [Yasla (J) / Stil (S)] — yaslama {j}:', { j: st.just })
@@ -203,13 +205,13 @@ registerTool('dtext', (ed) => {
     if (st.raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(st.raf);
     st.raf = 0;
     if (st.box) { const v = st.box.value; st.box.close(); st.box = null; if (v && v.trim() && st.session) commit(v); }
-    if (st.session) { if (st.just !== 'A' && !st.fixed) ed.app.textHeight = st.height; lastJust = st.just; lastDeg = +(st.session.rotation * R2D).toFixed(6); }
-    if (st.session?.lines.length) lastText.set(ed.doc.undoStack || ed.doc, { ...st, p: [...st.session.point], p2: st.session.p2 && [...st.session.p2], session: null, box: null, raf: 0 });
+    if (st.session) { if (st.just !== 'A' && !st.fixed) ed.app.textHeight = st.height; lastJust = st.just; lastDeg = +norm180(st.session.rotation * R2D - uDeg()).toFixed(6); }
+    if (st.session?.lines.length) lastText.set(ed.doc.undoStack || ed.doc, { ...st, p: [...st.session.point], p2: st.session.p2 && [...st.session.p2], session: null, box: null, raf: 0, world: st.deg + uDeg() });
   };
   const end = () => { close(); st.phase = 'done'; ed.finishTool(st.session?.lines.length ? t('{n} satır yazı eklendi', { n: st.session.lines.length }) : undefined); };
   const startLines = () => {
     st.phase = 'lines';
-    st.session = createDtextSession({ height: st.height, rotation: st.deg / R2D, just: st.just, props: ed.newEntityProps(), styleName: st.style, xScale: st.wf, obliqueAngle: st.obl, measure: measureText }).start(st.p);
+    st.session = createDtextSession({ height: st.height, rotation: (st.deg + uDeg()) / R2D, just: st.just, props: ed.newEntityProps(), styleName: st.style, xScale: st.wf, obliqueAngle: st.obl, measure: measureText }).start(st.p);
     if (st.p2) st.session.setSecond(st.p2);
     if (typeof document === 'undefined') { tool.spaces = true; setPrompt(t('Yazı:')); return; } // arayüzsüz: satırlar komut satırından
     setPrompt(t('DTEXT — Yazın; Enter: sonraki satır, boş satırda Enter / Esc: bitir; tıklama: yeni satır yeri'));
@@ -268,7 +270,7 @@ registerTool('dtext', (ed) => {
         st.p2 = [p[0], p[1]]; afterPoint(); return;
       }
       if (st.phase === 'height') { const d = Math.hypot(p[0] - st.p[0], p[1] - st.p[1]); if (d > 0) { st.height = d; if (st.p2) startLines(); else promptRot(); } return; }
-      if (st.phase === 'rot') { st.deg = Math.atan2(p[1] - st.p[1], p[0] - st.p[0]) * R2D; startLines(); return; }
+      if (st.phase === 'rot') { st.deg = Math.atan2(p[1] - st.p[1], p[0] - st.p[0]) * R2D - uDeg(); startLines(); return; }
       if (st.phase === 'lines' && st.session) {
         const v = st.box?.value || '';
         if (v.trim()) { commit(v); st.box.value = ''; }
@@ -280,7 +282,7 @@ registerTool('dtext', (ed) => {
       if (st.phase === 'rot') { startLines(); return; }
       if (st.phase === 'just' || st.phase === 'style') { st.phase = 'start'; promptStart(); return; }
       const last = st.phase === 'start' && lastText.get(ed.doc.undoStack || ed.doc);
-      if (last) { Object.assign(st, last, { p: [...last.p], p2: last.p2 && [...last.p2] }); startLines(); return; } // AutoCAD: son yazının altına, aynı ayarlarla
+      if (last) { Object.assign(st, last, { p: [...last.p], p2: last.p2 && [...last.p2], deg: last.world - uDeg() }); startLines(); return; } // AutoCAD: son yazının altına, aynı ayarlarla
       end();
     },
     cancel() { close(); },

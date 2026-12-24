@@ -102,7 +102,8 @@ function commitOne(app, label, L, add, at = Infinity, from = '') { // from: sayf
   const drop = () => { doc.layouts = (doc.layouts || []).filter((x) => x !== L); keys = takeKeys(doc, L.name); putKeys(doc, L.name, {}); };
   // paftaların geri alma yığını ayrıdır: üzerinde çalışılmış pafta, modelde U ile içindekilerle birlikte yok olmaz
   const veto = () => (doc.layouts?.includes(L) && L._doc?.undoStack?.length ? t('"{n}" paftasında çizim var, oluşturulması geri alınmadı — silmek için -LAYOUT Sil, bu adımı atlamak için yeniden U', { n: L.name }) : null);
-  if (add) commitLayouts(app, label, put, () => { if (!veto()) drop(); }, veto); else commitLayouts(app, label, drop, put);
+  let gone = false; // başka sekmenin adımıyla zaten silinmiş pafta: geri al bir şey yapmaz, yinele de onu geri getirmez
+  if (add) commitLayouts(app, label, () => { if (!gone) put(); }, () => { gone = !doc.layouts?.includes(L); if (!gone && !veto()) drop(); }, veto); else commitLayouts(app, label, drop, put);
 }
 
 /** Boş pafta: A3 yatay, kenardan 10 mm içeride tek pencere (AutoCAD LAYOUTCREATEVIEWPORT gibi), model sınırları sığar */

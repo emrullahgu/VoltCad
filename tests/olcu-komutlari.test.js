@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { cizim } from './_senaryo.js';
 import { dimValue } from '../src/smartdim.js';
 import { tess } from '../src/geometry.js';
+import { writeDxf2004 } from '../src/dxf2004.js';
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} ≈ ${b}`);
 const dims = (c) => c.all('DIMENSION');
@@ -78,4 +79,15 @@ test('DONUT: iç çap, dış çap, merkezler; büyük-küçük sırası önemsiz
   c.go('DO', '10', '5', '0,0', '20,0', '');
   assert.equal(c.ed.tool, null);
   assert.deepEqual(c.all('LWPOLYLINE').map((e) => e.constantWidth), [2.5, 2.5]);
+});
+
+test('DIMORDINATE döndürülmüş UCS: değer UCS koordinatıdır, yazı UCS eksenlerinde; DÖNDÜR ve DXF 51 korur', () => {
+  const c = cizim(), a = Math.PI / 6; c.ed.ucs = { o: [100, 0], a };
+  c.go('DOR', '30,40', 'X', '30,60', 'DOR', '30,40', '50,40');
+  assert.deepEqual(vals(c), [30, 40]); assert.deepEqual(dims(c).map((e) => texts(c, e)[0]), ['30', '40']);
+  const o = []; tess(dims(c)[1], { m: [1, 0, 0, 1, 0, 0], layer: null, color: null, blocks: c.doc.blocks, depth: 0 }, o);
+  const l = o.find((p) => p.t === 'pl').pts; near((l[3] - l[1]) / (l[2] - l[0]), Math.tan(a));
+  c.go('DCO', '30,70', '', ''); near(dimValue(c.last('DIMENSION')), 70);
+  c.go('RO', 'ALL', '', '0,0', '20'); assert.deepEqual(vals(c), [30, 40, 70]);
+  assert.match(Buffer.from(writeDxf2004(c.doc)).toString('latin1'), /\r\n 51\r\n-50(\.0*)?\r\n/); // 51: − (30° + 20°)
 });

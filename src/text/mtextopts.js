@@ -34,7 +34,8 @@ export function mtextBox(a, b, attach = 1) {
 export function askMtextCorner(ed, tl, title, c1, o, done) {
   const ask = (text, x) => prompt(ed, tl, text, { title, ...x });
   const say = (m) => ed.app.message(m, true);
-  const main = () => ask(t('Karşı köşeyi belirtin'), { keywords: KW, onKeyword: (id) => sub[id](), onPoint: (p) => done(mtextBox(c1, p, o.attach)) });
+  const U = (p) => (ed.ucs ? ed.toU(p) : p), W = (p) => (ed.ucs ? ed.toW(p) : p); // kutu UCS eksenlerindedir
+  const main = () => ask(t('Karşı köşeyi belirtin'), { keywords: KW, onKeyword: (id) => sub[id](), onPoint: (p) => { const b = mtextBox(U(c1), U(p), o.attach), [x, y] = W([b.x, b.y]); done({ ...b, x, y }); } });
   const sub = {
     height: () => ask(t('Yüksekliği belirtin'), distOpts(ed, tl, { title, positive: true, default: o.height || ed.defaultTextHeight(), onValue: (h) => { o.height = h; main(); } })),
     just: () => ask(t('Yaslamayı girin [TL/TC/TR/ML/MC/MR/BL/BC/BR]'), { inputKind: 'string', defaultText: Object.keys(ATTACH).find((k) => ATTACH[k] === (o.attach || 1)), onEnter: () => { main(); return true; },
@@ -47,7 +48,7 @@ export function askMtextCorner(ed, tl, title, c1, o, done) {
       main(); return true;
     } }),
     width: () => ask(t('Genişliği belirtin'), { inputKind: 'distance', points: true, default: 0, onValue: (w) => { if (w < 0) { say(t('Değer negatif olamaz.')); return true; } done({ x: c1[0], y: c1[1], width: w }); return true; },
-      onPoint: (p) => done({ x: c1[0], y: c1[1], width: Math.abs(p[0] - c1[0]) }) }),
+      onPoint: (p) => done({ x: c1[0], y: c1[1], width: Math.abs(U(p)[0] - U(c1)[0]) }) }),
   };
   // AutoCAD: 1x tek aralık çarpanı; sayı çizim birimi cinsinden satır aralığıdır
   function factor() {

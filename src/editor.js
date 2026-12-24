@@ -985,7 +985,8 @@ export class Editor {
 
   /** ZOOM Önceki için görünüm geçmişi (en çok 10) — Model ve her pafta ayrı listede (AutoCAD) */
   get viewStack() {
-    const k = this.app.floating ? 'V' + this.app.floating.index : this.app.inLayout ? 'L' + (this.app.layoutIndex ?? 0) : 'M';
+    if (this.app.floating) return this.app.floating.views; // MSPACE: her pencerenin kendi geçmişi
+    const k = this.app.inLayout ? 'L' + (this.app.layoutIndex ?? 0) : 'M';
     return ((this.viewStacks ||= {})[k] ||= []);
   }
   pushView() {

@@ -13,7 +13,8 @@ Kod: `src/plot/floating.js` (etkin pencere), `src/ext/layoutcli.js` (komutlar), 
 
 - Pencere etkinken çizim ve düzenleme model belgesine yazılır; ZOOM ve PAN pencerenin görünümünü değiştirir.
 - Ölçek vermek: `MS`, `Z`, `1/50XP`, `PS`. Bire elli ölçekli pencerede 50 birim kâğıtta 1 birimdir.
-- Kilitli pencerede (`MV`, `L`, `ON`) yakınlaştırma pencerenin ölçeğini bozmaz.
+- Kilitli pencerede (`MV`, `L`, `ON`) yakınlaştırma pencerenin ölçeğini bozmaz. DWG/DXF'ten kilitli gelen pencere de kilitlidir.
+- ZOOM Önceki her pencerenin kendi görünüm geçmişini kullanır.
 - Pafta ve pencere işlemleri tek adımda geri alınır. Üzerinde çizim yapılmış paftanın oluşturulması modelde U ile geri alınmaz (içindekiler kaybolmasın); -LAYOUT Sil kullanılır. Hemen ardından ikinci U bu adımı atlar, pafta kalır ve önceki adımlar geri alınır. Geri alma her sekmede kendi yığınıyladır; dönen paftanın adı arada başka paftaya verildiyse "ad (2)" olur. Pafta adı `< > / \ " : ; ? * | = ,` içeremez ve yinelenemez.
 - İnceleme kipinde pencereye girilebilir, ama görünüm değişikliği çizime yazılmaz.
 

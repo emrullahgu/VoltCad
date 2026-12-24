@@ -327,6 +327,7 @@ export function writeDxf2004(doc, opts = {}) {
     out.i(70, type | 32); out.i(71, 5);
     if (e._meas != null) out.f(42, e._meas);
     out.s(1, e.text && e.text !== '<>' ? e.text : '');
+    if (k === 'ord' && e._rot) out.f(51, -e._rot * R2D); // yatay yön: − UCS açısı
     out.s(3, dimStyleFor(e));
     for (const [cls, pts, rot, leader] of sub) {
       out.raw(100, cls);
