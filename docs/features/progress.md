@@ -20,11 +20,12 @@ AutoCAD'de hak ediş komutu yoktur. İngilizce adlar kavramsaldır; Türkçe kar
 | `PROGRESSMEASURE` | `HAKEDISOLC` | Seçili nesnelerden ölçüm satırı ekler (uzunluk / adet / alan) |
 | `PROGRESSXLSX` | `HAKEDISXLSX` | Formüllü XLSX çalışma kitabı |
 | `PROGRESSPDF` | `HAKEDISPDF` | PDF |
+| `PROGRESSWORD` | `HAKEDISWORD` | Word (düzenlenebilir; docs/features/reports.md § Word) |
 | `PROGRESSCSV` | `HAKEDISCSV` | Seçili dönemin tablosu ve icmali (CSV, Excel Türkçe) |
 | `QTYDIFF` | `METRAJFARKI`, `METRAJFARK` | Metraj farkı görünümü |
 
 - "Araçlar ▾": **Hak ediş (dönem / miktar / icmal) — HAKEDIS**.
-- "Dışa aktar ▾": **Hak ediş (formüllü XLSX)…**, **Hak ediş (PDF)…**.
+- "Dışa aktar ▾": **Hak ediş (formüllü XLSX)…**, **Hak ediş (PDF)…**, **Hak ediş (Word)…**.
 - Elektrik hesap raporu (RAPOR): sekmede *Rapora ekle* işaretliyse seçili dönemin icmali bölüm olarak eklenir.
 - Rapor motoru (`.vform`): `progress` veri kaynağı, seçili dönemin kalem satırlarını verir (poz, tanım, sözleşme miktarı, önceki, bu dönem, kümülatif, tutarlar).
 

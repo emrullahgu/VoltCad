@@ -20,7 +20,7 @@ import { DED_BASES } from './icmal.js';
 import { PROGRESS_NOTES } from './model.js';
 import { DIFF_STATUS } from './revdiff.js';
 import { tOut, fmtNumOut } from '../i18n.js';
-import { toOut, srcOut, dateOut } from '../i18nout.js';
+import { toOut, srcOut, dateOut, itemOut } from '../i18nout.js';
 
 const money = (v) => ({ v: +v || 0, s: ST.money });
 const qty = (v) => ({ v: +v || 0, s: ST.qty });
@@ -235,7 +235,7 @@ export function progressSheets(st, res, o = {}) {
     for (const x of D.rows) {
       const r = rows.length;
       const priced = x.price != null;
-      rows.push([srcOut(x.cat), srcOut(x.item), x.poz, unitLabelOut(x.unit), qty(x.qOld), qty(x.qNew), F(`${A1(r, 5)}-${A1(r, 4)}`, x.dQty, ST.qty), x.qOld > 0 ? F(`${A1(r, 6)}/${A1(r, 4)}`, x.dQty / x.qOld, ST.pct) : '',
+      rows.push([srcOut(x.cat), itemOut(x), x.poz, unitLabelOut(x.unit), qty(x.qOld), qty(x.qNew), F(`${A1(r, 5)}-${A1(r, 4)}`, x.dQty, ST.qty), x.qOld > 0 ? F(`${A1(r, 6)}/${A1(r, 4)}`, x.dQty / x.qOld, ST.pct) : '',
         priced ? { v: x.price, s: ST.idx } : '', priced ? F(`ROUND(${A1(r, 4)}*${A1(r, 8)},2)`, x.aOld) : '', priced ? F(`ROUND(${A1(r, 5)}*${A1(r, 8)},2)`, x.aNew) : '',
         priced ? F(`${A1(r, 10)}-${A1(r, 9)}`, x.dAmt) : '', tOut(DIFF_STATUS[x.status])]);
     }

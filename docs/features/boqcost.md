@@ -17,9 +17,12 @@ AutoCAD'de keşif/maliyet komutu yoktur. Bu yüzden İngilizce adlar kavramsal a
 | `PRICELIST` | `FIYATLISTESI`, `BIRIMFIYAT` | CSV fiyat listesi yükler |
 | `COSTMATCH` | `MALIYETESLE` | Eşlenmemiş kalemleri pozlarla otomatik eşler |
 | `COSTEXPORT` | `MALIYETCSV` | Maliyet tablosunu CSV (Excel) olarak kaydeder |
+| `COSTXLSX` | `MALIYETXLSX`, `KESIFXLSX` | Formüllü Excel çalışma kitabı |
+| `COSTPDF` | `MALIYETPDF`, `KESIFPDF` | Keşif / maliyet belgesi (PDF) |
+| `COSTWORD` | `MALIYETWORD`, `KESIFWORD` | Keşif / maliyet belgesi (Word) |
 
 - "Araçlar ▾" menüsü: **Keşif / maliyet (birim fiyat) — MALIYET**.
-- "Dışa aktar ▾" menüsü: **Keşif / maliyet tablosu (CSV)…**.
+- "Dışa aktar ▾" menüsü: **Keşif / maliyet tablosu (CSV)…**, **(formüllü XLSX)…**, **(PDF)…**, **(Word)…**.
 - METRAJ diyaloğunda yeni bir **Maliyet…** düğmesi vardır.
 
 ## Maliyet sekmesi
@@ -143,6 +146,13 @@ Her eşlenmiş kalem için:
 - Fire payı bir standarttan alınmaz; proje/kurum kabulüdür. Kablo kesim artığı ve kanal ek payı gibi değerleri kullanıcı girer.
 - Kablo boylarına pano içi bağlantı payı eklenmez (METRAJ notuyla aynı). Gerekirse kategori fire payı ya da ek kalem kullanılır.
 - Veri modeli fikri **IfcOpenShell ifc5d**'den alınmıştır (LGPL-3.0-or-later; https://github.com/IfcOpenShell/IfcOpenShell). Kod kopyalanmamıştır. Karşılıklar: maliyet çizelgesi ↔ `IfcCostSchedule`, poz ↔ `IfcCostItem`, birim fiyat ↔ `IfcCostValue`, miktar ↔ `IfcPhysicalQuantity`, işçilik payı ↔ alt `IfcCostValue`. Kural: maliyet = miktar × birim değer.
+
+## XLSX, PDF ve Word çıktıları (`src/costreport.js`)
+
+- XLSX: `Tutar = ROUND(miktar·(1 + fire/100)·birim çarpanı·birim fiyat·kur; 2)`, ara toplam, KDV, genel toplam ve kategori özeti canlı formüldür; önbellek değerleri `computeCost` ile aynıdır. Pano dağılımı kuruş dağıtımıyla (en büyük kalan) bulunduğu için değer olarak yazılır.
+- PDF / Word: künye, toplamlar, kalem / kategori / pano tabloları ve toplama **girmeyen** kalemlerin listesi (eşlenmemiş, fiyatsız, kursuz).
+- Kalem ve kategori adları Türkçe saklanır (eşleme anahtarı), belgeye çıktı dilinde yazılır; "Ek kalemler" kullanıcı metnidir, çevrilmez.
+- Proje paketine CSV'nin yanında XLSX ve PDF de girer (en az bir kalem eşlenmişse).
 
 ## CSV çıktısı (`costCsv`)
 - Biçim: `;` ayraçlı, UTF-8 BOM'lu, ondalık virgüllü, binlik ayraçsız. Türkçe Excel doğrudan açar.

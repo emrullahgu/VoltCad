@@ -127,3 +127,5 @@ export function dateOut(iso) {
  * arayüz dili ne olursa olsun Türkçe saklanır ("Şalt", "Otomatik sigorta (MCB) C16 A 1P"); belgeye bu işlevle yazılır.
  */
 export const srcOut = (text) => toOut(text, 0, SOURCE_LANG);
+/** Metraj kalem adı → çıktı dili. "Ek kalemler" kullanıcının yazdığı adlardır, çevrilmez. */
+export const itemOut = (r) => (!r || r.cat === 'Ek kalemler' ? String(r?.item ?? '') : srcOut(r.item));

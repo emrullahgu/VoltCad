@@ -33,7 +33,7 @@ Paket çizimi DXF ve .vcad olarak içerdiği için inceleme modunda yasaktır. D
 | `02_Paftalar/` | Bütün paftalar tek PDF; pafta yoksa model A3'e sığdırılır (ölçeksiz) |
 | `03_Hesaplar/` | Elektrik hesap raporu, aydınlatma raporu, GES raporu, reaktif ceza analizi |
 | `04_Raporlar/` | RAPORLAR şablonlarından rapor kitabı (varsayılan kapalı) |
-| `05_Metraj_ve_kesif/` | Metraj CSV ve XLSX, keşif / maliyet CSV |
+| `05_Metraj_ve_kesif/` | Metraj CSV ve XLSX, keşif / maliyet CSV, formüllü XLSX ve PDF |
 | `06_Revizyonlar/` | Revizyon listesi, değişiklik satırları (CSV), son revizyonun değişiklik raporu (PDF) |
 | `07_Diger/` | Eklentilerin eklediği diğer dosyalar |
 | `<proje>_proje_dosyasi.pdf` | Birleşik PDF: kapak + dizin + bütün PDF'ler |

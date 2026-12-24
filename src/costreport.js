@@ -8,7 +8,7 @@ import { STATUS_TEXT, UNASSIGNED, COST_NOTES } from './boqcost.js';
 import { unitLabelOut } from './prices.js';
 import { writeXlsxF, ST, sheetRef } from './progress/xlsxf.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
-import { pctOut, srcOut } from './i18nout.js';
+import { pctOut, srcOut, itemOut } from './i18nout.js';
 
 const num = (v, min, max) => (+v || 0).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: min, maximumFractionDigits: max });
 const money = (v, cur, max = 2) => `${num(v, 2, max)} ${cur}`;
@@ -33,8 +33,8 @@ const metaRows = (cost, st) => {
 
 function costTables(D, cost) {
   const cur = cost.currency, m = (v) => money(v, cur);
-  const rows = cost.lines.filter(priced).map((L) => [srcOut(L.item), `${num(L.qty, 0, 3)} ${unitLabelOut(L.unit)}`, L.poz, L.wastePct ? pctOut(num(L.wastePct, 0, 2)) : '', L.unitPrice == null ? '' : money(L.unitPrice, L.currency, 4), m(L.amount)]);
-  D.table([{ t: tOut('Kalem'), w: 42 }, { t: tOut('Miktar'), w: 14, align: 'right' }, { t: tOut('Poz'), w: 14 }, { t: tOut('Fire'), w: 7, align: 'right' }, { t: tOut('Birim fiyat'), w: 15, align: 'right' }, { t: tOut('Tutar'), w: 18, align: 'right' }], rows, { pt: 7.2 });
+  const rows = cost.lines.filter(priced).map((L) => [itemOut(L), `${num(L.qty, 0, 3)} ${unitLabelOut(L.unit)}`, L.poz, L.wastePct ? pctOut(num(L.wastePct, 0, 2)) : '', L.unitPrice == null ? '' : money(L.unitPrice, L.currency, 4), m(L.amount)]);
+  D.table([{ t: tOut('Kalem'), w: 42 }, { t: tOut('Miktar'), w: 14, align: 'right' }, { t: tOut('Poz No'), w: 14 }, { t: tOut('Fire'), w: 7, align: 'right' }, { t: tOut('Birim fiyat'), w: 15, align: 'right' }, { t: tOut('Tutar'), w: 18, align: 'right' }], rows, { pt: 7.2 });
   D.table([{ t: tOut('Kategori'), w: 40 }, { t: tOut('Tutar'), w: 20, align: 'right' }, { t: tOut('İşçilik'), w: 20, align: 'right' }, { t: tOut('Fire payı'), w: 20, align: 'right' }],
     cost.byCat.map((c) => [srcOut(c.cat), m(c.amount), m(c.labor), m(c.waste)]), { pt: 7.5 });
   if (cost.byPanel.length > 1 || (cost.byPanel.length && cost.byPanel[0].panel !== UNASSIGNED)) D.table([{ t: tOut('Pano'), w: 60 }, { t: tOut('Tutar'), w: 40, align: 'right' }], cost.byPanel.map((p) => [panelOut(p.panel), m(p.amount)]), { pt: 7.5 });
@@ -74,7 +74,7 @@ export async function costDocument(cost, st, o = {}) {
   if (open.length) {
     D.heading(tOut('Toplama girmeyen kalemler ({n})', { n: open.length }), 2);
     D.table([{ t: tOut('Kategori'), w: 20 }, { t: tOut('Kalem'), w: 40 }, { t: tOut('Miktar'), w: 14, align: 'right' }, { t: tOut('Durum'), w: 36 }],
-      open.map((L) => [srcOut(L.cat), srcOut(L.item), `${num(L.qty, 0, 3)} ${unitLabelOut(L.unit)}`, statusOut(L)]), { pt: 7.5 });
+      open.map((L) => [srcOut(L.cat), itemOut(L), `${num(L.qty, 0, 3)} ${unitLabelOut(L.unit)}`, statusOut(L)]), { pt: 7.5 });
   }
   D.heading(tOut('Kabuller ve sınırlar'), 2);
   notes(D);
@@ -91,7 +91,7 @@ export function costSheets(cost, st, o = {}) {
   const first = rows.length + 1; // Excel satır numarası (1 tabanlı)
   for (const L of cost.lines) {
     const n = rows.length + 1, ok = priced(L), text = (v) => ({ v: v || '', s: ST.wrap });
-    rows.push([srcOut(L.cat), text(srcOut(L.item)), { v: L.qty, s: ST.qty }, unitLabelOut(L.unit), L.poz || L.ref?.poz || '', text(L.pozDesc), L.poz ? L.wastePct : '', L.poz ? L.factor ?? '' : '', L.poz ? unitLabelOut(L.priceUnit) : '',
+    rows.push([srcOut(L.cat), text(itemOut(L)), { v: L.qty, s: ST.qty }, unitLabelOut(L.unit), L.poz || L.ref?.poz || '', text(L.pozDesc), L.poz ? L.wastePct : '', L.poz ? L.factor ?? '' : '', L.poz ? unitLabelOut(L.priceUnit) : '',
       L.unitPrice != null ? L.unitPrice : '', L.currency || '', L.poz && L.rate != null ? { v: L.rate, s: ST.idx } : '',
       ok ? { f: `ROUND(C${n}*(1+G${n}/100)*H${n}*J${n}*L${n},2)`, v: L.amount, s: ST.money } : '', ok ? L.laborPct : '',
       ok ? { f: `ROUND(M${n}*N${n}/100,2)`, v: L.labor, s: ST.money } : '', ok ? { f: `M${n}-O${n}`, v: L.material, s: ST.money } : '', text(statusOut(L))]);

@@ -104,8 +104,8 @@ test('Word: çizim işleçleri tek EMF, raster PNG; EMF kayıt zinciri tutarlı'
 });
 
 test('keşif: formüllü XLSX önbellekleri computeCost ile kuruşu kuruşuna aynı; toplamlar, KDV, kategori ve pano', async () => {
-  const q = costQuantities(panels(), null, null, { extra: [{ cat: 'Ek kalemler', item: '=1+1', unit: 'adet', qty: 3 }, { item: 'Fiyatsız', unit: 'adet', qty: 1 }] });
-  const st = priceState(q.rows); delete st.map[q.rows.find((r) => r.item === 'Fiyatsız').key];
+  const q = costQuantities(panels(), null, null, { extra: [{ cat: 'Ek kalemler', item: '=1+1', unit: 'adet', qty: 3 }, { item: 'Fiyatsız kalem', unit: 'adet', qty: 1 }] });
+  const st = priceState(q.rows); delete st.map[q.rows.find((r) => r.item === 'Fiyatsız kalem').key];
   const cost = computeCost(q.rows, st);
   for (const out of ['tr', 'en', 'ar']) await langs('tr', out, async () => {
     const sh = costSheets(cost, st), r = checkFormulas(sh);
@@ -117,7 +117,7 @@ test('keşif: formüllü XLSX önbellekleri computeCost ile kuruşu kuruşuna ay
   await langs('en', 'en', async () => { // arayüz de İngilizce: Türkçe saklanan adlar yine çevrilir
     const pdf = allText(await readPdf(await costDocument(cost, st, { project: 'P', date: '2026-11-27' }))), W = openDocx(await costDocument(cost, st, { project: 'P', Doc: DocxDoc }));
     const total = cost.total.toLocaleString('en-US', { minimumFractionDigits: 2 });
-    for (const s of [pdf, W.text]) { assert.ok(s.includes(total), total); assert.match(s, /Miniature circuit breaker/); assert.doesNotMatch(s, /Otomatik|Kablolar/); assert.match(s, /Items not included in the total \(1\)/); }
+    for (const s of [pdf, W.text]) { assert.ok(s.includes(total), total); assert.match(s, /Miniature circuit breaker/); assert.doesNotMatch(s, /Otomatik|Kablolar/); assert.match(s, /Fiyatsız kalem/); /* kullanıcı metni çevrilmez */ assert.match(s, /Items not included in the total \(1\)/); }
     assert.match(costCsv(cost), /Miniature circuit breaker/); assert.match(costCsv(cost), /'=1\+1/);
   });
 });

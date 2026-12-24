@@ -23,7 +23,7 @@ import { compute, costState, refreshCostView } from './boqcost.js';
 import { lookup as catalogLookup, S as CAT } from './catalog.js';
 import { state as reportsState } from './reports.js';
 import { t, tOut, getOutLang, numLocale } from '../i18n.js';
-import { srcOut } from '../i18nout.js';
+import { itemOut } from '../i18nout.js';
 import { DocxDoc, DOCX_MIME } from '../docx.js';
 
 const KEY = 'budget';
@@ -135,7 +135,7 @@ async function saveSpecText(res) {
 async function saveSpecXlsx(res) {
   const H = getHost();
   const bytes = writeXlsx([{ name: tOut('Şartname'), rows: specTableRows(res), freeze: true, autoFilter: true, widths: [8, 14, 30, 34, 10, 8, 24, 10, 50, 90, 16, 50] },
-    { name: tOut('Uyarılar'), rows: [[tOut('Madde'), tOut('Kalem'), tOut('Uyarı')], ...res.warnings.map((w) => [w.no, srcOut(w.item), w.text])] }], { title: res.title });
+    { name: tOut('Uyarılar'), rows: [[tOut('Madde'), tOut('Kalem'), tOut('Uyarı')], ...res.warnings.map((w) => [w.no, itemOut(w), w.text])] }], { title: res.title });
   await H.saveBlob(`${baseName(H)}_sartname.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: t('Excel çalışma kitabı'), extensions: ['xlsx'] }]);
 }
 /** Seçili şablonu rapor yöneticisine (RAPORLAR) projeye özel şablon olarak ekler ve seçer */
