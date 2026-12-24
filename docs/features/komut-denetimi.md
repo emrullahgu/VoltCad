@@ -8,11 +8,22 @@ AutoCAD'in 2B komut, takma ad ve sistem değişkeni listesine karşı yapılan d
 
 | Komut | Ne yapar |
 |---|---|
-| `REVCLOUD` | Dikdörtgen, çokgen, serbest çizim ya da var olan nesneden revizyon bulutu. Yay uzunluğu (0: görünüme göre), normal / kaligrafi stil, yönü ters çevirme. Sonuç REVİZYON katmanına gider. |
+| `REVCLOUD` | Dikdörtgen, çokgen, serbest çizim ya da var olan nesneden revizyon bulutu. Yay uzunluğu (0: görünüme göre), normal / kaligrafi stil, yönü ters çevirme. Sonuç REVİZYON katmanına gider. Düzenle (Modify): var olan bulutun ya da polyline'ın bir bölümünü yeni çizilen sınırla değiştirir; uçlar en yakın köşeye oturur, yeni yaylar eskilerin boyundadır. |
+| `ADDSELECTED` (`SECILENIEKLE`, sağ tık: Seçileni ekle) | Seçilen nesnenin türünden, onun katman, renk, çizgi tipi, ölçü stili, yazı yüksekliği ya da desen ayarlarıyla yeni nesne çizer. Geçerli katman ve özellikler değişmez. Blokta ölçek ve açı korunur, nokta art arda sorulur. |
 | `DONUT` | İç çap, dış çap, art arda merkez; çaplar `DONUTID` / `DONUTOD` içinde kalır. İç çap 0 dolu dairedir. |
 | `SKETCH` | Tıkla: kalem iner, imleç izi kaydedilir, tıkla: kalkar, Enter: kaydeder. Tür (çizgi / polyline / spline), artım, tolerans: `SKPOLY`, `SKETCHINC`, `SKTOLERANCE`. |
 | `SOLID` (`SO`) | Dolu dörtgen / üçgen. 3. ve 4. nokta AutoCAD'deki gibi çapraz sıradadır. |
 | `PTYPE` | Nokta stili penceresi (`PDMODE`, `PDSIZE`). |
+
+## Görüntü kipleri ve seçim
+
+- `FILL` (`FILLMODE`): kapalıyken taramalar gizlenir, dolu alan ve geniş polyline yalnız kenar çizgisiyle çizilir. `QTEXT`
+  (`QTEXTMODE`): yazı yerine çerçevesi çizilir. İkisi de ekranı, PDF ve SVG çıktısını birlikte değiştirir, çizimle saklanır
+  (DXF başlığı). Bu değerlerle kaydedilmiş dosyalar açılınca aynı kip uygulanır. Nesneler değişmez.
+- `FASTSEL` (`FS`): gösterilen nesneye değen ya da onu kesen nesneleri seçer; `FSMODE` 1 zincirleme sürdürür.
+- Ctrl + ok tuşları (komut yokken): seçimi 2 piksel, SNAP açıksa yakalama aralığı kadar kaydırır. Kilitli katman atlanır; her
+  basış ayrı geri alınır.
+- Kısa adlar: `RECTANGLE`, `DDVIEW`, `DDINSERT`, `DDATTE`, `DDUNITS`, `DDGRIPS`, `DDSELECT`, `RTPAN`, `QUICKCALCCLOSE`, `AI_DESELECT`.
 
 ## Express araçları
 
@@ -56,12 +67,17 @@ VIEW tablosunda saklanır; kaynak DXF'teki görünümler okunur, dokunulmayanlar
 LISP rutinleri için değişkenler: `DATE`, `TDCREATE`, `TDUPDATE`, `TDINDWG`, `TDUSRTIMER`, `VIEWSIZE`, `SCREENSIZE`, `CMDNAMES`,
 `CMDACTIVE`, `LIMMIN`, `LIMMAX`, `WORLDUCS`, `UCSORG`, `UCSXDIR`, `UCSYDIR`, `PLATFORM`, `LOCALE`.
 
-`CMDECHO`, `CMDDIA`, `EXPERT`, `ATTREQ`, `ATTDIA`, `HIGHLIGHT`, `BLIPMODE`, `NOMUTT`, `FILLMODE`, `QTEXTMODE`, `DRAGMODE`, `MENUECHO`,
-`REGENMODE` yalnız değer olarak saklanır: `(setvar "CMDECHO" 0)` yazan rutinler hata vermez, ama VoltCAD'in davranışı değişmez.
+`CMDECHO`, `CMDDIA`, `EXPERT`, `ATTREQ`, `ATTDIA`, `HIGHLIGHT`, `BLIPMODE`, `NOMUTT`, `DRAGMODE`, `MENUECHO`, `REGENMODE`,
+`PLINETYPE`, `SPLFRAME`, `SORTENTS`, `UCSFOLLOW`, `TEXTEVAL`, `ISAVEPERCENT`, `WHIPARC`, `ACADLSPASDOC`, `COORDS`, `AUDITCTL`, `DWGCHECK`,
+`XLOADCTL`, `DEMANDLOAD`, `RASTERPREVIEW`, `TREEDEPTH`, `INDEXCTL` yalnız değer olarak saklanır: `(setvar "CMDECHO" 0)` yazan rutinler hata vermez, ama VoltCAD'in davranışı değişmez.
 
 ## Sınırlar
 
-- REVCLOUD'un Değiştir (Modify) seçeneği yoktur. SKETCH'te silme / bağlama alt kipleri yoktur; 80 noktadan uzun spline izinde
+- REVCLOUD Düzenle yeni sınırı yalnız var olan köşelere bağlar (kenar ortasına değil) ve her seferinde bir bölümü değiştirir.
+- ADDSELECTED: çoklu yazı Standard stille başlar; gradyan renkleri taşınmaz; blok öznitelikleri tanımdaki varsayılan değerleri alır;
+  görüntü, altlık ve 3B katılar eklenmez. Tarama kaynağında deseni HPNAME, HPSCALE, HPANG üzerinden verir ve bu değerler sonra da kalır.
+- FILL / QTEXT 3B görünümü ve sürükleme önizlemesini etkilemez; gizli tarama gösterilen noktadan yine seçilebilir.
+- SKETCH'te silme / bağlama alt kipleri yoktur; 80 noktadan uzun spline izinde
   tolerans uygulanmaz, eğri her noktadan geçer.
 - ARCTEXT harfleri ayrı TEXT nesneleridir (AutoCAD'in ArcAlignedText nesnesi değil); sonradan tek yazı gibi düzenlenmez.
 - TCIRCLE'da sabit genişlik ve sabit yükseklik ayrı seçilemez; ikisi birlikte sabittir.
