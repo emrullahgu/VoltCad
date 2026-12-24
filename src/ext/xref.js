@@ -20,7 +20,7 @@ import {
   joinPath, samePath, fnv1a, unitFactor, uniqueBlockName, xrefNameFromFile, sanitizeName, markXrefsFromDb, xrefBlockWriteInfo, markDependentLayers,
   referencesOf, isBindable, xrefBlocks, isXrefBlock,
 } from '../xref.js';
-import { applyXclip, makeClip, rectPts, worldClipPolygon, encodeClip, decodeClip, chunkString, spatialFilterPairs, bboxOf, CLIP_MAX_CHUNKS, clipFitsXdata, applyFileClips } from '../xclip.js';
+import { applyXclip, makeClip, rectPts, worldClipPolygon, encodeClip, decodeClip, chunkString, spatialFilterPairs, bboxOf, CLIP_MAX_CHUNKS, applyFileClips } from '../xclip.js';
 import { rebuildBlockRefs } from '../arrays.js';
 import { tess, newTessPass, fullTessPass, primsBBox, I, apply } from '../geometry.js';
 import { srcUnits as insSource, dstUnits } from '../options/sysvars.js';
@@ -994,8 +994,7 @@ registerTool('xclip', (ed) => {
     if (!n) { ed.app.message(err?.message || t('Kırpma sınırı uygulanamadı'), true); return; }
     const cs = changes.map(([id, c]) => { const e = doc.items.get(id).e; const after = structuredClone(e); after._xclip = c; return { id, before: structuredClone(e), after }; });
     doc.commit('XCLIP', cs);
-    const big = changes.some(([, c]) => !clipFitsXdata(c));
-    const cp = { n, v1: err ? t(' ({n} atlandı: {message})', { n: ids.length - n, message: err.message }) : '', v2: big ? t(' — UYARI: sınır çok köşeli, DXF\'e VoltCAD XDATA\'sı olarak sığmaz (yalnız AutoCAD SPATIAL_FILTER yazılır; .vcad korunur)') : '' };
+    const cp = { n, v1: err ? t(' ({n} atlandı: {message})', { n: ids.length - n, message: err.message }) : '', v2: '' };
     ed.finishTool(invert ? tn('{n} eklemeye ters kırpma sınırı uygulandı{v1}{v2}', n, cp) : tn('{n} eklemeye kırpma sınırı uygulandı{v1}{v2}', n, cp));
   }
   function genPolyline() {
