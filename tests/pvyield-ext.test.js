@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registry, setHost, pvYieldResult } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { packWeather } from '../src/pv/weather.js';
 import { sunPosition } from '../src/pv/sun.js';
 import { yieldStore, buildInputs, runProjectYield, reportSection, currentLoad } from '../src/ext/pvyield.js';
@@ -35,7 +35,7 @@ const WDATA = packWeather(weather());
 function setup() {
   const doc = new CadDocument();
   const design = { id: 'fv-1', name: 'Çatı A', module: { ...MOD }, inverter: { ...INV, inputsPerMppt: 2 }, site: { ...SITE }, config: { ns: 18, np: 3, nInv: 1 } };
-  const project = { list: [newPanel()], cur: 0, ext: {
+  const project = { list: [examplePanel()], cur: 0, ext: {
     pvstrings: { v: 1, designs: [design], cur: 'fv-1' },
     pvweather: { v: 1, sets: [{ id: 'iv-1', name: 'Kurgusal yıl', data: WDATA, horizon: null }], cur: 'iv-1', seq: 1, plane: { tilt: 25, surfAz: 180, model: 'perez', albedo: 0.2, iam: 'ashrae', horizonDiffuse: false } },
   } };

@@ -95,7 +95,7 @@ test('bara kanalı denetimi: anma, Icw (I²t), Ipk, ΔU sınırı', () => {
 // ---------------------------------------------------------------- ağ modeli, yük akışı, kısa devre
 
 function sampleProject({ busway = true } = {}) {
-  const a = newPanel(); a.name = 'ADP';
+  const a = newPanel(); a.name = 'ADP'; a.feeder.L = 30;
   a.circuits = [
     { no: '1', desc: 'Acil aydınlatma', kind: 'aydinlatma', phase: 'L1', P: 0.5, cos: 0.95, L: 30, cable: 'NHXH 3x1,5', S: 1.5, curve: 'B', In: 10 },
     { no: '2', desc: 'Yangın pompası', kind: 'motor', phase: '3F', P: 15, cos: 0.85, L: 40, cable: 'NHXH 4x10', S: 10, curve: 'D', In: 40, fireClass: 'PH30' },

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { unzipSync } from 'three/examples/jsm/libs/fflate.module.js';
 import { registry, setHost, registerReportSource } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { setTag, DT_TAG } from '../src/devtag.js';
 import { writeXlsx, readWorkbook } from '../src/xlsx.js';
 import {
@@ -34,7 +34,7 @@ function setup() {
   setTag(e, DT_TAG, '-F1');
   doc.addEntities('x', [e]);
   doc.layouts.push({ name: 'P1', tab: 1, min: { x: 0, y: 0 }, max: { x: 420, y: 297 }, entities: [{ type: 'LINE', layer: '0', startPoint: { x: 10, y: 10 }, endPoint: { x: 400, y: 280 } }], viewports: [] });
-  const project = { list: [newPanel()], cur: 0 };
+  const project = { list: [examplePanel()], cur: 0 };
   const toasts = [], saved = [];
   let tabs = 0, layoutSet = null, saves = 0;
   const ed = { doc, run(name) { const n = registry.commands[String(name).toUpperCase()] || name; return registry.actions[n]?.(this, {}); } };

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
 import { analyzeCabinet } from '../src/cabinet.js';
-import { newPanel, computePanel } from '../src/panel.js';
+import { examplePanel, computePanel } from '../src/panel.js';
 import {
   viewModel, cabinetViews, dimTable, cabinet3dBoxes, boxMesh, boxTriangles, boxSummary, mechShape, normalizeViewSettings, VIEW_LAYERS,
 } from '../src/cabinet/views.js';
@@ -25,7 +25,7 @@ const CAT = {
 const lookup = (id) => CAT[id] || null;
 
 function sample({ door = true, extra = [] } = {}) {
-  const pn = newPanel();
+  const pn = examplePanel();
   const res = computePanel(pn);
   const cab = {
     mode: 'manual', enclosure: { W: 600, H: 800, D: 250 }, extra,

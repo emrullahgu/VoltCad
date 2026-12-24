@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CadDocument } from '../src/document.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import {
   revisionImpact, hasChanges, impactSummary, impactCsv, foldLayer, CALCS, CALC_IDS, FIELD_CALCS, PANEL_CALCS, panelSummary,
 } from '../src/revimpact.js';
@@ -23,7 +23,7 @@ const redoIds = (imp) => imp.redo.map((r) => r.id);
 const reasonsOf = (imp, id) => imp.redo.find((r) => r.id === id)?.reasons || [];
 
 test('fark yoksa: değişiklik yok, yeniden yapılacak hesap yok', () => {
-  const p = newPanel();
+  const p = examplePanel();
   const d1 = docWith([line(0, 0)]), d2 = docWith([line(0, 0)]);
   const imp = revisionImpact({ old: { doc: d1, project: { list: [p] } }, new: { doc: d2, project: { list: [clone(p)] } } });
   assert.equal(hasChanges(imp), false);
@@ -35,7 +35,7 @@ test('fark yoksa: değişiklik yok, yeniden yapılacak hesap yok', () => {
 });
 
 test('devre gücü ve kablo değişince: kablo listesi, yük farkı ve gerekçeli hesap listesi', () => {
-  const a = newPanel(), b = clone(a);
+  const a = examplePanel(), b = clone(a);
   b.circuits[1].P = 3.5; b.circuits[1].cable = 'NYM 3x4'; b.circuits[1].S = 4;
   const imp = revisionImpact({ old: { project: { list: [a] } }, new: { project: { list: [b] } } });
   assert.equal(imp.panels.length, 1);
@@ -57,7 +57,7 @@ test('devre gücü ve kablo değişince: kablo listesi, yük farkı ve gerekçel
 });
 
 test('devre eklenip kaldırılınca ve pano beslemesi değişince', () => {
-  const a = newPanel(), b = clone(a);
+  const a = examplePanel(), b = clone(a);
   b.circuits.splice(0, 1); // 1 kalktı
   b.circuits.push({ no: '5', desc: 'Fırın', kind: 'diger', phase: 'L1', P: 3, cos: 1, L: 15, cable: 'NYM 3x2,5', S: 2.5, curve: 'B', In: 0, rcd: true });
   b.feeder = { ...b.feeder, cable: 'NYY 5x25', S: 25 };
@@ -75,8 +75,8 @@ test('devre eklenip kaldırılınca ve pano beslemesi değişince', () => {
 });
 
 test('pano eklendi / kaldırıldı ve tali pano yalnız sonuç farkı', () => {
-  const a = newPanel(), b = clone(a);
-  const sub = newPanel(); sub.name = 'TP-2'; sub.parent = 'TP-1';
+  const a = examplePanel(), b = clone(a);
+  const sub = examplePanel(); sub.name = 'TP-2'; sub.parent = 'TP-1';
   const imp = revisionImpact({ old: { project: { list: [a] } }, new: { project: { list: [b, sub] } } });
   assert.ok(imp.panels.some((p) => p.name === 'TP-2' && p.kind === 'added'));
   assert.equal(imp.loads.after.panels, 2);
@@ -87,7 +87,7 @@ test('pano eklendi / kaldırıldı ve tali pano yalnız sonuç farkı', () => {
 });
 
 test('yük artınca kesiti yetersiz kalan devre (eskiden uygundu)', () => {
-  const a = newPanel(), b = clone(a);
+  const a = examplePanel(), b = clone(a);
   b.circuits[1].P = 9; // 2,5 mm² için çok büyük
   const imp = revisionImpact({ old: { project: { list: [a] } }, new: { project: { list: [b] } } });
   assert.ok(imp.undersized.some((u) => u.circuit === '2' && u.Sneed > u.S));
@@ -97,7 +97,7 @@ test('yük artınca kesiti yetersiz kalan devre (eskiden uygundu)', () => {
 });
 
 test('giderilen uygunsuzluk ters yönde görünür', () => {
-  const a = newPanel(), b = clone(a);
+  const a = examplePanel(), b = clone(a);
   a.circuits[1].P = 9;
   const imp = revisionImpact({ old: { project: { list: [a] } }, new: { project: { list: [b] } } });
   assert.ok(imp.findings.resolved.length > 0);
@@ -116,7 +116,7 @@ test('çizim katman kuralları: aydınlatma, topraklama, linye; pafta gerekçesi
 });
 
 test('metraj farkı fiyatla tutara çevrilir (hazır fiyat haritası)', () => {
-  const a = newPanel(), b = clone(a);
+  const a = examplePanel(), b = clone(a);
   b.circuits[0].L = 50; // 25 → 50 m NYM 3x1,5
   const key = 'Kablolar|NYM 3x1,5';
   const prices = new Map([[key, { price: 10, poz: 'T-1' }]]);
@@ -138,7 +138,7 @@ function costState() {
   st.map = { 'Kablolar|NYM 3x2,5': { poz: 'K25' }, 'Kablolar|NYM 3x4': { poz: 'K40' } };
   return st;
 }
-const onlyCircuit2 = () => { const p = newPanel(); p.circuits = [p.circuits[1]]; return p; };
+const onlyCircuit2 = () => { const p = examplePanel(); p.circuits = [p.circuits[1]]; return p; };
 
 test('keşif farkı: kablo tipi değişince eski kalem de fiyatlanır (250 → 375)', () => {
   const a = onlyCircuit2(), b = clone(a);
@@ -156,7 +156,7 @@ test('keşif farkı: kaldırılan devre tutarı düşürür (250 → 0)', () => 
 });
 
 test('eklenen devre: gerilim düşümü, Iz, koruma, Zs; KAK / motor yalnız gerekince', () => {
-  const a = newPanel(), b = clone(a);
+  const a = examplePanel(), b = clone(a);
   const c = { no: '5', desc: 'Priz 2', kind: 'priz', phase: 'L1', P: 2, cos: 0.9, L: 20, cable: 'NYM 3x2,5', S: 2.5, curve: 'B', In: 0, rcd: true, rcdIdn: 30, rcdType: 'A' };
   b.circuits.push(c);
   const has5 = (imp, id) => reasonsOf(imp, id).some((r) => r.circuit === '5');
@@ -170,7 +170,7 @@ test('eklenen devre: gerilim düşümü, Iz, koruma, Zs; KAK / motor yalnız ger
 });
 
 test('otomatik sigorta (In = 0) büyüyünce Zs, koruma ve seçicilik yenilenir', () => {
-  const a = newPanel(), b = clone(a);
+  const a = examplePanel(), b = clone(a);
   assert.equal(a.circuits[1].In, 0);
   b.circuits[1].P = 5;
   const imp = revisionImpact({ old: { project: { list: [a] } }, new: { project: { list: [b] } } });
@@ -179,7 +179,7 @@ test('otomatik sigorta (In = 0) büyüyünce Zs, koruma ve seçicilik yenilenir'
 
 test('eski revizyonda pano projesi yoksa (DWG / DXF) tesisat "eklendi" sayılmaz, uyarı rapora girer', async () => {
   const d1 = docWith([line(0, 0)]), d2 = docWith([line(0, 0), line(0, 40)]);
-  const imp = revisionImpact({ old: { doc: d1, project: null }, new: { doc: d2, project: { list: [newPanel()] } }, cost: costState() });
+  const imp = revisionImpact({ old: { doc: d1, project: null }, new: { doc: d2, project: { list: [examplePanel()] } }, cost: costState() });
   assert.equal(imp.panels.length, 0);
   assert.equal(imp.loads.after, null);
   assert.equal(imp.findings, null);
@@ -189,12 +189,12 @@ test('eski revizyonda pano projesi yoksa (DWG / DXF) tesisat "eklendi" sayılmaz
   assert.match(imp.summary, /1 çizim nesnesi.*pano verisi karşılaştırılmadı/);
   assert.ok((await buildRevImpactPdf(imp, {})).length > 1000);
   // boş liste "proje yok" değildir: panolar gerçekten eklendi
-  const e = revisionImpact({ old: { project: { list: [] } }, new: { project: { list: [newPanel()] } } });
+  const e = revisionImpact({ old: { project: { list: [] } }, new: { project: { list: [examplePanel()] } } });
   assert.ok(e.panels.some((p) => p.kind === 'added'));
 });
 
 test('iç kayıt alanları (_autoDesc) farka ve gerekçelere girmez', () => {
-  const a = newPanel(), b = clone(a);
+  const a = examplePanel(), b = clone(a);
   b.circuits[0]._autoDesc = '3 armatür'; b._x = 1;
   let imp = revisionImpact({ old: { project: { list: [a] } }, new: { project: { list: [b] } } });
   assert.equal(hasChanges(imp), false);
@@ -212,14 +212,14 @@ test('hesap kataloğu ve eşlemeler tutarlı', () => {
 });
 
 test('hatalı pano projesi (besleme döngüsü) uyarı verir, çökmez', () => {
-  const a = newPanel(), b = newPanel();
+  const a = examplePanel(), b = examplePanel();
   a.name = 'A'; b.name = 'B'; a.parent = 'B'; b.parent = 'A';
-  const imp = revisionImpact({ old: { project: { list: [newPanel()] } }, new: { project: { list: [a, b] } } });
+  const imp = revisionImpact({ old: { project: { list: [examplePanel()] } }, new: { project: { list: [a, b] } } });
   assert.ok(imp.warnings.some((w) => /pano hesabı yapılamadı/.test(w)));
 });
 
 test('CSV ve PDF', async () => {
-  const a = newPanel(), b = clone(a);
+  const a = examplePanel(), b = clone(a);
   b.circuits[1].cable = 'NYM 3x4'; b.circuits[1].S = 4;
   const imp = revisionImpact({ old: { doc: docWith([line(0, 0)]), project: { list: [a] } }, new: { doc: docWith([line(0, 0), line(5, 5)]), project: { list: [b] } } });
   const csv = impactCsv(imp);

@@ -4,17 +4,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registry, setHost } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
-import { newPanel, computePanel } from '../src/panel.js';
+import { examplePanel, computePanel } from '../src/panel.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { analyzeCabinet, layoutCabinet, frontViewEntities, blockName, frontBlockName, enclosureOf, genericRecords } from '../src/cabinet.js';
 import '../src/ext/dxfcompat.js';
 
 const ext = await import('../src/ext/cabinet.js');
 
-const mk = (n, o = {}) => { const pn = newPanel(); pn.circuits = Array.from({ length: n }, (_, i) => ({ ...pn.circuits[1], no: String(i + 1), ...o })); return pn; };
+const mk = (n, o = {}) => { const pn = examplePanel(); pn.circuits = Array.from({ length: n }, (_, i) => ({ ...pn.circuits[1], no: String(i + 1), ...o })); return pn; };
 const pinsOf = (A) => { const R = new Map(A.layout.rails.map((r) => [r.id, r])); const o = {}; for (const p of A.pack.placed) o[p.key] = { rail: p.rail, x: p.x - R.get(p.rail).x0 }; return o; };
 
-function setup(list = [newPanel()], extObj = undefined) {
+function setup(list = [examplePanel()], extObj = undefined) {
   const doc = new CadDocument();
   const project = { list, cur: 0, source: null };
   if (extObj) project.ext = extObj;
@@ -41,7 +41,7 @@ test('klemensler tek raya sığmazsa alttan ek klemens rayları ayrılır; orta 
     for (const p of A.pack.placed) if (p.mount !== 'plate') assert.equal(role.get(p.rail) === 'X', p.role === 'X', p.tag);
   }
   // az klemens: yine yalnız son ray klemens rayı (önceki davranış)
-  const pn = newPanel();
+  const pn = examplePanel();
   const A = analyzeCabinet({ pn, res: computePanel(pn), cab: {} });
   assert.equal(A.layout.rails.filter((r) => r.kind === 'rail' && r.role === 'X').length, 1);
   assert.equal(A.layout.rails.filter((r) => r.kind === 'rail').at(-1).role, 'X');
@@ -91,7 +91,7 @@ test('yeniden adlandırma: uid\'siz panoya uid damgalanır, durum yeni ada taş�
 });
 
 test('kopyalanan pano (aynı uid) asıl panonun durumunu çalmaz; kopya yeni uid alır', () => {
-  const a = newPanel();
+  const a = examplePanel();
   const { project } = setup([a]);
   const cab = ext.cabinetOf(a);
   cab.mode = 'manual';
@@ -109,7 +109,7 @@ test('blok adı çakışması: TP-1 / TP 1 / TP_1 ayrı bloklara yerleşir, birb
   assert.equal(frontBlockName('TP 1', (n) => (n === 'VC_PANO_TP_1' ? 'TP-1' : undefined)), 'VC_PANO_TP_1_2');
   assert.equal(frontBlockName('TP-1', (n) => (n === 'VC_PANO_TP_1' ? 'TP-1' : undefined)), 'VC_PANO_TP_1');
   assert.equal(frontBlockName('TP-1', (n) => (n === 'VC_PANO_TP_1' ? null : undefined)), 'VC_PANO_TP_1');
-  const a = newPanel(); const b = newPanel(); b.name = 'TP 1'; const c = newPanel(); c.name = 'TP_1';
+  const a = examplePanel(); const b = examplePanel(); b.name = 'TP 1'; const c = examplePanel(); c.name = 'TP_1';
   b.circuits.push({ ...b.circuits[0], no: '9' });
   const { doc } = setup([a, b, c]);
   const ra = ext.placeFrontView(doc, a, [0, 0]);
@@ -127,7 +127,7 @@ test('blok adı çakışması: TP-1 / TP 1 / TP_1 ayrı bloklara yerleşir, birb
 });
 
 test('plaka bölgesi (MCCB sırası) kesikli: lineType DASHED, DXF grup 6', () => {
-  const pn = newPanel(); pn.mainKind = 'MCCB';
+  const pn = examplePanel(); pn.mainKind = 'MCCB';
   const A = analyzeCabinet({ pn, res: computePanel(pn), cab: {} });
   assert.ok(A.layout.rails.some((r) => r.kind === 'plate'), 'plaka bölgesi olmalı');
   const { entities } = frontViewEntities(A);

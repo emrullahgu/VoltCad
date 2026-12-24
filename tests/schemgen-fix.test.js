@@ -7,7 +7,7 @@ import { setHost } from '../src/ext-api.js';
 import { getTag, DT_TAG } from '../src/devtag.js';
 import { buildSchemNet, netFindings } from '../src/schemnet.js';
 import { crossrefFindings } from '../src/crossref.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { generate, circuitsFromPanels, scanGenerated, setPageLock } from '../src/schemgen.js';
 import { builtinMacros } from '../src/schemgen-macros.js';
 import * as X from '../src/ext/schemgen.js';
@@ -22,8 +22,8 @@ const SIX = [
   { panel: 'MCC-1', no: '6', name: 'Besleme pompası', load: 'motor', pKw: 30, vfd: true },
 ];
 const twoPanels = () => {
-  const a = newPanel(); a.name = 'TP-1';
-  const b = newPanel(); b.name = 'TP-2'; b.circuits = [{ no: '1', desc: 'Pompa', kind: 'motor', P: 7.5 }];
+  const a = examplePanel(); a.name = 'TP-1';
+  const b = examplePanel(); b.name = 'TP-2'; b.circuits = [{ no: '1', desc: 'Pompa', kind: 'motor', P: 7.5 }];
   return [a, b];
 };
 const names = (md) => md.layouts.map((L) => L.name);

@@ -19,7 +19,7 @@ import { budget } from './_env.js';
 const near = (a, b, rel = 0.02, msg = '') => assert.ok(Math.abs(a - b) <= rel * Math.abs(b), `${msg} ${a} ≠ ${b} (±${rel * 100}%)`);
 
 function buswayProject({ feederS = undefined } = {}) {
-  const adp = Object.assign(newPanel(), { name: 'ADP', circuits: [] });
+  const adp = Object.assign(newPanel(), { name: 'ADP', feeder: { cable: 'NYY 5x16', L: 30, S: 16, mat: 'Cu' }, circuits: [] });
   const kat = Object.assign(newPanel(), { name: 'KAT1', parent: 'ADP' });
   kat.feeder = { ...kat.feeder, L: 50, mat: 'Cu', busway: buswayRefFromType(SAMPLE_TYPES[2]) };
   if (feederS === null) delete kat.feeder.S; else if (feederS !== undefined) kat.feeder.S = feederS;

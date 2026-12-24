@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registry, setHost } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { saveVersion } from '../src/versions.js';
 import { ensureUid } from '../src/uid.js';
 import { RI, _run } from '../src/ext/revimpact.js';
@@ -54,7 +54,7 @@ function setup(project) {
 }
 
 test('REVETKI: adlandırılmış sürüm → geçerli çizim, sonuç penceresi ve PDF', async () => {
-  const p0 = newPanel();
+  const p0 = examplePanel();
   const project = { list: [p0], meta: { project: 'Konut' } };
   const S = setup(project);
   // eski revizyon: mevcut durumun sürümü
@@ -82,7 +82,7 @@ test('REVETKI: adlandırılmış sürüm → geçerli çizim, sonuç penceresi v
 });
 
 test('ONKONTROL: sekme, durum, bulguya git, PDF ve CSV; proje verisine yazmaz', async () => {
-  const p = newPanel(); p.circuits[0].desc = '';
+  const p = examplePanel(); p.circuits[0].desc = '';
   const project = { list: [p], meta: {} };
   const S = setup(project);
   const before = JSON.stringify(project);
@@ -104,7 +104,7 @@ test('ONKONTROL: sekme, durum, bulguya git, PDF ve CSV; proje verisine yazmaz', 
 });
 
 test('ONKONTROLAYAR: proje ayarı kaydedilir ve profile uygulanır', async () => {
-  const project = { list: [newPanel()], meta: {} };
+  const project = { list: [examplePanel()], meta: {} };
   const S = setup(project);
   S.choose.push(/^Kaydet$/);
   registry.actions.precheckset();
@@ -114,7 +114,7 @@ test('ONKONTROLAYAR: proje ayarı kaydedilir ve profile uygulanır', async () =>
 });
 
 test('REVETKIPDF: başka çizim açıldıktan sonra eski rapor yazılmaz', async () => {
-  const S = setup({ list: [newPanel()], meta: {} });
+  const S = setup({ list: [examplePanel()], meta: {} });
   S.H.app.fileName = 'A.dwg'; // önceki testin sürümleri listeye girmesin
   const store = await _versionStore();
   await saveVersion(store, S.doc.toNative(), { name: 'Rev 0', docKey: ensureUid(S.doc), fileName: 'A.dwg' });
@@ -135,7 +135,7 @@ test('REVETKIPDF: başka çizim açıldıktan sonra eski rapor yazılmaz', async
 });
 
 test('ONKONTROLPDF: her zaman güncel çizimi denetler; çizim değişince eski bulgular atılır', async () => {
-  const p = newPanel(); p.circuits[0].desc = '';
+  const p = examplePanel(); p.circuits[0].desc = '';
   const project = { list: [p], meta: {} };
   const S = setup(project);
   registry.actions.precheck();
@@ -161,7 +161,7 @@ test('ONKONTROLPDF: her zaman güncel çizimi denetler; çizim değişince eski 
 });
 
 test('profil listesi projedeki temel profile rağmen çalışır; yeni çizimde proje profili geçerli olur', () => {
-  const project = { list: [newPanel()], meta: {}, ext: { precheck: { base: 'edas', profiles: {} } } };
+  const project = { list: [examplePanel()], meta: {}, ext: { precheck: { base: 'edas', profiles: {} } } };
   const S = setup(project);
   PC.choice = null;
   const el = h('div');
@@ -178,12 +178,12 @@ test('profil listesi projedeki temel profile rağmen çalışır; yeni çizimde 
 });
 
 test('ONKONTROLAYAR: İptal proje verisini oluşturmaz, "varsayılana dön" + İptal ayarı silmez; Kaydet uygular', async () => {
-  const empty = { list: [newPanel()], meta: {} };
+  const empty = { list: [examplePanel()], meta: {} };
   let S = setup(empty);
   S.choose.push(/^İptal$/);
   await _settingsDialog();
   assert.equal(empty.ext, undefined);
-  const project = { list: [newPanel()], meta: {}, ext: { precheck: { base: 'edas', profiles: { edas: { titleRequired: ['PROJE'], layers: ['OFIS'] } } } } };
+  const project = { list: [examplePanel()], meta: {}, ext: { precheck: { base: 'edas', profiles: { edas: { titleRequired: ['PROJE'], layers: ['OFIS'] } } } } };
   const before = JSON.stringify(project);
   S = setup(project);
   PC.choice = null;

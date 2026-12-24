@@ -4,11 +4,14 @@
 // Belge: docs/features/rules.md
 //
 // x (satır bağlamı) = {pn, row, lim, limT, EPS, nf, KINDS, kindOf, rcdOf, rcdLabel}
-// Her kural: {kind, code, severity: 'error'|'warning', warn?: true, clause, fix, when(x), text(x)}
+// Her kural: {kind, code, severity: 'error'|'warning'|'unchecked', warn?: true, unk?: true, clause, fix, when(x), text(x)}
+// unk: girdi eksik olduğu için denetim yapılamadı (şiddet 'unchecked'): ne "uygun" ne "uygun değil" sayılır.
 // Sıra önemlidir: rowIssues çıktısındaki sırayla aynıdır.
 // Madde numaraları IEC 60364 serisine göredir (yalnız madde numarası ve kendi ifademiz; standart metni kopyalanmaz).
 import { t as tUI, tOut } from '../i18n.js';
 import { cableConflicts } from '../cabletext.js';
+import { izMissText } from '../ampacity.js';
+import { lvVolt } from '../verdict.js';
 
 /** Çevirmen: arayüz dili; inOutLang içinde belgenin çıktı dili (çevrilen maddeler bu yüzden get ile okunur) */
 let t = tUI;
@@ -18,15 +21,20 @@ const bad = (v) => v !== '' && v != null && !Number.isFinite(+v);
 /** Hesabı anlamsız kılan girdi: neden metni ya da null */
 export function rowDataProblem({ pn, row }) {
   const U = row.phase === '3F' ? pn.U : pn.U1;
-  if (!(+U > 0)) return t('pano gerilimi geçersiz');
+  if (!lvVolt(U)) return t('pano gerilimi geçersiz');
   if (row.phase !== undefined && !['L1', 'L2', 'L3', '3F'].includes(row.phase)) return t('faz seçilmemiş');
   for (const [k, n] of [['P', 'P'], ['cos', 'cos φ'], ['L', 'L'], ['S', 'S'], ['In', 'In']]) if (bad(row[k])) return t('{alan} sayı değil', { alan: n });
   if (+row.P < 0 || +row.L < 0) return t('eksi güç ya da uzunluk');
   if (row.cos != null && row.cos !== '' && !(+row.cos > 0 && +row.cos <= 1)) return t('cos φ 0 ile 1 arasında olmalı');
   if (row.I != null && !row.busway && !(+row.S > 0)) return t('kesit girilmemiş');
-  if (row.I > 0 && !row.InUsed) return t('Ib için uygun anma akımı yok; devreyi bölün');
+  if (noRating(row)) return t('Ib için uygun anma akımı yok; devreyi bölün');
   return null;
 }
+/** Ib biliniyor ama dizide onu karşılayan anma akımı yok: eksik girdi değil, uygunsuzluktur */
+const noRating = (row) => row.I > 0 && !row.InUsed;
+const MISSING = { P: () => t('güç P'), cos: () => 'cos φ', load: () => t('tali pano yükü'), lim: () => t('%e sınırı'), x: () => t('reaktans x′ geçersiz'), Spe: () => t('PE kesiti geçersiz'), IDN: () => t('KAK IΔn (mA)') };
+/** computePanel'in bulduğu eksik girdiler (gerilim ve kesit "data" kuralında, hat boyu "len" kuralında) */
+const missingOf = (row) => (row.missing || []).filter((k) => MISSING[k]);
 const conflictText = (q) => ({
   mat: () => t('iletken adda {a}, hesapta {b}', { a: q.text, b: q.calc }),
   S: () => t('kesit adda {a} mm², hesapta {b} mm²', { a: q.text, b: q.calc }),
@@ -37,12 +45,26 @@ const conflictText = (q) => ({
 /** Kablo adı ↔ hesap uyuşmazlığı metni (yoksa '') */
 export const cableConflictText = (c) => cableConflicts(c).map(conflictText).join('; ');
 
+const tnLoopText = (x) => t('Zs·Ia = {v1} Ω × {v2} A = {v3} V > U0 = {v4} V (otomatik kesme sağlanmıyor; en büyük boy {v5} m)', { v1: x.nf(x.row.loop.Zs, 3), v2: x.nf(x.row.loop.Ia, 0), v3: x.nf(x.row.loop.Zs * x.row.loop.Ia, 0), v4: x.pn.U1 || 230, v5: x.nf(x.row.loop.Lmax, 0) });
+
 export const ROW_RULES = [
   {
-    kind: 'data', code: 'PNL.DATA', severity: 'error', clause: 'IEC 60364-4-43 433.1',
+    kind: 'data', code: 'PNL.DATA', severity: 'unchecked', unk: true, clause: 'IEC 60364-4-43 433.1',
     fix: t('Devrenin eksik ya da geçersiz girdisini düzeltin'),
-    when: (x) => !!rowDataProblem(x),
+    when: (x) => !!rowDataProblem(x) && !noRating(x.row),
     text: (x) => t('Hesap yapılamadı: {neden}', { neden: rowDataProblem(x) }),
+  },
+  {
+    kind: 'data', code: 'PNL.NORATING', severity: 'error', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)',
+    fix: t('Anma akımı Ib\'den büyük koruma cihazı seçin ya da devreyi bölün'),
+    when: (x) => noRating(x.row),
+    text: (x) => t('Hesap yapılamadı: {neden}', { neden: rowDataProblem(x) }),
+  },
+  {
+    kind: 'miss', code: 'PNL.MISSING', severity: 'unchecked', unk: true, clause: 'IEC 60364-4-43 433.1',
+    fix: t('Devrenin eksik ya da geçersiz girdisini düzeltin'),
+    when: (x) => missingOf(x.row).length > 0,
+    text: (x) => t('Kontrol edilemedi — girilmedi: {list}', { list: missingOf(x.row).map((k) => MISSING[k]()).join(', ') }),
   },
   {
     kind: 'cable', code: 'PNL.CABLE', severity: 'error', clause: 'IEC 60364-5-52 523',
@@ -69,7 +91,7 @@ export const ROW_RULES = [
     text: (x) => t('In {InUsed} A > Iz′ {v1} A (In ≤ Iz′ sağlanmıyor{v2})', { InUsed: x.row.InUsed, v1: x.nf(x.row.IzC, 1), v2: x.row.Sin ? t('; en az {v} mm²', { v: x.nf(x.row.Sin, 1) }) : '' }),
   },
   {
-    kind: 'IzEl', code: 'PNL.IZEL', severity: 'error', clause: 'IEC 60364-5-52 523',
+    kind: 'IzEl', code: 'PNL.IZEL', severity: 'unchecked', unk: true, clause: 'IEC 60364-5-52 523',
     fix: t('Kablonun akım taşıma kapasitesini (Iz′) cetvelde elle girin'),
     when: (x) => !!x.row.needIz,
     text: (x) => t('Iz′ elle girilmeli{v1}', { v1: x.izWhy ? ` (${x.izWhy})` : '' }),
@@ -77,7 +99,7 @@ export const ROW_RULES = [
   {
     kind: 'e', code: 'PNL.VD', severity: 'error', get clause() { return t('IEC 60364-5-52 525; İç Tesisler Yönetmeliği gerilim düşümü sınırları'); },
     fix: t('Kesiti büyütün ya da hat boyunu kısaltın'),
-    when: (x) => x.lim > 0 && x.row.pct > x.lim + x.EPS,
+    when: (x) => x.lim > 0 && x.row.pct != null && x.row.pct > x.lim + x.EPS,
     text: (x) => t('%e {v1} > sınır %{v2}{v3} (en az {v4} mm²)', { v1: x.nf(x.row.pct, 2), v2: x.nf(x.lim, 1), v3: x.row.kind && x.KINDS[x.row.kind] ? ` (${x.KINDS[x.row.kind].toLocaleLowerCase(x.lang)})` : '', v4: x.nf(x.row.Se, 1) }),
   },
   {
@@ -93,7 +115,7 @@ export const ROW_RULES = [
     text: (x) => t('faz dengesizliğiyle kaynaktan Σ%e {v1} > sınır %{v2} (dengeli yükte {v3})', { v1: x.nf(x.row.cumMax, 2), v2: x.nf(x.limT, 1), v3: x.nf(x.row.cum, 2) }),
   },
   {
-    kind: 'len', code: 'PNL.LEN', severity: 'warning', warn: true, clause: 'IEC 60364-5-52 525',
+    kind: 'len', code: 'PNL.LEN', severity: 'unchecked', warn: true, unk: true, clause: 'IEC 60364-5-52 525',
     fix: t('Hat boyunu girin ya da çizimden güncelleyin'),
     when: (x) => +x.row.P > 0 && !(Math.abs(+x.row.L) > 0),
     text: () => t('Hat boyu girilmedi: gerilim düşümü ve otomatik kesme devre için denetlenmedi'),
@@ -102,7 +124,8 @@ export const ROW_RULES = [
     kind: 'loop', code: 'PNL.LOOP', severity: 'error', clause: 'IEC 60364-4-41 411.4.4 (Zs·Ia ≤ U0)',
     fix: t('Hat boyunu kısaltın, PE/faz kesitini büyütün ya da ≤ 30 mA KAK ekleyin (TN-S)'),
     when: (x) => !!(x.row.loop && x.row.loop.ok === false && !x.row.loop.viaRcd),
-    text: (x) => t('Zs·Ia = {v1} Ω × {v2} A = {v3} V > U0 = {v4} V (otomatik kesme sağlanmıyor; en büyük boy {v5} m)', { v1: x.nf(x.row.loop.Zs, 3), v2: x.nf(x.row.loop.Ia, 0), v3: x.nf(x.row.loop.Zs * x.row.loop.Ia, 0), v4: x.pn.U1 || 230, v5: x.nf(x.row.loop.Lmax, 0) }),
+    text: (x) => (x.row.loop.tt ? t('TT: RA·IΔn = {ra} Ω × {idn} A = {v} V > 50 V (otomatik kesme sağlanmıyor; IEC 60364-4-41 411.5.3)', { ra: x.nf(x.row.loop.Ra, 1), idn: x.nf(x.row.loop.IdN / 1000, 3), v: x.nf(x.row.loop.V, 1) })
+      : x.row.loop.sys === 'IT' ? t('IT ikinci arıza: 2·Ia·Zs = {v1} V > {v2} V (otomatik kesme sağlanmıyor; IEC 60364-4-41 411.6.4)', { v1: x.nf(2 * x.row.loop.Zs * x.row.loop.Ia, 0), v2: x.nf(2 * x.row.loop.Ulim, 0) }) : tnLoopText(x)),
   },
   {
     kind: 'loopRcd', code: 'PNL.LOOPRCD', severity: 'warning', warn: true, clause: 'IEC 60364-4-41 411.4.5',
@@ -135,10 +158,22 @@ export const ROW_RULES = [
     text: (x) => t('Motor verimi girilmedi: η = {eta} kabul edildi (Pel = P/η)', { eta: x.nf(x.row.eta, 2) }),
   },
   {
-    kind: 'kg', code: 'PNL.KG', severity: 'warning', warn: true, get clause() { return t('IEC 60364-5-52 Tablo B.52.18 / B.52.19'); },
+    kind: 'kg', code: 'PNL.KG', severity: 'unchecked', warn: true, unk: true, get clause() { return t('IEC 60364-5-52 Tablo B.52.18 / B.52.19'); },
     fix: t('Gömülü döşeme gruplama katsayısını pano ya da devre alanına girin'),
     when: (x) => !!x.row.kgMissing,
-    text: () => t('Gömülü döşemede gruplama katsayısı (B.52.18/19) girilmedi: kg = 1 alındı'),
+    text: () => t('Gömülü döşemede gruplama katsayısı (B.52.18/19) girilmedi: kg = 1 ile Iz′ yalnız üst sınırdır, In ≤ Iz′ doğrulanamadı'),
+  },
+  {
+    kind: 'kg', code: 'PNL.KGOUT', severity: 'unchecked', unk: true, get clause() { return t('IEC 60364-5-52 Tablo B.52.17'); },
+    fix: t('Devreleri birden çok demete ayırın ya da üretici verisiyle Iz′ değerini elle girin'),
+    when: (x) => !!x.row.kgOut,
+    text: () => t('Demetteki devre sayısı B.52.17 tablosunun dışında (> 20): In ≤ Iz′ doğrulanamadı'),
+  },
+  {
+    kind: 'kg', code: 'PNL.IZIN', severity: 'unchecked', unk: true, clause: 'IEC 60364-5-52 523',
+    fix: t('Devrenin eksik ya da geçersiz girdisini düzeltin'),
+    when: (x) => x.row.izMiss?.length > 0,
+    text: (x) => t('Iz′ düzeltme girdisi eksik ya da geçersiz: {list} — denetlenemedi', { list: izMissText(x.row.izMiss, t) }),
   },
 ];
 

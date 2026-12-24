@@ -11,7 +11,7 @@ import {
 import { CABCHECK_CODES, routeFillFindings, cabcheckRulePack, CABCHECK_PACK_ID } from '../src/rules/cabinet.js';
 import { panelLosses, thermalAnalysis, fillDefaults, airRiseAt, deviceAmbient, iec60890 } from '../src/thermal.js';
 import { cabinetModel, routeAll } from '../src/cabinet/vwire.js';
-import { newPanel, computePanel } from '../src/panel.js';
+import { examplePanel, computePanel } from '../src/panel.js';
 import { validatePack } from '../src/rules.js';
 
 const near = (a, b, tol = 1e-6, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
@@ -19,7 +19,7 @@ const near = (a, b, tol = 1e-6, msg = '') => assert.ok(Math.abs(a - b) <= tol, `
 // ---------------------------------------------------------------- 2,5B çakışma
 
 test('kapı arkası derinliğini aşan cihaz: 2,5B KAPI sonucu, bulgu tek PANO.DERINLIK içinde (elle 600×800×250, 210 mm derin ek cihaz)', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   const res = computePanel(pn);
   // z_kapı = 250 − 20 = 230 mm; ek cihaz önü = 7,5 (ray) + 210 = 217,5; boşluk 12,5 < 25 → kapı çakışması
   const cab = { mode: 'manual', enclosure: { W: 600, H: 800, D: 250 }, extra: [{ name: 'Derin cihaz', tag: '-K9', W: 70, H: 90, D: 210 }] };
@@ -81,7 +81,7 @@ test('collisions25d: kapı kapanmaz, kanal kapıya değer, kapı cihazı ↔ pla
 });
 
 test('modelFromAnalysis: kapı cihazı ön görünüş → plaka koordinatı; durum normalleştirme (door dizisi)', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   const res = computePanel(pn);
   const cab = { mode: 'manual', enclosure: { W: 600, H: 800, D: 250 }, door: [{ tag: '-P1', name: 'Voltmetre', x: 300, y: 600, W: 72, H: 72, D: 60 }] };
   const A = analyzeCabinet({ pn, res, cab });
@@ -175,7 +175,7 @@ const REC = {
 };
 const lookup = (id) => REC[id] || null;
 function catalogPanel() {
-  const pn = newPanel();
+  const pn = examplePanel();
   pn.mainCatalogId = 'test-main';
   pn.circuits[0].catalogId = 'test-mcb-a';
   pn.circuits[0].rcdCatalogId = 'test-rcd';
@@ -266,7 +266,7 @@ test('cihaz yüksekliği: Δt(h) profili (IEC TR 60890) ve cihaz çevre sıcakl�
   assert.deepEqual(a.devices.map((d) => [d.key, d.ok]), [['alt', true], ['ust', false]]);
   assert.ok(a.warnings.some((w) => /-U/.test(w)));
   // pano yerleşim analizinde: aynı durum PANO.ISI.CIHAZ (cabinet paketi kodu, tanım src/rules/cabinet.js)
-  const pn = newPanel();
+  const pn = examplePanel();
   const res = computePanel(pn);
   const A = analyzeCabinet({ pn, res, cab: { mode: 'manual', enclosure: { W: 600, H: 800, D: 250 } }, thermalSt: { src: 'manual', Pmanual: st.Pmanual, level: '0.5' } });
   const hot = A.findings.filter((f) => f.code === 'PANO.ISI.CIHAZ');

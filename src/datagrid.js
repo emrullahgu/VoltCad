@@ -268,7 +268,7 @@ export function circuitSource(project, { panels = null } = {}) {
     { key: 'calc:I', label: 'Ib', unit: 'A', xh: 'Ib [A]', type: 'num', digits: 2, readOnly: true, nullable: true, width: 60, get: (r) => r.calc?.I ?? null },
     { key: 'calc:InUsed', label: t('In (seçilen)'), unit: 'A', xh: 'In seçilen [A]', type: 'num', readOnly: true, nullable: true, width: 70, get: (r) => r.calc?.InUsed ?? null },
     { key: 'calc:pct', label: '%e', xh: '%e', type: 'num', digits: 2, readOnly: true, nullable: true, width: 55, get: (r) => r.calc?.pct ?? null },
-    { key: 'calc:okIz', label: 'Iz', xh: 'Iz denetimi', type: 'text', readOnly: true, width: 70, get: (r) => (r.calc?.okIz == null ? '' : r.calc.okIz ? t('uygun') : t('YETERSİZ')) },
+    { key: 'calc:okIz', label: 'Iz', xh: 'Iz denetimi', type: 'text', readOnly: true, width: 70, get: (r) => (!r.calc || (r.calc.okIz == null && r.calc.spare) ? '' : r.calc.okIz == null ? t('kontrol edilemedi') : r.calc.okIz ? t('uygun') : t('YETERSİZ')) },
   ];
   return {
     kind: 'circuits', key: 'circuits', label: t('Pano devreleri'), columns, rows, match: [['panel', 'no']], editable: true,

@@ -1,0 +1,33 @@
+# Denetim yargısı: uygun / uygun değil / kontrol edilemedi
+
+Elektrik hesaplarındaki her denetim üç sonuçtan birini verir (`src/verdict.js`):
+
+| Sonuç | Anlamı |
+|---|---|
+| uygun | Denetim yapıldı ve sağlandı |
+| uygun değil | Denetim yapıldı ve sağlanmadı |
+| kontrol edilemedi | Girdi eksik, boş ya da olanaksız; eksik girdinin adı yazılır |
+
+- Boş alan 0 sayılmaz (`given`, `posOf`). Eksik değer yerine konan sınır değerle bile sağlanmayan koşul kesin "uygun değil"dir (`judge`).
+- Genel sonuç yalnız gerekli her denetim yapılıp sağlandıysa "uygun"dur (`overall`). Hiç devresi olmayan panonun sonucu yoktur.
+- Kural motorunda bu durum `unchecked` şiddetiyle, satır kurallarında `unk: true` ile taşınır. Pano penceresi, çizimdeki cetvel, CSV ve
+  PDF aynı `rowStatus` / `panelStatus` sonucunu kullanır.
+- Güvenli tarafta olan varsayılanlar (ör. x′ = 0,08 Ω/km, motor η = 0,85) kullanılır ve kabul olarak yazılır.
+
+## Panoda denetlenemeyen durumlar
+
+| Eksik girdi | Denetlenemeyen |
+|---|---|
+| Hat boyu L | gerilim düşümü, otomatik kesme (yalnız TN / IT ve KAK'sız TT) |
+| Güç P, cos φ | akım, koruma seçimi, gerilim düşümü, talep gücü, ana şalter |
+| Ze (TT'de KAK ile RA) | otomatik kesme; Ze = 0 da girilmemiş sayılır |
+| Ik3, Icn | kesme kapasitesi; 200 kA üstü değer A / kA karışıklığı sayılır |
+| Gömülü kg (B.52.18/19), demette > 20 devre | In ≤ Iz′ |
+
+Otomatik kesme koşulu topraklama sistemine göre değişir: TN `Zs·Ia ≤ U0`; TT'de KAK ile `RA·IΔn ≤ 50 V` (411.5.3); IT'de ikinci
+arızada `2·Ia·Zs ≤ U` (411.6.4). Sistem pano alanından, yoksa üst panodan ya da ağ ayarından okunur; hiçbiri yoksa TN-S kabul edilir ve yazılır.
+
+## Yeni pano
+
+Yeni pano boş açılır ve besleme türü "Sayaçtan"dır (kaynaktan Σ%e sınırı aydınlatma ve prizde %1,5). Örnek devreler pano penceresindeki
+**Örnek devreler** düğmesiyle eklenir. Kayıtlı projelerin besleme türü değişmez.

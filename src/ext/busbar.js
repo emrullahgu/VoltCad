@@ -15,6 +15,8 @@ import { FIRE_KEY, SAFETY_CATS, SAFETY_IDS, normalizeFireRule, defaultFireRule, 
 import { BUSBAR_KEY, registerBusbarPack, BUSBAR_PACK } from '../rules/busbar.js';
 import { computeProject, computePanel } from '../panel.js';
 import { calcInputChanged } from './findings.js';
+import { uncheckedText } from '../verdict.js';
+import { reportFinding } from '../rules/calcfind.js';
 import { t, tOut } from '../i18n.js';
 import { dict, own } from '../safeobj.js'; // Ü7 O-1: pano adı anahtarları
 
@@ -391,9 +393,10 @@ export function reportSection(D, ctx = {}) {
     if (rows.length) {
       D.heading(tOut('Bara kanalları (IEC 61439-6)'), 2);
       D.table([{ t: tOut('Yer'), w: 22 }, { t: tOut('Tip'), w: 26 }, { t: 'L m', w: 7, align: 'right' }, { t: 'Ib / Iz A', w: 13, align: 'right' }, { t: 'ΔU %', w: 8, align: 'right' }, { t: tOut('Ik baş/uç kA'), w: 13, align: 'right' }, { t: tOut('Durum'), w: 11 }],
-        rows.map((u) => { const c = u.check; return c.ok ? [u.label, u.bw.name, f(u.L, 1), `${f(c.rating.Ib, 0)} / ${f(c.rating.Iz, 0)}`, f(c.drop?.pct, 2), `${f(c.sc.IkStart, 1)} / ${f(c.sc.IkEnd, 1)}`, c.pass ? tOut('uygun') : tOut('UYGUN DEĞİL')] : [u.label, u.bw.name, '', '', '', '', c.errors.join('; ')]; }), { pt: 7.2 });
+        rows.map((u) => { const c = u.check; return c.ok ? [u.label, u.bw.name, f(u.L, 1), `${f(c.rating.Ib, 0)} / ${f(c.rating.Iz, 0)}`, f(c.drop?.pct, 2), `${f(c.sc.IkStart, 1)} / ${f(c.sc.IkEnd, 1)}`, c.pass ? tOut('uygun') : c.pass === false ? tOut('UYGUN DEĞİL') : uncheckedText(c.missing, tOut)] : [u.label, u.bw.name, '', '', '', '', c.errors.join('; ')]; }), { pt: 7.2 });
       D.para(tOut('ΔU = √3·I·(R′cosφ + X′sinφ)·L·k (kabloyla aynı bağıntı; k = 0,5 eşit dağılmış yük). Icw: Ik²·tk ≤ Icw²·tcw; Ipk: ip ≤ Ipk. Tip verisi kullanıcı / katalog verisidir.'), 7.6, { color: '0.3 0.3 0.35' });
-      for (const u of rows) if (u.check.ok && !u.check.pass) ctx.issues?.push(tOut('Bara kanalı ({label}): denetim başarısız', { label: u.label }));
+      for (const u of rows) if (u.check.ok && u.check.pass == null) reportFinding(ctx, { code: 'BUSWAY.UNCHECKED', severity: 'unchecked', message: tOut('Bara kanalı ({label}): kontrol edilemedi — eksik: {list}', { label: u.label, list: u.check.missing.join(', ') }), clause: '', fix: null });
+      for (const u of rows) if (u.check.ok ? u.check.pass === false : true) ctx.issues?.push(tOut('Bara kanalı ({label}): denetim başarısız', { label: u.label }));
     }
   }
 }

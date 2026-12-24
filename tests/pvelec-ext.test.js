@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registry, setHost } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { getPack } from '../src/rules.js';
 import {
   elecStore, elecCfg, elecResult, currentPvDesign, placeSld, buildTrReport, reportSection,
@@ -23,7 +23,7 @@ const textOf = (n) => (n == null ? '' : typeof n === 'string' ? n : (n.kids || n
 function setup() {
   const doc = new CadDocument();
   const design = { id: 'fv-1', name: 'Çatı A', module: { ...MOD }, inverter: { ...INV, inputsPerMppt: 2 }, site: { ...SITE }, config: { ns: 18, np: 3, nInv: 1 } };
-  const project = { list: [newPanel()], cur: 0, ext: { pvstrings: { v: 1, designs: [design], cur: 'fv-1' } } };
+  const project = { list: [examplePanel()], cur: 0, ext: { pvstrings: { v: 1, designs: [design], cur: 'fv-1' } } };
   const toasts = [], blobs = [];
   let saves = 0;
   const ed = { doc, sel: new Set(), app: { message(m, bad) { toasts.push([m, !!bad]); } }, run(name) { const n = registry.commands[String(name).toUpperCase()] || name; return registry.actions[n]?.(this, {}); } };

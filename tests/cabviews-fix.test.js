@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registry, setHost } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { ncModel, holeStations, normalizeNcSettings, MAX_STATIONS } from '../src/cabinet/ncdxf.js';
 import { budget } from './_env.js';
 
@@ -22,7 +22,7 @@ function findAll(n, pred, out = []) {
 }
 function setup() {
   const doc = new CadDocument();
-  const project = { list: [newPanel()], cur: 0, source: null };
+  const project = { list: [examplePanel()], cur: 0, source: null };
   const ed = {
     doc, tool: null, app: { message() {} }, finishTool() { this.tool = null; },
     run(name) { const n = registry.commands[String(name).toUpperCase()] || name; if (registry.tools[n]) this.tool = registry.tools[n](this); else registry.actions[n]?.(this, {}); },

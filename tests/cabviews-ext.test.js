@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registry, setHost } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { VIEW_LAYERS } from '../src/cabinet/views.js';
 import { NC_LAYERS, scanNcDxf } from '../src/cabinet/ncdxf.js';
@@ -28,7 +28,7 @@ const textOf = (n) => (n == null ? '' : typeof n === 'string' ? n : (n.kids || [
 
 function setup({ unitMm = 1, door = true } = {}) {
   const doc = new CadDocument();
-  const project = { list: [newPanel()], cur: 0, source: null };
+  const project = { list: [examplePanel()], cur: 0, source: null };
   const msgs = [], toasts = [], saved = [];
   const ed = {
     doc, tool: null, app: { message: (m, bad) => msgs.push([m, !!bad]) },

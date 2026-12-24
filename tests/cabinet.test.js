@@ -10,7 +10,7 @@ import {
   legendRows, bomRows, bomCsv, blockName, frontViewEntities, frontViewSvg, summaryLines, cabinetRulePack, FORMS, FINDING_CODES, LAYERS, DEFAULTS,
 } from '../src/cabinet.js';
 import { CatalogStore, validateRecord } from '../src/catalog.js';
-import { newPanel, computePanel, computeProject } from '../src/panel.js';
+import { examplePanel, computePanel, computeProject } from '../src/panel.js';
 import { evaluate } from '../src/rules.js';
 
 const near = (a, b, tol = 1e-6, msg = '') => assert.ok(Math.abs(a - b) <= tol, `${msg} beklenen ${b}, bulunan ${a}`);
@@ -75,7 +75,7 @@ test('durum ve anma alanları: normalizeCabinet / panelRating (tembel, eski pano
   assert.equal(c.mode, 'auto'); assert.equal(c.settings.moduleW, 17.5); assert.equal(c.settings.reserve, 0.2); assert.deepEqual(c.pins, {}); assert.equal(c.report, false);
   assert.equal(normalizeCabinet({ enclosureId: 'x' }).mode, 'catalog');
   assert.equal(normalizeCabinet({ settings: { reserve: 0 } }).settings.reserve, 0);
-  const pn = newPanel();
+  const pn = examplePanel();
   assert.equal(pn.iec61439, undefined);
   const r = panelRating(pn);
   assert.equal(pn.iec61439, r); assert.equal(r.rdfTable, '61439-2'); assert.equal(r.tcw, 1);
@@ -178,7 +178,7 @@ test('derinlik: plaka ofseti + ray + cihaz + kapı boşluğu', () => {
 });
 
 test('panodan cihaz listesi: ana şalter, KAK önce, MCB, klemensler, tali besleme, katalog modülü, ek cihaz', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   const res = computePanel(pn);
   const d = devicesFromPanel(pn, res, {});
   const tags = d.filter((x) => x.role !== 'X').map((x) => x.tag);
@@ -203,9 +203,9 @@ test('panodan cihaz listesi: ana şalter, KAK önce, MCB, klemensler, tali besle
   const q = d2.find((x) => x.tag === '-Q1');
   assert.deepEqual([q.mount, q.w, q.h, q.d], ['plate', 90, 130, 70]);
   // tali pano besleme satırı ve ek cihaz
-  const sub = { ...newPanel(), name: 'TP-2', parent: 'TP-1', circuits: [newPanel().circuits[0]] };
-  const P = computeProject([newPanel(), sub]);
-  const d3 = devicesFromPanel(newPanel(), P.get('TP-1'), { extra: [{ name: 'Güç kaynağı 24 V', modules: 4, qty: 2 }] });
+  const sub = { ...examplePanel(), name: 'TP-2', parent: 'TP-1', circuits: [examplePanel().circuits[0]] };
+  const P = computeProject([examplePanel(), sub]);
+  const d3 = devicesFromPanel(examplePanel(), P.get('TP-1'), { extra: [{ name: 'Güç kaynağı 24 V', modules: 4, qty: 2 }] });
   assert.ok(d3.some((x) => x.tag === '-FTP-2' && x.poles === 3 && x.group === 'T:TP-2'));
   assert.deepEqual(d3.filter((x) => x.kind === 'OTHER').map((x) => [x.tag, x.w]), [['-K1.1', 70], ['-K1.2', 70]]);
 });
@@ -260,8 +260,8 @@ test('IEC 61439 anma kontrolü: Σ Inc·RDF ≤ InA, devre RDF, Icw / Ipk / Icc,
   assert.equal(ratingCheck({}, { rows, main: 63, Ik: 5000 }, { Icw: 6 }).IkA, 5); // Ik (A) → kA
 });
 
-test('analyzeCabinet (newPanel): otomatik muhafaza, yerleşim, ısıl, bulgular; elle küçük muhafaza ve katalog modu', () => {
-  const pn = newPanel();
+test('analyzeCabinet (examplePanel): otomatik muhafaza, yerleşim, ısıl, bulgular; elle küçük muhafaza ve katalog modu', () => {
+  const pn = examplePanel();
   const res = computePanel(pn);
   const A = analyzeCabinet({ pn, res, cab: {} });
   assert.ok(A.selection?.enc);
@@ -300,7 +300,7 @@ test('analyzeCabinet (newPanel): otomatik muhafaza, yerleşim, ısıl, bulgular;
 });
 
 test('ön görünüş: blok varlıkları (katmanlar, ölçüler, lejant), SVG, malzeme listesi', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   const A = analyzeCabinet({ pn, res: computePanel(pn), cab: { mode: 'catalog', enclosureId: 'gen-pano-duvar-600x800x250' } });
   const V = frontViewEntities(A, { k: 1 });
   const layers = new Set(V.entities.map((e) => e.layer));
@@ -333,7 +333,7 @@ test('ön görünüş: blok varlıkları (katmanlar, ölçüler, lejant), SVG, m
 });
 
 test('sabitleme: kilitlenen yerleşim yeniden dizmede korunur; çakışan sabitleme bulgu verir', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   const res = computePanel(pn);
   const cab = { mode: 'catalog', enclosureId: 'gen-pano-duvar-600x800x250' };
   const A = analyzeCabinet({ pn, res, cab });
@@ -347,7 +347,7 @@ test('sabitleme: kilitlenen yerleşim yeniden dizmede korunur; çakışan sabitl
 });
 
 test('kural paketi: PANO.* bulguları rules.evaluate ile (durumsuz panolar denetlenmez)', () => {
-  const p1 = newPanel(), p2 = { ...newPanel(), name: 'TP-2' };
+  const p1 = examplePanel(), p2 = { ...examplePanel(), name: 'TP-2' };
   const states = new Map([['TP-1', { cab: { mode: 'manual', enclosure: { W: 300, H: 300, D: 100 } } }]]);
   const pack = cabinetRulePack((pn) => states.get(pn.name) || null);
   assert.equal(pack.id, 'cabinet');

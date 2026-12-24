@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { insulationOf, izTable, izCorrected, tempFactor, groupFactor, loopCheck, minSectionForIn } from '../src/ampacity.js';
-import { newPanel, computePanel, computeProject, rowLimits, rowIssues, kindOf, rcdLabel, ampCheck, motorCheck } from '../src/panel.js';
+import { examplePanel, computePanel, computeProject, rowLimits, rowIssues, kindOf, rcdLabel, ampCheck, motorCheck } from '../src/panel.js';
 import { networkZ, transformerZ, sourceLoopZ, cableLoopZ, add, mag } from '../src/sc60909.js';
 import { selectivity, levelText } from '../src/selectivity.js';
 import { rodResistance, rodResistanceDwight } from '../src/calc.js';
@@ -17,7 +17,7 @@ test('1 — H05RN/H07RN 60 °C kauçuk: XLPE sayılmaz, Iz elle istenir', () => 
   assert.equal(insulationOf('H07RN-F 3x2,5'), 'R60');
   assert.equal(insulationOf('H05RN-F 3G1,5'), 'R60');
   assert.equal(insulationOf('N2XH 3x2,5'), 'XLPE');
-  const pn = newPanel();
+  const pn = examplePanel();
   const c = { no: '9', desc: 'Seyyar', phase: 'L1', P: 1, cos: 1, L: 10, cable: 'H07RN-F 3x2,5', S: 2.5, curve: 'B', In: 16 };
   const a = ampCheck(pn, c, 2, 16);
   assert.equal(a.IzC, null); assert.equal(a.needIz, true); assert.equal(a.ins, 'R60');
@@ -31,7 +31,7 @@ test('1 — H05RN/H07RN 60 °C kauçuk: XLPE sayılmaz, Iz elle istenir', () => 
 });
 
 test('2 — devre türüne göre %e sınırı ve besleme şekline göre Σ%e', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   assert.equal(kindOf({ desc: '12 armatür' }), 'aydinlatma');
   assert.equal(kindOf({ desc: 'Hidrofor pompası' }), 'motor');
   assert.equal(kindOf({ desc: '3 priz' }), 'priz');
@@ -49,15 +49,15 @@ test('2 — devre türüne göre %e sınırı ve besleme şekline göre Σ%e', (
   assert.ok(rowIssues(pn, r).some((i) => i.kind === 'e'));
   assert.equal(r.Se, 2.5);
   // tali pano besleme şeklini kök panodan alır
-  const ana = newPanel(); ana.name = 'ADP'; ana.supply = 'sayac';
-  const tp = newPanel(); tp.name = 'TP'; tp.parent = 'ADP'; tp.supply = 'trafo';
+  const ana = examplePanel(); ana.name = 'ADP'; ana.supply = 'sayac';
+  const tp = examplePanel(); tp.name = 'TP'; tp.parent = 'ADP'; tp.supply = 'trafo';
   const m = computeProject([ana, tp]);
   assert.equal(m.get('TP').supply, 'sayac');
   assert.equal(m.get('TP').rows.find((x) => x.kind === 'aydinlatma').limT, 1.5);
 });
 
 test('3 — motor: Pel = P/η, verim kabulü uyarısı, kalkış kontrolü', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   pn.circuits = [{ no: 'M', desc: 'Pompa', kind: 'motor', phase: '3F', P: 5.5, eta: 0.89, cos: 0.85, L: 20, S: 4, cable: 'NYY 4x4', curve: 'C', In: 13 }];
   let row = computePanel(pn).rows[0];
   near(row.Pel, 5.5 / 0.89, 1e-12);
@@ -80,8 +80,8 @@ test('3 — motor: Pel = P/η, verim kabulü uyarısı, kalkış kontrolü', () 
 
 test('4 — kök panoda Ze IEC 60909 faz-PE döngüsünden, I"k1min = cmin·U0/Ze', () => {
   const src = { SkQ: 500, Sr: 1000, uk: 6, Pk: 10, Ur: 400, c: 1.1 };
-  const ana = newPanel(); ana.name = 'ADP'; ana.feeder = { cable: 'NYY 3x240+120', L: 20, S: 240, Spe: 120, mat: 'Cu' };
-  const tp = newPanel(); tp.name = 'TP-1'; tp.parent = 'ADP'; tp.feeder = { cable: 'NYY 5x16', L: 30, S: 16, mat: 'Cu' };
+  const ana = examplePanel(); ana.name = 'ADP'; ana.feeder = { cable: 'NYY 3x240+120', L: 20, S: 240, Spe: 120, mat: 'Cu' };
+  const tp = examplePanel(); tp.name = 'TP-1'; tp.parent = 'ADP'; tp.feeder = { cable: 'NYY 5x16', L: 30, S: 16, mat: 'Cu' };
   const m = computeProject([ana, tp], src);
   // bağımsız hesap
   const ZQ = networkZ({ SkQ: 500, Un: 400, c: 1.1 }), T = transformerZ({ Sr: 1000, uk: 6, Pk: 10, Ur: 400, cmax: 1.1 });
@@ -110,7 +110,7 @@ test('5 — KAK: anma kaçak akımı ve tipi, priz ek koruma denetimi, KAK ile o
   assert.equal(rcdLabel({ rcd: true, rcdIdn: 300, rcdType: 'B' }), '300 mA B');
   assert.equal(rcdLabel({ rcd: true }), '30 mA A');
   assert.equal(rcdLabel({ rcd: false }), '');
-  const pn = newPanel(); pn.Ze = 0.8;
+  const pn = examplePanel(); pn.Ze = 0.8;
   pn.circuits = [
     { no: '1', desc: 'Priz', kind: 'priz', phase: 'L1', P: 1, cos: 0.9, L: 20, S: 2.5, cable: 'NYM 3x2,5', curve: 'C', In: 16, rcd: false },
     { no: '2', desc: 'Priz', kind: 'priz', phase: 'L1', P: 1, cos: 0.9, L: 20, S: 2.5, cable: 'NYM 3x2,5', curve: 'C', In: 16, rcd: true, rcdIdn: 30, rcdType: 'A' },
@@ -129,7 +129,7 @@ test('5 — KAK: anma kaçak akımı ve tipi, priz ek koruma denetimi, KAK ile o
   const l = loopCheck({ Ze: 1.5, L: 20, S: 2.5, curve: 'C', In: 16, rcd: { IdN: 30 } });
   near(l.Ikmin, 0.9 * 230 / l.Zs, 1e-12);
   // yeni pano ve otomatik devrelerde aydınlatma da KAK'lı
-  assert.ok(newPanel().circuits.find((c) => c.kind === 'aydinlatma').rcd);
+  assert.ok(examplePanel().circuits.find((c) => c.kind === 'aydinlatma').rcd);
 });
 
 test('6 — E / F / D1 / D2 döşeme: tablolar, toprak sıcaklığı, gruplama düzenleri', () => {

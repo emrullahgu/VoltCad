@@ -11,7 +11,7 @@ import { getTag, DT_TAG } from '../src/devtag.js';
 import { buildSchemNet, netFindings } from '../src/schemnet.js';
 import { crossrefFindings } from '../src/crossref.js';
 import { parseVmac, serializeVmac, designationClashes } from '../src/macros.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import {
   generate, planGeneration, applyGeneration, matchRule, resolveMacro, normalizeCircuit, normalizeSettings, normalizeRules, normalizeState,
   circuitsFromPanels, fillPages, macroSpan, scanGenerated, setPageLock, breakPairs, pageHash, parseMarker, busName, previewRows,
@@ -275,8 +275,8 @@ test('kalıcılık: .vcad gidiş-dönüşü kilitsiz kalır; DXF benzeri (kayıt
 // ---------------------------------------------------------------- pano projesi ve gruplar
 
 test('pano projesinden devreler; her pano ayrı bara zinciri (adlarda pano kodu); ayarlar', () => {
-  const a = newPanel(); a.name = 'TP-1';
-  const b = newPanel(); b.name = 'TP-2';
+  const a = examplePanel(); a.name = 'TP-1';
+  const b = examplePanel(); b.name = 'TP-2';
   b.circuits = [{ no: '1', desc: 'Pompa', kind: 'motor', P: 7.5, In: 15 }, { no: '2', desc: 'Pompa yedek', P: 2.2 }];
   const cs = circuitsFromPanels([a, b], { overrides: { 'TP-1/3': { start: 'skip' } } });
   assert.equal(cs.length, 6);
@@ -334,7 +334,7 @@ test('eklenti: komutlar, kalıcılık kancası, XDATA alanı; SEMAURET ve SEMAKI
   const xf = registry.xdataFields.find((f) => f.key === 'schemgen');
   const e = {}; xf.set(e, 'sg1:TP-1/4'); assert.equal(e._sg, 'sg1:TP-1/4'); xf.set(e, 'kötü değer'); assert.equal(e._sg, 'sg1:TP-1/4');
   const md = new CadDocument();
-  const pn = newPanel(); pn.name = 'TP-1';
+  const pn = examplePanel(); pn.name = 'TP-1';
   const H = host(md, [pn]);
   const r = X.runGenerate({}, H);
   assert.equal(r.pages.length, 1);
