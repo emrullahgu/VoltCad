@@ -875,6 +875,16 @@ function patchCore(doc, P, ctx) {
     if (fx) setM(fx, sx);
     if (fm) for (const i of subtree(F, fm)) seeds.push([i, 'obj']);
   }
+  // XCLIP: değişen eklemenin kırpma süzgeci (ACAD_FILTER) tazeden alınır ya da (kırpma silindiyse) kaynaktan çıkarılır
+  for (const { g, f } of repl.values()) {
+    if (S.recs[g[0]].type !== 'INSERT') continue;
+    const sx = xdictOf(S, g[0]), fx = xdictOf(F, f.recs[0]), si = sx ? S.byHandle.get(sx) : null, fi = fx ? F.byHandle.get(fx) : null;
+    if (si == null) continue;
+    const flt = (D, i) => (i == null ? null : dictEntries(D, D.recs[i]).find((x) => up(x.key) === 'ACAD_FILTER')?.h || null);
+    const sf = flt(S, si), ff = flt(F, fi);
+    if (sf) for (const i of subtree(S, sf)) dropRec(i);
+    if (ff) { setM(fx, sx); for (const i of subtree(F, ff)) seeds.push([i, 'obj']); }
+  }
   // yeri ya da boyutu değişen özniteliğin ölçek bağlamları (eski konumu taşır) yazılmaz; sözlüğünün kalanı durur
   for (const [fi, si] of subOf) {
     const sx = S.recs[si].type === 'ATTRIB' ? xdictOf(S, si) : null, xi = sx ? S.byHandle.get(sx) : null;
@@ -946,6 +956,7 @@ function patchCore(doc, P, ctx) {
     if (bri != null) importRec(bri, 'tab');
   };
   const renameOf = (n) => renames.get(n) ?? n;
+  for (const fn of EXT.extraBlocks || []) for (const n of fn(doc)) importBlock(up(n)); // eklemesi olmayan ama yazılacak bloklar (XBIND, eklemesiz dış referans)
   const nameRef = (table, name) => {
     const nu = up(name);
     if (!nu || nu === 'BYLAYER' || nu === 'BYBLOCK') return;

@@ -241,6 +241,13 @@ export function registerFileImporter(ext, fn) { registry.fileImporters[String(ex
 //       doc._build sonrası nesnenin çizim ilkellerini değiştirir (ör. XCLIP kırpması); yeni dizi dönerse yerine konur
 registry.blockWriteHooks = [];
 registry.primFilters = [];
+//   registerDxfPrepare((doc) => geriAl)
+//       DXF 2004 yazımından hemen önce belgeye geçici kayıt ekler; dönen işlev yazım bitince (hata olsa da) çağrılır
+registry.dxfPrepares = [];
+//   registerExtraBlocks((doc) => [blok adı])   hiç eklemesi olmasa da DXF'e yazılacak bloklar
+registry.extraBlocks = [];
+export function registerExtraBlocks(fn) { registry.extraBlocks.push(fn); }
+export function registerDxfPrepare(fn) { registry.dxfPrepares.push(fn); }
 export function registerBlockWriteHook(fn) { registry.blockWriteHooks.push(fn); }
 export function registerPrimFilter(fn) { registry.primFilters.push(fn); }
 /** Kayıtlı kancalardan ilk dolu yanıt (hatalı kanca yok sayılır) */

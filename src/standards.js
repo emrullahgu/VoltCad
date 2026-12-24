@@ -302,8 +302,8 @@ export function standardFromDoc(doc, name = t('Çizim standardı')) {
     linetype: ltNorm(L.lt), lineweight: L.lw == null ? 'default' : L.lw / 100, ...(L.transparency ? { transparency: L.transparency } : {}),
   }));
   const linetypes = [{ name: 'CONTINUOUS' }];
-  for (const u of lt.keys()) if (!ALWAYS.linetype.has(u)) { const d = doc.ltypes.get(u); linetypes.push(d ? { name: d.name || u, pattern: d.pattern } : { name: u }); }
-  const textStyles = [...doc.textStyles.values()].map((s) => ({ name: s.name, font: s.font, bigFont: s.bigFont || '', widthFactor: s.widthFactor, obliqueAngle: +((s.obliqueAngle || 0) * R2D).toFixed(6), height: s.fixedHeight || 0 }));
+  for (const u of lt.keys()) if (!ALWAYS.linetype.has(u) && !u.includes('|')) { const d = doc.ltypes.get(u); linetypes.push(d ? { name: d.name || u, pattern: d.pattern } : { name: u }); }
+  const textStyles = [...doc.textStyles.values()].filter((s) => !String(s.name).includes('|')).map((s) => ({ name: s.name, font: s.font, bigFont: s.bigFont || '', widthFactor: s.widthFactor, obliqueAngle: +((s.obliqueAngle || 0) * R2D).toFixed(6), height: s.fixedHeight || 0 }));
   const dimStyles = [...getDimStyleTable(doc).values()].map((d) => ({ name: d.name, ...dimRec(d) }));
   return parseStandard({ name, layers, linetypes, textStyles, dimStyles });
 }

@@ -356,7 +356,7 @@ export const REVIEW_DENY = Object.freeze([
   // xref.js
   // Ü5.3: Bloklar paleti (yerleştirme), araç paletinden tarama
   'blockspalette', 'palhatch',
-  'xrefpalette', 'xrefreload', 'xrefunload', 'xrefdetach', 'xrefbind', 'xrefcmd', 'xclip',
+  'xrefpalette', 'xrefreload', 'xrefunload', 'xrefdetach', 'xrefbind', 'xrefcmd', 'xclip', 'xbind', 'xbindcl', 'xrename', 'xopen', 'refedit', 'refclose', // + xrefdlg.js
   'imageclip', 'imageadjust', 'imageattachref', 'imagerefplace', 'imagelist', // Ü2.4: images.js
   // plotstyles.js (Ü4.4: çizimin etkin çizim stili tablosu ve katman stilleri belge ayarıdır)
   'plotStylesManager',

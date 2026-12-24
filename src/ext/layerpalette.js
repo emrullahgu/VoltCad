@@ -242,7 +242,7 @@ function inline(btn, ctl, apply) {
   if (isSel) try { ctl.showPicker?.(); } catch { /* kullanıcı hareketi gerekir */ }
 }
 const LOAD = '#load';
-function ltypeNames() { return ['CONTINUOUS', ...[...mdoc().ltypes.keys()].filter((k) => !['CONTINUOUS', 'BYLAYER', 'BYBLOCK'].includes(k)).sort()]; }
+function ltypeNames() { return ['CONTINUOUS', ...[...mdoc().ltypes.keys()].filter((k) => !k.includes('|') && !['CONTINUOUS', 'BYLAYER', 'BYBLOCK'].includes(k)).sort()]; }
 function ltSelect(L) {
   const { h } = H(), cur = L.lt || 'CONTINUOUS', all = ltypeNames();
   if (!all.includes(cur)) all.push(cur);

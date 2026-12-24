@@ -69,6 +69,13 @@ const DIM_CLASSES = [['ARC_DIMENSION', 'AcDbArcDimension'], ['LARGE_RADIAL_DIMEN
  * @param {boolean} [opts.mleaderNative] yerel MULTILEADER yazılsın mı (verilmezse MLEADERDXF); DWG R2000 yolu false verir
  */
 export function writeDxf2004(doc, opts = {}) {
+  const undo = [];
+  try {
+    for (const fn of EXT.dxfPrepares || []) undo.push(fn(doc));
+    return writeDxf(doc, opts);
+  } finally { while (undo.length) undo.pop()?.(); }
+}
+function writeDxf(doc, opts) {
   const ver = DXF_VERSIONS[opts?.version] ? opts.version : 'AC1018';
   if (opts?.version && opts.patch !== false && !patchKeeps(doc, ver)) opts = { ...opts, patch: false };
   // sürüm verilmeden kaynak yaması: kaynak R2007+ ise özniteliklerin konum kilidi (280) yazılır; yama olmazsa AC1018 için yeniden kurulur
@@ -127,6 +134,7 @@ export function writeDxf2004(doc, opts = {}) {
   const scanLt = (e) => { const n = (e.lineType || '').toUpperCase(); if (n && !['BYLAYER', 'BYBLOCK', 'CONTINUOUS'].includes(n)) usedLt.add(n); };
   for (const L of doc.layers.values()) if (L.lt && !['BYLAYER', 'BYBLOCK', 'CONTINUOUS', ''].includes(L.lt)) usedLt.add(L.lt);
   for (const n of vpLtypes(doc)) usedLt.add(n); // u2-10a: yalnız pencere geçersiz kılmasında kullanılan çizgi tipi
+  for (const [n, d] of doc.ltypes) if (d?._keep) usedLt.add(n); // XBIND ile eklenen
   const ltRecs = [];
   const ltName = (n) => (n === 'BYLAYER' ? 'ByLayer' : n === 'BYBLOCK' ? 'ByBlock' : n === 'CONTINUOUS' ? 'Continuous' : n);
 
@@ -158,6 +166,7 @@ export function writeDxf2004(doc, opts = {}) {
   visit(ents);
   for (const L of lays) visit(L.ents);
   visit(nativeBlockRefs(doc).map((name) => ({ type: 'INSERT', name }))); // Ü2.10b: DIMSTYLE / DSTYLE'ın başvurduğu ok blokları
+  for (const fn of EXT.extraBlocks || []) visit(fn(doc).map((name) => ({ type: 'INSERT', name }))); // eklemesi olmasa da yazılacak bloklar (ext-api registerExtraBlocks)
   for (const n of x2ExtraBlocks(doc, used)) visit([{ type: 'INSERT', name: n }]); // u2-10a: dinamik blokların kaynak tanımları
   // çizimde eklemesi olmayan tanımlar (şablonun blokları, silinen eklemenin bloğu) da yazılır: yalnız PURGE siler. Anonim (*), dış referansa ait ve
   // yeniden üretilen (_derived) bloklar hariç; görünürlük durumlu bloğun ilk durumu yazılır

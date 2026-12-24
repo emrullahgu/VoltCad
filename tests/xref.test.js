@@ -394,7 +394,7 @@ test('sistem değişkenleri ve komut kayıtları', () => {
   assert.equal(setSysvar('VISRETAIN', 0), 0);
   setSysvar('VISRETAIN', 1);
   assert.throws(() => setSysvar('XCLIPFRAME', 5), /0, 1 ya da 2/);
-  for (const c of ['XREF', 'XR', 'EXTERNALREFERENCES', 'ER', '-XREF', 'XCLIP', 'XC', 'XRELOAD', 'XUNLOAD', 'XDETACH', 'XBIND', 'DISBAGLA']) assert.ok(registry.commands[c], c);
+  for (const c of ['XREF', 'XR', 'EXTERNALREFERENCES', 'ER', '-XREF', 'XCLIP', 'XC', 'XRELOAD', 'XUNLOAD', 'XDETACH', 'XKAT', 'DISBAGLA']) assert.ok(registry.commands[c], c);
   assert.equal(registry.commands.DISBAGLA, 'xattach');
   assert.ok(registry.tools.xclip && registry.tools.xrefplace);
 });

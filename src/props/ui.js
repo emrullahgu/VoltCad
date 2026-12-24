@@ -35,8 +35,8 @@ const byName = (a, b) => a.localeCompare(b, 'tr', { numeric: true });
 export function listOptions(def, doc, sample = null, ctx = null) {
   switch (def.kind) {
     case 'layer': return [...doc.layers.keys()].sort(byName).map((n) => [n, n]);
-    case 'ltype': return [['BYLAYER', 'ByLayer'], ['BYBLOCK', 'ByBlock'], ['CONTINUOUS', 'Continuous'], ...[...doc.ltypes.keys()].filter((k) => !['BYLAYER', 'BYBLOCK', 'CONTINUOUS'].includes(k)).sort().map((n) => [n, n])];
-    case 'tstyle': { const m = new Map([['STANDARD', 'Standard']]); for (const s of doc.textStyles?.values() || []) if (s.name && !s.shape) m.set(s.name.toUpperCase(), s.name); return [...m]; }
+    case 'ltype': return [['BYLAYER', 'ByLayer'], ['BYBLOCK', 'ByBlock'], ['CONTINUOUS', 'Continuous'], ...[...doc.ltypes.keys()].filter((k) => !k.includes('|') && !['BYLAYER', 'BYBLOCK', 'CONTINUOUS'].includes(k)).sort().map((n) => [n, n])];
+    case 'tstyle': { const m = new Map([['STANDARD', 'Standard']]); for (const s of doc.textStyles?.values() || []) if (s.name && !s.shape && !s.name.includes('|')) m.set(s.name.toUpperCase(), s.name); return [...m]; }
     case 'bool': return [[true, t('Evet')], [false, t('Hayır')]];
     default: return def.opts?.(ctx, sample) || [];
   }

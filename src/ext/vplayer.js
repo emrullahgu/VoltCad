@@ -120,7 +120,7 @@ registerLayerPanel({ render: () => {
     const sel = h('select', { 'aria-label': t('Pencere'), style: 'flex:1;min-width:0', onchange: (e) => { S.vp = e.target.value; draw(); } }, ...all.map((x) => h('option', { value: x.key, selected: x === cur }, x.name)));
     const q = h('input', { type: 'search', placeholder: t('Katman ara…'), value: S.q, style: 'flex:1;min-width:0', onchange: (e) => { S.q = e.target.value; draw(); } });
     const rows = [...doc.layers.values()].filter((L) => !S.q || upName(L.name).includes(upName(S.q)));
-    const lts = ['CONTINUOUS', ...[...doc.ltypes.keys()].filter((k) => k !== 'CONTINUOUS').sort()];
+    const lts = ['CONTINUOUS', ...[...doc.ltypes.keys()].filter((k) => k !== 'CONTINUOUS' && !k.includes('|')).sort()];
     const row = (L) => {
       const nm = L.name, o = ovrOf(vp, nm) || {};
       const set = (patch) => op(t(DONE.props), () => applyVpOp(doc, [vp], [nm], 'props', patch));
