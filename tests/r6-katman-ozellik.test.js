@@ -35,6 +35,9 @@ import { CHPROP_KEYS } from '../src/ext/propcmds.js';
 import { previewSvg } from '../src/ext/linetypes.js';
 import '../src/ext/listcmd.js';
 import '../src/ext/filtercmd.js';
+import { explodeEntity } from '../src/modify.js';
+import { purgeScan } from '../src/hygiene.js';
+import { rename as renameLayer } from '../src/ext/layerpalette.js';
 
 const line = (y, layer, extra = {}) => ({ type: 'LINE', layer, colorIndex: 256, startPoint: { x: 0, y, z: 0 }, endPoint: { x: 100, y, z: 0 }, ...extra });
 function mk() {
@@ -327,4 +330,88 @@ test('katman süzgeci: çizdir ve açıklama koşulu; ad eşleşmesi i/I ayrım�
   assert.deepEqual(m({ plot: false }), ['WIRING']);
   assert.deepEqual(m({ desc: 'Kuvvet*' }), ['B']);
   assert.equal(layerNamed(doc, 'wiring'), 'WIRING');
+});
+
+// ------------------------------------------------------------------ bağımsız inceleme düzeltmeleri
+const sample = (env, f) => openDocument(env, f, new Uint8Array(fs.readFileSync(new URL('../samples/' + f, import.meta.url)))).doc;
+const reopen = (env, text) => openDocument(env, 'k.dxf', new TextEncoder().encode(text)).doc;
+
+test('gerçek renk (62 + 420): açılışta en yakın ACI değerine düşmez, yeniden kaydedince kalır', async () => {
+  const env = await createEnv(), { doc, ids } = mk();
+  applyValues(doc, [ids[0]], { color: '#123456' });
+  const a = reopen(env, writeDxf2004(doc)), e = [...a.items.values()].find((i) => i.e.layer === 'A').e;
+  assert.equal(e.colorIndex, 257); assert.equal(e.color, 0x123456);
+  assert.equal(defsFor('LINE', e, ctxOf({ doc: a })).find((d) => d.key === 'color').get(e), '#123456');
+  applyValues(a, [[...a.items].find(([, i]) => i.e === e || i.e.layer === 'A')[0]], { ltscale: 2 }); // kayıt yeniden yazılır
+  const b = [...reopen(env, writeDxf2004(a)).items.values()].find((i) => i.e.layer === 'A').e;
+  assert.equal(b.color, 0x123456); assert.equal(b.colorIndex, 257); assert.equal(b.lineTypeScale, 2);
+});
+
+test('tablo ve çoklu kılavuzun genel özellikleri kaynak kayıtta yerinde değişir: kayıp ve patlatma yok', async () => {
+  const env = await createEnv(), d = sample(env, 'example_2000.dxf');
+  const ids = [...d.items.values()].filter((i) => ['ACAD_TABLE', 'MULTILEADER'].includes(i.e.type)).map((i) => i.id);
+  assert.equal(ids.length, 2);
+  addLtypes(d, builtinLtypes().filter((x) => x.name === 'HIDDEN2')); d.addLayer('Çığ Ş');
+  assert.equal(applyValues(d, ids, { color: '#0a0b0c', layer: 'Çığ Ş', ltype: 'HIDDEN2', lweight: 7, ltscale: 3 }).n, 2);
+  const out = writeDxf2004(d), srcTable = (s) => /ACAD_TABLE\r?\n\s*5\r?\n4F2[\s\S]*?AcDbTable\r?\n([\s\S]*?)\r?\n\s*0\r?\n[A-Z]/.exec(s)[1].replace(/\r/g, '');
+  assert.equal(PW.lastPatchReport.mode, 'patch'); assert.equal(PW.lastPatchReport.notWritten, 0);
+  assert.equal(srcTable(out), srcTable(d._srcDxf.text)); // tablo gövdesi aynen
+  const r = reopen(env, out);
+  assert.ok(r.ltypes.has('HIDDEN2'));
+  for (const t of ['ACAD_TABLE', 'MULTILEADER']) {
+    const e = [...r.items.values()].find((i) => i.e.type === t).e;
+    assert.deepEqual([e.color, e.layer, e.lineType.toUpperCase(), e.lineweight, e.lineTypeScale], [0x0a0b0c, 'Çığ Ş', 'HIDDEN2', 7, 3], t);
+  }
+});
+
+test('kaynaktaki geçerli katman silinince DXF yaması $CLAYER\'ı 0 yapar ve katman kaydını bırakmaz', async () => {
+  const env = await createEnv(), { doc } = mk(); doc.header = { ...doc.header };
+  noteCurrent(doc, 'layer', 'A');
+  const src = writeDxf2004(doc); assert.match(src, /\$CLAYER\s+8\s+A\s/);
+  const d = reopen(env, src);
+  d.deleteIds('x', [...d.items.values()].filter((i) => i.e.layer === 'A').map((i) => i.id)); d.layers.delete('A');
+  const out = writeDxf2004(d);
+  assert.equal(PW.lastPatchReport.mode, 'patch'); assert.match(out, /\$CLAYER\s+8\s+0\s/);
+  assert.ok(!reopen(env, out).layers.has('A'));
+});
+
+test('LAYERP: LAYERPMODE = 0 iken yapılan değişiklik geri alınmaz; ad değişen katmanın özelliği geri gelir', () => {
+  const { ed, L } = mk();
+  try {
+    setProps(['A'], { color: ACI[1], aci: 1 }, 'x');
+    setSysvar('LAYERPMODE', 0); setProps(['B'], { off: true }, 'x');
+    setSysvar('LAYERPMODE', 1); setProps(['C'], { off: true }, 'x');
+    ed.run('LAYERP'); assert.equal(!!L('C').off, false); assert.equal(L('B').off, true);
+  } finally { setSysvar('LAYERPMODE', 1); }
+  setProps(['C'], { locked: true }, 'x');
+  assert.ok(renameLayer('C', 'YENİ C') !== false); assert.ok(L('YENİ C').locked);
+  ed.run('LAYERP'); assert.equal(!!L('YENİ C').locked, false);
+});
+
+test('PURGE: geçerli çizgi tipi, katman durumunun ve çoklu çizgi stilinin tipi silinmez', () => {
+  const { doc } = mk(), lib = builtinLtypes().filter((d) => ['HIDDEN2', 'CENTERX2', 'DASHDOT2', 'DOT2'].includes(d.name));
+  assert.equal(lib.length, 4); addLtypes(doc, lib); setSysvar('CELTYPE', 'HIDDEN2');
+  doc.layerStates = new Map([['S', { name: 'S', layers: [{ name: 'A', lt: 'CENTERX2' }] }]]);
+  doc.addEntities('x', [{ type: 'MLINE', layer: '0', colorIndex: 256, vertices: [], _mls: { els: [{ off: 0, color: 256, lt: 'DASHDOT2' }] } }]);
+  assert.deepEqual(purgeScan(doc).linetypes, ['DOT2']);
+  assert.ok(ltypeUsage(doc).has('DASHDOT2'));
+});
+
+test('betik: -LINETYPE Set yüklü olmayan tipi kitaplıktan yükler; CHPROP Color Truecolor', async () => {
+  const { doc, E } = mk(), eng = new CommandEngine({ doc, print() {}, evalLisp() {}, getSelection: async () => null });
+  await eng.run(parseScript('-LINETYPE S CENTERX2 \n'));
+  assert.ok(doc.ltypes.has('CENTERX2')); assert.equal(doc.header.CELTYPE, 'CENTERX2');
+  await assert.rejects(eng.run(parseScript('-LINETYPE S OLMAYAN \n')));
+  await eng.run(parseScript('CHPROP ALL  C T 10,20,30 \n'));
+  assert.equal(E(0).color, 0x0a141e); assert.equal(E(0).colorIndex, 257);
+  await assert.rejects(eng.run(parseScript('CHPROP ALL  C T 300,0,0 \n')));
+});
+
+test('parçalama: ByBlock çocuk bloğun gerçek rengini alır; aynı değeri vermek değişiklik sayılmaz', () => {
+  const { doc, ids } = mk();
+  doc.blocks.set('K', { name: 'K', basePoint: { x: 0, y: 0 }, entities: [line(0, '0', { colorIndex: 0 }), line(1, '0', { colorIndex: 1 })] });
+  const p = explodeEntity(doc, { type: 'INSERT', name: 'K', layer: 'A', colorIndex: 257, color: 0x123456, insertionPoint: { x: 0, y: 0 }, xScale: 1, yScale: 1 });
+  assert.equal(p[0].colorIndex, 257); assert.equal(p[0].color, 0x123456); assert.equal(p[1].colorIndex, 1); assert.equal(p[1].color, undefined);
+  const n = doc.undoStack.length;
+  assert.equal(applyValues(doc, ids, { color: 256, ltype: 'BYLAYER', thickness: 0, ltscale: 1 }).n, 0); assert.equal(doc.undoStack.length, n);
 });

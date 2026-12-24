@@ -472,7 +472,7 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
         else { const prims = []; tess(be, { m, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles, pass }, prims); if (pass.truncated || out.length + prims.length > TESS_LIMITS.explode * 2) return null; parts = primsToEntities(prims); } // kesik açılımla değiştirme: veri kaybı
         for (const x of parts) {
           if (!x.layer || x.layer === '0') x.layer = e.layer;
-          if (x.colorIndex === 0) x.colorIndex = e.colorIndex ?? 256;
+          if (x.colorIndex === 0) { x.colorIndex = e.colorIndex ?? 256; for (const k of ['color', 'colorName', '_hex']) if (e[k] != null) x[k] = e[k]; else delete x[k]; } // gerçek renk değeriyle birlikte
           out.push(props(x));
         }
       }
@@ -480,7 +480,7 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
     if (!attdefs) for (const a of e.attribs || []) {
       const t = typeof a.text === 'object' ? a.text : a;
       if (a.flags & 1) continue;
-      out.push({ type: 'TEXT', layer: a.layer || e.layer, colorIndex: a.colorIndex ?? 256, text: t.text || '', startPoint: { ...t.startPoint }, endPoint: { ...(t.endPoint || t.startPoint) }, textHeight: t.textHeight, rotation: t.rotation || 0, xScale: t.xScale || 1, ...(t.obliqueAngle ? { obliqueAngle: t.obliqueAngle } : {}), ...(t.styleName ? { styleName: t.styleName } : {}), halign: t.halign || 0, valign: t.valign || 0 });
+      out.push({ type: 'TEXT', layer: a.layer || e.layer, colorIndex: a.colorIndex ?? 256, ...(a.colorIndex > 256 && a.color != null ? { color: a.color } : {}), text: t.text || '', startPoint: { ...t.startPoint }, endPoint: { ...(t.endPoint || t.startPoint) }, textHeight: t.textHeight, rotation: t.rotation || 0, xScale: t.xScale || 1, ...(t.obliqueAngle ? { obliqueAngle: t.obliqueAngle } : {}), ...(t.styleName ? { styleName: t.styleName } : {}), halign: t.halign || 0, valign: t.valign || 0 });
     }
     return out;
   }

@@ -98,7 +98,7 @@ function commonOf(lib, tio) {
     lineweight: tryF(() => lib.dwg_object_entity_get_line_weight(tio), 29), lineTypeScale: tryF(() => lib.dwg_object_entity_get_ltype_scale(tio), 1) || 1,
     isVisible: !tryF(() => lib.dwg_object_entity_get_invisible(tio), false), xdata: tryF(() => lib.dwg_object_entity_get_xdata(tio), undefined),
   };
-  if (color.method === 0xc2 || ((color.rgb >>> 24) & 0xff) === 0xc2) c.color = color.rgb & 0xffffff;
+  if (color.method === 0xc2 || ((color.rgb >>> 24) & 0xff) === 0xc2) { c.color = color.rgb & 0xffffff; c.colorIndex = 257; }
   return c;
 }
 

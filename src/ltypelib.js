@@ -163,7 +163,7 @@ export const cleanDef = ({ group, ...d }) => structuredClone(d);
 export function ltypeUsage(doc) {
   const m = new Map();
   const add = (n) => { const k = up(n); if (k && !RESERVED.has(k)) m.set(k, (m.get(k) || 0) + 1); };
-  const ent = (e) => { add(e?.lineType); for (const a of e?.attribs || []) add(a.lineType); };
+  const ent = (e) => { add(e?.lineType); for (const x of e?._mls?.els || []) add(x?.lt); for (const a of e?.attribs || []) add(a.lineType); };
   for (const it of doc.items.values()) ent(it.e);
   for (const b of doc.blocks.values()) for (const e of b.entities || []) ent(e);
   for (const L of doc.layouts || []) {

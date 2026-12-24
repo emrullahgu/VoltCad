@@ -47,6 +47,7 @@ export function applyValues(doc, ids, vals, label = t('Özellik değiştir')) {
     const before = structuredClone(it.e), after = structuredClone(it.e);
     for (const d of defsFor(it.e.type, it.e, c)) {
       if (!(d.key in vals) || !d.set || (d.cat !== 'general')) continue;
+      if (d.get && d.get(after, c) === vals[d.key]) continue; // değer zaten aynı: "değişti" sayılmaz
       if (d.valid && !d.valid(vals[d.key], after, c)) continue;
       d.set(after, vals[d.key], c);
     }

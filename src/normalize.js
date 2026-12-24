@@ -2,6 +2,8 @@
 export function normalizeLibredwg(db) {
   const normLw = (e) => {
     if (e && e.type === 'LWPOLYLINE' && typeof e.flag === 'number') e.flag = ((e.flag & 512) || (e.flag & 1) ? 1 : 0) | (e.flag & 256 ? 128 : 0);
+    // gerçek renk (420): libredwg yanında en yakın ACI'yi de verir; indeks geçerli sayılırsa nesne yaklaşık renkte görünür ve gerçek rengi kaybolur
+    if (e && e.color >= 0 && e.color <= 0xffffff && Number.isInteger(e.colorIndex) && e.colorIndex <= 256) e.colorIndex = 257;
     if (e?.attribs) e.attribs.forEach(normLw);
   };
   (db.entities || []).forEach(normLw);

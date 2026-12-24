@@ -317,7 +317,7 @@ export class CommandEngine {
           const k = String(tk).toUpperCase().replace(/^_/, '');
           const need = (v, s) => { if (v == null) throw new LispError(t('CHPROP: geçersiz değer "{v}"', { v: s })); return v; };
           if (k === 'LA' || k === 'LAYER') { const v = await this.text(); if (!this.doc.layers.has(v)) this.doc.addLayer(v); vals.layer = v; }
-          else if (k === 'C' || k === 'COLOR') { const v = await this.text(); vals.color = need(parseEntityColor(v), v); }
+          else if (k === 'C' || k === 'COLOR') { let v = String(await this.text()); if (/^_?t(ruecolor)?$/i.test(v)) v = String(await this.text()); vals.color = need(parseEntityColor(v), v); } // Truecolor: r,g,b
           else if (k === 'LT' || k === 'LTYPE') { const v = await this.text(); vals.ltype = need(parseEntityLtype(this.doc, v), v); }
           else if (k === 'S' || k === 'LTSCALE') { const v = await this.number(); vals.ltscale = need(v > 0 ? v : null, v); }
           else if (k === 'LW' || k === 'LWEIGHT') { const v = String(await this.text()); vals.lweight = need(parseEntityLw(v), v); }
@@ -342,6 +342,8 @@ export class CommandEngine {
             if (typeof this.peek() === 'string' && /^_?(Y|YES|N|NO)$/i.test(this.peek())) this.q.shift(); // "yeniden yüklensin mi"
           } else if (k === 'S' || k === 'SET') {
             const v = String(await this.text());
+            const lib = parseEntityLtype(this.doc, v) ? null : builtinLtypes().filter((d) => d.name.toUpperCase() === v.toUpperCase()); // etkileşimli komut gibi: yüklü değilse kitaplıktan
+            if (lib?.length) tableTx({ doc: this.doc }, t('Çizgi tipi yükle'), () => addLtypes(this.doc, lib));
             if (!parseEntityLtype(this.doc, v)) throw new LispError(t('Çizgi tipi çizimde yok: {c}', { c: v }));
             this.doc.header = this.doc.header || {}; this.doc.header.CELTYPE = v.toUpperCase();
           } else if (k === 'C' || k === 'CREATE') {

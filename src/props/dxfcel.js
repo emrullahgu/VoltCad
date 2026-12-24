@@ -65,7 +65,7 @@ export function currentChanged(doc, name, pairs) {
   const k = String(name).slice(1), code = CODES[k];
   if (!code) return null;
   const src = parseVar(k, (pairs || []).find((p) => +p[0] === code)?.[1]);
-  if (k === 'CLAYER') { const now = currentLayerOf(doc); return now != null && now !== layerNamed(doc, src ?? '0'); }
+  if (k === 'CLAYER') { const now = currentLayerOf(doc), was = layerNamed(doc, src ?? '0'); return now == null ? was == null : now !== was; } // was null: kaynaktaki geçerli katman silinmiş
   if (k === 'CECOLOR') { const now = currentColorOf(doc); return now != null && colorAci(now) !== (src ?? 256); }
   const now = currentVar(doc, k), was = src ?? CURRENT_DEFAULTS[k];
   return typeof was === 'number' ? +now !== was : String(now).toUpperCase() !== was;

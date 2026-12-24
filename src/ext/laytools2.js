@@ -1,6 +1,6 @@
 // R6 — Katman araçları (ikinci bölüm): LAYERP / LAYERPMODE (yalnız katman ayarlarını geri al), COPYTOLAYER, LAYVPI.
 // Belge: docs/features/katman-araclari.md
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerSysvar, registerCommitHook, registerInit, registerLoadHook, registerNativeHook, getHost, getSysvar } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerSysvar, registerCommitHook, registerLayerRename, registerInit, registerLoadHook, registerNativeHook, getHost, getSysvar } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { wcmatch } from '../layerstates.js';
@@ -40,17 +40,24 @@ const flip = (edits) => JSON.stringify(edits.map((e) => ({ name: e.name, keys: e
 export function trackLayers(layers) { let s = hist.get(layers); if (!s) hist.set(layers, (s = { base: shot(layers), stack: [] })); return s; }
 let restoring = false;
 function onCommit({ doc, kind }) {
-  if (!doc?.layers || getSysvar('LAYERPMODE', 1) === 0) return;
+  if (!doc?.layers) return;
   const s = hist.get(doc.layers);
   if (!s) { trackLayers(doc.layers); return; }
   const now = shot(doc.layers), d = delta(s.base, now);
   s.base = now;
-  if (!d.length || restoring) return;
+  if (!d.length || restoring || getSysvar('LAYERPMODE', 1) === 0) return; // izleme kapalıyken yapılan değişiklik sonradan geri alınmaz
   if (kind === 'undo' && s.stack.length && JSON.stringify(s.stack.at(-1)) === flip(d)) { s.stack.pop(); return; } // U ile geri alınan adım
   s.stack.push(d);
   if (s.stack.length > MAX) s.stack.shift();
 }
 registerCommitHook(onCommit);
+// katman adı değişince geçmiş yeni adı izler (AutoCAD: LAYERP adı geri almaz ama özellikleri geri getirir)
+registerLayerRename((doc, old, name) => {
+  const s = hist.get(doc?.layers);
+  if (!s) return;
+  if (s.base.has(old)) { s.base.set(name, s.base.get(old)); s.base.delete(old); }
+  for (const step of s.stack) for (const e of step) if (e.name === old) e.name = name;
+});
 // yeni / açılan çizim: geçmiş temizlenir, izleme dosyadaki değerlerden başlar
 const restart = (doc) => { if (doc?.layers) { hist.delete(doc.layers); trackLayers(doc.layers); } };
 registerInit((h) => restart(h?.modelDoc || h?.doc));
