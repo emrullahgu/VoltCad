@@ -19,7 +19,7 @@ import {
   layoutRect, gridRect, gridEntities, GRID_LAYER, DEFAULT_GRID, GRID_LIMITS, cellAddress,
 } from '../projstruct.js';
 import {
-  collectDevices, planNumbering, assignmentChanges, checkDevices, applyDeviceTag, renameChanges, deviceClass, getTag, effectiveBlockName,
+  collectDevices, planNumbering, assignmentChanges, followerAssign, checkDevices, applyDeviceTag, renameChanges, deviceClass, getTag, effectiveBlockName,
   FORMATS, DEFAULT_OPTIONS, DT_TAG, FN_TAG, LOC_TAG, SYMBOL_CLASS,
 } from '../devtag.js';
 import { writeRefdesXrecord } from '../refdesdxf.js';
@@ -502,7 +502,14 @@ async function tagDialog() {
     applyDeviceTag(after, res, { block: blockOf(after) });
     changes.push({ id, before, after });
   }
-  commitMulti(tn('DTATA: {n} sembol', changes.length), new Map([[doc, changes]]), { cmd: 'DTATA' });
+  const per = new Map([[doc, changes]]);
+  // bobin / ana işlev yeniden adlandırılınca kontakları ve öteki öğeleri (başka sayfalardakiler dahil) yeni DT'yi alır
+  if (one && mine[0] && res.fn === (getTag(one, FN_TAG) || '') && res.loc === (getTag(one, LOC_TAG) || '')) {
+    const dt = getTag(changes[0]?.after, DT_TAG);
+    const follow = assignmentChanges(followerAssign(devs, collectDevices(md, d, { subordinates: true }), mine[0], dt), blockOf);
+    for (const [fd, ch] of follow) per.set(fd, [...(per.get(fd) || []), ...ch]);
+  }
+  commitMulti(tn('DTATA: {n} sembol', changes.length), per, { cmd: 'DTATA' });
   H.toast(one ? t('Etiket: {dt}', { dt: getTag(doc.items.get(ids[0]).e, DT_TAG) || t('(yok)') }) : tn('{n} sembol güncellendi', changes.length));
 }
 

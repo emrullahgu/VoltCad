@@ -46,8 +46,10 @@ const kindOf = (f) => { const t = String(getTag(f.e, KIND_TAG) ?? '').trim().toL
  */
 export function collectStrips(sn, o = {}) {
   const map = new Map();
+  // motor, sürücü gibi bir cihazın kendi uçları (ör. yıldız / üçgen motorun U2 V2 W2'si, sürücünün DI1'i) klemens dizisi değildir
+  const own = new Set(sn.fns.filter((f) => f.def?.main && f.full).map((f) => f.full));
   for (const f of sn.fns) {
-    if (!f.def?.terminal) continue;
+    if (!f.def?.terminal || (f.full && own.has(f.full))) continue;
     const key = f.full || f.dt || '';
     let s = map.get(key);
     if (!s) { s = { key, dt: f.dt || '', full: f.full || '', plug: '', pinCount: null, terminals: [], bridges: new Map() }; map.set(key, s); }

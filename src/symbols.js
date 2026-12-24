@@ -251,5 +251,8 @@ export const SCHEM_AUX_SYMBOLS = [
   { name: 'VC_KORUMA_TETIK', label: N_('Koruma açtırma elemanı (termik / manyetik)'), cat: 'sema', fn: 'trip', cls: 'FC',
     ents: [rect(-0.25, -0.3, 0.25, 0.3), text('I>', 0, 0.13, 0.15), poly([[-0.15, -0.21], [-0.15, -0.09], [-0.05, -0.09], [-0.05, -0.21], [0.05, -0.21], [0.05, -0.09], [0.15, -0.09], [0.15, -0.21]], false)],
     pins: [] },
+  { name: 'VC_KAK_TETIK', label: N_('Kaçak akım açtırma elemanı (IΔ)'), cat: 'sema', fn: 'trip', cls: 'FB',
+    ents: [rect(-0.25, -0.3, 0.25, 0.3), text('IΔ', 0, 0.08, 0.2), line(-0.15, -0.15, 0.15, -0.15)],
+    pins: [] },
 ];
 SYMBOLS.push(...SCHEM_SYMBOLS_D3B, ...SCHEM_AUX_SYMBOLS);

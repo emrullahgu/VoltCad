@@ -184,7 +184,7 @@ export function buildStarDelta() {
   return capture(doc, pd, d, ox, oy, { name: N_('SEMAURET Y/D yol verme'), start: 'yd', desc: N_('Koruma şalteri, hat / yıldız / üçgen kontaktörleri, zaman rölesi ve karşılıklı kilitleme (VoltCAD jenerik örnek).') });
 }
 
-/** Frekans dönüştürücü ile sürme: -F, -T sürücü, -M; kumanda rölesi -K1 (mühürleme, sürücünün çalıştırma girişi, çalışıyor lambası -H1) */
+/** Frekans dönüştürücü ile sürme: -F, -T sürücü, -M; kumanda rölesi -K1 (mühürleme, sürücünün çalıştırma girişi, çalışıyor lambası -P1) */
 export function buildVfd() {
   const ox = 60, oy = 270;
   const { doc, pd } = sheet(ox, oy, 82);
@@ -201,7 +201,7 @@ export function buildVfd() {
   d.wire([74, BUS.L1], [74, -45]);
   d.sym('VC_KONTAK_NO', 74, -50, { DT: '-K1', BN: '23-24' });
   d.wire([74, -55], [74, -65]);
-  d.sym('VC_LAMBA', 74, -70, { DT: '-H1', BN: 'X1-X2' });
+  d.sym('VC_LAMBA', 74, -70, { DT: '-P1', BN: 'X1-X2' });
   d.wire([74, -75], [74, -85]);
   // sürücünün çalıştırma girişi: -T1 kumanda gerilimi ucu (24V) → -K1 33-34 → -T1 çalıştırma / izin girişi (DI1)
   d.sym('VC_KLEMENS', 42, -55, { DT: '-T1', BN: '24V' });
@@ -230,6 +230,52 @@ export function buildFeeder() {
     name: N_('SEMAURET Besleme'), start: 'feeder', desc: N_('Koruma şalteri ve çıkış klemensleri (L1 L2 L3 N PE) — aydınlatma, priz ve genel güç devreleri (VoltCAD jenerik örnek).'),
     params: [...PARAMS, { key: 'KABLO', label: N_('Kablo'), default: '' }],
   });
+}
+
+/**
+ * Besleme devresinin faz ve kaçak akım düzeni: tek fazda 1 kutuplu koruma + L / N / PE klemensleri, KAK'lı devrede koruma
+ * şalterinin önünde kaçak akım koruma şalteri (kutupları + IΔ açtırma elemanı; N kutbu dahil). Üç fazlı ve KAK'sız düzen buildFeeder'dır.
+ * @param {{phase?: 'L1'|'L2'|'L3'|'3F', rcd?: boolean}} o
+ */
+export function buildFeederVariant({ phase = '3F', rcd = false } = {}) {
+  const ox = 60, oy = 270;
+  const one = phase !== '3F';
+  const { doc, pd } = sheet(ox, oy, one ? 28 : 36);
+  const d = drawer(pd, ox, oy);
+  const lines = one ? [[phase, 13]] : [['L1', 11], ['L2', 17], ['L3', 23]];
+  const xN = one ? 20 : 29, xPE = one ? 27 : 35;
+  const yB = rcd ? -60 : -40; // koruma şalterinin merkezi
+  if (rcd) {
+    for (const [b, x] of lines) d.wire([x, BUS[b]], [x, -35]);
+    d.wire([xN, BUS.N], [xN, -35]);
+    [...lines.map(([, x]) => x), xN].forEach((x, i) => d.sym('VC_KESICI_KUTUP', x, -40, { DT: '-F2', BN: `${2 * i + 1}-${2 * i + 2}` }));
+    d.sym('VC_KAK_TETIK', 2, -40, { DT: '-F2', KONTAKLAR: one ? '2P' : '4P' });
+    for (const [, x] of lines) d.wire([x, -45], [x, yB + 5]);
+    d.wire([xN, -45], [xN, yB - 15]);
+  } else {
+    for (const [b, x] of lines) d.wire([x, BUS[b]], [x, yB + 5]);
+    d.wire([xN, BUS.N], [xN, yB - 15]);
+  }
+  lines.forEach(([, x], i) => d.sym('VC_KESICI_KUTUP', x, yB, { DT: '-F1', BN: `${2 * i + 1}-${2 * i + 2}` }));
+  d.sym('VC_KORUMA_TETIK', 2, yB, { DT: '-F1', KONTAKLAR: one ? '1P' : '3P' });
+  for (const [, x] of lines) d.wire([x, yB - 5], [x, yB - 15]);
+  d.wire([xPE, BUS.PE], [xPE, yB - 15]);
+  [...lines.map(([, x]) => x), xN, xPE].forEach((x, i) => d.sym('VC_KLEMENS', x, yB - 20, { DT: '-X1', BN: String(i + 1) }));
+  d.text('{$BASLIK}', 0, yB - 35, 3);
+  d.text(tOut('Besleme · {$P} · {$KABLO}'), 0, yB - 40);
+  return capture(doc, pd, d, ox, oy, {
+    name: `SEMAURET Besleme ${phase}${rcd ? ' KAK' : ''}`, start: 'feeder', desc: N_('Koruma şalteri (gerekirse kaçak akım koruma şalteriyle) ve çıkış klemensleri — aydınlatma, priz ve genel güç devreleri (VoltCAD jenerik örnek).'),
+    params: [...PARAMS, { key: 'KABLO', label: N_('Kablo'), default: '' }],
+  });
+}
+const FEEDERS = new Map(); // çıktı dili | faz | KAK → makro
+/** Devrenin fazına ve KAK'ına uyan besleme makrosu; üç faz + KAK'sız → null (yerleşik 'feeder') */
+export function feederMacro(c) {
+  const phase = ['L1', 'L2', 'L3'].includes(c?.phase) ? c.phase : '3F';
+  if (phase === '3F' && !c?.rcd) return null;
+  const k = `${getOutLang()}|${phase}|${c.rcd ? 1 : 0}`;
+  if (!FEEDERS.has(k)) FEEDERS.set(k, buildFeederVariant({ phase, rcd: !!c.rcd }));
+  return FEEDERS.get(k);
 }
 
 /** Yol verme türü → yerleşik makro kurucusu */

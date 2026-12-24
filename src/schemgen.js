@@ -35,7 +35,7 @@ import { commitAcross } from './multicommit.js';
 import { POT_BLOCK } from './schemnet.js';
 import { ensureSymbolBlock, SYMBOLS } from './symbols.js';
 import { newUid, validUid } from './uid.js';
-import { builtinMacros, BUS, BUS_NAMES } from './schemgen-macros.js';
+import { builtinMacros, feederMacro, BUS, BUS_NAMES } from './schemgen-macros.js';
 import { t, tn, tOut } from './i18n.js';
 
 export const SG_VERSION = 1;
@@ -157,6 +157,7 @@ export function normalizeCircuit(c) {
   if (!LOADS[load]) load = load ? (MOTOR_LOADS.some((m) => load.includes(m)) ? 'motor' : 'diger') : 'diger';
   return {
     key, panel, no, name, load, pKw: numOrNull(c.pKw ?? c.P), inA: numOrNull(c.inA ?? c.In), cable: str(c.cable, 60),
+    phase: ['L1', 'L2', 'L3'].includes(c.phase) ? c.phase : '', rcd: c.rcd === true,
     vfd: c.vfd === true || /^(1|evet|e|true|yes)$/i.test(String(c.vfd ?? '')), start: STARTS[c.start] ? c.start : '', macro: str(c.macro, 80),
   };
 }
@@ -174,7 +175,7 @@ export function circuitsFromPanels(panels, opt = {}) {
       if (!c || c.virtual) continue;
       const key = `${pn.name}/${c.no || c.desc || out.length + 1}`;
       const ov = opt.overrides?.[key] || {};
-      const n = normalizeCircuit({ key, panel: pn.name, no: c.no, name: c.desc, load: ov.load || kindOf(c), P: c.P, In: c.In, cable: c.cable, vfd: ov.vfd ?? c.vfd, start: ov.start ?? c.start, macro: ov.macro ?? '' });
+      const n = normalizeCircuit({ key, panel: pn.name, no: c.no, name: c.desc, load: ov.load || kindOf(c), P: c.P, In: c.In, cable: c.cable, phase: c.phase, rcd: !!c.rcd, vfd: ov.vfd ?? c.vfd, start: ov.start ?? c.start, macro: ov.macro ?? '' });
       if (n) out.push(n);
     }
   }
@@ -211,6 +212,7 @@ export function resolveMacro(c, rules = DEFAULT_RULES, library = [], builtins = 
     if (!builtins[start]) return { start, macro: null, rule, source: '', warning: t('"{macro}" makrosu kütüphanede yok', { macro: rule.macro }) };
     return { start, macro: builtins[start], rule, source: 'builtin', warning: t('"{macro}" makrosu kütüphanede yok — yerleşik makro kullanıldı', { macro: rule.macro }) };
   }
+  if (start === 'feeder' && builtins.feeder?.sg) { const fm = feederMacro(c); if (fm) return { start, macro: fm, rule, source: 'builtin' }; } // tek faz / KAK
   return builtins[start] ? { start, macro: builtins[start], rule, source: 'builtin' } : null;
 }
 
@@ -464,6 +466,7 @@ export function planGeneration(md, input = {}, opt = {}) {
     const r = resolveMacro(c, rules, library, builtins);
     if (!r) { skipped.push({ c, reason: t('uyan kural yok') }); continue; }
     if (r.warning) warnings.push(`${c.key}: ${r.warning}`);
+    if (c.rcd && r.source === 'builtin' && r.start !== 'feeder') warnings.push(t('{key}: devredeki kaçak akım koruması bu yol verme makrosunda çizilmez — elle ekleyin', { key: c.key }));
     if (r.start === 'skip' || !r.macro) { skipped.push({ c, reason: r.start === 'skip' ? t('üretme seçildi') : t('makro yok') }); continue; }
     if (r.start === 'feeder' && !settings.feeders && !c.start && !c.macro) { skipped.push({ c, reason: t('besleme devreleri kapalı') }); continue; }
     const sp = macroSpan(r.macro);
@@ -514,7 +517,7 @@ export function planGeneration(md, input = {}, opt = {}) {
         const values = resolveValues(m, it.rule?.valueSet || null, circuitValues(it.c));
         const phs = collectPlaceholders(m, variant, values);
         const before = prev.get(it.c.key);
-        const fixed = before && before.macro === m.name ? before.dts : null;
+        const fixed = before && (before.macro === m.name || (it.source === 'builtin' && it.start === 'feeder' && before.start === 'feeder')) ? before.dts : null;
         // önceki DT öteki devrelerce alınmışsa (ör. kilitli sayfada) otomatik numara
         const fx = fixed ? Object.fromEntries(Object.entries(fixed).filter(([, v]) => !taken.has(v))) : null;
         const { dtMap, warnings: w } = assignDesignations(phs, taken, { fixed: fx });

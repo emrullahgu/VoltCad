@@ -14,12 +14,13 @@
 import { evaluateTemplate } from './fields.js';
 import { PdfDoc, textW } from './pdfdoc.js';
 import { PAPERS, buildPdf } from './pdf.js';
-import { collectDevices, effectiveBlockName } from './devtag.js';
+import { collectDevices, effectiveBlockName, getTag } from './devtag.js';
 import { listPages, pageDesignation, pageTypeOut } from './projstruct.js';
 import { classInfo, natural, formatRefdes } from './refdes.js';
 import { computeProject, computePanel, KINDS as PANEL_KINDS, rcdLabel } from './panel.js';
 import { KINDS as CAT_KINDS } from './catalog.js';
 import { writeXlsx, toCsv } from './xlsx.js';
+import { SYMBOLS } from './symbols.js';
 import { t, tc, tOut, N_, numLocale, getOutLang } from './i18n.js';
 
 export const VFORM_SCHEMA = 'voltcad.vform/1';
@@ -219,7 +220,7 @@ function deviceRows(ctx) {
   const data = ctx.data || {};
   let devs;
   try { devs = collectDevices(doc, data, { codeLevel: 2 }); } catch { devs = []; }
-  return devs.map((d) => {
+  return devs.filter((d) => !d.elementOf).map((d) => { // aynı butonun NO + NC öğeleri tek cihazdır
     const rec = catOf(ctx, d.e.catalogId);
     const ci = classInfo(d.letters, data.classes) || classInfo(d.letters?.[0], data.classes);
     const pageNo = d.page ? d.page.no : '';
@@ -230,10 +231,17 @@ function deviceRows(ctx) {
       page: pageNo, sheet: d.page && d.page.index >= 0 ? d.page.name : '', cell, address: pageNo ? `/${pageNo}${cell ? '.' + cell : ''}` : '',
       catalogId: d.e.catalogId || '', description: rec?.description || '', maker: rec?.commercial?.maker || '', orderNo: rec?.commercial?.orderNo || '',
       kind: rec?.kind || '', kindLabel: rec ? CAT_KINDS[rec.kind] || rec.kind : '', locked: d.locked, space: d.space === 'model' ? tOut('Model') : d.space,
-      valid: d.valid, uid: d.e.uid || '',
+      valid: d.valid, uid: d.e.uid || '', cap: str(getTag(d.e, 'KONTAKLAR')).trim(),
     };
   });
 }
+
+// Sembolden gelmeyen malzemeler (klemens, fiş, kablo): src/ext/schemnet.js şema ağından verir
+let bomProvider = null;
+/** fn: (ctx, form) => [{key, catalogId, description, kindLabel, qty, unit, tag}] — kaldırma işlevi döner */
+export function setBomProvider(fn) { bomProvider = typeof fn === 'function' ? fn : null; return () => { if (bomProvider === fn) bomProvider = null; }; }
+/** Kataloğa bağlanmamış sembolün malzeme adı: sembol adı + kontak kapasitesi (kontaktör ile röle ayrılsın) */
+const symbolLabel = (d) => { const s = SYMBOLS.find((x) => x.name === d.block); return [s ? tOut(s.label) : d.block, d.cap].filter(Boolean).join(' '); };
 
 function bomRows(ctx, form) {
   const groups = new Map();
@@ -251,7 +259,15 @@ function bomRows(ctx, form) {
   });
   for (const d of deviceRows(ctx)) {
     if (d.catalogId) add('c:' + d.catalogId, recBase(catOf(ctx, d.catalogId), d.catalogId), 1, d.full || d.dt);
-    else if (form?.options?.uncataloged !== false) add('b:' + d.block, { catalogId: '', description: tOut('{block} (katalog kaydı yok)', { block: d.block }), maker: '', orderNo: '', kind: '', kindLabel: d.clsName, unit: tOut('adet'), origin: tOut('sembol') }, 1, d.full || d.dt);
+    else if (form?.options?.uncataloged !== false) add(`b:${d.block}|${d.cap}`, { catalogId: '', description: tOut('{block} (katalog kaydı yok)', { block: symbolLabel(d) }), maker: '', orderNo: '', kind: '', kindLabel: d.clsName, unit: tOut('adet'), origin: tOut('sembol') }, 1, d.full || d.dt);
+  }
+  if (bomProvider && ctx.doc) {
+    let extra = [];
+    try { extra = bomProvider(ctx, form) || []; } catch (err) { console.warn('Malzeme listesi: klemens / kablo', err); }
+    for (const x of extra) {
+      if (x.catalogId) add((x.metre ? 'm:' : 'c:') + x.catalogId, recBase(catOf(ctx, x.catalogId), x.catalogId, x.unit), x.qty, x.tag);
+      else if (form?.options?.uncataloged !== false) add('x:' + x.key, { catalogId: '', description: x.description, maker: '', orderNo: '', kind: '', kindLabel: x.kindLabel || '', unit: x.unit || tOut('adet'), origin: tOut('sembol') }, x.qty, x.tag);
+    }
   }
   if (form?.options?.panels) {
     for (const pn of ctx.project?.list || []) {

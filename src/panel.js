@@ -195,7 +195,7 @@ export function computeProject(list, src = null) {
     if (busy.has(pn.name)) throw new Error(t('Pano besleme döngüsü: {name}', { name: pn.name }));
     busy.add(pn.name);
     const kids = topo.kids(pn);
-    const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: `${c.name} besleme`, phase: '3F', P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, mat: c.feeder.mat || 'Cu', curve: c.feeder.curve || 'C', In: +c.feeder.In || r.main || 0, rcd: false, virtual: true, method: c.feeder.method, Iz: c.feeder.Iz, ...(+c.feeder.n > 1 ? { n: Math.round(+c.feeder.n) } : {}) }; });
+    const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: tOut('{name} besleme', { name: c.name }), phase: '3F', P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, mat: c.feeder.mat || 'Cu', curve: c.feeder.curve || 'C', In: +c.feeder.In || r.main || 0, rcd: false, virtual: true, method: c.feeder.method, Iz: c.feeder.Iz, ...(+c.feeder.n > 1 ? { n: Math.round(+c.feeder.n) } : {}) }; });
     const ze = zeOf(pn);
     const sc = scMap?.get(pn.name)?.sc || null;
     const ik3Auto = !(+pn.Ik3 > 0) && sc;
@@ -332,7 +332,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null) {
   const sym = (name, x, y, size, rot = 0) => E.push({ type: 'INSERT', layer: LY, colorIndex: 256, name, insertionPoint: { x, y, z: 0 }, xScale: size, yScale: size, zScale: size, rotation: rot, columnCount: 1, rowCount: 1 });
 
   const [x0, y0] = at;
-  const n = Math.max(1, pn.circuits.length);
+  const n = Math.max(1, res.rows.length); // tali pano çıkışları (virtual satırlar) da baraya bağlanır
   const sp = h * 9, sz = h * 5;
   const busY = y0 - h * 22;
   const busX0 = x0 + h * 4, busX1 = busX0 + sp * (n + 0.5);
@@ -344,7 +344,9 @@ export function panelEntities(doc, pn, at, h, list = null, src = null) {
   text(`${pn.feeder.cable}  L=${f(pn.feeder.L, 1)} m  %e=${f(res.feed.pct)}`, feedX + h, y0 - h * 5.5, h * 0.9);
   sym('VC_MCB', feedX, y0 - h * 8 - sz / 2, sz);
   text(tOut('ANA ŞALTER 3x{a} A', { a: res.main ?? '?' }) + (mainRcdLabel(pn) ? tOut('  +  KAK 4P {rcd}', { rcd: mainRcdLabel(pn) }) : ''), feedX + h * 1.5, y0 - h * 10.5, h);
-  line(feedX, y0 - h * 8 - sz, feedX, busY);
+  let fy = y0 - h * 8 - sz;
+  if (mainRcdLabel(pn)) { line(feedX, fy, feedX, fy - h); sym('VC_KAK', feedX, fy - h - sz / 2, sz); fy -= h + sz; }
+  line(feedX, fy, feedX, busY);
   // bara
   line(busX0, busY, busX1, busY, LY, { lineweight: 13 });
   line(busX0, busY - h * 0.35, busX1, busY - h * 0.35);

@@ -62,10 +62,15 @@ export function planWireNumbers(sn, opt = {}) {
   const sigs = sn.signals.filter((s) => s.wires.length);
   const numbers = new Map();
   const used = new Set();
-  let kept = 0;
+  let kept = 0, renewed = 0;
+  const owner = new Map(); // korunan numara → potansiyel
+  const counted = o.keep && /\{[Nn]\}/.test(fmt);
   // korunanlar (keep ya da kapsam dışı sinyaller)
   for (const s of sigs) {
-    const cur = signalNo(s);
+    let cur = signalNo(s);
+    // kopyalanmış devre: aynı numara başka bir potansiyelde zaten tutulduysa korunmaz, yeni numara alır
+    if (cur && counted && (!only || only.has(s)) && owner.has(cur) && owner.get(cur) !== s.potential) { cur = ''; renewed++; }
+    if (cur && (o.keep || (only && !only.has(s)))) { if (!owner.has(cur)) owner.set(cur, s.potential); }
     if (cur && (o.keep || (only && !only.has(s)))) { numbers.set(s, cur); used.add(cur); kept++; }
     else if (only && !only.has(s)) numbers.set(s, '');
   }
@@ -109,7 +114,7 @@ export function planWireNumbers(sn, opt = {}) {
   }
   const wires = new Map();
   for (const s of sigs) { const no = numbers.get(s); for (const w of s.wires) wires.set(w, only && !only.has(s) ? String(w.data?.no ?? '') : no); }
-  return { numbers, wires, kept, options: o, warnings };
+  return { numbers, wires, kept, renewed, options: o, warnings };
 }
 
 /** Tel etiketi (TEXT) — en uzun parçanın ortasında; dikey parçada 90° döndürülmüş, telin solunda */

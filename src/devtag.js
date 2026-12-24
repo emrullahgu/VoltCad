@@ -195,7 +195,41 @@ export function collectDevices(doc, data, opt = {}) {
     const pd = typeof doc.paperDoc === 'function' ? doc.paperDoc(L) : L._doc;
     if (pd) visit(pd, L.name, L, i);
   });
+  if (!opt.subordinates) markDevices(out, codeLevel, data);
   return opt.ids ? out.filter((d) => opt.ids.has(d.id)) : out;
+}
+
+/** Aynı DT altında tek cihazın öğeleri olabilen ana işlevler: buton öğeleri + ışıklı buton lambası; iki bobinli (kilitlemeli) röle */
+const ELEMENT_GROUP = { VC_BUTON_NO: 'S', VC_BUTON_NC: 'S', VC_LAMBA: 'S', VC_BOBIN: 'K' };
+const elementGroup = (e) => (e._dtClass ? null : ELEMENT_GROUP[effectiveBlockName(e)] || null);
+const pinSet = (e) => new Set(String(getTag(e, 'BN') ?? '').split(/[-–/,;\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean));
+/** İki sembol aynı cihazın ayrı öğeleri mi: uçları (BN) ayrık; uç yazılmamışsa yalnız farklı buton sembolleri (NO + NC) */
+function sameDevice(a, b) {
+  const g = elementGroup(a.e);
+  if (!g || g !== elementGroup(b.e)) return false;
+  const pa = pinSet(a.e), pb = pinSet(b.e);
+  if (pa.size && pb.size) return ![...pa].some((p) => pb.has(p));
+  return g === 'S' && effectiveBlockName(a.e) !== effectiveBlockName(b.e);
+}
+/**
+ * Toplanan cihazları tamamlar:
+ *  - elementOf: aynı tam tanımlı, uçları ayrık öğeler (NO + NC buton, ışıklı buton, iki bobinli röle) tek cihazdır; ilk öğe
+ *    cihazı temsil eder, ötekiler elementOf ile ona bağlanır (çakışma, numaralama ve malzeme sayımı cihaz başınadır).
+ *  - güç anahtarlayan bobin (kontaktör) IEC 81346-2'de Q sınıfıdır: -Q… etiketli bobin sınıf uyuşmazlığı sayılmaz.
+ */
+function markDevices(devs, codeLevel, data) {
+  const heads = new Map();
+  const dist = (a, b) => (a.doc === b.doc ? 0 : 1e12) + Math.hypot(a.pt[0] - b.pt[0], a.pt[1] - b.pt[1]);
+  for (const d of devs) {
+    if (!d.prod) continue;
+    if (effectiveBlockName(d.e) === 'VC_BOBIN' && !d.e._dtClass && !Object.prototype.hasOwnProperty.call(data?.classMap || {}, 'VC_BOBIN')
+      && splitCode(d.prod[d.prod.length - 1]).letters?.startsWith('Q')) d.letters = codeLevel >= 2 ? 'QA' : 'Q';
+    if (!elementGroup(d.e)) continue;
+    const list = heads.get(d.full) || [];
+    if (!list.length) heads.set(d.full, list);
+    const fit = list.filter((m) => m.every((x) => sameDevice(x, d))).sort((a, b) => dist(a[0], d) - dist(b[0], d))[0];
+    if (fit) { d.elementOf = fit[0]; fit.push(d); } else list.push([d]);
+  }
 }
 
 /** Numaralama sırası: sayfa sırası → (sütun yönü: sütun, yukarıdan aşağı, soldan sağa | satır yönü: satır, soldan sağa) */
@@ -227,6 +261,7 @@ export function checkDevices(devs) {
     const { letters } = splitCode(last);
     if (letters && d.letters && !letters.startsWith(d.letters) && !d.letters.startsWith(letters)) mismatch.push({ dev: d, expected: d.letters, got: letters });
     else if (letters && letterStatus(letters[0]) === 'unused') invalid.push({ dev: d, text: t('"{dt}": {letter} harfi kullanılmaz', { dt: d.dt, letter: letters[0] }) });
+    if (d.elementOf) continue; // aynı cihazın öteki öğesi (ör. aynı butonun NC kontağı)
     if (!byFull.has(d.full)) byFull.set(d.full, []);
     byFull.get(d.full).push(d);
   }
@@ -272,7 +307,7 @@ export function planNumbering(devs, opt = {}) {
   const tpl = String(o.tpl || FORMATS.counter.tpl);
   const start = Number.isFinite(+o.start) ? Math.max(0, Math.round(+o.start)) : 1;
   const step = Number.isFinite(+o.step) && +o.step >= 1 ? Math.round(+o.step) : 1;
-  const sorted = [...devs].sort(deviceOrder(o.direction));
+  const sorted = devs.filter((d) => !d.elementOf).sort(deviceOrder(o.direction)); // cihazın öteki öğeleri ana öğeyi izler
   // hangi cihazlar numaralanacak
   const dupSet = new Set();
   if (o.mode === 'dupes') {
@@ -297,7 +332,7 @@ export function planNumbering(devs, opt = {}) {
   // varsayılan sırayla karşılaştırıldığından anahtar burada sıradan bağımsız (varsayılan sıra) yeniden kurulur
   const canon = (struct, prod) => formatRefdes({ aspects: { ...struct.aspects, '-': prod } });
   const taken = new Set();
-  for (const d of devs) if (!todoSet.has(d) && d.prod) taken.add(canon(d.struct, d.prod));
+  for (const d of devs) if (!todoSet.has(d.elementOf || d) && d.prod) taken.add(canon(d.struct, d.prod));
   const useN = hasTok(tpl, 'N');
   const groupKey = (d) => {
     const parts = [d.letters];
@@ -349,7 +384,8 @@ export function planNumbering(devs, opt = {}) {
     const text = '-' + prod.join('.');
     if (text !== d.dt) assign.push({ dev: d, old: d.dt, dt: text });
   }
-  if (o.followers?.length && assign.length) assign.push(...planFollowers(devs, assign, o.followers, skipped, canon));
+  const elements = devs.filter((d) => d.elementOf);
+  if ((o.followers?.length || elements.length) && assign.length) assign.push(...planFollowers(devs, assign, [...elements, ...(o.followers || [])], skipped, canon));
   return { assign, skipped };
 }
 
@@ -358,7 +394,7 @@ function planFollowers(devs, assign, followers, skipped, canon) {
   const newDt = new Map(assign.map((a) => [a.dev, a.dt]));
   const byOld = new Map(); // eski kanonik tam tanım → bu tanımı taşıyan tüm cihazlar (yeniden numaralanan + korunan)
   for (const d of devs) {
-    if (!d.prod) continue;
+    if (!d.prod || d.elementOf) continue;
     const k = canon(d.struct, d.prod);
     if (!byOld.has(k)) byOld.set(k, []);
     byOld.get(k).push(d);
@@ -370,8 +406,8 @@ function planFollowers(devs, assign, followers, skipped, canon) {
     if (!f.prod) continue;
     const cands = byOld.get(canon(f.struct, f.prod));
     if (!cands || !cands.some((d) => newDt.has(d))) continue;
-    let best = null, bd = Infinity;
-    for (const d of cands) { const v = dist(f, d); if (v < bd) { bd = v; best = d; } }
+    let best = f.elementOf || null, bd = Infinity;
+    if (!best) for (const d of cands) { const v = dist(f, d); if (v < bd) { bd = v; best = d; } }
     const dt = newDt.get(best);
     if (!dt || dt === f.dt) continue;
     if (f.locked) { skipped.push({ dev: f, why: t('kilitli yan işlev') }); continue; }
@@ -426,6 +462,17 @@ export function applyDeviceTag(e, v, opt = {}) {
   if (v.lock !== undefined) { if (v.lock) e._dtLock = true; else delete e._dtLock; }
   if (v.cls !== undefined) { const c = upCode(String(v.cls ?? '')).replace(/[^A-Z]/g, '').slice(0, 3); if (c) e._dtClass = c; else delete e._dtClass; }
   return { ok: true, errors: [] };
+}
+
+/**
+ * Elle etiket değişiminde (DTATA) cihazın öteki işlevleri: aynı eski tam tanımlı kontaklar, klemensler ve öteki öğeler yeni
+ * DT'yi alır (kontaklar bobinden kopmaz). Aynı eski tanımı başka bir cihaz da taşıyorsa yan işlev en yakın cihaza aittir.
+ * @returns {{dev, old, dt}[]}  assignmentChanges girdisi (dev'in kendisi hariç)
+ */
+export function followerAssign(devs, followers, dev, dt) {
+  if (!dev?.prod || dev.elementOf || !dt || dt === dev.dt) return [];
+  const canon = (struct, prod) => formatRefdes({ aspects: { ...struct.aspects, '-': prod } });
+  return planFollowers(devs, [{ dev, old: dev.dt, dt }], [...devs.filter((d) => d.elementOf), ...followers], [], canon);
 }
 
 /** Cihaz özniteliklerinde yön kodu yeniden adlandırma değişiklikleri (YAPI'da düğüm adı değişince) */
