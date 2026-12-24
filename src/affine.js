@@ -53,6 +53,7 @@ export function affineEntity(doc, e0, m, depth = 0) {
   normalizeOcs(e); delete e.handle;
   switch (e.type) {
     case 'LINE': return [{ ...e, startPoint: P2(e.startPoint), endPoint: P2(e.endPoint) }];
+    case '3DFACE': for (const k of ['corner1', 'corner2', 'corner3', 'corner4']) if (e[k]) e[k] = P2(e[k]); return [e];
     case 'POINT': return e.position ? [{ ...e, position: P2(e.position) }] : null;
     case 'ATTDEF': return [affineText(e, m)];
     case 'CIRCLE': case 'ARC': {

@@ -11,11 +11,14 @@
 //
 // İşlemler (runOp):
 //   'boolean' {kind: 'union'|'subtract'|'intersect', meshes: [{pos, tri}], engine?}
-//   'extrude' {rings: [[[x,y]…]…], z0, h}            'revolve' {ring, p0, d, angle, seg}
+//   'extrude' {rings: [[[x,y]…]…], z0, h, taper?}    'revolve' {ring | rings, p0, d, angle, seg}
+//   'slice'   {mesh, n, c} → {pos, neg} (parça yoksa null)   'loft' {sections: [{rings, z} | {point, z}]}
+//   'primitive' {kind, p, at, rot, seg} (solids.js primitive)
 //   'heal'    {mesh}                                   'info' {} → {backends}
 // Dönüş: {mesh: {pos: Float64Array, tri: Uint32Array}, volume, closed, check, backend, fallback?}
-import { meshVolume, checkClosed, extrudeRings, revolveRing, makeMesh, meshBBox, translateMesh, orientOutward, weld } from './mesh.js';
+import { meshVolume, checkClosed, revolveRings, makeMesh, meshBBox, translateMesh, orientOutward, weld } from './mesh.js';
 import { csgBoolean, healMesh } from './csg.js';
+import { taperRings, sliceMesh, loftRings, primitive, xf3Mesh } from './solids.js';
 import { N_ } from '../i18n.js';
 
 let injected = null, wasm = null, tried = false, loadErr = null;
@@ -105,15 +108,24 @@ export async function runOp(op, p = {}) {
       return result(r.mesh, 'js', engine === 'auto' && wasm ? { fallback: true } : {});
     }
     case 'extrude': {
-      let m = extrudeRings(p.rings, +p.z0 || 0, +p.h);
+      let m = taperRings(p.rings, +p.z0 || 0, +p.h, +p.taper || 0);
       if (!checkClosed(m).closed) m = healMesh(m);
       return result(m, 'js');
     }
     case 'revolve': {
-      let m = revolveRing(p.ring, p.p0, p.d, p.angle, p.seg || 48);
+      let m = revolveRings(p.rings || [p.ring], p.p0, p.d, p.angle, p.seg || 48);
       if (!checkClosed(m).closed) m = healMesh(m);
       return result(m, 'js');
     }
+    case 'slice': {
+      const r = sliceMesh(makeMesh(p.mesh.pos, p.mesh.tri), p.n, +p.c);
+      return { pos: r.pos && result(r.pos, 'js'), neg: r.neg && result(r.neg, 'js') };
+    }
+    case 'primitive': {
+      const m = primitive(p.kind, p.p, p.seg || 64), [x, y, z] = p.at || [0, 0, 0], a = +p.rot || 0, c = Math.cos(a), s = Math.sin(a);
+      return result(xf3Mesh(m, [c, -s, 0, x, s, c, 0, y, 0, 0, 1, z]), 'js');
+    }
+    case 'loft': return result(loftRings(p.sections), 'js');
     case 'heal': {
       const m = makeMesh(p.mesh.pos, p.mesh.tri);
       let h = orientOutward(weld(m, p.tol || 0));

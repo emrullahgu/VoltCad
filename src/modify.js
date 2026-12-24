@@ -2,10 +2,11 @@
 import { affineEntity } from './affine.js'; // Ü3.4
 import { explodeProxy } from './proxy/explode.js'; // Ü2.7
 import { tameAngle } from './angle.js'; // Ü7
-import { bulgePts, mul, translate, rotate, scale, I, tess, newTessPass, TESS_LIMITS } from './geometry.js';
+import { bulgePts, mul, translate, rotate, scale, I, FLIP_OCS, tess, newTessPass, TESS_LIMITS } from './geometry.js';
 import { transformEntity, normalizeOcs } from './document.js';
 import { curveOf, nearestParam, intersectCurveSegs, offsetCurve } from './curves.js';
 import { offsetEntities } from './offset2d.js';
+import { insertZ, explodeZ, explodeSolid } from './explodez.js';
 import { overkillPlan } from './overkill.js';
 import { registry as EXT, getHost } from './ext-api.js';
 
@@ -456,20 +457,25 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
     const bp = blk.basePoint || { x: 0, y: 0 };
     const cols = Math.max(1, e.columnCount || 1), rows = Math.max(1, e.rowCount || 1);
     if (cols * rows * bents.length > TESS_LIMITS.explode) return null; // Ü7: 32767 × 32767 MINSERT belleği tüketirdi; nesne olduğu gibi kalır
-    const pass = newTessPass();
+    const pass = newTessPass(), Z = insertZ(e, bp), flip = e.extrusionDirection?.z < -0.5;
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const m = mul(translate(e.insertionPoint.x, e.insertionPoint.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(xs, ys), translate(-bp.x, -bp.y)))));
+      const m0 = mul(translate(e.insertionPoint.x, e.insertionPoint.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(xs, ys), translate(-bp.x, -bp.y)))));
+      const m = flip ? mul(FLIP_OCS, m0) : m0;
       for (const be of bents) {
         if (be.type === 'ATTDEF' && !attdefs) continue;
-        let parts;
+        let parts = explodeSolid(be, m, Z); // 3B katı / ağ (yoksa undefined)
+        if (parts === null) return null;    // Z'si uygulanamayan ham katı: blok olduğu gibi kalır
+        const solid = !!parts;
         // OLE, resim ve maske çizim ilkellerine indirgenemez (OLE yer tutucusu ve resim ilkelleri düşer): eşit olmayan ölçekte de nesne kendisi dönüştürülür
-        if (uniform || KEEP_WHOLE.has(be.type)) {
+        if (solid) { if (out.length + parts.length > TESS_LIMITS.explode * 2) return null; }
+        else if (uniform || KEEP_WHOLE.has(be.type)) {
           const x = clone(be); delete x.handle; transformEntity(x, m); parts = [x];
           // anno/annoscale: blok içindeki ek açıklamalı nesne görüntülendiği boyutta kalır — kâğıt boyutu commit'te modelden türetilir
           if (x._anno && typeof x._anno === 'object') { delete x._anno.paper; delete x._anno.k; delete x._anno.off; } // off eski k'ye bağlıydı
         }
         else if ((parts = affineEntity(doc, be, m))) { if (out.length + parts.length > TESS_LIMITS.explode * 2) return null; } // Ü3.4: kesin geometri (elips, spline, iç içe blok)
         else { const prims = []; tess(be, { m, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles, pass }, prims); if (pass.truncated || out.length + prims.length > TESS_LIMITS.explode * 2) return null; parts = primsToEntities(prims); } // kesik açılımla değiştirme: veri kaybı
+        if (!solid) explodeZ(be, parts, Z);
         for (const x of parts) {
           if (!x.layer || x.layer === '0') x.layer = e.layer;
           if (x.colorIndex === 0) x.colorIndex = e.colorIndex ?? 256;

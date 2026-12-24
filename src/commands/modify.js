@@ -9,6 +9,8 @@ import { linePath, previewEntity, previewPrims, drawLabel, lenLabel, fmt, newId,
 import { translate } from '../geometry.js';
 import { transformEntity } from '../document.js';
 import { freshIdentity } from '../dxfident.js';
+import { transform3Command } from '../xform3d.js';
+import { translate3 } from '../kernel3d/solids.js';
 import { breakEntity } from '../modify.js';
 import { alignMatrix } from '../modify2.js';
 import { dist, breakAt, breakCurve, joinSmart, joinGroups, lengthOf, lengthenArcAngle } from '../cmdgeom.js';
@@ -38,9 +40,20 @@ export function transformTool(ed, copy) {
   const single = () => copy && !many && gv(ed, 'COPYMODE') === 1;
   // u: UCS'teki yer değiştirme vektörü (AutoCAD gibi geçerli UCS'te yorumlanır; lastDisp de UCS'te saklanır)
   // end: kopyadan sonra komut biter (Yer değiştirme ve "ilk noktayı yer değiştirme olarak kullan")
-  function applyU(u, end = false) { ed.app.lastDisp = [u[0], u[1]]; const [dx, dy] = ed.rotU(u); apply([translate(dx, dy)], end); }
+  // u[2]: yazılan Z (x,y,z · @dx,dy,dz) — yükseklik saklayan nesneler Z yönünde de taşınır (src/xform3d.js)
+  function applyU(u, end = false) {
+    ed.app.lastDisp = [u[0], u[1], ...(u[2] ? [u[2]] : [])];
+    const [dx, dy] = ed.rotU(u);
+    if (!u[2]) { apply([translate(dx, dy)], end); return; }
+    const r = transform3Command(ed.doc, copy ? t('Kopyala') : t('Taşı'), ids, translate3(dx, dy, u[2]), { copy });
+    if (r.note) queueMicrotask(() => msg(ed, r.note.replace(/^ — /, '')));
+    if (!copy) { ed.selectionChanged(); ed.finishTool(t('{length} nesne taşındı', { length: r.n })); return; }
+    hist.push(markOp(ed.doc, r.ids));
+    msg(ed, t('{length} nesne kopyalandı', { length: r.n }));
+    if (end || single()) ed.finishTool(); else second(false);
+  }
   /** WCS noktası → UCS vektörü (orijine göre konum) */
-  const vecU = (p) => ed.toU(p);
+  const vecU = (p) => [...ed.toU(p), p[2] || 0];
   function apply(mats, end = false) {
     const label = copy ? t('Kopyala') : t('Taşı');
     if (!copy) { ed.doc.transformIds(label, ids, mats[0], false); ed.selectionChanged(); ed.finishTool(t('{length} nesne taşındı', { length: ids.length })); return; }
@@ -65,7 +78,7 @@ export function transformTool(ed, copy) {
         }
         const d = ed.app.lastDisp || [0, 0];
         prompt(ed, tl, t('Yer değiştirmeyi belirtin'), {
-          title: name, defaultText: `${fmt(d[0])}; ${fmt(d[1])}`,
+          title: name, defaultText: d.slice(0, 3).map((v) => fmt(v)).join('; '),
           onPoint: (p) => applyU(vecU(p), true), // yazılan "dx,dy" ya da tıklanan noktanın UCS koordinatları yer değiştirmedir (AutoCAD)
           onEnter: () => applyU(d, true),
         });
@@ -73,7 +86,7 @@ export function transformTool(ed, copy) {
     });
   };
   function second(firstTime) {
-    const opts = { title: name, onPoint: (p) => { const a = ed.toU(tl.pts[0]), b = ed.toU(p); applyU([b[0] - a[0], b[1] - a[1]]); } };
+    const opts = { title: name, onPoint: (p) => { const a = ed.toU(tl.pts[0]), b = ed.toU(p); applyU([b[0] - a[0], b[1] - a[1], p.length > 2 ? p[2] - (tl.pts[0][2] || 0) : 0]); } };
     if (firstTime) {
       // Enter: baz noktası yer değiştirme olarak kullanılır (AutoCAD)
       prompt(ed, tl, t('İkinci noktayı belirtin'), {

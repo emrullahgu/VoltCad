@@ -23,6 +23,7 @@ import {
   analyzeTrays, listRuns, applyLengths, replayLengths, feederKey,
 } from '../tray3d.js';
 import { registerTray3dPack, TRAY3D_PACK } from '../rules/tray3d.js';
+import { runSolidJob, cancelled, isAborted, checkedResult } from '../solidjob.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 
 registerTray3dPack();
@@ -112,7 +113,7 @@ export function sweepEntities(profile, path, { align = 'centroid', twist = 0, sc
     for (const g of pr.groups) {
       const c = ringsCentroid(g);
       let a = 0;
-      g.forEach((r, i) => { let s = 0; for (let k = 0; k < r.length; k++) { const p = r[k], q = r[(k + 1) % r.length]; s += p[0] * q[1] - q[0] * p[1]; } a += (i ? -1 : 1) * Math.abs(s / 2); });
+      g.forEach((r, i) => { let s = 0; for (let k = 0; k < r.length; k++) { const p = r[k], q = r[(k + 1) % r.length], o = r[0]; s += (p[0] - o[0]) * (q[1] - o[1]) - (q[0] - o[0]) * (p[1] - o[1]); } a += (i ? -1 : 1) * Math.abs(s / 2); });
       A += a; cx += c[0] * a; cy += c[1] * a;
     }
     base = A > 0 ? [cx / A, cy / A] : [0, 0];
@@ -120,7 +121,7 @@ export function sweepEntities(profile, path, { align = 'centroid', twist = 0, sc
   const parts = [], warnings = [];
   let length = 0, area = 0;
   for (const g of pr.groups) {
-    const r = sweepProfile(g, pa.pts, { closed: pa.closed, base, twist: (+twist || 0) * Math.PI / 180, scale: +scale || 1, capTris: g.length > 1 ? earcutCaps : null });
+    const r = sweepProfile(g, pa.pts, { closed: pa.closed, base, twist: (+twist || 0) * Math.PI / 180, scale: Number.isFinite(+scale) ? +scale : 1, capTris: g.length > 1 ? earcutCaps : null });
     parts.push(r.mesh); warnings.push(...r.warnings); length = r.length; area += r.area;
   }
   return { mesh: parts.length === 1 ? parts[0] : concatMeshes(parts), length, area, warnings: [...new Set(warnings)] };
@@ -132,7 +133,7 @@ export function sweepEntities(profile, path, { align = 'centroid', twist = 0, sc
  * @returns {Promise<{ok, msg, ids}>}
  */
 export async function sweepCommand(doc, profileIds, pathId, opts = {}) {
-  const { delobj = getSysvar('DELOBJ', 3), segments = getSysvar('VCSOLIDSEG', 64), kernel = sharedKernel(), ...o } = opts;
+  const { signal = null, delobj = getSysvar('DELOBJ', 3), segments = getSysvar('VCSOLIDSEG', 64), kernel = sharedKernel(), ...o } = opts;
   const path = doc.items.get(pathId)?.e;
   if (!isSweepPath(path)) return { ok: false, msg: t('SUPUR: yol seçilmedi (çizgi, polyline, 3B polyline, yay, daire, spline)'), ids: [] };
   const prof = profileIds.filter((id) => id !== pathId && isSolidProfile(doc.items.get(id)?.e));
@@ -140,14 +141,16 @@ export async function sweepCommand(doc, profileIds, pathId, opts = {}) {
   const snap = [pathId, ...prof].map((id) => [id, doc.items.get(id)?.e]);
   const made = [], errs = [], warns = [];
   for (const id of prof) {
-    const e = doc.items.get(id).e;
+    if (isAborted(signal)) return cancelled('SUPUR');
+    const e = doc.items.get(id)?.e;
     try {
       const s = sweepEntities(e, path, { ...o, segments });
-      const r = await kernel.run('heal', { mesh: s.mesh });
+      const r = checkedResult(await kernel.run('heal', { mesh: s.mesh }));
       made.push({ id, e, r, s });
       warns.push(...s.warnings);
     } catch (err) { errs.push(String(err?.message || err)); }
   }
+  if (isAborted(signal)) return cancelled('SUPUR');
   if (snap.some(([id, e]) => doc.items.get(id)?.e !== e)) return { ok: false, msg: t('SUPUR: işlem sırasında çizim değişti — yeniden deneyin'), ids: [] };
   if (!made.length) return { ok: false, msg: t('SUPUR: katı oluşturulamadı ({v})', { v: [...new Set(errs)].join('; ') }), ids: [] };
   const changes = [], ids = [];
@@ -160,12 +163,10 @@ export async function sweepCommand(doc, profileIds, pathId, opts = {}) {
   }
   doc.commit('SUPUR', changes);
   const vol = made.reduce((s, x) => s + x.r.volume, 0);
-  const open = made.find((x) => !x.r.closed);
   return {
     ok: true, ids,
     msg: t('SUPUR: {n} katı, yol boyu {n2}, toplam hacim {vol}', { n: made.length, n2: f1(made[0].s.length, 3), vol: f1(vol, 3) })
-      + `${warns.length ? t(' — Uyarı: {v}', { v: [...new Set(warns)].join('; ') }) : ''}${errs.length ? tn(' — {n} profil atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : ''}`
-      + `${open ? t(' — Uyarı: sonuç su geçirmez değil') : ''}`,
+      + `${warns.length ? t(' — Uyarı: {v}', { v: [...new Set(warns)].join('; ') }) : ''}${errs.length ? tn(' — {n} profil atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : ''}`,
   };
 }
 
@@ -202,10 +203,10 @@ async function sweepAction(ed) {
     });
     if (!o) { say(t('SUPUR iptal edildi')); return; }
   }
-  say(t('SUPUR — hesaplanıyor…'));
-  const r = await sweepCommand(doc, prof, pathId, o);
-  if (r.ok) { ed.sel.clear(); for (const id of r.ids) ed.sel.add(id); ed.selectionChanged?.(); }
-  say(r.msg, !r.ok);
+  await runSolidJob(ed, null, 'SUPUR', (signal) => sweepCommand(doc, prof, pathId, { ...o, signal }), (_ed, r) => {
+    if (r.ok) { ed.sel.clear(); for (const id of r.ids) ed.sel.add(id); ed.selectionChanged?.(); }
+    say(r.msg, !r.ok);
+  });
 }
 
 // ---------------------------------------------------------------- TAVATANIM
@@ -327,7 +328,7 @@ function tray3dAction(ed) {
         const s = st.sel[r0.key] || {};
         const r = byKey.get(r0.key);
         const chk = h('input', { type: 'checkbox', checked: !!s.on, onchange: (e) => { (st.sel[r0.key] ||= {}).on = e.target.checked; persist(); render(); } });
-        const od = h('input', { type: 'text', value: s.od ? String(s.od) : '', placeholder: r?.cable?.od ? `≈${f1(r.cable.od)}` : 'tahmin', style: 'width:64px', onchange: (e) => { const v = num(e.target.value); const x = (st.sel[r0.key] ||= {}); if (v > 0) x.od = v; else delete x.od; persist(); render(); } });
+        const od = h('input', { type: 'text', value: s.od ? String(s.od) : '', placeholder: r?.cable?.od ? `≈${f1(r.cable.od)}` : t('tahmin'), style: 'width:64px', onchange: (e) => { const v = num(e.target.value); const x = (st.sel[r0.key] ||= {}); if (v > 0) x.od = v; else delete x.od; persist(); render(); } });
         const status = !s.on ? '' : r?.ok ? (r.failed ? t('{failed} yük bağlanamadı', { failed: r.failed }) : t('güzergâh var')) : r?.reason || '';
         return h('tr', {}, h('td', {}, chk), h('td', {}, r0.kind === 'feeder' ? t('{panel} beslemesi', { panel: r0.panel }) : `${r0.panel}/${r0.no}`), h('td', {}, r0.run.cable || '—'), h('td', {}, od),
           h('td', { style: 'text-align:right' }, f1(r0.oldL)), h('td', { style: 'text-align:right;font-weight:600' }, s.on && r?.ok ? f1(r.Lm) : ''),

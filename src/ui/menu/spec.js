@@ -35,7 +35,7 @@ export const MENUS = Object.freeze([
     ['CLEANSCREENON', N_('Temiz ekran')], ['MENUCUBUGU', N_('Menü çubuğu')], ['KEYTIPS', N_('Tuş ipuçlarını göster')],
     L(N_('Şerit'), [['RIBBON', N_('Şeridi göster')], ['RIBBONCLOSE', N_('Şeridi kapat')], ['RIBBONMINIMIZE', N_('Şeridi küçült / büyüt')]]), ['TOOLBAR', N_('Sol araç çubuğu')], '-',
     L(N_('Pafta ve görünüm pencereleri'), [['LAYOUTNEW', N_('Yeni pafta')], ['MVIEW', N_('Görünüm penceresi')], ['VPSCALE', N_('Görünüm penceresi ölçeği')], ['VPLAYER', N_('Pencere katmanları — VPLAYER')], 'PAGESETUP', ['ANTET', N_('Çerçeve ve antet')]]), 'CANNOSCALE', 'SCALELISTEDIT', '-',
-    L(N_('3B görünüm'), [['3DORBIT', N_('3B görünüm')], 'NAVVCUBE', 'VSCURRENT', 'KESITDUZLEM', 'KESIT2B', 'FLATSHOT', '-', 'RSAHNE', 'RKAMERA', 'MALZEME', 'FOTOKATI']),
+    L(N_('3B görünüm'), [['3DORBIT', N_('3B görünüm')], 'VPOINT', 'NAVVCUBE', 'VSCURRENT', 'HIDE', 'KESITDUZLEM', 'KESIT2B', 'FLATSHOT', '-', 'RSAHNE', 'RKAMERA', 'MALZEME', 'FOTOKATI']),
     ['UCS', N_('Kullanıcı koordinat sistemi (UCS)')], '-', ['INCELE', N_('Salt okunur inceleme modu')],
   ] },
   { id: 'insert', label: N_('Ekle'), items: [
@@ -65,7 +65,7 @@ export const MENUS = Object.freeze([
     L(N_('Blok'), ['BLOCKDLG', 'ATTDEF', 'WBLOCK']), ['TABLE', N_('Tablo…')], '-',
     'HATCH', 'HATCHPATH', 'PATLOAD', 'BOUNDARY', 'REGION', 'WIPEOUT', ['REVCLOUD', N_('Revizyon bulutu')], '-',
     'MTEXT', 'DTEXT', '-',
-    L(N_('3B modelleme'), ['EXTRUDE', '3DFACE', 'ELEV', '-', 'KATIEXTRUDE', 'REVOLVE', 'SWEEP', '-', ['KATIBIRLESIM', N_('Katı birleşim')], ['KATICIKAR', N_('Katı fark')], ['KATIKESISIM', N_('Katı kesişim')], 'KATIBREP']),
+    L(N_('3B modelleme'), ['BOX', 'WEDGE', 'CYLINDER', 'CONE', 'SPHERE', 'TORUS', 'PYRAMID', 'POLYSOLID', '-', 'EXTRUDE', 'REVOLVE', 'SWEEP', 'LOFT', '-', '3DPOLY', '3DFACE', 'EXTRUDEAG', 'ELEV', '-', ['KATIBIRLESIM', N_('Katı birleşim')], ['KATICIKAR', N_('Katı fark')], ['KATIKESISIM', N_('Katı kesişim')], 'KATIBREP']),
   ] },
   { id: 'dim', label: N_('Ölçü'), items: [
     'DIM', 'QDIM', '-', ['DIMLINEAR', N_('Doğrusal ölçü')], ['DIMALIGNED', N_('Hizalı ölçü')], ['DIMARC', N_('Yay uzunluğu ölçüsü')], ['DIMORDINATE', N_('Koordinat ölçüsü')], ['DIMRADIUS', N_('Yarıçap ölçüsü')], ['DIMDIAMETER', N_('Çap ölçüsü')], ['DIMANGULAR', N_('Açısal ölçü')], '-',
@@ -78,6 +78,7 @@ export const MENUS = Object.freeze([
     ['ERASE', N_('Sil')], ['COPY', N_('Kopyala')], ['MIRROR', N_('Aynala')], ['OFFSET', N_('Ötele')], L(N_('Dizi'), ['ARRAYRECTDLG', ['ARRAYPOLAR', N_('Dairesel dizi')], 'ARRAYPATH']),
     ['MOVE', N_('Taşı')], ['ROTATE', N_('Döndür')], ['SCALE', N_('Ölçekle')], ['STRETCH', N_('Esnet')], ['LENGTHEN', N_('Boy değiştir')], ['ALIGN', N_('Hizala')], '-',
     ['TRIM', N_('Kırp')], ['EXTEND', N_('Uzat')], ['BREAK', N_('Kopar')], ['JOIN', N_('Birleştir')], ['CHAMFER', N_('Pah kır')], ['FILLET', N_('Yuvarla')], '-',
+    L(N_('3B işlemler'), ['3DMOVE', '3DROTATE', '3DSCALE', '3DALIGN', 'MIRROR3D', '3DARRAY', '-', 'SLICE', 'PRESSPULL', 'INTERFERE', 'CONVTOSOLID']),
     L(N_('Bölge (REGION) işlemleri'), ['UNION', 'SUBTRACT', 'INTERSECT']), ['EXPLODE', N_('Parçala')], 'OVERKILL', ['DRAWORDER', N_('Çizim sırası…')],
   ] },
   { id: 'param', label: N_('Parametrik'), items: [
@@ -154,7 +155,7 @@ export const RIBBON = Object.freeze([
     P('dim', N_('Boyutsal'), ['DCLEN', 'DCALIGNED', 'DCRAD', 'DCDIAMETER', 'DCANGULAR']), P('manage', N_('Yönet'), ['!PARAMETERS', 'DELCON', 'KISITDURUM']),
   ] },
   { id: 'view', label: N_('Görünüm'), panels: [
-    P('nav', N_('Gezinme'), ['!ZE', 'ZOOM', 'PAN', 'ZOOMIN', 'ZOOMOUT', 'REGEN']), P('3d', N_('3B görünüm'), ['!3DORBIT', 'NAVVCUBE', 'VSCURRENT', 'KESITDUZLEM', 'FLATSHOT', 'RSAHNE']),
+    P('nav', N_('Gezinme'), ['!ZE', 'ZOOM', 'PAN', 'ZOOMIN', 'ZOOMOUT', 'REGEN']), P('3d', N_('3B görünüm'), ['!3DORBIT', 'VPOINT', 'NAVVCUBE', 'VSCURRENT', 'KESITDUZLEM', 'FLATSHOT', 'RSAHNE']),
     P('vp', N_('Pafta'), ['LAYOUTNEW', 'MVIEW', 'VPSCALE', 'ANTET']), P('pal', N_('Paletler'), ['!MODULLER', 'PROPERTIES', 'LAYER', 'PALETLER', 'ADCENTER', 'XREF']), P('ui', N_('Arayüz'), ['CLEANSCREENON', 'MENUCUBUGU', 'TOOLBAR', 'WSSETTINGS', 'COMMANDLINE', 'TEXTSCR']),
   ] },
   { id: 'manage', label: N_('Yönet'), panels: [
@@ -218,7 +219,7 @@ export const SHORT_LABELS = Object.freeze({
   MEASUREGEOM: N_('Ölç'), DIM: N_('Akıllı ölçü'), QDIM: N_('Hızlı ölçü'), DIMCONTINUE: N_('Zincir'), DIMBASELINE: N_('Taban çizgili'), MLEADER: N_('Kılavuz'), MLEADERALIGN: N_('Hizala'), MLEADERCOLLECT: N_('Topla'), MLEADERSTYLE: N_('Kılavuz stili'), LAYISO: N_('Yalıt'), LAYUNISO: N_('Yalıtımı kaldır'), LAYMCUR: N_('Geçerli yap'), LAYWALK: N_('Gezgin'), LAYOFF: N_('Kapat'), LAYFRZ: N_('Dondur'), LAYLCK: N_('Kilitle'), LAYERSTATE: N_('Durumlar'),
   INSERTDLG: N_('Blok ekle'), BLOCKDLG: N_('Blok oluştur'), EATTEDIT: N_('Öznitelikler'), BATTMAN: N_('Yönetici'), ATTDEF: N_('Tanımla'), WBLOCK: N_('Dosyaya yaz'), XREF: N_('Dış referanslar'), XATTACH: N_('Bağla'), XCLIP: N_('Kırp'), IMAGECLIP: N_('Kırp'), IMAGEADJUST: N_('Ayarla'), IMAGEATTACH: N_('Resim'), PDFICEAKTAR: N_('PDF içe aktar'), IFCAL: 'IFC', COORDIN: N_('Koordinat'), XLSXAL: N_('Tablo (XLSX)'), VCADIN: '.vcad',
   FIELD: N_('Alan (metin)'), UPDATEFIELD: N_('Alanları güncelle'), VERITABLO: N_('Veri tablosu'), DWGPROPS: N_('Çizim özellikleri'), COUNTTABLE: N_('Sayım tablosu'), COUNT: N_('Sayım'), CANNOSCALE: N_('Ölçek'), SCALELISTEDIT: N_('Ölçek listesi'), HPPALETTE: N_('Desenler'), TEXTEDIT: N_('Düzenle'), HATCHEDIT: N_('Düzenle'), HATCH: N_('Tarama'),
-  MTEXT: N_('Yazı'), DTEXT: N_('Tek satır'), STYLE: N_('Yazı stilleri'), FIND: N_('Bul ve değiştir'), DEVREBALON: N_('Devre balonu'), WIPEOUT: N_('Maske'), ARRAYRECTDLG: N_('Dizi'), MODULLER: N_('Modüller'), NAVVCUBE: N_('Görünüm küpü'), VSCURRENT: N_('Görsel stil'), KESITDUZLEM: N_('Kesit'), FLATSHOT: N_('Düz görünüş'), RSAHNE: N_('Render'), WSSETTINGS: N_('Çalışma alanı'), TEXTSCR: N_('Geçmiş'),
+  VPOINT: N_('Görünüşler'), MTEXT: N_('Yazı'), DTEXT: N_('Tek satır'), STYLE: N_('Yazı stilleri'), FIND: N_('Bul ve değiştir'), DEVREBALON: N_('Devre balonu'), WIPEOUT: N_('Maske'), ARRAYRECTDLG: N_('Dizi'), MODULLER: N_('Modüller'), NAVVCUBE: N_('Görünüm küpü'), VSCURRENT: N_('Görsel stil'), KESITDUZLEM: N_('Kesit'), FLATSHOT: N_('Düz görünüş'), RSAHNE: N_('Render'), WSSETTINGS: N_('Çalışma alanı'), TEXTSCR: N_('Geçmiş'),
   ACTRECORD: N_('Kaydet'), ACTPLAY: N_('Oynat'), ACTMANAGER: N_('Makrolar'), APPLOAD: N_('LISP yükle'), SCRIPT: N_('Betik çalıştır'), PLUGINS: N_('Eklentiler'), STANDARDS: N_('Standartlar'), CHECKSTANDARDS: N_('Denetle'), LAYTRANS: N_('Katman çevir'), PURGEDLG: N_('Temizle'), OVERKILL: N_('Çiftleri sil'), AUDIT: N_('Denetle ve onar'), HIJYEN: N_('Proje hijyeni'), COMPARE: N_('Karşılaştır'), REVETKI: N_('Revizyon etkisi'), GECMIS: N_('Geçmiş'), SURUM: N_('Sürüm kaydet'), PRECHECK: N_('Ön kontrol'),
   KISAYOL: N_('Kısayollar'), DSETTINGS: N_('Çizim ayarları'), OPTIONS: N_('Seçenekler'), PLOT: N_('Yazdır'), PUBLISH: N_('Yayınla'), PREVIEW: N_('Önizleme'), PAGESETUP: N_('Sayfa ayarı'), STYLESMANAGER: N_('Çizim stilleri'), VCADOUT: '.vcad', DWGOUT: 'DWG', PNGOUT: 'PNG', SVGOUT: 'SVG', '3DEXPORT': N_('3B model'), IFCVER: 'IFC', PROJEPAKET: N_('Proje paketi'),
   PARAMETERS: N_('Parametreler'), KISITDURUM: N_('Durum'), CSHOW: N_('Simgeler'), AUTOCONSTRAIN: N_('Otomatik'), DCLEN: N_('Uzunluk'), DCALIGNED: N_('Hizalı'), DCRAD: N_('Yarıçap'), DCDIAMETER: N_('Çap'), DCANGULAR: N_('Açı'), GCO: N_('Çakışık'), GROUP: N_('Grupla'), UNGROUP: N_('Grubu çöz'), GRUPLAR: N_('Grup yöneticisi'), QPROPS: N_('Hızlı özellikler'), COPYBASE: N_('Bazla kopyala'), RAPORPDF: N_('Rapor kitabı'),

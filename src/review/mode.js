@@ -40,7 +40,7 @@ export const REVIEW_ALLOW = Object.freeze([
   // eklenti ağ günlüğü (yalnız bu cihazdaki kaydı gösterir / temizler; belgeyi değiştirmez, ağa veri göndermez)
   'pluginnetlog',
   // görünüm / 3B gezinme (eklenti)
-  'navvcube', 'm3dVs', 'zoomin', 'zoomout', 'loupe', 'touchgest', 'touchpalette', 'touchui', 'touchaudit',
+  'navvcube', 'm3dVs', 'vpoint3d', 'hide3d', 'zoomin', 'zoomout', 'loupe', 'touchgest', 'touchpalette', 'touchui', 'touchaudit',
   // ölçüm ve sorgu (belgeye yazmaz)
   'measuregeom', 'massprop', 'uidlist', 'uidselect', 'dxfxdlist', 'gcstatus', 'acisReport', 'filereport', 'proxyinfo', 'crefGo',
   'checkoutwhohas',
@@ -312,6 +312,13 @@ export const REVIEW_DENY = Object.freeze([
   'smartdim', 'dimbaseline', 'dimcontinue', 'qdim', 'dimdli',
   // solid3d.js
   'solidExtrude', 'solidRevolve', 'solidUnion', 'solidSubtract', 'solidIntersect', 'solidBrepInfo',
+  // solid3dcmds.js
+  'solidBox', 'solidWedge', 'solidCylinder', 'solidCone', 'solidSphere', 'solidTorus', 'solidPyramid', 'solidSlice', 'solidLoft', 'solidInterfere',
+  'move3d', 'rotate3d', 'scale3d', 'align3d', 'mirror3d', 'poly3d',
+  // solid3dmore.js
+  'polysolid', 'array3d',
+  // solidface.js
+  'solidPresspull', 'convToSolid',
   // sweeptray.js
   'sweep3d', 'trayDefine', 'tray3d', 'trayFill',
   // tccview.js

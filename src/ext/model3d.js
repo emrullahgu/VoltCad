@@ -13,18 +13,20 @@ import { t, tn, parseNum, numLocale } from '../i18n.js';
 /** Geçerli yükseklik / kalınlık (AutoCAD ELEVATION / THICKNESS sistem değişkenleri karşılığı; oturum boyunca) */
 const cur = { elevation: 0, thickness: 0 };
 registerDocState({ key: 'model3d', save: () => ({ ...cur }), restore: (doc, st) => { Object.assign(cur, st || { elevation: 0, thickness: 0 }); } }); // Ü5.9: ELEV / THICKNESS her çizimin
+/** Yeni nesnelerin geçerli yüksekliği (ELEV) */
+export const currentElevation = () => cur.elevation;
 const f = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d });
 const num = (s) => { const v = parseNum(String(s ?? '').trim()); return Number.isFinite(v) ? v : null; };
 const refreshProps = () => { const H = getHost(); H?.editor.selectionChanged(); };
 
 // ---------------------------------------------------------------- komutlar
 registerCommand(['ELEV', 'ELEVATION', 'YUKSEKLIK', 'YÜKSEKLIK', 'YÜKSEKLİK'], 'm3dElev');
-registerCommand(['EXTRUDE', 'EXT', 'EXTR'], 'm3dExtrude');
+registerCommand(['EXTRUDEAG', 'EXTRUDEAĞ', 'EXTRUDEMESH'], 'm3dExtrude'); // EXTRUDE artık katı üretir (solid3d.js); kalınlık/3DFACE seçeneği buraya gelir
 registerCommand(['3DFACE', '3F', '3BYUZ', '3BYÜZ'], 'm3dFace');
 registerCommand(['VSCURRENT', 'VS', 'GORSELSTIL', 'GÖRSELSTIL', 'GÖRSELSTİL'], 'm3dVs');
 
 registerMenuItem({ label: t('3B: Yükseklik / kalınlık (ELEV)…'), kbd: 'ELEV', run: () => getHost().editor.run('ELEV') });
-registerMenuItem({ label: t('3B: Kapalı profili yükselt (EXTRUDE)'), kbd: 'EXTRUDE', run: () => getHost().editor.run('EXTRUDE') });
+registerMenuItem({ label: t('3B: Kapalı profile kalınlık / 3DFACE yüzleri (EXTRUDEAG)'), kbd: 'EXTRUDEAG', run: () => getHost().editor.run('EXTRUDEAG') });
 registerMenuItem({ label: t('3B: 3DFACE yüz çiz'), kbd: '3DFACE', run: () => getHost().editor.run('3DFACE') });
 registerMenuItem({ label: t('3B: Görsel stil (VSCURRENT)'), kbd: 'VS', run: () => getHost().editor.run('VSCURRENT') });
 

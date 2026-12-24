@@ -169,13 +169,14 @@ const app = {
   spaceDown: false,
   prompt(msg, spec) { renderPrompt($('#cmdPrompt'), msg, spec); }, // Ü1.2: spec varsa seçenekler tıklanabilir
   message: toast,
-  onSelection: () => { updateStatus(); renderProps(); onSlChange?.(); },
+  onSelection: () => { updateStatus(); renderProps(); onSlChange?.(); app.on3DSelection?.(); },
   onCursor: (c, snap) => {
     const u = editor.ucs ? editor.toU(c) : c;
     $('#stCoords').textContent = `${editor.ucs ? 'UCS ' : ''}X ${fmt(u[0], 3)}  Y ${fmt(u[1], 3)}`;
     $('#stSnap').textContent = snap ? { end: t('Uç nokta'), mid: t('Orta nokta'), center: t('Merkez'), ins: t('Ekleme noktası'), node: t('Nokta'), int: t('Kesişim'), quad: t('Çeyrek') }[snap.k] || '' : '';
   },
   onTool: (name) => {
+    if (app.in3D) v3?.render();
     document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('active', (b.dataset.cmd === (name || 'select'))));
     document.querySelectorAll('.sym-btn').forEach((b) => b.classList.toggle('active', name === 'symbol' && b.dataset.name === app.activeSymbol));
     $('#canvasWrap').classList.toggle('drawing', !!name && name !== 'pan');
@@ -1301,16 +1302,18 @@ app.toggle3D = async (force) => {
       v3wrap = h('div', { class: 'view3d-wrap' });
       const bar = h('div', { class: 'view3d-bar' },
         ...[['iso', t('İzometrik')], ['isoNE', t('İzo KD')], ['top', t('Üst')], ['front', t('Ön')], ['back', t('Arka')], ['right', t('Sağ')], ['left', t('Sol')]].map(([k, l]) => h('button', { class: 'btn small', onclick: () => v3.view(k) }, l)),
-        h('button', { class: 'btn small', onclick: () => { v3.build(doc); } }, t('Yenile')),
+        h('button', { class: 'btn small', onclick: () => { v3.refresh(doc); } }, t('Yenile')),
         h('button', { class: 'btn small primary', onclick: () => app.toggle3D(false) }, '2B'));
       v3wrap.append(bar);
       $('#canvasWrap').append(v3wrap);
       v3 = new Viewer3D(v3wrap, renderer);
     }
+    const keep = app.in3D === true; // 3B zaten açık: kamera korunur (VSCURRENT, HIDE, görünüm komutları)
     v3wrap.classList.remove('hidden');
     app.in3D = true;
     v3.resize();
-    const st = v3.build(doc);
+    const st = v3.build(doc, { keep });
+    if (keep) return;
     toast(t('3B: {faces} yüz, {segs} çizgi parçası{solidsNote}. Döndür: sol tık, kaydır: sağ tık, yakınlaştır: teker', { faces: st.faces, segs: st.segs, solidsNote: st.solids ? t(' — {solids} 3DSOLID/REGION gösterilemedi (ACIS verisi okunamıyor)', { solids: st.solids }) : '' }));
   } catch (err) { console.error(err); toast(t('3B görünüm açılamadı: {msg}', { msg: err.message }), true); } finally { busy(false); }
 };

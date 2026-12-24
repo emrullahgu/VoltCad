@@ -12,6 +12,7 @@
 //   Edge = {idx, sv: [x,y,z] | null, ev: [x,y,z] | null, curve: Curve | null, reversed}
 //   Surface = {kind: 'plane'|'cone'|'sphere'|'torus'|'spline'|<başka>, …parametreler}
 //   Curve = {kind: 'straight'|'ellipse'|'intcurve'|<başka>, …}
+import { readBs3 } from './bs3.js';
 import { t } from '../i18n.js';
 
 // ---------------------------------------------------------------- belirteçler
@@ -266,7 +267,7 @@ export function readCurve(rec, version) {
       if (!finite3(center) || !finite3(normal) || !finite3(major)) return { kind: 'bad', name: rec.name };
       return { kind, center, normal, major, ratio: Number.isFinite(ratio) && ratio > 0 ? ratio : 1 };
     }
-    default: return { kind, name: rec.name }; // intcurve (spline kesişim eğrisi) vb.
+    default: return { kind, name: rec.name, bs3: readBs3(rec.data) }; // intcurve (spline kesişim eğrisi) vb.
   }
 }
 
