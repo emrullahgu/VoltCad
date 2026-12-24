@@ -56,5 +56,122 @@
   "Yeniden adlandır…": "Rename…",
   "Nesneleri seçin <tüm çizim>": "Select objects <entire drawing>",
   "Blok eklemesi yok": "No block references",
-  "Blok sayımı (BCOUNT)": "Block count (BCOUNT)"
+  "Blok sayımı (BCOUNT)": "Block count (BCOUNT)",
+  "İki blok aynı: {name}": "The two blocks are the same: {name}",
+  "Dosyanın model alanı boş": "The model space of the file is empty",
+  "Blok adını (ya da dosya yolunu) girin veya [?]": "Enter block name (or file path) or [?]",
+  "{n} ad değiştirildi: {from} → {to}": {
+    "one": "{n} name changed: {from} → {to}",
+    "other": "{n} names changed: {from} → {to}"
+  },
+  "Dosyada \"{name}\" adlı blok da var: dosyanın tamamı \"{as}\" adıyla eklenir": "The file also contains a block named \"{name}\": the whole file is inserted as \"{as}\"",
+  "\"{name}\" bloğu çizimde zaten var.": "The block \"{name}\" already exists in the drawing.",
+  "Çizimdeki tanımı kullan": "Use the definition in the drawing",
+  "Dosya yolu doğrudan okunamadı: dosyayı pencereden seçin": "The file path could not be read directly: select the file in the dialog",
+  "Dosyayı blok olarak ekle…": "Insert file as block…",
+  "Değiştirilecek bloğun adını girin": "Enter name of the block to replace",
+  "Yerine konacak bloğun adını girin": "Enter name of the replacement block",
+  "\"{name}\" bloğunun değiştirilecek eklemesi yok": "There are no replaceable inserts of block \"{name}\"",
+  "Blok değiştir: {from} → {to}": "Replace block: {from} → {to}",
+  "{n} ekleme değiştirildi: {from} → {to}": {
+    "one": "{n} insert replaced: {from} → {to}",
+    "other": "{n} inserts replaced: {from} → {to}"
+  },
+  "Hangi eklemeler değişsin?": "Which inserts should be replaced?",
+  "Yeni rengi girin": "Enter new color",
+  "Çizgi tipi çizimde yok: {name}": "Linetype is not in the drawing: {name}",
+  "Katman çizimde yok: {name}": "Layer is not in the drawing: {name}",
+  "Özellikli parçala (XPLODE)": "Explode with properties (XPLODE)",
+  "{n} nesne parçalanamadı": {
+    "one": "{n} object could not be exploded",
+    "other": "{n} objects could not be exploded"
+  },
+  "Parçalama seçeneğini girin": "Enter an explode option",
+  "{n} nesne seçildi. Seçenek girin": {
+    "one": "{n} object selected. Enter an option",
+    "other": "{n} objects selected. Enter an option"
+  },
+  "Bu noktada nesne yok": "No object at this point",
+  "İç nesne kopyala (NCOPY)": "Copy nested objects (NCOPY)",
+  "Kopyalanacak iç nesneleri seçin": "Select nested objects to copy",
+  "yerinde kopyala": "copy in place",
+  "E": "Y",
+  "H": "N",
+  "Kipler: Görünmez={i} Sabit={c} Doğrula={v} Ön ayarlı={p} Konum kilitli={l}. Değiştirilecek kipi girin": "Modes: Invisible={i} Constant={c} Verify={v} Preset={p} Lock position={l}. Enter an option to change",
+  "bitti": "done",
+  "Öznitelik etiketini girin": "Enter attribute tag name",
+  "Öznitelik istemini girin": "Enter attribute prompt",
+  "Sabit öznitelik değerini girin": "Enter constant attribute value",
+  "Varsayılan öznitelik değerini girin": "Enter default attribute value",
+  "Yazının başlangıç noktasını belirtin": "Specify start point of text",
+  "Hizalama seçeneğini girin": "Enter a justification option",
+  "Yazı stili adını girin": "Enter text style name",
+  "Yazı stili çizimde yok: {name}": "Text style is not in the drawing: {name}",
+  "Yüksekliği belirtin": "Specify height",
+  "Yazının dönme açısını belirtin": "Specify rotation angle of text",
+  "Blok adı kalıbını girin": "Enter block name specification",
+  "Öznitelik etiketi kalıbını girin": "Enter attribute tag specification",
+  "Öznitelik değeri kalıbını girin (boş değer: \\)": "Enter attribute value specification (empty value: \\)",
+  "Öznitelikli blokları seçin": "Select blocks with attributes",
+  "Koşula uyan öznitelik yok": "No attribute matches the criteria",
+  "{n} öznitelik seçildi": {
+    "one": "{n} attribute selected",
+    "other": "{n} attributes selected"
+  },
+  "Değiştirilecek metni girin": "Enter string to change",
+  "Yeni metni girin": "Enter new string",
+  "Yalnız ekranda seçilen öznitelikler mi değişsin?": "Edit only attributes selected on screen?",
+  "Öznitelikleri toplu düzenle": "Edit attributes globally",
+  "{n} eklemenin öznitelikleri değişti": {
+    "one": "Attributes of {n} insert changed",
+    "other": "Attributes of {n} inserts changed"
+  },
+  "{n} değişiklik yapıldı": {
+    "one": "{n} change made",
+    "other": "{n} changes made"
+  },
+  "{tag} = \"{value}\" ({i}/{n}). Seçenek girin": "{tag} = \"{value}\" ({i}/{n}). Enter an option",
+  "Değer nasıl değişsin?": "How should the value change?",
+  "Yeni öznitelik değerini girin": "Enter new attribute value",
+  "Yeni yazı noktasını belirtin": "Specify new text insertion point",
+  "değişmez": "no change",
+  "Yeni yüksekliği girin": "Enter new height",
+  "Yeni açıyı girin": "Enter new angle",
+  "Öznitelikler tek tek mi düzenlensin?": "Edit attributes one at a time?",
+  "Bu blokta öznitelik tanımı yok: {name}": "This block has no attribute definitions: {name}",
+  "{n} eklemenin özniteliği güncellendi": {
+    "one": "Attribute of {n} insert updated",
+    "other": "Attribute of {n} inserts updated"
+  },
+  "Toplu öznitelik: {tag}": "Global attribute edit: {tag}",
+  "{n} ekleme bulundu. Hepsi değişsin mi?": {
+    "one": "{n} insert found. Change all?",
+    "other": "{n} inserts found. Change all?"
+  },
+  "Etiketi girin ({tags})": "Enter tag ({tags})",
+  "Öznitelikli bloğu seçin": "Select a block with attributes",
+  "Blok adını girin": "Enter block name",
+  "Çıktı dosyasının adını girin": "Enter name of output file",
+  "Var olan bloğun adını girin (=: dosya adıyla aynı blok, *: tüm çizim)": "Enter name of existing block (=: same block name as the file, *: whole drawing)",
+  "yeni çizim tanımla": "define new drawing",
+  "Düzenlenecek blok eklemesini seçin": "Select the block insert to edit",
+  "Blok değişikliklerini kaydet ya da vazgeç": "Save or discard the block changes",
+  "Nesneler bloğa eklensin mi, bloktan çıkarılsın mı?": "Add objects to the block or remove them from it?",
+  "{n} nesne bloğa katıldı": {
+    "one": "{n} object added to the block",
+    "other": "{n} objects added to the block"
+  },
+  "{n} nesne bloktan çıkarıldı": {
+    "one": "{n} object removed from the block",
+    "other": "{n} objects removed from the block"
+  },
+  "Çizimde blok tanımı yok. Bir DWG / DXF / VCAD dosyasını blok olarak ekleyebilirsiniz.": "There are no block definitions in the drawing. You can insert a DWG / DXF / VCAD file as a block.",
+  "Dosyadan ekle…": "Insert from file…",
+  "DWG, DXF ya da VCAD dosyasının tamamını blok olarak ekler": "Inserts a whole DWG, DXF or VCAD file as a block",
+  "Bloğa kat: {name}": "Add to block: {name}",
+  "Bloktan çıkar: {name}": "Remove from block: {name}",
+  "ATTEDIT — Öznitelikli blok seçin (Enter: bitir):": "ATTEDIT — Select a block with attributes (Enter: finish):",
+  "Blok değiştir": "Replace block",
+  "İç nesne kopyala": "Copy nested objects",
+  "Özellikli parçala": "Explode with properties"
 }
