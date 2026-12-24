@@ -5,7 +5,7 @@
 import { mul, translate, rotate, scale, tess, textWidth, I, LW_TABLE } from '../geometry.js';
 import { layoutMText } from '../text/mtextlayout.js';
 import { hexToRgb } from '../colors.js';
-import { isTable, nRows, nCols, cellAt, covered, mergeRoot, merges, cellFormat, edgeStyle, tableStyleOf, minRow, rowClass, recalc } from './model.js';
+import { isTable, nRows, nCols, cellAt, covered, mergeRoot, merges, cellFormat, edgeStyle, tableStyleOf, minRow, rowClass, recalc, holdMerges } from './model.js';
 
 /** Tablonun geçerli stili: tablo stili × tablo ölçeği (T.k) + tabloya özgü hücre boşlukları (T.hm, T.vm) */
 export function styleFor(doc, T) {
@@ -70,7 +70,8 @@ export function neededHeight(doc, T, S, r, c) {
   return textExtent(doc, x.t, f, Math.max(w, f.h)).h + 2 * S.vm;
 }
 /** Metne sığmayan satırları büyütür (hiç küçültmez; AutoCAD da satırı içerik kadar büyütür). Değişen satır sayısı döner. */
-export function growRows(doc, T, S, r1 = 0, r2 = nRows(T) - 1) {
+export function growRows(doc, T, S, r1 = 0, r2 = nRows(T) - 1) { return holdMerges(T, () => growNow(doc, T, S, r1, r2)); }
+function growNow(doc, T, S, r1, r2) {
   let n = 0;
   for (let r = r1; r <= r2; r++) {
     let need = 0;
@@ -83,7 +84,8 @@ export function growRows(doc, T, S, r1 = 0, r2 = nRows(T) - 1) {
 /** Satır yüksekliklerini içeriğin gerektirdiği en küçük değere indirir */
 export function fitRows(doc, T, S, r1 = 0, r2 = nRows(T) - 1) { for (let r = r1; r <= r2; r++) T.rows[r] = minRow(S[rowClass(T, r)], S) * 1e-6; growRows(doc, T, S, r1, r2); }
 /** Sütunları en uzun satırlarına göre genişletir / daraltır (en az 2 yazı yüksekliği) */
-export function fitCols(doc, T, S, c1 = 0, c2 = nCols(T) - 1) {
+export function fitCols(doc, T, S, c1 = 0, c2 = nCols(T) - 1) { holdMerges(T, () => fitNow(doc, T, S, c1, c2)); }
+function fitNow(doc, T, S, c1, c2) {
   for (let c = c1; c <= c2; c++) {
     let w = 0;
     for (let r = 0; r < nRows(T); r++) {
@@ -107,7 +109,8 @@ export function colorProps(c) {
 }
 
 /** Tablonun blok varlıkları (yerel koordinat) */
-export function tableEntities(doc, T, S) {
+export function tableEntities(doc, T, S) { return holdMerges(T, () => entitiesNow(doc, T, S)); }
+function entitiesNow(doc, T, S) {
   const out = [], nr = nRows(T), nc = nCols(T);
   const base = (p) => ({ layer: '0', lineType: 'ByBlock', lineweight: 30, ...p });
   // 1) zemin

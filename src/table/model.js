@@ -74,7 +74,7 @@ export function newTable({ rows = 2, cols = 3, style = 'Standard', st, grid = nu
   for (let c = 0; c < nc; c++) T.cols.push(pos(colW, 63.5));
   for (let r = 0; r < nr; r++) { T.rows.push(minRow(classStyle(S, T, r), S, rowLines)); T.cells.push(new Array(nc).fill(null)); }
   if (!T.nt && nc > 1) put(T, 0, 0).ms = [1, nc];
-  for (let r = 0; grid && r < Math.min(nr, grid.length); r++) for (let c = 0; c < Math.min(nc, grid[r].length); c++) if (grid[r][c] !== '' && grid[r][c] != null && !covered(T, r, c)) setText(T, r, c, grid[r][c]);
+  if (grid) holdMerges(T, () => { for (let r = 0; r < Math.min(nr, grid.length); r++) for (let c = 0; c < Math.min(nc, grid[r].length); c++) if (grid[r][c] !== '' && grid[r][c] != null && !covered(T, r, c)) setText(T, r, c, grid[r][c]); });
   return T;
 }
 /** Bir satırın en az yüksekliği (AutoCAD: h × 4/3 + 2 × dikey boşluk; her ek satır 5/3 h) */
@@ -97,8 +97,15 @@ export function mergeRoot(T, r, c) {
   const m = mergeMap(T).get(r * MAX_COLS * 4 + c);
   return m || { r, c, rs: 1, cs: 1 };
 }
-const maps = new WeakMap();
+const maps = new WeakMap(), held = new WeakSet();
+/** fn süresince birleşim haritası yeniden denetlenmez: birleşimleri DEĞİŞTİRMEYEN toplu geçişler için (büyük tabloda her sorguda bütün hücreleri taramamak) */
+export function holdMerges(T, fn) {
+  if (held.has(T)) return fn();
+  mergeMap(T); held.add(T);
+  try { return fn(); } finally { held.delete(T); }
+}
 function mergeMap(T) {
+  if (held.has(T)) return maps.get(T).map;
   // hücre içeriği yerinde değişebildiğinden anahtar birleşim listesinin özetidir
   const L = [];
   for (let r = 0; r < T.cells.length; r++) for (let c = 0; c < (T.cells[r]?.length || 0); c++) { const m = T.cells[r][c]?.ms; if (m && (m[0] > 1 || m[1] > 1)) L.push([r, c, m[0], m[1]]); }
@@ -129,7 +136,7 @@ export function expandRange(T, R) {
   return o;
 }
 /** Aralıktaki görünen hücreler (birleşimin yalnız kökü) */
-export function eachCell(T, R, fn) { for (let r = R.r1; r <= R.r2; r++) for (let c = R.c1; c <= R.c2; c++) if (!covered(T, r, c)) fn(r, c); }
+export function eachCell(T, R, fn) { holdMerges(T, () => { for (let r = R.r1; r <= R.r2; r++) for (let c = R.c1; c <= R.c2; c++) if (!covered(T, r, c)) fn(r, c); }); }
 
 // ---------------------------------------------------------------- metin
 
@@ -155,23 +162,33 @@ export function setText(T, r, c, s) {
 export const colName = (c) => { let s = ''; for (c++; c > 0; c = Math.floor((c - 1) / 26)) s = String.fromCharCode(65 + ((c - 1) % 26)) + s; return s; };
 export const cellRef = (r, c) => colName(c) + (r + 1);
 const NUM = /^[-+]?(\d+([.,]\d+)?|\d{1,3}(\.\d{3})+(,\d+)?|\d{1,3}(,\d{3})+(\.\d+)?|[.,]\d+)$/;
-/** Hücre metni → sayı (ondalık nokta ya da virgül, binlik ayırıcılı); sayı değilse null */
-export function parseNumber(s) {
+/** 1.250 / 12,500: tek ayırıcı ve ardından tam üç hane — ondalık da binlik de olabilir */
+const AMBIG = /^[-+]?[1-9]\d{0,2}([.,])\d{3}$/;
+/** Hücre metni → sayı (ondalık nokta ya da virgül, binlik ayırıcılı); sayı değilse null. sep: tablonun ondalık ayırıcısı (1.250 → ',' ise 1250, değilse 1,25) */
+export function parseNumber(s, sep = null) {
   s = String(s ?? '').replace(/[\s\u00a0]/g, '');
   if (!NUM.test(s)) return null;
   const d = s.lastIndexOf('.'), v = s.lastIndexOf(',');
   if (d >= 0 && v >= 0) s = d > v ? s.replace(/,/g, '') : s.replace(/\./g, '').replace(',', '.');
-  else if ((s.match(/[.,]/g) || []).length > 1) s = s.replace(/[.,]/g, '');
+  else if ((s.match(/[.,]/g) || []).length > 1 || (sep && AMBIG.test(s) && !s.includes(sep))) s = s.replace(/[.,]/g, '');
   else s = s.replace(',', '.');
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
 }
 export const FORMULA_ERROR = '####';
-/** Tablonun ondalık ayırıcısı: T.ds, yoksa hücrelerde yalnız virgüllü sayı varsa ',' */
+/** Tablonun ondalık ayırıcısı: T.ds, yoksa hücrelerdeki sayılardan. Kesin yazımlar (2,5 · 1.250,00) belirler; yalnız 1,250 gibi iki anlamlılar varsa ayırıcı ondalık sayılır */
 export function decimalSep(T) {
   if (T.ds) return T.ds;
-  for (const row of T.cells) for (const x of row || []) if (x && !x.f && /^[-+]?\d+(\.\d{3})*,\d+$/.test(cellPlain(x).trim())) return ',';
-  return '.';
+  let comma = 0, dot = 0, weak = false;
+  for (const row of T.cells) for (const x of row || []) {
+    if (!x?.t || x.f) continue;
+    const s = cellPlain(x).replace(/[\s\u00a0]/g, '');
+    if (!/[.,]/.test(s) || !NUM.test(s)) continue;
+    if (AMBIG.test(s)) { weak ||= s.includes(','); continue; }
+    const d = s.lastIndexOf('.'), v = s.lastIndexOf(','), many = (s.match(/[.,]/g) || []).length > 1;
+    if (d >= 0 && v >= 0 ? v > d : many ? d >= 0 : v >= 0) comma++; else dot++;
+  }
+  return comma || dot ? (comma >= dot ? ',' : '.') : weak ? ',' : '.';
 }
 export function formatNumber(v, dec, sep = '.') {
   let s = dec != null ? v.toFixed(Math.min(8, Math.max(0, dec))) : String(+v.toFixed(4));
@@ -180,14 +197,15 @@ export function formatNumber(v, dec, sep = '.') {
   return sep === ',' ? s.replace('.', ',') : s;
 }
 /** Formülleri yeniden hesaplar; hücre metinleri (t) yenilenir. Değişen hücre sayısı döner. */
-export function recalc(T) {
+export function recalc(T) { return holdMerges(T, () => recalcNow(T)); }
+function recalcNow(T) {
   const memo = new Map(), nc = nCols(T), nr = nRows(T), sep = decimalSep(T);
   let n = 0;
   const value = (r, c) => {
     if (r < 0 || c < 0 || r >= nr || c >= nc) return null;
     const x = cellAt(T, r, c);
     if (!x || (covered(T, r, c))) return null;
-    if (!x.f) { const s = cellPlain(x).trim(); if (!s) return null; const v = parseNumber(s); return v == null ? s : v; }
+    if (!x.f) { const s = cellPlain(x).trim(); if (!s) return null; const v = parseNumber(s, sep); return v == null ? s : v; }
     const k = r * MAX_COLS * 4 + c;
     if (memo.has(k)) return memo.get(k);
     memo.set(k, FAIL); // döngü: kendine dönen başvuru hata verir
@@ -432,7 +450,7 @@ function guessDelim(s) {
   return a > 1 ? ';' : b > 1 ? ',' : '\t';
 }
 /** Tablo → satırlar (görünen değerler; birleşik hücrenin örtülen alanı boş) */
-export function toGrid(T) { return T.rows.map((_, r) => T.cols.map((__, c) => (covered(T, r, c) ? '' : cellPlain(cellAt(T, r, c))))); }
+export function toGrid(T) { return holdMerges(T, () => T.rows.map((_, r) => T.cols.map((__, c) => (covered(T, r, c) ? '' : cellPlain(cellAt(T, r, c)))))); }
 /** CSV (TABLEEXPORT): hücrelerin görünen değerleri */
 export function toCsv(T, delim = ';') {
   const q = (s) => (s.includes(delim) || /["\r\n]/.test(s) || /^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
@@ -446,12 +464,32 @@ export function pasteGrid(T, r0, c0, grid, { grow = true } = {}) {
   if (grow && nc > nCols(T)) insertCols(T, nCols(T), nc - nCols(T));
   let skipped = 0;
   const r2 = Math.min(nr, nRows(T)) - 1, c2 = Math.min(nc, nCols(T)) - 1;
-  for (let r = r0; r <= r2; r++) for (let c = c0; c <= c2; c++) {
+  holdMerges(T, () => { for (let r = r0; r <= r2; r++) for (let c = c0; c <= c2; c++) {
     const s = grid[r - r0][c - c0];
     if (covered(T, r, c) || cellAt(T, r, c)?.lk) { if (s) skipped++; continue; }
     setText(T, r, c, s);
-  }
+  } });
   return { r1: r0, c1: c0, r2, c2, skipped: skipped + (grid.length * grid[0].length - (r2 - r0 + 1) * (c2 - c0 + 1)) };
+}
+/** Kopyalanan aralık (pencere içi pano): metin + hücreler; formül ve biçim de taşınır. cut: başvurular kaymaz */
+export function copyCells(T, R, cut = false) {
+  const cells = [];
+  for (let r = R.r1; r <= R.r2; r++) cells.push(Array.from({ length: R.c2 - R.c1 + 1 }, (_, k) => { const x = covered(T, r, R.c1 + k) ? null : cellAt(T, r, R.c1 + k); return x && clone({ ...(x.t != null ? { t: x.t } : {}), ...(x.f ? { f: x.f } : {}), ...(x.blk ? { blk: x.blk } : {}), ...fmtOf(x) }); }));
+  return { r: R.r1, c: R.c1, cells, cut };
+}
+/** copyCells sonucunu X aralığına yazar (küçükse yinelenir). Birleşimin altı ve kilitli hücre atlanır; kenarlık taşınmaz. */
+export function pasteCells(T, X, clip) {
+  const h = clip.cells.length, w = clip.cells[0]?.length || 0;
+  if (!h || !w) return;
+  holdMerges(T, () => { for (let r = X.r1; r <= X.r2; r++) for (let c = X.c1; c <= X.c2; c++) {
+    const old = cellAt(T, r, c), i = (r - X.r1) % h, j = (c - X.c1) % w, src = clip.cells[i][j];
+    if (covered(T, r, c) || old?.lk) continue;
+    const x = clone(src) || {};
+    delete x.b; if (old?.b) x.b = old.b; if (old?.ms) x.ms = old.ms;
+    if (x.f && !clip.cut) x.f = moveRefs(x.f, r - (clip.r + i), c - (clip.c + j));
+    T.cells[r][c] = x;
+    tidy(T, r, c);
+  } });
 }
 /** Aşağı / sağa doldur: ilk satır (sütun) seçimin kalanına; formül başvuruları kayar */
 export function fillRange(T, R, dir = 'down') {

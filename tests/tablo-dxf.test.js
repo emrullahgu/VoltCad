@@ -205,3 +205,17 @@ test('başka program blok yazısını değiştirdiyse XDATA modeli kullanılmaz'
   const w = writeDxf2004(doc, {}), d2 = open((w.text ?? w).replace(/\nESKI(\r?\n)/, '\nYENI$1')), e = [...d2.items.values()][0].e;
   assert.ok(!e._tbl); assert.equal(txt(toTable(d2, e)._tbl, 1, 0), 'YENI', 'çizimden yeniden kurulur');
 });
+
+test('dosyanın kendi TABLESTYLE\'ı değiştirilince DXF gidiş dönüşünde eski hale dönmez; rapora girer', () => {
+  const doc = open(FX);
+  assert.equal(saveReport(doc, { patch: true }).converted.TABLESTYLE, undefined, 'dokunulmayan stil rapora girmez');
+  const s = structuredClone(styleTable(doc)); s.tbl['Pano stili'].data.h = 7; s.tbl.Bos = { ...defaultTableStyle('Bos'), hm: 9 };
+  applyTableStyles(doc, s, 's');
+  const r = saveReport(doc, { patch: true }); assert.equal(r.converted.TABLESTYLE, 1); assert.equal(r.lost.TABLESTYLE, 1, 'kullanılmayan yeni stil DXF\'e yazılmaz');
+  const d2 = open(save(doc)); assert.equal(d2.tableStyles.tbl['Pano stili'].data.h, 7);
+  assert.equal(open(save(d2)).tableStyles.tbl['Pano stili'].data.h, 7, 'ikinci kayıtta da kalır');
+  // değiştirilmeyen stil: başka programın TABLESTYLE'da yaptığı değişiklik geçerlidir
+  const d3 = open(FX), [it] = tables(d3); d3.modifyIds('d', [it.id], (e) => setText(e._tbl, 1, 0, 'Q'));
+  const out = save(d3).replace(/(AcDbTableStyle[\s\S]*?\r?\n140\r?\n)3\.0/, '$18.0'); assert.equal(open(out).tableStyles.tbl['Pano stili'].data.h, 8);
+  const d4 = new CadDocument(); d4.addEntities('t', [tableInsert(d4, newTable({ rows: 3, cols: 2 }), [0, 0])]); assert.equal(saveReport(d4).converted.TABLESTYLE, undefined);
+});

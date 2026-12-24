@@ -19,6 +19,8 @@ Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancalar�
 - Yazmaya başlamak hücreyi değiştirir, F2 düzenler, Enter alta, Sekme sağa geçer (son hücrede yeni satır), Alt+Enter hücrede satır açar.
 - Satır / sütun ekleme ve silme, birleştirme (tümü, satır satır, sütun sütun) ve çözme, hizalama, yazı stili, yükseklik, 90° dönüş, yazı ve zemin rengi, kenarlık (kalınlık, renk), kilit, aşağı / sağa doldurma.
 - Excel ile iki yönlü kopyala / yapıştır (sekmeyle ayrılmış; tırnaklı ve çok satırlı hücreler). Gerekirse satır ve sütun eklenir. Birleşik ya da kilitli hücreye düşen değerler yazılmaz ve sayısı bildirilir.
+- Düzenleyicide kopyalanan hücreler formül ve biçimiyle yapışır (başvurular kayar, kesilende kaymaz; kenarlık taşınmaz). Dışarıya görünen değerler gider.
+- Sayılar: ondalık ayırıcı tablodaki kesin yazımlardan bulunur (`2,5`, `1.250,00`); buna göre `1.250` virgüllü tabloda 1250'dir. Tabloda yalnız `1.250` gibi iki anlamlı sayılar varsa ayırıcı ondalık sayılır (1,25).
 - Formül: `=SUM(A1:A5)`, `AVERAGE`, `COUNT`, `MAX`, `MIN` (Türkçe `TOPLA`, `ORTALAMA`… da olur), dört işlem, `^`, ayraç. Başvurular satır / sütun eklenince ve silinince kayar. Hatalı ya da döngülü formül `####` gösterir.
 - Pencerenin kendi geri al / yinele'si vardır. **Tamam** bütün değişikliği tek geri alma adımı olarak uygular. Kaydedilmemiş değişiklikte ilk Esc uyarır.
 
@@ -39,6 +41,7 @@ Tablo, `_tbl` modelini taşıyan bir INSERT'tir; çizimi `*U…` bloğunda tutul
 | Yalnız taşınan, döndürülen, katmanı değişen ACAD_TABLE | ACAD_TABLE kalır, yalnız bu değerler değişir |
 | Hücresi düzenlenen ya da yeni eklenen tablo | INSERT + blok. Model VOLTCAD XDATA'sında durur, VoltCAD yine tablo olarak açar. Kayıt raporunda ACAD_TABLE "dönüştürüldü" görünür |
 | Yama dışı yazım (yeni dosya, DWG, eski sürüm) | INSERT + blok |
+| Yeni ya da değiştirilen tablo stili | Kaynaktaki TABLESTYLE eski haliyle kalır; yeni hali, stili kullanan tabloların XDATA'sında durur ve VoltCAD açınca geçerli olur (raporda "dönüştürüldü"). Hiçbir tablonun kullanmadığı yeni stil DXF'e yazılmaz (raporda "kaybolan"); `.vcad` saklar |
 
 Başka bir program blok yazılarını değiştirirse XDATA'daki eski model kullanılmaz; tablo çizimden yeniden kurulur.
 
@@ -48,5 +51,6 @@ Başka bir program blok yazılarını değiştirirse XDATA'daki eski model kulla
 - DXF okuma ve hücre çizimi, depodaki tek AutoCAD tablosuyla (`samples/example_2000.dxf`, 20 × 9) karşılaştırıldı: çizgi toplamı ve yazı yerleri aynı. Birleşim, renk, kenarlık ve formül alanları yalnız elle kurulan örnekle sınandı. Yazılan dosya AutoCAD'de açılıp denenmedi.
 - Okunmayanlar: tablo geneline verilen hücre biçimleri (boşluk, yön ve gizli başlıklar okunur), hücrenin gerçek (RGB) rengi, veri bağlantıları. Blok tanımının içindeki ve aynalanmış ACAD_TABLE düzenlenebilir tabloya çevrilmez.
 - DWG'den gelen tablo ilk düzenlemede çizgi ve yazılarından kurulur: yalnız yatay / düşey çizgili ızgaralar; formüller sonuç değeriyle gelir.
+- Geçerli tablo stili (`CTABLESTYLE`) DXF'te saklanmaz.
 - XDATA nesne başına yaklaşık 16 KB'dir. Model sığmazsa DXF'te yalnız çizim kalır; `.vcad` etkilenmez.
-- Hücreler doğrudan tuvalde değil pencerede düzenlenir. Tek hücreli tutamaç ve tablo bölme (sayfalara ayırma) yoktur. Sayım tablosu (`COUNTTABLE`) kendiliğinden güncellendiği için düzenlenmez.
+- Hücreler doğrudan tuvalde değil pencerede düzenlenir. 1000 satır × 10 sütunluk tabloda bir değişiklik yaklaşık yarım saniye sürer. Tek hücreli tutamaç ve tablo bölme (sayfalara ayırma) yoktur. Sayım tablosu (`COUNTTABLE`) kendiliğinden güncellendiği için düzenlenmez.

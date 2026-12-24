@@ -135,3 +135,14 @@ test('tutamaç: döndürülmüş tabloda sütun ve satır çizgisi; tek geri alm
   doc.undo(); assert.deepEqual(doc.items.get(id).e._tbl.cols, [30, 30, 30]);
   assert.equal(entityGrips({ type: 'INSERT', name: 'x', insertionPoint: { x: 0, y: 0 } }, { doc }).some((x) => x.k.startsWith('t')), false);
 });
+
+test('düzenleyicide kopyala / yapıştır formülü taşır; dışarıdan gelen metin değer olarak girer', async () => {
+  const { doc, H } = env(), T0 = newTable({ rows: 4, cols: 2, nt: 1, nh: 1 }); setText(T0, 0, 0, '2'); setText(T0, 1, 0, '3'); setText(T0, 0, 1, '=A1*2');
+  const id = add(doc, T0), p = editTable(H, id, [70, -1]); await tick();
+  assert.equal(dlg.querySelector('.ref').textContent, 'B1');
+  let s; sink().fire('copy', { clipboardData: { setData: (_, v) => { s = v; } } }); assert.equal(s, '4');
+  key('ArrowDown'); sink().fire('paste', { clipboardData: { getData: () => s } });
+  key('ArrowDown'); sink().fire('paste', { clipboardData: { getData: () => '99' } });
+  btn('Tamam').click(); assert.equal(await p, true);
+  const T = doc.items.get(id).e._tbl; assert.equal(cellAt(T, 1, 1).f, '=A2*2'); assert.equal(cellPlain(cellAt(T, 1, 1)), '6'); assert.equal(cellAt(T, 2, 1).f, undefined); assert.equal(cellPlain(cellAt(T, 2, 1)), '99');
+});

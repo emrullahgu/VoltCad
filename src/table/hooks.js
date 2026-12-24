@@ -3,7 +3,7 @@
 import { registry as EXT, registerPrimFilter, registerTxHook, registerNativeHook, registerCollabField, registerLoadHook, registerXdataField, registerDxfWriter, registerGripProvider, getHost } from '../ext-api.js';
 import { tess, I } from '../geometry.js';
 import { t } from '../i18n.js';
-import { isTable, normalizeTableStyle, styleTable, nCols, nRows, sanitizeTable } from './model.js';
+import { isTable, normalizeTableStyle, styleTable, nCols, nRows, sanitizeTable, holdMerges } from './model.js';
 import { healTable, refreshTable, pruneTableBlocks, tableMatrix, invert, tableWidth, tableHeight, growRows, styleFor, tableEntities, neededHeight, restyledTables, tableInsert } from './geom.js';
 import { loadTables, mergeXdataStyles, writeTable, tableXdata, tableFromXdata } from './dxf.js';
 import { tableFromEntities } from './recon.js';
@@ -39,7 +39,7 @@ registerNativeHook({
   key: 'tablestyles',
   save: (doc) => (doc.tableStyles?.tbl ? { cur: doc.tableStyles.cur, tbl: doc.tableStyles.tbl } : undefined),
   load: (doc, d) => {
-    delete doc.tableStyles;
+    delete doc.tableStyles; delete doc._tblSrc;
     if (d?.tbl && typeof d.tbl === 'object') { const tbl = {}; for (const [n, s] of Object.entries(d.tbl)) tbl[n] = normalizeTableStyle(s, n); if (Object.keys(tbl).length) { doc.tableStyles = { cur: String(d.cur || 'Standard'), tbl }; styleTable(doc); } }
     for (const it of doc.items.values()) if (it.e._tbl) { const T = sanitizeTable(it.e._tbl); if (T) it.e._tbl = T; else delete it.e._tbl; }
     pruneTableBlocks(doc, new Set(doc.blocks.keys())); // önizleme / artık bloklar
@@ -102,7 +102,8 @@ const plain = (e) => isTable(e) && !((e.columnCount || 1) > 1 || (e.rowCount || 
 const minCol = (S) => 2 * S.hm + S.data.h * 0.5;
 
 /** (k, d) tutamaç değişikliği modele: tc/tr çizgi numarası, ts köşe; wide: yalnız o satır / sütun (tablo büyür). false: olmaz */
-export function dragTable(doc, T, k, d, wide = false) {
+export function dragTable(doc, T, k, d, wide = false) { return holdMerges(T, () => dragNow(doc, T, k, d, wide)); }
+function dragNow(doc, T, k, d, wide) {
   const S = styleFor(doc, T), n = +k.slice(2);
   if (k.startsWith('tc')) {
     if (n === nCols(T) && !wide) { const W = tableWidth(T), f = (W + d) / W; if (!(f > 0) || T.cols.some((w) => w * f < minCol(S))) return false; T.cols = T.cols.map((w) => w * f); return true; }

@@ -125,3 +125,22 @@ test('bozuk veri doğrulaması', () => {
   const T = sanitizeTable({ rows: [1, 1], cols: [1, 1], cells: [[{ ms: [1, 2], t: 'a' }, { ms: [2, 1] }], [{ ms: [5, 5] }, { c: 999, al: 3 }]] });
   assert.equal(merges(T).length, 1); assert.deepEqual(T.cells[1], [null, { al: 3 }]);
 });
+
+test('sayı yazımı: tek ayırıcılı üç hane tablonun ondalık ayırıcısına göre okunur', async () => {
+  const M = await import('../src/table/model.js');
+  const sum = (...g) => { const T = M.newTable({ rows: g.length + 1, cols: 1, nt: 1, nh: 1, grid: [...g, `=SUM(A1:A${g.length})`].map((x) => [x]) }); M.recalc(T); return M.cellPlain(M.cellAt(T, g.length, 0)); };
+  assert.equal(sum('1.250', '2,50'), '1252,5'); assert.equal(sum('1.250,00', '3.400'), '4650');
+  assert.equal(sum('1,234', '12.50'), '1246.5'); assert.equal(sum('1,234.50', '1,234'), '2468.5');
+  assert.equal(sum('0.125', '2,5'), '2,625', 'sıfırla başlayan binlik olamaz'); assert.equal(sum('1.250', '3'), '4.25', 'belirsizse ondalık'); assert.equal(sum('1,250', '3'), '4,25');
+});
+
+test('kopyalanan hücreler: formül kayar, kesilen kaymaz, biçim taşınır, kilitli hücre korunur', async () => {
+  const M = await import('../src/table/model.js');
+  const T = M.newTable({ rows: 4, cols: 3, nt: 1, nh: 1 });
+  M.setText(T, 0, 0, '1'); M.setText(T, 1, 0, '2'); M.setText(T, 0, 1, '=A1*10+$A$1'); M.setFormat(T, { r1: 0, c1: 1, r2: 0, c2: 1 }, { bg: 3, dec: 1 });
+  M.setText(T, 3, 1, 'kilit'); M.setFormat(T, { r1: 3, c1: 1, r2: 3, c2: 1 }, { lk: 1 });
+  M.pasteCells(T, { r1: 1, c1: 1, r2: 3, c2: 1 }, M.copyCells(T, { r1: 0, c1: 1, r2: 0, c2: 1 })); M.recalc(T);
+  assert.equal(M.cellAt(T, 1, 1).f, '=A2*10+$A$1'); assert.equal(M.cellPlain(M.cellAt(T, 1, 1)), '21.0'); assert.equal(M.cellAt(T, 1, 1).bg, 3); assert.equal(M.cellPlain(M.cellAt(T, 3, 1)), 'kilit');
+  M.pasteCells(T, { r1: 0, c1: 2, r2: 0, c2: 2 }, M.copyCells(T, { r1: 1, c1: 1, r2: 1, c2: 1 }, true));
+  assert.equal(M.cellAt(T, 0, 2).f, '=A2*10+$A$1');
+});

@@ -115,11 +115,12 @@ const KEEP = ['uid', 'handle', 'layer', 'color', 'colorIndex', 'colorName', 'lin
 /** Yükleme kancası: tablo stilleri ve ACAD_TABLE nesneleri. @returns {{tables, styles, failed}} */
 export function loadTables(db, doc) {
   const rep = { tables: 0, styles: 0, failed: 0 }, P = db?.pass;
-  delete doc.tableStyles;
+  delete doc.tableStyles; delete doc._tblSrc;
   const names = new Map();
   if (P?.tblObj?.styles?.length) {
     const tbl = {};
     for (const s of P.tblObj.styles) { const S = tableStyleFromPairs(s.name, s.rec); if (S) { tbl[S.name] = S; names.set(s.h, S.name); rep.styles++; } }
+    if (rep.styles) doc._tblSrc = structuredClone(tbl); // kaynaktaki halleri: değişen stil DXF'te TABLESTYLE'a yazılmaz
     if (rep.styles) doc.tableStyles = { cur: Object.keys(tbl).find((k) => up(k) === 'STANDARD') || Object.keys(tbl)[0], tbl };
   }
   if (!P?.tbl) return rep;
@@ -184,10 +185,28 @@ const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += S
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 /** Tablo bloğunun metin özeti: başka CAD'de blok değiştirildiyse kayıtlı model geçersizdir */
 export const blockSig = (b) => contentHash({ t: (b?.entities || []).filter((x) => x.type === 'MTEXT' || x.type === 'TEXT').map((x) => dec(x.text).replace(/\s+/g, '')) });
+/** Stil, DXF kaynağındaki TABLESTYLE'dan (kaynakta yoksa varsayılandan) farklı mı */
+export function styleChanged(doc, name) {
+  const main = doc._model || doc, src = main._tblSrc, S = tableStyleOf(main, name), k = src && Object.keys(src).find((n) => up(n) === up(S.name));
+  if (k) return JSON.stringify(src[k]) !== JSON.stringify(normalizeTableStyle(S, S.name));
+  return !(up(S.name) === 'STANDARD' && JSON.stringify(normalizeTableStyle(S, S.name)) === JSON.stringify(normalizeTableStyle(styleTable({ units: main.units }).tbl.Standard, S.name)));
+}
+/** Yeni / değişen stiller: used → tabloların XDATA'sıyla taşınır (dönüştürülen), unused → DXF'te kaybolur */
+export function styleLoss(doc) {
+  const main = doc._model || doc, r = { used: 0, unused: 0 }, names = new Set();
+  if (!main.tableStyles?.tbl) return r;
+  const see = (e) => { if (isTable(e) && tableChunks(main, e).length) names.add(up(tableStyleOf(main, e._tbl.style).name)); };
+  const L = Object.keys(main.tableStyles.tbl).filter((n) => styleChanged(main, n));
+  if (!L.length) return r;
+  for (const it of main.items.values()) see(it.e);
+  for (const x of main.layouts || []) for (const e of x._doc ? [...x._doc.items.values()].map((i) => i.e) : x.entities || []) see(e);
+  for (const n of L) r[names.has(up(n)) ? 'used' : 'unused']++;
+  return r;
+}
 /** Model + stil → XDATA parçaları ([] sığmıyorsa) */
 export function tableChunks(doc, e) {
   const { fd, ...S } = tableStyleOf(doc, e._tbl.style);
-  const s = b64(deflateSync(strToU8(JSON.stringify({ T: e._tbl, S, g: blockSig(doc.blocks.get(e.name)) })), { level: 9 }));
+  const s = b64(deflateSync(strToU8(JSON.stringify({ T: e._tbl, S, ...(styleChanged(doc, S.name) ? { c: 1 } : {}), g: blockSig(doc.blocks.get(e.name)) })), { level: 9 }));
   const out = [];
   for (let i = 0; i < s.length; i += CHUNK) out.push(s.slice(i, i + CHUNK));
   return out.length <= MAX_CHUNKS ? out : [];
@@ -210,14 +229,14 @@ export function tableFromXdata(e, d, doc) {
   const T = sanitizeTable(o?.T);
   if (!T || (o.g && blockSig(doc.blocks.get(e.name)) !== o.g)) return false;
   e._table = true; e._tbl = T;
-  if (o.S?.name) (doc._tblS ||= {})[o.S.name] = o.S; // stiller dosyanın kendi stilleri okunduktan sonra eklenir
+  if (o.S?.name) (doc._tblS ||= {})[o.S.name] = o.c ? { ...o.S, _c: 1 } : o.S; // stiller dosyanın kendi stilleri okunduktan sonra eklenir
   return true;
 }
-/** XDATA ile gelen stiller: dosyada aynı adlı stil yoksa eklenir */
+/** XDATA ile gelen stiller: dosyada aynı adlı stil yoksa ya da VoltCAD'de değiştirilmişse (c) eklenir */
 export function mergeXdataStyles(doc) {
   const L = doc._tblS; delete doc._tblS;
   if (!L) return;
   if (!doc.tableStyles) doc.tableStyles = { cur: Object.keys(L)[0], tbl: {} };
-  for (const [n, S] of Object.entries(L)) if (!Object.keys(doc.tableStyles.tbl).some((k) => up(k) === up(n))) doc.tableStyles.tbl[n] = normalizeTableStyle(S, n);
+  for (const [n, S] of Object.entries(L)) { const k = Object.keys(doc.tableStyles.tbl).find((x) => up(x) === up(n)); if (!k || S._c) doc.tableStyles.tbl[k || n] = normalizeTableStyle(S, k || n); }
   styleTable(doc);
 }
