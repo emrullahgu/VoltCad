@@ -34,6 +34,7 @@ import { x2FromLibredwg } from './dxf/x2scan.js'; // u2-10a
 import { sortBlocks, fixViewportIds } from './dxf/x2model.js'; // u2-10a
 import { convertHardened } from './dwg/hardened.js'; // Ü7
 import { completeDxf } from './dxf/completedxf.js'; // dosya uyumu
+import { splitPaper } from './dxf/paperspace.js';
 import { readerBytes } from './dxf/codepage.js'; // dosya uyumu
 import { stripTypes, missingPlain } from './dxf/stripunknown.js'; // dosya uyumu
 import { pickHeader } from './dxf/headerkeep.js'; // dosya uyumu
@@ -233,6 +234,7 @@ export function parseDrawing(lib, consts, name, buffer, retry = false) {
     out.dwgSource = dwgSource; // Ü2.6: src/ext/dwginplace.js yükleme kancası saklar
     if (dwgSource.bytes) { try { stampRaw(dwgSource.bytes, [out.entities, ...out.blocks.map((b) => b.entities)]); } catch { /* kap çözülemedi: yerinde kayıt da aynı nedenle reddedilir */ } }
   }
+  if (isDxf) splitPaper(out); // R12: kâğıt uzayı nesneleri (67) paftaya
   if (isDxf) fixViewportIds([out.entities, ...out.blocks.map((b) => b.entities)], out.x2?.vps); // u2-10a
   sortBlocks(out.blocks, out.x2?.sort); // u2-10a: blok içi çizim sırası, INSERT geometrisi (işçide ya da doc.load'da) kurulmadan önce
   for (const [k, v] of Object.entries(cmdVars)) { try { out.header[k] = SYSVARS.normalize(k, v); } catch { /* aralık dışı değer: varsayılan kullanılır */ } }
