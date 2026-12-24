@@ -105,7 +105,7 @@ export function parseHorizon(text, opts = {}) {
     let j; try { j = JSON.parse(s); } catch { throw new Error(t('Ufuk JSON okunamadı')); }
     const prof = j?.outputs?.horizon_profile || j?.horizon_profile;
     if (!Array.isArray(prof)) throw new Error(t('JSON içinde horizon_profile yok'));
-    return normalizeHorizon(prof.map((p) => [+p.A + 180, +p.H_hor]), { source: 'pvgis', name: opts.name || 'PVGIS ufuk profili' });
+    return normalizeHorizon(prof.map((p) => [+p.A + 180, +p.H_hor]), { source: 'pvgis', name: opts.name || t('PVGIS ufuk profili') });
   }
   const lines = s.split(/\r\n|\r|\n/);
   // PVGIS printhorizon CSV: "A  H_hor  A_sun(w) …" başlığı
@@ -122,7 +122,7 @@ export function parseHorizon(text, opts = {}) {
       if (!Number.isFinite(a) || !Number.isFinite(e)) { if (pts.length) break; continue; }
       pts.push([a + 180, e]);
     }
-    return normalizeHorizon(pts, { source: 'pvgis', name: opts.name || 'PVGIS ufuk profili' });
+    return normalizeHorizon(pts, { source: 'pvgis', name: opts.name || t('PVGIS ufuk profili') });
   }
   // sayısal satırlar
   const rows = [];
@@ -139,7 +139,7 @@ export function parseHorizon(text, opts = {}) {
     const n = rows.length, step = 360 / n;
     return normalizeHorizon(rows.map((r, i) => [i * step, r[0]]), { source: 'pvgis-user', name: opts.name || t('Kullanıcı ufuk dosyası') });
   }
-  return normalizeHorizon(rows.map((r) => [south ? r[0] + 180 : r[0], r[1]]), { source: 'csv', name: opts.name || 'Ufuk profili (CSV)' });
+  return normalizeHorizon(rows.map((r) => [south ? r[0] + 180 : r[0], r[1]]), { source: 'csv', name: opts.name || t('Ufuk profili (CSV)') });
 }
 
 /**

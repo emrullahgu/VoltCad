@@ -19,7 +19,7 @@
 // arasında ters akım yolu olmadığı kabul edilir (bağımsız DC/DC girişleri). Ortak bara için design.parallelGroup verilir.
 import { perMppt } from './schema.js';
 
-import { t, tOut, N_, numLocale } from '../i18n.js';
+import { t, tOut, N_, numLocale, fmtNum } from '../i18n.js';
 import { birlesik } from '../karar.js';
 /** Dayanaklar (madde numaraları lisanslı metinden doğrulanmalıdır; metin çoğaltılmaz) */
 export const REFS = {
@@ -64,7 +64,7 @@ export function tempCoeffs(mod = {}, opts = {}) {
   const notes = [];
   let bVoc = fin(mod.betaVoc_pct);
   const vocAssumed = bVoc == null;
-  if (vocAssumed) { bVoc = opts.betaVocDefault ?? DEFAULTS.opts.betaVocDefault; notes.push(t('βVoc verisi yok: {v} %/K kabul edildi', { v: String(bVoc).replace('.', ',') })); }
+  if (vocAssumed) { bVoc = opts.betaVocDefault ?? DEFAULTS.opts.betaVocDefault; notes.push(t('βVoc verisi yok: {v} %/K kabul edildi', { v: fmtNum(bVoc, 4) })); }
   const aIsc = fin(mod.alphaIsc_pct) ?? 0;
   let bVmp = fin(mod.betaVmp_pct), bVmpSrc = 'veri';
   if (bVmp == null && fin(mod.gammaPmp_pct) != null) { bVmp = mod.gammaPmp_pct - Math.max(0, aIsc); bVmpSrc = 'γPmp − αIsc'; }
@@ -85,7 +85,7 @@ export function cellTemps(mod = {}, site = {}, opts = {}) {
   const minMissing = Tgiven == null ? t('en düşük ortam sıcaklığı') : null;
   if (minMissing) notes.push(t('En düşük ortam sıcaklığı girilmemiş: değerler {v} °C ile gösterildi, gerilim sınırları bununla onaylanmaz', { v: Tmin }));
   let maxMissing = null;
-  let Tmax = numv(s.TcellMax), basis = 'elle';
+  let Tmax = numv(s.TcellMax), basis = t('elle');
   if (Tmax == null) {
     const Tg = numv(s.TambMax), Gg = numv(s.G);
     const Ta = Tg ?? DEFAULTS.site.TambMax, G = Gg > 0 ? Gg : 1000;
@@ -94,7 +94,7 @@ export function cellTemps(mod = {}, site = {}, opts = {}) {
     const tn = (v) => (fin(v) > 20 ? v : null); // NOCT / NMOT 20 °C ortamda ölçülür: 20 °C ve altı olanaksızdır, girilmemiş sayılır
     const ref = tn(mod.NOCT_C) ?? tn(mod.NMOT_C);
     if (ref != null) { Tmax = Ta + ((ref - 20) * G) / 800; basis = tn(mod.NOCT_C) != null ? 'NOCT' : 'NMOT'; }
-    else { const d = opts.dTcellDefault ?? DEFAULTS.opts.dTcellDefault; Tmax = Ta + d; basis = `ortam + ${d} K`; maxMissing ??= t('modülün NOCT / NMOT değeri'); notes.push(t('NOCT/NMOT yok: en yüksek hücre sıcaklığı ortam + {d} K kabul edildi', { d })); }
+    else { const d = opts.dTcellDefault ?? DEFAULTS.opts.dTcellDefault; Tmax = Ta + d; basis = t('ortam + {d} K', { d }); maxMissing ??= t('modülün NOCT / NMOT değeri'); notes.push(t('NOCT/NMOT yok: en yüksek hücre sıcaklığı ortam + {d} K kabul edildi', { d })); }
   }
   return { Tmin, Tmax, basis, notes, minMissing, maxMissing };
 }
@@ -146,7 +146,7 @@ export function stringLimits(mod = {}, inv = {}, site = {}, opts = {}) {
   const nMin = Math.max(1, nMinMppt, nMinStart);
   const nMax = Math.min(nMaxV, nMaxMppt);
   const isc = iscMax(mod, o);
-  if (isc.raised) notes.push(t('K_I en az {v} alınır (girilen değer yükseltildi)', { v: String(KI_MIN).replace('.', ',') }));
+  if (isc.raised) notes.push(t('K_I en az {v} alınır (girilen değer yükseltildi)', { v: fmtNum(KI_MIN, 4) }));
   const nM = Math.max(1, inv.nMppt || 1);
   const npMax = [];
   let npBy = 'Isc';
@@ -279,7 +279,7 @@ export function checkDesign(design = {}) {
     const vocStc = m.ns * mod.Voc_V, vmpStc = m.ns * mod.Vmp_V;
     const okInv = gate(G.voc, vocMax <= inv.Vdc_max_V + EPS, vocStc <= inv.Vdc_max_V + EPS);
     add('PV.VOC.INV', okInv, 'error', i, vocMax, inv.Vdc_max_V, 'V',
-      `${tag}Voc,maks = ${m.ns} × ${f1(L.vocTmin, 2)} V = ${f1(vocMax)} V (T = ${f1(L.T.Tmin)} °C) ${vocMax <= inv.Vdc_max_V + EPS ? '≤' : '>'} evirici ${f1(inv.Vdc_max_V, 0)} V${gap(G.voc, okInv)}`, REFS.voc);
+      t('{tag}Voc,maks = {ns} × {voc} V = {vocMax} V (T = {T} °C) {op} evirici {Vdc} V', { tag, ns: m.ns, voc: f1(L.vocTmin, 2), vocMax: f1(vocMax), T: f1(L.T.Tmin), op: vocMax <= inv.Vdc_max_V + EPS ? '≤' : '>', Vdc: f1(inv.Vdc_max_V, 0) }) + gap(G.voc, okInv), REFS.voc);
     const okMod = mod.VsysMax_V > 0 ? gate(G.voc, vocMax <= mod.VsysMax_V + EPS, vocStc <= mod.VsysMax_V + EPS) : null;
     if (mod.VsysMax_V > 0) add('PV.VOC.MOD', okMod, 'error', i, vocMax, mod.VsysMax_V, 'V',
       t('{tag}Voc,maks = {vocMax} V {v} modül en yüksek sistem gerilimi {VsysMax_V} V', { tag, vocMax: f1(vocMax), v: vocMax <= mod.VsysMax_V + EPS ? '≤' : '>', VsysMax_V: f1(mod.VsysMax_V, 0) }) + gap(G.voc, okMod), REFS.voc);

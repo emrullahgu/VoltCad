@@ -9,7 +9,7 @@
 // Pay, kare (Chebyshev) komşulukla uygulanır: gerçek (Öklid) uzaklık her zaman ≥ pay — köşelerde güvenli yanda kalır.
 import { shadingPitch, tableDims, gcr as gcrOf, limitAngle } from './rowshade.js';
 
-import { t } from '../i18n.js';
+import { t, fmtNum } from '../i18n.js';
 const D2R = Math.PI / 180;
 const fin = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
 const EPS = 1e-9;
@@ -151,7 +151,7 @@ export function rowPitch(prm, T) {
     if (!(p > 0)) errors.push(t('Sıra adımı > 0 olmalı')); else pitch = p;
   }
   if (pitch != null && pitch < minPitch - 1e-9) {
-    notes.push(t('Sıra adımı {pitch} m, masa izdüşümü + en dar geçiş ({minPitch} m) altında — {minPitch} m alındı', { pitch: pitch.toFixed(2), minPitch: minPitch.toFixed(2) }));
+    notes.push(t('Sıra adımı {pitch} m, masa izdüşümü + en dar geçiş ({minPitch} m) altında — {minPitch} m alındı', { pitch: fmtNum(pitch, 2), minPitch: fmtNum(minPitch, 2) }));
     pitch = minPitch;
   }
   return { pitch, mode, gcr: pitch ? gcrOf(T.depth, pitch) : null, limitAngle: pitch ? limitAngle(T.depth, tilt, pitch) : null, shade, notes, errors, footDepth, tilt };

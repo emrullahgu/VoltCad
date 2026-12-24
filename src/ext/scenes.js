@@ -14,11 +14,12 @@ import {
 } from '../ext-api.js';
 import {
   DALI_LIMITS, GROUP_SRC_TR, sanitizeLgrp, controlGroupOf, collectGroups, computeGroupFields, sceneResult, sceneArcTable, levelOf,
-  fieldWithValues, fieldPoints, newScene, defaultScenes, reconcileScenes, lumFingerprint, typesFingerprint, checkStale, staleText, touches,
+  fieldWithValues, fieldPoints, newScene, defaultScenes, reconcileScenes, lumFingerprint, hashStr, typesFingerprint, checkStale, staleText, touches,
   emptyState, normalizeState, serializeState, normalizeLine, daliFindings, daliSummary, shortId, clampLevel, fractionToArc, LIMITS,
 } from '../light/scenes.js';
 import { prepareScene, resolveInstances, measureSpec, MEASURE_LABELS } from '../light/illum.js';
 import { typesFromLibrary } from '../light/phfile.js';
+import { axisWarning } from '../light/axischeck.js';
 import { gridField, ringArea, insideRing, luminairesFromInserts, photometryEntities, isolines, niceLevels, fmtLux } from '../photometry.js';
 import { registerPack } from '../rules.js';
 import { buildNetGraph } from '../netgraph.js';
@@ -27,7 +28,7 @@ import { bulgePts } from '../geometry.js';
 import { linePath } from '../editor.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { ensureUid, validUid } from '../uid.js';
-import { t, tn, tOut, N_, numLocale, parseNum, getOutLang } from '../i18n.js';
+import { t, tn, tOut, N_, numLocale, parseNum, getOutLang, decimalSep } from '../i18n.js';
 
 const KEY = 'scenes';
 const TAB = 'sahne';
@@ -87,6 +88,25 @@ export function lumKind(e, blocks) {
   return hasLumSymbol(blocks, e.name) ? 'container' : 'leaf';
 }
 const leavesOf = (e, blocks, c0 = 0) => luminairesFromInserts([e], c0, { blocks, classify: (x) => lumKind(x, blocks) });
+/** Parmak izi; kapsayıcıda (dizi, içinde armatür bulunan blok) blok içindeki armatürlerin parmak izleri de eklenir */
+function fpOf(e, blocks) {
+  const own = lumFingerprint(e);
+  if (lumKind(e, blocks) !== 'container') return own;
+  const seen = new Set(), out = [];
+  const walk = (name) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    const b = blocks.get(name);
+    out.push(`${name}@${+b?.basePoint?.x || 0},${+b?.basePoint?.y || 0}`);
+    for (const x of b?.entities || []) {
+      const k = lumKind(x, blocks);
+      if (k) out.push(lumFingerprint(x));
+      if (k === 'container') walk(x.name);
+    }
+  };
+  walk(e.name);
+  return `${own}|${hashStr(out.join(';'))}`;
+}
 /** Model çizimindeki üst düzey armatür eklemeleri: [{id, e, uid}] */
 function topLums(doc) {
   const out = [];
@@ -153,7 +173,7 @@ export function createStudy(doc, ids, ring, { name = '' } = {}) {
   const study = {
     id: shortId('st'), name: String(name || '').trim() || tOut('Çalışma {n}', { n: st.studies.length + 1 }), ring: ring.slice(), params: P,
     toM: (H?.unitMm?.() || 1) / 1000,
-    lums: tops.map((tt) => ({ uid: tt.uid, fp: lumFingerprint(tt.e), n: leavesOf(tt.e, doc.blocks).length })),
+    lums: tops.map((tt) => ({ uid: tt.uid, fp: fpOf(tt.e, doc.blocks), n: leavesOf(tt.e, doc.blocks).length })),
     excluded: insideUids(doc, ring).filter((u) => !sel.has(u)),
     typesFp: null, groups: [], scenes: defaultScenes(), activeScene: null, computedAt: null, issues: [], stale: null, field: null, perGroup: null, paramsDirty: false,
   };
@@ -193,7 +213,7 @@ export function computeStudy(doc, study) {
   study.excluded = (study.excluded || []).filter((u) => byUid.has(u));
   const circ = circuitResolver(doc);
   const parts = new Map(); // gid → {group, lums: []}
-  const issues = [];
+  const issues = [], leaves = [], insts = [];
   const leafGroups = [];
   for (const tt of keep) {
     for (const leaf of leavesOf(tt.e, doc.blocks, +P.c0 || 0)) {
@@ -209,10 +229,13 @@ export function computeStudy(doc, study) {
   for (const [gid, p] of parts) {
     const R = resolveInstances(p.lums, { types, blockMap: S.blockMap, defaultType: P.defType, Hm: +P.Hm, toM, useElev: !!P.useElev });
     issues.push(...R.issues);
+    leaves.push(...p.lums); insts.push(...R.instances);
     nInst += R.instances.length;
     groupScenes.push({ id: gid, scene: R.instances.length ? prepareScene(R.instances, types, { MF }) : [] });
   }
   if (!nInst) throw new Error(issues[0] || t('Armatür tipleri çözülemedi'));
+  const axis = axisWarning(leaves, insts, doc.blocks, +P.c0 || 0);
+  if (axis) issues.unshift(axis);
   const m = measureSpec(P.measure, { az: +P.az || 0 });
   study.perGroup = computeGroupFields(field, groupScenes, { toM, z: wp, measure: m });
   study.field = { nx: field.nx, ny: field.ny, sx: field.sx, sy: field.sy, ox: field.ox, oy: field.oy, mask: field.mask };
@@ -220,7 +243,7 @@ export function computeStudy(doc, study) {
   reconcileScenes(study.scenes, study.groups);
   if (!study.scenes.length) study.scenes = defaultScenes();
   if (!study.scenes.some((s) => s.id === study.activeScene)) study.activeScene = study.scenes[0].id;
-  study.lums = keep.map((tt) => ({ uid: tt.uid, fp: lumFingerprint(tt.e), n: leavesOf(tt.e, doc.blocks).length }));
+  study.lums = keep.map((tt) => ({ uid: tt.uid, fp: fpOf(tt.e, doc.blocks), n: leavesOf(tt.e, doc.blocks).length }));
   study.params = P;
   study.toM = toM;
   study.typesFp = typesFingerprint(S);
@@ -235,7 +258,7 @@ export function computeStudy(doc, study) {
 
 function staleCtx(doc, study, tops = topLums(doc)) {
   const byUid = new Map(tops.filter((tt) => tt.uid).map((tt) => [tt.uid, tt.e]));
-  return { lookup: (u) => byUid.get(u) || null, inside: insideUids(doc, study.ring, tops), typesFp: typesFingerprint(phStore()) };
+  return { lookup: (u) => byUid.get(u) || null, fingerprint: (e) => fpOf(e, doc.blocks), inside: insideUids(doc, study.ring, tops), typesFp: typesFingerprint(phStore()) };
 }
 
 /** Tüm çalışmaların bayatlığını yeniden denetler; yeni bayatlayanları döndürür */
@@ -286,7 +309,8 @@ registerCommitHook(({ doc, kind, op }) => {
   const st = states.get(doc);
   if (!st?.studies?.length) return;
   const sum = opUidSummary(op, kind);
-  if (!st.studies.some((s) => touches(s, sum))) return;
+  // blok tanımı değişikliği (blok düzenleyici, dizi düzenle) nesne listesinde görünmez, işlem kancasıyla gelir
+  if (!op?.hooks && !st.studies.some((s) => touches(s, sum))) return;
   scheduleRecheck(doc);
 });
 
@@ -493,7 +517,7 @@ export function writeScene(doc, study, scene, { contours = false } = {}) {
   const levels = sceneArcTable(study, scene).map((x) => `${clean(x.name)} %${Math.round(x.k * 100)}`).join(', ');
   const s = r.stats;
   const summary = [
-    tOut('{name} — sahne "{name2}" ({measure}, yalnız doğrudan bileşen): Emin {Emin} lx, Eort {Eavg} lx, Emax {Emax} lx, U0 {v}', { name: clean(study.name), name2: clean(scene.name), measure: study.params?.measure || 'Eh', Emin: fmtLux(s.Emin), Eavg: fmtLux(s.Eavg), Emax: fmtLux(s.Emax), v: s.U0.toFixed(2).replace('.', ',') }),
+    tOut('{name} — sahne "{name2}" ({measure}, yalnız doğrudan bileşen): Emin {Emin} lx, Eort {Eavg} lx, Emax {Emax} lx, U0 {v}', { name: clean(study.name), name2: clean(scene.name), measure: study.params?.measure || 'Eh', Emin: fmtLux(s.Emin), Eavg: fmtLux(s.Eavg), Emax: fmtLux(s.Emax), v: s.U0.toFixed(2).replace('.', decimalSep(getOutLang())) }),
     tOut('Gruplar: {levels}', { levels }),
   ];
   const ents = photometryEntities({ points: pts }, { layer: LAYER, textHeight: th, values: true, contours: cl, summary, summaryAt: [x0, y1 + th * 0.8] });

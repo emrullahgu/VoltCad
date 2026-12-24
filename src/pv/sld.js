@@ -4,7 +4,7 @@
 // blokları belgeye ekleyen ve nesneleri tek geri alma adımında çizen taraf src/ext/pvelec.js'dir (GESSLD).
 // Kablo tipleri / kesitleri ve koruma cihazları GESDC sonucundan (src/pv/elecdesign.js analyzePvElec), düzen STRING'den gelir.
 // Semboller: src/symbols.js (VC_FV_*, VC_SAYAC_CIFT, VC_SEBEKE; mevcut VC_SIGORTA, VC_PARAFUDR, VC_MCB, VC_TRAFO, VC_TOPRAKLAMA).
-import { cableLabel, fmtTR as f } from './dccable.js';
+import { cableLabelOut as cableLabel, fmtOut as f } from './dccable.js';
 import { elecWorst } from './elecdesign.js';
 
 import { tOut, t } from '../i18n.js';
@@ -84,11 +84,11 @@ export function buildPvSld(res, o = {}) {
       let y = Y.str - 0.5;
       const yFuseTop = g.fuse?.provided ? Y.fuse + 0.5 : g.combinerUsed ? Y.box + 0.5 : Y.spd;
       ln(x, y, x, yFuseTop);
-      lines(x + 0.2, (y + yFuseTop) / 2 + 0.15, [sc?.S ? `${cableLabel(sc.S)}, ${f(sc.L, 0)} m` : 'string kablosu ?', sc?.drop?.pct != null ? `ΔU %${f(sc.drop.pct)}` : null]);
+      lines(x + 0.2, (y + yFuseTop) / 2 + 0.15, [sc?.S ? `${cableLabel(sc.S)}, ${f(sc.L, 0)} m` : tOut('string kablosu ?'), sc?.drop?.pct != null ? `ΔU %${f(sc.drop.pct)}` : null]);
       y = yFuseTop;
       if (g.fuse?.provided) {
         ins('fuse', x, Y.fuse);
-        lines(x + 0.35, Y.fuse + 0.1, [`gPV ${g.fuse.In != null ? f(g.fuse.In, 0) + ' A' : '? A'} × ${g.fuse.poles} kutup`, `Un ≥ ${f(g.fuse.UnReq, 0)} V`]);
+        lines(x + 0.35, Y.fuse + 0.1, [`gPV ${g.fuse.In != null ? f(g.fuse.In, 0) + ' A' : '? A'} × ${tOut('{n} kutup', { n: g.fuse.poles })}`, `Un ≥ ${f(g.fuse.UnReq, 0)} V`]);
         y = Y.fuse - 0.5;
         const next = g.combinerUsed ? Y.box + 0.5 : Y.spd;
         ln(x, y, x, next); y = next;
@@ -119,7 +119,7 @@ export function buildPvSld(res, o = {}) {
     lines(xInv + 0.6, Y.inv + 0.2, [tOut('Evirici {v}', { v: drawInv < nInv ? tOut('× {nInv} (özdeş)', { nInv }) : k + 1 }), `${f((inv.Pac_nom_W ?? 0) / 1000, 1)} kW AC, ${inv.nMppt || 1} MPPT`, inv.Vdc_max_V ? `Udc,maks ${f(inv.Vdc_max_V, 0)} V` : null]);
     // AC çıkışı
     ln(xInv, Y.inv - 0.5, xInv, Y.brk + 0.5);
-    lines(xInv + 0.2, (Y.inv - 0.5 + Y.brk + 0.5) / 2 + 0.1, [`${ac.label || 'AC kablosu ?'}${ac.L != null ? `, ${f(ac.L, 0)} m` : ''}`, ac.vd != null ? `ΔU %${f(ac.vd)}` : null]);
+    lines(xInv + 0.2, (Y.inv - 0.5 + Y.brk + 0.5) / 2 + 0.1, [`${ac.label || tOut('AC kablosu ?')}${ac.L != null ? `, ${f(ac.L, 0)} m` : ''}`, ac.vd != null ? `ΔU %${f(ac.vd)}` : null]);
     ins('brk', xInv, Y.brk);
     lines(xInv + 0.35, Y.brk + 0.1, [`${ac.In != null ? f(ac.In, 0) + ' A' : '? A'} ${ac.ph === 1 ? '2P' : '4P'}`, ac.Iac != null ? `Ib ${f(ac.Iac, 1)} A` : null]);
     if (cfg.ac?.spdInv || ac.spd?.needInv) {

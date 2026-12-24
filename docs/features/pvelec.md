@@ -85,5 +85,9 @@ Yerleşik paket (kaynak `pv`, kapsam `project`). Yalnız **GESDC ayarı olan** t
 - gPV çarpanları (1,5 / 2,4), alt dizi aralığı, Up ≤ 0,8·Uw ve 10 m kuralı ikincil kaynaklara göre yazılmıştır ve **doğrulanmalıdır**; madde numaraları (712.433, 712.523, 712.534, 712.536) da öyle.
 - Bu hesap bir mühendislik yardımcısıdır; onaylı tasarım hesabının, üretici verisinin ve proje müellifinin sorumluluğunun yerine geçmez. Proje dosyası şablonu resmî başvuru formu değildir.
 
+- Evirici AC kablosunda ΔU yüzdesi eviricinin kendi AC gerilimine (ör. 800 V) göredir; veri sayfasında gerilim yoksa ayardaki gerilim kullanılır.
+- Birden çok tek fazlı eviricide ana akım ΣIb = n·Ib alınır (faz dağılımı hesaba katılmaz; güvenli taraf).
+- Tek hat şeması ve proje dosyasında sayılar ve döşeme adları çıktı dilindedir; hesap denetim iletileri arayüz dilinde kalır.
+
 ## Dosyalar
 `src/pv/dccable.js`, `src/pv/dcprotect.js`, `src/pv/spd.js`, `src/pv/elecdesign.js`, `src/pv/sld.js`, `src/pv/trreport.js`, `src/rules/pv-protection.js`, `src/ext/pvelec.js`, `data/pv/cable-en50618.json`, `data/pv/tr-checklist.json`; `src/symbols.js` sonuna FV sembolleri eklendi (`// ---- d2u/pvelec ----`). Testler: `tests/pvelec.test.js` (el hesapları), `tests/pvelec-sld.test.js` (tek hat, semboller, proje dosyası — yapısal), `tests/pvelec-ext.test.js` (komutlar, kalıcılık, sahte ana makine).

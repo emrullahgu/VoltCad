@@ -176,7 +176,7 @@ export function injection(src, cfg, kase) {
   if (!cfg?.on || !Sr) return { P: 0, Q: 0 };
   const pf = clamp(cfg.pf, 0.1, 1, 1);
   const Pmax = Math.min(pos(cfg.P) ?? Sr * pf, Sr * pf); // görünür güç S = P/cos φ ≤ Sr (P = Sr alınsa Q fazladan sayılır, endüktif ayarda yükselme düşük çıkardı)
-  const Pch = Math.min(pos(cfg.Pch) ?? Pmax, Sr);
+  const Pch = Math.min(pos(cfg.Pch) ?? pos(cfg.P) ?? Sr * pf, Sr); // şarjda cos φ = 1 → Sr'ye kadar
   const qOf = (P) => { const q = P * Math.tan(Math.acos(pf)); return cfg.q === 'cap' ? q : -q; };
   if (src.srcKind === 'pv') return kase === 'maxgen' ? { P: Pmax, Q: qOf(Pmax) } : { P: 0, Q: 0 };
   if (kase === 'maxgen') {

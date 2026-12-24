@@ -261,7 +261,9 @@ export function lumFingerprint(e) {
 export function typesFingerprint(store) {
   const S = store || {};
   const types = (S.types || []).map((t) => ({ id: t.id, hash: t.hash, phi: t.phi ?? '', lampSet: t.lampSet ?? 0, Hm: t.Hm ?? '', c0: t.c0 ?? 0, emitL: t.emitL ?? '', emitW: t.emitW ?? '' }));
-  return hashStr(JSON.stringify({ types, blockMap: S.blockMap || {}, defType: S.params?.defType ?? '' }));
+  // e: dosyadan okunan ışık yayan alanın doğrultu kuralı (phfile.js emitDims) — eski kuralla hesaplanmış sonuç bayat sayılır
+  const e = types.some((t) => t.emitL === '' || t.emitW === '') ? { e: 2 } : {};
+  return hashStr(JSON.stringify({ ...e, types, blockMap: S.blockMap || {}, defType: S.params?.defType ?? '' }));
 }
 
 /** Bayatlık nedenleri (Türkçe) */
@@ -270,7 +272,7 @@ export const STALE_TR = { deleted: t('armatür silindi'), changed: t('armatür t
 /**
  * Çalışmanın bayatlığını denetler.
  * @param {object} study {lums: [{uid, fp}], excluded?: uid[], typesFp, perGroup?, paramsDirty?}
- * @param {{lookup: (uid) => entity|null, inside?: string[] (alandaki güncel armatür UID'leri), typesFp?: string}} ctx
+ * @param {{lookup: (uid) => entity|null, fingerprint?: (e) => string, inside?: string[] (alandaki güncel armatür UID'leri), typesFp?: string}} ctx
  * @returns {{stale: boolean, reasons: {kind, uid?}[], counts: {deleted, changed, added, types, params, missing}}}
  */
 export function checkStale(study, ctx = {}) {
@@ -282,7 +284,9 @@ export function checkStale(study, ctx = {}) {
     known.add(L.uid);
     const e = ctx.lookup ? ctx.lookup(L.uid) : null;
     if (!e) { push('deleted', L.uid); continue; }
-    if (lumFingerprint(e) !== L.fp) push('changed', L.uid);
+    // '|' sonrası: kapsayıcı blok / dizi içeriği (ext/scenes.js); içeriksiz eski kayıtta yalnız ekleme karşılaştırılır
+    const fp = (ctx.fingerprint || lumFingerprint)(e);
+    if ((L.fp.includes('|') ? fp : fp.split('|')[0]) !== L.fp) push('changed', L.uid);
   }
   for (const u of study?.excluded || []) known.add(u);
   for (const u of ctx.inside || []) if (!known.has(u)) push('added', u);

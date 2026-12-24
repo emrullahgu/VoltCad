@@ -20,7 +20,7 @@ import { cellTempFn } from './celltemp.js';
 import { makeDcModel } from './dcmodel.js';
 import { makeInverterModel } from './inverter.js';
 
-import { t, tOut, N_ } from '../i18n.js';
+import { t, tOut, N_, fmtNum } from '../i18n.js';
 const D2R = Math.PI / 180;
 const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : +String(v).replace(',', '.'); return Number.isFinite(n) ? n : null; };
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -199,7 +199,7 @@ export function runYield(w, system, cfg = {}, opt = {}) {
     diffuse: L.shading.diffuse !== false,
   } : null;
   const shDiff = SH && SH.diffuse ? rowDiffuseLoss(SH.L, tilt, SH.pitch) : 0;
-  if (SH) notes.push(t('Sıra gölgesi: masa derinliği {L} m, adım {pitch} m (GCR {v}), gölgelenebilen sıra oranı {v2} %, gök yaygını engeli {v3} %{v4}', { L: SH.L, pitch: SH.pitch, v: (SH.L / SH.pitch).toFixed(2), v2: (SH.frac * 100).toFixed(0), v3: (shDiff * 100).toFixed(1), v4: SH.bypass ? t(', baypas blokları {nb}', { nb: SH.nb }) : '' }));
+  if (SH) notes.push(t('Sıra gölgesi: masa derinliği {L} m, adım {pitch} m (GCR {v}), gölgelenebilen sıra oranı {v2} %, gök yaygını engeli {v3} %{v4}', { L: fmtNum(SH.L, 3), pitch: fmtNum(SH.pitch, 3), v: fmtNum(SH.L / SH.pitch, 2), v2: fmtNum(SH.frac * 100, 0), v3: fmtNum(shDiff * 100, 1), v4: SH.bypass ? t(', baypas blokları {nb}', { nb: SH.nb }) : '' }));
 
   // ---- güneş ve bileşenler
   const sun = opt.sun || solarPositions(w);
@@ -394,8 +394,8 @@ export function runYield(w, system, cfg = {}, opt = {}) {
       if (dc.pAtV) notes.push(t('{hrs} saat MPPT gerilim penceresi dışında — gerilim pencere sınırına çekilerek P(V) ile hesaplandı', { hrs })); else warnings.push(t('{hrs} saat MPPT gerilim penceresi dışında (PVWatts modelinde gerilime bağlı kayıp hesaplanmaz — De Soto modeli önerilir)', { hrs }));
     }
     const nYear = (n * dt) / 8760;
-    if (Math.abs(nYear - 1) > 0.02) missing.push(t('tam yıl ({v} saat)', { v: (n * dt).toFixed(0) }));
-    if (Math.abs(nYear - 1) > 0.02) warnings.push(t('İklim verisi {v} saat ({nYear} yıl) — yıllık değerler bu süre içindir', { v: (n * dt).toFixed(0), nYear: nYear.toFixed(2) }));
+    if (Math.abs(nYear - 1) > 0.02) missing.push(t('tam yıl ({v} saat)', { v: fmtNum(n * dt, 0) }));
+    if (Math.abs(nYear - 1) > 0.02) warnings.push(t('İklim verisi {v} saat ({nYear} yıl) — yıllık değerler bu süre içindir', { v: fmtNum(n * dt, 0), nYear: fmtNum(nYear, 2) }));
     const sizes = {
       nMod: S.nMod, Pstc_W: Pstc, Pac_W: Pac_nom_tot, nInv, dcac: Pac_nom_tot > 0 ? Pstc / Pac_nom_tot : null, groups: groups.map((g) => ({ ns: g.ns, np: g.np, nMod: g.nMod })), simple: S.simple,
     };

@@ -1,6 +1,6 @@
 // Aydınlatma hesabı: lümen (ortalama aydınlık düzeyi) yöntemi ve ızgara yerleşimi
 //   N = E · A / (Φ · UF · MF)          Ē = N · Φ · UF · MF / A
-//   Oda indeksi k = L·W / (hm·(L+W))    hm = tavan yüksekliği − çalışma düzlemi − sarkma
+//   Oda indeksi k = 2A / (hm·P) (dikdörtgende L·W / (hm·(L+W)))    hm = tavan yüksekliği − çalışma düzlemi − sarkma
 // UF (kullanım faktörü) armatür üreticisinin UF tablosundan k ve yansıtma katsayılarına göre alınmalıdır.
 
 import { t } from './i18n.js';
@@ -58,8 +58,12 @@ export function lumenCalc(o) {
   else if (sayi(o.UF) > UF_MAX) errors.push(t('Kullanım faktörü UF = {v} olanaksız: yüzde değil oran girin (ör. 0,6)', { v: String(o.UF) }));
   if (sayi(o.susp) < 0) errors.push(t('Sarkma eksi olamaz'));
   if (!(MF > 0 && MF <= 1)) errors.push(t('Bakım faktörü 0 < MF ≤ 1 olmalı'));
-  const k = hm != null && Lm + Wm > 0 ? (Lm * Wm) / (hm * (Lm + Wm)) : null;
-  if (errors.length) return { errors, A, Lm, Wm, hm, k, Nreq: null, N: null, n: 0, Eavg: null, Ptot: null, wpm2: null, wpm2_100lx: null, points: [], nx: 0, ny: 0, sx: 0, sy: 0, sxm: null, sym: null };
+  let per = 0;
+  for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; per += Math.hypot(r[j] - r[i], r[j + 1] - r[i + 1]); }
+  per *= o.toM;
+  // genel oda indeksi 2A/(hm·P): dikdörtgende L·W/(hm·(L+W)) ile aynı, L biçimli odada da doğru; kBox: dış ölçülerden
+  const k = hm != null && per > 0 ? (2 * A) / (hm * per) : null, kBox = hm != null && Lm + Wm > 0 ? (Lm * Wm) / (hm * (Lm + Wm)) : null;
+  if (errors.length) return { errors, A, Lm, Wm, hm, k, kBox, Nreq: null, N: null, n: 0, Eavg: null, Ptot: null, wpm2: null, wpm2_100lx: null, points: [], nx: 0, ny: 0, sx: 0, sy: 0, sxm: null, sym: null };
   const eff = sayi(o.phi) * sayi(o.UF) * MF;
   const Nreq = (sayi(o.E) * A) / eff;
   const N = Math.max(1, Math.ceil(Nreq - 1e-9));
@@ -67,7 +71,7 @@ export function lumenCalc(o) {
   const n = layout.points.length;
   const Eavg = (n * eff) / A;
   const P = pozitif(o.P), Ptot = P != null ? n * P : null;
-  return { errors, A, Lm, Wm, hm, k, Nreq, N, n, Eavg, Ptot, wpm2: Ptot != null ? Ptot / A : null, wpm2_100lx: Ptot != null && Eavg ? (Ptot / A / Eavg) * 100 : null, ...layout, sxm: layout.sx * o.toM, sym: layout.sy * o.toM };
+  return { errors, A, Lm, Wm, hm, k, kBox, Nreq, N, n, Eavg, Ptot, wpm2: Ptot != null ? Ptot / A : null, wpm2_100lx: Ptot != null && Eavg ? (Ptot / A / Eavg) * 100 : null, ...layout, sxm: layout.sx * o.toM, sym: layout.sy * o.toM };
 }
 
 /** En az N noktalı, odaya oranlı ızgara; dikdörtgen olmayan odada iç noktalar süzülür */

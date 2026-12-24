@@ -17,7 +17,7 @@
 import CABLE_JSON from '../../data/pv/cable-en50618.json' with { type: 'json' };
 import { groupFactor, GROUP_MODES } from '../ampacity.js';
 
-import { t, numLocale } from '../i18n.js';
+import { t, numLocale, getOutLang, N_ } from '../i18n.js';
 import { birlesik, pozitif, sinir } from '../karar.js';
 export const CABLE_DATA = CABLE_JSON;
 /** Dayanaklar (madde numaraları lisanslı metinden doğrulanmalıdır) */
@@ -29,7 +29,9 @@ export const CABLE_REFS = {
   r: t('IEC 60228 sınıf 5 kalaylı bakır, 20 °C en büyük DC direnci'),
 };
 export const INSTALLS = Object.keys(CABLE_JSON.installs);
-export const INSTALL_LABEL = CABLE_JSON.installs;
+/** Döşeme adları (Türkçe kaynak; rapor tOut ile çevirir) ve arayüz etiketleri */
+export const INSTALL_SRC = { ...CABLE_JSON.installs, free: N_('Havada tek kablo'), surface: N_('Yüzey üzerinde tek kablo'), adjacent: N_('Yüzey üzerinde bitişik iki kablo (+/− yan yana)') };
+export const INSTALL_LABEL = Object.fromEntries(Object.entries(INSTALL_SRC).map(([k, v]) => [k, t(v)]));
 export { GROUP_MODES };
 export const ALPHA20 = CABLE_JSON.alpha20_perK ?? 0.00393;
 export const IZ_BASIS_C = CABLE_JSON.izBasis?.conductor_C ?? 120;
@@ -160,7 +162,10 @@ export function sizeCable(o = {}) {
 }
 
 /** Kablo gösterimi: "H1Z2Z2-K 1×6 mm²" */
-export const cableLabel = (S, n = 1) => `H1Z2Z2-K ${n > 1 ? n + '×' : ''}1×${fmt(S)} mm²`;
+export const cableLabel = (S, n = 1, num = fmt) => `H1Z2Z2-K ${n > 1 ? n + '×' : ''}1×${num(S)} mm²`;
 
 function fmt(v, d = 2) { return v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }); }
+/** Çıktı dilinde sayı ve kablo etiketi (tek hat şeması, proje dosyası) */
+export function fmtOut(v, d = 2) { return v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }); }
+export const cableLabelOut = (S, n = 1) => cableLabel(S, n, fmtOut);
 export { fmt as fmtTR };

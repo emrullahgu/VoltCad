@@ -193,12 +193,12 @@ export function foFromFA(FOC, FA) {
 export function usageHours(zone = {}, table = DEFAULTS) {
   const b = table.bina_tipleri?.[zone.profile] || null;
   const tD = finite(zone.tD, finite(b?.tD)), tN = finite(zone.tN, finite(b?.tN));
-  return { tD, tN, src: zone.tD != null && zone.tD !== '' ? 'elle' : b ? t('bina tipi: {ad}', { ad: tData(b.ad || zone.profile) }) : t('yok') };
+  return { tD, tN, src: zone.tD != null && zone.tD !== '' ? t('elle') : b ? t('bina tipi: {ad}', { ad: tData(b.ad || zone.profile) }) : t('yok') };
 }
 /** Doluluk faktörü → {FO, FOC, FA, src} */
 export function occupancyFactor(zone = {}, table = DEFAULTS) {
   const fo = finite(zone.FO);
-  if (fo != null) return { FO: Math.min(1, Math.max(0, fo)), FOC: null, FA: null, src: 'elle' };
+  if (fo != null) return { FO: Math.min(1, Math.max(0, fo)), FOC: null, FA: null, src: t('elle') };
   const opt = table.FO?.secenekler?.[zone.control || 'elle'] || table.FO?.secenekler?.elle || { FOC: 1 };
   const FOC = finite(zone.FOC, finite(opt.FOC, 1));
   const b = table.bina_tipleri?.[zone.profile] || null;
@@ -208,7 +208,7 @@ export function occupancyFactor(zone = {}, table = DEFAULTS) {
 /** Gün ışığı faktörü: FD = 1 − FD,S · FD,C · (A_D / A) → {FD, FDS, FDC, share, src} */
 export function daylightFactor(zone = {}, table = DEFAULTS) {
   const fd = finite(zone.FD);
-  if (fd != null) return { FD: Math.min(1, Math.max(0, fd)), src: 'elle' };
+  if (fd != null) return { FD: Math.min(1, Math.max(0, fd)), src: t('elle') };
   const k = table.FD?.kontrol?.[zone.daylight || 'yok'] || { FDC: 0 };
   const FDC = finite(k.FDC, 0), FDS = Math.min(1, Math.max(0, finite(zone.FDS, 0)));
   const A = finite(zone.A), AD = finite(zone.AD);
@@ -219,7 +219,7 @@ export function daylightFactor(zone = {}, table = DEFAULTS) {
 /** Sabit aydınlık düzeyi faktörü → {FC, src} */
 export function constantIlluminance(zone = {}) {
   const m = zone.fc || 'yok';
-  if (m === 'elle') { const v = finite(zone.FC); if (v > 0 && v <= 1) return { FC: v, src: 'elle' }; return { FC: 1, src: t('elle (geçersiz → 1)') }; }
+  if (m === 'elle') { const v = finite(zone.FC); if (v > 0 && v <= 1) return { FC: v, src: t('elle') }; return { FC: 1, src: t('elle (geçersiz → 1)') }; }
   const MF = finite(zone.MF);
   if (m === 'yaklasik' && MF > 0 && MF <= 1) return { FC: (1 + MF) / 2, src: `(1 + MF)/2, MF ${nf(MF, 2)}` };
   if (m === 'dogrusal' && MF > 0 && MF <= 1) return { FC: fcLinear(MF), src: `MF·ln(1/MF)/(1 − MF), MF ${nf(MF, 2)}` };

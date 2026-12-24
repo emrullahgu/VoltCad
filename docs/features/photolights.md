@@ -109,7 +109,7 @@ Yazıcı ayrıştırılmış tip C fotometriyi kabul eder: EULUMDAT, IES ya da o
 | `[LUMCAT]` `[LUMINAIRE]` `[LAMP]` | Armatür numarası, adı, lamba tipi |
 | `[_VOLTCAD_SOURCE]` | Kaynak biçim ve dosya adı, seçilen lamba seti, ölçek |
 | TILT | Okunan TILT tablosu varsa `TILT=INCLUDE`, yoksa `TILT=NONE` |
-| Açıklık | EULUMDAT satır 16–17 ışık yayan alan (m; en 0 ise yuvarlak: negatif çap). Boy C0–C180 doğrultusunda kabul edilir; bu, `phfile.js emitDims` ile aynı kabuldür ve **doğrulanmalıdır**. |
+| Açıklık | EULUMDAT satır 16–17 ışık yayan alan (m; en 0 ise yuvarlak: negatif çap). EULUMDAT boyu C90–C270 doğrultusundadır ve LM-63 genişliği olarak yazılır, eni LM-63 boyu olur (`phfile.js emitDims` ile aynı kural). |
 | Yatay açılar | Simetriye göre: dönel `0`, çeyrek `0…90`, C0–C180 `0…180`, C90–C270 `90…270`, simetri yok `0…360` |
 | Düşey açılar | Dosyadakiler. LM-63 tip C kuralı: 0 ya da 90°'de başlar, 90 ya da 180°'de biter. Değilse hata verilir. |
 

@@ -359,6 +359,8 @@ export function areaGrid(ring, { spacing = 'auto', border = 0 } = {}) {
   return { pts, sx, sy, nx, ny, spacing: Math.max(sx, sy), area: ringArea(ring), dims: [W, H] };
 }
 
+const smallNote = (area, lim, out = false) => (out ? tOut : t)('Alan {area} m² ≤ {alan_esigi_m2} m²: anti-panik aydınlatması yalnız risk değerlendirmesi gerektiriyorsa zorunludur', { area: (out ? fmtO : fmt)(area, 1), alan_esigi_m2: lim });
+
 /**
  * Anti-panik (açık) alan denetimi (4.3): 0,5 m kenar bandı dışında zeminde Emin ≥ 0,5 lx, Emax/Emin ≤ 40.
  * @param {{ring:number[], z?:number, label?:string}} area
@@ -383,7 +385,7 @@ export function antiPanic(scene, area, { spacing = 'auto', rules = DEFAULT_RULES
   ];
   const small = G.area <= +A.alan_esigi_m2;
   return { ...base, ...s, values: vals, checks, ok: birlesik(checks), fluxMissing: U.ids, small,
-    note: small ? t('Alan {area} m² ≤ {alan_esigi_m2} m²: anti-panik aydınlatması yalnız risk değerlendirmesi gerektiriyorsa zorunludur', { area: fmt(G.area, 1), alan_esigi_m2: A.alan_esigi_m2 }) : '' };
+    note: small ? smallNote(G.area, A.alan_esigi_m2) : '', noteOut: small ? smallNote(G.area, A.alan_esigi_m2, true) : '' };
 }
 
 /**
@@ -622,7 +624,7 @@ export function toFindings(results, { out: outLang = false } = {}) {
     } else if (r.kind === 'antipanic') {
       if (r.unchecked) push('EM.ANTIPANIK.CEKIRDEK', 'unchecked', T('Anti-panik alanı {name}: kenar bandı dışında hesap noktası kalmadı (alan çok küçük)', { name }), r, r.checks[0]);
       else for (const c of r.checks) if (c.ok !== true) push(`EM.ANTIPANIK.${c.key.toUpperCase()}`, sev(c), T('Anti-panik alanı {name}: {c}', { name, c: ck(c) + why(r, c) }), r, c);
-      if (r.small && !r.unchecked) push('EM.ANTIPANIK.ALAN', 'info', T('Anti-panik alanı {name}: {note}', { name, note: r.note }), r, null, 'alan');
+      if (r.small && !r.unchecked) push('EM.ANTIPANIK.ALAN', 'info', T('Anti-panik alanı {name}: {note}', { name, note: outLang ? r.noteOut ?? r.note : r.note }), r, null, 'alan');
     } else if (r.kind === 'highrisk') {
       for (const c of r.checks) if (c.ok !== true) push(`EM.YR.${c.key.toUpperCase()}`, sev(c), T('Yüksek riskli görev alanı {name}: {c}', { name, c: ck(c) + why(r, c) }), r, c);
     } else if (r.kind === 'emphasis') {
@@ -630,7 +632,7 @@ export function toFindings(results, { out: outLang = false } = {}) {
       for (const c of r.checks) if (c.ok !== true) push(c.key === 'mesafe' ? 'EM.VURGU.MESAFE' : 'EM.VURGU.E', c.key === 'mesafe' ? sev(c, 'warning') : sev(c), `${lbl}: ${ck(c)}${why(r, c)}`, { ...r, uid: r.point?.uid }, c);
     } else if (r.kind === 'glare') {
       if (r.ok === null) push('EM.KAMASMA', 'unchecked', T(N_('Acil armatür tipi {typeId}: kamaşma sınırı kontrol edilemedi — acil akı (Φ_acil) ya da BLF girilmemiş (anma akısıyla {Imax} cd, sınır {limit} cd)'), { typeId: r.typeId, Imax: F(r.Imax, 0), limit: F(r.limit, 0) }), r, { key: `${r.typeId}|${r.h.toFixed(2)}`, clause: r.clause, value: r.Imax, limit: r.limit });
-      else if (!r.ok) push('EM.KAMASMA', 'warning', T('Acil armatür tipi {typeId} (h = {h} m): {v}° / azimut {az}° yönünde I = {Imax} cd > {limit} cd (kamaşma sınırı)', { typeId: r.typeId, h: F(r.h, 2), v: +r.gamma.toFixed(0), az: r.az, Imax: F(r.Imax, 0), limit: F(r.limit, 0) }), r, { key: `${r.typeId}|${r.h.toFixed(2)}`, clause: r.clause, value: r.Imax, limit: r.limit });
+      else if (!r.ok) push('EM.KAMASMA', 'warning', T('Acil armatür tipi {typeId} (h = {h} m): {v}° / azimut {az}° yönünde I = {Imax} cd > {limit} cd (kamaşma sınırı)', { typeId: r.typeId, h: F(r.h, 2), v: +r.gamma.toFixed(0), az: F(r.az, 0), Imax: F(r.Imax, 0), limit: F(r.limit, 0) }), r, { key: `${r.typeId}|${r.h.toFixed(2)}`, clause: r.clause, value: r.Imax, limit: r.limit });
     } else if (r.kind === 'signs') {
       if (r.ok !== true) push('EM.ISARET.KAPSAM', r.ok === null ? 'unchecked' : 'warning', T('Güvenlik işareti kapsamı {name}: {total}/{total2} yol noktası hiçbir işaretin görüş mesafesinde değil (d = Z·h)', { name, total: r.total - r.covered, total2: r.total }), r, { key: 'kapsam', clause: r.clause || 'EN 1838 5', value: r.covered, limit: r.total, at: r.firstGap });
     } else if (r.kind === 'duration') {

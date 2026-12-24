@@ -6,6 +6,7 @@ import { flatToWorld } from '../geometry.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, getHost, extData, ugrBackground } from '../ext-api.js';
 import { luminairesFromInserts } from '../photometry.js';
 import { prepareScene, resolveInstances } from '../light/illum.js';
+import { axisWarning } from '../light/axischeck.js';
 import { typesFromLibrary, unpackText } from '../light/phfile.js';
 import {
   ugrSweep, backgroundLuminance, ugrTable, luminanceTable, ugrTableCsv, luminanceTableCsv, ldtLuminousHeights, luminousGeometry, fmtUgr, UGR_REFL, UGR_ROOMS,
@@ -128,7 +129,8 @@ function computePoint(P, ids, ring, eyes) {
   const noArea = types.filter((T) => R.byType.has(T.id)).filter((T) => { const g = luminousGeometry(T); return !(g.L > 0 || g.W > 0 || g.D > 0); });
   if (noArea.length) throw new Error(t('Işık yayan alan boyutu bilinmeyen tip: {v} — FOTOMETRİ tip tablosunda ışık yayan alanı (C0 × C90, m) girin', { v: noArea.map((T) => T.id).join(', ') }));
   // oda kutusu (m)
-  const warnings = [...R.issues.slice(0, 3)];
+  const axis = axisWarning(lums, R.instances, blocks, +PP.c0 || 0);
+  const warnings = [...(axis ? [axis] : []), ...R.issues.slice(0, 3)];
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, ringM = null;
   if (ring) {
     ringM = ring.map((v) => v * toM);
