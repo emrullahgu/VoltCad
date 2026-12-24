@@ -2,20 +2,22 @@
 // kılavuz ve notlar kâğıtta çizilirken modeldeki uç, merkez, kesişim… noktaları yakalanır. DOM yok.
 //
 // Dönüşüm renderer.drawLayout ile aynıdır: k = pencere yüksekliği / görünüm yüksekliği (VPSCALE),
-//   kâğıt = pencere merkezi + k·(model − displayCenter)
-// Pencerede donuk katmanlar yakalanmaz (withVpLayers). Görünüm yönü ve burulma renderer'da da çizilmez.
+//   kâğıt = pencere merkezi + k·R(burulma)·(model − model merkezi) (src/plot/vpview.js)
+// Pencerede donuk katmanlar yakalanmaz (withVpLayers). Görünüm yönü renderer'da da çizilmez.
 import * as S from './snaps.js';
 import { withVpLayers } from './vplayers.js';
+import { vpView } from './plot/vpview.js';
 
 /** Pencerenin dönüşümü: {k, toM(p), toP(p), M (geometry.js matrisi)}; bozuk pencerede null */
 export function vpXform(vp) {
-  const k = vp?.height / vp?.viewHeight, c = vp?.viewportCenter, d = vp?.displayCenter;
-  if (!(k > 0) || !Number.isFinite(k) || !c || !d) return null;
+  const V = vpView(vp);
+  if (!V || !vp.displayCenter) return null;
+  const { vs: k, c, m } = V, cs = V.tw ? Math.cos(V.tw) : 1, sn = V.tw ? Math.sin(V.tw) : 0;
   return {
     k,
-    toM: (x, y) => [d.x + (x - c.x) / k, d.y + (y - c.y) / k],
-    toP: (x, y) => [c.x + (x - d.x) * k, c.y + (y - d.y) * k],
-    M: [k, 0, 0, k, c.x - d.x * k, c.y - d.y * k],
+    toM: (x, y) => { const u = (x - c[0]) / k, v = (y - c[1]) / k; return [m[0] + cs * u + sn * v, m[1] - sn * u + cs * v]; },
+    toP: (x, y) => { const u = (x - m[0]) * k, v = (y - m[1]) * k; return [c[0] + cs * u - sn * v, c[1] + sn * u + cs * v]; },
+    M: [k * cs, k * sn, -k * sn, k * cs, c[0] - (cs * m[0] - sn * m[1]) * k, c[1] - (sn * m[0] + cs * m[1]) * k],
   };
 }
 const inside = (vp, x, y, pad = 0) => Math.abs(x - vp.viewportCenter.x) <= vp.width / 2 + pad && Math.abs(y - vp.viewportCenter.y) <= vp.height / 2 + pad;

@@ -3,27 +3,28 @@
 // yerinde durur; pencerenin görüntü merkezi ve yüksekliği model görünümünden türetilir (sync). Kilitli pencerede tersine
 // pafta görüntüsü modeli izler, ölçek değişmez. Belge: docs/features/pafta-pencere.md
 import { withVpLayers } from '../vplayers.js';
+import { vpView, vpModelCenter, vpDisplayCenter } from './vpview.js'; // görüntü merkezi hedefe (17/27) göredir
 import { estimateBytes } from '../undomem.js';
 import { t } from '../i18n.js';
 
 const KEYS = ['displayCenter', 'viewHeight'];
 const snap = (vp) => structuredClone(Object.fromEntries(KEYS.map((k) => [k, vp[k]])));
 
-/** Pencerenin ekrandaki model görünümü (renderer.drawLayout ile aynı dönüşüm). P: pafta görünümü {s, cx, cy} */
+/** Pencerenin ekrandaki model görünümü (renderer.drawLayout ile aynı dönüşüm; burulmuş pencerede model dönmeden, aynı merkezle). P: pafta görünümü {s, cx, cy} */
 export function modelView(vp, P) {
-  const vs = vp.height / vp.viewHeight, c = vp.viewportCenter, d = vp.displayCenter;
-  return { s: vs * P.s, cx: d.x - (c.x - P.cx) / vs, cy: d.y - (c.y - P.cy) / vs };
+  const vs = vp.height / vp.viewHeight, c = vp.viewportCenter, [mx, my] = vpModelCenter(vp);
+  return { s: vs * P.s, cx: mx - (c.x - P.cx) / vs, cy: my - (c.y - P.cy) / vs };
 }
 /** Pencereyi (kilitliyse pafta görünümünü) model görünümü v'ye uydurur */
 export function syncViewport(vp, P, v, locked = !!vp.locked) {
   const c = vp.viewportCenter;
   if (locked) {
-    const vs = vp.height / vp.viewHeight, d = vp.displayCenter;
-    P.s = v.s / vs; P.cx = c.x - (d.x - v.cx) * vs; P.cy = c.y - (d.y - v.cy) * vs;
+    const vs = vp.height / vp.viewHeight, [mx, my] = vpModelCenter(vp);
+    P.s = v.s / vs; P.cx = c.x - (mx - v.cx) * vs; P.cy = c.y - (my - v.cy) * vs;
   } else {
     const vs = v.s / P.s;
     vp.viewHeight = vp.height / vs;
-    vp.displayCenter = { ...vp.displayCenter, x: v.cx + (c.x - P.cx) / vs, y: v.cy + (c.y - P.cy) / vs };
+    vp.displayCenter = { ...vp.displayCenter, ...vpDisplayCenter(vp, v.cx + (c.x - P.cx) / vs, v.cy + (c.y - P.cy) / vs) };
   }
 }
 
@@ -49,7 +50,7 @@ export function enterViewport(ed, vp, { max = false } = {}) {
     vp, index, layout, max,
     get H() { return vp.height * P.s; }, // pencerenin ekrandaki yüksekliği (ZOOM Merkez)
     get paperScale() { return P.s; },
-    inside: (x, y) => { const vs = vp.height / vp.viewHeight, d = vp.displayCenter; return Math.abs(x - d.x) * vs <= vp.width / 2 && Math.abs(y - d.y) * vs <= vp.height / 2; },
+    inside: (x, y) => { const b = vpView(vp)?.box; return !!b && x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]; },
     /** Pencerenin ortasına göre görünüm */
     view() { const v = r.view, o = px(); return { s: v.s, cx: v.cx + o.x / v.s, cy: v.cy + o.y / v.s }; },
     setView(v) { const o = px(); r.view = { s: v.s, cx: v.cx - o.x / v.s, cy: v.cy - o.y / v.s }; F.sync(); },
@@ -116,8 +117,7 @@ export function enterViewport(ed, vp, { max = false } = {}) {
   if (own('selectAll')) ed.selectAll = () => inVp(() => base.selectAll.call(ed));
   if (own('boxSelect')) {
     ed.boxSelect = (b, crossing) => {
-      const vs = vp.height / vp.viewHeight, d = vp.displayCenter, w = vp.width / vs / 2, h = vp.height / vs / 2;
-      const q = [Math.max(b[0], d.x - w), Math.max(b[1], d.y - h), Math.min(b[2], d.x + w), Math.min(b[3], d.y + h)];
+      const w = vpView(vp).box, q = [Math.max(b[0], w[0]), Math.max(b[1], w[1]), Math.min(b[2], w[2]), Math.min(b[3], w[3])];
       return q[0] < q[2] && q[1] < q[3] ? inVp(() => base.boxSelect.call(ed, crossing ? q : b, crossing)) : [];
     };
   }
