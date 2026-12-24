@@ -100,11 +100,11 @@ export class Renderer {
   drawLayout(ctx, W, H, v, opts = {}) {
     const L = this.layout;
     const dark = opts.darkBg ?? this.darkBg;
-    ctx.fillStyle = (opts.darkBg == null && this.colors.sheet) || (dark ? '#121418' : '#d9dde3'); ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = opts.printLayout ? '#ffffff' : (opts.darkBg == null && this.colors.sheet) || (dark ? '#121418' : '#d9dde3'); ctx.fillRect(0, 0, W, H);
     const X = (x) => (x - v.cx) * v.s + W / 2, Y = (y) => H / 2 - (y - v.cy) * v.s;
     const [lx0, ly0, lx1, ly1] = L.limits;
     ctx.fillStyle = this.backColor(opts.darkBg);
-    ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 12;
+    ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = opts.printLayout ? 0 : 12;
     ctx.fillRect(X(lx0), Y(ly1), (lx1 - lx0) * v.s, (ly1 - ly0) * v.s);
     ctx.shadowBlur = 0;
     for (const vp of L.viewports) {
@@ -118,7 +118,9 @@ export class Renderer {
       const annoView = annoViewOf(this.doc, { vpN: viewportN(vp, unitMmOf(this.doc)) });
       withVpLayers(this.doc, vp, () => this.drawTo(ctx, W, H, mv, { ...opts, noClear: true, noGrid: true, noSelection: true, lockFade: !opts.noSelection, darkBg: dark, ltK: this.doc.psltscale === 0 ? 1 : 1 / vs, annoView })); // u2-10a: pencerede donuk / geçersiz kılınan katmanlar
       ctx.restore();
-      ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.3)'; ctx.setLineDash([4, 3]); ctx.strokeRect(sx0 + 0.5, sy0 + 0.5, sw, sh); ctx.restore();
+      if (!opts.printLayout) {
+        ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.3)'; ctx.setLineDash([4, 3]); ctx.strokeRect(sx0 + 0.5, sy0 + 0.5, sw, sh); ctx.restore();
+      }
     }
     this.drawTo(ctx, W, H, v, { ...opts, doc: L.paperDoc, noClear: true, noGrid: true, darkBg: dark });
   }

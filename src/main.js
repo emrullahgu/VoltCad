@@ -443,7 +443,7 @@ window.addEventListener('keydown', (e) => {
   if (ctrl && e.key.toLowerCase() === 'o') { e.preventDefault(); openDialog(); return; }
   if (desktop && ctrl && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n') { e.preventDefault(); editor.run('NEW'); return; } // Ü2.5 (tarayıcıda Ctrl+N tarayıcınındır)
   if (ctrl && e.key.toLowerCase() === 's') { e.preventDefault(); saveDxf(e.shiftKey); return; }
-  if (ctrl && e.key.toLowerCase() === 'p') { e.preventDefault(); plotDialog(); return; }
+  if (ctrl && e.key.toLowerCase() === 'p') { e.preventDefault(); if (EXT.viewerOpen) editor.run('reviewprint'); else plotDialog(); return; }
   // Ü1.1: çizim yardımcısı F tuşları odak nerede olursa olsun çalışır (komut satırı, panel alanı)
   if (F_KEYS[e.key] && !ctrl && !e.altKey && !e.shiftKey) { e.preventDefault(); toggleAid(F_KEYS[e.key]); return; }
   // Esc: panel/alan odağındayken etkin komut varsa onu da iptal eder (alanın kendi Esc'i komut yokken korunur)
@@ -509,7 +509,8 @@ function parse(name, buffer, geom = 0) { // geom: işçide geometri (yalnız ope
   const id = ++reqId;
   return new Promise((res, rej) => {
     pending.set(id, { res, rej });
-    getWorker().postMessage({ id, name, buffer, geom }, [buffer]);
+    if (EXT.viewerOpen) getWorker().postMessage({ id, name, buffer, geom, viewer: true }, [buffer]);
+    else getWorker().postMessage({ id, name, buffer, geom }, [buffer]);
   });
 }
 
@@ -559,6 +560,7 @@ async function openBuffer(name, buffer, path = null) {
 }
 
 async function openFile(file, handle = null) {
+  if (EXT.viewerOpen) return EXT.viewerOpen(file, openByType);
   const buf = await file.arrayBuffer();
   EXT.filePlatform?.opened?.({ name: file.name, data: buf, handle, file }); // pwa-dosya (yalnız web): tutamak + rızalı son dosya kopyası
   if (handle && EXT.fileTabs && await EXT.fileTabs.activateHandle(handle)) { EXT.filePlatform?.notOpened?.(); return; } // Ü5.7: aynı dosya zaten bir sekmede
@@ -568,6 +570,7 @@ async function openFile(file, handle = null) {
 
 /** Uzantıya göre yönlendirme: DWG/DXF aç, PDF/CSV içe aktar, LSP yükle, SCR çalıştır */
 async function openAny(name, buffer, path = null) {
+  if (EXT.viewerOpen) return EXT.viewerOpen({ name, buffer }, openByType);
   const work = openByType(name, buffer, path);
   return /\.(dwg|dxf|vcad|lsp|scr|dcl)$/i.test(name) ? work : holdTabs(work); // Ü5.9: içe aktarma sürerken sekme değişmez
 }
@@ -682,7 +685,7 @@ wrap.addEventListener('drop', async (e) => {
 });
 
 // ?file=https://... ile uzak dosya açma (CORS izin veriyorsa)
-const qFile = new URLSearchParams(location.search).get('file');
+const qFile = import.meta.env.VOLTCAD_VIEWER ? null : new URLSearchParams(location.search).get('file');
 if (qFile && /^https:\/\//i.test(qFile)) {
   busy(true, t('Dosya indiriliyor…'));
   fetch(qFile).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
@@ -708,6 +711,7 @@ async function platformSave(opts) {
   catch (err) { console.error(err); toast(t('Dosya kaydedilemedi: {msg}', { msg: err.message }), true); return null; }
 }
 function downloadRaw(name, data, type) {
+  if (EXT.viewerOpen) return;
   const blob = data instanceof Blob ? data : new Blob([data], { type });
   const a = h('a', { href: URL.createObjectURL(blob), download: safeFileName(name) }); // her işletim sisteminde geçerli ad
   document.body.append(a); a.click(); a.remove();
@@ -720,6 +724,7 @@ async function saveBlob(name, data, type, filters) {
     if (p) toast(t('Kaydedildi: {path}', { path: p }));
     return p;
   }
+  if (EXT.viewerOpen) return null;
   if (EXT.filePlatform?.save) { const r = await platformSave({ name, data, type, filters }); return r ? r.name : null; } // pwa-dosya
   download(name, data, type);
   return name;
@@ -730,7 +735,7 @@ const saver = createSaver({ get doc() { return doc; }, app, desktop, EXT, h, ope
   updateTitle: () => updateTitle(), pushRecent: (p) => pushRecent(p),
   hold: (work) => holdTabs(work, { hard: true }), // kayıt sürerken sekme değişmez (yarıda kalan kayıt başka çizimin yolunu / durumunu yazmasın)
   saved: (o) => EXT.fileTabs?.saved?.(o) });
-const saveDxf = (saveAs = false, format = null) => saver.save({ saveAs, format });
+const saveDxf = (saveAs = false, format = null) => EXT.viewerOpen ? Promise.resolve(false) : saver.save({ saveAs, format });
 async function exportSvgFile() {
   const svg = exportSvg(doc, { darkBg: renderer.darkBg });
   if (desktop) { const p = await desktop.saveFile({ defaultName: baseName() + '.svg', data: svg, filters: [{ name: 'SVG', extensions: ['svg'] }] }); if (p) toast(t('Kaydedildi: {path}', { path: p })); }
@@ -978,6 +983,7 @@ function layoutLimits(L, pd) {
   }
   return b || [0, 0, 420, 297];
 }
+if (EXT.viewerOpen) app.layoutLimits = layoutLimits;
 function setLayout(i) {
   editor.cancel(true); // Ü1.1: etkin komut, alan değişmeden önce kendi alanında biter (PLINE Esc'i parçaları paftaya yazmasın)
   if (i < 0) { app.inLayout = false; app.layoutIndex = -1; renderer.layout = null; }
@@ -2152,10 +2158,10 @@ renderLayers(); renderProps(); renderFind(); updateStatus(); renderRecent();
 app.prompt(t('Komut:'));
 app.menus?.mount(); // Ü5.4: menü çubuğu ve şerit (src/ext/menus.js); dock ölçüleri bundan sonra alınır
 app.dock?.mount({ render: renderTab }); // Ü5.1: paletler (src/ext/dock.js)
-if (!qFile) setTimeout(checkRecovery, 600);
+if (!EXT.viewerOpen && !qFile) setTimeout(checkRecovery, 600);
 autoloadLisp();
 // macOS: "Ctrl+S" gibi kısayol etiketleri "⌘S" olarak gösterilir (eklentilerin sonradan eklediği öğeler dahil; diğer platformlarda no-op)
 setTimeout(() => installShortcutLabels(document.body), 0);
 // WASM'ı arka planda önceden yükle (ilk dosya açılışını hızlandırır)
-setTimeout(() => { try { getWorker().postMessage({ id: 0 }); } catch { /* yok say */ } }, 1500);
+if (!import.meta.env.VOLTCAD_VIEWER) setTimeout(() => { try { getWorker().postMessage({ id: 0 }); } catch { /* yok say */ } }, 1500);
 window.voltcad = { app, get doc() { return doc; }, renderer, editor, openBuffer };

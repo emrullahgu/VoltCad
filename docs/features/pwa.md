@@ -42,6 +42,9 @@ etkinleşmede silinince çevrimdışı açılış bozulurdu. Karmalı `assets/ad
 İlk ziyarette katalog parçaları SW sayfayı denetlemeden önce iner ve yakalanmaz; `src/ext/pwa.js` SW hazır olunca etkin dilin
 grubunu önbelleğe ister (`PWA_CACHE`). Dil değişince aynı şey yapılır.
 
+Web görüntüleyicide `dwg` grubu ayrıştırma işçisini ve LibreDWG WASM dosyasını içerir. İlk açılışta yalnız çekirdek
+ve seçili dil gerekir. Çizim açılınca ilgili okuyucu grubu istenir. Güncelleme bildirimi açık çizimi yeniden seçmek gerektiğini belirtir.
+
 ## Güncelleme
 
 - Kurulumda `skipWaiting` **yoktur**. Yeni sürüm "waiting" durumunda bekler.

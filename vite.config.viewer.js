@@ -132,7 +132,7 @@ export default defineConfig(({ mode }) => {
   const env = { ...fromEnv, ...id };
   return {
     base: './',
-    define: Object.fromEntries(Object.entries(id).map(([k, v]) => [`import.meta.env.${k}`, JSON.stringify(v)])),
+    define: { 'import.meta.env.VOLTCAD_VIEWER': 'true', ...Object.fromEntries(Object.entries(id).map(([k, v]) => [`import.meta.env.${k}`, JSON.stringify(v)])) },
     worker: { format: 'es', plugins: () => [noEvalPlugin()] },
     build: {
       target: 'es2022',
@@ -145,6 +145,6 @@ export default defineConfig(({ mode }) => {
     // sıra önemli: viewerPlugin generateBundle (post) viewer.html → index.html adını, serviceWorker'dan ÖNCE değiştirir
     plugins: [noSolver(), noEvalPlugin(), pdfWasm(), viewerPlugin({ env }),
       viewerLocales({ entries: ['src/viewer/boot.js', 'viewer.html'], transform: (code, f) => (f === MAIN ? rewriteExtGlob(code) : code) }),
-      serviceWorker({ skipPublic: isExcludedPublic }), preloadMain()],
+      serviceWorker({ skipPublic: isExcludedPublic, viewer: true }), preloadMain()],
   };
 });

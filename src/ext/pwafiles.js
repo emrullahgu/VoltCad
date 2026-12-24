@@ -81,7 +81,7 @@ let copyWarned = false;
  * çözümleme işçisine aktarsa (openAny → postMessage transfer) bile kopya sağlam kalır. Beklenmesi gerekmez.
  */
 async function rememberCopy(name, data) {
-  if (!recent || recent.consent() !== true) return; // rıza yoksa hiçbir şey yazılmaz (kopya bile alınmaz)
+  if (registry.viewerOpen || !recent || recent.consent() !== true) return; // rıza yoksa hiçbir şey yazılmaz (kopya bile alınmaz)
   try { await recent.remember(name, data); } catch (err) {
     console.warn('Son dosya kopyası', err);
     if (!copyWarned) { copyWarned = true; toast(t('Son dosya kopyası tutulamadı: {msg}', { msg: err?.message || String(err) }), true); }

@@ -11,7 +11,7 @@ const GAP_MM = 10; // sayfalar arası; src/pdfimport2.js ile aynı (vektör ve r
 export const RASTER_LAYER = 'PDF_RESIM';
 
 /** Cihaza göre piksel bütçesi. iOS tuvali 16 777 216 pikselle sınırlıdır; telefonda toplam da küçük tutulur. */
-export function rasterBudget(mobile = ['ios', 'android'].includes(platform())) {
+export function rasterBudget(mobile = ['ios', 'android'].includes(platform()) || globalThis.navigator?.deviceMemory <= 2) {
   return mobile ? { maxSide: 4096, pagePx: 8e6, totalPx: 24e6, minPx: 2e6 } : { maxSide: 8192, pagePx: 24e6, totalPx: 96e6, minPx: 3e6 };
 }
 
@@ -73,10 +73,13 @@ export async function rasterPages(pdf, pages, lib, { all = false, budget = raste
   for (const no of pages) {
     const page = await pdf.getPage(no), vp = page.getViewport({ scale: 1 }), T = vp.transform;
     const det = Math.abs(T[0] * T[3] - T[1] * T[2]) || 1;
+    if (!(vp.width > 0 && vp.height > 0 && Number.isFinite(vp.width * vp.height))) throw new Error('PDF');
     if (all || imageCoverage(await page.getOperatorList(), lib.OPS, (vp.width * vp.height) / det) >= 0.5) want.push({ no, page, x, w: vp.width, h: vp.height });
+    else page.cleanup?.();
     x += vp.width * PT_MM + GAP_MM;
   }
   const plan = rasterPlan(want, budget), entities = [];
+  for (const { page } of want.slice(plan.scales.length)) page.cleanup?.();
   let empty = 0;
   for (let i = 0; i < plan.scales.length; i++) {
     const { no, page, x: x0, w, h } = want[i], vp = page.getViewport({ scale: plan.scales[i] });

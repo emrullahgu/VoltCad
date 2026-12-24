@@ -5,5 +5,23 @@
     "other": "{name} opened — {n} scanned pages were not shown because of the memory limit; open fewer pages at a time"
   },
   "{name} açıldı — sayfa {page}, taranmış PDF resim olarak gösteriliyor (nesne yakalama ve katman yok)": "{name} opened — page {page}, scanned PDF shown as an image (no object snap or layers)",
-  "PDF parola korumalı: {name}. Parolasız bir kopyasını açın.": "The PDF is password protected: {name}. Open a copy without a password."
+  "PDF parola korumalı: {name}. Parolasız bir kopyasını açın.": "The PDF is password protected: {name}. Open a copy without a password.",
+  "Dosya boş": "The file is empty",
+  "Önceki dosyanın açılması sürüyor. Bitince tekrar deneyin.": "The previous file is still opening. Try again when it finishes.",
+  "Bu PDF açılırken bellek yetersiz kalabilir ve sekme kapanabilir.": "Opening this PDF may exhaust available memory and close the tab.",
+  "Bu çizim açılırken bellek yetersiz kalabilir ve sekme kapanabilir.": "Opening this drawing may exhaust available memory and close the tab.",
+  "Bellek sınırı nedeniyle en fazla {n} sayfa seçin.": "Select up to {n} pages to stay within the memory limit.",
+  "PDF nesne sınırı aşıldı. Daha az sayfa seçin.": "The PDF entity limit was exceeded. Select fewer pages.",
+  "{name} açıldı — sayfa resimleri gösterilemedi.": "{name} opened — page images could not be displayed.",
+  "Bellek sınırı nedeniyle paftaları tek tek yazdırın.": "Print layouts one at a time to stay within the memory limit.",
+  "Resimler yükleniyor. Yazdırmayı tekrar deneyin.": "Images are loading. Try printing again.",
+  "Yazdırma başlatılamadı.": "Could not start printing.",
+  "Tarayıcının yazdırma penceresini aç": "Open the browser print dialog",
+  "Model görünümünü veya açık paftayı yazdır": "Print the model view or current layout",
+  "Bütün paftaları yazdır": "Print all layouts",
+  "DWG ve DXF açma": "Open DWG and DXF",
+  "PDF açma": "Open PDF",
+  "Yeni sürüm hazır. Yenileyince açık çizimi tekrar seçmeniz gerekecek.": "A new version is ready. Select the drawing again after reloading.",
+  "Yeni sürüm etkinleşti. Yenileyince açık çizimi tekrar seçmeniz gerekecek.": "The new version is active. Select the drawing again after reloading.",
+  "Tarayıcı görünüm tercihlerinizi ve çevrimdışı kullanım için uygulama dosyalarını bu cihazda tutabilir. Tarayıcı verilerini silerek bunları kaldırabilirsiniz.": "Your browser may store display preferences and offline application files on this device. Clear browser data to remove them."
 }

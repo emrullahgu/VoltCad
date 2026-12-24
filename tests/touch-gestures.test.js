@@ -320,6 +320,23 @@ function fakeEd({ tool = null, hits = [] } = {}) {
   return ed;
 }
 const PE = (id, x, y, pointerType = 'touch', extra = {}) => ({ pointerId: id, clientX: x, clientY: y, pointerType, button: 0, buttons: 1, timeStamp: 0, ...extra });
+
+test('ekran dönüşü ölçüm sırasında eski dokunuşu bırakır, yeni dokunuşta araç çalışır', async () => {
+  const { cancelTouchForRotation, touchPointerFilter } = await import('../src/ext/touchgest.js');
+  const points = [];
+  const ed = fakeEd({ tool: { onPoint: (p) => points.push(p) } });
+  cancelTouchForRotation();
+  touchPointerFilter('down', PE(1, 100, 120), ed);
+  ed.pointers.set(1, [100, 120]);
+  ed.drag = { kind: 'touchtool' };
+  cancelTouchForRotation();
+  assert.equal(ed.pointers.size, 0);
+  assert.equal(ed.drag, null);
+  touchPointerFilter('up', PE(1, 120, 100), ed);
+  assert.deepEqual(points, []);
+  assert.equal(touchPointerFilter('down', PE(2, 20, 30), ed), false);
+  touchPointerFilter('cancel', PE(2, 20, 30), ed);
+});
 const tick = () => new Promise((r) => setTimeout(r, 5));
 
 test('süzgeç: fare ve normal parmak dokunuşu editöre gider', () => {

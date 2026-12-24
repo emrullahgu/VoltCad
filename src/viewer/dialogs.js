@@ -14,7 +14,7 @@ export function privacyParagraphs(cfg = VIEWER_CONFIG) {
     t('Veri sorumlusu (6698 sayılı KVKK m. 10): {controller}', { controller: cfg.controller }),
     t('VoltCAD ücretsiz görüntüleyici dosyalarınızı yalnız bu tarayıcıda açar. Çizimleriniz hiçbir sunucuya yüklenmez ya da paylaşılmaz; çizim içeriği veri sorumlusuna ulaşmaz.'),
     t('Analitik, reklam, izleme çerezi ya da üçüncü taraf betik kullanılmaz. Sayfa yalnız kendi alan adından ({domain}) dosya yükler; tarayıcının içerik güvenliği politikası başka adreslere bağlantıyı engeller.', { domain: cfg.domain }),
-    t('Bu cihazda saklananlar: son açılan dosyaların adları ve görünüm tercihleriniz. Çizimin kendisi yalnız siz son dosyalar için açıkça izin verirseniz bu cihazda saklanır. Tarayıcı verilerini silerek hepsini kaldırabilirsiniz.'),
+    t('Tarayıcı görünüm tercihlerinizi ve çevrimdışı kullanım için uygulama dosyalarını bu cihazda tutabilir. Tarayıcı verilerini silerek bunları kaldırabilirsiniz.'),
     t('İşlenen veri ve amaç: barındırma sunucusu bağlantı kayıtlarını (IP adresi, zaman, istenen dosya, tarayıcı bilgisi) yalnız siteyi sunmak, güvenliğini sağlamak ve arızaları gidermek için tutar.'),
     t('Hukuki sebep: KVKK m. 5/2(f) veri sorumlusunun meşru menfaati; mevzuat kayıt tutmayı zorunlu kılıyorsa m. 5/2(ç) hukuki yükümlülük.'),
     t('Toplama yöntemi: kayıtlar, sayfayı açtığınızda web sunucusu tarafından otomatik ve elektronik yolla oluşturulur.'),
@@ -59,9 +59,9 @@ export function helpRows() {
     ['LIST', t('Nesne bilgisi: önce nesneyi tıklayıp seçin'), 'list'],
     ['F3', t('Ölçümde nesne yakalamayı aç / kapat')],
     [t('Katman'), t('Göz simgesi katmanı gösterir / gizler; Tümünü aç hepsini gösterir')],
-    ['REVIEWPDF', t('Görünümü PDF olarak indir (REVIEWPDF)'), 'reviewpdf'],
-    ['REVIEWPRINT', t('Görünümü yazdır (REVIEWPRINT)'), 'reviewprint'],
-    ['REVIEWPUBLISH', t('Bütün paftaları tek, çok sayfalı PDF olarak indir'), 'reviewpublish'],
+    ['REVIEWPDF', t('Tarayıcının yazdırma penceresini aç'), 'reviewpdf'],
+    ['REVIEWPRINT', t('Model görünümünü veya açık paftayı yazdır'), 'reviewprint'],
+    ['REVIEWPUBLISH', t('Bütün paftaları yazdır'), 'reviewpublish'],
   ];
 }
 

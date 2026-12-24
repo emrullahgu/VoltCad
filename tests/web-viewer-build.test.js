@@ -68,6 +68,11 @@ test('görüntüleyici gerçekten derlenir: giriş, CSP, dışlananlar, kod üre
   const en = rd(plan.groups['locale:en'].files[0]);
   for (const s of ['Free viewer', 'Layer']) assert.ok(en.includes(s), s);
   assert.ok(plan.groups.dwg.files.some((f) => /libredwg-web.*wasm$/.test(f)));
+  assert.ok(plan.groups.dwg.files.some((f) => /parser\.worker-.*\.js$/.test(f)));
+  assert.ok(plan.coreBytes < 5_000_000, 'ilk yükleme okuyucu olmadan 5 MB altında');
+  const main = js.find(([f]) => f.startsWith('main-'))[1];
+  assert.ok(!main.includes('Uzak dosya açılamadı:'), 'görüntüleyicide ?file= ile ağdan çizim açma yok');
+  assert.doesNotMatch(main, /postMessage\(\{id:0\}\)/, 'DWG işçisi önceden başlatılmaz');
   assert.ok(plan.groups.pdf.files.some((f) => /pdf\.worker/.test(f)));
   assert.ok(plan.groups['locale:en'] && plan.groups['locale:ru']);
   for (const [id, group] of Object.entries(plan.groups)) {

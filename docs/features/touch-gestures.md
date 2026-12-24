@@ -15,6 +15,7 @@ Dalga 4, birim `dokunmatik-jest` (4B). [Dokunmatik kabuğun](touch-shell.md) üs
 | **Üç parmakla dokunma** | Yinele (`VCTOUCHMULTI`) | Eylem yok |
 
 Uzun bas anında cihaz destekliyorsa kısa bir titreşim verilir (`navigator.vibrate`).
+Ekran döndüğünde süren dokunuş ve büyüteç iptal edilir. Ölçüm komutu yeni dokunuşu bekler.
 
 ### Büyüteç
 

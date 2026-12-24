@@ -7,13 +7,13 @@
 //   durumu oluşmaz ve işlem günlüğü (src/ext/journal.js, IndexedDB) çizim verisini görmez.
 import { registry, getHost } from '../ext-api.js';
 import { loadPdfjs } from '../pdfimport.js';
-import { openPdf, closePdf, inspectPdf, importPdfDoc, applyPdfImport, filterToOptions, DEFAULT_FILTER } from '../pdfimport2.js';
-import { rasterPages, RASTER_LAYER } from './pdfraster.js';
+import { openPdf, closePdf, inspectPdf, importPdfDoc, applyPdfImport, filterToOptions, DEFAULT_FILTER, parsePageRange } from '../pdfimport2.js';
+import { rasterPages, rasterBudget, RASTER_LAYER } from './pdfraster.js';
 import { t, tn } from '../i18n.js';
 
 /** JPEG 2000 / JBIG2 taramaları çözen pdf.js WASM dosyaları: derleme kendi kökenimize koyar (vite.config.viewer.js pdfWasm). */
 const wasmUrl = () => (typeof document === 'undefined' ? {} : { wasmUrl: new URL('./pdfwasm/', document.baseURI).href });
-const ENGINE = { loadPdfjs, openPdf: (data, lib) => openPdf(data, lib, wasmUrl()), closePdf, inspectPdf, importPdfDoc, rasterPages };
+const ENGINE = { loadPdfjs, openPdf: (data, lib) => openPdf(data, lib, { ...wasmUrl(), stopAtErrors: true }, { transfer: true }), closePdf, inspectPdf, importPdfDoc, rasterPages };
 const HEADER = Object.freeze({ INSUNITS: 4 });
 
 /** Motor seçenekleri: görüntüleyicide hep aynı (kullanıcının düzenleyici tercihleri okunmaz). */
@@ -64,12 +64,27 @@ export function createPdfOpener({ hostFn = getHost, engine = ENGINE, ask = askPa
         if (!pages) return false;
         ctx.busy?.(true, t('PDF çözümleniyor…'));
       }
-      const r = await engine.importPdfDoc(pdf, viewerPdfOptions(pages), lib);
+      const budget = rasterBudget();
+      const limit = budget.totalPx === 24e6 ? 32 : 128;
+      const opts = viewerPdfOptions(pages);
+      if (info.pages > limit && parsePageRange(pages, info.pages, limit).length > limit) {
+        H.toast?.(t('Bellek sınırı nedeniyle en fazla {n} sayfa seçin.', { n: limit }), true);
+        return false;
+      }
+      const r = await engine.importPdfDoc(pdf, { ...opts, cleanupPages: true, strictLimit: true, maxEntities: limit === 32 ? 150000 : 300000 }, lib);
+      if (r.stats?.truncated) {
+        H.toast?.(t('PDF nesne sınırı aşıldı. Daha az sayfa seçin.'), true);
+        return false;
+      }
       const scan = !r.entities.length;
       let ras = null;
       if (engine.rasterPages) {
         if (scan) ctx.busy?.(true, t('PDF sayfası resme dönüştürülüyor…'));
-        try { ras = await engine.rasterPages(pdf, r.pageList || [r.page ?? 1], lib, { all: scan }); } catch (err) { if (scan) throw err; console.warn('PDF sayfa resmi', err); } // vektör içerik yine açılır
+        try { ras = await engine.rasterPages(pdf, r.pageList || [r.page ?? 1], lib, { all: scan, budget }); } catch (err) {
+          if (scan) throw err;
+          console.warn('PDF sayfa resmi', err);
+          ras = { entities: [], failed: true };
+        }
       }
       if (ras?.entities.length) { r.entities = [...ras.entities, ...r.entities]; r.layers = [...(r.layers || []), { name: RASTER_LAYER, color: '#ffffff' }]; }
       if (!r.entities.length && ras?.blank) { H.toast?.(t('PDF sayfası boş ya da içindeki resim çözülemedi'), true); return false; }
@@ -85,7 +100,9 @@ export function createPdfOpener({ hostFn = getHost, engine = ENGINE, ask = askPa
       H.renderLayers?.();
       doc.emit('change'); // başlık, durum çubuğu ve özellikler paneli
       const page = r.pageList?.length > 1 ? r.pageList.join(',') : `${r.page ?? 1}/${r.pages ?? info.pages}`;
-      if (ras?.dropped) H.toast?.(tn('{name} açıldı — bellek sınırı nedeniyle {n} taranmış sayfa gösterilmedi; sayfaları azar azar açın', ras.dropped, { name }), true);
+      if (ras?.failed) H.toast?.(t('{name} açıldı — sayfa resimleri gösterilemedi.', { name }), true);
+      else if (ras?.dropped) H.toast?.(tn('{name} açıldı — bellek sınırı nedeniyle {n} taranmış sayfa gösterilmedi; sayfaları azar azar açın', ras.dropped, { name }), true);
+      else if (ras?.blank) H.toast?.(t('PDF sayfası boş ya da içindeki resim çözülemedi'), true);
       else if (scan) H.toast?.(t('{name} açıldı — sayfa {page}, taranmış PDF resim olarak gösteriliyor (nesne yakalama ve katman yok)', { name, page }));
       else H.toast?.(tn('{name} açıldı — sayfa {page}, {n} nesne', r.entities.length, { name, page }));
       return true;

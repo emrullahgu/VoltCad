@@ -264,6 +264,18 @@ function schedule() {
   }, Math.max(0, dl - now()) + 1);
 }
 
+/** Ekran dönünce eski koordinatlarla nokta konmasın. Etkin ölçüm komutu yeni dokunuşu bekler. */
+export function cancelTouchForRotation() {
+  if (R.touchCount && lastEd) {
+    const ids = [...lastEd.pointers.keys()].filter((id) => R.isTracked(id));
+    release(lastEd, ids);
+    cancelLoupe(lastEd);
+  }
+  R.reset();
+  own = false;
+  schedule();
+}
+
 /** İşaretçi süzgeci (src/editor.js bind). true: olay tüketildi. */
 export function touchPointerFilter(type, e, ed) {
   const kind = pointerKind(e);
@@ -329,6 +341,8 @@ body.review-mode .vc-touchnav .vc-edit { display: none; }
 
 registerInit((host) => {
   if (!HAS_DOM) return;
+  window.addEventListener('orientationchange', cancelTouchForRotation);
+  window.screen?.orientation?.addEventListener?.('change', cancelTouchForRotation);
   if (!document.getElementById('touchgest-css')) {
     const st = document.createElement('style');
     st.id = 'touchgest-css';

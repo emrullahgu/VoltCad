@@ -1,7 +1,7 @@
 # Ücretsiz web görüntüleyici (Ü6.6)
 
 Ürünleşme planı (`docs/arastirma/2026-12-21-urunlesme-plani.md` §2, §7, §8.1 Ü6.6, §9 karar 11): DWG / DXF / PDF
-açan, katman, ölçüm, pafta ve yazdırma / PDF sunan; **kayıt ve düzenleme içermeyen** ücretsiz web ürünü. Kendi alan
+açan, katman, ölçüm, pafta ve yazdırma sunan, **kayıt ve düzenleme içermeyen** ücretsiz web ürünü. Kendi alan
 adında barındırılır, analitik içermez, "VoltCAD Pro satın al" bağlantısı taşır. Temeli Dalga 4C salt okunur inceleme
 modudur ([review-mode](review-mode.md)).
 
@@ -9,16 +9,10 @@ modudur ([review-mode](review-mode.md)).
 
 - Tarayıcıda DWG (R14 – 2018+), DXF, vektörel ve **taranmış** PDF açma (taranmış sayfa resim olarak gösterilir). Dosya bilgisayardan çıkmaz.
 - Katman görünürlüğü, mesafe ve alan ölçümü, nesne bilgisi (LIST), pafta (layout) seçimi, 3B gezinme.
-- **PDF / yazdır**: inceleme çubuğundaki *PDF* ve *Yazdır* düğmeleri ya da komutlar:
-  - `REVIEWPDF` / `INCELEPDF`: ekrandaki görünüm PDF olarak iner. Modelde görünüm A3'e sığdırılır; paftadayken pafta
-    sınırları kullanılır, pafta kâğıda 1:1 sığıyorsa ölçek 1:1'dir. Pafta sınırları kâğıt mm'sidir: çizim birimi metre,
-    santimetre ya da inç de olsa 420 × 297 pafta A3'tür. İnç çizimde 100'den küçük sınırlar (ör. 17 × 11) inç sayılır.
-    Çizgi ve polyline kalınlıkları uygulanır, çıktı siyah-beyazdır (`REVIEWPUBLISH` ile aynı).
-  - `REVIEWPRINT` / `INCELEYAZDIR`: görünüm tarayıcının yazdırma penceresine gider. Yeni pencere engellenirse (açılır pencere
-    engeli, ana ekrana eklenmiş uygulama) aynı sayfadan yazdırılır.
-  - `REVIEWPUBLISH` / `INCELEPAFTALAR`: bütün paftalar tek, çok sayfalı PDF.
-  Bu komutlar tam düzenleyicinin inceleme modunda da çalışır (belgeye yazmazlar; `PLOT` ise çizim ayarı yazdığı için
-  inceleme modunda yasaktır).
+- **Yazdır** düğmesi, Ctrl+P (macOS'ta ⌘P), `REVIEWPRINT` ve `REVIEWPDF` tarayıcının yazdırma penceresini açar.
+  Modelde mevcut görünüm, paftada kâğıt alanı ve görünüm pencereleri basılır. `REVIEWPUBLISH` bütün paftaları sırayla basar.
+  Çıktı A3'e sığdırılan renkli görüntüdür. Ölçekli çıktı için tam düzenleyici gerekir.
+  Görüntüleyici dosya indirmez. Bellek sınırında paftaları tek tek yazdırın.
 - Üst çubukta *Gizlilik* (KVKK aydınlatma), *Hakkında / Lisans* (sürüm, GPL-3, kaynak kodu) ve *VoltCAD Pro satın al*
   bağlantısı. *?* düğmesi yalnız görüntüleyicide çalışan işlemleri listeler; dar ekranda gizlilik ve lisans oradan açılır.
   *Çevrimdışı kullanım…* ve *Uygulamayı yükle…* da bu penceredeki düğmelerdir.
@@ -58,7 +52,7 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
 | Giriş sayfası (kimlikler `index.html` ile aynı; test denetler) | `viewer.html` |
 | Giriş betiği: dil kataloğu → görüntüleyici kilidi → uygulama kabuğu | `src/viewer/boot.js` |
 | Kalıcı inceleme modu, arayüz sadeleştirme, sürükle-bırak süzgeci | `src/viewer/app.js` |
-| PDF açma | `src/viewer/pdfopen.js` |
+| Dosya açma, PDF çözümleme ve yazdırma | `src/viewer/open.js`, `src/viewer/pdfopen.js`, `src/viewer/print.js` |
 | Gizlilik, Hakkında / Lisans ve yardım pencereleri | `src/viewer/dialogs.js` |
 | Eski kurtarma kaydının silinmesi | `src/viewer/recovery.js` |
 | `THIRD-PARTY.txt` üretimi | `tools/viewer-notices.mjs` |
@@ -87,8 +81,9 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
      dosya pakete girmişse **derleme durur**;
    - `public/legal/` (ücretli ürünün satış sözleşmesi ve KVKK sayfaları) çıktıya ve çevrimdışı önbellek planına girmez
      (`VIEWER_EXCLUDED_PUBLIC`): görüntüleyicinin gizlilik ve Hakkında metinleri kendisinindir.
-   Kısıt çözücüsü (PlaneGCS) de pakete girmez. Sonuç: ana parça yaklaşık 1,7 MB, PWA çekirdeği 5,5 MB (ham, 57 dosya); ilk
-   ziyarette ağdan en çok 2,3 MB (gzip) iner. DWG okuyucu (7,9 MB ham), pdf.js ve diğer diller ilk kullanımda iner.
+   Kısıt çözücüsü (PlaneGCS) de pakete girmez. PWA çekirdeği yaklaşık 4,4 MB (ham, 54 dosya). İlk ziyaret için
+   çekirdek ve en büyük dil kataloğu toplamı yaklaşık 1,9 MB (gzip). DWG/DXF işçisi ve WASM (8,4 MB ham),
+   pdf.js ve dil katalogları ilk kullanımda iner. Ölçüm `pwa-plan.json` dosyasındadır.
 
    Pakette kalan yeni birimler (açma / görünüm / çıktı için gerekli): `plot.js` (pafta sayfa ayarı ve yazdırılmayan katman
    bilgisi), `plotstyles.js` (CTB renkleri), `dimstyle.js`, `blocks.js` (iç içe blok koruması), `shxfonts.js`, `tesslimit.js`
@@ -108,11 +103,13 @@ aynıdır. Taramanın bulamadığı bir modül pakete girerse derleme durur.
 
 ### Telefon, tablet ve çevrimdışı
 
-- 560 px ve altında üst çubukta yalnız Aç, Pro bağlantısı, panel ve *?* kalır. Dokunmatik +/−/sığdır/büyüteç düğmeleri
+- 900 px ve altında üst çubukta Aç, Pro bağlantısı, panel ve *?* öne çıkar. Dokunmatik +/−/sığdır/büyüteç düğmeleri
   inceleme çubuğunun altında başlar; geri al / yinele düğmeleri ve iki/üç parmak dokunuşu salt okunur modda yoktur.
 - Android ve iOS'ta dosya seçicinin uzantı süzgeci kaldırılır (sistem .dwg türünü tanımayabilir); seçilen dosya yine denetlenir.
-- Bir DWG / DXF ya da PDF açılınca o türün okuyucusu çevrimdışı önbelleğe istenir: ikinci açılışta internetsiz de dosya
-  açılır. Çizim önbelleğe girmez. Karmalı dosyalar tarayıcı önbelleğinden alınır, iki kez inmez.
+- Açma sürerken ikinci istek reddedilir. DWG/DXF işçisi yerinde kayıt için kaynak kopyası oluşturmaz.
+  PDF boyutu cihaz bütçesinin dörtte birini aşarsa okumadan önce onay istenir.
+- Açılan türün okuyucusu çevrimdışı önbelleğe istenir. *? → Çevrimdışı kullanım* penceresinde durumu denetleyin.
+  Güncelleme sonrası açık çizimi yeniden seçmek gerekir.
 
 ### PDF açma
 
@@ -121,6 +118,9 @@ bir çizim olarak tek adımda yüklenir (`doc.load`; commit yok), bu yüzden bel
 işlem günlüğü kaydı oluşmaz. Ekleme noktası, dönme, katman kipi gibi düzenleme seçenekleri sorulmaz; yalnız çok sayfalı
 PDF'te sayfa sorulur. PDF önce tümüyle çözümlenir: bozuk, boş, parolalı ya da açılamayan PDF'te açık çizim olduğu
 gibi kalır.
+
+Telefon, tablet ve 2 GB veya daha az bellek bildiren cihazlarda bir açılışta en çok 32 sayfa ve 150 bin nesne,
+diğerlerinde 128 sayfa ve 300 bin nesne işlenir. Sınır aşılırsa açık çizim korunur.
 
 Vektörü olmayan ya da resimleri sayfanın yarısından çoğunu kaplayan sayfa pdf.js ile çizilip kâğıt ölçüsünde (mm) `IMAGE`
 olarak `PDF_RESIM` katmanına konur (`src/viewer/pdfraster.js`; en çok 300 dpi). Piksel bütçesi telefonda sayfa başına 8, toplam
@@ -139,11 +139,11 @@ yayında kaldıkça açık kalmalıdır; değiştirilmiş, commit'lenmemiş ağa
 - Ağ: sayfa yalnız kendi kaynağından dosya yükler. CSP `connect-src 'self' data: blob:`; yapay zekâ sağlayıcıları,
   eklenti depoları, CDN'ler, yerel ağ ve `ws:` yoktur. `eval` yok (`'wasm-unsafe-eval'` yalnız DWG okuyucu
   WebAssembly derlemesi için). Görüntüleyici kodunda `fetch`, `sendBeacon`, analitik kitaplığı yoktur (test denetler).
-- Yerel saklama: tarayıcı son açılan dosya adlarını ve görünüm tercihlerini yalnız bu cihazda tutabilir. Otomatik kayıt
+- Yerel saklama: tarayıcı görünüm tercihlerini ve uygulama dosyalarını bu cihazda tutabilir. Otomatik kayıt
   (.sv$) eklentisi görüntüleyici paketinde yoktur; uygulama kabuğunun kendi kurtarma kaydı da oluşmaz (belge hiç
   "kaydedilmemiş" olmaz), varsa eskisi başlangıçta silinir ve işlem günlüğü kapalıdır. Bu yüzden görüntüleyiciyi tam düzenleyiciyle aynı kaynakta
-  (origin) yayımlamayın: düzenleyicinin kurtarma kaydı da silinir. Çizim içeriğinin kopyası yalnız kullanıcı "son dosyalar" kopyasına
-  açıkça izin verirse bu cihazda tutulur (varsayılan kapalı; `docs/features/pwa-dosya.md`).
+  (origin) yayımlamayın: düzenleyicinin kurtarma kaydı da silinir. Son dosya kopyaları kapalıdır. İşletim sistemi
+  paylaşım hedefi gelen dosyayı açılışta silinen geçici önbelleğe alır. `?file=` ile uzaktan açma kapalıdır.
 - Gizlilik bildirimi (üst çubuk → *Gizlilik*): KVKK m. 10 öğeleri — veri sorumlusu, işlenen veri ve amaç, hukuki sebep,
   toplama yöntemi, aktarım, saklama süresi, m. 11 hakları ve başvuru adresi. Bildirim metni hukuki danışmanlık yerine
   geçmez; hukuki sebep ve aktarım bölümünü (özellikle sunucu yurt dışındaysa KVKK m. 9) yayından önce hukukçunuza
@@ -193,19 +193,19 @@ analitik aracına aktarmayın.
 - Tutamaçlar yalnız seçimi gösterir: tıklamak, sürüklemek ya da üzerinde beklemek düzenleme başlatmaz.
 - Özellikler sekmesi değerleri gösterir; alanlar tıklanamaz (değişiklik zaten belge korumasına takılır).
 - Görüntüleyicide yalnız DWG, DXF ve PDF açılır; `.vcad`, resim, CSV, LISP ve betik dosyaları reddedilir (dosya
-  seçicide "Tüm dosyalar" seçilse, dosya paylaşılsa ya da son dosyalardan gelse de). Yüklenen uygulamanın (PWA) dosya
+  seçicide "Tüm dosyalar" seçilse ya da dosya paylaşılsa da). Yüklenen uygulamanın (PWA) dosya
   ilişkilendirmesi de bu üç türdür; işletim sistemi paylaşım hedefi yalnız DWG / DXF alır.
 - Taranmış PDF'te nesne yakalama, katman ve nesne bilgisi yoktur; ölçüm kâğıt mm'sidir. Vektörel sayfadaki küçük resimler (logo) gösterilmez.
 - Parolalı PDF açılmaz (parola sorulmaz).
 - Telefon düzeni, jestler ve çevrimdışı açılış statik denetim ve Node testleriyle sınandı; gerçek cihazda doğrulanmalıdır.
-- PNG / SVG dışa aktarma menüsü gizlidir (yalnız PDF ve yazdırma).
+- PNG, SVG ve PDF indirme kapalıdır. Tarayıcının yazdırma seçenekleri cihaza bağlıdır.
 
 ## Testler
 
 `tests/web-viewer-build.test.js`: gerçek Vite derlemesi (geçici klasöre): `index.html` ve CSP, dışlanan modüller, kod
 üretimi, lisans dosyaları, sürüm / kaynak bağlantısı, yayın derlemesinin yer tutucuda durması.
 
-`tests/web-viewer-mobil.test.js`: taranmış PDF, piksel bütçesi, katalog süzgeci, önbellek grupları, telefon düzeni, aynı sayfadan yazdırma.
+`tests/web-viewer-mobil.test.js`: DWG/DXF örnekleri, dosya açma, PDF sınırları, katalog süzgeci, önbellek grupları, telefon düzeni ve pafta baskısı.
 
 `tests/web-viewer.test.js`: dışlama ölçütü (komut sınıfı, kanca türü, sistem değişkeni kullanımı), içe aktarma
 grafiği, glob dönüşümü, derleme eklentisi (CSP, alan adı, paket ihlali, `index.html`), CSP darlığı, barındırma

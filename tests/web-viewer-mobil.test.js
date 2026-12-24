@@ -8,6 +8,9 @@ import { rasterPlan, rasterBudget, rasterPages, imageCoverage, RASTER_LAYER } fr
 import { reachableSources, usedStrings, mergeCatalogs, missingModules } from '../tools/viewer-locales.mjs';
 import { CadDocument } from '../src/document.js';
 import { classifyAsset } from '../src/pwa/plan.js';
+import { createViewerOpen } from '../src/viewer/open.js';
+import { printViewer } from '../src/viewer/print.js';
+import { openPdf, closePdf, importPdfDoc, parsePageRange } from '../src/pdfimport2.js';
 
 const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('../node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs', import.meta.url).href;
@@ -127,6 +130,118 @@ test('çevrimdışı: açılan türün okuyucusu ve pdf.js resim çözücüleri 
   const { readerGroup } = await import('../src/viewer/app.js');
   assert.deepEqual(['a.DWG', 'b.dxf', 'c.pdf', '', undefined, 'd.vcad'].map(readerGroup), ['dwg', 'dwg', 'pdf', null, null, null]);
   for (const f of ['jbig2', 'openjpeg', 'qcms_bg']) assert.deepEqual(classifyAsset({ fileName: `pdfwasm/${f}.wasm` }), { tier: 'lazy', group: 'pdf' });
+});
+
+test('görüntüleyici açılışı: uzantı, boş dosya ve bellek onayı okuma öncesinde, hata sonrası tekrar açılabilir', async () => {
+  const messages = [], opened = [];
+  const open = createViewerOpen({ toast: (m) => messages.push(m), confirm: async () => false }, { mobile: true, deviceMemoryGB: 1 });
+  const read = () => assert.fail('dosya okunmamalı');
+  const route = (name, data) => opened.push([name, data.byteLength]);
+  for (const [name, size] of [['x.vcad', 10], ['a.dxf', 0], ['b.PDF', 65 * 1048576]]) {
+    assert.equal(await open({ name, size, arrayBuffer: read }, route), false);
+  }
+  await open({ name: 'x.dwg', size: 1, arrayBuffer: async () => { throw new Error('erişim'); } }, route);
+  assert.match(messages.at(-1), /erişim/);
+  let finish;
+  const first = open({ name: 'a.DXF', buffer: new ArrayBuffer(2) }, () => new Promise((resolve) => { finish = resolve; }));
+  assert.equal(await open({ name: 'b.dwg', size: 1, arrayBuffer: read }, route), false);
+  finish();
+  await first;
+  await open({ name: 'b.dwg', buffer: new ArrayBuffer(3) }, route);
+  assert.deepEqual(opened, [['b.dwg', 3]]);
+});
+
+test('DWG/DXF: görüntüleyicide kayıt kopyaları olmadan aynı model, katman ve paftalar okunur', async () => {
+  const { LibreDwg, Dwg_File_Type, Dwg_Object_Type } = await import('@mlightcad/libredwg-web');
+  const { parseDrawing } = await import('../src/parsecore.js');
+  const { fileURLToPath } = await import('node:url');
+  const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
+  for (const name of ['example_2018.dwg', 'layout_test.dxf']) {
+    const bytes = fs.readFileSync(new URL('../samples/' + name, import.meta.url));
+    const parse = (viewer) => parseDrawing(lib, { Dwg_File_Type, Dwg_Object_Type }, name, Uint8Array.from(bytes).buffer, { viewer });
+    const full = parse(false), view = parse(true);
+    assert.ok(full.dwgSource || full.srcDxf);
+    assert.ok(!view.dwgSource && !view.srcDxf);
+    assert.deepEqual(view.layers, full.layers);
+    assert.deepEqual(view.layouts, full.layouts);
+    assert.deepEqual(view.entities.map((e) => [e.type, e.layer]), full.entities.map((e) => [e.type, e.layer]));
+  }
+});
+
+test('görüntüleyici başlangıcı: kayıt ve paylaşım kapalı, PDF komutları yazdırmaya bağlı, eski resim önbelleği boşaltılır', async () => {
+  const { registry, setHost } = await import('../src/ext-api.js');
+  const { isReviewLocked } = await import('../src/ext/review.js');
+  await import('../src/ext/reviewprint.js');
+  const doc = new CadDocument(), messages = [];
+  const renderer = { doc, imgCache: new Map([['eski', {}]]), adjCache: new Map([['eski', {}]]) };
+  registry.filePlatform = { save: () => assert.fail('dosyaya yazma') };
+  registry.actions.recentfiles = () => assert.fail('yerel kopya');
+  registry.commands.SONDOSYALAR = 'recentfiles';
+  setHost({ modelDoc: doc, doc, renderer, app: {}, toast: (m) => messages.push(m), saveBlob: () => assert.fail('PDF indirme') });
+  assert.ok(isReviewLocked());
+  assert.equal(await registry.filePlatform.save({}), null);
+  assert.equal(registry.commands.SONDOSYALAR, undefined);
+  assert.equal(registry.actions.recentfiles, undefined);
+  assert.equal(registry.actions.reviewpdf, registry.actions.reviewprint);
+  assert.equal(registry.actions.reviewpublish(), false);
+  assert.equal(registry.actions.reviewpdf(), false);
+  assert.equal(messages.length, 2);
+  doc.load({ layers: [], entities: [], blocks: [] }, 'yeni.dxf');
+  assert.deepEqual([renderer.imgCache.size, renderer.adjCache.size], [0, 0]);
+});
+
+test('PDF: bozuk dosyanın işçisi kapatılır, aktarılan tampon kopyalanmaz, çok büyük aralık sınırlanır', async () => {
+  let destroyed = 0;
+  const buf = new ArrayBuffer(10);
+  const lib = { getDocument: ({ data }) => {
+    assert.equal(data.buffer, buf);
+    return { promise: Promise.reject(new Error('bozuk')), destroy: async () => { destroyed++; } };
+  } };
+  await assert.rejects(openPdf(buf, lib, {}, { transfer: true }), /bozuk/);
+  assert.equal(destroyed, 1);
+  assert.equal(parsePageRange('*', 1e9, 32).length, 33);
+  assert.equal(parsePageRange('1-999999999', 1e9, 32).length, 33);
+  const doc = await openPdf(makePdf('0 0 m 5 5 l S 0 0 m 10 10 l S'), pdfjs);
+  try {
+    const r = await importPdfDoc(doc, { strictLimit: true, maxEntities: 1, join: false }, pdfjs);
+    assert.equal(r.stats.truncated, true);
+  } finally { await closePdf(doc); }
+});
+
+test('PDF: nesne sınırında kısmi çizim yüklenmez, eski belge ve seçim korunur', async () => {
+  const { createPdfOpener } = await import('../src/viewer/pdfopen.js');
+  const doc = new CadDocument();
+  doc.load({ entities: [], layers: [], blocks: [] }, 'eski.dwg');
+  const H = { modelDoc: doc, app: { fileName: doc.name }, editor: { sel: new Set([4]) }, toast: () => {} };
+  let closed = 0;
+  const engine = {
+    loadPdfjs: async () => ({}), openPdf: async () => ({}), inspectPdf: async () => ({ pages: 1 }),
+    closePdf: async () => { closed++; }, importPdfDoc: async () => ({ entities: [{}], stats: { truncated: true } }),
+  };
+  assert.equal(await createPdfOpener({ hostFn: () => H, engine })('eksik.pdf', new ArrayBuffer(1)), false);
+  assert.deepEqual([closed, doc.name, H.app.fileName, ...H.editor.sel], [1, 'eski.dwg', 'eski.dwg', 4]);
+});
+
+test('pafta baskısı: model boş olsa da paftalar çizilir, geçerli görünüm korunur ve bellek sınırında baskı başlamaz', (tc) => {
+  const previous = { window: globalThis.window, document: globalThis.document };
+  tc.after(() => { for (const [key, v] of Object.entries(previous)) if (v === undefined) delete globalThis[key]; else globalThis[key] = v; });
+  const output = [], pages = [], notices = [];
+  const el = (tag) => ({ tag, kids: [], append(...nodes) { this.kids.push(...nodes); }, remove() {},
+    getContext: () => ({}), toDataURL: () => 'data:image/png;base64,AA' });
+  globalThis.document = { createElement: el, getElementById: () => null, body: { append: (n) => output.push(n) } };
+  globalThis.window = { print: () => assert.fail('resimler yüklenmeden yazdırma'), addEventListener() {} };
+  const layout = { limits: [0, 0, 420, 297], paperDoc: { name: 'A' }, viewports: [] };
+  const renderer = { layout, doc: { items: new Map() }, drawTo: () => assert.fail('model çizilmemeli'),
+    drawLayout(_ctx, w, h, view, opts) { pages.push([this.layout.paperDoc.name, w > h, view.cx, opts.noSelection]); } };
+  const modelDoc = { items: new Map(), layouts: [{ name: 'A' }, { name: 'B' }], paperDoc: (s) => s };
+  const host = { renderer, modelDoc, app: { layoutLimits: () => layout.limits }, toast: (m) => notices.push(m) };
+  assert.equal(printViewer(host, true, rasterBudget(true)), true);
+  assert.deepEqual(pages, [['A', true, 210, true], ['B', true, 210, true]]);
+  assert.equal(output[0].kids.filter((n) => n.tag === 'img').length, 2);
+  assert.equal(renderer.layout, layout);
+  assert.equal(printViewer(host, true, { pagePx: 1e6, totalPx: 1e6 }), false);
+  assert.equal(output.length, 1);
+  assert.match(notices[0], /Bellek/);
 });
 
 test('telefon düzeni: gizlenen marka seçicisi viewer.html ile eşleşir; dokunmatik düğmeler inceleme çubuğunun altında, geri al yok', () => {

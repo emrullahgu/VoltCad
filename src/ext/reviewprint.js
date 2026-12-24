@@ -95,8 +95,8 @@ async function viewPdf() {
 function viewPrint() {
   const H = host();
   const r = H?.renderer, doc = r?.doc;
-  if (!r || !doc?.items?.size) { H?.toast?.(t('Yazdırılacak çizim yok'), true); return; }
-  const c = renderImage(r, { maxPx: 5000, view: r.view, darkBg: false });
+  if (!r || (!r.layout && !doc?.items?.size)) { H?.toast?.(t('Yazdırılacak çizim yok'), true); return; }
+  const c = renderImage(r, { maxPx: 5000, view: r.layout ? null : r.view, darkBg: false, printLayout: true });
   if (!printCanvas(c, baseName(H))) H.toast?.(t('Açılır pencere engellendi — tarayıcı izin vermeli'), true);
 }
 

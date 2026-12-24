@@ -80,7 +80,9 @@ function showUpdateBanner(worker) {
     + 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px);'
     + 'background:var(--bg2,#1b1f26);border:1px solid var(--accent,#1f6feb);border-radius:10px;padding:8px 12px;box-shadow:0 6px 24px rgba(0,0,0,.45)';
   const txt = document.createElement('span');
-  txt.textContent = t('Yeni sürüm hazır — yenile');
+  txt.textContent = registry.viewerOpen && H()?.modelDoc?.name
+    ? t('Yeni sürüm hazır. Yenileyince açık çizimi tekrar seçmeniz gerekecek.')
+    : t('Yeni sürüm hazır — yenile');
   el.append(txt,
     btn(t('Sonra'), () => hideBanner(), false),
     btn(t('Yenile'), () => applyUpdate(worker), true));
@@ -125,7 +127,8 @@ function showReloadBanner() {
     + 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px);'
     + 'background:var(--bg2,#1b1f26);border:1px solid var(--accent,#1f6feb);border-radius:10px;padding:8px 12px;box-shadow:0 6px 24px rgba(0,0,0,.45)';
   const txt = document.createElement('span');
-  txt.textContent = t('Yeni sürüm etkinleşti; sayfa henüz yenilenmedi. Çizimi kaydedip yenileyin.');
+  txt.textContent = registry.viewerOpen ? t('Yeni sürüm etkinleşti. Yenileyince açık çizimi tekrar seçmeniz gerekecek.')
+    : t('Yeni sürüm etkinleşti; sayfa henüz yenilenmedi. Çizimi kaydedip yenileyin.');
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'btn primary';
@@ -216,8 +219,8 @@ function groupLabel(id) {
     return t('Arayüz dili: {name}', { name: info?.name || code });
   }
   return ({
-    dwg: t('DWG açma ve DWG kaydetme (LibreDWG WebAssembly)'),
-    pdf: t('PDF içe aktarma (pdf.js)'),
+    dwg: registry.viewerOpen ? t('DWG ve DXF açma') : t('DWG açma ve DWG kaydetme (LibreDWG WebAssembly)'),
+    pdf: registry.viewerOpen ? t('PDF açma') : t('PDF içe aktarma (pdf.js)'),
     wasm: t('Diğer WebAssembly modülleri'),
   })[id] || id;
 }

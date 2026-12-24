@@ -72,13 +72,14 @@ function ignored(fileName) { return PLAN_IGNORE.some((re) => re.test(fileName));
  * @param {{fileName:string, moduleIds?:string[]}} entry
  * @returns {{tier:'core'|'lazy'|'skip', group:string|null}}
  */
-export function classifyAsset(entry) {
+export function classifyAsset(entry, { viewer = false } = {}) {
   const fileName = String(entry?.fileName || '');
   if (!fileName || ignored(fileName)) return { tier: 'skip', group: null };
   if (SHELL_FILES.includes(fileName)) return { tier: 'core', group: null };
   const lang = localeOf(entry.moduleIds);
   if (lang) return { tier: 'lazy', group: 'locale:' + lang };
   const b = baseName(fileName);
+  if (viewer && b === 'parser.worker.js') return { tier: 'lazy', group: 'dwg' };
   if (CORE_RULES.some((re) => re.test(b))) return { tier: 'core', group: null };
   for (const r of LAZY_RULES) if (r.test.test(b)) return { tier: 'lazy', group: r.group };
   return { tier: 'core', group: null };
@@ -90,7 +91,7 @@ export function classifyAsset(entry) {
  * @param {{shell?:string[]}} [opts] kabuk dosyaları ('./' dışındakiler yalnız entries içinde varsa alınır)
  * @returns {{core:string[], coreBytes:number, groups:Object<string,{files:string[], bytes:number}>, sizes:Object<string,number>}}
  */
-export function buildPlan(entries, { shell = SHELL_FILES } = {}) {
+export function buildPlan(entries, { shell = SHELL_FILES, viewer = false } = {}) {
   const sizes = Object.create(null);
   const core = [];
   const groups = Object.create(null);
@@ -103,7 +104,7 @@ export function buildPlan(entries, { shell = SHELL_FILES } = {}) {
     if (!e || !e.fileName) continue;
     sizes[e.fileName] = Math.max(0, Number(e.size) || 0);
     if (seen.has(e.fileName)) continue;
-    const c = classifyAsset(e);
+    const c = classifyAsset(e, { viewer });
     if (c.tier === 'skip') continue;
     if (c.tier === 'core') add(core, e.fileName);
     else add((groups[c.group] || (groups[c.group] = { files: [], bytes: 0 })).files, e.fileName);
