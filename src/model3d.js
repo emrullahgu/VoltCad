@@ -638,10 +638,18 @@ export function sweepProfile(rings, path, o = {}) {
   return { mesh: { pos, tri: Uint32Array.from(tri) }, length: F.L, sections: n, area, frames: F, warnings };
 }
 
+/** SPLINE'ın 3B noktaları: splinePts yalnız parametreye göre örnekler, bu yüzden Z aynı yolla ikinci kez örneklenir */
+export function splinePts3(e) {
+  const xy = splinePts(e), zp = (a) => a?.map((p) => ({ ...p, x: +p.z || 0, y: 0 })), out = [];
+  const z = [...(e.controlPoints || []), ...(e.fitPoints || [])].some((p) => p.z) ? splinePts({ ...e, controlPoints: zp(e.controlPoints), fitPoints: zp(e.fitPoints) }) : null;
+  for (let i = 0; i + 1 < xy.length; i += 2) out.push([xy[i], xy[i + 1], z ? z[i] : 0]);
+  return out;
+}
+
 /**
  * Süpürme yolu olarak kullanılabilecek nesnenin 3B noktaları (WCS).
- * LINE, LWPOLYLINE / 2B POLYLINE (yaylı; yükseklik; OCS Z=−1 aynası), POLYLINE3D, ARC, CIRCLE (kapalı), SPLINE (düzlemsel,
- * Z = 0 — kontrol noktası Z'si yok sayılır). segments: tam tur başına yay bölümü.
+ * LINE, LWPOLYLINE / 2B POLYLINE (yaylı; yükseklik; OCS Z=−1 aynası), POLYLINE3D, ARC, CIRCLE (kapalı), SPLINE (nokta
+ * Z dahil). segments: tam tur başına yay bölümü.
  * smooth (yalnız yay içeren nesnelerde): yay örneklemesinden gelen iç nokta sıraları — gerçek köşe değil (tava ağı bunları
  * dirsek saymaz).
  * @returns {{pts: number[][], closed: boolean, smooth?: number[]}|null}
@@ -692,10 +700,8 @@ export function pathOfEntity(e, { segments = 64 } = {}) {
       return { pts, closed: true, smooth: pts.map((_, i) => i) };
     }
     case 'SPLINE': {
-      const flat = splinePts(e);
-      if (!flat || flat.length < 4) return null;
-      const pts = [];
-      for (let i = 0; i + 1 < flat.length; i += 2) pts.push([flat[i], flat[i + 1], 0]);
+      const pts = splinePts3(e);
+      if (pts.length < 2) return null;
       return { pts, closed: (e.flag & 1) === 1 };
     }
     default: return null;

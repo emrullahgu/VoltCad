@@ -31,7 +31,9 @@ const PS = { height: 80, width: 5, justify: 'center' }; // oturum boyunca son de
 /** Yol ([x,y,z] noktaları, yatay) → duvar katısı. Tek geri alma adımı */
 export function polysolidCommand(doc, pts, { width = PS.width, height = PS.height, justify = PS.justify, closed = false, props = {} } = {}) {
   const N = 'POLYSOLID', bad = (m) => ({ ok: false, ids: [], msg: `${N}: ${m}` });
-  const z = pts[0]?.[2] || 0;
+  const z = pts[0]?.[2] || 0, last = pts.at(-1);
+  // başlangıç noktasına dönen yol kapalıdır (son nokta yinelenir): aksi halde uçlar üst üste biner
+  if (!closed && pts.length > 3 && Math.hypot(last[0] - pts[0][0], last[1] - pts[0][1]) <= 1e-9 * Math.max(1, Math.abs(z), Math.abs(last[0]), Math.abs(last[1]))) { closed = true; pts = pts.slice(0, -1); }
   if (pts.some((p) => Math.abs((p[2] || 0) - z) > 1e-9 * Math.max(1, Math.abs(z)))) return bad(t('yol yatay olmalı (bütün noktalar aynı Z\'de)'));
   let r;
   try { r = wallMesh(pts, { width, height, justify, closed, z }); } catch (err) { return bad(t(err?.message || String(err))); }

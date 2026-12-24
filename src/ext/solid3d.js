@@ -29,6 +29,7 @@ import { brepState, hasBrep, dropBrep, countBrep } from '../brep/entity.js'; // 
 import { runSolidJob, cancelled, isAborted } from '../solidjob.js';
 import { promptTool, prompt } from '../prompt.js';
 import { exactProps, measureExact, inertiaSummary } from '../brep/massprop.js'; // brep-solid-model
+import { xf3Mesh } from '../kernel3d/solids.js';
 import { isAcisSolid, isSolidLike, solidOf, acisNote, acisProps } from '../acis/solid.js'; // 3DSOLID / BODY katı işlemlerinde
 import { getBrepRuntime } from '../brep/runtime.js'; // brep-solid-model (yükleme yalnız önbellekten; indirme sorulmaz)
 
@@ -102,6 +103,9 @@ export const solidView3dProvider = {
     if (!isSolid(e)) return true;
     let m;
     try { m = solidWorldMesh(e, api.m && !isIdent(api.m) ? api.m : null, api.zOff || 0); } catch { return true; }
+    // blok içinde Z ölçeği INSERT'in zScale'idir (e._zs: üst blokların birikmişi), XY ölçeği değil; eksi ise üçgen yönü döner
+    const bm = api.m || [1, 0, 0, 1], zk = (e._zs ?? 1) / (Math.sqrt(Math.abs(bm[0] * bm[3] - bm[1] * bm[2])) || 1), z0 = api.zOff || 0;
+    if (Math.abs(zk - 1) > 1e-12) m = xf3Mesh(m, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, zk, z0 - zk * z0]);
     const P = m.pos, T = m.tri, arr = new Array(T.length * 3);
     for (let i = 0; i < T.length; i++) { const v = T[i] * 3; arr[i * 3] = P[v]; arr[i * 3 + 1] = P[v + 1]; arr[i * 3 + 2] = P[v + 2]; }
     if (api.triArray) api.triArray(api.col, arr);

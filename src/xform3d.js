@@ -8,13 +8,14 @@ import { freshIdentity } from './dxfident.js';
 import { newId } from './editor.js';
 import { getElevation, setElevation } from './model3d.js';
 import { isNativeRegion } from './region.js';
-import { isSolid, solidWorldMesh, setAnalytic } from './kernel3d/api.js';
+import { isSolid, solidWorldMesh, setAnalytic, styleProps } from './kernel3d/api.js';
 import { encodeMesh } from './kernel3d/mesh.js';
 import { apply3, applyVec3, isPlanar3, similarity3, xf3Mesh, xf3Props } from './kernel3d/solids.js';
 import { hasBrep, dropBrep } from './brep/entity.js';
 import { transformProps } from './brep/massprop.js';
-import { isAcisSolid } from './acis/solid.js';
-import { isPolyMeshEntity } from './acis/doc.js';
+import { isAcisSolid, solidOf } from './acis/solid.js';
+import { isPolyMeshEntity, polyMeshWorld } from './acis/doc.js';
+import { registry } from './ext-api.js';
 import { t, tn } from './i18n.js';
 
 const clone = (o) => structuredClone(o);
@@ -104,3 +105,25 @@ export function transformMany3Command(doc, label, ids, Ms, { copy = true } = {})
   return { ok: changes.length > 0, ids: out, n: changes.length, tilt, noz, brep, note };
 }
 export { similarity3 };
+
+/**
+ * Blok parçalama (src/explodez.js): katı / ağ içeriğinin M altındaki parçaları. Katı ve ağ olmayanda undefined. Z'si XY ölçeğiyle
+ * uyumlu ise nesne olduğu gibi taşınır; değilse ACIS katısı VSOLID'e, ham ağ 3DFACE'lere çevrilir (ham veri Z / eğim almaz).
+ * Çevrilemeyen ACIS katısında null.
+ */
+export function explodeSolidXf3(be, M) {
+  const acis = isAcisSolid(be), mesh = !acis && isPolyMeshEntity(be);
+  if (!acis && !mesh && !isSolid(be)) return undefined;
+  const e = clone(be); delete e.handle;
+  if (!acis && !mesh) return [solid(e, M, isPlanar3(M) && similar2(M))];
+  if (similar2(M)) { const r = transformEntity3(e, M); if (r.state !== 'raw') return [r.e]; }
+  if (acis) { try { return [solid(clone(solidOf(be)), M, false)]; } catch { return null; } }
+  const w = polyMeshWorld(be);
+  if (!w) return null;
+  const { pos, tri } = xf3Mesh(w, M), st = styleProps(be), c = (i) => ({ x: pos[3 * tri[i]], y: pos[3 * tri[i] + 1], z: pos[3 * tri[i] + 2] }), out = [];
+  for (let i = 0; i < tri.length; i += 3) out.push({ type: '3DFACE', ...st, corner1: c(i), corner2: c(i + 1), corner3: c(i + 2), corner4: c(i + 2) });
+  return out;
+}
+/** XY bölümü benzerlik mi (eşit ölçek, dönme, ayna) */
+const similar2 = (M) => { const a = Math.hypot(M[0], M[4]), b = Math.hypot(M[1], M[5]); return Math.abs(a - b) <= 1e-9 * a && Math.abs(M[0] * M[1] + M[4] * M[5]) <= 1e-9 * a * b; };
+registry.solidXf3 = explodeSolidXf3;

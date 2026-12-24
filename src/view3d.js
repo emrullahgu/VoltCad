@@ -7,7 +7,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { mul, translate, rotate, scale, apply, bulgePts, tess, I, entColor, FLIP_OCS, inBlockChain, minsertGrid, wholeTessPass, budgetShare, TESS_LIMITS } from './geometry.js';
 import { displayColor } from './colors.js';
 import { layerShown } from './document.js';
-import { getElevation, ocsSign, uniqueVertices, VISUAL_STYLES } from './model3d.js';
+import { getElevation, ocsSign, splinePts3, uniqueVertices, VISUAL_STYLES } from './model3d.js';
 import { attachViewerTools } from './view3d-tools.js';
 import { registry } from './ext-api.js';
 import { activePlane, clipPlaneParams, makePlane, sectionBasis, sectionCaps, triangleComponents } from './section3d.js'; // d3b/section3d
@@ -109,6 +109,7 @@ export function collect3D(doc, colorOf) {
         return;
       }
       case 'POLYLINE3D': polyline(col, (e.vertices || []).map((v) => [...P2(v.x, v.y), (v.z || 0) + zOff]), (e.flag & 1) === 1); return;
+      case 'SPLINE': polyline(col, splinePts3(e).map(([x, y, z]) => [...P2(x, y), z + zOff]), false); return;
       case 'CIRCLE': case 'ARC': {
         const z = s * (e.center.z || 0) + zOff;
         // OCS'de örneklenip aynalanır (aynalı yayda açılar da aynalanır: WCS açı = π − OCS açı)
@@ -190,7 +191,8 @@ export function collect3D(doc, colorOf) {
 }
 function scaleZ(e, k) {
   const c = structuredClone(e);
-  for (const key of ['startPoint', 'endPoint', 'center', 'corner1', 'corner2', 'corner3', 'corner4', 'insertionPoint']) if (c[key]?.z) c[key].z *= k;
+  for (const key of ['startPoint', 'endPoint', 'center', 'corner1', 'corner2', 'corner3', 'corner4', 'insertionPoint', 'position']) if (c[key]?.z) c[key].z *= k;
+  for (const key of ['controlPoints', 'fitPoints']) if (c[key]) for (const p of c[key]) if (p.z) p.z *= k;
   if (c.vertices) for (const v of c.vertices) if (v.z) v.z *= k;
   if (c.thickness) c.thickness *= k;
   if (c.elevation) c.elevation *= k;
