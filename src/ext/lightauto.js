@@ -560,8 +560,11 @@ async function emergDialog(ed) {
         R.Sa ? h('div', { class: 'muted' }, t('Anti-panik ızgarası Sa {Sa} m', { Sa: fmt(R.Sa) })) : null,
         r.inputs.doors.length ? h('div', { class: 'muted' }, tn('{n} oda kapısı çıkış noktası olarak eklendi', r.inputs.doors.length)) : null,
         ...R.findings.slice(0, 12).map((x) => h('div', { class: 'bad' }, `✗ ${x.message}`)),
+        ...(R.unchecked || []).slice(0, 12).map((x) => h('div', { class: 'muted' }, `? ${x.message}`)),
         ...R.log.map((t) => h('div', { class: 'muted' }, `⚠ ${t}`)),
-        r.check ? h('div', { class: r.check.findings?.some((x) => x.severity === 'error') ? 'bad' : 'ok' }, tn('ACILDENETIM: {n} hata/uyarı', r.check.findings?.filter((x) => x.severity === 'error' || x.severity === 'warning').length ?? 0)) : null);
+        r.check?.findings?.some((x) => x.severity === 'unchecked') ? h('div', { class: 'muted' }, tn('ACILDENETIM: {n} denetim kontrol edilemedi', r.check.findings.filter((x) => x.severity === 'unchecked').length)) : null,
+        r.check?.error ? h('div', { class: 'bad' }, r.check.error) : null,
+        r.check && !r.check.error ? h('div', { class: r.check.findings?.some((x) => x.severity === 'error') ? 'bad' : r.check.findings?.some((x) => x.severity === 'unchecked') ? '' : 'ok' }, tn('ACILDENETIM: {n} hata/uyarı', r.check.findings?.filter((x) => x.severity === 'error' || x.severity === 'warning').length ?? 0)) : null);
     };
     const run = (place) => { try { const r = cmdEmergency(ed, { place }); show(r); if (place) { say(ed, `ACILYERLES: ${placementSummary(r.res, r.inputs.routes)}`); H.renderLayers?.(); } return r; } catch (err) { out.replaceChildren(h('div', { class: 'bad' }, err.message)); return null; } };
     f.append(h('h2', {}, t('Otomatik acil armatür yerleşimi (EN 1838)')),

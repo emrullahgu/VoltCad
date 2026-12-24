@@ -338,7 +338,7 @@ export function assembleModel(I = {}) {
     emergency = {
       rulesLabel: str(E.rules?.surum || E.rulesLabel || '', 80), verified: E.rules?.kullanici_dogruladi === true, nLum: +E.nLum || 0, at: str(E.at, 30),
       lines: (E.lines || []).slice(0, LIMITS.emergency), findings: (E.findings || []).slice(0, LIMITS.emergency).map((f) => ({ severity: f.severity, message: str(f.message, 240), clause: str(f.clause, 40) })),
-      glare: (E.results || []).filter((x) => x?.kind === 'glare').slice(0, 50).map((g) => ({ typeId: g.typeId, h: g.h, Imax: g.Imax, limit: g.limit, ok: !!g.ok })),
+      glare: (E.results || []).filter((x) => x?.kind === 'glare').slice(0, 50).map((g) => ({ typeId: g.typeId, h: g.h, Imax: g.Imax, limit: g.limit, ok: g.ok ?? null })),
       issues: (E.issues || []).slice(0, 20).map((s) => str(s, 200)),
       disclaimer: str(E.disclaimer || '', 600),
     };

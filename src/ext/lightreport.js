@@ -77,9 +77,9 @@ function emergencyData(doc) {
   }
   if (!last?.results) return null;
   const lines = [];
-  for (const r of last.results) { const t = summaryLine(r); if (t) lines.push({ text: t, ok: r.unchecked ? null : !!r.ok }); }
-  for (const r of last.results.filter((x) => x.kind === 'emphasis')) lines.push({ text: `${r.point?.label || tOut('Vurgu noktası')}: ${(r.checks || []).map((c) => `${c.label} ${fmt(c.value, 2)} (${c.op} ${fmt(c.limit, 1)})`).join(' · ')}`, ok: !!r.ok });
-  for (const r of last.results.filter((x) => x.kind === 'signs')) lines.push({ text: tnOut('Güvenlik işareti kapsamı {label}: {covered}/{n} yol noktası görüş mesafesinde', r.total, { label: r.label || '', covered: r.covered }), ok: !!r.ok });
+  for (const r of last.results) { const t = summaryLine(r); if (t) lines.push({ text: t, ok: r.ok ?? null }); }
+  for (const r of last.results.filter((x) => x.kind === 'emphasis')) lines.push({ text: `${r.point?.label || tOut('Vurgu noktası')}: ${(r.checks || []).map((c) => `${c.label} ${fmt(c.value, 2)} (${c.op} ${fmt(c.limit, 1)})`).join(' · ')}`, ok: r.ok ?? null });
+  for (const r of last.results.filter((x) => x.kind === 'signs')) lines.push({ text: tnOut('Güvenlik işareti kapsamı {label}: {covered}/{n} yol noktası görüş mesafesinde', r.total, { label: r.label || '', covered: r.covered }), ok: r.ok ?? null });
   for (const r of last.results.filter((x) => x.kind === 'duration')) lines.push({ text: tOut('Tip {typeId}: anma süresi {value} dk (gerekli ≥ {required} dk)', { typeId: r.typeId, value: r.value ?? '—', required: r.required }), ok: r.missing ? null : !!r.ok });
   // rapora yazılır: bulgular ve dipnot belgenin çıktı dilinde (son analiz arayüz dilinde üretilmiş olabilir)
   return { ...last, findings: toFindings(last.results, { out: true }), lines, disclaimer: disclaimerOut() };

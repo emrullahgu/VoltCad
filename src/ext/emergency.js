@@ -31,6 +31,7 @@ import { DYNAMIC_SYMBOLS } from '../symbols.js';
 import { validUid } from '../uid.js';
 import { t, tn, tOut } from '../i18n.js';
 import { tData } from '../i18n-data.js';
+import { kararImi, sayi } from '../karar.js';
 
 export const LAYER = 'E-ACIL-HESAP';
 const SAMPLE_ID = 'ACIL-ORNEK';
@@ -60,7 +61,7 @@ function cleanParams(p) {
   for (const k of Object.keys(DEFAULT_PARAMS)) {
     if (!(k in p)) continue;
     const d = DEFAULT_PARAMS[k], v = p[k];
-    if (typeof d === 'number') { const n = +v; if (Number.isFinite(n) && n >= 0) out[k] = n; }
+    if (typeof d === 'number') { const n = sayi(v); if (n != null && n >= 0) out[k] = n; } // boş alan 0 değildir: varsayılan kalır
     else if (typeof d === 'boolean') out[k] = !!v;
     else if (k === 'spacing') out[k] = v === 'auto' || !(+v > 0) ? 'auto' : +v;
     else out[k] = String(v ?? '').slice(0, 200);
@@ -110,7 +111,7 @@ export function sanitizeTag(o) {
   const r = { k: o.k };
   const pos = (key, max = 1e6) => { const v = +o[key]; if (o[key] !== '' && o[key] != null && Number.isFinite(v) && v > 0 && v <= max) r[key] = v; };
   if (o.k === 'route') pos('w', 100);
-  if (o.k === 'highrisk') { pos('Et', 1e5); const v = +o.wp; if (Number.isFinite(v) && v >= 0 && v <= 100) r.wp = v; }
+  if (o.k === 'highrisk') { pos('Et', 1e5); const v = sayi(o.wp); if (v != null && v >= 0 && v <= 100) r.wp = v; }
   if (o.k === 'emphasis') { if (o.t in EMPHASIS_KINDS) r.t = o.t; else return null; const a = +o.az; if (o.az !== '' && o.az != null && Number.isFinite(a)) r.az = a; }
   if (o.k === 'sign') { pos('h', 10); if (o.il === 'ic' || o.il === 'dis') r.il = o.il; }
   if (typeof o.ad === 'string' && o.ad.trim()) r.ad = o.ad.trim().slice(0, 60);
@@ -391,7 +392,7 @@ export function markerEntities(res, toM, { textH = 0.15 } = {}) {
   const ents = [];
   const r0 = 0.25 / toM, th = textH / toM;
   for (const r of res.results) for (const c of r.checks || []) {
-    if (c.ok || !c.at) continue;
+    if (c.ok !== false || !c.at) continue; // denetlenemeyen (null) nokta "başarısız" diye işaretlenmez
     const x = c.at.x / toM, y = c.at.y / toM;
     ents.push({ type: 'CIRCLE', layer: LAYER, colorIndex: 1, [MARKER_FLAG]: 1, center: { x, y, z: 0 }, radius: r0 });
     ents.push({ type: 'TEXT', layer: LAYER, colorIndex: 1, [MARKER_FLAG]: 1, text: `${c.label}: ${fmtTr(c.value, 2)}`, startPoint: { x: x + r0 * 1.2, y, z: 0 }, endPoint: { x: x + r0 * 1.2, y, z: 0 }, textHeight: th, rotation: 0, xScale: 1, halign: 0, valign: 0, styleName: 'Standard' });
@@ -445,8 +446,9 @@ export function runAndReport(ed, only = null, { markers = null, tag = null } = {
   if (changes.length) doc.commit(tag?.changes?.length ? `${tag.label} (${tag.changes.length})` : t('Acil denetim işaretleri'), changes);
   const nErr = res.findings.filter((f) => f.severity === 'error').length;
   const nWarn = res.findings.filter((f) => f.severity === 'warning').length;
+  const nUn = res.findings.filter((f) => f.severity === 'unchecked').length;
   const lines = res.results.map(summaryLine).filter(Boolean);
-  say(ed, t('EN 1838: {nLum} acil armatür · {n} alan/yol · {nErr} hata, {nWarn} uyarı{v}{v2}', { nLum: res.nLum, n: lines.length, nErr, nWarn, v: res.issues.length ? tn(' · {n} not', res.issues.length) : '', v2: lines.length ? ' — ' + lines.slice(0, 2).join(' | ') : '' }), nErr > 0);
+  say(ed, t('EN 1838: {nLum} acil armatür · {n} alan/yol · {nErr} hata, {nWarn} uyarı{v}{v2}', { nLum: res.nLum, n: lines.length, nErr, nWarn, v: (nUn ? tn(' · {n} denetim kontrol edilemedi', nUn) : '') + (res.issues.length ? tn(' · {n} not', res.issues.length) : ''), v2: lines.length ? ' — ' + lines.slice(0, 2).join(' | ') : '' }), nErr > 0);
   refreshRules();
   return res;
 }
@@ -460,9 +462,9 @@ export function cmdRoute(ed, ids, { width, name = '' } = {}) {
   return { n: tag.changes.length, res: runAndReport(ed, ['route', 'lum', 'signs'], { tag }) };
 }
 export function cmdArea(ed, ids, kind, { Etask, wp, name = '' } = {}) {
-  const tag = kind === 'highrisk' ? { k: 'highrisk', Et: +String(Etask).replace(',', '.'), wp: +String(wp ?? '').replace(',', '.'), ad: name } : { k: 'antipanic', ad: name };
+  const tag = kind === 'highrisk' ? { k: 'highrisk', Et: +String(Etask).replace(',', '.'), wp: sayi(wp), ad: name } : { k: 'antipanic', ad: name };
   if (kind === 'highrisk' && !(tag.Et > 0)) throw new Error(t('E_görev > 0 lx olmalı'));
-  if (kind === 'highrisk' && !(tag.wp >= 0)) delete tag.wp;
+  if (kind === 'highrisk' && !(tag.wp != null && tag.wp >= 0)) delete tag.wp;
   const tc = { ...tagChanges(ed.doc, ids, tag), label: TAG_KINDS[kind] };
   if (kind === 'highrisk') { docState(ed.doc).params.Etask = tag.Et; if (tag.wp != null) docState(ed.doc).params.wp = tag.wp; }
   return { n: tc.changes.length, res: runAndReport(ed, [kind, 'lum'], { tag: tc }) };
@@ -601,8 +603,8 @@ function resultDialog(res) {
       h('h2', {}, t('EN 1838 acil aydınlatma denetimi')),
       h('div', {}, t('{nLum} acil armatür; {n} bulgu (MESAJLAR paletinde de listelenir).', { nLum: res.nLum, n: res.findings.length })),
       ...rows.map((tl) => h('div', { class: tl.includes('✗') ? 'bad' : '' }, tl)),
-      ...glare.map((g) => h('div', { class: g.ok ? '' : 'bad' }, t('Kamaşma: tip {typeId}, h {h} m, Imax({gamma_min}–{gamma_max}°) {Imax} / {limit} cd {v}', { typeId: g.typeId, h: fmtTr(g.h), gamma_min: res.rules.kamasma.gamma_min, gamma_max: res.rules.kamasma.gamma_max, Imax: fmtTr(g.Imax, 0), limit: fmtTr(g.limit, 0), v: g.ok ? '✓' : '✗' }))),
-      ...res.findings.filter((x) => x.severity !== 'error' && !/^EM\.(KACIS|ANTIPANIK|YR)/.test(x.code)).slice(0, 30).map((x) => h('div', { class: 'muted' }, `• ${x.message}`)),
+      ...glare.map((g) => h('div', { class: g.ok === false ? 'bad' : '' }, t('Kamaşma: tip {typeId}, h {h} m, Imax({gamma_min}–{gamma_max}°) {Imax} / {limit} cd {v}', { typeId: g.typeId, h: fmtTr(g.h), gamma_min: res.rules.kamasma.gamma_min, gamma_max: res.rules.kamasma.gamma_max, Imax: fmtTr(g.Imax, 0), limit: fmtTr(g.limit, 0), v: kararImi(g.ok) }))),
+      ...res.findings.filter((x) => x.severity !== 'error' && !(x.severity !== 'unchecked' && /^EM\.(KACIS|ANTIPANIK|YR)/.test(x.code))).slice(0, 30).map((x) => h('div', { class: 'muted' }, `• ${x.message}`)),
       ...res.issues.slice(0, 20).map((tl) => h('div', { class: 'muted' }, `⚠ ${tl}`)),
       h('p', { class: 'note' }, t('Kabuller: {DISCLAIMER} MF {v}; Φ_acil = Φ_anma · BLF ya da üreticinin acil akısı. Sınır tablosu: {surum}.', { DISCLAIMER, v: fmtTr(docState(modelDoc(H)).params.MF), surum: tData(res.rules.surum) })),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(null); close(); } }, t('Kapat'))));
@@ -630,7 +632,7 @@ async function typeDialog(ed) {
         h('td', {}, inp('emFlux', T.sample ? String(P.sampleFlux) : 'lm')), h('td', {}, inp('blf', '0…1')), h('td', {}, inp('durationMin', '60')),
         h('td', {}, sel('mode', MODES)), h('td', {}, sel('supply', SUPPLIES)));
     });
-    const num = (k, label) => { const el = h('input', { value: String(P[k]), style: 'width:80px', onchange: (e) => { const v = e.target.value.trim().replace(',', '.'); P[k] = k === 'spacing' && (v === '' || v === 'auto') ? 'auto' : +v; Object.assign(P, cleanParams(P)); markDirty(doc); } }); return h('div', { class: 'row' }, h('label', {}, label + ' '), el); };
+    const num = (k, label) => { const el = h('input', { value: String(P[k]), style: 'width:80px', onchange: (e) => { const v = e.target.value.trim().replace(',', '.'); P[k] = k === 'spacing' && (v === '' || v === 'auto') ? 'auto' : sayi(v); Object.assign(P, cleanParams(P)); markDirty(doc); } }); return h('div', { class: 'row' }, h('label', {}, label + ' '), el); };
     const defSel = h('select', { onchange: (e) => { P.defType = e.target.value; markDirty(doc); } },
       h('option', { value: '', selected: !P.defType }, t('({SAMPLE_ID} — kurgusal örnek)', { SAMPLE_ID })), ...types.filter((tl) => !tl.sample).map((tl) => h('option', { value: tl.id, selected: P.defType === tl.id }, tl.id)));
     const eqSel = h('select', { onchange: (e) => { P.equipMeasure = e.target.value; markDirty(doc); } },
@@ -690,6 +692,9 @@ registerReportSection((D) => {
   D.heading(tOut('Acil aydınlatma — EN 1838 denetimi (doğrudan bileşen)'), 2);
   D.para(tOut('Φ_acil = Φ_anma · BLF (ya da üreticinin acil akısı); E = MF · Σ k_i · I_i(C, γ) · cos ε / d² (yansıma 0). Kaçış yolu: merkez hattı ve orta bant (genişliğin %50\'si) zeminde; > 2 m yol şeritlere bölünür. Anti-panik: 0,5 m kenar bandı dışı. Yüksek risk: max(%10 · E_görev; 15 lx), U0. Sınırlar: ') + last.rules.surum + '.', 9);
   for (const r of last.results) { const tl = summaryLine(r); if (tl) D.para(tl, 8.5); }
-  for (const g of last.results.filter((x) => x.kind === 'glare')) D.para(tOut('Kamaşma: tip {typeId}, h {h} m — Imax {Imax} cd / sınır {limit} cd {v}', { typeId: g.typeId, h: fmtTr(g.h), Imax: fmtTr(g.Imax, 0), limit: fmtTr(g.limit, 0), v: g.ok ? '✓' : '✗' }), 8.5);
+  for (const g of last.results.filter((x) => x.kind === 'glare')) D.para(tOut('Kamaşma: tip {typeId}, h {h} m — Imax {Imax} cd / sınır {limit} cd {v}', { typeId: g.typeId, h: fmtTr(g.h), Imax: fmtTr(g.Imax, 0), limit: fmtTr(g.limit, 0), v: kararImi(g.ok) }), 8.5);
+  // eksik girdiler ve denetlenemeyen ölçütler raporda da adıyla yazılır (süre, acil akı, Ra, örnek fotometri)
+  for (const f of toFindings(last.results, { out: true }).filter((x) => x.severity === 'unchecked' || x.code === 'EM.SURE' || x.code === 'EM.ORNEK')) D.para(`${f.severity === 'unchecked' ? '? ' : ''}${f.message}`, 8.5);
+  for (const x of (last.issues || []).slice(0, 20)) D.para(`⚠ ${x}`, 8.5);
   D.para(tOut('Not: ') + DISCLAIMER, 8.5, { color: '0.3 0.3 0.35' });
 });
