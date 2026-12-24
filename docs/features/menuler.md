@@ -15,17 +15,21 @@ Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (t
 
 ## Klavye
 
-- **Tuş ipuçları**: Windows ve Linux masaüstünde Alt'a basıp bırakın ya da Alt+harf basın. Tarayıcıda Alt tarayıcının menüsünündür; orada ve macOS'ta Alt+M (⌥M), klavye düğmesi ya da `KEYTIPS` kullanılır. Harfler görünen etiketten üretilir; 26'dan çok düğme varsa bir kısmı iki harflidir. Sekme harfi düğmelerin, menü harfi menü öğelerinin harflerini açar. Esc bir adım geri gider, ikinci Alt odağı eski yerine verir. Kullanıcının Alt'lı kısayolu önceliklidir. Çok satırlı yazı kutusunda Alt çalışmaz.
+- **Tuş ipuçları**: Windows ve Linux masaüstünde Alt'a basıp bırakın ya da Alt+harf basın. Tarayıcıda Alt tarayıcının menüsünündür; orada ve macOS'ta Alt+M (⌥M), klavye düğmesi ya da `KEYTIPS` kullanılır. Harfler görünen etiketten üretilir; 26'dan çok düğme varsa bir kısmı iki harflidir. Sekme harfi düğmelerin, menü harfi menü öğelerinin harflerini açar. Esc bir adım geri gider, ikinci Alt odağı eski yerine verir. Bağlamsal sekmede kutu ve listeler de harf alır; harften sonra değer yazılır. Alt, açık menüyü kapatır. Kullanıcının Alt'lı kısayolu önceliklidir. Çok satırlı yazı kutusunda Alt çalışmaz.
 - **Menüler**: ok tuşları, Home / End, harf (o harfle başlayan sonraki öğe), Tab kapatır. Klavyeyle açılan menüde Esc odağı açan düğmeye verir.
 - **Şerit ve sol araç çubuğu**: tek Tab durağıdır; içinde ok tuşlarıyla yöne göre gezilir. Yukarı ok şerit sekmesine döner. Bağlamsal alanlar ayrı Tab duraklarıdır.
+- **Durum çubuğu, palet rayı ve gizlenen palet şeritleri**: her biri tek Tab durağıdır; ok tuşlarıyla gezilir. Durum düğmesinin menüsü Menü tuşu ya da Shift+F10 ile açılır.
+- **Paletler**: Esc odağı çizime verir ve kayarak açılan paleti kapatır. Yarım yazılmış alanda Esc yazılanı uygulamaz. Klavyeyle kapatılan son paletten odak çizime geçer.
 - **F6 / Shift+F6** (masaüstü): üst çubuk, menü ve şerit, araç çubuğu, çizim, paletler, ray, komut satırı ve durum çubuğu arasında geçer. Tarayıcıda F6 tarayıcınındır.
 - **Enter / Boşluk**: Tab ya da oklarla gelinen düğmeye basar. Fareyle tıklanan düğmede son komutu yineler.
 - **Pencereler**: metin kutusunda Enter birincil düğmeye (Tamam) basar; tabloda ve arama kutusunda pencereyi kapatmaz. LISP / DCL pencereleri kendi kuralını kullanır. Şeritten açılan pencere kapanınca odak çizime döner.
+- **Ekran okuyucu**: iletiler ve komut istemi okunur; durum çubuğu ile araç düğmelerinin açık / kapalı olduğu bildirilir.
 
 ## Dar pencere ve yüksek ölçekleme
 
 - 900 px ve altında fareli pencerede (yarım ekran, %125–200 ölçek) menü çubuğu ve şerit sekmeleri durur; sekmeye tık şeridi geçici açar. Sığmayan menüler tekerlekle ya da klavyeyle kaydırılır. Kayıtlı şerit durumu değişmez, pencere genişleyince geri gelir.
-- Pencere yüksekliği 500 px'ten azsa da şerit yalnız sekmelerle gösterilir.
+- Pencere yüksekliği 500 px'ten azsa da şerit yalnız sekmelerle gösterilir. 620 px'ten alçakta uzun pencerelerin Tamam / Vazgeç satırı altta sabit kalır.
+- Masaüstü penceresi en az 640 × 400 olabilir (eskiden 800 × 500): 1366 × 768 ekranda %150 ölçekte komut satırı görev çubuğunun altında kalmaz. İlk açılışta pencere ekranın çalışma alanından büyük olmaz.
 - Dokunmatik kabukta (`VCTOUCHUI`, kaba işaretçi) menü çubuğu ve şerit gösterilmez.
 
 ## Komutlar
@@ -60,6 +64,5 @@ Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (t
 
 - Şerit özelleştirme penceresi (CUI) yoktur.
 - Harfler dile ve görünen sekmelere bağlıdır; AutoCAD'in harfleriyle aynı değildir ve özelleştirilemez.
-- Tuş ipuçları bağlamsal sekmenin alanlarına (kutu ve listeler) harf vermez; bu alanlara Aşağı ok ve Tab ile girilir.
-- Menü çubuğunun açık olup olmadığı ve sol araç çubuğu çalışma alanına kaydedilmez.
+- Tarayıcıda bölgeler arası F6 geçişi tarayıcınındır; paletlere Tab ile girilir.
 - Davranış sahte DOM ile sınanır; ekran okuyucu (NVDA, VoiceOver) ve gerçek %125–200 ölçekle elle deneme yapılmadı.

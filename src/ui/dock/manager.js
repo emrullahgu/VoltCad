@@ -496,11 +496,11 @@ export function createDock(o) {
     return true;
   }
   function close(pid) {
-    const a = document.activeElement, held = !!a?.closest?.('.dock-stack');
+    const held = !!document.activeElement?.closest?.('.dock-stack');
     if (!M.closePalette(L, pid)) return false;
     shown.delete(pid);
     commit();
-    if (held && !(a.isConnected && document.activeElement?.closest?.('.dock-stack'))) canvasWrap.querySelector('canvas')?.focus(); // kapanan paletle odak kaybolmasın
+    if (held && !(document.activeElement?.isConnected && document.activeElement.closest('.dock-stack'))) canvasWrap.querySelector('canvas')?.focus(); // kapanan paletle odak kaybolmasın
     if (pid === CMD) o.toast(t('Komut satırı gizlendi. Yeniden göstermek için {key} ya da COMMANDLINE.', { key: M.shortcutLabel(CMD, { web: o.web }) }));
     return true;
   }
