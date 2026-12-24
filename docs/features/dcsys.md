@@ -226,7 +226,8 @@ C  = F · Tt · DM · AF                     gereken anma kapasitesi [Ah]
   Peukert eğrisi I(t) = C/H · (H/t)^(1/k) kullanılır ve sonuç "kurgusal tipik eğri — ön boyutlandırma" uyarısı taşır.
   Tablo dışındaki süreler log–log uzatılır ve uyarılır.
 - **Tt** (sıcaklık): girilen değer tercih edilir; girilmezse tipik doğrusal katsayıyla Tt = 1/(1 − kT·(25 − T)),
-  T ≥ 25 °C'de 1 (kazanç alınmaz). Katsayılar kabuldür.
+  T ≥ 25 °C'de 1 (kazanç alınmaz). kT kurşun-asitte %1,1/K (10 °C'de Tt ≈ 1,20; önceki %0,8/K aküyü %5–10 küçük seçiyordu),
+  Ni-Cd'de %0,6/K. Katsayılar kabuldür.
 - **DM** (tasarım payı, varsayılan 1,10) ve **AF** (yaşlanma, varsayılan 1,25 — ömür sonu %80 kapasite ölçütü) proje
   kabulüdür.
 - Seçilebilir boyutlar listesi verilirse gereken değerin üstündeki en küçük boyut önerilir.

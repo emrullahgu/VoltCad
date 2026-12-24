@@ -94,7 +94,8 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
   boyut genişlik kabul edilir. Alt iletken açıklığı her iki yerleşimde bir bara kalınlığıdır (açıklık alanı girilmişse o). Farklı düzenler
   elle girilir.
 - Malzeme: E, yoğunluk, özgül ısı genel mühendislik değerleri; **Rp0,2 değerleri tipiktir** — malzeme sertifikasından girilmelidir (uyarı verilir).
-- ip pano alanlarından: "hesaplanan" = n·Ik3 (IEC 61439-1 Tablo 7 n), "anma" = Ipk (elle ya da n·Icw). κ = ip/(√2·Ik).
+- ip pano alanlarından: "hesaplanan" = n·Ik3 (IEC 61439-1 Tablo 7 n), "anma" = Ipk (elle ya da n·Icw). κ = ip/(√2·Ik). Elle girilen κ 1…2 dışındaysa hesap
+  yapılmaz (hata); boşsa pano değeri, o da yoksa 1,8.
 
 ## Bara kanalı (S12)
 

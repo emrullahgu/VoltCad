@@ -378,6 +378,7 @@ export function coordinate(state) {
   const cti = pos(state.cti) ? num(state.cti) : 0.3;
   const devices = state.devices || [];
   const errors = [], warns = [];
+  if (state.cti != null && state.cti !== '' && !pos(state.cti)) warns.push(L(N_('Kademelendirme aralığı CTI geçersiz ({v}) — 0,3 s ile hesaplandı'), { v: String(state.cti) }));
   for (const d of devices) {
     if (d.kind === 'trafo') continue;
     if (!(num(d.U) > 0)) errors.push(L(N_('{dev}: gerilim (kV) girilmedi'), { dev: d.name }));

@@ -46,7 +46,8 @@ Araçlar menüsünde "Dengesiz 3 faz yük akışı (faz gerilimi, nötr akımı,
   (varsayılan; YUKAKISI ile aynı) ya da yıldız (nötr akımı çeker). Boş: pano cetvelindeki faz.
 - **Hat tanımı**: dal başına fazlar, model (kablo R/X · simetrili bileşen R1/X1/R0/X0 · havai hat geometrisi · eş merkezli
   nötrlü kablo · faz matrisi), uzunluk (boş: pano kablo uzunluğu), nötr (topraklı = Kron / açık nötr — yalnız havai hat geometrisinde), "trafo" seçeneği
-  (dal Dyn11 / Dyn1 / YNyn0 transformatör olarak modellenir: Sn, uk, Pk, Uh, Ul, kademe). Geometri, kablo ve matris verisi
+  (dal Dyn11 / Dyn1 / YNyn0 transformatör olarak modellenir: Sn, uk, Pk, Uh, Ul, kademe; tanım geçersizse dal açık sayılır ve
+  hata bildirilir — kablo modeline düşülmez). Geometri, kablo ve matris verisi
   JSON olarak girilir; alandaki yer tutucu biçim **kurgusal** örnektir.
 
 ## Veri modeli (`src/net/model.js`, geriye uyumlu)

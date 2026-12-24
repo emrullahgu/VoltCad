@@ -399,6 +399,9 @@ export function busbarForces(p0 = {}) {
   const M0 = MATERIALS[p.mat] || MATERIALS.Cu;
   const M = { ...M0, E: pos(p.E, M0.E), dens: pos(p.dens, M0.dens), Rp02: pos(p.Rp02, M0.Rp02), Rp02max: pos(p.Rp02max, M0.Rp02max) };
   if (M.Rp02max < M.Rp02) warnings.push(t('Üst akma sınırı R′p0,2 alt değerden küçük girildi — alt değer kullanıldı')), (M.Rp02max = M.Rp02);
+  // girilmiş ama 1…2 dışındaki κ sessizce varsayılana dönmez (ör. 18 yazılmış)
+  const kIn = num(p.kappa, null);
+  if (kIn != null && !(kIn >= 1 && kIn <= 2)) errors.push(t('Darbe katsayısı κ 1 ile 2 arasında olmalı (girilen: {v})', { v: fmt(kIn, 3) }));
   const D = effectiveDistances({ a, b: p.b, d: p.d, n: p.n, gap: p.gap, subAxis: p.subAxis });
   if (!D.ok) errors.push(D.error);
   if (errors.length) return { ok: false, errors, warnings };
@@ -417,8 +420,8 @@ export function busbarForces(p0 = {}) {
   const fc = (gamma / (l * l)) * Math.sqrt((M.E * S.J) / mLine);
   const fcs = L.n > 1 ? (GAMMA_SUB / (lsU * lsU)) * Math.sqrt((M.E * S.Js) / (M.dens * S.As)) : null;
   const f = pos(p.f, 50);
-  const kappa = num(p.kappa, null) > 1 ? +p.kappa : 1.8;
-  if (!(num(p.kappa, null) > 1) && p.method === 'dynamic') warnings.push(t('κ girilmedi — dinamik yanıt için κ = 1,8 alındı'));
+  const kappa = kIn ?? 1.8;
+  if (kIn == null && p.method === 'dynamic') warnings.push(t('κ girilmedi — dinamik yanıt için κ = 1,8 alındı'));
   // çarpanlar
   const Vr = pos(p.Vr, p.reclose ? VMAX.rClose : 1);
   let Vsigma, Vsigmas, VFdyn = null, dyn = null, dyns = null;
@@ -517,7 +520,7 @@ export function panelBusbarInput(pn, res, st = {}, thermalSt = null) {
       if (+p.phases === 2) { p.ip2 = (SQ3 / 2) * cab.ip; notes.push(t('İki fazlı: ip2 = (√3/2)·ip3 = {ip2} kA (Z(2) = Z(1) kabulü)', { ip2: fmt(p.ip2, 2) })); }
     }
     else notes.push(t('Pano anma alanlarında Ik3 / Ipk / Icw yok — ip elle girilmeli'));
-    if (!(num(s.kappa, null) > 1) && cab.kappa > 1) p.kappa = Math.min(2, cab.kappa);
+    if (num(s.kappa, null) == null && cab.kappa > 1) p.kappa = Math.min(2, cab.kappa);
     if (p.thermal.on && !pos(s.thermal?.Ith) && !pos(s.thermal?.Ik)) {
       if (cab.IkA) { p.thermal.Ik = cab.IkA; notes.push(t('Isıl kontrol: Ik3 = {ik} kA, Tk = {tk} s', { ik: fmt(cab.IkA, 2), tk: fmt(p.thermal.Tk, 2) })); }
       else if (cab.Icw) { p.thermal.Ith = cab.Icw; p.thermal.Tk = cab.tcw || 1; notes.push(t('Isıl kontrol: Icw = {icw} kA, tcw = {tcw} s', { icw: fmt(cab.Icw, 1), tcw: fmt(cab.tcw || 1, 2) })); }

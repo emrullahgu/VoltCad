@@ -42,5 +42,11 @@
   "{n}. periyot: akım ve süre birlikte girilmeli (süre > 0)": "Period {n}: enter both current and duration (duration > 0)",
   "Rastgele yükün süresi pozitif olmalı": "The duration of the random load must be positive",
   "Tasarım payı, yaşlanma ve sıcaklık çarpanları pozitif olmalı": "The design margin, ageing and temperature factors must be positive",
-  "Hücre bitiş gerilimi sıfırdan büyük ve anma geriliminden ({Vnom} V) küçük olmalı": "The end-of-discharge cell voltage must be above zero and below the nominal voltage ({Vnom} V)"
+  "Hücre bitiş gerilimi sıfırdan büyük ve anma geriliminden ({Vnom} V) küçük olmalı": "The end-of-discharge cell voltage must be above zero and below the nominal voltage ({Vnom} V)",
+  "nN = {n} d/dk, {poles} kutuplu motorun senkron hızı {ns} d/dk ile bağdaşmıyor (kayma %{s}) — nN kullanılmadı": "nN = {n} rpm does not match the {ns} rpm synchronous speed of a {poles}-pole motor (slip {s}%) — nN was not used",
+  "Darbe katsayısı κ 1 ile 2 arasında olmalı (girilen: {v})": "The peak factor κ must be between 1 and 2 (entered: {v})",
+  "Kademelendirme aralığı CTI geçersiz ({v}) — 0,3 s ile hesaplandı": "The grading margin CTI is invalid ({v}) — 0.3 s was used",
+  "Yük faktörü {k} = {girilen} 0…1 aralığında değil — {v} ile hesaplandı": "Load factor {k} = {girilen} is outside 0…1 — {v} was used",
+  "Yük profilinde geçerli satır yok — LF = {LF}, k = {k} ile hesaplandı": "The load profile has no valid row — LF = {LF}, k = {k} were used",
+  "{v1}: transformatör tanımı kullanılamadı ({message}) — dal açık kabul edildi, beslediği kısım hesaplanmadı": "{v1}: the transformer definition could not be used ({message}) — the branch was treated as open and the part it feeds was not calculated"
 }

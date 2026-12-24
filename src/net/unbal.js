@@ -438,7 +438,8 @@ export function fromLfNetwork(lfNet, { lines = null, conns = null, phases = null
         const xf = xfModel({ ...spec.xf, Uh: spec.xf.Uh ?? nA?.Un, Ul: spec.xf.Ul ?? nB?.Un });
         net.branches.push({ id: b.id, from: b.a, to: b.b, kind: 'xf', xf, name: b.name, meta: { ...(b.meta || {}), lineType: 'xf', conn: xf.conn } });
         continue;
-      } catch (err) { issues.push({ code: 'lineSpec', severity: 'warn', text: t('{v1}: transformatör tanımı kullanılamadı ({message}) — kablo modeli alındı', { v1: b.name || b.id, message: err.message }), ids: [b.id], source: 'unbal' }); }
+      } catch (err) { issues.push({ code: 'lineSpec', severity: 'error', text: t('{v1}: transformatör tanımı kullanılamadı ({message}) — dal açık kabul edildi, beslediği kısım hesaplanmadı', { v1: b.name || b.id, message: err.message }), ids: [b.id], source: 'unbal' }); }
+      continue; // kablo modeli oran, bağlantı grubu ve uk içermez: yanlış gerilim vermek yerine dal açık bırakılır
     }
     if (spec && spec.type && spec.type !== 'cable') {
       try {

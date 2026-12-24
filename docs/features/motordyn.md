@@ -76,10 +76,12 @@ Araçlar menüsünde "Dinamik motor kalkışı (hızlanma, zaman serisi) — DIN
 
 ### Hareket denklemi
 
-    J·dω/dt = Tm(s, U) − TL(ω),   s = 1 − ω/ωs,   ωs = 2π·f/p   (p: kutup çifti; nN'den p = ⌊60f/nN⌋)
+    J·dω/dt = Tm(s, U) − TL(ω),   s = 1 − ω/ωs,   ωs = 2π·f/p   (p: kutup çifti; nN'den p = ⌊1,005·60f/nN⌋)
 
 Sabit adımlı RK4; adım boyunca ağın Thevenin eşdeğeri sabit tutulur. ω = 0'da net ivme negatifse ω = 0 kalır (koparma).
-Son hız (endFrac·ns) iki adım arasında doğrusal ara değerle bulunur. Hız 2 s boyunca 0,2 % ns'den fazla artmazsa
+Etiket hızı kutup sayısıyla bağdaşmıyorsa (senkron hız yazılmış ya da kayma > % 20) nN kullanılmaz, varsayılan sN alınır ve
+kabul listesinde bildirilir. Son hız min(endFrac, 1 − 1,5·sN)·ns'dir (VFD: min(endFrac, 1 − sN)): anma kayması % 3,3'ten
+büyük küçük motorlar anma yükünde 0,95·ns'ye çıkamadığı için "durdu" sayılmaz. Bu hız iki adım arasında doğrusal ara değerle bulunur. Hız 2 s boyunca 0,2 % ns'den fazla artmazsa
 "durdu" (ω ≈ 0 ise "dönmüyor"); yumuşak yol vericide rampa sürerken (t < tr) bu 2 s'lik pencere işlemez, rampa
 bitiminden itibaren sayılır (motor rampanın sonlarında kopabilir). `tMax` son hıza ulaşılmadan aşılırsa "zaman aşımı";
 son hıza ulaşılmış ama `tAfter` süresi `tMax`'ı aşıyorsa sonuç yine "tamamlandı" sayılır.

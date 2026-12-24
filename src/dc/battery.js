@@ -23,8 +23,8 @@ import { t } from '../i18n.js';
 
 /** Kimya profilleri — TİPİK değerler (üretici verisi değildir; proje/üretici verisiyle değiştirilmelidir) */
 export const CHEMS = {
-  'PbA-V': { label: t('Kurşun-asit, açık tip (vented)'), std: 'IEEE Std 485', Vnom: 2.0, Vfloat: 2.23, Vmax: 2.33, VendMin: 1.75, Vend: 1.81, peukert: 1.25, Href: 8, AF: 1.25, DM: 1.10, kT: 0.008, IgasFloat: 5, IgasBoost: 20 },
-  'PbA-VRLA': { label: t('Kurşun-asit, valf ayarlı (VRLA)'), std: 'IEEE Std 485', Vnom: 2.0, Vfloat: 2.27, Vmax: 2.35, VendMin: 1.75, Vend: 1.80, peukert: 1.2, Href: 10, AF: 1.25, DM: 1.10, kT: 0.008, IgasFloat: 1, IgasBoost: 8 },
+  'PbA-V': { label: t('Kurşun-asit, açık tip (vented)'), std: 'IEEE Std 485', Vnom: 2.0, Vfloat: 2.23, Vmax: 2.33, VendMin: 1.75, Vend: 1.81, peukert: 1.25, Href: 8, AF: 1.25, DM: 1.10, kT: 0.011, IgasFloat: 5, IgasBoost: 20 },
+  'PbA-VRLA': { label: t('Kurşun-asit, valf ayarlı (VRLA)'), std: 'IEEE Std 485', Vnom: 2.0, Vfloat: 2.27, Vmax: 2.35, VendMin: 1.75, Vend: 1.80, peukert: 1.2, Href: 10, AF: 1.25, DM: 1.10, kT: 0.011, IgasFloat: 1, IgasBoost: 8 },
   NiCd: { label: 'Nikel-kadmiyum (Ni-Cd)', std: 'IEEE Std 1115', Vnom: 1.2, Vfloat: 1.42, Vmax: 1.55, VendMin: 1.0, Vend: 1.10, peukert: 1.08, Href: 5, AF: 1.25, DM: 1.10, kT: 0.006, IgasFloat: 5, IgasBoost: 50 },
 };
 export const CHEM_KEYS = Object.keys(CHEMS);
@@ -91,7 +91,8 @@ export function cellCount(p = {}) {
 
 /**
  * Sıcaklık düzeltme çarpanı Tt (≥ 1). Elle verilirse o; yoksa tipik doğrusal kapasite katsayısıyla
- * Tt = 1 / (1 − kT · (25 − T)) (T < 25 °C), T ≥ 25 °C → 1. (Kabul; üretici / standart tablo değeri tercih edilmeli.)
+ * Tt = 1 / (1 − kT · (25 − T)) (T < 25 °C), T ≥ 25 °C → 1. Kurşun-asitte kT = %1,1/K: 0…20 °C'de yaygın yayımlanan çarpanlara
+ * (10 °C'de ≈ 1,19; 0 °C'de ≈ 1,38) %1 içinde uyar. (Kabul; üretici / standart tablo değeri tercih edilmeli.)
  */
 export function tempFactor({ chem = 'PbA-VRLA', T_C = 25, Tt = null, kT = null } = {}) {
   const user = numOr(Tt);

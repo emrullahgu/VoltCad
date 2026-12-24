@@ -149,14 +149,21 @@ export function interp(xs, ys, x) {
   const t = (x - xs[i - 1]) / ((xs[i] - xs[i - 1]) || 1);
   return ys[i - 1] + t * (ys[i] - ys[i - 1]);
 }
+/** Etiket hızından kabul edilen en büyük anma kayması (yüksek kaymalı kafesli motorlar dahil) */
+const SN_MAX = 0.2;
+/**
+ * Hızlanmanın bitti sayıldığı hız [p.u. ns]: endFrac; anma kayması büyük (küçük) motorda 1 − 1,5·sN ile sınırlanır —
+ * motor anma yükünde 0,95·ns'ye hiç çıkamayabilir (ör. 1390 d/dk = 0,927·ns). VFD'de rampa sonu 1 − sN.
+ */
+export const endSpeed = (endFrac, sN, method = 'DOL') => Math.min(endFrac, method === 'VFD' ? 1 - sN : 1 - 1.5 * sN);
 const par = (a, b) => X.div(X.mul(a, b), X.add(a, b));
 /** Senkron hız [rad/s] (mekanik) — f [Hz], kutup sayısı 2p */
 export const syncSpeed = (f, poles) => (2 * Math.PI * f) / (poles / 2);
-/** Anma hızından kutup sayısı (ns > nN olan en büyük senkron hız) */
+/** Anma hızından kutup sayısı (nN'nin hemen üstündeki senkron hız; %0,5 pay: senkron hızın kendisi yazılmışsa aynı kutup sayısı) */
 export function polesFromSpeed(nN, f = 50) {
   const n = pos(nN);
   if (!n) return null;
-  const p = Math.max(1, Math.floor((60 * f) / n - 1e-9));
+  const p = Math.max(1, Math.floor(((60 * f) / n) * 1.005));
   return 2 * p;
 }
 
@@ -344,7 +351,8 @@ export function buildMotorModel(md, dyn = {}, st = normalizeMdSettings()) {
     poles = poles ?? polesFromSpeed(dyn.nN, f);
     const ns = (60 * f) / (poles / 2);
     const s = 1 - dyn.nN / ns;
-    if (s > 0 && s < 0.5) sN = s;
+    if (s > 1e-6 && s <= SN_MAX) sN = s;
+    else assumed.push(t('nN = {n} d/dk, {poles} kutuplu motorun senkron hızı {ns} d/dk ile bağdaşmıyor (kayma %{s}) — nN kullanılmadı', { n: nf(dyn.nN, 0), poles, ns: nf(ns, 0), s: nf(s * 100, 1) }));
   }
   if (!poles) { poles = st.poles; assumed.push(t('kutup sayısı {poles}', { poles })); }
   if (sN == null) { sN = st.sN; assumed.push(`sN = %${nf(sN * 100, 1)}`); }
@@ -490,7 +498,7 @@ export function simulateStart({ mdl, TL, method = 'DOL', opts = {}, provider }) 
     method, phase: method === 'DOL' ? 'run' : method === 'VFD' ? 'vfd' : (method === 'YD' && !mdl.three) ? 'run' : 'start',
     a: opts.a ?? 0.65, Ilim: opts.Ilim ?? 0, u0: st.ssU0, tr: st.ssRamp, vfdT: st.vfdT, vfdRamp: st.vfdRamp, vfdCos: opts.vfdCos ?? 0.95, TL, J,
   };
-  const wEnd = (method === 'VFD' ? Math.min(st.endFrac, 1 - mdl.sN) : st.endFrac) * mdl.ws;
+  const nEnd = endSpeed(st.endFrac, mdl.sN, method), wEnd = nEnd * mdl.ws;
   const samples = { t: [], n: [], s: [], T: [], TL: [], I: [], U: [], Um: [], k: [] };
   const solves = [], events = [];
   const toPct = (Uph) => (100 * Uph * (mdl.three ? SQ3 : 1)) / mdl.Unom;
@@ -540,7 +548,7 @@ export function simulateStart({ mdl, TL, method = 'DOL', opts = {}, provider }) 
     wn = Math.min(Math.max(0, wn), mdl.ws * (1 - S_MIN));
     if (tAcc == null && wn >= wEnd && w < wEnd) {
       tAcc = t + (dt * (wEnd - w)) / ((wn - w) || 1e-12);
-      events.push({ t: tAcc, kind: 'end', text: i18n.t('{v1} % ns hızına ulaşıldı', { v1: nf(st.endFrac * 100, 0) }) });
+      events.push({ t: tAcc, kind: 'end', text: i18n.t('{v1} % ns hızına ulaşıldı', { v1: nf(nEnd * 100, 0) }) });
       tStop = tAcc + st.tAfter;
     }
     w = wn; t += dt;
@@ -696,7 +704,7 @@ export function runDynamicStart({ M, mode = null, lfSettings = {}, msSettings = 
     const nm = m.name;
     if (sim.status === 'notConverged') issue('mdNotConverged', 'error', t('{nm}: dinamik kalkışta yük akışı yakınsamadı — gerilim çökmesi ya da veri hatası', { nm }), [m.id], { key: m.key });
     else if (sim.status === 'noStart') issue('mdNoStart', 'error', t('{nm}: kalkış momenti yük momentinden küçük — motor dönmeye başlamıyor', { nm }), [m.id], { key: m.key });
-    else if (sim.status === 'stall') issue('mdStall', 'error', t('{nm}: hızlanma {n} d/dk\'da durdu (motor momenti ≤ yük momenti) — {v1} % ns\'ye ulaşılamadı', { nm, n: nf(sim.last?.n, 0), v1: nf((dyn.endFrac ?? st.endFrac) * 100, 0) }), [m.id], { key: m.key });
+    else if (sim.status === 'stall') issue('mdStall', 'error', t('{nm}: hızlanma {n} d/dk\'da durdu (motor momenti ≤ yük momenti) — {v1} % ns\'ye ulaşılamadı', { nm, n: nf(sim.last?.n, 0), v1: nf(endSpeed(dyn.endFrac ?? st.endFrac, mdl.sN, md.method) * 100, 0) }), [m.id], { key: m.key });
     else if (sim.status === 'timeout') issue('mdTimeout', 'warn', t('{nm}: {tMax} s içinde kalkış tamamlanmadı', { nm, tMax: nf(st.tMax, 0) }), [m.id], { key: m.key });
     if (sim.tAcc != null && r.tlrMax != null && sim.tAcc >= r.tlrMax) issue('mdThermal', 'warn', t('{nm}: hızlanma süresi {tAcc} s ≥ izin verilen kilitli rotor süresi {tlrMax} s (üretici verisi)', { nm, tAcc: nf(sim.tAcc, 2), tlrMax: nf(r.tlrMax, 1) }), [m.id], { key: m.key });
     if (sim.tAcc != null && md.tst > 0 && sim.tAcc > md.tst * 1.2) issue('mdLongStart', 'info', t('{nm}: dinamik hızlanma süresi {tAcc} s, statik etütteki tst = {tst} s\'den uzun — sıralı kalkış adımlarını gözden geçirin', { nm, tAcc: nf(sim.tAcc, 2), tst: nf(md.tst, 1) }), [m.id], { key: m.key });
