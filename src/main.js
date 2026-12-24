@@ -846,7 +846,7 @@ async function openVcad(name, buffer, path = null) {
     doc.loadNative(o, name);
     saver.adoptDisk(disk);
     editor.setUcs(o.ucs || null);
-    if (o.panels?.list?.length) setPanelProject(o.panels); else if (o.panel) setPanelProject({ list: [o.panel], cur: 0 });
+    if (o.panels?.list?.length) setPanelProject(o.panels); else setPanelProject({ list: [o.panel || newPanel()], cur: 0 }); // projesiz dosyada önceki çizimin panoları kalmaz
     app.fileName = name; app.filePath = path; app.savePath = null; pushRecent(path);
     $('#empty').classList.add('hidden');
     if (o.view) { renderer.view = o.view; renderer.request(); } else renderer.zoomExtents();
