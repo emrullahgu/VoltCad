@@ -40,7 +40,8 @@ export function clipInf(p, rect, period = 0) {
   const g = infPrim(p), s = g && infSpan(g, ...rect);
   if (!s) return null;
   if (period > 0) s[0] = Math.floor(s[0] / period) * period;
-  return { ...p, infinite: undefined, pts: [g.x + g.dx * s[0], g.y + g.dy * s[0], g.x + g.dx * s[1], g.y + g.dy * s[1]] };
+  // art: yapay uçlar (1 ilk, 2 son) — ışının kendi başlangıcı gerçektir; boşluk köprüleri yapay uçları birleştirmez
+  return { ...p, infinite: undefined, art: (g.ray && s[0] === 0 ? 0 : 1) | 2, pts: [g.x + g.dx * s[0], g.y + g.dy * s[0], g.x + g.dx * s[1], g.y + g.dy * s[1]] };
 }
 /** İlkel listesi: sonsuz olanlar dikdörtgene kırpılır (görünmeyen düşer), kalanlar aynen (sonsuz yoksa aynı dizi) */
 export function clipInfs(prims, rect) {
@@ -69,13 +70,14 @@ export function itemMiss(it, x0, y0, x1, y1) {
 export function infPiece(e, t0, t1) {
   const g = infEntity(e);
   if (!g || !(t1 - t0 > 1e-9)) return null;
-  const z = infBase(e).z || 0, at = (t) => ({ x: g.x + g.dx * t, y: g.y + g.dy * t, z });
+  const D = infDir(e), kz = (D.z || 0) / Math.hypot(D.x, D.y), L3 = Math.hypot(1, kz); // eğik (3B) doğruda Z de parçaya taşınır
+  const z = infBase(e).z || 0, at = (t) => ({ x: g.x + g.dx * t, y: g.y + g.dy * t, z: z + kz * t });
   const { firstPoint, basePoint, position, unitDirection, direction, handle, ...rest } = structuredClone(e);
   const lo = Number.isFinite(t0), hi = Number.isFinite(t1);
   if (lo && hi) return { ...rest, type: 'LINE', startPoint: at(t0), endPoint: at(t1) };
   if (!lo && !hi) return structuredClone(e);
   const k = lo ? 1 : -1;
-  return { ...rest, type: 'RAY', firstPoint: at(lo ? t0 : t1), unitDirection: { x: g.dx * k, y: g.dy * k, z: 0 } };
+  return { ...rest, type: 'RAY', firstPoint: at(lo ? t0 : t1), unitDirection: { x: (g.dx * k) / L3, y: (g.dy * k) / L3, z: (kz * k) / L3 } };
 }
 /** Noktanın doğru üzerindeki parametresi (RAY'de başlangıçtan geriye gitmez) */
 export function infParam(e, x, y) {
@@ -96,3 +98,8 @@ export function forView(prims, r, m = null) {
 }
 /** Sınır arama bölgesinin genişletilmişi: kırpılan doğrunun yapay uçları bölgenin dışında kalsın */
 export function infRegion([x0, y0, x1, y1]) { const w = (x1 - x0) * 2 || 1, h = (y1 - y0) * 2 || 1; return [x0 - w, y0 - h, x1 + w, y1 + h]; }
+/** Kutusu olmayan seçimin tutunma noktası: ilk XLINE / RAY'in baz noktası [x, y] | null (pano ve blok baz noktası önerisi) */
+export function infAnchor(items) {
+  for (const it of items) { const b = isInf(it?.e) && infBase(it.e); if (b && Number.isFinite(b.x + b.y)) return [b.x, b.y]; }
+  return null;
+}

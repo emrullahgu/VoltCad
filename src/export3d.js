@@ -69,7 +69,7 @@ export function gather3D(doc, { ids = null } = {}) {
     const col = p.color || doc.layers.get(layer)?.color;
     return layer + SEP + normHex(col);
   };
-  const data = collect3D(src, colorOf);
+  const data = collect3D(src, colorOf, { infinite: false }); // yapı çizgileri 3B dosyaya yazılmaz
   const byKey = new Map();
   const grp = (key) => {
     let g = byKey.get(key);

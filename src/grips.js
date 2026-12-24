@@ -293,7 +293,8 @@ export function stretchByGrips(e, grips, dx, dy) {
     case 'XLINE': case 'RAY': {
       const b = lineBase(e), d = lineDir(e), p = P(last), s = last.k === 'd2' ? -1 : 1, L = Math.hypot(p[0] - b.x, p[1] - b.y);
       if (!(L > 1e-12)) return false;
-      d.x = (s * (p[0] - b.x)) / L; d.y = (s * (p[1] - b.y)) / L;
+      const h = Math.hypot(d.x, d.y) || 1; // eğik (3B) yönün eğimi korunur
+      d.x = (s * h * (p[0] - b.x)) / L; d.y = (s * h * (p[1] - b.y)) / L;
       return true;
     }
     case 'SOLID': case 'TRACE': case '3DFACE': for (const g of grips) { const c = e[CORNERS[num(g.k)]]; if (!c) return false; shift(c, e.type === '3DFACE' ? 1 : f); } return true;

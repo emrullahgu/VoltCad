@@ -50,6 +50,7 @@ export function collectSegments(doc, region, maxSegs = 40000) {
       for (const [r, closed] of rings) {
         const n = r.length;
         for (let i = 0; i + 3 < n; i += 2) segs.push([r[i], r[i + 1], r[i + 2], r[i + 3]]);
+        if (p.art) segs[segs.length - 1].art = p.art; // XLINE / RAY'in kırpma uçları (gaptol.js serbest uç saymaz)
         if (closed && n >= 6) segs.push([r[n - 2], r[n - 1], r[0], r[1]]);
       }
       if (segs.length > maxSegs) return null;

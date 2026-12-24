@@ -620,7 +620,7 @@ export function transformEntity(e, m) {
       break;
     case 'MLINE': transformMLine(e, m); break; // Ü2.10b
     case 'XLINE': case 'RAY': {
-      const d = e.unitDirection || e.direction; if (d) { const L = Math.hypot(d.x, d.y) || 1; d.x /= L; d.y /= L; }
+      const d = e.unitDirection || e.direction; if (d) { const L = Math.hypot(d.x, d.y, d.z || 0) || 1; d.x /= L; d.y /= L; if (d.z) d.z /= L; } // eğik (3B) yönün eğimi korunur
       break;
     }
     case 'HATCH':

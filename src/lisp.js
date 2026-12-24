@@ -3,6 +3,7 @@
 import { cleanMText } from './geometry.js';
 import { SYSVARS, sysvarToLisp } from './sysvars.js';
 import { t } from './i18n.js';
+import { infBase, infDir } from './infline.js'; // XLINE / RAY
 import { lastId } from './selectobj.js'; // Ü3.2
 import { polySelect } from './selectgeom.js'; // Ü3.2: ssget F / WP / CP
 
@@ -411,6 +412,7 @@ export function entToList(id, e) {
   if (e.lineTypeScale && e.lineTypeScale !== 1) out.push(c(48, e.lineTypeScale));
   switch (e.type) {
     case 'LINE': out.push(p3(10, e.startPoint), p3(11, e.endPoint)); break;
+    case 'XLINE': case 'RAY': out.push(p3(10, infBase(e)), p3(11, infDir(e))); break;
     case 'CIRCLE': out.push(p3(10, e.center), c(40, e.radius)); break;
     case 'ARC': out.push(p3(10, e.center), c(40, e.radius), c(50, e.startAngle), c(51, e.endAngle)); break;
     case 'POINT': out.push(p3(10, e.position)); break;
@@ -445,6 +447,13 @@ export function listToEnt(list, base = null) {
   setIf('lineType', S(6)); setIf('lineTypeScale', N(48));
   switch (type) {
     case 'LINE': setIf('startPoint', P(10)); setIf('endPoint', P(11)); break;
+    case 'XLINE': case 'RAY': {
+      const p = P(10), d = P(11), L = d && Math.hypot(d.x, d.y, d.z);
+      if ((!base && !(p && d)) || (d && !(L > 0))) throw new LispError(t('{type}: 10 (nokta) ve 11 (yön) grupları gerekli', { type }));
+      if (p) { delete e.basePoint; delete e.position; e.firstPoint = p; }
+      if (d) { delete e.direction; e.unitDirection = { x: d.x / L, y: d.y / L, z: d.z / L }; }
+      break;
+    }
     case 'CIRCLE': setIf('center', P(10)); setIf('radius', N(40)); break;
     case 'ARC': setIf('center', P(10)); setIf('radius', N(40)); setIf('startAngle', N(50)); setIf('endAngle', N(51)); break;
     case 'POINT': setIf('position', P(10)); break;

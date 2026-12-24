@@ -104,7 +104,8 @@ export function bridgeSegments(segs, tol) {
   const free = []; // {x, y, seg}
   for (let i = 0; i < N; i++) {
     const s = S[i];
-    for (const [x, y] of [[s[0], s[1]], [s[2], s[3]]]) {
+    for (const [x, y, bit] of [[s[0], s[1], 1], [s[2], s[3], 2]]) {
+      if (s.art & bit) continue; // XLINE / RAY'in arama bölgesindeki kırpma ucu gerçek uç değildir
       let touched = false;
       segsNear(x, y, touch, (j) => { if (!touched && j !== i && nearestOnSeg(x, y, S[j]).d <= touch) touched = true; });
       if (!touched) free.push({ x, y, seg: i });
@@ -217,9 +218,13 @@ const validRect = (r) => Array.isArray(r) && r.length >= 4 && r.slice(0, 4).ever
 export function pickRegion(doc, px, py, view, { gapTol = 0, islands = true, maxSegs = 40000, mode = 'region' } = {}) {
   const tol = gapTol > 0 ? gapTol : 0;
   const ext = doc.extents?.(false);
-  const full = validRect(ext) ? grow(ext, tol) : null;
+  let full = validRect(ext) ? grow(ext, tol) : null;
   let rect = validRect(view) ? view.slice(0, 4) : full ? full.slice() : [px - 1, py - 1, px + 1, py + 1];
   rect = union(rect, [px, py, px, py]);
+  for (const x of doc.items?.values?.() || []) if (x.inf) { // XLINE / RAY kapsamın dışında da kesişebilir: arama kapsamla sınırlanmaz
+    const u = full ? union(full, rect) : rect;
+    full = grow(u, 100 * Math.max(u[2] - u[0], u[3] - u[1], 1e-9)); break;
+  }
   const ringMode = mode === 'ring';
   const solve = (R) => {
     if (ringMode && !tol) {

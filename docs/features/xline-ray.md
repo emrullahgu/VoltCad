@@ -1,6 +1,6 @@
 # XLINE ve RAY (sonsuz çizgi ve ışın)
 
-XLINE iki yöne, RAY tek yöne sonsuz uzanır. Saf geometri `src/infline.js`, sınama `tests/r5-xline-ray.test.js`.
+XLINE iki yöne, RAY tek yöne sonsuz uzanır. Saf geometri `src/infline.js`, sınama `tests/r5-xline-ray.test.js`, `tests/r5-xline-ray-review.test.js`.
 
 ## Çizme
 
@@ -19,13 +19,17 @@ XLINE iki yöne, RAY tek yöne sonsuz uzanır. Saf geometri `src/infline.js`, s�
 | ESNET | Baz noktası kesişen pencerenin içindeyse taşınır |
 | Baskı, SVG | PDF'te çizdirilen pencereye (paftada görünüm penceresine), SVG'de çizim kapsamına kırpılır |
 | XCLIP | Kırpılan blokta yalnız sınırın içi, ters kırpmada sınırın iki yanından sonsuza giden kısımlar çizilir |
-| Tarama, SINIR | Sınır sayılır (arama bölgesine kırpılarak) |
+| Tarama, SINIR | Sınır sayılır; ilişkili taramada sınır nesnesi olur. Kesişimler ekranın ya da çizim kapsamının dışındaysa arama büyütülür. HPGAPTOL yalnız RAY'in gerçek başlangıcını köprüler, paralel iki doğruyu birleştirmez |
+| Pano, blok | Seçimde yalnız sonsuz doğru varsa baz noktası ilk doğrunun baz noktasıdır |
+| 3B görünüm | Çizim kapsamına kırpılır (sığdırmayı büyütmez); 3B dosyaya aktarılmaz |
+| Eğik yön (Z'li) | Kırpma, kopma, taşıma ve tutamaçta eğim ve yükseklik korunur; 2B işlemler plan izdüşümünde çözülür |
+| LISP | `entget` 10 (nokta) ve 11 (yön) gruplarını verir; `entmake` ve `entmod` bunlarla çalışır |
 
 ## Düzenleme
 
 | Komut | Sonuç |
 | --- | --- |
-| KIRP | XLINE → RAY; iki kesici arası silinirse iki RAY; iki yanı silinirse LINE. RAY → LINE ya da RAY. İkisi de kesici kenar olur |
+| KIRP | XLINE → RAY; iki kesici arası silinirse iki RAY; iki yanı silinirse LINE. RAY → LINE ya da RAY. İkisi de kesici kenar olur; kenar modu Uzat'ta RAY geriye de uzar |
 | UZAT | İkisi de sınır olur. RAY'in başlangıcı geriye doğru sınıra uzar; XLINE uzatılamaz |
 | YUVARLA, PAH | Seçilen taraf kalır: XLINE → RAY, RAY → RAY ya da LINE. Paralel çiftte yarım daire, ucu olan nesneye hizalanır; iki paralel XLINE yuvarlatılamaz. Polyline ile köşe yapılır ama tek polyline'a birleşmez |
 | ÖTELE | Aynı türde paralel kopya; Noktadan geçen seçeneğinde uzaklık doğruya diktir |
@@ -39,5 +43,5 @@ DWG R2000 ve DXF 2004 her iki türü aynen yazar. DXF R12 biçiminde bu türler 
 
 ## Sınırlar
 
-- Nesneyi yakınlaştır (ZOOM Object) ve kutu gerektiren işler (dizi aralığı önerisi, blok baz noktası önerisi) XLINE / RAY'i hesaba katmaz.
-- 3B görünümde çizilmez.
+- Nesneyi yakınlaştır (ZOOM Object) ve kutu gerektiren işler (dizi aralığı önerisi) XLINE / RAY'i hesaba katmaz.
+- Çizimde kutusu olan nesne yoksa 3B görünümde çizilmez.

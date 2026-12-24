@@ -197,6 +197,7 @@ function clipInfinite(p, poly, pb, invert, out) {
   const g = infPrim(p), pad = 1 + Math.max(pb[2] - pb[0], pb[3] - pb[1]);
   const span = g && infSpan(g, pb[0] - pad, pb[1] - pad, pb[2] + pad, pb[3] + pad);
   if (!span) { if (invert) out.push(p); return; }
+  if (invert && g.ray) span[0] = 0; // sınırın uzağından gelen ışın kendi başlangıcından çizilir, geriye uzamaz
   const at = (t) => [g.x + g.dx * t, g.y + g.dy * t], [t0, t1] = span;
   const pieces = clipPolyline([...at(t0), ...at(t1)], false, poly, invert);
   if (!invert) { for (const pts of pieces) out.push({ ...p, pts, infinite: undefined, ray: undefined }); return; }
