@@ -1155,7 +1155,7 @@ export class Editor {
   }
 
   /** Son girilen nokta (LASTPOINT): çizim alanı başına ayrı; taban noktası olmayan istemde "@" ve "@dx,dy" bundan ölçülür */
-  get lastPoint() { return LAST_POINT.get(this.doc) || null; }
+  get lastPoint() { return (this.app && LAST_POINT.get(this.doc)) || null; }
   set lastPoint(p) { if (p && Number.isFinite(+p[0]) && Number.isFinite(+p[1])) LAST_POINT.set(this.doc, p.length > 2 && Number.isFinite(+p[2]) ? [+p[0], +p[1], +p[2]] : [+p[0], +p[1]]); }
   /** Noktayı araca verir; nesne seçme istemi dışında son nokta olur (promptTool yakalama zincirinden çıkan kesin noktayı ayrıca yazar) */
   givePoint(p, e) { if (activeSpec(this.tool)?.inputKind !== 'pick') this.lastPoint = p; this.tool.onPoint?.(p, e); }
