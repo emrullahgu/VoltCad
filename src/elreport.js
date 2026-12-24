@@ -8,7 +8,7 @@ import { levelTextOut as levelText } from './selectivity.js';
 import { registry as EXT } from './ext-api.js';
 import { rowFindings, rowReportFinding, panelReportFinding, reportFinding, issueFindings, findingLine } from './rules/report.js';
 import { tOut, tnOut, numLocale, getOutLang } from './i18n.js';
-import { pctOut } from './i18nout.js';
+import { pctOut, toOut } from './i18nout.js';
 
 // PDF raporu: tüm metinler belgenin çıktı dilinde (tOut), sayılar çıktı dilinin yerel biçiminde
 const f = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
@@ -102,8 +102,8 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     const T = S0.T, mo = (v) => f(v * 1000, 3);
     D.kv([
       [tOut('Kaynak'), tOut('S"kQ = {skq}; trafo {sr} kVA, ukr %{uk}, PkrT {pk} kW, {un} V; cmax = {c}', { skq: +src?.SkQ > 0 ? f(src.SkQ, 0) + ' MVA' : tOut('sonsuz kabul'), sr: f(src.Sr, 0), uk: f(src.uk, 2), pk: f(src.Pk, 2), un: f(S0.Un, 0), c: f(S0.c, 2) })],
-      [tOut('Şebeke'), S0.ZQ.Z ? `ZQ = c·Un²/S"kQ = ${mo(S0.ZQ.Z)} mΩ, XQ = 0,995·ZQ = ${mo(S0.ZQ.X)} mΩ, RQ = 0,1·XQ = ${mo(S0.ZQ.R)} mΩ` : 'ZQ = 0'],
-      [tOut('Trafo'), `ZT = ukr·UrT²/SrT = ${mo(T.ZT)} mΩ, RT = PkrT·UrT²/SrT² = ${mo(T.RT)} mΩ, XT = ${mo(T.XT)} mΩ, KT = 0,95·cmax/(1+0,6·xT) = ${f(T.KT, 4)}`],
+      [tOut('Şebeke'), S0.ZQ.Z ? `ZQ = c·Un²/S"kQ = ${mo(S0.ZQ.Z)} mΩ, XQ = ${f(0.995, 3)}·ZQ = ${mo(S0.ZQ.X)} mΩ, RQ = ${f(0.1, 1)}·XQ = ${mo(S0.ZQ.R)} mΩ` : 'ZQ = 0'],
+      [tOut('Trafo'), `ZT = ukr·UrT²/SrT = ${mo(T.ZT)} mΩ, RT = PkrT·UrT²/SrT² = ${mo(T.RT)} mΩ, XT = ${mo(T.XT)} mΩ, KT = ${f(0.95)}·cmax/(1+${f(0.6, 1)}·xT) = ${f(T.KT, 4)}`],
       [tOut('Trafo AG barası'), `I"k3 = ${f(S0.bus.Ik3 / 1000, 2)} kA, κ = ${f(S0.bus.kappa, 3)}, ip = ${f(S0.bus.ip / 1000, 2)} kA`],
     ], 8.5, 34);
     D.table([{ t: tOut('Pano'), w: 14 }, { t: 'Rk mΩ', w: 10, align: 'right' }, { t: 'Xk mΩ', w: 10, align: 'right' }, { t: 'I"k3 kA', w: 10, align: 'right' }, { t: 'κ', w: 8, align: 'right' }, { t: 'ip kA', w: 10, align: 'right' }, { t: 'Icn kA', w: 9, align: 'right' }, { t: tOut('Kullanılan Ik3'), w: 16 }],
@@ -124,7 +124,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       : `${f(p.ambient ?? 30, 0)} °C`;
     const mainText = (p.mainKind === 'MCCB' ? `MCCB ${r.main} A, Ii = ${f(+p.mainIi || (+p.mainIix > 0 ? +p.mainIix : 10) * r.main, 0)} A` : `MCB ${p.mainCurve || 'C'}${r.main} A`)
       + (mainRcdLabel(p) ? ' + ' + tOut('KAK {rcd}', { rcd: mainRcdLabel(p) }) : '')
-      + (r.mainSel ? '; ' + tOut('{up} ile {sel}', { up: r.mainSelUp, sel: levelText(r.mainSel) }) : '');
+      + (r.mainSel ? '; ' + tOut('{up} ile {sel}', { up: toOut(r.mainSelUp), sel: levelText(r.mainSel) }) : '');
     const zeText = r.Ze != null
       ? `${f(r.Ze, 3)} Ω` + (r.zeDerived ? ` (${r.zeFrom === 'IEC 60909' ? tOut('IEC 60909 faz-PE döngüsünden türetildi') : tOut('üst panodan türetildi')})` : '') + (r.Ik1min ? `, I"k1min = ${f(r.Ik1min / 1000, 3)} kA` : '')
       : tOut('girilmedi — otomatik kesme kontrolü yapılmadı');

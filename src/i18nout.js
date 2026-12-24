@@ -27,7 +27,8 @@ function build(from, to) {
   // kalıplar en uzun sabit parçalarının ilk 4 karakteriyle dizinlenir (her metinde 10 000 kalıp taranmasın)
   const grams = new Map();
   tpl.forEach((e, i) => { e.i = i; const g = e.anchor.slice(0, 4), a = grams.get(g); if (a) a.push(e); else grams.set(g, [e]); });
-  return { exact, grams, memo: new Map(), rev: catalogRevision() };
+  const lower = new Map(); for (const [s, key] of exact) if (s.length < 40) { const l = s.toLocaleLowerCase(from); if (!lower.has(l)) lower.set(l, key); }
+  return { exact, lower, grams, memo: new Map(), rev: catalogRevision() };
 }
 function match(e, text) {
   if (!text.includes(e.anchor)) return null;
@@ -43,6 +44,18 @@ function match(e, text) {
   }
   const m = e.rx.exec(text);
   return m && Object.fromEntries(e.names.map((n, i) => [n, m[i + 1]]));
+}
+
+/** İletinin parametresi tümüyle arayüz dilinde biçimlenmiş bir sayıysa çıktı dilinin biçimine çevrilir ("1.234,50" → "1,234.50") */
+function numParam(s, from, to) {
+  if (!/^[-−+]?\d[\d.,\s\u00a0\u202f]*$/.test(s)) return s;
+  const seps = (l) => Object.fromEntries(new Intl.NumberFormat(numLocale(l)).formatToParts(12345.6).map((p) => [p.type, p.value]));
+  const a = seps(from), b = seps(to);
+  if (a.decimal === b.decimal && a.group === b.group) return s;
+  const q = (x) => (/\s/.test(x) ? '[\\s\\u00a0\\u202f]' : x.replace(RX, '\\$&'));
+  if (!new RegExp(`^[-−+]?(\\d{1,3}(${q(a.group)}\\d{3})+|\\d+)(${q(a.decimal)}\\d+)?$`).test(s)) return s;
+  const [i, d] = s.split(a.decimal);
+  return i.replace(new RegExp(q(a.group), 'g'), b.group) + (d != null ? b.decimal + d : '');
 }
 
 /** Program iletisi / etiketi (arayüz dilinde) → belgenin çıktı dilinde */
@@ -71,6 +84,11 @@ export function toOut(text, depth = 0) {
       const p = match(e, text);
       if (!p) continue;
       if (depth < 2) for (const k of Object.keys(p)) if (p[k].length >= 8 && /\s/.test(p[k])) p[k] = toOut(p[k], depth + 1); // iç içe ileti
+      for (const k of Object.keys(p)) {
+        const m = /^( ?\()(.+)(\))$/.exec(p[k]); // " (aydınlatma)": küçük harfe çevrilmiş etiket
+        const lk = m && cache.lower.get(m[2].toLocaleLowerCase(from));
+        p[k] = lk != null ? m[1] + say(lk).toLocaleLowerCase(to) + m[3] : numParam(p[k], from, to);
+      }
       out = say(e.key, p); break;
     }
   }

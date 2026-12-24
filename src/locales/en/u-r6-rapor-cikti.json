@@ -1,4 +1,11 @@
 {
   "PDF'e basılamayan karakterler \"?\" oldu: {chars}": "Characters that could not be printed to PDF were replaced with \"?\": {chars}",
-  "Dondurulma": "Frozen on"
+  "Dondurulma": "Frozen on",
+  "metraj": "BOQ",
+  "eksik endeks": "missing index",
+  "Ek: poz listesi": "Annex: item list",
+  "; en az {n} mm²": "; at least {n} mm²",
+  "Word belgesi PDF kitabına eklenemez": "A Word document cannot be added to the PDF book",
+  "string kablosu ?": "string cable ?",
+  "AC kablosu ?": "AC cable ?"
 }

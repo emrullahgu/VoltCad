@@ -20,7 +20,7 @@ export const ROW_RULES = [
     kind: 'Iz', code: 'PNL.IZ', severity: 'error', clause: 'IEC 60364-4-43 433.1 (In ≤ Iz)',
     fix: t('Kesiti büyütün (pano düzenleyicisi: Kesitleri boyutlandır) ya da anma akımını düşürün'),
     when: (x) => x.row.okIz === false,
-    text: (x) => t('In {InUsed} A > Iz′ {v1} A (In ≤ Iz′ sağlanmıyor{v2})', { InUsed: x.row.InUsed, v1: x.nf(x.row.IzC, 1), v2: x.row.Sin ? `; en az ${x.nf(x.row.Sin, 1)} mm²` : '' }),
+    text: (x) => t('In {InUsed} A > Iz′ {v1} A (In ≤ Iz′ sağlanmıyor{v2})', { InUsed: x.row.InUsed, v1: x.nf(x.row.IzC, 1), v2: x.row.Sin ? t('; en az {n} mm²', { n: x.nf(x.row.Sin, 1) }) : '' }),
   },
   {
     kind: 'IzEl', code: 'PNL.IZEL', severity: 'error', clause: 'IEC 60364-5-52 523',

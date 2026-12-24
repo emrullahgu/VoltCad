@@ -6,7 +6,7 @@
 import { ROW_RULES } from './panel-rows.js';
 import { rowRuleContext } from '../panel.js';
 import { reportFinding } from './calcfind.js';
-import { t } from '../i18n.js';
+import { t, tOut } from '../i18n.js';
 import { toOut } from '../i18nout.js';
 
 /** panel paketinin şiddet farkı (src/rules/panel.js ile aynı): "Iz′ elle girilmeli" denetlenemeyen durumdur */
@@ -40,11 +40,11 @@ export function rowFindings(pn, row) {
 export function rowReportFinding(pn, row, list = rowFindings(pn, row)) {
   const bad = list.filter((x) => !x.warn);
   if (!bad.length) return null;
-  const where = row.virtual ? t('{no} beslemesi', { no: String(row.no).slice(1) }) : t('devre {no}', { no: row.no });
+  const where = row.virtual ? tOut('{no} beslemesi', { no: String(row.no).slice(1) }) : tOut('devre {no}', { no: row.no });
   const sev = bad.some((x) => x.severity === 'error') ? 'error' : bad[0].severity;
   return {
     code: bad.length === 1 ? bad[0].code : 'PNL.ROW', severity: sev,
-    message: `${pn.name} / ${where} (${row.desc}): ${bad.map((x) => x.message).join(', ')}`,
+    message: `${pn.name} / ${where} (${row.desc}): ${bad.map((x) => toOut(x.message)).join(', ')}`,
     clause: [...new Set(bad.map((x) => x.clause).filter(Boolean))].join('; '),
     fix: bad.length === 1 ? bad[0].fix : bad.map((x) => x.fix).filter(Boolean).join(' / ') || null,
     refs: { panel: pn.name, circuit: String(row.no) }, data: { codes: bad.map((x) => x.code) },
@@ -103,4 +103,4 @@ export function issueFindings(issues = [], findings = []) {
 }
 
 /** Rapor satırı: "metin [madde]" (madde yoksa yalnız metin) */
-export const findingLine = (f) => `${toOut(f.message)}${f.clause ? ` [${f.clause}]` : ''}`;
+export const findingLine = (f) => `${toOut(f.message)}${f.clause ? ` [${f.clause.split('; ').map((c) => toOut(c)).join('; ')}]` : ''}`;
