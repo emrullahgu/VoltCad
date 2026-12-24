@@ -20,6 +20,8 @@
 
 Açılan 2007+ DXF'e kaynak yaması uygulanırken yeni kayıtlar da UTF-8 ve aynı sürüm gruplarıyla yazılır. 2007+ DXF okunurken Türkçe ve diğer ASCII dışı yazılar doğru çözülür. LibreDWG'nin 4096 bayt satır sınırını aşan yazı (her DXF sürümünde) okumadan önce kısa işaretle değiştirilip geri konur; sonraki nesneler kaybolmaz.
 
+Çizimde eklemesi olmayan blok tanımları ve yüklenmiş ama kullanılmayan çizgi tipleri de yazılır (her DXF sürümünde; yalnız PURGE siler). Kullanılmayan anonim bloklar ve dış referansa ait tanımlar yazılmaz; görünürlük durumlu (dinamik) blok hiç eklenmemişse yalnız ilk durumu yazılır.
+
 ## Doğrulama
 Her sürüm LibreDWG ile yeniden okunur; ayrıca okuyucudan bağımsız bir denetçi bölüm sırasını, zorunlu tabloları, sınıfları, alt sınıf işaretlerini, tutamaç tekilliğini, sahip bağlarını ve UTF-8 geçerliliğini denetler.
 
@@ -27,7 +29,7 @@ Her sürüm LibreDWG ile yeniden okunur; ayrıca okuyucudan bağımsız bir dene
 - **AutoCAD'de açılarak doğrulanmadı.** Önemli teslimlerde hedef programda denetleyin; en çok sınanmış biçim DXF 2004'tür.
 - 3B katılar (3DSOLID, REGION, BODY) 2013 ve 2018'de de SAT metni olarak yazılır. AutoCAD bu sürümlerde ikili (SAB) veri bekler; kayıttan önce uyarılır (açılan 2013+ çizime sonradan eklenen katı için de), WBLOCK uyarıyı sonuç iletisinde verir. Katı içeren çizimde DXF 2010 ya da daha eskisini seçin.
 - Yeni sürümlere özgü nesneler (ör. çok sütunlu MTEXT'in yeni alanları) üretilmez; içerik 2004 kapsamındadır.
-- Sürüm değiştiren kayıt dosyayı baştan yazar; [dxfpass](dxfpass.md) sınırları geçerlidir. Bu yolda başka programdan gelen MLEADER, LEADER + MTEXT; tablo (ACAD_TABLE) ise görünümü aynı kalan blok olur.
+- Sürüm değiştiren kayıt dosyayı baştan yazar; [dxfpass](dxfpass.md) sınırları geçerlidir. Kaynakta olup yazılamayan kayıtlar (adlı görünüm, UCS, boş pafta, tablo stili, ilişkili ölçü verisi…) kayıttan önce türü ve sayısıyla bildirilir. Bu yolda başka programdan gelen MLEADER, LEADER + MTEXT; tablo (ACAD_TABLE) ise görünümü aynı kalan blok olur.
 - LibreDWG, yazıda düz metin olarak geçen `\U+00C7` gibi dizileri de karaktere çevirir (okuma sınırı).
 - Proje paketi ve paylaşma `SAVEFORMAT`'a bakmaz: yeni çizim DXF 2004, DXF'ten açılan çizim kendi sürümüyle yazılır. WBLOCK `SAVEFORMAT` sürümünü kullanır.
 - İkili DXF yazılmaz.

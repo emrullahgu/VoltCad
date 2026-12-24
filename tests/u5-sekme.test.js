@@ -193,3 +193,12 @@ test('kaynak bağları: yenileme / dil değişimi bütün sekmelere bakar; kurul
   assert.ok(m.file_handlers.every((f) => f.launch_type === 'single-client')); assert.ok(m.launch_handler.client_mode.includes('focus-existing'));
   assert.match(rd('electron/main.cjs'), /multi \? \['openFile', 'multiSelections'\]/); assert.match(rd('src/main.js'), /openFile\(undefined, \{ multi: !!EXT\.fileTabs \}\)/);
 });
+
+test('NEW: yüklenemeyen şablon yarım sekme bırakmaz; başlangıç sekmesi boş belgeyle yenilenir, diğer sekmeler kalır', async () => {
+  const w = world(), first = w.doc;
+  assert.equal(w.tabs.enterNew(), true); w.doc.addLayer('YARIM'); w.tabs.openFailed();
+  assert.equal(w.tabs.tabs.length, 1); assert.notEqual(w.doc, first); assert.ok(!w.doc.layers.has('YARIM'));
+  await w.open('A.dwg', 'C:/A.dwg'); const A = w.tabs.active;
+  assert.equal(w.tabs.enterNew(), true); w.tabs.openFailed();
+  assert.equal(w.tabs.tabs.length, 1); assert.equal(w.tabs.active, A); assert.equal(w.doc.items.size, 1);
+});

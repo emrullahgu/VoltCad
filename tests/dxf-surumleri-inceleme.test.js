@@ -7,13 +7,16 @@ import { checkDxf } from './dxf-structure.js';
 import { open } from './raster-fixture.js';
 import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
-import { DXF_VERSIONS, satSolids } from '../src/dxf/upgrade.js';
+import { DXF_VERSIONS, satSolids, sourceDrops } from '../src/dxf/upgrade.js';
 import { cube } from './acis3d-fixtures.js';
 import { shortenLines } from '../src/dxf/longlines.js';
 import { lastPatchReport, patchOptions } from '../src/dxf/patchwriter.js';
 import { wblockNative, wblockDxf, wblockAllDxf } from '../src/block/wblock.js';
 import { createGroup } from '../src/groups.js';
 import { newUid } from '../src/uid.js';
+import { lossLines } from '../src/savefmt.js';
+import { createSaver } from '../src/savedrawing.js';
+import { registry } from '../src/ext-api.js';
 import '../src/ext/annot.js';
 import '../src/ext/gripsqp.js';
 import '../src/ext/dxfcompat.js';
@@ -106,4 +109,40 @@ test('SAT katı sayımı: açılan 2013 / 2018 çizime sonradan eklenen katı da
   const head = '  0\nSECTION\n  9\n$ACADVER\n  1\nAC1032\n';
   assert.equal(satSolids(head + '  0\n3DSOLID\n  5\nA\n290\n1\n  0\nTEXT\n  1\n3DSOLID\n  0\nEOF\n'), 0, 'SAB verili katı ve sonraki yazı sayılmaz');
   assert.equal(satSolids(head + '  0\nREGION\n  1\nx\n  1\ny\n  0\nBODY\n  1'), 2); assert.equal(satSolids(''), 0);
+});
+
+test('eklemesi olmayan bloklar ve kullanılmayan çizgi tipleri de yazılır (şablon içeriği): tam yazım, kaynak yaması, silme', () => {
+  for (const ver of VERS) {
+    const d = fixtureDoc();
+    d.blocks.set('ANTET-Ş', { name: 'ANTET-Ş', basePoint: P(0, 0), entities: [line(1), { type: 'INSERT', layer: '0', name: 'IC', insertionPoint: P(0, 0), xScale: 1, yScale: 1, zScale: 1, rotation: 0 }] });
+    d.blocks.set('IC', { name: 'IC', basePoint: P(1, 0), entities: [line(2)] }); d.blocks.set('*U77', { name: '*U77', basePoint: P(0, 0), entities: [line(2)] });
+    d.ltypes.set('KABLO', { name: 'KABLO', pattern: [5, -2], total: 7, desc: 'kablo' }); d.ltypes.set('BAGLI', { name: 'BAGLI', pattern: [1, -2], total: 3, _xdep: 'X' });
+    const t = writeDxf2004(d, { version: ver }); ok(t, ver);
+    const a = open(t); assert.equal(a.blocks.get('ANTET-Ş').entities.length, 2); assert.equal(a.blocks.get('IC').basePoint.x, 1); assert.ok(!a.blocks.has('*U77'), 'kullanılmayan anonim blok yazılmaz');
+    assert.deepEqual(a.ltypes.get('KABLO').pattern.map(Number), [5, -2]); assert.ok(!a.ltypes.has('BAGLI'), 'dış referansın kullanılmayan çizgi tipi yazılmaz');
+    // kaynak yaması: yeni tanım, var olan kullanılmayan tanımın düzenlenmesi, yerleşik tipin değişmesi
+    a.blocks.set('YENI', { name: 'YENI', basePoint: P(0, 0), entities: [line(5)] }); a.blocks.get('IC').entities.push(line(6)); a.ltypes.set('DOT', { name: 'DOT', pattern: [0, -9], total: 9 });
+    const t2 = writeDxf2004(a, { version: ver }); assert.equal(lastPatchReport.mode, 'patch'); ok(t2, ver);
+    const b = open(t2); assert.equal(b.blocks.get('YENI').entities.length, 1); assert.equal(b.blocks.get('IC').entities.length, 2); assert.deepEqual(b.ltypes.get('DOT').pattern.map(Number), [0, -9]);
+    for (const n of ['ANTET-Ş', 'IC', 'YENI']) b.blocks.delete(n); // PURGE
+    const t3 = writeDxf2004(b, { version: ver }); ok(t3, ver); for (const n of ['ANTET-Ş', 'IC', 'YENI']) assert.ok(!open(t3).blocks.has(n));
+  }
+});
+
+test('belge yeniden yüklenince önceki dosyanın çizgi tipleri yeni çizime geçmez', () => {
+  const d = new CadDocument(); d.ltypes.set('ESKI', { name: 'ESKI', pattern: [1, -1], total: 2 });
+  d.load({ layers: [], blocks: [], entities: [], header: {} }, 'a.dxf'); assert.ok(!d.ltypes.has('ESKI') && d.ltypes.has('DASHED'));
+  d.ltypes.set('ESKI', { name: 'ESKI', pattern: [1, -1], total: 2 }); d.loadNative(new CadDocument().toNative(), 'a.vcad'); assert.ok(!d.ltypes.has('ESKI') && d.ltypes.has('DASHED'));
+});
+
+test('sürüm değişince yazılmayan kaynak kayıtları raporlanır (adlı görünüm, boş pafta, ilişkili ölçü verisi)', async () => {
+  const d = open(new Uint8Array(fs.readFileSync(new URL('../samples/example_2000.dxf', import.meta.url)))), src = d._srcDxf.text;
+  const r = sourceDrops(src, writeDxf2004(d, { version: 'AC1032' }));
+  assert.equal(r.VIEW, 1); assert.equal(r.LAYOUT, 1); assert.equal(r.TABLESTYLE, 1); assert.ok(Object.keys(r).every((k) => /^[A-Z_]/.test(k)) && !r.DICTIONARY);
+  assert.deepEqual(sourceDrops(src, writeDxf2004(d, { version: 'AC1018' })), {}, 'yama: kayıp yok'); assert.deepEqual(sourceDrops('', ''), {});
+  assert.match(lossLines({ src: r }).lost.join(), /VIEW×1/);
+  const said = [], app = { fileName: 'a.dxf' };
+  const sv = createSaver({ doc: d, app, desktop: { saveFile: async () => 'C:/is/b.dxf' }, EXT: registry, h() {}, toast: (m) => said.push(m), getSysvar: (k, x) => x, setSysvar() {}, updateTitle() {}, writeDxf2004 });
+  await sv.exportCopy('dxf2018'); assert.match(said.at(-1), /yazılmayan kaynak kayıtları: .*VIEW×1/);
+  await sv.exportCopy('dxf2004'); assert.doesNotMatch(said.at(-1), /kaynak kayıtları/);
 });

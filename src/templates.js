@@ -28,6 +28,7 @@ export async function readTemplate(data, parse) {
   if (kind === 'vcad') {
     const p = decodeVcad(isZip(buf) ? buf : new TextDecoder().decode(u));
     if (p.obj?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
+    if (p.obj.docExt) delete p.obj.docExt.cloud; // bulut bağı taşınırsa yeni çizim, şablonun buluttaki kaydının üzerine yazılırdı
     return { native: p.obj, warnings: p.warnings || [] };
   }
   return { db: (await parse('sablon.' + kind, buf)).db, warnings: [] };

@@ -173,6 +173,24 @@ export const srcDxfVersion = (doc) => /\$ACADVER\s*\r?\n\s*1\s*\r?\n\s*(AC\d{4})
 /** Kaynak yaması hedef sürümü verir mi: aynı sürüm ya da DXF 2000 kaynağı DXF 2004 istenirken (sürüm yükseltmek için dosya baştan yazılmaz) */
 export const patchKeeps = (doc, ver) => { const s = srcDxfVersion(doc); return s === ver || (ver === 'AC1018' && s === 'AC1015'); };
 
+// Baştan yazımda yeniden kurulan ya da yalnız varsayılan görünüm taşıyan kayıtlar: eksilmeleri kayıp sayılmaz
+const REBUILT = new Set(['DICTIONARY', 'ACDBDICTIONARYWDFLT', 'DICTIONARYVAR', 'XRECORD', 'VISUALSTYLE', 'SCALE', 'ACDBPLACEHOLDER', 'SORTENTSTABLE', 'IMAGEDEF_REACTOR', 'IDBUFFER', 'CELLSTYLEMAP', 'TABLECONTENT', 'TABLEGEOMETRY']);
+/** Sürüm değişince (kaynak yaması yok) kaynakta olup yazılmayan adlı görünüm / UCS kayıtları ve OBJECTS nesneleri: {tür: adet}. Varlıklar kayıp raporundadır */
+export function sourceDrops(src, out) {
+  const count = (s) => {
+    const m = new Map(), at = (n) => new RegExp('\\n[ \\t]*2[ \\t]*\\r?\\n' + n + '[ \\t]*\\r?\\n').exec(s)?.index ?? -1;
+    for (const [a, re] of [[at('TABLES'), /\n[ \t]*0[ \t]*\r?\n(VIEW|UCS|ENDSEC)[ \t]*\r?(?=\n)/g], [at('OBJECTS'), /\n[ \t]*0[ \t]*\r?\n([A-Z_][^\s]*)[ \t]*\r?(?=\n)/g]]) {
+      if (a < 0) continue;
+      re.lastIndex = a;
+      for (let x; (x = re.exec(s)) && x[1] !== 'ENDSEC';) m.set(x[1], (m.get(x[1]) || 0) + 1);
+    }
+    return m;
+  };
+  const o = count(out), r = {};
+  for (const [k, n] of count(src)) { const d = n - (o.get(k) || 0); if (d > 0 && !REBUILT.has(k)) r[k] = d; }
+  return r;
+}
+
 /** Yazılan DXF metninde SAT verisi (grup 1) taşıyan katı sayısı; R2013 öncesi sürümde 0. Kaynak yamasına eklenen katıyı da sayar */
 export function satSolids(text) {
   if (!((/\$ACADVER\s*\r?\n\s*1\s*\r?\n\s*(AC\d{4})/.exec(text.slice(0, 8192))?.[1] || '') >= 'AC1027')) return 0;

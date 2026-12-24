@@ -94,3 +94,8 @@ test('SAVETEMPLATE: çizimin adı değişmeden kopya yazılır, listeye eklenir,
   await A.run('SAVETEMPLATE');
   assert.deepEqual(calls, [['dxf2004', 'proje_sablon.dxf', true]]); assert.equal(A.app.fileName, 'proje.dxf'); assert.equal(getSysvar('QNEWTEMPLATE'), 'proje_sablon.dxf');
 });
+
+test('VCAD şablonunun bulut bağı yeni çizime geçmez (yoksa kayıt, şablonun buluttaki projesinin üzerine yazılırdı)', async () => {
+  const o = fixtureDoc().toNative({ app: 'VoltCAD' }); o.docExt = { ...o.docExt, cloud: { server: 'https://ornek.test', projectId: 'p1', folderId: 'f1', baseRev: 3, name: 'Antet' }, sakla: 1 };
+  const r = (await readTemplate(encodeVcad(o).data, parse)).native; assert.equal(r.docExt.cloud, undefined); assert.equal(r.docExt.sakla, 1);
+});

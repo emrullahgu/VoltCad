@@ -20,10 +20,11 @@ export function viewerPdfOptions(pages) {
 
 /** importPdfDoc sonucunu yeni çizim olarak yükler (tek adım). */
 export function loadPdfResult(doc, r, name) {
-  // çizgi tipleri: yalnız doc.ltypes'a eklenir (load bu tabloyu boşaltmaz) ve nesne başvuruları düzeltilir
-  applyPdfImport({ layers: new Map(), addLayer() {}, ltypes: doc.ltypes }, r);
+  // çizgi tipleri: ayrı tabloya eklenir (load ltypeDefs ile alır; önceki dosyanınki kalmaz) ve nesne başvuruları düzeltilir
+  const ltypes = new Map();
+  applyPdfImport({ layers: new Map(), addLayer() {}, ltypes }, r);
   doc.load({
-    header: { ...HEADER }, blocks: [], entities: r.entities,
+    header: { ...HEADER }, blocks: [], entities: r.entities, ltypeDefs: ltypes,
     layers: [{ name: '0', colorIndex: 7 }, ...(r.layers || []).filter((L) => L.name !== '0').map((L) => ({ name: L.name, color: parseInt(String(L.color || '#ffffff').slice(1), 16), off: !!L.off }))],
   }, name);
 }

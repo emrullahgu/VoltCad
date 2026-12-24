@@ -234,7 +234,7 @@ function patchCore(doc, P, ctx) {
   const cur = stateKeys(doc);
   const tpl = templateHandles();
   const stats = { kept: 0, foreign: 0, changed: 0, added: 0, deleted: 0, notWritten: 0, vpChanged: 0, layersPatched: 0, layersAdded: 0, layersDropped: 0,
-    blocksDropped: 0, objAdded: 0, objReplaced: 0, objDropped: 0, tabAdded: 0, uidAdded: 0, hdr: 0, handlesNew: 0,
+    blocksDropped: 0, blocksAdded: 0, objAdded: 0, objReplaced: 0, objDropped: 0, tabAdded: 0, uidAdded: 0, hdr: 0, handlesNew: 0,
     layersRenamed: 0, pages: 0, tabPatched: 0, tabDropped: 0, tabNotWritten: 0, symKept: 0, lsChanged: 0, groupsDropped: 0 };
   const keptSymbols = []; // silinmek istenen ama korunan kaynak kayıtlarının başvurduğu semboller: 'LAYER:AD' …
 
@@ -699,7 +699,7 @@ function patchCore(doc, P, ctx) {
     if (!st || !was) return;
     for (const [k, v] of cur || []) {
       const nu = up(k), si = st.byName.get(nu), fi = ft?.byName.get(nu);
-      if (si == null) { if (!was.has(nu)) { if (fi != null) seeds.push([fi, 'tab']); else if (!hasXref) stats.tabNotWritten++; } continue; } // yeni kayıt (stil kullanılmasa da; yazıcı kullanılmayan çizgi tipini yazmaz → rapor)
+      if (si == null) { if (!was.has(nu) || was.get(nu) !== contentHash(v)) { if (fi != null) seeds.push([fi, 'tab']); else if (!hasXref) stats.tabNotWritten++; } continue; } // yeni kayıt (stil kullanılmasa da; yazıcı kullanılmayan çizgi tipini yazmaz → rapor)
       if (!was.has(nu) || was.get(nu) === contentHash(v) || drop.has(si)) continue;
       if (fi == null) { stats.tabNotWritten++; continue; } // yazıcı kaydı üretmedi (ör. kullanılmayan çizgi tipi): kaynak korunur, raporlanır
       tabRepl.set(si, fi); stats.tabPatched++;
@@ -986,8 +986,9 @@ function patchCore(doc, P, ctx) {
   for (const lt of ltNeed) nameRef('LTYPE', lt || 'CONTINUOUS'); // katmana kaynakta olmayan çizgi tipi verildi → LTYPE kaydı eklenir
   for (const lt of vpLtypes(doc)) nameRef('LTYPE', lt); // u2-10a: pencere geçersiz kılmasının çizgi tipi
   for (const a of appNeed) nameRef('APPID', a);
+  for (const fb of fB) { const nu = up(fb.name); if (!nu.startsWith('*') && !imported.has(fb.begin) && docBlocks.has(nu) && !snap.blocks.has(nu) && !sBlkByName.has(nu)) { importBlock(nu); stats.blocksAdded++; } } // eklemesi olmayan yeni tanım
   closure();
-  const modified = () => stats.changed + stats.added + stats.deleted + stats.layersPatched + stats.layersAdded + stats.layersDropped + stats.blocksDropped + stats.objReplaced
+  const modified = () => stats.changed + stats.added + stats.deleted + stats.layersPatched + stats.layersAdded + stats.layersDropped + stats.blocksDropped + stats.blocksAdded + stats.objReplaced
     + stats.layersRenamed + stats.tabPatched + stats.tabDropped + stats.lsChanged + stats.groupsDropped + stats.pages > 0
     || [...imported].some((i) => placeOf.get(i) === 'obj') || (!!snap.duid && snap.duid !== doc.uid); // belge kimliği değişti (şablondan yeni çizim)
   if ((uidNod || uidRepl) && modified()) { for (const fi of uidNod || uidRepl()) importRec(fi, 'obj'); closure(); }

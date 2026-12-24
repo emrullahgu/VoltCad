@@ -471,6 +471,11 @@ test('çizgi tipi: düzenlenen tanım yazılır; kullanılmayanın değişikliğ
   assert.deepEqual(openDxf(out).ltypes.get('DASHED').pattern.map(Number), [2, -1]);
   const d3 = openDxf(src);
   d3.ltypes.set('OZELTIP', { name: 'OZELTIP', pattern: [1, -1], total: 2 });
+  const o3 = writeDxf2004(d3); // kullanılmayan yeni tip de yazılır
+  clean(o3);
+  assert.equal(PW.lastPatchReport.tabNotWritten, 0);
+  assert.deepEqual(openDxf(o3).ltypes.get('OZELTIP').pattern.map(Number), [1, -1]);
+  d3.ltypes.set('DESENSIZ', { name: 'DESENSIZ', total: 2 }); // yazılamayan tanım raporlanır
   writeDxf2004(d3);
   assert.equal(PW.lastPatchReport.tabNotWritten, 1);
   assert.match(patchMessage(), /1 tanımın/);

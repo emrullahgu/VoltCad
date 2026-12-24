@@ -1,4 +1,5 @@
 {
+  "Sürüm değiştiği için yazılmayan kaynak kayıtları: {list}": "Source records not written because the version changed: {list}",
   "Yeni çizimlerin varsayılan kayıt biçimi: DXF2018, DXF2013, DXF2010, DXF2007, DXF2004, DXFR12 ya da VCAD": "Default save format for new drawings: DXF2018, DXF2013, DXF2010, DXF2007, DXF2004, DXFR12 or VCAD",
   "SAVEAS: bu biçim betikten yazılamaz: {fmt}. Kullanılabilenler: {list}": "SAVEAS: this format cannot be written from a script: {fmt}. Available: {list}",
   "DXF kaydı": "DXF save",

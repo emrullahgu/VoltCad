@@ -10,6 +10,7 @@ import { staticBlockFor } from './symbols.js';
 import { lwValue, LW_TABLE } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
 import { styleTableSetup, ltypeDxfRecord } from './textltype.js';
+import { DEFAULT_LTYPES } from './document.js';
 import { planHandles } from './dxfident.js';
 import { defLinesOf, gradientDxfPairs } from './hatchpat.js';
 import { decodeMesh, xfMesh, polyfaceChunks } from './kernel3d/mesh.js'; // d3a/kernel3d: VSOLID → POLYFACE MESH
@@ -132,7 +133,8 @@ export function writeDxf2004(doc, opts = {}) {
   // ---------- Blok kullanımı ----------
   // dinamik blok eklemesi → duruma özel statik blok; blok tanımlarının içindeki eklemeler (ör. ilişkili dizi VC_ARRAY_n) dahil,
   // aksi halde iç içe ekleme tüm durumların birleşimini taşıyan görünürlük bloğuna başvurur (AutoCAD'de durumlar üst üste çizilir)
-  const dyn = (e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? { ...e, name: staticBlockFor(doc, e) } : e);
+  const dynUsed = new Set();
+  const dyn = (e) => (e.type === 'INSERT' && doc.blocks.get(e.name)?._vis ? (dynUsed.add(e.name), { ...e, name: staticBlockFor(doc, e) }) : e);
   // eklenti blok başlığı (ör. dış referans: 70 bayrağı 4/8, yol, içeriksiz) — registerBlockWriteHook
   const bwi = (n) => { for (const fn of EXT.blockWriteHooks || []) { try { const r = fn(doc.blocks.get(n), n, doc); if (r) return r; } catch { /* yok say */ } } return null; };
   const ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean).map(dyn);
@@ -157,6 +159,14 @@ export function writeDxf2004(doc, opts = {}) {
   for (const L of lays) visit(L.ents);
   visit(nativeBlockRefs(doc).map((name) => ({ type: 'INSERT', name }))); // Ü2.10b: DIMSTYLE / DSTYLE'ın başvurduğu ok blokları
   for (const n of x2ExtraBlocks(doc, used)) visit([{ type: 'INSERT', name: n }]); // u2-10a: dinamik blokların kaynak tanımları
+  // çizimde eklemesi olmayan tanımlar (şablonun blokları, silinen eklemenin bloğu) da yazılır: yalnız PURGE siler. Anonim (*), dış referansa ait ve
+  // yeniden üretilen (_derived) bloklar hariç; görünürlük durumlu bloğun ilk durumu yazılır
+  { const names = new Set([...usedSet].map((n) => n.toUpperCase()));
+    for (const [n, b] of [...doc.blocks]) {
+      if (/^\*|\|/.test(n) || !b || b._xdep || b._xref?.parents?.length || b._derived || names.has(n.toUpperCase()) || dynUsed.has(n)) continue;
+      names.add(n.toUpperCase()); visit([dyn({ type: 'INSERT', name: n })]);
+    } }
+  for (const [n, d] of doc.ltypes) if (Array.isArray(d?.pattern) && !d._xdep && !/\|/.test(n) && !['BYLAYER', 'BYBLOCK', 'CONTINUOUS'].includes(n) && String(d.pattern) !== String(DEFAULT_LTYPES[n])) usedLt.add(n); // yüklenmiş ama kullanılmayan çizgi tipi
   for (const n of usedLt) {
     if (haveLt.has(n)) continue;
     ltRecs.push(ltypeDxfRecord(n, doc.ltypes.get(n), { H, owner: ltT.h, num, enc, styleHandle: styles.handle, isShape: styles.isShape }));

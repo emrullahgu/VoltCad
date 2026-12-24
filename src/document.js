@@ -96,9 +96,12 @@ export class CadDocument {
     this.header = {};
     this.listeners = new Set();
     this.grid = new SpatialGrid(1000);
-    for (const [n, p] of Object.entries(DEFAULT_LTYPES)) this.ltypes.set(n, { name: n, pattern: p, total: p.reduce((s, v) => s + Math.abs(v), 0) });
+    this._resetLtypes();
     this.addLayer('0', '#ffffff');
   }
+
+  /** Yalnız yerleşik çizgi tipleri (önceki dosyanınkiler yeni çizime taşınmaz) */
+  _resetLtypes() { this.ltypes.clear(); for (const [n, p] of Object.entries(DEFAULT_LTYPES)) this.ltypes.set(n, { name: n, pattern: p, total: p.reduce((s, v) => s + Math.abs(v), 0) }); }
 
   on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   emit(kind) { for (const f of this.listeners) f(kind); }
@@ -119,10 +122,12 @@ export class CadDocument {
     this.ltscale = db.header?.LTSCALE > 0 ? db.header.LTSCALE : 1;
     this.psltscale = db.header?.PSLTSCALE === 0 ? 0 : 1;
     this.textStyles = parseStyles(db.styles);
+    this._resetLtypes();
     for (const lt of db.ltypes || []) {
       const def = ltypeDef(lt);
       if (def) this.ltypes.set(String(lt.name).toUpperCase(), def);
     }
+    for (const [k, def] of db.ltypeDefs || []) this.ltypes.set(k, def); // hazır tanımlar (src/viewer/pdfopen.js)
     for (const l of db.layers || []) {
       let color = l.colorIndex >= 1 && l.colorIndex <= 255 ? ACI[l.colorIndex] : '#ffffff';
       if (l.color != null && l.color >= 0 && !(l.colorIndex >= 1 && l.colorIndex <= 255)) color = rgbIntToHex(l.color);
@@ -214,6 +219,7 @@ export class CadDocument {
     this.units = o.units ?? 4; this.ltscale = o.ltscale || 1; this.header = o.header || {};
     for (const L of o.layers || []) this.layers.set(L.name, { off: false, frozen: false, locked: false, ...L });
     this.addLayer('0', '#ffffff');
+    this._resetLtypes();
     for (const lt of o.ltypes || []) this.ltypes.set(lt.key, lt.def);
     this.textStyles = new Map((o.textStyles || []).filter((s) => s?.name).map((s) => [String(s.name).toUpperCase(), s])); this.psltscale = o.psltscale === 0 ? 0 : 1;
     for (const b of o.blocks || []) this.blocks.set(b.name, b);
