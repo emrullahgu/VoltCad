@@ -342,3 +342,18 @@ test('üst çubuk menüsünde klavyeyle seçilen öğeden sonra odak düğmededi
   row.fire('click', { detail: 0 }); assert.equal(document.activeElement, btn);
   w.canvas.focus(); row.fire('click', { detail: 1 }); assert.equal(document.activeElement, w.canvas);
 });
+
+test('fareyle kapatılan pencereden sonra imleç odaktaki yazı alanına döner (komut satırına yazılan kaybolmaz)', () => {
+  const calls = [], alan = (type, start) => ({ matches: (q) => /input/.test(q) && type !== 'button', selectionStart: start, selectionEnd: start, setSelectionRange: (...a) => calls.push(a) });
+  const old = document.activeElement;
+  try {
+    document.activeElement = alan('text', 2);
+    assert.ok(base.doc.close?.length, 'belge "close" olayını dinler');
+    for (const f of base.doc.close) f({ type: 'close' });
+    assert.deepEqual(calls, [[2, 2, 'none']]);
+  } finally { document.activeElement = old; }
+  assert.equal(focus.restoreCaret(alan('number', null)), false); // seçimi olmayan alan hata vermez
+  assert.equal(focus.restoreCaret(alan('button', 0)), false);
+  assert.equal(focus.restoreCaret(null), false);
+  assert.equal(calls.length, 1);
+});
