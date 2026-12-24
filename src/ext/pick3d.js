@@ -4,16 +4,17 @@ import * as THREE from 'three';
 import { registerView3DAddon, getHost } from '../ext-api.js';
 import { pickVertex } from '../model3d.js';
 import { keepsPoint } from '../section3d.js';
-import { pickObject, highlightLines } from '../pick3d.js';
+import { pickObject, highlightLines, rayFaces } from '../pick3d.js';
 import { isSelecting, pickId } from '../selection.js';
 import { t } from '../i18n.js';
 
 export const VERTEX_PX = 12;
 const HILITE = 0x2f9bff;
 
-/** Tıklamanın anlamı: 'point' (komut nokta bekliyor), 'select' ya da null */
+/** Tıklamanın anlamı: 'point' (komut nokta bekliyor), 'face' (yüz bekliyor), 'select' ya da null */
 export function clickMode(ed) {
   if (!ed) return null;
+  if (ed.tool?.onFace) return 'face'; // PRESSPULL: yüz seçimi
   if (isSelecting(ed) || !ed.tool) return ed.selWin ? null : 'select';
   return ed.tool.onPoint && !ed.tool.realtime && ed.tool.name !== 'pan' ? 'point' : null;
 }
@@ -64,6 +65,11 @@ registerView3DAddon((v) => {
     if (mode === 'point') {
       const p = vertexAt(ev);
       if (p) { hide(); givePoint(E, p, ev); } else E.app.message?.(t('Köşe bulunamadı ({px} px içinde)', { px: VERTEX_PX }), true);
+      return;
+    }
+    if (mode === 'face') {
+      const q = view(ev), f = v.data ? rayFaces(v.data.faces, q.o, q.d, q.keep) : null;
+      if (f && f.id != null) E.tool.onFace(f); else E.app.message?.(t('Bu noktada katı yüzü yok'), true);
       return;
     }
     const hit = v.data ? pickObject(v.data, { ...view(ev), wire: v.style === 'wire' }) : null;

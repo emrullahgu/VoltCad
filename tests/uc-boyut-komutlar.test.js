@@ -10,6 +10,7 @@ import { solidInfo, solidWorldMesh, createKernel } from '../src/kernel3d/api.js'
 import { meshBBox, meshMass, meshVolume } from '../src/kernel3d/mesh.js';
 import { KW3_SETS, primitiveEntity, sliceCommand, loftCommand, interfereSolids } from '../src/ext/solid3dcmds.js';
 import { KW_TAPER, KW_THICK, KW_MESH, extrudeCommand, solidMassProps } from '../src/ext/solid3d.js';
+import '../src/ext/solidface.js';
 import { KW_VIEWS, refreshDelay } from '../src/ext/view3dcmds.js';
 import { originOf } from '../src/view3d.js';
 import { runSolidJob } from '../src/solidjob.js';
@@ -169,4 +170,19 @@ test('UTM ölçeğinde 3B tamponlar yerel orijinle hassas; yenileme gecikmesi', 
   assert.equal(refreshDelay(10), 120); assert.equal(refreshDelay(5000), null);
   const R = rig(); R.go('BOX', '500000.25,4400000.5', '500001.25,4400001.5', '1'); const m = solidWorldMesh(R.solid);
   nr(meshVolume(m), 1, 'UTM hacim', 1e-6); nv(meshMass(m).centroid, [500000.75, 4400001, 0.5], 'UTM ağırlık merkezi', 1e-9);
+});
+
+test('PRESSPULL ve CONVTOSOLID komut satırından; 3B yüz tıklaması (onFace)', async () => {
+  const R = rig([{ ...rect(0, 0, 10, 10), thickness: 4 }]);
+  R.sel(...R.ids).go('CONVTOSOLID'); await R.idle(); chk(R.solid, 400, [5, 5, 2], 'CONVTOSOLID');
+  R.go('PRESSPULL', '5,5', '2'); await R.idle(); chk(R.solid, 600, null, 'planda üst yüz');
+  R.go('PRESSPULL', '50,50'); assert.ok(R.msgs.at(-1)[1]); R.go('10,5,3', '-1'); await R.idle(); chk(R.solid, 540, null, 'yan yüz');
+  R.go('PRESSPULL'); R.ed.tool.onFace({ id: R.doc.order.at(-1), p: [4, 4, 0] }); R.go('1'); await R.idle(); chk(R.solid, 9 * 10 * 7, null, 'alt yüz, 3B tıklama');
+  R.doc.undo(); R.doc.undo(); R.doc.undo(); chk(R.solid, 400, null, 'geri al');
+});
+
+test('döndürme ve yaylı ekstrüzyon komutları kesin değer verir', async () => {
+  const slot = rect(2, 0, 4, 2); slot.vertices[1].bulge = 1;
+  const R = rig([slot]); R.sel(...R.ids).go('EXTRUDE', '3'); await R.idle();
+  chk(R.solid, 3 * (8 + Math.PI / 2), null, 'yaylı profil'); assert.match(solidMassProps(R.doc, [R.doc.order.at(-1)]), /analitik/);
 });

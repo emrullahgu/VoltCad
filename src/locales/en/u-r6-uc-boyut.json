@@ -124,5 +124,20 @@
   " — {n} nesnenin türü yükseklik saklamıyor: yalnız XY uygulandı": {
     "one": " — {n} object of a type without elevation: only XY applied",
     "other": " — {n} objects of types without elevation: only XY applied"
-  }
+  },
+  "Nokta birden çok yüzün sınırında: yüzün içinden bir nokta verin": "The point is on the border of several faces: pick a point inside the face",
+  "Katı kilitli katmanda": "The solid is on a locked layer",
+  "Bu noktada katı yüzü yok": "No solid face at this point",
+  "Katının tamamı silinirdi; çizim değiştirilmedi": "The whole solid would be removed; drawing not changed",
+  "Katı değişmedi": "The solid did not change",
+  "işlem sırasında çizim değişti — yeniden deneyin": "the drawing changed during the operation — try again",
+  "PRESSPULL: yüz {h} taşındı, hacim {v0} → {v1}": "PRESSPULL: face moved {h}, volume {v0} → {v1}",
+  "Yüz {a} alanlı. Mesafeyi belirtin (+ dışa, − içe)": "Face area {a}. Specify distance (+ outward, − inward)",
+  "Katının yüzüne tıklayın (3B görünümde her yüz, planda üst yüz) ya da x,y,z yazın": "Click a face of the solid (any face in the 3D view, top face in plan) or type x,y,z",
+  "3B katı: Yüzü çek / it (PRESSPULL)": "3D solid: Push / pull face (PRESSPULL)",
+  "3B katı: Katıya çevir (CONVTOSOLID)": "3D solid: Convert to solid (CONVTOSOLID)",
+  "CONVTOSOLID: 3DFACE, ağ (POLYFACE) ya da kalınlığı olan kapalı nesne seçin": "CONVTOSOLID: select 3DFACEs, a mesh (POLYFACE) or a closed object with thickness",
+  "yüzler kapalı bir hacim oluşturmuyor ({n} açık kenar)": "the faces do not enclose a volume ({n} open edges)",
+  "CONVTOSOLID: katı oluşturulamadı": "CONVTOSOLID: no solid could be created",
+  "CONVTOSOLID: {n} katı, toplam hacim {v}": "CONVTOSOLID: {n} solids, total volume {v}"
 }

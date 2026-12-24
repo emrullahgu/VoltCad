@@ -314,6 +314,8 @@ export const REVIEW_DENY = Object.freeze([
   // solid3dcmds.js
   'solidBox', 'solidWedge', 'solidCylinder', 'solidCone', 'solidSphere', 'solidTorus', 'solidPyramid', 'solidSlice', 'solidLoft', 'solidInterfere',
   'move3d', 'rotate3d', 'scale3d', 'align3d', 'mirror3d', 'poly3d',
+  // solidface.js
+  'solidPresspull', 'convToSolid',
   // sweeptray.js
   'sweep3d', 'trayDefine', 'tray3d', 'trayFill',
   // tccview.js

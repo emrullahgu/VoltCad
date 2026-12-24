@@ -78,7 +78,7 @@ export const MENUS = Object.freeze([
     ['ERASE', N_('Sil')], ['COPY', N_('Kopyala')], ['MIRROR', N_('Aynala')], ['OFFSET', N_('Ötele')], L(N_('Dizi'), ['ARRAYRECTDLG', ['ARRAYPOLAR', N_('Dairesel dizi')], 'ARRAYPATH']),
     ['MOVE', N_('Taşı')], ['ROTATE', N_('Döndür')], ['SCALE', N_('Ölçekle')], ['STRETCH', N_('Esnet')], ['LENGTHEN', N_('Boy değiştir')], ['ALIGN', N_('Hizala')], '-',
     ['TRIM', N_('Kırp')], ['EXTEND', N_('Uzat')], ['BREAK', N_('Kopar')], ['JOIN', N_('Birleştir')], ['CHAMFER', N_('Pah kır')], ['FILLET', N_('Yuvarla')], '-',
-    L(N_('3B işlemler'), ['3DMOVE', '3DROTATE', '3DSCALE', '3DALIGN', 'MIRROR3D', '-', 'SLICE', 'INTERFERE']),
+    L(N_('3B işlemler'), ['3DMOVE', '3DROTATE', '3DSCALE', '3DALIGN', 'MIRROR3D', '-', 'SLICE', 'PRESSPULL', 'INTERFERE', 'CONVTOSOLID']),
     L(N_('Bölge (REGION) işlemleri'), ['UNION', 'SUBTRACT', 'INTERSECT']), ['EXPLODE', N_('Parçala')], 'OVERKILL', ['DRAWORDER', N_('Çizim sırası…')],
   ] },
   { id: 'param', label: N_('Parametrik'), items: [

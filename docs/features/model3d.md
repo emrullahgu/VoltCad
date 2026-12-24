@@ -12,6 +12,7 @@ Basit 3B yapı (duvar, kolon, kanal, pano gövdesi vb.) için AutoCAD'in klasik 
 - **VPOINT** (`-VP`, `DDVPOINT`, `3BGORUNUS`): hazır görünüş (Üst, Alt, ÖN, ARka, SOl, SAğ, GB / GD / KD / KB izometrik) ya da `x,y,z` bakış doğrultusu. **HIDE** (`HI`): gizli çizgi stili.
 - **3DPOLY** (`3P`): Z'li köşelerle 3B polyline; `Geri al`, `Kapat`. Z yazılmazsa önceki köşenin kotu.
 - Çizim değişince (geri al dahil) açık 3B görünüm kendiliğinden yenilenir; kamera, stil ve kesit korunur. Kurulması 1,5 saniyeyi aşan modelde yenileme elle yapılır ("Yenile"). GPU tamponları yerel orijine göredir: UTM koordinatlarında titreme / yuvarlama olmaz.
+- **3B görünümde seçim** (`src/pick3d.js`, `src/ext/pick3d.js`): komut yokken ve "Nesneleri seçin" isteminde tıklama nesneyi seçer (Shift çıkarır); öndeki yüz ya da 5 px içindeki kenar alınır, kesitle gizlenen taraf atlanır, tel kafeste yalnız çizgiler seçilir. Seçim 2B ile ortaktır, mavi çizgiyle gösterilir. Blok içeriği blok başvurusunu seçer. Komut nokta istiyorsa tıklama imlece en yakın 3B köşeyi (12 px, yeşil kutu) `x, y, z` olarak verir: 3DMOVE, 3DROTATE, 3DALIGN, SLICE… 3B görünümde kullanılabilir. Sürükleme her zaman görünümü döndürür.
 - **3B görüntüleyici alt çubuğu**: Stil seçimi, Perspektif/Dik geçişi (görünen boyut korunur), Z kesit (kaydırıcının üstündeki geometri kırpılır, mavi düzlem gösterilir), **Ölç (3B)**: iki köşeye tıklanır (12 px yakalama; üst üste düşen köşelerde kameraya yakın olan), sonuç `Mesafe, ΔX, ΔY, ΔZ, XY` (mm/cm çizimlerde 2, m/ft/inç çizimlerde 4, birimsizde 3 ondalık). Nesneler kendi renkleriyle (ACI / gerçek renk / ByBlock; ByLayer'da katman rengi) çizilir.
 
 ## Bağıntılar
@@ -30,5 +31,6 @@ Basit 3B yapı (duvar, kolon, kanal, pano gövdesi vb.) için AutoCAD'in klasik 
 - Delikli profil (iç halka) ve kendini kesen profil kapağı EXTRUDEAG'de üretilmez (uyarı verilir); delikli profil için EXTRUDE (katı) kullanılır.
 - Gizli çizgi stili bir yaklaşımdır: yalnız yüzler (3DFACE, kalınlık yan yüzleri, SOLID) örter; kalınlıksız 2B nesneler örtmez. Z kesitinde kesit yüzeyi doldurulmaz.
 - libredwg-web 0.9.4, DWG/DXF açılırken LINE/CIRCLE/ARC kalınlığını (BT tipli alan) aktarmaz; LWPOLYLINE kalınlık/yüksekliği ve 3DFACE bayrakları okunur. Tüm değerler `.vcad`, DXF 2004 ve DXF R12 çıktısında korunur.
+- 3B görünümde pencereyle seçim, tutamaç ve kenar ortası / merkez yakalaması yoktur; nokta yalnız köşeden verilir.
 - 3B ölçüm yalnız köşelere yakalar (kenar ortası/kesişim yok). EXTRUDE yalnız Z yönünde (WCS) yükseltir; eğik ekstrüzyon yönlü (210 ≠ 0,0,±1) nesneler 3B görünümde XY düzleminde kabul edilir.
 - Paftada (kâğıt alanı) EXTRUDEAG/3DFACE çalışır, ancak 3B görünüm yalnız Model'i gösterir.
