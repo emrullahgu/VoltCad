@@ -166,6 +166,26 @@ test('AutoCAD MLEADER\'ı (yerel biçime çevrilmemiş) stil değişince güncel
   }
 });
 
+test('kendi genel ölçeği olan AutoCAD MLEADER\'ı stil değişince ölçeğiyle güncellenir', async () => {
+  const K = 50, k = String.raw`(\r?\n *)`;
+  for (const st of [1, K]) { // stil ölçeği 1 (ek açıklamalı nesne) ya da nesneninkiyle aynı
+    const d0 = new CadDocument(), S = (mlStyles(d0).S1 = mlStyle({ h: 4 * K, asz: 3 * K, gap: 2 * K, dogleg: 5 * K }, 'S1'));
+    d0.addEntities('m', [ml(S, 'S1')]);
+    const s = writeDxf2004(d0).replace(/^( *1000\r?\n)_ml/gm, '$1_yok'), i = s.search(/\n *0\r?\nMULTILEADER/), end = s.indexOf('ENDSEC', i);
+    const rec = s.slice(i, end).replace(new RegExp(`${k}42${k}150\\.0(?=\\r?\\n)`), '$142$23.0').replace(new RegExp(`${k}45${k}1\\.0(?=\\r?\\n *(?:0|1001)\\r?\\n)`), '$145$250.0');
+    const d = await openDxf(s.slice(0, i) + rec + s.slice(end)), [e] = mle(d);
+    assert.deepEqual([e.contentScale, e.textHeight, e.arrowheadSize], [K, 4 * K, 3]);
+    const m = K / st;
+    mlStyles(d).S1 = mlStyle({ h: (4 * K) / m, asz: (3 * K) / m, gap: (2 * K) / m, dogleg: (5 * K) / m }, 'S1');
+    for (const [h, asz] of [[6, 5], [7, 4]]) {
+      const work = structuredClone(mlStyles(d));
+      Object.assign(work.S1, { h: (h * K) / m, asz: (asz * K) / m });
+      assert.equal(commitStyles({ doc: d }, work), 1);
+      assert.deepEqual([mle(d)[0].textHeight, mle(d)[0].arrowheadSize, mle(d)[0].landingGap], [h * K, asz * K, 2 * K]);
+    }
+  }
+});
+
 test('çevrilemeyen MLEADER stil değişince değişmez ve pencere bunu bildirir', () => {
   const d = new CadDocument(), T = mlStyles(d), e = ml(T.Standard, 'Standard');
   delete e._ml; Object.assign(e, { contentType: 3, _mlr: { style: 'Standard' } });

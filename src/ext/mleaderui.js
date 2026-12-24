@@ -79,6 +79,17 @@ export function mlStyleUsed(doc, name) {
   return n > 0;
 }
 /**
+ * Dosyadan okunan MLEADER'ın kendi genel ölçeği (DXF 45; ör. ek açıklamalı nesne) stil tablosundaki boylara girmemişse o ölçek, yoksa 1.
+ * Ok boyu dosyada ölçeksiz durur (DXF 42): ölçeklisi stilinkiyse nesnede ezilmiş sayılmasın diye ölçeklenir.
+ */
+function fileScale(x, so, native) {
+  const K = +x.contentScale, eq = (a, b) => b > 0 && Math.abs(a - b) < 1e-6 * b;
+  if (!(K > 0) || K === 1) return 1;
+  const f = eq(x.textHeight, so.h * K) || (x._ml.kind === 'block' && eq(x._ml.bs, so.bs * K)) ? K : 1;
+  if (!native && eq(x.arrowheadSize * K, (so.asz || so.h) * f)) x.arrowheadSize *= K;
+  return f;
+}
+/**
  * Stil değişikliklerini tabloya ve o stildeki MLEADER'lara (nesnede ezilenler hariç) tek geri alma adımıyla uygular: model, bütün
  * paftalar ve blok tanımları. Hiç açılmamış pafta, yalnız değişecek nesnesi varsa belgeye çevrilir. @returns {number} güncellenen nesne
  */
@@ -91,7 +102,8 @@ export function commitStyles(ed, work) {
     if (!so || !sn || JSON.stringify(so) === JSON.stringify(sn)) return null;
     const x = clone(e);
     if (!nativizeMLeader(x)) return null; // dosyadan geldiği gibi duran nesne ancak stil onu değiştirecekse çevrilir
-    return restyleMLeader(x, so, sn, md.blocks, md.textStyles) ? x : null;
+    const f = fileScale(x, so, !!e._ml), Z = (s) => (f === 1 ? s : { ...s, ...Object.fromEntries(['h', 'asz', 'dogleg', 'gap', 'bs'].map((k) => [k, s[k] * f])) });
+    return restyleMLeader(x, Z(so), Z(sn), md.blocks, md.textStyles) ? x : null;
   };
   const scan = (d) => {
     const ch = [];
