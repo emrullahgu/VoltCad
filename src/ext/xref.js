@@ -8,7 +8,7 @@
 //   XRELOAD / XYENILE, XUNLOAD / XBOSALT, XDETACH / XAYIR, XBIND / XKAT (tümünü bağla iletişim kutusu)
 //   XCLIP / XC / XKIRP                                kırpma sınırı [ON/OFF/Delete/generate Polyline/New boundary]
 // Sistem değişkenleri: VISRETAIN (0/1), XCLIPFRAME (0/1/2), XREFTYPE (0 Ekli / 1 Bindirme).
-import { openGuardMessages, showOpenGuard } from './openguard.js';
+import { fileLoss, showOpenGuard } from './openguard.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerLoadHook, registerNativeHook,
   registerDxfWriter, registerDxfFinalizer, registerXdataField, registerSysvar, getSysvar, registerInit, registerSavePathHook,
@@ -204,7 +204,7 @@ async function parseFile(f) {
   const hash = fnv1a(bytes);
   if (!desk()) S.cache.set(f.name.toUpperCase(), { name: f.name, path: f.path, data: f.data.slice(0) }); // web: oturum içi önbellek
   const res = await app.parseCad(f.name, f.data.slice(0)); // tampon işçiye aktarılır (asıl kopya korunur)
-  return { db: res.db, hash, size: bytes.length, loss: openGuardMessages(res.db).map((m) => `${f.name}: ${m}`) };
+  return { db: res.db, hash, size: bytes.length, loss: fileLoss(f.name, res.db) };
 }
 
 /**

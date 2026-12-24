@@ -114,7 +114,7 @@ aynıdır. Taramanın bulamadığı bir modül pakete girerse derleme durur.
 - 900 px ve altında üst çubukta Aç, Pro bağlantısı, panel ve *?* öne çıkar. Dokunmatik +/−/sığdır/büyüteç düğmeleri
   inceleme çubuğunun altında başlar; geri al / yinele düğmeleri ve iki/üç parmak dokunuşu salt okunur modda yoktur.
 - Android ve iOS'ta dosya seçicinin uzantı süzgeci kaldırılır (sistem .dwg türünü tanımayabilir); seçilen dosya yine denetlenir.
-- Sonu eksik (yarım inmiş) DXF okunabilen bölümüyle açılır ve kapatılana kadar duran bir uyarı gösterilir (`src/dxf/dxfend.js`, `src/ext/openguard.js`).
+- Sonu eksik (yarım inmiş) DXF okunabilen bölümüyle açılır ve kapatılana kadar duran bir uyarı gösterilir (`src/dxf/dxfend.js`, `src/ext/openguard.js`). Aynı uyarı karşılaştırma, yayın, içerik alma, standart ve dış referansta okunan dosyalar için de gösterilir.
 - Açma sürerken ikinci istek reddedilir. DWG/DXF işçisi yerinde kayıt için kaynak kopyası oluşturmaz.
   PDF boyutu cihaz bütçesinin dörtte birini aşarsa okumadan önce onay istenir.
 - Açılan türün okuyucusu çevrimdışı önbelleğe istenir. *? → Çevrimdışı kullanım* penceresinde durumu denetleyin.

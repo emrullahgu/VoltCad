@@ -6,6 +6,7 @@
 import { getHost, registry } from '../ext-api.js';
 import { CadDocument } from '../document.js';
 import { contentLoadSteps, loadQuiet } from '../quietload.js';
+import { fileLoss, noticeLoss } from './openguard.js';
 import { decodeVcad, isZip } from '../vcadfile.js';
 import { importDimStyles } from '../dimstyle.js';
 import { blockDeps } from '../block/core.js';
@@ -65,6 +66,7 @@ export const sourceById = (id) => (!id ? currentSource() : open.get(id) || null)
 export const closeSource = (id) => open.delete(id);
 
 const decodeText = (b) => { try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return new TextDecoder('windows-1254').decode(b); } };
+const lossOf = new WeakMap(); // eksik okunan dosyanın iletileri
 async function parse(name, data) {
   const buf = data instanceof ArrayBuffer ? data.slice(0) : new Uint8Array(data).slice().buffer;
   const d = new CadDocument();
@@ -86,20 +88,24 @@ async function parse(name, data) {
   const paper = new Set((db.layouts || []).map((l) => l.br).filter((x) => x && x !== ms));
   loadQuiet(d, { ...db, entities: (db.entities || []).filter((e) => e.isInPaperSpace || paper.has(e.ownerBlockRecordSoftId)) }, name, await contentLoadSteps());
   if (db.dimstyles?.length) importDimStyles(d, db.dimstyles);
+  lossOf.set(d, fileLoss(name, db));
   return d;
 }
 /** Dosya içeriğini kaynak olarak yükler; aynı dosya yeniden açılırsa yenilenir */
 export async function openData(name, data, path = null) {
   if (!isDrawingFile(name)) throw new Error(t('Desteklenmeyen dosya: {name}', { name }));
   busy(true);
+  let src;
   try {
     const doc = await parse(name, data), id = path || `mem:${name}`;
+    src = { id, name, path, doc };
     open.delete(id);
-    open.set(id, { id, name, path, doc });
+    open.set(id, src);
     while (open.size > MAX_OPEN) open.delete(open.keys().next().value);
     pushLib(name, path);
-    return open.get(id);
   } finally { busy(false); }
+  await noticeLoss(lossOf.get(src.doc));
+  return src;
 }
 function busy(on) {
   if (typeof document === 'undefined') return;

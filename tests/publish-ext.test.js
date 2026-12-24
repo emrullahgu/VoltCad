@@ -206,3 +206,12 @@ test('DSD yükleme çıktı türünü ve yer imlerini diyaloğa uygular', async 
   await btn(f, 'Listeyi kaydet (DSD)…').onclick();
   assert.match(x.saved.at(-1)[1], /Type=5/); assert.match(x.saved.at(-1)[1], /CreateBookmarks=FALSE/);
 });
+
+test('sonu eksik (yarım) ek çizim yayınlanınca sonuçta bildirilir', async () => {
+  const P = 'D:\\B\\yarim.dxf', full = dxfOf([line('A', 0), line('A', 5)], ['A']);
+  const x = setup({ files: { [P]: full } });
+  assert.deepEqual((await runPublish([fileSheet(P)])).loss, []);
+  x.files[P] = full.slice(0, full.lastIndexOf('EOF'));
+  const r = await runPublish([fileSheet(P)]);
+  assert.equal(r.pages, 1); assert.match(r.loss[0], /yarim\.dxf: .*yarım/);
+});

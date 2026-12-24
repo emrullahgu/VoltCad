@@ -17,6 +17,11 @@ export function openGuardMessages(db) {
   return loss;
 }
 
+/** Yükleme kancası çalışmadan okunan dosyalar (karşılaştırma, içerik, standart, yayın): dosya adıyla iletiler */
+export const fileLoss = (name, db) => openGuardMessages(db).map((m) => `${name}: ${m}`);
+/** … ve gösterimi; dönen söz bildirim kapanınca biter */
+export async function noticeLoss(loss) { const H = getHost(); if (H && loss?.length) await showOpenGuard(loss, H); }
+
 /** İletileri TEK bildirimde göster: kapatılana kadar duran diyalog (dönen söz kapanınca biter); diyalog açılamıyorsa ileti */
 export function showOpenGuard(loss, H) {
   if (!loss.length) return;

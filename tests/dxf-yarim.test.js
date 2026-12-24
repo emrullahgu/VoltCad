@@ -38,6 +38,7 @@ test('dosya sonu: satır sonu türü, boşluk, Ctrl-Z ve sondaki artıklar yanl�
   for (const e of ['0\nEO', '0\nENDSEC\n', '1\nEOF\n', '10\nEOF\n', '0\nEOFX\n', '']) assert.equal(T('0\nSECTION\n' + e), true, JSON.stringify(e));
   const bin = (tail) => bytes('AutoCAD Binary DXF\r\n\x1a\0\0SECTION\0' + tail);
   assert.equal(dxfTruncated(bin('\0EOF\0')), false); assert.equal(dxfTruncated(bin('\0\0EOF\0')), false); assert.equal(dxfTruncated(bin('\0ENDS')), true);
+  assert.equal(dxfTruncated(bin('\0\0TEXT\0\x01\0EOF\0\0\0LI')), true, 'ikili dosyada içeriği EOF olan yazı');
   for (let pad = 65400; pad < 65620; pad += 7) assert.equal(T('0\nEOF\n' + ' '.repeat(pad)), false); // parça sınırı
 });
 
@@ -49,4 +50,18 @@ test('örnek DXF dosyaları ve kendi yazdıklarımız yarım sayılmaz', async (
     const { doc } = openDocument(env, f, b);
     for (const w of [writeDxf, writeDxf2004]) { const o = w(doc); assert.equal(dxfTruncated(typeof o === 'string' ? bytes(o) : o.bytes || bytes(o.text ?? String(o))), false, f); }
   }
+});
+
+test('yarım DXF: karşılaştırma ve içerik kaynağı da uyarır (yükleme kancası çalışmayan yollar)', async () => {
+  const { setHost } = await import('../src/ext-api.js'), { CadDocument } = await import('../src/document.js');
+  const seen = [], doc = new CadDocument();
+  const el = (tag, a, ...k) => ({ text: k.flat().map((x) => x?.text ?? String(x ?? '')).join(' '), append(...x) { this.text += x.map((y) => y.text).join(' '); } });
+  setHost({ app: { parseCad: async (n, b) => ({ db: parseDrawing(lib, L, n, b) }) }, h: el, toast: () => {}, doc, modelDoc: doc,
+    openDlg: (build) => new Promise((res) => { const f = el('form'); build(f, res, () => {}); seen.push(f.text); res(true); }) });
+  const data = (f) => { const b = bytes(SRC.slice(0, Math.floor(SRC.length * f))); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
+  const { _otherFromFile } = await import('../src/ext/compare.js'), { openData } = await import('../src/ext/contentsrc.js');
+  assert.match((await _otherFromFile({ name: 'a.dxf', data: data(0.5) })).loss[0], /^a\.dxf: .*yarım/);
+  assert.deepEqual((await _otherFromFile({ name: 'a.dxf', data: data(1) })).loss, []);
+  await openData('b.dxf', data(1)); assert.equal(seen.length, 0);
+  const src = await openData('b.dxf', data(0.5)); assert.ok(src.doc); assert.equal(seen.length, 1); assert.match(seen[0], /b\.dxf: .*yarım/);
 });
