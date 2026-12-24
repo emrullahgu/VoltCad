@@ -387,14 +387,14 @@ test('MTEXT düzenleyici: devingen sütun ve elle verilen yükseklikler metin d�
 
 test('alanlı yazı düzenlenince alan kaybolmaz: düzenleyici şablonu gösterir, değer hemen hesaplanır', async () => {
   const { doc, app } = setup();
-  const [id] = doc.addEntities('x', [{ type: 'MTEXT', layer: '0', insertionPoint: { x: 0, y: 0, z: 0 }, textHeight: 2.5, attachmentPoint: 1, text: 'Sonuç: 5', _fld: 'Sonuç: %<HESAP|2+3>%', _fldv: 'Sonuç: 5' }]);
+  const [id] = doc.addEntities('x', [{ type: 'MTEXT', layer: '0', insertionPoint: { x: 0, y: 0, z: 0 }, textHeight: 2.5, attachmentPoint: 1, text: 'Sonuç: 5', _fld: 'Sonuç: %<HESAP:2+3>%', _fldv: 'Sonuç: 5' }]);
   const p = app.editEntity(id); await tick();
   const box = overlay('vc-mte'), ta = box.querySelector('textarea');
-  assert.equal(ta.value, 'Sonuç: %<HESAP|2+3>%');
-  ta.value = 'Toplam: %<HESAP|2+3>%'; ta.fire('input');
+  assert.equal(ta.value, 'Sonuç: %<HESAP:2+3>%');
+  ta.value = 'Toplam: %<HESAP:2+3>%'; ta.fire('input');
   box.find('button', 'Tamam').fire('click');
   assert.equal(await p, true);
   const e = doc.items.get(id).e;
-  assert.equal(e._fld, 'Toplam: %<HESAP|2+3>%');
+  assert.equal(e._fld, 'Toplam: %<HESAP:2+3>%');
   assert.match(e.text, /^Toplam: 5/);
 });
