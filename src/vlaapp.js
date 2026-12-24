@@ -15,6 +15,7 @@ import { parseScript } from './cmdengine.js';
 import { undoBegin, undoEnd } from './undomem.js';
 import { itemShapes, extIntersectionsAll, onShape } from './snaps.js';
 import { t } from './i18n.js';
+import { vlaMore } from './vlamore.js';
 
 const TRUE = sym(':VLAX-TRUE'), FALSE = sym(':VLAX-FALSE');
 const vb = (v) => (v ? TRUE : FALSE), fail = (m) => { throw new LispError(m); };
@@ -70,7 +71,7 @@ PROPS.Coordinates.types = ['LWPOLYLINE', 'POLYLINE2D', 'POINT'];
 
 const LTN = { BYLAYER: 'ByLayer', BYBLOCK: 'ByBlock', CONTINUOUS: 'Continuous' };
 /** Koleksiyon ve kapsayıcı arabirim adları */
-const IFACE = { APP: 'IAcadApplication', DOC: 'IAcadDocument', MS: 'IAcadModelSpace', LAYERS: 'IAcadLayers', BLOCKS: 'IAcadBlocks', LINETYPES: 'IAcadLineTypes', TEXTSTYLES: 'IAcadTextStyles', LAYOUTS: 'IAcadLayouts', UTIL: 'IAcadUtility' };
+const IFACE = { APP: 'IAcadApplication', DOC: 'IAcadDocument', MS: 'IAcadModelSpace', LAYERS: 'IAcadLayers', BLOCKS: 'IAcadBlocks', LINETYPES: 'IAcadLineTypes', TEXTSTYLES: 'IAcadTextStyles', LAYOUTS: 'IAcadLayouts', UTIL: 'IAcadUtility', SS: 'IAcadSelectionSet' };
 
 /** base: {vla(id)} — installVlisp'in nesne önbelleği */
 export function installVlaApp(lisp, host, base) {
@@ -105,6 +106,7 @@ export function installVlaApp(lisp, host, base) {
       case 'LINETYPES': return ['ByBlock', 'ByLayer', ...new Set(['Continuous', ...[...D.ltypes].map(([k, v]) => LTN[k] || v?.name || k)])].map((k) => O(`T|LTYPE|${k}`));
       case 'TEXTSTYLES': return [...new Set(['Standard', ...[...D.textStyles.values()].map((s) => s.name)])].map((k) => O(`T|STYLE|${k}`));
       case 'LAYOUTS': return [...(D.layouts || []).map((l) => O(`T|LAYOUT|${l.name}`)), O('T|LAYOUT|Model')];
+      case 'SS': return more.SS.items();
       default: return null;
     }
   };
@@ -121,7 +123,7 @@ export function installVlaApp(lisp, host, base) {
   const appName = 'VoltCAD';
   const DOCP = {
     Name: () => doc().name || 'Adsız.dwg', FullName: () => host.app?.fileName || '', Path: () => '', Application: () => X('APP'), ModelSpace: () => X('MS'), Layers: () => X('LAYERS'), Blocks: () => X('BLOCKS'), Linetypes: () => X('LINETYPES'), TextStyles: () => X('TEXTSTYLES'), Layouts: () => X('LAYOUTS'),
-    ActiveLayer: () => O(`T|LAYER|${findKey(doc().layers, host.editor?.currentLayer || '0') ?? '0'}`), ActiveSpace: () => 1n, ActiveLayout: () => O('T|LAYOUT|Model'), Utility: () => X('UTIL'), Saved: () => vb(!doc().dirty), ReadOnly: () => FALSE,
+    ActiveLayer: () => O(`T|LAYER|${findKey(doc().layers, host.editor?.currentLayer || '0') ?? '0'}`), ActiveSpace: () => 1n, ActiveLayout: () => O('T|LAYOUT|Model'), Utility: () => X('UTIL'), ActiveSelectionSet: () => X('SS'), Saved: () => vb(!doc().dirty), ReadOnly: () => FALSE,
     PaperSpace: () => fail(t('PaperSpace desteklenmiyor (LISP model uzayında çalışır)')),
   };
   const APPP = { Name: () => appName, Caption: () => appName, Version: () => String(SYSVARS.has('ACADVER') ? SYSVARS.get('ACADVER') : ''), ActiveDocument: () => X('DOC'), Visible: () => TRUE, Path: () => '' };
@@ -137,7 +139,7 @@ export function installVlaApp(lisp, host, base) {
       case 'APP': return (f = by(APPP, n)) ? f() : known(name);
       case 'DOC': return (f = by(DOCP, n)) ? f() : known(name);
       case 'MS': case 'BLOCK': return (f = by(BLK, n)) ? f(o) : known(name);
-      case 'REC': if (rec(o).tbl === 'LAYER') return (f = by(LAYER, n)) ? f.get(layer(o)) : known(name); return n === 'NAME' ? rec(o).name : known(name);
+      case 'REC': if (rec(o).tbl === 'LAYER') return (f = by(LAYER, n)) ? f.get(layer(o)) : known(name); if (rec(o).tbl === 'LAYOUT' && n === 'BLOCK' && rec(o).name === 'Model') return X('MS'); return n === 'NAME' ? rec(o).name : known(name);
       default: return known(name);
     }
   };
@@ -220,12 +222,15 @@ export function installVlaApp(lisp, host, base) {
       return array(VT.DOUBLE, out.flatMap((p) => [p[0], p[1], 0]));
     },
   };
+  const more = vlaMore(lisp, host, { put, ref, own, pt, num, nums, str, val, copyOf, tr, about, setOut, O, array, doc, curveFor: base.curveFor, PROPS });
+  Object.assign(ADD, more.ADD); Object.assign(ENT, more.ENT);
   const DOCM = {
     StartUndoMark: () => { undoBegin(doc(), 'LISP'); return null; }, EndUndoMark: () => { undoEnd(doc()); return null; }, Regen: () => { host.app?.renderer?.request?.(); return null; },
     GetVariable: (o, n) => makeVariant(lisp.globals.get(sym('GETVAR'))([str(n)], lisp)), SetVariable: (o, n, v) => { lisp.globals.get(sym('SETVAR'))([str(n), val(v)], lisp); return null; },
     HandleToObject: (o, h) => { const e = lisp.globals.get(sym('HANDENT'))([str(h)], lisp); return e ? O(e.id) : fail(t('Anahtar bulunamadı: {name}', { name: str(h) })); },
     ObjectIdToObject: (o, i) => { const id = Number(val(i)); return doc().items.has(id) ? O(id) : fail(t('Anahtar bulunamadı: {name}', { name: id })); },
     SendCommand: async (o, s) => { await host.command(parseScript(str(s))); return null; }, // (command …) ile aynı yol ve aynı izinler
+    PurgeAll: async () => { await host.command(['-PURGE', 'A', '*', 'N']); return null; },
     Save: async () => { await host.command(['QSAVE']); return null; },
   };
   const TABLE = {
@@ -235,12 +240,12 @@ export function installVlaApp(lisp, host, base) {
   const REC = { Delete: (o) => fail(t('{name}: tablo kaydı LISP ile silinemez; PURGE kullanın', { name: rec(o).name })) };
   const APPM = { ZoomExtents: () => { host.app?.renderer?.zoomExtents?.(); return null; }, ZoomAll: () => { host.app?.renderer?.zoomExtents?.(); return null; }, ZoomPrevious: () => null, Update: () => null, ZoomWindow: (o, a, b) => { const p = pt(a), q = pt(b); host.app?.renderer?.zoomBox?.([Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])], 0); return null; } };
   const UTILM = { Prompt: (o, s) => { host.print?.(str(s)); return null; }, AngleFromXAxis: (o, a, b) => { const p = pt(a), q = pt(b), g = Math.atan2(q[1] - p[1], q[0] - p[0]); return g < 0 ? g + 2 * Math.PI : g; }, PolarPoint: (o, p, a, l) => { const q = pt(p); return point3Variant([q[0] + num(l) * Math.cos(num(a)), q[1] + num(l) * Math.sin(num(a)), q[2]]); } };
-  const tables = (o) => { const k = kindOf(o); return k === 'ent' ? [ENT] : k === 'MS' ? [ADD, COLL] : k === 'BLOCK' ? [ADD, COLL, REC] : k === 'DOC' ? [DOCM] : k === 'APP' ? [APPM] : k === 'UTIL' ? [UTILM] : k === 'REC' ? [REC] : [TABLE[k] || {}, COLL]; };
+  const tables = (o) => { const k = kindOf(o); return k === 'ent' ? [ENT] : k === 'MS' ? [ADD, COLL] : k === 'BLOCK' ? [ADD, COLL, REC] : k === 'DOC' ? [DOCM] : k === 'APP' ? [APPM] : k === 'UTIL' ? [UTILM] : k === 'REC' ? [REC] : k === 'SS' ? [more.SS.methods, COLL] : [TABLE[k] || {}, COLL]; };
   const method = (o, name) => { for (const T0 of tables(o)) { const f = by(T0, name); if (f) return f; } return null; };
   const call = (o, name, args) => { if (!(o instanceof VlaObject)) fail(t('{fn}: hatalı bağımsız değişken tipi: VLA-OBJECT bekleniyordu: {value}', { fn: 'vla-' + name, value: show(o) })); const f = method(o, name) || known(name); return f(o, ...args); };
 
-  for (const n of new Set([ENT, ADD, COLL, DOCM, APPM, UTILM, TABLE.LAYERS].flatMap(Object.keys))) d('VLA-' + n.toUpperCase(), ([o, ...a]) => call(o, n, a));
-  for (const n of new Set([...Object.keys(DOCP), ...Object.keys(APPP), ...Object.keys(BLK), ...Object.keys(LAYER)])) { const u = 'VLA-GET-' + n.toUpperCase(); if (!lisp.globals.has(sym(u))) d(u, ([o]) => lisp.vlaGet(o, n)); }
+  for (const n of new Set([ENT, ADD, COLL, DOCM, APPM, UTILM, TABLE.LAYERS, more.SS.methods].flatMap(Object.keys))) d('VLA-' + n.toUpperCase(), ([o, ...a]) => call(o, n, a));
+  for (const n of new Set(['Block', ...Object.keys(DOCP), ...Object.keys(APPP), ...Object.keys(BLK), ...Object.keys(LAYER)])) { const u = 'VLA-GET-' + n.toUpperCase(); if (!lisp.globals.has(sym(u))) d(u, ([o]) => lisp.vlaGet(o, n)); }
   for (const n of ['LayerOn', 'Freeze', 'Lock', 'Plottable', 'ActiveLayer']) d('VLA-PUT-' + n.toUpperCase(), ([o, v]) => lisp.vlaPut(o, n, v));
 
   const nm = (m) => (m instanceof Sym ? m.name : str(m));
@@ -258,7 +263,7 @@ export function installVlaApp(lisp, host, base) {
     return r;
   });
   d('VLAX-DUMP-OBJECT', ([o]) => { const e = kindOf(o) === 'ent' ? ref(o).e : null; if (e) for (const [k, P] of Object.entries(PROPS)) if ((!P.types || P.types.includes(e.type)) && (!P.when || P.when(e))) { let v; try { v = lisp.vlaGet(o, k); } catch { continue; } host.print?.(`\n;   ${k} = ${show(toLisp(v))}`); } return T; });
-  for (const [k, v] of Object.entries({ acExtendNone: 0, acExtendThisEntity: 1, acExtendOtherEntity: 2, acExtendBoth: 3, acActiveViewport: 0, acAllViewports: 1, acModelSpace: 1, acPaperSpace: 0, acAlignmentLeft: 0, acAlignmentCenter: 1, acAlignmentRight: 2, acAlignmentAligned: 3, acAlignmentMiddle: 4, acAlignmentFit: 5, acAlignmentTopLeft: 6, acAlignmentTopCenter: 7, acAlignmentTopRight: 8, acAlignmentMiddleLeft: 9, acAlignmentMiddleCenter: 10, acAlignmentMiddleRight: 11, acAlignmentBottomLeft: 12, acAlignmentBottomCenter: 13, acAlignmentBottomRight: 14 })) lisp.globals.set(sym(k), BigInt(v));
+  for (const [k, v] of Object.entries({ acHatchPatternTypeUserDefined: 0, acHatchPatternTypePreDefined: 1, acHatchPatternTypeCustomDefined: 2, acExtendNone: 0, acExtendThisEntity: 1, acExtendOtherEntity: 2, acExtendBoth: 3, acActiveViewport: 0, acAllViewports: 1, acModelSpace: 1, acPaperSpace: 0, acAlignmentLeft: 0, acAlignmentCenter: 1, acAlignmentRight: 2, acAlignmentAligned: 3, acAlignmentMiddle: 4, acAlignmentFit: 5, acAlignmentTopLeft: 6, acAlignmentTopCenter: 7, acAlignmentTopRight: 8, acAlignmentMiddleLeft: 9, acAlignmentMiddleCenter: 10, acAlignmentMiddleRight: 11, acAlignmentBottomLeft: 12, acAlignmentBottomCenter: 13, acAlignmentBottomRight: 14 })) lisp.globals.set(sym(k), BigInt(v));
 
   return { kindOf, ref, getX, putX, isRef: (o) => o instanceof VlaObject && typeof o.id === 'string', isEnt: (o) => kindOf(o) === 'ent', objectName, ifaceOf: (id) => (id.startsWith('X|') ? IFACE[id.slice(2)] : id.startsWith('T|LAYER') ? 'IAcadLayer' : id.startsWith('B|') ? 'IAcadBlock' : id.startsWith('A|') ? 'IAcadAttributeReference' : 'IAcadObject') };
 }

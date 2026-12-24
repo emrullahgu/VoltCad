@@ -1,5 +1,6 @@
 // Araç paletleri ("Palet" sekmesi) ve klavye kısayolu özelleştirme.
 // Saf mantık (doğrulama, makro ayrıştırma, blok JSON yükü, kısayol denetimi) src/palettes.js içindedir.
+import { dieselEnv } from '../lispmore.js';
 import { registerTab, registerCommand, registerAction, registerMenuItem, registerTool, registerLispInstaller, registry, getHost, registerDocState } from '../ext-api.js';
 import { COMMANDS, previewEntity, fmt } from '../editor.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS, SYMBOL_LAYERS, symbolSvg } from '../symbols.js';
@@ -120,7 +121,8 @@ async function waitIdle(run) {
 async function runMacro(text, label = t('Makro')) {
   const host = H(), ed = host.editor;
   if (!needDrawing()) return false;
-  const { steps, errors } = P.parseMacro(text);
+  const { steps: parsed, errors, repeat } = P.parseMacro(text);
+  let steps = parsed;
   if (errors.length) { host.toast(`${label}: ${errors.map((x) => t('satır {line}: {msg}', { line: x.line, msg: x.msg })).join(' · ')}`, true); return false; }
   if (!steps.length) return false;
   if (host.app.inLayout && steps.some((s) => s.t === 'lisp' || s.t === 'script')) host.toast(t('{label}: pafta sekmesindesiniz — betik / LISP satırlarının çizdiği nesneler model alanına eklenir (paftada Ctrl+Z bunları geri almaz)', { label }), true);
@@ -128,15 +130,22 @@ async function runMacro(text, label = t('Makro')) {
   const run = { aborted: false, cmd: null };
   macroRun = run;
   if (steps[0].t !== 'cancel' && !(steps[0].t === 'word' && P.isValueWord(steps[0].text))) ed.cancel(true);
-  let cur = null;
+  let cur = null, t0 = performance.now();
   try {
-    for (let i = 0; i < steps.length; i++) {
+    for (let i = 0; i < steps.length || repeat; i++) {
+      if (i >= steps.length) { // *^C^C: son komut bitince baştan; Esc ya da başka komut döngüyü bitirir
+        cur = null; if (!(await waitIdle(run))) return true;
+        await sleep(0);
+        if (performance.now() - t0 < 50) { host.toast(t('{label}: kullanıcı girdisi istemeyen makro yinelenmez', { label })); return true; } // sonsuz döngü koruması
+        i = 0; steps = parsed; t0 = performance.now(); run.cmd = null;
+      }
       cur = steps[i];
       if (run.aborted) throw CANCEL;
       if (cur.t === 'cancel') { ed.cancel(true); run.cmd = null; continue; }
       if (cur.t === 'word' && P.isValueWord(cur.text) && ed.tool) { ed.input(cur.text); continue; } // etkin komuta değer
       if (!(await waitIdle(run))) throw CANCEL;
       run.cmd = null;
+      if (cur.t === 'diesel') { steps = [...steps.slice(0, i), ...P.expandDieselStep(cur, dieselEnv(lisp)), ...steps.slice(i + 1)]; i--; continue; }
       if (cur.t === 'lisp') {
         if (!lisp) throw new Error(t('LISP yorumlayıcısı hazır değil'));
         lisp.steps = 0;
@@ -149,6 +158,7 @@ async function runMacro(text, label = t('Makro')) {
     }
     return true;
   } catch (err) {
+    if (repeat && (err === CANCEL || err?.lispCancel)) return true; // Esc: yinelenen makronun olağan bitişi
     if (err === CANCEL || err?.lispCancel) host.toast(t('{label}: iptal edildi', { label }));
     else host.toast(`${label}${cur ? t(' (satır {line})', { line: cur.line }) : ''}: ${err.message}`, true);
     return false;

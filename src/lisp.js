@@ -138,11 +138,11 @@ export function wcmatch(s, pattern, ci = false) {
       const c = p[i];
       if (c === '`') { r += (p[++i] || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); continue; }
       if (c === '*') r += '.*'; else if (c === '?') r += '.'; else if (c === '#') r += '[0-9]'; else if (c === '@') r += '[A-Za-zÇĞİÖŞÜçğıöşü]';
-      else if (c === '.') r += '[^A-Za-z0-9]';
+      else if (c === '.') r += '[^A-Za-z0-9ÇĞİÖŞÜçğıöşü]';
       else if (c === '[') { const j = p.indexOf(']', i + 1); if (j < 0) { r += '\\['; continue; } let cls = p.slice(i + 1, j); if (cls.startsWith('~')) cls = '^' + cls.slice(1); r += '[' + cls.replace(/\\/g, '\\\\') + ']'; i = j; }
       else r += c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     }
-    return { re: new RegExp('^' + r + '$', ci ? 'i' : ''), neg };
+    return { re: new RegExp('^' + r + '$', ci ? 'is' : 's'), neg };
   };
   return pattern.split(/(?<!`),/).some((p) => { const { re, neg } = conv(p); return re.test(s) !== neg; });
 }
@@ -393,7 +393,7 @@ export class Lisp {
     d('VL-CONSP', ([x]) => bool(Array.isArray(x) || x instanceof Cons));
     // dizeler
     d('STRCAT', (a) => a.map(str).join('')); d('STRLEN', (a) => BigInt(a.map(str).join('').length));
-    d('SUBSTR', ([s, st, n]) => { const i = Number(int(st)) - 1; return str(s).substr(i, n == null ? undefined : Number(int(n))); });
+    d('SUBSTR', ([s, st, n]) => { const i = Number(int(st)) - 1; if (i < 0) throw new LispError(t('hatalı bağımsız değişken değeri: pozitif tam sayı bekleniyordu: {n}', { n: i + 1 })); return str(s).substr(i, n == null ? undefined : Number(int(n))); });
     d('STRCASE', ([s, lower]) => (truthy(lower) ? str(s).replace(/İ/g, 'i').toLowerCase() : str(s).toUpperCase()));
     d('ITOA', ([n]) => int(n).toString()); d('ATOI', ([s]) => BigInt(parseInt(str(s), 10) || 0)); d('ATOF', ([s]) => atof(str(s)));
     d('CHR', ([n]) => String.fromCharCode(Number(int(n)))); d('ASCII', ([s]) => BigInt(str(s).charCodeAt(0) || 0));

@@ -135,6 +135,7 @@ test('içe aktarma güvenliği: LISP, kod yükleme, güvenlik ayarı ve bilinmey
   const ok = (m) => C.checkMacro(m, opts);
   assert.deepEqual(ok('LINE'), { ok: true, multi: false }); assert.equal(ok('^C^C_LINE').ok, true); assert.equal(ok('PL').ok, true);
   assert.equal(ok('ZOOM E\nREGEN').multi, true); assert.equal(ok('^C^CZOOM;E').multi, true);
+  for (const m of ['*^C^C(load "x")', '*^C^CPLUGINLOAD', '^C^C$M=$(getvar,clayer)', '$M=LINE']) assert.equal(C.checkMacro(m, opts).ok, false, m);
   for (const m of ['(startapp "calc")', '^C^C(load "x")', 'PLUGINLOAD', 'EKLENTIYUKLE', '_.PLUGINLOAD', 'xx', 'SECURELOAD', '^C^CSETVAR;SECURELOAD;0', 'SETVAR\nTRUSTEDPATHS', 'KURALYUKLE', 'CUIIMPORT', 'AJAN', 'BULUTPAYLAS', 'MAKROOYNAT', 'TANIMSIZKOMUT', 'c:foo', 'LINE $(getvar,x)', '', '^C^C', '*^C^CLINE']) assert.equal(ok(m).ok, false, m);
 });
 

@@ -68,5 +68,5 @@ export function installExtraFns(ip) {
   });
   // tuş/fare izleme (sürükleme) yok: bir nokta seçimi ya da Enter olarak yanıtlanır
   d('GRREAD', async () => { const p = await host.getPoint(t('Nokta belirtin: '), null, null); return Array.isArray(p) ? [3n, p] : [2n, 13n]; });
-  d('DICTSEARCH', () => null); d('DICTNEXT', () => null); d('NAMEDOBJDICT', () => new Ename('D|'));
+  d('DICTSEARCH', () => null); d('DICTNEXT', () => null); d('NAMEDOBJDICT', () => new Ename('D|')); // uygulamada src/lispdict.js bunların yerine geçer
 }

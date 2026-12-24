@@ -145,13 +145,15 @@ const bare = (w) => String(w).replace(/^[_.'-]+/, '');
  */
 export function checkMacro(macro, { known, idOf = () => '' }) {
   const no = (reason) => ({ ok: false, multi: false, reason });
-  const { steps, errors } = parseMacro(macro);
+  const { steps, errors, repeat } = parseMacro(macro);
+  if (repeat) return no(t('yinelenen makro (*^C^C) içe aktarılamaz'));
   if (errors.length) return no(errors[0].msg);
   const real = steps.filter((s) => s.t !== 'cancel');
   if (!real.length) return no(t('komut boş'));
   let args = false;
   for (let i = 0; i < real.length; i++) {
     const s = real[i];
+    if (s.t === 'diesel') return no(t('DIESEL ifadesi içe aktarılamaz'));
     if (s.t === 'lisp') return no(t('LISP ifadesi içe aktarılamaz'));
     const toks = s.t === 'word' ? [s.text] : s.tokens;
     for (const w of toks) {

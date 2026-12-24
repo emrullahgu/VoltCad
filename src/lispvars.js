@@ -3,7 +3,7 @@
 // LUNITS, LUPREC, AUNITS, AUPREC, DIMZIN (rtos/angtos), ATTREQ (INSERT). Ayrıntı: docs/features/autolisp.md
 // init BigInt → tam sayı, Number → gerçek, dize → STR. get(ctx) canlı değer; set(v, ctx).
 const dimv = (k, def) => ({ init: def, get: (c) => { const s = c.doc?._dimStyles, v = { ...(s?.tbl?.[s.cur] || {}), ...(s?.ovr || {}) }[k]; return typeof v === 'number' ? v : c.lisp?.sysvars.get(k) ?? def; }, set: (v, c) => c.lisp.sysvars.set(k, v) });
-const julian = (d) => d.getTime() / 86400000 + 2440587.5; // Jülyen günü
+const julian = (d) => d.getTime() / 86400000 + 2440588; // AutoCAD Jülyen günü: tam sayı yerel gece yarısında değişir (kesir = günün geçen kısmı)
 const local = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000); };
 const view = (c) => c.app?.renderer?.view;
 

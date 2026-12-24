@@ -339,7 +339,9 @@ const ltypeRec = (n, v) => { const p = v?.pattern || v?.dashes || (Array.isArray
 
 /** Katman özelliğini tek geri alma adımıyla değiştirir */
 export function commitLayer(doc, host, label, L, fn) {
-  const before = { ...L }; fn(L); const after = { ...L };
+  const before = { ...L };
+  try { fn(L); } catch (err) { for (const k of Object.keys(L)) if (!(k in before)) delete L[k]; Object.assign(L, before); throw err; } // yarım kalan değişiklik bırakma
+  const after = { ...L };
   const set = (o) => { for (const k of Object.keys(L)) if (!(k in o)) delete L[k]; Object.assign(L, o); host.app?.onLayers?.(); host.app?.renderer?.request?.(); };
   if (JSON.stringify(before) === JSON.stringify(after)) return;
   doc.commit(label, [], { undo: () => set(before), redo: () => set(after) });
@@ -372,6 +374,7 @@ export function installEntityFns(ip) {
     }
     if (k === 'B') { const n = id.slice(2), B = D.blocks.get(n); return B ? { kind: 'block', name: n, B } : null; }
     if (k === 'E') { const B = D.blocks.get(a), e = B?.entities?.[Number(b)]; return e ? { kind: 'blockent', name: a, B, k: Number(b), e } : null; }
+    if (k === 'D') return ip.dictNode?.(en) ?? null; // sözlük / XRECORD: src/lispdict.js
     if (k === 'T') { const r = tableRecords(D, a, hosts)?.find((x) => x.key === b); return r ? { kind: 'table', tbl: a, key: b, rec: r.rec } : null; }
     return null;
   };
@@ -383,7 +386,7 @@ export function installEntityFns(ip) {
       case 'attrib': case 'vertex': case 'seqend': return entToList(en.id, r.e, { ...o, owner: new Ename(r.it.id) });
       case 'blockent': return entToList(en.id, r.e, o);
       case 'block': return [c(-1, en), ...blockRec(r.name, r.B)];
-      case 'table': return [c(-1, en), ...r.rec()];
+      case 'table': case 'dict': return [c(-1, en), ...r.rec()];
       default: return null;
     }
   };
@@ -415,15 +418,21 @@ export function installEntityFns(ip) {
     }
   });
   const erased = new Map(); // id → son hâli (entdel ikinci çağrıda geri getirir)
-  d('ENTDEL', ([en]) => {
+  // AutoCAD kuralı: geçersiz ya da kilitli katmandaki kayıt hata fırlatmaz; nil döner, ERRNO ayarlanır (neden yazdırılır). Korumalı ajan yorumlayıcısında hata açıkça görünür
+  const soft = (n, code, f) => d(n, (a) => { try { return f(a); } catch (err) { if (host.noTableWrites || !(err instanceof LispError) || err.lispCancel || err.hard) throw err; errno(code); host.print?.(`\n${n.toLowerCase()}: ${err.message}`); return null; } });
+  const list = (l, n) => { if (!Array.isArray(l)) throw Object.assign(new LispError(t('{fn}: hatalı bağımsız değişken tipi: liste bekleniyordu: {x}', { fn: n, x: show(l) })), { hard: true }); return l; };
+  soft('ENTDEL', 4, ([en]) => {
+    if (!(en instanceof Ename)) throw Object.assign(new LispError(t('hatalı nesne adı: {x}', { x: show(en) })), { hard: true });
     const r = resolve(en);
+    if (r?.kind === 'dict') return r.del() ? en : null;
     if (r?.kind === 'item') { locked(r.it); erased.set(r.id, structuredClone(r.e)); doc().deleteIds('LISP entdel', [r.id]); return en; }
     if (r) throw new LispError(t('entdel: yalnız ana nesneler silinebilir'));
     const e = erased.get(en.id); if (!e) return null;
     erased.delete(en.id); doc().commit('LISP entdel', [{ id: en.id, before: null, after: e }]);
     return en;
   });
-  d('ENTMOD', ([l]) => {
+  soft('ENTMOD', 78, ([l]) => {
+    list(l, 'entmod');
     const g = asList(l).find((x) => x != null && Number(car(x)) === -1), en = g && (g instanceof Cons ? g.cdr : car(cdr(g)));
     const r = en instanceof Ename ? resolve(en) : null;
     if (!r) throw new LispError(t('entmod: geçersiz nesne'));
@@ -443,6 +452,7 @@ export function installEntityFns(ip) {
         commitBlocks(doc(), 'LISP entmod', [{ name: r.name, before: r.B, after: { ...r.B, entities: ents } }]); break;
       }
       case 'table': putTable(l, r); break;
+      case 'dict': r.put(l); break;
       default: return null;
     }
     return l;
@@ -490,6 +500,7 @@ export function installEntityFns(ip) {
     const D = doc(), items = asList(l), v0 = items.find((x) => x != null && Number(car(x)) === 0), type = up(v0 ? str(v0 instanceof Cons ? v0.cdr : cdr(v0)) : '');
     const get = (code) => { const it = items.find((x) => x != null && Number(car(x)) === code); return it == null ? undefined : it instanceof Cons ? it.cdr : cdr(it); };
     if (type === 'LAYER' || type === 'STYLE') { putTable(l); return { en: new Ename(`T|${type}|${str(get(2))}`), value: l }; }
+    if ((type === 'DICTIONARY' || type === 'XRECORD') && ip.dictMake) return { en: ip.dictMake(type, l), value: l };
     if (type === 'BLOCK') {
       noTables();
       let name = str(get(2) ?? ''); if (!name) throw new LispError(t('entmake: {type} için {code} grubu gerekli', { type, code: 2 }));
@@ -530,8 +541,8 @@ export function installEntityFns(ip) {
     }
     return { en: finish(e), value: l };
   };
-  d('ENTMAKE', ([l]) => make(l).value);
-  d('ENTMAKEX', ([l]) => make(l).en);
+  soft('ENTMAKE', 78, ([l]) => (l == null ? ((blk = null), (seq = null)) : make(list(l, 'entmake')).value)); // (entmake) yarım kalan kaydı bırakır
+  soft('ENTMAKEX', 78, ([l]) => make(list(l, 'entmakex')).en);
   d('HANDENT', ([h]) => { const H = up(str(h)); for (const it of doc().items.values()) if (up(it.e.handle) === H) return new Ename(it.id); return null; });
   d('REGAPP', ([n]) => { const s = str(n); for (const a of hosts.appids()) if (up(a) === up(s)) return null; apps.add(s); return s; });
   ip.handleOf = (it) => { if (!it.e.handle) it.e.handle = nextHandle(doc()); return String(it.e.handle); };

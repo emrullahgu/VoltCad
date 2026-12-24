@@ -659,7 +659,7 @@ export function installVlisp(lisp, host) {
     it.e.handle = (max + 1n).toString(16).toUpperCase();
     return it.e.handle;
   };
-  const ctxOf = (it) => ({ doc: doc(), handleOf: () => handleOf(it) });
+  const ctxOf = (it) => ({ doc: doc(), id: it.id, handleOf: () => handleOf(it) });
 
   const getProp = (x, prop, fn) => {
     if (app.isRef(x) && !app.isEnt(x)) return app.getX(x, propName(prop));
@@ -710,6 +710,15 @@ export function installVlisp(lisp, host) {
   d('VLAX-CURVE-GETPOINTATDIST', ([c, s]) => { const C = curveArg(c, 'vlax-curve-getPointAtDist'); const v = sIn(C, s); return v == null ? null : ptOut(C.point(C.paramAt(v))); });
   d('VLAX-CURVE-GETPARAMATPOINT', ([c, p]) => paramAtPoint(curveArg(c, 'vlax-curve-getParamAtPoint'), ptIn(p)));
   d('VLAX-CURVE-GETDISTATPOINT', ([c, p]) => { const C = curveArg(c, 'vlax-curve-getDistAtPoint'); const t = paramAtPoint(C, ptIn(p)); return t == null ? null : C.distAt(t); });
+  /** Yalnız dünya Z yönündeki izdüşüm: düzlemsel eğride en yakın noktayla aynıdır */
+  d('VLAX-CURVE-GETCLOSESTPOINTTOPROJECTION', ([c, p, n, ext]) => { const N = ptIn(n); if (Math.abs(N[0]) > 1e-9 || Math.abs(N[1]) > 1e-9 || !N[2]) fail(t('vlax-curve-getClosestPointToProjection: yalnız Z ekseni yönü desteklenir')); return ptOut(curveArg(c, 'vlax-curve-getClosestPointToProjection').closest(ptIn(p), truthy(ext)).pt); });
+  d('VLAX-CURVE-GETSECONDDERIV', ([c, t]) => {
+    const C = curveArg(c, 'vlax-curve-getSecondDeriv'), u = inRange(C, toNum(t)); if (u == null) return null;
+    const h = Math.max(1e-6, (C.t1 - C.t0) * 1e-6), a = Math.max(C.t0, u - h), b = Math.min(C.t1, u + h), A = C.deriv(a), B = C.deriv(b); return ptOut(A.map((v, i) => (B[i] - v) / (b - a)));
+  });
+  d('VLAX-CURVE-ISPERIODIC', ([c]) => { const C = curveArg(c, 'vlax-curve-isPeriodic'); return C.closed && /CIRCLE|ELLIPSE/.test(C.kind) ? T : null; });
+  d('VLAX-CURVE-ISPLANAR', ([c]) => { curveArg(c, 'vlax-curve-isPlanar'); return T; });
+  d('VLAX-VARIANT-CHANGE-TYPE', ([v, ty]) => { if (!(v instanceof Variant)) fail(`vlax-variant-change-type: VARIANT bekleniyordu: ${show(v)}`); const k = Number(ty); return makeVariant(k === VT.STRING && typeof v.value !== 'string' ? show(v.value) : v.value, k); });
   d('VLAX-CURVE-GETCLOSESTPOINTTO', ([c, p, ext]) => ptOut(curveArg(c, 'vlax-curve-getClosestPointTo').closest(ptIn(p), truthy(ext)).pt));
 
   // --- özellikler
