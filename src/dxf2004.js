@@ -258,11 +258,11 @@ export function writeDxf2004(doc, opts = {}) {
     if (ref) return ref.name;
     if (!e._native) return 'Standard';
     const txt = e._dimTxt || 2.5, asz = e._dimAsz || txt;
-    const key = [txt, asz, e._dimExo ?? txt * 0.25, e._dimExe ?? txt * 0.5, e._prec ?? 2, e._dsep || ',', e._lfac || 1, e._suffix || '', e._tick ? 1 : 0, e._aprec ?? 0].join('|');
+    const key = [txt, asz, e._dimExo ?? txt * 0.25, e._dimExe ?? txt * 0.5, e._prec ?? 2, e._dsep || ',', e._lfac || 1, e._suffix || '', e._tick ? 1 : 0, e._aprec ?? 0, e._lunit || 2, e._aunit || 0].join('|');
     if (dimStyles.has(key)) return dimStyles.get(key).name;
     let n = 1, name = 'VOLTCAD'; // Ü2.10b: kaynağın aynı adlı kaydıyla çakışmaz
     while (doc._nat?.ds?.[name] || [...dimStyles.values()].some((d) => d.name === name)) name = `VOLTCAD_${++n}`;
-    dimStyles.set(key, { name, txt, asz, exo: e._dimExo ?? txt * 0.25, exe: e._dimExe ?? txt * 0.5, prec: e._prec ?? 2, dsep: e._dsep || ',', lfac: e._lfac || 1, suffix: e._suffix || '', tick: !!e._tick, aprec: e._aprec ?? 0 });
+    dimStyles.set(key, { name, txt, asz, exo: e._dimExo ?? txt * 0.25, exe: e._dimExe ?? txt * 0.5, prec: e._prec ?? 2, dsep: e._dsep || ',', lfac: e._lfac || 1, suffix: e._suffix || '', tick: !!e._tick, aprec: e._aprec ?? 0, lunit: e._lunit || 2, aunit: e._aunit || 0 });
     return name;
   }
 
@@ -770,7 +770,7 @@ export function writeDxf2004(doc, opts = {}) {
       const r = tpl.map((x) => [...x]);
       const set = (code, v) => { const i = r.findIndex((x) => x[0] === code); if (i >= 0) r[i][1] = v; else r.push([code, v]); };
       set(105, H()); set(2, d.name); set(40, num(1)); set(41, num(d.asz)); set(42, num(d.exo)); set(44, num(d.exe)); set(140, num(d.txt)); set(144, num(d.lfac));
-      set(142, num(d.tick ? d.asz : 0)); set(271, String(d.prec)); set(179, String(d.aprec)); set(278, String(d.dsep.charCodeAt(0))); set(3, d.suffix ? enc('<>' + d.suffix) : '');
+      set(142, num(d.tick ? d.asz : 0)); set(271, String(d.prec)); set(179, String(d.aprec)); set(277, String(d.lunit)); set(275, String(d.aunit)); set(278, String(d.dsep.charCodeAt(0))); set(3, d.suffix ? enc('<>' + d.suffix) : '');
       set(147, num(d.txt * 0.25)); set(77, '1'); set(73, '0'); set(74, '0');
       recs.push(r);
     }

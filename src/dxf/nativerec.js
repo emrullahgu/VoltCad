@@ -9,6 +9,7 @@ import { transformEntity } from '../document.js';
 import { contentHash } from '../dxfident.js';
 import { recodeBody } from '../proxy/data.js';
 import { STANDARD_MLSTYLE, mlineVertexPairs, mlineStyleOf, mlineStylePairs, mlineStyleFromPairs } from '../mline.js';
+import { dimIsUnit } from '../units.js';
 import { retextDim, isAngularDim } from '../dimblock.js';
 import { dimStyleRecords, dimStylePairs, DXF_CODES } from '../dimstyle.js';
 
@@ -116,6 +117,8 @@ function dimVars(e, styles) {
   const ch = Number.isFinite(sep) && sep > 0 ? String.fromCharCode(sep) : typeof raw === 'string' ? raw : Number(raw) > 0 ? String.fromCharCode(Number(raw)) : '';
   const o = { dec: v(271, 'DIMDEC', -1), lfac: Math.abs(v(144, 'DIMLFAC', 1)) || 1, scale: v(40, 'DIMSCALE', 1), asz: v(41, 'DIMASZ', 2.5) };
   if (ch === ',' || ch === '.') o.sep = ch;
+  const lu = v(277, 'DIMLUNIT', 2);
+  if (dimIsUnit(lu)) o.lunit = lu;
   return o;
 }
 

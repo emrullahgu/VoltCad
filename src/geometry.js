@@ -1,5 +1,6 @@
 // Varlıkları (entity) çizilebilir ilkel öğelere (primitive) dönüştürür.
 // Matris: [a, b, c, d, e, f]  =>  x' = a*x + c*y + e ; y' = b*x + d*y + f
+import { dimIsUnit, dimLengthText, dimAngleText } from './units.js';
 import { mlinePaths } from './mline.js';
 import { dimDisplayBlock } from './dimblock.js'; // Ü2.10b
 import { tessRaster, imgBox } from './raster/prims.js'; // Ü2.4
@@ -784,9 +785,13 @@ export function dimGeometry(e, scale = 1) {
 export function dimText(e, meas) {
   const raw = e.text && e.text !== '<>' ? e.text : '';
   const prec = e._prec ?? 2;
-  let s = (meas * (e._lfac || 1)).toFixed(prec);
-  if (prec > 0) s = s.replace(/\.?0+$/, '');
-  s = s.replace('.', e._dsep || ',');
+  let s;
+  if (dimIsUnit(e._lunit)) s = dimLengthText(meas * (e._lfac || 1), e._lunit, prec, e._dsep || ',');
+  else {
+    s = (meas * (e._lfac || 1)).toFixed(prec);
+    if (prec > 0) s = s.replace(/\.?0+$/, '');
+    s = s.replace('.', e._dsep || ',');
+  }
   if (e._suffix) s += e._suffix;
   return raw ? raw.replace('<>', s) : s;
 }
@@ -876,7 +881,8 @@ export function dimSpecial(e, pl, fill, text) {
   const mid = s0 + sweep / 2;
   const deg = (sweep * 180) / Math.PI;
   const prec = e._aprec ?? 0;
-  const s = (e.text && e.text !== '<>' ? e.text.replace('<>', '') : '') || (deg.toFixed(prec).replace('.', e._dsep || ',') + '°');
+  const val = e._aunit ? dimAngleText(deg, e._aunit, prec, e._dsep || ',') : deg.toFixed(prec).replace('.', e._dsep || ',') + '°';
+  const s = e.text ? e.text.replace('<>', val) : val;
   text(c.x + (R + txt * 0.4) * Math.cos(mid), c.y + (R + txt * 0.4) * Math.sin(mid), txt, readable(mid - Math.PI / 2), s, 'center', 'bottom');
 }
 

@@ -273,3 +273,11 @@ export const uLU = (ed, v) => { const n = uU(ed); return uL(ed, v) + (n ? ` ${n}
 export const uD = (ed, d) => { const u = unitsOf(ed?.doc); return bareDeg(u, formatDirection(d, u, { bare: true })); };
 /** Açı büyüklüğü (derece girer) — şablonda "°" izler; sonuç unDeg() ile yazılır */
 export const uA = (ed, d) => { const u = unitsOf(ed?.doc); return bareDeg(u, formatAngle(d, u, { bare: true })); };
+
+// ------------------------------------------------------------------ ölçü yazısı (DIMLUNIT / DIMAUNIT)
+/** Ölçü değeri ondalık dışında mı yazılır (6: Windows masaüstü → ondalık) */
+export const dimIsUnit = (lunit) => lunit === 1 || lunit === 3 || lunit === 4 || lunit === 5;
+/** Doğrusal ölçü değeri: hane DIMDEC (mimari ve kesirlide payda 2 üzeri hane), DIMZIN 0 (0 fit ve 0 inç yazılmaz) */
+export const dimLengthText = (v, lunit, dec, dsep = '.') => formatLength(v, { lunits: lunit, luprec: dec }, { dsep, zin: 0 });
+/** Açısal ölçü değeri (derece girer): DIMAUNIT 1 derece/dakika/saniye, 2 grad, 3 radyan */
+export const dimAngleText = (d, aunit, dec, dsep = '.') => formatAngle(d, { aunits: aunit, auprec: dec }, { dsep, sym: '°' });

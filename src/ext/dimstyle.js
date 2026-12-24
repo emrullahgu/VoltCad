@@ -15,6 +15,7 @@ import {
   findName, styleUsage, renamedTo, restyleChanges, isStyledDim, applyCurrentChanges, overrideDimsChanges, serialize, load, importDimStyles,
   dimStyleRecords, dimStylePairs, dimOverridePairs, dimXdata, setDimXdata, suffixOf, postOf, nameError, styleFromDim, hasOverrides,
 } from '../dimstyle.js';
+import { dimIsUnit, dimLengthText } from '../units.js';
 import { asciiEscape, decodeU } from '../dxf/sourcedoc.js';
 import { commitAcross } from '../multicommit.js';
 import { t, numLocale, parseNum } from '../i18n.js';
@@ -90,8 +91,8 @@ export function commitStyles(ed, doc, state, { label = t('Ölçü stilleri'), re
 export function sampleText(st, units = 4) {
   const p = propsFromStyle(st, { h0: 2.5, units });
   const v = 1234.5678 * (p._lfac || 1);
-  let s = v.toFixed(p._prec);
-  if (p._dsep === ',') s = s.replace('.', ',');
+  let s = dimIsUnit(p._lunit) ? dimLengthText(v, p._lunit, p._prec, p._dsep) : v.toFixed(p._prec);
+  if (p._dsep === ',' && !dimIsUnit(p._lunit)) s = s.replace('.', ',');
   const post = String(st.DIMPOST || '');
   return post.includes('<>') ? post.replace('<>', s) : s + post;
 }
@@ -219,6 +220,8 @@ export function dimStyleManager(ed) {
     for (const k of ['DIMSCALE', 'DIMTXT', 'DIMASZ', 'DIMEXO', 'DIMEXE', 'DIMGAP', 'DIMLFAC', 'DIMTSZ']) F[k] = numIn(k);
     F.DIMDEC = h('select', {}, h('option', { value: '-1' }, t('Otomatik')), ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => h('option', { value: String(n) }, String(n))));
     F.DIMADEC = h('select', {}, ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => h('option', { value: String(n) }, String(n))));
+    F.DIMLUNIT = h('select', { title: DS_VARS.DIMLUNIT.label }, ...[[1, t('Bilimsel')], [2, t('Ondalık')], [3, t('Mühendislik')], [4, t('Mimari')], [5, t('Kesirli')], [6, t('Windows masaüstü')]].map(([v, l]) => h('option', { value: String(v) }, l)));
+    F.DIMAUNIT = h('select', { title: DS_VARS.DIMAUNIT.label }, ...[[0, t('Ondalık derece')], [1, t('Derece/dakika/saniye')], [2, t('Grad')], [3, t('Radyan')]].map(([v, l]) => h('option', { value: String(v) }, l)));
     F.DIMDSEP = h('select', {}, h('option', { value: ',' }, t('Virgül (12,5)')), h('option', { value: '.' }, t('Nokta (12.5)')));
     F.suffix = h('input', { type: 'text', placeholder: t('örn. " mm" veya " m"'), style: 'width:9em' });
     F.desc = h('input', { type: 'text', style: 'width:16em' });
@@ -230,7 +233,7 @@ export function dimStyleManager(ed) {
       const st = shown();
       if (!st) return;
       for (const k of ['DIMSCALE', 'DIMTXT', 'DIMASZ', 'DIMEXO', 'DIMEXE', 'DIMGAP', 'DIMLFAC', 'DIMTSZ']) F[k].value = String(st[k]);
-      F.DIMDEC.value = String(st.DIMDEC); F.DIMADEC.value = String(st.DIMADEC); F.DIMDSEP.value = st.DIMDSEP;
+      F.DIMDEC.value = String(st.DIMDEC); F.DIMADEC.value = String(st.DIMADEC); F.DIMDSEP.value = st.DIMDSEP; F.DIMLUNIT.value = String(st.DIMLUNIT); F.DIMAUNIT.value = String(st.DIMAUNIT);
       F.suffix.value = suffixOf(st.DIMPOST); F.desc.value = st.desc || ''; F.desc.disabled = target === 'override';
       const ov = target === 'override' ? S().ovr : {};
       for (const k of VAR_NAMES) { const el = k === 'DIMPOST' ? F.suffix : F[k]; if (el) el.style.outline = k in ov ? '2px solid #e8a33c' : ''; }
@@ -240,7 +243,7 @@ export function dimStyleManager(ed) {
     const read = () => {
       const vals = {};
       for (const k of ['DIMSCALE', 'DIMTXT', 'DIMASZ', 'DIMEXO', 'DIMEXE', 'DIMGAP', 'DIMLFAC', 'DIMTSZ']) vals[k] = parseNum(F[k].value);
-      vals.DIMDEC = +F.DIMDEC.value; vals.DIMADEC = +F.DIMADEC.value; vals.DIMDSEP = F.DIMDSEP.value;
+      vals.DIMDEC = +F.DIMDEC.value; vals.DIMADEC = +F.DIMADEC.value; vals.DIMDSEP = F.DIMDSEP.value; vals.DIMLUNIT = +F.DIMLUNIT.value; vals.DIMAUNIT = +F.DIMAUNIT.value;
       vals.DIMPOST = String(st0().DIMPOST || '').includes('<>') && suffixOf(st0().DIMPOST) === F.suffix.value ? st0().DIMPOST : postOf(F.suffix.value);
       if (target === 'override') {
         for (const k of VAR_NAMES) if (vals[k] !== undefined) setOverride(work, k, vals[k]);
@@ -322,6 +325,7 @@ export function dimStyleManager(ed) {
           ovrRow, sample,
           h('div', { class: 'row' }, row(t('Yazı yüksekliği'), F.DIMTXT, DS_VARS.DIMTXT.label), row(t('Ok boyu'), F.DIMASZ, DS_VARS.DIMASZ.label), row(t('Genel ölçek'), F.DIMSCALE, DS_VARS.DIMSCALE.label)),
           h('div', { class: 'row' }, row(t('Uzatma kaçıklığı'), F.DIMEXO, DS_VARS.DIMEXO.label), row(t('Uzatma taşması'), F.DIMEXE, DS_VARS.DIMEXE.label), row(t('Yazı boşluğu'), F.DIMGAP, DS_VARS.DIMGAP.label)),
+          h('div', { class: 'row' }, row(t('Uzunluk birimi'), F.DIMLUNIT), row(t('Açı birimi'), F.DIMAUNIT)),
           h('div', { class: 'row' }, row(t('Ondalık hane'), F.DIMDEC), row(t('Açısal hane'), F.DIMADEC), row(t('Ondalık ayırıcı'), F.DIMDSEP)),
           h('div', { class: 'row' }, row(t('Ölçek katsayısı'), F.DIMLFAC, DS_VARS.DIMLFAC.label), row(t('Sonek'), F.suffix), row(t('Eğik çizgi boyu'), F.DIMTSZ, DS_VARS.DIMTSZ.label)),
           row(t('Açıklama'), F.desc),

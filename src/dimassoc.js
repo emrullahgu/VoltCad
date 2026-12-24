@@ -546,7 +546,7 @@ export function assocSummary(e) {
 // JSON yalnız ASCII'dir (ASCII dışı karakter \uXXXX): DXF yazıcısı ASCII dışını \U+XXXX'e (7 karakter) genişletir ve
 // 255'i aşan XDATA dizgisini atar (dxfcompat.js xdataPairs); parça uzunluğu ancak böyle yazılan uzunluğa eşit olur.
 export const DASSOC_XKEYS = ['_dassoc0', '_dassoc1', '_dassoc2', '_dassoc3'];
-const NATIVE_KEYS = ['_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_dsep', '_lfac', '_suffix', '_tick', '_aprec'];
+const NATIVE_KEYS = ['_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_dsep', '_lfac', '_suffix', '_tick', '_aprec', '_lunit', '_aunit'];
 const CH = 240;
 /** JSON.stringify, ASCII dışı karakterler \uXXXX kaçışıyla (JSON.parse aynen çözer) */
 export const asciiJson = (o) => JSON.stringify(o).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
