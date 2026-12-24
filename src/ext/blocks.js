@@ -124,12 +124,12 @@ registerDocState({
 
 // ---------------- yardımcılar ----------------
 /** Model belgesi (pafta sekmesindeyken de): blok / katman tabloları ortaktır, kullanım model + paftalarda aranır */
-const modelOf = (ed) => { const m = getHost()?.modelDoc; return m && m.blocks === ed.doc.blocks ? m : ed.doc; };
+export const modelOf = (ed) => { const m = getHost()?.modelDoc; return m && m.blocks === ed.doc.blocks ? m : ed.doc; };
 const msg = (s, err = false) => { const H = getHost(); if (H?.app?.message) H.app.message(s, err); else H?.toast?.(s, err); };
 const fmt = (v, d = 4) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d });
 const num = (s, def = 0) => { const v = parseNum(String(s ?? '')); return Number.isFinite(v) ? v : def; };
 const D2R = Math.PI / 180;
-function refresh(ed) {
+export function refresh(ed) {
   const H = getHost();
   for (const id of [...ed.sel]) if (!ed.doc.items.has(id)) ed.sel.delete(id);
   ed.selectionChanged?.(); H.renderer?.request?.(); H.renderLayers?.();
@@ -738,5 +738,9 @@ function startBedit(ed, name, ins = null, insId = null) {
 // ---------------- test / entegrasyon için ----------------
 /** Etkin BEDIT oturumu (salt okunur bakış) */
 export const beditSession = () => session();
+/** Blok düzenleyicide açık bloğun adı ya da null */
+export const beditName = () => session()?.name ?? null;
+/** RENAME: anımsanan adlar da değişir (son ekleme, son kullanılanlar) */
+export function blockRenamed(from, to) { S.recent = S.recent.map((n) => (n === from ? to : n)); if (S.lastIns?.name === from) S.lastIns = { ...S.lastIns, name: to }; }
 export const recentBlocks = () => [...S.recent];
 export { startBedit as _startBedit, bsave as _bsave, bclose as _bclose, placeOne as _placeOne, defaultIns as _defaultIns, purgeDialog as _purgeDialog, battmanDialog as _battmanDialog, blockDialog as _blockDialog };

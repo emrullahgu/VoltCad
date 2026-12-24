@@ -4,6 +4,7 @@ import { translate, rotate, mul, scale } from './geometry.js';
 import { transformEntity } from './document.js';
 import { ensureSymbolBlock, SYMBOLS } from './symbols.js';
 import { explodeEntity } from './modify.js';
+import { findBlockName } from './block/core.js';
 import { ACI, setLayerColor } from './colors.js';
 import { runUndoTokens } from './undomem.js';
 import { parseModeList } from './snaps.js';
@@ -300,7 +301,7 @@ export class CommandEngine {
       }
       case 'EXPLODE': case 'X': {
         const ids = await this.selection();
-        for (const id of ids) { const it = this.doc.items.get(id); const parts = it && explodeEntity(this.doc, it.e); if (parts?.length) { this.doc.deleteIds(t('Parçala'), [id]); this.add(t('Parçala'), parts); } }
+        for (const id of ids) { const it = this.doc.items.get(id); const parts = it && explodeEntity(this.doc, it.e, { attdefs: true }); if (parts?.length) { this.doc.deleteIds(t('Parçala'), [id]); this.add(t('Parçala'), parts); } }
         return;
       }
       case 'CHPROP': case 'CHANGE': case 'CH': {
@@ -342,9 +343,14 @@ export class CommandEngine {
         return;
       }
       case 'INSERT': case 'I': case 'DDINSERT': {
+        // -INSERT aracı (src/ext/blockcmds.js) bütün istemleri bilir: *ad, Ölçek / Döndür seçenekleri, öznitelik değerleri
+        const first = this.peek();
+        if (typeof first === 'string' && !findBlockName(this.doc, first) && SYMBOLS.some((s) => s.name === first.toUpperCase())) ensureSymbolBlock(this.doc, first.toUpperCase());
+        if (typeof first === 'string' && first && !/^[?~]$|=/.test(first) && !findBlockName(this.doc, first.replace(/^\*/, ''))) throw new LispError(t('blok bulunamadı: {name}', { name: first }));
+        if (EXT.tools?.['-insert'] && ed?.input) { for (const hk of EXT.scriptHooks || []) if (hk.fallback && await hk.fallback('-INSERT', this)) return; }
         const name = await this.text(t('Blok adı: '));
-        if (!this.doc.blocks.has(name)) { if (SYMBOLS.find((s) => s.name === name.toUpperCase())) ensureSymbolBlock(this.doc, name.toUpperCase()); else throw new LispError(t('blok bulunamadı: {name}', { name })); }
-        const bname = this.doc.blocks.has(name) ? name : name.toUpperCase();
+        if (!findBlockName(this.doc, name)) { if (SYMBOLS.find((s) => s.name === name.toUpperCase())) ensureSymbolBlock(this.doc, name.toUpperCase()); else throw new LispError(t('blok bulunamadı: {name}', { name })); }
+        const bname = findBlockName(this.doc, name) ?? name.toUpperCase();
         const p = await this.point();
         const xs = this.isEnd(this.peek()) ? (this.q.shift(), 1) : await this.number();
         const ys = this.isEnd(this.peek()) ? (this.q.shift(), xs) : await this.number();

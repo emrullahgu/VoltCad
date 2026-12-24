@@ -249,6 +249,7 @@ export function styleFromDim(e, name = 'Yeni') {
   }, name);
 }
 
+const NAMED_DIM = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'LEADER', 'TOLERANCE']);
 export const isStyledDim = (e) => e?.type === 'DIMENSION' && !!e._native && !e._xf;
 /** Ölçüye stil (ve geçersiz kılmaları) uygular; e değiştirilir */
 export function applyStyleToDim(e, st, ovr = e._dovr, o = {}) {
@@ -287,7 +288,11 @@ export function renamedTo(name, renames = []) {
 export function restyleChanges(doc, tbl, { renames = [], touched = [], update = true, ...o } = {}) {
   const hot = new Set(update ? touched.map((x) => x.toUpperCase()) : []);
   const next = (e) => {
-    if (!isStyledDim(e)) return null;
+    if (!isStyledDim(e)) { // dosyadan gelen ölçü / gösterge: görünüşü değişmez ama stil başvurusu yeni ada geçer (yoksa Standard yazılırdı)
+      if (!NAMED_DIM.has(e?.type) || !e.styleName) return null;
+      const nn = renamedTo(e.styleName, renames);
+      return nn === e.styleName ? null : { ...clone(e), styleName: nn };
+    }
     const name = renamedTo(e.styleName, renames), k = findName(tbl, name);
     const x = { ...clone(e), styleName: name };
     if (k && hot.has(k.toUpperCase())) applyStyleToDim(x, tbl[k], e._dovr, o);
