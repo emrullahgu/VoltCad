@@ -2,6 +2,7 @@
 import { ACI } from '../colors.js';
 import { t, fmtNum, parseNum } from '../i18n.js';
 import { parseTrans, colorText } from './common.js';
+import { unitsOf, isDecimal, isPlainAngle, formatLength, formatDirection, formatAngle, parseLength, parseAngle } from '../units.js';
 
 export const VARIES = () => t('*FARKLI*');
 export const COLOR_OPTS = [[256, 'ByLayer'], [0, 'ByBlock'], [1, t('1 Kırmızı')], [2, t('2 Sarı')], [3, t('3 Yeşil')], [4, t('4 Camgöbeği')], [5, t('5 Mavi')], [6, t('6 Eflatun')], [7, t('7 Beyaz/Siyah')], [8, t('8 Gri')], [9, t('9 Açık gri')]];
@@ -12,6 +13,22 @@ export function numText(v, d = 4) {
   if (!Number.isFinite(v)) return '';
   const r = Math.abs(v) < 1e-3 && v !== 0 ? +v.toPrecision(4) : +v.toFixed(d);
   return fmtNum(r, 12);
+}
+
+/** Birimli değer metni (UNITS). Ondalık birim/derece dışındaki alanlarda çizimin yazımı */
+export function unitText(def, v, doc) {
+  if (!Number.isFinite(v)) return '';
+  const u = unitsOf(doc);
+  if (def.unit === 'L') return isDecimal(u) ? numText(v, u.luprec) : formatLength(v, u);
+  if (def.unit === 'deg') return isPlainAngle(u) ? numText(v, doc?.header?.AUPREC ?? 4) : (def.dir ? formatDirection : formatAngle)(v, u, { bare: true });
+  return numText(v);
+}
+/** unitText yazımındaki girdi → iç değer (geçersiz: NaN) */
+export function parseUnit(def, s, doc) {
+  const u = unitsOf(doc);
+  if (def.unit === 'L' && !isDecimal(u)) return parseLength(s, u);
+  if (def.unit === 'deg' && (!isPlainAngle(u) || /[d°'"grNSEW]/i.test(s))) return parseAngle(s, u, def.dir ? 'dir' : 'size');
+  return parseNum(s);
 }
 
 /** Renk seçici: 255 ACI rengi + gerçek renk → 0–256 | '#rrggbb' | null. special: ByLayer/ByBlock düğmeleri (katman renginde yok) */
@@ -63,7 +80,7 @@ export function fieldControl(H, def, st, { doc, sample = null, ctx = null, onCha
     return el;
   };
   switch (def.kind) {
-    case 'num': return input(numText(st.value), parseNum, { inputmode: 'decimal' });
+    case 'num': return input(unitText(def, st.value, doc), (s) => parseUnit(def, s, doc), { inputmode: def.unit && !isDecimal(unitsOf(doc)) ? 'text' : 'decimal', title: vary || !Number.isFinite(st.value) ? null : numText(st.value, 8) });
     case 'int': return input(vary ? '' : String(st.value), (s) => { const n = parseNum(s); return Number.isInteger(n) ? n : NaN; }, { inputmode: 'numeric' });
     case 'text': return input(st.value ?? '', (s) => s);
     case 'mtext': { const ta = h('textarea', { ...a, rows: 3, placeholder: vary ? VARIES() : null, onchange: () => onChange(ta.value) }); ta.value = vary ? '' : st.value; return ta; }

@@ -59,7 +59,7 @@ async function rectang(eng) {
     const r = await eng.ask(t('Diğer köşe noktasını belirtin'), { base: a, kws: ['Area', 'Dimensions', 'Rotation'] }); if (r.end) return;
     if (r.p) u = toF(r.p);
     else if (r.kw === 'Dimensions') { o.len = await pos(t('Dikdörtgenlerin uzunluğunu belirtin'), o.len); o.wid = await pos(t('Dikdörtgenlerin genişliğini belirtin'), o.wid); const q = toF(await eng.point(a, t('Diğer köşe noktasını belirtin'))); u = [q[0] < 0 ? -o.len : o.len, q[1] < 0 ? -o.wid : o.wid]; }
-    else if (r.kw === 'Rotation') { const q = await eng.ask(t('Döndürme açısını belirtin'), { base: a, num: true, kws: ['Pick points'] }); if (q.kw) { const f = await eng.point(), g = await eng.point(f); o.rot = ang(f, g) / D2R; } else if (q.p) o.rot = ang(a, q.p) / D2R; else if (q.n != null) o.rot = q.n; }
+    else if (r.kw === 'Rotation') { const q = await eng.ask(t('Döndürme açısını belirtin'), { base: a, num: true, angle: 'dir', kws: ['Pick points'] }); if (q.kw) { const f = await eng.point(), g = await eng.point(f); o.rot = ang(f, g) / D2R; } else if (q.p) o.rot = ang(a, q.p) / D2R; else if (q.n != null) o.rot = q.n; }
     else {
       o.area = await pos(t('Geçerli birimlerde dikdörtgenin alanını girin'), o.area); const A = o.area + (o.fillet ? (4 - Math.PI) * o.fillet ** 2 : 2 * o.ch1 * o.ch2); // kesilen köşeler hesaba katılır
       if (/^W/.test(eng.opt(await eng.str(t('Dikdörtgen boyutları neye göre hesaplansın'), { def: 'L' })))) { o.wid = await pos(t('Dikdörtgenin genişliğini girin'), o.wid); o.len = A / o.wid; } else { o.len = await pos(t('Dikdörtgenin uzunluğunu girin'), o.len); o.wid = A / o.len; }

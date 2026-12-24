@@ -54,3 +54,15 @@ test('cmin (hesap-ileri + senaryo-elektrik): pano hesabı kısa devre motorunun 
   assert.deepEqual(cFactor(400, { tol: 10 }), { cmax: 1.1, cmin: 0.9 }); assert.deepEqual(cFactor(400, { tol: 6 }), { cmax: 1.05, cmin: 0.95 });
   assert.equal(CMIN, cFactor(400, { tol: SC_DEFAULTS.tol }).cmin);
 });
+
+test('birim (birimler + lisp-makro + senaryo-cizim): betik ve LISP komutları AUNITS / ANGBASE / ANGDIR ve fit-inç yazımını okur; silindirik koordinat', async () => {
+  const c = cizim(), { doc } = c, near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
+  Object.assign(doc.header ||= {}, { LUNITS: 4, AUNITS: 1, ANGBASE: Math.PI / 2, ANGDIR: 1 }); // kuzeyden saat yönünde
+  await c.script(`LINE 0,0 @1'6"<30d30'\n\n`);
+  let e = c.last('LINE'); near(e.endPoint.x, 18 * Math.sin((30.5 * Math.PI) / 180)); near(e.endPoint.y, 18 * Math.cos((30.5 * Math.PI) / 180));
+  await c.lsp('(command "_.ROTATE" (entlast) "" (list 0 0) 90)'); // saat yönünde 90°
+  e = c.last('LINE'); near(e.endPoint.x, 18 * Math.cos((30.5 * Math.PI) / 180)); near(e.endPoint.y, -18 * Math.sin((30.5 * Math.PI) / 180));
+  await c.lsp(`(command "_.CIRCLE" (list 0 0) "1'-0 1/2\\"")`); near(c.last('CIRCLE').radius, 12.5);
+  near(await c.lsp('(angtof "0" 0)'), Math.PI / 2); assert.equal(await c.lsp('(angtos 0.0 0 0)'), '90');
+  await c.script(`LINE 0,0,0 @1'<90,2'\n\n`); e = c.last('LINE'); near(e.endPoint.x, 12); near(e.endPoint.z, 24);
+});

@@ -2,10 +2,12 @@
 // Saklama yeri AutoCAD ile aynıdır:
 //   çizim (drawing)   FILLETRAD, CHAMFERA…D, PLINEWID, PDMODE, PDSIZE, MIRRTEXT, PELLIPSE, SPLINESEGS, SPLINETYPE
 //                     → doc.header; .vcad ile (docExt.actrec) ve DXF başlığıyla saklanır
+//                     LUNITS, LUPREC, AUNITS, AUPREC, ANGBASE, ANGDIR aynı biçimde (bkz. src/units.js)
 //   kullanıcı (registry) OFFSETGAPTYPE, TRIMMODE, TRIMEXTENDMODE, EDGEMODE, PROJMODE, ARRAYTYPE, ARRAYASSOCIATIVITY, PEDITACCEPT
 //   oturum (session)  OFFSETDIST, CIRCLERAD, POLYSIDES, CHAMMODE, COPYMODE, SPLMETHOD, SPLKNOTS, SPLDEGREE, AREA, PERIMETER, DISTANCE, LASTANGLE
 import { SYSVARS, docOf, toNumber, normalizeTyped } from './sysvars.js';
-import { t } from './i18n.js';
+import { t, numLocale } from './i18n.js';
+import { UNIT_DEFAULTS } from './units.js';
 
 export const cmdCtx = (ed) => ({ editor: ed, app: ed.app, doc: ed.doc });
 /** Komutun gördüğü değişken değeri (düzenleyicinin belgesi/uygulaması) */
@@ -57,6 +59,28 @@ hdrVar('MIRRTEXT', 'int', 0, t('AYNALA’da yazı (0: okunur kalır, 1: yazı da
 hdrVar('PELLIPSE', 'int', 0, t('ELİPS türü (0 gerçek elips, 1 polyline)'), { check: (n) => { if (n !== 0 && n !== 1) throw new Error(t('{name}: geçerli değerler {values}', { name: 'PELLIPSE', values: '0, 1' })); } });
 hdrVar('SPLINETYPE', 'int', 6, t('PEDIT Spline türü (5 ikinci derece, 6 üçüncü derece B-spline)'), { check: (n) => { if (n !== 5 && n !== 6) throw new Error(t('{name}: geçerli değerler {values}', { name: 'SPLINETYPE', values: '5, 6' })); } });
 hdrVar('SPLINESEGS', 'int', 8, t('PEDIT Spline: kontrol parçası başına doğru parçası sayısı'), { check: (n) => { if (!(n >= 1 && n <= 200)) throw new Error(t('SPLINESEGS 1–200 arası olmalı')); } });
+
+// ---- birimler (UNITS; biçimleme ve girdi: src/units.js)
+const unitSet = (c) => { try { c?.app?.onUnitsChange?.(); } catch { /* arayüz yok */ } redraw(c); };
+const unitVar = (name, values, desc) => (hdrVar(name, 'int', UNIT_DEFAULTS[name], desc, {
+  onSet: unitSet,
+  check: (n) => { if (!values.includes(n)) throw new Error(t('{name}: geçerli değerler {values}', { name, values: values.join(', ') })); },
+}).marksDirty = true);
+const P8 = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+unitVar('LUNITS', [1, 2, 3, 4, 5], t('Uzunluk birimi biçimi (1 bilimsel, 2 ondalık, 3 mühendislik, 4 mimari, 5 kesirli)'));
+unitVar('LUPREC', P8, t('Uzunluk duyarlığı (ondalık hane; mimari ve kesirlide payda 2 üzeri değer)'));
+unitVar('AUNITS', [0, 1, 2, 3, 4], t('Açı birimi (0 ondalık derece, 1 derece/dakika/saniye, 2 grad, 3 radyan, 4 kerteriz)'));
+unitVar('AUPREC', P8, t('Açı duyarlığı (ondalık hane)'));
+unitVar('ANGDIR', [0, 1], t('Artı açı yönü (0 saat yönünün tersi, 1 saat yönü)'));
+{ // saklanan ve LISP'e dönen değer radyandır; yazılan metin derecedir (AutoCAD). DXF'te grup 50, derece
+  const e = hdrVar('ANGBASE', 'real', 0, t('0 açısının yönü, geçerli UCS’ye göre (derece)'), { onSet: unitSet });
+  const num = e.normalize;
+  e.normalize = (v) => (typeof v === 'string' ? (num(v) * Math.PI) / 180 : num(v));
+  e.format = (v) => (+((v * 180) / Math.PI).toFixed(8)).toLocaleString(numLocale(), { maximumFractionDigits: 8, useGrouping: false });
+  e.marksDirty = true;
+  e.dxfPair = (v) => [50, String(+((v * 180) / Math.PI).toFixed(12))];
+  e.fromDxf = (v) => (v * Math.PI) / 180;
+}
 
 /** Yukarıdaki değişkenlerin adları: DXF/DWG başlığından geri okunur (src/parsecore.js) */
 export const DRAWING_HEADER_VARS = Object.values(SYSVARS.entries).filter((e) => e.dxf && !e.builtin && e.scope === 'drawing').map((e) => e.name);

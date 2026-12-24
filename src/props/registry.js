@@ -5,7 +5,7 @@
 //   { key, cat, label, kind, unit?, get(e, c), set?(e, v, c), valid?(v, e, c) → bool, opts?(c, e) → [[değer, etiket]], single?, q? }
 //     cat   'general' | 'v3d' | 'text' | 'pattern' | 'dim' | 'geometry' | 'attr' | 'custom' | 'misc'
 //     kind  'num' | 'int' | 'text' | 'mtext' | 'enum' | 'bool' | 'layer' | 'color' | 'ltype' | 'lw' | 'transp' | 'tstyle' | 'nav'
-//     unit  'L' (uzunluk) · 'A' (alan) · 'deg'
+//     unit  'L' (uzunluk) · 'A' (alan) · 'deg' (dir: true → yön açısı, ANGBASE/ANGDIR uygulanır)
 //     set yoksa alan salt okunurdur (AutoCAD'de gri: çizgi boyu/açısı, polyline alanı, yay boyu …)
 //     get NaN dönerse değer o nesnede yoktur (ör. dolu taramada ölçek)
 //     single: yalnız tek nesne seçiliyken; q: false → QSELECT listesinde yok
@@ -131,7 +131,7 @@ const LINE = [
   ...['X', 'Y', 'Z'].map((k, i) => ({ key: 'd' + k, cat: 'geometry', label: `Delta ${k}`, kind: 'num', unit: 'L',
     get: (e, c) => (i === 2 ? (e.endPoint.z || 0) - (e.startPoint.z || 0) : c.toU([e.endPoint.x, e.endPoint.y])[i] - c.toU([e.startPoint.x, e.startPoint.y])[i]) })),
   { key: 'length', cat: 'geometry', label: t('Uzunluk'), kind: 'num', unit: 'L', get: (e) => Math.hypot(e.endPoint.x - e.startPoint.x, e.endPoint.y - e.startPoint.y, (e.endPoint.z || 0) - (e.startPoint.z || 0)) },
-  { key: 'angle', cat: 'geometry', label: t('Açı'), kind: 'num', unit: 'deg', get: (e, c) => deg360(Math.atan2(e.endPoint.y - e.startPoint.y, e.endPoint.x - e.startPoint.x) - c.ua) },
+  { key: 'angle', cat: 'geometry', label: t('Açı'), kind: 'num', unit: 'deg', dir: true, get: (e, c) => deg360(Math.atan2(e.endPoint.y - e.startPoint.y, e.endPoint.x - e.startPoint.x) - c.ua) },
 ];
 
 const radius = { key: 'radius', cat: 'geometry', label: t('Yarıçap'), kind: 'num', unit: 'L', get: (e) => e.radius, set: (e, v) => { e.radius = v; }, valid: pos };
@@ -143,7 +143,7 @@ const CIRCLE = [
   ...normal,
 ];
 const arcPt = (k) => (e) => ({ x: e.center.x + e.radius * Math.cos(e[k]), y: e.center.y + e.radius * Math.sin(e[k]), z: e.center.z || 0 });
-const arcAng = (k, label) => ({ key: k, cat: 'geometry', label, kind: 'num', unit: 'deg', get: (e, c) => deg360(wcsOf(e)[k] - c.ua), set: (e, v, c) => { normalizeOcs(e); e[k] = v / R2D + c.ua; }, valid: fin });
+const arcAng = (k, label) => ({ key: k, cat: 'geometry', label, kind: 'num', unit: 'deg', dir: true, get: (e, c) => deg360(wcsOf(e)[k] - c.ua), set: (e, v, c) => { normalizeOcs(e); e[k] = v / R2D + c.ua; }, valid: fin });
 const ARC = [
   ...pt('start', tc('özellik', 'Başlangıç'), arcPt('startAngle'), { ro: true }), ...pt('center', t('Merkez'), (e) => e.center), ...pt('end', tc('özellik', 'Bitiş'), arcPt('endAngle'), { ro: true }),
   radius, arcAng('startAngle', t('Başlangıç açısı')), arcAng('endAngle', t('Bitiş açısı')),
@@ -239,7 +239,7 @@ const TEXT = [
     // aynı hizalama yeniden yazılırsa dokunulmaz: Hizalı / Sığdır iki noktayla tanımlıdır, tek noktaya indirmek yazıyı bozar
     set: (e, v) => { if (v === justKey(e)) return; const [ha, va] = v.split(',').map(Number), p = { ...textAnchor(e) }; e.halign = ha; e.valign = va; e.startPoint = p; e.endPoint = ha || va ? { ...p } : { x: 0, y: 0 }; } },
   { key: 'height', cat: 'text', label: t('Yükseklik'), kind: 'num', unit: 'L', get: (e) => e.textHeight, set: (e, v) => { e.textHeight = v; }, valid: pos },
-  { key: 'rotation', cat: 'text', label: t('Dönme açısı'), kind: 'num', unit: 'deg', get: (e, c) => deg360((e.rotation || 0) - c.ua), set: (e, v, c) => { e.rotation = v / R2D + c.ua; }, valid: fin },
+  { key: 'rotation', cat: 'text', label: t('Dönme açısı'), kind: 'num', unit: 'deg', dir: true, get: (e, c) => deg360((e.rotation || 0) - c.ua), set: (e, v, c) => { e.rotation = v / R2D + c.ua; }, valid: fin },
   { key: 'widthFactor', cat: 'text', label: t('Genişlik faktörü'), kind: 'num', get: (e) => e.xScale || 1, set: (e, v) => { e.xScale = v; }, valid: pos },
   { key: 'oblique', cat: 'text', label: t('Eğiklik'), kind: 'num', unit: 'deg', get: (e) => (e.obliqueAngle || 0) * R2D, set: (e, v) => { e.obliqueAngle = v / R2D; }, valid: (v) => fin(v) && Math.abs(v) <= 85 },
   ...pt('pos', t('Konum'), textAnchor, moves),
@@ -253,7 +253,7 @@ const MTEXT = [
   { key: 'contents', cat: 'text', label: t('İçerik'), kind: 'mtext', get: (e) => String(e.text ?? '').replace(/\\P/g, '\n'), qget: (e) => cleanMText(e.text), set: (e, v) => { e.text = String(v).replace(/\r?\n/g, '\\P'); } }, TSTYLE,
   { key: 'justify', cat: 'text', label: tc('özellik', 'Hizalama'), kind: 'enum', get: (e) => e.attachmentPoint || 1, opts: () => MJUST, set: (e, v) => { e.attachmentPoint = v; } },
   { key: 'height', cat: 'text', label: t('Yükseklik'), kind: 'num', unit: 'L', get: (e) => e.textHeight, set: (e, v) => { e.textHeight = v; }, valid: pos },
-  { key: 'rotation', cat: 'text', label: t('Dönme açısı'), kind: 'num', unit: 'deg', valid: fin, get: (e, c) => deg360((hasDir(e) ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0) - c.ua),
+  { key: 'rotation', cat: 'text', label: t('Dönme açısı'), kind: 'num', unit: 'deg', dir: true, valid: fin, get: (e, c) => deg360((hasDir(e) ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0) - c.ua),
     set: (e, v, c) => { const a = v / R2D + c.ua; e.rotation = a; if (hasDir(e)) { e.direction.x = Math.cos(a); e.direction.y = Math.sin(a); } } },
   { key: 'lineSpacing', cat: 'text', label: t('Satır aralığı çarpanı'), kind: 'num', get: (e) => e.lineSpacing || 1, set: (e, v) => { e.lineSpacing = v; }, valid: (v) => v >= 0.25 && v <= 4 },
   { key: 'defWidth', cat: 'text', label: t('Tanımlı genişlik'), kind: 'num', unit: 'L', get: (e) => e.rectWidth || 0, set: (e, v) => { e.rectWidth = v; }, valid: nonNeg },
@@ -278,7 +278,7 @@ function insertProps(e, c) {
 const INSERT = [
   ...pt('pos', t('Konum'), (e) => e.insertionPoint, moves), scaleF('xScale', 'X'), scaleF('yScale', 'Y'), scaleF('zScale', 'Z'),
   { key: 'name', cat: 'misc', label: t('Ad'), kind: 'text', get: (e, c) => effectiveBlockName(c?.doc, e.name) || '' }, // Ü2.10a: dinamik blok örneğinde kaynak ad
-  { key: 'rotation', cat: 'misc', label: t('Dönme açısı'), kind: 'num', unit: 'deg', get: (e, c) => deg360((e.rotation || 0) - c.ua), set: (e, v, c) => setInsertRotation(e, v + c.ua * R2D), valid: fin },
+  { key: 'rotation', cat: 'misc', label: t('Dönme açısı'), kind: 'num', unit: 'deg', dir: true, get: (e, c) => deg360((e.rotation || 0) - c.ua), set: (e, v, c) => setInsertRotation(e, v + c.ua * R2D), valid: fin },
   { key: 'cols', cat: 'misc', label: t('Sütun sayısı'), kind: 'int', get: (e) => e.columnCount || 1 }, { key: 'rows', cat: 'misc', label: t('Satır sayısı'), kind: 'int', get: (e) => e.rowCount || 1 },
   insertProps,
 ];
@@ -321,7 +321,7 @@ const HATCH = [
   { key: 'htype', cat: 'pattern', label: t('Tür'), kind: 'enum', get: hKind, opts: () => [['pre', t('Öntanımlı')], ['user', t('Kullanıcı tanımlı')], ['custom', t('Özel')], ['solid', t('Dolu')], ['grad', t('Gradyan')]] },
   { key: 'pname', cat: 'pattern', label: t('Desen adı'), kind: 'enum', get: hatchName, set: setHatchPattern, valid: (v) => !!findPattern(String(v).toUpperCase(), LIBRARY_PATTERNS),
     opts: (c, e) => { const cur = e && hatchName(e), o = [...new Set([...BUILTIN_PATTERNS.keys(), ...LIBRARY_PATTERNS.keys()])].map((n) => [n, n]); if (cur && !o.some(([k]) => k === cur)) o.unshift([cur, cur]); return o; } },
-  { key: 'pangle', cat: 'pattern', label: t('Açı'), kind: 'num', unit: 'deg', get: (e, c) => (hKind(e) === 'solid' ? NaN : deg360((isGrad(e) ? e.gradientRotation || 0 : e.patternAngle || 0) - c.ua)), set: (e, v, c) => setHatchAngle(e, v / R2D + c.ua), valid: (v, e) => fin(v) && hKind(e) !== 'solid' },
+  { key: 'pangle', cat: 'pattern', label: t('Açı'), kind: 'num', unit: 'deg', dir: true, get: (e, c) => (hKind(e) === 'solid' ? NaN : deg360((isGrad(e) ? e.gradientRotation || 0 : e.patternAngle || 0) - c.ua)), set: (e, v, c) => setHatchAngle(e, v / R2D + c.ua), valid: (v, e) => fin(v) && hKind(e) !== 'solid' },
   { key: 'pscale', cat: 'pattern', label: t('Ölçek'), kind: 'num', get: (e) => (patterned(e) ? e.patternScale || 1 : NaN), set: setHatchScale, valid: (v, e) => pos(v) && patterned(e) },
   { key: 'pspacing', cat: 'pattern', label: t('Aralık'), kind: 'num', unit: 'L', get: (e) => (hKind(e) === 'user' ? e.patternScale || 1 : NaN), set: setHatchScale, valid: (v, e) => pos(v) && hKind(e) === 'user' },
   { key: 'pdouble', cat: 'pattern', label: t('Çift'), kind: 'bool', get: (e) => (hKind(e) === 'user' ? !!e.patternDouble : NaN), valid: (v, e) => hKind(e) === 'user',

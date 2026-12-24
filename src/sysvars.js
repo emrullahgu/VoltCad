@@ -66,6 +66,7 @@ export function normalizeTyped(e, v) {
 /** Kullanıcıya gösterilecek değer metni (Türkçe ondalık virgül) */
 export function formatSysvar(e, v = e?.value) {
   if (v == null) return '';
+  if (e?.format) return e.format(v);
   const n = (x) => (+(+x).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6, useGrouping: false });
   if (Array.isArray(v)) return v.map(n).join('; ');
   if (e?.type === 'string' || typeof v === 'string') return `"${v}"`;
@@ -153,6 +154,7 @@ export class SysvarTable {
     try { e.onChange?.(val); } catch { /* yok say */ }
     if (e.scope === 'registry' && !e.get) this.saveRegistry();
     const now = e.get ? this.get(e.name, c) : val;
+    if (e.marksDirty && source !== 'load' && !same(old, now)) { const d = docOf(c), m = d?._model || d; if (m) m.dirty = true; } // birimler: çizim kaydedilmemiş sayılır
     if (!silent && !same(old, now)) this.emit({ type: 'change', name: e.name, old, value: now, source });
     return val;
   }
@@ -389,7 +391,7 @@ export const BUILTIN_SYSVARS = {
     type: 'int', scope: 'registry', init: 250, min: 100, max: 10000,
     desc: t('Süreye bağlı sağ tıkta menü için basılı tutma süresi (ms)'),
   },
-  INSUNITS: docVar('INSUNITS', t('Çizim birimi (DXF 70: 4 = mm, 6 = m …)')),
+  INSUNITS: { ...docVar('INSUNITS', t('Çizim birimi (DXF 70: 4 = mm, 6 = m …)')), marksDirty: true },
   LTSCALE: docVar('LTSCALE', t('Genel çizgi tipi ölçeği')),
   PSLTSCALE: docVar('PSLTSCALE', t('Pafta pencerelerinde çizgi tipi ölçeği (0/1)')),
   DWGNAME: { type: 'string', readOnly: true, desc: t('Çizim dosyasının adı'), get: (c) => c.app?.fileName || 'Çizim.dxf' },
@@ -517,6 +519,7 @@ export function dxfHeaderPairs(table = SYSVARS, ctx = null) {
     if (!e.dxf || e.scope !== 'drawing') continue;
     const v = table.get(e.name, ctx);
     if (v == null) continue;
+    if (e.dxfPair) { out.push([`$${e.name}`, [e.dxfPair(v)]]); continue; }
     out.push([`$${e.name}`, [[e.type === 'int' ? 70 : 40, e.type === 'int' ? String(Math.round(Number(v))) : (Number.isInteger(v) ? Number(v).toFixed(1) : String(v))]]]);
   }
   return out;

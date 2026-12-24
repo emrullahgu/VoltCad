@@ -4,7 +4,7 @@
 //
 // Model
 //   doc._dimStyles = { tbl: {ad: stil}, cur: 'Standard', ovr: {DIMTXT: 5, …} }   (belge başına; .vcad docExt.dimstyle)
-//   stil = { name, desc, DIMSCALE, DIMTXT, DIMASZ, DIMEXO, DIMEXE, DIMGAP, DIMDEC, DIMADEC, DIMDSEP, DIMLFAC, DIMPOST, DIMTSZ }
+//   stil = { name, desc, DIMSCALE, DIMTXT, DIMASZ, DIMEXO, DIMEXE, DIMGAP, DIMDEC, DIMADEC, DIMDSEP, DIMLFAC, DIMPOST, DIMTSZ, DIMLUNIT, DIMAUNIT }
 //     Değişken adları AutoCAD sistem değişkenleriyle (ve libredwg DIMSTYLE kayıt alanlarıyla) aynıdır.
 //     0 = otomatik: DIMTXT (geçerli ölçü yazı yüksekliği), DIMASZ (yazı kadar), DIMEXO (0,25 × yazı), DIMEXE (0,5 × yazı),
 //     DIMGAP (0,25 × yazı); DIMDEC = -1 otomatik (mm çizimde 0, diğerlerinde 2 hane).
@@ -36,6 +36,8 @@ export const DS_VARS = Object.freeze({
   DIMGAP: { kind: 'num', def: 0, min: 0, auto: true, label: t('Yazı boşluğu (DIMGAP, 0 = otomatik)') },
   DIMDEC: { kind: 'int', def: -1, min: -1, max: 8, label: t('Ondalık hane (DIMDEC, -1 = otomatik)') },
   DIMADEC: { kind: 'int', def: 0, min: 0, max: 8, label: t('Açısal ondalık hane (DIMADEC)') },
+  DIMLUNIT: { kind: 'int', def: 2, min: 1, max: 6, label: t('Uzunluk birimi (DIMLUNIT: 1 bilimsel, 2 ondalık, 3 mühendislik, 4 mimari, 5 kesirli)') },
+  DIMAUNIT: { kind: 'int', def: 0, min: 0, max: 3, label: t('Açı birimi (DIMAUNIT: 0 ondalık derece, 1 derece/dakika/saniye, 2 grad, 3 radyan)') },
   DIMDSEP: { kind: 'sep', def: ',', label: t('Ondalık ayırıcı (DIMDSEP)') },
   DIMLFAC: { kind: 'num', def: 1, min: 1e-12, label: t('Ölçek katsayısı (DIMLFAC)') },
   DIMPOST: { kind: 'str', def: '', label: t('Önek / sonek (DIMPOST, <> = değer)') },
@@ -46,7 +48,7 @@ export const STANDARD = 'Standard';
 /** Yazıcının içerik anahtarlı adları (VOLTCAD, VOLTCAD_2 …): okumada stil sayılmaz, kullanıcı adı olarak ayrılmış */
 export const RESERVED_RE = /^VOLTCAD(_\d+)?$/i;
 /** AutoCAD varsayılan şablonunun Standard kaydı (bu değerlerle okunan Standard = VoltCAD otomatik Standard) */
-const ACAD_STANDARD = { DIMSCALE: 1, DIMTXT: 2.5, DIMASZ: 2.5, DIMEXO: 0.625, DIMEXE: 1.25, DIMDEC: 2, DIMLFAC: 1, DIMPOST: '', DIMTSZ: 0 };
+const ACAD_STANDARD = { DIMSCALE: 1, DIMTXT: 2.5, DIMASZ: 2.5, DIMEXO: 0.625, DIMEXE: 1.25, DIMDEC: 2, DIMLFAC: 1, DIMPOST: '', DIMTSZ: 0, DIMLUNIT: 2, DIMAUNIT: 0 };
 
 export const defaultStyle = (name = STANDARD) => ({ name, desc: '', ...Object.fromEntries(VAR_NAMES.map((k) => [k, DS_VARS[k].def])) });
 
@@ -205,7 +207,7 @@ export function suffixOf(post) { const s = String(post ?? ''); const i = s.index
 /** Sonekten DIMPOST */
 export const postOf = (suffix) => (suffix ? `<>${suffix}` : '');
 /** Ölçü özellik anahtarları (stil uygulanırken önce silinir) */
-export const PROP_KEYS = ['_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_dimGap', '_prec', '_aprec', '_dsep', '_tick', '_lfac', '_suffix'];
+export const PROP_KEYS = ['_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_dimGap', '_prec', '_aprec', '_dsep', '_tick', '_lfac', '_suffix', '_lunit', '_aunit'];
 /**
  * Stilden yerel ölçü özellikleri.
  * @param {object} st stil (geçersiz kılmalar katılmış)
@@ -220,6 +222,8 @@ export function propsFromStyle(st, { h0 = 2.5, units = 4 } = {}) {
     _prec: s.DIMDEC >= 0 ? s.DIMDEC : units === 4 ? 0 : 2, _aprec: s.DIMADEC, _dsep: s.DIMDSEP, _tick: s.DIMTSZ > 0,
     _lfac: s.DIMLFAC, _suffix: suffixOf(s.DIMPOST), styleName: s.name,
   };
+  if (s.DIMLUNIT !== 2) p._lunit = s.DIMLUNIT; // ondalık ve derece yazılmaz: eski ölçülerle aynı kalır
+  if (s.DIMAUNIT) p._aunit = s.DIMAUNIT;
   if (s.DIMEXO > 0) p._dimExo = s.DIMEXO * sc;
   if (s.DIMEXE > 0) p._dimExe = s.DIMEXE * sc;
   if (s.DIMGAP > 0) p._dimGap = s.DIMGAP * sc;
@@ -245,7 +249,7 @@ export function styleFromDim(e, name = 'Yeni') {
   return normalizeStyle({
     DIMTXT: e._dimTxt || 0, DIMASZ: e._dimAsz && e._dimAsz !== e._dimTxt ? e._dimAsz : 0, DIMEXO: e._dimExo || 0, DIMEXE: e._dimExe || 0,
     DIMGAP: e._dimGap || 0, DIMDEC: e._prec ?? -1, DIMADEC: e._aprec ?? 0, DIMDSEP: e._dsep || ',', DIMLFAC: e._lfac || 1,
-    DIMPOST: postOf(e._suffix || ''), DIMTSZ: e._tick ? (e._dimAsz || e._dimTxt || 2.5) : 0,
+    DIMLUNIT: e._lunit || 2, DIMAUNIT: e._aunit || 0, DIMPOST: postOf(e._suffix || ''), DIMTSZ: e._tick ? (e._dimAsz || e._dimTxt || 2.5) : 0,
   }, name);
 }
 
@@ -429,13 +433,13 @@ export function dimStyleRecords(doc, { h0 = 2.5 } = {}) {
     out.push({
       name: k, DIMSCALE: s.DIMSCALE, DIMTXT: p._dimTxt, DIMASZ: p._dimAsz, DIMEXO: s.DIMEXO > 0 ? s.DIMEXO : p._dimTxt * 0.25,
       DIMEXE: s.DIMEXE > 0 ? s.DIMEXE : p._dimTxt * 0.5, DIMGAP: s.DIMGAP > 0 ? s.DIMGAP : p._dimTxt * 0.25, DIMDEC: p._prec, DIMADEC: s.DIMADEC,
-      DIMDSEP: s.DIMDSEP, DIMLFAC: s.DIMLFAC, DIMPOST: s.DIMPOST, DIMTSZ: s.DIMTSZ,
+      DIMDSEP: s.DIMDSEP, DIMLFAC: s.DIMLFAC, DIMPOST: s.DIMPOST, DIMTSZ: s.DIMTSZ, DIMLUNIT: s.DIMLUNIT, DIMAUNIT: s.DIMAUNIT,
     });
   }
   return out;
 }
 /** DXF grup kodları (AutoCAD DXF başvurusu, DIMSTYLE) */
-export const DXF_CODES = { DIMPOST: 3, DIMSCALE: 40, DIMASZ: 41, DIMEXO: 42, DIMEXE: 44, DIMTXT: 140, DIMTSZ: 142, DIMLFAC: 144, DIMGAP: 147, DIMADEC: 179, DIMDEC: 271, DIMDSEP: 278 };
+export const DXF_CODES = { DIMPOST: 3, DIMSCALE: 40, DIMASZ: 41, DIMEXO: 42, DIMEXE: 44, DIMTXT: 140, DIMTSZ: 142, DIMLFAC: 144, DIMGAP: 147, DIMADEC: 179, DIMDEC: 271, DIMDSEP: 278, DIMLUNIT: 277, DIMAUNIT: 275 };
 /**
  * Kaydı DXF çiftlerine çevirir: tpl şablon DIMSTYLE kaydı (çift dizisi) kopyalanır, ad / tutamaç / değişkenler değiştirilir.
  * @param {{handle?:string}} o handle: yeni kayıt tutamacı (105); verilmezse şablonunki kalır (yerinde düzeltme)
@@ -449,7 +453,7 @@ export function dimStylePairs(rec, tpl, { handle = null, num: fmt = (v) => Strin
     if (rec[k] === undefined) continue;
     if (k === 'DIMPOST') set(code, enc(String(rec[k] || '')));
     else if (k === 'DIMDSEP') set(code, String(String(rec[k] || ',').charCodeAt(0)));
-    else if (k === 'DIMDEC' || k === 'DIMADEC') set(code, String(Math.round(rec[k])));
+    else if (k === 'DIMDEC' || k === 'DIMADEC' || k === 'DIMLUNIT' || k === 'DIMAUNIT') set(code, String(Math.round(rec[k])));
     else set(code, fmt(rec[k]));
   }
   return r;
@@ -470,6 +474,8 @@ export function dimOverridePairs(e, rec) {
   if (!eq(e._lfac || 1, rec.DIMLFAC || 1)) real('DIMLFAC', e._lfac || 1);
   if ((e._prec ?? 2) !== rec.DIMDEC) int('DIMDEC', e._prec ?? 2);
   if ((e._aprec ?? 0) !== rec.DIMADEC) int('DIMADEC', e._aprec ?? 0);
+  if ((e._lunit || 2) !== (rec.DIMLUNIT || 2)) int('DIMLUNIT', e._lunit || 2);
+  if ((e._aunit || 0) !== (rec.DIMAUNIT || 0)) int('DIMAUNIT', e._aunit || 0);
   if ((e._dsep || ',') !== (rec.DIMDSEP || ',')) int('DIMDSEP', (e._dsep || ',').charCodeAt(0));
   if ((e._suffix || '') !== suffixOf(rec.DIMPOST)) out.push([1070, String(DXF_CODES.DIMPOST)], [1000, postOf(e._suffix || '')]);
   return out.length ? [[1001, 'ACAD'], [1000, 'DSTYLE'], [1002, '{'], ...out, [1002, '}']] : [];

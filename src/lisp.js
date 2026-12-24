@@ -1,6 +1,7 @@
 // VoltCAD AutoLISP yorumlayıcısı (alt küme). Not: Lisp#eval kendi ifade değerlendiricimizdir, JavaScript eval() kullanılmaz. Korumalı alanda çalışır: dosya sistemi / ağ / JS erişimi yoktur.
 // Tam sayılar BigInt (AutoLISP INT, bölme kesirli kısmı atar), gerçek sayılar Number (REAL).
 // Nesne/seçim/tablo fonksiyonları: src/lispent.js; ek yerleşikler: src/lispext.js; sayı biçimleri: src/lispfmt.js.
+import { unitsOf, fromUserAngle, toUserAngle } from './units.js';
 import { t } from './i18n.js';
 import { installEntityFns } from './lispent.js';
 import { installExtraFns } from './lispext.js';
@@ -423,12 +424,15 @@ export class Lisp {
     d('STRCASE', ([s, lower]) => (truthy(lower) ? str(s).replace(/İ/g, 'i').toLowerCase() : str(s).toUpperCase()));
     d('ITOA', ([n]) => int(n).toString()); d('ATOI', ([s]) => { const v = parseInt(str(s), 10) || 0; return Math.abs(v) > 2147483648 && !big() ? v : wide(BigInt(v)); }); d('ATOF', ([s]) => atof(str(s)));
     d('CHR', ([n]) => String.fromCharCode(Number(int(n)))); d('ASCII', ([s]) => BigInt(str(s).charCodeAt(0) || 0));
+    // kip verilmezse çizimin LUNITS / LUPREC / AUNITS / AUPREC değerleri; açılar ANGBASE / ANGDIR'e göre (AutoCAD)
     const uv = (n, def) => { const v = this.unitVar?.(n); return v == null ? def : Number(v); };
     const arg = (x, n, def) => (x == null ? uv(n, def) : Number(int(x)));
+    const units = () => unitsOf(this.host.doc), plain = (u) => !u.angbase && !u.angdir;
+    this.angleIn = (s, mode) => { const r = angtof(s, mode), u = units(); return r == null || plain(u) || /^\s*[NSEW]/i.test(s) ? r : fromUserAngle(r / D2R, u) * D2R; };
     d('RTOS', ([n, mode, prec]) => rtos(num(n), arg(mode, 'LUNITS', 2), arg(prec, 'LUPREC', 4), uv('DIMZIN', 0)));
-    d('ANGTOS', ([a, mode, prec]) => angtos(num(a), arg(mode, 'AUNITS', 0), arg(prec, 'AUPREC', 0)));
-    d('DISTOF', ([s]) => distof(str(s)));
-    d('ANGTOF', ([s, mode]) => angtof(str(s), arg(mode, 'AUNITS', 0)));
+    d('ANGTOS', ([a, mode, prec]) => { const u = units(), m = arg(mode, 'AUNITS', 0); return angtos(plain(u) || m === 4 ? num(a) : toUserAngle(num(a) / D2R, u) * D2R, m, prec == null && this.host.doc?.header?.AUPREC == null ? 0 : arg(prec, 'AUPREC', 0)); });
+    d('DISTOF', ([s]) => distof(str(s).replace(/^([-+]?\d*),(\d+)$/, '$1.$2'))); // Türkçe ondalık virgül (2,5)
+    d('ANGTOF', ([s, mode]) => this.angleIn(str(s), arg(mode, 'AUNITS', 0)));
     d('WCMATCH', ([s, p]) => bool(wcmatch(str(s), str(p))));
     d('VL-STRING-SEARCH', ([p, s, st]) => { const i = str(s).indexOf(str(p), st == null ? 0 : Number(int(st))); return i < 0 ? null : BigInt(i); });
     d('VL-STRING-SUBST', ([n, p, s, st]) => { const S = str(s); const i = S.indexOf(str(p), st == null ? 0 : Number(int(st))); return i < 0 ? S : S.slice(0, i) + str(n) + S.slice(i + p.length); });
@@ -570,16 +574,18 @@ function installInputFns(ip) {
       return q ? Math.hypot(q[0] - b[0], q[1] - b[1]) : undefined;
     }, t('Sayı gerekli.'));
   });
-  const getAng = async (a) => {
+  // GETANGLE: 0 yönü ANGBASE'tir; GETORIENT: 0 hep doğudur. İkisinde de yazılan değer ANGBASE / ANGDIR'e göre okunur, sonuç saat yönünün tersinedir (AutoCAD)
+  const getAng = async (a, orient) => {
+    const base = () => (orient ? 0 : unitsOf(host.doc).angbase), wrap = (v) => ((v % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
     const g = ig(), [p, msg] = args(a);
     return ask(g, () => host.getPoint(msg ?? t('Açı: '), p, nat(g), true), async (r) => {
-      if (!Array.isArray(r)) { const v = angtof(String(r).replace(/^([-+]?\d*),(\d+)$/, '$1.$2')); return v == null ? undefined : v; }
+      if (!Array.isArray(r)) { const v = ip.angleIn(String(r).replace(/^([-+]?\d*),(\d+)$/, '$1.$2'), unitsOf(host.doc).aunits), z = base(); return v == null ? undefined : z ? wrap(v - z) : /^\s*-/.test(r) && v > Math.PI ? v - 2 * Math.PI : v; } // -30: -π/6
       const b = p || r, q = p ? r : await second(r);
       if (!q) return undefined;
-      const v = Math.atan2(q[1] - b[1], q[0] - b[0]); return v < 0 ? v + 2 * Math.PI : v;
+      return wrap(Math.atan2(q[1] - b[1], q[0] - b[0]) - base());
     }, t('Sayı gerekli.'));
   };
-  d('GETANGLE', getAng); d('GETORIENT', (a) => getAng(a));
+  d('GETANGLE', (a) => getAng(a, false)); d('GETORIENT', (a) => getAng(a, true));
   d('GETSTRING', async (a) => {
     const g = ig(), msg = a.find((x) => typeof x === 'string'), sp = a.length > 1 ? truthy(a[0]) : a.length === 1 && typeof a[0] !== 'string' && truthy(a[0]);
     const r = await host.getString(msg ?? t('Metin: '), sp); return matchKw(g.kw, r) ?? r ?? '';

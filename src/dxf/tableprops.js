@@ -30,6 +30,13 @@ export const TR_APP = 'AcCmTransparency';
 /** Katman saydamlığı XDATA'sı (AutoCAD: 1001 AcCmTransparency / 1071 0x02000000 | alfa); saydam değilse [] */
 export function layerTrPairs(L) { const c = trToCode(L?.transparency); return c ? [[1001, TR_APP], [1071, String(c)]] : []; }
 
+export const DESC_APP = 'AcAecLayerStandard';
+export const layerDesc = (L) => String(L?.desc ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 255);
+/** XDATA dizgisi en çok 255 bayttır; ASCII dışı karakter \U+XXXX (7 bayt) sayılır. Uzun açıklamanın sonu kesilir (.vcad'de tamdır) */
+const fitXstr = (s) => { let n = 0, o = ''; for (const c of s) { for (let i = 0; i < c.length; i++) n += c.charCodeAt(i) > 126 ? 7 : 1; if (n > 255) break; o += c; } return o; };
+/** Katman açıklaması XDATA'sı (AutoCAD: 1001 AcAecLayerStandard / 1000 '' / 1000 açıklama); yoksa [] */
+export function layerDescPairs(L, enc = (s) => s) { const d = fitXstr(layerDesc(L)); return d ? [[1001, DESC_APP], [1000, ''], [1000, enc(d)]] : []; }
+
 /**
  * Nesne saydamlığının DXF 440 değeri ya da null (katmandan). Açık alfa paketli (0x02000000 | alfa) ya da libredwg'nin DWG
  * biçiminde (transparencyType 2/3 + alfa baytı) gelir; paketsiz küçük değer alfa değildir (bkz. src/pdf.js primAlpha).
@@ -49,7 +56,7 @@ export const BLOCK_X = '_block';
 /** Bloğun taşınan özellikleri (karşılaştırma ve yazım için normalleştirilmiş) */
 export function blockProps(b) {
   const u = Number(b?.units);
-  return { u: Number.isInteger(u) && u > 0 && u <= 20 ? u : 0, x: b?.explodable === false ? 0 : 1, s: b?.scaleUniform ? 1 : 0, a: b?.annotative ? 1 : b?._acAnno ? 0 : null, d: String(b?.description ?? '').replace(/[\r\n]+/g, ' ').trim() };
+  return { u: Number.isInteger(u) && u > 0 && u <= 24 ? u : 0, x: b?.explodable === false ? 0 : 1, s: b?.scaleUniform ? 1 : 0, a: b?.annotative ? 1 : b?._acAnno ? 0 : null, d: String(b?.description ?? '').replace(/[\r\n]+/g, ' ').trim() };
 }
 /** R2007+ BLOCK_RECORD grupları */
 export const blockGroups = (p) => [[70, String(p.u)], [280, String(p.x)], [281, String(p.s)]];
@@ -203,7 +210,7 @@ export function scanDxfTableProps(text) {
     const vx = xd.get('VOLTCAD') || [], i = vx.findIndex((p) => p[0] === 1000 && p[1] === BLOCK_X);
     const flags = i >= 0 ? vx.slice(i + 1, i + 3).map((p) => parseInt(p[1], 10)) : [];
     const u = parseInt(g.get(70), 10) || designCenterUnits(xd.get('ACAD')) || 0;
-    if (u > 0 && u <= 20) o.units = u;
+    if (u > 0 && u <= 24) o.units = u;
     if (g.has(280) ? parseInt(g.get(280), 10) === 0 : flags[0] === 0) o.explodable = false;
     if (g.has(281) ? parseInt(g.get(281), 10) === 1 : flags[1] === 1) o.scaleUniform = true;
     const ba = vx.find((p) => p[0] === 1000 && isBlockAnno(p[1]))?.[1];

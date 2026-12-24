@@ -12,6 +12,7 @@ import {
   linearToHex, materialFromEdit, fitsScene, serializedChars, SCENE_CHARS, ROLES, ROLE_LABELS, CATEGORIES, CATEGORY_LABELS, CCT_RANGE, LIMITS,
 } from '../render/materials.js';
 import { sceneOf } from './renderscene.js';
+import { useMaterials } from './layeropts.js'; // -LAYER Malzeme
 import { t } from '../i18n.js';
 
 const H_ = () => getHost();
@@ -36,6 +37,8 @@ export function materialsIssues(doc) { return doc ? normalizeState(sceneOf(doc).
  * ctx: blok içindeki nesne için {block, insertUid, insertLayer}. Dönüş {id, source, material}.
  */
 export function materialForEntity(doc, ent, ctx = {}) { return materialFor(ent, materialsStateOf(doc), ctx); }
+
+useMaterials({ commitMaterials, materialsStateOf, allMaterials, setLayerRule, removeLayerRule });
 
 /**
  * Durumu değiştirir ve tek geri alma adımı olarak işler. Dönüş: true (işlendi), false (değişiklik yok; mutate(state) false

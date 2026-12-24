@@ -149,7 +149,7 @@ export function blockProps(o = {}) {
   const p = {};
   if (o.description != null && String(o.description).trim()) p.description = String(o.description).trim().slice(0, 1000);
   const u = Number(o.units);
-  if (Number.isInteger(u) && u > 0 && u <= 20) p.units = u;
+  if (Number.isInteger(u) && u > 0 && u <= 24) p.units = u;
   if (o.explodable === false) p.explodable = false;
   if (o.scaleUniform) p.scaleUniform = true;
   if (o.annotative) p.annotative = true;

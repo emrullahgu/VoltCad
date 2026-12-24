@@ -143,7 +143,7 @@ export function qpModel(ents) {
   switch (one) {
     case 'LINE':
       F.push({ key: 'len', label: t('Uzunluk'), kind: 'num', unit: 'L', value: same(ents, lineLen), set: setLineLength, valid: pos });
-      F.push({ key: 'ang', label: t('Açı'), kind: 'num', unit: 'deg', value: same(ents, lineAng), set: setLineAngle, valid: fin });
+      F.push({ key: 'ang', label: t('Açı'), kind: 'num', unit: 'deg', dir: true, value: same(ents, lineAng), set: setLineAngle, valid: fin });
       if (multi) F.push({ key: 'tlen', label: t('Toplam uzunluk'), kind: 'ro', unit: 'L', value: sum(ents, lineLen) });
       break;
     case 'ARC':
@@ -170,7 +170,7 @@ export function qpModel(ents) {
     case 'TEXT':
       F.push({ key: 'text', label: t('Metin'), kind: 'text', value: same(ents, (e) => e.text ?? ''), set: (e, v) => { e.text = v; } });
       F.push({ key: 'h', label: t('Yükseklik'), kind: 'num', unit: 'L', value: same(ents, (e) => e.textHeight), set: (e, v) => { e.textHeight = v; }, valid: pos });
-      F.push({ key: 'rot', label: t('Açı'), kind: 'num', unit: 'deg', value: same(ents, (e) => (e.rotation || 0) * R2D), set: (e, v) => { e.rotation = v / R2D; }, valid: fin });
+      F.push({ key: 'rot', label: t('Açı'), kind: 'num', unit: 'deg', dir: true, value: same(ents, (e) => (e.rotation || 0) * R2D), set: (e, v) => { e.rotation = v / R2D; }, valid: fin });
       break;
     case 'MTEXT': {
       const plain = ents.every((e) => mtextPlain(e.text));
@@ -181,7 +181,7 @@ export function qpModel(ents) {
     }
     case 'INSERT':
       F.push({ key: 'name', label: t('Blok'), kind: 'ro', value: same(ents, (e) => e.name) });
-      F.push({ key: 'rot', label: t('Açı'), kind: 'num', unit: 'deg', value: same(ents, (e) => (e.rotation || 0) * R2D), set: setInsertRotation, valid: fin });
+      F.push({ key: 'rot', label: t('Açı'), kind: 'num', unit: 'deg', dir: true, value: same(ents, (e) => (e.rotation || 0) * R2D), set: setInsertRotation, valid: fin });
       F.push({ key: 'sc', label: t('Ölçek'), kind: 'num', value: same(ents, (e) => { const x = Math.abs(e.xScale ?? 1), y = Math.abs(e.yScale ?? 1); return Math.abs(x - y) < 1e-12 * Math.max(1, x) ? x : NaN; }), set: setInsertScale, valid: pos });
       break;
     default: {

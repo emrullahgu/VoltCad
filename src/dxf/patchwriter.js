@@ -32,7 +32,7 @@ import { refdesRecordPairs, REFDES_XRECORD } from '../refdesdxf.js';
 import { lispDictPairs, LISPDICT_XRECORD } from '../lispdictdxf.js';
 import { INDEX_DICT } from '../layerstates.js';
 import { patchCanno } from './canno.js'; // CANNOSCALE
-import { layerAci, layerColorPairs, layerTrPairs, TR_APP, blockProps, blockGroups, designCenterItems, blockXItems, blockAnnoItems, isBlockAnno, BLOCK_X, BLOCK_GROUPS_VERSION, pagePlotPairs, pageXItems } from './tableprops.js';
+import { layerAci, layerColorPairs, layerTrPairs, layerDesc, layerDescPairs, DESC_APP, TR_APP, blockProps, blockGroups, designCenterItems, blockXItems, blockAnnoItems, isBlockAnno, BLOCK_X, BLOCK_GROUPS_VERSION, pagePlotPairs, pageXItems } from './tableprops.js';
 import { docPageSetups, normalizePageSetup, PS_FLAGS } from '../plot/pagesetup.js';
 import { unitToMeter } from '../calc.js';
 import { invertedClip } from '../raster/dxfimage.js'; // Ü2.4
@@ -73,7 +73,7 @@ export function stateKeys(doc) {
   return m;
 }
 
-const layerState = (L) => ({ name: L.name, tr: Number(L.transparency) || 0, plot: L.plot !== false, color: L.color, aci: layerAci(L), off: !!L.off, frozen: !!L.frozen, vpn: !!L.vpFrozenNew, locked: !!L.locked, lt: L.lt || '', lw: L.lw ?? null });
+const layerState = (L) => ({ name: L.name, tr: Number(L.transparency) || 0, ds: layerDesc(L), plot: L.plot !== false, color: L.color, aci: layerAci(L), off: !!L.off, frozen: !!L.frozen, vpn: !!L.vpFrozenNew, locked: !!L.locked, lt: L.lt || '', lw: L.lw ?? null });
 const layoutSig = (doc) => (doc?.layouts || []).map((l) => up(l.name)).join('\u0000');
 /** Blok başlığı: taban noktası ve eklenti başlığı (dış referans bayrakları + yolu) */
 function blockInfo(doc, b, name) {
@@ -678,6 +678,7 @@ function patchCore(doc, P, ctx) {
       const was = snap.layers.get(rn.old), now = layerState(L);
       patchLayer(S, rn.si, was, now, pe);
       if (was.lt !== now.lt) { ltNeed.push(now.lt); ltMoved.add(rn.si); }
+      if (was.ds !== now.ds) setXdata(rn.si, DESC_APP, layerDescPairs({ desc: now.ds }).slice(1));
       if (was.tr !== now.tr) setXdata(rn.si, TR_APP, layerTrPairs({ transparency: now.tr }).slice(1));
       stats.layersRenamed++;
       continue;
@@ -693,7 +694,9 @@ function patchCore(doc, P, ctx) {
     const now = layerState(L);
     const trCh = was.tr !== now.tr;
     if (trCh) setXdata(si, TR_APP, layerTrPairs({ transparency: now.tr }).slice(1)); // AcCmTransparency 1071
-    if (patchLayer(S, si, was, now, pe) || trCh) stats.layersPatched++;
+    const dsCh = was.ds !== now.ds;
+    if (dsCh) setXdata(si, DESC_APP, layerDescPairs({ desc: now.ds }).slice(1));
+    if (patchLayer(S, si, was, now, pe) || trCh || dsCh) stats.layersPatched++;
     if (was.lt !== now.lt) { ltNeed.push(now.lt); ltMoved.add(si); }
   }
   for (const nu of snap.layers.keys()) {

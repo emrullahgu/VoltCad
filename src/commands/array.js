@@ -226,14 +226,14 @@ export function arrayPolarTool(ed) {
     ed.r.request?.();
     q.ask(t('Diziyi düzenlemek için seçenek girin'), { title: `${title} (${t('{n} öğe, {a}°', { n: st.n, a: fmt(st.fill) })})`, inputKind: 'keyword', default: 'exit', keywords: [KW.associative, KW.basePoint, KW.items, KW.between, KW.fillAngle, KW.polarRows, KW.rotateItems, KW.aExit], onKeyword: option });
   }
-  const between = (n) => q.ask(t('Öğeler arasındaki açıyı belirtin'), { inputKind: 'angle', default: +fmtDeg(step()), onValue: (a) => { if (!a || Math.abs(a * (n - 1)) >= 360) { msg(ed, t('Açı 0 olamaz ve toplam 360 dereceyi aşamaz'), true); return true; } st.n = n; st.fill = Math.abs(Math.abs(a) * n - 360) < 1e-6 ? Math.sign(a) * 360 : a * (n - 1); options(); return true; } });
+  const between = (n) => q.ask(t('Öğeler arasındaki açıyı belirtin'), { inputKind: 'angle', angle: 'rot', default: +fmtDeg(step()), onValue: (a) => { if (!a || Math.abs(a * (n - 1)) >= 360) { msg(ed, t('Açı 0 olamaz ve toplam 360 dereceyi aşamaz'), true); return true; } st.n = n; st.fill = Math.abs(Math.abs(a) * n - 360) < 1e-6 ? Math.sign(a) * 360 : a * (n - 1); options(); return true; } });
   function option(id) {
     if (id === 'exit') create();
     else if (id === 'associative') noAssoc(ed, options);
     else if (id === 'base') askBase(options);
     else if (id === 'items') q.count(t('Dizideki öğe sayısını girin'), st.n, (n) => { st.n = n; options(); });
     else if (id === 'between') between(st.n);
-    else if (id === 'fill') q.ask(t('Doldurulacak açıyı belirtin (+ saat yönünün tersi, − saat yönü)'), { inputKind: 'angle', default: st.fill, onValue: (a) => { if (!a || Math.abs(a) > 360) { msg(ed, t('Açı 0 ile ±360 arasında olmalı.'), true); return true; } st.fill = a; options(); return true; } });
+    else if (id === 'fill') q.ask(t('Doldurulacak açıyı belirtin (+ saat yönünün tersi, − saat yönü)'), { inputKind: 'angle', angle: 'size', default: st.fill, onValue: (a) => { if (!a || Math.abs(a) > 360) { msg(ed, t('Açı 0 ile ±360 arasında olmalı.'), true); return true; } st.fill = a; options(); return true; } });
     else if (id === 'rows') q.rows();
     else q.ask(t('Dizilen öğeler döndürülsün mü?'), { inputKind: 'keyword', keywords: [KW.yes, KW.no], default: st.rot ? 'yes' : 'no', onKeyword: (k) => { st.rot = k === 'yes'; options(); } });
   }

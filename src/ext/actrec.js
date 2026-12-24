@@ -108,7 +108,7 @@ const selCrit = (ed, name) => (name === 'stretch' ? stretchCrit(ed) : critFor(ed
  * Dönüş: çözülen nokta ya da null (sayı değil / taban yok / parsePoint yok).
  */
 function directDistance(ed, s) {
-  if (!/^[+-]?[\d.]+(\/[\d.]+)?$/.test(s) || typeof ed.parsePoint !== 'function') return null;
+  if (!/^[+-]?[\d.]+(\/[\d.]+)?$/.test(ed.unitPoint?.(s) ?? s) || typeof ed.parsePoint !== 'function') return null;
   try { if (!ed.tool?.base?.()) return null; const p = ed.parsePoint(s); return Array.isArray(p) ? p : null; } catch { return null; }
 }
 const samePt = (a, b) => Array.isArray(a) && Array.isArray(b) && [0, 1, 2].every((i) => Math.abs((a[i] || 0) - (b[i] || 0)) <= 1e-9 * Math.max(1, Math.abs(b[i] || 0)));
@@ -772,10 +772,11 @@ registerNativeHook({
   key: 'actrec',
   save: (doc) => {
     const h = H();
-    if (h && h.modelDoc && doc !== h.modelDoc) return undefined; // paftalar ayrı saklanmaz
-    const vars = SYSVARS.snapshot('drawing', { doc }, (e) => !e.builtin || e.dxf);
-    for (const [k, v] of Object.entries(vars)) { const e = SYSVARS.entry(k); if (e?.dxf && (!v || v === e.default)) delete vars[k]; }
-    const ms = (state.macros || loadMacros(storage())).filter((m) => m.inDrawing);
+    if (doc?.isPaper) return undefined; // paftalar ayrı saklanmaz
+    const other = !!h?.modelDoc && doc !== h.modelDoc; // arka plandaki sekmenin kurtarma kaydı: yalnız belgenin başlığındaki değişkenler (birimler, FILLETRAD…)
+    const vars = SYSVARS.snapshot('drawing', { doc }, (e) => e.dxf || (!e.builtin && !other));
+    for (const [k, v] of Object.entries(vars)) { const e = SYSVARS.entry(k); if (e?.dxf && (v === e.default || (!v && !e.default))) delete vars[k]; }
+    const ms = other ? [] : (state.macros || loadMacros(storage())).filter((m) => m.inDrawing);
     if (!Object.keys(vars).length && !ms.length) return undefined;
     return { sysvars: vars, macros: ms };
   },

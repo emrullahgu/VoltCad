@@ -20,6 +20,7 @@
 // Bağlama türleri (AutoCAD -XREF Bind / XBIND iletişim kutusu): 'bind' (Bağla) varsayılan XREF_PREFIX,
 // 'insert' (Ekle — sıradan blok gibi) varsayılan KEEP.
 
+import { UNIT_METERS } from './units.js';
 import { ACI, ACI_TWIN, rgbIntToHex } from './colors.js';
 import { lwValue } from './geometry.js';
 import { ltypeDef, parseStyles } from './textltype.js';
@@ -157,7 +158,7 @@ export function fnv1a(buf) {
 }
 
 /** INSUNITS → metre (DXF başvurusu $INSUNITS; 0 = birimsiz) */
-export const INSUNITS_M = { 1: 0.0254, 2: 0.3048, 3: 1609.344, 4: 0.001, 5: 0.01, 6: 1, 7: 1000, 8: 2.54e-8, 9: 2.54e-5, 10: 0.9144, 11: 1e-10, 12: 1e-9, 13: 1e-6, 14: 0.1, 15: 10, 16: 100 };
+export const INSUNITS_M = UNIT_METERS;
 /** Kaynak birimden hedef birime ölçek çarpanı (biri birimsiz/bilinmiyorsa 1 — AutoCAD INSUNITS kuralı) */
 export function unitFactor(src, dst) {
   const a = INSUNITS_M[src], b = INSUNITS_M[dst];
@@ -282,7 +283,7 @@ export function listUnderlays(doc) {
 
 // ---------------------------------------------------------------- içerik kurma
 
-const LAYER_KEYS = ['color', 'aci', 'off', 'frozen', 'locked', 'lt', 'lw', 'transparency', 'plot'];
+const LAYER_KEYS = ['color', 'aci', 'off', 'frozen', 'locked', 'lt', 'lw', 'transparency', 'plot', 'desc'];
 export const pickLayerProps = (L) => { const o = {}; for (const k of LAYER_KEYS) if (L && L[k] !== undefined) o[k] = L[k]; return o; };
 /** libredwg katman kaydı → VoltCAD katman özellikleri (document.load ile aynı kural) */
 export function layerFromDb(l) {

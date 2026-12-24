@@ -18,6 +18,7 @@ export const COLUMNS = Object.freeze([
   { key: 'lw', label: N_('Çizgi kalınlığı'), w: 76, min: 40 },
   { key: 'tr', label: N_('Saydamlık'), w: 58, min: 34 },
   { key: 'count', label: N_('Nesne'), w: 54, min: 34 },
+  { key: 'desc', label: N_('Açıklama'), w: 140, min: 50 },
 ].map(Object.freeze));
 const COL = new Map(COLUMNS.map((c) => [c.key, c]));
 
@@ -53,7 +54,7 @@ export function listLayers(doc, { filter = null, search = '', sort = { key: 'nam
     color: (L) => { const i = aciOf(L); return i || 1000 + parseInt(String(L.color || '#0').slice(1), 16); },
     lw: (L) => (L.lw == null ? -1 : L.lw), tr: (L) => +L.transparency || 0, count: (L) => counts.get(L.name) || 0,
   }[sort.key];
-  const cmp = val ? (a, b) => val(a) - val(b) : sort.key === 'lt' ? (a, b) => nameCmp(a.lt || 'CONTINUOUS', b.lt || 'CONTINUOUS') : () => 0;
+  const cmp = val ? (a, b) => val(a) - val(b) : sort.key === 'lt' ? (a, b) => nameCmp(a.lt || 'CONTINUOUS', b.lt || 'CONTINUOUS') : sort.key === 'desc' ? (a, b) => nameCmp(a.desc || '', b.desc || '') : () => 0;
   const byName = (a, b) => nameCmp(a.name, b.name);
   rows.sort((a, b) => (sort.key === 'name' ? byName(a, b) * sort.dir : cmp(a, b) * sort.dir || byName(a, b)));
   return rows.map((L) => L.name);
@@ -99,7 +100,7 @@ export function newNameError(doc, name, except = null) {
 /** Yeni katman seçili katmanın özelliklerini alır (AutoCAD); kimlik taşınmaz */
 export function layerFrom(src) {
   const o = {};
-  for (const k of ['color', 'aci', 'off', 'frozen', 'locked', 'lt', 'lw', 'transparency', 'plot']) if (src?.[k] !== undefined) o[k] = src[k];
+  for (const k of ['color', 'aci', 'off', 'frozen', 'locked', 'lt', 'lw', 'transparency', 'plot', 'desc']) if (src?.[k] !== undefined) o[k] = src[k];
   return o;
 }
 
@@ -111,6 +112,7 @@ function patchLayer(L, patch) {
     } else if (k === 'plot') { if (v) { if (L.plot === false) delete L.plot; } else L.plot = false; }
     else if (k === 'transparency') { const n = Math.max(0, Math.min(90, Math.round(+v) || 0)); if (n !== (+L.transparency || 0)) L.transparency = n; }
     else if (k === 'lt') { const n = !v || fold(v) === 'CONTINUOUS' ? '' : fold(v); if (n !== (fold(L.lt || '') === 'CONTINUOUS' ? '' : L.lt || '')) L.lt = n; }
+    else if (k === 'desc') { const n = String(v ?? '').trim().slice(0, 255); if (n) L.desc = n; else delete L.desc; }
     else if (k === 'lw') { if ((L.lw ?? null) !== v) L.lw = v; }
     else if (!!L[k] !== !!v) L[k] = !!v;
   }

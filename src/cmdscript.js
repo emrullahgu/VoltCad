@@ -118,7 +118,7 @@ async function circle(eng) {
 
 async function arcCmd(eng) {
   const put = (c, r, a, b) => eng.add(t('Yay'), [{ type: 'ARC', ...eng.props(), center: { x: c[0], y: c[1], z: 0 }, radius: r, startAngle: a, endAngle: b, extrusionDirection: { ...Z } }]);
-  const angle = async (base) => { const q = await eng.ask(t('Açı: '), { base, num: true }); return q.p ? ang(base, q.p) : (q.n || 0) * D2R; };
+  const angle = async (base, mode = 'rot') => { const q = await eng.ask(t('Açı: '), { base, num: true, angle: mode }); return q.p ? ang(base, q.p) : (q.n || 0) * D2R; };
   const fromCenter = async (c, s) => {
     const a = ang(c, s), rad = dist(c, s), r = await eng.ask(t('Bitiş noktası: '), { base: c, kws: ['Angle', 'chord Length'] });
     if (r.kw === 'Angle') { const x = await angle(c); if (x >= 0) put(c, rad, a, a + x); else put(c, rad, a + x, a); }
@@ -135,7 +135,7 @@ async function arcCmd(eng) {
     if (z.p) return put(z.p, dist(z.p, s), ang(z.p, s), ang(z.p, e));
     if (z.kw === 'Angle') return byAngle(await angle(s));
     if (z.kw === 'Radius') { const rad = await eng.val(t('Yarıçap: ')), h = Math.abs(rad); if (h * 2 < ch) throw new LispError(t('yarıçap kirişten kısa')); const x = 2 * Math.asin(ch / (2 * h)); return byAngle(rad < 0 ? 2 * Math.PI - x : x); }
-    if (z.kw === 'Direction') { const d = await angle(s), h = a - d; return byAngle(2 * Math.atan2(Math.sin(h), Math.cos(h))); }
+    if (z.kw === 'Direction') { const d = await angle(s, 'dir'), h = a - d; return byAngle(2 * Math.atan2(Math.sin(h), Math.cos(h))); }
     return undefined;
   }
   const p2 = q.p, p3 = await eng.point(p2), cc = circum(s, p2, p3); if (!cc) throw new LispError(t('yay: noktalar doğrusal'));
@@ -173,7 +173,7 @@ async function text(eng) {
   const h = st?.fixedHeight > 0 ? st.fixedHeight : ha === 3 ? size : await eng.val(t('Yükseklik: '), { base: p, def: size });
   if (!(h > 0)) throw new LispError(t('yazı yüksekliği sıfırdan büyük olmalı'));
   let rot = p2 ? ang(p, p2) : 0;
-  if (!p2) { const r = await eng.ask(t('Açı: '), { base: p, num: true }); rot = r.p ? ang(p, r.p) : (r.n || 0) * D2R; }
+  if (!p2) { const r = await eng.ask(t('Açı: '), { base: p, num: true, angle: 'dir' }); rot = r.p ? ang(p, r.p) : (r.n || 0) * D2R; }
   let at = p, first = true;
   for (;;) {
     if (!first && await eng.scriptEnd()) return;
@@ -193,7 +193,7 @@ async function mtext(eng) {
     if (r.p) { w = Math.abs(r.p[0] - p[0]); const col = (at - 1) % 3, row = Math.floor((at - 1) / 3), x = [Math.min(p[0], r.p[0]), (p[0] + r.p[0]) / 2, Math.max(p[0], r.p[0])][col], y = [Math.max(p[1], r.p[1]), (p[1] + r.p[1]) / 2, Math.min(p[1], r.p[1])][row]; ins = [x, y]; }
     else if (r.kw === 'Width') w = await eng.val(t('Genişlik: '), { base: p, def: 0 });
     else if (r.kw === 'Height') h = await eng.val(t('Yükseklik: '), { base: p, def: h });
-    else if (r.kw === 'Rotation') { const q = await eng.ask(t('Açı: '), { base: p, num: true }); rot = q.p ? ang(p, q.p) : (q.n || 0) * D2R; }
+    else if (r.kw === 'Rotation') { const q = await eng.ask(t('Açı: '), { base: p, num: true, angle: 'dir' }); rot = q.p ? ang(p, q.p) : (q.n || 0) * D2R; }
     else if (r.kw === 'Justify') { const k = ['TL', 'TC', 'TR', 'ML', 'MC', 'MR', 'BL', 'BC', 'BR'].indexOf(eng.opt(await eng.str(t('Yaslama: ')))); if (k >= 0) at = k + 1; }
     else if (r.kw === 'Style') { const s = await eng.str(t('Yazı stili: ')); style = styleOf(eng, s)?.name || style; }
     else if (r.kw === 'Line spacing') { const s = await eng.str(t('Satır aralığı: ')); const m = /^([\d.]+)x?$/i.exec(s); if (m) ls = +m[1]; else { const s2 = await eng.str(t('Satır aralığı: ')); ls = parseFloat(s2) || 1; } }
@@ -228,12 +228,12 @@ async function rotateScale(eng) {
   const rot = eng.name.startsWith('R'), ids = await eng.selection(); if (eng.noSel(ids)) return;
   const b = await eng.point(null, t('Baz nokta: ')); let copy = false;
   for (;;) {
-    const r = await eng.ask(rot ? t('Açı: ') : t('Ölçek: '), { base: b, num: true, kws: ['Copy', 'Reference'] });
+    const r = await eng.ask(rot ? t('Açı: ') : t('Ölçek: '), { base: b, num: true, angle: rot ? 'rot' : null, kws: ['Copy', 'Reference'] });
     if (r.end) return;
     if (r.kw === 'Copy') { copy = true; continue; }
     let v = r.p ? (rot ? ang(b, r.p) : dist(b, r.p)) : rot ? (r.n || 0) * D2R : r.n;
     if (r.kw === 'Reference') {
-      const ref = async (msg, one) => { const q = await eng.ask(msg, { base: b, num: true, kws: ['Points'] }); if (q.n != null) return rot ? q.n * D2R : q.n; if (q.end) return rot ? 0 : 1; const a = q.p || await eng.point(b); if (one && !q.kw) return rot ? ang(b, a) : dist(b, a); const c = await eng.point(a); return rot ? ang(a, c) : dist(a, c); };
+      const ref = async (msg, one) => { const q = await eng.ask(msg, { base: b, num: true, angle: rot ? 'dir' : null, kws: ['Points'] }); if (q.n != null) return rot ? q.n * D2R : q.n; if (q.end) return rot ? 0 : 1; const a = q.p || await eng.point(b); if (one && !q.kw) return rot ? ang(b, a) : dist(b, a); const c = await eng.point(a); return rot ? ang(a, c) : dist(a, c); };
       const o = await ref(t('Referans: ')), n = await ref(t('Yeni değer: '), true); v = rot ? n - o : n / o;
     }
     if (!rot && !(v > 0 && Number.isFinite(v))) throw new LispError(t('ölçek sıfırdan büyük olmalı'));
@@ -323,14 +323,14 @@ async function insert(eng) {
   while (!p) {
     const r = await eng.ask(t('Ekleme noktası: '), { kws: ['Scale', 'X', 'Y', 'Z', 'Rotate', 'Basepoint'] });
     if (r.end) return;
-    if (r.p) p = r.p; else if (r.kw === 'Scale') sx = sy = await eng.val(t('Ölçek: '), { def: 1 }); else if (r.kw === 'X') sx = await eng.val(t('X ölçeği: '), { def: 1 }); else if (r.kw === 'Y') sy = await eng.val(t('Y ölçeği: '), { def: 1 }); else if (r.kw === 'Rotate') rot = (await eng.val(t('Açı: '), { def: 0 })) * D2R; else if (r.kw === 'Z') await eng.val('', { def: 1 }); else throw new LispError(t('INSERT: bilinmeyen seçenek "{tok}"', { tok: r.kw }));
+    if (r.p) p = r.p; else if (r.kw === 'Scale') sx = sy = await eng.val(t('Ölçek: '), { def: 1 }); else if (r.kw === 'X') sx = await eng.val(t('X ölçeği: '), { def: 1 }); else if (r.kw === 'Y') sy = await eng.val(t('Y ölçeği: '), { def: 1 }); else if (r.kw === 'Rotate') rot = (await eng.val(t('Açı: '), { def: 0, angle: 'dir' })) * D2R; else if (r.kw === 'Z') await eng.val('', { def: 1 }); else throw new LispError(t('INSERT: bilinmeyen seçenek "{tok}"', { tok: r.kw }));
   }
   if (explode) { if (sx == null) sx = sy = await eng.val(t('Ölçek: '), { base: p, def: 1 }); }
   else {
     if (sx == null) { const r = await eng.ask(t('X ölçeği <1>: '), { base: p, num: true, kws: ['Corner', 'XYZ'] }); if (r.kw === 'XYZ') { sx = await eng.val(t('X ölçeği: '), { def: 1 }); sy = await eng.val(t('Y ölçeği: '), { def: sx }); await eng.val(t('Z ölçeği: '), { def: sx }); } else if (r.kw) { const q = await eng.point(p); sx = q[0] - p[0]; sy = q[1] - p[1]; } else if (r.p) { sx = r.p[0] - p[0]; sy = r.p[1] - p[1]; } else sx = r.end ? 1 : r.n; }
     if (sy == null) sy = await eng.val(t('Y ölçeği <X>: '), { base: p, def: sx });
   }
-  if (rot == null) { const r = await eng.ask(t('Açı <0>: '), { base: p, num: true }); rot = r.p ? ang(p, r.p) : (r.n || 0) * D2R; }
+  if (rot == null) { const r = await eng.ask(t('Açı <0>: '), { base: p, num: true, angle: 'dir' }); rot = r.p ? ang(p, r.p) : (r.n || 0) * D2R; }
   // ATTREQ 1: sabit/ön ayarlı olmayan her öznitelik için istem (sıra bloktaki tanım sırası)
   const defs = explode ? [] : attdefList(D.blocks.get(name)).filter((d) => !d.modes?.constant), values = {};
   if (Number(eng.getVar('ATTREQ') ?? 1)) for (const d of defs) { if (d.modes?.preset) continue; if (await eng.scriptEnd()) break; const v = await eng.line(`${d.prompt || d.tag} <${d.def ?? d.value ?? ''}>: `); if (v != null && v !== '') values[d.tag] = v; }
@@ -352,7 +352,7 @@ async function block(eng) {
 
 async function style(eng) {
   const D = eng.doc, name = await eng.str(t('Yazı stili: '), { def: String(eng.getVar('TEXTSTYLE') || 'Standard') }), old = styleOf(eng, name), k = name.toUpperCase();
-  const font = await eng.str(t('Yazı tipi dosyası: '), { def: old?.font || 'txt.shx' }), h = await eng.val(t('Yükseklik: '), { def: old?.fixedHeight || 0 }), w = await eng.val(t('Genişlik çarpanı: '), { def: old?.widthFactor || 1 }), ob = await eng.val(t('Eğiklik açısı: '), { def: (old?.obliqueAngle || 0) / D2R });
+  const font = await eng.str(t('Yazı tipi dosyası: '), { def: old?.font || 'txt.shx' }), h = await eng.val(t('Yükseklik: '), { def: old?.fixedHeight || 0 }), w = await eng.val(t('Genişlik çarpanı: '), { def: old?.widthFactor || 1 }), ob = await eng.val(t('Eğiklik açısı: '), { def: (old?.obliqueAngle || 0) / D2R, angle: 'size' });
   const yes = /^[_.]*(Y|YES|E|EVET|N|NO|H|HAYIR)$/i, back = await eng.trailing(t('Ters [Y/N] <N>: '), yes), upd = await eng.trailing(t('Baş aşağı [Y/N] <N>: '), yes), isY = (s) => /^[_.]*[YE]/i.test(s || '');
   let vert = false; if (/\.shx(,|$)|^[^.]+$/i.test(font)) vert = isY(await eng.trailing(t('Dikey [Y/N] <N>: '), yes));
   const [f, big = ''] = font.split(',').map((s) => s.trim());

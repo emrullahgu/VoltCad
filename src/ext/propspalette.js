@@ -4,7 +4,8 @@ import { registerSysvar, registerPropsPalette, registerXdataField, registerDxfFi
 import { t, tn } from '../i18n.js';
 import { propsModel, applyField } from '../props/model.js';
 import { editorCtx } from '../props/registry.js';
-import { fieldControl, numText, VARIES } from '../props/ui.js';
+import { fieldControl, unitText, VARIES } from '../props/ui.js';
+import { unitsOf, areaText, UNIT_NAMES } from '../units.js';
 import { colorText, colorOk, currentVar, parseTrans, transOk, lwFromCel, celFromLw, LW_OPTIONS, BYLAYER, BYBLOCK, CURRENT_DEFAULTS } from '../props/common.js';
 import { celFinalize } from '../props/dxfcel.js';
 import { SYSVARS, toNumber } from '../sysvars.js';
@@ -52,10 +53,9 @@ function roText(H, def, f) {
   if (def.kind === 'color') return colorText(v);
   if (def.kind === 'enum' || def.kind === 'lw') return (def.opts?.(null, null) || []).find(([k]) => k === v)?.[1] ?? String(v);
   if (typeof v !== 'number') return String(v ?? '');
-  const u = def.unit === 'A' ? H.editor.unitName() : '';
-  return numText(v) + (u ? ` ${u}²` : '');
+  return def.unit === 'A' ? areaText(H.editor.doc, v) : unitText(def, v, H.editor.doc);
 }
-const labelOf = (def) => (def.unit === 'deg' ? `${def.label} (°)` : def.label);
+const labelOf = (def) => (def.unit === 'deg' && unitsOf(getHost()?.editor?.doc).aunits === 0 ? `${def.label} (°)` : def.label);
 
 function category(h, key, title, rows) {
   const d = h('details', { class: 'props-cat', open: !pal.closed.has(key) }, h('summary', { class: 'section-title' }, title), h('div', { class: 'prop-grid' }, ...rows.flat()));
@@ -124,8 +124,9 @@ function emptyPanel(H, redraw) {
   const ro = (label, v) => row(h, label, h('div', { class: 'ro' }, v));
   const v = r.view, c = ed.ucs ? ed.toU([v.cx, v.cy]) : [v.cx, v.cy];
   const view = [ro(t('Merkez X'), numText(c[0])), ro(t('Merkez Y'), numText(c[1])), ro(t('Yükseklik'), numText(r.H / v.s)), ro(t('Genişlik'), numText(r.W / v.s))];
-  const unit = h('select', { 'data-key': 'c-unit', 'aria-label': t('Birim'), onchange: () => { model.units = doc.units = UNITS[unit.selectedIndex][0]; model.dirty = true; H.toast(t('Ölçüm birimi: {unit}', { unit: ed.unitName() })); redraw(); } },
-    ...UNITS.map(([k, l]) => h('option', { selected: doc.units === k }, l)));
+  const units = UNITS.some(([k]) => k === doc.units) ? UNITS : [...UNITS, [doc.units, UNIT_NAMES[doc.units] || String(doc.units)]];
+  const unit = h('select', { 'data-key': 'c-unit', 'aria-label': t('Birim'), onchange: () => { model.units = doc.units = units[unit.selectedIndex][0]; model.dirty = true; H.toast(t('Ölçüm birimi: {unit}', { unit: ed.unitName() })); redraw(); } },
+    ...units.map(([k, l]) => h('option', { selected: doc.units === k }, l)));
   const drawing = [ro(t('Dosya'), app.fileName || '—'), ro(t('Nesne'), H.fmt(doc.items.size, 0)), row(h, t('Birim'), unit)];
   const size = sizeText(doc, H.fmt);
   if (size != null) drawing.push(row(h, t('Boyut'), h('div', { class: 'ro', 'data-size': '1' }, size)));

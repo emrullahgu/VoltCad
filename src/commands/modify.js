@@ -1,5 +1,6 @@
 // Ü1.10 — Düzenleme komutları (AutoCAD istem sırası ve seçenekleri). Tablo: docs/features/komut-esligi.md
 // MOVE, COPY, STRETCH, BREAK, JOIN, LENGTHEN, ALIGN (PEDIT: pedit.js)
+import { uL, uA, unDeg } from '../units.js';
 import { t, tn } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { KW } from './kw.js';
@@ -278,7 +279,7 @@ export function lengthenTool(ed) {
       const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => !!lengthOf(it.e));
       if (id == null) { msg(ed, t('Çizgi, yay, elips yayı, spline ya da açık polyline seçin')); return; }
       const m = len(ed.doc.items.get(id).e);
-      msg(ed, m.angle == null ? t('Geçerli uzunluk: {len}', { len: fmt(m.length, 4) }) : t('Geçerli uzunluk: {len}, kapsanan açı: {a}°', { len: fmt(m.length, 4), a: fmt(m.angle, 4) }));
+      msg(ed, m.angle == null ? t('Geçerli uzunluk: {len}', { len: uL(ed, m.length) }) : unDeg(t('Geçerli uzunluk: {len}, kapsanan açı: {a}°', { len: uL(ed, m.length), a: uA(ed, m.angle) })));
       measure();
     },
   });
@@ -293,10 +294,10 @@ export function lengthenTool(ed) {
   function option(id) {
     st.mode = id;
     if (id === 'delta') ask(t('Fark uzunluğunu girin'), { ...distOpts(ed, tl, { title, default: st.delta, onValue: (v) => { st.delta = v; change('delta'); return true; } }), keywords: [KW.angle],
-      onKeyword: () => ask(t('Fark açısını girin'), { inputKind: 'angle', default: st.deltaA, onValue: (v) => { st.deltaA = v; change('deltaA'); return true; } }) });
+      onKeyword: () => ask(t('Fark açısını girin'), { inputKind: 'angle', angle: 'size', default: st.deltaA, onValue: (v) => { st.deltaA = v; change('deltaA'); return true; } }) });
     else if (id === 'percent') ask(t('Yüzde uzunluğu girin'), { inputKind: 'real', positive: true, default: st.percent, onValue: (v) => { st.percent = v; change('percent'); return true; } });
     else if (id === 'total') ask(t('Toplam uzunluğu belirtin'), { ...distOpts(ed, tl, { title, positive: true, default: st.total, onValue: (v) => { st.total = v; change('total'); return true; } }), keywords: [KW.angle],
-      onKeyword: () => ask(t('Toplam açıyı belirtin'), { inputKind: 'angle', positive: true, default: st.totalA, onValue: (v) => { st.totalA = v; change('totalA'); return true; } }) });
+      onKeyword: () => ask(t('Toplam açıyı belirtin'), { inputKind: 'angle', angle: 'size', positive: true, default: st.totalA, onValue: (v) => { st.totalA = v; change('totalA'); return true; } }) });
     else change('dynamic');
   }
   const after = (kind, e, p) => (kind === 'deltaA' ? lengthenArcAngle(e, 'delta', st.deltaA, p) : kind === 'totalA' ? lengthenArcAngle(e, 'total', st.totalA, p) : lengthenCurve(e, kind, st[kind], p));

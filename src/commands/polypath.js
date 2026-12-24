@@ -106,7 +106,7 @@ export function polyPath(ed, tl, c) {
   }
   const included = (go) => {
     const chk = (a) => { if (!a || Math.abs(a) >= Math.PI * 2 - 1e-12) { msg(ed, t('Açı 0 ile ±360 arasında olmalı.'), true); return true; } go(a); return true; };
-    sub(t('Kapsanan açıyı belirtin'), { inputKind: 'angle', points: true, onValue: (d) => chk((d * Math.PI) / 180), onPoint: (p) => chk(ang(S.base || cur(), p)) });
+    sub(t('Kapsanan açıyı belirtin'), { inputKind: 'angle', angle: 'rot', points: true, onValue: (d) => chk((d * Math.PI) / 180), onPoint: (p) => chk(ang(S.base || cur(), p)) });
   };
   function askAngle() {
     included((a) => pointPrompt(t('Yayın bitiş noktasını belirtin'), (p) => ({ q: p, b: Math.tan(a / 4) }), {

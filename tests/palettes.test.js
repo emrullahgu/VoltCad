@@ -417,8 +417,9 @@ test('birim dönüşümü (INSUNITS): mm→m 0,001; in→mm 25,4; ft→in 12; bi
   close(P.unitFactor(10, 2), 3);                 // yd = 3 ft
   assert.equal(P.unitFactor(0, 4), 1);
   assert.equal(P.unitFactor(4, 4), 1);
-  assert.equal(P.unitFactor(18, 4), 1);          // AU: çarpan tanımlı değil → 1 (uyarıyla)
-  assert.equal(P.unitUnconverted(18, 4), true);
+  close(P.unitFactor(21, 6), 1200 / 3937);       // ABD ölçme fiti (r5-birimler: 1–24 tanımlı)
+  assert.equal(P.unitFactor(99, 4), 1);          // tanımsız kod: çarpan yok → 1 (uyarıyla)
+  assert.equal(P.unitUnconverted(99, 4), true);
   assert.equal(P.unitUnconverted(0, 4), false);  // birimsiz: AutoCAD gibi ölçeklenmez, uyarı yok
   assert.equal(P.unitUnconverted(4, 6), false);
 });

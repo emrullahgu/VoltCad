@@ -17,7 +17,7 @@ import { defLinesOf, gradientDxfPairs } from './hatchpat.js';
 import { pathVertices } from './hatchgeom.js';
 import { decodeMesh, xfMesh, polyfaceChunks } from './kernel3d/mesh.js'; // d3a/kernel3d: VSOLID → POLYFACE MESH
 import { isOle, olePairsFromDwg } from './ole.js'; // u2-1-ole: DWG OLE2FRAME → DXF
-import { layerColorPairs, layerTrPairs, TR_APP, entityTrCode, blockProps, blockXdataPairs, pagePlotPairs, pageXItems } from './dxf/tableprops.js'; // katman / blok / sayfa ayarı kayıtları
+import { layerColorPairs, layerTrPairs, TR_APP, layerDescPairs, DESC_APP, entityTrCode, blockProps, blockXdataPairs, pagePlotPairs, pageXItems } from './dxf/tableprops.js'; // katman / blok / sayfa ayarı kayıtları
 import { docPageSetups, isModelSetup } from './plot/pagesetup.js';
 import { unitToMeter } from './calc.js';
 import { isNativeDim, nativeBlockRefs } from './dxf/nativerec.js'; // Ü2.10b
@@ -196,7 +196,7 @@ function writeDxf(doc, opts) {
   const haveLy = tableNames('LAYER');
   const plotStyle = (() => { const i = find((p, k) => p[0] === 0 && p[1] === 'LAYER'); const j = find((p) => p[0] === 390, i); return j > 0 ? P[j][1] : null; })();
   const lyRecs = [];
-  let trApp = false;
+  let trApp = false, descApp = false;
   /** Katman kaydının gövdesi (2'den sonrası): renk ikiz indeksiyle (L.aci), çizdirilmeyen katman 290 = 0, saydamlık XDATA'sı */
   const layerBody = (L, noPlot) => {
     const r = [[70, String((L.frozen ? 1 : 0) | (L.vpFrozenNew ? 2 : 0) | (L.locked ? 4 : 0))], ...layerColorPairs(L), [6, ltName(L.lt || 'CONTINUOUS')]];
@@ -205,6 +205,8 @@ function writeDxf(doc, opts) {
     if (plotStyle) r.push([390, plotStyle]);
     const tr = layerTrPairs(L);
     if (tr.length) { trApp = true; r.push(...tr); }
+    const ds = layerDescPairs(L, enc);
+    if (ds.length) { descApp = true; r.push(...ds); }
     return r;
   };
   for (const L of doc.layers.values()) {
@@ -224,6 +226,7 @@ function writeDxf(doc, opts) {
   }
   addRecords('LAYER', lyRecs);
   if (trApp) ensureApp(TR_APP);
+  if (descApp) ensureApp(DESC_APP);
 
   // ---------- Blok kayıtları ----------
   const brT = tableRange('BLOCK_RECORD');
@@ -294,11 +297,11 @@ function writeDxf(doc, opts) {
     if (ref) return ref.name;
     if (!e._native) return 'Standard';
     const txt = e._dimTxt || 2.5, asz = e._dimAsz || txt;
-    const key = [txt, asz, e._dimExo ?? txt * 0.25, e._dimExe ?? txt * 0.5, e._prec ?? 2, e._dsep || ',', e._lfac || 1, e._suffix || '', e._tick ? 1 : 0, e._aprec ?? 0].join('|');
+    const key = [txt, asz, e._dimExo ?? txt * 0.25, e._dimExe ?? txt * 0.5, e._prec ?? 2, e._dsep || ',', e._lfac || 1, e._suffix || '', e._tick ? 1 : 0, e._aprec ?? 0, e._lunit || 2, e._aunit || 0].join('|');
     if (dimStyles.has(key)) return dimStyles.get(key).name;
     let n = 1, name = 'VOLTCAD'; // Ü2.10b: kaynağın aynı adlı kaydıyla çakışmaz
     while (doc._nat?.ds?.[name] || [...dimStyles.values()].some((d) => d.name === name)) name = `VOLTCAD_${++n}`;
-    dimStyles.set(key, { name, txt, asz, exo: e._dimExo ?? txt * 0.25, exe: e._dimExe ?? txt * 0.5, prec: e._prec ?? 2, dsep: e._dsep || ',', lfac: e._lfac || 1, suffix: e._suffix || '', tick: !!e._tick, aprec: e._aprec ?? 0 });
+    dimStyles.set(key, { name, txt, asz, exo: e._dimExo ?? txt * 0.25, exe: e._dimExe ?? txt * 0.5, prec: e._prec ?? 2, dsep: e._dsep || ',', lfac: e._lfac || 1, suffix: e._suffix || '', tick: !!e._tick, aprec: e._aprec ?? 0, lunit: e._lunit || 2, aunit: e._aunit || 0 });
     return name;
   }
 
@@ -809,7 +812,7 @@ function writeDxf(doc, opts) {
       const r = tpl.map((x) => [...x]);
       const set = (code, v) => { const i = r.findIndex((x) => x[0] === code); if (i >= 0) r[i][1] = v; else r.push([code, v]); };
       set(105, H()); set(2, d.name); set(40, num(1)); set(41, num(d.asz)); set(42, num(d.exo)); set(44, num(d.exe)); set(140, num(d.txt)); set(144, num(d.lfac));
-      set(142, num(d.tick ? d.asz : 0)); set(271, String(d.prec)); set(179, String(d.aprec)); set(278, String(d.dsep.charCodeAt(0))); set(3, d.suffix ? enc('<>' + d.suffix) : '');
+      set(142, num(d.tick ? d.asz : 0)); set(271, String(d.prec)); set(179, String(d.aprec)); set(277, String(d.lunit)); set(275, String(d.aunit)); set(278, String(d.dsep.charCodeAt(0))); set(3, d.suffix ? enc('<>' + d.suffix) : '');
       set(147, num(d.txt * 0.25)); set(77, '1'); set(73, '0'); set(74, '0');
       recs.push(r);
     }

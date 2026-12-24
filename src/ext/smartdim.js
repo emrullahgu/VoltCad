@@ -5,6 +5,8 @@
 //   DBA / DCO  son (veya seçilen) doğrusal/hizalı/açısal/koordinat ölçüden zincir; S taban ölçüsü seç · U geri al
 //   QDIM  seçili geometri → C sürekli · S kademeli · B taban · O koordinat · R yarıçap · D çap · P referans noktası
 //   DIMDLI  taban çizgisi aralığı (0: otomatik = 1,5 × ölçü yazı yüksekliği)
+import { dimIsUnit, dimAngleText } from '../units.js';
+import { dimText } from '../geometry.js';
 import { registerCommand, registerTool, registerMenuItem, getHost } from '../ext-api.js';
 import { linePath, previewEntity, drawLabel } from '../editor.js';
 import { polySegmentAt } from '../measuregeom.js';
@@ -123,7 +125,7 @@ function drawPick(ctx, r, pk) {
   ctx.restore();
 }
 const prev = (ctx, r, ed, e) => { if (e) previewEntity(ctx, r, ed, e); };
-const valText = (e) => { const v = dimValue(e); if (v == null) return ''; return e._kind === 'ang' ? `${fmt(v, 2)}°` : fmt(v); };
+const valText = (e) => { const v = dimValue(e); if (v == null) return ''; return e._kind === 'ang' ? (e._aunit ? dimAngleText(v, e._aunit, e._aprec ?? 0, e._dsep) : `${fmt(v, 2)}°`) : dimIsUnit(e._lunit) ? dimText({ ...e, text: '' }, v) : fmt(v); };
 
 /** Yazı geçersiz kılma isteği (T): '<>' ölçü değeri; boş Enter: otomatik */
 function askText(ed, tt, backPrompt) {

@@ -8,6 +8,7 @@
 // Varlık üzerinde: _fld (alan şablonu = alan kodlu özgün metin), _fldv (son değerlendirilen metin), _fldc (alan başına önbellek:
 // kayıt/çizdirme tarihi), hedef nesnede _fid (kalıcı alan kimliği). Yazının kendisi (text) her zaman değerlendirilmiş metindir:
 // ekran, PDF ve DXF/DWG okuyucuları değeri görür; şablon DXF'te VOLTCAD_FIELD XDATA'sı ile taşınır.
+import { formatLength, formatAngle, formatDirection, unitsOf } from './units.js';
 import { tameAngle } from './angle.js'; // Ü7
 import { entityAreaInfo, bulgePolyInfo, ellipseArcLength } from './measuregeom.js';
 import { unitToMeter } from './calc.js';
@@ -291,6 +292,7 @@ const UNIT_LABEL = { MM: 'mm', CM: 'cm', DM: 'dm', M: 'm', KM: 'km', MM2: 'mm²'
 /**
  * Sayı biçimi → {prec, dsep, th, pre, suf, factor, sci, pad, zs}.
  * AutoCAD kodları: %luN (1 bilimsel, 2 ondalık), %prN (hane), %ct8[k] (çarpan), %dsNN (ondalık ayırıcı ASCII: 44 ',', 46 '.'),
+ *   %lu3 mühendislik, %lu4 mimari, %lu5 kesirli, %lu6 çizim birimi; %au0–4 açı birimi, %au5 çizim birimi,
  *   %thNN (binlik ayırıcı ASCII), %ps[ön,son] (önek/sonek), %zs8 (sondaki sıfırları at).
  * VoltCAD belirteçleri (; veya boşlukla): hane sayısı (2), dolgu (00 → en az 2 basamak), birim dönüşümü (mm cm m km / mm2 cm2 m2 ha km2),
  *   '+' (birim adını ekle), ',' veya '.' (ondalık ayırıcı), BINLIK (binlik ayırıcı), KISA (sondaki sıfırları at).
@@ -301,7 +303,8 @@ export function parseNumberFormat(fmt, ctx = {}, { syntax = 'vc', prec = 2 } = {
   const f = String(fmt || '');
   if (f.includes('%')) {
     let m;
-    if ((m = /%lu(\d)/.exec(f))) o.sci = m[1] === '1';
+    if ((m = /%lu(\d)/.exec(f))) { const k = m[1] === '6' ? ctx.unitCfg?.lunits ?? 2 : +m[1]; o.sci = k === 1; if (k >= 3 && k <= 5) o.lu = k; }
+    if ((m = /%au(\d)/.exec(f))) o.au = m[1] === '5' ? ctx.unitCfg?.aunits ?? 0 : +m[1];
     if ((m = /%pr(\d+)/.exec(f))) o.prec = Math.min(15, +m[1]);
     if ((m = /%ct\d*\[([^\]]*)\]/.exec(f)) && Number.isFinite(+m[1])) o.factor = +m[1];
     if ((m = /%ds(\d+)/.exec(f))) o.dsep = String.fromCharCode(+m[1]);
@@ -337,7 +340,9 @@ export function formatNumber(v, o) {
   const x = Number(v) * (o.factor ?? 1);
   if (!Number.isFinite(x)) return BAD;
   let s;
-  if (o.sci) s = x.toExponential(o.prec).replace('.', o.dsep);
+  if (o.lu) s = formatLength(x, { lunits: o.lu, luprec: Math.min(8, o.prec) }, { dsep: o.dsep }); // %lu3 mühendislik, %lu4 mimari, %lu5 kesirli
+  else if (o.au >= 1 && o.au <= 4) { const u = { aunits: o.au, auprec: Math.min(8, o.prec), angbase: 0, angdir: 0 }; s = (o.au === 4 ? formatDirection : formatAngle)(x, u, { dsep: o.dsep, fixed: !o.zs }); }
+  else if (o.sci) s = x.toExponential(o.prec).replace('.', o.dsep);
   else {
     s = Math.abs(x) < 1e21 ? x.toFixed(o.prec) : String(x);
     if (/^-0(\.0*)?$/.test(s)) s = s.slice(1);
@@ -625,7 +630,7 @@ export function contextFor(modelDoc, sp, base = {}, extra = {}) {
   const unitMm = unitToMeter(modelDoc.units) * 1000;
   return {
     now: new Date(), file: { name: modelDoc.name || '', path: null }, project: {}, custom: {}, login: '',
-    ...base, ...extra, units: modelDoc.units ?? 4,
+    ...base, ...extra, units: modelDoc.units ?? 4, unitCfg: unitsOf(modelDoc),
     sheet: sp.layout ? { name: sp.layout.name, number: sp.index + 1, count: n } : { name: 'Model', number: '', count: n },
     scales: sp.layout ? viewportScales(sp.layout.viewports, unitMm / layoutUnitMm(modelDoc, sp.layout.name)) : [],
   };

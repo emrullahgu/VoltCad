@@ -217,7 +217,7 @@ async function dimension(eng) {
     else throw new LispError(t('bu nesne ölçülendirilemez'));
   } else { p1 = r0.p; p2 = await eng.point(p1, t('İkinci uzatma çizgisi başlangıcı: ')); }
   let text = '', textRot = null, rot = null, c = null;
-  const angle = async (msg) => { const q = await eng.ask(msg, { base: p1, num: true }); return q.p ? ang(p1, q.p) : (q.n || 0) * D2R; };
+  const angle = async (msg) => { const q = await eng.ask(msg, { base: p1, num: true, angle: 'dir' }); return q.p ? ang(p1, q.p) : (q.n || 0) * D2R; };
   while (!c) {
     const r = await eng.ask(t('Ölçü çizgisi konumu: '), { base: p2, kws: aligned ? ['Mtext', 'Text', 'Angle'] : ['Mtext', 'Text', 'Angle', 'Horizontal', 'Vertical', 'Rotated'] });
     if (r.end) return;
@@ -235,7 +235,7 @@ async function dimension(eng) {
 async function dimedit(eng) {
   const D = eng.doc, k = eng.opt(await eng.str(t('Ölçü düzenleme [Home/New/Rotate/Oblique] <Home>: '), { def: 'H' })); let fn;
   if (/^N/.test(k)) { const s = await eng.str(t('Ölçü metni <{v}>: ', { v: '<>' }), { def: '<>' }); fn = (e) => { e.text = s === '<>' ? '' : s; }; }
-  else if (/^R/.test(k)) { const a = (await eng.val(t('Metin açısı: '), { def: 0 })) * D2R; fn = (e) => { if (a) e.textRotation = a; else delete e.textRotation; }; }
+  else if (/^R/.test(k)) { const a = (await eng.val(t('Metin açısı: '), { def: 0, angle: 'dir' })) * D2R; fn = (e) => { if (a) e.textRotation = a; else delete e.textRotation; }; }
   else if (/^H/.test(k)) fn = (e) => { delete e.textRotation; if (e._native) delete e.textPoint; };
   else throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'DIMEDIT', tok: k }));
   const ids = eng.unlocked(await eng.selection()).filter((id) => D.items.get(id)?.e.type === 'DIMENSION'); if (ids.length) D.modifyIds(t('Ölçü düzenle'), ids, fn);
@@ -248,11 +248,11 @@ async function hatch(eng) {
   const ids = [], rings = [], seeds = [];
   const props = async () => {
     const nm = await eng.str(t('Desen adı <{v}>: ', { v: S.name }), { def: S.name }), u = eng.opt(nm);
-    if (u === 'U' || u === 'USER') { S.name = '_USER'; S.angle = await eng.val(t('Açı: '), { def: S.angle }); S.space = await eng.val(t('Aralık: '), { def: 1 }); S.dbl = YES.test((await eng.trailing(t('Çift tarama [Y/N] <N>: '), YN)) || ''); return; }
+    if (u === 'U' || u === 'USER') { S.name = '_USER'; S.angle = await eng.val(t('Açı: '), { def: S.angle, angle: 'size' }); S.space = await eng.val(t('Aralık: '), { def: 1 }); S.dbl = YES.test((await eng.trailing(t('Çift tarama [Y/N] <N>: '), YN)) || ''); return; }
     if (u === 'S' || u === 'SOLID') { S.name = 'SOLID'; return; }
     S.name = nm.replace(/^[*_.]+/, '').toUpperCase();
     if (!patOf(S.name)) throw new LispError(t('tarama deseni yok: {name}', { name: nm }));
-    S.scale = await eng.val(t('Ölçek: '), { def: S.scale }); S.angle = await eng.val(t('Açı: '), { def: S.angle });
+    S.scale = await eng.val(t('Ölçek: '), { def: S.scale }); S.angle = await eng.val(t('Açı: '), { def: S.angle, angle: 'size' });
     if (!(S.scale > 0)) throw new LispError(t('ölçek sıfırdan büyük olmalı'));
   };
   const objects = (list) => { for (const id of list) if (boundaryPathOf(D.items.get(id)?.e)) ids.push(id); else eng.say(t('Nesne kapalı bir sınır değil; atlandı.')); };
@@ -313,8 +313,8 @@ async function array(eng) {
   }
   if (!/^P/.test(k)) throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'ARRAY', tok: k }));
   const r = await eng.ask(t('Dizi merkezi: '), { kws: ['Base'] }), c = r.p || (await eng.point(), await eng.point());
-  const n0 = await eng.str(t('Öğe sayısı: '), { def: '' }), fill = await eng.val(t('Doldurma açısı <360>: '), { def: 360 }); let n = Math.round(Number(n0)) || 0, step;
-  if (!n) { step = await eng.val(t('Öğeler arası açı: ')); if (!step) throw new LispError(t('Öğe sayısı ya da öğeler arası açı gerekli')); step = Math.abs(step) * (fill < 0 ? -1 : 1); n = Math.floor(Math.abs(fill) / Math.abs(step) + 1e-9) + (Math.abs(fill) >= 360 ? 0 : 1); } else if (fill === 0) step = await eng.val(t('Öğeler arası açı: ')); else step = Math.abs(fill) >= 360 ? fill / n : fill / Math.max(1, n - 1);
+  const n0 = await eng.str(t('Öğe sayısı: '), { def: '' }), fill = await eng.val(t('Doldurma açısı <360>: '), { def: 360, angle: 'rot' }); let n = Math.round(Number(n0)) || 0, step;
+  if (!n) { step = await eng.val(t('Öğeler arası açı: '), { angle: 'size' }); if (!step) throw new LispError(t('Öğe sayısı ya da öğeler arası açı gerekli')); step = Math.abs(step) * (fill < 0 ? -1 : 1); n = Math.floor(Math.abs(fill) / Math.abs(step) + 1e-9) + (Math.abs(fill) >= 360 ? 0 : 1); } else if (fill === 0) step = await eng.val(t('Öğeler arası açı: '), { angle: 'size' }); else step = Math.abs(fill) >= 360 ? fill / n : fill / Math.max(1, n - 1);
   if (!(n >= 2) || n * ids.length > 100000) throw new LispError(t('Dizi 2 ile 100000 arasında öğe içermeli'));
   const turn = !/^[_.]*(N|H)/i.test((await eng.trailing(t('Nesneler döndürülsün mü [Y/N] <Y>: '), YN)) || 'Y'), es = ids.map((id) => D.items.get(id)).filter(Boolean);
   // döndürülmeyen kümede baz nokta: ilk nesnenin kutusunun ortası
@@ -344,7 +344,7 @@ async function ucs(eng) {
   if (r.kw === 'Previous') return set(ed.ucsPrev ?? null);
   if (r.kw === 'New') return ucs(eng);
   if (r.kw === 'View') return undefined; // plan görünümde ekran düzlemi zaten XY
-  if (r.kw === 'Z') { const q = await eng.ask(t('Z ekseni çevresinde dönüş <90>: '), { num: true, base: cur.o }); return set({ o: cur.o, a: cur.a + (q.p ? ang(cur.o, q.p) : (q.n ?? 90) * D2R) }); }
+  if (r.kw === 'Z') { const q = await eng.ask(t('Z ekseni çevresinde dönüş <90>: '), { num: true, base: cur.o, angle: 'rot' }); return set({ o: cur.o, a: cur.a + (q.p ? ang(cur.o, q.p) : (q.n ?? 90) * D2R) }); }
   if (r.kw === 'Origin') { const p = await eng.point(null, t('Yeni başlangıç: ')); return set({ o: [p[0], p[1]], a: cur.a }); }
   if (r.kw === 'OBject' || r.kw === 'Entity') { const s = await pick(eng, t('Nesne seçin: ')), e = s.id != null && eng.doc.items.get(s.id).e; if (e?.type !== 'LINE') throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'UCS', tok: e?.type || r.kw })); let a = e.startPoint, b = e.endPoint; if (Math.hypot(s.p[0] - b.x, s.p[1] - b.y) < Math.hypot(s.p[0] - a.x, s.p[1] - a.y)) [a, b] = [b, a]; return set({ o: [a.x, a.y], a: Math.atan2(b.y - a.y, b.x - a.x) }); }
   if (r.kw && r.kw !== '3point') throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'UCS', tok: r.kw }));
@@ -432,7 +432,7 @@ async function attdef(eng) {
   const J = { L: [0, 0], C: [1, 0], R: [2, 0], M: [4, 0], TL: [0, 3], TC: [1, 3], TR: [2, 3], ML: [0, 2], MC: [1, 2], MR: [2, 2], BL: [0, 1], BC: [1, 1], BR: [2, 1] };
   let p = null, j = J.L, style = String(eng.getVar('TEXTSTYLE') || 'Standard');
   while (!p) { const r = await eng.ask(t('Başlangıç noktası: '), { kws: ['Justify', 'Style', ...Object.keys(J)], exact: true }); if (r.end) return; if (r.p) p = r.p; else if (r.kw === 'Style') style = await eng.str(t('Yazı stili: ')); else { const q = r.kw === 'Justify' ? eng.opt(await eng.str(t('Yaslama: '))) : r.kw; if (!J[q]) throw new LispError(t('TEXT: bilinmeyen yaslama "{tok}"', { tok: q })); j = J[q]; } }
-  const fixed = eng.doc.textStyles?.get(style.toUpperCase())?.fixedHeight, h = fixed > 0 ? fixed : await eng.val(t('Yükseklik: '), { base: p, def: Number(eng.getVar('TEXTSIZE')) || 2.5 }), a = await eng.ask(t('Açı: '), { base: p, num: true });
+  const fixed = eng.doc.textStyles?.get(style.toUpperCase())?.fixedHeight, h = fixed > 0 ? fixed : await eng.val(t('Yükseklik: '), { base: p, def: Number(eng.getVar('TEXTSIZE')) || 2.5 }), a = await eng.ask(t('Açı: '), { base: p, num: true, angle: 'dir' });
   let e; try { e = makeAttdef({ tag, prompt: pr, value: val, modes: { invisible: !!(fl & 1), constant: !!(fl & 2), verify: !!(fl & 4), preset: !!(fl & 8) }, lockPosition: !!(fl & 16), pt: p, height: h, rotation: a.p ? ang(p, a.p) : (a.n || 0) * D2R, halign: j[0], valign: j[1], styleName: style, ...eng.props() }); } catch (err) { throw new LispError(err.message); }
   eng.add(t('Öznitelik tanımı'), [{ ...eng.props(), ...e }]);
 }

@@ -160,7 +160,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false } = {})
     if (b.description?.trim?.()) o.description = b.description.trim();
     if (acadAnnoFlag(x2?.brs?.[String(b.name).trim().toUpperCase()]?.xd)) o._acAnno = o.annotative = true;
     if (dwgBlk && !/^\*(model|paper)_space/i.test(b.name)) {
-      if (b.insertionUnits > 0 && b.insertionUnits <= 20) o.units = b.insertionUnits;
+      if (b.insertionUnits > 0 && b.insertionUnits <= 24) o.units = b.insertionUnits;
       if (b.explodability === 0) o.explodable = false;
       if (b.scalability === 1) o.scaleUniform = true;
     }
@@ -221,7 +221,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false } = {})
   if (isDxf) fixViewportIds([out.entities, ...out.blocks.map((b) => b.entities)], out.x2?.vps); // u2-10a
   fixViewportTwist([out.entities, ...out.blocks.map((b) => b.entities)], out.x2);
   sortBlocks(out.blocks, out.x2?.sort); // u2-10a: blok içi çizim sırası, INSERT geometrisi (işçide ya da doc.load'da) kurulmadan önce
-  for (const [k, v] of Object.entries(cmdVars)) { try { out.header[k] = SYSVARS.normalize(k, v); } catch { /* aralık dışı değer: varsayılan kullanılır */ } }
+  for (const [k, v] of Object.entries(cmdVars)) { try { out.header[k] = SYSVARS.normalize(k, isDxf && SYSVARS.entry(k)?.fromDxf ? SYSVARS.entry(k).fromDxf(v) : v); } catch { /* aralık dışı değer: varsayılan kullanılır */ } }
   if (cel) Object.assign(out.header, cel);
   const cycles = blockCycles(out.blocks);
   if (cycles.length) out.warnings = cycles.map((c) => ({ code: 'blockCycle', blocks: c })); // ana taraf uyarı gösterir

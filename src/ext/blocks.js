@@ -38,6 +38,7 @@ import { dxfVerOf, dxfIdOf, idOfSaveFormat, formatLabel, lossLines } from '../sa
 import { satSolids } from '../dxf/upgrade.js';
 import { erasing, noteErased } from '../oops.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
+import { uAngleIn } from '../units.js';
 import { setPlacer, pushRecentBlock } from './contentsrc.js';
 import { renderBlocksPalette } from './blockspalette.js';
 
@@ -159,7 +160,7 @@ function withDlg(cls, fn) {
   return Promise.resolve(H.openDlg(fn)).finally(() => { if (cls) dlg?.classList.remove(cls); });
 }
 const row = (label, ...kids) => getHost().h('label', { class: 'row', style: 'gap:6px;align-items:center;margin:3px 0' }, getHost().h('span', { style: 'min-width:9em' }, label), ...kids);
-const unitOptions = (h, cur) => Object.entries(UNIT_NAMES).filter(([k]) => +k <= 17).map(([k, v]) => h('option', { value: k, selected: +k === +cur }, `${v}`));
+const unitOptions = (h, cur) => Object.entries(UNIT_NAMES).filter(([k]) => +k <= 17 || +k === +cur).map(([k, v]) => h('option', { value: k, selected: +k === +cur }, `${v}`));
 function pickInsert(ed, prompt, filter = () => true) {
   const ids = [...ed.sel].filter((id) => { const e = ed.doc.items.get(id)?.e; return e?.type === 'INSERT' && filter(e); });
   if (ids.length === 1) return Promise.resolve(ids[0]);
@@ -367,9 +368,9 @@ function placeTool(ed, st0, stage = null) {
       next();
     },
     onValue(s) {
-      const m = /^([AaÖöSs])?\s*(-?\d*[.,]?\d+)$/.exec(String(s).trim());
+      const m = /^([AaÖöSs])?\s*(-?\d*[.,]?\d+)$/.exec(String(s).trim()) || (phase === 'rot' ? /^([Aa])?\s*(.*\d.*)$/ : /^([Aa])\s*(.*\d.*)$/).exec(String(s).trim());
       if (!m || (!m[1] && phase === 'point')) return false;
-      const v = parseNum(m[2]), rot = m[1] ? /a/i.test(m[1]) : phase === 'rot';
+      const rot = m[1] ? /a/i.test(m[1]) : phase === 'rot', v = rot ? uAngleIn(ed, m[2]) : parseNum(m[2]);
       if (!Number.isFinite(v) || (!rot && !v)) return false;
       if (rot) setRot(v); else setScale(v);
       if (m[1]) ed.setPrompt(prompt()); else next();

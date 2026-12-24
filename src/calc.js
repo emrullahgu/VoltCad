@@ -9,6 +9,8 @@
 // X = 0 alındığında klasik formüle indirgenir:
 //   3F: %e = 100·P·L / (k·S·U²)      1F: %e = 200·P·L / (k·S·U²)
 
+import { UNIT_METERS } from './units.js';
+
 export const SECTIONS = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300];
 export const K = { Cu: 56, Al: 35 }; // m/(Ω·mm²) — yaygın proje kabulü (20 °C civarı)
 
@@ -52,7 +54,7 @@ export function minSection(o, limitPct) {
 
 /** Çizim birimi → metre çarpanı */
 export function unitToMeter(units) {
-  return { 1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01, 6: 1, 7: 1000 }[units] ?? 0.001;
+  return UNIT_METERS[units] ?? 0.001;
 }
 
 // ---------- Topraklama ----------

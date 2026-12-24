@@ -66,7 +66,7 @@ export const DOC_VARS = {
   INSUNITS: {
     type: 'int', desc: t('Çizim birimi (DXF 70: 4 = mm, 6 = m …)'), get: (d) => d.units ?? 4,
     normalize: (v) => { const n = Number(v); if (!(Number.isInteger(n) && n >= 0 && n <= 24)) throw new Error(t('INSUNITS 0–24 arası tamsayı olmalı')); return n; },
-    set: (d, v) => { d.units = v; if (d.header) d.header.INSUNITS = v; },
+    set: (d, v) => { const m = d._model || d; for (const x of new Set([d, m, ...(m.layouts || []).map((l) => l._doc)])) if (x) x.units = v; if (d.header) d.header.INSUNITS = v; }, // paftada da model birimi değişir
   },
 };
 

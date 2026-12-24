@@ -12,6 +12,7 @@ import { SYSVARS } from './sysvars.js';
 import { registry as EXT } from './ext-api.js';
 import { t, tn } from './i18n.js';
 import { parseCoord, coordPoint } from './cmdline/coord.js';
+import { unitsOf, convertInput, plainNumber } from './units.js'; // UNITS
 import { SELECT_KW, allIds, lastId, groupIds } from './selectobj.js'; // Ü3.2
 import { matchKeyword } from './prompt.js';
 import { addArea } from './selection.js'; // Ü3.4
@@ -217,13 +218,17 @@ export class CommandEngine {
     }
     return this.str(prompt, { def: '' });
   }
-  /** Sayı ya da (base varsa) baz noktaya uzaklık; Enter → def */
-  async val(prompt = t('Değer: '), { base = null, def } = {}) {
+  /** Yazılan açı → iç derece: mode 'dir' yön, 'rot' dönüş, 'size' büyüklük (AUNITS, ANGBASE, ANGDIR); LISP sayısı da yazılmış sayılır (AutoCAD) */
+  angleNum(tk, mode) { const v = convertInput(typeof tk === 'string' ? tk : plainNumber(Number(tk)), unitsOf(this.doc), { kind: 'angle', angle: mode }); return v ? Number(String(v).trim().replace(',', '.')) : NaN; }
+  /** Yazılan sayı / uzunluk (fit-inç, kesir: LUNITS) */
+  lengthNum(s) { const v = String(s).trim() === '' ? NaN : Number(String(s).trim().replace(',', '.')); if (!Number.isNaN(v)) return v; const c = convertInput(String(s), unitsOf(this.doc), { kind: 'distance' }); return c == null || !String(c).trim() ? NaN : Number(c); }
+  /** Sayı ya da (base varsa) baz noktaya uzaklık; Enter → def. angle: açı istemi (angleNum kipi), sonuç derece */
+  async val(prompt = t('Değer: '), { base = null, def, angle = null } = {}) {
     const tk = await this.raw(prompt);
     if (this.isEnd(tk) && def !== undefined) return def;
-    if (typeof tk === 'bigint' || typeof tk === 'number') return Number(tk);
+    if (typeof tk === 'bigint' || typeof tk === 'number') return angle ? this.angleNum(tk, angle) : Number(tk);
     if (base && (Array.isArray(tk) || (typeof tk === 'string' && /[<@]/.test(tk)))) { const p = Array.isArray(tk) ? toPoint(tk) : this.parsePoint(tk, base); return Math.hypot(p[0] - base[0], p[1] - base[1]); }
-    const v = tk === '' || tk == null ? NaN : Number(String(tk).trim().replace(',', '.'));
+    const v = tk === '' || tk == null ? NaN : angle ? this.angleNum(String(tk), angle) : this.lengthNum(tk);
     if (Number.isNaN(v)) throw new LispError(t('sayı bekleniyordu: "{tok}"', { tok: String(tk ?? '') }));
     return v;
   }
@@ -241,9 +246,9 @@ export class CommandEngine {
 
   /**
    * Nokta / seçenek / sayı istemi → {p} | {kw} | {n} | {end} | {scale}. kws: "CLose" büyük harfleri kısaltmadır;
-   * num: sayı kabul edilir. Yakalama geçersiz kılmaları (_non, _end, _mid …) sonraki noktaya uygulanır.
+   * num: sayı kabul edilir; angle: sayı açıdır (angleNum kipi), derece döner. Yakalama geçersiz kılmaları (_non, _end, _mid …) sonraki noktaya uygulanır.
    */
-  async ask(prompt, { base = null, kws = [], num = false, exact = false, scale = false } = {}) {
+  async ask(prompt, { base = null, kws = [], num = false, exact = false, scale = false, angle = null } = {}) {
     let snap = null;
     for (;;) {
       let tk = await this.next();
@@ -253,12 +258,12 @@ export class CommandEngine {
       }
       if (this.isEnd(tk)) return { end: true };
       if (Array.isArray(tk)) return { p: this.snapped(toPoint(tk), snap, base) };
-      if (typeof tk === 'bigint' || typeof tk === 'number') { if (num) return scale ? { scale: String(tk) } : { n: Number(tk) }; throw new LispError(t('nokta bekleniyordu: {tok}', { tok: String(tk) })); }
+      if (typeof tk === 'bigint' || typeof tk === 'number') { if (num) return scale ? { scale: String(tk) } : { n: angle ? this.angleNum(tk, angle) : Number(tk) }; throw new LispError(t('nokta bekleniyordu: {tok}', { tok: String(tk) })); }
       if (typeof tk !== 'string') { if (tk instanceof Ename || tk instanceof PickSet || tk?.name === undefined) throw new LispError(t('nokta bekleniyordu: {tok}', { tok: show(tk) })); tk = String(tk.name); }
       const u = this.opt(tk);
       for (const k of kws) { const full = k.toUpperCase(), ab = k.replace(/[^A-ZÇĞİÖŞÜ0-9]/g, ''); if (u === ab || u === full || (!exact && u.length > ab.length && full.startsWith(u))) return { kw: k }; }
       if (scale && /^\d*\.?\d+(x|xp)?$/i.test(u)) return { scale: u };
-      if (num && !/[,<@]/.test(tk)) { const v = Number(tk); if (!Number.isNaN(v)) return { n: v }; }
+      if (num && !/[,<@]/.test(tk)) { const v = angle ? this.angleNum(tk, angle) : this.lengthNum(tk); if (!Number.isNaN(v)) return { n: v }; }
       const m = /^[_.]*[A-Za-zÇĞİÖŞÜçğıöşü]/.test(tk) ? parseModeList(tk) : null;
       if (m != null) { snap = m; continue; }
       return { p: this.snapped(this.parsePoint(tk, base), snap, base) };
@@ -276,7 +281,7 @@ export class CommandEngine {
 
   parsePoint(s, base) {
     const b = base || this.host.lastPoint || [0, 0, 0];
-    const c = parseCoord(s); // "*x,y": dünya koordinatı (motor UCS kullanmaz)
+    const c = parseCoord(convertInput(s, unitsOf(this.doc)) ?? s); // "*x,y": dünya koordinatı (motor UCS kullanmaz); UNITS: 1'6",2' · @10<45d30' · ANGBASE / ANGDIR
     const p = c && coordPoint(c, { base: b });
     if (!p) throw new LispError(t('geçersiz nokta: "{s}"', { s }));
     if (p.length < 3) p.push(0);

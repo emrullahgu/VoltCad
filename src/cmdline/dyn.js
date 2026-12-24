@@ -10,7 +10,10 @@
 //   - Açı alanı 0–180° gösterilir ve imlecin bulunduğu yarıda ölçülür: imleç tabanın altındayken 30 yazmak 330° verir.
 //   - Yalnız uzunluk yazıp Enter: imleç yönünde doğrudan mesafe (izleme/polar yolu varsa yol boyunca).
 //   - "<45" açı geçersiz kılma: sonraki nokta 45° ışınına kilitlenir (DYN kapalıyken de çalışır; editor.js).
+import { unitsOf, isDecimal, isPlainAngle, convertInput, parseLength, parseAngle, formatLength, formatDirection, formatAngle, toUserAngle } from '../units.js';
+
 const D2R = Math.PI / 180;
+const STD_UNITS = unitsOf(null);
 
 export const DYN_BITS = Object.freeze({ POINTER: 1, DIM: 2 });
 
@@ -71,10 +74,11 @@ export function fieldKind(f, { pointPrompt, hasBase }) {
  * @param {string} str
  * @param {{hasBase: boolean, relative: boolean}} o relative: DYN işaretçi girişi açık ve DYNPICOORDS=0
  */
-export function pointInputText(str, { hasBase = false, relative = false } = {}) {
-  const s = String(str ?? '').trim().replace(/\s+/g, '');
+export function pointInputText(str, { hasBase = false, relative = false, units = STD_UNITS } = {}) {
+  const s = String(str ?? '').trim().replace(/(\d)\s+(?=\d+\/\d)/g, '$1-').replace(/\s+/g, ''); // 6 1/2 → 6-1/2 (61/2 değil)
   if (!hasBase || !relative || /^[#@*]/.test(s)) return s;
-  if (/^-?[\d.]+[,;]-?[\d.]+([,;]-?[\d.]+)?$/.test(s) || /^-?[\d.]+<-?[\d.]+$/.test(s)) return '@' + s;
+  const c = convertInput(s, units) ?? s; // 1'6",2' · 10<45d30' (UNITS)
+  if (/^-?[\d.]+[,;]-?[\d.]+([,;]-?[\d.]+)?$/.test(c) || /^-?[\d.]+<-?[\d.]+$/.test(c)) return '@' + s;
   return s;
 }
 
@@ -138,12 +142,42 @@ export function lockPoint(lock, base, p, { toU = (v) => v, toW = (v) => v } = {}
  */
 export class DynFields {
   /** @param {'xy'|'rxy'|'polar'|'ppolar'|'single'} kind */
-  constructor(kind) {
+  constructor(kind, units = STD_UNITS) {
     this.kind = kind;
+    this.u = units;
     this.n = kind === 'single' ? 1 : 2;
-    this.f = Array.from({ length: this.n }, () => ({ text: '', locked: false, abs: null }));
+    this.f = Array.from({ length: this.n }, () => ({ text: '', val: null, locked: false, abs: null }));
     this.active = 0;
   }
+
+  isAngle(i) { return isPolarKind(this.kind) && i === 1; }
+  /** ANGBASE/ANGDIR/kerterizde açı alanı 0–180° iç açı değil yöndür */
+  get dirMode() { return !!(this.u.angbase || this.u.angdir || this.u.aunits === 4); }
+  /** i. alana yazılan metnin değeri (uzunluk birimi / derece); sayı değilse null */
+  num(i, s) {
+    s = String(s ?? '').trim();
+    if (!s || /[,;<@#*]/.test(s)) return null;
+    if (this.isAngle(i)) {
+      if (isPlainAngle(this.u) && isNum(s)) return +s;
+      const v = parseAngle(s, this.u, this.dirMode ? 'dir' : 'size');
+      return Number.isFinite(v) && !/^[a-z]+$/i.test(s) ? v : null;
+    }
+    if (isNum(s)) return +s;
+    if (isDecimal(this.u) || !/\d/.test(s)) return null;
+    const v = parseLength(s, this.u);
+    return Number.isFinite(v) ? v : null;
+  }
+  /** Canlı değerin metni; ondalık/derecede null (çağıran fmtNum + ° yazar) */
+  liveText(i, v, ctx) {
+    if (this.isAngle(i)) {
+      if (isPlainAngle(this.u)) return null;
+      if (!this.dirMode) return formatAngle(v, this.u);
+      const d = this.delta(ctx) || [1, 0];
+      return formatDirection(Math.atan2(d[1], d[0]) / D2R, this.u);
+    }
+    return isDecimal(this.u) ? null : formatLength(v, this.u);
+  }
+  absAngle(v, du) { return this.dirMode ? v : sideAngle(v, du); }
 
   get anyLocked() { return this.f.some((x) => x.locked); }
 
@@ -171,10 +205,11 @@ export class DynFields {
     const b = String(buffer ?? '').trim();
     const f = this.f[this.active];
     if (b) {
-      if (!isNum(b)) return null;
-      f.text = b; f.locked = true;
-      if (isPolarKind(this.kind) && this.active === 1) f.abs = sideAngle(+b, ctx ? this.delta(ctx) : null);
-    } else if (f.locked) { f.locked = false; f.text = ''; f.abs = null; } // boşaltılmış kilitli alan çözülür
+      const v = this.num(this.active, b);
+      if (v == null) return null;
+      f.text = b; f.val = v; f.locked = true;
+      if (this.isAngle(this.active)) f.abs = this.absAngle(v, ctx ? this.delta(ctx) : null);
+    } else if (f.locked) { f.locked = false; f.text = ''; f.val = null; f.abs = null; } // boşaltılmış kilitli alan çözülür
     this.active = (this.active + (back ? this.n - 1 : 1)) % this.n;
     const g = this.f[this.active];
     return g.locked ? g.text : '';
@@ -182,7 +217,7 @@ export class DynFields {
 
   /** Virgül (xy/rxy): ilk alanda sayı yazılmışsa Y alanına geçer (AutoCAD). Dönüş tab() gibi; geçmezse null. */
   comma(buffer, ctx = null) {
-    if ((this.kind !== 'xy' && this.kind !== 'rxy') || this.active !== 0 || !isNum(buffer)) return null;
+    if ((this.kind !== 'xy' && this.kind !== 'rxy') || this.active !== 0 || this.num(0, buffer) == null) return null;
     return this.tab(buffer, ctx);
   }
 
@@ -197,7 +232,7 @@ export class DynFields {
   /** Alan değerleri: etkin alanda yazılan sayı, öteki alanlarda kilitli değer; yoksa null */
   values(buffer) {
     const b = String(buffer ?? '').trim();
-    return this.f.map((x, i) => (i === this.active ? (isNum(b) ? +b : null) : x.locked ? +x.text : null));
+    return this.f.map((x, i) => (i === this.active ? this.num(i, b) : x.locked ? x.val : null));
   }
 
   /**
@@ -205,7 +240,7 @@ export class DynFields {
    * @returns {{a?: number, len?: number, x?: number, y?: number, rel?: boolean}|null}
    */
   lock(ua = 0) {
-    const L = (i) => (this.f[i].locked && i !== this.active ? +this.f[i].text : null);
+    const L = (i) => (this.f[i].locked && i !== this.active ? this.f[i].val : null);
     const lk = {};
     if (isPolarKind(this.kind)) {
       if (L(0) != null) lk.len = L(0);
@@ -226,21 +261,22 @@ export class DynFields {
   compose(buffer, ctx) {
     const b = String(buffer ?? '').trim();
     // X kilitli, Y alanında "5,3" (3B): X önüne eklenir
-    if ((this.kind === 'xy' || this.kind === 'rxy') && this.active === 1 && this.f[0].locked && /^-?[\d.]+[,;]-?[\d.]+$/.test(b)) {
-      return { text: `${this.kind === 'rxy' ? '@' : ctx?.hasBase ? '#' : ''}${this.f[0].text},${b}` };
+    if ((this.kind === 'xy' || this.kind === 'rxy') && this.active === 1 && this.f[0].locked && /^-?[\d.]+[,;]-?[\d.]+$/.test(convertInput(b, this.u) ?? b)) {
+      return { text: `${this.kind === 'rxy' ? '@' : ctx?.hasBase ? '#' : ''}${isNum(this.f[0].text) ? this.f[0].text : numText(this.f[0].val)},${b}` };
     }
-    if (b && !isNum(b)) return { text: this.kind === 'single' ? b : pointInputText(b, ctx) }; // koordinat, seçenek, komut…
-    if (this.kind === 'single') return b ? { text: b } : { enter: true };
+    if (this.kind === 'single' && b) return { text: b };
+    if (b && this.num(this.active, b) == null) return { text: pointInputText(b, ctx) }; // koordinat, seçenek, komut…
+    if (this.kind === 'single') return { enter: true };
     const v = this.values(b);
     if (v.every((x) => x == null)) return { enter: true };
     if (isPolarKind(this.kind)) {
       const [len, ang] = v;
       if (ang == null) return { text: numText(len) }; // doğrudan mesafe: imleç yönünde (izleme/polar/açı kilidi yolu boyunca)
       const du = this.delta(ctx) || [1, 0];
-      const abs = this.active === 1 || this.f[1].abs == null ? sideAngle(ang, du) : this.f[1].abs;
+      const abs = this.active === 1 || this.f[1].abs == null ? this.absAngle(ang, du) : this.f[1].abs;
       const a = abs * D2R;
       const L = len != null ? len : Math.max(0, du[0] * Math.cos(a) + du[1] * Math.sin(a));
-      return { text: `@${numText(L)}<${numText(abs)}` };
+      return { text: `@${numText(L)}<${isPlainAngle(this.u) ? numText(abs) : `${numText(toUserAngle(abs, this.u))}d`}` }; // kullanıcının ölçtüğü derece: geçmiş ve makro kaydı yeniden aynı okunur
     }
     // Yalnız X alanında sayı, hiçbir alan kilitli değil: canlı Y eklenmez, metin olduğu gibi gider. Eski (spec'siz)
     // araçların sayı istemleri (ÇOKGEN kenar sayısı, BÖL parça sayısı, SEMBOL açısı) ve doğrudan mesafe bunu okur;

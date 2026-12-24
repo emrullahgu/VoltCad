@@ -1,3 +1,4 @@
+import { uL } from './units.js';
 import { CadDocument, transformEntity } from './document.js';
 import { vpModelCenter, vpDisplayCenter } from './plot/vpview.js'; // r5-plot
 import { Renderer } from './renderer.js';
@@ -178,7 +179,7 @@ const app = {
   onSelection: () => { updateStatus(); renderProps(); onSlChange?.(); app.on3DSelection?.(); },
   onCursor: (c, snap) => {
     const u = editor.ucs ? editor.toU(c) : c;
-    $('#stCoords').textContent = `${editor.ucs ? 'UCS ' : ''}X ${fmt(u[0], 3)}  Y ${fmt(u[1], 3)}`;
+    $('#stCoords').textContent = `${editor.ucs ? 'UCS ' : ''}X ${uL(editor, u[0])}  Y ${uL(editor, u[1])}`;
     $('#stSnap').textContent = snap ? { end: t('Uç nokta'), mid: t('Orta nokta'), center: t('Merkez'), ins: t('Ekleme noktası'), node: t('Nokta'), int: t('Kesişim'), quad: t('Çeyrek') }[snap.k] || '' : '';
   },
   onTool: (name) => {
@@ -1564,7 +1565,7 @@ function showInfo() {
     row(t('Nesne'), doc.items.size.toLocaleString(numLocale()));
     row(t('Katman'), String(doc.layers.size));
     row(t('Blok tanımı'), String([...doc.blocks.keys()].filter((n) => !n.startsWith('*')).length));
-    if (ext) row(t('Sınırlar'), `${fmt(ext[0])}, ${fmt(ext[1])} → ${fmt(ext[2])}, ${fmt(ext[3])}\n(${fmt(ext[2] - ext[0])} × ${fmt(ext[3] - ext[1])})`);
+    if (ext) row(t('Sınırlar'), ((L) => `${L(ext[0])}, ${L(ext[1])} → ${L(ext[2])}, ${L(ext[3])}\n(${L(ext[2] - ext[0])} × ${L(ext[3] - ext[1])})`)((v) => uL(editor, v)));
     row(t('Türler'), Object.entries(types).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}: ${v}`).join(', '));
     f.append(h('h2', {}, t('Çizim bilgileri')), tb, h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: close }, t('Kapat'))));
   });
@@ -1914,6 +1915,7 @@ app.lispCommand = (name) => {
   return true;
 };
 app.focusCommand = () => $('#cmdInput').focus();
+app.onUnitsChange = () => { updateStatus(); renderProps(); }; // LUNITS, LUPREC, AUNITS, AUPREC, ANGBASE, ANGDIR
 app.onDraftingChange = () => { refreshToggles(); savePrefs(); }; // Ü1.6: POLARANG, AUTOSNAP, DYNMODE, GRIDMODE, ORTHOMODE (SETVAR / ad yazma)
 app.cmdText = () => $('#cmdInput').value;
 $('#cmdInput').addEventListener('input', () => { if (editor.dyn) renderer.requestOverlay(); });
