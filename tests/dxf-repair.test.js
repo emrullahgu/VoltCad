@@ -116,3 +116,12 @@ test('satır düzeni bozulmayan kayıp: birleşen iki nesne, eksik koordinat, bo
     const d = open(enc(s)); assert.ok(d.damage, what);
   }
 });
+
+test('LibreDWG okuyucusunu sonsuz döngüye sokan görsel stil kaydı ayıklanır', () => {
+  const S = fs.readFileSync(new URL('../samples/layout_test.dxf', import.meta.url), 'latin1'), i = S.indexOf('\nVISUALSTYLE\n'), k = S.indexOf(' 70\n58\n', i) + 7;
+  assert.ok(i > 0 && k > i && S.startsWith(' 90\n2\n', k));
+  const r = repairDxf(enc(S.slice(0, k) + S.slice(k + 6))); // 70'ten sonraki 90 silinmiş
+  assert.equal(r.status, 'repaired'); assert.equal(r.dropped, 1);
+  assert.equal(dec(r.bytes).split('VISUALSTYLE').length, S.split('VISUALSTYLE').length - 1);
+  assert.equal(open(r.bytes).entities.length, 10);
+});

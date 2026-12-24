@@ -107,6 +107,7 @@ export function repairDxfText(b) {
   let ls = 0, le = 0, ln = 0, ended = true;
   const line = (p) => { if (p >= n) return false; const i = b.indexOf(NL, p); ended = i >= 0; le = i < 0 ? n : i; ln = i < 0 ? n : i + 1; ls = p; if (le > ls && b[le - 1] === CR) le--; return true; };
   /** Biten nesnenin denetimi: shape (SHAPE kaydı), got (görülen kodlar), alien (başka türün alt sınıfı ya da ikinci tutamaç) */
+  let last = 0, stuck = false; // stuck: LibreDWG'yi sonsuz döngüye sokan kayıt
   let shape = null; const got = new Set(); let alien = false, app = false;
   const checkShape = () => { if (shape && (alien || shape[1].some((c) => !got.has(c)))) odd++; shape = null; };
   const parts = []; let keep = 0; // [keep, …) henüz yazılmamış sağlam aralık
@@ -161,7 +162,8 @@ export function repairDxfText(b) {
     }
     at = ln;
     if (code === 0) {
-      checkShape();
+      if (stuck) { dropped++; cut(recAt, s1); stuck = false; }
+      last = 0; checkShape();
       if (name === 'EOF') { closeTo(s1, 'SECTION'); eof = true; break; }
       if (name === 'SECTION') { closeTo(s1, 'SECTION'); wantSec = true; } else if (name === 'ENDSEC') { closeTo(s1, 'ENDSEC'); if (!sec) { cut(s1, at); } sec = ''; }
       else if (name === 'TABLE') { closeTo(s1, 'TABLE'); table = true; } else if (name === 'ENDTAB') table = false;
@@ -172,6 +174,9 @@ export function repairDxfText(b) {
       if (sec === 'ENTITIES' || sec === 'BLOCKS') { shape = Object.hasOwn(SHAPE, name) ? SHAPE[name] : null; if (shape) { got.clear(); alien = false; app = false; } }
       continue;
     }
+    // Görsel stilde sayım alanının (70) hemen ardından 176 gelirse LibreDWG okuyucusu ilerlemeden döner (askı): kayıt okuyucuya verilmez
+    if (code === 176 && last === 70 && rec === 'VISUALSTYLE') stuck = true;
+    last = code;
     if (shape && !app) { // XDATA'dan önce
       if (code >= 1000) app = true;
       else if (code === 5 && got.has(5)) alien = true;
