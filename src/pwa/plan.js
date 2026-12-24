@@ -12,7 +12,7 @@
 /** Ön-önbellekten ve gruplardan tamamen çıkarılan yollar */
 export const SW_PRECACHE_EXCLUDE = /(^|\/)wasm\/occt\//;
 /** Hiçbir listeye girmeyenler: kaynak haritaları, SW'nin kendisi, plan raporu, Electron'a özel düz JSON kataloglar, belge/kaynak metinleri */
-export const PLAN_IGNORE = [/\.map$/, /(^|\/)sw\.js$/, /(^|\/)pwa-plan\.json$/, /^locales\//, /\.(md|txt)$/i, SW_PRECACHE_EXCLUDE];
+export const PLAN_IGNORE = [/\.map$/, /^viewer-report\.json$/, /(^|\/)sw\.js$/, /(^|\/)pwa-plan\.json$/, /^locales\//, /\.(md|txt)$/i, SW_PRECACHE_EXCLUDE];
 /** Her zaman çekirdekte olan kabuk dosyaları (public/ içeriği paket listesinde görünmez) */
 export const SHELL_FILES = Object.freeze([
   './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'voltcad-yazi.svg', 'voltcad-logo.svg',
@@ -179,11 +179,13 @@ export function shouldNotifyUpdate(s) {
  *   Yeni SW eski `voltcad-<sürüm>` önbelleğini siler; yenilenmeyen sayfa eski kodla kalır ve isteğe bağlı eski parçaları
  *   (dwg, pdf, wasm, dil) artık bulamaz.
  * - İlk ziyarette clients.claim() ile ilk kez denetime girme (ikisi de false): yenileme yok (sayfa zaten güncel kodu çalıştırır).
+ * - Web görüntüleyicide başka sekme "Yenile" dediyse ve bu sekmede çizim açıksa (keepOpen): yenileme yok; çizim habersiz kapanmaz,
+ *   yerine "yenileyin" şeridi gösterilir (src/ext/pwa.js).
  * - Yenileme zaten başladıysa (reloading): tekrar yok.
  * @param {{hadController?:boolean, updateRequested?:boolean, reloading?:boolean}} s
  */
 export function shouldReloadOnControllerChange(s) {
-  if (!s || s.reloading) return false;
+  if (!s || s.reloading || (s.keepOpen && !s.updateRequested)) return false;
   return !!(s.hadController || s.updateRequested);
 }
 

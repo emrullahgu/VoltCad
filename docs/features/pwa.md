@@ -55,7 +55,8 @@ ve seçili dil gerekir. Çizim açılınca ilgili okuyucu grubu istenir. Güncel
 - Yenileme kararı `shouldReloadOnControllerChange` (src/pwa/plan.js): sayfa açılışta denetleniyorduysa ya da bu sekmede
   "Yenile" dendiyse denetleyici değişiminde yenilenir. İlk ziyaretteki ilk `clients.claim()` yenilemez, ama sonrasında sayfa
   denetlenir sayılır; böylece ilk ziyarette açık kalan sekmede sonraki güncelleme de yenilemeyi tetikler (yoksa sayfa eski kodla
-  kalır ve silinen eski önbellekteki isteğe bağlı parçaları bulamaz).
+  kalır ve silinen eski önbellekteki isteğe bağlı parçaları bulamaz). Web görüntüleyicide çizim açıksa ve "Yenile" başka
+  sekmede dendiyse (`keepOpen`) sayfa yenilenmez, yalnız şerit gösterilir.
 - Kullanıcı tarayıcının "sayfadan ayrıl?" sorusunda kalmayı seçerse sayfa yenilenmez; birkaç saniye sonra "Yeni sürüm
   etkinleşti; sayfa henüz yenilenmedi" şeridi ve "Yenile" düğmesi gösterilir.
 - Uzun açık sekmelerde saatte bir ve sekmeye dönüldüğünde `registration.update()` çağrılır (yalnız kendi kökenimizdeki `sw.js`).

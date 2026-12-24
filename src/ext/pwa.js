@@ -198,9 +198,11 @@ if (SW_OK) {
     hadController = !!navigator.serviceWorker.controller;
     window.addEventListener('pagehide', () => { leaving = true; });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      const reload = shouldReloadOnControllerChange({ hadController, updateRequested, reloading });
+      const reload = shouldReloadOnControllerChange({ hadController, updateRequested, reloading, keepOpen: !!(registry.viewerOpen && H()?.app?.fileName) });
+      const had = hadController;
       hadController = true;
       if (reload) reloadForUpdate();
+      else if (had && !reloading) { hideBanner(); showReloadBanner(); } // başka sekme güncelledi: açık çizim korunur
     });
     navigator.serviceWorker.ready.then((reg) => {
       watchRegistration(reg);

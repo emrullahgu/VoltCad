@@ -21,6 +21,7 @@ import { VIEWER_CONFIG } from './config.js';
 import { canOpenInViewer, createViewerOpen } from './open.js';
 import { printViewer } from './print.js';
 import { installPdfOpen } from './pdfopen.js';
+import { isPdfDoc, openPdfScale } from './pdfscale.js';
 import { openPrivacy, openAbout, openHelp } from './dialogs.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
@@ -126,6 +127,24 @@ function buildChrome() {
   if (['android', 'ios'].includes(platform())) document.getElementById('fileInput')?.removeAttribute('accept');
   const input = document.getElementById('cmdInput');
   if (input) input.placeholder = 'Z, ZE, P, DI, AA, LIST, REVIEWPRINT…';
+}
+
+/** İnceleme çubuğuna "Ölçek" düğmesi (yalnız PDF açıkken): kâğıt mm'si yerine gerçek uzunluk ölçülür. */
+function scaleButton(H) {
+  const bar = HAS_DOM && document.querySelector('.rv-bar');
+  if (!bar) return;
+  let b = document.getElementById('vwScale');
+  if (!b) {
+    b = document.createElement('button');
+    b.id = 'vwScale';
+    b.type = 'button';
+    b.className = 'btn small';
+    b.textContent = t('Ölçek');
+    b.title = t('PDF ölçeği');
+    b.addEventListener('click', () => openPdfScale(H));
+    bar.insertBefore(b, bar.querySelector('select'));
+  }
+  b.hidden = !isPdfDoc(H.modelDoc);
 }
 
 function rejectNames(names) {
@@ -254,6 +273,8 @@ registerInit((H) => {
     H.renderer?.adjCache?.clear();
     const g = readerGroup(model.name);
     if (g) warmGroup(g);
+    if (H.app) H.app.lastDistance = undefined; // önceki çizimin ölçümü PDF ölçeğinde kullanılmasın
+    scaleButton(H);
     wrapPrompt(H);
     H.app?.prompt?.(t('Komut:'));
   });

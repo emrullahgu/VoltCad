@@ -223,7 +223,7 @@ export function viewerWebManifest(json) {
   m.short_name = 'VoltCAD Viewer';
   m.description = 'DWG, DXF ve PDF çizimlerini görüntüleyin, ölçün, yazdırın. Dosyalar cihazınızdan çıkmaz. Çevrimdışı çalışır.';
   for (const fh of m.file_handlers || []) fh.accept = { 'application/acad': ['.dwg'], 'application/dxf': ['.dxf'], 'application/pdf': ['.pdf'] };
-  // paylaşım hedefi alıcısı (src/platform/files.js OPEN_EXTS) PDF tanımaz: yalnız DWG / DXF
-  for (const f of m.share_target?.params?.files || []) f.accept = f.accept.filter((a) => a !== '.vcad' && a !== 'application/x-voltcad');
+  // octet-stream: Android'de birçok uygulama .dwg'yi bu türle paylaşır; dosyanın kendisi açılırken yine denetlenir
+  for (const f of m.share_target?.params?.files || []) f.accept = [...f.accept.filter((a) => a !== '.vcad' && a !== 'application/x-voltcad'), '.pdf', 'application/pdf', 'application/octet-stream'];
   return JSON.stringify(m, null, 2);
 }

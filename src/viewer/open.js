@@ -11,7 +11,7 @@ export function canOpenInViewer(name) {
 
 export function createViewerOpen(host, device = readDevice({ nav: globalThis.navigator, platform: platform() })) {
   let opening = false;
-  return async (file, openByType) => {
+  const open = async (file, openByType) => {
     const { name, buffer } = file;
     if (!canOpenInViewer(name)) {
       host.toast(t('Görüntüleyici yalnız DWG, DXF ve PDF açar: {name}', { name }), true);
@@ -41,4 +41,6 @@ export function createViewerOpen(host, device = readDevice({ nav: globalThis.nav
       opening = false;
     }
   };
+  open.exts = VIEWER_OPEN_EXT; // paylaşım hedefi de aynı türleri alır (src/ext/pwafiles.js)
+  return open;
 }

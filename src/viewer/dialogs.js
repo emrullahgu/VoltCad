@@ -58,6 +58,7 @@ export function helpRows() {
     ['AA', t('Alan / çevre (AA)'), 'area'],
     ['LIST', t('Nesne bilgisi: önce nesneyi tıklayıp seçin'), 'list'],
     ['F3', t('Ölçümde nesne yakalamayı aç / kapat')],
+    [t('Ölçek'), t('PDF açıkken: çizimi 1:N ölçeğine getirir; ölçümler gerçek uzunluğu verir')],
     [t('Katman'), t('Göz simgesi katmanı gösterir / gizler; Tümünü aç hepsini gösterir')],
     ['REVIEWPDF', t('Tarayıcının yazdırma penceresini aç'), 'reviewpdf'],
     ['REVIEWPRINT', t('Model görünümünü veya açık paftayı yazdır'), 'reviewprint'],

@@ -159,6 +159,9 @@ test('shouldReloadOnControllerChange: ilk claim yenilemez; güncelleme (sonradan
   assert.equal(shouldReloadOnControllerChange({ hadController: true, updateRequested: false, reloading: false }), true);
   // Yenileme sürüyor → tekrar yok
   assert.equal(shouldReloadOnControllerChange({ hadController: true, updateRequested: true, reloading: true }), false);
+  // Görüntüleyicide çizim açık: başka sekmenin güncellemesi yenilemez, bu sekmede istenen yeniler
+  assert.equal(shouldReloadOnControllerChange({ hadController: true, updateRequested: false, reloading: false, keepOpen: true }), false);
+  assert.equal(shouldReloadOnControllerChange({ hadController: true, updateRequested: true, reloading: false, keepOpen: true }), true);
   assert.equal(shouldReloadOnControllerChange(null), false);
 });
 
@@ -167,7 +170,7 @@ test('pwa.js: "Yenile" SKIP_WAITING öncesi updateRequested kurar; controllercha
   const i = src.indexOf('updateRequested = true;');
   const j = src.indexOf("postMessage({ type: 'SKIP_WAITING' })");
   assert.ok(i > 0 && j > i, 'updateRequested SKIP_WAITING gönderilmeden önce true olmalı');
-  assert.match(src, /shouldReloadOnControllerChange\(\{ hadController, updateRequested, reloading \}\)/);
+  assert.match(src, /shouldReloadOnControllerChange\(\{ hadController, updateRequested, reloading, keepOpen: !!\(registry\.viewerOpen && H\(\)\?\.app\?\.fileName\) \}\)/);
   assert.match(src, /hadController = true;/);
   assert.doesNotMatch(src, /if \(!hadController \|\| reloading\) return;/);
 });

@@ -1,9 +1,17 @@
 // Görüntüleyici çıktısı tarayıcının yazdırma penceresine gider. Paftalar için etkin görünümü değiştirmeden çiz.
 import { renderImage, printInPage } from '../exporters.js';
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
 import { rasterBudget } from './pdfraster.js';
 
-export function printViewer(host, all = false, budget = rasterBudget()) {
+/** Çözülmesi süren resimleri bekler (en çok ms); ağ yok, yalnız çözme süresi. */
+function settled(imgs, ms = 15000) {
+  const one = (img) => new Promise((res) => { img.addEventListener('load', res, { once: true }); img.addEventListener('error', res, { once: true }); });
+  let timer;
+  return Promise.race([Promise.all(imgs.map(one)), new Promise((res) => { timer = setTimeout(res, ms); })]).finally(() => clearTimeout(timer));
+}
+
+/** true / false; paftada henüz çözülmemiş resim varsa söz (resimler hazır olunca basılır). */
+export function printViewer(host, all = false, budget = rasterBudget(), waited = false) {
   const { renderer, modelDoc: doc, app } = host;
   const layouts = all ? doc.layouts : [renderer.layout];
   if (!layouts.length || (!all && !renderer.layout && !doc.items.size)) {
@@ -17,7 +25,7 @@ export function printViewer(host, all = false, budget = rasterBudget()) {
     return false;
   }
   try {
-    const pages = [];
+    const pages = [], missing = new Set();
     let landscape = true;
     const r = all ? Object.create(renderer) : renderer;
     renderer.imgCache ??= new Map();
@@ -28,10 +36,12 @@ export function printViewer(host, all = false, budget = rasterBudget()) {
       }
       const canvas = renderImage(r, { maxPx, view: r.layout ? null : renderer.view, printLayout: true });
       try {
-        if ([...r.imgCache.values()].some((img) => !img.complete || !img.naturalWidth)) {
-          host.toast(t('Resimler yükleniyor. Yazdırmayı tekrar deneyin.'), true);
-          return false;
+        const imgs = [...renderer.imgCache.values()], pending = imgs.filter((img) => !img.complete);
+        if (pending.length && !waited) {
+          const sheetNow = renderer.layout;
+          return settled(pending).then(() => (host.modelDoc === doc && renderer.layout === sheetNow ? printViewer(host, all, budget, true) : false));
         }
+        for (const img of imgs) if (!img.complete || !img.naturalWidth) missing.add(img); // bozuk resim yazdırmayı engellemez
         const src = canvas.toDataURL('image/png');
         if (!src.startsWith('data:image/png')) throw new Error('canvas');
         if (!pages.length) landscape = canvas.width >= canvas.height;
@@ -40,7 +50,10 @@ export function printViewer(host, all = false, budget = rasterBudget()) {
         canvas.width = canvas.height = 0;
       }
     }
-    if (printInPage(pages, landscape)) return true;
+    if (printInPage(pages, landscape)) {
+      if (missing.size) host.toast(tn('Çizimdeki {n} resim gösterilemedi; çıktıda yeri boş olabilir.', missing.size), true);
+      return true;
+    }
   } catch (err) {
     console.warn('Yazdırma', err);
   }

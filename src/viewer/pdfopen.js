@@ -9,11 +9,12 @@ import { registry, getHost } from '../ext-api.js';
 import { loadPdfjs } from '../pdfimport.js';
 import { openPdf, closePdf, inspectPdf, importPdfDoc, applyPdfImport, filterToOptions, DEFAULT_FILTER, parsePageRange } from '../pdfimport2.js';
 import { rasterPages, rasterBudget, RASTER_LAYER } from './pdfraster.js';
+import { setPdfScale } from './pdfscale.js';
 import { t, tn } from '../i18n.js';
 
 /** JPEG 2000 / JBIG2 taramaları çözen pdf.js WASM dosyaları: derleme kendi kökenimize koyar (vite.config.viewer.js pdfWasm). */
 const wasmUrl = () => (typeof document === 'undefined' ? {} : { wasmUrl: new URL('./pdfwasm/', document.baseURI).href });
-const ENGINE = { loadPdfjs, openPdf: (data, lib) => openPdf(data, lib, { ...wasmUrl(), stopAtErrors: true }, { transfer: true }), closePdf, inspectPdf, importPdfDoc, rasterPages };
+const ENGINE = { loadPdfjs, openPdf: (data, lib, extra) => openPdf(data, lib, { ...wasmUrl(), stopAtErrors: true, ...extra }, { transfer: true, onPassword: extra?.onPassword }), closePdf, inspectPdf, importPdfDoc, rasterPages };
 const HEADER = Object.freeze({ INSUNITS: 4 });
 
 /** Motor seçenekleri: görüntüleyicide hep aynı (kullanıcının düzenleyici tercihleri okunmaz). */
@@ -29,6 +30,7 @@ export function loadPdfResult(doc, r, name) {
     header: { ...HEADER }, blocks: [], entities: r.entities,
     layers: [{ name: '0', colorIndex: 7 }, ...(r.layers || []).filter((L) => L.name !== '0').map((L) => ({ name: L.name, color: parseInt(String(L.color || '#ffffff').slice(1), 16), off: !!L.off }))],
   }, name);
+  setPdfScale(doc, 1); // kâğıt ölçüsü; gerçek ölçek: pdfscale.js
 }
 
 /** Çok sayfalı PDF'te sayfa sorusu → sayfa aralığı | null (vazgeçildi). */
@@ -45,17 +47,37 @@ function askPages(H, name, info) {
   });
 }
 
+/** Parola sorusu → parola | null (vazgeçildi). Parola saklanmaz. */
+function askPassword(H, name, wrong) {
+  const { h } = H;
+  return H.openDlg((f, resolve, close) => {
+    const pw = h('input', { type: 'password', autocomplete: 'off', autofocus: true });
+    f.addEventListener('submit', (e) => { e.preventDefault(); resolve(pw.value); close(); });
+    f.append(h('h2', {}, t('PDF parola korumalı')), h('p', { role: wrong ? 'alert' : 'note' }, wrong ? t('Parola yanlış. Tekrar deneyin.') : name),
+      h('label', {}, t('Parola'), pw),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
+        h('button', { class: 'btn primary', type: 'submit' }, t('Aç'))));
+  });
+}
+
 /** Dosya içe aktarıcısı imzasıyla PDF açıcı (registry.fileImporters.pdf). engine / ask test için değiştirilebilir. */
-export function createPdfOpener({ hostFn = getHost, engine = ENGINE, ask = askPages } = {}) {
+export function createPdfOpener({ hostFn = getHost, engine = ENGINE, ask = askPages, askPw = askPassword } = {}) {
   const opener = async function viewerPdfOpen(name, buffer, ctx = {}) {
     const H = hostFn();
     const doc = H?.modelDoc || H?.doc;
     if (!doc) return false;
-    let pdf = null;
+    let pdf = null, password, cancelled = false;
+    const onPassword = async (wrong) => {
+      ctx.busy?.(false);
+      const p = await askPw(H, name, wrong);
+      if (p == null) cancelled = true; else ctx.busy?.(true, t('PDF çözümleniyor…'));
+      password = p;
+      return p;
+    };
     try {
       ctx.busy?.(true, t('PDF çözümleniyor…'));
       const lib = await engine.loadPdfjs();
-      pdf = await engine.openPdf(buffer, lib);
+      pdf = await engine.openPdf(buffer, lib, { onPassword });
       const info = await engine.inspectPdf(pdf);
       let pages = '1';
       if (info.pages > 1) {
@@ -71,7 +93,19 @@ export function createPdfOpener({ hostFn = getHost, engine = ENGINE, ask = askPa
         H.toast?.(t('Bellek sınırı nedeniyle en fazla {n} sayfa seçin.', { n: limit }), true);
         return false;
       }
-      const r = await engine.importPdfDoc(pdf, { ...opts, cleanupPages: true, strictLimit: true, maxEntities: limit === 32 ? 150000 : 300000 }, lib);
+      const o = { ...opts, cleanupPages: true, strictLimit: true, maxEntities: limit === 32 ? 150000 : 300000 };
+      let r, damaged = false;
+      try { r = await engine.importPdfDoc(pdf, o, lib); } catch (err) {
+        // Hasarlı içerik: okunabilen bölüm gösterilir, eksik olabileceği söylenir. Baytlar işçidedir; oradan geri alınır.
+        if (typeof pdf.getData !== 'function') throw err;
+        console.warn('PDF sayfası hasarlı; kurtarma kipi', err);
+        const data = await pdf.getData();
+        await engine.closePdf(pdf);
+        pdf = null;
+        pdf = await engine.openPdf(data, lib, { stopAtErrors: false, ...(password != null ? { password } : {}) });
+        r = await engine.importPdfDoc(pdf, o, lib);
+        damaged = true;
+      }
       if (r.stats?.truncated) {
         H.toast?.(t('PDF nesne sınırı aşıldı. Daha az sayfa seçin.'), true);
         return false;
@@ -100,13 +134,15 @@ export function createPdfOpener({ hostFn = getHost, engine = ENGINE, ask = askPa
       H.renderLayers?.();
       doc.emit('change'); // başlık, durum çubuğu ve özellikler paneli
       const page = r.pageList?.length > 1 ? r.pageList.join(',') : `${r.page ?? 1}/${r.pages ?? info.pages}`;
-      if (ras?.failed) H.toast?.(t('{name} açıldı — sayfa resimleri gösterilemedi.', { name }), true);
+      if (damaged) H.toast?.(t('{name} açıldı — dosya hasarlı, bazı öğeler eksik olabilir.', { name }), true);
+      else if (ras?.failed) H.toast?.(t('{name} açıldı — sayfa resimleri gösterilemedi.', { name }), true);
       else if (ras?.dropped) H.toast?.(tn('{name} açıldı — bellek sınırı nedeniyle {n} taranmış sayfa gösterilmedi; sayfaları azar azar açın', ras.dropped, { name }), true);
       else if (ras?.blank) H.toast?.(t('PDF sayfası boş ya da içindeki resim çözülemedi'), true);
       else if (scan) H.toast?.(t('{name} açıldı — sayfa {page}, taranmış PDF resim olarak gösteriliyor (nesne yakalama ve katman yok)', { name, page }));
       else H.toast?.(tn('{name} açıldı — sayfa {page}, {n} nesne', r.entities.length, { name, page }));
       return true;
     } catch (err) {
+      if (cancelled) return false;
       console.error(err);
       H.toast?.(err?.name === 'PasswordException' ? t('PDF parola korumalı: {name}. Parolasız bir kopyasını açın.', { name }) : t('PDF açılamadı: {message}', { message: err.message }), true);
       return false;

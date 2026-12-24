@@ -63,7 +63,8 @@ Yüklü uygulama (Android Chrome, masaüstü Chromium) işletim sisteminin payla
    dosya, toplam 200 MiB) ve sayfayı `./?share-target=<n>` adresine 303 ile yönlendirir. Önceki paylaşım silinir.
 3. `src/ext/pwafiles.js` dosyaları önbellekten alır, önbelleği boşaltır, adres çubuğundan parametreyi siler ve
    **"Paylaşılan dosya açılsın mı: <ad>" onayı** ister. Onaylanırsa ilk DWG/DXF/VCAD dosyasını açar (rıza açıksa son
-   dosyalara kopyalar). Birden çok dosya paylaşılırsa yalnız ilki açılır ve bildirilir.
+   dosyalara kopyalar). Birden çok dosya paylaşılırsa yalnız ilki açılır ve bildirilir. Uzantısız gelen dosyanın türü ilk
+   baytlardan bulunur (`sniffDrawingExt`). Web görüntüleyici aynı yolla DWG, DXF ve PDF alır.
 
 Güvenlik: başka bir web sitesi de bir form ile yüklü uygulamanın kapsamına `POST ?share-target` gezinmesi gönderebilir.
 Bu yüzden paylaşılan dosya kullanıcı onaylamadan açılmaz ve kopyalanmaz (asıl koruma). Alıcı ayrıca yalnız gezinme

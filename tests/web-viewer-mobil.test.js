@@ -274,3 +274,103 @@ test('yazdırma: yeni pencere açılamazsa aynı sayfadan .print-area ile yazdı
     assert.equal(printCanvas(c, 'x'), false);
   } finally { Object.assign(globalThis, old); if (old.window === undefined) delete globalThis.window; if (old.document === undefined) delete globalThis.document; }
 });
+
+test('yazdırma: çözülmesi süren resim beklenir; bozuk resim yazdırmayı engellemez, kullanıcı uyarılır', async (tc) => {
+  const previous = { window: globalThis.window, document: globalThis.document };
+  tc.after(() => { for (const [key, v] of Object.entries(previous)) if (v === undefined) delete globalThis[key]; else globalThis[key] = v; });
+  const output = [], notices = [];
+  let draws = 0;
+  globalThis.document = { createElement: (tag) => ({ tag, kids: [], append(...n) { this.kids.push(...n); }, remove() {}, getContext: () => ({}), toDataURL: () => 'data:image/png;base64,AA' }), getElementById: () => null, body: { append: (n) => output.push(n) } };
+  globalThis.window = { print() {}, addEventListener() {} };
+  const late = Object.assign(new EventTarget(), { complete: false, naturalWidth: 0 }), broken = { complete: true, naturalWidth: 0 };
+  const layout = { limits: [0, 0, 420, 297], paperDoc: {}, viewports: [] };
+  const renderer = { layout, doc: { items: new Map() }, imgCache: new Map([['a', late]]), drawLayout: () => { draws++; } };
+  const host = { renderer, modelDoc: { items: new Map(), layouts: [] }, app: {}, toast: (m, e) => notices.push([m, !!e]) };
+  const wait = printViewer(host);
+  assert.equal(output.length, 0);
+  late.complete = true; late.naturalWidth = 5;
+  late.dispatchEvent(new Event('load'));
+  assert.equal(await wait, true);
+  assert.deepEqual([draws, output.length, notices.length], [2, 1, 0]);
+  renderer.imgCache.set('b', broken);
+  assert.equal(printViewer(host), true);
+  assert.equal(output.length, 2);
+  assert.match(notices[0][0], /1 resim/);
+  // beklerken başka çizime / paftaya geçildi: eski sayfa basılmaz
+  const late2 = Object.assign(new EventTarget(), { complete: false });
+  renderer.imgCache.set('c', late2);
+  const w2 = printViewer(host);
+  renderer.layout = { ...layout };
+  late2.dispatchEvent(new Event('error'));
+  assert.equal(await w2, false);
+  assert.equal(output.length, 2);
+});
+
+test('PDF ölçeği: ölçüm gerçek boyuta gelir; bakılan yer, katman ve resim korunur; geri alma adımı oluşmaz', async () => {
+  const { applyPdfScale, pdfScale, setPdfScale, parseLength, scaleFromLength, isPdfDoc } = await import('../src/viewer/pdfscale.js');
+  assert.deepEqual([parseLength('12,5'), parseLength(' 50 '), parseLength('0.5')], [12.5, 50, 0.5]);
+  for (const s of ['', '-5', '1.000,5', '1e3', 'abc', '1:50']) assert.ok(Number.isNaN(parseLength(s)), s);
+  near(scaleFromLength(1, 80, 4, 1000), 50); // 80 mm ölçüldü, gerçekte 4 m
+  near(scaleFromLength(50, 4000, 8, 1000), 100);
+  for (const a of [[1, 0, 5], [1, 5, 0], [1, 5, NaN], [1, 1e-9, 5]]) assert.ok(Number.isNaN(scaleFromLength(...a)));
+  const doc = new CadDocument();
+  doc.load({ header: { INSUNITS: 4 }, blocks: [], layers: [{ name: '0', colorIndex: 7 }, { name: 'DUVAR', color: 0x12ab34 }], entities: [
+    { type: 'IMAGE', layer: '0', _src: 'data:image/jpeg;base64,AA', _frame: false, position: { x: 0, y: 0 }, uPixel: { x: 1, y: 0 }, vPixel: { x: 0, y: 1 }, imageSize: { x: 210, y: 297 } },
+    { type: 'LINE', layer: 'DUVAR', startPoint: { x: 10, y: 10 }, endPoint: { x: 90, y: 10 } },
+    { type: 'CIRCLE', layer: '0', center: { x: 20, y: 20 }, radius: 5 },
+    { type: 'TEXT', layer: '0', text: 'A', startPoint: { x: 1, y: 2 }, textHeight: 3, rotation: 0 }] }, 'plan.pdf');
+  setPdfScale(doc, 1);
+  doc.layers.get('DUVAR').off = true;
+  const H = { modelDoc: doc, app: {}, renderer: { view: { cx: 50, cy: 10, s: 4 }, request() {} }, editor: { cancel() {}, sel: new Set([1]), measure: {} }, toast() {} };
+  assert.ok(isPdfDoc(doc));
+  assert.equal(applyPdfScale(H, 50), true);
+  let [im, ln, ci, tx] = doc.order.map((id) => doc.items.get(id).e);
+  near(ln.endPoint.x - ln.startPoint.x, 4000); near(ci.radius, 250); near(tx.textHeight, 150); near(im.uPixel.x * im.imageSize.x, 10500);
+  assert.equal(im._src, 'data:image/jpeg;base64,AA');
+  assert.deepEqual([doc.layers.get('DUVAR').off, doc.layers.get('DUVAR').color, doc.ltscale, doc.dirty, doc.undoStack.length], [true, '#12ab34', 50, false, 0]);
+  assert.deepEqual([H.renderer.view.cx, H.renderer.view.s, H.editor.measure, H.editor.sel.size], [2500, 0.08, null, 0]);
+  assert.equal(applyPdfScale(H, 100), true); // 1:50'den 1:100'e: iki kat, baştan değil
+  [, ln] = doc.order.map((id) => doc.items.get(id).e);
+  near(ln.endPoint.x - ln.startPoint.x, 8000);
+  assert.equal(pdfScale(doc), 100);
+  assert.equal(applyPdfScale(H, NaN), false);
+});
+
+test('PDF parolası: sorulur, yanlışta yeniden sorulur, vazgeçilince iletisiz kapanır', async () => {
+  const { createPdfOpener } = await import('../src/viewer/pdfopen.js');
+  const lib = { getDocument: (o) => {
+    assert.equal('onPassword' in o && o.onPassword !== undefined, false);
+    let ok, no;
+    const task = { promise: new Promise((a, b) => { ok = a; no = b; }), destroy: async () => {} };
+    const ask = (reason) => task.onPassword((p) => { if (p instanceof Error) no(Object.assign(p, { name: 'PasswordException' })); else if (p === 'dogru') ok({ parola: p }); else ask(2); }, reason);
+    setTimeout(() => ask(1), 0);
+    return task;
+  } };
+  const run = async (answers) => {
+    const doc = new CadDocument(), toasts = [], wrong = [];
+    const engine = { loadPdfjs: async () => lib, openPdf: (d, l, x) => openPdf(d, l, x, { onPassword: x.onPassword }), closePdf: async () => {}, inspectPdf: async () => ({ pages: 1 }),
+      importPdfDoc: async () => ({ entities: [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0 }, endPoint: { x: 9, y: 9 } }], layers: [], page: 1, pages: 1 }) };
+    const ok = await createPdfOpener({ hostFn: () => ({ modelDoc: doc, app: {}, toast: (m) => toasts.push(m) }), engine, askPw: async (_h, _n, w) => { wrong.push(w); return answers.shift(); } })('gizli.pdf', new ArrayBuffer(1));
+    return { ok, wrong, toasts, name: doc.name };
+  };
+  const a = await run(['yanlis', 'dogru']);
+  assert.deepEqual([a.ok, a.wrong, a.name], [true, [false, true], 'gizli.pdf']);
+  const b = await run([null]);
+  assert.deepEqual([b.ok, b.toasts.length], [false, 0]);
+});
+
+test('PDF: içeriği hasarlı sayfada okunabilen bölüm açılır ve uyarı verilir', async () => {
+  const { createPdfOpener } = await import('../src/viewer/pdfopen.js');
+  const doc = new CadDocument(), toasts = [], extras = [];
+  const engine = { loadPdfjs: async () => pdfjs, openPdf: (d, l, x) => { extras.push(x); return openPdf(d, l, { verbosity: 0, stopAtErrors: x.stopAtErrors ?? true }, { transfer: true }); },
+    closePdf, inspectPdf: async (p) => ({ pages: p.numPages }), importPdfDoc };
+  const H = { modelDoc: doc, app: {}, toast: (m, e) => toasts.push([m, !!e]) };
+  const cw = console.warn; console.warn = () => {};
+  try {
+    assert.equal(await createPdfOpener({ hostFn: () => H, engine })('hasarli.pdf', makePdf('0 0 m 50 50 l S /Yok Do 0 0 m 10 60 l S').buffer), true);
+  } finally { console.warn = cw; }
+  assert.equal(extras.length, 2);
+  assert.equal(extras[1].stopAtErrors, false);
+  assert.ok(doc.items.size >= 1);
+  assert.match(toasts[0][0], /hasarlı/);
+});

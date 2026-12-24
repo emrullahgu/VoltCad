@@ -13,6 +13,10 @@ modudur ([review-mode](review-mode.md)).
   Modelde mevcut görünüm, paftada kâğıt alanı ve görünüm pencereleri basılır. `REVIEWPUBLISH` bütün paftaları sırayla basar.
   Çıktı A3'e sığdırılan renkli görüntüdür. Ölçekli çıktı için tam düzenleyici gerekir.
   Görüntüleyici dosya indirmez. Bellek sınırında paftaları tek tek yazdırın.
+  Yüklenmesi süren resimler beklenir (en çok 15 sn); açılamayan resim yazdırmayı durdurmaz, sayısı bildirilir.
+- **PDF ölçeği:** PDF açıkken inceleme çubuğundaki *Ölçek* düğmesi. Paftada yazan N girilir ya da son *Ölç* sonucunun gerçek
+  uzunluğu yazılır; ölçümler bundan sonra gerçek boyutu (mm) verir.
+- Parolalı PDF'te parola sorulur. Parola saklanmaz.
 - Üst çubukta *Gizlilik* (KVKK aydınlatma), *Hakkında / Lisans* (sürüm, GPL-3, kaynak kodu) ve *VoltCAD Pro satın al*
   bağlantısı. *?* düğmesi yalnız görüntüleyicide çalışan işlemleri listeler; dar ekranda gizlilik ve lisans oradan açılır.
   *Çevrimdışı kullanım…* ve *Uygulamayı yükle…* da bu penceredeki düğmelerdir.
@@ -54,6 +58,7 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
 | Kalıcı inceleme modu, arayüz sadeleştirme, sürükle-bırak süzgeci | `src/viewer/app.js` |
 | Dosya açma, PDF çözümleme ve yazdırma | `src/viewer/open.js`, `src/viewer/pdfopen.js`, `src/viewer/print.js` |
 | Gizlilik, Hakkında / Lisans ve yardım pencereleri | `src/viewer/dialogs.js` |
+| PDF ölçeği (1:N) | `src/viewer/pdfscale.js` |
 | Eski kurtarma kaydının silinmesi | `src/viewer/recovery.js` |
 | `THIRD-PARTY.txt` üretimi | `tools/viewer-notices.mjs` |
 | Pakete girmeyen eklentiler ve glob dönüşümü | `src/viewer/manifest.js` |
@@ -109,15 +114,21 @@ aynıdır. Taramanın bulamadığı bir modül pakete girerse derleme durur.
 - Açma sürerken ikinci istek reddedilir. DWG/DXF işçisi yerinde kayıt için kaynak kopyası oluşturmaz.
   PDF boyutu cihaz bütçesinin dörtte birini aşarsa okumadan önce onay istenir.
 - Açılan türün okuyucusu çevrimdışı önbelleğe istenir. *? → Çevrimdışı kullanım* penceresinde durumu denetleyin.
-  Güncelleme sonrası açık çizimi yeniden seçmek gerekir.
+  Güncelleme sonrası açık çizimi yeniden seçmek gerekir. Başka sekmede *Yenile* denince çizim açık olan sekme kendiliğinden
+  yenilenmez, şerit gösterir. O sekmede yeni dosya açmadan önce yenileyin: eski sürümün önbelleği silinmiştir.
+- Paylaşım hedefi DWG, DXF ve PDF alır. Android'in genel türle (`application/octet-stream`) ya da uzantısız gönderdiği
+  dosyanın türü ilk baytlardan bulunur.
 
 ### PDF açma
 
 Tam düzenleyicide PDF *içe aktarma*, içeriği geçerli çizime ekler (commit). Görüntüleyicide PDF *açma*dır: içerik yeni
 bir çizim olarak tek adımda yüklenir (`doc.load`; commit yok), bu yüzden belge koruması delinmez, geri alma adımı ve
 işlem günlüğü kaydı oluşmaz. Ekleme noktası, dönme, katman kipi gibi düzenleme seçenekleri sorulmaz; yalnız çok sayfalı
-PDF'te sayfa sorulur. PDF önce tümüyle çözümlenir: bozuk, boş, parolalı ya da açılamayan PDF'te açık çizim olduğu
-gibi kalır.
+PDF'te sayfa sorulur. PDF önce tümüyle çözümlenir: bozuk, boş, parolası girilmeyen ya da açılamayan PDF'te açık
+çizim olduğu gibi kalır. Sayfa içeriğinin bir bölümü hasarlıysa okunabilen bölüm açılır ve öğelerin eksik olabileceği söylenir.
+
+Ölçek değişince nesneler kopyada büyütülüp `doc.load` ile yeniden yüklenir; bakılan yer ve katman görünürlüğü korunur. Ölçek
+bütün sayfalar için tektir ve saklanmaz (dosya yeniden açılınca 1:1). Yatay ve düşey ölçeği farklı taramalar düzeltilmez.
 
 Telefon, tablet ve 2 GB veya daha az bellek bildiren cihazlarda bir açılışta en çok 32 sayfa ve 150 bin nesne,
 diğerlerinde 128 sayfa ve 300 bin nesne işlenir. Sınır aşılırsa açık çizim korunur.
@@ -194,9 +205,8 @@ analitik aracına aktarmayın.
 - Özellikler sekmesi değerleri gösterir; alanlar tıklanamaz (değişiklik zaten belge korumasına takılır).
 - Görüntüleyicide yalnız DWG, DXF ve PDF açılır; `.vcad`, resim, CSV, LISP ve betik dosyaları reddedilir (dosya
   seçicide "Tüm dosyalar" seçilse ya da dosya paylaşılsa da). Yüklenen uygulamanın (PWA) dosya
-  ilişkilendirmesi de bu üç türdür; işletim sistemi paylaşım hedefi yalnız DWG / DXF alır.
-- Taranmış PDF'te nesne yakalama, katman ve nesne bilgisi yoktur; ölçüm kâğıt mm'sidir. Vektörel sayfadaki küçük resimler (logo) gösterilmez.
-- Parolalı PDF açılmaz (parola sorulmaz).
+  ilişkilendirmesi ve işletim sistemi paylaşım hedefi de bu üç türdür.
+- Taranmış PDF'te nesne yakalama, katman ve nesne bilgisi yoktur; ölçüm, *Ölçek* girilmedikçe kâğıt mm'sidir. Vektörel sayfadaki küçük resimler (logo) gösterilmez.
 - Telefon düzeni, jestler ve çevrimdışı açılış statik denetim ve Node testleriyle sınandı; gerçek cihazda doğrulanmalıdır.
 - PNG, SVG ve PDF indirme kapalıdır. Tarayıcının yazdırma seçenekleri cihaza bağlıdır.
 
@@ -205,7 +215,7 @@ analitik aracına aktarmayın.
 `tests/web-viewer-build.test.js`: gerçek Vite derlemesi (geçici klasöre): `index.html` ve CSP, dışlanan modüller, kod
 üretimi, lisans dosyaları, sürüm / kaynak bağlantısı, yayın derlemesinin yer tutucuda durması.
 
-`tests/web-viewer-mobil.test.js`: DWG/DXF örnekleri, dosya açma, PDF sınırları, katalog süzgeci, önbellek grupları, telefon düzeni ve pafta baskısı.
+`tests/web-viewer-mobil.test.js`: DWG/DXF örnekleri, dosya açma, PDF sınırları, PDF ölçeği, parola ve hasarlı içerik, yazdırmada resim bekleme, katalog süzgeci, önbellek grupları, telefon düzeni ve pafta baskısı.
 
 `tests/web-viewer.test.js`: dışlama ölçütü (komut sınıfı, kanca türü, sistem değişkeni kullanımı), içe aktarma
 grafiği, glob dönüşümü, derleme eklentisi (CSP, alan adı, paket ihlali, `index.html`), CSP darlığı, barındırma

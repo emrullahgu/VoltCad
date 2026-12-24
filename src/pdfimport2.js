@@ -586,9 +586,11 @@ export async function closePdf(pdf) {
   try { if (pdf?.loadingTask?.destroy) await pdf.loadingTask.destroy(); else await pdf?.destroy?.(); } catch { /* yok say */ }
 }
 /** Varsayılan olarak kaynağı koru. Görüntüleyici tek kullanımlık tamponu doğrudan işçiye aktarır. */
-export async function openPdf(data, pdfjs, extra = {}, { transfer = false } = {}) {
+export async function openPdf(data, pdfjs, extra = {}, { transfer = false, onPassword = null } = {}) {
   const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
-  const task = pdfjs.getDocument({ data: transfer ? bytes : bytes.slice(), isEvalSupported: false, disableFontFace: true, useSystemFonts: false, ...extra });
+  const task = pdfjs.getDocument({ data: transfer ? bytes : bytes.slice(), isEvalSupported: false, disableFontFace: true, useSystemFonts: false, ...extra, onPassword: undefined });
+  // onPassword(yanlışMı) → parola | null (vazgeç: PasswordException ile biter)
+  if (onPassword) task.onPassword = (update, reason) => { Promise.resolve(onPassword(reason === 2)).then((p) => update(p ?? new Error('cancelled')), update); };
   try {
     return await task.promise;
   } catch (err) {
