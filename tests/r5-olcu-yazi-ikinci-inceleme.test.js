@@ -16,6 +16,7 @@ import { moveDimText } from '../src/dim/edit.js';
 import { dimGrips, dimGripStretch } from '../src/dim/grips.js';
 import { ordinateDim, ordinateAxis, dimValue, startChain, chainNext, qdimBuild } from '../src/smartdim.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
+import { dimMeasure } from '../src/lispdim.js';
 import { reopen, dims } from './_dimrt.mjs';
 
 const P = (x, y) => ({ x, y, z: 0 });
@@ -30,6 +31,8 @@ test('kayan nokta artığı yarım değeri aşağı yuvarlatmaz', () => {
   assert.equal(fmtLength(112.6 - 100.1, { dec: 0 }), '13');
   assert.equal(fmtLength(2.4999999999999996, { dec: 0 }), '3');
   assert.equal(fmtLength(12.4999, { dec: 0 }), '12');
+  assert.equal(fmtLength(100000000.4999, { dec: 0 }), '100000000', 'büyük değerde yarımın altı yukarı yuvarlanmaz');
+  assert.equal(fmtLength(4456789.6 - 4456777.1, { dec: 0 }), '13');
   assert.equal(fmtLength(0, { dec: 2, unit: 1, zin: 0 }), '0,00E+00');
   assert.equal(fmtLength(1e-9, { dec: 1, unit: 1, zin: 0 }), '1,0E-09');
   assert.equal(fmtLength(0.12345678, { dec: 8 }), '0,12345678');
@@ -100,4 +103,14 @@ test('dosyadan açılıp taşınan / döndürülen ölçünün tutamaçları kay
 test('MTEXT içindeki ham satır sonu DXF yazımında boşluğa dönüşmez', async () => {
   const d = await reopen(docOf({ type: 'MTEXT', layer: '0', colorIndex: 256, insertionPoint: P(0, 0), textHeight: 2.5, rectWidth: 0, attachmentPoint: 1, text: 'BİR\nİKİ\r\nÜÇ', styleName: 'Standard', lineSpacing: 1 }));
   assert.deepEqual(texts([...d.items.values()][0].e, d), ['BİR', 'İKİ', 'ÜÇ']);
+});
+
+test('döndürülmüş KKS koordinat ölçüsü yeniden açılınca zincir, LISP ölçümü ve düzenleme aynı eksende ölçer', async () => {
+  const a = Math.PI / 6, W = (x, y) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+  const e = dim({}, ordinateDim(W(30, 5), W(30, 40), [0, 0], 'X', { ang: a })); near(dimMeasure(e), 30);
+  const d = await reopen(docOf(e)), [x] = dims(d);
+  assert.ok(!x._kind, 'dosyadan gelen kayıt çevrilmemiştir'); near(dimValue(x), 30);
+  near(dimValue(chainNext(startChain(x, 'continue', null, {}), W(55, 8)).ent), 55);
+  d.transformIds('d', [[...d.items.keys()][0]], rot(0.4), false);
+  const y = dims(d)[0]; near(dimValue(y), 30); near(dimMeasure(nativizeDim(d, y)), 30); assert.deepEqual(texts(nativizeDim(d, y)), ['30']);
 });

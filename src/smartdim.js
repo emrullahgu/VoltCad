@@ -14,6 +14,7 @@
 import { isTiltedOcs, ocsMatrix, ocsApply, planeCopy } from './ocs.js';
 import { t } from './i18n.js';
 import { dimString } from './dim/format.js';
+import { rawOf } from './dim/raw.js';
 
 export const TAU = Math.PI * 2;
 /** AutoCAD varsayılanı: DIMDLI 3,75 / DIMTXT 2,5 = 1,5 */
@@ -288,7 +289,7 @@ export function dimInfo(e) {
   if (k === 'ord') {
     if (e._kind) return { kind: 'ord', o: A(e.basePoint || { x: 0, y: 0 }), f: A(e.firstPoint), t: A(e.textPoint), axis: e._axis === 'Y' ? 'Y' : 'X', ang: e._ordA || 0 };
     if (!e.subDefinitionPoint1 || !e.subDefinitionPoint2) return null;
-    return { kind: 'ord', o: A(e.definitionPoint || { x: 0, y: 0 }), f: A(e.subDefinitionPoint1), t: A(e.subDefinitionPoint2), axis: (e.dimensionType ?? 0) & 64 ? 'X' : 'Y', ang: 0 };
+    return { kind: 'ord', o: A(e.definitionPoint || { x: 0, y: 0 }), f: A(e.subDefinitionPoint1), t: A(e.subDefinitionPoint2), axis: (e.dimensionType ?? 0) & 64 ? 'X' : 'Y', ang: (-(rawOf(e)?.v[51] || 0) * Math.PI) / 180 || 0 };
   }
   return null;
 }

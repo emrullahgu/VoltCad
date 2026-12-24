@@ -62,3 +62,10 @@ test('REVCLOUD Dikdörtgen: kenarlar döndürülmüş UCS eksenlerine paraleldir
   for (const p of [at(1, 2), at(41, 2), at(41, 22), at(1, 22)]) assert.ok(has(p), p.join());
   R.go('REVCLOUD', 'D', at(0, 0), at(9, 0)); assert.equal(R.all().length, 1, 'alanı sıfır dikdörtgen'); assert.ok(R.msgs.at(-1)[1]); R.ed.cancel(true);
 });
+
+test('REVCLOUD Dikdörtgen: ülke koordinatlarında döndürülmüş UCS ile de sıfır alan reddedilir', () => {
+  for (let d = 5; d < 90; d += 7) {
+    const a = (d * Math.PI) / 180, o = [512345.12, 4456789.34], R = rig(), at = (u, v) => [o[0] + u * Math.cos(a) - v * Math.sin(a), o[1] + u * Math.sin(a) + v * Math.cos(a)];
+    R.ed.setUcs({ o, a }); R.go('REVCLOUD', 'D', at(3.3, 7.1), at(43.3, 7.1)); assert.equal(R.all().length, 0, `${d}°`); assert.ok(R.msgs.at(-1)[1]); R.ed.cancel(true);
+  }
+});

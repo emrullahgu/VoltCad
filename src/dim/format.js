@@ -16,7 +16,7 @@ function zeros(s, zin) {
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 const roundTo = (v, r) => (r > 0 ? Math.round(v / r + (v < 0 ? -1e-9 : 1e-9)) * r : v);
 /** Kayan nokta artığı yarım değeri aşağı yuvarlatmasın: 112,6 − 100,1 = 12,499999999999986 → 13 (12 değil) */
-const halfUp = (a, dec) => (a > 0 ? a + (dec != null ? Math.min(1e-9 * Math.max(a, 1), 0.01 * 10 ** -dec) : 1e-12 * a) : a);
+const halfUp = (a, dec) => (a > 0 ? a + (dec != null ? Math.min(1e-9 * Math.max(a, 1), 1e-6, 0.01 * 10 ** -dec) : 1e-12 * a) : a);
 /** Kesir: 0 yatay yığın, 1 eğik yığın, 2 düz (3/4) */
 const fraction = (n, d, frac) => (frac === 2 ? `${n}/${d}` : `\\S${n}${frac === 1 ? '#' : '/'}${d};`);
 

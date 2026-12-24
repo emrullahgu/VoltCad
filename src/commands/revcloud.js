@@ -160,8 +160,8 @@ export function revcloudTool(ed) {
   function corner() {
     S.stage = 'rect';
     ask(t('Karşı köşeyi belirtin'), { onPoint: (p) => {
-      const a = S.pts[0], u = ed.toU(a), w = ed.toU(p);
-      if (Math.abs(u[0] - w[0]) < 1e-12 || Math.abs(u[1] - w[1]) < 1e-12) { msg(ed, t('Dikdörtgenin alanı sıfır olamaz'), true); return; }
+      const a = S.pts[0], u = ed.toU(a), w = ed.toU(p), tol = 1e-12 * Math.max(1, ...[...a, ...p, ...u, ...w].map((v) => Math.abs(v) || 0)); // büyük (ülke) koordinatlarında dönüşüm artığı
+      if (Math.abs(u[0] - w[0]) <= tol || Math.abs(u[1] - w[1]) <= tol) { msg(ed, t('Dikdörtgenin alanı sıfır olamaz'), true); return; }
       done(make(rectPts(a, p), true));
     } });
   }

@@ -289,7 +289,7 @@ function parseInWorker(name, buffer) {
   return new Promise((resolve, reject) => {
     const w = new Worker(new URL('../parser.worker.js', import.meta.url), { type: 'module' });
     const done = (fn, v) => { w.terminate(); fn(v); };
-    w.onmessage = (ev) => (ev.data?.ok ? done(resolve, ev.data.db) : done(reject, new Error(ev.data?.error || t('Ayrıştırılamadı'))));
+    w.onmessage = (ev) => (ev.data?.ok ? done(resolve, ev.data.db) : done(reject, new Error(ev.data?.error ? t(ev.data.error) : t('Ayrıştırılamadı'))));
     w.onerror = (ev) => done(reject, new Error(ev.message || t('Ayrıştırıcı hatası')));
     w.postMessage({ id: 1, name, buffer }, [buffer]);
   });
