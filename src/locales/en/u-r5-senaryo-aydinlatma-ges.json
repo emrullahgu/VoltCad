@@ -50,5 +50,8 @@
   "Armatür boyu C90–C270 doğrultusunda. Çizim sembolünün uzun kenarı yerel X ekseninde ise (ör. Lineer sembolü) tip tablosunda C0 ofsetine 90 girin; yoksa dağılım 90° dönük hesaplanır.": "The luminaire length lies along C90–C270. If the long side of the drawing symbol is on its local X axis (e.g. the Linear symbol), enter 90 as the C0 offset in the type table; otherwise the distribution is calculated rotated by 90°.",
   "{n} armatürde (tip {types}) ışık yayan alanın boyu sembolün uzun kenarına dik: dağılım 90° dönük olabilir — FOTOMETRİ tip tablosunda C0 ofsetini (90°) denetleyin": "In {n} luminaires (type {types}) the length of the luminous area is perpendicular to the long side of the symbol: the distribution may be rotated by 90° — check the C0 offset (90°) in the type table of the FOTOMETRİ command",
   "tip / genel": "type / general",
-  "ortam + {basis}": "ambient + {basis}"
+  "ortam + {basis}": "ambient + {basis}",
+  "Yerleşimdeki modül ({a}, {pa}) bağlı STRING tasarımındakinden ({b}, {pb}) farklı; kWp yerleşimdeki güçle hesaplandı — GESYERLES penceresinde geçerli olanı seçin": "The module in the layout ({a}, {pa}) differs from the one in the linked STRING design ({b}, {pb}); kWp was calculated with the layout power — choose the valid one in the GESYERLES window",
+  "Tasarımın modülünü al": "Use the design module",
+  "Yerleşimdekini koru": "Keep the layout value"
 }

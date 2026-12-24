@@ -119,6 +119,20 @@ function pvgisTime(s, cy) {
   return Date.UTC(cy ?? +m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
 }
 
+/**
+ * Satır damgasının anı → [ms]: takvim saatiyle eşleme (yük profili) içindir; güneş konumu için w.t kullanılır.
+ * PVGIS'te w.t = tam saatlik damga + ışınım kayması olduğundan eksi kayma anı önceki saate taşır; kayma geri alınır.
+ * Kayma w.meta'dan okunur ve yalnız geri alınca bütün damgalar tam saate geliyorsa uygulanmış sayılır (eski kayıtlar da doğru okunur).
+ */
+export function labelTimes(w) {
+  const h = w?.source === 'pvgis-tmy' ? w.meta?.irradianceTimeOffsetH : null;
+  const off = Number.isFinite(h) && Math.abs(h) <= 1 ? Math.round(h * 60) * MIN : 0;
+  // ±60 dk kayma tam saate denk gelir; uygulanıp uygulanmadığını pvgisRecords kaydeder
+  if (!off || (off % HOUR === 0 && !w.meta.offsetApplied)) return w.t;
+  for (let i = 0; i < w.n; i++) if ((w.t[i] - off) % HOUR !== 0) return w.t;
+  return Float64Array.from(w.t, (x) => x - off);
+}
+
 function pvgisRecords(records, meta, opts) {
   const n = records.length;
   if (!n) throw new Error(t('PVGIS: saatlik kayıt yok'));
@@ -129,6 +143,7 @@ function pvgisRecords(records, meta, opts) {
   const offH = meta.irradianceTimeOffsetH;
   const offMs = Number.isFinite(offH) && Math.abs(offH) <= 1 && records.every((r) => /:\d{2}00$/.test(String(r['time(UTC)']).trim())) ? Math.round(offH * 60) * MIN : 0;
   const w = { source: 'pvgis-tmy', meta: { ...meta, tz: Number.isFinite(opts.tz) ? opts.tz : 0, coercedYear: cy, years: yrs, attribution: PVGIS_ATTR, format: 'PVGIS TMY' }, n, stepMin: 60, stamp: 'instant', t: new Float64Array(n), warnings: [] };
+  if (offMs) w.meta.offsetApplied = true; // labelTimes
   for (const k of COLS) w[k] = blank(n);
   for (let i = 0; i < n; i++) {
     const r = records[i];

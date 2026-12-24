@@ -174,7 +174,7 @@ const localKey = (ms, tz) => { const d = new Date(ms + tz * H_MS); return (d.get
  * Yük profilini üretim zaman adımlarına hizalar (kWh / üretim adımı).
  * - Tipik gün (24) / aylık tipik günler (288): yerel saate göre yinelenir.
  * - Zamanlı seri: yerel takvim (ay, gün, saat) anahtarıyla; 29 Şubat yoksa 28 Şubat kullanılır; bulunamayan adım 0 (uyarı).
- * Üretim anı (weather.t: EPW/CSV'de aralık ortası, PVGIS'te aralık içindeki an) yerel saatin tabanına göre eşlenir.
+ * Üretim anı (weather.js labelTimes: EPW/CSV'de aralık ortası, PVGIS'te satır damgası) yerel saatin tabanına göre eşlenir.
  * Üretim adımı saatlik değilse değerler süre oranıyla ölçeklenir.
  * @param {object} load parseLoadCsv çıktısı @param {{t:Float64Array, n:number, stepH:number, tz:number}} prod
  * @returns {{values:Float64Array, missing:number}}

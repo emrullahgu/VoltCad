@@ -110,12 +110,32 @@ export function linkDesign(L, d, dims = null) {
   return L;
 }
 const designKey = (d) => `${d.moduleId || ''}|${d.module?.Pmax_W ?? ''}`;
+/**
+ * Eşleme izi (sync) olmayan eski kayıtta yerleşimin modülü bağlı tasarımınkinden farklıysa hangisinin geçerli olduğu bilinemez
+ * (güç elle yazılmış da olabilir, eski de kalmış olabilir): değer değiştirilmez, iki değer gösterilir ve kullanıcı seçer.
+ * @returns {{d:object, text:string}|null}
+ */
+export function designConflict(L) {
+  if (L?.strings?.source !== 'design' || L.strings.sync != null) return null;
+  const d = pvDesigns().find((x) => x.id === L.strings.designId), m = L.module || {};
+  if (!d?.module) return null;
+  const power = d.module.Pmax_W > 0 && +m.Pmax_W !== +d.module.Pmax_W, other = !!m.catId && !!d.moduleId && m.catId !== d.moduleId;
+  if (!power && !other) return null;
+  const W = (v) => (v > 0 ? `${fmtNum(+v, 1)} W` : '?'), name = (id, label) => label || id || '?';
+  return { d, text: t('Yerleşimdeki modül ({a}, {pa}) bağlı STRING tasarımındakinden ({b}, {pb}) farklı; kWp yerleşimdeki güçle hesaplandı — GESYERLES penceresinde geçerli olanı seçin', { a: name(m.catId, m.label), pa: W(m.Pmax_W), b: name(d.moduleId, d.moduleLabel), pb: W(d.module.Pmax_W) }) };
+}
+/** designConflict kararı: tasarımın modülü alınır (true) ya da yerleşimdeki değer korunur (false) */
+export function resolveDesign(L, take) {
+  const c = designConflict(L);
+  if (c && take) linkDesign(L, c.d); else if (c) L.strings.sync = designKey(c.d);
+  return L;
+}
 /** STRING tasarımında modül sonradan değiştiyse yerleşimin modül gücü / ölçüleri de güncellenir (kWp eski modülde kalmasın) */
 export function syncDesign(L) {
   if (L?.strings?.source !== 'design') return L;
   const d = pvDesigns().find((x) => x.id === L.strings.designId);
   if (!d?.module) return L;
-  if (L.strings.sync == null) L.strings.sync = `${L.module?.catId || ''}|${L.module?.Pmax_W ?? ''}`;
+  if (L.strings.sync == null) { if (designConflict(L)) return L; L.strings.sync = designKey(d); }
   if (L.strings.sync === designKey(d)) return L;
   return linkDesign(L, d);
 }
@@ -150,6 +170,8 @@ export function computeLayout(L, k = toM()) {
     module: L.module,
   });
   if (L.module?.sample) layout.notes.unshift(t('Modül ölçüleri ({length} × {width} m) örnek değerdir, seçilen modüle ait değildir — veri sayfasındaki ölçüleri girin', { length: fmtNum(L.module.length, 3), width: fmtNum(L.module.width, 3) }));
+  const conflict = designConflict(L);
+  if (conflict) layout.notes.unshift(conflict.text);
   if (!layout.ok) return { layout, cabling: null, structure: null };
   const cabling = assignStrings(layout, stringPlan(L), { ...L.cab, targets: sc(L.targets) });
   const structure = structureBoq(layout, L.prm.mount, L.struct);
@@ -293,6 +315,11 @@ function view(L0 = null, { onPlace = null } = {}) {
     const ds = pvDesigns();
     add(t('String tasarımı (STRING)'), h('select', { 'data-k': 'design', onchange: (e) => { const d = ds.find((x) => x.id === e.target.value); if (d) linkDesign(L, d); else L.strings.source = 'manual'; update(); build(); } },
       h('option', { value: '', selected: L.strings.source !== 'design' }, t('— elle —')), ...ds.map((d) => h('option', { value: d.id, selected: L.strings.source === 'design' && L.strings.designId === d.id }, d.name))));
+    const conflict = designConflict(L);
+    if (conflict) {
+      const pick = (label, take) => h('button', { class: 'btn', type: 'button', 'data-pvl': take ? 'design-take' : 'design-keep', onclick: () => { resolveDesign(L, take); update(); build(); } }, label);
+      full(h('div', { style: SEV.warn, 'data-pvl': 'design-conflict' }, conflict.text, h('div', { class: 'row', style: 'gap:6px;margin-top:4px' }, pick(t('Tasarımın modülünü al'), true), pick(t('Yerleşimdekini koru'), false))));
+    }
     const dimsEdited = () => { L.module.sample = false; L.module.dimsFrom = 'user'; persist(); build(); };
     add(t('Modül uzun kenar [m]'), num(L.module, 'length', { min: '0.1', onchange: dimsEdited }));
     add(t('Modül kısa kenar [m]'), num(L.module, 'width', { min: '0.1', onchange: dimsEdited }));
