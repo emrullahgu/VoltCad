@@ -353,3 +353,36 @@ test('açılan 2018 DXF dosyasına eklenen 3B katı: Ctrl+S yazmadan önce uyar�
   assert.equal(await s.save(false), false); assert.equal(saves.length, 0, 'Vazgeç yazmaz');
   assert.match(dialogs[0], /3B katılar açılmayabilir.*: 1/);
 });
+
+test('r6: hasarlı okunan çizimde Kaydet yeni ad sorar, özgün dosyanın üzerine yazmaz; kaydedince koruma kalkar', async () => {
+  const A = mk({ fileName: 'pano.dxf', filePath: 'C:/is/pano.dxf', disk: { 'C:/is/pano.dxf': 'HASARLI' } });
+  A.draw(); A.doc._damaged = { kind: 'dxf', truncated: true };
+  assert.equal(A.saver.target().kind, 'ask'); assert.equal(A.saver.target().name, 'pano_kurtarilan.dxf');
+  assert.equal(await A.saver.save({ saveAs: true, format: 'dxf2004', path: 'C:/is/pano.dxf', quiet: true }), false);
+  assert.match(A.last(), /tek kopya/); assert.equal(A.saves.length, 0);
+  assert.equal(await A.saver.save(), true);
+  assert.equal(A.saves[0].path, null); assert.equal(A.saves[0].keep, 'C:/is/pano.dxf'); assert.equal(A.saves[0].defaultName, 'pano_kurtarilan.dxf');
+  assert.equal(A.disk['C:/is/pano.dxf'], 'HASARLI');
+  A.draw(20);
+  assert.equal(await A.saver.save(), true); assert.equal(A.saves[1].path, 'C:/is/pano_kurtarilan.dxf'); assert.equal(A.saves[1].keep, undefined);
+  const B = mk({ fileName: 'p.vcad', filePath: 'C:/p.vcad' }); B.draw(); B.doc._damaged = { kind: 'vcad' };
+  assert.deepEqual([B.saver.target().kind, B.saver.target().name], ['ask', 'p_kurtarilan.vcad']);
+});
+
+test('r6: hasarlı belge işareti yükleme kancasıyla konur, sağlam dosyada ve .vcad açılışında kalkar; KURTAR onarır ve bildirir', async () => {
+  const A = mk({ fileName: 'x.dxf', filePath: 'C:/x.dxf' });
+  const db = (damage) => ({ header: {}, layers: [], ltypes: [], blocks: [], entities: [LINE(), { type: 'INSERT', layer: '0', name: 'YOK', insertionPoint: { x: 0, y: 0, z: 0 } }], damage });
+  A.doc.load(db({ kind: 'dxf', dropped: 2 }), 'x.dxf'); assert.equal(A.doc._damaged.dropped, 2);
+  assert.equal(A.doc.dirty, true);
+  A.doc.load(db(undefined), 'y.dxf'); assert.equal(A.doc._damaged, null);
+  assert.equal(A.doc.dirty, false);
+  A.doc._damaged = { kind: 'dxf' }; A.doc.loadNative({ format: 'voltcad', version: 2, uid: 'u', units: 4, layers: [], blocks: [], entities: [] }, 'z.vcad'); assert.equal(A.doc._damaged, null);
+  const { run } = await import('../src/ext/recover.js');
+  A.answers.push('Tamam');
+  A.host.tabCore = { openAny: async (name, _d, path) => { A.opened = [name, path]; A.doc.load(db({ kind: 'dwg', dropped: 1 }), name); } };
+  const r = await run({ name: 'pano.bak', data: new TextEncoder().encode('AC1032......'), path: 'C:/pano.bak' });
+  assert.deepEqual(A.opened, ['pano_yedek.dwg', null]);
+  assert.match(A.dialogs.at(-1), /dosya hasarlı.*1 kayıt okunamadı/s); assert.equal(r.found > 0, true);
+  assert.equal(A.doc.dirty, true); assert.equal(A.dialogs.length, 1, 'ayrı "eksik okundu" penceresi açılmaz');
+  assert.equal(await run({ name: 'a.bak', data: new TextEncoder().encode('<html>'), path: null }), null); assert.match(A.last(), /tanınan bir çizim değil/);
+});

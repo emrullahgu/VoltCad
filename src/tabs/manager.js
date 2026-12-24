@@ -261,14 +261,17 @@ export function createTabs(o) {
     recBusy = true;
     try {
       const vcad = await stringifyIdle(snapshot(tab)); // görüntü eşzamanlı alınır (sekme değişse de doğru çizim), metin dilim dilim üretilir (büyük çizim donmaz)
-      tab.recT = now(); tab.recRev = rev; tab.rec = true;
+      tab.recT = now();
       await idb.put(recKey(sid, tab.id), { name: i.name, path: i.path, time, vcad });
+      tab.recRev = rev; tab.rec = true;
       recFailed = false;
-      if (tab.closed || !tab.doc.dirty) { tab.rec = true; await delRec(tab); }
+      if (tab.closed || !tab.doc.dirty) await delRec(tab);
+      return tab.rec && tab.rev === rev;
     } catch (err) {
       tab.recRev = -1;
       console.warn('Kurtarma kaydı yazılamadı', err);
       if (!recFailed) { recFailed = true; say('recfail'); }
+      return false;
     } finally { recBusy = false; }
   }
   async function delRec(tab) {

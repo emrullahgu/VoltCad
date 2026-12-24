@@ -84,8 +84,11 @@ test('vcad: zip içinde "__proto__" girdisi ve "vcad-media:constructor" başvuru
 });
 
 test('zip: bildirilen boyutu yalan söyleyen girdi (bomba) bildirilen boyutla sınırlı açılır', () => {
-  assert.equal(unzipLimited(lyingZip('a.bin', 1 << 20, 10))['a.bin'].length, 10);
-  assert.equal(unzipLimited(lyingZip('a.bin', 1 << 20, 0))['a.bin'].length, 0);
+  const bad = [], onBadCrc = (n) => bad.push(n); // boyutu yalan girdinin sağlaması da tutmaz: varsayılan olarak hata (r6)
+  assert.equal(unzipLimited(lyingZip('a.bin', 1 << 20, 10), { onBadCrc })['a.bin'].length, 10);
+  assert.equal(unzipLimited(lyingZip('a.bin', 1 << 20, 0), { onBadCrc })['a.bin'].length, 0);
+  assert.deepEqual(bad, ['a.bin', 'a.bin']);
+  assert.throws(() => unzipLimited(lyingZip('a.bin', 1 << 20, 10)), /bozuk/);
   assert.throws(() => unzipLimited(lyingZip('a.bin', 16, 0xffffffff), { maxEntryBytes: 1 << 20 }), /büyük/);
 });
 

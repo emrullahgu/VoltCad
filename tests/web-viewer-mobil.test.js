@@ -537,13 +537,18 @@ test('taramalı sayfanın üstündeki vektörler: sayfa resmi en üstte çizilir
   assert.deepEqual([...cx.getImageData(100, 10, 1, 1).data].slice(0, 3), [255, 255, 255]);
 });
 
-test('yarım inmiş DWG boş çizim gibi açılmaz: hata verir, sonraki sağlam dosya aynı okuyucuyla açılır', async () => {
+test('yarım inmiş DWG boş çizim gibi açılmaz: hata verir ya da kurtarılan kısım hasarlı diye bildirilir, sonraki sağlam dosya aynı okuyucuyla açılır', async () => {
   const { LibreDwg, Dwg_File_Type, Dwg_Object_Type } = await import('@mlightcad/libredwg-web');
   const { parseDrawing } = await import('../src/parsecore.js');
   const { fileURLToPath } = await import('node:url');
   const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
   const good = fs.readFileSync(new URL('../samples/example_2018.dwg', import.meta.url));
   const parse = (b) => parseDrawing(lib, { Dwg_File_Type, Dwg_Object_Type }, 'a.dwg', Uint8Array.from(b).buffer, { viewer: true });
-  for (const k of [0.1, 0.5, 0.95]) assert.throws(() => parse(good.subarray(0, Math.floor(good.length * k))), /Dosya okunamadı/);
+  assert.throws(() => parse(good.subarray(0, Math.floor(good.length * 0.1))), /Dosya okunamadı/);
+  for (const k of [0.5, 0.95]) { // r6: kurtarılabilen kısım açılır, ama hasarlı diye bildirilir
+    const r = parse(good.subarray(0, Math.floor(good.length * k)));
+    assert.ok(r.entities.length > 0); assert.equal(r.damage.truncated, true);
+  }
+  assert.equal(parse(good).damage, undefined);
   assert.ok(parse(good).entities.length > 0);
 });

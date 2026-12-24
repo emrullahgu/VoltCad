@@ -309,7 +309,7 @@ export const REVIEW_DENY = Object.freeze([
   // room.js
   'room', 'roomopening', 'roomobstacle', 'roomsurf', 'roomuf',
   // savesafe.js
-  'drawingrecovery', 'drawingrecoveryhide',
+  'drawingrecovery', 'drawingrecoveryhide', 'recover',
   // sc2.js
   'sc2dialog', 'sc2csv',
   // schemgen.js

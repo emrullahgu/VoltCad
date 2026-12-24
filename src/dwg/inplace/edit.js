@@ -114,8 +114,8 @@ function rebuildHandlesOnly(info, refs, flips = []) {
  * Yerinde düzenleme oturumu (R13–R2000). Değişiklikler bellekte birikir; save() kabı yeniden yazar.
  */
 export class InplaceR2000 {
-  constructor(bytes) {
-    this.doc = parseR2000(bytes);
+  constructor(bytes, doc = null) {
+    this.doc = doc || parseR2000(bytes);
     if (!this.doc.handseed) throw new Error(N_('Yerinde düzenleme şimdilik yalnız R2000 (AC1015) başlığıyla sınanmıştır'));
     this.replace = new Map(); this.add = []; this.remove = new Set();
     this.handseed = this.doc.handseed.value;

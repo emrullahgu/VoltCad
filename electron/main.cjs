@@ -225,6 +225,9 @@ function createWindow() {
   win.loadURL('app://local/index.html');
   // yeniden yükleme / gezinme: yeni sayfa abone olana kadar dosyalar bekletilir ('renderer-ready' IPC'si aşağıda)
   win.webContents.on('did-start-loading', () => { rendererReady = false; });
+  require('./crashguard.cjs').guardWindow({ win, dialog, t, // r6: pencere çöktü / yanıt vermiyor
+    onLost() { unwatch(); releaseAllLocks(); require('./ipc/savesafe.cjs').releaseOwn(); rendererReady = false; asking = false; state = { dirty: false, ask: false, title: 'VoltCad 2026' }; },
+    reload() { win.loadURL('app://local/index.html'); }, close() { win.close(); } });
   win.webContents.on('did-finish-load', () => { if (!profileLoadRefreshed) { profileLoadRefreshed = true; writeProfileMarker(); } }); // profil işaretçisi (profile-lock); dosya açma 'renderer-ready' ile
   // Y-1: app://local/ dışına gezinme yok, window.open her zaman ret (http/https dış tarayıcıda açılır), <webview> yok
   sec.lockWebContents(win.webContents, { openExternal: (u) => shell.openExternal(u) });
@@ -397,7 +400,7 @@ ipcMain.handle('open-path', async (_e, p) => {
   return null;
 });
 
-ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, backup, expect, avoid }) => {
+ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, backup, expect, avoid, keep }) => {
   const open = new Set((Array.isArray(avoid) ? avoid.slice(0, 500) : []).filter((x) => typeof x === 'string' && x).map(keyOf)); // Ü5.9: öbür sekmelerde açık dosyalar
   let target = typeof p === 'string' && p && isTrusted(p) && SAVE_EXT.test(p) && savesafe.typeMatches(p, data) ? p : null; // Ü2.6: .dwg'ye yalnız DWG baytları
   // Ü2.6: expect {size, sha256} — oluşturucunun bildiği son disk içeriği. Penceresiz yazımda dosya bundan farklıysa (başkası
@@ -420,12 +423,18 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, ba
       }
     }
   }
+  // r6: hasarlı okunan özgün dosya — kullanıcı pencerede onu seçse de üzerine yazılmaz (elindeki tek kopya olabilir)
+  const keepKey = typeof keep === 'string' && keep ? keyOf(keep) : null;
   // başkasının kilitlediği dosyanın üzerine yazılmaz: önce sorulur (checkoutGuard), sonra kilit yazma anında
   // süreçler arası dışlama içinde yeniden denetlenir; arada kilit değiştiyse yeniden sorulur
   for (let i = 0; i < 5; i++) {
     const g = await checkoutGuard(target, filters);
     if (!g) return null;
     target = g.target;
+    if (keepKey && keyOf(target) === keepKey) {
+      await dialog.showMessageBox(win, { type: 'warning', buttons: [t('Tamam')], noLink: true, title: t('Kaydet'), message: t('{name} hasarlı okundu; elinizdeki tek kopya olabileceği için üzerine yazılmaz. Farklı bir ad seçin.', { name: path.basename(target) }) });
+      return null;
+    }
     if (open.has(keyOf(target))) { // iki sekme aynı dosyaya bağlanırsa biri öbürünün çalışmasını ezer
       await dialog.showMessageBox(win, { type: 'warning', buttons: [t('Tamam')], noLink: true, title: t('Kaydet'), message: t('{name} başka bir sekmede açık; farklı bir ad seçin.', { name: path.basename(target) }) });
       return null;
@@ -436,8 +445,11 @@ ipcMain.handle('save-file', async (_e, { defaultName, path: p, data, filters, ba
     const r = vclock.guardedWrite(fs, target, ME, () => {
       disk = guarded && keyOf(target) === guarded ? savesafe.diskState(fs, target, expect, data) : null;
       if (disk === 'conflict' || disk === 'same') return; // 'same': dosyada zaten bu içerik var (.bak da ezilmez)
-      w = savesafe.safeWrite(fs, target, typeof data === 'string' ? data : Buffer.from(data), { backup: backup !== false });
+      try { w = savesafe.safeWrite(fs, target, typeof data === 'string' ? data : Buffer.from(data), { backup: backup !== false }); } catch (e) {
+        console.error('Kayıt', e); throw new Error(savesafe.ioMessage(t, e)); // r6: disk dolu, salt okunur, ağ kopması… Türkçe
+      }
     }, { approved: g.approved, seen: beatSeen, key: path.resolve(target) });
+    if (r.status === 'error' && /^(ENOSPC|EDQUOT|EROFS|EIO|ENOENT)$/.test(r.error)) throw new Error(savesafe.ioMessage(t, { code: r.error }));
     if (r.status === 'error') throw new Error(t('Dosya kilidi denetlenemedi ({error}); kaydedilmedi.', { error: r.error }));
     if (r.status !== 'written') continue;
     if (disk === 'conflict') return { conflict: true, path: target };

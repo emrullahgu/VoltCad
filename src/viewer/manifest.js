@@ -66,6 +66,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   'blockify.js', 'checkout.js', 'count.js', 'editcmds.js', 'ifc.js', 'ifcout.js', 'laytools.js', 'standards.js',
   // üçüncü taraf eklenti çalıştırıcısı, LISP uzantısı, eylem kaydı, takma ad düzenleyici: görüntüleyicide kod yüklenmez
   'actrec.js', 'pgpedit.js', 'pluginhost.js', 'vlisp.js',
+  'recover.js',
   // çizim sekmeleri (Ü5.9): görüntüleyici tek çizim gösterir; kurtarma kaydı ve son oturum listesi de tutulmaz
   'filetabs.js',
 ]);
@@ -129,6 +130,7 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'standards.js': ['loadHooks'], // ölçü stili tablosu yalnız standart denetimi ve PURGE içindir
   'vlisp.js': ['loadHooks', 'nativeHooks'], // LISP sözlükleri (ldata / dictadd): çizimde görünmez
   'vwire.js': ['xdataFields'],
+  'recover.js': ['loadHooks', 'nativeHooks', 'fileImporters'], // açılış sayacı; .bak / .sv$ açma (görüntüleyici zaten kabul etmez)
 });
 
 /** Pakete hiç girmemesi gereken kaynak klasörleri (src/ altında): hesap, lisans, bulut, güncelleme, sözleşme metinleri. */

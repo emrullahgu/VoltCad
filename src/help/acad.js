@@ -21,21 +21,15 @@ export const acadNotes = () => [
 
 /** AutoCAD komutu → VoltCAD'deki yol: [AutoCAD, [VoltCAD komutları], açıklama] */
 export const acadCommands = () => [
-  ['ISOLATEOBJECTS, HIDEOBJECTS', ['LAYISO', 'LAYOFF'], t('Nesne yerine katman düzeyinde ayırma ve gizleme')],
   ['ETRANSMIT', ['PROJEPAKET'], t('Çizim, PDF ve hesap raporlarını tek pakette toplar')],
   ['SHEETSET, BATCHPLOT', ['PUBLISH'], t('Birden çok paftayı ve çizimi tek PDF olarak yayınlar')],
-  ['DATAEXTRACTION', ['METRAJ'], t('Blok, kablo ve malzeme listesi')],
-  ['PRESSPULL', ['EXTRUDE'], t('Kapalı sınırdan katı oluşturur')],
   ['MLINE', ['PLINE', 'OFFSET'], t('Çizgiyi çizip iki yana öteleyin')],
   ['LAYERP', ['U', 'LAYERSTATE'], t('Geri al ya da kayıtlı katman durumu')],
-  ['REFEDIT', ['BEDIT'], t('Blok tanımını blok düzenleyicide değiştirir')],
-  ['OOPS', ['U'], t('Silinen nesneleri geri getirir')],
   ['SAVEAS (DWG)', ['DWGOUT', 'DWGSAVEBACK'], t('Deneysel DWG yazma')],
 ];
 /** Karşılığı olmayanlar */
 export const ACAD_MISSING = Object.freeze([
-  'TOLERANCE', 'DATALINK', 'VPCLIP', 'RENDER', 'SOLIDEDIT', 'ADDSELECTED', 'SPLINEDIT', 'SPELL', 'RENAME', 'VIEW', 'VPORTS', 'TABLESTYLE', 'DIMBREAK', 'DIMSPACE', 'DIMEDIT',
-  'CHSPACE', 'NCOPY', 'COPYTOLAYER', 'TCOUNT', 'HYPERLINK', 'SKETCH', '3DPOLY', 'MIRROR3D', 'ROTATE3D', 'BOX', 'CYLINDER', 'SPHERE', 'LOFT', 'SLICE', 'HELIX']);
+  'TOLERANCE', 'DATALINK', 'VPCLIP', 'RENDER', 'SOLIDEDIT', 'SPELL', 'RENAME', 'VPORTS', 'DIMBREAK', 'DIMSPACE', 'DIMEDIT', 'CHSPACE', 'NCOPY', 'COPYTOLAYER', 'HYPERLINK', 'HELIX']);
 
 /** Sayfada gösterilecekler, çalışan kayıtlara göre: artık aynı adla var olan komut "adı farklı" ya da "yok" listesinde kalmaz */
 export function acadPage(known, rows = acadCommands(), missing = ACAD_MISSING) {

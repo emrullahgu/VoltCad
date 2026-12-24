@@ -35,12 +35,14 @@ import { estimateBytes } from './undomem.js';
 import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { stringifyIdle, recordBytes } from './bigjson.js'; // otomatik kayıt çizimi dondurmaz
-import { encodeVcad, decodeVcad, vcadInput } from './vcadfile.js';
-import { fileHead, openAdvice } from './help/openerror.js';
+import { encodeVcad } from './vcadfile.js';
+import { fileHead, failAdvice } from './help/openerror.js';
 import { noLoadSymbol, nothingToPlot, view3dAdvice } from './help/advice.js';
-import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
+import { VCAD_VERSION } from './vcad-migrate.js';
 import { newUid } from './uid.js';
 import { undoBegin, undoEnd, isGroupOpen } from './undomem.js';
+import { offerCancel } from './ui/busycancel.js';
+import { imageCut, pdfCut } from './raster/cut.js';
 import { registry as EXT, setHost, getHost, savePathNeedsRewrite, runSaveHandlers, getSysvar, setSysvar, holdTabs } from './ext-api.js';
 import { createSaver } from './savedrawing.js'; // Ü2.5
 import { editMTextPlain, mtextPlain } from './text/mtext.js';
@@ -64,7 +66,7 @@ import { createDialogs } from './ui/dialogs.js';
 import { ownsActivation } from './ui/focus.js';
 import * as i18n from './i18n.js';
 import { symText, blockText, stateText } from './symtext.js';
-import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum, fmtNumOut } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
+import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum, fmtNumOut, unpackMessage } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
 applyDom(document.documentElement); // <head><title> da çevrilir
 
 const $ = (s) => document.querySelector(s);
@@ -522,19 +524,31 @@ const pending = new Map();
 function getWorker() {
   if (worker) return worker;
   worker = new Worker(new URL('./parser.worker.js', import.meta.url), { type: 'module' });
-  worker.onmessage = (ev) => { if (onGeometryMessage(ev.data)) return; const p = pending.get(ev.data.id); if (p) { pending.delete(ev.data.id); ev.data.ok ? p.res(ev.data) : p.rej(new Error(t(ev.data.error, ev.data.params))); } }; // worker iletisi N_ ile işaretli: burada çevrilir
+  worker.onmessage = (ev) => { if (onGeometryMessage(ev.data)) return; const p = pending.get(ev.data.id); if (p) { pending.delete(ev.data.id); ev.data.ok ? p.res(ev.data) : p.rej(Object.assign(new Error(unpackMessage({ msg: ev.data.error, params: ev.data.params })), { code: ev.data.code })); } }; // worker iletisi N_ ile işaretli: burada çevrilir
   worker.onerror = (ev) => { failGeometry(); for (const p of pending.values()) p.rej(new Error(ev.message || t('Ayrıştırıcı hatası'))); pending.clear(); worker = null; };
   return worker;
 }
 function parse(name, buffer, geom = 0) { // geom: işçide geometri (yalnız openBuffer ister; XATTACH vb. istemez — d2/perfworker-fix)
+  return requestParse(name, buffer, geom, false);
+}
+function requestParse(name, buffer, geom, project) {
   const id = ++reqId;
   return new Promise((res, rej) => {
     pending.set(id, { res, rej });
-    if (EXT.viewerOpen) getWorker().postMessage({ id, name, buffer, geom, viewer: true }, [buffer]);
+    if (ArrayBuffer.isView(buffer)) buffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+    if (project) getWorker().postMessage({ id, name, buffer, project }, [buffer]);
+    else if (EXT.viewerOpen) getWorker().postMessage({ id, name, buffer, geom, viewer: true }, [buffer]);
     else getWorker().postMessage({ id, name, buffer, geom }, [buffer]);
   });
 }
 
+/** Açılıştan vazgeç: işçi sonlandırılır (WASM okuması başka türlü durdurulamaz), bekleyen okumalar reddedilir */
+function cancelParse() {
+  const w = worker; worker = null; failGeometry();
+  try { w?.terminate(); } catch { /* yok say */ }
+  for (const p of [...pending.values()]) p.rej(Object.assign(new Error(t('Açılıştan vazgeçildi')), { cancelled: true }));
+  pending.clear();
+}
 function busy(on, text = t('Yükleniyor…')) { $('#busy').classList.toggle('on', on); $('#busyText').textContent = text; }
 
 /** Ü2.5: Kaydet / Kaydetme / Vazgeç. nextPath: açılacak dosya (aynı dosya yeniden açılıyorsa üzerine yazılmaz) */
@@ -550,7 +564,8 @@ async function openBuffer(name, buffer, path = null) {
   busy(true, t('{name} açılıyor… ({mb} MB)', { name, mb: (buffer.byteLength / 1048576).toLocaleString(numLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }));
   const t0 = performance.now();
   try {
-    const res = await parse(name, buffer, geomWorkerEnabled());
+    const calm = offerCancel(cancelParse);
+    let res; try { res = await parse(name, buffer, geomWorkerEnabled()); } finally { calm(); }
     busy(true, t('Çizim hazırlanıyor…'));
     await new Promise((r) => setTimeout(r, 16));
     await adoptWorkerGeometry(res, (m) => worker?.postMessage(m)); // d2/perfworker: işçide hazırlanan geometri (GEOMWORKER=0 ya da hata: ana iş parçacığı)
@@ -576,7 +591,8 @@ async function openBuffer(name, buffer, path = null) {
   } catch (err) {
     console.error(err);
     EXT.fileTabs?.openFailed();
-    toast(`${t('Dosya açılamadı: {message}', { message: err.message })} ${openAdvice(name, head)}`, true);
+    if (err.cancelled) toast(t('Açılıştan vazgeçildi'));
+    else toast(`${t('Dosya açılamadı: {message}', { message: err.message })} ${failAdvice(name, head, err)}`.trim(), true);
   } finally { busy(false); }
 }
 
@@ -593,7 +609,7 @@ async function openFile(file, handle = null) {
 async function openAny(name, buffer, path = null) {
   if (EXT.viewerOpen) return EXT.viewerOpen({ name, buffer }, openByType);
   const work = openByType(name, buffer, path);
-  return /\.(dwg|dxf|dwt|vcad|lsp|scr|dcl)$/i.test(name) ? work : holdTabs(work); // Ü5.9: içe aktarma sürerken sekme değişmez
+  return /\.(dwg|dxf|dwt|vcad|lsp|scr|dcl|bak|sv\$)$/i.test(name) ? work : holdTabs(work); // Ü5.9: içe aktarma sürerken sekme değişmez
 }
 async function openByType(name, buffer, path = null) {
   name = nfc(name); // macOS dosya seçici / sürükle-bırak adları NFD (ayrışık) gelir: görüntü, karşılaştırma ve uzantı için NFC
@@ -749,7 +765,7 @@ function downloadRaw(name, data, type) {
 async function saveBlob(name, data, type, filters) {
   if (desktop) {
     const bytes = typeof data === 'string' ? data : data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data;
-    const p = await desktop.saveFile({ defaultName: safeFileName(name), data: bytes, filters, backup: getSysvar('ISAVEBAK', 1) !== 0, avoid: EXT.fileTabs?.pathsElsewhere() }); // Ü2.8: .bak
+    const p = await desktop.saveFile({ defaultName: safeFileName(name), data: bytes, filters, backup: getSysvar('ISAVEBAK', 1) !== 0, avoid: EXT.fileTabs?.pathsElsewhere(), ...(doc._damaged && app.filePath ? { keep: app.filePath } : {}) }); // Ü2.8: .bak
     if (p) toast(t('Kaydedildi: {path}', { path: p }));
     return p;
   }
@@ -868,14 +884,18 @@ function askHatch({ scale }) {
 function vcadData() { return doc.toNative({ panel: panelData, panels: panelProject, ucs: editor.modelUcs(), view: renderer.view, app: 'VoltCAD', saved: new Date().toISOString() }); }
 async function openVcad(name, buffer, path = null) {
   if (!(await openTarget(path))) return;
-  const disk = saver.readDisk(path, buffer);
+  const disk = saver.readDisk(path, buffer), head = fileHead(buffer); // işçiye aktarılmadan önce
   try {
-    const pack = decodeVcad(vcadInput(buffer, decodeText)), o = pack.obj;
+    busy(true, t('Yükleniyor…'));
+    const calm = offerCancel(cancelParse);
+    let pack;
+    try { pack = (await requestParse(name, buffer, 0, true)).pack; } finally { calm(); busy(false); }
+    const o = pack.obj;
     if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
-    const fromVer = vcadVersionOf(o);
+    const fromVer = pack.fromVer;
     await EXT.fileTabs?.enter({ name, path });
     editor.cancel(true); editor.sel.clear();
-    doc.loadNative(o, name);
+    doc.loadNative(o, name, { migrated: true });
     saver.adoptDisk(disk);
     editor.setUcs(o.ucs || null);
     if (o.panels?.list?.length) setPanelProject(o.panels); else setPanelProject({ list: [o.panel || newPanel()], cur: 0 }); // projesiz dosyada önceki çizimin panoları kalmaz
@@ -884,8 +904,14 @@ async function openVcad(name, buffer, path = null) {
     if (o.view) { renderer.view = o.view; renderer.request(); } else renderer.zoomExtents();
     renderLayers(); renderProps(); updateStatus(); updateTitle();
     toast(t('{name} açıldı — {n} nesne', { name, n: doc.items.size }) + (fromVer < VCAD_VERSION ? t(' (.vcad v{fromVer} → v{VCAD_VERSION} yükseltildi; kaydedince yeni sürümde yazılır)', { fromVer, VCAD_VERSION }) : ''));
-    if (pack.warnings.length) toast(pack.warnings.join(' · '), true);
-  } catch (err) { EXT.fileTabs?.openFailed(); toast(`${t('Proje açılamadı: {msg}', { msg: err.message })} ${openAdvice(name, fileHead(buffer), err)}`, true); }
+    if (pack.warnings.length) toast(pack.warnings.map(unpackMessage).join(' · '), true);
+    if (pack.damage) EXT.vcadDamaged?.(doc, pack.damage);
+    return true;
+  } catch (err) {
+    EXT.fileTabs?.openFailed();
+    if (err.cancelled) toast(t('Açılıştan vazgeçildi'));
+    else toast(`${t('Proje açılamadı: {msg}', { msg: err.message })} ${failAdvice(name, head, err)}`.trim(), true);
+  }
 }
 
 // ---------- Resim / taranmış PDF altlık ----------
@@ -897,7 +923,7 @@ async function imageDialog() {
 async function attachImage(name, buffer, ext) {
   ensureDrawing();
   const target = doc; // Ü5.9: dönüştürürken başka çizim açılabilir
-  let src, w, hh, pxWorld = null;
+  let src, w, hh, pxWorld = null, cut = ext === 'pdf' && pdfCut(buffer); // r6: sonu eksik dosya
   const unitMm = unitToMeter(doc.units) * 1000;
   if (ext === 'pdf') {
     const opt = await openDlg((f, resolve, close) => {
@@ -929,15 +955,17 @@ async function attachImage(name, buffer, ext) {
   } else {
     const blob = new Blob([buffer], { type: ext === 'jpg' ? 'image/jpeg' : 'image/' + ext });
     src = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
-    const img = new Image(); await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = src; });
-    w = img.naturalWidth; hh = img.naturalHeight;
+    const img = new Image();
+    if (!(await new Promise((res) => { img.onload = () => res(true); img.onerror = () => res(false); img.src = src; }))) { toast(t('{name} açılamadı: resim dosyası bozuk ya da eksik.', { name }), true); return; }
+    w = img.naturalWidth; hh = img.naturalHeight; cut = imageCut(new Uint8Array(buffer));
   }
   if (doc !== target) { toast(t('Başka çizime geçildi; içe aktarma durduruldu.'), true); return; }
   app.pendingImage = { src, w, h: hh, name, pxWorld };
   if (!doc.layers.has('ALTLIK')) { doc.addLayer('ALTLIK', '#808080'); renderLayers(); }
   editor.currentLayer = 'ALTLIK';
   editor.run('imageplace');
-  toast(pxWorld ? t('{name}: {w}×{hh} px — sol alt köşeyi tıklayın (gerçek ölçek)', { name, w, hh }) : t('{name}: {w}×{hh} px — sol alt köşe ve genişlik', { name, w, hh }));
+  const cutNote = ' — ' + t('Dosyanın sonu eksik (yarım kopyalanmış olabilir): resmin bir bölümü boş görünebilir.');
+  toast(pxWorld ? t('{name}: {w}×{hh} px — sol alt köşeyi tıklayın (gerçek ölçek)', { name, w, hh }) + (cut ? cutNote : '') : t('{name}: {w}×{hh} px — sol alt köşe ve genişlik', { name, w, hh }) + (cut ? cutNote : ''), cut);
 }
 app.imageDialog = imageDialog;
 app.drawOrder = (where) => { if (!editor.sel.size) { toast(t('Önce nesne seçin'), true); return; } doc.reorder([...editor.sel], where); toast(where === 'back' ? t('En alta gönderildi') : t('En üste getirildi')); };
@@ -1123,7 +1151,7 @@ app.xattach = async () => {
     toast(t('{name}: {length} nesne referans blok "{name2}" olarak hazır — ekleme noktasını seçin (orijine koymak için 0,0)', { name: f.name, length: ents.length, name2: name }));
   } catch (err) { toast(t('Referans okunamadı: {msg}', { msg: err.message }), true); } finally { busy(false); }
 };
-app.parseCad = (name, buffer) => parse(name, buffer); // gerçek XREF (src/ext/xref.js) aynı ayrıştırma işçisini kullanır
+app.parseCad = (name, buffer) => parse(name, buffer); // hasar bildirimi: src/ext/openguard.js fileLoss · gerçek XREF (src/ext/xref.js) aynı ayrıştırma işçisini kullanır
 
 // ---------- Komut takma adları (Ü1.3: acad.pgp — src/cmdline/pgp.js; ALIASEDIT diyaloğu src/ext/pgpedit.js) ----------
 app.aliases = loadPgp().user; // kullanıcı takma adları (varsayılan tabloyu örter); pgpState.user ile aynı nesne
@@ -1777,7 +1805,7 @@ const IDB = {
       } catch (e) { rej(e); }
     });
   },
-  async put(k, v) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); },
+  async put(k, v) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onabort = () => rej(tx.error); }); },
   async get(k) { const db = await this.open(); return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
   async del(k) { const db = await this.open(); return new Promise((res) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete = res; tx.onerror = res; }); },
 };

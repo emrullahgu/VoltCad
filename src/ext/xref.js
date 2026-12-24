@@ -802,7 +802,7 @@ function renderPalette(el) {
   for (const q of imgs) {
     const key = 'ref:' + q.id;
     table.append(E('tr', { ...rowAttrs(el, key, () => selectImages(q)), title: `${q.path}${q.found ? t('\nBulunduğu: {found}', { found: q.found }) : ''}` },
-      E('td', {}, q.key || baseName(q.path)), E('td', { style: `color:${q.st === 'ok' ? '' : q.st === 'want' ? 'var(--muted)' : '#ff7b72'}` }, t(IMAGE_STATUS[q.st])), E('td', {}, t('Resim')), E('td', { class: 'n' }, String(q.count))));
+      E('td', {}, q.key || baseName(q.path)), E('td', { style: `color:${q.st === 'ok' && !q.cut ? '' : q.st === 'want' ? 'var(--muted)' : '#ff7b72'}` }, q.st === 'ok' && q.cut ? t('Dosyanın sonu eksik') : t(IMAGE_STATUS[q.st])), E('td', {}, t('Resim')), E('td', { class: 'n' }, String(q.count))));
   }
   if (imgs.some((q) => q.st !== 'ok' && q.st !== 'want')) top.append(btn(t('Eksik resimleri klasörde ara…'), t('Seçilen klasör bundan sonra resim ararken de kullanılır'), () => searchFolder()));
   const parts = [E('h3', {}, t('Dış referanslar (XREF)')), top, E('div', { class: 'xr-list', style: 'max-height:45vh;overflow:auto' }, table)];

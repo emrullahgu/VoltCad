@@ -173,9 +173,10 @@ export function headerHandlesWith(fields, b, hdrAt, hdrEnd = b.length) {
 
 /**
  * R13–R2000 DWG'yi kaba ayrıştır. Nesneler ham kayıt (Uint8Array dilimi) olarak dosya sırasıyla tutulur.
+ * map: hazır nesne haritası (src/dwg/repair.js: dosyadaki harita bozuk / kesik); verilirse dosyadaki harita okunmaz
  * @returns {{version, bytes, locators, objects: Map<number,{h, at, rec, type, ...}>, order: number[], classes, second, handseed, ...}}
  */
-export function parseR2000(input, { headerFields = HEADER_R2000 } = {}) {
+export function parseR2000(input, { headerFields = HEADER_R2000, map: givenMap = null } = {}) {
   const b = input instanceof Uint8Array ? input : new Uint8Array(input);
   const version = dwgVersionOf(b);
   if (!R2000_VERSIONS.includes(version)) throw new Error(N_('Bu kap okuyucusu yalnız R13–R2000 (AC1012–AC1015) DWG dosyalarını açar'));
@@ -188,7 +189,7 @@ export function parseR2000(input, { headerFields = HEADER_R2000 } = {}) {
   const hdr = loc(0), cls = loc(1), om = loc(2);
   if (!hdr || !cls || !om) throw new Error(N_('DWG bölüm konumlayıcıları eksik'));
   const classes = readClasses(b, cls.at);
-  const omap = readObjectMap(b, om.at);
+  const omap = givenMap ? { map: givenMap, crcOk: false, end: Math.min(b.length, om.at + om.size) } : readObjectMap(b, om.at);
   const objects = new Map();
   let crcBad = 0, work = 0;
   for (const [h, at] of omap.map) {
@@ -200,7 +201,7 @@ export function parseR2000(input, { headerFields = HEADER_R2000 } = {}) {
     objects.set(h, { h, at, len: p.len, type: p.type, bitsize: p.bitsize, crcOk: p.crcOk, rec: b.subarray(at, at + p.len) });
   }
   const order = [...objects.values()].sort((x, y) => x.at - y.at).map((o) => o.h);
-  const firstObj = order.length ? objects.get(order[0]).at : om.at;
+  const firstObj = order.length ? objects.get(order[0]).at : Math.min(om.at, b.length);
   const second = readSecondHeader(b, omap.end);
   const handseed = version === 'AC1015' && headerFields ? handseedSpanWith(headerFields, b, hdr.at) : null;
   const headerHandles = version === 'AC1015' && headerFields ? headerHandlesWith(headerFields, b, hdr.at, hdr.at + hdr.size) : {};

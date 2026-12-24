@@ -1,5 +1,6 @@
 // Açılamayan dosya için "ne yapmalı" metni: dosyanın ilk baytlarından nedeni ayırır (saf mantık, DOM yok).
 import { t } from '../i18n.js';
+import { drawingKind, notDrawingReason } from '../drawingkind.js';
 
 /** Arabellek işçiye aktarılmadan önce alınır */
 export const fileHead = (buffer) => ({ size: buffer?.byteLength || 0, bytes: new Uint8Array((buffer || new ArrayBuffer(0)).slice(0, 32)) });
@@ -19,8 +20,15 @@ export function openAdvice(name, head, err = null) {
     const v = dwg && (dwg[1] || '0');
     if (!v) return t('Dosya DWG içeriği taşımıyor (uzantısı değişmiş ya da bozulmuş). Dosyayı gönderenden yeniden isteyin.');
     if (+v < 1014) return t('Dosya R14 öncesi bir DWG sürümünde. AutoCAD ya da DWG dönüştürücüyle 2000 veya daha yeni sürüme kaydedip yeniden deneyin.');
-    return t('AutoCAD\'de RECOVER ile onarıp DXF olarak kaydedin ve DXF dosyasını açın; yanında .bak varsa uzantısını .dwg yapıp deneyin.');
+    return t('AutoCAD\'de RECOVER ile onarıp DXF olarak kaydedin ve DXF dosyasını açın; yanında .bak varsa KURTAR komutuyla açın.');
   }
   if (ext === 'vcad') return t('Yanındaki .bak kopyasını ya da DRAWINGRECOVERY ile otomatik kaydı deneyin.');
   return t('Dosyayı kaynak programdan yeniden DXF 2000 veya daha yeni sürümde kaydedin; yanında .bak varsa onu deneyin.');
+}
+
+/** Okuyucunun iletisi nedeni zaten söylüyorsa '' (boş dosya, başka tür, parola), değilse openAdvice. DWG / DXF'te uzantı değil içerik esastır */
+export function failAdvice(name, head, err = null) {
+  const dwgDxf = /\.(dwg|dxf)$/i.test(name), msg = err?.message, why = dwgDxf && head ? notDrawingReason(head.size ? head.bytes : new Uint8Array(0)) : '';
+  if ((why && msg === t(why)) || msg === t('Çizim parolayla korunuyor. Parolayı AutoCAD içinde kaldırıp yeniden kaydedin, sonra açın.')) return '';
+  return openAdvice(dwgDxf && head?.size ? 'x.' + drawingKind(head.bytes, name) : name, head, err);
 }

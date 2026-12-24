@@ -5,6 +5,7 @@ import { rasterState, resetState, release, setWantHandler, BLOBS } from './state
 import { imageCandidates } from './paths.js';
 import { adjustLut, rasterEntities, isSpaceBlock } from './image.js';
 import { tiffInfo, decodeTiff } from './tiff.js';
+import { imageCut } from './cut.js';
 import { decodePng, jpegSize } from '../plot/publish.js';
 import { rebuildRefs } from '../xref.js';
 
@@ -69,9 +70,11 @@ async function toRecord(bytes) {
   if (s.type === 'tif') {
     const d = await decodeTiff(bytes);
     if (!d) return { ...out, st: 'bad', why: 'tif' };
+    if (d.lost) out.cut = true;
     blob = new Blob([bmpOf(d)], { type: 'image/bmp' });
   } else {
     if (s.w * s.h > MAX_PIXELS) return { ...out, st: 'big' };
+    if (imageCut(bytes)) out.cut = true; // tarayıcı yarım resmi hatasız açar
     blob = new Blob([s.type === 'jpg' ? neutralJpeg(bytes) : bytes], { type: s.mime });
   }
   const src = URL.createObjectURL(blob);
@@ -142,7 +145,7 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
         } else res = { st: got?.why === 'big' ? 'big' : got?.why === 'bad' ? 'bad' : got?.why === 'blocked' || c.blocked ? 'blocked' : 'missing', why: c.blocked || got?.why || null, found: got?.path || null };
         if (st.gen !== gen) { release(res); return; } // bu arada başka çizim açıldı
         release(rec);
-        delete rec.src; Object.assign(rec, res);
+        delete rec.src; delete rec.cut; Object.assign(rec, res);
         sum[res.st === 'ok' ? 'ok' : 'fail']++;
       };
       let i = 0;
@@ -181,7 +184,7 @@ export function imageList(doc) {
     if (!d) continue;
     const id = `${String(d.key || '').toUpperCase()}\n${d.path}`;
     let r = m.get(id);
-    if (!r) { const f = st.files.get(d.path) || {}; m.set(id, (r = { id, key: d.key || '', path: d.path || '', w: d.w, h: d.h, count: 0, st: f.st || 'want', found: f.found || null, why: f.why || null, fw: f.w || 0, fh: f.h || 0, type: f.type || '', size: f.size || 0 })); }
+    if (!r) { const f = st.files.get(d.path) || {}; m.set(id, (r = { id, key: d.key || '', path: d.path || '', w: d.w, h: d.h, count: 0, st: f.st || 'want', found: f.found || null, why: f.why || null, cut: !!f.cut, fw: f.w || 0, fh: f.h || 0, type: f.type || '', size: f.size || 0 })); }
     r.count++;
     r.xref = r.xref !== false && foreign.has(e);
   }

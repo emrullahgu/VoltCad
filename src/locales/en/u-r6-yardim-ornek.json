@@ -47,7 +47,7 @@
   "Dosya bir zip arşivi: önce arşivi çıkarın, içindeki çizimi açın.": "The file is a zip archive: extract it first, then open the drawing inside.",
   "Dosya DWG içeriği taşımıyor (uzantısı değişmiş ya da bozulmuş). Dosyayı gönderenden yeniden isteyin.": "The file does not contain DWG data (renamed or damaged). Ask the sender for the file again.",
   "Dosya R14 öncesi bir DWG sürümünde. AutoCAD ya da DWG dönüştürücüyle 2000 veya daha yeni sürüme kaydedip yeniden deneyin.": "The file is a DWG version older than R14. Save it as 2000 or newer with AutoCAD or a DWG converter and try again.",
-  "AutoCAD'de RECOVER ile onarıp DXF olarak kaydedin ve DXF dosyasını açın; yanında .bak varsa uzantısını .dwg yapıp deneyin.": "Repair it in AutoCAD with RECOVER, save it as DXF and open the DXF; if there is a .bak next to it, rename it to .dwg and try that.",
+  "AutoCAD'de RECOVER ile onarıp DXF olarak kaydedin ve DXF dosyasını açın; yanında .bak varsa KURTAR komutuyla açın.": "Repair it in AutoCAD with RECOVER, save it as DXF and open the DXF file; if there is a .bak next to it, open that with the RECOVER command.",
   "Yanındaki .bak kopyasını ya da DRAWINGRECOVERY ile otomatik kaydı deneyin.": "Try the .bak copy next to it, or the autosave with DRAWINGRECOVERY.",
   "Dosyayı kaynak programdan yeniden DXF 2000 veya daha yeni sürümde kaydedin; yanında .bak varsa onu deneyin.": "Save the file again from the source program as DXF 2000 or newer; if there is a .bak next to it, try that.",
   "özelleştirilmiş": "customised",

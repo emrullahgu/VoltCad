@@ -56,3 +56,28 @@ test('çizim değişkeni varsayılana döndürülünce kaynak başlıktaki eski 
   assert.equal(SYSVARS.get('FILLMODE', ctx), 0); SYSVARS.set('FILLMODE', 1, { ctx });
   for (const o of [{}, { patch: false }]) assert.match(writeDxf2004(d, o), /\$FILLMODE\r?\n\s*70\r?\n\s*1\r?\n/, JSON.stringify(o));
 });
+
+test('hasarlı dosya: nedeni söyleyen iletiye ikinci öneri eklenmez; yanlış uzantıda öneri içeriğe göre', async () => {
+  const { fileHead, failAdvice } = await import('../src/help/openerror.js'), { notDrawingReason } = await import('../src/drawingkind.js');
+  const H = (s) => fileHead(new TextEncoder().encode(s).buffer), why = (s) => new Error(notDrawingReason(new TextEncoder().encode(s)));
+  assert.equal(failAdvice('a.dwg', H(''), why('')), '');
+  assert.equal(failAdvice('a.dwg', H('<html>'), why('<html>')), '');
+  assert.match(failAdvice('a.dxf', H('AC1032'), new Error('x')), /KURTAR/);
+  assert.match(failAdvice('p.vcad', H('{'), { code: 'newer' }), /GUNCELLEME/);
+});
+
+test('hasarlı DXF: ENTITIES dışında bölümü olmayan dosya hasarsız açılır, "7.0" tam sayısı hasar değildir, çıkarılan ham tür kayıp sayılmaz', async () => {
+  const { createEnv, openDocument } = await import('./roundtrip/harness.js');
+  const env = await createEnv(), J = (...a) => a.join('\n') + '\n';
+  const line = (l, ...x) => ['  0', 'LINE', '  8', l, ...x, ' 10', '0.0', ' 20', '0.0', ' 11', '5.0', ' 21', '5.0'];
+  const open = (s) => openDocument(env, 'k.dxf', new TextEncoder().encode(s));
+  const only = (...b) => J('  0', 'SECTION', '  2', 'ENTITIES', ...b, '  0', 'ENDSEC', '  0', 'EOF');
+  for (const layer of ['0', 'PANO']) {
+    const { db, doc } = open(only(...line(layer, ' 62', '7.0'), ...line(layer)));
+    assert.equal(doc.items.size, 2, layer); assert.equal(db.damage, undefined, layer); assert.ok(doc.layers.has(layer));
+  }
+  const cut = open(only(...line('0'), ...line('0')).replace(/ {2}0\nENDSEC[^]*$/, ''));
+  assert.equal(cut.db.damage.truncated, true); assert.ok(cut.db.warnings.some((w) => w.code === 'truncated'));
+  const { openGuardMessages } = await import('../src/ext/openguard.js');
+  assert.equal(openGuardMessages(cut.db).filter((m) => /sonu eksik/.test(m)).length, 1, 'aynı kesik iki kez söylenmez');
+});
