@@ -32,3 +32,12 @@ export const acadCommands = () => [
 ];
 /** Karşılığı olmayanlar */
 export const ACAD_MISSING = Object.freeze(['TOLERANCE', 'DATALINK', 'VPCLIP', 'RENDER', 'SOLIDEDIT', 'ADDSELECTED']);
+
+/** Sayfada gösterilecekler, çalışan kayıtlara göre: artık aynı adla var olan komut "adı farklı" ya da "yok" listesinde kalmaz */
+export function acadPage(known, rows = acadCommands(), missing = ACAD_MISSING) {
+  const absent = (c) => c.includes('(') || !known(c); // "SAVEAS (DWG)" gibi koşullu satırlar kalır
+  return {
+    rows: rows.map(([a, v, d]) => [a.split(', ').filter(absent).join(', '), v.filter(known), d]).filter(([a, v]) => a && v.length),
+    missing: missing.filter(absent),
+  };
+}

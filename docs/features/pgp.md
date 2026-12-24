@@ -98,6 +98,6 @@ Sayılar (`1.5`), `+ - * / ^`, parantez, noktalar `[x,y]` ya da `[x,y,z]`. Nokta
 
 - acad.pgp dış komut satırları (işletim sistemi programı çalıştırma) desteklenmez; yalnız okunup yok sayılır.
 - UNITS diyaloğunda yalnız ekleme birimi değişir. Uzunluk/açı türü ve duyarlığı ayrı değişken olarak henüz yok.
-- NEW şablon seçmez; boş bir mm çizimi açar. CLOSE tek belgeyi kapatır (VoltCAD tek belge düzenler).
+- NEW şablon seçmez; boş bir mm çizimi açar. CLOSE etkin sekmedeki çizimi kapatır ([dosya-sekmeleri.md](dosya-sekmeleri.md)).
 - Şeffaf komut sırasında PAN ve ZOOM dışındaki fare sürükleme işlemleri dış komutun önizlemesini göstermez.
 - -LAYER'da `stAte`, `Description`, `rEconcile` ve `MATerial` seçenekleri yok.

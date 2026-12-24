@@ -167,7 +167,7 @@ metinleri, SVG çıktısı, çizgi kalınlığı) kaydın `VOLTCAD` XDATA'sında
 registerPlotStyleTable({ name: 'acad.ctb', kind: 'ctb', colorMode: 'color', styleFor: (p, { doc, layer }) => ({ color: '#000000', lw: 0.35 }) })
 ```
 
-Ü4.4 (CTB/STB okuma) birimi tablolarını bununla ekler. `pdf.js` seçenekleri: `paperSize, margins, fitPad, center,
+CTB/STB birimi ([plotstyles.md](plotstyles.md)) tablolarını bununla ekler. `pdf.js` seçenekleri: `paperSize, margins, fitPad, center,
 offset, upsideDown, lwScale, colorMode ('color' | 'mono' | 'gray'), plotStyle(p, ctx), plotHidden`; hepsi isteğe bağlı.
 `plotPage(doc, opts)` sayfayı çözülmemiş içerik akışıyla (`content`) döndürür.
 
@@ -182,8 +182,8 @@ offset, upsideDown, lwScale, colorMode ('color' | 'mono' | 'gray'), plotStyle(p,
 - PUBLISH pafta birimini (mm ya da inç) çizim biriminden bağımsız olarak paftadan alır; cm ve m çizimlerinde de pafta 1:1 çıkar.
 - Gölgeli / gizli çizgi / tarama yazdırması yok; ayar saklanır, çizim tel kafes basılır (diyalog uyarır).
 - `view` alanı (adlandırılmış görünüm) henüz bağlı değil; ekran görünümü kullanılır.
-- CTB/STB dosyası okuma Ü4.4'te; şimdilik yalnız `monochrome.ctb` ve `grayscale.ctb` yerleşik.
+- `monochrome.ctb` ve `grayscale.ctb` yerleşiktir; kendi CTB/STB dosyalarınız için: [plotstyles.md](plotstyles.md).
+- `PLOT` çıktısında saydamlık uygulanmaz (nesneler opak basılır); saydam PDF için `PUBLISH` kullanın.
 - Gradyan taramalar SVG yazdırmada düz gri tonla gösterilir (PDF dosyasında gradyan korunur).
 - Yazıcının gerçek yazdırılamayan kenarı sorgulanmaz (5 mm kabulü).
-- Çekirdekteki eski "Ölçekli PDF" diyaloğu `src/main.js` içinde duruyor; `PLOT` komutu ve Ctrl+P bu birime yönlenir.
-  "Araçlar ▾" menüsündeki eski "Ölçekli PDF / yazdır…" öğesi hâlâ eski diyaloğu açar (komut satırı birimi kaldıracak).
+- Çekirdekteki eski "Ölçekli PDF" diyaloğu `src/main.js` içinde duruyor; `PLOT`, Ctrl+P ve menüdeki "Ölçekli PDF / yazdır…" bu birimi açar.

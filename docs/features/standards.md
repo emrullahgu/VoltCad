@@ -125,7 +125,7 @@ Verilmeyen özellik denetlenmez.
   - VoltCAD ölçülerinin özellik düzeltmesi (yazı yüksekliği, ok, hane) dosyaya yansır.
   - Ad ve tablo düzeltmeleri `.vcad` içinde ölçünün `styleName` alanında kalır, DXF'e geçmez.
   - `.vcad` açılınca DIMSTYLE tablosu boştur; yalnız ölçülerin stil adları denetlenir.
-- Katman saydamlığı DWG/DXF'ten okunmaz ve DXF 2004 yazıcısı onu yazmaz. Bu yüzden DWG/DXF'ten gelen katmanların saydamlığı "bilinmiyor" sayılır ve denetlenmez. Saydamlık yalnız Katman diyaloğunda ayarlanmış, `.vcad`'den gelmiş ya da standart düzeltmesiyle atanmış katmanlarda denetlenir. Düzeltilen saydamlık `.vcad`'de kalır, DXF'e geçmez.
+- Katman saydamlığı DXF'ten okunur ve DXF 2004'e yazılır; DWG'den okunamaz. Dosyada değeri olmayan katmanın saydamlığı "bilinmiyor" sayılır ve denetlenmez.
 - Katmanların çizdirme (plot), dondurma ve açık/kapalı durumları ile çizdirme stilleri denetlenmez. Çok satırlı ölçü stili ayarları (birim biçimi, ok bloğu vb.) de denetlenmez.
 - Canlı bildirim yalnız model alanındaki değişikliklerde çalışır. Katman diyaloğundaki renk değişikliği bir çizim değişikliği olayı üretmediği için bir sonraki değişiklikte fark edilir.
 - Standart bağlantısı AutoCAD'deki gibi DWG/DXF dosyasının içine yazılmaz. Proje verisinde saklanır.

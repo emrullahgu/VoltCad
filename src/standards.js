@@ -458,8 +458,7 @@ function layerDiffs(L, d) {
   if (d.color && !sameColor(L.color, d.color.hex)) out.push({ ...diff('color', t('Renk'), hexNorm(L.color), d.color.hex), actualText: layerColorText(L.color), expectedText: colorText(d.color) });
   if (d.linetype && ltNorm(L.lt) !== d.linetype) out.push(diff('linetype', t('Çizgi tipi'), ltNorm(L.lt), d.linetype));
   if (d.lineweight !== undefined && (L.lw ?? null) !== d.lineweight) out.push(diff('lineweight', t('Çizgi kalınlığı'), L.lw ?? null, d.lineweight, lwText));
-  // Saydamlık DWG/DXF'ten okunmaz ve DXF'e yazılmaz: katmanda değer yoksa (undefined) bilinmiyor sayılır, denetlenmez.
-  // Değer yalnız Katman diyaloğu, .vcad ya da standart düzeltmesiyle atanır (o zaman sayıdır ve denetlenir).
+  // Saydamlık DWG'den okunamaz: katmanda değer yoksa (undefined) bilinmiyor sayılır, denetlenmez.
   if (d.transparency !== undefined && typeof L.transparency === 'number' && L.transparency !== d.transparency) out.push(diff('transparency', t('Saydamlık'), L.transparency || 0, d.transparency, (v) => `%${v}`));
   return out;
 }

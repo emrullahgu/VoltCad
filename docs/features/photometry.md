@@ -29,7 +29,7 @@
 - Varsayılanlar (montaj 2,8 m, çalışma düzlemi 0,85 m, MF 0,80, ızgara 0,5 m) proje kabulüdür ve arayüzde öyle etiketlenmiştir.
 
 **Sınırlamalar**
-- Yalnız doğrudan bileşen: yansımalar (dolaylı bileşen), engeller/gölgelenme, UGR hesaplanmaz (düşey ve diğer ölçü türleri için bkz. `illum.md`); engel yoksa sonuç gerçek değerin altında kalır. Tam hesap için DIALux/Relux gibi yazılımlar gerekir.
+- Varsayılan hesap yalnız doğrudan bileşendir; engeller ve gölgelenme hesaba girmez. Yansımalar için `RADYOZITE` ([radiosity.md](radiosity.md)), kamaşma için UGR komutları ([ugr.md](ugr.md)), düşey ve diğer ölçü türleri için [illum.md](illum.md); engel yoksa sonuç gerçek değerin altında kalır. Tam hesap için DIALux/Relux gibi yazılımlar gerekir.
 - Nokta kaynak yaklaşımı: armatür boyutu hesap mesafesine göre büyükse (armatüre çok yakın noktalar) hata artar.
 - `parseIes` / `parseLdt` (eski API) IES `TILT=INCLUDE`/dosya ve tip A/B fotometriyi reddeder, EULUMDAT'ta 1. lamba setini kullanır. FOTOMETRİ komutu genişletilmiş okuyucuyu kullanır: TILT, tip B → C ve lamba seti seçimi desteklenir (bkz. `illum.md`). Tip A desteklenmez.
 - Izgara en çok 100 000, eğri ağı en çok 120 000 düğüm.

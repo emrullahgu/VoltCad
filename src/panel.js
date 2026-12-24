@@ -350,7 +350,9 @@ export function panelEntities(doc, pn, at, h, list = null, src = null) {
   // bara
   line(busX0, busY, busX1, busY, LY, { lineweight: 13 });
   line(busX0, busY - h * 0.35, busX1, busY - h * 0.35);
-  text(`L1-L2-L3-N-PE  ${pn.U}/${pn.U1} V  50 Hz`, busX0, busY + h * 0.6, h * 0.9);
+  const busTxt = `L1-L2-L3-N-PE  ${pn.U}/${pn.U1} V  50 Hz`;
+  // az çıkışlı panoda yazı besleme hattına sığmaz: hattın sağına konur
+  text(busTxt, busX0 + busTxt.length * h * 0.65 > feedX ? feedX + h : busX0, busY + h * 0.6, h * 0.9);
   // devreler: tüm devreler ortak alt hizada biter
   const topDrop = h * 1.5, rcdH = sz + h;
   const yEnd = busY - topDrop - rcdH - sz - h * 22;
@@ -453,7 +455,7 @@ export function riserEntities(doc, list, at, h, src = null) {
   let x = at[0];
   for (const r0 of roots) {
     const w = W(r0), cx = x + w / 2;
-    text(`Kaynak → ${r0.feeder.cable}  L=${f(r0.feeder.L, 1)} m  %e=${f(res.get(r0.name).feed.pct)}`, cx + h * 0.8, at[1] - h * 1.5, h * 0.8);
+    text(`${tOut('Kaynak')} → ${r0.feeder.cable}  L=${f(r0.feeder.L, 1)} m  %e=${f(res.get(r0.name).feed.pct)}`, cx + h * 0.8, at[1] - h * 1.5, h * 0.8);
     line(cx, at[1], cx, at[1] - h * 4);
     place(r0, x, at[1] - h * 4);
     x += w + GX * 2;

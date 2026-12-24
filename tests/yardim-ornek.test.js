@@ -12,7 +12,7 @@ import { computeProject, panelEntities, rowIssues } from '../src/panel.js';
 import { pageSpec, sheetsForDoc } from '../src/plot/publish.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { shortcutRows, aliasRows, filterRows } from '../src/help/shortcuts.js';
-import { acadCommands, ACAD_MISSING } from '../src/help/acad.js';
+import { acadCommands, acadPage } from '../src/help/acad.js';
 import { fileHead, openAdvice } from '../src/help/openerror.js';
 import { scanCommands, buildHelpIndex } from '../tools/build-help-index.mjs';
 import { createHelpSearcher } from '../src/agent/tools/help.js';
@@ -72,10 +72,16 @@ test('kısayol ve kısaltma listesi çalışan kayıtlardan gelir, aksansız sü
   assert.equal(SHORTCUTS.HELP, 'F1');
 });
 
-test('AutoCAD rehberindeki komutlar gerçekten var, "karşılığı yok" denenler gerçekten yok', () => {
+test('AutoCAD rehberi: önerilen komutlar var; aynı adla var olan komut listelerden kendiliğinden düşer', () => {
   for (const [, v] of acadCommands()) for (const c of v) assert.ok(cmds.has(c), c);
-  for (const c of ACAD_MISSING) assert.ok(!cmds.has(c), c);
-  for (const [a] of acadCommands()) for (const c of a.split(', ')) if (!c.includes('(')) assert.ok(!cmds.has(c), c);
+  const now = acadPage((c) => cmds.has(c));
+  for (const c of now.missing) assert.ok(!cmds.has(c), c);
+  for (const [a] of now.rows) for (const c of a.split(', ')) if (!c.includes('(')) assert.ok(!cmds.has(c), c);
+  const later = acadPage((c) => cmds.has(c) || c === 'TOLERANCE' || c === 'MLINE' || c === 'BATCHPLOT');
+  assert.ok(!later.missing.includes('TOLERANCE'));
+  assert.ok(!later.rows.some(([a]) => a === 'MLINE'));
+  assert.ok(later.rows.some(([a]) => a === 'SHEETSET'));
+  assert.ok(later.rows.some(([a]) => a === 'SAVEAS (DWG)'));
 });
 
 test('açılamayan dosya: neden ayrılır, yapılacak iş söylenir', () => {
@@ -129,4 +135,11 @@ test('tek hat: bara, tali pano çıkışlarına kadar uzanır', () => {
   const feeders = lines.filter(([a, b]) => a.x === b.x && Math.abs(Math.max(a.y, b.y) + h * 22) < 1e-6).map(([a]) => a.x);
   assert.ok(feeders.length >= adp.circuits.length + 2, String(feeders.length)); // 3 motor + 2 tali pano
   assert.ok(Math.max(...feeders) <= Math.max(...bus));
+});
+test('tek hat: az çıkışlı panoda bara yazısı besleme hattının üstüne gelmez', () => {
+  const pr = panelProject(), h = 2.5, mp = pr.list.find((p) => p.name === 'MP-1');
+  const { entities } = panelEntities(new CadDocument(), mp, [0, 0], h, pr.list, pr.source);
+  const label = entities.find((e) => e.type === 'TEXT' && e.text.startsWith('L1-L2-L3')), y = label.startPoint.y;
+  const feed = entities.find((e) => e.type === 'LINE' && e.startPoint.x === e.endPoint.x && Math.max(e.startPoint.y, e.endPoint.y) > y && Math.min(e.startPoint.y, e.endPoint.y) < y);
+  assert.ok(label.startPoint.x > feed.startPoint.x);
 });

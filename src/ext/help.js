@@ -5,7 +5,7 @@ import { COMMANDS } from '../editor.js';
 import { shortcutApi } from './palettes.js';
 import { cuiState } from './cui.js';
 import { shortcutRows, aliasRows, filterRows } from '../help/shortcuts.js';
-import { acadNotes, acadCommands, ACAD_MISSING } from '../help/acad.js';
+import { acadNotes, acadPage } from '../help/acad.js';
 import { t } from '../i18n.js';
 
 registerCommand(['HELP', 'YARDIM', '?'], 'help');
@@ -55,11 +55,11 @@ export function openHelp(tab = 'start') {
         fill();
         return [q, list, h('div', { class: 'vc-help-links' }, h('button', { class: 'btn', type: 'button', onclick: run('shortcuts') }, t('Kısayolları değiştir…')), h('button', { class: 'btn', type: 'button', onclick: run('aliasedit') }, t('Kısaltmaları değiştir…')))];
       },
-      acad: () => [
+      acad: () => { const { rows, missing } = acadPage(known); return [
         ...acadNotes().flatMap(([title, items]) => [h('h3', {}, title), h('ul', {}, ...items.map((x) => h('li', {}, x)))]),
-        h('h3', {}, t('Adı farklı olan komutlar')), table(acadCommands().map(([a, v, d]) => [a, v.join(', '), d])),
-        h('p', { class: 'muted' }, t('Karşılığı olmayan AutoCAD komutları: {list}', { list: ACAD_MISSING.join(', ') })),
-      ],
+        h('h3', {}, t('Adı farklı olan komutlar')), table(rows.map(([a, v, d]) => [a, v.join(', '), d])),
+        ...(missing.length ? [h('p', { class: 'muted' }, t('Karşılığı olmayan AutoCAD komutları: {list}', { list: missing.join(', ') }))] : []),
+      ]; },
     };
     const tabs = [['start', t('Başlangıç')], ['keys', t('Kısayollar')], ['acad', t('AutoCAD\'den gelenler')]];
     const btns = tabs.map(([k, label]) => h('button', { type: 'button', role: 'tab', class: 'vc-help-tab', onclick: () => show(k) }, label));

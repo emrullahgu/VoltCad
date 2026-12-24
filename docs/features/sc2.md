@@ -130,7 +130,7 @@ bırakılmıştır; sınırda kalan otomatik kesme denetimlerinde ~%1 pay bırak
 - Motor katkısında ip için ayrı κM kullanılmaz; ağ yöntemiyle (B / C) birlikte hesaplanır. Statik dönüştürücülü sürücüler
   (6.11) ve kondansatörler katkı vermez.
 - Evirici katkısı genlik olarak toplanır (en kötü durum); faz açısı ve gerilim desteği (FRT) modellenmez.
-- Bara kanalı, ayrık empedans (reaktör) dalları henüz ağ modelinde yok.
+- Bara kanalı dalı hesaba girer ([busbar.md](busbar.md)); ayrık empedans (reaktör) dalı ağ modelinde yoktur.
 - Sonuçlar mühendis denetimi gerektirir; yazılım uygunluk beyanı değildir.
 
 ## Doğrulama

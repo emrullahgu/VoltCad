@@ -20,8 +20,8 @@ const WALLS = { // yatay: [y0, y1, x0, x1], düşey: [x0, x1, y0, y1]
   v: [[0, 25, 0, 900], [1075, 1100, 0, 900], [625, 635, 25, 425], [395, 405, 575, 875], [755, 765, 575, 875]],
 };
 const ROOMS = [
-  { name: 'SALON', c: [325, 225], w: 600, d: 400 }, { name: 'MUTFAK', c: [855, 225], w: 440, d: 400 }, { name: 'HOL', c: [550, 500], w: 1050, d: 130, t: [625, 533] },
-  { name: 'YATAK ODASI 1', c: [210, 725], w: 370, d: 300 }, { name: 'YATAK ODASI 2', c: [580, 725], w: 350, d: 300 }, { name: 'BANYO', c: [920, 725], w: 310, d: 300 },
+  { name: 'SALON', c: [325, 225], w: 600, d: 400 }, { name: 'MUTFAK', c: [855, 225], w: 440, d: 400, t: [855, 150] }, { name: 'HOL', c: [550, 500], w: 1050, d: 130, t: [625, 533] },
+  { name: 'YATAK ODASI 1', c: [210, 725], w: 370, d: 300, t: [125, 700] }, { name: 'YATAK ODASI 2', c: [580, 725], w: 350, d: 300, t: [505, 700] }, { name: 'BANYO', c: [920, 725], w: 310, d: 300, t: [835, 700] },
 ];
 // kapı: duvar yönü, duvar kalınlığı [a0,a1], açıklık [b0,b1], açıldığı taraf (+1/-1), menteşe (0: b0, 1: b1)
 const DOORS = [
@@ -100,6 +100,7 @@ const SWITCHES = [
   ['VC_ANAHTAR_KOMUTATOR', 460, 412, PI, [475, 255]], ['VC_ANAHTAR', 805, 412, PI, [855, 255]], ['VC_ANAHTAR', 38, 440, 0, [300, 500]],
   ['VC_ANAHTAR', 270, 588, 0, [210, 745]], ['VC_ANAHTAR', 620, 588, 0, [580, 745]], ['VC_ANAHTAR', 880, 552, PI, [920, 765]],
 ];
+const LABEL_AT = { 1: { x: 565 }, 2: { x: 300 }, 8: { y: 640 } }; // devre no → etiketin yeni konumu
 const WEAK = [['VC_TV', ...onWall('r', 315, 625)], ['VC_DATA', ...onWall('r', 370, 625)], ['VC_DATA', ...onWall('u', 120, 875)], ['VC_DATA', ...onWall('u', 480, 875)], ['VC_DUMAN', 525, 500, 0]];
 
 /** Döndürülmüş sembolde devre numarası düz okunsun: yazı sembolün yanına (duvarın ters tarafına) yatay konur */
@@ -136,6 +137,11 @@ export function houseSample(o = {}) {
   const out = autoCircuitChanges(doc, plan, { pano: PANO, start, newId: newItemId, textHeight: 8 });
   doc.commit('', out.changes);
   for (const p of plan) for (const id of p.ids) uprightAttrs(doc.items.get(id).e);
+  // linye etiketleri: duvar taraması, kapı ve mahal adıyla çakışmayan yerlere kaydırılır (güzergâh doğrultusunda)
+  for (const it of doc.items.values()) {
+    const at = LABEL_AT[it.e._circuitLabel?.split('/')[1]];
+    if (at) for (const k of ['startPoint', 'endPoint']) Object.assign(it.e[k], at);
+  }
 
   for (const [n, x, y, rot, lamp] of SWITCHES) { place(n, x, y, rot); put(doc, [line('E-ANAHTAR-HAT', x, y, lamp[0], lamp[1], { lineType: 'DASHED', lineTypeScale: 0.3 })]); }
   for (const [n, x, y, rot] of WEAK) place(n, x, y, rot, 34);
