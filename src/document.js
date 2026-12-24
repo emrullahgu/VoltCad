@@ -16,6 +16,7 @@ import { takePrebuilt, takePrebuiltExtents, releasePrebuilt } from './perfworker
 import { isNativeML, transformMLeader } from './mleader.js'; // d3b/annot
 import { annoHidden } from './annoscale.js'; // anno/annoscale
 import { t } from './i18n.js';
+import { scaleDv } from './dim/vars.js';
 
 let nextId = 1;
 /** Yeni oturum kimliği (öğe id). Belgeye dışarıdan nesne ekleyen modüller için (ör. src/collab/binding.js uzak ekleme). */
@@ -498,7 +499,7 @@ export class CadDocument {
 // ---------- Varlık dönüşümü (taşı / döndür / ölçekle / aynala) ----------
 const POINT_KEYS = ['startPoint', 'endPoint', 'center', 'insertionPoint', 'position', 'corner1', 'corner2', 'corner3', 'corner4',
   'definitionPoint', 'textPoint', 'subDefinitionPoint1', 'subDefinitionPoint2', 'centerPoint', 'arcPoint', 'leaderEndPoint',
-  'firstPoint', 'basePoint', 'location', 'alignmentPoint', 'textLocation'];
+  'firstPoint', 'basePoint', 'location', 'alignmentPoint', 'textLocation', '_txtPt', '_ovr', '_jogPt']; // _txtPt / _ovr / _jogPt: ölçü yazısı, sahte merkez, kırık yeri
 const VEC_KEYS = ['majorAxisEndPoint', 'direction', 'unitDirection', 'uPixel', 'vPixel', 'horizontalDirection'];
 
 function tp(p, m) { if (p && typeof p.x === 'number') { const [x, y] = apply(m, p.x, p.y); p.x = x; p.y = y; } }
@@ -614,6 +615,10 @@ export function transformEntity(e, m) {
       // yay uzunluğu: firstPoint → arcPoint CCW ölçülür; aynada dönüş yönü tersine döner, uçlar yer değiştirmezse tümler yay ölçülür
       if (mir && e._kind === 'arclen' && e.firstPoint && e.arcPoint) { const f = e.firstPoint; e.firstPoint = e.arcPoint; e.arcPoint = f; }
       e._dimTxt = (e._dimTxt || 2.5) * sc; if (e._dimAsz) e._dimAsz *= sc;
+      if (sc !== 1) { for (const k of ['_dimExo', '_dimExe', '_dimGap']) if (e[k]) e[k] *= sc; if (e._dv) e._dv = scaleDv(e._dv, sc); }
+      if (e._txtRot != null) e._txtRot = phi(e._txtRot);
+      if (mir && e._obl != null) e._obl = -e._obl;
+      for (const b of e._brk || []) { tp(b, mm); b.r *= sc; }
       if (e.radius) e.radius *= sc;
       break;
     case 'MLINE': transformMLine(e, m); break; // Ü2.10b

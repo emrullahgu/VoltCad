@@ -20,6 +20,7 @@ import { isNativeML, layoutMLeader } from './mleader.js';
 import { unitToMeter } from './calc.js';
 import { tess, primsBBox, I } from './geometry.js';
 import { t } from './i18n.js';
+import { scaleDv } from './dim/vars.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const okN = (v) => Number.isFinite(v) && v > 0;
@@ -68,11 +69,14 @@ export function writeSizes(e, s, blocks = null) {
   switch (annoKind(e)) {
     case 'text': e.textHeight = s.h; break;
     case 'mtext': e.textHeight = s.h; if (s.w != null) e.rectWidth = s.w; break;
-    case 'dim':
+    case 'dim': {
+      const f = +(s.txt / (+e._dimTxt || 2.5)).toPrecision(12); // yazı boşluğu ve ek uzunluklar yazıyla birlikte ölçeklenir
+      if (f > 0 && f !== 1) { if (e._dimGap) e._dimGap *= f; if (e._dv) e._dv = scaleDv(e._dv, f); }
       e._dimTxt = s.txt; e._dimAsz = s.asz;
       if (s.exo != null) e._dimExo = s.exo;
       if (s.exe != null) e._dimExe = s.exe;
       break;
+    }
     case 'mleader':
       // ok ucu ve iniş noktası sabit; yazı / blok içeriği, ok boyu, kırılma ve boşluk ölçeklenir
       e.textHeight = s.h; e.arrowheadSize = s.asz; e.landingGap = s.gap;

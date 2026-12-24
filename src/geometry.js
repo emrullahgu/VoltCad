@@ -16,6 +16,8 @@ import { olePreview, emitPreview } from './ole/preview.js'; // u2-2-ole-onizleme
 import { hasFormatting } from './text/mtext.js'; // Ü3.7: biçimli MTEXT yerleşimi
 import { layoutMText } from './text/mtextlayout.js';
 import { fitAligned } from './text/dtext.js';
+import { dimParts, linearGeometry } from './dim/draw.js'; // r5: ölçü çizimi (DIMSTYLE değişkenleri)
+const DIM_KINDS = new Set(['rad', 'dia', 'ang', 'arclen', 'ord', 'jog']);
 
 export const I = [1, 0, 0, 1, 0, 0];
 export const mul = (m, n) => [
@@ -541,9 +543,8 @@ export function tess(e, ctx, out) {
       // u2-9-shx-font: bloksuz (VoltCAD) ölçü yazısı DIMTXSTY varsayılanı olan STANDARD stilinin yazı tipiyle çizilir
       const dimFont = e.type !== 'INSERT' && ctx.styles?.size ? dimFontProps(ctx.styles) : null;
       const dtext = dimFont ? (x, y, h, rot, str, ha, va, mm, wf, st) => text(x, y, h, rot, str, ha, va, mm, wf, st || dimFont) : text;
-      if (e._native && e._kind && ['rad', 'dia', 'ang', 'arclen', 'ord'].includes(e._kind)) { dimSpecial(e, pl, fill, dtext); break; }
-      if (!blk && e.type !== 'INSERT' && e.subDefinitionPoint1 && e.subDefinitionPoint2) {
-        dimNative(e, ctx, pl, fill, dtext);
+      if (e.type === 'DIMENSION' && ((e._native && DIM_KINDS.has(e._kind)) || (!blk && e.subDefinitionPoint1 && e.subDefinitionPoint2 && (e._native || ((e.dimensionType ?? 0) & 15) <= 1)))) {
+        dimDraw(e, ctx, out, { pl, fill, text, lwi: (v) => { const i = LW_TABLE.indexOf(v); return i >= 0 ? i : 29; } });
         break;
       }
       if (blk && inBlockChain(ctx.chain, e.name)) break; // döngüsel blok başvurusu (A→…→A): bir kez çizilir, geri kenar atlanır
@@ -767,137 +768,30 @@ function tableGrid(e, pl, text) {
   }
 }
 
-/** Doğrusal / hizalı ölçünün doğrudan çizimi (DIMENSION bloğu olmadığında veya VoltCAD ölçülerinde) */
-export function dimGeometry(e, scale = 1) {
-  const p1 = e.subDefinitionPoint1, p2 = e.subDefinitionPoint2, dl = e.definitionPoint || p2;
-  const aligned = ((e.dimensionType ?? 0) & 15) === 1;
-  let ux, uy;
-  if (aligned) { const L = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1; ux = (p2.x - p1.x) / L; uy = (p2.y - p1.y) / L; }
-  else { const a = e.rotationAngle || 0; ux = Math.cos(a); uy = Math.sin(a); }
-  const nx = -uy, ny = ux;
-  const off = (p) => (dl.x - p.x) * nx + (dl.y - p.y) * ny;
-  const q1 = { x: p1.x + nx * off(p1), y: p1.y + ny * off(p1) }, q2 = { x: p2.x + nx * off(p2), y: p2.y + ny * off(p2) };
-  const meas = Math.abs((p2.x - p1.x) * ux + (p2.y - p1.y) * uy);
-  const txt = (e._dimTxt || 2.5) * scale, asz = (e._dimAsz || txt) , exo = (e._dimExo ?? txt * 0.25), exe = (e._dimExe ?? txt * 0.5);
-  return { p1, p2, q1, q2, ux, uy, nx, ny, meas, txt, asz, exo, exe, off1: off(p1), off2: off(p2) };
-}
-export function dimText(e, meas) {
-  const raw = e.text && e.text !== '<>' ? e.text : '';
-  const prec = e._prec ?? 2;
-  let s = (meas * (e._lfac || 1)).toFixed(prec);
-  if (prec > 0) s = s.replace(/\.?0+$/, '');
-  s = s.replace('.', e._dsep || ',');
-  if (e._suffix) s += e._suffix;
-  return raw ? raw.replace('<>', s) : s;
-}
-/** Yarıçap / çap / açısal VoltCAD ölçüleri
- *  rad/dia: centerPoint (merkez), arcPoint (çember üzerindeki nokta), radius
- *  ang: centerPoint (köşe), firstPoint ve arcPoint (kollar üzerindeki noktalar), textPoint (yay konumu) */
-export function dimSpecial(e, pl, fill, text) {
-  const txt = e._dimTxt || 2.5, asz = e._dimAsz || txt;
-  const head = (tip, dirx, diry) => {
-    const L = Math.hypot(dirx, diry) || 1, ux = dirx / L, uy = diry / L, nx = -uy, ny = ux;
-    if (e._tick) { pl([tip.x - (ux + nx) * asz * 0.5, tip.y - (uy + ny) * asz * 0.5, tip.x + (ux + nx) * asz * 0.5, tip.y + (uy + ny) * asz * 0.5]); return; }
-    const bx = tip.x + ux * asz, by = tip.y + uy * asz, w = asz / 6;
-    fill([[tip.x, tip.y, bx + nx * w, by + ny * w, bx - nx * w, by - ny * w]]);
-  };
-  const readable = (a) => { if (a > Math.PI / 2 + 1e-9) a -= Math.PI; else if (a <= -Math.PI / 2 + 1e-9) a += Math.PI; return a; };
-  const c = e.centerPoint, p = e.arcPoint;
-  if (e._kind === 'ord') {
-    // firstPoint: özellik noktası, textPoint: kılavuz ucu, basePoint: orijin
-    const f = e.firstPoint, t = e.textPoint, o = e.basePoint || { x: 0, y: 0 };
-    const isY = e._axis === 'Y';
-    const val = isY ? f.y - o.y : f.x - o.x;
-    const gap = txt * 0.3;
-    if (isY) {
-      const dir = Math.sign(t.x - f.x) || 1, kx = t.x - dir * txt * 1.2;
-      pl([f.x + dir * gap, f.y, kx - dir * txt * 0.6, f.y, kx, t.y, t.x, t.y]);
-      text(t.x + dir * gap, t.y, txt, 0, dimText(e, val), dir > 0 ? 'left' : 'right', 'middle');
-    } else {
-      const dir = Math.sign(t.y - f.y) || 1, ky = t.y - dir * txt * 1.2;
-      pl([f.x, f.y + dir * gap, f.x, ky - dir * txt * 0.6, t.x, ky, t.x, t.y]);
-      text(t.x, t.y + dir * gap, txt, Math.PI / 2, dimText(e, val), dir > 0 ? 'left' : 'right', 'middle');
+/** Doğrusal / hizalı ölçünün geometrisi (src/dim/draw.js) */
+export const dimGeometry = linearGeometry;
+/** VoltCAD ölçüsü: src/dim/draw.js parçaları → ilkeller. Parçaya özgü renk / kalınlık p.aci, p.dlw ile de taşınır (*D bloğu, EXPLODE) */
+function dimDraw(e, ctx, out, { pl, fill, text, lwi }) {
+  const sty = e._dv?.DIMTXSTY;
+  const st = !ctx.styles?.size ? null : sty ? { ...textProps({ styleName: sty, textHeight: 1 }, ctx.styles, true) } : dimFontProps(ctx.styles);
+  const wf = sty && st?.wf > 0 ? st.wf : 1;
+  for (const p of dimParts(e, { measure: textWidth, font: { wf } })) {
+    const n0 = out.length;
+    if (p.k === 'pl') pl(p.pts, false, !!p.curve);
+    else if (p.k === 'fill') fill(p.rings);
+    else if (p.k === 'wipe') fill(p.rings, undefined, { t: 'wipe' });
+    else if (p.k === 'text') text(p.x, p.y, p.h, p.rot, p.str, p.ha, p.va, undefined, p.wf, p.ff || p.fi || p.fb || p.obl != null ? { ...st, ff: p.ff || st?.ff, fi: p.fi || st?.fi, fb: p.fb || st?.fb, obl: p.obl ?? st?.obl, ...(p.ff ? { sx: null, tf: null } : {}) } : st);
+    else if (p.k === 'blk') { // kullanıcı ok bloğu
+      const name = ctx.blocks?.has(p.name) ? p.name : [...(ctx.blocks?.keys() || [])].find((k) => k.toUpperCase() === p.name.toUpperCase());
+      if (name) tess({ type: 'INSERT', layer: e.layer, colorIndex: p.c ?? e.colorIndex, color: p.c ? undefined : e.color, name, insertionPoint: { x: p.x, y: p.y, z: 0 }, xScale: p.s, yScale: p.s, zScale: p.s, rotation: p.rot }, ctx, out);
+      continue;
     }
-    return;
+    for (let i = n0; i < out.length; i++) {
+      const q = out[i];
+      if (p.color) q.color = p.color; else if (p.c) { q.color = ACI[p.c]; q.aci = p.c; }
+      if (p.lw != null && q.t === 'pl') { q.dlw = lwi(p.lw); q.lw = lwValue(q.dlw); }
+    }
   }
-  if (e._kind === 'arclen') {
-    // centerPoint, firstPoint (yay başı), arcPoint (yay sonu, CCW), textPoint (ölçü yayı konumu)
-    const q = e.firstPoint, loc = e.textPoint || p;
-    const r0 = Math.hypot(q.x - c.x, q.y - c.y);
-    const a1 = Math.atan2(q.y - c.y, q.x - c.x), a2 = Math.atan2(p.y - c.y, p.x - c.x);
-    let sw = a2 - a1; while (sw <= 0) sw += Math.PI * 2;
-    const R = Math.max(Math.hypot(loc.x - c.x, loc.y - c.y), 1e-9);
-    const n = Math.max(8, Math.ceil(sw / (Math.PI / 48)));
-    const pts = []; for (let k = 0; k <= n; k++) { const t2 = a1 + (sw * k) / n; pts.push(c.x + R * Math.cos(t2), c.y + R * Math.sin(t2)); }
-    pl(pts);
-    for (const aa of [a1, a1 + sw]) { const s = Math.sign(R - r0) || 1; pl([c.x + Math.cos(aa) * (r0 + s * asz * 0.3), c.y + Math.sin(aa) * (r0 + s * asz * 0.3), c.x + Math.cos(aa) * (R + s * asz * 0.5), c.y + Math.sin(aa) * (R + s * asz * 0.5)]); }
-    const t0 = { x: c.x + R * Math.cos(a1), y: c.y + R * Math.sin(a1) }, t1 = { x: c.x + R * Math.cos(a1 + sw), y: c.y + R * Math.sin(a1 + sw) };
-    head(t0, -Math.sin(a1), Math.cos(a1)); head(t1, Math.sin(a1 + sw), -Math.cos(a1 + sw));
-    const mid = a1 + sw / 2;
-    text(c.x + (R + txt * 0.4) * Math.cos(mid), c.y + (R + txt * 0.4) * Math.sin(mid), txt, readable(mid - Math.PI / 2), '⌒' + dimText(e, r0 * sw), 'center', 'bottom');
-    return;
-  }
-  if (e._kind === 'rad' || e._kind === 'dia') {
-    const r = e.radius ?? Math.hypot(p.x - c.x, p.y - c.y);
-    const a = Math.atan2(p.y - c.y, p.x - c.x), ux = Math.cos(a), uy = Math.sin(a);
-    const tip = { x: c.x + ux * r, y: c.y + uy * r };
-    const tail = e._kind === 'dia' ? { x: c.x - ux * r, y: c.y - uy * r } : c;
-    // dışarıdaki metin konumu (tıklanan nokta çemberin dışındaysa oraya kadar uzat)
-    const far = Math.hypot(p.x - c.x, p.y - c.y) > r ? p : tip;
-    pl([tail.x, tail.y, far.x, far.y]);
-    head(tip, -ux, -uy);
-    if (e._kind === 'dia') head(tail, ux, uy);
-    const val = e._kind === 'dia' ? 2 * r : r;
-    const s = (e._kind === 'dia' ? 'Ø' : 'R') + dimText(e, val);
-    const ang = readable(a);
-    const mx = e._kind === 'dia' ? c.x : (c.x + tip.x) / 2, my = e._kind === 'dia' ? c.y : (c.y + tip.y) / 2;
-    const at = far === p ? p : { x: mx, y: my };
-    text(at.x - Math.sin(ang) * txt * 0.35, at.y + Math.cos(ang) * txt * 0.35, txt, ang, s, far === p ? (Math.cos(a) >= 0 ? 'left' : 'right') : 'center', 'bottom');
-    return;
-  }
-  // açısal
-  const q = e.firstPoint, loc = e.textPoint || p;
-  const a1 = Math.atan2(q.y - c.y, q.x - c.x), a2 = Math.atan2(p.y - c.y, p.x - c.x);
-  const R = Math.hypot(loc.x - c.x, loc.y - c.y) || txt * 4;
-  let sw = a2 - a1; while (sw < 0) sw += Math.PI * 2;
-  // konum hangi açı aralığındaysa onu ölç (iç / dış açı)
-  const al = Math.atan2(loc.y - c.y, loc.x - c.x);
-  let rel = al - a1; while (rel < 0) rel += Math.PI * 2;
-  let s0 = a1, sweep = sw;
-  if (rel > sw) { s0 = a2; sweep = Math.PI * 2 - sw; }
-  const n = Math.max(8, Math.ceil(sweep / (Math.PI / 48)));
-  const pts = [];
-  for (let k = 0; k <= n; k++) { const t = s0 + (sweep * k) / n; pts.push(c.x + R * Math.cos(t), c.y + R * Math.sin(t)); }
-  pl(pts);
-  // uzatma çizgileri (kollar yay yarıçapına ulaşmıyorsa)
-  for (const [pp, aa] of [[q, a1], [p, a2]]) { const L = Math.hypot(pp.x - c.x, pp.y - c.y); if (L < R) pl([c.x + Math.cos(aa) * L, c.y + Math.sin(aa) * L, c.x + Math.cos(aa) * (R + asz * 0.5), c.y + Math.sin(aa) * (R + asz * 0.5)]); }
-  const t0 = { x: c.x + R * Math.cos(s0), y: c.y + R * Math.sin(s0) }, t1 = { x: c.x + R * Math.cos(s0 + sweep), y: c.y + R * Math.sin(s0 + sweep) };
-  head(t0, -Math.sin(s0), Math.cos(s0)); head(t1, Math.sin(s0 + sweep), -Math.cos(s0 + sweep));
-  const mid = s0 + sweep / 2;
-  const deg = (sweep * 180) / Math.PI;
-  const prec = e._aprec ?? 0;
-  const s = (e.text && e.text !== '<>' ? e.text.replace('<>', '') : '') || (deg.toFixed(prec).replace('.', e._dsep || ',') + '°');
-  text(c.x + (R + txt * 0.4) * Math.cos(mid), c.y + (R + txt * 0.4) * Math.sin(mid), txt, readable(mid - Math.PI / 2), s, 'center', 'bottom');
-}
-
-function dimNative(e, ctx, pl, fill, text) {
-  const g = dimGeometry(e);
-  const { p1, p2, q1, q2, ux, uy, nx, ny, txt, asz, exo, exe } = g;
-  const ext = (p, q, o) => { const s = Math.sign(o) || 1; pl([p.x + nx * s * exo, p.y + ny * s * exo, q.x + nx * s * exe, q.y + ny * s * exe]); };
-  if (Math.abs(g.off1) > exo) ext(p1, q1, g.off1);
-  if (Math.abs(g.off2) > exo) ext(p2, q2, g.off2);
-  pl([q1.x, q1.y, q2.x, q2.y]);
-  const dir = Math.sign((q2.x - q1.x) * ux + (q2.y - q1.y) * uy) || 1;
-  const head = (q, d) => {
-    if (e._tick) { pl([q.x - (ux + nx) * asz * 0.5, q.y - (uy + ny) * asz * 0.5, q.x + (ux + nx) * asz * 0.5, q.y + (uy + ny) * asz * 0.5]); return; }
-    const bx = q.x + ux * d * asz, by = q.y + uy * d * asz, w = asz / 6;
-    fill([[q.x, q.y, bx + nx * w, by + ny * w, bx - nx * w, by - ny * w]]);
-  };
-  head(q1, dir); head(q2, -dir);
-  let ang = Math.atan2(uy, ux);
-  if (ang > Math.PI / 2 + 1e-9) ang -= Math.PI; else if (ang <= -Math.PI / 2 + 1e-9) ang += Math.PI;
-  const tx = e.textPoint && e._textMoved ? e.textPoint : { x: (q1.x + q2.x) / 2 - Math.sin(ang) * txt * 0.35, y: (q1.y + q2.y) / 2 + Math.cos(ang) * txt * 0.35 };
-  text(tx.x, tx.y, txt, ang, dimText(e, g.meas), 'center', 'bottom');
 }
 
 /** u2-9-shx-font: ölçü yazısı için STANDARD stilinin yalnız yazı tipi alanları (genişlik / eğiklik ölçünün kendisinde) */

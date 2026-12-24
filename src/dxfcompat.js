@@ -279,7 +279,7 @@ export function writeArcDimension(e, owner, w) {
   const st = stateOf(w), doc = w.doc;
   const prims = [];
   tess({ ...e, layer: '0', colorIndex: 0, name: undefined, _native: true }, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, pass: fullTessPass() }, prims);
-  const ents = primsToEntities(prims).map((x) => ({ ...x, layer: '0', colorIndex: 0, lineType: '' }));
+  const ents = primsToEntities(prims).map((x) => ({ ...x, layer: '0', colorIndex: x.colorIndex === 256 ? 0 : x.colorIndex, lineType: '' }));
   if (!ents.length) return false;
   // geri kurma işareti: AutoCAD'in ölçü bloklarındaki tanım noktaları gibi 'Defpoints' katmanında (çizdirilmez)
   ents.push({ type: 'POINT', layer: 'Defpoints', colorIndex: 0, position: { ...g.c }, _vcx: [[1000, '_restore'], [1000, 'DIMENSION'], [1000, '_space'], [1000, spaceOf(st, doc, e)], ...propsXdataItems(e)] });

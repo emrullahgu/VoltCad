@@ -406,7 +406,7 @@ export function primsToEntities(prims, base) {
   const out = [];
   for (const p of prims) {
     if (p.ph) continue; // u2-1-ole: yer tutucu (OLE çerçevesi/etiketi) gerçek geometri değil — DXF'e ve EXPLODE'a girmez
-    const props = { layer: p.layer, colorIndex: p.color ? undefined : 256, ...(p.color ? { color: parseInt(p.color.slice(1), 16), colorIndex: 257 } : {}) };
+    const props = { layer: p.layer, colorIndex: p.color ? undefined : 256, ...(p.aci ? { colorIndex: p.aci } : p.color ? { color: parseInt(p.color.slice(1), 16), colorIndex: 257 } : {}), ...(p.dlw != null ? { lineweight: p.dlw } : {}) }; // aci / dlw: ölçü parçasının kendi rengi ve kalınlığı
     if (p.t === 'pl') {
       if (p.point) { out.push({ type: 'POINT', ...props, position: { x: p.pts[0], y: p.pts[1], z: 0 } }); continue; }
       if (p.lt) props.lineType = p.lt; // çizgi tipi ve nesne çizgi tipi ölçeği (48) korunur

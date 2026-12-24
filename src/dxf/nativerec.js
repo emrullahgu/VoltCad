@@ -10,7 +10,8 @@ import { contentHash } from '../dxfident.js';
 import { recodeBody } from '../proxy/data.js';
 import { STANDARD_MLSTYLE, mlineVertexPairs, mlineStyleOf, mlineStylePairs, mlineStyleFromPairs } from '../mline.js';
 import { retextDim, isAngularDim } from '../dimblock.js';
-import { dimStyleRecords, dimStylePairs, DXF_CODES } from '../dimstyle.js';
+import { dimStyleRecords, dimStylePairs, DXF_CODES, LATE_CODES } from '../dimstyle.js';
+import { lateOf, LATE_PAIR } from '../dim/dxfref.js';
 
 const R2D = 180 / Math.PI, D2R = Math.PI / 180;
 export const NATIVE_TYPES = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'LEADER', 'MLINE']);
@@ -472,11 +473,11 @@ export function nativeFinalize(w) {
 
 // ---------------------------------------------------------------- DIMSTYLE: VoltCAD'in yorumlamadığı değişkenler
 
-const OWN_DS = Object.values(DXF_CODES);
+const OWN_DS = [...Object.values(DXF_CODES), ...Object.values(LATE_CODES).filter((c) => c !== 70)];
 const dsVal = (v) => { const s = String(v).trim(); return s !== '' && Number.isFinite(Number(s)) ? fnum(s) : s; };
 const dsValues = (pairs) => { const o = {}; for (const [c, v] of pairs) if (OWN_DS.includes(c) && o[c] === undefined) o[c] = dsVal(v); return o; };
 /** Belgedeki stil kayıtlarının VoltCAD değerleri: {AD: {kod: değer}} — yüklemedeki hâl doc._nat.dsRec'te; fark = kullanıcı değiştirdi */
-export const dimStyleValues = (doc) => Object.fromEntries(dimStyleRecords(doc).map((r) => [up(r.name), dsValues(dimStylePairs(r, [[2, '']]))]));
+export const dimStyleValues = (doc) => Object.fromEntries(dimStyleRecords(doc).map((r) => [up(r.name), dsValues([...dimStylePairs(r, [[2, '']], { ref: (k, n) => n }), ...Object.entries(LATE_CODES).filter(([k]) => r[k] !== undefined && k !== 'DIMTFILLCLR').map(([k, c]) => [c, String(r[k])])])]));
 
 /** Yerel ölçülerin adını verdiği ama tabloda olmayan stiller (ör. yazıcının eski VOLTCAD_n kaydı): Standard kopyasıyla eklenir, değerler birleştirmede gelir */
 function addMissingStyles(w, nat, st) {
@@ -511,11 +512,16 @@ function mergeDimStyles(w, nat) {
     for (const [c, v] of src) {
       if (seen.has(c)) continue;
       seen.add(c);
+      if (c >= 1000) continue; // LATE_PAIR: kaydın kendi XDATA'sında
+      if (c >= 340 && c <= 344 && now && base && now[c] !== base[c]) { const own = cur.find((p) => p[0] === c); if (own && now[c]) out.push(own); continue; } // ok bloğu / yazı stili VoltCAD'de değişti
+      if (!cur.some((p) => p[0] === c) && now?.[c] !== undefined && base?.[c] !== undefined && now[c] !== base[c]) { out.push([c, now[c]]); continue; } // R2007+ değişkeni
       if (c >= 340 && c <= 347) { const h = symbolHandle(hx(v), w); if (h) out.push([c, h]); continue; }
       const own = dirty(c) ? cur.find((p) => p[0] === c) : null;
       out.push(own || [c, w.enc(v)]);
     }
     for (const c of OWN_DS) if (!seen.has(c) && dirty(c)) out.push(cur.find((p) => p[0] === c));
+    const xi = cur.findIndex((p) => p[0] >= 1000);
+    if (xi >= 0) out.push(...cur.slice(xi));
     P.splice(i, j - i, ...out);
   }
 }
@@ -566,7 +572,7 @@ export function dimStyleBody(rec) {
   let grp = false;
   for (let i = 1; i < rec.length; i++) {
     const [c, v] = rec[i];
-    if (c >= 1000) break;
+    if (c >= 1000) { const v2 = lateOf(rec); if (v2) o.push([LATE_PAIR, v2]); break; }
     if (c === 102) { grp = String(v).trim().startsWith('{'); continue; }
     if (grp || c === 2 || c === 5 || c === 100 || c === 105 || c === 330 || c === 360) continue;
     o.push([c, String(v)]);

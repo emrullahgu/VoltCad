@@ -15,7 +15,7 @@ export const STYLE_KEYS = Object.freeze(['layer', 'colorIndex', 'color', 'trueCo
 /** Metin (x) grubundaki nesne alanları */
 export const TEXT_KEYS = Object.freeze(['text', 'styleName']);
 /** Çekirdeğin geometriyle birlikte bütün kalması gereken '_' alanları (eklenti alanı olarak kaydedilemez) */
-export const CORE_GEOMETRY_EXT_KEYS = Object.freeze(['_xf', '_ml', '_native', '_xclip', '_hatchOrigin', '_hex', '_anno', '_dimTxt', '_dimAsz', '_hassoc', '_dassoc']);
+export const CORE_GEOMETRY_EXT_KEYS = Object.freeze(['_xf', '_ml', '_native', '_xclip', '_hatchOrigin', '_hex', '_anno', '_dimTxt', '_dimAsz', '_dv', '_txtPt', '_brk', '_ovr', '_jogPt', '_hassoc', '_dassoc']);
 /** vcad'in kendi üst düzey alanları (eklenti 'project' alanı bunları kullanamaz) */
 export const VCAD_KEYS = Object.freeze(['format', 'version', 'uid', 'units', 'ltscale', 'header', 'layers', 'ltypes', 'textStyles', 'psltscale',
   'blocks', 'entities', 'constraints', 'idMap', 'groups', 'layouts', 'docExt']);

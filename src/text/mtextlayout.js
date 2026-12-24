@@ -28,15 +28,17 @@ function fontOf(f) {
   const parts = String(f.f).split('|');
   return { ff: parts[0] || null, fi: parts.includes('i1') ? true : null, fb: parts.includes('b1') ? true : null };
 }
+const isTol = (tok) => tok.stack?.top.startsWith('\uE000');
 const keyOf = (f) => JSON.stringify([f.f, f.H, f.C, f.c, f.W, f.Q, f.L, f.O, f.K]);
 const unesc = (s) => String(s).replace(/\\(.)/g, '$1');
 
 /**
  * @param e        MTEXT ({ text, attachmentPoint, rectWidth, lineSpacing, columnCount, columnGutter })
  * @param opts     { measure(str, h) → genişlik, baseH, wf (stil genişlik çarpanı), width (sarma genişliği; 0: sarma yok) }
+ *                 tol: ölçü sapma yığını (\uE000 imli): { f: yazı çarpanı (DIMTFAC), j: 0 alt, 1 orta, 2 üst (DIMTOLJ) }
  * @returns { glyphs: [{x, y, h, str, wf, color, ff, fi, fb, obl}], lines: [{pts:[x1,y1,x2,y2], color}], width, height }
  */
-export function layoutMText(e, { measure, baseH = 2.5, wf = 1, width = 0 } = {}) {
+export function layoutMText(e, { measure, baseH = 2.5, wf = 1, width = 0, tol = null } = {}) {
   const { cells, pp0 } = parseMText(e.text || '');
   const spacing = e.lineSpacing || 1;
   // ---- sütun → paragraf → belirteç (sözcük + ardındaki boşluk; yığın tek belirteç)
@@ -60,6 +62,7 @@ export function layoutMText(e, { measure, baseH = 2.5, wf = 1, width = 0 } = {})
   // ---- belirteç ölçüleri
   const meas = (tok) => {
     const f = tok.f, h = heightOf(f.H, baseH), w1 = (parseFloat(f.W) > 0 ? parseFloat(f.W) : 1) * wf;
+    if (isTol(tok)) { const sh = h * (tol?.f || 1); return { h, w: Math.max(measure(unesc(tok.stack.top.slice(1)), sh), measure(unesc(tok.stack.bot), sh)) * w1 + h * 0.1, wTrim: null, w1 }; }
     if (tok.stack) {
       const sh = h * STACK_SCALE, top = unesc(tok.stack.top), bot = unesc(tok.stack.bot);
       return { h, w: Math.max(measure(top, sh), measure(bot, sh)) * w1 + h * 0.1, wTrim: null, w1 };
@@ -116,6 +119,14 @@ export function layoutMText(e, { measure, baseH = 2.5, wf = 1, width = 0 } = {})
           if (f.O) lines.push({ pts: [x, by + it.h * 1.25, x + w, by + it.h * 1.25], color });
           if (f.K) lines.push({ pts: [x, by + it.h * 0.5, x + w, by + it.h * 0.5], color });
         };
+        if (isTol(it.tok)) {
+          g = null;
+          const sh = it.h * (tol?.f || 1), y0 = by + (tol?.j === 2 ? it.h - sh * 2.4 : tol?.j === 1 ? it.h / 2 - sh * 1.2 : 0);
+          const base = { h: sh, wf: it.w1, color, ...font, obl };
+          glyphs.push({ ...base, x: x + it.h * 0.1, y: y0 + sh * 1.4, str: unesc(it.tok.stack.top.slice(1)) }, { ...base, x: x + it.h * 0.1, y: y0, str: unesc(it.tok.stack.bot) });
+          deco(it.w); x += it.w;
+          continue;
+        }
         if (it.tok.stack) {
           g = null;
           const st = it.tok.stack, sh = it.h * STACK_SCALE, top = unesc(st.top), bot = unesc(st.bot);

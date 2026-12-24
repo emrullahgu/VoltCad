@@ -17,6 +17,8 @@ import { isOle, olePairsFromDwg } from './ole.js'; // u2-1-ole: DWG OLE2FRAME �
 import { layerColorPairs, layerTrPairs, TR_APP, entityTrCode, blockProps, blockXdataPairs, pagePlotPairs, pageXItems } from './dxf/tableprops.js'; // katman / blok / sayfa ayarı kayıtları
 import { docPageSetups, isModelSetup } from './plot/pagesetup.js';
 import { unitToMeter } from './calc.js';
+import { styleFromDim, dimStylePairs } from './dimstyle.js';
+import { dimBlockNames, dimRefHandle, latePairs } from './dim/dxfref.js'; // r5
 import { isNativeDim, nativeBlockRefs } from './dxf/nativerec.js'; // Ü2.10b
 import { x2ExtraBlocks, x2Note, x2Full, ensureClass } from './dxf/x2write.js'; // u2-10a
 import { mergePagePairs } from './dxf/x2model.js'; // u2-10a
@@ -149,6 +151,7 @@ export function writeDxf2004(doc, opts = {}) {
   visit(ents);
   for (const L of lays) visit(L.ents);
   visit(nativeBlockRefs(doc).map((name) => ({ type: 'INSERT', name }))); // Ü2.10b: DIMSTYLE / DSTYLE'ın başvurduğu ok blokları
+  visit(dimBlockNames(doc).map((name) => ({ type: 'INSERT', name }))); // r5: ölçü stillerinin kullanıcı ok blokları
   for (const n of x2ExtraBlocks(doc, used)) visit([{ type: 'INSERT', name: n }]); // u2-10a: dinamik blokların kaynak tanımları
   for (const n of usedLt) {
     if (haveLt.has(n)) continue;
@@ -258,11 +261,12 @@ export function writeDxf2004(doc, opts = {}) {
     if (ref) return ref.name;
     if (!e._native) return 'Standard';
     const txt = e._dimTxt || 2.5, asz = e._dimAsz || txt;
-    const key = [txt, asz, e._dimExo ?? txt * 0.25, e._dimExe ?? txt * 0.5, e._prec ?? 2, e._dsep || ',', e._lfac || 1, e._suffix || '', e._tick ? 1 : 0, e._aprec ?? 0].join('|');
+    const rec = { ...styleFromDim(e, 'x'), DIMTXT: txt, DIMASZ: asz, DIMEXO: e._dimExo ?? txt * 0.25, DIMEXE: e._dimExe ?? txt * 0.5, DIMGAP: e._dimGap || txt * 0.25, DIMDEC: e._prec ?? 2 };
+    const key = JSON.stringify(rec);
     if (dimStyles.has(key)) return dimStyles.get(key).name;
     let n = 1, name = 'VOLTCAD'; // Ü2.10b: kaynağın aynı adlı kaydıyla çakışmaz
     while (doc._nat?.ds?.[name] || [...dimStyles.values()].some((d) => d.name === name)) name = `VOLTCAD_${++n}`;
-    dimStyles.set(key, { name, txt, asz, exo: e._dimExo ?? txt * 0.25, exe: e._dimExe ?? txt * 0.5, prec: e._prec ?? 2, dsep: e._dsep || ',', lfac: e._lfac || 1, suffix: e._suffix || '', tick: !!e._tick, aprec: e._aprec ?? 0 });
+    dimStyles.set(key, { name, rec: { ...rec, name } });
     return name;
   }
 
@@ -286,7 +290,7 @@ export function writeDxf2004(doc, opts = {}) {
     else {
       const prims = [];
       tess({ ...e, layer: '0', colorIndex: 0, name: undefined, _native: true }, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, pass: fullTessPass() }, prims);
-      ents = primsToEntities(prims).map((x) => ({ ...x, layer: '0', colorIndex: 0, lineType: '' }));
+      ents = primsToEntities(prims).map((x) => ({ ...x, layer: '0', colorIndex: x.colorIndex === 256 ? 0 : x.colorIndex, lineType: '' }));
     }
     if (!ents.length) return false;
     const name = dimName(), br = H();
@@ -746,7 +750,21 @@ export function writeDxf2004(doc, opts = {}) {
   for (const fn of EXT.dxfFinalizers) fn(extW);
   for (const fn of extW.late) fn(); // u2-1-ole: tüm sonlandırıcılardan sonra (ör. kök sözlük girdilerinin korunması, dxfpass.js)
 
-  // Anonim ölçü blokları ve ölçü stilleri
+  // Ölçü stilleri (ok bloğu ekleyebilir) ve anonim ölçü blokları
+  if (dimStyles.size) {
+    const dsT = tableRange('DIMSTYLE');
+    const si = find((p, i) => p[0] === 0 && p[1] === 'DIMSTYLE' && i > dsT.s && i < dsT.e);
+    let se = si + 1; while (P[se][0] !== 0) se++;
+    const tpl = P.slice(si, se);
+    const recs = [];
+    for (const d of dimStyles.values()) {
+      const late = latePairs(d.rec);
+      if (late.length) ensureApp('VOLTCAD');
+      const r = [...dimStylePairs(d.rec, tpl.filter((x) => x[0] < 1000), { handle: H(), num, enc, ref: (k, n) => dimRefHandle(extW, k, n) }), ...late];
+      recs.push(r);
+    }
+    addRecords('DIMSTYLE', recs);
+  }
   if (dimBlocks.length) {
     addRecords('BLOCK_RECORD', dimBlocks.map((d) => [[0, 'BLOCK_RECORD'], [5, d.br], [330, brT.h], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbBlockTableRecord'], [2, d.name], [340, '0']]));
     const save = out.a;
@@ -755,28 +773,11 @@ export function writeDxf2004(doc, opts = {}) {
       inBlockDef = true; markBlock = d.name;
       for (const x of d.ents) writeEnt(x, d.br);
       inBlockDef = false; markBlock = null;
-      blk.a.push([0, 'BLOCK'], [5, H()], [330, d.br], [100, 'AcDbEntity'], [8, '0'], [100, 'AcDbBlockBegin'], [2, d.name], [70, '1'], [10, '0.0'], [20, '0.0'], [30, '0.0'], [3, d.name], [1, ''],
+      blk.a.push([0, 'BLOCK'], [5, H()], [330, d.br], [100, 'AcDbEntity'], [8, '0'], [100, 'AcDbBlockBegin'], [2, d.name], [70, d.name.startsWith('*') ? '1' : '0'], [10, '0.0'], [20, '0.0'], [30, '0.0'], [3, d.name], [1, ''],
         ...out.a, [0, 'ENDBLK'], [5, H()], [330, d.br], [100, 'AcDbEntity'], [8, '0'], [100, 'AcDbBlockEnd']);
     }
     out.a = save;
   }
-  if (dimStyles.size) {
-    const dsT = tableRange('DIMSTYLE');
-    const si = find((p, i) => p[0] === 0 && p[1] === 'DIMSTYLE' && i > dsT.s && i < dsT.e);
-    let se = si + 1; while (P[se][0] !== 0) se++;
-    const tpl = P.slice(si, se);
-    const recs = [];
-    for (const d of dimStyles.values()) {
-      const r = tpl.map((x) => [...x]);
-      const set = (code, v) => { const i = r.findIndex((x) => x[0] === code); if (i >= 0) r[i][1] = v; else r.push([code, v]); };
-      set(105, H()); set(2, d.name); set(40, num(1)); set(41, num(d.asz)); set(42, num(d.exo)); set(44, num(d.exe)); set(140, num(d.txt)); set(144, num(d.lfac));
-      set(142, num(d.tick ? d.asz : 0)); set(271, String(d.prec)); set(179, String(d.aprec)); set(278, String(d.dsep.charCodeAt(0))); set(3, d.suffix ? enc('<>' + d.suffix) : '');
-      set(147, num(d.txt * 0.25)); set(77, '1'); set(73, '0'); set(74, '0');
-      recs.push(r);
-    }
-    addRecords('DIMSTYLE', recs);
-  }
-
   for (const fn of extW.last) fn();
 
   // d2/dxfpass: extW.tail (kayıt başı çiftleri) ENTITIES sonuna — libredwg-web tanımadığı varlıkta ENTITIES okumasını keser
