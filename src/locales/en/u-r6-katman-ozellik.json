@@ -172,5 +172,9 @@
     "one": "{n} more object not listed.",
     "other": "{n} more objects not listed."
   },
-  "Katmanı pencerede yalıt": "Isolate layer in viewport"
+  "Katmanı pencerede yalıt": "Isolate layer in viewport",
+  "Çoklu kılavuz stili": "Multileader style",
+  "Kılavuz sayısı": "Leader count",
+  "Ok": "Arrowhead",
+  "Çoklu çizgi stili": "Multiline style"
 }

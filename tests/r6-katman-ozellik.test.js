@@ -19,6 +19,8 @@ import { filterIds, itemText, parseList } from '../src/props/filterlist.js';
 import { patchLayers, applyLayerEdits, layerFrom, listLayers } from '../src/layertable.js';
 import { setProps } from '../src/ext/layerpalette.js';
 import { isVpFrozen } from '../src/vplayers.js';
+import { buildMLeader } from '../src/mleader.js';
+import { applyField } from '../src/props/model.js';
 import '../src/ext/laytools.js';
 import '../src/ext/laytools2.js';
 import '../src/ext/propspalette.js';
@@ -199,6 +201,29 @@ test('katman açıklaması ve "yeni pencerelerde dondur": tablo düzenlemesi, s�
   patchLayers(r, ['A'], { desc: 'yeni çğ' }); patchLayers(r, ['İKİ'], { desc: '' });
   const t2 = writeDxf2004(r); assert.equal(PW.lastPatchReport.mode, 'patch', JSON.stringify(PW.lastPatchReport));
   const r2 = open(t2); assert.equal(r2.layers.get('A').desc, 'yeni çğ'); assert.equal(r2.layers.get('İKİ').desc, undefined);
+});
+
+test('renk kitabı adı DXF gidiş-dönüşünde kalır; renk değişince eski ad dosyada kalmaz', async () => {
+  const d = new CadDocument();
+  d.addEntities('x', [line(0, '0', { colorIndex: 257, color: 0x102030, colorName: 'KITAP$MAVI' }), line(5, '0', { colorIndex: 257, color: 0x102030, colorName: 'KITAP$MAVI' })]);
+  const env = await createEnv(), open = (s) => openDocument(env, 'k.dxf', new TextEncoder().encode(s)).doc;
+  const r = open(writeDxf2004(d)), [a, b] = [...r.order];
+  assert.equal(r.items.get(a).e.colorName, 'KITAP$MAVI');
+  applyValues(r, [a], { color: '#ff0000' });
+  const s = writeDxf2004(r); assert.equal((s.match(/KITAP\$MAVI/g) || []).length, 1);
+  const r2 = open(s), [x, y] = [...r2.order].map((i) => r2.items.get(i).e);
+  assert.equal(x.color, 0xff0000); assert.ok(!x.colorName); assert.equal(y.colorName, 'KITAP$MAVI'); assert.ok(b);
+});
+
+test('palet: yerel çoklu kılavuzun yazısı ve yüksekliği düzenlenir, dosyadan gelen salt okunur', () => {
+  const { doc } = mk(), c = ctxOf({ doc });
+  const m = buildMLeader({ leaders: [[[0, 0]]], landing: [10, 10], text: 'Eski', props: { layer: '0', colorIndex: 256 } });
+  const [i, k] = doc.addEntities('m', [m, { ...structuredClone(m), _ml: undefined }]);
+  const f = (key) => defsFor('MULTILEADER', null, c).find((d) => d.key === key), e = (id) => doc.items.get(id).e;
+  assert.ok(applyField(doc, [k], f('contents'), 'x', c).error);
+  applyField(doc, [i], f('contents'), 'Yeni\nsatır', c); applyField(doc, [i], f('height'), 5, c);
+  assert.equal(e(i).textContent, 'Yeni\\Psatır'); assert.equal(e(i).textHeight, 5); assert.equal(e(k).textContent, 'Eski');
+  assert.equal(f('mlcount').get(e(i)), 1);
 });
 
 test('komut adları birbirini ezmez', () => {

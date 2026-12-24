@@ -6,6 +6,7 @@ import { propsModel, applyField } from '../props/model.js';
 import { editorCtx } from '../props/registry.js';
 import { fieldControl, numText, VARIES } from '../props/ui.js';
 import { colorText, colorOk, currentVar, parseTrans, transOk, lwFromCel, celFromLw, LW_OPTIONS, BYLAYER, BYBLOCK, CURRENT_DEFAULTS } from '../props/common.js';
+import '../props/annotprops.js'; // R6: çoklu kılavuz, kılavuz, çoklu çizgi, maske alanları
 import { celFinalize } from '../props/dxfcel.js';
 import { SYSVARS, toNumber } from '../sysvars.js';
 import { LW_TABLE } from '../geometry.js';

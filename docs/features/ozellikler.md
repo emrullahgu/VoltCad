@@ -47,6 +47,20 @@ Kaynak nesne (önceden tek nesne seçiliyse o), sonra hedefler: tık ya da boş 
 - **Temel:** renk, katman, çizgi tipi, çizgi tipi ölçeği, çizgi kalınlığı, saydamlık, kalınlık, çizdirme stili.
 - **Özel:** ölçü, yazı (çok satırlıda arka plan maskesi de), tarama (gradyan dahil), polyline (genel genişlik ve çizgi tipi üretimi; değişken genişlik aktarılmaz), görünüm penceresi, tablo, malzeme, çoklu kılavuz.
 
+### COLOR, LWEIGHT, CHPROP, SETBYLAYER
+
+- `COLOR` (`COL`) ve `LWEIGHT` (`LW`) yeni nesnelerin rengini ve kalınlığını seçer; `-COLOR`, `-LWEIGHT` komut satırından sorar. Renk: ByLayer, ByBlock, 1–255, renk adı ya da `r,g,b`. `CECOLOR` değişkeni aynı değeri okur ve yazar; uygulama genelidir, çizimle saklanmaz.
+- `CHPROP` / `CHANGE`: renk, katman, çizgi tipi, tip ölçeği, çizgi kalınlığı, yükselme, saydamlık. Seçenekler toplanır, Enter hepsini **tek geri alma adımıyla** uygular. Olmayan katman ve yüklü olmayan çizgi tipi reddedilir. CHANGE'in değişim noktası seçeneği yoktur. Betikte olmayan katman oluşturulur (eski davranış).
+- `SETBYLAYER`: seçilen nesnelerin renk, çizgi tipi, kalınlık ve saydamlığını ByLayer yapar; istenirse ByBlock değerleri ve blok tanımlarını da. `SETBYLAYERMODE` bitleri: 1, 2, 4, 32, 64, 128. Dış referans tanımlarına dokunmaz.
+
+### FILTER (FI)
+
+Ölçüt listesiyle seçim: tür ve özellik ölçütleri **VE**, **VEYA**, **DEĞİL** gruplarında birleşir (iç içe olabilir). Süzgeçler adla bu bilgisayarda saklanır. Bütün çizime ya da geçerli seçime uygulanır; seçilebilirlik kuralları QSELECT ile aynıdır. ÖZEL VEYA (XOR) ve listeyi nesneden doldurma yoktur.
+
+### LIST (LI), DBLIST
+
+`LIST` seçilen nesnelerin, `DBLIST` bütün çizimin tür, katman, alan, tutamaç, genel ve türe özgü değerlerini yazar; polyline köşeleri ve yay katsayıları da listelenir. En çok 2000 nesne ve nesne başına 2000 köşe yazılır; kalan sayı bildirilir.
+
 ### Yeni nesnelerin özellikleri
 
 | Değişken | Anlamı | Varsayılan |
@@ -74,12 +88,14 @@ registerMatchHandler('table', (src, dst) => { if (src.type !== 'ACAD_TABLE' || d
 
 - Aynı `key` yerleşik alanın yerine geçer; `set` yoksa alan salt okunurdur; `get` NaN dönerse o nesnede özellik yoktur (—).
 - `registerMatchHandler` anahtarları: `MATCH_PROPS` içindeki `key` değerleri. `true` dönen uygulayıcı yerleşik kuralı atlar. `table` için yerleşik kural yoktur: tablo grafiği yeniden üretilmelidir.
-- Saydamlık LibreDWG alanlarıyla tutulur (`transparencyType` 3, `transparency` alfa 0–255) ve nesnede katmanınkini ezer. DXF yazıcısı 440 kodunu henüz yazmaz: değer VoltCAD XDATA'sıyla (`transp`) korunur, AutoCAD görmez.
+- Saydamlık LibreDWG alanlarıyla tutulur (`transparencyType` 3, `transparency` alfa 0–255) ve nesnede katmanınkini ezer. DXF'e 440 koduyla ve ayrıca VoltCAD XDATA'sıyla (`transp`) yazılır.
 
 ## Sınırlamalar
 
 - Parça başlangıç/bitiş genişlikleri gösterilir ama düzenlenmez: çizim ve DXF yazıcısı değişken genişliği işlemez.
 - Çizdirme stili ve malzeme salt okunurdur. Köprü (hyperlink) alanı yoktur. Geçerli köşe çizimde X ile işaretlenmez.
+- Çoklu kılavuzda yazı, yükseklik ve ok boyu yalnız VoltCAD'de çizilende düzenlenir. Kılavuz, çoklu çizgi ve maske alanları salt okunurdur; tablo, tolerans ve 3B katıda yalnız genel alanlar görünür.
+- Renk kitabı adı DXF'te korunur (430); kitaptan renk seçilemez. Renk değişince ad silinir.
 - Dosyadan gelen (blok tabanlı) ölçülerde yalnız stil adı ve ölçülen değer görünür; VoltCAD ölçülerinde ok boyu, yazı yüksekliği, duyarlık, ölçek, son ek ve metin düzenlenir.
 - Desen adı yalnız yerleşik desenler arasında değişir; .PAT ve gradyan için `HATCHEDIT`.
 - Görünüm pencereleri tıklanarak seçilemediği için palet ve MA'da görünmez; MATCHPROP kuralı hazırdır.
