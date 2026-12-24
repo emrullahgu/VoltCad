@@ -19,7 +19,7 @@ import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { commitNet } from './netmodel.js';
 import { t, tOut, tnOut, numLocale, getOutLang } from '../i18n.js';
 import { toOut } from '../i18nout.js';
-import { sectionFailed } from '../rules/calcfind.js';
+import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'unbal';
 let fallback = null;
@@ -296,7 +296,7 @@ registerReportSection((D, ctx = {}) => {
   if (!raw || raw.report === false) return;
   let r;
   try { r = computeUnbal({ list: ctx.list, source: ctx.src }); } catch (err) { const msg = tOut('Dengesiz akış hesaplanamadı: {message}', { message: err.message }); D.para(msg, 9); sectionFailed(ctx, msg); return; }
-  if (r?.U?.S) ubReport(D, r.U, r.M);
+  if (r?.U?.S) { ubReport(D, r.U, r.M); sectionErrors(ctx, tOut('Dengesiz akış'), r.U.issues, toOut); }
 });
 
 /** Rapor bölümü (PdfDoc) — test edilebilir */

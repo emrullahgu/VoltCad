@@ -23,7 +23,7 @@ import { computeLoadFlow, cableLookup } from './loadflow.js';
 import { msRead } from './motorstart.js';
 import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { toOut } from '../i18nout.js';
-import { sectionFailed } from '../rules/calcfind.js';
+import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'motordyn', FKEY = 'flicker';
 let fbD = null, fbF = null;
@@ -105,10 +105,10 @@ export function flickerRows(D, fst, mst = mdRead()) {
 /** Flicker etüdü (dinamik kalkış sonuçları dahil) */
 export function computeFlicker(ctx = {}) {
   const fst = normalizeFlkSettings(ctx.settings ? { ...flkRead(), ...ctx.settings } : flkRead());
-  let D = null;
-  if (fst.useDyn) { try { D = computeMotorDyn({ list: ctx.list, source: ctx.source })?.D || null; } catch (err) { console.warn('Flicker: dinamik kalkış', err); } }
+  let D = null, dynError = null;
+  if (fst.useDyn) { try { D = computeMotorDyn({ list: ctx.list, source: ctx.source })?.D || null; } catch (err) { dynError = err; console.warn('Flicker: dinamik kalkış', err); } }
   const F = runFlicker({ rows: flickerRows(D, fst), settings: fst });
-  return { F, D };
+  return { F, D, dynError }; // dynError: motor satırları eksik (rapor sonuca yazar)
 }
 
 // ---------------- kayıtlar ----------------
@@ -376,11 +376,16 @@ export function renderFlicker(el) {
 registerReportSection((Dd, ctx = {}) => {
   const P = getHost()?.project?.();
   const rawD = P?.ext?.[KEY], rawF = P?.ext?.[FKEY];
+  let dynFailed = false;
   if (rawD && rawD.report !== false) {
-    try { const r = computeMotorDyn({ list: ctx.list, source: ctx.src }); if (r?.D) mdReport(Dd, r.D); } catch (err) { const msg = tOut('Dinamik kalkış hesaplanamadı: {message}', { message: err.message }); Dd.para(msg, 9); sectionFailed(ctx, msg); }
+    try { const r = computeMotorDyn({ list: ctx.list, source: ctx.src }); if (r?.D) { mdReport(Dd, r.D); sectionErrors(ctx, tOut('Dinamik kalkış'), r.D.issues, toOut); } } catch (err) { const msg = tOut('Dinamik kalkış hesaplanamadı: {message}', { message: err.message }); Dd.para(msg, 9); sectionFailed(ctx, msg); dynFailed = true; }
   }
   if (rawF && rawF.report !== false) {
-    try { flkReport(Dd, computeFlicker({ list: ctx.list, source: ctx.src }).F); } catch (err) { const msg = tOut('Flicker hesaplanamadı: {message}', { message: err.message }); Dd.para(msg, 9); sectionFailed(ctx, msg); }
+    try {
+      const r = computeFlicker({ list: ctx.list, source: ctx.src });
+      flkReport(Dd, r.F);
+      if (r.dynError && !dynFailed) { const msg = tOut('Dinamik kalkış hesaplanamadı: {message}', { message: r.dynError.message }); Dd.para(msg, 9); sectionFailed(ctx, msg); }
+    } catch (err) { const msg = tOut('Flicker hesaplanamadı: {message}', { message: err.message }); Dd.para(msg, 9); sectionFailed(ctx, msg); }
   }
 });
 

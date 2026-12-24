@@ -19,7 +19,7 @@ import { DC_ARC_METHODS } from '../arcflash/dcarc.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 import { toOut } from '../i18nout.js';
 import { csvRow } from '../csvout.js';
-import { sectionFailed } from '../rules/calcfind.js';
+import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 export const KEY = 'dcsys';
 let fallback = null;
@@ -402,11 +402,14 @@ export function reportSection(D, raw, ctx = {}) {
       if (m.method === 'doan') D.para(tOut('Doan yöntemi muhafazakâr bir yaklaşımdır (ark direnci = sistem direnci, en büyük güç); IEEE 1584\'te DC yöntemi yoktur.'), 7.8, { color: C });
     }
     for (const i of R.issues.filter((x) => x.severity !== 'info')) D.para(i.severity === 'error' ? tOut('Hata: {text}', { text: toOut(i.text) }) : tOut('Uyarı: {text}', { text: toOut(i.text) }), 7.8, { color: i.severity === 'error' ? BAD : C });
+    sectionErrors(ctx, tOut('DC kısa devre'), R.issues, toOut);
     if (R.sc.parts.some((p) => p.approx)) D.para(tOut('"yaklaşık": standart şekillerinden okunan değer girilmediği için kestirim kullanıldı (docs/features/dcsys.md).'), 7.5, { color: C });
   }
   let B = null;
   if (st.usedBatt) try { B = runBattery(st, { lookup }); } catch (e) { const msg = tOut('Akü boyutlandırma yapılamadı: {msg}', { msg: e.message }); D.para(msg, 8.5, { color: BAD }); sectionFailed(ctx, msg); }
+  if (B?.batt && !B.batt.ok) { const msg = tOut('Akü boyutlandırma yapılamadı: {msg}', { msg: B.batt.errors.map((e) => toOut(e)).join('; ') }); D.para(msg, 8.5, { color: BAD }); sectionFailed(ctx, msg); }
   if (B?.batt?.ok) {
+    sectionErrors(ctx, tOut('Akü boyutlandırma — {std} görev çevrimi', { std: B.batt.std }), B.issues, toOut);
     const b = B.batt;
     D.heading(tOut('Akü boyutlandırma — {std} görev çevrimi', { std: b.std }), 2);
     D.table([{ t: tOut('Periyot'), w: 10 }, { t: tOut('Açıklama'), w: 46 }, { t: 'A [A]', w: 14, align: 'right' }, { t: tOut('M [dk]'), w: 14, align: 'right' }], b.periods.map((p, i) => [String(i + 1), p.label || '', fo(p.A, 1), fo(p.M, 1)]), { pt: 7.5 });

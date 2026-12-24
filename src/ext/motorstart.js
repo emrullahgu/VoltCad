@@ -19,7 +19,7 @@ import { runMotorStart, normalizeMsSettings, motorStartCsv, MS_METHODS, MS_DEFAU
 import { computeLoadFlow, cableLookup } from './loadflow.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 import { toOut } from '../i18nout.js';
-import { sectionFailed } from '../rules/calcfind.js';
+import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'motorstart';
 let fallback = null;
@@ -265,7 +265,7 @@ registerReportSection((D, ctx = {}) => {
   if (!raw || raw.report === false) return;
   let r;
   try { r = computeMotorStart({ list: ctx.list, source: ctx.src }); } catch (err) { const msg = tOut('Motor kalkışı hesaplanamadı: {message}', { message: err.message }); D.para(msg, 9); sectionFailed(ctx, msg); return; }
-  if (r?.R) msReport(D, r.R);
+  if (r?.R) { msReport(D, r.R); sectionErrors(ctx, tOut('Motor kalkışı'), r.R.issues, toOut); }
 });
 
 /** Rapor bölümü (PdfDoc) — test edilebilir */

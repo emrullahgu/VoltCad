@@ -2,6 +2,7 @@
 // eksiksizdir; yarım kalan ya da hesaplanamayan bölüm varken sonuç "tüm koşullar sağlanmaktadır" diyemez.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { unzipSync, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { DOMParser } from '@xmldom/xmldom';
 import { registry, setHost } from '../src/ext-api.js';
@@ -11,6 +12,7 @@ import { electricalReport } from '../src/elreport.js';
 import { exampleState, chartModel, drawChartPdf } from '../src/mvprot.js';
 import { exampleStudy } from '../src/tcc/study.js';
 import { issueFindings } from '../src/rules/report.js';
+import { sectionErrors } from '../src/rules/calcfind.js';
 
 const OK_TEXT = /koşulları sağlanmaktadır/;
 /** Raporu üretir ve akışa yazılan paragraf / tablo / başlık metinlerini sırayla toplar (iki belge türü için aynı yöntem) */
@@ -121,4 +123,69 @@ test('PLC bölümü hatayı yutmaz: electricalReport sonuç listesine ekler', as
     assert.equal(r.bad.length, 1, JSON.stringify(r.log));
     assert.match(r.bad[0], /Bölüm oluşturulamadı/);
   });
+});
+
+/** Tek bölümü kendi proje verisiyle raporlar */
+async function sectionReport(mod, ext, Base = PdfDoc) {
+  const at = registry.reportSections.length;
+  await import(`../src/ext/${mod}.js?tek`);
+  const secs = registry.reportSections.slice(at);
+  return withSections(secs, ext, () => report(Base));
+}
+
+test('hata fırlatmadan sonuç vermeyen ya da sınırı aşan çalışma da sonuca girer', async () => {
+  // geçersiz röle verisi: kademe ve trafo değerlendirilemez
+  const st = { ...exampleState(), report: true };
+  st.devices[0].U = '';
+  await withSections([mvSection], { mvprot: st }, async () => {
+    for (const Base of [PdfDoc, DocxDoc]) {
+      const r = await report(Base);
+      assert.ok(r.bad.some((s) => /Koruma koordinasyonu: .*gerilim \(kV\) girilmedi/.test(s)), JSON.stringify(r.result));
+      assert.ok(!r.result.some((s) => OK_TEXT.test(s)));
+    }
+  });
+  // DC kısa devre akımı kesme kapasitesinin üstünde; akü görev çevrimi boş
+  const dc = await sectionReport('dcsys', { dcsys: { usedSc: true, usedBatt: true, batt: { periods: [] }, sc: { UnDC_V: 110, Icu_kA: 0.1, sources: [{ kind: 'battery', name: 'A' }] } } });
+  assert.ok(dc.bad.some((s) => /^• DC kısa devre: .*kesme kapasitesi/.test(s)), JSON.stringify(dc.result));
+  assert.ok(dc.bad.some((s) => /Akü boyutlandırma yapılamadı/.test(s)), JSON.stringify(dc.result));
+  assert.ok(!dc.result.some((s) => OK_TEXT.test(s)));
+  // trafo üç kat yüklü: IEC 60076-7 sınırı aşılır; geçersiz ısıl parametre: hesap yapılamaz
+  await import('../src/ext/thermeq.js');
+  const thermeq = registry.reportSections.at(-1);
+  const tx = (o) => withSections([thermeq], { thermeq: { report: true, tx: { useSource: false, ...o } } }, () => report(PdfDoc));
+  const over = await tx({ input: { profile: Array(24).fill(3), params: { R: 6 } } });
+  assert.ok(over.bad.some((s) => /IEC 60076-7: Yük akımı \(p\.u\.\): 3 > /.test(s)), JSON.stringify(over.result));
+  assert.ok((await tx({ Sr: 1000 })).bad.some((s) => /IEC 60076-7: .*sonuca katılmadı/.test(s)));
+  assert.equal((await tx({})).bad.length, 0); // yalnız kablo etüdü: boş trafo formu uygunsuzluk sayılmaz
+});
+
+test('sectionErrors yalnız "error" bulgularını ekler; uyarı ve bilgi sonuca girmez', () => {
+  const issues = [], findings = [];
+  sectionErrors({ issues, findings }, 'Yük akışı', [{ severity: 'warn', text: 'a' }, { severity: 'error', text: 'yakınsamadı' }, { severity: 'info', text: 'b' }]);
+  assert.deepEqual(issues, ['Yük akışı: yakınsamadı']);
+  assert.equal(issueFindings(issues, findings)[0].code, 'RPT.CALC');
+  sectionErrors({ issues, findings }, 'x', undefined);
+  assert.equal(issues.length, 1);
+});
+
+test('yakınsamayan yük akışı ve kaynaksız ağ raporda uygunluk iddiasına yol açmaz', async () => {
+  const list = [{ name: 'TP-1', parent: '', circuits: [{ no: 1, desc: 'Yük', kind: 'priz', P: 5000000, cos: 0.8, L: 5000, S: 1.5, phase: 'L1' }] }];
+  const issues = [], findings = [], paras = [];
+  const at = registry.reportSections.length;
+  await import('../src/ext/loadflow.js?yakinsama');
+  const sec = registry.reportSections.slice(at).at(-1);
+  setHost({ project: () => ({ list, source: {}, ext: { loadflow: { report: true } } }) });
+  try { sec({ para: (s) => paras.push(s), heading() {}, table() {}, kv() {} }, { list, src: {}, issues, findings }); } finally { setHost(null); }
+  const errs = paras.filter((s) => s.startsWith('Hata: '));
+  assert.ok(errs.length >= 1, JSON.stringify(paras));
+  assert.deepEqual(issues, errs.map((s) => s.replace('Hata: ', 'Yük akışı: ')));
+});
+
+test('hesap raporu penceresi: PDF düğmesi PDF, Word düğmesi Word üretir; çizdirme penceresinde Word düğmesi yok', () => {
+  const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const dlg = src.slice(src.indexOf('app.reportDialog = '));
+  const body = dlg.slice(0, dlg.indexOf('\n});'));
+  assert.match(body, /onclick: \(\) => go\(false\) \}, t\('PDF oluştur'\)/); // onclick: go olsaydı olay nesnesi word = true sayılırdı
+  assert.match(body, /onclick: \(\) => go\(true\) \}, t\('Word oluştur'\)/);
+  assert.equal(src.split("t('Word oluştur')").length, 2);
 });

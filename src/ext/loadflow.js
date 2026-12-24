@@ -18,7 +18,7 @@ import { cableFromRecord } from '../catalog.js';
 import * as CAT from './catalog.js';
 import { t, tnOut, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { toOut } from '../i18nout.js';
-import { sectionFailed } from '../rules/calcfind.js';
+import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'loadflow';
 let fallback = null;
@@ -280,6 +280,7 @@ registerReportSection((D, ctx = {}) => {
   const L = r?.L;
   if (!L) return;
   lfReport(D, L, r.M);
+  sectionErrors(ctx, tOut('Yük akışı'), L.issues, toOut);
 });
 
 /** Rapor bölümü (PdfDoc) — test edilebilir */

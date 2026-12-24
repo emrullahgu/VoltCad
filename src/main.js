@@ -1356,7 +1356,7 @@ function plotDialog() {
       h('div', { class: 'row' }, h('label', {}, t('Çizgi kalınlığı (mm)'), lw), h('div', {}, h('label', { class: 'chk' }, mono, t('Siyah-beyaz (monochrome)')), h('label', { class: 'chk' }, uselw, t('Nesne kalınlıklarını kullan')))),
       h('div', { class: 'section-title' }, t('Antet')),
       h('div', { class: 'row' }, proj, drw), auth, info,
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')), h('button', { class: 'btn', type: 'button', onclick: () => go(true) }, t('Word oluştur')), h('button', { class: 'btn primary', type: 'button', onclick: () => go() }, t('PDF oluştur'))));
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')), h('button', { class: 'btn primary', type: 'button', onclick: () => go() }, t('PDF oluştur'))));
     upd();
   });
 }
@@ -1507,7 +1507,7 @@ app.reportDialog = () => openDlg((f, resolve, close) => {
     h('p', { class: 'muted' }, tn('{n} pano: {names}. Rapor; genel kabuller, proje özeti, her pano için cetvel ve her devre için Ib, In, Iz′, %e, Zs bağıntılarının sayısal açılımını ve uygunsuzluk listesini içerir.', panelProject.list.length, { names: panelProject.list.map((p) => p.name).join(', ') })),
     h('div', { class: 'prop-grid' }, h('label', {}, t('Proje adı')), inp('project', t('örn. Yılmaz Konutu')), h('label', {}, t('Yer / ada-parsel')), inp('location'), h('label', {}, t('Yapı sahibi')), inp('owner'), h('label', {}, t('Hazırlayan')), inp('author', t('Ad Soyad, Elk. Müh., EMO sicil')), h('label', {}, t('Tarih')), inp('date')),
     note,
-    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: go }, t('PDF oluştur'))));
+    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn', type: 'button', onclick: () => go(true) }, t('Word oluştur')), h('button', { class: 'btn primary', type: 'button', onclick: () => go(false) }, t('PDF oluştur'))));
 });
 
 

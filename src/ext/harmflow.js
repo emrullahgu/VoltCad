@@ -27,7 +27,8 @@ import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { sharedSolver } from '../net/solver.js';
 import { calcInputChanged } from './findings.js';
 import { t, tn, tOut } from '../i18n.js';
-import { sectionFailed } from '../rules/calcfind.js';
+import { toOut } from '../i18nout.js';
+import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'harmflow';
 /** İşçi yoksa satır içi yedek için 'harm', 'harmscan', 'harmfilter' işlemlerini kaydeder (tembel; çözücü parçasıyla yüklenir) */
@@ -146,7 +147,7 @@ registerReportSection((D, ctx = {}) => {
   if (!raw || raw.report === false) return;
   let r;
   try { r = computeHarmFlow({ list: ctx.list, source: ctx.src }); } catch (err) { const msg = tOut('Ağ harmonik çalışması hesaplanamadı: {message}', { message: err.message }); D.para(msg, 9); sectionFailed(ctx, msg); return; }
-  if (r?.S) harmflowReport(D, r.S);
+  if (r?.S) { harmflowReport(D, r.S); sectionErrors(ctx, tOut('Ağ çapında harmonik yük akışı (HARMONIKAG)'), r.S.issues, toOut); }
 });
 
 // ---------------- sekme ----------------
