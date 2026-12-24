@@ -473,3 +473,77 @@ test('PDF parolası gerçek pdf.js ile: yanlış, doğru, vazgeç ve hasarlı i�
   assert.deepEqual(d.slice(0, 3), [true, [false], 2]);
   assert.match(d[3][0], /hasarlı/);
 });
+
+test('PDF beyazı kâğıt rengindedir: beyaz kutu baskıda siyah çıkmaz, üstündeki yazı iki zeminde de okunur; ölçekten sonra da', async (tc) => {
+  const { loadPdfResult, viewerPdfOptions } = await import('../src/viewer/pdfopen.js');
+  const { applyPdfScale } = await import('../src/viewer/pdfscale.js');
+  const { Renderer } = await import('../src/renderer.js');
+  const napi = await import('@napi-rs/canvas').catch(() => null); // pdfjs-dist'in isteğe bağlı bağımlılığı
+  if (!napi) return tc.skip('tuval kitaplığı kurulu değil');
+  const { createCanvas, Path2D } = napi;
+  const old = globalThis.Path2D; globalThis.Path2D = Path2D;
+  tc.after(() => { globalThis.Path2D = old; });
+  const pdf = await openPdf(makePdf('0 0 1 rg 0 0 200 100 re f 1 1 1 rg 50 25 100 50 re f 0 0 0 RG 4 w 60 50 m 140 50 l S'), pdfjs);
+  const doc = new CadDocument();
+  try { loadPdfResult(doc, await importPdfDoc(pdf, viewerPdfOptions('1'), pdfjs), 'maske.pdf'); } finally { await closePdf(pdf); }
+  const r = Object.assign(Object.create(Renderer.prototype), { doc, colors: {}, darkBg: true, selection: new Set(), canvas: { width: 400, height: 200 }, dpr: 1 });
+  const pixels = (darkBg) => {
+    const [x0, y0, x1, y1] = doc.extents(), c = createCanvas(400, 200), cx = c.getContext('2d');
+    r.drawTo(cx, 400, 200, { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, s: 400 / (x1 - x0) }, { darkBg, noSelection: true, noGrid: true, lineWidth: 4 });
+    return [[10, 10], [120, 70], [200, 100]].map(([x, y]) => '#' + [...cx.getImageData(x, y, 1, 1).data].slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join(''));
+  };
+  const check = () => { assert.deepEqual(pixels(false), ['#0000ff', '#ffffff', '#000000']); assert.deepEqual(pixels(true), ['#0000ff', '#1b1f24', '#ffffff']); };
+  check();
+  applyPdfScale({ modelDoc: doc, app: {} }, 50);
+  check();
+});
+
+test('PDF: tek sayfa nesne sınırını aşarsa eksik çizim ya da ret yerine sayfa resim olarak açılır', async () => {
+  const { createPdfOpener } = await import('../src/viewer/pdfopen.js');
+  const { setHost } = await import('../src/ext-api.js');
+  const doc = new CadDocument(), notes = [], H = { modelDoc: doc, app: {}, toast: (m, e) => notes.push([m, !!e]) };
+  setHost(H);
+  const engine = { loadPdfjs: async () => ({}), openPdf: async () => ({}), closePdf: async () => {}, inspectPdf: async () => ({ pages: 1 }),
+    importPdfDoc: async () => ({ entities: [{ type: 'LINE', layer: '0' }], layers: [], page: 1, pages: 1, pageList: [1], stats: { truncated: true } }),
+    rasterPages: async (_p, pages, _l, o) => { assert.deepEqual([pages, o.all], [[1], true]);
+      return { entities: [{ type: 'IMAGE', layer: RASTER_LAYER, _src: 'data:image/jpeg;base64,AA', position: { x: 0, y: 0 }, uPixel: { x: 1, y: 0 }, vPixel: { x: 0, y: 1 }, imageSize: { x: 210, y: 297 } }], dropped: 0, blank: 0 }; } };
+  assert.equal(await createPdfOpener({ hostFn: () => H, engine })('yogun.pdf', new ArrayBuffer(1)), true);
+  assert.deepEqual([...doc.items.values()].map((it) => it.e.type), ['IMAGE']);
+  assert.match(notes.at(-1)[0], /sınırı aştığı/);
+  assert.equal(notes.at(-1)[1], true);
+});
+
+test('taramalı sayfanın üstündeki vektörler: sayfa resmi en üstte çizilir, koyu zeminde siyah yazı beyaza dönüp kaybolmaz', async (tc) => {
+  const { createPdfOpener } = await import('../src/viewer/pdfopen.js');
+  const { Renderer } = await import('../src/renderer.js');
+  const napi = await import('@napi-rs/canvas').catch(() => null);
+  if (!napi) return tc.skip('tuval kitaplığı kurulu değil');
+  const old = globalThis.Path2D; globalThis.Path2D = napi.Path2D;
+  tc.after(() => { globalThis.Path2D = old; });
+  const page = napi.createCanvas(200, 100), px = page.getContext('2d'); // pdf.js'in çizeceği sayfa: beyaz kâğıt + siyah çizgi
+  px.fillStyle = '#fff'; px.fillRect(0, 0, 200, 100); px.fillStyle = '#000'; px.fillRect(0, 45, 200, 10);
+  const img = Object.assign(await napi.loadImage(page.toBuffer('image/png')), {});
+  const doc = new CadDocument(), H = { modelDoc: doc, app: {}, toast() {} };
+  const engine = { loadPdfjs: async () => ({}), openPdf: async () => ({}), closePdf: async () => {}, inspectPdf: async () => ({ pages: 1 }),
+    importPdfDoc: async () => ({ entities: [{ type: 'LINE', layer: 'PDF', colorIndex: 256, startPoint: { x: 0, y: 50 }, endPoint: { x: 200, y: 50 } }], layers: [{ name: 'PDF', color: '#ffffff' }], page: 1, pages: 1, pageList: [1] }),
+    rasterPages: async () => ({ entities: [{ type: 'IMAGE', layer: RASTER_LAYER, colorIndex: 256, _src: 'sayfa', _opacity: 1, _frame: false, position: { x: 0, y: 0 }, uPixel: { x: 1, y: 0 }, vPixel: { x: 0, y: 1 }, imageSize: { x: 200, y: 100 } }], dropped: 0, blank: 0 }) };
+  assert.equal(await createPdfOpener({ hostFn: () => H, engine })('damgali.pdf', new ArrayBuffer(1)), true);
+  const cache = new Map([['sayfa', { complete: true, naturalWidth: 200, naturalHeight: 100 }]]);
+  const r = Object.assign(Object.create(Renderer.prototype), { doc, colors: {}, darkBg: true, imgCache: cache, canvas: { width: 200, height: 100 }, dpr: 1 });
+  const c = napi.createCanvas(200, 100), cx = c.getContext('2d'), draw = cx.drawImage.bind(cx);
+  cx.drawImage = (_i, ...a) => draw(img, ...a);
+  r.drawTo(cx, 200, 100, { cx: 100, cy: 50, s: 1 }, { darkBg: true, noSelection: true, noGrid: true, lineWidth: 6 });
+  assert.deepEqual([...cx.getImageData(100, 50, 1, 1).data].slice(0, 3), [0, 0, 0]);
+  assert.deepEqual([...cx.getImageData(100, 10, 1, 1).data].slice(0, 3), [255, 255, 255]);
+});
+
+test('yarım inmiş DWG boş çizim gibi açılmaz: hata verir, sonraki sağlam dosya aynı okuyucuyla açılır', async () => {
+  const { LibreDwg, Dwg_File_Type, Dwg_Object_Type } = await import('@mlightcad/libredwg-web');
+  const { parseDrawing } = await import('../src/parsecore.js');
+  const { fileURLToPath } = await import('node:url');
+  const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
+  const good = fs.readFileSync(new URL('../samples/example_2018.dwg', import.meta.url));
+  const parse = (b) => parseDrawing(lib, { Dwg_File_Type, Dwg_Object_Type }, 'a.dwg', Uint8Array.from(b).buffer, { viewer: true });
+  for (const k of [0.1, 0.5, 0.95]) assert.throws(() => parse(good.subarray(0, Math.floor(good.length * k))), /Dosya okunamadı/);
+  assert.ok(parse(good).entities.length > 0);
+});

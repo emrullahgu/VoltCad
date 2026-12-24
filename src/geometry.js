@@ -672,7 +672,7 @@ export function tess(e, ctx, out) {
         if (e._src) {
           // altlık resim: dünya koordinatında piksel eksenleri (m ile dönüştürülmüş)
           const oo = apply(m, o.x, o.y), uu = [m[0] * u.x + m[2] * u.y, m[1] * u.x + m[3] * u.y], vv = [m[0] * v.x + m[2] * v.y, m[1] * v.x + m[3] * v.y];
-          out.push({ t: 'img', src: e._src, o: oo, u: uu, v: vv, W, H, alpha: e._opacity ?? 0.6, layer, color });
+          out.push({ t: 'img', src: e._src, o: oo, u: uu, v: vv, W, H, alpha: e._opacity ?? 0.6, layer, color, ...(e._onTop && { raster: true }) }); // _onTop: çizim sırasında örter (src/viewer/pdfopen.js)
           if (e._frame === false) break;
         }
         pl([o.x, o.y, o.x + u.x * W, o.y + u.y * W, o.x + u.x * W + v.x * H, o.y + u.y * W + v.y * H, o.x + v.x * H, o.y + v.y * H], true);

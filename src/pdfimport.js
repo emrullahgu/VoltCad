@@ -10,6 +10,7 @@ export function loadPdfjs() {
       lib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).href;
       return lib;
     });
+    pdfjsPromise.catch(() => { pdfjsPromise = null; }); // bağlantı koptuysa sonraki açılış yeniden dener
   }
   return pdfjsPromise;
 }

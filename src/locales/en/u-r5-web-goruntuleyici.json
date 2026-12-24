@@ -39,5 +39,6 @@
   "Ölçek yazmıyorsa: önce boyunu bildiğiniz bir çizgiyi Ölç ile ölçün, sonra bu pencereyi yeniden açın.": "If no scale is printed: first use Measure on a line whose length you know, then open this window again.",
   "Geçerli bir sayı yazın (örn. 50 ya da 12,5).": "Enter a valid number (e.g. 50 or 12.5).",
   "Ölçek uygulanamadı: {message}": "The scale could not be applied: {message}",
-  "PDF açıkken: çizimi 1:N ölçeğine getirir; ölçümler gerçek uzunluğu verir": "With a PDF open: sets the drawing to scale 1:N, so measurements give real lengths"
+  "PDF açıkken: çizimi 1:N ölçeğine getirir; ölçümler gerçek uzunluğu verir": "With a PDF open: sets the drawing to scale 1:N, so measurements give real lengths",
+  "{name} açıldı — nesne sayısı sınırı aştığı için resim olarak gösteriliyor (nesne yakalama ve katman yok)": "{name} opened — it exceeds the object limit, so it is shown as an image (no object snap or layers)"
 }

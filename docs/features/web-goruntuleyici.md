@@ -134,7 +134,8 @@ PDF'te sayfa sorulur. PDF önce tümüyle çözümlenir: bozuk, boş, parolası 
 bütün sayfalar için tektir ve saklanmaz (dosya yeniden açılınca 1:1). Yatay ve düşey ölçeği farklı taramalar düzeltilmez.
 
 Telefon, tablet ve 2 GB veya daha az bellek bildiren cihazlarda bir açılışta en çok 32 sayfa ve 150 bin nesne,
-diğerlerinde 128 sayfa ve 300 bin nesne işlenir. Sınır aşılırsa açık çizim korunur.
+diğerlerinde 128 sayfa ve 300 bin nesne işlenir. Sınır aşılırsa açık çizim korunur;
+tek sayfalı PDF eksik çizilmez, resim olarak açılır. PDF'teki beyaz çizgi, dolgu ve yazı kâğıt (zemin) renginde çizilir.
 
 Vektörü olmayan ya da resimleri sayfanın yarısından çoğunu kaplayan sayfa pdf.js ile çizilip kâğıt ölçüsünde (mm) `IMAGE`
 olarak `PDF_RESIM` katmanına konur (`src/viewer/pdfraster.js`; en çok 300 dpi). Piksel bütçesi telefonda sayfa başına 8, toplam

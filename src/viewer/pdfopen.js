@@ -24,6 +24,9 @@ export function viewerPdfOptions(pages) {
 
 /** importPdfDoc sonucunu yeni çizim olarak yükler (tek adım). */
 export function loadPdfResult(doc, r, name) {
+  // Beyaz (ACI 7) açık zeminde ve baskıda siyaha çevrilir: PDF'te yazının altını örten beyaz kutu siyah basılır, yazıyı gizlerdi.
+  // PDF'in beyazı kâğıttır: zemin renginde çizilir (src/renderer.js).
+  for (const e of r.entities) if (e.colorIndex === 7) e._paper = true;
   // çizgi tipleri: yalnız doc.ltypes'a eklenir (load bu tabloyu boşaltmaz) ve nesne başvuruları düzeltilir
   applyPdfImport({ layers: new Map(), addLayer() {}, ltypes: doc.ltypes }, r);
   doc.load({
@@ -94,7 +97,7 @@ export function createPdfOpener({ hostFn = getHost, engine = ENGINE, ask = askPa
         return false;
       }
       const o = { ...opts, cleanupPages: true, strictLimit: true, maxEntities: limit === 32 ? 150000 : 300000 };
-      let r, damaged = false;
+      let r, damaged = false, dense = false;
       try { r = await engine.importPdfDoc(pdf, o, lib); } catch (err) {
         // Hasarlı içerik: okunabilen bölüm gösterilir, eksik olabileceği söylenir. Baytlar işçidedir; oradan geri alınır.
         if (typeof pdf.getData !== 'function') throw err;
@@ -105,6 +108,11 @@ export function createPdfOpener({ hostFn = getHost, engine = ENGINE, ask = askPa
         pdf = await engine.openPdf(data, lib, { stopAtErrors: false, ...(password != null ? { password } : {}) });
         r = await engine.importPdfDoc(pdf, o, lib);
         damaged = true;
+      }
+      if (r.stats?.truncated && info.pages === 1 && engine.rasterPages) {
+        // Tek sayfa sınırı aşıyor: daha az sayfa seçilemez. Eksik çizim yerine sayfanın tamamı resim olarak açılır.
+        dense = true;
+        r = { page: 1, pages: 1, pageList: [1], entities: [], layers: [] };
       }
       if (r.stats?.truncated) {
         H.toast?.(t('PDF nesne sınırı aşıldı. Daha az sayfa seçin.'), true);
@@ -120,7 +128,9 @@ export function createPdfOpener({ hostFn = getHost, engine = ENGINE, ask = askPa
           ras = { entities: [], failed: true };
         }
       }
-      if (ras?.entities.length) { r.entities = [...ras.entities, ...r.entities]; r.layers = [...(r.layers || []), { name: RASTER_LAYER, color: '#ffffff' }]; }
+      // Sayfa resmi sayfanın tamamını (vektörler dahil) içerir ve en üste konur: altta kalsaydı koyu zeminde beyaza çevrilen siyah
+      // yazı ve çizgiler beyaz sayfa resminin üstüne basılıp okunmaz olurdu. Vektörler ölçüm ve yakalama için kalır.
+      if (ras?.entities.length) { r.entities = [...r.entities, ...ras.entities.map((e) => ({ ...e, _onTop: true }))]; r.layers = [...(r.layers || []), { name: RASTER_LAYER, color: '#ffffff' }]; }
       if (!r.entities.length && ras?.blank) { H.toast?.(t('PDF sayfası boş ya da içindeki resim çözülemedi'), true); return false; }
       if (!r.entities.length) { H.toast?.(t('PDF sayfasında vektörel çizim bulunamadı (taranmış PDF olabilir)'), true); return false; }
       H.editor?.cancel?.(true);
@@ -138,6 +148,7 @@ export function createPdfOpener({ hostFn = getHost, engine = ENGINE, ask = askPa
       else if (ras?.failed) H.toast?.(t('{name} açıldı — sayfa resimleri gösterilemedi.', { name }), true);
       else if (ras?.dropped) H.toast?.(tn('{name} açıldı — bellek sınırı nedeniyle {n} taranmış sayfa gösterilmedi; sayfaları azar azar açın', ras.dropped, { name }), true);
       else if (ras?.blank) H.toast?.(t('PDF sayfası boş ya da içindeki resim çözülemedi'), true);
+      else if (dense) H.toast?.(t('{name} açıldı — nesne sayısı sınırı aştığı için resim olarak gösteriliyor (nesne yakalama ve katman yok)', { name }), true);
       else if (scan) H.toast?.(t('{name} açıldı — sayfa {page}, taranmış PDF resim olarak gösteriliyor (nesne yakalama ve katman yok)', { name, page }));
       else H.toast?.(tn('{name} açıldı — sayfa {page}, {n} nesne', r.entities.length, { name, page }));
       return true;
