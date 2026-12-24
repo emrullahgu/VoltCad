@@ -39,5 +39,5 @@ Sayı olmayan güç ya da uzunluk, 0–1 dışında cos φ, seçilmemiş faz, gi
 - Pano cetvelindeki Ik3 zinciri motor katkısını içermez; büyük motorlu tesiste KISADEVRE sonucu daha yüksektir (senaryodaki 630 kVA tesiste yaklaşık %8). Kesme kapasitesini KISADEVRE ile denetleyin.
 - Pano cetvelindeki Zs·Ia ≤ U0 ölçütü cmin kullanmaz; boyutlandırma cmin·U0 kullanır ve daha sıkıdır.
 - Ze, üst panonun Ze değeri ile kablo döngü empedansının büyüklükleri toplanarak bulunur (güvenli taraf).
-- %e hesabı 20 °C iletkenlik (Cu 56, Al 35) ile yapılır; işletme sıcaklığında düşüm daha büyüktür.
+- %e hesabı 20 °C iletkenlik (Cu 56, Al 35) ile yapılır; işletme sıcaklığında düşüm daha büyüktür. YUKAKISI sıcak iletkenle çözdüğü için senaryolarda 1,1–1,25 kat değer verir; sınıra yakın hatta onu esas alın.
 - Hesap raporunda devre bulgularının metni arayüz dilindedir, çıktı dilinde değildir.

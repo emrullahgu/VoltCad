@@ -135,7 +135,12 @@ for (const [ad, kur] of [['konut', () => ({ list: konut(), source: null })], ['s
       near(r.Ib, Math.max(q.I, q.Imax || 0), 1e-9);
     }
     const lf = runLoadFlow({ M, panelRes: m });
-    assert.ok(lf, 'yük akışı çözüldü');
+    assert.ok(lf.converged, 'yük akışı çözüldü');
+    // en yüklü faz Σ%e: yük akışı sıcak iletkenle (~1,2 kat) çözer; aynı dengesizliği bağımsız yöntemle doğrular
+    for (const p of P.list) {
+      const h = Math.max(...Object.values(m.get(p.name).cumPh)), k = Math.max(...lf.S.nodes.get(`P:${p.name}`).dU) / h;
+      assert.ok(k > 1.05 && k < 1.3, `${p.name} yük akışı / pano Σ%e oranı ${k}`);
+    }
     const lo = networkLosses(P.list, m, {}, { source: P.source });
     const root = m.get(P.list[0].name); near(lo.Sload, root.Pt / root.cos, 1e-6);
     // metraj: kablo boyları n·L toplamı; her panonun ana şalteri; her tali panonun üst panodaki çıkış koruması
