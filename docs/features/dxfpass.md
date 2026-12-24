@@ -143,10 +143,13 @@ Ek ayrıntılar:
 - **MTEXT dolgusu:** Dolgu rengi yazının renginden ayrı okunur. Gerçek renk AutoCAD gibi 63 + 421 ile yazılır.
 - Aynalanan ya da eğik düzlemdeki AutoCAD çoklu kılavuzu LEADER + yazı olarak yazılır (raporda "dönüştürülen").
 - DWG'den açılan çoklu kılavuz DXF'e LEADER + yazı olarak yazılır (raporda "dönüştürülen").
+- Değişen sütunlu MTEXT tek sütun, değişen çok satırlı öznitelik tek satır olarak yazılır (raporda "dönüştürülen"). Değişen çoklu çizginin köşe sözlükleri yazılmaz ve sayılır; kaynak yamasında hepsi yerinde kalır.
 
 ### Okuma güvenliği, R12 ve başlık
 
 - **Tanınmayan varlık türü:** LibreDWG'nin DXF okuyucusu bilmediği bir türe (AutoCAD Architecture/MEP/Civil nesneleri, `CAMERA`, eklenti nesneleri) rastlayınca bölümün kalanını atıyordu; dosyanın geri kalanı sessizce kaybolurdu. Bu kayıtlar LibreDWG'ye verilen kopyadan çıkarılır, ham gövdeleri korunur (`src/dxf/stripunknown.js`). Bilinen türde bozuk bir kayıt okumayı keserse bütün ham türler çıkarılıp bir kez daha okunur. Hâlâ eksik varsa açılışta uyarı çıkar.
+- **R2018 yazıları:** MTEXT ve çok satırlı özniteliğin sonundaki gömülü nesne (101 `Embedded Object`) LibreDWG'ye verilen kopyadan çıkarılır; eskiden yazının konumu, boyu ve genişliği bu nesnenin değerleriyle ezilirdi.
+- **Tutamaçsız dosya:** Kalınlık, SOLID kotu ve ATTDEF öntanımlı değeri tutamaç yoksa türün dosyadaki sırasıyla eşlenir.
 - **Sıra:** Ham kayıttan kurulan varlık açılışta dosyadaki yerine konur (`src/dxf/raworder.js`); eskiden listenin sonuna, yani en üste gelirdi.
 - **R12 ve öncesi:** 3B POLYLINE, çokgen ağı ve çok yüzlü ağ kendi türünde okunur (`src/dxf/r12poly.js`); eskiden ilk köşenin kotuna yassılıyor ya da boş kalıyordu. `$HANDSEED`'i olmayan ya da küçük olan dosyada blok eklemeleri adını yitirmez.
 - **Başlık:** Tam yeniden yazımda kaynağın çizim değişkenleri (`$LIMMIN/MAX`, `$CLAYER`, `$TEXTSTYLE`, `$TEXTSIZE`, `$INSBASE`, `$MEASUREMENT`, birim biçimi, `$TDCREATE`…) korunur. `$DIM…` geçerli ölçü stilinin kaydından yazılır (`src/dxf/headerkeep.js`). Değişkenler `.vcad`'de de saklanır.

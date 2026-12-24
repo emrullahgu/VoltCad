@@ -32,7 +32,7 @@ import { isProxyType, proxyClassId, classKey, graphicsBytes, graphicNames, ltype
 import { decodeMetafile } from './proxy/metafile.js';
 import { proxyEntities } from './proxy/display.js';
 import { customInfo } from './proxy/custom.js';
-import { scanExtra } from './dxf/entextra.js';
+import { scanExtra, ExtraSeq } from './dxf/entextra.js';
 import { NeedCollector } from './dxf/completedxf.js';
 import { decodeU, nameKey } from './dxf/sourcedoc.js';
 import { RawTypes, DWG_RAW } from './dxf/stripunknown.js'; // dosya uyumu
@@ -199,10 +199,11 @@ export function scanDxfPass(text) {
   const need = new NeedCollector(); // tanımı olmayan katman / çizgi tipi / yazı stili
   const x2 = new X2Collector(splitRecord, xdataGroups, objectSubtree), x2ins = [], tabRecs = [];
 
-  const ord = new OrderScan(), rawT = new RawTypes();
+  const ord = new OrderScan(), rawT = new RawTypes(), seq = new ExtraSeq();
   const closeParent = () => { parent = null; };
   /** Özniteliğin kendi uzantı sözlüğü ve yabancı XDATA'sı */
   const attrib = (r) => {
+    { const h = normH(val(r, 5)), x = h && scanExtra('ATTRIB', r); if (x) out.ext[h] = x; }
     const s = splitRecord(r), xd = s.xdata.length ? xdataGroups(s.xdata).filter((g) => up(g[0][1]) !== 'VOLTCAD').flat() : [];
     if (s.handle && (xd.length || s.xdict)) { out.ents[s.handle] = { t: 'ATTRIB', ...(xd.length ? { xd } : {}), ...(s.xdict ? { xdict: s.xdict } : {}) }; any = true; }
   };
@@ -220,13 +221,15 @@ export function scanDxfPass(text) {
   };
   const entity = (r) => {
     const t = up(r[0][1]);
+    rawT.embedded(r);
     need.entity(r);
     if (parent && SUB_TYPES.has(t)) { if (parent.sub) parent.sub.push(parent.old ? markMeshSub(r, parent.old) : r); else if (t === 'ATTRIB') attrib(r); else if (parent.x) vertex(r, t); if (t === 'SEQEND') closeParent(); return; }
     closeParent();
     const old = isOldMesh(t, r) ? parseInt(val(r, 70), 10) : 0;
     if (old) r = markMesh(r);
-    const s = splitRecord(r), ex = s.handle ? scanExtra(t, r) : null; // dosya uyumu: dönüştürücünün vermediği alanlar
-    if (ex) out.ext[s.handle] = ex;
+    const s = splitRecord(r), ex = scanExtra(t, r); // dosya uyumu: dönüştürücünün vermediği alanlar
+    if (ex && s.handle) out.ext[s.handle] = ex;
+    seq.step(blk, t, s.handle, ex);
     // d3a/kernel3d: POLYFACE (70 & 64) ve çokgen ağı (70 & 16) POLYLINE'ları libredwg-web hiç okumuyor → ham saklanır
     // (VERTEX/SEQEND alt kayıtlarıyla); VoltCAD katıları (VSOLID) src/ext/solid3d.js yükleme kancasında geri kurulur.
     const raw = isRawType(t) || (t === 'POLYLINE' && (parseInt(val(r, 70), 10) & 80) !== 0);
@@ -247,7 +250,7 @@ export function scanDxfPass(text) {
       if (old) (out.old ||= []).push({ blk, info }); else out.ents[s.handle] = info; // R12 ağı: parsecore varlığına bağlar (tutamaç olmayabilir)
       any = true;
     }
-    ord.step(blk || s.own || (String(val(r, 67) ?? '').trim() === '1' ? 'P' : ''), s.handle, info && (raw || nat) && !old ? info : null);
+    ord.step(blk || s.own || (String(val(r, 67) ?? '').trim() === '1' ? 'P' : ''), t === 'ATTDEF' ? null : s.handle, info && (raw || nat) && !old ? info : null); // dönüştürücü ATTDEF'leri listenin sonuna koyar: ardından gelen ham nesne onu izlemez
     const follows = t === 'POLYLINE' || String(val(r, 66) ?? '').trim() === '1';
     if (follows) parent = { old, sub: info?.raw ? (info.sub = []) : null, x: (t === 'POLYLINE' || t === 'INSERT') && s.handle && !info?.raw ? (out.ext[s.handle] ||= {}) : null };
   };
@@ -349,6 +352,7 @@ export function scanDxfPass(text) {
   { const kept = new Set([...Object.keys(out.objs), ...Object.keys(out.x2?.objs || {})]), z = scanStyleDicts(allObjs, { nodH, ver: out.acadver, subtree: objectSubtree, kept, classes: out.classes, dec: decodeDxfU, syms, tabs: tabRecs }); if (z.sty) out.nat.sty = z.sty; if (z.lost) out.nat.lostObj = z.lost; }
   out.need = need.finish();
   out.rawT = rawT.finish();
+  if (seq.any) out.extSeq = seq;
   if (!any) return { ...out, ents: {}, objs: {} };
   attachProxyMeta(out, classIds, layNames, ltypeOrder(ltNames), cpName); // Ü2.7
   return out;

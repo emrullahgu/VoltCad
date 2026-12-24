@@ -516,7 +516,7 @@ export function normalizeOcs(e) {
   if (!z || !(z.z < -0.5) || isTilted(z)) return;
   if (e.type === 'CIRCLE') { e.center.x = -e.center.x; if (e.center.z) e.center.z = -e.center.z; }
   else if (e.type === 'ARC') { e.center.x = -e.center.x; if (e.center.z) e.center.z = -e.center.z; const s = e.startAngle; e.startAngle = Math.PI - e.endAngle; e.endAngle = Math.PI - s; }
-  else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') { for (const v of e.vertices || []) { v.x = -v.x; v.bulge = -(v.bulge || 0); if (v._tan != null) v._tan = Math.PI - v._tan; } if (e.elevation) e.elevation = -e.elevation; }
+  else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') { for (const v of e.vertices || []) { v.x = -v.x; v.bulge = -(v.bulge || 0); if (v._tan != null) v._tan = Math.PI - v._tan; if (v.flag & 2 && v.tangentDirection != null) v.tangentDirection = Math.PI - v.tangentDirection; } if (e.elevation) e.elevation = -e.elevation; }
   else return;
   if (e.thickness) e.thickness = -e.thickness;
   e.extrusionDirection = { x: 0, y: 0, z: 1 };
@@ -592,7 +592,7 @@ export function transformEntity(e, m) {
   }
   for (const k of POINT_KEYS) tp(e[k], mm);
   for (const k of VEC_KEYS) tv(e[k], mm);
-  if (e.vertices) for (const v of e.vertices) { if (v.vertex) tp(v.vertex, mm); else { tp(v, mm); if (mir && v.bulge) v.bulge = -v.bulge; if (v._tan != null) v._tan = phi(v._tan); if (v.startWidth) v.startWidth *= sc; if (v.endWidth) v.endWidth *= sc; } } // _tan: PEDIT köşe teğeti (dünya açısı)
+  if (e.vertices) for (const v of e.vertices) { if (v.vertex) tp(v.vertex, mm); else { tp(v, mm); if (mir && v.bulge) v.bulge = -v.bulge; if (v._tan != null) v._tan = phi(v._tan); if (v.flag & 2 && v.tangentDirection != null) v.tangentDirection = phi(v.tangentDirection); if (v.startWidth) v.startWidth *= sc; if (v.endWidth) v.endWidth *= sc; } } // _tan: PEDIT köşe teğeti (dünya açısı); tangentDirection: dosyadaki uydurma teğeti (VERTEX 50)
   if (e.fitPoints) for (const p of e.fitPoints) tp(p, mm);
   if (e.controlPoints) for (const p of e.controlPoints) tp(p, mm);
   if (e.startTangent && e.type === 'SPLINE') tv(e.startTangent, mm);
@@ -657,7 +657,7 @@ export function transformEntity(e, m) {
             ed.startAngle = nccw ? b0 : -b0; ed.endAngle = nccw ? b1 : -b1; ed.isCCW = nccw;
           } else if (ed.type === 3) {
             tp(ed.center, mm); tv(ed.end, mm); ed.lengthOfMinorAxis *= sc;
-            if (mir) { ed.startAngle = -ed.startAngle; ed.endAngle = -ed.endAngle; ed.isCCW = !(ed.isCCW !== false); }
+            if (mir) ed.isCCW = !(ed.isCCW !== false); // açılar eksenden ölçülür ve saat yönü kenarda ters işaretlidir: aynada saklanan değer aynı kalır
           } else if (ed.type === 4) {
             for (const p of ed.controlPoints || []) tp(p, mm);
             for (const p of ed.fitDatum || []) tp(p, mm);

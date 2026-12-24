@@ -803,7 +803,8 @@ export function writeDxf2004(doc, opts = {}) {
       if (out.a[k]?.[0] === 330) drawOrder.push([out.a[i + 1][1], out.a[k][1]]);
     }
   }
-  if (extW.tail) { const hd = [], tl = []; let cur = hd; for (const p of out.a) { if (p[0] === 0) cur = extW.tail.has(p) ? tl : hd; cur.push(p); } out.a = hd.concat(tl); }
+  const inPlace = !!(extW.tail && marks); // yamada eklenen ham nesne (WIPEOUT üstündeki çoklu kılavuz kopyası…) çizim sırasındaki yerinde kalır; tam yazıma dönülürse baştan
+  if (extW.tail && !inPlace) { const hd = [], tl = []; let cur = hd; for (const p of out.a) { if (p[0] === 0) cur = extW.tail.has(p) ? tl : hd; cur.push(p); } out.a = hd.concat(tl); }
 
   out.a = addReactors(out.a, hatchRx); blk.a = addReactors(blk.a, hatchRx);
   // Bölümlere yerleştir
@@ -824,7 +825,7 @@ export function writeDxf2004(doc, opts = {}) {
     const undo = extW.final?.(); // Ü2.10b: yazılmayan nesneye boşta işaretçi kalmasın (dxfpass.js)
     const txt = patchDxf(doc, P, { marks, docBlocks: new Set([...used, ...(extW.dimReuse || [])]), acds: extW.acds, annoDrop: extW.annoDrop, dimMoved: extW.dimMoved, srcPtr: extW.srcPtr });
     if (txt != null) return txt;
-    if (padLay || extW.acds || extW.attrSrc) return writeDxf2004(doc, { ...opts, patch: false }); // SAB gövdeleri ACDSDATA'sız dosyada geçersiz, özniteliklerin eklenti verisi yamaya bırakıldı: baştan
+    if (padLay || inPlace || extW.acds || extW.attrSrc) return writeDxf2004(doc, { ...opts, patch: false }); // SAB gövdeleri ACDSDATA'sız dosyada geçersiz, özniteliklerin eklenti verisi yamaya bırakıldı: baştan
     undo?.();
   }
   // u2-10a: pencere katmanları, çizim sırası, uzantı sözlükleri ve dinamik blok verisi (kayıt düzeyinde; yeni tutamaçlar → tohum yenilenir)

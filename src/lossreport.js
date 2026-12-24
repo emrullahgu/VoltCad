@@ -92,7 +92,7 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
   for (const e of allEntities(doc)) {
     const t = e.type, p = e._pass;
     if (!t || t === 'VIEWPORT' || e._src) continue; // altlık resim .vcad ile saklanır (DXF'e gömülemez — ayrı uyarı)
-    if (!keep?.has(e) && !patch && Array.isArray(e.attribs)) for (const a of e.attribs) { // özniteliğin kendi sözlüğü / XDATA'sı (dxfpass.js writePassAttrib)
+    if (!keep?.has(e) && !patch) for (const a of [...(Array.isArray(e.attribs) ? e.attribs : []), ...(/^POLYLINE[23]D$/.test(t) ? e.vertices || [] : []), e._seq]) { // özniteliğin, köşenin ve SEQEND'in kendi sözlüğü / XDATA'sı (dxfpass.js writePassAttrib)
       if (a?._pass?.objs && (!pass || isForeignPass(a, doc) || !passUnmodified(a))) r.xdict++;
       if (a?._pass?.xd?.length && !pass) r.xdata++;
     }
@@ -119,6 +119,8 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
     if (t === 'IMAGE' && imageWritable(e)) { bump(invertedLoss(e) ? r.converted : r.kept, t); continue; } // Ü2.4: ters kırpma R2010 öncesinde eşdeğer çokgen olur
     if (t === 'IMAGE' || t === 'WIPEOUT' || t === 'MLINE' || t === 'LEADER' || t === 'LARGE_RADIAL_DIMENSION') { bump(r.converted, t); continue; }
     if (t === 'INSERT' && !doc.blocks?.has?.(e.name)) { bump(drawCount(e, doc).real ? r.converted : r.lost, t); continue; } // tanımı okunamayan blok (dxf2004.js patlatır)
+    for (const a of [...(Array.isArray(e.attribs) ? e.attribs : []), ...(t === 'ATTDEF' ? [e] : [])]) if (a?.mtextFlag > 1) bump(r.converted, a === e ? t : 'ATTRIB'); // çok satırlı öznitelik tek satır olur
+    if (t === 'MTEXT' && e.columnType) { bump(r.converted, t); continue; } // dosya uyumu: sütunlu MTEXT tek sütun olur
     if (SAME.has(t) || t === 'VSOLID' || (t === 'MULTILEADER' || t === 'MLEADER')) continue;
     if (EXT.entityTess?.[t] || DRAWN.has(t)) { bump(r.converted, t); continue; }
     if (drawCount(e, doc).real) bump(r.converted, t); else bump(r.lost, t);

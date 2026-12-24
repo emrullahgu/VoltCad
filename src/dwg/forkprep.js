@@ -68,6 +68,8 @@ export const MSPACE_HANDLE = '1F';
 export const VX_CONTROL_HANDLE = 'B';
 /** R2000'e yazılmayan nesne türleri (LibreDWG 0.14 ölçümü) */
 export const DROP_OBJECT_TYPES = ['MATERIAL', 'MLEADERSTYLE'];
+const CHAIN = new Set(['VERTEX', 'ATTRIB', 'SEQEND']);
+const ACIS_TEXT = new Set(['3DSOLID', 'REGION', 'BODY', 'SURFACE', 'EXTRUDEDSURFACE', 'LOFTEDSURFACE', 'REVOLVEDSURFACE', 'SWEPTSURFACE', 'PLANESURFACE', 'NURBSURFACE']);
 
 /**
  * DXF 2004 metnini LibreDWG (dxf2dwg, R2000) için hazırlar.
@@ -76,7 +78,7 @@ export const DROP_OBJECT_TYPES = ['MATERIAL', 'MLEADERSTYLE'];
  */
 export function prepareDxfForDwg(text) {
   let P = parseDxfPairs(text);
-  const report = { handleMap: {}, droppedObjects: {}, arcDims: 0, minserts: 0, splines: 0, mtexts: 0, addedLayers: [], dimstyle: null };
+  const report = { handleMap: {}, droppedObjects: {}, arcDims: 0, minserts: 0, splines: 0, mtexts: 0, chains: 0, addedLayers: [], dimstyle: null };
 
   // --- 0) LibreDWG'nin tanımadığı ya da R2000'e yazamadığı varlık türü (AEC_WALL, MESH, PDFUNDERLAY…): tanımadığında bölümün kalanını atıyordu
   {
@@ -232,9 +234,12 @@ export function prepareDxfForDwg(text) {
   //     TOLERANCE satır sonu: DXF'teki "^J" DWG'ye düz metin olarak geçiyordu ("^J10" görünürdü) → \U+000A gerçek satır sonu olur.
   //     LWPOLYLINE köşe genişlikleri (40/41) yalnız 70'te DWG bayrağı 32 varsa, SOLID / TRACE kotu yalnız 38 ile alınıyor (ölçüldü):
   //     yoksa oklar ince çizgiye, dolgular z = 0'a düşüyordu.
+  //     ACIS metninde DXF "^" karakterini "^ " yazar ("A" harfinin şifreli hâli); LibreDWG boşluğu veri sanıp her "A"dan sonra boşluk ekliyor
+  //     ("A utodesk", uzunluk önekli dizgi bozulur) ve metnin sonunu o kadar karakter kesiyordu: katı DWG'de okunmaz oluyordu.
   const elev = [];
   for (const r of dxfRecords(P)) {
     if (r.section !== 'ENTITIES' && r.section !== 'BLOCKS') continue;
+    if (ACIS_TEXT.has(r.type)) { let on = false; for (let k = r.s + 1; k < r.e && P[k][0] < 1000; k++) { if (P[k][0] === 100) on = P[k][1].trim() === 'AcDbModelerGeometry'; else if (on && (P[k][0] === 1 || P[k][0] === 3) && P[k][1].includes('^ ')) P[k] = [P[k][0], P[k][1].replace(/\^ /g, '^')]; } continue; }
     if (r.type === 'LWPOLYLINE') {
       let f = -1, w = false;
       for (let k = r.s + 1; k < r.e && P[k][0] < 1000; k++) { if (P[k][0] === 70) f = k; else if ((P[k][0] === 40 || P[k][0] === 41) && Number(P[k][1])) w = true; }
@@ -316,8 +321,34 @@ export function prepareDxfForDwg(text) {
     // yeni katmanların yer tutucu tutamaçları
     for (let k = 0; k < P.length; k++) if (P[k][0] === 5 && P[k][1] === '?') P[k] = [5, fresh()];
     if (hsI >= 0) P[hsI + 1] = [5, toHex(Math.max(seed, maxUsed()))];
+    report.chains = fixChains(P);
   }
   return { text: serializeDxfPairs(P), report };
+}
+
+/**
+ * Köşe / öznitelik zinciri (yerinde): R2000'de alt varlıklar tutamaç sırasında ARDIŞIK okunur. Arada başka nesne (köşenin uzantı sözlüğü,
+ * sonradan eklenen köşenin yeni tutamacı) varsa sonraki ya da bütün köşeler yitiyordu; sırası bozuk zincir ardışık numaralanır.
+ * @returns {number} numaralanan zincir sayısı
+ */
+export function fixChains(P) {
+  const recs = dxfRecords(P), val = (r) => (r.handle && /^[0-9A-F]+$/.test(r.handle) ? hexOf(r.handle) : NaN);
+  const all = [...new Set(recs.map(val).filter((v) => v > 0))].sort((a, b) => a - b), rank = new Map(all.map((v, i) => [v, i])), map = new Map();
+  const hsI = P.findIndex((p) => p[0] === 9 && p[1].trim() === '$HANDSEED');
+  let seed = Math.max(hsI >= 0 ? hexOf(P[hsI + 1][1].trim()) || 1 : 1, (all.at(-1) || 0) + 1, 0x100), n = 0;
+  for (let i = 0; i < recs.length; i++) {
+    if (recs[i].type !== 'POLYLINE' && recs[i].type !== 'INSERT') continue;
+    let j = i + 1; while (j < recs.length && CHAIN.has(recs[j].type)) j++;
+    const l = recs.slice(i + 1, j);
+    i = j - 1;
+    if (l.some((r) => !(val(r) > 0)) || !l.some((r, k) => k && rank.get(val(r)) !== rank.get(val(l[k - 1])) + 1)) continue;
+    for (const r of l) map.set(r.handle, toHex(seed++));
+    n++;
+  }
+  if (!n) return 0;
+  for (let k = 0; k < P.length; k++) if (isHandleCode(P[k][0]) && !(k > 0 && P[k - 1][0] === 9)) { const nv = map.get(P[k][1].trim().toUpperCase()); if (nv) P[k] = [P[k][0], nv]; }
+  if (hsI >= 0) P[hsI + 1] = [5, toHex(seed)];
+  return n;
 }
 
 function dropClasses(P, names) {

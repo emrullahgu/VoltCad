@@ -80,6 +80,8 @@ kayba karşılık gelir. Yapılan her değişiklik öz denetim raporunda "Dönü
 | Satır/sütunlu INSERT'e `AcDbMInsertBlock` işareti | LibreDWG diziyi yalnız bu alt sınıf işaretiyle MINSERT'e yükseltir | dizi korunur |
 | Kontrol + uydurma noktalı SPLINE'da uydurma noktaları atılır | ikisi birlikte yazılamıyor, eğri boş kalıyordu | eğri kontrol noktalarıyla tam tanımlı |
 | MTEXT'e eksik `73`/`44` | yazılmazsa DWG'ye 0 / 0,0 gidiyordu | DXF başvurusu MTEXT: 73 = 1 "en az", 44 = satır aralığı çarpanı (0,25–4,00) → 1 / 1,0 (proje kabulü) |
+| Bozuk köşe / öznitelik zincirini ardışık numaralama (`fixChains`; yerleşik JS yazıcıda da) | R2000'de alt varlıklar tutamaç sırasında ardışık okunur; arada başka nesne varsa sonraki ya da bütün köşeler yitiyordu | yalnız sırası bozuk zincirin tutamaçları değişir |
+| ACIS metninde `^` ve ardından gelen boşluk → `^` | LibreDWG boşluğu veri sanıp her "A" harfinden sonra boşluk ekliyor, metnin sonunu kesiyordu | SAT metni kaynakla aynı |
 | `$DIMSTYLE` tabloda yoksa `Standard` | çözülemeyen başlık başvurusu | başlık düzeltilir |
 
 ### LibreDWG yamaları (upstream'e gönderilecek)
