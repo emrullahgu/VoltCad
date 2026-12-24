@@ -14,7 +14,7 @@ import { planHandles } from './dxfident.js';
 import { defLinesOf, gradientDxfPairs } from './hatchpat.js';
 import { decodeMesh, xfMesh, polyfaceChunks } from './kernel3d/mesh.js'; // d3a/kernel3d: VSOLID → POLYFACE MESH
 import { isOle, olePairsFromDwg } from './ole.js'; // u2-1-ole: DWG OLE2FRAME → DXF
-import { layerColorPairs, layerTrPairs, TR_APP, entityTrCode, blockProps, blockXdataPairs, pagePlotPairs, pageXItems } from './dxf/tableprops.js'; // katman / blok / sayfa ayarı kayıtları
+import { layerColorPairs, layerTrPairs, TR_APP, layerDescItems, DESC_APP, entityTrCode, blockProps, blockXdataPairs, pagePlotPairs, pageXItems } from './dxf/tableprops.js'; // katman / blok / sayfa ayarı kayıtları
 import { docPageSetups, isModelSetup } from './plot/pagesetup.js';
 import { unitToMeter } from './calc.js';
 import { isNativeDim, nativeBlockRefs } from './dxf/nativerec.js'; // Ü2.10b
@@ -161,7 +161,7 @@ export function writeDxf2004(doc, opts = {}) {
   const haveLy = tableNames('LAYER');
   const plotStyle = (() => { const i = find((p, k) => p[0] === 0 && p[1] === 'LAYER'); const j = find((p) => p[0] === 390, i); return j > 0 ? P[j][1] : null; })();
   const lyRecs = [];
-  let trApp = false;
+  let trApp = false, descApp = false;
   /** Katman kaydının gövdesi (2'den sonrası): renk ikiz indeksiyle (L.aci), çizdirilmeyen katman 290 = 0, saydamlık XDATA'sı */
   const layerBody = (L, noPlot) => {
     const r = [[70, String((L.frozen ? 1 : 0) | (L.vpFrozenNew ? 2 : 0) | (L.locked ? 4 : 0))], ...layerColorPairs(L), [6, ltName(L.lt || 'CONTINUOUS')]];
@@ -170,6 +170,8 @@ export function writeDxf2004(doc, opts = {}) {
     if (plotStyle) r.push([390, plotStyle]);
     const tr = layerTrPairs(L);
     if (tr.length) { trApp = true; r.push(...tr); }
+    const ds = layerDescItems(L.desc, enc);
+    if (ds.length) { descApp = true; r.push([1001, DESC_APP], ...ds); }
     return r;
   };
   for (const L of doc.layers.values()) {
@@ -189,6 +191,7 @@ export function writeDxf2004(doc, opts = {}) {
   }
   addRecords('LAYER', lyRecs);
   if (trApp) ensureApp(TR_APP);
+  if (descApp) ensureApp(DESC_APP);
 
   // ---------- Blok kayıtları ----------
   const brT = tableRange('BLOCK_RECORD');
@@ -225,7 +228,7 @@ export function writeDxf2004(doc, opts = {}) {
     const ci = e.colorIndex;
     if (ci === 0) out.i(62, 0);
     else if (ci >= 1 && ci <= 255) out.i(62, ci);
-    else if (ci > 256 && e.color != null && e.color >= 0) { out.i(62, nearestAci('#' + (e.color & 0xffffff).toString(16).padStart(6, '0'))); out.i(420, e.color & 0xffffff); }
+    else if (ci > 256 && e.color != null && e.color >= 0) { out.i(62, nearestAci('#' + (e.color & 0xffffff).toString(16).padStart(6, '0'))); out.i(420, e.color & 0xffffff); if (typeof e.colorName === 'string' && e.colorName.trim()) out.s(430, e.colorName); } // 430: renk kitabı adı (KİTAP$RENK)
     else if (e._hex) { out.i(62, nearestAci(e._hex)); out.i(420, parseInt(e._hex.slice(1), 16)); }
     const lw = lwCode(e.lineweight);
     if (lw !== -1) out.i(370, lw);

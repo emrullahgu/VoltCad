@@ -18,6 +18,8 @@ export const COLUMNS = Object.freeze([
   { key: 'lw', label: N_('Çizgi kalınlığı'), w: 76, min: 40 },
   { key: 'tr', label: N_('Saydamlık'), w: 58, min: 34 },
   { key: 'count', label: N_('Nesne'), w: 54, min: 34 },
+  { key: 'vpnew', label: N_('Yeni pencerelerde dondur'), short: '▢', w: 26, flag: 'vpFrozenNew' },
+  { key: 'desc', label: N_('Açıklama'), w: 160, min: 50 },
 ].map(Object.freeze));
 const COL = new Map(COLUMNS.map((c) => [c.key, c]));
 
@@ -51,9 +53,9 @@ export function listLayers(doc, { filter = null, search = '', sort = { key: 'nam
     status: (L) => (L.name === current ? 0 : counts.get(L.name) ? 1 : 2),
     on: (L) => +!!L.off, frozen: (L) => +!L.frozen, locked: (L) => +!L.locked, plot: (L) => +(L.plot === false),
     color: (L) => { const i = aciOf(L); return i || 1000 + parseInt(String(L.color || '#0').slice(1), 16); },
-    lw: (L) => (L.lw == null ? -1 : L.lw), tr: (L) => +L.transparency || 0, count: (L) => counts.get(L.name) || 0,
+    lw: (L) => (L.lw == null ? -1 : L.lw), tr: (L) => +L.transparency || 0, count: (L) => counts.get(L.name) || 0, vpnew: (L) => +!L.vpFrozenNew,
   }[sort.key];
-  const cmp = val ? (a, b) => val(a) - val(b) : sort.key === 'lt' ? (a, b) => nameCmp(a.lt || 'CONTINUOUS', b.lt || 'CONTINUOUS') : () => 0;
+  const cmp = val ? (a, b) => val(a) - val(b) : sort.key === 'lt' ? (a, b) => nameCmp(a.lt || 'CONTINUOUS', b.lt || 'CONTINUOUS') : sort.key === 'desc' ? (a, b) => (!a.desc - !b.desc) || nameCmp(a.desc || '', b.desc || '') : () => 0;
   const byName = (a, b) => nameCmp(a.name, b.name);
   rows.sort((a, b) => (sort.key === 'name' ? byName(a, b) * sort.dir : cmp(a, b) * sort.dir || byName(a, b)));
   return rows.map((L) => L.name);
@@ -99,7 +101,7 @@ export function newNameError(doc, name, except = null) {
 /** Yeni katman seçili katmanın özelliklerini alır (AutoCAD); kimlik taşınmaz */
 export function layerFrom(src) {
   const o = {};
-  for (const k of ['color', 'aci', 'off', 'frozen', 'locked', 'lt', 'lw', 'transparency', 'plot']) if (src?.[k] !== undefined) o[k] = src[k];
+  for (const k of ['color', 'aci', 'off', 'frozen', 'locked', 'lt', 'lw', 'transparency', 'plot', 'desc', 'vpFrozenNew']) if (src?.[k] !== undefined) o[k] = src[k];
   return o;
 }
 
@@ -110,6 +112,8 @@ function patchLayer(L, patch) {
       if (typeof v === 'number') { if (v >= 1 && v <= 255) setLayerColor(L, ACI[v], v); } else if (/^#[0-9a-f]{6}$/i.test(v)) setLayerColor(L, v.toLowerCase());
     } else if (k === 'plot') { if (v) { if (L.plot === false) delete L.plot; } else L.plot = false; }
     else if (k === 'transparency') { const n = Math.max(0, Math.min(90, Math.round(+v) || 0)); if (n !== (+L.transparency || 0)) L.transparency = n; }
+    else if (k === 'desc') { const d = String(v ?? '').replace(/[\r\n]+/g, ' ').trim(); if (d !== (L.desc || '')) { if (d) L.desc = d; else delete L.desc; } }
+    else if (k === 'vpFrozenNew') { if (!!L.vpFrozenNew !== !!v) { if (v) L.vpFrozenNew = true; else delete L.vpFrozenNew; } }
     else if (k === 'lt') { const n = !v || fold(v) === 'CONTINUOUS' ? '' : fold(v); if (n !== (fold(L.lt || '') === 'CONTINUOUS' ? '' : L.lt || '')) L.lt = n; }
     else if (k === 'lw') { if ((L.lw ?? null) !== v) L.lw = v; }
     else if (!!L[k] !== !!v) L[k] = !!v;

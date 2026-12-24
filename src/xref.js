@@ -254,7 +254,7 @@ export function listUnderlays(doc) {
 
 // ---------------------------------------------------------------- içerik kurma
 
-const LAYER_KEYS = ['color', 'aci', 'off', 'frozen', 'locked', 'lt', 'lw', 'transparency', 'plot'];
+const LAYER_KEYS = ['color', 'aci', 'off', 'frozen', 'locked', 'lt', 'lw', 'transparency', 'plot', 'desc'];
 export const pickLayerProps = (L) => { const o = {}; for (const k of LAYER_KEYS) if (L && L[k] !== undefined) o[k] = L[k]; return o; };
 /** libredwg katman kaydı → VoltCAD katman özellikleri (document.load ile aynı kural) */
 export function layerFromDb(l) {

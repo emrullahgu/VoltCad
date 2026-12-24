@@ -13,6 +13,10 @@ import { registry as EXT } from './ext-api.js';
 import { t } from './i18n.js';
 import { SELECT_KW, allIds, lastId, groupIds } from './selectobj.js'; // Ü3.2
 import { matchKeyword } from './prompt.js';
+import { parseEntityColor, parseEntityLw, parseEntityLtype, applyValues } from './props/chprop.js';
+import { parseTrans } from './props/common.js';
+import { builtinLtypes, addLtypes, parseLin } from './ltypelib.js';
+import { tableTx } from './tabletx.js';
 import { addArea } from './selection.js'; // Ü3.4
 import { polySelect, ptsBox } from './selectgeom.js';
 import { pgpState, lookupDefault, upName } from './cmdline/pgp.js'; // Ü1.3
@@ -306,15 +310,47 @@ export class CommandEngine {
       case 'CHPROP': case 'CHANGE': case 'CH': {
         const ids = await this.selection();
         if (n === 'CHANGE' && typeof this.peek() === 'string' && /^P$/i.test(this.peek())) this.q.shift();
+        const vals = {}; // bütün özellikler tek geri alma adımı (src/props/chprop.js)
         for (;;) {
           const tk = await this.next();
           if (this.isEnd(tk)) break;
-          const k = String(tk).toUpperCase();
-          if (k === 'LA' || k === 'LAYER') { const v = await this.text(); if (!this.doc.layers.has(v)) this.doc.addLayer(v); this.doc.modifyIds(t('Katman'), ids, (e) => { e.layer = v; }); }
-          else if (k === 'C' || k === 'COLOR') { const v = colorOf(await this.text()); this.doc.modifyIds(t('Renk'), ids, (e) => { e.colorIndex = v; delete e.color; }); }
-          else if (k === 'LT' || k === 'LTYPE') { const v = await this.text(); this.doc.modifyIds(t('Çizgi tipi'), ids, (e) => { e.lineType = v.toUpperCase(); }); }
-          else if (k === 'S' || k === 'LTSCALE') { const v = await this.number(); this.doc.modifyIds(t('Tip ölçeği'), ids, (e) => { e.lineTypeScale = v; }); }
+          const k = String(tk).toUpperCase().replace(/^_/, '');
+          const need = (v, s) => { if (v == null) throw new LispError(t('CHPROP: geçersiz değer "{v}"', { v: s })); return v; };
+          if (k === 'LA' || k === 'LAYER') { const v = await this.text(); if (!this.doc.layers.has(v)) this.doc.addLayer(v); vals.layer = v; }
+          else if (k === 'C' || k === 'COLOR') { const v = await this.text(); vals.color = need(parseEntityColor(v), v); }
+          else if (k === 'LT' || k === 'LTYPE') { const v = await this.text(); vals.ltype = need(parseEntityLtype(this.doc, v), v); }
+          else if (k === 'S' || k === 'LTSCALE') { const v = await this.number(); vals.ltscale = need(v > 0 ? v : null, v); }
+          else if (k === 'LW' || k === 'LWEIGHT') { const v = String(await this.text()); vals.lweight = need(parseEntityLw(v), v); }
+          else if (k === 'T' || k === 'THICKNESS') vals.thickness = await this.number();
+          else if (k === 'TR' || k === 'TRANSPARENCY') { const v = String(await this.text()); vals.transp = need(parseTrans(v), v); }
           else throw new LispError(t('CHPROP: bilinmeyen özellik "{tok}"', { tok: tk }));
+        }
+        applyValues(this.doc, ids, vals);
+        return;
+      }
+      case 'LINETYPE': case 'LTYPE': case 'LT': { // -LINETYPE: Load (yerleşik kitaplık; dosya adı okunur ama kullanılmaz), Create, Set
+        for (;;) {
+          const tk = await this.next();
+          if (this.isEnd(tk)) break;
+          const k = String(tk).toUpperCase().replace(/^_/, '');
+          if (k === 'L' || k === 'LOAD') {
+            const pat = String(await this.text());
+            if (typeof this.peek() === 'string') this.q.shift(); // çizgi tipi dosyası (acad.lin …)
+            const defs = builtinLtypes().filter((d) => pat.split(',').some((p) => wc(d.name, p.trim())));
+            if (!defs.length && !this.doc.ltypes.has(pat.toUpperCase())) throw new LispError(t('Kitaplıkta eşleşen çizgi tipi yok: {v}', { v: pat }));
+            tableTx({ doc: this.doc }, t('Çizgi tipi yükle'), () => addLtypes(this.doc, defs));
+            if (typeof this.peek() === 'string' && /^_?(Y|YES|N|NO)$/i.test(this.peek())) this.q.shift(); // "yeniden yüklensin mi"
+          } else if (k === 'S' || k === 'SET') {
+            const v = String(await this.text());
+            if (!parseEntityLtype(this.doc, v)) throw new LispError(t('Çizgi tipi çizimde yok: {c}', { c: v }));
+            this.doc.header = this.doc.header || {}; this.doc.header.CELTYPE = v.toUpperCase();
+          } else if (k === 'C' || k === 'CREATE') {
+            const name = String(await this.text());
+            if (typeof this.peek() === 'string' && /\.lin$/i.test(this.peek())) this.q.shift();
+            const desc = String(await this.text()), p = parseLin(`*${name},${desc}\n${/^a\s*,/i.test(String(this.peek())) ? '' : 'A,'}${await this.text()}`);
+            if (!p.defs.length) throw new LispError(p.errors[0]?.message || t('Desen uzunluğu sıfır olamaz.'));
+            tableTx({ doc: this.doc }, t('Çizgi tipi yükle'), () => addLtypes(this.doc, p.defs));
+          } else throw new LispError(t('LINETYPE: bilinmeyen seçenek "{tok}"', { tok: tk }));
         }
         return;
       }

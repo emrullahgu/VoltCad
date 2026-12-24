@@ -24,7 +24,7 @@ export const OVR = {
 const OVR_KIND = new Map(Object.entries(OVR).map(([k, o]) => [o.key, k]));
 export const SORT_KEY = 'ACAD_SORTENTS';
 /** VoltCAD'in kendi yazdığı XDATA uygulamaları: kaynaktan taşınmaz (güncel değerle yeniden üretilir) */
-const OWN_APPS = { layer: new Set(['VOLTCAD', 'ACCMTRANSPARENCY']), br: new Set(['VOLTCAD']), lay: new Set(['VOLTCAD']), vp: new Set(['VOLTCAD']) };
+const OWN_APPS = { layer: new Set(['VOLTCAD', 'ACCMTRANSPARENCY', 'ACAECLAYERSTANDARD']), br: new Set(['VOLTCAD']), lay: new Set(['VOLTCAD']), vp: new Set(['VOLTCAD']) };
 
 /** Geçersiz kılma XRECORD'unun grupları → [{vp, value}] (335 pencere tutamacı, ardından değer; tutamaç değer: 343) */
 export function ovrGroups(kind, pairs) {

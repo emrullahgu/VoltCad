@@ -25,7 +25,7 @@ cel('CELTSCALE', { type: 'real', desc: t('Yeni nesnelerin çizgi tipi ölçeği'
 cel('CELWEIGHT', { type: 'int', desc: t('Yeni nesnelerin çizgi kalınlığı (mm/100; -1 ByLayer, -2 ByBlock, -3 varsayılan)'), normalize: (v) => { const n = toNumber(v); if (![-1, -2, -3, ...LW_TABLE].includes(n)) throw new Error(t('CELWEIGHT: -1, -2, -3 ya da {list}', { list: LW_TABLE.join(', ') })); return n; } });
 cel('CETRANSPARENCY', { type: 'string', desc: t('Yeni nesnelerin saydamlığı (ByLayer, ByBlock ya da 0–90)'), normalize: (v) => { const p = parseTrans(v); if (p == null) throw new Error(t('CETRANSPARENCY: ByLayer, ByBlock ya da 0–90')); return String(p); } });
 registerDxfFinalizer(celFinalize);
-// Nesne saydamlığı DXF'te VOLTCAD XDATA'sıyla gidip gelir (yazıcı 440 grup kodunu henüz yazmıyor)
+// Nesne saydamlığı DXF'te VOLTCAD XDATA'sıyla gidip gelir (440'a ek olarak: eski VoltCAD dosyaları)
 registerXdataField({
   key: 'transp', label: t('Saydamlık'),
   get: (e) => (e.transparencyType === 3 && e.transparency < 255 ? String(e.transparency) : e.transparencyType === 1 ? 'B' : ''),

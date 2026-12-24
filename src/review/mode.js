@@ -35,6 +35,7 @@ export const REVIEW_PALETTES = Object.freeze([
 export const REVIEW_ALLOW = Object.freeze([
   // çekirdek: görünüm, gezinme, ölçüm, sorgu
   'zoom', 'zoomext', 'pan', 'view3d', 'cshow', 'dist', 'area', 'areapick', 'idpoint', 'list', 'qselect', 'cancel',
+  'listinfo', 'dblist', 'filter', // R6: listcmd.js, filtercmd.js (sorgu ve seçim)
   // durum / bilgi pencereleri (belgeyi değiştirmez, ağa veri göndermez)
   'membudget', 'fileplatform', 'recentfiles',
   // eklenti ağ günlüğü (yalnız bu cihazdaki kaydı gösterir / temizler; belgeyi değiştirmez, ağa veri göndermez)
@@ -315,8 +316,10 @@ export const REVIEW_DENY = Object.freeze([
   'sweep3d', 'trayDefine', 'tray3d', 'trayFill',
   // tccview.js
   'tccview',
-  // textltype.js
-  'textstyle', 'ltypeinfo', 'psltscale',
+  // textltype.js, linetypes.js
+  'textstyle', 'ltypeinfo', 'psltscale', 'ltypecl',
+  // propcmds.js, laytools2.js (R6): nesne özellikleri, geçerli özellikler, katman ayarı geçmişi
+  'color', 'colorcl', 'lweight', 'lweightcl', 'chprop', 'change', 'setbylayer', 'layerp', 'copytolayer', 'layvpi',
   // thermal.js
   'panelheat',
   // thermeq.js
