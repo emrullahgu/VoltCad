@@ -10,6 +10,7 @@ import { isReviewActive } from './review.js';
 import { showMenu } from './ctxmenu.js';
 import * as C from './contentsrc.js';
 import { t, tn } from '../i18n.js';
+import { listPages } from '../projstruct.js';
 
 const H = () => getHost(), md = () => H().modelDoc, lays = () => md().layouts || (md().layouts = []);
 const say = (m, bad = false) => H().app.message?.(m, bad);
@@ -92,7 +93,12 @@ registerTool('layout', (ed) => promptTool(ed, { start(z) {
     if (id === 'new') askName(t('Yeni paftanın adı'), nextLayoutName(lays()), (s) => fresh(s, () => { end(); ops.create(s); }));
     else if (id === 'tpl') { end(); ops.template().catch((err) => say(err.message, true)); }
     else if (!lays().length) { say(t('Çizimde pafta yok'), true); end(); }
-    else if (id === 'list') { lays().forEach((L, i) => say(`${i + 1}. ${L.name} — ${tn('{n} pencere', L.viewports.length)}`)); end(); }
+    else if (id === 'list') {
+      for (const p of listPages(md(), md().vcRefdes)) {
+        say(`${p.index + 1}. ${p.name} — ${t('Sayfa no')} ${p.pageNo} — ${tn('{n} pencere', p.layout.viewports.length)}`);
+      }
+      end();
+    }
     else if (id === 'copy') which(t('Kopyalanacak pafta'), (L) => askName(t('Kopyanın adı'), copyName(lays(), L.name), (s) => fresh(s, () => { end(); ops.copy(L, s); })));
     else if (id === 'saveas') which(t('Şablon olarak kaydedilecek pafta'), (L) => { end(); ops.saveAs(L).catch((err) => say(err.message, true)); });
     else if (id === 'del') which(t('Silinecek pafta'), (L) => { end(); ops.remove(L); });
@@ -113,6 +119,7 @@ function tabMenu(L, x, y) {
     ...(L ? [
       { label: t('Yeniden adlandır…'), disabled: ro, run: () => renameDialog(L) }, { label: t('Kopyasını oluştur'), disabled: ro, run: () => ops.copy(L) },
       { label: t('Şablon olarak kaydet…'), disabled: ro, run: () => ops.saveAs(L).catch((err) => say(err.message, true)) },
+      { label: t('Sayfa…'), disabled: ro, run: () => { go(L); H().app.leaveMspace?.(); ed.run('refdesSheet'); } },
       { label: t('Sola taşı'), disabled: ro || i <= 0, run: () => ops.move(L, i - 1) }, { label: t('Sağa taşı'), disabled: ro || i >= n - 1, run: () => ops.move(L, i + 1) }, { label: t('Sil'), disabled: ro, run: () => ops.remove(L) }, '-',
       { label: t('Sayfa ayarı…'), disabled: ro, run: () => { go(L); ed.run('pagesetup'); } }, { label: t('Çizdir…'), disabled: ro, run: () => { go(L); ed.run('plot'); } },
     ] : [{ label: t('Bütün paftaları yayımla…'), disabled: ro || !n, run: () => ed.run('publish') }]),

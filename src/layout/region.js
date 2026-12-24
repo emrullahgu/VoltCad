@@ -12,10 +12,10 @@ export function rotOf(vp) {
 /** model farkı → ekran yönlü fark (y yukarı) ve tersi */
 export const rotFwd = (R, x, y) => (R ? [R.c * x - R.n * y, R.n * x + R.c * y] : [x, y]);
 export const rotInv = (R, u, v) => (R ? [R.c * u + R.n * v, -R.n * u + R.c * v] : [u, v]);
-export const activeRot = (r) => r?.layout?.active?.rot || null;
+export const activeRot = (r) => r?.layout?.active?.rot || r?.maxView?.rot || null;
 
 /** Model alanı bölmeleri (doc.vtiles): yalnız model alanında ve birden çok bölme varken */
-export const tilesOf = (r) => (!r.layout && r.doc?.vtiles?.list?.length > 1 ? r.doc.vtiles : null);
+export const tilesOf = (r) => (!r.layout && !r.maxView && r.doc?.vtiles?.list?.length > 1 ? r.doc.vtiles : null);
 /** Bölme kutusu (0–1, y yukarı) → piksel [x, y, g, y] */
 export const tileRect = (b, W, H) => [b[0] * W, (1 - b[3]) * H, (b[2] - b[0]) * W, (b[3] - b[1]) * H];
 

@@ -15,7 +15,7 @@ import { lumenCalc, LUX_PRESETS } from './lighting.js';
 import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
 import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
-import { frameEntities, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
+import { layoutFrame, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
 import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, getAttr, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute } from './electrical.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
 import { newPanel, computePanel, computeProject, panelEntities, riserEntities } from './panel.js';
@@ -1018,7 +1018,7 @@ function layoutsChanged() {
   if (cur) { app.layoutIndex = i; renderer.layout.name = cur.name; }
   renderLayoutTabs();
 }
-onDoc((k, info) => { if (k === 'load' && !info?.switch) { renderer.layout = null; app.mspace = null; app.vpMaxed = null; app.inLayout = false; app.layoutIndex = -1; renderLayoutTabs(); } });
+onDoc((k, info) => { if (k === 'load' && !info?.switch) { renderer.layout = renderer.maxView = null; app.mspace = null; app.vpMaxed = null; app.inLayout = false; app.layoutIndex = -1; renderLayoutTabs(); } });
 
 // ---------- PUBLISH: tüm paftalar tek PDF ----------
 function paperFor(w, h) {
@@ -1209,7 +1209,7 @@ app.insertTitleBlock = () => {
   const L = doc.layouts[app.layoutIndex], pd = editor.doc;
   const [x0, y0, x1, y1] = layoutLimits(L, pd);
   const meta = panelProject.meta || {};
-  const ents = frameEntities(doc, x1 - x0, y1 - y0, { PROJE: meta.project || baseName(), YER: meta.location || '', YAPI_SAHIBI: meta.owner || '', MUELLIF: meta.author || '', PAFTA_ADI: L.name, PAFTA_NO: String(app.layoutIndex + 1).padStart(2, '0'), TARIH: new Date().toLocaleDateString(numLocale(getOutLang())), OLCEK: scaleText(L.viewports, unitMmModel()), REV: '0' }, { meta, fileBase: baseName() });
+  const ents = layoutFrame(doc, x1 - x0, y1 - y0, { PROJE: meta.project || baseName(), YER: meta.location || '', YAPI_SAHIBI: meta.owner || '', MUELLIF: meta.author || '', PAFTA_ADI: L.name, TARIH: new Date().toLocaleDateString(numLocale(getOutLang())), OLCEK: scaleText(L.viewports, unitMmModel()), REV: '0' }, { meta, fileBase: baseName() });
   for (const e of ents) transformEntity(e, translate(x0, y0));
   pd.addEntities(t('Antet'), ents);
   toast(t('Çerçeve ve antet eklendi — alanları Özellik panelinden düzenleyin'));
@@ -1227,7 +1227,7 @@ app.layoutNew = () => openDlg((f, resolve, close) => {
     let [W, H] = PAPERS[paper.value]; if (orient.value === '0') [W, H] = [H, W];
     const meta = panelProject.meta || {};
     const vps = vpOn.checked && app.makeViewport ? [app.makeViewport([25, 71, W - 15, H - 15])] : []; // antetin üstündeki alan
-    const ents = frameEntities(doc, W, H, { PROJE: title.value || meta.project || '', YER: meta.location || '', YAPI_SAHIBI: meta.owner || '', MUELLIF: meta.author || '', PAFTA_ADI: nm.value.trim(), OLCEK: vps.length ? scaleText(vps, unitMmModel()) : '', PAFTA_NO: String((doc.layouts?.length || 0) + 1).padStart(2, '0'), TARIH: new Date().toLocaleDateString(numLocale(getOutLang())), KAGIT: `${paper.value} ${orient.value === '0' ? tOut('dikey') : tOut('yatay')}`, REV: '0' }, { meta, fileBase: baseName() });
+    const ents = layoutFrame(doc, W, H, { PROJE: title.value || meta.project || '', YER: meta.location || '', YAPI_SAHIBI: meta.owner || '', MUELLIF: meta.author || '', PAFTA_ADI: nm.value.trim(), OLCEK: vps.length ? scaleText(vps, unitMmModel()) : '', TARIH: new Date().toLocaleDateString(numLocale(getOutLang())), KAGIT: `${paper.value} ${orient.value === '0' ? tOut('dikey') : tOut('yatay')}`, REV: '0' }, { meta, fileBase: baseName() });
     addLayout(doc, { name: nm.value.trim(), min: { x: 0, y: 0 }, max: { x: W, y: H }, entities: ents, viewports: vps }, { lead: editor.doc, refresh: layoutsChanged });
     resolve(true); close();
     setLayout(doc.layouts.length - 1);

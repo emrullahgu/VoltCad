@@ -14,6 +14,7 @@ import { installFrom, importDefs, kindNoun, normalizeFiles, normalizeFavs, isDra
 import { tableTx, stageTables } from '../tabletx.js';
 import { isReviewActive } from './review.js';
 import { setDocPageSetups, setCurrentPageSetup } from '../plot/pagesetup.js';
+import { restoreFieldsFromDxf } from '../fields.js';
 import { t, tn } from '../i18n.js';
 
 const KEY = 'voltcad.content';
@@ -87,6 +88,7 @@ async function parse(name, data) {
   const ms = (db.blocks || []).find((b) => /^\*model_space$/i.test(b.name))?.handle;
   const paper = new Set((db.layouts || []).map((l) => l.br).filter((x) => x && x !== ms));
   loadQuiet(d, { ...db, entities: (db.entities || []).filter((e) => e.isInPaperSpace || paper.has(e.ownerBlockRecordSoftId)) }, name, await contentLoadSteps());
+  restoreFieldsFromDxf(d); // şablon antetindeki alanlar hedef paftayı izler
   if (db.dimstyles?.length) importDimStyles(d, db.dimstyles);
   (await import('./plot.js')).loadPageSetups(db, d); // r6-pafta: şablon paftası sayfa ayarıyla gelir
   return d;

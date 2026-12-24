@@ -9,7 +9,7 @@ import { orderedCandidates } from './perf.js';
 import { hatchGradientStyle, drawHatchSegments } from './hatchdraw.js';
 import { annoViewOf } from './annoscale.js'; // anno/annoscale
 import { vpOff, vpValid } from './layout/vp.js'; // r6-pafta
-import { drawViewport, drawVpFrames, msPaperView, msZoomBox } from './layout/vpdraw.js';
+import { drawViewport, drawVpFrames, msPaperView, msZoomBox, drawMaxView } from './layout/vpdraw.js';
 import { tilesOf, tileRect, regionOf, regionBox, centerView, activeRot, rotFwd, rotInv } from './layout/region.js';
 import { drawTiles, drawTileFrames, syncTiles } from './layout/tiles.js';
 import { gridSpacing } from './tracking.js'; // Ü1.8: GRIDUNIT
@@ -127,7 +127,9 @@ export class Renderer {
   zoomBox([x0, y0, x1, y1], pad = 0.05) {
     const w = Math.max(x1 - x0, 1e-6), h = Math.max(y1 - y0, 1e-6);
     if (this.layout?.active) { this.view = msZoomBox(this, x0, y0, w, h, pad); this.request(); return; } // r6-pafta: MSPACE — pencereye sığdır
-    const g = regionOf(this), s = Math.min(g[2] / (w * (1 + 2 * pad)), g[3] / (h * (1 + 2 * pad))); // g: tuval ya da etkin bölme (VPORTS)
+    const g = regionOf(this), R = activeRot(this);
+    const bw = R ? Math.abs(R.c) * w + Math.abs(R.n) * h : w, bh = R ? Math.abs(R.n) * w + Math.abs(R.c) * h : h;
+    const s = Math.min(g[2] / (bw * (1 + 2 * pad)), g[3] / (bh * (1 + 2 * pad)));
     this.view = centerView(this, [(x0 + x1) / 2, (y0 + y1) / 2], isFinite(s) && s > 0 ? s : 1, g);
     this.request();
   }
@@ -492,7 +494,7 @@ export class Renderer {
     const now = performance.now();
     const v = this.view, cv = this.cacheView;
     const sameView = cv && cv.cx === v.cx && cv.cy === v.cy && cv.s === v.s && cv.W === W && cv.H === H && cv.dpr === dpr;
-    const fast = !sameView && !this.layout?.active && cv && now < this._interactUntil && this.lastFullMs > 25 && this.cache.width === this.canvas.width;
+    const fast = !sameView && !this.layout?.active && !this.maxView && cv && now < this._interactUntil && this.lastFullMs > 25 && this.cache.width === this.canvas.width;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (fast) {
       // önbellek görüntüsünü yeni görünüme dönüştür (anlık kaydırma/yakınlaştırma)
@@ -513,6 +515,7 @@ export class Renderer {
         const cctx = this.cache.getContext('2d');
         cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         if (this.layout) this.drawLayout(cctx, W, H, this.paperView());
+        else if (this.maxView) drawMaxView(this, cctx, W, H);
         else if (tiles) drawTiles(this, cctx, W, H);
         else this.drawTo(cctx, W, H, v);
         this.cacheView = { cx: v.cx, cy: v.cy, s: v.s, W, H, dpr };

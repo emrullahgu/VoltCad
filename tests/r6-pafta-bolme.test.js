@@ -20,6 +20,8 @@ import { writeDxf2004 } from '../src/dxf2004.js';
 import { vportRecords, readVports } from '../src/layout/vportdxf.js';
 import { openedView } from '../src/layout/spaceview.js';
 import { paperPoint } from '../src/layout/mspace.js';
+import { drawMaxView } from '../src/layout/vpdraw.js';
+import { captureState } from '../src/tabs/state.js';
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} ≠ ${b}`);
 const nearP = (p, q, e = 1e-6) => { near(p[0], q[0], e); near(p[1], q[1], e); };
@@ -48,6 +50,46 @@ function world(W = 800, H = 600) {
   return { doc, app, ed, r, msgs, L: doc.layouts[0] };
 }
 const type = (ed, s) => ed.input(s);
+
+test('VPMAX dönük görünümü, pencere katmanlarını ve model bölmelerini korur', () => {
+  const { app, ed, r, L, doc } = world();
+  ed.run('vports'); type(ed, '2'); type(ed, 'V');
+  activateTile(r, 1);
+  const model = packView(doc, r.view, r);
+  app.setLayout(0);
+  ed.doc.addEntities('p', [app.makeViewport([20, 20, 220, 170])]);
+  const vp = L.viewports[0];
+  setVpTwist(vp, 90);
+  vp.frozenLayers = ['0'];
+  const before = structuredClone(vp);
+  ed.run('vpmax');
+  assert.equal(tilesOf(r), null);
+  nearP(r.toScreen(2500, 1500), [400, 300]);
+  nearP(r.toScreen(2500 + 100, 1500), [400, 300 - 100 * r.view.s]);
+  nearP(r.toWorld(400, 300 - 100 * r.view.s), [2600, 1500]);
+  assert.equal(ed.hitTest(100, 0, 1), null);
+  const ctx = { save() {}, restore() {}, translate() {}, rotate(a) { near(a, -Math.PI / 2); } };
+  r.drawTo = (_, w, h, view) => {
+    assert.equal(w, h); assert.ok(w >= 1000);
+    assert.equal(view, r.view);
+    assert.ok(doc.layers.get('0').frozen);
+  };
+  drawMaxView(r, ctx, 800, 600);
+  assert.equal(doc.layers.get('0').frozen, false);
+  r.panBy(100, 10);
+  assert.deepEqual(packView(doc, r.view, r), model);
+  ed.run('vpmin');
+  assert.deepEqual(vp, before);
+  app.setLayout(-1);
+  assert.deepEqual(packView(doc, r.view, r), model);
+  app.setLayout(0); ed.run('vpmax');
+  const st = captureState({ app, editor: ed, renderer: r }, {});
+  assert.equal(app.vpMaxed, null);
+  assert.equal(r.maxView, null);
+  assert.deepEqual(st.view, { cx: model.cx, cy: model.cy, s: model.s });
+  assert.ok(tilesOf(r));
+  assert.equal(ed.hitTest(100, 0, 1), doc.order[0]);
+});
 
 for (const locked of [false, true]) test(`dönük pencerede MSPACE${locked ? ' (kilitli)' : ''}: ekran = kâğıttaki görüntü, kaydırma ve yakınlaştırma imlece göre`, () => {
   const { app, ed, r, L } = world();

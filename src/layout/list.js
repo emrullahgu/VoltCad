@@ -6,10 +6,29 @@
 import { copyLayout } from '../content.js';
 import { copyName, findLayout, layoutNameError, renumber } from './names.js';
 import { t } from '../i18n.js';
+import { emptyData } from '../projstruct.js';
+import { docPageSetups } from '../plot/pagesetup.js';
 
-const stores = (doc) => [doc?._pageSetups?.current, doc?.vcRefdes?.sheets].filter((o) => o && typeof o === 'object');
-function moveKeys(doc, from, to) { for (const o of stores(doc)) if (Object.hasOwn(o, from)) { o[to] = o[from]; delete o[from]; } }
-function takeKeys(doc, name) { return stores(doc).filter((o) => Object.hasOwn(o, name)).map((o) => { const v = o[name]; delete o[name]; return [o, v]; }); }
+// SAYFA ve PAGESETUP geri alırken tabloyu değiştirebilir. Her adımda güncel tabloyu bul.
+const tables = (doc) => ({ pages: doc?._pageSetups?.current, sheets: doc?.vcRefdes?.sheets });
+function takeKeys(doc, name) {
+  const values = {};
+  for (const [key, table] of Object.entries(tables(doc))) {
+    if (!table || !Object.hasOwn(table, name)) continue;
+    values[key] = table[name];
+    delete table[name];
+  }
+  return values;
+}
+function putKeys(doc, name, values) {
+  if (values.pages && !doc._pageSetups?.current) doc._pageSetups = docPageSetups(doc);
+  if (values.sheets) (doc.vcRefdes ||= emptyData()).sheets ||= {};
+  const current = tables(doc);
+  for (const [key, value] of Object.entries(values)) {
+    if (!current[key]) continue;
+    Object.defineProperty(current[key], name, { value, enumerable: true, configurable: true, writable: true });
+  }
+}
 
 function tx(doc, lead, label, redo, undo, refresh) {
   redo();
@@ -39,15 +58,15 @@ export function renameLayout(doc, L, name, { lead = doc, refresh } = {}) {
   if (to === from) return false;
   const err = layoutNameError(to, doc.layouts, L);
   if (err) throw new Error(err);
-  const set = (b) => { const n = free(doc, L, b); if (n === L.name) return; moveKeys(doc, L.name, n); L.name = n; };
+  const set = (b) => { const n = free(doc, L, b); if (n === L.name) return; putKeys(doc, n, takeKeys(doc, L.name)); L.name = n; };
   tx(doc, lead, t('Pafta adı: {name}', { name: to }), () => set(to), () => set(from), refresh);
   return true;
 }
 export function deleteLayout(doc, L, { lead = doc, refresh } = {}) {
   const at = doc.layouts.indexOf(L);
   if (at < 0) return false;
-  let kept = [];
-  tx(doc, lead, t('Pafta sil: {name}', { name: L.name }), () => { drop(doc, L); kept = takeKeys(doc, L.name); }, () => { put(doc, L, at); for (const [o, v] of kept) o[L.name] = v; }, refresh);
+  let kept;
+  tx(doc, lead, t('Pafta sil: {name}', { name: L.name }), () => { drop(doc, L); kept = takeKeys(doc, L.name); }, () => { put(doc, L, at); putKeys(doc, L.name, kept); }, refresh);
   return true;
 }
 /** Sıra: to, paftanın yeni dizini */
@@ -64,10 +83,13 @@ export function duplicateLayout(doc, L, name = copyName(doc.layouts, L.name), { 
   const was = doc.layouts;
   copyLayout(doc, doc, L, name);
   const N = doc.layouts.at(-1);
-  delete N.srcName;
   doc.layouts = was;
-  const at = was.indexOf(L) + 1, extra = stores(doc).filter((o) => o[L.name] !== undefined).map((o) => [o, structuredClone(o[L.name])]);
-  for (const x of extra) if (x[0] === doc.vcRefdes?.sheets && x[1]) delete x[1].pageNo; // sayfa numarası yinelenmez: sırası kullanılır
-  tx(doc, lead, t('Pafta kopyala: {name}', { name }), () => { put(doc, N, at); for (const [o, v] of extra) o[N.name] = structuredClone(v); }, () => { drop(doc, N); for (const [o] of extra) delete o[N.name]; }, refresh);
+  const at = was.indexOf(L) + 1;
+  let extra = {};
+  for (const [key, table] of Object.entries(tables(doc))) {
+    if (table && Object.hasOwn(table, L.name)) extra[key] = structuredClone(table[L.name]);
+  }
+  if (extra.sheets) delete extra.sheets.pageNo; // sayfa numarası yinelenmez: sırası kullanılır
+  tx(doc, lead, t('Pafta kopyala: {name}', { name }), () => { put(doc, N, at); putKeys(doc, N.name, extra); }, () => { drop(doc, N); extra = takeKeys(doc, N.name); }, refresh);
   return N;
 }

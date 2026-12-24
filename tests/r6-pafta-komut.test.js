@@ -15,6 +15,16 @@ import { addLayout, renameLayout, deleteLayout, duplicateLayout, moveLayout } fr
 import { layoutNameError } from '../src/layout/names.js';
 import { captureState } from '../src/tabs/state.js';
 import { defsFor } from '../src/props/registry.js';
+import '../src/ext/vplayer.js';
+import { allIds } from '../src/selectobj.js';
+import { layoutFrame } from '../src/titleblock.js';
+import { getAttr } from '../src/electrical.js';
+import { updateAllFields } from '../src/fields.js';
+import { listPages } from '../src/projstruct.js';
+import { commitMspaceView } from '../src/layout/mspace.js';
+import { editVps } from '../src/layout/vpitems.js';
+import '../src/ext/fields.js';
+import '../src/ext/refdes.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) <= e, `${a} ≠ ${b}`);
 const line = (x0, y0, x1, y1) => ({ type: 'LINE', layer: '0', startPoint: { x: x0, y: y0, z: 0 }, endPoint: { x: x1, y: y1, z: 0 } });
@@ -91,7 +101,28 @@ test('VPCLIP nesne: pencere sınıra uyar, modelin kâğıttaki yeri değişmez'
   pd.addEntities('c', [{ type: 'CIRCLE', layer: '0', center: { x: 100, y: 100, z: 0 }, radius: 30 }]);
   ed.run('vpclip'); pt(ed, 130, 100);
   near(vp.width, 60, 1e-6); const b = vpMap(vp).toPaper(1000, 1000); near(a[0], b[0], 1e-6); near(a[1], b[1], 1e-6);
+  const circle = pd.order.at(-1);
+  ed.run('vpclip'); type(ed, 'Delete');
+  assert.equal(vp.clipUid, null);
+  assert.equal(pd.items.get(circle).e.type, 'CIRCLE');
+  pd.undo(); assert.ok(clipRing(pd, vp));
   pd.undo(); near(vp.width, 200); assert.ok(!vp.clipUid);
+});
+
+test('MSPACE ölçek ve kilit: geri alındığında önce kilit, sonra görünüm değişir', () => {
+  const { app, ed, L, pd } = world();
+  app.setLayout(0); ed.run('mview'); pt(ed, 20, 20); pt(ed, 220, 170);
+  const vp = L.viewports[0];
+  ed.run('mspace');
+  assert.ok(applyScale(vp, 50));
+  commitMspaceView(app.renderer);
+  editVps(pd, 'kilit', [vp], (v) => { v.locked = true; });
+  ed.run('pspace');
+  assert.equal(applyScale(vp, 100), false);
+  near(vpScaleN(vp, 1), 50);
+  pd.undo(); assert.equal(vpLocked(vp), false); near(vpScaleN(vp, 1), 50);
+  pd.undo(); near(vpScaleN(vp, 1), 25);
+  pd.redo(); pd.redo(); near(vpScaleN(vp, 1), 50); assert.ok(vpLocked(vp));
 });
 
 test('MSPACE: araçlar modelde çalışır, görünüm değişikliği tek geri alma adımıdır; kapalı pencereye girilmez', () => {
@@ -119,6 +150,48 @@ test('MSPACE kilitli: yakınlaştırma pencereyi değiştirmez, kâğıdı büy�
   ed.run('mspace'); ed.run('zoom'); type(ed, '0.02XP'); r.paperView(); near(vpScaleN(vp, 1), 50, 1e-6);
   ed.run('pspace'); vp.viewHeight = vh; vp.locked = true;
   ed.run('mspace'); const s0 = r.paperView().s; r.view = { ...r.view, s: r.view.s * 3 }; near(r.paperView().s, s0 * 3, 1e-9); near(vp.viewHeight, vh, 1e-9);
+});
+
+test('MSPACE VPLAYER: etkin pencere, tümü, geri al ve donuk katmanda seçim/yakalama', () => {
+  const { app, ed, doc, L } = world();
+  app.setLayout(0); ed.run('mview'); type(ed, '2'); type(ed, 'V'); pt(ed, 0, 0); pt(ed, 405, 205);
+  const [a, b] = L.viewports;
+  app.enterMspace(a);
+  const id = doc.order[0];
+  assert.equal(ed.hitTest(50, 0, 1), id);
+  ed.run('vplayer'); type(ed, 'F'); type(ed, '0'); type(ed, 'Current');
+  assert.equal(app.mspace, a);
+  assert.deepEqual(a.frozenLayers, ['0']); assert.equal(b.frozenLayers, undefined);
+  assert.equal(ed.hitTest(50, 0, 1), null);
+  assert.equal(ed.findSnap(0, 0, 1), null);
+  assert.ok(!allIds(doc).includes(id));
+  assert.ok(doc.primVisible(doc.items.get(id).prims[0]), 'model çıktısı için katman açık kalır');
+  doc.undo(); assert.equal(ed.hitTest(50, 0, 1), id);
+  doc.redo(); assert.equal(ed.hitTest(50, 0, 1), null);
+  type(ed, 'Thaw'); type(ed, '*'); type(ed, 'All');
+  assert.equal(ed.hitTest(50, 0, 1), id);
+  type(ed, 'Freeze'); type(ed, '0'); pt(ed, ...vpMap(a).toModel(b.viewportCenter.x, b.viewportCenter.y));
+  assert.deepEqual(b.frozenLayers, ['0']); assert.equal(a.frozenLayers, undefined);
+  ed.cancel(true); app.enterMspace(b);
+  assert.equal(ed.hitTest(50, 0, 1), null);
+  ed.run('pspace'); app.setLayout(-1);
+  assert.equal(ed.hitTest(50, 0, 1), id);
+});
+
+test('VPLAYER: bir paftada geri alma başka paftanın katmanlarını değiştirmez', () => {
+  const { doc, app, ed, pd } = world();
+  for (const i of [0, 1]) {
+    app.setLayout(i); ed.run('mview'); pt(ed, 20, 20); pt(ed, 220, 170);
+    ed.run('vplayer'); type(ed, 'Freeze'); type(ed, '0'); type(ed, 'All'); ed.cancel(true);
+  }
+  const [a, b] = doc.layouts.map((L) => L.viewports[0]);
+  pd.undo();
+  assert.equal(a.frozenLayers, undefined);
+  assert.deepEqual(b.frozenLayers, ['0']);
+  doc.paperDoc(doc.layouts[1]).undo();
+  pd.redo();
+  assert.deepEqual(a.frozenLayers, ['0']);
+  assert.equal(b.frozenLayers, undefined);
 });
 
 test('VPMAX / VPMIN paftaya aynı görünümle döner', () => {
@@ -164,6 +237,42 @@ test('tutamaç, ESNET ve özellikler', () => {
   const sc = defs.find((d) => d.key === 'vpscale'); assert.ok(sc); sc.set(f, '1:50'); near(vpScaleN(f, 1), 50);
 });
 
+test('antet ve dizin: elle verilen sayfa no, otomatik sıra, büyütme, kopya ve geri alma', () => {
+  const { doc, L, pd, ed, msgs, app } = world();
+  doc.vcRefdes = { sheets: { P1: { pageNo: 'E-07' } } };
+  app.setLayout(0);
+  ed.run('mview'); pt(ed, 20, 20); pt(ed, 220, 170);
+  applyScale(L.viewports[0], 0.5);
+  const ents = layoutFrame(doc, 420, 297, { PAFTA_ADI: L.name }, { meta: {}, fileBase: '' });
+  const [id] = pd.addEntities('antet', [ents[1]]);
+  const tb = pd.items.get(id).e;
+  assert.equal(getAttr(tb, 'PAFTA_NO'), 'E-07');
+  const copy = duplicateLayout(doc, L, 'Kopya');
+  const ct = copy.entities.find((e) => e.name === 'VC_ANTET');
+  const sync = () => updateAllFields(doc, { event: 'regen' });
+  sync();
+  assert.equal(getAttr(ct, 'PAFTA_NO'), '02');
+  assert.equal(getAttr(tb, 'OLCEK'), '2/1');
+  assert.equal(getAttr(ct, 'OLCEK'), '2/1');
+  moveLayout(doc, copy, 0);
+  renameLayout(doc, L, 'Zemin');
+  sync();
+  assert.deepEqual(listPages(doc, doc.vcRefdes).map((p) => p.pageNo), ['1', 'E-07', '3']);
+  assert.equal(getAttr(tb, 'PAFTA_ADI'), 'Zemin');
+  assert.equal(getAttr(tb, 'PAFTA_NO'), 'E-07');
+  assert.equal(getAttr(ct, 'PAFTA_NO'), '01');
+  ed.run('layout'); type(ed, '?');
+  assert.ok(msgs.some((s) => s.includes('Zemin') && s.includes('E-07')));
+  doc.undo(); doc.undo(); sync();
+  assert.equal(getAttr(tb, 'PAFTA_ADI'), 'P1');
+  assert.equal(getAttr(ct, 'PAFTA_NO'), '02');
+  const reopened = openDxf(writeDxf2004(doc));
+  updateAllFields(reopened, { event: 'open' });
+  const first = reopened.layouts[0].entities.find((e) => e.name === 'VC_ANTET');
+  assert.equal(getAttr(first, 'PAFTA_NO'), 'E-07');
+  assert.equal(getAttr(first, 'OLCEK'), '2/1');
+});
+
 test('pafta listesi: ad kuralları, kopya, sıra, silme; ada bağlı veriler izlenir; hepsi geri alınır', () => {
   const { doc } = world();
   doc._pageSetups = { current: { P1: { paper: 'A3' } } }; doc.vcRefdes = { sheets: { P1: { pageNo: '7', plant: 'A' } } };
@@ -179,6 +288,29 @@ test('pafta listesi: ad kuralları, kopya, sıra, silme; ada bağlı veriler izl
   for (let i = 0; i < 4; i++) doc.redo();
   assert.deepEqual(doc.layouts.map((x) => x.name), ['P2', 'Zemin (2)']);
   assert.throws(() => addLayout(doc, { name: 'P2' }));
+});
+
+test('pafta geri alma: yenilenen sayfa tabloları ve uzun kopya adı', () => {
+  const { doc, L } = world();
+  doc.vcRefdes = { sheets: { P1: { pageNo: 'A-2' } } };
+  setCurrentPageSetup(doc, 'P1', { ...currentPageSetup(doc, 'P1'), offset: [12, 5] });
+  deleteLayout(doc, L);
+  delete doc._pageSetups;
+  doc.vcRefdes = { sheets: { P2: { pageNo: 'B-1' } } };
+  doc.undo();
+  assert.equal(doc.vcRefdes.sheets.P1.pageNo, 'A-2');
+  assert.equal(doc.vcRefdes.sheets.P2.pageNo, 'B-1');
+  assert.deepEqual(currentPageSetup(doc, 'P1').offset, [12, 5]);
+  renameLayout(doc, L, 'A'.repeat(255));
+  const copy = duplicateLayout(doc, L);
+  assert.equal(copy.name.length, 255);
+  assert.match(copy.name, / \(2\)$/);
+  assert.equal(doc.vcRefdes.sheets[copy.name].pageNo, undefined);
+  doc.vcRefdes = structuredClone(doc.vcRefdes);
+  doc.undo();
+  assert.ok(!doc.vcRefdes.sheets[copy.name]);
+  doc.redo();
+  assert.deepEqual(currentPageSetup(doc, copy.name).offset, [12, 5]);
 });
 
 test('LAYOUT komutu ve sekme işlemleri: etkin pafta silinince modele geçilir, adım orada geri alınır', () => {
@@ -297,6 +429,7 @@ test('LAYOUT Farklı kaydet: şablon dosyası yalnız paftayı taşır, başka �
   app.setLayout(0);
   const pd = doc.paperDoc(doc.layouts[0]);
   pd.addEntities('x', [{ type: 'INSERT', name: 'KUTU', layer: 'ANTET', insertionPoint: { x: 5, y: 5, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }]);
+  pd.addEntities('antet', layoutFrame(doc, 420, 297, { PAFTA_ADI: 'P1' }, { meta: {}, fileBase: '' }));
   ed.run('mview'); type(ed, 'P'); pt(ed, 10, 10); pt(ed, 110, 10); pt(ed, 60, 90); type(ed, 'C');
   setCurrentPageSetup(doc, 'P1', { ...currentPageSetup(doc, 'P1'), area: 'extents', offsetX: 7 });
   const before = JSON.stringify([doc.layouts.length, doc.items.size]);
@@ -316,6 +449,10 @@ test('LAYOUT Farklı kaydet: şablon dosyası yalnız paftayı taşır, başka �
   const N = w.doc.layouts[n0], pn = w.doc.paperDoc(N);
   assert.equal(N.name, 'P1 (2)'); assert.equal(N.viewports.length, 1); assert.ok(clipRing(pn, N.viewports[0]));
   assert.ok(w.doc.blocks.has('KUTU') && w.doc.layers.has('ANTET'));
+  updateAllFields(w.doc, { event: 'open' });
+  const tb = N.entities.find((e) => e.name === 'VC_ANTET');
+  assert.equal(getAttr(tb, 'PAFTA_ADI'), 'P1 (2)');
+  assert.equal(getAttr(tb, 'PAFTA_NO'), '03');
   const pg = currentPageSetup(w.doc, 'P1 (2)'); assert.equal(pg.area, 'extents');
   w.doc.undo(); assert.equal(w.doc.layouts.length, n0); assert.ok(!w.doc._pageSetups?.current?.['P1 (2)']);
   w.doc.redo(); assert.equal(w.doc.layouts.length, n0 + 1); assert.equal(currentPageSetup(w.doc, 'P1 (2)').area, 'extents');

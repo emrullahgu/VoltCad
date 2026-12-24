@@ -15,7 +15,8 @@ Pafta (layout) kâğıttır; görünüm penceresi modelin bir bölümünü ölç
 - Şablondan alınan pafta sayfa ayarı ve ölçü stilleriyle gelir; işlem tek adımda geri alınır.
 - Ad kuralı AutoCAD ile aynıdır: en çok 255 karakter; `< > / \ " : ; ? * | , = `` ` `` yasak; "Model" ayrılmıştır; büyük/küçük harf ayrımı yoktur.
 - Sayfa ayarı ve sayfa özellikleri (`SAYFA`) adla birlikte taşınır; kopyada elle verilmiş sayfa numarası boş kalır.
-- Antetteki pafta adı, pafta no (`PAFTANO`) ve ölçek canlı alandır; sıra değişince numara alan güncellemesinde (kayıt, çizdirme, `UPDATEFIELD`) yenilenir. Pafta dizini: `RAPORLAR` › Sayfa listesi.
+- Sekmede sağ tık › **Sayfa…** (`SAYFA`) ile E-07 gibi bir sayfa numarası verin. Boş bırakıldığında sekme sırası kullanılır. `LAYOUT ?` sıra, ad, sayfa no ve pencere sayısını listeler. Pafta dizini için `RAPORLAR` › Sayfa listesi.
+- Yeni antetlerde `SAYFANO` sayfa numarasını izler. `PAFTANO` sekme sırasını, `PAFTASAYISI` toplamı verir. Ad, numara ve ölçek alanları `UPDATEFIELD` ile veya `FIELDEVAL` ayarına göre kendiliğinden yenilenir. Şablondan alınan antetin alanları hedef paftada değerlendirilir.
 - Etkin pafta silinince modele geçilir ve adım model alanının geri alma yığınına yazılır.
 
 ## Pencereler
@@ -28,14 +29,15 @@ Pafta (layout) kâğıttır; görünüm penceresi modelin bir bölümünü ölç
 | `VPSCALE` | Ölçek, model merkezi, dönüş, kilit, açık/kapalı (pencerenin kenarına çift tık da açar) |
 | `VPROTATE` | Görünümü döndürür (derece) |
 | `MSPACE` / `PSPACE` (`MS` / `PS`) | Pencerenin içinde modeli düzenle / kâğıda dön. Pencerenin içine çift tık girer, dışına çift tık çıkar, başka pencereye tık onu etkinleştirir |
-| `VPMAX` / `VPMIN` | Pencerenin görünümünü modelde açar / paftaya döner; pencere değişmez |
+| `VPMAX` / `VPMIN` | Açık pencereyi dönüşü ve katman ayarlarıyla modelde büyütür / paftaya döner. Model bölmeleri ve pencerenin ölçeği korunur |
 | `MVSETUP` | `Align` (yatay, düşey, açılı, görünümü döndür), `Create`, `Scale viewports`, `Title block` |
 | `CHSPACE` | Nesneleri kâğıt ile model alanı arasında, ekrandaki yer ve boyları değişmeden taşır; ölçülerin gösterdiği değer korunur |
-| `VPLAYER` | Pencereye özgü katman ayarı (`uyum-ikinci-tur-a.md`) |
+| `VPLAYER` | Pencereye özgü katman ayarı. MSPACE'te `Current` (varsayılan) etkin pencereyi, `All` bu paftanın bütün pencerelerini seçer |
 | `MODEL` | Model sekmesine geçer |
 
 - Yeni pencere modeli çizimin ölçek listesindeki ilk yeterli ölçekle gösterir ve çizdirilmeyen `PENCERE` katmanına konur. VoltCAD pencere çerçevesini hiçbir katmanda çizdirmez; kırpma sınırı olarak seçilen nesne ise sıradan nesnedir ve kendi katmanına göre çizdirilir.
-- Durum çubuğunda **KÂĞIT / MODEL**, seçili ya da etkin pencerenin ölçeği ve kilidi bulunur.
+- `VPCLIP Delete` ile kırpma kaldırıldığında seçilmiş sınır nesnesi korunur. Komutun oluşturduğu çokgen sınır silinir. DXF/DWG'den açılan sınırlar mevcut nesne sayılır.
+- Durum çubuğunda **KÂĞIT / MODEL**, seçili ya da etkin pencerenin ölçeği ve kilidi bulunur. Ölçek listesi `SCALELISTEDIT` ile düzenlenir. Kilitli pencerede ölçeği, merkezi veya dönüşü değiştirmek için kilidi açın.
 - Kilitli pencerede MSPACE içindeki yakınlaştırma pencereyi değil kâğıdı büyütür. MSPACE'te `ZOOM 1/50` yerine `0.02XP` yazılır.
 - Köşe tutamacı, `STRETCH` ve boyut özellikleri ölçeği ve modelin kâğıttaki yerini korur.
 - Dönük pencere MSPACE'te dönük görünür: çizim, yakalama, pencere seçimi ve kaydırma dönüşe göre çalışır.
@@ -63,7 +65,7 @@ Model sekmesinde `VPORTS` ekranı 2, 3 ya da 4 bölmeye ayırır; her bölme ayn
 
 ## Sınırlar
 
-- `VPMAX` dönük pencerenin modelini düz gösterir. Dönük MSPACE'te yazı düzenleme önizlemesi dönmez.
+- Dönük MSPACE'te yazı düzenleme önizlemesi dönmez.
 - Model bölmeleri plandır: dosyadaki 3B bakışlı ya da dönük bölme düzeni alınmaz. Karşılaştırma ve sayım gibi ek işaretler yalnız etkin bölmede çizilir. Tek görünümlü dosya kayıtlı görünümüyle değil, sığdırılarak açılır.
 - Açılan DXF yamayla ya da DWG yerinde kaydedilirse dosyanın özgün VPORT kayıtları kalır; bölmeler yazılmaz.
 - 3B bakış yönlü pencereler plan olarak çizilir.

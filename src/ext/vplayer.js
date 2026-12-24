@@ -7,11 +7,22 @@ import { wcmatch } from '../ops.js';
 import { parseColor } from '../standards.js';
 import { LW_TABLE } from '../geometry.js';
 import { applyVpOp, editVpLayers, setFrozenNew, initVpLayers, isVpFrozen, ovrOf, upName } from '../vplayers.js';
+import { vpMap } from '../layout/vp.js';
 
 const H = () => getHost();
 const model = (ed) => H()?.modelDoc || ed.app?.doc || ed.doc;
 const say = (ed, m, err = false) => ed.app?.message?.(m, err);
-const refresh = (ed) => { ed.app?.onLayers?.(); ed.r?.request?.(); };
+const refresh = (ed) => {
+  if (ed.app?.mspace) {
+    for (const id of ed.sel) {
+      const it = ed.doc.items.get(id);
+      if (it && !ed.doc.isVisible(it)) ed.sel.delete(id);
+    }
+    ed.r.hover = ed.snap = null;
+    ed.selectionChanged?.();
+  }
+  ed.app?.onLayers?.(); ed.r?.request?.();
+};
 const edit = (ed, label, fn) => editVpLayers(model(ed), ed.doc, label, fn, () => refresh(ed));
 
 const LW_VALUES = [...new Set(LW_TABLE)].filter((v) => v >= 0).sort((a, b) => a - b);
@@ -30,13 +41,13 @@ export const VPLAYER_KEYS = {
   color: { key: 'Color', tr: 'Renk', id: 'color' }, lt: { key: 'Ltype', tr: 'çizgiTipi', id: 'lt' }, lw: { key: 'LWeight', tr: 'Kalınlık', id: 'lw' }, tr: { key: 'TRansparency', tr: 'sAydamlık', id: 'tr' },
   clear: { key: 'CLear', tr: 'teMizle', id: 'clear' }, fresh: { key: 'Newfrz', tr: 'Yeni donuk katman', id: 'fresh' }, dflt: { key: 'Vpvisdflt', tr: 'Varsayılan', id: 'dflt' },
 };
-const WHERE = { all: { key: 'All', tr: 'Tümü', id: 'all' }, pick: { key: 'Select', tr: 'seÇ', id: 'pick' } };
+const WHERE = { all: { key: 'All', tr: 'Tümü', id: 'all' }, pick: { key: 'Select', tr: 'seÇ', id: 'pick' }, current: { key: 'Current', tr: 'Etkin', id: 'current' } };
 const ONOFF = { frozen: { key: 'Frozen', tr: 'Donuk', id: 'frozen' }, thawed: { key: 'Thawed', tr: 'Çözük', id: 'thawed' } };
 const DONE = { freeze: N_('Pencerede dondur'), thaw: N_('Pencerede çöz'), reset: N_('Pencere görünürlüğünü sıfırla'), clear: N_('Pencere geçersiz kılmalarını kaldır'), props: N_('Pencere katman özelliği') };
 
 registerTool('vplayer', (ed) => promptTool(ed, { start(z) {
   const doc = model(ed), title = 'VPLAYER';
-  const layout = () => (ed.app?.inLayout ? doc.layouts?.[ed.app.layoutIndex] : null);
+  const layout = () => (ed.app?.inLayout || ed.app?.mspace ? doc.layouts?.[ed.app.layoutIndex] : null);
   const match = (s) => { const l = [...doc.layers.values()].filter((L) => wcmatch(L.name, s)).map((L) => L.name); if (!l.length) say(ed, t('Eşleşen katman yok: {p}', { p: s }), true); return l; };
   const askNames = (text, next) => prompt(ed, z, text, { title, inputKind: 'string', spaces: true, onValue: (s) => { const l = match(s); if (l.length) next(l, s); return true; }, onEnter: () => { main(); return true; } });
   const run = (vps, names, op, patch) => {
@@ -46,9 +57,20 @@ registerTool('vplayer', (ed) => promptTool(ed, { start(z) {
   };
   const where = (names, op, patch) => {
     const L = layout();
-    prompt(ed, z, t('Pencereye tıklayın'), { title, keywords: [WHERE.all, WHERE.pick], default: 'all',
-      onKeyword: (id) => { if (id === 'all') run(L.viewports, names, op, patch); return true; },
-      onPoint: (p) => { const vp = ed.viewportAt(p[0], p[1]); if (vp) run([vp], names, op, patch); else say(ed, t('Pencere bulunamadı'), true); return true; } });
+    const active = ed.app.mspace;
+    const keywords = active ? [WHERE.current, WHERE.all, WHERE.pick] : [WHERE.all, WHERE.pick];
+    prompt(ed, z, t('Pencereye tıklayın'), { title, keywords, default: active ? 'current' : 'all',
+      onKeyword: (id) => {
+        if (id === 'all') run(L.viewports, names, op, patch);
+        else if (id === 'current') run([active], names, op, patch);
+        return true;
+      },
+      onPoint: (p) => {
+        const q = active ? vpMap(active).toPaper(p[0], p[1]) : p;
+        const vp = ed.viewportAt(q[0], q[1]);
+        if (vp) run([vp], names, op, patch); else say(ed, t('Pencere bulunamadı'), true);
+        return true;
+      } });
   };
   const askProp = (id) => {
     const T = { color: t('Renk (ACI 1–255 ya da #rrggbb; . = katmanın rengi)'), lt: t('Çizgi tipi adı (. = katmanınki)'), lw: t('Kalınlık, mm (. = katmanınki)'), tr: t('Saydamlık, % 0–90 (. = katmanınki)') };

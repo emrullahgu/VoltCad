@@ -8,14 +8,15 @@ import { translate } from '../geometry.js';
 import { dimKind, dimSlots } from '../dimassoc.js';
 import { commitAcross } from '../multicommit.js';
 import { scaleListOf, scaleN, formatN, parseScale } from '../scalelist.js';
-import { initVpLayers } from '../vplayers.js';
+import { initVpLayers, setEditingViewport } from '../vplayers.js';
 import { ensureUid, newUid } from '../uid.js';
 import { linePath } from '../editor.js';
 import { askObjects } from '../commands/util.js';
 import { vpBox, setVpBox, vpMap, vpLocked, vpOff, vpScaleN, setVpScaleN, setVpTwist, vpModelCenter, setVpModelCenter, fitVp, splitBox, clipCandidate, clipItem, transformVp, norm360 } from '../layout/vp.js';
 import { isVp, vpIdOf, editVps } from '../layout/vpitems.js';
 import { msModelView, msPaperView } from '../layout/vpdraw.js';
-import { enterMspace, leaveMspace, clickOutside, vpMax, vpMin } from '../layout/mspace.js';
+import { enterMspace, leaveMspace, clickOutside, vpMax, vpMin, commitMspaceView } from '../layout/mspace.js';
+import { leaveMax } from '../layout/spaceview.js';
 import { syncTransDims, rebindTransDims } from '../layout/transdim.js';
 import { scalePicker } from './scalelist.js';
 import { modelVports } from './tiles.js';
@@ -78,7 +79,7 @@ function addClipped(pd, clip, ents = []) {
   say(tn('{n} pencere eklendi — ölçek {s}', 1, { s: scaleName(vp) }));
 }
 const polyBox = (e) => { const X = e.vertices.map((v) => v.x), Y = e.vertices.map((v) => v.y); return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; };
-const polyEnt = (pts) => ({ type: 'LWPOLYLINE', uid: newUid(), layer: VP_LAYER, colorIndex: 256, flag: 1, vertices: pts.map(([x, y]) => ({ x, y, bulge: 0 })) });
+const polyEnt = (pts) => ({ type: 'LWPOLYLINE', uid: newUid(), _vpBoundary: true, layer: VP_LAYER, colorIndex: 256, flag: 1, vertices: pts.map(([x, y]) => ({ x, y, bulge: 0 })) });
 /** Paftanın kullanılabilir alanı (sınırlardan 10 birim içeride) */
 function fitBox() { const [a, b, c, d] = H().renderer.layout.limits, g = Math.min(10, (c - a) / 20, (d - b) / 20); return [a + g, b + g, c - g, d - g]; }
 
@@ -148,7 +149,7 @@ registerCommand(['PENCEREEKLE'], 'mview'); // MV, MVIEW, PENCERE: çekirdek (src
 
 paperTool('vports', (ed, z) => {
   if (ed.r.layout?.active) { say(t('Pencere düzeni kâğıt alanında oluşturulur (PSPACE)'), true); ed.finishTool(); return; }
-  if (!ed.app.inLayout) { modelVports(ed, z); return; }
+  if (!ed.app.inLayout) { leaveMax(ed.app, ed.r); modelVports(ed, z); return; }
   prompt(ed, z, t('Pencere sayısı (1–4)'), { title: 'VPORTS', inputKind: 'int', default: 1, onValue: (n) => { if (n >= 1 && n <= 4) askMany(ed, z, 'VPORTS', n); else say(t('1–4 arasında bir sayı girin'), true); return true; } });
 });
 registerCommand(['VPORTS', '-VPORTS', 'PENCERELER'], 'vports');
@@ -162,7 +163,7 @@ paperTool('vpclip', (ed, z) => {
     const change = (label, uid, add = []) => {
       const id = vpIdOf(pd, vp), before = structuredClone(vp), after = { ...structuredClone(vp), clipUid: uid }, ch = add.map((e) => ({ id: newItemId(), before: null, after: e, keepUid: true }));
       ch.push({ id, before, after });
-      if (own && own.e.uid !== uid && !pd._vps.L.viewports.some((v) => v !== vp && v.clipUid === own.e.uid)) ch.push({ id: own.id, before: structuredClone(own.e), after: null });
+      if (own?.e._vpBoundary && own.e.uid !== uid && !pd._vps.L.viewports.some((v) => v !== vp && v.clipUid === own.e.uid)) ch.push({ id: own.id, before: structuredClone(own.e), after: null });
       pd.commit(label, ch);
       ed.finishTool();
     };
@@ -218,9 +219,11 @@ registerCommand(['VPMIN', 'PENCEREKUCULT'], 'vpmin');
 /** Pencere ölçeği (etkin pencerede ekran görünümü de) */
 export function applyScale(vp, N) {
   const h = H(), r = h.renderer;
-  if (!(N > 0)) return false;
+  if (!Number.isFinite(N) || !(N > 0) || vpLocked(vp)) {
+    if (vpLocked(vp)) say(t('Pencere kilitli — ölçek değişmez'), true);
+    return false;
+  }
   if (h.app.mspace === vp) {
-    if (vpLocked(vp)) { say(t('Pencere kilitli — ölçek değişmez'), true); return false; }
     const P = msPaperView(r);
     setVpScaleN(vp, N, unit()); r.layout.active.onTouch?.();
     r.view = msModelView(P, vp); r.request?.(); status();
@@ -345,31 +348,41 @@ export function viewportDialog(vp) {
   return openDlg((f, resolve, close) => {
     const sc = scalePicker(H(), { N: +vpScaleN(vp, unit()).toPrecision(9) }), [mx, my] = vpModelCenter(vp);
     const num = (v) => h('input', { type: 'number', step: 'any', value: String(+v.toFixed(3)) });
-    const cx = num(mx), cy = num(my), tw = num(norm360(vp.twistAngle || 0)), x0 = cx.value, y0 = cy.value;
+    const cx = num(mx), cy = num(my), tw = num(norm360(vp.twistAngle || 0)), x0 = cx.value, y0 = cy.value, tw0 = tw.value;
     const lock = h('input', { type: 'checkbox', checked: vpLocked(vp) }), on = h('input', { type: 'checkbox', checked: !vpOff(vp) });
     const done = () => { resolve(true); close(); };
     const apply = () => {
-      const s = sc.read();
-      if (!s) { say(t('Geçerli bir ölçek yazın (ör. 1:75 ya da 2:1)'), true); return; }
+      const canEdit = !vpLocked(vp) || !lock.checked;
+      const s = canEdit ? sc.read() : null;
+      if (canEdit && !s) { say(t('Geçerli bir ölçek yazın (ör. 1:75 ya da 2:1)'), true); return; }
+      const invalid = canEdit && [cx, cy, tw].find((el) => !el.value || !Number.isFinite(+el.value));
+      if (invalid) { say(t('Geçersiz sayı: {text}', { text: invalid.value }), true); invalid.focus(); return; }
       editVps(pd, t('Görünüm penceresi'), [vp], (v) => {
-        if (Math.abs(s.N / vpScaleN(v, unit()) - 1) > 1e-8) setVpScaleN(v, s.N, unit());
-        if (Math.abs(norm360(+tw.value) - norm360(v.twistAngle || 0)) > 5e-4) setVpTwist(v, +tw.value);
-        if (cx.value !== x0 || cy.value !== y0) setVpModelCenter(v, +cx.value, +cy.value);
+        if (canEdit) {
+          if (Math.abs(s.N / vpScaleN(v, unit()) - 1) > 1e-8) setVpScaleN(v, s.N, unit());
+          if (tw.value !== tw0) setVpTwist(v, +tw.value);
+          if (cx.value !== x0 || cy.value !== y0) setVpModelCenter(v, cx.value === x0 ? mx : +cx.value, cy.value === y0 ? my : +cy.value);
+        }
         if (lock.checked !== vpLocked(v)) v.locked = lock.checked;
         if (on.checked === vpOff(v)) v.off = !on.checked;
       });
       done();
     };
     const del = () => {
-      const c = clipItem(pd, vp), own = c && !(pd._vps.L.viewports.some((v) => v !== vp && v.clipUid === vp.clipUid));
+      const c = clipItem(pd, vp), own = c?.e._vpBoundary && !(pd._vps.L.viewports.some((v) => v !== vp && v.clipUid === vp.clipUid));
       pd.deleteIds(t('Pencere sil'), [vpIdOf(pd, vp), ...(own ? [c.id] : [])].filter((x) => x != null)); done(); say(t('Pencere silindi'));
     };
     const fit = () => { const b = md().extents(); if (!b) return; cx.value = String(+((b[0] + b[2]) / 2).toFixed(3)); cy.value = String(+((b[1] + b[3]) / 2).toFixed(3)); };
     const btn = (l, fn, cls = 'btn') => h('button', { class: cls, type: 'button', onclick: fn }, l);
-    f.append(h('h2', {}, t('Görünüm penceresi')), h('p', { class: 'muted' }, t('Boyut: {width} × {height} (kâğıt birimi, mm)', { width: fmt(vp.width, 1), height: fmt(vp.height, 1) })),
+    const controls = h('fieldset', { style: 'border:0;padding:0;margin:0;min-width:0' },
       h('label', {}, t('Ölçek'), sc.el), h('p', { class: 'muted' }, t('Listede olmayan ölçek için "Özel…" seçip 1:75 ya da 2:1 yazın; listeyi SCALELISTEDIT ile düzenleyin.')),
       h('div', { class: 'row' }, h('label', {}, t('Model merkezi X'), cx), h('label', {}, t('Model merkezi Y'), cy), h('label', {}, t('Görünüm dönüşü (°)'), tw)),
-      btn(t('Merkezi model sınırlarına al'), fit, 'btn small'),
+      btn(t('Merkezi model sınırlarına al'), fit, 'btn small'));
+    const syncLock = () => { controls.disabled = vpLocked(vp) && lock.checked; };
+    lock.addEventListener('change', syncLock);
+    syncLock();
+    f.append(h('h2', {}, t('Görünüm penceresi')), h('p', { class: 'muted' }, t('Boyut: {width} × {height} (kâğıt birimi, mm)', { width: fmt(vp.width, 1), height: fmt(vp.height, 1) })),
+      controls,
       h('div', { class: 'row' }, h('label', { class: 'chk' }, lock, t('Görünümü kilitle')), h('label', { class: 'chk' }, on, t('Pencere açık'))),
       h('div', { class: 'actions' }, btn(t('Pencereyi sil'), del, 'btn danger'), btn(t('İptal'), () => { resolve(null); close(); }), btn(t('Uygula'), apply, 'btn primary')));
   });
@@ -386,12 +399,14 @@ function status() {
   st.space.textContent = h.app.mspace ? t('MODEL') : t('KÂĞIT');
   st.sel.style.display = st.lock.style.display = vp ? '' : 'none';
   if (!vp) return;
-  const cur = scaleName(vp), key = `${cur}|${vpLocked(vp)}|${md()._scaleList?.length}`;
-  if (st.key === key && st.vp === vp) return;
-  st.key = key; st.vp = vp;
-  const names = scaleListOf(md()).map((s) => formatN(scaleN(s)));
-  st.sel.replaceChildren(...[...new Set([...names, cur])].map((n) => h.h('option', { value: n, selected: n === cur }, n)), h.h('option', { value: '' }, t('Özel…')));
-  st.sel.value = cur; st.sel.disabled = vpLocked(vp);
+  const cur = vpScaleN(vp, unit()), key = `${cur}|${vpLocked(vp)}`;
+  if (st.key === key && st.vp === vp && st.list === md()._scaleList) return;
+  st.key = key; st.vp = vp; st.list = md()._scaleList;
+  const list = scaleListOf(md()), selected = list.find((s) => Math.abs(scaleN(s) / cur - 1) < 1e-9);
+  const options = list.map((s) => h.h('option', { value: String(scaleN(s)) }, s.name));
+  if (!selected) options.push(h.h('option', { value: String(cur) }, scaleName(vp)));
+  st.sel.replaceChildren(...options, h.h('option', { value: '' }, t('Özel…')));
+  st.sel.value = String(selected ? scaleN(selected) : cur); st.sel.disabled = vpLocked(vp);
   st.lock.textContent = vpLocked(vp) ? t('Kilitli') : t('Kilitsiz');
 }
 function buildStatus(host) {
@@ -400,9 +415,10 @@ function buildStatus(host) {
   if (!anchor || document.getElementById('stVp')) return;
   const { h } = host;
   const space = h('button', { type: 'button', title: t('Kâğıt / pencere içi model alanı (PSPACE / MSPACE)'), onclick: () => { if (H().app.mspace) leaveMspace(H()); else goMs(); } });
-  const sel = h('select', { title: t('Pencere ölçeği'), onchange: () => { const vp = activeVp(), v = sel.value; if (!vp) return; st.key = null; if (v) applyScale(vp, scaleN(parseScale(v))); else { leaveMspace(H()); viewportDialog(vp); } status(); } });
+  const sel = h('select', { title: t('Pencere ölçeği'), onchange: () => { const vp = activeVp(), v = sel.value; if (!vp) return; st.key = null; if (v) applyScale(vp, +v); else { leaveMspace(H()); viewportDialog(vp); } status(); } });
   const lock = h('button', { type: 'button', title: t('Pencere görünümünü kilitle / kilidini aç'), onclick: () => {
     const vp = activeVp(); if (!vp) return;
+    commitMspaceView(H().renderer);
     editVps(pdoc(), vpLocked(vp) ? t('Pencere kilidini aç') : t('Pencereyi kilitle'), [vp], (v) => { v.locked = !vpLocked(vp); }); H().renderer.request?.(); status();
   } });
   const wrap = h('span', { id: 'stVp', class: 'st-anno', style: 'display:none' }, space, sel, lock);
@@ -412,7 +428,7 @@ function buildStatus(host) {
 
 // ---------------------------------------------------------------- alanlar arası ölçü: pencere ya da model değişince yeniden kurulur
 registerCommitHook(({ doc }) => syncTransDims(doc._model || doc));
-registerLoadHook((db, doc) => rebindTransDims(doc));
+registerLoadHook((db, doc) => { setEditingViewport(doc, null); rebindTransDims(doc); });
 
 // ---------------------------------------------------------------- uygulama bağlantıları
 registerInit((host) => {

@@ -8,6 +8,7 @@ import { isXrefBlock } from './xref.js';
 import { ensureUid } from './uid.js';
 import { unitFactor } from './palettes.js';
 import { t, N_ } from './i18n.js';
+import { copyName, findLayout } from './layout/names.js';
 
 /** İçerik türleri (DesignCenter ağacındaki sıra) */
 export const KINDS = Object.freeze([
@@ -76,9 +77,7 @@ export const kindNoun = (kind) => t(noun[kind] || kind);
 const dimStylesOf = (ents) => [...new Set(ents.filter((e) => e.type === 'DIMENSION' || e.type === 'LEADER').map((e) => e.styleName).filter(Boolean))];
 /** Pafta adını çizimde tekil yapar: "A1" → "A1 (2)" */
 function layoutName(dst, name) {
-  let n = name, i = 2;
-  while (findCi((dst.layouts || []).map((L) => L.name), n) != null) n = `${name} (${i++})`;
-  return n;
+  return findLayout(dst.layouts, name) < 0 ? name : copyName(dst.layouts, name);
 }
 function addLtype(dst, src, key) { const k = up(key), d = src.ltypes.get(k); if (d && !dst.ltypes.has(k)) dst.ltypes.set(k, structuredClone(d)); }
 function addStyle(dst, src, name) { const k = up(name), s = src.textStyles.get(k); if (s && !dst.textStyles.has(k)) { dst.textStyles.set(k, structuredClone(s)); return true; } return false; }
@@ -120,6 +119,7 @@ export function copyLayout(dst, src, L, name) {
     list = plan.ents;
   }
   const extra = structuredClone(Object.fromEntries(Object.entries(L).filter(([k]) => !['name', 'tab', 'entities', 'viewports', '_doc', 'uid', 'handle', 'br', '_vcReport'].includes(k))));
+  delete extra.srcName; // kaynağın LAYOUT kaydına yalnız özgün pafta başvurur
   const vps = structuredClone(L.viewports || []).map((v) => { for (const k of ['uid', 'handle', 'ownerBlockRecordSoftId']) delete v[k]; return v; });
   // r6-pafta: dikdörtgen olmayan pencerenin sınırı kopyadaki nesneye bağlanır; hedefte olmayan katmanın donukluğu taşınmaz
   // pencere görünümü model birimindedir: başka birimli çizime alınınca 1:N ölçeği ve gösterilen yer korunur
@@ -137,7 +137,15 @@ export function copyLayout(dst, src, L, name) {
     ents.forEach((e, i) => { const r = e._dassoc?.r; if (r?.length && r.every((x) => x?.v && to.has(x.v))) list[i]._dassoc = { ...structuredClone(e._dassoc), r: r.map((x) => ({ ...x, v: to.get(x.v) })) }; });
   }
   dst.layouts = [...(dst.layouts || []), { ...extra, name, tab: (dst.layouts || []).length + 1, entities: list, viewports: vps }];
-  for (const v of vps) if (v.layer && findCi(dst.layers.keys(), v.layer) == null) dst.layers.set(v.layer, structuredClone(src.layers.get(v.layer) || { name: v.layer, color: '#ffffff', off: false, frozen: false, locked: false }));
+  for (const v of vps) {
+    if (!v.layer) continue;
+    const existing = findCi(dst.layers.keys(), v.layer);
+    if (existing != null) { v.layer = existing; continue; }
+    const layer = structuredClone(src.layers.get(v.layer) || { name: v.layer, color: '#ffffff', off: false, frozen: false, locked: false });
+    delete layer.uid; delete layer.handle;
+    dst.layers.set(v.layer, layer);
+    if (layer.lt) addLtype(dst, src, layer.lt);
+  }
 }
 
 // ---------------- son dosyalar, sık kullanılanlar (yalnız yol ve ad; içerik saklanmaz) ----------------

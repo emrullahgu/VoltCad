@@ -13,6 +13,8 @@ import { entityAreaInfo, bulgePolyInfo, ellipseArcLength } from './measuregeom.j
 import { unitToMeter } from './calc.js';
 import { decodeAppName } from './dxfcompat.js';
 import { t, numLocale, getOutLang } from './i18n.js';
+import { formatN } from './scalelist.js';
+import { sheetMeta } from './projstruct.js';
 
 export const FIELD_APPID = 'VOLTCAD_FIELD';
 /** Değerlendirilemeyen alan (AutoCAD gösterimi) */
@@ -43,6 +45,7 @@ const KEYS = {
   FILEDIR: { kind: 'file', vc: ['KLASOR'], fmt: '%fn1' },
   SHEETNAME: { kind: 'text', vc: ['PAFTA', 'PAFTAADI', 'SHEET'], acad: ['AcVar CTab', 'AcSm Sheet.Title', 'AcSm Sheet.Name'] },
   SHEETNUM: { kind: 'int', vc: ['PAFTANO', 'SHEETNO'], acad: ['AcSm Sheet.Number'] },
+  PAGENO: { kind: 'int', vc: ['SAYFANO'] },
   SHEETCOUNT: { kind: 'int', vc: ['PAFTASAYISI', 'SHEETCOUNT'], acad: ['AcSm SheetSet.SheetCount', 'AcSm SheetSet.Sheets.Count'] },
   SCALE: { kind: 'scale', vc: ['OLCEK', 'SCALE'], acad: ['AcVar ViewportScale'] },
   PROJECT: { kind: 'text', vc: ['PROJE', 'PROJECT'], acad: ['AcVar Title', 'AcSm SheetSet.ProjectName', 'AcSm SheetSet.Name'] },
@@ -357,7 +360,10 @@ export function viewportScales(vps, unitMm) {
 /** Ölçek biçimi: 'N' sayının yerini tutar (varsayılan '1/N'; örn. '1:N', 'Ö 1/N'); birden çok pencere ', ' ile */
 export function formatScale(list, fmt) {
   const f = fmt && fmt.includes('N') ? fmt : '1/N';
-  return (list || []).map((n) => f.replace(/N/g, String(n))).join(', ');
+  return (list || []).map((n) => {
+    if (n > 0 && n < 1 && (f === '1/N' || f === '1:N')) return formatN(n, f[1]);
+    return f.replace(/N/g, String(n));
+  }).join(', ');
 }
 
 // ------------------------------------------------------------------ nesne özellikleri
@@ -419,6 +425,10 @@ function evalNode(n, ctx, cached) {
     }
     case 'FILENAME': case 'FILEBASE': case 'FILEPATH': case 'FILEDIR': return { text: formatFile(ctx.file, n.fmt) };
     case 'SHEETNAME': return { text: formatCase(ctx.sheet?.name ?? 'Model', n.fmt) };
+    case 'PAGENO': {
+      const value = String(ctx.sheet?.pageNo ?? ctx.sheet?.number ?? '');
+      return { text: /^\d+$/.test(value) && /^0+$/.test(n.fmt) ? value.padStart(n.fmt.length, '0') : value };
+    }
     case 'SHEETNUM': case 'SHEETCOUNT': {
       const v = n.key === 'SHEETNUM' ? ctx.sheet?.number : ctx.sheet?.count ?? 0;
       if (v == null || v === '') return { text: '' };
@@ -625,7 +635,7 @@ export function contextFor(modelDoc, sp, base = {}, extra = {}) {
   return {
     now: new Date(), file: { name: modelDoc.name || '', path: null }, project: {}, custom: {}, login: '',
     ...base, ...extra, units: modelDoc.units ?? 4,
-    sheet: sp.layout ? { name: sp.layout.name, number: sp.index + 1, count: n } : { name: 'Model', number: '', count: n },
+    sheet: sp.layout ? { name: sp.layout.name, number: sp.index + 1, pageNo: sheetMeta(modelDoc.vcRefdes, sp.layout.name, sp.index).pageNo, count: n } : { name: 'Model', number: '', count: n },
     scales: sp.layout ? viewportScales(sp.layout.viewports, unitMm) : [],
   };
 }
@@ -839,6 +849,7 @@ export const FIELD_CATALOG = [
   { cat: t('Belge'), key: 'DOSYA', label: t('Dosya adı'), canon: 'FILENAME' },
   { cat: t('Pafta'), key: 'PAFTA', label: t('Pafta adı'), canon: 'SHEETNAME' },
   { cat: t('Pafta'), key: 'PAFTANO', label: t('Pafta no'), canon: 'SHEETNUM' },
+  { cat: t('Pafta'), key: 'SAYFANO', label: t('Sayfa no'), canon: 'PAGENO' },
   { cat: t('Pafta'), key: 'PAFTASAYISI', label: t('Toplam pafta sayısı'), canon: 'SHEETCOUNT' },
   { cat: t('Pafta'), key: 'OLCEK', label: t('Pencere ölçeği (1/N)'), canon: 'SCALE' },
   { cat: t('Proje'), key: 'PROJE', label: t('Proje adı'), canon: 'PROJECT' },

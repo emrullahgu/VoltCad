@@ -18,6 +18,7 @@ import { annoHidden } from './annoscale.js'; // anno/annoscale
 import { normalizeVp, transformVp, linkVps } from './layout/vp.js'; // r6-pafta
 import { loadVpItems, syncVpItems, vpPrims } from './layout/vpitems.js';
 import { keepEmptyLayout } from './layout/names.js';
+import { editingFrozen } from './vplayers.js';
 import { t } from './i18n.js';
 
 let nextId = 1;
@@ -318,12 +319,12 @@ export class CadDocument {
   }
 
   isVisible(it) {
-    if (!layerShown(this.layers, it.e.layer)) return false;
+    if (!layerShown(this.layers, it.e.layer) || editingFrozen(this, it.e.layer)) return false;
     return !(it.e?._anno && annoHidden(this, it.e)); // anno/annoscale: ANNOALLVISIBLE = 0 iken geçerli ölçeği desteklemeyen
   }
 
-  primVisible(p) {
-    return layerShown(this.layers, p.layer);
+  primVisible(p, editing = false) {
+    return layerShown(this.layers, p.layer) && !(editing && editingFrozen(this, p.layer));
   }
 
   isLocked(it) { return !!this.layers.get(it.e.layer)?.locked; }

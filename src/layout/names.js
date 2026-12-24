@@ -16,7 +16,11 @@ export const findLayout = (layouts, name) => (layouts || []).findIndex((l) => up
 /** Kopya adı: "A1 (2)", "A1 (3)"… */
 export function copyName(layouts, name) {
   const base = String(name).replace(/ \(\d+\)$/, '');
-  for (let i = 2; ; i++) { const n = `${base} (${i})`; if (findLayout(layouts, n) < 0) return n; }
+  for (let i = 2; ; i++) {
+    const suffix = ` (${i})`;
+    const n = base.slice(0, 255 - suffix.length).replace(/[\uD800-\uDBFF]$/, '') + suffix;
+    if (findLayout(layouts, n) < 0) return n;
+  }
 }
 export function nextLayoutName(layouts, prefix = 'PAFTA-') {
   for (let i = (layouts || []).length + 1; ; i++) { const n = prefix + String(i).padStart(2, '0'); if (findLayout(layouts, n) < 0) return n; }

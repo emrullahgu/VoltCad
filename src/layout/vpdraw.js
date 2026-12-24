@@ -5,6 +5,25 @@ import { withVpLayers } from '../vplayers.js';
 import { activeRot, rotFwd, rotInv, rotOf } from './region.js';
 import { vpTwist, vpBox, vpLocked, vpModelCenter, setVpModelCenter, clipRing } from './vp.js';
 
+/** VPMAX: tuvali kaplayan dönük model görünümü. Çizim ile toScreen aynı merkezi ve açıyı kullanır. */
+export function drawMaxView(r, ctx, W, H) {
+  const { vp, rot } = r.maxView;
+  const annoView = annoViewOf(r.doc, { vpN: viewportN(vp, unitMmOf(r.doc)) });
+  ctx.save();
+  try {
+    if (rot) {
+      const side = Math.hypot(W, H) + 2;
+      ctx.translate(W / 2, H / 2);
+      ctx.rotate(-vpTwist(vp));
+      ctx.translate(-side / 2, -side / 2);
+      W = H = side;
+    }
+    withVpLayers(r.doc, vp, () => r.drawTo(ctx, W, H, r.view, { annoView }));
+  } finally {
+    ctx.restore();
+  }
+}
+
 /** Model penceresinin içeriği (kırpılmış, ölçekli, gerekirse dönük) */
 export function drawViewport(r, ctx, W, H, v, vp, dark, opts) {
   const vs = vp.height / vp.viewHeight, s = vs * v.s;

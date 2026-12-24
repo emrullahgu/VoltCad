@@ -616,9 +616,9 @@ export class Editor {
       let shapes = it.prims ? SHAPE_CACHE.get(it.prims) : undefined;
       if (shapes === undefined) { shapes = S.itemShapes(it.e, doc.blocks); if (it.prims) SHAPE_CACHE.set(it.prims, shapes); }
       // şekil yoksa (desteklenmeyen tür, XCLIP, sınırı aşan blok) tessellate edilmiş parçalar — kapalı/donuk katmandakiler hariç
-      const list = shapes || S.primSegsNear(it.prims.filter((p) => doc.primVisible(p)), x, y, tol, [], 400).map((sh) => ({ sh }));
+      const list = shapes || S.primSegsNear(it.prims.filter((p) => doc.primVisible(p, true)), x, y, tol, [], 400).map((sh) => ({ sh }));
       for (const en of list) {
-        if (en.layer != null && !doc.primVisible(en)) continue; // blok içi nesnenin katmanı kapalı/donuk: görünmeyen geometri yakalanmaz
+        if (en.layer != null && !doc.primVisible(en, true)) continue; // blok içi nesnenin katmanı kapalı/donuk: görünmeyen geometri yakalanmaz
         const bb = S.shapeBox(en.sh);
         if (x < bb[0] - tol || x > bb[2] + tol || y < bb[1] - tol || y > bb[3] + tol) continue;
         const c = S.closestOn(en.sh, q);
@@ -710,7 +710,7 @@ export class Editor {
       if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
       if (!this.doc.isVisible(it) || this.doc.isLocked(it)) continue;
       for (const p of it.prims) {
-        if (!this.doc.primVisible(p)) continue;
+        if (!this.doc.primVisible(p, true)) continue;
         let d = Infinity;
         if (p.t === 'pl') d = distToPolyline(x, y, p.pts, p.closed);
         else if (p.t === 'text') d = textHit(p, x, y) ? tol * 0.5 : Infinity;
@@ -800,7 +800,7 @@ export class Editor {
       app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true);
       return;
     }
-    if (['mview', 'vpscale', 'vplayer', 'vpclip', 'vprotate', 'vports', 'mvsetup', 'plot', 'preview', 'pagesetup', 'titleblock', 'layoutnew'].includes(name)) app.leaveMspace?.(); // r6-pafta: kâğıt alanında çalışırlar
+    if (['mview', 'vpscale', 'vpclip', 'vprotate', 'vports', 'mvsetup', 'plot', 'preview', 'pagesetup', 'titleblock', 'layoutnew'].includes(name)) app.leaveMspace?.(); // r6-pafta: kâğıt alanında çalışırlar
     if (!app.inLayout && ['mview', 'vpscale', 'vpclip', 'vprotate', 'mvsetup'].includes(name)) { app.message(t('Görünüm penceresi komutları pafta sekmesinde çalışır'), true); return; }
     const needsSel = ['move', 'copy', 'rotate', 'erase', 'scale', 'mirror', 'explode', 'array', 'block', 'join', 'arraypolar', 'align', 'reverse', 'list', 'stretch'];
     const wantsSel = needsSel.includes(name) || EXT.needsSel.has(name);

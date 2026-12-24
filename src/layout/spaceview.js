@@ -1,14 +1,27 @@
 // Her alanın (model, her pafta) kendi görünümü: sekme değişince bırakıldığı yerden devam eder; .vcad'in "view" alanı. DOM yok.
 import { storeTile, show, packTiles, unpackTiles } from './tiles.js';
+import { setEditingViewport } from '../vplayers.js';
 
 const V = new WeakMap(); // CadDocument (model) ya da pafta kaydı → {cx, cy, s}
 const keyOf = (r) => r.layout?.L || r.doc;
 /** Alan değişmeden önce çağrılır */
 export function rememberView(r) { if (!r.layout) storeTile(r); V.set(keyOf(r), { ...r.view }); }
-/** setLayout: bırakılan alanın görünümü saklanır. VPMAX açıkken sekmeyle çıkılırsa VPMIN gibi modelin eski görünümü kalır */
+/** Büyütülmüş pencere geçici bir görünümdür. Modelin kendi görünümünü ve bölmelerini geri getirir. */
+export function leaveMax(app, r) {
+  const m = app.vpMaxed;
+  if (!m) return;
+  app.vpMaxed = r.maxView = null;
+  setEditingViewport(r.doc, null);
+  if (m.model) {
+    r.view = { ...m.model };
+    setModelView(r, m.model);
+  }
+  r.cacheView = null;
+}
+/** setLayout: bırakılan alanın görünümü saklanır. */
 export function leaveSpace(app, r) {
+  if (!r.layout) leaveMax(app, r);
   rememberView(r);
-  if (app.vpMaxed && !r.layout) { setModelView(r, app.vpMaxed.model); app.vpMaxed = null; }
 }
 /** Alan değiştikten sonra: saklı görünüm varsa uygular */
 export function recallView(r) {
@@ -17,7 +30,7 @@ export function recallView(r) {
   r.view = { ...v }; r.cacheView = null; r.request?.();
   return true;
 }
-export const peekModelView = (r) => (r.layout ? V.get(r.doc) || null : { ...r.view });
+export const peekModelView = (r) => (r.layout ? V.get(r.doc) || null : { ...(r.maxView?.model || r.view) });
 /** Arka plandaki sekmenin model görünümü (paftada bırakılmışsa) */
 export const savedModelView = (doc) => V.get(doc) || null;
 export const setModelView = (r, v) => { if (v) V.set(r.doc, { ...v }); };

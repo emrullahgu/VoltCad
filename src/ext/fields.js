@@ -48,7 +48,12 @@ fieldEnv.base = () => {
 
 /** Alan içeren öğeler (doküman → kimlikler) — FIELDDISPLAY kaplaması ve UPDATEFIELD için */
 const fieldItems = new WeakMap();
+const fieldModels = new WeakSet();
 fieldEnv.after = (rep) => {
+  // Açılmamış paftada da alan olabilir. Sekme sırası değişince o antet de güncellenir.
+  const model = rep.items.keys().next().value;
+  if (model && rep.fields) fieldModels.add(model);
+  else fieldModels.delete(model);
   for (const [d, ids] of rep.items) fieldItems.set(d, ids);
   if (rep.changed || rep.dropped) getHost()?.renderer?.request?.();
 };
@@ -92,6 +97,7 @@ function lastOpTouchesFields(doc) {
 }
 function anyFields() {
   const H = getHost();
+  if (fieldModels.has(H.modelDoc)) return true;
   for (const d of [H.modelDoc, ...(H.modelDoc.layouts || []).map((L) => L._doc).filter(Boolean)]) if (fieldItems.get(d)?.size) return true;
   return false;
 }
