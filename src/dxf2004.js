@@ -431,9 +431,10 @@ export function writeDxf2004(doc, opts = {}) {
         const cps = e.controlPoints || [], fps = e.fitPoints || [];
         if (cps.length < 2 && fps.length < 2) return;
         common('SPLINE', e, owner, 'AcDbSpline');
-        out.f(210, 0); out.f(220, 0); out.f(230, 1);
+        const z0 = +(cps[0] || fps[0]).z || 0, flat = [...cps, ...fps].every((p) => Math.abs((+p.z || 0) - z0) <= 1e-9 * Math.max(1, Math.abs(z0))); // uzay eğrisinde düzlem normali yazılmaz (DXF: 210)
+        if (flat) { out.f(210, 0); out.f(220, 0); out.f(230, 1); }
         const rational = e.weights?.length === cps.length && e.weights.some((w) => w !== 1);
-        out.i(70, 8 | ((e.flag & 1) ? 1 : 0) | (rational ? 4 : 0));
+        out.i(70, (flat ? 8 : 0) | ((e.flag & 1) ? 1 : 0) | (rational ? 4 : 0));
         out.i(71, e.degree || 3);
         const knots = cps.length >= 2 ? (e.knots?.length === cps.length + (e.degree || 3) + 1 ? e.knots : uniformKnots(cps.length, e.degree || 3)) : [];
         out.i(72, knots.length); out.i(73, cps.length); out.i(74, fps.length);

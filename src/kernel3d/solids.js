@@ -8,10 +8,10 @@
 //   taperRings(rings, z0, h, a)  konik ekstrüzyon (AutoCAD: pozitif açı içe daralır)
 //   xf3Mesh / xf3Props        3×4 afin [r00 r01 r02 tx · r10 r11 r12 ty · r20 r21 r22 tz] uygulanması
 import { ShapeUtils, Vector2 } from 'three';
-import { makeMesh, checkClosed, meshBBox, extrudeRings, cylinder, ringArea, ringTol, cleanRing, orientOutward, vertCount } from './mesh.js';
+import { makeMesh, checkClosed, meshBBox, extrudeRings, cylinder, ringArea, ringTol, cleanRing, orientOutward, vertCount, meshVolume } from './mesh.js';
 import { groupRings } from './rings.js';
 import { separateSheets } from './localcsg.js';
-import { healMesh, toleranceOf } from './csg.js';
+import { csgBoolean, healMesh, toleranceOf } from './csg.js';
 import { N_ } from '../i18n.js';
 
 const TAU = Math.PI * 2;
@@ -403,7 +403,19 @@ export function sliceMesh(m, n, c) {
     for (let i = 0; i < r.pos.length; i++) r.pos[i] += o[i % 3];
     return r;
   };
-  return { pos: side(1), neg: side(-1) };
+  const r = { pos: side(1), neg: side(-1) }, V = meshVolume(m), sum = (q) => (q.pos ? meshVolume(q.pos) : 0) + (q.neg ? meshVolume(q.neg) : 0);
+  const good = (q) => [q.pos, q.neg].every((x) => !x || checkClosed(x).closed) && Math.abs(sum(q) - V) <= 1e-6 * V;
+  if (good(r) || !r.pos || !r.neg) return r;
+  // kesit kapanmadı (düzlem, boolean kıymıklarına çok yakın geçiyor): parçalar yarım uzay kutusuyla kesişimden alınır
+  const L = 2 * Math.hypot(bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2]), q = {};
+  try {
+    for (const s of [1, -1]) {
+      const at = (i) => o[i] + n[i] * c0 - L * (u[i] + v[i]) - (s < 0 ? L * n[i] : 0);
+      const box = xf3Mesh(primitive('box', { dx: 2 * L, dy: 2 * L, dz: L }), [u[0], v[0], n[0], at(0), u[1], v[1], n[1], at(1), u[2], v[2], n[2], at(2)]);
+      q[s > 0 ? 'pos' : 'neg'] = csgBoolean('intersect', [m, box]).mesh;
+    }
+  } catch { return r; }
+  return good(q) && q.pos.tri.length && q.neg.tri.length ? q : r;
 }
 
 // ---------------------------------------------------------------- kesitler arası katı (LOFT, çizgisel)
@@ -481,6 +493,8 @@ function insetRing(r, d) {
   return out;
 }
 const segHit = (p, q, a, b) => {
+  // kutuları ayrık parçalar kesişmez (aynı doğru üzerindeki ayrık kenarlar, ör. U profilin iki ucu, yön sınamasından geçerdi)
+  for (const k of [0, 1]) if (Math.max(p[k], q[k]) < Math.min(a[k], b[k]) || Math.max(a[k], b[k]) < Math.min(p[k], q[k])) return false;
   const o = (x, y, z) => (y[0] - x[0]) * (z[1] - x[1]) - (y[1] - x[1]) * (z[0] - x[0]);
   return o(p, q, a) * o(p, q, b) <= 0 && o(a, b, p) * o(a, b, q) <= 0;
 };

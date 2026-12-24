@@ -1917,7 +1917,7 @@ function stretchEntity(e, win, dx, dy) {
   switch (e.type) {
     case 'LINE': if (inw(e.startPoint)) mv(e.startPoint); if (inw(e.endPoint)) mv(e.endPoint); return;
     case 'LWPOLYLINE': case 'POLYLINE2D': case 'POLYLINE3D': {
-      const flip = e.extrusionDirection?.z < -0.5 ? -1 : 1;
+      const flip = e.type !== 'POLYLINE3D' && e.extrusionDirection?.z < -0.5 ? -1 : 1;
       for (const v of e.vertices || []) if (inw({ x: v.x * flip, y: v.y })) { v.x += dx * flip; v.y += dy; }
       return;
     }
@@ -1928,7 +1928,8 @@ function stretchEntity(e, win, dx, dy) {
     // falls through
     default: {
       const ref = e.insertionPoint || e.center || e.startPoint || e.position;
-      if (!ref || inw(ref)) transformEntity(e, translate(dx, dy));
+      const flip = e.extrusionDirection?.z < -0.5 && ['CIRCLE', 'ARC', 'INSERT', 'TEXT', 'ATTDEF'].includes(e.type); // OCS'de saklanan nokta
+      if (!ref || inw(flip ? { x: -ref.x, y: ref.y } : ref)) transformEntity(e, translate(dx, dy));
     }
   }
 }
