@@ -15,7 +15,7 @@ import {
 } from '../ext-api.js';
 import {
   parsePat, formatPat, BUILTIN_PATTERNS, findPattern, hatchFields, hatchSettingsOf, patternToDefLines, patternSegments,
-  GRADIENT_NAMES, GRADIENT_LABELS, gradientPaint, gradientSpec, hexToRgbArr, rgbArrToHex, tintColor, separateRingGroups, userDefLines, hatchOriginOf,
+  GRADIENT_NAMES, GRADIENT_LABELS, gradientPaint, gradientSpec, hexToRgbArr, rgbArrToHex, tintColor, separateRingGroups, visitRingPairs, pointInRing, interiorPoint, userDefLines, hatchOriginOf,
 } from '../hatchpat.js';
 import {
   boundaryPathOf, isClosedBoundary, ringPath, pathRings, stripPaths, findRegionAt, makeAssoc, regenHatch, assocBeforeCommit, assocAfterCommit,
@@ -197,7 +197,7 @@ export function buildHatches(ed, { ids = [], rings = [], res, keep = false }) { 
     }
     return { seed: r.seed || null, outer: r, islands, texts: islands.length ? texts : null };
   });
-  const groups = S.separate ? [...objs.map((o) => ({ objs: [o], regs: [] })), ...regions.map((g) => ({ objs: [], regs: [g] }))] : [{ objs, regs: regions }];
+  const groups = S.separate ? separateUnits(objs, regions, +S.style || 0) : [{ objs, regs: regions }];
   const out = [];
   for (const g of groups) {
     const paths = [...g.objs.map((o) => clone(o.path)), ...g.regs.flatMap((r) => [ringPath(r.outer), ...r.islands.map(ringPath)])];
@@ -212,6 +212,30 @@ export function buildHatches(ed, { ids = [], rings = [], res, keep = false }) { 
   if (!keep) remember(S);
   return out.length ? out : null;
 }
+/**
+ * HPSEPARATE: her dış sınır ayrı tarama; başka bir sınırın taranan yerinde kalan seçili sınır onun adasıdır (HATCHEDIT
+ * "Ayrı taramalar" ile aynı kural) — yoksa aynı alan iki kez dolar. Kendi adası olarak bulunmuş alanın içi ayrıca taranabilir.
+ */
+function separateUnits(objs, regions, style) {
+  const U = [...objs.map((o) => ({ objs: [o], regs: [], ring: pathRings([o.path])[0] || [], isl: [] })), ...regions.map((g) => ({ objs: [], regs: [g], ring: pathRings([ringPath(g.outer)])[0] || [], isl: g.islands }))];
+  const A = U.map((u) => Math.abs(ringAreaOf(u.ring))), boxes = U.map((u) => ringsBox([u.ring]) || [0, 0, 0, 0]), up = U.map(() => []);
+  visitRingPairs(boxes, (i, j) => {
+    const [k, p] = A[i] < A[j] ? [i, j] : [j, i]; // k küçük, p büyük
+    if (!(A[p] - A[k] > 1e-9 * A[p]) || separateRingGroups([U[p].ring, U[k].ring]).length !== 1) return;
+    const q = interiorPoint([U[k].ring]);
+    if (q && !U[p].isl.some((r) => pointInRing(q[0], q[1], r))) up[k].push(p);
+  });
+  const root = (i) => !up[i].length || (!style && up[i].length % 2 === 0);
+  const out = new Map();
+  U.forEach((u, i) => { if (root(i)) out.set(i, { objs: [...u.objs], regs: [...u.regs] }); });
+  U.forEach((u, i) => {
+    if (root(i)) return;
+    const p = up[i].filter((j) => out.has(j)).sort((a, b) => (style ? A[b] - A[a] : A[a] - A[b]))[0]; // en yakın dış sınır (Dış / Yok say: en dıştaki)
+    const g = out.get(p);
+    if (g) { g.objs.push(...u.objs); g.regs.push(...u.regs); } else out.set(i, { objs: [...u.objs], regs: [...u.regs] });
+  });
+  return [...out.values()];
+}
 function ringAreaOf(r) { let a = 0; for (let i = 0, n = r.length; i < n; i += 2) { const j = (i + 2) % n; a += (r[i] - r[0]) * (r[j + 1] - r[1]) - (r[j] - r[0]) * (r[i + 1] - r[1]); } return a / 2; }
 
 /** HATCHEDIT: düzenlenmiş varlık (sınır yolları ve genel özellikler korunur) */
@@ -219,7 +243,9 @@ export function editedHatch(e, S, doc = null, id = null) {
   const keep = { ...clone(e) };
   for (const k of ['patternName', 'solidFill', 'patternType', 'patternAngle', 'patternScale', 'patternDouble', 'numberOfDefinitionLines', 'definitionLines',
     'gradientFlag', 'gradientName', 'gradientRotation', 'gradientDefinition', 'colorTint', 'gradientColorFlag', 'numberOfColors', 'gradientColors', 'hatchStyle', '_hatchOrigin', 'associativity']) delete keep[k];
-  const f = fieldsFor(S, e.boundaryPaths || [], hatchOriginOf(e, [userPatterns, LIBRARY_PATTERNS]));
+  // aynalanmış düzlemde (OCS z = −1) sınır ve desen x'i ters saklanır: sol/sağ ve X girişi dünyaya göredir
+  const S1 = e.extrusionDirection?.z < -0.5 ? { ...S, originMode: { bl: 'br', br: 'bl', tl: 'tr', tr: 'tl' }[S.originMode] || S.originMode, origin: S.origin && { ...S.origin, x: -S.origin.x } } : S;
+  const f = fieldsFor(S1, e.boundaryPaths || [], hatchOriginOf(e, [userPatterns, LIBRARY_PATTERNS]));
   const out = { ...keep, ...f, boundaryPaths: clone(e.boundaryPaths || []), numberOfBoundaryPaths: (e.boundaryPaths || []).length };
   if (!S.assoc) { delete out._hassoc; delete out._hsrc; out.associativity = 0; } else out.associativity = out._hassoc || out._hsrc ? 1 : 0;
   // İç noktayla oluşturulurken Yok say/Dış kipinde alınmayan adaları yeniden bul.
@@ -276,7 +302,7 @@ export function separateHatch(e) {
 /** İlişkisiz taramayı yeniden ilişkilendirme: her sınır yolu aynı biçimli kapalı bir nesneyle eşleşirse (nesne kipi) */
 export function reassociate(doc, it) {
   const paths = it.e.boundaryPaths || [];
-  if (!paths.length) return null;
+  if (!paths.length || it.e.extrusionDirection?.z < -0.5) return null;
   const rr = ringsPerPath(paths);
   const o = [];
   for (const r of rr) {
@@ -501,14 +527,19 @@ registerTool('hatchedit', (ed) => {
   };
 });
 
+/** HATCHEDIT iletişim kutusunun açılış değerleri; taramada olmayan alanlar (dolu taramanın ölçeği …) kutuda görünen varsayılanlardır */
+export function hatchEditInit(e) {
+  const cur = hatchSettingsOf(e, [userPatterns, LIBRARY_PATTERNS]), d = defaults(), o = cur.origin || { x: 0, y: 0 };
+  return { ...d, ...cur, gradient: { ...d.gradient, ...cur.gradient }, patternObj: cur.kind === 'pattern' ? cur.drawn || null : null, originMode: 'current', origin: e.extrusionDirection?.z < -0.5 ? { x: o.x ? -o.x : 0, y: o.y } : o, separate: false };
+}
+
 /** HATCHEDIT uygulaması: seçili taramalar (ilk taramanın ayarlarıyla açılır, hepsine uygulanır) */
 export async function hatchEdit(ed, ids) {
   const doc = ed.doc;
   const its = ids.map((id) => doc.items.get(id)).filter((it) => it?.e?.type === 'HATCH');
   if (!its.length) return;
   ed.sel.clear(); for (const it of its) ed.sel.add(it.id); ed.selectionChanged();
-  const cur = hatchSettingsOf(its[0].e, [userPatterns, LIBRARY_PATTERNS]);
-  const init = { ...cur, patternObj: cur.kind === 'pattern' ? cur.drawn || null : null, originMode: 'current', origin: cur.origin || { x: 0, y: 0 }, separate: false };
+  const init = hatchEditInit(its[0].e);
   const S = await hatchDialog(init, { title: t('Taramayı düzenle{v}', { v: its.length > 1 ? ` (${its.length})` : '' }), ok: t('Uygula'), edit: true });
   if (!S) return;
   applyHatchEdits(ed, its, S, init);
@@ -525,7 +556,7 @@ export function mergeHatchEdit(S, init, e) {
   const out = { ...S, originMode: S.originMode, separate: S.separate };
   if (patKept) { out.kind = own.kind; out.patternName = own.patternName; out.patternObj = own.kind === 'pattern' ? own.drawn || null : null; }
   if (out.kind === own.kind) {
-    for (const k of ['scale', 'angle', 'double']) if (S.kind !== init.kind ? own[k] != null : own[k] != null && (init[k] == null || same(k))) out[k] = own[k];
+    for (const k of ['scale', 'angle', 'double']) if (own[k] != null && (init[k] == null || same(k))) out[k] = own[k];
     if (own.kind === 'gradient') { // gradyanda da yalnız değişen alt alanlar
       out.gradient = { ...own.gradient };
       for (const k of Object.keys(S.gradient || {})) if (init.gradient && !eq(S.gradient[k], init.gradient[k])) out.gradient[k] = S.gradient[k];
