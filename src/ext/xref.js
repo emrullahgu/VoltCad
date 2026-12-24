@@ -94,7 +94,7 @@ registerDxfWriter((e, owner, w) => {
 });
 registerDxfFinalizer((w) => {
   const doc = w.doc, P = w.P;
-  if (xrefBlocks(doc).size) markDependentLayers(P, w.tableRange('LAYER'), doc);
+  if (xrefBlocks(doc).size) for (const tb of ['LAYER', 'LTYPE', 'STYLE']) markDependentLayers(P, w.tableRange(tb), doc, tb);
   const vi = w.find((p) => p[0] === 9 && p[1] === '$VISRETAIN');
   if (vi >= 0 && P[vi + 1]?.[0] === 70) P[vi + 1][1] = String(getSysvar('VISRETAIN', 1));
   const st = clipState.get(w);
