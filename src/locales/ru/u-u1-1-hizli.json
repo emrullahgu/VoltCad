@@ -11,7 +11,7 @@
   "Önce nesneleri seçin, sonra ZOOM → Nesne.": "Сначала выберите объекты, затем ZOOM → Объект.",
   "YAKINLAŞTIR — Büyütme ya da yükseklik girin <{h}>:": "ПОКАЗАТЬ — Введите увеличение или высоту <{h}>:",
   "YAKINLAŞTIR — Karşı köşeyi belirtin:": "ПОКАЗАТЬ — Укажите противоположный угол:",
-  "Yakınlaştır (seçenekli)": "Показать (с параметрами)",
+  "Yakınlaştır (seçenekli)": "Зумирование (с параметрами)",
   "Polar izleme artım açısı (derece)": "Шаг угла полярного отслеживания (градусы)",
   "POLARANG 0 ile 180 derece arasında olmalı": "POLARANG должен быть в диапазоне от 0 до 180 градусов",
   "AutoSnap ve izleme (8: polar izleme, 16: nesne izleme; 1+2+4+32 işaret/ipucu/mıknatıs)": "AutoSnap и отслеживание (8: полярное отслеживание, 16: объектное отслеживание; 1+2+4+32 маркер/подсказка/магнит)",

@@ -1,5 +1,5 @@
 // Ü5.4 — Menü / şerit çözümleyicisi (saf; DOM yok): tanımları (spec.js) kayıtlı komutlarla birleştirir.
-import { t } from '../../i18n.js';
+import { menuText as t } from './ctx.js';
 import { MENUS, RIBBON, CONTEXT, SHORT_LABELS, HELP, SHORTCUTS, COMMAND_MODULES } from './spec.js';
 import { PALETTES, buildCatalog, groupCatalog } from '../dock/palettes.js';
 

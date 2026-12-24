@@ -231,7 +231,7 @@ function propsSection(box) {
     if (te.length) add(t('3B kalınlık'), numIn(same(te, getThickness), apply(t('3B kalınlık'), te, getThickness, setThickness), t('3B kalınlık (THICKNESS, DXF 39): nesneyi Z yönünde yükseltir — çizgi kalınlığından (lineweight) farklıdır')));
     if (te.length < ents.length && te.length) note = t('3B kalınlık yalnız çizgi/daire/yay/polyline için ({te}/{ents}).', { te: te.length, ents: ents.length });
   }
-  const sec = h('div', { class: 'm3d-props' }, h('div', { class: 'section-title' }, '3B'), grid);
+  const sec = h('div', { class: 'm3d-props' }, h('div', { class: 'section-title' }, t('3B')), grid);
   if (note) sec.append(h('p', { class: 'muted', style: 'margin:6px 0 0;font-size:12px' }, note));
   const last = box.lastElementChild;
   if (last && last.classList.contains('row')) box.insertBefore(sec, last); else box.append(sec);

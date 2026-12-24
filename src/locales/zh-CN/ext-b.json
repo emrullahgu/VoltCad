@@ -1575,7 +1575,7 @@
   "Grup seçimi (PICKSTYLE) {v} — Ctrl+Shift+A ile değiştirilir. Çöz ve yeniden adlandırma Ctrl+Z ile geri alınabilir.": "编组选择 (PICKSTYLE) {v} —— 用 Ctrl+Shift+A 切换。解除编组和重命名可用 Ctrl+Z 撤销。",
   "Harmonik ağ CSV: {message}": "谐波网络 CSV：{message}",
   "Ağ harmonik akışı, frekans taraması, filtre — HARMONIKAG": "网络谐波潮流、频率扫描、滤波器 — HARMONIKAG",
-  "Ağ harmonik akışı sonuçları (CSV)…": "网络谐波潮流结果 (CSV)…",
+  "Ağ harmonik akışı sonuçları (CSV)…": "电网谐波潮流结果 (CSV)…",
   "Harmonik ağ": "谐波网络",
   "Harmonik ağ çalışması hesaplanamadı": "无法计算谐波网络研究",
   "Ağ harmonik çalışması hesaplanamadı: {message}": "无法计算网络谐波研究：{message}",

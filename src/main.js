@@ -282,7 +282,7 @@ $('#editGroup').append(btnUndo, btnRedo);
 
 const toggles = {
   // Ü1.8: F7 yalnız ızgara görüntüsü; F9 ayrı yakalama (ızgara ya da PolarSnap) — sağ tık: tür ve ayarlar
-  grid: { label: 'IZGARA', title: t('Izgara görüntüsü (F7) — sağ tık: ayarlar'), get: () => renderer.showGrid, set: (v) => { renderer.showGrid = v; renderer.request(); } },
+  grid: { label: tc('durum', 'IZGARA'), title: t('Izgara görüntüsü (F7) — sağ tık: ayarlar'), get: () => renderer.showGrid, set: (v) => { renderer.showGrid = v; renderer.request(); } },
   snap: { label: 'SNAP', title: t('Yakalama (F9): ızgara ya da PolarSnap — sağ tık: tür ve ayarlar'), get: () => !!editor.snapMode, set: (v) => { editor.snapMode = v; } },
   osnap: { label: 'OSNAP', title: t('Nesne yakalama (F3)'), get: () => editor.osnap, set: (v) => { editor.osnap = v; } },
   polar: { label: 'POLAR', title: t('Polar izleme (F10) — sağ tık: artım açısı ve izleme ayarları'), get: () => !!editor.polar, set: (v) => { const s = exclusiveOrthoPolar(editor, 'polar', v); editor.ortho = s.ortho; editor.polar = s.polar; } },

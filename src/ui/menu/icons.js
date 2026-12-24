@@ -1,5 +1,6 @@
 // Ü5.4 — Şerit ve menü simgeleri (sabit SVG; 24×24, currentColor). Kendi çizimlerimiz; simgesi olmayan komutta
 // kısa adın iki harfi gösterilir. main.js ICON tablosu app.icons ile gelir (aynı komutun simgesi her yerde aynı).
+import { getLang } from '../../i18n.js';
 import { icon as dockIcon, hasIcon } from '../dock/icons.js';
 
 const I = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -51,7 +52,7 @@ export function cmdIcon(cmd, label = cmd) {
   if (MAIN[cmd] && main[MAIN[cmd]]) return main[MAIN[cmd]];
   if (G[OWN[cmd]]) return I(G[OWN[cmd]]);
   if (hasIcon(DOCK[cmd])) return dockIcon(DOCK[cmd]);
-  const w = String(label).split(/[^\p{L}\p{N}.]+/u).filter(Boolean), s = (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').replace('.', '').slice(0, 2)).toLocaleUpperCase('tr');
+  const w = String(label).split(/[^\p{L}\p{N}.]+/u).filter(Boolean), s = (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').replace('.', '').slice(0, 2)).toLocaleUpperCase(getLang());
   return `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="4.500" width="19" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.200" opacity=".55"/><text x="12" y="15.800" text-anchor="middle" font-size="9.500" font-weight="700" fill="currentColor">${esc(s)}</text></svg>`;
 }
 export const glyph = (id) => I(G[id] || G.doc);

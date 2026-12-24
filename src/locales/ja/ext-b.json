@@ -1359,7 +1359,7 @@
   "Grup seçimi (PICKSTYLE) {v} — Ctrl+Shift+A ile değiştirilir. Çöz ve yeniden adlandırma Ctrl+Z ile geri alınabilir.": "グループ選択（PICKSTYLE）{v} — Ctrl+Shift+A で切り替え。グループ解除と名前の変更は Ctrl+Z で元に戻せます。",
   "Harmonik ağ CSV: {message}": "高調波ネットワーク CSV: {message}",
   "Ağ harmonik akışı, frekans taraması, filtre — HARMONIKAG": "ネットワーク高調波潮流、周波数スキャン、フィルター — HARMONIKAG",
-  "Ağ harmonik akışı sonuçları (CSV)…": "ネットワーク高調波潮流の結果（CSV）…",
+  "Ağ harmonik akışı sonuçları (CSV)…": "系統高調波潮流の結果（CSV）…",
   "Harmonik ağ": "高調波ネットワーク",
   "Harmonik ağ çalışması hesaplanamadı": "高調波ネットワーク スタディを計算できませんでした",
   "Ağ harmonik çalışması hesaplanamadı: {message}": "ネットワーク高調波スタディを計算できませんでした: {message}",

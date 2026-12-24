@@ -212,7 +212,7 @@
   "Ağ modeli: kaynak, kuplaj, sistem tipi — AGMODELI": "ネットワーク モデル: 電源、連系、系統方式 — AGMODELI",
   "Etkin işletme modu": "有効な運転モード",
   "Ağ modeli: {message}": "ネットワーク モデル: {message}",
-  "Ağ modeli": "ネットワーク モデル",
+  "Ağ modeli": "系統モデル",
   "Hata": "エラー",
   "Boyutlandırma": "サイズ選定",
   "Uyarı": "警告",

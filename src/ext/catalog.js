@@ -123,7 +123,7 @@ registerAction('catcheck', () => { checkDialog(); });
 registerMenuItem({ label: t('Cihaz kataloğu — CATALOG / KATALOG'), kbd: 'KATALOG', run: () => getHost().editor.run('catalog') });
 registerMenuItem({ label: t('Katalog içe aktar (CSV/XLSX/ETIM/BMEcat) — CATIMPORT'), kbd: 'KATALOGAL', run: () => getHost().editor.run('catimport') });
 registerMenuItem({ label: t('Katalog değerlerini projeye uygula — CATSYNC'), kbd: 'KATALOGESITLE', run: () => getHost().editor.run('catsync') });
-registerTab({ key: KEY, label: 'Katalog', render: (el) => renderTab(el) });
+registerTab({ key: KEY, label: t('Katalog'), render: (el) => renderTab(el) });
 
 // sembol eklemelerinin katalog kimliği DXF'te (VOLTCAD XDATA)
 registerXdataField({

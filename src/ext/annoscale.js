@@ -20,7 +20,7 @@ import { scaleListOf, resolveScale, fmtNum } from '../scalelist.js';
 import { foreignAppNames } from '../dxfcompat.js';
 import { scalePicker } from './scalelist.js';
 import { sysvarTool } from './gaptol.js';
-import { t } from '../i18n.js';
+import { t, tc } from '../i18n.js';
 
 const say = (m, bad = false) => { const H = getHost(); if (H?.app?.message) H.app.message(m, bad); else H?.toast?.(m, bad); };
 const md = () => getHost()?.modelDoc || null;
@@ -333,9 +333,9 @@ function initStatus(H) {
     }
     const { h } = H;
     const sel = h('select', { onchange: () => { const v = sel.value; if (v === '__dlg') { updateStatus(); annoScaleDialog(H); return; } applyCannoscale(v); } });
-    const vis = h('button', { type: 'button', title: t('ANNOALLVISIBLE: açık → tüm ek açıklamalı nesneler görünür; kapalı → yalnız geçerli ölçeği destekleyenler'), onclick: () => { const d = md(); if (!d) return; cfgRef(d).allVis = cfgOf(d).allVis ? 0 : 1; d.dirty = true; d.emit('change'); say(`ANNOALLVISIBLE = ${cfgOf(d).allVis}`); refresh(); } }, 'GÖR');
-    const auto = h('button', { type: 'button', title: t('ANNOAUTOSCALE: açık → ölçek değişince yeni ölçek ek açıklamalı nesnelere eklenir'), onclick: () => { const d = md(); if (!d) return; cfgRef(d).auto = cfgOf(d).auto ? 0 : 1; d.dirty = true; say(`ANNOAUTOSCALE = ${cfgOf(d).auto}`); refresh(); } }, 'OTO');
-    const wrap = h('span', { id: 'stAnno', class: 'st-anno', title: t('Ek açıklama ölçeği') }, h('span', {}, 'Ö.Ö.'), sel, vis, auto);
+    const vis = h('button', { type: 'button', title: t('ANNOALLVISIBLE: açık → tüm ek açıklamalı nesneler görünür; kapalı → yalnız geçerli ölçeği destekleyenler'), onclick: () => { const d = md(); if (!d) return; cfgRef(d).allVis = cfgOf(d).allVis ? 0 : 1; d.dirty = true; d.emit('change'); say(`ANNOALLVISIBLE = ${cfgOf(d).allVis}`); refresh(); } }, tc('durum', 'GÖR'));
+    const auto = h('button', { type: 'button', title: t('ANNOAUTOSCALE: açık → ölçek değişince yeni ölçek ek açıklamalı nesnelere eklenir'), onclick: () => { const d = md(); if (!d) return; cfgRef(d).auto = cfgOf(d).auto ? 0 : 1; d.dirty = true; say(`ANNOAUTOSCALE = ${cfgOf(d).auto}`); refresh(); } }, tc('durum', 'OTO'));
+    const wrap = h('span', { id: 'stAnno', class: 'st-anno', title: t('Ek açıklama ölçeği') }, h('span', {}, tc('durum', 'Ö.Ö.')), sel, vis, auto);
     anchor.after(wrap);
     stEls = { sel, vis, auto };
     onActiveDoc((k) => { if (k === 'load' || k === 'change') updateStatus(); }, H);

@@ -87,9 +87,11 @@ export function ensureLanguage(code) {
   if (!code || code === SOURCE_LANG) return Promise.resolve();
   if (loaded[code]) return loaded[code];
   const fns = loaders[code] || [];
-  loaded[code] = Promise.all(fns.map((f) => Promise.resolve().then(f).then((m) => addCatalog(code, m?.default ?? m)).catch((err) => {
+  // Kataloglar birlikte iner ama KAYIT SIRASIYLA eklenir: aynı anahtar iki grupta farklı çevrilmişse sonuç iniş hızına bağlı olmasın
+  loaded[code] = Promise.all(fns.map((f) => Promise.resolve().then(f).catch((err) => {
     try { console.warn('i18n: katalog yüklenemedi', code, err); } catch { /* yok say */ }
-  }))).then(() => undefined);
+    return null;
+  }))).then((mods) => { for (const m of mods) if (m) addCatalog(code, m.default ?? m); });
   return loaded[code];
 }
 

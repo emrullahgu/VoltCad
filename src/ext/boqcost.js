@@ -50,7 +50,7 @@ registerAction('costmatch', (ed) => { const n = runAutoMatch(false); ed.app.mess
 registerAction('costexport', () => exportCsv());
 registerMenuItem({ label: t('Keşif / maliyet (birim fiyat) — MALIYET'), kbd: 'MALIYET', run: () => showTab() });
 registerExportItem({ label: t('Keşif / maliyet tablosu (CSV)…'), kbd: 'MALIYETCSV', run: () => exportCsv() });
-registerTab({ key: KEY, label: 'Maliyet', render: (el) => render(el) });
+registerTab({ key: KEY, label: t('Maliyet'), render: (el) => render(el) });
 
 function showTab() {
   const b = typeof document !== 'undefined' && document.querySelector(`.tab[data-tab="x-${KEY}"]`);
