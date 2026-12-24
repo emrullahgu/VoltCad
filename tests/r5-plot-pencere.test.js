@@ -83,3 +83,12 @@ test('Burulma ve kırpma sınırı DXF ve DWG okumada gelir, tam yazımda korunu
   assert.ok(dw.layouts[0].viewports[0].clippingBoundaryId, 'dwg sınır');
   const re = openDxf(full(dw)); near(re.layouts[0].viewports[0].twistAngle, 330, 1e-6); assert.ok(re.layouts[0].viewports[0].clippingBoundaryId, 'dwg → dxf sınır');
 });
+
+test('Pencerede dondurulan katman yalnız o pencerede çizdirilmez; katman kalınlığı ve rengi pencereye özgü', async () => {
+  const d = sheet({ ...VP, viewportCenter: { x: 100, y: 150 }, width: 100, frozenLayers: ['K1'] }, [line(-1000, 0, 1000, 0, { layer: 'K1' }), line(-1000, 500, 1000, 500, { layer: 'K2' })]);
+  d.layers.set(...LAY('K1')); d.layers.set(...LAY('K2'));
+  d.layouts[0].viewports.push({ type: 'VIEWPORT', layer: 'Defpoints', status: 3, viewportId: 3, statusBitFlags: 0, ...VP, viewportCenter: { x: 300, y: 150 }, width: 100, layerOvr: { K2: { color: '#00ff00', aci: 3, lw: 70 } } });
+  const S = (await plot(d)).ops.filter((o) => o.op === 'S'), left = S.filter((o) => o.pts[0][0][0] < 200), right = S.filter((o) => o.pts[0][0][0] > 200);
+  assert.equal(left.length, 1); near(left[0].pts[0][0][1], 160); near(left[0].w, 0.25, 0.001);
+  assert.equal(right.length, 2); near(right[1].w, 0.7, 0.001); assert.equal(right[1].stroke, '0 1 0');
+});
