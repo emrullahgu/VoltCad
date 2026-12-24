@@ -300,7 +300,7 @@ for (const [k, t] of Object.entries(toggles)) {
 // Ü1.8: durum düğmesi sağ tık menüleri (AutoCAD): POLAR artım listesi + ek açılar, SNAP türü, ızgara/izleme ayarları
 function popMenu(x, y, items) {
   document.querySelector('.vc-pop')?.remove();
-  if (app.showMenu?.(x, y, items.map((it) => (it === '-' ? it : { label: it.label, checked: it.on ? true : undefined, run: () => { it.run(); refreshToggles(); savePrefs(); } })), { above: true })) return; // klavye ve ekran okuyucu: src/ext/ctxmenu.js
+  if (app.showMenu?.(x, y, items.map((it) => (it === '-' ? it : { label: it.label, checked: 'on' in it ? !!it.on : undefined, run: () => { it.run(); refreshToggles(); savePrefs(); } })), { above: true })) return; // klavye ve ekran okuyucu: src/ext/ctxmenu.js
   const list = h('div', { class: 'menu-list vc-pop', role: 'menu' });
   for (const it of items) {
     if (it === '-') { list.append(h('div', { class: 'menu-sep' })); continue; }
