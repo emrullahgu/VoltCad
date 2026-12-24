@@ -22,7 +22,7 @@
 // endeks değişse de o dönemin satırları değişmez ve sonraki dönemin "Önceki" sütunları onaylı kümülatiften başlar.
 import { round } from '../boqcost.js';
 import { newId } from './contract.js';
-import { t, N_ } from '../i18n.js';
+import { numLocale, t, N_ } from '../i18n.js';
 
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 // Kesinti tabanı / türü etiketleri: N_ işaretli kaynak metin — arayüzde t(), XLSX/PDF çıktısında tOut() ile çevrilir
@@ -97,7 +97,7 @@ export function priceIndex(tpl, period) {
     if (ratio == null) { ok = false; warnings.push(tm.base > 0 ? t('{label}: dönem endeksi girilmemiş', { label: tm.label }) : t('{label}: temel endeks girilmemiş', { label: tm.label })); continue; }
     pn += (tm.weight || 0) * ratio;
   }
-  if (Math.abs(wsum - 1) > 1e-6) warnings.push(t('Fiyat farkı ağırlıkları toplamı {wsum} (1 olmalı)', { wsum: +wsum.toFixed(6) }));
+  if (Math.abs(wsum - 1) > 1e-6) warnings.push(t('Fiyat farkı ağırlıkları toplamı {wsum} (1 olmalı)', { wsum: (+wsum.toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6 }) }));
   return { pn: ok ? round(pn, 6) : null, how: ok ? 'index' : 'none', warnings, terms };
 }
 

@@ -2,14 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { t, tn, setLang, setOutLang, addCatalog, _resetI18n, LANGS } from '../src/i18n.js';
+import { numLocale, t, tn, setLang, setOutLang, addCatalog, _resetI18n, LANGS } from '../src/i18n.js';
 import { toOut, dateOut } from '../src/i18nout.js';
 
 const load = (c) => { for (const f of readdirSync(new URL(`../src/locales/${c}/`, import.meta.url))) if (f.endsWith('.json') && !f.startsWith('_')) addCatalog(c, JSON.parse(readFileSync(new URL(`../src/locales/${c}/${f}`, import.meta.url), 'utf8'))); };
 
 test('toOut: arayüz ↔ belge dili (tr, en, de, zh), parametreler korunur, kullanıcı metni değişmez', () => {
   _resetI18n(); for (const c of ['en', 'de', 'zh-CN']) load(c);
-  const mk = () => [t('KDV oranı girilmemiş (0 alındı) — şablonda ya da dönemde girin'), t('Fiyat farkı ağırlıkları toplamı {wsum} (1 olmalı)', { wsum: 0.95 }), t('{tag}: bu dönem miktarı negatif ({now}) — önceki kümülatiften az ölçüldü', { tag: 'P-1', now: -3 })];
+  const mk = () => [t('KDV oranı girilmemiş (0 alındı) — şablonda ya da dönemde girin'), t('Fiyat farkı ağırlıkları toplamı {wsum} (1 olmalı)', { wsum: (0.95).toLocaleString(numLocale()) }), t('{tag}: bu dönem miktarı negatif ({now}) — önceki kümülatiften az ölçüldü', { tag: 'P-1', now: -3 })];
   for (const [a, b] of [['tr', 'en'], ['en', 'tr'], ['en', 'de'], ['zh-CN', 'en'], ['tr', 'zh-CN']]) {
     setLang(b, { persist: false }); const want = mk();
     setLang(a, { persist: false }); setOutLang(b); const have = mk();
