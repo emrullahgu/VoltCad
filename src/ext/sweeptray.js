@@ -23,6 +23,7 @@ import {
   analyzeTrays, listRuns, applyLengths, replayLengths, feederKey,
 } from '../tray3d.js';
 import { registerTray3dPack, TRAY3D_PACK } from '../rules/tray3d.js';
+import { runSolidJob, cancelled, isAborted } from '../solidjob.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 
 registerTray3dPack();
@@ -132,7 +133,7 @@ export function sweepEntities(profile, path, { align = 'centroid', twist = 0, sc
  * @returns {Promise<{ok, msg, ids}>}
  */
 export async function sweepCommand(doc, profileIds, pathId, opts = {}) {
-  const { delobj = getSysvar('DELOBJ', 3), segments = getSysvar('VCSOLIDSEG', 64), kernel = sharedKernel(), ...o } = opts;
+  const { signal = null, delobj = getSysvar('DELOBJ', 3), segments = getSysvar('VCSOLIDSEG', 64), kernel = sharedKernel(), ...o } = opts;
   const path = doc.items.get(pathId)?.e;
   if (!isSweepPath(path)) return { ok: false, msg: t('SUPUR: yol seçilmedi (çizgi, polyline, 3B polyline, yay, daire, spline)'), ids: [] };
   const prof = profileIds.filter((id) => id !== pathId && isSolidProfile(doc.items.get(id)?.e));
@@ -148,6 +149,7 @@ export async function sweepCommand(doc, profileIds, pathId, opts = {}) {
       warns.push(...s.warnings);
     } catch (err) { errs.push(String(err?.message || err)); }
   }
+  if (isAborted(signal)) return cancelled('SUPUR');
   if (snap.some(([id, e]) => doc.items.get(id)?.e !== e)) return { ok: false, msg: t('SUPUR: işlem sırasında çizim değişti — yeniden deneyin'), ids: [] };
   if (!made.length) return { ok: false, msg: t('SUPUR: katı oluşturulamadı ({v})', { v: [...new Set(errs)].join('; ') }), ids: [] };
   const changes = [], ids = [];
@@ -202,10 +204,10 @@ async function sweepAction(ed) {
     });
     if (!o) { say(t('SUPUR iptal edildi')); return; }
   }
-  say(t('SUPUR — hesaplanıyor…'));
-  const r = await sweepCommand(doc, prof, pathId, o);
-  if (r.ok) { ed.sel.clear(); for (const id of r.ids) ed.sel.add(id); ed.selectionChanged?.(); }
-  say(r.msg, !r.ok);
+  await runSolidJob(ed, null, 'SUPUR', (signal) => sweepCommand(doc, prof, pathId, { ...o, signal }), (_ed, r) => {
+    if (r.ok) { ed.sel.clear(); for (const id of r.ids) ed.sel.add(id); ed.selectionChanged?.(); }
+    say(r.msg, !r.ok);
+  });
 }
 
 // ---------------------------------------------------------------- TAVATANIM

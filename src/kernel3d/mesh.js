@@ -25,13 +25,15 @@ export function makeMesh(pos, tri) {
 export const triCount = (m) => (m?.tri?.length || 0) / 3;
 export const vertCount = (m) => (m?.pos?.length || 0) / 3;
 
-/** İşaretli hacim (kapalı, dışa dönük ağda pozitif) */
+/** İşaretli hacim (kapalı, dışa dönük ağda pozitif). İntegral ilk köşeye göre alınır: UTM ölçeğinde duyarlık korunur. */
 export function meshVolume(m) {
   const P = m.pos, T = m.tri;
+  if (!T.length) return 0;
+  const o = T[0] * 3, ox = P[o], oy = P[o + 1], oz = P[o + 2];
   let v = 0;
   for (let i = 0; i < T.length; i += 3) {
     const a = T[i] * 3, b = T[i + 1] * 3, c = T[i + 2] * 3;
-    const ax = P[a], ay = P[a + 1], az = P[a + 2], bx = P[b], by = P[b + 1], bz = P[b + 2], cx = P[c], cy = P[c + 1], cz = P[c + 2];
+    const ax = P[a] - ox, ay = P[a + 1] - oy, az = P[a + 2] - oz, bx = P[b] - ox, by = P[b + 1] - oy, bz = P[b + 2] - oz, cx = P[c] - ox, cy = P[c + 1] - oy, cz = P[c + 2] - oz;
     v += ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx);
   }
   return v / 6;
@@ -60,17 +62,35 @@ export function meshBBox(m) {
 }
 
 /** Hacim merkezi (kapalı ağ; hacim ≈ 0 ise kutu merkezi) */
-export function meshCentroid(m) {
-  const P = m.pos, T = m.tri;
-  let v = 0, cx = 0, cy = 0, cz = 0;
+export function meshCentroid(m) { return meshMass(m).centroid; }
+
+/**
+ * Hacim, kütle merkezi ve merkeze göre atalet tensörü (ρ = 1; Ixx = ∫(y²+z²) dV, köşe dışı −∫xy dV — src/brep/massprop.js
+ * ile aynı tanım). Dörtyüzlü toplamı ilk köşeye göre alınır, tensör paralel eksenle merkeze taşınır.
+ * @returns {{volume, centroid: number[], inertia: number[]|null}}
+ */
+export function meshMass(m) {
+  const P = m.pos, T = m.tri, o = T.length ? T[0] * 3 : 0, O = [P[o] || 0, P[o + 1] || 0, P[o + 2] || 0];
+  let v = 0;
+  const s = [0, 0, 0], q = [0, 0, 0, 0, 0, 0]; // ∫x, ∫y, ∫z · ∫xx, yy, zz, xy, yz, zx
   for (let i = 0; i < T.length; i += 3) {
     const a = T[i] * 3, b = T[i + 1] * 3, c = T[i + 2] * 3;
-    const d = (P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) - P[a + 1] * (P[b] * P[c + 2] - P[b + 2] * P[c]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c])) / 6;
+    const A = [P[a] - O[0], P[a + 1] - O[1], P[a + 2] - O[2]], B = [P[b] - O[0], P[b + 1] - O[1], P[b + 2] - O[2]], C = [P[c] - O[0], P[c + 1] - O[1], P[c + 2] - O[2]];
+    const d = (A[0] * (B[1] * C[2] - B[2] * C[1]) - A[1] * (B[0] * C[2] - B[2] * C[0]) + A[2] * (B[0] * C[1] - B[1] * C[0])) / 6;
     v += d;
-    cx += d * (P[a] + P[b] + P[c]) / 4; cy += d * (P[a + 1] + P[b + 1] + P[c + 1]) / 4; cz += d * (P[a + 2] + P[b + 2] + P[c + 2]) / 4;
+    const S = [A[0] + B[0] + C[0], A[1] + B[1] + C[1], A[2] + B[2] + C[2]];
+    for (let k = 0; k < 3; k++) {
+      s[k] += (d * S[k]) / 4;
+      const j = (k + 1) % 3;
+      q[k] += (d * (S[k] * S[k] + A[k] * A[k] + B[k] * B[k] + C[k] * C[k])) / 20;
+      q[3 + k] += (d * (S[k] * S[j] + A[k] * A[j] + B[k] * B[j] + C[k] * C[j])) / 20;
+    }
   }
-  if (Math.abs(v) < 1e-300) { const b = meshBBox(m); return b ? [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2] : [0, 0, 0]; }
-  return [cx / v, cy / v, cz / v];
+  if (Math.abs(v) < 1e-300) { const b = meshBBox(m); return { volume: v, centroid: b ? [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2] : [0, 0, 0], inertia: null }; }
+  const c = s.map((x) => x / v);
+  const xx = q[0] - v * c[0] * c[0], yy = q[1] - v * c[1] * c[1], zz = q[2] - v * c[2] * c[2];
+  const xy = q[3] - v * c[0] * c[1], yz = q[4] - v * c[1] * c[2], zx = q[5] - v * c[2] * c[0];
+  return { volume: v, centroid: c.map((x, k) => x + O[k]), inertia: [yy + zz, -xy, -zx, -xy, xx + zz, -yz, -zx, -yz, xx + yy] };
 }
 
 /**
@@ -416,7 +436,10 @@ function flatIdx(i) { return i; } // ShapeUtils numaraları dış halka + delikl
  * döndürülür (0 < angle ≤ 2π). Profil eksenin tek tarafında olmalıdır (eksen üzerindeki köşeler tek köşeye indirgenir).
  * Kısmi açıda iki uç kapak eklenir. seg: tam tur için bölüm sayısı (açıyla orantılı).
  */
-export function revolveRing(ring, p0, d, angle = TAU, seg = 48) {
+export function revolveRing(ring, p0, d, angle = TAU, seg = 48) { return revolveRings([ring], p0, d, angle, seg); }
+
+/** revolveRing'in delikli hâli: rings[0] dış halka, sonrakiler delik (tam turda iç boşluk, kısmi açıda delikli uç kapaklar) */
+export function revolveRings(rings, p0, d, angle = TAU, seg = 48) {
   const dl = Math.hypot(d[0], d[1]);
   if (!(dl > 0)) throw new Error(N_('Dönme ekseni geçersiz'));
   const ax = [d[0] / dl, d[1] / dl];
@@ -424,16 +447,21 @@ export function revolveRing(ring, p0, d, angle = TAU, seg = 48) {
   angle = Math.min(TAU, Math.abs(+angle || TAU)) * (angle < 0 ? -1 : 1);
   const full = Math.abs(Math.abs(angle) - TAU) < 1e-12;
   let scale = 1e-12;
-  for (const p of ring) scale = Math.max(scale, Math.hypot(p[0] - p0[0], p[1] - p0[1]));
-  let uv = cleanRing(ring.map((p) => [(p[0] - p0[0]) * ax[0] + (p[1] - p0[1]) * ax[1], (p[0] - p0[0]) * nx[0] + (p[1] - p0[1]) * nx[1]]), scale * 1e-12);
-  if (uv.length < 3 || Math.abs(ringArea(uv)) <= scale * scale * 1e-18) throw new Error(N_('Profil geçersiz (alan sıfır)'));
+  for (const ring of rings) for (const p of ring) scale = Math.max(scale, Math.hypot(p[0] - p0[0], p[1] - p0[1]));
+  const bad = (r) => r.length < 3 || Math.abs(ringArea(r)) <= scale * scale * 1e-18;
+  let rs = rings.map((ring) => cleanRing(ring.map((p) => [(p[0] - p0[0]) * ax[0] + (p[1] - p0[1]) * ax[1], (p[0] - p0[0]) * nx[0] + (p[1] - p0[1]) * nx[1]]), scale * 1e-12));
+  if (bad(rs[0])) throw new Error(N_('Profil geçersiz (alan sıfır)'));
+  rs = rs.filter((r, i) => !i || !bad(r));
   const tol = scale * 1e-9;
   let rmin = Infinity, rmax = -Infinity;
-  for (const p of uv) { if (p[1] < rmin) rmin = p[1]; if (p[1] > rmax) rmax = p[1]; }
+  for (const p of rs[0]) { if (p[1] < rmin) rmin = p[1]; if (p[1] > rmax) rmax = p[1]; }
   if (rmin < -tol && rmax > tol) throw new Error(N_('Profil dönme eksenini kesiyor (eksenin tek tarafında olmalı)'));
   const side = rmax > tol ? 1 : -1;
-  uv = uv.map((p) => [p[0], Math.abs(p[1]) <= tol ? 0 : p[1] * side]); // r ≥ 0
-  if (ringArea(uv) < 0) uv.reverse(); // (u, r) düzleminde CCW
+  rs = rs.map((r, i) => {
+    const q = r.map((p) => [p[0], Math.abs(p[1]) <= tol ? 0 : p[1] * side]); // r ≥ 0
+    return (ringArea(q) > 0) === (i === 0) ? q : q.reverse(); // (u, r) düzleminde dış CCW, delik CW
+  });
+  const uv = rs.flat();
   const nSeg = Math.max(3, Math.ceil((seg * Math.abs(angle)) / TAU));
   const steps = full ? nSeg : nSeg + 1;
   const W = makeWelder(0);
@@ -453,17 +481,17 @@ export function revolveRing(ring, p0, d, angle = TAU, seg = 48) {
     }));
   }
   const tri = [];
-  const L = uv.length;
   const add = (a, b, c) => { if (a !== b && b !== c && a !== c) tri.push(a, b, c); };
   for (let k = 0; k < nSeg; k++) {
     const A = idx[k], B = idx[full ? (k + 1) % nSeg : k + 1];
-    for (let i = 0; i < L; i++) {
-      const j = (i + 1) % L;
-      add(A[i], A[j], B[j]); add(A[i], B[j], B[i]);
+    let o = 0;
+    for (const r of rs) {
+      for (let i = 0; i < r.length; i++) { const p = o + i, q = o + (i + 1) % r.length; add(A[p], A[q], B[q]); add(A[p], B[q], B[p]); }
+      o += r.length;
     }
   }
   if (!full) {
-    const faces = ShapeUtils.triangulateShape(uv.map((p) => new Vector2(p[0], p[1])), []);
+    const faces = ShapeUtils.triangulateShape(rs[0].map((p) => new Vector2(p[0], p[1])), rs.slice(1).map((r) => r.map((p) => new Vector2(p[0], p[1]))));
     const s0 = idx[0], s1 = idx[steps - 1];
     for (const [a, b, c] of faces) { add(s0[a], s0[b], s0[c]); add(s1[a], s1[c], s1[b]); }
   }
