@@ -18,6 +18,7 @@ import { t, tn, tOut, parseNum } from './i18n.js';
 import { SYSVARS, formatSysvar } from './sysvars.js';
 import { rightClickAction, SHORTCUTMENU_DEFAULT, SHORTCUTMENUDURATION_DEFAULT } from './cmdkeys.js';
 import * as S from './snaps.js';
+import * as DF from './draftframe.js'; // r6: izometrik kip, SNAPANG, SNAPBASE
 import * as VPS from './vpsnap.js'; // r6: paftada görünüm penceresinden modele yakalama
 import * as TR from './tracking.js'; // Ü1.8: polar / OTRACK / PolarSnap / ızgara yakalaması
 import { prompt as askPrompt, promptTool, activeSpec, specOptions } from './prompt.js'; // Ü1.2: yapılandırılmış istem
@@ -166,6 +167,9 @@ export class Editor {
     this.snapMode = false;    // SNAPMODE (F9)
     this.snapType = 0;        // SNAPTYPE: 0 ızgara (dikdörtgen), 1 PolarSnap
     this.snapUnit = [10, 10]; // SNAPUNIT
+    this.snapStyl = 0; this.isoPair = 0; this.snapAng = 0; this.snapBase = [0, 0]; // r6: src/draftframe.js
+    this.ucsOf = new WeakMap(); // r6: her alanın (model, her pafta) kendi UCS'si
+    this.r.gridFrame = () => DF.gridFrameOf(this);
     this.polarInc = 90;       // POLARANG
     this.polarAdd = [];       // POLARADDANG (derece)
     this.polarMode = 0;       // POLARMODE bitleri (tracking.js POLARMODE_BITS)
@@ -383,7 +387,7 @@ export class Editor {
     } else this.snapCands = [];
     // Ü1.8: F9 ızgara yakalaması (SNAPTYPE 0) — SNAPUNIT adımları, UCS'de; F7 ızgara görüntüsü yakalamaz
     const gridSnapOn = this.snapMode && !this.snapType && !!(this.ptTool || this.drag?.kind === 'grip');
-    if (!this.snap && gridSnapOn) [x, y] = this.toW(TR.gridSnap(this.toU([x, y]), this.snapUnit));
+    if (!this.snap && gridSnapOn) [x, y] = this.toW(DF.frameSnap(this, this.toU([x, y])));
     // ---- Ü1.8: izleme — OTRACK iz yolları, polar ışınları ve Ortho birlikte çözülür (iki yolun kesişimi öncelikli)
     this.trackHit = null; this.polarHit = null; this.alignHit = null;
     const base = this.ptTool?.base?.() ?? (this.drag?.kind === 'grip' ? this.drag.grip.origin : null);
@@ -397,16 +401,22 @@ export class Editor {
       const tol = gridSnapOn ? 1e-9 : 8 / this.r.view.s;
       const lines = [];
       if (tracking && this.tracks?.length) {
-        const ta = !ortho && (this.polarMode & TR.POLARMODE_BITS.OTRACK_POLAR) ? this.polarAngleList(null) : [ua, ua + Math.PI / 2];
+        const ta = !ortho && (this.polarMode & TR.POLARMODE_BITS.OTRACK_POLAR) ? this.polarAngleList(null) : DF.aidAxes(this);
         lines.push(...TR.trackLines(this.tracks, ta));
       }
       if (ortho && base) {
         // Ortho: tabandan yatay/düşey; iz yolu bu doğruyu keserse kesişime oturur
-        const ub = this.toU(base), uc = this.toU([x, y]);
-        const horiz = Math.abs(uc[0] - ub[0]) > Math.abs(uc[1] - ub[1]);
-        const ol = { o: [base[0], base[1]], a: ua + (horiz ? 0 : Math.PI / 2), src: 'ortho' };
-        if (horiz) uc[1] = ub[1]; else uc[0] = ub[0];
-        [x, y] = this.toW(uc);
+        const ol = { o: [base[0], base[1]], a: 0, src: 'ortho' };
+        if (DF.isIso(this) || this.snapAng) { // r6: izometrik düzlemin / SNAPANG'ın eksenleri
+          const o = DF.orthoOn(base, [x, y], DF.aidAxes(this));
+          ol.a = o.a; [x, y] = o.p;
+        } else {
+          const ub = this.toU(base), uc = this.toU([x, y]);
+          const horiz = Math.abs(uc[0] - ub[0]) > Math.abs(uc[1] - ub[1]);
+          ol.a = ua + (horiz ? 0 : Math.PI / 2);
+          if (horiz) uc[1] = ub[1]; else uc[0] = ub[0];
+          [x, y] = this.toW(uc);
+        }
         const hit = lines.length ? TR.resolveAlignment([x, y], [ol, ...lines], tol) : null;
         if (hit?.kind === 'int' && hit.paths.includes(ol)) { x = hit.x; y = hit.y; this.alignHit = hit; }
       } else {
@@ -519,12 +529,15 @@ export class Editor {
       const p = this.tool?.pts, a = p?.at?.(-2), b = p?.at?.(-1);
       if (a && b && Math.abs(b[0] - base[0]) < 1e-12 && Math.abs(b[1] - base[1]) < 1e-12 && Math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-12) ref = Math.atan2(b[1] - a[1], b[0] - a[0]);
     }
-    return TR.polarAngles({ inc: this.polarInc || 90, add: this.polarAdd, useAdd: !!(this.polarMode & TR.POLARMODE_BITS.ADDANG), ref });
+    const list = TR.polarAngles({ inc: this.polarInc || 90, add: this.polarAdd, useAdd: !!(this.polarMode & TR.POLARMODE_BITS.ADDANG), ref });
+    if (!DF.isIso(this)) return list;
+    const iso = TR.polarAngles({ inc: 0, add: DF.ISO_DIRS, useAdd: true, ref: (this.ucs?.a || 0) + (this.snapAng || 0) }); // r6: izometrik eksenler de izlenir
+    return [...list, ...iso.filter((a) => !list.some((b) => Math.abs(Math.sin((a - b) / 2)) < 1e-9))].sort((a, b) => a - b);
   }
 
   /** UCS simgesi: orijin görünürse orijinde, değilse sol altta */
   drawUcsIcon(ctx, r) {
-    if (this.app.inLayout) return;
+    if (this.app.inLayout && !this.ucs) return; // paftada yalnız paftanın kendi UCS'si varsa
     const c = this.ucs, a = c?.a || 0;
     let [sx, sy] = c ? r.toScreen(c.o[0], c.o[1]) : [30, r.H - 70];
     const atOrigin = c && sx > 20 && sy > 20 && sx < r.W - 60 && sy < r.H - 20;
@@ -546,7 +559,12 @@ export class Editor {
   toW(u) { const c = this.ucs; if (!c) return [u[0], u[1]]; const ca = Math.cos(c.a), sa = Math.sin(c.a); return [c.o[0] + u[0] * ca - u[1] * sa, c.o[1] + u[0] * sa + u[1] * ca]; }
   toU(w) { const c = this.ucs; if (!c) return [w[0], w[1]]; const dx = w[0] - c.o[0], dy = w[1] - c.o[1], ca = Math.cos(c.a), sa = Math.sin(c.a); return [dx * ca + dy * sa, -dx * sa + dy * ca]; }
   rotU(v) { const c = this.ucs; if (!c) return v; const ca = Math.cos(c.a), sa = Math.sin(c.a); return [v[0] * ca - v[1] * sa, v[0] * sa + v[1] * ca]; }
-  setUcs(u) { this.ucs = u && (Math.abs(u.a) > 1e-12 || Math.hypot(u.o[0], u.o[1]) > 1e-12) ? u : null; this.r.ucs = this.ucs; this.r.cacheView = null; this.app.onUcs?.(this.ucs); this.r.requestOverlay?.(); this.r.request(); }
+  setUcs(u) { this.ucs = u && (Math.abs(u.a) > 1e-12 || Math.hypot(u.o[0], u.o[1]) > 1e-12) ? u : null; this.r.ucs = this.ucs; this.ucsOf.set(this.doc, this.ucs); this.r.cacheView = null; this.app.onUcs?.(this.ucs); this.r.requestOverlay?.(); this.r.request(); }
+
+  /** r6: alan değişti (Model ↔ pafta): o alanın kendi UCS'si etkinleşir (AutoCAD) */
+  restoreUcs() { this.ucsPrev = null; this.setUcs(this.ucsOf.get(this.doc) || null); }
+  /** r6: dosyaya yazılan UCS her zaman model alanınınkidir (paftadayken de) */
+  modelUcs() { return (this.app.inLayout && this.app.doc ? this.ucsOf.get(this.app.doc) : this.ucs) || null; }
 
   gridStep() { const s = this.r.view.s; let step = Math.pow(10, Math.ceil(Math.log10(25 / s))); if (step * s > 100) step /= 2; return step; }
   /** Tıklanan nokta: mıknatıs kapalıyken (AUTOSNAP 4 biti yok) imleç yerinde kalır ama yakalanan nokta verilir (AutoCAD) */
@@ -589,7 +607,8 @@ export class Editor {
         continue;
       }
       if (p.curve) { // r6: tam daire ve elipsin uç noktası yoktur (AutoCAD); yay ortaları kesin
-        if (!p.closed || e.type === 'SPLINE') { add(pts[0], pts[1], 'end'); add(pts[n - 2], pts[n - 1], 'end'); }
+        const full = p.closed || Math.hypot(pts[0] - pts[n - 2], pts[1] - pts[n - 1]) < 1e-9 * (1 + Math.abs(pts[0]) + Math.abs(pts[1]));
+        if (!full || e.type === 'SPLINE' || e.type === 'ARC') { add(pts[0], pts[1], 'end'); add(pts[n - 2], pts[n - 1], 'end'); }
         if (e.type === 'ARC' || e.type === 'ELLIPSE') { const m = S.entityShapes(e)?.[0], c = m && S.arcMid(m); if (c) add(c[0], c[1], 'mid'); }
         else if (e.type === 'SPLINE' && !p.closed) { const c = midAlong(pts); add(c[0], c[1], 'mid'); }
         continue;
@@ -713,15 +732,15 @@ export class Editor {
   hitTest(x, y, tol, filter = null) { return this.hitCandidates(x, y, tol, filter)[0]?.id ?? null; }
 
   /** Tolerans içindeki tüm nesneler (yakından uzağa) — seçim döngüsü için */
-  hitCandidates(x, y, tol, filter = null) {
+  hitCandidates(x, y, tol, filter = null, locked = false) {
     const all = [];
-    let best = null, bd = tol;
     for (const id of this.doc.query(x - tol, y - tol, x + tol, y + tol)) {
       const it = this.doc.items.get(id);
       if (filter && !filter(it)) continue;
       const b = it?.bbox;
       if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
-      if (!this.doc.isVisible(it) || this.doc.isLocked(it)) continue;
+      if (!this.doc.isVisible(it) || !!this.doc.isLocked(it) !== locked) continue;
+      let bd = Infinity;
       for (const p of it.prims) {
         if (!this.doc.primVisible(p)) continue;
         let d = Infinity;
@@ -732,20 +751,19 @@ export class Editor {
           for (const r of p.rings) d = Math.min(d, distToPolyline(x, y, r, true));
           if (d > tol && p.rings.some((r) => pointInRing(x, y, r))) d = tol * 0.9;
         }
-        if (d < bd) { bd = d; best = id; }
+        if (d < bd) bd = d;
       }
-      if (best === id) all.push({ id, d: bd });
-      else { let md = Infinity; for (const p of it.prims) { if (p.t === 'pl') md = Math.min(md, distToPolyline(x, y, p.pts, p.closed)); else if (p.t === 'text' && textHit(p, x, y)) md = Math.min(md, tol * 0.5); } if (md <= tol) all.push({ id, d: md }); }
+      if (bd <= tol) all.push({ id, d: bd });
     }
     return all.sort((a, b) => a.d - b.d);
   }
 
-  boxSelect([x0, y0, x1, y1], crossing) {
+  boxSelect([x0, y0, x1, y1], crossing, locked = false) {
     const out = [];
     for (const id of this.doc.query(x0, y0, x1, y1)) {
       const it = this.doc.items.get(id);
       const b = it?.bbox;
-      if (!b || !this.doc.isVisible(it) || this.doc.isLocked(it)) continue;
+      if (!b || !this.doc.isVisible(it) || !!this.doc.isLocked(it) !== locked) continue;
       const inside = b[0] >= x0 && b[2] <= x1 && b[1] >= y0 && b[3] <= y1;
       if (inside) { out.push(id); continue; }
       if (!crossing) continue;

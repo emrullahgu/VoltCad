@@ -320,10 +320,10 @@ test('nokta süzgeci: .X sonra (YZ gerekli) noktası → X birinciden, Y ikincid
   assert.match(prompts.at(-1), /\(Z/);
   ed.tool.onPoint([0, 0]);
   assert.deepEqual(got.at(-1), [8, 2]);
-  // FROM sürerken süzgeç reddedilir
+  // r6: FROM sürerken süzgeç iç içe çalışır (AutoCAD), FROM düşmez
   __osnap.inputHook(ed, 'FROM');
   assert.equal(__osnap.inputHook(ed, '.X'), true);
-  assert.equal(__osnap.st.chain.type, 'from');
+  assert.equal(__osnap.st.chain.type, 'filter'); assert.equal(__osnap.st.chain.up.type, 'from');
   __osnap.reset(ed);
 });
 

@@ -52,6 +52,7 @@ export const REVIEW_ALLOW = Object.freeze([
   'reactivepenaltypdf',
   // nesne yakalama (ölçümde gerekli; kullanıcı tercihi)
   'osnapdlg', 'osnapcmd', 'dsettingsdlg', // Ü1.7: DSETTINGS çizim yardımcısı ayarı (belgeyi değiştirmez)
+  'isodraftcmd', 'isoplanecmd', 'selectcmd', // r6: izometrik imleç çerçevesi ve SELECT (belgeyi değiştirmez)
   'snapcmd', 'gridcmd', 'orthocmd', // Ü1.8: SNAP / GRID / ORTHO — imleç yardımcısı (geometriye dokunmaz)
   // Ü1.4: komut satırı ayarı, geçmiş penceresi, panoya kopyalama, yerel komut günlüğü (belgeyi değiştirmez, ağa göndermez)
   'inputsearchoptions', 'textscr', 'graphscr', 'copyhist', 'logfileon', 'logfileoff',

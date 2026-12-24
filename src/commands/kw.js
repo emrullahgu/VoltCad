@@ -46,6 +46,7 @@ export const KW = {
   line: { key: 'Line', tr: 'Çizgi' },
   second: { key: 'Second', en: 'Second pt', tr: 'İkinci nokta' },
   // ELLIPSE
+  isocircle: { key: 'Isocircle', tr: 'İzodaire' }, // r6: yalnız SNAPSTYL 1 iken
   parameter: { key: 'Parameter', tr: 'Parametre' },
   included: { key: 'Included', en: 'Included angle', tr: 'Kapsanan açı' },
   rotationD: { key: 'Rotation', tr: 'Döndürme' },

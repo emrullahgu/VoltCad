@@ -14,6 +14,7 @@ export const APP_FIELDS = {
 };
 export const EDITOR_FIELDS = {
   currentLayer: '0', currentColor: 256, measure: null, prevSel: null, pickWindow: null, viewStacks: undefined, ucsPrev: null,
+  snapStyl: 0, isoPair: 0, snapAng: 0, snapBase: [0, 0], // r6: izometrik kip ve ızgara çerçevesi çizime aittir
 };
 /** Sekme değişirken yarım kalmaması gereken geçici alanlar: her zaman temizlenir */
 const EDITOR_CLEAR = { snap: null, snapCycle: null, snapCands: [], alignHit: null, hoverCands: null, hoverCycle: null, selWin: null, drag: null, trackHit: null, polarHit: null,
@@ -31,7 +32,7 @@ const ownVars = (table) => Object.values(table?.entries || {}).filter((e) => e.s
 export function captureState(H, sysvars) {
   const { app, editor: ed, renderer: r } = H;
   return {
-    app: pick(app, APP_FIELDS), editor: pick(ed, EDITOR_FIELDS), ucs: ed.ucs || null,
+    app: pick(app, APP_FIELDS), editor: pick(ed, EDITOR_FIELDS), ucs: ed.ucs || null, modelUcs: ed.modelUcs ? ed.modelUcs() : ed.ucs || null,
     view: { ...r.view }, selection: new Set(r.selection), layout: r.layout || null,
     project: H.project?.() ?? null, plot: pick(H.tabCore?.plotState?.() || {}, PLOT_FIELDS),
     vars: Object.fromEntries(ownVars(sysvars).map((e) => [e.name, e.value])),

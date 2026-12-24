@@ -56,7 +56,7 @@ export const MENUS = Object.freeze([
     L(N_('Karşılaştır ve sürümler'), ['COMPARE', 'REVETKI', 'REVISION', 'SURUM', 'GECMIS', 'PRECHECK']), L(N_('Sayım ve veri'), ['COUNT', 'COUNTTABLE', 'VERITABLO', 'BLOKLASTIR', 'BLOKLASTIRTUMU']), '-',
     L(N_('LISP, betik ve makro'), [['APPLOAD', N_('LISP / DCL yükle…')], ['SCRIPT', N_('Betik çalıştır (.scr)…')], '-', 'ACTRECORD', 'ACTSTOP', 'ACTPLAY', 'ACTMANAGER']), 'PLUGINS',
     L(N_('Yapay zekâ ajanı'), ['AJAN', 'AJANSAGLAYICI', 'AJANGIZLILIK', 'AJANARACLARI', 'AJANELEKTRIK']), '-',
-    'KISAYOL', ['DSETTINGS', N_('Çizim yardımcısı ayarları…')], 'OSNAP', 'QPROPS', 'SYSVARMONITOR',
+    'KISAYOL', ['DSETTINGS', N_('Çizim yardımcısı ayarları…')], 'OSNAP', ['ISODRAFT', N_('İzometrik çizim kipi')], 'QPROPS', 'SYSVARMONITOR',
     L(N_('Bakım ve tanılama'), ['DXFPASS', ['DXFUYUM', N_('DXF uyumluluğu…')], 'ACISRAPOR', 'KIMLIK', 'BELLEKBUTCE', 'OCCT', ['MISSINGFONTS', N_('Eksik yazı tipleri…')]]), ['DIL', N_('Arayüz dili (Language)…')], '-', ['CUI', N_('Arayüzü özelleştir…')], ['OPTIONS', N_('Seçenekler…')], { label: N_('Diğer'), dynamic: 'rest' },
   ] },
   { id: 'draw', label: N_('Çiz'), items: [

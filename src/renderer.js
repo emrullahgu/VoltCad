@@ -10,6 +10,7 @@ import { hatchGradientStyle, drawHatchSegments } from './hatchdraw.js';
 import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
 import { withVpLayers } from './vplayers.js'; // u2-10a
 import { gridSpacing } from './tracking.js'; // Ü1.8: GRIDUNIT
+import { gridLines } from './draftframe.js';
 import { shxEnabled, layoutShx, mappedTtf } from './shx/registry.js'; // u2-9-shx-font: tek çizgili SHX yazısı
 
 /**
@@ -468,6 +469,11 @@ export class Renderer {
     if (!(x0 + step > x0 && x1 + step > x1 && y0 + stepY > y0 && y1 + stepY > y1)) return;
     ctx.save(); ctx.strokeStyle = this.colors?.grid || (dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.07)'); ctx.lineWidth = 1;
     ctx.beginPath();
+    const fr = this.gridFrame?.(); // r6: izometrik / SNAPANG / SNAPBASE
+    if (fr) {
+      for (const [xa, ya, xb, yb] of gridLines(fr, step, stepY, [cx - W / 2 / s, cy - H / 2 / s, x1, y1])) { ctx.moveTo((xa - cx) * s + W / 2, H / 2 - (ya - cy) * s); ctx.lineTo((xb - cx) * s + W / 2, H / 2 - (yb - cy) * s); }
+      ctx.stroke(); ctx.restore(); return;
+    }
     const u = this.ucs;
     if (u && Math.abs(Math.sin(u.a)) > 1e-9) {
       // UCS'ye hizalı ızgara: görünüm köşelerinin UCS karşılıklarından aralık
@@ -520,8 +526,10 @@ export class Renderer {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.hover != null && !this.selection.has(this.hover)) {
-      const it = (this.layout?.paperDoc || this.doc).items.get(this.hover);
-      if (it) {
+      const more = this.hoverMore?.includes(this.hover) ? this.hoverMore : [this.hover]; // r6: grup seçimi açıksa grubun tümü
+      for (const hid of more) {
+        const it = (this.layout?.paperDoc || this.doc).items.get(hid);
+        if (!it) continue;
         ctx.save(); ctx.strokeStyle = 'rgba(77,163,255,.9)'; ctx.lineWidth = 2.5;
         const path = new Path2D();
         for (const p of it.prims) {

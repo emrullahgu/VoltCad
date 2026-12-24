@@ -137,7 +137,7 @@ test('komut seçenekleri: AÇ/KAPAT, aralık, nX, En-boy, Tür, Yakalama; Türk�
   assert.equal(parseSnapGridOpt('ENBOY').kind, 'aspect'); assert.equal(parseSnapGridOpt('a').kind, 'aspect');
   assert.equal(parseSnapGridOpt('tür').kind, 'type'); assert.equal(parseSnapGridOpt('t', 'GRID').kind, 'bad');
   assert.equal(parseSnapGridOpt('s', 'GRID').kind, 'snap'); assert.equal(parseSnapGridOpt('yakalama', 'GRID').kind, 'snap');
-  assert.equal(parseSnapGridOpt('d', 'GRID').kind, 'unsupported'); assert.equal(parseSnapGridOpt('style').kind, 'unsupported');
+  assert.equal(parseSnapGridOpt('d', 'GRID').kind, 'unsupported'); assert.equal(parseSnapGridOpt('style').kind, 'style');
   assert.equal(parseSnapType('p'), 1); assert.equal(parseSnapType('KUTUPSAL'), 1); assert.equal(parseSnapType('ızgara'), 0); assert.equal(parseSnapType('g'), 0); assert.equal(parseSnapType('q'), null);
 });
 

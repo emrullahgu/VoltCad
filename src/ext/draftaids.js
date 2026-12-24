@@ -3,7 +3,7 @@
 // durum düğmeleri ve tercihler app.onDraftingChange ile yenilenir. Seçenek çözümü saf: src/tracking.js.
 import { registerCommand, registerAction } from '../ext-api.js';
 import { SYSVARS } from '../sysvars.js';
-import { parseOnOff, parseSnapGridOpt, parseSnapType } from '../tracking.js';
+import { parseOnOff, parseSnapGridOpt, parseSnapType, parseSnapStyle } from '../tracking.js';
 import { t } from '../i18n.js';
 
 registerCommand(['SNAP', 'SN', 'ADIMYAKALAMA'], 'snapcmd');
@@ -37,7 +37,7 @@ async function askAspect(ed, cur, positive) {
 /** SNAP: aralık ya da [AÇ (ON)/KAPAT (OFF)/En-boy (A)/Tür (T)] */
 async function snapCmd(ed) {
   const u = gv(ed, 'SNAPUNIT') || [10, 10];
-  const s = await ask(ed, t('SNAP — Yakalama aralığını belirtin veya [AÇ (ON) / KAPAT (OFF) / En-boy (A) / Tür (T)] <{v}>:', { v: fmtN(u[0]) }));
+  const s = await ask(ed, t('SNAP — Yakalama aralığını belirtin veya [AÇ (ON) / KAPAT (OFF) / En-boy (A) / Stil (S) / Tür (T)] <{v}>:', { v: fmtN(u[0]) }));
   if (s == null || !String(s).trim()) return;
   const o = parseSnapGridOpt(s, 'SNAP');
   try {
@@ -54,7 +54,20 @@ async function snapCmd(ed) {
       ed.app.message(ty ? t('Yakalama türü: PolarSnap') : t('Yakalama türü: ızgara'));
       return;
     }
-    if (o.kind === 'unsupported') { ed.app.message(t('Bu seçenek desteklenmiyor (yalnız dikdörtgen yakalama stili)'), true); return; }
+    if (o.kind === 'style') { // r6
+      const r = await ask(ed, t('Yakalama stilini girin [Standart (S) / İzometrik (I)] <{v}>:', { v: gv(ed, 'SNAPSTYL') === 1 ? t('İzometrik') : t('Standart') }));
+      if (r == null || !String(r).trim()) return;
+      const y = parseSnapStyle(r);
+      if (y == null) { ed.app.message(t('Geçersiz giriş: {input}', { input: r }), true); return; }
+      const v = await ask(ed, t('Düşey aralığı belirtin <{v}>:', { v: fmtN(u[1]) }));
+      if (v == null) return;
+      const n = String(v).trim() ? num(v) : u[1];
+      if (!(n > 0)) { ed.app.message(t('Geçersiz aralık: {s}', { s: v }), true); return; }
+      sv(ed, 'SNAPUNIT', y ? [n, n] : [u[0], n]); sv(ed, 'SNAPSTYL', y); sv(ed, 'SNAPMODE', 1);
+      ed.app.message(y ? t('Yakalama stili: izometrik (düzlem: F5)') : t('Yakalama stili: standart'));
+      return;
+    }
+    if (o.kind === 'unsupported') { ed.app.message(t('Bu seçenek desteklenmiyor'), true); return; }
     ed.app.message(t('Geçersiz yakalama seçeneği: {s}', { s }), true);
   } catch (err) { ed.app.message(err.message, true); }
 }

@@ -152,6 +152,7 @@ export function applyWindow(ed, a, b, shift = false, force = null) {
   const box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
   ed._lastClick = null;
   commitPick(ed, ed.boxSelect(box, crossing), { shift, area: crossing ? box : null });
+  if (isSelecting(ed)) sayLocked(ed, ed.boxSelect(box, crossing, true).length); // r6
 }
 /** Çokgen, çit ya da kement: mode 'window' | 'crossing' | 'fence' */
 export function applyPoly(ed, pts, mode, shift = false) {
@@ -258,6 +259,13 @@ export function pointerUp(ed, d, p, e = {}) {
 /** Yazılan nokta: tıklama gibi — nesne varsa seçilir, yoksa pencerenin ilk köşesidir */
 export const pickAt = (ed, p) => click(ed, p, ed.r.toScreen(p[0], p[1]), { shift: false, touch: false });
 
+/** r6: kilitli katmandaki nesneler seçilmez; kullanıcı nedenini görür (AutoCAD "n were on a locked layer") */
+const sayLocked = (ed, n) => { if (n) ed.app.message?.(tn('{n} nesne kilitli katmanda', n), true); };
+/** İmleç altında (çizgi / yazı) yalnız kilitli katmandaki nesne: dolgu ve altlık içinde pencere başlatmayı engellemez */
+export function lockedAt(ed, x, y, tol) {
+  const id = ed.hitCandidates(x, y, tol, (it) => it.prims.some((p) => p.t === 'pl' || p.t === 'text') && !it.prims.some((p) => p.t === 'fill' || p.t === 'img'), true)[0]?.id;
+  return id != null && ed.doc.isLocked(ed.doc.items.get(id)) ? id : null;
+}
 function click(ed, w, at, { shift, touch }) {
   if (touch && windowActive(ed)) { finishWindow(ed, w, false); return; }
   if (SO.methodClick(ed, w)) return;
@@ -265,6 +273,7 @@ function click(ed, w, at, { shift, touch }) {
   const cands = touch ? ed.hitCandidates(w[0], w[1], ed.tol(14)).map((c) => c.id) : pickCandidates(ed, w[0], w[1], ed.tol(pickPx()));
   if (!cands.length) {
     ed._lastClick = null;
+    if (!touch && lockedAt(ed, w[0], w[1], ed.tol(pickPx())) != null) { sayLocked(ed, 1); return; }
     if (!touch && windowOn() && sv('PICKDRAG') !== 1) { startWindow(ed, w, { shift }); return; }
     if (solo || (!isSelecting(ed) && !sv('PICKADD') && !shift)) { ed.sel.clear(); ed.selectionChanged(); }
     return;
@@ -315,8 +324,12 @@ export function updateHover(ed, [sx, sy]) {
   let cands = pickCandidates(ed, x, y, ed.tol(pickPx()));
   if (SO.session(ed)?.mode === 'remove') cands = cands.filter((id) => ed.sel.has(id)); // Çıkar: yalnız seçili nesneler vurgulanır
   ed.hoverCands = cands.length > 1 ? cands : null;
+  ed.hoverLocked = !cands.length && !!(sv('SELECTIONPREVIEW') & (isSelecting(ed) ? 2 : 1)) && lockedAt(ed, x, y, ed.tol(pickPx())) != null;
   const show = sv('SELECTIONPREVIEW') & (isSelecting(ed) ? 2 : 1);
-  ed.r.hover = hoverCycleId(ed) ?? (show ? cands[0] ?? null : null);
+  const old = ed.r.hover, now = hoverCycleId(ed) ?? (show ? cands[0] ?? null : null);
+  ed.r.hover = now;
+  if (now == null) ed.r.hoverMore = null;
+  else if (now !== old || !ed.r.hoverMore) { const g = expand(ed, [now]); ed.r.hoverMore = g.length <= 500 ? g : [now]; } // r6: tık grubun tümünü seçecekse tümü vurgulanır
 }
 const hoverCycleId = (ed) => (ed.hoverCycle && ed.hoverCycle.doc === ed.doc ? ed.hoverCycle.ids[ed.hoverCycle.i] : null);
 
@@ -447,6 +460,14 @@ export function drawSelectionOverlay(ctx, r, ed) {
     ctx.strokeStyle = rgba(col, 1);
     if (crossing) ctx.setLineDash([5, 4]);
     ctx.strokeRect(x + 0.5, y + 0.5, w, h);
+    ctx.restore();
+  }
+  if (idle && !d && !a && !m && ed.cursorScreen && ed.hoverLocked) { // r6: kilitli katman simgesi (asma kilit)
+    const [x, y] = ed.cursorScreen;
+    ctx.save();
+    ctx.strokeStyle = '#e0a030'; ctx.fillStyle = '#e0a030'; ctx.lineWidth = 1.5;
+    ctx.fillRect(x + 12, y - 16, 10, 8);
+    ctx.beginPath(); ctx.arc(x + 17, y - 16, 3, Math.PI, 0); ctx.stroke();
     ctx.restore();
   }
   // seçim döngüsü simgesi: imleç altında birden çok nesne var

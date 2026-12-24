@@ -38,6 +38,7 @@ import { onGeometryMessage, failGeometry, adoptWorkerGeometry, geomWorkerEnabled
 // eklentiler: yalnız kayıt yapar (bkz. ext-api.js)
 import.meta.glob('./ext/*.js', { eager: true });
 import { scalePicker } from './ext/scalelist.js';
+import { isoMenuItems } from './ext/isodraft.js';
 import { formatN } from './scalelist.js';
 import { isMod, undoRedoOf, isMacCtrlClick, isMac } from './platform.js';
 import { previousIds, savePrevious, isSelecting } from './selectobj.js'; // Ü3.2
@@ -331,7 +332,8 @@ document.addEventListener('contextmenu', (e) => {
   } else if (k === 'snap') {
     items = [
       { label: t('Polar yakalama (PolarSnap)'), on: editor.snapType === 1, run: () => { setSv('SNAPTYPE', 1); if (!editor.snapMode) setSv('SNAPMODE', 1); } },
-      { label: t('Izgara yakalaması'), on: editor.snapType !== 1, run: () => { setSv('SNAPTYPE', 0); if (!editor.snapMode) setSv('SNAPMODE', 1); } },
+      { label: t('Izgara yakalaması'), on: editor.snapType !== 1 && editor.snapStyl !== 1, run: () => { setSv('SNAPSTYL', 0); setSv('SNAPTYPE', 0); if (!editor.snapMode) setSv('SNAPMODE', 1); } },
+      ...isoMenuItems(editor), // r6
       '-', { label: t('Yakalama ayarları…'), run: () => draftingSettings('snap') },
     ];
   } else if (k === 'grid') items = [{ label: t('Izgara ayarları…'), run: () => draftingSettings('snap') }];
@@ -831,7 +833,7 @@ function askHatch({ scale }) {
 }
 
 // ---------- VoltCAD projesi (.vcad) ----------
-function vcadData() { return doc.toNative({ panel: panelData, panels: panelProject, ucs: editor.ucs || null, view: renderer.view, app: 'VoltCAD', saved: new Date().toISOString() }); }
+function vcadData() { return doc.toNative({ panel: panelData, panels: panelProject, ucs: editor.modelUcs(), view: renderer.view, app: 'VoltCAD', saved: new Date().toISOString() }); }
 function vcadJson() { return JSON.stringify(vcadData()); }
 async function openVcad(name, buffer, path = null) {
   if (!(await openTarget(path))) return;
@@ -989,6 +991,7 @@ function setLayout(i) {
     renderer.layout = { name: L.name, paperDoc: pd, viewports: L.viewports, limits: layoutLimits(L, pd) };
     editor.sel.clear();
   }
+  editor.restoreUcs(); // r6: her alanın kendi UCS'si
   renderLayoutTabs();
   renderer.zoomExtents();
   app.prompt(app.inLayout ? t('Pafta: {name} — {n} pencere (MV: yeni pencere, pencereye çift tık: ölçek/merkez)', { name: doc.layouts[i].name, n: doc.layouts[i].viewports.length }) : t('Komut:'));
@@ -1001,7 +1004,7 @@ function renderLayoutTabs() {
     ...ls.map((L, i) => h('button', { class: 'ltab' + (app.inLayout && app.layoutIndex === i ? ' active' : ''), title: `${L.viewports.length} pencere`, onclick: () => setLayout(i) }, L.name)),
     h('button', { class: 'ltab', title: t('Yeni pafta (LAYOUTNEW)'), onclick: () => app.layoutNew() }, '+'));
 }
-onDoc((k, info) => { if (k === 'load' && !info?.switch) { renderer.layout = null; app.inLayout = false; app.layoutIndex = -1; renderLayoutTabs(); } });
+onDoc((k, info) => { if (k === 'load' && !info?.switch) { const lay = app.inLayout; renderer.layout = null; app.inLayout = false; app.layoutIndex = -1; if (lay) editor.restoreUcs(); renderLayoutTabs(); } });
 
 // ---------- PUBLISH: tüm paftalar tek PDF ----------
 function paperFor(w, h) {
