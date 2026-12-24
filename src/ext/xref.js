@@ -9,6 +9,7 @@
 //   XRELOAD / XYENILE, XUNLOAD / XBOSALT, XDETACH / XAYIR, XKAT / XBAGLA (tümünü bağla iletişim kutusu)
 //   XCLIP / XC / XKIRP                                kırpma sınırı [ON/OFF/Delete/generate Polyline/New boundary]
 // Sistem değişkenleri: VISRETAIN (0/1), XCLIPFRAME (0/1/2), XREFTYPE (0 Ekli / 1 Bindirme).
+import { fileLoss, showOpenGuard } from './openguard.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerLoadHook, registerNativeHook,
   registerDxfWriter, registerDxfFinalizer, registerDxfPrepare, registerXdataField, registerSysvar, getSysvar, registerInit, registerSavePathHook,
@@ -300,7 +301,7 @@ async function parseFile(f, doc = model()) {
   const hash = fnv1a(bytes);
   if (!desk()) cachePut(doc, f, hash); // web: oturum içi önbellek
   const res = await app.parseCad(f.name, f.data.slice(0)); // tampon işçiye aktarılır (asıl kopya korunur)
-  return { db: res.db, hash, size: bytes.length };
+  return { db: res.db, hash, size: bytes.length, loss: fileLoss(f.name, res.db) };
 }
 
 /**
@@ -308,10 +309,11 @@ async function parseFile(f, doc = model()) {
  * chain: döngüsel başvuru denetimi için okunan dosya yolları.
  */
 async function prepare(doc, name, f, parsed = null, { chain = [], depth = 0, taken = new Set(), shared = [], done = new Set(), host = hostPath(), fresh = false } = {}) {
-  const { db, hash, size } = parsed || (await parseFile(f, doc));
+  const { db, hash, size, loss } = parsed || (await parseFile(f, doc));
   if (!depth) { taken.add(name.toUpperCase()); if (host && desk()) chain = [host]; } // ana çizimin kendisi de zincirdedir
   done.add(name);
   applyFileClips(db, [db.entities, ...(db.blocks || []).map((b) => b.entities)]); // dosyanın kendi içindeki kırpılmış eklemeler
+  if (!parsed && loss.length) showOpenGuard(loss, H()); // eksik okunan referans sessiz kalmasın
   const content = buildXrefContent(db, name, { doc, takenNames: taken, parentPath: f.path || null, shared });
   const items = [{ name, content, meta: { found: f.path || null, file: f.name, hash, size, loadedAt: new Date().toISOString() } }];
   const missing = [];
@@ -454,6 +456,7 @@ async function attachFlow(prefile = null, { overlay = null } = {}) {
   let parsed;
   try { parsed = await parseFile(f, doc); } catch (err) { busy(false); msg(t('Dış referans okunamadı: {message}', { message: err.message }), true); return; }
   busy(false);
+  if (parsed.loss.length) await showOpenGuard(parsed.loss, h);
   // aynı dosya zaten bağlı mı
   let existing = null;
   for (const [n, b] of xrefBlocks(doc)) {

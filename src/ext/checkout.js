@@ -7,6 +7,7 @@ import { registerCommand, registerAction, registerMenuItem, getHost, onActiveDoc
 import { CadDocument } from '../document.js';
 import { docPathOf, samePath, baseName, parsePrefs, DEFAULT_PREFS, badgeModel, lockPrompt, changePrompt, diffEntities, diffSummary, fmtTime, fmtBytes } from '../checkout.js';
 import { t } from '../i18n.js';
+import { fileLoss, noticeLoss } from './openguard.js';
 
 const PREF_KEY = 'voltcad.checkout';
 const WEB_MSG = t('Dosya kilidi ve dış değişiklik izleme yalnız masaüstü (Windows) sürümünde çalışır — tarayıcı diskteki dosyaya erişemez.');
@@ -271,7 +272,11 @@ async function loadDiskDoc(name, buffer) {
     const o = JSON.parse(new TextDecoder('utf-8').decode(new Uint8Array(buffer)));
     if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
     d.loadNative(o, name);
-  } else d.load(await parseInWorker(name, buffer), name);
+  } else {
+    const db = await parseInWorker(name, buffer);
+    await noticeLoss(fileLoss(name, db)); // yarım dosyada eksik nesneler "yalnız sizde" görünür
+    d.load(db, name);
+  }
   return d;
 }
 const entitiesOf = (doc) => { const ids = doc.order.filter((id) => doc.items.has(id)); return { ids, list: ids.map((id) => doc.items.get(id).e) }; };

@@ -27,6 +27,7 @@ import { idbStore, memoryStore } from '../histstore.js';
 import { listVersionsFor, loadVersion } from '../versions.js';
 import { ensureUid } from '../uid.js';
 import { contentLoadSteps, loadQuiet } from '../quietload.js';
+import { fileLoss, noticeLoss } from './openguard.js';
 
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc;
@@ -180,18 +181,21 @@ async function otherFromFile(f) {
   const res = await app.parseCad(f.name, buf.slice(0));
   const d = new CadDocument();
   loadQuiet(d, res.db, f.name, await contentLoadSteps()); // genel yükleme kancaları çalışmaz (src/quietload.js)
-  return { doc: d, panels: null };
+  return { doc: d, panels: null, loss: fileLoss(f.name, res.db) };
 }
 async function compareFile(f) {
   if (!f) return;
   if (H()?.app?.inLayout) { msg(t('Karşılaştırma model alanında yapılır — Model sekmesine geçin'), true); return; }
   busy(true, t('{name} karşılaştırma için okunuyor…', { name: f.name }));
+  let loss = null;
   try {
-    const { doc, panels } = await otherFromFile(f);
+    const o = await otherFromFile(f), { doc, panels } = o;
+    loss = o.loss;
     busy(true, t('Karşılaştırılıyor…'));
     await new Promise((r) => setTimeout(r, 16));
     await startWith({ kind: 'file', name: f.name, path: f.path || null }, doc, panels);
   } catch (err) { console.error(err); msg(t('Karşılaştırılamadı: {msg}', { msg: err.message }), true); } finally { busy(false); }
+  await noticeLoss(loss); // yarım dosyada eksik nesneler "silinmiş" görünür
 }
 
 let storeP = null;

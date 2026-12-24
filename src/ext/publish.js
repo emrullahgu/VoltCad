@@ -7,6 +7,7 @@
 // Ağ erişimi yok: her şey bu cihazda üretilir; sistem yazı tipi yalnız okunur (electron/ipc/fonts.cjs).
 import { registerCommand, registerAction, registerExportItem, getHost, extData, registry as EXT } from '../ext-api.js';
 import { t } from '../i18n.js';
+import { fileLoss, noticeLoss } from './openguard.js';
 import { plotPdfMulti } from '../pdf.js';
 import { systemFonts, readSystemFont, fontFromBytes, autoFonts, embedAll, resolveImage, resetAutoFont, FONT_PREF } from './plotfont.js'; // r5-plot: yazı tipi seçimi PLOT ile ortak
 import { docPageSetups, isModelSetup } from '../plot/pagesetup.js';
@@ -77,7 +78,7 @@ async function loadDrawing(f) {
   loadQuiet(d, res.db, f.name, await publishLoadSteps());
   let xrefs = [];
   try { const { resolveXrefsOf } = await import('./xref.js'); xrefs = await resolveXrefsOf(d, res.db, f.path || null); } catch (err) { console.warn('PUBLISH: dış referans', f.name, err); }
-  return { doc: d, xrefs, hasXref: xrefBlocks(d).size > 0 };
+  return { doc: d, xrefs, loss: fileLoss(f.name, res.db), hasXref: xrefBlocks(d).size > 0 };
 }
 /** Seçilen dosyayı oturum listesine koyar; dönüş: anahtar (masaüstü: yol, web: ad + içerik özeti) */
 async function addFile(fl) {
@@ -160,12 +161,14 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
     const zip = zipSync(files, { level: 0 });
     file = await host.saveBlob(`${baseOf(curName)}_yayin.zip`, new Blob([zip], { type: 'application/zip' }), 'application/zip', [{ name: 'ZIP', extensions: ['zip'] }]);
   }
-  const xrefs = [], stale = [];
+  const xrefs = [], stale = [], loss = [];
   for (const [k, d] of loaded) {
     if (d?.xrefs?.length) xrefs.push(...d.xrefs.map((n) => `${baseOf(k)}: ${n}`));
     if (d?.stale) stale.push(baseOf(k));
+    if (d?.loss?.length) loss.push(...d.loss);
   }
-  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded ? chosen.map((x) => x.label).join(', ') : null, missing: missing.join(''), xrefs, stale, stylesMissing: job.stylesMissing, setupsMissing: job.setupsMissing };
+  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded ? chosen.map((x) => x.label).join(', ') : null, missing: missing.join(''), xrefs, stale, stylesMissing: job.stylesMissing, setupsMissing: job.setupsMissing, loss };
+
 }
 
 // ---------------------------------------------------------------- diyalog
@@ -228,6 +231,7 @@ async function openPublish() {
         const key = await addFile(fl);
         const d = S.docs.get(key);
         if (d.xrefs?.length) host.toast(t('{name}: bulunamayan dış referanslar içeriksiz basılır: {list}', { name: fl.name, list: d.xrefs.join(', ') }), true);
+        await noticeLoss(d.loss); // diyalog açık: ileti olarak
         list.push(...sheetsForDoc(d.doc, { src: 'file', file: key, includeModel: options.includeModel, name: fl.name }));
         render();
       } catch (err) { console.error(err); host.toast(t('Çizim eklenemedi: {msg}', { msg: err.message }), true); }
@@ -332,6 +336,7 @@ async function openPublish() {
             if (r.setupsMissing.length) host.toast(t('Çizimde bulunmayan sayfa ayarı yerine paftanın kendi ayarı kullanıldı: {list}', { list: r.setupsMissing.join(', ') }), true);
             if (r.stale.length) host.toast(t('Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}', { list: r.stale.join(', ') }), true);
             resolve(r); close();
+            await noticeLoss(r.loss); // eksik okunan çizim basıldı: kapatılana kadar durur
           } catch (err) { console.error(err); host.toast(t('PUBLISH başarısız: {msg}', { msg: err.message }), true); }
           finally { btn.disabled = false; }
         } }, t('Yayınla'))));

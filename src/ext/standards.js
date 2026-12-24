@@ -8,6 +8,7 @@ import {
   problemIds, reportCsv, reportHtml, newViolations, setDimStyleTable, KIND_LABEL, FILE_EXT, key,
 } from '../standards.js';
 import { t, tn, getLang } from '../i18n.js';
+import { fileLoss, noticeLoss } from './openguard.js';
 
 const KEY = 'standards';
 const store = () => {
@@ -74,6 +75,7 @@ async function loadStandardFile() {
   if (ext === FILE_EXT || ext === 'json') return { name: f.name, source: ext, std: parseStandard(decode(f.data), base) };
   if (!['dwg', 'dxf', 'dws'].includes(ext)) throw new Error(t('Desteklenmeyen dosya: {name}', { name: f.name }));
   const db = await parseCad(ext === 'dws' ? base + '.dwg' : f.name, f.data);
+  await noticeLoss(fileLoss(f.name, db));
   return { name: f.name, source: ext, std: standardFromDb(db, base) };
 }
 function attach(entry) {
