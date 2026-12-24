@@ -1,5 +1,6 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
 import { annoIns } from './anno/insert.js'; // açıklayıcı blok
+import { currentTextStyle, textFromStyle } from './text/curstyle.js'; // r5
 import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as scaleM } from './geometry.js';
 import { registry as EXT, pointerFiltered, holdTabs } from './ext-api.js';
 import { CAD_SANS } from './fontstack.js';
@@ -18,6 +19,8 @@ import { freshIdentity } from './dxfident.js';
 import { bulgePolyInfo } from './measuregeom.js';
 import { findBoundary } from './boundary.js';
 import * as GT from './griptool.js'; // Ü3.3: tutamaçlar ve sıcak tutamaç kipleri
+import { nativizeMLeader } from './mleader.js'; // d3b/annot
+
 import * as i18n from './i18n.js';
 import { t, tn, tOut, parseNum } from './i18n.js';
 import { SYSVARS, formatSysvar } from './sysvars.js';
@@ -1399,8 +1402,8 @@ const TOOLS = {
         ed.app.textHeight = res.height;
         const lines = res.text.split('\n');
         const ents = lines.length > 1
-          ? [{ type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x: p[0], y: p[1], z: 0 }, textHeight: res.height, rectWidth: 0, attachmentPoint: 1, text: lines.join('\\P'), rotation: (res.rotation * Math.PI) / 180, styleName: 'Standard', lineSpacing: 1 }]
-          : [{ type: 'TEXT', ...ed.newEntityProps(), text: res.text, startPoint: { x: p[0], y: p[1] }, endPoint: { x: 0, y: 0 }, textHeight: res.height, rotation: (res.rotation * Math.PI) / 180, xScale: 1, halign: 0, valign: 0, styleName: 'Standard' }];
+          ? [{ type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x: p[0], y: p[1], z: 0 }, textHeight: res.height, rectWidth: 0, attachmentPoint: 1, text: lines.join('\\P'), rotation: (res.rotation * Math.PI) / 180, styleName: currentTextStyle(ed.doc), lineSpacing: 1 }]
+          : [{ type: 'TEXT', ...ed.newEntityProps(), text: res.text, startPoint: { x: p[0], y: p[1] }, endPoint: { x: 0, y: 0 }, textHeight: res.height, rotation: (res.rotation * Math.PI) / 180, halign: 0, valign: 0, ...textFromStyle(ed.doc) }];
         ed.doc.addEntities(t('Yazı'), ents);
       }
       ed.finishTool();
@@ -1814,7 +1817,7 @@ const TOOLS = {
   }),
 
   dimlin: (ed) => CD.linearDimTool(ed, false), dimal: (ed) => CD.linearDimTool(ed, true), // src/commands/dims.js
-  dimrad: (ed) => CD.radialDimTool(ed, 'rad'), dimdia: (ed) => CD.radialDimTool(ed, 'dia'),
+  dimrad: (ed) => CD.radialDimTool(ed, 'rad'), dimdia: (ed) => CD.radialDimTool(ed, 'dia'), dimjogged: (ed) => CD.radialDimTool(ed, 'jog'),
   dimang: CD.angularDimTool, dimarc: CD.arcLengthDimTool, dimord: CD.ordinateDimTool, donut: CD.donutTool,
 
   // matchprop (ÖZELLİK EŞLE): src/ext/geomtools.js — Ayarlar (A) seçeneği ve pencere ile hedef seçimiyle
@@ -2055,7 +2058,7 @@ function textHit(p, x, y) {
   const w = p.str.length * p.h * 0.85 * Math.abs(p.wf || 1);
   const u0 = p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0;
   const v0 = p.va === 'middle' ? -p.h / 2 : p.va === 'top' ? -p.h : -p.h * 0.25;
-  return u >= u0 && u <= u0 + w && v >= v0 && v <= v0 + p.h * 1.25;
+  return u >= Math.min(u0, u0 + w) && u <= Math.max(u0, u0 + w) && v >= v0 && v <= v0 + p.h * 1.25;
 }
 
 export { cleanMText, fmt };

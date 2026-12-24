@@ -5,15 +5,17 @@
 //   DBA / DCO  son (veya seçilen) doğrusal/hizalı/açısal/koordinat ölçüden zincir; S taban ölçüsü seç · U geri al
 //   QDIM  seçili geometri → C sürekli · S kademeli · B taban · O koordinat · R yarıçap · D çap · P referans noktası
 //   DIMDLI  taban çizgisi aralığı (0: otomatik = 1,5 × ölçü yazı yüksekliği)
-import { dimIsUnit, dimAngleText } from '../units.js';
-import { dimText } from '../geometry.js';
+import { dv } from '../dim/vars.js';
 import { registerCommand, registerTool, registerMenuItem, getHost } from '../ext-api.js';
 import { linePath, previewEntity, drawLabel } from '../editor.js';
 import { polySegmentAt } from '../measuregeom.js';
 import {
   analyzePick, pickLabel, lineDimMode, autoRotation, linearDim, radialDim, arcLengthDim, arcAngleDim, angularLinesDim, angular3Dim,
   ordinateDim, ordinateAxis, isChainable, startChain, chainNext, styleOf, dliOf, qdimCollect, qdimBuild, QDIM_MODES, dimValue,
+  dimValueText,
 } from '../smartdim.js';
+import { effectiveStyle, setOverride } from '../dimstyle.js';
+import { addDimensions, manualTextPosition, positionedText } from '../dim/create.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 
 const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
@@ -56,11 +58,15 @@ export function curProps(ed) {
 
 /** DIMDLI (0/boş: otomatik) */
 export function getDli(ed) {
+  const md = getHost()?.modelDoc || ed.doc;
+  if (md?._dimStyles) { const st = effectiveStyle(md); if (st.DIMDLI > 0) return st.DIMDLI * (st.DIMSCALE || 1); } // stil değeri (AutoCAD) önceliklidir
   const v = ed.app?.dimStyle?.dli;
   if (v != null) return +v || 0;
   try { return +(globalThis.localStorage?.getItem(DLI_KEY) || 0) || 0; } catch { return 0; }
 }
 function setDli(ed, v) {
+  const md = getHost()?.modelDoc || ed.doc;
+  if (md?._dimStyles) setOverride(md, 'DIMDLI', v / (effectiveStyle(md).DIMSCALE || 1));
   ed.app.dimStyle = { ...(ed.app.dimStyle || {}), dli: v };
   try { globalThis.localStorage?.setItem(DLI_KEY, String(v)); } catch { /* yok say */ }
 }
@@ -78,7 +84,7 @@ export function lastDim(ed) {
 }
 
 function addDims(ed, label, ents, made) {
-  const ids = ed.doc.addEntities(label, ents);
+  const ids = addDimensions(ed.doc, label, ents);
   if (ids?.length) made?.push(ids);
   return ids;
 }
@@ -125,7 +131,7 @@ function drawPick(ctx, r, pk) {
   ctx.restore();
 }
 const prev = (ctx, r, ed, e) => { if (e) previewEntity(ctx, r, ed, e); };
-const valText = (e) => { const v = dimValue(e); if (v == null) return ''; return e._kind === 'ang' ? (e._aunit ? dimAngleText(v, e._aunit, e._aprec ?? 0, e._dsep) : `${fmt(v, 2)}°`) : dimIsUnit(e._lunit) ? dimText({ ...e, text: '' }, v) : fmt(v); };
+const valText = (e) => { const v = dimValue(e); if (v == null) return ''; const ang = e._kind === 'ang', unit = dv(e, ang ? 'DIMAUNIT' : 'DIMLUNIT'); return ang ? (unit ? dimValueText(e) : `${fmt(v, 2)}°`) : unit !== 2 && unit !== 6 ? dimValueText(e) : fmt(v); };
 
 /** Yazı geçersiz kılma isteği (T): '<>' ölçü değeri; boş Enter: otomatik */
 function askText(ed, tt, backPrompt) {
@@ -150,7 +156,7 @@ export function smartDimTool(ed) {
   const tt = {
     prompt: DIM_MAIN, st: 'main', pts: [], made: [], text: '', lock: null, kind: null, src: null, rmode: null, count: 0,
     base: () => tt.pts.at(-1) ?? null,
-    reset(m) { tt.st = 'main'; tt.pts = []; tt.kind = null; tt.src = null; tt.lock = null; tt.text = ''; tt.rmode = null; tt.l1 = null; tt.mk = null; ed.setPrompt(DIM_MAIN); if (m) msg(ed, m); },
+    reset(m) { tt.st = 'main'; tt.pts = []; tt.kind = null; tt.src = null; tt.lock = null; tt.text = ''; tt.rmode = null; tt.l1 = null; tt.mk = null; tt.pending = null; ed.setPrompt(DIM_MAIN); if (m) msg(ed, m); },
     /** Konum bekleyen durum için ölçü */
     make(c) {
       const o = { props: tt.props || (tt.props = curProps(ed)), text: tt.text };
@@ -176,6 +182,14 @@ export function smartDimTool(ed) {
     place(c) {
       const e = tt.make(c);
       if (!e) { msg(ed, t('Ölçü oluşturulamadı (sıfır değer veya paralel çizgiler)'), true); return false; }
+      if (manualTextPosition(ed, e)) {
+        tt.pending = e; tt.st = 'textPosition';
+        ed.setPrompt(t('Ölçü yazısının konumunu belirtin') + ' <' + t('otomatik') + '>');
+        return true;
+      }
+      return tt.accept(e);
+    },
+    accept(e) {
       addDims(ed, t('Akıllı ölçü'), [e], tt.made);
       tt.count++;
       tt.props = null;
@@ -193,6 +207,7 @@ export function smartDimTool(ed) {
     onPoint(p) {
       if (tt.askText) return;
       switch (tt.st) {
+        case 'textPosition': tt.accept(positionedText(tt.pending, p)); return;
         case 'main': {
           const o = pickObject(ed, p);
           if (o) {
@@ -309,6 +324,7 @@ export function smartDimTool(ed) {
       return bad();
     },
     finish() {
+      if (tt.st === 'textPosition') { tt.accept(tt.pending); return; }
       if (tt.askText) { textValue(ed, tt, ''); return; }
       if (tt.askRot) { tt.askRot = false; ed.setPrompt(tt.kind === 'line' ? P_LINE : P_PTS); return; }
       if (tt.st === 'main') { ed.finishTool(tt.count ? t('DIM: {count} ölçü', { count: tt.count }) : ''); return; }
@@ -318,6 +334,7 @@ export function smartDimTool(ed) {
     },
     preview(ctx, r, c) {
       if (tt.askText) return;
+      if (tt.st === 'textPosition') { prev(ctx, r, ed, positionedText(tt.pending, c)); return; }
       if (tt.st === 'main' || tt.st === 'angSel') {
         const o = pickObject(ed, c);
         if (o) { drawPick(ctx, r, o.pk); drawLabel(ctx, r, c, tt.st === 'main' ? pickLabel(o.pk) : t('Açısal ölçü')); }
@@ -437,7 +454,7 @@ export function qdimTool(ed) {
         msg(ed, tt.mode === 'radius' || tt.mode === 'diameter' ? t('QDIM: seçimde daire/yay yok') : t('QDIM: ölçülecek en az iki farklı nokta gerekli'), true);
         return;
       }
-      ed.doc.addEntities(`QDIM (${QNAMES[tt.mode]})`, out);
+      addDimensions(ed.doc, `QDIM (${QNAMES[tt.mode]})`, out);
       ed.sel.clear(); ed.selectionChanged();
       ed.finishTool(tn('QDIM: {n} ölçü ({v})', out.length, { v: QNAMES[tt.mode].toLocaleLowerCase(numLocale()) }));
     },

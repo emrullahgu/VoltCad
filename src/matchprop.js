@@ -8,6 +8,7 @@
 // Ü3.6: AutoCAD'in bütün grupları (temel + özel); belge docs/features/ozellikler.md.
 
 import { t } from './i18n.js';
+import { isMLeader, nativizeMLeader, layoutMLeader } from './mleader.js';
 import { patternFromDefLines, patternToDefLines } from './hatchpat.js';
 
 export const MATCH_PROPS = [
@@ -35,7 +36,7 @@ export const defaultMatchSettings = () => Object.fromEntries(MATCH_PROPS.map((p)
 export const THICKNESS_TYPES = new Set(['LINE', 'ARC', 'CIRCLE', 'POINT', 'LWPOLYLINE', 'POLYLINE2D', 'SOLID', 'TRACE', 'TEXT', 'ATTDEF', 'ATTRIB']);
 const TEXT_TYPES = new Set(['TEXT', 'MTEXT', 'ATTDEF', 'ATTRIB']);
 /** VoltCAD ölçü stili alanları (DIMSTYLE karşılığı; DXF'te VOLTCAD* ölçü stillerine yazılır) */
-export const DIM_KEYS = ['styleName', '_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_aprec', '_dsep', '_tick', '_lfac', '_suffix', '_lunit', '_aunit'];
+export const DIM_KEYS = ['styleName', '_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_aprec', '_dsep', '_tick', '_lfac', '_suffix', '_dimGap', '_dv'];
 const HATCH_KEYS = ['patternName', 'solidFill', 'patternType', 'patternAngle', 'patternScale', 'patternDouble', 'definitionLines', 'numberOfDefinitionLines',
   'gradientFlag', 'gradientName', 'gradientRotation', 'gradientDefinition', 'colorTint', 'gradientColorFlag', 'numberOfColors', 'gradientColors'];
 const sameXY = (a, b) => (!a && !b) || (!!a && !!b && Math.abs(a.x - b.x) < 1e-12 && Math.abs(a.y - b.y) < 1e-12);
@@ -140,9 +141,15 @@ export function matchProps(src, dst, settings = defaultMatchSettings()) {
     if (src.statusBitFlags != null) put(e, 'statusBitFlags', ((e.statusBitFlags | 0) & ~VP_LOCK) | (src.statusBitFlags & VP_LOCK));
     copyKey(e, src, 'renderMode');
   });
-  special('mleader', isMl(src) && isMl(e) && !!src._ml && !!e._ml, () => {
-    if (src._ml.style) e._ml.style = src._ml.style;
-    copyKey(e, src, 'arrowheadSize'); // iniş boyu ve boşluk yazının yerini belirler: aktarılmaz
+  special('mleader', isMl(src) && isMl(e) && isMLeader(src) && nativizeMLeader(e), () => {
+    const st = src._ml?.style || src._mlr?.style;
+    if (st) e._ml.style = st;
+    for (const k of ['arrowheadSize', 'leaderLineType', 'leaderLineColor', 'leaderLineWeight', 'textFrameEnabled', 'textColor', 'textLeftAttachmentType', 'textRightAttachmentType', 'textFillOn', 'textBackgroundColorOn', 'landingGap', 'doglegEnabled']) copyKey(e, src, k);
+    const a = src._mlr?.arrow, m = { ...(e._mlr || {}), ...(src._mlr?.tstyle ? { tstyle: src._mlr.tstyle } : {}) };
+    if (a) m.arrow = a; else delete m.arrow;
+    if (JSON.stringify(m) !== JSON.stringify(e._mlr || {})) e._mlr = m;
+    if (src._ml?.wf) e._ml.wf = src._ml.wf; else delete e._ml.wf;
+    if (e._ml.kind !== 'block') layoutMLeader(e); // boşluk ve bağlantı türü yazının yerini değiştirir
   });
   special('table', false, () => false); // yalnız kayıtlı uygulayıcı (tablo grafiği yeniden üretilmeli)
   return { e, changed };

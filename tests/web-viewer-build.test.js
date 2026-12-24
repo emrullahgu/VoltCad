@@ -74,6 +74,7 @@ test('görüntüleyici gerçekten derlenir: giriş, CSP, dışlananlar, kod üre
   assert.ok(!main.includes('Uzak dosya açılamadı:'), 'görüntüleyicide ?file= ile ağdan çizim açma yok');
   assert.doesNotMatch(main, /postMessage\(\{id:0\}\)/, 'DWG işçisi önceden başlatılmaz');
   assert.ok(plan.groups.pdf.files.some((f) => /pdf\.worker/.test(f)));
+  assert.ok(plan.groups['3b'].files.some((f) => /three\.module/.test(f)), '3B motoru ilk yüklemede inmez');
   assert.ok(plan.groups['locale:en'] && plan.groups['locale:ru']);
   for (const [id, group] of Object.entries(plan.groups)) {
     if (id.startsWith('locale:')) assert.equal(group.files.length, 1, id);

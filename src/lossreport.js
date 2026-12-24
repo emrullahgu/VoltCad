@@ -3,6 +3,7 @@
 //    resim, hücre ızgarasından çizilen tablo).
 //  - Kayıt (DXF 2004): korunan (ham/özgün veriyle), dönüştürülen (başka nesne türüyle) ve kaybolan nesneler; atılan uzantı
 //    sözlükleri ve XDATA. Tahmin, src/dxf2004.js + src/dxfpass.js yazım kurallarının aynısıdır (testlerle eşlenir).
+import { canNativize } from './mleader.js';
 import { contextsKept, contextsLost } from './dxf/annoctx.js';
 import { tess, I } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
@@ -114,7 +115,7 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
     if (t === 'ACAD_PROXY_ENTITY') { bump(r.lost, t); continue; } // ham verisi olmayan proxy (okunamayan DWG kaydı)
     if (t === 'ACAD_TABLE') { tableDrawable(e) ? bump(r.converted, t) : bump(r.lost, t); continue; }
     if (!dwg && mleaderNative && pass && p?.ml && mleaderBodyOf(e, doc)) { bump(r.kept, t); continue; } // dosya uyumu: kendi kaydıyla
-    if ((t === 'MULTILEADER' || t === 'MLEADER') && !(mleaderNative && e._ml && !e._xf)) { bump(r.converted, t); continue; }
+    if ((t === 'MULTILEADER' || t === 'MLEADER') && !(mleaderNative && ((e._ml && !e._xf) || canNativize(e)))) { bump(r.converted, t); continue; }
     if (p?.rec && nativeKept(e, dwg)) { if (!SAME.has(t)) bump(r.kept, t); continue; } // Ü2.10b: LEADER, MLINE, ölçüler kendi kaydıyla
     if (dwg && t === 'ARC_DIMENSION') { bump(r.converted, t); continue; }
     if (t === 'IMAGE' && imageWritable(e)) { bump(invertedLoss(e) ? r.converted : r.kept, t); continue; } // Ü2.4: ters kırpma R2010 öncesinde eşdeğer çokgen olur

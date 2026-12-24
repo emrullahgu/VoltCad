@@ -32,10 +32,10 @@ export const SNAP_ORDER = ['end', 'mid', 'cen', 'qua', 'nod', 'ins', 'int', 'nea
 export const SNAP_TR = { end: t('uç'), mid: t('orta'), cen: t('merkez'), qua: t('çeyrek'), nod: tc('yakalama', 'nokta'), ins: t('ekleme'), int: t('kesişim'), nea: t('yakın') };
 
 // ============================================================ ölçü yuvaları
-/** Ölçünün tür anahtarı: 'lin' (doğrusal/hizalı), 'rad', 'dia', 'ang', 'ord' ya da null (desteklenmez) */
+/** Ölçünün tür anahtarı; null: desteklenmez */
 export function dimKind(e) {
   if (e?.type !== 'DIMENSION' || !e._native || e._xf) return null;
-  if (e._kind) return ['rad', 'dia', 'ang', 'ord'].includes(e._kind) ? e._kind : null;
+  if (e._kind) return ['rad', 'dia', 'jog', 'ang', 'arclen', 'ord'].includes(e._kind) ? e._kind : null;
   return e.subDefinitionPoint1 && e.subDefinitionPoint2 && ((e.dimensionType ?? 0) & 15) <= 1 ? 'lin' : null;
 }
 
@@ -46,8 +46,8 @@ export function dimKind(e) {
 export function dimSlots(e) {
   switch (dimKind(e)) {
     case 'lin': return [{ key: 'subDefinitionPoint1', label: t('1. uzatma çizgisi başlangıcı') }, { key: 'subDefinitionPoint2', label: t('2. uzatma çizgisi başlangıcı') }];
-    case 'rad': case 'dia': return [{ key: 'centerPoint', obj: true, label: t('daire / yay') }];
-    case 'ang': return [{ key: 'centerPoint', label: t('açı köşesi') }, { key: 'firstPoint', label: t('1. kol noktası') }, { key: 'arcPoint', label: t('2. kol noktası') }];
+    case 'rad': case 'dia': case 'jog': return [{ key: 'centerPoint', obj: true, label: t('daire / yay') }];
+    case 'ang': case 'arclen': return [{ key: 'centerPoint', label: t('açı köşesi') }, { key: 'firstPoint', label: t('1. kol noktası') }, { key: 'arcPoint', label: t('2. kol noktası') }];
     case 'ord': return [{ key: 'firstPoint', label: tc('ölçü', 'nokta') }];
     default: return [];
   }
@@ -230,7 +230,7 @@ export function resolveRef(ref, byUid, prev = null) {
  * en yakın nokta (parametreli). obj: yalnız daire/yay merkezi (yarıçap/çap ölçüsü).
  * @returns {object|null} ref (u, s, i?, t?, u2?) + {d}: bulunan noktaya uzaklık
  */
-export function findRefAt(doc, p, { tol = null, exclude = null, obj = false, byUid = null } = {}) {
+export function findRefAt(doc, p, { tol = null, exclude = null, obj = false, byUid = null, radius = null } = {}) {
   const T = tol ?? pointTol(p);
   const cand = [];
   const ids = doc.query ? doc.query(p[0] - T, p[1] - T, p[0] + T, p[1] + T) : [...doc.items.keys()];
@@ -245,13 +245,14 @@ export function findRefAt(doc, p, { tol = null, exclude = null, obj = false, byU
     for (const q of refPoints(e)) {
       if (obj && q.s !== 'cen') continue;
       if (obj && e.type !== 'CIRCLE' && e.type !== 'ARC') continue;
+      if (obj && radius > 0 && Math.abs(q.r - radius) > 1e-6 * radius) continue;
       const d = Math.hypot(q.x - p[0], q.y - p[1]);
       if (d <= T) cand.push({ u: e.uid, s: q.s, i: q.i, d, o: SNAP_ORDER.indexOf(q.s) });
     }
   }
   if (obj) {
     // yarıçap/çap ölçüsü: tanım noktası merkezde olmayabilir (ölçünün kendi merkezi); daire üzerinde de olabilir
-    if (!cand.length) {
+    if (!cand.length && radius == null) {
       for (const it of near) {
         const e = it.e;
         if (e.type !== 'CIRCLE' && e.type !== 'ARC') continue;
@@ -298,7 +299,7 @@ export function associateDim(doc, e, o = {}) {
   const r = slots.map((sl, i) => {
     const pt = o.points?.[i] || xy(e[sl.key]);
     if (!pt) return null;
-    return stripD(findRefAt(doc, pt, { tol: o.tol, exclude: o.exclude, obj: !!sl.obj }));
+    return stripD(findRefAt(doc, pt, { tol: o.tol, exclude: o.exclude, obj: !!sl.obj, radius: sl.obj && !o.points?.[i] ? e.radius : null }));
   });
   return r.some(Boolean) ? { v: 1, r } : null;
 }
@@ -359,7 +360,7 @@ export function recomputeDim(e, byUid, o = {}) {
       }
       // döndürülmüş (yatay/düşey) ölçü: uçlar farklı taşınınca ölçü çizgisi yerinde kalır (AutoCAD gibi)
     }
-  } else if (kind === 'rad' || kind === 'dia') {
+  } else if (kind === 'rad' || kind === 'dia' || kind === 'jog') {
     const c0 = oldP[0], c1 = newP[0];
     if (c0 && c1 && e.arcPoint) {
       const v = [e.arcPoint.x - c0[0], e.arcPoint.y - c0[1]], L = Math.hypot(v[0], v[1]);
@@ -369,10 +370,11 @@ export function recomputeDim(e, byUid, o = {}) {
         after.arcPoint = { ...e.arcPoint, x: c1[0] + (v[0] / L) * nL, y: c1[1] + (v[1] / L) * nL };
       }
       after.radius = r1;
-      if (e.textPoint) after.textPoint = addV(e.textPoint, [c1[0] - c0[0], c1[1] - c0[1]]);
+      for (const key of ['textPoint', '_txtPt', '_ovr', '_jogPt']) if (e[key]) after[key] = addV(e[key], d[0]);
     }
-  } else if (kind === 'ang') {
+  } else if (kind === 'ang' || kind === 'arclen') {
     if (e.textPoint) after.textPoint = addV(e.textPoint, d[0]);
+    if (e._txtPt) after._txtPt = addV(e._txtPt, d[0]);
   }
   const changed = JSON.stringify(after) !== JSON.stringify(e);
   return { after, broken, changed };
@@ -575,20 +577,22 @@ export function assocSummary(e) {
 }
 
 // ============================================================ XDATA (DXF) saklama
-// JSON en çok 4 parçaya (≤ 240 karakter) bölünerek VOLTCAD XDATA'sına yazılır (registerXdataField, src/ext/annot.js).
-// Doğrusal/hizalı ölçüde VoltCAD ölçü özellikleri de saklanır (n): DXF'ten geri okunan ölçü yeniden yerel ölçüye çevrilir.
+// JSON en çok 8 parçaya (≤ 240 karakter) bölünerek VOLTCAD XDATA'sına yazılır (registerXdataField, src/ext/annot.js).
+// Ölçü özellikleri de saklanır (n): DXF'ten geri okunan ölçü yeniden yerel ölçüye çevrilir.
 // JSON yalnız ASCII'dir (ASCII dışı karakter \uXXXX): DXF yazıcısı ASCII dışını \U+XXXX'e (7 karakter) genişletir ve
 // 255'i aşan XDATA dizgisini atar (dxfcompat.js xdataPairs); parça uzunluğu ancak böyle yazılan uzunluğa eşit olur.
-export const DASSOC_XKEYS = ['_dassoc0', '_dassoc1', '_dassoc2', '_dassoc3'];
-const NATIVE_KEYS = ['_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_dsep', '_lfac', '_suffix', '_tick', '_aprec', '_lunit', '_aunit'];
+export const DASSOC_XKEYS = ['_dassoc0', '_dassoc1', '_dassoc2', '_dassoc3', '_dassoc4', '_dassoc5', '_dassoc6', '_dassoc7'];
+const NATIVE_KEYS = ['_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_dsep', '_lfac', '_suffix', '_tick', '_aprec', '_dimGap', '_dv', '_obl', '_txtRot', '_insp', '_brk', '_jog'];
 const CH = 240;
 /** JSON.stringify, ASCII dışı karakterler \uXXXX kaçışıyla (JSON.parse aynen çözer) */
 export const asciiJson = (o) => JSON.stringify(o).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
 function xdataJson(e, withNative = true) {
   const a = e._dassoc;
   const o = { v: 1, r: a.r };
-  if (withNative && dimKind(e) === 'lin') {
+  if (withNative && dimKind(e) !== 'arclen') {
     const n = { t: (e.dimensionType ?? 0) & 15, a: +(e.rotationAngle || 0) };
+    if (e._kind) n.k = e._kind;
+    if (['rad', 'dia', 'jog'].includes(e._kind) && e.centerPoint && e.arcPoint) n.L = Math.hypot(e.centerPoint.x - e.arcPoint.x, e.centerPoint.y - e.arcPoint.y);
     for (const k of NATIVE_KEYS) if (e[k] != null && e[k] !== '') n[k] = e[k];
     o.n = n;
   }
@@ -614,17 +618,33 @@ export function dassocXdataSet(e, k, v) {
   let o;
   try { o = JSON.parse(parts.slice(0, n).join('')); } catch { return; }
   if (!o || !Array.isArray(o.r)) return;
-  if (o.n && e.type === 'DIMENSION' && !e._native && e.subDefinitionPoint1 && e.subDefinitionPoint2) restoreNative(e, o.n);
-  if (isAssocCapable(e)) e._dassoc = { v: 1, r: o.r.map((r) => (r && typeof r === 'object' && validUid(r.u) ? r : null)) };
+  if (e.type !== 'DIMENSION') return;
+  if (!e._native && o.n && !o.n.k && e.subDefinitionPoint1 && e.subDefinitionPoint2) restoreNative(e, o.n);
+  if (!e._native && o.n?.k) e.__dassocNative = o.n;
+  if (isAssocCapable(e) || e.__dassocNative) e._dassoc = { v: 1, r: o.r.map((r) => (r && typeof r === 'object' && validUid(r.u) ? r : null)) };
 }
-/** DXF'ten okunan doğrusal ölçü → VoltCAD yerel ölçüsü (blok yerine doğrudan çizim; ilişki etkin olabilsin) */
+/** DXF noktalarından kurulan ölçüye VoltCAD çizim özelliklerini geri yükler. */
 export function restoreNative(e, n) {
+  if (n.k) {
+    if (e._kind !== n.k && !(n.k === 'jog' && e._kind === 'rad')) return false;
+    if (Number.isFinite(n.L) && e.radius > 0) {
+      const c = e.centerPoint, p = e.arcPoint, f = n.L / Math.hypot(p.x - c.x, p.y - c.y);
+      if (Number.isFinite(f)) e.arcPoint = P3([c.x + (p.x - c.x) * f, c.y + (p.y - c.y) * f]);
+      if (!(e.dimensionType & 128)) delete e._txtPt;
+    }
+  } else {
+    const moved = (e.dimensionType & 128) && e.textPoint;
+    e.dimensionType = n.t === 1 ? 1 : 0;
+    if (moved) e._textMoved = true;
+    else delete e.textPoint;
+    if (Number.isFinite(n.a)) e.rotationAngle = n.a;
+  }
   e._native = true;
-  e.dimensionType = n.t === 1 ? 1 : 0;
-  if (Number.isFinite(n.a)) e.rotationAngle = n.a;
+  if (n.k) for (const k of NATIVE_KEYS) delete e[k];
   for (const k of NATIVE_KEYS) if (n[k] != null) e[k] = n[k];
   delete e.name; // özgün *D bloğu kullanılmaz (ölçü kendi özelliklerinden çizilir)
   if (typeof e.text !== 'string' || /^<>$/.test(e.text)) e.text = '';
+  return true;
 }
 
 // ============================================================ kural paketi (MESAJLAR / bulgular)

@@ -12,10 +12,14 @@ import {
 import {
   DS_VARS, VAR_NAMES, STANDARD, dsState, effectiveStyle, setCurrent, setOverride, clearOverrides, saveOverridesToStyle, createStyle,
   renameStyle, deleteStyle, errorText, compareStyles, propsFromStyle, fromLegacy, toLegacy, normalizeStyle, normalizeOverrides,
-  findName, styleUsage, renamedTo, restyleChanges, isStyledDim, applyCurrentChanges, overrideDimsChanges, serialize, load, importDimStyles,
-  dimStyleRecords, dimStylePairs, dimOverridePairs, dimXdata, setDimXdata, suffixOf, postOf, nameError, styleFromDim, hasOverrides,
+  findName, styleUsage, renamedTo, restyleChanges, isAnyDim, nativeDim, setNativizer, applyCurrentChanges, overrideDimsChanges, serialize, load, importDimStyles,
+  dimStyleRecords, dimStylePairs, dimOverridePairs, dimXdata, setDimXdata, nameError, styleFromDim, hasOverrides,
 } from '../dimstyle.js';
-import { dimIsUnit, dimLengthText } from '../units.js';
+import { dimRefHandle, latePairs, varsFromPairs } from '../dim/dxfref.js';
+import { LATE_VARS } from '../dim/vars.js';
+import { fmtLength } from '../dim/format.js';
+import { nativizeDim } from '../dim/nativize.js';
+import { dimStyleTabs, drawPreview } from '../ui/dimstyletabs.js';
 import { asciiEscape, decodeU } from '../dxf/sourcedoc.js';
 import { commitAcross } from '../multicommit.js';
 import { t, numLocale, parseNum } from '../i18n.js';
@@ -77,7 +81,7 @@ export function commitStyles(ed, doc, state, { label = t('Ölçü stilleri'), re
     doc._dimStyles = clone(st);
     doc.dirty = true;
     if (!blocks.length) return;
-    for (const x of blocks) x.b.entities = x[side];
+    for (const x of blocks) if (x.b.entities === x[side === 'after' ? 'before' : 'after']) x.b.entities = x[side]; // sonradan (başka sekmede) düzenlenen bloğa dokunulmaz
     doc.rebuildAll();
     for (const L of doc.layouts || []) L._doc?.rebuildAll();
   };
@@ -90,25 +94,30 @@ export function commitStyles(ed, doc, state, { label = t('Ölçü stilleri'), re
 /** Örnek değer yazısı (önizleme): 1234,5678 → stilin hane / ayırıcı / katsayı / sonekine göre */
 export function sampleText(st, units = 4) {
   const p = propsFromStyle(st, { h0: 2.5, units });
-  const v = 1234.5678 * (p._lfac || 1);
-  let s = dimIsUnit(p._lunit) ? dimLengthText(v, p._lunit, p._prec, p._dsep) : v.toFixed(p._prec);
-  if (p._dsep === ',' && !dimIsUnit(p._lunit)) s = s.replace('.', ',');
+  const v = 1234.5678 * (p._lfac || 1), unit = st.DIMLUNIT || 2;
+  const s = unit === 2 || unit === 6 ? v.toFixed(p._prec).replace('.', p._dsep) : fmtLength(v, { unit, dec: p._prec, zin: st.DIMZIN ?? 8, sep: p._dsep, frac: 2 });
   const post = String(st.DIMPOST || '');
   return post.includes('<>') ? post.replace('<>', s) : s + post;
 }
+
+// dosyadan gelen (blok grafikli) ölçüler: stil / geçersiz kılma uygulanınca VoltCAD ölçüsüne çevrilir
+setNativizer(nativizeDim);
 
 // ================================================================ kalıcılık
 registerNativeHook({ key: 'dimstyle', save: (doc) => serialize(doc), load: (doc, data) => { if (data) load(doc, data); else delete doc._dimStyles; } });
 registerLoadHook((db, doc) => {
   if (!db?.dimstyles?.length) { delete doc._dimStyles; return; }
   const skipped = [];
-  importDimStyles(doc, db.dimstyles, { current: typeof db.header?.DIMSTYLE === 'string' ? decodeU(db.header.DIMSTYLE) : null, skipped });
+  // libredwg'nin vermediği / tutamaçla verdiği değişkenler ham kayıttan tamamlanır (ok blokları, yazı stili, renkler, R2007+)
+  const nat = db.pass?.nat || db.nat || null, up8 = (s) => String(s ?? '').trim().toUpperCase();
+  const list = db.dimstyles.map((r) => { const raw = nat?.ds?.[up8(decodeU(String(r?.name ?? '')))] || nat?.ds?.[up8(r?.name)]; const x = { ...r }; if (typeof x.DIMTXSTY !== 'string') delete x.DIMTXSTY; if (!raw) return x; for (const k of LATE_VARS) delete x[k]; return Object.assign(x, varsFromPairs(raw, nat.syms)); }); // ham kayıtta olmayan R2007+ değişkenini libredwg 0 verir: varsayılanı geçerlidir
+  importDimStyles(doc, list, { current: typeof db.header?.DIMSTYLE === 'string' ? decodeU(db.header.DIMSTYLE) : null, skipped });
   if (skipped.length && doc === styleDoc()) msg(t('Adı geçersiz ya da yinelenen {n} ölçü stili alınmadı: {names}', { n: skipped.length, names: skipped.slice(0, 10).join(' · ') }), true);
   // dosyada yalnız AutoCAD varsayılan Standard'ı varsa tablo "kurulmamış" sayılır (eski tek stil tercihi geçerli kalır)
   const s = doc._dimStyles;
   if (Object.keys(s.tbl).length === 1 && !serialize(doc)) delete doc._dimStyles;
 });
-registerXdataField({ key: '_dimstyle', label: t('Ölçü stili'), get: (e) => dimXdata(e), set: (e, v) => { setDimXdata(e, v); } });
+registerXdataField({ key: '_dimstyle', label: t('Ölçü stili'), get: (e, doc, w) => dimXdata(e, recordFor(e, w)), set: (e, v) => { setDimXdata(e, v); } });
 registerDxfHeaderHook((doc) => {
   const n = doc?._dimStyles ? dsState(doc).cur : null;
   return n ? [['$DIMSTYLE', [[2, asciiEscape(n)]]]] : []; // Türkçe ad \U+XXXX kaçışıyla
@@ -117,14 +126,18 @@ registerDxfFinalizer((w) => writeDimStyleTable(w));
 // ölçünün 3 grubu gerçek stil adını gösterir; stilden farkları (_dovr, ek açıklama ölçeği, elle verilen boylar) DSTYLE XDATA'sıdır.
 // Otomatik Standard'ın kaydı yazılmadığından (dimStyleRecords atlar) onu kullanan ölçü yazıcının VOLTCAD_n kaydında kalır.
 const recCache = new WeakMap(); // yazım (extW) → Map(ad → kayıt)
-registerDimStyleRef((e, w) => {
+/** Ölçünün yazılan dosyada başvuracağı stil kaydı ya da null (kendi VOLTCAD_n kaydı) */
+function recordFor(e, w) {
   const doc = w?.doc;
-  if (!doc?._dimStyles) return null;
+  if (!doc?._dimStyles || !e?.styleName) return null;
   let m = recCache.get(w);
   if (!m) recCache.set(w, (m = new Map(dimStyleRecords(doc, { h0: autoH() }).map((r) => [r.name, r]))));
-  const r = m.get(e.styleName) || m.get(findName(dsState(doc).tbl, e.styleName));
+  return m.get(e.styleName) || m.get(findName(dsState(doc).tbl, e.styleName)) || null;
+}
+registerDimStyleRef((e, w) => {
+  const r = recordFor(e, w);
   if (!e._native) return r ? { name: r.name, xd: null } : null; // dosyadan gelen ölçü: stil adı kalır, kendi DSTYLE'ı dxfpass'te korunur
-  return r ? { name: r.name, xd: dimOverridePairs(e, r) } : null;
+  return r ? { name: r.name, xd: dimOverridePairs(e, r, (k, n) => dimRefHandle(w, k, n)) } : null;
 });
 
 /**
@@ -149,13 +162,14 @@ export function writeDimStyleTable(w) {
     if (nm != null) existing.set(String(nm).toUpperCase(), { i, j });
   }
   if (!tpl) return 0;
-  const opts = { num: (v) => w.num(v), enc: (x) => w.enc(x) };
+  const opts = { num: (v) => w.num(v), enc: (x) => w.enc(x), ref: (k, n) => dimRefHandle(w, k, n) };
+  const withLate = (r, pairs) => { const x = latePairs(r); if (x.length) w.ensureApp?.('VOLTCAD'); return [...pairs.filter((p) => p[0] < 1000), ...x]; };
   const adds = [];
   // yerinde düzeltmeler sondan başa (dizinler kaymasın)
   const inPlace = recs.filter((r) => existing.has(String(w.enc(r.name)).toUpperCase()) || existing.has(r.name.toUpperCase()));
   const spots = inPlace.map((r) => ({ r, at: existing.get(String(w.enc(r.name)).toUpperCase()) || existing.get(r.name.toUpperCase()) })).sort((a, b) => b.at.i - a.at.i);
-  for (const { r, at } of spots) P.splice(at.i, at.j - at.i, ...dimStylePairs(r, P.slice(at.i, at.j), opts));
-  for (const r of recs) if (!inPlace.includes(r)) adds.push(dimStylePairs(r, tpl, { ...opts, handle: w.H() }));
+  for (const { r, at } of spots) P.splice(at.i, at.j - at.i, ...withLate(r, dimStylePairs(r, P.slice(at.i, at.j), opts)));
+  for (const r of recs) if (!inPlace.includes(r)) adds.push(withLate(r, dimStylePairs(r, tpl, { ...opts, handle: w.H() })));
   w.addRecords('DIMSTYLE', adds);
   return recs.length;
 }
@@ -207,7 +221,6 @@ export function dimStyleManager(ed) {
   return H.openDlg((f, resolve, close) => {
     const list = h('select', { size: 9, style: 'min-width:190px' });
     const info = h('div', { class: 'muted', style: 'font-size:11px;margin-top:4px' });
-    const sample = h('div', { style: 'font:13px monospace;margin:6px 0;padding:4px 6px;border:1px solid var(--border,#555);border-radius:4px' });
     const fill = () => {
       const s = S();
       list.replaceChildren(...Object.keys(s.tbl).sort((a, b) => (a === STANDARD ? -1 : b === STANDARD ? 1 : a.localeCompare(b, numLocale()))).map((k) => h('option', { value: k, selected: k === sel },
@@ -215,48 +228,29 @@ export function dimStyleManager(ed) {
       info.textContent = t('Geçerli: {cur}{ovr}', { cur: s.cur, ovr: hasOverrides(work) ? t(' + geçersiz kılmalar ({n})', { n: Object.keys(s.ovr).length }) : '' });
     };
     // ---------------- düzenleme alanları
-    const F = {};
-    const numIn = (k) => h('input', { type: 'number', step: 'any', min: String(Math.max(0, DS_VARS[k].min ?? 0)), style: 'width:7em' });
-    for (const k of ['DIMSCALE', 'DIMTXT', 'DIMASZ', 'DIMEXO', 'DIMEXE', 'DIMGAP', 'DIMLFAC', 'DIMTSZ']) F[k] = numIn(k);
-    F.DIMDEC = h('select', {}, h('option', { value: '-1' }, t('Otomatik')), ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => h('option', { value: String(n) }, String(n))));
-    F.DIMADEC = h('select', {}, ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => h('option', { value: String(n) }, String(n))));
-    F.DIMLUNIT = h('select', { title: DS_VARS.DIMLUNIT.label }, ...[[1, t('Bilimsel')], [2, t('Ondalık')], [3, t('Mühendislik')], [4, t('Mimari')], [5, t('Kesirli')], [6, t('Windows masaüstü')]].map(([v, l]) => h('option', { value: String(v) }, l)));
-    F.DIMAUNIT = h('select', { title: DS_VARS.DIMAUNIT.label }, ...[[0, t('Ondalık derece')], [1, t('Derece/dakika/saniye')], [2, t('Grad')], [3, t('Radyan')]].map(([v, l]) => h('option', { value: String(v) }, l)));
-    F.DIMDSEP = h('select', {}, h('option', { value: ',' }, t('Virgül (12,5)')), h('option', { value: '.' }, t('Nokta (12.5)')));
-    F.suffix = h('input', { type: 'text', placeholder: t('örn. " mm" veya " m"'), style: 'width:9em' });
-    F.desc = h('input', { type: 'text', style: 'width:16em' });
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', t('Önizleme')); svg.setAttribute('style', 'width:100%;height:170px;border:1px solid var(--border,#555);border-radius:4px');
+    const desc = h('input', { type: 'text', style: 'width:100%' });
+    desc.addEventListener('change', () => { const st = S().tbl[sel]; if (target !== 'style' || !st || st.desc === desc.value) return; st.desc = desc.value.slice(0, 120); touched.add(sel); });
+    const tabs = dimStyleTabs(h, {
+      parseNum, styles: [...(doc.textStyles?.values?.() || [])].filter((x) => !x.shape).map((x) => x.name).filter(Boolean), blocks: [...(doc.blocks?.keys?.() || [])].filter((n) => !/^\*|^_/.test(n) && !n.includes('|')).slice(0, 500),
+      onSet(k, v) {
+        if (target === 'override') setOverride(work, k, v);
+        else { S().tbl[sel] = normalizeStyle({ ...S().tbl[sel], [k]: v }, sel); touched.add(sel); }
+        show(); fill();
+      },
+    });
     const tgtStyle = h('input', { type: 'radio', name: 'dstgt', checked: true, style: 'width:auto' });
     const tgtOvr = h('input', { type: 'radio', name: 'dstgt', style: 'width:auto' });
-    const baseOf = () => (target === 'override' ? S().tbl[S().cur] : S().tbl[sel]);
     const shown = () => (target === 'override' ? { ...S().tbl[S().cur], ...S().ovr } : S().tbl[sel]);
     const show = () => {
       const st = shown();
       if (!st) return;
-      for (const k of ['DIMSCALE', 'DIMTXT', 'DIMASZ', 'DIMEXO', 'DIMEXE', 'DIMGAP', 'DIMLFAC', 'DIMTSZ']) F[k].value = String(st[k]);
-      F.DIMDEC.value = String(st.DIMDEC); F.DIMADEC.value = String(st.DIMADEC); F.DIMDSEP.value = st.DIMDSEP; F.DIMLUNIT.value = String(st.DIMLUNIT); F.DIMAUNIT.value = String(st.DIMAUNIT);
-      F.suffix.value = suffixOf(st.DIMPOST); F.desc.value = st.desc || ''; F.desc.disabled = target === 'override';
-      const ov = target === 'override' ? S().ovr : {};
-      for (const k of VAR_NAMES) { const el = k === 'DIMPOST' ? F.suffix : F[k]; if (el) el.style.outline = k in ov ? '2px solid #e8a33c' : ''; }
-      sample.textContent = t('Örnek: {s}', { s: sampleText(st, doc.units) });
+      tabs.show(st, target === 'override' ? S().ovr : {});
+      desc.value = st.desc || ''; desc.disabled = target === 'override';
+      drawPreview(svg, st, { units: doc.units, blocks: doc.blocks, styles: doc.textStyles });
       ovrRow.style.display = target === 'override' ? '' : 'none';
     };
-    const read = () => {
-      const vals = {};
-      for (const k of ['DIMSCALE', 'DIMTXT', 'DIMASZ', 'DIMEXO', 'DIMEXE', 'DIMGAP', 'DIMLFAC', 'DIMTSZ']) vals[k] = parseNum(F[k].value);
-      vals.DIMDEC = +F.DIMDEC.value; vals.DIMADEC = +F.DIMADEC.value; vals.DIMDSEP = F.DIMDSEP.value; vals.DIMLUNIT = +F.DIMLUNIT.value; vals.DIMAUNIT = +F.DIMAUNIT.value;
-      vals.DIMPOST = String(st0().DIMPOST || '').includes('<>') && suffixOf(st0().DIMPOST) === F.suffix.value ? st0().DIMPOST : postOf(F.suffix.value);
-      if (target === 'override') {
-        for (const k of VAR_NAMES) if (vals[k] !== undefined) setOverride(work, k, vals[k]);
-      } else {
-        const k0 = sel;
-        const before = JSON.stringify(S().tbl[k0]);
-        S().tbl[k0] = normalizeStyle({ ...S().tbl[k0], ...Object.fromEntries(Object.entries(vals).filter(([, v]) => v !== undefined && !(typeof v === 'number' && Number.isNaN(v)))), desc: F.desc.value }, k0);
-        if (JSON.stringify(S().tbl[k0]) !== before) touched.add(k0);
-      }
-      show(); fill();
-    };
-    const st0 = () => baseOf() || {};
-    for (const el of Object.values(F)) el.addEventListener('change', read);
     tgtStyle.addEventListener('change', () => { target = 'style'; show(); });
     tgtOvr.addEventListener('change', () => { target = 'override'; show(); });
     list.addEventListener('change', () => { sel = list.value; if (target === 'override') { target = 'style'; tgtStyle.checked = true; } show(); });
@@ -284,12 +278,12 @@ export function dimStyleManager(ed) {
       touched.delete(sel); sel = S().cur; fill(); show();
     });
     const bFromDim = btn(t('Seçili ölçüden'), () => {
-      const id = [...ed.sel].find((i) => isStyledDim(ed.doc.items.get(i)?.e));
+      const id = [...ed.sel].find((i) => isAnyDim(ed.doc.items.get(i)?.e));
       if (id == null) { toast(t('Önce bir VoltCAD ölçüsü seçin'), true); return; }
       const name = nameIn.value || t('Ölçüden');
       const err = nameError(S().tbl, name);
       if (err) { toast(errorText(err), true); return; }
-      const st = styleFromDim(ed.doc.items.get(id).e, name);
+      const st = styleFromDim(nativeDim(ed.doc, ed.doc.items.get(id).e) || ed.doc.items.get(id).e, name);
       S().tbl[st.name] = st; sel = st.name; touched.add(st.name); nameIn.value = ''; fill(); show();
     }, t('Seçili ölçünün özelliklerinden yeni stil'));
     const ovrRow = h('div', { class: 'row', style: 'display:none' },
@@ -316,19 +310,13 @@ export function dimStyleManager(ed) {
     cmpA.addEventListener('change', doCmp); cmpB.addEventListener('change', doCmp);
     const updDims = h('input', { type: 'checkbox', checked: true, style: 'width:auto' });
     const asDef = h('input', { type: 'checkbox', style: 'width:auto' });
-    const row = (label, el, hint) => h('label', { title: hint || '' }, label, el);
+    const row = (label, el) => h('label', {}, label, el);
     f.append(h('h2', {}, t('Ölçü stili yöneticisi (DIMSTYLE)')),
       h('div', { style: 'display:flex;gap:14px;flex-wrap:wrap' },
         h('div', {}, list, info, h('div', { class: 'row' }, nameIn), h('div', { class: 'row' }, bNew, bRen), h('div', { class: 'row' }, bCur, bDel), h('div', { class: 'row' }, bFromDim)),
-        h('div', { style: 'flex:1;min-width:320px' },
+        h('div', { style: 'flex:1;min-width:460px' },
           h('div', { class: 'row' }, h('label', { class: 'chk' }, tgtStyle, t(' Seçili stili değiştir')), h('label', { class: 'chk' }, tgtOvr, t(' Geçerli stili geçersiz kıl'))),
-          ovrRow, sample,
-          h('div', { class: 'row' }, row(t('Yazı yüksekliği'), F.DIMTXT, DS_VARS.DIMTXT.label), row(t('Ok boyu'), F.DIMASZ, DS_VARS.DIMASZ.label), row(t('Genel ölçek'), F.DIMSCALE, DS_VARS.DIMSCALE.label)),
-          h('div', { class: 'row' }, row(t('Uzatma kaçıklığı'), F.DIMEXO, DS_VARS.DIMEXO.label), row(t('Uzatma taşması'), F.DIMEXE, DS_VARS.DIMEXE.label), row(t('Yazı boşluğu'), F.DIMGAP, DS_VARS.DIMGAP.label)),
-          h('div', { class: 'row' }, row(t('Uzunluk birimi'), F.DIMLUNIT), row(t('Açı birimi'), F.DIMAUNIT)),
-          h('div', { class: 'row' }, row(t('Ondalık hane'), F.DIMDEC), row(t('Açısal hane'), F.DIMADEC), row(t('Ondalık ayırıcı'), F.DIMDSEP)),
-          h('div', { class: 'row' }, row(t('Ölçek katsayısı'), F.DIMLFAC, DS_VARS.DIMLFAC.label), row(t('Sonek'), F.suffix), row(t('Eğik çizgi boyu'), F.DIMTSZ, DS_VARS.DIMTSZ.label)),
-          row(t('Açıklama'), F.desc),
+          ovrRow, svg, tabs.el, row(t('Açıklama'), desc),
           h('details', { style: 'margin-top:8px', ontoggle: doCmp }, h('summary', {}, t('Karşılaştır')), h('div', { class: 'row' }, cmpA, cmpB), cmpOut))),
       h('label', { class: 'chk', style: 'margin-top:8px' }, updDims, t(' Değişen / yeniden adlandırılan stilleri kullanan ölçüleri güncelle')),
       h('label', { class: 'chk', style: 'margin-top:4px' }, asDef, t(' Geçerli stili yeni çizimlerin varsayılanı yap')),
@@ -365,7 +353,7 @@ export function dimStyleCl(ed) {
         if (v === 'ST' || v === 'DURUM' || v === 'STATUS') { for (const L of statusLines(doc)) msg(L); return true; }
         if (v === '?' || v === 'L' || v === 'LISTE') { const s2 = dsState(doc), use = styleUsage(doc); msg(Object.keys(s2.tbl).map((k) => `${k}${k === s2.cur ? ' *' : ''} (${use.get(k.toUpperCase()) || 0})`).join(' · ')); return true; }
         if (v === 'A' || v === 'UYGULA' || v === 'APPLY') {
-          const ids = [...ed.sel].filter((id) => isStyledDim(ed.doc.items.get(id)?.e));
+          const ids = [...ed.sel].filter((id) => isAnyDim(ed.doc.items.get(id)?.e));
           if (ids.length) { applyIds(ids); return true; }
           tv.st = 'apply'; ed.setPrompt(t('-DIMSTYLE Uygula — Ölçüleri seçin (Enter: bitir)')); return true;
         }
@@ -412,16 +400,16 @@ export function dimStyleCl(ed) {
         const work = { _dimStyles: clone(doc._dimStyles) }, S = dsState(work);
         if (!e.styleName || !setCurrent(work, e.styleName)) {
           // tabloda olmayan ölçüden: özellikleri yeni stile alınır
-          if (!isStyledDim(e)) { msg(t('Bu ölçünün stili tabloda yok'), true); return; }
+          if (!isAnyDim(e)) { msg(t('Bu ölçünün stili tabloda yok'), true); return; }
           let name = t('Ölçüden'), k = 2;
           while (nameError(S.tbl, name)) name = `${t('Ölçüden')}_${k++}`;
-          S.tbl[name] = styleFromDim(e, name); S.cur = name; S.ovr = {};
+          S.tbl[name] = styleFromDim(nativeDim(ed.doc, e) || e, name); S.cur = name; S.ovr = {};
         }
         commitStyles(ed, doc, S, { label: t('Geçerli ölçü stili') });
         ed.finishTool(t('Geçerli ölçü stili: {cur}', { cur: dsState(doc).cur }));
         return;
       }
-      if (tv.st === 'apply' && isStyledDim(e) && !tv.picked.includes(id)) { tv.picked.push(id); msg(t('{n} ölçü seçildi', { n: tv.picked.length })); }
+      if (tv.st === 'apply' && isAnyDim(e) && !tv.picked.includes(id)) { tv.picked.push(id); msg(t('{n} ölçü seçildi', { n: tv.picked.length })); }
     },
     finish() {
       if (tv.st === 'apply' && tv.picked.length) { applyIds(tv.picked); return; }
@@ -446,7 +434,7 @@ registerTool('dimoverride', (ed) => dimOverrideTool(ed));
 export function dimOverrideTool(ed) {
   const H = getHost(), doc = styleDoc(H) || ed.doc;
   const vars = {};
-  const pre = [...ed.sel].filter((id) => isStyledDim(ed.doc.items.get(id)?.e));
+  const pre = [...ed.sel].filter((id) => isAnyDim(ed.doc.items.get(id)?.e));
   const tv = {
     picking: () => tv.st === 'pick',
     st: 'var', key: null, clear: false, picked: [...pre],
@@ -463,7 +451,7 @@ export function dimOverrideTool(ed) {
         return true;
       }
       if (tv.st === 'val') {
-        const val = DS_VARS[tv.key].kind === 'str' || DS_VARS[tv.key].kind === 'sep' ? s : parseNum(s);
+        const val = ['str', 'sep', 'blk', 'sty', 'color'].includes(DS_VARS[tv.key].kind) ? (s === '.' && DS_VARS[tv.key].kind !== 'sep' ? '' : s) : /^(on|off|a[cç]ık|kapal[ıi])$/i.test(s) ? (/^(on|a)/i.test(s) ? 1 : 0) : parseNum(s);
         if (normalizeOverrides({ [tv.key]: val })[tv.key] === undefined) { msg(t('Geçersiz değer: {s}', { s }), true); return true; }
         vars[tv.key] = val; tv.st = 'var';
         ed.setPrompt(t('DIMOVERRIDE — Başka değişken adı (Enter: uygula)'));
@@ -484,7 +472,7 @@ export function dimOverrideTool(ed) {
     },
     onPoint(p) {
       if (tv.st !== 'pick') return;
-      const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => isStyledDim(it.e));
+      const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => isAnyDim(it.e));
       if (id == null) { msg(t('VoltCAD ölçüsü seçin')); return; }
       if (!tv.picked.includes(id)) tv.picked.push(id);
       msg(t('{n} ölçü seçildi', { n: tv.picked.length }));

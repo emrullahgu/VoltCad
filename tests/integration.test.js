@@ -88,7 +88,6 @@ test('eklenti kayıtları: komut adları çekirdek ile ve birbirleriyle çakış
   // GROUP gözlemcisi tüm diğer yazıcılardan önce çalışmalı (XDATA sarmalayıcısı dahil)
   assert.equal(registry.dxfWriters[0].name, 'groupDxfObserver');
   assert.ok(registry.dxfWriters.some((f) => f.name === 'writeWithXdata'));
-  assert.ok(registry.dxfWriters.some((f) => f.name === 'wipeoutDxfWriter'));
 });
 
 test('her şey çizimi → DXF 2004: ezdxf recover 0 hata, tüm nesne türleri ve tablolar yazılır', { skip: !ez && 'ezdxf yok' }, () => {

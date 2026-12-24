@@ -38,7 +38,9 @@ export const LAZY_RULES = Object.freeze([
 ]);
 
 /** Grup sırası (arayüzde ve raporda) */
-const GROUP_ORDER = ['dwg', 'pdf', 'wasm'];
+const GROUP_ORDER = ['dwg', 'pdf', '3b', 'wasm'];
+/** Web görüntüleyici: 3B görünümün çizim motoru açılışta yüklenmez (main.js dinamik alır); çevrimdışı önbelleğe ilk kullanımda girer */
+const VIEWER_3D = /^(three\.module|view3d)\.js$/;
 
 /**
  * İsteğe bağlı kurallardan önce bakılan çekirdek istisnaları: açılışta zaten yüklenen ikililer. PlaneGCS (kısıt çözücü)
@@ -80,6 +82,7 @@ export function classifyAsset(entry, { viewer = false } = {}) {
   if (lang) return { tier: 'lazy', group: 'locale:' + lang };
   const b = baseName(fileName);
   if (viewer && b === 'parser.worker.js') return { tier: 'lazy', group: 'dwg' };
+  if (viewer && VIEWER_3D.test(b)) return { tier: 'lazy', group: '3b' };
   if (CORE_RULES.some((re) => re.test(b))) return { tier: 'core', group: null };
   for (const r of LAZY_RULES) if (r.test.test(b)) return { tier: 'lazy', group: r.group };
   return { tier: 'core', group: null };

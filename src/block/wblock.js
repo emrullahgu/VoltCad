@@ -11,6 +11,7 @@
 // tutamaçları atılır (yeni çizimde yeniden verilir); kaynak çizim değişmez.
 import { UNIT_VARS } from '../units.js';
 import { translate } from '../geometry.js';
+import { mlBlockRefs } from '../mleaderrefs.js';
 import { transformEntity, CadDocument } from '../document.js';
 import { VCAD_VERSION } from '../vcad-migrate.js';
 import { writeDxf2004 } from '../dxf2004.js';
@@ -37,7 +38,7 @@ function topRefs(ents) {
   const names = new Set();
   for (const e of ents) {
     if ((e?.type === 'INSERT' || e?.type === 'DIMENSION') && typeof e.name === 'string') names.add(e.name);
-    if ((e?.type === 'MULTILEADER' || e?.type === 'MLEADER') && e._ml) { if (e._ml.ins?.name) names.add(e._ml.ins.name); if (e._ml.block) names.add(e._ml.block); }
+    for (const n of mlBlockRefs(e)) names.add(n);
   }
   return names;
 }

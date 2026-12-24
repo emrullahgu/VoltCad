@@ -25,6 +25,7 @@ for (const [mn, mf] of Object.entries(MATS)) test(`dönüşüm ${mn}: bütün t�
   for (const [x, y] of AT) for (const k of TYPES) for (const opt of /^ayna|bilesik/.test(mn) ? [undefined, { mirrText: true }] : [undefined]) {
     const e = ENT[k](x, y), m = mf(x, y), sc = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])), dim = /^dim|^leader/.test(k);
     const a = segments(prims(e), m, { text: !dim }), t = structuredClone(e); transformEntity(t, m, opt);
+    if (/^dim/.test(k) && sc !== 1) t._lfac = (t._lfac || 1) / sc; // ölçülen değerin yazısı aynı kalsın: yazının sığma kuralı yazı uzunluğuna bağlıdır
     const b = segments(prims(t), I, { text: !dim }), h = shapeDiff(a, b), nan = badNumber(t);
     if (nan) bad.push(`${k} @${x}: ${nan}`);
     // MTEXT'te satırların yaslaması değişir: kutu aynı, kısa satır öteki kenarda

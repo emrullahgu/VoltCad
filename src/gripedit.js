@@ -7,7 +7,7 @@
 
 import { isTiltedOcs, ocsMatrix, ocsInverse, ocsApply } from './ocs.js';
 import { tameAngle } from './angle.js'; // Ü7
-import { mleaderGrips as mlGrips, moveMLeaderGrip, isNativeML } from './mleader.js'; // d3b/annot
+import { mleaderGrips as mlGrips, moveMLeaderGrip, isNativeML, canNativize, nativizeMLeader } from './mleader.js'; // d3b/annot
 
 const TAU = Math.PI * 2;
 const TINY = 1e-12;
@@ -269,11 +269,11 @@ export function stretchGripEntity(e, k, p) {
   if (k === 'end' && e.endPoint) { e.endPoint.x = p[0]; e.endPoint.y = p[1]; return true; }
   if (k === 'radius' && e.center) { const r = Math.hypot(p[0] - e.center.x * flip, p[1] - e.center.y); if (!(r > 0)) return false; e.radius = r; return true; }
   if (/^m\d+$/.test(k)) return stretchPolyGrip(e, k, [p[0] * flip, p[1]]);
-  if (/^ml[vlt]/.test(k) && isNativeML(e)) return moveMLeaderGrip(e, k, p); // d3b/annot: yerel MLEADER
+  if (/^ml[vlt]/.test(k) && nativizeMLeader(e)) return moveMLeaderGrip(e, k, p); // d3b/annot: yerel MLEADER
   if (/^v\d+$/.test(k)) { const v = e.vertices?.[+k.slice(1)]; if (!v) return false; v.x = p[0] * flip; v.y = p[1]; return true; }
   return false;
 }
 
 // ---- d3b/annot: yerel MLEADER tutamaçları (kılavuz köşeleri, iniş noktası, içerik; mantık src/mleader.js) ----
 /** Yerel MLEADER tutamaçları (editor.gripsOf biçiminde); yerel değilse boş */
-export function mleaderGrips(id, e) { return isNativeML(e) ? mlGrips(e).map((g) => ({ id, ...g })) : []; }
+export function mleaderGrips(id, e) { return isNativeML(e) || (canNativize(e) && !e._xf) ? mlGrips(e).map((g) => ({ id, ...g })) : []; }

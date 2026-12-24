@@ -2,10 +2,11 @@
 // İskelet (tablolar, sözlükler, yerleşimler) ezdxf ile üretilmiş şablondan gelir; bu modül kayıtları ve varlıkları ekler.
 // Ölçü (DIMENSION), MLEADER, TABLE, LEADER blok/ilkel geometri olarak patlatılarak yazılır.
 import { beziersOf, splineOf } from './joincurves.js';
+import { wipeoutDxfWriter, wipeoutDxfFinalizer } from './wipeout.js';
 import { polyWidths } from './dxf/polywidth.js';
 import { DXF2004_TEMPLATE } from './dxf-template.js';
 import { nearestAci } from './colors.js';
-import { tess, I, dimGeometry, fullTessPass } from './geometry.js';
+import { tess, I, dimGeometry, fullTessPass, textWidth } from './geometry.js';
 import { primsToEntities } from './modify.js';
 import { staticBlockFor } from './symbols.js';
 import { lwValue, LW_TABLE } from './geometry.js';
@@ -21,6 +22,9 @@ import { isOle, olePairsFromDwg } from './ole.js'; // u2-1-ole: DWG OLE2FRAME �
 import { layerColorPairs, layerTrPairs, TR_APP, layerDescPairs, DESC_APP, entityTrCode, blockProps, blockXdataPairs, pagePlotPairs, pageXItems } from './dxf/tableprops.js'; // katman / blok / sayfa ayarı kayıtları
 import { docPageSetups, isModelSetup } from './plot/pagesetup.js';
 import { unitToMeter } from './calc.js';
+import { styleFromDim, dimStylePairs } from './dimstyle.js';
+import { dimTextBox } from './dim/draw.js';
+import { dimBlockNames, dimRefHandle, latePairs } from './dim/dxfref.js'; // r5
 import { isNativeDim, nativeBlockRefs } from './dxf/nativerec.js'; // Ü2.10b
 import { x2ExtraBlocks, x2Note, x2Full, ensureClass } from './dxf/x2write.js'; // u2-10a
 import { mergePagePairs } from './dxf/x2model.js'; // u2-10a
@@ -176,14 +180,16 @@ function writeDxf(doc, opts) {
         used.push(e.name);
       }
       if (isNativeDim(e.type) && !e._native && e.name && !usedSet.has(e.name) && doc.blocks.has(e.name)) { usedSet.add(e.name); visit((doc.blocks.get(e.name).entities || []).map(dyn)); } // Ü2.10b: ölçü bloğunun içindeki eklemeler (ok blokları) tanımsız kalmasın
-      const mb = (e.type === 'MULTILEADER' || e.type === 'MLEADER') && !e._xf && e._ml?.ins?.name; // d3b/annot: yerel MLEADER blok içeriği (LEADER + INSERT)
+      const mb = (e.type === 'MULTILEADER' || e.type === 'MLEADER') && (e._ml?.ins?.name || e._mlr?.ins?.name); // d3b/annot: yerel MLEADER blok içeriği (LEADER + INSERT)
       if (mb && doc.blocks.has(mb) && !usedSet.has(mb)) { usedSet.add(mb); visit((doc.blocks.get(mb).entities || []).map(dyn)); used.push(mb); }
+      if (e._mlr?.arrow && doc.blocks.has(e._mlr.arrow)) visit([{ type: 'INSERT', name: e._mlr.arrow }]); // r5: kullanıcı ok bloğu
     }
   };
   visit(ents);
   for (const L of lays) visit(L.ents);
   visit(nativeBlockRefs(doc).map((name) => ({ type: 'INSERT', name }))); // Ü2.10b: DIMSTYLE / DSTYLE'ın başvurduğu ok blokları
   for (const fn of EXT.extraBlocks || []) visit(fn(doc).map((name) => ({ type: 'INSERT', name }))); // eklemesi olmasa da yazılacak bloklar (ext-api registerExtraBlocks)
+  visit(dimBlockNames(doc).map((name) => ({ type: 'INSERT', name }))); // r5: ölçü stillerinin kullanıcı ok blokları
   for (const n of x2ExtraBlocks(doc, used)) visit([{ type: 'INSERT', name: n }]); // u2-10a: dinamik blokların kaynak tanımları
   // çizimde eklemesi olmayan tanımlar (şablonun blokları, silinen eklemenin bloğu) da yazılır: yalnız PURGE siler. Anonim (*), dış referansa ait ve
   // yeniden üretilen (_derived) bloklar hariç; görünürlük durumlu bloğun ilk durumu yazılır
@@ -308,11 +314,12 @@ function writeDxf(doc, opts) {
     if (ref) return ref.name;
     if (!e._native) return 'Standard';
     const txt = e._dimTxt || 2.5, asz = e._dimAsz || txt;
-    const key = [txt, asz, e._dimExo ?? txt * 0.25, e._dimExe ?? txt * 0.5, e._prec ?? 2, e._dsep || ',', e._lfac || 1, e._suffix || '', e._tick ? 1 : 0, e._aprec ?? 0, e._lunit || 2, e._aunit || 0].join('|');
+    const rec = { ...styleFromDim(e, 'x'), DIMTXT: txt, DIMASZ: asz, DIMEXO: e._dimExo ?? txt * 0.25, DIMEXE: e._dimExe ?? txt * 0.5, DIMGAP: e._dimGap || txt * 0.25, DIMDEC: e._prec ?? 2 };
+    const key = JSON.stringify(rec);
     if (dimStyles.has(key)) return dimStyles.get(key).name;
     let n = 1, name = 'VOLTCAD'; // Ü2.10b: kaynağın aynı adlı kaydıyla çakışmaz
     while (doc._nat?.ds?.[name] || [...dimStyles.values()].some((d) => d.name === name)) name = `VOLTCAD_${++n}`;
-    dimStyles.set(key, { name, txt, asz, exo: e._dimExo ?? txt * 0.25, exe: e._dimExe ?? txt * 0.5, prec: e._prec ?? 2, dsep: e._dsep || ',', lfac: e._lfac || 1, suffix: e._suffix || '', tick: !!e._tick, aprec: e._aprec ?? 0, lunit: e._lunit || 2, aunit: e._aunit || 0 });
+    dimStyles.set(key, { name, rec: { ...rec, name } });
     return name;
   }
 
@@ -327,7 +334,7 @@ function writeDxf(doc, opts) {
     // subDefinitionPoint1/2 = 13/14, leaderLength = 40; 2 doğrulu açı (2) ve eksik noktalı ölçü patlatılarak yazılır
     const s12 = !!(e.subDefinitionPoint1 && e.subDefinitionPoint2);
     const rawKind = raw === 3 || raw === 4 ? !!e.centerPoint : raw === 5 ? s12 && !!e.centerPoint : raw === 6 ? s12 : false;
-    if (!linear && !rawKind && !['rad', 'dia', 'ang', 'ord'].includes(k)) return false;
+    if (!linear && !rawKind && !['rad', 'dia', 'ang', 'ord', 'jog'].includes(k)) return false;
     // blok içeriği: ölçünün çizimi (katman 0, renk ByBlock)
     const e0 = e;
     let ents;
@@ -335,8 +342,8 @@ function writeDxf(doc, opts) {
     if (src?.entities?.length) ents = structuredClone(src.entities); // DWG'den gelen ölçü: özgün blok görünümü korunur
     else {
       const prims = [];
-      tess({ ...e, layer: '0', colorIndex: 0, name: undefined, _native: true }, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, pass: fullTessPass() }, prims);
-      ents = primsToEntities(prims).map((x) => ({ ...x, layer: '0', colorIndex: 0, lineType: '' }));
+      tess({ ...e, layer: '0', colorIndex: 0, name: undefined, _native: true }, { m: I, layer: null, color: null, blocks: doc.blocks, styles: doc.textStyles, depth: 0, pass: fullTessPass() }, prims);
+      ents = primsToEntities(prims).map((x) => ({ ...x, layer: '0', colorIndex: x.colorIndex === 256 ? 0 : x.colorIndex, lineType: '' }));
     }
     if (!ents.length) return false;
     const name = dimName(), br = H();
@@ -354,17 +361,18 @@ function writeDxf(doc, opts) {
       type = aligned ? 1 : 0;
       def = e.definitionPoint || e.subDefinitionPoint2;
       if (!mid) mid = { x: (g.q1.x + g.q2.x) / 2, y: (g.q1.y + g.q2.y) / 2 };
+      if (e._textMoved && e.textPoint) type |= 128;
       // DXF: 50 (döndürme açısı) AcDbAlignedDimension altında, ardından AcDbRotatedDimension işareti
-      sub = [['AcDbAlignedDimension', [[13, e.subDefinitionPoint1], [14, e.subDefinitionPoint2]], aligned ? null : (e.rotationAngle || 0) * R2D]];
+      sub = [['AcDbAlignedDimension', [[13, e.subDefinitionPoint1], [14, e.subDefinitionPoint2]], aligned ? null : (e.rotationAngle || 0) * R2D, null, e._obl != null ? (e._obl + Math.atan2(g.uy, g.ux)) * R2D : null]];
       if (!aligned) sub.push(['AcDbRotatedDimension', []]);
       e = { ...e, _meas: g.meas * (e._lfac || 1) };
-    } else if (k === 'rad' || k === 'dia') {
+    } else if (k === 'rad' || k === 'dia' || k === 'jog') {
       const c = e.centerPoint, a = e.arcPoint, L = Math.hypot(a.x - c.x, a.y - c.y) || 1, r = e.radius;
       const on = { x: c.x + (a.x - c.x) / L * r, y: c.y + (a.y - c.y) / L * r }, opp = { x: c.x - (a.x - c.x) / L * r, y: c.y - (a.y - c.y) / L * r };
-      type = k === 'rad' ? 4 : 3;
-      def = k === 'rad' ? c : opp;
+      type = k === 'dia' ? 3 : 4;
+      def = k === 'dia' ? opp : c;
       mid = mid || a;
-      sub = [[k === 'rad' ? 'AcDbRadialDimension' : 'AcDbDiametricDimension', [[15, on]], null, Math.abs(L - r)]];
+      sub = [[k === 'dia' ? 'AcDbDiametricDimension' : 'AcDbRadialDimension', [[15, on]], null, Math.abs(L - r)]];
     } else if (k === 'ang') {
       type = 5; def = e.textPoint || e.arcPoint;
       sub = [['AcDb3PointAngularDimension', [[13, e.firstPoint], [14, e.arcPoint], [15, e.centerPoint]]]];
@@ -372,17 +380,22 @@ function writeDxf(doc, opts) {
       type = 6 | (e._axis === 'X' ? 64 : 0); def = e.basePoint || { x: 0, y: 0 };
       sub = [['AcDbOrdinateDimension', [[13, e.firstPoint], [14, e.textPoint]]]];
     }
+    if (e0._native) { const tb = dimTextBox(e0, { measure: textWidth }); const mv = e0._txtPt || (e0._textMoved && e0.textPoint); if (tb) mid = mv && Math.hypot(mv.x - tb.x, mv.y - tb.y) < tb.h ? mv : tb; if (e0._txtPt) type |= 128;
+      if (tb && (k === 'rad' || k === 'dia') && !e0._txtPt) { const c = e.centerPoint, a = e.arcPoint, r = e.radius, L = Math.hypot(a.x - c.x, a.y - c.y) || 1; if (L <= r && ((tb.x - c.x) * (a.x - c.x) + (tb.y - c.y) * (a.y - c.y)) / L > r) sub[0][3] = 2 * (e._dimAsz || e._dimTxt || 2.5); } // sığmayıp dışarı çıkan yazı: çizilen kılavuz boyu
+    } // 11: yazının gerçek ortası
     common('DIMENSION', e, owner, 'AcDbDimension');
     out.s(2, name); out.pt(10, P3(def)); out.pt(11, P3(mid || def));
     out.i(70, type | 32); out.i(71, 5);
     if (e._meas != null) out.f(42, e._meas);
     out.s(1, e.text && e.text !== '<>' ? e.text : '');
+    if (e0._native && e0._txtRot) out.f(53, e0._txtRot * R2D);
     out.s(3, dimStyleFor(e));
-    for (const [cls, pts, rot, leader] of sub) {
+    for (const [cls, pts, rot, leader, obl] of sub) {
       out.raw(100, cls);
       for (const [c, p] of pts) out.pt(c, P3(p));
       if (leader != null) out.f(40, leader);
       if (rot != null) out.f(50, rot);
+      if (obl != null) out.f(52, obl);
     }
     dimXdata(e0);
     return true;
@@ -456,8 +469,10 @@ function writeDxf(doc, opts) {
   function writeEnt0(e, owner) {
     if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
     for (const fn of EXT.dxfWriters) if (fn(e, owner, extW)) return;
+    // Ölçünün *D bloğunda da maske olabilir. Geometri araçları yüklenmemişse kendine tekrar patlatma.
+    if (e.type === 'WIPEOUT' && wipeoutDxfWriter(e, owner, extW)) return;
     if (e.type === 'DIMENSION' && !inBlockDef && !e._xf && writeDimension(e, owner)) return;
-    if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && !e._xf && (EXT.mleaderWriter?.(e, owner, extW) || writeMLeader(e, owner))) return; // d3b/annot: yerel MLEADER
+    if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && (EXT.mleaderWriter?.(e, owner, extW) || (!e._xf && writeMLeader(e, owner)))) return; // d3b/annot: yerel MLEADER
     if (e.type === 'VSOLID') return writeVSolid(e, owner); // d3a/kernel3d (_xf ağa uygulanır)
     if (isOle(e)) return writeOle(e, owner); // u2-1-ole (_xf köşelere uygulanır; veri yoksa yazılmaz — kayıp raporunda)
     if (e._xf) return writeExploded(e, owner);
@@ -507,7 +522,7 @@ function writeDxf(doc, opts) {
         common('MTEXT', e, owner, 'AcDbMText');
         out.pt(10, e.insertionPoint); out.f(40, e.textHeight || 2.5); out.f(41, e.rectWidth || 0);
         out.i(71, e.attachmentPoint || 1); out.i(72, e.drawingDirection || 1);
-        const s = enc(e.text || '');
+        const s = enc(String(e.text || '').replace(/\t/g, '^I'));
         for (let k = 0; k + 250 < s.length; k += 250) out.raw(3, s.slice(k, k + 250));
         out.raw(1, s.slice(Math.floor(Math.max(0, s.length - 1) / 250) * 250));
         out.s(7, styles.name(e.styleName)); extr(e);
@@ -799,7 +814,21 @@ function writeDxf(doc, opts) {
   for (const fn of EXT.dxfFinalizers) fn(extW);
   for (const fn of extW.late) fn(); // u2-1-ole: tüm sonlandırıcılardan sonra (ör. kök sözlük girdilerinin korunması, dxfpass.js)
 
-  // Anonim ölçü blokları ve ölçü stilleri
+  // Ölçü stilleri (ok bloğu ekleyebilir) ve anonim ölçü blokları
+  if (dimStyles.size) {
+    const dsT = tableRange('DIMSTYLE');
+    const si = find((p, i) => p[0] === 0 && p[1] === 'DIMSTYLE' && i > dsT.s && i < dsT.e);
+    let se = si + 1; while (P[se][0] !== 0) se++;
+    const tpl = P.slice(si, se);
+    const recs = [];
+    for (const d of dimStyles.values()) {
+      const late = latePairs(d.rec);
+      if (late.length) ensureApp('VOLTCAD');
+      const r = [...dimStylePairs(d.rec, tpl.filter((x) => x[0] < 1000), { handle: H(), num, enc, ref: (k, n) => dimRefHandle(extW, k, n) }), ...late];
+      recs.push(r);
+    }
+    addRecords('DIMSTYLE', recs);
+  }
   if (dimBlocks.length) {
     addRecords('BLOCK_RECORD', dimBlocks.map((d) => [[0, 'BLOCK_RECORD'], [5, d.br], [330, brT.h], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbBlockTableRecord'], [2, d.name], [340, '0']]));
     const save = out.a;
@@ -808,28 +837,13 @@ function writeDxf(doc, opts) {
       inBlockDef = true; markBlock = d.name;
       for (const x of d.ents) writeEnt(x, d.br);
       inBlockDef = false; markBlock = null;
-      blk.a.push([0, 'BLOCK'], [5, H()], [330, d.br], [100, 'AcDbEntity'], [8, '0'], [100, 'AcDbBlockBegin'], [2, d.name], [70, '1'], [10, '0.0'], [20, '0.0'], [30, '0.0'], [3, d.name], [1, ''],
+      blk.a.push([0, 'BLOCK'], [5, H()], [330, d.br], [100, 'AcDbEntity'], [8, '0'], [100, 'AcDbBlockBegin'], [2, d.name], [70, d.name.startsWith('*') ? '1' : '0'], [10, '0.0'], [20, '0.0'], [30, '0.0'], [3, d.name], [1, ''],
         ...out.a, [0, 'ENDBLK'], [5, H()], [330, d.br], [100, 'AcDbEntity'], [8, '0'], [100, 'AcDbBlockEnd']);
     }
     out.a = save;
   }
-  if (dimStyles.size) {
-    const dsT = tableRange('DIMSTYLE');
-    const si = find((p, i) => p[0] === 0 && p[1] === 'DIMSTYLE' && i > dsT.s && i < dsT.e);
-    let se = si + 1; while (P[se][0] !== 0) se++;
-    const tpl = P.slice(si, se);
-    const recs = [];
-    for (const d of dimStyles.values()) {
-      const r = tpl.map((x) => [...x]);
-      const set = (code, v) => { const i = r.findIndex((x) => x[0] === code); if (i >= 0) r[i][1] = v; else r.push([code, v]); };
-      set(105, H()); set(2, d.name); set(40, num(1)); set(41, num(d.asz)); set(42, num(d.exo)); set(44, num(d.exe)); set(140, num(d.txt)); set(144, num(d.lfac));
-      set(142, num(d.tick ? d.asz : 0)); set(271, String(d.prec)); set(179, String(d.aprec)); set(277, String(d.lunit)); set(275, String(d.aunit)); set(278, String(d.dsep.charCodeAt(0))); set(3, d.suffix ? enc('<>' + d.suffix) : '');
-      set(147, num(d.txt * 0.25)); set(77, '1'); set(73, '0'); set(74, '0');
-      recs.push(r);
-    }
-    addRecords('DIMSTYLE', recs);
-  }
-
+  // *D blokları da yazıldıktan sonra WIPEOUT sınıfı ve sözlüğü tamamlanır.
+  wipeoutDxfFinalizer(extW);
   for (const fn of extW.last) fn();
   syncDimHeader(extW); // dosya uyumu: $DIM… = geçerli ölçü stili
 

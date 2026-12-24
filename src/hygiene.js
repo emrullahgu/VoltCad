@@ -15,6 +15,7 @@
 // Uygulama: commitHygiene() modeli belgeyle karşılaştırıp tek commit (+ tablo kancaları) yapar; standart düzeltmesi ayrı
 // commit olur ve ikisi undomem.js combineOps ile TEK geri alma adımında birleştirilir.
 import { overkillEntities, isDegenerate, propKey, normalizeOverkillOptions, simplifyPolyline, OVERKILL_COUNT_LABELS } from './overkill.js';
+import { mlBlockRefs } from './mleaderrefs.js';
 import { normalizeOcs, DEFAULT_LTYPES } from './document.js';
 import { cleanMText, LW_TABLE } from './geometry.js';
 import { effectiveBlockName } from './dxf/effname.js'; // u2-10a
@@ -552,10 +553,11 @@ export function purgeScan(M, { keepLayers = [], keepStyles = [] } = {}) {
     if (e.lineType) usedLt.add(U(e.lineType));
     if (TEXTY.has(e.type)) { const t = textObj(e); if (t.styleName) usedSt.add(U(t.styleName)); }
     for (const o of Object.values(e.layerOvr || {})) if (o?.lt) usedLt.add(U(o.lt)); // u2-10a: pencereye özgü çizgi tipi
+    if (e._mlr?.tstyle) usedSt.add(U(e._mlr.tstyle)); // r5: MLEADER yazı stili
     if (e.styleName && (e.type === 'DIMENSION' || e.type === 'LEADER' || e.type === 'MULTILEADER' || e.type === 'MLEADER')) usedSt.add(U(e.styleName));
     for (const a of e.attribs || []) visit(a);
     const refs = [e.name];
-    if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && e._ml) refs.push(e._ml.ins?.name, e._ml.block); // d3b/annot: yerel MLEADER içerik bloğu
+    refs.push(...mlBlockRefs(e)); // r5: MLEADER içerik ve ok bloğu, LEADER oku
     for (const rn of refs) if (rn && typeof rn === 'string') {
       // birebir ad; yoksa büyük-küçük harf duyarsız eşleşen tüm tanımlar kullanılmış sayılır
       const names = M.blocks.has(rn) ? [rn] : (byUpper.get(U(rn)) || []);
@@ -584,6 +586,9 @@ export function purgeScan(M, { keepLayers = [], keepStyles = [] } = {}) {
 function purgeStage(M, o, R, ctx) {
   const dimStyles = [];
   try { for (const r of getDimStyleTable(M.src).values()) for (const v of Object.values(r)) if (typeof v === 'string') dimStyles.push(v); } catch { /* yok say */ }
+  if (M.src?.header?.TEXTSTYLE) dimStyles.push(M.src.header.TEXTSTYLE); // r5: geçerli yazı stili ve MLEADER stillerinin yazı stili silinmez
+  for (const m of Object.values(M.src?._mlStyles || {})) if (m?.tstyle) dimStyles.push(m.tstyle);
+  for (const m of Object.values(M.src?._dimStyles?.tbl || {})) if (typeof m?.DIMTXSTY === 'string') dimStyles.push(m.DIMTXSTY);
   const s = purgeScan(M, { keepLayers: ctx.keepLayers || [], keepStyles: dimStyles });
   if (o.purgeLayers) for (const n of s.layers) { M.layers.delete(n); rec(R, 'purge', 'layer', { type: 'LAYER', name: n, layer: n }); }
   if (o.purgeBlocks) for (const n of s.blocks) { M.blocks.delete(n); rec(R, 'purge', 'block', { type: 'BLOCK', name: n, layer: '' }); }

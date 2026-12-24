@@ -383,7 +383,7 @@ const DROPS_PICKSET = new Set([
   'line', 'pline', 'rect', 'circle', 'arc', 'ellipse', 'spline', 'polygon', 'xline', 'ray', 'donut', 'cloud', 'boundary', 'wipeout',
   'text', 'note', 'mleader', 'devrebalon',
   'offset', 'fillet', 'chamfer', 'break', 'breakatpoint', 'blend', 'lengthen', 'pedit', 'divide', 'measure',
-  'dimlin', 'dimal', 'dimrad', 'dimdia', 'dimang', 'dimarc', 'dimord', 'smartdim', 'dimbaseline', 'dimcontinue',
+  'dimlin', 'dimal', 'dimrad', 'dimdia', 'dimang', 'dimarc', 'dimord', 'dimjogged', 'dimcenter', 'smartdim', 'dimbaseline', 'dimcontinue',
   'dist', 'idpoint', 'measuregeom',
 ]);
 const dropsPickset = (name) => DROPS_PICKSET.has(name) || name.startsWith('gc:') || name.startsWith('symbol:');

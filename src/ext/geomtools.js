@@ -6,14 +6,14 @@
 //   MA   kaynak nesne (önceden tek nesne seçiliyse o) → hedefler (tıklama veya boş alanda pencere); Ayarlar = temel + özel özellikler
 import { uL, uA, uD, uLU, unDeg, unitsOf, isFeet, areaText as unitArea } from '../units.js';
 import { isTiltedOcs, ocsMatrix, ocsApply, planeCopy } from '../ocs.js';
-import { registerCommand, registerTool, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, getHost, getSysvar } from '../ext-api.js';
+import { registerCommand, registerTool, registerAction, registerMenuItem, getHost, getSysvar } from '../ext-api.js';
 import { linePath, previewEntity, drawLabel, newId } from '../editor.js';
 import { bulgePts } from '../geometry.js';
 import { regionPolylines, ringArea } from '../boundtools.js';
 import { pickRegion } from '../gaptol.js';
 import { gapTolOption, gapTolEnter } from './gaptol.js';
 import '../raster/register.js'; // Ü2.4: IMAGE + IMAGEDEF okuma / DXF yazımı (docs/features/resimler.md)
-import { makeWipeout, wipeoutDxfWriter, wipeoutDxfFinalizer } from '../wipeout.js';
+import { makeWipeout } from '../wipeout.js';
 import { distanceInfo, pathLength, polygonInfo, radiusInfo, arcAngle, angleAtVertex, angleBetweenLines, lineSegmentAt, polySegmentAt, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
 import { MATCH_PROPS, defaultMatchSettings, matchProps, settingsSummary } from '../matchprop.js';
 import { colorValue, colorText, lwIndex, LW_OPTIONS, transValue } from '../props/common.js';
@@ -51,8 +51,6 @@ registerMenuItem({ label: t('Sınır oluştur — iç noktadan polyline (BOUNDAR
 registerMenuItem({ label: t('Maske / Wipeout'), kbd: 'WIPEOUT', run: () => getHost().editor.run('wipeout') });
 registerMenuItem({ label: t('Geometri ölç — mesafe, yarıçap, açı, alan (MEASUREGEOM)'), kbd: 'MEA', run: () => getHost().editor.run('measuregeom') });
 registerMenuItem({ label: t('Özellik eşle ayarları…'), kbd: 'MA → A', cmd: 'MATCHPROPAYAR', run: () => openMatchSettings() });
-registerDxfWriter(wipeoutDxfWriter);
-registerDxfFinalizer(wipeoutDxfFinalizer);
 
 // ---------------- ortak yardımcılar ----------------
 const msg = (ed, s, err = false) => ed.app.message?.(s, err);

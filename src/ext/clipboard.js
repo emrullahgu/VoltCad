@@ -7,6 +7,7 @@
 //     satırı (electron/ipc/clipboard.cjs) ve özel MIME'ı taşımayan programlar içindir.
 //   * Menü ve komut satırı: yazma execCommand('copy') ile aynı olaydan; okuma masaüstünde IPC, web'de
 //     navigator.clipboard.readText (tarayıcı izin sorabilir). İzin yoksa bu penceredeki son içerik kullanılır.
+import { currentTextStyle } from '../text/curstyle.js';
 import { registerCommand, registerAction, registerTool, registerInit, registerPointerFilter, registerMenuItem, getHost, getSysvar, registerDocState } from '../ext-api.js';
 import { rightClickAction, SHORTCUTMENU_DEFAULT, SHORTCUTMENUDURATION_DEFAULT } from '../cmdkeys.js';
 import { promptTool, prompt } from '../prompt.js';
@@ -163,7 +164,7 @@ function pasteTool(ed, kind) {
   function prepare() {
     planDoc = ed.doc;
     if (got.clip) { plan = planPaste(planDoc, got.clip); base = plan.base; prims = kind === 'orig' ? null : primsOf(planDoc, plan.ents, plan.blocks); return; }
-    plan = { ents: [{ type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x: 0, y: 0, z: 0 }, textHeight: ed.defaultTextHeight(), rectWidth: 0, attachmentPoint: 1, text: plainToMText(got.text), rotation: ed.ucs?.a || 0, styleName: 'Standard', lineSpacing: 1 }] };
+    plan = { ents: [{ type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x: 0, y: 0, z: 0 }, textHeight: ed.defaultTextHeight(), rectWidth: 0, attachmentPoint: 1, text: plainToMText(got.text), rotation: ed.ucs?.a || 0, styleName: currentTextStyle(planDoc), lineSpacing: 1 }] };
     prims = primsOf(planDoc, plan.ents);
   }
   function place(p) {

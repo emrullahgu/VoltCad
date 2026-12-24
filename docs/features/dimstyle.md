@@ -36,21 +36,23 @@ kutusu `app.dimStyleDialogLegacy` olarak durur.
 
 ### Değişkenler
 
-| Değişken | Anlam | Not |
-|---|---|---|
-| DIMSCALE | genel ölçek | yazı, ok, uzatma değerleriyle çarpılır |
-| DIMTXT | yazı yüksekliği | 0 = otomatik (geçerli ölçü yazı yüksekliği) |
-| DIMASZ | ok boyu | 0 = yazı kadar |
-| DIMEXO / DIMEXE | uzatma çizgisi kaçıklığı / taşması | 0 = otomatik (0,25 / 0,5 × yazı) |
-| DIMGAP | yazı boşluğu | 0 = otomatik; DXF'e yazılır, VoltCAD çiziminde henüz kullanılmıyor |
-| DIMDEC / DIMADEC | doğrusal / açısal ondalık hane | DIMDEC -1 = otomatik (mm çizimde 0, diğerlerinde 2) |
-| DIMLUNIT / DIMAUNIT | uzunluk / açı birimi | 1 bilimsel, 2 ondalık, 3 mühendislik, 4 mimari, 5 kesirli / 0 derece, 1 derece-dakika-saniye, 2 grad, 3 radyan ([birimler.md](birimler.md)) |
-| DIMDSEP | ondalık ayırıcı | `,` ya da `.` |
-| DIMLFAC | ölçek katsayısı | ör. mm çizim, metre yazı: 0,001 |
-| DIMPOST | önek / sonek | `<>` ölçülen değer; iletişim kutusunda sonek alanı |
-| DIMTSZ | eğik çizgi boyu | > 0 → ok yerine eğik çizgi |
+Pencerede yedi sekme vardır; her değişken bir sekmededir ve etkisiz kalan alan soluk görünür:
 
-DIMDLI (taban çizgisi aralığı) stilde tutulmaz; `DIMDLI` komutu ayrı kalır.
+| Sekme | Değişkenler |
+|---|---|
+| Çizgiler | DIMCLRD, DIMLWD, DIMDLE, DIMDLI, DIMSD1/2, DIMCLRE, DIMLWE, DIMSE1/2, DIMEXO, DIMEXE, DIMFXLON, DIMFXL |
+| Simgeler ve oklar | DIMBLK, DIMSAH, DIMBLK1/2, DIMLDRBLK, DIMASZ, DIMTSZ, DIMCEN, DIMARCSYM, DIMJOGANG |
+| Yazı | DIMTXSTY, DIMTXT, DIMCLRT, DIMTFILL, DIMTFILLCLR, DIMGAP (eksi: çerçeve), DIMTAD, DIMJUST, DIMTVP, DIMTIH, DIMTOH |
+| Sığdırma | DIMATFIT, DIMTIX, DIMSOXD, DIMTMOVE, DIMTOFL, DIMUPT, DIMSCALE |
+| Birincil birim | DIMLUNIT, DIMFRAC, DIMDEC, DIMDSEP, DIMRND, DIMPOST, DIMLFAC, DIMZIN, DIMAUNIT, DIMADEC, DIMAZIN |
+| İkinci birim | DIMALT, DIMALTU, DIMALTD, DIMALTF, DIMALTRND, DIMALTZ, DIMAPOST |
+| Toleranslar | DIMTOL, DIMLIM, DIMTP, DIMTM, DIMTDEC, DIMTFAC, DIMTOLJ, DIMTZIN, DIMALTTD, DIMALTTZ |
+
+0 değeri DIMTXT, DIMASZ, DIMEXO, DIMEXE, DIMGAP ve DIMDLI'de otomatik demektir. DIMUPT 1: ölçü çizgisi için
+gösterilen nokta yazının yerini de belirler.
+
+Sığdırma: DIMATFIT 3 (en iyi) önce yazıyı içeride tutar, yazı sığmazsa okları içeride bırakır. DIMSOXD yalnız DIMTIX açıkken
+etkilidir. Ölçü metninde MTEXT kodları (`\P`, `\S…;`, `\C…;`, `\X`) ve `%%c`, `%%d`, `%%p` çizilir.
 
 ## -DIMSTYLE (komut satırı)
 

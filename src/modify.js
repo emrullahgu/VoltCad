@@ -1,5 +1,7 @@
 // Geometrik düzenleme işlemleri: kırp (TRIM), uzat (EXTEND), öteleme (OFFSET), parçala (EXPLODE), birleştir/yuvarlat (FILLET)
 import { affineEntity } from './affine.js'; // Ü3.4
+import { makeWipeout } from './wipeout.js';
+import { mlBlockRefs } from './mleaderrefs.js';
 import { explodeProxy } from './proxy/explode.js'; // Ü2.7
 import { tameAngle } from './angle.js'; // Ü7
 import { bulgePts, mul, translate, rotate, scale, I, tess, newTessPass, TESS_LIMITS } from './geometry.js';
@@ -411,13 +413,20 @@ export function primsToEntities(prims, base) {
   const out = [];
   for (const p of prims) {
     if (p.ph) continue; // u2-1-ole: yer tutucu (OLE çerçevesi/etiketi) gerçek geometri değil — DXF'e ve EXPLODE'a girmez
-    const props = { layer: p.layer, colorIndex: p.color ? undefined : 256, ...(p.color ? { color: parseInt(p.color.slice(1), 16), colorIndex: 257 } : {}) };
+    const props = { layer: p.layer, colorIndex: p.color ? undefined : 256, ...(p.aci ? { colorIndex: p.aci } : p.color ? { color: parseInt(p.color.slice(1), 16), colorIndex: 257 } : {}), ...(p.dlw != null ? { lineweight: p.dlw } : {}) }; // aci / dlw: ölçü parçasının kendi rengi ve kalınlığı
     if (p.t === 'pl') {
       if (p.point) { out.push({ type: 'POINT', ...props, position: { x: p.pts[0], y: p.pts[1], z: 0 } }); continue; }
       if (p.lt) props.lineType = p.lt; // çizgi tipi ve nesne çizgi tipi ölçeği (48) korunur
       if (p.lts && p.lts !== 1) props.lineTypeScale = p.lts;
       if (p.pts.length === 4) out.push({ type: 'LINE', ...props, startPoint: { x: p.pts[0], y: p.pts[1], z: 0 }, endPoint: { x: p.pts[2], y: p.pts[3], z: 0 } });
       else { const v = []; for (let i = 0; i < p.pts.length; i += 2) v.push({ x: p.pts[i], y: p.pts[i + 1], bulge: 0 }); out.push({ type: 'LWPOLYLINE', ...props, flag: p.closed ? 1 : 0, vertices: v }); }
+    } else if (p.t === 'wipe') {
+      for (const ring of p.rings) {
+        const points = [];
+        for (let i = 0; i < ring.length; i += 2) points.push([ring[i], ring[i + 1]]);
+        const mask = makeWipeout(points, props, { frame: false });
+        if (mask) out.push(mask);
+      }
     } else if (p.t === 'fill') {
       for (const r of p.rings) {
         if (!p.hatch && r.length === 8) { out.push({ type: 'SOLID', ...props, corner1: { x: r[0], y: r[1] }, corner2: { x: r[2], y: r[3] }, corner3: { x: r[6], y: r[7] }, corner4: { x: r[4], y: r[5] } }); continue; }
@@ -605,7 +614,7 @@ export function purgeInfo(doc, keepLayers = []) {
   const usedLayers = new Set(['0', ...keepLayers]);
   const usedBlocks = new Set();
   const use = (n) => { if (n && !usedBlocks.has(n)) { usedBlocks.add(n); visit(doc.blocks.get(n)?.entities || []); } };
-  const visit = (list) => { for (const e of list) { usedLayers.add(e.layer); if (e.type === 'INSERT' || e.type === 'DIMENSION') use(e.name); if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && e._ml) { use(e._ml.ins?.name); use(e._ml.block); } } }; // d3b/annot: yerel MLEADER içerik bloğu
+  const visit = (list) => { for (const e of list) { usedLayers.add(e.layer); if (e.type === 'INSERT' || e.type === 'DIMENSION') use(e.name); mlBlockRefs(e).forEach(use); } }; // d3b/annot: yerel MLEADER içerik bloğu
   visit(doc.order.map((id) => doc.items.get(id).e));
   // pafta belgesi blok / katman tablolarını modelle paylaşır: model ve bütün paftalar da taranır (yoksa kullanılan tanım silinirdi)
   const md = getHost()?.modelDoc;

@@ -18,11 +18,12 @@ import { clearErased } from './oops.js';
 import { trimUndo } from './undomem.js';
 import { freshIdentity, ensureUniqueHandles } from './dxfident.js';
 import { takePrebuilt, takePrebuiltExtents, releasePrebuilt } from './perfworker.js'; // d2/perfworker
-import { isNativeML, transformMLeader } from './mleader.js'; // d3b/annot
+import { nativizeMLeader, transformMLeader } from './mleader.js'; // d3b/annot
 import { annoHidden } from './annoscale.js'; // anno/annoscale
 import { newItemId } from './itemid.js';
 import { t } from './i18n.js';
 import { OCS_TYPES, isTilted, normalOf, ocsTransform, turnNormal } from './ocs.js';
+import { scaleDv, swapEnds } from './dim/vars.js';
 
 export { newItemId }; // yeni oturum kimliği (öğe id)
 
@@ -540,7 +541,7 @@ export class CadDocument {
 // ---------- Varlık dönüşümü (taşı / döndür / ölçekle / aynala) ----------
 const POINT_KEYS = ['startPoint', 'endPoint', 'center', 'insertionPoint', 'position', 'corner1', 'corner2', 'corner3', 'corner4',
   'definitionPoint', 'textPoint', 'subDefinitionPoint1', 'subDefinitionPoint2', 'centerPoint', 'arcPoint', 'leaderEndPoint',
-  'firstPoint', 'basePoint', 'location', 'alignmentPoint', 'textLocation'];
+  'firstPoint', 'basePoint', 'location', 'alignmentPoint', 'textLocation', '_txtPt', '_ovr', '_jogPt']; // _txtPt / _ovr / _jogPt: ölçü yazısı, sahte merkez, kırık yeri
 const VEC_KEYS = ['majorAxisEndPoint', 'direction', 'unitDirection', 'uPixel', 'vPixel', 'horizontalDirection'];
 
 function tp(p, m) { if (p && typeof p.x === 'number') { const [x, y] = apply(m, p.x, p.y); p.x = x; p.y = y; } }
@@ -607,7 +608,7 @@ export function transformEntity(e, m, opts) {
   const ang = Math.atan2(mm[1], mm[0]); // aynada: 2α (ayna ekseni açısının iki katı)
   const phi = (a) => Math.atan2(mm[1] * Math.cos(a) + mm[3] * Math.sin(a), mm[0] * Math.cos(a) + mm[2] * Math.sin(a));
 
-  if (isNativeML(e)) { transformMLeader(e, m); return; } // d3b/annot: yerel MLEADER noktaları dönüşür (_xf yerine)
+  if (nativizeMLeader(e)) { transformMLeader(e, m); return; } // d3b/annot: yerel MLEADER noktaları dönüşür (_xf yerine)
   if (['ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'MULTILEADER', 'MLEADER', 'ACAD_TABLE', 'TOLERANCE', '3DSOLID', 'REGION', 'BODY', 'VSOLID', 'OLE2FRAME', 'OLEFRAME'].includes(e.type) // VSOLID: d3a/kernel3d (ağ _xf ile, kernel3d/mesh.js xfMesh)
     || (e.type === 'DIMENSION' && !e._native) || e._pass?.raw) { // _pass.raw: ham saklanan bilinmeyen varlık (dxfpass.js)
     e._xf = mul(m, e._xf || I); // blok tabanlı geometri
@@ -655,6 +656,10 @@ export function transformEntity(e, m, opts) {
     }
     case 'MTEXT': {
       e.textHeight = (e.textHeight || 2.5) * sc; e.rectWidth = (e.rectWidth || 0) * sc;
+      if (sc !== 1) {
+        for (const k of ['columnWidth', 'columnGutter', 'rectHeight']) if (e[k] > 0) e[k] *= sc;
+        if (Array.isArray(e.columnHeights)) e.columnHeights = e.columnHeights.map((v) => v * sc);
+      }
       const hasDir = e.direction && (e.direction.x || e.direction.y);
       if (mir) {
         const refl = hasDir ? Math.atan2(e.direction.y, e.direction.x) : ang - (e.rotation || 0), r = readableMirror(refl, ang - refl), r1 = opts?.mirrText ? refl : r.rot; // direction yukarıda dönüştü
@@ -666,8 +671,12 @@ export function transformEntity(e, m, opts) {
     case 'DIMENSION':
       if (e.rotationAngle != null) e.rotationAngle = phi(e.rotationAngle);
       // yay uzunluğu: firstPoint → arcPoint CCW ölçülür; aynada dönüş yönü tersine döner, uçlar yer değiştirmezse tümler yay ölçülür
-      if (mir && e._kind === 'arclen' && e.firstPoint && e.arcPoint) { const f = e.firstPoint; e.firstPoint = e.arcPoint; e.arcPoint = f; }
+      if (mir && e._kind === 'arclen' && e.firstPoint && e.arcPoint) { const f = e.firstPoint; e.firstPoint = e.arcPoint; e.arcPoint = f; if (e._dv) e._dv = swapEnds(e._dv); }
       e._dimTxt = (e._dimTxt || 2.5) * sc; if (e._dimAsz) e._dimAsz *= sc;
+      if (sc !== 1) { for (const k of ['_dimExo', '_dimExe', '_dimGap']) if (e[k]) e[k] *= sc; if (e._dv) e._dv = scaleDv(e._dv, sc); }
+      if (e._txtRot != null) e._txtRot = phi(e._txtRot);
+      if (mir && e._obl != null) e._obl = -e._obl;
+      for (const b of e._brk || []) { tp(b, mm); b.r *= sc; }
       if (e.radius) e.radius *= sc;
       break;
     case 'MLINE': transformMLine(e, m); break; // Ü2.10b

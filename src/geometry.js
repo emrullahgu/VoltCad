@@ -1,7 +1,6 @@
 // Varlıkları (entity) çizilebilir ilkel öğelere (primitive) dönüştürür.
 // Matris: [a, b, c, d, e, f]  =>  x' = a*x + c*y + e ; y' = b*x + d*y + f
 import { clipNested } from './xclip.js'; // döngüsel içe aktarma: yalnız çağrı anında kullanılır
-import { dimIsUnit, dimLengthText, dimAngleText } from './units.js';
 import { mlinePaths } from './mline.js';
 import { dimDisplayBlock } from './dimblock.js'; // Ü2.10b
 import { tessRaster, imgBox } from './raster/prims.js'; // Ü2.4
@@ -17,9 +16,13 @@ import { isOle, oleInfo, olePlaceholder } from './ole.js'; // u2-1-ole: OLE2FRAM
 import { olePreview, emitPreview } from './ole/preview.js'; // u2-2-ole-onizleme: gömülü önizleme (EMF/WMF/DIB)
 import { hasFormatting } from './text/mtext.js'; // Ü3.7: biçimli MTEXT yerleşimi
 import { layoutMText } from './text/mtextlayout.js';
+import { mtextMask, textDecor, verticalText } from './text/textdraw.js';
 import { fitAligned } from './text/dtext.js';
 import { readableMirror, generationOf } from './textmirror.js';
 import { OCS_TYPES, isTilted, normalOf, ocsHeight, ocsPlan, ellipseAxes, ocsMatrix, ocsApply, isTiltedOcs } from './ocs.js';
+import { drawMLeader, drawLeader } from './mleaderdraw.js';
+import { dimParts, linearGeometry } from './dim/draw.js'; // r5: ölçü çizimi (DIMSTYLE değişkenleri)
+const DIM_KINDS = new Set(['rad', 'dia', 'ang', 'arclen', 'ord', 'jog']);
 
 export const I = [1, 0, 0, 1, 0, 0];
 export const mul = (m, n) => [
@@ -232,7 +235,7 @@ export function cleanMText(s) {
     .replace(/[{}]/g, '')
     .replace(/\u0000/g, '\\')
     .replace(/%%[cC]/g, 'Ø').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±').replace(/%%%/g, '%')
-    .replace(/%%[uUoO]/g, '');
+    .replace(/%%[uUoOkK]/g, '');
 }
 export const cleanText = (s) => cleanMText(s || '').replace(/\n/g, ' ');
 
@@ -538,7 +541,7 @@ export function tess(e, ctx, out) {
       let str = e.type === 'ATTDEF' ? (e.tag || t.text) : t.text;
       if (typeof str !== 'string') str = '';
       const moT = tilt ? mo : mul(m, FLIP_OCS); // ATTRIB / ATTDEF: normal yazı alanlarındadır
-      const ha = t.halign || 0, va = t.valign || 0;
+      const X = tilt || t.extrusionDirection?.z < -0.5 ? moT : m, ha = t.halign || 0, va = t.valign || 0;
       const aligned = ha !== 0 || va !== 0;
       const pos = aligned && t.endPoint && (t.endPoint.x !== 0 || t.endPoint.y !== 0) ? t.endPoint : t.startPoint;
       if (!pos) break;
@@ -549,19 +552,24 @@ export function tess(e, ctx, out) {
       if (gen.back) sp.back = true;
       if (ha === 3 || ha === 5) { // Ü3.7: hizalı (A) / sığdır (F) — iki noktanın arasını doldurur
         const s = cleanText(str), ft = fitAligned(t, { h: sp.h, wf: sp.wf, w: sp.h > 0 && s ? textWidth(s, sp.h) : 0 });
-        if (ft) { text(ft.x, ft.y, ft.h, ft.rot + turn, s, gen.back !== gen.turn ? 'right' : 'left', vmap[va] || 'alphabetic', tilt || t.extrusionDirection?.z < -0.5 ? moT : m, ft.wf, sp); break; }
+        if (ft) { text(ft.x, ft.y, ft.h, ft.rot + turn, s, gen.back !== gen.turn ? 'right' : 'left', vmap[va] || 'alphabetic', X, ft.wf, sp); break; }
+
       }
-      text(pos.x, pos.y, sp.h, (t.rotation || 0) + turn, cleanText(str), hmap[ha] || 'left', ha === 4 ? 'middle' : vmap[va] || 'alphabetic', tilt || t.extrusionDirection?.z < -0.5 ? moT : m, sp.wf, sp);
+      if (sp.vert) { verticalText(cleanText(str), sp.h, (c, dy) => { const r = t.rotation || 0; text(pos.x - Math.sin(r) * dy, pos.y + Math.cos(r) * dy, sp.h, r, c, 'center', 'top', X, sp.wf, sp); }); break; }
+      for (const [x0, x1, y] of textDecor(str, sp.h, sp.wf * (gen.back ? -1 : 1), ha, va, textWidth)) { const r = (t.rotation || 0) + turn, c = Math.cos(r), s = Math.sin(r); pl([pos.x + x0 * c - y * s, pos.y + x0 * s + y * c, pos.x + x1 * c - y * s, pos.y + x1 * s + y * c], false, false, X); }
+      text(pos.x, pos.y, sp.h, (t.rotation || 0) + turn, cleanText(str), hmap[ha] || 'left', ha === 4 ? 'middle' : vmap[va] || 'alphabetic', X, sp.wf, sp);
+
       break;
     }
     case 'MTEXT': {
       const sp = textProps(e, ctx.styles, true); // MTEXT: genişlik faktörü ve eğiklik stilden
       const h = sp.h, down = ocsFlip ? scale(1, -1) : I; // normal −Z: ters (aynalı) yazı
       const rot = e.direction && (e.direction.x || e.direction.y) ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0;
-      if (e.columnCount > 1 || hasFormatting(e.text)) { // Ü3.7: biçimli MTEXT (yükseklik, renk, çizgiler, yığın, hizalama, sütun)
+      if (e.columnCount > 1 || e.columnType > 0 || (e.backgroundFill & 19) || hasFormatting(e.text)) { // Ü3.7: biçimli MTEXT (yükseklik, renk, çizgiler, yığın, hizalama, sütun)
         const ip0 = e.insertionPoint;
         const mm0 = mul(m, mul(translate(ip0.x, ip0.y), mul(rotate(rot), down)));
-        const L = layoutMText(e, { measure: textWidth, baseH: h, wf: sp.wf, width: e.rectWidth > 0 ? e.rectWidth : 0 });
+        const L = layoutMText(e, { measure: textWidth, baseH: h, wf: sp.wf, width: e.columnType > 0 && e.columnWidth > 0 ? e.columnWidth : e.rectWidth > 0 ? e.rectWidth : 0 });
+        mtextMask(e, h, L.box, (r, x) => fill([r], mm0, x), (r) => pl(r, true, false, mm0));
         for (const g of L.glyphs) {
           const n0 = out.length;
           text(g.x, g.y, g.h, 0, g.str, 'left', 'alphabetic', mm0, g.wf, { ...sp, ff: g.ff || sp.ff, fi: g.fi || sp.fi, obl: g.obl ?? sp.obl });
@@ -593,9 +601,8 @@ export function tess(e, ctx, out) {
       // u2-9-shx-font: bloksuz (VoltCAD) ölçü yazısı DIMTXSTY varsayılanı olan STANDARD stilinin yazı tipiyle çizilir
       const dimFont = e.type !== 'INSERT' && ctx.styles?.size ? dimFontProps(ctx.styles) : null;
       const dtext = dimFont ? (x, y, h, rot, str, ha, va, mm, wf, st) => text(x, y, h, rot, str, ha, va, mm, wf, st || dimFont) : text;
-      if (e._native && e._kind && ['rad', 'dia', 'ang', 'arclen', 'ord'].includes(e._kind)) { dimSpecial(e, pl, fill, dtext); break; }
-      if (!blk && e.type !== 'INSERT' && e.subDefinitionPoint1 && e.subDefinitionPoint2) {
-        dimNative(e, ctx, pl, fill, dtext);
+      if (e.type === 'DIMENSION' && ((e._native && DIM_KINDS.has(e._kind)) || (!blk && e.subDefinitionPoint1 && e.subDefinitionPoint2 && (e._native || ((e.dimensionType ?? 0) & 15) <= 1)))) {
+        dimDraw(e, ctx, out, { pl, fill, text, lwi: (v) => { const i = LW_TABLE.indexOf(v); return i >= 0 ? i : 29; } });
         break;
       }
       if (blk && inBlockChain(ctx.chain, e.name)) break; // döngüsel blok başvurusu (A→…→A): bir kez çizilir, geri kenar atlanır
@@ -688,35 +695,9 @@ export function tess(e, ctx, out) {
       }
       break;
     }
-    case 'LEADER': {
-      const pts = (e.vertices || []).flatMap((v) => [v.x, v.y]);
-      pl(pts);
-      if (e.isArrowheadEnabled && e.vertices?.length >= 2) arrow(e.vertices[1], e.vertices[0], ctx.arrowSize || 2.5, pl);
+    case 'LEADER': case 'MULTILEADER': case 'MLEADER': // r5: src/mleaderdraw.js
+      if (ctx.depth <= 16) (e.type === 'LEADER' ? drawLeader : drawMLeader)(e, ctx, out, { pl, fill, tess, entColor, m, color, lw, layer, measure: textWidth });
       break;
-    }
-    case 'MULTILEADER': case 'MLEADER': {
-      const as = e.arrowheadSize || 2.5;
-      for (const sec of e.leaderSections || []) {
-        for (const ln of sec.leaderLines || []) {
-          const v = [...(ln.vertices || [])];
-          if (sec.lastLeaderLinePoint) v.push(sec.lastLeaderLinePoint);
-          pl(v.flatMap((p) => [p.x, p.y]));
-          if (v.length >= 2) arrow(v[1], v[0], as, pl);
-        }
-        if (sec.lastLeaderLinePoint && sec.doglegVector && e.doglegEnabled !== false) {
-          const p = sec.lastLeaderLinePoint, d = sec.doglegVector, L = sec.doglegLength || e.doglegLength || 0;
-          pl([p.x, p.y, p.x + d.x * L, p.y + d.y * L]);
-        }
-      }
-      if (e.textContent && e.textAnchor) {
-        const h = e.textHeight || 2.5;
-        const rot = e.textDirection ? Math.atan2(e.textDirection.y, e.textDirection.x) : e.textRotation || 0;
-        const mm = mul(m, mul(translate(e.textAnchor.x, e.textAnchor.y), rotate(rot)));
-        wrapLines(cleanMText(e.textContent), h, e.textWidth || 0).forEach((ln, i) => text(0, -h - i * h * 1.667 * (e.textLineSpacingFactor || 1), h, 0, ln, 'left', 'alphabetic', mm));
-      }
-      if (e._ml?.ins?.name && ctx.blocks?.has?.(e._ml.ins.name)) tess({ ...e._ml.ins, type: 'INSERT', layer: e.layer, colorIndex: e.colorIndex ?? 256, ...(e.color != null ? { color: e.color } : {}) }, { ...ctx, m, depth: ctx.depth + 1 }, out); // d3b/annot: yerel MLEADER blok içeriği (devre balonu)
-      break;
-    }
     case 'WIPEOUT': case 'IMAGE': {
       if (e.type === 'WIPEOUT') { // maske (src/wipeout.js): altındakileri zemin rengiyle örter; çerçeve isteğe bağlı
         const r = wipeoutRing(e);
@@ -825,142 +806,30 @@ function tableGrid(e, pl, text) {
   }
 }
 
-/** Doğrusal / hizalı ölçünün doğrudan çizimi (DIMENSION bloğu olmadığında veya VoltCAD ölçülerinde) */
-export function dimGeometry(e, scale = 1) {
-  const p1 = e.subDefinitionPoint1, p2 = e.subDefinitionPoint2, dl = e.definitionPoint || p2;
-  const aligned = ((e.dimensionType ?? 0) & 15) === 1;
-  let ux, uy;
-  if (aligned) { const L = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1; ux = (p2.x - p1.x) / L; uy = (p2.y - p1.y) / L; }
-  else { const a = e.rotationAngle || 0; ux = Math.cos(a); uy = Math.sin(a); }
-  const nx = -uy, ny = ux;
-  const off = (p) => (dl.x - p.x) * nx + (dl.y - p.y) * ny;
-  const q1 = { x: p1.x + nx * off(p1), y: p1.y + ny * off(p1) }, q2 = { x: p2.x + nx * off(p2), y: p2.y + ny * off(p2) };
-  const meas = Math.abs((p2.x - p1.x) * ux + (p2.y - p1.y) * uy);
-  const txt = (e._dimTxt || 2.5) * scale, asz = (e._dimAsz || txt) , exo = (e._dimExo ?? txt * 0.25), exe = (e._dimExe ?? txt * 0.5);
-  return { p1, p2, q1, q2, ux, uy, nx, ny, meas, txt, asz, exo, exe, off1: off(p1), off2: off(p2) };
-}
-export function dimText(e, meas) {
-  const raw = e.text && e.text !== '<>' ? e.text : '';
-  const prec = e._prec ?? 2;
-  let s;
-  if (dimIsUnit(e._lunit)) s = dimLengthText(meas * (e._lfac || 1), e._lunit, prec, e._dsep || ',');
-  else {
-    s = (meas * (e._lfac || 1)).toFixed(prec);
-    if (prec > 0) s = s.replace(/\.?0+$/, '');
-    s = s.replace('.', e._dsep || ',');
-  }
-  if (e._suffix) s += e._suffix;
-  return raw ? raw.replace('<>', s) : s;
-}
-/** Yarıçap / çap / açısal VoltCAD ölçüleri
- *  rad/dia: centerPoint (merkez), arcPoint (çember üzerindeki nokta), radius
- *  ang: centerPoint (köşe), firstPoint ve arcPoint (kollar üzerindeki noktalar), textPoint (yay konumu) */
-export function dimSpecial(e, pl, fill, text) {
-  const txt = e._dimTxt || 2.5, asz = e._dimAsz || txt;
-  const head = (tip, dirx, diry) => {
-    const L = Math.hypot(dirx, diry) || 1, ux = dirx / L, uy = diry / L, nx = -uy, ny = ux;
-    if (e._tick) { pl([tip.x - (ux + nx) * asz * 0.5, tip.y - (uy + ny) * asz * 0.5, tip.x + (ux + nx) * asz * 0.5, tip.y + (uy + ny) * asz * 0.5]); return; }
-    const bx = tip.x + ux * asz, by = tip.y + uy * asz, w = asz / 6;
-    fill([[tip.x, tip.y, bx + nx * w, by + ny * w, bx - nx * w, by - ny * w]]);
-  };
-  const readable = (a) => { if (a > Math.PI / 2 + 1e-9) a -= Math.PI; else if (a <= -Math.PI / 2 + 1e-9) a += Math.PI; return a; };
-  const c = e.centerPoint, p = e.arcPoint;
-  if (e._kind === 'ord') {
-    // firstPoint: özellik noktası, textPoint: kılavuz ucu, basePoint: orijin
-    const f = e.firstPoint, t = e.textPoint, o = e.basePoint || { x: 0, y: 0 };
-    const isY = e._axis === 'Y';
-    const val = isY ? f.y - o.y : f.x - o.x;
-    const gap = txt * 0.3;
-    if (isY) {
-      const dir = Math.sign(t.x - f.x) || 1, kx = t.x - dir * txt * 1.2;
-      pl([f.x + dir * gap, f.y, kx - dir * txt * 0.6, f.y, kx, t.y, t.x, t.y]);
-      text(t.x + dir * gap, t.y, txt, 0, dimText(e, val), dir > 0 ? 'left' : 'right', 'middle');
-    } else {
-      const dir = Math.sign(t.y - f.y) || 1, ky = t.y - dir * txt * 1.2;
-      pl([f.x, f.y + dir * gap, f.x, ky - dir * txt * 0.6, t.x, ky, t.x, t.y]);
-      text(t.x, t.y + dir * gap, txt, Math.PI / 2, dimText(e, val), dir > 0 ? 'left' : 'right', 'middle');
+/** Doğrusal / hizalı ölçünün geometrisi (src/dim/draw.js) */
+export const dimGeometry = linearGeometry;
+/** VoltCAD ölçüsü: src/dim/draw.js parçaları → ilkeller. Parçaya özgü renk / kalınlık p.aci, p.dlw ile de taşınır (*D bloğu, EXPLODE) */
+function dimDraw(e, ctx, out, { pl, fill, text, lwi }) {
+  const sty = e._dv?.DIMTXSTY;
+  const st = !ctx.styles?.size ? null : sty ? { ...textProps({ styleName: sty, textHeight: 1 }, ctx.styles, true), sn: sty } : dimFontProps(ctx.styles);
+  const wf = sty && st?.wf > 0 ? st.wf : 1;
+  for (const p of dimParts(e, { measure: textWidth, font: { wf } })) {
+    const n0 = out.length;
+    if (p.k === 'pl') pl(p.pts, false, !!p.curve);
+    else if (p.k === 'fill') fill(p.rings);
+    else if (p.k === 'wipe') fill(p.rings, undefined, { t: 'wipe' });
+    else if (p.k === 'text') text(p.x, p.y, p.h, p.rot, p.str, p.ha, p.va, undefined, p.wf, p.ff || p.fi || p.fb || p.obl != null ? { ...st, ff: p.ff || st?.ff, fi: p.fi || st?.fi, fb: p.fb || st?.fb, obl: p.obl ?? st?.obl, ...(p.ff ? { sx: null, tf: null } : {}) } : st);
+    else if (p.k === 'blk') { // kullanıcı ok bloğu
+      const name = ctx.blocks?.has(p.name) ? p.name : [...(ctx.blocks?.keys() || [])].find((k) => k.toUpperCase() === p.name.toUpperCase());
+      if (name) tess({ type: 'INSERT', layer: e.layer, colorIndex: p.c ?? e.colorIndex, color: p.c ? undefined : e.color, name, insertionPoint: { x: p.x, y: p.y, z: 0 }, xScale: p.s, yScale: p.s, zScale: p.s, rotation: p.rot }, ctx, out);
+      continue;
     }
-    return;
+    for (let i = n0; i < out.length; i++) {
+      const q = out[i];
+      if (p.color) q.color = p.color; else if (p.c) { q.color = ACI[p.c]; q.aci = p.c; }
+      if (p.lw != null && q.t === 'pl') { q.dlw = lwi(p.lw); q.lw = lwValue(q.dlw); }
+    }
   }
-  if (e._kind === 'arclen') {
-    // centerPoint, firstPoint (yay başı), arcPoint (yay sonu, CCW), textPoint (ölçü yayı konumu)
-    const q = e.firstPoint, loc = e.textPoint || p;
-    const r0 = Math.hypot(q.x - c.x, q.y - c.y);
-    const a1 = Math.atan2(q.y - c.y, q.x - c.x), a2 = Math.atan2(p.y - c.y, p.x - c.x);
-    let sw = a2 - a1; while (sw <= 0) sw += Math.PI * 2;
-    const R = Math.max(Math.hypot(loc.x - c.x, loc.y - c.y), 1e-9);
-    const n = Math.max(8, Math.ceil(sw / (Math.PI / 48)));
-    const pts = []; for (let k = 0; k <= n; k++) { const t2 = a1 + (sw * k) / n; pts.push(c.x + R * Math.cos(t2), c.y + R * Math.sin(t2)); }
-    pl(pts);
-    for (const aa of [a1, a1 + sw]) { const s = Math.sign(R - r0) || 1; pl([c.x + Math.cos(aa) * (r0 + s * asz * 0.3), c.y + Math.sin(aa) * (r0 + s * asz * 0.3), c.x + Math.cos(aa) * (R + s * asz * 0.5), c.y + Math.sin(aa) * (R + s * asz * 0.5)]); }
-    const t0 = { x: c.x + R * Math.cos(a1), y: c.y + R * Math.sin(a1) }, t1 = { x: c.x + R * Math.cos(a1 + sw), y: c.y + R * Math.sin(a1 + sw) };
-    head(t0, -Math.sin(a1), Math.cos(a1)); head(t1, Math.sin(a1 + sw), -Math.cos(a1 + sw));
-    const mid = a1 + sw / 2;
-    text(c.x + (R + txt * 0.4) * Math.cos(mid), c.y + (R + txt * 0.4) * Math.sin(mid), txt, readable(mid - Math.PI / 2), '⌒' + dimText(e, r0 * sw), 'center', 'bottom');
-    return;
-  }
-  if (e._kind === 'rad' || e._kind === 'dia') {
-    const r = e.radius ?? Math.hypot(p.x - c.x, p.y - c.y);
-    const a = Math.atan2(p.y - c.y, p.x - c.x), ux = Math.cos(a), uy = Math.sin(a);
-    const tip = { x: c.x + ux * r, y: c.y + uy * r };
-    const tail = e._kind === 'dia' ? { x: c.x - ux * r, y: c.y - uy * r } : c;
-    // dışarıdaki metin konumu (tıklanan nokta çemberin dışındaysa oraya kadar uzat)
-    const far = Math.hypot(p.x - c.x, p.y - c.y) > r ? p : tip;
-    pl([tail.x, tail.y, far.x, far.y]);
-    head(tip, -ux, -uy);
-    if (e._kind === 'dia') head(tail, ux, uy);
-    const val = e._kind === 'dia' ? 2 * r : r;
-    const s = (e._kind === 'dia' ? 'Ø' : 'R') + dimText(e, val);
-    const ang = readable(a);
-    const mx = e._kind === 'dia' ? c.x : (c.x + tip.x) / 2, my = e._kind === 'dia' ? c.y : (c.y + tip.y) / 2;
-    const at = far === p ? p : { x: mx, y: my };
-    text(at.x - Math.sin(ang) * txt * 0.35, at.y + Math.cos(ang) * txt * 0.35, txt, ang, s, far === p ? (Math.cos(a) >= 0 ? 'left' : 'right') : 'center', 'bottom');
-    return;
-  }
-  // açısal
-  const q = e.firstPoint, loc = e.textPoint || p;
-  const a1 = Math.atan2(q.y - c.y, q.x - c.x), a2 = Math.atan2(p.y - c.y, p.x - c.x);
-  const R = Math.hypot(loc.x - c.x, loc.y - c.y) || txt * 4;
-  let sw = a2 - a1; while (sw < 0) sw += Math.PI * 2;
-  // konum hangi açı aralığındaysa onu ölç (iç / dış açı)
-  const al = Math.atan2(loc.y - c.y, loc.x - c.x);
-  let rel = al - a1; while (rel < 0) rel += Math.PI * 2;
-  let s0 = a1, sweep = sw;
-  if (rel > sw) { s0 = a2; sweep = Math.PI * 2 - sw; }
-  const n = Math.max(8, Math.ceil(sweep / (Math.PI / 48)));
-  const pts = [];
-  for (let k = 0; k <= n; k++) { const t = s0 + (sweep * k) / n; pts.push(c.x + R * Math.cos(t), c.y + R * Math.sin(t)); }
-  pl(pts);
-  // uzatma çizgileri (kollar yay yarıçapına ulaşmıyorsa)
-  for (const [pp, aa] of [[q, a1], [p, a2]]) { const L = Math.hypot(pp.x - c.x, pp.y - c.y); if (L < R) pl([c.x + Math.cos(aa) * L, c.y + Math.sin(aa) * L, c.x + Math.cos(aa) * (R + asz * 0.5), c.y + Math.sin(aa) * (R + asz * 0.5)]); }
-  const t0 = { x: c.x + R * Math.cos(s0), y: c.y + R * Math.sin(s0) }, t1 = { x: c.x + R * Math.cos(s0 + sweep), y: c.y + R * Math.sin(s0 + sweep) };
-  head(t0, -Math.sin(s0), Math.cos(s0)); head(t1, Math.sin(s0 + sweep), -Math.cos(s0 + sweep));
-  const mid = s0 + sweep / 2;
-  const deg = (sweep * 180) / Math.PI;
-  const prec = e._aprec ?? 0;
-  const val = e._aunit ? dimAngleText(deg, e._aunit, prec, e._dsep || ',') : deg.toFixed(prec).replace('.', e._dsep || ',') + '°';
-  const s = (e.text || '<>').replace('<>', val);
-  text(c.x + (R + txt * 0.4) * Math.cos(mid), c.y + (R + txt * 0.4) * Math.sin(mid), txt, readable(mid - Math.PI / 2), s, 'center', 'bottom');
-}
-
-function dimNative(e, ctx, pl, fill, text) {
-  const g = dimGeometry(e);
-  const { p1, p2, q1, q2, ux, uy, nx, ny, txt, asz, exo, exe } = g;
-  const ext = (p, q, o) => { const s = Math.sign(o) || 1; pl([p.x + nx * s * exo, p.y + ny * s * exo, q.x + nx * s * exe, q.y + ny * s * exe]); };
-  if (Math.abs(g.off1) > exo) ext(p1, q1, g.off1);
-  if (Math.abs(g.off2) > exo) ext(p2, q2, g.off2);
-  pl([q1.x, q1.y, q2.x, q2.y]);
-  const dir = Math.sign((q2.x - q1.x) * ux + (q2.y - q1.y) * uy) || 1;
-  const head = (q, d) => {
-    if (e._tick) { pl([q.x - (ux + nx) * asz * 0.5, q.y - (uy + ny) * asz * 0.5, q.x + (ux + nx) * asz * 0.5, q.y + (uy + ny) * asz * 0.5]); return; }
-    const bx = q.x + ux * d * asz, by = q.y + uy * d * asz, w = asz / 6;
-    fill([[q.x, q.y, bx + nx * w, by + ny * w, bx - nx * w, by - ny * w]]);
-  };
-  head(q1, dir); head(q2, -dir);
-  let ang = Math.atan2(uy, ux);
-  if (ang > Math.PI / 2 + 1e-9) ang -= Math.PI; else if (ang <= -Math.PI / 2 + 1e-9) ang += Math.PI;
-  const tx = e.textPoint && e._textMoved ? e.textPoint : { x: (q1.x + q2.x) / 2 - Math.sin(ang) * txt * 0.35, y: (q1.y + q2.y) / 2 + Math.cos(ang) * txt * 0.35 };
-  text(tx.x, tx.y, txt, ang, dimText(e, g.meas), 'center', 'bottom');
 }
 
 /** u2-9-shx-font: ölçü yazısı için STANDARD stilinin yalnız yazı tipi alanları (genişlik / eğiklik ölçünün kendisinde) */
@@ -972,12 +841,6 @@ function dimFontProps(styles) {
   const v = p && (p.sx || p.ff || p.tf) ? { ff: p.ff, fi: p.fi, fb: p.fb, sx: p.sx, bx: p.bx, tf: p.tf } : null;
   dimFontMemo.set(styles, { st, v });
   return v;
-}
-
-function arrow(from, tip, size, pl) {
-  const a = Math.atan2(tip.y - from.y, tip.x - from.x);
-  const s = size, w = 0.33;
-  pl([tip.x - s * Math.cos(a - w), tip.y - s * Math.sin(a - w), tip.x, tip.y, tip.x - s * Math.cos(a + w), tip.y - s * Math.sin(a + w)]);
 }
 
 export function primsBBox(prims) {
