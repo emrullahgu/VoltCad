@@ -17,6 +17,11 @@ const require = createRequire(import.meta.url);
 const P = require('../electron/platform.cjs');
 const V = require('../electron/vclock.cjs');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Dosya eşzamansız okunur: beklenen sonuç gelene dek (en çok 5 sn) yoklar */
+async function same(get, want, msg) {
+  for (let i = 0; i < 250; i++) { try { assert.deepEqual(get(), want); return; } catch { await wait(20); } }
+  assert.deepEqual(get(), want, msg);
+}
 const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'vc-plat-'));
 
 const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
@@ -86,11 +91,11 @@ test('macOS: "ready"den önce gelen open-file bekletilir, pencere açılınca a�
     assert.equal(M.windows.length, 1);
     assert.deepEqual(opened(M.windows[0]), [], 'oluşturucu yüklenmeden gönderilmez');
     M.windows[0].load();
-    assert.deepEqual(opened(M.windows[0]), [f]);
+    await same(() => opened(M.windows[0]), [f]);
     assert.equal(M.windows[0].opts.icon, undefined, 'macOS: paket simgesi kullanılır');
     // uygun olmayan uzantı yok sayılır
     M.appEvents['open-file'](ev(), path.join(dir, 'not.exe'));
-    assert.deepEqual(opened(M.windows[0]), [f]);
+    await same(() => opened(M.windows[0]), [f]);
   });
 });
 
@@ -104,7 +109,7 @@ test('macOS: son pencere kapanınca çıkılmaz; kilitler bırakılır; Dock (ac
     const w1 = M.windows[0];
     w1.load();
     M.appEvents['open-file'](ev(), f); // Dock'a bırakma (pencere açıkken)
-    assert.deepEqual(opened(w1), [f]);
+    await same(() => opened(w1), [f]);
     assert.equal(w1.focused > 0, true);
     assert.equal((await M.handlers['lock-acquire']({}, f)).status, 'acquired');
     assert.equal(fs.existsSync(V.lockPathFor(f)), true);
@@ -119,7 +124,7 @@ test('macOS: son pencere kapanınca çıkılmaz; kilitler bırakılır; Dock (ac
     M.appEvents['open-file'](ev(), g); // pencere yokken Finder'dan dosya
     assert.equal(M.windows.length, 3);
     M.windows[2].load();
-    assert.deepEqual(opened(M.windows[2]), [g]);
+    await same(() => opened(M.windows[2]), [g]);
   });
 });
 
@@ -182,12 +187,12 @@ for (const plat of ['win32', 'linux']) {
       await M.ready();
       const w = M.windows[0];
       w.load();
-      assert.deepEqual(opened(w), [first]);
+      await same(() => opened(w), [first]);
       // ikinci örnek: Chromium anahtarları atlanır, göreli yol ikinci örneğin çalışma klasörüne göre çözülür
       M.appEvents['second-instance']({}, [exe, '--original-process-start-time=1', path.relative(sub, rel)], sub);
       // Linux masaüstü ortamı (.desktop %U) file:// adresi verir; yüzde-kodlu Türkçe karakter ve boşluk çözülür
       M.appEvents['second-instance']({}, [exe, pathToFileURL(viaUrl).href], '/');
-      assert.deepEqual(opened(w), [first, rel, viaUrl]);
+      await same(() => opened(w), [first, rel, viaUrl]);
       assert.ok(w.focused >= 2, 'ikinci örnekte pencere öne gelir');
       // dosyasız ikinci örnek: yalnız odak; var olmayan / desteklenmeyen dosya açılmaz
       M.appEvents['second-instance']({}, [exe], tmp);

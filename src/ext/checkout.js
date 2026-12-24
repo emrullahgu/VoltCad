@@ -84,7 +84,7 @@ async function sync() {
     if (reloaded) S.quiet = null;
     if (!samePath(p, S.path)) {
       await leave();
-      Object.assign(S, { path: p, mode: 'none', info: null, desc: '', error: '' });
+      Object.assign(S, { path: p, mode: 'none', ro: false, info: null, desc: '', error: '' });
       await D.watchFile(p && S.prefs.watch ? p : null);
       if (p && S.prefs.lock) await claim(p, !quiet);
     } else if (p) {
@@ -99,6 +99,10 @@ async function leave() {
 }
 
 function apply(r) {
+  if (r.writable !== undefined) {
+    if (r.writable === false && !S.ro) toast(t('{name} salt okunur işaretli; değişiklikleri kaydetmek için farklı bir ad istenir.', { name: baseName(S.path) }));
+    S.ro = r.writable === false;
+  }
   if (r.status === 'acquired') Object.assign(S, { mode: 'held', info: r.info, desc: r.desc, error: '' });
   else if (r.status === 'locked') Object.assign(S, { mode: 'readonly', info: r.info, desc: r.desc, error: '' });
   else if (r.status === 'error') {
@@ -142,13 +146,13 @@ registerDocState({
     const D = desktop();
     if (!D) return null;
     // kilit alınırken çıkıldıysa durum bilinmez: dönüşte yeniden değerlendirilir
-    const st = { path: S.busy ? null : S.path, mode: S.busy ? 'none' : S.mode, info: S.info, desc: S.desc, error: S.error, quiet: S.quiet, stat: null };
-    if (st.path) { parked.add(st); st.ready = Promise.resolve(D.checkFile?.()).then((r) => { if (r && samePath(r.path, st.path)) st.stat = r.known || null; }).catch(() => {}); }
+    const st = { path: S.busy ? null : S.path, mode: S.busy ? 'none' : S.mode, ro: S.ro, info: S.info, desc: S.desc, error: S.error, quiet: S.quiet, stat: null };
+    if (st.path) { parked.add(st); st.ready = Promise.resolve(D.checkFile?.()).then((r) => { if (r && samePath(r.path, st.path)) st.stat = r.known || null; }).catch(() => {}); watchParked(); }
     return st;
   },
   restore: (doc, st) => {
     if (st) parked.delete(st);
-    Object.assign(S, { path: st?.path || null, mode: st?.mode || 'none', info: st?.info || null, desc: st?.desc || '', error: st?.error || '', quiet: st?.quiet || null });
+    Object.assign(S, { ro: !!st?.ro, path: st?.path || null, mode: st?.mode || 'none', info: st?.info || null, desc: st?.desc || '', error: st?.error || '', quiet: st?.quiet || null });
     S.seenTick = S.loadTick;
     renderBadge();
     const D = desktop(), path = S.path;
@@ -158,14 +162,25 @@ registerDocState({
       await st?.ready;
       if (!samePath(path, S.path)) return;
       const r = await D.watchFile(path && S.prefs.watch ? path : null);
+      watchParked();
       if (path && samePath(path, S.path) && S.prefs.watch && st?.stat && r?.ok && !sameStat(st.stat, r?.stat)) enqueue('change', { kind: r?.stat ? 'changed' : 'deleted', path, stat: r?.stat || null, known: st.stat });
     })().catch((err) => console.warn('Dosya izleme:', err));
   },
-  forget: (st) => { if (!st) return; parked.delete(st); if (st.path && st.mode === 'held') desktop()?.releaseLock(st.path)?.catch?.(() => {}); },
+  forget: (st) => { if (!st) return; parked.delete(st); watchParked(); if (st.path && st.mode === 'held') desktop()?.releaseLock(st.path)?.catch?.(() => {}); },
 });
+
+/** Arka plandaki sekmelerin dosyaları da izlenir: değişince haber verilir ve sekmesi işaretlenir; soru sekmeye dönünce sorulur */
+function watchParked() { const D = desktop(); if (D && badge) D.watchFile(null, { background: S.prefs.watch ? [...parked].map((x) => x.path).filter(Boolean) : [] })?.catch?.(() => {}); }
+registry.changedOnDisk = (p) => !!p && [...parked].some((x) => x.diskChanged && samePath(x.path, p));
 
 // ---------- Ana süreçten gelen olaylar ----------
 function onFileEvent(ev) {
+  if (ev?.kind === 'unreachable') { toast(t('{name}: dosyaya ulaşılamıyor (ağ bağlantısı kopmuş ya da klasör taşınmış olabilir). Çiziminiz açık; kaydetmeden önce bağlantıyı denetleyin.', { name: baseName(ev.path) }), true); return; }
+  if (ev?.kind === 'changed' || ev?.kind === 'deleted') for (const st of parked) if (samePath(ev.path, st.path) && !samePath(ev.path, S.path)) {
+    st.diskChanged = true;
+    registry.fileTabs?.paint?.();
+    toast(ev.kind === 'deleted' ? t('{name} diskten silindi ya da taşındı. Çizim sekmesinde açık.', { name: baseName(ev.path) }) : t('{name} diskte değişti. Ayrıntı için sekmesine geçin.', { name: baseName(ev.path) }));
+  }
   if (ev?.kind === 'lock-lost') for (const st of parked) if (samePath(ev.path, st.path)) Object.assign(st, { mode: 'readonly', info: ev.info, desc: ev.desc });
   if (!ev || !samePath(ev.path, S.path)) return;
   if (ev.kind === 'lock-lost') { Object.assign(S, { mode: 'readonly', info: ev.info, desc: ev.desc }); renderBadge(); enqueue('lost', ev); return; }
@@ -371,6 +386,7 @@ async function setPrefs(np) {
   const D = desktop(), old = S.prefs;
   S.prefs = np; savePrefs();
   if (!S.path) return;
+  if (old.watch !== np.watch) watchParked();
   if (old.watch !== np.watch) await D.watchFile(np.watch ? S.path : null);
   if (old.lock && !np.lock && S.mode === 'held') { await D.releaseLock(S.path); apply({ status: 'none' }); }
   if (!old.lock && np.lock && S.mode !== 'held') await claim(S.path, true);

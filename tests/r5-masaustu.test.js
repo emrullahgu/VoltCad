@@ -1,0 +1,204 @@
+// Masaüstü: pencere yerleşimi, çoklu dosya açma, okuma / yazma hataları, bütün sekmelerin izlenmesi, çöken arayüz süreci.
+// Ayrıntı: docs/features/masaustu.md
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import Module, { createRequire } from 'node:module';
+import { appIpc } from './_ipc-event.js';
+
+const require = createRequire(import.meta.url);
+const W = require('../electron/winstate.cjs'), IO = require('../electron/fileio.cjs'), S = require('../electron/savesafe.cjs'), V = require('../electron/vclock.cjs'), P = require('../electron/platform.cjs');
+const { createWatcher } = require('../electron/filewatch.cjs');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (fn, ms = 5000) => { for (const end = Date.now() + ms; Date.now() < end;) { const v = await fn(); if (v) return v; await wait(15); } return fn(); };
+const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'vc-r5-'));
+const err = (code) => Object.assign(new Error(code), { code });
+
+// ---------- pencere yerleşimi ----------
+const D1 = { id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 } };
+const D2 = { id: 2, bounds: { x: 1920, y: 0, width: 2560, height: 1440 }, workArea: { x: 1920, y: 0, width: 2560, height: 1400 } };
+test('pencere: ikinci ekrandaki yer ve büyütülmüş durum korunur; ekran yoksa görünür yere taşınır', () => {
+  const b = { x: 2100, y: 80, width: 1500, height: 1000 };
+  assert.deepEqual(W.placeWindow({ bounds: b, maximized: true }, [D1, D2]), { ...b, maximized: true, fullscreen: false });
+  const r = W.placeWindow({ bounds: b, display: { id: 2, bounds: D2.bounds } }, [D1]); // ikinci ekran çıkarıldı
+  assert.ok(W.titleVisible(r, D1.workArea));
+  assert.deepEqual([r.width, r.height], [1500, 1000]);
+  // başlık çubuğu ekranın üstünde kalan pencere tutulamaz
+  assert.ok(W.placeWindow({ bounds: { x: 100, y: -500, width: 1200, height: 900 } }, [D1]).y >= 0);
+  // büyütülmüş pencere başka ekrana geçirilmiş: olağan sınırlar birincide kalsa da o ekranda açılır
+  const m = W.placeWindow({ bounds: { x: 50, y: 50, width: 1200, height: 800 }, maximized: true, display: { id: 9, bounds: D2.bounds } }, [D1, D2]);
+  assert.ok(W.titleVisible(m, D2.workArea));
+});
+test('pencere: ilk açılış, küçük ekran, bozuk kayıt', () => {
+  const small = { id: 1, bounds: { x: 0, y: 0, width: 1280, height: 720 }, workArea: { x: 0, y: 0, width: 1280, height: 680 } };
+  for (const saved of [null, {}, { bounds: { x: NaN } }, { bounds: { x: 1, y: 1, width: -5, height: 2 } }, { bounds: 'x' }]) {
+    const r = W.placeWindow(saved, [small]);
+    assert.deepEqual([r.x, r.y, r.width, r.height, r.maximized], [0, 0, 1280, 680, false]);
+  }
+  assert.equal(W.placeWindow({ bounds: { x: 0, y: 0, width: 3000, height: 2000 } }, [small]).width, 1280);
+  assert.deepEqual(W.placeWindow(null, []), { width: 1400, height: 900, maximized: false, fullscreen: false });
+  const dir = tmpDir();
+  assert.equal(W.read(fs, dir), null);
+  fs.writeFileSync(path.join(dir, W.FILE), '{bozuk'); assert.equal(W.read(fs, dir), null);
+  assert.ok(W.write(fs, dir, { bounds: D1.bounds })); assert.deepEqual(W.read(fs, dir), { bounds: D1.bounds });
+  assert.deepEqual(fs.readdirSync(dir), [W.FILE]);
+});
+
+// ---------- hata iletileri ----------
+test('okuma: geçici kilitte yeniden dener; kalıcı hatada anlaşılır ileti ve kod', async () => {
+  let n = 0;
+  const f = await IO.readFileFor('/a/pano ı.dxf', { pause: 1, fsp: { readFile: async () => { if (++n < 3) throw err('EBUSY'); return Buffer.from('tamam'); } } });
+  assert.equal(Buffer.from(f.data).toString(), 'tamam'); assert.equal(f.name, 'pano ı.dxf');
+  await assert.rejects(IO.readFileFor('/a/b.dwg', { pause: 1, fsp: { readFile: async () => { throw err('EBUSY'); } } }), (e) => e.code === 'EBUSY' && /başka bir program/.test(e.message));
+  await assert.rejects(IO.readFileFor(path.join(tmpDir(), 'yok.dwg')), (e) => e.code === 'ENOENT' && /bulunamadı/.test(e.message));
+  for (const c of ['ENOSPC', 'EROFS', 'EACCES', 'READONLY', 'ETIMEDOUT', 'UNKNOWN', 'EMFILE', 'EISDIR', 'ENAMETOOLONG']) assert.doesNotMatch(IO.explain(err(c), { write: true }), new RegExp(c), c);
+  assert.equal(IO.explain(new Error('özel')), 'özel');
+});
+test('salt okunur işaretli dosyanın üzerine yazılmaz; yarım kalan yerinde kopyalama eski içeriği geri koyar', () => {
+  const dir = tmpDir(), f = path.join(dir, 'ro.dxf');
+  fs.writeFileSync(f, 'eski'); fs.chmodSync(f, 0o444);
+  assert.equal(IO.writable(fs, f), false);
+  assert.throws(() => S.safeWrite(fs, f, 'yeni'), (e) => e.code === 'READONLY');
+  assert.equal(fs.readFileSync(f, 'utf8'), 'eski');
+  assert.deepEqual(fs.readdirSync(dir), ['ro.dxf']);
+  fs.chmodSync(f, 0o644); assert.equal(IO.writable(fs, f), true); assert.equal(IO.writable(fs, path.join(dir, 'yok')), true);
+  // yeniden adlandırma reddediliyor, yerinde kopya yarıda doluyor
+  for (const backup of [true, false]) {
+    let copies = 0;
+    const bad = { ...fs, renameSync: (a, b) => { if (path.basename(b) === 'ro.dxf') throw err('EBUSY'); return fs.renameSync(a, b); },
+      copyFileSync: (a, b) => { if (path.basename(b) === 'ro.dxf' && ++copies === 1) { fs.writeFileSync(b, 'ye'); throw err('ENOSPC'); } return fs.copyFileSync(a, b); } };
+    assert.throws(() => S.safeWrite(bad, f, 'yepyeni içerik', { backup }), (e) => e.code === 'ENOSPC');
+    assert.equal(fs.readFileSync(f, 'utf8'), 'eski', String(backup));
+    assert.deepEqual(fs.readdirSync(dir).filter((x) => x.includes('vctmp')), []);
+  }
+});
+
+// ---------- komut satırı ----------
+test('filesFromArgv: birden çok dosya, yineleme, sıra, UNC', () => {
+  const a = ['x.exe', '--flag', 'C:\\İş\\a 1.dwg', '\\\\SUNUCU\\Ortak\\Ç\\b.dxf', 'c:\\iş\\A 1.DWG'.replace('iş', 'İş'), 'not.exe', 'kat.vcad'];
+  assert.deepEqual(P.filesFromArgv(a, { platform: 'win32', cwd: 'D:\\p' }), ['C:\\İş\\a 1.dwg', '\\\\SUNUCU\\Ortak\\Ç\\b.dxf', 'D:\\p\\kat.vcad']);
+  assert.deepEqual(P.filesFromArgv(null), []);
+});
+
+// ---------- izleme ----------
+function watchRig(extra = {}) {
+  const ev = [];
+  const w = createWatcher({ fsp: fs.promises, statOf: V.statOf, sameStat: V.sameStat, keyOf: (p) => P.pathKey(p), emit: (e) => ev.push(e), interval: 25, settle: 40, timeout: 200, ...extra });
+  return { w, ev };
+}
+test('izleme: etkin ve arka plandaki çizimler; kendi kaydımız sayılmaz; listeden çıkan bırakılır', async () => {
+  const dir = tmpDir(), [a, b, c] = ['a', 'b ı', 'c'].map((n) => path.join(dir, n + '.dxf'));
+  for (const f of [a, b, c]) fs.writeFileSync(f, '1');
+  const { w, ev } = watchRig();
+  try {
+    assert.equal((await w.setCurrent(a)).size, 1);
+    w.setBackground([b, c]); assert.equal(w.size(), 3); await wait(80);
+    fs.writeFileSync(b, 'dış'); await until(() => ev.length);
+    assert.deepEqual(ev.map((e) => [e.kind, e.path]), [['changed', b]]);
+    fs.writeFileSync(a, 'kendi'); w.wrote(a, V.statOf(fs.statSync(a))); await wait(200); assert.equal(ev.length, 1);
+    fs.unlinkSync(c); await until(() => ev.length > 1); assert.equal(ev[1].kind, 'deleted'); assert.equal(ev[1].path, c);
+    w.setBackground([]); assert.equal(w.size(), 1); assert.ok(w.isCurrent(a));
+    await w.setCurrent(null); assert.equal(w.size(), 0); assert.equal(await w.info(), null);
+  } finally { w.stop(); }
+});
+test('izleme: kopuk ağ "silindi" sayılmaz, bir kez bildirilir; geri gelince değişiklik bulunur; yanıtsız dosya öbürlerini durdurmaz', async () => {
+  const st = (n) => ({ mtimeMs: n, size: n, isDirectory: () => true });
+  let mode = 'ok', ver = 1, hung = 0;
+  const { w, ev } = watchRig({ fsp: { stat: async (p) => {
+    if (/asili/.test(p)) { if (mode !== 'ok') { hung++; return new Promise(() => {}); } return st(1); }
+    if (mode === 'off') throw err('ENOENT'); // klasör de bulunamıyor
+    return st(ver);
+  } }, timeout: 60 });
+  try {
+    await w.setCurrent('/ag/a.dwg'); w.setBackground(['/ag/asili.dwg']); await wait(60);
+    mode = 'off'; await until(() => ev.length >= 2); await wait(300);
+    assert.deepEqual(ev.map((e) => e.kind), ['unreachable', 'unreachable']);
+    assert.equal(hung, 1, 'yanıt vermeyen dosyaya üst üste istek gönderilmez');
+    mode = 'on'; ver = 2; await until(() => ev.length === 3);
+    assert.equal(ev[2].kind, 'changed');
+  } finally { w.stop(); }
+});
+
+// ---------- ana süreç ----------
+function loadMain(tmp, { argv, state, answer = 0 } = {}) {
+  const H = {}, on = {}, app = {}, wins = [], box = [], errs = [];
+  fs.mkdirSync(path.join(tmp, 'ud'), { recursive: true });
+  if (state) fs.writeFileSync(path.join(tmp, 'ud', W.FILE), JSON.stringify(state));
+  const disp = [D1, D2];
+  function Win(opts) {
+    const w = { opts, ev: {}, wc: {}, sent: [], max: false, reloads: 0, shown: opts.show !== false, bounds: { x: opts.x ?? 0, y: opts.y ?? 0, width: opts.width, height: opts.height },
+      loadURL() {}, on: (e, f) => { w.ev[e] = f; }, isDestroyed: () => false, isMinimized: () => false, setTitle() {}, show() { w.shown = true; }, focus() {}, close() {},
+      setBounds(b) { w.bounds = b; }, getBounds: () => w.bounds, getNormalBounds: () => w.bounds, maximize() { w.max = true; }, isMaximized: () => w.max, isFullScreen: () => false,
+      webContents: { on: (e, f) => { w.wc[e] = f; }, setWindowOpenHandler() {}, send: (ch, p) => w.sent.push([ch, p]), reload() { w.reloads++; } } };
+    wins.push(w); return w;
+  }
+  const fake = {
+    app: { isPackaged: true, getName: () => 'VoltCAD Viewer', getPath: () => path.join(tmp, 'ud'), requestSingleInstanceLock: () => true, quit() {}, on: (e, f) => { app[e] = f; }, whenReady: () => Promise.resolve(), recent: [], addRecentDocument(p) { this.recent.push(p); }, setAppUserModelId(x) { this.aumid = x; } },
+    screen: { getPrimaryDisplay: () => D1, getAllDisplays: () => disp, getDisplayMatching: () => D2 },
+    protocol: { registerSchemesAsPrivileged() {}, handle() {} }, BrowserWindow: Win, shell: {}, net: {}, session: { defaultSession: { webRequest: { onBeforeRequest() {} } } },
+    ipcMain: { handle: appIpc(H, () => wins.at(-1)?.webContents), on: appIpc(on, () => wins.at(-1)?.webContents) },
+    dialog: { showErrorBox: (a, b) => errs.push(b), showMessageBox: async (_w, o) => { box.push(o); return { response: answer }; } },
+    Menu: { setApplicationMenu() {}, buildFromTemplate: (t) => t },
+  };
+  const load = Module._load, old = process.argv;
+  process.argv = argv || ['x.exe'];
+  Module._load = function (r, ...a) { return r === 'electron' ? fake : load.call(this, r, ...a); };
+  delete require.cache[require.resolve('../electron/main.cjs')];
+  try { require('../electron/main.cjs'); } finally { Module._load = load; }
+  // başlatma süresince require('electron') pencere açılırken de çağrılır
+  const start = async () => { Module._load = function (r, ...a) { return r === 'electron' ? fake : load.call(this, r, ...a); }; try { await until(() => wins.length); } finally { Module._load = load; process.argv = old; } return wins[0]; };
+  return { H, on, app, wins, box, errs, fake, start };
+}
+const opened = (w) => w.sent.filter(([c]) => c === 'open-file').map(([, p]) => p.path);
+
+test('ana süreç: komut satırındaki bütün dosyalar ve hazır olmadan gelen ikinci örnekler sırayla açılır; açılamayan tek iletide söylenir', async () => {
+  const tmp = tmpDir(), f = (n) => path.join(tmp, n), names = ['kat 1 ş.dxf', 'İki.dwg', 'üç.vcad', 'dört.dxf'];
+  for (const n of names) fs.writeFileSync(f(n), n);
+  const M = loadMain(tmp, { argv: ['x.exe', f(names[0]), f('yok ğ.dwg'), f(names[1])] }), w = await M.start();
+  for (const n of [names[2], names[3], names[0]]) M.app['second-instance']({}, ['x.exe', f(n)], tmp); // Gezgin'de çoklu seçim: her dosya ayrı süreç
+  assert.deepEqual(opened(w), []);
+  M.on['renderer-ready']({});
+  await until(() => opened(w).length === 4 && M.errs.length);
+  assert.deepEqual(opened(w), names.map(f));
+  assert.equal(M.errs.length, 1); assert.match(M.errs[0], /yok ğ\.dwg: Dosya bulunamadı/);
+  assert.deepEqual(M.fake.app.recent, names.map(f), 'atlama listesi');
+  if (process.platform === 'win32') assert.equal(M.fake.app.aumid, 'tr.voltcad.viewer');
+});
+test('ana süreç: pencere son yerinde ve büyütülmüş açılır, kapanırken yeri yazılır; çöken arayüz yeniden başlatılır', async () => {
+  const tmp = tmpDir(), b = { x: 2000, y: 100, width: 1300, height: 900 };
+  const M = loadMain(tmp, { state: { bounds: b, maximized: true } }), w = await M.start();
+  assert.equal(w.opts.x, 2000); assert.equal(w.opts.show, false); assert.ok(w.max && w.shown);
+  w.max = false; w.bounds = { ...b, x: 2222 };
+  w.ev.close({ preventDefault() {} });
+  const s = W.read(fs, path.join(tmp, 'ud'));
+  assert.equal(s.bounds.x, 2222); assert.equal(s.maximized, false); assert.equal(s.display.id, 2);
+  // Windows oturumu kapanıyor
+  let held = 0; const e = { preventDefault() { held++; } };
+  w.ev['query-session-end'](e); assert.equal(held, 0);
+  M.on['set-state']({}, { dirty: true }); w.ev['query-session-end'](e);
+  assert.equal(held, 1); assert.deepEqual(w.sent.at(-1), ['file-event', { kind: 'flush' }]);
+  const quiet = console.error; console.error = () => {};
+  try { w.wc['render-process-gone']({}, { reason: 'oom', exitCode: 1 }); await until(() => w.reloads); } finally { console.error = quiet; }
+  assert.equal(w.reloads, 1); assert.match(M.box[0].detail, /Bellek yetmedi/);
+});
+test('ana süreç: bırakılan dosya yoluyla açılır ve kaydedilebilir; salt okunur hedef anlaşılır iletiyle reddedilir', async () => {
+  const tmp = tmpDir(), a = path.join(tmp, 'bırak.dxf'), other = path.join(tmp, 'x.ies');
+  fs.writeFileSync(a, 'eski'); fs.writeFileSync(other, 'x');
+  const M = loadMain(tmp); await M.start();
+  assert.equal(await M.H['open-dropped']({}, other), null);
+  assert.equal(await M.H['open-dropped']({}, 'göreli.dxf'), null);
+  assert.match((await M.H['open-dropped']({}, path.join(tmp, 'yok.dxf'))).error, /bulunamadı/);
+  assert.equal((await M.H['open-dropped']({}, a)).path, a);
+  assert.equal(await M.H['save-file']({}, { path: a, data: 'yeni' }), a);
+  assert.equal(fs.readFileSync(a, 'utf8'), 'yeni');
+  fs.chmodSync(a, 0o444);
+  await assert.rejects(M.H['save-file']({}, { path: a, data: 'olmaz' }), /salt okunur/);
+  assert.equal(fs.readFileSync(a, 'utf8'), 'yeni');
+  assert.equal((await M.H['lock-acquire']({}, a)).writable, false);
+  await M.H['lock-release']({}, a); fs.chmodSync(a, 0o644);
+  fs.unlinkSync(a);
+  assert.equal(await M.H['open-path']({}, a), null);
+  assert.match((await M.H['open-path']({}, a, { why: true })).error, /bulunamadı/);
+});

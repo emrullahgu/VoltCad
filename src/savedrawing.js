@@ -253,7 +253,7 @@ export function createSaver(d) {
       console.error(err);
       if (quiet || !direct) { toast(t('Dosya kaydedilemedi: {msg}', { msg: err.message }), true); return false; }
       // salt okunur / kilitli hedef: çalışma kaybolmasın diye başka ad önerilir
-      if (!(await confirm(t('Dosya kaydedilemedi'), t('{name}: {msg}. Çizim başka bir adla kaydedilsin mi?', { name: g.name, msg: err.message }), t('Farklı kaydet…')))) return false;
+      if (!(await confirm(t('Dosya kaydedilemedi'), t('{name}: {msg}. Çizim başka bir adla kaydedilsin mi?', { name: g.name, msg: String(err.message).replace(/\.$/, '') }), t('Farklı kaydet…')))) return false;
       r = await put(m, { path: null, name });
     }
     if (!r) return false;
