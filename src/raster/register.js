@@ -3,10 +3,12 @@
 import { registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerNativeHook } from '../ext-api.js';
 import { rasterState } from './state.js';
 import { imageDxfWriter, imageDxfFinalizer } from './dxfimage.js';
+import { underlayFrameWriter } from './pdfdwg.js';
 import { underlayDxfWriter, underlayDxfFinalizer, enablePdfUnderlays } from './pdfunder.js';
 
 registerDxfWriter(imageDxfWriter);
 registerDxfFinalizer(imageDxfFinalizer);
+registerDxfWriter(underlayFrameWriter); // r6: DWG R2000: çerçeve + XDATA
 registerDxfWriter(underlayDxfWriter); // r6: PDFUNDERLAY + PDFDEFINITION
 registerDxfFinalizer(underlayDxfFinalizer);
 enablePdfUnderlays(); // yazıcı yüklü: ham PDFUNDERLAY yerel nesneye çevrilebilir

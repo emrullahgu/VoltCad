@@ -48,11 +48,12 @@ export function hasClip(e) {
   if (e.clipping) return true;
   return !(r.length === 4 && r.every(([x, y]) => (Math.abs(x + 0.5) < 1e-6 || Math.abs(x - W + 0.5) < 1e-6) && (Math.abs(y + 0.5) < 1e-6 || Math.abs(y - H + 0.5) < 1e-6)));
 }
+const r6 = (v) => Math.round(v * 1e6) / 1e6; // sayfa boyu öğrenilince kaydırılan kırpmanın yuvarlama farkı değişiklik sayılmasın
 /** İçerik özeti için sayfa boyundan bağımsız görünüm (src/dxfident.js): PDF'in bulunması nesneyi "değişmiş" yapmasın */
 export function underlayIdentity(e) {
   if (!isPdfUnderlay(e)) return e;
   const { imageSize, clippingBoundaryPath, countBoundaryPoints: _n, _und, ...r } = e, { sz: _s, ...u } = _und || {};
-  const clip = hasClip(e) ? clippingBoundaryPath.map((p) => ({ x: p.x, y: imageSize.y - p.y })) : null;
+  const clip = hasClip(e) ? clippingBoundaryPath.map((p) => ({ x: r6(p.x), y: r6(imageSize.y - p.y) })) : null;
   return { ...r, _und: u, clip };
 }
 /** Piksel → dünya (varlığın kendi düzleminde) */

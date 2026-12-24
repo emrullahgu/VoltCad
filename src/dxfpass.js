@@ -30,6 +30,7 @@ import { isProxyType, proxyClassId, classKey, graphicsBytes, graphicNames, ltype
 import { decodeMetafile } from './proxy/metafile.js';
 import { proxyEntities } from './proxy/display.js';
 import { customInfo } from './proxy/custom.js';
+import { restorePdfFrames } from './raster/pdfdwg.js';
 import { adoptPdfUnderlays, link as pdfLink } from './raster/pdfunder.js';
 
 export const PASS_VERSION = 1;
@@ -601,6 +602,7 @@ export function applyPassthrough(db, doc, opts = {}) {
   const natCtx = nat && { nat, styles: new Map((db.dimstyles || []).filter((d) => d?.name).map((d) => [up(d.name), d])) };
   doc._acdsSab = null; // Ü2.10b: kaynağın ACDSDATA bölümündeki SAB'ler (R2013+ yaması)
   if (pass) for (const x of Object.values(pass.ents)) if (typeof x?.sab === 'string') (doc._acdsSab ||= new Set()).add(x.sab);
+  if (nat?.pdf?.length) doc._pdfDefs = nat.pdf; else delete doc._pdfDefs; // r6: DWG'deki PDF altlığı tanımları
   doc._passNod = null; // u2-1-ole: kök sözlük girdileri (yalnız DXF kaynağı)
   if (pass?.nod && pass.objs) {
     const keys = {}, objs = {}, cls = {};
@@ -703,6 +705,7 @@ export function applyPassthrough(db, doc, opts = {}) {
     for (const L of doc.layouts || []) for (const e of L.entities || []) visit(e);
     for (const b of doc.blocks.values()) for (const e of b?.entities || []) visit(e);
   }
+  restorePdfFrames(touched); // r6: DWG R2000'e çerçeve olarak yazılmış altlık geri kurulur (src/raster/pdfdwg.js)
   adoptPdfUnderlays(doc, touched); // r6: PDF altlıkları yerel nesne olur (src/raster/pdfunder.js)
   for (const e of touched) {
     const p = e._pass;

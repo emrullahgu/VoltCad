@@ -47,8 +47,9 @@ export function fitPage(e, W, H) {
 }
 // ---------------------------------------------------------------- DXF okuma
 
-/** Kaynağın tanımları (doc._passNod, dxfpass.js): [{key, path, page, h0}]; ayrılanlar hariç */
+/** Kaynağın tanımları (DXF: doc._passNod, dxfpass.js; DWG: doc._pdfDefs, dwg/nativepdf.js): [{key, path, page, h0}]; ayrılanlar hariç */
 export function sourceDefs(doc) {
+  if (doc?._pdfDefs) { const gone = new Set((doc._raster?.removed || []).map(normH)); return doc._pdfDefs.filter((d) => !gone.has(d.h0)); }
   const nod = doc?._passNod, k = nod?.keys && Object.keys(nod.keys).find((x) => up(x) === DICT), rec = k && nod.objs?.[nod.keys[k]];
   if (!rec) return [];
   const gone = new Set((doc._raster?.removed || []).map(normH)), out = [];

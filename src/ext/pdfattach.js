@@ -34,7 +34,7 @@ export const unitsPerInch = (units, N = 1) => (0.0254 * N) / unitToMeter(units);
 
 const applyFrame = (doc) => { const f = doc._pdfFrame; rasterState(doc.blocks).pdfFrame = f === 0 || f === 2 ? f : 1; };
 registerLoadHook((_db, doc) => { doc._pdfFrame = undefined; applyFrame(doc); });
-registerNativeHook({ key: 'pdfframe', save: (doc) => (doc?._pdfFrame === 0 || doc?._pdfFrame === 2 ? doc._pdfFrame : undefined), load: (doc, v) => { doc._pdfFrame = v; applyFrame(doc); } });
+registerNativeHook({ key: 'pdfframe', save: (doc) => (doc?._pdfFrame === 0 || doc?._pdfFrame === 2 ? doc._pdfFrame : undefined), load: (doc, v) => { doc._pdfFrame = v; delete doc._pdfDefs; applyFrame(doc); } });
 registerSysvar('PDFFRAME', {
   init: 1, type: 'int', scope: 'drawing', values: [0, 1, 2], desc: t('PDF altlığı çerçevesi: 0 yok, 1 ekranda ve çıktıda, 2 yalnız ekranda'),
   normalize: (v) => { const n = Math.round(Number(v)); if (!(n >= 0 && n <= 2)) throw new Error(t('PDFFRAME 0, 1 ya da 2 olmalı')); return n; },
