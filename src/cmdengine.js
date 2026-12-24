@@ -11,6 +11,7 @@ import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
 import { registry as EXT } from './ext-api.js';
 import { t } from './i18n.js';
+import { noteErased } from './oops.js';
 import { SELECT_KW, allIds, lastId, groupIds } from './selectobj.js'; // Ü3.2
 import { matchKeyword } from './prompt.js';
 import { addArea } from './selection.js'; // Ü3.4
@@ -274,7 +275,7 @@ export class CommandEngine {
         this.add(t('Yazı'), [{ type: 'TEXT', ...this.props(), text: s, startPoint: P, endPoint: ha || va ? { ...P } : { x: 0, y: 0 }, textHeight: h, rotation: rot * D2R, xScale: 1, halign: ha, valign: va, styleName: 'Standard' }]);
         return;
       }
-      case 'ERASE': case 'E': { const ids = await this.selection(); this.doc.deleteIds(t('Sil'), ids); return; }
+      case 'ERASE': case 'E': { const ids = await this.selection(); noteErased(this.doc, this.doc.deleteIds(t('Sil'), ids)); return; }
       case 'MOVE': case 'M': case 'COPY': case 'CO': case 'CP': {
         const ids = await this.selection(); const b = await this.point(); const d = await this.point(b);
         this.doc.transformIds(n.startsWith('M') ? t('Taşı') : t('Kopyala'), ids, translate(d[0] - b[0], d[1] - b[1]), !n.startsWith('M'));

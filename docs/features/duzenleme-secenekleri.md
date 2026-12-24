@@ -76,6 +76,7 @@ Sonuç ilk seçilen polyline'ın yerini alır ve onun özelliklerini taşır. Ge
 ## Sınırlamalar
 
 - SPLINEDIT'te Uydurma verisi → Kink ve toLerance yok. Uydurma noktalarının z'leri farklı olan spline'ın uydurma verisi düzenlenmez.
+- SPLINEDIT Köşe düzenle: uydurma verisi ancak ilk başarılı düzenlemede, aynı geri alma adımında düşer. Kapalı spline'da nokta silinince eğri kapalı kalır (en az üç ayrı nokta).
 - Daire kırpılınca yaya dönüşür ve yeni tutamaç alır. Kırpılan nesnenin geometrik kısıtları silinir. Sınırı kırpılan ya da koparılan taramanın ilişkisi kopar.
 - Elips ya da spline içeren köşede çok sığ (neredeyse teğet) kesişimler bulunamayabilir.
 - PEDIT duyarlığı VoltCAD'de "her spline aralığı duyarlık + 1 doğru parçası" demektir; AutoCAD'in köşe sayısıyla aynı olmayabilir. PLINECONVERTMODE (yaylarla dönüştürme) yok.

@@ -227,7 +227,7 @@ async function blockDialog(ed, st0 = null) {
   const p = planBlock(doc, { ...st, redefine, props: ed.newEntityProps(), newId: () => allocId(doc) });
   if (p.error) { msg(p.error, true); blockDialog(ed, st); return; }
   st.name = p.name;
-  commitBlocks(doc, t('Blok tanımla: {name}', { name: st.name }), [{ name: st.name, before: p.before, after: p.def }], p.changes, { onRestore: onRestore(ed), model: modelOf(ed) });
+  noteErased(doc, commitBlocks(doc, t('Blok tanımla: {name}', { name: st.name }), [{ name: st.name, before: p.before, after: p.def }], p.changes, { onRestore: onRestore(ed), model: modelOf(ed) }));
   ed.sel.clear(); if (p.insId != null) ed.sel.add(p.insId);
   refresh(ed);
   pushRecent(st.name);

@@ -115,11 +115,16 @@ function refineCv(e, i) {
   setNurbs(e, H, K, deg);
   return true;
 }
-const canRemoveCv = (e) => !cvTwin(e) && e.controlPoints.length > (e.degree || 3) + 1;
+/** Uçları çakışık (sıkıştırılmış) kapalı eğride de silinir, en az üç ayrı nokta kalır; sarmalanan periyodik noktalarda silinmez */
+const canRemoveCv = (e) => { const tw = cvTwin(e), n = e.controlPoints.length, d = e.degree || 3; return tw ? tw.from === n - 1 && n > Math.max(d + 1, 4) : n > d + 1; };
 function removeCv(e, i) {
   if (!canRemoveCv(e)) return false;
   const N = nurbsOf(e), { deg, ctrl, knots, w } = N, n = ctrl.length;
-  const H = ctrl.map((p, j) => [p.x * w[j], p.y * w[j], w[j]]); H.splice(i, 1);
+  const H = ctrl.map((p, j) => [p.x * w[j], p.y * w[j], w[j]]), Z = [...e.controlPoints], seam = cvTwin(e) && (i === 0 || i === n - 1);
+  if (seam) i = 0;
+  H.splice(i, 1); Z.splice(i, 1);
+  if (seam) { H[n - 2] = [...H[0]]; Z[n - 2] = Z[0]; } // dikiş noktası iki uçta birden silinir: eğri yeni ilk noktada kapanır
+  e.controlPoints = Z; // z'ler setNurbs'ta sıra numarasıyla okunur
   const U = [...knots]; U.splice(Math.max(deg + 1, Math.min(n - 1, i + Math.ceil((deg + 1) / 2))), 1); // iç düğümlerden biri düşer
   setNurbs(e, H, U, deg);
   return true;
