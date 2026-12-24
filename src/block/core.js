@@ -16,6 +16,7 @@
 // Belge değişiklikleri tek geri alma adımıdır: blok tablosu değişikliği commit kancalarıyla (undo / redo) nesne
 // değişiklikleriyle aynı adıma bağlanır (commitBlocks).
 import { srcUnits, dstUnits } from '../options/sysvars.js';
+import { mlBlockRefs } from '../mleaderrefs.js';
 import { mul, translate, rotate, scale } from '../geometry.js';
 import { transformEntity } from '../document.js';
 import { freshIdentity } from '../dxfident.js';
@@ -488,7 +489,7 @@ export const blockDeps = (blocks, names) => {
     out.add(n);
     for (const e of blocks.get(n).entities || []) {
       if ((e?.type === 'INSERT' || e?.type === 'DIMENSION') && typeof e.name === 'string') visit(e.name);
-      if ((e?.type === 'MULTILEADER' || e?.type === 'MLEADER') && e._ml) { visit(e._ml.ins?.name); visit(e._ml.block); }
+      for (const n of mlBlockRefs(e)) visit(n);
     }
   };
   for (const n of names) visit(n);

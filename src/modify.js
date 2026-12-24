@@ -1,5 +1,6 @@
 // Geometrik düzenleme işlemleri: kırp (TRIM), uzat (EXTEND), öteleme (OFFSET), parçala (EXPLODE), birleştir/yuvarlat (FILLET)
 import { affineEntity } from './affine.js'; // Ü3.4
+import { mlBlockRefs } from './mleaderrefs.js';
 import { explodeProxy } from './proxy/explode.js'; // Ü2.7
 import { tameAngle } from './angle.js'; // Ü7
 import { bulgePts, mul, translate, rotate, scale, I, tess, newTessPass, TESS_LIMITS } from './geometry.js';
@@ -569,7 +570,7 @@ export function purgeInfo(doc, keepLayers = []) {
   const usedLayers = new Set(['0', ...keepLayers]);
   const usedBlocks = new Set();
   const use = (n) => { if (n && !usedBlocks.has(n)) { usedBlocks.add(n); visit(doc.blocks.get(n)?.entities || []); } };
-  const visit = (list) => { for (const e of list) { usedLayers.add(e.layer); if (e.type === 'INSERT' || e.type === 'DIMENSION') use(e.name); if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && e._ml) { use(e._ml.ins?.name); use(e._ml.block); } } }; // d3b/annot: yerel MLEADER içerik bloğu
+  const visit = (list) => { for (const e of list) { usedLayers.add(e.layer); if (e.type === 'INSERT' || e.type === 'DIMENSION') use(e.name); mlBlockRefs(e).forEach(use); } }; // d3b/annot: yerel MLEADER içerik bloğu
   visit(doc.order.map((id) => doc.items.get(id).e));
   // pafta belgesi blok / katman tablolarını modelle paylaşır: model ve bütün paftalar da taranır (yoksa kullanılan tanım silinirdi)
   const md = getHost()?.modelDoc;

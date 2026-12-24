@@ -15,6 +15,7 @@
 // Uygulama: commitHygiene() modeli belgeyle karşılaştırıp tek commit (+ tablo kancaları) yapar; standart düzeltmesi ayrı
 // commit olur ve ikisi undomem.js combineOps ile TEK geri alma adımında birleştirilir.
 import { overkillEntities, isDegenerate, propKey, normalizeOverkillOptions, simplifyPolyline, OVERKILL_COUNT_LABELS } from './overkill.js';
+import { mlBlockRefs } from './mleaderrefs.js';
 import { normalizeOcs, DEFAULT_LTYPES } from './document.js';
 import { cleanMText, LW_TABLE } from './geometry.js';
 import { effectiveBlockName } from './dxf/effname.js'; // u2-10a
@@ -555,8 +556,7 @@ export function purgeScan(M, { keepLayers = [], keepStyles = [] } = {}) {
     if (e.styleName && (e.type === 'DIMENSION' || e.type === 'LEADER' || e.type === 'MULTILEADER' || e.type === 'MLEADER')) usedSt.add(U(e.styleName));
     for (const a of e.attribs || []) visit(a);
     const refs = [e.name];
-    if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && e._ml) refs.push(e._ml.ins?.name, e._ml.block); // d3b/annot: yerel MLEADER içerik bloğu
-    if (e._mlr) refs.push(e._mlr.block, e._mlr.arrow); // r5: okunan MLEADER içerik ve ok bloğu
+    refs.push(...mlBlockRefs(e)); // r5: MLEADER içerik ve ok bloğu, LEADER oku
     for (const rn of refs) if (rn && typeof rn === 'string') {
       // birebir ad; yoksa büyük-küçük harf duyarsız eşleşen tüm tanımlar kullanılmış sayılır
       const names = M.blocks.has(rn) ? [rn] : (byUpper.get(U(rn)) || []);

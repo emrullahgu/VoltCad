@@ -179,3 +179,48 @@ test('özellik paleti alanları: düzenleme nesneyi yerel yapar ve yeniden yerle
   F.contents.set(e, 'A\nB', c); assert.equal(e.textContent, 'A\\PB');
   F.mlarrow.set(e, '_DOT', c); assert.equal(e._mlr.arrow, '_DOT');
 });
+
+test('özellik eşleme: görünüm taşınır, tekrarında değişiklik yok; ok ve içerik blokları temizlemede korunur', async () => {
+  const { matchProps } = await import('../src/matchprop.js');
+  const { purgeInfo } = await import('../src/modify.js');
+  const { mlBlockRefs } = await import('../src/mleaderrefs.js');
+  const a = make({ arrow: 'OKUM', frame: true, lcol: 1, ltype: 2 }, { styleName: 'A' }), b = make();
+  const r = matchProps(a, b);
+  assert.ok(r.changed.includes('mleader'));
+  assert.deepEqual([r.e._mlr.arrow, r.e.textFrameEnabled, r.e.leaderLineType, r.e._ml.style], ['OKUM', true, 2, 'A']);
+  assert.deepEqual(matchProps(a, r.e).e, r.e);
+  const doc = new CadDocument();
+  doc.blocks.set('OKUM', { name: 'OKUM', basePoint: { x: 0, y: 0, z: 0 }, entities: [] });
+  assert.deepEqual(purgeInfo(doc).blocks, ['OKUM']);
+  doc.addEntities('m', [a]);
+  assert.deepEqual(mlBlockRefs(a), ['OKUM']);
+  assert.deepEqual(purgeInfo(doc).blocks, []);
+});
+
+test('MLEADER komutu: çok noktalı kılavuz, iniş önce, içerik önce, seçenekler', async () => {
+  const { registry, setSysvar } = await import('../src/ext-api.js');
+  const doc = new CadDocument(), T = styleTable(doc);
+  T.COK = normalizeStyle({ h: 5, maxPts: 0, frame: true }, 'COK');
+  const app = { textHeight: 5, askText: async () => ({ text: 'NOT', height: 5 }), message() {} };
+  const ed = { doc, app, sel: new Set(), setPrompt() {}, finishTool() { ed.done = true; }, newEntityProps: () => ({ ...props }), tol: () => 1, hitTest: () => null, defaultTextHeight: () => 5 };
+  const run = async (steps) => {
+    ed.done = false;
+    const tv = registry.tools.mleader(ed);
+    for (const s of steps) { if (Array.isArray(s)) tv.onPoint(s); else if (s === '') await tv.finish(); else assert.ok(tv.onValue(s), s); await new Promise((r) => setTimeout(r, 0)); }
+    assert.ok(ed.done);
+    return mls(doc).at(-1);
+  };
+  setSysvar('CMLEADERSTYLE', 'COK');
+  try {
+    const V = (e) => [e.leaderSections[0].leaderLines.map((l) => l.vertices.map((v) => [v.x, v.y])), e.leaderSections[0].lastLeaderLinePoint.x];
+    let e = await run([[0, 0], [10, 10], [20, 0], [30, 30], '', '']);
+    assert.deepEqual(V(e), [[[[0, 0], [10, 10], [20, 0]]], 30]);
+    assert.ok(e.textFrameEnabled && e.textContent === 'NOT');
+    e = await run(['N', '2', 'T', 'E', [0, 0], [50, 50], [5, 0], '']);
+    assert.deepEqual(V(e), [[[[0, 0]], [[5, 0]]], 50]); assert.equal(e.leaderLineType, 2);
+    e = await run(['İ', [100, 50], [0, 0], '']);
+    assert.deepEqual(V(e), [[[[0, 0]]], 100]);
+    e = await run(['Y', [100, 50], [0, 0], '']);
+    assert.equal(e.textContent, 'NOT'); assert.deepEqual(V(e), [[[[0, 0]]], 100]);
+  } finally { setSysvar('CMLEADERSTYLE', 'Standard'); }
+});
