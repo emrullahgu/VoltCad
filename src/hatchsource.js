@@ -75,7 +75,7 @@ const shape = (doc, e) => { const p = []; try { tess(e, { m: I, layer: null, col
 export function adoptSources(doc, changes) {
   if (!Array.isArray(changes) || !changes.length) return;
   const hatches = [];
-  for (const it of doc.items.values()) if (it.e?._hsrc && it.e.type === 'HATCH') hatches.push(it);
+  for (const id of doc.srcHatches || []) { const it = doc.items.get(id); if (it?.e?._hsrc && it.e.type === 'HATCH') hatches.push(it); }
   const adds = changes.filter((c) => c?.after?._hsrc && !doc.items.has(c.id));
   if (!hatches.length && !adds.length) return;
   const own = new Map();

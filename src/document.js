@@ -274,6 +274,7 @@ export class CadDocument {
   query(x0, y0, x1, y1) { if (!this.grid) this.reindex(); return this.grid.query(x0, y0, x1, y1, this.items); }
 
   _build(it) {
+    if (it.e?._hsrc) (this.srcHatches ||= new Set()).add(it.id); // AutoCAD ilişkili taramalar: commit başına tüm çizim taranmaz (hatchsource.js)
     if (this.grid && it.cells) this.grid.remove(it);
     const pre = takePrebuilt(it.e); // d2/perfworker: doc.load sırasında işçide hazırlanmış ilkeller (yoksa null)
     if (it.cost) this._uncost(it);
