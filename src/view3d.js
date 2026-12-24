@@ -8,9 +8,9 @@ import { mul, translate, rotate, scale, apply, bulgePts, tess, I, entColor, FLIP
 import { displayColor } from './colors.js';
 import { layerShown } from './document.js';
 import { getElevation, ocsSign, uniqueVertices, VISUAL_STYLES } from './model3d.js';
-import { isTilted, isTiltedOcs, normalOf, ocsAxes, planeCopy } from './ocs.js'; // eğik düzlem
 import { attachViewerTools } from './view3d-tools.js';
 import { registry } from './ext-api.js';
+import { isTilted, isTiltedOcs, normalOf, ocsAxes, planeCopy } from './ocs.js'; // eğik düzlem
 import { activePlane, clipPlaneParams, makePlane, sectionBasis, sectionCaps, triangleComponents } from './section3d.js'; // d3b/section3d
 import { buildBVH } from './geom/bvh.js'; // d3b/section3d
 
