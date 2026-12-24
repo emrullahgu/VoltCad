@@ -168,7 +168,7 @@ function onKey(e) {
       // öğe odakta değilken (menü odaksız açılır) tuş yutulmaz: menü kapanır, tuş çizime gider (AutoCAD: sağ tık sonrası
       // Boşluk/Enter komutu sürdürür ya da son komutu tekrarlar). Diğer menülerde yalnız kapanır.
       if (i < 0) { const pass = passKeys && level === 0; closeMenus(); if (!pass) stop(); return; }
-      stop(); activate(level, btns[i]); return;
+      stop(); if (!e.repeat) activate(level, btns[i]); return; // menüyü açan Enter basılı kalınca ilk öğe çalışmasın
     case 'Home': case 'End': if (i < 0) return; stop(); (e.key === 'Home' ? btns[0] : btns.at(-1)).focus(); return;
     case 'Tab': stop(); if (i >= 0) leaveMenu(true); return;
     case 'Backspace': if (hints) { stop(); hints.back(); } return;

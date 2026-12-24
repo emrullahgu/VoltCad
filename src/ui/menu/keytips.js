@@ -128,7 +128,8 @@ export function installKeyTips({ chrome, bar, ribbon, launcher, alt, menuOpen, c
     if (e.defaultPrevented || e.isComposing || !noCtrl(e) || e.getModifierState?.('AltGraph') || blocked()) { clear(); return; }
     if (e.key === 'Alt') { menuTap = alt && !e.shiftKey && menuOpen() && (!e.repeat || tap); armed = alt && !e.shiftKey && !editing(e.target) && !menuOpen() && (!e.repeat || was); return; }
     if (!hints && e.altKey && !e.shiftKey && !e.repeat && !menuOpen() && !editing(e.target)) {
-      if (!alt && e.code === 'KeyM') { stop(e); start(); return; }
+      // macOS: ⌥M metin kutusunda µ yazar (µF)
+      if (!alt && e.code === 'KeyM' && !(e.key === 'µ' && e.target?.tagName === 'INPUT')) { stop(e); start(); return; }
       if (was && (LETTER.test(e.key) || /^Key[A-Z]$/.test(e.code)) && (e.target?.closest?.('#cmdForm') || !e.target?.closest?.('.dock-stack, #panel'))) start(); // paletlerin kendi Alt+harf tuşları vardır
     }
     if (!hints || e.key === 'Shift') return;
