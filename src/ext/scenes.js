@@ -18,6 +18,7 @@ import {
 } from '../light/scenes.js';
 import { prepareScene, resolveInstances, measureSpec, MEASURE_LABELS } from '../light/illum.js';
 import { typesFromLibrary } from '../light/phfile.js';
+import { axisWarning } from '../light/axischeck.js';
 import { gridField, ringArea, insideRing, luminairesFromInserts, photometryEntities, isolines, niceLevels, fmtLux } from '../photometry.js';
 import { registerPack } from '../rules.js';
 import { buildNetGraph } from '../netgraph.js';
@@ -192,7 +193,7 @@ export function computeStudy(doc, study) {
   study.excluded = (study.excluded || []).filter((u) => byUid.has(u));
   const circ = circuitResolver(doc);
   const parts = new Map(); // gid → {group, lums: []}
-  const issues = [];
+  const issues = [], leaves = [], insts = [];
   const leafGroups = [];
   for (const tt of keep) {
     for (const leaf of leavesOf(tt.e, doc.blocks, +P.c0 || 0)) {
@@ -208,10 +209,13 @@ export function computeStudy(doc, study) {
   for (const [gid, p] of parts) {
     const R = resolveInstances(p.lums, { types, blockMap: S.blockMap, defaultType: P.defType, Hm: +P.Hm, toM, useElev: !!P.useElev });
     issues.push(...R.issues);
+    leaves.push(...p.lums); insts.push(...R.instances);
     nInst += R.instances.length;
     groupScenes.push({ id: gid, scene: R.instances.length ? prepareScene(R.instances, types, { MF }) : [] });
   }
   if (!nInst) throw new Error(issues[0] || t('Armatür tipleri çözülemedi'));
+  const axis = axisWarning(leaves, insts, doc.blocks, +P.c0 || 0);
+  if (axis) issues.unshift(axis);
   const m = measureSpec(P.measure, { az: +P.az || 0 });
   study.perGroup = computeGroupFields(field, groupScenes, { toM, z: wp, measure: m });
   study.field = { nx: field.nx, ny: field.ny, sx: field.sx, sy: field.sy, ox: field.ox, oy: field.oy, mask: field.mask };

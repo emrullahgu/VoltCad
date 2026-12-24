@@ -16,6 +16,7 @@ import {
 } from '../light/calcsurf.js';
 import { prepareScene, resolveInstances, sanitizeOverride, attrOf, ATTR_TAGS } from '../light/illum.js';
 import { typesFromLibrary } from '../light/phfile.js';
+import { axisWarning } from '../light/axischeck.js';
 import { luminairesFromInserts, fmtLux } from '../photometry.js';
 import { symbolInfo } from '../electrical.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
@@ -424,7 +425,7 @@ function buildScene(doc, MF) {
   if (!lums.length) throw new Error(t('Çizimde armatür (aydınlatma sembolü / bloğu) yok{note}', { note: ignNote ? ` — ${ignNote}` : '' }));
   const R = resolveInstances(lums, { types, blockMap: C.blockMap, defaultType: C.defType, Hm: C.Hm, toM, useElev: C.useElev });
   if (!R.instances.length) throw new Error(R.issues[0] || t('Armatür çözülemedi'));
-  return { scene: prepareScene(R.instances, types, { MF }), R, toM, skipped: lums.length - R.instances.length, ignNote };
+  return { scene: prepareScene(R.instances, types, { MF }), R, toM, skipped: lums.length - R.instances.length, ignNote, axis: axisWarning(lums, R.instances, doc.blocks, C.c0) };
 }
 
 /** Hesaplanacak yüzeyler: seçimdeki hesap yüzeyleri, yoksa belgedeki tümü */
@@ -444,10 +445,11 @@ function roomLoops(doc, uid) {
 
 /** Tüm yüzeyleri hesaplar. @returns {{rows, scene, toM, warnings}} rows: {e, s, r (evalSurface), checks, parent} */
 function computeAll(doc, list, MF, { indirect = false } = {}) {
-  const { scene, R, toM, skipped, ignNote } = buildScene(doc, MF);
+  const { scene, R, toM, skipped, ignNote, axis } = buildScene(doc, MF);
   const rules = rulesNow();
   const rows = [], warnings = [];
   if (ignNote) warnings.push(ignNote);
+  if (axis) warnings.push(axis);
   if (skipped) warnings.push(tn('{n} armatür hesaba katılmadı: {issues}', skipped, { issues: R.issues.slice(0, 2).join('; ') }));
   else if (R.issues.length) warnings.push(R.issues.slice(0, 3).join('; '));
   if (!rules.verified) warnings.push(t('Kural tablosu doğrulanmamış ({label})', { label: rules.label || t('örnek') }));

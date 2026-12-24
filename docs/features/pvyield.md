@@ -101,3 +101,4 @@ PDF (yer imli): kapak künyesi, özet (enerji, Y_f, Y_r, PR, kapasite faktörü,
 - Evirici verim eğrisinin ilk noktası altındaki davranış doğrusal kayıp modeliyle tahmin edilir; sıcaklığa bağlı evirici güç düşümü (derating) yoktur.
 - Öz tüketimde batarya, talep yönetimi, tarife ve mahsuplaşma (net metering) yoktur.
 - Belirsizlik (P50/P90), yıllar arası değişkenlik ve iklim verisinin temsil gücü değerlendirilmez.
+- Yıllık ışınım ve AC enerji, motor dışı bağımsız bir zincirle (Astronomical Almanac güneş konumu, Hay-Davies, Faiman, PVWatts, kırpma dahil) ‰5 içinde aynıdır (`tests/r5-aydinlatma-ges-inceleme.test.js`). Perez ve De Soto bu karşılaştırmanın dışındadır.

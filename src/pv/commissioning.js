@@ -145,11 +145,11 @@ export function measurementCellTemp(mod = {}, cond = {}, opts = {}) {
   const Tamb = numv(cond.Tamb);
   if (Tamb == null) return { T: 25, basis: t('STC (ölçüm sıcaklığı girilmedi)') };
   const ct = cellTemps(mod, { TambMax: Tamb, G, TcellMin: -100 }, opts);
-  if (ct.basis === 'NOCT' || ct.basis === 'NMOT') return { T: ct.Tmax, basis: `ortam + ${ct.basis}`, notes: [] };
+  if (ct.basis === 'NOCT' || ct.basis === 'NMOT') return { T: ct.Tmax, basis: t('ortam + {basis}', { basis: ct.basis }), notes: [] };
   // NOCT/NMOT yok: STRING'in tasarım kabulü (ortam + ΔT, en kötü durum) ölçüm anının ışınımıyla ölçeklenir
   const dT = numv(opts.dTcellDefault) ?? (ct.Tmax - Tamb);
   return {
-    T: Tamb + dT * G / 1000, basis: `ortam + ${f(dT)} K · G/1000`,
+    T: Tamb + dT * G / 1000, basis: `${t('ortam + {d} K', { d: f(dT) })} · G/1000`,
     notes: [t('NOCT/NMOT yok: hücre sıcaklığı ortam + {dT} K · G/1000 W/m² kabul edildi (yaklaşık) — modül sıcaklığını ölçüp girin', { dT: f(dT) })],
   };
 }

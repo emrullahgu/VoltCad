@@ -13,7 +13,8 @@ import { linePath } from '../editor.js';
 import { transformEntity } from '../document.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { publishLightResult } from '../ext-api.js'; // d2y/lightviz: sahte renk / izolüks / fotometrik katı
-import { t, tOut, tn, N_, numLocale, getOutLang, parseNum } from '../i18n.js';
+import { t, tOut, tn, N_, numLocale, getOutLang, parseNum, fmtNumOut } from '../i18n.js';
+import { axisWarning } from '../light/axischeck.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'photometry';
@@ -297,7 +298,8 @@ function compute(P, ring, ids) {
   let zMin = Infinity, zMax = -Infinity, below = 0;
   for (const i of R.instances) { zMin = Math.min(zMin, i.z); zMax = Math.max(zMax, i.z); if (i.z <= wp) below++; }
   const used = types.filter((tt) => R.byType.has(tt.id)).map((tt) => ({ id: tt.id, name: tt.ph.info?.lumName || '', file: tt.file, n: R.byType.get(tt.id), phi: tt.ph.absolute ? null : lampSetFlux(tt.ph, tt.lampSet).flux * tt.fluxScale }));
-  return { res, opts: { ring: ringL, scene, m, toM, wp, spacing: sp / toM }, R, used, zMin, zMax, below, ua, skipped: lums.length - R.instances.length };
+  const axis = axisWarning(lums, R.instances, blocks, +P.c0 || 0);
+  return { axis, res, opts: { ring: ringL, scene, m, toM, wp, spacing: sp / toM }, R, used, zMin, zMax, below, ua, skipped: lums.length - R.instances.length };
 }
 
 /** Seçimdeki blok adları için tip ve yükseklik eşlemesi (proje verisi blockMap) */
@@ -314,7 +316,7 @@ function blockMapEditor(names, onChange) {
         h('td', {}, `${blockLabel(n)} ×${k}`),
         h('td', {}, h('select', { onchange: (e) => set('type', e.target.value) },
           h('option', { value: '', selected: !m.type }, t('(öznitelik / varsayılan)')), ...types.map((tt) => h('option', { value: tt.id, selected: m.type === tt.id }, `${tt.id} — ${tt.ph.info?.lumName || tt.file}`)))),
-        h('td', {}, h('input', { type: 'number', step: 'any', style: 'width:70px', value: m.z ?? '', placeholder: 'tip / genel', onchange: (e) => set('z', e.target.value === '' ? '' : +e.target.value) })));
+        h('td', {}, h('input', { type: 'number', step: 'any', style: 'width:70px', value: m.z ?? '', placeholder: t('tip / genel'), onchange: (e) => set('z', e.target.value === '' ? '' : +e.target.value) })));
     });
     box.replaceChildren(h('h3', {}, t('Seçimdeki armatürler (blok adına göre)')),
       h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, h('th', {}, t('Blok')), h('th', {}, t('Tip')), h('th', {}, t('Montaj Z [m]'))), ...rows),
@@ -365,6 +367,7 @@ function openDialog() {
           last.below ? h('div', { class: 'bad' }, t('⚠ {below} armatür çalışma düzleminde ya da altında', { below: last.below })) : null,
           last.skipped ? h('div', { class: 'bad' }, t('⚠ {skipped} armatür hesaba katılmadı: {v}', { skipped: last.skipped, v: last.R.issues.slice(0, 3).join('; ') }))
             : last.R.issues.length ? h('div', { class: 'bad' }, `⚠ ${last.R.issues.slice(0, 3).join('; ')}${last.R.issues.length > 3 ? ` (+${last.R.issues.length - 3})` : ''}`) : null,
+          last.axis ? h('div', { class: 'bad' }, `⚠ ${last.axis}`) : null,
           last.skipped && last.R.stale ? h('div', { class: 'bad' }, t('⚠ {stale} armatürün ARMATURTIPI ile atanmış tipi tanımlı değil — yedek tiple hesaplandı', { stale: last.R.stale })) : null,
           h('div', { class: 'muted' }, t('E = MF · Σ k·I(C,γ)·f(ölçü) / d²  — 3B nokta kaynak, yalnız doğrudan bileşen')));
         return true;
@@ -395,7 +398,7 @@ function openDialog() {
       const ml = opts.m.label;
       const summary = [
         tOut('{name} — fotometri {ml} (yalnız doğrudan bileşen): Emin {Emin} lx, Eort {Eavg} lx, Emax {Emax} lx, U0 {v}', { name: clean(P.name), ml, Emin: fmtLux(res.Emin), Eavg: fmtLux(res.Eavg), Emax: fmtLux(res.Emax), v: res.U0.toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }),
-        tOut('{v}; montaj Z {zMin} m; çalışma düzlemi {v2} m; MF {v3}; ızgara {v4} × {v5} m, {n} nokta', { v: last.used.map((u) => `${u.n} × ${u.id} ${clean(u.name || u.file)}${u.phi ? ` (${Math.round(u.phi)} lm)` : ''}`).join('; '), zMin: fmtRange(last.zMin, last.zMax, fmt), v2: fmt(+P.wp, 2), v3: fmt(+P.MF, 2), v4: fmt(res.field.sx * toM, 2), v5: fmt(res.field.sy * toM, 2), n: res.n }),
+        tOut('{v}; montaj Z {zMin} m; çalışma düzlemi {v2} m; MF {v3}; ızgara {v4} × {v5} m, {n} nokta', { v: last.used.map((u) => `${u.n} × ${u.id} ${clean(u.name || u.file)}${u.phi ? ` (${Math.round(u.phi)} lm)` : ''}`).join('; '), zMin: fmtRange(last.zMin, last.zMax, fmtNumOut), v2: fmtNumOut(+P.wp, 2), v3: fmtNumOut(+P.MF, 2), v4: fmtNumOut(res.field.sx * toM, 2), v5: fmtNumOut(res.field.sy * toM, 2), n: res.n }),
       ];
       const ents = photometryEntities(res, { layer: LAYER, textHeight: th, values: !!P.values, contours, summary, summaryAt: [x0, y1 + th * 0.8] });
       if (last.ua) { const m = rotate(last.ua); for (const e of ents) transformEntity(e, m); }

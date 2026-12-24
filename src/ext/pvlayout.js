@@ -98,12 +98,15 @@ function catalogDims(id) {
 }
 /** Yerleşimi STRING tasarımına bağlar: Pmax ve (varsa) ölçüler modülden, Ns/Np/MPPT/evirici düzeni tasarımdan */
 export function linkDesign(L, d, dims = null) {
+  const newModule = (L.module?.catId || null) !== (d.moduleId || null) && (L.strings?.source === 'design' || L.module?.dimsFrom === 'catalog');
   L.strings = { ...L.strings, source: 'design', designId: d.id };
   L.strings.sync = designKey(d);
   if (d.module?.Pmax_W) Object.assign(L.module ||= {}, { Pmax_W: d.module.Pmax_W, label: d.moduleLabel || d.moduleId || t('Tasarım modülü'), catId: d.moduleId || null });
   const dm = dims || (d.moduleId ? catalogDims(d.moduleId) : null);
   // katalogda mekanik ölçü yoksa örnek ölçüler kurgusal kalır (uyarı sürer); kullanıcı ölçü girince kalkar
   if (dm) Object.assign(L.module, dm, { dimsFrom: 'catalog', sample: false });
+  // başka modül, katalogda ölçüsü yok: eski modülün ölçüleri yeni modülünmüş gibi sessizce kullanılmasın
+  else if (newModule) Object.assign(L.module, { sample: true, dimsFrom: null });
   return L;
 }
 const designKey = (d) => `${d.moduleId || ''}|${d.module?.Pmax_W ?? ''}`;
@@ -114,11 +117,7 @@ export function syncDesign(L) {
   if (!d?.module) return L;
   if (L.strings.sync == null) L.strings.sync = `${L.module?.catId || ''}|${L.module?.Pmax_W ?? ''}`;
   if (L.strings.sync === designKey(d)) return L;
-  const newModule = (L.module?.catId || '') !== (d.moduleId || ''), from = L.module?.dimsFrom;
-  linkDesign(L, d);
-  // başka modül, katalogda ölçüsü yok: eski modülün ölçüleri yeni modülünmüş gibi sessizce kullanılmasın
-  if (newModule && !(d.moduleId && catalogDims(d.moduleId))) Object.assign(L.module, { sample: true, dimsFrom: from === 'user' ? 'user-old' : null });
-  return L;
+  return linkDesign(L, d);
 }
 
 /** Yerleşim kaydının string düzeni (tasarım bağlıysa tasarımın config'i) */

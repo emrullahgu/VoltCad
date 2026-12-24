@@ -83,7 +83,7 @@ export function parseLdt(text, name = '') {
   if (!(Mc >= 1) || !(Ng >= 2)) throw new Error(t('EULUMDAT: geçersiz düzlem/açı sayısı (Mc={Mc}, Ng={Ng})', { Mc, Ng }));
   const LORL = soft(L(22), t('EULUMDAT LORL (satır 23)'));
   const DFF = soft(L(21), t('EULUMDAT DFF (satır 22)'));
-  const CFLI = toNum(L(23), t('EULUMDAT çevirme katsayısı (satır 24)'));
+  const CFLI = soft(L(23), t('EULUMDAT çevirme katsayısı (satır 24)'));
   const nSets = toInt(L(25), t('EULUMDAT lamba seti sayısı (satır 26)'));
   if (!(nSets >= 1)) throw new Error(t('EULUMDAT: lamba seti yok (satır 26 ≥ 1 olmalı)'));
   const sets = [];
