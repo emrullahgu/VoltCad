@@ -481,8 +481,8 @@ export function markImportedAnnotative(doc, appNamesOf) {
 //   c: yazım anındaki CANNOSCALE adı (DXF'te başlık değişkeni yazılmadığından yüklemede çıkarılır)
 //   n: geometrinin yazıldığı 1:N (nesnenin k × birimMm) — ad çözülemese de kâğıt ↔ model oranı korunur
 //   m: "1:N" biçiminde olmayan (ölçek listesine özgü) adların N değerleri — ölçek listesi DXF'e yazılmadığından yüklemede listeye eklenir
-// 240 karakteri aşan kayıt "n|parça" biçiminde en çok 3 alana bölünür (ANNO_XKEYS). JSON yalnız ASCII'dir.
-export const ANNO_XKEYS = ['_anno', '_anno1', '_anno2'];
+// 240 karakteri aşan kayıt "n|parça" biçiminde en çok 12 alana bölünür (ANNO_XKEYS). JSON yalnız ASCII'dir.
+export const ANNO_XKEYS = ['_anno', '_anno1', '_anno2', '_anno3', '_anno4', '_anno5', '_anno6', '_anno7', '_anno8', '_anno9', '_anno10', '_anno11'];
 const CH = 240;
 const asciiJson = (o) => JSON.stringify(o).replace(/[\u007f-￿]/g, (ch) => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0'));
 const round = (v) => +(+v).toPrecision(10);
@@ -502,21 +502,23 @@ function withMap(o, doc, names) {
   if (Object.keys(m).length) o.m = m;
   return o;
 }
+/** Kayıt sığmazsa önce ölçek başına konumlar, sonra yazıldığı ölçek dışındaki ölçekler düşer; yine sığmazsa null */
 function xdataString(e, doc) {
   if (!isAnno(e)) return null;
-  const o = xdataBase(e, doc);
-  return asciiJson(withMap(o, doc, [...o.s, o.c]));
+  const o = xdataBase(e, doc), MAX = CH * ANNO_XKEYS.length, str = () => asciiJson(withMap({ ...o }, doc, [...o.s, o.c]));
+  let s = str();
+  if (s.length > MAX && o.o) { delete o.o; s = str(); }
+  if (s.length > MAX) { o.s = [o.s.find((nm) => near(nOfName(doc, nm), o.n)) ?? o.s[0]]; s = str(); }
+  return s.length > MAX ? null : s;
 }
+let lastX = null; // alanlar sırayla (k = 0, 1, …) istenir: dizge nesne başına bir kez kurulur
 export function annoXdataPart(e, k, doc) {
-  const s = xdataString(e, doc);
+  if (!k || lastX?.e !== e || lastX.doc !== doc) lastX = { e, doc, s: xdataString(e, doc) };
+  const s = lastX.s;
+  if (k === ANNO_XKEYS.length - 1) lastX = null;
   if (!s) return undefined;
   const n = Math.ceil(s.length / CH);
   if (n <= 1) return k === 0 ? s : undefined;
-  if (n > ANNO_XKEYS.length) {
-    if (k) return undefined;
-    const o = xdataBase(e, doc); o.s = o.s.slice(0, 1); delete o.o;
-    return asciiJson(withMap(o, doc, [...o.s, o.c]));
-  }
   return k < n ? `${n}|${s.slice(k * CH, (k + 1) * CH)}` : undefined;
 }
 /** XDATA'dan geri okuma; tüm parçalar gelince uygulanır. Uygulandıysa true (k yükleme sonunda belirlenir). */

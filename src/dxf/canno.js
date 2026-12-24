@@ -15,10 +15,12 @@ const up = (s) => String(s ?? '').trim().toUpperCase();
 export function cannoOut(doc) {
   if (!doc?.annoscale || doc.isPaper) return null;
   const N = curN(doc), nat = doc._nat;
-  if (!(N > 0) || (nat && !nat.canno && near(nat.cannoN ?? NaN, N))) return null; // kaynakta değişken yok ve ölçek yüklemedekiyle aynı: dosyaya eklenmez
+  if (!(N > 0)) return null;
+  const kept = !!nat && near(nat.cannoN ?? NaN, N); // ölçek yüklemedekiyle aynı: kaynağın kaydı (yoksa yokluğu) korunur
+  if (kept && !nat.canno) return null;
   const list = [...(nat?.scales || []), ...scaleListOf(doc)].filter((s) => s.paper > 0 && s.drawing > 0);
   const old = nat?.canno && list.find((s) => up(s.name) === up(nat.canno));
-  if (nat?.canno && near(old ? scaleN(old) : nOfName(doc, nat.canno), N)) return { ...(old || resolveScale([], nat.canno)), name: nat.canno, same: true };
+  if (nat?.canno && (kept || near(old ? scaleN(old) : nOfName(doc, nat.canno), N))) return { ...(old || resolveScale([], nat.canno)), name: nat.canno, same: true };
   const name = cfgOf(doc).cur, r = list.find((s) => up(s.name) === up(name)) || resolveScale(scaleListOf(doc), name);
   if (r && near(scaleN(r), N)) return { name: r.name, paper: r.paper, drawing: r.drawing, same: false };
   const eq = list.find((s) => near(scaleN(s), N)); // ad kaynakta başka orana ait: eş orandaki kayıt

@@ -68,11 +68,11 @@ export function writeX(e, s, kind) {
       const f = Math.abs(s.s / (e.xScale ?? 1)), c = e.insertionPoint;
       e.xScale = s.s; e.yScale = s.sy; e.zScale = s.sz;
       if (Math.abs(f - 1) <= EPS) break;
-      const pt = (p) => { if (p && (p.x || p.y)) { p.x = c.x + (p.x - c.x) * f; p.y = c.y + (p.y - c.y) * f; } };
+      const pt = (p, always) => { if (p && (always || p.x || p.y)) { p.x = c.x + (p.x - c.x) * f; p.y = c.y + (p.y - c.y) * f; } };
       for (const a of e.attribs || []) {
         const b = attBody(a);
         if (!b) continue;
-        for (const p of new Set([b.startPoint, b.endPoint, b !== a ? a.alignmentPoint : null])) pt(p);
+        for (const p of new Set([b.startPoint, b.endPoint, b !== a ? a.alignmentPoint : null])) pt(p, p === b.startPoint); // (0,0) hizalama noktası "yok" demektir, ekleme noktası gerçek konum olabilir
         b.textHeight = (+b.textHeight || 2.5) * f;
       }
       break;

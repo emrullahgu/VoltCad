@@ -2,8 +2,7 @@
 // Kullanan: src/block/core.js, src/ext/palettes.js · belge: docs/features/annoscale.md · testler: tests/r5-annotative.test.js
 //   Açıklayıcı blok (tanım.annotative): tanım KÂĞIT mm'sindedir; eklemede ölçek = kullanıcı ölçeği × k (model = kâğıt × k).
 //   Ek açıklamalı öznitelik tanımı (ATTDEF._anno, blok açıklayıcı değil): blok geometrisi değişmez, o etiketlerin yazı yüksekliği kâğıt boyutundadır.
-import { makeAnnoFromPaper, readSizes, writeSizes, scaleSizes, curK, cfgOf } from '../annoscale.js';
-import { attBody } from './reps.js';
+import { makeAnno, makeAnnoFromPaper, readSizes, writeSizes, scaleSizes, curK, cfgOf } from '../annoscale.js';
 
 const okN = (v) => Number.isFinite(v) && v > 0;
 const U = (s) => String(s ?? '').trim().toUpperCase();
@@ -54,4 +53,27 @@ export function paperDefinition(doc, entities, transform) {
   if (doc?.isPaper || !okN(k)) return entities;
   for (const e of entities) { delete e._anno; if (Math.abs(k - 1) > 1e-12) transform(e, [1 / k, 0, 0, 1 / k, 0, 0]); }
   return entities;
+}
+
+/**
+ * Blok yeniden tanımlanırken açıklayıcı işareti değişirse tanım kâğıt ↔ model boyutuna geçer (paperDefinition); var olan eklemelerin ölçeği
+ * ters yönde çarpılır ki çizimdeki boyutları değişmesin. Model eklemeleri işaretle birlikte ek açıklamalı olur / olmaktan çıkar.
+ * Dönüş {linked: Map(belge → değişiklikler), blocks: [{name, before, after}] (iç içe başvurular)}
+ */
+export function flagRefs(model, name, wasAnno, isAnnoNow) {
+  const linked = new Map(), blocks = [], k = curK(model), K = isAnnoNow ? k : 1 / k;
+  if (!!wasAnno === !!isAnnoNow || !okN(K) || Math.abs(K - 1) <= 1e-12) return { linked, blocks };
+  const hit = (e) => e?.type === 'INSERT' && e.name === name;
+  const conv = (e, inModel) => {
+    const a = structuredClone(e);
+    for (const x of ['xScale', 'yScale', 'zScale']) a[x] = (a[x] ?? 1) * K; // öznitelikler dünya konumunda: yerinde kalır
+    delete a._anno;
+    if (inModel && isAnnoNow) makeAnno(model, a);
+    return a;
+  };
+  const run = (d) => { const ch = []; for (const [id, it] of d.items) if (hit(it.e)) ch.push({ id, before: structuredClone(it.e), after: conv(it.e, d === model) }); if (ch.length) linked.set(d, ch); };
+  run(model);
+  for (const L of model.layouts || []) if (L._doc || (L.entities || []).some(hit)) run(model.paperDoc(L));
+  for (const [bn, b] of model.blocks) if (bn !== name && !/^\*(model|paper)_space/i.test(bn) && b?.entities?.some(hit)) blocks.push({ name: bn, before: b, after: { ...b, entities: b.entities.map((e) => (hit(e) ? conv(e, false) : e)) } });
+  return { linked, blocks };
 }

@@ -157,7 +157,7 @@ test('XDATA: geometrinin N\'si ve özel ölçek adlarının değerleri yazılır
   finishDxfLoad(d3);
   const L3 = [...d3.items.values()][0].e;
   near(L3.textHeight, 250); near(L3._anno.paper.h, 2.5); near(L3._anno.k, curK(d3)); // geçerli ölçeğe (1:100) yeniden kuruldu, kâğıt korunur
-  assert.equal(ANNO_XKEYS.length, 3);
+  assert.equal(ANNO_XKEYS.length, 12);
 });
 
 test('DXF gidiş-dönüş (libredwg): özel ölçekli ek açıklamalı yazı, sonraki düzenleme ve ölçek değişiminde doğru boyut', async () => {

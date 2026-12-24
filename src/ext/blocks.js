@@ -25,6 +25,7 @@ import {
   removeAttdef, insertAttribs, editAttribs, blockNameError, suggestName, blockUsage, explodeGuard, withBlockProps, blockDeps, allocId,
   findBlockName, syncAllChanges, changeCount, trackTag, insertValuesFor, editNum,
 } from '../block/core.js';
+import { flagRefs } from '../anno/insert.js'; // açıklayıcı işareti değişen blok
 import { planStart, planSave, planDiscard, workingSet, trackChanges, sessionToNative, sessionFromNative, clearMarks } from '../block/bedit.js';
 import { wblockNative, wblockDxf, wblockAllDxf, wblockFileName } from '../block/wblock.js';
 import { purgePreview, purgeApply, PURGE_KINDS } from '../block/purge.js';
@@ -226,7 +227,8 @@ async function blockDialog(ed, st0 = null) {
   const p = planBlock(doc, { ...st, redefine, props: ed.newEntityProps(), newId: () => allocId(doc) });
   if (p.error) { msg(p.error, true); blockDialog(ed, st); return; }
   st.name = p.name;
-  commitBlocks(doc, t('Blok tanımla: {name}', { name: st.name }), [{ name: st.name, before: p.before, after: p.def }], p.changes, { onRestore: onRestore(ed), model: modelOf(ed) });
+  const fl = redefine && !doc.isPaper ? flagRefs(doc, st.name, p.before?.annotative, p.def.annotative) : { linked: new Map(), blocks: [] }; // açıklayıcı işareti değişti: eklemeler boyutunu korur
+  commitBlocks(doc, t('Blok tanımla: {name}', { name: st.name }), [{ name: st.name, before: p.before, after: p.def }, ...fl.blocks], [...p.changes, ...(fl.linked.get(doc) || [])], { onRestore: onRestore(ed), model: modelOf(ed), linked: fl.linked });
   ed.sel.clear(); if (p.insId != null) ed.sel.add(p.insId);
   refresh(ed);
   pushRecent(st.name);

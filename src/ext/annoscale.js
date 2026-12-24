@@ -18,7 +18,7 @@ import {
 } from '../annoscale.js';
 import { addRep, resetReps, hasOwnPositions } from '../anno/reps.js'; // ölçek başına konum
 import { selAnnoDisplay } from '../anno/seldisplay.js';
-import { readContexts } from '../dxf/annoctx.js'; // Ü2.10b: AutoCAD bağlam verisi (ölçek listesi, ölçek başına konum)
+import { readContexts, addFileScale } from '../dxf/annoctx.js'; // Ü2.10b: AutoCAD bağlam verisi (ölçek listesi, ölçek başına konum)
 import { scaleListOf, resolveScale, fmtNum } from '../scalelist.js';
 import { foreignAppNames } from '../dxfcompat.js';
 import { scalePicker } from './scalelist.js';
@@ -51,14 +51,17 @@ export function afterDxfLoad(doc) {
   const r = finishDxfLoad(doc);
   const ctx = readContexts(doc, { voted: r.count > 0 });
   const cn = doc._nat?.canno; // dosyanın geçerli ölçeği (VoltCAD verisi ya da bağlam verisi belirlemediyse)
-  if (!r.count && !ctx && nOfName(doc, cn) > 0) setCurRaw(doc, cn, nOfName(doc, cn));
+  if (!r.count && !ctx && cn) {
+    if (!(nOfName(doc, cn) > 0)) addFileScale(doc, cn); // "1:N" biçiminde olmayan ad (ör. "Detay"): dosyanın SCALE kaydından
+    if (nOfName(doc, cn) > 0) setCurRaw(doc, cn, nOfName(doc, cn));
+  }
   const marked = markImportedAnnotative(doc, foreignAppNames) + ctx;
   for (const it of doc.items.values()) if (it.e._anno && it.e._pass && foreignAppNames(it.e).some((s) => /^acadannotative$/i.test(s))) it.e._pass.ann = 1;
   if (r.count || marked) {
     cfgRef(doc); // ek açıklamalı nesne var: ayar çizime yazılsın
     for (const it of doc.items.values()) if (it.e._anno || it.__annoRebuild) { delete it.__annoRebuild; doc._build(it); }
   }
-  if (doc._nat && !cn) doc._nat.cannoN = curN(doc); // src/dxf/canno.js: değişmeyen ölçek kaynağa eklenmez
+  if (doc._nat && (!cn || !r.count)) doc._nat.cannoN = curN(doc); // src/dxf/canno.js: kullanıcı değiştirmedikçe dosyanın kaydına dokunulmaz
   return { count: r.count, marked };
 }
 

@@ -14,9 +14,9 @@ import { registry } from '../src/ext-api.js';
 import * as A from '../src/annoscale.js';
 import { noteRepMove, resetReps, addRep } from '../src/anno/reps.js';
 import { applyScaleList } from '../src/anno/scales.js';
-import { annoIns } from '../src/anno/insert.js';
+import { annoIns, flagRefs } from '../src/anno/insert.js';
 import { otherReps, selAnnoDisplay } from '../src/anno/seldisplay.js';
-import { planBlock, planInsert, syncChanges, makeAttdef, attText } from '../src/block/core.js';
+import { planBlock, planInsert, syncChanges, makeAttdef, attText, commitBlocks } from '../src/block/core.js';
 import { applyGrip } from '../src/griptool.js';
 import { serializeBlock, installBlock } from '../src/palettes.js';
 
@@ -229,4 +229,65 @@ test('DXF gidiş-dönüş: ek açıklamalı ATTDEF tanımda kâğıt oranını k
     near(planInsert(r, 'K', { pt: [0, 0] }).insert.attribs[0].textHeight, 125);
     A.setCannoscale(r, '1:20'); near(attText(first(r, 'INSERT').e.attribs[0]).textHeight, 50); near(first(r, 'INSERT').e.xScale, 1);
   }
+});
+
+// ---------------------------------------------------------------- bağımsız inceleme (regresyon)
+test('Ölçek listesi: iki ölçeğin değeri yer değiştirince ayrı konumlar karışmaz; nesne değişmese de adım geri alınır', () => {
+  const L = (a, b) => [{ name: 'A', paper: 1, drawing: a }, { name: 'B', paper: 1, drawing: b }, { name: '1:100', paper: 1, drawing: 100 }];
+  const d = new CadDocument(); d._scaleList = L(30, 40); A.setCannoscale(d, '1:100');
+  d.addEntities('x', [{ ...text(0, 0), _anno: { paper: { h: 2.5 }, scales: ['1:100', 'A', 'B'], k: 100, off: [[100, 0, 0], [30, 3, 0], [40, 4, 0]] } }]);
+  applyScaleList(d, L(40, 30), ['A', 'B', '1:100'].map((x) => [x, x]));
+  near(A.displayEntity(d, first(d, 'TEXT').e, 40).startPoint.x, 3); near(A.displayEntity(d, first(d, 'TEXT').e, 30).startPoint.x, 4);
+  const q = new CadDocument(); applyScaleList(q, L(30, 40)); assert.equal(q._scaleList.length, 3); q.undo(); assert.equal(q._scaleList, undefined);
+});
+
+test('Açıklayıcı blok: dünya sıfırına denk gelen öznitelik de taşınır; tanımdaki kesik çizgili tarama kâğıda iner', () => {
+  const d = new CadDocument(); A.setCannoscale(d, '1:100');
+  d.blocks.set('S', { name: 'S', basePoint: P(0, 0), entities: [line(), makeAttdef({ tag: 'NO', pt: [0, 5], height: 2.5, value: 'A' })], annotative: true });
+  d.addEntities('i', planInsert(d, 'S', { pt: [0, -500] }).entities); near(first(d, 'INSERT').e.attribs[0].startPoint.y, 0);
+  A.setCannoscale(d, '1:50'); near(first(d, 'INSERT').e.attribs[0].startPoint.y, -250);
+  const h = { type: 'HATCH', layer: '0', patternName: 'DASH', solidFill: 0, patternScale: 50, patternAngle: 0, definitionLines: [{ angle: 0, base: P(0, 0), offset: { x: 0, y: 100 }, dashLengths: [50, -25] }], boundaryPaths: [{ boundaryPathTypeFlag: 2, vertices: [P(0, 0), P(500, 0), P(500, 500)], isClosed: true }] };
+  const [id] = d.addEntities('h', [h]), D = planBlock(d, { name: 'T', base: [0, 0], ids: [id], annotative: true }).def.entities[0];
+  near(D.definitionLines[0].offset.y, 2); assert.deepEqual(D.definitionLines[0].dashLengths, [1, -0.5]);
+});
+
+test('Blok açıklayıcı olarak (ve geri) yeniden tanımlanınca model, pafta ve iç içe eklemeler boyutunu korur; tek adımda geri alınır', () => {
+  const d = new CadDocument(); A.setCannoscale(d, '1:100');
+  const L = () => ({ ...line(), endPoint: P(300, 0) }), ins = (name) => planInsert(d, name, { pt: [1000, 0] }).insert;
+  d.blocks.set('S', { name: 'S', basePoint: P(0, 0), entities: [L()] }); d.blocks.set('DIS', { name: 'DIS', basePoint: P(0, 0), entities: [ins('S')] });
+  const [a, b] = d.addEntities('i', [ins('S'), ins('DIS')]); d.layouts = [{ name: 'P', entities: [ins('S')], viewports: [] }];
+  const w = () => [d.items.get(a), d.items.get(b), [...d.paperDoc(d.layouts[0]).items.values()][0]].map((x) => Math.round((x.bbox[2] - x.bbox[0]) * 1e6) / 1e6);
+  const redef = (annotative) => {
+    const [id] = d.addEntities('l', [L()]), p = planBlock(d, { name: 'S', base: [0, 0], ids: [id], annotative, redefine: true, objects: 'delete' });
+    const f = flagRefs(d, 'S', p.before.annotative, p.def.annotative);
+    commitBlocks(d, 'Blok', [{ name: 'S', before: p.before, after: p.def }, ...f.blocks], [...p.changes, ...(f.linked.get(d) || [])], { linked: f.linked });
+  };
+  assert.deepEqual(w(), [300, 300, 300]);
+  redef(true); assert.deepEqual(w(), [300, 300, 300]); assert.ok(d.items.get(a).e._anno);
+  A.setCannoscale(d, '1:50'); assert.deepEqual(w(), [150, 300, 300]); d.undo();
+  redef(false); assert.deepEqual(w(), [300, 300, 300]); assert.equal(d.items.get(a).e._anno, undefined); near(d.items.get(a).e.xScale, 1);
+  d.undo(); d.undo(); assert.ok(d.blocks.get('S').annotative); assert.deepEqual(w(), [300, 300, 300]);
+  d.undo(); d.undo(); assert.ok(!d.blocks.get('S').annotative); assert.deepEqual(w(), [300, 300, 300]);
+});
+
+test('DXF: çok öznitelikli ve çok ölçekli, ayrı konumlu nesnenin ek açıklama verisi kaybolmaz; sığmayan kayıtta önce konumlar düşer', () => {
+  const d = new CadDocument(); A.setCannoscale(d, '1:100');
+  const ents = [line()]; for (let i = 0; i < 40; i++) { const a = makeAttdef({ tag: 'ETIKET_' + i, pt: [0, i], height: 250, value: 'A' }); A.makeAnno(d, a); ents.push(a); }
+  d.blocks.set('S', { name: 'S', basePoint: P(0, 0), entities: ents }); d.addEntities('i', planInsert(d, 'S', { pt: [0, 0] }).entities);
+  const [id] = d.addEntities('t', [text(0, 0)]); X.setAnnotative(d, [id], true);
+  const many = (n) => { const o = { paper: { h: 2.5 }, k: 100, scales: ['1:100', ...Array.from({ length: n - 1 }, (_, i) => `1:${1001 + i}`)] }; o.off = o.scales.map((s, i) => [+s.slice(2), 1234.56789 * i, 987.654321 * i]); return o; };
+  d.modifyIds('o', [id], (e) => { e._anno = many(40); });
+  const r = open(writeDxf2004(d)); assert.equal(Object.keys(first(r, 'INSERT').e._anno.paper).length, 40);
+  assert.equal(first(r, 'TEXT').e._anno.scales.length, 40); assert.equal(first(r, 'TEXT').e._anno.off.length, 40);
+  const back = (e) => { const o = text(0, 0); A.ANNO_XKEYS.forEach((_, k) => { const p = A.annoXdataPart(e, k, d); if (p) { assert.ok(p.length <= 255); A.annoXdataSet(o, p, k); } }); return o._anno; };
+  const x = back({ ...text(0, 0), _anno: many(100) }); assert.equal(x.scales.length, 100); assert.equal(x._o, undefined);
+  const y = many(199); y.scales = [...y.scales.slice(1).map((s) => s + '0000'), '1:100']; y.scales.push(...Array.from({ length: 200 }, (_, i) => `1:${200001 + i}`)); assert.deepEqual(back({ ...text(0, 0), _anno: y }).scales, ['1:100'], 'yazıldığı ölçek kalır');
+});
+
+test('DXF: "1:N" biçiminde olmayan CANNOSCALE okunur ve ölçek değişmedikçe dosyada kalır', () => {
+  const d = new CadDocument(); d._scaleList = [{ name: 'Büyük', paper: 1, drawing: 30 }, { name: '1:50', paper: 1, drawing: 50 }]; A.setCannoscale(d, 'Büyük'); d.addEntities('x', [line()]);
+  const r = open(writeDxf2004(d)); assert.equal(A.cfgOf(r).cur, 'Büyük'); near(A.curN(r), 30);
+  A.cfgRef(r).auto = 0; r.addEntities('y', [line()]);
+  for (const o of [{}, { patch: false }]) { const z = open(writeDxf2004(r, o)); assert.equal(z._nat.canno, 'Büyük'); assert.equal(z._nat.scales.find((s) => s.name === 'Büyük').drawing, 30); }
+  A.setCannoscale(r, '1:50'); const z = open(writeDxf2004(r)); assert.equal(z._nat.canno, '1:50'); z._scaleList = structuredClone(d._scaleList); A.setCannoscale(z, 'Büyük'); assert.equal(open(writeDxf2004(z))._nat.canno, 'Büyük');
 });

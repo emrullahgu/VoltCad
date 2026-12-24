@@ -27,6 +27,13 @@ const dictPairs = (r) => { const o = []; for (let i = 1; r && i + 1 < r.length; 
 const at = (r, c, from) => { for (let i = from; i < r.length; i++) { if (r[i][0] >= 1000) return -1; if (r[i][0] === c) return i; } return -1; };
 const sub = (r, name) => r.findIndex((p) => p[0] === 100 && String(p[1]).trim() === name);
 
+/** Dosyanın SCALE kaydını çizimin ölçek listesine ekler (geçerli ölçeğin adı "1:N" biçiminde değilse); dosyadaki öteki ölçekler yazımda korunur */
+export function addFileScale(doc, name) {
+  const nat = doc?._nat, s = (nat?.scales || []).find((x) => up(x.name) === up(name) && x.paper > 0 && x.drawing > 0);
+  if (!s) return;
+  doc._scaleList = sanitizeList([...scaleListOf(doc), { name: s.name, paper: s.paper, drawing: s.drawing }]);
+  nat.usedScales = [...new Set([...(nat.usedScales || []), ...nat.scales.map((x) => up(x.name))])];
+}
 /** Nesnenin bağlam kayıtları: {mgr, dict, list: [{h, key, rec, type, sh, name, def, body}]} ya da null */
 export function contextsOf(e, nat) {
   const p = e?._pass, objs = p?.objs, root = objs && normHandle(p.xdict);

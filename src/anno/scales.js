@@ -33,12 +33,12 @@ export function applyScaleList(doc, list, renames = []) {
   const changes = [];
   for (const [id, e] of used) {
     if (!(e._anno.scales || []).some((nm) => { const m = to.get(nm); return m && (m[0] !== nm || !near(m[1], m[2])); })) continue;
-    const after = structuredClone(e), a = after._anno, out = [];
+    const after = structuredClone(e), a = after._anno, out = [], off0 = e._anno.off;
     for (const nm of a.scales) {
       const m = to.get(nm), x = m ? m[0] : nm;
       if (!out.some((y) => U(y) === U(x))) out.push(x);
       if (!m || !a.off || near(m[1], m[2]) || !(m[1] > 0) || !(m[2] > 0)) continue;
-      const k0 = kOfN(doc, m[1]), k1 = kOfN(doc, m[2]), v = [k1, ...offOf(a.off, k0)]; // değeri değişen ölçeğin temsili yerinde kalır
+      const k0 = kOfN(doc, m[1]), k1 = kOfN(doc, m[2]), v = [k1, ...offOf(off0, k0)]; // değeri değişen ölçeğin temsili yerinde kalır
       a.off = [...a.off.filter((o) => !near(o[0], k1)), v];
     }
     a.scales = out;
