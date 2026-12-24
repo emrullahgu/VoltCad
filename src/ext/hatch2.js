@@ -15,7 +15,7 @@ import {
 } from '../ext-api.js';
 import {
   parsePat, formatPat, BUILTIN_PATTERNS, findPattern, hatchFields, hatchSettingsOf, patternToDefLines, patternSegments,
-  GRADIENT_NAMES, GRADIENT_LABELS, gradientPaint, gradientSpec, hexToRgbArr, rgbArrToHex, tintColor, separateRingGroups, userDefLines,
+  GRADIENT_NAMES, GRADIENT_LABELS, gradientPaint, gradientSpec, hexToRgbArr, rgbArrToHex, tintColor, separateRingGroups, userDefLines, hatchOriginOf,
 } from '../hatchpat.js';
 import {
   boundaryPathOf, isClosedBoundary, ringPath, pathRings, stripPaths, findRegionAt, makeAssoc, regenHatch, assocBeforeCommit, assocAfterCommit,
@@ -219,7 +219,7 @@ export function editedHatch(e, S, doc = null, id = null) {
   const keep = { ...clone(e) };
   for (const k of ['patternName', 'solidFill', 'patternType', 'patternAngle', 'patternScale', 'patternDouble', 'numberOfDefinitionLines', 'definitionLines',
     'gradientFlag', 'gradientName', 'gradientRotation', 'gradientDefinition', 'colorTint', 'gradientColorFlag', 'numberOfColors', 'gradientColors', 'hatchStyle', '_hatchOrigin', 'associativity']) delete keep[k];
-  const f = fieldsFor(S, e.boundaryPaths || [], e._hatchOrigin || null);
+  const f = fieldsFor(S, e.boundaryPaths || [], hatchOriginOf(e, [userPatterns, LIBRARY_PATTERNS]));
   const out = { ...keep, ...f, boundaryPaths: clone(e.boundaryPaths || []), numberOfBoundaryPaths: (e.boundaryPaths || []).length };
   if (!S.assoc) { delete out._hassoc; delete out._hsrc; out.associativity = 0; } else out.associativity = out._hassoc || out._hsrc ? 1 : 0;
   // İç noktayla oluşturulurken Yok say/Dış kipinde alınmayan adaları yeniden bul.

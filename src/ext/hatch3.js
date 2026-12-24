@@ -180,7 +180,7 @@ export function hatchTool(ed, { dialog = true, keep = null } = {}) { // dialog f
   const clearHover = () => { if (hover.timer) clearTimeout(hover.timer); hover.timer = null; hover.pv = null; hover.key = null; hover.reg = null; };
   const insidePicked = (x, y) => rings.some((rg) => pointInRing(x, y, rg.outer)) || [...picked].some((id) => { const e = ed.doc.items.get(id)?.e; const rr = e && pathRings([boundaryPathOf(e)].filter(Boolean)); return rr?.some((r) => pointInRing(x, y, r)); });
   // adalar her zaman bulunur; hangilerinin boş kalacağını önizlemede ada algılama biçimi belirler (AD sonradan değişebilir)
-  const regionAt = (x, y, maxSegs) => findRegionAt(ed.doc, x, y, { gapTol: getSysvar('HPGAPTOL', 0) || 0, islands: true, nested: true, view: ed.r?.viewRect?.() || null, maxSegs });
+  const regionAt = (x, y, maxSegs, info) => findRegionAt(ed.doc, x, y, { info, gapTol: getSysvar('HPGAPTOL', 0) || 0, islands: true, nested: true, view: ed.r?.viewRect?.() || null, maxSegs });
   const inHoverRegion = (x, y) => !!hover.reg && pointInRing(x, y, hover.reg.outer) && !(hover.reg.islands || []).some((r) => pointInRing(x, y, r));
   const hoverPreview = () => { try { return hatchPreview(boundaryPaths(ed.doc, [], [hover.reg]), S0(), ed.r?.view?.s || 1); } catch { return null; } };
   // Desen adı olduğu gibi aranır (.PAT adlarındaki Türkçe harfler korunur); bulunamazsa Türkçe büyük harfle, sonra harfler sadeleştirilerek
@@ -195,8 +195,8 @@ export function hatchTool(ed, { dialog = true, keep = null } = {}) { // dialog f
         if (picked.has(id)) { picked.delete(id); ed.sel.delete(id); } else { picked.add(id); ed.sel.add(id); }
         ed.selectionChanged?.(); refresh(); return;
       }
-      const reg = regionAt(p[0], p[1]);
-      if (!reg?.outer) { msg(ed, t('Kapalı sınır bulunamadı (açıklık varsa T ile boşluk toleransı — HPGAPTOL — verin)'), true); return; }
+      const info = {}, reg = regionAt(p[0], p[1], undefined, info);
+      if (!reg?.outer) { msg(ed, info.tooMany ? t('Ekranda çok fazla nesne var — bölgeye yakınlaştırıp tekrar deneyin') : t('Kapalı sınır bulunamadı (açıklık varsa T ile boşluk toleransı — HPGAPTOL — verin)'), true); return; }
       reg.seed = [p[0], p[1]];
       if (alreadyPicked(rings, reg)) return;
       reportRegion(ed, reg, 'hatch', getSysvar('HPGAPTOL', 0));

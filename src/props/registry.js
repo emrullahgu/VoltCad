@@ -15,7 +15,7 @@
 //   registerEntityProps('ACAD_TABLE', [alan, …] | (e, c) => [alan, …])  → kaydı silen işlev
 //   aynı key'li alan yerleşik tanımın yerine geçer.
 import { t, tc } from '../i18n.js';
-import { BUILTIN_PATTERNS, findPattern, patternToDefLines, userDefLines } from '../hatchpat.js';
+import { BUILTIN_PATTERNS, findPattern, patternToDefLines, userDefLines, hatchOriginOf } from '../hatchpat.js';
 import { LIBRARY_PATTERNS } from '../hatchlib.js';
 import { transformEntity, normalizeOcs } from '../document.js';
 import { effectiveBlockName, dynamicBlockKind } from '../dxf/effname.js';
@@ -289,7 +289,7 @@ const hKind = (e) => (isGrad(e) ? 'grad' : e.solidFill === 1 ? 'solid' : e.patte
 const patterned = (e) => ['pre', 'custom'].includes(hKind(e));
 /** Tanım çizgilerini desen orijini çevresinde döndürür (da, rad) ve ölçekler (k) */
 export function turnDefLines(e, da, k) {
-  const ox = e._hatchOrigin?.x || 0, oy = e._hatchOrigin?.y || 0, ca = Math.cos(da) * k, sa = Math.sin(da) * k;
+  const o = hatchOriginOf(e, [LIBRARY_PATTERNS]), ox = o?.x || 0, oy = o?.y || 0, ca = Math.cos(da) * k, sa = Math.sin(da) * k;
   const rot = (x, y) => ({ x: x * ca - y * sa, y: x * sa + y * ca });
   for (const L of e.definitionLines || []) {
     const b = rot((L.base?.x || 0) - ox, (L.base?.y || 0) - oy);
@@ -308,11 +308,12 @@ const GRAD_KEYS = ['gradientFlag', 'gradientName', 'gradientRotation', 'gradient
 export function setHatchPattern(e, name) {
   const p = findPattern(String(name).toUpperCase(), LIBRARY_PATTERNS);
   if (!p) return;
-  const keep = patterned(e) && e.patternScale > 0; // kullanıcı tanımlı aralık ölçek değildir
+  const keep = patterned(e) && e.patternScale > 0, origin = hatchOriginOf(e, [LIBRARY_PATTERNS]); // kullanıcı tanımlı aralık ölçek değildir
   for (const k of [...GRAD_KEYS, 'patternDouble']) delete e[k];
   if (!keep) e.patternScale = 1;
   const solid = p.name === 'SOLID';
-  Object.assign(e, { patternName: p.name, solidFill: solid ? 1 : 0, patternType: 1, definitionLines: solid ? [] : patternToDefLines(p, { scale: e.patternScale, angle: e.patternAngle || 0, origin: e._hatchOrigin }) });
+  Object.assign(e, { patternName: p.name, solidFill: solid ? 1 : 0, patternType: 1, definitionLines: solid ? [] : patternToDefLines(p, { scale: e.patternScale, angle: e.patternAngle || 0, origin }) });
+  if (origin) e._hatchOrigin = origin; // başka programdan gelen orijin korunur
   e.numberOfDefinitionLines = e.definitionLines.length;
 }
 const hatchName = (e) => String((isGrad(e) ? e.gradientName : e.patternName) || '').toUpperCase();
@@ -324,7 +325,7 @@ const HATCH = [
   { key: 'pscale', cat: 'pattern', label: t('Ölçek'), kind: 'num', get: (e) => (patterned(e) ? e.patternScale || 1 : NaN), set: setHatchScale, valid: (v, e) => pos(v) && patterned(e) },
   { key: 'pspacing', cat: 'pattern', label: t('Aralık'), kind: 'num', unit: 'L', get: (e) => (hKind(e) === 'user' ? e.patternScale || 1 : NaN), set: setHatchScale, valid: (v, e) => pos(v) && hKind(e) === 'user' },
   { key: 'pdouble', cat: 'pattern', label: t('Çift'), kind: 'bool', get: (e) => (hKind(e) === 'user' ? !!e.patternDouble : NaN), valid: (v, e) => hKind(e) === 'user',
-    set: (e, v) => { e.patternDouble = !!v; e.definitionLines = userDefLines({ spacing: e.patternScale, angle: e.patternAngle || 0, origin: e._hatchOrigin, double: !!v }); e.numberOfDefinitionLines = e.definitionLines.length; } },
+    set: (e, v) => { e.patternDouble = !!v; e.definitionLines = userDefLines({ spacing: e.patternScale, angle: e.patternAngle || 0, origin: hatchOriginOf(e), double: !!v }); e.numberOfDefinitionLines = e.definitionLines.length; } },
   { key: 'assoc', cat: 'pattern', label: t('İlişkili'), kind: 'bool', get: (e) => !!(e._hassoc || e.associativity === 1) },
   { key: 'island', cat: 'pattern', label: t('Ada algılama stili'), kind: 'enum', get: (e) => e.hatchStyle || 0, opts: () => [[0, t('Normal')], [1, tc('özellik', 'Dış')], [2, t('Yok say')]], set: (e, v) => { e.hatchStyle = v; } },
   { key: 'elevation', cat: 'geometry', label: t('Yükselti'), kind: 'num', unit: 'L', get: (e) => e.elevationPoint?.z || 0 }, areaF,

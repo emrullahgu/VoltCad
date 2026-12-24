@@ -708,10 +708,28 @@ export function hatchFields(o) {
   return f;
 }
 
+/**
+ * Desen orijini. Başka programdan gelen taramada orijin yalnız çizgi tabanlarına işlenmiştir: desen (kullanıcı tanımlı ya da
+ * kütüphanedeki tanımın aynısı) bütün çizgilerde aynı kadar kaymışsa o kayma orijindir; bilinemiyorsa null.
+ */
+export function hatchOriginOf(e, libs = []) {
+  if (e?._hatchOrigin) return e._hatchOrigin;
+  const D = e?.definitionLines;
+  if (!D?.length || e.solidFill === 1) return null;
+  const user = e.patternType === 0 || /^_USER$/i.test(e.patternName || ''), scale = +e.patternScale > 0 ? +e.patternScale : 1, angle = +e.patternAngle || 0;
+  const R = user ? userDefLines({ spacing: scale, angle, double: D.length === 2 }) : patternToDefLines(findPattern(e.patternName, ...libs), { scale, angle });
+  if (R.length !== D.length) return null;
+  const o = { x: (D[0].base?.x || 0) - R[0].base.x, y: (D[0].base?.y || 0) - R[0].base.y };
+  const tol = 1e-5 * Math.max(...R.map((L) => Math.hypot(L.offset.x, L.offset.y))) + 1e-12 * (Math.abs(o.x) + Math.abs(o.y));
+  const far = (p, q, x = 0, y = 0) => !(Math.hypot((p?.x || 0) - q.x - x, (p?.y || 0) - q.y - y) <= tol);
+  if (D.some((L, i) => far(L.offset, R[i].offset) || far(L.base, R[i].base, o.x, o.y))) return null;
+  return Math.hypot(o.x, o.y) <= tol ? null : o;
+}
+
 /** Varlıktan tarama ayarları (HATCHEDIT diyaloğunun başlangıç değerleri) */
 export function hatchSettingsOf(e, libs = []) {
-  const g = gradientSpec(e);
-  const base = { style: +e.hatchStyle || 0, assoc: !!(e._hassoc || e._hsrc), origin: e._hatchOrigin || null };
+  const g = gradientSpec(e), origin = g ? e._hatchOrigin || null : hatchOriginOf(e, libs);
+  const base = { style: +e.hatchStyle || 0, assoc: !!(e._hassoc || e._hsrc), origin };
   if (g) return { ...base, kind: 'gradient', gradient: { name: g.name, angle: +(g.angle * R2D).toFixed(6), centered: g.shift < 0.5, one: g.one, tint: g.tint, color1: rgbArrToHex(g.c1), color2: rgbArrToHex(g.c2) } };
   if (e.solidFill === 1 || /^SOLID$/i.test(e.patternName || '')) return { ...base, kind: 'solid' };
   const angle = +((+e.patternAngle || 0) * R2D).toFixed(6), scale = +e.patternScale > 0 ? +e.patternScale : 1;
@@ -720,6 +738,6 @@ export function hatchSettingsOf(e, libs = []) {
   }
   // çizimdeki tanım çizgileri esas alınır (ör. inç tabanlı acad.pat deseni aynı adlı mm deseniyle karıştırılmaz)
   const lib = findPattern(e.patternName, ...libs);
-  const drawn = e.definitionLines?.length ? patternFromDefLines(e.definitionLines, { name: e.patternName || 'DESEN', scale, angle: (+e.patternAngle || 0), origin: e._hatchOrigin }) : null;
+  const drawn = e.definitionLines?.length ? patternFromDefLines(e.definitionLines, { name: e.patternName || 'DESEN', scale, angle: (+e.patternAngle || 0), origin }) : null;
   return { ...base, kind: 'pattern', patternName: String(e.patternName || 'ANSI31').toUpperCase(), pattern: drawn || lib, drawn, known: !!lib, scale, angle };
 }

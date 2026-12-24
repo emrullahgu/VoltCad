@@ -164,7 +164,7 @@ export function regionWithGaps(segs, px, py, { gapTol = 0, islands = true, neste
   if (!segs || segs.length < 1) return null;
   const all = gapTol > 0 ? segs.concat(bridgeSegments(segs, gapTol, minEps)) : segs;
   const reg = regionFromSegments(all, px, py, { islands, nested, minEps });
-  if (!reg) return null;
+  if (!reg || reg.tooMany) return reg;
   reg.segs = all;
   const added = all.length > segs.length ? all.slice(segs.length) : [];
   const [x0, y0, x1, y1] = bboxOf([reg.outer]);
@@ -231,7 +231,9 @@ const grow = (r, m) => [r[0] - m, r[1] - m, r[2] + m, r[3] + m];
 const validRect = (r) => Array.isArray(r) && r.length >= 4 && r.slice(0, 4).every(Number.isFinite) && r[2] >= r[0] && r[3] >= r[1];
 
 /** Görünümde bu kadardan çok parça varsa arama önce noktanın çevresinde yapılır, bölge sığana dek büyütülür */
-const LOCAL_FROM = 4000;
+const LOCAL_FROM = 1000;
+/** Yerel aramanın ilk karesindeki en çok parça */
+const LOCAL_START = 400;
 
 /**
  * Belgede iç noktanın bölgesi — boşluk toleranslı, ekranla sınırlı olmayan ve yayları kesin veren arama.
@@ -261,6 +263,7 @@ export function pickRegion(doc, px, py, view, { gapTol = 0, islands = true, nest
     const segs = splitExact(raw, minEps);
     // halka kipinde adalar yalnız doğrulama için hesaplanır, sonuçta yer almaz (ışık/alan tek dış halka bekler)
     const reg = regionWithGaps(segs, px, py, { gapTol: tol, islands: islands || guard, nested, minEps });
+    if (reg?.tooMany) return reg;
     if (!reg || (guard && !acceptRegion(px, py, reg))) return null;
     if (mode === 'ring' || !islands) reg.islands = [];
     return reg;
@@ -278,14 +281,16 @@ export function pickRegion(doc, px, py, view, { gapTol = 0, islands = true, nest
   let first = null;
   if (collectBoundary(doc, rect, Math.min(LOCAL_FROM, maxSegs))) first = rect;
   else {
-    const s = Math.max(rect[2] - rect[0], rect[3] - rect[1]) / 64;
+    let s = Math.max(rect[2] - rect[0], rect[3] - rect[1]) / 64;
+    // çok sık çizimde (kesişen on binlerce uzun çizgi) kesişim sayısı karesel büyür: başlangıç karesi seyrekleşene dek küçülür
+    for (let k = 0; k < 8 && !collectBoundary(doc, [px - s, py - s, px + s, py + s], LOCAL_START); k++) s /= 4;
     rect = [px - s, py - s, px + s, py + s];
   }
   const outside = (reg) => { const bb = bboxOf([reg.outer]); return !covers(base, bb); };
   let best = null;
-  for (let it = 0; it < 14; it++) {
+  for (let it = 0; it < 22; it++) {
     const reg = solve(rect);
-    if (reg?.tooMany) return best ? done(best) : reg;
+    if (reg?.tooMany) return reg; // dışarı taşan ara sonuç doğrulanamadı: eksik ada ya da sınırla yanlış alan verilmez
     let next;
     if (reg) {
       const bb = bboxOf([reg.outer]);
@@ -305,6 +310,6 @@ export function pickRegion(doc, px, py, view, { gapTol = 0, islands = true, nest
     rect = next;
   }
   // son çare: tüm çizim
-  if (full && !covers(rect, full)) { const reg = solve(union(rect, full)); if (reg && !reg.tooMany) { reg.rect = union(rect, full); reg.expanded = true; return done(reg); } }
+  if (full && !covers(rect, full)) { const reg = solve(union(rect, full)); if (reg?.tooMany) return reg; if (reg) { reg.rect = union(rect, full); reg.expanded = true; return done(reg); } }
   return done(best);
 }

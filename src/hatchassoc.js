@@ -240,12 +240,13 @@ export function objectsOnRings(doc, rings, { exclude = new Set(), tol = null, li
  * veren bölge kipinden adalar. exclude: aramada yok sayılacak öğe (taramanın kendisi — dolu tarama sınır sayılır).
  * @returns {{outer:number[], islands:number[][]}|null}
  */
-export function findRegionAt(doc, x, y, { gapTol = 0, islands = true, nested = false, texts = true, view = null, exclude = null, maxSegs = undefined } = {}) {
+export function findRegionAt(doc, x, y, { gapTol = 0, islands = true, nested = false, texts = true, view = null, exclude = null, maxSegs = undefined, info = null } = {}) { // info.tooMany: sınır yok değil, bölge çözülemeyecek kadar kalabalık
   const hidden = [];
   for (const id of exclude || []) { const it = doc.items.get(id); if (it) { hidden.push([it, it.prims]); it.prims = []; } }
   try {
     const rect = view || doc.extents?.(false) || [x - 1, y - 1, x + 1, y + 1];
     const reg = pickRegion(doc, x, y, rect, { gapTol, maxSegs, islands, nested, mode: 'hatch' });
+    if (reg?.tooMany && info) info.tooMany = true;
     if (!reg || reg.tooMany) return null;
     if (texts && islands) { // yazılar da ada (AutoCAD): kutuları boş kalır, taşınınca tarama güncellenir
       const T = textIslands(doc, reg.outer, reg.islands);

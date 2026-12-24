@@ -141,6 +141,10 @@ export function collectBoundary(doc, region, maxSegs = 40000) {
   const [X0, Y0, X1, Y1] = region;
   const push = (a, b, c, d, id, cv) => {
     if ((a < c ? c : a) < X0 || (a < c ? a : c) > X1 || (b < d ? d : b) < Y0 || (b < d ? b : d) > Y1) return;
+    if (!cv && a !== c && b !== d) { // uzun eğik çizgi: dikdörtgenin tümü bir yanındaysa değmez (kutusu değse de)
+      const f = (x, y) => (c - a) * (y - b) - (d - b) * (x - a), p = f(X0, Y0), q = f(X1, Y0), r = f(X1, Y1), t = f(X0, Y1), e = 1e-9 * (Math.abs(c - a) + Math.abs(d - b)) * (X1 - X0 + Y1 - Y0);
+      if ((p > e && q > e && r > e && t > e) || (p < -e && q < -e && r < -e && t < -e)) return;
+    }
     const s = [a, b, c, d];
     s.id = id;
     if (cv) {
@@ -421,4 +425,38 @@ export function exactVertices(ring, segs, eps = 0) {
     q = e + 1;
   }
   return out.length >= 2 ? out : plain();
+}
+
+/**
+ * Sınır yolunun her kenarının ortasına en yakın kaynak parçanın nesneleri (elips/spline'da kiriş değil gerçek eğri ölçülür).
+ * @param {{x:number,y:number,bulge:number}[]} v bulge'lı köşeler  @param {number[][]} segs collectBoundary çıktısı (.id)
+ * @returns {Set<number>|null} null: bir kenarın kaynağı bulunamadı
+ */
+export function pathSourceIds(v, segs) {
+  const n = v.length, ids = new Set();
+  let S = 0;
+  for (const p of v) S = Math.max(S, hyp(p.x - v[0].x, p.y - v[0].y));
+  const M = Math.max(Math.abs(v[0]?.x || 0), Math.abs(v[0]?.y || 0));
+  const box = segs.boxes ||= segs.map((s) => { // aynı parça listesi yol başına yeniden kullanılır
+    const pad = 0.3 * hyp(s[2] - s[0], s[3] - s[1]) * (s.c ? 1 : 0); return [Math.min(s[0], s[2]) - pad, Math.min(s[1], s[3]) - pad, Math.max(s[0], s[2]) + pad, Math.max(s[1], s[3]) + pad];
+  });
+  for (let i = 0; i < n; i++) {
+    const p = v[i], q = v[(i + 1) % n], b = p.bulge || 0, ex = q.x - p.x, ey = q.y - p.y;
+    if (hyp(ex, ey) <= 1e-9 * S) continue;
+    const x = (p.x + q.x) / 2 + (ey * b) / 2, y = (p.y + q.y) / 2 - (ex * b) / 2;
+    let best = null, bd = Infinity;
+    for (let k = 0; k < segs.length; k++) {
+      const s = segs[k], B = box[k], T = Math.max(1e-6 * S, 4e-6 * (s.c?.size || 0), 64 * Number.EPSILON * M);
+      if (x < B[0] - T || y < B[1] - T || x > B[2] + T || y > B[3] + T) continue;
+      let d;
+      if (s.c) { const lo = Math.min(s.ta, s.tb), hi = Math.max(s.ta, s.tb), t = Math.max(lo, Math.min(hi, parIn(s, x, y))), e = s.c.ev(t); d = hyp(e[0] - x, e[1] - y); } else {
+        const dx = s[2] - s[0], dy = s[3] - s[1], L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((x - s[0]) * dx + (y - s[1]) * dy) / L2)) : 0;
+        d = hyp(s[0] + dx * t - x, s[1] + dy * t - y);
+      }
+      if (d <= T && d < bd) { bd = d; best = s.id; }
+    }
+    if (best == null) return null;
+    ids.add(best);
+  }
+  return ids.size ? ids : null;
 }

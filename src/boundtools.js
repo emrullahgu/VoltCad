@@ -63,7 +63,7 @@ export function collectSegments(doc, region, maxSegs = 40000) {
  * @returns {{V: number[][], adj: Map<number, number[]>, raw: Map<number, number>}} adj: açıya göre (CCW) sıralı komşular;
  *   sarkan kenarlar budanmış; raw: köşe → budamadan ÖNCEKİ bağlı bileşen numarası; segV: parça → ilk köşesi
  */
-export function planarGraph(segs, minEps = 0) {
+export function planarGraph(segs, minEps = 0, maxCross = Infinity) {
   segs = segs.filter((s) => Math.abs(s[2] - s[0]) + Math.abs(s[3] - s[1]) > 0);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const s of segs) { x0 = Math.min(x0, s[0], s[2]); y0 = Math.min(y0, s[1], s[3]); x1 = Math.max(x1, s[0], s[2]); y1 = Math.max(y1, s[1], s[3]); }
@@ -92,8 +92,9 @@ export function planarGraph(segs, minEps = 0) {
     return d <= eps * 4 ? Math.min(1, Math.max(0, t)) : null;
   };
   const bx = segs.map((s) => [Math.min(s[0], s[2]) - eps * 4, Math.min(s[1], s[3]) - eps * 4, Math.max(s[0], s[2]) + eps * 4, Math.max(s[1], s[3]) + eps * 4]);
+  let cross = 0;
   const testPair = (i, j) => {
-    if (i === j) return;
+    if (i === j || cross > maxCross) return;
     const p = bx[i], q = bx[j]; // kutuları değmeyen çift kesişmez (kalabalık çizimde asıl kazanç)
     if (p[0] > q[2] || q[0] > p[2] || p[1] > q[3] || q[1] > p[3]) return;
     const key = i < j ? i * N + j : j * N + i;
@@ -110,12 +111,16 @@ export function planarGraph(segs, minEps = 0) {
     const u = ((b[0] - a[0]) * d2y - (b[1] - a[1]) * d2x) / den, v = ((b[0] - a[0]) * d1y - (b[1] - a[1]) * d1x) / den;
     const tu = 1e-9;
     if (u < -tu || u > 1 + tu || v < -tu || v > 1 + tu) return;
+    cross++;
     params[i].push(Math.min(1, Math.max(0, u))); params[j].push(Math.min(1, Math.max(0, v)));
   };
   for (const list of grid.values()) {
+    if (cross > maxCross) break;
     for (let x = 0; x < list.length; x++) { for (let y = x + 1; y < list.length; y++) testPair(list[x], list[y]); for (const b of big) testPair(list[x], b); }
   }
   for (let x = 0; x < big.length; x++) for (let y = x + 1; y < big.length; y++) testPair(big[x], big[y]);
+
+  if (cross > maxCross) return { V: [], adj: new Map(), eps, raw: new Map(), segV: new Map(), tooMany: true }; // yarım graf yanlış yüz verir
 
   // köşeler: eps içindeki noktalar birleştirilir (komşu hücreler de aranır)
   const vid = new Map(), V = [];
@@ -241,6 +246,9 @@ export function simplifyRing(r, eps = 0) {
   return pts.flat();
 }
 
+/** İç nokta aramasında çözülecek en çok kesişim (binlerce uzun çizginin birbirini kestiği çizimde dakikalarca donmasın) */
+const MAX_CROSS = 400000;
+
 /**
  * Parçalardan iç noktanın bölgesi.
  * nested: adaların içindeki halkalar da döner (DXF 75 = 0 Normal: iç içe adalar sırayla boş/dolu; ring.depth 1, 2, …)
@@ -248,7 +256,8 @@ export function simplifyRing(r, eps = 0) {
  */
 export function regionFromSegments(segs, px, py, { islands = true, nested = false, minEps = 0 } = {}) {
   if (!segs || segs.length < 3) return null;
-  const G = planarGraph(segs, minEps);
+  const G = planarGraph(segs, minEps, MAX_CROSS);
+  if (G.tooMany) return { tooMany: true };
   if (!G.adj.size) return null;
   const cycles = faceCycles(G);
   const tiny = (G.eps * 1e3) ** 2;

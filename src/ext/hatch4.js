@@ -105,8 +105,8 @@ registerTool('hatchsetboundary', (ed) => {
     const id = ed.hitTest(p[0], p[1], ed.tol(5), (it) => isClosedBoundary(it?.e));
     if (id != null) { if (!ids.delete(id)) ids.add(id); ask(); return; }
     const st = +ed.doc.items.get(tool.ids[0])?.e.hatchStyle || 0;
-    const reg = findRegionAt(ed.doc, p[0], p[1], { gapTol: getSysvar('HPGAPTOL', 0) || 0, islands: st !== 2, nested: st === 0, exclude: tool.ids, view: ed.r?.viewRect?.() || null });
-    if (!reg) { ed.app.message(t('Kapalı sınır bulunamadı (açıklık varsa HPGAPTOL ile boşluk toleransı verin)'), true); return; }
+    const info = {}, reg = findRegionAt(ed.doc, p[0], p[1], { info, gapTol: getSysvar('HPGAPTOL', 0) || 0, islands: st !== 2, nested: st === 0, exclude: tool.ids, view: ed.r?.viewRect?.() || null });
+    if (!reg) { ed.app.message(info.tooMany ? t('Ekranda çok fazla nesne var — bölgeye yakınlaştırıp tekrar deneyin') : t('Kapalı sınır bulunamadı (açıklık varsa HPGAPTOL ile boşluk toleransı verin)'), true); return; }
     reg.seed = [p[0], p[1]];
     if (!alreadyPicked(regions, reg)) regions.push(reg);
     ask();

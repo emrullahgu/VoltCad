@@ -159,6 +159,7 @@ registerRingFinder((ed, p, kind) => {
   const tol = getSysvar('HPGAPTOL', 0);
   const view = ed.r?.viewRect?.() || ed.doc.extents?.(false);
   const reg = pickRegion(ed.doc, p[0], p[1], view, { gapTol: tol, mode: 'ring' });
+  if (reg?.tooMany) ed.app?.message?.(t('Ekranda çok fazla nesne var — bölgeye yakınlaştırıp tekrar deneyin'), true);
   if (!reg || reg.tooMany) return null;
   reportRegion(ed, reg, kind, tol);
   return reg.outer;

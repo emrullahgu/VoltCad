@@ -7,7 +7,9 @@
 // Kaynak kaydı yalnız sınır gerçekten değişince dönüştürülür: açılıp kaydedilen dosyada tarama kaydı değişmiş sayılmaz.
 import { tess, I } from './geometry.js';
 import { separateRingGroups, interiorPoint } from './hatchpat.js';
-import { hatchNetArea } from './hatchgeom.js';
+import { hatchNetArea, pathVertices } from './hatchgeom.js';
+import { collectBoundary, pathSourceIds } from './exactbound.js';
+import { sourceView } from './hatchregen.js';
 import { boundaryPathOf, pathRings, regenHatch, objectsOnRings, dropAssoc } from './hatchassoc.js';
 import { normHandle } from './dxfident.js';
 
@@ -200,10 +202,13 @@ export function sourcesOf(doc, it, byUid) {
   if (a.p) return null; // yol boyunca şerit AutoCAD'de yoktur
   const out = [];
   for (const u of a.o || []) out.push([byUid.get(u)]);
+  // önce taramanın kendi kaynaklarında gerçek eğri üstünde (elips/spline kirişleri sınıra tam oturmaz)
+  const own = (a.b || []).map((u) => byUid.get(u)).filter((x) => x?.prims && x.bbox), segs = own.length ? collectBoundary(sourceView(own), [-Infinity, -Infinity, Infinity, Infinity], 120000) : null;
   const text = (a.t || []).map((u) => byUid.get(u)).filter(Boolean);
   for (let i = out.length; i < paths.length; i++) {
     const ring = pathRings([paths[i]]);
-    let l = objectsOnRings(doc, ring, { exclude: new Set([it.id]) }).map((u) => byUid.get(u)).filter(Boolean);
+    const hit = segs?.length ? pathSourceIds(pathVertices(paths[i]), segs) : null;
+    let l = hit ? [...hit].map((id) => doc.items.get(id)).filter(Boolean) : objectsOnRings(doc, ring, { exclude: new Set([it.id]) }).map((u) => byUid.get(u)).filter(Boolean);
     if (!l.length && ring[0]) l = text.filter((x) => x.bbox && ringHas(ring[0], (x.bbox[0] + x.bbox[2]) / 2, (x.bbox[1] + x.bbox[3]) / 2)); // yazı adası
     out.push(l);
   }
