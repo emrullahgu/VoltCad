@@ -21,7 +21,7 @@ function acknowledge(fsx, dir, data) {
  * Kilit ilk istekte alınamadıysa: yanıt beklenir, yoksa yeniden istenir.
  * @returns {Promise<'open'|'locked'|'timeout'>} open: çalışan program aldı · locked: kilit artık bizde · timeout
  */
-async function waitForLock({ request, fs: fsx, dir, token, ackWait = 1500, limit = 20000, pause = 50, background = false }) {
+async function waitForLock({ request, fs: fsx, dir, token, ackWait = 1500, limit = 45000, pause = 50, background = false }) {
   const end = Date.now() + limit;
   const acked = () => { try { return fsx.readFileSync(path.join(dir, FILE), 'utf8') === token; } catch { return false; } };
   for (;;) {
