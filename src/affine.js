@@ -94,7 +94,7 @@ export function affineEntity(doc, e0, m, depth = 0) {
 }
 
 function affinePrims(doc, e, m) {
-  if (KEEP_WHOLE.has(e.type)) { const x = clone(e); delete x.handle; transformEntity(x, m); return [x]; }
+  if (KEEP_WHOLE.has(e.type)) { const x = clone(e); delete x.handle; transformEntity(x, m, { mirrText: true }); return [x]; }
   const prims = [], pass = newTessPass();
   tess(e, { m, layer: null, color: null, blocks: doc.blocks, depth: 1, styles: doc.textStyles, pass }, prims);
   return pass.truncated ? null : primsToEntities(prims);

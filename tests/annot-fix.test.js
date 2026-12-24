@@ -145,8 +145,8 @@ test('STRETCH: yalnız penceredeki kılavuz köşesi taşınır; iniş ve yazı 
 });
 
 test('STRETCH: editor.js stretchEntity yerel MLEADER için stretchMLeader kullanır', () => {
-  const src = fs.readFileSync(new URL('../src/editor.js', import.meta.url), 'utf8');
-  assert.match(src, /case 'MULTILEADER': case 'MLEADER': if \(isNativeML\(e\)\) \{ stretchMLeader\(e, \[x0, y0, x1, y1\], dx, dy\)/);
+  const src = fs.readFileSync(new URL('../src/stretch.js', import.meta.url), 'utf8');
+  assert.match(src, /case 'MULTILEADER': case 'MLEADER': if \(isNativeML\(e\)\) \{ stretchMLeader\(e, win\.slice\(0, 4\), dx, dy\)/);
 });
 
 // ---------------------------------------------------------------- 4. kopuk işaret önbelleği

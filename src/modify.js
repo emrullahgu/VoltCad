@@ -30,7 +30,7 @@ export function piecesOf(e) {
       for (let i = 0; i < segs; i++) {
         const p = v[i], q = v[(i + 1) % n], b = p.bulge || 0;
         const w = p.startWidth || p.endWidth ? { w: [p.startWidth || 0, p.endWidth || 0] } : null; // parça genişliği (Ü1.10)
-        if (Math.abs(b) < 1e-12) { out.push({ k: 'L', a: [p.x, p.y], b: [q.x, q.y], ...w }); continue; }
+        if (Math.abs(b) < 1e-12 || (p.x === q.x && p.y === q.y)) { out.push({ k: 'L', a: [p.x, p.y], b: [q.x, q.y], ...w }); continue; }
         const th = 4 * Math.atan(b), dx = q.x - p.x, dy = q.y - p.y, ch = Math.hypot(dx, dy);
         const r = ch / (2 * Math.sin(th / 2)), h = r * Math.cos(th / 2);
         const cx = (p.x + q.x) / 2 - (h * dy) / ch, cy = (p.y + q.y) / 2 + (h * dx) / ch;
@@ -456,15 +456,15 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
     const bp = blk.basePoint || { x: 0, y: 0 };
     const cols = Math.max(1, e.columnCount || 1), rows = Math.max(1, e.rowCount || 1);
     if (cols * rows * bents.length > TESS_LIMITS.explode) return null; // Ü7: 32767 × 32767 MINSERT belleği tüketirdi; nesne olduğu gibi kalır
-    const pass = newTessPass();
+    const pass = newTessPass(), down = e.extrusionDirection?.z < -0.5; // normal −Z: yerleşim OCS'dedir
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const m = mul(translate(e.insertionPoint.x, e.insertionPoint.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(xs, ys), translate(-bp.x, -bp.y)))));
+      const m = mul(translate(e.insertionPoint.x * (down ? -1 : 1), e.insertionPoint.y), mul(down ? scale(-1, 1) : I, mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(xs, ys), translate(-bp.x, -bp.y))))));
       for (const be of bents) {
         if (be.type === 'ATTDEF' && !attdefs) continue;
         let parts;
         // OLE, resim ve maske çizim ilkellerine indirgenemez (OLE yer tutucusu ve resim ilkelleri düşer): eşit olmayan ölçekte de nesne kendisi dönüştürülür
         if (uniform || KEEP_WHOLE.has(be.type)) {
-          const x = clone(be); delete x.handle; transformEntity(x, m); parts = [x];
+          const x = clone(be); delete x.handle; transformEntity(x, m, { mirrText: true }); parts = [x]; // aynalı bloktaki ters yazı ters kalır (görünüş değişmez)
           // anno/annoscale: blok içindeki ek açıklamalı nesne görüntülendiği boyutta kalır — kâğıt boyutu commit'te modelden türetilir
           if (x._anno && typeof x._anno === 'object') { delete x._anno.paper; delete x._anno.k; }
         }
@@ -480,7 +480,7 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
     if (!attdefs) for (const a of e.attribs || []) {
       const t = typeof a.text === 'object' ? a.text : a;
       if (a.flags & 1) continue;
-      out.push({ type: 'TEXT', layer: a.layer || e.layer, colorIndex: a.colorIndex ?? 256, text: t.text || '', startPoint: { ...t.startPoint }, endPoint: { ...(t.endPoint || t.startPoint) }, textHeight: t.textHeight, rotation: t.rotation || 0, xScale: t.xScale || 1, ...(t.obliqueAngle ? { obliqueAngle: t.obliqueAngle } : {}), ...(t.styleName ? { styleName: t.styleName } : {}), halign: t.halign || 0, valign: t.valign || 0 });
+      out.push({ type: 'TEXT', layer: a.layer || e.layer, colorIndex: a.colorIndex ?? 256, text: t.text || '', startPoint: { ...t.startPoint }, endPoint: { ...(t.endPoint || t.startPoint) }, textHeight: t.textHeight, rotation: t.rotation || 0, xScale: t.xScale || 1, ...(t.obliqueAngle ? { obliqueAngle: t.obliqueAngle } : {}), ...(t.generationFlag ? { generationFlag: t.generationFlag } : {}), ...(t.extrusionDirection?.z < -0.5 ? { extrusionDirection: { ...t.extrusionDirection } } : {}), ...(t.styleName ? { styleName: t.styleName } : {}), halign: t.halign || 0, valign: t.valign || 0 });
     }
     return out;
   }

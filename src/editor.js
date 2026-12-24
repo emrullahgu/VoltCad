@@ -12,7 +12,6 @@ import { transformEntity } from './document.js';
 import { freshIdentity } from './dxfident.js';
 import { findBoundary } from './boundary.js';
 import * as GT from './griptool.js'; // Ü3.3: tutamaçlar ve sıcak tutamaç kipleri
-import { isNativeML, stretchMLeader } from './mleader.js'; // d3b/annot
 import * as i18n from './i18n.js';
 import { t, tn, tOut, parseNum } from './i18n.js';
 import { SYSVARS, formatSysvar } from './sysvars.js';
@@ -31,7 +30,7 @@ import { peditTool } from './commands/pedit.js';
 import { lookupDefault, parseCommandWord, hasPrefix, pgpState } from './cmdline/pgp.js'; // Ü1.3: acad.pgp, önekler
 import { runTransparent, resumeTransparent, cancelTransparent, isTransparentInput } from './cmdline/transparent.js'; // Ü1.3: şeffaf komut yığını
 import * as SO from './selectobj.js'; // Ü3.2: "Nesneleri seçin" motoru
-import { inPoly } from './selectgeom.js';
+import { stretchEntity } from './stretch.js';
 import { drawCursor } from './options/cursor.js'; // Ü5.5: CURSORSIZE, PICKBOX
 import { wheelFactor } from './options/sysvars.js'; // Ü5.5: ZOOMFACTOR, ZOOMWHEEL
 import * as SEL from './selection.js'; // Ü3.1: AutoCAD seçim modeli (PICKADD, tık-tık pencere, önizleme, döngü, PICKFIRST)
@@ -1908,30 +1907,6 @@ function suggestBlockName(doc) {
   return 'BLOK_' + i;
 }
 
-/** STRETCH: pencere içindeki uç noktaları/köşeleri taşı; tamamen içindeki veya ekleme noktası içerdeki nesneyi bütün taşı */
-function stretchEntity(e, win, dx, dy) {
-  const [x0, y0, x1, y1] = win;
-  const areas = [win, ...(win.more || [])]; // Ü3.4: aynı nesneyi kesen öteki pencereler; Ü3.2: w.poly — kement / KÇokgen
-  const inw = (p) => p && areas.some((w) => p.x >= w[0] && p.x <= w[2] && p.y >= w[1] && p.y <= w[3] && (!w.poly || inPoly(p.x, p.y, w.poly)));
-  const mv = (p) => { p.x += dx; p.y += dy; };
-  switch (e.type) {
-    case 'LINE': if (inw(e.startPoint)) mv(e.startPoint); if (inw(e.endPoint)) mv(e.endPoint); return;
-    case 'LWPOLYLINE': case 'POLYLINE2D': case 'POLYLINE3D': {
-      const flip = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-      for (const v of e.vertices || []) if (inw({ x: v.x * flip, y: v.y })) { v.x += dx * flip; v.y += dy; }
-      return;
-    }
-    case 'DIMENSION':
-      if (e._native) { for (const k of ['subDefinitionPoint1', 'subDefinitionPoint2', 'definitionPoint']) if (inw(e[k])) mv(e[k]); return; }
-      transformEntity(e, translate(dx, dy)); return;
-    case 'MULTILEADER': case 'MLEADER': if (isNativeML(e)) { stretchMLeader(e, [x0, y0, x1, y1], dx, dy); return; } // d3b/annot: yalnız penceredeki köşeler
-    // falls through
-    default: {
-      const ref = e.insertionPoint || e.center || e.startPoint || e.position;
-      if (!ref || inw(ref)) transformEntity(e, translate(dx, dy));
-    }
-  }
-}
 
 function constraintTool(ed, type) {
   const two = ['PAR', 'PERP', 'EQ', 'CONC', 'COIN'].includes(type);
