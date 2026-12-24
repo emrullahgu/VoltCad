@@ -9,7 +9,7 @@
 //   - R2000'de varlıklar zincirle bağlıdır: çıkarılan varlığın iki yanındaki parçalar yeniden bağlanır (yoksa ardındakiler kaybolurdu).
 // Sağlam dosyada yalnız sağlama toplamları okunur ve özgün baytlar aynen döner. R2007 (AC1021) kabı çözülemez → 'unsupported'.
 // Sınamalar: tests/dwg-repair.test.js · Belge: docs/features/bozuk-dosya.md
-import { crc16, readModularShort, readModularChar } from './bits.js';
+import { BitReader, BitWriter, crc16, readModularShort, readModularChar } from './bits.js';
 import { T } from './r2000spec.js';
 import { parseR2004, writeR2004, decompress2004, pageChecksum, R2004_VERSIONS, readEncryptedHeader } from './inplace/r2004file.js';
 import { parseR2000, writeR2000, parseRecord, encodeObjectMap, dwgVersionOf } from './inplace/r2000file.js';
@@ -25,11 +25,19 @@ const startsWith = (d, sig) => sig.every((x, i) => d[i] === x);
 function recordAt(b, at, r2010, strict) {
   const ms = readModularShort(b, at);
   if (!(ms.value >= 4) || at + ms.value + 4 > b.length) return null;
+  if (strict) { // CRC'ye girmeden ele: tür, kendi tutamacı (kod 0, 1–4 bayt), bit boyu
+    try {
+      const r = new BitReader(b, (r2010 ? readModularChar(b, ms.next, false).next : ms.next) * 8);
+      let type;
+      if (r2010) { const k = r.BB(); type = k === 0 ? r.RC() : k === 1 ? r.RC() + 0x1F0 : r.RS(); } else { type = r.BS(); const bits = r.RL(); if (bits > ms.value * 8 || bits < 8) return null; }
+      if (type > 82 && type < 498 || type > 1500 || r.bits(4) !== 0) return null;
+      const n = r.bits(4); if (n < 1 || n > 4) return null;
+    } catch { return null; }
+  }
   let p;
   try { p = r2010 ? parseRecord2010(b, at) : parseRecord(b, at); } catch { return null; }
   if (at + p.len > b.length || !(p.handle > 0 && p.handle < 2 ** 48) || p.type <= 0) return null;
   if (r2010 ? p.hsize > p.size * 8 : (p.bitsize > p.size * 8 || p.bitsize < 8)) return null;
-  if (strict && (p.type > 82 && p.type < 498 || p.type > 1500 || p.handle >= 2 ** 32)) return null;
   return p;
 }
 
@@ -56,7 +64,8 @@ function scanRecords(b, from, to, r2010, skip, have) {
     while (k < skip.length && skip[k][1] <= p) k++;
     if (k < skip.length && p >= skip[k][0]) { p = skip[k][1]; continue; }
     const r = recordAt(b, p, r2010, true);
-    if (r && p + r.len <= to) { budget -= r.len; if (r.crcOk) { if (!have.has(r.handle)) { have.add(r.handle); found.push([r.handle, p]); } p += r.len; continue; } }
+    if (r) budget -= r.len;
+    if (r && p + r.len <= to) { if (r.crcOk) { if (!have.has(r.handle)) { have.add(r.handle); found.push([r.handle, p]); } p += r.len; continue; } }
     p++;
   }
   return found;
@@ -104,26 +113,25 @@ function pageHeader(b, at) {
   for (let i = 0; i < 32; i += 4) dv.setUint32(i, (u32(b, at + i) ^ mask) >>> 0, true);
   return { type: u32(h, 0), sectionId: u32(h, 4), csize: u32(h, 8), psize: u32(h, 12), offset: u32(h, 16), headerSum: u32(h, 24), dataSum: u32(h, 28), raw: h };
 }
-/** AutoCAD'in değişmeyen bölüm kimlikleri; içerikten tanınamayan bölüm yalnız bunlardan biriyse adlandırılır */
-const SECTION_IDS = { 1: 'AcDb:Header', 2: 'AcDb:AuxHeader', 3: 'AcDb:Classes', 4: 'AcDb:Handles', 5: 'AcDb:Template', 7: 'AcDb:AcDbObjects' };
+/** AutoCAD'in değişmeyen bölüm kimlikleri (yalnız çizimi okumak için gerekenler; hepsi sıkıştırılmış yazılır) */
+const SECTION_IDS = { 1: 'AcDb:Header', 3: 'AcDb:Classes', 4: 'AcDb:Handles', 7: 'AcDb:AcDbObjects' };
+const PAGE = 0x7400; // açılmış sayfa boyu (psize alanına AutoCAD dosyadaki sayfa boyunu yazar)
 
 /** Sayfa / bölüm haritası okunamayan dosya: sayfalar başlıklarından bulunur (32 bayt hizalı, tür imzası + başlık sağlaması) */
-function scanPages(b, version) {
+export function scanPages(b, version) {
   const by = new Map(); let bad = 0;
   for (let at = 0x100; at + 32 <= b.length; at += 32) {
     if (((u32(b, at) ^ 0x4164536B ^ at) >>> 0) !== DATA_PAGE) continue;
     const h = pageHeader(b, at);
-    const max = h.psize;
-    if (!(max > 0 && max <= 0x100000 && h.csize <= 0x200000) || h.sectionId > 0xFFFF || h.offset % 32) continue;
+    if (!(h.psize > 0 && h.psize <= 0x100000 && h.csize <= h.psize) || h.sectionId > 0xFFFF || h.offset % 32) continue;
     const zero = h.raw.slice(); zero.fill(0, 24, 28);
     if (pageChecksum(h.dataSum, zero) !== h.headerSum) continue; // başlık sağlaması veri sağlaması alanıyla başlar: kesik sayfada da denetlenir
     const end = Math.min(b.length, at + 32 + h.csize), whole = at + 32 + h.csize <= b.length && pageChecksum(0, b, at + 32, end) === h.dataSum;
     if (!whole) bad++;
-    let data, compressed = 2;
-    try { data = decompress2004(b, max, at + 32, end, { partial: true }); } catch { data = new Uint8Array(0); }
-    if (h.csize === max && data.length < max) { data = b.subarray(at + 32, end); compressed = 1; }
-    let s = by.get(h.sectionId); if (!s) by.set(h.sectionId, s = { id: h.sectionId, maxSize: 0, compressed, pages: [], end: 0 });
-    s.pages.push({ off: h.offset, data, sumOk: whole }); s.maxSize = Math.max(s.maxSize, max); s.end = Math.max(s.end, h.offset + max);
+    let data;
+    try { data = decompress2004(b, PAGE, at + 32, end, { partial: true }); } catch { data = new Uint8Array(0); }
+    let s = by.get(h.sectionId); if (!s) by.set(h.sectionId, s = { id: h.sectionId, pages: [], end: 0 });
+    s.pages.push({ off: h.offset, data, sumOk: whole }); s.end = Math.max(s.end, h.offset + data.length);
     at += (32 + h.csize + 31 & ~31) - 32;
   }
   const sections = [];
@@ -134,13 +142,36 @@ function scanPages(b, version) {
     for (const p of s.pages) data.set(p.data, p.off);
     const name = u32(data, 0) === 0x0DCA ? 'AcDb:AcDbObjects' : startsWith(data, SENTINEL_HEADER) ? 'AcDb:Header' : startsWith(data, SENTINEL_CLASSES) ? 'AcDb:Classes' : SECTION_IDS[s.id];
     if (!name || sections.some((x) => x.name === name)) continue;
-    sections.push({ id: s.id, name, size: s.end, maxSize: s.maxSize, unk: 1, compressed: s.compressed, encrypted: 0, data, pages: s.pages });
+    sections.push({ id: s.id, name, size: s.end, maxSize: PAGE, unk: 1, compressed: 2, encrypted: 0, data, pages: s.pages });
   }
   sections.sort((x, y) => y.id - x.id);
   if (!sections.some((s) => s.name === 'AcDb:AcDbObjects')) return null;
   const head = new Uint8Array(20); head[4] = 2; head[9] = 0x74;
   let header; try { header = readEncryptedHeader(b); } catch { return null; }
   return { version, bytes: b, header, sectionMap: { head }, sections, pageSumBad: bad, scanned: true, section: (n) => sections.find((x) => x.name === n) };
+}
+
+const typeAt = (b, at, r2010) => (r2010 ? parseRecord2010(b, at) : parseRecord(b, at)).type;
+function sectionOk(d, version, maint) {
+  const from = version >= 'AC1032' || (version >= 'AC1024' && maint > 3) ? 24 : 20, end = from + u32(d, 16);
+  return end + 2 <= d.length && (d[end] | (d[end + 1] << 8)) === crc16(d, 0xC0C1, 16, end);
+}
+/** Nöbetçiler arasında boş gövdeli bölüm (R2007+ düzeni: RL boy, [RL üst boy], RL bit boyu, veri, CRC) */
+function blankSection(sentinel, version, maint, body) {
+  const hi = version >= 'AC1032' || (version >= 'AC1024' && maint > 3), r2007 = version >= 'AC1024', from = hi ? 24 : 20;
+  const out = new Uint8Array(from + (r2007 ? 4 : 0) + body.length + 18), dv = new DataView(out.buffer);
+  out.set(sentinel, 0); dv.setUint32(16, body.length + (r2007 ? 4 : 0), true);
+  if (r2007) dv.setUint32(from, body.length * 8, true);
+  out.set(body, from + (r2007 ? 4 : 0));
+  const end = out.length - 18; dv.setUint16(end, crc16(out, 0xC0C1, 16, end), true);
+  sentinel.forEach((x, i) => { out[end + 2 + i] = ~x & 0xFF; });
+  return out;
+}
+export const blankHeader = (v, m) => blankSection([0xCF, 0x7B, 0x1F, 0x23, 0xFD, 0xDE, 0x38, 0xA9, 0x5F, 0x7C, 0x68, 0xB8, 0x4E, 0x6D, 0x33, 0x5F], v, m, new Uint8Array(1400));
+/** Sınıf yok: BS 499 (en büyük sınıf numarası), RC 0, RC 0, B 1 */
+export function blankClasses(v, m) {
+  const w = new BitWriter(16); w.BS(499); w.RC(0); w.RC(0); w.B(1); w.B(0); w.align();
+  return blankSection([0x8D, 0xA1, 0xC4, 0xB8, 0xC4, 0xA9, 0xF8, 0xC5, 0xC0, 0xDC, 0xF4, 0x5F, 0xE7, 0xCF, 0xB6, 0x8A], v, m, w.toBytes());
 }
 
 /** Bütün sayfa sağlamaları tutuyor mu (açmadan, hızlı) — parseR2004'ün aynısı ama veri üretmez */
@@ -158,11 +189,22 @@ function repairR2004(b, version) {
   if (!L) return { status: 'unreliable' };
   if (!L.locs.length) return { status: 'failed' };
   const pagesBad = doc.pageSumBad;
-  const lostSections = ['AcDb:Header', 'AcDb:Classes'].filter((n) => { const s = doc.section(n); return !s || !s.data.length || s.pages.some((p) => !p.sumOk); });
+  let classObjs = 0;
+  // başlık / sınıf bölümü CRC'siyle denetlenir; bozuksa ham verisi LibreDWG'yi şaşırtmasın diye boş bölümle değiştirilir
+  const lostSections = ['AcDb:Header', 'AcDb:Classes'].filter((n) => { const s = doc.section(n); return !s || !sectionOk(s.data, version, b[0x0B]); });
   if (!L.dropped.length && !L.rescued && !L.mapLost && !doc.scanned && !lostSections.length) return { status: 'harmless', pagesBad };
   if (!hs) { hs = { id: 4, name: 'AcDb:Handles', size: 0, maxSize: 0x7400, unk: 1, compressed: 2, encrypted: 0, data: new Uint8Array(0), pages: [] }; doc.sections.push(hs); }
-  const out = writeR2004(doc, { 'AcDb:Handles': encodeObjectMap(L.locs) }, { level: 0 });
-  return { status: 'repaired', bytes: out.bytes, pagesBad, lostSections, ...L, locs: undefined, kept: L.locs.length, truncated: !!doc.scanned, headerLost: lostSections.includes('AcDb:Header') };
+  const put = { 'AcDb:Handles': encodeObjectMap(L.locs) };
+  // Kesik dosyada başlık ve sınıflar yoktur; LibreDWG bu iki bölüm olmadan hiçbir nesneyi okumaz → boş bölüm konur
+  // (çizim ayarları varsayılana döner, özel sınıflı nesneler okunamaz: çağıran bildirir)
+  for (const [n, id, build] of [['AcDb:Header', 1, blankHeader], ['AcDb:Classes', 3, blankClasses]]) {
+    if (!lostSections.includes(n)) continue;
+    doc.sections = doc.sections.filter((x) => x.name !== n);
+    doc.sections.push({ id, name: n, size: 0, maxSize: 0x7400, unk: 1, compressed: 2, encrypted: 0, data: build(version, b[0x0B]), pages: [] });
+  }
+  if (lostSections.includes('AcDb:Classes')) for (const [, at] of L.locs) if (typeAt(obj.data, at, r2010) >= 500) classObjs++;
+  const out = writeR2004(doc, put, { level: 0 });
+  return { status: 'repaired', bytes: out.bytes, pagesBad, lostSections, classObjs, ...L, locs: undefined, kept: L.locs.length, truncated: !!doc.scanned, headerLost: lostSections.includes('AcDb:Header') };
 }
 
 // ---------------------------------------------------------------- R13–R2000
@@ -241,6 +283,7 @@ function repairR2000(b) {
     }
     if (doc.handseed) { const s = new InplaceR2000(b, doc); orphans = relinkR2000(s, removed); replace = s.replace; }
   }
+  doc.locators = doc.locators.map((l) => (l.nr !== 2 && l.at + l.size > b.length ? { ...l, at: 0, size: 0 } : l)); // kesik dosyada olmayan bölüm
   const out = writeR2000(doc, { replace });
   return { status: 'repaired', bytes: out.bytes, pagesBad: 0, lostSections: [], ...L, locs: undefined, kept: L.locs.length, orphans, truncated: om.at >= b.length, headerLost: false };
 }

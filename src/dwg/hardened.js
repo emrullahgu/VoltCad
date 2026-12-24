@@ -18,6 +18,23 @@ const NULL_OK = new Set(['hatch_gradient_color']);
 const FALLBACK_HEAP = 256 * 1024 * 1024;
 const heapBytes = (lib) => lib.wasmInstance?.HEAPU8?.length || FALLBACK_HEAP;
 
+/**
+ * lib.dwg_read_data gibi okur ama LibreDWG hata kodunu da verir (sarmalayıcı onu yalnız konsola yazar): kritik kodla (≥ 128) dönen
+ * çizim EKSİKTİR. @returns {{ptr, error: number}}
+ */
+export function readFile(lib, buffer, type, isDxf) {
+  const wi = lib.wasmInstance, fn = isDxf ? 'dxf_read_file' : 'dwg_read_file';
+  if (!wi?.FS || typeof wi[fn] !== 'function') return { ptr: lib.dwg_read_data(buffer, type), error: 0 };
+  const file = isDxf ? 'tmp.dxf' : 'tmp.dwg';
+  try {
+    wi.FS.writeFile(file, buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
+    const r = wi[fn](file), error = r?.error | 0;
+    if (error & OUTOFMEM) { try { wi.dwg_abandon?.(r.data); } catch { /* yok say */ } throw new Error(N_('Çizim belleğe sığmadı; dosya çok büyük ya da bozuk.')); }
+    return { ptr: r?.data || null, error };
+  } finally { if (wi.FS.analyzePath(file, false).exists) wi.FS.unlink(file); }
+}
+const OUTOFMEM = 8192;
+
 /** Atlanabilecek en çok bozuk varlık (her atlama dönüşümü baştan yapar; daha bozuk dosya anlamlı biçimde açılamaz) */
 export const MAX_BAD_ENTITIES = 24;
 

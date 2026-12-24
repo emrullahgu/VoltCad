@@ -31,7 +31,9 @@ import { dwgVersionOf } from './dwg/inplace/r2000file.js';
 import { applyDxfPlotFlags } from './plot/dxfplot.js'; // Ü4.1 u4-plot
 import { x2FromLibredwg } from './dxf/x2scan.js'; // u2-10a
 import { sortBlocks, fixViewportIds } from './dxf/x2model.js'; // u2-10a
-import { convertHardened } from './dwg/hardened.js'; // Ü7
+import { convertHardened, readFile } from './dwg/hardened.js'; // Ü7
+import { repairDwg } from './dwg/repair.js'; // r6: bozuk kayıtlar LibreDWG'ye verilmeden ayıklanır
+import { repairDxf } from './dxf/repair.js';
 
 /**
  * Blok tanımları arasındaki INSERT döngülerini (A→B→A, A→A) yinelemeli DFS ile bulur.
@@ -77,6 +79,14 @@ export function sourceDxf(text) {
   return reject ? { reject, acadver: info?.acadver || '' } : { text, acadver: info.acadver, handseed: info.handseed };
 }
 
+/** Okuma eksikse / onarıldıysa ana tarafa giden özet; dosya sağlamsa null */
+export function damageReport(d, readError, isDxf) {
+  const critical = readError >= 128 && !(d.headerLost && !(readError & ~(4 | 64 | 256 | 2048))); // boş başlıkla okuma bu kodları kendisi üretir
+  if (d.status !== 'repaired' && !critical) return null;
+  return { dropped: (Array.isArray(d.dropped) ? d.dropped.length : d.dropped) || 0, unknown: !!d.mapLost, truncated: !!d.truncated, badNumbers: d.badNumbers || 0,
+    headerLost: !!d.headerLost, classObjs: d.classObjs || 0, orphans: d.orphans || 0, critical, kind: isDxf ? 'dxf' : 'dwg' };
+}
+
 /** DWG başlığındaki komut değişkenleri; convert() bazılarını (PELLIPSE) aktarmadığından doğrudan okunur */
 function dwgHeaderNumbers(lib, ptr) {
   const out = {};
@@ -99,16 +109,20 @@ export function parseDrawing(lib, consts, name, buffer) {
   const { Dwg_File_Type, Dwg_Object_Type } = consts;
   const isDxf = /\.dxf$/i.test(name);
   if (isDxf) buffer = fixLoneCr(buffer); // tek CR (eski Mac) satır sonları → LF; \r\n ve \n aynen
+  // r6 bozuk-dosya: sağlam dosyada baytlar aynen; bozuksa onarılmış KOPYA okunur ve db.damage ile bildirilir (docs/features/bozuk-dosya.md)
+  const origSize = buffer.byteLength, damage = (isDxf ? repairDxf : repairDwg)(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
+  if (damage.status === 'repaired' || damage.binary) { const u = damage.bytes; buffer = u.byteOffset || u.byteLength !== u.buffer.byteLength ? u.slice().buffer : u.buffer; }
   const userInts = isDxf ? dxfUserInts(buffer) : null; // d2x/actrec: $USERI1…5 (LibreDWG DXF okuyucusu aktarmıyor)
   let text = null;
   if (isDxf) { try { text = readDxfText(buffer); } catch { text = null; } }
   let pass = null;
   if (text) { try { pass = scanDxfPass(text); } catch { pass = null; } } // d2/dxfpass: bilinmeyen veri (XDATA, uzantı sözlüğü, ham varlık)
   const srcDxf = text ? sourceDxf(text) : null; // u2-3-dxf-yama: kaynak belge (kayıtta değişmeyen her şey aynen yazılır)
-  const dwgSource = isDxf ? null : dwgSourceOf(buffer); // Ü2.6: yerinde kayıt için özgün bayt kopyası (okumadan önce)
+  let dwgSource = isDxf ? null : dwgSourceOf(buffer); // Ü2.6: yerinde kayıt için özgün bayt kopyası (okumadan önce)
+  if (dwgSource && damage.status === 'repaired') dwgSource = { version: dwgSource.version, size: origSize, damaged: true }; // onarılmış içerik yerinde yazılmaz
   const dwgVer = isDxf ? '' : dwgVersionOf(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)) || '';
   const cel = isDxf ? dxfCurrentProps(buffer) : null; // Ü3.6: $CELTYPE, $CELTSCALE, $CELWEIGHT
-  const ptr = lib.dwg_read_data(buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);
+  const { ptr, error: readError } = readFile(lib, buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG, isDxf);
   if (ptr == null) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
   const cmdVars = isDxf ? dxfHeaderNumbers(buffer, DRAWING_HEADER_VARS) : dwgHeaderNumbers(lib, ptr);
   let version = '';
@@ -212,5 +226,7 @@ export function parseDrawing(lib, consts, name, buffer) {
   if (cycles.length) out.warnings = cycles.map((c) => ({ code: 'blockCycle', blocks: c })); // ana taraf uyarı gösterir
   if (skipped) (out.warnings ||= []).push({ code: 'badEntity', n: skipped }); // src/ext/openguard.js
   if (damaged) (out.warnings ||= []).push({ code: 'badArray', n: damaged });
+  const rep = damageReport(damage, readError, isDxf);
+  if (rep) out.damage = rep; // src/ext/openguard.js: bildirim + özgün dosyanın üzerine kaydetme koruması
   return out;
 }
