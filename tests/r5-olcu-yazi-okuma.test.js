@@ -7,12 +7,14 @@ import '../src/ext/dxfpass.js';
 import '../src/ext/dimstyle.js';
 import '../src/ext/annot.js';
 import '../src/ext/dimtools.js';
+import { registerLoadHook } from '../src/ext-api.js';
 import { CadDocument, transformEntity } from '../src/document.js';
-import { propsFromStyle, normalizeStyle, styleTable, styleFromRecord, isAcadDefaultStandard, overrideDimsChanges, dimXdata, setDimXdata } from '../src/dimstyle.js';
+import { propsFromStyle, normalizeStyle, styleTable, styleFromRecord, isAcadDefaultStandard, overrideDimsChanges, dimXdata, setDimXdata, updateDimsChanges } from '../src/dimstyle.js';
 import { nativizeDim, dimChanges } from '../src/dim/nativize.js';
-import { buildMLeader, normalizeStyle as mlStyle, styleTable as mlStyles } from '../src/mleader.js';
-import { commitStyles, mlStyleUsed } from '../src/ext/mleaderui.js';
-import { reopen, dims } from './_dimrt.mjs';
+import { buildMLeader, normalizeStyle as mlStyle, styleTable as mlStyles, importStyles } from '../src/mleader.js';
+import { commitStyles, mlStyleUsed, mlSkipped } from '../src/ext/mleaderui.js';
+import { reopen, openDxf, dims } from './_dimrt.mjs';
+import { writeDxf2004 } from '../src/dxf2004.js';
 
 const P = (x, y) => ({ x, y, z: 0 });
 const lin = (s, o = {}) => ({ type: 'DIMENSION', _native: true, layer: '0', colorIndex: 256, text: '', ...propsFromStyle(s, {}), dimensionType: 0, rotationAngle: 0, subDefinitionPoint1: P(0, 0), subDefinitionPoint2: P(40, 0), definitionPoint: P(40, 15), ...o });
@@ -135,4 +137,59 @@ test('MLEADER stili geri alınınca başka sekmede sonradan düzenlenen blok esk
   b.entities = [...b.entities, { type: 'LINE', layer: '0', startPoint: P(0, 0), endPoint: P(9, 9) }];
   pd.undo();
   assert.equal(b.entities.length, 2);
+});
+
+registerLoadHook((db, doc) => { importStyles(doc._model || doc, db?.mlstyles); }); // uygulamada src/ext/annot.js registerInit
+/** AutoCAD'den gelmiş gibi: VOLTCAD ek verisi olmayan MULTILEADER ve stiller */
+const foreign = (d) => openDxf(writeDxf2004(d).replace(/^( *1000\r?\n)_ml/gm, '$1_yok'));
+const mle = (d) => [...d.items.values()].map((i) => i.e).filter((e) => e.type === 'MULTILEADER');
+test('AutoCAD MLEADER\'ı (yerel biçime çevrilmemiş) stil değişince güncellenir, ezilen özelliği kalır; geri al ve yeniden aç', async () => {
+  for (const name of ['ÖZEL', 'A/B', 'Standard']) {
+    const d0 = new CadDocument(), key = name.replace('/', ''), S = (mlStyles(d0)[key] = mlStyle({ h: 5, asz: 4, gap: 2, dogleg: 9 }, key));
+    d0.addEntities('m', [ml(S, key), { ...ml(S, key), arrowheadSize: 3 }, ml(mlStyles(d0).DEVREBALON, 'DEVREBALON')]);
+    const d = await foreign(d0), [a, b, c] = mle(d);
+    assert.ok([a, b, c].every((e) => !e._ml), 'dosyadan geldiği gibi');
+    if (name === 'A/B') for (const e of [a, b]) e._mlr.style = name; // AutoCAD adı, tabloda temizlenmiş olarak durur
+    d.blocks.set('BLK', { name: 'BLK', basePoint: P(0, 0), entities: [structuredClone(a)] });
+    d.layouts = [{ name: 'P1', entities: [structuredClone(a)] }];
+    assert.equal(mlStyleUsed(d, key), true, name);
+    const was = structuredClone(mle(d)), work = structuredClone(mlStyles(d));
+    work[key] = mlStyle({ ...work[key], h: 7, asz: 6, lcol: 3 }, key);
+    assert.equal(commitStyles({ doc: d }, work), 4, name);
+    const all = [...mle(d).slice(0, 2), d.blocks.get('BLK').entities[0], [...d.layouts[0]._doc.items.values()][0].e];
+    assert.deepEqual(all.map((e) => [e.textHeight, e.arrowheadSize, e._ml.style]), [[7, 6, key], [7, 3, key], [7, 6, key], [7, 6, key]]);
+    assert.deepEqual(mle(d)[2], was[2], 'başka stildeki nesneye dokunulmaz');
+    const r = mle(await reopen(d));
+    assert.deepEqual(r.slice(0, 2).map((e) => [e.textHeight, e.arrowheadSize, e._ml.style]), [[7, 6, key], [7, 3, key]]);
+    d.undo(); assert.deepEqual(mle(d), was);
+    d.redo(); assert.equal(mle(d)[0].textHeight, 7);
+  }
+});
+
+test('çevrilemeyen MLEADER stil değişince değişmez ve pencere bunu bildirir', () => {
+  const d = new CadDocument(), T = mlStyles(d), e = ml(T.Standard, 'Standard');
+  delete e._ml; Object.assign(e, { contentType: 3, _mlr: { style: 'Standard' } });
+  d.addEntities('m', [e]);
+  const work = structuredClone(T); work.Standard = mlStyle({ h: 7 }, 'Standard');
+  assert.equal(mlSkipped(d, work), 1);
+  assert.equal(mlSkipped(d, structuredClone(T)), 0);
+  assert.equal(commitStyles({ doc: d }, work), 0);
+});
+
+test('hem DIMSCALE hem yazı boyu ezilmiş ölçü yeniden açılınca, stil güncellemesi DIMFXL\'i ikinci kez ölçeklemez', async () => {
+  // DIMSCALE 2 × DIMTXT 1,5 = stilin yazı boyu: DSTYLE'da fark kalmaz, yalnız R2007+ değerleri ayrıdır
+  for (const [st, ovr] of [[{ DIMFXLON: 1, DIMFXL: 8 }, { DIMSCALE: 2, DIMTXT: 1.5 }], [{}, { DIMSCALE: 2, DIMTXT: 1.5, DIMFXLON: 1, DIMFXL: 4 }], [{ DIMSCALE: 4 }, { DIMSCALE: 2, DIMTXT: 6, DIMFXLON: 1 }], [{ DIMFXLON: 1, DIMFXL: 8 }, { DIMSCALE: 2, DIMTXT: 5 }]]) for (const assoc of [0, 1]) for (const tbl of [1, 0]) {
+    const d = docWith(st, ovr), m = JSON.stringify([st, ovr, assoc, tbl]), want = dims(d)[0]._dv.DIMFXL, S = styleTable(d).S1;
+    if (assoc) d.modifyIds('ilişki', [...d.items.keys()], (e) => { e._dassoc = { v: 1, r: [{ u: 'yokyokyokyok' }, null] }; }); // ilişkili ölçü yüklenirken yerel olur
+    if (!tbl) delete styleTable(d).S1;
+    for (const x of [await reopen(d), await reopen(await reopen(d))]) {
+      assert.equal(!!dims(x)[0]._native, !!assoc);
+      edit(x);
+      styleTable(x).S1 = { ...(styleTable(x).S1 || S), DIMDEC: 3 };
+      x.commit('stil', updateDimsChanges(x, ['S1']));
+      const [e] = dims(x);
+      assert.equal(e._prec, 3);
+      assert.equal(e._dv.DIMFXL, want, m);
+    }
+  }
 });

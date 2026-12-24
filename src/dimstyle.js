@@ -551,10 +551,10 @@ export function dimXdata(e, rec = null) {
   const kept = e?.type === 'DIMENSION' && !e._native && !!e._dsrec; // _xf: taşınmış / döndürülmüş / ölçeklenmiş (ölçek DSTYLE'a DIMSCALE olarak yazılır)
   if (!(isStyledDim(e) || kept) || !e.styleName || RESERVED_RE.test(e.styleName)) return '';
   const o = { ...normalizeOverrides(e._dovr), ...(rec && !kept ? normalizeOverrides(lateDiff(e, rec)) : {}) };
-  // DSTYLE boyları stil kaydının DIMSCALE'ine göredir (ölçünün kendi DIMSCALE'i yazılmaz): sabit uzatma boyu da öyle yazılır
-  if (rec && !kept && o.DIMFXL !== undefined && e._dv?.DIMFXLON) o.DIMFXL = (e._dv.DIMFXL ?? EXT_VARS.DIMFXL.def) / (rec.DIMSCALE || 1);
+  // sabit uzatma boyu ölçünün kendi DIMSCALE'ine, yoksa stil kaydınınkine göre yazılır (_dovr'daki öteki değerlerle aynı ölçek)
+  if (rec && !kept && o.DIMFXL !== undefined && e._dv?.DIMFXLON) o.DIMFXL = (e._dv.DIMFXL ?? EXT_VARS.DIMFXL.def) / (o.DIMSCALE || rec.DIMSCALE || 1);
   let s = asciiJson(Object.keys(o).length ? { s: e.styleName, o } : { s: e.styleName });
-  if (s.length > 240) s = asciiJson({ s: e.styleName, o: lateOnly(o) });
+  if (s.length > 240) s = asciiJson({ s: e.styleName, o: { ...lateOnly(o), ...(o.DIMSCALE && o.DIMFXL !== undefined ? { DIMSCALE: o.DIMSCALE } : {}) } });
   if (s.length > 240) s = asciiJson({ s: e.styleName });
   return s.length > 240 ? '' : s;
 }

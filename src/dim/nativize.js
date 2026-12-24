@@ -82,7 +82,7 @@ export function dimVarsOf(doc, e) {
   const kept = rec && e.styleName && !RESERVED_RE.test(e.styleName) ? e.styleName : ''; // tabloda olmayan (başka çizimden yapıştırılmış) ad korunur
   // R2007+ değişkenleri AC1018 DSTYLE'ında yazılamaz: VOLTCAD XDATA'sındakiler (_dovr) eklenir; dosyanın DSTYLE'ında varsa o geçerlidir
   // (ölçünün kendi VOLTCAD_n kaydı varsa değerler ölçeğiyle birlikte zaten oradadır)
-  if (e._dsrec && !rec) for (const k of LATE_VARS) if (e._dovr?.[k] !== undefined && ovr[k] === undefined) ovr[k] = e._dovr[k];
+  if (e._dsrec && !rec) for (const k of LATE_VARS) if (e._dovr?.[k] !== undefined && ovr[k] === undefined) ovr[k] = k === 'DIMFXL' && e._dovr.DIMSCALE > 0 ? (e._dovr[k] * e._dovr.DIMSCALE) / (base.DIMSCALE || 1) : e._dovr[k]; // sabit boy ölçünün kendi DIMSCALE'iyle saklanır, ovr stilinkiyledir
   return { name: kept || base.name || name || 'Standard', style: base, ovr };
 }
 
@@ -144,7 +144,10 @@ export function nativizeDim(doc, e0) {
   Object.assign(e, propsFromStyle(normalizeStyle({ ...style, ...ovr, DIMTXT: ovr.DIMTXT || style.DIMTXT || 2.5 }, name), { h0: 2.5, units: doc.units }));
   e.styleName = name;
   if (Object.keys(ovr).some((k) => !LATE_VARS.includes(k))) e._dovr = ovr;
-  else if (src._dsrec && src._dovr) e._dovr = { ...structuredClone(src._dovr), ...ovr };
+  else if (src._dsrec && src._dovr) {
+    e._dovr = { ...structuredClone(src._dovr), ...ovr };
+    if (ovr.DIMFXL !== undefined && src._dovr.DIMSCALE > 0) e._dovr.DIMFXL = (ovr.DIMFXL * (style.DIMSCALE || 1)) / src._dovr.DIMSCALE; // DIMSCALE de korunduğundan: yoksa stil güncellemesi ikinci kez ölçekler
+  }
   else if (Object.keys(ovr).length) e._dovr = ovr;
   const tr = raw?.v[53] !== undefined ? +raw.v[53] / R2D : +src.textRotation || 0;
   if (tr) e._txtRot = tr;
