@@ -95,8 +95,8 @@ export function renameInDrawing({ model, active = model, onSide = () => {}, refr
     if (kind === 'textStyles') for (const d of model.ltypes.values()) for (const x of d?.elems || []) put(x, 'style');
   };
   // tablo: kayıt nesnesi (tutamacıyla) ve sırası aynı kalır
-  const had = map.get(key)?.name;
-  const table = (a, b, label) => { const all = [...map]; map.clear(); for (const [k, v] of all) map.set(k === a ? b : k, v); const rec = map.get(b); if (rec && had != null) rec.name = label; };
+  const had = map.get(key)?.name, was = map.get(key)?.srcNames; // srcNames: dosyadaki kayıt yerinde adlandırılsın (dxf/patchwriter.js)
+  const table = (a, b, label) => { const all = [...map]; map.clear(); for (const [k, v] of all) map.set(k === a ? b : k, v); const rec = map.get(b); if (!rec) return; if (had != null) rec.name = label; if (kind !== 'blocks') { if (b === newKey) rec.srcNames = [...(was || []), key]; else if (was) rec.srcNames = was; else delete rec.srcNames; } };
   const run = (fwd) => {
     if (fwd) table(key, newKey, name); else table(newKey, key, had);
     refs(fwd);

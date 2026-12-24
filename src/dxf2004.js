@@ -148,6 +148,12 @@ export function writeDxf2004(doc, opts = {}) {
   };
   visit(ents);
   for (const L of lays) visit(L.ents);
+  // eklemesi olmayan tanımlar da yazılır (AutoCAD: yalnız PURGE siler). Anonim, dış referansa bağlı ve sayım tablosu blokları hariç;
+  // görünürlük durumlu blok ekleme varsa durum bloklarıyla (staticBlockFor) temsil edilir
+  if (opts.unusedBlocks !== false) {
+    const raw = new Set([...doc.blocks.values()].flatMap((b) => (b?._vis ? [] : b?.entities || [])).concat(doc.order.map((id) => doc.items.get(id)?.e), (doc.layouts || []).flatMap((l) => (l._doc ? [...l._doc.items.values()].map((it) => it.e) : l.entities || []))).filter((e) => e?.type === 'INSERT').map((e) => e.name));
+    for (const [n, b] of [...doc.blocks]) if (b && !usedSet.has(n) && !/^\*|\|/.test(n) && !b._countTable && !bwi(n) && !(b._vis && raw.has(n))) visit([{ type: 'INSERT', name: n }]);
+  }
   visit(nativeBlockRefs(doc).map((name) => ({ type: 'INSERT', name }))); // Ü2.10b: DIMSTYLE / DSTYLE'ın başvurduğu ok blokları
   for (const n of x2ExtraBlocks(doc, used)) visit([{ type: 'INSERT', name: n }]); // u2-10a: dinamik blokların kaynak tanımları
   for (const n of usedLt) {
