@@ -41,7 +41,7 @@ import { kValue } from '../tcc/overlays.js';
 import { evaluatePair, pairText } from '../tcc/coord.js';
 import { annexE2009, annexE2024 } from '../harmonics.js';
 import { disconnectTime, isFinalCircuit, earthingResolver, PROT_CLAUSE } from './protection.js';
-import { withSection } from '../cabletext.js';
+import { withSection, stripParallel } from '../cabletext.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 import * as i18n from '../i18n.js';
 // Çevirmen seçimi: işlev içinde `const i18n = out ? I18N_OUT : I18N_UI` — çıkarıcı `i18n.t('…')` anahtarlarını toplar,
@@ -138,7 +138,7 @@ export function kValues({ mat = 'Cu', ins = 'PVC', S = 0, peSeparate = false } =
 /** Kablo adı (NYM/NYY/N2X… kalıbı; başka bir ad kullanıcınındır, korunur) */
 export function cableLabel(old, three, { S, n = 1, Spe = S, SN = S }) {
   const s = String(old || '').trim();
-  if (s && !/^(NYM|NYY|H05|H07|N2X|NA2X|NAY)/i.test(s)) { const w = withSection(s.replace(/\s*[(（]\d+[^()（）]*[)）]$/, '').replace(/^\s*\d+\s*[xX×*]\s*(?=\p{L})/u, '').replace(/\d+\s*[xX×*]\s*\((?!\s*1\s*[xX×*])((?:[^()]|\([^()]*\))*)\)/, '$1'), { S, Spe }); return w ? `${w}${n > 1 ? t(' ({n} paralel)', { n }) : ''}` : s; }
+  if (s && !/^(NYM|NYY|H05|H07|N2X|NA2X|NAY)/i.test(s)) { const w = withSection(stripParallel(s), { S, Spe }); return w ? `${w}${n > 1 ? t(' ({n} paralel)', { n }) : ''}` : s; }
   if (s && !/^(NYM|NYY|H05|H07|N2X|NA2X|NAY)/i.test(s)) return s;
   const base = s.split(' ')[0] || (three ? 'NYY' : 'NYM');
   const f = (v) => String(v).replace('.', ',');

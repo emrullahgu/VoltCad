@@ -8,8 +8,8 @@
 // Şablon dili bilinçli olarak küçüktür (eval yok): {ad} ya da {ad|varsayılan} yer tutucu; [[ … ]] isteğe bağlı parça —
 // içindeki yer tutuculardan biri boşsa parça tümüyle düşer.
 // Arayüz: src/ext/budget.js (SARTNAME) · Belge: docs/features/budget.md
-import { computeCost, resolvePrice, CATS } from '../boqcost.js';
-import { normCable } from '../boq.js';
+import { computeCost, resolvePrice, CATS, deviceName } from '../boqcost.js';
+import { normCable, lineName } from '../boq.js';
 import { computeProject, rcdOf } from '../panel.js';
 import { KINDS, rangeText } from '../catalog.js';
 import { blockLabel } from '../count.js';
@@ -156,13 +156,13 @@ export function catalogLinks(list = [], inserts = [], src = null, lookup = null)
   if (list.length) { try { res = computeProject(list, src); } catch { res = new Map(); } }
   for (const pn of list) {
     const r = res.get(pn.name);
-    for (const c of pn.circuits || []) {
-      if (c.cableCatalogId) add(`Kablolar|${normCable(c.cable)}`, c.cableCatalogId);
-      const row = r?.rows?.find((x) => x.no === c.no && !x.virtual);
+    for (const [ci, c] of (pn.circuits || []).entries()) {
+      if (c.cableCatalogId) add(`Kablolar|${normCable(lineName(c))}`, c.cableCatalogId);
+      const row = r?.rows?.[ci];
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
       const k = rcdOf(c);
-      if (c.catalogId) add(`Şalt|Otomatik sigorta (MCB) ${c.curve || 'B'}${In ?? '?'} A ${three ? '3P' : '1P'}`, c.catalogId);
+      if (c.catalogId) add(`Şalt|${deviceName(c.curve || 'B', In, three)}`, c.catalogId);
       // KAK kaydı: rcdCatalogId (catalog.js applyDevice RCD/RCBO için yazar); yoksa koruma kaydı yalnız RCBO/RCD ise
       let rid = c.rcdCatalogId || null;
       if (!rid && c.catalogId && typeof lookup === 'function') {
@@ -172,7 +172,7 @@ export function catalogLinks(list = [], inserts = [], src = null, lookup = null)
       }
       if (k && rid) add(`Şalt|Kaçak akım rölesi (KAK) ${k.IdN} mA ${k.type} tipi ${three ? '4P' : '2P'}`, rid);
     }
-    if (pn.feeder?.cable && pn.feeder.cableCatalogId) add(`Kablolar|${normCable(pn.feeder.cable)}`, pn.feeder.cableCatalogId);
+    if (pn.feeder?.cable && pn.feeder.cableCatalogId) add(`Kablolar|${normCable(lineName(pn.feeder))}`, pn.feeder.cableCatalogId);
     if (r?.main && pn.mainCatalogId) add(`Şalt|Pano ana şalteri 3x${r.main} A`, pn.mainCatalogId);
     if (pn.enclosureCatalogId) add('Pano|Dağıtım panosu', pn.enclosureCatalogId);
   }

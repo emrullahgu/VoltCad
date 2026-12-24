@@ -410,12 +410,12 @@ export function commitWithPanels(H, doc, label, changes, names, mutate) {
   let diffs = [];
   const replay = (dir) => {
     const list = H.project()?.list || [];
-    for (const d of diffs) { const p = list.find((x) => x.name === d.name); if (p) applyPanelDiff(p, d, dir); }
+    for (const d of diffs) { const p = list.find((x) => x === d.pn) || list.find((x) => x.name === d.name); if (p) applyPanelDiff(p, d, dir); }
     H.saveProject();
   };
   doc.commit(label, changes, { undo: () => replay('undo'), redo: () => replay('redo') });
   const result = mutate(pns);
-  diffs = pns.map((p, i) => panelDiff(before[i], p));
+  diffs = pns.map((p, i) => ({ ...panelDiff(before[i], p), pn: p })); // pn: pano sonradan yeniden adlandırılmış olabilir
   H.saveProject();
   return result;
 }

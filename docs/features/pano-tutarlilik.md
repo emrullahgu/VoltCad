@@ -14,8 +14,8 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 ## Kablo adı ve hesap kesiti
 
 - Kablo adı yazılınca kesit, koruma iletkeni, paralel sayısı ve malzeme hesaba alınır: `NYY 3x95+50`, `2x(5x120)`, `NAYY 4x150`.
-- Ad paralel sayısını artık taşımıyorsa (`2x(5x120)` → `5x120`) n de 1 olur. `(2 damar)` gibi başka parantezler paralel sayısı değildir. Tek damarlı kablo adı (`NYY 1x240`) çok damarlıya çevrilmez.
-- Kesit seçilince ad da değişir (`NYY 3x95+50` → `NYY 3x120+70`). Faz 3F yapılınca damar sayısı 5 olur.
+- Ad paralel sayısını artık taşımıyorsa (`2x(5x120)` → `5x120`) n de 1 olur. `(2 damar)` gibi başka parantezler paralel sayısı değildir. Tek damarlı kablo adı (`NYY 1x240`) çok damarlıya çevrilmez; `4x1x240` ve `3x NYA 1x240` tek devrenin takımıdır, paralel sayılmaz. Tip kodu başta olmasa da malzeme okunur (`2x NAYY 4x150` → Al).
+- Kesit seçilince ad da değişir (`NYY 3x95+50` → `NYY 3x120+70`); azaltılmış koruma iletkeni hesapta da IEC 60364-5-54 Tablo 54.2'ye göre yenilenir. Hesaptaki paralel sayısı adda yazmıyorsa tek hat, cetvel ve rapor ada "(2 paralel)" ekler. Faz 3F yapılınca damar sayısı 5 olur.
 - Başka yoldan gelen veride ad ile hesap farklıysa pano hata verir (`PNL.CABLE`) ve metraj notunda hat yazılır. Program hangisinin doğru olduğuna karar vermez.
 
 ## Sonuç verilmeyen durumlar

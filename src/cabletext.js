@@ -5,18 +5,25 @@
 
 const num = (s) => parseFloat(String(s).replace(',', '.'));
 const nstr = (v) => String(+v).replace('.', ',');
-const N = '\\d+(?:[.,]\\d+)?';
-// damar grubu: tip kodundaki "N2X2Y" gibi parçalar atlanır (önünde boşluk / parantez / satır başı aranır)
-const GROUP = new RegExp(`(^|[\\s(])(\\d+)\\s*([xXgG×*])\\s*(${N})(?!\\s*[xX×*]\\s*\\d)((?:\\s*[+/]\\s*(?:\\d+\\s*[xXgG×*]\\s*)?${N})*)(?![\\d.,]*\\s*[kK]?[vV]\\b)`);
+const N = '\\d+(?:[.,]\\d+)?(?!\\d|[.,]\\d)';
+// damar grubu: tip kodundaki "N2X2Y" gibi parçalar atlanır (önünde boşluk / parantez / satır başı aranır; parantezsiz
+// "4x1x240", "2x5x120" yazımında öndeki sayı takım / paralel çarpanıdır)
+const GROUP = new RegExp(`(^|[\\s(]|(?<=(?:^|[\\s(xX×*])\\d+\\s?[xX×*]\\s?)(?=[1345]\\s*[xX×*]))(\\d+)\\s*([xXgG×*])\\s*(${N})(?!\\s*[xX×*]\\s*\\d)((?:\\s*[+/]\\s*(?:\\d+\\s*[xXgG×*]\\s*)?${N})*)(?![\\d.,]*\\s*[kK]?[vV]\\b)`);
 const PAIR = new RegExp(`(^|[\\s(])\\d+\\s*[xX×*]\\s*2\\s*[xX×*]\\s*${N}`);
 // " ({n} paralel)" ekinin arayüz dillerindeki karşılıkları; "(2 damar)" gibi başka parantezler paralel sayısı değildir
 const PARALLEL = /[(（]\s*(\d+)\s*[^\d()（）]*(?:paral|równole|паралл|並列|并联|並聯|병렬|التوازي)[^()（）]*[)）]\s*$/iu;
 
+// Al: NAYY / NA2XY…, YAVV, AYKY (CZ), YAKY / YAKXS (PL), AXMK, AR2V (FR), ARG7 (IT), АВВГ (RU)
+const AL_CODE = /^(NA2[XY]|NAY(?=[YCBFRKd-]|$)|NAX|NAKB|NFA|YAV|YAX|YAK[YX]|AYKY|AXMK|AXPK|AR2V|ARG\d|A2X|АВВГ|АВБ)/i;
+const CU_CODE = /^(NYM|NYY|NYC|N2X|NHXMH|H0[1357]|YVV|YMVK|YXV|NYA|NYAF)/i;
+
 /** Kablo adından iletken malzemesi: 'Al' | 'Cu' | null (bilinmiyor) */
 export function materialOf(cable) {
   const s = String(cable ?? '').trim();
-  if (/^(NA(?!H)[2YXK]|NFA|YAV|YAX|A2X|AL[ -])/i.test(s) || /\bAL\b|al[uü]min/i.test(s)) return 'Al';
-  if (/^(NYM|NYY|NYC|N2X|NHXMH|H0[1357]|YVV|YMVK|YXV|NYA|NYAF)/i.test(s) || /\bCU\b|bak[ıi]r/i.test(s)) return 'Cu';
+  // tip kodu başta olmayabilir: "2x NAYY 4x150", "2x(NAYY 4x150)", "3x240 NAYY", "U1000 AR2V 4x95"
+  const code = s.split(/[\s()（）]+/).map((w) => w.replace(/^\d+[xX×*]/, '')).filter(Boolean);
+  if (code.some((w) => AL_CODE.test(w)) || /^AL[ -]|\bAL\b|al[uü]min/i.test(s)) return 'Al';
+  if (code.some((w) => CU_CODE.test(w)) || /\bCU\b|bak[ıi]r/i.test(s)) return 'Cu';
   return null;
 }
 
@@ -34,12 +41,21 @@ export function parseCableText(cable) {
   if (!(cores >= 1 && cores <= 61) || !(S > 0)) return null;
   const extras = [...(m[5] || '').matchAll(new RegExp(`[+/]\\s*(?:\\d+\\s*[xXgG×*]\\s*)?(${N})`, 'g'))].map((x) => num(x[1]));
   const i0 = m.index + m[1].length, i1 = m.index + m[0].length;
-  const outer = /(\d+)\s*[xX×*]\s*\(\s*$/.exec(s.slice(0, i0));
-  const par = PARALLEL.exec(s.slice(i1)), lead = /^\s*(\d+)\s*[xX×*]\s*(?=\p{L})/u.exec(s.slice(0, i0));
+  const outer = /(\d+)\s*[xX×*]\s*\(?\s*$/.exec(s.slice(0, i0));
+  const par = PARALLEL.exec(s.slice(i1)), lead = /^\s*(\d+)\s*[xX×*]\s*\(?\s*(?=\p{L})/u.exec(s.slice(0, i0));
   const single = cores === 1; // tek damarlı takım: "4x(1x240)", "NYAF 1x240"
-  const outer2 = single && outer ? /(\d+)\s*[xX×*]\s*\(\s*$/.exec(s.slice(0, i0 - outer[0].length)) : null;
-  const n = outer && !single ? +outer[1] : outer2 ? +outer2[1] : par ? +par[1] : lead ? +lead[1] : 1;
-  return { cores: single && outer ? +outer[1] : cores, S, extras, Spe: extras.length ? extras[extras.length - 1] : null, n, single, mat: materialOf(s), at: [i0, i1] };
+  const outer2 = single && outer ? /(\d+)\s*[xX×*]\s*\(?\s*$/.exec(s.slice(0, i0 - outer[0].length)) : null;
+  const set = single && !outer && lead; // "3xNYA 1x240": üç tek damar bir takımdır, paralel değil
+  const n = outer && !single ? +outer[1] : outer2 ? +outer2[1] : par ? +par[1] : lead && !set ? +lead[1] : 1;
+  return { cores: single && outer ? +outer[1] : set ? +lead[1] : cores, S, extras, Spe: extras.length ? extras[extras.length - 1] : null, n, single, mat: materialOf(s), at: [i0, i1] };
+}
+
+/** Addan paralel sayısını atar: "2x(5x120)", "2x NYY 5x120", "NYY 2x5x120", "NYY 5x120 (2 paralel)" → tek kablo; tek damar takımı ("4x(1x240)", "3x NYA 1x240") kalır */
+export function stripParallel(cable) {
+  let s = String(cable ?? '').replace(PARALLEL, '').trimEnd();
+  if (!(parseCableText(s)?.single && !/\d\s*[xX×*]\s*\(?\s*1\s*[xX×*]/.test(s))) s = s.replace(/^\s*\d+\s*[xX×*]\s*(?=\p{L})/u, '');
+  return s.replace(/(^|\s)\d+\s*[xX×*]\s*(?=(?:[345]|\d+\s*[xX×*]\s*1)\s*[xX×*]\s*\d)/, '$1')
+    .replace(/\d+\s*[xX×*]\s*\((?!\s*1\s*[xX×*])((?:[^()]|\([^()]*\))*)\)/, '$1');
 }
 
 /** Azaltılmış koruma iletkeni için en küçük kesit (IEC 60364-5-54 Tablo 54.2): S ≤ 16 → S, ≤ 35 → 16, üstü S/2 (üst standart kesit) */
@@ -64,7 +80,26 @@ export function withSection(cable, { S, Spe = null, three = null }) {
   if (ext && num(ext.slice(1)) >= S) { cores = total; ext = ''; }
   else if (p.extras.length > 1) ext = `+${nstr(p.extras[0] >= p.S ? S : reducedPe(S))}` + ext;
   const sep = /[gG]/.test(s.slice(...p.at)) ? 'G' : 'x';
+  if (/\d\s*\/\s*\d/.test(s.slice(...p.at))) ext = ext.replace(/\+(?=[^+]*$)/, '/'); // eş merkezli iletken: "4x95/50"
   return s.slice(0, p.at[0]) + `${cores}${sep}${nstr(S)}${ext}` + s.slice(p.at[1]);
+}
+
+/**
+ * Kesiti değiştirir; adda azaltılmış damar varsa ("3x95+50") koruma iletkeni yeni kesite göre Tablo 54.2'den alınır
+ * (eski Spe kalırsa 3x120+50 gibi hem yetersiz hem üretilmeyen kablo yazılırdı). Ad ayrıca cableName ile yenilenir.
+ */
+export function setSection(c, S) {
+  c.S = S;
+  if (!(+c.Spe > 0)) return;
+  if (parseCableText(c.cable)?.extras.length) c.Spe = reducedPe(S);
+  if (+c.Spe >= S) delete c.Spe;
+}
+
+/** Çizim ve raporda gösterilen ad: hesaptaki paralel sayısı adda yazmıyorsa eklenir (tr: çıktı çevirmeni) */
+export function cableShown(c, tr) {
+  const n = Math.max(1, Math.round(+c?.n || 1)), s = c?.cable;
+  if (!s || n < 2 || c.busway || parseCableText(s)?.n > 1 || PARALLEL.test(s)) return s;
+  return `${s}${tr(' ({n} paralel)', { n })}`;
 }
 
 /**
@@ -80,6 +115,7 @@ export function cableConflicts(c) {
   if (!p) return out;
   if (+c.S > 0 && Math.abs(p.S - +c.S) > 1e-6) out.push({ key: 'S', text: p.S, calc: +c.S });
   else if (p.Spe != null && p.Spe < (+c.Spe > 0 ? +c.Spe : +c.S || p.S) - 1e-6) out.push({ key: 'Spe', text: p.Spe, calc: +c.Spe > 0 ? +c.Spe : +c.S });
+  else if (p.Spe == null && !p.single && +c.Spe > (+c.S || p.S) + 1e-6) out.push({ key: 'Spe', text: p.S, calc: +c.Spe }); // eski kablodan kalan büyük PE, Zs'yi küçük gösterir
   if (c.phase === '3F' && !p.single && !/[+&]\s*[^\d\s+/].*\d/.test(String(c.cable).slice(p.at[1])) && p.cores + p.extras.length < 4) out.push({ key: 'cores', text: p.cores + p.extras.length, calc: 4 });
   const n = Math.max(1, Math.round(+c.n || 1));
   if (p.n > 1 && p.n !== n) out.push({ key: 'n', text: p.n, calc: n });

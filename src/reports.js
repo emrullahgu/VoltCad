@@ -18,6 +18,7 @@ import { collectDevices, effectiveBlockName } from './devtag.js';
 import { listPages, pageDesignation, pageTypeOut } from './projstruct.js';
 import { classInfo, natural, formatRefdes } from './refdes.js';
 import { computeProject, computePanel, KINDS as PANEL_KINDS, rcdLabel } from './panel.js';
+import { parallelCount } from './boq.js';
 import { KINDS as CAT_KINDS } from './catalog.js';
 import { writeXlsx, toCsv } from './xlsx.js';
 import { t, tc, tOut, N_, numLocale, getOutLang } from './i18n.js';
@@ -256,11 +257,11 @@ function bomRows(ctx, form) {
   if (form?.options?.panels) {
     for (const pn of ctx.project?.list || []) {
       if (pn.mainCatalogId) add('c:' + pn.mainCatalogId, recBase(catOf(ctx, pn.mainCatalogId), pn.mainCatalogId), 1, tOut('{name} ana şalter', { name: pn.name }), 'pan');
-      if (pn.feeder?.cableCatalogId) add('m:' + pn.feeder.cableCatalogId, recBase(catOf(ctx, pn.feeder.cableCatalogId), pn.feeder.cableCatalogId, 'm'), num(pn.feeder.L, 0), tOut('{name} besleme', { name: pn.name }), 'pan');
+      if (pn.feeder?.cableCatalogId) add('m:' + pn.feeder.cableCatalogId, recBase(catOf(ctx, pn.feeder.cableCatalogId), pn.feeder.cableCatalogId, 'm'), num(pn.feeder.L, 0) * parallelCount(pn.feeder), tOut('{name} besleme', { name: pn.name }), 'pan');
       for (const c of pn.circuits || []) {
         if (c.catalogId) add('c:' + c.catalogId, recBase(catOf(ctx, c.catalogId), c.catalogId), 1, `${pn.name}/${c.no}`, 'pan');
         if (c.rcdCatalogId && c.rcdCatalogId !== c.catalogId) add('c:' + c.rcdCatalogId, recBase(catOf(ctx, c.rcdCatalogId), c.rcdCatalogId), 1, `${pn.name}/${c.no}`, 'pan');
-        if (c.cableCatalogId) add('m:' + c.cableCatalogId, recBase(catOf(ctx, c.cableCatalogId), c.cableCatalogId, 'm'), num(c.L, 0), `${pn.name}/${c.no}`, 'pan');
+        if (c.cableCatalogId) add('m:' + c.cableCatalogId, recBase(catOf(ctx, c.cableCatalogId), c.cableCatalogId, 'm'), num(c.L, 0) * parallelCount(c), `${pn.name}/${c.no}`, 'pan');
       }
     }
   }

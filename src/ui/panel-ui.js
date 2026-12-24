@@ -7,7 +7,7 @@ import { mainDevice, newPanel, computeProject, balancePhases, panelCsv, sizeCirc
 import { levelText, tccSvg } from '../selectivity.js';
 import { projectBoq, boqCsv } from '../boq.js';
 import { syncPanel, collectCircuits, lightestPhase, getAttr } from '../electrical.js';
-import { applyCableText, withSection } from '../cabletext.js';
+import { applyCableText, setSection, withSection } from '../cabletext.js';
 import { rowDataProblem } from '../rules/panel-rows.js';
 import { t, tOut, tn, fmtNum, numLocale } from '../i18n.js';
 
@@ -124,7 +124,7 @@ export function panelDialog() {
       body.replaceChildren();
       cells.length = 0;
       pn.circuits.forEach((c, i) => {
-        const sIn = h('select', { style: 'width:70px', onchange: (e) => { c.S = +e.target.value; if (+c.Spe > c.S) delete c.Spe; cableFromS(c); applyCableText(c); rows(); refresh(); } });
+        const sIn = h('select', { style: 'width:70px', onchange: (e) => { setSection(c, +e.target.value); cableFromS(c); applyCableText(c); rows(); refresh(); } });
         const extra = (sl, v) => { if (+v > 0 && ![...sl.options].some((o) => +o.value === +v)) sl.append(h('option', { value: String(v), selected: true }, fmtNum(+v))); }; // listede olmayan değer gizlenmez
         for (const s of [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240]) sIn.append(h('option', { value: String(s), selected: +c.S === s }, fmtNum(s)));
         extra(sIn, c.S);
@@ -232,7 +232,7 @@ export function panelDialog() {
     const feedShow = () => { feedS.value = String(pn.feeder.S ?? ''); feedN.value = String(pn.feeder.n ?? ''); feedPe.value = String(pn.feeder.Spe ?? ''); feedCable.value = pn.feeder.cable ?? ''; refresh(); };
     const feedS = h('input', { type: 'number', step: 'any', value: String(pn.feeder.S ?? ''), style: 'width:60px', onchange: (e) => {
       const S = +e.target.value; pn.feeder.S = e.target.value === '' ? '' : S;
-      if (S > 0) { if (+pn.feeder.Spe > S) delete pn.feeder.Spe; pn.feeder.cable = withSection(pn.feeder.cable, { S, Spe: +pn.feeder.Spe || null, three: true }) || pn.feeder.cable; applyCableText(pn.feeder); }
+      if (S > 0) { setSection(pn.feeder, S); pn.feeder.cable = withSection(pn.feeder.cable, { S, Spe: +pn.feeder.Spe || null, three: true }) || pn.feeder.cable; applyCableText(pn.feeder); }
       feedShow();
     } });
     const feedCable = cableIn(pn.feeder, 110, feedShow);

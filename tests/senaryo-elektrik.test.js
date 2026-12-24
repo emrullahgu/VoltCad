@@ -8,7 +8,7 @@ import { ensureSymbolBlock } from '../src/symbols.js';
 import { ensureAttdefs, setAttr, collectCircuits, syncPanel, parsePowerW, powerText, routeLengths, LINYE_LAYER } from '../src/electrical.js';
 import { newPanel, computeProject, computePanel, rowIssues, panelCsv, panelEntities, riserEntities, balancePhases, sizeCircuits, cableName } from '../src/panel.js';
 import { commitWithPanels, auditInstallation } from '../src/autocircuit.js';
-import { parseCableText, withSection, cableConflicts, applyCableText, materialOf } from '../src/cabletext.js';
+import { parseCableText, stripParallel, withSection, setSection, cableConflicts, applyCableText, materialOf } from '../src/cabletext.js';
 import { phaseDrops } from '../src/feedvd.js';
 import { buildNetModel } from '../src/net/model.js';
 import { scAnalyze } from '../src/net/shortcircuit.js';
@@ -24,6 +24,9 @@ import { evaluate } from '../src/rules.js';
 import { panelLevelIssues } from '../src/rules/panel-level.js';
 import { rowReportFinding } from '../src/rules/report.js';
 import { encodeVcad, decodeVcad } from '../src/vcadfile.js';
+import { applyCable } from '../src/catalog.js';
+import { catalogLinks } from '../src/spec/sartname.js';
+import { resolveSource } from '../src/reports.js';
 import { world } from './_sekme-world.js';
 
 const near = (a, b, rel, msg = '') => assert.ok(Math.abs(a - b) <= Math.max(1e-9, Math.abs(b) * rel), `${msg} ${a} ≈ ${b}`);
@@ -344,6 +347,8 @@ test('hesap raporu bulguları çıktı dilinde', () => {
     const x = rowReportFinding(p, r);
     assert.match(x.message, /circuit 1/); assert.doesNotMatch(`${x.message} ${x.clause}`, /[ığşİ]|sınır|elle|kesit|Yönetmeli/);
     assert.ok(rowIssues(p, r).some((i) => /sınır/.test(i.text)), 'arayüz dili değişmez');
+    const l = konut().slice(0, 2); for (const q of l) q.circuits = [];
+    for (const q of l) assert.doesNotMatch(panelCsv(q, l), /[ığşİ]|besleme|Demet|üst pano/);
   } finally { setOutLang(null); }
 });
 
@@ -359,4 +364,61 @@ test('.vcad kaydet/aç ve sekme değişimi pano sonuçlarını korur', async () 
   await w.open('b.dxf', 'C:/b.dxf'); assert.notEqual(w.project, P);
   w.setProject({ list: konut(), cur: 0 });
   await w.tabs.switchTo(ilk); assert.equal(snap(w.project), s0);
+});
+
+// ---------------------------------------------------------------- ikinci inceleme
+test('kablo adı: tip kodu başta değilse malzeme, tek damar takımı ve parantezsiz paralel yazım doğru okunur', () => {
+  for (const s of ['2x NAYY 4x150', '2x(NAYY 4x150)', '3x240 NAYY', '3x(1x240) NA2XY', 'U1000 AR2V 4x95', 'YAKXS 4x120', 'AYKY 4x95']) assert.equal(materialOf(s), 'Al', s);
+  for (const s of ['2xNYY 5x120', '4x120 N2XH', 'NAYLON kılıflı NYY 4x16']) assert.equal(materialOf(s), 'Cu', s);
+  const q = (s) => { const p = parseCableText(s); return p && [p.cores, p.S, p.n, p.single]; };
+  // üç / dört tek damar bir devredir: paralel sayılsaydı Iz′ 3-4 kat büyük çıkardı
+  assert.deepEqual(q('3x NYA 1x240'), [3, 240, 1, true]); assert.deepEqual(q('4x(NYAF 1x95)'), [4, 95, 1, true]);
+  assert.deepEqual(q('NYY 4x1x240'), [4, 240, 1, true]); assert.deepEqual(q('NYY 2x4x1x240'), [4, 240, 2, true]);
+  assert.deepEqual(q('NYY 2x5x120'), [5, 120, 2, false]); assert.deepEqual(q('2x(NYY 5x120)'), [5, 120, 2, false]);
+  assert.equal(q('LiYCY 4x2x0,5'), null); assert.equal(q('2x16x4'), null);
+  for (const [a, b] of [['2x(5x120)', '5x120'], ['2x NYY 5x120', 'NYY 5x120'], ['YVV 2x5x120', 'YVV 5x120'], ['2x(NYY 5x120)', 'NYY 5x120'], ['NYY 5x120 (2 paralel)', 'NYY 5x120'], ['2x(3x(1x150))', '3x(1x150)'],
+    ['N2XY 4x(1x240)', 'N2XY 4x(1x240)'], ['3x NYA 1x240', '3x NYA 1x240'], ['NYY 4x1x240', 'NYY 4x1x240'], ['NYY 2x4x1x240', 'NYY 4x1x240']]) assert.equal(stripParallel(a), b, a);
+  assert.equal(parseCableText(cableLabel('YVV 2x5x120', true, { S: 150, n: 3 })).n, 3);
+  const c = { cable: '2x(NAYY 4x150)', S: 16 }; applyCableText(c); assert.deepEqual([c.S, c.n, c.mat], [150, 2, 'Al']);
+  const p = { ...newPanel(), name: 'P', circuits: [], feeder: { cable: 'NYY 2x5x120', S: 120, n: 2, L: 10 } };
+  assert.equal(projectBoq([p]).rows.find((r) => r.unit === 'm').item, 'NYY 5x120');
+});
+
+test('kesit değişince azaltılmış PE Tablo 54.2’den yenilenir; eski kablonun büyük PE’si gizli kalmaz', () => {
+  const c = { cable: 'NYY 3x95+50', S: 95, Spe: 50, phase: '3F' };
+  setSection(c, 120); c.cable = cableName(c); assert.deepEqual([c.cable, c.Spe], ['NYY 3x120+70', 70]); // 120/2 = 60 → 70
+  setSection(c, 95); c.cable = cableName(c); assert.deepEqual([c.cable, c.Spe], ['NYY 3x95+50', 50]);
+  setSection(c, 16); c.cable = cableName(c); assert.deepEqual([c.cable, c.Spe], ['NYY 4x16', undefined]);
+  assert.equal(withSection('NYCWY 4x95/50', { S: 120 }), 'NYCWY 4x120/70');
+  assert.deepEqual(cableConflicts({ cable: 'NYY 5x16', S: 16, Spe: 50 }).map((q) => q.key), ['Spe']);
+  const f = { cable: 'NYY 3x95+50', S: 95, Spe: 50 };
+  applyCable(f, { id: 'k', kind: 'CABLE', series: 'NYY', electrical: { S_mm2: 16, cores: [5] } });
+  assert.deepEqual([f.cable, f.S, f.Spe], ['NYY 5x16', 16, undefined]);
+});
+
+test('tek hat: tali pano çıkışları baraya bağlı; cetvel ve CSV korumanın seçildiği akımı ve paralel sayısını gösterir', () => {
+  const list = konut(), doc = new CadDocument(), r = computeProject(list).get('ADP');
+  list[1].feeder.n = 2;
+  const E = panelEntities(doc, list[0], [0, 0], 1, list).entities;
+  const bus = E.find((e) => e.type === 'LINE' && e.lineweight === 13), xs = E.filter((e) => e.type === 'INSERT').map((e) => e.insertionPoint.x);
+  assert.equal(xs.filter((x) => x >= bus.startPoint.x && x <= bus.endPoint.x).length, xs.length, 'bara bütün çıkışları kapsar');
+  assert.ok(E.some((e) => e.text === 'NYY 5x10 (2 paralel)'));
+  const v = r.rows.find((x) => x.no === '→D2'), I = (0.6 * (600 / 0.95 + 4000 / 0.9 + 3000)) / 230; // tüm yük L1'de
+  near(v.Imax, I, 1e-3);
+  const hucre = panelCsv(list[0], list).split('\r\n').find((s) => s.includes('→D2')).split(';')[8];
+  assert.equal(hucre, `"${I.toFixed(1).replace('.', ',')}"`);
+});
+
+test('DEVRE geri alınırken pano yeniden adlandırılmışsa doğru cetvel geri alınır', () => {
+  const doc = new CadDocument(), pn = { ...newPanel(), name: 'D1', circuits: [] }, proj = { list: [pn] };
+  commitWithPanels({ project: () => proj, saveProject() {} }, doc, 'DEVRE', [{ id: 'x1', before: null, after: ins(doc, 'VC_PRIZ_TOPRAKLI', 0, '1', '300') }], ['D1'], (p) => p.map((q) => syncPanel(q, doc, 0.001)));
+  pn.name = 'Z'; const yeni = { ...newPanel(), name: 'D1' }; proj.list.push(yeni); const n = yeni.circuits.length;
+  doc.undo(); assert.equal(pn.circuits.length, 0); assert.equal(yeni.circuits.length, n);
+});
+
+test('katalog metrajı paralel kabloyu n·L sayar', () => {
+  const pn = { ...newPanel(), name: 'P', circuits: [{ ...newPanel().circuits[3], cableCatalogId: 'K', n: 3, L: 20 }], feeder: { cable: 'NYY 5x120', S: 120, n: 2, L: 15, cableCatalogId: 'F' } };
+  const rows = resolveSource('bom').rows({ doc: new CadDocument(), project: { list: [pn] } }, { options: { panels: true } });
+  assert.equal(rows.find((r) => r.catalogId === 'K')?.qty, 60); assert.equal(rows.find((r) => r.catalogId === 'F')?.qty, 30);
+  assert.ok(catalogLinks([pn]).has('Kablolar|NYY 5x120'));
 });

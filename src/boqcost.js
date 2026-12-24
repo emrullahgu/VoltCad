@@ -12,7 +12,7 @@ import { DYNAMIC_SYMBOLS } from './symbols.js';
 import { collectInstances, blockLabel } from './count.js';
 import { normCable, parallelCount, lineName, isMccbSize } from './boq.js';
 
-const deviceName = (curve, In, three) => (isMccbSize(In) ? `Kompakt şalter (MCCB) ${In} A ${three ? '3P' : '1P'}` : `Otomatik sigorta (MCB) ${curve}${In ?? '?'} A ${three ? '3P' : '1P'}`);
+export const deviceName = (curve, In, three) => (isMccbSize(In) ? `Kompakt şalter (MCCB) ${In} A ${three ? '3P' : '1P'}` : `Otomatik sigorta (MCB) ${curve}${In ?? '?'} A ${three ? '3P' : '1P'}`);
 import { entLength } from './qprops.js';
 import { unitToMeter } from './calc.js';
 import { fold, unitFactor, unitLabel, currencyCode, toCsv, csvNum } from './prices.js';
