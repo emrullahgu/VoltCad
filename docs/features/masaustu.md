@@ -35,6 +35,7 @@ Açık bütün çizimler 2 saniyede bir denetlenir. Arka plandaki dosya değişi
 
 - Kaydedilmemiş çizimlerin kurtarma kaydı 60 saniyede bir yazılır (15 sn aralıklı denetim) ve diske işlenir. Süreç öldürülür ya da elektrik kesilirse sonraki açılışta sunulur.
 - Program kapanırken ya da çöktükten hemen sonra yeniden açılırsa önceki süreç profil dosyalarını birkaç saniye tutabilir. Depo açılana dek en çok 10 sn beklenir (`src/storageready.js`); kurtarma kayıtları okunamazsa söylenir. Okunamayan katalog kütüphanesinin üzerine yazılmaz.
+- Çöken ya da öldürülen süreç tek örnek kilidini hemen bırakmazsa yeni açılış kapanmaz; kilit bırakılana dek en çok 20 sn beklenir ve dosya açılır (`electron/instance.cjs`).
 - Arayüz süreci çökerse (ör. bellek yetmedi) boş pencere yerine *Yeniden başlat* sorulur.
 - İşletim sistemi oturumu kapanırken kaydedilmemiş çizim varsa kapanış bekletilir ve kurtarma kaydı hemen yazılır.
 

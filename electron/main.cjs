@@ -307,16 +307,21 @@ function writeProfileMarker() {
 
 // Windows: görev çubuğu grubu ve atlama listesi, kurulum kısayolunun kimliğiyle (package.json build.appId) eşleşmeli
 if (PLATFORM === 'win32' && app.isPackaged) { try { app.setAppUserModelId('tr.voltcad.viewer'); } catch { /* yok */ } }
-const gotLock = profileGate.action !== 'fail' && app.requestSingleInstanceLock();
+const instance = require('./instance.cjs'), ackToken = require('node:crypto').randomUUID();
+const askLock = () => app.requestSingleInstanceLock({ ack: ackToken });
+const gotLock = profileGate.action !== 'fail' && askLock();
 if (profileGate.action === 'fail') {
   // karar verilemedi (ör. userData değiştirilemedi): profil riske atılmaz
   try { dialog.showErrorBox(t('Profil sürüm uyuşmazlığı'), t('Kullanıcı profili güvenle açılamadı; VoltCAD kapatılıyor.\n\n{error}', { error: String((profileGate.error && profileGate.error.message) || profileGate.error) })); } catch { /* yok */ }
   app.quit();
-} else if (!gotLock) app.quit();
-else {
+} else if (gotLock) run();
+else if (PLATFORM !== 'win32') app.quit(); // macOS / Linux: ölü sürecin kilidi kendiliğinden geçersizdir
+else instance.waitForLock({ background: true, request: askLock, fs, dir: app.getPath('userData'), token: ackToken }).then((r) => { if (r === 'locked') run(); else app.quit(); }); // önceki süreç çöktüyse kilidi bırakması beklenir
+function run() {
   // eski / işaretsiz profil: yeni ana sürümle ilk kullanımdan önce IndexedDB + Local Storage yedeği
   try { profileGuard.runBackup(fs, profileGate); } catch (err) { console.error('Profil yedeği alınamadı', err); }
-  app.on('second-instance', (_e, argv, workingDirectory) => {
+  app.on('second-instance', (_e, argv, workingDirectory, data) => {
+    instance.acknowledge(fs, app.getPath('userData'), data);
     const list = fileArgs(argv, workingDirectory);
     focusWin();
     if (list.length) sendOpen(list);

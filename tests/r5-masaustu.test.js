@@ -292,3 +292,16 @@ test('katalog: açılışta okunamayan kullanıcı kütüphanesinin üzerine yaz
   await flushLibrary(); assert.equal(saved, 0); assert.equal(S.libUnread, true);
   bad = false; await initLibrary(lib); await flushLibrary(); assert.equal(saved, 1);
 });
+test('tek örnek: açık program yanıt verince kapanır; çöken süreç kilidi bırakınca program açılır', async () => {
+  const I = require('../electron/instance.cjs'), dir = tmpDir(), token = '12345678-1234-1234-1234-123456789abc', o = { fs, dir, token, ackWait: 30, pause: 2 };
+  let n = 0;
+  assert.equal(await I.waitForLock({ ...o, request: () => ++n >= 3 }), 'locked'); assert.equal(n, 3);
+  assert.equal(await I.waitForLock({ ...o, limit: 50, request: () => false }), 'timeout');
+  assert.equal(I.acknowledge(fs, dir, { ack: '../kötü' }), false); assert.equal(I.acknowledge(fs, dir, undefined), false);
+  setTimeout(() => I.acknowledge(fs, dir, { ack: token }), 40);
+  n = 0; assert.equal(await I.waitForLock({ ...o, request: () => { n++; return false; } }), 'open'); assert.ok(n <= 3);
+  // ana süreç: ikinci örneğin işaretini yanıtlar
+  const tmp = tmpDir(), M = loadMain(tmp); await M.start();
+  M.app['second-instance']({}, ['x.exe'], tmp, { ack: token });
+  assert.equal(fs.readFileSync(path.join(tmp, 'ud', I.FILE), 'utf8'), token);
+});
