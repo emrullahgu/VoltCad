@@ -209,6 +209,18 @@ export function prepareDxfForDwg(text) {
     if (cut.size) P = P.filter((_, k) => !cut.has(k));
   }
 
+  // --- 8b) İki doğrulu açı ölçüsü: LibreDWG'nin DXF okuyucusu 10 (2. kolun ucu) ile 16'yı (yay yeri) DWG'de yer değiştiriyor (ölçüldü;
+  //         AutoCAD'in aynı çizimden yazdığı DWG ile karşılaştırıldı) → kol yanlış noktadan geçiyordu. Verilmeden önce takas edilir.
+  //     TOLERANCE satır sonu: DXF'teki "^J" DWG'ye düz metin olarak geçiyordu ("^J10" görünürdü) → \U+000A gerçek satır sonu olur.
+  for (const r of dxfRecords(P)) {
+    if (r.type === 'TOLERANCE') { for (let k = r.s + 1; k < r.e; k++) if (P[k][0] === 1 && P[k][1].includes('^J')) P[k] = [1, P[k][1].replace(/\^J/g, '\\U+000A')]; continue; }
+    if (r.type !== 'DIMENSION' || (r.section !== 'ENTITIES' && r.section !== 'BLOCKS')) continue;
+    let sub = '', a = -1, b = -1;
+    for (let k = r.s + 1; k < r.e; k++) { const [c, v] = P[k]; if (c === 100) sub = v.trim(); else if (c === 10 && sub === 'AcDbDimension') a = k; else if (c === 16 && sub === 'AcDb2LineAngularDimension') b = k; }
+    if (a < 0 || b < 0 || P[a + 1]?.[0] !== 20 || P[a + 2]?.[0] !== 30 || P[b + 1]?.[0] !== 26 || P[b + 2]?.[0] !== 36) continue;
+    for (let q = 0; q < 3; q++) { const t = P[a + q][1]; P[a + q] = [P[a + q][0], P[b + q][1]]; P[b + q] = [P[b + q][0], t]; }
+  }
+
   // --- 9) MTEXT satır aralığı: DXF'te isteğe bağlı 73/44 yazılmazsa LibreDWG DWG'ye 0 / 0,0 yazıyordu (ölçüldü). DXF başvurusu
   //        (MTEXT): 73 = 1 "At least" / 2 "Exact"; 44 = satır aralığı çarpanı, geçerli aralık 0,25–4,00. Yazılan 1 / 1,0 proje
   //        kabulüdür (libredwg-web'in DXF okuyucusu da eksik 73/44'ü 1 / 1 okuyor).

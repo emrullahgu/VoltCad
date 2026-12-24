@@ -110,7 +110,7 @@ function dimRec(lib, g, k, tio) {
   const o = [[0, type], [100, 'AcDbEntity'], [100, 'AcDbDimension']];
   const name = lib.dwg_entity_get_block_name(tio, 'block');
   if (name) o.push([2, String(name)]);
-  const def = g(k === 'an2' ? 'xline2end_pt' : 'def_pt');
+  const def = g('def_pt');
   if (!def) return null;
   pt(o, 10, def); pt(o, 11, g('text_midpt') || { x: 0, y: 0 });
   const ci = g('clone_ins_pt'); if (ci && (ci.x || ci.y)) pt(o, 12, ci);
@@ -132,7 +132,7 @@ function dimRec(lib, g, k, tio) {
     if (k === 'lin' && g('dim_rotation')) o.push([50, n2(g('dim_rotation') * R2D)]);
     if (g('oblique_angle')) o.push([52, n2(g('oblique_angle') * R2D)]);
     if (k === 'lin') o.push([100, 'AcDbRotatedDimension']);
-  } else if (k === 'an2') { o.push([100, 'AcDb2LineAngularDimension']); P(13, 'xline1start_pt'); P(14, 'xline1end_pt'); P(15, 'xline2start_pt'); P(16, 'def_pt'); }
+  } else if (k === 'an2') { o.push([100, 'AcDb2LineAngularDimension']); P(13, 'xline1start_pt'); P(14, 'xline1end_pt'); P(15, 'xline2start_pt'); P(16, 'xline2end_pt'); } // LibreDWG adları: def_pt = DXF 10 (2. kolun ucu), xline2end_pt = DXF 16 (ölçü yayının yeri); aynı çizimin AutoCAD DXF'iyle doğrulandı
   else if (k === 'an3') { o.push([100, 'AcDb3PointAngularDimension']); P(13, 'xline1_pt'); P(14, 'xline2_pt'); P(15, 'center_pt'); }
   else if (k === 'rad' || k === 'dia') { o.push([100, k === 'rad' ? 'AcDbRadialDimension' : 'AcDbDiametricDimension']); P(15, 'first_arc_pt'); o.push([40, n2(g('leader_len') || 0)]); }
   else if (k === 'ord') { o.push([100, 'AcDbOrdinateDimension']); P(13, 'feature_location_pt'); P(14, 'leader_endpt'); }
