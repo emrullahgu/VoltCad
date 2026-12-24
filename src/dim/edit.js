@@ -34,13 +34,16 @@ export function moveDimText(e, p) {
     }
     e.textPoint = q; e._textMoved = true;
   } else if (e._kind === 'rad' || e._kind === 'dia') {
-    if (tm === 0) { e.arcPoint = q; delete e._txtPt; } else e._txtPt = q;
+    if (tm === 0 && hyp(q, e.centerPoint) > 1e-9) e.arcPoint = q;
+    e._txtPt = q;
   } else if (e._kind === 'ang' || e._kind === 'arclen') {
     if (tm === 0) {
       const c = e.centerPoint, r = hyp(q, c) || 1, a = Math.atan2(q.y - c.y, q.x - c.x), tad = dv(e, 'DIMTAD');
       const off = tad === 0 ? 0 : (tad === 4 ? -1 : 1) * (Math.sin(a) >= -1e-9 || tad === 2 ? 1 : -1) * ((e._dimTxt || 2.5) / 2 + Math.abs(e._dimGap ?? (e._dimTxt || 2.5) / 4));
       const R = Math.max(r - off, r * 0.05);
-      e.textPoint = { x: c.x + ((q.x - c.x) / r) * R, y: c.y + ((q.y - c.y) / r) * R, z: 0 };
+      // Konumun doğrultusu iç / dış açı seçimini belirler. Yazıyı taşımak ölçülen açıyı değiştirmemeli.
+      const loc = e.textPoint || e.arcPoint, oldR = hyp(loc, c);
+      if (oldR > 1e-9) e.textPoint = { x: c.x + ((loc.x - c.x) / oldR) * R, y: c.y + ((loc.y - c.y) / oldR) * R, z: 0 };
     }
     e._txtPt = q;
   } else e._txtPt = q;
@@ -50,7 +53,6 @@ export function moveDimText(e, p) {
 export function homeDimText(e) {
   if (isLinear(e)) { delete e._textMoved; delete e.textPoint; }
   delete e._txtPt; delete e._txtRot;
-  if (e._dv?.DIMJUST) setVar(e, 'DIMJUST', 0);
   return e;
 }
 /** Ölçüde tek değişkeni geçersiz kılar (_dv + _dovr) */
@@ -118,7 +120,7 @@ function arrange(list, v, put) {
 function dimSegs(e) {
   const x = { ...e }; delete x._brk;
   const out = [];
-  for (const p of dimParts(x, O)) if (p.k === 'pl' && p.part !== 'T') for (let i = 0; i + 3 < p.pts.length; i += 2) out.push(p.pts.slice(i, i + 4));
+  for (const p of dimParts(x, O)) if (p.k === 'pl' && p.part !== 'T' && !p.arrow) for (let i = 0; i + 3 < p.pts.length; i += 2) out.push(p.pts.slice(i, i + 4));
   return out;
 }
 /** Çizgi parçaları kümesiyle kesişmeler */

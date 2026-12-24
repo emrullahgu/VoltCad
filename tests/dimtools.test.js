@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { CadDocument } from '../src/document.js';
 import { tess, I, textWidth } from '../src/geometry.js';
 import '../src/ext/dxfcompat.js';
+import '../src/ext/vcad2.js';
 import '../src/ext/dxfpass.js';
 import '../src/ext/dimstyle.js';
 import '../src/ext/annot.js';
@@ -17,6 +18,10 @@ import { spaceDims, justifyDimText, moveDimText, homeDimText, obliqueDim } from 
 import { createStyle, dsState, propsFromStyle, normalizeStyle, updateDimsChanges, overrideDimsChanges, usageCount } from '../src/dimstyle.js';
 import { transformEntity } from '../src/document.js';
 import { reopen, dims } from './_dimrt.mjs';
+import { getSysvar, setSysvar } from '../src/ext-api.js';
+import { smartDimTool } from '../src/ext/smartdim.js';
+import { writeDxf2004 } from '../src/dxf2004.js';
+import { breakDim } from '../src/dim/edit.js';
 
 const P = (x, y) => ({ x, y, z: 0 });
 const O = { measure: textWidth };
@@ -225,4 +230,138 @@ test('DXF: denetim, kırılma, kırık ve kırıklı yarıçap geri kurulur; ge�
 test('DSTYLE XDATA ayıklama öteki uygulamalara dokunmaz', () => {
   assert.deepEqual(stripDstyle([[1001, 'ACAD'], [1000, 'DSTYLE'], [1002, '{'], [1070, '40'], [1040, '2'], [1002, '}'], [1001, 'X'], [1000, 'a']]), [[1001, 'X'], [1000, 'a']]);
   const pr = []; tess(lin(), { m: I, layer: null, color: null, blocks: new Map(), depth: 0 }, pr); assert.ok(pr.length > 5);
+});
+
+test('DIMUPT: yerleştirme önizlemesi, otomatik kabul ve DIMTMOVE 2 ile serbest konum', () => {
+  const doc = new CadDocument(), ed = editor(doc), s = dsState(doc);
+  s.ovr.DIMUPT = 1;
+  ed.dimProps = () => st({ DIMTMOVE: 2 });
+  const tl = dimLinearTool(ed, false);
+  const place = () => { tl.onPoint([0, 0]); tl.onPoint([40, 0]); tl.onPoint([20, 12]); };
+  place();
+  assert.equal(doc.items.size, 0);
+  near(dimTextBox(tl.make([10, 30]), O).y, 30);
+  tl.onPoint([10, 30]);
+  near(dimTextBox(last(doc), O).x, 10);
+  near(linearGeometry(last(doc)).q1.y, 12);
+  place(); tl.finish();
+  assert.equal(last(doc)._textMoved, undefined);
+  assert.equal(doc.undoStack.length, 2);
+  const smart = smartDimTool(ed);
+  smart.onPoint([100, 0]); smart.onPoint([140, 0]); smart.onPoint([120, 12]);
+  assert.equal(doc.items.size, 2);
+  smart.onPoint([120, 45]);
+  near(dimTextBox(last(doc), O).y, 45);
+});
+
+test('DIMARC: kısmi yay, sıfır açısı üzerinden ters sırada seçim, DXF ve yarıçap değişimi', async () => {
+  const doc = new CadDocument(), ed = editor(doc);
+  const [id] = doc.addEntities('ç', [{ type: 'ARC', layer: '0', center: P(0, 0), radius: 30, startAngle: -Math.PI / 2, endAngle: Math.PI / 2 }]);
+  const tl = dimArcTool(ed);
+  tl.onPoint([30, 0]); tl.onValue('P');
+  tl.onPoint([Math.sqrt(675), 15]); tl.onPoint([-30, 0]); tl.onPoint([Math.sqrt(675), -15]); tl.onPoint([45, 0]);
+  assert.equal(last(doc)._partial, true);
+  assert.equal(str(last(doc)), '⌒31,42');
+  const restored = dims(await reopen(doc))[0];
+  assert.equal(restored._partial, true); assert.equal(str(restored), '⌒31,42');
+  doc.modifyIds('y', [id], (e) => { e.radius = 60; });
+  assert.equal(str(last(doc)), '⌒62,83');
+});
+
+test('DIMTFAC ve DIMTOLJ simetrik sapmada, DIMAPOST alt satırda uygulanır', () => {
+  const e = lin(25.4, { DIMTOL: 1, DIMTP: 0.1, DIMTM: 0.1, DIMTFAC: 0.5, DIMTOLJ: 2 });
+  const [main, tol] = parts(e, 'text');
+  near(tol.h, main.h * 0.5); near(tol.y + tol.h, main.y + main.h);
+  const [a, b] = parts(lin(25.4, { DIMALT: 1, DIMALTD: 2, DIMAPOST: '\\X[] in' }), 'text');
+  assert.equal(b.str, '[1,00 in]');
+  assert.ok(a.y > 12 && b.y < 12);
+});
+
+test('DIMASSOC 0: yeni ölçü tek adımda maskesiyle parçalanır, mevcut ölçünün kopyası ölçü kalır', () => {
+  const doc = new CadDocument(), ed = editor(doc), old = getSysvar('DIMASSOC');
+  ed.dimProps = () => st({ DIMTFILL: 1, DIMCLRD: 2 });
+  try {
+    setSysvar('DIMASSOC', 0);
+    const tl = dimLinearTool(ed, false);
+    tl.onPoint([0, 0]); tl.onPoint([40, 0]); tl.onPoint([20, 12]);
+    const types = doc.order.map((id) => doc.items.get(id).e.type);
+    assert.ok(!types.includes('DIMENSION') && types.includes('SOLID') && types.includes('LINE'));
+    assert.ok(types.includes('WIPEOUT') && types.indexOf('WIPEOUT') < types.indexOf('TEXT'));
+    doc.undo(); assert.equal(doc.items.size, 0);
+    doc.redo(); assert.equal(doc.items.size, types.length);
+    doc.addEntities('Kopya', [lin()]);
+    assert.equal(dims(doc).length, 1);
+  } finally { setSysvar('DIMASSOC', old); }
+});
+
+test('Ölçü maskesi: DXF *D bloğunda WIPEOUT, sınıf kaydı ve sözlüğü, HANDSEED sınırı', () => {
+  const doc = new CadDocument();
+  doc.addEntities('ö', [lin(40, { DIMTFILL: 1 })]);
+  const dxf = writeDxf2004(doc).replaceAll('\r', '');
+  assert.match(dxf, /\n0\nWIPEOUT\n/);
+  assert.match(dxf, /\n1\nWIPEOUT\n/);
+  assert.ok(dxf.includes('ACAD_WIPEOUT_VARS'));
+  const seed = parseInt(dxf.match(/\$HANDSEED\n\s*5\n([A-F0-9]+)/i)[1], 16);
+  for (const m of dxf.matchAll(/\n\s*(?:5|105)\n([A-F0-9]+)\n/gi)) if (m.index !== dxf.indexOf('\n', dxf.indexOf('$HANDSEED'))) assert.ok(parseInt(m[1], 16) < seed);
+});
+
+test('Eş merkezli dairelerde yarıçap ölçüsü seçilen yarıçapa bağlanır', () => {
+  const doc = new CadDocument();
+  const ids = doc.addEntities('ç', [5, 20].map((radius) => ({ type: 'CIRCLE', layer: '0', radius, center: P(0, 0) })));
+  const tl = dimRadialTool(editor(doc), 'rad');
+  tl.onPoint([20, 0]); tl.onPoint([30, 0]);
+  assert.equal(last(doc)._dassoc.r[0].u, doc.items.get(ids[1]).e.uid);
+  doc.modifyIds('y', [ids[0]], (e) => { e.radius = 7; });
+  assert.equal(str(last(doc)), 'R20');
+});
+
+test('DIMTEDIT: yazıyı öbür bölgeye taşımak ölçülen açıyı değiştirmez, Home stil yaslamasını korur', () => {
+  const e = { ...lin(), _kind: 'ang', centerPoint: P(0, 0), firstPoint: P(20, 0), arcPoint: P(0, 20), textPoint: P(30, 30) };
+  moveDimText(e, P(-20, 30));
+  assert.equal(str(e), '90°');
+  near(dimTextBox(e, O).x, -20);
+  const l = lin(40, { DIMJUST: 2 });
+  const home = dimTextBox(l, O);
+  moveDimText(l, P(10, 20)); homeDimText(l);
+  near(dimTextBox(l, O).x, home.x);
+  assert.equal(l._dovr, undefined);
+});
+
+test('DIMBREAK: açık ok uçlarını kesmez; gizli yarıda dışarı taşan ölçü çizgisi yoktur', () => {
+  const e = lin(40, { DIMBLK: '_OPEN30' });
+  const heads = parts(e, 'pl').filter((p) => p.arrow);
+  assert.equal(heads.length, 4);
+  breakDim(e, [[{ t: 'pl', pts: [1, 0, 1, 25] }]]);
+  assert.deepEqual(parts(e, 'pl').filter((p) => p.arrow), heads);
+  const small = lin(4, { DIMSD2: 1, DIMATFIT: 0 });
+  assert.ok(parts(small, 'pl', 'D').every((p) => p.pts.every((v, i) => i % 2 || v <= 2 + 1e-9)));
+});
+
+test('DXF: yay boyu, açı, yarıçap, kırıklı yarıçap ve koordinat ilişkileri yeniden açıldıktan sonra etkin', async () => {
+  const doc = new CadDocument(), ed = editor(doc);
+  doc.addEntities('ç', [{ type: 'ARC', layer: '0', center: P(10, 20), radius: 20, startAngle: 0, endAngle: Math.PI / 2 }]);
+  const pick = [10 + 20 * Math.SQRT1_2, 20 + 20 * Math.SQRT1_2];
+  for (const tool of [dimArcTool(ed), dimAngularTool(ed), dimRadialTool(ed, 'rad')]) {
+    tool.onPoint(pick); tool.onPoint([40, 50]);
+  }
+  const jog = dimRadialTool(ed, 'jog');
+  jog.onPoint(pick); jog.onPoint([16, 23]); jog.onPoint([40, 50]); jog.onPoint([20, 29]);
+  const ord = dimOrdinateTool(ed);
+  ord.onPoint([30, 20]); ord.onPoint([30, 60]);
+  const src = dims(doc);
+  assert.ok(src.every((e) => e._dassoc));
+  const d = await reopen(doc), back = dims(d);
+  const order = (a, b) => a._kind.localeCompare(b._kind);
+  src.sort(order); back.sort(order);
+  assert.deepEqual(back.map((e) => e._kind), src.map((e) => e._kind));
+  back.forEach((e, i) => {
+    assert.deepEqual(e._dassoc, src[i]._dassoc);
+    assert.equal(str(e), str(src[i]));
+    near(dimTextBox(e, O).x, dimTextBox(src[i], O).x);
+  });
+  const arc = [...d.items.values()].find((it) => it.e.type === 'ARC');
+  d.commit('y', [{ id: arc.id, before: arc.e, after: { ...arc.e, radius: 40 } }]);
+  assert.deepEqual(dims(d).sort(order).map(str), ['90°', '⌒62,83', 'R40', '50', 'R40']);
+  d.undo();
+  assert.deepEqual(dims(d).sort(order).map(str), src.map(str));
 });

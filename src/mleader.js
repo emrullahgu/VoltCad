@@ -194,7 +194,7 @@ export function applyStyleLook(e, st, textStyle = null) {
   return e;
 }
 /** Stil değişince nesne: eski stildeki değeri taşıyan özellikler yeni stile uyar, nesnede ezilenler kalır (AutoCAD gibi). Değiştiyse true */
-export function restyleMLeader(e, so, sn, blocks = null) {
+export function restyleMLeader(e, so, sn, blocks = null, styles = null) {
   const h = +e.textHeight || 2.5, a = styleSizes(so, h), b = styleSizes(sn, h), was = JSON.stringify(e), eq = (x, y) => Math.abs((+x || 0) - y) < 1e-9 * Math.max(1, Math.abs(y));
   const dl = () => (e.doglegEnabled === false ? 0 : +(e.leaderSections?.[0]?.doglegLength ?? e.doglegLength) || 0);
   if (eq(e.arrowheadSize, a.asz)) e.arrowheadSize = b.asz;
@@ -207,7 +207,12 @@ export function restyleMLeader(e, so, sn, blocks = null) {
   if (so.mask !== sn.mask && !!(e.textFillOn || e.textBackgroundColorOn) === so.mask) { e.textFillOn = sn.mask; e.textBackgroundColorOn = sn.mask; }
   const m = { ...(e._mlr || {}) };
   if (arrowKey(m.arrow) === so.arrow) m.arrow = sn.arrow;
-  if (sn.tstyle && (m.tstyle || 'Standard').toUpperCase() === (so.tstyle || 'Standard').toUpperCase()) m.tstyle = sn.tstyle;
+  if (sn.tstyle && sn.tstyle !== so.tstyle && (m.tstyle || 'Standard').toUpperCase() === (so.tstyle || 'Standard').toUpperCase()) {
+    m.tstyle = sn.tstyle;
+    const wf = styles?.get(sn.tstyle.toUpperCase())?.widthFactor;
+    if (wf > 0 && wf !== 1) e._ml.wf = wf;
+    else delete e._ml.wf;
+  }
   for (const k of ['arrow', 'tstyle']) if (!m[k]) delete m[k];
   if (Object.keys(m).length) e._mlr = m; else delete e._mlr;
   if (JSON.stringify(e) === was) return false;

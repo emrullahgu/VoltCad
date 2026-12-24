@@ -361,7 +361,7 @@ export const REVIEW_DENY = Object.freeze([
   // plot.js (Ü4 u4-plot): çekirdek 'plot' ile aynı sınıf (yazdırma / dosya çıktısı; PAGESETUP belgeye yazar)
   '-plot', 'pagesetup', 'plotpreview', 'plotwinpick', 'limits',
   // u3-7-yazi (textedit.js): yazı ekleme / düzenleme; BUL penceresi DEĞİŞTİR de içerir
-  'dtext', 'mtextnew', 'textedit', 'attedit', 'findreplace',
+  'dtext', 'mtextnew', 'textedit', 'attedit', 'findreplace', 'spell',
   // Ü3.9 bloklar (src/ext/blocks.js): tanım / ekleme / öznitelik / blok düzenleyici / temizleme / onarım belgeyi değiştirir;
   // WBLOCK dış dosya yazar
   'blockdlg', 'insertdlg', 'attdef', 'eattedit', 'battman', 'attsync', 'bedit', 'bsave', 'bclose', 'wblock', 'purgedlg', 'audit', 'blockprops',

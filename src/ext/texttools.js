@@ -1,7 +1,10 @@
 // Yazı araçları: TCASE, TXT2MTXT, JUSTIFYTEXT, SCALETEXT, TEXTMASK, TEXTUNMASK. Saf işlemler: src/text/convert.js
 // Belge: docs/features/text-editor.md
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { registerCommand, registerTool, registerMenuItem, registerXdataField, getHost } from '../ext-api.js';
+import { registerCommand, registerTool, registerMenuItem, registerAction, registerXdataField, getHost } from '../ext-api.js';
+import { spellDialog } from '../text/spellui.js';
+import { columnData, restoreColumns } from '../text/columns.js';
+import { evalFields } from './textedit.js';
 import { t, numLocale } from '../i18n.js';
 import { promptTool, prompt } from '../prompt.js';
 import { askObjects, distOpts, msg } from '../commands/util.js';
@@ -14,8 +17,8 @@ import { caseText, justifyText, anchorPoint, textsToMText, textFrame, frameCorne
 // MTEXT sütunları AC1018 kaydında yoktur: VOLTCAD XDATA'sında saklanır (başka programda tek sütun görünür)
 registerXdataField({
   key: '_mtcol', label: t('Sütun'), geometry: true,
-  get: (e) => (e.type === 'MTEXT' && (e.columnType > 0 || e.columnCount > 1) ? [e.columnType || 1, e.columnCount || 0, e.columnGutter || 0, e.columnWidth || 0, ...(e.columnHeights || []).slice(0, 8)].map((v) => +(+v).toPrecision(9)).join(' ') : undefined),
-  set: (e, v) => { const a = String(v).split(' ').map(Number); if (e.type !== 'MTEXT' || a.length < 4 || a.some((x) => !Number.isFinite(x))) return; e.columnType = a[0]; if (a[1]) e.columnCount = a[1]; e.columnGutter = a[2]; e.columnWidth = a[3]; if (a.length > 4) e.columnHeights = a.slice(4); },
+  get: (e, doc, w, put) => columnData(e, put),
+  set: (e, v, doc, data) => restoreColumns(e, v, data),
 });
 
 // Renkli zeminin rengi DXF okuyucusunda (libredwg-web) kaybolur; kendi kaydımız XDATA'dan geri gelir
@@ -52,7 +55,14 @@ export function tcaseTool(ed) {
       const next = new Map(), conv = (s, mtext) => caseText(s, mode, { mtext, locale: numLocale() });
       for (const id of ids) {
         const e = ed.doc.items.get(id)?.e;
-        if (e?.type === 'TEXT' || e?.type === 'MTEXT') { const s = conv(e.text || '', e.type === 'MTEXT'); if (s !== e.text) next.set(id, (x) => { x.text = s; }); } else if (e?.type === 'ATTDEF' && typeof e.text === 'string') { const s = conv(e.text, false); if (s !== e.text) next.set(id, (x) => { x.text = s; }); }
+        if (!e || ed.doc.isLocked(ed.doc.items.get(id))) continue;
+        const raw = e._fld || e.text;
+        if (typeof raw !== 'string') continue;
+        const s = conv(raw, e.type === 'MTEXT');
+        if (s !== raw) next.set(id, (x) => {
+          x.text = s;
+          if (x.type !== 'ATTDEF') evalFields(getHost() || ed, ed.doc, x, x.type === 'MTEXT');
+        });
       }
       if (next.size) ed.doc.modifyIds(t('Harf düzeni'), [...next.keys()], (x, id) => next.get(id)(x));
       ed.finishTool(t('{n} yazı değiştirildi', { n: next.size }));
@@ -66,12 +76,19 @@ export function txt2mtxtTool(ed) {
   return withTexts(ed, title, (ids, tl) => prompt(ed, tl, t('Satırlar tek paragrafta sarılsın mı?'), {
     title, inputKind: 'keyword', keywords: [{ key: 'Yes', tr: 'Evet', id: 'yes' }, { key: 'No', tr: 'Hayır', id: 'no' }], default: 'no',
     onKeyword: (k) => {
-      const m = textsToMText(ids.map((id) => ed.doc.items.get(id)?.e).filter(Boolean), { measure, wrap: k === 'yes', styles: ed.doc.textStyles });
+      const doc = ed.doc;
+      const selected = ids.filter((id) => {
+        const it = doc.items.get(id);
+        return isText(it) && !doc.isLocked(it) && (it.e._fld || it.e.text)?.trim();
+      });
+      const m = textsToMText(selected.map((id) => doc.items.get(id).e), { measure, wrap: k === 'yes', styles: doc.textStyles });
       if (!m) { ed.finishTool(); return; }
-      ed.sel.clear();
-      ed.doc.commit(t('Yazıları MTEXT yap'), [...ids.map((id) => ({ id, before: structuredClone(ed.doc.items.get(id).e), after: null })), { id: newItemId(), before: null, after: m }]);
+      evalFields(getHost() || ed, doc, m, true);
+      for (const id of selected) ed.sel.delete(id);
+      doc.commit(t('Yazıları MTEXT yap'), [...selected.map((id) => ({ id, before: structuredClone(doc.items.get(id).e), after: null })), { id: newItemId(), before: null, after: m }]);
       ed.selectionChanged();
-      ed.finishTool(t('{n} yazı bir çok satırlı yazıda birleştirildi', { n: ids.length }));
+      if (selected.length !== ids.length) msg(ed, t('{n} nesne uygun türde değil, atlandı', { n: ids.length - selected.length }));
+      ed.finishTool(t('{n} yazı bir çok satırlı yazıda birleştirildi', { n: selected.length }));
     },
   }));
 }
@@ -164,6 +181,10 @@ export function textUnmaskTool(ed) {
     ed.finishTool(t('{n} maske kaldırıldı', { n: m.length + k.length }));
   });
 }
+
+registerCommand(['SPELL', 'YAZIMDENETIMI', 'YAZIMDENETİMİ'], 'spell');
+registerAction('spell', (ed) => spellDialog(getHost(), ed));
+registerMenuItem({ label: t('Yazım denetimi (SPELL)'), kbd: 'SPELL', run: () => getHost().editor.run('spell') });
 
 for (const [names, id, make, label] of [
   [['TCASE', 'HARFDUZENI', 'HARFDÜZENİ'], 'tcase', tcaseTool, t('Büyük / küçük harf (TCASE)')],

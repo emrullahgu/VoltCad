@@ -87,10 +87,10 @@ class Pen {
 
   /** i. ok: uç p, yön a (gövdeden uca). base: ölçü çizgisinin yönü (eğik çizgi iki uçta aynı yöne yatar) */
   head(i, p, a, base = a) {
-    if (this.tick > 0) { for (const x of arrowParts('_OBLIQUE', p.x, p.y, base, this.tick * 2)) this.push('D', x); return; }
+    if (this.tick > 0) { for (const x of arrowParts('_OBLIQUE', p.x, p.y, base, this.tick * 2)) this.push('D', { ...x, arrow: true }); return; }
     const k = this.blk[i];
     if (!(k in ARROWS)) { this.push('D', { k: 'blk', name: k, x: p.x, y: p.y, rot: a, s: this.a }); return; }
-    for (const x of arrowParts(k, p.x, p.y, /TICK|OBLIQUE/.test(k) ? base : a, this.a)) this.push('D', x);
+    for (const x of arrowParts(k, p.x, p.y, /TICK|OBLIQUE/.test(k) ? base : a, this.a)) this.push('D', { ...x, arrow: true });
   }
   /** Ölçü çizgisinin ok gövdesi yüzünden uçtan kısalacağı pay */
   cut(i) { return this.tick > 0 ? 0 : (ARROWS[this.blk[i]]?.cut || 0) * this.a; }
@@ -156,7 +156,12 @@ export function fitRule(e, D, w, g, a) {
   if (tw + a <= D * (1 + 1e-9)) return { textIn: true, arrIn: true };
   const tIn = tw <= D, aIn = a > 0 && a <= D, k = dv(e, 'DIMATFIT');
   let textIn = false, arrIn = false;
-  if (k === 1) textIn = tIn; else if (k === 2) arrIn = aIn; else if (k === 3) { if (tIn) textIn = true; else arrIn = aIn; }
+  if (k === 1) textIn = tIn;
+  else if (k === 2) arrIn = aIn;
+  else if (k === 3) { // en iyi sığdırma: ikisi de tek başına sığıyorsa daha küçük olanı içeride tut
+    textIn = tIn && (!aIn || tw <= a);
+    arrIn = aIn && !textIn;
+  }
   if (dv(e, 'DIMTIX')) { textIn = true; if (!(tw + a <= D)) arrIn = false; }
   if (!a) arrIn = true; // dönmeyen ok türleri hep yerindedir
   return { textIn, arrIn };
@@ -181,12 +186,12 @@ function drawLinear(pen) {
   const tb = textBlock(e, above, o), tb2 = textBlock(e, below, o);
   const a1 = pen.len(0), a2 = pen.len(1), w = Math.max(tb?.w || 0, tb2?.w || 0);
   const outer = (G.off1 + G.off2) * (up.x * G.nx + up.y * G.ny) >= 0 ? 1 : -1; // ölçü çizgisinin tanım noktalarından uzak yanı
-  const moved = tb && e.textPoint && e._textMoved ? e.textPoint : null;
+  const moved = (tb || tb2) && e.textPoint && e._textMoved ? e.textPoint : null;
   const horiz = Math.abs(Math.sin(rot0)) < 1e-6;
   const just = moved ? 0 : dv(e, 'DIMJUST'), overExt = just >= 3;
   let fit = fitRule(e, D, overExt ? 0 : w, g, a1 + a2);
   let s = D / 2, off = 0, rot = rot0, lead = null, s0 = 0, s1 = D, outS = null;
-  if (moved) {
+  if (moved && tb) {
     const dx = moved.x - G.q1.x, dy = moved.y - G.q1.y;
     s = dx * u.x + dy * u.y; off = dx * up.x + dy * up.y;
     const inside = s - w / 2 > 0 && s + w / 2 < D;
@@ -232,8 +237,8 @@ function drawLinear(pen) {
     const half = tb && !overExt ? (Math.abs(Math.cos(rot - dirA)) * w + Math.abs(Math.sin(rot - dirA)) * tb.h) / 2 + g : 0;
     const hv = tb ? (Math.abs(Math.sin(rot - dirA)) * w + Math.abs(Math.cos(rot - dirA)) * tb.h) / 2 : 0;
     const [iL, iR] = pen.inspExt(tb);
-    const crossing = tb && !overExt && !tb2 && Math.abs(off) < hv + g * 0.5 && s + half > s0 && s - half < s1;
-    jogged(pen, at, s1 > s0 ? (crossing ? [[s0, s - half - iL], [s + half + iR, s1]] : [[s0, s1]]).filter(([x, y]) => y > x) : [], D);
+    const crossing = tb && !overExt && !tb2 && Math.abs(off) < hv + g * 0.5 && s + half + iR > s0 && s - half - iL < s1;
+    jogged(pen, at, s1 > s0 ? (crossing ? [[s0, Math.min(s1, s - half - iL)], [Math.max(s0, s + half + iR), s1]] : [[s0, s1]]).filter(([x, y]) => y > x) : [], D);
   }
   // oklar
   if (fit.arrIn) { if (!sd[0]) pen.head(0, G.q1, dirA + Math.PI, base); if (!sd[1]) pen.head(1, G.q2, dirA, base); }
@@ -241,10 +246,10 @@ function drawLinear(pen) {
     if (!sd[0]) { pen.head(0, G.q1, dirA, base); pen.line('D', at(-pen.cut(0)), at(Math.min(-2 * a, outS && outS[1] === 0 ? outS[0] : 0))); }
     if (!sd[1]) { pen.head(1, G.q2, dirA + Math.PI, base); pen.line('D', at(D + pen.cut(1)), at(Math.max(D + 2 * a, outS && outS[0] === D ? outS[1] : 0))); }
   }
-  if (outS && (fit.arrIn || dv(e, 'DIMSOXD') || sd[outS[1] === 0 ? 0 : 1])) pen.line('D', at(outS[0]), at(outS[1]));
+  if (outS && (fit.arrIn || dv(e, 'DIMSOXD')) && !sd[outS[1] === 0 ? 0 : 1]) pen.line('D', at(outS[0]), at(outS[1]));
   if (lead) pen.line('D', ...lead);
   if (tb && !overExt) pen.text(tb, tb2 && !moved ? at(s, g + tb.h / 2) : moved || at(s, off), rot);
-  if (tb2) pen.text(tb2, moved ? add(moved, up, -(tb.h + tb2.h) / 2 - 2 * g) : at(s, -g - tb2.h / 2), rot);
+  if (tb2) pen.text(tb2, moved ? add(moved, up, -((tb?.h || 0) + tb2.h) / 2 - 2 * g) : at(s, -g - tb2.h / 2), rot);
 }
 
 /** DIMJOGLINE: ölçü çizgisindeki kırık işareti (_jog: ölçü çizgisi boyunca 0–1 konum) */
@@ -311,7 +316,12 @@ function drawArc(pen) {
     if (sd[0]) t0 = tb && fit.textIn ? tm : s0 + sweep / 2;
     if (sd[1]) t1 = tb && fit.textIn ? tm : s0 + sweep / 2;
     const half = (rot === 0 && tb ? (Math.abs(Math.sin(tm)) * w + Math.abs(Math.cos(tm)) * tb.h) / 2 : w / 2) + g;
-    if (tb && !off && tm + half / R > t0 && tm - half / R < t1) { pen.arc('D', c, R, t0, Math.max(t0, tm - half / R)); pen.arc('D', c, R, Math.min(t1, tm + half / R), t1); } else if (t1 > t0) pen.arc('D', c, R, t0, t1);
+    if (t1 > t0) {
+      if (tb && !off && tm + half / R > t0 && tm - half / R < t1) {
+        if (tm - half / R > t0) pen.arc('D', c, R, t0, tm - half / R);
+        if (tm + half / R < t1) pen.arc('D', c, R, tm + half / R, t1);
+      } else pen.arc('D', c, R, t0, t1);
+    }
   }
   const bend = Math.min(a / (2 * R), 0.5); // okun iki ucu da yayın üstünde kalsın
   const T0 = s0 - Math.PI / 2, T1 = s0 + sweep + Math.PI / 2;
@@ -320,7 +330,7 @@ function drawArc(pen) {
     if (!sd[0]) { pen.head(0, P(s0), T0 + Math.PI - bend, T0); pen.arc('D', c, R, Math.min(s0 - (2 * a) / R, outT && outT[1] === s0 ? outT[0] : s0), s0 - pen.cut(0) / R); }
     if (!sd[1]) { pen.head(1, P(s0 + sweep), T1 + Math.PI + bend, T1); pen.arc('D', c, R, s0 + sweep + pen.cut(1) / R, Math.max(s0 + sweep + (2 * a) / R, outT && outT[1] !== s0 ? outT[1] : 0)); }
   }
-  if (outT && (fit.arrIn || dv(e, 'DIMSOXD'))) pen.arc('D', c, R, outT[0], outT[1]);
+  if (outT && (fit.arrIn || dv(e, 'DIMSOXD')) && !sd[outT[1] === s0 ? 0 : 1]) pen.arc('D', c, R, outT[0], outT[1]);
   if (!tb) return;
   pen.text(tb, tc, rot);
   if (len && sym === 1) { // yay simgesi yazının üstünde
@@ -359,7 +369,11 @@ function drawRadial(pen) {
     const s = (tc.x - c.x) * u.x + (tc.y - c.y) * u.y, d = Math.abs((tc.x - c.x) * -u.y + (tc.y - c.y) * u.x);
     const half = (Math.abs(Math.cos(rot - t)) * w + Math.abs(Math.sin(rot - t)) * (tb?.h || 0)) / 2 + g, hv = tb ? (Math.abs(Math.sin(rot - t)) * w + Math.abs(Math.cos(rot - t)) * tb.h) / 2 : 0;
     const s0 = dia ? -r + pen.cut(0) : 0, s1 = r - pen.cut(1);
-    if (tb && d < hv + g * 0.5) { if (s - half > s0) pen.line('D', add(c, u, s0), add(c, u, s - half)); if (s + half < s1) pen.line('D', add(c, u, s + half), add(c, u, s1)); } else pen.line('D', add(c, u, s0), add(c, u, s1));
+    if (tb && d < hv + g * 0.5) { if (s - half > s0) pen.line('D', add(c, u, s0), add(c, u, Math.min(s1, s - half))); if (s + half < s1) pen.line('D', add(c, u, Math.max(s0, s + half)), add(c, u, s1)); } else pen.line('D', add(c, u, s0), add(c, u, s1));
+    if (e._txtPt && dv(e, 'DIMTMOVE') === 1 && d > hv + g) {
+      const start = add(c, u, Math.min(s1, Math.max(s0, s)));
+      pen.line('D', start, lerp(tc, start, Math.min(1, (hv + g) / hyp(start, tc))));
+    }
     pen.head(1, tip, t); if (dia) pen.head(0, opp, t + Math.PI, t);
     pen.text(tb, tc, rot);
     return;
@@ -375,8 +389,14 @@ function drawRadial(pen) {
   const from = thru ? tip : add(tip, u, pen.cut(1));
   if (!tb) { pen.line('D', from, add(c, u, far)); return; }
   if (e._txtPt) {
-    const q = e._txtPt, v = XY(q.x - tip.x, q.y - tip.y), rot = th ? 0 : ra;
-    pen.line('D', from, add(q, XY(Math.sign(v.x || 1), 0), th ? -(w / 2 + g) : 0)); pen.text(tb, q, rot); return;
+    const q = e._txtPt, rot = th ? 0 : ra, tm = dv(e, 'DIMTMOVE');
+    const end = add(c, u, far);
+    if (tm === 0) pen.line('D', from, add(q, u, -Math.min(w / 2 + g, Math.max(0, L - hyp(from, c)))));
+    else {
+      pen.line('D', from, end);
+      if (tm === 1 && hyp(end, q) > 1e-9) pen.line('D', end, lerp(q, end, Math.min(1, (tb.h / 2 + g) / hyp(end, q))));
+    }
+    pen.text(tb, q, rot); return;
   }
   const F = add(c, u, far);
   if (th && Math.abs(Math.sin(t)) > Math.sin(Math.PI / 12)) { // yatay yazı: kısa yatay kılavuz ayağı
@@ -393,8 +413,8 @@ function drawJogged(pen) {
   const { e, o } = pen, c = e.centerPoint, p = e.arcPoint, r = e.radius ?? hyp(p, c), t = Math.atan2(p.y - c.y, p.x - c.x), u = ang(t), n = XY(-u.y, u.x);
   const tip = add(c, u, r), O = e._ovr || c, d = (O.x - tip.x) * n.x + (O.y - tip.y) * n.y; // sahte merkezin dik kaçıklığı
   const L = (tip.x - O.x) * u.x + (tip.y - O.y) * u.y, jp = e._jogPt || lerp(O, tip, 0.5);
-  const k = Math.min(Math.abs(d) / Math.tan((dv(e, 'DIMJOGANG') * Math.PI) / 180) / 2, Math.abs(L) / 4);
-  const s = Math.min(Math.max((jp.x - O.x) * u.x + (jp.y - O.y) * u.y, k), L - k);
+  const k = Math.sign(L) * Math.min(Math.abs(d) / Math.tan((dv(e, 'DIMJOGANG') * Math.PI) / 180) / 2, Math.abs(L) / 4);
+  const s = Math.min(Math.max((jp.x - O.x) * u.x + (jp.y - O.y) * u.y, Math.min(k, L - k)), Math.max(k, L - k));
   const j2 = add(O, u, s - k), j1 = add(tip, u, s + k - L); // j2: sahte merkez çizgisinde, j1: uç çizgisinde
   pen.line('D', O, j2, j1, add(tip, u, -pen.cut(1)));
   pen.head(1, tip, t);
@@ -423,7 +443,7 @@ function drawOrdinate(pen) {
 function applyBreaks(parts, brk) {
   const out = [];
   for (const p of parts) {
-    if (p.k !== 'pl' || p.part === 'T') { out.push(p); continue; }
+    if (p.k !== 'pl' || p.part === 'T' || p.arrow) { out.push(p); continue; }
     let run = [];
     const flush = () => { if (run.length >= 4) out.push({ ...p, pts: run }); run = []; };
     for (let i = 0; i + 3 < p.pts.length; i += 2) {

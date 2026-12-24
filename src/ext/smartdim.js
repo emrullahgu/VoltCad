@@ -13,6 +13,7 @@ import {
   ordinateDim, ordinateAxis, isChainable, startChain, chainNext, styleOf, dliOf, qdimCollect, qdimBuild, QDIM_MODES, dimValue,
 } from '../smartdim.js';
 import { effectiveStyle, setOverride } from '../dimstyle.js';
+import { addDimensions, manualTextPosition, positionedText } from '../dim/create.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 
 const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
@@ -81,7 +82,7 @@ export function lastDim(ed) {
 }
 
 function addDims(ed, label, ents, made) {
-  const ids = ed.doc.addEntities(label, ents);
+  const ids = addDimensions(ed.doc, label, ents);
   if (ids?.length) made?.push(ids);
   return ids;
 }
@@ -153,7 +154,7 @@ export function smartDimTool(ed) {
   const tt = {
     prompt: DIM_MAIN, st: 'main', pts: [], made: [], text: '', lock: null, kind: null, src: null, rmode: null, count: 0,
     base: () => tt.pts.at(-1) ?? null,
-    reset(m) { tt.st = 'main'; tt.pts = []; tt.kind = null; tt.src = null; tt.lock = null; tt.text = ''; tt.rmode = null; tt.l1 = null; tt.mk = null; ed.setPrompt(DIM_MAIN); if (m) msg(ed, m); },
+    reset(m) { tt.st = 'main'; tt.pts = []; tt.kind = null; tt.src = null; tt.lock = null; tt.text = ''; tt.rmode = null; tt.l1 = null; tt.mk = null; tt.pending = null; ed.setPrompt(DIM_MAIN); if (m) msg(ed, m); },
     /** Konum bekleyen durum için ölçü */
     make(c) {
       const o = { props: tt.props || (tt.props = curProps(ed)), text: tt.text };
@@ -179,6 +180,14 @@ export function smartDimTool(ed) {
     place(c) {
       const e = tt.make(c);
       if (!e) { msg(ed, t('Ölçü oluşturulamadı (sıfır değer veya paralel çizgiler)'), true); return false; }
+      if (manualTextPosition(ed, e)) {
+        tt.pending = e; tt.st = 'textPosition';
+        ed.setPrompt(t('Ölçü yazısının konumunu belirtin') + ' <' + t('otomatik') + '>');
+        return true;
+      }
+      return tt.accept(e);
+    },
+    accept(e) {
       addDims(ed, t('Akıllı ölçü'), [e], tt.made);
       tt.count++;
       tt.props = null;
@@ -196,6 +205,7 @@ export function smartDimTool(ed) {
     onPoint(p) {
       if (tt.askText) return;
       switch (tt.st) {
+        case 'textPosition': tt.accept(positionedText(tt.pending, p)); return;
         case 'main': {
           const o = pickObject(ed, p);
           if (o) {
@@ -312,6 +322,7 @@ export function smartDimTool(ed) {
       return bad();
     },
     finish() {
+      if (tt.st === 'textPosition') { tt.accept(tt.pending); return; }
       if (tt.askText) { textValue(ed, tt, ''); return; }
       if (tt.askRot) { tt.askRot = false; ed.setPrompt(tt.kind === 'line' ? P_LINE : P_PTS); return; }
       if (tt.st === 'main') { ed.finishTool(tt.count ? t('DIM: {count} ölçü', { count: tt.count }) : ''); return; }
@@ -321,6 +332,7 @@ export function smartDimTool(ed) {
     },
     preview(ctx, r, c) {
       if (tt.askText) return;
+      if (tt.st === 'textPosition') { prev(ctx, r, ed, positionedText(tt.pending, c)); return; }
       if (tt.st === 'main' || tt.st === 'angSel') {
         const o = pickObject(ed, c);
         if (o) { drawPick(ctx, r, o.pk); drawLabel(ctx, r, c, tt.st === 'main' ? pickLabel(o.pk) : t('Açısal ölçü')); }
@@ -439,7 +451,7 @@ export function qdimTool(ed) {
         msg(ed, tt.mode === 'radius' || tt.mode === 'diameter' ? t('QDIM: seçimde daire/yay yok') : t('QDIM: ölçülecek en az iki farklı nokta gerekli'), true);
         return;
       }
-      ed.doc.addEntities(`QDIM (${QNAMES[tt.mode]})`, out);
+      addDimensions(ed.doc, `QDIM (${QNAMES[tt.mode]})`, out);
       ed.sel.clear(); ed.selectionChanged();
       ed.finishTool(tn('QDIM: {n} ölçü ({v})', out.length, { v: QNAMES[tt.mode].toLocaleLowerCase(numLocale()) }));
     },

@@ -23,6 +23,18 @@ const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} ≠ ${b}`
 const loaded = (db) => { const d = new CadDocument(); d.load(db, 'x'); importStyles(d, db.mlstyles); return d; };
 const mls = (doc) => [...doc.items.values()].map((i) => i.e).filter((e) => /^(MULTI|M)LEADER$/.test(e.type));
 
+test('MLEADERSTYLE: yazı stili değişince soldaki notun genişliği ve bağlantı konumu birlikte güncellenir', () => {
+  const styles = new Map([['DAR', { name: 'Dar', widthFactor: 0.5 }]]);
+  const so = normalizeStyle({ h: 10, tstyle: 'Standard' }, 'A'), sn = { ...so, tstyle: 'Dar' };
+  const e = make(so, { leaders: [[[300, 0]]] });
+  const x = e.textAnchor.x;
+  assert.ok(restyleMLeader(e, so, sn, null, styles));
+  assert.equal(e._ml.wf, 0.5);
+  assert.ok(e.textAnchor.x > x);
+  assert.ok(restyleMLeader(e, sn, so, null, styles));
+  near(e.textAnchor.x, x);
+});
+
 test('ham renk dönüşümü ve eğri: noktalar eğrinin üstünde, uçlar aynı', () => {
   for (const v of [0, 1, 7, 255, 256, 0x1000000 + 0x336699]) assert.equal(rawToVal(toRaw(v)), v);
   assert.deepEqual(fromRaw(-1073741824), { colorIndex: 256 });

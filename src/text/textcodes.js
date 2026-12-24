@@ -3,7 +3,8 @@
 //
 // mtext.js ile aynı hücre modeli: { ch, f, raw? }. TEXT'te ters eğik çizgi düz karakterdir; tek biçim alt çizgi (L)
 // ve üst çizgidir (O). Özel karakterler (Ø ° ±) ham kodlarıyla korunur: SHX yazı tiplerinde Unicode karşılığı olmayabilir.
-import { plainDiff, cellsPlain } from './mtext.js';
+import { plainDiff, cellsPlain, spliceCells } from './mtext.js';
+import { fieldEnd } from './fieldcode.js';
 
 const SPECIAL = { c: 'Ø', d: '°', p: '±', '%': '%' };
 
@@ -12,6 +13,10 @@ export function parseText(src) {
   const cells = [];
   let f = {};
   for (let i = 0; i < s.length;) {
+    if (s[i] === '%' && s[i + 1] === '<') {
+      const end = fieldEnd(s, i);
+      if (end > 0) { const raw = s.slice(i, end); cells.push({ ch: raw, raw, f }); i = end; continue; }
+    }
     if (s[i] === '%' && s[i + 1] === '%' && i + 2 < s.length) {
       const k = s[i + 2].toLowerCase();
       if (k === 'u' || k === 'o') { const key = k === 'u' ? 'L' : 'O'; f = { ...f }; if (f[key]) delete f[key]; else f[key] = true; i += 3; continue; }
@@ -39,12 +44,7 @@ export const textPlain = (src) => cellsPlain(parseText(src));
 
 /** Düz metin aralığını değiştir (biçim: 'prev' önceki karakterden, 'first' değişen ilk karakterden) */
 export function spliceTextCells(cells, a, b, str, { inherit = 'prev' } = {}) {
-  const lo = Math.min(a, b), hi = Math.max(a, b);
-  // TEXT hücrelerinin hepsi tek karakterdir: konum = dizin
-  const prev = lo > 0 ? cells[lo - 1]?.f : null, first = cells[lo]?.f;
-  const f = inherit === 'first' ? (hi > lo ? first : prev) || prev || first || {} : prev || first || {};
-  const mid = [...String(str).replace(/[\r\n]+/g, ' ')].map((ch) => ({ ch, f }));
-  return [...cells.slice(0, lo), ...mid, ...cells.slice(hi)];
+  return spliceCells(cells, a, b, String(str).replace(/[\r\n]+/g, ' '), { inherit });
 }
 
 /** TEXT dizgesini yeni düz metinle günceller; değişmeyen kodlar korunur, aynıysa kaynak aynen döner */

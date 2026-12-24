@@ -43,7 +43,7 @@ const pos = (v) => Number.isFinite(v) && v > 0, nonNeg = (v) => Number.isFinite(
 const setRef = (e, k, v) => { const m = { ...(e._mlr || {}) }; if (v) m[k] = v; else delete m[k]; if (Object.keys(m).length) e._mlr = m; else delete e._mlr; };
 const dogOf = (e) => +(e.leaderSections?.[0]?.doglegLength ?? e.doglegLength) || 0;
 const PROPS = [
-  F('mlstyle', 'misc', t('Çoklu kılavuz stili'), 'enum', (e) => e._ml?.style || e._mlr?.style || 'Standard', (e, v, c) => { const d = c?.doc, so = getStyle(d, e._ml.style), sn = getStyle(d, v); e._ml.style = v; restyleMLeader(e, so, sn, d?.blocks); },
+  F('mlstyle', 'misc', t('Çoklu kılavuz stili'), 'enum', (e) => e._ml?.style || e._mlr?.style || 'Standard', (e, v, c) => { const d = c?.doc, so = getStyle(d, e._ml.style), sn = getStyle(d, v); e._ml.style = v; restyleMLeader(e, so, sn, d?.blocks, d?.textStyles); },
     { opts: (c, e) => { const o = Object.keys(c?.doc ? styleTable(c.doc) : BUILTIN_STYLES), cur = e && (e._ml?.style || e._mlr?.style); return [...new Set([...(cur ? [cur] : []), ...o])].map((n) => [n, n]); } }),
   F('mltype', 'misc', t('Kılavuz türü'), 'enum', (e) => e.leaderLineType ?? 1, (e, v) => { e.leaderLineType = v; }, { opts: () => LTYPES }),
   F('mlcolor', 'misc', t('Kılavuz rengi'), 'enum', (e) => rawToVal(e.leaderLineColor), (e, v) => { e.leaderLineColor = toRaw(v); }, { opts: (c, e) => colorOptions(e && rawToVal(e.leaderLineColor)) }),
@@ -77,7 +77,7 @@ export function commitStyles(ed, work) {
     const n = it.e?._ml?.style, so = n && before[n], sn = n && after[n];
     if (!so || !sn || !isNativeML(it.e) || JSON.stringify(so) === JSON.stringify(sn)) continue;
     const x = clone(it.e);
-    if (restyleMLeader(x, so, sn, ed.doc.blocks)) changes.push({ id, before: clone(it.e), after: x });
+    if (restyleMLeader(x, so, sn, ed.doc.blocks, ed.doc.textStyles)) changes.push({ id, before: clone(it.e), after: x });
   }
   const set = (v) => { md._mlStyles = clone(v); styleTable(md); md.dirty = true; };
   if (JSON.stringify(before) === JSON.stringify(after)) return 0;

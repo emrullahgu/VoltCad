@@ -602,6 +602,10 @@ export function transformEntity(e, m) {
     }
     case 'MTEXT': {
       e.textHeight = (e.textHeight || 2.5) * sc; e.rectWidth = (e.rectWidth || 0) * sc;
+      if (sc !== 1) {
+        for (const k of ['columnWidth', 'columnGutter', 'rectHeight']) if (e[k] > 0) e[k] *= sc;
+        if (Array.isArray(e.columnHeights)) e.columnHeights = e.columnHeights.map((v) => v * sc);
+      }
       const hasDir = e.direction && (e.direction.x || e.direction.y);
       if (mir) {
         const r0 = hasDir ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0;

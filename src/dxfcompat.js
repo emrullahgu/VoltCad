@@ -124,13 +124,13 @@ export function entityXdataItems(doc, e, index, w = null) {
   // eklenti alanları (registerXdataField, ör. kalıcı UID)
   for (const f of EXT.xdataFields || []) {
     if (inBlockDef && !f.inBlocks) continue;
-    try { put(f.key, f.get(e, doc, w)); } catch { /* alan yazılamadı: atlanır */ }
+    try { put(f.key, f.get(e, doc, w, put)); } catch { /* alan yazılamadı: atlanır */ }
   }
   return items;
 }
 
 /** Ölçünün nesne değerli alanları: JSON parçaları (anahtar__0, anahtar__1 …) */
-const JSON_PROPS = new Set(['_dv', '_insp', '_brk', '_dovr']);
+const JSON_PROPS = new Set(['_dv', '_insp', '_brk', '_dovr', '_dassoc']);
 function joinJsonProps(e) {
   for (const k of JSON_PROPS) {
     if (e[k + '__0'] === undefined) continue;
@@ -291,7 +291,7 @@ export function writeArcDimension(e, owner, w) {
   if (!g) return false;
   const st = stateOf(w), doc = w.doc;
   const prims = [];
-  tess({ ...e, layer: '0', colorIndex: 0, name: undefined, _native: true }, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, pass: fullTessPass() }, prims);
+  tess({ ...e, layer: '0', colorIndex: 0, name: undefined, _native: true }, { m: I, layer: null, color: null, blocks: doc.blocks, styles: doc.textStyles, depth: 0, pass: fullTessPass() }, prims);
   const ents = primsToEntities(prims).map((x) => ({ ...x, layer: '0', colorIndex: x.colorIndex === 256 ? 0 : x.colorIndex, lineType: '' }));
   if (!ents.length) return false;
   // geri kurma işareti: AutoCAD'in ölçü bloklarındaki tanım noktaları gibi 'Defpoints' katmanında (çizdirilmez)
@@ -302,14 +302,15 @@ export function writeArcDimension(e, owner, w) {
   const o = w.out;
   w.common('ARC_DIMENSION', e, owner, 'AcDbDimension');
   o.s(2, name); o.pt(10, g.loc); o.pt(11, dimTextBox(e, { measure: textWidth }) || g.textMid);
-  o.i(70, 5 | 32); o.i(71, 5); // R2004–R2013: ARC_DIMENSION dimtype = 5 (ezdxf ArcDimension.versioned_dimtype); 32: blok yalnız bu ölçüye ait
+  o.i(70, 5 | 32 | (e._txtPt ? 128 : 0)); o.i(71, 5); // R2004–R2013: ARC_DIMENSION dimtype = 5, 32: blok yalnız bu ölçüye ait
+  if (e._txtRot) o.f(53, e._txtRot * R2D);
   o.f(42, g.length);           // gerçek ölçü: L = r·θ (çizim birimi; DIMLFAC uygulanmamış)
   o.s(1, e.text && e.text !== '<>' ? e.text : '');
   o.s(3, style);
   o.raw(100, 'AcDbArcDimension');
   o.pt(13, g.p1); o.pt(14, g.p2); o.pt(15, g.c);
   o.f(40, norm2pi(g.a1)); o.f(41, norm2pi(g.a2)); // yay başlangıç/bitiş parametresi (rad)
-  o.i(70, 0); o.i(71, 0); // kısmi değil, kılavuz yok
+  o.i(70, e._partial ? 1 : 0); o.i(71, 0); // kılavuz yok
   o.pt(16, { x: 0, y: 0, z: 0 }); o.pt(17, { x: 0, y: 0, z: 0 });
   w.dimXdata?.(e);
   st.arcDims++;
@@ -387,7 +388,7 @@ export function restoreFromDxf(db, doc) {
     const e = ref.e;
     const d = voltcadXdata(e, true);
     if (!d) continue;
-    for (const f of EXT.xdataFields || []) if (d.has(f.key)) { try { f.set(e, d.get(f.key), doc); if (f.geometry) touch(ref); } catch { /* yok say */ } }
+    for (const f of EXT.xdataFields || []) if (d.has(f.key)) { try { f.set(e, d.get(f.key), doc, d); if (f.geometry) touch(ref); } catch { /* yok say */ } }
     for (const k of ['_circuit', '_autoScale']) if (typeof d.get(k) === 'string') { e[k] = d.get(k); rep.fields++; }
     const lbl = d.get('_circuitLabel');
     if (typeof lbl === 'string') {

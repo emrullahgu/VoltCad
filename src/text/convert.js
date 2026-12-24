@@ -40,7 +40,7 @@ export function textFrame(e, measure, styles = null) {
   const rot = rotOf(e), h = e.textHeight || 2.5;
   if (e.type === 'MTEXT') {
     const st = styles?.get(String(e.styleName || 'STANDARD').toUpperCase());
-    const L = layoutMText(e, { measure, baseH: h, wf: st?.widthFactor || 1, width: e.rectWidth > 0 ? e.rectWidth : 0 });
+    const L = layoutMText(e, { measure, baseH: h, wf: st?.widthFactor || 1, width: e.columnType > 0 && e.columnWidth > 0 ? e.columnWidth : e.rectWidth || 0 });
     return { rot, h, o: e.insertionPoint, box: L.box, base: L.box[1] };
   }
   const ha = e.halign || 0, va = e.valign || 0, w = measure(textPlain(e.text), h) * (e.xScale > 0 ? e.xScale : 1);
@@ -83,7 +83,7 @@ export function justifyText(e, just, measure, styles) {
 
 /** Seçili TEXT / MTEXT nesnelerini tek MTEXT'te birleştirir. wrap: satırlar tek paragrafta sarılır; yoksa her satır ayrı paragraf */
 export function textsToMText(list, { measure, wrap = false, styles = null } = {}) {
-  const src = list.filter((e) => (e.type === 'TEXT' || e.type === 'MTEXT') && typeof e.text === 'string' && e.text.trim());
+  const src = list.filter((e) => (e.type === 'TEXT' || e.type === 'MTEXT') && (e._fld || e.text)?.trim());
   if (!src.length) return null;
   const f0 = src.map((e) => ({ e, F: textFrame(e, measure, styles) })), rot = f0[0].F.rot, c = Math.cos(rot), s = Math.sin(rot);
   let X0 = Infinity, X1 = -Infinity, Y1 = -Infinity;
@@ -97,7 +97,7 @@ export function textsToMText(list, { measure, wrap = false, styles = null } = {}
   const first = f0[0].e, H = first.textHeight || h, cells = [];
   let pp0 = '';
   f0.forEach((it, i) => {
-    const e = it.e, m = e.type === 'MTEXT' ? parseMText(e.text) : { cells: parseText(e.text), pp0: '' };
+    const e = it.e, raw = e._fld || e.text, m = e.type === 'MTEXT' ? parseMText(raw) : { cells: parseText(raw), pp0: '' };
     const prev = f0[i - 1], same = prev && Math.abs(prev.y - it.y) <= Math.min(prev.F.h, it.F.h) / 2;
     if (!i) pp0 = m.pp0; else if (same || (wrap && !m.pp0)) cells.push({ ch: ' ', f: {} }); else cells.push({ ch: '\n', para: true, ...(m.pp0 ? { pp: m.pp0 } : {}) });
     const k = {}; // ilk yazıdan farklı yükseklik / genişlik satır içi kodla korunur

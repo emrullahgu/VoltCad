@@ -752,7 +752,7 @@ export const dimGeometry = linearGeometry;
 /** VoltCAD ölçüsü: src/dim/draw.js parçaları → ilkeller. Parçaya özgü renk / kalınlık p.aci, p.dlw ile de taşınır (*D bloğu, EXPLODE) */
 function dimDraw(e, ctx, out, { pl, fill, text, lwi }) {
   const sty = e._dv?.DIMTXSTY;
-  const st = !ctx.styles?.size ? null : sty ? { ...textProps({ styleName: sty, textHeight: 1 }, ctx.styles, true) } : dimFontProps(ctx.styles);
+  const st = !ctx.styles?.size ? null : sty ? { ...textProps({ styleName: sty, textHeight: 1 }, ctx.styles, true), sn: sty } : dimFontProps(ctx.styles);
   const wf = sty && st?.wf > 0 ? st.wf : 1;
   for (const p of dimParts(e, { measure: textWidth, font: { wf } })) {
     const n0 = out.length;

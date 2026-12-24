@@ -2,6 +2,7 @@
 // DEVREBALON) arayüzü. Saf mantık: src/dimassoc.js, src/mleader.js · belge: docs/features/annot.md
 // Kalıcılık: ölçü ilişkisi ve MLEADER verisi nesnede (.vcad) ve VOLTCAD XDATA'sında (DXF); MLEADER stilleri .vcad docExt.mleader
 // (registerNativeHook) ve isteğe bağlı yerel DXF yazımında MLEADERSTYLE nesneleri.
+import './dxfcompat.js';
 import {
   registerCommand, registerTool, registerAction, registerMenuItem, registerSysvar, getSysvar, setSysvar, registerXdataField,
   registerInit, registerTxHook, registerNativeHook, registerExploder, registerDxfFinalizer, registerDxfHeaderHook, registerLoadHook,
@@ -18,6 +19,7 @@ import {
 } from '../mleader.js';
 import { nativizeMLeader, canNativize, importStyles, isMLeader } from '../mleader.js';
 import { mleaderStyleDialog, editMLeaderText, blockTags } from './mleaderui.js';
+import { nativizeDim } from '../dim/nativize.js';
 import { currentStyleRec, currentTextStyle, findTextStyle } from '../text/curstyle.js';
 import { registerPack, getPack } from '../rules.js';
 import { getAttr } from '../electrical.js';
@@ -30,7 +32,7 @@ const clone = (o) => (o == null ? o : structuredClone(o));
 // ================================================================ sistem değişkenleri
 const intIn = (a, b) => (v) => { const x = Math.round(+String(v).replace(',', '.')); if (!(x >= a && x <= b)) throw new Error(t('{a}–{b} arası tam sayı girin', { a, b })); return x; };
 const SV = [
-  ['DIMASSOC', 'int', 2, t('Ölçü ilişkisi: 2 ilişkisel (geometri değişince güncellenir), 1 ilişkisiz, 0 patlatılmış (VoltCAD: 1 gibi)'), intIn(0, 2), 'drawing'],
+  ['DIMASSOC', 'int', 2, t('Ölçü ilişkisi: 2 ilişkisel, 1 ilişkisiz, 0 patlatılmış'), intIn(0, 2), 'drawing'],
   ['MLEADERDXF', 'int', 1, t('MLEADER DXF yazımı: 1 yerel MULTILEADER (varsayılan, AutoCAD gibi), 0 LEADER + MTEXT / INSERT (eski programlarla uyumlu)'), intIn(0, 1), 'registry'], // u2-1-ole: varsayılan 1
   ['NOTEMLEADER', 'int', 1, t('NOT / QLEADER aracı: 1 yerel MLEADER kurar, 0 polyline + ok + yazı (eski)'), intIn(0, 1), 'registry'],
   ['CMLEADERSTYLE', 'string', 'Standard', t('Geçerli MLEADER stili'), (v) => cleanStyleName(v) || 'Standard', 'drawing'],
@@ -59,6 +61,21 @@ registerDxfFinalizer((w) => mleaderFinalize(w));
 registerNativeHook({ key: 'mleader', save: (doc) => serializeStyles(doc), load: (doc, data) => { loadStyles(doc, data); afterLoad(doc); } });
 registerExploder('MULTILEADER', (doc, e) => { const x = isNativeML(e) ? e : canNativize(e) ? clone(e) : null; return x && nativizeMLeader(x) ? explodeMLeader(x) : null; });
 registerExploder('MLEADER', (doc, e) => { const x = isNativeML(e) ? e : canNativize(e) ? clone(e) : null; return x && nativizeMLeader(x) ? explodeMLeader(x) : null; });
+
+registerLoadHook((db, doc) => {
+  const restore = (e) => {
+    const dim = nativizeDim(doc, e);
+    delete e.__dassocNative;
+    return dim || e;
+  };
+  for (const it of doc.items.values()) if (it.e?.__dassocNative && !it.e.__dimx) {
+    it.e = restore(it.e);
+    doc._build?.(it);
+  }
+  for (const L of doc.layouts || []) (L.entities || []).forEach((e, i) => {
+    if (e?.__dassocNative && !e.__dimx) L.entities[i] = restore(e);
+  });
+});
 
 /** Yüklemeden sonra: XDATA'dan geri kurulan nesneler yeniden çizilir, balon bloğu sağlanır */
 export function afterLoad(doc) {
@@ -278,7 +295,7 @@ function mleaderTool(ed, mode = 'auto') {
     nextAtt() { tv.ti++; if (tv.ti >= tags().length) tv.make(); else tv.refresh(); },
     async askText() {
       const h = styleSizes(st, h0(ed)).h, ts = textStyle(), at = tv.landing || tv.pts[0];
-      const res = await editMLeaderText(getHost(), { ed, title: t('Çok kılavuzlu not'), text: '', height: h, style: ts?.name || 'Standard', at });
+      const res = await editMLeaderText(getHost(), { ed, title: t('Çok kılavuzlu not'), text: '', height: h, style: ts?.name || 'Standard', mask: st.mask, at });
       if (!res || !res.text) return false;
       tv.text = res.text; tv.height = res.height; tv.look = res;
       return true;

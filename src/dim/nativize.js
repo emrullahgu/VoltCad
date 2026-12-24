@@ -5,6 +5,7 @@ import { dsState, findName, normalizeStyle, propsFromStyle, DXF_CODES, DS_VARS }
 import { dstyleOverrides } from '../dxf/nativerec.js';
 import { varsFromPairs } from './dxfref.js';
 import { transformEntity } from '../document.js';
+import { restoreNative } from '../dimassoc.js';
 
 const R2D = 180 / Math.PI;
 const P = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: p.x, y: p.y, z: 0 } : null);
@@ -106,7 +107,7 @@ export function nativizeDim(doc, e0) {
     const g = kind === 5 ? (p13 && p14 && p15 ? { centerPoint: p15, firstPoint: p13, arcPoint: p14 } : null) : (p13 && p14 && p15 && p16 ? twoLine(p13, p14, p15, def, p16) : null);
     if (!g) return null;
     Object.assign(e, g, { _kind: 'ang', textPoint: kind === 2 ? p16 : def });
-    if (kind === 5) { // üç nokta: konumu içeren küçük açı CCW olmalı
+    if (kind === 5 && !src.__dassocNative) { // dış dosyada küçük açı CCW; VoltCAD'de yuva sırası korunur
       const c = g.centerPoint, x = (g.firstPoint.x - c.x) * (g.arcPoint.y - c.y) - (g.firstPoint.y - c.y) * (g.arcPoint.x - c.x);
       if (x < 0) { e.firstPoint = g.arcPoint; e.arcPoint = g.firstPoint; }
     }
@@ -134,6 +135,12 @@ export function nativizeDim(doc, e0) {
   const tr = raw?.v[53] !== undefined ? +raw.v[53] / R2D : +src.textRotation || 0;
   if (tr) e._txtRot = tr;
   if (src._dassoc) e._dassoc = src._dassoc;
+  if (src.__dassocNative) {
+    e.dimensionType = type;
+    if (!restoreNative(e, src.__dassocNative)) return null;
+    if (src._dovr) e._dovr = src._dovr;
+    if (src.styleName) e.styleName = src.styleName;
+  }
   if (src.xdata) e.xdata = src.xdata;
   if (src._xf) transformEntity(e, src._xf);
   // ölçünün kendi XDATA'sı (başka uygulamalar) korunur; ham kayıt ve DSTYLE artık VoltCAD verisidir

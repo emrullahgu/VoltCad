@@ -2,6 +2,7 @@
 // İskelet (tablolar, sözlükler, yerleşimler) ezdxf ile üretilmiş şablondan gelir; bu modül kayıtları ve varlıkları ekler.
 // Ölçü (DIMENSION), MLEADER, TABLE, LEADER blok/ilkel geometri olarak patlatılarak yazılır.
 import { mtextMaskCodes } from './text/textdraw.js';
+import { wipeoutDxfWriter, wipeoutDxfFinalizer } from './wipeout.js';
 import { polyWidths } from './dxf/polywidth.js';
 import { DXF2004_TEMPLATE } from './dxf-template.js';
 import { nearestAci } from './colors.js';
@@ -292,7 +293,7 @@ export function writeDxf2004(doc, opts = {}) {
     if (src?.entities?.length) ents = structuredClone(src.entities); // DWG'den gelen ölçü: özgün blok görünümü korunur
     else {
       const prims = [];
-      tess({ ...e, layer: '0', colorIndex: 0, name: undefined, _native: true }, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, pass: fullTessPass() }, prims);
+      tess({ ...e, layer: '0', colorIndex: 0, name: undefined, _native: true }, { m: I, layer: null, color: null, blocks: doc.blocks, styles: doc.textStyles, depth: 0, pass: fullTessPass() }, prims);
       ents = primsToEntities(prims).map((x) => ({ ...x, layer: '0', colorIndex: x.colorIndex === 256 ? 0 : x.colorIndex, lineType: '' }));
     }
     if (!ents.length) return false;
@@ -409,6 +410,8 @@ export function writeDxf2004(doc, opts = {}) {
   function writeEnt0(e, owner) {
     if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
     for (const fn of EXT.dxfWriters) if (fn(e, owner, extW)) return;
+    // Ölçünün *D bloğunda da maske olabilir. Geometri araçları yüklenmemişse kendine tekrar patlatma.
+    if (e.type === 'WIPEOUT' && wipeoutDxfWriter(e, owner, extW)) return;
     if (e.type === 'DIMENSION' && !inBlockDef && !e._xf && writeDimension(e, owner)) return;
     if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && (EXT.mleaderWriter?.(e, owner, extW) || (!e._xf && writeMLeader(e, owner)))) return; // d3b/annot: yerel MLEADER
     if (e.type === 'VSOLID') return writeVSolid(e, owner); // d3a/kernel3d (_xf ağa uygulanır)
@@ -786,6 +789,8 @@ export function writeDxf2004(doc, opts = {}) {
     }
     out.a = save;
   }
+  // *D blokları da yazıldıktan sonra WIPEOUT sınıfı ve sözlüğü tamamlanır.
+  wipeoutDxfFinalizer(extW);
   for (const fn of extW.last) fn();
 
   // d2/dxfpass: extW.tail (kayıt başı çiftleri) ENTITIES sonuna — libredwg-web tanımadığı varlıkta ENTITIES okumasını keser

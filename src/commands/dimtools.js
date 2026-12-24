@@ -7,6 +7,7 @@ import { linePath, previewEntity, fmt } from '../editor.js';
 import { polySegmentAt } from '../measuregeom.js';
 import { analyzePick, autoRotation, linearDim, radialDim, arcLengthDim, arcAngleDim, angularLinesDim, angular3Dim, ordinateDim, ordinateAxis } from '../smartdim.js';
 import { obliqueDim } from '../dim/edit.js';
+import { addDimensions, manualTextPosition, positionedText } from '../dim/create.js';
 import { angOpts, msg, ucsA } from './util.js';
 
 /** Konum istemlerinin ortak seçenekleri (Türkçe kısaltma başka seçeneğin AutoCAD harfiyle çakışmaz) */
@@ -33,12 +34,24 @@ function placer(ed, title, label) {
     reset() { st.text = ''; st.rot = null; },
     place(tl, text, make, { keywords = [], onKeyword, done }) {
       tl.make = (c) => this.finishDim(make(c, opts()));
+      const commit = (e) => {
+        addDimensions(ed.doc, label, [e]); this.reset(); tl.make = null; done(e);
+      };
+      const placeText = (e) => {
+        tl.make = (p) => positionedText(e, p);
+        prompt(ed, tl, t('Ölçü yazısının konumunu belirtin'), {
+          title, defaultText: t('otomatik'),
+          onPoint: (p) => commit(tl.make(p)),
+          onEnter: () => { commit(e); return true; },
+        });
+      };
       const again = () => prompt(ed, tl, text, {
         title, keywords: [...keywords, TEXT, ANGLE],
         onPoint: (p) => {
           const e = tl.make(p);
           if (!e) { msg(ed, t('Bu noktayla ölçü kurulamaz'), true); return; }
-          ed.doc.addEntities(label, [e]); this.reset(); tl.make = null; done(e);
+          if (manualTextPosition(ed, e)) placeText(e);
+          else commit(e);
         },
         onKeyword: (id) => {
           if (id === 'text') prompt(ed, tl, t('Ölçü yazısını girin'), { title, inputKind: 'string', spaces: true, defaultText: st.text || '<>', onValue: (s) => { st.text = s === '<>' ? '' : s; again(); return true; }, onEnter: () => { again(); return true; } });
@@ -156,7 +169,32 @@ export function dimArcTool(ed) {
     prompt(ed, tl, t('Yay veya polyline yay parçası seçin'), { title, inputKind: 'pick', onPoint: (p) => {
       const k = pick(ed, p, ['arc']);
       if (!k) { msg(ed, t('Yay (ARC) seçin')); return; }
-      P.place(tl, t('Yay uzunluğu ölçüsünün konumunu belirtin'), (c, o) => arcLengthDim(k, c, o), { done: () => ed.finishTool() });
+      const tau = 2 * Math.PI, norm = (a) => (a % tau + tau) % tau;
+      const sweep = norm(k.end - k.start) || tau;
+      const endpoint = (first, next) => prompt(ed, tl, first ? t('Yayın başlangıç noktasını belirtin') : t('Yayın bitiş noktasını belirtin'), {
+        title, onPoint: (pt) => {
+          const dx = pt[0] - k.center[0], dy = pt[1] - k.center[1];
+          const pos = norm(Math.atan2(dy, dx) - k.start);
+          if (Math.hypot(dx, dy) < 1e-9 || pos > sweep + 1e-9) { msg(ed, t('Yay üzerinde bir nokta seçin'), true); return; }
+          next(Math.min(pos, sweep));
+        },
+      });
+      const place = (arc, partial) => P.place(tl, t('Yay uzunluğu ölçüsünün konumunu belirtin'), (c, o) => {
+        const e = arcLengthDim(arc, c, o);
+        if (e && partial) e._partial = true;
+        return e;
+      }, {
+        keywords: [{ key: 'Partial', tr: 'Kısmi', id: 'partial' }],
+        onKeyword: () => {
+          tl.make = null;
+          endpoint(true, (a) => endpoint(false, (b) => {
+            if (Math.abs(a - b) < 1e-9) { msg(ed, t('İkinci nokta birinciyle aynı'), true); return; }
+            place({ ...k, start: k.start + Math.min(a, b), end: k.start + Math.max(a, b) }, true);
+          }));
+        },
+        done: () => ed.finishTool(),
+      });
+      place(k, false);
     } });
   } });
   return tl;

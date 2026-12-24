@@ -5,6 +5,7 @@ import { translate, rotate, mul, scale } from './geometry.js';
 import { transformEntity } from './document.js';
 import { ensureSymbolBlock, SYMBOLS } from './symbols.js';
 import { explodeEntity } from './modify.js';
+import { addDimensions } from './dim/create.js';
 import { ACI, setLayerColor } from './colors.js';
 import { runUndoTokens } from './undomem.js';
 import { parseModeList } from './snaps.js';
@@ -358,7 +359,7 @@ export class CommandEngine {
         const aligned = n === 'DIMALIGNED' || n === 'DAL';
         const rot = aligned ? 0 : Math.abs(c[1] - (p1[1] + p2[1]) / 2) >= Math.abs(c[0] - (p1[0] + p2[0]) / 2) ? 0 : Math.PI / 2;
         const h = this.host.app?.dimTextHeight || this.host.app?.textHeight || ed.defaultTextHeight();
-        this.add(t('Ölçü'), [{ type: 'DIMENSION', _native: true, ...this.props(), dimensionType: aligned ? 1 : 0, rotationAngle: rot, subDefinitionPoint1: xyz(p1), subDefinitionPoint2: xyz(p2), definitionPoint: xyz(c), text: '', _dimTxt: h, _dimAsz: h, _prec: this.doc.units === 4 ? 0 : 2, _dsep: ',' }]);
+        addDimensions(this.doc, t('Ölçü'), [{ type: 'DIMENSION', _native: true, ...this.props(), dimensionType: aligned ? 1 : 0, rotationAngle: rot, subDefinitionPoint1: xyz(p1), subDefinitionPoint2: xyz(p2), definitionPoint: xyz(c), text: '', _dimTxt: h, _dimAsz: h, _prec: this.doc.units === 4 ? 0 : 2, _dsep: ',', ...ed.dimProps?.() }]);
         return;
       }
       case 'ZOOM': case 'Z': {

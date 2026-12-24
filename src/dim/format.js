@@ -86,7 +86,11 @@ function withTol(e, v, f, k = 1) {
   if (dv(e, 'DIMLIM')) return `\\S${TOL_MARK}${esc(f(v + tp))}^${esc(f(v - tm))};`;
   const main = f(v);
   if (!dv(e, 'DIMTOL')) return main;
-  if (Math.abs(tp - tm) < 1e-12) return tp ? `${main}±${f(Math.abs(tp), true)}` : main;
+  if (Math.abs(tp - tm) < 1e-12) {
+    if (!tp) return main;
+    const tolerance = `±${f(Math.abs(tp), true)}`, scale = dv(e, 'DIMTFAC');
+    return scale === 1 ? main + tolerance : `${main}{\\H${scale}x;\\A${dv(e, 'DIMTOLJ')};${tolerance}}`;
+  }
   const sg = (x) => { const s = f(Math.abs(x), true); return /[1-9]/.test(s) ? (x < 0 ? '-' : '+') + s : s; };
   return `${main}\\S${TOL_MARK}${esc(sg(tp))}^${esc(sg(-tm))};`;
 }
@@ -110,7 +114,7 @@ export function alternateText(e, v) {
   const u = dv(e, 'DIMALTU'), k = dv(e, 'DIMALTF');
   const o = { unit: { 6: 4, 7: 5, 8: 2 }[u] || u, frac: u === 6 || u === 7 ? 2 : 0, sep: e._dsep || ',' };
   const s = withTol(e, v * Math.abs(e._lfac || 1) * k, (x, tol) => fmtLength(x, tol ? { ...o, dec: dv(e, 'DIMALTTD'), zin: dv(e, 'DIMALTTZ') } : { ...o, dec: dv(e, 'DIMALTD'), zin: dv(e, 'DIMALTZ'), rnd: dv(e, 'DIMALTRND') }), k);
-  return wrap(String(e._dv?.DIMAPOST || '').replace(/\\X/gi, ''), s, '[]');
+  return wrap(String(e._dv?.DIMAPOST || ''), s, '[]');
 }
 
 /**
@@ -122,9 +126,10 @@ export function dimString(e, v, { angular = false, symbol = '' } = {}) {
   if (raw && !raw.trim()) return '';
   const main = primaryText(e, v, { angular, symbol });
   const alt = !angular && dv(e, 'DIMALT') ? alternateText(e, v) : null;
-  if (!raw || raw === '<>') return alt == null ? main : `${main} [${alt}]`;
+  const secondary = alt == null ? '' : alt.startsWith('\\X') ? `\\X[${alt.slice(2)}]` : ` [${alt}]`;
+  if (!raw || raw === '<>') return main + secondary;
   let s = raw;
   const hadAlt = s.includes('[]');
   if (hadAlt) s = s.split('[]').join(alt == null ? '' : `[${alt}]`);
-  return s.split('<>').join(alt == null || hadAlt ? main : `${main} [${alt}]`);
+  return s.split('<>').join(hadAlt ? main : main + secondary);
 }

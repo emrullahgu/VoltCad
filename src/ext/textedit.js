@@ -55,7 +55,9 @@ export function applyColumns(x, columns) {
     x.columnType = dyn ? 2 : 1; x.columnGutter = columns.gutter;
     if (dyn) delete x.columnCount; else x.columnCount = columns.count;
     if (columns.width > 0) x.columnWidth = columns.width; else if (!(x.columnWidth > 0)) x.columnWidth = x.rectWidth > 0 ? x.rectWidth : 0;
-    if (columns.height > 0) x.columnHeights = [columns.height]; else delete x.columnHeights;
+    if (columns.height > 0) {
+      if (columns.height !== x.columnHeights?.[0]) x.columnHeights = [columns.height];
+    } else delete x.columnHeights;
   } else { delete x.columnHeights; delete x.columnType; delete x.columnCount; delete x.columnGutter; delete x.columnWidth; }
 }
 /** MTEXT'in sütun ayarı düzenleyici biçiminde (sütunsuz: null) */

@@ -19,6 +19,8 @@
 // "en uzun ortak önek / sonek" farkıyla uygulanır: değişmeyen karakterler biçimlerini korur, eklenen karakterler
 // yazıldıkları yerdeki biçimi alır. Hiç değişiklik yoksa kaynak dizge AYNEN korunur (yeniden yazılmaz).
 
+import { fieldEnd } from './fieldcode.js';
+
 /** Satır içi gerçek renk (\c…;) → 0xRRGGBB. AutoCAD bu kodda COLORREF (BGR) yazar: \c255; kırmızıdır (DXF 420 ise RGB). */
 export function inlineColorRgb(v) {
   const n = v == null || v === '' ? NaN : Number(v);
@@ -143,8 +145,8 @@ export function parseMText(src) {
       if (/^\d{3}$/.test(s.slice(i + 2, i + 5))) { push({ ch: String.fromCharCode(+s.slice(i + 2, i + 5)), raw: s.slice(i, i + 5), f: { ...st } }); i += 5; continue; }
     }
     if (c === '%' && s[i + 1] === '<') { // alan kodu: %<…>% bölünmez ham hücre
-      const j = s.indexOf('>%', i + 2);
-      if (j > 0) { const raw = s.slice(i, j + 2); push({ ch: raw, raw, f: { ...st } }); i = j + 2; continue; }
+      const end = fieldEnd(s, i);
+      if (end > 0) { const raw = s.slice(i, end); push({ ch: raw, raw, f: { ...st } }); i = end; continue; }
     }
     if (c === '^' && (s[i + 1] === 'I' || s[i + 1] === ' ')) { push({ ch: s[i + 1] === 'I' ? '\t' : '^', raw: s.slice(i, i + 2), f: { ...st } }); i += 2; continue; } // DXF denetim karakteri: sekme, şapka
     if (c === '\r') { i++; continue; }

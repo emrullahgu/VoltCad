@@ -9,6 +9,7 @@
 // kayıt/çizdirme tarihi), hedef nesnede _fid (kalıcı alan kimliği). Yazının kendisi (text) her zaman değerlendirilmiş metindir:
 // ekran, PDF ve DXF/DWG okuyucuları değeri görür; şablon DXF'te VOLTCAD_FIELD XDATA'sı ile taşınır.
 import { tameAngle } from './angle.js'; // Ü7
+import { fieldEnd } from './text/fieldcode.js';
 import { entityAreaInfo, bulgePolyInfo, ellipseArcLength } from './measuregeom.js';
 import { unitToMeter } from './calc.js';
 import { decodeAppName } from './dxfcompat.js';
@@ -82,15 +83,6 @@ for (const [k, d] of Object.entries(OBJECT_PROPS)) { for (const n of d.vc) PROP_
 
 // ------------------------------------------------------------------ ayrıştırma
 
-/** s[k] = '%<' ise eşleşen '>%' sonrasının indeksi (iç içe alanlar dahil); yoksa -1 */
-function matchEnd(s, k) {
-  let depth = 0;
-  for (let j = k; j < s.length - 1; j++) {
-    if (s[j] === '%' && s[j + 1] === '<') { depth++; j++; } else if (s[j] === '>' && s[j + 1] === '%') { depth--; j++; if (depth === 0) return j + 1; }
-  }
-  return -1;
-}
-
 /** Üst düzeyde (iç içe alanların dışında) ilk ch konumu */
 function topIndex(s, ch, from = 0) {
   let depth = 0;
@@ -109,7 +101,7 @@ export function splitFields(s) {
   let i = 0;
   while (i < s.length) {
     const k = s.indexOf('%<', i);
-    const end = k < 0 ? -1 : matchEnd(s, k);
+    const end = k < 0 ? -1 : fieldEnd(s, k);
     if (k < 0 || end < 0) { out.push({ lit: s.slice(i) }); break; }
     if (k > i) out.push({ lit: s.slice(i, k) });
     const code = s.slice(k, end);

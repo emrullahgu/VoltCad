@@ -18,6 +18,10 @@ import { idle, postInput, previewDims, TABS } from '../src/ui/dimstyletabs.js';
 import { DS_VARS, normalizeStyle } from '../src/dimstyle.js';
 import { EXT_VARS } from '../src/dim/vars.js';
 import { reopen } from './_dimrt.mjs';
+import { spellIssues, applySpelling } from '../src/text/spell.js';
+import { updateAllFields } from '../src/fields.js';
+import { transformEntity } from '../src/document.js';
+import { scale } from '../src/geometry.js';
 
 const P = (x, y) => ({ x, y, z: 0 }), TAB = '\t';
 const T = (text, x = 0, y = 0, o = {}) => ({ type: 'TEXT', layer: '0', text, startPoint: P(x, y), endPoint: P(0, 0), textHeight: 2.5, rotation: 0, xScale: 1, halign: 0, valign: 0, styleName: 'Standard', ...o });
@@ -31,6 +35,27 @@ function editor(doc, sel = []) {
     hitTest: () => null, defaultTextHeight: () => 2.5 };
 }
 const prims = (e, o = {}) => { const out = []; tess(e, { m: I, layer: null, color: null, blocks: new Map(), depth: 0, ...o }, out); return out; };
+
+test('SPELL: seçim, Türkçe ve İngilizce öneriler, biçim ve alanlar, kilitli katman, tek geri alma', () => {
+  const doc = new CadDocument();
+  doc.addLayer('K');
+  const ids = doc.addEntities('y', [T('%%uELEKTİRİK%%u ADP-1'), M('{\\C1;Yanlız}\\Pherkez \\S1/2; \\Lherkez\\l'),
+    T('recieve', 0, 30), T('herkez', 0, 40, { _fld: '%<OZEL:Ad>%' }), T('herkez', 0, 50, { layer: 'K' })]);
+  doc.layers.get('K').locked = true;
+  const issues = spellIssues(doc);
+  assert.deepEqual(issues.map((m) => m.suggestion), ['ELEKTRİK', 'Yalnız', 'herkes', 'herkes', 'receive']);
+  assert.equal(spellIssues(doc, [ids[1]]).length, 3);
+  const read = (i) => doc.items.get(ids[i]).e.text;
+  const before = read(1);
+  assert.equal(applySpelling(doc, issues.slice(0, 4).map((m) => ({ ...m, replacement: m.suggestion })), 'SPELL'), 4);
+  assert.equal(read(0), '%%uELEKTRİK%%u ADP-1');
+  assert.match(read(1), /\\C1;Yalnız/);
+  assert.match(read(1), /\\Lherkes/);
+  assert.match(read(1), /\\S1\/2;/);
+  assert.equal(read(2), 'recieve');
+  doc.undo(); assert.equal(read(1), before);
+  doc.redo(); assert.equal(spellIssues(doc).length, 1);
+});
 
 test('TCASE: kipler, Türkçe i/ı, biçim ve özel kodlar korunur; tek geri alma adımı', () => {
   assert.equal(caseText('ışık istanbul', 'upper', { locale: 'tr-TR' }), 'IŞIK İSTANBUL');
@@ -59,6 +84,38 @@ test('TXT2MTXT: yukarıdan aşağı sıra, aynı satırdakiler yan yana, sarma, 
   const doc = new CadDocument(), ids = doc.addEntities('y', L), ed = editor(doc, ids);
   txt2mtxtTool(ed).onValue('N');
   assert.equal(doc.items.size, 1); doc.undo(); assert.equal(doc.items.size, 4);
+});
+
+test('TCASE ve TXT2MTXT: iç içe alan korunur, boş yazı silinmez, sonuç yeniden hesaplanır', () => {
+  const doc = new CadDocument();
+  const field = '%<HESAP:%<OZEL:Katsayı>%/2|2>%';
+  const ids = doc.addEntities('y', [T('uzunluk ' + field, 0, 20), M('Alt\\P%<PAFTAADI>%'), T(' ', 5, 5)]);
+  const ed = editor(doc, ids);
+  tcaseTool(ed).onValue('U');
+  assert.equal(doc.items.get(ids[0]).e._fld, 'UZUNLUK ' + field);
+  assert.equal(parseMText(field).cells.length, 1);
+  txt2mtxtTool(ed).onValue('N');
+  assert.equal(doc.items.size, 2);
+  assert.equal(doc.items.get(ids[2]).e.text, ' ');
+  const m = doc.items.get(doc.order.at(-1)).e;
+  assert.ok(m._fld.includes(field) && m._fld.includes('%<PAFTAADI>%'));
+  updateAllFields(doc, { event: 'manual', base: { custom: { Katsayı: 10 } } });
+  assert.match(doc.items.get(doc.order.at(-1)).e.text, /UZUNLUK 5/);
+  doc.undo(); assert.equal(doc.items.size, 3);
+});
+
+test('MTEXT sütunları: DXF 2004 bütün yükseklikleri taşır, ölçeklemede sütunlar ve aralıklar büyür', async () => {
+  const doc = new CadDocument(), heights = Array.from({ length: 20 }, (_, i) => 12.5 + i);
+  const e = M('bir\\Piki\\Püç', { columnType: 1, columnCount: 20, columnHeights: heights, columnGutter: 3, columnWidth: 16, rectWidth: 32 });
+  doc.addEntities('y', [e]);
+  const back = await reopen(doc), x = back.items.get(back.order[0]).e;
+  assert.deepEqual(x.columnHeights, heights);
+  const frame = textFrame(x, measure);
+  transformEntity(x, scale(2, 2));
+  assert.equal(x.columnWidth, 32); assert.equal(x.columnGutter, 6);
+  assert.deepEqual(x.columnHeights, heights.map((v) => v * 2));
+  const larger = textFrame(x, measure);
+  larger.box.forEach((v, i) => near(v, frame.box[i] * 2));
 });
 
 test('JUSTIFYTEXT: yazı yerinden oynamaz; SCALETEXT: yükseklik / çarpan, yerinde', () => {

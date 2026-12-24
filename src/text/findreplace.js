@@ -233,7 +233,7 @@ export function buildReplacePatch(doc, matches, replacement, opts = {}) {
     let lastStart = Infinity;
     for (const m of sorted) {
       if (m.end > lastStart) continue; // çakışan eşleşme
-      const rep = replacementFor(m, String(replacement ?? ''), opts, matcher || /(?:)/g);
+      const rep = typeof replacement === 'function' ? replacement(m) : replacementFor(m, String(replacement ?? ''), opts, matcher || /(?:)/g);
       st = codec.splice(st, m.start, m.end, rep);
       if (bt) bt.st = bt.codec.splice(bt.st, bt.at(m.start), bt.at(m.end), rep);
       lastStart = m.start; count++;

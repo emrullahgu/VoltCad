@@ -1,5 +1,6 @@
 // Geometrik düzenleme işlemleri: kırp (TRIM), uzat (EXTEND), öteleme (OFFSET), parçala (EXPLODE), birleştir/yuvarlat (FILLET)
 import { affineEntity } from './affine.js'; // Ü3.4
+import { makeWipeout } from './wipeout.js';
 import { mlBlockRefs } from './mleaderrefs.js';
 import { explodeProxy } from './proxy/explode.js'; // Ü2.7
 import { tameAngle } from './angle.js'; // Ü7
@@ -414,6 +415,13 @@ export function primsToEntities(prims, base) {
       if (p.lts && p.lts !== 1) props.lineTypeScale = p.lts;
       if (p.pts.length === 4) out.push({ type: 'LINE', ...props, startPoint: { x: p.pts[0], y: p.pts[1], z: 0 }, endPoint: { x: p.pts[2], y: p.pts[3], z: 0 } });
       else { const v = []; for (let i = 0; i < p.pts.length; i += 2) v.push({ x: p.pts[i], y: p.pts[i + 1], bulge: 0 }); out.push({ type: 'LWPOLYLINE', ...props, flag: p.closed ? 1 : 0, vertices: v }); }
+    } else if (p.t === 'wipe') {
+      for (const ring of p.rings) {
+        const points = [];
+        for (let i = 0; i < ring.length; i += 2) points.push([ring[i], ring[i + 1]]);
+        const mask = makeWipeout(points, props, { frame: false });
+        if (mask) out.push(mask);
+      }
     } else if (p.t === 'fill') {
       for (const r of p.rings) {
         if (!p.hatch && r.length === 8) { out.push({ type: 'SOLID', ...props, corner1: { x: r[0], y: r[1] }, corner2: { x: r[2], y: r[3] }, corner3: { x: r[6], y: r[7] }, corner4: { x: r[4], y: r[5] } }); continue; }
