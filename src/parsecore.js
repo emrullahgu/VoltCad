@@ -33,6 +33,7 @@ import { x2FromLibredwg } from './dxf/x2scan.js'; // u2-10a
 import { sortBlocks, fixViewportIds } from './dxf/x2model.js'; // u2-10a
 import { convertHardened } from './dwg/hardened.js'; // Ü7
 import { completeDxf } from './dxf/completedxf.js'; // dosya uyumu
+import { readerBytes } from './dxf/codepage.js'; // dosya uyumu
 import { applyExtra, dwgExtra } from './dxf/entextra.js'; // dosya uyumu: dönüştürücünün vermediği varlık alanları
 
 /**
@@ -115,7 +116,9 @@ export function parseDrawing(lib, consts, name, buffer) {
   const dwgSource = isDxf ? null : dwgSourceOf(buffer); // Ü2.6: yerinde kayıt için özgün bayt kopyası (okumadan önce)
   const dwgVer = isDxf ? '' : dwgVersionOf(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)) || '';
   const cel = isDxf ? dxfCurrentProps(buffer) : null; // Ü3.6: $CELTYPE, $CELTSCALE, $CELWEIGHT
-  const ptr = lib.dwg_read_data(buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);
+  let raw = buffer;
+  if (text) { try { raw = readerBytes(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), tinfo); } catch { /* özgün baytlarla okunur */ } } // R2007+ DXF: UTF-8 metin, başlıkta kod sayfası
+  const ptr = lib.dwg_read_data(raw, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);
   if (ptr == null) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
   const cmdVars = isDxf ? dxfHeaderNumbers(buffer, DRAWING_HEADER_VARS) : dwgHeaderNumbers(lib, ptr);
   let version = '';
@@ -140,7 +143,7 @@ export function parseDrawing(lib, consts, name, buffer) {
   if (nat && Object.values(nat.ents).some((x) => x.common && x.t !== 'POLYLINE' && !x.raw && !x.rec && !x.sat && !x.sab)) {
     for (const [h, b] of readAcdsSab(buffer)) { const x = nat.ents[h]; if (x && !x.raw && !x.rec && !x.sat && !x.sab) x.sab = hexBytes(b); }
   }
-  if (isDxf) applyDxfPlotProps(db, buffer); // Ü4.6: libredwg DXF girişinde çizdirme bayrağı ve alfa baytı güvenilmez
+  if (isDxf) applyDxfPlotProps(db, buffer, tinfo.label); // Ü4.6: libredwg DXF girişinde çizdirme bayrağı ve alfa baytı güvenilmez
   normalizeLibredwg(db); // LWPOLYLINE kapalı bayrağı: DWG 512 -> DXF 1
   // DXF: ham metinden (libredwg-web LAYOUT'un çizdirme alanlarını ve tablo XDATA'sını vermez). DWG: 70/280/281 karşılıkları yalnız R2007+
   let tprops = null;

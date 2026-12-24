@@ -325,7 +325,7 @@ test('bilinmeyen nesneler: değiştirmeden kaydet aynen; düzenlemede özel varl
 
 // ---------------------------------------------------------------- eski yol (geri dönüş)
 
-test('geri dönüş: DXFPATCH=0, DXFPASS=0, kaynaksız belge, pafta değişikliği ve DWG yolu tam yeniden yazar', () => {
+test('geri dönüş: DXFPATCH=0, DXFPASS=0, kaynaksız belge ve DWG yolu tam yeniden yazar; pafta değişikliği yamalanır', () => {
   const src = readSample('layout_test.dxf');
   const doc = openDxf(src);
   try {
@@ -338,11 +338,10 @@ test('geri dönüş: DXFPATCH=0, DXFPASS=0, kaynaksız belge, pafta değişikli�
   } finally { passOptions.enabled = true; }
   assert.ok(!PW.patchActive(doc, { patch: false }), 'DWG yolu (patch: false) yama kullanmaz');
   assert.ok(!PW.patchActive(new CadDocument()));
-  // pafta adı değişti → neden kaydedilir, tam yeniden yazım
   doc.layouts[0].name = 'YENI-PAFTA';
   const out = writeDxf2004(doc);
-  assert.equal(PW.lastPatchReport.mode, 'fallback');
-  assert.equal(PW.lastPatchReport.reason, 'layouts');
+  assert.equal(PW.lastPatchReport.mode, 'patch');
+  assert.equal(PW.lastPatchReport.layoutsRenamed, 1);
   assert.ok(out.includes('YENI-PAFTA'));
 });
 

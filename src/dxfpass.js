@@ -32,6 +32,9 @@ import { proxyEntities } from './proxy/display.js';
 import { customInfo } from './proxy/custom.js';
 import { scanExtra } from './dxf/entextra.js';
 import { NeedCollector } from './dxf/completedxf.js';
+import { decodeU } from './dxf/sourcedoc.js';
+import { codepageLabel, decodeDxfBytes } from './dxf/codepage.js';
+export { codepageLabel };
 
 export const PASS_VERSION = 1;
 export const passOptions = { enabled: true };
@@ -66,15 +69,6 @@ const normH = (h) => { const s = up(h).replace(/^0+/, ''); return /^[0-9A-F]{1,1
 
 // ---------------------------------------------------------------- DXF metni
 
-const CP = { ANSI_874: 'windows-874', ANSI_932: 'shift_jis', ANSI_936: 'gbk', ANSI_949: 'euc-kr', ANSI_950: 'big5', ANSI_1361: 'euc-kr' };
-/** $DWGCODEPAGE → TextDecoder etiketi */
-export function codepageLabel(cp) {
-  const s = up(cp);
-  if (CP[s]) return CP[s];
-  const m = /^ANSI_(125\d)$/.exec(s);
-  return m ? `windows-${m[1]}` : 'windows-1252';
-}
-
 function latin1(u8) { // 2K dilim: apply argümanları yığına konur; küçük işçi yığınında taşmasın (src/sysvars.js latin1)
   let s = '';
   for (let i = 0; i < u8.length; i += 2048) s += String.fromCharCode.apply(null, u8.subarray(i, i + 2048));
@@ -89,10 +83,9 @@ export function readDxfText(buf, info = null) {
   if (head.startsWith('AutoCAD Binary DXF')) return null;
   const ver = /\$ACADVER\s*\r?\n\s*1\s*\r?\n\s*(AC\d{4})/.exec(head)?.[1] || '';
   const cp = /\$DWGCODEPAGE\s*\r?\n\s*3\s*\r?\n\s*(\S+)/.exec(head)?.[1] || '';
-  let dec;
-  try { dec = new TextDecoder(ver >= 'AC1021' ? 'utf-8' : codepageLabel(cp)); } catch { dec = new TextDecoder('windows-1252'); }
-  if (info) { info.ver = ver; info.label = dec.encoding; }
-  return dec.decode(u8);
+  const r = decodeDxfBytes(u8, ver, cp);
+  if (info) { info.ver = ver; info.label = r.label; info.cp = cp; info.odd = r.odd; }
+  return r.text;
 }
 
 // ---------------------------------------------------------------- tarama (ezdxf DXFTagStorage benzeri)
@@ -263,8 +256,8 @@ export function scanDxfPass(text) {
         if (SYM_TABLES.has(t)) { const h = normH(val(r, t === 'DIMSTYLE' ? 105 : 5)), nm = decodeDxfU(String(val(r, 2) ?? '').trim()); if (h && nm) syms[h] = [t, nm]; if (nm && t === 'DIMSTYLE') dstyles[up(nm)] = dimStyleBody(r); }
         if (t === 'APPID') { const nm = String(val(r, 2) ?? '').trim(); if (nm) out.apps[up(nm)] = { name: nm, flags: parseInt(val(r, 70), 10) || 0 }; }
         else if (t === 'BLOCK_RECORD' && /^\*model_space$/i.test(String(val(r, 2) ?? '').trim())) out.ms = normH(val(r, 5));
-        else if (t === 'LAYER') layNames.push(String(val(r, 2) ?? '')); // Ü2.7
-        else if (t === 'LTYPE') ltNames.push(String(val(r, 2) ?? ''));
+        else if (t === 'LAYER') layNames.push(decodeU(val(r, 2))); // Ü2.7
+        else if (t === 'LTYPE') ltNames.push(decodeU(val(r, 2)));
         else if (t === 'STYLE') { const nm = String(val(r, 2) ?? '').trim(), f = styleFamilyX(r); if (nm && f) (out.styleFonts ||= {})[up(nm)] = f; } // u2-9-shx-font
         break;
       case 'BLOCKS':

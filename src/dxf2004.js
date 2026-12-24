@@ -24,6 +24,7 @@ import { x2ExtraBlocks, x2Note, x2Full, ensureClass } from './dxf/x2write.js'; /
 import { mergePagePairs } from './dxf/x2model.js'; // u2-10a
 import { vpLtypes } from './vplayers.js'; // u2-10a
 import { x2Emitter, dwgTarget, writePassAttrib } from './dxfpass.js'; // u2-10a
+import { firstIsNew, PAD_LAYOUT } from './dxf/patchlayouts.js';
 import { patchActive, patchDxf } from './dxf/patchwriter.js'; // u2-3-dxf-yama: kaynak belge + yama
 import { writeNormal, writePolyline, writeSpline, writeMTextFill, writeEdges, hatchLinks, addReactors } from './dxf/entwrite.js'; // dosya uyumu
 
@@ -135,6 +136,9 @@ export function writeDxf2004(doc, opts = {}) {
   const ents = doc.order.map((id) => doc.items.get(id)?.e).filter(Boolean).map(dyn);
   // paftalar (kâğıt alanı)
   const lays = (doc.layouts || []).map((l) => ({ l, ents: (l._doc ? l._doc.order.map((id) => l._doc.items.get(id)?.e) : l.entities || []).filter(Boolean).map(dyn) }));
+  // yama: ilk pafta kaynakta yoksa başa boş pafta konur; yeni pafta böylece kendi bloğuna yazılır (src/dxf/patchlayouts.js)
+  const padLay = patchActive(doc, opts) && firstIsNew(doc);
+  if (padLay) lays.unshift({ l: { name: PAD_LAYOUT, tab: 0, min: { x: 0, y: 0 }, max: { x: 420, y: 297 }, viewports: [] }, ents: [] });
   const used = [];
   const usedSet = new Set();
   const visit = (list) => {
@@ -818,7 +822,7 @@ export function writeDxf2004(doc, opts = {}) {
     const undo = extW.final?.(); // Ü2.10b: yazılmayan nesneye boşta işaretçi kalmasın (dxfpass.js)
     const txt = patchDxf(doc, P, { marks, docBlocks: new Set([...used, ...(extW.dimReuse || [])]), acds: extW.acds, annoDrop: extW.annoDrop, dimMoved: extW.dimMoved, srcPtr: extW.srcPtr });
     if (txt != null) return txt;
-    if (extW.acds || extW.attrSrc) return writeDxf2004(doc, { ...opts, patch: false }); // SAB gövdeleri ACDSDATA'sız dosyada geçersiz, özniteliklerin eklenti verisi yamaya bırakıldı: baştan
+    if (padLay || extW.acds || extW.attrSrc) return writeDxf2004(doc, { ...opts, patch: false }); // SAB gövdeleri ACDSDATA'sız dosyada geçersiz, özniteliklerin eklenti verisi yamaya bırakıldı: baştan
     undo?.();
   }
   // u2-10a: pencere katmanları, çizim sırası, uzantı sözlükleri ve dinamik blok verisi (kayıt düzeyinde; yeni tutamaçlar → tohum yenilenir)

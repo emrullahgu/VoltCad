@@ -8,6 +8,8 @@
 // DWG girişinde plotFlag doğrudur; nesne saydamlığı libredwg'nin verdiği kadarıyla kullanılır (primAlpha), katman
 // saydamlığı DWG'den okunamaz.
 
+import { nameKey } from '../dxf/sourcedoc.js';
+
 const PACKED = 0x02000000; // DXF 440 / 1071: 0x02000000 | alfa (0..255); 0 = ByLayer, 0x01000000 = ByBlock
 const LF = 10, CR = 13, SP = 32, TAB = 9;
 
@@ -33,11 +35,11 @@ const normH = (s) => String(s).trim().toUpperCase().replace(/^0+(?=.)/, '');
  * @param {Uint8Array} u8
  * @returns {{layers: Map<string, {plot: boolean, tr: number}>, ents: Map<string, number>}|null} tutamaç → değer; ikili DXF → null
  */
-export function scanDxfPlotProps(u8) {
+export function scanDxfPlotProps(u8, label = 'windows-1252') {
   const n = u8.length;
   const str = (a, b) => { let s = ''; for (let i = a; i < b; i++) s += String.fromCharCode(u8[i]); return s.trim(); };
   if (str(0, Math.min(n, 18)) === 'AutoCAD Binary DXF') return null;
-  const layers = new Map(), ents = new Map();
+  const layers = new Map(), ents = new Map(), dec = new TextDecoder(label); // katman adı dosyanın kodlamasıyla (tutamaçsız R12)
   let pos = n > 2 && u8[0] === 0xef && u8[1] === 0xbb && u8[2] === 0xbf ? 3 : 0;
   let section = '', type = '', handle = null, sub = 0, group = false, app = null, plot = true, tr = null, code440 = null, wantSection = false, flags = null, off = null, name = '', aci = 0;
   const flush = () => {
@@ -74,7 +76,7 @@ export function scanDxfPlotProps(u8) {
     else if (code === 102) group = u8[a] === 0x7b || str(a, b).startsWith('{');
     else if (group) continue;
     else if (code === 5 && handle == null && sub === 0) handle = normH(str(a, b));
-    else if (code === 2 && type === 'LAYER') name = str(a, b).toUpperCase();
+    else if (code === 2 && type === 'LAYER') name = nameKey(dec.decode(u8.subarray(a, b)));
     else if (code === 70 && type === 'LAYER') flags = parseInt(str(a, b), 10) || 0;
     else if (code === 62 && type === 'LAYER') { const c = parseInt(str(a, b), 10) || 0; off = c < 0; if (aci >= 0) aci = Math.abs(c); }
     else if (code === 420 && type === 'LAYER') aci = -1; // gerçek renk
@@ -86,12 +88,12 @@ export function scanDxfPlotProps(u8) {
 }
 
 /** Ayrıştırıcı çıktısındaki (libredwg-web database) katman ve nesneleri DXF'in gerçek 290 / 440 / 1071 değerleriyle düzeltir */
-export function applyDxfPlotProps(db, buffer) {
+export function applyDxfPlotProps(db, buffer, label) {
   const u8 = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   let scan = null;
-  try { scan = scanDxfPlotProps(u8); } catch { /* taranamadı: katmanlar çizdirilir sayılır */ }
+  try { scan = scanDxfPlotProps(u8, label); } catch { /* taranamadı: katmanlar çizdirilir sayılır */ }
   for (const L of db?.tables?.LAYER?.entries || []) {
-    const r = (L?.handle != null && scan?.layers.get(normH(L.handle))) || scan?.layers.get('n|' + String(L?.name ?? '').toUpperCase());
+    const r = (L?.handle != null && scan?.layers.get(normH(L.handle))) || scan?.layers.get('n|' + nameKey(L?.name));
     L.plotFlag = r && !r.plot ? 0 : 1;
     if (r?.tr) L.transparencyPct = r.tr;
     // Ü2.10a: LibreDWG DXF girişinde katman durumunu yanlış bitlerden okur (kilitli → "yeni pencerede donuk", "yeni pencerede donuk" → kapalı,
