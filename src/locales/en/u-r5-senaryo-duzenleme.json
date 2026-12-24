@@ -42,6 +42,10 @@
     "one": "{n} block reference could not be restored: its definition is not in the drawing",
     "other": "{n} block references could not be restored: their definitions are not in the drawing"
   },
+  "{n} nesne geri getirilemedi: katmanı çizimde yok": {
+    "one": "{n} object could not be restored: its layer is not in the drawing",
+    "other": "{n} objects could not be restored: their layers are not in the drawing"
+  },
   "Geri getirilecek silinmiş nesne yok": "No erased objects to restore",
   "Spline düzenle": "Edit Spline",
   "Son silineni geri getir": "Restore Last Erased"
