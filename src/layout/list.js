@@ -56,7 +56,8 @@ export function addLayout(doc, L, { at = -1, lead = doc, label = t('Yeni pafta')
   L.entities ||= []; L.viewports ||= [];
   const i = at < 0 ? doc.layouts.length : at, veto = used(doc, L);
   let keys = {}; // bu paftaya sonradan verilen sayfa ayarı: geri alınca kalkar, aynı adlı başka paftaya geçmez
-  tx(doc, lead, label, () => { put(doc, L, i); putKeys(doc, L.name, keys); }, () => { if (veto()) return; drop(doc, L); keys = takeKeys(doc, L.name); }, refresh, veto);
+  let gone = false; // başka sekmenin adımıyla zaten silinmiş pafta: geri al bir şey yapmaz, yinele de onu geri getirmez
+  tx(doc, lead, label, () => { if (gone) return; put(doc, L, i); putKeys(doc, L.name, keys); }, () => { gone = !doc.layouts.includes(L); if (gone || veto()) return; drop(doc, L); keys = takeKeys(doc, L.name); }, refresh, veto);
   return L;
 }
 export function renameLayout(doc, L, name, { lead = doc, refresh } = {}) {
@@ -92,11 +93,11 @@ export function duplicateLayout(doc, L, name = copyName(doc.layouts, L.name), { 
   doc.layouts = was;
   const at = was.indexOf(L) + 1;
   const veto = used(doc, N);
-  let extra = {};
+  let extra = {}, gone = false; // gone: addLayout'taki gibi
   for (const [key, table] of Object.entries(tables(doc))) {
     if (table && Object.hasOwn(table, L.name)) extra[key] = structuredClone(table[L.name]);
   }
   if (extra.sheets) delete extra.sheets.pageNo; // sayfa numarası yinelenmez: sırası kullanılır
-  tx(doc, lead, t('Pafta kopyala: {name}', { name }), () => { put(doc, N, at); putKeys(doc, N.name, extra); }, () => { if (veto()) return; drop(doc, N); extra = takeKeys(doc, N.name); }, refresh, veto);
+  tx(doc, lead, t('Pafta kopyala: {name}', { name }), () => { if (gone) return; put(doc, N, at); putKeys(doc, N.name, extra); }, () => { gone = !doc.layouts.includes(N); if (gone || veto()) return; drop(doc, N); extra = takeKeys(doc, N.name); }, refresh, veto);
   return N;
 }

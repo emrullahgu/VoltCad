@@ -54,3 +54,12 @@ test('yarım değere yuvarlama payı büyük sayılarda yarımın altını yukar
   assert.equal(fmtLength(100000000.4999, { dec: 0 }), '100000000');
   assert.equal(fmtLength(4500112.6 - 4500100.1, { dec: 0 }), '13');
 });
+
+test('başka sekmede silinmiş pafta (yeni ya da kopya), oluşturma adımı geri alınıp yinelenince geri gelmez', () => {
+  const names = (c) => c.doc.layouts.map((l) => l.name), run = (...a) => cizim().go('LO', 'N', 'A', ...a, 'MODEL', 'LO', 'D', 'B', 'LO', 'S', 'A', 'U');
+  for (const mk of [['LO', 'S', 'A', 'LO', 'N', 'B'], ['LO', 'S', 'A', 'LO', 'C', 'A', 'B']]) {
+    const c = run(...mk); assert.deepEqual(names(c), ['A']);
+    c.go('REDO'); assert.deepEqual(names(c), ['A']);
+  }
+  const d = cizim().go('LO', 'N', 'A', 'MODEL', 'U'); assert.deepEqual(names(d), []); d.go('REDO'); assert.deepEqual(names(d), ['A']);
+});
