@@ -100,8 +100,9 @@ export function dimBreakTool(ed) {
     const run = (ids, objs) => {
       let n = 0;
       const doc = ed.doc, k = apply(ed, t('Ölçüyü kır'), ids, (e, b, id) => {
-        const src = objs || [...doc.items.keys()].filter((q) => q !== id && doc.isVisible(doc.items.get(q)) !== false);
-        const box = doc.items.get(id).bbox, hit = (a) => a && box && a[0] <= box[2] && a[2] >= box[0] && a[1] <= box[3] && a[3] >= box[1];
+        const box = doc.items.get(id).bbox; // dizinden sorgu: büyük çizimde her ölçü bütün nesneleri taramasın
+        const src = objs || [...(box ? doc.query(...box) : doc.items.keys())].filter((q) => q !== id && doc.isVisible(doc.items.get(q)) !== false);
+        const hit = (a) => a && box && a[0] <= box[2] && a[2] >= box[0] && a[1] <= box[3] && a[3] >= box[1];
         const m = breakDim(e, src.filter((q) => q !== id && hit(doc.items.get(q)?.bbox)).map((q) => doc.items.get(q).prims || []));
         n += m; return m > 0;
       });

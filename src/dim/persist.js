@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { asciiJson } from '../dimassoc.js';
 import { nativizeDim } from './nativize.js';
+import { dv } from './vars.js';
 
 const CH = 240, MAX = 24; // 24 × 240 karakter ≈ 200 kırılma (XDATA nesne sınırı 16 KB)
 const KEYS = ['_insp', '_brk', '_jog', '_ovr', '_jogPt'];
@@ -21,7 +22,8 @@ export function dimxPart(e, k) {
     delete o._brk;
   }
   if (e._kind === 'jog') o.k = 'jog';
-  if (!Object.keys(o).length) return undefined;
+  const free = RADIAL.has(e._kind) && !!e._txtPt && dv(e, 'DIMTMOVE') > 0; // yazı kılavuzdan ayrı: DXF 40 ucun içeride mi dışarıda mı olduğunu söylemez
+  if (!Object.keys(o).length && !free) return undefined;
   if (RADIAL.has(e._kind) && e.centerPoint && e.arcPoint) o.L = Math.hypot(e.arcPoint.x - e.centerPoint.x, e.arcPoint.y - e.centerPoint.y); // kılavuzun ucu DXF alanlarından tam çıkmaz
   if (e._kind) o.m = e._txtPt ? 1 : 0; // yazı elle mi taşındı (DXF 11 her zaman doludur)
   const pack = () => asciiJson(JSON.parse(JSON.stringify(o, round)));
