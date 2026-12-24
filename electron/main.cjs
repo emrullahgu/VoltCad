@@ -221,7 +221,7 @@ function createWindow() {
     title: 'VoltCad 2026',
     // Yalnız Linux'ta pencere simgesi açıkça verilir; Windows exe'ye gömülü .ico'yu, macOS uygulama paketinin .icns'ini kullanır
     icon: plat.iconPath(path.join(__dirname, '..'), { exists: (p) => fs.existsSync(p), platform: PLATFORM }),
-    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false }, // pencere arkada / küçültülmüşken açılan, kaydedilen çizim durmasın
   });
   rendererReady = false;
   try {

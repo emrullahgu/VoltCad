@@ -47,6 +47,7 @@ import { SYSVARS } from './sysvars.js';
 import { loadPgp } from './cmdline/pgp.js'; // Ü1.3: acad.pgp takma adları (ALIASEDIT: src/ext/pgpedit.js)
 import { nfc, extOf, safeFileName, normalizeEol, nameKey } from './filename.js';
 import { pathKey as fileKey } from './tabs/model.js';
+import { serialQueue } from './openqueue.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
 import { createDialogs } from './ui/dialogs.js';
 import * as i18n from './i18n.js';
@@ -522,7 +523,9 @@ const confirmDiscard = (nextPath = null) => saver.confirmUnsaved({ nextPath });
 /** Ü5.9: çizim yeni sekmede açılır (açıksa o sekmeye geçilir → false); sekme yoksa (görüntüleyici) değişiklikler sorulur */
 async function openTarget(path) { return EXT.fileTabs ? EXT.fileTabs.beforeOpen(path) : confirmDiscard(path); }
 
-async function openBuffer(name, buffer, path = null) {
+const inOpenQueue = serialQueue(); // art arda gelen dosyalar geliş sırasıyla açılır
+const openBuffer = (name, buffer, path = null) => inOpenQueue(() => loadBuffer(name, buffer, path));
+async function loadBuffer(name, buffer, path = null) {
   if (!/\.(dwg|dxf)$/i.test(name)) { toast(t('Yalnızca .dwg ve .dxf dosyaları desteklenir'), true); return; }
   if (!(await openTarget(path))) return;
   const disk = saver.readDisk(path, buffer); // Ü2.5: arabellek işçiye aktarılmadan önce; özet çizim yüklenince KENDİ sekmesine yazılır (Ü5.9)
@@ -576,7 +579,7 @@ async function openByType(name, buffer, path = null) {
   name = nfc(name); // macOS dosya seçici / sürükle-bırak adları NFD (ayrışık) gelir: görüntü, karşılaştırma ve uzantı için NFC
   const ext = extOf(name); // büyük/küçük harf duyarsız (.DXF = .dxf)
   if (ext === 'dwg' || ext === 'dxf') return openBuffer(name, buffer, path);
-  if (ext === 'vcad') return openVcad(name, buffer, path);
+  if (ext === 'vcad') return inOpenQueue(() => openVcad(name, buffer, path));
   if (['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'].includes(ext)) return attachImage(name, buffer, ext);
   const text = () => normalizeEol(decodeText(buffer)); // \r\n, \n ve tek \r (eski Mac) satır sonları
   // Ü0 Y-3: .lsp / .scr onaysız çalışmaz (SECURELOAD + LISPTRUST; src/lispguard.js, src/ext/pluginhost.js lispOpenGuard)
@@ -1820,7 +1823,7 @@ const IDB = {
       } catch (e) { rej(e); }
     });
   },
-  async put(k, v) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); },
+  async put(k, v) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite', { durability: 'strict' }); tx.objectStore('kv').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); },
   async get(k) { const db = await this.open(); return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
   async del(k) { const db = await this.open(); return new Promise((res) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete = res; tx.onerror = res; }); },
 };
@@ -1840,7 +1843,7 @@ async function checkRecovery() {
     const ok = await confirmDialog(t('Kurtarılabilir çizim bulundu'), t('"{name}" için {when} tarihli otomatik kayıt var (kaydedilmemiş değişiklikler). Açılsın mı?', { name: r.name, when }), t('Kurtar'));
     if (ok) {
       const base0 = (r.name || 'kurtarilan').replace(/\.(dwg|dxf|vcad)$/i, '');
-      if (r.vcad) await openVcad(base0 + '_kurtarilan.vcad', new TextEncoder().encode(r.vcad).buffer);
+      if (r.vcad) await inOpenQueue(() => openVcad(base0 + '_kurtarilan.vcad', new TextEncoder().encode(r.vcad).buffer));
       else await openBuffer(base0 + '_kurtarilan.dxf', new TextEncoder().encode(r.dxf).buffer);
       doc.dirty = true; updateTitle();
     } else await IDB.del('recovery');

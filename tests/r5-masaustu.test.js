@@ -202,3 +202,18 @@ test('ana süreç: bırakılan dosya yoluyla açılır ve kaydedilebilir; salt o
   assert.equal(await M.H['open-path']({}, a), null);
   assert.match((await M.H['open-path']({}, a, { why: true })).error, /bulunamadı/);
 });
+
+test('açma sırası: art arda gelen dosyalar geliş sırasıyla ve teker teker açılır; hata sırayı durdurmaz', async () => {
+  const { serialQueue } = await import('../src/openqueue.js');
+  const q = serialQueue(), done = [];
+  let live = 0, most = 0;
+  const job = (n, ms, bad) => q(async () => { most = Math.max(most, ++live); await wait(ms); live--; done.push(n); if (bad) throw new Error(n); return n; });
+  const r = await Promise.allSettled([job('a', 30), job('b', 1, true), job('c', 1)]);
+  assert.deepEqual(done, ['a', 'b', 'c']); assert.equal(most, 1);
+  assert.deepEqual(r.map((x) => x.status), ['fulfilled', 'rejected', 'fulfilled']); assert.equal(r[2].value, 'c');
+});
+test('pencere arkadayken zamanlayıcılar kısılmaz (açma / kurtarma kaydı durmasın)', async () => {
+  const M = loadMain(tmpDir()), w = await M.start();
+  assert.equal(w.opts.webPreferences.backgroundThrottling, false);
+  assert.equal(w.opts.webPreferences.sandbox, true);
+});
