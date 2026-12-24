@@ -13,7 +13,7 @@ export function openAdvice(name, head, err = null) {
   if (/^\s*<(!doctype|html)/i.test(s)) return t('Dosyanın içeriği bir web sayfası: indirme yarım kalmış ya da oturum istemiş. Dosyayı yeniden indirin.');
   if (s.startsWith('PK')) return ext === 'vcad' ? t('Arşiv yarım kalmış olabilir: yanındaki .bak kopyasını deneyin.') : t('Dosya bir zip arşivi: önce arşivi çıkarın, içindeki çizimi açın.');
   const dwg = /^(?:AC(\d{4})|AC\d\.\d|MC0\.0)/.exec(s); // AC1.50 … AC2.10: R12 öncesi
-  if (ext === 'dxf' && dwg) return t('Dosyanın içeriği DWG: uzantısını .dwg yapıp yeniden açın.');
+  if ((ext === 'dxf' || ext === 'vcad') && dwg) return t('Dosyanın içeriği DWG: uzantısını .dwg yapıp yeniden açın.');
   if (ext === 'dwg' && (/^\s*(0|999)\r?\n/.test(s) || s.startsWith('AutoCAD Binary DXF'))) return t('Dosyanın içeriği DXF: uzantısını .dxf yapıp yeniden açın.');
   if (ext === 'dwg') {
     const v = dwg && (dwg[1] || '0');

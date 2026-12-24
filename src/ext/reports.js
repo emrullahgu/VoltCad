@@ -17,8 +17,9 @@ import { readWorkbook, parseCsv, XLSX_MIME } from '../xlsx.js';
 import { fieldEnv } from '../fields.js';
 import { decodeBytes } from '../prices.js';
 import { ensureData } from '../projstruct.js';
-import { plotPages, PAPERS } from '../pdf.js';
+import { plotPages } from '../pdf.js';
 import { layoutUnitMm } from '../plot/pagesetup.js';
+import { fitScale } from '../plot/publish.js';
 import { lookup as catalogLookup } from './catalog.js';
 import { t, tn } from '../i18n.js';
 
@@ -105,8 +106,7 @@ async function drawingsFor(H) {
     const lim = layoutWindow(L, pd);
     const um = layoutUnitMm(md, L.name); // kâğıt birimi (INSUNITS'ten bağımsız)
     const pf = paperFor((lim[2] - lim[0]) * um, (lim[3] - lim[1]) * um);
-    const fits = (lim[2] - lim[0]) * um <= PAPERS[pf.paper][0] + 0.5;
-    return { doc: pd, opts: { ...pf, window: lim, unitMm: um, scaleN: fits ? 1 : null, margin: 0, noFrame: true, mono: false, lineMm: 0.25, useLw: true, layout: { viewports: L.viewports, modelDoc: md }, title: null } };
+    return { doc: pd, opts: { ...pf, window: lim, unitMm: um, scaleN: fitScale(pf, (lim[2] - lim[0]) * um, (lim[3] - lim[1]) * um), margin: 0, noFrame: true, mono: false, lineMm: 0.25, useLw: true, layout: { viewports: L.viewports, modelDoc: md }, title: null } };
   });
   const drawings = ls.map((L) => { const m = data.sheets?.[L.name] || {}; return { sheet: L.name, title: m.desc ? `${L.name} — ${m.desc}` : L.name, pageNo: m.pageNo || '' }; });
   return { drawings, pages: await plotPages(pages) };

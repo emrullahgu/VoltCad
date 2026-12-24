@@ -84,6 +84,11 @@ export function paperFor(w, h) {
   for (const k of ['A4', 'A3', 'A2', 'A1', 'A0']) { const [a, b] = PAPERS[k]; if (a >= big - 0.5 && b >= small - 0.5) return { paper: k, landscape: land }; }
   return { paper: 'A0', landscape: land };
 }
+/** Pafta kâğıda 1:1 sığıyor mu: 1, sığmıyorsa null (sığdır). Kâğıdın yönüne göre hem en hem boy denetlenir */
+export function fitScale({ paper, landscape }, w, h) {
+  let [PW, PH] = PAPERS[paper]; if (!landscape) [PW, PH] = [PH, PW];
+  return w <= PW + 0.5 && h <= PH + 0.5 ? 1 : null;
+}
 /** Paftanın çizdirme penceresi (main.js layoutLimits ile aynı kural) */
 export function layoutWindow(L, pd) {
   let b = pd?.extents ? pd.extents(false) : null;
@@ -131,8 +136,7 @@ export function pageSpec(sheet, doc, o = {}) {
   const auto = paperFor(wMm, hMm);
   const paper = s.paper === 'auto' ? auto.paper : s.paper;
   const landscape = orient(auto.landscape);
-  let [PW, PH] = PAPERS[paper]; if (!landscape) [PW, PH] = [PH, PW];
-  const scaleN = typeof s.scale === 'number' ? s.scale : s.scale === 'fit' ? null : (wMm <= PW + 0.5 && hMm <= PH + 0.5 ? 1 : null);
+  const scaleN = typeof s.scale === 'number' ? s.scale : s.scale === 'fit' ? null : fitScale({ paper, landscape }, wMm, hMm);
   return { doc: pd, opts: { ...common, paper, landscape, window: lim, unitMm: um, scaleN, margin: 0, noFrame: true, layout: { viewports: L.viewports, modelDoc: doc }, title: null } };
 }
 

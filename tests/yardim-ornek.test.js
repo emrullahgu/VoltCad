@@ -103,6 +103,7 @@ test('açılamayan dosya: neden ayrılır, yapılacak iş söylenir', () => {
   assert.match(openAdvice('a.dxf', head('  0\nSECTION')), /DXF 2000/);
   assert.match(openAdvice('a.dwg', head('AC1.50\0')), /R14 öncesi/); assert.match(openAdvice('a.dwg', head('AC2.10\0')), /R14 öncesi/);
   assert.match(openAdvice('a.dxf', head('AC1032')), /uzantısını \.dwg/);
+  assert.match(openAdvice('a.vcad', head('AC1032')), /uzantısını \.dwg/);
   assert.match(openAdvice('a.dwg', head('  0\r\nSECTION')), /uzantısını \.dxf/); assert.match(openAdvice('a.dwg', head('AutoCAD Binary DXF\r\n')), /uzantısını \.dxf/);
   assert.match(openAdvice('a.dxf', head('\ufeff<!DOCTYPE html>')), /web sayfası/);
   assert.throws(() => migrateVcad({ format: 'voltcad', version: VCAD_VERSION + 1 }), (e) => /güncelleyip/.test(openAdvice('a.vcad', head('{"format"'), e)) && !/\.bak/.test(openAdvice('a.vcad', head('{'), e)));

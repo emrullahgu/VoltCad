@@ -31,7 +31,7 @@ const DOORS = [
 ];
 const WINDOWS = [
   { dir: 'h', wall: [0, 25], gap: [175, 425] }, { dir: 'h', wall: [0, 25], gap: [790, 960] }, { dir: 'h', wall: [875, 900], gap: [130, 290] },
-  { dir: 'h', wall: [875, 900], gap: [500, 660] }, { dir: 'h', wall: [875, 900], gap: [890, 950] },
+  { dir: 'h', wall: [875, 900], gap: [500, 660] }, { dir: 'h', wall: [875, 900], gap: [960, 1020] },
 ];
 
 const roomName = (n) => ({ SALON: tOut('SALON'), MUTFAK: tOut('MUTFAK'), HOL: tOut('HOL'), 'YATAK ODASI 1': tOut('YATAK ODASI {n}', { n: 1 }), 'YATAK ODASI 2': tOut('YATAK ODASI {n}', { n: 2 }), BANYO: tOut('BANYO') })[n];
