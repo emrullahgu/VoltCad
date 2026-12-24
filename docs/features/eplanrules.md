@@ -119,7 +119,7 @@ kural motorunun ortak özellikleridir; `docs/features/rules.md`).
    (B, eski) KARŞILAŞTIR motoruyla (`src/compare.js compareDocs`; pano cetvelleri dahil) karşılaştırılır. Taban seçilmezse yalnız
    antet satırı eklenir.
 2. Değişiklik listesi (`changeRows`): nesne farkları (eklendi / silindi / değişti / taşındı / özellik; nesne, katman, konum,
-   ayrıntı), katman, blok tanımı ve pano cetveli farkları. Kayıtta en çok 2000 satır tutulur.
+   ayrıntı), katman, blok tanımı ve pano cetveli farkları. Kayıtta en çok 2000 satır tutulur. Revizyon açıklaması, imzalar ve saklanan satırların ayrıntıları tam olarak kaydedilir. Yeni kayıtlarda varsayılan tarih ISO biçimindedir. Rapor tarihi ve değişiklik türleri belge dilinde gösterilir.
 3. Revizyon bulutu (`compare.js revcloudEntities`): değişiklik kümelerinin çevresine, `REVİZYON` katmanına (yoksa kırmızı
    oluşturulur). Bulutlar `_revId` taşır (DXF: VOLTCAD XDATA `revid`).
 4. Antet satırı: antetli her pafta (ya da seçilenler) için antetin hemen üstüne başlık satırı (bir kez) ve revizyon satırı

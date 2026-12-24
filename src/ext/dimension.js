@@ -19,7 +19,8 @@ import {
 } from '../net/dimension.js';
 import { protectionPack, normalizeProtSettings, PROT_CLAUSE, SYSTEMS, SPD_TYPES, UW_KV, DISCONNECT_TIMES } from '../net/protection.js';
 import * as CAT from './catalog.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, getLang, getOutLang, numLocale } from '../i18n.js';
+import { toOut } from '../i18nout.js';
 
 const KEY = 'dimension';
 let fallback = null;
@@ -153,8 +154,8 @@ registerLispInstaller((lisp) => {
 });
 
 // ---------------- diyalog ----------------
-const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: d }));
-const cfg = (o) => (o ? `${o.n > 1 ? `${o.n}×` : ''}${nf(o.S, 1)}${o.Spe !== o.S ? `/${nf(o.Spe, 1)}` : ''}` : '—');
+const nf = (v, d = 2, loc = getLang()) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(loc), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const cfg = (o, loc) => (o ? `${o.n > 1 ? `${o.n}×` : ''}${nf(o.S, 1, loc)}${o.Spe !== o.S ? `/${nf(o.Spe, 1, loc)}` : ''}` : '—');
 const ST_COLOR = { ok: 'var(--ok, #2da44e)', bad: 'var(--danger, #d32f2f)', unchecked: '#7c6fd0', na: 'var(--muted, #888)' };
 
 async function dialog() {
@@ -262,27 +263,28 @@ registerReportSection((D, ctx = {}) => {
     ['Ik1 min', 'Ik1 = cmin·U0/(Zb + Zkablo), Zb = cmin·U0/Ik1min,bara; Zkablo = 1,2·L/(k·n)·(1/S + 1/S_PE)'],
     [tOut('Ölçüt 4 — gerilim düşümü'), tOut('%e = 100·c·I·(R cosφ + X sinφ)/U; sınırlar: {v}', { v: NORM_PROFILES[st.dim.normProfile] })],
     ['PE / N', tOut('{pe}; {n}; harmonik: {annexE} ({annexE2})', { pe: DIM_CLAUSE.pe, n: DIM_CLAUSE.n, annexE: DIM_CLAUSE.annexE, annexE2: st.dim.annexE })],
-    [tOut('Sonuç'), summaryText(R)],
+    [tOut('Sonuç'), toOut(summaryText(R))],
   ], 8.2, 38);
-  const f = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+  const ol = getOutLang();
+  const f = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(ol), { maximumFractionDigits: d }));
   D.table([{ t: tOut('Pano/devre'), w: 15 }, { t: 'Ib A', w: 7, align: 'right' }, { t: 'In A', w: 7, align: 'right' }, { t: 'Iz A', w: 8, align: 'right' }, { t: 'kθ·kg', w: 8, align: 'right' }, { t: tOut('Kesit'), w: 13 }, { t: '%e', w: 7, align: 'right' }, { t: tOut('Ik1min kA'), w: 9, align: 'right' }, { t: tOut('Ö1'), w: 6 }, { t: tOut('Ö2'), w: 6 }, { t: tOut('Ö3'), w: 6 }, { t: tOut('Ö4'), w: 6 }, { t: tOut('Belirleyici'), w: 14 }],
     R.rows.map((r) => {
       const c = r.criteria, iz = c.c1.iz;
       const sh = (s) => ({ ok: 'U', bad: 'Y', unchecked: 'D', na: '—' }[s] || s);
-      return [`${r.pano}/${r.no}`, f(r.Ib, 1), r.In ?? '—', f(c.c1.Iz, 1), iz?.kt ? f(iz.kt * iz.kg, 2) : '—', cfg(r.to), f(c.c4.pct, 2), f(c.c3.Ik1 != null ? c.c3.Ik1 / 1000 : null, 3), sh(c.c1.status), sh(c.c2.status), sh(c.c3.status), sh(c.c4.status), governingText(r.governing)];
+      return [`${r.pano}/${r.no}`, f(r.Ib, 1), r.In ?? '—', f(c.c1.Iz, 1), iz?.kt ? f(iz.kt * iz.kg, 2) : '—', cfg(r.to, ol), f(c.c4.pct, 2), f(c.c3.Ik1 != null ? c.c3.Ik1 / 1000 : null, 3), sh(c.c1.status), sh(c.c2.status), sh(c.c3.status), sh(c.c4.status), toOut(governingText(r.governing))];
     }), { pt: 7 });
   D.para(tOut('U: uygun, Y: yetersiz, D: denetlenemedi (veri yok). Kesit: n×S/S_PE (mm²).'), 7.5, { color: '0.3 0.3 0.35' });
-  // bağıntıların sayısal açılımı (değişen ya da yetersiz satırlar; en çok 40)
-  const det = R.rows.filter((r) => r.changed || !r.ok).slice(0, 40);
+  // bağıntıların sayısal açılımı (değişen ya da yetersiz satırlar)
+  const det = R.rows.filter((r) => r.changed || !r.ok);
   for (const r of det) {
-    D.para(`${r.pano}/${r.no}${r.desc ? ' — ' + r.desc : ''}: ${cfg(r.from)} → ${cfg(r.to)} mm², ${r.device}, ${r.sys.sys}${r.sys.assumed ? ' (kabul)' : ''}`, 8, { bold: true, gap: 0.6 });
-    for (const k of ['c1', 'c2', 'c3', 'c4']) for (const l of r.criteria[k].lines) D.para(`${CRITERIA[k]} [${statusText(r.criteria[k].status)}]: ${l}`, 7.2, { indent: 4, gap: 0.3 });
-    for (const n of r.notes) D.para(tOut('Not: {n}', { n }), 7.2, { indent: 4, gap: 0.3, color: '0.45 0.3 0.1' });
-    if (!r.ok) ctx.issues?.push?.(tOut('Boyutlandırma {pano}/{no}: {v} sağlanmıyor', { pano: r.pano, no: r.no, v: ['c1', 'c2', 'c3', 'c4'].filter((k) => r.criteria[k].status === 'bad').map((k) => CRITERIA[k]).join(', ') }));
+    D.para(`${r.pano}/${r.no}${r.desc ? ' — ' + r.desc : ''}: ${cfg(r.from, ol)} → ${cfg(r.to, ol)} mm², ${r.device}, ${r.sys.sys}${r.sys.assumed ? ` ${tOut('(kabul)')}` : ''}`, 8, { bold: true, gap: 0.6 });
+    for (const k of ['c1', 'c2', 'c3', 'c4']) for (const l of r.criteria[k].lines) D.para(`${toOut(CRITERIA[k])} [${toOut(statusText(r.criteria[k].status))}]: ${toOut(l)}`, 7.2, { indent: 4, gap: 0.3 });
+    for (const n of r.notes) D.para(tOut('Not: {n}', { n: toOut(n) }), 7.2, { indent: 4, gap: 0.3, color: '0.45 0.3 0.1' });
+    if (!r.ok) ctx.issues?.push?.(tOut('Boyutlandırma {pano}/{no}: {v} sağlanmıyor', { pano: r.pano, no: r.no, v: ['c1', 'c2', 'c3', 'c4'].filter((k) => r.criteria[k].status === 'bad').map((k) => toOut(CRITERIA[k])).join(', ') }));
   }
   if (R.selectivity.length) {
     D.para(tOut('Seçicilik özeti (TCC bantları; kesin değerlendirme üretici tablosuyla):'), 8, { bold: true });
-    D.table([{ t: tOut('Üst'), w: 38 }, { t: tOut('Alt'), w: 30 }, { t: tOut('Sonuç'), w: 52 }], R.selectivity.map((s) => [s.up, s.down, s.text]), { pt: 6.8 });
+    D.table([{ t: tOut('Üst'), w: 38 }, { t: tOut('Alt'), w: 30 }, { t: tOut('Sonuç'), w: 52 }], R.selectivity.map((s) => [s.up, s.down, toOut(s.text)]), { pt: 6.8 });
   }
 });
 void DIM_DEFAULTS;

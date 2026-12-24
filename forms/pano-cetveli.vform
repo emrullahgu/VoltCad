@@ -35,6 +35,6 @@
     { "field": "pct", "header": "%e", "w": 11, "align": "right", "fmt": "num:2" },
     { "field": "okIz", "header": "Iz denetimi", "w": 16, "align": "center" }
   ],
-  "notes": ["Değerler pano cetveli hesabından (src/panel.js) alınır: Iz IEC 60364-5-52 Ek B tabloları, gerilim düşümü IEC 60364-5-52 Madde 525 sınırları ile. Rapor yalnız listeler; hesap ayrıntısı elektrik hesap raporundadır."],
+  "notes": ["Değerler pano cetveli hesabından alınır: Iz IEC 60364-5-52 Ek B tabloları, gerilim düşümü IEC 60364-5-52 Madde 525 sınırları ile. Rapor yalnız listeler; hesap ayrıntısı elektrik hesap raporundadır."],
   "export": ["pdf", "layout", "xlsx", "csv"]
 }

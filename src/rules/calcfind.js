@@ -8,7 +8,7 @@
 // (rapor çıktısı ve mevcut testler değişmez). report: false (varsayılan) iken rapora girmeyen bilgi / denetlenemedi
 // bulguları da eklenir (MESAJLAR paleti için); report: true yalnız raporun uygunsuzluklarını verir.
 // Madde numaraları kendi ifademizle verilir; standart metni kopyalanmaz.
-import { t, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 import * as i18n from '../i18n.js';
 // report: true iken ileti PDF raporuna (ctx.issues) yazılır → çıktı dili. İşlev içinde `const i18n = report ? I18N_OUT : I18N_UI`;
 // çıkarıcı `i18n.t('…')` anahtarlarını toplar, çalışma anında arayüz dili (t) ya da çıktı dili (tOut) seçilir.
@@ -57,6 +57,26 @@ export function reportFinding(ctx, raw) {
   if (!ctx || !raw) return;
   ctx.issues?.push(raw.message);
   if (Array.isArray(ctx.findings)) ctx.findings.push({ ...raw, at: Array.isArray(ctx.issues) ? ctx.issues.length - 1 : -1 });
+}
+
+/**
+ * Hesabı ya da çizimi yapılamayan rapor bölümünü sonuç listesine ekler: denetimi yapılmamış bölüm varken rapor tüm
+ * koşulların sağlandığını yazmamalıdır.
+ * @param {string} text bölümde yazılan hata iletisi (belge dilinde)
+ */
+export function sectionFailed(ctx, text) {
+  reportFinding(ctx, { code: 'RPT.SECTION', severity: 'unchecked', message: tOut('{text} — bu bölümün denetimi sonuca katılmadı', { text }), clause: '', fix: null });
+}
+
+/**
+ * Bölümde "Hata" olarak yazılan hesap bulgularını (yakınsamayan akış, aşılan sınır, eksik girdi) sonuç listesine ekler;
+ * uyarı ve bilgiler yalnız bölümde kalır.
+ * @param {string} title çalışmanın adı (belge dilinde)
+ * @param {{severity: string, text: string}[]} issues hesap çekirdeğinin bulguları
+ * @param {(s: string) => string} out iletiyi belge diline çevirir (toOut)
+ */
+export function sectionErrors(ctx, title, issues, out = (s) => s) {
+  for (const i of issues || []) if (i?.severity === 'error') reportFinding(ctx, { code: 'RPT.CALC', severity: 'error', message: `${title}: ${out(i.text)}`, clause: '', fix: null });
 }
 
 /** Kod tanımından ham bulgu */
@@ -113,9 +133,10 @@ export function protFindings(coord, { f = fmtF, report = false } = {}) {
     const code = (c.key ? c.key === 'inrush' : /^Mıknatıslanma/.test(c.label)) ? 'PROT.INRUSH' : 'PROT.WITHSTAND';
     out.push(mk(code, i18n.t('Koruma koordinasyonu: {name} {label} sağlanmıyor', { name: t.tr.name, label: c.label }), `tr:${idOf(t.tr)}:${ck}`, { data: { trafo: t.tr.name, prot: t.prot?.name ?? null } }));
   }
+  // girdisi hatalı cihaz değerlendirilemez: rapor sonucunda da yer alır
+  for (const e of coord.errors || []) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: e }), `err:${e}`));
+  for (const t of coord.trafos || []) if (t.error) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: t.error }), `tr:${idOf(t.tr)}:err`));
   if (!report) {
-    for (const e of coord.errors || []) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: e }), `err:${e}`));
-    for (const t of coord.trafos || []) if (t.error) out.push(mk('PROT.INPUT', i18n.t('Koruma koordinasyonu: {v1}', { v1: t.error }), `tr:${idOf(t.tr)}:err`));
     for (const w of coord.warns || []) out.push(mk('PROT.NOTE', i18n.t('Koruma koordinasyonu: {v1}', { v1: w }), `warn:${w}`));
   }
   return out;

@@ -3,6 +3,7 @@
 import { PdfDoc } from './pdfdoc.js';
 import { CATEGORIES, catLabel, statusText } from './precheck.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
+import { toOut, clauseOut, dateOut } from './i18nout.js';
 
 const RGB = { error: '0.75 0.1 0.1', dimfail: '0.75 0.3 0.05', warning: '0.65 0.45 0', info: '0.4 0.4 0.45', unchecked: '0.45 0.35 0.75' };
 const ST_RGB = { pass: '0.1 0.5 0.2', fail: '0.75 0.1 0.1', warn: '0.65 0.45 0', info: '0.4 0.4 0.45', skip: '0.55 0.55 0.6', off: '0.55 0.55 0.6' };
@@ -22,7 +23,7 @@ export async function buildPrecheckPdf(res, meta = {}) {
     ...(meta.project ? [[tOut('Proje'), String(meta.project)]] : []),
     ...(meta.file ? [[tOut('Dosya'), String(meta.file)]] : []),
     [tOut('Kontrol profili'), res.profile.name],
-    [tOut('Tarih'), String(meta.date || new Date(res.at || Date.now()).toLocaleString(numLocale(getOutLang())))],
+    [tOut('Tarih'), dateOut(meta.date) || new Date(res.at || Date.now()).toLocaleString(numLocale(getOutLang()))],
     ...(meta.user ? [[tOut('Kontrol eden'), String(meta.user)]] : []),
     [tOut('Sonuç'), tOut('{e} hata, {w} uyarı, {i} bilgi', { e: res.counts.error + (res.counts.dimfail || 0), w: res.counts.warning + (res.counts.unchecked || 0), i: res.counts.info })],
   ]);
@@ -49,7 +50,7 @@ export async function buildPrecheckPdf(res, meta = {}) {
       const part = list.slice(0, Math.max(0, max - shown));
       shown += part.length;
       D.table([{ t: tOut('Şiddet'), w: 22 }, { t: tOut('Açıklama'), w: 96 }, { t: tOut('Öneri'), w: 56 }],
-        part.map((f) => ({ cells: [SV[f.severity] || f.severity, `${f.message}${f.clause ? ` [${f.clause}]` : ''}`, f.fix || ''], colors: [RGB[f.severity] || null] })), { pt: 7.5 });
+        part.map((f) => ({ cells: [SV[f.severity] || f.severity, `${toOut(f.message)}${f.clause ? ` [${clauseOut(f.clause)}]` : ''}`, toOut(f.fix || '')], colors: [RGB[f.severity] || null] })), { pt: 7.5 });
       if (part.length < list.length) { D.para(tOut('… {n} bulgu daha (tam liste CSV raporunda).', { n: list.length - part.length }), 8); }
     }
   } else D.para(tOut('Bulgu yok.'), 9.5);

@@ -3,13 +3,14 @@
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
 import {
   CURVES, CURVE_KEYS, RANGE_LO, GD_MIN, FAULT_LABEL, DEFAULT_STATE, newDevice, exampleState, coordinate, chartModel, chartSvg, chartEntities,
-  drawChartPdf, trafoCalc, relayStages, idmtTime, baseTime, curveOf, fmtN, isProt, LAYER, inOutLang,
+  drawChartPdf, trafoCalc, relayStages, idmtTime, baseTime, curveOf, fmtN as fmtNOut, isProt, LAYER, inOutLang,
 } from '../mvprot.js';
 import { projectShortCircuit } from '../sc60909.js';
 import { linePath } from '../editor.js';
 import { protFindings, reportFinding } from '../rules/calcfind.js';
 import { calcInputChanged } from './findings.js';
-import { t, tnOut, tn, tOut, N_, numLocale, getOutLang, parseNum } from '../i18n.js';
+import { t, tnOut, tn, tOut, N_, numLocale, getLang, getOutLang, parseNum } from '../i18n.js';
+import { pctOut } from '../i18nout.js';
 
 const KEY = 'mvprot';
 let fallback = null;
@@ -221,7 +222,8 @@ function badge(status, extra = '') {
   const { h } = getHost();
   return status === 'ok' ? h('span', { class: 'ok', style: OKS }, t('UYGUN')) : status === 'bad' ? h('span', { class: 'bad', style: BADS }, t('UYGUN DEĞİL')) : h('span', { class: 'muted' }, t('değerlendirilemedi') + (extra ? ' ' + extra : ''));
 }
-const tS = (tv, out = false) => (tv == null ? '—' : tv === Infinity ? (out ? tOut('açmaz') : t('açmaz')) : fmtN(tv, 3));
+const fmtN = (v, d = 2) => fmtNOut(v, d, getLang());
+const tS = (tv, out = false) => (tv == null ? '—' : tv === Infinity ? (out ? tOut('açmaz') : t('açmaz')) : (out ? fmtNOut : fmtN)(tv, 3));
 function resultsView(st, coord, onApply) {
   const H = getHost(), { h, fmt } = H;
   const out = [];
@@ -528,7 +530,7 @@ registerReportSection((D, ctx = {}) => {
       rows.push([d.name, tOut('Röle, {U} kV{ct}', { U: f(+d.U, 3), ct: d.setMode === 'sec' ? `, AT ${d.ct.p}/${d.ct.s}` : '' }), stages.map((s) => stageText(s, f)).join('; ') || '—']);
     } else if (d.kind === 'trafo') {
       const c = trafoCalc(d);
-      rows.push([d.name, tOut('Trafo') + (d.conn === 'Dyn' ? ' Dyn' : ''), c ? `${f(c.Sr * 1000, 0)} kVA, ${f(c.U1, 3)}/${f(c.U2, 3)} kV, uk %${f(c.uk, 2)}; Ir1 ${f(c.Ir1, 2)} A; I = U1/(√3·(Zt+Zs)) = ${f(c.Ith1, 1)} A (${f(c.tk, 2)} s, IEC 60076-5)${c.inrush ? tOut('; ani akım {k}·Ir1 = {I} A, {t} s (proje kabulü)', { k: f(c.inrush.k, 1), I: f(c.inrush.I, 1), t: f(c.inrush.t, 2) }) : ''}` : tOut('eksik veri')]);
+      rows.push([d.name, tOut('Trafo') + (d.conn === 'Dyn' ? ' Dyn' : ''), c ? `${f(c.Sr * 1000, 0)} kVA, ${f(c.U1, 3)}/${f(c.U2, 3)} kV, uk ${pctOut(f(c.uk, 2))}; Ir1 ${f(c.Ir1, 2)} A; I = U1/(√3·(Zt+Zs)) = ${f(c.Ith1, 1)} A (${f(c.tk, 2)} s, IEC 60076-5)${c.inrush ? tOut('; ani akım {k}·Ir1 = {I} A, {t} s (proje kabulü)', { k: f(c.inrush.k, 1), I: f(c.inrush.I, 1), t: f(c.inrush.t, 2) }) : ''}` : tOut('eksik veri')]);
     } else if (d.kind === 'lvcb') {
       rows.push([d.name, tOut('AG kesici, {U} kV', { U: f(+d.U, 3) }), d.type === 'MCCB' ? `MCCB In ${f(+d.In, 0)} A, Ii ${f(+d.Ii, 0)} A (±%20, IEC 60947-2)${+d.tb > 0 ? tOut(', ani bölge açma ≤ {tb} s (üretici)', { tb: f(+d.tb, 3) }) : ''}` : tOut('MCB {curve}{In} (IEC 60898-1 standart noktaları)', { curve: d.curve, In: d.In })]);
     } else rows.push([d.name, tOut('Nokta tablosu, {U} kV', { U: f(+d.U, 3) }), tnOut('toplam açma: {n} nokta{earliest} (kullanıcı/üretici verisi)', String(d.ptsMax || '').split(/\n/).filter((x) => x.trim()).length, { earliest: d.ptsMin ? tnOut('; en erken: {n} nokta', String(d.ptsMin).split(/\n/).filter((x) => x.trim()).length) : '' })]);

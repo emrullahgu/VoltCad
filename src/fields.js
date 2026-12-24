@@ -19,6 +19,7 @@ import { decodeAppName } from './dxfcompat.js';
 import { t, numLocale, getOutLang } from './i18n.js';
 import { formatN } from './scalelist.js';
 import { sheetMeta } from './projstruct.js';
+import { dateOut, todayIso } from './i18nout.js';
 
 export const FIELD_APPID = 'VOLTCAD_FIELD';
 /** Değerlendirilemeyen alan (AutoCAD gösterimi) */
@@ -412,7 +413,7 @@ const plainText = (s) => String(s).replace(/\\P/g, ' ').replace(/\\[ACFHQTWfhqtw
 function evalNode(n, ctx, cached) {
   const now = ctx.now instanceof Date ? ctx.now : new Date();
   switch (n.key) {
-    case 'DATE': return { text: formatDate(now, n.fmt), cache: undefined };
+    case 'DATE': return { text: ctx.reportDates && !n.fmt ? dateOut(todayIso(now)) : formatDate(now, n.fmt), cache: undefined };
     case 'SAVEDATE': case 'PLOTDATE': case 'CREATEDATE': {
       const own = (n.key === 'SAVEDATE' && ctx.event === 'save') || (n.key === 'PLOTDATE' && ctx.event === 'plot');
       let t = own ? now.getTime() : Number.isFinite(cached) ? cached : null;
@@ -420,7 +421,8 @@ function evalNode(n, ctx, cached) {
         if (n.key === 'PLOTDATE') return { text: '----', cache: undefined }; // henüz çizdirilmedi (AutoCAD gösterimi)
         t = now.getTime(); // ilk değerlendirme: oluşturma anı
       }
-      return { text: formatDate(new Date(t), n.fmt), cache: t };
+      const date = new Date(t);
+      return { text: ctx.reportDates && !n.fmt ? dateOut(todayIso(date)) : formatDate(date, n.fmt), cache: t };
     }
     case 'FILENAME': case 'FILEBASE': case 'FILEPATH': case 'FILEDIR': return { text: formatFile(ctx.file, n.fmt) };
     case 'SHEETNAME': return { text: formatCase(ctx.sheet?.name ?? 'Model', n.fmt) };
@@ -441,7 +443,7 @@ function evalNode(n, ctx, cached) {
     case 'LOCATION': return { text: formatCase(ctx.project?.location || '', n.fmt) };
     case 'OWNER': return { text: formatCase(ctx.project?.owner || '', n.fmt) };
     case 'AUTHOR': return { text: formatCase(ctx.project?.author || ctx.login || '', n.fmt) };
-    case 'PROJDATE': return { text: formatCase(ctx.project?.date || '', n.fmt) };
+    case 'PROJDATE': return { text: ctx.reportDates && !n.fmt ? dateOut(ctx.project?.date) : formatCase(ctx.project?.date || '', n.fmt) };
     case 'CUSTOM': {
       const c = ctx.custom || {};
       const k = Object.keys(c).find((x) => foldKey(x) === foldKey(n.arg));

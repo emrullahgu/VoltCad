@@ -23,7 +23,7 @@ export const DEFAULT_FEATURE_COMMANDS = Object.freeze({
     // rapor kitabı (çok bölümlü hesap raporu)
     'reportsBook',
   ]),
-  'data.catalog': Object.freeze(['boqcost', 'pricelist', 'costmatch', 'costexport']),
+  'data.catalog': Object.freeze(['boqcost', 'pricelist', 'costmatch', 'costexport', 'costxlsx', 'costpdf', 'costword']),
 });
 
 /** Eşleme kaydı (değiştirilebilir). register(feature, names) → çıkış işlevi; featureOf(name) → özellik ya da null */

@@ -30,6 +30,7 @@ import { calcInputChanged } from './findings.js';
 import { t, tc } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 import SAMPLE_SUBSTANCES from '../../data/atex/ornek-maddeler.json' with { type: 'json' };
+import { todayIso, dateOut } from '../i18nout.js';
 
 setAtexCatalogLookup((id) => { try { return catalogLookup(id); } catch { return null; } });
 registerAtexPack();
@@ -235,7 +236,7 @@ function sourceCard(s0, rebuild) {
     const idx = s0.zones.indexOf(z);
     const zSel = h('select', { 'data-ex': `${sid}-z${idx}`, onchange: (e) => ch((s) => { s.zones[idx].zone = e.target.value; }, true) }, ...ZONE_KEYS.map((k) => h('option', { value: k, selected: z.zone === k }, ZONES[k].label)));
     const rIn = h('input', { type: 'number', step: 'any', min: 0, style: 'width:6em', 'data-ex': `${sid}-r${idx}`, value: z.r_m, onchange: (e) => ch((s) => { const v = num(e.target.value); s.zones[idx].r_m = v != null && v >= 0 ? v : 0; delete s.zones[idx].est; }, true) });
-    const est = z.est ? h('label', { class: 'chk', title: z.est.method || '' }, h('input', { type: 'checkbox', 'data-ex': `${sid}-v${idx}`, checked: !!z.est.verified, onchange: (e) => ch((s) => { s.zones[idx].est.verified = e.target.checked; s.zones[idx].est.verifiedAt = e.target.checked ? new Date().toISOString().slice(0, 10) : null; }, true) }),
+    const est = z.est ? h('label', { class: 'chk', title: z.est.method || '' }, h('input', { type: 'checkbox', 'data-ex': `${sid}-v${idx}`, checked: !!z.est.verified, onchange: (e) => ch((s) => { s.zones[idx].est.verified = e.target.checked; s.zones[idx].est.verifiedAt = e.target.checked ? todayIso() : null; }, true) }),
       z.est.verified ? t('tahmin doğrulandı') : h('span', { class: 'bad' }, t('tahmin — doğrulanmalı'))) : null;
     return h('div', { class: 'row', style: 'gap:6px;align-items:center;margin-top:2px' }, zSel, h('span', {}, t('yayılım r [m]')), rIn, est,
       h('button', { class: 'btn small', type: 'button', title: t('Basitleştirilmiş serbest jet tahmini (doğrulanmalı)'), onclick: () => estimateDialog({ sid, idx }).then(() => rebuild()) }, 'Tahmin…'),
@@ -317,7 +318,7 @@ function estimateDialog(target) {
           if (!last?.ok) return;
           const s = atexState(true).sources.find((x) => x.id === target.sid);
           const z = s?.zones?.[target.idx];
-          if (z) { z.r_m = last.r_m; z.est = { method: last.method, x_m: last.x_m, r_m: last.r_m, inputs: last.inputs, dogrulanmali: true, verified: false, at: new Date().toISOString().slice(0, 10) }; persist(); }
+          if (z) { z.r_m = last.r_m; z.est = { method: last.method, x_m: last.x_m, r_m: last.r_m, inputs: last.inputs, dogrulanmali: true, verified: false, at: todayIso() }; persist(); }
           resolve(true); close();
         } }, t('Yayılıma uygula (doğrulanmalı)')) : null,
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(false); close(); } }, t('Kapat'))));
@@ -360,7 +361,7 @@ function listDialog() {
         + t('Bulgular MESAJLAR panelinde "atex" paketiyle de görünür.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => build() }, t('Yenile')),
-        h('button', { class: 'btn', type: 'button', 'data-ex': 'csv', onclick: () => { const a = body._audit || runAudit(); H().saveBlob(`ex_ekipman_listesi_${new Date().toISOString().slice(0, 10)}.csv`, exListCsv(a.rows, { date: new Date().toLocaleDateString('tr-TR') }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]); } }, 'CSV'),
+        h('button', { class: 'btn', type: 'button', 'data-ex': 'csv', onclick: () => { const a = body._audit || runAudit(); H().saveBlob(`ex_ekipman_listesi_${todayIso()}.csv`, exListCsv(a.rows, { date: dateOut(todayIso()) }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]); } }, 'CSV'),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
 }

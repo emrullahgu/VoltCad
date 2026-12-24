@@ -18,7 +18,8 @@
 //   · faz-toprak 1/√3 ≈ 0,58 (iki fazda) — türetme: simetrili bileşenler, üçgen sargıda sıfır bileşen dolaşır; S&C Data Bulletin 240-110 Tablo III,
 //   Basler "Transformer Protection Application Guide" 10.3. Üçgen sargı sıfır bileşen akımını hatta geçirmez: OG toprak kademesi AG toprak arızasını görmez.
 import { band } from './selectivity.js';
-import { t, tOut, N_, decimalSep, getOutLang } from './i18n.js';
+import { t, tOut, N_, numLocale, getLang, getOutLang, decimalSep } from './i18n.js';
+import { pctOut } from './i18nout.js';
 
 // Hesap iletileri (hata, uyarı, kademe adı, değerlendirilemedi nedeni, trafo kontrol etiketi) hem diyalogda hem PDF
 // raporunda gösterilir: N_ ile işaretlenir, L() o anki dilde çevirir — varsayılan arayüz dili (t); rapor
@@ -312,7 +313,7 @@ export function coordinatePair(pair, pin, cti) {
     r.tdown = td.t; r.downStage = td.stage;
     // nokta tablosunda yalnız öteki uç eğrisi varsa süre farkı iyimserdir (üstte toplam açma, altta en küçük erime)
     if (pair.down.kind === 'fuse' && td.t != null && !(parsePoints(pair.down.ptsMax).pts.length >= 2)) r.warn.push(L(N_('alt cihazın toplam açma eğrisi yok: en erken eğri kullanıldı — Δt iyimser')));
-    if (td.out) r.warn.push(L(N_('alt cihaz {stage}: I/Is = {m} etkin aralık dışında'), { stage: td.stage, m: fmtN(td.M, 2) }));
+    if (td.out) r.warn.push(L(N_('alt cihaz {stage}: I/Is = {m} etkin aralık dışında'), { stage: td.stage, m: fmtL(td.M, 2) }));
     const seen = seenByUp(c.F, c.I, pair.down.U, pair.up.U, pair.conn);
     if (!seen) { r.reason = L(N_('{fault} arızası: {u1} / {u2} kV arasındaki bağlantı için akım katsayısı tanımsız (yalnız Dyn desteklenir)'), { fault: L(FAULT_LABEL[c.F]), u1: pair.up.U, u2: pair.down.U }); continue; }
     r.Iup = seen.Iph; r.IupE = seen.Ie;
@@ -321,7 +322,7 @@ export function coordinatePair(pair, pin, cti) {
     const tu = deviceTime(pair.up, seen.Iph, seen.Ie, 'up');
     r.tup = tu.t; r.upStage = tu.stage;
     if (pair.up.kind === 'fuse' && tu.t != null && !(parsePoints(pair.up.ptsMin).pts.length >= 2)) r.warn.push(L(N_('üst cihazın en erken (küçük erime) eğrisi yok: toplam açma eğrisi kullanıldı — Δt iyimser')));
-    if (tu.out) r.warn.push(L(N_('üst cihaz {stage}: I/Is = {m} etkin aralık dışında'), { stage: tu.stage, m: fmtN(tu.M, 2) }));
+    if (tu.out) r.warn.push(L(N_('üst cihaz {stage}: I/Is = {m} etkin aralık dışında'), { stage: tu.stage, m: fmtL(tu.M, 2) }));
     if (tu.t == null) { r.reason = L(N_('üst cihaz: {reason}'), { reason: tu.reason }); continue; }
     r.dt = tu.t - td.t;
     r.status = tu.t === Infinity || r.dt >= cti - 1e-9 ? 'ok' : 'bad';
@@ -415,8 +416,8 @@ export function trafoChecks(tr, devices) {
     out.checks.push(c);
   };
   if (calc.inrush) chk('inrush', L(N_('Mıknatıslanma ani akımı (açmamalı)')), calc.inrush.I, calc.inrush.t, 'up', (t) => t > calc.inrush.t);
-  chk('th3', L(N_('Isıl dayanım — 3 faz / faz-faz ({tk} s içinde açmalı)'), { tk: fmtN(calc.tk, 2) }), calc.Ith1, calc.tk, 'down', (t) => t <= calc.tk);
-  if (calc.dyn) chk('th1', L(N_('Isıl dayanım — AG faz-toprak, Dyn ×1/√3 ({tk} s içinde açmalı)'), { tk: fmtN(calc.tk, 2) }), calc.Ith1 / SQ3, calc.tk, 'down', (t) => t <= calc.tk);
+  chk('th3', L(N_('Isıl dayanım — 3 faz / faz-faz ({tk} s içinde açmalı)'), { tk: fmtL(calc.tk, 2) }), calc.Ith1, calc.tk, 'down', (t) => t <= calc.tk);
+  if (calc.dyn) chk('th1', L(N_('Isıl dayanım — AG faz-toprak, Dyn ×1/√3 ({tk} s içinde açmalı)'), { tk: fmtL(calc.tk, 2) }), calc.Ith1 / SQ3, calc.tk, 'down', (t) => t <= calc.tk);
   return out;
 }
 
@@ -425,11 +426,11 @@ export const PALETTE = [
   { hex: '#58a6ff', aci: 140 }, { hex: '#f78166', aci: 1 }, { hex: '#3fb950', aci: 3 }, { hex: '#d2a8ff', aci: 6 },
   { hex: '#e3b341', aci: 2 }, { hex: '#39c5cf', aci: 4 }, { hex: '#ff9bce', aci: 221 }, { hex: '#a5d6ff', aci: 151 },
 ];
-const fmtS = (v, d, sep) => (v == null || !isFinite(v) ? '—' : (+(+v).toFixed(d)).toString().replace('.', sep));
-export const fmtN = (v, d = 2) => fmtS(v, d, T === tOut ? decimalSep(getOutLang()) : decimalSep());
-/** Grafiğe (çizim / SVG / PDF) yazılan sayı: belgenin çıktı dili */
-const fmtNOut = (v, d = 2) => fmtS(v, d, decimalSep(getOutLang()));
-const fmtA = (I) => (I >= 10000 ? fmtNOut(I / 1000, 1) + ' kA' : I >= 1000 ? fmtNOut(I / 1000, 2) + ' kA' : fmtNOut(I, I < 10 ? 2 : 0) + ' A');
+/** Sayı: grafik, pafta ve PDF belge dilinde; pencerede arayüz diliyle (lang) */
+export const fmtN = (v, d = 2, lang = getOutLang()) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(lang), { maximumFractionDigits: d, useGrouping: false }));
+/** L() iletilerindeki sayı: iletinin dilinde (diyalog: arayüz, rapor: belge) */
+const fmtL = (v, d = 2) => fmtN(v, d, T === tOut ? getOutLang() : getLang());
+const fmtA = (I) => (I >= 10000 ? fmtN(I / 1000, 1) + ' kA' : I >= 1000 ? fmtN(I / 1000, 2) + ' kA' : fmtN(I, I < 10 ? 2 : 0) + ' A');
 
 function logspace(a, b, n) { const la = Math.log10(a), lb = Math.log10(b); return Array.from({ length: n }, (_, i) => 10 ** (la + ((lb - la) * i) / (n - 1))); }
 
@@ -475,7 +476,7 @@ export function chartModel(state, coord = coordinate(state)) {
       const brk = (ss) => ss.map((s) => toB(s.Ip * (s.idmt ? s.gt : 1), d.U));
       if (ph.length) for (const seg of sample(f(ph), brk(ph))) curves.push({ pts: seg, color: c.hex, aci: c.aci, width: 1.8, id: d.id });
       if (ea.length) for (const seg of sample(f(ea), brk(ea))) curves.push({ pts: seg, color: c.hex, aci: c.aci, width: 1.3, dash: '6 3', id: d.id });
-      legend.push({ label: `${d.name} (${fmtNOut(num(d.U), 3)} kV)${ea.length ? tOut(' — kesikli: toprak') : ''}`, color: c.hex, aci: c.aci });
+      legend.push({ label: `${d.name} (${fmtN(num(d.U), 3)} kV)${ea.length ? tOut(' — kesikli: toprak') : ''}`, color: c.hex, aci: c.aci });
       for (const s of ph) if (s.idmt) tmax = Math.max(tmax, Math.min(1e4, stageTime(s, s.Ip * Math.max(s.gt, 1.05)).t));
     } else if (d.kind === 'fuse') {
       const cc = pointsCurves(d);
@@ -485,7 +486,7 @@ export function chartModel(state, coord = coordinate(state)) {
       if (cc.min !== cc.max) bands.push({ lo: mn, hi: mx, color: c.hex });
       curves.push({ pts: mx, color: c.hex, aci: c.aci, width: 1.8, id: d.id });
       if (cc.min !== cc.max) curves.push({ pts: mn, color: c.hex, aci: c.aci, width: 1.2, dash: '4 3', id: d.id });
-      legend.push({ label: `${d.name} (${fmtNOut(num(d.U), 3)} kV)${cc.min !== cc.max ? tOut(' — kesikli: en erken') : ''}`, color: c.hex, aci: c.aci });
+      legend.push({ label: `${d.name} (${fmtN(num(d.U), 3)} kV)${cc.min !== cc.max ? tOut(' — kesikli: en erken') : ''}`, color: c.hex, aci: c.aci });
       for (const [, t] of [...cc.max, ...cc.min]) { tmax = Math.max(tmax, t); tmin = Math.min(tmin, t); }
     } else if (d.kind === 'lvcb') {
       const In = num(d.In);
@@ -505,14 +506,14 @@ export function chartModel(state, coord = coordinate(state)) {
         curves.push({ pts: L, color: c.hex, aci: c.aci, width: 1.2, dash: '4 3', id: d.id });
         tmax = Math.max(tmax, 3600);
       }
-      legend.push({ label: `${d.name} ${d.type === 'MCCB' ? `MCCB ${In} A, Ii ${num(d.Ii) || 10 * In} A` : `${d.curve || 'C'}${In}`} (${fmtNOut(num(d.U), 3)} kV)`, color: c.hex, aci: c.aci });
+      legend.push({ label: `${d.name} ${d.type === 'MCCB' ? `MCCB ${In} A, Ii ${num(d.Ii) || 10 * In} A` : `${d.curve || 'C'}${In}`} (${fmtN(num(d.U), 3)} kV)`, color: c.hex, aci: c.aci });
     } else if (d.kind === 'trafo') {
       const k = trafoCalc(d);
       if (!k) continue;
-      if (k.inrush) marks.push({ I: toB(k.inrush.I, k.U1), t: k.inrush.t, shape: 'x', color: c.hex, aci: c.aci, label: tOut('{dev} ani akım {k}·Ir', { dev: d.name, k: fmtNOut(k.inrush.k, 1) }) });
+      if (k.inrush) marks.push({ I: toB(k.inrush.I, k.U1), t: k.inrush.t, shape: 'x', color: c.hex, aci: c.aci, label: tOut('{dev} ani akım {k}·Ir', { dev: d.name, k: fmtN(k.inrush.k, 1) }) });
       marks.push({ I: toB(k.Ith1, k.U1), t: k.tk, shape: 'd', color: c.hex, aci: c.aci, label: tOut('{dev} ısıl (IEC 60076-5)', { dev: d.name }) });
       if (k.dyn) marks.push({ I: toB(k.Ith1 / SQ3, k.U1), t: k.tk, shape: 'o', color: c.hex, aci: c.aci, label: tOut('AG faz-toprak ×1/√3') });
-      legend.push({ label: `${d.name} ${fmtNOut(k.Sr * 1000, 0)} kVA ${fmtNOut(k.U1, 3)}/${fmtNOut(k.U2, 3)} kV uk %${fmtNOut(k.uk, 2)}${d.conn === 'Dyn' ? ' Dyn' : ''}`, color: c.hex, aci: c.aci, mark: true });
+      legend.push({ label: `${d.name} ${fmtN(k.Sr * 1000, 0)} kVA ${fmtN(k.U1, 3)}/${fmtN(k.U2, 3)} kV uk ${pctOut(fmtN(k.uk, 2))}${d.conn === 'Dyn' ? ' Dyn' : ''}`, color: c.hex, aci: c.aci, mark: true });
     }
   }
   for (const p of coord.pairs) {
@@ -533,7 +534,7 @@ export function chartAxes(m, w, h, { ml = 56, mr = 14, mt = 14, mb = 40 } = {}) 
   for (let e = Math.round(lt0); e <= Math.round(lt1); e++) for (let k = 1; k < 10; k++) { const v = k * 10 ** e; if (v > m.T1 * 1.0001) break; if (v >= m.T0 * 0.9999) yt.push({ v, major: k === 1 }); }
   return { X, Y, xt, yt, ml, mr, mt, mb, w, h };
 }
-export const tickA = (v) => (v >= 1e6 ? `${+(v / 1e6).toPrecision(3)}M` : v >= 1000 ? `${+(v / 1000).toPrecision(3)}k` : `${+v.toPrecision(3)}`.replace('.', decimalSep(getOutLang())));
+export const tickA = (v) => (v >= 1e6 ? `${+(v / 1e6).toPrecision(3)}M` : v >= 1000 ? `${+(v / 1000).toPrecision(3)}k` : `${+v.toPrecision(3)}`).replace('.', decimalSep(getOutLang()));
 export const tickT = (v) => `${+v.toPrecision(3)}`.replace('.', decimalSep(getOutLang()));
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -550,7 +551,7 @@ export function chartSvg(m, { w = 760, h = 520, dark = false } = {}) {
   for (const t of A.yt) o.push(`<line x1="${A.ml}" y1="${Y(t.v).toFixed(1)}" x2="${w - A.mr}" y2="${Y(t.v).toFixed(1)}" stroke="${grid}" stroke-width="${t.major ? 1 : 0.4}"/>`);
   for (const t of A.xt) if (t.major) o.push(`<text x="${X(t.v).toFixed(1)}" y="${h - A.mb + 14}" font-size="10" text-anchor="middle" fill="${fg}">${tickA(t.v)}</text>`);
   for (const t of A.yt) if (t.major) o.push(`<text x="${A.ml - 5}" y="${(Y(t.v) + 3).toFixed(1)}" font-size="10" text-anchor="end" fill="${fg}">${tickT(t.v)}</text>`);
-  o.push(`<text x="${(A.ml + w - A.mr) / 2}" y="${h - 8}" font-size="11" text-anchor="middle" fill="${fg}">${esc(tOut('Akım [A] — {u} kV tabanında', { u: fmtNOut(m.Ub, 3) }))}</text>`);
+  o.push(`<text x="${(A.ml + w - A.mr) / 2}" y="${h - 8}" font-size="11" text-anchor="middle" fill="${fg}">${esc(tOut('Akım [A] — {u} kV tabanında', { u: fmtN(m.Ub, 3) }))}</text>`);
   o.push(`<text x="13" y="${(A.mt + h - A.mb) / 2}" font-size="11" text-anchor="middle" fill="${fg}" transform="rotate(-90 13 ${(A.mt + h - A.mb) / 2})">${esc(tOut('Süre [s]'))}</text>`);
   o.push(`<clipPath id="pa"><rect x="${A.ml}" y="${A.mt}" width="${w - A.ml - A.mr}" height="${h - A.mt - A.mb}"/></clipPath><g clip-path="url(#pa)">`);
   for (const b of m.bands) {
@@ -610,7 +611,7 @@ export function chartEntities(m, { x = 0, y = 0, W = 180, H = 120, layer = LAYER
   for (const t of A.yt) if (t.major || A.yt.length < 40) line(x0, PY(t.v), x1, PY(t.v), { colorIndex: t.major ? 8 : 9 });
   for (const t of A.xt) if (t.major) text(tickA(t.v), PX(t.v), y0 - th * 1.4, th, 1, 2);
   for (const t of A.yt) if (t.major) text(tickT(t.v), x0 - th * 0.6, PY(t.v), th, 2, 2);
-  text(tOut('Akım [A] — {u} kV tabanında', { u: fmtNOut(m.Ub, 3) }), (x0 + x1) / 2, y + th * 0.6, th * 1.1, 1, 1);
+  text(tOut('Akım [A] — {u} kV tabanında', { u: fmtN(m.Ub, 3) }), (x0 + x1) / 2, y + th * 0.6, th * 1.1, 1, 1);
   text(tOut('Süre [s]'), x + th * 1.2, (y0 + y1) / 2, th * 1.1, 1, 2, { rotation: Math.PI / 2 });
   const clipT = (t) => Math.min(m.T1, Math.max(m.T0, t));
   for (const c of m.curves) {
@@ -638,29 +639,31 @@ export function chartEntities(m, { x = 0, y = 0, W = 180, H = 120, layer = LAYER
 
 // ---------------------------------------------------------------- PDF raporu (PdfDoc üzerinde vektörel grafik)
 const PTMM = 72 / 25.4;
+const DASH = (...pt) => pt.map((v) => v / PTMM); // kesik çizgi deseni punto olarak verilir
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return `${((n >> 16) & 255) / 255} ${((n >> 8) & 255) / 255} ${(n & 255) / 255}`.replace(/(\d\.\d{3})\d+/g, '$1'); };
 
-/** PdfDoc (src/pdfdoc.js) sayfasına grafik çizer; D.y'den başlar, yüksekliği h (mm) kadar ilerler */
+/**
+ * PdfDoc (src/pdfdoc.js) sayfasına grafik çizer; D.y'den başlar, yüksekliği h (mm) kadar ilerler.
+ * Yalnız ortak çizim arayüzü (path / text) kullanılır: DocxDoc'ta PDF işleç dizisi (D.ops) yoktur.
+ */
 export function drawChartPdf(D, m, { h = 95 } = {}) {
   if (m.error) { D.para(m.error, 9); return; }
   D.ensure(h + 4);
   const W = D.cw, top = D.y, left = D.ml;
   const A = chartAxes(m, W, h, { ml: 14, mr: 2, mt: 2, mb: 10 });
   const PX = (I) => left + A.X(I), PY = (t) => top - A.Y(t);
-  const n = (v) => (+(v * PTMM).toFixed(2)).toString();
-  const ops = D.ops;
-  const ln = (x1, y1, x2, y2, w = 0.15, col = '0 0 0', dash = '') => ops.push(`q ${col} RG ${n(w)} w ${dash ? `[${dash}] 0 d ` : ''}${n(x1)} ${n(y1)} m ${n(x2)} ${n(y2)} l S Q`);
-  const pl = (pts, w, col, dash = '') => { if (pts.length < 2) return; ops.push(`q ${col} RG ${n(w)} w 1 j ${dash ? `[${dash}] 0 d ` : ''}${pts.map(([a, b], i) => `${n(a)} ${n(b)} ${i ? 'l' : 'm'}`).join(' ')} S Q`); };
+  const ln = (x1, y1, x2, y2, w = 0.15, col = '0 0 0', dash = null) => D.path([[x1, y1], [x2, y2]], { w, stroke: col, dash });
+  const pl = (pts, w, col, dash = null) => D.path(pts, { w, stroke: col, dash, join: 1 });
   const x0 = left + A.ml, x1 = left + W - A.mr, y0 = top - h + A.mb, y1 = top - A.mt;
   for (const t of A.xt) ln(PX(t.v), y0, PX(t.v), y1, t.major ? 0.2 : 0.08, '0.75 0.78 0.82');
   for (const t of A.yt) ln(x0, PY(t.v), x1, PY(t.v), t.major ? 0.2 : 0.08, '0.75 0.78 0.82');
-  ops.push(`q 0 0 0 RG ${n(0.3)} w ${n(x0)} ${n(y0)} ${n(x1 - x0)} ${n(y1 - y0)} re S Q`);
+  D.path([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], { w: 0.3, close: true });
   for (const t of A.xt) if (t.major) D.text(PX(t.v), y0 - 3.2, tickA(t.v), 6.5, { align: 'center' });
   for (const t of A.yt) if (t.major) D.text(x0 - 1, PY(t.v) - 0.8, tickT(t.v), 6.5, { align: 'right' });
-  D.text((x0 + x1) / 2, top - h + 1.2, tOut('Akım [A] — {u} kV tabanında; düşey: süre [s]', { u: fmtNOut(m.Ub, 3) }), 7, { align: 'center' });
+  D.text((x0 + x1) / 2, top - h + 1.2, tOut('Akım [A] — {u} kV tabanında; düşey: süre [s]', { u: fmtN(m.Ub, 3) }), 7, { align: 'center' });
   const clipT = (t) => Math.min(m.T1, Math.max(m.T0, t));
-  for (const v of m.vlines) ln(PX(v.I), y0, PX(v.I), y1, 0.25, rgb('#c08000'), '1.5 1');
-  for (const c of m.curves) pl(c.pts.filter(([I]) => I >= m.I0 && I <= m.I1).map(([I, t]) => [PX(I), PY(clipT(t))]), c.dash ? 0.3 : 0.45, rgb(darken(c.color)), c.dash ? '2 1.2' : '');
+  for (const v of m.vlines) ln(PX(v.I), y0, PX(v.I), y1, 0.25, rgb('#c08000'), DASH(1.5, 1));
+  for (const c of m.curves) pl(c.pts.filter(([I]) => I >= m.I0 && I <= m.I1).map(([I, t]) => [PX(I), PY(clipT(t))]), c.dash ? 0.3 : 0.45, rgb(darken(c.color)), c.dash ? DASH(2, 1.2) : null);
   for (const k of m.marks) {
     if (k.I < m.I0 || k.I > m.I1) continue;
     const cx = PX(k.I), cy = PY(clipT(k.t)), s = 1.1, col = rgb(darken(k.color));

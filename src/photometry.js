@@ -13,7 +13,7 @@
 // C katlama, I(C, γ) enterpolasyonu ve 3B nokta hesabı src/light/illum.js çekirdeğindedir; bu modül eski API'yi korur.
 import { ocsMatrix, planMul, wcsPoint } from './ocs.js';
 import { foldC, intensityC, prepareInstance, contribution, measureSpec } from './light/illum.js';
-import { t, tc } from './i18n.js';
+import { t, tc, decimalSep, getOutLang } from './i18n.js';
 export { foldC };
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
@@ -470,8 +470,8 @@ function chain(segs) {
   return lines;
 }
 
-/** Çizim üzerindeki aydınlık düzeyi yazısı: ≥ 10 lx tam sayı, altı bir ondalık (virgüllü) */
-export function fmtLux(v) { return v >= 9.95 ? String(Math.round(v)) : v.toFixed(1).replace('.', ','); }
+/** Çizim üzerindeki aydınlık düzeyi yazısı: ≥ 10 lx tam sayı, altı bir ondalık (belge dilinin ayırıcısıyla) */
+export function fmtLux(v) { return v >= 9.95 ? String(Math.round(v)) : v.toFixed(1).replace('.', decimalSep(getOutLang())); }
 
 /**
  * Çizime yazılacak nesneler: ızgara değerleri (TEXT, ortalı), eş aydınlık eğrileri (LWPOLYLINE) ve etiketleri, özet (MTEXT).

@@ -16,6 +16,7 @@ import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { publishLightResult } from '../ext-api.js'; // d2y/lightviz: sahte renk / izolüks / fotometrik katı
 import { t, tOut, tn, N_, numLocale, getOutLang, parseNum } from '../i18n.js';
 import { blockText } from '../symtext.js';
+import { todayIso } from '../i18nout.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'photometry';
@@ -405,7 +406,7 @@ function openDialog() {
       const single = last.used.length === 1 ? last.used[0] : null;
       const hU = Math.abs(last.zMax - last.zMin) < 1e-9 ? last.zMin - +P.wp : null;
       const run = {
-        name: P.name || tOut('Alan'), date: new Date().toISOString().slice(0, 10),
+        name: P.name || tOut('Alan'), date: todayIso(),
         file: last.used.map((u) => u.file).join(', '), lum: last.used.map((u) => `${last.used.length > 1 ? `${u.id}: ` : ''}${u.name || '—'}${last.used.length > 1 ? ` ×${u.n}` : ''}`).join('; '),
         format: [...new Set(last.R.instances.map((i) => i.type.ph.format))].join('/'),
         phi: single ? single.phi : null, nLum: last.R.instances.length, Hm: hU != null ? last.zMin : null, wp: +P.wp, h: hU, hText: hU != null ? null : `${fmtRange(last.zMin - +P.wp, last.zMax - +P.wp, fmt)}`,

@@ -16,6 +16,8 @@ import { PACK, setTxInputResolver } from '../rules/mvcable.js';
 import SAMPLES from '../../data/mvcable/ornek-kablolar-kurgusal.json' with { type: 'json' };
 // t yerel değişken adlarıyla çakışmasın diye tUi; iec60287 etiketleri N_ işaretli kaynak metindir
 import { t as tUi, tOut as tOutDoc } from '../i18n.js';
+import { toOut } from '../i18nout.js';
+import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 const tLabels = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, tUi(v)]));
 import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { tData } from '../i18n-data.js';
@@ -323,16 +325,28 @@ registerReportSection((D, ctx = {}) => {
   const rows = [];
   for (const s of st.studies) {
     const r = rateCable(s.cable, s.inst);
-    if (!r.ok) { rows.push([s.name, '—', r.errors.join('; '), '', '', '']); continue; }
+    if (!r.ok) {
+      const msg = r.errors.map((e) => toOut(e)).join('; ');
+      rows.push([s.name, '—', msg, '', '', '']);
+      sectionFailed(ctx, `${tOut('OG kablo akım taşıma kapasitesi — IEC 60287')} (${s.name}): ${msg}`);
+      continue;
+    }
     const nm = neherMcGrath(r, { LF: s.nm?.LF, delta: s.nm?.delta, rho: s.inst.rhoSoil, L: s.inst.L });
     rows.push([s.name, `${s.cable.cores}×${s.cable.S} mm² ${s.cable.mat}, ${s.cable.U0}/${s.cable.U} kV`, `${tOutDoc(INSTALLS[r.install])}, ${t4MethodText(r, tOutDoc)}, θ0 ${f(r.theta0, 0)} °C`,
       `R ${f(r.R * 1e6, 2)} µΩ/m; λ1 ${f(r.lambda1, 4)}; T1 ${f(r.T1, 3)} T3 ${f(r.T3, 3)} T4 ${f(r.T4, 3)}`, `${f(r.I, 0)} A`, nm ? `${f(nm.I, 0)} A` : '—']);
   }
   D.table([{ t: tOut('Etüt'), w: 14 }, { t: tOut('Kablo'), w: 18 }, { t: tOut('Kurulum'), w: 22 }, { t: tOut('Ara değerler'), w: 26 }, { t: 'I (IEC)', w: 10, align: 'right' }, { t: 'I (N-M)', w: 10, align: 'right' }], rows, { pt: 7 });
   const tx = st.tx;
-  const r = simulateCycle(txInput(tx));
+  const txi = txInput(tx), r = simulateCycle(txi), txTitle = tOut('Trafo yüklenmesi ve ısıl yaşlanma — IEC 60076-7');
+  // trafo verisi hiç girilmemişse (yalnız kablo etüdü) bölüm yazılmaz; kısmen girilmişse hesaplanamadığı bildirilir
+  if (!r.ok && (+tx.Sr > 0 || +tx.peakKVA > 0 || +txi.params?.R > 0)) {
+    const msg = r.errors.map((e) => toOut(e)).join('; ');
+    D.heading(txTitle, 2);
+    D.para(tOut('Hesap yapılamadı: {v}', { v: msg }), 9, { color: '0.78 0.1 0.1' });
+    sectionFailed(ctx, `${txTitle}: ${msg}`);
+  }
   if (r.ok) {
-    D.heading(tOut('Trafo yüklenmesi ve ısıl yaşlanma — IEC 60076-7'), 2);
+    D.heading(txTitle, 2);
     D.kv([
       [tOut('Soğutma / sınıf'), `${COOLING[r.params.cooling].label}; ${LIMITS[r.cls].label}, ${LOADING_TYPES[r.loading]}`],
       [tOut('Parametreler'), `R ${f(r.params.R, 2)}; Δθor ${f(r.params.dThetaOr, 1)} K; Δθhr ${f(r.params.dThetaHr, 1)} K; x ${r.params.x}; y ${r.params.y}; k11 ${r.params.k11}; k21 ${r.params.k21}; k22 ${r.params.k22}; τo ${r.params.tauO} min; τw ${r.params.tauW} min`],
@@ -340,7 +354,8 @@ registerReportSection((D, ctx = {}) => {
       [tOut('Kaynak'), `${TREFS.model}; ${TREFS.ageing}; ${TREFS.limits}`],
     ], 8.5, 34);
     for (const c of r.checks) D.para(`${c.label}: ${f(c.value, 2)}${c.limit == null ? tOut(' (sınır yok)') : tOut(' / sınır {limit} → {v}', { limit: f(c.limit, 2), v: c.ok ? tOut('UYGUN') : tOut('UYGUN DEĞİL') })}`, 8, { gap: 0.3 });
-    for (const w of r.warnings) D.para(tOut('Uyarı: {v}', { v: w }), 8, { color: '0.55 0.4 0.05', gap: 0.3 });
+    sectionErrors(ctx, txTitle, r.checks.filter((c) => c.limit != null && !c.ok).map((c) => ({ severity: 'error', text: `${toOut(c.label)}: ${f(c.value, 2)} > ${f(c.limit, 2)}` })));
+    for (const w of r.warnings) D.para(tOut('Uyarı: {v}', { v: toOut(w) }), 8, { color: '0.55 0.4 0.05', gap: 0.3 });
   }
   D.para(tOut('Kabuller: {v}', { v: tOut(NOTE_CABLE) + ' ' + tOut(NOTE_TX) }), 7.4, { color: '0.3 0.3 0.35' });
 });

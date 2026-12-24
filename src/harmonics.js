@@ -10,6 +10,8 @@
 //   FHL = Σ(Ih/I1)²h² / Σ(Ih/I1)²  (h = 1…50);  Imax(pu) = √(PLL-R(pu) / (1 + FHL·PEC-R(pu)))
 import { harmFindings, reportFinding } from './rules/calcfind.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { pctOut } from './i18nout.js';
+import { csvRow, csvDec } from './csvout.js';
 
 // analyze() iletileri (errors / warnings, yük ve kablo devresi adları) hem diyalogda hem PDF raporunda gösterilir:
 // N_ ile işaretlenir, tl() o anki dilde çevirir — varsayılan arayüz dili (t, sayılar fmtUI); harmonicsReport
@@ -503,10 +505,10 @@ export function parseSpectrumCsv(text) {
 
 /** Sonuç tablosu CSV (; ayırıcı, ondalık virgül) */
 export function resultsCsv(r) {
-  const n = (v, d) => (v == null || !Number.isFinite(v) ? (v === Infinity ? '∞' : '') : v.toFixed(d).replace('.', ','));
-  const out = [tOut('h;f [Hz];Ih [A];Ih/I1 [%];Ih/IL [%];IEEE 519 sınırı [% IL];|Z(h)| [Ω];Büyütme |Z|/|Zs|;Vh [V];Vh/U1 [%];IEEE 519 sınırı [%]')];
-  for (const x of r.rows) out.push([x.h, n(x.h * r.f, 0), n(x.I, 3), n(x.pctI1, 3), n(x.pctIL, 3), n(x.lim, 2), n(x.Z, 6), n(x.amp, 3), n(x.V, 3), n(x.pctV, 3), n(x.vlim, 1)].join(';'));
-  out.push(`THDi [%];${n(r.THDi, 3)}`, `TDD [%];${n(r.TDD, 3)}`, `THDv [%];${n(r.THDv, 3)}`);
+  const n = (v, d) => (v == null || !Number.isFinite(v) ? (v === Infinity ? '∞' : '') : v.toFixed(d).replace('.', csvDec()));
+  const out = [csvRow(tOut('h;f [Hz];Ih [A];Ih/I1 [%];Ih/IL [%];IEEE 519 sınırı [% IL];|Z(h)| [Ω];Büyütme |Z|/|Zs|;Vh [V];Vh/U1 [%];IEEE 519 sınırı [%]').split(';'))];
+  for (const x of r.rows) out.push(csvRow([x.h, n(x.h * r.f, 0), n(x.I, 3), n(x.pctI1, 3), n(x.pctIL, 3), n(x.lim, 2), n(x.Z, 6), n(x.amp, 3), n(x.V, 3), n(x.pctV, 3), n(x.vlim, 1)]));
+  out.push(csvRow(['THDi [%]', n(r.THDi, 3)]), csvRow(['TDD [%]', n(r.TDD, 3)]), csvRow(['THDv [%]', n(r.THDv, 3)]));
   return out.join('\r\n') + '\r\n';
 }
 
@@ -706,7 +708,7 @@ export function harmonicEntities(r, { at = [0, 0], th = 2.5, layer = LAYER, titl
   const rowH = th * 1.6;
   const tRows = [cols.map((c) => c[0]), ...bars.map((b) => [b.h, f(b.I, 2), f(b.pctI1, 2), f(b.pctIL, 2), b.lim != null ? f(b.lim, 2) + (b.okI ? '' : ' !') : '—',
     f(b.Z, 5), f(b.pctV, 2) + (b.okV ? '' : ' !'), b.vlim != null ? f(b.vlim, 1) : '—'])];
-  tRows.push(['', `THDi %${f(r.THDi, 2)}`, '', `TDD %${f(r.TDD, 2)}`, '', `THDv %${f(r.THDv, 2)}`, '', '']);
+  tRows.push(['', `THDi ${pctOut(f(r.THDi, 2))}`, '', `TDD ${pctOut(f(r.TDD, 2))}`, '', `THDv ${pctOut(f(r.THDv, 2))}`, '', '']);
   const tTop = ty;
   for (const row of tRows) {
     let cx = tx;
@@ -727,9 +729,9 @@ export function summaryLines(r) {
   const n = r.net;
   const out = [];
   out.push(`Un = ${f(r.Un, 0)} V, Sk = ${f(n.Sk, 2)} MVA (X1 = ${f(n.X1 * 1000, 3)} mΩ, R/X = ${f(n.RX, 3)}), Isc = ${f(n.Isc / 1000, 2)} kA`
-    + (r.cap ? `, Qc = ${f(r.cap.Qc, 1)} kVAr${r.cap.p ? `, p = %${f(r.cap.p * 100, 2)}` : ''}` : ''));
+    + (r.cap ? `, Qc = ${f(r.cap.Qc, 1)} kVAr${r.cap.p ? `, p = ${pctOut(f(r.cap.p * 100, 2))}` : ''}` : ''));
   out.push(`I1 = ${f(r.I1, 1)} A, IL = ${f(r.IL, 1)} A${r.ILassumed ? tOut(' (kabul: IL = I1)') : ''}, Irms = ${f(r.Irms, 1)} A — ${tOut('toplama: {law}', { law: r.law === 'iec' ? 'IEC 61000-3-6 (α)' : tOut('aritmetik') })}`);
-  out.push(`THDi = %${f(r.THDi, 2)}, TDD = %${f(r.TDD, 2)}${r.ieee.cls ? tOut(' (sınır %{lim}, Isc/IL = {ratio} → {cls})', { lim: f(r.ieee.cls.tdd, 1), ratio: f(r.ieee.ratio, 1), cls: r.ieee.cls.label }) : ''}, THDv = %${f(r.THDv, 2)}${r.ieee.vlim ? tOut(' (sınır %{lim})', { lim: f(r.ieee.vlim.thd, 1) }) : ''}`);
+  out.push(`THDi = ${pctOut(f(r.THDi, 2))}, TDD = ${pctOut(f(r.TDD, 2))}${r.ieee.cls ? tOut(' (sınır %{lim}, Isc/IL = {ratio} → {cls})', { lim: f(r.ieee.cls.tdd, 1), ratio: f(r.ieee.ratio, 1), cls: r.ieee.cls.label }) : ''}, THDv = ${pctOut(f(r.THDv, 2))}${r.ieee.vlim ? tOut(' (sınır %{lim})', { lim: f(r.ieee.vlim.thd, 1) }) : ''}`);
   if (r.res) out.push(tOut('Paralel rezonans h_r = {hr} (fr = {fr} Hz)', { hr: f(r.res.hr, 2), fr: f(r.res.fr, 0) }) + (r.res.hs ? tOut(', filtre seri rezonansı h_s = {hs}', { hs: f(r.res.hs, 2) }) : ''));
   out.push(`K = FHL = ${f(r.tr.FHL, 3)}${r.tr.Imax != null && Number.isFinite(r.tr.Imax) ? `, Imax = ${f(r.tr.Imax, 3)} pu (PEC-R = ${f(r.tr.PECR, 3)})` : ''}; ${tOut('nötr IN = {IN} A (IN/Ifaz = {ratio})', { IN: f(r.neutral.IN, 1), ratio: f(r.neutral.ratio, 2) })}`);
   return out;
@@ -845,7 +847,7 @@ export function harmonicsReport(D, st, ctx = {}) {
   if (c) {
     const a = c.e2024, b = c.e2009;
     const aTxt = a ? (a.outOfTable ? tOut('THDi3n = %{x} > %50: Tablo E.52.1 dışı — 523.6.3\'e göre ayrıca değerlendirin', { x: f(a.x, 1) })
-      : `THDi3n = √ΣI3n²/I1 = %${f(a.x, 1)}${a.row ? tOut(' → satır %{row}', { row: a.row }) : ''}: ${tOut('k = {k} (nötr = faz kesiti) → IzB ≥ IL/k = {iz} A; nötr yarı kesit: {half}', { k: f(a.kEq, 2), iz: f(a.IzEq, 1), half: a.kHalf ? `k = ${f(a.kHalf, 2)} → IzB ≥ ${f(a.IzHalf, 1)} A` : tOut('uygulanamaz (NA)') })}`) : '—';
+      : `THDi3n = √ΣI3n²/I1 = ${pctOut(f(a.x, 1))}${a.row ? tOut(' → satır %{row}', { row: a.row }) : ''}: ${tOut('k = {k} (nötr = faz kesiti) → IzB ≥ IL/k = {iz} A; nötr yarı kesit: {half}', { k: f(a.kEq, 2), iz: f(a.IzEq, 1), half: a.kHalf ? `k = ${f(a.kHalf, 2)} → IzB ≥ ${f(a.IzHalf, 1)} A` : tOut('uygulanamaz (NA)') })}`) : '—';
     D.para(tOut('Kablo — {name} (I1 = {i1} A, Irms = {irms} A, IN = {IN} A):', { name: c.name, i1: f(c.I1, 1), irms: f(c.Irms, 1), IN: f(c.IN, 1) }), 8.8, { bold: true, gap: 0.3 });
     D.para(tOut('IEC 60364-5-52:2009/AMD1:2024 Ek E (E.52.1: IL ≤ k·IzB): {txt}.', { txt: aTxt }), 8.5, { indent: 3, gap: 0.3 });
     if (b) D.para(b.basis === 'phase' ? tOut('AMD1 öncesi Ek E tablosu (bilgi): h3 = I3n/Ifaz = %{h3} → faz akımına göre, k = {k} → boyutlandırma akımı {i} A.', { h3: f(b.h3, 1), k: f(b.k, 2), i: f(b.Isize, 1) }) : tOut('AMD1 öncesi Ek E tablosu (bilgi): h3 = I3n/Ifaz = %{h3} → nötr akımına göre, k = {k} → boyutlandırma akımı {i} A.', { h3: f(b.h3, 1), k: f(b.k, 2), i: f(b.Isize, 1) }), 8.5, { indent: 3, gap: 0.8 });

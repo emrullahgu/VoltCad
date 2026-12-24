@@ -13,6 +13,7 @@ import { thermalAnalysis, fillDefaults as thermalDefaults } from './thermal.js';
 import { modelFromAnalysis, collisions25d, deviceHeights, extraLossRows, heatDensity } from './cabinet/checks.js';
 import { CABCHECK_CODES } from './rules/cabinet.js';
 import { t, tOut, tcOut, numLocale, getOutLang, decimalSep, tn } from './i18n.js';
+import { csvRow, csvCell, csvCellQ } from './csvout.js';
 
 // ---------------------------------------------------------------- sabitler ve başvurular
 
@@ -846,9 +847,8 @@ export function bomRows(A) {
   for (const [k, n] of dev) out.push({ item: k, qty: n, unit: tcOut('birim', 'ad') });
   return out;
 }
-export function bomCsv(A, sep = ';') {
-  const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
-  return [tOut('Kalem'), tOut('Miktar'), tOut('Birim')].map(q).join(sep) + '\r\n' + bomRows(A).map((r) => [q(r.item), String(r.qty).replace('.', ','), q(r.unit)].join(sep)).join('\r\n') + '\r\n';
+export function bomCsv(A) {
+  return [[tOut('Kalem'), tOut('Miktar'), tOut('Birim')], ...bomRows(A).map((r) => [r.item, r.qty, r.unit])].map((r) => csvRow(r, (v) => (typeof v === 'number' ? csvCell(v) : csvCellQ(v)))).join('\r\n') + '\r\n';
 }
 
 // ---------------------------------------------------------------- 2B ön görünüş (blok + lejant + ölçüler)

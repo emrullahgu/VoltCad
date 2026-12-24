@@ -25,6 +25,8 @@ import { DEFAULT_REGS, parseRegsJson, DURUM_TR, REG_KINDS } from '../net/dgregs.
 import { cableLookup } from './loadflow.js';
 import { t, tn, tOut, numLocale, getOutLang } from '../i18n.js';
 import { tData, tName } from '../i18n-data.js';
+import { pctOut, toOut } from '../i18nout.js';
+import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
 const KEY = 'gridconn';
 let fallback = null;
@@ -335,8 +337,8 @@ registerReportSection((D, ctx = {}) => {
   const raw = H?.project?.()?.ext?.[KEY];
   if (!raw || raw.report === false) return;
   let r;
-  try { r = computeGridConn(ctx.list ? { project: { ...H.project(), list: ctx.list, source: ctx.src ?? H.project().source } } : {}); } catch (err) { D.para(tOut('GES bağlantı değerlendirmesi yapılamadı: {message}', { message: err.message }), 9); return; }
-  if (r?.A?.dg?.length) dgReport(D, r.A);
+  try { r = computeGridConn(ctx.list ? { project: { ...H.project(), list: ctx.list, source: ctx.src ?? H.project().source } } : {}); } catch (err) { const msg = tOut('GES bağlantı değerlendirmesi yapılamadı: {message}', { message: err.message }); D.para(msg, 9); sectionFailed(ctx, msg); return; }
+  if (r?.A?.dg?.length) { dgReport(D, r.A); sectionErrors(ctx, tOut('Bağlantı Görüşü Ön Değerlendirmesi (GES / BESS)'), r.A.issues, toOut); }
 });
 
 /** Rapor bölümü (PdfDoc) — test edilebilir */
@@ -349,12 +351,12 @@ export function dgReport(D, A) {
     [tOut('Temel işletme modu'), A.mode?.name || tOut('normal')],
     [tOut('Durumlar'), tOut('{ref}; {maxgen}; {normal}{v} (en düşük yük %{minLoad}, en yüksek %{maxLoad})', { ref: CASES.ref, maxgen: CASES.maxgen, normal: CASES.normal, v: A.cases.charge ? `; ${CASES.charge}` : '', minLoad: f(st.minLoad, 0), maxLoad: f(st.maxLoad, 0) })],
     [tOut('Üretim'), tOut('ΣSr {Sr} kVA; Pmax {Pmax} kW (FV {pv} kW, BESS {storage} kW)', { Sr: f(A.totals.Sr, 1), Pmax: f(A.totals.Pmax, 1), pv: f(A.totals.pv, 1), storage: f(A.totals.storage, 1) })],
-    [tOut('Bağlantı noktası'), A.pcc ? `${A.pcc.name} (${A.pcc.level}) — ΔU %${f(A.pcc.rise, 3)}${A.pcc.approx != null ? tOut(', yaklaşık %{approx}', { approx: f(A.pcc.approx, 3) }) : ''}` : '—'],
+    [tOut('Bağlantı noktası'), A.pcc ? `${A.pcc.name} (${A.pcc.level}) — ΔU ${pctOut(f(A.pcc.rise, 3))}${A.pcc.approx != null ? tOut(', yaklaşık %{approx}', { approx: f(A.pcc.approx, 3) }) : ''}` : '—'],
     [tOut('Şebekeye verilen'), A.export ? `${f(A.export.P, 1)} kW${A.export.limit != null ? tOut(' (sınır {limit} kW)', { limit: f(A.export.limit, 1) }) : ''}` : '—'],
     [tOut('Kural kümesi'), `${A.regs.name}${A.regs.date ? ` (${A.regs.date})` : ''} — ${DURUM_TR[A.regs.status] || A.regs.status}`],
   ], 8.5, 40);
   D.table([{ t: tOut('Kaynak'), w: 22 }, { t: tOut('Tür'), w: 16 }, { t: tOut('Bara'), w: 16 }, { t: 'Sr kVA', w: 11, align: 'right' }, { t: 'P kW', w: 11, align: 'right' }, { t: 'cos φ', w: 9, align: 'right' }, { t: 'Ik A (k·Ir)', w: 15, align: 'right' }],
-    A.dg.map((d) => [d.name, d.kindLabel || d.kind, d.busName || '—', f(d.Sr, 1), f(d.Pmax, 1), f(d.pf, 2), `${f(d.Ilim, 0)} (${f(d.k, 2)})`]), { pt: 7.5 });
+    A.dg.map((d) => [d.name, toOut(d.kindLabel) || d.kind, d.busName || '—', f(d.Sr, 1), f(d.Pmax, 1), f(d.pf, 2), `${f(d.Ilim, 0)} (${f(d.k, 2)})`]), { pt: 7.5 });
   D.table([{ t: tOut('Bara'), w: 30 }, { t: 'U ref %', w: 14, align: 'right' }, { t: tOut('U üretim %'), w: 14, align: 'right' }, { t: 'ΔU %', w: 12, align: 'right' }, { t: tOut('U normal %'), w: 14, align: 'right' }, { t: tOut('U şarj %'), w: 14, align: 'right' }],
     A.buses.map((b) => [b.name, f(b.Uref, 2), f(b.Ugen, 2), f(b.rise, 3), f(b.Unormal, 2), f(b.Ucharge, 2)]), { pt: 7.5 });
   const rev = [...A.reverse.sources.filter((s) => s.reverse).map((s) => [s.name, f(s.Pnormal, 1), f(s.P, 1), f(s.loading, 0)]), ...A.reverse.branches.filter((b) => b.reverse).map((b) => [b.name, f(b.Pnormal, 1), f(b.Pgen, 1), '—'])];
@@ -364,8 +366,8 @@ export function dgReport(D, A) {
       A.sc.buses.map((b) => [b.name, f(b.Ik3a / 1000, 2), f(b.Ik3b / 1000, 2), f(b.convShare == null ? null : b.convShare * 100, 1), f(b.Icn, 1), b.okAfter == null ? '—' : b.okAfter ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.5 });
   }
   D.table([{ t: tOut('Denetim'), w: 46 }, { t: tOut('Sınır'), w: 14, align: 'right' }, { t: tOut('Bulunan'), w: 14, align: 'right' }, { t: tOut('Sonuç'), w: 22 }],
-    A.checks.filter((c) => c.enabled).map((c) => [`${c.id} ${c.label}`, c.value == null ? '—' : `${f(c.value, 2)} ${c.unit}`, c.actual == null ? '—' : `${f(c.actual, 2)} ${c.unit}`, c.ok == null ? (c.note || tOut('denetlenmedi')) : c.ok ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.2 });
-  for (const i of A.issues.filter((x) => x.severity === 'error' || x.severity === 'warning').slice(0, 25)) D.para(tOut('{sev}: {text}', { sev: i.severity === 'error' ? tOut('Hata') : tOut('Uyarı'), text: i.textOut ?? i.text }), 7.8);
+    A.checks.filter((c) => c.enabled).map((c) => [`${c.id} ${toOut(c.label)}`, c.value == null ? '—' : `${f(c.value, 2)} ${c.unit}`, c.actual == null ? '—' : `${f(c.actual, 2)} ${c.unit}`, c.ok == null ? (toOut(c.note) || tOut('denetlenmedi')) : c.ok ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.2 });
+  for (const i of A.issues.filter((x) => x.severity === 'error' || x.severity === 'warning')) D.para(tOut('{sev}: {text}', { sev: i.severity === 'error' ? tOut('Hata') : tOut('Uyarı'), text: toOut(i.textOut ?? i.text) }), 7.8);
   D.para(tOut('Yöntem: {rise}; {inv}; {sc}; {en50160}. Eşik değerleri kullanıcı doğrulamalıdır.', { rise: DG_REFS.rise, inv: DG_REFS.inv, sc: DG_REFS.sc, en50160: DG_REFS.en50160 }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }
 

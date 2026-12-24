@@ -23,6 +23,8 @@ import { compute, costState, refreshCostView } from './boqcost.js';
 import { lookup as catalogLookup, S as CAT } from './catalog.js';
 import { state as reportsState } from './reports.js';
 import { t, tOut } from '../i18n.js';
+import { itemOut, todayIso } from '../i18nout.js';
+import { DocxDoc, DOCX_MIME } from '../docx.js';
 
 const KEY = 'budget';
 
@@ -95,7 +97,7 @@ export function makeSpec(id = null, { spec = null, form = null } = {}) {
   const res = buildSpec({
     lines: cost.lines, state: st, spec: tpl.spec, links: catalogLinks(P.list || [], modelInserts(), P.source || null, lookup),
     lookup, records,
-    meta: { project: baseName(H), date: new Date().toLocaleDateString('tr-TR'), author: st2.author || '', title: tpl.form?.title || '', currency: st.currency },
+    meta: { project: baseName(H), date: todayIso(), author: st2.author || '', title: tpl.form?.title || '', currency: st.currency },
   });
   res.form = tpl.form || null;
   return res;
@@ -120,8 +122,9 @@ registerReportSource(SPEC_SOURCE, {
 });
 
 // ---------------- çıktılar ----------------
-async function saveSpecPdf(res) {
+async function saveSpecPdf(res, word = false) {
   const H = getHost();
+  if (word) { await H.saveBlob(`${baseName(H)}_sartname.docx`, new Blob([await specPdf(res, { Doc: DocxDoc })], { type: DOCX_MIME }), DOCX_MIME, [{ name: t('Word belgesi'), extensions: ['docx'] }]); return; }
   const bytes = await specPdf(res);
   await H.saveBlob(`${baseName(H)}_sartname.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
 }
@@ -132,7 +135,7 @@ async function saveSpecText(res) {
 async function saveSpecXlsx(res) {
   const H = getHost();
   const bytes = writeXlsx([{ name: tOut('Şartname'), rows: specTableRows(res), freeze: true, autoFilter: true, widths: [8, 14, 30, 34, 10, 8, 24, 10, 50, 90, 16, 50] },
-    { name: tOut('Uyarılar'), rows: [[tOut('Madde'), tOut('Kalem'), tOut('Uyarı')], ...res.warnings.map((w) => [w.no, w.item, w.text])] }], { title: res.title });
+    { name: tOut('Uyarılar'), rows: [[tOut('Madde'), tOut('Kalem'), tOut('Uyarı')], ...res.warnings.map((w) => [w.no, itemOut(w), w.text])] }], { title: res.title });
   await H.saveBlob(`${baseName(H)}_sartname.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: t('Excel çalışma kitabı'), extensions: ['xlsx'] }]);
 }
 /** Seçili şablonu rapor yöneticisine (RAPORLAR) projeye özel şablon olarak ekler ve seçer */
@@ -196,6 +199,7 @@ export async function specFlow() {
         h('button', { class: 'btn', type: 'button', onclick: () => guard(() => { const id = addToReports(); H.toast(t('"{id}" rapor yöneticisine eklendi (RAPORLAR)', { id })); }, t('Rapor')) }, t('Rapor kitabına ekle')),
         h('button', { class: 'btn', type: 'button', onclick: () => guard(() => saveSpecXlsx(res), 'XLSX') }, 'XLSX'),
         h('button', { class: 'btn', type: 'button', onclick: () => guard(() => saveSpecText(res), t('Metin')) }, t('Metin')),
+        h('button', { class: 'btn', type: 'button', onclick: () => guard(() => saveSpecPdf(res, true), 'Word') }, 'Word'),
         h('button', { class: 'btn primary', type: 'button', onclick: () => guard(() => saveSpecPdf(res), 'PDF') }, 'PDF'),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(res); close(); } }, t('Kapat'))));
     draw();

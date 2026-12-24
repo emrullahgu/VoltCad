@@ -18,6 +18,7 @@ import { DEFAULTS as LPS_DEFAULTS } from './lightning.js';
 import { calcInputChanged } from './findings.js';
 import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { tData } from '../i18n-data.js';
+import { toOut, todayIso } from '../i18nout.js';
 
 registerEarthLpPack();
 export { EARTHLP_PACK };
@@ -129,7 +130,7 @@ function methodDialog() {
       const shown = { surum: tData(prof.surum || ''), kaynak_madde: tData(prof.kaynak_madde || '') }; // gösterilen metin aynen geri yazılırsa kaynak metin saklanır
       const field = (k, label, val) => h('input', { type: 'text', value: val || '', 'data-em': k, oninput: (e) => { cur()[k] = e.target.value === shown[k] ? prof[k] : e.target.value; persist(); } });
       const ver = h('input', { type: 'checkbox', checked: prof.kullanici_dogruladi, 'data-em': 'verified', onchange: (e) => {
-        const o = cur(); o.kullanici_dogruladi = e.target.checked; o.dogrulama_tarihi = e.target.checked ? new Date().toISOString().slice(0, 10) : null; persist(); build();
+        const o = cur(); o.kullanici_dogruladi = e.target.checked; o.dogrulama_tarihi = e.target.checked ? todayIso() : null; persist(); build();
       } });
       const preview = h('div', { class: 'result', 'data-em': 'preview' });
       const showPreview = (p) => {
@@ -380,7 +381,7 @@ registerReportSection((D, ctx = {}) => {
   const lt = getHost()?.project?.()?.ext?.[LKEY];
   if (sel.required && sel.cls && lt?.cls) D.para(tOut('YK penceresindeki LPS sınıfı: {cls} (risk analizi önerisi: {cls2})', { cls: lt.cls, cls2: sel.cls }), 8.5, { gap: 0.6 });
   if (!r.tolerable) ctx.issues?.push(tOut('Yıldırım risk analizi: R1 = {v} > RT = {v2} (mevcut önlemlerle)', { v: E(r.R1), v2: E(r.RT) }));
-  for (const w of r.warnings) D.para(tOut('Uyarı: ') + w, 8, { color: WARNC, gap: 0.4 });
+  for (const w of r.warnings) D.para(tOut('Uyarı: ') + toOut(w), 8, { color: WARNC, gap: 0.4 });
   D.para(tOut(NOTE_SRC), 7.6, { color: '0.3 0.3 0.35' });
 });
 

@@ -12,6 +12,7 @@
 import { round, rowKey } from '../boqcost.js';
 import { unitFactor, unitLabel, currencyCode, fold } from '../prices.js';
 import { t } from '../i18n.js';
+import { todayIso } from '../i18nout.js';
 
 export const CONTRACT_VERSION = 1;
 let seq = 0;
@@ -110,7 +111,7 @@ export function freezeContract(cost, o = {}) {
   const c = emptyContract(cost?.currency || 'TRY');
   c.name = str(o.name);
   c.includeWaste = o.includeWaste !== false;
-  c.frozenAt = o.date || new Date().toISOString().slice(0, 10);
+  c.frozenAt = o.date || todayIso();
   c.source = str(o.source, t('Keşif / maliyet (MALIYET)'));
   const skipped = [];
   let i = 0;

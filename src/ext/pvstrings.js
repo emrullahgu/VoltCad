@@ -17,6 +17,7 @@ import { registerPvPack, PV_PACK } from '../rules/pv-strings.js';
 import { t, tOut, tn, N_, numLocale, getOutLang } from '../i18n.js';
 import { recordText } from '../catalog.js';
 import { tName } from '../i18n-data.js';
+import { toOut } from '../i18nout.js';
 
 const KEY = 'pvstrings';
 let fallback = null;
@@ -312,7 +313,7 @@ export function reportSection(D, ctx = {}) {
     D.table([{ t: tOut('Kod'), w: 14 }, { t: tOut('Denetim'), w: 72 }, { t: tOut('Durum'), w: 14 }],
       r.checks.map((c) => ({ cells: [c.code, c.message, c.ok === true ? tOut('uygun') : c.ok === null ? tOut('denetlenmedi') : c.severity === 'error' ? tOut('UYGUN DEĞİL') : c.severity === 'warning' ? tOut('uyarı') : tOut('bilgi')], colors: [null, null, PDF_SEV[c.ok === true ? 'ok' : c.severity]] })), { pt: 7.2 });
     for (const c of r.checks) if (c.ok === false && c.severity === 'error') ctx.issues?.push(tOut('FV string ({name}): {message}', { name: d.name || d.id, message: c.message }));
-    for (const n of r.notes || []) D.para(tOut('Kabul: {note}', { note: n }), 7.6, { color: WARNC, gap: 0.3 });
+    for (const n of r.notes || []) D.para(tOut('Kabul: {note}', { note: toOut(n) }), 7.6, { color: WARNC, gap: 0.3 });
     D.para(tOut(NOTE, NOTE_P), 7.4, { color: '0.3 0.3 0.35' });
   }
 }

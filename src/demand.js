@@ -13,6 +13,7 @@ import TR_PROFILE from '../data/demand/tr-ic-tesisler.json' with { type: 'json' 
 import GENERIC_PROFILE from '../data/demand/genel-sabit.json' with { type: 'json' };
 import SAMPLE_PROFILE from '../data/demand/ornek-kullanici.json' with { type: 'json' };
 import { t, tOut, numLocale, getOutLang } from './i18n.js';
+import { csvRow, csvCellQ } from './csvout.js';
 
 export const PROFILE_FORMAT = 'voltcad-demand-profile';
 
@@ -434,7 +435,7 @@ export function summaryCsv(sum) {
     rows.push([`${p.name} — ${p.profileName}`, tOut('Sınıf'), tOut('Adet'), tOut('Kurulu kW'), tOut('Yöntem'), 'k', tOut('Talep kW'), tOut('Açılım')]);
     for (const c of p.classes) rows.push(['', CLS[c.cls] || c.label, f(c.n, 0), f(c.P), MTH[c.method] || c.method, f(c.f, 3), f(c.Pd), c.textOut ?? c.text]);
   }
-  return '﻿' + rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  return '﻿' + rows.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
 
 export const REFS = {

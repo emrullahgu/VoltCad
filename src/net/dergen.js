@@ -35,6 +35,8 @@ import { converterSource } from '../sc60909.js';
 import { DEFAULT_REGS, applyRegOverrides, normalizeRegOverrides, normalizeRegs, regClause, DURUM_TR } from './dgregs.js';
 import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
 import { tName } from '../i18n-data.js';
+import { csvRow } from '../csvout.js';
+import { toOut } from '../i18nout.js';
 
 export const DG_VERSION = 1;
 export const DG_KINDS = new Set(['pv', 'storage']);
@@ -628,7 +630,6 @@ function finish(A, regs, addIssue) {
 }
 
 // ---------------------------------------------------------------- CSV
-const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 const SEV_TR = () => ({ error: tOut('Hata'), warning: tOut('Uyarı'), unchecked: tOut('Denetlenmedi'), info: tOut('Bilgi') });
 /** Sonuç CSV (noktalı virgül, ondalık virgül; UTF-8 BOM) */
@@ -638,7 +639,7 @@ export function dgCsv(A) {
   rows.push([REFS_LINE]);
   rows.push([]);
   rows.push([tOut('Üretim kaynakları'), tOut('Tür'), tOut('Bara'), 'Sr kVA', 'Pmax kW', 'cos φ', 'Q', tOut('Bağlantı'), tOut('BESS kipi'), 'Ir A', 'k', tOut('Ik sınırı A')]);
-  for (const d of A.dg) rows.push([d.name, d.kindLabel || d.kind, d.busName || '', fx(d.Sr, 1), fx(d.Pmax, 1), fx(d.pf, 3), d.q, d.conn, d.bess || '', fx(d.Ir, 1), fx(d.k, 2), fx(d.Ilim, 1)]);
+  for (const d of A.dg) rows.push([d.name, toOut(d.kindLabel) || d.kind, d.busName || '', fx(d.Sr, 1), fx(d.Pmax, 1), fx(d.pf, 3), d.q, d.conn, d.bess || '', fx(d.Ir, 1), fx(d.k, 2), fx(d.Ilim, 1)]);
   rows.push([]);
   const p = A.pcc;
   if (p) {
@@ -661,10 +662,10 @@ export function dgCsv(A) {
   }
   rows.push([tOut('Kural kümesi'), A.regs?.name || '', A.regs?.date || '', A.regs?.status || '']);
   rows.push([tOut('Denetim'), tOut('Açıklama'), tOut('Sınır'), tOut('Birim'), tOut('Bulunan'), tOut('Sonuç'), tOut('Durum'), tOut('Dayanak')]);
-  for (const c of A.checks) rows.push([c.id, c.label, fx(c.value, 3), c.unit, fx(c.actual, 3), !c.enabled ? tOut('kapalı') : c.ok == null ? (c.note || tOut('denetlenmedi')) : c.ok ? tOut('uygun') : tOut('UYGUN DEĞİL'), DURUM_TR[c.durum] || c.durum, c.clauseOut ?? c.clause]);
+  for (const c of A.checks) rows.push([c.id, toOut(c.label), fx(c.value, 3), c.unit, fx(c.actual, 3), !c.enabled ? tOut('kapalı') : c.ok == null ? (toOut(c.note) || tOut('denetlenmedi')) : c.ok ? tOut('uygun') : tOut('UYGUN DEĞİL'), DURUM_TR[c.durum] || c.durum, c.clauseOut ?? c.clause]);
   rows.push([]);
-  for (const i of A.issues) rows.push([tOut('Bulgu'), SEV_TR()[i.severity] || i.severity, i.code, i.textOut ?? i.text]);
+  for (const i of A.issues) rows.push([tOut('Bulgu'), SEV_TR()[i.severity] || i.severity, i.code, toOut(i.textOut ?? i.text)]);
   rows.push([DG_REFS.disclaimer]);
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n';
+  return '﻿' + rows.map((r) => csvRow(r)).join('\r\n') + '\r\n';
 }
 const REFS_LINE = `${DG_REFS.rise}; ${DG_REFS.inv}; ${DG_REFS.sc}`;

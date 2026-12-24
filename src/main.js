@@ -65,6 +65,8 @@ import { ownsActivation } from './ui/focus.js';
 import * as i18n from './i18n.js';
 import { symText, blockText, stateText } from './symtext.js';
 import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum, fmtNumOut } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
+import { csvRow, csvCellQ } from './csvout.js';
+import { srcOut, todayIso } from './i18nout.js';
 applyDom(document.documentElement); // <head><title> da çevrilir
 
 const $ = (s) => document.querySelector(s);
@@ -1327,7 +1329,7 @@ function plotDialog() {
       h('div', { class: 'row' }, h('label', {}, t('Çizgi kalınlığı (mm)'), lw), h('div', {}, h('label', { class: 'chk' }, mono, t('Siyah-beyaz (monochrome)')), h('label', { class: 'chk' }, uselw, t('Nesne kalınlıklarını kullan')))),
       h('div', { class: 'section-title' }, t('Antet')),
       h('div', { class: 'row' }, proj, drw), auth, info,
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')), h('button', { class: 'btn primary', type: 'button', onclick: go }, t('PDF oluştur'))));
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')), h('button', { class: 'btn primary', type: 'button', onclick: () => go() }, t('PDF oluştur'))));
     upd();
   });
 }
@@ -1461,14 +1463,17 @@ app.circuitAssign = async () => {
 
 app.reportDialog = () => openDlg((f, resolve, close) => {
   const meta = panelProject.meta = panelProject.meta || {};
-  if (!meta.date) meta.date = new Date().toLocaleDateString(numLocale(getOutLang()));
+  if (!meta.date) { const d = new Date().toLocaleDateString(numLocale(getOutLang())); meta.date = /^\d+\.\d+\.\d{4}$/.test(d) ? d : todayIso(); } // "12/24/2026" saklanırsa belge dili değişince çevrilemez
   const inp = (k, ph = '') => h('input', { value: meta[k] || '', placeholder: ph, oninput: (e) => { meta[k] = e.target.value; savePanel(); } });
   const note = h('textarea', { rows: 3, placeholder: t('İsteğe bağlı açıklama (kapakta yer alır)'), oninput: (e) => { meta.note = e.target.value; savePanel(); } }, meta.note || '');
-  const go = async () => {
+  const go = async (word = false) => {
     try {
-      const bytes = await electricalReport(panelProject.list, meta, panelProject.source);
+      const W = word ? await import('./docx.js') : null;
+      const bytes = await electricalReport(panelProject.list, meta, panelProject.source, { Doc: W?.DocxDoc });
       resolve(true); close();
-      await saveBlob(t('{project}_hesap_raporu.pdf', { project: (meta.project || 'proje').replace(/[\\/:*?"<>|]+/g, '_') }), bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
+      const file = t('{project}_hesap_raporu.pdf', { project: (meta.project || 'proje').replace(/[\\/:*?"<>|]+/g, '_') });
+      if (W) await saveBlob(file.replace(/\.pdf$/, '.docx'), new Blob([bytes], { type: W.DOCX_MIME }), W.DOCX_MIME, [{ name: t('Word belgesi'), extensions: ['docx'] }]);
+      else await saveBlob(file, bytes, 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
       toast(t('Hesap raporu oluşturuldu'));
     } catch (err) { toast(t('Rapor oluşturulamadı: {msg}', { msg: err.message }), true); }
   };
@@ -1476,7 +1481,7 @@ app.reportDialog = () => openDlg((f, resolve, close) => {
     h('p', { class: 'muted' }, tn('{n} pano: {names}. Rapor; genel kabuller, proje özeti, her pano için cetvel ve her devre için Ib, In, Iz′, %e, Zs bağıntılarının sayısal açılımını ve uygunsuzluk listesini içerir.', panelProject.list.length, { names: panelProject.list.map((p) => p.name).join(', ') })),
     h('div', { class: 'prop-grid' }, h('label', {}, t('Proje adı')), inp('project', t('örn. Yılmaz Konutu')), h('label', {}, t('Yer / ada-parsel')), inp('location'), h('label', {}, t('Yapı sahibi')), inp('owner'), h('label', {}, t('Hazırlayan')), inp('author', t('Ad Soyad, Elk. Müh., EMO sicil')), h('label', {}, t('Tarih')), inp('date')),
     note,
-    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: go }, t('PDF oluştur'))));
+    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn', type: 'button', onclick: () => go(true) }, t('Word oluştur')), h('button', { class: 'btn primary', type: 'button', onclick: () => go(false) }, t('PDF oluştur'))));
 });
 
 
@@ -1756,8 +1761,8 @@ function renderCounts() {
   };
   const csv = h('button', { class: 'btn small', onclick: () => {
     const rows = fill();
-    const lbl = (n) => SYMBOLS.find((s) => s.name === n)?.label || n;
-    const txt = '﻿' + tOut('Blok;Açıklama;Katman;Adet') + '\r\n' + rows.map((r) => [r.name, lbl(r.name), [...r.layers].join(' '), r.count].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    const lbl = (n) => { const s = SYMBOLS.find((x) => x.name === n); return s ? srcOut(s.label) : n; }; // sembol adı Türkçe saklanır
+    const txt = '﻿' + csvRow(tOut('Blok;Açıklama;Katman;Adet').split(';')) + '\r\n' + rows.map((r) => csvRow([r.name, lbl(r.name), [...r.layers].join(' '), r.count], csvCellQ)).join('\r\n');
     saveBlob(baseName() + '_metraj.csv', txt, 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
   } }, t('CSV (Excel) indir'));
   onSlChange = fill;

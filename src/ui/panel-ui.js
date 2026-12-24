@@ -11,6 +11,7 @@ import { applyCableText, setSection, withSection } from '../cabletext.js';
 import { rowDataProblem } from '../rules/panel-rows.js';
 import { t, tOut, tn, fmtNum, numLocale } from '../i18n.js';
 import { transformerIssue } from '../sc60909.js';
+import { todayIso } from '../i18nout.js';
 
 /**
  * Bağlam (main.js): {project (get), current (get/set), save(), setProject(p), projectResult(pn), descendants(name),
@@ -80,6 +81,17 @@ export function tccDialog(pn, r, row) {
   }).then(() => { dlg.classList.remove('wide'); setTimeout(panelDialog, 0); });
 }
 
+/** Metraj belgesi: XLSX / PDF / Word */
+async function saveBoq(b, kind) {
+  try {
+    const R = await import('../boqreport.js'), m = C.project.meta || {}, base = (app.fileName || 'metraj').replace(/\.[^.]+$/, '');
+    const o = { project: m.project || '', location: m.location || '', author: m.author || '', date: m.date || todayIso(), drawing: app.fileName || '' };
+    const mime = kind === 'pdf' ? 'application/pdf' : `application/vnd.openxmlformats-officedocument.${kind === 'xlsx' ? 'spreadsheetml.sheet' : 'wordprocessingml.document'}`;
+    const data = kind === 'xlsx' ? R.boqXlsx(b) : await R.boqDocument(b, { ...o, Doc: kind === 'docx' ? (await import('../docx.js')).DocxDoc : undefined });
+    await C.saveBlob(`${base}_metraj.${kind}`, new Blob([data], { type: mime }), mime, [{ name: { xlsx: t('Excel çalışma kitabı'), docx: t('Word belgesi') }[kind] || 'PDF', extensions: [kind] }]);
+  } catch (err) { H().toast(t('Rapor oluşturulamadı: {msg}', { msg: err.message }), true); }
+}
+
 export function boqDialog() {
   let b;
   try { b = projectBoq(C.project.list, doc, C.project.source); } catch (err) { toast(t('Pano hesabı yapılamadı: {msg}', { msg: err.message }), true); return; }
@@ -98,6 +110,7 @@ export function boqDialog() {
       ...b.notes.map((n) => h('p', { class: 'note' }, n)),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => C.saveBlob('metraj.csv', boqCsv(b), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]) }, 'CSV (Excel)'),
+        ...[['Excel', 'xlsx'], ['PDF', 'pdf'], ['Word', 'docx']].map(([l, k]) => h('button', { class: 'btn', type: 'button', onclick: () => saveBoq(b, k) }, l)),
         h('button', { class: 'btn', type: 'button', title: t('Poz, birim fiyat, fire payı — canlı maliyet sekmesi (MALIYET)'), onclick: () => { resolve(null); close(); editor.run('boqcost'); } }, t('Maliyet…')),
         h('span', { style: 'flex:1' }),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),

@@ -17,9 +17,12 @@ AutoCAD'de keşif/maliyet komutu yoktur. Bu yüzden İngilizce adlar kavramsal a
 | `PRICELIST` | `FIYATLISTESI`, `BIRIMFIYAT` | CSV fiyat listesi yükler |
 | `COSTMATCH` | `MALIYETESLE` | Eşlenmemiş kalemleri pozlarla otomatik eşler |
 | `COSTEXPORT` | `MALIYETCSV` | Maliyet tablosunu CSV (Excel) olarak kaydeder |
+| `COSTXLSX` | `MALIYETXLSX`, `KESIFXLSX` | Formüllü Excel çalışma kitabı |
+| `COSTPDF` | `MALIYETPDF`, `KESIFPDF` | Keşif / maliyet belgesi (PDF) |
+| `COSTWORD` | `MALIYETWORD`, `KESIFWORD` | Keşif / maliyet belgesi (Word) |
 
 - "Araçlar ▾" menüsü: **Keşif / maliyet (birim fiyat) — MALIYET**.
-- "Dışa aktar ▾" menüsü: **Keşif / maliyet tablosu (CSV)…**.
+- "Dışa aktar ▾" menüsü: **Keşif / maliyet tablosu (CSV)…**, **(formüllü XLSX)…**, **(PDF)…**, **(Word)…**.
 - METRAJ diyaloğunda yeni bir **Maliyet…** düğmesi vardır.
 
 ## Maliyet sekmesi
@@ -96,7 +99,7 @@ METRAJ (`src/boq.js`, `projectBoq`) ile aynı kalem adları ve kurallar kullanı
   - Başlık hiç tanınmazsa sütunlar şablon sırasıyla okunur ve uyarı verilir.
 - **Ayraç**: Excel'in `sep=;` satırı varsa o kullanılır. Yoksa `;`, sekme, `,` ve `|` arasından satırlar boyunca tutarlı olan seçilir. Tırnak, `""` kaçışı ve hücre içi satır sonu (RFC 4180) desteklenir. `#` ile başlayan satırlar okunmaz.
 - **Kodlama**: UTF-8 (BOM'lu/BOM'suz), BOM'lu UTF-16 ve geçersiz UTF-8'de Windows-1254 (Türkçe Excel'in "CSV (virgülle ayrılmış)" kaydı) desteklenir.
-- **XLSX**: doğrudan okunmaz (yeni bağımlılık eklenmedi). Excel'de *Farklı Kaydet → CSV UTF-8* seçilir.
+- **XLSX / PDF**: *Fiyat listesi yükle…* bu dosyalarda sütun eşleme sihirbazını (`FIYATAL`) açar. Eski `.xls` okunmaz; `.xlsx` ya da CSV UTF-8 olarak kaydedilmelidir.
 - **Sayılar**:
   - `1.234,56`, `1,234.56`, `12,5`, `₺ 1 234,00`, `1.250,00 TL`, `€12,40`, `%18`, `(12,5)` okunur.
   - Ondalık ayracı sütundaki değerlerden kestirilir (`detectDecimalInfo`). Kesin kanıt (`1.234,56`, `12,5`, `1.234.567`) çoğunluğu belirler. `12.500` / `1,250` gibi tek ayraç + 3 hane belirsizdir: kesin kanıt yoksa ya da berabereyse CSV ayracı ipucu kullanılır (`;` → ondalık virgül, `.` binlik; `,` → ondalık nokta). Belirsiz hücreler kesin kanıtsız okunduysa uyarı verilir. Sütuna uymayan hücre kendi içinden kestirilir.
@@ -144,8 +147,16 @@ Her eşlenmiş kalem için:
 - Kablo boylarına pano içi bağlantı payı eklenmez (METRAJ notuyla aynı). Gerekirse kategori fire payı ya da ek kalem kullanılır.
 - Veri modeli fikri **IfcOpenShell ifc5d**'den alınmıştır (LGPL-3.0-or-later; https://github.com/IfcOpenShell/IfcOpenShell). Kod kopyalanmamıştır. Karşılıklar: maliyet çizelgesi ↔ `IfcCostSchedule`, poz ↔ `IfcCostItem`, birim fiyat ↔ `IfcCostValue`, miktar ↔ `IfcPhysicalQuantity`, işçilik payı ↔ alt `IfcCostValue`. Kural: maliyet = miktar × birim değer.
 
+## XLSX, PDF ve Word çıktıları (`src/costreport.js`)
+
+- XLSX: `Tutar = ROUND(miktar·(1 + fire/100)·birim çarpanı·birim fiyat·kur; 2)`, ara toplam, KDV, genel toplam ve kategori özeti canlı formüldür; önbellek değerleri `computeCost` ile aynıdır. Pano dağılımı kuruş dağıtımıyla (en büyük kalan) bulunduğu için değer olarak yazılır.
+- XLSX'te R sütunu fire payını hesaplar. Fireli tutardan kuruşa yuvarlanmış firesiz tutar çıkarılır. Kategori özeti ve ara toplam bu sütunu toplar.
+- PDF / Word: künye, toplamlar, kalem / kategori / pano tabloları ve toplama **girmeyen** kalemlerin listesi (eşlenmemiş, fiyatsız, kursuz).
+- Kalem ve kategori adları Türkçe saklanır (eşleme anahtarı), belgeye çıktı dilinde yazılır; "Ek kalemler" kullanıcı metnidir, çevrilmez.
+- Proje paketine CSV'nin yanında XLSX ve PDF de girer (en az bir kalem eşlenmişse).
+
 ## CSV çıktısı (`costCsv`)
-- Biçim: `;` ayraçlı, UTF-8 BOM'lu, ondalık virgüllü, binlik ayraçsız. Türkçe Excel doğrudan açar.
+- Biçim: UTF-8 BOM'lu, binlik ayraçsız; ayraç ve ondalık işareti belge dilinin Excel ayarına göredir (tr `;` ve virgül, en `,` ve nokta). Formül gibi başlayan metin zararsızlaştırılır.
 - Satır sütunları: Kategori, Kalem, Miktar, Birim, Poz No, Poz tanımı, Fiyat listesi, Fire %, Miktar (fire dahil), Fiyat birimi, Birim fiyat, Para birimi, Kur, Tutar, İşçilik, Malzeme, Durum.
 - Ardından kategori toplamları (tutar/işçilik/malzeme/fire payı), pano toplamları, ara toplam, fire payı, işçilik, KDV, genel toplam, kuru girilmeyen tutarlar ve notlar gelir.
 
@@ -164,7 +175,7 @@ Eşlenmiş kalem yoksa yalnız kısa bir not yazılır. Maliyet "uygunsuzluk" li
 - DXF/DWG'ye maliyet verisi yazılmaz. Pano projesi gibi `.vcad`'e özgüdür.
 
 ## Sınırlar
-- XLSX doğrudan okunmaz; CSV'ye kaydedilmelidir. Çok sayfalı çalışma kitabında her sayfa ayrı liste olarak yüklenir.
+- Eski `.xls` okunmaz. Çok sayfalı XLSX'te sihirbaz bir seferde bir sayfayı alır; başka sayfa için yeniden yüklenir.
 - Kanal/boru boyu yalnız model uzayı üst düzey doğrusal nesnelerden alınır. Blok içindeki ve 3B nesneler ile SPLINE sayılmaz.
 - Pano dağılımı kablolarda devrenin panosuna, sembollerde `PANO` özniteliğine bağlıdır. Kanal/boru kalemleri panoya bağlanmaz.
 - Otomatik eşleştirme bir öneridir. Poz–kalem uygunluğunu (marka, tip, IP sınıfı…) mühendis doğrulamalıdır.

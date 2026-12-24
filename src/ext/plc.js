@@ -534,4 +534,4 @@ export function reportSection(D, ctx = {}) {
   }
   if (alloc.conflicts.length) ctx.issues?.push(tnOut('PLC: {n} adres aralığı çakışması', alloc.conflicts.length));
 }
-registerReportSection((D, ctx) => { try { reportSection(D, ctx); } catch (err) { console.warn('PLC rapor bölümü', err); } });
+registerReportSection((D, ctx) => reportSection(D, ctx)); // hata yutulmaz: elreport bölümde yazar ve sonuca ekler

@@ -5,7 +5,18 @@ import { insertCount } from './count.js';
 import { effectiveBlockName } from './dxf/effname.js';
 import { registry as EXT } from './ext-api.js';
 import { cableConflicts, stripParallel } from './cabletext.js';
-import { tOut, numLocale, getOutLang } from './i18n.js';
+import { tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { csvRow, csvCellQ, csvDec } from './csvout.js';
+import { srcOut } from './i18nout.js';
+import { round } from './report-round.js';
+
+/** Dinamik sembollerin metraj adları (ad — durum): adlar Türkçe saklanır, belgeye bu anahtarlarla çevrilir (srcOut) */
+export const DYN_ITEMS = [
+  N_('Priz — Topraklı'), N_('Priz — Çift'), N_('Priz — Etanj'), N_('Priz — Trifaze'),
+  N_('Anahtar — Adi'), N_('Anahtar — Komütatör'), N_('Anahtar — Vavien'), N_('Anahtar — Buton'),
+  N_('Armatür — LED panel'), N_('Armatür — Lineer'), N_('Armatür — Spot'), N_('Armatür — Aplik'), N_('Armatür — Acil'),
+  N_('Koruma elemanı — MCB'), N_('Koruma elemanı — KAK'), N_('Koruma elemanı — Sigorta'), N_('Koruma elemanı — Kontaktör'),
+];
 
 // paralel kablo sayısı (devre / besleme alanı n; boyutlandırma motoru yazar): metraj boyu n·L
 export const parallelCount = (c) => Math.max(1, Math.round(+c?.n || 1));
@@ -58,7 +69,7 @@ export function projectBoq(list, doc = null, src = null) {
   const skip = new Set(), extNotes = [];
   if (doc) for (const fn of EXT.boqSections || []) { try { const r = fn(doc); if (!r) continue; rows.push(...(r.rows || [])); extNotes.push(...(r.notes || [])); for (const n of r.skipBlocks || []) skip.add(n); } catch { /* eklenti hatası metrajı engellemez */ } }
   if (doc) {
-    const lbl = new Map([...SYMBOLS, ...DYNAMIC_SYMBOLS].map((s) => [s.name, s.label]));
+    const lbl = new Map([...SYMBOLS, ...DYNAMIC_SYMBOLS].map((s) => [s.name, srcOut(s.label)]));
     const sym = new Map();
     for (const id of doc.order) {
       const e = doc.items.get(id)?.e;
@@ -67,7 +78,7 @@ export function projectBoq(list, doc = null, src = null) {
       if (bn.startsWith('*') || skip.has(bn)) continue;
       const n = insertCount(e); // MINSERT: sütun × satır (count.js ortak kuralı)
       const dyn = DYNAMIC_SYMBOLS.find((d) => d.name === e.name);
-      const name = dyn ? `${dyn.label.replace(' (dinamik)', '')} — ${e._state || dyn.states[0][0]}` : lbl.get(bn) || bn;
+      const name = dyn ? srcOut(`${dyn.label.replace(' (dinamik)', '')} — ${e._state || dyn.states[0][0]}`) : lbl.get(bn) || bn;
       add(sym, name, n);
     }
     for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: tOut('Semboller / bloklar'), item: k, qty: v, unit: tOut('adet') });
@@ -92,9 +103,9 @@ export function projectBoq(list, doc = null, src = null) {
 
 export function boqCsv(b) {
   const head = [tOut('Grup'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Not')];
-  const f = (v) => (typeof v === 'number' ? v.toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 1 }) : v);
+  const f = (v) => (typeof v === 'number' ? String(round(v, 3)).replace('.', csvDec()) : v);
   const lines = [head, ...b.rows.map((r) => [r.grp, r.item, f(r.qty), r.unit, r.note || '']), [], ...b.notes.map((n) => [tOut('Not'), n])];
-  return '﻿' + lines.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  return '﻿' + lines.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
 
 /** Çizime metraj tablosu (çizgi + yazı) */
@@ -113,7 +124,7 @@ export function boqEntities(doc, b, at, h) {
   const grpRows = [];
   for (const r of b.rows) {
     if (r.grp !== grp) { grp = r.grp; grpRows.push(data.length); data.push(['', grp.toUpperCase(), '', '']); }
-    data.push([String(++n), r.item, r.qty.toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 1 }), r.unit]);
+    data.push([String(++n), r.item, r.qty.toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 3 }), r.unit]);
   }
   const top = y;
   line(x0, y, x0 + tw, y);

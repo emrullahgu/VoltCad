@@ -1,43 +1,42 @@
 // Basit belge (rapor) PDF düzen motoru: A4 sayfalar, başlık, paragraf (satır kaydırma), sayfa bölünmeli tablo,
-// üst/alt bilgi ve "Sayfa n / N". Ölçüler mm; yazı boyutu pt. Yazı tipleri: Helvetica / Helvetica-Bold / Symbol.
-import { textOps, buildPdf, deflate, DING, pdfImageRecord } from './pdf.js';
-import { tOut } from './i18n.js';
+// üst/alt bilgi ve "Sayfa n / N". Ölçüler mm; yazı boyutu pt. Yazı tipleri: Helvetica / Helvetica-Bold / Symbol;
+// bunların basamadığı karakterler (Kiril, Lehçe, Arapça, Çince …) için gömülü yazı tipi.
+import { textOps, buildPdf, deflate, pdfImageRecord } from './pdf.js';
+import { tOut, getOutLang, isRtl } from './i18n.js';
+import { textUnits, wrapUnits, needsFont, PdfFonts } from './pdftext.js';
+import { fitColumns } from './colfit.js';
 
 const PT = 72 / 25.4;
 const n = (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(3)).toString());
 
-// Helvetica AFM genişlikleri (1/1000 em), ASCII 32..126
-const HW = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015,
-  667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333,
-  556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
-const BASE = { 'ç': 'c', 'Ç': 'C', 'ğ': 'g', 'Ğ': 'G', 'ı': 'i', 'İ': 'I', 'ö': 'o', 'Ö': 'O', 'ş': 's', 'Ş': 'S', 'ü': 'u', 'Ü': 'U', 'â': 'a', 'î': 'i', 'û': 'u' };
+// Genişlikler (Helvetica AFM; Latin dışı kestirim), satır kırma ve Unicode yazı tipleri: src/pdftext.js
 /** Yazı genişliği (mm) */
-export function textW(s, pt, bold = false) {
-  let w = 0;
-  for (const ch of String(s)) {
-    const b = BASE[ch] || ch, c = b.charCodeAt(0);
-    w += c >= 32 && c <= 126 ? HW[c - 32] : ch === 'ı' ? 278 : DING[ch] !== undefined ? 760 : 600;
-  }
-  return (w / 1000) * pt / PT * (bold ? 1.07 : 1);
+export function textW(s, pt, bold = false) { return (textUnits(s) / 1000) * pt / PT * (bold ? 1.07 : 1); }
+/** Satır kaydırma: satıra sığmayan sözcük bölünür, CJK metni karakterler arasından kırılır */
+export function wrap(s, pt, maxW, bold = false) { return wrapUnits(s, (maxW * PT / pt) * 1000 + 1e-6, bold ? 1.07 : 1); }
+
+// Tek satırlık üst/alt bilgi. Tam proje bilgisi belge gövdesinde yer alır.
+function runningText(text, pt, width) {
+  const s = String(text).replace(/\s+/g, ' ');
+  if (textW(s, pt) <= width) return s;
+  return wrap(s, pt, width - textW('…', pt))[0] + '…';
 }
-/** Satır kaydırma */
-export function wrap(s, pt, maxW, bold = false) {
-  const out = [];
-  for (const para of String(s).split('\n')) {
-    let line = '';
-    for (const word of para.split(/\s+/)) {
-      const t = line ? line + ' ' + word : word;
-      if (textW(t, pt, bold) <= maxW || !line) line = t; else { out.push(line); line = word; }
-    }
-    out.push(line);
+
+/** Yazı tipi belge kapatılırken belli olan metin (PdfDoc.render yerine koyar) */
+class LateText {
+  constructor(t) { Object.assign(this, t); }
+  /** Yazı tipi sağlanmadan kullanılırsa (ör. işleçleri doğrudan birleştiren kod) basılamayan karakterler "?" olur */
+  toString() {
+    const xx = this.align === 'right' ? this.x - this.w : this.align === 'center' ? this.x - this.w / 2 : this.x;
+    return `BT ${this.color ? this.color + ' rg ' : ''}1 0 0 1 ${n(xx * PT)} ${n(this.y * PT)} Tm ${textOps(this.s, this.pt, this.bold)} ET${this.color ? ' 0 0 0 rg' : ''}`;
   }
-  return out;
 }
 
 export class PdfDoc {
   /** chrome: false → üst/alt bilgi çizgisi ve "Sayfa n / N" çizilmez (sayfa çerçevesini çağıran çizer: rapor formları) */
-  constructor({ W = 210, H = 297, margin = [18, 15, 18, 20], header = '', footer = '', title = 'VoltCAD', chrome = true } = {}) {
-    Object.assign(this, { W, H, header, footer, title, chrome });
+  constructor({ W = 210, H = 297, margin = [18, 15, 18, 20], header = '', footer = '', title = 'VoltCAD', chrome = true, lang = getOutLang() } = {}) {
+    Object.assign(this, { W, H, header, footer, title, chrome, lang });
+    this.rtl = isRtl(lang); // Arapça belge: akış (başlık, paragraf, tablo) sağdan sola dizilir
     [this.mt, this.mr, this.mb, this.ml] = margin; // üst, sağ, alt, sol
     this.pages = [];
     this.marks = []; // yer imleri: {title, level, page, y}
@@ -58,6 +57,7 @@ export class PdfDoc {
   // --- düşük seviye ---
   text(x, y, s, pt = 10, { bold = false, align = 'left', color = null } = {}) {
     const w = textW(s, pt, bold);
+    if (needsFont(s)) { this.ops.push(new LateText({ x, y, s: String(s), pt, bold, align, color, w })); return; }
     const xx = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
     const ding = /[✓✔✗✘]/.test(String(s));
     if (ding) (this.ding ||= new Set()).add(this._chromePage ?? this.pageIndex); // render(): üst/alt bilgi i. sayfaya çizilir
@@ -67,14 +67,14 @@ export class PdfDoc {
   rect(x, y, w, h, fill = '0.92 0.94 0.97') { this.ops.push(`${fill} rg ${n(x * PT)} ${n(y * PT)} ${n(w * PT)} ${n(h * PT)} re f 0 0 0 rg`); }
   // ---- d2z/lightreport: vektörel yol ve raster görüntü ----
   /**
-   * Çoklu çizgi / çokgen (mm). o: {w: çizgi kalınlığı mm, stroke: 'r g b' | null, fill: 'r g b' | null, close, dash: [mm, mm]}
+   * Çoklu çizgi / çokgen (mm). o: {w: çizgi kalınlığı mm, stroke: 'r g b' | null, fill: 'r g b' | null, close, dash: [mm, mm], join: 1 → yuvarlak köşe}
    */
-  path(pts, { w = 0.2, stroke = '0 0 0', fill = null, close = false, dash = null } = {}) {
+  path(pts, { w = 0.2, stroke = '0 0 0', fill = null, close = false, dash = null, join = 0 } = {}) {
     const P = (pts || []).filter((p) => Number.isFinite(p?.[0]) && Number.isFinite(p?.[1]));
     if (P.length < 2 || (!stroke && !fill)) return;
     const d = P.map((p, i) => `${n(p[0] * PT)} ${n(p[1] * PT)} ${i ? 'l' : 'm'}`).join(' ') + (close || fill ? ' h' : '');
     const op = fill && stroke ? 'B' : fill ? 'f' : 'S';
-    this.ops.push(`q ${n(w * PT)} w${stroke ? ` ${stroke} RG` : ''}${fill ? ` ${fill} rg` : ''}${dash?.length ? ` [${dash.map((v) => n(v * PT)).join(' ')}] 0 d` : ''} ${d} ${op} Q`);
+    this.ops.push(`q ${n(w * PT)} w${join ? ` ${join} j` : ''}${stroke ? ` ${stroke} RG` : ''}${fill ? ` ${fill} rg` : ''}${dash?.length ? ` [${dash.map((v) => n(v * PT)).join(' ')}] 0 d` : ''} ${d} ${op} Q`);
   }
   /** Daire (mm; 32 kenarlı çokgen) */
   circle(cx, cy, r, o = {}) {
@@ -98,13 +98,15 @@ export class PdfDoc {
     return true;
   }
   // --- akış ---
+  /** Akış satırı: soldan (Arapça belgede sağdan) indent kadar içeride */
+  flow(s, y, pt, { indent = 0, ...o } = {}) { if (this.rtl) this.text(this.W - this.mr - indent, y, s, pt, { ...o, align: 'right' }); else this.text(this.ml + indent, y, s, pt, o); }
   space(mm) { this.y -= mm; }
   heading(s, level = 1) {
     const pt = [0, 15, 12.5, 11][level] || 11;
-    const h = pt / PT * 1.25;
+    const lh = pt / PT * 1.25, lines = wrap(s, pt, this.cw, true), h = lh * lines.length;
     this.ensure(h + (level === 1 ? 14 : 8));
     this.y -= level === 1 ? 4 : 2.5;
-    this.text(this.ml, this.y - h * 0.8, s, pt, { bold: true });
+    lines.forEach((ln, i) => this.flow(ln, this.y - lh * (i + 0.8), pt, { bold: true }));
     this.y -= h;
     if (level === 1) { this.line(this.ml, this.y - 0.8, this.W - this.mr, this.y - 0.8, 0.4); this.y -= 2.5; } else this.y -= 1;
   }
@@ -112,7 +114,7 @@ export class PdfDoc {
     const lh = pt / PT * 1.32;
     for (const ln of wrap(s, pt, this.cw - indent, bold)) {
       this.ensure(lh);
-      this.text(this.ml + indent, this.y - lh * 0.8, ln, pt, { bold, color });
+      this.flow(ln, this.y - lh * 0.8, pt, { bold, color, indent });
       this.y -= lh;
     }
     this.y -= gap;
@@ -121,31 +123,41 @@ export class PdfDoc {
   kv(pairs, pt = 9.5, keyW = 62) {
     const lh = pt / PT * 1.35;
     for (const [k, v] of pairs) {
-      const lines = wrap(v, pt, this.cw - keyW);
-      this.ensure(lh * lines.length);
-      this.text(this.ml, this.y - lh * 0.8, k, pt, { bold: true });
-      lines.forEach((ln, i) => this.text(this.ml + keyW, this.y - lh * (0.8 + i), ln, pt));
-      this.y -= lh * lines.length;
+      const lines = wrap(v ?? '', pt, this.cw - keyW), keys = wrap(k ?? '', pt, keyW - 2, true);
+      const rowsN = Math.max(lines.length, keys.length), pageRows = Math.max(1, Math.floor((this.H - this.mt - (this.header ? 6 : 0) - this.mb - 6) / lh));
+      if (rowsN <= pageRows) this.ensure(lh * rowsN);
+      for (let i = 0; i < rowsN; i++) { // sayfaya sığmayan uzun değer satır satır bölünür
+        this.ensure(lh);
+        if (keys[i] != null) this.flow(keys[i], this.y - lh * 0.8, pt, { bold: true });
+        if (lines[i] != null) this.flow(lines[i], this.y - lh * 0.8, pt, { indent: keyW });
+        this.y -= lh;
+      }
     }
     this.y -= 1.6;
   }
   /**
    * Tablo: cols = [{t: başlık, w: mm (oransal), align}], rows = [[...]] ; satır nesnesi {cells, bold, fill, color:[idx→'r g b']}
-   * Sayfa sonunda bölünür, başlık yinelenir. Sütun genişlikleri içerik alanına ölçeklenir.
+   * Sayfa sonunda bölünür, başlık yinelenir. Sütun genişlikleri içerik alanına ölçeklenir; sığmayan sözcük / tutar varsa dar sütun genişler (colfit.js).
    */
-  table(cols, rows, { pt = 8, head = true, zebra = true } = {}) {
-    const tot = cols.reduce((s, c) => s + c.w, 0), k = this.cw / tot;
-    const ws = cols.map((c) => c.w * k);
+  table(cols, rows, { pt = 8, head = true, zebra = true, fixed = false, onPart } = {}) {
     const pad = 1.1, lh = pt / PT * 1.25;
-    const rowH = (cells, bold) => Math.max(1, ...cells.map((c, i) => wrap(String(c ?? ''), pt, ws[i] - pad * 2, bold).length)) * lh + pad * 1.4;
-    const drawRow = (cells, { bold = false, fill = null, colors = null } = {}) => {
-      const h = rowH(cells, bold);
-      if (this.y - h < this.mb + 6) { this.newPage(); if (head) drawHead(); }
-      const top = this.y;
+    let ws = fixed ? cols.map((c) => c.w * this.cw / cols.reduce((s, col) => s + col.w, 0))
+      : fitColumns(cols, rows, { width: this.cw, pad: pad * 2 + 0.05, head, measure: (s, b) => textW(s, pt, b) });
+    if (this.rtl) { // Arapça belge: ilk sütun sağda, metin sağa yaslı
+      ws = ws.slice().reverse();
+      const rev = (a) => (a ? Array.from({ length: cols.length }, (_, i) => a[cols.length - 1 - i]) : a);
+      rows = rows.map((r) => (Array.isArray(r) ? rev(r) : { ...r, cells: rev(r.cells), colors: rev(r.colors) }));
+      cols = cols.map((c) => ({ ...c, align: { right: 'left', center: 'center' }[c.align] || 'right' })).reverse();
+    }
+    const cellLines = (cells, bold) => cols.map((_, i) => wrap(String(cells[i] ?? ''), pt, ws[i] - pad * 2, bold));
+    const heightOf = (L) => Math.max(1, ...L.map((x) => x.length)) * lh + pad * 1.4;
+    const pageH = () => this.H - this.mt - (this.header ? 6 : 0) - (this.mb + 6);
+    const headL = head ? cellLines(cols.map((c) => c.t), true) : null, headH = headL ? heightOf(headL) : 0;
+    const drawPart = (L, { bold = false, fill = null, colors = null, index } = {}) => {
+      const h = heightOf(L), top = this.y;
       if (fill) this.rect(this.ml, top - h, this.cw, h, fill);
       let x = this.ml;
-      cells.forEach((c, i) => {
-        const lines = wrap(String(c ?? ''), pt, ws[i] - pad * 2, bold);
+      L.forEach((lines, i) => {
         const al = cols[i].align || 'left';
         lines.forEach((ln, j) => {
           const ty = top - pad - lh * (j + 0.78);
@@ -158,13 +170,32 @@ export class PdfDoc {
       x = this.ml;
       for (let i = 0; i <= ws.length; i++) { this.line(x, top, x, top - h, 0.15); if (i < ws.length) x += ws[i]; }
       this.y -= h;
+      if (onPart && index != null) onPart(index, this.pageIndex, [this.ml, this.y, this.ml + this.cw, top]);
     };
-    const drawHead = () => { this.line(this.ml, this.y, this.ml + this.cw, this.y, 0.3); drawRow(cols.map((c) => c.t), { bold: true, fill: '0.86 0.9 0.96' }); };
-    if (head) { this.ensure(rowH(cols.map((c) => c.t), true) + rowH(rows[0]?.cells || rows[0] || [], false)); drawHead(); }
-    else this.line(this.ml, this.y, this.ml + this.cw, this.y, 0.3);
+    const topLine = () => this.line(this.ml, this.y, this.ml + this.cw, this.y, 0.3);
+    const drawHead = () => { topLine(); if (headL) drawPart(headL, { bold: true, fill: '0.86 0.9 0.96' }); };
+    const room = () => this.y - (this.mb + 6);
+    const drawRow = (cells, o) => {
+      let L = cellLines(cells, o.bold);
+      if (heightOf(L) > room()) {
+        // boş sayfaya sığan satır bölünmez; sığmayan (çok uzun metin) satır sayfalara bölünür
+        const fits = heightOf(L) <= pageH() - headH;
+        if (fits || room() < pad * 1.4 + lh * 3) { this.newPage(); drawHead(); }
+        while (heightOf(L) > room()) {
+          const m = Math.max(1, Math.floor((room() - pad * 1.4) / lh));
+          drawPart(L.map((x) => x.slice(0, m)), o);
+          L = L.map((x) => x.slice(m));
+          this.newPage(); drawHead();
+        }
+      }
+      drawPart(L, o);
+    };
+    const first = rows.length ? heightOf(cellLines(rows[0]?.cells || rows[0] || [], !!rows[0]?.bold)) : 0;
+    this.ensure(headH + Math.min(first, pageH() - headH));
+    drawHead();
     rows.forEach((r, i) => {
       const o = Array.isArray(r) ? { cells: r } : r;
-      drawRow(o.cells, { bold: o.bold, fill: o.fill || (zebra && i % 2 ? '0.97 0.975 0.98' : null), colors: o.colors });
+      drawRow(o.cells, { index: i, bold: o.bold, fill: o.fill || (zebra && i % 2 ? '0.97 0.975 0.98' : null), colors: o.colors });
     });
     this.y -= 2.5;
   }
@@ -175,28 +206,56 @@ export class PdfDoc {
    */
   async render(pageOffset = 0) {
     const N = this.pages.length, out = [];
+    const num = (i) => tOut('Sayfa {i} / {n}', { i: i + 1, n: N });
+    const late = (p) => p.filter((o) => o instanceof LateText).map((o) => o.s);
+    const header = this.chrome && this.header ? runningText(this.header, 8, this.cw) : '';
+    const footer = this.chrome && this.footer ? runningText(this.footer, 7.5, this.cw - textW(num(N - 1), 7.5) - 4) : '';
+    const texts = [...new Set([...this.pages.flatMap(late), header, footer, ...(this.chrome ? [num(0)] : [])].filter(needsFont))];
+    const fonts = texts.length ? await PdfFonts.load(texts, { lang: this.lang }) : null;
+    const rec = [];
     for (let i = 0; i < N; i++) {
       const ops = this.pages[i];
       const extra = [];
       const save = this.ops; this.ops = extra; this._chromePage = i;
       if (this.chrome) {
-        if (this.header) { this.text(this.ml, this.H - this.mt + 1, this.header, 8, { color: '0.35 0.35 0.4' }); this.line(this.ml, this.H - this.mt - 0.5, this.W - this.mr, this.H - this.mt - 0.5, 0.2); }
+        if (header) { this.text(this.ml, this.H - this.mt + 1, header, 8, { color: '0.35 0.35 0.4' }); this.line(this.ml, this.H - this.mt - 0.5, this.W - this.mr, this.H - this.mt - 0.5, 0.2); }
         this.line(this.ml, this.mb - 2, this.W - this.mr, this.mb - 2, 0.2);
-        if (this.footer) this.text(this.ml, this.mb - 6, this.footer, 7.5, { color: '0.35 0.35 0.4' });
-        this.text(this.W - this.mr, this.mb - 6, tOut('Sayfa {i} / {n}', { i: i + 1, n: N }), 7.5, { align: 'right', color: '0.35 0.35 0.4' });
+        if (footer) this.text(this.ml, this.mb - 6, footer, 7.5, { color: '0.35 0.35 0.4' });
+        this.text(this.W - this.mr, this.mb - 6, num(i), 7.5, { align: 'right', color: '0.35 0.35 0.4' });
       }
       this.ops = save; this._chromePage = undefined;
-      const content = [...ops, ...extra].join('\n');
+      const imgs = [...(this.imgs?.[i] || [])];
+      this._latePage = i;
+      const content = [...ops, ...extra].map((o) => (o instanceof LateText ? this._late(o, fonts, imgs) : o)).join('\n');
       const stream = await deflate(new TextEncoder().encode(content.replace(/[^\x00-\x7f]/g, '?')));
       const links = (this.links[i] || []).map((l) => ({
         rect: [l.x * PT, l.y * PT, (l.x + l.w) * PT, (l.y + l.h) * PT],
         ...(l.uri ? { uri: l.uri } : { page: l.page + pageOffset, y: Number.isFinite(l.ty) ? l.ty * PT : undefined }),
       }));
       const images = [];
-      for (const { name, img } of this.imgs?.[i] || []) images.push(await pdfImage(name, img));
+      for (const { name, img } of imgs) images.push(await pdfImage(name, img));
       out.push({ W: this.W * PT, H: this.H * PT, stream, ...(links.length ? { links } : {}), ...(images.length ? { images } : {}), ...(this.ding?.has(i) ? { dingbats: true } : {}) });
+      rec.push(new Set([...content.matchAll(/\/(FR\d+) /g)].map((m) => m[1])));
     }
+    // yazı tipi alt kümeleri bütün sayfalar yazıldıktan sonra kapanır; her sayfa yalnız kullandığını listeler
+    const parts = fonts ? await fonts.parts(deflate) : [];
+    if (parts.length) out.forEach((pg, i) => { const p = parts.filter((f) => rec[i].has(f.res)); if (p.length) pg.fontParts = p; });
     return { pages: out, outline: outlineTree(this.marks, pageOffset) };
+  }
+  /** Yer tutucu metnin işleçleri; yazı tipi yoksa görüntü olarak basılır (imgs'e eklenir) */
+  _late(t, fonts, imgs) {
+    const L = fonts.layout({ ...t, rtl: this.rtl ? true : null });
+    const est = t.w * PT, real = (L.units / 1000) * t.pt;
+    const k = real > est * 1.002 && est > 0 ? est / real : 1; // kestirimden geniş metin ayrılan yere sıkıştırılır
+    const w = real * k;
+    const x = t.align === 'right' ? t.x * PT - w : t.align === 'center' ? t.x * PT - w / 2 : t.x * PT;
+    if (L.raster) {
+      const r = L.raster, u = t.pt / 64, name = `Im${imgs.length + 1}`;
+      imgs.push({ name, img: r });
+      return `q ${n(r.w * u * k)} 0 0 ${n(r.h * u)} ${n(x)} ${n(t.y * PT - (r.base || 0) * u)} cm /${name} Do Q`;
+    }
+    if (L.runs.some((r) => !r.f && /[✓✔✗✘]/.test(r.s))) this.ding.add(this._latePage);
+    return `q BT ${t.color ? t.color + ' rg ' : ''}${t.color && t.bold ? t.color + ' RG ' : ''}${k < 1 ? `${n(k * 100)} Tz ` : ''}1 0 0 1 ${n(x)} ${n(t.y * PT)} Tm ${PdfFonts.ops(L.runs, t.pt, t.bold, n)} ET Q`;
   }
   async build() {
     const { pages, outline } = await this.render();

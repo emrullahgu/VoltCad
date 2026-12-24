@@ -38,6 +38,7 @@ import { deviceOf } from './dimension.js';
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { tOut, numLocale, getOutLang, N_ } from '../i18n.js';
 import * as i18n from '../i18n.js';
+import { csvRow, csvCellQ } from '../csvout.js';
 
 // Simülasyon iletileri (zaman çizelgesi, notlar, bulgular) hem diyalogda hem CSV'de görünür: varsayılan arayüz dili;
 // CSV için simülasyon inOutLang(() => simulateFault(…)) ile belgenin çıktı dilinde üretilir.
@@ -80,7 +81,7 @@ const fin = (v) => typeof v === 'number' && isFinite(v);
 const EPS = 1e-9;
 const nfx = (v, d = 3) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(nloc(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 /** CSV'ye yazılan sayı: çıktı dili */
-const nfxOut = (v, d = 3) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nfxOut = (v, d = 3) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
 // Çevirmen seçimi: aşağıdaki işlevler `const i18n = out ? I18N_OUT : I18N_UI` ile yerel `i18n` tanımlar; çıkarıcı `i18n.t('…')`
 // çağrılarını anahtar olarak toplar, çalışma anında arayüz (t) ya da çıktı dili (tOut) seçilir.
 const I18N_UI = i18n;
@@ -571,7 +572,6 @@ export function scanFaults(M, o = {}) {
 }
 
 // ---------------------------------------------------------------- rapor
-const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 /** Simülasyon raporu (';' ayraçlı, UTF-8 BOM) */
 export function faultCsv(M, R) {
   const rows = [[tOut('Arıza simülasyonu ve seçicilik')], [tOut('Arıza noktası'), R.label], [tOut('İşletme modu'), R.mode?.name || ''], []];
@@ -586,7 +586,7 @@ export function faultCsv(M, R) {
     rows.push([]);
   }
   if (R.findings.length) { rows.push([tOut('BULGULAR')], [tOut('Kod'), tOut('Açıklama')]); for (const f of R.findings) rows.push([f.code, f.message]); }
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
+  return '﻿' + rows.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
 
 /** Tarama raporu (';' ayraçlı, UTF-8 BOM) */
@@ -599,7 +599,7 @@ export function scanCsv(M, S) {
   }
   rows.push([], [tOut('BULGULAR')], [tOut('Kod'), tOut('Açıklama')]);
   for (const f of S.findings) rows.push([f.code, f.message]);
-  return '﻿' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
+  return '﻿' + rows.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
 
 /** Ön ayar notu (belge / arayüz) */

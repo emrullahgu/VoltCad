@@ -6,6 +6,7 @@
 // Kayıt tek çağrıyla tamamen silinebilir (KVKK md. 7: silme; md. 11: ilgili kişinin bilgi alma hakkı → görünüm).
 //
 // Depo: {get(): object|null, set(object)} (ör. localStorage JSON sarmalayıcı); verilmezse bellekte tutulur.
+import { csvGuard } from '../csvout.js';
 
 export const DEFAULT_RETENTION_DAYS = 90;
 export const MIN_RETENTION_DAYS = 1;
@@ -84,7 +85,7 @@ export function createAuditLog({ storage = null, now = () => Date.now() } = {}) 
     toCsv() {
       const rows = [['at', 'target', 'origin', 'method', 'size', 'sha256', 'result', 'status']];
       for (const e of this.list()) rows.push([new Date(e.at).toISOString(), e.target, e.origin, e.method, e.size, e.sha256, e.result, e.status ?? '']);
-      return rows.map((r) => r.map((c) => { const s = String(c); return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\n') + '\n';
+      return rows.map((r) => r.map((c) => { const s = csvGuard(String(c)); return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\n') + '\n';
     },
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };

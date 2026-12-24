@@ -34,6 +34,7 @@ import { panelDiff } from './autocircuit.js';
 import { parseStyles } from './textltype.js';
 import { migrateVcad } from './vcad-migrate.js';
 import { t, tOut, numLocale, getOutLang, tn, tnOut } from './i18n.js';
+import { csvCell, csvSep } from './csvout.js';
 
 export const COMPARE_VERSION = 1;
 export const KIND = Object.freeze({ ADDED: 'added', DELETED: 'deleted', MODIFIED: 'modified', MOVED: 'moved', PROPS: 'props' });
@@ -745,9 +746,8 @@ export const entityLabel = (it) => {
 
 // ---------------------------------------------------------------- CSV
 
-const csvCell = (v, sep) => { const s = String(v ?? ''); return s.includes(sep) || /["\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 /** Karşılaştırma raporu CSV (Türkçe Excel: ';' ayırıcı, ondalık virgül, UTF-8 BOM) */
-export function compareCsv(res, { sep = ';', meta = {} } = {}) {
+export function compareCsv(res, { sep = csvSep(), meta = {} } = {}) {
   const rows = [];
   const KL = kindLabelOut(), ML = matchLabelOut(), O = { out: true };
   const fv = (v) => fmtValue(v, 60, O);
