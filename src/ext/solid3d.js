@@ -29,6 +29,7 @@ import { brepState, hasBrep, dropBrep, countBrep } from '../brep/entity.js'; // 
 import { runSolidJob, cancelled, isAborted } from '../solidjob.js';
 import { promptTool, prompt } from '../prompt.js';
 import { exactProps, measureExact, inertiaSummary } from '../brep/massprop.js'; // brep-solid-model
+import { isAcisSolid, isSolidLike, solidOf, acisNote, acisProps } from '../acis/solid.js'; // 3DSOLID / BODY katı işlemlerinde
 import { getBrepRuntime } from '../brep/runtime.js'; // brep-solid-model (yükleme yalnız önbellekten; indirme sorulmaz)
 
 const clone = (o) => structuredClone(o);
@@ -284,6 +285,7 @@ registerLoadHook((db, doc) => {
 
 // ---------------------------------------------------------------- belge işlemleri (geri alınabilir, tek adım)
 const solidIds = (doc, ids) => ids.filter((id) => isSolid(doc.items.get(id)?.e));
+const bodyIds = (doc, ids) => ids.filter((id) => isSolidLike(doc.items.get(id)?.e)); // ACIS katıları dahil
 /** Zaman uyumsuz işlem sırasında işlenen değişti mi (nesne nesnesi değiştiyse ya da silindiyse) */
 const snapshot = (doc, ids) => ids.map((id) => [id, doc.items.get(id)?.e]);
 const stale = (doc, snap) => snap.some(([id, e]) => doc.items.get(id)?.e !== e);
@@ -355,8 +357,8 @@ const OP_TR = { union: t('BİRLEŞİM'), subtract: t('ÇIKAR'), intersect: t('KE
  * @returns {Promise<{ok, msg, id?}>}
  */
 export async function solidBooleanCommand(doc, kind, ids, subIds = [], { signal = null, kernel = sharedKernel(), engine: eng = engine() } = {}) {
-  const A = solidIds(doc, ids);
-  const B = kind === 'subtract' ? solidIds(doc, subIds).filter((id) => !A.includes(id)) : [];
+  const A = bodyIds(doc, ids);
+  const B = kind === 'subtract' ? bodyIds(doc, subIds).filter((id) => !A.includes(id)) : [];
   const name = OP_TR[kind] || kind;
   if (kind === 'subtract') {
     if (!A.length) return { ok: false, msg: t('{name}: çıkarılacağı katı seçilmedi', { name }) };
@@ -364,12 +366,13 @@ export async function solidBooleanCommand(doc, kind, ids, subIds = [], { signal 
   } else if (A.length < 2) return { ok: false, msg: t('{name}: en az iki katı (VSOLID) seçin', { name }) };
   const all = [...A, ...B];
   const snap = snapshot(doc, all);
-  const ents = all.map((id) => doc.items.get(id).e);
-  let r;
+  const src = all.map((id) => doc.items.get(id).e);
+  let r, ents;
   try {
+    ents = src.map((e) => solidOf(e));
     if (kind === 'subtract') {
-      let base = A.length > 1 ? (await booleanSolids('union', A.map((id) => doc.items.get(id).e), { engine: eng, kernel })).mesh : solidWorldMesh(doc.items.get(A[0]).e);
-      r = await kernel.run('boolean', { kind: 'subtract', meshes: [base, ...B.map((id) => solidWorldMesh(doc.items.get(id).e))], engine: eng });
+      let base = A.length > 1 ? (await booleanSolids('union', ents.slice(0, A.length), { engine: eng, kernel })).mesh : solidWorldMesh(ents[0]);
+      r = await kernel.run('boolean', { kind: 'subtract', meshes: [base, ...ents.slice(A.length).map((e) => solidWorldMesh(e))], engine: eng });
       base = null;
     } else r = await booleanSolids(kind, ents, { engine: eng, kernel });
   } catch (err) { if (isAborted(signal)) return cancelled(name); return { ok: false, msg: t('{name}: işlem başarısız — {message}', { name, message: err?.message || err }) }; }
@@ -382,7 +385,7 @@ export async function solidBooleanCommand(doc, kind, ids, subIds = [], { signal 
   doc.commit(t('Katı {name}', { name }), changes);
   // brep-solid-model (K-B6): ağ boolean'ı kesin B-rep'i taşıyamaz → sonuç ağ katısıdır, kullanıcıya bildirilir
   const brepDropped = ents.filter(hasBrep).length;
-  return { ok: true, id, brepDropped, msg: t('{name}: {n} katı → 1 katı, hacim {volume}, {mesh} üçgen (çekirdek: {backend}){r}', { name, n: all.length, volume: f3(r.volume, 6), mesh: triCount(r.mesh), backend: r.backend, r: closedNote(r) }) + (brepDropped ? brepDropNote(brepDropped) : '') };
+  return { ok: true, id, brepDropped, msg: t('{name}: {n} katı → 1 katı, hacim {volume}, {mesh} üçgen (çekirdek: {backend}){r}', { name, n: all.length, volume: f3(r.volume, 6), mesh: triCount(r.mesh), backend: r.backend, r: closedNote(r) }) + (brepDropped ? brepDropNote(brepDropped) : '') + acisNote(src) };
 }
 
 /** Ağ boolean'ında düşen B-rep iletisi (OCCT komutuna yönlendirir) */
@@ -415,18 +418,33 @@ function exactLines(p, m) {
   return L.join('\n');
 }
 
+/** ACIS katısının (3DSOLID / BODY) özellik metni; çözülemeyen katı nedeniyle bildirilir */
+function acisText(e) {
+  let p;
+  try { p = acisProps(e); } catch (err) { return { volume: 0, text: t('{type}: özellikler hesaplanamadı — {message}', { type: e.type, message: err?.message || err }) }; }
+  const b = p.bbox;
+  return { volume: p.volume, text: [
+    t('{type} (ACIS katısı; eğri yüzlerde bağıl hata ~1e-5):', { type: e.type }),
+    t('Hacim: {volume}\nYüzey alanı: {area}', { volume: f3(p.volume, 6), area: f3(p.area, 6) }),
+    t('Sınır kutusu: X {v} – {v1}, Y {v2} – {v3}, Z {v4} – {v5}\n', { v: f3(b[0]), v1: f3(b[3]), v2: f3(b[1]), v3: f3(b[4]), v4: f3(b[2]), v5: f3(b[5]) }) + t('Kütle merkezi (birim yoğunluk): {v}\n', { v: p.centroid.map((v) => f3(v, 4)).join('; ') }).trimEnd(),
+    ...inertiaLines(p.inertia, p.volume),
+    ...(p.approx ? [tn('Uyarı: {n} kenar doğru parçasıyla yaklaşıldı; değerler sapabilir (ACISRAPOR)', p.approx)] : []),
+  ].join('\n') };
+}
+
 /**
  * MASSPROP (katı): seçimdeki VSOLID'lerin özellikleri (metin) ya da null.
  * live: Map<id, kesin özellikler> — canlı OCCT ölçümü (solidMassPropsLive); yoksa B-rep önbelleği kullanılır.
  * @returns {string|null}
  */
 export function solidMassProps(doc, ids, { live = null, needOcct = null } = {}) {
-  const S = solidIds(doc, ids);
+  const S = bodyIds(doc, ids);
   if (!S.length) return null;
   const parts = [];
   let V = 0;
   for (const [k, id] of S.entries()) {
     const e = doc.items.get(id).e;
+    if (isAcisSolid(e)) { const a = acisText(e); V += a.volume; parts.push((S.length > 1 ? t('Katı {k}\n', { k: k + 1 }) : '') + a.text); continue; }
     const i = solidInfo(e);
     V += i.volume;
     const b = i.bbox || [0, 0, 0, 0, 0, 0];
@@ -614,7 +632,7 @@ async function runBoolean(ed, kind) {
   const sel = [...ed.sel];
   const start = (job) => runSolidJob(ed, null, OP_TR[kind], job, report);
   if (kind === 'subtract') {
-    const from = solidIds(doc, sel);
+    const from = bodyIds(doc, sel);
     if (!from.length) { ed.app.message(t('ÇIKAR: önce çıkarılacağı katıları seçin (seçimde VSOLID yok)'), true); return; }
     ed.sel.clear(); ed.selectionChanged();
     const sub = ed.askSelection ? await ed.askSelection(t('ÇIKAR — {n} katıdan çıkarılacak katıları seçin, ardından Enter (Esc: iptal)', { n: from.length })) : null;
@@ -665,7 +683,7 @@ export function wrapRegionActions({ getRt = getBrepRuntime } = {}) {
   const wrap = (name, fn) => {
     const orig = A[name];
     if (!orig || orig._vsolid) return;
-    const w = (ed, app) => (solidIds(ed.doc, [...ed.sel]).length ? fn(ed, app) : orig(ed, app));
+    const w = (ed, app) => (bodyIds(ed.doc, [...ed.sel]).length ? fn(ed, app) : orig(ed, app));
     w._vsolid = true;
     A[name] = w;
   };

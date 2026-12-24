@@ -17,6 +17,7 @@ import { encodeMesh, meshBBox, meshVolume } from '../kernel3d/mesh.js';
 import { primitive, primitiveProps, xf3Mesh, xf3Props, translate3, rotate3, mirror3, scale3, align3, mul3, cross3, sub3, dot3, unit3 } from '../kernel3d/solids.js';
 import { transform3Command } from '../xform3d.js';
 import { hasBrep, dropBrep } from '../brep/entity.js';
+import { isSolidLike, solidOf, acisNote } from '../acis/solid.js';
 import { t, tn, numLocale } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
@@ -26,7 +27,7 @@ const seg = () => getSysvar('VCSOLIDSEG', 64);
 const P3 = (p) => [p[0], p[1], p.length > 2 && Number.isFinite(p[2]) ? p[2] : currentElevation()];
 const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-const solidsOf = (doc, ids) => ids.filter((id) => isSolid(doc.items.get(id)?.e));
+const solidsOf = (doc, ids) => ids.filter((id) => isSolidLike(doc.items.get(id)?.e));
 const select = (ed, ids) => { ed.sel.clear(); for (const id of ids) ed.sel.add(id); ed.selectionChanged(); };
 const report = (ed, r) => { if (r.ok) select(ed, r.ids || []); msg(ed, r.msg, !r.ok); };
 
@@ -215,14 +216,14 @@ export async function sliceCommand(doc, ids, plane, { keep = 'both', signal = nu
   const src = S.map((id) => [id, doc.items.get(id).e]), changes = [], out = [], errs = [];
   let miss = 0, brep = 0, n = 0;
   for (const [id, e] of src) {
-    let r;
-    try { r = await kernel.run('slice', { mesh: solidWorldMesh(e), n: plane.n, c: plane.c }); } catch (err) { if (isAborted(signal)) break; errs.push(String(err?.message || err)); continue; }
+    let r, s;
+    try { s = solidOf(e); r = await kernel.run('slice', { mesh: solidWorldMesh(s), n: plane.n, c: plane.c }); } catch (err) { if (isAborted(signal)) break; errs.push(String(err?.message || err)); continue; }
     if (!r.pos || !r.neg) { miss++; continue; }
     if (!r.pos.closed || !r.neg.closed) { errs.push(t('sonuç su geçirmez değil')); continue; }
     n++;
     if (hasBrep(e)) brep++;
     (keep === 'both' ? [r.pos, r.neg] : [r[keep]]).forEach((q, k) => {
-      const a = dropBrep(clone(e));
+      const a = dropBrep(clone(s));
       delete a._xf;
       a.mesh = encodeMesh(q.mesh); a.history = { op: 'slice', operands: [e.uid].filter(Boolean) };
       if (k === 0) { changes.push({ id, before: clone(e), after: a }); out.push(id); } else { delete a.uid; delete a.handle; const nid = newId(); changes.push({ id: nid, before: null, after: a }); out.push(nid); }
@@ -232,8 +233,9 @@ export async function sliceCommand(doc, ids, plane, { keep = 'both', signal = nu
   if (src.some(([id, e]) => doc.items.get(id)?.e !== e)) return { ok: false, ids: [], msg: t('SLICE: işlem sırasında çizim değişti — yeniden deneyin') };
   const tail = (miss ? tn(' — düzlem {n} katıyı kesmiyor (değişmedi)', miss) : '') + (errs.length ? tn(' — {n} katı atlandı ({v})', errs.length, { v: [...new Set(errs)].join('; ') }) : '') + (brep ? tn(' — {n} katının kesin B-rep verisi düştü (ağ katısı olarak kaldı)', brep) : '');
   if (!changes.length) return { ok: false, ids: [], msg: t('SLICE: hiçbir katı bölünmedi') + tail };
+  const acis = acisNote(changes.map((c) => c.before).filter(Boolean));
   doc.commit('SLICE', changes);
-  return { ok: true, ids: out, msg: t('SLICE: {n} katı bölündü, {m} parça kaldı', { n, m: out.length }) + tail };
+  return { ok: true, ids: out, msg: t('SLICE: {n} katı bölündü, {m} parça kaldı', { n, m: out.length }) + tail + acis };
 }
 registerCommand(['SLICE', 'DILIMLE', 'DİLİMLE'], 'solidSlice');
 registerTool('solidSlice', (ed) => {
@@ -289,7 +291,7 @@ registerMenuItem({ label: t('3B katı: Kesitler arası katı (LOFT)'), kbd: 'LOF
 // ---------------------------------------------------------------- INTERFERE
 /** Katı çiftlerinin kesişimi. @returns {Promise<{ok, msg, pairs: [{a, b, volume, mesh}]}>} */
 export async function interfereSolids(doc, ids, { signal = null, kernel = sharedKernel() } = {}) {
-  const S = solidsOf(doc, ids).map((id) => { const e = doc.items.get(id).e, mesh = solidWorldMesh(e); return { id, e, mesh, b: meshBBox(mesh) }; });
+  const S = solidsOf(doc, ids).map((id) => { const e = doc.items.get(id).e, mesh = solidWorldMesh(solidOf(e)); return { id, e, mesh, b: meshBBox(mesh) }; });
   if (S.length < 2) return { ok: false, ids: [], pairs: [], msg: t('INTERFERE: en az iki katı (VSOLID) seçin') };
   const pairs = [];
   for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) {

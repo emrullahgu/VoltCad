@@ -9,9 +9,10 @@ import { isSolid, isSolidProfile, makeSolidEntity, setAnalytic, extrudeSolid, so
 import { encodeMesh, makeMesh, meshBBox, meshVolume, checkClosed } from '../kernel3d/mesh.js';
 import { healMesh, toleranceOf } from '../kernel3d/csg.js';
 import { faceAt, topFaceAt, faceRegion, facePrism } from '../kernel3d/face.js';
-import { polyfaceFromRaw } from './solid3d.js';
+import { isPolyMeshEntity, polyMeshWorld } from '../acis/doc.js';
 import { ocsSign } from '../model3d.js';
 import { hasBrep, dropBrep } from '../brep/entity.js';
+import { isAcisSolid, isSolidLike, solidOf, acisNote } from '../acis/solid.js';
 import { t, tn, numLocale } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
@@ -26,8 +27,10 @@ export function findFace(doc, p, only = null) {
   const has = p.length > 2 && Number.isFinite(p[2]);
   let best = null, edge = false, locked = false;
   for (const [id, it] of doc.items) {
-    if (!isSolid(it.e) || (only != null && id !== only) || !doc.isVisible(it)) continue;
-    const m = solidWorldMesh(it.e), b = meshBBox(m);
+    if (!isSolidLike(it.e) || (only != null && id !== only) || !doc.isVisible(it)) continue;
+    let m;
+    try { m = solidWorldMesh(solidOf(it.e)); } catch { continue; } // çözülemeyen ACIS katısı
+    const b = meshBBox(m);
     if (!b || p[0] < b[0] - 1 || p[0] > b[3] + 1 || p[1] < b[1] - 1 || p[1] > b[4] + 1) if (!has) continue;
     const f = has ? faceAt(m, p, Math.max(toleranceOf(b, 1000), 1e-9)) : topFaceAt(m, p[0], p[1]);
     if (!f) continue;
@@ -41,7 +44,7 @@ export function findFace(doc, p, only = null) {
 
 /** PRESSPULL: face (findFace sonucu) yüzünü h kadar taşır (+ dışa, − içe). Nesnenin kimliği korunur; tek geri alma adımı. */
 export async function presspullCommand(doc, face, h, { signal = null, kernel = sharedKernel() } = {}) {
-  const N = 'PRESSPULL', e = doc.items.get(face.id)?.e, fail = (m) => ({ ok: false, ids: [], msg: `${N}: ${m}` });
+  const N = 'PRESSPULL', src = doc.items.get(face.id)?.e, e = isSolidLike(src) ? solidOf(src) : null, fail = (m) => ({ ok: false, ids: [], msg: `${N}: ${m}` });
   if (!isSolid(e)) return fail(t('Bu noktada katı yüzü yok'));
   if (!(Math.abs(+h) > 0)) return fail(t('Yükseklik sıfır olamaz'));
   const m = solidWorldMesh(e);
@@ -49,15 +52,15 @@ export async function presspullCommand(doc, face, h, { signal = null, kernel = s
   let r;
   try { r = await kernel.run('boolean', { kind: h > 0 ? 'union' : 'subtract', meshes: [m, facePrism(m, face, +h)] }); } catch (err) { return isAborted(signal) ? cancelled(N) : fail(err?.message || err); }
   if (isAborted(signal)) return cancelled(N);
-  if (doc.items.get(face.id)?.e !== e) return fail(t('işlem sırasında çizim değişti — yeniden deneyin'));
+  if (doc.items.get(face.id)?.e !== src) return fail(t('işlem sırasında çizim değişti — yeniden deneyin'));
   if (!r.mesh.tri.length) return fail(t('Katının tamamı silinirdi; çizim değiştirilmedi'));
   if (!r.closed) return fail(t('sonuç su geçirmez değil'));
   const v0 = meshVolume(m), v1 = meshVolume(r.mesh), a = dropBrep(clone(e));
   if (Math.abs(v1 - v0) <= 1e-12 * v0) return fail(t('Katı değişmedi'));
   delete a._xf;
   a.mesh = encodeMesh(r.mesh); a.history = { op: 'presspull', operands: [e.uid].filter(Boolean), params: { h: +h } };
-  doc.commit(N, [{ id: face.id, before: clone(e), after: a }]);
-  return { ok: true, ids: [face.id], msg: t('PRESSPULL: yüz {h} taşındı, hacim {v0} → {v1}', { h: f3(h, 4), v0: f3(v0), v1: f3(v1) }) + (hasBrep(e) ? tn(' — {n} katının kesin B-rep verisi düştü (ağ katısı olarak kaldı)', 1) : '') };
+  doc.commit(N, [{ id: face.id, before: clone(src), after: a }]);
+  return { ok: true, ids: [face.id], msg: t('PRESSPULL: yüz {h} taşındı, hacim {v0} → {v1}', { h: f3(h, 4), v0: f3(v0), v1: f3(v1) }) + (hasBrep(e) ? tn(' — {n} katının kesin B-rep verisi düştü (ağ katısı olarak kaldı)', 1) : '') + acisNote([src]) };
 }
 registerCommand(['PRESSPULL', 'YUZCEK', 'YÜZÇEK'], 'solidPresspull');
 registerTool('solidPresspull', (ed) => {
@@ -86,14 +89,14 @@ registerMenuItem({ label: t('3B katı: Yüzü çek / it (PRESSPULL)'), kbd: 'PRE
 // ---------------------------------------------------------------- CONVTOSOLID
 const P = (q) => [q.x, q.y, +q.z || 0];
 const isFace = (e) => e?.type === '3DFACE';
-const polyMesh = (e) => (e?.type === 'POLYLINE' && e._pass?.raw ? polyfaceFromRaw(e._pass.raw, e._pass.sub) : null);
+const polyMesh = (e) => (isPolyMeshEntity(e) ? polyMeshWorld(e) : null); // POLYFACE, M×N ağ, MESH (taşınmışsa yeni yerinde)
 const thick = (e) => !!e?.thickness && isSolidProfile(e);
-export const convertible = (e) => isFace(e) || thick(e) || !!polyMesh(e);
+export const convertible = (e) => isAcisSolid(e) || isFace(e) || thick(e) || !!polyMesh(e);
 
 /** Seçili 3DFACE'ler birlikte tek ağ, her POLYFACE ve her kalınlıklı kapalı nesne ayrı katı olur. Açık ağ çevrilmez. */
 export async function convToSolidCommand(doc, ids, { signal = null, delobj = getSysvar('DELOBJ', 3), segments = getSysvar('VCSOLIDSEG', 64), kernel = sharedKernel() } = {}) {
   const N = 'CONVTOSOLID', src = ids.map((id) => [id, doc.items.get(id)?.e]).filter(([, e]) => convertible(e));
-  if (!src.length) return { ok: false, ids: [], msg: t('CONVTOSOLID: 3DFACE, ağ (POLYFACE) ya da kalınlığı olan kapalı nesne seçin') };
+  if (!src.length) return { ok: false, ids: [], msg: t('CONVTOSOLID: 3DSOLID, 3DFACE, ağ (POLYFACE, MESH) ya da kalınlığı olan kapalı nesne seçin') };
   const jobs = [], errs = [], faces = src.filter(([, e]) => isFace(e));
   if (faces.length) {
     const pos = [], tri = [];
@@ -104,14 +107,14 @@ export async function convToSolidCommand(doc, ids, { signal = null, delobj = get
     }
     jobs.push({ from: faces, mesh: makeMesh(pos, tri) });
   }
-  for (const x of src) if (!isFace(x[1])) jobs.push({ from: [x], mesh: polyMesh(x[1]) });
+  for (const x of src) if (!isFace(x[1])) jobs.push({ from: [x], mesh: isAcisSolid(x[1]) ? null : polyMesh(x[1]) });
   const changes = [], out = [];
   let vol = 0;
   for (const j of jobs) {
     const e = j.from[0][1];
     let mesh, exact = null;
     try {
-      if (j.mesh) mesh = healMesh(j.mesh); else { const r = await extrudeSolid(e, e.thickness * ocsSign(e), { segments, kernel }); mesh = r.mesh; exact = r.exact || null; }
+      if (isAcisSolid(e)) { mesh = solidWorldMesh(solidOf(e, segments)); } else if (j.mesh) mesh = healMesh(j.mesh); else { const r = await extrudeSolid(e, e.thickness * ocsSign(e), { segments, kernel }); mesh = r.mesh; exact = r.exact || null; }
     } catch (err) { if (isAborted(signal)) break; errs.push(String(err?.message || err)); continue; }
     const c = checkClosed(mesh);
     if (!mesh.tri.length || !c.closed) { errs.push(t('yüzler kapalı bir hacim oluşturmuyor ({n} açık kenar)', { n: c.boundary + c.nonManifold })); continue; }
@@ -123,8 +126,9 @@ export async function convToSolidCommand(doc, ids, { signal = null, delobj = get
   if (src.some(([id, e]) => doc.items.get(id)?.e !== e)) return { ok: false, ids: [], msg: `${N}: ` + t('işlem sırasında çizim değişti — yeniden deneyin') };
   const tail = errs.length ? ' — ' + [...new Set(errs)].join('; ') : '';
   if (!out.length) return { ok: false, ids: [], msg: t('CONVTOSOLID: katı oluşturulamadı') + tail };
+  const done = acisNote(jobs.flatMap((j) => j.from.map(([, e]) => e)).filter((e) => isAcisSolid(e) && changes.some((c) => c.after?.history.operands.includes(e.uid))));
   doc.commit(N, changes);
-  return { ok: true, ids: out, msg: t('CONVTOSOLID: {n} katı, toplam hacim {v}', { n: out.length, v: f3(vol) }) + tail };
+  return { ok: true, ids: out, msg: t('CONVTOSOLID: {n} katı, toplam hacim {v}', { n: out.length, v: f3(vol) }) + tail + done };
 }
 registerCommand(['CONVTOSOLID', 'KATIYACEVIR', 'KATIYAÇEVİR'], 'convToSolid');
 registerTool('convToSolid', (ed) => {

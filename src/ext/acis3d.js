@@ -37,7 +37,7 @@ registerView3DAddon((viewer) => ({
 // ---------------------------------------------------------------- plan görünüşü
 const PLAN_TYPES = [...ACIS_TYPES].filter((tv) => tv !== 'REGION');
 for (const tv of PLAN_TYPES) registerEntityTess(tv, (e, api) => { planTess(e, api); });
-registerEntityTess('POLYLINE', (e, api) => { planTess(e, api); });
+for (const tv of ['POLYLINE', 'MESH']) registerEntityTess(tv, (e, api) => { planTess(e, api); });
 /** Yerel REGION çizimini (src/ext/region.js) koruyarak ACIS REGION'larını ekler (yükleme sırasından bağımsız) */
 function wrapRegionTess() {
   const T = registry.entityTess;

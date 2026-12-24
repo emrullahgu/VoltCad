@@ -9,12 +9,14 @@ import { ACIS_TYPES, acisSourceOf, acisToken } from './decrypt.js';
 import { loadAcis } from './sat.js';
 import { tessellateModel, emptyReport, TESS_DEFAULTS } from './tess.js';
 import { polyMeshFromRaw, isPolyMeshRaw } from './polymesh.js';
+import { subdMeshFromRaw } from './subdmesh.js';
 import { t, tn, tOut } from '../i18n.js';
 
 /** ACIS geometrili varlık mı (yerel VoltCAD REGION'u — loops dizisi — hariç) */
 export const isAcisEntity = (e) => !!e && ACIS_TYPES.has(e.type) && !(e.type === 'REGION' && Array.isArray(e.loops));
-/** Ham POLYFACE / çokgen ağı POLYLINE'ı mı */
-export const isPolyMeshEntity = (e) => !!e && e.type === 'POLYLINE' && Array.isArray(e._pass?.raw) && isPolyMeshRaw(e._pass.raw);
+const isSubd = (e) => e?.type === 'MESH' && Array.isArray(e._pass?.raw);
+/** Ham POLYFACE / çokgen ağı POLYLINE'ı ya da MESH mi */
+export const isPolyMeshEntity = (e) => isSubd(e) || (!!e && e.type === 'POLYLINE' && Array.isArray(e._pass?.raw) && isPolyMeshRaw(e._pass.raw));
 
 // önbellek: varlık → {key, angle, res}; kopyalanmış varlıklar (blok Z ölçeği) için kaynak anahtarıyla ikinci önbellek
 const meshCache = new WeakMap();
@@ -78,7 +80,7 @@ export function polyMeshOf(e) {
   const c = pmCache.get(e);
   if (c && c.raw === p.raw && c.sub === p.sub) return c.m;
   let m = null;
-  try { m = polyMeshFromRaw(p.raw, p.sub); } catch { m = null; }
+  try { m = isSubd(e) ? subdMeshFromRaw(p.raw) : polyMeshFromRaw(p.raw, p.sub); } catch { m = null; }
   pmCache.set(e, { raw: p.raw, sub: p.sub, m });
   return m;
 }
@@ -171,6 +173,16 @@ export function planTess(e, api) {
   return true;
 }
 
+/** Ağ nesnesinin (POLYFACE, M×N, MESH) dünya ağı: _xf uygulanmış {pos, tri} | null */
+export function polyMeshWorld(e) {
+  const pm = polyMeshOf(e);
+  if (!pm?.tri.length) return null;
+  const T = entityXf(e, null, 0), pos = new Float64Array(pm.pos.length), tri = Uint32Array.from(pm.tri);
+  for (let i = 0; i < pos.length; i += 3) pos.set(P(T, pm.pos[i], pm.pos[i + 1], pm.pos[i + 2]), i);
+  if (T.mirror) for (let i = 0; i < tri.length; i += 3) [tri[i + 1], tri[i + 2]] = [tri[i + 2], tri[i + 1]];
+  return { pos, tri };
+}
+
 // ---------------------------------------------------------------- belge raporu
 
 /** Belgedeki ACIS / POLYFACE varlıkları: [{e, where}] (model, paftalar, blok tanımları) */
@@ -200,7 +212,7 @@ export function scanDocAcis(doc, opts = {}) {
     if (isPolyMeshEntity(e)) {
       const pm = polyMeshOf(e);
       total.polyfaces++;
-      rows.push({ ...base, type: pm?.kind === 'mesh' ? tOut('POLYLINE (M×N ağ)') : 'POLYLINE (POLYFACE)', format: 'DXF', version: '', faces: pm?.faces || 0, drawn: pm ? pm.faces : 0,
+      rows.push({ ...base, type: isSubd(e) ? 'MESH' : pm?.kind === 'mesh' ? tOut('POLYLINE (M×N ağ)') : 'POLYLINE (POLYFACE)', format: 'DXF', version: '', faces: pm?.faces || 0, drawn: pm ? pm.faces : 0,
         unsupported: 0, unsupportedKinds: '', failed: pm ? 0 : 1, failedReasons: pm ? '' : tOut('okunamadı'), approxEdges: 0, tris: pm ? pm.tri.length / 3 : 0, area: 0, status: pm ? tOut('çizildi') : tOut('okunamadı') });
       total.tris += pm ? pm.tri.length / 3 : 0;
       continue;

@@ -5,7 +5,7 @@
 const f = (x) => (Number.isInteger(x) ? String(x) : String(+x.toPrecision(17)));
 const v3 = (p) => p.map(f).join(' ');
 
-class Builder {
+export class Builder {
   constructor() { this.points = []; this.pkey = new Map(); this.edges = []; this.ekey = new Map(); this.faces = []; this.transform = null; }
   vertex(p) {
     const k = p.map((x) => x.toFixed(9)).join(',');
@@ -75,6 +75,7 @@ class Builder {
       const par = version >= 500 ? [' 0', ' 1'] : ['', ''];
       set(edgeI[ei], `${P(vertI[E.sv])}${par[0]} ${P(vertI[E.ev])}${par[1]} ${P(co)} ${P(curI[ei])} forward${version >= 500 ? ' @7 unknown' : ''}`);
       if (E.curve?.kind === 'straight') set(curI[ei], `${v3(E.curve.origin)} ${v3(E.curve.dir)} I I`);
+      else if (E.curve?.kind === 'intcurve') set(curI[ei], `forward { exactcur full nubs 3 ${E.curve.form || 'open'} ${E.curve.knots.length} ${E.curve.knots.map((q) => q.join(' ')).join(' ')} ${E.curve.pts.map(v3).join(' ')} 0 } I I`);
       else if (E.curve?.kind === 'ellipse') set(curI[ei], `${v3(E.curve.center)} ${v3(E.curve.normal)} ${v3(E.curve.major)} ${f(E.curve.ratio)} I I`);
     });
     this.points.forEach((p, i) => {
@@ -165,6 +166,35 @@ export function cone(r = 5, h = 10) {
   B.face({ kind: 'plane', origin: [0, 0, 0], normal: [0, 0, -1], uDir: [1, 0, 0] }, [[{ e: e0, rev: true }]]);
   B.face({ kind: 'cone', center: [0, 0, 0], normal: [0, 0, 1], major: [r, 0, 0], sin, cos }, [[{ e: e0, rev: false }], [{ e: ea, rev: false }]]);
   return { B, AREA: Math.PI * r * r + Math.PI * r * L, VOLUME: (Math.PI * r * r * h) / 3 };
+}
+
+/** f(t), f'(t) (t: 0…1) → kübik Bézier parçalı bs3 (iç düğümler 3 katlı) */
+export function hermiteCurve(fn, df, n = 48) {
+  const pts = [], knots = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, p = fn(t), d = df(t).map((v) => v / n / 3);
+    knots.push([t, 3]);
+    if (i) pts.push(p.map((v, k) => v - d[k]));
+    pts.push(p);
+    if (i < n) pts.push(p.map((v, k) => v + d[k]));
+  }
+  return { kind: 'intcurve', knots, pts };
+}
+/** Dik silindir (r), tepesi yatay eksenli (x yönlü) R yarıçaplı silindirle kesilmiş: iki silindirin kesişim kenarı spline'dır */
+export function fishmouth(r = 4, R = 9, H = 6) {
+  const B = new Builder(), T = 2 * Math.PI;
+  const top = (t) => { const a = T * t; return [r * Math.cos(a), r * Math.sin(a), H + Math.sqrt(R * R - (r * Math.sin(a)) ** 2)]; };
+  const dt = (t) => { const a = T * t; return [-T * r * Math.sin(a), T * r * Math.cos(a), (-T * r * r * Math.sin(a) * Math.cos(a)) / Math.sqrt(R * R - (r * Math.sin(a)) ** 2)]; };
+  const v0 = B.vertex([r, 0, 0]), v1 = B.vertex(top(0));
+  const e0 = B.circle(v0, [0, 0, 0], [0, 0, 1], [r, 0, 0]);
+  B.edges.push({ sv: v1, ev: v1, curve: { ...hermiteCurve(top, dt), form: 'closed' } });
+  const e1 = B.edges.length - 1;
+  B.face({ kind: 'plane', origin: [0, 0, 0], normal: [0, 0, -1], uDir: [1, 0, 0] }, [[{ e: e0, rev: true }]]);
+  B.face({ kind: 'cone', center: [0, 0, 0], normal: [0, 0, 1], major: [r, 0, 0], sin: 0, cos: 1 }, [[{ e: e0, rev: false }], [{ e: e1, rev: true }]]);
+  B.face({ kind: 'cone', center: [0, 0, H], normal: [1, 0, 0], major: [0, 0, R], sin: 0, cos: 1 }, [[{ e: e1, rev: false }]]);
+  let V = Math.PI * r * r * H; const n = 20000; // ∫ √(R² − y²) · 2√(r² − y²) dy, y = r sin φ
+  for (let i = 0; i < n; i++) { const p = -Math.PI / 2 + (Math.PI * (i + 0.5)) / n, y = r * Math.sin(p); V += ((Math.sqrt(R * R - y * y) * 2 * (r * Math.cos(p)) ** 2) * Math.PI) / n; }
+  return { B, VOLUME: V };
 }
 
 export function torus(R = 20, r = 5) {
