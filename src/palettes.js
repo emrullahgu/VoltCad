@@ -8,7 +8,7 @@
 //   block  { block: BlokYükü, scale, rotation, layer } çizimden alınmış blok tanımı (JSON) — başka çizimlere eklenebilir
 //   preset { layer, color, layerColor }                geçerli katman / renk ön ayarı
 // Kısayollar (localStorage 'voltcad.shortcuts'): [{ combo: 'Ctrl+Shift+X', label, macro | itemId }]
-import { expandMacro } from './diesel.js';
+import { expandMacro, plainParen, VALUE_PAREN } from './diesel.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { mul, translate, rotate, scale, apply, tess, newTessPass, primsBBox } from './geometry.js';
 import { LINYE_LAYER } from './electrical.js';
@@ -523,10 +523,12 @@ export function parseMacro(text) {
 /** DIESEL adımı → çalıştırılacak adımlar. İfadenin ürettiği LISP çalıştırılmaz (kaynakta yazılmış olmalı) */
 export function expandDieselStep(step, env) {
   const r = expandMacro(step.src, env); if (!r.text.trim()) return [];
-  const p = parseMacro('^P' + r.text.trim());
+  const p = parseMacro('^P' + (r.lispOk ? r.marked : r.text).trim());
   if (p.errors.length) throw new Error(p.errors[0].msg);
-  if (!r.lispOk && p.steps.some((s) => s.t === 'lisp' || s.t === 'diesel' || s.tokens?.some((x) => x?.lisp))) throw new Error(t('DIESEL sonucu LISP ifadesi olarak çalıştırılmaz'));
-  return p.steps.filter((s) => s.t !== 'cancel').map((s) => ({ ...s, line: step.line }));
+  const lisp = p.steps.flatMap((s) => (s.t === 'lisp' || s.t === 'diesel' ? [s.src] : (s.tokens || []).filter((x) => x?.lisp).map((x) => x.lisp)));
+  if (lisp.length && (!r.lispOk || lisp.some((x) => x.includes(VALUE_PAREN)))) throw new Error(t('DIESEL sonucu LISP ifadesi olarak çalıştırılmaz'));
+  const txt = (x) => (typeof x === 'string' ? plainParen(x) : x);
+  return p.steps.filter((s) => s.t !== 'cancel').map((s) => ({ ...s, ...(s.t === 'word' ? { text: txt(s.text) } : s.tokens ? { tokens: s.tokens.map(txt) } : {}), line: step.line }));
 }
 
 /** s[i]'den başlayan LISP ifade(ler)inin sonu: {end, depth, inStr} (yorum ve dizeler atlanır) */

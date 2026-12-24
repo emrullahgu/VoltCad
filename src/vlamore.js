@@ -3,7 +3,8 @@
 import { Cons, LispError, PickSet, T, asList, show, sym } from './lisp.js';
 import { SafeArray, Variant, VT, point3Variant } from './vlisp.js';
 import { fitSpline } from './cmdgeom.js';
-import { hatchFields, hatchSettingsOf, findPattern } from './hatchpat.js';
+import { hatchFields, findPattern } from './hatchpat.js';
+import { rescaleHatch } from './lispent.js';
 import { boundaryPathOf } from './hatchassoc.js';
 import { LIBRARY_PATTERNS } from './hatchlib.js';
 import { entityAreaInfo } from './measuregeom.js';
@@ -37,10 +38,7 @@ export function vlaMore(lisp, host, k) {
     },
   };
   /** Desen ölçeği / açısı: tanım çizgileri yeniden kurulur */
-  const rescale = (e, ch) => {
-    const s = hatchSettingsOf(e, [LIBRARY_PATTERNS]); if (s.kind === 'solid' || s.kind === 'gradient') { if (ch.angle != null) e.patternAngle = ch.angle * D2R; if (ch.scale) e.patternScale = ch.scale; return; }
-    const f = hatchFields({ ...s, ...ch, paths: e.boundaryPaths || [], pattern: s.kind === 'pattern' ? s.drawn || s.pattern : null }); for (const q of ['patternAngle', 'patternScale', 'numberOfDefinitionLines', 'definitionLines']) e[q] = f[q];
-  };
+  const rescale = rescaleHatch;
   const A0 = k.PROPS.Area; if (!A0.types.includes('HATCH')) k.PROPS.Area = { ...A0, types: [...A0.types, 'HATCH', 'REGION'], get: (e) => (e.type === 'HATCH' || e.type === 'REGION' ? entityAreaInfo(e, doc().blocks)?.area ?? fail(t('Nesnenin alanı hesaplanamadı')) : A0.get(e)) };
   Object.assign(k.PROPS, {
     PatternScale: { types: ['HATCH'], get: (e) => e.patternScale || 1, set: (e, v) => { const s = num(v); if (!(s > 0)) fail(t('ölçek sıfırdan büyük olmalı')); rescale(e, { scale: s }); } },

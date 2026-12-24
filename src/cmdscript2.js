@@ -200,7 +200,7 @@ async function leader(eng) {
     break;
   }
   if (pts.length < 2) return;
-  for (;;) { if (await eng.scriptEnd()) break; const s = await eng.str(t('Açıklama metni: '), { def: '' }); if (s === '') { if (!txt.length && /^[_.]*(N|NONE)$/i.test(String(eng.q[0] ?? ''))) eng.q.shift(); break; } txt.push(s); }
+  for (;;) { if (await eng.scriptEnd()) break; const s = await eng.line(t('Açıklama metni: ')); if (s === '') { if (!txt.length && /^[_.]*(N|NONE)$/i.test(String(eng.q[0] ?? ''))) eng.q.shift(); break; } txt.push(s); }
   const h = eng.ed.dimProps?.()._dimTxt || eng.ed.defaultTextHeight();
   eng.add(t('Kılavuz'), [buildMLeader({ leaders: [pts.slice(0, -1).map((p) => [p[0], p[1]])], landing: [pts.at(-1)[0], pts.at(-1)[1]], text: txt.join('\\P'), h0: h, props: eng.props(), blocks: eng.doc.blocks })]);
 }
@@ -222,12 +222,13 @@ async function dimension(eng) {
     const r = await eng.ask(t('Ölçü çizgisi konumu: '), { base: p2, kws: aligned ? ['Mtext', 'Text', 'Angle'] : ['Mtext', 'Text', 'Angle', 'Horizontal', 'Vertical', 'Rotated'] });
     if (r.end) return;
     if (r.p) c = r.p;
-    else if (r.kw === 'Mtext' || r.kw === 'Text') { text = await eng.str(t('Ölçü metni <{v}>: ', { v: '<>' }), { def: '' }); if (text === '<>') text = ''; }
+    else if (r.kw === 'Mtext' || r.kw === 'Text') { text = await eng.line(t('Ölçü metni <{v}>: ', { v: '<>' })); if (text === '<>') text = ''; }
     else if (r.kw === 'Angle') textRot = await angle(t('Metin açısı: '));
     else if (r.kw === 'Horizontal') rot = 0; else if (r.kw === 'Vertical') rot = Math.PI / 2; else rot = await angle(t('Ölçü çizgisi açısı: '));
   }
-  // yatay/dikey seçimi: konum iki noktanın kutusunun hangi yanındaysa (AutoCAD)
-  if (rot == null) rot = aligned ? 0 : Math.abs(c[1] - (p1[1] + p2[1]) / 2) >= Math.abs(c[0] - (p1[0] + p2[0]) / 2) ? 0 : Math.PI / 2;
+  // yatay/dikey seçimi: konum iki noktanın kutusunun hangi yanındaysa (AutoCAD; ekrandaki DIMLINEAR ile aynı kural)
+  const out = (k) => c[k] < Math.min(p1[k], p2[k]) || c[k] > Math.max(p1[k], p2[k]);
+  if (rot == null) rot = aligned ? 0 : out(0) !== out(1) ? (out(0) ? Math.PI / 2 : 0) : Math.abs(c[1] - (p1[1] + p2[1]) / 2) >= Math.abs(c[0] - (p1[0] + p2[0]) / 2) ? 0 : Math.PI / 2;
   const h = eng.host.app?.dimTextHeight || eng.host.app?.textHeight || ed.defaultTextHeight(), P = ed.dimProps?.() || { _dimTxt: h, _dimAsz: h, _prec: D.units === 4 ? 0 : 2, _dsep: ',' };
   eng.add(t('Ölçü'), [{ type: 'DIMENSION', _native: true, ...eng.props(), dimensionType: aligned ? 1 : 0, rotationAngle: rot, subDefinitionPoint1: xyz(p1), subDefinitionPoint2: xyz(p2), definitionPoint: xyz(c), text, ...P, ...(textRot ? { textRotation: textRot } : {}) }]);
 }
@@ -427,7 +428,7 @@ async function attsync(eng) {
 async function attdef(eng) {
   let fl = Number(eng.getVar('AFLAGS')) || 0; const M = { I: 1, C: 2, V: 4, P: 8, L: 16, M: 32 };
   for (;;) { const k = eng.opt(await eng.str(t('Öznitelik kipi [Invisible/Constant/Verify/Preset/Lock position]: '), { def: '' })); if (!k) break; if (!M[k[0]]) throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'ATTDEF', tok: k })); fl ^= M[k[0]]; }
-  const tag = await eng.str(t('Etiket: ')), pr = fl & 2 ? '' : await eng.str(t('İstem: '), { def: '' }), val = await eng.str(t('Varsayılan değer: '), { def: '' });
+  const tag = await eng.str(t('Etiket: ')), pr = fl & 2 ? '' : await eng.line(t('İstem: ')), val = await eng.line(t('Varsayılan değer: '));
   const J = { L: [0, 0], C: [1, 0], R: [2, 0], M: [4, 0], TL: [0, 3], TC: [1, 3], TR: [2, 3], ML: [0, 2], MC: [1, 2], MR: [2, 2], BL: [0, 1], BC: [1, 1], BR: [2, 1] };
   let p = null, j = J.L, style = String(eng.getVar('TEXTSTYLE') || 'Standard');
   while (!p) { const r = await eng.ask(t('Başlangıç noktası: '), { kws: ['Justify', 'Style', ...Object.keys(J)], exact: true }); if (r.end) return; if (r.p) p = r.p; else if (r.kw === 'Style') style = await eng.str(t('Yazı stili: ')); else { const q = r.kw === 'Justify' ? eng.opt(await eng.str(t('Yaslama: '))) : r.kw; if (!J[q]) throw new LispError(t('TEXT: bilinmeyen yaslama "{tok}"', { tok: q })); j = J[q]; } }

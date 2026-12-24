@@ -274,5 +274,6 @@
   "ölçek sıfır olamaz": "the scale cannot be zero",
   "elips eksen oranı 0 ile 1 arasında olmalı": "the ellipse axis ratio must be between 0 and 1",
   "LISP yalnız model uzayına yazar": "LISP writes to model space only",
-  "ölçü stili yok: {name}": "dimension style not found: {name}"
+  "ölçü stili yok: {name}": "dimension style not found: {name}",
+  "entmod: {type} nesnesinin {code} grubu değiştirilemez": "entmod: group {code} of {type} cannot be changed"
 }

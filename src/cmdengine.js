@@ -48,6 +48,7 @@ export function parseScript(text) {
     cur += ch; i++;
   }
   if (cur) { at.push(i - cur.length); toks.push(cur); }
+  toks.forEach((s, k) => { if (typeof s === 'string' && at[k] >= 0 && /^![^!()'",;]+$/.test(s)) toks[k] = { lisp: s.slice(1) }; }); // !ad: LISP değişkeninin değeri (yazı isteminde düz metindir: at[k] ≥ 0)
   Object.defineProperty(toks, 'lines', { value: { src: lines, at } });
   return toks;
 }

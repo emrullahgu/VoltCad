@@ -4,7 +4,7 @@
 // Nesne adı (Ename.id): sayı → belge nesnesi; "A|id|k" öznitelik, "S|id" SEQEND, "V|id|k" 3B çoklu çizgi köşesi,
 // "B|blok" blok kaydı, "E|blok|k" blok içeriği, "T|TABLO|ad" tablo kaydı.
 import {
-  Cons, Ename, PickSet, LispError, T, truthy, asList, bool, str, int, listOf, toNum, toPoint, car, cdr, show, wcmatch, sym,
+  Cons, Ename, PickSet, LispError, T, truthy, asList, bool, str, int, listOf, toNum, toPoint, car, cdr, equal, show, wcmatch, sym,
 } from './lisp.js';
 import { cleanMText, LW_TABLE } from './geometry.js';
 import { ACI, nearestAci, setLayerColor } from './colors.js';
@@ -16,6 +16,8 @@ import { commitBlocks } from './block/core.js';
 import { nextHandle } from './dxfident.js';
 import { LISP_VARS } from './lispvars.js';
 import { dimMeasure } from './lispdim.js';
+import { hatchFields, hatchSettingsOf } from './hatchpat.js';
+import { LIBRARY_PATTERNS } from './hatchlib.js';
 
 const DXF_TYPE = { POLYLINE2D: 'LWPOLYLINE', POLYLINE3D: 'POLYLINE', MLEADER: 'MULTILEADER' }; // eski 2B çoklu çizgi PLINETYPE 2'deki gibi LWPOLYLINE görünür
 export const dxfType = (e) => DXF_TYPE[e.type] || e.type;
@@ -146,6 +148,24 @@ export function entToList(id, e, o = {}) {
   return out;
 }
 
+/** Tarama deseninin ölçeği / açısı (derece): tanım çizgileri yeniden kurulur */
+export function rescaleHatch(e, ch) {
+  const s = hatchSettingsOf(e, [LIBRARY_PATTERNS]);
+  if (s.kind === 'solid' || s.kind === 'gradient') { if (ch.angle != null) e.patternAngle = ch.angle * Math.PI / 180; if (ch.scale) e.patternScale = ch.scale; return; }
+  const f = hatchFields({ ...s, ...ch, paths: e.boundaryPaths || [], pattern: s.kind === 'pattern' ? s.drawn || s.pattern : null });
+  for (const q of ['patternAngle', 'patternScale', 'numberOfDefinitionLines', 'definitionLines']) e[q] = f[q];
+}
+/** Türe özgü grubu değiştirilemeyen nesne: istenen değişiklik sessizce yok sayılmaz */
+function refuseChanged(base, items, codes = null) {
+  const own = entToList(0, base), k0 = own.findLastIndex((x) => car(x) === 100), seen = new Map();
+  for (const x of own.slice(k0 + 1)) {
+    const code = Number(car(x)); if (code < 0 || [6, 8, 39, 48, 60, 62, 67, 370, 410, 420].includes(code) || (codes && !codes.includes(code))) continue;
+    const n = seen.get(code) || 0; seen.set(code, n + 1);
+    const y = items.filter((v) => Number(car(v)) === code)[n];
+    if (y !== undefined && !equal(cdr(x), cdr(y), 1e-9)) throw new LispError(t('entmod: {type} nesnesinin {code} grubu değiştirilemez', { type: dxfType(base), code }));
+  }
+}
+
 /** Grup kodu listesinden varlık güncelle/oluştur. base null → yeni nesne (layer: listede yoksa katman) */
 export function listToEnt(list, base = null, { layer = '0' } = {}) {
   const items = asList(list).filter((x) => x != null);
@@ -240,8 +260,17 @@ export function listToEnt(list, base = null, { layer = '0' } = {}) {
     }
     case 'DIMENSION':
       if (!base) throw new LispError(t('entmake: desteklenmeyen tür {type}', { type }));
-      put(e, 'text', S(1)); put(e, 'definitionPoint', P(10)); if (base.textPoint) put(e, 'textPoint', P(11)); put(e, 'subDefinitionPoint1', P(13)); put(e, 'subDefinitionPoint2', P(14)); if (S(3)) e.styleName = S(3); break;
-    default: if (!base) throw new LispError(t('entmake: desteklenmeyen tür {type}', { type }));
+      put(e, 'text', S(1)); put(e, 'definitionPoint', P(10)); if (base.textPoint) put(e, 'textPoint', P(11)); put(e, 'subDefinitionPoint1', P(13)); put(e, 'subDefinitionPoint2', P(14)); if (base.centerPoint) put(e, 'centerPoint', P(15)); if (base.arcPoint) put(e, 'arcPoint', P(16)); if (N(50) !== undefined && N(50) !== (base.rotationAngle || 0)) e.rotationAngle = N(50); if (S(3)) e.styleName = S(3); break;
+    case 'HATCH': {
+      if (!base) throw new LispError(t('entmake: desteklenmeyen tür {type}', { type }));
+      refuseChanged(base, items, [2, 70, 75]);
+      const sc = N(41), an = N(52), ch = {};
+      if (sc !== undefined && Math.abs(sc - (base.patternScale || 1)) > 1e-12) { if (!(sc > 0)) throw new LispError(t('ölçek sıfırdan büyük olmalı')); ch.scale = sc; }
+      if (an !== undefined && Math.abs(an - (base.patternAngle || 0)) > 1e-12) ch.angle = an * 180 / Math.PI;
+      if (ch.scale != null || ch.angle != null) rescaleHatch(e, ch);
+      break;
+    }
+    default: if (!base) throw new LispError(t('entmake: desteklenmeyen tür {type}', { type })); refuseChanged(base, items);
   }
   if ((type === 'ARC' || type === 'CIRCLE') && !(e.radius > 0) && e.radius !== base?.radius) throw new LispError(t('yarıçap sıfırdan büyük olmalı'));
   if (type === 'INSERT') for (const k of ['xScale', 'yScale', 'zScale']) if (e[k] === 0 && base?.[k] !== 0) throw new LispError(t('ölçek sıfır olamaz'));

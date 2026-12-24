@@ -55,7 +55,7 @@ export function evalDiesel(text, env = {}) {
     ANGTOS: (a) => { need(a, 1, 3); return env.units.angtos(num(a[0]), a[1] == null ? null : int(a[1]), a[2] == null ? null : int(a[2])); },
     RTOS: (a) => { need(a, 1, 3); return env.units.rtos(num(a[0]), a[1] == null ? null : int(a[1]), a[2] == null ? null : int(a[2])); },
     EDTIME: (a) => { need(a, 2); const j = num(a[0]); return edtime(j || env.now || julianNow(), a.slice(1).join(',').replace(/^\s+/, '')); },
-    EQ: (a) => { need(a, 2, 2); return a[0] === a[1] ? '1' : '0'; }, FIX: (a) => { need(a, 1, 1); return String(int(a[0])); },
+    EQ: (a) => { need(a, 2, 2); return plainParen(a[0]) === plainParen(a[1]) ? '1' : '0'; }, FIX: (a) => { need(a, 1, 1); return String(int(a[0])); },
     GETENV: (a) => { need(a, 1, 1); return show(env.getenv?.(a[0].trim())); }, GETVAR: (a) => { need(a, 1, 1); const v = env.getvar?.(a[0].trim()); return show(v); },
     INDEX: (a) => { need(a, 2, 2); return (a[1].split(',')[int(a[0])] ?? '').trim(); }, NTH: (a) => { need(a, 2); const i = int(a[0]); if (i < 0) throw new Bad(); return a[i + 1] ?? ''; },
     LINELEN: () => '240', STRLEN: (a) => { need(a, 1, 1); return String(a[0].length); }, UPPER: (a) => { need(a, 1, 1); return a[0].toUpperCase(); },
@@ -90,10 +90,13 @@ export function evalDiesel(text, env = {}) {
 /**
  * Makro satırındaki $M= ifadelerini değerlendirir → {text, error?}. Sistem değişkeninden gelen metin (dosya adı, katman adı …) komut ekleyemez:
  * ayırıcılar (; ^ satır sonu) boşluğa döner ve kaynakta yazılmamış "(" sonuçta LISP olarak çalıştırılmaz (lispOk: false).
+ * Değişken değerindeki "(" ayrıca VALUE_PAREN ile işaretlenir: aynı makroda yazılmış LISP bulunsa da değer ifade başlatamaz (marked: işaretli metin; plainParen geri çevirir).
  */
+export const VALUE_PAREN = '';
+export const plainParen = (s) => s.replaceAll(VALUE_PAREN, '(');
 export function expandMacro(src, env) {
   const dry = env == null; // yalnız ayraç denetimi (makro doğrulaması)
-  const clean = (v) => (typeof v === 'string' ? v.replace(/[;^\\\r\n]/g, ' ') : v), e = { ...env, getvar: (n) => clean(env?.getvar?.(n)), getenv: (n) => clean(env?.getenv?.(n)) };
+  const clean = (v) => (typeof v === 'string' ? v.replace(/[;^\\\r\n]/g, ' ').replaceAll('(', VALUE_PAREN) : v), e = { ...env, getvar: (n) => clean(env?.getvar?.(n)), getenv: (n) => clean(env?.getenv?.(n)) };
   let out = '', lispOk = false;
   for (let i = 0; i < src.length;) {
     if (/^\$M=/i.test(src.slice(i, i + 3))) {
@@ -104,5 +107,5 @@ export function expandMacro(src, env) {
     if (src[i] === '(' ) lispOk = true;
     out += src[i++];
   }
-  return { text: out, lispOk };
+  return { text: plainParen(out), marked: out, lispOk };
 }

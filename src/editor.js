@@ -8,7 +8,7 @@ import { overkillIds, purgeInfo } from './modify.js';
 import { currentProps, colorProps } from './props/common.js'; // Ü3.6
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
-import { transformEntity } from './document.js';
+import { transformEntity, newItemId } from './document.js';
 import { freshIdentity } from './dxfident.js';
 import { findBoundary } from './boundary.js';
 import * as GT from './griptool.js'; // Ü3.3: tutamaçlar ve sıcak tutamaç kipleri
@@ -143,8 +143,8 @@ export function resolveCommand(cmdRaw, up = String(cmdRaw).trim().toUpperCase(),
   return pg ? resolveCommand(pg, pg, depth + 1) : raw;
 }
 
-let _nid = 1e9;
-export const newId = () => ++_nid;
+// tek kimlik kaynağı: "Last" ve (entlast) en büyük kimliği en son çizilen nesne sayar
+export const newId = () => newItemId();
 
 export class Editor {
   constructor(app) {

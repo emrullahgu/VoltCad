@@ -265,6 +265,8 @@ async function chprop(eng) {
   }
 }
 
+/** Kısaltma → tam ad; arada kalan yazımlar da geçerlidir (CO, COL → COLOR) */
+const LAYER_OPTS = [['M', 'MAKE'], ['S', 'SET'], ['N', 'NEW'], ['C', 'COLOR'], ['L', 'LTYPE'], ['LW', 'LWEIGHT'], ['LO', 'LOCK'], ['P', 'PLOT'], ['TR', 'TRANSPARENCY'], ['T', 'THAW'], ['D', 'DESCRIPTION'], ['ON', 'ON'], ['OF', 'OFF'], ['F', 'FREEZE'], ['U', 'UNLOCK']];
 async function layer(eng) {
   const D = eng.doc, ed = eng.ed, refresh = () => { eng.host.app?.onLayers?.(); eng.host.app?.renderer?.request?.(); };
   const names = async () => { const s = (await eng.str(t('Katman adları <geçerli>: '), { def: '' })).trim(); return s === '' ? [ed.currentLayer] : s.split(',').map((x) => x.trim()).filter(Boolean); };
@@ -285,7 +287,7 @@ async function layer(eng) {
   const make = (v) => { v = v.trim(); if (!v || /[<>/\\":;?*|,=`]/.test(v)) throw new LispError(t('geçersiz katman adı: {name}', { name: v })); const k = findKey(D.layers, v); if (!k) newLayer(D, eng.host, v); return k || v; };
   for (;;) {
     if (await eng.scriptEnd()) break;
-    const raw = await eng.str(t('LAYER seçeneği [Make/Set/New/ON/OFF/Color/Ltype/LWeight/Plot/Freeze/Thaw/LOck/Unlock]: '), { def: '' }), k = eng.opt(raw);
+    const raw = await eng.str(t('LAYER seçeneği [Make/Set/New/ON/OFF/Color/Ltype/LWeight/Plot/Freeze/Thaw/LOck/Unlock]: '), { def: '' }), k0 = eng.opt(raw), k = k0 && (LAYER_OPTS.find(([ab, full]) => full.startsWith(k0) && k0.startsWith(ab))?.[1] || k0);
     if (k === '') break;
     if (k === 'M' || k === 'MAKE') ed.currentLayer = make(await eng.str(t('Katman: '), { def: ed.currentLayer }));
     else if (k === 'S' || k === 'SET') { const v = await eng.str(t('Katman: '), { def: ed.currentLayer }), key = findKey(D.layers, v); if (!key) throw new LispError(t('katman yok: {name}', { name: v })); if (D.layers.get(key).frozen) throw new LispError(t('Donuk katman geçerli yapılamaz: {name}', { name: key })); ed.currentLayer = key; }
@@ -329,7 +331,7 @@ async function insert(eng) {
   if (rot == null) { const r = await eng.ask(t('Açı <0>: '), { base: p, num: true }); rot = r.p ? ang(p, r.p) : (r.n || 0) * D2R; }
   // ATTREQ 1: sabit/ön ayarlı olmayan her öznitelik için istem (sıra bloktaki tanım sırası)
   const defs = explode ? [] : attdefList(D.blocks.get(name)).filter((d) => !d.modes?.constant), values = {};
-  if (Number(eng.getVar('ATTREQ') ?? 1)) for (const d of defs) { if (d.modes?.preset) continue; if (await eng.scriptEnd()) break; const v = await eng.str(`${d.prompt || d.tag} <${d.def ?? d.value ?? ''}>: `, { def: null }); if (v != null && v !== '') values[d.tag] = v; }
+  if (Number(eng.getVar('ATTREQ') ?? 1)) for (const d of defs) { if (d.modes?.preset) continue; if (await eng.scriptEnd()) break; const v = await eng.line(`${d.prompt || d.tag} <${d.def ?? d.value ?? ''}>: `); if (v != null && v !== '') values[d.tag] = v; }
   const r = planInsert(D, name, { pt: p, sx, sy, rotation: rot, explode, values, unitScale: false, props: eng.props() });
   if (r.error) throw new LispError(r.error);
   for (const e of r.entities) if (e.insertionPoint && e.type === 'INSERT' && p[2]) e.insertionPoint.z = p[2];

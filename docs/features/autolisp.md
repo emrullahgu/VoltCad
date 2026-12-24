@@ -6,7 +6,7 @@ Kod: `src/lisp.js` (yorumlayıcı), `src/lispent.js` (nesne, seçim, tablo), `sr
 - Dinamik kapsam, `*error*`, `initget` + anahtar sözcükler, `vl-catch-all-apply`, tam sayı / gerçek ayrımı, dosya işlevleri (uygulamanın kendi sanal klasöründe), DCL pencereleri ve belgelenmiş çekirdek işlevler.
 - `entmod`, `entmake`, `entdel` geçersiz kayıtta ya da kilitli katmanda hata fırlatmaz: nil döner, ERRNO ayarlanır, neden komut satırına yazılır. Korumalı ajan yorumlayıcısında hata olarak görünür.
 - 32 bit dışına taşan tam sayı sonucu gerçek sayıya döner. Özyineleme 20.000 düzeyde kesilir ("özyineleme çok derin").
-- `entmake`, `entmod` ve ActiveX sonlu olmayan sayıyı, sıfır yarıçapı, sıfır ölçeği, bozuk elips oranını, yüklü olmayan çizgi tipini ve olmayan yazı stilini reddeder. Yalnız model uzayına yazılır (67 = 1 ya da başka pafta adı reddedilir).
+- `entmake`, `entmod` ve ActiveX sonlu olmayan sayıyı, sıfır yarıçapı, sıfır ölçeği, bozuk elips oranını, yüklü olmayan çizgi tipini ve olmayan yazı stilini reddeder. `entmod` taramada ölçek (41) ve açıyı (52) desen çizgileriyle değiştirir; desen adı gibi değiştirilemeyen grupta nil döner ve nedeni yazar. Yalnız model uzayına yazılır (67 = 1 ya da başka pafta adı reddedilir).
 - `getvar "DATE"` yerel saattir ve tam sayı gece yarısında değişir.
 - `layerstate-getnames / -has / -save / -restore / -delete` katman durumlarını kullanır (maske bağımsız değişkeni yok sayılır, bütün özellikler kaydedilir).
 
@@ -21,7 +21,7 @@ Kod: `src/lisp.js` (yorumlayıcı), `src/lispent.js` (nesne, seçim, tablo), `sr
 - Kilitli katmandaki nesne komutlarla değiştirilmez; kaç nesnenin atlandığı yazılır. COPY ve kaynağı koruyan MIRROR serbesttir.
 - Bir komut tek geri alma adımıdır; yeni katman da geri alınır (üstünde nesne kaldıysa katman durur). BREAK ve TRIM'de ilk parça eski nesne adını ve tutamacını korur (geometrik kısıtlı nesnede yeni nesne oluşur).
 - RECTANG: Chamfer, Elevation, Fillet, Thickness, Width, Area, Dimensions, Rotation. CIRCLE: 3P, 2P, Ttr. OVERKILL yalnız seçimi temizler (Tolerance, Done).
-- .scr içinde TEXT, DTEXT ve MTEXT isteminde satırın kalanı boşluklarıyla tek yanıttır; `(…)` ve çift tırnaklı değer eskisi gibi çalışır.
+- .scr içinde yazı isteminde (TEXT, DTEXT, MTEXT, INSERT öznitelik değeri, ATTDEF istemi ve varsayılanı, ölçü metni, LEADER açıklaması) satırın kalanı boşluklarıyla tek yanıttır: her öznitelik değerini ayrı satıra yazın. `(…)` ve çift tırnaklı değer eskisi gibi çalışır; `!ad` LISP değişkeninin değeridir (yazı isteminde düz metin).
 - `DELAY` (ms), `RSCRIPT` (yalnız betik içinde baştan başlatır), `RESUME` (Esc ya da hatadan sonra kaldığı yerden).
 
 ## DIESEL

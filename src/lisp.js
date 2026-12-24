@@ -24,7 +24,7 @@ const isCancel = (e) => !!(e?.lispCancel || e?.scrCancel || /^\*İptal\*$/.test(
 /** *error* işleyicisine verilen metin: iptal ve çıkış iletileri AutoLISP'teki sabit İngilizce dizgilerdir (rutinler bunlarla karşılaştırır) */
 const MAX_CALLS = 20000; // sonsuz özyineleme belleği doldurup uygulamayı kapatmadan kesilir
 export const errorText = (e) => (e?.lispExit ? 'quit / exit abort' : isCancel(e) ? 'Function cancelled' : String(e?.message ?? e));
-export class LFile { constructor(name, mode, text) { this.name = name; this.mode = mode; this.lines = mode === 'r' ? text.split(/\r\n|\r|\n/) : null; this.pos = 0; this.buf = mode === 'a' ? text : ''; this.open = true; } }
+export class LFile { constructor(name, mode, text) { this.name = name; this.mode = mode; this.text = mode === 'r' ? text.replace(/\r\n?/g, '\n') : null; this.pos = 0; this.buf = mode === 'a' ? text : ''; this.open = true; } get lines() { return this.text == null ? null : this.text.split('\n'); } }
 
 const T = sym('T'), QUOTE = sym('QUOTE'), PAUSE = '\\', ERROR_FN = sym('*ERROR*'), NUL = sym('');
 const isNum = (x) => typeof x === 'bigint' || typeof x === 'number';
@@ -123,7 +123,7 @@ export function read(src) {
 // ---------------- Yardımcılar ----------------
 export function car(x) { if (x == null) return null; if (x instanceof Cons) return x.car; return asList(x)[0] ?? null; }
 export function cdr(x) { if (x == null) return null; if (x instanceof Cons) return x.cdr; return L(asList(x).slice(1)); }
-export function cons(a, b) { if (b == null) return [a]; if (Array.isArray(b)) return [a, ...b]; return new Cons(a, b); }
+export function cons(a, b) { if (b == null) return [a]; if (Array.isArray(b)) return [a].concat(b); return new Cons(a, b); }
 export function equal(a, b, fuzz = 0) {
   if (isNum(a) && isNum(b)) return Math.abs(num(a) - num(b)) <= fuzz;
   if (a instanceof Ename && b instanceof Ename) return a.id === b.id;
@@ -334,11 +334,11 @@ export class Lisp {
     const arith = (op, a, init) => {
       if (!a.length) return init;
       if (a.every((v) => typeof v === 'bigint')) {
-        if (a.length === 1) return op === '-' ? -a[0] : op === '/' ? (a[0] === 0n ? err(t('sıfıra bölme')) : 1n / a[0]) : a[0];
+        if (a.length === 1) return op === '-' ? -a[0] : a[0]; // (/ n) = n: tek değer 1'e bölünür
         return a.slice(1).reduce((s, v) => { if (op === '/' && v === 0n) err(t('sıfıra bölme')); return op === '+' ? s + v : op === '-' ? s - v : op === '*' ? s * v : s / v; }, a[0]);
       }
       const n = a.map(num);
-      if (n.length === 1) return op === '-' ? -n[0] : op === '/' ? 1 / n[0] : n[0];
+      if (n.length === 1) return op === '-' ? -n[0] : n[0];
       return n.slice(1).reduce((s, v) => { if (op === '/' && v === 0) err(t('sıfıra bölme')); return op === '+' ? s + v : op === '-' ? s - v : op === '*' ? s * v : s / v; }, n[0]);
     };
     const err = (m) => { throw new LispError(m); };
@@ -471,8 +471,8 @@ export class Lisp {
       return f;
     });
     d('CLOSE', ([f]) => { if (!(f instanceof LFile)) throw new LispError(t('close: dosya bekleniyordu')); if (f.open && f.mode !== 'r') vfs().set(f.name, f.buf); f.open = false; this.files.delete(f); this.host.onVfsChange?.(); return null; });
-    d('READ-LINE', ([f]) => { if (!(f instanceof LFile) || f.mode !== 'r') throw new LispError(t('read-line: okuma için açık dosya bekleniyordu')); if (f.pos >= f.lines.length || (f.pos === f.lines.length - 1 && f.lines[f.pos] === '')) return null; return f.lines[f.pos++]; });
-    d('READ-CHAR', ([f]) => { if (!(f instanceof LFile) || f.mode !== 'r') return null; const all = f.lines.join('\n'); f.cpos = f.cpos || 0; return f.cpos < all.length ? BigInt(all.charCodeAt(f.cpos++)) : null; });
+    d('READ-LINE', ([f]) => { if (!(f instanceof LFile) || f.mode !== 'r') throw new LispError(t('read-line: okuma için açık dosya bekleniyordu')); if (f.pos >= f.text.length) return null; const k = f.text.indexOf('\n', f.pos), s = f.text.slice(f.pos, k < 0 ? undefined : k); f.pos = k < 0 ? f.text.length : k + 1; return s; }); // READ-CHAR ile ortak konum
+    d('READ-CHAR', ([f]) => { if (!(f instanceof LFile) || f.mode !== 'r') return null; return f.pos < f.text.length ? BigInt(f.text.charCodeAt(f.pos++)) : null; });
     d('WRITE-LINE', ([x, f]) => { const s = str(x); if (f instanceof LFile) toFile(f, s + '\n'); else this.out('\n' + s); return s; });
     d('WRITE-CHAR', ([c, f]) => { const s = String.fromCharCode(Number(int(c))); if (f instanceof LFile) toFile(f, s); else this.out(s); return c; });
     d('FINDFILE', ([n]) => (vfs().has(base(str(n))) ? base(n) : null));

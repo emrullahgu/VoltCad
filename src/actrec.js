@@ -197,10 +197,10 @@ export class Recorder {
 }
 
 // ---------------------------------------------------------------- betik (.scr) üretimi
-/** Değer belirteci: boşluk / ";" / "(" / "\" içeriyorsa LISP dizesi olarak verilir */
+/** Değer belirteci: boşluk / ";" / "(" / "\" / "!" içeriyorsa LISP dizesi olarak verilir */
 export function valueToken(s) {
   const v = String(s);
-  if (v === '' || /\s/.test(v) || /^[;(\\]/.test(v) || v === CANCEL_TOKEN) return { lisp: `(strcat ${lispStr(v)})` };
+  if (v === '' || /\s/.test(v) || /^[;(\\!]/.test(v) || v === CANCEL_TOKEN) return { lisp: `(strcat ${lispStr(v)})` };
   return v;
 }
 export const pointToken = (ev) => (ev.d

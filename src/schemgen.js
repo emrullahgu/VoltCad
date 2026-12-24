@@ -37,6 +37,7 @@ import { ensureSymbolBlock, SYMBOLS } from './symbols.js';
 import { newUid, validUid } from './uid.js';
 import { builtinMacros, BUS, BUS_NAMES } from './schemgen-macros.js';
 import { t, tn, tOut } from './i18n.js';
+import { newItemId } from './document.js';
 
 export const SG_VERSION = 1;
 /** Sayfa düzeni (A3 yatay, mm): ızgara dikdörtgeni, antet şeridi, bara yüksekliği, sütun payları */
@@ -72,8 +73,7 @@ const numOrNull = (v) => { if (v === '' || v == null) return null; const n = typ
 const fmtNum = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
 const lc = (s) => String(s ?? '').trim().toLocaleLowerCase('tr');
 const clone = (o) => (o === undefined ? undefined : structuredClone(o));
-let _nid = 3e9;
-const localNewId = () => ++_nid;
+const localNewId = () => newItemId();
 
 // ---------------------------------------------------------------- ayarlar ve durum
 
