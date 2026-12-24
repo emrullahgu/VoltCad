@@ -22,16 +22,18 @@ export const RC = {
   poly: { key: 'Polygonal', tr: 'Çokgen' },
   free: { key: 'Freehand', tr: 'serbEst' },
   style: { key: 'Style', tr: 'sTil' },
+  modify: { key: 'Modify', tr: 'dÜzenle' },
   normal: { key: 'Normal', tr: 'NOrmal' },
   calligraphy: { key: 'Calligraphy', tr: 'Kaligrafi' },
 };
-export const RC_SETS = [[RC.arcLen, RC.object, RC.rect, RC.poly, RC.free, RC.style], [RC.normal, RC.calligraphy], [KW.yes, KW.no], [KW.undo]];
+export const RC_SETS = [[RC.arcLen, RC.object, RC.rect, RC.poly, RC.free, RC.style, RC.modify], [RC.normal, RC.calligraphy], [KW.yes, KW.no], [KW.undo]];
 
 SYSVARS.define('REVCLOUDCREATEMODE', { type: 'int', scope: 'registry', init: 1, values: [0, 1, 2], desc: t('Revizyon bulutu çizim yöntemi (0 serbest, 1 dikdörtgen, 2 çokgen)') });
 SYSVARS.define('REVCLOUDAPPROXARCLEN', { type: 'real', scope: 'session', init: 0, min: 0, desc: t('Revizyon bulutunun yaklaşık yay uzunluğu (0: görünüme göre)') });
 SYSVARS.define('DONUTID', { type: 'real', scope: 'session', init: 0.5, min: 0, desc: t('Halkanın varsayılan iç çapı') });
 SYSVARS.define('DONUTOD', { type: 'real', scope: 'session', init: 1, min: 0, desc: t('Halkanın varsayılan dış çapı') });
 
+const segDist = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy, u = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0; return dist(p, [a[0] + u * dx, a[1] + u * dy]); };
 const area2 = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return s; };
 
 /**
@@ -63,6 +65,30 @@ export function cloudFromPath(pts, { arc, closed = true, reverse = false, callig
   });
   if (!closed) { const e = p[n - 1]; v.push({ x: e[0], y: e[1], bulge: 0 }); }
   return v;
+}
+
+/**
+ * Bulutun (ya da başka bir polyline'ın) bir bölümünü yeni yolla değiştirir. path: ilk ve son noktası polyline'ın EN YAKIN köşesine oturur.
+ * Dönüş: silinecek yanı seçilebilen adaylar [{vertices, erased: [[x, y]…]}]; kapalıda iki, açıkta bir aday. Kalan köşeler ve yayları değişmez.
+ */
+export function spliceCloud(e, path) {
+  const V = e.vertices || [], n = V.length, closed = !!(e.flag & 1);
+  if (n < 2 || path.length < 2) return [];
+  const near = (p) => { let b = 0; for (let i = 1; i < n; i++) if (dist(p, [V[i].x, V[i].y]) < dist(p, [V[b].x, V[b].y])) b = i; return b; };
+  let i = near(path[0]), j = near(path.at(-1)), way = path.map((p) => [p[0], p[1]]);
+  if (i === j) return [];
+  way[0] = [V[i].x, V[i].y]; way[way.length - 1] = [V[j].x, V[j].y];
+  const bulged = V.filter((v) => v.bulge), sign = bulged.reduce((s, v) => s + Math.sign(v.bulge), 0) < 0;
+  let len = 0; for (const [k, v] of V.entries()) if (v.bulge) { const w = V[(k + 1) % n], h = 2 * Math.atan(Math.abs(v.bulge)), c = Math.hypot(w.x - v.x, w.y - v.y); len += (c * h) / Math.sin(h); }
+  const arc = bulged.length ? len / bulged.length : pathLength(way) / 8; // yeni yaylar eskilerle aynı boydadır
+  const calligraphy = V.some((v) => v.endWidth > 0 && !(v.startWidth > 0));
+  const range = (a, b) => { const o = []; for (let k = a; k !== b; k = (k + 1) % n) o.push(structuredClone(V[k])); return o; }; // [a, b)
+  const cloud = (w) => cloudFromPath(w, { arc, closed: false, reverse: sign, calligraphy })?.slice(0, -1);
+  const one = (from, to, w) => { const c = cloud(w); return c && { vertices: [...c, ...range(to, from)], erased: [...range(from, to), V[to]].map((v) => [v.x, v.y]) }; };
+  if (closed) return [one(i, j, way), one(j, i, [...way].reverse())].filter(Boolean);
+  if (i > j) { [i, j] = [j, i]; way = way.reverse(); }
+  const c = cloud(way);
+  return c ? [{ vertices: [...structuredClone(V.slice(0, i)), ...c, ...structuredClone(V.slice(j))], erased: [] }] : [];
 }
 
 /** Görünüme göre varsayılan yay uzunluğu (iki anlamlı basamak) */
@@ -115,6 +141,13 @@ export function revcloudTool(ed) {
         if (!P) { msg(ed, t('Bulut oluşturulamadı: alan ya da yay uzunluğu uygun değil'), true); return; }
         S.obj = oid; S.pts = P.pts; reverse(P.closed || dist(P.pts[0], P.pts[P.pts.length - 1]) < 1e-9);
       } });
+    } else if (id === 'modify') {
+      S.stage = 'object';
+      ask(t('Düzenlenecek polyline ya da bulutu seçin'), { inputKind: 'pick', onPoint: (p) => {
+        const oid = pickType(ed, p, ['LWPOLYLINE']);
+        if (oid == null) { msg(ed, t('Bir polyline seçin'), true); return; }
+        S.obj = oid; S.pts = [p]; way();
+      } });
     } else { S.mode = { rectangular: 'rect', polygonal: 'poly', freehand: 'free' }[id]; sv(ed, 'REVCLOUDCREATEMODE', MODES.indexOf(S.mode)); start(); }
   }
   function corner() {
@@ -123,6 +156,33 @@ export function revcloudTool(ed) {
       const a = S.pts[0];
       if (a[0] === p[0] || a[1] === p[1]) { msg(ed, t('Dikdörtgenin alanı sıfır olamaz'), true); return; }
       done(make(rectPts(a, p), true));
+    } });
+  }
+  /** Düzenle: yeni sınırın noktaları; Enter ile son nokta polyline'ın en yakın köşesine bağlanır */
+  function way() {
+    S.stage = 'way';
+    ask(t('Sonraki noktayı belirtin'), {
+      keywords: S.pts.length > 1 ? [KW.undo] : [],
+      onPoint: (p) => { if (dist(p, S.pts.at(-1)) > 0) S.pts.push(p); way(); },
+      onKeyword: () => { S.pts.pop(); way(); },
+      onEnter: () => {
+        const e = ed.doc.items.get(S.obj)?.e, l = e ? spliceCloud(e, S.pts) : [];
+        if (!l.length) { msg(ed, t('Yeni sınırın iki ucu polyline’ın farklı köşelerine gelmeli'), true); return; }
+        if (l.length === 1) flip(l[0]); else side(l);
+      },
+    });
+  }
+  function side(l) {
+    S.stage = 'side';
+    ask(t('Silinecek yanı gösterin'), { onPoint: (p) => { const d = (c) => Math.min(...c.erased.slice(1).map((q, i) => segDist(p, c.erased[i], q))); flip(d(l[0]) <= d(l[1]) ? l[0] : l[1]); } });
+  }
+  function flip(c) {
+    S.stage = 'flip'; S.cand = c;
+    ask(t('Yön ters çevrilsin mi?'), { inputKind: 'keyword', keywords: RC_SETS[2], default: 'no', onKeyword: (k) => {
+      const it = ed.doc.items.get(S.obj); if (!it) { ed.finishTool(); return; }
+      const before = structuredClone(it.e), after = { ...structuredClone(it.e), vertices: c.vertices.map((v) => (k === 'yes' && v.bulge ? { ...v, bulge: -v.bulge } : v)) };
+      if (after.numberOfVertices != null) after.numberOfVertices = after.vertices.length;
+      ed.doc.commit(t('Revizyon bulutunu düzenle'), [{ id: S.obj, before, after }]); ed.finishTool();
     } });
   }
   function next() {
@@ -154,10 +214,12 @@ export function revcloudTool(ed) {
     ask(t('Yön ters çevrilsin mi?'), { inputKind: 'keyword', keywords: RC_SETS[2], default: 'no', onKeyword: (k) => { if (!done(make(S.pts, closed, k === 'yes'), S.obj)) start(); } });
   }
   return promptTool(ed, {
-    base: () => (S.stage === 'poly' ? S.pts.at(-1) : S.stage === 'rect' ? null : null),
+    base: () => (S.stage === 'poly' || S.stage === 'way' ? S.pts.at(-1) : null),
     start(tt) { tl = tt; start(); },
     onHover(p) { if (S.stage === 'free') hover(p); },
     preview(ctx, r, c) {
+      if (S.stage === 'way') { linePath(ctx, r, [...S.pts, c]); return; }
+      if (S.stage === 'flip') { previewEntity(ctx, r, ed, { ...ed.doc.items.get(S.obj).e, vertices: S.cand.vertices }); return; }
       const e = S.stage === 'rect' ? make(rectPts(S.pts[0], c), true) : S.stage === 'poly' && S.pts.length > 1 ? make([...S.pts, c], true)
         : S.stage === 'free' && S.pts.length > 1 ? make(S.pts, false) : S.stage === 'reverse' ? make(S.pts, S.closed) : null;
       if (e) previewEntity(ctx, r, ed, e); else if (S.stage === 'poly') linePath(ctx, r, [S.pts[0], c]);

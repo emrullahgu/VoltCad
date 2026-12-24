@@ -3,6 +3,7 @@ import { isDarkColor } from './options/sysvars.js'; // Ü5.5
 import { adjustLut } from './raster/image.js'; // Ü2.4
 import { displayColor } from './colors.js';
 import { CAP } from './geometry.js';
+import { displayModes, displayPrims } from './dispmode.js'; // FILL / QTEXT
 import { ltypeTextsFor, DEFAULT_FONT } from './textltype.js';
 import { withFallbacks } from './fontstack.js';
 import { orderedCandidates } from './perf.js';
@@ -269,6 +270,7 @@ export class Renderer {
 
     // yakın görünümde yalnız ızgara adayları (çizim sırası korunur); uzakta doc.order
     // anno/annoscale: pencerede büyüyen ek açıklamalı nesneler için ızgara sorgusu payı (kayıtlı sınır CANNOSCALE boyutunda)
+    const dMode = displayModes(doc);
     const aPad = annoView?.pad && doc.order.length >= 4096 ? annoView.pad() : 0;
     for (const id of orderedCandidates(doc, vx0 - aPad, vy0 - aPad, vx1 + aPad, vy1 + aPad)) {
       let it = doc.items.get(id);
@@ -280,7 +282,7 @@ export class Renderer {
       this._entAlpha = it.e.transparencyType === 3 ? Math.max(0.1, (it.e.transparency ?? 255) / 255) : null;
       // çok küçük varlıklar tek nokta olarak
       const pxSize = Math.max(b[2] - b[0], b[3] - b[1]) * s;
-      for (const p of it.prims) {
+      for (const p of dMode ? displayPrims(it.prims, dMode, it.e.type) : it.prims) {
         if (!this.doc.primVisible(p)) continue;
         const col = this.colorOf(p, dark);
         if (p.t === 'pl') {

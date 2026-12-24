@@ -1,4 +1,5 @@
 // SVG / PNG / yazdırma dışa aktarımı
+import { displayModes, displayPrims } from './dispmode.js';
 import { displayColor } from './colors.js';
 import { CAD_SANS } from './fontstack.js';
 import { outputNote } from './drawlimit.js'; // Ü7 O-2: sınırda kesilmiş çizimin çıktısına not basılır
@@ -15,11 +16,11 @@ export function exportSvg(doc, { darkBg = false } = {}) {
   const out = [];
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${-y1} ${w} ${h}" width="${Math.round(Math.min(4000, 1600 * (w / Math.max(w, h))))}" height="${Math.round(Math.min(4000, 1600 * (h / Math.max(w, h))))}">`);
   out.push(`<rect x="${x0}" y="${-y1}" width="${w}" height="${h}" fill="${darkBg ? '#1b1f24' : '#ffffff'}"/>`);
-  const byLayer = new Map();
+  const byLayer = new Map(), dMode = displayModes(doc); // FILL / QTEXT
   for (const id of doc.order) {
     const it = doc.items.get(id);
     if (!it?.bbox) continue;
-    for (const p of it.prims) {
+    for (const p of dMode ? displayPrims(it.prims, dMode, it.e?.type) : it.prims) {
       if (!doc.primVisible(p) || p.infinite) continue;
       if (!byLayer.has(p.layer)) byLayer.set(p.layer, []);
       byLayer.get(p.layer).push(p);

@@ -239,7 +239,5 @@ compat('ATTDIA', 1, [0, 1], t('Öznitelik diyaloğu'));
 compat('HIGHLIGHT', 1, [0, 1], t('Seçim vurgusu'));
 compat('BLIPMODE', 0, [0, 1], t('İz işaretleri'));
 compat('NOMUTT', 0, [0, 1], t('İletileri susturma'));
-compat('FILLMODE', 1, [0, 1], t('Dolgu gösterimi'));
-compat('QTEXTMODE', 0, [0, 1], t('Hızlı yazı gösterimi'));
 compat('DRAGMODE', 2, [0, 1, 2], t('Sürükleme gösterimi'));
 compat('MENUECHO', 0, Array.from({ length: 16 }, (_, i) => i), t('Menü yankısı'));

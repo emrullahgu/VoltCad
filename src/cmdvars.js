@@ -1,6 +1,6 @@
 // Ü1.10 — Çizim/düzenleme komutlarının hatırlanan değerleri (AutoCAD sistem değişkenleri).
 // Saklama yeri AutoCAD ile aynıdır:
-//   çizim (drawing)   FILLETRAD, CHAMFERA…D, PLINEWID, PDMODE, PDSIZE, MIRRTEXT, PELLIPSE, SPLINESEGS, SPLINETYPE
+//   çizim (drawing)   FILLETRAD, CHAMFERA…D, PLINEWID, FILLMODE, QTEXTMODE, PDMODE, PDSIZE, MIRRTEXT, PELLIPSE, SPLINESEGS, SPLINETYPE
 //                     → doc.header; .vcad ile (docExt.actrec) ve DXF başlığıyla saklanır
 //   kullanıcı (registry) OFFSETGAPTYPE, TRIMMODE, TRIMEXTENDMODE, EDGEMODE, PROJMODE, ARRAYTYPE, ARRAYASSOCIATIVITY, PEDITACCEPT
 //   oturum (session)  OFFSETDIST, CIRCLERAD, POLYSIDES, CHAMMODE, COPYMODE, SPLMETHOD, SPLKNOTS, SPLDEGREE, AREA, PERIMETER, DISTANCE, LASTANGLE
@@ -52,6 +52,9 @@ hdrVar('CHAMFERC', 'real', 0, t('Pah uzunluğu (CHAMFER, CHAMMODE 1)'), { check:
 hdrVar('CHAMFERD', 'real', 0, t('Pah açısı, derece (CHAMFER, CHAMMODE 1)'));
 hdrVar('PLINEWID', 'real', 0, t('Varsayılan polyline genişliği'), { check: nonNeg('PLINEWID') });
 hdrVar('PLINEGEN', 'int', 0, t('Yeni polyline’larda çizgi tipi üretimi (0 her köşede baştan, 1 boydan boya)'), { check: (n) => { if (n !== 0 && n !== 1) throw new Error(t('{name}: geçerli değerler {values}', { name: 'PLINEGEN', values: '0, 1' })); } });
+const flag = (name) => (n) => { if (n !== 0 && n !== 1) throw new Error(t('{name}: geçerli değerler {values}', { name, values: '0, 1' })); };
+hdrVar('FILLMODE', 'int', 1, t('Tarama, dolu alan ve geniş polyline dolgusu (0 gösterilmez ve çizdirilmez, 1 gösterilir)'), { onSet: redraw, check: flag('FILLMODE') });
+hdrVar('QTEXTMODE', 'int', 0, t('Hızlı yazı (1: yazı yerine çerçevesi gösterilir ve çizdirilir)'), { onSet: redraw, check: flag('QTEXTMODE') });
 hdrVar('PDMODE', 'int', 0, t('Nokta nesnesi görünümü (0 nokta, 1 yok, 2 +, 3 ×, 4 çizgi; +32 daire, +64 kare)'), {
   onSet: redraw, check: (n) => { if (!((n & 31) <= 4 && n >= 0 && n <= 100)) throw new Error(t('PDMODE: 0–4, 32–36, 64–68 ya da 96–100 olmalı')); },
 });

@@ -87,7 +87,9 @@ export const REVIEW_ALLOW = Object.freeze([
   // Ü3.6: seçim komutları (yalnız seçim kümesi değişir)
   'selectsimilar', 'selectsimilarpick',
   // komut denetimi: yalnız ekran (geçici gizleme, kayıtlı görünüme gitme) ve bilgi
-  'viewgo', 'timecmd', 'statuscmd', 'regenauto', 'ucsicon',
+  'viewgo', 'timecmd', 'statuscmd', 'regenauto', 'ucsicon', 'fastsel', 'deselect', 'qcclose_alias',
+  // kısa adlar: asıl komutu çalıştırır, izin orada denetlenir
+  'alias_rectangle', 'alias_ddview', 'alias_ddinsert', 'alias_ddatte', 'alias_rtpan', 'alias_ddunits', 'alias_ddgrips', 'alias_ddselect',
   // bu birim (VCREVIEW değişken adı yazılarak da moddan çıkılabilsin: VCREVIEW → 0)
   'reviewmode', 'sv_vcreview',
   // Ü6.9 cloud.js: kasayı kilitle (anahtarları bellekten siler), depo adresi ayarı (uygulama ayarı; veri göndermez)
@@ -143,7 +145,7 @@ export const REVIEW_DENY = Object.freeze([
   // arrays.js
   'arrayrect', 'arrayrectdlg', 'arraypath', 'arrayedit',
   // commands/ (Ü1.10)
-  'point', 'sketch', 'solid2d', 'breakline', 'tcircle', 'arctext', 'tcount', 'oops', 'flatten', 'mredo', 'geomconstraint', 'dimconstraint', 'ptype', 'viewmgr', 'viewcl', 'copym', 'mocoro', 'extrim', 'splinedit', 'arraycl', 'multiple', 'dxfout', 'importcmd',
+  'point', 'sketch', 'solid2d', 'breakline', 'tcircle', 'arctext', 'tcount', 'oops', 'flatten', 'mredo', 'geomconstraint', 'dimconstraint', 'ptype', 'viewmgr', 'viewcl', 'copym', 'mocoro', 'extrim', 'splinedit', 'arraycl', 'multiple', 'dxfout', 'importcmd', 'addselected', 'fillcmd', 'qtextcmd',
   'isolateobjects', 'hideobjects', 'unisolateobjects', // geri alma adımı yazarlar
   // atex.js
   'atex_zone', 'atex_list', 'atex_mark', 'atex_est',

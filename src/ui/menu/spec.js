@@ -27,7 +27,7 @@ export const MENUS = Object.freeze([
   { id: 'edit', label: N_('Düzen'), items: [
     ['U', N_('Geri al')], ['REDO', N_('Yinele')], 'UNDOMEM', '-',
     ['CUTCLIP', N_('Kes')], ['COPYCLIP', N_('Kopyala')], ['COPYBASE', N_('Baz noktasıyla kopyala')], ['PASTECLIP', N_('Yapıştır')], ['PASTEBLOCK', N_('Blok olarak yapıştır')], 'PASTEORIG', '-',
-    ['ERASE', N_('Sil')], 'OOPS', ['AI_SELALL', N_('Tümünü seç')], ['QSELECT', N_('Hızlı seçim…')], ['SELECTSIMILAR', N_('Benzerini seç')], 'KIMLIKBUL', '-', 'FIND',
+    ['ERASE', N_('Sil')], 'OOPS', ['AI_SELALL', N_('Tümünü seç')], ['QSELECT', N_('Hızlı seçim…')], ['SELECTSIMILAR', N_('Benzerini seç')], 'FASTSEL', 'KIMLIKBUL', '-', 'FIND',
   ] },
   { id: 'view', label: N_('Görünüm'), items: [
     ['REDRAW', N_('Yeniden çiz')], ['REGEN', N_('Yeniden oluştur')], '-',
@@ -63,7 +63,7 @@ export const MENUS = Object.freeze([
     ['LINE', N_('Çizgi')], ['RAY', N_('Işın')], ['XLINE', N_('Yapı çizgisi')], ['PLINE', N_('Polyline')], ['POLYGON', N_('Çokgen')], ['RECTANG', N_('Dikdörtgen')], '-',
     ['ARC', N_('Yay (3 nokta)')], ['CIRCLE', N_('Daire')], ['DONUT', N_('Halka')], ['SPLINE', N_('Spline')], ['ELLIPSE', N_('Elips')], ['POINT', N_('Nokta')], ['DIVIDE', N_('Eşit böl')], ['MEASURE', N_('Aralıkla böl')], '-',
     L(N_('Blok'), ['BLOCKDLG', 'ATTDEF', 'WBLOCK']), ['TABLE', N_('Tablo…')], '-',
-    'HATCH', 'HATCHPATH', 'PATLOAD', 'BOUNDARY', 'REGION', 'WIPEOUT', ['REVCLOUD', N_('Revizyon bulutu')], 'SKETCH', 'SOLID', 'BREAKLINE', '-',
+    'HATCH', 'HATCHPATH', 'PATLOAD', 'BOUNDARY', 'REGION', 'WIPEOUT', ['REVCLOUD', N_('Revizyon bulutu')], 'SKETCH', 'SOLID', 'BREAKLINE', 'ADDSELECTED', '-',
     'MTEXT', 'DTEXT', 'ARCTEXT', 'TCIRCLE', 'TCOUNT', '-',
     L(N_('3B modelleme'), ['EXTRUDE', '3DFACE', 'ELEV', '-', 'KATIEXTRUDE', 'REVOLVE', 'SWEEP', '-', ['KATIBIRLESIM', N_('Katı birleşim')], ['KATICIKAR', N_('Katı fark')], ['KATIKESISIM', N_('Katı kesişim')], 'KATIBREP']),
   ] },

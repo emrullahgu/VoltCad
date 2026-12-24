@@ -3,6 +3,7 @@
 import { withVpLayers } from './vplayers.js'; // u2-10a
 import { displayColor, hexToRgb } from './colors.js';
 import { textWidth } from './geometry.js';
+import { displayModes, displayPrims } from './dispmode.js'; // FILL / QTEXT
 import { unitToMeter } from './calc.js';
 import { ltypeTextsFor } from './textltype.js';
 import { registry as EXT } from './ext-api.js';
@@ -250,14 +251,14 @@ async function pageContent(doc, o) {
     return L?.aci ?? L?.colorIndex;
   };
   const drawDoc = (D, annoView = annoViewOf(D)) => { // anno/annoscale: ANNOALLVISIBLE / pencere ölçeği (görüntü dönüşümü)
-  const noPlot = new Set();
+  const noPlot = new Set(), dMode = displayModes(D);
   if (!o.plotHidden) for (const [name, L] of D.layers || []) if (!isPlotLayer(name, L)) noPlot.add(name);
   for (const id of D.order) {
     let it = D.items.get(id);
     if (!it?.bbox || D._isoHidden?.has(id)) continue; // HIDEOBJECTS: gizli nesne çizdirilmez
     if (annoView && it.e?._anno) { const v = annoView(it); if (!v?.bbox) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox }; }
     if (!inWin(it.bbox)) continue;
-    for (const p of it.prims) {
+    for (const p of dMode ? displayPrims(it.prims, dMode, it.e?.type) : it.prims) {
       if (!D.primVisible(p) || p.infinite || p.oleFrame || p.noplot) continue; // u2-2-ole-onizleme: OLE çerçevesi çizdirilmez (AutoCAD OLEFRAME=2)
       if (noPlot.size && noPlot.has(p.layer)) continue; // Ü4.1: NoPlot / Defpoints
       if (o.skipLayer?.(p.layer, D)) continue; // Ü4.6: yayınlama süzgeci (ör. çizdirilmeyen katmanlar)
