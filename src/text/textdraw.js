@@ -38,5 +38,10 @@ export function textDecor(str, h, wf, ha, va, measure) {
   }
   return out;
 }
+/** Yazı üretim bayrakları (DXF 71: 2 ters, 4 baş aşağı) → çizim: dönme eki ve genişlik çarpanının işareti (eksi: aynalı) */
+export function genProps(t) {
+  const back = !!(t.generationFlag & 2), up = !!(t.generationFlag & 4);
+  return { back, turn: up ? Math.PI : 0, sign: back !== up ? -1 : 1 };
+}
 /** Düşey yazı: harfler üst üste, ekleme noktası ilk harfin üst ortası. put(harf, dy) */
 export function verticalText(s, h, put) { [...s].forEach((c, i) => { if (c.trim()) put(c, -i * h * 1.5); }); }

@@ -1,4 +1,5 @@
 // Çizim dokümanı: katmanlar, bloklar, varlıklar, geri al / yinele
+import { mirrorText, mirrorMText } from './text/mirror.js';
 import { transformMLine } from './mline.js';
 import { ACI, ACI_TWIN, rgbIntToHex } from './colors.js';
 import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue, newTessPass, TESS_LIMITS } from './geometry.js';
@@ -568,6 +569,7 @@ export function transformEntity(e, m) {
     const r0 = t.rotation || 0;
     t.rotation = mir ? readableAngle(ang - r0, r0 + 0) : r0 + ang;
     t.textHeight = (t.textHeight || 2.5) * sc;
+    if (mir) mirrorText(t, ang - r0);
     if (t !== e) tp(e.alignmentPoint, m);
     return;
   }
@@ -610,6 +612,7 @@ export function transformEntity(e, m) {
       if (mir) {
         const r0 = hasDir ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0;
         const r1 = readableAngle(ang - r0, r0);
+        mirrorMText(e, ang - r0, r1);
         if (hasDir) { e.direction.x = Math.cos(r1); e.direction.y = Math.sin(r1); } else e.rotation = r1;
       } else if (!hasDir) e.rotation = (e.rotation || 0) + ang;
       break;

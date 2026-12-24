@@ -19,6 +19,8 @@ import { CLICK_PX } from './selection.js';
 import { previewEntity, previewPrims, linePath, drawLabel, fmt } from './editor.js'; // döngüsel içe aktarma: yalnız çalışma anında kullanılır
 
 const int = (init, extra, desc) => ({ type: 'int', scope: 'registry', init, ...extra, desc });
+import { withMirrText } from './text/mirror.js';
+import { gv } from './cmdvars.js';
 export const GRIP_SYSVARS = {
   GRIPS: int(2, { values: [0, 1, 2] }, t('Tutamaçlar: 0 gizli, 1 açık, 2 açık ve polyline parçalarının ortasında da')),
   GRIPSIZE: int(5, { min: 1, max: 255 }, t('Tutamaç kutusunun boyu (piksel, merkezden kenara)')),
@@ -244,7 +246,8 @@ export function startGrip(ed, g, { opt = 'stretch' } = {}) {
       const M = matrix(p, val), free = ids.filter((id) => { const it = doc.items.get(id); return it && !doc.isLocked(it); }); // katman bu arada kilitlenmiş olabilir
       if (!free.length) { lockedGrip(ed, g); return; }
       if (!M) { ed.app.message(t('Geçersiz nokta/değer (sıfır çarpan veya çakışık ayna ekseni)'), true); return; }
-      doc.transformIds(gs.copy ? t('{label} (kopya)', { label: opLabel(gs.mode) }) : opLabel(gs.mode), free, M, gs.copy);
+      const go = () => doc.transformIds(gs.copy ? t('{label} (kopya)', { label: opLabel(gs.mode) }) : opLabel(gs.mode), free, M, gs.copy);
+      if (gs.mode === 'mirror') withMirrText(gv(ed, 'MIRRTEXT'), go); else go();
     }
     applied(doc.undoStack.at(-1));
   };

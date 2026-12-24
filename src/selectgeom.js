@@ -30,7 +30,7 @@ export function ptsBox(pts) {
 /** Yazı ilkelinin dört köşesi (editor.js textHit ile aynı kutu) */
 function textRing(p) {
   const w = p.str.length * p.h * 0.85 * (p.wf || 1);
-  const u0 = p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0;
+  const u0 = p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0; // w < 0: ters yazı
   const v0 = p.va === 'middle' ? -p.h / 2 : p.va === 'top' ? -p.h : -p.h * 0.25;
   const c = Math.cos(p.rot), s = Math.sin(p.rot), out = [];
   for (const [u, v] of [[u0, v0], [u0 + w, v0], [u0 + w, v0 + p.h * 1.25], [u0, v0 + p.h * 1.25]]) out.push(p.x + u * c - v * s, p.y + u * s + v * c);

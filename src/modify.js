@@ -431,7 +431,7 @@ export function primsToEntities(prims, base) {
       }
     } else if (p.t === 'text') {
       const ha = { left: 0, center: 1, right: 2 }[p.ha] ?? 0, va = { alphabetic: 0, bottom: 1, middle: 2, top: 3 }[p.va] ?? 0;
-      out.push({ type: 'TEXT', ...props, text: p.str, startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: p.h, rotation: p.rot, xScale: p.wf || 1, ...(p.obl ? { obliqueAngle: p.obl } : {}), ...(p.sn ? { styleName: p.sn } : {}), halign: ha, valign: va });
+      out.push({ type: 'TEXT', ...props, text: p.str, startPoint: { x: p.x, y: p.y }, endPoint: { x: p.x, y: p.y }, textHeight: p.h, rotation: p.rot, xScale: Math.abs(p.wf || 1), ...(p.wf < 0 ? { generationFlag: 2 } : {}), ...(p.obl ? { obliqueAngle: p.obl } : {}), ...(p.sn ? { styleName: p.sn } : {}), halign: ha, valign: va });
     }
   }
   return out;

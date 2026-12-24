@@ -381,7 +381,6 @@ test('ROTATE / SCALE / MIRROR: Kopya, Referans, <son değer>, kaynak silme', () 
   r.sel(id).go('SC', '0,0', 'R', '1', '3').idle(); nr(Math.hypot(r.e(id).startPoint.x, r.e(id).startPoint.y), 3);
   r.sel(id).go('MI', '0,0', '10,0'); assert.match(r.prompt, /\[Evet\/Hayır\] <Hayır>:$/);
   r.go('Y').idle(); assert.equal(r.all().length, 2); assert.ok(r.e(id).startPoint.y < 0, 'kaynak silindi');
-  sv(r.ed, 'MIRRTEXT', 1); r.sel(r.doc.order[0]).go('MI'); assert.match(r.msg, /MIRRTEXT = 1 desteklenmiyor/); r.ed.cancel();
 });
 
 test('STRETCH: kesişen pencere → Enter → baz/ikinci nokta; tek tek seçilen bütün taşınır; Yer değiştirme; ön seçim', () => {

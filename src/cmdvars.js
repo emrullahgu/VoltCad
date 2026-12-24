@@ -53,7 +53,7 @@ hdrVar('PDMODE', 'int', 0, t('Nokta nesnesi görünümü (0 nokta, 1 yok, 2 +, 3
   onSet: redraw, check: (n) => { if (!((n & 31) <= 4 && n >= 0 && n <= 100)) throw new Error(t('PDMODE: 0–4, 32–36, 64–68 ya da 96–100 olmalı')); },
 });
 hdrVar('PDSIZE', 'real', 0, t('Nokta nesnesi boyu (0: ekranın %5’i, artı: çizim birimi, eksi: ekran yüzdesi)'), { onSet: redraw });
-hdrVar('MIRRTEXT', 'int', 0, t('AYNALA’da yazı (0: okunur kalır; 1 desteklenmiyor)'), { check: (n) => { if (n !== 0 && n !== 1) throw new Error(t('{name}: geçerli değerler {values}', { name: 'MIRRTEXT', values: '0, 1' })); } });
+hdrVar('MIRRTEXT', 'int', 0, t('AYNALA’da yazı (0: okunur kalır, 1: aynadaki gibi ters)'), { check: (n) => { if (n !== 0 && n !== 1) throw new Error(t('{name}: geçerli değerler {values}', { name: 'MIRRTEXT', values: '0, 1' })); } });
 hdrVar('PELLIPSE', 'int', 0, t('ELİPS türü (0 gerçek elips, 1 polyline)'), { check: (n) => { if (n !== 0 && n !== 1) throw new Error(t('{name}: geçerli değerler {values}', { name: 'PELLIPSE', values: '0, 1' })); } });
 hdrVar('SPLINETYPE', 'int', 6, t('PEDIT Spline türü (5 ikinci derece, 6 üçüncü derece B-spline)'), { check: (n) => { if (n !== 5 && n !== 6) throw new Error(t('{name}: geçerli değerler {values}', { name: 'SPLINETYPE', values: '5, 6' })); } });
 hdrVar('SPLINESEGS', 'int', 8, t('PEDIT Spline: kontrol parçası başına doğru parçası sayısı'), { check: (n) => { if (!(n >= 1 && n <= 200)) throw new Error(t('SPLINESEGS 1–200 arası olmalı')); } });

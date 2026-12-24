@@ -23,6 +23,7 @@ import * as TR from './tracking.js'; // Ü1.8: polar / OTRACK / PolarSnap / ızg
 import { prompt as askPrompt, promptTool, activeSpec, specOptions } from './prompt.js'; // Ü1.2: yapılandırılmış istem
 import { parseAngleOverride, lockPoint, dynFlags, dynShowsLenAng } from './cmdline/dyn.js'; // Ü1.5: açı geçersiz kılma, DYN alan kilidi
 import { KW } from './commands/kw.js'; // Ü1.10: komutlar
+import { withMirrText } from './text/mirror.js';
 import { gv as cv } from './cmdvars.js'; // Ü1.10: FILLETRAD, OFFSETDIST, PDMODE…
 import * as C1 from './commands/draw.js';
 import * as C2 from './commands/modify.js';
@@ -1532,7 +1533,7 @@ const TOOLS = {
     const ids = [...ed.sel];
     const title = i18n.t('AYNALA');
     let t;
-    const done = (del) => { ed.doc.transformIds(del ? i18n.t('Aynala (taşı)') : i18n.t('Aynala'), ids, t.m, !del); ed.selectionChanged(); ed.finishTool(i18n.t('{length} nesne aynalandı', { length: ids.length })); };
+    const done = (del) => { withMirrText(cv(ed, 'MIRRTEXT'), () => ed.doc.transformIds(del ? i18n.t('Aynala (taşı)') : i18n.t('Aynala'), ids, t.m, !del)); ed.selectionChanged(); ed.finishTool(i18n.t('{length} nesne aynalandı', { length: ids.length })); };
     const p1 = () => askPrompt(ed, t, i18n.t('Ayna çizgisinin ilk noktasını belirtin'), { title, onPoint: (p) => { t.pts = [p]; p2(); } });
     const p2 = () => askPrompt(ed, t, i18n.t('Ayna çizgisinin ikinci noktasını belirtin'), { title, onPoint: (p) => {
       if (Math.hypot(p[0] - t.pts[0][0], p[1] - t.pts[0][1]) < 1e-12) return;
@@ -1542,7 +1543,7 @@ const TOOLS = {
     return promptTool(ed, {
       pts: [], m: null,
       base: () => t.pts[0],
-      start(tt) { t = tt; if (cv(ed, 'MIRRTEXT') === 1) ed.app.message(i18n.t('MIRRTEXT = 1 desteklenmiyor: yazılar okunur kalır'), true); p1(); },
+      start(tt) { t = tt; p1(); },
       mat(a, b) {
         const an = Math.atan2(b[1] - a[1], b[0] - a[0]);
         const c = Math.cos(2 * an), s = Math.sin(2 * an);
@@ -2066,7 +2067,7 @@ function textHit(p, x, y) {
   const w = p.str.length * p.h * 0.85 * (p.wf || 1);
   const u0 = p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0;
   const v0 = p.va === 'middle' ? -p.h / 2 : p.va === 'top' ? -p.h : -p.h * 0.25;
-  return u >= u0 && u <= u0 + w && v >= v0 && v <= v0 + p.h * 1.25;
+  return u >= Math.min(u0, u0 + w) && u <= Math.max(u0, u0 + w) && v >= v0 && v <= v0 + p.h * 1.25;
 }
 function segRect(x0, y0, x1, y1, rx0, ry0, rx1, ry1) {
   // Liang–Barsky

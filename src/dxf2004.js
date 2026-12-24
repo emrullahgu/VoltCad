@@ -252,6 +252,7 @@ export function writeDxf2004(doc, opts = {}) {
     if (t.xScale && t.xScale !== 1) out.f(41, t.xScale);
     if (t.obliqueAngle) out.f(51, t.obliqueAngle * R2D);
     out.s(7, styles.name(t.styleName));
+    if (t.generationFlag & 6) out.i(71, t.generationFlag & 6); // ters / baş aşağı yazı
     if (t.halign) out.i(72, t.halign);
     if (t.halign || t.valign) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; out.pt(11, p); }
   };

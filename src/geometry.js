@@ -15,7 +15,7 @@ import { isOle, oleInfo, olePlaceholder } from './ole.js'; // u2-1-ole: OLE2FRAM
 import { olePreview, emitPreview } from './ole/preview.js'; // u2-2-ole-onizleme: gömülü önizleme (EMF/WMF/DIB)
 import { hasFormatting } from './text/mtext.js'; // Ü3.7: biçimli MTEXT yerleşimi
 import { layoutMText } from './text/mtextlayout.js';
-import { mtextMask, textDecor, verticalText } from './text/textdraw.js';
+import { genProps, mtextMask, textDecor, verticalText } from './text/textdraw.js';
 import { fitAligned } from './text/dtext.js';
 import { drawMLeader, drawLeader } from './mleaderdraw.js';
 import { dimParts, linearGeometry } from './dim/draw.js'; // r5: ölçü çizimi (DIMSTYLE değişkenleri)
@@ -499,13 +499,15 @@ export function tess(e, ctx, out) {
       const hmap = { 0: 'left', 1: 'center', 2: 'right', 3: 'left', 4: 'center', 5: 'left' };
       const vmap = { 0: 'alphabetic', 1: 'bottom', 2: 'middle', 3: 'top' };
       const sp = textProps(t, ctx.styles, false); // genişlik/eğiklik nesneden, yazı tipi ve sabit yükseklik stilden
+      if (t.generationFlag & 6 && sp.obl) sp.obl *= genProps(t).sign;
+      const gen = genProps(t), rt = (t.rotation || 0) + gen.turn; // ters (2) / baş aşağı (4) yazı: eksi genişlik çarpanı aynalar
       if (ha === 3 || ha === 5) { // Ü3.7: hizalı (A) / sığdır (F) — iki noktanın arasını doldurur
         const s = cleanText(str), ft = fitAligned(t, { h: sp.h, wf: sp.wf, w: sp.h > 0 && s ? textWidth(s, sp.h) : 0 });
-        if (ft) { text(ft.x, ft.y, ft.h, ft.rot, s, 'left', vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, ft.wf, sp); break; }
+        if (ft) { const d = gen.back ? textWidth(s, ft.h) * ft.wf : 0; text(ft.x + d * Math.cos(ft.rot), ft.y + d * Math.sin(ft.rot), ft.h, ft.rot + gen.turn, s, 'left', vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, ft.wf * gen.sign, sp); break; }
       }
       if (sp.vert) { verticalText(cleanText(str), sp.h, (c, dy) => { const r = t.rotation || 0; text(pos.x - Math.sin(r) * dy, pos.y + Math.cos(r) * dy, sp.h, r, c, 'center', 'top', t.extrusionDirection?.z < -0.5 ? mo : m, sp.wf, sp); }); break; }
-      for (const [x0, x1, y] of textDecor(str, sp.h, sp.wf, ha, va, textWidth)) { const r = t.rotation || 0, c = Math.cos(r), s = Math.sin(r); pl([pos.x + x0 * c - y * s, pos.y + x0 * s + y * c, pos.x + x1 * c - y * s, pos.y + x1 * s + y * c], false, false, t.extrusionDirection?.z < -0.5 ? mo : m); }
-      text(pos.x, pos.y, sp.h, t.rotation || 0, cleanText(str), hmap[ha] || 'left', ha === 4 ? 'middle' : vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, sp.wf, sp);
+      for (const [x0, x1, y] of textDecor(str, sp.h, sp.wf * gen.sign, ha, va, textWidth)) { const r = rt, c = Math.cos(r), s = Math.sin(r); pl([pos.x + x0 * c - y * s, pos.y + x0 * s + y * c, pos.x + x1 * c - y * s, pos.y + x1 * s + y * c], false, false, t.extrusionDirection?.z < -0.5 ? mo : m); }
+      text(pos.x, pos.y, sp.h, rt, cleanText(str), hmap[ha] || 'left', ha === 4 ? 'middle' : vmap[va] || 'alphabetic', t.extrusionDirection?.z < -0.5 ? mo : m, sp.wf * gen.sign, sp);
       break;
     }
     case 'MTEXT': {
