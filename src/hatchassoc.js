@@ -241,6 +241,17 @@ function uidIndex(doc) {
 
 const bboxOfEnt = (e, doc) => { const prims = []; try { tess(e, { m: I, layer: null, color: null, blocks: doc?.blocks, depth: 0, styles: doc?.textStyles }, prims); } catch { return null; } return primsBBox(prims); };
 
+/** Değişiklik saf öteleme ise {dx, dy}, değilse null */
+function shiftOf(c, doc) {
+  const b0 = bboxOfEnt(c.before, doc), b1 = bboxOfEnt(c.after, doc);
+  assocStats.boxes++;
+  if (!b0 || !b1) return null;
+  const dx = b1[0] - b0[0], dy = b1[1] - b0[1], tol = 1e-9 * (1 + Math.abs(b0[0]) + Math.abs(b0[1]) + (b0[2] - b0[0]) + (b0[3] - b0[1]));
+  return Math.abs(b1[2] - b0[2] - dx) <= tol && Math.abs(b1[3] - b0[3] - dy) <= tol ? { dx, dy } : null;
+}
+/** Testler: süre yerine iş sayılır */
+export const assocStats = { boxes: 0 };
+
 /**
  * İlişkili taramayı sınır nesnelerinin şimdiki geometrisinden yeniden kurar.
  * @param {object} doc
@@ -452,7 +463,7 @@ function resolveCopyRefs(doc, changes) {
 export function assocAfterCommit(doc, changes, ctx = {}) {
   if (!Array.isArray(changes) || !changes.length) return [];
   resolveCopyRefs(doc, changes);
-  const touched = new Map(); // uid → {deleted, dx, dy}
+  const touched = new Map(); // uid → {deleted, c}
   const selfIds = new Set();
   const selfMoved = []; // sınırı değişmeden yalnız kendisi taşınan / sınır yolu değişen ilişkili taramalar
   for (const c of changes) {
@@ -464,15 +475,7 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
     }
     const u = c.after?.uid ?? c.before?.uid;
     if (!u) continue;
-    let mv = null;
-    if (c.after) {
-      const b0 = bboxOfEnt(c.before, doc), b1 = bboxOfEnt(c.after, doc);
-      if (b0 && b1) {
-        const dx = b1[0] - b0[0], dy = b1[1] - b0[1], tol = 1e-9 * (1 + Math.abs(b0[0]) + Math.abs(b0[1]) + (b0[2] - b0[0]) + (b0[3] - b0[1]));
-        if (Math.abs(b1[2] - b0[2] - dx) <= tol && Math.abs(b1[3] - b0[3] - dy) <= tol) mv = { dx, dy };
-      }
-    }
-    touched.set(u, { deleted: !c.after, mv });
+    touched.set(u, { deleted: !c.after, c });
   }
   // AutoCAD gibi: ilişkili tarama sınır nesneleri olmadan tek başına taşınır/biçimlenirse ilişki kalkar
   const SEP = t('tarama sınırından ayrı düzenlendi');
@@ -495,7 +498,8 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
   if (!hits.length) return early();
   const byUid = uidIndex(doc);
   const moved = new Map();
-  for (const [u, tc] of touched) if (!tc.deleted) moved.set(u, tc.mv);
+  // kayma yalnız taramalara bağlı nesneler için hesaplanır (binlerce nesne taşınırken hepsinin geometrisi iki kez kurulmaz)
+  for (const it of hits) for (const u of assocUids(it.e._hassoc)) { const tc = touched.get(u); if (tc && !tc.deleted && !moved.has(u)) moved.set(u, shiftOf(tc.c, doc)); }
   const out = [...pre], reasons = pre.map(() => SEP);
   let lostN = pre.length, regenN = 0;
   for (const it of hits) {

@@ -26,7 +26,13 @@ import { patchActive, patchDxf } from './dxf/patchwriter.js'; // u2-3-dxf-yama: 
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
-const num = (v) => { const n = Number(v) || 0; return Number.isInteger(n) ? n.toFixed(1) : String(+n.toPrecision(15)); };
+const num = (v) => {
+  const n = Number(v) || 0;
+  if (Number.isInteger(n)) return Number.isSafeInteger(n) ? n + '.0' : n.toFixed(1);
+  const s = String(n);
+  return s.length <= 16 ? s : String(+n.toPrecision(15)); // en çok 15 anlamlı hane: yuvarlama sayıyı değiştirmez
+};
+export { num as dxfNum };
 // Büyük diziyi yayma (...) olmadan ekle: splice/push(...a) argüman sayısı yığın sınırına takılır (~10 bin nesne üstü RangeError)
 const pushAll = (dst, src) => { for (let i = 0; i < src.length; i++) dst.push(src[i]); };
 const insertAll = (P, at, src) => { const tail = P.splice(at); pushAll(P, src); pushAll(P, tail); };
@@ -818,7 +824,8 @@ export function writeDxf2004(doc, opts = {}) {
   x2Full({ doc, P, H, vpH, order: drawOrder, em: x2Emitter(extW), dwg: dwgTarget(opts) });
   extW.final?.(); // x2Full kayıtları da P'deyken: onlara giden işaretçi kalır, onlardan yazılmayan nesneye giden boşalır
   setSeed();
-  return P.map(([c, v]) => `${String(c).padStart(3, ' ')}\r\n${v}`).join('\r\n') + '\r\n';
+  const pad = new Map(), code = (c) => { let q = pad.get(c); if (q === undefined) pad.set(c, q = String(c).padStart(3, ' ') + '\r\n'); return q; };
+  return P.map(([c, v]) => code(c) + v).join('\r\n') + '\r\n';
 }
 
 function uniformKnots(n, deg) {
