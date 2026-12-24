@@ -688,10 +688,14 @@ export function transformEntity(e, m, opts) {
     case 'DIMENSION':
       if (e.rotationAngle != null) e.rotationAngle = phi(e.rotationAngle);
       // yay uzunluğu: firstPoint → arcPoint CCW ölçülür; aynada dönüş yönü tersine döner, uçlar yer değiştirmezse tümler yay ölçülür
-      if (mir && e._kind === 'arclen' && e.firstPoint && e.arcPoint) { const f = e.firstPoint; e.firstPoint = e.arcPoint; e.arcPoint = f; if (e._dv) e._dv = swapEnds(e._dv); }
+      if (mir && e._kind === 'arclen' && e.firstPoint && e.arcPoint) { const f = e.firstPoint; e.firstPoint = e.arcPoint; e.arcPoint = f; if (e._dv) e._dv = swapEnds(e._dv); if (e._dovr) e._dovr = swapEnds(e._dovr); }
       e._dimTxt = (e._dimTxt || 2.5) * sc; if (e._dimAsz) e._dimAsz *= sc;
       if (sc !== 1) { for (const k of ['_dimExo', '_dimExe', '_dimGap']) if (e[k]) e[k] *= sc; if (e._dv) e._dv = scaleDv(e._dv, sc); }
-      if (e._txtRot != null) e._txtRot = phi(e._txtRot);
+      if (e._txtRot != null) e._txtRot = mir ? readableMirror(phi(e._txtRot), e._txtRot).rot : phi(e._txtRot); // aynada yazı baş aşağı kalmaz
+      if (e._kind === 'ord') { // ölçülen eksen nesneyle döner / aynalanır: değer değişmez
+        const q = e._axis === 'Y' ? Math.PI / 2 : 0, a = Math.atan2(Math.sin(phi((e._ordA || 0) + q) - q), Math.cos(phi((e._ordA || 0) + q) - q));
+        if (Math.abs(a) > 1e-12) e._ordA = a; else delete e._ordA;
+      }
       if (mir && e._obl != null) e._obl = -e._obl;
       for (const b of e._brk || []) { tp(b, mm); b.r *= sc; }
       if (e.radius) e.radius *= sc;

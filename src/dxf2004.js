@@ -23,6 +23,7 @@ import { layerColorPairs, layerTrPairs, TR_APP, layerDescPairs, DESC_APP, entity
 import { docPageSetups, isModelSetup } from './plot/pagesetup.js';
 import { unitToMeter } from './calc.js';
 import { styleFromDim, dimStylePairs } from './dimstyle.js';
+import { ordAngle } from './smartdim.js';
 import { dimTextBox } from './dim/draw.js';
 import { dimBlockNames, dimRefHandle, latePairs } from './dim/dxfref.js'; // r5
 import { isNativeDim, nativeBlockRefs } from './dxf/nativerec.js'; // Ü2.10b
@@ -392,6 +393,8 @@ function writeDxf(doc, opts) {
     if (e._meas != null) out.f(42, e._meas);
     out.s(1, e.text && e.text !== '<>' ? e.text : '');
     if (e0._native && e0._txtRot) out.f(53, e0._txtRot * R2D);
+    const oa = k === 'ord' || (rawKind && raw === 6) ? ordAngle(e) : 0;
+    if (oa) out.f(51, -oa * R2D); // ölçülen X ekseninin açısı (eksi işaretli)
     out.s(3, dimStyleFor(e));
     for (const [cls, pts, rot, leader, obl] of sub) {
       out.raw(100, cls);
@@ -525,7 +528,7 @@ function writeDxf(doc, opts) {
         common('MTEXT', e, owner, 'AcDbMText');
         out.pt(10, e.insertionPoint); out.f(40, e.textHeight || 2.5); out.f(41, e.rectWidth || 0);
         out.i(71, e.attachmentPoint || 1); out.i(72, e.drawingDirection || 1);
-        const s = enc(String(e.text || '').replace(/\t/g, '^I'));
+        const s = enc(String(e.text || '').replace(/\t/g, '^I').replace(/\r?\n/g, '\\P')); // ham satır sonu boşluğa dönüşmesin
         for (let k = 0; k + 250 < s.length; k += 250) out.raw(3, s.slice(k, k + 250));
         out.raw(1, s.slice(Math.floor(Math.max(0, s.length - 1) / 250) * 250));
         out.s(7, styles.name(e.styleName)); extr(e);

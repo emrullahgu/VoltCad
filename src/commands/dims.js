@@ -222,7 +222,7 @@ export function ordinateDimTool(ed) {
   return promptTool(ed, {
     f: null, axis: null, text: '',
     base: () => tl.f || undefined,
-    build: (c, text) => ordinateDim(tl.f, c, origin(), tl.axis || ordinateAxis(tl.f, c), { props: props(ed), text }),
+    build: (c, text) => ordinateDim(tl.f, c, origin(), tl.axis || ordinateAxis(tl.f, c, ucsA(ed)), { props: props(ed), text, ang: ucsA(ed) }),
     start(tt) { tl = tt; tl.f = tl.axis = null; tl.stage = 'pt'; tl.preview = previewLoc(ed, tl); feature(); },
   });
 }

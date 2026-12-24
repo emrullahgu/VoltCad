@@ -427,18 +427,22 @@ function drawJogged(pen) {
   pen.text(tb, e._txtPt || add(lerp(j1, tip, 0.45), up, pen.g + tb.h / 2), rot);
 }
 
-/** Koordinat */
+/** Koordinat. _ordA: ölçülen X ekseninin dünyadaki açısı (DXF 51'in eksisi; yok = 0) — döndürülmüş KKS'de çizilen ve sonradan döndürülen / aynalanan ölçü */
+export const ordLocal = (e, p) => { const A = e._ordA || 0, b = e.basePoint || XY(0, 0), x = p.x - b.x, y = p.y - b.y; return A ? XY(x * Math.cos(A) + y * Math.sin(A), -x * Math.sin(A) + y * Math.cos(A)) : XY(x, y); };
 function drawOrdinate(pen) {
-  const { e, o, h } = pen, f = e.firstPoint, t = e.textPoint, b = e.basePoint || XY(0, 0), isY = e._axis === 'Y';
-  const tb = textBlock(e, dimString(e, isY ? f.y - b.y : f.x - b.x).replace('\\X', ' '), o), ex = pen.exo, g = pen.g;
+  const { e, o, h } = pen, A = e._ordA || 0, b = e.basePoint || XY(0, 0), isY = e._axis === 'Y';
+  const loc = (p) => (A ? ordLocal(e, p) : p), W = (x, y) => (A ? XY(b.x + x * Math.cos(A) - y * Math.sin(A), b.y + x * Math.sin(A) + y * Math.cos(A)) : XY(x, y));
+  const f = loc(e.firstPoint), t = loc(e.textPoint), v = ordLocal(e, e.firstPoint);
+  const tb = textBlock(e, dimString(e, isY ? v.y : v.x).replace('\\X', ' '), o), ex = pen.exo, g = pen.g;
+  const eps = 1e-9 * (A ? Math.max(1, Math.abs(f.x), Math.abs(f.y)) : 1);
   if (isY) {
-    const s = Math.sign(t.x - f.x) || 1, k = t.x - s * h * 1.2, straight = Math.abs(t.y - f.y) < 1e-9;
-    if (!dv(e, 'DIMSE1')) pen.line('E', ...(straight ? [XY(f.x + s * ex, f.y), XY(t.x, t.y)] : [XY(f.x + s * ex, f.y), XY(k - s * h * 0.6, f.y), XY(k, t.y), XY(t.x, t.y)]));
-    if (tb) pen.text(tb, e._txtPt || XY(t.x + s * (g + tb.w / 2), t.y), 0);
+    const s = Math.sign(t.x - f.x) || 1, k = t.x - s * h * 1.2, straight = Math.abs(t.y - f.y) < eps;
+    if (!dv(e, 'DIMSE1')) pen.line('E', ...(straight ? [W(f.x + s * ex, f.y), W(t.x, t.y)] : [W(f.x + s * ex, f.y), W(k - s * h * 0.6, f.y), W(k, t.y), W(t.x, t.y)]));
+    if (tb) pen.text(tb, e._txtPt || W(t.x + s * (g + tb.w / 2), t.y), A ? readable(A) : 0);
   } else {
-    const s = Math.sign(t.y - f.y) || 1, k = t.y - s * h * 1.2, straight = Math.abs(t.x - f.x) < 1e-9;
-    if (!dv(e, 'DIMSE1')) pen.line('E', ...(straight ? [XY(f.x, f.y + s * ex), XY(t.x, t.y)] : [XY(f.x, f.y + s * ex), XY(f.x, k - s * h * 0.6), XY(t.x, k), XY(t.x, t.y)]));
-    if (tb) pen.text(tb, e._txtPt || XY(t.x, t.y + s * (g + tb.w / 2)), Math.PI / 2);
+    const s = Math.sign(t.y - f.y) || 1, k = t.y - s * h * 1.2, straight = Math.abs(t.x - f.x) < eps;
+    if (!dv(e, 'DIMSE1')) pen.line('E', ...(straight ? [W(f.x, f.y + s * ex), W(t.x, t.y)] : [W(f.x, f.y + s * ex), W(f.x, k - s * h * 0.6), W(t.x, k), W(t.x, t.y)]));
+    if (tb) pen.text(tb, e._txtPt || W(t.x, t.y + s * (g + tb.w / 2)), A ? readable(A + Math.PI / 2) : Math.PI / 2);
   }
 }
 
