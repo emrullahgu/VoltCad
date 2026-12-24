@@ -20,6 +20,7 @@ import { execFileSync } from 'node:child_process';
 import { defineConfig, loadEnv } from 'vite';
 import preloadMain from './tools/vite-preload-main.mjs';
 import { serviceWorker } from './vite.config.js';
+import { localeOf } from './src/pwa/plan.js';
 import { rewriteExtGlob, bundleViolations, viewerWebManifest, isExcludedPublic, VIEWER_EXCLUDED_EXT, VIEWER_EXCLUDED_PUBLIC } from './src/viewer/manifest.js';
 import { removeEmbindCodegen, codegenViolations } from './src/viewer/noeval.js';
 import { injectCsp } from './src/viewer/csp.js';
@@ -109,7 +110,13 @@ export default defineConfig(({ mode }) => {
       chunkSizeWarningLimit: 2000,
       outDir: 'dist-viewer',
       emptyOutDir: true,
-      rollupOptions: { input: { viewer: path.resolve('viewer.html') } },
+      rollupOptions: {
+        input: { viewer: path.resolve('viewer.html') },
+        // Dil başına onlarca bağımsız istek yerine tek tembel parça. Farklı diller asla birleşmez.
+        output: { codeSplitting: { groups: [{
+          name(id) { const lang = localeOf([id]); return lang ? 'locale-' + lang : null; },
+        }] } },
+      },
     },
     optimizeDeps: { exclude: ['@mlightcad/libredwg-web'] },
     // sıra önemli: viewerPlugin generateBundle (post) viewer.html → index.html adını, serviceWorker'dan ÖNCE değiştirir

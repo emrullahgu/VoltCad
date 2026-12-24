@@ -25,7 +25,7 @@ import { REVIEW_PALETTES } from '../review/mode.js';
 /** Görüntüleyici paketine girmeyen eklenti modülleri (src/ext/ altındaki dosya adları, alfabetik). */
 export const VIEWER_EXCLUDED_EXT = Object.freeze([
   // yapay zekâ ajanı ve araçları (çizim verisini sağlayıcıya gönderebilir; görüntüleyicide CSP de engeller)
-  'agent-providers.js', 'agent-settings.js', 'agent-tools-cad.js', 'agent-tools-elec.js', 'agent.js',
+  'agent-help.js', 'agent-providers.js', 'agent-settings.js', 'agent-tools-cad.js', 'agent-tools-elec.js', 'agent.js',
   // hesap, lisans, bulut deposu, uygulama güncellemesi ve bunların veri çıkışı / sözleşme pencereleri: görüntüleyici ağa
   // çıkmaz; gizlilik ve Hakkında pencereleri kendisinindir (src/viewer/dialogs.js; komut adları src/viewer/app.js)
   'appupdate.js', 'cloud.js', 'legal.js', 'license.js', 'privacy.js',
@@ -59,6 +59,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
  * görüntüleme / ölçüm / çıktı OLMAYAN komut eklenir; test, dışlanan bir modüldeki izinli komutun burada olmasını ister.
  */
 export const VIEWER_DROPPED_ALLOWED = Object.freeze([
+  'helpsearch', // tam ürünün yardım dizini yerine görüntüleyiciye özgü yardım (dialogs.js)
   'appupdate', // masaüstü güncellemesi (görüntüleyiciyi service worker günceller)
   'licensestatus', 'cloudConfig', 'cloudLock',
   'filetabshow', 'filetabhide', 'filetabnext', 'filetabprev', 'restoresession', // çizim sekmeleri (tek çizimlik görüntüleyicide yok)
@@ -79,7 +80,9 @@ export const VIEWER_FORBIDDEN_DIRS = Object.freeze(['agent/providers', 'cloud', 
  * public/ altından görüntüleyici çıktısına kopyalanmayan klasörler. legal/: ücretli ürünün satış sözleşmesi ve KVKK
  * metinleri (docs/legal/, taslak); görüntüleyicinin gizlilik ve Hakkında metinleri kendisinindir (src/viewer/dialogs.js).
  */
-export const VIEWER_EXCLUDED_PUBLIC = Object.freeze(['legal']);
+export const VIEWER_EXCLUDED_PUBLIC = Object.freeze([
+  'legal', 'wasm/occt', 'wasm/libredwg-write.mjs', 'wasm/libredwg-write.wasm', 'wasm/libredwg-write.SOURCE.txt',
+]);
 
 /** public/ köküne göreli yol görüntüleyici çıktısının dışında mı. */
 export function isExcludedPublic(rel) {

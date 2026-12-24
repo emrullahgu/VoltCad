@@ -20,7 +20,7 @@ const ENV = {
 };
 function build(env, out) {
   const vite = path.join(path.dirname(fileURLToPath(import.meta.resolve('vite/package.json'))), 'bin/vite.js');
-  return spawnSync(process.execPath, [vite, 'build', '--config', 'vite.config.viewer.js', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn'],
+  return spawnSync(process.execPath, [vite, 'build', '--configLoader', 'native', '--config', 'vite.config.viewer.js', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn'],
     { cwd: ROOT, encoding: 'utf8', env: { ...process.env, ...env }, maxBuffer: 1 << 26 });
 }
 
@@ -59,4 +59,14 @@ test('görüntüleyici gerçekten derlenir: giriş, CSP, dışlananlar, kod üre
   for (const f of ['sw.js', 'pwa-plan.json']) assert.ok(!rd(f).includes('legal/'), f);
   for (const f of Object.values(JSON.parse(rd('pwa-plan.json')).groups).flatMap((g) => g.files)) assert.ok(files.includes(f), `önbellek planındaki dosya çıktıda yok: ${f}`);
   assert.ok(!/vcad"/.test(rd('manifest.webmanifest')));
+  const plan = JSON.parse(rd('pwa-plan.json'));
+  assert.deepEqual(files.filter((f) => /libredwg-write|wasm\/occt\/|help-index-/.test(f)), []);
+  assert.ok(plan.okGzip && plan.coreBytes < 8_500_000, String(plan.coreBytes));
+  assert.ok(plan.groups.dwg.files.some((f) => /libredwg-web.*wasm$/.test(f)));
+  assert.ok(plan.groups.pdf.files.some((f) => /pdf\.worker/.test(f)));
+  assert.ok(plan.groups['locale:en'] && plan.groups['locale:ru']);
+  for (const [id, group] of Object.entries(plan.groups)) {
+    if (id.startsWith('locale:')) assert.equal(group.files.length, 1, id);
+    for (const f of group.files) assert.ok(!plan.core.includes(f) && !html.includes(f), f);
+  }
 });
