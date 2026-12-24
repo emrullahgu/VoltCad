@@ -18,6 +18,7 @@ import { fieldEnv } from '../fields.js';
 import { decodeBytes } from '../prices.js';
 import { ensureData } from '../projstruct.js';
 import { plotPages, PAPERS } from '../pdf.js';
+import { layoutUnitsOf } from '../plot/pagesetup.js';
 import { lookup as catalogLookup } from './catalog.js';
 import { t, tn } from '../i18n.js';
 
@@ -98,14 +99,14 @@ async function drawingsFor(H) {
   const md = H.modelDoc;
   const ls = (md.layouts || []).filter((L) => !isReportLayout(L));
   if (!ls.length) return { drawings: [], pages: [] };
-  const unitMm = typeof H.unitMm === 'function' ? H.unitMm() : 1;
   const data = ensureData(md);
   const pages = ls.map((L) => {
     const pd = md.paperDoc(L);
     const lim = layoutWindow(L, pd);
-    const pf = paperFor(lim[2] - lim[0], lim[3] - lim[1]);
-    const fits = (lim[2] - lim[0]) * unitMm <= PAPERS[pf.paper][0] + 0.5;
-    return { doc: pd, opts: { ...pf, window: lim, scaleN: fits ? 1 : null, margin: 0, noFrame: true, mono: false, lineMm: 0.25, useLw: true, layout: { viewports: L.viewports, modelDoc: md }, title: null } };
+    const um = layoutUnitsOf(md, L.name) === 'in' ? 25.4 : 1; // kâğıt birimi (INSUNITS'ten bağımsız)
+    const pf = paperFor((lim[2] - lim[0]) * um, (lim[3] - lim[1]) * um);
+    const fits = (lim[2] - lim[0]) * um <= PAPERS[pf.paper][0] + 0.5;
+    return { doc: pd, opts: { ...pf, window: lim, unitMm: um, scaleN: fits ? 1 : null, margin: 0, noFrame: true, mono: false, lineMm: 0.25, useLw: true, layout: { viewports: L.viewports, modelDoc: md }, title: null } };
   });
   const drawings = ls.map((L) => { const m = data.sheets?.[L.name] || {}; return { sheet: L.name, title: m.desc ? `${L.name} — ${m.desc}` : L.name, pageNo: m.pageNo || '' }; });
   return { drawings, pages: await plotPages(pages) };

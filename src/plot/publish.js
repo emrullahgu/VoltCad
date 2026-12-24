@@ -13,7 +13,7 @@
 //   toDsd / parseDsd / parseDsdOptions   AutoCAD DSD (yayın listesi) metni — sayfa listesinin taşınması
 //   decodePng / jpegSize / imageFromDataUrl   IMAGE çıktısı için saf görüntü çözücüler (PNG 8 bit, JPEG olduğu gibi)
 import { PAPERS, needsUnicodeFont } from '../pdf.js';
-import { unitToMeter } from '../calc.js';
+import { layoutUnitsOf } from './pagesetup.js';
 import { samePath, isAbsPath, joinPath, dirName } from '../xref.js';
 import { unzlibSync } from 'three/examples/jsm/libs/fflate.module.js';
 
@@ -100,7 +100,6 @@ const isNoPlot = (doc) => (layer) => {
   if (String(layer).toUpperCase() === 'DEFPOINTS') return true;
   return doc?.layers?.get(layer)?.plot === false;
 };
-const unitMmOf = (doc) => unitToMeter(doc?.units ?? 4) * 1000;
 
 /**
  * Sayfa → plotPdfMulti girdisi. o: {options, font, resolveImage, group, title}
@@ -127,14 +126,14 @@ export function pageSpec(sheet, doc, o = {}) {
   if (!L) return null;
   const pd = doc.paperDoc(L);
   const lim = layoutWindow(L, pd);
-  const um = unitMmOf(doc);
+  const um = layoutUnitsOf(doc, L.name) === 'in' ? 25.4 : 1; // kâğıt birimi: INSUNITS yalnız model içindir (cm / m çizimde de A3 pafta A3'tür)
   const wMm = (lim[2] - lim[0]) * um, hMm = (lim[3] - lim[1]) * um;
   const auto = paperFor(wMm, hMm);
   const paper = s.paper === 'auto' ? auto.paper : s.paper;
   const landscape = orient(auto.landscape);
   let [PW, PH] = PAPERS[paper]; if (!landscape) [PW, PH] = [PH, PW];
   const scaleN = typeof s.scale === 'number' ? s.scale : s.scale === 'fit' ? null : (wMm <= PW + 0.5 && hMm <= PH + 0.5 ? 1 : null);
-  return { doc: pd, opts: { ...common, paper, landscape, window: lim, scaleN, margin: 0, noFrame: true, layout: { viewports: L.viewports, modelDoc: doc }, title: null } };
+  return { doc: pd, opts: { ...common, paper, landscape, window: lim, unitMm: um, scaleN, margin: 0, noFrame: true, layout: { viewports: L.viewports, modelDoc: doc }, title: null } };
 }
 
 // ---------------------------------------------------------------- kayıtlı liste ↔ çizim

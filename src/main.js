@@ -1019,9 +1019,8 @@ async function publishLayouts() {
       const pd = doc.paperDoc(L);
       const lim = layoutLimits(L, pd);
       const pf = paperFor(lim[2] - lim[0], lim[3] - lim[1]);
-      const unitMm = unitToMeter(doc.units) * 1000;
-      const fits = (lim[2] - lim[0]) * unitMm <= PAPERS[pf.paper][0] + 0.5;
-      return { doc: pd, opts: { ...pf, window: lim, scaleN: fits ? 1 : null, margin: 0, noFrame: true, mono: plotState.mono, lineMm: plotState.lineMm, useLw: plotState.useLw, layout: { viewports: L.viewports, modelDoc: doc }, title: null } };
+      const fits = (lim[2] - lim[0]) <= PAPERS[pf.paper][0] + 0.5;
+      return { doc: pd, opts: { ...pf, window: lim, unitMm: 1, scaleN: fits ? 1 : null, margin: 0, noFrame: true, mono: plotState.mono, lineMm: plotState.lineMm, useLw: plotState.useLw, layout: { viewports: L.viewports, modelDoc: doc }, title: null } };
     });
     const bytes = await plotPdfMulti(pages, baseName());
     await saveBlob(`${baseName()}_paftalar.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);

@@ -330,9 +330,11 @@ export function panelEntities(doc, pn, at, h, list = null, src = null) {
   const line = (x1, y1, x2, y2, layer = LY, extra = {}) => E.push({ type: 'LINE', layer, colorIndex: 256, startPoint: { x: x1, y: y1, z: 0 }, endPoint: { x: x2, y: y2, z: 0 }, ...extra });
   const text = (s, x, y, th = h, rot = 0, ha = 0, va = 0, layer = LY, color = 256) => E.push({ type: 'TEXT', layer, colorIndex: color, text: String(s), startPoint: { x, y }, endPoint: { x, y }, textHeight: th, rotation: rot, xScale: 1, halign: ha, valign: va });
   const sym = (name, x, y, size, rot = 0) => E.push({ type: 'INSERT', layer: LY, colorIndex: 256, name, insertionPoint: { x, y, z: 0 }, xScale: size, yScale: size, zScale: size, rotation: rot, columnCount: 1, rowCount: 1 });
+  /** son yazıyı ayrılan boya sığdırır (genişlik çarpanı, en az 0,5; ortalama harf eni ≈ 0,6·yükseklik): uzun açıklama komşu sütuna taşmaz */
+  const fit = (avail) => { const e = E[E.length - 1], w = e.text.length * e.textHeight * 0.6; if (w > avail) e.xScale = +Math.max(0.5, avail / w).toFixed(3); };
 
   const [x0, y0] = at;
-  const n = Math.max(1, pn.circuits.length);
+  const n = Math.max(1, res.rows.length);
   const sp = h * 9, sz = h * 5;
   const busY = y0 - h * 22;
   const busX0 = x0 + h * 4, busX1 = busX0 + sp * (n + 0.5);
@@ -361,7 +363,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null) {
     sym('VC_MCB', x, y - sz / 2, sz); y -= sz;
     line(x, y, x, yEnd);
     const lbl = [`${c.curve || 'B'}${c.InUsed ?? '?'} A`, c.cable, `L=${f(c.L, 1)} m  %e=${f(c.pct)}`, `${f(c.P)} kW  ${c.phase}`, c.desc];
-    lbl.forEach((s, k) => text(s, x - h * 0.6 - k * h * 1.4, y - h * 0.8, h * 0.85, Math.PI / 2, 2, 0));
+    lbl.forEach((s, k) => { text(s, x - h * 0.6 - k * h * 1.4, y - h * 0.8, h * 0.85, Math.PI / 2, 2, 0); fit(y - h * 0.8 - yEnd); });
     text(c.no, x, yEnd - h * 0.6, h, 0, 1, 3);
   });
   // cetvel
@@ -377,7 +379,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null) {
   hline(ty);
   for (const r of rowsData) {
     let cx = tx0;
-    r.forEach((s, k) => { text(String(s ?? ''), cx + h * 0.4, ty - rowH + h * 0.5, h * 0.85, 0, 0, 0, LT); cx += cols[k][1] * h; });
+    r.forEach((s, k) => { text(String(s ?? ''), cx + h * 0.4, ty - rowH + h * 0.5, h * 0.85, 0, 0, 0, LT); fit((cols[k][1] - 0.6) * h); cx += cols[k][1] * h; });
     ty -= rowH; hline(ty);
   }
   let cx = tx0;
@@ -413,7 +415,7 @@ export function riserEntities(doc, list, at, h, src = null) {
   const E = [];
   const line = (x1, y1, x2, y2) => E.push({ type: 'LINE', layer: LY, colorIndex: 256, startPoint: { x: x1, y: y1, z: 0 }, endPoint: { x: x2, y: y2, z: 0 } });
   const text = (s, x, y, th = h, ha = 0, rot = 0) => E.push({ type: 'TEXT', layer: LY, colorIndex: 256, text: String(s), startPoint: { x, y }, endPoint: { x, y }, textHeight: th, rotation: rot, xScale: 1, halign: ha, valign: ha ? 2 : 0 });
-  const BW = h * 22, BH = h * 7, GX = h * 8, GY = h * 20;
+  const BW = h * 30, BH = h * 7, GX = h * 8, GY = h * 20;
   const topo = panelTopology(list); // src/netgraph.js
   const kids = topo.kids;
   const roots = topo.roots;
