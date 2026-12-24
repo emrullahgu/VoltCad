@@ -28,6 +28,7 @@ Kod: `src/hatchlib.js` (saf: kütüphane desenleri, kategori, palet listesi, kü
 ### Çizim sırası
 - Belgenin çizim sırası `doc.order` dizisidir. Sıra değişiklikleri tek geri alma adımıdır (`commit(label, [], {undo, redo})`); değişiklik yoksa adım açılmaz. Geri al / yinele kayıtlı sırayı şimdiki sırayla birleştirir (`mergeOrder`): arada uzak eşten gelen nesneler sıradan düşmez.
 - Araç çubuğundaki **Alta / Üste** düğmeleri de artık geri alınabilir.
+- **İç nokta önceliklidir:** tık tam sınır çizgisinin üstünde değilse (2 piksel) iç nokta sayılır; ince duvar bandı küçük ölçekte de adasıyla taranır. Bölge bulunamazsa 5 piksel içindeki kapalı nesne seçilir.
 - **HPDRAWORDER** (yeni tarama): 0 Yok, 1 En alta, 2 En üste, 3 Sınırın arkasına (varsayılan, AutoCAD gibi), 4 Sınırın önüne. Sınır nesneleri: seçilen kapalı nesneler, ilişki kaydındaki nesneler ve iç nokta bölgesinin kenarına oturan nesneler. Tarama tek geri alma adımında doğru konuma eklenir; yinelemede de aynı konuma döner.
 
 ### Paftada tarama

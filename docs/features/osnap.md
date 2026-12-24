@@ -18,6 +18,9 @@
 
 Var olan türler de AutoCAD benzeri işaret ve küçük bir ipucu etiketiyle (sol altta) gösterilir. Durum çubuğu yeni türlerin adını da yazar.
 
+- `CIRCLE 3P` ve `2P` istemlerinde `TAN` ertelenir: üç (ya da iki) nesneye teğet daire çizilir; bkz. [koordinat-girisi](koordinat-girisi.md).
+- Nesne seçme istemlerinde sürekli yakalama tıklanan yeri kaydırmaz.
+
 ### Ü1.7: AutoCAD eşliği (ürünleşme planı §8.1)
 - **Blok içi geometri kesin:** INSERT içindeki doğru, yay, daire, elips ve polyline dünya koordinatına kesin olarak dönüştürülür (ölçek, dönme, taban noktası, dizi, iç içe blok, OCS aynası, görünürlük durumu). Eşit olmayan ölçekte daire elips olur. Böylece elektrik sembollerinde (bloklar) **CEN, QUA, TAN, PER, NEA, INT** kesin çalışır. Spline, ölçü gibi türler çizim parçalarıyla yaklaşıktır; tarama ve yazı yakalama geometrisi vermez (AutoCAD `OSNAPHATCH = 0`).
 - **CEN imleç eğrinin üzerindeyken:** AutoCAD'deki gibi dairenin/yayın/elipsin üzerinden geçince merkez önerilir; açıklıkta uç, kesişim, çeyrek gibi gerçek bir nokta varsa her zaman o seçilir, merkez yalnız başka nokta yokken görünür (Tab ile yine seçilebilir).

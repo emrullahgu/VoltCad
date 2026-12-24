@@ -159,14 +159,17 @@ export function hatchTool(ed) {
     onPoint(p) {
       if (phase) return;
       clearHover();
-      const id = ed.hitTest(p[0], p[1], ed.tol(5), boundaryOk);
-      if (id != null) {
+      const pickObj = (px) => {
+        const id = ed.hitTest(p[0], p[1], ed.tol(px), boundaryOk);
+        if (id == null) return false;
         if (picked.has(id)) { picked.delete(id); ed.sel.delete(id); } else { picked.add(id); ed.sel.add(id); }
-        ed.selectionChanged?.(); refresh(); return;
-      }
+        ed.selectionChanged?.(); refresh(); return true;
+      };
+      if (pickObj(2)) return; // tam çizginin üstü: nesne; yakını iç noktadır (ekranda ince duvar bandı nesne sayılıp bütün evi doldurmasın)
       const ring = registry.ringFinder ? registry.ringFinder(ed, p, 'hatch') : null;
       const reg = ring ? null : regionAt(p[0], p[1]);
       const outer = ring || reg?.outer;
+      if (!outer && pickObj(5)) return;
       if (!outer) { msg(ed, t('Kapalı sınır bulunamadı (açıklık varsa T ile boşluk toleransı — HPGAPTOL — verin)'), true); return; }
       let islands = reg?.islands || [];
       if (ring) { const rr = regionAt(p[0], p[1]); if (rr?.islands?.length && rr.outer?.length === ring.length) islands = rr.islands; }

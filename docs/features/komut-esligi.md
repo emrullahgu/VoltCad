@@ -94,6 +94,7 @@ PDMODE nokta görünümünü seçer: 0 nokta, 1 yok, 2 artı, 3 çarpı, 4 çizg
 
 ## Farklar ve eksikler
 
+- **Ölçü komutları ve yazılan koordinatlar.** Ayrı belgelerde: [olcu-komutlari.md](olcu-komutlari.md), [koordinat-girisi.md](koordinat-girisi.md).
 - **PLINE, PEDIT genişliği.** Parça başına değişen genişlik ekranda çizilir ve `.vcad`'de saklanır. JOIN, BREAK, TRIM, FILLET, CHAMFER ve REVERSE genişlikleri korur; kesilen parçada genişlik orantılı bölünür. Birleşen polyline'ların hepsi aynı sabit genişlikteyse çizgi ve yaylar da o genişliği alır, değilse 0 kalır. DXF yazıcısı yalnız sabit genişliği yazar; değişen genişlik DXF'e aktarılmaz.
 - **RECTANG.** Area'da uzunluk ya da genişlik girilince dikdörtgen hemen çizilir: ilk köşeden +X/+Y yönünde, döndürme açısı varsa döndürülmüş eksenlerde. Köşe noktasını yalnız Dimensions sorar.
 - **ELLIPSE.** [Isocircle] yok. Yazılan yay açıları ilk gösterilen eksen ucundan ölçülür. Bu başlangıç yönü AutoCAD'le karşılaştırılmadı; nokta gösterilirse fark olmaz.

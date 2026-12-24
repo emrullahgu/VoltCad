@@ -6,7 +6,9 @@ import { makeAttdef, planBlock, commitBlocks, allocId } from '../src/block/core.
 import { dimValue } from '../src/smartdim.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { frameEntities } from '../src/titleblock.js';
-import { validate } from './_senaryo-denetim.js';
+import { currentHatchSettings } from '../src/ext/hatch2.js';
+import { entityAreaInfo } from '../src/measuregeom.js';
+import { validate, dxfRoundtrip } from './_senaryo-denetim.js';
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} ≈ ${b}`);
 const seg = (e) => [e.startPoint.x, e.startPoint.y, e.endPoint.x, e.endPoint.y].map((v) => +v.toFixed(3));
@@ -39,6 +41,11 @@ test('konut kat planı: katmanlar, duvarlar, öznitelikli kapı bloğu, tarama, 
   await c.script('INSERT KAPI90 10000,6000 1 1 90 K2\n');
   assert.deepEqual(c.all('INSERT').map((e) => e.attribs[0].text), ['K1', 'K2']);
   near(c.last('INSERT').attribs[0].startPoint.x, 9800, 1e-3); near(c.last('INSERT').attribs[0].startPoint.y, 6200, 1e-3);
+  // dış duvar bandı iç nokta seçilerek taranır (ada: iç yüz); ayar kutusunun yerine geçerli ayarlar
+  c.app.askHatch = async (o) => ({ ...currentHatchSettings(o), kind: 'pattern', pattern: 'ANSI31', scale: 50 });
+  c.go('CLAYER', 'TARAMA', 'H', [5000, -100], ''); await new Promise((r) => setTimeout(r, 20));
+  const ht = c.last('HATCH'); assert.equal(ht.layer, 'TARAMA'); assert.equal(ht.boundaryPaths.length, 2);
+  near(entityAreaInfo(ht).area, 10400 * 8400 - 10000 * 8000, 1);
   // yazılar
   c.go('CLAYER', 'YAZI');
   await c.lsp('(progn (command "TEXT" "J" "MC" (list 7000 4000) 250 0 "SALON") (command "TEXT" "J" "MC" (list 2000 2000) 200 0 "YATAK ODASI"))');
@@ -62,9 +69,15 @@ test('konut kat planı: katmanlar, duvarlar, öznitelikli kapı bloğu, tarama, 
   const dxf = writeDxf2004(doc).toString('latin1');
   for (const s of ['KAPI90', 'KAPINO', 'KAT PLANI', 'YATAK ODASI', 'AcDbRotatedDimension', 'AcDbViewport']) assert.ok(dxf.includes(s), s);
   assert.ok(!/NaN|undefined|Infinity/.test(dxf));
+  const back = await dxfRoundtrip(doc);
+  const ins = back.order.map((id) => back.items.get(id).e).filter((e) => e.type === 'INSERT');
+  assert.deepEqual(ins.map((e) => e.attribs?.map((a) => a.text?.text ?? a.text)), [['K1'], ['K2']]);
+  const L = back.layouts.find((l) => l.name === 'KAT PLANI');
+  assert.ok(L.entities.some((e) => e.type === 'INSERT'), 'antet');
+  assert.ok(L.viewports.some((v) => Math.abs(v.viewHeight / v.height - 50) < 1e-6), 'pencere 1:50');
 });
 
-test('makine parçası: teğetler, kollar, yuvarlatma, pah, diziler, ölçüler', () => {
+test('makine parçası: teğetler, kollar, yuvarlatma, pah, diziler, ölçüler', async () => {
   const c = cizim(), { ed, doc } = c;
   // iki göbek ve ortak dış teğetler (TAN TAN), aynalama
   c.go('C', '0,0', '50', 'C', '150,0', '20');
@@ -99,4 +112,5 @@ test('makine parçası: teğetler, kollar, yuvarlatma, pah, diziler, ölçüler'
   near(d[0], 50); near(d[1], 20); near(d[2], 150); near(d[3], (2 * Math.asin(30 / 150) * 180) / Math.PI);
   assert.deepEqual(c.errs(), []);
   validate(doc, { dims: 4 });
+  await dxfRoundtrip(doc);
 });

@@ -37,7 +37,7 @@ Nesne isteyen her komut (TAŞI, KOPYALA, SİL…), LISP `(ssget)` ve `YAKINLAŞT
 | `W` Window | `PE` Pencere | İki köşe; yön önemsiz, tümü içeridekiler |
 | `C` Crossing | `K` Kesişen | İki köşe; yön önemsiz, değenler de |
 | `BOX` | `KU` Kutu | İki köşe; soldan sağa pencere, sağdan sola kesişen |
-| `L` Last | `S` Son | En son oluşturulan görünür nesne; çizim sırası (DRAWORDER) sonucu değiştirmez |
+| `L` Last | `S` Son | En son oluşturulan görünür nesne; çizim sırası (DRAWORDER) sonucu değiştirmez; ÖTELE, KIRP, DİZİ gibi komutların ürettikleri de sayılır |
 | `P` Previous | `Ö` Önceki | Önceki komutun seçimi (aynı uzayda) |
 | `ALL` | `T` Tümü | Donuk ve kilitli katmanlar dışında her şey; **kapalı katmandakiler dahil** |
 | `F` Fence | `Ç` Çit | Noktalarla çizilen açık çizginin kestikleri |
