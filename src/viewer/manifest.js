@@ -71,6 +71,7 @@ export const VIEWER_DROPPED_ALLOWED = Object.freeze([
 export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'cloud.js': ['loadHooks', 'nativeHooks'], // çizimin bulut bağını unutur / .vcad'e yazar
   'dwginplace.js': ['loadHooks'], // yerinde kayıt için özgün DWG baytlarını saklar (görüntüleyicide gereksiz bellek)
+  'recover.js': ['loadHooks', 'nativeHooks', 'fileImporters'], // açılış sayacı; .bak / .sv$ açma (görüntüleyici zaten kabul etmez)
 });
 
 /** Pakete hiç girmemesi gereken kaynak klasörleri (src/ altında): hesap, lisans, bulut, güncelleme, sözleşme metinleri. */

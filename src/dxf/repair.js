@@ -14,6 +14,38 @@ const NL = 10, CR = 13, SP = 32, TAB = 9;
 /** Bozulunca atılmayan, okunabilen kısmı tutulan yapı kayıtları (atılırsa ardındaki sağlam içerik sahipsiz kalır) */
 const STRUCT = new Set(['SECTION', 'ENDSEC', 'TABLE', 'ENDTAB', 'BLOCK', 'ENDBLK', 'POLYLINE', 'SEQEND', 'EOF']);
 
+const SECTIONS = new Set(['HEADER', 'CLASSES', 'TABLES', 'BLOCKS', 'ENTITIES', 'OBJECTS', 'THUMBNAILIMAGE', 'ACDSDATA']);
+const TABLES = new Set(['TABLE', 'ENDTAB', 'ENDSEC', 'VPORT', 'LTYPE', 'LAYER', 'STYLE', 'VIEW', 'UCS', 'APPID', 'DIMSTYLE', 'BLOCK_RECORD', 'VX_TABLE_RECORD', 'VPORT_ENTITY_HEADER']);
+const ENTS = new Set(('3DFACE 3DLINE 3DSOLID ACAD_PROXY_ENTITY ACAD_TABLE ARC ARCALIGNEDTEXT ARC_DIMENSION ATTDEF ATTRIB BLOCK BODY CAMERA CIRCLE COORDINATIONMODEL DGNUNDERLAY DIMENSION DWFUNDERLAY ELLIPSE ENDBLK ENDSEC '
+  + 'EXTRUDEDSURFACE GEOPOSITIONMARKER HATCH HELIX IMAGE INSERT JUMP LARGE_RADIAL_DIMENSION LAYOUTPRINTCONFIG LEADER LIGHT LINE LOAD LOFTEDSURFACE LWPOLYLINE MESH MLEADER MLINE MPOLYGON MTEXT MULTILEADER NURBSURFACE OLE2FRAME '
+  + 'OLEFRAME PDFUNDERLAY PLANESURFACE POINT POINTCLOUD POINTCLOUDEX POLYLINE RAY REGION REPEAT ENDREP REVOLVEDSURFACE RTEXT SECTION SECTIONOBJECT SEQEND SHAPE SOLID SPLINE SURFACE SWEPTSURFACE TEXT TOLERANCE TRACE UNDERLAY VERTEX '
+  + 'VIEWPORT WIPEOUT XLINE').split(' '));
+const CODEPAGE = /^(ANSI_\d{3,5}|DOS\d{3}|ISO[-_]?8859[-_]?\d+|UTF-?(8|16)|MACINTOSH|BIG5|KSC5601|JOHAB|GB2312|ASCII|US_ASCII|CP\d+)$/i;
+const upText = (b, s, e) => { let r = ''; for (let i = s; i < e && i < s + 260; i++) r += String.fromCharCode(b[i]); return r.trim().toUpperCase(); };
+/** Bilinen bir varlık adının bir-iki harfi bozulmuş hâli mi (eklenti nesnesinin adı değildir; CLASSES kaydı olmayan eklenti nesnesi olağandır) */
+const nearName = (nm) => {
+  for (const k of ENTS) { if (k.length !== nm.length) continue; let d = 0; for (let i = 0; i < k.length; i++) if (k.charCodeAt(i) !== nm.charCodeAt(i)) d++; if (d <= (k.length > 5 ? 2 : 1)) return true; }
+  return !/^[\w$*. -]+$/.test(nm);
+};
+/** Nesnenin türünü / yerini belirleyen alt sınıf adları: tek harfi bozulanı LibreDWG tanımaz, nesneyi başka türe ya da bloğa koyar */
+const MARKS = 'AcDbEntity AcDbSymbolTable AcDbSymbolTableRecord AcDbLayerTableRecord AcDbBlockTableRecord AcDbLinetypeTableRecord AcDbTextStyleTableRecord AcDbDimStyleTableRecord AcDbBlockBegin AcDbBlockEnd AcDbLine AcDbCircle AcDbArc AcDbText AcDbMText AcDbPolyline AcDb2dPolyline AcDb3dPolyline AcDbVertex AcDb2dVertex AcDb3dPolylineVertex AcDbFace AcDbTrace AcDbBlockReference AcDbHatch AcDbSpline AcDbEllipse AcDbDimension AcDbViewport'
+  .split(' ').map((x) => [...x].map((c) => c.charCodeAt(0)));
+function badMark(b, s, e) {
+  while (s < e && (b[s] === SP || b[s] === TAB)) s++;
+  while (e > s && (b[e - 1] === SP || b[e - 1] === TAB)) e--;
+  let near = false;
+  for (const m of MARKS) { if (m.length !== e - s) continue; let d = 0; for (let i = 0; i < m.length && d < 2; i++) if (m[i] !== b[s + i]) d++; if (!d) return false; if (d === 1) near = true; }
+  return near;
+}
+/** Tutamaç / tutamaç başvurusu taşıyan kodlar (onaltılık olmalı) */
+const isHandle = (c) => c === 5 || c === 105 || (c >= 320 && c < 370) || (c >= 390 && c < 400) || c === 480 || c === 481 || c === 1005;
+function hexOk(b, s, e) {
+  while (s < e && (b[s] === SP || b[s] === TAB)) s++;
+  while (e > s && (b[e - 1] === SP || b[e - 1] === TAB)) e--;
+  for (let i = s; i < e; i++) { const c = b[i]; if (!((c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102))) return false; }
+  return e - s <= 16;
+}
+
 /** Grup kodu satırı → sayı | NaN (yalnız boşluk + isteğe bağlı eksi + 1–4 rakam) */
 function codeOf(b, s, e) {
   while (s < e && (b[s] === SP || b[s] === TAB)) s++;
@@ -47,7 +79,9 @@ function numOk(b, s, e) {
 
 /**
  * @param {Uint8Array} b metin DXF (satır sonu \n ya da \r\n)
- * @returns {{status: 'clean'|'repaired', bytes: Uint8Array, dropped: number, badNumbers: number, truncated: boolean, resync: number}}
+ * @returns {{status: 'clean'|'repaired', bytes: Uint8Array, dropped: number, badNumbers: number, truncated: boolean, resync: number, odd: number}}
+ *   odd: yapısı düzgün ama içeriği bozuk satır (tanınmayan kayıt / bölüm adı, onaltılık olmayan tutamaç): baytlara dokunulmaz, okuyucu o
+ *   kaydı atlayabileceği için çizim "eksik olabilir" diye bildirilir
  */
 export function repairDxfText(b) {
   const n = b.length;
@@ -60,7 +94,7 @@ export function repairDxfText(b) {
   const cut = (from, to) => { if (from > keep) parts.push(b.subarray(keep, from)); keep = Math.max(keep, to); };
   const add = (at2, s) => { cut(at2, at2); parts.push(enc.encode(s)); };
   let sec = '', table = false, block = false, poly = false, rec = '', recAt = at, recBad = false, wantSec = false, eof = false;
-  let dropped = 0, badNumbers = 0, truncated = false, resync = 0, closed = 0;
+  let dropped = 0, badNumbers = 0, truncated = false, resync = 0, closed = 0, odd = 0, codepage = false; const classes = new Set(), recNames = new Set(), blkNames = new Set();
   const closeTo = (p, what) => { // açık kalan yapıları kapat (kapanış kaydı bozuk bölgede kalmış)
     let s = '';
     if (poly) { s += '  0\r\nSEQEND\r\n'; poly = false; }
@@ -113,12 +147,24 @@ export function repairDxfText(b) {
       else if (name === 'TABLE') { closeTo(s1, 'TABLE'); table = true; } else if (name === 'ENDTAB') table = false;
       else if (name === 'BLOCK' && sec === 'BLOCKS') { closeTo(s1, 'BLOCK'); block = true; } else if (name === 'ENDBLK' && sec === 'BLOCKS') { if (poly) closeTo(s1, 'SEQEND'); block = false; }
       else if (name === 'POLYLINE') { if (poly) closeTo(s1, 'SEQEND'); poly = true; } else if (name === 'SEQEND') poly = false; else if (poly && name !== 'VERTEX') closeTo(s1, 'SEQEND');
+      if (!wantSec && ((sec === 'TABLES' && !TABLES.has(name)) || ((sec === 'ENTITIES' || sec === 'BLOCKS') && !ENTS.has(name) && !classes.has(name) && nearName(name)))) odd++;
       rec = name; recAt = s1; recBad = false;
-    } else if (wantSec) { if (code === 2) sec = nameOf(b, s2, e2) || '?'; wantSec = false; }
+    } else if (wantSec) { if (code === 2) sec = nameOf(b, s2, e2) || '?'; if (!SECTIONS.has(sec)) odd++; wantSec = false; }
+    else if (isHandle(code)) { if (!hexOk(b, s2, e2) && sec !== 'HEADER') odd++; }
+    else if (code === 2 && ((rec === 'BLOCK_RECORD' && sec === 'TABLES') || (rec === 'BLOCK' && sec === 'BLOCKS'))) (rec === 'BLOCK' ? blkNames : recNames).add(upText(b, s2, e2));
+    else if (code === 100) { if (sec !== 'OBJECTS' && badMark(b, s2, e2)) odd++; }
+    else if (sec === 'HEADER' && code === 9) {
+      const v = upText(b, s2, e2), K = '$DWGCODEPAGE'; codepage = v === K;
+      if (!codepage && v.length === 12) { let d = 0; for (let i = 0; i < 12; i++) if (v[i] !== K[i]) d++; if (d === 1) { odd++; cut(s2, e2); parts.push(enc.encode(K)); codepage = true; } }
+    }
+    else if (codepage && code === 3) { // tanınmayan kod sayfasıyla LibreDWG bütün adları bozuk çözer
+      codepage = false; if (!CODEPAGE.test(upText(b, s2, e2))) { odd++; cut(s2, e2); parts.push(enc.encode('ANSI_1254')); }
+    } else if (code === 1 && rec === 'CLASS') classes.add(nameOf(b, s2, e2));
     else if (isReal(code) && !numOk(b, s2, e2)) { // okunamayan sayı: 0 yazılır (LibreDWG burada okumayı bırakıyordu), nesne "geometrisi hatalı" sayılır
       cut(s2, e2); parts.push(enc.encode('0.0')); if (!recBad) { badNumbers++; recBad = true; }
     }
   }
+  if (recNames.size) for (const k of blkNames) if (!recNames.has(k)) { odd++; break; } // blok ile tablo kaydının adı tutmuyor: içerik yanlış bloğa düşer
   if (!eof) {
     truncated = true;
     if (recAt < n && rec && !STRUCT.has(rec)) { dropped++; cut(recAt, n); } else if (recAt < n && !rec) cut(recAt, n);
@@ -134,10 +180,10 @@ export function repairDxfText(b) {
     if (sec || wantSec) s += '  0\r\nENDSEC\r\n';
     parts.push(enc.encode(s + '  0\r\nEOF\r\n'));
   } else if (parts.length || keep) { if (keep < n) parts.push(b.subarray(keep)); }
-  if (!parts.length) return { status: 'clean', bytes: b, dropped: 0, badNumbers: 0, truncated: false, resync: 0 };
+  if (!parts.length) return { status: 'clean', bytes: b, dropped: 0, badNumbers: 0, truncated: false, resync: 0, odd };
   let len = 0; for (const p of parts) len += p.length;
   const out = new Uint8Array(len); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
-  return { status: 'repaired', bytes: out, dropped, badNumbers, truncated, resync, closed };
+  return { status: 'repaired', bytes: out, dropped, badNumbers, truncated, resync, closed, odd };
 }
 
 // ---------------------------------------------------------------- ikili DXF

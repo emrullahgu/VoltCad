@@ -81,3 +81,23 @@ test('ikili DXF: metne çevrilip okunur; kesik olanda okunabilen kısım + bildi
   const cut = open(bin.slice(0, bin.length * 0.9 | 0));
   assert.equal(cut.damage.truncated, true); assert.ok(cut.entities.length <= N);
 });
+
+test('tek karakteri bozuk kayıt / tutamaç / blok adı / kod sayfası: okuyucu sessizce atlasa da çizim eksik diye bildirilir', () => {
+  const S = fs.readFileSync(new URL('../samples/test3d.dxf', import.meta.url), 'latin1');
+  assert.equal(open(enc(S)).damage, undefined);
+  const flip = (find, to, from = 0) => { const i = S.indexOf(find, from); assert.ok(i > 0, find); return S.slice(0, i) + to + S.slice(i + find.length); };
+  const ents = S.indexOf('ENTITIES');
+  for (const [what, s] of [
+    ['alt sınıf adı', flip('AcDbFace', 'AcDbFAce', ents)], ['varlık adı', flip('\nLINE\n', '\nLIN3\n', ents)], ['tutamaç', flip('\n330\n', '\n330\n#', ents)],
+    ['bölüm adı', flip('ENTITIES', 'ENT1TIES')], ['blok adı', flip('AcDbBlockBegin\n  2\n*M', 'AcDbBlockBegin\n  2\nPM')], ['kod sayfası', flip('ANSI_1252', 'ANSI(1252')], ['kod sayfası değişkeni', flip('$DWGCODEPAGE', '$DWGCODEPAGO')], ['blok kaydı', flip('AcDbBlockTableRecord', 'AcDbBlNckTableRecord')],
+  ]) {
+    let d; try { d = open(enc(s)); } catch (e) { assert.match(e.message, /okunamadı/, what); continue; } // hiç açılmıyorsa hata iletisi verilir
+    assert.ok(d.damage?.critical || d.damage?.dropped, what + ': ' + JSON.stringify(d.damage));
+  }
+});
+
+test('CLASSES kaydı olmayan eklenti nesnesi hasar sayılmaz', () => {
+  const at = FULL.indexOf('ENDSEC', FULL.indexOf('ENTITIES')), i = FULL.lastIndexOf('0', at);
+  const s = FULL.slice(0, i) + '0\r\nACME_WIDGET\r\n  5\r\nFFFF0\r\n100\r\nAcDbEntity\r\n  8\r\n0\r\n' + '  ' + FULL.slice(i);
+  assert.equal(repairDxf(new TextEncoder().encode(s)).odd, 0);
+});
