@@ -12,7 +12,7 @@ Kod:
 - `electron/ipc/xrefs.cjs`: masaüstünde dış referans dosyası okuma ve klasörde arama (yalnız okuma).
 - `src/ext/xref.js`: komutlar, palet, iletişim kutuları, dosya okuma, açılışta çözümleme, DXF kancaları.
 
-Testler: `tests/xref.test.js`, `tests/xclip.test.js`, `tests/xref-r5.test.js`, `tests/xref-r5-yama.test.js`, `tests/xref-r5-inceleme.test.js`.
+Testler: `tests/xref.test.js`, `tests/xclip.test.js`, `tests/xref-r5.test.js`, `tests/xref-r5-yama.test.js`, `tests/xref-r5-inceleme.test.js`, `tests/xref-r5-inceleme2.test.js`.
 
 ## Komutlar
 
@@ -81,7 +81,7 @@ Palette her referans için ad, durum, tür (Ekli/Bindirme) ve ekleme sayısı li
 - **Seç**.
 - **Yeni ekleme**: aynı referanstan bir ekleme daha.
 
-Eksik referans varsa üst çubukta **Eksik dosyaları klasörde ara…** görünür. Masaüstünde klasör seçilir, alt klasörleriyle taranır (8 düzey, 60 000 girdi, 15 sn; bağlar izlenmez) ve kayıtlı yola en çok benzeyen dosya bağlanır. Eşit uygunlukta birden çok dosya varsa seçilmez, adları bildirilir. Web'de dosyalar topluca seçtirilir. Klasör sonraki açılışlarda da aranır.
+Eksik referans varsa üst çubukta **Eksik dosyaları klasörde ara…** görünür. Masaüstünde klasör seçilir, alt klasörleriyle taranır (8 düzey, 60 000 girdi, 15 sn; bağlar izlenmez) ve kayıtlı yola en çok benzeyen dosya bağlanır; yeni yol ve gelen içerik tek geri al adımıdır. Eşit uygunlukta birden çok dosya varsa seçilmez, adları bildirilir. Web'de dosyalar topluca seçtirilir. Klasör sonraki açılışlarda da aranır.
 
 Üst çubukta **DWG/DXF ekle…**, **Resim / PDF…**, **Tümünü yeniden yükle** ve **Durumu denetle** düğmeleri bulunur. **Durumu denetle** masaüstünde dosyaları okuyup değişenleri "Yeniden yüklenmeli" olarak işaretler.
 
@@ -102,7 +102,7 @@ Eksik referans varsa üst çubukta **Eksik dosyaları klasörde ara…** görün
 
 ### Yükleme ve yeniden yükleme
 - İçerik dosyanın model alanıdır. Kâğıt alanı ve VIEWPORT alınmaz.
-- Taban noktası dosyanın `$INSBASE` değeridir. Okunamazsa 0,0 alınır.
+- Taban noktası dosyanın `$INSBASE` değeridir; iç içe referansta ve yeniden yüklemede de dosyadan alınır. Okunamazsa önceki değer, o da yoksa 0,0 kullanılır.
 - Yeniden yüklemede eski bağımlı bloklar atılır, yenileri kurulur. Dosyadan kalkan bağımlı katmanlar ana çizimde kullanılmıyorsa silinir.
 - Üst referans yeniden yüklenince iç içe dosyaları da yeniden okunur; okunamayan iç içe dosyanın bellekteki içeriği kalır. Üst dosyadan çıkarılmış iç içe referans çizimden de kalkar.
 - `VISRETAIN`:
@@ -141,16 +141,18 @@ Tarayıcı diske erişemez.
 - İçerik, bağımlı katmanlar ve bloklar kaldırılır. Eklemeler, yol ve tür kalır.
 - Katman durumları `_xref.saved` alanında saklanır ve yeniden yüklemede VISRETAIN'e göre geri gelir.
 - Yalnız bu referansa ait iç içe referanslar da boşaltılır.
-- Boşaltılmış durum DXF'te eklemenin VOLTCAD XDATA'sında (`xrefst=U`) taşınır. Bu yüzden açılışta otomatik yüklenmez. Saklanan katman durumları (VISRETAIN) LAYER tablosuna yazılır ve sonraki açılışta yeniden yüklemede geri gelir. AutoCAD'de bunun DXF karşılığı yoktur.
+- Boşaltılmış durum DXF'te eklemenin VOLTCAD XDATA'sında (`xrefst=U`) taşınır. Bu yüzden açılışta otomatik yüklenmez; hiçbir yerden gösterilmeyen (boşaltılanın iç içe referansı olabilecek) referans da üstü yeniden yüklenene kadar "Çözülmedi" durumunda bekler. Saklanan katman durumları (VISRETAIN) LAYER tablosuna yazılır ve sonraki açılışta yeniden yüklemede geri gelir. AutoCAD'de bunun DXF karşılığı yoktur.
 
 ### DETACH (Ayır)
 Şunların hepsi kaldırılır:
 - Referans bloğu ve model ile paftalardaki tüm eklemeleri.
 - Sıradan blokların içindeki eklemeleri.
-- Bağımlı katmanlar ve bloklar. Ana çizimde nesne taşıyan katman kalır.
+- Bağımlı katmanlar ve bloklar. Ana çizimdeki nesnelerin kullandığı bağımlı katman, çizgi tipi ve yazı stili `AD$0$X` adıyla çizimin kendi sembolü olur (referanssız `AD|X` geçerli bir ad değildir).
 - Başka yerde kullanılmayan iç içe referanslar.
 
 Açık (düzenlenmiş) paftalardaki eklemelerin silinmesi o paftanın kendi geri al yığınına yazılır ve model adımına bağlanır (`multicommit.js` `commitAcross`): modelde geri al / yinele, referans tanımıyla birlikte pafta eklemelerini de geri getirir / yeniden siler.
+
+Birden çok ad (ya da `*`) verilince üst referanslar iç içe olanlardan önce işlenir; bağlamada da öyledir.
 
 İç içe referans tek başına ayrılamaz; üst referans ayrılmalı ya da bağlanmalıdır (AutoCAD kuralı).
 
@@ -162,7 +164,7 @@ Referans dosyadan koparılıp çizimin kalıcı parçası olur. Blok adı aynı 
 - *Ekle (Insert)*: `AD|X` → `X` (sıradan blok ekler gibi).
 
 **Ad çakışma politikası:** ezdxf `xref.ConflictPolicy`'den uyarlanmıştır (ezdxf, `src/ezdxf/xref.py`, MIT). Kod kopyalanmadı, yalnız kural tanımları alındı.
-- `KEEP`: aynı adlı kaynak varsa mevcut olan kullanılır (katman ayarları ve blok tanımı ana çizimden gelir). *Ekle* türünün varsayılanıdır.
+- `KEEP`: aynı adlı kaynak varsa mevcut olan kullanılır (katman ayarları ve blok tanımı ana çizimden gelir). *Ekle* türünün varsayılanıdır. Mevcut blok bağlanan referansın kendisiyse ya da onu içeriyorsa kullanılmaz (blok kendini içerirdi); iç blok `AD$0$X` olur.
 - `XREF_PREFIX`: her zaman `AD$N$X` olur. N, benzersiz ad bulunana dek 0, 1, 2… artar. *Bağla* türünün varsayılanıdır.
 - `NUM_PREFIX`: yalnız çakışmada `$N$X` olur.
 - Anonim bloklar (`*D`, `*U`…) yeni bir benzersiz anonim ad alır.
@@ -172,7 +174,7 @@ Ana çizimde bağımlı katmanda kalmış nesneler de (ör. patlatılmış refer
 Tüm işlemler (XATTACH, yeniden yükleme, boşaltma, ayırma, bağlama, yol ve tür değişikliği) **tek geri al adımıdır**. İşlemden önceki ve sonraki tablo kopyaları karşılaştırılır; geri al / yinele kancası **yalnız işlemin dokunduğu** blokları, katmanları ve pafta listelerini geri yazar, etkilenen eklemeler yeniden çizilir. Böylece işlemden sonra geri al kaydı olmadan yapılan blok değişiklikleri (BLOCK komutu, sembol ekleme) ve katman özellik değişiklikleri (renk, aç/kapa, dondur) geri al / yinele sırasında silinmez. Yeniden eklenen blok/katmanların tablodaki sırası korunur.
 
 ### Kayıt yolu
-Masaüstünde DXF farklı bir klasöre kaydedilince göreli yollar yeni konuma göre yeniden hesaplanır ve dosya yeniden yazılır (`registerSavePathHook`).
+Masaüstünde DXF farklı bir klasöre kaydedilince göreli yollar (boşaltılmış referanslarınki dahil) yeni konuma göre yeniden hesaplanır ve dosya yeniden yazılır (`registerSavePathHook`).
 
 ## XCLIP (kırpma sınırı)
 
@@ -190,7 +192,7 @@ Herhangi bir blok veya dış referans eklemesine uygulanır. Önceden seçim var
 - `Clipdepth` 2B çizimde uygulanmaz.
 
 **Saklama:**
-- Sınır, eklemenin **blok koordinatlarında** saklanır (`INSERT._xclip.pts`). Bu yüzden ekleme taşınınca, döndürülünce, ölçeklenince ya da aynalanınca sınır da onunla gider. Dönüşüm geometry.js ile aynıdır: `M = T(ekleme) · R(açı) · S(xs, ys) · T(−taban)`. Sınır `M⁻¹` ile blok koordinatına çevrilir.
+- Sınır, eklemenin **blok koordinatlarında** saklanır (`INSERT._xclip.pts`). Bu yüzden ekleme taşınınca, döndürülünce, ölçeklenince ya da aynalanınca sınır da onunla gider. Dönüşüm geometry.js ile aynıdır: `M = T(ekleme) · R(açı) · S(xs, ys) · T(−taban)`; ters ekstrüzyonda (0,0,−1) X aynalanır. Sınır `M⁻¹` ile blok koordinatına çevrilir.
 - `XCLIPFRAME`: 0 çerçeve yok; 1 ekranda ve çıktıda görünür; 2 yalnız ekranda görünür (AutoCAD gibi).
 
 **Algoritmalar:**

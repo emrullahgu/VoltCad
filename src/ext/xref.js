@@ -17,8 +17,8 @@ import {
 import {
   XREF_STATUS, STATUS_LABEL, CONFLICT, CONFLICT_LABEL, PATH_LABEL, buildXrefContent, loadXref, attachXref, unloadXref, detachXref, paperDeleteChanges, bindXref,
   setXrefMeta, listXrefs, listUnderlays, xrefTransaction, applySilently, rebuildRefs, candidatePaths, makeStoredPath, pathTypeOf, baseName,
-  joinPath, samePath, fnv1a, unitFactor, uniqueBlockName, xrefNameFromFile, sanitizeName, markXrefsFromDb, xrefBlockWriteInfo, markDependentLayers,
-  referencesOf, isBindable, xrefBlocks, isXrefBlock, isNestedOnly, xrefHostPath, xrefCandidates, breakXrefCycles, dropStaleNested,
+  joinPath, dirName, isAbsPath, samePath, fnv1a, unitFactor, uniqueBlockName, xrefNameFromFile, sanitizeName, markXrefsFromDb, xrefBlockWriteInfo, markDependentLayers,
+  referencesOf, isBindable, parentsFirst, xrefBlocks, isXrefBlock, isNestedOnly, xrefHostPath, xrefCandidates, breakXrefCycles, dropStaleNested,
 } from '../xref.js';
 import { applyXclip, makeClip, rectPts, worldClipPolygon, encodeClip, decodeClip, chunkString, spatialFilterPairs, bboxOf, CLIP_MAX_CHUNKS, applyFileClips } from '../xclip.js';
 import { rebuildBlockRefs } from '../arrays.js';
@@ -73,15 +73,17 @@ registerPrimFilter((e, prims, doc) => (e?.type === 'INSERT' && e._xclip ? applyX
 
 // XCLIP: VoltCAD XDATA'sında (parçalı) + AutoCAD SPATIAL_FILTER (ACAD_FILTER/SPATIAL sözlüğü)
 const CLIP_CHUNKS = CLIP_MAX_CHUNKS; // chunkString üst sınırıyla aynı (daha azı uzun sınırı yarım yazar, geri okumada kaybolurdu)
+const clipParts = new WeakMap();
 for (let i = 0; i < CLIP_CHUNKS; i++) {
   registerXdataField({
     key: `xclip${i}`, label: i ? undefined : t('XCLIP sınırı'),
     get: (e) => { if (e?.type !== 'INSERT' || !e._xclip) return ''; const c = chunkString(encodeClip(e._xclip)); return c?.[i] || ''; },
     set: (e, v, doc) => {
       if (typeof v !== 'string') return;
-      e.__xc = e.__xc || []; e.__xc[i] = v;
-      const c = decodeClip(e.__xc.join(''));
-      if (c) { e._xclip = c; delete e.__xc; queueClipRebuild(doc); }
+      const xc = clipParts.get(e) || clipParts.set(e, []).get(e); // parçalar saklanır: son sayının ortasından bölünen metin eksikken de çözülür, kalan parça gelince düzelir
+      xc[i] = v;
+      const c = decodeClip(xc.join(''));
+      if (c) { e._xclip = c; queueClipRebuild(doc); }
     },
   });
 }
@@ -221,7 +223,7 @@ function scheduleResolve(doc, { check = false } = {}) {
     try {
       const r = await resolveAll(doc, { silent: true });
       if (check) await checkStatus(doc, { quiet: true });
-      const nf = listXrefs(doc).filter((x) => x.status === XREF_STATUS.NOTFOUND || x.status === XREF_STATUS.UNRESOLVED);
+      const nf = listXrefs(doc).filter((x) => x.status === XREF_STATUS.NOTFOUND || (x.status === XREF_STATUS.UNRESOLVED && !waitsParent(doc, x.name)));
       const rl = listXrefs(doc).filter((x) => x.status === XREF_STATUS.RELOAD);
       if (r.loaded) { msg(t('Dış referans: {loaded} dosya yüklendi', { loaded: r.loaded })); if (!check && !h.app?.inLayout && model() === doc) h.renderer?.zoomExtents?.(); } // açılıştaki "tümünü göster" içeriksiz yapılmıştı
       if (nf.length) msg(tn('{n} dış referans bulunamadı ({v}) — XREF paletinden dosyayı seçin{v1}', nf.length, { v: nf.map((x) => x.name).join(', '), v1: desk() ? '' : t(' (web sürümü diske erişemez)') }), true);
@@ -356,6 +358,9 @@ function applyPrepared(doc, preps, { attach = false } = {}) {
   for (const m of list.flatMap((p) => p.missing)) if (!m.cyclic && isXrefBlock(doc.blocks.get(m.name))) setXrefMeta(doc, m.name, { status: XREF_STATUS.NOTFOUND, note: m.reason });
 }
 
+/** Hiçbir yerden gösterilmiyor ve çizimde boşaltılmış referans var: onun iç içe referansı olabilir, yolu ana çizime göre aranmaz */
+const waitsParent = (doc, name) => { const x = doc.blocks.get(name)?._xref, q = referencesOf(doc, name); return x?.status === XREF_STATUS.UNRESOLVED && !q.count && !q.blocks.size && [...xrefBlocks(doc)].some(([n, b]) => n !== name && b._xref.status === XREF_STATUS.UNLOADED); };
+
 /** Çözülmemiş (içeriksiz) üst düzey referansları bulup yükler */
 async function resolveAll(doc, { silent = true, host = hostPath() } = {}) {
   let loaded = 0;
@@ -365,7 +370,7 @@ async function resolveAll(doc, { silent = true, host = hostPath() } = {}) {
     if (r.status !== XREF_STATUS.UNRESOLVED && r.status !== XREF_STATUS.NOTFOUND) continue;
     const b = doc.blocks.get(r.name);
     if (!isXrefBlock(b) || (b.entities || []).length) continue;
-    if ((r.nestedIn.length && !r.count) || isNestedOnly(doc, r.name)) continue; // iç içe: üstüyle birlikte yüklenir
+    if ((r.nestedIn.length && !r.count) || isNestedOnly(doc, r.name) || waitsParent(doc, r.name)) continue; // iç içe: üstüyle birlikte yüklenir
     const why = [];
     const f = (await readCandidates(candidatePaths(b._xref.path, host, b._xref.found), host, b._xref.path, why)) || (!desk() ? cacheGet(doc, b._xref.path || b._xref.file, b._xref.hash) : null);
     if (!f) { if (b._xref.status !== XREF_STATUS.NOTFOUND || b._xref.note !== why[0]) applySilently(doc, () => setXrefMeta(doc, r.name, { status: XREF_STATUS.NOTFOUND, note: why[0] })); continue; }
@@ -468,7 +473,7 @@ async function attachFlow(prefile = null, { overlay = null } = {}) {
   const blockForBox = () => {
     if (opts.reuse) return doc.blocks.get(opts.name);
     const tmp = new Map(doc.blocks);
-    for (const it of prep.items) { tmp.set(it.name, { name: it.name, basePoint: it.content.basePoint, entities: it.content.entities }); for (const b of it.content.blocks) tmp.set(b.name, b); }
+    for (const it of prep.items) { tmp.set(it.name, { name: it.name, basePoint: it.content.basePoint || { x: 0, y: 0, z: 0 }, entities: it.content.entities }); for (const b of it.content.blocks) tmp.set(b.name, b); }
     return { blocks: tmp, block: tmp.get(opts.name) };
   };
   const bb = (() => {
@@ -628,10 +633,11 @@ async function detachXrefs(names) {
   const papers = [];
   try {
     xrefTransaction(doc, t('XREF ayır: {names}', { names: names.join(', ') }), () => {
-      const changes = [];
-      for (const n of names) { if (!isXrefBlock(doc.blocks.get(n))) continue; const r = detachXref(doc, n); changes.push(...r.changes); papers.push(...r.paperDeletes); }
-      return { changes, linked: paperDeleteChanges(papers) }; // açık paftalardaki eklemeler aynı geri al adımına bağlanır
-    }, { onRefresh, lead: h.doc || doc }); // adım etkin belgeye yazılır: paftadan Ctrl+Z de tüm ayırmayı geri alır
+      const per = new Map(), newLayers = [], ltypeMap = new Map();
+      for (const n of parentsFirst(doc, names)) { if (!isXrefBlock(doc.blocks.get(n))) continue; const r = detachXref(doc, n); addChanges(per, doc, r.changes); for (const [d, ch] of r.linked) addChanges(per, d, ch); papers.push(...r.paperDeletes); newLayers.push(...r.newLayers); r.ltypeMap.forEach((v, q) => ltypeMap.set(q, v)); }
+      for (const [d, ch] of paperDeleteChanges(papers)) addChanges(per, d, ch);
+      return { linked: linkedOf(per), newLayers, ltypeMap }; // açık paftalardaki eklemeler aynı geri al adımına bağlanır
+    }, { onRefresh, lead: h.doc || doc, onSide: layerHooks(doc) }); // adım etkin belgeye yazılır: paftadan Ctrl+Z de tüm ayırmayı geri alır
   } catch (err) { msg(err.message, true); return; }
   const ed = h.editor; for (const id of [...ed.sel]) if (!ed.doc.items.has(id)) ed.sel.delete(id); ed.selectionChanged?.();
   msg(t('Ayrıldı: {names}', { names: names.join(', ') }));
@@ -663,17 +669,19 @@ function mergeChange(a, b) {
     (now.attribs || []).forEach((q, i) => merge(to.attribs[i], was.attribs[i], q));
     return to;
   };
+  if (!a.after || !b.after) return { ...a, after: null }; // silinen nesne silinmiş kalır
   return { ...a, after: merge(structuredClone(a.after), b.before, b.after) };
 }
+const addChanges = (per, d, ch) => { const m = per.get(d) || per.set(d, new Map()).get(d); for (const c of ch) { const p = m.get(c.id); m.set(c.id, p ? mergeChange(p, c) : c); } };
+const linkedOf = (per) => [...per].map(([d, m]) => [d, [...m.values()]]);
 function bindXrefs(names, { type = 'bind', policy = null } = {}) {
   const doc = model();
   let res = [];
   try {
     xtx(doc, t('XREF bağla ({v}): {names}', { v: type === 'insert' ? t('Ekle') : t('Bağla'), names: names.join(', ') }), () => {
       const per = new Map(), newLayers = [], ltypeMap = new Map();
-      const add = (d, ch) => { const m = per.get(d) || per.set(d, new Map()).get(d); for (const c of ch) { const p = m.get(c.id); m.set(c.id, p ? mergeChange(p, c) : c); } };
-      for (const n of names) { if (!isXrefBlock(doc.blocks.get(n))) continue; const r = bindXref(doc, n, { type, policy }); r.ltypeMap.forEach((v, q) => ltypeMap.set(q, v)); add(doc, r.changes); for (const [d, ch] of r.linked) add(d, ch); newLayers.push(...r.newLayers); res.push(...r.bound); }
-      return { linked: [...per].map(([d, m]) => [d, [...m.values()]]), newLayers, ltypeMap };
+      for (const n of parentsFirst(doc, names)) { if (!isXrefBlock(doc.blocks.get(n))) continue; const r = bindXref(doc, n, { type, policy }); r.ltypeMap.forEach((v, q) => ltypeMap.set(q, v)); addChanges(per, doc, r.changes); for (const [d, ch] of r.linked) addChanges(per, d, ch); newLayers.push(...r.newLayers); res.push(...r.bound); }
+      return { linked: linkedOf(per), newLayers, ltypeMap };
     }, { onSide: layerHooks(doc) });
   } catch (err) { msg(err.message, true); return; }
   msg(t('Bağlandı: {res} — artık sıradan blok', { res: res.join(', ') }));
@@ -1076,8 +1084,11 @@ registerSavePathHook((path) => {
   let changed = false;
   for (const [name, b] of xrefBlocks(doc)) {
     const x = b._xref;
-    if (x.pathType !== 'relative' || !x.found || isNestedOnly(doc, name)) continue; // iç içe yol üst dosyaya göredir
-    const np = makeStoredPath(x.found, path, 'relative');
+    if (x.pathType !== 'relative' || isNestedOnly(doc, name)) continue; // iç içe yol üst dosyaya göredir
+    // boşaltılmış açılan referans hiç aranmamıştır: yeri önceki kayıt klasörüne göre bilinir (app.filePath kancadan sonra yenilenir)
+    const from = H()?.app?.filePath, at = x.found || (x.status === XREF_STATUS.UNLOADED && isAbsPath(from) ? joinPath(dirName(from), x.path) : null);
+    if (!at) continue;
+    const np = makeStoredPath(at, path, 'relative');
     if (np && np !== x.path) { doc.blocks.set(name, { ...b, _xref: { ...x, path: np, pathType: pathTypeOf(np) === 'full' ? 'full' : 'relative' } }); changed = true; }
   }
   return changed;

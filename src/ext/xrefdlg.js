@@ -7,7 +7,7 @@
 //   XOPEN / XAC               referans dosyasını yeni sekmede aç
 //   REFEDIT / REFDUZENLE      bloğu yerinde düzenle (BEDIT); dış referansta dosyasını aç · REFCLOSE: kaydet / vazgeç
 import { registerCommand, registerAction, registerMenuItem, registerInit, registry, onActiveDoc } from '../ext-api.js';
-import { XREF_STATUS, isXrefBlock, xrefBlocks, setXrefMeta, xrefCandidates, makeStoredPath, baseName, samePath } from '../xref.js';
+import { XREF_STATUS, isXrefBlock, xrefBlocks, snapshot, restoreSnapshot, applySilently, setXrefMeta, xrefCandidates, makeStoredPath, baseName, samePath } from '../xref.js';
 import { renameXref, xrefNameError, listDependents, xbindSymbols, XBIND_KINDS } from '../xrefsym.js';
 import { xrefUi as U } from './xref.js';
 import { t, tn, N_ } from '../i18n.js';
@@ -165,8 +165,9 @@ export async function searchMissing() {
     for (const f of fs) U.cachePut(doc, { name: f.name, path: null, data: await f.arrayBuffer() }, null);
   }
   if (model() !== doc) return; // aranırken başka sekmeye geçildi
+  const before = snapshot(doc);
   if (hit.size) {
-    xtx(doc, t('XREF yolu: {name}', { name: [...hit.keys()].join(', ') }), () => {
+    applySilently(doc, () => {
       for (const [n, p] of hit) {
         const b = doc.blocks.get(n), x = b._xref, nested = (x.parents || []).length > 0;
         const pt = x.pathType || 'full', path = nested ? x.path : makeStoredPath(p, host, pt);
@@ -175,6 +176,8 @@ export async function searchMissing() {
     });
   }
   const r = await U.resolveAll(doc, { silent: true, host });
+  // yeni yol ve gelen içerik tek geri al adımıdır (yalnız yol kaydedilseydi yinele içeriği boşaltırdı)
+  if (hit.size) { const after = snapshot(doc); restoreSnapshot(doc, before); xtx(doc, t('XREF yolu: {name}', { name: [...hit.keys()].join(', ') }), () => restoreSnapshot(doc, after)); }
   // iç içe eksikler üst referansın yeniden yüklenmesiyle gelir
   const tops = new Set(missing().filter(([n, b]) => hit.has(n) || (!d?.call && U.cacheGet(doc, b._xref.path || b._xref.file, b._xref.hash))).flatMap(([, b]) => (b._xref.parents || []).filter((p) => doc.blocks.get(p)?._xref?.status === XREF_STATUS.LOADED)));
   if (tops.size) await U.reloadXrefs([...tops], { cached: true });

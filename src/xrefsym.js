@@ -79,11 +79,13 @@ export function listDependents(doc) {
 export function xbindSymbols(doc, items) {
   const T = { layers: doc.layers, ltypes: doc.ltypes, styles: doc.textStyles, blocks: doc.blocks };
   const maps = { layers: new Map(), ltypes: new Map(), styles: new Map(), blocks: new Map() }, made = [];
+  const have = {}, anon = new Map(), exists = (kind) => (q) => (have[kind] ||= new Set([...T[kind].keys()].map(up))).has(up(q));
   const need = (kind, n) => {
     const key = kind === 'ltypes' || kind === 'styles' ? up(n) : n;
     const x = n && String(n).includes('|') ? xrefOfDependent(doc, n) : null, src = x && T[kind]?.get(key);
     if (!src || maps[kind].has(key)) return;
-    const full = src.name || key, tgt = bindTargetName(full.slice(x.length + 1), x, { exists: (q) => hasCI(T[kind], q) }).name;
+    const full = src.name || key, tgt = bindTargetName(full.slice(x.length + 1), x, { exists: exists(kind), anon }).name;
+    have[kind].add(up(tgt));
     maps[kind].set(key, tgt); // önce kaydedilir (döngü)
     made.push({ kind, from: full, name: tgt });
     if (kind === 'styles') T.styles.set(up(tgt), { ...src, name: tgt });

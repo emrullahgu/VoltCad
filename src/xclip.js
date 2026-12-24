@@ -18,7 +18,7 @@
 //     kırpar; VoltCAD'de yazı bütün kalır — belgelenmiş sınır).
 // Kaynak fikir: ezdxf xclip modülü (MIT, src/ezdxf/xclip.py) — kod kopyalanmadı, yalnız veri modeli karşılaştırıldı.
 
-import { mul, translate, rotate, scale, apply } from './geometry.js';
+import { mul, translate, rotate, scale, apply, FLIP_OCS } from './geometry.js';
 import { t } from './i18n.js';
 
 /** INSERT'in blok koordinatından dünya koordinatına dönüşümü (geometry.js tess ile aynı sıra; ilk dizi hücresi) */
@@ -26,6 +26,13 @@ export function insertMatrix(e, block) {
   const bp = block?.basePoint || { x: 0, y: 0 };
   const ip = e.insertionPoint || { x: 0, y: 0 };
   return mul(translate(ip.x, ip.y), mul(rotate(e.rotation || 0), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y))));
+}
+
+/** Eklemenin blok → bulunduğu alan matrisi, geometry.js tess ile aynı: serbest dönüşüm (_xf) ve ters ekstrüzyon (0,0,-1: X aynalanır) dahil */
+export function clipMatrix(e, block) {
+  let m = insertMatrix(e, block);
+  if (e.extrusionDirection?.z < -0.5) m = mul(FLIP_OCS, m);
+  return e._xf ? mul(e._xf, m) : m;
 }
 
 /** 2B afin matrisin tersi (tekil ise null) */
@@ -263,7 +270,7 @@ export function clipPrims(prims, poly, invert = false) {
 export function worldClipPolygon(e, block) {
   const c = e?._xclip;
   if (!c || c.on === false || !Array.isArray(c.pts) || c.pts.length < 6) return null;
-  return transformPts(insertMatrix(e, block), c.pts);
+  return transformPts(clipMatrix(e, block), c.pts);
 }
 
 /**
@@ -279,7 +286,7 @@ export function applyXclip(e, prims, blocks, { frame = 0, frameLayer = null } = 
   return res;
 }
 
-/** İç içe (blok içindeki) eklemenin kırpması; m: eklemenin bulunduğu bloğun dünya matrisi (geometry.js tess çağırır) */
+/** İç içe (blok içindeki) eklemenin kırpması; m: eklemenin bulunduğu bloğun dünya matrisi (eklemenin kendi _xf / ekstrüzyonu hariç) (geometry.js tess çağırır) */
 export function clipNested(e, block, prims, m) {
   const poly = worldClipPolygon(e, block);
   return poly && prims.length ? clipPrims(prims, transformPts(m, poly), !!e._xclip.invert) : prims;
@@ -287,7 +294,7 @@ export function clipNested(e, block, prims, m) {
 
 /** Dünya koordinatındaki çokgeni ekleme için blok koordinatına çevirir (kayıt biçimi) */
 export function makeClip(e, block, worldPts, { invert = false } = {}) {
-  const inv = invertMatrix(insertMatrix(e, block));
+  const inv = invertMatrix(clipMatrix(e, block));
   if (!inv) throw new Error(t('Ekleme ölçeği sıfır — kırpma sınırı tanımlanamaz'));
   const clean = cleanPolygon(worldPts);
   if (!clean) throw new Error(t('Kırpma sınırı en az 3 farklı köşe ve sıfırdan büyük alan gerektirir'));
@@ -375,7 +382,7 @@ export function clipFromFilter(f, cur = null) {
   const back = invertMatrix(affine12(f.transform)), pts = cleanPolygon(transformPts(mul(affine12(f.inverse), back || [1, 0, 0, 1, 0, 0]), p));
   if (!pts) return cur;
   if (cur) {
-    const b = bboxOf(cur.pts), eps = 1e-6 * Math.max(1, b[2] - b[0], b[3] - b[1], ...b.map(Math.abs)), extra = cur.invert ? 6 : 0;
+    const b = bboxOf(cur.pts), eps = 1e-6 * Math.max(b[2] - b[0], b[3] - b[1]) + 1e-10 * Math.max(1, ...b.map(Math.abs)), extra = cur.invert ? 6 : 0;
     const has = (q) => (q.length === cur.pts.length + 2 * extra) && pairsOf(cur.pts).every(([x, y]) => pairsOf(q).some((r) => near(r[0], x, eps) && near(r[1], y, eps)));
     // has(p): eski VoltCAD dosyası (matrisi yanlış yazılmıştı). Yalnız açık / kapalı durumu değişmişse sınır ve ters bilgisi korunur
     if (has(pts) || has(p)) return (cur.on !== false) === !!f.on ? cur : { ...cur, on: !!f.on };

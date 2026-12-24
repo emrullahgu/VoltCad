@@ -577,7 +577,7 @@ export function tess(e, ctx, out) {
               children(ents);
             }
             if (ctx.depth && e._xclip) { // üst düzey eklemeyi belgenin ilkel süzgeci kırpar
-              const res = clipNested(e, blk, out.slice(from), mo);
+              const res = clipNested(e, blk, out.slice(from), ctx.m);
               out.length = from;
               for (const p of res) out.push(p);
               budget.seen = Math.min(budget.seen, out.length);
