@@ -3,6 +3,8 @@
 //   polySelect(doc, pts, kip)   kip: 'window' tümü içeride · 'crossing' içeride ya da değen · 'fence' açık çizgiyi kesen
 //   pts: [[x, y], …] dünya. Dikdörtgen pencere için Editor.boxSelect kullanılır.
 
+import { clipInf, itemMiss } from './infline.js'; // XLINE / RAY
+
 const cross = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
 const onSeg = (ax, ay, bx, by, px, py) => Math.min(ax, bx) <= px && px <= Math.max(ax, bx) && Math.min(ay, by) <= py && py <= Math.max(ay, by);
 /** İki doğru parçası kesişiyor ya da değiyor mu */
@@ -63,11 +65,13 @@ export function polySelect(doc, path, mode) {
   const box = ptsBox(pts), edges = [];
   for (let i = 0; i + 1 < pts.length; i++) edges.push([...pts[i], ...pts[i + 1]]);
   if (mode !== 'fence' && pts.length > 2) edges.push([...pts.at(-1), ...pts[0]]);
+  const pad = Math.max(box[2] - box[0], box[3] - box[1], 1e-6), wide = [box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad]; // XLINE / RAY bu dikdörtgene kırpılır
   const ringOf = (o) => { const q = []; for (let i = 0; i < o.r.length; i += 2) q.push([o.r[i], o.r[i + 1]]); return q; };
   const hits = (it) => {
     let any = false;
-    for (const p of it.prims || []) {
+    for (let p of it.prims || []) {
       if (!doc.primVisible(p)) continue;
+      if (p.infinite) { if (mode === 'window') return false; if (!(p = clipInf(p, wide))) continue; }
       for (const o of rings(p)) {
         if (o.r.length < 2) continue;
         any = true;
@@ -85,10 +89,10 @@ export function polySelect(doc, path, mode) {
   };
   const out = [];
   for (const id of doc.query(...box)) {
-    const it = doc.items.get(id), b = it?.bbox;
-    if (!b || !doc.isVisible(it) || doc.isLocked(it)) continue;
-    if (b[2] < box[0] || b[0] > box[2] || b[3] < box[1] || b[1] > box[3]) continue;
-    if (mode === 'window' && !(b[0] >= box[0] && b[2] <= box[2] && b[1] >= box[1] && b[3] <= box[3])) continue;
+    const it = doc.items.get(id);
+    if (!it || !doc.isVisible(it) || doc.isLocked(it) || itemMiss(it, ...box)) continue;
+    const b = it.bbox;
+    if (mode === 'window' && !(!it.inf && b[0] >= box[0] && b[2] <= box[2] && b[1] >= box[1] && b[3] <= box[3])) continue;
     if (hits(it)) out.push(id);
   }
   return out;

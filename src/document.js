@@ -46,6 +46,7 @@ export class SpatialGrid {
   }
   add(it) {
     const b = it.bbox;
+    if (it.inf) { this.big.add(it.id); it.cells = 'big'; return; } // XLINE / RAY (blok içinde de): her sorguya girer
     if (!b) return;
     const s = this.size;
     const i0 = Math.floor(b[0] / s), j0 = Math.floor(b[1] / s), i1 = Math.floor(b[2] / s), j1 = Math.floor(b[3] / s);
@@ -277,7 +278,7 @@ export class CadDocument {
     if (this.grid && it.cells) this.grid.remove(it);
     const pre = takePrebuilt(it.e); // d2/perfworker: doc.load sırasında işçide hazırlanmış ilkeller (yoksa null)
     if (it.cost) this._uncost(it);
-    if (pre) { this._cost(it, pre.cost, pre.trunc); it.prims = pre.prims; it.snaps = null; it.bbox = pre.bbox; if (this.grid && this.items.has(it.id)) this.grid.add(it); return; }
+    if (pre) { this._cost(it, pre.cost, pre.trunc); it.prims = pre.prims; it.snaps = null; it.bbox = pre.bbox; it.inf = pre.prims.some((p) => p.infinite); if (this.grid && this.items.has(it.id)) this.grid.add(it); return; }
     const prims = [];
     const pass = newTessPass(TESS_LIMITS.doc - this.tessUsed);
     try { tess(it.e, { m: I, layer: null, color: null, blocks: this.blocks, depth: 0, styles: this.textStyles, pass }, prims); } catch (err) { console.warn('Çizilemeyen varlık', it.e?.type, err); }
@@ -286,6 +287,7 @@ export class CadDocument {
     it.prims = prims;
     it.snaps = null;
     it.bbox = primsBBox(prims);
+    it.inf = prims.some((p) => p.infinite); // sonsuz doğru: kutuya girmez (src/infline.js)
     if (this.grid && this.items.has(it.id)) this.grid.add(it);
   }
 

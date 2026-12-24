@@ -20,6 +20,7 @@
 //     geçici tabloya yazılır (uygulama ayarı değişmez).
 // Fark → işlem: kopyada silinen UID → del; içeriği değişen → mod (entity, UID aynı); yeni nesne → add; yeni katman →
 // layer; belge değişkeni → setvar. Çizim sırası ve bloklar öneriye girmez (LISP alt kümesi blok tanımı oluşturamaz).
+import { itemMiss } from '../../infline.js'; // XLINE / RAY
 import { CadDocument } from '../../document.js';
 import { Lisp, LispError, Sym, Cons, show, sym } from '../../lisp.js';
 import { DOC_VARS } from '../../ops.js';
@@ -226,11 +227,11 @@ export function makeSandbox(src, opts = {}) {
   const editor = {
     currentLayer: opts.currentLayer && doc.layers.has(opts.currentLayer) ? opts.currentLayer : '0',
     currentColor: 256, sel: new Set(selIds), selectionChanged() {}, tol: () => 0.5,
-    hitTest(x, y, tol) { for (const [id, it] of doc.items) { const b = it.bbox; if (b && x >= b[0] - tol && x <= b[2] + tol && y >= b[1] - tol && y <= b[3] + tol) return id; } return null; },
+    hitTest(x, y, tol) { for (const [id, it] of doc.items) if (!itemMiss(it, x - tol, y - tol, x + tol, y + tol)) return id; return null; },
     boxSelect([x0, y0, x1, y1], crossing) {
-      return [...doc.items.values()].filter((it) => it.bbox && (crossing
-        ? it.bbox[0] <= x1 && it.bbox[2] >= x0 && it.bbox[1] <= y1 && it.bbox[3] >= y0
-        : it.bbox[0] >= x0 && it.bbox[2] <= x1 && it.bbox[1] >= y0 && it.bbox[3] <= y1)).map((it) => it.id);
+      return [...doc.items.values()].filter((it) => (crossing
+        ? !itemMiss(it, x0, y0, x1, y1)
+        : it.bbox && !it.inf && it.bbox[0] >= x0 && it.bbox[2] <= x1 && it.bbox[1] >= y0 && it.bbox[3] <= y1)).map((it) => it.id);
     },
   };
   const host = {

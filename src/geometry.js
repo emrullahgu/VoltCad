@@ -420,7 +420,7 @@ export function tess(e, ctx, out) {
       if (!p || !d) break;
       const L = 1e7;
       pl(e.type === 'RAY' ? [p.x, p.y, p.x + d.x * L, p.y + d.y * L] : [p.x - d.x * L, p.y - d.y * L, p.x + d.x * L, p.y + d.y * L]);
-      out[out.length - 1] && (out[out.length - 1].infinite = true);
+      if (out.length) { const q = out[out.length - 1]; q.infinite = true; if (e.type === 'RAY') q.ray = true; } // src/infline.js
       break;
     }
     case 'CIRCLE':

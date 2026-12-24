@@ -27,6 +27,7 @@ import { idbStore, memoryStore } from '../histstore.js';
 import { listVersionsFor, loadVersion } from '../versions.js';
 import { ensureUid } from '../uid.js';
 import { contentLoadSteps, loadQuiet } from '../quietload.js';
+import { forView, isInf } from '../infline.js'; // XLINE / RAY
 
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc;
@@ -276,7 +277,7 @@ const MAX_DRAW = 20000;
 function strokePrims(ctx, r, prims) {
   const path = new Path2D();
   const texts = [];
-  for (const p of prims || []) {
+  for (const p of forView(prims, r)) {
     const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
     for (const g of rings) {
       if (!g || g.length < 2) continue;
@@ -307,7 +308,7 @@ function drawOverlay(ctx, r) {
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   let n = 0;
   for (const it of res.items) {
-    if (!S.filter.has(it.kind) || !inView(it.bbox)) continue;
+    if (!S.filter.has(it.kind) || !(inView(it.bbox) || isInf(it.a?.e || it.b?.e))) continue;
     if (++n > MAX_DRAW) break;
     const col = KIND_COLOR[it.kind];
     ctx.strokeStyle = col; ctx.fillStyle = col;

@@ -14,6 +14,7 @@ import { translate, apply, tess } from '../geometry.js';
 import { isMod, isModClick, isSecondaryClick } from '../platform.js';
 import { t, tn } from '../i18n.js';
 import { CLIP_MIME, buildClip, encodeClip, decodeClip, isClipText, planPaste, commitPaste, commitPasteBlock, plainToMText } from '../clipboard/clip.js';
+import { forView } from '../infline.js'; // XLINE / RAY
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
 const S = {
@@ -118,7 +119,7 @@ function drawPrims(ctx, r, prims, m) {
   if (typeof Path2D === 'undefined') return;
   const path = new Path2D();
   let budget = 200000;
-  for (const p of prims) {
+  for (const p of forView(prims, r, m)) {
     if (budget <= 0) break;
     for (const rg of p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : []) {
       for (let i = 0; i < rg.length && budget > 0; i += 2, budget--) { const [x, y] = r.toScreen(...apply(m, rg[i], rg[i + 1])); if (i) path.lineTo(x, y); else path.moveTo(x, y); }

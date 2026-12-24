@@ -13,6 +13,7 @@ import { outputNote } from './drawlimit.js'; // Ü7 O-2
 import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
 import { pdfImageOf, grayOf as oleGray } from './ole/pdfimage.js'; // u2-2-ole-onizleme: OLE önizleme resimleri ve gerçek renkler
 import { makeStyler, pdfFillPattern, isObjColor } from './plotstyle/model.js'; // Ü4.4 çizim stili tablosu (CTB/STB)
+import { clipInf } from './infline.js'; // XLINE / RAY
 
 export const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 const PT = 72 / 25.4; // mm -> pt
@@ -184,6 +185,7 @@ async function pageContent(doc, o) {
   const setFill = (hex) => { if (hex !== curFill) { ops.push(`${rgb(hex)} rg`); curFill = hex; } };
   const setW = (mm) => { if (Math.abs(mm - curW) > 1e-6) { ops.push(`${n(mm * PT)} w`); curW = mm; } };
   const setDash = (arr) => { const s = arr ? `[${arr.map(n).join(' ')}] 0 d` : '[] 0 d'; if (s !== curDash) { ops.push(s); curDash = s; } };
+  let winBox = [x0, y0, x1, y1]; // çizdirilen model dikdörtgeni (XLINE / RAY buna kırpılır)
   let inWin = (b) => !(b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1);
 
   const lwk = o.lwScale > 0 ? o.lwScale : 1;
@@ -197,6 +199,8 @@ async function pageContent(doc, o) {
   };
   let ltk = null; // PSLTSCALE=1 iken pafta penceresinde desen ölçeği: kâğıt k (pencere ölçeğinden bağımsız)
   const ltDef = (p) => { const name = p.lt ?? doc.layers.get(p.layer)?.lt; return name ? doc.ltypes.get(name) : null; };
+  /** Desen boyu (çizim birimi): sonsuz doğrunun kesikleri baz noktasından sayılır */
+  const dashUnits = (p) => (ltDef(p)?.total > 0 ? (ltDef(p).total * (doc.ltscale || 1) * (p.lts || 1) * (ltk ?? k)) / k : 0);
   const dashPt = (p) => {
     if (st) { const d = PS.dash(st); if (d !== undefined) return d && d.map((v) => v * PT); } // sabit (kâğıt) çizgi tipi
     const L = doc.layers.get(p.layer);
@@ -254,11 +258,14 @@ async function pageContent(doc, o) {
   if (!o.plotHidden) for (const [name, L] of D.layers || []) if (!isPlotLayer(name, L)) noPlot.add(name);
   for (const id of D.order) {
     let it = D.items.get(id);
-    if (!it?.bbox) continue;
-    if (annoView && it.e?._anno) { const v = annoView(it); if (!v?.bbox) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox }; }
-    if (!inWin(it.bbox)) continue;
-    for (const p of it.prims) {
-      if (!D.primVisible(p) || p.infinite || p.oleFrame || p.noplot) continue; // u2-2-ole-onizleme: OLE çerçevesi çizdirilmez (AutoCAD OLEFRAME=2)
+    if (!(it?.bbox || it?.inf)) continue;
+    if (annoView && it.e?._anno) { const v = annoView(it); if (!(v?.bbox || (v && it.inf))) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox, inf: it.inf }; }
+    const shown = it.bbox && inWin(it.bbox);
+    if (!shown && !it.inf) continue;
+    for (let p of it.prims) {
+      const inf = p.infinite;
+      if (inf ? !(p = clipInf(p, winBox, dashUnits(p))) : !shown) continue;
+      if (!D.primVisible(p) || p.oleFrame || p.noplot) continue; // u2-2-ole-onizleme: OLE çerçevesi çizdirilmez (AutoCAD OLEFRAME=2)
       if (noPlot.size && noPlot.has(p.layer)) continue; // Ü4.1: NoPlot / Defpoints
       if (o.skipLayer?.(p.layer, D)) continue; // Ü4.6: yayınlama süzgeci (ör. çizdirilmeyen katmanlar)
       sty = styleHook ? styleHook(p, { doc: D, layer: D.layers.get(p.layer) || null }) || null : null;
@@ -290,6 +297,7 @@ async function pageContent(doc, o) {
         continue;
       }
       if (p.t === 'pl') {
+        if (inf) ops.push(`q ${n(X(winBox[0]))} ${n(Y(winBox[1]))} ${n(X(winBox[2]) - X(winBox[0]))} ${n(Y(winBox[3]) - Y(winBox[1]))} re W n`); // desen bazdan başlar: pencere dışına taşan başlangıç kesilir
         setStroke(col); setW(p.width ? Math.max(LWT(p), p.width * k) : LWT(p)); setDash(dashPt(p)); if (PS) setCapJoin();
         const s = [];
         if (p.point) { s.push(`${n(X(p.pts[0]))} ${n(Y(p.pts[1]))} m ${n(X(p.pts[0]) + 0.2)} ${n(Y(p.pts[1]))} l`); }
@@ -305,6 +313,7 @@ async function pageContent(doc, o) {
         ops.push(s.join(' ') + ' S');
         // karmaşık çizgi tipi: gömülü yazılar (desen evresi ekrandaki ile aynı)
         if (curDash !== '[] 0 d' && ltDef(p)?.elems) for (const q of ltypeTextsFor(p, ltDef(p), (doc.ltscale || 1) * (p.lts || 1) * (ltk ?? k) / k, doc.textStyles)) emitText({ ...q, ha: 'left', va: 'alphabetic' }, col);
+        if (inf) { ops.push('Q'); curStroke = ''; curW = -1; curDash = ''; curFill = ''; curCap = null; curJoin = null; }
       } else if (p.t === 'fill' || p.t === 'wipe') {
         const path = p.rings.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${n(X(r[i]))} ${n(Y(r[i + 1]))} ${i ? 'l' : 'm'}`); return s.join(' ') + ' h'; }).join(' ');
         if (p.t === 'wipe') { setFill('#ffffff'); ops.push(path + ' f'); continue; } // WIPEOUT: kâğıt rengiyle örter (çizim sırası korunur)
@@ -343,7 +352,7 @@ async function pageContent(doc, o) {
   for (const vp of o.layout?.viewports || []) {
     const vs = vp.height / vp.viewHeight;
     if (!(vs > 0)) continue;
-    const save = { X, Y, k, inWin };
+    const save = { X, Y, k, inWin, winBox };
     const k0 = save.k;
     const Xp = (x) => (cxp + (x - cxw) * k0) * PT, Yp = (y) => (cyp + (y - cyw) * k0) * PT; // kâğıt -> pt (sabit ölçek)
     const c = vp.viewportCenter, dc = vp.displayCenter;
@@ -352,6 +361,7 @@ async function pageContent(doc, o) {
     ltk = o.layout.modelDoc?.psltscale === 0 ? null : save.k;
     const mw = vp.width / vs / 2, mh = vp.height / vs / 2;
     const mx0 = dc.x - mw, mx1 = dc.x + mw, my0 = dc.y - mh, my1 = dc.y + mh;
+    winBox = [mx0, my0, mx1, my1];
     inWin = (b) => !(b[2] < mx0 || b[0] > mx1 || b[3] < my0 || b[1] > my1);
     const px0 = Xp(c.x - vp.width / 2), py0 = Yp(c.y - vp.height / 2), px1 = Xp(c.x + vp.width / 2), py1 = Yp(c.y + vp.height / 2);
     ops.push(`q ${n(px0)} ${n(py0)} ${n(px1 - px0)} ${n(py1 - py0)} re W n`);
@@ -361,7 +371,7 @@ async function pageContent(doc, o) {
     closeOc();
     ops.push('Q');
     curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null; curAlpha = -1;
-    ({ X, Y, k, inWin } = save);
+    ({ X, Y, k, inWin, winBox } = save);
     ltk = null;
   }
   if (o.paperLast) drawDoc(doc); // Ü4.3: "kâğıt alanını en son çiz"

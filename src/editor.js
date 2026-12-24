@@ -35,6 +35,7 @@ import { inPoly } from './selectgeom.js';
 import { drawCursor } from './options/cursor.js'; // Ü5.5: CURSORSIZE, PICKBOX
 import { wheelFactor } from './options/sysvars.js'; // Ü5.5: ZOOMFACTOR, ZOOMWHEEL
 import * as SEL from './selection.js'; // Ü3.1: AutoCAD seçim modeli (PICKADD, tık-tık pencere, önizleme, döngü, PICKFIRST)
+import { infPrim, infSpan, infDist, itemMiss, forView, isInf, infBase } from './infline.js'; // XLINE / RAY
 import { zoomTool, parseZoomInput, ZOOM_KEYWORDS } from './cmdline/zoom.js'; // Ü1.3: ZOOM seçenekleri, gerçek zamanlı
 export { parseZoomInput, ZOOM_KEYWORDS };
 
@@ -570,7 +571,8 @@ export class Editor {
     if (gc) add(gc[0], gc[1], 'gcen');
     let budget = 3000;
     for (const p of it.prims) {
-      if (p.t !== 'pl' || p.infinite) continue;
+      if (p.t !== 'pl') continue;
+      if (p.infinite) { const g = infPrim(p); if (g) add(g.x, g.y, g.ray ? 'end' : 'mid'); continue; } // AutoCAD: XLINE baz noktası MID, RAY başı END
       const pts = p.pts, n = pts.length;
       if (p.point) { add(pts[0], pts[1], 'node'); continue; } // Ü1.7: nokta nesnesi (blok içindekiler dahil) NOD verir, END değil
       if (p.sn) { // yaylı polyline: gerçek köşeler (END) ve parça ortaları (MID) — geometry.js polySnapPts
@@ -603,8 +605,8 @@ export class Editor {
     if (this._shq?.key === key) return this._shq.out;
     const doc = this.doc, skip = this.tool?.skipSnapIds, out = [], q = [x, y];
     for (const id of doc.query(x - tol, y - tol, x + tol, y + tol)) {
-      const it = doc.items.get(id), b = it?.bbox;
-      if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
+      const it = doc.items.get(id);
+      if (itemMiss(it, x - tol, y - tol, x + tol, y + tol)) continue;
       if (!doc.isVisible(it) || skip?.has(id)) continue;
       let shapes = it.prims ? SHAPE_CACHE.get(it.prims) : undefined;
       if (shapes === undefined) { shapes = S.itemShapes(it.e, doc.blocks); if (it.prims) SHAPE_CACHE.set(it.prims, shapes); }
@@ -634,8 +636,7 @@ export class Editor {
     this._shq = null;
     for (const id of near) {
       const it = this.doc.items.get(id);
-      const b = it?.bbox;
-      if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
+      if (itemMiss(it, x - tol, y - tol, x + tol, y + tol)) continue;
       if (!this.doc.isVisible(it) || skip?.has(id)) continue;
       for (const s of this.snapsOf(it)) {
         if (on && !on(s.k)) continue;
@@ -698,13 +699,13 @@ export class Editor {
     for (const id of this.doc.query(x - tol, y - tol, x + tol, y + tol)) {
       const it = this.doc.items.get(id);
       if (filter && !filter(it)) continue;
-      const b = it?.bbox;
-      if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
+      if (itemMiss(it, x - tol, y - tol, x + tol, y + tol)) continue;
       if (!this.doc.isVisible(it) || this.doc.isLocked(it)) continue;
       for (const p of it.prims) {
         if (!this.doc.primVisible(p)) continue;
         let d = Infinity;
-        if (p.t === 'pl') d = distToPolyline(x, y, p.pts, p.closed);
+        if (p.infinite) d = infDist(p, x, y);
+        else if (p.t === 'pl') d = distToPolyline(x, y, p.pts, p.closed);
         else if (p.t === 'text') d = textHit(p, x, y) ? tol * 0.5 : Infinity;
         else if (p.t === 'img') { const { o, u, v, W, H } = p; const det = u[0] * v[1] - u[1] * v[0]; if (det) { const dx = x - o[0], dy = y - o[1]; const i = (dx * v[1] - dy * v[0]) / det, j = (u[0] * dy - u[1] * dx) / det; if (i >= 0 && i <= W && j >= 0 && j <= H) d = tol * 0.95; } }
         else if (p.t === 'fill') {
@@ -714,7 +715,7 @@ export class Editor {
         if (d < bd) { bd = d; best = id; }
       }
       if (best === id) all.push({ id, d: bd });
-      else { let md = Infinity; for (const p of it.prims) { if (p.t === 'pl') md = Math.min(md, distToPolyline(x, y, p.pts, p.closed)); else if (p.t === 'text' && textHit(p, x, y)) md = Math.min(md, tol * 0.5); } if (md <= tol) all.push({ id, d: md }); }
+      else { let md = Infinity; for (const p of it.prims) { if (p.infinite) md = Math.min(md, infDist(p, x, y)); else if (p.t === 'pl') md = Math.min(md, distToPolyline(x, y, p.pts, p.closed)); else if (p.t === 'text' && textHit(p, x, y)) md = Math.min(md, tol * 0.5); } if (md <= tol) all.push({ id, d: md }); }
     }
     return all.sort((a, b) => a.d - b.d);
   }
@@ -723,14 +724,14 @@ export class Editor {
     const out = [];
     for (const id of this.doc.query(x0, y0, x1, y1)) {
       const it = this.doc.items.get(id);
-      const b = it?.bbox;
-      if (!b || !this.doc.isVisible(it) || this.doc.isLocked(it)) continue;
-      const inside = b[0] >= x0 && b[2] <= x1 && b[1] >= y0 && b[3] <= y1;
+      if (!it || !this.doc.isVisible(it) || this.doc.isLocked(it) || itemMiss(it, x0, y0, x1, y1)) continue;
+      const b = it.bbox;
+      const inside = !it.inf && b[0] >= x0 && b[2] <= x1 && b[1] >= y0 && b[3] <= y1;
       if (inside) { out.push(id); continue; }
       if (!crossing) continue;
-      if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue;
       let hit = false;
       for (const p of it.prims) {
+        if (p.infinite) { const g = infPrim(p); if (g && infSpan(g, x0, y0, x1, y1)) { hit = true; break; } continue; }
         const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
         for (const r of rings) {
           for (let i = 0; i + 3 < r.length && !hit; i += 2) if (segRect(r[i], r[i + 1], r[i + 2], r[i + 3], x0, y0, x1, y1)) hit = true;
@@ -1927,7 +1928,7 @@ function stretchEntity(e, win, dx, dy) {
     case 'MULTILEADER': case 'MLEADER': if (isNativeML(e)) { stretchMLeader(e, [x0, y0, x1, y1], dx, dy); return; } // d3b/annot: yalnız penceredeki köşeler
     // falls through
     default: {
-      const ref = e.insertionPoint || e.center || e.startPoint || e.position;
+      const ref = e.insertionPoint || e.center || e.startPoint || e.position || (isInf(e) && infBase(e)); // XLINE / RAY: yalnız baz noktası penceredeyse taşınır
       if (!ref || inw(ref)) transformEntity(e, translate(dx, dy));
     }
   }
@@ -2072,7 +2073,7 @@ function previewEntity(ctx, r, ed, e, color = 'rgba(255,176,32,.95)', width = 1.
   const prims = [];
   try { tess(e, { m: [1, 0, 0, 1, 0, 0], layer: null, color: null, blocks: ed.doc.blocks, depth: 0 }, prims); } catch { return; }
   ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width;
-  for (const p of prims) {
+  for (const p of forView(prims, r)) {
     if (p.t === 'pl' || p.t === 'fill') {
       const rings = p.t === 'pl' ? [p.pts] : p.rings;
       ctx.beginPath();
@@ -2122,7 +2123,7 @@ function previewPrims(ctx, r, ed, ids, m) {
   for (const id of ids) {
     const it = ed.doc.items.get(id);
     if (!it) continue;
-    for (const p of it.prims) {
+    for (const p of forView(it.prims, r, m)) {
       const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
       for (const rg of rings) {
         for (let i = 0; i < rg.length && budget > 0; i += 2, budget--) {

@@ -23,6 +23,7 @@ import { makeVarAdapter } from '../ops.js';
 import { tess, newTessPass, primsBBox, I } from '../geometry.js';
 import { createAgentSession, createCostMeter, normalizePricing, normCurrency, isBusy } from '../ui/agent-panel.js';
 import { proposalCard, proposalDiff, previewEntities, unionBounds, formatValue } from '../ui/agent-proposal.js';
+import { forView } from '../infline.js'; // XLINE / RAY
 
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
 const KEY = 'voltcad.agent.ui';
@@ -154,7 +155,7 @@ function overlayData() {
 }
 function strokePrims(ctx, r, prims) {
   const path = new Path2D();
-  for (const p of prims || []) {
+  for (const p of forView(prims, r)) {
     const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
     for (const g of rings) {
       if (!g || g.length < 2) continue;

@@ -9,6 +9,7 @@ import { orderedCandidates } from './perf.js';
 import { hatchGradientStyle, drawHatchSegments } from './hatchdraw.js';
 import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
 import { withVpLayers } from './vplayers.js'; // u2-10a
+import { clipInf, clipInfs } from './infline.js'; // XLINE / RAY
 import { gridSpacing } from './tracking.js'; // Ü1.8: GRIDUNIT
 import { shxEnabled, layoutShx, mappedTtf } from './shx/registry.js'; // u2-9-shx-font: tek çizgili SHX yazısı
 
@@ -48,6 +49,7 @@ export function pointMark(path, x, y, mode = 0, r = 10) {
   if (mode & 64) path.rect(x - r / 2, y - r / 2, r, r);
 }
 
+const NO_BOX = [Infinity, Infinity, -Infinity, -Infinity]; // kutusuz öğe (yalnız XLINE / RAY)
 export class Renderer {
   constructor(canvas, doc) {
     this.canvas = canvas;
@@ -126,7 +128,7 @@ export class Renderer {
   zoomExtents() {
     if (this.layout) { const [a, b, c, d] = this.layout.limits; this.zoomBox([a, b, c, d], 0.04); return; }
     const ext = this.doc.extents();
-    if (!ext) { this.view = { cx: 0, cy: 0, s: 1 }; this.request(); return; }
+    if (!ext) { for (const it of this.doc.items.values()) if (it.inf) return; this.view = { cx: 0, cy: 0, s: 1 }; this.request(); return; } // yalnız XLINE/RAY: kapsam yok, görünüm kalır
     this.zoomBox(ext);
   }
 
@@ -187,6 +189,14 @@ export class Renderer {
     if (arr[0]?.k === 'g') { arr.push(arr.shift()); if (arr.length > 1 && arr.at(-2).k === 'g') arr.at(-2).v += arr.pop().v; } // boşlukla başlayan desen: sona taşınan boşluk öncekiyle birleşir
     if (arr.length % 2) arr.push({ k: 'g', v: 0 });
     return arr.map((a) => a.v);
+  }
+
+  /** Sonsuz doğru: görünüm dikdörtgenine kırpılır; kesikli desen bazdan tam kat uzaklıkta başlar (kaydırmada yerinde durur) */
+  clipInfinite(p, s, ltK, rect) {
+    const pad = 24 / s, r = [rect[0] - pad, rect[1] - pad, rect[2] + pad, rect[3] + pad], dash = this.dashFor(p, s, ltK);
+    if (!dash) return clipInf(p, r);
+    const def = this.doc.ltypes.get(p.lt ?? this.doc.layers.get(p.layer)?.lt);
+    return clipInf(p, r, def.elems ? def.total * (this.doc.ltscale || 1) * (p.lts || 1) * ltK : dash.reduce((a, v) => a + +v.toFixed(1), 0) / s);
   }
 
   /** Karmaşık çizgi tipinin gömülü yazıları (GAS vb.) yazı kuyruğuna eklenir; vb: görünüm sınırı [x0,y0,x1,y1] (dışındakiler atlanır) */
@@ -272,19 +282,23 @@ export class Renderer {
     const aPad = annoView?.pad && doc.order.length >= 4096 ? annoView.pad() : 0;
     for (const id of orderedCandidates(doc, vx0 - aPad, vy0 - aPad, vx1 + aPad, vy1 + aPad)) {
       let it = doc.items.get(id);
-      if (!it || !it.bbox) continue;
-      if (annoView && it.e._anno) { const v = annoView(it); if (!v || !v.bbox) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox }; }
-      const b = it.bbox;
-      if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
+      if (!it || !(it.bbox || it.inf)) continue;
+      if (annoView && it.e._anno) { const v = annoView(it); if (!v || !(v.bbox || it.inf)) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox, inf: it.inf }; }
+      const b = it.bbox || NO_BOX;
+      const out = b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1;
+      if (out && !it.inf) continue;
       const isSel = sel?.has(id);
       this._entAlpha = it.e.transparencyType === 3 ? Math.max(0.1, (it.e.transparency ?? 255) / 255) : null;
       // çok küçük varlıklar tek nokta olarak
       const pxSize = Math.max(b[2] - b[0], b[3] - b[1]) * s;
-      for (const p of it.prims) {
+      for (let p of it.prims) {
+        if (out && !p.infinite) continue;
         if (!this.doc.primVisible(p)) continue;
+        const inf = p.infinite;
+        if (inf && !(p = this.clipInfinite(p, s, ltK, [vx0, vy0, vx1, vy1]))) continue;
         const col = this.colorOf(p, dark);
         if (p.t === 'pl') {
-          if (pxSize < 0.6 && !p.point) { const path = pathFor(col); path.moveTo(X(b[0]), Y(b[1])); path.lineTo(X(b[0]) + 0.6, Y(b[1])); continue; }
+          if (pxSize < 0.6 && !p.point && !inf) { const path = pathFor(col); path.moveTo(X(b[0]), Y(b[1])); path.lineTo(X(b[0]) + 0.6, Y(b[1])); continue; }
           if (p.curve && p.closed && pxSize < 4) {
             // çok küçük daire/eğri: kutu ile temsil (ayrıntı seviyesi)
             const path = pathFor(col); const x0 = X(b[0]), y0 = Y(b[3]);
@@ -524,7 +538,7 @@ export class Renderer {
       if (it) {
         ctx.save(); ctx.strokeStyle = 'rgba(77,163,255,.9)'; ctx.lineWidth = 2.5;
         const path = new Path2D();
-        for (const p of it.prims) {
+        for (const p of clipInfs(it.prims, this.viewRect())) {
           const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
           for (const r of rings) { const [a, b] = this.toScreen(r[0], r[1]); path.moveTo(a, b); for (let i = 2; i < r.length; i += 2) { const [x, y] = this.toScreen(r[i], r[i + 1]); path.lineTo(x, y); } }
           if (p.t === 'text') { const b = it.bbox; const [a, c] = this.toScreen(b[0], b[3]); const [d, e] = this.toScreen(b[2], b[1]); path.rect(a, c, d - a, e - c); }

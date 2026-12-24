@@ -17,6 +17,7 @@
 //   M2P            : (A + B) / 2.
 import { t } from './i18n.js';
 import { tess, mul, translate, rotate, scale as scaleM, FLIP_OCS, I as IDENT, inBlockChain } from './geometry.js';
+import { infPrim } from './infline.js'; // XLINE / RAY
 
 const TAU = Math.PI * 2;
 const EPS = 1e-12;
@@ -171,7 +172,8 @@ export function bulgeArc(a, b, bulge) {
 /** Tessellate edilmiş çizgilerden imleç kutusundaki doğru parçaları (bloklar, spline vb.) */
 export function primSegsNear(prims, x, y, tol, out = [], budget = 600) {
   for (const p of prims || []) {
-    if (p.t !== 'pl' || p.infinite || p.point) continue;
+    if (p.t !== 'pl' || p.point) continue;
+    if (p.infinite) { const g = infPrim(p); if (g && out.length < budget) out.push({ t: 'seg', a: [g.x, g.y], b: [g.x + g.dx, g.y + g.dy], inf: g.ray ? 1 : 2 }); continue; }
     const r = p.pts, n = r.length + (p.closed ? 2 : 0);
     for (let i = 0; i + 3 < n && out.length < budget; i += 2) {
       const ax = r[i], ay = r[i + 1], bx = r[(i + 2) % r.length], by = r[(i + 3) % r.length];
