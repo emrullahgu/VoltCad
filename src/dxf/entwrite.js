@@ -66,7 +66,7 @@ export function writeSpline(e, out, uniform) {
 /** MTEXT arka plan dolgusu (90/63/421/45/441; 90 & 2: çizim penceresi rengi): R2004 (2005) ve sonrası */
 export function writeMTextFill(e, out) {
   const f = e.backgroundFill | 0;
-  if (!(f & 3)) return;
+  if (!(f & 19)) return; // 16: yalnız çerçeve
   out.i(90, f);
   const c = e.backgroundFillColor; // ACI 1–255 ya da RGB (0–255 arası RGB 0x1000000 işaretli: entextra.js); gerçek renk 421 (420 varlığın kendi rengi)
   if (c > 255) { out.i(63, nearestAci('#' + (c & 0xffffff).toString(16).padStart(6, '0'))); out.i(421, c & 0xffffff); } else out.i(63, c >= 0 ? c : 256);

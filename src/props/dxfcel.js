@@ -20,6 +20,8 @@ export function dxfCurrentProps(buf) {
   const lt = get('CELTYPE', 6), s = Number(get('CELTSCALE', 40)), w = get('CELWEIGHT', 370);
   if (lt) out.CELTYPE = lt.replace(/\\U\+([0-9A-Fa-f]{4})/g, (m, x) => String.fromCharCode(parseInt(x, 16))).toUpperCase();
   if (Number.isFinite(s) && s > 0) out.CELTSCALE = s;
+  const ts = get('TEXTSTYLE', 7);
+  if (ts) out.TEXTSTYLE = ts.replace(/\\U\+([0-9A-Fa-f]{4})/g, (m, x) => String.fromCharCode(parseInt(x, 16))); // r5: geçerli yazı stili
   if (w && [-1, -2, -3, ...LW_TABLE].includes(Number(w))) out.CELWEIGHT = Number(w);
   return out;
 }

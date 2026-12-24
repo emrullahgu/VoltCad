@@ -1,6 +1,9 @@
 // Komut satırı sözdizimiyle çalışan komutlar, ikinci bölüm (ilk bölüm ve ortak kurallar: src/cmdscript.js): kırpma/uzatma,
 // öteleme, parçalama, ölçü, tarama, dizi, sınır, tablolar (PURGE, RENAME, GROUP), çizim sırası, UCS. AutoLISP (command …) ve .scr
 // betiklerinde etkileşimli araçların (iletişim kutusu, hızlı kip) yerine AutoCAD istem sırasını izler: docs/features/autolisp.md
+import { dimEntities } from './dim/create.js';
+import { homeDimText, obliqueDim } from './dim/edit.js';
+import { dimChanges } from './dim/nativize.js';
 import { Ename, PickSet, PAUSE, LispError, toPoint } from './lisp.js';
 import { TRIM_TYPES, EXTEND_TYPES, collectEdges, trimAt, extendAt, fenceTrim, fenceExtend } from './trimmodes.js';
 import { offsetEntities, entityDistance } from './offset2d.js';
@@ -247,15 +250,16 @@ async function dimension(eng) {
   const out = (k) => c[k] < Math.min(p1[k], p2[k]) || c[k] > Math.max(p1[k], p2[k]);
   if (rot == null) rot = aligned ? 0 : out(0) !== out(1) ? (out(0) ? Math.PI / 2 : 0) : Math.abs(c[1] - (p1[1] + p2[1]) / 2) >= Math.abs(c[0] - (p1[0] + p2[0]) / 2) ? 0 : Math.PI / 2;
   const h = eng.host.app?.dimTextHeight || eng.host.app?.textHeight || ed.defaultTextHeight(), P = ed.dimProps?.() || { _dimTxt: h, _dimAsz: h, _prec: D.units === 4 ? 0 : 2, _dsep: ',' };
-  eng.add(t('Ölçü'), [{ type: 'DIMENSION', _native: true, ...eng.props(), dimensionType: aligned ? 1 : 0, rotationAngle: rot, subDefinitionPoint1: xyz(p1), subDefinitionPoint2: xyz(p2), definitionPoint: xyz(c), text, ...P, ...(textRot ? { textRotation: textRot } : {}) }]);
+  eng.add(t('Ölçü'), dimEntities(D, [{ type: 'DIMENSION', _native: true, ...eng.props(), dimensionType: aligned ? 1 : 0, rotationAngle: rot, subDefinitionPoint1: xyz(p1), subDefinitionPoint2: xyz(p2), definitionPoint: xyz(c), text, ...P, ...(textRot != null ? { _txtRot: textRot } : {}) }]));
 }
 async function dimedit(eng) {
   const D = eng.doc, k = eng.opt(await eng.str(t('Ölçü düzenleme [Home/New/Rotate/Oblique] <Home>: '), { def: 'H' })); let fn;
   if (/^N/.test(k)) { const s = await eng.str(t('Ölçü metni <{v}>: ', { v: '<>' }), { def: '<>' }); fn = (e) => { e.text = s === '<>' ? '' : s; }; }
-  else if (/^R/.test(k)) { const a = (await eng.val(t('Metin açısı: '), { def: 0, angle: 'dir' })) * D2R; fn = (e) => { if (a) e.textRotation = a; else delete e.textRotation; }; }
-  else if (/^H/.test(k)) fn = (e) => { delete e.textRotation; if (e._native) delete e.textPoint; };
+  else if (/^R/.test(k)) { const a = (await eng.val(t('Metin açısı: '), { def: 0, angle: 'dir' })) * D2R; fn = (e) => { if (Math.abs(a) < 1e-9) delete e._txtRot; else e._txtRot = a; }; }
+  else if (/^H/.test(k)) fn = (e) => { homeDimText(e); };
+  else if (/^O/.test(k)) { const s = await eng.ask(t('Eğiklik açısı <yok>: '), { num: true, angle: 'dir' }); fn = (e) => obliqueDim(e, s.n ? s.n * D2R : null); }
   else throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'DIMEDIT', tok: k }));
-  const ids = eng.unlocked(await eng.selection()).filter((id) => D.items.get(id)?.e.type === 'DIMENSION'); if (ids.length) D.modifyIds(t('Ölçü düzenle'), ids, fn);
+  const ids = eng.unlocked(await eng.selection()).filter((id) => D.items.get(id)?.e.type === 'DIMENSION'); const { changes } = dimChanges(D, ids, fn); if (changes.length) D.commit(t('Ölçü düzenle'), changes);
 }
 
 // ------------------------------------------------------------------ TARAMA / SINIR

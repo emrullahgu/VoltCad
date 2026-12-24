@@ -116,7 +116,7 @@ export const REVIEW_DENY = Object.freeze([
   'block', 'insert', 'plot', 'panel', 'boq', 'circuit', 'elreport', 'titleblock', 'image', 'light', 'draworder',
   'stretch', 'ellipse', 'arraypolar', 'delcon', 'dynblock', 'mview', 'vpscale', 'layoutnew', 'ucs', 'lengthen',
   'align', 'divide', 'measure', 'reverse', 'pedit', 'xline', 'ray', 'donut', 'laymrg', 'dimarc', 'dimord', 'spline',
-  'polygon', 'chamfer', 'dimrad', 'dimdia', 'dimang', 'dimstyle', 'table', 'xattach', 'aliasedit', 'break', 'join',
+  'polygon', 'chamfer', 'dimrad', 'dimdia', 'dimang', 'dimjogged', 'dimedit', 'dimtedit', 'dimspace', 'dimbreak', 'diminspect', 'dimjogline', 'dimcenter', 'tcase', 'txt2mtxt', 'justifytext', 'scaletext', 'textmask', 'textunmask', 'dimstyle', 'table', 'xattach', 'aliasedit', 'break', 'join',
   'overkill', 'purge', 'undo', 'redo',
   // çekirdek iç araçları
   'plotwin', 'imageplace', 'panelplace',
@@ -376,7 +376,7 @@ export const REVIEW_DENY = Object.freeze([
   // u3-7-yazi (textedit.js): yazı ekleme / düzenleme; BUL penceresi DEĞİŞTİR de içerir
   // layoutcli.js, blockcli.js, hatchcli.js, mtextcli.js, propcli.js, klasikcli.js (komut satırı sürümleri)
   'layoutcl', 'blockcl', 'insertcl', 'hatchcl', 'mtextcl', 'colorcl', 'chprop', 'change', 'setbylayer', 'arraycl', 'solid2d', 'mredo', 'oops',
-  'dtext', 'mtextnew', 'textedit', 'attedit', 'findreplace',
+  'dtext', 'mtextnew', 'textedit', 'attedit', 'findreplace', 'spell',
   // Ü3.9 bloklar (src/ext/blocks.js): tanım / ekleme / öznitelik / blok düzenleyici / temizleme / onarım belgeyi değiştirir;
   // WBLOCK dış dosya yazar
   'blockdlg', 'insertdlg', 'attdef', 'attdefcl', 'eattedit', 'battman', 'attsync', 'bedit', 'bsave', 'bclose', 'wblock', 'purgedlg', 'audit', 'blockprops',

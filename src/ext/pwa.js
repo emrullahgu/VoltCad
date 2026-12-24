@@ -223,6 +223,7 @@ function groupLabel(id) {
   return ({
     dwg: registry.viewerOpen ? t('DWG ve DXF açma') : t('DWG açma ve DWG kaydetme (LibreDWG WebAssembly)'),
     pdf: registry.viewerOpen ? t('PDF açma') : t('PDF içe aktarma (pdf.js)'),
+    '3b': t('3B görünüm'),
     wasm: t('Diğer WebAssembly modülleri'),
   })[id] || id;
 }

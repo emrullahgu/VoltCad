@@ -5,7 +5,7 @@
 // yayda kiriş ile yay ortası arasındaki yükseklik korunur; daire, elips, blok ve yazı yalnız merkez / ekleme noktası pencerede ise taşınır.
 import { transformEntity, normalizeOcs } from './document.js';
 import { translate } from './geometry.js';
-import { isNativeML, stretchMLeader } from './mleader.js';
+import { nativizeMLeader, stretchMLeader } from './mleader.js';
 import { inPoly } from './selectgeom.js';
 import { ocsMatrix, ocsInverse, ocsApply, isTiltedOcs, normalOf } from './ocs.js';
 
@@ -86,9 +86,12 @@ export function stretchEntity(e, win, dx, dy, bbox = null) {
     }
     case 'DIMENSION':
       if (!e._native) { whole(); return; }
-      if (e.centerPoint && e._kind !== 'ang') { if (inw(e.centerPoint)) whole(); return; } // yarıçap, çap, yay uzunluğu: ölçülen değer değişmez
-      pts([e.subDefinitionPoint1, e.subDefinitionPoint2, e.definitionPoint, ...(e._kind === 'ang' || e._kind === 'ord' ? [e.centerPoint, e.firstPoint, e.arcPoint, e.textPoint] : [])]); return;
-    case 'MULTILEADER': case 'MLEADER': if (isNativeML(e)) { stretchMLeader(e, win.slice(0, 4), dx, dy); return; } // yalnız penceredeki köşeler
+      if (e.centerPoint && e._kind !== 'ang') { // yarıçap, çap, yay uzunluğu: ölçülen değer değişmez; merkez dışarıdaysa yalnız ölçü çizgisinin ucu ve yazı kayar
+        if (inw(e.centerPoint)) whole(); else pts([...(e._kind === 'arclen' ? [e.textPoint] : [e.arcPoint, e._jogPt, e._ovr]), e._txtPt]);
+        return;
+      }
+      pts([e.subDefinitionPoint1, e.subDefinitionPoint2, e.definitionPoint, e._txtPt, ...(e._textMoved && !e._kind ? [e.textPoint] : []), ...(e._kind === 'ang' || e._kind === 'ord' ? [e.centerPoint, e.firstPoint, e.arcPoint, e.textPoint] : [])]); return;
+    case 'MULTILEADER': case 'MLEADER': if (nativizeMLeader(e)) { stretchMLeader(e, win.slice(0, 4), dx, dy); return; } // yalnız penceredeki köşeler
     // falls through
     default: { const ref = anchorOf(e); if (!ref || inw(ref)) whole(); }
   }

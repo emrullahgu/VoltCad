@@ -38,10 +38,10 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   // proje denetimi ve proje dosyası paketi (hesap / rapor çıktısı)
   'precheck.js', 'projpack.js', 'revimpact.js',
   // çizim / düzenleme araçları
-  'arrays.js', 'hatch3.js', 'hatch4.js', 'hygiene.js', 'mleadertools.js', 'offset2d.js', 'smartdim.js', 'textedit.js', 'textltype.js',
+  'arrays.js', 'hatch3.js', 'hatch4.js', 'hygiene.js', 'mleadertools.js', 'dimtools.js', 'texttools.js', 'offset2d.js', 'smartdim.js', 'textedit.js', 'textltype.js',
   'trimmodes.js', 'undo.js',
   // komut satırı sürümleri (-BLOCK, -INSERT, -HATCH, -MTEXT, -ARRAY, SOLID): yalnız düzenleme
-  'blockcli.js', 'hatchcli.js', 'klasikcli.js', 'mtextcli.js',
+  'attdefcli.js', 'blockcli.js', 'hatchcli.js', 'klasikcli.js', 'mtextcli.js',
   // Tasarım Merkezi (başka çizimden içerik alma) ve araç paletinden tarama (Ü5.3)
   'designcenter.js', 'palhatch.js',
   // menü çubuğu, şerit ve uygulama menüsü: görüntüleyicinin kendi sade kabuğu vardır (src/viewer/app.js)

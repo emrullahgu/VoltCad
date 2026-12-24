@@ -5,6 +5,8 @@
 // fark (ortak önek/sonek) hücrelere uygulanır, biçim korunur. Araç çubuğu seçim aralığına (textarea selectionStart/End,
 // düz metin konumları) format / stack / paraAlign uygular. toMText() değişiklik yoksa kaynak dizgeyi aynen döndürür.
 import { parseMText, cellsPlain, serializeMText, applyPlainEdit, plainDiff, cleanFmt, applyFormat, stackRange, unstackAt, formatAt, spliceCells, mergeFmt, explicitAlign } from './mtext.js';
+import { caseMapper } from './convert.js';
+import { setIndent, LIST_INDENT, listMark, nextMark } from './paraprops.js';
 
 /** Yazı tipi belirtimi 'Ad|b1|i0|c162|p34' → { name, b, i, rest[] } */
 export function parseFontSpec(spec) {
@@ -122,6 +124,19 @@ export class MTextBuffer {
     this.dirty = true;
     return true;
   }
+  /** Seçimin (seçim yoksa bütün metnin) harf düzeni; uzunluk ve biçim değişmez */
+  changeCase(a, b, mode, locale) {
+    const lo = a === b ? 0 : Math.min(a, b), hi = a === b ? Infinity : Math.max(a, b), f = caseMapper(mode, locale);
+    let pos = 0;
+    this.cells = this.cells.map((c) => {
+      const s = pos; pos += c.ch.length;
+      if (!(s < hi && pos > lo)) return c;
+      if (c.raw != null || c.stack || c.ch.length !== 1) { for (const x of c.ch) f(x); return c; }
+      const n = f(c.ch); return n === c.ch ? c : { ...c, ch: n };
+    });
+    this.dirty = true;
+    return true;
+  }
   stack(a, b, kind = null) { const r = stackRange(this.cells, a, b, kind); if (!r) return false; this.cells = r; this.dirty = true; return true; }
   unstack(pos) {
     const r = unstackAt(this.cells, pos);
@@ -154,6 +169,48 @@ export class MTextBuffer {
     else this.pp0 = setParaAlign(this.pp0, now);
     this.dirty = true;
     return true;
+  }
+  /** Seçimin değdiği paragrafların hücre aralıkları: [{ owner: sahip hücrenin dizini (-1: ilk paragraf), a, b }] */
+  _paras(a, b) {
+    const out = [{ owner: -1, a: 0, b: 0, s: 0, e: 0 }];
+    let pos = 0;
+    this.cells.forEach((c, i) => {
+      if (c.para || c.col) { const q = out.at(-1); q.b = i; q.e = pos; pos += c.ch.length; out.push({ owner: i, a: i + 1, b: i + 1, s: pos, e: pos }); return; }
+      pos += c.ch.length; const q = out.at(-1); q.b = i + 1; q.e = pos;
+    });
+    return out.filter((q) => q.s <= Math.max(a, b) && q.e >= Math.min(a, b));
+  }
+  /**
+   * Madde imi / numara listesini açar ya da kapatır (kind: '•' | '1.'). Seçimdeki bütün dolu paragraflar; imleç kayması döner.
+   * Girintiler \p koduyla yazılır; listeden sonraki paragraf girintisiz başlatılır.
+   */
+  toggleList(a, b, kind) {
+    const P = this._paras(a, b), txt = (q) => cellsPlain(this.cells.slice(q.a, q.b));
+    const same = (m) => m && (kind === '•' ? m[0] === '•' : /^\d/.test(m));
+    const off = P.every((q) => same(listMark(txt(q))));
+    const after = P.at(-1).b; // listeyi izleyen paragrafın sahibi
+    const cells = this.cells.slice();
+    if (cells[after] && !/\\p[^;]*[il]-?[\d.]/.test(cells[after].pp || '')) cells[after] = { ...cells[after], pp: setIndent(cells[after].pp, null) };
+    let shift = 0, n = P.length;
+    for (const q of P.slice().reverse()) {
+      const old = listMark(txt(q)), mark = off ? '' : kind === '•' ? '•\t' : `${n}.\t`; n--;
+      const f = cells[q.a]?.f || {};
+      cells.splice(q.a, q.b > q.a ? old.length : 0, ...[...mark].map((ch) => ({ ch, f })));
+      const pp = setIndent(q.owner < 0 ? this.pp0 : cells[q.owner].pp, off ? null : LIST_INDENT);
+      if (q.owner < 0) this.pp0 = pp; else cells[q.owner] = { ...cells[q.owner], pp };
+      if (q === P[0]) shift = mark.length - old.length;
+    }
+    this.cells = cells; this.dirty = true;
+    return shift;
+  }
+  /** Listede Enter: sıradaki madde eklenir; boş maddede liste biter. Yeni imleç konumu ya da null (liste değil) */
+  listEnter(pos) {
+    const q = this._paras(pos, pos).at(-1), body = cellsPlain(this.cells.slice(q.a, q.b)), m = listMark(body);
+    if (!m || pos < q.s + m.length) return null;
+    if (body === m) { this.cells = [...this.cells.slice(0, q.a), ...this.cells.slice(q.b)]; const pp = setIndent(q.owner < 0 ? this.pp0 : this.cells[q.owner].pp, null); if (q.owner < 0) this.pp0 = pp; else this.cells[q.owner] = { ...this.cells[q.owner], pp }; this.dirty = true; return q.s; }
+    const mk = nextMark(m);
+    this.cells = spliceCells(this.cells, pos, pos, `\n${mk}`); this.dirty = true;
+    return pos + 1 + mk.length;
   }
   paraAlignAt(pos) { return this._effAlign(this._paraOwner(pos)); }
   /** İmleçte sütun sonu (\N) */

@@ -60,15 +60,36 @@ Ctrl+Enter ya da Tamam kaydeder; Esc vazgeçer; düzenleyici dışına tıklamak
 adımıdır. Değişiklik yoksa belge değişmez. Bütün metni silinen TEXT / MTEXT nesnesi silinir (görünmez artık kalmaz).
 Kilitli katmandaki yazı düzenlenmez; inceleme modunda düzenleyici açılmaz.
 
-**Sütunlar (basit):** statik sütunlar. Sütun sayısı > 1 ise nesneye `columnType = 1`, `columnCount`, `columnGutter`,
-`columnWidth` (= tanım genişliği) yazılır; metin `\N` ile sonraki sütuna geçer. Sütun yüksekliğine göre kendiliğinden
-akış (dinamik sütun) yoktur.
+**Sütunlar:** durağan (sayı, genişlik, aralık, yükseklik) ve devingen (yüksekliğe göre akar); `\N` sonraki sütuna geçirir.
+AC1018 DXF'te sütun yoktur: değerler VOLTCAD XDATA'sında saklanır, başka program tek sütun gösterir.
+
+**Diğer ayarlar:** yazı stili, dokuz yaslama noktası, satır aralığı çarpanı ve türü (en az / tam), harf düzeni (seçim ya da bütün
+metin), madde imi ve numara, zemin maskesi, alan ekleme. Alanlı yazıda düzenleyici alan kodunu gösterir; kapanınca değer
+hesaplanır ve alan korunur.
+
+## Yazı araçları (`src/ext/texttools.js`, `src/ext/textdata.js`, `src/text/convert.js`)
+
+| Komut | İş |
+|---|---|
+| `TCASE` | Harf düzeni: cümle, küçük, büyük, baş harfler, tersine (Türkçe i / ı doğru; kodlar korunur) |
+| `TXT2MTXT` | Seçili TEXT / MTEXT'leri yukarıdan aşağı tek MTEXT'te birleştirir |
+| `SPELL` | Bilinen yazım hatalarını tek tek önerir; kabul edilenler tek geri alma adımıdır |
+| `JUSTIFYTEXT` | Yaslamayı değiştirir, yazı yerinden oynamaz |
+| `SCALETEXT` | Yazıları yerinde ölçekler (yükseklik, çarpan, eşleştir) |
+| `TEXTMASK`, `TEXTUNMASK` | TEXT altına WIPEOUT, MTEXT'e zemin maskesi koyar / kaldırır |
+| `TEXTSTYLE` | Yeni yazıların stili. `STYLE` penceresinde de seçilir; düşey yazı (SHX) ve kullanılmayan stili silme oradadır |
+
+## Ters ve baş aşağı TEXT, `%%` kodları
+
+Özellikler'deki ters / baş aşağı seçeneği (DXF 71: 2 / 4) çizilir, seçilir, DXF ve DWG'ye yazılır. AYNALA, MIRRTEXT 1 iken TEXT ve
+öznitelikleri ters çevirir; 0 iken yazı okunur kalır ve yaslaması aynadaki yerini koruyacak biçimde döner. TEXT'te `%%u` alt,
+`%%o` üst, `%%k` üstü çizilidir.
 
 ## Çizimde biçimli MTEXT
 
 `\P` dışında biçim kodu içeren ya da sütunlu MTEXT `layoutMText` ile çizilir: parça başına yükseklik, renk, kalın /
 italik / yazı tipi, eğiklik, alt / üst / üstü çizgi, yığınlar (kesir çizgisi, eğik çizgi, tolerans), paragraf hizası,
-genişliğe göre sözcük sarma, ekleme noktası (1–9) ve sütunlar. Satır aralığı satırdaki en yüksek parçaya göredir
+genişliğe göre sözcük sarma, girinti, sekme durakları, iki yana yaslama, ekleme noktası (1–9) ve sütunlar. Satır aralığı satırdaki en yüksek parçaya göredir
 (5/3 × yükseklik × satır aralığı çarpanı). Biçimsiz MTEXT eski yoldan çizilir (davranış değişmedi).
 
 ## DTEXT akışı
@@ -111,11 +132,9 @@ Seçenekler (arama metni dışında) bu cihazda `localStorage` `vc.find.opts` an
 
 - Hizalı (A) / sığdırılmış (F) yazının ölçüsü Arial genişliğiyle hesaplanır (öteki yazılar gibi); SHX ve başka yazı
   tiplerinde AutoCAD'in bulduğu değer farklı olabilir.
-- Paragraf girintisi ve sekme (`\pi…,l…,t…`) korunur ama çizime uygulanmaz.
-- Blok grafikli (DXF'ten gelen `*D…` bloklu) ölçülerin metni çift tıkla düzenlenmez (blok yeniden üretilmez); Özellikler açılır.
-- Dinamik sütun (yüksekliğe göre akış), sütunların DXF/DWG'ye yazımı (DXF 75/76/48/49) bu birimde yok: değerler
-  nesnede tutulur, yazıcı desteği dosya uyumluluğu işinin konusudur.
-- Tek satırlı TEXT içindeki `%%u` / `%%o` çizgileri düzenlemede korunur ama ekranda çizilmez (MTEXT `\L` `\O` çizilir).
+- SPELL sözlük değildir: yalnız sık görülen Türkçe ve İngilizce yazım hatalarının kısa listesini arar; listede olmayan hatayı
+  bulmaz (lisansı uygun sözlük pakette yok).
+- Düşey yazı yalnız TEXT'tedir (SHX stili); MTEXT yatay çizilir. MTEXT ters ya da baş aşağı çizilmez (AutoCAD gibi).
 - Kalın yazı ekranda ve SVG'de gösterilir; PDF çıktısı kalın yazı tipini ayrıca seçmez.
 - Yazı tipi listesi çizimdeki TrueType stilleri ve birkaç yaygın yazı tipidir; sistem yazı tiplerini taramaz.
 
@@ -127,4 +146,3 @@ Seçenekler (arama metni dışında) bu cihazda `localStorage` `vc.find.opts` an
 - `src/main.js` Özellikler panelinin MTEXT metin kutusu: `editMTextPlain(x.text, yeniMetin)` (`src/text/mtext.js`).
 - `src/dxfcompat.js tableToInsert` dönen INSERT'e `_table: true` koyar (bağlandı; DXF'te VOLTCAD XDATA ile kalır): *U tablosu görünümünden değil işaretinden
   tanınır (1 × 1 gibi 5'ten az çizgili tablolar da).
-- DXF yazıcı (`src/dxf2004.js` MTEXT): sütun alanları için 75/76/48/49 kodları.

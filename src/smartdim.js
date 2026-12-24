@@ -13,6 +13,7 @@
 // ezdxf `render/dim_linear.py` (MIT) belgelendirmesindeki tanımlarla aynıdır; kod alınmamıştır, burada yazılmıştır.
 import { isTiltedOcs, ocsMatrix, ocsApply, planeCopy } from './ocs.js';
 import { t } from './i18n.js';
+import { dimString } from './dim/format.js';
 
 export const TAU = Math.PI * 2;
 /** AutoCAD varsayılanı: DIMDLI 3,75 / DIMTXT 2,5 = 1,5 */
@@ -30,8 +31,9 @@ const angOf = (c, p) => Math.atan2(p[1] - c[1], p[0] - c[0]);
 const EPS = 1e-9;
 
 /** Ölçüye taşınan stil alanları (DIMSTYLE karşılıkları) — DIMCONTINUEMODE=1 gibi taban ölçüsünden kopyalanır */
-export const STYLE_KEYS = ['layer', 'colorIndex', 'lineType', 'lineweight', 'styleName', '_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_aprec', '_dsep', '_tick', '_lfac', '_suffix', '_lunit', '_aunit'];
+export const STYLE_KEYS = ['layer', 'colorIndex', 'lineType', 'lineweight', 'styleName', '_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_aprec', '_dsep', '_tick', '_lfac', '_suffix', '_dimGap', '_dv'];
 
+const OPTIONAL = new Set(['_dimExo', '_dimExe', '_dimGap', '_dv']);
 /** Taban ölçüsünün stil özellikleri; VoltCAD dışı (DWG'den gelen) ölçüde geçerli stil + taban katmanı/rengi */
 export function styleOf(e, cur = {}) {
   if (!e) return { ...cur };
@@ -42,7 +44,7 @@ export function styleOf(e, cur = {}) {
     return o;
   }
   const o = { ...cur };
-  for (const k of STYLE_KEYS) if (e[k] !== undefined) o[k] = e[k];
+  for (const k of STYLE_KEYS) if (e[k] !== undefined) o[k] = structuredClone(e[k]); else if (OPTIONAL.has(k)) delete o[k]; // taban ölçüsünde yoksa geçerli stilinki de karışmaz
   return o;
 }
 
@@ -189,7 +191,7 @@ export const ordinateAxis = (feature, leader) => (Math.abs(leader[0] - feature[0
 /** Ölçü değeri (çizim birimi; açısal: derece) — iletiler ve testler için */
 export function dimValue(e) {
   const info = dimInfo(e);
-  if (e?._kind === 'rad') return e.radius;
+  if (e?._kind === 'rad' || e?._kind === 'jog') return e.radius;
   if (e?._kind === 'dia') return 2 * e.radius;
   if (e?._kind === 'arclen') { const c = A(e.centerPoint), f = A(e.firstPoint), b = A(e.arcPoint); return len(sub(f, c)) * (norm(angOf(c, b) - angOf(c, f)) || TAU); }
   if (!info) return null;
@@ -488,4 +490,12 @@ export function qdimBuild(sel, loc, o = {}) {
     for (let i = Math.floor(m / 2) - 1, k = 0; i >= 0; i--, k++) out.push(lin(st[i].p, st[m - 1 - i].p, k));
   }
   return out.filter(Boolean);
+}
+
+/** Ölçünün "<>" yerine geçen değeri, komut satırında gösterilecek düz yazıyla (birim, hane, önek / sonek ölçüden) */
+export function dimValueText(e) {
+  const v = dimValue(e);
+  if (v == null) return '';
+  const angular = e._kind === 'ang';
+  return dimString({ ...e, text: '' }, angular ? (v * Math.PI) / 180 : v, { angular }).replace(/\\S\uE000?([^;^/#]*)[/#^]([^;]*);/g, ' $1/$2').replace(/\\X/g, ' ');
 }

@@ -13,7 +13,7 @@ import { writeDxf2004 } from '../src/dxf2004.js';
 import { writeDwgFromDxf, DWG_DXF_OPTS } from '../src/dwg/pipeline.js';
 import * as PW from '../src/dxf/patchwriter.js';
 import { formatLength, parseLength, formatDirection, formatAngle, parseAngle, convertInput, unitsOf, UNIT_METERS } from '../src/units.js';
-import { dimText } from '../src/geometry.js';
+import { dimString as dimText } from '../src/dim/format.js';
 import { retextDim } from '../src/dimblock.js';
 import { dsState, createStyle, propsFromStyle } from '../src/dimstyle.js';
 import { planInsert } from '../src/block/core.js';
@@ -168,16 +168,27 @@ test('birimler DXF, DWG, .vcad ve kaynak yamasında korunur', () => {
 
 // ---------------------------------------------------------------- ölçüler
 test('ölçü yazısı DIMLUNIT / DIMAUNIT ile yazılır; stil DXF turunda korunur', () => {
-  assert.equal(dimText({ _lunit: 4, _prec: 4 }, 18.5), '1\'-6 1/2"'); assert.equal(dimText({ _lunit: 4, _prec: 4 }, 24), "2'"); assert.equal(dimText({ _lunit: 5, _prec: 2, text: '<> typ' }, 2.25), '2 1/4 typ');
+  assert.equal(dimText({ _dv: { DIMLUNIT: 4, DIMFRAC: 2 }, _prec: 4 }, 18.5), '1\'-6 1/2"'); assert.equal(dimText({ _dv: { DIMLUNIT: 4, DIMFRAC: 2 }, _prec: 4 }, 24), "2'"); assert.equal(dimText({ _dv: { DIMLUNIT: 5, DIMFRAC: 2 }, _prec: 2, text: '<> typ' }, 2.25), '2 1/4 typ');
   assert.equal(dimText({ _prec: 2 }, 18.5), '18,5', 'ondalık değişmedi');
   const doc = new CadDocument(), s = dsState(doc);
-  createStyle(s.tbl, 'MIM'); Object.assign(s.tbl.MIM, { DIMLUNIT: 4, DIMAUNIT: 1, DIMDEC: 3, DIMTXT: 2.5, DIMASZ: 2.5 });
-  doc.addEntities('ö', [dim({ styleName: 'MIM', ...propsFromStyle(s.tbl.MIM, {}) }), dim({ _lunit: 5, _prec: 3 })]);
+  createStyle(s.tbl, 'MIM'); Object.assign(s.tbl.MIM, { DIMLUNIT: 4, DIMAUNIT: 1, DIMFRAC: 2, DIMDEC: 3, DIMTXT: 2.5, DIMASZ: 2.5 });
+  doc.addEntities('ö', [dim({ styleName: 'MIM', ...propsFromStyle(s.tbl.MIM, {}) }), dim({ _dv: { DIMLUNIT: 5, DIMFRAC: 2 }, _prec: 3 })]);
   assert.match(sampleText(s.tbl.MIM), /^102'-10 5\/8"$/);
   const d2 = open(writeDxf2004(doc)), D = [...d2.items.values()].map((i) => i.e);
   assert.equal(d2._dimStyles.tbl.MIM.DIMLUNIT, 4); assert.equal(d2._dimStyles.tbl.MIM.DIMAUNIT, 1); assert.equal(D.length, 2);
   const texts = [...d2.blocks.values()].flatMap((b) => b.entities || []).map((e) => e.text?.text ?? e.text).filter((x) => typeof x === 'string');
   assert.ok(texts.some((x) => x.includes('1\'-6 1/2"')), texts.join('|')); assert.ok(texts.some((x) => x.includes('18 1/2')));
+});
+test('stil ve ölçü birimi tek modelde: DIMSTYLE kaydında 277 ve 275 birer kez', () => {
+  const doc = new CadDocument(), s = dsState(doc);
+  createStyle(s.tbl, 'TEK'); Object.assign(s.tbl.TEK, { DIMLUNIT: 4, DIMAUNIT: 1 });
+  doc.addEntities('ö', [dim({ styleName: 'TEK', ...propsFromStyle(s.tbl.TEK, {}) })]);
+  const L = writeDxf2004(doc).replaceAll('\r', '').split('\n').map((x) => x.trim()), P = [];
+  for (let i = 0; i + 1 < L.length; i += 2) P.push([L[i], L[i + 1]]);
+  const a = P.findIndex(([c, v], i) => c === '2' && v === 'TEK' && P.slice(Math.max(0, i - 6), i).some((q) => q[0] === '100' && q[1] === 'AcDbDimStyleTableRecord'));
+  assert.ok(a > 0); const end = P.findIndex((q, i) => i > a && q[0] === '0'), R = P.slice(a, end);
+  assert.deepEqual(R.filter((q) => q[0] === '277').map((q) => q[1]), ['4']); assert.deepEqual(R.filter((q) => q[0] === '275').map((q) => q[1]), ['1']);
+  const e = [...doc.items.values()][0].e; assert.equal(e._dv.DIMLUNIT, 4); assert.ok(!('_lunit' in e) && !('_aunit' in e));
 });
 test('dosyadan gelen mimari ölçünün yazısı ölçeklenince mimari kalır (yığılmış kesir dahil)', () => {
   const dd = { lunit: 4, dec: 4, lfac: 1 };

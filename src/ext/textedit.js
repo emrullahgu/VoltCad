@@ -4,6 +4,8 @@
 //
 // Komutlar: DTEXT (DYAZI), MTEXT (COKYAZI), TEXTEDIT (DDEDIT, ED, MTEDIT), EATTEDIT (ATTEDIT, ATE), FIND (BUL).
 // Çift tık: editor.js onDblClick → app.editEntity(id); bu modül app.editEntity'yi sarar (önceki işleyici zinciri korunur).
+import { currentTextStyle, currentStyleRec } from '../text/curstyle.js';
+import { FIELD_CATALOG, applyTemplate, isFieldTemplate, contextFor, spaceOfDoc, fieldEnv, fieldResolver } from '../fields.js';
 import { registerCommand, registerTool, registerAction, registerInit, registerMenuItem, getHost } from '../ext-api.js';
 import { t } from '../i18n.js';
 import { uL, uD, unDeg, uAngleIn, unitsOf, isDecimal, isPlainAngle } from '../units.js';
@@ -11,6 +13,7 @@ import { isMod } from '../platform.js';
 import { isReviewActive } from './review.js';
 import { CAP, textWidth, cleanText } from '../geometry.js';
 import { openMTextEditor, openLineInput } from '../text/editorui.js';
+import { screenOf, editorOptions } from '../text/editoropts.js';
 import { openFindDialog } from '../text/findui.js';
 import { createDtextSession, parseJustify, needsTwoPoints, refitText } from '../text/dtext.js';
 import { collectEntries, buildEditsPatch, applyTextPatch, isTableInsert, isBlockDim } from '../text/findreplace.js';
@@ -18,6 +21,7 @@ import { editTextPlain, textPlain } from '../text/textcodes.js';
 import { mtextPlain, editMTextPlain } from '../text/mtext.js';
 import { askMtextCorner, newMtextOpts, mtextFields } from '../text/mtextopts.js';
 import { dispatchPoint, dispatchValue, dispatchEnter } from '../prompt.js';
+import { nativizeDim, dimChanges } from '../dim/nativize.js';
 
 const R2D = 180 / Math.PI;
 const DIM_TYPES = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION']);
@@ -29,31 +33,54 @@ export function editableKind(doc, e) {
   if (e.type === 'MTEXT') return 'mtext';
   if (e.type === 'INSERT' && (e.attribs || []).some((a) => a?.type === 'ATTRIB' || a?.text != null)) return 'attrib';
   if (e._tbl || isTableInsert(doc, e) || e.type === 'ACAD_TABLE' || getHost()?.app?.isTableLike?.(doc, e)) return 'table';
-  if (DIM_TYPES.has(e.type) && !isBlockDim(doc, e)) return 'dim'; // blok grafikli ölçü yeniden üretilmez
+  if (DIM_TYPES.has(e.type) && (!isBlockDim(doc, e) || nativizeDim(doc, e))) return 'dim'; // blok grafikli ölçü VoltCAD ölçüsüne çevrilerek düzenlenir
   return null;
 }
 
 // ------------------------------------------------------------------ ekran yardımcıları
-function screenOf(H, wx, wy) {
-  const r = H.renderer;
-  const [sx, sy] = r.toScreen(wx, wy);
-  const rect = r.canvas?.getBoundingClientRect?.() || { left: 0, top: 0 };
-  return [rect.left + sx, rect.top + sy];
-}
 const pxOf = (H, h) => (h / CAP) * (H.renderer?.view?.s || 1);
-function styleFont(doc, name) {
-  const s = doc.textStyles?.get(String(name || 'STANDARD').toUpperCase());
-  const f = s?.font || '';
-  return /\.shx$/i.test(f) || !f ? 'Arial' : f.replace(/\.(ttf|otf)$/i, '');
-}
-const fontNames = (doc) => [...new Set([...(doc.textStyles?.values?.() || [])].map((s) => s.font).filter((f) => f && !/\.shx$/i.test(f)).map((f) => f.replace(/\.(ttf|otf)$/i, '')))];
 
-/** MTEXT sütun alanlarını yazar (DXF 75/76/48/49 adlarıyla; yazıcı desteği dosya uyumluluğu işindedir) */
+/** MTEXT sütun alanlarını yazar (DXF 75/76/48/49 adlarıyla). type 1 durağan (varsayılan), 2 devingen: sütun sayısı yazıdan çıkar */
 export function applyColumns(x, columns) {
-  if (columns && columns.count > 1) {
-    x.columnType = 1; x.columnCount = columns.count; x.columnGutter = columns.gutter;
-    x.columnWidth = x.rectWidth > 0 ? x.rectWidth : 0;
-  } else { delete x.columnType; delete x.columnCount; delete x.columnGutter; delete x.columnWidth; }
+  const dyn = columns?.type === 2;
+  if (columns && (dyn || columns.count > 1)) {
+    x.columnType = dyn ? 2 : 1; x.columnGutter = columns.gutter;
+    if (dyn) delete x.columnCount; else x.columnCount = columns.count;
+    if (columns.width > 0) x.columnWidth = columns.width; else if (!(x.columnWidth > 0)) x.columnWidth = x.rectWidth > 0 ? x.rectWidth : 0;
+    if (columns.height > 0) {
+      if (columns.height !== x.columnHeights?.[0]) x.columnHeights = [columns.height];
+    } else delete x.columnHeights;
+  } else { delete x.columnHeights; delete x.columnType; delete x.columnCount; delete x.columnGutter; delete x.columnWidth; }
+}
+/** MTEXT'in sütun ayarı düzenleyici biçiminde (sütunsuz: null) */
+export const columnsOf = (e) => (e.columnType > 0 || e.columnCount > 1 ? { type: e.columnType === 2 ? 2 : 1, count: e.columnCount || 1, gutter: e.columnGutter ?? 0, width: e.columnWidth || 0, height: e.columnHeights?.[0] || 0 } : null);
+
+/** Düzenleyicinin sonucunu MTEXT'e işler: yalnız değişen ayarlar yazılır (dosyadan gelen sütun yükseklikleri vb. korunur) */
+export function applyMTextResult(x, res) {
+  x.text = res.text; x.textHeight = res.height;
+  if (res.columnsChanged !== false) applyColumns(x, res.columns);
+  applyMask(x, res.mask);
+  if (res.style && res.style !== (x.styleName || 'Standard')) x.styleName = res.style;
+  if (res.attachmentPoint > 0 && res.attachmentPoint !== (x.attachmentPoint || 1)) x.attachmentPoint = res.attachmentPoint;
+  if (res.lineSpacing > 0 && res.lineSpacing !== (x.lineSpacing || 1)) x.lineSpacing = res.lineSpacing;
+  if (res.lineSpacingStyle > 0 && res.lineSpacingStyle !== (x.lineSpacingStyle || 1)) x.lineSpacingStyle = res.lineSpacingStyle;
+}
+
+/** Alanlı yazı düzenlenirken kaynağı şablondur (%<…>%): alanlar düzenlemede kaybolmaz (AutoCAD gibi) */
+export const editSource = (e) => (typeof e._fld === 'string' ? e._fld : e.text || '');
+/** Yazıya alan kodu girildiyse / kaynağı şablonsa değerini hemen hesaplar */
+export function evalFields(H, doc, x, mtext) {
+  if (!isFieldTemplate(x.text) && typeof x._fld !== 'string') return;
+  const md = H.modelDoc || doc;
+  applyTemplate(x, x.text, contextFor(md, spaceOfDoc(md, doc), fieldEnv.base?.() || {}, { event: 'manual', resolve: fieldResolver(md) }), { mtext });
+}
+/** Düzenleyicide doğrudan eklenebilen alanlar (nesne, özel özellik ve formül FIELD penceresinden) */
+const quickFields = () => FIELD_CATALOG.filter((f) => !['CUSTOM', 'OBJECT', 'EXPR'].includes(f.canon)).map((f) => [`%<${f.key}>%`, f.label]);
+
+/** Zemin maskesi: açılınca çizim zemini rengi (2), payı 1,5; var olan renkli zemin korunur */
+export function applyMask(x, on) {
+  if (!!((x.backgroundFill | 0) & 3) === !!on || on === undefined) return;
+  if (on) { x.backgroundFill = (x.backgroundFill | 0) | 2; x.fillBoxScale ||= 1.5; } else { x.backgroundFill &= ~3; if (!x.backgroundFill) { delete x.backgroundFill; delete x.fillBoxScale; } }
 }
 
 // ------------------------------------------------------------------ düzenleyiciler
@@ -69,13 +96,13 @@ async function editMText(H, id) {
   if (!e) return false;
   const b = it.bbox || [e.insertionPoint.x, e.insertionPoint.y, e.insertionPoint.x, e.insertionPoint.y];
   const res = await openMTextEditor({
-    src: e.text || '', height: e.textHeight || 2.5, screen: screenOf(H, b[0], b[3]), pxPerUnit: H.renderer?.view?.s || 4,
-    baseFont: styleFont(doc, e.styleName), fonts: fontNames(doc),
-    columns: e.columnCount > 1 ? { count: e.columnCount, gutter: e.columnGutter ?? 0 } : null, attachmentPoint: e.attachmentPoint, title: t('Çok satırlı yazı düzenleyicisi'),
+    src: editSource(e), height: e.textHeight || 2.5, screen: screenOf(H, b[0], b[3]), pxPerUnit: H.renderer?.view?.s || 4,
+    ...editorOptions(doc, e.styleName), fields: quickFields(), lineSpacing: e.lineSpacing, lineSpacingStyle: e.lineSpacingStyle,
+    columns: columnsOf(e), mask: !!((e.backgroundFill | 0) & 3), attachmentPoint: e.attachmentPoint, title: t('Çok satırlı yazı düzenleyicisi'),
   });
   if (!res || !res.changed || !doc.items.has(id)) return false;
   if (!mtextPlain(res.text).trim()) { eraseEmpty(H, id); return true; }
-  doc.modifyIds(t('Yazı düzenle'), [id], (x) => { x.text = res.text; x.textHeight = res.height; applyColumns(x, res.columns); });
+  doc.modifyIds(t('Yazı düzenle'), [id], (x) => { applyMTextResult(x, res); evalFields(H, doc, x, true); });
   return true;
 }
 
@@ -91,14 +118,14 @@ function editTextInPlace(H, id) {
       if (done) return; done = true;
       box.close();
       if (!ok || !doc.items.has(id)) { resolve(false); return; }
-      const next = editTextPlain(doc.items.get(id).e.text, val);
-      if (next === doc.items.get(id).e.text) { resolve(false); return; }
+      const src = editSource(doc.items.get(id).e), next = editTextPlain(src, val);
+      if (next === src) { resolve(false); return; }
       if (!textPlain(next).trim()) eraseEmpty(H, id);
-      else doc.modifyIds(t('Yazı düzenle'), [id], (x) => { x.text = next; refitText(x, measureText); });
+      else doc.modifyIds(t('Yazı düzenle'), [id], (x) => { x.text = next; evalFields(H, doc, x, false); refitText(x, measureText); });
       resolve(true);
     };
     const box = openLineInput({ screen: screenOf(H, pos.x, pos.y), px: pxOf(H, e.textHeight || 2.5), deg, onEnter: (v) => end(true, v), onEscape: () => end(false) });
-    box.value = textPlain(e.text);
+    box.value = textPlain(editSource(e));
     box.el.style.width = `${Math.max(4, box.value.length + 2)}ch`;
     box.el.addEventListener('blur', () => setTimeout(() => end(true, box.value), 0)); // AutoCAD: dışarı tıklamak kaydeder
     setTimeout(() => box.el.select(), 0);
@@ -146,7 +173,8 @@ async function editDimText(H, id) {
   const v = vals[0].trim();
   const next = !v || v === '<>' ? '' : editMTextPlain(e.text || '<>', vals[0]);
   if (next === (e.text || '')) return false;
-  doc.modifyIds(t('Ölçü metni'), [id], (x) => { if (next) x.text = next; else delete x.text; });
+  const { changes } = dimChanges(doc, [id], (x) => { if (next) x.text = next; else delete x.text; });
+  if (changes.length) doc.commit(t('Ölçü metni'), changes); else doc.modifyIds(t('Ölçü metni'), [id], (x) => { if (next) x.text = next; else delete x.text; });
   return true;
 }
 
@@ -182,7 +210,7 @@ registerTool('dtext', (ed) => {
     st.wf = s?.widthFactor > 0 ? s.widthFactor : 1; st.obl = Number(s?.obliqueAngle) || 0;
     st.height = st.fixed || st.free;
   };
-  useStyle(ed.doc.textStyles?.get('STANDARD'));
+  useStyle(currentStyleRec(ed.doc));
   /** Yükseklik sorulur; hizalı (A) yazıda iki noktadan hesaplanır, sabit yükseklikli stilde stilden gelir */
   const afterPoint = () => {
     if (st.just !== 'A' && !st.fixed) { promptHeight(); return; }
@@ -328,11 +356,11 @@ registerTool('mtextnew', (ed) => {
     },
   };
   async function create(x, y, width) {
-    const h0 = ed.defaultTextHeight();
-    const res = await openMTextEditor({ src: '', height: st.opt.height || h0, screen: screenOf(H, x, y), pxPerUnit: H.renderer?.view?.s || 4, baseFont: styleFont(ed.doc, 'Standard'), fonts: fontNames(ed.doc), title: t('Yeni çok satırlı yazı') });
+    const h0 = currentStyleRec(ed.doc)?.fixedHeight || ed.defaultTextHeight();
+    const res = await openMTextEditor({ src: '', height: st.opt.height || h0, screen: screenOf(H, x, y), pxPerUnit: H.renderer?.view?.s || 4, ...editorOptions(ed.doc, currentTextStyle(ed.doc)), fields: quickFields(), title: t('Yeni çok satırlı yazı') });
     if (res && mtextPlain(res.text).trim()) {
-      const e = { type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x, y, z: 0 }, textHeight: res.height, rectWidth: width, attachmentPoint: 1, text: res.text, rotation: (ed.ucs?.a || 0), styleName: 'Standard', lineSpacing: 1 };
-      applyColumns(e, res.columns);
+      const e = { type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x, y, z: 0 }, textHeight: res.height, rectWidth: width, attachmentPoint: 1, text: res.text, rotation: (ed.ucs?.a || 0), styleName: currentTextStyle(ed.doc), lineSpacing: 1 };
+      applyMTextResult(e, res); evalFields(H, ed.doc, e, true);
       ed.app.textHeight = res.height;
       Object.assign(e, mtextFields(st.opt)); // karşı köşe istemindeki seçenekler
       ed.doc.addEntities(t('Çok satırlı yazı'), [e]);

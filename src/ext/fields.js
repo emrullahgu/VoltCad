@@ -9,6 +9,7 @@
 //   REGEN (RE)                        çizimi yeniden oluştur (alanlar FIELDEVAL'e göre güncellenir)
 // Yazıya alan kodu doğrudan da yazılabilir (TEXT, MTEXT, öznitelik): "Tarih: %<TARIH>%" girildiğinde alana dönüşür.
 import { eachChange } from '../undomem.js';
+import { textFromStyle } from '../text/curstyle.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerInit, registerPlotHook, registerSavePathHook, getHost, extData, registerDocState } from '../ext-api.js';
 import {
   fieldEnv, updateAllFields, restoreFieldsFromDxf, fieldDxfWriter, fieldDxfFinalizer, holdersOf, hasFields, syncHolder, applyTemplate,
@@ -507,7 +508,7 @@ registerTool('fieldpick', (ed) => ({
 registerTool('fieldplace', (ed) => {
   const P = ui.pending || { template: '%<TARIH>%', height: ed.defaultTextHeight() };
   const make = (p) => {
-    const e = { type: 'TEXT', ...ed.newEntityProps(), text: '', startPoint: { x: p[0], y: p[1] }, endPoint: { x: 0, y: 0 }, textHeight: P.height, rotation: 0, xScale: 1, halign: 0, valign: 0, styleName: 'Standard' };
+    const e = { type: 'TEXT', ...ed.newEntityProps(), text: '', startPoint: { x: p[0], y: p[1] }, endPoint: { x: 0, y: 0 }, textHeight: P.height, rotation: 0, halign: 0, valign: 0, ...textFromStyle(ed.doc) };
     applyTemplate(e, P.template, currentContext(ed.doc, 'create'));
     return e;
   };

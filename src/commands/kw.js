@@ -172,6 +172,8 @@ export const KW = {
   // DIMLINEAR … DIMORDINATE
   dimMtext: { key: 'Mtext', tr: 'Mtext' },
   dimText: { key: 'Text', tr: 'yaZı' },
+  dimAngle: { key: 'Angle', tr: 'Açı' },
+  dimPartial: { key: 'Partial', tr: 'Kısmi' },
   dimHor: { key: 'Horizontal', tr: 'YATay' },
   dimVer: { key: 'Vertical', tr: 'Düşey' },
   dimRot: { key: 'Rotated', tr: 'döndüRülmüş' },
@@ -222,7 +224,8 @@ export const KW_SETS = {
   AREA: [[KW.object, KW.add, KW.subtract], [KW.object, KW.subtract], [KW.object, KW.add], [KW.arc, KW.length, KW.undo, KW.total]],
   DIST: [[KW.multiplePts], [KW.arc, KW.close, KW.length, KW.undo, KW.total]],
   MATCHPROP: [[KW.settings]],
-  DIMLINEAR: [[KW.dimMtext, KW.dimText, KW.dimHor, KW.dimVer, KW.dimRot]],
-  DIMANGULAR: [[KW.dimMtext, KW.dimText, KW.dimQuad]],
-  DIMORDINATE: [[KW.dimMtext, KW.dimText, KW.dimXdatum, KW.dimYdatum], [KW.dimOrigin]],
+  DIMLINEAR: [[KW.dimMtext, KW.dimText, KW.dimAngle, KW.dimHor, KW.dimVer, KW.dimRot]],
+  DIMARC: [[KW.dimMtext, KW.dimText, KW.dimAngle, KW.dimPartial]],
+  DIMANGULAR: [[KW.dimMtext, KW.dimText, KW.dimAngle, KW.dimQuad]],
+  DIMORDINATE: [[KW.dimMtext, KW.dimText, KW.dimAngle, KW.dimXdatum, KW.dimYdatum], [KW.dimOrigin]],
 };
