@@ -37,18 +37,25 @@ Pafta (layout) kâğıttır; görünüm penceresi modelin bir bölümünü ölç
 - Kilitli pencerede MSPACE içindeki yakınlaştırma pencereyi değil kâğıdı büyütür. MSPACE'te `ZOOM 1/50` yerine `0.02XP` yazılır.
 - Köşe tutamacı, `STRETCH` ve boyut özellikleri ölçeği ve modelin kâğıttaki yerini korur.
 - MSPACE'te yapılan kaydırma ve yakınlaştırma çıkışta tek geri alma adımıdır.
-- Dönüş, kapalılık, kilit ve kırpma sınırı DXF'te (tam yazım ve yama) ve PDF'te korunur.
+- Dönüş, kapalılık, kilit ve kırpma sınırı DXF'te (tam yazım ve yama), DWG R2000 yazımında ve PDF'te korunur.
+- Pencere `Ctrl+C` / `Ctrl+V` ile başka paftaya ya da çizime geçer (sınırı, ölçeği, katman ayarlarıyla). Modele ve blok içine yapıştırılmaz.
+
+## Kâğıttan modele yakalama ve ölçü
+
+- Paftadayken imleç açık bir pencerenin içindeyse penceredeki **model noktaları** yakalanır (uç, orta, merkez, çeyrek, nokta, ekleme, kesişim, geometrik merkez). Pencerede donuk katman yakalanmaz.
+- Bütün noktaları aynı penceredeki model geometrisinde olan doğrusal, hizalı ve açısal ölçü **model uzunluğunu** gösterir ve ona bağlanır (`DIMASSOC` = 2). Pencerenin ölçeği, yeri ya da model değişince ölçü de yenilenir; `DIMLFAC` ayrıca uygulanır.
+- `DIMASSOC` 0 ya da 1 iken ve bağlanamayan noktalarda ölçü kâğıt uzunluğunu gösterir. `DIMREASSOCIATE` ile sonradan bağlanabilir.
 
 ## Sınırlar
 
 - Dönük pencere yerinde düzenlenemez (MSPACE); `VPMAX` modeli düz gösterir.
 - Model alanı tek görünümlüdür: döşeli `VPORTS` yoktur.
 - 3B bakış yönlü pencereler plan olarak çizilir.
-- Panoya (`Ctrl+C`) pencere girmez; pencere `COPY` ile, pafta sekme menüsüyle kopyalanır.
-- Kâğıt alanından penceredeki model noktalarına yakalama yoktur (`MVSETUP Align` noktaları elle gösterilir).
+- Kâğıttan modele dik, teğet, en yakın, uzantı ve paralel yakalama yoktur. Yarıçap, çap, koordinat ve yay uzunluğu ölçüleri pencere içindeki nesneye bağlanmaz; `MSPACE` içinde ölçülendirin.
+- Pencerede bağlı ölçü DXF ve DWG'ye katsayılı (`DIMLFAC`) ölçü olarak yazılır; AutoCAD'in alanlar arası ilişkisi (DIMASSOC nesnesi) yazılmaz, bağ VoltCAD'de sürer.
 - `LAYOUT SAveas` yoktur. Dosyadaki varsayılan adlı boş paftalar (Layout1, Layout2) gösterilmez.
-- DWG yazımında dönüklük, kapalılık ve kırpma ayrıca sınanmamıştır.
+- DWG yazımı VoltCAD'in kendi okuyucusuyla sınandı; AutoCAD'de açılıp denetlenmedi.
 
 ## Geliştirici
 
-`src/layout/vp.js` matematik · `vpitems.js` pencere ↔ belge öğesi · `vpdraw.js` çizim · `mspace.js` alan geçişi · `list.js`, `names.js` pafta listesi · `src/ext/paper.js`, `src/ext/layouts.js` komutlar ve arayüz. Testler: `tests/r6-pafta*.test.js`.
+`src/layout/vp.js` matematik · `vpitems.js` pencere ↔ belge öğesi · `vpdraw.js` çizim · `mspace.js` alan geçişi · `vpsnap.js` kâğıttan modele yakalama · `transdim.js` alanlar arası ölçü · `list.js`, `names.js` pafta listesi · `src/ext/paper.js`, `src/ext/layouts.js` komutlar ve arayüz. Testler: `tests/r6-pafta*.test.js`.

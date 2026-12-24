@@ -111,5 +111,7 @@
   "Kâğıt alanına dön": "Return to paper space",
   "Pencereyi modelde büyüt": "Maximize viewport",
   "Büyütülmüş pencereden dön": "Restore maximized viewport",
-  "Nesneyi kâğıt / model alanına taşı": "Move object between paper / model space"
+  "Nesneyi kâğıt / model alanına taşı": "Move object between paper / model space",
+  "Pafta penceresi yalnız paftaya, blok olmadan yapıştırılabilir": "A layout viewport can only be pasted into a layout, not as a block",
+  " · pafta pencereleri model alanına yapıştırılmadı": " · layout viewports were not pasted into model space"
 }

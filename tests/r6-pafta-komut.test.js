@@ -257,3 +257,26 @@ test('kâğıttaki ölçü model uzunluğunu gösterir; ölçek, taşıma, model
   p2.commit('ölçek', [{ id: v2.id, before: vb, after: va }]); assert.equal(shown(dimOf(p2)), '5000'); near(dimGeometry(dimOf(p2)).meas, 100, 1e-6);
   void r; void app;
 });
+
+// ---------------------------------------------------------------- pano
+import { buildClip, encodeClip, decodeClip, planPaste, commitPaste, commitPasteBlock } from '../src/clipboard/clip.js';
+test('pencere panoyla paftadan paftaya geçer (sınırı ve ölçeğiyle); modele ve bloğa girmez', () => {
+  const { app, ed, L, doc, pd } = world();
+  app.setLayout(0); ed.run('mview'); type(ed, 'P'); pt(ed, 10, 10); pt(ed, 110, 10); pt(ed, 60, 90); type(ed, 'C');
+  ed.run('mview'); pt(ed, 200, 20); pt(ed, 300, 95);
+  const ids = [...pd.items.values()].map((it) => it.id), c = decodeClip(encodeClip(buildClip(pd, ids)).text);
+  assert.equal(c.viewports.length, 2); assert.equal(c.entities.length, pd.order.length);
+  const L2 = doc.layouts[1], p2 = doc.paperDoc(L2);
+  commitPaste(p2, planPaste(p2, c), [5, 0], 'y');
+  assert.equal(L2.viewports.length, 2); const [a, b] = L2.viewports;
+  assert.ok(clipRing(p2, a) && a.clipUid !== L.viewports[0].clipUid); assert.ok(!b.clipUid); near(vpScaleN(b, 1), vpScaleN(L.viewports[1], 1)); near(b.viewportCenter.x, 255);
+  p2.undo(); assert.equal(L2.viewports.length, 0); p2.redo(); assert.equal(L2.viewports.length, 2); assert.ok(clipRing(p2, L2.viewports[0]));
+  const only = buildClip(pd, ids.filter((id) => pd.items.get(id).e === L.viewports[1])), m = planPaste(doc, only); assert.equal(m.ents.length, 0); assert.equal(m.vpSkipped, 1);
+  assert.equal(commitPasteBlock(p2, planPaste(p2, only), [0, 0], {}, 'b'), null);
+  assert.equal(decodeClip(encodeClip(only).text).viewports.length, 1);
+});
+test('izometrik pencerenin bakış yönü tam DXF yazımında kalır', () => {
+  const { app, ed, L, doc } = world();
+  app.setLayout(0); ed.run('mview'); pt(ed, 20, 20); pt(ed, 220, 170); L.viewports[0].viewDirection = { x: 1, y: -1, z: 1 };
+  const v = openDxf(full(doc)).layouts[0].viewports[0].viewDirection; assert.deepEqual([v.x, v.y, v.z], [1, -1, 1]);
+});

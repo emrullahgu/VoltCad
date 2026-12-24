@@ -700,10 +700,11 @@ export function writeDxf2004(doc, opts = {}) {
       out.i(68, overall ? 1 : vp.off ? 0 : id); out.i(69, id);
       out.f(12, vp.displayCenter?.x || 0); out.f(22, vp.displayCenter?.y || 0);
       out.f(13, 0); out.f(23, 0); out.f(14, 10); out.f(24, 10); out.f(15, 10); out.f(25, 10);
-      out.f(16, 0); out.f(26, 0); out.f(36, 1); out.pt(17, vp.targetPoint || { x: 0, y: 0, z: 0 });
-      out.f(42, 50); out.f(43, 0); out.f(44, 0); out.f(45, vp.viewHeight || vp.height); out.f(50, 0); out.f(51, vp.twistAngle || 0);
+      const dir = vp.viewDirection, d3 = dir && [dir.x, dir.y, dir.z].every(Number.isFinite) && Math.hypot(dir.x, dir.y, dir.z) > 0 ? dir : { x: 0, y: 0, z: 1 }; // r6-pafta: izometrik pencere plana dönmesin
+      out.f(16, d3.x); out.f(26, d3.y); out.f(36, d3.z); out.pt(17, vp.targetPoint || { x: 0, y: 0, z: 0 });
+      out.f(42, vp.perspectiveLensLength > 0 ? vp.perspectiveLensLength : 50); out.f(43, 0); out.f(44, 0); out.f(45, vp.viewHeight || vp.height); out.f(50, 0); out.f(51, vp.twistAngle || 0);
       out.i(72, 1000); out.i(90, overall ? 32864 : vpFlags(vp, 32864)); // r6-pafta: kilit, kapalı
-      out.raw(1, ''); out.i(281, 0); out.i(71, 1); out.i(74, 0);
+      out.raw(1, ''); out.i(281, vp.renderMode >= 0 && vp.renderMode <= 6 ? vp.renderMode : 0); out.i(71, 1); out.i(74, 0);
       out.f(110, 0); out.f(120, 0); out.f(130, 0); out.f(111, 1); out.f(121, 0); out.f(131, 0); out.f(112, 0); out.f(122, 1); out.f(132, 0); out.i(79, 0); out.f(146, 0);
     };
     const writeLayoutEnts = (L, owner, lim) => {

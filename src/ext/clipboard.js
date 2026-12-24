@@ -13,6 +13,7 @@ import { promptTool, prompt } from '../prompt.js';
 import { translate, apply, tess } from '../geometry.js';
 import { isMod, isModClick, isSecondaryClick } from '../platform.js';
 import { t, tn } from '../i18n.js';
+import { vpBox } from '../layout/vp.js'; // r6-pafta
 import { CLIP_MIME, buildClip, encodeClip, decodeClip, isClipText, planPaste, commitPaste, commitPasteBlock, plainToMText } from '../clipboard/clip.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
@@ -74,7 +75,7 @@ function copyIds(ed, ids, base = null) {
   const { text, full } = encodeClip(clip);
   S.mem = clip;
   if (!writeSystem(text)) { if (HAS_DOM) warnLocal(); } else if (!full) ed.app.message(t('Seçim çok büyük: yalnız bu pencerede yapıştırılabilir'), true);
-  return clip.entities.length;
+  return clip.entities.length + (clip.viewports?.length || 0);
 }
 const copiedMsg = (n) => tn('{n} nesne panoya kopyalandı', n);
 
@@ -111,7 +112,7 @@ registerTool('copybase', (ed) => promptTool(ed, {
 /** Nesnelerin çizim ilkelleri (önizleme; belgeye eklenmeden) */
 function primsOf(doc, ents, extraBlocks = null) {
   const blocks = extraBlocks?.size ? new Map([...doc.blocks, ...extraBlocks]) : doc.blocks, out = [];
-  for (const e of ents.slice(0, 3000)) { try { tess(e, { m: [1, 0, 0, 1, 0, 0], layer: null, color: null, blocks, depth: 0, styles: doc.textStyles }, out); } catch { /* çizilemeyen nesne önizlenmez */ } }
+  for (const e of ents.slice(0, 3000)) { if (e.type === 'VIEWPORT') { const [a, b, c, d] = vpBox(e); out.push({ t: 'pl', pts: [a, b, c, b, c, d, a, d], closed: true }); continue; } try { tess(e, { m: [1, 0, 0, 1, 0, 0], layer: null, color: null, blocks, depth: 0, styles: doc.textStyles }, out); } catch { /* çizilemeyen nesne önizlenmez */ } }
   return out;
 }
 function drawPrims(ctx, r, prims, m) {
@@ -151,6 +152,7 @@ function notes(plan) {
   if (plan.factor !== 1) s += t(' · birim ölçeği ×{f}', { f: String(+plan.factor.toPrecision(6)) });
   if (plan.unconverted) s += t(' · birim çevrilemedi (×1)');
   if (plan.kept.length) s += t(' · çizimdeki blok tanımı kullanıldı: {names}', { names: plan.kept.slice(0, 5).join(', ') });
+  if (plan.vpSkipped) s += t(' · pafta pencereleri model alanına yapıştırılmadı');
   return s;
 }
 
@@ -177,10 +179,11 @@ function pasteTool(ed, kind) {
       return;
     }
     const n = plan.ents.length, tail = notes(plan);
+    if (!n || (kind === 'block' && plan.ents.every((e) => e.type === 'VIEWPORT'))) { ed.finishTool(); ed.app.message(t('Pafta penceresi yalnız paftaya, blok olmadan yapıştırılabilir'), true); return; }
     if (kind === 'block') {
       const r = commitPasteBlock(doc, plan, p, ed.newEntityProps(), t('Blok olarak yapıştır'), pasteOpts(ed));
       afterPaste(ed, plan);
-      ed.finishTool(tn('{n} nesne "{name}" bloğu olarak yapıştırıldı', n, { name: r.name }) + tail);
+      ed.finishTool(tn('{n} nesne "{name}" bloğu olarak yapıştırıldı', plan.ents.length, { name: r.name }) + tail);
       return;
     }
     commitPaste(doc, plan, kind === 'orig' ? [0, 0] : [p[0] - base[0], p[1] - base[1]], t('Yapıştır'), pasteOpts(ed));
@@ -294,6 +297,7 @@ export function dropAt(ed, ids, from, to, how) {
   else if (how === 'block') { // sistem panosuna dokunulmaz
     const clip = buildClip(ed.doc, ids, { base: from });
     const r = commitPasteBlock(ed.doc, planPaste(ed.doc, clip), to, ed.newEntityProps(), t('Blok olarak yapıştır'), pasteOpts(ed));
+    if (!r) { ed.app.message(t('Pafta penceresi yalnız paftaya, blok olmadan yapıştırılabilir'), true); return; }
     ed.app.message(tn('{n} nesne "{name}" bloğu olarak yapıştırıldı', clip.entities.length, { name: r.name }));
   }
   ed.selectionChanged();
