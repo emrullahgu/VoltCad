@@ -1283,16 +1283,18 @@ app.toggle3D = async (force) => {
       v3wrap = h('div', { class: 'view3d-wrap' });
       const bar = h('div', { class: 'view3d-bar' },
         ...[['iso', t('İzometrik')], ['isoNE', t('İzo KD')], ['top', t('Üst')], ['front', t('Ön')], ['back', t('Arka')], ['right', t('Sağ')], ['left', t('Sol')]].map(([k, l]) => h('button', { class: 'btn small', onclick: () => v3.view(k) }, l)),
-        h('button', { class: 'btn small', onclick: () => { v3.build(doc); } }, t('Yenile')),
+        h('button', { class: 'btn small', onclick: () => { v3.refresh(doc); } }, t('Yenile')),
         h('button', { class: 'btn small primary', onclick: () => app.toggle3D(false) }, '2B'));
       v3wrap.append(bar);
       $('#canvasWrap').append(v3wrap);
       v3 = new Viewer3D(v3wrap, renderer);
     }
+    const keep = app.in3D === true; // 3B zaten açık: kamera korunur (VSCURRENT, HIDE, görünüm komutları)
     v3wrap.classList.remove('hidden');
     app.in3D = true;
     v3.resize();
-    const st = v3.build(doc);
+    const st = v3.build(doc, { keep });
+    if (keep) return;
     toast(t('3B: {faces} yüz, {segs} çizgi parçası{solidsNote}. Döndür: sol tık, kaydır: sağ tık, yakınlaştır: teker', { faces: st.faces, segs: st.segs, solidsNote: st.solids ? t(' — {solids} 3DSOLID/REGION gösterilemedi (ACIS verisi okunamıyor)', { solids: st.solids }) : '' }));
   } catch (err) { console.error(err); toast(t('3B görünüm açılamadı: {msg}', { msg: err.message }), true); } finally { busy(false); }
 };

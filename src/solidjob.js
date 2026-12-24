@@ -11,15 +11,16 @@ export const isAborted = (signal) => signal?.aborted === true;
  * İşi etkin araca bağlar. tool null ise (eylemden gelen komut) bekleme aracı kurulur.
  * @param {(signal: AbortSignal) => Promise<{ok, msg, cancelled?}>} job
  * @param {(ed, r) => void} report  sonuç iletisi ve seçimi
+ * @param {{stop?: () => void}} o  işçiyi durduran işlev (varsayılan: katı çekirdeği)
  */
-export function runSolidJob(ed, tool, name, job, report) {
+export function runSolidJob(ed, tool, name, job, report, { stop = () => sharedKernel().cancel?.() } = {}) {
   const own = !tool;
   if (own) { tool = { name: 'solidjob', prompt: '' }; ed.tool = tool; ed.app?.onTool?.('solidjob'); }
   const ctl = new AbortController();
   tool.busy = true;
   tool.base = () => null; tool.preview = undefined;
   tool.onPoint = () => {}; tool.onValue = () => true; tool.finish = () => {};
-  tool.cancel = () => { ctl.abort(); sharedKernel().cancel?.(); ed.app?.message?.(cancelled(name).msg); };
+  tool.cancel = () => { ctl.abort(); stop(); ed.app?.message?.(cancelled(name).msg); };
   ed.setPrompt?.(t('{name} — hesaplanıyor… (Esc: iptal)', { name }));
   const done = (r) => {
     if (ctl.signal.aborted || r?.cancelled) return; // iletisi verildi; bu arada başlayan araca dokunulmaz

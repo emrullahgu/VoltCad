@@ -8,6 +8,7 @@
 //       gizli kenarlar VC-GIZLI (HIDDEN çizgi tipi). Hesap işçide (src/hlrworker.js, src/hlr.js).
 // Her komut TEK geri alma adımıdır. Sistem değişkenleri: VCFLATHIDDEN (gizli kenarlar yazılsın mı), VCHLRANGLE (özellik
 // kenarı eşiği, derece), VCSECTIONHATCH (kesit taraması 0/1).
+import { runSolidJob, cancelled, isAborted } from '../solidjob.js';
 import {
   registerCommand, registerTool, registerMenuItem, registerNativeHook, registerView3DAddon, registerSysvar, getSysvar, getHost,
 } from '../ext-api.js';
@@ -106,7 +107,7 @@ function defaultInsert(doc) {
  * KESIT2B: belgenin plane düzlemindeki kesiti → VC-KESIT (LWPOLYLINE + ANSI31 HATCH), tek geri alma adımı.
  * @returns {Promise<{ok, msg, ids, res?}>}
  */
-export async function section2dCommand(doc, plane, { insert = null, hatch = getSysvar('VCSECTIONHATCH', 1) === 1, manifold = undefined } = {}) {
+export async function section2dCommand(doc, plane, { insert = null, hatch = getSysvar('VCSECTIONHATCH', 1) === 1, manifold = undefined, signal = null } = {}) {
   const pl = makePlane(plane);
   if (!pl) return { ok: false, msg: t('KESIT2B: geçersiz kesit düzlemi'), ids: [] };
   const [S, V, K] = await Promise.all([import('../section3d.js'), import('../view3d.js'), import('../kernel3d/api.js')]);
@@ -116,6 +117,7 @@ export async function section2dCommand(doc, plane, { insert = null, hatch = getS
   if (!res.loops.length) return { ok: false, msg: t('KESIT2B: düzlem hiçbir 3B yüzü kesmiyor (3DFACE, kalınlıklı nesne ya da katı yok mu?)'), ids: [], res };
   const ents = S.sectionEntities(res, { insert: insert || defaultInsert(doc), hatch });
   ensureLayer(doc, SECTION_LAYER, '#ff5050');
+  if (isAborted(signal)) return cancelled('KESIT2B');
   const ids = doc.addEntities('KESIT2B', ents);
   const nFill = res.regions.length, nOpen = res.loops.filter((L) => !L.closed).length;
   return {
@@ -139,7 +141,7 @@ export async function flatshotInput(doc) {
  * FLATSHOT: view {dir, up} görünüşünün gizli çizgili 2B izdüşümü (tek geri alma adımı).
  * @returns {Promise<{ok, msg, ids, res?}>}
  */
-export async function flatshotCommand(doc, view, { insert = null, hidden = getSysvar('VCFLATHIDDEN', 1) === 1, featureAngle = getSysvar('VCHLRANGLE', 30), client = null } = {}) {
+export async function flatshotCommand(doc, view, { insert = null, hidden = getSysvar('VCFLATHIDDEN', 1) === 1, featureAngle = getSysvar('VCHLRANGLE', 30), client = null, signal = null } = {}) {
   const H = await import('../hlr.js');
   const input = await flatshotInput(doc);
   if (input.tris.length < 9 && input.lines.length < 6) return { ok: false, msg: t('FLATSHOT: 3B geometri yok'), ids: [] };
@@ -149,6 +151,7 @@ export async function flatshotCommand(doc, view, { insert = null, hidden = getSy
   if (!ents.length) return { ok: false, msg: t('FLATSHOT: görünüşte kenar yok'), ids: [], res };
   ensureLayer(doc, H.FLAT_LAYER, '#ffffff');
   if (hidden) ensureLayer(doc, H.HIDDEN_LAYER, '#a0a0a0', { lt: 'HIDDEN' });
+  if (isAborted(signal)) return cancelled('FLATSHOT');
   const ids = doc.addEntities('FLATSHOT', ents);
   return {
     ok: true, ids, res,
@@ -264,8 +267,8 @@ registerTool('section2d', (ed) => {
     },
     finish() { if (o.plane && !o.busy) tt.run(null); else if (!o.busy) ed.finishTool(t('KESIT2B iptal edildi')); },
     run(ins) {
-      o.busy = true; ed.setPrompt(t('KESIT2B — hesaplanıyor…'));
-      section2dCommand(doc, o.plane, { insert: ins }).then((r) => { ed.finishTool(); report(ed, r); }, (err) => { ed.finishTool(); ed.app.message('KESIT2B: ' + (err?.message || err), true); });
+      o.busy = true;
+      runSolidJob(ed, tt, 'KESIT2B', (signal) => section2dCommand(doc, o.plane, { insert: ins, signal }), report);
     },
     preview(ctx, r, c) { if (!o.plane && o.pts.length === 1) linePath(ctx, r, [o.pts[0], c]); },
   };
@@ -302,8 +305,8 @@ registerTool('flatshot', (ed) => {
       tt.run(null);
     },
     run(ins) {
-      o.busy = true; ed.setPrompt(t('FLATSHOT — gizli çizgiler hesaplanıyor…'));
-      flatshotCommand(doc, o.view, { insert: ins }).then((r) => { ed.finishTool(); report(ed, r); }, (err) => { ed.finishTool(); ed.app.message('FLATSHOT: ' + (err?.message || err), true); });
+      o.busy = true;
+      runSolidJob(ed, tt, 'FLATSHOT', (signal) => flatshotCommand(doc, o.view, { insert: ins, signal }), report, { stop: () => { hlrClient?.terminate(); hlrClient = null; } });
     },
   };
   return tt;

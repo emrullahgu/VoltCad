@@ -500,7 +500,7 @@ registerCommand(['DONDUR3B', 'REVOLVE', 'REV', 'DÖNDÜR3B'], 'solidRevolve');
 registerCommand(['KATIBIRLESIM', 'SOLIDUNION', 'KATIBİRLEŞİM'], 'solidUnion');
 registerCommand(['KATICIKAR', 'SOLIDSUBTRACT', 'KATIÇIKAR'], 'solidSubtract');
 registerCommand(['KATIKESISIM', 'SOLIDINTERSECT', 'KATIKESİŞİM'], 'solidIntersect');
-registerMenuItem({ label: t('3B katı: Profili ekstrüzyonla katı yap (KATIEXTRUDE)'), kbd: 'KATIEXTRUDE', run: () => getHost().editor.run('KATIEXTRUDE') });
+registerMenuItem({ label: t('3B katı: Profili ekstrüzyonla katı yap (EXTRUDE)'), kbd: 'EXTRUDE', run: () => getHost().editor.run('EXTRUDE') });
 registerMenuItem({ label: t('3B katı: Profili döndür (DONDUR3B / REVOLVE)'), kbd: 'REVOLVE', run: () => getHost().editor.run('REVOLVE') });
 registerMenuItem({ label: t('3B katı: Birleşim (UNION)'), kbd: 'UNI', run: () => getHost().editor.run('KATIBIRLESIM') });
 registerMenuItem({ label: t('3B katı: Fark (SUBTRACT)'), kbd: 'SU', run: () => getHost().editor.run('KATICIKAR') });

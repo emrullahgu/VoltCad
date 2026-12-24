@@ -198,6 +198,12 @@ export { VISUAL_STYLES };
 const FOV = 45;
 const EDGE_DARK = 0x101418;
 
+/** Tamponların yerel orijini: ilk dolu dizinin ilk köşesi (tam sayıya yuvarlı) */
+export function originOf(maps) {
+  for (const m of maps) for (const a of m.values()) if (a.length >= 3) return [Math.round(a[0]) || 0, Math.round(a[1]) || 0, Math.round(a[2]) || 0];
+  return [0, 0, 0];
+}
+
 export class Viewer3D {
   constructor(container, renderer2d) {
     this.r2 = renderer2d;
@@ -251,7 +257,16 @@ export class Viewer3D {
     Object.assign(this.ortho, { left: -h * a, right: h * a, top: h, bottom: -h });
     this.ortho.updateProjectionMatrix();
   }
-  build(doc) {
+  /** Çizim değişince modeli yeniden kurar; kamera, hedef ve yakınlaştırma korunur (src/ext/view3dcmds.js) */
+  refresh(doc = this.doc) { return this.build(doc, { keep: true }); }
+  /** arr (dünya, Float64) → GPU tamponu: köşeler this.origin'e göre yazılır (Float32 UTM ölçeğinde ~0,5 birim yuvarlardı) */
+  _rel(arr) {
+    const [ox, oy, oz] = this.origin, f = new Float32Array(arr.length);
+    for (let i = 0; i < f.length; i += 3) { f[i] = arr[i] - ox; f[i + 1] = arr[i + 1] - oy; f[i + 2] = arr[i + 2] - oz; }
+    return new THREE.BufferAttribute(f, 3);
+  }
+  build(doc, { keep = false } = {}) {
+    keep = keep && this.doc === doc && !!this.box && !this.box.isEmpty();
     this.doc = doc;
     // önceki modelin GPU kaynaklarını bırak
     for (const o of this.group.children) { o.geometry?.dispose(); for (const m of new Set([o.material, o.userData?.lam, o.userData?.hid])) m?.dispose?.(); }
@@ -264,18 +279,21 @@ export class Viewer3D {
       return displayColor(hex, dark);
     };
     const data = collect3D(doc, colorOf);
-    const seg = (arr, col) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: col })); l.userData.col = col; this.group.add(l); return l; };
+    this.origin = originOf([data.faces, data.edges, data.lines]);
+    this.group.position.set(...this.origin);
+    const seg = (arr, col) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', this._rel(arr)); const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: col })); l.userData.col = col; this.group.add(l); return l; };
     for (const [col, arr] of data.lines) seg(arr, col);
     this.edgeLines = [...data.edges].map(([col, arr]) => seg(arr, col));
     this.meshes = [];
     const off = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, side: THREE.DoubleSide };
     this._secPrep(data.faces); // d3b/section3d
     for (const [col, arr] of data.faces) {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals();
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', this._rel(arr)); g.computeVertexNormals();
       const mesh = new THREE.Mesh(g);
       mesh.userData = { col, lam: new THREE.MeshLambertMaterial({ color: col, ...off }), hid: new THREE.MeshBasicMaterial({ color: this.bg, ...off }) };
       this.group.add(mesh); this.meshes.push(mesh);
     }
+    this.group.updateMatrixWorld(true);
     this.box = new THREE.Box3().setFromObject(this.group);
     // görünüme sığdırma: XY'de 2B "tümünü göster" ile aynı aykırı-dışlamalı sınırlar (perf.robustExtents); çok uzaktaki
     // tek blok/nesne (ör. samples/example_2018.dwg 'bloko') modeli noktaya küçültmesin. Z aralığı tüm modelden.
@@ -293,8 +311,9 @@ export class Viewer3D {
     this.setStyle(this.style, false);
     this._applyClip(false); // d3b/section3d: Z ya da keyfi düzlem korunur (kesit dikdörtgeni/kapakları burada kurulur)
     this.tools?.onBuild();
-    this.view('iso');
+    if (keep) this._clipDepth(size); else this.view('iso');
     this._addon('onBuild');
+    this.render();
     return data.stats;
   }
   /** Görsel stil: wire | shaded | shadedEdges | hidden */
@@ -414,25 +433,29 @@ export class Viewer3D {
       const byCol = new Map();
       for (const c of r.caps) { const col = S.col[c.tri] || '#888888'; let a = byCol.get(col); if (!a) byCol.set(col, (a = [])); for (const v of c.pos) a.push(v); }
       for (const [col, arr] of byCol) {
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', this._rel(arr));
         const c3 = new THREE.Color(col).lerp(new THREE.Color(0xd8452e), 0.45); // kesit yüzü: nesne rengi kırmızıya çekilir
         this.section.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c3, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })));
+        this.section.children.at(-1).position.set(...this.origin);
       }
       if (r.segments.length) {
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(r.segments, 3));
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', this._rel(r.segments));
         this.section.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: EDGE_DARK })));
+        this.section.children.at(-1).position.set(...this.origin);
       }
       this.sectionArea = r.area;
     } catch (err) { console.warn('Kesit kapağı', err); }
+  }
+  _clipDepth(size) {
+    for (const c of [this.persp, this.ortho]) { c.near = size / 1000; c.far = size * 100; c.updateProjectionMatrix(); }
   }
   view(kind) {
     const fit = this.fitBox || this.box;
     const b = fit && !fit.isEmpty() ? fit : new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(100, 100, 100));
     const c = b.getCenter(new THREE.Vector3()), size = b.getSize(new THREE.Vector3()).length() || 100;
-    const dir = { iso: [-1, -1, 0.9], top: [0, -0.0001, 1], front: [0, -1, 0], back: [0, 1, 0], right: [1, 0, 0], left: [-1, 0, 0], isoNE: [1, 1, 0.9], isoSE: [1, -1, 0.9], isoNW: [-1, 1, 0.9] }[kind] || [-1, -1, 0.9];
+    const dir = { iso: [-1, -1, 0.9], top: [0, -0.0001, 1], bottom: [0, -0.0001, -1], front: [0, -1, 0], back: [0, 1, 0], right: [1, 0, 0], left: [-1, 0, 0], isoNE: [1, 1, 0.9], isoSE: [1, -1, 0.9], isoNW: [-1, 1, 0.9] }[kind] || (Array.isArray(kind) ? (kind[0] || kind[1] ? kind : [0, -0.0001, kind[2]]) : null) || [-1, -1, 0.9];
     const v = new THREE.Vector3(...dir).normalize();
-    this.persp.near = size / 1000; this.persp.far = size * 100; this.persp.updateProjectionMatrix();
-    this.ortho.near = size / 1000; this.ortho.far = size * 100; this.ortho.zoom = 1;
+    this._clipDepth(size); this.ortho.zoom = 1;
     this.orthoH = size * 1.1 * 2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     this._fitOrtho();
     this.camera.position.copy(c.clone().add(v.multiplyScalar(size * 1.1)));
