@@ -16,7 +16,8 @@ export const imgOrigin = (e) => e.position || e.insertionPoint;
 export const imgU = (e) => e.uPixel || e.uVector;
 export const imgV = (e) => e.vPixel || e.vVector;
 /** Dosyadan (referansla) gelen resim mi (gömülü altlık _src değil) */
-export const isRaster = (e) => e?.type === 'IMAGE' && !e._src;
+export const isRaster = (e) => (e?.type === 'IMAGE' && !e._src) || (e?.type === 'PDFUNDERLAY' && !!e.uPixel); // r6: PDF altlığı aynı alanları taşır (pdfunder.js)
+export const isImageRef = (e) => e?.type === 'IMAGE' && !e._src;
 /** Geometrisi çizilip yazılabilir mi */
 export function validImage(e) {
   const s = e?.imageSize;
@@ -38,6 +39,22 @@ export function clipPixels(e) {
   const l = path[path.length - 1];
   if (l[0] === path[0][0] && l[1] === path[0][1]) path = path.slice(0, -1);
   return path.length >= 3 ? path : null;
+}
+export const isPdfUnderlay = (e) => e?.type === 'PDFUNDERLAY' && !!e.uPixel && !!e.imageSize; // ayrıntı: pdfunder.js
+/** Sınır sayfanın tamamından farklı mı (kapalı kırpma da saklanır) */
+export function hasClip(e) {
+  const r = clipPixels(e), { x: W, y: H } = e.imageSize || {};
+  if (!r) return false;
+  if (e.clipping) return true;
+  return !(r.length === 4 && r.every(([x, y]) => (Math.abs(x + 0.5) < 1e-6 || Math.abs(x - W + 0.5) < 1e-6) && (Math.abs(y + 0.5) < 1e-6 || Math.abs(y - H + 0.5) < 1e-6)));
+}
+const r6 = (v) => Math.round(v * 1e6) / 1e6; // sayfa boyu öğrenilince kaydırılan kırpmanın yuvarlama farkı değişiklik sayılmasın
+/** İçerik özeti için sayfa boyundan bağımsız görünüm (src/dxfident.js): PDF'in bulunması nesneyi "değişmiş" yapmasın */
+export function underlayIdentity(e) {
+  if (!isPdfUnderlay(e)) return e;
+  const { imageSize, clippingBoundaryPath, countBoundaryPoints: _n, _und, ...r } = e, { sz: _s, ...u } = _und || {};
+  const clip = hasClip(e) ? clippingBoundaryPath.map((p) => ({ x: r6(p.x), y: r6(imageSize.y - p.y) })) : null;
+  return { ...r, _und: u, clip };
 }
 /** Piksel → dünya (varlığın kendi düzleminde) */
 export function pixelToWorld(e, px, py) {
@@ -78,7 +95,9 @@ export function keyholePath(W, H, hole) {
 
 const clampPct = (v, d) => (Number.isFinite(+v) && v != null ? Math.min(100, Math.max(0, Math.round(+v))) : d);
 /** Parlaklık / karşıtlık / soldurma (varsayılan 50 / 50 / 0) */
-export const adjustOf = (e) => ({ b: clampPct(e.brightness, 50), c: clampPct(e.contrast, 50), f: clampPct(e.fade, 0) });
+export const adjustOf = (e) => (e.type === 'PDFUNDERLAY' // PDF altlığında karşıtlık 100 = değişiklik yok (AutoCAD)
+  ? { b: 50, c: clampPct(e.contrast, 100) / 2, f: clampPct(e.fade, 0), mono: e._und?.mono ? 1 : 0, bg: e._und?.bg ? 1 : 0 }
+  : { b: clampPct(e.brightness, 50), c: clampPct(e.contrast, 50), f: clampPct(e.fade, 0) });
 /** 256 girişli renk tablosu; değişiklik yoksa null. AutoCAD'in kesin formülü yayımlanmadı: doğrusal yaklaşım */
 export function adjustLut(b = 50, c = 50) {
   if (b === 50 && c === 50) return null;
@@ -86,6 +105,22 @@ export function adjustLut(b = 50, c = 50) {
   const t = new Uint8ClampedArray(256);
   for (let i = 0; i < 256; i++) t[i] = Math.round((i - 127.5) * k + 127.5 + add);
   return t;
+}
+
+/** Renk ayarı gerekli mi: LUT, tek renk (PDF altlığı) ya da koyu zemine uydurma */
+export const needsAdjust = (a, dark = false) => !!a && (!!adjustLut(a.b, a.c) || !!a.mono || (!!a.bg && dark));
+/** RGBA dizisini yerinde değiştirir. bg + koyu zemin: açıklık ters çevrilir, renk tonu korunur (siyah çizgi beyaz görünür) */
+export function adjustPixels(a, adj, dark = false) {
+  const lut = adjustLut(adj.b, adj.c), inv = !!adj.bg && dark;
+  for (let i = 0; i < a.length; i += 4) {
+    if (!a[i + 3]) continue;
+    let r = a[i], g = a[i + 1], b = a[i + 2];
+    if (lut) { r = lut[r]; g = lut[g]; b = lut[b]; }
+    if (adj.mono) r = g = b = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+    if (inv) { const d = 255 - Math.max(r, g, b) - Math.min(r, g, b); r += d; g += d; b += d; }
+    a[i] = r; a[i + 1] = g; a[i + 2] = b;
+  }
+  return a;
 }
 
 /** Yolun dosya adı (iki ayırıcı da) */

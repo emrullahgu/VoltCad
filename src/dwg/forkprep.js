@@ -73,10 +73,11 @@ const ACIS_TEXT = new Set(['3DSOLID', 'REGION', 'BODY', 'SURFACE', 'EXTRUDEDSURF
 
 /**
  * DXF 2004 metnini LibreDWG (dxf2dwg, R2000) için hazırlar.
+ * keep: çıkarılmayacak türler (yalnız okuma örneği üretmek için; uygulama PDF altlığını çerçeve olarak yazar, src/raster/pdfdwg.js)
  * @returns {{text:string, report:{handleMap:Object, droppedObjects:Object, arcDims:number, minserts:number, splines:number,
  *   mtexts:number, addedLayers:string[], dimstyle:string|null}}}
  */
-export function prepareDxfForDwg(text) {
+export function prepareDxfForDwg(text, { keep: allow = [] } = {}) {
   let P = parseDxfPairs(text);
   const report = { handleMap: {}, droppedObjects: {}, arcDims: 0, minserts: 0, splines: 0, mtexts: 0, chains: 0, addedLayers: [], dimstyle: null };
 
@@ -87,7 +88,7 @@ export function prepareDxfForDwg(text) {
     for (const r of dxfRecords(P)) {
       if (r.section !== 'ENTITIES' && r.section !== 'BLOCKS') continue;
       const sub = r.type === 'VERTEX' || r.type === 'SEQEND' || r.type === 'ATTRIB';
-      if (!sub) on = r.type !== 'SECTION' && r.type !== 'ENDSEC' && dwgDropped(r.type);
+      if (!sub) on = r.type !== 'SECTION' && r.type !== 'ENDSEC' && dwgDropped(r.type) && !allow.includes(r.type);
       if (!on) continue;
       if (!sub) T[r.type] = (T[r.type] || 0) + 1;
       for (let i = last; i < r.s; i++) keep.push(P[i]);

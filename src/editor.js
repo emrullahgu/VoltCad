@@ -98,7 +98,7 @@ export const COMMANDS = {
   I: 'insert', INSERT: 'insert', EKLE: 'insert',
   PLOT: 'plot', PRINT: 'plot', YAZDIR: 'plot',
   PANO: 'panel', PANEL: 'panel', TEKHAT: 'panel', METRAJ: 'boq', BOQ: 'boq', KESIF: 'boq', DEVRE: 'circuit', LINYE: 'circuit', DEVREATA: 'circuit', RAPOR: 'elreport', HESAPRAPORU: 'elreport', ANTET: 'titleblock', TITLEBLOCK: 'titleblock',
-  IMAGE: 'image', IMAGEATTACH: 'image', RESIM: 'image', ALTLIK: 'image',
+  IMAGE: 'imageattachref', IMAGEATTACH: 'imageattachref', RESIM: 'imageattachref', ALTLIK: 'image', // r6: dosya başvurusu (src/ext/images.js); ALTLIK: gömülü
   AYD: 'light', AYDINLATMA: 'light', LUX: 'light',
   DR: 'draworder', DRAWORDER: 'draworder',
   S: 'stretch', STRETCH: 'stretch', ESNET: 'stretch',
@@ -656,6 +656,7 @@ export class Editor {
       const it = doc.items.get(id), b = pickBox(it);
       if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
       if (!doc.isVisible(it) || skip?.has(id)) continue;
+      if (this.underSnap && it.e.type === 'PDFUNDERLAY') for (const n of this.underSnap.shapes(it.e, x, y, tol)) out.push({ ...n, id, sid: `${id}:u${n.i}`, blk: true }); // r6
       let shapes = it.prims ? SHAPE_CACHE.get(it.prims) : undefined;
       if (shapes === undefined) { shapes = S.itemShapes(it.e, doc.blocks); if (it.prims) SHAPE_CACHE.set(it.prims, shapes); }
       // şekil yoksa (desteklenmeyen tür, XCLIP, sınırı aşan blok) tessellate edilmiş parçalar — kapalı/donuk katmandakiler hariç
@@ -678,6 +679,7 @@ export class Editor {
       const it = doc.items.get(id), b = pickBox(it);
       if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
       if (!doc.isVisible(it) || skip?.has(id)) continue;
+      if (this.underSnap && it.e.type === 'PDFUNDERLAY') for (const s of this.underSnap.points(it.e, x, y, tol, (k) => !on || on(k))) cands.push(s); // r6: PDF altlığındaki çizgiler (src/raster/pdfsnap.js)
       let over = null; // r6: INS nesnenin üzerindeyken uzaktan da önerilir (AutoCAD: yazıya ya da bloğa dokunmak yeter)
       for (const s of this.snapsOf(it)) {
         if ((on && !on(s.k)) || (rot && s.k === 'quad') || (s.layer != null && !doc.primVisible(s))) continue;

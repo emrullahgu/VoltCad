@@ -2,9 +2,9 @@
 // Kaynaktaki IMAGEDEF / RASTERVARIABLES kaydı yerinde kalır (tutamaç, reaktörler, uzantı sözlüğü, XDATA); yalnız değişen grup değeri yazılır.
 import { decodeU, normH, recVal } from '../dxf/sourcedoc.js';
 
-export const RASTER_OBJ = new Set(['IMAGEDEF', 'RASTERVARIABLES']);
-const CODES = { IMAGEDEF: [1, 10, 20, 11, 21, 280, 281], RASTERVARIABLES: [70, 71, 72] };
-const same = (c, a, b) => (c === 1 ? decodeU(a) === decodeU(b) : Number(a) === Number(b) || Math.abs(a - b) <= 1e-12 * Math.max(Math.abs(a), Math.abs(b)));
+export const RASTER_OBJ = new Set(['IMAGEDEF', 'RASTERVARIABLES', 'PDFDEFINITION']);
+const CODES = { IMAGEDEF: [1, 10, 20, 11, 21, 280, 281], RASTERVARIABLES: [70, 71, 72], PDFDEFINITION: [1, 2] };
+const same = (c, a, b) => (c <= 2 ? decodeU(a) === decodeU(b) : Number(a) === Number(b) || Math.abs(a - b) <= 1e-12 * Math.max(Math.abs(a), Math.abs(b)));
 
 /** Değişen gruplar pe'ye (kaynak satır düzenlemeleri) yazılır; değişiklik varsa true */
 export function patchRasterObj(S, si, F, fi, pe) {
@@ -25,7 +25,7 @@ export function patchRasterObj(S, si, F, fi, pe) {
 }
 
 /** Ayrılan tanım yeniden kullanılıyor mu (ör. ayırdıktan sonra yapıştırılan aynı resim) */
-export const defInUse = (F, M, h) => F.recs.some((r) => r.type === 'IMAGEDEF' && r.h && M.get(r.h) === h);
+export const defInUse = (F, M, h) => F.recs.some((r) => (r.type === 'IMAGEDEF' || r.type === 'PDFDEFINITION') && r.h && M.get(r.h) === h);
 
 /** Kaydı kaynaktan aynen kalan IMAGE başka tanıma geçtiyse (aynı adlı iki resim) yalnız 340 grubu değişir */
 export function relinkImages({ S, F, M, mapH, pe, drop, repl }) {

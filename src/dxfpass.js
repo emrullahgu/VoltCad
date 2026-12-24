@@ -41,6 +41,8 @@ import { OrderScan, placeRaw } from './dxf/raworder.js'; // dosya uyumu: ham var
 import { isOldMesh, markMesh, markMeshSub } from './dxf/r12poly.js'; // dosya uyumu: R12 ağları
 import { codepageLabel, decodeDxfBytes } from './dxf/codepage.js';
 export { codepageLabel };
+import { restorePdfFrames } from './raster/pdfdwg.js';
+import { adoptPdfUnderlays, link as pdfLink } from './raster/pdfunder.js';
 
 export const PASS_VERSION = 1;
 export const passOptions = { enabled: true, mleader: () => true }; // mleader: MLEADERDXF = 1 (src/ext/dxfpass.js)
@@ -643,6 +645,7 @@ export function applyPassthrough(db, doc, opts = {}) {
   const natCtx = nat && { nat, styles: new Map((db.dimstyles || []).filter((d) => d?.name).map((d) => [up(d.name), d])) };
   doc._acdsSab = null; // Ü2.10b: kaynağın ACDSDATA bölümündeki SAB'ler (R2013+ yaması)
   if (pass) for (const x of Object.values(pass.ents)) if (typeof x?.sab === 'string') (doc._acdsSab ||= new Set()).add(x.sab);
+  if (nat?.pdf?.length) doc._pdfDefs = nat.pdf; else delete doc._pdfDefs; // r6: DWG'deki PDF altlığı tanımları
   doc._passNod = null; // u2-1-ole: kök sözlük girdileri (yalnız DXF kaynağı)
   if (pass?.nod && pass.objs) {
     const keys = {}, objs = {}, cls = {};
@@ -760,6 +763,8 @@ export function applyPassthrough(db, doc, opts = {}) {
     for (const r of Object.values(p.objs || {})) { const t = up(r?.[0]?.[1]); if (pass?.classes?.[t]) (p.cls ||= {})[t] = pass.classes[t]; }
     touched.push(v);
   }
+  restorePdfFrames(touched); // r6: DWG R2000'e çerçeve olarak yazılmış altlık geri kurulur (src/raster/pdfdwg.js)
+  adoptPdfUnderlays(doc, touched); // r6: PDF altlıkları yerel nesne olur (src/raster/pdfunder.js)
   for (const e of touched) {
     const p = e._pass;
     if (p.rec && !p.xd && !p.objs) continue; // yalnız yerel kayıt: VoltCAD'in kendi okuduğu nesne
@@ -865,6 +870,9 @@ function planNod(w, st) {
   if (nod?.objs && passOptions.enabled) planTree(nod.objs, w, st.nodMap);
   return st.nodMap;
 }
+
+/** r6: kök sözlük ağacındaki özgün nesnenin bu yazımdaki tutamacı (ham varlıkların işaretçileriyle aynı); yoksa null */
+pdfLink.nod = (w, h) => (w.doc?._passNod && passOptions.enabled ? planNod(w, stateOf(w)).get(h) || null : null);
 
 /** Varlık düzeyi işaretçi: yazılmış nesnenin tutamacı, ya da korunacak (belgede var, şablonla çakışmayan) tutamaç */
 function resolveEntityPtr(v, w, st) {
@@ -1321,17 +1329,22 @@ function writeNod(w, st) {
   if (!rootH) return;
   const have = new Set();
   for (let i = ni + 1; i < ne; i++) if (P[i][0] === 3) have.add(up(P[i][1]));
-  const entries = [], roots = [];
+  const entries = [], roots = [], gone = new Set((w.doc?._raster?.removed || []).map(normH));
+  let objs = nod.objs;
   for (const [key, h] of Object.entries(nod.keys)) {
     if (have.has(up(key)) || !nod.objs[h] || dropObj(w, nod.objs[h])) continue;
-    if (up(key) === 'ACAD_IMAGE_DICT' && w.doc?._raster?.removed?.length) continue; // Ü2.4: son resim de ayrıldı; tanımı geri gelmesin
+    if (gone?.size && /^ACAD_(IMAGE_DICT|PDFDEFINITIONS)$/.test(up(key))) { // Ü2.4: ayrılan tanım geri gelmesin; öbür tanımlar kalır (r6)
+      const rec = nod.objs[h].filter((p, i, a) => !((p[0] === 3 && gone.has(normH(a[i + 1]?.[1]))) || ((p[0] === 350 || p[0] === 360) && a[i - 1]?.[0] === 3 && gone.has(normH(p[1])))));
+      if (!rec.some((p) => p[0] === 3)) continue;
+      objs = { ...objs, [h]: rec };
+    }
     roots.push(h);
     entries.push([3, enc(w, key)], [350, map.get(h) || h]);
   }
   if (!roots.length) return;
   const out = [];
   st.pclsAll = nod.pcls; // Ü2.7
-  emitTree(nod.objs, roots, map, () => rootH, nod.cls, w, st, out);
+  emitTree(objs, roots, map, () => rootH, nod.cls, w, st, out);
   P.splice(ne, 0, ...entries);
   appendObjects(w, out);
   st.stats.nod = roots.length;

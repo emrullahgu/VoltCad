@@ -17,6 +17,7 @@ import { readHatchSources } from './dwg/hatchread.js'; // r6: AutoCAD ilişkili 
 import { readAcdsSab } from './dwg/acds.js';
 import { gcFromLibredwg } from './gcdxf.js';
 import { xrefInfoFromLibredwg } from './xref.js';
+import { namePdfDefs } from './dwg/nativepdf.js'; // r6: DWG'deki PDF altlığı tanımları
 import { scanDxfImages, readDwgImages, applyImages } from './raster/read.js'; // Ü2.4: IMAGE / IMAGEDEF
 import { dwgSourceOf } from './dwg/inplace/source.js'; // Ü2.6: özgün DWG baytları (yerinde kayıt)
 import { attachDwgProxies, attachGraphicProxies, DWG_PROXY_VERSIONS } from './proxy/dwgproxy.js'; // Ü2.7
@@ -145,7 +146,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     ({ db, skipped, damaged } = convertHardened(lib, ptr, { dwg: !isDxf, linked: !isDxf && dwgVer <= 'AC1015' })); // Ü7: tek bozuk varlık açılışı düşürmez
     try { enrichTables(lib, ptr, db, Dwg_Object_Type); } catch { /* STYLE sabit yükseklik / LTYPE stil başvurusu okunamadı */ }
     if (!isDxf) { try { extractDwgAcis(lib, db); } catch { /* ACIS okunamadı */ } } // d2/dxfpass: 3DSOLID SAT (dwg_free öncesi)
-    if (!isDxf) { try { nat = readDwgNative(lib, ptr, Dwg_Object_Type); } catch { nat = null; } } // Ü2.10b: ölçü / LEADER / MLINE bütün alanlarıyla
+    if (!isDxf) { try { nat = readDwgNative(lib, ptr, Dwg_Object_Type); namePdfDefs(nat.pdf, db); } catch { nat = null; } } // Ü2.10b: ölçü / LEADER / MLINE bütün alanlarıyla
     if (nat?.dvars) { for (const d of db.objects?.DICTIONARY || []) for (const [key, v] of Object.entries(d?.entries || {})) if (/^cannoscale$/i.test(key)) nat.canno = nat.dvars[String(v?.value ?? v).replace(/^0+/, '').toUpperCase()]?.trim() || null; delete nat.dvars; }
     try { readHatchSources(lib, ptr, Dwg_Object_Type, db); } catch { /* ilişki okunamadı: tarama ilişkisiz */ }
     let ext = pass?.ext || null;

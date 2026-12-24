@@ -460,7 +460,7 @@ async function pageContent(doc, o) {
   if (imgReq.length) { // Ü4.6: görüntü çözümleme (src → {w, h, rgb|rgba|jpeg}); aynı kaynak bir kez gömülür
     const bySrc = new Map();
     for (const r of imgReq) {
-      const ik = r.prim.adj ? `${r.src}|${r.prim.adj.b}|${r.prim.adj.c}|${r.prim.adj.f}` : r.src; // Ü2.4: aynı dosya, farklı parlaklık
+      const ik = r.prim.adj ? `${r.src}|${r.prim.adj.b}|${r.prim.adj.c}|${r.prim.adj.f}|${r.prim.adj.mono || 0}` : r.src; // Ü2.4: aynı dosya, farklı parlaklık
       if (!bySrc.has(ik)) {
         let img = null;
         for (const fn of r.prim.raster ? [...(EXT.pdfImageResolvers || []), o.resolveImage] : [o.resolveImage, ...(EXT.pdfImageResolvers || []), EXT.resolvePlotImage]) {

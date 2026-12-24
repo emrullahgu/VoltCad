@@ -172,6 +172,7 @@ Aşağıdaki modüller Dalga 2'de eklendi (elektrik zekâsı, SIMARIS/EPLAN mant
 | Elektrik bağlantı grafiği (netgraph), etki analizi (ETKI) ve "şalteri aç" simülasyonu | [netgraph](docs/features/netgraph.md) |
 | Ağ modeli, işletme modları ve sistem topraklama tipi (Dalga 2c-4) | [netmodel](docs/features/netmodel.md) |
 | Seyrek karmaşık çözücü, çözücü işçisi, ağ dışa aktarımı ve doğrulama koşumu (Dalga 2e-3) | [netsolver](docs/features/netsolver.md) |
+| PDF altlığı (PDFUNDERLAY: çok sayfa, kırpma, karşıtlık / soldurma / tek renk, PDF katmanları), iki noktayla ölçekleme, resimden çizgi (r6) | [pdf-altlik](docs/features/pdf-altlik.md) |
 | PDFIMPORT iyileştirmeleri — inceleme düzeltmeleri | [pdfimport2-fix](docs/features/pdfimport2-fix.md) |
 | PDFIMPORT — PDF katmanları, yay/daire tanıma, çizgi kalınlığı ve yazı | [pdfimport2](docs/features/pdfimport2.md) |
 | İşçide geometri (GEOMWORKER) — inceleme düzeltmeleri | [perfworker-fix](docs/features/perfworker-fix.md) |

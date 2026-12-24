@@ -9,6 +9,7 @@ import { registry as EXT } from './ext-api.js';
 import { passOptions, rawHasData, passUnmodified, dynInsertKept, isForeignPass, rawBodyOf, mleaderBodyOf, dwgDropped } from './dxfpass.js';
 import { nativeKept } from './dxf/nativerec.js'; // Ü2.10b
 import { imageWritable, invertedLoss } from './raster/dxfimage.js'; // Ü2.4
+import { isPdfUnderlay, underlayLoss } from './raster/pdfunder.js';
 import { customInfo } from './proxy/custom.js';
 import { proxyEntities } from './proxy/display.js';
 import { keepsNative, styleLoss } from './table/dxf.js';
@@ -60,6 +61,7 @@ export function openReport(doc) {
     const t = e.type;
     if (!t) continue;
     if (isOle(e)) { add(t, oleInfo(e) ? 'placeholder' : 'hidden'); continue; }
+    if (isPdfUnderlay(e)) continue; // r6: yerel PDF altlığı (dosyası bulunamayanlar Dış referanslar paletinde)
     if (t === 'IMAGE') { if (!e._src && !imageWritable(e)) add(t, 'frame'); continue; } // Ü2.4: dosyası bulunamayan resimler ayrı listelenir (src/ext/images.js)
     if (t === 'ACAD_TABLE') { add(t, tableDrawable(e) ? 'grid' : 'hidden'); continue; } // bloğu çözülemeyen tablo (çözülen INSERT olur)
     if (DRAWN.has(t) || t === 'VIEWPORT') continue;
@@ -117,6 +119,7 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
     if ((t === 'MULTILEADER' || t === 'MLEADER') && !(mleaderNative && e._ml && !e._xf)) { bump(r.converted, t); continue; }
     if (p?.rec && nativeKept(e, dwg)) { if (!SAME.has(t)) bump(r.kept, t); continue; } // Ü2.10b: LEADER, MLINE, ölçüler kendi kaydıyla
     if (dwg && t === 'ARC_DIMENSION') { bump(r.converted, t); continue; }
+    if (isPdfUnderlay(e)) { bump(dwg || underlayLoss(e) ? r.converted : r.kept, t); continue; } // r6: DWG R2000'de çerçeve + geri kurma verisi (src/raster/pdfdwg.js)
     if (t === 'IMAGE' && imageWritable(e)) { bump(invertedLoss(e) ? r.converted : r.kept, t); continue; } // Ü2.4: ters kırpma R2010 öncesinde eşdeğer çokgen olur
     if (t === 'IMAGE' || t === 'WIPEOUT' || t === 'MLINE' || t === 'LEADER' || t === 'LARGE_RADIAL_DIMENSION') { bump(r.converted, t); continue; }
     if (t === 'INSERT' && e._tbl) { bump(keepsNative(e, doc, patch) ? r.kept : r.converted, 'ACAD_TABLE'); continue; } // r5/tablo: düzenlenen / yeni tablo blok olarak yazılır

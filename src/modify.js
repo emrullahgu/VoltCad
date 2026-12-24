@@ -470,7 +470,7 @@ function attText2(a, e) {
     ...(t.generationFlag ? { generationFlag: t.generationFlag } : {}), ...(ocsMatrix(a) ? { extrusionDirection: { ...normalOf(a) } } : {}) };
 }
 
-export const KEEP_WHOLE = new Set(['OLE2FRAME', 'OLEFRAME', 'IMAGE', 'WIPEOUT']);
+export const KEEP_WHOLE = new Set(['OLE2FRAME', 'OLEFRAME', 'IMAGE', 'PDFUNDERLAY', 'WIPEOUT']);
 /** Parçala (EXPLODE). attdefs: öznitelikler etiketleriyle ATTDEF olur (AutoCAD; EXPLODE komutu), yoksa görünür değerler TEXT */
 export function explodeEntity(doc, e, { attdefs = false } = {}) {
   const xp = EXT.exploders?.[e?.type]; // eklenti türleri (ext-api registerExploder, ör. yerel REGION)

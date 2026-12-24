@@ -157,7 +157,8 @@ kapalıysa (bit 4, AutoCAD) dolgular hiç alınmaz (`B`/`b` gibi dolgu + kontur 
 ## Sınırlar
 
 - Raster resimler, gölgeleme (shading) ve desenli dolgular alınmaz (resim altlık için `IMAGE`).
-- Kırpma yolları (`W n`) uygulanmaz: kırpılmış içerik tümüyle gelir.
+- Kırpma yolları (`W`, `W*`), form kutusu ve sayfa kutusu uygulanır (r6): dışarıda kalan çizgi, yay ve dolgu kesilir, dışarıdaki yazı alınmaz. Dikdörtgen
+  olmayan kırpma **çevreleyen dikdörtgeniyle** yaklaşık uygulanır; bu durumda biraz fazla içerik gelebilir. Kısmen dışarıda kalan yazı bütün gelir.
 - Saydamlık, uç/birleşim biçimi, gerçek yazı tipi alınmaz; yazılar varsayılan yazı stiliyle TEXT olur. SHX
   yazıların çizgi olarak çizildiği PDF'lerde yazı geometri olarak gelir (yazıya geri çevirme yok).
 - Ölçü, blok, tarama deseni gibi CAD anlamı PDF'te yoktur; yalnız geometri, katman ve görünüm bilgisi gelir.

@@ -259,7 +259,7 @@ async function importDialog(accept, filters) {
 $('#fileGroup').append(btnOpen, menu(btnImport, [
   { label: t('VoltCAD projesi aç (.vcad)…'), run: () => importDialog('.vcad', [{ name: t('VoltCAD projesi'), extensions: ['vcad'] }]) },
   { label: t('PDF içe aktar (vektörel → çizgi)…'), run: () => importDialog('.pdf', [{ name: 'PDF', extensions: ['pdf'] }]) },
-  { label: t('Resim / taranmış PDF altlık…'), kbd: 'IMAGE', run: () => imageDialog() },
+  { label: t('Resim / PDF altlığı ekle…'), kbd: 'IMAGE', run: () => editor.run('IMAGE') },
   { label: t('Koordinat dosyası (CSV / TXT)…'), run: () => importDialog('.csv,.txt', [{ name: t('Koordinat'), extensions: ['csv', 'txt'] }]) },
   { label: t('LISP / DCL yükle (.lsp, .dcl)…'), kbd: 'APPLOAD', run: () => importDialog('.lsp,.dcl', [{ name: 'AutoLISP / DCL', extensions: ['lsp', 'dcl'] }]) },
   { label: t('Script çalıştır (.scr)…'), kbd: 'SCRIPT', run: () => importDialog('.scr', [{ name: t('AutoCAD script'), extensions: ['scr'] }]) },
@@ -710,7 +710,7 @@ wrap.addEventListener('drop', async (e) => {
   // Ü5.7: dosya tutamağı (Chromium) bırakma olayı içinde istenir → Kaydet aynı dosyaya yazabilir; yoksa düz File
   const items = [...(e.dataTransfer.items || [])].filter((i) => i.kind === 'file'), files = [...e.dataTransfer.files];
   const got = !desktop && items.length && items[0].getAsFileSystemHandle ? items.map((i) => ({ f: i.getAsFile(), h: i.getAsFileSystemHandle().catch(() => null) })) : files.map((f) => ({ f, h: null }));
-  for (const { f, h } of got) { const fh = await h; if (f && fh?.kind !== 'directory') await openFile(f, fh || null); }
+  for (const { f, h } of got) { const fh = await h; if (f && fh?.kind !== 'directory') await (app.dropImage?.(f) || openFile(f, fh || null)); } // r6: resim → başvuru / gömme penceresi
 });
 
 // ?file=https://... ile uzak dosya açma (CORS izin veriyorsa)
@@ -939,7 +939,7 @@ async function attachImage(name, buffer, ext) {
   editor.run('imageplace');
   toast(pxWorld ? t('{name}: {w}×{hh} px — sol alt köşeyi tıklayın (gerçek ölçek)', { name, w, hh }) : t('{name}: {w}×{hh} px — sol alt köşe ve genişlik', { name, w, hh }));
 }
-app.imageDialog = imageDialog;
+app.imageDialog = imageDialog; app.attachImage = attachImage; app.ensureDrawing = ensureDrawing; // r6
 app.drawOrder = (where) => { if (!editor.sel.size) { toast(t('Önce nesne seçin'), true); return; } doc.reorder([...editor.sel], where); toast(where === 'back' ? t('En alta gönderildi') : t('En üste getirildi')); };
 
 // ---------- Aydınlatma (lümen yöntemi) ----------

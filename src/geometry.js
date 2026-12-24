@@ -757,7 +757,7 @@ export function tess(e, ctx, out) {
       if (e._ml?.ins?.name && ctx.blocks?.has?.(e._ml.ins.name)) tess({ ...e._ml.ins, type: 'INSERT', layer: e.layer, colorIndex: e.colorIndex ?? 256, ...(e.color != null ? { color: e.color } : {}) }, { ...ctx, m, depth: ctx.depth + 1 }, out); // d3b/annot: yerel MLEADER blok içeriği (devre balonu)
       break;
     }
-    case 'WIPEOUT': case 'IMAGE': {
+    case 'WIPEOUT': case 'IMAGE': case 'PDFUNDERLAY': {
       if (e.type === 'WIPEOUT') { // maske (src/wipeout.js): altındakileri zemin rengiyle örter; çerçeve isteğe bağlı
         const r = wipeoutRing(e);
         if (r) { fill([r], m, { t: 'wipe' }); if (e._frame !== false) pl(r, true); }

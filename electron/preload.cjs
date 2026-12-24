@@ -1,9 +1,10 @@
 // Masaüstü köprüsü: yalnızca dar ve güvenli bir API açılır
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('desktop', {
   isDesktop: true,
   openFile: (filters, opts) => ipcRenderer.invoke('open-file', filters, opts),
+  dropPath: (file) => { try { return webUtils.getPathForFile(file) || null; } catch { return null; } }, // r6: bırakılan resmin yolu (yalnız gerçek dosya nesnesi)
   openPath: (p) => ipcRenderer.invoke('open-path', p),
   saveFile: (opts) => ipcRenderer.invoke('save-file', opts),
   setState: (s) => ipcRenderer.send('set-state', s),

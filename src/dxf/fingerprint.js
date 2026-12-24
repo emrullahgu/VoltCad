@@ -4,6 +4,7 @@
 //   fingerprint  DXF kaynak yaması (patchwriter.js): contentHash gibi — kimlik alanları atılır, sayılar ~12 hane (40 anlamlı bit)
 //   strictPrint  DWG yerinde kayıt (dwg/inplace/plan.js): kayıpsız — sayılar tam duyarlıkta, null = alan yok, döngüde hata
 import { VOLATILE, VOLATILE_TOP } from '../dxfident.js';
+import { underlayIdentity } from '../raster/image.js';
 
 const LOOSE = { keys: new Map(), all: VOLATILE, strict: false, sub: null };
 let C = LOOSE; // geçerli kural kümesi
@@ -62,6 +63,7 @@ function walk(v, skip, depth) {
     return;
   }
   if (v instanceof Map) v = Object.fromEntries(v);
+  else if (v.type === 'PDFUNDERLAY') v = underlayIdentity(v); // r6: PDF bulununca öğrenilen sayfa boyu değişiklik değildir
   // alan sırasından bağımsız: her alanın özeti ayrı hesaplanıp toplanır
   const a = A, b = B;
   let sa = 0, sb = 0, n = 0;
