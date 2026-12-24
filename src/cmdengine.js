@@ -12,6 +12,9 @@ import { SYSVARS } from './sysvars.js';
 import { registry as EXT } from './ext-api.js';
 import { t } from './i18n.js';
 import { parseCoord, coordPoint } from './cmdline/coord.js';
+import { attdefList, planInsert } from './block/core.js';
+import { linearDim, autoRotation } from './smartdim.js';
+import { needsEditorCommand, isOptionWord } from './cmdline/scriptroute.js';
 import { SELECT_KW, allIds, lastId, groupIds } from './selectobj.js'; // Ü3.2
 import { matchKeyword } from './prompt.js';
 import { addArea } from './selection.js'; // Ü3.4
@@ -198,11 +201,18 @@ export class CommandEngine {
   props() { return this.ed.newEntityProps(); }
   add(label, ents) { return this.doc.addEntities(label, ents); }
 
+  /** Komutu düzenleyicide sürer (d2x/actrec geri dönüşü); düzenleyicisiz motorda false */
+  async drive(raw) {
+    for (const hk of EXT.scriptHooks || []) if (hk.fallback && await hk.fallback(raw, this)) return true;
+    return false;
+  }
+
   async exec(raw) {
     const name = raw.toUpperCase().replace(/^[_.]+/, '').replace(/^[_.]+/, '');
     const n = name.replace(/^-/, '');
     const ed = this.ed;
     for (const hk of EXT.scriptHooks || []) if (hk.pre && await hk.pre(raw, this)) return; // d2x/actrec: makro oynatma
+    if (needsEditorCommand(n, this.q) && await this.drive(raw)) return; // seçenekli kullanım: düzenleyicinin gerçek komutu
     switch (n) {
       case 'LINE': case 'L': {
         let prev = await this.point(null, t('İlk nokta: ')); const first = prev;
@@ -211,7 +221,9 @@ export class CommandEngine {
           if (this.isEnd(tk)) { this.q.shift(); return; }
           if (typeof tk === 'string' && /^[CcKk]$/.test(tk)) { this.q.shift(); this.add(t('Çizgi'), [{ type: 'LINE', ...this.props(), startPoint: xyz(prev), endPoint: xyz(first) }]); return; }
           const p = await this.point(prev, t('Sonraki nokta: '));
-          this.add(t('Çizgi'), [{ type: 'LINE', ...this.props(), startPoint: xyz(prev), endPoint: xyz(p) }]);
+          const ids = this.add(t('Çizgi'), [{ type: 'LINE', ...this.props(), startPoint: xyz(prev), endPoint: xyz(p) }]);
+          // sonraki LINE/ARC ilk istemde Enter ile buradan sürer (src/commands/draw.js)
+          if (this.host.app) this.host.app.lastSeg = { doc: this.doc, op: this.doc.undoStack?.at(-1), ids: ids || [], p: [p[0], p[1]], dir: Math.atan2(p[1] - prev[1], p[0] - prev[0]), arc: false };
           prev = p;
         }
       }
@@ -280,12 +292,14 @@ export class CommandEngine {
         return;
       }
       case 'ROTATE': case 'RO': {
-        const ids = await this.selection(); const b = await this.point(); const a = (await this.number(t('Açı: '))) * D2R;
+        const ids = await this.selection(); const b = await this.point(); if (isOptionWord(this.peek())) { this.q.unshift(new PickSet(ids), '', b); if (await this.drive(raw)) return; this.q.splice(0, 3); } // Kopya / Referans
+        const a = (await this.number(t('Açı: '))) * D2R;
         this.doc.transformIds(t('Döndür'), ids, mul(translate(b[0], b[1]), mul(rotate(a), translate(-b[0], -b[1]))));
         return;
       }
       case 'SCALE': case 'SC': {
-        const ids = await this.selection(); const b = await this.point(); const f = await this.number(t('Ölçek: '));
+        const ids = await this.selection(); const b = await this.point(); if (isOptionWord(this.peek())) { this.q.unshift(new PickSet(ids), '', b); if (await this.drive(raw)) return; this.q.splice(0, 3); } // Kopya / Referans
+        const f = await this.number(t('Ölçek: '));
         this.doc.transformIds(t('Ölçekle'), ids, mul(translate(b[0], b[1]), mul(scale(f, f), translate(-b[0], -b[1]))));
         return;
       }
@@ -347,15 +361,22 @@ export class CommandEngine {
         const xs = this.isEnd(this.peek()) ? (this.q.shift(), 1) : await this.number();
         const ys = this.isEnd(this.peek()) ? (this.q.shift(), xs) : await this.number();
         const rot = this.isEnd(this.peek()) ? (this.q.shift(), 0) : await this.number();
-        this.add(t('Blok ekle'), [{ type: 'INSERT', ...this.props(), name: bname, insertionPoint: xyz(p), xScale: xs, yScale: ys, zScale: xs, rotation: rot * D2R, columnCount: 1, rowCount: 1 }]);
+        const values = {}, blk = this.doc.blocks.get(bname);
+        // öznitelikler tanım sırasıyla sorulur; "" varsayılanı bırakır, belirteç kalmadıysa hepsi varsayılandır (ATTREQ 0: hiç sorulmaz)
+        if (+(SYSVARS.get('ATTREQ', { doc: this.doc, app: this.host.app, editor: ed }) ?? 1) !== 0) for (const a of attdefList(blk)) {
+          if (a.modes.constant || a.modes.preset) continue;
+          for (let k = a.modes.verify ? 2 : 1; k > 0 && this.q.length; k--) { const v = await this.text(a.prompt || a.tag); if (v !== '' && v != null) values[a.tag] = String(v); }
+        }
+        const plan = planInsert(this.doc, bname, { pt: p, sx: xs, sy: ys, sz: xs, rotation: rot * D2R, unitScale: false, values, props: this.props() });
+        if (plan.error) throw new LispError(plan.error);
+        plan.insert.insertionPoint.z = p[2] || 0;
+        this.add(t('Blok ekle'), plan.entities);
         return;
       }
-      case 'DIMLINEAR': case 'DLI': case 'DIMALIGNED': case 'DAL': {
+      case 'DIMLINEAR': case 'DLI': case 'DIMALIGNED': case 'DAL': { // düzenleyicisiz motor (düzenleyicide src/commands/dims.js)
         const p1 = await this.point(), p2 = await this.point(p1), c = await this.point(p2);
-        const aligned = n === 'DIMALIGNED' || n === 'DAL';
-        const rot = aligned ? 0 : Math.abs(c[1] - (p1[1] + p2[1]) / 2) >= Math.abs(c[0] - (p1[0] + p2[0]) / 2) ? 0 : Math.PI / 2;
-        const h = this.host.app?.dimTextHeight || this.host.app?.textHeight || ed.defaultTextHeight();
-        this.add(t('Ölçü'), [{ type: 'DIMENSION', _native: true, ...this.props(), dimensionType: aligned ? 1 : 0, rotationAngle: rot, subDefinitionPoint1: xyz(p1), subDefinitionPoint2: xyz(p2), definitionPoint: xyz(c), text: '', _dimTxt: h, _dimAsz: h, _prec: this.doc.units === 4 ? 0 : 2, _dsep: ',' }]);
+        const d = linearDim(p1, p2, c, { aligned: n === 'DIMALIGNED' || n === 'DAL', rot: autoRotation(p1, p2, c), props: { ...this.props(), ...ed.dimProps() } });
+        if (d) this.add(t('Ölçü'), [d]);
         return;
       }
       case 'ZOOM': case 'Z': {
