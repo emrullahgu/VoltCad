@@ -58,7 +58,10 @@ function circle3(ax, ay, bx, by, cx, cy) {
  * @returns {(object|undefined)[]} k. kirişin (k → k+1) eğrisi
  */
 export function arcRunsOf(pts, closed) {
-  const n = pts.length / 2, out = [];
+  // bulge'lı kapalı polyline'da son nokta ilkinin kopyasıdır (son kiriş sıfır boylu)
+  let n = pts.length / 2;
+  if (closed && n > 1 && hyp(pts[0] - pts[2 * n - 2], pts[1] - pts[2 * n - 1]) <= 1e-12 * (Math.abs(pts[0]) + Math.abs(pts[1]) + hyp(pts[2] - pts[0], pts[3] - pts[1]))) n--;
+  const out = [];
   if (n < 5) return out;
   const m = closed ? n : n - 1;
   const at = (i) => { const k = ((i % n) + n) % n; return [pts[2 * k], pts[2 * k + 1]]; };
@@ -72,7 +75,7 @@ export function arcRunsOf(pts, closed) {
     const t = Math.atan2((bx - ax) * (cy - by) - (by - ay) * (cx - bx), (bx - ax) * (cx - bx) + (by - ay) * (cy - by));
     if (!(Math.abs(t) > 1e-6 && Math.abs(t) <= maxTurn)) continue;
     const c = circle3(ax, ay, bx, by, cx, cy);
-    if (c) { c.s = Math.sign(t); c.tol = Math.max(1e-6 * c.r, 16 * M * Number.EPSILON / (t * t)); ci[i] = c; }
+    if (c) { c.s = Math.sign(t); c.t = Math.abs(t); c.tol = Math.max(1e-6 * c.r, 16 * M * Number.EPSILON / (t * t)); ci[i] = c; }
   }
   const same = (p, q) => !!p && !!q && p.s === q.s && Math.abs(p.r - q.r) <= p.tol + q.tol && hyp(p.x - q.x, p.y - q.y) <= p.tol + q.tol;
   // başlangıç: koşu sınırı (tamamı tek çemberse 0)
@@ -87,8 +90,9 @@ export function arcRunsOf(pts, closed) {
     if (e - q + 1 >= 3) { // en az 4 kiriş
       // koşunun başı, ortası ve sonundan geniş tabanlı çember (yuvarlama hatası küçük)
       const full = closed && e - q + 1 === n, i0 = s0 + q - 1, i1 = s0 + e + 1;
-      const third = full ? n / 3 : (i1 - i0) / 2;
-      const A = at(i0), B = at(Math.round(i0 + third)), D = full ? at(Math.round(i0 + 2 * third)) : at(i1);
+      // yarım turdan uzun yayda uçlar birbirine yaklaşır (tam turda çakışır): üç nokta 1/3 aralıkla
+      const wide = full || (e - q + 2) * ci[i].t > Math.PI, third = full ? n / 3 : (i1 - i0) / (wide ? 3 : 2);
+      const A = at(i0), B = at(Math.round(i0 + third)), D = wide ? at(Math.round(i0 + 2 * third)) : at(i1);
       const c = circle3(...A, ...B, ...D) || ci[i];
       const curve = circleCurve(c.x, c.y, c.r);
       for (let k = i0; k < i1 && k - i0 < m; k++) { const kk = ((k % n) + n) % n; if (!out[kk]) out[kk] = curve; }
@@ -198,7 +202,7 @@ function lineHits(s, o) {
 /** İki eğri kirişi: gerçek kesişimler → [ts, to, x, y] */
 function curveHits(s, o) {
   const A = s.c, B = o.c, out = [];
-  if (A === B) return out;
+  if (A === B && A.periodic) return out;
   const inR = (q, t) => { const lo = Math.min(q.ta, q.tb), hi = Math.max(q.ta, q.tb), e = (hi - lo) * 1e-9; return t >= lo - e && t <= hi + e; };
   if (A.circle && B.circle) {
     const dx = B.cx - A.cx, dy = B.cy - A.cy, d = hyp(dx, dy);
@@ -224,6 +228,21 @@ function curveHits(s, o) {
   const p = A.ev(t), q = B.ev(u);
   if (hyp(p[0] - q[0], p[1] - q[1]) <= 1e-9 * (A.size + B.size) && inR(s, t) && inR(o, u)) out.push([t, u, p[0], p[1]]);
   return out;
+}
+
+/** Kendini kesen spline: aynı eğrinin komşu olmayan iki kirişi (parametre aralıkları ayrık) */
+function selfPair(s, o) {
+  if (s.c.periodic) return false;
+  const gap = Math.max(Math.min(s.ta, s.tb), Math.min(o.ta, o.tb)) - Math.min(Math.max(s.ta, s.tb), Math.max(o.ta, o.tb));
+  return gap > 1e-6 * Math.abs(s.tb - s.ta);
+}
+/** İki eğri kirişinin ortak aralığında eğriler tol'dan yakın mı (aynı eğrinin iki gösterimi: kesişim noktası aranmaz) */
+function coincident(s, o, tol) {
+  const w = s.tb - s.ta, u = (x, y) => Math.max(0, Math.min(1, (parIn(s, x, y) - s.ta) / w));
+  const a = u(o[0], o[1]), b = u(o[2], o[3]);
+  if (Math.abs(b - a) < 0.05) return false;
+  for (const k of [a, (a + b) / 2, b]) { const p = s.c.ev(s.ta + w * k), q = o.c.ev(parIn(o, p[0], p[1])); if (hyp(p[0] - q[0], p[1] - q[1]) > tol) return false; }
+  return true;
 }
 
 /** İki doğru parçası kesişiyor mu */
@@ -272,7 +291,10 @@ export function splitExact(segs, eps = 0) {
       if (j === i || stamp[j] === i) return;
       stamp[j] = i;
       const o = segs[j];
-      if (Math.max(o[0], o[2]) < bx0 || Math.min(o[0], o[2]) > bx1 || Math.max(o[1], o[3]) < by0 || Math.min(o[1], o[3]) > by1 || o.c === s.c) return;
+      if (Math.max(o[0], o[2]) < bx0 || Math.min(o[0], o[2]) > bx1 || Math.max(o[1], o[3]) < by0 || Math.min(o[1], o[3]) > by1) return;
+      if (o.c === s.c && !selfPair(s, o)) return;
+      // elips/spline ile onun yay parçalı kopyası (BO polyline'ı, taramanın kendi sınırı) 10⁻⁶ mertebesinde ayrıdır: aynı eğri sayılır
+      const tolQ = o.c ? Math.max(tolP, 4e-6 * Math.max(s.c.size, o.c.size)) : tolP;
       let touched = false; // ucu eğri üstünde: kesişim zaten bu uçtur
       for (const [x, y] of [[o[0], o[1]], [o[2], o[3]]]) {
         if (x < bx0 || x > bx1 || y < by0 || y > by1) continue;
@@ -281,7 +303,7 @@ export function splitExact(segs, eps = 0) {
         if (!(u > 0 && u < 1)) continue;
         const p = s.c.ev(t);
         const dc = hyp(p[0] - x, p[1] - y);
-        if (dc > tolP) { if (dc <= sag) cut(i, u, p[0], p[1], t); continue; } // uç kirişle yay arasında: kiriş ucun öbür yanından geçmesin
+        if (dc > tolQ) { if (dc <= sag) cut(i, u, p[0], p[1], t); continue; } // uç kirişle yay arasında: kiriş ucun öbür yanından geçmesin
         cut(i, u, x, y, t); touched = true;
       }
       if (touched && !o.c) { // uçtan geçen doğru aynı kirişte ikinci bir noktada da kesebilir (küçük kesme): uzak kökler
@@ -290,6 +312,7 @@ export function splitExact(segs, eps = 0) {
       }
       if (o.c) {
         if (j < i || touched) return; // çift bir kez
+        if (coincident(s, o, tolQ)) return;
         const hits = curveHits(s, o);
         if (!hits.length && crosses(s, o)) { // kirişler kesişiyor, eğriler değmiyor (aralık < sagitta): kirişler eğriye yaklaştırılır
           for (const [q, k] of [[s, i], [o, j]]) for (const u of [0.25, 0.5, 0.75]) { const t = q.ta + (q.tb - q.ta) * u, p = q.c.ev(t); cut(k, u, p[0], p[1], t); }

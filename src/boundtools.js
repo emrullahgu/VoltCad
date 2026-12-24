@@ -63,7 +63,7 @@ export function collectSegments(doc, region, maxSegs = 40000) {
  * @returns {{V: number[][], adj: Map<number, number[]>, raw: Map<number, number>}} adj: açıya göre (CCW) sıralı komşular;
  *   sarkan kenarlar budanmış; raw: köşe → budamadan ÖNCEKİ bağlı bileşen numarası; segV: parça → ilk köşesi
  */
-export function planarGraph(segs, minEps = 0, maxCross = Infinity) {
+export function planarGraph(segs, minEps = 0, maxCross = Infinity, trackId = undefined) {
   segs = segs.filter((s) => Math.abs(s[2] - s[0]) + Math.abs(s[3] - s[1]) > 0);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const s of segs) { x0 = Math.min(x0, s[0], s[2]); y0 = Math.min(y0, s[1], s[3]); x1 = Math.max(x1, s[0], s[2]); y1 = Math.max(y1, s[1], s[3]); }
@@ -147,13 +147,14 @@ export function planarGraph(segs, minEps = 0, maxCross = Infinity) {
     (nb.get(p) || nb.set(p, new Set()).get(p)).add(q);
     (nb.get(q) || nb.set(q, new Set()).get(q)).add(p);
   };
-  const segV = new Map();
+  const segV = new Map(), track = []; // track: trackId nesnesinin yönlü kenarları [u, v] (tarama kırpma, src/hatchtrim.js)
   segs.forEach((s, i) => {
     const ts = [...new Set(params[i])].sort((p, q) => p - q);
     let prev = vertex(s[0] + (s[2] - s[0]) * ts[0], s[1] + (s[3] - s[1]) * ts[0]);
     segV.set(s, prev);
     for (let k = 1; k < ts.length; k++) {
       const cur = vertex(s[0] + (s[2] - s[0]) * ts[k], s[1] + (s[3] - s[1]) * ts[k]);
+      if (trackId !== undefined && s.id === trackId && prev !== cur) track.push([prev, cur]);
       addEdge(prev, cur, s.id); prev = cur;
     }
   });
@@ -173,7 +174,7 @@ export function planarGraph(segs, minEps = 0, maxCross = Infinity) {
     const [vx, vy] = V[v];
     adj.set(v, [...set].map((w) => ({ w, a: Math.atan2(V[w][1] - vy, V[w][0] - vx) })).sort((p, q) => p.a - q.a).map((o) => o.w));
   }
-  return { V, adj, eps, raw, segV, sourceOf: (p, q) => sources.get(edgeKey(p, q)) };
+  return { V, adj, eps, raw, segV, track, sourceOf: (p, q) => sources.get(edgeKey(p, q)) };
 }
 
 /** Komşuluk → köşe başına bağlı bileşen numarası */
@@ -254,9 +255,9 @@ const MAX_CROSS = 400000;
  * nested: adaların içindeki halkalar da döner (DXF 75 = 0 Normal: iç içe adalar sırayla boş/dolu; ring.depth 1, 2, …)
  * @returns {{outer:number[], islands:number[][], area:number, G:object}|null} halkalar CCW; area = dış − (birinci derinlik) adalar
  */
-export function regionFromSegments(segs, px, py, { islands = true, nested = false, minEps = 0 } = {}) {
+export function regionFromSegments(segs, px, py, { islands = true, nested = false, minEps = 0, trackId = undefined } = {}) {
   if (!segs || segs.length < 3) return null;
-  const G = planarGraph(segs, minEps, MAX_CROSS);
+  const G = planarGraph(segs, minEps, MAX_CROSS, trackId);
   if (G.tooMany) return { tooMany: true };
   if (!G.adj.size) return null;
   const cycles = faceCycles(G);
@@ -271,7 +272,7 @@ export function regionFromSegments(segs, px, py, { islands = true, nested = fals
   const outRing = simplifyRing(outer.ring, G.eps);
   if (outRing.length < 6) return null;
   Object.defineProperty(outRing, 'sources', { value: outer.sources });
-  const isl = [];
+  const isl = [], rawRings = [outer.ring]; // rawRings: sadeleşmemiş yönlü halkalar (bölge solda)
   if (islands) {
     const cand = cycles.filter((c) => c.area < -tiny && c.comp !== outer.comp && pointInRing(c.ring[0], c.ring[1], outer.ring));
     const box = cand.map((c) => ringBoxOf(c.ring));
@@ -285,6 +286,7 @@ export function regionFromSegments(segs, px, py, { islands = true, nested = fals
         if (!nested) return;
       }
       const r = simplifyRing(reverseRing(c.ring), G.eps);
+      if (depth === 1) rawRings.push(c.ring);
       if (r.length >= 6) {
         r.depth = depth;
         Object.defineProperty(r, 'sources', { value: c.sources });
@@ -293,7 +295,7 @@ export function regionFromSegments(segs, px, py, { islands = true, nested = fals
     });
   }
   const area = ringArea(outRing) - isl.reduce((s, r) => s + (r.depth === 1 ? ringArea(r) : 0), 0);
-  return { outer: outRing, islands: isl, area, G, outerV: outer.v0 };
+  return { outer: outRing, islands: isl, area, G, outerV: outer.v0, rawRings };
 }
 
 /** Belgede iç noktanın bölgesi (region: aranacak dünya dikdörtgeni, genelde görünür ekran) */
