@@ -135,6 +135,7 @@ registerAction('tableconvert', (ed) => {
 registerAction('tablestyle', async (ed) => {
   const H = getHost(), doc = ed.doc, main = doc._model || doc, s = styleTable(main), used = new Set();
   for (const d of [main, ...(main.layouts || []).map((L) => main.paperDoc(L))]) for (const it of d.items.values()) if (isTable(it.e)) used.add(up(it.e._tbl.style));
+  for (const b of main.blocks.values()) for (const e of b.entities || []) if (isTable(e)) used.add(up(e._tbl.style)); // blok içindeki tablolar
   const r = await openTableStyles(H, s, { textStyles: textStyles(main), used, fmt: short });
   if (r && applyTableStyles(doc, { cur: r.cur, tbl: r.tbl }, t('Tablo stilleri'), r.ren)) { H.renderer?.request?.(); ed.selectionChanged?.(); }
 });

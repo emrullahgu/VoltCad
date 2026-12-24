@@ -236,6 +236,18 @@ export function healTable(doc, e) {
   e.name = ensureTableBlock(doc, e._tbl);
   return true;
 }
+/** Geçerli stile göre çizilmemiş tablo bloklarını yeniler (stil geri alındı / uzaktan değişti: blok, eski stil geri gelmeden onarılmış olabilir). Yenilenen sayısı döner. */
+export function resyncTables(doc) {
+  const main = doc._model || doc, old = new Set();
+  let n = 0;
+  for (const d of [main, ...(main.layouts || []).map((L) => L._doc).filter(Boolean)]) for (const it of d.items.values()) {
+    const k = isTable(it.e) && d.blocks.get(it.e.name)?._tkey;
+    if (!k || k === tableKey(d, it.e._tbl).key) continue;
+    old.add(it.e.name); it.e.name = ensureTableBlock(d, it.e._tbl); d._build(it); n++;
+  }
+  if (n) pruneTableBlocks(main, old);
+  return n;
+}
 /** Stili kullanan tabloların yeni halleri (stil değişince): [{id, before, after}] */
 export function restyledTables(doc, names) {
   const set = new Set([...names].map((s) => String(s).toUpperCase())), out = [];

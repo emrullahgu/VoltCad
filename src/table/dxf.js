@@ -87,7 +87,7 @@ function parseCell(rec, s, e, ctx) {
   let text = '', inner = '', shown = '', nest = false, type = 1, w = 1, h = 1, fill = null, bg = null;
   for (let i = s; i < e; i++) {
     const [c, v] = rec[i];
-    if (nest) { if (c === 304) nest = false; else if (c === 1 || c === 2) inner += v; else if (c === 302) shown = v; continue; }
+    if (nest) { if (c === 304) nest = false; else if (c === 1 || c === 2) inner += v; else if (c === 302 || c === 303) shown += v; continue; }
     if (c === 301) { nest = true; continue; }
     if (c === 171) type = int(v); else if (c === 175) w = int(v); else if (c === 176) h = int(v); else if (c === 1 || c === 2 || c === 3) text += v;
     else if (c === 145) { const d = ((Math.round((num(v) * 180) / Math.PI) % 360) + 360) % 360; if (d) x.rot = d; } else if (c === 344) x.fd = hx(v);
@@ -104,7 +104,7 @@ function parseCell(rec, s, e, ctx) {
     delete x.blk;
     x.t = dec(text || inner || shown);
     const f = x.fd && ctx.formula?.(x.fd);
-    if (f) { x.f = f; const p = ctx.prec?.(x.fd); if (p != null) x.dec = p; }
+    if (f) { x.f = f; const p = ctx.prec?.(x.fd); if (p != null) x.dec = p; const n = ctx.numFmt?.(x.fd); if (n) x.nf = { ...n }; }
   }
   if (!x.fd) delete x.fd;
   return x;
@@ -128,7 +128,7 @@ export function loadTables(db, doc) {
   const syms = P.nat?.syms || {}, byBr = new Map();
   for (const b of doc.blocks.values()) if (b.handle) byBr.set(hx(b.handle), b.name);
   const blockName = (h) => (syms[h]?.[0] === 'BLOCK_RECORD' ? syms[h][1] : byBr.get(h)) || null;
-  const ctx = { styleName: (h) => names.get(h), blockName, formula: (h) => P.tblObj?.fx?.[h], prec: (h) => P.tblObj?.pr?.[h] };
+  const ctx = { styleName: (h) => names.get(h), blockName, formula: (h) => P.tblObj?.fx?.[h], prec: (h) => P.tblObj?.pr?.[h], numFmt: (h) => P.tblObj?.nf?.[h] };
   const conv = (e) => {
     const rec = e?.type === 'ACAD_TABLE' && P.tbl[hx(e.handle)];
     if (!rec) return null;

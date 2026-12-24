@@ -1,6 +1,6 @@
 # Tablolar (TABLE, TABLEDIT, TABLESTYLE, TABLEEXPORT)
 
-Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancaları) · `src/ext/table.js` (komutlar) · `src/ui/tableeditor.js`, `src/ui/tablestyle.js` (pencereler). Testler: `tests/tablo-model.test.js`, `tests/tablo-dxf.test.js`, `tests/tablo-ui.test.js`, `tests/tablo-inceleme.test.js`.
+Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancaları) · `src/ext/table.js` (komutlar) · `src/ui/tableeditor.js`, `src/ui/tablestyle.js` (pencereler). Testler: `tests/tablo-model.test.js`, `tests/tablo-dxf.test.js`, `tests/tablo-ui.test.js`, `tests/tablo-inceleme.test.js`, `tests/tablo-inceleme2.test.js`.
 
 ## Komutlar
 
@@ -21,7 +21,7 @@ Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancalar�
 - Excel ile iki yönlü kopyala / yapıştır (sekmeyle ayrılmış; tırnaklı ve çok satırlı hücreler). Gerekirse satır ve sütun eklenir. Birleşik ya da kilitli hücreye düşen değerler yazılmaz ve sayısı bildirilir.
 - Düzenleyicide kopyalanan hücreler formül ve biçimiyle yapışır (başvurular kayar, kesilende kaymaz; kenarlık taşınmaz). Dışarıya görünen değerler gider.
 - Sayılar: ondalık ayırıcı tablodaki kesin yazımlardan bulunur (`2,5`, `1.250,00`); buna göre `1.250` virgüllü tabloda 1250'dir. Tabloda yalnız `1.250` gibi iki anlamlı sayılar varsa ayırıcı ondalık sayılır (1,25).
-- Formül: `=SUM(A1:A5)`, `AVERAGE`, `COUNT`, `MAX`, `MIN` (Türkçe `TOPLA`, `ORTALAMA`… da olur), dört işlem, `^`, ayraç. Başvurular satır / sütun eklenince ve silinince kayar. Hatalı ya da döngülü formül `####` gösterir. `=` ile başlayan düz metin `'=` diye yazılır.
+- Formül: `=SUM(A1:A5)`, `AVERAGE`, `COUNT`, `MAX`, `MIN` (Türkçe `TOPLA`, `ORTALAMA`… da olur), dört işlem, `^`, ayraç. Başvurular (`A1`, `A1:B5`, `B:B`) satır / sütun eklenince ve silinince kayar. Hatalı ya da döngülü formül `####` gösterir. `=` ile başlayan düz metin `'=` diye yazılır.
 - Boşluk yalnız binlik ayırıcı sayılır (`1 250,5`); `3 4` sayı değildir. Kilitli hücre içeren aralık birleştirilmez.
 - Pencerenin kendi geri al / yinele'si vardır. **Tamam** bütün değişikliği tek geri alma adımı olarak uygular. Kaydedilmemiş değişiklikte ilk Esc uyarır.
 
@@ -52,6 +52,8 @@ Başka bir program blok yazılarını değiştirirse XDATA'daki eski model kulla
 - DXF okuma ve hücre çizimi, depodaki tek AutoCAD tablosuyla (`samples/example_2000.dxf`, 20 × 9) karşılaştırıldı: çizgi toplamı ve yazı yerleri aynı. Birleşim, renk, kenarlık ve formül alanları yalnız elle kurulan örnekle sınandı. Yazılan dosya AutoCAD'de açılıp denenmedi.
 - Okunmayanlar: tablo geneline verilen hücre biçimleri (boşluk, yön ve gizli başlıklar okunur), hücrenin gerçek (RGB) rengi, veri bağlantıları. Blok tanımının içindeki ve aynalanmış ACAD_TABLE düzenlenebilir tabloya çevrilmez.
 - Başka programın DWG'sinden gelen tablo ilk düzenlemede çizgi ve yazılarından kurulur: yalnız yatay / düşey çizgili ızgaralar; formüller sonuç değeriyle gelir.
+- AutoCAD formül alanının sayı biçiminden hane sayısı, ön / son ek, çarpan, ayırıcılar ve sondaki sıfırlar okunur (tablo düzenlenince `12.50 kW` biçimi korunur); bilimsel, mimari ve kesirli gösterim ondalık yazılır.
+- Tablo stili değişince başka bir bloğun içindeki tablolar yeniden çizilmez (blok düzenlenince yenilenir).
 - Geçerli tablo stili (`CTABLESTYLE`) DXF'te saklanmaz.
 - XDATA nesne başına yaklaşık 16 KB'dir; büyük tablonun modeli blok içindeki nesnelere de dağıtılır (400 × 8 formüllü tabloyla DXF ve DWG'de sınandı). Başka bir bloğun içindeki tablonun modeli 12 KB'yi aşarsa DXF'te yalnız çizim kalır; `.vcad` etkilenmez.
 - Hücreler doğrudan tuvalde değil pencerede düzenlenir. 1000 satır × 10 sütunluk tabloda bir değişiklik yaklaşık yarım saniye sürer. Tek hücreli tutamaç ve tablo bölme (sayfalara ayırma) yoktur. Sayım tablosu (`COUNTTABLE`) kendiliğinden güncellendiği için düzenlenmez.

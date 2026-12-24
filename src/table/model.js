@@ -8,7 +8,7 @@
 // Hücre (bütün alanlar isteğe bağlı; olmayan alan stilden gelir):
 //   t metin (MTEXT kodlu) · f formül ('=SUM(A1:A5)'; t son hesaplanan değerdir) · al hizalama 1–9 · h yazı yüksekliği · st yazı stili ·
 //   c yazı rengi · bg zemin rengi (0: zemin yok) · rot açı (derece, 0/90/180/270) · b kenarlıklar {t,r,b,l: {v,w,c}} ·
-//   ms [satır, sütun] birleşik hücre boyu (sol üst hücrede) · dec ondalık hane · blk blok {name, k ölçek, auto} · lk kilit · fd kaynak FIELD tutamacı
+//   ms [satır, sütun] birleşik hücre boyu (sol üst hücrede) · dec ondalık hane · nf AutoCAD alanından sayı biçimi {p ön ek, s son ek, k çarpan, th binlik, ds ondalık ayırıcı, z sondaki sıfırlar yok} · blk blok {name, k ölçek, auto} · lk kilit · fd kaynak FIELD tutamacı
 // Renk: ACI sayısı (0 ByBlock, 256 ByLayer) ya da '#rrggbb'. Çizgi kalınlığı w: DXF 370 değeri (mm × 100; −1 ByLayer, −2 ByBlock, −3 varsayılan).
 import { evaluateFormula } from '../formula/deps.js';
 import { isErr } from '../formula/values.js';
@@ -198,6 +198,17 @@ export function formatNumber(v, dec, sep = '.') {
   if (/^-0(\.0*)?$/.test(s)) s = s.slice(1);
   return sep === ',' ? s.replace('.', ',') : s;
 }
+/** Formül sonucunun görünüşü: hane sayısı ve AutoCAD alan biçimi (nf). Başvuran formüller biçimsiz değeri okur. */
+function showNumber(v, x, sep) {
+  const F = x.nf;
+  if (!F) return formatNumber(v, x.dec, sep);
+  const ds = F.ds || sep;
+  let s = formatNumber(v * (F.k ?? 1), x.dec, '.');
+  if (F.z && s.includes('.') && !/e/i.test(s)) s = s.replace(/\.?0+$/, '');
+  let [a, b] = s.split('.');
+  if (F.th && F.th !== ds) a = a.replace(/\B(?=(\d{3})+$)/g, () => F.th);
+  return (F.p || '') + a + (b ? ds + b : '') + (F.s || '');
+}
 /** Formülleri yeniden hesaplar; hücre metinleri (t) yenilenir. Değişen hücre sayısı döner. */
 export function recalc(T) { return holdMerges(T, () => recalcNow(T)); }
 function recalcNow(T) {
@@ -238,7 +249,7 @@ function recalcNow(T) {
     const x = cellAt(T, r, c);
     if (!x?.f) continue;
     const v = value(r, c);
-    const s = v == null ? formatNumber(0, x.dec, sep) : typeof v === 'number' && Number.isFinite(v) ? formatNumber(v, x.dec, sep) : v === FAIL || typeof v === 'number' || isErr(v) ? FORMULA_ERROR : String(v === true ? 1 : v === false ? 0 : v);
+    const s = v == null ? showNumber(0, x, sep) : typeof v === 'number' && Number.isFinite(v) ? showNumber(v, x, sep) : v === FAIL || typeof v === 'number' || isErr(v) ? FORMULA_ERROR : String(v === true ? 1 : v === false ? 0 : v);
     const m = plainToMText(s);
     if (x.t !== m) { x.t = m; n++; }
   }
@@ -266,6 +277,8 @@ function evalOne(f, get, at, bounds) {
 /** ';' ya da Türkçe harf / ondalık virgül varsa önce Türkçe yazım, yoksa AutoCAD (İngilizce) yazımı */
 const localesOf = (f) => (/;|[ÇĞİÖŞÜçğıöşü]/.test(f) ? ['tr', 'en'] : ['en', 'tr']);
 
+/** Tüm sütun aralığı: A:A, $B:C */
+const WHOLE = /(^|[^\w.$:!])(\$?)([A-Za-z]{1,3}):(\$?)([A-Za-z]{1,3})(?![\w(:$!])/g;
 /** Satır / sütun ekleme-silmede formül başvurularını kaydırır. axis 'r' | 'c'; at: ilk etkilenen dizin; n > 0 ekleme, n < 0 silme */
 export function shiftRefs(f, axis, at, n) {
   const REF = /(\$?)([A-Za-z]{1,3})(\$?)(\d{1,5})(?::(\$?)([A-Za-z]{1,3})(\$?)(\d{1,5}))?(?![\w(])/g;
@@ -288,13 +301,17 @@ export function shiftRefs(f, axis, at, n) {
     const p = conv(c1, r1, c2 ? (back ? 2 : 1) : 0), q = c2 ? conv(c2, r2, back ? 1 : 2) : null;
     if (!p || (c2 && (!q || (back ? p[ax] < q[ax] : q[ax] < p[ax])))) return '#REF!';
     return `${a1}${colName(p[0])}${a2}${p[1] + 1}${c2 ? `:${b1}${colName(q[0])}${b2}${q[1] + 1}` : ''}`;
+  }).replace(WHOLE, (all, pre, a, c1, b, c2) => { // tüm sütun (B:C)
+    if (axis === 'r') return all;
+    const back = colIx(c1) > colIx(c2), p = mv(colIx(c1), back ? 2 : 1), q = mv(colIx(c2), back ? 1 : 2);
+    return (back ? p < q : q < p) ? `${pre}#REF!` : `${pre}${a}${colName(p)}:${b}${colName(q)}`;
   }))).join('');
 }
 const shiftAll = (T, axis, at, n) => { for (const row of T.cells) for (const x of row || []) if (x?.f) x.f = shiftRefs(x.f, axis, at, n); };
 
 // ---------------------------------------------------------------- yapı değişiklikleri (T yerinde değişir)
 
-const FMT = ['al', 'h', 'st', 'c', 'bg', 'rot', 'dec', 'b'];
+const FMT = ['al', 'h', 'st', 'c', 'bg', 'rot', 'dec', 'nf', 'b'];
 const fmtOf = (x) => { const o = {}; for (const k of FMT) if (x?.[k] !== undefined) o[k] = clone(x[k]); return Object.keys(o).length ? o : null; };
 /** Satır ekler: at dizininin önüne n satır; from: biçimi ve yüksekliği örnek alınacak satır */
 export function insertRows(T, at, n = 1, from = at > 0 ? at - 1 : 0) {
@@ -375,7 +392,7 @@ function mergeOne(T, X0) {
   let keep = null;
   for (let r = X.r1; r <= X.r2 && !keep; r++) for (let c = X.c1; c <= X.c2 && !keep; c++) { const x = cellAt(T, r, c); if (x && !covered(T, r, c) && (x.t || x.f || x.blk)) keep = x; }
   const root = { ...fmtOf(cellAt(T, X.r1, X.c1)) };
-  for (const k of ['t', 'f', 'blk', 'fd', 'dec']) if (keep?.[k] !== undefined) root[k] = keep[k];
+  for (const k of ['t', 'f', 'blk', 'fd', 'dec', 'nf']) if (keep?.[k] !== undefined) root[k] = keep[k];
   for (let r = X.r1; r <= X.r2; r++) for (let c = X.c1; c <= X.c2; c++) { const b = cellAt(T, r, c)?.b; T.cells[r][c] = b ? { b } : null; }
   T.cells[X.r1][X.c1] = { ...root, ms: [rs, cs] };
   return true;
@@ -537,6 +554,9 @@ export function moveRefs(f, dr, dc) {
     let ci = 0; for (const ch of c.toUpperCase()) ci = ci * 26 + ch.charCodeAt(0) - 64;
     ci = a ? ci - 1 : ci - 1 + dc; const ri = b ? +r - 1 : +r - 1 + dr;
     return ci < 0 || ri < 0 ? `${pre}#REF!` : `${pre}${a}${colName(ci)}${b}${ri + 1}`;
+  }).replace(WHOLE, (all, pre, a, c1, b, c2) => {
+    const mv = (c, fix) => { let i = 0; for (const ch of c.toUpperCase()) i = i * 26 + ch.charCodeAt(0) - 64; return fix ? i - 1 : i - 1 + dc; }, p = mv(c1, a), q = mv(c2, b);
+    return p < 0 || q < 0 ? `${pre}#REF!` : `${pre}${a}${colName(p)}:${b}${colName(q)}`;
   }))).join('');
 }
 
@@ -580,6 +600,7 @@ function cleanCell(x) {
   if (colorOk(x.bg)) o.bg = x.bg;
   if ([90, 180, 270].includes(x.rot)) o.rot = x.rot;
   if (Number.isInteger(x.dec) && x.dec >= 0 && x.dec <= 8) o.dec = x.dec;
+  if (x.nf && typeof x.nf === 'object') { const n = {}; for (const k of ['p', 's', 'th', 'ds']) if (typeof x.nf[k] === 'string' && x.nf[k]) n[k] = x.nf[k]; if (Number.isFinite(x.nf.k)) n.k = x.nf.k; if (x.nf.z) n.z = 1; if (Object.keys(n).length) o.nf = n; }
   if (Array.isArray(x.ms) && x.ms.length === 2 && x.ms.every((v) => Number.isInteger(v) && v >= 1)) o.ms = [...x.ms];
   if (x.lk) o.lk = 1;
   if (typeof x.fd === 'string' && /^[0-9A-Fa-f]{1,16}$/.test(x.fd)) o.fd = x.fd;

@@ -1,10 +1,10 @@
 // Tablo — belge kancaları (DOM yok): değişen tablonun bloğu, eksik bloğun onarımı, stillerin saklanması, DXF alanları, tutamaçlar.
 // Arayüz ve komutlar: src/ext/table.js. Belge: docs/features/tablo.md
-import { registry as EXT, registerPrimFilter, registerTxHook, registerNativeHook, registerCollabField, registerLoadHook, registerXdataField, registerDxfWriter, registerGripProvider, getHost } from '../ext-api.js';
+import { registry as EXT, registerPrimFilter, registerTxHook, registerCommitHook, registerNativeHook, registerCollabField, registerLoadHook, registerXdataField, registerDxfWriter, registerGripProvider, getHost } from '../ext-api.js';
 import { tess, I } from '../geometry.js';
 import { t } from '../i18n.js';
 import { isTable, normalizeTableStyle, styleTable, nCols, nRows, sanitizeTable, holdMerges } from './model.js';
-import { healTable, refreshTable, pruneTableBlocks, tableMatrix, invert, tableWidth, tableHeight, growRows, styleFor, tableEntities, neededHeight, restyledTables, tableInsert } from './geom.js';
+import { healTable, refreshTable, pruneTableBlocks, tableMatrix, invert, tableWidth, tableHeight, growRows, styleFor, tableEntities, neededHeight, restyledTables, resyncTables, tableInsert } from './geom.js';
 import { loadTables, mergeXdataStyles, writeTable, tableXdata, tableFromXdata } from './dxf.js';
 import { tableFromEntities } from './recon.js';
 
@@ -34,7 +34,7 @@ registerTxHook({
       if (!isTable(a)) continue;
       if (mirrored(a) && !(c.before && mirrored(c.before))) unmirror(a);
       if (doc.blocks.has(a.name) && a.name !== PREVIEW && (!c.before || (same(c.before._tbl, a._tbl) && c.before.name === a.name))) continue;
-      if (doc.blocks.has(a.name) && c.before && same(c.before._tbl, a._tbl)) continue; // yalnız blok adı değişti (ör. yeniden adlandırma)
+      if (doc.blocks.has(a.name) && a.name !== PREVIEW && c.before && same(c.before._tbl, a._tbl)) continue; // yalnız blok adı değişti (ör. yeniden adlandırma)
       refreshTable(doc, a);
     }
   },
@@ -46,15 +46,25 @@ registerTxHook({
   },
 });
 
+// geri al / yinele işlem kancası çalıştırmaz: bırakılan halin bloğu burada atılır (dosyada kullanılmayan *U bloğu birikmesin)
+registerCommitHook(({ doc, kind, op }) => {
+  if (kind !== 'undo' && kind !== 'redo') return;
+  const old = new Set();
+  for (const c of op.changes || []) for (const e of [c.before, c.after]) if (isTable(e) && doc.items.get(c.id)?.e.name !== e.name) old.add(e.name);
+  if (old.size) pruneTableBlocks(doc, old);
+});
+
 registerNativeHook({
   key: 'tablestyles',
   save: (doc) => (doc.tableStyles?.tbl ? { cur: doc.tableStyles.cur, tbl: doc.tableStyles.tbl } : undefined),
   load: (doc, d) => {
+    const prev = doc.tableStyles;
     delete doc.tableStyles; delete doc._tblSrc;
     if (d?.tbl && typeof d.tbl === 'object') { const tbl = {}; for (const [n, s] of Object.entries(d.tbl)) tbl[n] = normalizeTableStyle(s, n); if (Object.keys(tbl).length) { doc.tableStyles = { cur: String(d.cur || 'Standard'), tbl }; styleTable(doc); } }
     const clean = (e) => { if (e?._tbl) { const T = sanitizeTable(e._tbl); if (T) e._tbl = T; else delete e._tbl; } };
     for (const it of doc.items.values()) clean(it.e);
     for (const L of doc.layouts || []) (L.entities || []).forEach(clean);
+    if (prev && !same(prev, doc.tableStyles)) resyncTables(doc); // ortak çalışma: stil nesnelerden sonra geldi
     pruneTableBlocks(doc, new Set(doc.blocks.keys())); // önizleme / artık bloklar
   },
 });
@@ -99,9 +109,17 @@ export function applyTableStyles(doc, next, label, ren = new Map()) {
     }
     if (L.length) jobs.push([d, L]);
   }
-  const other = jobs.filter(([d]) => d !== doc), put = (side) => { main.dirty = true; for (const [d, L] of other) { d._applyChanges(L, side); d.emit('change'); } };
+  // öteki paftaların geri alma yığını ayrıdır: tablo bu arada düzenlendiyse kopya geri konmaz, yalnız stili değişir
+  const swap = (d, side) => (x) => {
+    const e = d.items.get(x.id)?.e, from = side === 'after' ? 'before' : 'after';
+    if (!isTable(e)) return null;
+    if (same({ ...e, name: '' }, { ...x[from], name: '' })) return x;
+    const a = structuredClone(e); if (up(a._tbl.style) === up(x[from]._tbl.style)) a._tbl.style = x[side]._tbl.style;
+    return { id: x.id, [side]: refreshTable(d, a) };
+  };
+  const other = jobs.filter(([d]) => d !== doc), put = (side) => { main.dirty = true; for (const [d, L] of other) { d._applyChanges(L.map(swap(d, side)).filter(Boolean), side); d.emit('change'); } };
   put('after');
-  doc.commit(label, jobs.find(([d]) => d === doc)?.[1] || [], { undo: () => { main.tableStyles = structuredClone(old); put('before'); }, redo: () => { main.tableStyles = structuredClone(next); put('after'); } });
+  doc.commit(label, jobs.find(([d]) => d === doc)?.[1] || [], { undo: () => { main.tableStyles = structuredClone(old); put('before'); resyncTables(main); }, redo: () => { main.tableStyles = structuredClone(next); put('after'); resyncTables(main); } });
   return true;
 }
 export { restyledTables, tableInsert };

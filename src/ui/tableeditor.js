@@ -161,7 +161,7 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
     sink.addEventListener('cut', (e) => { copy(e, true); act((z) => { M.clearCells(z, range()); }); focus(); });
     sink.addEventListener('paste', (e) => {
       e.preventDefault(); e.stopPropagation();
-      const s = e.clipboardData?.getData('text/plain') || '', grid = M.parseGrid(s, '\t'), X = range(), own = clip && clip.s.replace(/\r/g, '') === s.replace(/\r/g, '') ? clip : null;
+      const s = e.clipboardData?.getData('text/plain') || '', txt = M.parseGrid(s, '\t'), X = range(), own = clip && s && clip.s.replace(/\r/g, '') === s.replace(/\r/g, '') ? clip : null, grid = own ? own.cells.map((q, i) => q.map((_, j) => txt[i]?.[j] ?? '')) : txt; // kendi kopyamızda sondaki boş satırlar da yapışır
       if (!grid.length) return;
       let res = null;
       if (grid.length === 1 && grid[0].length === 1) act((z) => { if (own) M.pasteCells(z, X, own); else M.eachCell(z, X, (r, c) => M.setText(z, r, c, grid[0][0])); });

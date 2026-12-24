@@ -1,6 +1,6 @@
 // Tablo — belgeler arası taşıma (saf mantık): pano, WBLOCK ve içerik kaynağında tablo stilleri; birim ölçeği. Belge: docs/features/tablo.md
 import { isTable, styleTable, normalizeTableStyle, sanitizeTable, tableStyleOf } from './model.js';
-import { refreshTable } from './geom.js';
+import { refreshTable, resyncTables } from './geom.js';
 
 const up = (s) => String(s ?? '').trim().toUpperCase();
 const scaled = (S, f) => ({ ...S, hm: S.hm * f, vm: S.vm * f, title: { ...S.title, h: S.title.h * f }, header: { ...S.header, h: S.header.h * f }, data: { ...S.data, h: S.data.h * f } });
@@ -32,7 +32,7 @@ export function bakeScale(e, f) {
 export function installStyles(doc, styles) {
   const tbl = () => styleTable(doc).tbl, put = () => { for (const [n, s] of styles) tbl()[n] ??= s; };
   put();
-  return { undo: () => { for (const [n, s] of styles) if (tbl()[n] === s) delete tbl()[n]; }, redo: put };
+  return { undo: () => { for (const [n, s] of styles) if (tbl()[n] === s) delete tbl()[n]; }, redo: () => { put(); resyncTables(doc); } };
 }
 /** Yapıştırılan tablonun bloğu yeniden mi çizilmeli: birim farklı ya da hedefte aynı adlı başka bir stil var (hedefin stili geçerlidir) */
 export function redrawOnPaste(doc, styles, e, f) {

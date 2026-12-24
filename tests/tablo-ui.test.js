@@ -146,3 +146,13 @@ test('düzenleyicide kopyala / yapıştır formülü taşır; dışarıdan gelen
   btn('Tamam').click(); assert.equal(await p, true);
   const T = doc.items.get(id).e._tbl; assert.equal(cellAt(T, 1, 1).f, '=A2*2'); assert.equal(cellPlain(cellAt(T, 1, 1)), '6'); assert.equal(cellAt(T, 2, 1).f, undefined); assert.equal(cellPlain(cellAt(T, 2, 1)), '99');
 });
+
+test('düzenleyicide kopyalanan aralığın sondaki boş satırı da yapışır (hedefi boşaltır)', async () => {
+  const { doc, H } = env(), T = newTable({ rows: 4, cols: 2, nt: 1, nh: 1 }); setText(T, 0, 0, 'a'); setText(T, 2, 1, 'x'); setText(T, 3, 1, 'eski');
+  const id = add(doc, T), p = editTable(H, id); await tick();
+  let s = ''; const cb = { setData: (_, v) => { s = v; }, getData: () => s };
+  key('ArrowDown', { shiftKey: true }); sink().fire('copy', { clipboardData: cb });
+  key('ArrowUp'); key('ArrowRight'); key('ArrowDown'); key('ArrowDown'); sink().fire('paste', { clipboardData: cb });
+  btn('Tamam').click(); assert.equal(await p, true);
+  const R = doc.items.get(id).e._tbl; assert.equal(cellPlain(cellAt(R, 2, 1)), 'a'); assert.equal(cellPlain(cellAt(R, 3, 1)), '');
+});
