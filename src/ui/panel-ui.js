@@ -47,7 +47,7 @@ export function sourceDialog() {
           h('div', {}, t('Şebeke: {zq}', { zq: S0.ZQ.Z ? `ZQ = c·Un²/S"kQ = ${mo(S0.ZQ.Z)} mΩ (RQ = ${mo(S0.ZQ.R)}, XQ = ${mo(S0.ZQ.X)} mΩ)` : t('sonsuz güçlü kabul (ZQ = 0)') })),
           h('div', {}, t('Trafo: Ir = {Ir} A, ZT = {ZT} mΩ, RT = {RT} mΩ, XT = {XT} mΩ, xT = {xT}, KT = 0,95·c/(1+0,6·xT) = {KT}', { Ir: fmt(T.Ir, 0), ZT: mo(T.ZT), RT: mo(T.RT), XT: mo(T.XT), xT: fmt(T.xT, 4), KT: fmt(T.KT, 4) })),
           h('div', {}, t('Trafo AG barası: I"k3 = {Ik3} kA, R/X = {rx}, κ = {kappa}, ip = {ip} kA', { Ik3: fmt(S0.bus.Ik3 / 1000, 2), rx: fmt(S0.bus.rx, 3), kappa: fmt(S0.bus.kappa, 3), ip: fmt(S0.bus.ip / 1000, 2) })),
-          S0.loop ? h('div', {}, t('Faz-PE döngüsü (Dyn, Z(0)T = Z(1)T): Zloop = (2·Z(1) + Z(0))/3 = {zloop} mΩ → barada I"k1min = 0,95·U0/Zloop = {Ik1minBus} kA; Ze girilmemiş kök panolarda bu döngü + besleme kablosu kullanılır', { zloop: mo(Math.hypot(S0.loop.R, S0.loop.X)), Ik1minBus: fmt(S0.Ik1minBus / 1000, 2) })) : ''),
+          S0.loop ? h('div', {}, t('Faz-PE döngüsü (Dyn, Z(0)T = Z(1)T): Zloop = (2·Z(1) + Z(0))/3 = {zloop} mΩ → barada I"k1min = 0,90·U0/Zloop = {Ik1minBus} kA; Ze girilmemiş kök panolarda bu döngü + besleme kablosu kullanılır', { zloop: mo(Math.hypot(S0.loop.R, S0.loop.X)), Ik1minBus: fmt(S0.Ik1minBus / 1000, 2) })) : ''),
         h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Pano'), t('Beslendiği'), 'Rk mΩ', 'Xk mΩ', 'I"k3 kA', 'κ', 'ip kA', t('Kullanılan'), t('Kesme kapasitesi'), 'Ze Ω', 'I"k1min kA'].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
     }
     f.append(h('h2', {}, t('Kaynak ve trafo — IEC 60909 kısa devre zinciri')),
@@ -56,7 +56,7 @@ export function sourceDialog() {
         h('label', {}, t('Trafo anma gücü SrT [kVA]')), inp('Sr'), h('label', {}, t('Kısa devre gerilimi ukr [%]')), inp('uk'),
         h('label', {}, t('Yük kayıpları PkrT [kW] (etiket / katalog)')), inp('Pk'), h('label', {}, t('AG anma gerilimi [V]')), inp('Ur'), h('label', {}, t('Gerilim faktörü cmax (IEC 60909-0 Tablo 1)')), cSel),
       out,
-      h('p', { class: 'note' }, t('IEC 60909-0 empedans yöntemi, uzak-jeneratör kısa devresi, en büyük akım: ZQ = c·Un²/S"kQ (XQ = 0,995·ZQ, RQ = 0,1·XQ), trafo KT düzeltmesi, kablolar 20 °C direnç ve panodaki x′ ile; I"k3 = c·Un/(√3·|Zk|), κ = 1,02 + 0,98·e^(−3R/X), ip = κ·√2·I"k3. Motor katkısı dikkate alınmaz. Panoda Ik3 elle girilmişse o değer kullanılır. En küçük faz-PE arıza akımı: Dyn trafoda Z(0)T ≈ Z(1)T kabulü (IEC 60909-0: 0,8…1; 1 güvenli taraf), OG sıfır bileşeni trafoya geçmez, KT uygulanmaz, cmin = 0,95, kablolar ~70 °C (1,2·R20) ve döngü reaktansı 2·x′·L.')),
+      h('p', { class: 'note' }, t('IEC 60909-0 empedans yöntemi, uzak-jeneratör kısa devresi, en büyük akım: ZQ = c·Un²/S"kQ (XQ = 0,995·ZQ, RQ = 0,1·XQ), trafo KT düzeltmesi, kablolar 20 °C direnç ve panodaki x′ ile; I"k3 = c·Un/(√3·|Zk|), κ = 1,02 + 0,98·e^(−3R/X), ip = κ·√2·I"k3. Motor katkısı dikkate alınmaz. Panoda Ik3 elle girilmişse o değer kullanılır. En küçük faz-PE arıza akımı: Dyn trafoda Z(0)T ≈ Z(1)T kabulü (IEC 60909-0: 0,8…1; 1 güvenli taraf), OG sıfır bileşeni trafoya geçmez, KT uygulanmaz, cmin = 0,90, kablolar ~70 °C (1,2·R20) ve döngü reaktansı 2·x′·L.')),
       h('div', { class: 'actions' }, h('span', { style: 'flex:1' }), h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
     upd();
   }).then(() => { dlg.classList.remove('wide'); setTimeout(panelDialog, 0); });

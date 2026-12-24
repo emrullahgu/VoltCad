@@ -4,13 +4,14 @@
 //            KT = 0,95 · cmax / (1 + 0,6·xT),  xT = XT / (UrT²/SrT)   (IEC 60909-0 denklem 12a)
 //   Kablo:   R = L/(k·S·n) (20 °C, en büyük akım için), X = x′·L/1000/n
 //   I"k3 = c·Un / (√3·|Zk|),  κ = 1,02 + 0,98·e^(−3R/X),  ip = κ·√2·I"k3
-// cmax: AG sistemleri için IEC 60909-0 Tablo 1: +%6 toleranslı sistemlerde 1,05, +%10 toleranslı sistemlerde 1,10; cmin = 0,95.
+// cmax: AG sistemleri için IEC 60909-0 Tablo 1: +%6 toleranslı sistemlerde 1,05, +%10 toleranslı sistemlerde 1,10;
+// cmin (2016 baskısı): +%6 → 0,95, +%10 → 0,90 (2001 baskısında ikisinde de 0,95 idi). Pano zincirinde varsayılan +%10: 0,90.
 //
 // Faz-toprak (faz-PE) döngüsü — TN sisteminde otomatik kesme kontrolü için kaynak tarafı Ze:
 //   Zloop,kaynak = (2·Z(1) + Z(0)) / 3,  Z(1) = ZQ + ZT,  Z(0) = Z(0)T
 //   Dyn trafoda OG şebeke sıfır bileşen devresine geçmez; Z(0)T ≈ Z(1)T kabul edilir (IEC 60909-0'a göre Z(0)T/Z(1)T ≈ 0,8…1;
 //   1 alınması en küçük arıza akımı için güvenli taraftır). Trafo KT düzeltmesi en küçük akım hesabında uygulanmaz.
-//   I"k1min = cmin·U0 / |Zloop| (cmin = 0,95). Besleme kablosu döngüsü: 1,2·L/(k·S) + 1,2·L/(k·S_PE) + j·2·x′·L (iletken ~70 °C).
+//   I"k1min = cmin·U0 / |Zloop| (cmin = 0,90). Besleme kablosu döngüsü: 1,2·L/(k·S) + 1,2·L/(k·S_PE) + j·2·x′·L (iletken ~70 °C).
 
 export const cplx = (R = 0, X = 0) => ({ R, X });
 export const add = (a, b) => ({ R: a.R + b.R, X: a.X + b.X });
@@ -49,7 +50,7 @@ export function shortCircuit(Z, { Un = 400, c = 1.1 } = {}) {
   return { Ik3, kappa, ip: kappa * Math.SQRT2 * Ik3, R: Z.R, X: Z.X, Z: Zm, rx };
 }
 
-export const CMIN = 0.95;
+export const CMIN = 0.9;
 
 /** Kaynak (şebeke + Dyn trafo) faz-PE döngü empedansı, Z(0)T = Z(1)T kabulü */
 export function sourceLoopZ(ZQ, T) {
@@ -120,10 +121,10 @@ export function projectShortCircuit(src, list) {
 //   Ik2 = c·Un / |Z(1) + Z(2)| = (√3/2)·Ik3        (7.3)
 //   Ik1 = √3·c·Un / |Z(1) + Z(2) + Z(0)|            (7.5, faz-toprak)
 
-/** Gerilim katsayısı c (IEC 60909-0:2016 Tablo 1). AG: tol = +%6 → cmax 1,05; +%10 → 1,10; cmin 0,95. 1 kV üstü: 1,10 / 1,00 */
+/** Gerilim katsayısı c (IEC 60909-0:2016 Tablo 1). AG: tol = +%6 → 1,05 / 0,95; +%10 → 1,10 / 0,90. 1 kV üstü: 1,10 / 1,00 */
 export function cFactor(Un = 400, { tol = 10 } = {}) {
   if (+Un > 1000) return { cmax: 1.1, cmin: 1.0 };
-  return { cmax: +tol === 6 ? 1.05 : 1.1, cmin: 0.95 };
+  return { cmax: +tol === 6 ? 1.05 : 1.1, cmin: +tol === 6 ? 0.95 : 0.9 };
 }
 
 /** İletken direncinin sıcaklık katsayısı (Cu, Al, Al alaşım için 0,004 1/K — en küçük akım hesabında son sıcaklık) */

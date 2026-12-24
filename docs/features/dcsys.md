@@ -110,19 +110,20 @@ azalma     i2(t) = ip · [(1 − α) · e^(−(t − tp)/τ2) + α],  α = Ik/ip
 EB   = 1,05 · UnB                               dolu akünün açık devre gerilimi
 RBBr = 0,9 · RB + RBL                           tepe değerde akü direnci %10 küçük
 ipB  = EB / RBBr
-IkB  = 0,95 · EB / (RB + RBL + 0,1 · RB)        yarı kalıcıda EMK %5 düşük, direnç %10 büyük
+IkB  = 0,95 · EB / (RBBr + 0,1 · RB)            Denk. 22 (= 0,95·EB/(RB + RBL)), arızadan 1 s sonra
 1/δB = 2 / (RBBr/LBBr + 1/TB),   TB = 30 ms
-tpB, τ1B : Şekil 12 (1/δB'ye göre)
+tpB, τ1B : Şekil 10 (1/δB'ye göre)
 τ2B  = 100 ms
 ```
 
 RB: akünün toplam iç direnci = seri hücre/blok sayısı × Ri + hücre bağlantıları (ya da doğrudan girilir). RBL: akü dalı
 iletkenleri, LBBr: akü dalı endüktansı.
 
-**Şekil 12 sayısallaştırılmamıştır.** tpB / τ1B girilmezse aynı iki zaman sabitli sistemin (L/R ve TB) fiziksel modeli
+**Şekil 10 sayısallaştırılmamıştır.** tpB / τ1B girilmezse aynı iki zaman sabitli sistemin (L/R ve TB) fiziksel modeli
 kullanılır: EMK yarı kalıcı değere TB ile iner, akım L/R gecikmesiyle izler; tp bu eğrinin en büyük olduğu an (kapalı
 biçim), τ1 [0, tp] aralığında yükselme işlevinin en küçük kareler uydurmasıdır. Sonuç "yaklaşık" etiketini taşır;
-şekilden okunan değerler girilince doğrudan kullanılır.
+şekilden okunan değerler girilince doğrudan kullanılır. Model, 1/δ = 0,5…10 ms aralığında Şekil 10 ile okuma
+doğruluğunda çakışır (1/δ = 1 ms: tp ≈ 3 ms, τ1 ≈ 0,5 ms; 10 ms: ≈ 25 ms, ≈ 5,3 ms).
 
 ### Üç fazlı köprü doğrultucu (§2.4)
 
@@ -134,24 +135,25 @@ RT = Pk·Ur²/Sr²; isteğe bağlı komütasyon bobini) ya da doğrudan girilir.
 λD   = √[(1 + (RN/XN)²) / (1 + ρ²)]               Şekil 7
 IkD  = λD · (3√2/π) · c · UnN / (√3 · ZN)
 φD   = arctan(1/ρ)
-κD   = 1 + (2/π) · e^(−(π/3 + φD)·cot φD) · sin φD   Şekil 8, LDBr/LN = 0 eğrisi
+κD   = 1 + (2/π) · e^(−(π/3 + φD)·cot φD) · sin φD · (π/2 − arctan(LDBr/LN))   Ek A Denk. 55 (Şekil 8)
 ipD  = κD · IkD
-tpD  = (3φD + 6) ms                (κD ≥ 1,05, LDBr/LN ≤ 1)
-     = (3φD + 6 + 4(LDBr/LN − 1)) ms (κD ≥ 1,05, LDBr/LN > 1)
+tpD  = (3κD + 6) ms                (κD ≥ 1,05, LDBr/LN ≤ 1)
+     = (3κD + 6 + 4(LDBr/LN − 1)) ms (κD ≥ 1,05, LDBr/LN > 1)
 τ1D  = [2 + (κD − 0,9)(2,5 + 9·LDBr/LN)] ms        (κD ≥ 1,05)
      = [0,7 + (7 − ρ)(0,1 + 0,2·LDBr/LN)] ms       (κD < 1,05; en az 0,7 ms)
-τ2D  = 2/ρ ms
+τ2D  = 2·XN / (0,6·RN + 0,9·RDBr) ms               Denk. 19
 ```
 
 Süreler 50 Hz içindir; başka frekansta 50/f ile ölçeklenir. LN = XN/(2πf).
 
-- **κD ve LDBr > 0:** Şekil 8'in LDBr > 0 eğrileri sayısallaştırılmamıştır. κD girilmezse LDBr = 0 eğrisi (üst sınır,
-  muhafazakâr) kullanılır ve uyarı verilir.
-- **κD < 1,05:** tpD için Şekil 9 sayısallaştırılmamıştır; tpD ≈ 3·τ1D alınır ("yaklaşık").
+- **κD:** Denk. 55 LDBr/LN'yi doğrudan içerir; şekilden okuma gerekmez. İstenirse κD elle girilir (1'den küçükse
+  yok sayılır, 2'den büyükse uyarı verilir).
+- **Trafo verisi:** RT ≥ ZT veren Pk (çoğunlukla W/kW karışıklığı) ve uk ≥ %100 gerekçeyle reddedilir.
+- **κD < 1,05:** tepe yarı kalıcı değere göre ihmal edilir (standart tpD = Tk alır); eğri için tpD ≈ 3·τ1D ("yaklaşık").
 - **Akım sınırlaması** (şarj doğrultucularında yaygın): `Ilim` yalnız yarı kalıcı akımı sınırlar; tepe değer sınırlanmaz
   (elektronik sınırlamanın gecikmesi kabulü).
 
-### Toplam akım (§2.7)
+### Toplam akım (§3)
 
 Kısmi akımlar zaman işlevleri olarak toplanır; toplam eğrinin tepe değeri ve zamanı ip, tp; yarı kalıcı değer
 Ik = Σ Ik,cor. Toplam için τ1, [0, tp]'de en küçük kareler uydurmasıyla; τ2, eğrinin Ik + (ip − Ik)/e değerine indiği
@@ -270,9 +272,9 @@ kullanılır ve "standart tablosundan doğrulayın" uyarısı verilir. n ve Crt 
 ## Doğrulama (testler)
 
 - **IEC 61660-1 örneği** (`tests/dcsys-sc61660.test.js`): 220 V akü (RB = 40 mΩ, RBL = 10 mΩ, LBBr = 100 µH,
-  Şekil 12 değerleri girdi) + 400 V AC beslemeli doğrultucu (RN = 4 mΩ, XN = 16 mΩ, RDBr = 3 mΩ). Elle hesaplanan
-  ipB = 5021,7 A, IkB = 4063,9 A, λD = 0,96515, IkD = 20 076 A, κD = 1,2555, ipD = 25 206 A, tpD = 9,636 ms,
-  τ1D = 2,889 ms, τ2D = 5,333 ms değerlerine ±%3 (fiilen tam). Toplam tepe, bağımsız kaba süperpozisyon taramasına
+  Şekil 10 değerleri girdi) + 400 V AC beslemeli doğrultucu (RN = 4 mΩ, XN = 16 mΩ, RDBr = 3 mΩ). Elle hesaplanan
+  ipB = 5021,7 A, IkB = 4389,0 A, λD = 0,96515, IkD = 20 076 A, κD = 1,4013, ipD = 28 133 A, tpD = 10,204 ms,
+  τ1D = 3,253 ms, τ2D = 6,275 ms değerlerine ±%0,05. Toplam tepe, bağımsız kaba süperpozisyon taramasına
   ±%0,5. Bu örnek IEC 61660-3 tarzında **kendi örneğimizdir**; resmî örnek dosyaları depoya konmamıştır (Dalga 3 planı
   §4 madde 5).
 - **IEEE 485 örneği** (`tests/dcsys-battery.test.js`): kurgusal Kt tablosuyla üç periyotlu görev çevrimi + rastgele yük;
@@ -282,7 +284,7 @@ kullanılır ve "standart tablosundan doğrulayın" uyarısı verilir. n ve Crt 
 
 ## Sınırlar ve kabuller
 
-- Şekil 7/8/9/12 eğrileri sayısallaştırılmamıştır: λD ve κD (LDBr = 0) kapalı biçimlerle, akü tpB/τ1B fiziksel modelle,
+- λD ve κD Ek A denklemleriyle hesaplanır; Şekil 10 sayısallaştırılmamıştır: akü tpB/τ1B fiziksel modelle,
   κD < 1,05 için tpD ≈ 3·τ1D ile kestirilir; şekilden okunan değerler girilince doğrudan kullanılır.
 - Kondansatör ve DC motor katkıları hesaplanmaz (elle kaynak olarak girilir). Ağ topolojisi (DC dağıtım ağacı) yoktur:
   tek arıza yeri, isteğe bağlı tek ortak dal.

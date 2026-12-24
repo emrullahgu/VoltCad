@@ -114,7 +114,7 @@ export function sourceModel(node, S, kase = 'max', { xs = 1 } = {}) {
     // BÜYÜK verir (güvenli taraf DEĞİL, küçük sapma) — docs/features/sc2.md "En büyük / en küçük durum".
     const K = kase === 'max' ? T.KT : 1;
     // OG şebeke besleyicisi: ZQ = cQ·UnQ²/S"kQ, AG'ye indirgenince cQ·UrLV²/S"kQ (6.2). cQ OG şebekesinin katsayısıdır
-    // (Tablo 1, 1 kV üstü: cmax 1,10 / cmin 1,00) — AG c'si (0,95 / 1,05) DEĞİL. UnQ girilmişse ondan, yoksa 1 kV üstü varsayılır.
+    // (Tablo 1, 1 kV üstü: cmax 1,10 / cmin 1,00) — AG c'si (0,90 / 0,95) DEĞİL. UnQ girilmişse ondan, yoksa 1 kV üstü varsayılır.
     const mv = cFactor(num(p.UnQ) ?? 20000, { tol: S.tol });
     const cQ = kase === 'max' ? mv.cmax : mv.cmin;
     const Q = kind === 'mvtrafo' ? gridZ({ SkQ: sk(), Un: U, c: cQ, RX: p.RX }) : { R: 0, X: 0 };
@@ -464,7 +464,7 @@ export function scCsv(M, R = scAnalyze(M)) {
   const mn = (id) => (id == null ? '' : R.modes.find((m) => m.id === id)?.name || id);
   const mohm = (z, k) => (z ? nf(z[k] * 1000, 3) : '');
   const rows = [[tOut('Kısa devre hesabı — IEC 60909-0:2016 (eşdeğer gerilim kaynağı yöntemi, Z-bus)')], []];
-  rows.push([tOut('AYARLAR')], [tOut('Gerilim katsayısı'), tOut('AG +%{tol} tolerans: cmax {cmax}, cmin {cmin} ({clause})', { tol: S.tol, cmax: nf(S.tol === 6 ? 1.05 : 1.1, 2), cmin: nf(0.95, 2), clause: SC_CLAUSE.c })],
+  rows.push([tOut('AYARLAR')], [tOut('Gerilim katsayısı'), tOut('AG +%{tol} tolerans: cmax {cmax}, cmin {cmin} ({clause})', { tol: S.tol, cmax: nf(S.tol === 6 ? 1.05 : 1.1, 2), cmin: nf(S.tol === 6 ? 0.95 : 0.9, 2), clause: SC_CLAUSE.c })],
     [tOut('İletken sıcaklığı'), tOut('en büyük akım 20 °C, en küçük akım {thetaE} °C (R = R20·[1 + 0,004·(θ − 20)])', { thetaE: nf(S.thetaE, 1) })],
     [tOut('Darbe akımı (gözlü / çok kaynaklı)'), tOut('yöntem {method}{v1} ({ip})', { method: S.method, v1: S.method === 'C' ? ` (fc = ${S.f === 60 ? 24 : 20} Hz)` : ' (1,15·κ)', ip: SC_CLAUSE.ip })],
     ['Tk / tmin / f', `${nf(S.Tk, 3)} s / ${nf(S.tmin, 2)} s / ${S.f} Hz`], [tOut('Motor katkısı'), { auto: tOut('otomatik (ΣIrM > %1·I"k ise)'), on: tOut('her zaman'), off: tOut('hiç') }[S.motors]],

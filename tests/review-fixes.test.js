@@ -94,9 +94,9 @@ test('4 — kök panoda Ze IEC 60909 faz-PE döngüsünden, I"k1min = cmin·U0/Z
   const ra = m.get('ADP');
   assert.equal(ra.zeFrom, 'IEC 60909');
   near(ra.Ze, ZeA, 1e-12);
-  near(ra.Ik1min, 0.95 * 230 / ZeA, 1e-9);
+  near(ra.Ik1min, 0.9 * 230 / ZeA, 1e-9);
   assert.ok(ra.rows.every((r) => r.loop)); // otomatik kesme kontrolü artık yapılıyor
-  near(m.scSource.Ik1minBus, 0.95 * (400 / Math.sqrt(3)) / mag(loop), 1e-9);
+  near(m.scSource.Ik1minBus, 0.9 * (400 / Math.sqrt(3)) / mag(loop), 1e-9);
   // tali pano: üst panonun Ze'si + besleme direnci
   const rt = m.get('TP-1');
   near(rt.Ze, ZeA + 1.2 * 30 / (56 * 16) * 2, 1e-12);
@@ -127,7 +127,7 @@ test('5 — KAK: anma kaçak akımı ve tipi, priz ek koruma denetimi, KAK ile o
   assert.ok(!rowIssues(pn, q2).some((i) => i.kind === 'loop'));
   assert.ok(rowIssues(pn, q2).find((i) => i.kind === 'loopRcd').warn);
   const l = loopCheck({ Ze: 1.5, L: 20, S: 2.5, curve: 'C', In: 16, rcd: { IdN: 30 } });
-  near(l.Ikmin, 0.95 * 230 / l.Zs, 1e-12);
+  near(l.Ikmin, 0.9 * 230 / l.Zs, 1e-12);
   // yeni pano ve otomatik devrelerde aydınlatma da KAK'lı
   assert.ok(newPanel().circuits.find((c) => c.kind === 'aydinlatma').rcd);
 });

@@ -110,8 +110,8 @@ function sourceBlock(K, s, st, rerender) {
     add(t('RB doğrudan [Ω]'), numIn(s, 'RB_ohm', { placeholder: t('n·Ri + bağl.') }), t('Girilirse hücre sayısı ve Ri yerine kullanılır'));
     add(t('Akü dalı iletken direnci RBL [Ω]'), numIn(s, 'RBL_ohm', { step: '0.0001' }));
     add(t('Akü dalı endüktansı LBBr [H]'), numIn(s, 'LBBr_H', { step: '0.000001' }));
-    add(t('tpB (Şekil 12) [s]'), numIn(s, 'tp_s', { placeholder: 'model' }), t('Boş: fiziksel model kestirimi (yaklaşık)'));
-    add(t('τ1B (Şekil 12) [s]'), numIn(s, 'tau1_s', { placeholder: 'model' }));
+    add(t('tpB (Şekil 10) [s]'), numIn(s, 'tp_s', { placeholder: 'model' }), t('Boş: fiziksel model kestirimi (yaklaşık)'));
+    add(t('τ1B (Şekil 10) [s]'), numIn(s, 'tau1_s', { placeholder: 'model' }));
   } else if (s.kind === 'rectifier') {
     add(t('AC anma gerilimi UnN [V]'), numIn(s, 'UnN_V'), t('Doğrultucu AC girişindeki faz arası gerilim'));
     add(t('Gerilim çarpanı c'), numIn(s, 'c', { step: '0.01' }));
@@ -125,7 +125,7 @@ function sourceBlock(K, s, st, rerender) {
       add(t('Komütasyon bobini R [Ω]'), numIn(s, 'Rc_ohm', { step: '0.0001' })); add(t('Komütasyon bobini X [Ω]'), numIn(s, 'Xc_ohm', { step: '0.0001' }));
     }
     add(t('DC dalı RDBr [Ω]'), numIn(s, 'RDBr_ohm', { step: '0.0001' })); add(t('DC dalı LDBr [H]'), numIn(s, 'LDBr_H', { step: '0.0001' }), t('Yumuşatma bobini + iletken'));
-    add(t('κD (Şekil 8) [-]'), numIn(s, 'kappa', { placeholder: t('LDBr = 0 eğrisi') }));
+    add(t('κD (Şekil 8) [-]'), numIn(s, 'kappa', { placeholder: t('Ek A, Denk. 55') }));
     add(t('Akım sınırı Ilim [A]'), numIn(s, 'Ilim_A', { placeholder: t('yok') }), t('Elektronik akım sınırlaması (üretici verisi); yalnız yarı kalıcı akımı sınırlar'));
   } else {
     add('ip [A]', numIn(s, 'ip_A')); add('Ik [A]', numIn(s, 'Ik_A')); add('tp [s]', numIn(s, 'tp_s')); add('τ1 [s]', numIn(s, 'tau1_s')); add('τ2 [s]', numIn(s, 'tau2_s'));

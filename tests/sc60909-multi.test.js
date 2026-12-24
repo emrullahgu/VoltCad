@@ -45,7 +45,7 @@ const model = (project, net = { system: 'TN-S' }) => buildNetModel({ project, ne
 const ZT = 0.0096, RT = 0.0016, XT = Math.sqrt(ZT ** 2 - RT ** 2), KT = 1.0091777437;
 
 test('temel: c katsayısı (Tablo 1), sıcaklık, κ, m, μ, q', () => {
-  assert.deepEqual(cFactor(400), { cmax: 1.1, cmin: 0.95 });
+  assert.deepEqual(cFactor(400), { cmax: 1.1, cmin: 0.9 });
   assert.deepEqual(cFactor(400, { tol: 6 }), { cmax: 1.05, cmin: 0.95 });
   assert.deepEqual(cFactor(10000), { cmax: 1.1, cmin: 1.0 });
   ok(tempFactor(80), 1.24, 1e-12);
@@ -130,8 +130,8 @@ test('radyal trafo ağı: elle türetilmiş Ik3 / Ik2 / Ik1 max-min, κ, ip', ()
   ok(agp.Ik3max, 26221.24); ok(agp.Ik2max, 22708.26);
   // Dyn, Z(0)T = KT·ZT = Z1 → Ik1max = Ik3max
   ok(agp.Ik1max, 26221.24);
-  // en küçük: cmin 0,95, KT yok: 380/(√3·0,0096) = 22 853,4 A
-  ok(agp.Ik3min, 22853.45);
+  // en küçük: cmin 0,90, KT yok: 360/(√3·0,0096) = 21 650,6 A
+  ok(agp.Ik3min, 21650.64);
   // TP: Z1 = KT·(RT + jXT) + (9,3985 + j4) mΩ = 11,0132 + j13,5526 mΩ → I"k3max = 14 546,8 A
   ok(tp.Ik3max, 14546.83);
   // tek beslemeli: κ = 1,02 + 0,98·e^(−3·0,81262) = 1,10560; ip = κ·√2·I"k3 = 22 744,7 A
@@ -140,8 +140,8 @@ test('radyal trafo ağı: elle türetilmiş Ik3 / Ik2 / Ik1 max-min, κ, ip', ()
   // Ik1max: Z0 = KT·ZT + (R + 3·R_PE) + j(4·4 mΩ) = 64,5846 + j25,5526 mΩ; √3·440/|2Z1 + Z0| = 7 518,6 A
   ok(tp.Ik1max, 7518.60);
   // en küçük (θe = 80 °C → ×1,24; KT yok): Z1 = 13,2541 + j13,4657 mΩ, Z0 = 79,6827 + j25,4657 mΩ
-  //   Ik3min = 380/(√3·|Z1|) = 11 611,5 A; Ik2min = 10 055,9 A; Ik1min = √3·380/|2Z1 + Z0| = 5 558,3 A
-  ok(tp.Ik3min, 11611.55); ok(tp.Ik2min, 10055.90); ok(tp.Ik1min, 5558.27);
+  //   Ik3min = 360/(√3·|Z1|) = 11 000,4 A; Ik2min = 9 526,6 A; Ik1min = √3·360/|2Z1 + Z0| = 5 265,7 A
+  ok(tp.Ik3min, 11000.41); ok(tp.Ik2min, 9526.64); ok(tp.Ik1min, 5265.73);
   // Ib = I"k (uzak-jeneratör), Ith = I"k·√(m + 1) (Tk = 1 s)
   ok(tp.Ibmax, tp.Ik3max, 1e-12);
   ok(tp.Ithmax, tp.Ik3max * Math.sqrt(thermalM(tp.atMax.kappa, 1) + 1), 1e-12);
@@ -152,7 +152,7 @@ test('radyal trafo ağı: elle türetilmiş Ik3 / Ik2 / Ik1 max-min, κ, ip', ()
   // uç: Z1 = Z1(TP,min) + 30/(56·2,5)·1,24 + j0,0024; Z0 = Z0(TP,min) + 4·(R·1,24) + j0,0096 (PE = faz kesiti)
   const Rc = (30 / (56 * 2.5)) * 1.24;
   const Z1 = C(0.013254135 + Rc, 0.013465728 + 0.0024), Z0 = C(0.079682707 + 4 * Rc, 0.025465728 + 0.0096);
-  ok(c.Ik1min, (S3 * 380) / abs(add(mul(C(2, 0), Z1), Z0)), 1e-6);
+  ok(c.Ik1min, (S3 * 360) / abs(add(mul(C(2, 0), Z1), Z0)), 1e-6);
 });
 
 test('mevcut hesapla tutarlılık: projectShortCircuit Ik3 ve panel.js Ik1min (θe = 70 °C)', () => {
@@ -241,7 +241,7 @@ test('iki özdeş trafo kuplajla paralel: bara akımı iki katı, katkılar yar�
   const R = scAnalyze(M);
   const a = R.buses.find((x) => x.name === 'A');
   ok(a.Ik3max, 2 * 26221.24); assert.equal(a.Ik3maxMode, 'P');
-  ok(a.Ik3min, 22853.45); assert.equal(a.Ik3minMode, 'N');
+  ok(a.Ik3min, 21650.64); assert.equal(a.Ik3minMode, 'N');
   const ct = a.atMax.contrib;
   ok(ct[0].I, 26221.24); ok(ct[1].I, 26221.24);
 });
@@ -259,7 +259,7 @@ test('KGK (evirici): yalnız evirici adada I"k = k·Ir; şebekeyle birlikte sın
   const rN = solveMode(M, M.net.modes[0]);
   // TP: E/|Z_TP| + min(Ilim, |Z_TP,TP|/|Z_TP|·Ilim) = 14 546,8 + 129,9
   ok(rN.max.buses.get('P:TP').Ik3, 14546.83 + 129.904);
-  ok(rN.min.buses.get('P:TP').Ik3, 11611.55, 5e-4, 'en küçükte KGK katkısı yok');
+  ok(rN.min.buses.get('P:TP').Ik3, 11000.41, 5e-4, 'en küçükte KGK katkısı yok');
   assert.ok(rN.issues.some((i) => i.code === 'convIgnoredMin'));
   // ayar: Ilimit1 (faz-toprak sınırı) kaynak başına
   const r1 = solveMode(M, M.net.modes[1], { sources: { 'SRC:U1': { Ilimit1: 3 } } });
@@ -278,7 +278,7 @@ test('asenkron motor katkısı: Zth = ZS ∥ (Zkablo + ZM); %1 ihmal ölçütü;
   assert.ok(agp.atMax.contrib.some((c) => c.id === 'motors' && c.I > 0));
   assert.ok(!R.issues.some((i) => i.code === 'motorsNeglected'));
   // en küçük akımda motor yok
-  ok(agp.Ik3min, 22853.45);
+  ok(agp.Ik3min, 21650.64);
   // kapalı: motorsuz değer
   ok(scAnalyze(M, { settings: { motors: 'off' } }).buses.find((b) => b.name === 'AGP').Ik3max, 26221.24);
   // küçük motor (5,5 kW): ΣIrM ≤ %1·I"k → ihmal, bulgu
