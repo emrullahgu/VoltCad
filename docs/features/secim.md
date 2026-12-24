@@ -97,7 +97,7 @@ Dokunmatikte Shift ve sürükleme penceresi yoktur (tek parmak kaydırır). Boş
 
 ## r6 eklentileri
 - `SELECT` (`SEC`): nesneleri seçip Önceki (P) kümesi yapar. `PICKADD` 2 iken seçim komuttan sonra kalır, 0/1 iken bırakılır.
-- Pencere / kesişen kutu çizilirken seçilecek nesneler vurgulanır (`SELECTIONPREVIEW`; 50 000 nesneden büyük çizimde kapalı, en çok 1000 nesne). Grup seçimi açıkken imleç altındaki nesnenin grubu bütün vurgulanır.
+- Pencere / kesişen kutu çizilirken seçilecek nesneler vurgulanır (`SELECTIONPREVIEW`; 20 000 nesneden büyük çizimde kapalı, en çok 1000 nesne). Grup seçimi açıkken imleç altındaki nesnenin grubu bütün vurgulanır.
 - Üst üste nesnelerde dolu tarama ve altlıklar da seçim döngüsünün adayıdır.
 - Kesişen kutu görünen geometriye bakar: yazıda sınır kutusu değil dönük yazı çerçevesi, dolguda iç alan (adalar boş), kapalı katmandaki ilkeller sayılmaz. Çokgen/çit seçimi de atladığı kilitli nesneleri söyler.
 - Tek nesne isteyen komutta (OFSET, KIRP, YUVARLA…) yakalama ve izleme tıklamayı kaydırmaz (bkz. `osnap.md`).
