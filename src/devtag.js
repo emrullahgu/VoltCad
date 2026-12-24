@@ -215,15 +215,17 @@ function drawnTogether(a, b) {
   if (a.doc !== b.doc) return false;
   const ka = a.e._sg, kb = b.e._sg;
   if (ka && kb && ka !== kb && String(ka).includes(':') && String(kb).includes(':')) return false;
-  const pa = a.e.insertionPoint, pb = b.e.insertionPoint, size = Math.max(Math.abs(a.e.xScale ?? 1), Math.abs(b.e.xScale ?? 1));
-  return !!pa && !!pb && Math.hypot(pa.x - pb.x, pa.y - pb.y) <= 1.5 * size;
+  const pa = a.e.insertionPoint && insXY(a.e), pb = b.e.insertionPoint && insXY(b.e), size = Math.max(Math.abs(a.e.xScale ?? 1), Math.abs(b.e.xScale ?? 1));
+  return !!pa && !!pb && Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) <= 1.5 * size;
 }
 /**
  * İki sembol aynı cihazın ayrı öğeleri mi: uçları (BN) ayrık. Uç adı yazılmamışsa etiket eşitliği yetmez — yanlışlıkla aynı DT
  * verilmiş iki cihaz birleşip çakışma bulgusundan ve malzeme listesinden düşerdi: farklı buton sembolleri (NO + NC) birleşir;
  * RCBO açtırıcıları ile buton + lamba yalnız bitişik çizilmişse ve kutup sayısı / katalog kaydı çelişmiyorsa birleşir.
  */
-export function sameDevice(a, b) {
+export const sameDevice = (a, b) => { const k = elementsFit(a, b); return k === 'near' ? drawnTogether(a, b) : k; };
+/** Konuma bakmadan uyum: true / false; 'near' → ayrıca bitişik çizilmiş olmalı */
+function elementsFit(a, b) {
   const g = elementGroup(a.e);
   if (!g || g !== elementGroup(b.e)) return false;
   const pa = pinSet(a.e), pb = pinSet(b.e);
@@ -234,7 +236,7 @@ export function sameDevice(a, b) {
   const ca = poleCount(a.e), cb = poleCount(b.e);
   if (ca != null && cb != null && ca !== cb) return false;
   if (a.e.catalogId && b.e.catalogId && a.e.catalogId !== b.e.catalogId) return false;
-  return drawnTogether(a, b);
+  return 'near';
 }
 /**
  * Toplanan cihazları tamamlar:
@@ -245,7 +247,7 @@ export function sameDevice(a, b) {
 function markDevices(devs, codeLevel, data) {
   const heads = new Map(); // tam tanım → (öğe bileşimi → Set<{seq, m: cihaz[]}>); uyum bileşim başına bir kez sınanır (aynı etiketli binlerce kopya)
   let seq = 0;
-  const sig = (d) => `${effectiveBlockName(d.e)}|${[...pinSet(d.e)].sort().join(',')}`;
+  const sig = (d) => `${effectiveBlockName(d.e)}|${[...pinSet(d.e)].sort().join(',')}|${poleCount(d.e) ?? ''}|${d.e.catalogId || ''}`; // elementsFit'in baktığı her şey
   const dist = (a, b) => (a.doc === b.doc ? 0 : 1e12) + Math.hypot(a.pt[0] - b.pt[0], a.pt[1] - b.pt[1]);
   for (const d of devs) {
     if (!d.prod) continue;
@@ -258,8 +260,10 @@ function markDevices(devs, codeLevel, data) {
     for (const [key, set] of comps) {
       const sample = set.values().next().value;
       if (!sample) { comps.delete(key); continue; }
-      if (!sample.m.every((x) => sameDevice(x, d))) continue;
-      for (const g of set) { const v = dist(g.m[0], d); if (v < bd || (v === bd && g.seq < fit.seq)) { bd = v; fit = g; from = set; } }
+      const fits = sample.m.map((x) => elementsFit(x, d));
+      if (fits.includes(false)) continue;
+      const near = fits.includes('near'); // bitişiklik örnekten değil her adayın kendisinden sınanır
+      for (const g of set) { if (near && !g.m.every((x) => sameDevice(x, d))) continue; const v = dist(g.m[0], d); if (v < bd || (v === bd && g.seq < fit.seq)) { bd = v; fit = g; from = set; } }
     }
     if (fit) { from.delete(fit); d.elementOf = fit.m[0]; } else fit = { seq: seq++, m: [] };
     fit.m.push(d);

@@ -233,3 +233,14 @@ test('yanlışlıkla aynı DT verilen iki ayrı cihaz (uç adı yok) birleşmez:
   pd.commit('KUTUP', [{ id: pid, before, after: poles }]);
   assert.equal(checkDevices(collectDevices(doc, doc.vcRefdes)).duplicates.length, 1, 'aynı devrede 4P kesici + 4P KAK');
 });
+
+test('aynı DT\'li uzak kopya, bitişik çizilmiş RCBO öğelerinin birleşmesini engellemez (sıra bağımsız)', () => {
+  const mcb = (x) => INS('VC_KORUMA_TETIK', x, 0, { DT: '-F2', KONTAKLAR: '3P' }), size = Math.abs(mcb(0).xScale ?? 1);
+  const rcd = (x) => INS('VC_KAK_TETIK', x, -0.8 * size, { DT: '-F2' });
+  for (const ents of [[mcb(0), mcb(60 * size), rcd(60 * size)], [mcb(60 * size), rcd(60 * size), mcb(0)], [rcd(60 * size), mcb(0), mcb(60 * size)]]) {
+    const doc = new CadDocument(); doc.addEntities('x', ents);
+    const devs = collectDevices(doc, null), el = devs.filter((d) => d.elementOf);
+    assert.equal(el.length, 1); assert.equal(el[0].pt[0], el[0].elementOf.pt[0]);
+    assert.equal(devs.length - el.length, 2);
+  }
+});
