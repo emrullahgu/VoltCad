@@ -143,8 +143,8 @@ export function tableEntities(doc, T, S) {
     const f = cellFormat(T, S, r, c), q = cellRect(T, r, c);
     if (x.blk) { const b = blockEntity(doc, x.blk, q, S, f); if (b) out.push(base(b)); continue; }
     if (!x.t) continue;
-    const col = (f.al - 1) % 3, row = Math.floor((f.al - 1) / 3), pad = f.h / 6; // yazı kutusunun üst / alt boşluğu
-    const ip = { x: col === 0 ? q.x1 + S.hm : col === 1 ? (q.x1 + q.x2) / 2 : q.x2 - S.hm, y: row === 0 ? q.y2 - S.vm - pad : row === 1 ? (q.y1 + q.y2) / 2 : q.y1 + S.vm + pad, z: 0 };
+    const col = (f.al - 1) % 3, row = Math.floor((f.al - 1) / 3); // yazı kutusu hücre boşluğuna dayanır (AutoCAD'in *T bloğuyla aynı: tests/tablo-dxf.test.js)
+    const ip = { x: col === 0 ? q.x1 + S.hm : col === 1 ? (q.x1 + q.x2) / 2 : q.x2 - S.hm, y: row === 0 ? q.y2 - S.vm : row === 1 ? (q.y1 + q.y2) / 2 : q.y1 + S.vm, z: 0 };
     let al = f.al, w = q.x2 - q.x1 - 2 * S.hm;
     if (f.rot === 90 || f.rot === 270) { al = rotatedAlign(f.al, f.rot); w = q.y2 - q.y1 - 2 * S.vm; } else if (f.rot === 180) al = 10 - f.al;
     out.push(base({ type: 'MTEXT', ...colorProps(f.c), text: x.t, insertionPoint: ip, textHeight: f.h, rectWidth: Math.max(w, f.h * 0.5), attachmentPoint: al, rotation: (f.rot * Math.PI) / 180, styleName: f.st }));

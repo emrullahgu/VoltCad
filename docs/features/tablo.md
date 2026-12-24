@@ -35,6 +35,7 @@ Tablo, `_tbl` modelini taşıyan bir INSERT'tir; çizimi `*U…` bloğunda tutul
 | Durum | Kayıtta |
 |---|---|
 | Kaynaktan gelen, dokunulmayan ACAD_TABLE ve TABLESTYLE | Aynen kalır (yama yolu) |
+| Kopyalanan ACAD_TABLE | Kopya INSERT + blok olur, asıl tablo kalır |
 | Yalnız taşınan, döndürülen, katmanı değişen ACAD_TABLE | ACAD_TABLE kalır, yalnız bu değerler değişir |
 | Hücresi düzenlenen ya da yeni eklenen tablo | INSERT + blok. Model VOLTCAD XDATA'sında durur, VoltCAD yine tablo olarak açar. Kayıt raporunda ACAD_TABLE "dönüştürüldü" görünür |
 | Yama dışı yazım (yeni dosya, DWG, eski sürüm) | INSERT + blok |
@@ -44,7 +45,7 @@ Başka bir program blok yazılarını değiştirirse XDATA'daki eski model kulla
 ## Sınırlar
 
 - Düzenlenen ve yeni tablolar AutoCAD'de **blok** olarak görünür, AutoCAD tablosu değildir. Geçerliliği burada AutoCAD ile denenemediği için yerel ACAD_TABLE ve yeni / değişen TABLESTYLE nesnesi yazılmaz.
-- DXF okuma, belgelenmiş biçime göre elle kurulan örnekle sınandı; AutoCAD'den alınmış gerçek dosyayla denenmedi.
+- DXF okuma ve hücre çizimi, depodaki tek AutoCAD tablosuyla (`samples/example_2000.dxf`, 20 × 9) karşılaştırıldı: çizgi toplamı ve yazı yerleri aynı. Birleşim, renk, kenarlık ve formül alanları yalnız elle kurulan örnekle sınandı. Yazılan dosya AutoCAD'de açılıp denenmedi.
 - Okunmayanlar: tablo geneline verilen hücre biçimleri (boşluk, yön ve gizli başlıklar okunur), hücrenin gerçek (RGB) rengi, veri bağlantıları. Blok tanımının içindeki ve aynalanmış ACAD_TABLE düzenlenebilir tabloya çevrilmez.
 - DWG'den gelen tablo ilk düzenlemede çizgi ve yazılarından kurulur: yalnız yatay / düşey çizgili ızgaralar; formüller sonuç değeriyle gelir.
 - XDATA nesne başına yaklaşık 16 KB'dir. Model sığmazsa DXF'te yalnız çizim kalır; `.vcad` etkilenmez.

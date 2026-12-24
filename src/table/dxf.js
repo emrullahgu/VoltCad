@@ -134,8 +134,9 @@ export function loadTables(db, doc) {
     if (!o || !name || o.z < 0) { rep.failed++; return null; }
     const ins = { type: 'INSERT' };
     for (const k of KEEP) if (e[k] !== undefined) ins[k] = e[k];
+    if (ins._pass?.xdict || ins._pass?.objs) { ins._pass = { ...ins._pass }; delete ins._pass.xdict; delete ins._pass.objs; if (!Object.keys(ins._pass).length) delete ins._pass; } // sözlükteki eski içerik (ACAD_XREC_ROUNDTRIP) bloğa taşınmaz; yama yolu kaynaktan yazar
     Object.assign(ins, { name, insertionPoint: o.ip, xScale: 1, yScale: 1, zScale: 1, rotation: Math.atan2(o.dir.y, o.dir.x), columnCount: 1, rowCount: 1, columnSpacing: 0, rowSpacing: 0, _table: true, _tbl: o.T,
-      _tsrc: { rec, key: contentHash({ t: o.T }), name, nid: doc._nat?.id ?? null } });
+      _tsrc: { rec, h: hx(e.handle), key: contentHash({ t: o.T }), name, nid: doc._nat?.id ?? null } });
     rep.tables++;
     return ins;
   };
@@ -149,7 +150,8 @@ export function loadTables(db, doc) {
 /** Tablo kaynak kaydıyla (ACAD_TABLE) yazılabilir mi: kaynak yaması sürüyor, içerik ve blok kaynaktaki gibi, ölçeksiz ve aynasız */
 export function keepsNative(e, doc, patch) {
   const s = e?._tsrc;
-  return !!(patch && s && Array.isArray(s.rec) && s.nid === (doc?._nat?.id ?? null) && e.name === s.name && isTable(e) && contentHash({ t: e._tbl }) === s.key
+  // kopya kaynak kaydını kullanmaz: iki ACAD_TABLE aynı *T bloğunu paylaşmasın
+  return !!(patch && s && Array.isArray(s.rec) && s.h && hx(e.handle) === s.h && s.nid === (doc?._nat?.id ?? null) && e.name === s.name && isTable(e) && contentHash({ t: e._tbl }) === s.key
     && Math.abs((e.xScale ?? 1) - 1) < 1e-9 && Math.abs((e.yScale ?? 1) - 1) < 1e-9 && !(e.extrusionDirection?.z < 0) && !((e.columnCount || 1) > 1 || (e.rowCount || 1) > 1));
 }
 const COMMON = new Set([5, 6, 8, 48, 60, 62, 67, 100, 330, 370, 420, 440, 92, 160, 310]);

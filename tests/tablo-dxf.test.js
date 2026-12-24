@@ -1,9 +1,10 @@
 // r5/tablo — ACAD_TABLE / TABLESTYLE okuma, değişmeyen tablonun aynen kalması, taşınan tablonun kendi kaydıyla yazılması,
 // düzenlenen ve yeni tablonun blok + XDATA olarak gidiş dönüşü; belge kancaları, tutamaç, çizgilerden tablo kurma.
-// Not: fikstür elle kurulmuş R2004 düzeninde kayıttır (depoda AutoCAD'den alınmış tablo örneği yoktur).
+// Fikstür elle kurulmuş R2004 kaydıdır; samples/example_2000.dxf'teki tablo gerçek AutoCAD çıktısıdır.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
 import { LibreDwg, Dwg_File_Type, Dwg_Object_Type } from '@mlightcad/libredwg-web';
 import { parseDrawing } from '../src/parsecore.js';
 import { CadDocument } from '../src/document.js';
@@ -16,7 +17,7 @@ import { toTable, applyTableStyles, dragTable } from '../src/table/hooks.js';
 import '../src/ext/dxfpatch.js';
 import '../src/ext/vcad2.js';
 import { newTable, setText, cellAt, cellPlain, mergeCells, setBorders, setFormat, edgeStyle, styleTable, defaultTableStyle } from '../src/table/model.js';
-import { tableInsert, refreshTable, tableWidth } from '../src/table/geom.js';
+import { tableInsert, refreshTable, tableWidth, tableEntities, styleFor } from '../src/table/geom.js';
 import { acExprFormula } from '../src/table/scan.js';
 import { findInDoc, buildReplacePatch, applyTextPatch } from '../src/text/findreplace.js';
 
@@ -177,4 +178,30 @@ test('bul / değiştir hücre metnini değiştirir, bloğu yeniler, formül sonu
 
 test('AcExpr alan ifadesi', () => {
   assert.equal(acExprFormula('\\AcExpr (Sum(A1:A3)) \\f "%lu2%pr2"'), '=Sum(A1:A3)'); assert.equal(acExprFormula('\\AcVar Date'), null);
+});
+
+const audit = (s) => {
+  const S = parseSource(s), defs = new Set(), dup = [], dangling = []; let max = 0;
+  for (const r of S.recs) if (r.h) { if (defs.has(r.h)) dup.push(r.h); defs.add(r.h); max = Math.max(max, parseInt(r.h, 16)); }
+  for (const r of S.recs) for (let k = r.s + 1; k < r.e; k++) { const c = S.code[k]; if ((c >= 320 && c <= 369) || (c >= 390 && c <= 399)) { const h = S.vl[k].trim().replace(/^0+/, '').toUpperCase(); if (h && !defs.has(h)) dangling.push(r.type + ':' + c + ':' + h); } }
+  return { dup, dangling, seed: S.handseed > max, tables: S.recs.filter((r) => r.type === 'ACAD_TABLE').length };
+};
+test('gerçek AutoCAD tablosu: model, çizim *T bloğuyla aynı; taşı, kopyala, düzenle denetimi', () => {
+  const doc = open(fs.readFileSync(new URL('../samples/example_2000.dxf', import.meta.url), 'latin1')), [it] = tables(doc), T = it.e._tbl, ok = (n) => ({ dup: [], dangling: [], seed: true, tables: n });
+  assert.deepEqual([T.rows.length, T.cols.length, T.rows[0], T.rows[1]], [20, 9, 11, 9]); assert.deepEqual(cellAt(T, 0, 0).ms, [1, 9]);
+  const A = doc.blocks.get(it.e.name).entities, B = tableEntities(doc, T, styleFor(doc, T)), len = (L) => L.filter((e) => e.type === 'LINE').reduce((s, e) => s + Math.hypot(e.startPoint.x - e.endPoint.x, e.startPoint.y - e.endPoint.y), 0);
+  const mt = (L) => L.filter((e) => e.type === 'MTEXT').map((e) => [e.text, e.textHeight, e.attachmentPoint, +e.insertionPoint.x.toFixed(6), +e.insertionPoint.y.toFixed(6), +e.rectWidth.toFixed(6)]);
+  assert.ok(Math.abs(len(A) - len(B)) < 1e-6); assert.deepEqual(mt(B), mt(A));
+  doc.modifyIds('m', [it.id], (e) => { e.insertionPoint.x += 10; }); assert.deepEqual(audit(save(doc)), ok(1));
+  const c = structuredClone(doc.items.get(it.id).e); delete c.uid; c.insertionPoint.y -= 500; doc.addEntities('c', [c]);
+  let out = save(doc); assert.deepEqual(audit(out), ok(1)); assert.equal(tables(open(out)).length, 2);
+  doc.modifyIds('e', [it.id], (e) => setText(e._tbl, 3, 1, '=1+1')); out = save(doc); assert.deepEqual(audit(out), ok(0));
+  const L = tables(open(out)); assert.equal(L.length, 2); assert.ok(L.some((x) => txt(x.e._tbl, 3, 1) === '2'));
+  assert.deepEqual(audit((() => { const r = writeDxf2004(doc, { patch: false }); return r.text ?? r; })()), ok(0));
+});
+
+test('başka program blok yazısını değiştirdiyse XDATA modeli kullanılmaz', () => {
+  const doc = new CadDocument(), T = newTable({ rows: 3, cols: 2 }); setText(T, 1, 0, 'ESKI'); doc.addEntities('t', [tableInsert(doc, T, [0, 0])]);
+  const w = writeDxf2004(doc, {}), d2 = open((w.text ?? w).replace(/\nESKI(\r?\n)/, '\nYENI$1')), e = [...d2.items.values()][0].e;
+  assert.ok(!e._tbl); assert.equal(txt(toTable(d2, e)._tbl, 1, 0), 'YENI', 'çizimden yeniden kurulur');
 });
