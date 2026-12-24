@@ -101,6 +101,9 @@ Bulgular MESAJLAR / KURALDENETIM paletinde görünür; düzeltme komutu OGKABLO 
 
 ## Kabuller ve sınırlar
 
+- Boru çapı girilmezse Di = 1,5·De, Do = 1,15·Di kabul edilir; kablo eksen aralığı (λ1, yakınlık etkisi, T4) bu durumda da en az boru dış
+  çapıdır. Kullanılamayan boru çapı ya da dış çaptan küçük s girdisi uyarıyla bildirilir.
+- Bitişik dizilişin T4 bağıntıları üçgende u ≥ 4, düzde u ≥ 5 için geçerlidir (u = 2L/De); daha sığ gömmede uyarı verilir.
 - Üçgen dizilişte L grup ekseninin derinliğidir; tepe kablo (s/√3 yukarıda) toprak yüzeyini aşıyorsa hesap gerekçeyle reddedilir.
 - Yalnız tel ekranlı (ekranı çevreyi kısmen örten) bitişik üçgende T1 için standarttaki küçük artış uygulanmaz (etkisi akımda ~%1).
 - Üç damarlı kablolar: ayrı ekranlı damarlar üçgen bitişik kabul edilir (SL tipi yaklaşımı); dolgu/yatak ısıl direnci T2

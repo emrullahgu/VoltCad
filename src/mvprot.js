@@ -310,6 +310,8 @@ export function coordinatePair(pair, pin, cti) {
     const dIe = c.F === '1F' ? c.I : 0;
     const td = deviceTime(pair.down, c.I, dIe, 'down');
     r.tdown = td.t; r.downStage = td.stage;
+    // nokta tablosunda yalnız öteki uç eğrisi varsa süre farkı iyimserdir (üstte toplam açma, altta en küçük erime)
+    if (pair.down.kind === 'fuse' && td.t != null && !(parsePoints(pair.down.ptsMax).pts.length >= 2)) r.warn.push(L(N_('alt cihazın toplam açma eğrisi yok: en erken eğri kullanıldı — Δt iyimser')));
     if (td.out) r.warn.push(L(N_('alt cihaz {stage}: I/Is = {m} etkin aralık dışında'), { stage: td.stage, m: fmtN(td.M, 2) }));
     const seen = seenByUp(c.F, c.I, pair.down.U, pair.up.U, pair.conn);
     if (!seen) { r.reason = L(N_('{fault} arızası: {u1} / {u2} kV arasındaki bağlantı için akım katsayısı tanımsız (yalnız Dyn desteklenir)'), { fault: L(FAULT_LABEL[c.F]), u1: pair.up.U, u2: pair.down.U }); continue; }
@@ -318,6 +320,7 @@ export function coordinatePair(pair, pin, cti) {
     if (td.t === Infinity) { r.reason = L(N_('alt cihaz bu akımda açmıyor (üst cihaz yedek koruma)')); continue; }
     const tu = deviceTime(pair.up, seen.Iph, seen.Ie, 'up');
     r.tup = tu.t; r.upStage = tu.stage;
+    if (pair.up.kind === 'fuse' && tu.t != null && !(parsePoints(pair.up.ptsMin).pts.length >= 2)) r.warn.push(L(N_('üst cihazın en erken (küçük erime) eğrisi yok: toplam açma eğrisi kullanıldı — Δt iyimser')));
     if (tu.out) r.warn.push(L(N_('üst cihaz {stage}: I/Is = {m} etkin aralık dışında'), { stage: tu.stage, m: fmtN(tu.M, 2) }));
     if (tu.t == null) { r.reason = L(N_('üst cihaz: {reason}'), { reason: tu.reason }); continue; }
     r.dt = tu.t - td.t;

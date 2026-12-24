@@ -10,6 +10,8 @@ import { ieee80 } from '../src/earthgrid.js';
 import { analyze, normalizeState } from '../src/harmonics.js';
 import { busbarForces } from '../src/busbar-calc.js';
 import { coordinate, chartModel } from '../src/mvprot.js';
+import { newTccDevice } from '../src/tcc/devices.js';
+import { evaluatePair } from '../src/tcc/coord.js';
 import { tccChartModel } from '../src/tcc/chart.js';
 import { simulateCycle, agingChartSvg, SAMPLE_PROFILE } from '../src/net/txaging.js';
 import * as i18n from '../src/i18n.js';
@@ -204,4 +206,51 @@ test('ARIZASIM CSV: simülasyon iletileri de çıktı dilinde (arayüz dili kar�
     assert.doesNotMatch(csv, /Arıza|açar|açabilir|açmaz|maks|en geç|seçici/, csv); // şalter ve mod adları modelden gelir
     assert.match(run().cases[1].timeline[0].text, /^Arıza: Ik1 min \(faz-toprak/, 'diyalog arayüz dilinde kalır');
   } finally { i18n.setOutLang(null); }
+});
+
+// ---- ikinci inceleme ----
+test('OG kablo borusu: boru çapı kabul edilince λ1 ve akım, aynı çaplar elle girilmiş gibi çıkar (eksen aralığı = boru dış çapı)', () => {
+  for (const formation of ['trefoil', 'flat']) {
+    const inst = { install: 'duct', formation, bonding: 'both', L: 1, rhoSoil: 1, theta0: 20 };
+    const a = rateCable(C240, inst), b = rateCable(C240, { ...inst, ductDi: a.duct.Di, ductDo: a.duct.Do });
+    assert.equal(a.spacing, a.duct.Do);
+    assert.ok(Math.abs(a.I / b.I - 1) < 1e-9, `${formation}: ${a.I} / ${b.I}`);
+    // el hesabı: üçgende λ1′ = Rs/R / (1 + (Rs/X)²), X = 2ω·10⁻⁷·ln(2s/d), s = Do, d = 18,4 + 2·6,9 + 0,8 = 33 mm
+    const X = 2 * 100 * Math.PI * 1e-7 * Math.log((2 * a.duct.Do) / 33);
+    assert.ok(Math.abs(a.X / X - 1) < 1e-9);
+    if (formation === 'trefoil') assert.ok(Math.abs(a.lambda1 / (a.Rs / a.R / (1 + (a.Rs / X) ** 2)) - 1) < 1e-4);
+  }
+});
+
+test('OG kablo: kullanılmayan boru / aralık girdisi ve geçerlilik sınırının altındaki u sessiz kalmaz', () => {
+  const w = (o) => rateCable(C240, { install: 'duct', formation: 'trefoil', bonding: 'both', L: 1, rhoSoil: 1, theta0: 20, ...o }).warnings.join(' | ');
+  assert.match(w({ ductDi: 30 }), /iç çapı 30 mm/); assert.match(w({ ductDi: 100, ductDo: 90 }), /dış çapı 90 mm/);
+  assert.match(w({ install: 'ground', s: 0.2 }), /s = 0\.2 mm/); // metre yazılmış
+  assert.equal(w({ ductDi: 100, ductDo: 110, s: 200 }), ''); assert.equal(w({ install: 'ground' }), '');
+  assert.match(w({ install: 'ground', L: 0.07 }), /Sığ gömme/); // De = 38,8 mm → u = 3,6
+  assert.match(w({ duct: 'METAL', ductDi: 180, ductDo: 200, L: 0.35 }), /Sığ gömme/);
+  assert.doesNotMatch(w({ ductDi: 180, ductDo: 200, L: 0.35 }), /Sığ gömme/); // plastik boru: Kennelly, sınır yok
+});
+
+test('TCC: tarama ızgarasından dar bant örtüşmesi de bulunur ("tam seçici" denmez)', () => {
+  // üst ETU 400 A, Isd = 3,3·Ir (−%10 → 1188 A), 0,2 s · alt TM 100 A, Ii = 10·In (+%20 → 1200 A): 1188–1200 A'da üst 0,18 s'de, alt saniyelerce sonra
+  const dn = newTccDevice('TM-60947', { In: 100, settings: { Ir: 1, Ii: 10 } });
+  for (const [Isd, sel] of [[3.3, false], [3.33, false], [3.34, true], [3.6, true]]) {
+    const up = newTccDevice('ETU-LSIG', { In: 400, settings: { Ir: 1, tr: 20, Isd, tsd: 0.2, Ii: null } });
+    for (const n of [200, 400, 401]) assert.equal(evaluatePair(up, dn, { Ikmax: 20000, n }).level === 'tam', sel, `Isd ${Isd} n ${n}`);
+  }
+  const r = evaluatePair(newTccDevice('ETU-LSIG', { In: 400, settings: { Ir: 1, tr: 20, Isd: 3.3, tsd: 0.2, Ii: null } }), dn, { Ikmax: 20000 });
+  assert.ok(Math.abs(r.Is - 1188) < 0.1, `${r.Is}`);
+});
+
+test('KORUMA: nokta tablosunda gereken uç eğrisi yoksa Δt\'nin iyimser olduğu yazılır', () => {
+  const run = (a, b) => coordinate({ cti: 0.3, devices: [{ id: 'a', kind: 'fuse', name: 'F1', U: 34.5, ...a }, { id: 'b', kind: 'fuse', name: 'F2', U: 34.5, ...b }], pairs: { b: { Imax: 900 } } }).pairs[0].cases[0].warn.join(' | ');
+  const up = '100; 10\n1000; 0,5', dn = '50; 1\n1000; 0,05';
+  assert.equal(run({ ptsMin: up }, { ptsMax: dn }), '');
+  assert.match(run({ ptsMax: up }, { ptsMax: dn }), /^üst cihazın en erken/); assert.match(run({ ptsMin: up }, { ptsMin: dn }), /^alt cihazın toplam açma/);
+});
+
+test('akü: −5 °C altında tipik sıcaklık katsayısı uyarısız kullanılmaz', () => {
+  const w = (o) => sizeBattery({ periods: [{ A: 20, M: 60 }], ...o }).warnings.some((x) => /Tt çarpanını/.test(x));
+  assert.equal(w({ T_C: -20 }), true); assert.equal(w({ T_C: 0 }), false); assert.equal(w({ T_C: -20, Tt: 1.8 }), false); assert.equal(w({}), false);
 });

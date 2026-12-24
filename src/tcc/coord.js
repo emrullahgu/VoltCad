@@ -38,7 +38,7 @@ export function evaluatePair(up, down, o = {}) {
   }
   const Ia = Math.min(D.pickLo, U.pickLo) * 0.98;
   const Ib = Ikmax || Math.max(D.instI, U.instI, D.pickHi * 50) * 20;
-  const scan = scanSelectivity(U.tmin, D.tmax, Ia, Ib, { n: o.n || 400, dt });
+  const scan = scanSelectivity(U.tmin, D.tmax, Ia, Ib, { n: o.n || 400, dt, breaks: [U, D].flatMap((m) => [...(m.breaks || []), m.pickLo, m.pickHi]) });
   res.intervals = scan.intervals;
   res.IsCurve = scan.first;
   res.Is = scan.first;
@@ -82,7 +82,7 @@ export function evaluatePair(up, down, o = {}) {
   // toprak arızası (G) — iki cihazda da varsa
   if (U.ground && D.ground) {
     const Ig = Ikmin || Ikmax || D.ground.pickHi * 100;
-    const g = scanSelectivity(U.ground.tmin, D.ground.tmax, Math.min(U.ground.pickLo, D.ground.pickLo) * 0.98, Ig, { n: 200, dt });
+    const g = scanSelectivity(U.ground.tmin, D.ground.tmax, Math.min(U.ground.pickLo, D.ground.pickLo) * 0.98, Ig, { n: 200, dt, breaks: [...(U.ground.breaks || []), ...(D.ground.breaks || [])] });
     // arıza akımı alt cihazın G alma akımına ulaşmıyorsa seçicilik değerlendirilemez
     res.ground = { level: Ig <= D.ground.pickHi ? 'bilinmiyor' : g.first == null ? 'tam' : 'kısmi', Is: g.first };
   }

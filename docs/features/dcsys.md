@@ -296,7 +296,7 @@ kullanılır ve "standart tablosundan doğrulayın" uyarısı verilir. n ve Crt 
 - σ çarpanları Norton eşdeğeriyle kurulur; ortak dal endüktansı ihmal edilir.
 - DC ark: Doan açık hava içindir (muhafaza çarpanı isteğe bağlı); Stokes–Oppenlander muhafaza katsayıları doğrulanacak
   varsayılandır. Ark süresi kullanıcı girdisidir (TCC bağlantısı yoktur).
-- Akü: sıcaklık çarpanı tipik katsayıyla kestirilir; IEEE 485/1115 tabloları ve üretici Kt verisi kullanıcı tarafından
+- Akü: sıcaklık çarpanı tipik katsayıyla kestirilir (−5 °C altında uyarı verilir, üretici Tt değeri girilmelidir); IEEE 485/1115 tabloları ve üretici Kt verisi kullanıcı tarafından
   girilmelidir. Kurgusal Peukert eğrisi yalnız ön boyutlandırma içindir.
 - KGK: ortalama boşalma gerilimi kabulü; evirici verimi sabit; şarj/boşalma çevrimi ve sıcaklık profili yoktur.
 - Havalandırma: zorlamalı havalandırma kanal / fan seçimi ve hidrojen dedektörü yerleşimi yapılmaz.

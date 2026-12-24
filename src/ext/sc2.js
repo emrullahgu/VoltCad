@@ -279,7 +279,7 @@ registerReportSection((D, ctx = {}) => {
   D.heading(tOut('Kısa devre akımları — IEC 60909-0:2016 (çok kaynaklı, işletme modları)'), 2);
   D.kv([
     [tOut('Yöntem'), tOut('Eşdeğer gerilim kaynağı, simetrili bileşenler, Z-bus (düğüm admitans matrisinin tersi)')],
-    [tOut('Gerilim katsayısı'), `cmax ${S.tol === 6 ? '1,05' : '1,10'} / cmin ${S.tol === 6 ? '0,95' : '0,90'} (${SC_CLAUSE.c})`],
+    [tOut('Gerilim katsayısı'), (() => { const c = (v) => v.toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 2 }); return `cmax ${c(S.tol === 6 ? 1.05 : 1.1)} / cmin ${c(S.tol === 6 ? 0.95 : 0.9)} (${SC_CLAUSE.c})`; })()],
     [tOut('İletken sıcaklığı'), tOut('20 °C (en büyük) / {thetaE} °C (en küçük)', { thetaE: S.thetaE })],
     [tOut('İşletme modları'), R.modes.map((m) => m.name).join(', ')],
   ], 8.5, 34);

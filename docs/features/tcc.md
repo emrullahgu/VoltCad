@@ -58,7 +58,7 @@ Açık eğri biçimi `voltcad.tcc/1` (araştırma belgesi §4.5) — uygulama al
 
 ## Seçicilik değerlendirmesi (`src/tcc/coord.js`)
 
-- Ölçüt: alt cihazın alma akımından Ik maks'a kadar her akımda **t_en geç(alt) + Δt < t_en erken(üst)** (bantlar toleransları içerdiğinden Δt varsayılanı 0). Üst cihaz hiç açmıyorsa seçicidir; alt cihaz kesin açmıyorsa ve üst açabiliyorsa değildir. Log ızgarada 400 örnek + ikiye bölme ile ilk ihlal akımı = **Is** (seçicilik sınır akımı, IEC 60947-2 Ek A kavramı).
+- Ölçüt: alt cihazın alma akımından Ik maks'a kadar her akımda **t_en geç(alt) + Δt < t_en erken(üst)** (bantlar toleransları içerdiğinden Δt varsayılanı 0). Tarama, alma ve ani açma eşiklerinin iki yanını da örnekler (dar örtüşme atlanmaz). Üst cihaz hiç açmıyorsa seçicidir; alt cihaz kesin açmıyorsa ve üst açabiliyorsa değildir. Log ızgarada 400 örnek + ikiye bölme ile ilk ihlal akımı = **Is** (seçicilik sınır akımı, IEC 60947-2 Ek A kavramı).
 - Düzey: ihlal yok ya da Is > Ik maks → **tam**; Is ≥ alt cihazın "hızlı" bölgesi başı → **kısmi** (Is'e kadar); ihlal yalnız alt cihazın gecikmeli (ısıl / L) bölgesindeyse ve ani bölgesi ayrıksa → **kısmi** (gecikmeli bölge çakışması); aksi halde **yok**. Ik maks bilinmiyorsa eski arayüzde "kısmi?" döner.
 - Ik maks alt cihazın kesin alma akımına ulaşmıyorsa (çoğunlukla A / kA karışıklığı) düzey **bilinmiyor** olur ve nedeni not edilir; toprak arızası (G) seçiciliğinde de aynı koşul geçerlidir.
 - **80 ms kuralı:** çakışma 0,08 s altındaysa eğri karşılaştırması geçerli sayılmaz (akım sınırlayıcı kesicilerin dinamik davranışı eğride görünmez) — not düşülür; **üretici seçicilik tablosu** satırı varsa sonuç tablodan alınır (T = tam; Is_kA ile Ik maks karşılaştırılır).

@@ -57,5 +57,13 @@
   "Ik1 (toprak)": "Ik1 (earth)",
   " — kesikli: toprak": " — dashed: earth",
   " — kesikli: en erken": " — dashed: earliest",
-  "saat": "hour"
+  "saat": "hour",
+  "{name}: ayarlanan P = {P} kW, Sr·cos φ = {Pmax} kW sınırını aşıyor (Sr = {Sr} kVA) — {Pmax} kW ile hesaplandı": "{name}: set P = {P} kW exceeds the limit Sr·cos φ = {Pmax} kW (Sr = {Sr} kVA) — calculated with {Pmax} kW",
+  "Eksenler arası s = {s} mm, kablo/boru dış çapından küçük: bitişik ({min} mm) alındı — birim (mm) denetlenmeli": "Axial spacing s = {s} mm is smaller than the cable/duct outer diameter: taken as touching ({min} mm) — check the unit (mm)",
+  "Boru iç çapı {Di} mm kablo dış çapından ({De} mm) büyük olmalı — girilen değer kullanılmadı": "The duct inner diameter {Di} mm must be larger than the cable outer diameter ({De} mm) — the entered value was not used",
+  "Boru dış çapı {Do} mm iç çaptan ({Di} mm) büyük olmalı — {Do2} mm ile hesaplandı": "The duct outer diameter {Do} mm must be larger than the inner diameter ({Di} mm) — calculated with {Do2} mm",
+  "Sığ gömme: u = 2L/De = {u} < {min}, bitişik dizilişin T4 bağıntısının geçerlilik aralığı dışında — sonuç yaklaşıktır, derinliği artırın ya da ayrıntılı hesap yapın": "Shallow burial: u = 2L/De = {u} < {min} is outside the validity range of the T4 equation for touching cables — the result is approximate; increase the depth or make a detailed calculation",
+  "alt cihazın toplam açma eğrisi yok: en erken eğri kullanıldı — Δt iyimser": "the downstream device has no total clearing curve: the earliest curve was used — Δt is optimistic",
+  "üst cihazın en erken (küçük erime) eğrisi yok: toplam açma eğrisi kullanıldı — Δt iyimser": "the upstream device has no earliest (minimum melting) curve: the total clearing curve was used — Δt is optimistic",
+  "T = {T} °C: tipik doğrusal sıcaklık katsayısı −5 °C altında geçerli sayılmaz — üreticinin Tt çarpanını girin": "T = {T} °C: the typical linear temperature coefficient is not considered valid below −5 °C — enter the manufacturer's Tt factor"
 }
