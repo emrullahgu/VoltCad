@@ -54,6 +54,7 @@ test('arayüz kodu: tanımsız renk değişkeni, tuvalde var(), koda gömülü d
     for (const m of s.matchAll(/var\((--[\w-]+)\)/g)) assert.ok(defined.has(m[1]), `${f}: ${m[1]} tanımsız`);
     s.split('\n').forEach((l, i) => {
       assert.ok(!/(strokeStyle|fillStyle)\s*=[^;]*var\(--/.test(l), `${f}:${i + 1} tuval var() kabul etmez`);
+      assert.ok(!/<style>[^`]*var\(--/.test(l), `${f}:${i + 1} dışa verilen HTML'de tema değişkeni tanımsızdır`);
       if (/^(ext|ui|text)[\\/]/.test(f) && !/<svg|<text/.test(l)) assert.ok(!/(?<![-\w])color: ?#(c98a00|c0392b|d32f2f|e5484d|2e9d57|d29922|1e8449|7a6fb0|e66)\b/.test(l), `${f}:${i + 1} durum rengi için var(--danger|--warn|--ok|--unchecked)`);
     });
   }
