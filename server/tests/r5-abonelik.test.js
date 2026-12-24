@@ -47,7 +47,7 @@ test('her bildirim türünün metni var; ödeme birimi bilinmeyen tür yazmaz', 
   assert.ok(used.size >= 17, `${used.size}`);
   for (const k of used) assert.ok(NOTICE_KINDS.includes(k), `metni yok: ${k}`);
   for (const k of NOTICE_KINDS) {
-    const m = noticeMail(k, {}, { sub: null, documents: [], url: 'https://hesap.test/account/subscription' });
+    const m = noticeMail(k, { orderNo: 'VC-1', textVersion: 'x/1', otherPlan: 'pro', otherInterval: 'yearly' }, { sub: null, documents: [], url: 'https://hesap.test/account/subscription' });
     assert.ok(m.subject && !/undefined|null|NaN/.test(m.subject + m.text), `${k}: ${m.text}`);
     assert.ok(!/[\r\n]/.test(m.subject));
   }
