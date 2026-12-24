@@ -1,5 +1,6 @@
 // Etkileşim: gezinme, seçim, yakalama (OSNAP), çizim ve düzenleme komutları
 import { inVp, stretchVp } from './layout/vp.js'; // r6-pafta
+import { vpSnapCands } from './layout/vpsnap.js'; // r6-pafta
 import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as scaleM } from './geometry.js';
 import { registry as EXT, pointerFiltered, holdTabs } from './ext-api.js';
 import { CAD_SANS } from './fontstack.js';
@@ -664,6 +665,7 @@ export class Editor {
         }
       }
     }
+    for (const c of vpSnapCands(this, x, y, tol)) cands.push(c); // r6-pafta: kâğıttan penceredeki model noktalarına
     // çizilmekte olan şeklin kendi noktaları
     for (const p of this.tool?.pts || []) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < tol && ok('end')) cands.push({ x: p[0], y: p[1], k: 'end', d }); }
     for (const c of cands) if (c.d < bd) { bd = c.d; best = c; }

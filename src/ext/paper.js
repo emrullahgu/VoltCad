@@ -1,6 +1,6 @@
 // Pafta pencereleri: MVIEW, VPCLIP, MSPACE / PSPACE, VPMAX / VPMIN, VPORTS, MVSETUP, CHSPACE, pencere döndürme, tutamaç ve özellikler.
 // Saf mantık: src/layout/*.js · pafta listesi (LAYOUT, sekme menüsü): src/ext/layouts.js · belge: docs/features/pafta.md
-import { registerCommand, registerTool, registerAction, registerMenuItem, registerInit, registerGripProvider, getHost } from '../ext-api.js';
+import { registerCommand, registerTool, registerAction, registerMenuItem, registerInit, registerGripProvider, registerCommitHook, registerLoadHook, getHost } from '../ext-api.js';
 import { prompt, promptTool } from '../prompt.js';
 import { registerEntityProps } from '../props/registry.js';
 import { transformEntity, newItemId } from '../document.js';
@@ -15,6 +15,7 @@ import { vpBox, setVpBox, vpMap, vpLocked, vpOff, vpScaleN, setVpScaleN, setVpTw
 import { isVp, vpIdOf, editVps } from '../layout/vpitems.js';
 import { msModelView, msPaperView } from '../layout/vpdraw.js';
 import { enterMspace, leaveMspace, clickOutside, vpMax, vpMin } from '../layout/mspace.js';
+import { syncTransDims, rebindTransDims } from '../layout/transdim.js';
 import { scalePicker } from './scalelist.js';
 import { isReviewActive } from './review.js';
 import { t, tn } from '../i18n.js';
@@ -390,6 +391,10 @@ function buildStatus(host) {
   anchor.after(wrap);
   st = { wrap, space, sel, lock };
 }
+
+// ---------------------------------------------------------------- alanlar arası ölçü: pencere ya da model değişince yeniden kurulur
+registerCommitHook(({ doc }) => syncTransDims(doc._model || doc));
+registerLoadHook((db, doc) => rebindTransDims(doc));
 
 // ---------------------------------------------------------------- uygulama bağlantıları
 registerInit((host) => {

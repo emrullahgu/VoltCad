@@ -125,6 +125,11 @@ export function copyLayout(dst, src, L, name) {
     if (v.frozenLayers) v.frozenLayers = v.frozenLayers.map((n) => findCi(dst.layers.keys(), n)).filter(Boolean);
     if (v.layerOvr) v.layerOvr = Object.fromEntries(Object.entries(v.layerOvr).map(([n, o]) => [findCi(dst.layers.keys(), n), o]).filter(([n]) => n != null));
   }
+  // aynı çizimde: penceredeki model noktalarına bağlı ölçüler kopyanın kendi penceresine bağlanır (src/layout/transdim.js)
+  if (dst === src && clip && list.length === ents.length) {
+    const to = new Map((L.viewports || []).map((v, i) => [v.uid, ensureUid(vps[i])]));
+    ents.forEach((e, i) => { const r = e._dassoc?.r; if (r?.length && r.every((x) => x?.v && to.has(x.v))) list[i]._dassoc = { ...structuredClone(e._dassoc), r: r.map((x) => ({ ...x, v: to.get(x.v) })) }; });
+  }
   dst.layouts = [...(dst.layouts || []), { ...extra, name, tab: (dst.layouts || []).length + 1, entities: list, viewports: vps }];
   for (const v of vps) if (v.layer && findCi(dst.layers.keys(), v.layer) == null) dst.layers.set(v.layer, structuredClone(src.layers.get(v.layer) || { name: v.layer, color: '#ffffff', off: false, frozen: false, locked: false }));
 }

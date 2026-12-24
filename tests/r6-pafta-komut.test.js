@@ -205,3 +205,55 @@ test('çokgen pencereli paftanın kopyası kendi sınırına bağlanır', () => 
   assert.ok(v.clipUid && v.clipUid !== L.viewports[0].clipUid); assert.ok(clipRing(pn, v));
   assert.ok(r.layout.L === L);
 });
+
+// ---------------------------------------------------------------- kâğıttan model noktalarına yakalama ve alanlar arası ölçü
+import '../src/ext/annot.js';
+import '../src/ext/dxfcompat.js';
+import { full, openDxf } from './fixtures/u2-10a.mjs';
+import { vpSnapCands } from '../src/layout/vpsnap.js';
+import { dimGeometry, dimText } from '../src/geometry.js';
+const dimOf = (pd) => [...pd.items.values()].find((it) => it.e.type === 'DIMENSION')?.e;
+const shown = (e) => dimText(e, dimGeometry(e).meas);
+
+test('kâğıttan penceredeki model noktasına yakalama; donuk katman ve pencere dışı yakalanmaz', () => {
+  const { app, ed, L, r } = world();
+  app.setLayout(0); ed.run('mview'); pt(ed, 20, 20); pt(ed, 220, 170);
+  const vp = L.viewports[0]; r.view = { s: 4, cx: 120, cy: 95 };
+  for (const tw of [0, 30]) {
+    setVpTwist(vp, tw);
+    const [x, y] = vpMap(vp).toPaper(2500, 0), s = ed.findSnap(x + 0.5, y - 0.4, 2.5);
+    near(s.x, x, 1e-9); near(s.y, y, 1e-9); assert.equal(s.k, 'mid');
+  }
+  setVpTwist(vp, 0);
+  const [x, y] = vpMap(vp).toPaper(5000, 0);
+  vp.frozenLayers = ['0']; assert.equal(vpSnapCands(ed, x, y, 2).length, 0); delete vp.frozenLayers;
+  vp.off = true; assert.equal(vpSnapCands(ed, x, y, 2).length, 0); vp.off = false;
+  assert.ok(vpSnapCands(ed, x, y, 2).length); ed.run('mspace'); assert.equal(vpSnapCands(ed, x, y, 2).length, 0);
+});
+
+test('kâğıttaki ölçü model uzunluğunu gösterir; ölçek, taşıma, model değişikliği ve geri al izlenir; DXF gidiş-dönüşü', () => {
+  const { app, ed, L, doc, pd, r } = world();
+  app.setLayout(0); ed.run('mview'); pt(ed, 20, 20); pt(ed, 220, 170);
+  const vp = L.viewports[0], M = () => vpMap(vp), a = M().toPaper(0, 0), b = M().toPaper(5000, 0);
+  const D = { type: 'DIMENSION', _native: true, layer: '0', _dimTxt: 2.5, _prec: 0, _lfac: 1, text: '', dimensionType: 0, rotationAngle: 0, subDefinitionPoint1: { x: a[0], y: a[1], z: 0 }, subDefinitionPoint2: { x: b[0], y: b[1], z: 0 }, definitionPoint: { x: b[0], y: b[1] - 10, z: 0 } };
+  pd.addEntities('ölçü', [D]);
+  assert.equal(shown(dimOf(pd)), '5000'); assert.equal(dimOf(pd)._dassoc.r[0].v, vp.uid);
+  applyScale(vp, 50); assert.equal(shown(dimOf(pd)), '5000'); near(dimGeometry(dimOf(pd)).meas, 100, 1e-6);
+  pd.undo(); assert.equal(shown(dimOf(pd)), '5000'); near(dimGeometry(dimOf(pd)).meas, 200, 1e-6);
+  const l = [...doc.items.values()][0], before = structuredClone(l.e), after = structuredClone(l.e); after.endPoint.x = 4000;
+  doc.commit('m', [{ id: l.id, before, after }]); assert.equal(shown(dimOf(pd)), '4000');
+  doc.undo(); assert.equal(shown(dimOf(pd)), '5000');
+  const e0 = structuredClone([...doc.items.values()][0].e); doc.commit('sil', [{ id: l.id, before: e0, after: null }]);
+  assert.ok(dimOf(pd)._dassoc.r.every((q) => q.k), 'nesne silindi: kopuk'); assert.equal(shown(dimOf(pd)), '5000');
+  doc.undo(); assert.ok(dimOf(pd)._dassoc.r.every((q) => !q.k), 'geri al bağı getirir');
+  const di = [...pd.items.values()].find((it) => it.e.type === 'DIMENSION'), sb = structuredClone(di.e), sa = { ...structuredClone(di.e), _lfac: 2 };
+  pd.commit('stil', [{ id: di.id, before: sb, after: sa }]); assert.equal(shown(dimOf(pd)), '10000', 'stil katsayısı oranla çarpılır'); pd.undo(); assert.equal(shown(dimOf(pd)), '5000');
+  // kopya pafta kendi penceresine bağlıdır
+  const N = duplicateLayout(doc, L), pn = doc.paperDoc(N); assert.equal(dimOf(pn)._dassoc.r[0].v, N.viewports[0].uid);
+  // DXF: pencere kimliği saklanmaz, yeniden tanınır
+  const d2 = openDxf(full(doc)), L2 = d2.layouts[0], p2 = d2.paperDoc(L2), q = dimOf(p2);
+  assert.equal(shown(q), '5000'); assert.equal(q._dassoc.r[0].v, L2.viewports[0].uid);
+  const v2 = [...p2.items.values()].find((it) => it.e === L2.viewports[0]), vb = structuredClone(v2.e), va = structuredClone(v2.e); va.viewHeight *= 2;
+  p2.commit('ölçek', [{ id: v2.id, before: vb, after: va }]); assert.equal(shown(dimOf(p2)), '5000'); near(dimGeometry(dimOf(p2)).meas, 100, 1e-6);
+  void r; void app;
+});
