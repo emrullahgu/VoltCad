@@ -374,10 +374,14 @@ function piecesDomain(e, edges) {
 function curveDomain(e, edges) {
   const C = curveOf(e);
   if (!C) return null;
-    const span = C.t1 - C.t0;
+  const span = C.t1 - C.t0;
+  // büyük koordinatta kesişimin yuvarlama payından kısa artık parça bırakılmaz (açıklığı 0 sayılan elips yayı tam elips çizilirdi)
+  let len = 0, mag = 1;
+  for (let i = 0, p = C.ev(C.t0); i < 32; i++) { const q = C.ev(C.t0 + (span * (i + 1)) / 32); len += Math.hypot(q[0] - p[0], q[1] - p[1]); mag = Math.max(mag, Math.abs(q[0]), Math.abs(q[1])); p = q; }
+  const eps = Math.max(span * 1e-7, (span * 1e-14 * mag) / (len || 1));
   const cut = (a, b, whole = false) => {
     if (whole) { const o = clone(e); delete o.handle; return [o]; }
-    if (b - a < span * 1e-9) return [];
+    if (b - a < Math.max(span * 1e-9, eps * 1e-2)) return [];
     if (!C.closed || C.periodic || b <= C.t1 + span * 1e-12) return [C.make(a, Math.min(b, C.periodic ? b : C.t1))];
     // kapalı (periyodik olmayan) spline: dikiş noktasını aşan aralık iki eğriye bölünür
     const out = [];
@@ -385,7 +389,7 @@ function curveDomain(e, edges) {
     if (b - C.t1 > span * 1e-9) out.push(C.make(C.t0, C.t0 + (b - C.t1)));
     return out;
   };
-  return { T0: C.t0, T1: C.t1, closed: C.closed, eps: span * 1e-7, ts: curveTargetHits(C, edges), cut, pick: (x, y) => nearestParam(C, x, y).t };
+  return { T0: C.t0, T1: C.t1, closed: C.closed, eps, ts: curveTargetHits(C, edges), cut, pick: (x, y) => nearestParam(C, x, y).t };
 }
 
 /**

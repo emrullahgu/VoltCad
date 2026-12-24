@@ -123,14 +123,14 @@ function nurbsPts(deg, ctrl, knots, weights) {
     for (let i = 0; i <= n + deg; i++) knots.push(i <= deg ? 0 : i >= n ? n - deg : i - deg);
   }
   const w = weights && weights.length === n ? weights : ctrl.map((p) => p.weight ?? 1);
-  const t0 = knots[deg], t1 = knots[n];
-  const steps = Math.min(400, Math.max(16, n * 12));
-  const out = [];
-  for (let s = 0; s <= steps; s++) {
-    let t = t0 + ((t1 - t0) * s) / steps;
-    if (s === steps) t = t1 - 1e-10;
-    let k = deg;
-    while (k < n - 1 && t >= knots[k + 1]) k++;
+  const t1 = knots[n];
+  // düğüm aralığı başına örnek: köşeli (çok katlı düğümlü) birleşik eğride köşe kesilmez, çok aralıklı eğri kabalaşmaz
+  const spans = [];
+  for (let i = deg; i < n; i++) if (knots[i + 1] > knots[i]) spans.push(i);
+  const per = Math.max(spans.length > 1000 ? 2 : spans.length > 100 ? 4 : 12, Math.ceil(16 / (spans.length || 1)));
+  const out = [], T = spans.flatMap((i) => Array.from({ length: per }, (_, s) => [knots[i] + ((knots[i + 1] - knots[i]) * s) / per, i]));
+  T.push([t1, spans.at(-1) ?? n - 1]);
+  for (const [t, k] of T) {
     const d = [];
     for (let j = 0; j <= deg; j++) {
       const p = ctrl[k - deg + j], ww = w[k - deg + j];

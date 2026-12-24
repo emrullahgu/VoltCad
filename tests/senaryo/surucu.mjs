@@ -71,7 +71,7 @@ export function rig({ view = [0, 0] } = {}) {
 /** Rastgele çizim: her türden nesneler, kilitli / donuk / kapalı katmanlar, gruplar, kısmen üst üste */
 export function randomDoc(r, { n = 14, at = [0, 0], types = TYPES, spread = 30 } = {}) {
   const R = rig({ view: at }), { doc } = R;
-  doc.addLayer('KILIT', '#ff0000', { locked: true }); doc.addLayer('DONUK', '#00ff00', { frozen: true }); doc.addLayer('KAPALI', '#0000ff', { visible: false }); doc.addLayer('DUVAR', '#ffff00', { colorIndex: 2 });
+  doc.addLayer('KILIT', '#ff0000', { locked: true }); doc.addLayer('DONUK', '#00ff00', { frozen: true }); doc.addLayer('KAPALI', '#0000ff', { off: true }); doc.addLayer('DUVAR', '#ffff00', { colorIndex: 2 });
   const ents = [];
   for (let i = 0; i < n; i++) {
     const e = ENT[r.pick(types)](at[0] + r.int(-spread, spread), at[1] + r.int(-spread, spread));
@@ -116,7 +116,7 @@ export async function feed(R, x) {
   const { ed } = R;
   if (typeof x === 'string') { const v = ed.input(x); if (v?.then) await v; return; }
   ed.tool?.preview?.(R.ctx, R.renderer, x);
-  if (ed.tool?.onPoint) { const v = ed.tool.onPoint([x[0], x[1]], {}); if (v?.then) await v; } else ed.input(`*${x[0]},${x[1]}`);
+  if (ed.tool?.onPoint) { const v = (R.wrap || ((f) => f()))(() => ed.tool.onPoint([x[0], x[1]], {})); if (v?.then) await v; } else ed.input(`*${x[0]},${x[1]}`);
 }
 /** Kesişen çizim için eğri türleri */
 export const CURVES = ['line', 'line', 'arc', 'arcOver', 'arcDown', 'circle', 'circleDown', 'ellipse', 'earc', 'earcDown', 'pline', 'plineClosed', 'plineArc', 'plineArcClosed', 'plineWide', 'plineTaper', 'plineDown', 'plineZero', 'poly2d', 'spline', 'splineFit', 'xline', 'ray', 'hatch', 'text'];

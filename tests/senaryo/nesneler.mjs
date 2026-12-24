@@ -130,3 +130,26 @@ export function badNumber(o, path = '', seen = new Set()) {
   for (const k of Object.keys(o)) { const r = badNumber(o[k], path + '.' + k, seen); if (r) return r; }
   return null;
 }
+
+// ---------------------------------------------------------------- doğru parçalarıyla karşılaştırma (örnekleme adımından bağımsız)
+/** İlkellerin m ile dönüştürülmüş doğru parçaları [x1,y1,x2,y2]; yazı kutusu dört kenarıyla */
+export function segments(prims, m = I, { text = true } = {}) {
+  const out = [], add = (pts, closed) => { const q = pts.map(([x, y]) => mapPt(m, x, y)); if (q.length === 1) out.push([...q[0], ...q[0]]); for (let i = 0; i + 1 < q.length; i++) out.push([...q[i], ...q[i + 1]]); if (closed && q.length > 2) out.push([...q.at(-1), ...q[0]]); };
+  const pairs = (a) => { const r = []; for (let i = 0; i + 1 < a.length; i += 2) r.push([a[i], a[i + 1]]); return r; };
+  for (const p of prims) {
+    if (p.infinite) continue;
+    if (p.t === 'pl') add(pairs(p.pts), p.closed);
+    else if (p.rings) for (const r of p.rings) add(pairs(r), true);
+    else if (p.t === 'text') { if (text) add(textBox(p), true); } else if (p.t === 'img') add([[0, 0], [p.W, 0], [p.W, p.H], [0, p.H]].map(([i, j]) => [p.o[0] + p.u[0] * i + p.v[0] * j, p.o[1] + p.u[1] * i + p.v[1] * j]), true);
+  }
+  return out;
+}
+const segDist = (x, y, [a, b, c, d]) => { const L = (c - a) ** 2 + (d - b) ** 2, t = L ? Math.max(0, Math.min(1, ((x - a) * (c - a) + (y - b) * (d - b)) / L)) : 0; return Math.hypot(a + (c - a) * t - x, b + (d - b) * t - y); };
+/** A'nın noktalarının (uçlar ve orta noktalar) B'ye en büyük uzaklığı */
+export function oneWay(A, B, near = 1e-3) {
+  if (!A.length) return 0; if (!B.length) return Infinity;
+  let w = 0, at = 0;
+  for (const s of A) for (const [x, y] of [[s[0], s[1]], [(s[0] + s[2]) / 2, (s[1] + s[3]) / 2], [s[2], s[3]]]) { let d = Infinity; for (let k = 0; k < B.length; k++) { const j = (at + k) % B.length, e = segDist(x, y, B[j]); if (e < d) d = e; if (d < near) { at = j; break; } } if (!(d <= w)) w = d; }
+  return w;
+}
+export const shapeDiff = (A, B) => Math.max(oneWay(A, B), oneWay(B, A));

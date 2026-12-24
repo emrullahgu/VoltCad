@@ -27,12 +27,13 @@ const shift = (p, dx, dy) => { if (p) { p.x += dx; p.y += dy; } };
 export function reseatText(t, { flipU, h, width = null }) {
   const ha = t.halign || 0, va = t.valign || 0, c = Math.cos(t.rotation), s = Math.sin(t.rotation);
   if (!flipU) {
+    if (ha === 3 && nonZero(t.endPoint)) { const w = width?.() || 0, d = Math.hypot(t.endPoint.x - t.startPoint.x, t.endPoint.y - t.startPoint.y); if (w > 0 && d > 0) h *= d / w; } // hizalı (A): çizilen boy iki noktanın arasına göredir
     const k = (ha === 4 || va === 2 ? 0 : va === 3 ? h : -h) * (t.generationFlag & UPSIDE ? -1 : 1);
     shift(t.startPoint, -s * k, c * k);
     if (nonZero(t.endPoint)) shift(t.endPoint, -s * k, c * k);
     return;
   }
-  if (ha === 3 || ha === 5) { const a = t.startPoint; if (nonZero(t.endPoint)) { t.startPoint = t.endPoint; t.endPoint = a; } return; }
+  if (ha === 3 || ha === 5) { const a = t.startPoint; if (nonZero(t.endPoint)) { t.startPoint = t.endPoint; t.endPoint = a; if (!a.x && !a.y) a.x = 1e-9; } return; }
   if (ha !== 0 && ha !== 2) return;
   const p = (ha || va) && nonZero(t.endPoint) ? t.endPoint : t.startPoint;
   t.halign = ha ? 0 : 2;
