@@ -1,6 +1,7 @@
 // Ölçekli vektörel PDF çıktı (plot). Harici kütüphane kullanmaz.
 // Yazı tipi: PDF standart Helvetica + Türkçe glifler için /Differences (cp1254 konumları).
 import { withVpLayers } from './vplayers.js'; // u2-10a
+import { pickBox, clipInfinite } from './infline.js'; // r6
 import { displayColor, hexToRgb } from './colors.js';
 import { textWidth } from './geometry.js';
 import { unitToMeter } from './calc.js';
@@ -184,6 +185,7 @@ async function pageContent(doc, o) {
   const setFill = (hex) => { if (hex !== curFill) { ops.push(`${rgb(hex)} rg`); curFill = hex; } };
   const setW = (mm) => { if (Math.abs(mm - curW) > 1e-6) { ops.push(`${n(mm * PT)} w`); curW = mm; } };
   const setDash = (arr) => { const s = arr ? `[${arr.map(n).join(' ')}] 0 d` : '[] 0 d'; if (s !== curDash) { ops.push(s); curDash = s; } };
+  let wr = [x0, y0, x1, y1];
   let inWin = (b) => !(b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1);
 
   const lwk = o.lwScale > 0 ? o.lwScale : 1;
@@ -254,11 +256,12 @@ async function pageContent(doc, o) {
   if (!o.plotHidden) for (const [name, L] of D.layers || []) if (!isPlotLayer(name, L)) noPlot.add(name);
   for (const id of D.order) {
     let it = D.items.get(id);
-    if (!it?.bbox) continue;
+    if (!pickBox(it)) continue;
     if (annoView && it.e?._anno) { const v = annoView(it); if (!v?.bbox) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox }; }
-    if (!inWin(it.bbox)) continue;
-    for (const p of it.prims) {
-      if (!D.primVisible(p) || p.infinite || p.oleFrame || p.noplot) continue; // u2-2-ole-onizleme: OLE çerçevesi çizdirilmez (AutoCAD OLEFRAME=2)
+    if (!inWin(pickBox(it))) continue;
+    for (let p of it.prims) {
+      if (p.infinite && !(p = clipInfinite(p, wr))) continue; // r6: XLINE / RAY çizdirme alanına kırpılır
+      if (!D.primVisible(p) || p.oleFrame || p.noplot) continue; // u2-2-ole-onizleme: OLE çerçevesi çizdirilmez (AutoCAD OLEFRAME=2)
       if (noPlot.size && noPlot.has(p.layer)) continue; // Ü4.1: NoPlot / Defpoints
       if (o.skipLayer?.(p.layer, D)) continue; // Ü4.6: yayınlama süzgeci (ör. çizdirilmeyen katmanlar)
       sty = styleHook ? styleHook(p, { doc: D, layer: D.layers.get(p.layer) || null }) || null : null;
@@ -343,7 +346,7 @@ async function pageContent(doc, o) {
   for (const vp of o.layout?.viewports || []) {
     const vs = vp.height / vp.viewHeight;
     if (!(vs > 0)) continue;
-    const save = { X, Y, k, inWin };
+    const save = { X, Y, k, inWin, wr };
     const k0 = save.k;
     const Xp = (x) => (cxp + (x - cxw) * k0) * PT, Yp = (y) => (cyp + (y - cyw) * k0) * PT; // kâğıt -> pt (sabit ölçek)
     const c = vp.viewportCenter, dc = vp.displayCenter;
@@ -352,6 +355,7 @@ async function pageContent(doc, o) {
     ltk = o.layout.modelDoc?.psltscale === 0 ? null : save.k;
     const mw = vp.width / vs / 2, mh = vp.height / vs / 2;
     const mx0 = dc.x - mw, mx1 = dc.x + mw, my0 = dc.y - mh, my1 = dc.y + mh;
+    wr = [mx0, my0, mx1, my1];
     inWin = (b) => !(b[2] < mx0 || b[0] > mx1 || b[3] < my0 || b[1] > my1);
     const px0 = Xp(c.x - vp.width / 2), py0 = Yp(c.y - vp.height / 2), px1 = Xp(c.x + vp.width / 2), py1 = Yp(c.y + vp.height / 2);
     ops.push(`q ${n(px0)} ${n(py0)} ${n(px1 - px0)} ${n(py1 - py0)} re W n`);
@@ -361,7 +365,7 @@ async function pageContent(doc, o) {
     closeOc();
     ops.push('Q');
     curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null; curAlpha = -1;
-    ({ X, Y, k, inWin } = save);
+    ({ X, Y, k, inWin, wr } = save);
     ltk = null;
   }
   if (o.paperLast) drawDoc(doc); // Ü4.3: "kâğıt alanını en son çiz"

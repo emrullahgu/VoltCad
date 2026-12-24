@@ -113,7 +113,7 @@ export function collectEdges(doc, { ids = null, exclude = null, bbox = null, ext
     cand = doc.query(bbox[0] - pad, bbox[1] - pad, bbox[2] + pad, bbox[3] + pad);
   } else cand = doc.items.keys();
   const out = [];
-  // sınır kutusu olmayan nesneler (ör. XLINE/RAY: renderer.js onları çizmez, seçilemezler) kenar sayılmaz
+  // sınır kutusu olmayan nesneler (ör. XLINE/RAY) kenar sayılmaz
   for (const id of cand) {
     if (ex?.has(id)) continue;
     const it = doc.items.get(id);

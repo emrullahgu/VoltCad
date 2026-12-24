@@ -21,6 +21,7 @@ import * as S from './snaps.js';
 import * as DF from './draftframe.js'; // r6: izometrik kip, SNAPANG, SNAPBASE
 import * as PS from './pathsnap.js'; // r6: uzak nokta önerisi, yol–nesne kesişimi
 import { boxHits, inFill } from './selectgeom.js';
+import { pickBox } from './infline.js'; // r6: XLINE / RAY
 import * as VPS from './vpsnap.js'; // r6: paftada görünüm penceresinden modele yakalama
 import * as TR from './tracking.js'; // Ü1.8: polar / OTRACK / PolarSnap / ızgara yakalaması
 import { prompt as askPrompt, promptTool, activeSpec, specOptions } from './prompt.js'; // Ü1.2: yapılandırılmış istem
@@ -641,6 +642,7 @@ export class Editor {
     for (const p of S.insPts(e, this.doc.blocks)) { lay = p.layer ?? null; add(p.x, p.y, 'ins'); if (p.nested) out.at(-1).nested = true; } // r6: yaslanmış yazı, aynalı OCS, blok içindeki blok ve yazılar
     lay = null;
     if (e.type === 'POINT') add(e.position.x, e.position.y, 'node');
+    if (e.type === 'XLINE' || e.type === 'RAY') { const sh = S.entityShapes(e)?.[0]; if (sh) add(sh.a[0], sh.a[1], sh.inf === 1 ? 'end' : 'mid'); } // r6: yapı çizgisinin kök noktası MID, ışının başlangıcı END (AutoCAD)
     // Ü1.7: ölçü tanım noktaları ve yazı orijini (NOD), kapalı polyline/spline ağırlık merkezi (GCEN)
     if (/DIMENSION$/.test(e.type)) for (const k of ['definitionPoint', 'subDefinitionPoint1', 'subDefinitionPoint2', 'textPoint']) if (e[k]) add(e[k].x, e[k].y, 'node');
     const gc = S.gcenOf(e, it.prims);
@@ -691,7 +693,7 @@ export class Editor {
   docShapes(doc, x, y, tol, skip = null) {
     const out = [], q = [x, y];
     for (const id of doc.query(x - tol, y - tol, x + tol, y + tol)) {
-      const it = doc.items.get(id), b = it?.bbox;
+      const it = doc.items.get(id), b = pickBox(it);
       if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
       if (!doc.isVisible(it) || skip?.has(id)) continue;
       let shapes = it.prims ? SHAPE_CACHE.get(it.prims) : undefined;
@@ -713,7 +715,7 @@ export class Editor {
   docPoints(doc, x, y, tol, cands, skip = null) {
     const on = this.snapFilter, rot = !!this.ucs?.a; // UCS dönükse çeyrekler UCS'ye göre shapePointCands'ten gelir
     for (const id of doc.query(x - tol, y - tol, x + tol, y + tol)) {
-      const it = doc.items.get(id), b = it?.bbox;
+      const it = doc.items.get(id), b = pickBox(it);
       if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
       if (!doc.isVisible(it) || skip?.has(id)) continue;
       let over = null; // r6: INS nesnenin üzerindeyken uzaktan da önerilir (AutoCAD: yazıya ya da bloğa dokunmak yeter)
@@ -809,7 +811,7 @@ export class Editor {
     for (const id of this.doc.query(x - tol, y - tol, x + tol, y + tol)) {
       const it = this.doc.items.get(id);
       if (filter && !filter(it)) continue;
-      const b = it?.bbox;
+      const b = pickBox(it);
       if (!b || x < b[0] - tol || x > b[2] + tol || y < b[1] - tol || y > b[3] + tol) continue;
       if (!this.doc.isVisible(it) || !!this.doc.isLocked(it) !== locked) continue;
       const bd = this.primsHit(this.doc, it, x, y, tol);
@@ -822,7 +824,7 @@ export class Editor {
     const out = [];
     for (const id of this.doc.query(x0, y0, x1, y1)) {
       const it = this.doc.items.get(id);
-      const b = it?.bbox;
+      const b = pickBox(it);
       if (!b || !this.doc.isVisible(it) || !!this.doc.isLocked(it) !== locked) continue;
       if (boxHits(this.doc, it, [x0, y0, x1, y1], crossing)) out.push(id);
     }

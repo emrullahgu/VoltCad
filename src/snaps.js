@@ -16,7 +16,7 @@
 //   Paralel (PAR)  : son noktadan edinilen doğrultuya paralel ışın üzerine izdüşüm.
 //   M2P            : (A + B) / 2.
 import { t } from './i18n.js';
-import { tess, mul, translate, rotate, scale as scaleM, FLIP_OCS, I as IDENT, inBlockChain } from './geometry.js';
+import { tess, minsertGrid, mul, translate, rotate, scale as scaleM, FLIP_OCS, I as IDENT, inBlockChain } from './geometry.js';
 
 const TAU = Math.PI * 2;
 const EPS = 1e-12;
@@ -101,6 +101,15 @@ export const normA = (a) => { a %= TAU; return a < 0 ? a + TAU : a; };
 
 export function midBetween(a, b) { return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }
 
+/**
+ * r6: sonsuz doğrunun / ışının ikinci noktası. p + d yazılsaydı büyük koordinatta doğrultu yuvarlanırdı (Y ≈ 4,5 milyonda
+ * 1 birimlik vektörün hatası 1000 birim ötede 5e-7 olur); nokta koordinat büyüklüğü kadar (2'nin kuvveti) uzağa konur.
+ */
+export function along(p, d) {
+  const m = Math.max(Math.abs(p[0]), Math.abs(p[1])), k = m > 1 && Number.isFinite(m) ? 2 ** Math.ceil(Math.log2(m)) : 1;
+  return [p[0] + d[0] * k, p[1] + d[1] * k];
+}
+
 // ---------------- Şekil çıkarımı ----------------
 /** Varlığın tam (eğri korunarak) şekilleri; desteklenmeyen türde null (çağıran tessellate edilmiş parçaları kullanır) */
 export function entityShapes(e) {
@@ -113,7 +122,7 @@ export function entityShapes(e) {
     case 'XLINE': case 'RAY': {
       const p = e.firstPoint || e.basePoint || e.position, d = e.unitDirection || e.direction;
       if (!p || !d || Math.hypot(d.x, d.y) < EPS) return [];
-      return [{ t: 'seg', a: [p.x, p.y], b: [p.x + d.x, p.y + d.y], inf: e.type === 'RAY' ? 1 : 2 }];
+      return [{ t: 'seg', a: [p.x, p.y], b: along([p.x, p.y], [d.x, d.y]), inf: e.type === 'RAY' ? 1 : 2 }];
     }
     case 'CIRCLE':
       if (!(e.radius > 0)) return [];
@@ -553,6 +562,7 @@ export function conicShape(c, U, V, u0, u1, full) {
 
 /** Şekli 2B afin matrisle dönüştürür (geometry.js biçimi [a,b,c,d,e,f]); daire eşit olmayan ölçekte elips olur */
 export function transformShape(sh, M) {
+  if (sh.t === 'seg' && sh.inf) { const p = apM(M, sh.a), d = unit(linM(M, sub(sh.b, sh.a))); return d && { ...sh, a: p, b: along(p, d) }; } // r6: doğrultu ayrı dönüştürülür (büyük koordinat)
   if (sh.t === 'seg') return { ...sh, a: apM(M, sh.a), b: apM(M, sh.b) };
   if (sh.t === 'arc') return conicShape(apM(M, sh.c), linM(M, [sh.r, 0]), linM(M, [0, sh.r]), sh.a0, sh.a1, sh.full);
   const [mx, my] = sh.m;
@@ -574,6 +584,8 @@ export function insertShapes(e, blocks, opts = {}) {
   if (acc.cut) Object.defineProperty(out, 'truncated', { value: true, enumerable: false });
   return out;
 }
+/** Bir blok başvurusunda gezilen nesne sınırı: noktası/şekli olmayan nesnelerle dolu dizilerde (MINSERT) ve iç içe büyük bloklarda imleç takılmasın */
+const VISITS = 200_000;
 /** lay: bu INSERT'in etkin katmanı — blok içinde '0' katmanındaki nesneler onu devralır (geometry.js tess ile aynı) */
 function walkInsert(e, blocks, M, depth, chain, acc, sid, lay) {
   const { out, max } = acc;
@@ -582,7 +594,7 @@ function walkInsert(e, blocks, M, depth, chain, acc, sid, lay) {
   const ch = { name: e.name, up: chain };
   const mo = e.extrusionDirection?.z < -0.5 ? mul(M, FLIP_OCS) : M;
   const bp = blk.basePoint || { x: 0, y: 0 }, ip = e.insertionPoint || { x: 0, y: 0 };
-  const cols = Math.max(1, e.columnCount || 1), rows = Math.max(1, e.rowCount || 1);
+  const { cols, rows } = minsertGrid(e);
   let idx = (blk.entities || []).map((_, i) => i);
   if (blk._vis?.states?.length) {
     const st = blk._vis.states.find((s) => s.name === e._state) || blk._vis.states[0];
@@ -592,7 +604,7 @@ function walkInsert(e, blocks, M, depth, chain, acc, sid, lay) {
     const local = mul(translate(ip.x, ip.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scaleM(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y)))));
     const Mi = mul(mo, local), cell = rows * cols > 1 ? `@${r},${c}` : '';
     for (const k of idx) {
-      if (out.length >= max) { acc.cut = true; return; }
+      if (out.length >= max || (acc.left = (acc.left ?? VISITS) - 1) < 0) { acc.cut = true; return; }
       const be = blk.entities[k];
       if (!be || be.isVisible === false) continue;
       if (acc.ins) { // r6: yalnız ekleme noktaları (insPts)
@@ -600,7 +612,7 @@ function walkInsert(e, blocks, M, depth, chain, acc, sid, lay) {
         const Mb = be._xf ? mul(Mi, be._xf) : Mi, el = be.layer === '0' && lay ? lay : be.layer || '0';
         const p = be.type === 'ATTDEF' ? null : insOf(be);
         if (p) { const [x, y] = apM(Mb, p); acc.ins.push({ x, y, layer: el, nested: true }); }
-        if (be.type === 'INSERT') { walkInsert(be, blocks, Mb, depth + 1, ch, acc, '', el); for (const a of be.attribs || []) if (!(a.flags & 1)) { const q = insOf(a), w = q && apM(Mb, q); if (w) acc.ins.push({ x: w[0], y: w[1], layer: el, nested: true }); } }
+        if (be.type === 'INSERT') { walkInsert(be, blocks, Mb, depth + 1, ch, acc, '', el); if (acc.cut) return; for (const a of be.attribs || []) if (!(a.flags & 1)) { const q = insOf(a), w = q && apM(Mb, q); if (w) acc.ins.push({ x: w[0], y: w[1], layer: el, nested: true }); } }
         continue;
       }
       if (NO_SHAPE.has(be.type)) continue;
@@ -731,7 +743,7 @@ export function extIntersectionsAll(s1, s2) {
 export function onShape(sh, p, tol = 1e-9) {
   if (sh.t === 'seg') {
     if (sh.inf === 2) return true;
-    const { t } = segProj(sh, p), e = tol + coordEps(p) / Math.max(dist(sh.a, sh.b), EPS);
+    const { t } = segProj(sh, p), L = Math.max(dist(sh.a, sh.b), EPS), e = (sh.inf ? tol / Math.max(1, L) : tol) + coordEps(p) / L;
     return t >= -e && (sh.inf === 1 || t <= 1 + e);
   }
   if (sh.full) return true;

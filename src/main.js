@@ -982,7 +982,7 @@ function layoutLimits(L, pd) {
 }
 function setLayout(i) {
   editor.cancel(true); // Ü1.1: etkin komut, alan değişmeden önce kendi alanında biter (PLINE Esc'i parçaları paftaya yazmasın)
-  if (i < 0) { app.inLayout = false; app.layoutIndex = -1; renderer.layout = null; }
+  if (i < 0) { if (app.inLayout) editor.sel.clear(); app.inLayout = false; app.layoutIndex = -1; renderer.layout = null; } // r6: pafta nesnelerinin seçimi modele taşınmaz
   else {
     const L = doc.layouts[i];
     const pd = doc.paperDoc(L);

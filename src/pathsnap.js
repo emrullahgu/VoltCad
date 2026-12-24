@@ -17,18 +17,18 @@ export function farPoints(near, q, tol, on, ref = 0) {
     const sh = n.sh, add = (p, k) => { if (p && (!n.vis || n.vis(p))) put(p, k); }; // vis: pencere dışında kalan model noktası önerilmez
     if (sh.approx) continue;
     if (on('end')) for (const p of S.endpointsOf(sh)) add(p, 'end');
-    if (on('mid')) add(sh.t === 'seg' ? (sh.inf ? null : S.midBetween(sh.a, sh.b)) : S.arcMid(sh), 'mid');
+    if (on('mid')) add(sh.t === 'seg' ? (sh.inf ? (sh.inf === 2 ? sh.a : null) : S.midBetween(sh.a, sh.b)) : S.arcMid(sh), 'mid');
     if (on('quad')) for (const p of S.quadPts(sh, ref)) add(p, 'quad');
   }
   return out;
 }
 
 /** İz / polar yolu → şekil (polar ışını yalnız ileri yönde) */
-export const lineShape = (l) => { const u = dir(l.a); return { t: 'seg', a: l.o, b: [l.o[0] + u[0], l.o[1] + u[1]], inf: l.ray ? 1 : 2 }; };
+export const lineShape = (l) => ({ t: 'seg', a: l.o, b: S.along(l.o, dir(l.a)), inf: l.ray ? 1 : 2 });
 /** EXT / PAR yakalamasının yolu → şekil; iki uzantının kesişiminde ve öteki türlerde null */
 export function snapPath(s) {
-  if (s?.k === 'ext' && s.acq && !s.from2) return s.arc ? { t: 'arc', c: s.arc.c, r: s.arc.r, a0: 0, a1: Math.PI * 2, full: true } : { t: 'seg', a: s.acq.p, b: [s.acq.p[0] + s.acq.d[0], s.acq.p[1] + s.acq.d[1]], inf: 1 };
-  if (s?.k === 'par' && s.dir) return { t: 'seg', a: s.from, b: [s.from[0] + s.dir[0], s.from[1] + s.dir[1]], inf: 2 };
+  if (s?.k === 'ext' && s.acq && !s.from2) return s.arc ? { t: 'arc', c: s.arc.c, r: s.arc.r, a0: 0, a1: Math.PI * 2, full: true } : { t: 'seg', a: s.acq.p, b: S.along(s.acq.p, s.acq.d), inf: 1 };
+  if (s?.k === 'par' && s.dir) return { t: 'seg', a: s.from, b: S.along(s.from, s.dir), inf: 2 };
   return null;
 }
 /** Eksen doğrultulu yolda kesişimin o koordinatı yolun kökeninden tam alınır */

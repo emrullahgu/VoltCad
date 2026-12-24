@@ -82,6 +82,7 @@ Tutamaç kipleri (ESNET → TAŞI → …) Ü3.3 ile ayrı modüle taşındı: [
 
 ## Sınırlamalar
 - Teğet ve tam dik hesabı LINE, XLINE, RAY, CIRCLE, ARC, ELLIPSE ve bulge'lı 2B polyline için kesindir; Ü1.7'den beri blok içinde de. Spline, ölçü vb. için çizim parçaları (tessellate edilmiş doğrular) kullanılır: bunlarda NEA/PER/APP/INT yaklaşık çalışır, TAN çalışmaz. XCLIP'li bloklarda kırpılmış çizim parçaları kullanılır (yaklaşık). Blok içinde kapalı/donuk katmandaki geometri yakalanmaz (r6).
+- Yapı çizgisi (XLINE) ve ışın (RAY) ekranda, PDF ve SVG çıktısında görünür alana kırpılarak çizilir; tıklama, kesişen pencere, çit ve kesişen çokgenle seçilir (soldan sağa pencere sonsuz çizgiyi kapsayamaz). XLINE kök noktası MID, RAY başlangıcı END verir (r6). KIRP/UZAT bunları henüz kesici kenar saymaz.
 - Elips–daire ve elips–elips kesişimi sayısaldır. Uzantı elips ve spline için yoktur. Spline orta noktası çizim parçalarından yaklaşıktır.
 - Pencereden yakalamada pencerenin burulması ve görünüm yönü hesaba katılmaz (çizimde de yoktur). Pencere içinden alınan noktaya konan ölçü kâğıt birimindedir; model ölçüsü için DIMLFAC gerekir. Kâğıttayken pencere içinde model düzenleme (MSPACE) yok.
 - GCEN biti 1024 AutoCAD 2016+ OSMODE tanımına göredir; eski AutoCAD'lerde bu bit "hızlı" bayrağıydı.

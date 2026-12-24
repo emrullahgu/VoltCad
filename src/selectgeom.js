@@ -3,6 +3,8 @@
 //   polySelect(doc, pts, kip)   kip: 'window' tümü içeride · 'crossing' içeride ya da değen · 'fence' açık çizgiyi kesen
 //   pts: [[x, y], …] dünya. Dikdörtgen pencere için Editor.boxSelect kullanılır.
 
+import { pickBox } from './infline.js';
+
 const cross = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
 const onSeg = (ax, ay, bx, by, px, py) => Math.min(ax, bx) <= px && px <= Math.max(ax, bx) && Math.min(ay, by) <= py && py <= Math.max(ay, by);
 /** İki doğru parçası kesişiyor ya da değiyor mu */
@@ -69,7 +71,7 @@ export function inFill(x, y, paths) {
 
 /** Blok kutusunun içindeki boşluklar ve gizli ilkeller isabet sayılmaz. */
 export function boxHits(doc, it, box, crossing) {
-  const [x0, y0, x1, y1] = box, b = it.bbox;
+  const [x0, y0, x1, y1] = box, b = pickBox(it);
   if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) return false;
   if (b[0] >= x0 && b[2] <= x1 && b[1] >= y0 && b[3] <= y1) return it.prims.some((p) => doc.primVisible(p));
   if (!crossing && it.e.type !== 'INSERT') return false;
@@ -121,7 +123,7 @@ export function polySelect(doc, path, mode, locked = null) {
   };
   const out = [];
   for (const id of doc.query(...box)) {
-    const it = doc.items.get(id), b = it?.bbox;
+    const it = doc.items.get(id), b = pickBox(it);
     if (!b || !doc.isVisible(it) || (!locked && doc.isLocked(it))) continue;
     if (b[2] < box[0] || b[0] > box[2] || b[3] < box[1] || b[1] > box[3]) continue;
     if (mode === 'window' && it.e.type !== 'INSERT' && !(b[0] >= box[0] && b[2] <= box[2] && b[1] >= box[1] && b[3] <= box[3])) continue;
