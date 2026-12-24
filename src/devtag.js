@@ -204,13 +204,33 @@ export function collectDevices(doc, data, opt = {}) {
 const ELEMENT_GROUP = { VC_BUTON_NO: 'S', VC_BUTON_NC: 'S', VC_LAMBA: 'S', VC_BOBIN: 'K', VC_KORUMA_TETIK: 'F', VC_KAK_TETIK: 'F' };
 const elementGroup = (e) => (e._dtClass ? null : ELEMENT_GROUP[effectiveBlockName(e)] || null);
 const pinSet = (e) => new Set(String(getTag(e, 'BN') ?? '').split(/[-–/,;\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean));
-/** İki sembol aynı cihazın ayrı öğeleri mi: uçları (BN) ayrık; uç yazılmamışsa yalnız farklı buton sembolleri (NO + NC) */
+/** KONTAKLAR'dan kutup sayısı ("4P" → 4, "3P+N" → 4); yazılmamışsa null */
+const poleCount = (e) => { const m = /(\d+)\s*[PG](\s*\+\s*N(?![A-Z]))?/.exec(upCode(String(getTag(e, 'KONTAKLAR') ?? ''))); return m ? +m[1] + (m[2] ? 1 : 0) : null; };
+/** Birlikte çizilmiş mi: SEMAURET'in aynı devresi (_sg) ya da aynı sayfada bitişik (≤ 1,5 sembol boyu; ayrı iki cihaz 2 boy arayla çizilir) */
+function drawnTogether(a, b) {
+  if (a.doc !== b.doc) return false;
+  const ka = a.e._sg, kb = b.e._sg;
+  if (ka && kb && String(ka).includes(':') && String(kb).includes(':')) return ka === kb;
+  const pa = a.e.insertionPoint, pb = b.e.insertionPoint, size = Math.max(Math.abs(a.e.xScale ?? 1), Math.abs(b.e.xScale ?? 1));
+  return !!pa && !!pb && Math.hypot(pa.x - pb.x, pa.y - pb.y) <= 1.5 * size;
+}
+/**
+ * İki sembol aynı cihazın ayrı öğeleri mi: uçları (BN) ayrık. Uç adı yazılmamışsa etiket eşitliği yetmez — yanlışlıkla aynı DT
+ * verilmiş iki cihaz birleşip çakışma bulgusundan ve malzeme listesinden düşerdi: farklı buton sembolleri (NO + NC) birleşir;
+ * RCBO açtırıcıları ile buton + lamba yalnız birlikte çizilmişse ve kutup sayısı / katalog kaydı çelişmiyorsa birleşir.
+ */
 export function sameDevice(a, b) {
   const g = elementGroup(a.e);
   if (!g || g !== elementGroup(b.e)) return false;
   const pa = pinSet(a.e), pb = pinSet(b.e);
   if (pa.size && pb.size) return ![...pa].some((p) => pb.has(p));
-  return g !== 'K' && effectiveBlockName(a.e) !== effectiveBlockName(b.e);
+  const na = effectiveBlockName(a.e), nb = effectiveBlockName(b.e);
+  if (g === 'K' || na === nb) return false;
+  if (g === 'S' && na !== 'VC_LAMBA' && nb !== 'VC_LAMBA') return true;
+  const ca = poleCount(a.e), cb = poleCount(b.e);
+  if (ca != null && cb != null && ca !== cb) return false;
+  if (a.e.catalogId && b.e.catalogId && a.e.catalogId !== b.e.catalogId) return false;
+  return drawnTogether(a, b);
 }
 /**
  * Toplanan cihazları tamamlar:
