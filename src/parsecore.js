@@ -8,6 +8,7 @@ import { plcFromLibredwg } from './plcdxf.js'; // d2z/plc
 import { layerStatesFromLibredwg } from './layerstates.js';
 import { enrichTables } from './textltype.js';
 import { uidTableFromLibredwg } from './uiddxf.js';
+import { dwgLostObjects } from './dxf/styledicts.js';
 import { readDxfText, scanDxfPass, extractDwgAcis, xdataTagsFromLibredwg, xdataGroups } from './dxfpass.js';
 import { sourceInfo, sourceRejectReason } from './dxf/sourcedoc.js'; // u2-3-dxf-yama
 import { readDwgNative, hexBytes } from './dwg/nativeread.js';
@@ -140,6 +141,10 @@ export function parseDrawing(lib, consts, name, buffer) {
     if (!isDxf) { try { x2 = x2FromLibredwg(lib, ptr, db, Dwg_Object_Type, dwgVer, { tags: xdataTagsFromLibredwg, groups: xdataGroups }); } catch { x2 = null; } } // u2-10a: çizim sırası, sayfa ayarı, pencere katmanları
   } finally { try { lib.dwg_free(ptr); } catch { /* WASM kapanı sonrası; asıl hata iletilir */ } } // hata olsa da: işçi kalıcı, bellek sızmasın
   // Ü2.10b: SAB'si varlık kaydında olmayan ACIS varlığı (R2013+): veri deposu bölümünden
+  if (nat) { // dosya uyumu: DWG'nin DXF'e geçmeyen OBJECTS kayıtları kayıp raporunda sayılır
+    nat.lostObj = dwgLostObjects(nat.objTypes, { kept: new Set(Object.keys(x2?.objs || {})), own: !!uidTableFromLibredwg(db.objects) });
+    delete nat.objTypes;
+  }
   if (nat && Object.values(nat.ents).some((x) => x.common && x.t !== 'POLYLINE' && !x.raw && !x.rec && !x.sat && !x.sab)) {
     for (const [h, b] of readAcdsSab(buffer)) { const x = nat.ents[h]; if (x && !x.raw && !x.rec && !x.sat && !x.sab) x.sab = hexBytes(b); }
   }

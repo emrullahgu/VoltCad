@@ -12,6 +12,17 @@ const MLS_NEW = new Set([271, 272, 273, 298]); // MLEADERSTYLE'ın R2010+ alanla
 /** Yazıcının kendisinin yeniden kurduğu nesneler: kayıp sayılmaz */
 const REBUILT = new Set(['DICTIONARY', 'ACDBDICTIONARYWDFLT', 'DICTIONARYVAR', 'LAYOUT', 'PLOTSETTINGS', 'SCALE', 'MLINESTYLE', 'GROUP', 'WIPEOUTVARIABLES', 'RASTERVARIABLES',
   'IMAGEDEF', 'IMAGEDEF_REACTOR', 'SORTENTSTABLE']);
+/** DWG kaynağı: tutamaç → tür listesinden taşınmayanların sayımı (raw: readDwgNative objTypes); own: VoltCAD'in kendi XRECORD'ları okundu */
+export function dwgLostObjects(raw, { kept = null, own = false } = {}) {
+  const o = {};
+  for (const [h, t0] of raw || []) {
+    const t = up(t0);
+    if (REBUILT.has(t) || t === 'ACDBPLACEHOLDER' || /_CONTROL$/.test(t) || DWG_TABLES.has(t) || kept?.has(h) || (own && t === 'XRECORD')) continue;
+    o[t] = (o[t] || 0) + 1;
+  }
+  return Object.keys(o).length ? o : null;
+}
+const DWG_TABLES = new Set(['LAYER', 'STYLE', 'APPID', 'LTYPE', 'BLOCK_HEADER', 'BLOCK_RECORD', 'DIMSTYLE', 'VPORT', 'VX_TABLE_RECORD', 'DUMMY', 'LONG_TRANSACTION']);
 /** Şablonda hazır duran kayıtlar */
 const BUILTIN = { ACAD_MATERIAL: new Set(['BYBLOCK', 'BYLAYER', 'GLOBAL']), ACAD_PLOTSTYLENAME: new Set(['NORMAL']) };
 /** VoltCAD'in modelinde yeri olmayan tablo kayıtları: adlı görünüm ve UCS (kayıt özgün gövdesiyle taşınır) */

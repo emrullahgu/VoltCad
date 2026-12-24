@@ -14,7 +14,7 @@ const MAX_ACIS = 64 * 1024 * 1024;
 
 /** @returns {{ents: Object, syms: Object, ml: Array, scales: Array, canno: string|null}} */
 export function readDwgNative(lib, ptr, T) {
-  const out = { ents: {}, syms: {}, ds: {}, ml: [], scales: [], canno: null };
+  const out = { ents: {}, syms: {}, ds: {}, ml: [], scales: [], canno: null, objTypes: [] };
   const N = lib.dwg_get_num_objects(ptr) || 0;
   const TYPES = new Map([[T.DWG_TYPE_DIMENSION_LINEAR, 'lin'], [T.DWG_TYPE_DIMENSION_ALIGNED, 'ali'], [T.DWG_TYPE_DIMENSION_ANG2LN, 'an2'], [T.DWG_TYPE_DIMENSION_ANG3PT, 'an3'],
     [T.DWG_TYPE_DIMENSION_RADIUS, 'rad'], [T.DWG_TYPE_DIMENSION_DIAMETER, 'dia'], [T.DWG_TYPE_DIMENSION_ORDINATE, 'ord'], [T.DWG_TYPE_ARC_DIMENSION, 'arc'],
@@ -26,6 +26,7 @@ export function readDwgNative(lib, ptr, T) {
   for (let i = 0; i < N; i++) {
     let o = 0, k = null;
     try { o = lib.dwg_get_object(ptr, i); k = o ? TYPES.get(lib.dwg_object_get_fixedtype(o)) : null; } catch { k = null; }
+    try { if (o && lib.dwg_object_get_supertype(o) === 1) out.objTypes.push([hexOf(lib.dwg_object_get_handle_object(o).value), String(lib.dwg_object_get_dxfname(o) || '')]); } catch { /* sayılamadı */ } // kayıp raporu: OBJECTS türleri
     if (!k) continue;
     try {
       const h = hexOf(lib.dwg_object_get_handle_object(o).value);

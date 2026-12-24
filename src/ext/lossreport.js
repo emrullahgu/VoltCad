@@ -4,7 +4,7 @@
 //  - DXF kaydında: kaybolan / dönüştürülen nesne varsa tek satırlık uyarı (ayrıntı: DOSYARAPORU).
 // Komut: DOSYARAPORU / FILEREPORT / KAYIPOZETI.
 import { registerCommand, registerAction, registerMenuItem, registerLoadHook, registerDxfFinalizer, registerSysvar, getHost, getSysvar, registry, registerDocState } from '../ext-api.js';
-import { openReport, saveReport, openHasIssues, saveHasIssues, totalOf } from '../lossreport.js';
+import { openReport, saveReport, openHasIssues, saveHasIssues, totalOf, loudObjs } from '../lossreport.js';
 import { passOptions, dwgTarget } from '../dxfpass.js';
 import { patchUnchanged, patchActive, lastPatchReport } from '../dxf/patchwriter.js'; // u2-3-dxf-yama
 import { patchMessage } from './dxfpatch.js';
@@ -51,7 +51,7 @@ registerDxfFinalizer((w) => {
       const bits = [];
       if (totalOf(r.lost)) bits.push(t('kaybolan: {list}', { list: list(r.lost) }));
       if (totalOf(r.converted)) bits.push(t('dönüştürülen: {list}', { list: list(r.converted) }));
-      if (totalOf(r.objs)) bits.push(t('yazılamayan çizim verisi: {list}', { list: list(r.objs) }));
+      if (totalOf(loudObjs(r.objs))) bits.push(t('yazılamayan çizim verisi: {list}', { list: list(loudObjs(r.objs)) }));
       if (r.xdict) bits.push(tn('{n} uzantı sözlüğü atıldı (nesne değişti)', r.xdict, { n: r.xdict }));
       if (r.xdata) bits.push(tn('{n} nesnenin XDATA\'sı yazılmadı (DXFPASS = 0)', r.xdata, { n: r.xdata }));
       if (r.dyn) bits.push(tn('{n} dinamik bloğun parametreleri yazılamadı (blok statik kalır)', r.dyn, { n: r.dyn })); // u2-10a

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { createEnv, openDocument } from './roundtrip/harness.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { transformEntity } from '../src/document.js';
-import { saveReport } from '../src/lossreport.js';
+import { saveReport, saveHasIssues, loudObjs } from '../src/lossreport.js';
 import { mleaderBody, mleaderText, moveRaw } from '../src/dxf/rawmove.js';
 import { scanStyleDicts } from '../src/dxf/styledicts.js';
 import { objectSubtree } from '../src/dxfpass.js';
@@ -104,4 +104,12 @@ test('moveRaw: kayan / ölçekli tolerans güvenli yola döner, çokyüzlü yüz
   const r = moveRaw('POLYLINE', [[0, 'POLYLINE'], [100, 'AcDbEntity'], [70, '64']], [vx(192, 1), vx(128, 0), [[0, 'SEQEND']]], [2, 0, 0, 2, 1, 0]);
   assert.deepEqual(r.sub.map((q) => q.find((t) => t[0] === 10)?.[1]), ['3.0', '0', undefined]);
   assert.equal(r.sub[0].find((t) => t[0] === 30)[1], '2.0');
+});
+
+test('DWG → DXF: geçmeyen OBJECTS kayıtları tür tür raporda; stil kayıtları kayıt iletisini açmaz', () => {
+  const b = new Uint8Array(fs.readFileSync(new URL('../samples/example_2018.dwg', import.meta.url))), d = openDocument(env, 'k.dwg', b).doc, r = saveReport(d);
+  assert.equal(r.objs.VISUALSTYLE, 24); assert.equal(r.objs.DIMASSOC, 8); assert.ok(r.objs.XRECORD > 0);
+  for (const t of ['DICTIONARY', 'LAYER', 'BLOCK_HEADER', 'LAYER_CONTROL', 'SCALE', 'GROUP']) assert.equal(r.objs[t], undefined, t);
+  assert.ok(!loudObjs(r.objs).VISUALSTYLE); assert.equal(loudObjs(r.objs).DIMASSOC, 8);
+  assert.ok(!saveHasIssues({ lost: {}, converted: {}, xdict: 0, xdata: 0, objs: { VISUALSTYLE: 3, LAYOUT: 1 } }));
 });

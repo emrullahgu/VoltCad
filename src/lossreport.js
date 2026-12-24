@@ -143,8 +143,12 @@ export function objectLoss(doc, { pass = true, dwg = false } = {}) {
   return o;
 }
 
+/** Yalnız görünüşü etkileyen stil kayıtları ve arayüzde görünmeyen boş paftalar: kayıt iletisinde anılmaz, DOSYARAPORU'nda listelenir */
+const QUIET = /^(VISUALSTYLE|MATERIAL|TABLESTYLE|CELLSTYLEMAP|MLEADERSTYLE|ACDB(DETAIL|SECTION)VIEWSTYLE|DBCOLOR|SUN|LAYOUT|UNKNOWN_OBJ|TABLEGEOMETRY|ACSH_HISTORY_CLASS|ACDB(ASSOC)?PERSSUBENTMANAGER|VIEW)$/;
+export const loudObjs = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => !QUIET.test(k)));
+
 const sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
 /** Raporda kullanıcıya gösterilecek bir şey var mı */
 export const openHasIssues = (r) => r?.total > 0;
-export const saveHasIssues = (r) => !!r && (sum(r.lost) + sum(r.converted) + r.xdict + r.xdata + (r.dyn || 0) + (r.tblLost || 0) + sum(r.objs)) > 0;
+export const saveHasIssues = (r) => !!r && (sum(r.lost) + sum(r.converted) + r.xdict + r.xdata + (r.dyn || 0) + (r.tblLost || 0) + sum(loudObjs(r.objs))) > 0;
 export const totalOf = sum;

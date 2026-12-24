@@ -3,7 +3,7 @@
 // DWG R2000 dönüşümü (src/ext/dwgout.js, deneysel) ve DWG'nin özgün sürümüyle yerinde kayıt (src/ext/dwginplace.js, koşullu).
 import { t } from './i18n.js';
 import { extOf, stemOf, baseName } from './filename.js';
-import { allEntities, drawCount } from './lossreport.js';
+import { allEntities, drawCount, loudObjs } from './lossreport.js';
 import { isOle } from './ole.js';
 
 /** kw: komut satırı seçeneği · code: AutoCAD AcSaveAsType numarası (SAVEFORMAT bunu da kabul eder) · def: varsayılan biçim olabilir mi */
@@ -100,7 +100,8 @@ const list = (o, max = 6) => { const e = Object.entries(o || {}); return e.slice
 export function lossLines(rep = {}) {
   const lost = [], changed = [];
   if (Object.keys(rep.lost || {}).length) lost.push(t('Yazılmayan nesneler: {list}', { list: list(rep.lost) }));
-  if (Object.keys(rep.objs || {}).length) changed.push(t('Yazılamayan çizim verisi: {list}', { list: list(rep.objs) }));
+  const objs = loudObjs(rep.objs);
+  if (Object.keys(objs).length) changed.push(t('Yazılamayan çizim verisi: {list}', { list: list(objs) }));
   if (rep.layouts) lost.push(t('Paftalar bu biçimde yazılmaz (yalnız model uzayı): {n}', { n: rep.layouts }));
   if (rep.images) lost.push(t('Altlık resimler yalnız .vcad dosyasında saklanır: {n}', { n: rep.images }));
   if (Object.keys(rep.converted || {}).length) changed.push(t('Başka nesneye dönüştürülenler: {list}', { list: list(rep.converted) }));
