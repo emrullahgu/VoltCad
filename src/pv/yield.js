@@ -424,7 +424,7 @@ export function runYield(w, system, cfg = {}, opt = {}) {
 /** Yıllık değerin geçerli olmadığını yazan satır ('' : veri tam). r: {complete, missing}; o.out: rapor dili */
 export function yieldIncomplete(r, { out = false } = {}) {
   if (!r || r.complete !== false) return '';
-  return (out ? tOut : t)('EKSİK VERİ — yıllık verim kontrol edilemedi; eksik: {list}. Aşağıdaki değerler geçicidir.', { list: (r.missing || []).join(', ') });
+  return (out ? tOut : t)(N_('EKSİK VERİ — yıllık verim kontrol edilemedi; eksik: {list}. Aşağıdaki değerler geçicidir.'), { list: (r.missing || []).join(', ') });
 }
 
 /** Şelaleden grup toplamları {ışınım, 'FV dizisi', evirici, AC} [kWh] */

@@ -19,7 +19,7 @@
 // arasında ters akım yolu olmadığı kabul edilir (bağımsız DC/DC girişleri). Ortak bara için design.parallelGroup verilir.
 import { perMppt } from './schema.js';
 
-import { t, tOut, numLocale } from '../i18n.js';
+import { t, tOut, N_, numLocale } from '../i18n.js';
 import { birlesik } from '../karar.js';
 /** Dayanaklar (madde numaraları lisanslı metinden doğrulanmalıdır; metin çoğaltılmaz) */
 export const REFS = {
@@ -339,9 +339,9 @@ export function checkDesign(design = {}) {
 /** Genel karar metni (ekran; out: rapor dili): uygun · uygun (uyarılarla) · uygun değil · kontrol edilemedi: eksikler */
 export function designVerdict(res, { out = false } = {}) {
   const T = out ? tOut : t;
-  if (res.ok === false) return T('Tasarım UYGUN DEĞİL');
-  if (res.ok == null) return T('Tasarımın uygunluğu kontrol edilemedi — eksik: {v}', { v: (res.missing || []).join(', ') || '—' });
-  return worstStatus(res) === 'ok' ? T('Tasarım uygun') : T('Tasarım uygun (uyarılarla)');
+  if (res.ok === false) return T(N_('Tasarım UYGUN DEĞİL'));
+  if (res.ok == null) return T(N_('Tasarımın uygunluğu kontrol edilemedi — eksik: {v}'), { v: (res.missing || []).join(', ') || '—' });
+  return worstStatus(res) === 'ok' ? T(N_('Tasarım uygun')) : T(N_('Tasarım uygun (uyarılarla)'));
 }
 
 /** Karar için gerekli ama girilmemiş veriler (stringLimits sonucundan): soğuk Voc, soğuk Vmp, sıcak Vmp ve sıcak Voc (başlama) */

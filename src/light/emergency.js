@@ -610,8 +610,8 @@ export function toFindings(results, { out: outLang = false } = {}) {
   const sev = (c, bad = 'error') => (c.ok === false ? bad : 'unchecked');
   // denetlenemeyen ölçütün nedeni (eksik girdi adıyla)
   const why = (r, c) => (c.ok === false ? '' : r.fluxMissing?.length
-    ? T(' — kontrol edilemedi: {ids} için acil akı (Φ_acil) ya da BLF girilmemiş; değer anma akısının tamamıyla', { ids: r.fluxMissing.join(', ') })
-    : T(' — kontrol edilemedi: değer ya da sınır hesaplanamadı'));
+    ? T(N_(' — kontrol edilemedi: {ids} için acil akı (Φ_acil) ya da BLF girilmemiş; değer anma akısının tamamıyla'), { ids: r.fluxMissing.join(', ') })
+    : T(N_(' — kontrol edilemedi: değer ya da sınır hesaplanamadı')));
   for (const r of results || []) {
     if (!r) continue;
     const name = r.label ? `"${r.label}"` : '';
@@ -627,7 +627,7 @@ export function toFindings(results, { out: outLang = false } = {}) {
       const lbl = r.point?.label || (EMPHASIS_IDS[r.point?.kind] ? T(EMPHASIS_IDS[r.point.kind]) : '') || T('Vurgu noktası');
       for (const c of r.checks) if (c.ok !== true) push(c.key === 'mesafe' ? 'EM.VURGU.MESAFE' : 'EM.VURGU.E', c.key === 'mesafe' ? sev(c, 'warning') : sev(c), `${lbl}: ${ck(c)}${why(r, c)}`, { ...r, uid: r.point?.uid }, c);
     } else if (r.kind === 'glare') {
-      if (r.ok === null) push('EM.KAMASMA', 'unchecked', T('Acil armatür tipi {typeId}: kamaşma sınırı kontrol edilemedi — acil akı (Φ_acil) ya da BLF girilmemiş (anma akısıyla {Imax} cd, sınır {limit} cd)', { typeId: r.typeId, Imax: F(r.Imax, 0), limit: F(r.limit, 0) }), r, { key: `${r.typeId}|${r.h.toFixed(2)}`, clause: r.clause, value: r.Imax, limit: r.limit });
+      if (r.ok === null) push('EM.KAMASMA', 'unchecked', T(N_('Acil armatür tipi {typeId}: kamaşma sınırı kontrol edilemedi — acil akı (Φ_acil) ya da BLF girilmemiş (anma akısıyla {Imax} cd, sınır {limit} cd)'), { typeId: r.typeId, Imax: F(r.Imax, 0), limit: F(r.limit, 0) }), r, { key: `${r.typeId}|${r.h.toFixed(2)}`, clause: r.clause, value: r.Imax, limit: r.limit });
       else if (!r.ok) push('EM.KAMASMA', 'warning', T('Acil armatür tipi {typeId} (h = {h} m): {v}° / azimut {az}° yönünde I = {Imax} cd > {limit} cd (kamaşma sınırı)', { typeId: r.typeId, h: F(r.h, 2), v: +r.gamma.toFixed(0), az: r.az, Imax: F(r.Imax, 0), limit: F(r.limit, 0) }), r, { key: `${r.typeId}|${r.h.toFixed(2)}`, clause: r.clause, value: r.Imax, limit: r.limit });
     } else if (r.kind === 'signs') {
       if (r.ok !== true) push('EM.ISARET.KAPSAM', r.ok === null ? 'unchecked' : 'warning', T('Güvenlik işareti kapsamı {name}: {total}/{total2} yol noktası hiçbir işaretin görüş mesafesinde değil (d = Z·h)', { name, total: r.total - r.covered, total2: r.total }), r, { key: 'kapsam', clause: r.clause || 'EN 1838 5', value: r.covered, limit: r.total, at: r.firstGap });
@@ -635,7 +635,7 @@ export function toFindings(results, { out: outLang = false } = {}) {
       if (r.missing) push('EM.SURE', 'unchecked', T('Acil armatür tipi {typeId}: anma süresi girilmemiş (gerekli ≥ {required} dk)', { typeId: r.typeId, required: r.required }), r, { key: r.typeId, clause: r.clause });
       else if (!r.ok) push('EM.SURE', 'error', T('Acil armatür tipi {typeId}: anma süresi {value} dk < {required} dk', { typeId: r.typeId, value: r.value, required: r.required }), r, { key: r.typeId, clause: r.clause, value: r.value, limit: r.required });
     } else if (r.kind === 'ra') {
-      if (r.value == null) push('EM.RA', 'unchecked', T('Acil armatür tipi {typeId}: Ra kontrol edilemedi — fotometri dosyasında renksel geriverim yok (gerekli ≥ {limit})', { typeId: r.typeId, limit: r.limit }), r, { key: r.typeId, clause: 'EN 1838 4.2 / 4.3', limit: r.limit });
+      if (r.value == null) push('EM.RA', 'unchecked', T(N_('Acil armatür tipi {typeId}: Ra kontrol edilemedi — fotometri dosyasında renksel geriverim yok (gerekli ≥ {limit})'), { typeId: r.typeId, limit: r.limit }), r, { key: r.typeId, clause: 'EN 1838 4.2 / 4.3', limit: r.limit });
       else if (r.value < r.limit) push('EM.RA', 'warning', T('Acil armatür tipi {typeId}: Ra {value} < {limit}', { typeId: r.typeId, value: r.value, limit: r.limit }), r, { key: r.typeId, clause: 'EN 1838 4.2 / 4.3', value: r.value, limit: r.limit });
     } else if (r.kind === 'flux') {
       if (r.src === 'yok') push('EM.AKI', 'unchecked', T('Acil armatür tipi {typeId}: acil akı (Φ_acil) ya da BLF girilmemiş — anma akısının tamamı kullanıldı', { typeId: r.typeId }), r, { key: r.typeId, clause: 'EN 1838 4.1' });

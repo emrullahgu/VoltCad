@@ -14,6 +14,7 @@ import { analyzePvEarthing } from '../src/pv/earthing.js';
 import { buildPvSld } from '../src/pv/sld.js';
 import { trReportModel } from '../src/pv/trreport.js';
 import { commissioningModel } from '../src/pv/commissioning.js';
+import { assembleModel } from '../src/light/lightreport.js';
 import { checkOutdoor, uncheckedOf, verdictOf } from '../src/light/outdoor.js';
 import { reportRows } from '../src/ext/outdoor.js';
 import { lumenCalc } from '../src/lighting.js';
@@ -328,4 +329,11 @@ test('lümen yöntemi: olanaksız yükseklik ya da eksik girdiyle N, Ē ve yerle
   }
   const p = lumenCalc({ ...o, P: 0 });
   assert.equal(p.N, 16); assert.equal(p.wpm2, null, 'gücü girilmemiş armatür 0 W/m² göstermez');
+});
+
+test('aydınlatma raporu: kural tablosunda olmayan profil "uygun" bırakmaz', () => {
+  const run = { name: 'Ofis', Eavg: 520, Emin: 350, Emax: 700, U0: 0.67, area: 50, nLum: 4 };
+  const mk = (profile) => assembleModel({ photometry: { runs: [run] }, rooms: { Ofis: { Em: 500, ...(profile ? { profile } : {}) } } }).rooms[0];
+  assert.equal(mk('').ok, true);
+  assert.equal(mk('YOK-1').ok, null);
 });

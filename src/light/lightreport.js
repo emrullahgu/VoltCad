@@ -278,7 +278,10 @@ export function assembleModel(I = {}) {
     R.lpdNorm = R.lpdBasis === 'task' ? null : lpdNorm(R.P, R.area, R.stats?.Em);
     R.req = req;
     R.checks = checkRoom({ Em: R.stats?.Em, Uo: R.stats?.Uo, UGR: u?.value ?? null, Ra: R.Ra, Ez: R.Ez ?? null }, req);
-    R.ok = verdict([...R.checks, ...(R.surfaces || []).filter((s) => !s.main && s.ok != null).map((s) => ({ ok: s.ok }))]);
+    // gereksinimi olup denetlenmemiş çevre yüzeyi ve kural tablosunda bulunmayan profil de "denetlenemedi" sayılır
+    const others = (R.surfaces || []).filter((s) => !s.main && (s.ok != null || s.reqEm != null || s.reqUo != null)).map((s) => ({ ok: s.ok }));
+    if (req.missingProfile) others.push({ ok: null });
+    R.ok = verdict([...R.checks, ...others]);
     rooms.push(R);
   };
   // 1) FOTOMETRİ koşuları

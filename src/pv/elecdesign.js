@@ -10,7 +10,7 @@ import { lpsSituation, dcSpdCheck, acSpdCheck, SPD_REFS, UP_MARGIN, NEAR_LIMIT_M
 import { izCorrected, minSectionForIn, IZ_SECTIONS } from '../ampacity.js';
 import { kcSimple, KM_TABLE } from '../lightning.js';
 
-import { t, tOut } from '../i18n.js';
+import { t, tOut, N_ } from '../i18n.js';
 import { birlesik, pozitif, sinir } from '../karar.js';
 export const ELEC_VERSION = 1;
 export const AC_RATINGS = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3200];
@@ -307,9 +307,9 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
 /** Genel karar metni (ekran; out: çizim / rapor dili) */
 export function elecVerdict(res, { out = false } = {}) {
   const T = out ? tOut : t;
-  if (res.ok === false) return T('UYGUN DEĞİL');
-  if (res.ok == null) return T('Uygunluk kontrol edilemedi — eksik girdi ya da denetlenmemiş ölçüt: {v}', { v: [...new Set((res.checks || []).filter((k) => k.ok == null).map((k) => k.src || k.code))].join(', ') });
-  return elecWorst(res) === 'ok' ? T('DC / AC tasarımı uygun') : T('Uygun (uyarılarla)');
+  if (res.ok === false) return T(N_('UYGUN DEĞİL'));
+  if (res.ok == null) return T(N_('Uygunluk kontrol edilemedi — eksik girdi ya da denetlenmemiş ölçüt: {v}'), { v: [...new Set((res.checks || []).filter((k) => k.ok == null).map((k) => k.src || k.code))].join(', ') });
+  return elecWorst(res) === 'ok' ? T(N_('DC / AC tasarımı uygun')) : T(N_('Uygun (uyarılarla)'));
 }
 
 /** En ağır durum: 'error' | 'warning' | 'unchecked' | 'info' | 'ok' */
