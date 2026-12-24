@@ -9,6 +9,7 @@ import { cableLabel, INSTALL_LABEL, fmtTR as f } from './dccable.js';
 import { EARTHING } from './dcprotect.js';
 
 import { tOut, N_ } from '../i18n.js';
+import { pctOut } from '../i18nout.js';
 export const TR_CHECKLIST = CHECKLIST;
 export const DISCLAIMER = N_('Bu belge VoltCAD ile hazırlanmış bir proje dosyası ŞABLONUDUR: resmî başvuru formu, mevzuat yorumu ya da onaylı hesap değildir. Hesaplar IEC 62548-1:2023, IEC 60364-7-712:2017 ve IEC 61643-32 esaslı ön tasarım denetimidir; madde numaraları, çarpanlar ve kablo verisi lisanslı metinden / üretici verisinden doğrulanmalıdır. Kontrol listesi maddeleri hatırlatmadır ve "kullanıcı doğrulamalı" durumundadır; yürürlükteki mevzuat, EDAŞ bağlantı görüşü ve onay kurumunun kesin proje kapsamı esas alınır. Proje müellifi tüm değerleri doğrulamakla yükümlüdür.');
 export const META_FIELDS = [
@@ -99,10 +100,10 @@ export function trReportModel(input = {}) {
     kv([[tOut('Döşeme'), tOut('string: {INSTALL_LABEL}, ortam {Tamb} °C, {group} devre; ana DC: {INSTALL_LABEL2}, ortam {Tamb2} °C', { INSTALL_LABEL: INSTALL_LABEL[c.string.install], Tamb: f(c.string.Tamb, 0), group: c.string.group, INSTALL_LABEL2: INSTALL_LABEL[c.main.install], Tamb2: f(c.main.Tamb, 0) })],
       [tOut('Gerilim düşümü sınırları'), tOut('string %{string}, ana DC %{main}, toplam %{total}', { string: f(c.vd.string), main: f(c.vd.main), total: f(c.vd.total) })]]),
     table([{ t: tOut('Hat'), w: 16 }, { t: tOut('Kablo'), w: 22 }, { t: 'L m', w: 8, align: 'right' }, { t: tOut('I ger. A'), w: 11, align: 'right' }, { t: "Iz' A", w: 10, align: 'right' }, { t: 'ΔU %', w: 9, align: 'right' }, { t: tOut('Kayıp W'), w: 11, align: 'right' }], dcRows),
-    kv([[tOut('Toplam DC kablo kaybı'), `${f(res.totals.loss_W, 0)} W (%${f(res.totals.loss_pct)} · STC)`], [tOut('Kablo metrajı (gidiş + dönüş)'), tOut('string {strLen_m} m, ana DC {mainLen_m} m', { strLen_m: f(res.totals.strLen_m, 0), mainLen_m: f(res.totals.mainLen_m, 0) })]]));
+    kv([[tOut('Toplam DC kablo kaybı'), `${f(res.totals.loss_W, 0)} W (${pctOut(f(res.totals.loss_pct))} · STC)`], [tOut('Kablo metrajı (gidiş + dönüş)'), tOut('string {strLen_m} m, ana DC {mainLen_m} m', { strLen_m: f(res.totals.strLen_m, 0), mainLen_m: f(res.totals.mainLen_m, 0) })]]));
   sec('ackablo', tOut('6. AC kablo hesabı'), kv([
     [tOut('Evirici çıkış akımı Ib'), ac.Iac != null ? `${f(ac.Iac, 1)} A` : '—'], [tOut('Çıkış kesicisi'), ac.In != null ? `${f(ac.In, 0)} A` : '—'],
-    [tOut('Kablo'), `${ac.label}, ${f(ac.L, 0)} m${ac.iz ? `, Iz′ = ${f(ac.iz.IzC, 1)} A` : ''}`], [tOut('Gerilim düşümü'), ac.vd != null ? `%${f(ac.vd)}` : '—'],
+    [tOut('Kablo'), `${ac.label}, ${f(ac.L, 0)} m${ac.iz ? `, Iz′ = ${f(ac.iz.IzC, 1)} A` : ''}`], [tOut('Gerilim düşümü'), ac.vd != null ? `${pctOut(f(ac.vd))}` : '—'],
     [tOut('Ana kesici (toplam)'), ac.mainIn != null ? `${f(ac.mainIn, 0)} A (ΣIb ${f(ac.Itot, 1)} A)` : '—'],
   ]));
   const protRows = [];

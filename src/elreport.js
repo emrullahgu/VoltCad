@@ -34,12 +34,13 @@ const numOr = (v, d) => (v === '' || v == null || isNaN(+v) ? d : +v);
 /**
  * @param {object[]} list pano listesi
  * @param {object} meta {project, location, owner, author, date, note}
+ * @param {{Doc?: Function}} o Doc: PdfDoc (varsayılan) ya da DocxDoc (src/docx.js: düzenlenebilir Word belgesi)
  * @returns {Promise<Uint8Array>}
  */
-export async function electricalReport(list, meta = {}, src = null) {
+export async function electricalReport(list, meta = {}, src = null, { Doc = PdfDoc } = {}) {
   const res = computeProject(list, src);
   const order = treeOrder(list);
-  const D = new PdfDoc({ header: tOut('{project} — Elektrik İç Tesisat Hesap Raporu', { project: meta.project || tOut('Proje') }), footer: `${meta.author ? meta.author + ' · ' : ''}${meta.date || ''} · VoltCAD`, title: tOut('{project} hesap raporu', { project: meta.project || tOut('Proje') }) });
+  const D = new Doc({ header: tOut('{project} — Elektrik İç Tesisat Hesap Raporu', { project: meta.project || tOut('Proje') }), footer: `${meta.author ? meta.author + ' · ' : ''}${meta.date || ''} · VoltCAD`, title: tOut('{project} hesap raporu', { project: meta.project || tOut('Proje') }) });
 
   // ---------- Kapak ----------
   D.space(40);

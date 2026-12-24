@@ -165,7 +165,7 @@ test('proje dizini ve revizyon raporu: 300 dosya, uzun adlar, her dilde açılı
 test('rapor kitabı / proje paketi paftalarında Latin dışı yazı "?" olmaz; Latin belgede yazı tipi gömülmez', async () => {
   setPdfFontProvider(async () => [lib]);
   try {
-    const mk = (s) => { const d = new CadDocument(); d.addEntities('ekle', [{ type: 'TEXT', layer: '0', p: [10, 10, 0], x: 10, y: 10, h: 5, height: 5, rot: 0, text: s }]); return { doc: d, opts: { paper: 'A4', landscape: true, title: null, window: [0, 0, 100, 50] } }; };
+    const mk = (s) => { const d = new CadDocument(); d.addEntities('ekle', [{ type: 'TEXT', layer: '0', startPoint: { x: 10, y: 10 }, endPoint: { x: 10, y: 10 }, textHeight: 5, rotation: 0, xScale: 1, halign: 0, valign: 0, text: s }]); return { doc: d, opts: { paper: 'A4', landscape: true, title: null, window: [0, 0, 100, 50] } }; };
     const pages = await plotBookPages([mk('Щит ЩР-1'), mk('Главный ввод')]);
     const r = await readPdf(await buildPdf(pages, 'x'));
     assert.equal(r.pages.length, 2);

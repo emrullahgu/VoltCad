@@ -4,7 +4,7 @@ import { PdfDoc } from './pdfdoc.js';
 import { kindLabelOut, KINDS } from './compare.js';
 import { fmtNum, fmtVal, fieldLabelOut, SUMMARY_LABELS, hasChanges } from './revimpact.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
-import { toOut } from './i18nout.js';
+import { toOut, pctOut } from './i18nout.js';
 
 const RGB = { added: '0.1 0.55 0.2', deleted: '0.8 0.1 0.1', modified: '0.6 0.45 0', moved: '0.1 0.35 0.8', props: '0.5 0.2 0.7', removed: '0.8 0.1 0.1', changed: '0.6 0.45 0', result: '0.35 0.35 0.4' };
 const RED = '0.75 0.1 0.1', GREEN = '0.1 0.5 0.2', MUTED = '0.4 0.4 0.45';
@@ -38,11 +38,11 @@ export async function buildRevImpactPdf(imp, meta = {}) {
     rows.push([tOut('Pano sayısı'), String(L.before.panels), String(L.after.panels), signed(L.after.panels - L.before.panels, 0)]);
     rows.push([tOut('Devre sayısı'), String(L.before.circuits), String(L.after.circuits), signed(L.after.circuits - L.before.circuits, 0)]);
     rows.push([tOut('Kurulu güç ΣPk (kW)'), fmtNum(L.before.Pinst), fmtNum(L.after.Pinst), signed(L.dPinst)]);
-    rows.push({ cells: [tOut('Talep gücü (kW)'), fmtNum(L.before.Pt), fmtNum(L.after.Pt), `${signed(L.dPt)}${L.pctPt != null ? ` (%${fmtNum(L.pctPt, 1)})` : ''}`], colors: [null, null, null, L.dPt > 1e-6 ? RED : L.dPt < -1e-6 ? GREEN : null] });
+    rows.push({ cells: [tOut('Talep gücü (kW)'), fmtNum(L.before.Pt), fmtNum(L.after.Pt), `${signed(L.dPt)}${L.pctPt != null ? ` (${pctOut(fmtNum(L.pctPt, 1))})` : ''}`], colors: [null, null, null, L.dPt > 1e-6 ? RED : L.dPt < -1e-6 ? GREEN : null] });
   }
   if (imp.drawing) rows.push([tOut('Çizim nesnesi'), String(imp.drawing.counts.b), String(imp.drawing.counts.a), tOut('{n} fark', { n: imp.drawing.total })]);
   const B = imp.boq;
-  if (B?.totals && (B.counts.priced > 0)) rows.push({ cells: [tOut('Keşif tutarı ({cur})', { cur: B.currency || '' }), fmtNum(B.totals.old), fmtNum(B.totals.new), `${signed(B.totals.d)}${B.totals.pct != null ? ` (%${fmtNum(B.totals.pct, 2)})` : ''}`], colors: [null, null, null, B.totals.d > 0.005 ? RED : B.totals.d < -0.005 ? GREEN : null] });
+  if (B?.totals && (B.counts.priced > 0)) rows.push({ cells: [tOut('Keşif tutarı ({cur})', { cur: B.currency || '' }), fmtNum(B.totals.old), fmtNum(B.totals.new), `${signed(B.totals.d)}${B.totals.pct != null ? ` (${pctOut(fmtNum(B.totals.pct, 2))})` : ''}`], colors: [null, null, null, B.totals.d > 0.005 ? RED : B.totals.d < -0.005 ? GREEN : null] });
   if (rows.length) D.table([{ t: tOut('Büyüklük'), w: 60 }, { t: tOut('Eski'), w: 34, align: 'right' }, { t: tOut('Yeni'), w: 34, align: 'right' }, { t: tOut('Fark'), w: 46, align: 'right' }], rows);
   if (B && B.counts.unpriced > 0) D.para(tOut('{n} metraj kaleminin birim fiyatı yok: tutar farkı yalnız fiyatı bilinen kalemleri kapsar (MALIYET ile fiyat eşleyin).', { n: B.counts.unpriced }), 8, { color: MUTED });
 

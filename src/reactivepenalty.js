@@ -11,6 +11,7 @@
 import { tanOf, requiredQc, stepPlan, cosForRatio, REACTIVE_LIMITS } from './compensation.js';
 import { PdfDoc } from './pdfdoc.js';
 import { tOut, tnOut, N_, fmtNumOut, numLocale, getOutLang } from './i18n.js';
+import { pctOut } from './i18nout.js';
 import { csvRow, csvDec } from './csvout.js';
 
 export const TABLE_SCHEMA = 'voltcad.reaktifceza/1';
@@ -269,8 +270,8 @@ export async function buildReactivePdf(A, meta = {}) {
   if (!T.penaltyComplete) D.para(tOut('Uyarı: {n} dönemde birim fiyat girilmediği için tutar eksiktir.', { n: T.missingPricePeriods }), 9, { color: '0.75 0.1 0.1' });
   D.kv([
     [tOut('Toplam aktif enerji'), `${nf(T.Wa, 0)} kWh`],
-    [tOut('Endüktif oran (ortalama)'), `%${nf(T.ri)}  (${tOut('sınır')} %${nf(A.limits.ind)})`],
-    [tOut('Kapasitif oran (ortalama)'), `%${nf(T.rc)}  (${tOut('sınır')} %${nf(A.limits.cap)})`],
+    [tOut('Endüktif oran (ortalama)'), `${pctOut(nf(T.ri))}  (${tOut('sınır')} ${pctOut(nf(A.limits.ind))})`],
+    [tOut('Kapasitif oran (ortalama)'), `${pctOut(nf(T.rc))}  (${tOut('sınır')} ${pctOut(nf(A.limits.cap))})`],
     [tOut('Sınırı aşan dönem (endüktif / kapasitif)'), `${T.exInd} / ${T.exCap}`],
     [tOut('Bedellenen reaktif enerji'), `${nf(T.billInd, 0)} / ${nf(T.billCap, 0)} kVArh`],
   ]);
@@ -283,7 +284,7 @@ export async function buildReactivePdf(A, meta = {}) {
     D.kv([
       [tOut('Belirleyici dönem'), I.period],
       [tOut('Hesap gücü P'), `${nf(I.P, 1)} kW ${I.fromPeak ? tOut('(faturadaki demant)') : tOut('(ortalama {p} kW × pay)', { p: nf(I.Pavg, 1) })}`],
-      [tOut('Mevcut cos φ₁ → hedef cos φ₂'), `${nf(I.c1, 3)} → ${nf(I.c2, 3)}  (${tOut('hedef endüktif oran')} %${nf(I.ratioTarget)})`],
+      [tOut('Mevcut cos φ₁ → hedef cos φ₂'), `${nf(I.c1, 3)} → ${nf(I.c2, 3)}  (${tOut('hedef endüktif oran')} ${pctOut(nf(I.ratioTarget))})`],
       [tOut('Gerekli güç Qc = P·(tanφ₁ − tanφ₂)'), `${nf(I.Qc, 1)} kVAr`],
       [tOut('Önerilen kademe planı'), `${I.plan.steps.map((q) => nf(q, 1)).join(' + ')} = ${nf(I.plan.total, 1)} kVAr`],
       ...(I.invest != null ? [[tOut('Tahmini yatırım'), money(I.invest)], [tOut('Geri ödeme süresi'), I.paybackMonths != null ? tOut('≈ {m} ay', { m: nf(I.paybackMonths, 1) }) : '—']] : []),

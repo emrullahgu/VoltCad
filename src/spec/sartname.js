@@ -18,6 +18,7 @@ import { parseVform } from '../reports.js';
 import { PdfDoc, wrap } from '../pdfdoc.js';
 
 import { numLocale, getOutLang, tOut, t, N_ } from '../i18n.js';
+import { pctOut } from '../i18nout.js';
 export const SPEC_SCHEMA = 'voltcad.sartname/1';
 /** Rapor kaynağı adı (registerReportSource) */
 export const SPEC_SOURCE = 'sartname';
@@ -231,7 +232,7 @@ const ATTRS = [
   ['cls', N_('İletken sınıfı'), (r) => (r?.electrical?.conductorClass ? tOut('sınıf {v}', { v: r.electrical.conductorClass }) : '')],
   ['Tmax', N_('En yüksek iletken sıcaklığı'), (r) => (r?.electrical?.Tmax_C ? `${nf(r.electrical.Tmax_C, 0)} °C` : '')],
   ['Sr', N_('Anma gücü'), (r) => (r?.electrical?.Sr_kVA ? `${nf(r.electrical.Sr_kVA, 0)} kVA` : '')],
-  ['uk', N_('Kısa devre gerilimi (uk)'), (r) => (r?.electrical?.uk_pct ? `%${nf(r.electrical.uk_pct, 1)}` : '')],
+  ['uk', N_('Kısa devre gerilimi (uk)'), (r) => (r?.electrical?.uk_pct ? `${pctOut(nf(r.electrical.uk_pct, 1))}` : '')],
   ['P', N_('Güç'), (r) => (r?.electrical?.P_W ? `${nf(r.electrical.P_W, 1)} W` : '')],
   ['dims', N_('Boyutlar (G×Y×D)'), (r) => { const m = r?.mech; return m && (m.W || m.H) ? `${[m.W, m.H, m.D].filter((x) => x != null).map((x) => nf(x, 0)).join(' × ')} mm` : ''; }],
   ['std', N_('Standart'), (r) => r?.electrical?.std || ''],
@@ -439,8 +440,8 @@ export function specTableRows(res) {
  * Şartname PDF'i (A4 dikey; bölüm yer imleri, kalem metinleri, uyarılar, ekte poz listesi).
  * @returns {Promise<Uint8Array>}
  */
-export async function specPdf(res) {
-  const D = new PdfDoc({ header: `${res.meta.project ? res.meta.project + ' — ' : ''}${res.title}`, footer: tOut('VoltCAD teknik şartname{v}', { v: res.meta.date ? ' · ' + res.meta.date : '' }), title: res.title });
+export async function specPdf(res, { Doc = PdfDoc } = {}) {
+  const D = new Doc({ header: `${res.meta.project ? res.meta.project + ' — ' : ''}${res.title}`, footer: tOut('VoltCAD teknik şartname{v}', { v: res.meta.date ? ' · ' + res.meta.date : '' }), title: res.title });
   D.bookmark(res.title, 0);
   D.heading(res.title, 1);
   const kv = [[tOut('Proje'), res.meta.project], [tOut('Tarih'), res.meta.date], [tOut('Hazırlayan'), res.meta.author]].filter(([, v]) => v);

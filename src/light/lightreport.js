@@ -23,7 +23,7 @@ import { lampSetFlux } from './illum.js';
 import { typesFromLibrary } from './phfile.js';
 import { luminousFlux } from '../photometry.js';
 import { DEFAULT_RULES_JSON } from './calcsurf.js';
-import { N_, t, tOut } from '../i18n.js';
+import { N_, t, tOut, numLocale, getOutLang } from '../i18n.js';
 import { toOut, pctOut } from '../i18nout.js';
 
 export const SCHEMA = 'voltcad.aydrapor/1';
@@ -44,16 +44,11 @@ export const CHECK_LABELS = { Em: N_('Em (ortalama)'), Uo: N_('Uo = Emin / Em'),
 // ------------------------------------------------------------------ biçim
 
 const fin = (v) => v != null && v !== '' && Number.isFinite(+v);
-/** Türkçe sayı: ondalık virgül, en çok d basamak */
+/** Sayı: belgenin çıktı dilinde (tr 1.234,5 · en 1,234.5), en çok d basamak */
 export function fmt(v, d = 2) {
   if (!fin(v)) return '—';
-  const x = +v, p = 10 ** d, r = Math.round(x * p) / p;
-  let s = (Object.is(r, -0) ? 0 : r).toFixed(d);
-  if (d > 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
-  const [a, b] = s.split('.');
-  const neg = a.startsWith('-');
-  const ai = (neg ? a.slice(1) : a).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return `${neg ? '-' : ''}${ai}${b ? ',' + b : ''}`;
+  const p = 10 ** d, r = Math.round(+v * p) / p;
+  return (Object.is(r, -0) ? 0 : r).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d });
 }
 /** ✓ / ✗ / – */
 export const mark = (ok) => (ok === true ? '✓' : ok === false ? '✗' : '–');

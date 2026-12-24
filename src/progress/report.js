@@ -66,10 +66,10 @@ export function writeDiffSection(D, diff, cur, lv = 2) {
     ...(d.counts.unpriced ? [[tOut('Fiyatsız kalem'), tOut('{unpriced} (tutara katılmadı)', { unpriced: d.counts.unpriced })]] : [])], 8.5, 40);
 }
 
-/** Bağımsız hak ediş PDF'i */
+/** Bağımsız hak ediş belgesi (PDF; o.Doc = DocxDoc: Word) */
 export async function buildProgressPdf(st, res, idx, o = {}) {
   const P = res.q[idx];
-  const D = new PdfDoc({ header: tOut('VoltCAD — Hak ediş'), footer: `${st.meta?.project || st.contract.name || ''} ${P ? tOut('· {no} No\'lu hak ediş', { no: P.p.no }) : ''}`.trim().slice(0, 120), title: tOut('Hak ediş') });
+  const D = new (o.Doc || PdfDoc)({ header: tOut('VoltCAD — Hak ediş'), footer: `${st.meta?.project || st.contract.name || ''} ${P ? tOut('· {no} No\'lu hak ediş', { no: P.p.no }) : ''}`.trim().slice(0, 120), title: tOut('Hak ediş') });
   writeProgressSection(D, st, res, idx, { ...o, level: 1 });
   D.heading(tOut('Kabuller ve sınırlar'), 2);
   for (const n of PROGRESS_NOTES) D.para(tOut(n), 7.8, { color: '0.3 0.3 0.35', gap: 0.4 });
