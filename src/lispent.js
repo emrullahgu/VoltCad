@@ -244,6 +244,7 @@ export function listToEnt(list, base = null, { layer = '0' } = {}) {
     default: if (!base) throw new LispError(t('entmake: desteklenmeyen tür {type}', { type }));
   }
   if ((type === 'ARC' || type === 'CIRCLE') && !(e.radius > 0) && e.radius !== base?.radius) throw new LispError(t('yarıçap sıfırdan büyük olmalı'));
+  if (type === 'INSERT') for (const k of ['xScale', 'yScale', 'zScale']) if (e[k] === 0 && base?.[k] !== 0) throw new LispError(t('ölçek sıfır olamaz'));
   if (type === 'ELLIPSE' && e.axisRatio !== base?.axisRatio && !(e.axisRatio > 0 && e.axisRatio <= 1 + 1e-9)) throw new LispError(t('elips eksen oranı 0 ile 1 arasında olmalı'));
   if (!base && (type === 'ARC' || type === 'CIRCLE')) e.extrusionDirection ??= { ...Z };
   const xd = items.find((x) => Number(car(x)) === -3); if (xd) putXdata(e, xd);
@@ -480,7 +481,7 @@ export function installEntityFns(ip) {
     const tbl = r ? r.tbl : up(str(get(0) ?? '')), name = str(get(2) ?? ''); if (!name) throw new LispError(t('entmake: {type} için {code} grubu gerekli', { type: tbl, code: 2 }));
     const D = doc();
     if (tbl === 'LAYER') {
-      if (/[<>/\\":;?*|=`]/.test(name)) throw new LispError(t('geçersiz katman adı: {name}', { name }));
+      if (/[<>/\\":;?*|,=`]/.test(name) && !findKey(D.layers, name)) throw new LispError(t('geçersiz katman adı: {name}', { name }));
       const key = findKey(D.layers, r ? r.key : name);
       if (r && up(name) !== up(r.key)) throw new LispError(t('entmod: katman yeniden adlandırılamaz; -RENAME kullanın'));
       const L = key ? D.layers.get(key) : D.addLayer(name);

@@ -22,6 +22,7 @@ export class CatchError { constructor(msg, err) { this.lispError = msg; this.err
 export const cancelError = () => Object.assign(new LispError('*İptal*'), { lispCancel: true });
 const isCancel = (e) => !!(e?.lispCancel || e?.scrCancel || /^\*İptal\*$/.test(e?.message || ''));
 /** *error* işleyicisine verilen metin: iptal ve çıkış iletileri AutoLISP'teki sabit İngilizce dizgilerdir (rutinler bunlarla karşılaştırır) */
+const MAX_CALLS = 20000; // sonsuz özyineleme belleği doldurup uygulamayı kapatmadan kesilir
 export const errorText = (e) => (e?.lispExit ? 'quit / exit abort' : isCancel(e) ? 'Function cancelled' : String(e?.message ?? e));
 export class LFile { constructor(name, mode, text) { this.name = name; this.mode = mode; this.lines = mode === 'r' ? text.split(/\r\n|\r|\n/) : null; this.pos = 0; this.buf = mode === 'a' ? text : ''; this.open = true; } }
 
@@ -177,6 +178,7 @@ export class Lisp {
     this.steps = 0;
     this.maxSteps = host?.breathe ? Infinity : 5e7; // etkileşimli ortamda uzun rutin Esc ile kesilir
     this.depth = 0;            // iç içe evalString / runCommand
+    this.calls = 0;            // iç içe kullanıcı işlevi çağrısı
     this.catching = 0;         // etkin vl-catch-all-apply sayısı
     this.aborted = false;
     this.files = new Set();    // açık yazma dosyaları
@@ -309,10 +311,10 @@ export class Lisp {
       const fr = {}, { params, locals } = f;
       for (let i = 0; i < params.length; i++) this.bind(params[i], args[i], fr);
       for (const l of locals) this.bind(l, null, fr);
-      let r = null;
-      try { for (const b of f.body) r = await this.eval(b, null); }
+      let r = null; this.calls++;
+      try { if (this.calls > MAX_CALLS) throw new LispError(t('özyineleme çok derin (yığın taşması)')); for (const b of f.body) r = await this.eval(b, null); }
       catch (err) { const e = this.normError(err); await this.handleError(e); throw e; }
-      finally { for (const l of locals) this.unbind(l, fr); for (const p of params) this.unbind(p, fr); }
+      finally { this.calls--; for (const l of locals) this.unbind(l, fr); for (const p of params) this.unbind(p, fr); }
       return r;
     }
     if (Array.isArray(f) && f[0] instanceof Sym && f[0].name === 'LAMBDA') return this.apply(this.makeClosure(null, f[1], f.slice(2), null), args);
