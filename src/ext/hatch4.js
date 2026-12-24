@@ -66,7 +66,8 @@ registerTool('hatchgenboundary', (ed) => {
 
 registerCommand(['HATCHSETORIGIN', 'TARAMAORIJIN'], 'hatchsetorigin');
 /** Desen orijini değişmiş tarama (ölçek, açı, sınır ve ilişki korunur) */
-export function hatchWithOrigin(e, [x, y]) {
+export function hatchWithOrigin(e, [wx, y]) {
+  const x = e.extrusionDirection?.z < -0.5 ? -wx : wx; // desen tabanları OCS'dedir (aynalanmış düzlemde x ters)
   if (e.solidFill === 1 || /^SOLID$/i.test(e.patternName || '') || gradientSpec(e)) return null;
   const after = clone(e), lines = clone(defLinesOf(e));
   if (!lines.length) return null;

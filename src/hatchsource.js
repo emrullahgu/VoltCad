@@ -89,6 +89,7 @@ export function adoptSources(doc, changes) {
     const u = c.after.uid ?? c.after._srcUid, it = u && hatches.find((x) => x.e.uid === u), after = { ...c.after };
     delete after._hsrc;
     if (it && !after._hassoc) { const d = deriveAssoc(doc, it, H()); if (d) { after._hassoc = d._hassoc; const map = pathOrder(it.e, d); after.boundaryPaths = map.map((i) => after.boundaryPaths[i]); } }
+    if (!after._hassoc) after.associativity = 0;
     c.after = after;
   }
   const ref = new Set();
@@ -138,11 +139,12 @@ export function hatchSourceFinalizer(w) {
   for (const it of doc.items.values()) if (it.e?.uid) byUid.set(it.e.uid, it);
   const need = new Map(); // tarama tutamacı → yol başına tutamaçlar
   const types = new Map(); // tutamaç → tür
+  const wh = (e) => { const h = normHandle(e.handle); return (h && w.handles?.written?.(h)) || h; }; // yazılan tutamaç (şablonla çakışan yeniden numaralanır)
   for (const it of list) {
     const src = sourcesOf(doc, it, byUid);
-    const h = normHandle(it.e.handle);
+    const h = wh(it.e);
     if (!src || !h) continue;
-    need.set(h, src.map((l) => l.map((x) => { const k = normHandle(x.e.handle); types.set(k, x.e.type); return k; })));
+    need.set(h, src.map((l) => l.map((x) => { const k = wh(x.e); types.set(k, x.e.type); return k; })));
   }
   if (!need.size) return;
   // çıktıdaki kayıtlar: tutamaç → [başlangıç, 5 grubunun yeri]
@@ -152,7 +154,7 @@ export function hatchSourceFinalizer(w) {
     const c = P[i][0];
     if (c === 0) { start = i; seen = false; } else if (c === 5 && !seen && start >= 0) { seen = true; const h = normHandle(P[i][1]); if (h && (need.has(h) || types.has(h))) rec.set(h, [start, i]); }
   }
-  const ok = (h) => { const r = rec.get(h), ty = types.get(h); return r && (P[r[0]][1] === ty || (ty === 'POLYLINE2D' && P[r[0]][1] === 'POLYLINE')); };
+  const ok = (h) => { const r = rec.get(h), ty = types.get(h); return r && (P[r[0]][1] === ty || (ty === 'POLYLINE2D' && /^(LW)?POLYLINE$/.test(P[r[0]][1]))); };
   const edits = []; // [yer, silinecek, eklenecek]
   const reac = new Map(); // kaynak → taramalar
   for (const [h, src] of need) {

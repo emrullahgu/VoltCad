@@ -94,4 +94,38 @@ export function scatter(rings) {
   }
   return out;
 }
+
+/** Nesnenin biçimini belirleyen noktalar (dönüşümde sırası değişmeyenler) */
+function keyPoints(e) {
+  const c = e.center, m = e.majorAxisEndPoint;
+  const l = e.type === 'LINE' ? [e.startPoint, e.endPoint] : e.vertices?.length ? e.vertices : e.controlPoints?.length ? e.controlPoints : e.fitPoints?.length ? e.fitPoints
+    : c ? (e.type === 'ELLIPSE' && m ? [c, { x: c.x + m.x, y: c.y + m.y }] : [c]) : [e.insertionPoint || e.startPoint];
+  return l.filter((p) => Number.isFinite(p?.x + p?.y)).map((p) => [p.x, p.y]);
+}
+/**
+ * Bütün kaynaklar tek bir benzerlik dönüşümüyle (döndürme, ölçek, aynalama) değiştiyse nokta eşlemesi; değilse null.
+ * @param {{before:object, after:object}[]} pairs
+ * @returns {{map:(p:number[])=>number[], scale:number}|null} scale: alan çarpanı
+ */
+export function commonTransform(pairs) {
+  const P = [], Q = [];
+  for (const { before, after } of pairs) {
+    const p = keyPoints(before), q = keyPoints(after);
+    if (before.type !== after.type || p.length !== q.length) return null;
+    for (const v of p) P.push(v);
+    for (const v of q) Q.push(v);
+  }
+  if (P.length < 2) return null;
+  const [ox, oy] = P[0], [qx, qy] = Q[0];
+  let k = 0, D = 0, size = 0;
+  P.forEach((p, i) => { const d = Math.hypot(p[0] - ox, p[1] - oy); if (d > D) { D = d; k = i; } size = Math.max(size, Math.hypot(Q[i][0] - qx, Q[i][1] - qy)); });
+  if (!(D > 0) || !(size > 0)) return null;
+  const ux = P[k][0] - ox, uy = P[k][1] - oy, vx = Q[k][0] - qx, vy = Q[k][1] - qy, tol = 1e-7 * size + 1e-12 * (Math.abs(qx) + Math.abs(qy));
+  const fits = [1, -1].map((f) => { // f = −1: aynalama (y eksenine göre eşlenik)
+    const a = (vx * ux + f * vy * uy) / (D * D), b = (vy * ux - f * vx * uy) / (D * D);
+    return ([x, y]) => { const dx = x - ox, dy = f * (y - oy); return [qx + a * dx - b * dy, qy + b * dx + a * dy]; };
+  }).filter((map) => P.every((p, i) => { const r = map(p); return Math.hypot(r[0] - Q[i][0], r[1] - Q[i][1]) <= tol; }));
+  // noktalar doğrusalsa (ör. iki daire) iki eşleme de uyar: şekil o doğruya göre bakışıktır, iki yüz de eştir
+  return fits.length ? { map: fits[0], scale: (vx * vx + vy * vy) / (D * D) } : null;
+}
 export { join as joinBox };

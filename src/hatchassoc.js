@@ -18,7 +18,7 @@ import { pickRegion } from './gaptol.js';
 import { curveArcs } from './exactbound.js';
 import { textIslands } from './hatchgeom.js';
 import { curveOf } from './curves.js';
-import { sourceView, bestFace, sameFace, mapPoint, scatter, joinBox } from './hatchregen.js';
+import { sourceView, bestFace, sameFace, mapPoint, scatter, joinBox, commonTransform } from './hatchregen.js';
 import { newUid, validUid } from './uid.js';
 import { t } from './i18n.js';
 
@@ -286,7 +286,7 @@ const bboxOfEnt = (e, doc) => { const prims = []; try { tess(e, { m: I, layer: n
  * İç nokta bölgeleri önce yalnız taramanın kendi sınır nesnelerinden (ve aynı adımda eklenen parçalardan) aranır; kapanmazsa
  * bütün çizimde (src/hatchregen.js). a.f = 1 ya da ctx.full: doğrudan bütün çizim.
  * @param {{byUid?:Map, find?:Function, moved?:Map<string,{dx:number,dy:number}|null>, selfChanged?:boolean, selfMove?:{dx:number,dy:number}|null,
- *   prev?:Map<string,number[]>, added?:object[], full?:boolean, view?:number[]}} ctx prev: değişen kaynakların eski kutuları
+ *   prev?:Map<string,number[]>, pairs?:Map<string,{before:object, after:object}>, added?:object[], full?:boolean, view?:number[]}} ctx prev: değişen kaynakların eski kutuları
  * @returns {{after:object}|{lost:true, reason:string}|null} null: değişiklik yok
  */
 export function regenHatch(doc, it, ctx = {}) {
@@ -331,6 +331,8 @@ export function regenHatch(doc, it, ctx = {}) {
         after.boundaryPaths = [...paths, ...clone(oldPaths.slice(k))];
         return { after };
       }
+      // sınırın tümü birlikte döndürüldü / ölçeklendi / aynalandı: yüzün yeni yeri kesin bellidir
+      const xf = allMoved && !tr && !ctx.selfChanged && ctx.pairs ? commonTransform([...bset].map((u) => ctx.pairs.get(u))) : null;
       const box = (list, prev) => { let b = null; for (const x of list) b = joinBox(b, (prev && ctx.prev?.get(x.e.uid)) || x.bbox); return b; };
       const b0 = box(src, true), b1 = box(src, false);
       // aynı adımda eklenen parçalar (KIRP / BÖL / YUVARLAT) da kaynak sayılır
@@ -353,7 +355,11 @@ export function regenHatch(doc, it, ctx = {}) {
         if (own) {
           const more = ctx.selfChanged ? [] : [mapPoint(s, b0, b1), mapPoint(ip, b0, b1)];
           const r0 = regionRings[0], r1 = r0 && !ctx.selfChanged && b0 && b1 ? r0.reduce((o, v, i) => { if (i % 2) o.push(...mapPoint([r0[i - 1], v], b0, b1)); return o; }, []) : null;
-          got = bestFace((x, y) => find(own, x, y, opts), [...cands, ...more], [r0, r1].filter(Boolean),
+          if (xf && ip) {
+            const q = xf.map(ip), reg = find(own, q[0], q[1], opts), A = Math.abs(ringArea(r0)) * xf.scale;
+            if (reg?.outer && Math.abs(Math.abs(ringArea(reg.outer)) - A) <= 1e-2 * A) got = { reg, seed: q };
+          }
+          if (!got) got = bestFace((x, y) => find(own, x, y, opts), [...cands, ...more], [r0, r1].filter(Boolean),
             () => { const p = scatter(regionRings); return ctx.selfChanged ? p : [...p.map((q) => mapPoint(q, b0, b1)), ...p]; });
           if (got) got.on = regionSources(own, got.reg);
         }
@@ -572,7 +578,7 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
         if (Math.abs(b1[2] - b0[2] - dx) <= tol && Math.abs(b1[3] - b0[3] - dy) <= tol) mv = { dx, dy };
       }
     }
-    touched.set(u, { deleted: !c.after, mv, b0: prevBox });
+    touched.set(u, { deleted: !c.after, mv, b0: prevBox, pair: c });
     if (!c.after) gone.set(u, { ...c.before, uid: u });
   }
   // AutoCAD gibi: ilişkili tarama sınır nesneleri olmadan tek başına taşınır/biçimlenirse ilişki kalkar
@@ -594,8 +600,8 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
   }
   if (!hits.length) return early();
   const byUid = uidIndex(doc);
-  const moved = new Map(), prev = new Map(), selfMove = new Map();
-  for (const [u, tc] of touched) if (!tc.deleted) { moved.set(u, tc.mv); if (tc.b0) prev.set(u, tc.b0); }
+  const moved = new Map(), prev = new Map(), pairs = new Map(), selfMove = new Map();
+  for (const [u, tc] of touched) if (!tc.deleted) { moved.set(u, tc.mv); pairs.set(u, tc.pair); if (tc.b0) prev.set(u, tc.b0); }
   for (const c of changes) if (c?.before?.type === 'HATCH' && c.after?._hassoc) selfMove.set(c.id, pathsMove(c.before.boundaryPaths, c.after.boundaryPaths));
   const added = changes.filter((c) => c && c.before == null && c.after && c.after.type !== 'HATCH').map((c) => doc.items.get(c.id)).filter(Boolean);
   const out = [...pre], reasons = [...pre.map(() => SEP), ...LOST];
@@ -606,7 +612,7 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
     const del = assocUids(a).some((u) => touched.get(u)?.deleted && (a.p === u || a.o?.includes(u) || onBoundary(it.e, gone.get(u))));
     if (del) r = { lost: true, reason: t('sınır nesnesi silindi') };
     else {
-      try { r = regenHatch(doc, it, { byUid, find: ctx.find, moved, prev, added: near(added, it), selfChanged: selfIds.has(it.id), selfMove: selfMove.get(it.id), view: ctx.view }); } catch (err) { r = { lost: true, reason: String(err?.message || err) }; }
+      try { r = regenHatch(doc, it, { byUid, find: ctx.find, moved, prev, pairs, added: near(added, it), selfChanged: selfIds.has(it.id), selfMove: selfMove.get(it.id), view: ctx.view }); } catch (err) { r = { lost: true, reason: String(err?.message || err) }; }
     }
     if (!r) continue;
     const before = clone(it.e);

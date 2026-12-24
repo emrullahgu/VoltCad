@@ -10,9 +10,11 @@ Kod: `src/exactbound.js` (eğri bilgili sınır parçaları, kesin bölme, yayl�
 - **Ada biçimi** Normal iken adanın içindeki adalar sırayla taranır; Dış yalnız ilk adaları boş bırakır; Yok say hepsini tarar.
 - **İç nokta seçimi** Aynı yüzü ikinci kez seçmek dolguyu iptal etmez. Adanın içindeki ayrı bir yüz de seçilebilir. İlişkili iç nokta taramasında HATCHEDIT ile Yok say veya Dış kipinden Normal'e geçince eksik adalar yeniden aranır.
 - **Ayrı taramalar** HPSEPARATE ile ilişkili taramalar kendi sınırlarının önüne veya arkasına yerleşir (HPDRAWORDER 4 veya 3). HATCHEDIT ile ayırmada ilk parça kimliğini ve çizim sırasını korur. Dış ve Yok say kiplerinde gizli halkalar bağımsız dolguya dönüşmez.
+- **HPSEPARATE ve seçilen çizgiler**: çizgi ve yayların çevirdiği alanın içinde seçilen kapalı nesne ada kalır. Yalnız kapalı nesneler seçilirse her nesne kendi taramasını alır.
 - **İlişki**: sınır uzun bir çizginin yalnız bir bölümünü kullansa da o çizgi taşınınca tarama güncellenir. Sınırda olmayan nesnenin silinmesi ilişkiyi kaldırmaz.
 - **Yalnız kendi sınırı**: ilişkili tarama kendi kaynak nesnelerinden yeniden kurulur. Sonradan çizilen çizgi ya da nesne, duvar esnetilince taramayı bölmez. Ada iç noktanın üstüne gelirse ya da ara duvar iç noktayı geçerse tarama kendi yüzünde kalır. Odadan çıkarılıp geri getirilen ada yeniden boş bırakılır. Sınırın katmanı kapatılınca ilişki bozulmaz.
 - **Toplu taşıma**: sınırlarıyla birlikte taşınan taramalar yeniden aranmaz, kaydırılır (1000 ilişkili tarama ~1,2 sn; eskiden ~48 sn).
+- **Döndürme, ölçek, aynalama**: sınırın tümü tarama seçilmeden döndürülür, ölçeklenir ya da aynalanırsa tarama aynı odada kalır.
 - **Nesne seç**: HATCH'ten önce ya da komut içinde `S` ile seçilen çizgi, yay, bölge ve blokların kapattığı alanlar taranır; seçilmeyen nesneler yok sayılır, içteki seçili nesneler ve yazılar adadır. Alan oluşmuyorsa bildirilir. En çok 2000 ayrı yüz.
 - **Birden çok taramada HATCHEDIT**: yalnız iletişim kutusunda değiştirilen ayar hepsine geçer; desen, ölçek, açı, renkleri farklı taramalar kendi değerlerini korur. Orijin seçimi ve Ayrı taramalar hepsine uygulanır.
 - **Toplam alan**: birden çok tarama seçilince Özellikler paletinde (daire, polyline ve bölgede de) ve Hızlı Özellikler'de görünür. Hızlı Özellikler'de sınır nesnesi de seçiliyse tarama toplama girmez.
