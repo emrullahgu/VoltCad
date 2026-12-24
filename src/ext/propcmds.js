@@ -28,10 +28,10 @@ export function setCurrentColor(ed, v) {
 }
 registerCommand(['COLOR', 'COLOUR', 'DDCOLOR', 'RENK'], 'color');
 registerAction('color', async (ed) => {
-  if (ed.cmdFlags?.dash || !H()?.openDlg) { ed.run('colorcl'); return; }
   const v = await pickColor(H(), ed.currentColor);
   if (v != null) setCurrentColor(ed, v);
 });
+registerCommand(['-COLOR', '-COLOUR'], 'colorcl');
 registerTool('colorcl', (ed) => promptTool(ed, { start(z) {
   prompt(ed, z, t('Yeni renk (ByLayer, ByBlock, 1–255, renk adı ya da r,g,b)'), { title: 'COLOR', inputKind: 'string', defaultText: colorText(ed.currentColor), onEnter: () => { ed.finishTool(); return true; },
     onValue: (s) => { const c = parseEntityColor(s); if (c == null) say(ed, t('Geçersiz renk: {v}', { v: s }), true); else { ed.finishTool(); setCurrentColor(ed, c); } return true; } });
@@ -41,7 +41,6 @@ registerTool('colorcl', (ed) => promptTool(ed, { start(z) {
 registerCommand(['LWEIGHT', 'CIZGIKALINLIGI'], 'lweight');
 function setCurrentLw(ed, i) { setSysvar('CELWEIGHT', celFromLw(i)); say(ed, t('Geçerli çizgi kalınlığı: {c}', { c: lwName(i) })); }
 registerAction('lweight', async (ed) => {
-  if (ed.cmdFlags?.dash || !H()?.openDlg) { ed.run('lweightcl'); return; }
   const { h } = H(), cur = lwFromCel(+currentVar(mdoc(ed), 'CELWEIGHT'));
   const r = await H().openDlg((f, resolve, close) => {
     const list = h('select', { size: '12', 'aria-label': t('Çizgi kalınlığı'), style: 'width:100%' }, ...LW_OPTIONS().map(([k, l]) => h('option', { value: String(k), selected: k === cur }, l)));
@@ -57,6 +56,7 @@ registerAction('lweight', async (ed) => {
   if (r.def !== getSysvar('LWDEFAULT', 25)) setSysvar('LWDEFAULT', r.def);
   if (r.disp !== !!+getSysvar('LWDISPLAY', 0)) setSysvar('LWDISPLAY', r.disp ? 1 : 0);
 });
+registerCommand(['-LWEIGHT'], 'lweightcl');
 registerTool('lweightcl', (ed) => promptTool(ed, { start(z) {
   prompt(ed, z, t('Yeni nesnelerin çizgi kalınlığı (ByLayer, ByBlock, Default ya da mm)'), { title: 'LWEIGHT', inputKind: 'string', defaultText: lwName(lwFromCel(+currentVar(mdoc(ed), 'CELWEIGHT'))), onEnter: () => { ed.finishTool(); return true; },
     onValue: (s) => { const i = parseEntityLw(s); if (i == null) say(ed, t('Geçersiz kalınlık: {c}', { c: s }), true); else { ed.finishTool(); setCurrentLw(ed, i); } return true; } });

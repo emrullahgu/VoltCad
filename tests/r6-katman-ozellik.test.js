@@ -1,0 +1,207 @@
+// R6 katman-ozellik: çizgi tipi yöneticisi (.lin, -LINETYPE), LIST, COLOR/CECOLOR, LWEIGHT, CHPROP, SETBYLAYER, FILTER, LAYERP,
+// COPYTOLAYER, LAYVPI, katman açıklaması (docs/features/{textltype,ozellikler,katman-araclari}.md)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { CadDocument } from '../src/document.js';
+import { Editor } from '../src/editor.js';
+import { setHost, getSysvar, setSysvar, registry } from '../src/ext-api.js';
+import { SYSVARS } from '../src/sysvars.js';
+import { keywordConflicts } from '../src/prompt.js';
+import { CommandEngine, parseScript } from '../src/cmdengine.js';
+import { writeDxf2004 } from '../src/dxf2004.js';
+import * as PW from '../src/dxf/patchwriter.js';
+import { createEnv, openDocument } from './roundtrip/harness.js';
+import { parseLin, parsePattern, toLin, builtinLtypes, addLtypes, ltypeBlocker, ltypeUsage } from '../src/ltypelib.js';
+import { listText } from '../src/props/list.js';
+import { defsFor, ctxOf } from '../src/props/registry.js';
+import { parseEntityColor, parseEntityLw, applyValues, byLayerChanges } from '../src/props/chprop.js';
+import { filterIds, itemText, parseList } from '../src/props/filterlist.js';
+import { patchLayers, applyLayerEdits, layerFrom, listLayers } from '../src/layertable.js';
+import { setProps } from '../src/ext/layerpalette.js';
+import { isVpFrozen } from '../src/vplayers.js';
+import '../src/ext/laytools.js';
+import '../src/ext/laytools2.js';
+import '../src/ext/propspalette.js';
+import { CHPROP_KEYS } from '../src/ext/propcmds.js';
+import { previewSvg } from '../src/ext/linetypes.js';
+import '../src/ext/listcmd.js';
+import '../src/ext/filtercmd.js';
+
+const line = (y, layer, extra = {}) => ({ type: 'LINE', layer, colorIndex: 256, startPoint: { x: 0, y, z: 0 }, endPoint: { x: 100, y, z: 0 }, ...extra });
+function mk() {
+  const doc = new CadDocument();
+  for (const n of ['A', 'B', 'C']) doc.addLayer(n);
+  const ids = doc.addEntities('x', [line(0, 'A'), line(20, 'B'), line(40, 'C'), line(60, '0')]);
+  const renderer = { canvas: { addEventListener() {}, focus() {} }, selection: new Set(), view: { s: 1, cx: 0, cy: 0 }, W: 800, H: 600, viewRect: () => [-1e3, -1e3, 1e3, 1e3], toScreen: (x, y) => [x, y], toWorld: (x, y) => [x, y], request() {} };
+  const msgs = [], shown = [];
+  const app = { renderer, doc, message: (m) => msgs.push(m), prompt() {}, onTool() {}, aliases: {}, showText: (a, b) => shown.push(b) };
+  const ed = new Editor(app);
+  setHost({ app, editor: ed, renderer, get doc() { return ed.doc; }, modelDoc: doc, toast: (m) => msgs.push(m), renderLayers() {} });
+  SYSVARS.bindContext({ doc, editor: ed, app });
+  const sel = (...l) => { ed.sel.clear(); for (const i of l) ed.sel.add(ids[i]); };
+  return { ed, doc, ids, msgs, shown, sel, app, L: (n) => doc.layers.get(n), E: (i) => doc.items.get(ids[i]).e, type: (...l) => { for (const x of l) if (x === '') ed.enter(); else ed.input(x); } };
+}
+
+test('.lin: basit, gömülü yazı, şekil, hatalı satır; yaz → oku aynı tanımı verir', () => {
+  const r = parseLin('\uFEFF;; yorum\r\n*K1,Kesik __ __\r\nA,12.5,-3\r\n*GAZ,hat\r\nA,12,-2,["GAZ, X",STANDARD,S=2,U=90,X=-1,Y=-0.5],-6\r\n*SEK,şekil\r\nA,5,-1,[CIRC1,ltypeshp.shx,S=1],-1\r\n*BOZ,x\r\nA,abc\r\n*SON,eksik');
+  assert.deepEqual(r.defs.map((d) => d.name), ['K1', 'GAZ', 'SEK']);
+  assert.deepEqual(r.defs[0].pattern, [12.5, -3]); assert.equal(r.defs[0].total, 15.5);
+  const g = r.defs[1].elems[1];
+  assert.equal(g.text, 'GAZ, X'); assert.equal(g.s, 2); assert.equal(g.style, 'STANDARD'); assert.ok(Math.abs(g.r - Math.PI / 2) < 1e-12);
+  assert.deepEqual(r.shapes.get('SEK'), ['CIRC1']); assert.deepEqual(r.defs[2].pattern, [5, -1, -1]);
+  assert.deepEqual(r.errors.map((e) => e.name), ['BOZ', 'SON']);
+  assert.deepEqual(parseLin(toLin(r.defs)).defs, r.defs);
+  for (const bad of ['12,-3', 'A,0,0', 'A,-3', 'A,1,-1,[ "x",', 'A,1,1,1,1,1,1,1,1,1,1,1,1,1']) assert.throws(() => parsePattern(bad), undefined, bad);
+});
+
+test('yerleşik kitaplık: adlar benzersiz, desenler geçerli, .lin olarak gidip gelir', () => {
+  const l = builtinLtypes();
+  assert.equal(new Set(l.map((d) => d.name)).size, l.length);
+  assert.deepEqual(parseLin(toLin(l)).errors, []);
+  for (const n of ['HIDDEN2', 'CENTERX2', 'ISO_04', 'HAT_YG']) assert.ok(l.some((d) => d.name === n), n);
+  for (const d of l) assert.ok(d.pattern.length <= 12 && d.total > 0);
+  assert.match(previewSvg({ ...l.find((d) => d.name === 'HAT_AG'), elems: [{ len: 24, flag: 2, text: '<b>', x: 0, y: 0 }] }), /&lt;b&gt;/);
+});
+
+test('-LINETYPE: yükle, geçerli yap, oluştur; geri alma; kullanılan tip silinemez', () => {
+  const { ed, doc, type, msgs } = mk();
+  ed.run('-LINETYPE'); type('L', 'CENTER2');
+  assert.ok(doc.ltypes.has('CENTER2')); type('S', 'CENTER2'); assert.equal(getSysvar('CELTYPE'), 'CENTER2');
+  type('C', 'OZEL', 'ozel tip', '10,-2,0,-2', '');
+  assert.deepEqual(doc.ltypes.get('OZEL').pattern, [10, -2, 0, -2]);
+  doc.undo(); assert.ok(!doc.ltypes.has('OZEL')); doc.redo(); assert.ok(doc.ltypes.has('OZEL'));
+  assert.match(ltypeBlocker(doc, 'CENTER2'), /kullanılıyor/); // CELTYPE
+  assert.equal(ltypeBlocker(doc, 'OZEL'), null);
+  doc.layers.get('A').lt = 'OZEL'; assert.equal(ltypeUsage(doc).get('OZEL'), 1);
+  assert.deepEqual(addLtypes(doc, [{ name: 'ozel', pattern: [1, -1], total: 2 }]).kept, ['OZEL']);
+  ed.run('-LINETYPE'); type('S', 'YOK'); assert.match(msgs.at(-1), /yüklü değil/); ed.cancel();
+});
+
+test('betik: -LINETYPE Load ve CHPROP (tek geri alma adımı, yüklü olmayan tip reddedilir)', async () => {
+  const { doc, ids, E } = mk();
+  const eng = new CommandEngine({ doc, print() {}, evalLisp() {}, getSelection: async () => null });
+  await eng.run(parseScript('-LINETYPE L HIDDEN2 acad.lin \n'));
+  assert.ok(doc.ltypes.has('HIDDEN2'));
+  const n = doc.undoStack.length;
+  await eng.run(parseScript('CHPROP ALL  C 1 LT HIDDEN2 LW 0.50 TR 30 LA B \n'));
+  assert.equal(doc.undoStack.length, n + 1);
+  for (const i of [0, 3]) { assert.equal(E(i).colorIndex, 1); assert.equal(E(i).lineType, 'HIDDEN2'); assert.equal(E(i).layer, 'B'); assert.equal(E(i).transparencyType, 3); }
+  await assert.rejects(eng.run(parseScript('CHPROP ALL  LT OLMAYAN \n')));
+  assert.equal(doc.items.size, ids.length);
+});
+
+test('LIST: her kayıtlı tür için alanlar; 50 sınırı yok; UCS / köşeler', () => {
+  const { ed, doc, shown } = mk();
+  doc.addEntities('y', Array.from({ length: 60 }, (_, i) => line(100 + i, 'A')));
+  doc.addEntities('p', [{ type: 'LWPOLYLINE', layer: 'B', colorIndex: 1, handle: 'ab', flag: 1, vertices: [{ x: 0, y: 0 }, { x: 10, y: 0, bulge: 1 }, { x: 10, y: 5 }] }]);
+  ed.selectAll(); ed.run('LIST');
+  const s = shown.at(-1);
+  assert.equal(s.match(/uzunluk 100/g).length, 64);
+  assert.match(s, /tutamaç: AB/); assert.match(s, /3 köşe/); assert.match(s, /bulge 1/); assert.match(s, /Alan: /); assert.match(s, /alan: Model/);
+  ed.run('DBLIST'); assert.equal(shown.at(-1), s);
+  assert.match(listText([{ type: 'BILINMEYEN', layer: '0' }], {}), /BILINMEYEN/); // özel türde çökme yok
+  for (const ty of ['CIRCLE', 'TEXT']) assert.ok(defsFor(ty, null, ctxOf()).length > 8);
+});
+
+test('COLOR / CECOLOR / LWEIGHT: girdiler ve yeni nesne özellikleri', () => {
+  const { ed, type, msgs } = mk();
+  assert.deepEqual(['ByLayer', '0', '256', '257', 'Mavi', 'kırmızı', '10,20,30', '#FF0000', '300,1,1', ''].map(parseEntityColor), [256, 0, 256, null, 5, 1, '#0a141e', '#ff0000', null, null]);
+  assert.deepEqual(['ByLayer', 'varsayılan', '0,25', '.5', '0.26', 'x'].map((x) => parseEntityLw(x)), [29, 31, 7, 11, null, null]);
+  ed.run('-COLOR'); type('1,2,3'); assert.equal(ed.currentColor, '#010203'); assert.equal(getSysvar('CECOLOR'), '#010203');
+  setSysvar('CECOLOR', 'RED'); assert.equal(ed.currentColor, 1); assert.throws(() => setSysvar('CECOLOR', '999'));
+  ed.run('-LWEIGHT'); type('abc'); assert.match(msgs.at(-1), /Geçersiz kalınlık/); type('0,5');
+  const p = ed.newEntityProps(); assert.equal(p.colorIndex, 1); assert.equal(p.lineweight, 11);
+});
+
+test('CHPROP: birkaç özellik tek adımda; kilitli katman atlanır; seçenek harfleri çakışmaz', () => {
+  const { ed, doc, sel, E, L, type, msgs } = mk();
+  assert.deepEqual(keywordConflicts(CHPROP_KEYS), []);
+  L('B').locked = true; sel(0, 1, 2);
+  const n = doc.undoStack.length;
+  ed.run('CHPROP'); type('_Color', '5', '_LAyer', 'yok', 'c', '_Thickness', '3', '');
+  assert.equal(E(0).colorIndex, 5); assert.equal(E(0).layer, 'C'); assert.equal(E(0).thickness, 3); assert.equal(E(1).colorIndex, 256);
+  assert.equal(doc.undoStack.length, n + 1); assert.match(msgs.at(-1), /2 nesne değişti · 1 nesne kilitli/);
+  doc.undo(); assert.equal(E(0).colorIndex, 256); assert.equal(E(0).layer, 'A');
+  assert.equal(applyValues(doc, [...doc.order], { color: 256 }).n, 0);
+});
+
+test('SETBYLAYER: nesne ve blok tanımı ByLayer olur, tek adımda geri alınır; ByBlock isteğe bağlı', () => {
+  const { ed, doc, ids, type } = mk();
+  doc.blocks.set('BLK', { name: 'BLK', basePoint: { x: 0, y: 0, z: 0 }, entities: [line(0, 'A', { colorIndex: 3 }), line(1, 'A', { colorIndex: 0 })] });
+  const [id] = doc.addEntities('i', [{ type: 'INSERT', name: 'BLK', layer: 'A', colorIndex: 1, lineweight: 11, insertionPoint: { x: 0, y: 0, z: 0 } }]);
+  assert.equal(byLayerChanges(doc, [id], 1).changes.length, 1);
+  ed.sel.clear(); ed.sel.add(id); ed.run('SETBYLAYER'); type('_No', '_Yes');
+  assert.equal(doc.items.get(id).e.colorIndex, 256); assert.equal(doc.items.get(id).e.lineweight, 29);
+  assert.deepEqual(doc.blocks.get('BLK').entities.map((e) => e.colorIndex), [256, 0]);
+  doc.undo();
+  assert.equal(doc.items.get(id).e.colorIndex, 1); assert.deepEqual(doc.blocks.get('BLK').entities.map((e) => e.colorIndex), [3, 0]);
+  assert.equal(doc.items.size, ids.length + 1);
+});
+
+test('FILTER: VE / VEYA / DEĞİL, tür + özellik, ayraç hataları', () => {
+  const { doc, ids } = mk();
+  const [c] = doc.addEntities('c', [{ type: 'CIRCLE', layer: 'A', colorIndex: 1, center: { x: 0, y: 0, z: 0 }, radius: 7 }]);
+  const cr = (prop, op, value, type = '') => ({ k: 'c', type, prop, op, value }), run = (l) => filterIds(doc, new Set(), l, 'all');
+  assert.deepEqual(run([cr('layer', '=', 'A')]), [ids[0], c]);
+  assert.deepEqual(run([{ k: '(', op: 'OR' }, cr('layer', '=', 'B'), cr('radius', '>', 5, 'CIRCLE'), { k: ')' }]), [ids[1], c]);
+  assert.deepEqual(run([cr('layer', '=', 'A'), { k: '(', op: 'NOT' }, { k: 'c', type: 'CIRCLE' }, { k: ')' }]), [ids[0]]);
+  assert.throws(() => run([])); assert.throws(() => parseList([{ k: ')' }])); assert.throws(() => parseList([{ k: '(', op: 'OR' }])); assert.throws(() => parseList([{ k: '(', op: 'NOT' }, cr('layer', '=', 'A'), cr('layer', '=', 'B'), { k: ')' }]));
+  assert.match(itemText(cr('radius', '>', 5, 'CIRCLE'), doc), /Yarıçap > 5/);
+});
+
+test('LAYERP: yalnız katman ayarını geri alır, çizim kalır; U ile uyumlu', () => {
+  const { ed, doc, L, msgs } = mk();
+  setProps(['A'], { off: true, color: 3 }, 'x');
+  const n = doc.items.size; doc.addEntities('yeni', [line(80, '0')]);
+  setProps(['B'], { locked: true }, 'x');
+  ed.run('LAYERP'); assert.ok(!L('B').locked); assert.ok(L('A').off);
+  ed.run('LAYERP'); assert.ok(!L('A').off); assert.equal(L('A').color, '#ffffff'); assert.equal(doc.items.size, n + 1);
+  ed.run('LAYERP'); assert.match(msgs.at(-1), /Geri alınacak katman/);
+  doc.undo(); assert.ok(L('A').off); // LAYERP'in kendisi geri alındı
+  setProps(['C'], { frozen: true }, 'x'); doc.undo(); assert.ok(!L('C').frozen);
+  ed.run('LAYERP'); assert.ok(!L('C').frozen); // U ile geri alınan adım yeniden uygulanmaz
+});
+
+test('COPYTOLAYER: yerinde ve kaydırarak; özgün nesne değişmez', () => {
+  const { ed, doc, sel, E, type } = mk();
+  sel(0); ed.run('COPYTOLAYER'); type('_Name', 'c'); type('');
+  let e = [...doc.items.values()].at(-1).e; assert.equal(e.layer, 'C'); assert.equal(E(0).layer, 'A'); assert.equal(e.startPoint.x, 0);
+  sel(0); ed.run('COPYTOLAYER'); ed.tool.onPoint([50, 20]); ed.tool.onPoint([0, 0]); ed.tool.onPoint([5, 7]);
+  e = [...doc.items.values()].at(-1).e; assert.equal(e.layer, 'B'); assert.equal(e.startPoint.x, 5); assert.equal(e.startPoint.y, 7);
+  const n = doc.items.size; doc.undo(); assert.equal(doc.items.size, n - 1);
+});
+
+test('LAYVPI: katman öteki pencerelerde donar; geri alınır; modelde çalışmaz', async () => {
+  const { ed, doc, app, type, msgs } = mk();
+  const vps = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  doc.layouts = [{ name: 'P1', viewports: vps.slice(0, 2), entities: [] }, { name: 'P2', viewports: vps.slice(2), entities: [] }];
+  ed.run('LAYVPI'); assert.match(msgs.at(-1), /pafta sekmesinde/); await null; assert.equal(ed.tool, null);
+  app.inLayout = true; app.layoutIndex = 0; ed.viewportAt = () => vps[0];
+  ed.run('LAYVPI'); ed.tool.onPoint([0, 0]); type('A,B');
+  assert.deepEqual(vps.map((v) => isVpFrozen(v, 'A')), [false, true, false]);
+  doc.undo(); assert.equal(isVpFrozen(vps[1], 'A'), false);
+});
+
+test('katman açıklaması ve "yeni pencerelerde dondur": tablo düzenlemesi, sıralama, DXF tam yazım ve kaynak yaması', async () => {
+  const d = new CadDocument();
+  d.addLayer('A'); d.addLayer('İKİ');
+  const { edits } = patchLayers(d, ['A', 'İKİ'], (L) => (L.name === 'A' ? { desc: ' Aydınlatma\nlinyesi ', vpFrozenNew: true } : { desc: 'priz şğı' }));
+  assert.equal(d.layers.get('A').desc, 'Aydınlatma linyesi'); assert.equal(layerFrom(d.layers.get('A')).desc, 'Aydınlatma linyesi');
+  applyLayerEdits(d, edits, 'before'); assert.equal(d.layers.get('A').desc, undefined); applyLayerEdits(d, edits, 'after');
+  assert.deepEqual(listLayers(d, { sort: { key: 'desc', dir: 1 } }).slice(0, 2), ['A', 'İKİ']);
+  addLtypes(d, builtinLtypes().filter((x) => ['HAT_AG', 'ISO_04'].includes(x.name)));
+  d.addEntities('x', [line(0, 'A', { lineType: 'HAT_AG', colorIndex: 257, color: 0x102030, colorName: 'KITAP$MAVI' }), line(5, 'İKİ', { lineType: 'ISO_04' })]);
+  const env = await createEnv(), open = (s) => openDocument(env, 'k.dxf', new TextEncoder().encode(s)).doc;
+  const txt = writeDxf2004(d); assert.match(txt, /\n430\r?\nKITAP\$MAVI/);
+  const r = open(txt);
+  assert.equal(r.layers.get('A').desc, 'Aydınlatma linyesi'); assert.equal(r.layers.get('İKİ').desc, 'priz şğı'); assert.equal(r.layers.get('A').vpFrozenNew, true);
+  assert.equal(r.ltypes.get('HAT_AG').elems.find((e) => e.flag & 2).text, 'AG'); assert.deepEqual(r.ltypes.get('ISO_04').pattern, [24, -3, 0, -3]);
+  patchLayers(r, ['A'], { desc: 'yeni çğ' }); patchLayers(r, ['İKİ'], { desc: '' });
+  const t2 = writeDxf2004(r); assert.equal(PW.lastPatchReport.mode, 'patch', JSON.stringify(PW.lastPatchReport));
+  const r2 = open(t2); assert.equal(r2.layers.get('A').desc, 'yeni çğ'); assert.equal(r2.layers.get('İKİ').desc, undefined);
+});
+
+test('komut adları birbirini ezmez', () => {
+  const want = { LINETYPE: 'ltypeinfo', COLOR: 'color', LWEIGHT: 'lweight', CHPROP: 'chprop', FILTER: 'filter', LAYERP: 'layerp', LAYVPI: 'layvpi', DBLIST: 'dblist' };
+  for (const [k, v] of Object.entries(want)) assert.equal(registry.commands[k], v);
+});

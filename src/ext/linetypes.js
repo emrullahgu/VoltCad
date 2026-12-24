@@ -158,7 +158,6 @@ async function loadDialog(ed) {
 
 registerCommand(['LINETYPE', 'LTYPE', 'CIZGITIPI'], 'ltypeinfo');
 registerAction('ltypeinfo', async (ed) => {
-  if (ed?.cmdFlags?.dash) { ed.run('ltypecl'); return; }
   const { h } = H(), doc = mdoc(ed);
   let sel = String(currentVar(doc, 'CELTYPE')).toUpperCase();
   for (;;) {
@@ -200,6 +199,7 @@ registerAction('ltypeinfo', async (ed) => {
 
 // ------------------------------------------------------------------ -LINETYPE
 const TITLE = 'LINETYPE';
+registerCommand(['-LINETYPE', '-LTYPE'], 'ltypecl');
 registerTool('ltypecl', (ed) => {
   const doc = mdoc(ed);
   const root = (z) => prompt(ed, z, t('Seçenek girin'), {
