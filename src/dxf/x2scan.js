@@ -8,6 +8,7 @@
 //   eff                 : anonim blok adı → kaynak dinamik blok adı · dyn: dinamik blok tanımlarının adları
 // DXF'te src/dxfpass.js taraması kayıtları buraya verir; DWG'de libredwg nesnelerinden (dwg_free öncesi) okunur.
 
+import { viewFromPairs } from '../views.js';
 const up = (s) => String(s ?? '').trim().toUpperCase();
 const normH = (h) => { const s = up(h).replace(/^0+/, ''); return /^[0-9A-F]{1,16}$/.test(s) ? s : null; };
 const decU = (s) => { const v = String(s ?? ''); return v.includes('\\U+') ? v.replace(/\\U\+([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))) : v; };
@@ -82,6 +83,7 @@ export class X2Collector {
   rec(sec, t, r) {
     const { o } = this;
     if (sec === 'TABLES') {
+      if (t === 'VIEW') { const v = viewFromPairs(this.split(r).body, decU); if (v) (o.views ||= []).push(v); return; } // adlandırılmış görünümler (src/ext/views.js)
       if (t !== 'LAYER' && t !== 'LTYPE' && t !== 'BLOCK_RECORD') return;
       const s = this.split(r), name = s.body.find((p) => p[0] === 2)?.[1];
       if (!s.handle || name == null) return;

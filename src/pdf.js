@@ -254,7 +254,7 @@ async function pageContent(doc, o) {
   if (!o.plotHidden) for (const [name, L] of D.layers || []) if (!isPlotLayer(name, L)) noPlot.add(name);
   for (const id of D.order) {
     let it = D.items.get(id);
-    if (!it?.bbox) continue;
+    if (!it?.bbox || D._isoHidden?.has(id)) continue; // HIDEOBJECTS: gizli nesne çizdirilmez
     if (annoView && it.e?._anno) { const v = annoView(it); if (!v?.bbox) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox }; }
     if (!inWin(it.bbox)) continue;
     for (const p of it.prims) {

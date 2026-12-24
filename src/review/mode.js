@@ -86,6 +86,8 @@ export const REVIEW_ALLOW = Object.freeze([
   'copyclip', 'copybase',
   // Ü3.6: seçim komutları (yalnız seçim kümesi değişir)
   'selectsimilar', 'selectsimilarpick',
+  // komut denetimi: yalnız ekran (geçici gizleme, kayıtlı görünüme gitme) ve bilgi
+  'viewgo', 'timecmd', 'statuscmd', 'regenauto',
   // bu birim (VCREVIEW değişken adı yazılarak da moddan çıkılabilsin: VCREVIEW → 0)
   'reviewmode', 'sv_vcreview',
   // Ü6.9 cloud.js: kasayı kilitle (anahtarları bellekten siler), depo adresi ayarı (uygulama ayarı; veri göndermez)
@@ -141,7 +143,8 @@ export const REVIEW_DENY = Object.freeze([
   // arrays.js
   'arrayrect', 'arrayrectdlg', 'arraypath', 'arrayedit',
   // commands/ (Ü1.10)
-  'point',
+  'point', 'sketch', 'solid2d', 'breakline', 'tcircle', 'arctext', 'tcount', 'oops', 'ptype', 'viewmgr', 'viewcl',
+  'isolateobjects', 'hideobjects', 'unisolateobjects', // geri alma adımı yazarlar
   // atex.js
   'atex_zone', 'atex_list', 'atex_mark', 'atex_est',
   // autocircuit.js

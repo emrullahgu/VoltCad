@@ -272,7 +272,7 @@ export class Renderer {
     const aPad = annoView?.pad && doc.order.length >= 4096 ? annoView.pad() : 0;
     for (const id of orderedCandidates(doc, vx0 - aPad, vy0 - aPad, vx1 + aPad, vy1 + aPad)) {
       let it = doc.items.get(id);
-      if (!it || !it.bbox) continue;
+      if (!it || !it.bbox || doc._isoHidden?.has(id)) continue; // ISOLATEOBJECTS / HIDEOBJECTS
       if (annoView && it.e._anno) { const v = annoView(it); if (!v || !v.bbox) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox }; }
       const b = it.bbox;
       if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;

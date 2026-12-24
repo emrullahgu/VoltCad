@@ -3,7 +3,7 @@ import { translate, rotate, mul, apply, bulgePts, cleanMText, tess, scale as sca
 import { registry as EXT, pointerFiltered, holdTabs } from './ext-api.js';
 import { CAD_SANS } from './fontstack.js';
 import { isSecondaryClick, classifyWheel } from './platform.js';
-import { reverseEntity, donut, entityInfo } from './modify2.js';
+import { reverseEntity, entityInfo } from './modify2.js';
 import { overkillIds, purgeInfo } from './modify.js';
 import { currentProps, colorProps } from './props/common.js'; // Ü3.6
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
@@ -24,6 +24,7 @@ import { parseAngleOverride, lockPoint, dynFlags, dynShowsLenAng } from './cmdli
 import { KW } from './commands/kw.js'; // Ü1.10: komutlar
 import { gv as cv } from './cmdvars.js'; // Ü1.10: FILLETRAD, OFFSETDIST, PDMODE…
 import * as C1 from './commands/draw.js';
+import * as RC from './commands/revcloud.js';
 import * as C2 from './commands/modify.js';
 import { explodeCommand } from './commands/explode.js';
 import * as C3 from './commands/inquiry.js';
@@ -294,6 +295,7 @@ export class Editor {
       this.drag = d.live ? d : null;
     }
     this.updateCursor(sx, sy);
+    if (this.ptTool) this.tool.onHover?.(this.cursor); // serbest çizim (SKETCH, REVCLOUD)
     SEL.pointerMove(this, [sx, sy]);
     if (!this.ptTool && !d) {
       SEL.updateHover(this, [sx, sy]); // Ü3.1: SELECTIONPREVIEW
@@ -1292,18 +1294,6 @@ function drawMeasure(ctx, r, m) {
   ctx.restore();
 }
 
-function cloudVerts(x0, y0, x1, y1, arc) {
-  const corners = [[Math.min(x0, x1), Math.min(y0, y1)], [Math.max(x0, x1), Math.min(y0, y1)], [Math.max(x0, x1), Math.max(y0, y1)], [Math.min(x0, x1), Math.max(y0, y1)]];
-  const v = [];
-  for (let i = 0; i < 4; i++) {
-    const a = corners[i], b = corners[(i + 1) % 4];
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const n = Math.max(1, Math.round(L / arc));
-    for (let k = 0; k < n; k++) v.push({ x: a[0] + ((b[0] - a[0]) * k) / n, y: a[1] + ((b[1] - a[1]) * k) / n, bulge: 0.55 });
-  }
-  return v;
-}
-
 const TOOLS = {
   pan: () => ({ prompt: t('Kaydır: sürükleyin (Esc: çıkış)') }),
   zoom: (ed) => zoomTool(ed, { linePath }), // Ü1.3: src/cmdline/zoom.js
@@ -1349,29 +1339,7 @@ const TOOLS = {
     },
   }),
 
-  cloud: (ed) => {
-    const t = {
-      prompt: i18n.t('REVİZYON BULUTU — İlk köşe'), pts: [],
-      base: () => t.pts[0],
-      onPoint(p) {
-        if (!t.pts.length) { t.pts.push(p); ed.setPrompt(i18n.t('REVİZYON BULUTU — Karşı köşe')); return; }
-        const a = t.pts[0];
-        const arc = Math.max(Math.abs(p[0] - a[0]), Math.abs(p[1] - a[1])) / 8;
-        ed.doc.addEntities(i18n.t('Revizyon bulutu'), [{ type: 'LWPOLYLINE', ...ed.markupLayer(), flag: 1, constantWidth: 0, vertices: cloudVerts(a[0], a[1], p[0], p[1], arc) }]);
-        ed.finishTool(i18n.t('Revizyon bulutu eklendi (katman: {layer})', { layer: ed.markupLayer().layer }));
-      },
-      preview(ctx, r, c) {
-        if (!t.pts.length) return;
-        const a = t.pts[0];
-        const arc = Math.max(Math.abs(c[0] - a[0]), Math.abs(c[1] - a[1])) / 8 || 1;
-        const v = cloudVerts(a[0], a[1], c[0], c[1], arc);
-        const pts = bulgePts(v, true);
-        const P = []; for (let i = 0; i < pts.length; i += 2) P.push([pts[i], pts[i + 1]]);
-        linePath(ctx, r, P);
-      },
-    };
-    return t;
-  },
+  cloud: RC.revcloudTool, donut: RC.donutTool, // src/commands/revcloud.js
 
   note: (ed) => {
     const t = {
@@ -1763,17 +1731,6 @@ const TOOLS = {
         ed.doc.addEntities(i18n.t('Yay uzunluğu ölçüsü'), [t.make(p)]); ed.finishTool();
       },
       preview(ctx, r, c) { if (t.src) previewEntity(ctx, r, ed, t.make(c)); },
-    };
-    return t;
-  },
-
-  donut: (ed) => {
-    const st = ed.app.donut || (ed.app.donut = { din: 0, dout: +(ed.defaultTextHeight() * 2).toPrecision(2) });
-    const t = {
-      prompt: i18n.t('HALKA (iç {din}, dış {dout}) — Merkez noktası [İ<iç çap> / D<dış çap>] (Esc: bitir)', { din: fmt(st.din), dout: fmt(st.dout) }),
-      onValue(s) { const m = s.trim().toUpperCase().match(/^([İID])\s*([\d.,]+)$/); if (!m) return false; if (m[1] === 'D') st.dout = parseVal(m[2]); else st.din = parseVal(m[2]); ed.setPrompt(i18n.t('HALKA (iç {din}, dış {dout}) — Merkez noktası', { din: fmt(st.din), dout: fmt(st.dout) })); return true; },
-      onPoint(p) { if (!(st.dout > st.din)) { ed.app.message(i18n.t('Dış çap iç çaptan büyük olmalı'), true); return; } ed.doc.addEntities(i18n.t('Halka'), [donut(p[0], p[1], st.din, st.dout, ed.newEntityProps())]); },
-      preview(ctx, r, c) { previewEntity(ctx, r, ed, donut(c[0], c[1], st.din, st.dout, ed.newEntityProps())); },
     };
     return t;
   },

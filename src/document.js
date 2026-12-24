@@ -311,7 +311,7 @@ export class CadDocument {
   }
 
   isVisible(it) {
-    if (!layerShown(this.layers, it.e.layer)) return false;
+    if (!layerShown(this.layers, it.e.layer) || this._isoHidden?.has(it.id)) return false; // _isoHidden: ISOLATEOBJECTS / HIDEOBJECTS
     return !(it.e?._anno && annoHidden(this, it.e)); // anno/annoscale: ANNOALLVISIBLE = 0 iken geçerli ölçeği desteklemeyen
   }
 
