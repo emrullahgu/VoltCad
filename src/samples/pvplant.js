@@ -2,7 +2,7 @@
 // DC/AC tek hat şeması. Yerleşim src/ext/pvlayout.js, dizi src/pv/strings.js, şema src/pv/sld.js ile üretilir;
 // aynı tasarımlar projeye yazılır, böylece STRING, GESDC ve GESYERLES pencereleri örnekle açılır.
 // Modül ve evirici: programın jenerik kurgusal kayıtları (gerçek ürün değildir).
-import { tOut } from '../i18n.js';
+import { tOut, tcOut } from '../i18n.js';
 import pvCatalog from '../../data/catalog/generic/pv-ornek.json' with { type: 'json' };
 import { newPanel } from '../panel.js';
 import { DEFAULTS as STRING_DEFAULTS } from '../pv/strings.js';
@@ -56,7 +56,7 @@ export function pvSample(o = {}) {
   const dim = (p, q, loc, rot = 0) => linearDim(p, q, loc, { rot, props: { layer: 'FV-OLCU', colorIndex: 256, _dimTxt: 1, _dimAsz: 0.8, _prec: 2, _dsep: ',', _tick: true, _lfac: 1, _suffix: ' m', styleName: 'VOLTCAD' } });
   E.push(dim([0, 0], [86, 0], [0, -4]), dim([0, 0], [0, 37], [-4, 0], Math.PI / 2));
   // kuzey oku
-  E.push(line('FV-YAZI', 84, 37, 84, 43), poly('FV-YAZI', [[83.2, 40.8], [84, 43], [84.8, 40.8]], true), text('FV-YAZI', tOut('K'), 84, 43.4, 1.4, 1));
+  E.push(line('FV-YAZI', 84, 37, 84, 43), poly('FV-YAZI', [[83.2, 40.8], [84, 43], [84.8, 40.8]], true), text('FV-YAZI', tcOut('pusula', 'K'), 84, 43.4, 1.4, 1));
   put(doc, E);
 
   // tek hat şeması planın altında
@@ -66,7 +66,7 @@ export function pvSample(o = {}) {
     ac: { spd: { type: '2', Uc: 275, Up: 1.3, lead: 0.4 }, spdInv: { type: '2', Uc: 275, Up: 1.3 } },
   });
   const res = analyzePvElec(design, cfg, { sit: undefined, project: {} });
-  const sld = buildPvSld(res, { s: 2, th: 0.28, origin: [0, -14], maxInv: 1, title: tOut('FV DC / AC TEK HAT ŞEMASI') });
+  const sld = buildPvSld(res, { s: 2, th: 0.28, origin: [0, -14], maxInv: 1 });
   for (const [n, c] of Object.entries(SLD_LAYER_COLORS)) if (!doc.layers.has(n)) doc.addLayer(n, c);
   for (const b of sld.blocks) ensureSymbolBlock(doc, b);
   put(doc, sld.ents);

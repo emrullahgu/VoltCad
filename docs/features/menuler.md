@@ -44,4 +44,4 @@ Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (t
 
 - 900 px ve altında menü çubuğu ve şerit gösterilmez; dokunmatik kabuk ve komut arama kullanılır.
 - Tarayıcıda Alt tuşu tarayıcınındır; menü çubuğuna fareyle ya da Tab ile girilir.
-- Alt ile harf harf gezinme (KeyTips), şerit özelleştirme penceresi (CUI) ve şerit durumunun çalışma alanlarına kaydı yoktur.
+- Alt ile harf harf gezinme (KeyTips), şerit düzenini değiştirme ve şerit durumunun çalışma alanlarına kaydı yoktur. Klavye, fare ve sağ tık davranışı `CUI` ile değiştirilir ([cui.md](cui.md)).

@@ -58,7 +58,7 @@ export const REVIEW_ALLOW = Object.freeze([
   // Ü2.9: yazı tipi eşleme / SHX yükleme — uygulama tercihi ve yerel yazı tipi deposu (belgeyi değiştirmez, ağa çıkmaz)
   'missingfonts', 'shxload',
   // uygulama (belge dışı)
-  'vcversion', 'shortcuts', 'helpsearch', 'privacy', 'language', 'perfworkerinfo', 'pwastatus', 'pwainstall', 'pwaupdate',
+  'vcversion', 'shortcuts', 'helpsearch', 'help', 'acadguide', 'privacy', 'language', 'perfworkerinfo', 'pwastatus', 'pwainstall', 'pwaupdate',
   'optionstab', 'cui', 'cuiexport', // Ü5.5: yalnız kullanıcı tercihi; içe aktarma (cuiimport) da belgeyi değiştirmez
   'cuiimport',
   'options', // Ü1.9: OPTIONS — kullanıcı tercihleri (sağ tık özelleştirme; belgeyi değiştirmez)
@@ -336,6 +336,8 @@ export const REVIEW_DENY = Object.freeze([
   'layercl', 'units', 'unitscl', 'filenew', 'qsave', 'saveas', 'fileclose', 'closeall', 'closeallother', 'adcenter', 'undefine', 'redefine', 'reinit',
   // Ü4.6 publish.js: yayın listesini projeye yazar, dosya kaydeder (plot ile aynı sınıf)
   'publish',
+  // welcome.js: örnek yeni çizim olarak açılır; tur çizim yaptırır
+  'sample', 'tour',
   // Ü6 hesap-yetki (src/ext/license.js): hesap sunucusuna ağ isteği gönderir (giriş, ekip daveti) ya da ayar yazar
   'account', 'teamadmin', 'teamjoin', 'accountdev',
   // clipboard.js (Ü3.5): kesme ve yapıştırma

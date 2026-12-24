@@ -46,6 +46,8 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   'menus.js',
   // yayın listesi: listeyi projeye yazar; görüntüleyicide bütün paftaların PDF'i REVIEWPUBLISH iledir (reviewprint.js)
   'publish.js',
+  // yardım penceresi, örnek çizimler ve hızlı tur: düzenleyiciyi anlatır; görüntüleyicinin kendi yardımı vardır
+  'help.js', 'welcome.js',
   // dışa aktarma ve kayıt (DWG yazıcı, DWG'yi yerinde kaydetme, 3B), ölçü motoru seçimi, ağ çözücü ve 3B katı modelleme çalışma zamanı
   'brepruntime.js', 'dimension.js', 'dwginplace.js', 'dwgout.js', 'export3d.js', 'netsolver.js',
   // otomatik kayıt (.sv$) ve çizim kurtarma: görüntüleyicide düzenleme yok, çizim tarayıcıda saklanmamalı
@@ -59,6 +61,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
  * görüntüleme / ölçüm / çıktı OLMAYAN komut eklenir; test, dışlanan bir modüldeki izinli komutun burada olmasını ister.
  */
 export const VIEWER_DROPPED_ALLOWED = Object.freeze([
+  'help', 'acadguide', // düzenleyici yardımı (help.js)
   'appupdate', // masaüstü güncellemesi (görüntüleyiciyi service worker günceller)
   'licensestatus', 'cloudConfig', 'cloudLock',
   'filetabshow', 'filetabhide', 'filetabnext', 'filetabprev', 'restoresession', // çizim sekmeleri (tek çizimlik görüntüleyicide yok)

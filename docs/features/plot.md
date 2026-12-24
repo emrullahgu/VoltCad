@@ -179,7 +179,7 @@ offset, upsideDown, lwScale, colorMode ('color' | 'mono' | 'gray'), plotStyle(p,
   adlandırılmış ayarlar). DWG R2000 kaydında yalnız LAYOUT içindeki ayar yazılır; libredwg-web bu alanları vermediğinden DWG'den
   geri okunmaz.
 - Hiç ayarlanmamış sayfa ayarı (yazıcı adı boş ya da modelde `none_device`) okunmaz: VoltCAD'in varsayılanı geçerli kalır.
-- PUBLISH (tüm paftalar) çekirdekteki eski hesabı kullanır: pafta ölçülerini mm sayar, inç paftayı A4'e sığdırır (Ü4.6 birimi).
+- PUBLISH pafta birimini (mm ya da inç) çizim biriminden bağımsız olarak paftadan alır; cm ve m çizimlerinde de pafta 1:1 çıkar.
 - Gölgeli / gizli çizgi / tarama yazdırması yok; ayar saklanır, çizim tel kafes basılır (diyalog uyarır).
 - `view` alanı (adlandırılmış görünüm) henüz bağlı değil; ekran görünümü kullanılır.
 - CTB/STB dosyası okuma Ü4.4'te; şimdilik yalnız `monochrome.ctb` ve `grayscale.ctb` yerleşik.

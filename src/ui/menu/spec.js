@@ -121,7 +121,7 @@ export const MENUS = Object.freeze([
     { label: N_('Çalışma alanları'), dynamic: 'workspaces' }, ['WSSAVE', N_('Geçerli düzeni farklı kaydet…')], 'WSSETTINGS', 'WSRESET',
   ] },
   { id: 'help', label: N_('Yardım'), items: [
-    ['HELPSEARCH', N_('Yardımda ara…')], 'KISAYOL', ['CMDPALETTE', N_('Komut ara…')], '-',
+    ['HELP', N_('Yardım')], ['HELPSEARCH', N_('Yardımda ara…')], ['AUTOCADREHBERI', N_('AutoCAD\'den gelenler')], ['ORNEK', N_('Örnek çizimler')], ['TUR', N_('Hızlı tur')], '-', 'KISAYOL', ['CMDPALETTE', N_('Komut ara…')], '-',
     'GUNCELLEME', '-', 'HESAP', 'GIZLILIK', 'YASAL', 'CEREZ', '-', 'HAKKINDA',
   ] },
 ]);
@@ -235,7 +235,7 @@ export const HELP = Object.freeze({
 
 /** Yerleşik kısayollar. '{d}': masaüstünde Ctrl, tarayıcıda Alt (tarayıcı Ctrl+1…9'u sekmeler için kullanır). */
 export const SHORTCUTS = Object.freeze({
-  OPEN: 'Ctrl+O', QSAVE: 'Ctrl+S', SAVEAS: 'Ctrl+Shift+S', PLOT: 'Ctrl+P', U: 'Ctrl+Z', REDO: 'Ctrl+Y', CUTCLIP: 'Ctrl+X', COPYCLIP: 'Ctrl+C', COPYBASE: 'Ctrl+Shift+C', PASTECLIP: 'Ctrl+V', PASTEBLOCK: 'Ctrl+Shift+V',
+  HELP: 'F1', OPEN: 'Ctrl+O', QSAVE: 'Ctrl+S', SAVEAS: 'Ctrl+Shift+S', PLOT: 'Ctrl+P', U: 'Ctrl+Z', REDO: 'Ctrl+Y', CUTCLIP: 'Ctrl+X', COPYCLIP: 'Ctrl+C', COPYBASE: 'Ctrl+Shift+C', PASTECLIP: 'Ctrl+V', PASTEBLOCK: 'Ctrl+Shift+V',
   AI_SELALL: 'Ctrl+A', FIND: 'Ctrl+F', ERASE: 'Del', PICKSTYLE: 'Ctrl+Shift+A', CLEANSCREENON: 'Ctrl+0', PROPERTIES: '{d}+1', ADCENTER: '{d}+2', PALETLER: '{d}+3', QUICKCALC: '{d}+8', COMMANDLINE: '{d}+9', HIDEPALETTES: 'Ctrl+Shift+H', TEXTSCR: 'F2', OSNAP: 'F3',
 });
 

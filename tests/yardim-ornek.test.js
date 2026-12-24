@@ -1,0 +1,132 @@
+// Yardım penceresi, AutoCAD'den gelenler, örnek çizimler, hızlı tur, açılamayan dosya açıklamaları.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { installDom, El } from './_minidom.js';
+import { CadDocument } from '../src/document.js';
+import { SAMPLES, buildSample } from '../src/samples/index.js';
+import { auditInstallation } from '../src/autocircuit.js';
+import { computeProject, panelEntities, rowIssues } from '../src/panel.js';
+import { pageSpec, sheetsForDoc } from '../src/plot/publish.js';
+import { writeDxf2004 } from '../src/dxf2004.js';
+import { shortcutRows, aliasRows, filterRows } from '../src/help/shortcuts.js';
+import { acadCommands, ACAD_MISSING } from '../src/help/acad.js';
+import { fileHead, openAdvice } from '../src/help/openerror.js';
+import { scanCommands, buildHelpIndex } from '../tools/build-help-index.mjs';
+import { createHelpSearcher } from '../src/agent/tools/help.js';
+import { SHORTCUTS } from '../src/ui/menu/spec.js';
+import { COMMANDS } from '../src/editor.js';
+import { cuiState } from '../src/ext/cui.js';
+import { panelProject } from '../src/samples/panel.js';
+import { houseSample } from '../src/samples/house.js';
+import { pvSample } from '../src/samples/pvplant.js';
+import * as W from '../src/ext/welcome.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const cmds = new Set([...scanCommands(ROOT).keys(), ...Object.keys(COMMANDS)]);
+const opt = { date: '01.01.2026', iso: '2026-01-01' };
+const load = async (id) => { const { name, native } = await buildSample(id, opt); const doc = new CadDocument(); doc.loadNative(structuredClone(native), name); return { doc, native }; };
+
+for (const s of SAMPLES) test(`örnek ${s.id}: belirlenimci, açılır, DXF yazılır, paftalar A3 ve 1:1`, async () => {
+  const { doc, native } = await load(s.id);
+  const plain = (n) => JSON.stringify(n, (k, v) => (k === 'uid' || k === 'idMap' ? undefined : v)); // her açılış ayrı çizimdir: yalnız UID'ler ve iç kimlikler değişir
+  const again = (await buildSample(s.id, opt)).native;
+  assert.equal(plain(again), plain(native)); assert.notEqual(again.uid, native.uid);
+  assert.ok(doc.items.size > 300);
+  const sheets = sheetsForDoc(doc);
+  assert.ok(sheets.length >= 2);
+  for (const sh of sheets) {
+    const { opts } = pageSpec(sh, doc, {});
+    assert.deepEqual([opts.paper, opts.scaleN, opts.unitMm], ['A3', 1, 1]); // çizim birimi cm / m iken de
+  }
+  const dxf = writeDxf2004(doc);
+  assert.ok(dxf.includes('AC1018') && !/\b(NaN|undefined)\b/.test(dxf));
+});
+
+const issues = (pr) => { const res = computeProject(pr.list, pr.source || null); return pr.list.flatMap((pn) => { const r = res.get(pn.name); assert.ok(r?.rows.length, pn.name); return r.rows.flatMap((x) => rowIssues(pn, x)); }); };
+test('konut: denetim temiz; pano: hesap uyarısı yok; GES: bütün modüller dizide', () => {
+  const k = houseSample(opt);
+  const a = auditInstallation(k.doc, k.panels);
+  assert.equal(a.total, 0, JSON.stringify(a));
+  assert.deepEqual(issues(k.panels), []);
+  assert.deepEqual(issues(panelProject()), []);
+  const g = pvSample(opt), used = g.layout.cabling.strings.flatMap((x) => x.modules);
+  assert.equal(g.layout.cabling.strings.length, 32);
+  assert.equal(new Set(used).size, 448); assert.equal(used.length, 448);
+  assert.equal(g.analysis.checks.filter((c) => c.ok === false && c.severity === 'error').length, 0);
+});
+
+test('kısayol ve kısaltma listesi çalışan kayıtlardan gelir, aksansız süzülür', () => {
+  const rows = shortcutRows([{ combo: 'Ctrl+Shift+K', label: 'Kablo çiz' }], cuiState(), (b) => b.label);
+  const find = (c) => rows.find((r) => r.combo === c)?.text;
+  assert.equal(find('Ctrl+S'), 'Kaydet');
+  assert.ok(find('F1'));
+  assert.ok(find('F8'));
+  const al = aliasRows((c) => cmds.has(c));
+  for (const [a, c] of [['L', 'LINE'], ['TR', 'TRIM'], ['O', 'OFFSET']]) assert.equal(al.find((r) => r.alias === a)?.cmd, c);
+  assert.ok(al.every((r) => cmds.has(r.cmd)));
+  assert.ok(filterRows(al, 'cizgi').some((r) => r.cmd === 'LINE'));
+  assert.equal(filterRows(al, 'zzqqxx').length, 0);
+  assert.equal(SHORTCUTS.HELP, 'F1');
+});
+
+test('AutoCAD rehberindeki komutlar gerçekten var, "karşılığı yok" denenler gerçekten yok', () => {
+  for (const [, v] of acadCommands()) for (const c of v) assert.ok(cmds.has(c), c);
+  for (const c of ACAD_MISSING) assert.ok(!cmds.has(c), c);
+  for (const [a] of acadCommands()) for (const c of a.split(', ')) if (!c.includes('(')) assert.ok(!cmds.has(c), c);
+});
+
+test('açılamayan dosya: neden ayrılır, yapılacak iş söylenir', () => {
+  const head = (s) => fileHead(new TextEncoder().encode(s).buffer);
+  assert.match(openAdvice('a.dwg', fileHead(new ArrayBuffer(0))), /boş/);
+  assert.match(openAdvice('a.dwg', head('<!DOCTYPE html><html>')), /web sayfası/);
+  assert.match(openAdvice('a.dwg', head('PK\u0003\u0004')), /zip/);
+  assert.match(openAdvice('a.vcad', head('PK\u0003\u0004')), /\.bak/);
+  assert.match(openAdvice('a.dwg', head('AC1009')), /R14 öncesi/);
+  assert.match(openAdvice('a.dwg', head('AC1032')), /RECOVER/);
+  assert.match(openAdvice('a.dwg', head('merhaba')), /DWG içeriği taşımıyor/);
+  assert.match(openAdvice('a.dxf', head('  0\nSECTION')), /DXF 2000/);
+});
+
+test('hızlı tur: adım yapılınca ilerler, Esc ile kapanır, bir kez önerilir', () => {
+  const { body } = installDom();
+  const store = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } });
+  const wrap = new El('div'); wrap.id = 'canvasWrap'; body.append(wrap);
+  const h = (tag, a = {}, ...kids) => { const e = new El(tag); for (const [k, v] of Object.entries(a)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); e.append(...kids); return e; };
+  const H = { h, app: {}, editor: { tool: null }, renderer: { view: { s: 1 } }, modelDoc: { items: new Map() } };
+  const card = W.startTour(H);
+  assert.deepEqual(W.tourState(), { i: 0, n: 6 });
+  assert.equal(document.activeElement, body); // odağı almaz
+  W.tourTick(H); assert.equal(W.tourState().i, 0);
+  H.modelDoc.items.set(1, {}); W.tourTick(H); assert.equal(W.tourState().i, 1);
+  H.renderer.view.s = 2; W.tourTick(H); assert.equal(W.tourState().i, 2);
+  H.modelDoc.items.set(2, {}); H.editor.tool = {}; W.tourTick(H); assert.equal(W.tourState().i, 2); // komut sürüyor
+  H.editor.tool = null; W.tourTick(H); assert.equal(W.tourState().i, 3);
+  card.key('Escape');
+  assert.equal(W.tourState(), null); assert.ok(!card.isConnected); assert.equal(store.get(W.TOUR_KEY), '1');
+  const ok = { seen: null, recent: 0, automated: false, review: false, startVisible: true, width: 1400 };
+  assert.equal(W.shouldOffer(ok), true);
+  for (const x of [{ seen: '1' }, { recent: 2 }, { automated: true }, { review: true }, { startVisible: false }, { width: 600 }]) assert.equal(W.shouldOffer({ ...ok, ...x }), false);
+});
+
+test('yardım araması aksansız Türkçe ile aynı belgeleri bulur', () => {
+  const s = createHelpSearcher(buildHelpIndex({ root: ROOT }));
+  const top = (q) => s.search(q).slice(0, 5).map((r) => `${r.file}#${r.section}`);
+  for (const [a, b] of [['armatür yerleştir', 'armatur yerlestir'], ['kablo kesiti', 'KABLO KESITI'], ['gerilim düşümü', 'gerilim dusumu'], ['kısayol', 'kisayol'], ['örnek çizim', 'ornek cizim'], ['çizgi kalınlığı', 'cizgi kalinligi']]) {
+    assert.ok(top(a).length, a); assert.deepEqual(top(b), top(a), b);
+  }
+  assert.ok(s.search('ornek cizim').slice(0, 3).some((r) => /ornek-cizimler/.test(r.file)));
+  assert.ok(fs.existsSync(path.join(ROOT, 'docs/features/autocadden-gelenler.md')));
+});
+test('tek hat: bara, tali pano çıkışlarına kadar uzanır', () => {
+  const pr = panelProject(), h = 2.5, adp = pr.list[0];
+  const { entities } = panelEntities(new CadDocument(), adp, [0, 0], h, pr.list, pr.source);
+  const lines = entities.filter((e) => e.type === 'LINE').map((e) => [e.startPoint, e.endPoint]);
+  const bus = lines.filter(([a, b]) => a.y === b.y && Math.abs(a.y + h * 22) < 1e-6).flatMap(([a, b]) => [a.x, b.x]);
+  const feeders = lines.filter(([a, b]) => a.x === b.x && Math.abs(Math.max(a.y, b.y) + h * 22) < 1e-6).map(([a]) => a.x);
+  assert.ok(feeders.length >= adp.circuits.length + 2, String(feeders.length)); // 3 motor + 2 tali pano
+  assert.ok(Math.max(...feeders) <= Math.max(...bus));
+});
