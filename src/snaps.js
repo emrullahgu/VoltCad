@@ -132,7 +132,7 @@ export function entityShapes(e) {
       const m = [e.majorAxisEndPoint.x, e.majorAxisEndPoint.y];
       if (len(m) < EPS || !(e.axisRatio > 0)) return [];
       const t0 = e.startAngle ?? 0, t1 = e.endAngle ?? TAU;
-      const u0 = flip ? t1 : t0, u1 = flip ? t0 : t1;
+      const u0 = flip ? -t1 : t0, u1 = flip ? -t0 : t1; // −Z normal: küçük eksen ters, parametre işaret değiştirir
       let sw = normA(u1 - u0); const full = sw < 1e-9 || Math.abs(Math.abs(t1 - t0) - TAU) < 1e-9;
       if (full) sw = TAU;
       if (isTilted(e.extrusionDirection)) { const { U, V } = ellipseAxes(e), t2 = t0 + (normA(t1 - t0) || TAU), s = conicShape([e.center.x, e.center.y], U, V, t0, t2, full); return s ? [s] : null; }

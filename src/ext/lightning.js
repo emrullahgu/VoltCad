@@ -9,6 +9,7 @@
 //   YKINIS          iniş iletkenleri: gerekli adet ve çevre üzerinde yerleştirme
 //   YKAYIRMA        ayırma mesafesi s = ki·(kc/km)·l
 //   YKMETRAJ        yıldırımdan korunma metrajı
+import { ocsMatrix, ocsApply } from '../ocs.js';
 import { registerCommand, registerTool, registerAction, registerMenuItem, registerCalc, registerReportSection, registerBoqSection, extData, getHost } from '../ext-api.js';
 import {
   LPS, LPS_CLASSES, KM_TABLE, LAYERS, LAYER_COLORS, ROD_BLOCK, DOWN_BLOCK, lpsClass, protectedRadius, sphereSag, maxSpacing, kcSimple,
@@ -65,13 +66,14 @@ function ringOfEnt(e, blocks) {
 /** Çubuk eklemesi → [{id, x, y, hM}] (hM: YK_H özniteliği, m); MINSERT (satır/sütun) her öğe için ayrı uç */
 export function rodsOf(id, e) {
   if (e?.type !== 'INSERT' || e.name !== ROD_BLOCK) return [];
-  const [x, y] = insertXY(e), hM = parseNum(getAttrText(e, 'YK_H'));
+  const { x, y } = e.insertionPoint, M = ocsMatrix(e), hM = parseNum(getAttrText(e, 'YK_H'));
   const nc = Math.max(1, e.columnCount || 1), nr = Math.max(1, e.rowCount || 1);
-  const fl = e.extrusionDirection?.z < -0.5 ? -1 : 1, a = (e.rotation || 0) * fl, c = Math.cos(a), s = Math.sin(a);
+  const a = e.rotation || 0, c = Math.cos(a), s = Math.sin(a);
   const out = [];
   for (let j = 0; j < nr; j++) for (let i = 0; i < nc; i++) {
-    const dx = fl * i * (e.columnSpacing || 0), dy = j * (e.rowSpacing || 0);
-    out.push({ id, x: x + c * dx - s * dy, y: y + s * dx + c * dy, hM });
+    const dx = i * (e.columnSpacing || 0), dy = j * (e.rowSpacing || 0);
+    const [px, py] = ocsApply(M, [x + c * dx - s * dy, y + s * dx + c * dy]);
+    out.push({ id, x: px, y: py, hM });
   }
   return out;
 }

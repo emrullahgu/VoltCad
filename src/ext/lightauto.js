@@ -12,6 +12,7 @@
 // Yerleştirilen armatürler INSERT'tir: genel armatürde _illum (tip, montaj kotu), acil armatürde _acil {k:'lum', ad: gerekçe}
 // ve _illum; ikisinde de _lauto ('g' / 'e') — üçü de DXF 2004 VOLTCAD XDATA'sında taşınır.
 // Rapor kaynakları (registerReportSource): acil_armaturler, acil_test_defteri, acil_ozerklik — şablonlar forms/emergency/*.vform.
+import { insXY } from '../ocs.js';
 import { flatToWorld } from '../geometry.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerNativeHook, registerXdataField, registerReportSource, getHost, extData, getRooms,
@@ -281,7 +282,7 @@ export function emergencyInputs(doc, P = docState(doc).params, toM = toMOf()) {
     const uid = validUid(e.uid) ? e.uid : null;
     if (t.k === 'route' && isLineish(e)) routes.push({ pts: toPairs(EMX.entityPts(e, isClosedPoly(e)), toM), width: t.w, label, uid });
     else if (t.k === 'antipanic' && isClosedPoly(e)) areas.push({ ring: EMX.entityPts(e, true).map((v) => v * toM), label, uid });
-    else if (t.k === 'emphasis' && e.insertionPoint) points.push({ x: e.insertionPoint.x * toM, y: e.insertionPoint.y * toM, kind: t.t, az: t.az ?? (EMX.faceDir(e) * 180) / Math.PI, label, uid });
+    else if (t.k === 'emphasis' && e.insertionPoint) points.push({ x: insXY(e)[0] * toM, y: insXY(e)[1] * toM, kind: t.t, az: t.az ?? (EMX.faceDir(e) * 180) / Math.PI, label, uid });
   }
   const doors = [];
   if (P.doors && routes.length) {

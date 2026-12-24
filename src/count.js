@@ -9,7 +9,8 @@
 //   3) Gruplama anahtarı: blok adı (+ dinamik görünürlük durumu) (+ seçilen öznitelik değerleri, ör. PANO/DEVRE) (+ katman).
 //   4) Olası hatalar: üst üste binen kopyalar (aynı ad/durum/konum/açı/ölçek), patlatılmış semboller
 //      (blok geometrisinin INSERT olmadan, benzerlik dönüşümüyle çizimde bulunması), tanımsız blok başvuruları.
-import { I, mul, translate, rotate, scale, apply, FLIP_OCS, textWidth } from './geometry.js';
+import { ocsMatrix, planMul } from './ocs.js';
+import { I, mul, translate, rotate, scale, apply, textWidth } from './geometry.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { effectiveBlockName } from './dxf/effname.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
@@ -51,7 +52,7 @@ export function cellMatrices(e, blk, limit = MAX_CELLS) {
   const bp = blk?.basePoint || { x: 0, y: 0 };
   const ip = e.insertionPoint || { x: 0, y: 0 };
   const cols = Math.max(1, e.columnCount || 1), rows = Math.max(1, e.rowCount || 1);
-  const pre = e.extrusionDirection && e.extrusionDirection.z < -0.5 ? FLIP_OCS : I;
+  const pre = ocsMatrix(e) || I;
   const base = mul(pre, mul(translate(+ip.x || 0, +ip.y || 0), rotate(e.rotation || 0)));
   const tail = mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-(bp.x || 0), -(bp.y || 0)));
   if (cols * rows > limit) return { cells: [mul(base, tail)], weight: cols * rows };
@@ -287,8 +288,7 @@ export function findDuplicates(instances, tol) {
 export function entityFeatures(e, M = I) {
   const F = [];
   if (!e) return F;
-  const ocs = e.extrusionDirection && e.extrusionDirection.z < -0.5;
-  const m = ocs && e.type !== 'LINE' ? mul(M, FLIP_OCS) : M;
+  const m = planMul(M, ocsMatrix(e) || I);
   const P = (p) => apply(m, +p.x || 0, +p.y || 0);
   const k = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
   const seg = (a, b) => { if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 0) F.push({ k: 's', a, b }); };

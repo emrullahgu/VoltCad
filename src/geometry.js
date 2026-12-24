@@ -459,8 +459,8 @@ export function tess(e, ctx, out) {
       break;
     case 'ELLIPSE': {
       if (isTilted(ext)) { pl(ellipsePlan(e), false, true); break; }
-      const ccw = !(ext && ext.z < -0.5);
-      pl(ellipsePts(e.center.x, e.center.y, e.majorAxisEndPoint.x, e.majorAxisEndPoint.y, e.axisRatio, e.startAngle, e.endAngle, ccw), false, true);
+      // küçük eksen = normal × büyük eksen: −Z normalde ters yönde (DXF başvurusu; curves.js, grips.js, vlisp.js ile aynı)
+      pl(ellipsePts(e.center.x, e.center.y, e.majorAxisEndPoint.x, e.majorAxisEndPoint.y, ext && ext.z < -0.5 ? -e.axisRatio : e.axisRatio, e.startAngle, e.endAngle), false, true);
       break;
     }
     case 'LWPOLYLINE': case 'POLYLINE2D': {

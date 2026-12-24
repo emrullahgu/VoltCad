@@ -198,7 +198,7 @@ export function entityAreaInfo(e, blocks = new Map()) {
       return { area: 0.5 * r * r * (sw - Math.sin(sw)), perimeter: r * sw, kind: t('Yay (kirişle kapalı)'), exact: true, closed: false };
     }
     case 'ELLIPSE': {
-      const a = Math.hypot(e.majorAxisEndPoint.x, e.majorAxisEndPoint.y), b = a * e.axisRatio;
+      const a = Math.hypot(e.majorAxisEndPoint.x, e.majorAxisEndPoint.y, e.majorAxisEndPoint.z || 0), b = a * e.axisRatio;
       let t0 = e.startAngle || 0, t1 = e.endAngle ?? TAU;
       let sw = (t1 - t0) % TAU; if (sw <= 1e-12) sw += TAU;
       const full = Math.abs(sw - TAU) < 1e-9;

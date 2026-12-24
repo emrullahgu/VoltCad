@@ -7,6 +7,7 @@
 //   KONUM  konum yönleri ("+TP1" ya da "++B1+TP1"); boşsa sayfadan devralınır; görünmez
 // Nesne alanları (.vcad'de nesneyle, DXF'te VOLTCAD XDATA'sında): _dtLock (numaralamada dokunulmaz), _dtClass (sınıf harfi).
 // Tam tanımlayıcı = miras(sayfa yapısı, cihaz yapısı) + DT  → "=AYD+TP1-F3". Teklik bu tam tanımlayıcı üzerinden denetlenir.
+import { insXY, ocsMatrix, ocsApply } from './ocs.js';
 import { parseRefdes, formatRefdes, inherit, splitCode, natural, upCode, STRUCT_PREFIXES, letterStatus, compareRefdes } from './refdes.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
 import { t } from './i18n.js';
@@ -94,7 +95,7 @@ export function setTag(e, tag, value, opt = {}) {
   // yerel konum: sağ üst köşe + satır (DT üstte, ISLEV / KONUM altında)
   const lx = hs.cx + hs.w + 0.1 - bp.x, ly = hs.cy + hs.h - bp.y - Math.max(0, idx) * 1.3 * (th / Math.max(1e-9, Math.abs(sy)));
   const c = Math.cos(rot), s = Math.sin(rot);
-  const x = e.insertionPoint.x + c * lx * sx - s * ly * sy, y = e.insertionPoint.y + s * lx * sx + c * ly * sy;
+  const [x, y] = ocsApply(ocsMatrix(e), [e.insertionPoint.x + c * lx * sx - s * ly * sy, e.insertionPoint.y + s * lx * sx + c * ly * sy]);
   e.attribs.push({
     type: 'ATTRIB', layer: e.layer, colorIndex: 256, tag: T, text: v, startPoint: { x, y, z: 0 }, endPoint: { x, y, z: 0 },
     textHeight: th, rotation: 0, xScale: 1, halign: 0, valign: 0, flags: T === DT_TAG ? 0 : 1,
@@ -171,11 +172,11 @@ export function collectDevices(doc, data, opt = {}) {
       if (!e || e.type !== 'INSERT') continue;
       const letters = opt.subordinates ? (isFollower(e) ? '' : null) : deviceClass(e, data, codeLevel); // d2y/devices
       if (letters == null || (!opt.subordinates && !letters)) continue;
-      const ip = e.insertionPoint || { x: 0, y: 0 };
-      let page = null, pt = [ip.x, ip.y], rect = null;
+      const [ix, iy] = insXY(e);
+      let page = null, pt = [ix, iy], rect = null;
       if (L) { page = pageOf(L, li); rect = gridRect(page.meta.grid, layoutRect(L)); }
       else {
-        const hit = pageOfModelPoint(layouts, ip.x, ip.y);
+        const hit = pageOfModelPoint(layouts, ix, iy);
         if (hit) { page = pageOf(hit.layout, hit.index); pt = hit.paper; rect = gridRect(page.meta.grid, layoutRect(hit.layout)); }
         else if (modelMeta) { page = { name: MODEL_SHEET, index: -1, meta: sheetMeta(data, MODEL_SHEET, 0), no: sheetMeta(data, MODEL_SHEET, 0).pageNo }; rect = page.meta.grid?.rect || null; }
       }

@@ -12,6 +12,7 @@
 // Uç işaretleri (varsayılan) IEC 60947-1 Ek L'deki alışkanlığa göredir: bobin A1-A2, ana kontaklar 1-2 / 3-4 / 5-6,
 // yardımcı kontaklarda ilk hane sıra no, ikinci hane işlev (açan 1-2, kapayan 3-4, değişken 1-2-4). Madde/ek no baskıya
 // göre doğrulanmalıdır; numaralar proje kabulüdür ve BN özniteliğiyle elle değiştirilebilir.
+import { insXY, ocsMatrix, planMul } from './ocs.js';
 import { SCHEM_SYMBOLS, SCHEM_AUX_SYMBOLS } from './symbols.js';
 import { t, tOut } from './i18n.js';
 import { getTag, productLevels, ownStructure, effectiveBlockName, DT_TAG, FN_TAG, LOC_TAG } from './devtag.js';
@@ -127,15 +128,14 @@ export function insertMatrix(e, basePoint = { x: 0, y: 0 }) {
   const ip = e.insertionPoint || { x: 0, y: 0 };
   const bx = basePoint?.x || 0, by = basePoint?.y || 0;
   // x' = ip + R·S·(p − bp)
-  return [c * sx, s * sx, -s * sy, c * sy, ip.x - (c * sx * bx - s * sy * by), ip.y - (s * sx * bx + c * sy * by)];
+  return planMul(ocsMatrix(e), [c * sx, s * sx, -s * sy, c * sy, ip.x - (c * sx * bx - s * sy * by), ip.y - (s * sx * bx + c * sy * by)]); // aynalı / eğik düzlem: çizildiği yer
 }
 export const applyM = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
 
 /** Şema sembolü ucunun dünya konumu (uç adı ya da sırası); sembol bilinmiyorsa ekleme noktası */
 export function pinWorld(e, which, basePoint) {
   const s = SYM.get(effectiveBlockName(e)) || SYM.get(e?.name);
-  const ip = e?.insertionPoint || { x: 0, y: 0 };
-  if (!s?.pins?.length) return [ip.x, ip.y];
+  if (!s?.pins?.length) return insXY(e);
   const p = typeof which === 'number' ? s.pins[Math.max(0, Math.min(s.pins.length - 1, which))] : s.pins.find((q) => q.n === which) || s.pins[0];
   return applyM(insertMatrix(e, basePoint), p.x, p.y);
 }
@@ -166,11 +166,11 @@ export function collectFunctions(doc, data, opt = {}) {
       if (!e || e.type !== 'INSERT') continue;
       const kind = functionKind(e, fnMap);
       if (!kind) continue;
-      const ip = e.insertionPoint || { x: 0, y: 0 };
-      let page = null, pt = [ip.x, ip.y], rect = null;
+      const [ix, iy] = insXY(e);
+      let page = null, pt = [ix, iy], rect = null;
       if (L) { page = pageOf(L, li); rect = gridRect(page.meta.grid, layoutRect(L)); }
       else {
-        const hit = pageOfModelPoint(layouts, ip.x, ip.y);
+        const hit = pageOfModelPoint(layouts, ix, iy);
         if (hit) { page = pageOf(hit.layout, hit.index); pt = hit.paper; rect = gridRect(page.meta.grid, layoutRect(hit.layout)); }
         else if (modelMeta) { const meta = sheetMeta(data, MODEL_SHEET, 0); page = { name: MODEL_SHEET, index: -1, meta, no: meta.pageNo }; rect = meta.grid?.rect || null; }
       }

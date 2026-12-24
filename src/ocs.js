@@ -69,6 +69,21 @@ export function ocsPoint(n, x, y, h = 0) {
   return { x: c('x'), y: c('y'), z: c('z') };
 }
 
+/** INSERT'in ekleme noktası üstten görünümde [x, y] (−Z normal: ayna, eğik: izdüşüm): çizildiği yer */
+export const insXY = (e) => ocsApply(ocsMatrix(e), [e?.insertionPoint?.x || 0, e?.insertionPoint?.y || 0]);
+/** Nesnenin kendi düzlemindeki a yönünün (rad) üstten görünen açısı */
+export function planAngle(e, a) {
+  const m = ocsMatrix(e);
+  return m ? Math.atan2(m[1] * Math.cos(a) + m[3] * Math.sin(a), m[0] * Math.cos(a) + m[2] * Math.sin(a)) : a;
+}
+/** Nesnenin koordinatlarındaki p noktası → WCS {x, y, z} */
+export function wcsPoint(e, p) {
+  const n = ocsMatrix(e) && normalOf(e);
+  return n ? ocsPoint(n, +p?.x || 0, +p?.y || 0, +p?.z || 0) : { x: +p?.x || 0, y: +p?.y || 0, z: +p?.z || 0 };
+}
+/** a × b: önce b, sonra a uygulanan 2B afin matris; a null ise b */
+export const planMul = (a, b) => (!a ? b : [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]]);
+
 /** ELLIPSE'in üstten görünen yarı eksen vektörleri: P(t) = c + U·cos t + V·sin t (küçük eksen = normal × büyük eksen) */
 export function ellipseAxes(e) {
   const a = e.majorAxisEndPoint, r = e.axisRatio ?? 1, n = e.extrusionDirection;

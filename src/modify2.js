@@ -1,4 +1,5 @@
 // Ek düzenleme işlemleri: LENGTHEN, DIVIDE/MEASURE (yol boyunca noktalar), ALIGN, REVERSE, PEDIT, DONUT, LIST
+import { isTiltedOcs, ocsMatrix, ocsInverse, ocsApply, planeCopy } from './ocs.js';
 import { tameAngle } from './angle.js'; // Ü7
 import { tess, I, mul, translate, rotate, scale } from './geometry.js';
 import { normalizeOcs } from './document.js';
@@ -62,6 +63,10 @@ export function divideMeasure(e, { n = null, d = null, fromEnd = false, blocks }
  * mode: 'DE' (fark, ± uzunluk ya da ARC için açı 'A' değil), 'P' (yüzde), 'T' (toplam)
  */
 export function lengthenEntity(e0, mode, value, px, py) {
+  if (isTiltedOcs(e0)) { // eğik düzlem: uzunluk ve seçim ucu nesnenin düzleminde
+    const V = ocsInverse(ocsMatrix(e0)), r = V && lengthenEntity(planeCopy(e0), mode, value, ...ocsApply(V, [px, py]));
+    return r && { ...r, extrusionDirection: { ...e0.extrusionDirection } };
+  }
   const e = clone(e0); normalizeOcs(e);
   const target = (L) => (mode === 'DE' ? L + value : mode === 'P' ? (L * value) / 100 : value);
   if (e.type === 'LINE') {

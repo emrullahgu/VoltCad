@@ -10,6 +10,7 @@
 // e._vwire alanı .vcad'de nesnenin içinde, DXF'te VOLTCAD XDATA "vwire" alanında.
 // Rapor kaynağı: registerReportSource('wirelist') — RAPORLAR'da .vform şablonlarıyla da kullanılabilir (reports.js'e dokunulmaz).
 // Bulgular: MESAJLAR'da "vwire" paketi (TEL.YOL, TEL.YERSIZ).
+import { insXY } from '../ocs.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerReportSource, registerXdataField, extData, getHost, registry,
 } from '../ext-api.js';
@@ -157,7 +158,7 @@ export function overlayIds(doc, name) {
 export function drawOverlay(doc, pn, R, A, at = null) {
   const ins = at ? null : frontInsertOf(doc, pn.name);
   if (!at && !ins) return null;
-  const origin = at || [ins.insertionPoint?.x || 0, ins.insertionPoint?.y || 0];
+  const origin = at || insXY(ins);
   const plate = { x: A.layout.plate.x0, y: A.layout.plate.y0 };
   // INSERT'in tam dönüşümü (döndürme, aynalama, x/y ölçeği, blok taban noktası) — src/devices.js insertMatrix
   const matrix = ins ? insertMatrix(ins, doc.blocks?.get?.(ins.name)?.basePoint) : null;

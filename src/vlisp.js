@@ -5,6 +5,7 @@
 //  • VLA nesneleri : vlax-ename->vla-object, vla-get-X / vla-put-X, vlax-get-property / vlax-put-property, vla-delete
 //    (değişiklikler doc.modifyIds / doc.deleteIds → doc.commit ile geri alınabilir).
 //  • VARIANT / SAFEARRAY basit sarmalayıcıları ve vlax-vb* tip sabitleri (COM VARTYPE değerleri).
+import { isTiltedOcs, planeCopy, ocsAxes, ocsPoint } from './ocs.js';
 import { sym, Sym, Ename, LispError, show, T, truthy, asList, toNum } from './lisp.js';
 import { nurbsOf } from './curves.js';
 import { normalizeOcs } from './document.js';
@@ -54,6 +55,14 @@ function lineCurve(e) {
       return { t: t >= 0 && t <= L ? t : null, pt: point(t) };
     },
   };
+}
+
+/** Eğik düzlemdeki eğri: düzlemdeki tanım C, noktaları WCS'de (dönüşüm uzunluğu korur) */
+function tiltedCurve(e, C) {
+  if (!C) return null;
+  const A = ocsAxes(e.extrusionDirection), dot = (p, q) => p[0] * q.x + p[1] * q.y + (p[2] || 0) * q.z;
+  const W = (p) => { const q = ocsPoint(A.n, p[0], p[1], p[2] || 0); return [q.x, q.y, q.z]; }, L = (p) => [dot(p, A.x), dot(p, A.y), dot(p, A.n)];
+  return { ...C, planar: false, point: (t) => W(C.point(t)), deriv: (t) => W(C.deriv(t)), closest(p, ext) { const r = C.closest(L(p), ext); return r && { ...r, pt: W(r.pt) }; } };
 }
 
 function circleArcCurve(e, full) {
@@ -343,7 +352,7 @@ export function curveFor(e) {
   const hit = CURVE_CACHE.get(e);
   if (hit && hit.sig === sig) return hit.c;
   let c = null;
-  switch (e.type) {
+  if (isTiltedOcs(e)) { const o = curveFor(planeCopy(e)); c = tiltedCurve(e, o); } else switch (e.type) {
     case 'LINE': c = lineCurve(e); break;
     case 'CIRCLE': c = circleArcCurve(e, true); break;
     case 'ARC': c = circleArcCurve(e, false); break;

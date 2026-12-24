@@ -18,6 +18,7 @@
 //     kırpar; VoltCAD'de yazı bütün kalır — belgelenmiş sınır).
 // Kaynak fikir: ezdxf xclip modülü (MIT, src/ezdxf/xclip.py) — kod kopyalanmadı, yalnız veri modeli karşılaştırıldı.
 
+import { ocsMatrix, planMul } from './ocs.js';
 import { mul, translate, rotate, scale, apply } from './geometry.js';
 import { t } from './i18n.js';
 
@@ -236,7 +237,7 @@ export function clipPrims(prims, poly, invert = false) {
 export function worldClipPolygon(e, block) {
   const c = e?._xclip;
   if (!c || c.on === false || !Array.isArray(c.pts) || c.pts.length < 6) return null;
-  return transformPts(insertMatrix(e, block), c.pts);
+  return transformPts(planMul(ocsMatrix(e), insertMatrix(e, block)), c.pts);
 }
 
 /**
@@ -254,7 +255,7 @@ export function applyXclip(e, prims, blocks, { frame = 0, frameLayer = null } = 
 
 /** Dünya koordinatındaki çokgeni ekleme için blok koordinatına çevirir (kayıt biçimi) */
 export function makeClip(e, block, worldPts, { invert = false } = {}) {
-  const inv = invertMatrix(insertMatrix(e, block));
+  const inv = invertMatrix(planMul(ocsMatrix(e), insertMatrix(e, block)));
   if (!inv) throw new Error(t('Ekleme ölçeği sıfır — kırpma sınırı tanımlanamaz'));
   const clean = cleanPolygon(worldPts);
   if (!clean) throw new Error(t('Kırpma sınırı en az 3 farklı köşe ve sıfırdan büyük alan gerektirir'));

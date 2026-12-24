@@ -6,7 +6,7 @@
 //   auditDrawing    bölge içindeki ekipman (INSERT) → gerekli EPL / grup / sıcaklık denetimi + Ex ekipman listesi satırları
 // Çekirdek kurallar: src/atex.js · Belge: docs/features/atex.md
 import { worldVerts } from './geometry.js';
-import { ocsMatrix, ocsApply } from './ocs.js';
+import { ocsMatrix, ocsApply, insXY } from './ocs.js';
 import { offsetPline } from './offset2d.js';
 import { unionAll, regionWinding, loopArea } from './region.js';
 import { parsePat, hatchFields } from './hatchpat.js';
@@ -349,7 +349,7 @@ export function auditDrawing({ entities = [], state = null, lookup = null, ambie
     const p = e.insertionPoint;
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
     const sheet = it.sheet ?? 'Model';
-    const zs = pointZones(zones, p.x, p.y, sheet);
+    const zs = pointZones(zones, ...insXY(e), sheet);
     if (!zs.length) continue;
     const req = combineRequirement(zs.map((z) => ({ zone: z.zone, substance: z.substance })));
     const x = exOf(e, lookup);

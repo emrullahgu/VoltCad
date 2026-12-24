@@ -4,6 +4,7 @@
 // Veri modeli: tesisat sembolü = INSERT; blok tanımında ATTDEF PANO, DEVRE, GUC bulunur, eklemede ATTRIB olarak tutulur
 // (DWG/DXF ile taşınır). DEVRE görünür (sembol yanında küçük devre numarası), PANO ve GUC görünmezdir.
 // Linye güzergâhı: 'E-LINYE' katmanında LWPOLYLINE; ilişki _circuit alanında ('TP-1/3'), ayrıca güzergâh üzerinde etiket yazısı.
+import { insXY, planAngle, ocsMatrix, ocsApply } from './ocs.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { mul, translate, rotate, scale, apply } from './geometry.js';
 
@@ -58,8 +59,9 @@ export function setAttr(doc, e, tag, value) {
     if (!def) return false;
     const bp = b.basePoint || { x: 0, y: 0 };
     const m = mul(translate(e.insertionPoint.x, e.insertionPoint.y), mul(rotate(e.rotation || 0), mul(scale(e.xScale ?? 1, e.yScale ?? 1), translate(-bp.x, -bp.y))));
-    const [x, y] = apply(m, def.startPoint.x, def.startPoint.y);
-    a = { type: 'ATTRIB', layer: e.layer, colorIndex: 256, tag, text: '', startPoint: { x, y }, endPoint: { x, y }, textHeight: def.textHeight * Math.abs(e.yScale ?? 1), rotation: e.rotation || 0, xScale: 1, halign: 0, valign: 0, flags: def.flags || 0 };
+    const [x, y] = ocsApply(ocsMatrix(e), apply(m, def.startPoint.x, def.startPoint.y)); // aynalı / eğik düzlemdeki blok: çizildiği yer
+    let rot = planAngle(e, e.rotation || 0); if (ocsMatrix(e) && Math.cos(rot) < -1e-9) rot += Math.PI; // yazı okunur kalır
+    a = { type: 'ATTRIB', layer: e.layer, colorIndex: 256, tag, text: '', startPoint: { x, y }, endPoint: { x, y }, textHeight: def.textHeight * Math.abs(e.yScale ?? 1), rotation: rot, xScale: 1, halign: 0, valign: 0, flags: def.flags || 0 };
     e.attribs.push(a);
   }
   if (typeof a.text === 'object') a.text.text = String(value); else a.text = String(value);
@@ -89,7 +91,7 @@ export function collectCircuits(doc) {
     const n = Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1);
     c.ids.push(id); c.W += (parseFloat(String(getAttr(e, 'GUC') || '0').replace(',', '.')) || 0) * n;
     const t = typeKey(e); c.types.set(t.label, (c.types.get(t.label) || 0) + n); c.cats.add(t.cat);
-    c.pts.push([e.insertionPoint.x, e.insertionPoint.y]);
+    c.pts.push(insXY(e));
     m.set(k, c);
   }
   return { circuits: m, unassigned };
@@ -138,14 +140,14 @@ export const polyLength = (pts) => { let L = 0; for (let i = 1; i < pts.length; 
 export function circuitOfRoute(doc, e) {
   if (e._circuit) return e._circuit;
   if (e.layer !== LINYE_LAYER) return null;
-  const v = e.vertices || [];
+  const M = ocsMatrix(e), v = M ? (e.vertices || []).map((q) => { const [x, y] = ocsApply(M, [q.x, q.y]); return { x, y }; }) : e.vertices || [];
   let best = null, bd = Infinity;
   for (const id of doc.order) {
     const t = doc.items.get(id)?.e;
     if (!t || t.type !== 'TEXT' || t.layer !== LINYE_LAYER) continue;
     const m = /^(\S+\/\S+)/.exec(t.text || '');
     if (!m) continue;
-    const p = t.halign || t.valign ? t.endPoint : t.startPoint;
+    const p0 = t.halign || t.valign ? t.endPoint : t.startPoint, q0 = ocsApply(ocsMatrix(t), [p0.x, p0.y]), p = { x: q0[0], y: q0[1] };
     for (let i = 1; i < v.length; i++) {
       const ax = v[i - 1].x, ay = v[i - 1].y, dx = v[i].x - ax, dy = v[i].y - ay, L = dx * dx + dy * dy;
       const u = L ? Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / L)) : 0;
@@ -174,7 +176,7 @@ export function routeLengths(doc) {
 export function panelLocation(doc, name) {
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
-    if (e?.type === 'INSERT' && symbolInfo(e.name)?.cat === 'pano' && getAttr(e, 'PANO') === name) return [e.insertionPoint.x, e.insertionPoint.y];
+    if (e?.type === 'INSERT' && symbolInfo(e.name)?.cat === 'pano' && getAttr(e, 'PANO') === name) return insXY(e);
   }
   return null;
 }

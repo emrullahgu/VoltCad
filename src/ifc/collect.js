@@ -14,6 +14,7 @@
 //
 // Koordinat: IFC metre = (çizim − öteleme) · s; s = çizim birimi başına metre (ya da içe aktarılmış IFC modelinin
 // yerleşiminin tersi, federasyon). Z kat tabanına göredir (kat kotu ayrıca IfcBuildingStorey yerleşimindedir).
+import { insXY, planAngle } from '../ocs.js';
 import { worldVerts } from '../geometry.js';
 import { symbolInfo, getAttr, LINYE_LAYER, circuitOfRoute } from '../electrical.js';
 import { effectiveBlockName, getTag } from '../devtag.js';
@@ -225,7 +226,7 @@ export function collectExport(doc, o = {}) {
         else if (!/^\*/.test(e.name || '')) skipped.unknownBlocks++;
         continue;
       }
-      const [x, y] = X(xf, [e.insertionPoint?.x, e.insertionPoint?.y, 0]);
+      const [x, y] = X(xf, [...insXY(e), 0]);
       const rm = roomAt(x, y);
       let defZ = map.h ?? H[map.kind];
       if (map.kind === 'light' && map.h == null && rm) defZ = rm.zf + rm.H;
@@ -244,7 +245,7 @@ export function collectExport(doc, o = {}) {
         key: keyOf(e, id), uid: e.uid || null, cls: map.cls, pre: predefinedOf(map.cls, map.pre), objectType: map.objectType || null,
         name: dt || (map.kind === 'board' && pano) || label, tag: dt || null, desc: label,
         typeKey: `${map.cls}|${map.pre}|${bn}`, typeName: label,
-        at: [x, y, z], rot: +e.rotation || 0, body: { kind: 'box', dx, dy, dz, z0 }, circuit,
+        at: [x, y, z], rot: planAngle(e, +e.rotation || 0), body: { kind: 'box', dx, dy, dz, z0 }, circuit,
         p: {
           uid: e.uid || null, source: `VoltCAD INSERT ${e.name}`, block: bn, layer: e.layer || '0', panel: pano, circuit, circuitNo: devre, powerW,
           dt, fn: getTag(e, 'ISLEV') || null, loc: getTag(e, 'KONUM') || null, catalogId: typeof e.catalogId === 'string' ? e.catalogId : null,

@@ -251,7 +251,7 @@ export function trimEntity(doc, id, x, y) {
       // kalan yay: hi -> lo + N
       const pc = P.pieces[0];
       const a0 = pc.a0 + TAU * hi, a1 = pc.a0 + TAU * (lo + 1);
-      add.push({ ...clone(it.e), type: 'ARC', startAngle: norm(a0), endAngle: norm(a1), handle: undefined });
+      add.push({ ...uprightClone(it.e), type: 'ARC', startAngle: norm(a0), endAngle: norm(a1), handle: undefined });
       return { remove: true, add };
     }
     // kapalı polyline: kalan kısım hi..(lo+N) — tek açık polyline
@@ -523,7 +523,7 @@ export function breakEntity(e0, p1, p2) {
     // daire: a'dan b'ye (CCW) kısım silinir, kalan yay b -> a
     const pc = P.pieces[0];
     const s = pc.a0 + TAU * b, en = pc.a0 + TAU * a;
-    return [{ ...clone(e0), type: 'ARC', startAngle: norm(s), endAngle: norm(en), handle: undefined }];
+    return [{ ...uprightClone(e0), type: 'ARC', startAngle: norm(s), endAngle: norm(en), handle: undefined }];
   }
   if (a > b) [a, b] = [b, a];
   if (P.closed) {

@@ -11,6 +11,7 @@
 // ayarlar extData('radiosity').params. "Çizime yaz" özet yazıları E-AYD-HESAP katmanına (DXF'e gider) eklenir.
 // Bayatlama: oda (geometri, ρ, açıklık, engel) parmak izi ve armatür imzası (konum, duruş, tip); yalnız akı çarpanları aynı
 // oranda değişmişse (ör. MF) sonuç ölçeklenir, aksi hâlde çözüm kullanılmaz ("bayat").
+import { insXY } from '../ocs.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerNativeHook, registerIndirectSource, registerUgrBackground, registerLightReportPart,
   registerReportSection, getHost, extData, getRooms, getSysvar,
@@ -141,7 +142,9 @@ function hostInsert(doc, inst) {
   let best = null, ba = Infinity;
   for (const it of doc.items.values()) {
     const e = it.e;
-    if (e?.type === 'INSERT' && e.insertionPoint && Math.abs(e.insertionPoint.x - inst.dx) < 1e-6 && Math.abs(e.insertionPoint.y - inst.dy) < 1e-6) return e;
+    if (e?.type !== 'INSERT' || !e.insertionPoint) continue;
+    const [x, y] = insXY(e);
+    if (Math.abs(x - inst.dx) < 1e-6 && Math.abs(y - inst.dy) < 1e-6) return e;
   }
   for (const it of doc.items.values()) {
     const e = it.e, b = it.bbox;
