@@ -612,7 +612,7 @@ export class Renderer {
 
   /** Büyük çizim: çizim dilimlere bölünür, seçim ayrı katmandadır (src/render/surface.js). false: olağan yol çizer */
   drawHeavy() {
-    const n = (this.layout?._doc?.order.length || 0) + (this.doc?.order?.length || 0);
+    const n = (this.layout?.paperDoc?.order?.length || 0) + (this.doc?.order?.length || 0);
     if (!(n >= HEAVY_ITEMS)) { if (this.surface) { this.surface.drop(); this.surface = null; this._full = true; } return false; }
     if (!this.surface) { this.surface = new Surface(this, () => document.createElement('canvas')); this.cache.width = this.cache.height = 1; this._full = true; }
     const v = this.view, cv = this.surface.shown?.view;

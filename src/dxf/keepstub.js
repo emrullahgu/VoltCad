@@ -17,7 +17,10 @@ export function stubbable(e, blocks) {
   for (const k in e) if (k.charCodeAt(0) === 95) return false; // '_'
   if (e.type !== 'INSERT') return true;
   if (!blocks.has(e.name)) return false;
-  for (const a of e.attribs || []) if (a?.type !== 'ATTRIB' || a._pass) return false;
+  for (const a of e.attribs || []) {
+    if (a?.type !== 'ATTRIB') return false;
+    for (const k in a) if (k.charCodeAt(0) === 95) return false;
+  }
   return true;
 }
 

@@ -52,9 +52,12 @@ export class Surface {
   }
   ctxOf(slot) { const x = slot.c.getContext('2d'), d = this.r.dpr; x.setTransform(d, 0, 0, d, 0, 0); return x; }
 
+  /** Üzerinde çalışılan (düzenlenen, seçilen) belge: paftada kâğıt alanı */
+  target() { return this.r.layout?.paperDoc || this.r.doc; }
+
   /** Seçimin özeti: [bütün seçim, içinde yazı olanlar] — küme yerinde değiştiği için içerikten */
   selSig() {
-    const r = this.r, items = (r.layout ? r.layout._doc : r.doc)?.items;
+    const r = this.r, items = this.target()?.items;
     let n = 0, h = 0, tn = 0, th = 0;
     for (const id of r.selection) {
       const k = Math.imul((id % 4294967296) | 0, 0x9e3779b1), m = (k ^ (k >>> 15)) >>> 0;
@@ -96,7 +99,7 @@ export class Surface {
     const v = this.viewNow(), baseOk = this.base && sameView(this.base.view, v) && this.base.c.width === r.canvas.width;
     if (sel) this.wantSel = true;
     // ---- değişen kutular (çizilen, silinen, taşınan nesneler)
-    const target = r.layout?._doc || r.doc, dirty = target.grid?.takeDirty?.() || null;
+    const dirty = this.target().grid?.takeDirty?.() || null;
     if (dirty && this.job?.kind === 'body') this.redo = this.redo === 'all' || dirty === 'all' ? 'all' : [...(this.redo || []), ...dirty];
     let patched = false;
     if (dirty && dirty !== 'all' && baseOk && !fast) patched = this.patch(dirty, v);
@@ -187,7 +190,7 @@ export class Surface {
 
   /** Seçimi değişen yazılı nesnelerin kutuları (çoksa null) */
   textDiff() {
-    const r = this.r, items = (r.layout ? r.layout._doc : r.doc)?.items, was = this.base.selIds || new Set(), out = [];
+    const r = this.r, items = this.target()?.items, was = this.base.selIds || new Set(), out = [];
     const add = (id) => { const it = items?.get(id); if (it?.bbox && it.prims.some((p) => p.t === 'text' || (p.t === 'pl' && r.hasLtypeText(p)))) out.push(it.bbox); };
     for (const id of r.selection) if (!was.has(id)) { add(id); if (out.length > PATCH_RECTS) return null; }
     for (const id of was) if (!r.selection.has(id)) { add(id); if (out.length > PATCH_RECTS) return null; }

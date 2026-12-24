@@ -133,3 +133,24 @@ test('eklenti verisi taşıyan ya da yalın olmayan varlık başlıkla geçişti
   writeStub(a, { type: 'INSERT', name: 'A', attribs: [{ type: 'ATTRIB' }] }, '1F', () => 'H' + n++);
   assert.deepEqual(a.filter((p) => p[0] === 0).map((p) => p[1]), ['INSERT', 'ATTRIB', 'SEQEND']);
 });
+
+// alan başka programda düz metin olarak yazılmış: VOLTCAD_FIELD XDATA'sı, dolayısıyla INSERT'te _pass yok
+test('kayıt anı alanı yalnız değişmemiş antet özniteliğindeyse de güncellenir (bütün varlıklar başlıkla yazılabilirken)', async () => {
+  const { fieldEnv } = await import('../src/fields.js');
+  const was = fieldEnv.base, min = stubOptions.min;
+  try {
+    const d = new CadDocument();
+    d.blocks.set('ANTET', { name: 'ANTET', basePoint: P(0, 0), entities: [{ type: 'CIRCLE', layer: '0', center: P(0, 0), radius: 5 }, { type: 'ATTDEF', layer: '0', tag: 'AD', text: '', textHeight: 3, startPoint: P(6, 0) }] });
+    d.addEntities('x', [...Array.from({ length: 20 }, (_, i) => ({ type: 'LINE', layer: '0', startPoint: P(i, 0), endPoint: P(i, 9) })),
+      { type: 'INSERT', layer: '0', name: 'ANTET', insertionPoint: P(0, 0), xScale: 1, yScale: 1, zScale: 1, rotation: 0, attribs: [{ type: 'ATTRIB', layer: '0', tag: 'AD', text: { text: 'XALANX', textHeight: 3, startPoint: P(6, 0) } }] }]);
+    const doc = openDxf(writeDxf2004(d).replace('XALANX', '%<DOSYA>%')), ins = [...doc.items.values()].find((x) => x.e.type === 'INSERT').e;
+    assert.deepEqual([ins._pass, ins.attribs[0].text.text], [undefined, '%<DOSYA>%']);
+    fieldEnv.base = () => ({ file: { name: 'Yeni.dxf', path: null }, project: {}, custom: {} });
+    stubOptions.min = 0; Object.assign(stubStats, { stub: 0, full: 0, redo: 0 });
+    const out = writeDxf2004(doc);
+    assert.match(out, /\r\nYeni[^\r]*\r\n/);
+    assert.equal(PW.lastPatchReport.changed, 1);
+    assert.deepEqual([stubStats.stub, stubStats.redo], [20, 0]);
+    assert.equal(stubbable(ins, doc.blocks), false, 'alanlı öznitelik');
+  } finally { stubOptions.min = min; fieldEnv.base = was; }
+});

@@ -394,7 +394,9 @@ export function writeDxf2004(doc, opts = {}) {
   extW.acdsSrc = marks ? doc._acdsSab : null; // Ü2.10b: ACIS verisi kaynağın ACDSDATA bölümünde kalır
   let markDepth = 0, markBlock = null, markLayout = null;
   const stubbed = (extW.stubbed = new Set());
-  const same = marks && stubOptions.enabled && opts.stub !== false && doc.items.size >= stubOptions.min ? patchUnchanged(doc, opts) : null;
+  const lean = marks && stubOptions.enabled && opts.stub !== false && doc.items.size >= stubOptions.min;
+  if (lean) for (const fn of EXT.dxfWriters) fn.prepare?.(extW); // kayıt anı alanları (KAYITTARIHI…) değişmeyenler belirlenmeden güncellenir
+  const same = lean ? patchUnchanged(doc, opts) : null;
   const observers = same ? EXT.dxfWriters.filter((fn) => fn.observer) : null;
   function writeEnt(e, owner) {
     if (!marks || markDepth) return writeEnt0(e, owner);
