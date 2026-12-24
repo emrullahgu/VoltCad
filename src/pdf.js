@@ -124,9 +124,9 @@ async function pageContent(doc, o) {
   const margin = o.margin ?? 10, titleH = o.title ? 18 : 0;
   const mg = Array.isArray(o.margins) && o.margins.length === 4 && o.margins.every(Number.isFinite) ? o.margins.map((v) => Math.max(0, v)) : [margin, margin, margin, margin];
   const ax0 = mg[0], ay0 = mg[1] + titleH, ax1 = PW - mg[2], ay1 = PH - mg[3]; // çizim alanı (mm, alt-sol orijin)
-  const [x0, y0, x1, y1] = o.window;
-  const w = Math.max(1e-9, x1 - x0), h = Math.max(1e-9, y1 - y0);
   const unitMm = o.unitMm > 0 ? +o.unitMm : unitToMeter(doc.units) * 1000;
+  const [x0, y0, x1, y1] = o.window || [0, 0, PW / unitMm, PH / unitMm]; // çizilecek nesne yok (boş model / pafta): boş sayfa
+  const w = Math.max(1e-9, x1 - x0), h = Math.max(1e-9, y1 - y0);
   let k; // kâğıt mm / çizim birimi (pencere içinde yeniden atanır)
   if (o.scaleN) k = unitMm / o.scaleN;
   else k = Math.min((ax1 - ax0) / w, (ay1 - ay0) / h) * (1 - Math.max(0, Math.min(0.5, o.fitPad ?? (o.layout ? 0 : 0.04)))); // varsayılan %4 kenar payı
@@ -203,6 +203,7 @@ async function pageContent(doc, o) {
     return (v == null || v < 0 ? o.lineMm : Math.max(0.05, v / 100)) * lwk;
   };
   let ltk = null; // PSLTSCALE=1 iken pafta penceresinde desen ölçeği: kâğıt k (pencere ölçeğinden bağımsız)
+  const lts = (o.layout?.modelDoc || doc).ltscale || 1; // LTSCALE çizimindir (pafta belgesindeki kopya eski kalabilir)
   const ltDef = (p) => { const name = p.lt ?? doc.layers.get(p.layer)?.lt; return name ? doc.ltypes.get(name) : null; };
   const dashPt = (p) => {
     if (st) { const d = PS.dash(st); if (d !== undefined) return d && d.map((v) => v * PT); } // sabit (kâğıt) çizgi tipi
@@ -211,7 +212,7 @@ async function pageContent(doc, o) {
     if (!name || name === 'CONTINUOUS' || name === 'BYLAYER' || name === 'BYBLOCK') return null;
     const def = doc.ltypes.get(name);
     if (!def?.total) return null;
-    const f = (doc.ltscale || 1) * (p.lts || 1) * (ltk ?? k) * PT;
+    const f = lts * (p.lts || 1) * (ltk ?? k) * PT;
     if (def.total * f < 1.5) return null;
     const arr = [];
     for (const v of def.pattern) { const len = v > 0 ? v * f : v === 0 ? 0.3 : -v * f; const kind = v >= 0 ? 'd' : 'g'; if (arr.length && arr.at(-1).k === kind) arr.at(-1).v += len; else arr.push({ k: kind, v: len }); }
@@ -353,9 +354,9 @@ async function pageContent(doc, o) {
         }
         ops.push(s.join(' ') + ' S');
         // karmaşık çizgi tipi: gömülü yazılar (desen evresi ekrandaki ile aynı)
-        if (curDash !== '[] 0 d' && ltDef(p)?.elems) for (const q of ltypeTextsFor(p, ltDef(p), (doc.ltscale || 1) * (p.lts || 1) * (ltk ?? k) / k, doc.textStyles)) emitText({ ...q, ha: 'left', va: 'alphabetic' }, col);
+        if (curDash !== '[] 0 d' && ltDef(p)?.elems) for (const q of ltypeTextsFor(p, ltDef(p), lts * (p.lts || 1) * (ltk ?? k) / k, doc.textStyles)) emitText({ ...q, ha: 'left', va: 'alphabetic' }, col);
       } else if (p.t === 'fill' || p.t === 'wipe') {
-        if (!p.rings.every((r) => r.every(Number.isFinite))) continue;
+        if (p.wd || !p.rings.every((r) => r.every(Number.isFinite))) continue; // wd: ardından aynı genişlikte çizilen polyline (saydamken iki kat koyu olmasın)
         const path = p.rings.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${n(X(r[i]))} ${n(Y(r[i + 1]))} ${i ? 'l' : 'm'}`); return s.join(' ') + ' h'; }).join(' ');
         if (p.t === 'wipe') { setFill('#ffffff'); ops.push(path + ' f'); continue; } // WIPEOUT: kâğıt rengiyle örter (çizim sırası korunur)
         if (p.gradient && !(st && !isObjColor(st.color))) { // gradyan: sınırla kırpılmış PDF gölgelemesi (ShadingType 2/3, src/hatchpat.js pdfShading); tablo sabit renk verirse düz dolgu
@@ -376,6 +377,8 @@ async function pageContent(doc, o) {
         const lines = hatchSegments(p, k, 40000, vbox);
         if (!lines.length) continue;
         setStroke(col); setW(LWT(p)); setDash(null); // AutoCAD: tarama çizgileri de nesne / katman kalınlığıyla
+        if (PS) setCapJoin(); else capJoin(1);
+        if (curCap !== 1 && lines.some((q) => q[0] === q[2] && q[1] === q[3])) capJoin(1); // desen noktası (sıfır boy) yalnız yuvarlak uçla görünür
         ops.push(`q ${path} W* n`);
         const s = [];
         for (const [ax, ay, bx, by] of lines) s.push(`${n(X(ax))} ${n(Y(ay))} m ${n(X(bx))} ${n(Y(by))} l`);

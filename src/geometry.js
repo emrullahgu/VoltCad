@@ -444,7 +444,7 @@ export function tess(e, ctx, out) {
         // kalın tek parça: dolgu
         const [x0, y0, x1, y1] = pts; const L = Math.hypot(x1 - x0, y1 - y0) || 1;
         const nx = (-(y1 - y0) / L) * w / 2, ny = ((x1 - x0) / L) * w / 2;
-        fill([[x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny]], mo);
+        fill([[x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny]], mo, { wd: true }); // wd: pdf.js yalnız kalın çizgiyi basar
       }
       if (!w && verts.some((v) => v.startWidth || v.endWidth)) taperedFills(verts, closed, (rg) => fill([rg], mo)); // Ü1.10: parça başına genişlik
       const hasBulge = verts.some((v) => v.bulge);

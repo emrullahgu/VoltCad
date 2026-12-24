@@ -201,7 +201,9 @@ export function jobChars(pages) {
   const visit = (doc, skip) => {
     if (!doc?.items || seen.has(doc)) return;
     seen.add(doc);
+    const lt = new Set([...(doc.ltypes || [])].filter(([, d]) => d?.elems?.some((e) => e.flag & 2 && needsUnicodeFont(e.text))).map(([k]) => k)); // çizgi tipine gömülü yazı (ör. ГАЗ)
     for (const it of doc.items.values()) for (const p of it.prims || []) {
+      if (lt.size && p.t === 'pl') { const k = p.lt ?? doc.layers?.get(p.layer)?.lt; if (lt.has(k) && !skip?.(p.layer) && (!doc.primVisible || doc.primVisible(p))) { for (const e of doc.ltypes.get(k).elems) if (e.flag & 2) add(e.text); lt.delete(k); } continue; }
       if (p.t !== 'text' || !needsUnicodeFont(p.str) || skip?.(p.layer) || (doc.primVisible && !doc.primVisible(p))) continue;
       const to = p.sx && shxEnabled() && !layoutShx(p.sx, p.bx, p.str).missing ? shx : real;
       for (const ch of String(p.str)) if (needsUnicodeFont(ch) && !/\s/.test(ch)) { out.add(ch); to.add(ch); }

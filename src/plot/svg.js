@@ -129,7 +129,7 @@ export function contentToSvg(content, W, H, opts = {}) {
       case 'd': st.dash = Array.isArray(a[0]) && a[0].length && a[0].some((v) => v > 0) ? a[0].map(fx).join(' ') : ''; break;
       case 'J': st.cap = ['butt', 'round', 'square'][a[0]] || 'butt'; break;
       case 'j': st.join = ['miter', 'round', 'bevel'][a[0]] || 'miter'; break;
-      case 'sh': if (lastClip) parts.push(`<path d="${lastClip}" fill="#c8c8c8" fill-rule="evenodd"/>`); break; // gradyan: düz ton yaklaşımı
+      case 'sh': if (lastClip) parts.push(`<path d="${lastClip}" fill="#c8c8c8" fill-rule="evenodd"${op()}/>`); break; // gradyan: düz ton yaklaşımı
       case 'gs': { const m = /^GA(\d+)$/.exec(String(a[0])); if (m) gsA = +m[1] >= 100 ? null : +m[1] / 100; break; }
       case 'Tr': if (text) text.hidden = a[0] === 3; break; // görünmez (aranabilir) yazı yalnız PDF içindir
       case 'BT': text = { font: 'F1', size: 10, m: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, fill: st.fill, spans: [] }; break;

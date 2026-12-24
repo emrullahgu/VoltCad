@@ -79,6 +79,9 @@ export function layoutUnitsOf(doc, layoutName) {
   return m > 0 && m <= 70 ? 'in' : 'mm';
 }
 
+/** Paftada 1 kâğıt biriminin mm karşılığı (sayfa ayarı; yoksa tahmin): pencere ölçeği = viewHeight · model mm / (height · bu) */
+export const layoutUnitMm = (doc, layoutName) => paperUnitMm({ units: docPageSetups(doc).current[layoutName]?.units || layoutUnitsOf(doc, layoutName) });
+
 /** Pafta (layout) için varsayılan: 1:1, alan = pafta, çerçeve/antet yok, pay yok */
 export function layoutDefault(over = {}) {
   return defaultPageSetup({ area: 'layout', scale: 1, frame: false, titleBlock: false, fitPad: 0, paperspaceLast: true, ...over }); // AutoCAD: yeni paftada pencereler önce, kâğıt alanı en son (bayrak 512; ekrandaki sıra)

@@ -10,6 +10,7 @@ import { hatchGradientStyle, drawHatchSegments } from './hatchdraw.js';
 import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
 import { withVpLayers } from './vplayers.js'; // u2-10a
 import { vpView, vpClipRings } from './plot/vpview.js'; // r5-plot: hedef, burulma, kırpma sınırı
+import { layoutUnitMm } from './plot/pagesetup.js'; // r5-plot: inç kâğıtlı pafta
 import { gridSpacing } from './tracking.js'; // Ü1.8: GRIDUNIT
 import { shxEnabled, layoutShx, mappedTtf } from './shx/registry.js'; // u2-9-shx-font: tek çizgili SHX yazısı
 
@@ -120,7 +121,7 @@ export class Renderer {
       if (V.tw) { ctx.translate(X(c.x), Y(c.y)); ctx.rotate(-V.tw); ctx.translate(-X(c.x), -Y(c.y)); }
       // PSLTSCALE=1: pencere içindeki çizgi tipi desenleri kâğıt birimiyle (pencere ölçeğinden bağımsız)
       // anno/annoscale: ek açıklamalı nesneler pencere ölçeğinde (görüntü dönüşümü; belge değişmez)
-      const annoView = annoViewOf(this.doc, { vpN: viewportN(vp, unitMmOf(this.doc)) });
+      const annoView = annoViewOf(this.doc, { vpN: viewportN(vp, unitMmOf(this.doc) / layoutUnitMm(this.doc, L.name)) });
       if (!V.off) withVpLayers(this.doc, vp, () => this.drawTo(ctx, W, H, mv, { ...opts, noClear: true, noGrid: true, noSelection: true, lockFade: !opts.noSelection, darkBg: dark, ltK: this.doc.psltscale === 0 ? 1 : 1 / vs, annoView, cull: V.tw ? V.box : null })); // u2-10a: pencerede donuk / geçersiz kılınan katmanlar
       ctx.restore();
       ctx.save(); ctx.strokeStyle = dark ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.3)'; ctx.setLineDash([4, 3]); ctx.strokeRect(sx0 + 0.5, sy0 + 0.5, sw, sh); ctx.restore();

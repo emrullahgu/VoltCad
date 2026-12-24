@@ -15,6 +15,7 @@ import { piecesOf } from './modify.js';
 import { lumenCalc, LUX_PRESETS } from './lighting.js';
 import { plotPdf, plotPdfMulti, PAPERS } from './pdf.js';
 import { layoutPage } from './plot/layoutpage.js';
+import { layoutUnitMm } from './plot/pagesetup.js';
 import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
 import { frameEntities, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
@@ -1152,12 +1153,12 @@ function closeDrawing() {
 }
 
 // ---------- Görünüm pencereleri ve yeni pafta ----------
-const unitMmModel = () => unitToMeter(doc.units) * 1000;
+const unitMmModel = (L = doc.layouts?.[app.layoutIndex]) => (unitToMeter(doc.units) * 1000) / (L ? layoutUnitMm(doc, L.name) : 1); // 1 model birimi kaç kâğıt birimi (paftada mm ya da inç)
 /** Paftadaki antetin ÖLÇEK alanını pencere ölçeklerinden günceller (alan boşsa ya da önceden otomatik yazıldıysa) */
 function updateTitleScale(L) {
   const pd = L._doc || (L === doc.layouts[app.layoutIndex] ? editor.doc : null);
   const list = pd ? pd.order.map((id) => ({ it: pd.items.get(id), e: pd.items.get(id).e })) : L.entities.map((e) => ({ e }));
-  const txt = scaleText(L.viewports, unitMmModel());
+  const txt = scaleText(L.viewports, unitMmModel(L));
   for (const { e, it } of list) {
     const a = autoScaleAttrib(e); // boş/otomatik ÖLÇEK; canlı alan (FIELD) taşıyan atlanır
     if (!a) continue;

@@ -5,6 +5,7 @@ import { buildClip, planPaste } from './clipboard/clip.js';
 import { userBlocks, blockDeps } from './block/core.js';
 import { dsState } from './dimstyle.js';
 import { isXrefBlock } from './xref.js';
+import { docPageSetups, setCurrentPageSetup } from './plot/pagesetup.js';
 import { t, N_ } from './i18n.js';
 
 /** İçerik türleri (DesignCenter ağacındaki sıra) */
@@ -109,15 +110,23 @@ function copyLayout(dst, src, L, name) {
   const ents = L._doc ? L._doc.order.map((id) => L._doc.items.get(id)?.e).filter(Boolean) : L.entities || [];
   const clip = ents.length ? clipOf(src, ents) : null;
   let list = [];
+  const hk = (h) => String(h ?? '').replace(/^0+/, '').toUpperCase(), moved = new Map(); // kaynak tutamaç → kopyanın tutamacı
   if (clip) {
     const plan = planPaste(dst, { ...clip, units: dst.units }); // kâğıt mm'dir: çizim birimine göre ölçeklenmez
     put(dst.ltypes, plan.ltypes); put(dst.textStyles, plan.textStyles); put(dst.layers, plan.layers); put(dst.blocks, plan.blocks);
     for (const e of plan.ents) delete e._srcUid;
     list = plan.ents;
+    if (list.length === ents.length) ents.forEach((e, i) => { if (e.handle && list[i].handle) moved.set(hk(e.handle), list[i].handle); });
   }
   const extra = structuredClone(Object.fromEntries(Object.entries(L).filter(([k]) => !['name', 'tab', 'entities', 'viewports', '_doc', 'uid', 'handle', 'br', '_vcReport'].includes(k))));
   const vps = structuredClone(L.viewports || []).map((v) => { for (const k of ['uid', 'handle', 'ownerBlockRecordSoftId', 'frozenLayers']) delete v[k]; return v; });
+  for (const v of vps) if (v.clippingBoundaryId) { // VPCLIP sınırı kopyadaki nesnedir; eski tutamaç bu çizimde başka bir nesneyi gösterebilir
+    const h = moved.get(hk(v.clippingBoundaryId));
+    if (h) v.clippingBoundaryId = h; else { delete v.clippingBoundaryId; v.statusBitFlags &= ~0x10000; }
+  }
   dst.layouts = [...(dst.layouts || []), { ...extra, name, tab: (dst.layouts || []).length + 1, entities: list, viewports: vps }];
+  const ps = docPageSetups(src).current[L.name];
+  if (ps) setCurrentPageSetup(dst, name, ps); // sayfa ayarı paftayla gelir (kâğıt, ölçek, stil tablosu)
   for (const v of vps) if (v.layer && findCi(dst.layers.keys(), v.layer) == null) dst.layers.set(v.layer, structuredClone(src.layers.get(v.layer) || { name: v.layer, color: '#ffffff', off: false, frozen: false, locked: false }));
 }
 

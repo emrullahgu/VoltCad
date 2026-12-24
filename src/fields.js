@@ -11,6 +11,7 @@
 import { tameAngle } from './angle.js'; // Ü7
 import { entityAreaInfo, bulgePolyInfo, ellipseArcLength } from './measuregeom.js';
 import { unitToMeter } from './calc.js';
+import { layoutUnitMm } from './plot/pagesetup.js';
 import { decodeAppName } from './dxfcompat.js';
 import { t, numLocale, getOutLang } from './i18n.js';
 
@@ -626,7 +627,7 @@ export function contextFor(modelDoc, sp, base = {}, extra = {}) {
     now: new Date(), file: { name: modelDoc.name || '', path: null }, project: {}, custom: {}, login: '',
     ...base, ...extra, units: modelDoc.units ?? 4,
     sheet: sp.layout ? { name: sp.layout.name, number: sp.index + 1, count: n } : { name: 'Model', number: '', count: n },
-    scales: sp.layout ? viewportScales(sp.layout.viewports, unitMm) : [],
+    scales: sp.layout ? viewportScales(sp.layout.viewports, unitMm / layoutUnitMm(modelDoc, sp.layout.name)) : [],
   };
 }
 

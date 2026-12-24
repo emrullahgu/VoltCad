@@ -61,6 +61,9 @@ sınırı (340 + bayrak 0x10000), kapalı pencere (0x20000) ve pencere çerçeve
 - Tarama çizgileri nesne / katman kalınlığıyla basılır. Kâğıtta 0,05 mm'den sık tarama dolu alan olur; çok büyük taramanın yalnız
   görünen çizgileri üretilir. Genişlikli polyline düz uçlu ve gönyeli köşelidir; blok ölçeği genişliği
   de ölçekler. Nokta işaretleri PDMODE / PDSIZE'a uyar.
+- Çizilecek nesne yoksa PUBLISH boş sayfa üretir. LTSCALE ve PSLTSCALE pafta açıkken de çizimin tümünü etkiler.
+- İnç kâğıtlı paftada pencere ölçeği, antet ölçeği ve ek açıklama boyu ekranda da kâğıt birimine göre hesaplanır.
+- Tasarım merkezinden alınan pafta sayfa ayarını ve kırpma sınırını (VPCLIP) korur.
 - 5080 mm'den uzun sayfalarda PDF `/UserUnit` kullanır (PDF 1.6): ölçü gerçek kalır.
 
 ### Vektörel yazdırma
