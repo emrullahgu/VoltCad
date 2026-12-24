@@ -86,7 +86,7 @@ export function genLoadsFromPanels(list) {
 // ---------------- Görünüm ----------------
 /** Çevrilmiş cümlede \u0001 işaretinin yerine kalın değer koyar (cümleyi bölmeden satır içi biçim) */
 const boldIn = (h, s, val) => { const i = s.indexOf('\u0001'); return i < 0 ? [s, ' ', h('b', {}, val)] : [s.slice(0, i), h('b', {}, val), s.slice(i + 1)]; };
-const WARN = 'color:#c98a00';
+const WARN = 'color:var(--warn)';
 const KIND = { cable: N_('Kablolar'), device: N_('Çıkış cihazları'), feeder: N_('Kök besleme kabloları'), main: N_('Ana şalterler'), bus: N_('Baralar'), trafo: N_('Trafo') };
 
 function view(focus = null) {
@@ -229,7 +229,7 @@ function resultNodes(A, { update, build }) {
     out.push(h('div', { class: 'muted', style: 'font-size:11px' }, `PVF = ${fmt(C.pvf, 3)}; A = ce·Tenerji·PVF, B = ce·T·LLF·β²·PVF`));
     out.push(h('div', { style: 'overflow:auto' }, h('table', { class: 'count-table', 'data-loss': 'toc', style: 'font-size:11px' },
       h('thead', {}, h('tr', {}, ...['#', t('Ad'), 'β %', 'A /kW', 'B /kW', 'A·P0', 'B·Pk', 'TOC', t('Fark'), 'η %', 'PEI %', tc('trafo verimlilik', 'Kademe')].map((x) => h('th', {}, x)))),
-      h('tbody', {}, ...C.rows.map((r) => (r.ok ? h('tr', { style: r.rank === 1 ? 'font-weight:700' : r.overload ? 'opacity:.55' : '' },
+      h('tbody', {}, ...C.rows.map((r) => (r.ok ? h('tr', { style: r.rank === 1 ? 'font-weight:700' : r.overload ? 'opacity:max(.55, var(--dim-min))' : '' },
         h('td', {}, r.rank ?? (r.overload ? t('aşırı') : '')), h('td', {}, r.name), h('td', {}, fmt(r.beta * 100, 0)), h('td', {}, fmt(r.A, 0)), h('td', {}, fmt(r.B, 0)),
         h('td', {}, fmt(r.capP0, 0)), h('td', {}, fmt(r.capPk, 0)), h('td', {}, fmt(r.TOC, 0)), h('td', {}, r.delta == null ? '' : fmt(r.delta, 0)),
         h('td', {}, fmt(r.eta * 100, 2)), h('td', {}, r.pei == null ? '—' : fmt(r.pei * 100, 3)), h('td', {}, r.tier ? tierText(r.tier, fmt) : '—'))

@@ -16,6 +16,7 @@ import { PACK, setTxInputResolver } from '../rules/mvcable.js';
 import SAMPLES from '../../data/mvcable/ornek-kablolar-kurgusal.json' with { type: 'json' };
 // t yerel değişken adlarıyla çakışmasın diye tUi; iec60287 etiketleri N_ işaretli kaynak metindir
 import { t as tUi, tOut as tOutDoc } from '../i18n.js';
+import { isLightTheme } from '../ui/theme.js';
 const tLabels = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, tUi(v)]));
 import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { tData } from '../i18n-data.js';
@@ -213,7 +214,7 @@ function txEditor(h, st, rebuild) {
     const r = simulateCycle(I);
     out.replaceChildren();
     if (!r.ok) { out.append(h('div', { class: 'bad' }, ...r.errors.map((e) => h('div', {}, e)))); return; }
-    const box = h('div', {}, svgNode(agingChartSvg(r)));
+    const box = h('div', {}, svgNode(agingChartSvg(r, { dark: !isLightTheme() })));
     const tr = (a, b, cls) => h('tr', {}, h('td', {}, a), h('td', { style: 'text-align:right', class: cls || '' }, b));
     out.append(box, h('table', { class: 'count-table', style: 'font-size:11px', 'data-tx': 'sum' }, h('tbody', {},
       I._scaled ? tr(t('Profil ölçeği'), t('tepe {Spk} kVA / Sr {Sr} kVA → K_tepe = {K}', { Spk: fmt(I._scaled.Spk, 0), Sr: fmt(I._scaled.Sr, 0), K: fmt(r.Kmax, 3) })) : tr('K_tepe', fmt(r.Kmax, 3)),

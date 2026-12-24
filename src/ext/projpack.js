@@ -176,7 +176,7 @@ async function run() {
       h('option', { value: 'zip', selected: pref.out === 'zip' }, t('Yalnız ZIP (klasörlü dosyalar)')),
       h('option', { value: 'pdf', selected: pref.out === 'pdf' }, t('Yalnız birleşik PDF (dizinli, yer imli)')));
     const secLabel = new Map(PACK_SECTIONS.map((s) => [s.key, s.label]));
-    const list = h('div', { style: 'max-height:38vh;overflow:auto' }, ...parts.map((x) => h('label', { class: 'chk', title: x.reason, style: x.ok ? '' : 'opacity:.55' },
+    const list = h('div', { style: 'max-height:38vh;overflow:auto' }, ...parts.map((x) => h('label', { class: 'chk', title: x.reason, style: x.ok ? '' : 'opacity:max(.55, var(--dim-min))' },
       h('input', { type: 'checkbox', checked: sel.has(x.part.key), disabled: !x.ok, onchange: (e) => { if (e.target.checked) sel.add(x.part.key); else sel.delete(x.part.key); } }),
       `${t(secLabel.get(x.part.section) || 'Diğer')} · ${x.part.label}`, x.ok ? null : h('span', { class: 'muted' }, ` — ${x.reason}`))));
     const ok = () => {

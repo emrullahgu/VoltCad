@@ -89,7 +89,7 @@ try {
 } catch (err) { console.warn('Pano yerleşimi kural paketi kaydedilemedi', err); }
 
 // ---------------- görünüm ----------------
-const SEV_STYLE = { error: 'color:#c0392b', dimfail: 'color:#c0392b', warning: 'color:#c98a00', info: 'color:var(--muted)', unchecked: 'color:var(--muted)' };
+const SEV_STYLE = { error: 'color:var(--danger)', dimfail: 'color:var(--danger)', warning: 'color:var(--warn)', info: 'color:var(--muted)', unchecked: 'color:var(--muted)' };
 // out: true → belgenin çıktı dili (rapor), false → arayüz dili
 const sevText = (sev, out = false) => {
   const m = out

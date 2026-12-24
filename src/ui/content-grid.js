@@ -10,7 +10,7 @@ const CSS = `
 .cg:focus-visible { border-color: var(--accent); }
 .cg-i { box-sizing: border-box; padding: 3px; cursor: pointer; display: flex; flex-direction: column; align-items: center; overflow: hidden; border: 1px solid transparent; border-radius: 5px; font-size: 11px; text-align: center; user-select: none; }
 .cg-i:hover { background: var(--bg3); }
-.cg-i.sel { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.cg-i.sel { background: var(--sel); }
 .cg:focus-visible .cg-i.focus, .cg-i.focus.sel { border-color: var(--accent); }
 .cg-p { flex: 1; min-height: 0; display: grid; place-items: center; color: var(--fg); position: relative; }
 .cg-p svg { max-width: 100%; max-height: 100%; }

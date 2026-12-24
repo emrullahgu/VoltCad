@@ -52,8 +52,8 @@ function injectStyle() {
   st.textContent = `
 .status .st-lock { cursor: pointer; padding: 0 6px; border-radius: 3px; font-weight: 600; }
 .status .st-lock.hidden { display: none; }
-.status .st-lock.held { color: var(--accent); }
-.status .st-lock.ro { color: #fff; background: var(--danger, #d64545); }
+.status .st-lock.held { color: var(--link); }
+.status .st-lock.ro { color: #fff; background: #b3261e; }
 .status .st-lock.off { color: var(--accent2); }
 .dlg .co-table { border-collapse: collapse; margin: 6px 0; font-size: 12px; }
 .dlg .co-table th, .dlg .co-table td { border-bottom: 1px solid var(--line); padding: 3px 10px 3px 0; text-align: left; }

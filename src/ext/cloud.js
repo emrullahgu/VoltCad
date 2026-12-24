@@ -490,7 +490,7 @@ async function sharesListFlow(projectId) {
       f.append(h('h2', {}, t('Paylaşım bağlantıları')),
         list.length ? h('table', { class: 'tbl', style: 'width:100%;font-size:12px' },
           h('thead', {}, h('tr', {}, h('th', {}, t('Oluşturma')), h('th', {}, t('Son geçerlilik')), h('th', {}, t('Sürüm')), h('th', {}, t('İndirme')), h('th', {}, ''))),
-          h('tbody', {}, ...list.map((s) => h('tr', { style: s.expired ? 'opacity:.55' : '' },
+          h('tbody', {}, ...list.map((s) => h('tr', { style: s.expired ? 'opacity:max(.55, var(--dim-min))' : '' },
             h('td', {}, fmtTime(s.createdAt)), h('td', {}, fmtTime(s.expiresAt) + (s.expired ? ' ' + t('(doldu)') : '')), h('td', {}, s.rev == null ? t('son') : String(s.rev)),
             h('td', {}, `${s.downloads}${s.maxDownloads ? ' / ' + s.maxDownloads : ''}${s.password ? ' · ' + t('parolalı') : ''}`),
             h('td', {}, label(btn(h, '', () => { resolve({ type: 'revoke', id: s.id }); close(); }), t('Kaldır')))))))

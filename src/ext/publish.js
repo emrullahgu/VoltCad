@@ -207,7 +207,7 @@ async function openPublish() {
         const names = Object.entries(docPageSetups(s.src === 'file' ? S.docs.get(s.file)?.doc : cur).named).filter(([, x]) => isModelSetup(x) === (s.layout == null)).map(([k]) => k);
         if (su.named && !names.includes(su.named)) names.push(su.named);
         const setupSel = sel([['', t('<Paftanın ayarı>')], ...names.map((k) => [k, k])], su.named || '', (v) => { set({ named: v }); });
-        return h('tr', { style: missing ? 'opacity:.6' : '' },
+        return h('tr', { style: missing ? 'opacity:max(.6, var(--dim-min))' : '' },
           h('td', {}, h('input', { type: 'checkbox', checked: !!s.include, title: t('Yayınlanır'), onchange: (e) => { s.include = e.target.checked; } })),
           h('td', {}, h('input', { type: 'text', value: s.label, style: 'width:100%', 'aria-label': t('Sayfa adı'), oninput: (e) => { s.label = e.target.value.slice(0, 200); } })),
           h('td', { title: s.src === 'file' ? fileOfKey(s.file) : curName }, `${s.src === 'file' ? baseOf(s.file) : baseOf(curName)}${missing ? ' ⚠' : ''} · ${s.layout == null ? t('Model') : s.layout}`),

@@ -79,7 +79,7 @@ export const REVIEW_ALLOW = Object.freeze([
   'appupdate',
   // Ü5.1 dock.js: palet düzeni, temiz ekran (yalnız arayüz; belgeyi değiştirmez)
   'cleanscreenon', 'cleanscreenoff', 'cleanscreen', 'commandline', 'commandlinehide', 'hidepalettes', 'showpalettes', 'propertiesclose',
-  'layerclose', 'toolpalettesclose', 'adcclose', 'qcclose', 'blockspaletteclose', 'modules', 'dockreset',
+  'layerclose', 'toolpalettesclose', 'adcclose', 'qcclose', 'blockspaletteclose', 'modules', 'dockreset', 'palettetransparency',
   // Ü5.2 workspace.js: çalışma alanı (yalnız arayüz düzeni; profil dosyası çizim verisi içermez)
   'workspace', 'wssave', 'wssavecl', 'wssettings', 'wsreset', 'wsexport', 'wsimport', 'sv_wscurrent', 'sv_wsautosave',
   // Ü5.4 menus.js: menü çubuğu, şerit ve palet açma (yalnız arayüz; palet içindeki düzenleme belge korumasıyla engellenir)

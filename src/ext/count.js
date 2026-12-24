@@ -241,7 +241,7 @@ function renderPalette(el) {
       ...o.attrs.map((tv) => h('td', {}, x.attrs[tv] || '—')),
       o.byLayer ? h('td', {}, x.layer) : null,
       h('td', { class: 'n' }, fmtCount(x.count), x.nested && x.top ? h('small', { class: 'muted', title: t('iç içe') }, t(' ({n} iç)', { n: fmtCount(x.nested) })) : x.nested ? h('small', { class: 'muted' }, t(' (iç)')) : null),
-      h('td', { title: warn, style: 'color:#ff6b6b' }, warn ? '⚠' : ''));
+      h('td', { title: warn, style: 'color:var(--danger)' }, warn ? '⚠' : ''));
       table.append(tr);
     }
     if (!rows.length) table.append(h('tr', {}, h('td', { colspan: String(3 + o.attrs.length + (o.byLayer ? 1 : 0)), class: 'muted' }, r.rows.length ? t('Süzgeçle eşleşen satır yok') : t('Kapsamda blok yok'))));

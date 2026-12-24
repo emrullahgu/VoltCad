@@ -35,6 +35,10 @@ Bütün paletler gruplu ve aramalı bir listededir: çizim paletleri, elektrik h
 
 Bir yığının bütün paletleri kapatılıp yeniden açılırsa aynı yerde, aynı sekme sırasıyla ve aynı kiple (sabit, otomatik gizli, küçük) yine tek yığında toplanır.
 
+### Saydamlık (`PALETSAYDAMLIK`)
+
+Palet menüsünden **Saydamlık…** paletin normal ve üstüne gelince görünürlüğünü ayarlar; altındaki çizim görünür. Değişiklik hemen izlenir, **Vazgeç** geri alır. Klavye odağı paletteyken de üstüne gelince değeri geçerlidir. **Tüm paletlere uygula** ve **Tüm palet saydamlıklarını kapat** AutoCAD'deki gibidir. Komut (`PALETTETRANSPARENCY`) bütün paletleri birlikte ayarlar; sürgülere dokunulmadıkça palet başına ayarlar korunur. Ayar palet düzeniyle ve çalışma alanlarıyla saklanır. Sistemde yüksek kontrast seçiliyse uygulanmaz.
+
 ### Kısayollar ve komutlar
 
 | Tuş (web) | İş | Komut |
@@ -73,7 +77,7 @@ Nesne seçilince, Katmanlar ya da Modüller öndeyse Özellikler öne gelir; **Y
 
 - Yüzen paletler uygulama penceresinin dışına (ikinci ekrana) çıkarılamaz.
 - Sol araç çubuğu ile üst çubuk palet değildir, taşınmaz. Menü çubuğu ve şerit: [menuler.md](menuler.md).
-- Paletlerde saydamlık ayarı yok.
+- Saydamlık yalnız yüzen ve şeritten açılan paletlerde uygulanır; en az görünürlük %20'dir. Saydam palette yazı kontrastı alttaki çizime bağlıdır.
 - Komut geçmişi (F2) ayrı penceredir, palet değildir.
 
 ## Geliştirici için

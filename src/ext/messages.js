@@ -7,7 +7,7 @@ import { R, onFindings, runCheck, ignore, unignore, findingEnts, exportCsv, isLi
 import { t, tn, numLocale } from '../i18n.js';
 
 const MAX_ROWS = 400;
-const SEV_COLOR = { error: 'var(--danger, #d32f2f)', dimfail: '#c2410c', warning: '#e0a030', info: 'var(--muted, #888)', unchecked: '#7c6fd0' };
+const SEV_COLOR = { error: 'var(--danger, #d32f2f)', dimfail: 'var(--dimfail)', warning: 'var(--warn)', info: 'var(--muted, #888)', unchecked: 'var(--unchecked)' };
 const SEV_MARK = { error: '●', dimfail: '◆', warning: '▲', info: 'ℹ', unchecked: '?' };
 
 /** Palet süzgeci (oturumluk; şiddet seçimi tarayıcıda saklanır) */
@@ -107,7 +107,7 @@ function render(el) {
   const rows = vis.slice(0, MAX_ROWS).map((f) => {
     const where = [f.refs.panel, f.refs.circuit].filter((x) => x != null).join('/');
     const sel = F.selected === f.id;
-    return h('tr', { title: `${f.code}${f.clause ? ' · ' + f.clause : ''}${f.fix ? t('\nÖneri: {fix}', { fix: f.fix }) : ''}\n${f.id}`, style: `cursor:pointer;${sel ? 'background:var(--sel, rgba(80,140,255,.15))' : ''}${f.state !== 'open' ? ';opacity:.6' : ''}`, onclick: () => goTo(f) },
+    return h('tr', { title: `${f.code}${f.clause ? ' · ' + f.clause : ''}${f.fix ? t('\nÖneri: {fix}', { fix: f.fix }) : ''}\n${f.id}`, style: `cursor:pointer;${sel ? 'background:var(--sel, rgba(80,140,255,.15))' : ''}${f.state !== 'open' ? ';opacity:max(.6, var(--dim-min))' : ''}`, onclick: () => goTo(f) },
       h('td', { style: `color:${SEV_COLOR[f.severity]};width:1%;white-space:nowrap`, title: SEVERITY_TR[f.severity] }, SEV_MARK[f.severity]),
       h('td', { style: 'white-space:normal;font-family:inherit' },
         h('div', {}, f.message),

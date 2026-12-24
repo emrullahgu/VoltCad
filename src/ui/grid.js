@@ -671,14 +671,14 @@ const CSS = `
 .vg-c.ed.s{background:rgba(160,170,120,.35)}
 .vg-c.a{outline:2px solid var(--accent,#4a8cff);outline-offset:-2px}
 .vg-g{flex:none;box-sizing:border-box;padding:0 4px;text-align:right;color:var(--muted,#9aa3ad);border-right:1px solid var(--line,#444);border-bottom:1px solid var(--line2,rgba(128,128,128,.25));cursor:pointer;background:var(--bg2,#262b33);user-select:none}
-.vg-g.dirty{color:#e0a800;font-weight:700}
+.vg-g.dirty{color:var(--accent2);font-weight:700}
 .vg-edit{position:absolute;z-index:3;box-sizing:border-box;margin:0;border:2px solid var(--accent,#4a8cff);font:inherit;padding:0 4px;background:var(--bg,#1e2228);color:inherit}
-.vg-edit.bad{border-color:#e5484d}
+.vg-edit.bad{border-color:var(--danger)}
 .vg-status{flex:none;display:flex;gap:12px;padding:2px 6px;border-top:1px solid var(--line,#444);font-size:11px;color:var(--muted,#9aa3ad);white-space:nowrap;overflow:hidden}
-.vg-status .err{color:#e5484d}
-.vg-cl{opacity:.55;font-weight:400;font-size:10px;margin-right:3px}
+.vg-status .err{color:var(--danger)}
+.vg-cl{color:var(--muted);font-weight:400;font-size:10px;margin-right:3px}
 .vg-c.fx{box-shadow:inset 3px 0 0 rgba(74,140,255,.55)}
-.vg-c.fe{color:#e5484d}
+.vg-c.fe{color:var(--danger)}
 .vg-kb{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;padding:0;border:0;resize:none;overflow:hidden;pointer-events:none}
 `;
 function ensureStyle(doc) {
@@ -723,7 +723,7 @@ export function createGrid(host, model, opt = {}) {
     const w = widths();
     const so = (k) => { const i = model.sort.findIndex((s) => s.key === k); if (i < 0) return ''; return `${model.sort[i].dir === 'asc' ? '▲' : '▼'}${model.sort.length > 1 ? i + 1 : ''}`; };
     head.innerHTML = (GUT ? `<div class="vg-h" style="width:${GUT}px;cursor:default" title="${esc(t('Satır'))}">#</div>` : '') + model.columns.map((c, i) =>
-      `<div class="vg-h${c.readOnly === true ? ' ro' : ''}" data-c="${i}" style="width:${w[i]}px" title="${esc(c.title || c.label || c.key)}${c.readOnly === true ? ' ' + esc(t('(salt okunur)')) : ''} — ${esc(t('tıkla: sırala, Shift+tıkla: ikincil sıralama'))}">${opt.colLabel ? `<span class="vg-cl">${esc(opt.colLabel(i))}</span>` : ''}${esc(c.label || c.key)}${c.unit ? ` <span style="opacity:.6">[${esc(c.unit)}]</span>` : ''}<span class="so">${so(c.key)}</span><span class="rz" data-rz="${i}"></span></div>`).join('');
+      `<div class="vg-h${c.readOnly === true ? ' ro' : ''}" data-c="${i}" style="width:${w[i]}px" title="${esc(c.title || c.label || c.key)}${c.readOnly === true ? ' ' + esc(t('(salt okunur)')) : ''} — ${esc(t('tıkla: sırala, Shift+tıkla: ikincil sıralama'))}">${opt.colLabel ? `<span class="vg-cl">${esc(opt.colLabel(i))}</span>` : ''}${esc(c.label || c.key)}${c.unit ? ` <span style="opacity:max(.6, var(--dim-min))">[${esc(c.unit)}]</span>` : ''}<span class="so">${so(c.key)}</span><span class="rz" data-rz="${i}"></span></div>`).join('');
     // süzgeç satırı (değerler korunur)
     const old = new Map([...frow.querySelectorAll('input')].map((x) => [x.dataset.k, x]));
     frow.replaceChildren();

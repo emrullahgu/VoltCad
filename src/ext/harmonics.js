@@ -8,6 +8,7 @@ import {
 import { linePath } from '../editor.js';
 import { calcInputChanged } from './findings.js';
 import { t, tn } from '../i18n.js';
+import { isLightTheme } from '../ui/theme.js';
 
 const KEY = 'harmonics';
 let fallback = null;
@@ -21,7 +22,7 @@ export function hmState() {
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } calcInputChanged(); }, 300); };
 
-const WARN = 'color:#c98a00';
+const WARN = 'color:var(--warn)';
 const NOTE = t('Hesap kararlı durum tahminidir; IEEE 519 sınırları PCC\'de ölçümle (istatistiksel) değerlendirilir. Varsayılan değerler (400 V, 1000 kVA / %6 trafo, ideal 6 darbeli 500 A yük) yalnız örnek girdidir — proje verinizi girin. İdeal konvertör spektrumu teoridir; gerçek spektrum üretici verisi veya ölçümle girilmelidir (tablo / CSV). IL, R/X, PEC-R, PLL-R kullanıcı girdisidir.');
 
 /** SVG metnini DOM düğümüne çevirir (innerHTML kullanmadan) */
@@ -31,6 +32,7 @@ function svgNode(str) {
 }
 
 // ---------------- Form ----------------
+const chartTheme = () => (isLightTheme() ? 'light' : 'dark');
 function formView(st, { onChange, labelW = '45%' }) {
   const { h } = getHost();
   const wrap = h('div', { class: 'hm-form' });
@@ -244,7 +246,7 @@ registerCalc({
       const r = analyze(st);
       res.replaceChildren(...resultNodes(r));
       if (structural !== false) {
-        charts.replaceChildren(...(r.ok ? [svgNode(spectrumSvg(r, { width: 420, height: 230 })), svgNode(impedanceSvg(r, { width: 420, height: 230 }))] : []));
+        charts.replaceChildren(...(r.ok ? [svgNode(spectrumSvg(r, { theme: chartTheme(), width: 420, height: 230 })), svgNode(impedanceSvg(r, { theme: chartTheme(), width: 420, height: 230 }))] : []));
         dl.replaceChildren(r.ok ? downloads(r) : '');
       }
     };
@@ -285,7 +287,7 @@ async function openDialog() {
         const r = analyze(st);
         res.replaceChildren(...resultNodes(r));
         if (structural !== false) {
-          charts.replaceChildren(...(r.ok ? [svgNode(spectrumSvg(r)), svgNode(impedanceSvg(r))] : []));
+          charts.replaceChildren(...(r.ok ? [svgNode(spectrumSvg(r, { theme: chartTheme() })), svgNode(impedanceSvg(r, { theme: chartTheme() }))] : []));
           tableBox.replaceChildren(...(r.ok ? [allChk, harmonicTable(r, all)] : []));
           dl.replaceChildren(r.ok ? downloads(r) : '');
         }

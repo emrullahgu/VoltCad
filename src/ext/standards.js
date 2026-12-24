@@ -197,7 +197,7 @@ async function checkDialog() {
           msg(tn('{n} nesne seçildi ({v} {v1})', ids.length, { v: KIND_LABEL[p.kind], v1: p.kind === 'dimension' ? '' : p.name }));
           done();
         }, 'btn small', { title: t('Bu sorunu taşıyan model nesnelerini seç') });
-        return h('tr', { style: p.ignored ? 'opacity:.55' : '' },
+        return h('tr', { style: p.ignored ? 'opacity:max(.55, var(--dim-min))' : '' },
           h('td', {}, KIND_LABEL[p.kind]),
           h('td', {}, p.kind === 'dimension' ? t('{count} ölçü', { count: p.count }) : p.name),
           h('td', {}, p.code === 'name' ? h('span', {}, t('Standart dışı ad'), p.reason ? h('div', { class: 'muted' }, t('öneri: {reason}', { reason: p.reason })) : null)

@@ -39,7 +39,7 @@ const fv = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : String(+
 const fA = (I, out = false) => (I == null || !isFinite(I) ? '—' : I >= 1000 ? `${fmtNum(I / 1000, 2, out ? { lang: getOutLang() } : {})} kA` : `${Math.round(I)} A`);
 const pickFile = (accept) => new Promise((res) => { const i = getHost().h('input', { type: 'file', accept }); i.onchange = () => res(i.files[0] || null); i.click(); });
 async function readText(accept = '.csv,.txt,.tsv') { const f = await pickFile(accept); return f ? { name: f.name, text: await f.text() } : null; }
-const OKS = 'color:#1a7f37', BADS = 'color:var(--danger,#cf222e)', WARNS = 'color:#c98a00';
+const OKS = 'color:var(--ok)', BADS = 'color:var(--danger,#cf222e)', WARNS = 'color:var(--warn)';
 // durum etiketleri: arayüzde t(), PDF / raporda tOut() ile gösterilir
 const STATUS = { ok: [N_('UYGUN'), OKS], bad: [N_('UYGUN DEĞİL'), BADS], unchecked: [N_('DOĞRULANMALI'), WARNS] };
 const statusOut = (s) => (STATUS[s] ? tOut(STATUS[s][0]) : '');

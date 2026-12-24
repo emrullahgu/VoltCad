@@ -155,7 +155,7 @@ function renderPalette(el) {
     const walk = (n, depth) => {
       const info = [n.desc, n.sheets.length ? tn('{n} sayfa', n.sheets.length) : '', subtreeDevices(n) ? tn('{n} cihaz', subtreeDevices(n)) : ''].filter(Boolean).join(' · ');
       const row = h('div', { class: 'row', style: `margin-left:${12 + depth * 14}px;align-items:center;gap:6px;cursor:pointer`, title: t('Düzenle'), onclick: () => nodeDialog(pre, n) },
-        h('code', {}, `${pre}${n.code}`), h('span', { class: 'muted' }, info), n.declared ? null : h('span', { style: 'color:#ef6c00', title: t('Sayfa ya da cihazda kullanılıyor, yapı listesinde tanımlı değil') }, t('tanımsız')));
+        h('code', {}, `${pre}${n.code}`), h('span', { class: 'muted' }, info), n.declared ? null : h('span', { style: 'color:var(--warn)', title: t('Sayfa ya da cihazda kullanılıyor, yapı listesinde tanımlı değil') }, t('tanımsız')));
       treeBox.append(row);
       for (const s of n.sheets) treeBox.append(h('div', { style: `margin-left:${26 + depth * 14}px;cursor:pointer`, class: 'muted', title: t('Paftaya git'), onclick: () => gotoSheet(s) }, `▸ ${s}`));
       for (const c of n.children) walk(c, depth + 1);
@@ -175,8 +175,8 @@ function renderPalette(el) {
   const sortSel = h('select', { onchange: () => mutateData(t('Sayfa sırası'), (w) => { w.dt = { ...w.dt, pageSort: sortSel.value }; }) },
     h('option', { value: 'tab', selected: d.dt?.pageSort !== 'structure' }, t('Sekme sırası')), h('option', { value: 'structure', selected: d.dt?.pageSort === 'structure' }, t('Yapı + sayfa no')));
   const warn = [];
-  for (const c of conflicts) warn.push(h('div', { style: 'color:#d32f2f' }, t('Aynı sayfa tanımı {key}: {names}', { key: c.key, names: c.names.join(', ') })));
-  if (orphans.length) warn.push(h('div', { style: 'color:#ef6c00' }, t('Paftası olmayan sayfa kaydı: {list}', { list: orphans.join(', ') }) + ' ',
+  for (const c of conflicts) warn.push(h('div', { style: 'color:var(--danger)' }, t('Aynı sayfa tanımı {key}: {names}', { key: c.key, names: c.names.join(', ') })));
+  if (orphans.length) warn.push(h('div', { style: 'color:var(--warn)' }, t('Paftası olmayan sayfa kaydı: {list}', { list: orphans.join(', ') }) + ' ',
     btn(t('Temizle'), t('Paftası silinmiş sayfa kayıtlarını sil'), () => mutateData(t('Sayfa kaydı temizle'), (w) => { for (const o of orphans) renameSheet(w, o, null); }))));
 
   // cihaz özeti
@@ -246,11 +246,11 @@ function nodeDialog(pre, node) {
     const ok = () => {
       const c = code.value.trim();
       const p = parseRefdes(pre + c.replace(/^[=+&]+/, ''));
-      if (!c || !p.ok) { msg.textContent = p.errors.map((x) => x.text).join('; ') || t('Kod girin'); msg.style.color = '#d32f2f'; return; }
+      if (!c || !p.ok) { msg.textContent = p.errors.map((x) => x.text).join('; ') || t('Kod girin'); msg.style.color = 'var(--danger)'; return; }
       const done = mutateData(node ? t('Yapı: {code}', { code: pre + node.code }) : t('Yapı: {code} ekle', { code: pre + c }), (w) => {
         if (node && node.code !== (p.aspects[pre] || []).join('.')) {
           const r = renameNode(w, pre, node.code, c);
-          if (!r.ok) { msg.textContent = r.error; msg.style.color = '#d32f2f'; return false; }
+          if (!r.ok) { msg.textContent = r.error; msg.style.color = 'var(--danger)'; return false; }
           // cihaz öznitelikleri de yeni kodu izler
           const devs = collectDevices(H.modelDoc, w);
           const nc = (p.aspects[pre] || []).join('.');
@@ -260,7 +260,7 @@ function nodeDialog(pre, node) {
           return per;
         }
         const u = upsertNode(w, pre, c, desc.value);
-        if (!u.ok) { msg.textContent = u.error; msg.style.color = '#d32f2f'; return false; }
+        if (!u.ok) { msg.textContent = u.error; msg.style.color = 'var(--danger)'; return false; }
         if (u.node) u.node.desc = desc.value;
         return undefined;
       });
@@ -324,7 +324,7 @@ async function sheetDialog() {
       for (const [k, inp] of Object.entries(fields)) st[k] = inp.value;
       const p = parseRefdes(Object.values(fields).map((i) => i.value.trim()).join(''));
       preview.textContent = p.ok || !Object.values(fields).some((i) => i.value.trim()) ? t('Sayfa tanımı: {page}', { page: pageDesignation(st, { style: d.style }) }) : t('Hata: {message}', { message: p.errors.map((x) => x.text).join('; ') });
-      preview.style.color = p.ok ? '' : '#d32f2f';
+      preview.style.color = p.ok ? '' : 'var(--danger)';
     };
     for (const i of [no, ...Object.values(fields)]) i.addEventListener('input', upd);
     upd();
@@ -334,7 +334,7 @@ async function sheetDialog() {
         if (!v) continue;
         const pre = Object.keys(ASPECT_KEYS).find((p) => ASPECT_KEYS[p] === k);
         const p = parseRefdes(v.startsWith(pre) ? v : pre + v.replace(/^[=+&-]+/, ''));
-        if (!p.ok || Object.keys(p.aspects).some((x) => x !== pre)) { preview.textContent = t('{aspect}: geçersiz "{value}"', { aspect: ASPECT_NAMES[pre], value: v }); preview.style.color = '#d32f2f'; return; }
+        if (!p.ok || Object.keys(p.aspects).some((x) => x !== pre)) { preview.textContent = t('{aspect}: geçersiz "{value}"', { aspect: ASPECT_NAMES[pre], value: v }); preview.style.color = 'var(--danger)'; return; }
       }
       const out = { pageNo: no.value.trim(), desc: desc.value, type: type.value, rev: rev.value.trim(), useGrid: useGrid.checked, area: area.value, draw: draw.checked, cols: +cols.value, rows: +rows.value, margin: +margin.value || 0 };
       for (const [k, inp] of Object.entries(fields)) out[k] = inp.value.trim();
@@ -469,7 +469,7 @@ async function tagDialog() {
       const v = { dt: dt.value, fn: fnI.inp.value, loc: locI.inp.value };
       const tmp = structuredClone(one);
       const r = applyDeviceTag(tmp, v);
-      if (!r.ok) { msg.textContent = r.errors.join(' · '); msg.style.color = '#d32f2f'; return; }
+      if (!r.ok) { msg.textContent = r.errors.join(' · '); msg.style.color = 'var(--danger)'; return; }
       const own = parseRefdes(`${getTag(tmp, FN_TAG) || ''}${getTag(tmp, LOC_TAG) || ''}`);
       const st = inherit(pageMeta ? sheetStructure(pageMeta) : null, own);
       const prod = getTag(tmp, DT_TAG);
@@ -479,7 +479,7 @@ async function tagDialog() {
       const clash = !!key && devs.some((x) => x.full === key && !(x.doc === doc && x.id === ids[0]));
       const cell = mine[0]?.cell ? cellAddress(mine[0].page.meta, mine[0].cell) : '';
       msg.textContent = full ? t('Tam tanım: {full}', { full }) + (cell ? t('   ·   adres {cell}', { cell }) : '') + (clash ? t('   ·   UYARI: bu tanım başka bir sembolde de var') : '') : t('DT boş: etiket kaldırılır');
-      msg.style.color = clash ? '#ef6c00' : '';
+      msg.style.color = clash ? 'var(--warn)' : '';
     };
     for (const i of [dt, fnI.inp, locI.inp]) i.addEventListener('input', upd);
     upd();
@@ -491,7 +491,7 @@ async function tagDialog() {
       if (!lock.indeterminate) v.lock = lock.checked;
       v.cls = cls.value;
       const r = applyDeviceTag(structuredClone(ents[0]), v);
-      if (!r.ok) { msg.textContent = r.errors.join(' · '); msg.style.color = '#d32f2f'; return; }
+      if (!r.ok) { msg.textContent = r.errors.join(' · '); msg.style.color = 'var(--danger)'; return; }
       resolve(v); close();
     };
     f.append(h('h2', {}, one ? t('Cihaz etiketi — {name}', { name: one.name }) : tn('Cihaz etiketi — {n} sembol', ents.length)),

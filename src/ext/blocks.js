@@ -147,7 +147,7 @@ function payload(doc, name) {
 }
 function previewEl(doc, name, size = 96) {
   const H = getHost();
-  const box = H.h('div', { class: 'vc-blk-prev', style: `width:${size}px;height:${size}px;color:var(--fg, #ddd)` });
+  const box = H.h('div', { class: 'vc-blk-prev', style: `width:${size}px;height:${size}px;color:inherit` });
   try { box.innerHTML = blockPreviewSvg(payload(doc, name), size); } catch { /* çizilemeyen blok */ } // SVG metinleri kaçışlı (palettes.js)
   return box;
 }

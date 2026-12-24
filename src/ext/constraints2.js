@@ -91,7 +91,8 @@ export function diagFor(doc) {
   return c.diag;
 }
 
-const COLORS = { full: '#2e7d32', conflict: '#d32f2f', redundant: '#ef6c00', broken: '#757575' };
+const COLORS = { full: '#2e7d32', conflict: '#d32f2f', redundant: '#ef6c00', broken: '#757575' }; // tuval
+const TEXT_COLORS = { full: 'var(--ok)', conflict: 'var(--danger)', redundant: 'var(--dimfail)', broken: 'var(--muted)' };
 const STATUS_TR = { full: t('tam kısıtlı'), under: t('eksik kısıtlı'), conflict: t('çelişkili'), redundant: t('gereksiz kısıt var'), broken: t('geçersiz başvuru') };
 
 /** Teşhisin tek satır özeti */
@@ -468,7 +469,7 @@ function statusDialog() {
       h('td', {}, CONSTRAINT_LABEL[c.type] || c.type, c.name ? ` (${c.name})` : ''),
       h('td', {}, DIMENSIONAL.has(c.type) ? dimText(c) : ''),
       h('td', {}, constraintDesc(doc, c)),
-      h('td', { style: `color:${COLORS[st] || 'inherit'};font-weight:600` }, STATUS_TR[st] || st),
+      h('td', { style: `color:${TEXT_COLORS[st] || 'inherit'};font-weight:600` }, STATUS_TR[st] || st),
       h('td', {}, h('button', { class: 'btn small', type: 'button', title: t('Nesneleri seç'), onclick: () => { host.editor.sel.clear(); consIds(c).forEach((id) => host.editor.sel.add(id)); host.editor.selectionChanged?.(); host.editor.r.request?.(); } }, t('Seç'))));
   });
   host.openDlg((f, resolve, close) => {
@@ -498,7 +499,7 @@ function paramsDialog() {
   const dlg = host.$?.('#dlg'), prevW = dlg?.style.width;
   if (dlg) dlg.style.width = 'min(860px, calc(100vw - 24px))';
   return host.openDlg((f, resolve, close) => {
-    const err = h('p', { style: 'color:#d32f2f;min-height:1.2em;margin:4px 0' });
+    const err = h('p', { style: 'color:var(--danger);min-height:1.2em;margin:4px 0' });
     const vals = () => { try { return evaluateDoc(doc).values; } catch { return new Map(); } };
     const body = h('tbody');
     const inp = (obj, key, attrs = {}) => h('input', { type: 'text', value: obj[key], style: 'width:100%;box-sizing:border-box', oninput: (ev) => { obj[key] = ev.target.value; }, ...attrs });

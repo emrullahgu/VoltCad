@@ -281,7 +281,7 @@ export function openDataGrid(o = {}) {
     const selCb = h('input', { type: 'checkbox', checked: onlySel || undefined, disabled: selUids.length ? undefined : true });
     const editedCb = h('input', { type: 'checkbox' });
     const applyBtn = h('button', { class: 'btn primary', type: 'button' }, t('Uygula'));
-    const setInfo = (tv, err = false) => { info.textContent = tv || ''; info.style.color = err ? '#e5484d' : ''; };
+    const setInfo = (tv, err = false) => { info.textContent = tv || ''; info.style.color = err ? 'var(--danger)' : ''; };
 
     for (const [k, v] of Object.entries(KIND_LABEL)) kindSel.append(opt(h, k, v, k === kind));
     const fillParams = () => {
