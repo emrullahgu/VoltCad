@@ -362,4 +362,3 @@ registerReportSection((D, ctx = {}) => {
   const cost = computeCost(q.rows, st);
   costSection(D, cost, st);
 });
-});

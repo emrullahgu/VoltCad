@@ -155,7 +155,7 @@ Her eşlenmiş kalem için:
 - Proje paketine CSV'nin yanında XLSX ve PDF de girer (en az bir kalem eşlenmişse).
 
 ## CSV çıktısı (`costCsv`)
-- Biçim: `;` ayraçlı, UTF-8 BOM'lu, ondalık virgüllü, binlik ayraçsız. Türkçe Excel doğrudan açar.
+- Biçim: UTF-8 BOM'lu, binlik ayraçsız; ayraç ve ondalık işareti belge dilinin Excel ayarına göredir (tr `;` ve virgül, en `,` ve nokta). Formül gibi başlayan metin zararsızlaştırılır.
 - Satır sütunları: Kategori, Kalem, Miktar, Birim, Poz No, Poz tanımı, Fiyat listesi, Fire %, Miktar (fire dahil), Fiyat birimi, Birim fiyat, Para birimi, Kur, Tutar, İşçilik, Malzeme, Durum.
 - Ardından kategori toplamları (tutar/işçilik/malzeme/fire payı), pano toplamları, ara toplam, fire payı, işçilik, KDV, genel toplam, kuru girilmeyen tutarlar ve notlar gelir.
 

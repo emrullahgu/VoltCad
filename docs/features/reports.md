@@ -85,7 +85,7 @@ yalnız belge içindir (dosyada JSON yorumu kullanılmaz).
   Gruplamada grup alanı önce sıralanır.
 - **Gruplama**: grup başlığı satırı (`{value}`, `{count}`), isteğe bağlı yeni sayfa, PDF'te alt düzey yer imi, ara toplam.
   Toplam satırının etiketi, ilk toplanan sütundan önceki en geniş metin sütununa yazılır.
-- **Sayfa**: satır yüksekliği sabittir; sayfa başına satır sayısı = ⌊(kâğıt yüksekliği − kenar boşlukları − üst bilgi (7 mm)
+- **Sayfa**: tek satırlık kayıtlarda sayfa başına satır sayısı = ⌊(kâğıt yüksekliği − kenar boşlukları − üst bilgi (7 mm)
   − başlık − sütun başlığı (1,25·rowH) − alt bilgi (6 mm) − antet) / rowH⌋ (`rowsPerPage` > 0 ise üst sınır). Uzun metin hücre
   genişliğinde alt satıra kaydırılır, satır yüksekliği büyür; sayfadan uzun satır sonraki sayfada sürer. Sayfa sayısı veri sayısından önceden
   bilindiği için kitabın içindekiler sayfa numaraları tek geçişte bulunur. Sayfa sonunda tek başına kalacak grup başlığı
