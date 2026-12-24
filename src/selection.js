@@ -134,6 +134,7 @@ export function dropWindow(ed, { prompt = true } = {}) {
   const idleMethod = !isSelecting(ed) && SO.dropMethod(ed, { prompt: false });
   const shown = !!ed.selWin || !!d?.lasso || idleMethod;
   ed.selWin = null;
+  if (shown || d?.box) ed.r.hover = null; // pencere önizlemesi
   if (d) ed.drag = null;
   if (shown && prompt) SO.showPrompt(ed);
   return shown || !!d?.box;
@@ -151,6 +152,7 @@ export function applyWindow(ed, a, b, shift = false, force = null) {
   const crossing = isCrossing(a, b, force);
   const box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
   ed._lastClick = null;
+  ed.r.hover = null;
   commitPick(ed, ed.boxSelect(box, crossing), { shift, area: crossing ? box : null });
   if (isSelecting(ed)) sayLocked(ed, ed.boxSelect(box, crossing, true).length); // r6
 }
@@ -314,12 +316,21 @@ export function pickId(ed, id, { shift = false, pickadd = sv('PICKADD') } = {}) 
 }
 
 // ---------------------------------------------------------------- önizleme ve döngü
+const PREVIEW_ITEMS = 50000, PREVIEW_MAX = 1000; // büyük çizimde ve çok nesnede imleç takılmasın
+/** r6: pencere / kesişen kutu çizilirken seçilecek nesneler vurgulanır (kementte yok) */
+export function windowPreview(ed, w) {
+  ed.r.hover = null; ed.r.hoverMore = null; ed.hoverLocked = false;
+  if (!w || !(sv('SELECTIONPREVIEW') & (isSelecting(ed) ? 2 : 1)) || !ed.doc.items || ed.doc.items.size > PREVIEW_ITEMS) return;
+  const [a, b, force] = w;
+  const ids = ed.boxSelect([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], isCrossing(a, b, force)).filter((id) => !ed.sel.has(id));
+  if (ids.length) { ed.r.hover = ids[0]; ed.r.hoverMore = ids.slice(0, PREVIEW_MAX); }
+}
 /** Fare hareketinde (araç ve sürükleme yokken) vurgulanacak nesne */
 export function updateHover(ed, [sx, sy]) {
   const hc = ed.hoverCycle;
   if (hc && Math.hypot(sx - hc.at[0], sy - hc.at[1]) > CLICK_PX) ed.hoverCycle = null;
   const m = SO.methodOf(ed);
-  if (windowActive(ed) || (m && m.k !== 'multiple')) { ed.r.hover = null; ed.hoverCands = null; if (m) m.cur = ed.r.toWorld(sx, sy); return; }
+  if (windowActive(ed) || (m && m.k !== 'multiple')) { windowPreview(ed, ed.selWin && [ed.selWin.a, ed.r.toWorld(sx, sy), ed.selWin.force]); ed.hoverCands = null; if (m) m.cur = ed.r.toWorld(sx, sy); return; }
   const [x, y] = ed.r.toWorld(sx, sy);
   let cands = pickCandidates(ed, x, y, ed.tol(pickPx()));
   if (SO.session(ed)?.mode === 'remove') cands = cands.filter((id) => ed.sel.has(id)); // Çıkar: yalnız seçili nesneler vurgulanır

@@ -243,6 +243,14 @@ test('grup vurgusu: tık grubun tümünü seçecekse tümü vurgulanır', () => 
   ed.pickExpand = null; SEL.updateHover(ed, [50, 200]); assert.equal(ed.r.hoverMore, null);
 });
 
+test('pencere önizlemesi: kutunun seçeceği nesneler vurgulanır', () => {
+  const { ed, doc } = mk([L(0, 0, 100, 0), L(0, 50, 100, 50), L(500, 0, 600, 0)]), ids = [...doc.items.keys()];
+  SEL.startWindow(ed, [120, 60]); SEL.updateHover(ed, [50, -10]);
+  assert.deepEqual([...ed.r.hoverMore].sort(), ids.slice(0, 2));
+  ed.selWin.a = [-10, -10]; SEL.updateHover(ed, [120, 10]); assert.deepEqual(ed.r.hoverMore, [ids[0]]);
+  SEL.dropWindow(ed); SEL.updateHover(ed, [300, 300]); assert.equal(ed.r.hover, null);
+});
+
 test('üst üste nesneler: arkadaki resim/dolgu da aday; döngüde ulaşılır', () => {
   const { ed } = mk([{ type: 'SOLID', ...B, corner1: P(0, 0), corner2: P(100, 0), corner3: P(0, 100), corner4: P(100, 100), extrusionDirection: UP }, L(0, 50, 100, 50)]);
   const n = ed.hitCandidates(50, 50.5, 5).length;

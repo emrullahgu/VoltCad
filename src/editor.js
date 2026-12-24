@@ -312,7 +312,8 @@ export class Editor {
       const gh = this.sel.size ? this.gripAt(sx, sy) : null;
       if (gh) this.r.hover = null; // tutamaç nesnenin önündedir
       if (gh?.id !== this._gh?.id || gh?.k !== this._gh?.k) { this._gh = gh; this.onGripHover?.(gh, sx, sy); }
-    } else this.r.hover = null;
+    } else if (d?.kind === 'select' && d.box && !d.lasso) SEL.windowPreview(this, [d.w, this.r.toWorld(sx, sy), d.force]);
+    else this.r.hover = null;
     this.app.onCursor?.(this.cursor, this.snap);
     this.r.requestOverlay();
   }
