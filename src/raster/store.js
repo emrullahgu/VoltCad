@@ -244,7 +244,7 @@ function finish(img, adj) {
   if (f) for (let i = 0; i < a.length; i += 4) for (let k = 0; k < 3; k++) a[i + k] = Math.round(a[i + k] + (255 - a[i + k]) * f); // kâğıt beyazına soldurma
   return img;
 }
-async function canvasPixels(src) {
+export async function canvasPixels(src) {
   if (typeof Image === 'undefined' || typeof document === 'undefined') return null;
   const im = await new Promise((res) => { const q = new Image(); q.onload = () => res(q); q.onerror = () => res(null); q.src = src; });
   if (!im?.naturalWidth) return null;

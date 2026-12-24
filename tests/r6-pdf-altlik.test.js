@@ -163,3 +163,17 @@ test('IPC: PDF yalnız %PDF- imzasıyla okunur; resim uzantılı PDF reddedilir'
   assert.equal((await s.read({ paths: [put('b.pdf', 'gizli metin dosyasi 123')] })).why, 'bad'); assert.equal((await s.read({ paths: [put('c.png', PDF)] })).why, 'bad');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('DWG hattı çerçeve yazar; .vcad ve blok içi altlık korunur; kırpılmış altlıktan çizgi çıkarma dünya koordinatında', async () => {
+  const { toNative, fromNative } = await import('../src/native.js').catch(() => ({})), V = await import('../src/ext/imagevector.js'), { vectorize } = await import('../src/raster/vectorize.js');
+  const d = X.open(underlayDxf()), o = writeDxf2004(d, { dwg: true, patch: false }); assert.equal(U(o).length, 0); assert.ok(X.recsOf(o).filter((r) => /LINE$/.test(r.type)).length >= 3);
+  if (toNative && fromNative) { const q = fromNative(JSON.parse(JSON.stringify(toNative(d)))); assert.equal(unders(q).length, 2); }
+  d.blocks.set('ALT', { name: 'ALT', basePoint: { x: 0, y: 0, z: 0 }, entities: [makePdfUnderlay({ path: 'b.pdf', key: 'b - 1', wpt: 10, hpt: 10, x: 0, y: 0, scale: 1 })] });
+  d.addEntities('e', [{ type: 'INSERT', layer: '0', name: 'ALT', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0 }]);
+  for (const w of [writeDxf2004(d), writeDxf2004(d, { patch: false })]) { assert.equal(U(w).length, 3); assert.equal(X.open(w).blocks.get('ALT').entities[0]._idef.path, 'b.pdf'); }
+  const e = makePdfUnderlay({ path: 'p.pdf', key: 'k', wpt: 100, hpt: 50, x: 10, y: 20, scale: 144 }), k = 2, img = { w: 200, h: 100, rgba: new Uint8Array(80000).fill(255) }; // 1 punto = 2 birim
+  for (let y = 48; y < 52; y++) for (let x = 0; x < 200; x++) img.rgba.fill(0, (y * 200 + x) * 4, (y * 200 + x) * 4 + 3);
+  Object.assign(e, clipPatch(e, [[10, 20], [110, 120]]));
+  const l = V.linesToEntities(e, vectorize(img, { mask: V.clipMask(e, k) }).lines, k); assert.equal(l.length, 1);
+  const x = [l[0].startPoint.x, l[0].endPoint.x].sort((a, b) => a - b); near(l[0].startPoint.y, 70, '', 1.1); near(x[0], 10, '', 3); near(x[1], 110, '', 3);
+});

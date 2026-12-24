@@ -350,7 +350,7 @@ export const REVIEW_DENY = Object.freeze([
   'blockspalette', 'palhatch',
   'xrefpalette', 'xrefreload', 'xrefunload', 'xrefdetach', 'xrefbind', 'xrefcmd', 'xclip',
   'imageclip', 'imageadjust', 'imageattachref', 'imagerefplace', 'imagelist', // Ü2.4: images.js
-  'pdfattach', 'pdfplace', 'pdfadjust', 'pdflayers', 'pdfunderimport', 'underscale', // r6: pdfattach.js
+  'pdfattach', 'pdfplace', 'pdfadjust', 'pdflayers', 'pdfunderimport', 'underscale', 'imagevector', // r6: pdfattach.js, imagevector.js
   // plotstyles.js (Ü4.4: çizimin etkin çizim stili tablosu ve katman stilleri belge ayarıdır)
   'plotStylesManager',
   // eklenti eylem/araçları (takma adsız)

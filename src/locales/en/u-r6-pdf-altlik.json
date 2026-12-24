@@ -58,5 +58,19 @@
   "PDF altlığı": "PDF underlay",
   "Tek renk": "Monochrome",
   "Zemine uydur": "Adjust for background",
-  "Çizgiye çevir": "To geometry"
+  "Çizgiye çevir": "To geometry",
+  "Çizgi çıkar": "Trace lines",
+  "Önce bir resim ya da altlık seçin (çerçevesine tıklayın)": "Select an image or underlay first (click its frame)",
+  "otomatik": "automatic",
+  "Resimden çizgi çıkar": "Trace lines from image",
+  "Resimden çizgi çıkar…": "Trace lines from image…",
+  "Koyuluk eşiği (0–255)": "Darkness threshold (0–255)",
+  "Sadeleştirme (piksel)": "Simplification (pixels)",
+  "En kısa çizgi (piksel)": "Shortest line (pixels)",
+  "Koyu çizgilerin orta hattı geçerli katmana çizilir. Yazılar ve dolu alanlar tanınmaz, kısa çizgilere dönüşür; sonucu denetleyin. Vektörel PDF için “PDF altlığını çizgiye çevir” daha doğrudur.": "The centerlines of dark strokes are drawn on the current layer. Text and filled areas are not recognized and turn into short lines; check the result. For vector PDFs, “Convert PDF underlay to geometry” is more accurate.",
+  "Çizgiler çıkarılıyor…": "Tracing lines…",
+  "Resim dosyası yüklenmemiş; Dış referanslar paletinden (XREF) gösterin": "The image file is not loaded; locate it in the External References palette (XREF)",
+  "Çizgi bulunamadı; eşiği değiştirip yeniden deneyin": "No lines found; change the threshold and try again",
+  "Çok fazla çizgi çıktı ({n}); resmi kırpın ya da en kısa çizgi değerini büyütün": "Too many lines were produced ({n}); clip the image or increase the shortest line value",
+  "{n} çizgi çıkarıldı (eşik {th})": { "one": "{n} line traced (threshold {th})", "other": "{n} lines traced (threshold {th})" }
 }
