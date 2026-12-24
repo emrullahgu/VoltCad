@@ -195,6 +195,18 @@ export function objectsOnRings(doc, rings, { exclude = new Set(), tol = null, li
     }
     return false;
   };
+  /** Bir halka kenarının ortası bu parçanın üstünde mi (sınır, uzun çizginin yalnız bir bölümünü kullanıyor) */
+  const covers = (px, py, dx, dy) => {
+    const L2 = dx * dx + dy * dy, ax = Math.min(px, px + dx) - T, bx = Math.max(px, px + dx) + T, ay = Math.min(py, py + dy) - T, by = Math.max(py, py + dy) + T;
+    if (!L2 || ax > x1 || bx < x0 || ay > y1 || by < y0) return false;
+    for (const e of edges) {
+      const mx = (e[0] + e[2]) / 2, my = (e[1] + e[3]) / 2;
+      if (mx < ax || mx > bx || my < ay || my > by || Math.hypot(e[2] - e[0], e[3] - e[1]) <= 4 * T) continue;
+      const s = ((mx - px) * dx + (my - py) * dy) / L2;
+      if (s >= 0 && s <= 1 && Math.abs((mx - px) * dy - (my - py) * dx) <= T * Math.sqrt(L2) && Math.abs((e[2] - e[0]) * dy - (e[3] - e[1]) * dx) <= 2 * T * Math.sqrt(L2)) return true;
+    }
+    return false;
+  };
   const out = [];
   let n = 0;
   for (const id of doc.query(x0 - T, y0 - T, x1 + T, y1 + T)) {
@@ -209,7 +221,9 @@ export function objectsOnRings(doc, rings, { exclude = new Set(), tol = null, li
         const m = pts.length;
         for (let i = 0; i + 3 < m + (closed ? 2 : 0) && !hit; i += 2) {
           const j = (i + 2) % m;
-          if (near((pts[i] + pts[j]) / 2, (pts[i + 1] + pts[j + 1]) / 2)) hit = true;
+          const px = pts[i], py = pts[i + 1], dx = pts[j] - px, dy = pts[j + 1] - py;
+          // nesne parçası sınırın üstünde (iki nokta: yalnız kesen çizgi sayılmaz) ya da sınır kenarı parçanın bir kısmında
+          if ((near(px + dx * 0.5, py + dy * 0.5) && near(px + dx * 0.6, py + dy * 0.6)) || covers(px, py, dx, dy)) hit = true;
         }
         if (hit) break;
       }

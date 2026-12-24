@@ -636,7 +636,7 @@ export function transformEntity(e, m) {
             ed.startAngle = nccw ? b0 : -b0; ed.endAngle = nccw ? b1 : -b1; ed.isCCW = nccw;
           } else if (ed.type === 3) {
             tp(ed.center, mm); tv(ed.end, mm); ed.lengthOfMinorAxis *= sc;
-            if (mir) { ed.startAngle = -ed.startAngle; ed.endAngle = -ed.endAngle; ed.isCCW = !(ed.isCCW !== false); }
+            if (mir) ed.isCCW = !(ed.isCCW !== false); // gerçek parametre işaret değiştirir; saat yönünde zaten ters işaretli saklandığından sayı aynı kalır
           } else if (ed.type === 4) {
             for (const p of ed.controlPoints || []) tp(p, mm);
             for (const p of ed.fitDatum || []) tp(p, mm);
@@ -644,6 +644,7 @@ export function transformEntity(e, m) {
         }
       }
       for (const dl of e.definitionLines || []) { tp(dl.base, mm); tv(dl.offset, mm); dl.angle = phi(dl.angle); }
+      if (e._hatchOrigin) tp(e._hatchOrigin, mm); // desen orijini de taramayla taşınır
       if (e.patternScale) e.patternScale *= sc;
       break;
     default: break;

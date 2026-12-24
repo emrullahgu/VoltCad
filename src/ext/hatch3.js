@@ -68,6 +68,7 @@ export function hatchPreview(paths, S, pxPerUnit) {
   return { ...r, rings: selectRingsByStyle(rings, +f.hatchStyle || 0), color: S.kind === 'gradient' ? S.gradient?.color1 : null };
 }
 
+const settingsRes = (S) => ({ ...S, pattern: S.kind === 'gradient' ? S.gradient.name : S.kind === 'solid' ? 'SOLID' : S.kind === 'user' ? '_USER' : S.patternName });
 const settingsKey = (S) => JSON.stringify([S.kind, S.patternName, S.scale, S.angle, S.double, S.style, S.gradient?.name, S.gradient?.color1, S.originMode]);
 
 function drawPreview(ctx, r, pv, { color = '#ffb020', alpha = 0.18, dash = null } = {}) {
@@ -128,7 +129,7 @@ export function addHatchesOrdered(doc, label, ents, boundaryIds, mode = getSysva
 export const HOVER_MAX_SEGS = 4000, HOVER_SLOW_MS = 80;
 export const nextHoverBudget = (budget, ms) => (ms > HOVER_SLOW_MS ? Math.max(100, Math.floor(budget / 2)) : budget);
 
-export function hatchTool(ed) {
+export function hatchTool(ed, { dialog = true } = {}) { // dialog false: -HATCH (geçerli ayarlarla, iletişim kutusuz)
   let kind = takePendingKind(); // 'gradient': GRADIENT komutuyla başladı
   // hiç saklı ölçek yoksa görünüme göre öneri — önizleme, istem ve iletişim kutusu aynı değeri kullanır
   const scale0 = ed.app?.hatchScale || +((12 / (ed.r?.view?.s || 1)) / 3.175).toPrecision(2);
@@ -201,7 +202,7 @@ export function hatchTool(ed) {
       if (tool.busy) return;
       tool.busy = true;
       let res;
-      try { res = await ed.app.askHatch?.({ scale: scale0, kind }); } finally { tool.busy = false; }
+      try { res = dialog ? await ed.app.askHatch?.({ scale: scale0, kind }) : settingsRes(S0()); } finally { tool.busy = false; }
       if (!res) { ed.finishTool(); return; }
       if (!res.kind || res.kind === 'pattern') ed.app.hatchScale = res.scale; // _USER aralığı / gradyan desen ölçeği sayılmaz
       const doc = ed.doc;
@@ -259,7 +260,7 @@ export function hatchTool(ed) {
 }
 
 /** Aracı run() dışından başlatır (paftada çekirdek "hatch"ı reddettiği için) */
-function startTool(ed, name, factory) {
+export function startTool(ed, name, factory) {
   ed.cancel?.(true);
   ed.lastCommand = name;
   ed.tool = factory(ed);

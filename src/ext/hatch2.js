@@ -162,7 +162,9 @@ export function originFor(mode, paths, xy) {
 }
 
 /** Ayarlardan tarama alanları (sınır yolları verilir) */
-export function fieldsFor(S, paths, keepOrigin = null) {
+/** keepOrigin: düzenlenen taramanın orijini (null: dünya 0,0); verilmezse yeni taramadır → HPORIGIN */
+export function fieldsFor(S, paths, keepOrigin = undefined) {
+  if (keepOrigin === undefined) { const h = getSysvar('HPORIGIN', null); keepOrigin = h && (h[0] || h[1]) ? { x: h[0], y: h[1] } : null; }
   const origin = S.originMode === 'current' ? keepOrigin : originFor(S.originMode, paths, S.origin);
   const pat = S.kind === 'pattern' ? (S.patternObj || lookup(S.patternName) || BUILTIN_PATTERNS.get('ANSI31')) : null;
   return hatchFields({

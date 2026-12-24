@@ -402,7 +402,8 @@ export function familySegments(rings, L, { dashed = true, maxLines = 20000, maxS
       }
     }
   });
-  const useDash = dashed && dashes.length > 0 && period > 0 && dashes.some((v) => v < 0);
+  // evre toplamı koordinatın kayan nokta duyarlığının altındaysa (aşırı küçük ölçek, UTM) c += len ilerlemez: düz çizgi
+  const useDash = dashed && dashes.length > 0 && period > 1e-11 * (Math.abs(bx) + Math.abs(by) + Math.abs(dmin) + Math.abs(dmax) + rings[0].slice(0, 2).reduce((s, v) => s + Math.abs(v), 0)) && dashes.some((v) => v < 0);
   let budget = maxSegs - out.length;
   for (let q = 0; q < buckets.length; q++) {
     const ts = buckets[q];
