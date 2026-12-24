@@ -36,7 +36,8 @@ gruplar** indirilir; böylece güncellemeden sonra da DWG ve seçili dil çevrim
 kurulum yine tamamlanır (en iyi çaba); çekirdek dosyalarından biri inmezse kurulum düşer ve eski sürüm çalışmaya devam eder.
 Kurulum indirmeleri HTTP önbelleğini atlar (`cache: 'reload'`): `index.html`, manifest ve `public/` dosyaları karmasızdır;
 tarayıcı önbelleğindeki eski `index.html` yeni sürümün önbelleğine girseydi eski karmalı dosyalara bağlanır, eski önbellek
-etkinleşmede silinince çevrimdışı açılış bozulurdu.
+etkinleşmede silinince çevrimdışı açılış bozulurdu. Karmalı `assets/ad-XXXXXXXX.uzantı` dosyaları içerikle ad değiştirdiğinden tarayıcı
+önbelleğinden alınır: ilk ziyarette sayfanın indirdiği dosyalar ikinci kez inmez.
 
 İlk ziyarette katalog parçaları SW sayfayı denetlemeden önce iner ve yakalanmaz; `src/ext/pwa.js` SW hazır olunca etkin dilin
 grubunu önbelleğe ister (`PWA_CACHE`). Dil değişince aynı şey yapılır.

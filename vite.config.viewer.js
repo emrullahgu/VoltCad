@@ -55,8 +55,8 @@ function noSolver() {
       if (out === code) this.error('web görüntüleyici: PlaneGCS içe aktarması bulunamadı (vite.config.viewer.js noSolver)');
       return { code: out, map: null };
     },
-    // Vite ?url dosyasını kaynak taramasında yine yayar; hiçbir parça ona başvurmaz
-    generateBundle(_o, bundle) { for (const f of Object.keys(bundle)) if (/(^|\/)planegcs-[^/]*\.wasm$/.test(f)) delete bundle[f]; },
+    // dosya yine de yayılıyor (hiçbir parça başvurmaz): çevrimdışı plandan ÖNCE silinir
+    generateBundle: { order: 'post', handler(_o, bundle) { for (const f of Object.keys(bundle)) if (/(^|\/)planegcs-[^/]*\.wasm$/.test(f)) delete bundle[f]; } },
   };
 }
 

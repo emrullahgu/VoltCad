@@ -7,19 +7,21 @@ modudur ([review-mode](review-mode.md)).
 
 ## Kullanıcı ne alır
 
-- Tarayıcıda DWG (R14 – 2018+), DXF ve vektörel PDF açma. Dosya bilgisayardan çıkmaz.
+- Tarayıcıda DWG (R14 – 2018+), DXF, vektörel ve **taranmış** PDF açma (taranmış sayfa resim olarak gösterilir). Dosya bilgisayardan çıkmaz.
 - Katman görünürlüğü, mesafe ve alan ölçümü, nesne bilgisi (LIST), pafta (layout) seçimi, 3B gezinme.
 - **PDF / yazdır**: inceleme çubuğundaki *PDF* ve *Yazdır* düğmeleri ya da komutlar:
   - `REVIEWPDF` / `INCELEPDF`: ekrandaki görünüm PDF olarak iner. Modelde görünüm A3'e sığdırılır; paftadayken pafta
     sınırları kullanılır, pafta kâğıda 1:1 sığıyorsa ölçek 1:1'dir. Pafta sınırları kâğıt mm'sidir: çizim birimi metre,
     santimetre ya da inç de olsa 420 × 297 pafta A3'tür. İnç çizimde 100'den küçük sınırlar (ör. 17 × 11) inç sayılır.
     Çizgi ve polyline kalınlıkları uygulanır, çıktı siyah-beyazdır (`REVIEWPUBLISH` ile aynı).
-  - `REVIEWPRINT` / `INCELEYAZDIR`: görünüm tarayıcının yazdırma penceresine gider.
+  - `REVIEWPRINT` / `INCELEYAZDIR`: görünüm tarayıcının yazdırma penceresine gider. Yeni pencere engellenirse (açılır pencere
+    engeli, ana ekrana eklenmiş uygulama) aynı sayfadan yazdırılır.
   - `REVIEWPUBLISH` / `INCELEPAFTALAR`: bütün paftalar tek, çok sayfalı PDF.
   Bu komutlar tam düzenleyicinin inceleme modunda da çalışır (belgeye yazmazlar; `PLOT` ise çizim ayarı yazdığı için
   inceleme modunda yasaktır).
 - Üst çubukta *Gizlilik* (KVKK aydınlatma), *Hakkında / Lisans* (sürüm, GPL-3, kaynak kodu) ve *VoltCAD Pro satın al*
   bağlantısı. *?* düğmesi yalnız görüntüleyicide çalışan işlemleri listeler; dar ekranda gizlilik ve lisans oradan açılır.
+  *Çevrimdışı kullanım…* ve *Uygulamayı yükle…* da bu penceredeki düğmelerdir.
 
 Görüntüleyicide olmayanlar: kaydetme (DXF / VCAD / DWG), dışa aktarma menüsü, çizim ve değiştirme komutları, geri al /
 yinele, yeni pafta, LISP / betik yükleme, yapay zekâ ajanı, elektrik ve aydınlatma hesapları, ön kontrol / revizyon etki
@@ -70,7 +72,7 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
 ### Düzenleme neden yapılamaz (iki katman)
 
 1. **Pakette yok.** `src/main.js` eklentileri `import.meta.glob('./ext/*.js', { eager: true })` ile yükler.
-   Görüntüleyici derlemesi bu satırı, dosyayı değiştirmeden, 68 eklentiyi dışlayan olumsuz desenli bir glob'a çevirir
+   Görüntüleyici derlemesi bu satırı, dosyayı değiştirmeden, 116 eklentiyi dışlayan olumsuz desenli bir glob'a çevirir
    (yapay zekâ ajanı, hesap / lisans / bulut / güncelleme, elektrik / aydınlatma / güneş hesapları, dizi / ötele / akıllı ölçü gibi çizim araçları, DWG ve
    3B dışa aktarma, otomatik kayıt…). Dışlama ölçütü testlidir (`tests/web-viewer.test.js`):
    - dışlanan modülün kaydettiği her komut inceleme modunda **yasaktır**; izinli (görüntüleme) komut taşıyan modül
@@ -78,14 +80,15 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
      olmayan komutlar (lisans durumu, bulut ayarı / kilidi, güncelleme, ön kontrol, revizyon etkisi, reaktif ceza PDF'i);
    - dışlanan modül yalnız *düşürülebilir* kanca kaydeder (hesap sekmesi, rapor, dışa aktarma, DXF yazıcı, commit
      kancası…). Çizimin açılmasını ya da görünmesini etkileyen kanca (yükleme, varlık çizimi, tarama kurucu, 3B ekleri,
-     dosya içe aktarıcı, katman paneli) taşıyan modül pakette kalır. İstisna `EXCLUDED_SAFE_HOOKS`: yalnız bulut bağını ya
-     da DWG kayıt baytlarını tutan yükleme kancaları;
+     dosya içe aktarıcı, katman paneli) taşıyan modül pakette kalır. İstisna `EXCLUDED_SAFE_HOOKS`: bulut bağı, DWG kayıt
+     baytları ve VoltCAD'in kendi etiketleri / `.vcad` verisi gibi DWG, DXF ve PDF görünümünü değiştirmeyen kancalar (gerekçe satırda);
    - pakette kalan hiçbir modül dışlanan modülü içe aktarmaz; derleme sonunda paket yeniden taranır ve dışlanan bir
      modül ya da `VIEWER_FORBIDDEN_DIRS` klasörlerinden (bulut, lisans, güncelleme, sözleşmeler, YZ sağlayıcıları) bir
      dosya pakete girmişse **derleme durur**;
    - `public/legal/` (ücretli ürünün satış sözleşmesi ve KVKK sayfaları) çıktıya ve çevrimdışı önbellek planına girmez
      (`VIEWER_EXCLUDED_PUBLIC`): görüntüleyicinin gizlilik ve Hakkında metinleri kendisinindir.
-   Sonuç: ana parça yaklaşık 3,7 MB, PWA çekirdeği 8,6 MB (ham).
+   Kısıt çözücüsü (PlaneGCS) de pakete girmez. Sonuç: ana parça yaklaşık 1,7 MB, PWA çekirdeği 5,5 MB (ham, 57 dosya); ilk
+   ziyarette ağdan en çok 2,3 MB (gzip) iner. DWG okuyucu (7,9 MB ham), pdf.js ve diğer diller ilk kullanımda iner.
 
    Pakette kalan yeni birimler (açma / görünüm / çıktı için gerekli): `plot.js` (pafta sayfa ayarı ve yazdırılmayan katman
    bilgisi), `plotstyles.js` (CTB renkleri), `dimstyle.js`, `blocks.js` (iç içe blok koruması), `shxfonts.js`, `tesslimit.js`
@@ -97,13 +100,32 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
    koruması, kaydetme kısayolları ve düğmeleri, pafta "+" düğmesi. Moddan çıkış (Çık, `INCELE`, `VCREVIEW` → 0)
    reddedilir (`lockReview`, `src/ext/review.js`).
 
+### Dil katalogları
+
+`tools/viewer-locales.mjs` her dilin ~100 kataloğunu derlemede tek dosyada birleştirir ve görüntüleyiciden erişilen kaynak
+dosyalardaki dizgilere süzer (`t(değişken)` ile çevrilen tablo metinleri de korunur). Birleştirme sırası tam üründekiyle
+aynıdır. Taramanın bulamadığı bir modül pakete girerse derleme durur.
+
+### Telefon, tablet ve çevrimdışı
+
+- 560 px ve altında üst çubukta yalnız Aç, Pro bağlantısı, panel ve *?* kalır. Dokunmatik +/−/sığdır/büyüteç düğmeleri
+  inceleme çubuğunun altında başlar; geri al / yinele düğmeleri ve iki/üç parmak dokunuşu salt okunur modda yoktur.
+- Android ve iOS'ta dosya seçicinin uzantı süzgeci kaldırılır (sistem .dwg türünü tanımayabilir); seçilen dosya yine denetlenir.
+- Bir DWG / DXF ya da PDF açılınca o türün okuyucusu çevrimdışı önbelleğe istenir: ikinci açılışta internetsiz de dosya
+  açılır. Çizim önbelleğe girmez. Karmalı dosyalar tarayıcı önbelleğinden alınır, iki kez inmez.
+
 ### PDF açma
 
 Tam düzenleyicide PDF *içe aktarma*, içeriği geçerli çizime ekler (commit). Görüntüleyicide PDF *açma*dır: içerik yeni
 bir çizim olarak tek adımda yüklenir (`doc.load`; commit yok), bu yüzden belge koruması delinmez, geri alma adımı ve
 işlem günlüğü kaydı oluşmaz. Ekleme noktası, dönme, katman kipi gibi düzenleme seçenekleri sorulmaz; yalnız çok sayfalı
-PDF'te sayfa sorulur. PDF önce tümüyle çözümlenir: taranmış (vektörsüz), bozuk ya da açılamayan PDF'te açık çizim olduğu
+PDF'te sayfa sorulur. PDF önce tümüyle çözümlenir: bozuk, boş, parolalı ya da açılamayan PDF'te açık çizim olduğu
 gibi kalır.
+
+Vektörü olmayan ya da resimleri sayfanın yarısından çoğunu kaplayan sayfa pdf.js ile çizilip kâğıt ölçüsünde (mm) `IMAGE`
+olarak `PDF_RESIM` katmanına konur (`src/viewer/pdfraster.js`; en çok 300 dpi). Piksel bütçesi telefonda sayfa başına 8, toplam
+24 milyon; masaüstünde 24 / 96 milyondur. Bütçeye sığmayan sayfalar gösterilmez ve sayısı bildirilir. JBIG2 ve JPEG 2000 çözücüleri
+`pdfwasm/` klasöründen yalnız gerekince iner (lisansları yanındadır).
 
 ### Lisans yükümlülüğü (GPL-3)
 
@@ -173,12 +195,17 @@ analitik aracına aktarmayın.
 - Görüntüleyicide yalnız DWG, DXF ve PDF açılır; `.vcad`, resim, CSV, LISP ve betik dosyaları reddedilir (dosya
   seçicide "Tüm dosyalar" seçilse, dosya paylaşılsa ya da son dosyalardan gelse de). Yüklenen uygulamanın (PWA) dosya
   ilişkilendirmesi de bu üç türdür; işletim sistemi paylaşım hedefi yalnız DWG / DXF alır.
+- Taranmış PDF'te nesne yakalama, katman ve nesne bilgisi yoktur; ölçüm kâğıt mm'sidir. Vektörel sayfadaki küçük resimler (logo) gösterilmez.
+- Parolalı PDF açılmaz (parola sorulmaz).
+- Telefon düzeni, jestler ve çevrimdışı açılış statik denetim ve Node testleriyle sınandı; gerçek cihazda doğrulanmalıdır.
 - PNG / SVG dışa aktarma menüsü gizlidir (yalnız PDF ve yazdırma).
 
 ## Testler
 
 `tests/web-viewer-build.test.js`: gerçek Vite derlemesi (geçici klasöre): `index.html` ve CSP, dışlanan modüller, kod
 üretimi, lisans dosyaları, sürüm / kaynak bağlantısı, yayın derlemesinin yer tutucuda durması.
+
+`tests/web-viewer-mobil.test.js`: taranmış PDF, piksel bütçesi, katalog süzgeci, önbellek grupları, telefon düzeni, aynı sayfadan yazdırma.
 
 `tests/web-viewer.test.js`: dışlama ölçütü (komut sınıfı, kanca türü, sistem değişkeni kullanımı), içe aktarma
 grafiği, glob dönüşümü, derleme eklentisi (CSP, alan adı, paket ihlali, `index.html`), CSP darlığı, barındırma

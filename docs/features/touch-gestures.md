@@ -11,7 +11,7 @@ Dalga 4, birim `dokunmatik-jest` (4B). [Dokunmatik kabuğun](touch-shell.md) üs
 | İki parmak kıstırma | Yakınlaştırır / kaydırır (eskisi gibi) | Aynı |
 | **Çift dokunma** | Nesnede: düzenleme diyaloğu. Boş alanda: sığdır (`VCTOUCHDTAP`). | Eylem yok (her dokunma nokta koyar) |
 | **Uzun bas** (500 ms, 8 px'ten az kayma) | Nesnede: seçime ekler ya da seçimden çıkarır (Shift+tık karşılığı). Boş alanda: inceleme büyüteci. | **Büyüteç**: parmak gezdikçe imleç ve nesne yakalama izler, parmak kalkınca yakalanan nokta konur. |
-| **İki parmakla dokunma** | Geri al (`VCTOUCHMULTI`) | Eylem yok (geri al aracı iptal ederdi) |
+| **İki parmakla dokunma** | Geri al (`VCTOUCHMULTI`); salt okunur inceleme modunda ve web görüntüleyicide eylem yok, geri al / yinele düğmeleri de gizli | Eylem yok (geri al aracı iptal ederdi) |
 | **Üç parmakla dokunma** | Yinele (`VCTOUCHMULTI`) | Eylem yok |
 
 Uzun bas anında cihaz destekliyorsa kısa bir titreşim verilir (`navigator.vibrate`).
