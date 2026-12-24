@@ -44,6 +44,7 @@ kutusu `app.dimStyleDialogLegacy` olarak durur.
 | DIMEXO / DIMEXE | uzatma çizgisi kaçıklığı / taşması | 0 = otomatik (0,25 / 0,5 × yazı) |
 | DIMGAP | yazı boşluğu | 0 = otomatik; DXF'e yazılır, VoltCAD çiziminde henüz kullanılmıyor |
 | DIMDEC / DIMADEC | doğrusal / açısal ondalık hane | DIMDEC -1 = otomatik (mm çizimde 0, diğerlerinde 2) |
+| DIMLUNIT / DIMAUNIT | uzunluk / açı birimi | 1 bilimsel, 2 ondalık, 3 mühendislik, 4 mimari, 5 kesirli / 0 derece, 1 derece-dakika-saniye, 2 grad, 3 radyan ([birimler.md](birimler.md)) |
 | DIMDSEP | ondalık ayırıcı | `,` ya da `.` |
 | DIMLFAC | ölçek katsayısı | ör. mm çizim, metre yazı: 0,001 |
 | DIMPOST | önek / sonek | `<>` ölçülen değer; iletişim kutusunda sonek alanı |

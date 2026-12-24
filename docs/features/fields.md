@@ -152,6 +152,9 @@ Türkçe yerel kuralları uygulanır: i → İ, I → ı.
 |---|---|
 | `%lu2` | Ondalık gösterim |
 | `%lu1` | Bilimsel gösterim |
+| `%lu3` `%lu4` `%lu5` | Mühendislik, mimari, kesirli (`%pr` hane; paydada 2 üzeri) |
+| `%lu6` | Çizimin uzunluk birimi (LUNITS) |
+| `%au0`–`%au5` | Açı: ondalık derece, derece/dakika/saniye, grad, radyan, kerteriz, çizimin açı birimi |
 | `%prN` | Hane sayısı |
 | `%ct8[k]` | Çarpan, örn. mm² → m² için `1e-006` |
 | `%ds44` / `%ds46` | Ondalık ayırıcı: virgül / nokta. Varsayılan nokta |
@@ -273,7 +276,7 @@ FIELDDISPLAY kaplaması, editörün ekran kaplamasının önüne sarılarak çiz
 
 - **AutoCAD FIELD nesnesi:** DXF'e AutoCAD'in FIELD nesnesi (ACAD_FIELD sözlüğü) yazılmaz. AutoCAD alanın değerini düz metin olarak görür; şablon yalnız VoltCAD'de geri gelir. AutoCAD'de oluşturulmuş alanlar da libredwg-web FIELD nesnelerini vermediği için düz metin olarak açılır.
 - **AutoCAD `_ObjId`:** AutoCAD'in sayısal `_ObjId` değerleri VoltCAD kimliği değildir. Elle yazılmış AutoCAD nesne kodu yalnız VoltCAD kimliğiyle (`F…`) çalışır.
-- **Desteklenmeyen AutoCAD alanları:** `\AcDiesel`, `\AcSm` sayfa seti özel özellikleri, `BlockPlaceholder`, köprü (hyperlink) alanları, mimari/kesirli birim biçimleri (`%lu3`–`%lu5` ondalık yazılır) ve `%zs` dışındaki sıfır bastırma bitleri desteklenmez. Desteklenmeyen kod `####` verir ve yazıya yazıldığında alana dönüşmez.
+- **Desteklenmeyen AutoCAD alanları:** `\AcDiesel`, `\AcSm` sayfa seti özel özellikleri, `BlockPlaceholder`, köprü (hyperlink) alanları, `%zs` dışındaki sıfır bastırma bitleri desteklenmez. Desteklenmeyen kod `####` verir ve yazıya yazıldığında alana dönüşmez.
 - **Değer basılmayan yerler:** Ölçü yazısı (DIMENSION metin geçersiz kılma), MLEADER, tablo hücreleri ve blok tanımlarının içindeki yazılar alan taşımaz. Blok içi yazıya XDATA yazılmaz.
 - **Özel özellikler ve proje bilgileri:** Bunlar proje verisinde (.vcad ve tarayıcı belleği) saklanır. DXF dosyasına alanların değerleri ve kodları yazılır, özellik listesi yazılmaz. AutoCAD DWGPROPS sözlüğü okunmaz ve yazılmaz. Başka bir projede açılan DXF'te `OZEL` alanları o projenin özellikleriyle değerlendirilir. Özellik yoksa `####` yazılır; kodu korumak için FIELDEVAL'de açılışı kapatabilirsiniz.
 - **Dosya adı:** Dosya adı, açılan ya da masaüstünde kaydedilen dosyanınkidir (masaüstü kaydında DXF gerekirse yeni adla yeniden yazılır). Tarayıcıda DXF indirildiğinde (`_rev.dxf`) çizimin dosya adı değişmez; indirilen dosyadaki alan önceki adı gösterir. DXF R12 kaydında yeniden yazım yapılmaz.
