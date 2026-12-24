@@ -15,6 +15,7 @@ import { polySelect } from './selectgeom.js';
 import { commitBlocks } from './block/core.js';
 import { nextHandle } from './dxfident.js';
 import { LISP_VARS } from './lispvars.js';
+import { dimMeasure } from './lispdim.js';
 
 const DXF_TYPE = { POLYLINE2D: 'LWPOLYLINE', POLYLINE3D: 'POLYLINE', MLEADER: 'MULTILEADER' }; // eski 2B çoklu çizgi PLINETYPE 2'deki gibi LWPOLYLINE görünür
 export const dxfType = (e) => DXF_TYPE[e.type] || e.type;
@@ -134,7 +135,7 @@ export function entToList(id, e, o = {}) {
     case 'RAY': case 'XLINE': out.push(p3(10, e.firstPoint || e.basePoint || e.position), p3(11, e.unitDirection || e.direction)); break;
     case 'LEADER': out.push(c(3, e.styleName || 'Standard'), i(71, e.arrowheadFlag ?? 1), i(76, (e.vertices || []).length), ...(e.vertices || []).map((q) => p3(10, q))); break;
     case 'DIMENSION': {
-      out.push(c(2, e.name || ''), p3(10, e.definitionPoint), p3(11, e.textPoint), i(70, (e.dimensionType || 0) | 32), c(1, e.text || ''), c(3, e.styleName || 'Standard'), c(42, e.measurement ?? 0));
+      out.push(c(2, e.name || ''), p3(10, e.definitionPoint), p3(11, e.textPoint), i(70, (e.dimensionType || 0) | 32), c(1, e.text || ''), c(3, e.styleName || 'Standard'), c(42, dimMeasure(e)));
       for (const [code, k] of [[13, 'subDefinitionPoint1'], [14, 'subDefinitionPoint2'], [15, 'centerPoint'], [16, 'arcPoint']]) if (e[k]) out.push(p3(code, e[k]));
       out.push(c(50, e.rotationAngle || 0)); break;
     }
@@ -149,9 +150,11 @@ export function entToList(id, e, o = {}) {
 export function listToEnt(list, base = null, { layer = '0' } = {}) {
   const items = asList(list).filter((x) => x != null);
   const val = (it) => (it instanceof Cons ? it.cdr : cdr(it));
-  const get = (code) => { const it = items.find((x) => Number(car(x)) === code); return it == null ? undefined : val(it); };
-  const P = (code) => { const v = get(code); if (v === undefined) return undefined; const q = toPoint(v); return { x: q[0], y: q[1], z: q[2] }; };
-  const N = (code) => { const v = get(code); return v === undefined ? undefined : toNum(v); };
+  // aynı kod birden çok verilmişse sonuncusu geçerlidir: (entmod (append liste '((62 . 3))))
+  const get = (code) => { const it = items.findLast((x) => Number(car(x)) === code); return it == null ? undefined : val(it); };
+  const fin = (v) => { if (!Number.isFinite(v)) throw new LispError(t('sayı ya da boyut aralık dışında')); return v; }, num = (v) => fin(toNum(v)), pnt = (v) => { const q = toPoint(v); q.forEach(fin); return q; };
+  const P = (code) => { const v = get(code); if (v === undefined) return undefined; const q = pnt(v); return { x: q[0], y: q[1], z: q[2] }; };
+  const N = (code) => { const v = get(code); return v === undefined ? undefined : num(v); };
   const S = (code) => { const v = get(code); return v === undefined ? undefined : v == null ? '' : str(v); };
   let type = base ? base.type : up(S(0) ?? '');
   if (!base && !type) throw new LispError(t('entmake: nesne türü (0) yok'));
@@ -204,9 +207,9 @@ export function listToEnt(list, base = null, { layer = '0' } = {}) {
       const verts = [];
       for (const it of items) {
         const code = Number(car(it));
-        if (code === 10) { const a = toPoint(val(it)); verts.push({ x: a[0], y: a[1], bulge: 0 }); continue; }
+        if (code === 10) { const a = pnt(val(it)); verts.push({ x: a[0], y: a[1], bulge: 0 }); continue; }
         const q = verts[verts.length - 1]; if (!q) continue;
-        if (code === 42) q.bulge = toNum(val(it)); else if (code === 40) q.startWidth = toNum(val(it)); else if (code === 41) q.endWidth = toNum(val(it));
+        if (code === 42) q.bulge = num(val(it)); else if (code === 40) q.startWidth = num(val(it)); else if (code === 41) q.endWidth = num(val(it));
       }
       if (verts.length) {
         const old = (base?.vertices || []).filter((q) => !(q.flag & 16));
@@ -228,8 +231,8 @@ export function listToEnt(list, base = null, { layer = '0' } = {}) {
     case 'SOLID': case 'TRACE': case '3DFACE': need(10); need(11); need(12); [10, 11, 12, 13].forEach((code, k) => put(e, 'corner' + (k + 1), P(code))); e.corner4 ??= { ...e.corner3 }; if (type === '3DFACE') put(e, 'flag', N(70)); break;
     case 'RAY': case 'XLINE': need(10); need(11); if (P(10)) { const k = base?.basePoint ? 'basePoint' : 'firstPoint'; e[k] = P(10); } if (P(11)) { const k = base?.direction ? 'direction' : 'unitDirection'; e[k] = P(11); } break;
     case 'SPLINE': {
-      const all = (code) => items.filter((x) => Number(car(x)) === code).map((x) => val(x)), pts = (code) => all(code).map((v) => { const q = toPoint(v); return { x: q[0], y: q[1], z: q[2] }; });
-      if (pts(10).length) e.controlPoints = pts(10); if (pts(11).length) e.fitPoints = pts(11); if (all(40).length) e.knots = all(40).map(toNum); if (all(41).length) e.weights = all(41).map(toNum);
+      const all = (code) => items.filter((x) => Number(car(x)) === code).map((x) => val(x)), pts = (code) => all(code).map((v) => { const q = pnt(v); return { x: q[0], y: q[1], z: q[2] }; });
+      if (pts(10).length) e.controlPoints = pts(10); if (pts(11).length) e.fitPoints = pts(11); if (all(40).length) e.knots = all(40).map(num); if (all(41).length) e.weights = all(41).map(num);
       put(e, 'degree', N(71)); if (N(70) !== undefined) e.flag = N(70) & 7;
       if (!base && !((e.controlPoints?.length || 0) > 1 || (e.fitPoints?.length || 0) > 1)) throw new LispError(t('entmake: {type} için {code} grubu gerekli', { type, code: 10 }));
       if (!base) e.degree ??= 3;
@@ -240,6 +243,8 @@ export function listToEnt(list, base = null, { layer = '0' } = {}) {
       put(e, 'text', S(1)); put(e, 'definitionPoint', P(10)); if (base.textPoint) put(e, 'textPoint', P(11)); put(e, 'subDefinitionPoint1', P(13)); put(e, 'subDefinitionPoint2', P(14)); if (S(3)) e.styleName = S(3); break;
     default: if (!base) throw new LispError(t('entmake: desteklenmeyen tür {type}', { type }));
   }
+  if ((type === 'ARC' || type === 'CIRCLE') && !(e.radius > 0) && e.radius !== base?.radius) throw new LispError(t('yarıçap sıfırdan büyük olmalı'));
+  if (type === 'ELLIPSE' && e.axisRatio !== base?.axisRatio && !(e.axisRatio > 0 && e.axisRatio <= 1 + 1e-9)) throw new LispError(t('elips eksen oranı 0 ile 1 arasında olmalı'));
   if (!base && (type === 'ARC' || type === 'CIRCLE')) e.extrusionDirection ??= { ...Z };
   const xd = items.find((x) => Number(car(x)) === -3); if (xd) putXdata(e, xd);
   return e;
@@ -310,7 +315,7 @@ export function aciOfLayer(L) {
 const layerRec = (L) => {
   const aci = aciOfLayer(L), out = [c(0, 'LAYER'), c(2, L.name), i(70, (L.frozen ? 1 : 0) | (L.locked ? 4 : 0)), i(62, L.off ? -aci : aci)];
   if (String(ACI[aci] || '').toLowerCase() !== String(L.color || '').toLowerCase()) out.push(i(420, parseInt(String(L.color || '#ffffff').slice(1), 16)));
-  out.push(c(6, L.lt || 'Continuous'), i(290, L.plot === false ? 0 : 1), i(370, L.lw ?? -3));
+  out.push(c(6, !L.lt || /^continuous$/i.test(L.lt) ? 'Continuous' : L.lt), i(290, L.plot === false ? 0 : 1), i(370, L.lw ?? -3));
   return out;
 };
 const styleRec = (s) => [c(0, 'STYLE'), c(2, s.name), i(70, (s.shape ? 1 : 0) | (s.vertical ? 4 : 0)), c(40, s.fixedHeight || 0), c(41, s.widthFactor || 1), c(50, s.obliqueAngle || 0), i(71, s.generation || 0), c(42, s.lastHeight || 2.5), c(3, s.font || ''), c(4, s.bigFont || '')];
@@ -359,6 +364,16 @@ export function installEntityFns(ip) {
   const errno = (n) => ip.sysvars.set('ERRNO', BigInt(n));
   const noTables = () => { if (host.noTableWrites) throw new LispError(t('Korumalı LISP: tablo kaydı oluşturulamaz')); };
   const locked = (it) => { if (doc().isLocked?.(it)) throw new LispError(t('nesne kilitli katmanda: {layer}', { layer: it.e.layer })); };
+
+  /** Tablo başvuruları: katman adı var olan kayda bağlanır (AutoCAD harf ayırmaz), yüklü olmayan çizgi tipi / yazı stili reddedilir; kâğıt uzayına yazılmaz */
+  const checked = (l, base = null, o = {}) => {
+    const e = listToEnt(l, base, o), D = doc(), tx = attBody(e), bx = base ? attBody(base) : {};
+    for (const x of asList(l)) if (x instanceof Cons && ((Number(x.car) === 67 && Number(x.cdr) === 1) || (Number(x.car) === 410 && up(String(x.cdr)) !== 'MODEL'))) throw new LispError(t('LISP yalnız model uzayına yazar'));
+    if (e.layer !== base?.layer) { const k = findKey(D.layers, e.layer); if (k != null) e.layer = k; else if (!e.layer || /[<>/\\":;?*|,=`]/.test(e.layer)) throw new LispError(t('geçersiz katman adı: {name}', { name: e.layer })); }
+    if (e.lineType && e.lineType !== base?.lineType) { const u = up(e.lineType); if (!/^(BYLAYER|BYBLOCK|CONTINUOUS)$/.test(u) && !D.ltypes.has(u)) throw new LispError(t('çizgi tipi yüklü değil: {name}', { name: e.lineType })); e.lineType = u === 'BYLAYER' ? '' : u; }
+    if (tx.styleName && tx.styleName !== bx.styleName && /TEXT|ATTRIB|ATTDEF/.test(e.type) && up(tx.styleName) !== 'STANDARD') { const st = D.textStyles.get(up(tx.styleName)); if (!st) throw new LispError(t('yazı stili yok: {name}', { name: tx.styleName })); tx.styleName = st.name || tx.styleName; }
+    return e;
+  };
 
   /** Ename → {kind, …}; silinmiş / bulunamayan → null */
   const resolve = ip.resolveEname = (en) => {
@@ -419,7 +434,7 @@ export function installEntityFns(ip) {
   });
   const erased = new Map(); // id → son hâli (entdel ikinci çağrıda geri getirir)
   // AutoCAD kuralı: geçersiz ya da kilitli katmandaki kayıt hata fırlatmaz; nil döner, ERRNO ayarlanır (neden yazdırılır). Korumalı ajan yorumlayıcısında hata açıkça görünür
-  const soft = (n, code, f) => d(n, (a) => { try { return f(a); } catch (err) { if (host.noTableWrites || !(err instanceof LispError) || err.lispCancel || err.hard) throw err; errno(code); host.print?.(`\n${n.toLowerCase()}: ${err.message}`); return null; } });
+  const soft = (n, code, f) => d(n, (a) => { try { return f(a); } catch (err) { if (host.noTableWrites || !(err instanceof LispError) || err.lispCancel || err.hard) throw err; errno(code); host.print?.(`\n${n.toLowerCase()}: ${err.message.replace(/^ent(mod|make|del): /, '')}`); return null; } });
   const list = (l, n) => { if (!Array.isArray(l)) throw Object.assign(new LispError(t('{fn}: hatalı bağımsız değişken tipi: liste bekleniyordu: {x}', { fn: n, x: show(l) })), { hard: true }); return l; };
   soft('ENTDEL', 4, ([en]) => {
     if (!(en instanceof Ename)) throw Object.assign(new LispError(t('hatalı nesne adı: {x}', { x: show(en) })), { hard: true });
@@ -439,16 +454,16 @@ export function installEntityFns(ip) {
     switch (r.kind) {
       case 'item': {
         locked(r.it);
-        const ne = listToEnt(l, r.e);
+        const ne = checked(l, r.e);
         if (ne.type === 'INSERT' && !doc().blocks.has(ne.name)) { const k = findKey(doc().blocks, ne.name); if (!k) throw new LispError(t('blok bulunamadı: {name}', { name: ne.name })); ne.name = k; }
         doc().modifyIds('LISP entmod', [r.id], (e) => { for (const k of Object.keys(e)) if (!(k in ne)) delete e[k]; Object.assign(e, ne); });
         break;
       }
-      case 'attrib': locked(r.it); { const na = listToEnt(l, r.e); doc().modifyIds('LISP entmod', [r.it.id], (e) => { e.attribs[r.k] = { ...na, type: e.attribs[r.k].type || 'ATTRIB' }; }); } break;
+      case 'attrib': locked(r.it); { const na = checked(l, r.e); doc().modifyIds('LISP entmod', [r.it.id], (e) => { e.attribs[r.k] = { ...na, type: e.attribs[r.k].type || 'ATTRIB' }; }); } break;
       case 'vertex': { locked(r.it); const q = asList(l).find((x) => x != null && Number(car(x)) === 10); if (q) { const p = toPoint(cdr(q)); doc().modifyIds('LISP entmod', [r.it.id], (e) => { Object.assign(e.vertices[r.k], { x: p[0], y: p[1], z: p[2] }); }); } break; }
       case 'blockent': {
         noTables();
-        const ents = [...r.B.entities]; ents[r.k] = listToEnt(l, r.e);
+        const ents = [...r.B.entities]; ents[r.k] = checked(l, r.e);
         commitBlocks(doc(), 'LISP entmod', [{ name: r.name, before: r.B, after: { ...r.B, entities: ents } }]); break;
       }
       case 'table': putTable(l, r); break;
@@ -526,15 +541,15 @@ export function installEntityFns(ip) {
     }
     if (type === 'ATTRIB') {
       if (seq?.type !== 'INSERT') throw new LispError(t('entmake: INSERT (66 . 1) olmadan ATTRIB'));
-      (seq.attribs ||= []).push(listToEnt(l, null, { layer: seq.layer })); return { en: null, value: l };
+      (seq.attribs ||= []).push(checked(l, null, { layer: seq.layer })); return { en: null, value: l };
     }
     const layer = host.editor?.currentLayer || '0';
     if (type === 'POLYLINE') {
-      const f = toNum(get(70) ?? 0), h = listToEnt([c(0, 'POINT'), [10n, 0, 0, 0], ...items.filter((x) => x != null && [8, 6, 62, 370, 48, 420, -3].includes(Number(car(x))))], null, { layer });
+      const f = toNum(get(70) ?? 0), h = checked([c(0, 'POINT'), [10n, 0, 0, 0], ...items.filter((x) => x != null && [8, 6, 62, 67, 370, 48, 410, 420, -3].includes(Number(car(x))))], null, { layer });
       delete h.position; seq = { ...h, type: f & 8 ? 'POLYLINE3D' : 'LWPOLYLINE', flag: f & 1, vertices: [], ...(f & 8 ? {} : { constantWidth: 0 }) };
       return { en: null, value: l };
     }
-    const e = listToEnt(l, null, { layer });
+    const e = checked(l, null, { layer });
     if (e.type === 'INSERT') {
       const k = findKey(D.blocks, e.name); if (!k) throw new LispError(t('entmake: blok tanımlı değil: {name}', { name: e.name }));
       e.name = k; if (toNum(get(66) ?? 0) === 1) { seq = e; return { en: null, value: l }; }

@@ -307,6 +307,7 @@ function waitUser() {
 /** Nesneye tıklama: nokta verilmediyse eğrinin ortası (kutu ortası); hitTest yalnız bu çağrıda nesneyi döndürür */
 function pickEntity(ed, id, at = null) {
   const it = ed.doc.items.get(id); if (!it) return;
+  if (ed.doc.isLocked(it)) { msg(t('Kilitli katmandaki nesne değiştirilemez.')); id = null; } // ekranda da kilitli nesne seçilemez
   let p = at && [Number(at[0]), Number(at[1]), 0];
   if (!p) { let C = null; try { C = curveFor(it.e); } catch { /* eğri değil */ } p = C && Number.isFinite(C.t0) && Number.isFinite(C.t1) ? [...C.point((C.t0 + C.t1) / 2)] : it.bbox ? [(it.bbox[0] + it.bbox[2]) / 2, (it.bbox[1] + it.bbox[3]) / 2, 0] : [0, 0, 0]; }
   const own = Object.prototype.hasOwnProperty.call(ed, 'hitTest'), prev = ed.hitTest;
@@ -366,9 +367,9 @@ export async function driveCommand(raw, eng) {
       if (ed.pendingCommand) {
         const c = ed.pendingCommand; // seçim ekranda yapılırsa (PAUSE) askSelection pendingCommand'ı kapatır
         state.feeding = false;
-        const ids = await eng.selection();
+        const ids = eng.unlocked(await eng.selection());
         state.feeding = true;
-        if (!ids.length) { ed.cancel(true); msg(t('{up}: seçim boş — komut atlandı', { up }), true); return true; }
+        if (!ids.length) { ed.cancel(true); if (eng.sess?.q === myQ) myQ.length = 0; msg(t('{up}: seçim boş — komut atlandı', { up }), true); return true; } // (command …) içinde kalan yanıtlar ayrı komut sanılmaz
         if (ids.areas) setPickWindow(ed, ids.areas); // ESNET: betikteki C / CP pencereleri
         addSel(ed, ids);
         ed.pendingCommand = null;

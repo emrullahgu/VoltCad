@@ -11,7 +11,8 @@ import { SYSVARS } from './sysvars.js';
 import { LISP_VARS } from './lispvars.js';
 import { findKey } from './lispent.js';
 import { t } from './i18n.js';
-import { SCRIPT_CMDS2 } from './cmdscript2.js';
+import { SCRIPT_CMDS2, pick } from './cmdscript2.js';
+import { circleTtr } from './cmdscript3.js';
 
 const D2R = Math.PI / 180;
 const COLOR_NAMES = { RED: 1, KIRMIZI: 1, YELLOW: 2, SARI: 2, GREEN: 3, YESIL: 3, 'YEŞİL': 3, CYAN: 4, BLUE: 5, MAVI: 5, 'MAVİ': 5, MAGENTA: 6, WHITE: 7, BEYAZ: 7, BYLAYER: 256, BYBLOCK: 0 };
@@ -104,7 +105,8 @@ async function pline(eng) {
 
 async function circle(eng) {
   const put = (c, r) => { if (!(r > 0)) throw new LispError(t('yarıçap sıfırdan büyük olmalı')); eng.add(t('Daire'), [{ type: 'CIRCLE', ...eng.props(), center: xyz(c), radius: r, extrusionDirection: { ...Z } }]); eng.setVar('CIRCLERAD', r); };
-  const r = await eng.ask(t('Merkez: '), { kws: ['2P', '3P'] }); if (r.end) return;
+  const r = await eng.ask(t('Merkez: '), { kws: ['2P', '3P', 'Ttr'] }); if (r.end) return;
+  if (r.kw === 'Ttr') { const c = await circleTtr(eng, pick); if (c) put(c.center, c.radius); return; }
   if (r.kw === '2P') { const a = await eng.point(), b = await eng.point(a); put([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], dist(a, b) / 2); return; }
   if (r.kw === '3P') { const a = await eng.point(), b = await eng.point(a), c = await eng.point(b), cc = circum(a, b, c); if (!cc) throw new LispError(t('yay: noktalar doğrusal')); put(cc, cc[2]); return; }
   const q = await eng.ask(t('Yarıçap: '), { base: r.p, kws: ['Diameter', 'Çap'], num: true });
@@ -201,7 +203,7 @@ async function mtext(eng) {
 }
 
 async function moveCopy(eng) {
-  const copy = !eng.name.startsWith('M'), label = copy ? t('Kopyala') : t('Taşı'), ids = await eng.selection(); if (!ids.length) return;
+  const copy = !eng.name.startsWith('M'), label = copy ? t('Kopyala') : t('Taşı'), sel = await eng.selection(); if (eng.noSel(sel)) return; const ids = copy ? sel : eng.unlocked(sel);
   let multi = false, r = await eng.ask(t('Baz nokta: '), { kws: copy ? ['Displacement', 'Multiple', 'mOde'] : ['Displacement'] });
   while (r.kw === 'Multiple' || r.kw === 'mOde') { if (r.kw === 'mOde') multi = eng.opt(await eng.str('')) === 'M'; else multi = true; r = await eng.ask(t('Baz nokta: ')); }
   const go = (d) => eng.doc.transformIds(label, ids, translate(d[0], d[1]), copy);
@@ -212,7 +214,7 @@ async function moveCopy(eng) {
     const q = await eng.ask(t('İkinci nokta: '), { base: b, kws: copy ? ['Exit', 'Undo'] : [] });
     if (q.end) { if (!n) go(b); return; } // ilk isteme Enter: baz nokta yer değiştirme sayılır (AutoCAD)
     if (q.kw === 'Exit') return;
-    if (q.kw) { if (n) { eng.doc.undo(); n--; } continue; }
+    if (q.kw) { if (n && ids.length) { eng.doc.undo(); n--; } continue; }
     go([q.p[0] - b[0], q.p[1] - b[1]]); n++;
     if (!copy) return;
     const nx = eng.q[0]; // (command "COPY" ss "" p1 p2) tek kopyadır; ardından nokta ya da Enter geldiyse sürer
@@ -221,7 +223,7 @@ async function moveCopy(eng) {
 }
 
 async function rotateScale(eng) {
-  const rot = eng.name.startsWith('R'), ids = await eng.selection(); if (!ids.length) return;
+  const rot = eng.name.startsWith('R'), ids = await eng.selection(); if (eng.noSel(ids)) return;
   const b = await eng.point(null, t('Baz nokta: ')); let copy = false;
   for (;;) {
     const r = await eng.ask(rot ? t('Açı: ') : t('Ölçek: '), { base: b, num: true, kws: ['Copy', 'Reference'] });
@@ -233,20 +235,21 @@ async function rotateScale(eng) {
       const o = await ref(t('Referans: ')), n = await ref(t('Yeni değer: '), true); v = rot ? n - o : n / o;
     }
     if (!rot && !(v > 0 && Number.isFinite(v))) throw new LispError(t('ölçek sıfırdan büyük olmalı'));
-    eng.doc.transformIds(rot ? t('Döndür') : t('Ölçekle'), ids, about(b, rot ? rotate(v) : scale(v, v)), copy);
+    eng.doc.transformIds(rot ? t('Döndür') : t('Ölçekle'), copy ? ids : eng.unlocked(ids), about(b, rot ? rotate(v) : scale(v, v)), copy);
     return;
   }
 }
 
 async function mirror(eng) {
-  const ids = await eng.selection(); if (!ids.length) return;
+  const ids = await eng.selection(); if (eng.noSel(ids)) return;
   const p1 = await eng.point(), p2 = await eng.point(p1), a = ang(p1, p2), c = Math.cos(2 * a), s = Math.sin(2 * a);
   const r = await eng.trailing(t('Kaynak nesneler silinsin mi [Evet(Y)/Hayır(N)] <N>: '), /^[_.]*(Y|YES|E|EVET|N|NO|H|HAYIR)$/i);
-  eng.doc.transformIds(t('Aynala'), ids, about(p1, [c, s, s, -c, 0, 0]), !/^[_.]*[YE]/i.test(r || ''));
+  const del = /^[_.]*[YE]/i.test(r || '');
+  eng.doc.transformIds(t('Aynala'), del ? eng.unlocked(ids) : ids, about(p1, [c, s, s, -c, 0, 0]), !del);
 }
 
 async function chprop(eng) {
-  const ids = await eng.selection();
+  const ids = eng.unlocked(await eng.selection());
   if (eng.name === 'CHANGE' || eng.name === 'CH') { const r = await eng.ask(t('Özellik: '), { kws: ['Properties'] }); if (r.end) return; if (r.p) throw new LispError(t('CHANGE: yalnız Özellikler (P) seçeneği betikte desteklenir')); }
   const D = eng.doc;
   for (;;) {

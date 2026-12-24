@@ -1,5 +1,5 @@
 // Komut motoru: AutoLISP (command ...) çağrıları ve .scr betikleri için AutoCAD komut satırı sözdizimi
-import { Ename, PickSet, PAUSE, LispError, toNum, toPoint } from './lisp.js';
+import { Ename, PickSet, PAUSE, LispError, toNum, toPoint, show } from './lisp.js';
 import { SCRIPT_CMDS, setNamed } from './cmdscript.js';
 import { closestSnap } from './lispsnap.js';
 import { LISP_VARS } from './lispvars.js';
@@ -9,7 +9,7 @@ import { parseModeList } from './snaps.js';
 import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
 import { registry as EXT } from './ext-api.js';
-import { t } from './i18n.js';
+import { t, tn } from './i18n.js';
 import { SELECT_KW, allIds, lastId, groupIds } from './selectobj.js'; // Ü3.2
 import { matchKeyword } from './prompt.js';
 import { addArea } from './selection.js'; // Ü3.4
@@ -75,7 +75,7 @@ export class CommandEngine {
         const tk = this.q.shift();
         if (tk == null || tk === '') continue;
         if (typeof tk === 'object' && tk.lisp) { await this.withFeed(() => this.host.evalLisp(tk.lisp)); this.q = myQ; continue; }
-        if (typeof tk !== 'string') throw new LispError(t('komut adı bekleniyordu: {tok}', { tok: String(tk) }));
+        if (typeof tk !== 'string') throw new LispError(t('komut adı bekleniyordu: {tok}', { tok: show(tk) }));
         try { this.inCmd = 1; if (this.sess?.q === myQ) this.sess.cmd = this.opt(tk).replace(/^['-]+/, ''); this.host.onCommand?.('start', tk); await this.exec(tk); this.host.onCommand?.('end', tk); } catch (err) { this.host.onCommand?.(err?.scrCancel || err?.lispCancel ? 'cancel' : 'fail', tk); if (!err?.scrCancel) throw err; } finally { this.inCmd = 0; this.q = myQ; } // d2x/actrec: "^C" yalnız o komutu iptal eder
       }
     } finally {
@@ -234,7 +234,7 @@ export class CommandEngine {
       if (this.isEnd(tk)) return { end: true };
       if (Array.isArray(tk)) return { p: this.snapped(toPoint(tk), snap, base) };
       if (typeof tk === 'bigint' || typeof tk === 'number') { if (num) return scale ? { scale: String(tk) } : { n: Number(tk) }; throw new LispError(t('nokta bekleniyordu: {tok}', { tok: String(tk) })); }
-      if (typeof tk !== 'string') { if (tk instanceof Ename || tk instanceof PickSet || tk?.name === undefined) throw new LispError(t('nokta bekleniyordu: {tok}', { tok: String(tk) })); tk = String(tk.name); }
+      if (typeof tk !== 'string') { if (tk instanceof Ename || tk instanceof PickSet || tk?.name === undefined) throw new LispError(t('nokta bekleniyordu: {tok}', { tok: show(tk) })); tk = String(tk.name); }
       const u = this.opt(tk);
       for (const k of kws) { const full = k.toUpperCase(), ab = k.replace(/[^A-ZÇĞİÖŞÜ0-9]/g, ''); if (u === ab || u === full || (!exact && u.length > ab.length && full.startsWith(u))) return { kw: k }; }
       if (scale && /^\d*\.?\d+(x|xp)?$/i.test(u)) return { scale: u };
@@ -329,6 +329,10 @@ export class CommandEngine {
     if (areas.size) out.areas = areas;
     return out;
   }
+  /** Değiştirilecek nesneler: kilitli katmandakiler ayıklanır ve sayısı yazılır (AutoCAD gibi) */
+  unlocked(ids) { const D = this.doc, out = ids.filter((id) => D.items.has(id) && !D.isLocked(D.items.get(id))), n = ids.length - out.length; if (n) this.say(tn('{n} nesne kilitli katmanda', n)); if (ids.areas) out.areas = ids.areas; return out; }
+  /** Seçim boş ve yanıt bekleyen belirteç yok: komut biter. (command …) içinde kalan yanıtlar yine okunur; ayrı komut sanılmaz */
+  noSel(ids) { return !ids.length && !(this.sess?.q === this.q && this.q.length); }
   async boxOf(crossing) {
     const p = await this.point(), q = await this.point(p);
     const box = [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])], c = crossing(p, q);
@@ -345,13 +349,8 @@ export class CommandEngine {
     for (const hk of EXT.scriptHooks || []) if (hk.pre && await hk.pre(raw, this)) return; // d2x/actrec: makro oynatma
     if (Object.hasOwn(SCRIPT_CMDS, n)) { await SCRIPT_CMDS[n](this); return; }
     switch (n) {
-      case 'RECTANG': case 'RECTANGLE': case 'REC': {
-        const a = await this.point(); const b = await this.point(a);
-        this.add(t('Dikdörtgen'), [{ type: 'LWPOLYLINE', ...this.props(), flag: 1, constantWidth: 0, vertices: [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]].map(([x, y]) => ({ x, y, bulge: 0 })) }]);
-        return;
-      }
       case 'POINT': case 'PO': { const p = await this.point(); this.add(t('Nokta'), [{ type: 'POINT', ...this.props(), position: xyz(p) }]); return; }
-      case 'ERASE': case 'E': { const ids = await this.selection(); this.doc.deleteIds(t('Sil'), ids); return; }
+      case 'ERASE': case 'E': { const ids = await this.selection(); this.doc.deleteIds(t('Sil'), this.unlocked(ids)); return; }
       case 'UNDO': { // sayı | BEgin | End | Mark | Back | Auto | Control (undomem.js)
         try { await runUndoTokens(this.doc, () => this.next(), [this.doc]); } catch (err) { throw new LispError(err.message); }
         return;

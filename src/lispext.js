@@ -61,8 +61,8 @@ export function installExtraFns(ip) {
   d('TEXTBOX', ([l]) => {
     const o = asList(l).filter((x) => x != null && ![10, 11, 50, 72, 73, 74, 210].includes(Number(car(x)))), has = (code) => o.some((x) => Number(car(x)) === code);
     if (!has(1)) return null;
-    const txt = o.filter((x) => ![100, 2, 70, 3].includes(Number(car(x)))).map((x) => (Number(car(x)) === 0 ? new Cons(0n, 'TEXT') : x));
-    const e = listToEnt([...txt.filter((x) => Number(car(x)) >= 0), [10n, 0, 0, 0]], null), out = [];
+    const txt = o.filter((x) => ![100, 2, 70, 3].includes(Number(car(x))));
+    const e = listToEnt([new Cons(0n, 'TEXT'), ...txt.filter((x) => Number(car(x)) > 0), [10n, 0, 0, 0]], null), out = [];
     tess(e, { m: [1, 0, 0, 1, 0, 0], layer: null, color: null, blocks: new Map(), depth: 0, styles: host.doc?.textStyles }, out);
     const b = primsBBox(out); return b ? [[b[0], Math.min(0, b[1]), 0], [b[2], b[3], 0]] : null;
   });

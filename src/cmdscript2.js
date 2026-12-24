@@ -27,6 +27,8 @@ import { t, tn } from './i18n.js';
 import { newItemId as newId, transformEntity } from './document.js';
 import { freshIdentity } from './dxfident.js';
 import { LIBRARY_PATTERNS } from './hatchlib.js';
+import { lastId } from './selectobj.js';
+import { scriptCmds3, splitChanges } from './cmdscript3.js';
 
 const D2R = Math.PI / 180, YES = /^[_.]*(Y|YES|E|EVET)$/i, YN = /^[_.]*(Y|YES|E|EVET|N|NO|H|HAYIR)$/i;
 const clone = (o) => structuredClone(o), xyz = (p) => ({ x: p[0], y: p[1], z: p[2] || 0 });
@@ -45,13 +47,13 @@ function midOf(it) {
  * Tek nesne seçimi: (entsel) listesi, nesne adı, tek nesneli seçim kümesi ya da nokta → {id, p} | {kw} | {end} | {miss, p}.
  * types: kabul edilen varlık türleri (nokta ile seçimde öteki türler atlanır)
  */
-async function pick(eng, prompt, { kws = [], types = null } = {}) {
+export async function pick(eng, prompt, { kws = [], types = null } = {}) {
   const D = eng.doc, byId = (id, at) => { const it = D.items.get(id); return it ? { id, p: at ? [Number(at[0]), Number(at[1])] : midOf(it) } : { miss: true }; };
   const tk = await eng.peek();
   if (tk instanceof Ename) { eng.q.shift(); return byId(tk.id); }
   if (Array.isArray(tk) && tk[0] instanceof Ename) { eng.q.shift(); return byId(tk[0].id, tk[1]); }
   if (tk instanceof PickSet) { eng.q.shift(); return tk.ids.length ? byId(tk.ids[0]) : { miss: true }; }
-  if (/^[_.]*(L|LAST)$/i.test(typeof tk === 'string' ? tk : '')) { eng.q.shift(); const id = D.order.at(-1); return id == null ? { miss: true } : byId(id); }
+  if (/^[_.]*(L|LAST)$/i.test(typeof tk === 'string' ? tk : '')) { eng.q.shift(); const id = lastId(D); return id == null ? { miss: true } : byId(id); }
   const r = await eng.ask(prompt, { kws });
   if (!r.p) return r;
   const id = eng.ed.hitTest(r.p[0], r.p[1], eng.ed.tol(8), types ? (it) => types.includes(it.e.type) : undefined);
@@ -73,7 +75,7 @@ async function trimExtend(eng) {
   const fence = (pts) => {
     if (isTrim) {
       const ch = [], rep = [];
-      for (const r of fenceTrim(D, pts, { edgeIds: edges, extendEdges: ext, deleteIsolated: !edges })) { const add = r.add.map((e) => ({ id: newId(), before: null, after: e })); ch.push({ id: r.id, before: clone(D.items.get(r.id).e), after: null }, ...add); rep.push([r.id, add.map((a) => a.id)]); }
+      for (const r of fenceTrim(D, pts, { edgeIds: edges, extendEdges: ext, deleteIsolated: !edges })) { const c = splitChanges(D, r.id, r.add); ch.push(...c); rep.push([r.id, c.filter((x) => x.after).map((x) => x.id)]); }
       if (ch.length) run(t('Çit ile kırp'), ch, rep);
     } else { const res = fenceExtend(D, pts, { edgeIds: edges, extendEdges: ext }); if (res.length) run(t('Çit ile uzat'), res.map((r) => ({ id: r.id, before: clone(D.items.get(r.id).e), after: r.after }))); }
   };
@@ -84,7 +86,7 @@ async function trimExtend(eng) {
     if (r.kw === 'Crossing') { const a = await eng.point(), b = await eng.point(a); fence([[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]], [a[0], a[1]]]); continue; }
     if (r.kw === 'Edge') { ext = /^[_.]*E/i.test(await eng.str(t('Kenar uzantısı [Extend/No extend]: '), { def: 'N' })); trimSettings.edgeExtend = ext; continue; }
     if (r.kw === 'Project') { await eng.str(t('İzdüşüm [None/Ucs/View]: '), { def: '' }); continue; }
-    if (r.kw === 'eRase') { const ids = await eng.selection(); if (ids.length) { D.deleteIds(t('Sil'), ids); hist.push(1); } continue; }
+    if (r.kw === 'eRase') { const ids = eng.unlocked(await eng.selection()); if (ids.length) { D.deleteIds(t('Sil'), ids); hist.push(1); } continue; }
     if (r.kw === 'Undo') { if (hist.pop()) D.undo(); continue; }
     if (r.miss) { eng.say(isTrim ? t('Kırpılabilir nesne yok (LINE, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE)') : t('Uzatılabilir nesne yok (LINE, ARC, açık POLYLINE, elips yayı)')); continue; }
     const it = D.items.get(r.id);
@@ -93,8 +95,8 @@ async function trimExtend(eng) {
     if (isTrim) {
       const res = TRIM_TYPES.includes(it.e.type) && trimAt(it.e, r.p[0], r.p[1], E, { deleteIsolated: !edges });
       if (!res) { eng.say(t('Nesne seçili kesici kenarlarla kesişmiyor')); continue; }
-      const add = res.add.map((e) => ({ id: newId(), before: null, after: e }));
-      run(t('Kırp'), [{ id: r.id, before: clone(it.e), after: null }, ...add], [[r.id, add.map((a) => a.id)]]);
+      const c = splitChanges(D, r.id, res.add);
+      run(t('Kırp'), c, [[r.id, c.filter((x) => x.after).map((x) => x.id)]]);
     } else {
       const res = EXTEND_TYPES.includes(it.e.type) && !(/POLYLINE/.test(it.e.type) && it.e.flag & 1) && extendAt(it.e, r.p[0], r.p[1], E);
       if (!res) { eng.say(t('Bu yönde sınır bulunamadı')); continue; }
@@ -129,7 +131,7 @@ async function offset(eng) {
     const dd = d || throughDist(e, q.p), out = offsetEntities(e, dd, q.p[0], q.p[1], { gapType: Number(eng.getVar('OFFSETGAPTYPE')) || 0 });
     if (!out.length) { eng.say(t('Bu nesne ötelenemiyor.')); continue; }
     for (const x of out) { delete x.uid; delete x.handle; if (cur) x.layer = eng.ed.currentLayer; }
-    D.commit(t('Ötele'), [...(erase ? [{ id: r.id, before: clone(e), after: null }] : []), ...out.map((x) => ({ id: newId(), before: null, after: x }))]); n++;
+    D.commit(t('Ötele'), [...(erase && !D.isLocked(D.items.get(r.id)) ? [{ id: r.id, before: clone(e), after: null }] : []), ...out.map((x) => ({ id: newId(), before: null, after: x }))]); n++;
   }
 }
 /** Geçiş noktasının nesneye uzaklığı (OFFSET Through) */
@@ -235,7 +237,7 @@ async function dimedit(eng) {
   else if (/^R/.test(k)) { const a = (await eng.val(t('Metin açısı: '), { def: 0 })) * D2R; fn = (e) => { if (a) e.textRotation = a; else delete e.textRotation; }; }
   else if (/^H/.test(k)) fn = (e) => { delete e.textRotation; if (e._native) delete e.textPoint; };
   else throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'DIMEDIT', tok: k }));
-  const ids = (await eng.selection()).filter((id) => D.items.get(id)?.e.type === 'DIMENSION'); if (ids.length) D.modifyIds(t('Ölçü düzenle'), ids, fn);
+  const ids = eng.unlocked(await eng.selection()).filter((id) => D.items.get(id)?.e.type === 'DIMENSION'); if (ids.length) D.modifyIds(t('Ölçü düzenle'), ids, fn);
 }
 
 // ------------------------------------------------------------------ TARAMA / SINIR
@@ -399,7 +401,7 @@ async function dimstyle(eng) {
   dsState(M);
   if (k === '?') { await eng.str('*', { def: '*' }); eng.say(Object.keys(dsState(M).tbl).join(', ')); return; }
   if (/^(ST|V)/.test(k)) { const e = effectiveStyle(M); eng.say(Object.keys(e).map((n) => `${n} = ${JSON.stringify(e[n])}`).join('\n')); if (/^V/.test(k)) await eng.str('', { def: '' }); return; }
-  if (/^A/.test(k)) { const ids = (await eng.selection()).filter((id) => D.items.get(id)?.e.type === 'DIMENSION'), ch = D === M ? applyCurrentChanges(D, ids, { units: M.units }) : applyCurrentChanges({ ...M, items: D.items, _dimStyles: M._dimStyles }, ids, { units: M.units }); if (ch.length) D.commit(t('Ölçü stilini uygula'), ch); return; }
+  if (/^A/.test(k)) { const ids = eng.unlocked(await eng.selection()).filter((id) => D.items.get(id)?.e.type === 'DIMENSION'), ch = D === M ? applyCurrentChanges(D, ids, { units: M.units }) : applyCurrentChanges({ ...M, items: D.items, _dimStyles: M._dimStyles }, ids, { units: M.units }); if (ch.length) D.commit(t('Ölçü stilini uygula'), ch); return; }
   const work = { _dimStyles: clone(M._dimStyles) }, S = dsState(work), nm = await eng.str(t('Ölçü stili adı: '), { def: '' });
   if (/^R/.test(k)) {
     let to = nm;
@@ -442,6 +444,7 @@ export const SCRIPT_CMDS2 = {
   ...many(hatch, 'HATCH', 'BHATCH', 'BH', 'H'), ...many(boundary, 'BOUNDARY', 'BO', 'BPOLY'), ...many(array, 'ARRAY', 'AR'),
   ...many(drawOrder, 'DRAWORDER', 'DR'), UCS: ucs, ...many(purge, 'PURGE', 'PU'), ...many(rename, 'RENAME', 'REN'), ...many(group, 'GROUP', 'G'), UNGROUP: ungroup,
   ...many(dimstyle, 'DIMSTYLE', 'DST'), ATTSYNC: attsync, ATTDEF: attdef,
+  ...scriptCmds3((...a) => pick(...a)),
   FILL: async (eng) => { await eng.str(t('Dolgu kipi [ON/OFF]: '), { def: '' }); }, // dolgular her zaman çizilir
   VIEWRES: async (eng) => { await eng.str(t('Hızlı yakınlaştırma [Y/N]: '), { def: 'Y' }); await eng.str(t('Daire yakınlaştırma oranı: '), { def: '' }); }, // görüntü çözünürlüğü kendiliğinden ayarlanır; değer kullanılmaz
 };

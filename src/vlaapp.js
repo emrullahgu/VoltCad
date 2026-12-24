@@ -16,6 +16,7 @@ import { undoBegin, undoEnd } from './undomem.js';
 import { itemShapes, extIntersectionsAll, onShape } from './snaps.js';
 import { t } from './i18n.js';
 import { vlaMore } from './vlamore.js';
+import { dimMeasure } from './lispdim.js';
 
 const TRUE = sym(':VLAX-TRUE'), FALSE = sym(':VLAX-FALSE');
 const vb = (v) => (v ? TRUE : FALSE), fail = (m) => { throw new LispError(m); };
@@ -61,7 +62,7 @@ function extendProps() { if (extended) return; extended = true; Object.assign(PR
   Angle: { types: ['LINE'], get: (e) => { const a = Math.atan2(e.endPoint.y - e.startPoint.y, e.endPoint.x - e.startPoint.x); return a < 0 ? a + 2 * Math.PI : a; } },
   Delta: { types: ['LINE'], get: (e) => point3Variant([e.endPoint.x - e.startPoint.x, e.endPoint.y - e.startPoint.y, (e.endPoint.z || 0) - (e.startPoint.z || 0)]) },
   Normal: { types: null, get: (e) => { const n = e.extrusionDirection || Z; return point3Variant([n.x, n.y, n.z]); } },
-  Measurement: { types: ['DIMENSION'], get: (e) => e.measurement ?? 0 },
+  Measurement: { types: ['DIMENSION'], get: (e) => dimMeasure(e) },
   TextOverride: { types: ['DIMENSION'], get: (e) => e.text || '', set: (e, v) => { e.text = str(v); } },
   PatternName: { types: ['HATCH'], get: (e) => (e.solidFill === 1 ? 'SOLID' : e.patternName || '') },
   TagString: { types: ['TEXT'], when: (e) => e._tag != null, get: (e) => e._tag }, Invisible: { types: ['TEXT'], when: (e) => e._tag != null, get: (e) => vb(e._flags & 1), set: (e, v) => { e._flags = on(v) ? e._flags | 1 : e._flags & ~1; } },
