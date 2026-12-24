@@ -73,6 +73,34 @@ function navControl(H, def, f, ent, redraw) {
   return h('div', { class: 'row props-nav' }, step(-1, '◀', t('Önceki köşe')), inp, step(1, '▶', t('Sonraki köşe')), h('span', { class: 'muted' }, `/ ${n}`));
 }
 
+/**
+ * Çizim boyutu metni. Büyük çizimde sınır hesabı (200 bin nesnede ~200 ms) her düzenlemede ve her Esc'te yapılmaz:
+ * çizim değişmediyse son sonuç, değiştiyse o an eski değer görünür ve düzenleme durunca (400 ms) yenilenir.
+ */
+const SIZE_LAZY = 20000, sizes = new WeakMap(); // belge → {key, text, timer}
+const textOf = (ext, fmt) => (ext ? `${fmt(ext[2] - ext[0], 1)} × ${fmt(ext[3] - ext[1], 1)}` : null);
+function sizeKey(doc) {
+  let s = `${doc.grid?.ver}|${doc.items.size}|${doc.layers.walk ? [...doc.layers.walk].join() : ''}|${JSON.stringify(doc.annoscale ?? null)}|`;
+  for (const [n, L] of doc.layers) if (L.off || L.frozen) s += `${n}\u0001`;
+  return s;
+}
+export function sizeText(doc, fmt) {
+  if (doc.items.size < SIZE_LAZY) return textOf(doc.extents(), fmt);
+  const key = sizeKey(doc), c = sizes.get(doc);
+  if (c && c.grid === doc.grid && c.key === key) return c.text;
+  if (!c || c.grid !== doc.grid) { sizes.set(doc, { grid: doc.grid, key, text: textOf(doc.extents(), fmt), timer: 0 }); return sizes.get(doc).text; } // yeni açılan çizim
+  clearTimeout(c.timer);
+  c.timer = setTimeout(() => {
+    const was = c.text;
+    Object.assign(c, { key: sizeKey(doc), text: textOf(doc.extents(), fmt) });
+    const H = getHost();
+    if (c.text === was || H?.editor.doc !== doc || H.editor.sel.size) return;
+    const el = H.$('#tab-props')?.querySelector('[data-size]');
+    if (el && c.text != null) el.textContent = c.text; else renderPalette(H.$('#tab-props'));
+  }, 400);
+  return c.text;
+}
+
 const UNITS = [[4, 'mm'], [5, 'cm'], [6, 'm'], [1, t('inç')], [0, t('birimsiz')]];
 /** Seçim yokken: yeni nesnelerin özellikleri + görünüm + çizim bilgisi (AutoCAD: "Seçim yok") */
 function emptyPanel(H, redraw) {
@@ -94,12 +122,13 @@ function emptyPanel(H, redraw) {
     ctl({ key: 'c-height', label: t('Yazı yüksekliği'), kind: 'num', valid: (v) => v > 0 }, app.textHeight || ed.defaultTextHeight(), (v) => { app.textHeight = v; }),
   ];
   const ro = (label, v) => row(h, label, h('div', { class: 'ro' }, v));
-  const v = r.view, c = ed.ucs ? ed.toU([v.cx, v.cy]) : [v.cx, v.cy], ext = doc.extents();
+  const v = r.view, c = ed.ucs ? ed.toU([v.cx, v.cy]) : [v.cx, v.cy];
   const view = [ro(t('Merkez X'), numText(c[0])), ro(t('Merkez Y'), numText(c[1])), ro(t('Yükseklik'), numText(r.H / v.s)), ro(t('Genişlik'), numText(r.W / v.s))];
   const unit = h('select', { 'data-key': 'c-unit', 'aria-label': t('Birim'), onchange: () => { model.units = doc.units = UNITS[unit.selectedIndex][0]; model.dirty = true; H.toast(t('Ölçüm birimi: {unit}', { unit: ed.unitName() })); redraw(); } },
     ...UNITS.map(([k, l]) => h('option', { selected: doc.units === k }, l)));
   const drawing = [ro(t('Dosya'), app.fileName || '—'), ro(t('Nesne'), H.fmt(doc.items.size, 0)), row(h, t('Birim'), unit)];
-  if (ext) drawing.push(ro(t('Boyut'), `${H.fmt(ext[2] - ext[0], 1)} × ${H.fmt(ext[3] - ext[1], 1)}`));
+  const size = sizeText(doc, H.fmt);
+  if (size != null) drawing.push(row(h, t('Boyut'), h('div', { class: 'ro', 'data-size': '1' }, size)));
   return [category(h, 'general', t('Genel'), general), category(h, 'view', t('Görünüm'), view), category(h, 'drawing', t('Çizim'), drawing), ...propsSections({ doc, ids: [], ents: [], h, refresh: redraw })];
 }
 
