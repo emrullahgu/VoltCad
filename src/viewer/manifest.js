@@ -50,6 +50,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   'brepruntime.js', 'dimension.js', 'dwginplace.js', 'dwgout.js', 'export3d.js', 'netsolver.js',
   // otomatik kayıt (.sv$) ve çizim kurtarma: görüntüleyicide düzenleme yok, çizim tarayıcıda saklanmamalı
   'savesafe.js',
+  'templates.js', // çizim şablonları (NEW / QNEW)
   // çizim sekmeleri (Ü5.9): görüntüleyici tek çizim gösterir; kurtarma kaydı ve son oturum listesi de tutulmaz
   'filetabs.js',
 ]);
@@ -100,7 +101,7 @@ export const DROPPABLE_HOOKS = Object.freeze([
   'weatherSources', 'lightResultHooks', 'lightReportParts', 'indirectSources', 'ugrBackgrounds',
   'formulaFunctionListeners', 'mfAssist', 'scriptHooks',
   // Ctrl+S kayıt işleyicisi (dwginplace.js) ve proje dosyası paketi parçaları (projpack.js, reactivepenalty.js)
-  'saveHandlers', 'packParts', 'dwgSaveBack', 'docStates', 'saveAllDrawings',
+  'saveHandlers', 'packParts', 'dwgSaveBack', 'docStates', 'saveAllDrawings', 'templates',
   // dışlanan özelliğin kendi sistem değişkenleri (SAVETIME, DWGYAZICI…): başka modül yalnız varsayılanlı getSysvar
   // ile okur; görüntüleyicide SETVAR zaten yasak (test, dışlanan modülün değişkenini başka modülün okumadığını denetler)
   'sysvars',

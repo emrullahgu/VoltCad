@@ -30,7 +30,7 @@ registerCommand(['PROPERTIES', 'PROPS', 'OZELLIKLER', 'ÖZELLİKLER'], 'properti
 registerAction('properties', (ed, app) => { (app || H()?.app)?.showTab?.('props'); });
 
 // ---------------------------------------------------------------- dosya
-const file = (k) => (ed, app) => { const f = (app || H()?.app)?.fileOps?.[k]; if (f) f(); else msg(t('Bu ortamda dosya işlemi yok.'), true); };
+const file = (k) => (ed, app) => { const o = (app || H()?.app)?.fileOps, f = /^q?new$/.test(k) ? (o?.new && registry.templates && H()?.app?.parseCad ? () => { registry.templates.start(ed, k === 'new').catch((err) => msg(String(err?.message || err), true)); } : o?.new) : o?.[k]; if (f) f(); else msg(t('Bu ortamda dosya işlemi yok.'), true); };
 /** Kaydedilmemiş değişiklik varsa onay (NEW, CLOSE). OPEN onayı main.js openBuffer/openVcad'de (dosya seçildikten sonra) */
 const guarded = (k) => async (ed, app) => {
   const a = app || H()?.app;
@@ -46,7 +46,9 @@ const guarded = (k) => async (ed, app) => {
 registerCommand(['OPEN', 'DOSYAAC', 'DOSYAAÇ'], 'fileopen');
 registerAction('fileopen', (ed, app) => ((app || H()?.app)?.fileOps?.saver && Number(getSysvar('FILEDIA', 1)) === 0 ? ed.run('OPENCL') : file('open')(ed, app))); // guarded değil: openBuffer confirmDiscard ile zaten sorar (çift onay olmasın)
 registerCommand(['NEW', 'YENI', 'YENİ', 'YENICIZIM', 'YENİÇİZİM'], 'filenew');
-registerAction('filenew', guarded('new'));
+registerAction('filenew', guarded('new')); // şablon seçimi: src/ext/templates.js
+registerCommand(['QNEW', 'HIZLIYENI', 'HIZLIYENİ'], 'qnew');
+registerAction('qnew', guarded('qnew'));
 registerCommand(['QSAVE', 'KAYDET'], 'qsave');
 registerAction('qsave', file('qsave'));
 registerCommand(['SAVE', 'SAVEAS', 'FARKLIKAYDET'], 'saveas'); // AutoCAD: SAVE komutu da "farklı kaydet" sorar; Ctrl+S = QSAVE

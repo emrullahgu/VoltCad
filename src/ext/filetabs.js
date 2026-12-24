@@ -104,7 +104,7 @@ function openMenu(tab, x, y, focus = false) {
   const core = host.tabCore, list = M.visible(), i = list.indexOf(tab), k = shortcutLabels(!desktop(), isMac());
   hidePreview();
   showMenu(x, y, [
-    { label: t('Yeni çizim'), kbd: k.new, run: () => core.newDrawing() },
+    { label: t('Yeni çizim'), kbd: k.new, run: () => host.editor.run('QNEW') },
     { label: t('Aç…'), kbd: 'Ctrl+O', run: () => host.app.fileOps.open() },
     '-',
     { label: t('Kaydet'), disabled: !tab, run: () => go(M.saveTab(tab)) },
@@ -181,7 +181,7 @@ function buildStrip() {
   const k = shortcutLabels(!desktop(), isMac());
   strip = h('div', { class: 'ft-strip hidden' },
     h('div', { class: 'ft-list', role: 'tablist', 'aria-label': t('Açık çizimler') }),
-    h('button', { class: 'ft-btn', type: 'button', title: `${t('Yeni çizim')} (${k.new})`, 'aria-label': t('Yeni çizim'), onclick: () => host.tabCore.newDrawing() }, '+'),
+    h('button', { class: 'ft-btn', type: 'button', title: `${t('Yeni çizim')} (${k.new})`, 'aria-label': t('Yeni çizim'), onclick: () => host.editor.run('QNEW') }, '+'),
     h('button', { class: 'ft-btn', type: 'button', style: 'margin-inline-start:auto', title: t('Açık çizimler'), 'aria-label': t('Açık çizimler'), 'aria-haspopup': 'menu', onclick: openList }, '▾'));
   // body ızgarasının satır sayısı değişmesin: çubuk + çalışma alanı tek satırdaki sarmalayıcıda
   const wrap = h('div', { class: 'ft-host' });
@@ -195,7 +195,7 @@ function buildStrip() {
   strip.addEventListener('click', (e) => { const x = tabOf(e); if (!x) return; if (e.target.closest('.ft-x')) go(M.closeTab(x)); else activate(x); });
   strip.addEventListener('auxclick', (e) => { if (e.button !== 1) return; const x = tabOf(e); if (x) { e.preventDefault(); go(M.closeTab(x)); } });
   strip.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
-  strip.addEventListener('dblclick', (e) => { if (!e.target.closest('.ft-tab, .ft-btn')) host.tabCore.newDrawing(); });
+  strip.addEventListener('dblclick', (e) => { if (!e.target.closest('.ft-tab, .ft-btn')) host.editor.run('QNEW'); });
   strip.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); openMenu(tabOf(e), e.clientX, e.clientY); });
   strip.addEventListener('wheel', (e) => { const b = strip.querySelector('.ft-list'); if (e.deltaY && b.scrollWidth > b.clientWidth) { b.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
   strip.addEventListener('pointerover', (e) => { const el = e.target.closest?.('.ft-tab'); clearTimeout(prevTimer); if (!el || drag || e.pointerType === 'touch') { hidePreview(); return; } prevTimer = setTimeout(() => { const x = tabOf({ target: el }); if (x) showPreview(x, el); }, 500); });

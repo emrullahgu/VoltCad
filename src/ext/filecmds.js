@@ -1,7 +1,7 @@
 // Ü2.5 — Dosya komutları ve kayıt ayarları. Akış: src/savedrawing.js · biçimler: src/savefmt.js · docs/features/kayit-akisi.md
 //   SAVEASCL (-SAVEAS)   FILEDIA = 0 iken SAVE / SAVEAS'ın komut satırı biçimi: biçim → dosya adı → üzerine yazma sorusu
 //   OPENCL (-OPEN)       FILEDIA = 0 iken OPEN'ın komut satırı biçimi
-//   EXPORT (EXP)         açık çizimi değiştirmeden başka biçimde yaz · QNEW · SAVEALL · QUIT (EXIT)
+//   EXPORT (EXP)         açık çizimi değiştirmeden başka biçimde yaz · SAVEALL · QUIT (EXIT)
 //   FILEDIA, SAVEFORMAT, DWGSAVENOTICE, DBMOD, DWGTITLED, DWGPREFIX, SAVENAME sistem değişkenleri
 // Pencere kapatma: ana süreç "Kaydet" yanıtında 'save-close' olayı gönderir; kayıt başarılıysa pencere kapatılır.
 import { registerCommand, registerAction, registerSysvar, registerInit, getHost, registry } from '../ext-api.js';
@@ -92,7 +92,7 @@ async function saveAsScript(fmt, file) {
   return sv.save({ saveAs: true, format: id, path: r.path, name: r.name, quiet: true });
 }
 
-// ---------------------------------------------------------------- EXPORT, SAVEALL, QNEW, QUIT
+// ---------------------------------------------------------------- EXPORT, SAVEALL, QUIT
 registerCommand(['EXPORT', 'DISAAKTAR', 'DIŞAAKTAR', 'DİŞAAKTAR'], 'export');
 registerAction('export', (ed, app) => exportDialog(ed, appOf(app)));
 /** EXPORT listesi: [{label, run}] — çizimin adı ve kayıt durumu değişmez */
@@ -125,7 +125,6 @@ async function exportDialog(ed, app) {
   if (i != null && items[i]) await items[i].run();
 }
 
-registerCommand(['QNEW', 'HIZLIYENI', 'HIZLIYENİ'], 'filenew');
 registerCommand(['SAVEALL', 'TUMUNUKAYDET', 'TÜMÜNÜKAYDET'], 'saveall');
 const failed = (err) => { console.error(err); msg(String(err?.message || err), true); };
 registerAction('saveall', (ed, app) => {

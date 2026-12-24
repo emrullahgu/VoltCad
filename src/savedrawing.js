@@ -317,14 +317,15 @@ export function createSaver(d) {
   }
 
   /** Dosyayı başka biçimde yaz; açık çizimin adı, yolu ve kayıt durumu değişmez (EXPORT) */
-  function exportCopy(id) {
+  function exportCopy(id, { name = nameFor(id), empty = false, done = null } = {}) { // name / empty / done(yazılan, içerik): şablon kaydı (src/ext/templates.js)
     return once(async () => {
-      if (allEntities(D()).next().done) { toast(t('Kaydedilecek çizim yok'), true); return false; } // yalnız paftası dolu çizim de yazılır
+      if (!empty && allEntities(D()).next().done) { toast(t('Kaydedilecek çizim yok'), true); return false; } // yalnız paftası dolu çizim de yazılır
       if (id === 'dwg2000') { EXT.actions.dwgout(); return true; }
       const m = build(id);
-      const r = await put(m, { key: null, name: nameFor(id) }); // key yok: Kaydet'in tutamağı değişmez
+      const r = await put(m, { key: null, name }); // key yok: Kaydet'in tutamağı değişmez
       if (!r) return false;
       report(m, r, { moved: false });
+      done?.(r, m);
       return true;
     });
   }

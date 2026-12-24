@@ -925,6 +925,7 @@ export function registerPropsPalette(fn) { registry.propsPalette = fn; }
 //   holdTabs(iş, {hard})      iş (söz) sürerken sekme değiştirilemez. hard: kayıt gibi; dosya açma bile bitmesini bekler.
 //   tabsHeld()                {soft, hard} süren iş sayıları
 registry.docStates = [];
+registry.templates = null; // src/ext/templates.js kurar: NEW / QNEW şablon akışı ({start, openFile}); yoksa boş çizim
 registry.fileTabs = null; // src/ext/filetabs.js kurar; yoksa (web görüntüleyici) tek belge kipi
 registry.saveAllDrawings = null; // SAVEALL'un bütün sekmeler uygulaması (filetabs.js kurar, filecmds.js çağırır)
 export function onActiveDoc(fn, h = host) {

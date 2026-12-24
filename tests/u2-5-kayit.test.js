@@ -249,7 +249,7 @@ test('DBMOD salt okunur ve belgeyi izler; komut adları ve inceleme sınıfları
   assert.equal(getSysvar('DBMOD'), 0); assert.equal(getSysvar('DWGTITLED'), 0); A.draw(); assert.equal(getSysvar('DBMOD'), 1);
   assert.throws(() => setSysvar('DBMOD', 0));
   await A.saver.save(); assert.equal(getSysvar('DBMOD'), 0); assert.equal(getSysvar('DWGTITLED'), 1);
-  for (const [c, n] of [['EXPORT', 'export'], ['EXP', 'export'], ['EXIT', 'quit'], ['QNEW', 'filenew'], ['SAVEALL', 'saveall'], ['-SAVEAS', 'saveascl'], ['-OPEN', 'opencl']]) assert.equal(resolveCommand(c), n, c);
+  for (const [c, n] of [['EXPORT', 'export'], ['EXP', 'export'], ['EXIT', 'quit'], ['QNEW', 'qnew'], ['SAVEALL', 'saveall'], ['-SAVEAS', 'saveascl'], ['-OPEN', 'opencl']]) assert.equal(resolveCommand(c), n, c);
 });
 
 test('NEW: kaydedilmemiş değişiklikte üç seçenek; Vazgeç yeni çizim açmaz', async () => {
@@ -326,4 +326,19 @@ test('ipucu, DXF 2000+ kaynağında korunacak sürümü söyler; R12\'de çizile
   assert.deepEqual([r12Report(B.doc).lost, r12Report(B.doc).converted], [{ ACAD_PROXY_ENTITY: 1 }, {}]);
   const C = mk({ fileName: 'y.vcad' }); C.doc.layouts = [{ name: 'A3', entities: [LINE()], viewports: [] }];
   assert.equal(await C.saver.exportCopy('vcad'), true);
+});
+
+test('şablon kaydı: boş çizim de yazılır; açık çizimin adı, hedefi ve kirli durumu değişmez; içerik geri verilir', async () => {
+  const A = mk({ fileName: 'proje.dxf', filePath: 'C:/is/proje.dxf' }); A.doc.dirty = true;
+  assert.equal(await A.saver.exportCopy('dxf2013'), false, 'boş çizimin düz kopyası yazılmaz');
+  let got = null;
+  assert.equal(await A.saver.exportCopy('dxf2013', { name: 'antet.dxf', empty: true, done: (r, m) => { got = { r, m }; } }), true);
+  assert.equal(got.r.path, 'C:/is/antet.dxf'); assert.equal(got.r.name, 'antet.dxf'); assert.equal(dxfVersion(got.m.data), 'AC1027');
+  assert.equal(A.app.fileName, 'proje.dxf'); assert.equal(A.app.savePath, null); assert.equal(A.doc.dirty, true);
+});
+
+test('yeni çizim SAVEFORMAT = DXF2018 ile yazılır; Ctrl+S aynı dosyada ve sürümde kalır', async () => {
+  const A = mk({ fileName: 'Yeni çizim.dxf' }); setSysvar('SAVEFORMAT', 'DXF2018'); A.saver.markNew(); A.draw(1);
+  await A.saver.save(false); const p = A.app.savePath; assert.ok(p); assert.equal(dxfVersion(A.disk[p]), 'AC1032');
+  A.draw(2); await A.saver.save(false); assert.equal(A.saves.at(-1).path, p); assert.equal(dxfVersion(A.disk[p]), 'AC1032'); assert.equal(A.doc.dirty, false);
 });
