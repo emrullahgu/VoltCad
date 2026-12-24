@@ -119,3 +119,52 @@ test('Aydınlatma varsayılan tablosu: JSON\'daki __proto__ / constructor anahta
   assert.equal(r.constructor, Object);
   assert.equal({}.kirli, undefined);
 });
+
+// ---------------------------------------------------------------- bağımsız inceleme (r6)
+test('CSV koruması kayıpsız: özgün metin kesme işaretiyle başlasa da gidiş dönüşte değişmez', () => {
+  for (const s of ["'=F(1)", "''=SUM(A1)", "'''-cmd|x", "'@SUM(1)", "'tırnak", "''", "'"]) {
+    assert.equal(csvUnguard(csvSafe(s)), s, s);
+    assert.deepEqual(parseTsv(toTsv([['a', s]])), [['a', s]], s);
+    assert.deepEqual(xParseCsv(xToCsv([['a', s]]), ';'), [['a', s]], s);
+  }
+  assert.equal(csvUnguard("'=F(1)"), '=F(1)'); // önekli hücre
+});
+test('CSV koruması: LibreOffice dış dosya başvurusu ve tam genişlikte parantez', () => {
+  for (const s of ["='file:///C:/gizli.ods'#$S.A1", "='a.ods'#S.A1", '=WEBSERVICE\uff08"x"\uff09', '=A1&"http://x"']) assert.equal(csvSafe(s), "'" + s, s);
+});
+test('Seçicilik tablosu: korunan cihaz adı kendi okuyucusunda özgün haline döner', async () => {
+  const { selectivityCsv, parseCsv } = await import('../src/tcc/tables.js');
+  const up = '-Q1 Giriş (ana)';
+  const txt = selectivityCsv([{ up, down: '-F1', Is_kA: 4.5, total: false, backup_kA: null, source: '', date: '' }]);
+  assert.ok(txt.includes("'" + up));
+  assert.equal(parseCsv(txt).rows[1][0], up);
+});
+test('UGR / parıltı CSV başlığı: fotometri dosyasından gelen ad formül olmaz, hücreyi bölmez', async () => {
+  const { luminanceTableCsv, ugrTableCsv } = await import('../src/light/glare.js');
+  const title = '=HYPERLINK("http://x";"a")';
+  const lt = luminanceTableCsv({ C: [0], gamma: [65], L: [[1]], max: 1, maxAt: null, limitFrom: 65, limit: null, over: 0 }, { title });
+  const ut = ugrTableCsv({ S: 0.25, norm: 1000, actual: 1000, correction: 0, refl: [], rooms: [], cross: [], end: [], axis: null }, { title });
+  for (const csv of [lt, ut]) {
+    assert.ok(csv.slice(1).startsWith('"\'=HYPERLINK(""http'), csv.slice(0, 40));
+    assert.equal(xParseCsv(csv, ';')[0][0], title);
+  }
+});
+test('.vcad: aynı görüntüye farklı MIME ile binlerce başvuru belleği çoğaltmaz', () => {
+  const N = 2000, one = 512 * 1024; // çoğalsaydı ~1,3 GB dizgi
+  const zip = zipSync({ 'project.json': strToU8(JSON.stringify({ format: 'voltcad', version: 2, entities: Array.from({ length: N }, (_, i) => ({ type: 'IMAGE', _src: `vcad-media:media/1.png#image/x${i}` })) })), 'media/1.png': new Uint8Array(one).fill(7) });
+  const h0 = process.memoryUsage().heapUsed;
+  const { obj, media } = decodeVcad(zip);
+  assert.equal(media, N);
+  assert.ok(obj.entities[N - 1]._src.startsWith(`data:image/x${N - 1};base64,Bwc`));
+  assert.ok(process.memoryUsage().heapUsed - h0 < 200 * 1024 * 1024);
+});
+test('gzip akışı sınırlı: sürüm geçmişi, bulut zarfı ve OCCT paketi sınırsız açılmaz', async () => {
+  const { decompressLimited, STREAM_LIMITS } = await import('../src/streamlimit.js');
+  const { gzipSync } = await import('node:zlib');
+  const z = gzipSync(Buffer.alloc(8 * 1024 * 1024, 65));
+  assert.equal((await decompressLimited(z, 'gzip', 8 * 1024 * 1024)).length, 8 * 1024 * 1024);
+  await assert.rejects(decompressLimited(z, 'gzip', 8 * 1024 * 1024 - 1), /inflate-limit/);
+  await assert.rejects(decompressLimited(z.subarray(0, z.length - 20), 'gzip'));
+  assert.ok(STREAM_LIMITS.data >= 512 * 1024 * 1024);
+  for (const f of ['src/histstore.js', 'src/cloud/crypto.js', 'src/brep/fetcher.js']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, f), 'utf8'), /(?:streamBytes\([^)]*|pipeThrough\(new )(?:globalThis\.)?(?:DecompressionStream|DS)/, f);
+});

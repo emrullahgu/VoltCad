@@ -8,6 +8,7 @@
 // Anahtarlar dizedir; değerler yapılandırılmış kopyalanabilir olmalıdır (IndexedDB kuralı).
 
 import { t } from './i18n.js';
+import { decompressLimited, STREAM_LIMITS } from './streamlimit.js';
 
 export const HISTORY_DB = 'voltcad-history';
 export const HISTORY_DB_VERSION = 1;
@@ -112,7 +113,10 @@ export async function decodeText(rec) {
   if (rec.enc === 'gzip') {
     if (!canGzip()) throw new Error(t('Bu ortamda gzip açılamıyor (DecompressionStream yok)'));
     const bytes = rec.data instanceof Uint8Array ? rec.data : new Uint8Array(rec.data);
-    return new TextDecoder().decode(await streamBytes(bytes, globalThis.DecompressionStream));
+    try { return new TextDecoder().decode(await decompressLimited(bytes, 'gzip')); } catch (err) {
+      if (err?.message !== 'inflate-limit') throw err;
+      throw new Error(t('{what}: açılmış toplam boyut sınırı aşıldı (> {max} MB)', { what: t('Sürüm geçmişi'), max: STREAM_LIMITS.data / 1048576 }));
+    }
   }
   throw new Error(`Bilinmeyen kodlama: ${rec.enc}`);
 }

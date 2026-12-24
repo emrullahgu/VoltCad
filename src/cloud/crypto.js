@@ -16,6 +16,7 @@
 //   - ekip üyesinin pub'ı: klasöre eklenmeden önce parmak izi kullanıcıya doğrulatılır, değişirse uyarılır.
 // Parola unutulursa veri kurtarılamaz (sunucuda kurtarma anahtarı yoktur) — arayüz bunu açıkça söyler.
 import { b64u, fromB64u, utf8, fromUtf8, concatBytes, randomBytes } from './format.js';
+import { decompressLimited } from '../streamlimit.js';
 
 const subtle = () => {
   const s = globalThis.crypto?.subtle;
@@ -182,7 +183,7 @@ export async function decryptEnvelope(keyRaw, env, aad) {
   let data = await gcmDec(await aesKey(keyRaw), b.subarray(5, 17), b.subarray(17), concatBytes(head, utf8(aad)));
   if (flags & FLAG_GZIP) {
     if (!canGzip()) throw new CryptoFail('GZIP', 'bu ortam sıkıştırılmış zarfı açamıyor');
-    data = await streamBytes(data, DecompressionStream, 'gzip');
+    try { data = await decompressLimited(data, 'gzip'); } catch (err) { throw new CryptoFail('GZIP', err?.message === 'inflate-limit' ? 'zarf açılınca çok büyük' : 'zarfın sıkıştırması bozuk'); }
   }
   return data;
 }

@@ -166,7 +166,10 @@ export function decodeVcad(input) {
     const mime = (hash >= 0 ? body.slice(hash + 1) : '') || MIME[path.split('.').pop().toLowerCase()] || 'application/octet-stream';
     const f = files[path];
     let url;
-    if (f) { url = `data:${mime};base64,${bytesToBase64(f)}`; media++; } else warnings.push(t('Gömülü resim bulunamadı: {path}', { path }));
+    // aynı girdiye farklı MIME ile çok sayıda başvuru: base64 bir kez üretilir (NUL: başvuru anahtarlarıyla karışmaz)
+    const b64 = '\0' + path;
+    if (f && !cache.has(b64)) cache.set(b64, bytesToBase64(f));
+    if (f) { url = `data:${mime};base64,${cache.get(b64)}`; media++; } else warnings.push(t('Gömülü resim bulunamadı: {path}', { path }));
     cache.set(v, url);
     return url;
   });

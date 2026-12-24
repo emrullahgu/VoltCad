@@ -3,7 +3,7 @@
 // Seçicilik tablosu (araştırma belgesi §4.2): satır biçimi {up_id, down_id, Is_kA | Icu_backup_kA, kaynak, tarih} ya da
 // matris biçimi (ilk sütun alt cihaz, başlık satırı üst cihazlar, hücre Is [kA]; "T" / "TAM" = tam seçicilik).
 // Veriler kullanıcıdan gelir; VoltCAD üretici tablosu dağıtmaz. Her satırda kaynak ve tarih saklanır.
-import { csvSafe } from '../csvsafe.js';
+import { csvSafe, csvUnguard } from '../csvsafe.js';
 import { t } from '../i18n.js';
 
 /** CSV / TSV ayrıştırıcı: ayıraç kendiliğinden (; , sekme), tırnaklı alanlar, BOM ve boş satırlar */
@@ -18,11 +18,11 @@ export function parseCsv(text) {
     const c = s[i];
     if (q) { if (c === '"') { if (s[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; continue; }
     if (c === '"') q = true;
-    else if (c === delim) { row.push(f.trim()); f = ''; }
-    else if (c === '\n' || c === '\r') { if (c === '\r' && s[i + 1] === '\n') i++; row.push(f.trim()); if (row.some((x) => x !== '')) rows.push(row); row = []; f = ''; }
+    else if (c === delim) { row.push(csvUnguard(f.trim())); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && s[i + 1] === '\n') i++; row.push(csvUnguard(f.trim())); if (row.some((x) => x !== '')) rows.push(row); row = []; f = ''; }
     else f += c;
   }
-  row.push(f.trim());
+  row.push(csvUnguard(f.trim()));
   if (row.some((x) => x !== '')) rows.push(row);
   return { rows, delim };
 }

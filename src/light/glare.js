@@ -34,6 +34,7 @@
 import { intensityC, localAngles, prepareInstance, bracket, lampSetFlux, lampSetScale } from './illum.js';
 import { luminousFlux } from '../photometry.js';
 import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
+import { csvSafe } from '../csvsafe.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 
@@ -473,11 +474,13 @@ export function ugrTableValue(tab, room, reflIdx = 0, view = 'cross', { correcte
 
 /** CSV sayısı: belgenin çıktı dilinin ondalık ayırıcısıyla (başlıklarla aynı dil) */
 const csvNum = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d).replace('.', decimalSep(getOutLang())) : (v === -Infinity ? '<10' : ''));
+/** Başlık hücresi: armatür adı fotometri dosyasından gelir (formül koruması, ';' ve tırnak kaçışı) */
+const csvText = (v) => { const s = csvSafe(v); return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 /** Tabloyu CSV'ye (';' ayraç, ondalık virgül — Excel TR) çevirir */
 export function ugrTableCsv(tab, { title = '', corrected = false } = {}) {
   const add = corrected ? tab.correction : 0;
   const rows = [];
-  if (title) rows.push(title);
+  if (title) rows.push(csvText(title));
   rows.push(tOut('UGR tablosu (CIE 117 / CIE 190 tablo yöntemi; S = {v}H; {v2})', { v: String(tab.S).replace('.', decimalSep(getOutLang())), v2: corrected ? tOut('Φ = {actual} lm için düzeltilmiş', { actual: Math.round(tab.actual) }) : tOut('{norm} lm\'ye normalize', { norm: tab.norm }) }));
   rows.push([tOut('ρ tavan'), ...tab.refl.map((r) => csvNum(r[0], 2)), ...tab.refl.map((r) => csvNum(r[0], 2))].join(';'));
   rows.push([tOut('ρ duvar'), ...tab.refl.map((r) => csvNum(r[1], 2)), ...tab.refl.map((r) => csvNum(r[1], 2))].join(';'));
@@ -517,7 +520,7 @@ export function luminanceTable(type, { C = [0, 15, 30, 45, 60, 75, 90, 105, 120,
 /** Parıltı tablosu CSV */
 export function luminanceTableCsv(t, { title = '' } = {}) {
   const rows = [];
-  if (title) rows.push(title);
+  if (title) rows.push(csvText(title));
   rows.push(tOut('Ortalama parıltı L(C, γ) [cd/m²] = I / A_p (yeni durum)'));
   rows.push(['γ \\ C', ...t.C.map((c) => `C${c}`)].join(';'));
   t.gamma.forEach((g, i) => rows.push([`${g}°`, ...t.L[i].map((v) => (v == null ? '' : String(Math.round(v))))].join(';')));

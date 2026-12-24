@@ -107,16 +107,20 @@ Gerileme sınamaları: `tests/r6-guvenlik.test.js`.
 | SVG dışa aktarma katman / varlık rengini kaçışsız yazıyordu (`.vcad` rengi serbest metindir); tarayıcıda açılan SVG betik çalıştırabilirdi | `exportSvg` rengi kaçışlar, genişlik çarpanını sayıya çevirir |
 | CSV formül enjeksiyonu: çizimdeki `=HYPERLINK(…)` ya da `=cmd\|…` metni Excel'de formül olarak açılıyordu | `src/csvsafe.js`: bütün CSV yazıcıları ve tablo panosu (TSV) riskli metnin başına `'` koyar |
 | `.vcad` içindeki base64 + deflate alanlar (katı ağı, fotometri, armatür, hesap alanı, senaryo) zip sınırından geçmiyordu | `src/inflatesafe.js`: ağ 512 MB, alan 256 MB, fotometri 64 MB, armatür 32 MB |
-| Aynı `mesh/` ya da `brep/` girdisine çok sayıda başvuru belleği çoğaltıyordu | Girdi bir kez çözülür, dizgi paylaşılır |
+| Aynı `mesh/`, `brep/` ya da `media/` girdisine (farklı MIME ile de) çok sayıda başvuru belleği çoğaltıyordu | Girdi bir kez çözülür, dizgi paylaşılır |
+| Sürüm geçmişi, şifreli bulut zarfı ve elle seçilen OCCT paketinde gzip sınırsız açılıyordu | `src/streamlimit.js`: 1 GB (OCCT 256 MB); sınırda akış bırakılır |
+| UGR / parıltı CSV'sinin başlığına fotometri dosyasındaki armatür adı kaçışsız yazılıyordu | Başlık hücresi korunur ve tırnaklanır |
 | Chromium yazım denetimi sözlüğü Google CDN'inden rızasız indirebiliyordu | Pencerelerde ve oturumda yazım denetimi kapalı |
 | CSP'de `form-action` yoktu; form gönderimi `default-src` kapsamında değildir | `form-action 'self'` (meta ve Electron başlığı) |
 | WebRTC, CSP'den ve `webRequest` süzgecinden geçmez | `disable_non_proxied_udp`; TCP üzerinden bağlantıyı tümüyle kapatmaz (uygulama WebRTC kullanmaz, eklentide sınıf kapalıdır) |
 | `app://baska/…` de uygulama dosyası döndürüyordu | Yalnız `app://local`; HTML ve WASM yanıtında `nosniff` |
 
-**CSV kuralı.** Yalnız `= + - @` ile başlayan VE işlev çağrısı `AD(`, DDE `|` ya da dış sayfa başvurusu `!` içeren metin
+**CSV kuralı.** Yalnız `= + - @` ile başlayan VE işlev çağrısı `AD(`, DDE `|` ya da dış dosya / sayfa başvurusu (`!`, LibreOffice `'dosya'#`, `://`) içeren metin
 değişir. `-5,2`, `+24V`, `-Q1`, `=A1+B2-K1` aynen kalır. Excel böyle bir etiketi yine formül sanıp `#AD?` gösterebilir;
 etiket listeleri için XLSX çıktısını kullanın (metin hücresi yazar). VoltCAD'in fiyat, katalog, tablo ve pano okuyucuları
-`'` önekini geri alır.
+`'` önekini geri alır; özgün metin zaten `'=AD(…` ise ona da `'` eklenir, böylece gidiş dönüş kayıpsızdır.
+`-` / `+` ile başlayıp `ad (` içeren açıklama (ör. `-M1 Pompa (yedek)`) da kural kapsamındadır: `'` dosyada görünür. Bu, ATTOUT
+metnini AutoCAD'e, SCADA etiket CSV'sini başka bir programa verirken de geçerlidir; o programlar öneki silmez.
 
 Doğrulanmadı: Electron ayarları (yazım denetimi, WebRTC, CSP başlığı) yalnız sahte nesnelerle ve kaynak denetimiyle
 sınandı; paketli uygulamada ağ trafiği ölçülmedi. Koruma öneki Excel ve LibreOffice'te elle denenmedi.
