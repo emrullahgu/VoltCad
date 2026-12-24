@@ -8,6 +8,7 @@ import { levelText, tccSvg } from '../selectivity.js';
 import { projectBoq, boqCsv } from '../boq.js';
 import { syncPanel, collectCircuits } from '../electrical.js';
 import { t, tOut, tn, fmtNum, numLocale } from '../i18n.js';
+import { transformerIssue } from '../sc60909.js';
 
 /**
  * Bağlam (main.js): {project (get), current (get/set), save(), setProject(p), projectResult(pn), descendants(name),
@@ -39,6 +40,7 @@ export function sourceDialog() {
       let m;
       try { m = computeProject(C.project.list, src); } catch (err) { out.replaceChildren(h('p', { class: 'bad' }, err.message)); return; }
       const S0 = m.scSource;
+      if (transformerIssue(src)) { out.replaceChildren(h('p', { class: 'bad' }, t('trafo Pk ile uk bağdaşmıyor (RT ≥ ZT) — birimleri kontrol edin (Pk kW, uk %)'))); return; }
       if (!S0) { out.replaceChildren(h('p', { class: 'muted' }, t('Trafo gücü ve uk girildiğinde zincir hesaplanır. S"kQ boş bırakılırsa OG şebeke sonsuz güçlü kabul edilir.'))); return; }
       const T = S0.T, mo = (v) => fmt(v * 1000, 3);
       const rows = C.project.list.map((p) => { const r = m.get(p.name); const sc = r.sc; return h('tr', {}, h('td', {}, p.name), h('td', {}, p.parent || t('trafo')), h('td', { class: 'n' }, mo(sc.R)), h('td', { class: 'n' }, mo(sc.X)), h('td', { class: 'n' }, fmt(sc.Ik3 / 1000, 2)), h('td', { class: 'n' }, fmt(sc.kappa, 3)), h('td', { class: 'n' }, fmt(sc.ip / 1000, 2)), h('td', { class: 'n' }, +p.Ik3 > 0 ? t('elle {Ik3}', { Ik3: fmt(p.Ik3, 2) }) : t('zincir')), h('td', {}, h('span', { class: +p.Icn >= r.Ik3 ? 'ok' : 'bad' }, `Icn ${fmt(p.Icn, 1)} kA ${+p.Icn >= r.Ik3 ? '≥' : '<'} Ik3`)), h('td', { class: 'n', title: r.zeFrom || '' }, r.Ze != null ? fmt(r.Ze, 4) : '—'), h('td', { class: 'n' }, r.Ik1min ? fmt(r.Ik1min / 1000, 2) : '—')); });

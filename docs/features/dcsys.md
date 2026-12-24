@@ -199,6 +199,8 @@ açık hava:  E [J/cm²] = Parc · T / (4π D²)
 muhafaza:   E [J/cm²] = k · Parc · T / (a² + D²)       a = 10 cm, k = 0,127 — DOĞRULANACAK VARSAYILAN
 ```
 
+Bağıntı yalnız Iarc ≥ It = 10 + 0,2·z [A] için geçerlidir; altında sonuç verilmez, gerekçe yazılır.
+
 "İkisi" seçilirse etikette Doan, karşılaştırmada Stokes–Oppenlander gösterilir. Aynı Rsys için Doan gücü her zaman
 ≥ Stokes gücüdür (testte denetlenir).
 

@@ -22,6 +22,7 @@
 import {
   transformerZ, gridZ, transformerZ0, generatorZ, motorZ, converterSource, cableSeqZ, cFactor, kappaOf, kappaB, kappaC,
   peakOf, ithOf, muFactor, qFactor, faultCurrents, VG_Z0,
+  transformerIssue,
 } from '../sc60909.js';
 import { buswaySeqZ } from './busway.js'; // d3b/busbar
 import { SparseY, zSolve, UnionFind, cabs, cadd, csub, cdiv, cinv, cmul, cpar } from './sczbus.js';
@@ -109,7 +110,7 @@ export function sourceModel(node, S, kase = 'max', { xs = 1 } = {}) {
   }
   if (kind === 'mvtrafo' || kind === 'trafo') {
     const T = transformerZ({ Sr: p.Sr, uk: p.uk, Pk: p.Pk, Ur: U, cmax });
-    if (!T) return { type: null, error: t('trafo Sr / uk girilmedi') };
+    if (!T) return { type: null, error: transformerIssue(p) ? t('trafo Pk ile uk bağdaşmıyor (RT ≥ ZT) — birimleri kontrol edin (Pk kW, uk %)') : t('trafo Sr / uk girilmedi') };
     // KT en küçük akımda uygulanmaz (mevcut sourceLoopZ kabulü). Tipik trafoda KT > 1 olduğundan bu, en küçük akımı ~%1
     // BÜYÜK verir (güvenli taraf DEĞİL, küçük sapma) — docs/features/sc2.md "En büyük / en küçük durum".
     const K = kase === 'max' ? T.KT : 1;

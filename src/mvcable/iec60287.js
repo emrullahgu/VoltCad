@@ -14,7 +14,7 @@
 //     üçgen (trefoil): λ1′ = Rs/R · 1/(1 + (Rs/X)²), X = 2ω·10⁻⁷·ln(2s/d)
 //     düz (transpozesiz): P = X + Xm, Q = X − Xm/3, Xm = 2ω·10⁻⁷·ln2 — dış ve orta kablo ifadeleri (§2.3.1 c)
 //     girdap (tek nokta / çapraz bağlı, boru kılıf): λ1″ = Rs/R·[gs·λ0·(1 + Δ1 + Δ2) + (β1·ts)⁴/12·10¹²] (§2.3.6)
-//   Isıl dirençler (60287-2-1 §4.1): T1 = ρT/2π·ln(1 + 2t1/dc), T2 = ρT/2π·ln(1 + 2t2/Ds), T3 = ρT/2π·ln(1 + 2t3/Da)
+//   Isıl dirençler (60287-2-1 §4.1): T1 = ρT/2π·ln(1 + 2t1/dc), T2 = ρT/2π·ln(1 + 2t2/Ds), T3 = ρT/2π·ln(1 + 2t3/Da) (toprakta bitişik üçgende × 1,6)
 //   Dış ısıl direnç T4 (§4.2):
 //     toprak, tek kablo:          T4 = ρs/2π·ln(u + √(u² − 1)), u = 2L/De
 //     üçgen bitişik (eşit yüklü): T4 = 1,5/π·ρs·[ln(2u) − 0,630]
@@ -208,11 +208,13 @@ export function mutualF(pos3, p) {
 
 /**
  * Toprakta dış ısıl direnç T4 [K·m/W].
- * @param {object} p {rho (K·m/W), L (m, grup ekseni derinliği), De (m, kablo ya da boru dış çapı), s (m, eksenler arası), formation}
+ * @param {object} p {rho (K·m/W), L (m, grup ekseni derinliği), De (m, kablo ya da boru dış çapı), s (m, eksenler arası), formation,
+ *   metallic: yüzey metal kılıflı/ekranlı kablo ya da metal boru (varsayılan). Metal olmayan bitişik borularda çevresel ısı iletimi
+ *   yoktur: bitişik (1,5/π; 0,475…) bağıntıları yerine süperpozisyon (Kennelly) kullanılır — T4 büyür, akım düşer}
  * @returns {{T4, method, u, hottest}}
  */
-export function t4Ground({ rho, L, De, s = De, formation = 'trefoil' }) {
-  const touching = !(s > De * 1.001);
+export function t4Ground({ rho, L, De, s = De, formation = 'trefoil', metallic = true }) {
+  const touching = metallic && !(s > De * 1.001);
   if (formation === 'single') { const u = 2 * L / De; return { T4: rho / (2 * PI) * acoshU(u), method: N_('tek kablo'), u }; }
   if (touching && formation === 'trefoil') { const u = 2 * L / De; return { T4: 1.5 / PI * rho * (Math.log(2 * u) - 0.630), method: N_('üçgen bitişik'), u }; }
   if (touching && formation === 'flat') { const u = 2 * L / De; return { T4: rho * (0.475 * Math.log(2 * u) - 0.346), method: N_('düz bitişik (orta kablo)'), u }; }
@@ -224,7 +226,7 @@ export function t4Ground({ rho, L, De, s = De, formation = 'trefoil' }) {
     const T = rho / (2 * PI) * Math.log((u + Math.sqrt(u * u - 1)) * mutualF(P, p));
     if (!best || T > best.T4) best = { T4: T, u, hottest: p };
   });
-  return { ...best, method: N_('aralıklı (Kennelly)') };
+  return { ...best, method: s > De * 1.001 ? N_('aralıklı (Kennelly)') : N_('bitişik, metal olmayan yüzey (Kennelly)') };
 }
 
 /**
@@ -360,7 +362,10 @@ export function rateCable(cable, inst = {}) {
     if (three) T2 = g.Dbed > g.Dlaid ? (jk.rhoT / (2 * PI)) * Math.log(g.Dbed / g.Dlaid) : 0;
     else T2 = layerT(jk.rhoT, g.t2, g.Dsc);
   }
-  const T3 = pos(ov.T3) ?? layerT(jk.rhoT, g.t3, g.Da);
+  const T3raw = pos(ov.T3) ?? layerT(jk.rhoT, g.t3, g.Da);
+  // toprağa gömülü bitişik üçgende metal ekranın üstündeki dış kılıf ısıyı çevresinin yalnız bir bölümünden verir: T3 × 1,6 (60287-2-1)
+  const T3k = install === 'ground' && formation === 'trefoil' && !three && !(sMm > g.De * 1.001) && !(pos(ov.T3) > 0) ? 1.6 : 1;
+  const T3 = T3k * T3raw;
   const lambda2 = Math.max(0, num(cable.armour?.lambda2, 0));
   if (three && !(pos(ov.T2) > 0)) warnings.push(t('Üç damarlı kabloda dolgu/yatak ısıl direnci (T2) silindirik kabuk yaklaşımıyla hesaplandı (IEC 60287-2-1 geometrik çarpanı yerine) — üretici değeri varsa T2 alanına girin'));
   // ekran direnci
@@ -369,7 +374,7 @@ export function rateCable(cable, inst = {}) {
   const Dx = install === 'duct' ? ductDims(ctx) : null;
   // T4 (havada sıcaklığa bağlı; yinelemede)
   let T4parts = null, T4 = 0, T4meta = null;
-  const groundT4 = (Dm) => t4Ground({ rho: +ctx.inst.rhoSoil, L: +ctx.inst.L, De: Dm, s: (three ? Dm * 1000 : Math.max(sMm, Dm * 1000)) / 1000, formation });
+  const groundT4 = (Dm) => t4Ground({ rho: +ctx.inst.rhoSoil, L: +ctx.inst.L, De: Dm, s: (three ? Dm * 1000 : Math.max(sMm, Dm * 1000)) / 1000, formation, metallic: install !== 'duct' || ctx.inst.duct === 'METAL' });
   if (install === 'ground') { T4meta = groundT4(De); T4 = T4meta.T4; }
   const airK = AIR[ctx.inst.air] || (formation === 'trefoil' ? AIR.trefoil : formation === 'flat' ? (sMm >= 2 * g.De ? AIR.single : AIR.flat) : AIR.single);
   // yineleme: θs (ekran sıcaklığı), boru içi ortalama θm, havada yüzey sıcaklık farkı Δθs
@@ -417,7 +422,7 @@ export function rateCable(cable, inst = {}) {
     Rdc, R, ys: sp.ys, yp: sp.yp, xs: sp.xs, xp: sp.xp, C: dl.C, WdCalc: dl.Wd, Wd, wdIncluded: wdMode, Wc,
     Ws: Wc * l1, Wa: Wc * lambda2, Wtot: n * (Wc * (1 + l1 + lambda2) + Wd),
     lambda1: l1, lambda1p: sl.l1p, lambda1pp: sl.l1pp, lambda1Cases: sl.cases, X: sl.X, Rs: RsAt(thetaS), lambda2,
-    T1, T2, T3, T4, T4parts, T4method: T4meta?.method || (install === 'air' ? N_('havada: {label}') : ''), u: T4meta?.u ?? null,
+    T1, T2, T3, T3raw, T3k, T4, T4parts, T4method: T4meta?.method || (install === 'air' ? N_('havada: {label}') : ''), u: T4meta?.u ?? null,
     thetaS, thetaE: theta0 + (n * (Wc * (1 + l1 + lambda2) + Wd) + (sun ? sigma * De * Hsun : 0)) * T4,
     geom: g, spacing: sMm, duct: Dx, iterations: iter + 1, sun, refs: REFS,
   };
@@ -471,7 +476,8 @@ export function neherMcGrath(base, opts = {}) {
     if (!worst || Re > worst.Re) worst = { Re, Re1, F, p };
   });
   const extra = base.install === 'duct' ? (base.T4parts.T4a + base.T4parts.T4b) : 0;
-  const { n, R, lambda1: l1, lambda2: l2, T1, T2, T3, Wd } = base;
+  const { n, R, lambda1: l1, lambda2: l2, T1, T2, Wd } = base;
+  const T3 = base.T3raw ?? base.T3; // 1,6 çarpanı 60287'nin bitişik üçgen T4 bağıntısına aittir; Neher-McGrath'ta uygulanmaz
   const Te = extra + worst.Re, Te1 = extra + worst.Re1;
   const dTd = Wd * (0.5 * T1 + n * (T2 + T3 + Te1));
   const den = R * (T1 + n * (1 + l1) * T2 + n * (1 + l1 + l2) * (T3 + Te));

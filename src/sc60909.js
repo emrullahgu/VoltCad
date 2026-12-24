@@ -24,9 +24,19 @@ export function networkZ({ SkQ, Un = 400, c = 1.1 }) {
   return { R: 0.1 * X, X, Z };
 }
 
+/**
+ * Trafo etiket verisinin tutarsızlığı: 'uk' (uk ≥ %100) ya da 'Pk' (RT ≥ ZT: yük kaybı uk ile bağdaşmaz, çoğunlukla W/kW karışıklığı);
+ * sorun yoksa null. Eskiden XT sessizce 0 alınırdı (akım ve κ yanlış).
+ */
+export function transformerIssue({ Sr, uk, Pk } = {}) {
+  if (!(+Sr > 0) || !(+uk > 0)) return null; // eksik veri: ayrı durum
+  if (+uk >= 100) return 'uk';
+  return +Pk > 0 && (100 * +Pk) / +Sr >= +uk ? 'Pk' : null; // uR = 100·Pk/Sr [%]
+}
+
 export function transformerZ({ Sr, uk, Pk, Ur = 400, cmax = 1.1 }) {
   const S = +Sr * 1e3;
-  if (!(S > 0) || !(+uk > 0)) return null;
+  if (!(S > 0) || !(+uk > 0) || transformerIssue({ Sr, uk, Pk })) return null;
   const ZT = (+uk / 100) * (Ur * Ur) / S;
   const RT = +Pk > 0 ? (+Pk * 1e3 * Ur * Ur) / (S * S) : 0;
   const XT = Math.sqrt(Math.max(0, ZT * ZT - RT * RT));
@@ -90,7 +100,7 @@ export function feederBuswayZ(f, { loop = false, c = 1.2 } = {}) {
  * @returns {Map<string, {Z:{R,X}, sc:object, path:string[]}>|null}
  */
 export function projectShortCircuit(src, list) {
-  if (!src || !(+src.Sr > 0) || !(+src.uk > 0)) return null;
+  if (!src || !(+src.Sr > 0) || !(+src.uk > 0) || transformerIssue(src)) return null;
   const c = +src.c || 1.1, Un = +src.Ur || 400;
   const ZQ = networkZ({ SkQ: src.SkQ, Un, c });
   const T = transformerZ({ Sr: src.Sr, uk: src.uk, Pk: src.Pk, Ur: Un, cmax: c });

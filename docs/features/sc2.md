@@ -98,6 +98,9 @@ Standart metni kopyalanmamıştır; bağıntılar kendi ifademizle yeniden yazı
 | Motor | ayara göre (otomatik: %1 ölçütü) | yok |
 | Evirici | sınır akımı (ayarla kapatılabilir) | yalnız gerilim kaynağı olmayan adada |
 
+Trafo verisi: Pk'nın verdiği RT ≥ ZT ise (çoğunlukla Pk kW yerine W yazılmıştır) ya da uk ≥ %100 ise trafo hesaba alınmaz,
+gerekçe yazılır (eskiden XT sessizce 0 alınıyordu).
+
 Not (KT, en küçük akım): KT = 0,95·cmax/(1 + 0,6·xT) tipik dağıtım trafolarında 1'den BÜYÜKTÜR (ör. 1000 kVA, uk %6:
 KT = 1,0092). KT'nin en küçük akımda uygulanmaması empedansı küçültür, Ik3min / Ik1min'i ~%1 BÜYÜK verir — yani
 güvenli taraf DEĞİLDİR. Fark küçüktür ve mevcut panel.js / `sourceLoopZ` hesabıyla birebir tutarlılık için böyle

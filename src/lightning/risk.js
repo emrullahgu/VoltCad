@@ -204,7 +204,13 @@ export function riskR1(inp = {}, over = null) {
     const nz = numv(z.nz) >= 0 ? numv(z.nz) : 0, tz = numv(z.tz) >= 0 ? Math.min(HOURS, numv(z.tz)) : HOURS;
     const share = (nz / nt) * (tz / HOURS);
     const rt = pick(RT_OPTS, z.rt, 'agri'), PTA = pick(PTA_OPTS, z.pta, 'none'), PTU = pick(PTU_OPTS, z.ptu, 'none');
-    const rp = pick(RP_OPTS, z.rp, 'none'), rf = pick(RF_OPTS, z.rf, 'ord'), hz = pick(HZ_OPTS, z.hz, 'none');
+    let rp = pick(RP_OPTS, z.rp, 'none');
+    const rf = pick(RF_OPTS, z.rf, 'ord'), hz = pick(HZ_OPTS, z.hz, 'none');
+    // Tablo C.4 notu: patlama riski olan yapıda yangın önlemi azaltma sağlamaz, rp = 1
+    if (/^ex/.test(z.rf || '') && rp !== 1) {
+      warnings.push(t('{zone}: patlama riski olduğundan rp = 1 alındı (yangın önlemi azaltması uygulanmaz)', { zone: z.name || `Z${i + 1}` }));
+      rp = 1;
+    }
     const LT = numv(z.LT) >= 0 ? numv(z.LT) : LT_DEFAULT, LF = pick(LF_OPTS, z.LF, 'other'), LO = pick(LO_OPTS, z.LO, 'none');
     const PSPD = better(pick(SPD_OPTS, z.spd, 'none'), over?.spd ? pick(SPD_OPTS, over.spd) : NaN);
     const KS3 = pick(KS3_OPTS, z.ks3, 'loop50');
@@ -260,8 +266,10 @@ export function protectionSelection(inp = {}, { plain = false } = {}) {
       text: curCls ? tx(N_('Mevcut önlemlerle R1 ≤ RT (YKS {cls})'), { cls: curCls }) : tx(N_('Mevcut önlemlerle R1 ≤ RT — YKS gerekmez (risk açısından)')) };
   }
   const trials = [];
-  for (const cls of CLASS_ORDER) {
-    const lvl = PEB_FOR_CLASS[cls];
+  // mevcut YKS'den zayıf sınıf önerilmez: deneme mevcut sınıftan başlar
+  const order = curCls === 'I+' || curCls === 'metal' ? [curCls] : CLASS_ORDER.slice(Math.max(0, CLASS_ORDER.indexOf(curCls)));
+  for (const cls of order) {
+    const lvl = PEB_FOR_CLASS[cls] || 'I';
     const r = riskR1(inp, { lps: cls, peb: lvl, spd: base.special ? lvl : null });
     trials.push({ cls, R1: r.R1, tolerable: r.tolerable, comp: r.comp });
     if (r.tolerable) {
@@ -272,8 +280,8 @@ export function protectionSelection(inp = {}, { plain = false } = {}) {
     }
   }
   const last = trials[trials.length - 1];
-  return { ok: true, base, required: true, cls: 'I', achieved: false, R1: last.R1, trials,
-    text: tx(N_('YKS sınıf I + LPL I SPD ile bile R1 = {R1} > RT — ek önlemler gerekir (PTA/PTU, yangın önlemleri rp, ekranlama KS1–KS3, hat ekranı)'), { R1: E(last.R1) }) };
+  return { ok: true, base, required: true, cls: last.cls, achieved: false, R1: last.R1, trials,
+    text: tx(N_('YKS sınıf {cls} + LPL I SPD ile bile R1 = {R1} > RT — ek önlemler gerekir (PTA/PTU, yangın önlemleri rp, ekranlama KS1–KS3, hat ekranı)'), { cls: last.cls, R1: E(last.R1) }) };
 }
 
 /**

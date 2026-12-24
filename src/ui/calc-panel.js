@@ -2,8 +2,8 @@
 // main.js'ten ayrıldı; uygulama nesnelerine ext-api host'u üzerinden erişir (h, $, fmt, toast, editor, app, modelDoc).
 import { registry as EXT, getHost } from '../ext-api.js';
 import { voltageDrop, minSection, SECTIONS, unitToMeter, rodResistance, rodResistanceDwight, parallelRods, meshResistance, thermalMinSection, thermalMaxCurrent, K_THERMAL } from '../calc.js';
-import { requiredQc, tanOf, stepPlan, resonance, detuned, reactiveCheck, cosForRatio, REACTIVE_LIMITS } from '../compensation.js';
-import { networkZ, transformerZ, cableZ, shortCircuit, add as zAdd } from '../sc60909.js';
+import { requiredQc, tanOf, stepPlan, resonance, detuned, compInputError, reactiveCheck, cosForRatio, REACTIVE_LIMITS } from '../compensation.js';
+import { networkZ, transformerZ, transformerIssue, cableZ, shortCircuit, add as zAdd } from '../sc60909.js';
 import { izCorrected, minSectionForIn, IZ_SECTIONS, GROUP_MODES, isBuried, METHODS } from '../ampacity.js';
 import { piecesOf } from '../modify.js';
 import { t, tOut, fmtNum, fmtNumOut, numLocale } from '../i18n.js';
@@ -117,6 +117,8 @@ function renderComp() {
   add(t('Reaktif sınır endüktif / kapasitif [%] (EPDK — doğrulayın)'), h('div', { class: 'row' }, inp('ind', { step: '0.5' }), inp('cap', { step: '0.5' })));
   add(t('Ölçülen enerji: aktif kWh / endüktif kVArh / kapasitif kVArh'), h('div', { class: 'row' }, inp('Wa', { placeholder: 'Wa' }), inp('Wri', { placeholder: 'Wri' }), inp('Wrc', { placeholder: 'Wrc' })));
   function upd() {
+    const bad = compInputError(st);
+    if (bad) { res.replaceChildren(h('div', { class: 'bad' }, bad)); return; }
     const Qc = requiredQc(+st.P, +st.c1, +st.c2);
     const Q1 = +st.P * tanOf(+st.c1);
     const plan = Qc > 0 ? stepPlan(Qc, st.pat, +st.n || 1, +st.round || 0) : null;
@@ -124,7 +126,8 @@ function renderComp() {
     const p = +st.p || 0;
     const det = p > 0 ? detuned({ p, Un: +st.Un || 400, Qr: 1, Ur: +st.Ur || 0 }) : null;
     const out = [
-      h('div', {}, `Q₁ = P·tanφ₁ = ${fmt(Q1, 2)} kVAr   Qc = P·(tanφ₁ − tanφ₂) = `, h('b', {}, `${fmt(Qc, 2)} kVAr`)),
+      Qc < 0 ? h('div', {}, t('Mevcut cos φ₁ hedefin üstünde: kompanzasyon gerekmez')) : '',
+      h('div', {}, `Q₁ = P·tanφ₁ = ${fmt(Q1, 2)} kVAr   Qc = P·(tanφ₁ − tanφ₂) = `, h('b', {}, `${fmt(Math.max(0, Qc), 2)} kVAr`)),
       (() => { const ri = tanOf(+st.c2) * 100, lim = +st.ind || REACTIVE_LIMITS.ind; return h('div', {}, t('Hedefte endüktif reaktif / aktif oranı = tanφ₂ = '), h('span', { class: ri <= lim + 1e-9 ? 'ok' : 'bad' }, `%${fmt(ri, 1)} ${ri <= lim + 1e-9 ? '≤' : '>'} %${fmt(lim, 1)}`), '  ' + t('(sınırı sağlayan en düşük cos φ₂ = {cos}; kompanzasyon kademesi ve yük değişimi için pay bırakın)', { cos: fmt(cosForRatio(lim), 3) })); })(),
     ];
     const rc = reactiveCheck({ Wa: st.Wa, Wri: st.Wri, Wrc: st.Wrc, ind: +st.ind || REACTIVE_LIMITS.ind, cap: +st.cap || REACTIVE_LIMITS.cap });
@@ -161,7 +164,7 @@ function renderSc() {
     const c = st.c ?? 1.1, U = +st.U || 400;
     const Q = networkZ({ SkQ: st.Ssc, Un: U, c });
     const T = transformerZ({ Sr: st.Sn, uk: st.uk, Pk: st.Pk, Ur: U, cmax: c });
-    if (!T) { res.replaceChildren(h('div', {}, t('Trafo gücü ve uk girin'))); return; }
+    if (!T) { res.replaceChildren(h('div', {}, transformerIssue({ Sr: st.Sn, uk: st.uk, Pk: st.Pk }) ? t('trafo Pk ile uk bağdaşmıyor (RT ≥ ZT) — birimleri kontrol edin (Pk kW, uk %)') : t('Trafo gücü ve uk girin'))); return; }
     const bus = shortCircuit(zAdd(Q, T), { Un: U, c });
     const Zc = +st.L > 0 && +st.S > 0 ? cableZ({ L: st.L, S: st.S, x: 0.08 }) : null;
     const end = Zc ? shortCircuit(zAdd(zAdd(Q, T), Zc), { Un: U, c }) : null;
