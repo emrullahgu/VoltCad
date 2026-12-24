@@ -68,6 +68,15 @@ export function fixViewportIds(lists, vps) {
     if (id > 0) e.viewportId = id;
   }
 }
+/** r5-plot: burulma açısı (derece, DXF 51). libredwg-web dönüştürücüsü yanlış alan adı okuduğundan vermez: DXF'te ham kayıttan, DWG'de x2.vpTwist'ten (VIEWTWIST) */
+export function fixViewportTwist(lists, x2) {
+  for (const l of lists) for (const e of l || []) {
+    if (e?.type !== 'VIEWPORT') continue;
+    const h = nH(e.handle), a = x2?.vpTwist?.[h] ?? parseFloat(x2?.vps?.[h]?.body.find((p) => p[0] === 51)?.[1]);
+    if (Number.isFinite(a) && a) e.twistAngle = a;
+  }
+  if (x2) delete x2.vpTwist;
+}
 function applySort(doc, sort) {
   for (const [k, pairs] of Object.entries(sort || {})) {
     if (k === '*MODEL_SPACE') { doc.order = sortByTable(doc.order, (id) => doc.items.get(id)?.e?.handle, pairs); continue; }

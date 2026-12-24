@@ -105,7 +105,7 @@ export function contentToSvg(content, W, H, opts = {}) {
     switch (tk.v) {
       case 'q': stack.push({ st: { ...st }, open }); open = 0; break;
       case 'Q': { for (let i = 0; i < open; i++) parts.push('</g>'); const fr = stack.pop(); if (fr) { Object.assign(st, fr.st); open = fr.open; } else open = 0; break; }
-      case 'cm': parts.push(`<g transform="matrix(${a.slice(0, 6).map(fx).join(' ')})">`); open++; break;
+      case 'cm': parts.push(`<g transform="matrix(${a.slice(0, 6).map((v) => +(+v).toFixed(8)).join(' ')})">`); open++; break;
       case 're': { const [x, y, w, h] = a; path += `M${fx(x)} ${fx(y)}h${fx(w)}v${fx(h)}h${fx(-w)}Z`; break; }
       case 'm': path += `M${fx(a[0])} ${fx(a[1])}`; break;
       case 'l': path += `L${fx(a[0])} ${fx(a[1])}`; break;

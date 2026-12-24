@@ -1,6 +1,7 @@
 // Ölçekli vektörel PDF çıktı (plot). Harici kütüphane kullanmaz.
 // Yazı tipi: PDF standart Helvetica + Türkçe glifler için /Differences (cp1254 konumları).
 import { withVpLayers } from './vplayers.js'; // u2-10a
+import { vpView, vpClipRings, vpBorderPrims } from './plot/vpview.js'; // r5-plot
 import { displayColor, hexToRgb } from './colors.js';
 import { textWidth } from './geometry.js';
 import { unitToMeter } from './calc.js';
@@ -341,20 +342,26 @@ async function pageContent(doc, o) {
   closeOc();
   // pafta (layout): model pencereleri kırpılarak ölçekli çizilir
   for (const vp of o.layout?.viewports || []) {
-    const vs = vp.height / vp.viewHeight;
-    if (!(vs > 0)) continue;
+    const V = vpView(vp);
+    if (!V || V.off) continue;
+    const vs = V.vs;
     const save = { X, Y, k, inWin };
     const k0 = save.k;
     const Xp = (x) => (cxp + (x - cxw) * k0) * PT, Yp = (y) => (cyp + (y - cyw) * k0) * PT; // kâğıt -> pt (sabit ölçek)
-    const c = vp.viewportCenter, dc = vp.displayCenter;
-    X = (mx) => Xp(c.x + (mx - dc.x) * vs); Y = (my) => Yp(c.y + (my - dc.y) * vs);
+    const c = vp.viewportCenter;
+    X = (mx) => Xp(c.x + (mx - V.m[0]) * vs); Y = (my) => Yp(c.y + (my - V.m[1]) * vs);
     k = save.k * vs;
     ltk = o.layout.modelDoc?.psltscale === 0 ? null : save.k;
-    const mw = vp.width / vs / 2, mh = vp.height / vs / 2;
-    const mx0 = dc.x - mw, mx1 = dc.x + mw, my0 = dc.y - mh, my1 = dc.y + mh;
+    const [mx0, my0, mx1, my1] = V.box;
     inWin = (b) => !(b[2] < mx0 || b[0] > mx1 || b[3] < my0 || b[1] > my1);
     const px0 = Xp(c.x - vp.width / 2), py0 = Yp(c.y - vp.height / 2), px1 = Xp(c.x + vp.width / 2), py1 = Yp(c.y + vp.height / 2);
     ops.push(`q ${n(px0)} ${n(py0)} ${n(px1 - px0)} ${n(py1 - py0)} re W n`);
+    const cr = vpClipRings(vp, doc); // dikdörtgen olmayan pencere (VPCLIP)
+    if (cr) ops.push(`${cr.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${n(Xp(r[i]))} ${n(Yp(r[i + 1]))} ${i ? 'l' : 'm'}`); return s.join(' ') + ' h'; }).join(' ')} W* n`);
+    if (V.tw) { // burulmuş görünüm: içerik pencere merkezi çevresinde döndürülür (yazı, görüntü, desen ve kırpma birlikte)
+      const ct = Math.cos(V.tw), sn = Math.sin(V.tw), qx = Xp(c.x), qy = Yp(c.y);
+      ops.push(`${[ct, sn, -sn, ct, qx - ct * qx + sn * qy, qy - sn * qx - ct * qy].map((v) => v.toFixed(8)).join(' ')} cm`);
+    }
     curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null;
     // u2-10a: pencerede donuk / geçersiz kılınan katmanlar (katman rengi ve kalınlığı doc'tan da okunur: ikisi birlikte)
     withVpLayers(o.layout.modelDoc, vp, () => withVpLayers(doc === o.layout.modelDoc ? null : doc, vp, () => drawDoc(o.layout.modelDoc, annoViewOf(o.layout.modelDoc, { vpN: viewportN(vp, unitMmOf(o.layout.modelDoc) / (o.unitMm > 0 ? o.unitMm : 1)) }))));
@@ -363,6 +370,11 @@ async function pageContent(doc, o) {
     curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null; curAlpha = -1;
     ({ X, Y, k, inWin } = save);
     ltk = null;
+  }
+  // pencere sınırları: AutoCAD gibi pencerenin kendi katmanında çizdirilir (Defpoints / yazdırılmayan katmanda görünmez)
+  for (const vp of o.layout?.viewports || []) {
+    const prims = vpBorderPrims(vp, doc), p = prims[0]?.pts;
+    if (p) drawDoc({ order: [0], items: new Map([[0, { e: vp, prims, bbox: [p[0], p[1], p[4], p[5]] }]]), layers: doc.layers, primVisible: (q) => doc.primVisible(q) }, null);
   }
   if (o.paperLast) drawDoc(doc); // Ü4.3: "kâğıt alanını en son çiz"
   closeOc();

@@ -1,4 +1,5 @@
 import { CadDocument, transformEntity } from './document.js';
+import { vpModelCenter, vpDisplayCenter } from './plot/vpview.js'; // r5-plot
 import { Renderer } from './renderer.js';
 import { Editor, fmt, COMMANDS, newId as newEntityId } from './editor.js';
 import { writeDxf } from './dxfwriter.js';
@@ -1206,8 +1207,8 @@ app.addViewport = async (vp) => {
 app.viewportDialog = (vp) => openDlg((f, resolve, close) => {
   const N0 = (vp.viewHeight * unitMmModel()) / vp.height;
   const sc = scalePicker(getHost(), { N: +N0.toPrecision(9) });
-  const cx = h('input', { type: 'number', step: 'any', value: String(+vp.displayCenter.x.toFixed(3)) }), cy = h('input', { type: 'number', step: 'any', value: String(+vp.displayCenter.y.toFixed(3)) });
-  const apply = () => { const r = sc.read(); if (!r) { toast(t('Geçerli bir ölçek yazın (ör. 1:75 ya da 2:1)'), true); return; } const N = r.N; vpChange(t('Pencere ölçeği'), () => { if (N > 0) vp.viewHeight = (vp.height * N) / unitMmModel(); vp.displayCenter = { x: +cx.value, y: +cy.value }; }); renderer.request(); updateTitle(); resolve(true); close(); };
+  const cx = h('input', { type: 'number', step: 'any', value: String(+vpModelCenter(vp)[0].toFixed(3)) }), cy = h('input', { type: 'number', step: 'any', value: String(+vpModelCenter(vp)[1].toFixed(3)) });
+  const apply = () => { const r = sc.read(); if (!r) { toast(t('Geçerli bir ölçek yazın (ör. 1:75 ya da 2:1)'), true); return; } const N = r.N; vpChange(t('Pencere ölçeği'), () => { if (N > 0) vp.viewHeight = (vp.height * N) / unitMmModel(); vp.displayCenter = vpDisplayCenter(vp, +cx.value, +cy.value); }); renderer.request(); updateTitle(); resolve(true); close(); };
   const del = () => { const L = doc.layouts[app.layoutIndex]; vpChange(t('Pencere sil'), () => { const i = L.viewports.indexOf(vp); if (i >= 0) L.viewports.splice(i, 1); }); renderer.request(); resolve(true); close(); toast(t('Pencere silindi')); };
   const fit = () => { const ext = doc.extents(); if (!ext) return; cx.value = String(+((ext[0] + ext[2]) / 2).toFixed(3)); cy.value = String(+((ext[1] + ext[3]) / 2).toFixed(3)); };
   f.append(h('h2', {}, t('Görünüm penceresi')), h('p', { class: 'muted' }, t('Boyut: {width} × {height} (kâğıt birimi, mm)', { width: fmt(vp.width, 1), height: fmt(vp.height, 1) })),
