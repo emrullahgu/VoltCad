@@ -268,7 +268,7 @@ export class Viewer3D {
     return new THREE.BufferAttribute(f, 3);
   }
   build(doc, { keep = false } = {}) {
-    keep = keep && this.doc === doc && !!this.box && !this.box.isEmpty();
+    const old = keep && this.doc === doc && this.box && !this.box.isEmpty() ? this.box : null;
     this.doc = doc;
     // önceki modelin GPU kaynaklarını bırak
     for (const o of this.group.children) { o.geometry?.dispose(); for (const m of new Set([o.material, o.userData?.lam, o.userData?.hid])) m?.dispose?.(); }
@@ -297,6 +297,7 @@ export class Viewer3D {
     }
     this.group.updateMatrixWorld(true);
     this.box = new THREE.Box3().setFromObject(this.group);
+    keep = !!old && old.intersectsBox(this.box); // başka çizim açıldıysa (kutular ayrık) eski kamera boşluğa bakardı
     // görünüme sığdırma: XY'de 2B "tümünü göster" ile aynı aykırı-dışlamalı sınırlar (perf.robustExtents); çok uzaktaki
     // tek blok/nesne (ör. samples/example_2018.dwg 'bloko') modeli noktaya küçültmesin. Z aralığı tüm modelden.
     const ext = doc.extents?.();
