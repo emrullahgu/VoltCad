@@ -11,6 +11,7 @@ import { t, tn, numLocale } from '../i18n.js';
 import { isMac } from '../platform.js';
 import { showMenu } from './ctxmenu.js';
 import { createTabs } from '../tabs/manager.js';
+import { recordBytes } from '../bigjson.js';
 import { tabLabels, tabShortcut, shortcutLabels } from '../tabs/model.js';
 import { holdSession, orphanRecords, parseSession, PATHS_KEY, HANDLES } from '../tabs/session.js';
 
@@ -274,7 +275,7 @@ async function recover() {
         if (a.k === 'delete') { await idb.del(r.key); continue; }
         const name = `${String(r.name || 'cizim').replace(/\.(dwg|dxf|vcad)$/i, '')}_kurtarilan.${r.vcad ? 'vcad' : 'dxf'}`;
         const before = M.active, had = M.info(before).name;
-        await host.tabCore.openAny(name, new TextEncoder().encode(r.vcad || r.dxf).buffer);
+        await host.tabCore.openAny(name, recordBytes(r.vcad || r.dxf));
         const tab = M.active;
         if (M.info(tab).name !== name || (tab === before && had)) continue; // açılamadı: kayıt durur
         tab.doc.dirty = true; tab.rev++;

@@ -284,6 +284,17 @@ function uidIndex(doc) {
 
 const bboxOfEnt = (e, doc) => { const prims = []; try { tess(e, { m: I, layer: null, color: null, blocks: doc?.blocks, depth: 0, styles: doc?.textStyles }, prims); } catch { return null; } return primsBBox(prims); };
 
+/** Değişiklik saf öteleme ise mv {dx, dy}, değilse null; b0: önceki kutu */
+function shiftOf(c, doc) {
+  const b0 = bboxOfEnt(c.before, doc), b1 = bboxOfEnt(c.after, doc);
+  assocStats.boxes++;
+  if (!b0 || !b1) return { mv: null, b0 };
+  const dx = b1[0] - b0[0], dy = b1[1] - b0[1], tol = 1e-9 * (1 + Math.abs(b0[0]) + Math.abs(b0[1]) + (b0[2] - b0[0]) + (b0[3] - b0[1]));
+  return { mv: Math.abs(b1[2] - b0[2] - dx) <= tol && Math.abs(b1[3] - b0[3] - dy) <= tol ? { dx, dy } : null, b0 };
+}
+/** Testler: süre yerine iş sayılır */
+export const assocStats = { boxes: 0 };
+
 /**
  * İlişkili taramayı sınır nesnelerinin şimdiki geometrisinden yeniden kurar.
  * @param {object} doc
@@ -555,7 +566,7 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
   const gone = new Map(); // silinen nesne: uid → önceki hâli
   // silinen nesne taramanın ŞİMDİKİ sınırında mı (yazı adası ya da artık sınırda olmayan nesne silinince ilişki sürer)
   const onBoundary = (e, g) => { const prims = []; try { tess(g, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, prims); } catch { return true; } return objectsOnRings({ query: () => [0], items: new Map([[0, { e: g, prims }]]) }, pathRings(e.boundaryPaths)).length > 0; };
-  const touched = new Map(); // uid → {deleted, dx, dy}
+  const touched = new Map(); // uid → {deleted, c}
   const selfIds = new Set();
   const pre = [];
   let srcLost = 0; // dosyadaki ilişkisi VoltCAD'de kurulamayan taramalar (src/hatchsource.js)
@@ -570,16 +581,7 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
     }
     const u = c.after?.uid ?? c.before?.uid;
     if (!u) continue;
-    let mv = null, prevBox = null;
-    if (c.after) {
-      const b0 = bboxOfEnt(c.before, doc), b1 = bboxOfEnt(c.after, doc);
-      prevBox = b0;
-      if (b0 && b1) {
-        const dx = b1[0] - b0[0], dy = b1[1] - b0[1], tol = 1e-9 * (1 + Math.abs(b0[0]) + Math.abs(b0[1]) + (b0[2] - b0[0]) + (b0[3] - b0[1]));
-        if (Math.abs(b1[2] - b0[2] - dx) <= tol && Math.abs(b1[3] - b0[3] - dy) <= tol) mv = { dx, dy };
-      }
-    }
-    touched.set(u, { deleted: !c.after, mv, b0: prevBox, pair: c });
+    touched.set(u, { deleted: !c.after, c });
     if (!c.after) gone.set(u, { ...c.before, uid: u });
   }
   // AutoCAD gibi: ilişkili tarama sınır nesneleri olmadan tek başına taşınır/biçimlenirse ilişki kalkar
@@ -602,7 +604,8 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
   if (!hits.length) return early();
   const byUid = uidIndex(doc);
   const moved = new Map(), prev = new Map(), pairs = new Map(), selfMove = new Map();
-  for (const [u, tc] of touched) if (!tc.deleted) { moved.set(u, tc.mv); pairs.set(u, tc.pair); if (tc.b0) prev.set(u, tc.b0); }
+  // kayma yalnız taramalara bağlı nesneler için hesaplanır (binlerce nesne taşınırken hepsinin geometrisi iki kez kurulmaz)
+  for (const it of hits) for (const u of allUids(it.e._hassoc)) { const tc = touched.get(u); if (!tc || tc.deleted || moved.has(u)) continue; const s = shiftOf(tc.c, doc); moved.set(u, s.mv); pairs.set(u, tc.c); if (s.b0) prev.set(u, s.b0); }
   for (const c of changes) if (c?.before?.type === 'HATCH' && c.after?._hassoc) selfMove.set(c.id, pathsMove(c.before.boundaryPaths, c.after.boundaryPaths));
   const added = changes.filter((c) => c && c.before == null && c.after && c.after.type !== 'HATCH').map((c) => doc.items.get(c.id)).filter(Boolean);
   const out = [...pre], reasons = [...pre.map(() => SEP), ...LOST];

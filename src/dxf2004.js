@@ -25,12 +25,19 @@ import { x2ExtraBlocks, x2Note, x2Full, ensureClass } from './dxf/x2write.js'; /
 import { mergePagePairs } from './dxf/x2model.js'; // u2-10a
 import { vpLtypes } from './vplayers.js'; // u2-10a
 import { x2Emitter, dwgTarget, writePassAttrib } from './dxfpass.js'; // u2-10a
-import { patchActive, patchDxf } from './dxf/patchwriter.js'; // u2-3-dxf-yama: kaynak belge + yama
 import { DXF_VERSIONS, upgradePairs, patchKeeps, srcDxfVersion } from './dxf/upgrade.js'; // DXF 2007–2018
+import { patchActive, patchDxf, patchUnchanged, lastPatchReport } from './dxf/patchwriter.js'; // u2-3-dxf-yama: kaynak belge + yama
+import { stubOptions, stubStats, stubbable, writeStub } from './dxf/keepstub.js'; // değişmeyen varlıkta yalnız kayıt başlığı
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
-const num = (v) => { const n = Number(v) || 0; return Number.isInteger(n) ? n.toFixed(1) : String(+n.toPrecision(15)); };
+const num = (v) => {
+  const n = Number(v) || 0;
+  if (Number.isInteger(n)) return Number.isSafeInteger(n) ? n + '.0' : n.toFixed(1);
+  const s = String(n);
+  return s.length <= 16 ? s : String(+n.toPrecision(15)); // en çok 15 anlamlı hane: yuvarlama sayıyı değiştirmez
+};
+export { num as dxfNum };
 // Büyük diziyi yayma (...) olmadan ekle: splice/push(...a) argüman sayısı yığın sınırına takılır (~10 bin nesne üstü RangeError)
 const pushAll = (dst, src) => { for (let i = 0; i < src.length; i++) dst.push(src[i]); };
 const insertAll = (P, at, src) => { const tail = P.splice(at); pushAll(P, src); pushAll(P, tail); };
@@ -415,13 +422,21 @@ function writeDxf(doc, opts) {
   extW.srcPtr = marks ? new Map() : null;
   extW.acdsSrc = marks ? doc._acdsSab : null; // Ü2.10b: ACIS verisi kaynağın ACDSDATA bölümünde kalır
   let markDepth = 0, markBlock = null, markLayout = null;
+  const stubbed = (extW.stubbed = new Set());
+  const lean = marks && stubOptions.enabled && opts.stub !== false && doc.items.size >= stubOptions.min;
+  if (lean) for (const fn of EXT.dxfWriters) fn.prepare?.(extW); // kayıt anı alanları (KAYITTARIHI…) değişmeyenler belirlenmeden güncellenir
+  const same = lean ? patchUnchanged(doc, opts) : null;
+  const observers = same ? EXT.dxfWriters.filter((fn) => fn.observer) : null;
   function writeEnt(e, owner) {
     if (!marks || markDepth) return writeEnt0(e, owner);
     const a = out.a, s0 = a.length;
     markDepth++;
-    try { writeEnt0(e, owner); } finally { markDepth--; }
+    const stub = !!same && !inBlockDef && same.has(e) && stubbable(e, doc.blocks);
+    try {
+      if (stub) { for (const fn of observers) fn(e, owner, extW); writeStub(a, e, owner, (x) => HP.handleFor(x, H, false)); stubbed.add(e); vcApp = true; } else writeEnt0(e, owner);
+    } finally { markDepth--; }
     if (out.a !== a) return;
-    const m = { e, h: e?.handle, blk: inBlockDef ? markBlock : null, lay: inPaper ? markLayout : null };
+    const m = { e, h: e?.handle, blk: inBlockDef ? markBlock : null, lay: inPaper ? markLayout : null, stub };
     for (let i = s0; i < a.length; i++) if (a[i][0] === 0) marks.set(a[i], m);
   }
   function writeEnt0(e, owner) {
@@ -832,9 +847,13 @@ function writeDxf(doc, opts) {
   if (Object.keys(pages.named).length) ensureClass(P, 'PLOTSETTINGS', 'AcDbPlotSettings'); // u2-10a
   { const T = new Set(); for (const p of P) if (p[0] === 0) T.add(p[1]); for (const [n, cpp] of DIM_CLASSES) if (T.has(n)) ensureClass(P, n, cpp, true); }
   if (marks) {
+    /** Başlığı yazılmış varlığın tam kaydı (yama yazıcısı UID verisi için ister) */
+    const fresh = (e) => { const a = out.a; out.a = []; markDepth++; try { writeEnt0(e, msHandle); return out.a; } finally { markDepth--; out.a = a; } };
     const undo = extW.final?.(); // Ü2.10b: yazılmayan nesneye boşta işaretçi kalmasın (dxfpass.js)
-    const txt = patchDxf(doc, P, { marks, docBlocks: new Set([...used, ...(extW.dimReuse || [])]), acds: extW.acds, annoDrop: extW.annoDrop, dimMoved: extW.dimMoved, srcPtr: extW.srcPtr });
+    const txt = patchDxf(doc, P, { marks, docBlocks: new Set([...used, ...(extW.dimReuse || [])]), acds: extW.acds, annoDrop: extW.annoDrop, dimMoved: extW.dimMoved, srcPtr: extW.srcPtr, fresh });
+    if (same) { stubStats.stub += stubbed.size; stubStats.full += new Set(marks.values()).size - stubbed.size; }
     if (txt != null) return txt;
+    if (stubbed.size) { stubStats.redo++; return writeDxf2004(doc, { ...opts, ...(lastPatchReport?.reason === 'stub' ? { stub: false } : { patch: false }) }); } // başlıklı kayıt tam yeniden yazımda kullanılamaz: baştan
     if (extW.acds || extW.attrSrc || (lock && ver === 'AC1018')) return writeDxf2004(doc, { ...opts, patch: false }); // SAB gövdeleri ACDSDATA'sız dosyada geçersiz, özniteliklerin eklenti verisi yamaya bırakıldı: baştan
     undo?.();
   }
@@ -842,7 +861,8 @@ function writeDxf(doc, opts) {
   x2Full({ doc, P, H, vpH, order: drawOrder, em: x2Emitter(extW), dwg: dwgTarget(opts) });
   extW.final?.(); // x2Full kayıtları da P'deyken: onlara giden işaretçi kalır, onlardan yazılmayan nesneye giden boşalır
   setSeed();
-  return upgradePairs(P, ver).map(([c, v]) => `${String(c).padStart(3, ' ')}\r\n${v}`).join('\r\n') + '\r\n';
+  const pad = new Map(), code = (c) => { let q = pad.get(c); if (q === undefined) pad.set(c, q = String(c).padStart(3, ' ') + '\r\n'); return q; };
+  return upgradePairs(P, ver).map(([c, v]) => code(c) + v).join('\r\n') + '\r\n';
 }
 
 function uniformKnots(n, deg) {

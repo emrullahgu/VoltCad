@@ -45,6 +45,7 @@ import { beginCommandUndo, endCommandUndo } from './cmdundo.js'; // bir komut = 
 import { drawCursor } from './options/cursor.js'; // Ü5.5: CURSORSIZE, PICKBOX
 import { wheelFactor } from './options/sysvars.js'; // Ü5.5: ZOOMFACTOR, ZOOMWHEEL
 import { erasing, noteErased } from './oops.js';
+import { softRequest } from './render/surface.js'; // yalnız seçim/kaplama değişti
 import * as SEL from './selection.js'; // Ü3.1: AutoCAD seçim modeli (PICKADD, tık-tık pencere, önizleme, döngü, PICKFIRST)
 import { zoomTool, parseZoomInput, ZOOM_KEYWORDS } from './cmdline/zoom.js'; // Ü1.3: ZOOM seçenekleri, gerçek zamanlı
 export { parseZoomInput, ZOOM_KEYWORDS };
@@ -253,7 +254,7 @@ export class Editor {
     c.addEventListener('pointermove', pf('move', (e) => this.onMove(e)));
     c.addEventListener('pointerup', pf('up', (e) => this.onUp(e)));
     c.addEventListener('pointercancel', pf('cancel', (e) => { this.pointers.delete(e.pointerId); this.drag = null; }));
-    c.addEventListener('pointerleave', () => { this.cursorScreen = null; this.r.hover = null; this.hoverCycle = null; this.r.request(); });
+    c.addEventListener('pointerleave', () => { this.cursorScreen = null; this.r.hover = null; this.hoverCycle = null; softRequest(this.r); });
     c.addEventListener('dblclick', (e) => this.onDblClick(e));
     let lastMid = 0;
     c.addEventListener('auxclick', (e) => { if (e.button === 1) { const t = performance.now(); if (t - lastMid < 400 && !this.app.mouseAction?.('middle2', e)) { this.pushView(); this.r.zoomExtents(); } lastMid = t; } });
@@ -286,10 +287,10 @@ export class Editor {
       this.toolClick(e); // e: değiştirici tuşlar (ör. KIRP/UZAT'ta Shift+tık)
       this.pointDone();
       this.refreshCursor();
-      this.r.request();
+      softRequest(this.r);
       return;
     }
-    if (SEL.pointerDown(this, [sx, sy], e)) { this.r.request(); return; } // Ü3.1: tık-tık pencerenin ikinci köşesi
+    if (SEL.pointerDown(this, [sx, sy], e)) { softRequest(this.r); return; } // Ü3.1: tık-tık pencerenin ikinci köşesi
     // seçim modu: tutamaç?
     const g = this.gripAt(sx, sy, e.pointerType === 'touch');
     if (g) { this.drag = { kind: 'grip', grip: g, start: [sx, sy], shift: !!e.shiftKey }; return; }
@@ -375,7 +376,7 @@ export class Editor {
       else { GT.startGrip(this, d.grip); this.refreshCursor(); }
     }
     if (d.kind === 'select') SEL.pointerUp(this, d, [sx, sy], e);
-    this.r.request();
+    softRequest(this.r);
   }
 
   onDblClick(e) {
@@ -837,7 +838,7 @@ export class Editor {
     SEL.prunePickWindow(this);
     GT.prune(this);
     this.app.onSelection?.();
-    this.r.request();
+    softRequest(this.r);
   }
 
   selectAll() {
@@ -1001,7 +1002,7 @@ export class Editor {
     if (this.tool.autoRun) { this.tool.autoRun(); if (!this.tool) return; } // önceden seçili nesnelerle istemsiz biten komut (JOIN, AREA)
     app.prompt(this.tool.prompt, activeSpec(this.tool));
     app.onTool?.(name);
-    this.r.request();
+    softRequest(this.r); // komut başlangıcı çizimi değiştirmez
   }
 
   /** LISP / betik istemi: kind = 'point' | 'string' ; Promise döner (Esc: reddedilir) */
@@ -1013,7 +1014,7 @@ export class Editor {
         this.tool = prev && prev.name !== 'lispask' ? prev : null;
         if (trans && !this.tool) resumeTransparent(this, null, { quiet: true });
         else { this.app.onTool?.(this.tool?.name || null); this.app.prompt(this.tool?.prompt || t('Komut:')); }
-        this.r.request(); resolve(v);
+        softRequest(this.r); resolve(v);
       };
       this.tool = {
         name: 'lispask', picking, prompt, pts: base ? [base] : [], spaces: kind === 'string' && !!spaces, // getstring T: Boşluk metne girer
@@ -1097,14 +1098,14 @@ export class Editor {
     this.app.prompt(t('Komut:'));
     SEL.endCommand(this); // Ü3.1: seçim kullanan komut bitti
     if (msg) this.app.message(msg);
-    this.r.request();
+    softRequest(this.r);
   }
 
   cancel(silent = false) {
     if (this.transStack?.length && !this._transRun && cancelTransparent(this, silent)) return true; // Ü1.3: Esc yalnız şeffaf komutu
-    if (!silent && !SEL.windowActive(this) && !this.drag?.lasso && GT.escape(this)) { this.drag = null; this.inputLock = null; this.r.request(); return true; } // Ü3.3: Esc önce tutamaç kipini bırakır, seçim kalır
+    if (!silent && !SEL.windowActive(this) && !this.drag?.lasso && GT.escape(this)) { this.drag = null; this.inputLock = null; softRequest(this.r); return true; } // Ü3.3: Esc önce tutamaç kipini bırakır, seçim kalır
     // Ü3.1: boşta açık seçim penceresinde ilk Esc yalnız pencereyi bırakır, seçim kalır (ikinci Esc temizler)
-    if (SEL.dropWindow(this, { prompt: !silent }) && !silent && !SEL.isSelecting(this) && !this.tool) { this.r.request(); return true; }
+    if (SEL.dropWindow(this, { prompt: !silent }) && !silent && !SEL.isSelecting(this) && !this.tool) { softRequest(this.r); return true; }
     this.hoverCycle = null;
     if (!this._transRun) this._selCmd = false;
     SO.abort(this);
@@ -1120,14 +1121,14 @@ export class Editor {
       this.measure = null;
       this.app.prompt(t('Komut:'));
     }
-    this.r.request();
+    softRequest(this.r);
   }
 
   enter() {
-    if (SO.enter(this)) { this.r.request(); return; } // Ü3.2: çit/çokgen/çoklu biter ya da aracın seçim istemi tamamlanır
-    if (SEL.windowActive(this) && !this.tool) { SEL.dropWindow(this); this.r.request(); return; } // Ü3.1: açık pencerede Enter/sağ tık pencereyi bırakır
+    if (SO.enter(this)) { softRequest(this.r); return; } // Ü3.2: çit/çokgen/çoklu biter ya da aracın seçim istemi tamamlanır
+    if (SEL.windowActive(this) && !this.tool) { SEL.dropWindow(this); softRequest(this.r); return; } // Ü3.1: açık pencerede Enter/sağ tık pencereyi bırakır
     if (this.lispSelect) { const r = this.lispSelect.resolve; this.lispSelect = null; const ids = [...this.sel]; if (this.pickWindow) ids.areas = new Map(this.pickWindow.boxes); SO.savePrevious(this, ids); SO.abort(this); SEL.clearSelection(this); this.app.prompt(t('Komut:')); r(ids); return; }
-    if (this.tool) { if (EXT.toolOptions?.[this.tool.name]?.onEnter?.(this, this.tool)) { this.r.request(); return; } if (this.tool.finish) this.tool.finish(); else this.finishTool(); this.r.request(); return; }
+    if (this.tool) { if (EXT.toolOptions?.[this.tool.name]?.onEnter?.(this, this.tool)) { softRequest(this.r); return; } if (this.tool.finish) this.tool.finish(); else this.finishTool(); softRequest(this.r); return; }
     if (this.pendingCommand) { // "Nesneleri seçin:" istemi: Enter seçimi bitirir; seçim boşsa komut biter (AutoCAD)
       const c = this.pendingCommand; this.pendingCommand = null;
       if (this.sel.size) {
@@ -1176,7 +1177,7 @@ export class Editor {
     if (SO.input(this, str)) return; // Ü3.2: seçim istemi (W, C, F, P, L, ALL…, koordinat) ve pencerenin karşı köşesi
     if (this.tool) {
       if (this.tool.onValue?.(str) || EXT.toolOptions?.[this.tool.name]?.onValue?.(this, str, this.tool)) { this.r.request(); return; }
-      if (this.inputHook?.(str)) { this.r.request(); return; } // nokta isteminde OSNAP geçersiz kılma (PER, TAN, FROM…) — eklenti
+      if (this.inputHook?.(str)) { softRequest(this.r); return; } // nokta isteminde OSNAP geçersiz kılma (PER, TAN, FROM…) — eklenti
       // Ü1.5: "<45" açı geçersiz kılma — sonraki nokta tabandan 45° ışınında (AutoCAD "Açı geçersiz kılma: 45")
       const ao = this.tool.onPoint ? parseAngleOverride(str) : null;
       if (ao != null) {
@@ -1184,11 +1185,11 @@ export class Editor {
         if (!b) { this.app.message(t('Açı geçersiz kılma için önce baz noktası gerekli.'), true); return; }
         this.inputLock = { src: 'override', tool: this.tool, base: [b[0], b[1]], a: (ao * Math.PI) / 180 + (this.ucs?.a || 0) };
         this.app.message(t('Açı geçersiz kılma: {a}°', { a: fmt(ao, 4) }));
-        this.refreshCursor(); this.r.request();
+        this.refreshCursor(); softRequest(this.r);
         return;
       }
       const p = this.parsePoint(str);
-      if (p && this.tool.onPoint) { this.givePoint(p); this.pointDone(); this.refreshCursor(); this.r.request(); return; }
+      if (p && this.tool.onPoint) { this.givePoint(p); this.pointDone(); this.refreshCursor(); softRequest(this.r); return; }
       // Ü1.1: istem içinde yazılan komut adı etkin komutu iptal edip başka komut çalıştırmaz (AutoCAD: "Z ↵ E ↵"
       // ya da ÇİZGİ'de "E" seçili nesneleri silmemeli). Komut değiştirmek için önce Esc.
       if (/^[a-zA-ZçğıöşüÇĞİÖŞÜ]+$/.test(str)) {

@@ -796,17 +796,22 @@ export function usesFileFields(modelDoc) {
 }
 
 const writeState = new WeakMap();
-/**
- * DXF 2004 yazıcısı: (1) her yazımın ilk çağrısında çizimdeki alanlar 'save' olayıyla güncellenir (KAYITTARIHI vb.);
- * (2) alanlı varlık yazıldıktan sonra kendi grup kodlarının sonuna VOLTCAD_FIELD XDATA'sı eklenir (ATTRIB/SEQEND'den önce).
- */
-export function fieldDxfWriter(e, owner, w) {
+/** Yazımın durumu; ilk çağrıda alanlar güncellenir */
+function beginWrite(w) {
   let st = writeState.get(w);
   if (!st) {
     st = { busy: new Set(), n: 0 };
     writeState.set(w, st);
     try { updateAllFields(w.doc, { event: 'save' }); } catch (err) { console.warn('Alan güncellemesi (kayıt) başarısız', err); }
   }
+  return st;
+}
+/**
+ * DXF 2004 yazıcısı: (1) her yazımın ilk çağrısında çizimdeki alanlar 'save' olayıyla güncellenir (KAYITTARIHI vb.);
+ * (2) alanlı varlık yazıldıktan sonra kendi grup kodlarının sonuna VOLTCAD_FIELD XDATA'sı eklenir (ATTRIB/SEQEND'den önce).
+ */
+export function fieldDxfWriter(e, owner, w) {
+  const st = beginWrite(w);
   if (w.inBlockDef || st.busy.has(e)) return false;
   const payload = fieldPayload(e);
   if (!payload) return false;
@@ -820,6 +825,8 @@ export function fieldDxfWriter(e, owner, w) {
   st.n++;
   return true;
 }
+
+fieldDxfWriter.prepare = beginWrite; // değişmeyen varlıklar belirlenmeden önce çağrılır (dxf2004.js): alan güncellemesi varlığı değiştirebilir
 
 /** Yazım sonu: APPID kaydı (yalnız alan yazıldıysa) */
 export function fieldDxfFinalizer(w) {

@@ -9,7 +9,7 @@
 // Kayıt her zaman atomiktir (geçici dosya + fsync + yeniden adlandırma) ve AutoCAD'in .dwl/.dwl2 kilitleri okunup yazılır
 // (bkz. src/ext/checkout.js, electron/main.cjs). Ağ erişimi yok.
 import { registerCommand, registerAction, registerSysvar, registerInit, getSysvar, getHost, onActiveDoc, registerDocState, registry } from '../ext-api.js';
-import { encodeVcad } from '../vcadfile.js';
+import { encodeVcadIdle } from '../vcadfile.js';
 import { newSessionKey, autosaveDue, recoveryRows, recoveredName, fmtSize, SAVETIME_DEFAULT, SAVETIME_MAX, shouldAutoOpen, seenAfterShow, parseSeen } from '../savesafe.js';
 import { t } from '../i18n.js';
 
@@ -49,11 +49,11 @@ async function writeNow() {
   const H = getHost(), D = desktop();
   if (!H || !D || S.writing || typeof H.vcadData !== 'function') return false;
   S.writing = true;
-  const st = cur; // yazım sürerken sekme değişebilir
+  const st = cur, a = { fileName: H.app?.fileName, filePath: H.app?.filePath }; // yazım sürerken sekme değişebilir
   try {
-    const pack = encodeVcad(H.vcadData());
+    const pack = await encodeVcadIdle(H.vcadData());
     const bytes = typeof pack.data === 'string' ? new TextEncoder().encode(pack.data) : pack.data; // JSON ya da zip (Uint8Array)
-    const a = H.app || {};
+    // yazılırken sekme değişebilir: ad ve yol kaydın başındaki çizimindir
     const r = await D.call(NS, 'write', { key: st.key, name: String(a.fileName || 'Drawing1.dwg').slice(0, 260), path: typeof a.filePath === 'string' ? a.filePath.slice(0, 4096) : null, bytes });
     st.file = r?.file || st.file; st.lastWrite = Date.now();
     if (st.closed) await removeCurrent(st); // yazarken sekme kapandı
@@ -80,7 +80,7 @@ registerInit((H) => {
   const D = desktop();
   if (!D || typeof window === 'undefined') return; // tarayıcı: IndexedDB kurtarması (main.js) yeterli
   D.call(NS, 'info', null).then((r) => { S.dir = r?.dir || ''; }).catch(() => {});
-  if (H.modelDoc?.on) onActiveDoc((k, info) => { if (k === 'load' && !info?.switch) { removeCurrent(); cur = fresh(); } }, H);
+  if (H.modelDoc?.on) onActiveDoc((k, info) => { if (k === 'load' && !info?.switch) { cur.closed = true; removeCurrent(); cur = fresh(); } }, H);
   // kayıtta .bak yedeği alınamadı (salt okunur / başka programda açık .bak): çizim kaydedildi, kullanıcı uyarılır
   try {
     D.onExternalChange?.((ev) => {

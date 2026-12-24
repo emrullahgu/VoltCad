@@ -32,7 +32,8 @@ import { HATCH_PATTERNS } from './editor.js';
 import { estimateBytes } from './undomem.js';
 import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
-import { encodeVcad, decodeVcad, isZip } from './vcadfile.js';
+import { stringifyIdle, recordBytes } from './bigjson.js'; // otomatik kayıt çizimi dondurmaz
+import { encodeVcad, decodeVcad, vcadInput } from './vcadfile.js';
 import { vcadVersionOf, VCAD_VERSION } from './vcad-migrate.js';
 import { newUid } from './uid.js';
 import { undoBegin, undoEnd, isGroupOpen } from './undomem.js';
@@ -861,12 +862,11 @@ function askHatch({ scale }) {
 
 // ---------- VoltCAD projesi (.vcad) ----------
 function vcadData() { return doc.toNative({ panel: panelData, panels: panelProject, ucs: editor.modelUcs(), view: renderer.view, app: 'VoltCAD', saved: new Date().toISOString() }); }
-function vcadJson() { return JSON.stringify(vcadData()); }
 async function openVcad(name, buffer, path = null) {
   if (!(await openTarget(path))) return;
   const disk = saver.readDisk(path, buffer);
   try {
-    const pack = decodeVcad(isZip(buffer) ? buffer : decodeText(buffer)), o = pack.obj;
+    const pack = decodeVcad(vcadInput(buffer, decodeText)), o = pack.obj;
     if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
     const fromVer = vcadVersionOf(o);
     await EXT.fileTabs?.enter({ name, path });
@@ -1796,7 +1796,7 @@ let lastAutosave = 0;
 setInterval(async () => { // Ü5.9: sekmeler etkinken kurtarma kaydı bütün çizimler için src/ext/filetabs.js'tedir
   if (EXT.fileTabs) return;
   if (!doc.dirty || !doc.items.size || Date.now() - lastAutosave < 60000) return;
-  try { await IDB.put('recovery', { name: app.fileName, time: Date.now(), vcad: vcadJson() }); lastAutosave = Date.now(); } catch { /* yok say */ }
+  try { await IDB.put('recovery', { name: app.fileName, time: Date.now(), vcad: await stringifyIdle(vcadData()) }); lastAutosave = Date.now(); } catch { /* yok say */ }
 }, 15000);
 onDoc((k, info) => { if (k === 'load' && !info?.switch && !EXT.fileTabs) IDB.del('recovery').catch(() => {}); });
 async function checkRecovery() {
@@ -1808,7 +1808,7 @@ async function checkRecovery() {
     const ok = await confirmDialog(t('Kurtarılabilir çizim bulundu'), t('"{name}" için {when} tarihli otomatik kayıt var (kaydedilmemiş değişiklikler). Açılsın mı?', { name: r.name, when }), t('Kurtar'));
     if (ok) {
       const base0 = (r.name || 'kurtarilan').replace(/\.(dwg|dxf|vcad)$/i, '');
-      if (r.vcad) await openVcad(base0 + '_kurtarilan.vcad', new TextEncoder().encode(r.vcad).buffer);
+      if (r.vcad) await openVcad(base0 + '_kurtarilan.vcad', recordBytes(r.vcad));
       else await openBuffer(base0 + '_kurtarilan.dxf', new TextEncoder().encode(r.dxf).buffer);
       doc.dirty = true; updateTitle();
     } else await IDB.del('recovery');

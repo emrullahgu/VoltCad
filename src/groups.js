@@ -260,6 +260,8 @@ export function groupDxfObserver(e, owner, w) {
   return false;
 }
 
+groupDxfObserver.observer = true; // kayıt üretmez: yalnız başlığı yazılan varlıkta da çağrılır (dxf/keepstub.js)
+
 /** registerDxfFinalizer: GROUP nesneleri + ACAD_GROUP sözlük girdileri */
 export function groupDxfFinalizer(w) {
   const s = S && S.w === w ? S : null;

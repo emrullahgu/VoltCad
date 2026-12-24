@@ -14,6 +14,7 @@ import { makeSpec, matchKeyword, specOptions, activeSpec, kwLabel } from './prom
 import { groupsOf, gkey } from './groups.js';
 import { selfCrosses } from './selectgeom.js';
 import * as SEL from './selection.js';
+import { softRequest } from './render/surface.js';
 
 /**
  * AutoCAD seçenekleri. Türkçe kısaltmalar İngilizcelerle çakışmaz: W, L, C, F, G, A, R, M, P, U, O her dilde AutoCAD'deki
@@ -204,7 +205,7 @@ function addPoint(ed, p) {
   if (POLY[m.k] && m.k !== 'fence' && selfCrosses(m.pts, p)) { say(ed, t('Geçersiz nokta: çokgen kenarları kesişemez.'), true); return; }
   m.pts.push([p[0], p[1]]);
   if (m.k !== 'multiple') methodPrompt(ed);
-  ed.r.request();
+  softRequest(ed.r);
 }
 function finishMethod(ed) {
   const m = methodOf(ed);
@@ -276,11 +277,11 @@ export function input(ed, str) {
   if (m && matchKeyword(str, m.spec.keywords)) { // Geri al
     m.pts.pop();
     methodPrompt(ed);
-    ed.r.request();
+    softRequest(ed.r);
     return true;
   }
   const p = ed.parsePoint(str);
-  if (p) { pointInput(ed, p); ed.r.request(); return true; }
+  if (p) { pointInput(ed, p); softRequest(ed.r); return true; }
   if (m) { say(ed, t('Nokta ya da seçenek anahtar sözcüğü gerekli.'), true); return true; }
   // aracın seçeneği motorunkiyle aynı harfi kullanabilir (BİRLEŞTİR cLose ↔ Last): önce kendi listesinde aranır
   const own = ss.keywords.filter((x) => !SELECT_KW.includes(x));
@@ -317,5 +318,5 @@ function keyword(ed, ss, id) {
     case 'subobject': say(ed, t('Alt nesne (yüz, kenar, köşe) seçimi henüz yok; nesneler bütün olarak seçilir.'), true); break;
     default: break; // Object: olağan nesne seçimi
   }
-  ed.r.request();
+  softRequest(ed.r);
 }

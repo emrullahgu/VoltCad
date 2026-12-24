@@ -18,6 +18,7 @@ import { noteRepMove } from './anno/reps.js'; // ek açıklama: ölçek başına
 import { kOfN, nOfName } from './annoscale.js';
 import { isSelecting } from './selectobj.js';
 import { CLICK_PX } from './selection.js';
+import { softRequest } from './render/surface.js';
 import { previewEntity, previewPrims, linePath, drawLabel, fmt } from './editor.js'; // döngüsel içe aktarma: yalnız çalışma anında kullanılır
 
 const int = (init, extra, desc) => ({ type: 'int', scope: 'registry', init, ...extra, desc });
@@ -365,7 +366,7 @@ export function startGrip(ed, g, { opt = 'stretch' } = {}) {
   ed.tool = tool;
   ask();
   ed.app.onTool?.('gripmode');
-  ed.r.request();
+  softRequest(ed.r);
   return true;
 }
 

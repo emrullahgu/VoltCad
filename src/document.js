@@ -9,6 +9,7 @@ import { layerPlotProps } from './plot/layerprops.js'; // Ü4.6
 import { solve as solveConstraints } from './constraints.js';
 import { serializeGroups, restoreGroups } from './groups.js';
 import { parseStyles, ltypeDef } from './textltype.js';
+import { fastClone } from './fastclone.js';
 import { robustExtents, removeFromOrder, placeInserted } from './perf.js';
 import { ensureUid, stampChanges, ensureDocUids } from './uid.js';
 import { migrateVcad, VCAD_VERSION } from './vcad-migrate.js';
@@ -42,14 +43,20 @@ const gridOut = (i0, j0, i1, j1) => !(Math.abs(i0) <= GRID_MAX_INDEX && Math.abs
 
 /** Basit uzamsal ızgara: fare altı sorguları (seçim, yakalama) için O(1)'e yakın erişim */
 export class SpatialGrid {
-  constructor(size) { this.size = size; this.cells = new Map(); this.big = new Set(); }
+  constructor(size) { this.size = size; this.cells = new Map(); this.big = new Set(); this.dirty = 'all'; this.ver = 0; }
+  /** Ekran yaması için: son sorudan beri eklenen/silinen kutular ([kutu…] | 'all': çok | null: yok). src/render/surface.js */
+  takeDirty() { const d = this.dirty; this.dirty = null; return d; }
+  /** İçerik sayacı: kutusu olan her ekleme/silmede artar */
+  _mark(b) { this.ver++; const d = this.dirty; if (d === 'all') return; if (!d) this.dirty = [b]; else if (d.length < 64) d.push(b); else this.dirty = 'all'; }
+  _markAll() { this.ver++; this.dirty = 'all'; } // sonsuz çizginin kutusu yoktur: bölge yaması yapılamaz
   _range(b) {
     const s = this.size;
     return [Math.floor(b[0] / s), Math.floor(b[1] / s), Math.floor(b[2] / s), Math.floor(b[3] / s)];
   }
   add(it) {
     const b = it.bbox;
-    if (!b) { if (isInfinite(it)) { this.big.add(it.id); it.cells = 'big'; } return; } // r6: XLINE / RAY her sorguda adaydır
+    if (!b) { if (isInfinite(it)) { this.big.add(it.id); it.cells = 'big'; this._markAll(); } return; } // r6: XLINE / RAY her sorguda adaydır
+    this._mark(b);
     const s = this.size;
     const i0 = Math.floor(b[0] / s), j0 = Math.floor(b[1] / s), i1 = Math.floor(b[2] / s), j1 = Math.floor(b[3] / s);
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 256 || !isFinite(i0 + j0 + i1 + j1) || gridOut(i0, j0, i1, j1)) { this.big.add(it.id); it.cells = 'big'; return; }
@@ -62,6 +69,7 @@ export class SpatialGrid {
     it.cells = keys;
   }
   remove(it) {
+    if (it.cells && it.bbox) this._mark(it.bbox); else if (it.cells) this._markAll();
     if (it.cells === 'big') this.big.delete(it.id);
     else if (it.cells) for (const k of it.cells) this.cells.get(k)?.delete(it.id);
     it.cells = null;
@@ -74,7 +82,7 @@ export class SpatialGrid {
     return out;
   }
 }
-const clone = (o) => (o == null ? o : structuredClone(o));
+const clone = fastClone; // structuredClone ile aynı sonuç (fastclone.js)
 
 export class CadDocument {
   constructor() {

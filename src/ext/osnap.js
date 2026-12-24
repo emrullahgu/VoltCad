@@ -12,6 +12,7 @@ import { uiHasKeys } from '../ui/focus.js';
 import { SYSVARS } from '../sysvars.js';
 import { parseColor } from '../options/sysvars.js'; // Ü5.5
 import { POLAR_INCS, POLARMODE_BITS, parseAddAng, formatAddAng, MAX_ADDANG } from '../tracking.js'; // Ü1.8
+import { softRequest } from '../render/surface.js';
 
 // ---------------- Kayıtlar (DOM'suz) ----------------
 registerCommand(['OSNAP', 'OS', 'DDOSNAP', 'NESNEYAKALAMA', 'YAKALAMA'], 'osnapdlg');
@@ -257,20 +258,20 @@ function onToolPoint(ed, tt, op, p, e) {
       ed.tracks = [...(ed.tracks || []).filter((q) => !(q.tmp && q.x === p[0] && q.y === p[1])), { k: `tt${p[0]},${p[1]}`, x: p[0], y: p[1], tmp: true }];
       ed.app.prompt(chainPrompt(tt));
       ed.app.message(t('Geçici iz noktası edinildi — yatay/düşey hizada ilerleyin'));
-      ed.r.request();
+      softRequest(ed.r);
       return undefined;
     }
     if (c.type === 'filter') { // Ü1.7: .X/.Y/… — koordinatlar ayrı noktalardan toplanır
       c.acc = S.filterTake(c.acc, c.f || S.filterNeed(c.acc).toLowerCase(), uPt(ed, p)); // r6: süzgeç UCS koordinatıdır (AutoCAD)
       c.f = null;
-      if (S.filterNeed(c.acc)) { ed.app.prompt(chainPrompt(tt)); ed.r.request(); return undefined; }
+      if (S.filterNeed(c.acc)) { ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
       st.chain = c.up || null;
       p = ed.toW(S.filterPoint(c.acc));
     } else if (c.type === 'from') {
-      if (c.stage === 0) { c.base = [p[0], p[1]]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); ed.r.request(); return undefined; }
+      if (c.stage === 0) { c.base = [p[0], p[1]]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
       st.chain = c.up || null;
     } else {
-      if (c.stage === 0) { c.p1 = [p[0], p[1]]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); ed.r.request(); return undefined; }
+      if (c.stage === 0) { c.p1 = [p[0], p[1]]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
       st.chain = c.up || null;
       const m = S.midBetween(c.p1, p);
       p = [m[0], m[1]];

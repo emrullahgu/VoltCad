@@ -14,6 +14,8 @@
 // Uygun olmayan durumda (kaynak yok/bozuk, R12, DXFPASS = 0, pafta yapısı değişti, hata) null döner: çağıran tam yeniden yazar.
 import { isProxyType, proxyClassId, classKey, recodeBody } from '../proxy/data.js'; // Ü2.7
 import { contentHash, normHandle } from '../dxfident.js';
+import { fingerprint } from './fingerprint.js'; // varlık: aynı oturumda değişti mi
+import { StubNeeded } from './keepstub.js';
 import { acdsRecord } from '../acis/decrypt.js';
 import { prunePatchLinks, nullDeadPointers } from './patchlinks.js';
 import { passOptions } from '../dxfpass.js';
@@ -103,11 +105,11 @@ const OWN_NOD = {
 const ownNod = (doc) => { const o = new Set(); for (const [k, fn] of Object.entries(OWN_NOD)) { try { if (fn(doc)) o.add(k); } catch { o.add(k); } } return o; };
 
 /**
- * Yükleme sonrası (tüm yükleme kancalarından sonra) durum görüntüsü: değişiklik algısı içerik özetiyle (dxfident contentHash).
+ * Yükleme sonrası (tüm yükleme kancalarından sonra) durum görüntüsü: değişiklik algısı içerik özetiyle (varlık: fingerprint.js, tanım: dxfident contentHash).
  */
 export function takeSnapshot(doc) {
   const ents = new Map(), parts = new Map(); // parts: birden çok kayda bölünmüş nesnenin (büyük katı) sonraki parçaları → nesnenin anahtarı
-  for (const [k, e] of stateKeys(doc)) { ents.set(k, contentHash(e)); for (const h of e._srcParts || []) parts.set(k.slice(0, k.lastIndexOf('|') + 1) + normHandle(h), k); }
+  for (const [k, e] of stateKeys(doc)) { ents.set(k, fingerprint(e)); for (const h of e._srcParts || []) parts.set(k.slice(0, k.lastIndexOf('|') + 1) + normHandle(h), k); }
   const blocks = new Map();
   for (const [name, b] of doc?.blocks || []) if (!SPACE_RE.test(name)) blocks.set(up(name), blockSig(doc, b, name));
   const layers = new Map(), luid = new Map();
@@ -127,12 +129,12 @@ export function patchActive(doc, opts = {}) {
   return !!(patchOptions.enabled && passOptions.enabled && opts?.patch !== false && doc && !doc.isPaper && doc._srcDxf?.text && doc._srcSnap);
 }
 
-/** Yama yolunda kaynaktan aynen yazılacak (değişmemiş) varlık nesneleri — kayıp raporu için */
-export function patchUnchanged(doc, opts = {}) {
+/** Yama yolunda kaynaktan aynen yazılacak (değişmemiş) varlık nesneleri — kayıp raporu için. known: bu yazımda değişmediği bilinenler (yeniden hesaplanmaz) */
+export function patchUnchanged(doc, opts = {}, known = null) {
   const out = new Set();
   const snap = doc?._srcSnap;
   if (!patchActive(doc, opts) || !snap) return out;
-  for (const [k, e] of stateKeys(doc)) { const h = snap.ents.get(k); if (h && contentHash(e) === h) out.add(e); }
+  for (const [k, e] of stateKeys(doc)) { const h = snap.ents.get(k); if (h && (known?.has(e) || fingerprint(e) === h)) out.add(e); }
   return out;
 }
 
@@ -215,6 +217,7 @@ export function patchDxf(doc, P, ctx = {}) {
     lastPatchReport = { mode: 'fallback', reason: r?.reason || 'unknown' };
     return null;
   } catch (err) {
+    if (err instanceof StubNeeded) { lastPatchReport = { mode: 'fallback', reason: 'stub' }; return null; } // çağıran başlıksız yeniden dener
     console.warn('DXF yama yazımı başarısız, tam yeniden yazım kullanılıyor', err);
     lastPatchReport = { mode: 'fallback', reason: 'error', error: String(err?.message || err) };
     return null;
@@ -296,6 +299,7 @@ function patchCore(doc, P, ctx) {
 
   // ---------- taze (yazıcı) varlık grupları
   const groupsByMark = new Map();
+  const stubRecs = new Set(); // yalnız başlığı üretilmiş kayıtlar (keepstub.js): içe alınamaz
   const markOrder = [];
   for (const secName of ['BLOCKS', 'ENTITIES']) {
     const sec = sectionOf(F, secName);
@@ -308,6 +312,7 @@ function patchCore(doc, P, ctx) {
       let g = groupsByMark.get(m);
       if (!g) { g = { m, recs: [], key: null, used: false }; groupsByMark.set(m, g); markOrder.push(g); }
       g.recs.push(i);
+      if (m.stub) stubRecs.add(i);
     }
   }
   const fg = new Map();
@@ -389,7 +394,8 @@ function patchCore(doc, P, ctx) {
         const e = cur.get(key);
         if (!e) { for (const i of g) dropRec(i); stats.deleted++; continue; }
         if (f) f.used = true;
-        if (contentHash(e) === snap.ents.get(key)) { stats.kept++; keptE.push({ g, e, f }); continue; }
+        if (fingerprint(e) === snap.ents.get(key)) { stats.kept++; keptE.push({ g, e, f }); continue; }
+        if (f?.m.stub) throw new StubNeeded(); // yazım sırasında değişti
         if (!f) { stats.notWritten++; continue; } // yazıcı bu nesneyi yazmadı: kaynak korunur (değişiklik kayıp raporunda)
         repl.set(g[0], { g, f });
         for (let k = 1; k < g.length; k++) drop.add(g[k]);
@@ -398,12 +404,12 @@ function patchCore(doc, P, ctx) {
       }
       if (c.pfx === 's' && snap.ents.has('v|' + h)) { // pafta penceresi: yazıcı özgün tutamacı taşımaz → değişiklik yazılamaz
         const e = cur.get('v|' + h);
-        if (!e) { for (const i of g) dropRec(i); stats.deleted++; } else if (contentHash(e) !== snap.ents.get('v|' + h)) stats.vpChanged++;
+        if (!e) { for (const i of g) dropRec(i); stats.deleted++; } else if (fingerprint(e) !== snap.ents.get('v|' + h)) stats.vpChanged++;
         else stats.kept++;
         continue;
       }
       const ow = snap.parts?.get(key), oe = ow && cur.get(ow);
-      if (ow && (!oe || (fg.has(ow) && contentHash(oe) !== snap.ents.get(ow)))) { for (const i of g) dropRec(i); continue; } // nesne silindi ya da baştan yazılıyor: eski parçası da gider
+      if (ow && (!oe || (fg.has(ow) && fingerprint(oe) !== snap.ents.get(ow)))) { for (const i of g) dropRec(i); continue; } // nesne silindi ya da baştan yazılıyor: eski parçası da gider
       if (f) f.used = true;
       stats.foreign++; // VoltCAD'in yüklemediği kayıt (ör. genel pafta penceresi, okunamayan tür): aynen
     }
@@ -911,7 +917,7 @@ function patchCore(doc, P, ctx) {
   const imported = new Set(); // taze kayıt dizinleri
   const placeOf = new Map();  // fi → 'ent' | 'obj' | 'tab' | 'blk' | 'cls'
   const queue = [];
-  const importRec = (fi, place) => { if (imported.has(fi)) return; imported.add(fi); placeOf.set(fi, place); queue.push(fi); };
+  const importRec = (fi, place) => { if (imported.has(fi)) return; if (stubRecs.has(fi)) throw new StubNeeded(); imported.add(fi); placeOf.set(fi, place); queue.push(fi); };
   for (const { f } of repl.values()) for (const fi of f.recs) importRec(fi, 'ent');
   for (const fi of [...tabRepl.values(), ...replImports]) importRec(fi, 'repl'); // yerinde yazılır; işaretçileri kapanışa girer
   for (const g of markOrder) {
@@ -1022,6 +1028,7 @@ function patchCore(doc, P, ctx) {
       const fr = F.recs[f.recs[0]];
       const xd = [];
       let on = false;
+      if (f.m.stub) { const p = ctx.fresh(e); for (let k = 1; k < p.length && p[k][0] !== 0; k++) { if (p[k][0] === 1001) on = up(p[k][1]) === 'VOLTCAD'; if (on) xd.push([p[k][0], String(p[k][1])]); } } else
       for (let k = fr.s + 1; k < fr.e; k++) { if (F.code[k] === 1001) on = up(F.vl[k]) === 'VOLTCAD'; if (on) xd.push([F.code[k], F.vl[k]]); }
       if (!xd.length) continue;
       appendPairs(g[0], xd);

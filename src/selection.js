@@ -14,6 +14,7 @@ import { SYSVARS } from './sysvars.js';
 import { ACI, hexToRgb } from './colors.js';
 import { polySelect, simplifyPath, ptsBox } from './selectgeom.js';
 import * as SO from './selectobj.js'; // Ü3.2: "Nesneleri seçin" oturumu
+import { softRequest } from './render/surface.js';
 
 const int = (init, extra, desc) => ({ type: 'int', scope: 'registry', init, ...extra, desc });
 export const SELECTION_SYSVARS = {
@@ -171,7 +172,7 @@ export function typedCorner(ed, str) {
   const p = ed.parsePoint(str);
   if (!p) return false;
   finishWindow(ed, p, false);
-  ed.r.request();
+  softRequest(ed.r);
   return true;
 }
 

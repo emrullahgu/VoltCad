@@ -202,3 +202,11 @@ test('NEW: yüklenemeyen şablon yarım sekme bırakmaz; başlangıç sekmesi bo
   assert.equal(w.tabs.enterNew(), true); w.tabs.openFailed();
   assert.equal(w.tabs.tabs.length, 1); assert.equal(w.tabs.active, A); assert.equal(w.doc.items.size, 1);
 });
+
+test('kurtarma kaydının zamanı içeriğin alındığı andır (büyük çizimde metin üretimi uzun sürer)', async () => {
+  let clock = 1000;
+  const w = world({ over: { now: () => clock } });
+  await w.open('A.dwg', 'C:/a.dwg', 900); w.doc.addEntities('y', [line(9)]);
+  const p = w.tabs.writeRec(w.tabs.active); clock = 9000; await p;
+  assert.equal(w.idb.m.get(recKey(w.tabs.sid, w.tabs.active.id)).time, 1000);
+});

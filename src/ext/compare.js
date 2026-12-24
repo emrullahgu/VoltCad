@@ -22,7 +22,7 @@ import {
 import { buildComparePdf } from '../comparereport.js';
 import { CadDocument } from '../document.js';
 import { applyOps, makeVarAdapter, describe } from '../ops.js';
-import { decodeVcad, isZip } from '../vcadfile.js';
+import { decodeVcad, vcadInput } from '../vcadfile.js';
 import { idbStore, memoryStore } from '../histstore.js';
 import { listVersionsFor, loadVersion } from '../versions.js';
 import { ensureUid } from '../uid.js';
@@ -169,7 +169,7 @@ async function otherFromFile(f) {
   const buf = f.data instanceof ArrayBuffer ? f.data : f.data?.buffer ? f.data.buffer.slice(f.data.byteOffset, f.data.byteOffset + f.data.byteLength) : f.data;
   if (ext === 'vcad') {
     const u8 = new Uint8Array(buf);
-    const pack = decodeVcad(isZip(u8) ? u8 : decodeText(u8));
+    const pack = decodeVcad(vcadInput(u8, decodeText));
     const o = pack.obj;
     if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
     return { doc: docFromNative(o, f.name), panels: panelsOfNative(o) };
