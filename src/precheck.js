@@ -79,7 +79,7 @@ export function customizeProfile(base, over = {}) {
   if (!over || typeof over !== 'object') return p;
   const strs = (a, max = 60) => (Array.isArray(a) ? [...new Set(a.map((x) => String(x ?? '').trim()).filter(Boolean).map((x) => x.slice(0, 255)))].slice(0, max) : null);
   for (const k of ['titleRequired', 'titleRecommended', 'layers', 'layersIfElec']) { const v = strs(over[k]); if (v) p[k] = v; }
-  if (Array.isArray(over.units)) p.units = over.units.map(Number).filter((u) => Number.isInteger(u) && u >= 0 && u <= 20);
+  if (Array.isArray(over.units)) p.units = over.units.map(Number).filter((u) => Number.isInteger(u) && u >= 0 && u <= 24);
   if (Array.isArray(over.scales)) p.scales = over.scales.map(Number).filter((n) => Number.isFinite(n) && n > 0 && n < 1e7);
   for (const k of ['requireLayouts', 'requireTitle', 'calcWarnings']) if (typeof over[k] === 'boolean') p[k] = over[k];
   if (over.sev && typeof over.sev === 'object') for (const [c, s] of Object.entries(over.sev)) if (/^PRE\.[A-Z.]+$/.test(c) && ['error', 'warning', 'info', 'off'].includes(s)) p.sev[c] = s;
