@@ -524,8 +524,14 @@ export function createDock(o) {
     if (v) put(v); else Object.assign(L, old);
     commit();
   }
-  /** Tema değişti: görünen paletler (grafik renkleri) yeniden çizilir */
-  function repaint() { if (on) for (const p of visible) if (p !== CMD) o.render(p); }
+  /** Tema değişti: görünen paletler (grafik renkleri) yeniden çizilir; dar çekmecede de. İçine yazılan palete dokunulmaz (tema başka pencerede değişmiş olabilir) */
+  function repaint() {
+    const act = document.activeElement, typing = /^(INPUT|TEXTAREA)$/.test(act?.tagName || '');
+    for (const p of on ? [...visible] : [...known].filter((x) => bodyOf(x)?.classList.contains('hidden') === false)) {
+      if (p === CMD || (typing && bodyOf(p)?.contains(act))) continue;
+      try { o.render(p); } catch (err) { console.warn('Palet çizimi', p, err); } // biri çizilemezse ötekiler ve tema ayarı etkilenmez
+    }
+  }
   function reset() { apply(M.defaultLayout({ rtl })); }
   /** Yerleşimi bütünüyle değiştirir (Ü5.2 çalışma alanı); temiz ekran ve "tüm paletleri gizle" kapanır */
   function apply(layout) {

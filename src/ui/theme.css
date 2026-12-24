@@ -11,6 +11,10 @@
   --fg: #e6e9ef;
   --muted: #8b94a5;
   --muted-sel: #aab3c3;
+  --danger-sel: #ffa0a0;
+  --warn-sel: #f0b040;
+  --dimfail-sel: #ffa27a;
+  --unchecked-sel: #c4b0f5;
   --accent: #2f7cf6;
   --accent2: #ffb020;
   --link: #5b98ff;
@@ -53,6 +57,10 @@
   --fg: #192537;
   --muted: #455568;
   --muted-sel: #334256;
+  --danger-sel: #a9212d;
+  --warn-sel: #804500;
+  --dimfail-sel: #99340a;
+  --unchecked-sel: #55488f;
   --accent: #0b62c4;
   --accent2: #804500;
   --link: #0753a9;
@@ -79,7 +87,7 @@
   accent-color: var(--primary);
 }
 :root[data-theme="light"] ::placeholder { color: #5a6879; opacity: 1; }
-/* Seçili satırda soluk yazı da okunur kalır */
-.lp-row.sel, .cg-i.sel, .lp-tree button[aria-pressed="true"], .layer.current, tr[aria-selected="true"], .vg-c.s { --muted: var(--muted-sel); }
+/* Seçili satırda soluk yazı ve durum renkleri de okunur kalır (satır içi stille --sel alanlar dahil) */
+.lp-row.sel, .cg-i.sel, .lp-tree button[aria-pressed="true"], .layer.current, tr[aria-selected="true"], .vg-c.s, [style*="var(--sel"] { --muted: var(--muted-sel); --danger: var(--danger-sel); --warn: var(--warn-sel); --dimfail: var(--dimfail-sel); --unchecked: var(--unchecked-sel); }
 /* Tuval üstündeki yazılar tuval zemininden bağımsız okunur */
 .busy > span { padding: 2px 10px; border-radius: 6px; background: var(--overlay); }

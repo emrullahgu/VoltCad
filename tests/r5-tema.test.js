@@ -135,3 +135,19 @@ test('saydamlık penceresinin yerini başka pencere alırsa önizleme geri alın
   form.isConnected = false;
   assert.equal(await p, null);
 });
+
+test('seçili satırda durum renkleri ve soluk yazı iki temada da en az 4,5:1; satır içi --sel zeminleri kurala girer', () => {
+  const names = ['muted', 'danger', 'warn', 'dimfail', 'unchecked'];
+  for (const [name, V] of [['koyu', DARK], ['açık', LIGHT]]) {
+    const beds = { palet: mix(rgb(V.accent), 0.24, rgb(V.bg2)), pencere: mix(rgb(V.accent), 0.24, rgb(V.bg)), tablo: mix([74, 140, 255], 0.22, rgb(V.bg)) };
+    for (const [k, b] of Object.entries(beds)) for (const f of names) assert.ok(ratio(rgb(V[f + '-sel']), b) >= 4.5, `${name} ${k} ${f} ${ratio(rgb(V[f + '-sel']), b).toFixed(2)}`);
+  }
+  const rule = css.split('}').find((r) => r.includes('tr[aria-selected="true"]'));
+  assert.ok(rule.includes('[style*="var(--sel"]') && rule.includes('.vg-c.s'));
+  for (const f of names) assert.ok(rule.includes(`--${f}: var(--${f}-sel)`), f);
+});
+
+test('blok seçicide seçili (mavi) düğmedeki önizleme düğmenin yazı rengini alır', () => {
+  assert.ok(ratio(rgb(LIGHT.fg), rgb(LIGHT.primary)) < 4.5, 'tema yazısı mavi düğmede okunmaz');
+  assert.match(fs.readFileSync(path.join(SRC, 'ext/blocks.js'), 'utf8'), /class: 'vc-blk-prev', style: `[^`]*color:inherit`/);
+});
