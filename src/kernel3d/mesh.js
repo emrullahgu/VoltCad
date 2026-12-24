@@ -135,30 +135,34 @@ export function weld(m, tol = 0) {
 
 /** Artımlı köşe kaynakçısı: add(x,y,z) → köşe numarası (tol içindeki ilk köşe yeniden kullanılır) */
 export function makeWelder(tol) {
-  const cell = tol > 0 ? tol * 2 : 1e-12;
-  const grid = new Map(), pos = [];
-  const k3 = (i, j, k) => `${i},${j},${k}`;
+  const cell = tol > 0 ? tol * 64 : 0; // çoğu nokta tek hücreye bakar; sınıra tol'dan yakınsa komşu hücrelere de
+  const grid = new Map(), pos = [], F = new Float64Array(3), U = new Uint32Array(F.buffer);
+  const mix = (i, j, k) => (Math.imul(i | 0, 73856093) ^ Math.imul(j | 0, 19349663) ^ Math.imul(k | 0, 83492791));
+  const bits = (x, y, z) => { F[0] = x + 0; F[1] = y + 0; F[2] = z + 0; let h = 17; for (let q = 0; q < 6; q++) h = Math.imul(h ^ U[q], 0x01000193) ^ (h >>> 13); return h; };
+  const find = (h, x, y, z) => {
+    const L = grid.get(h);
+    if (L) for (const id of L) { const q = id * 3; if (Math.abs(pos[q] - x) <= tol && Math.abs(pos[q + 1] - y) <= tol && Math.abs(pos[q + 2] - z) <= tol) return id; }
+    return -1;
+  };
   return {
     add(x, y, z) {
-      const i = Math.floor(x / cell), j = Math.floor(y / cell), k = Math.floor(z / cell);
+      let kk;
       if (tol > 0) {
-        for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (let dk = -1; dk <= 1; dk++) {
-          const L = grid.get(k3(i + di, j + dj, k + dk));
-          if (!L) continue;
-          for (const id of L) {
-            const q = id * 3;
-            if (Math.abs(pos[q] - x) <= tol && Math.abs(pos[q + 1] - y) <= tol && Math.abs(pos[q + 2] - z) <= tol) return id;
-          }
-        }
+        const f = Math.floor;
+        kk = mix(f(x / cell), f(y / cell), f(z / cell));
+        let id = find(kk, x, y, z);
+        if (id >= 0) return id;
+        const i0 = f((x - tol) / cell), i1 = f((x + tol) / cell), j0 = f((y - tol) / cell), j1 = f((y + tol) / cell), k0 = f((z - tol) / cell), k1 = f((z + tol) / cell);
+        if (i0 !== i1 || j0 !== j1 || k0 !== k1) for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (let k = k0; k <= k1; k++) { id = find(mix(i, j, k), x, y, z); if (id >= 0) return id; }
       } else {
-        const L = grid.get(k3(i, j, k));
-        if (L) for (const id of L) { const q = id * 3; if (pos[q] === x && pos[q + 1] === y && pos[q + 2] === z) return id; }
+        kk = bits(x, y, z);
+        const id = find(kk, x, y, z);
+        if (id >= 0) return id;
       }
       const id = pos.length / 3;
       pos.push(x, y, z);
-      const kk = k3(i, j, k);
-      let L = grid.get(kk); if (!L) grid.set(kk, (L = []));
-      L.push(id);
+      const L = grid.get(kk);
+      if (L) L.push(id); else grid.set(kk, [id]);
       return id;
     },
     get count() { return pos.length / 3; },

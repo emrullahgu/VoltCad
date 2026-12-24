@@ -10,7 +10,8 @@
 import { ShapeUtils, Vector2 } from 'three';
 import { makeMesh, checkClosed, meshBBox, extrudeRings, cylinder, ringArea, cleanRing, orientOutward, vertCount } from './mesh.js';
 import { groupRings } from './rings.js';
-import { healMesh } from './csg.js';
+import { separateSheets } from './localcsg.js';
+import { healMesh, toleranceOf } from './csg.js';
 import { N_ } from '../i18n.js';
 
 const TAU = Math.PI * 2;
@@ -331,7 +332,7 @@ export function sliceMesh(m, n, c) {
   const bb = meshBBox(m);
   if (!bb) return { pos: null, neg: null };
   const o = [(bb[0] + bb[3]) / 2, (bb[1] + bb[4]) / 2, (bb[2] + bb[5]) / 2]; // yerel orijin (UTM duyarlığı)
-  const c0 = c - dot(n, o), eps = Math.hypot(bb[3] - bb[0], bb[4] - bb[1], bb[5] - bb[2]) * 1e-9;
+  const c0 = c - dot(n, o), eps = toleranceOf(bb);
   const P = Array.from(m.pos, (v, i) => v - o[i % 3]), T = m.tri, nV = vertCount(m);
   const D = new Array(nV);
   for (let i = 0; i < nV; i++) { const d = n[0] * P[i * 3] + n[1] * P[i * 3 + 1] + n[2] * P[i * 3 + 2] - c0; D[i] = Math.abs(d) <= eps ? 0 : d; }
@@ -375,7 +376,7 @@ export function sliceMesh(m, n, c) {
     const loops = loopsOf(edges, uv);
     if (loops) { const cap = capLoops(loops, uv); for (let i = 0; i < cap.length; i += 3) if (s < 0) tri.push(cap[i], cap[i + 1], cap[i + 2]); else tri.push(cap[i], cap[i + 2], cap[i + 1]); }
     let r = compact(P, tri);
-    if (!checkClosed(r).closed) r = healMesh(r);
+    if (!checkClosed(r).closed) r = separateSheets(healMesh(r, eps));
     for (let i = 0; i < r.pos.length; i++) r.pos[i] += o[i % 3];
     return r;
   };

@@ -23,6 +23,7 @@ import {
   extrudeSolid, revolveSolid, booleanSolids, sharedKernel, setAnalytic,
 } from '../kernel3d/api.js';
 import { featureEdges, chainEdges, polyfaceChunks, makeMesh, makeWelder, orientOutward, checkClosed, meshVolume, triCount } from '../kernel3d/mesh.js';
+import { separateSheets } from '../kernel3d/localcsg.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 import { brepState, hasBrep, dropBrep, countBrep } from '../brep/entity.js'; // brep-solid-model
 import { runSolidJob, cancelled, isAborted } from '../solidjob.js';
@@ -204,7 +205,7 @@ function mergeChunks(meshes) {
     for (let i = 0; i < map.length; i++) map[i] = W.add(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]);
     for (let i = 0; i < m.tri.length; i++) tri.push(map[m.tri[i]]);
   }
-  return makeMesh(W.positions(), tri);
+  return separateSheets(makeMesh(W.positions(), tri)); // bir çizgide değen gövdeler yeniden ayrılır
 }
 
 const tagOf = (e) => {

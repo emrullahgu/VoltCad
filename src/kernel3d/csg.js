@@ -9,6 +9,7 @@
 // Kayan nokta toleransı göreli 1e-9 (ağlar işlem öncesi ortak merkeze ötelenir).
 import { ShapeUtils, Vector2 } from 'three';
 import { makeMesh, meshBBox, makeWelder, checkClosed, orientOutward, translateMesh, meshVolume, meshArea, triCount } from './mesh.js';
+import { localBoolean, separateSheets } from './localcsg.js';
 import { N_ } from '../i18n.js';
 
 const COPLANAR = 0, FRONT = 1, BACK = 2, SPANNING = 3;
@@ -127,46 +128,73 @@ export function polysToMesh(polys, tol) {
   return makeMesh(W.positions(), tri);
 }
 
+/** Noktaların kutu ağacı: bir doğru parçasının tol yakınından geçtiği yapraklardaki noktalar */
+function pointTree(P) {
+  const n = P.length / 3, ix = Uint32Array.from({ length: n }, (_, i) => i);
+  const make = (lo, hi) => {
+    const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    for (let s = lo; s < hi; s++) for (let k = 0; k < 3; k++) { const v = P[ix[s] * 3 + k]; if (v < b[k]) b[k] = v; if (v > b[k + 3]) b[k + 3] = v; }
+    if (hi - lo <= 8) return { b, lo, hi };
+    let k = 0;
+    for (let q = 1; q < 3; q++) if (b[q + 3] - b[q] > b[k + 3] - b[k]) k = q;
+    ix.subarray(lo, hi).sort((x, y) => P[x * 3 + k] - P[y * 3 + k]);
+    const m = (lo + hi) >> 1;
+    return { b, l: make(lo, m), r: make(m, hi) };
+  };
+  const root = n ? make(0, n) : null;
+  return {
+    nearSegment(a, d, tol, fn) {
+      const st = root ? [root] : [];
+      while (st.length) {
+        const q = st.pop(), b = q.b;
+        let t0 = 0, t1 = 1;
+        for (let k = 0; k < 3 && t0 <= t1; k++) {
+          const lo = b[k] - 2 * tol - a[k], hi = b[k + 3] + 2 * tol - a[k];
+          if (d[k] === 0) { if (lo > 0 || hi < 0) t1 = -1; continue; }
+          const u = lo / d[k], v = hi / d[k];
+          t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
+        }
+        if (t0 > t1) continue;
+        if (q.l) st.push(q.l, q.r); else for (let s = q.lo; s < q.hi; s++) fn(ix[s]);
+      }
+    },
+  };
+}
+
 /** Her çokgen kenarının iç bölgesine (tol içinde) düşen köşeleri kenara ekler */
 function fixTJunctions(loops, P, tol) {
   const nV = P.length / 3;
   if (!nV) return loops;
-  // eksen başına sıralı köşe dizileri: kenar kutusunun en dar ekseninde ikili aramayla aday
-  const ord = [0, 1, 2].map((k) => { const a = new Uint32Array(nV); for (let i = 0; i < nV; i++) a[i] = i; return a.sort((x, y) => P[x * 3 + k] - P[y * 3 + k]); });
-  const lower = (k, v) => { const a = ord[k]; let lo = 0, hi = nV; while (lo < hi) { const mid = (lo + hi) >> 1; if (P[a[mid] * 3 + k] < v) lo = mid + 1; else hi = mid; } return lo; };
+  // karşı yönlü eşi tam olan kenarda T-kavşağı yoktur: yalnız eşsiz kenarlar aranır (şerit üçgen sonradan atılır, sayılmaz)
+  const cnt = new Map();
+  const thin = ([a, b, c]) => {
+    const u = [0, 1, 2].map((k) => P[b * 3 + k] - P[a * 3 + k]), v = [0, 1, 2].map((k) => P[c * 3 + k] - P[a * 3 + k]);
+    return Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) <= 2 * tol * Math.max(Math.hypot(...u), Math.hypot(...v), Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2]));
+  };
+  for (const { ids } of loops) if (ids.length > 3 || !thin(ids)) for (let k = 0; k < ids.length; k++) { const q = ids[k] * nV + ids[(k + 1) % ids.length]; cnt.set(q, (cnt.get(q) || 0) + 1); }
+  let T = null;
   const memo = new Map(); // "küçük,büyük" → küçük→büyük yönünde sıralı ara köşeler
   const onEdge = (i, j) => {
     const lo0 = Math.min(i, j), hi0 = Math.max(i, j), key = lo0 * nV + hi0;
     let base = memo.get(key);
     if (!base) {
-      base = edgeHits(lo0, hi0);
+      base = cnt.get(lo0 * nV + hi0) === cnt.get(hi0 * nV + lo0) ? [] : edgeHits(lo0, hi0);
       memo.set(key, base);
     }
     return i < j || !base.length ? base : base.slice().reverse();
   };
   const edgeHits = (i, j) => {
-    let hit = [];
-    {
-      const a = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], b = [P[j * 3], P[j * 3 + 1], P[j * 3 + 2]];
-      const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
-      const lo = [0, 1, 2].map((k) => Math.min(a[k], b[k]) - tol), hi = [0, 1, 2].map((k) => Math.max(a[k], b[k]) + tol);
-      let k = 0;
-      for (let q = 1; q < 3; q++) if (hi[q] - lo[q] < hi[k] - lo[k]) k = q;
-      if (L2 > 0) {
-        for (let s = lower(k, lo[k]); s < nV; s++) {
-          const v = ord[k][s];
-          if (P[v * 3 + k] > hi[k]) break;
-          if (v === i || v === j) continue;
-          const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2];
-          if (x < lo[0] || x > hi[0] || y < lo[1] || y > hi[1] || z < lo[2] || z > hi[2]) continue;
-          const t = ((x - a[0]) * d[0] + (y - a[1]) * d[1] + (z - a[2]) * d[2]) / L2;
-          if (t <= 0 || t >= 1) continue;
-          const px = a[0] + d[0] * t - x, py = a[1] + d[1] * t - y, pz = a[2] + d[2] * t - z;
-          if (px * px + py * py + pz * pz <= tol * tol) hit.push([t, v]);
-        }
-        hit.sort((p, q) => p[0] - q[0]);
-      }
-    }
+    const a = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], d = [P[j * 3] - a[0], P[j * 3 + 1] - a[1], P[j * 3 + 2] - a[2]], L2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+    const hit = [];
+    if (L2 > 0) (T ||= pointTree(P)).nearSegment(a, d, tol, (v) => {
+      if (v === i || v === j) return;
+      const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2];
+      const t = ((x - a[0]) * d[0] + (y - a[1]) * d[1] + (z - a[2]) * d[2]) / L2;
+      if (t <= 0 || t >= 1) return;
+      const px = a[0] + d[0] * t - x, py = a[1] + d[1] * t - y, pz = a[2] + d[2] * t - z;
+      if (px * px + py * py + pz * pz <= tol * tol) hit.push([t, v]);
+    });
+    hit.sort((p, q) => p[0] - q[0]);
     return hit.map((h) => h[1]);
   };
   for (const L of loops) {
@@ -406,29 +434,65 @@ function triangulateRegion(loops, n, P, vgc, tol) {
   return res;
 }
 
+/** Göreli tolerans: kutu köşegeninin 1e-9'u; büyük koordinatta (UTM metre) girdinin kendi yuvarlama hatasından küçük olamaz */
+export function toleranceOf(b, k = 1) {
+  const size = Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) || 1;
+  return Math.max(size * 1e-9, Math.max(...b.map(Math.abs)) * 1e-15) * k;
+}
+
 /** Genel ağ onarımı: kaynak + T-kavşak + yeniden üçgenleme + yön (ör. earcut'un atladığı doğrusal köşeler) */
 export function healMesh(m, tol) {
-  if (!tol) { const b = meshBBox(m); tol = b ? Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) * 1e-9 : 1e-12; }
+  if (!tol) { const b = meshBBox(m); tol = b ? toleranceOf(b) : 1e-12; }
   const polys = meshToPolys(m, tol);
   return orientOutward(polysToMesh(polys, tol));
 }
 
 /**
- * Boolean işlem (saf JS BSP).
+ * Boolean işlem (yerleşik çekirdek). Önce yerel kesim (localcsg.js: yalnız kesişen üçgenler bölünür); sonuç kapalı çıkmazsa
+ * ya da girdi kapalı değilse BSP ağacı. Bir çizgide değen gövdelerin ortak kenarları ayrılır (separateSheets).
  * @param {'union'|'subtract'|'intersect'} kind
  * @param {{pos, tri}[]} meshes  union/intersect: hepsi; subtract: ilk ağdan diğerleri çıkarılır
- * @returns {{mesh, closed: boolean, check}}
+ * @param {{merge?: boolean, method?: 'auto'|'bsp'|'local'}} o
+ * @returns {{mesh, closed: boolean, check, method}}
  */
-export function csgBoolean(kind, meshes, { merge = true } = {}) {
+export function csgBoolean(kind, meshes, { merge = true, method = 'auto' } = {}) {
   if (!meshes.length) throw new Error(N_('Boolean için katı yok'));
+  if (!['union', 'subtract', 'intersect'].includes(kind)) throw new Error('Bilinmeyen boolean işlemi: ' + kind);
   // ortak merkeze öteleme + göreli tolerans
   const bb = meshes.map(meshBBox).filter(Boolean);
   if (!bb.length) throw new Error(N_('Boş katı'));
   const B = [Math.min(...bb.map((b) => b[0])), Math.min(...bb.map((b) => b[1])), Math.min(...bb.map((b) => b[2])), Math.max(...bb.map((b) => b[3])), Math.max(...bb.map((b) => b[4])), Math.max(...bb.map((b) => b[5]))];
   const c = [(B[0] + B[3]) / 2, (B[1] + B[4]) / 2, (B[2] + B[5]) / 2];
-  const size = Math.hypot(B[3] - B[0], B[4] - B[1], B[5] - B[2]) || 1;
-  const eps = size * 1e-9, tol = size * 4e-9;
+  const eps = toleranceOf(B), tol = eps * 4;
   const local = meshes.map((m) => translateMesh(m, -c[0], -c[1], -c[2]));
+  const done = (m, how) => { const mesh = translateMesh(separateSheets(m), c[0], c[1], c[2]), check = checkClosed(mesh); return { mesh, closed: check.closed, check, method: how }; };
+  let first = null;
+  if (method !== 'bsp' && (method === 'local' || meshes.every((m) => checkClosed(m).closed))) {
+    first = done(localChain(kind, local, eps, tol, merge), 'local');
+    if (first.closed || !first.mesh.tri.length || method === 'local') return first;
+  }
+  const second = done(bspBoolean(kind, local, eps, tol, merge), 'bsp');
+  return !first || second.closed || second.check.boundary + second.check.nonManifold < first.check.boundary + first.check.nonManifold ? second : first;
+}
+
+function localChain(kind, L, eps, tol, merge) {
+  let acc = L[0];
+  for (let i = 1; i < L.length; i++) {
+    const parts = localBoolean(kind, acc, L[i], eps);
+    acc = polysToMesh(parts, tol);
+    // tolerans sınırında kalan şeritler kenar açabilir: dilimler biraz daha geniş kaynakla yeniden birleştirilir
+    for (const k of [3, 10, 30]) {
+      const c = checkClosed(acc);
+      if (!acc.tri.length || c.boundary + c.degenerate === 0) break;
+      const wide = polysToMesh(parts, tol * k);
+      if (checkClosed(wide).boundary === 0) acc = wide;
+    }
+    if (merge) acc = mergeCoplanar(acc, tol);
+  }
+  return acc;
+}
+
+function bspBoolean(kind, local, eps, tol, merge) {
   let acc = new Bsp(meshToPolys(local[0], eps), eps);
   for (let i = 1; i < local.length; i++) {
     const b = new Bsp(meshToPolys(local[i], eps), eps);
@@ -439,7 +503,7 @@ export function csgBoolean(kind, meshes, { merge = true } = {}) {
       a.invert(); a.clipTo(b); b.clipTo(a); b.invert(); b.clipTo(a); b.invert(); a.build(b.all()); a.invert();
     } else if (kind === 'intersect') {
       a.invert(); b.clipTo(a); b.invert(); a.clipTo(b); b.clipTo(a); a.build(b.all()); a.invert();
-    } else throw new Error('Bilinmeyen boolean işlemi: ' + kind);
+    }
     // ara sonuç düz çokgen listesinden yeniden kurulur (ağaç dengesi + sonraki işlenen için temiz düğümler);
     // çok işlenenli zincirde eş düzlemli parçalar her adımda birleştirilir (parça sayısı işlem başına katlanmasın)
     if (merge && i + 1 < local.length) acc = new Bsp(meshToPolys(mergeCoplanar(orientOutward(polysToMesh(a.all(), tol)), tol), eps), eps);
@@ -448,7 +512,5 @@ export function csgBoolean(kind, meshes, { merge = true } = {}) {
   let mesh = polysToMesh(acc.all(), tol);
   mesh = orientOutward(mesh);
   if (merge) mesh = mergeCoplanar(mesh, tol);
-  mesh = translateMesh(mesh, c[0], c[1], c[2]);
-  const check = checkClosed(mesh);
-  return { mesh, closed: check.closed, check };
+  return mesh;
 }
