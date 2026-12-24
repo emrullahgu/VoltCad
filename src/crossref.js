@@ -12,6 +12,7 @@
 //     Görüntü nesneleri (LINE/ARC/TEXT) VC-CAPRAZREF katmanındadır ve _cref = "img:<bobin UID>" alanını taşır (DXF: XDATA).
 //   - Kesinti noktaları: aynı adlılar eşleşir; zincir (her nokta bir sonrakini, sonuncusu bir öncekini gösterir) ya da yıldız
 //     (merkez tüm ötekileri, ötekiler merkezi gösterir; merkez YILDIZ=1 özniteliği ya da sıradaki ilk nokta).
+import { newItemId } from './itemid.js';
 import { cellAddress } from './projstruct.js';
 import {
   projectModel, functionOrder, insertMatrix, applyM, pinWorld, symbolSize, setAttr, contactCounts, capacityExcess, pinClashes,
@@ -20,7 +21,6 @@ import {
 import { getTag } from './devtag.js';
 import { natural } from './refdes.js';
 import { t } from './i18n.js';
-import { newItemId } from './document.js';
 
 export const CREF_LAYER = 'VC-CAPRAZREF';
 export const IMG_PREFIX = 'img:';
@@ -158,7 +158,7 @@ const sig = (list) => list.map((e) => {
 
 // ---------------------------------------------------------------- plan
 
-const localId = () => newItemId();
+const localId = newItemId;
 
 /**
  * Proje genelinde çapraz referans planı (değişiklik uygulanmaz).

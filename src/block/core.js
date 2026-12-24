@@ -18,6 +18,7 @@
 import { srcUnits, dstUnits } from '../options/sysvars.js';
 import { mul, translate, rotate, scale } from '../geometry.js';
 import { transformEntity } from '../document.js';
+import { newItemId } from '../itemid.js';
 import { freshIdentity } from '../dxfident.js';
 import { attribsFor, unitFactor, unitUnconverted } from '../palettes.js';
 import { dependentBlocks, rebuildBlockRefs } from '../arrays.js';
@@ -33,11 +34,10 @@ const U = (s) => String(s ?? '').trim().toUpperCase();
 export const isSystemBlock = (name) => /^\*/.test(String(name || ''));
 const isXref = (b) => !!(b && (b.xref || b._xref || b.isXref || (b.flags & 4)));
 
-let seq = 0;
-/** Belgede kullanılmayan yeni nesne kimliği (editor 1e9, arrays 2e9, ops 3e9 aralıklarından ayrı) */
+/** Belgede kullanılmayan yeni nesne kimliği */
 export function allocId(doc) {
   let id;
-  do id = 5e9 + ++seq; while (doc?.items?.has(id));
+  do id = newItemId(); while (doc?.items?.has(id));
   return id;
 }
 

@@ -16,11 +16,10 @@ import { freshIdentity, ensureUniqueHandles } from './dxfident.js';
 import { takePrebuilt, takePrebuiltExtents, releasePrebuilt } from './perfworker.js'; // d2/perfworker
 import { isNativeML, transformMLeader } from './mleader.js'; // d3b/annot
 import { annoHidden } from './annoscale.js'; // anno/annoscale
+import { newItemId } from './itemid.js';
 import { t } from './i18n.js';
 
-let nextId = 1;
-/** Yeni oturum kimliği (öğe id). Belgeye dışarıdan nesne ekleyen modüller için (ör. src/collab/binding.js uzak ekleme). */
-export const newItemId = () => nextId++;
+export { newItemId }; // yeni oturum kimliği (öğe id)
 
 // Yaygın çizgi tipleri (dosyada tanım yoksa) — çizim birimi cinsinden
 export const DEFAULT_LTYPES = {
@@ -260,7 +259,7 @@ export class CadDocument {
 
   _ensureLayer(name) { if (name && !this.layers.has(name)) this.addLayer(name, '#ffffff'); }
 
-  _insert(e, id = nextId++, index = -1) {
+  _insert(e, id = newItemId(), index = -1) {
     ensureUid(e); // kalıcı kimlik (uid.js)
     this._ensureLayer(e.layer);
     const it = { id, e };
@@ -445,6 +444,18 @@ export class CadDocument {
   }
 
   undo() {
+    // hooks.veto(): adım şimdi geri alınamaz (ör. içinde çizim yapılmış paftanın oluşturulması) → neden undoBlocked'dadır
+    // Hemen ardından gelen ikinci GERİ AL o adımı atlar: yalnız reddedilen işten oluşan adım yığından düşer, birleşik adımın
+    // öteki parçaları geri alınır (kanca reddettiği parçaya dokunmaz). Yoksa altındaki adımlara bir daha ulaşılamazdı.
+    const vetoOf = (o) => o?.hooks?.veto?.() || null, only = (o) => (o.ops ? o.ops.every(only) : !o.changes?.length && !!vetoOf(o));
+    let top = this.undoStack.at(-1);
+    this.undoBlocked = vetoOf(top);
+    if (this.undoBlocked && this._undoSkip === top) {
+      this.undoBlocked = null;
+      if (only(top)) { this.undoStack.pop(); top = this.undoStack.at(-1); this.undoBlocked = vetoOf(top); }
+    }
+    this._undoSkip = this.undoBlocked ? top : null;
+    if (this.undoBlocked) return null;
     const op = this.undoStack.pop();
     if (!op) return null;
     this._applyChanges([...op.changes].reverse(), 'before');
@@ -470,7 +481,7 @@ export class CadDocument {
 
   addEntities(label, ents) {
     const ids = [];
-    const changes = ents.map((e) => { const id = nextId++; ids.push(id); return { id, before: null, after: clone(e) }; });
+    const changes = ents.map((e) => { const id = newItemId(); ids.push(id); return { id, before: null, after: clone(e) }; });
     this.commit(label, changes);
     return ids;
   }
@@ -495,7 +506,7 @@ export class CadDocument {
     if (copy) {
       // kopyalar zaten taze nesneler: addEntities'teki ikinci kopyalama atlanır (aynı sonuç)
       const out = [];
-      const changes = ids.map((id) => this.items.get(id)).filter(Boolean).map((it) => { const e = clone(it.e); transformEntity(e, m); freshIdentity(this, e); const nid = nextId++; out.push(nid); return { id: nid, before: null, after: e }; });
+      const changes = ids.map((id) => this.items.get(id)).filter(Boolean).map((it) => { const e = clone(it.e); transformEntity(e, m); freshIdentity(this, e); const nid = newItemId(); out.push(nid); return { id: nid, before: null, after: e }; });
       this.commit(label, changes);
       return out;
     }

@@ -9,7 +9,9 @@ Kod: `src/commands/` (`draw.js`, `modify.js`, `corner.js`, `blend.js`, `explode.
 - Seçenekler AutoCAD harfiyle ya da Türkçe karşılığıyla yazılır. Türkçe arayüzde de **AutoCAD harfi her zaman kendi seçeneğini seçer**. Bu yüzden bazı Türkçe seçeneklerin kısaltması ilk harf değildir: PLINE'da `U` Geri al kalsın diye Uzunluk `Z`'dir (`uZunluk`).
 - Kısaltma, istemde büyük yazılan harflerdir. `YArım genişlik` için `YA` yazılır.
 - Enter ya da Boşluk `<…>` içindeki değeri kabul eder.
-- Mesafe ve açı istemlerinde `2,5` bir sayıdır. Bu istemlerde nokta vermek için tıklayın ya da `@dx,dy` yazın.
+- Mesafe ve açı istemlerinde (yarıçap, dönme açısı…) `a,b` ondalık ayırıcısı virgül olan dillerde (Türkçe) sayıdır, ötekilerde AutoCAD'deki gibi noktadır. Türkçede `0,0`, `30.5,40` ve `10,-5` her zaman noktadır; kesin nokta için `#30,40` ya da `@dx,dy` yazın. Virgüllü sayı ilk kez okunduğunda komut satırı bunu bildirir.
+- PLINE iki noktadan sonra **Kapat** sunar. BREAK'te ikinci nokta dairenin üstüne tıklanınca Merkez yakalaması yok sayılır, imlecin yeri alınır.
+- ZOOM ölçeği kesirli yazılabilir: `1/50XP`, `1/2X`. Betikte ve LISP `command` içinde de bütün seçenekler geçerlidir.
 - Çok adımlı komutlarda `U` (Geri al) komuttan çıkmadan son adımı geri alır.
 
 ## Komut tablosu
@@ -35,6 +37,24 @@ Durum: **tam** — istem sırası ve seçenekler karşılandı, otomatik testi v
 | POINT | Specify a point (PDMODE ve PDSIZE bildirilir) | tam |
 | DIVIDE | Select object to divide → Enter the number of segments or [Block] · Block: name → Align block with object? `<Y>` → number of segments | tam |
 | MEASURE | Select object to measure → Specify length of segment or [Block] | tam |
+
+### Komut satırı sürümleri ve özellikler
+
+Kod: `src/ext/klasikcli.js`, `src/ext/propcli.js`. Sınama: `tests/komut-satiri-surumleri.test.js`. Ayrıca [bloklar](blocks.md), [tarama](hatch3.md), [yazı](text-editor.md), [pafta](pafta-pencere.md).
+
+| Komut | AutoCAD istem sırası | Durum |
+|---|---|---|
+| -ARRAY | Select objects → [Rectangular/Polar] `<R>` → rows `<1>` → columns `<1>` → distance between rows or unit cell → distance between columns · polar: center or [Base] → items (Enter: atla) → angle to fill `<360>` → [angle between items] → Rotate? `<Y>` | tam |
+| SOLID | first → second → third → fourth `<exit>`; Enter: üçgen | tam |
+| COLOR, CECOLOR | 1–255, ByLayer, ByBlock, renk adı, R,G,B, #rrggbb | tam |
+| CHPROP | [Color/LAyer/LType/ltScale/LWeight/Thickness/TRansparency] | kısmi: Material, Plotstyle, Annotative yok |
+| CHANGE | Specify change point or [Properties] | kısmi: değişim noktası yalnız çizgi ve dairede |
+| SETBYLAYER | Select objects → Change ByBlock to ByLayer? `<Y>` | kısmi: Settings yok; blok içine işlemez |
+| SELECT | Select objects (sonraki komutta `P`) | tam |
+| MREDO | Enter number of actions or [All/Last] | tam |
+| OOPS | — (son ERASE ya da -BLOCK nesneleri, aradaki işlemler korunarak döner) | tam |
+
+Nesne seçtiren tekil istemlerde (PEDIT, DIVIDE, BREAK…) `L` son çizilen nesneyi seçer.
 
 ### Düzenleme
 
@@ -94,6 +114,7 @@ PDMODE nokta görünümünü seçer: 0 nokta, 1 yok, 2 artı, 3 çarpı, 4 çizg
 
 ## Farklar ve eksikler
 
+- **Ölçü komutları ve yazılan koordinatlar.** Ayrı belgelerde: [olcu-komutlari.md](olcu-komutlari.md), [koordinat-girisi.md](koordinat-girisi.md).
 - **PLINE, PEDIT genişliği.** Parça başına değişen genişlik ekranda çizilir ve `.vcad`'de saklanır. JOIN, BREAK, TRIM, FILLET, CHAMFER ve REVERSE genişlikleri korur; kesilen parçada genişlik orantılı bölünür. Birleşen polyline'ların hepsi aynı sabit genişlikteyse çizgi ve yaylar da o genişliği alır, değilse 0 kalır. DXF yazıcısı yalnız sabit genişliği yazar; değişen genişlik DXF'e aktarılmaz.
 - **RECTANG.** Area'da uzunluk ya da genişlik girilince dikdörtgen hemen çizilir: ilk köşeden +X/+Y yönünde, döndürme açısı varsa döndürülmüş eksenlerde. Köşe noktasını yalnız Dimensions sorar.
 - **ELLIPSE.** [Isocircle] yok. Yazılan yay açıları ilk gösterilen eksen ucundan ölçülür. Bu başlangıç yönü AutoCAD'le karşılaştırılmadı; nokta gösterilirse fark olmaz.

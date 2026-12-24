@@ -402,8 +402,8 @@ export const BUILTIN_SYSVARS = {
   VIEWCTR: { type: 'point', readOnly: true, desc: t('Görünüm merkezi'), get: (c) => { const v = c.app?.renderer?.view; return v ? [v.cx, v.cy, 0] : undefined; } },
   LASTPOINT: {
     type: 'point', desc: t('Son girilen nokta'), init: [0, 0, 0],
-    get: (c) => c.lastPoint || undefined,
-    set: (v, c) => { if (c && typeof c === 'object') c.lastPoint = v; },
+    get: (c) => { const p = c.lastPoint || c.editor?.lastPoint; return p ? [p[0], p[1], p[2] || 0] : undefined; },
+    set: (v, c) => { if (!c || typeof c !== 'object') return; c.lastPoint = v; if (c.editor) c.editor.lastPoint = v; },
   },
 };
 for (let i = 1; i <= 5; i++) {

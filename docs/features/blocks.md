@@ -11,6 +11,7 @@ Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTED
 | `BLOCKDLG` | `BLOKDLG`, `BLOKDIYALOG` | Blok tanımla diyaloğu |
 | `INSERTDLG` | `BLOKEKLE`, `EKLEDLG` | Önizlemeli blok ekleme diyaloğu |
 | `ATTDEF` | `ATT`, `OZNTANIM` | Öznitelik tanımı |
+| `-ATTDEF` | `-ATT`, `-OZNTANIM` | Komut satırından öznitelik tanımı: kipler, etiket, istem, değer, [Yasla/Stil] nokta, yükseklik, açı; noktada Enter öncekinin altına hizalar (Annotative ve Multiple lines kipleri yok) |
 | `EATTEDIT` | `ATTEDIT`, `OZNDUZENLE` | Bir eklemenin özniteliklerini düzenle |
 | `BATTMAN` | `OZNYONETICI` | Öznitelik yöneticisi |
 | `ATTSYNC` | `OZNESITLE` | Eklemelerin özniteliklerini tanımla eşitle |
@@ -45,6 +46,11 @@ Tanım alanları (`doc.blocks` değerine eklenir, `.vcad`'e olduğu gibi yazıl�
 - **Yinele**: Enter / Esc basılana kadar aynı blok tekrar tekrar yerleştirilir. Her yerleştirme ayrı geri alma adımıdır.
 - **Öznitelik değerleri**: sabit olmayan her ATTDEF için istem ve değer alanı (varsayılan değerle dolu).
 - Son ayarlar oturum boyunca hatırlanır (palet tıklaması ölçek ve açıyı kullanır). Öznitelik değerleri yalnız aynı blok için hatırlanır, başka bloğa geçmez.
+
+## -BLOCK ve -INSERT (kutusuz)
+
+`-BLOCK` (`-B`): ad ya da `?` → (varsa) yeniden tanımlansın mı `<Hayır>` → taban noktası → nesneler. Nesneler AutoCAD'deki gibi çizimden kalkar. Kendini içeren tanım reddedilir.
+`-INSERT` (`-I`): ad `<son>` → nokta ya da [Taban noktası/Ölçek/X/Y/Z/Döndürme] → X ölçeği ya da karşı köşe → Y ölçeği → açı → öznitelikler. `*ad` patlatılmış ekler. Kod: `src/ext/blockcli.js`.
 
 ## ATTDEF
 

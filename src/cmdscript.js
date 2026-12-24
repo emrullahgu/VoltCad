@@ -62,17 +62,19 @@ function ltypeOf(doc, v) {
 const layerLw = (s) => { if (/^[_.]*(D|DEFAULT|VARSAYILAN)$/i.test(s)) return null; const n = Number(String(s).replace(',', '.')); if (!(n >= 0)) throw new LispError(t('sayı bekleniyordu: "{tok}"', { tok: s })); return Math.round(n * 100); };
 
 async function line(eng) {
-  const pts = [], ids = [];
+  const pts = [], ids = [], D = eng.doc;
   const r0 = await eng.ask(t('İlk nokta: ')); if (!r0.p) return;
   pts.push(r0.p);
   const put = (a, b) => ids.push(...eng.add(t('Çizgi'), [{ type: 'LINE', ...eng.props(), startPoint: xyz(a), endPoint: xyz(b) }]));
+  // sonraki LINE/ARC ilk istemde Enter ile buradan sürer (src/commands/draw.js)
+  const mark = () => { const p = pts.at(-1), q = pts.at(-2); if (eng.host.app && q) eng.host.app.lastSeg = { doc: D, op: D.undoStack?.at(-1), ids: ids.slice(-1), p: [p[0], p[1]], dir: ang(q, p), arc: false }; };
   for (;;) {
     if (await eng.scriptEnd()) return;
     const r = await eng.ask(t('Sonraki nokta: '), { base: pts.at(-1), kws: ['Close', 'Undo', 'Kapat', 'Geri'] });
     if (r.end) return;
     if (r.kw === 'Close' || r.kw === 'Kapat') { if (pts.length > 1) put(pts.at(-1), pts[0]); return; }
     if (r.kw) { if (ids.length) { eng.doc.deleteIds(t('Çizgi'), [ids.pop()]); pts.pop(); } continue; }
-    put(pts.at(-1), r.p); pts.push(r.p);
+    put(pts.at(-1), r.p); pts.push(r.p); mark();
   }
 }
 
@@ -374,6 +376,7 @@ async function linetype(eng) {
 }
 
 async function zoom(eng) {
+  if (eng.host.app?.floating && await eng.drive('ZOOM')) return undefined; // MSPACE: görünüm pencerenin ortasına göredir (src/plot/floating.js)
   const r = await eng.ask(t('ZOOM seçeneği [All/Center/Extents/Previous/Scale/Window/Object]: '), { kws: ['All', 'Center', 'Dynamic', 'Extents', 'Left', 'Previous', 'Scale', 'Window', 'Object', 'Right', 'Vmax'], num: true, scale: true });
   const R = eng.host.app?.renderer, ed = eng.ed, win = (a, b) => { pushView(ed); R?.zoomBox?.([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], 0); };
   const size = () => { const v = R?.viewRect?.() || [0, 0, 1, 1]; return { c: [(v[0] + v[2]) / 2, (v[1] + v[3]) / 2], w: Math.abs(v[2] - v[0]), h: Math.abs(v[3] - v[1]) }; };

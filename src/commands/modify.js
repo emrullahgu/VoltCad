@@ -181,7 +181,8 @@ export function breakTool(ed, at = false) {
   let tl;
   const second = (withFirst) => prompt(ed, tl, t('İkinci kopma noktasını belirtin'), {
     title, keywords: withFirst ? [KW.firstPoint] : [],
-    onPoint: (q) => cut(q),
+    // eğrinin üstüne tıklanınca Merkez yakalaması noktayı merkeze çeker; merkezden kopma yeri çıkmaz: imlecin gerçek yeri alınır
+    onPoint: (q) => cut(ed.snap?.k === 'center' && ed.cursorScreen && dist(q, [ed.snap.x, ed.snap.y]) < 1e-9 ? ed.r.toWorld(...ed.cursorScreen) : q),
     onText: (s) => { if (s !== '@') return false; cut(null); return true; }, // "@": ilk nokta (tek noktadan kopar)
     onKeyword: () => prompt(ed, tl, t('İlk kopma noktasını belirtin'), { title, onPoint: (p) => { tl.pts = [p]; second(false); } }),
   });

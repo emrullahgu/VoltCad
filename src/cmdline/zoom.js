@@ -27,6 +27,8 @@ export function parseZoomInput(s) {
   if (!v) return null;
   if (ZOOM_KEYWORDS[v]) return { opt: ZOOM_KEYWORDS[v] };
   // "1,5" tek başına nokta sözdizimiyle (x,y) karışır: virgüllü ondalık yalnız X sonekiyle ("0,5X") kabul edilir
+  const fr = v.match(/^(\d+)\/(\d+)(XP|X)?$/); // 1/50XP
+  if (fr) return +fr[1] > 0 && +fr[2] > 0 ? { scale: fr[1] / fr[2], rel: !!fr[3] } : null;
   const m = v.match(/^(\d+(?:[.,]\d*)?|[.,]\d+)(XP|X)?$/);
   if (!m || (!m[2] && m[1].includes(','))) return null;
   const f = parseFloat(m[1].replace(',', '.'));
@@ -52,16 +54,18 @@ const box2 = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0
  * ZOOM aracı. linePath: editor çizim yardımcısı (önizleme). Dönüş: promptTool aracı.
  */
 export function zoomTool(ed, { linePath = () => {} } = {}) {
-  const r = ed.r;
+  const r = ed.r, F = ed.app.floating; // MSPACE: görünüm pencerenin ortasına göredir (src/plot/floating.js)
   const T = t('YAKINLAŞTIR');
+  const view = () => F?.view() || r.view, setView = (v) => { if (F) F.setView(v); else r.view = v; };
   let z;
   const done = (fn) => { ed.pushView(); fn(); r.request?.(); ed.finishTool(); };
   const scaleBy = (o) => done(() => {
-    if (o.rel) r.view = { ...r.view, s: r.view.s * o.scale }; // nX: geçerli görünüme göre
-    else { r.zoomExtents(); r.view = { ...r.view, s: r.view.s * o.scale }; } // n: tam görünüme göre
+    if (o.xp && F) setView({ ...view(), s: F.paperScale * o.scale }); // nXP: kâğıt birimi / model birimi
+    else if (o.rel) setView({ ...view(), s: view().s * o.scale }); // nX: geçerli görünüme göre
+    else { r.zoomExtents(); setView({ ...view(), s: view().s * o.scale }); } // n: tam görünüme göre
   });
   /** sayı ya da nX/nXP metni; değilse false (nokta olabilir) */
-  const scaleText = (s) => { const o = parseZoomInput(s); if (o?.scale) { scaleBy(o); return true; } return false; };
+  const scaleText = (s) => { const o = parseZoomInput(s); if (o?.scale) { scaleBy({ ...o, xp: /XP\s*$/i.test(s) }); return true; } return false; };
 
   const main = () => {
     z.pts = []; z.mode = null; z.realtime = null; delete z.realtimeTool;
@@ -116,17 +120,18 @@ export function zoomTool(ed, { linePath = () => {} } = {}) {
   const height = () => {
     z.mode = 'height';
     const c = z.pts[0];
-    const h = r.H / r.view.s;
+    const H = F?.H || r.H, h = H / r.view.s;
     prompt(ed, z, t('Büyütme ya da yükseklik girin'), {
       title: T, default: +h.toPrecision(6),
       onText: (s) => {
         // yükseklik isteminde nokta beklenmez: "2,5" virgüllü ondalıktır (x,y değil)
         const o = parseZoomInput(s) || parseZoomInput(String(s).trim().replace(',', '.'));
         if (!o?.scale) { ed.app.message?.(t('Geçersiz giriş'), true); return true; }
-        done(() => { r.view = o.rel ? { cx: c[0], cy: c[1], s: r.view.s * o.scale } : { cx: c[0], cy: c[1], s: r.H / o.scale }; });
+        const xp = F && /XP\s*$/i.test(s); // nXP: kâğıt birimi / model birimi
+        done(() => setView({ cx: c[0], cy: c[1], s: xp ? F.paperScale * o.scale : o.rel ? r.view.s * o.scale : H / o.scale }));
         return true;
       },
-      onEnter: () => { done(() => { r.view = { ...r.view, cx: c[0], cy: c[1] }; }); },
+      onEnter: () => { done(() => setView({ ...r.view, cx: c[0], cy: c[1] })); },
       onPoint: () => { ed.app.message?.(t('Bu istemde nokta kullanılamaz.'), true); },
     });
   };
@@ -135,7 +140,7 @@ export function zoomTool(ed, { linePath = () => {} } = {}) {
     z.mode = 'dynamic';
     prompt(ed, z, t('Görünüm kutusunun merkezini belirtin'), {
       title: T, or: false,
-      onPoint: (p) => done(() => { r.view = { ...r.view, cx: p[0], cy: p[1] }; }),
+      onPoint: (p) => done(() => setView({ ...r.view, cx: p[0], cy: p[1] })),
       onEnter: () => { ed.finishTool(); },
     });
   };

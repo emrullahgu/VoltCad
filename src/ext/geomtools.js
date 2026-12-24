@@ -36,7 +36,7 @@ function saveMatchSettings(s) { try { globalThis.localStorage?.setItem(PREF_KEY,
 /** Oturum ayarları (komutlar arasında korunur) */
 export const geomSettings = { islands: true, arcs: true, wipeFrame: true, matchprop: loadMatchSettings() };
 
-registerCommand(['BO', 'BOUNDARY', 'BPOLY', 'SINIR', 'SINIROLUSTUR'], 'boundary');
+registerCommand(['BO', 'BOUNDARY', '-BOUNDARY', 'BPOLY', 'SINIR', 'SINIROLUSTUR'], 'boundary');
 registerCommand(['WIPEOUT', 'MASKE', 'ORTU'], 'wipeout');
 registerCommand(['MEA', 'MEASUREGEOM', 'GEOOLC', 'OLCGEO'], 'measuregeom');
 registerCommand(['MATCHPROPAYAR', 'OZELLIKAYAR'], 'matchpropset');

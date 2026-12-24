@@ -34,6 +34,7 @@ export const REVIEW_PALETTES = Object.freeze([
 /** İnceleme modunda izinli iç komut adları: yalnız görüntüleme, gezinme, ölçüm, sorgu, seçim ve uygulama ayarı. */
 export const REVIEW_ALLOW = Object.freeze([
   // çekirdek: görünüm, gezinme, ölçüm, sorgu
+  'mspace', 'pspace', 'modeltab', 'vpmax', 'vpmin', 'selectcl', // pafta penceresine giriş (görünüm yazımı belge korumasıyla geri alınır), seçim
   'zoom', 'zoomext', 'pan', 'view3d', 'cshow', 'dist', 'area', 'areapick', 'idpoint', 'list', 'qselect', 'cancel',
   // durum / bilgi pencereleri (belgeyi değiştirmez, ağa veri göndermez)
   'membudget', 'fileplatform', 'recentfiles',
@@ -369,10 +370,12 @@ export const REVIEW_DENY = Object.freeze([
   // plot.js (Ü4 u4-plot): çekirdek 'plot' ile aynı sınıf (yazdırma / dosya çıktısı; PAGESETUP belgeye yazar)
   '-plot', 'pagesetup', 'plotpreview', 'plotwinpick', 'limits',
   // u3-7-yazi (textedit.js): yazı ekleme / düzenleme; BUL penceresi DEĞİŞTİR de içerir
+  // layoutcli.js, blockcli.js, hatchcli.js, mtextcli.js, propcli.js, klasikcli.js (komut satırı sürümleri)
+  'layoutcl', 'blockcl', 'insertcl', 'hatchcl', 'mtextcl', 'colorcl', 'chprop', 'change', 'setbylayer', 'arraycl', 'solid2d', 'mredo', 'oops',
   'dtext', 'mtextnew', 'textedit', 'attedit', 'findreplace',
   // Ü3.9 bloklar (src/ext/blocks.js): tanım / ekleme / öznitelik / blok düzenleyici / temizleme / onarım belgeyi değiştirir;
   // WBLOCK dış dosya yazar
-  'blockdlg', 'insertdlg', 'attdef', 'eattedit', 'battman', 'attsync', 'bedit', 'bsave', 'bclose', 'wblock', 'purgedlg', 'audit', 'blockprops',
+  'blockdlg', 'insertdlg', 'attdef', 'attdefcl', 'eattedit', 'battman', 'attsync', 'bedit', 'bsave', 'bclose', 'wblock', 'purgedlg', 'audit', 'blockprops',
   // Ü6.9 cloud.js (bulut depo: buluta veri gönderir, belgeyi değiştirir / başka çizim açar)
   'cloudPanel', 'cloudSave', 'cloudSaveAs', 'cloudSync', 'cloudVersions', 'cloudShare', 'cloudOpenLink', 'cloudPassphrase', 'cloudErase', 'cloudToken',
 ]);

@@ -8,6 +8,7 @@
 //   FIELDTOTEXT (ALANIMETNECEVIR)     seçili nesnelerdeki alanları düz metne çevir
 //   REGEN (RE)                        çizimi yeniden oluştur (alanlar FIELDEVAL'e göre güncellenir)
 // Yazıya alan kodu doğrudan da yazılabilir (TEXT, MTEXT, öznitelik): "Tarih: %<TARIH>%" girildiğinde alana dönüşür.
+import { eachChange } from '../undomem.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerInit, registerPlotHook, registerSavePathHook, getHost, extData, registerDocState } from '../ext-api.js';
 import {
   fieldEnv, updateAllFields, restoreFieldsFromDxf, fieldDxfWriter, fieldDxfFinalizer, holdersOf, hasFields, syncHolder, applyTemplate,
@@ -87,7 +88,7 @@ function runUpdate(event, opts = {}) {
 /** Son işlemde alan kodu geçen yazı var mı (alan yokken her değişiklikte tüm çizimi taramamak için) */
 function lastOpTouchesFields(doc) {
   const ops = [doc.undoStack?.at(-1), doc.redoStack?.at(-1)].filter(Boolean);
-  for (const op of ops) for (const c of op.changes || []) for (const e of [c.before, c.after]) for (const { h } of holdersOf(e)) if (typeof h._fld === 'string' || holderText(h).includes('%<')) return true;
+  for (const op of ops) for (const c of eachChange(op)) for (const e of [c.before, c.after]) for (const { h } of holdersOf(e)) if (typeof h._fld === 'string' || holderText(h).includes('%<')) return true;
   return false;
 }
 function anyFields() {
@@ -184,7 +185,7 @@ function ensureFid(doc, id) {
   if (typeof it.e._fid === 'string') return it.e._fid;
   const fid = makeFid(takenFids(getHost().modelDoc));
   it.e._fid = fid;
-  for (const op of [...doc.undoStack, ...doc.redoStack]) for (const c of op.changes || []) if (c.id === id) { if (c.before) c.before._fid = fid; if (c.after) c.after._fid = fid; }
+  for (const op of [...doc.undoStack, ...doc.redoStack]) for (const c of eachChange(op)) if (c.id === id) { if (c.before) c.before._fid = fid; if (c.after) c.after._fid = fid; }
   doc.dirty = true;
   return fid;
 }

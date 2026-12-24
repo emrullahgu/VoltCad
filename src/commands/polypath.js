@@ -49,7 +49,7 @@ export function polyPath(ed, tl, c) {
   function askLine() {
     const n = S.v.length;
     pointPrompt(t('Sonraki noktayı belirtin'), (p) => ({ q: p, b: 0 }), {
-      keywords: [KW.arc, n > 2 && c.onClose ? KW.close : null, c.widths ? KW.halfwidth : null, KW.length, KW.undo, c.widths ? KW.plWidth : null, c.onTotal && n >= c.totalFrom ? KW.total : null],
+      keywords: [KW.arc, n > (c.widths ? 1 : 2) && c.onClose ? KW.close : null, c.widths ? KW.halfwidth : null, KW.length, KW.undo, c.widths ? KW.plWidth : null, c.onTotal && n >= c.totalFrom ? KW.total : null],
       ...(c.onTotal && n >= c.totalFrom ? { default: 'total' } : {}),
       onEnter: c.onEnter, onKeyword: common,
     });

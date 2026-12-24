@@ -11,6 +11,7 @@
 // (registerNativeHook); altlık nesneleri çizimdedir, _ifc etiketi DXF 2004'te VOLTCAD XDATA'sında (registerXdataField).
 // 3B referans modeli registerView3dProvider (kernel3d) ile collect3D'ye verilir (seçilemez, düzenlenemez; IFC-3B katmanı
 // kapalıysa gizlenir). Mahaller registerRoomProvider ile getRooms'a verilir (src/light/room.js değişmez).
+import { newItemId } from '../itemid.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerFileImporter, registerNativeHook, registerXdataField, registerSysvar, getSysvar,
   registerView3dProvider, registerRoomProvider, registerIfcSource, getHost,
@@ -41,7 +42,6 @@ let client = null;
 const getClient = () => client || (client = createIfcClient());
 /** Oturum ağları: model kimliği → {meshes, origin} (dosyadan yüklenmişse) */
 const MESH = new Map();
-let seq = 0;
 let idSeq = 0;
 
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
@@ -188,7 +188,7 @@ export async function cutStorey(m, { storey, z = null, cats = CUT_CATS_DEFAULT, 
   return { ents: ents.length, counts, warnings, z: zc, open: cut.open, storey: st };
 }
 
-function allocId(doc) { let id; do id = 7.3e9 + ++seq; while (doc.items.has(id)); return id; }
+function allocId(doc) { let id; do id = newItemId(); while (doc.items.has(id)); return id; }
 
 /**
  * Modeli ve altlığını kaldırır: altlık silme ve model kaydı tek geri alma adımıdır (commit kancaları kaydı geri koyar /

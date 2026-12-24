@@ -12,6 +12,7 @@
 // Yerleştirilen armatürler INSERT'tir: genel armatürde _illum (tip, montaj kotu), acil armatürde _acil {k:'lum', ad: gerekçe}
 // ve _illum; ikisinde de _lauto ('g' / 'e') — üçü de DXF 2004 VOLTCAD XDATA'sında taşınır.
 // Rapor kaynakları (registerReportSource): acil_armaturler, acil_test_defteri, acil_ozerklik — şablonlar forms/emergency/*.vform.
+import { newItemId } from '../itemid.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerNativeHook, registerXdataField, registerReportSource, getHost, extData, getRooms,
 } from '../ext-api.js';
@@ -138,9 +139,8 @@ const say = (ed, m, bad = false) => ed?.app?.message?.(m, bad);
 const fmt = (v, d = 2, lang) => (Number.isFinite(+v) ? (+v).toFixed(d).replace('.', decimalSep(lang)) : '—');
 /** Çizime yazılan sayılar: belge çıktı dili */
 const fmtO = (v, d = 2) => fmt(v, d, getOutLang());
-let seq = 0;
-/** Belgede kullanılmayan nesne kimliği (ops.js 3e9, emergency.js 5e9 aralıklarından ayrı) */
-function allocId(doc) { let id; do id = 6e9 + ++seq; while (doc.items.has(id)); return id; }
+/** Belgede kullanılmayan nesne kimliği */
+function allocId(doc) { let id; do id = newItemId(); while (doc.items.has(id)); return id; }
 function ensureLayer(doc, name, color) { if (!doc.layers?.has?.(name)) doc.addLayer?.(name, color); }
 /** Kapalı polyline → dünya halkası (m, düz dizi) */
 function ringOf(e, toM) {

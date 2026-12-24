@@ -4,12 +4,14 @@ import { SCRIPT_CMDS, setNamed } from './cmdscript.js';
 import { closestSnap } from './lispsnap.js';
 import { LISP_VARS } from './lispvars.js';
 import { commitBlocks } from './block/core.js';
-import { runUndoTokens, combineOps, isGroupOpen, hasMark } from './undomem.js';
+import { erasing } from './oops.js';
+import { runUndoTokens, mergeSince, isGroupOpen } from './undomem.js';
 import { parseModeList } from './snaps.js';
-import { dir, parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
+import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
 import { registry as EXT } from './ext-api.js';
 import { t, tn } from './i18n.js';
+import { parseCoord, coordPoint } from './cmdline/coord.js';
 import { SELECT_KW, allIds, lastId, groupIds } from './selectobj.js'; // Ü3.2
 import { matchKeyword } from './prompt.js';
 import { addArea } from './selection.js'; // Ü3.4
@@ -273,11 +275,11 @@ export class CommandEngine {
   }
 
   parsePoint(s, base) {
-    const b = base || this.host.lastPoint || [0, 0, 0], N = '(-?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?)';
-    const v = s.trim().replace(/\s+/g, '').replace(/^(@?)\*/, '$1'); // "*x,y": dünya koordinatı (AutoCAD; motor UCS kullanmaz)
-    const m = new RegExp(`^(@?)${N}(?:<${N}|,${N}(?:,${N})?)$`, 'i').exec(v);
-    if (!m) { if (v === '@') return [...b]; throw new LispError(t('geçersiz nokta: "{s}"', { s })); }
-    const o = m[1] ? b : [0, 0, 0], u = m[3] !== undefined && dir(+m[3] * D2R), p = u ? [o[0] + +m[2] * u[0], o[1] + +m[2] * u[1], o[2] || 0] : [o[0] + +m[2], o[1] + +m[4], (o[2] || 0) + (+m[5] || 0)];
+    const b = base || this.host.lastPoint || [0, 0, 0];
+    const c = parseCoord(s); // "*x,y": dünya koordinatı (motor UCS kullanmaz)
+    const p = c && coordPoint(c, { base: b });
+    if (!p) throw new LispError(t('geçersiz nokta: "{s}"', { s }));
+    if (p.length < 3) p.push(0);
     this.host.lastPoint = p;
     return p;
   }
@@ -360,12 +362,15 @@ export class CommandEngine {
   props() { return this.ed.newEntityProps(); }
   add(label, ents) { return this.doc.addEntities(label, ents); }
 
-  /** Bir komutun bütün değişiklikleri tek geri alma adımıdır (AutoCAD: U son komutu geri alır); açık UNDO grubu ve işaretler korunur */
+  /** Bir komutun bütün değişiklikleri tek geri alma adımıdır (AutoCAD: U son komutu geri alır; src/cmdundo.js ile aynı kural); açık UNDO grubu ve işaretler korunur */
   async oneStep(fn) {
-    const D = this.doc, st = D?.undoStack, n = st?.length || 0, top = st?.[n - 1];
-    try { return await fn(); } finally {
-      if (st && this.doc === D && D.undoStack === st && st.length > n + 1 && st[n - 1] === top && !isGroupOpen(D) && !hasMark(D)) { const ops = st.splice(n); st.push(combineOps(D, ops, ops[0].label)); }
-    }
+    const D = this.doc, st = D?.undoStack, top = st?.at(-1);
+    try { return await fn(); } finally { if (st && this.doc === D && !isGroupOpen(D)) mergeSince(D, st, top); }
+  }
+  /** Komutu düzenleyicide sürer (d2x/actrec geri dönüşü); düzenleyicisiz motorda false */
+  async drive(raw) {
+    for (const hk of EXT.scriptHooks || []) if (hk.fallback && await hk.fallback(raw, this)) return true;
+    return false;
   }
 
   async exec(raw) {
@@ -373,10 +378,11 @@ export class CommandEngine {
     const n = this.name = name.replace(/^-[_.]*/, '');
     const ed = this.ed;
     for (const hk of EXT.scriptHooks || []) if (hk.pre && await hk.pre(raw, this)) return; // d2x/actrec: makro oynatma
+    if (/^(L|LINE|A|ARC)$/.test(n) && this.q[0] === '' && await this.drive(raw)) return; // ilk istemde Enter: son çizgiden / yaydan sürer (düzenleyici komutu)
     if (Object.hasOwn(SCRIPT_CMDS, n)) { await SCRIPT_CMDS[n](this); return; }
     switch (n) {
       case 'POINT': case 'PO': { const p = await this.point(); this.add(t('Nokta'), [{ type: 'POINT', ...this.props(), position: xyz(p) }]); return; }
-      case 'ERASE': case 'E': { const ids = await this.selection(); this.doc.deleteIds(t('Sil'), this.unlocked(ids)); return; }
+      case 'ERASE': case 'E': { const ids = await this.selection(); const del = this.unlocked(ids); erasing(this.doc, del, () => this.doc.deleteIds(t('Sil'), del)); return; }
       case 'UNDO': { // sayı | BEgin | End | Mark | Back | Auto | Control (undomem.js)
         try { await runUndoTokens(this.doc, () => this.next(), [this.doc]); } catch (err) { throw new LispError(err.message); }
         return;

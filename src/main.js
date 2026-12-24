@@ -46,6 +46,7 @@ import.meta.glob('./ext/*.js', { eager: true });
 import { scalePicker } from './ext/scalelist.js';
 import { isoMenuItems } from './ext/isodraft.js';
 import { formatN } from './scalelist.js';
+import { undoKey } from './cmdundo.js';
 import { isMod, undoRedoOf, isMacCtrlClick, isMac } from './platform.js';
 import { previousIds, savePrevious, isSelecting } from './selectobj.js'; // Ü3.2
 import { spaceSubmits, F_KEYS, exclusiveOrthoPolar } from './cmdkeys.js'; // Ü1.1
@@ -465,7 +466,7 @@ window.addEventListener('keydown', (e) => {
   const cmdEmpty = document.activeElement?.id === 'cmdInput' && !document.activeElement.value;
   if (typing() && !(cmdEmpty && ctrl && ['z', 'y', 'a', 'f'].includes(e.key.toLowerCase()))) return; // Ü3.1: Ctrl+A "Nesneleri seçin" isteminde de
   const ur = undoRedoOf(e); // Ctrl/⌘+Z geri al; Ctrl+Y, Ctrl/⌘+Shift+Z, ⌘Y yinele
-  if (ur) { e.preventDefault(); editor.run(ur === 'redo' ? 'redo' : 'U'); return; }
+  if (ur) { e.preventDefault(); if (ur === 'redo') editor.run('redo'); else undoKey(editor); return; }
   if (ctrl && e.key.toLowerCase() === 'a') { e.preventDefault(); editor.selectAll(); return; }
   if (ctrl && e.key.toLowerCase() === 'f') { e.preventDefault(); editor.run('FIND'); return; }
   if (e.key === 'Escape') { escapeAll(); return; }
@@ -1008,6 +1009,7 @@ function layoutLimits(L, pd) {
 }
 if (EXT.viewerOpen) app.layoutLimits = layoutLimits;
 function setLayout(i) {
+  app.floating?.leave();
   editor.cancel(true); // Ü1.1: etkin komut, alan değişmeden önce kendi alanında biter (PLINE Esc'i parçaları paftaya yazmasın)
   if (i < 0) { if (app.inLayout) editor.sel.clear(); app.inLayout = false; app.layoutIndex = -1; renderer.layout = null; } // r6: pafta nesnelerinin seçimi modele taşınmaz
   else {
@@ -1021,17 +1023,17 @@ function setLayout(i) {
   editor.restoreUcs(); // r6: her alanın kendi UCS'si
   renderLayoutTabs();
   renderer.zoomExtents();
-  app.prompt(app.inLayout ? t('Pafta: {name} — {n} pencere (MV: yeni pencere, pencereye çift tık: ölçek/merkez)', { name: doc.layouts[i].name, n: doc.layouts[i].viewports.length }) : t('Komut:'));
+  app.prompt(app.inLayout ? t('Pafta: {name} — {n} pencere (MV: yeni pencere, çift tık: model alanına gir, VPS: ölçek)', { name: doc.layouts[i].name, n: doc.layouts[i].viewports.length }) : t('Komut:'));
   renderProps(); updateStatus();
 }
 function renderLayoutTabs() {
   const ls = doc.layouts || [];
   layoutBar.classList.toggle('hidden', !app.fileName);
-  layoutBar.replaceChildren(h('button', { class: 'ltab' + (!app.inLayout ? ' active' : ''), onclick: () => setLayout(-1) }, t('Model')),
-    ...ls.map((L, i) => h('button', { class: 'ltab' + (app.inLayout && app.layoutIndex === i ? ' active' : ''), title: `${L.viewports.length} pencere`, onclick: () => setLayout(i) }, L.name)),
+  layoutBar.replaceChildren(h('button', { class: 'ltab' + (!app.inLayout && !app.floating ? ' active' : ''), onclick: () => setLayout(-1) }, t('Model')),
+    ...ls.map((L, i) => h('button', { class: 'ltab' + ((app.inLayout ? app.layoutIndex : app.floating?.index) === i ? ' active' : ''), title: `${L.viewports.length} pencere`, onclick: () => setLayout(i) }, L.name)),
     h('button', { class: 'ltab', title: t('Yeni pafta (LAYOUTNEW)'), onclick: () => app.layoutNew() }, '+'));
 }
-onDoc((k, info) => { if (k === 'load' && !info?.switch) { const lay = app.inLayout; renderer.layout = null; app.inLayout = false; app.layoutIndex = -1; if (lay) editor.restoreUcs(); renderLayoutTabs(); } });
+onDoc((k, info) => { if (k === 'load' && !info?.switch) { app.floating?.leave(); const lay = app.inLayout; renderer.layout = null; app.inLayout = false; app.layoutIndex = -1; if (lay) editor.restoreUcs(); renderLayoutTabs(); } });
 
 // ---------- PUBLISH: tüm paftalar tek PDF ----------
 async function publishLayouts() {
@@ -1046,7 +1048,7 @@ async function publishLayouts() {
   } catch (err) { console.error(err); toast(t('PUBLISH başarısız: {msg}', { msg: err.message }), true); } finally { busy(false); }
 }
 app.publish = publishLayouts;
-app.setLayout = (i) => setLayout(i); app.renderLayoutTabs = () => renderLayoutTabs(); // eklentiler (RAPORLAR: rapor paftaları)
+app.setLayout = (i) => setLayout(i); app.renderLayoutTabs = () => renderLayoutTabs(); app.vpChange = (l, m) => vpChange(l, m); app.updateStatus = () => updateStatus(); // eklentiler (RAPORLAR: rapor paftaları)
 
 // ---------- DIMSTYLE ----------
 app.dimStyleDialog = () => openDlg((f, resolve, close) => {
@@ -1909,6 +1911,7 @@ const lispHost = {
   getPoint: (prompt, base, ig, allowText, picking) => editor.ask('point', prompt.replace(/^\n+/, ''), base, { picking, allowText: allowText || !!ig?.kw?.length }),
   getString: (prompt, spaces) => editor.ask('string', prompt.replace(/^\n+/, ''), null, { spaces }),
   getSelection: (prompt) => editor.askSelection(prompt.replace(/^\n+/, '')),
+  get lastPoint() { return editor.lastPoint; }, set lastPoint(v) { editor.lastPoint = v; }, // LASTPOINT: komut satırı, LISP ve betik ortak
   get prevSelection() { return previousIds(editor); }, set prevSelection(v) { savePrevious(editor, v); }, // Ü3.2: komutlarla ortak "Önceki" küme
   breathe: true, // uzun LISP döngüsünde Esc işlenir
   command: (args) => cmdEngine.run(args), lispCommand: (args) => cmdEngine.lispCommand(args), endCommand: () => cmdEngine.endCommand(), cancelCommand: () => cmdEngine.cancelCommand(),

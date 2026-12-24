@@ -3,6 +3,8 @@
 Kod: `src/smartdim.js` (saf hesap) · `src/ext/smartdim.js` (komutlar, önizleme) · test `tests/smartdim.test.js`. Menü: **Araçlar ▾**.
 Üretilen ölçüler VoltCAD'in mevcut ölçüleriyle (DLI, DAL, DRA, DDI, DAN, DAR, DOR) aynı nesnelerdir: geçerli ölçü stili ve geçersiz kılmaları ([DIMSTYLE yöneticisi](dimstyle.md), Ü3.8) uygulanır, ölçü stil adını taşır, DXF 2004'e gerçek `DIMENSION` + anonim `*D` bloğu olarak yazılır, özellik paletinde ve DIMSTYLE yöneticisinde stil değişince (ya da `-DIMSTYLE` Uygula, `DIMOVERRIDE` ile) güncellenir.
 
+Tek tek ölçü komutlarının istem sırası: [olcu-komutlari](olcu-komutlari.md).
+
 ## Komutlar
 
 ### DIM (AKILLIOLCU) — nesneye göre ölçü türü

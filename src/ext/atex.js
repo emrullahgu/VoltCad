@@ -9,6 +9,7 @@
 //   Rapor kaynağı "exliste"             RAPORLAR .vform şablonlarında
 // Kalıcılık: proje verisi ext.atex (.vcad); çizim nesneleri e._exz (DXF XDATA "exzone", JSON) ve katman adı EX-BOLGE-n.
 // Saf mantık: src/atex.js, src/atex-zones.js. Belge: docs/features/atex.md
+import { newItemId } from '../itemid.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerXdataField, registerReportSource, extData, getHost, registry,
 } from '../ext-api.js';
@@ -73,9 +74,8 @@ export function atexState(create = false) {
 }
 const viewState = () => atexState() || normalizeState({});
 
-let seq = 0;
-/** Belgede kullanılmayan nesne kimliği (başka eklentilerin aralıklarından ayrı) */
-function allocId(doc) { let id; do id = 7.7e9 + ++seq; while (doc.items.has(id)); return id; }
+/** Belgede kullanılmayan nesne kimliği */
+function allocId(doc) { let id; do id = newItemId(); while (doc.items.has(id)); return id; }
 function ensureLayers(doc, zones) {
   for (const z of zones) if (!doc.layers.has(zoneLayer(z))) doc.addLayer(zoneLayer(z), zoneColor(z));
   if (!doc.layers.has(SOURCE_LAYER)) doc.addLayer(SOURCE_LAYER, SOURCE_COLOR);

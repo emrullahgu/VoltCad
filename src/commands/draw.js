@@ -10,6 +10,7 @@ import {
   ang, dist, polar, mid, norm, bulge3, centerArc, arcFromBulge, tangentBulge, flipBulge, endDir, circum, ttrCircle, pieceEntity,
   fitSpline, fitWithTolerance, cvSpline, polyToSpline, ellipsePoly,
 } from '../cmdgeom.js';
+import { tangentTo, through, tangentCircle, tangentDiameter } from '../tangentcircle.js';
 import { divideMeasure } from '../modify2.js';
 import { annoIns } from '../anno/insert.js'; // açıklayıcı blok
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS } from '../symbols.js';
@@ -19,7 +20,7 @@ import { D2R, XY, UP, msg, ucsA, distOpts, angOpts, nonNeg, markOp, undoMark, pi
 const TAU = Math.PI * 2;
 const CURVES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D'];
 /** Son çizilen çizgi/yay/polyline ucu (LINE, ARC, PLINE ilk istemde Enter: buradan sürer) */
-const setLast = (ed, ids, p, dir, arc = false) => { ed.app.lastSeg = { ...markOp(ed.doc, ids), p: [p[0], p[1]], dir, arc }; };
+const setLast = (ed, ids, p, dir, arc = false) => { ed.lastPoint = p; ed.app.lastSeg = { ...markOp(ed.doc, ids), p: [p[0], p[1]], dir, arc }; };
 /** Genel U ile geri alınan nesnenin ucu geçersizdir: adımı yığında yoksa ve nesnesi de kalmadıysa sayılmaz */
 const getLast = (ed) => {
   const L = ed.app.lastSeg;
@@ -125,7 +126,7 @@ export function circleTool(ed) {
     prompt(ed, tl, t('Dairenin merkez noktasını belirtin'), {
       title, keywords: [KW.p3, KW.p2, KW.ttr],
       onPoint: (p) => { tl.pts = [p]; radius(); },
-      onKeyword: (id) => { tl.mode = id; tl.pts = []; if (id === 'ttr') tangent(0); else along(); },
+      onKeyword: (id) => { tl.mode = id; tl.pts = []; tl.con = []; if (id === 'ttr') tangent(0); else along(); },
     });
   };
   const radius = () => prompt(ed, tl, t('Dairenin yarıçapını belirtin'), {
@@ -148,12 +149,27 @@ export function circleTool(ed) {
     const text = tl.mode === '3p'
       ? [t('Daire üzerindeki ilk noktayı belirtin'), t('Daire üzerindeki ikinci noktayı belirtin'), t('Daire üzerindeki üçüncü noktayı belirtin')][n]
       : [t('Dairenin çapının ilk uç noktasını belirtin'), t('Dairenin çapının ikinci uç noktasını belirtin')][n];
-    prompt(ed, tl, text, { title, onPoint: (p) => {
-      tl.pts.push(p);
-      if (tl.mode === '2p' && tl.pts.length === 2) { const [a, b] = tl.pts; make(mid(a, b), dist(a, b) / 2); return; }
+    // TAN: nokta yerine teğet nesne seçilir (AutoCAD "Tan, Tan, Tan"); üç koşul birlikte çözülür — src/tangentcircle.js
+    const tan = tl.tanNext;
+    prompt(ed, tl, tan ? (n === 0 ? t('Dairenin ilk teğeti için nesne üzerinde bir nokta belirtin') : n === 1 ? t('Dairenin ikinci teğeti için nesne üzerinde bir nokta belirtin') : t('Dairenin üçüncü teğeti için nesne üzerinde bir nokta belirtin')) : text, { title, ...(tan ? { inputKind: 'pick' } : {}), onPoint: (p) => {
+      let k = through(p);
+      if (tan) {
+        const id = pickType(ed, p, CURVES);
+        k = id != null && tangentTo(ed.doc.items.get(id).e, p);
+        if (!k) { msg(ed, t('Çizgi, yay, daire veya polyline seçin'), true); return; }
+      }
+      tl.tanNext = false;
+      tl.con.push(k); tl.pts.push(p);
+      const again = (m) => { msg(ed, m, true); tl.con.pop(); tl.pts.pop(); along(); };
+      if (tl.mode === '2p' && tl.pts.length === 2) {
+        const d = tangentDiameter(...tl.con);
+        if (d) make(mid(...d), dist(...d) / 2); else again(tl.con.some((q) => q.t !== 'pt') ? t('Bu seçimlerle teğet daire yok') : t('Yarıçap sıfırdan büyük olmalı.'));
+        return;
+      }
       if (tl.mode === '3p' && tl.pts.length === 3) {
+        if (tl.con.some((q) => q.t !== 'pt')) { const c = tangentCircle(tl.con); if (c) make(c.c, c.r); else again(t('Bu seçimlerle teğet daire yok')); return; }
         const c = circum(...tl.pts);
-        if (!c) { msg(ed, t('Noktalar doğrusal, daire çizilemez'), true); tl.pts.pop(); along(); return; }
+        if (!c) { again(t('Noktalar doğrusal, daire çizilemez')); return; }
         make([c[0], c[1]], c[2]); return;
       }
       along();
@@ -174,7 +190,9 @@ export function circleTool(ed) {
     } });
   }
   return promptTool(ed, {
-    pts: [], mode: 'cr', tan: null,
+    pts: [], mode: 'cr', tan: null, con: [], tanNext: false,
+    /** osnap.js: 2N/3N noktasında TAN (yazılan, menü ya da araç çubuğu) yakalama değil teğet koşuludur */
+    onSnapOverride(o) { if (o.kind !== 'tan' || (tl.mode !== '2p' && tl.mode !== '3p')) return false; tl.tanNext = true; along(); return true; },
     base: () => (tl.mode === 'cr' || tl.mode === 'dia' ? tl.pts[0] : tl.pts.at(-1)),
     start(tt) { tl = tt; center(); },
     preview(ctx, r, c) {

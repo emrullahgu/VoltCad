@@ -85,6 +85,10 @@ genişliğe göre sözcük sarma, ekleme noktası (1–9) ve sütunlar. Satır a
 
 Son yükseklik ve yaslama sonraki DTEXT'e taşınır.
 
+TEXT'in ilk isteminde Enter, son yazının altına aynı stil, yükseklik ve açıyla sürer. Son dönme açısı oturum boyunca anımsanır.
+
+MTEXT'in ikinci köşe isteminde [Yükseklik/Yaslama/Satır aralığı/Döndürme/Stil/Genişlik] seçenekleri vardır. `-MTEXT` (`-T`) metni komut satırından satır satır alır; boş Enter bitirir. Kod: `src/text/mtextopts.js`, `src/ext/mtextcli.js`.
+
 ## BUL / DEĞİŞTİR
 
 Kalıcı olmayan pencere (çizim görünür kalır, sürüklenebilir). Kaynaklar: tek satırlı yazı, çok satırlı yazı,

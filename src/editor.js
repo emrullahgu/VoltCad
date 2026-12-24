@@ -9,7 +9,8 @@ import { overkillIds, purgeInfo } from './modify.js';
 import { currentProps, colorProps } from './props/common.js'; // Ü3.6
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
-import { transformEntity, newItemId } from './document.js';
+import { transformEntity } from './document.js';
+import { newItemId } from './itemid.js';
 import { freshIdentity } from './dxfident.js';
 import { findBoundary } from './boundary.js';
 import * as GT from './griptool.js'; // Ü3.3: tutamaçlar ve sıcak tutamaç kipleri
@@ -26,6 +27,7 @@ import { pickBox } from './infline.js'; // r6: XLINE / RAY
 import * as VPS from './vpsnap.js'; // r6: paftada görünüm penceresinden modele yakalama
 import * as TR from './tracking.js'; // Ü1.8: polar / OTRACK / PolarSnap / ızgara yakalaması
 import { prompt as askPrompt, promptTool, activeSpec, specOptions } from './prompt.js'; // Ü1.2: yapılandırılmış istem
+import { parseCoord, coordPoint, coordNum } from './cmdline/coord.js';
 import { parseAngleOverride, lockPoint, dynFlags, dynShowsLenAng } from './cmdline/dyn.js'; // Ü1.5: açı geçersiz kılma, DYN alan kilidi
 import { KW } from './commands/kw.js'; // Ü1.10: komutlar
 import { gv as cv } from './cmdvars.js'; // Ü1.10: FILLETRAD, OFFSETDIST, PDMODE…
@@ -33,11 +35,14 @@ import * as C1 from './commands/draw.js';
 import * as C2 from './commands/modify.js';
 import { explodeCommand } from './commands/explode.js';
 import * as C3 from './commands/inquiry.js';
+import * as CD from './commands/dims.js';
 import { peditTool } from './commands/pedit.js';
 import { lookupDefault, parseCommandWord, hasPrefix, pgpState } from './cmdline/pgp.js'; // Ü1.3: acad.pgp, önekler
 import { runTransparent, resumeTransparent, cancelTransparent, isTransparentInput } from './cmdline/transparent.js'; // Ü1.3: şeffaf komut yığını
 import * as SO from './selectobj.js'; // Ü3.2: "Nesneleri seçin" motoru
 import { inPoly } from './selectgeom.js';
+import { erasing } from './oops.js';
+import { beginCommandUndo, endCommandUndo } from './cmdundo.js'; // bir komut = bir geri alma adımı
 import { drawCursor } from './options/cursor.js'; // Ü5.5: CURSORSIZE, PICKBOX
 import { wheelFactor } from './options/sysvars.js'; // Ü5.5: ZOOMFACTOR, ZOOMWHEEL
 import * as SEL from './selection.js'; // Ü3.1: AutoCAD seçim modeli (PICKADD, tık-tık pencere, önizleme, döngü, PICKFIRST)
@@ -57,18 +62,8 @@ function midAlong(p) {
   for (let i = 2, r = L / 2; i < p.length; i += 2) { const d = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); if (d >= r && d > 0) return [p[i - 2] + ((p[i] - p[i - 2]) * r) / d, p[i - 1] + ((p[i + 1] - p[i - 1]) * r) / d]; r -= d; }
   return [p[0], p[1]];
 }
-/** r6: yazılan koordinattaki sayılar: +5, 1e3 ve 1/2 (AutoCAD kesirli giriş) düz sayıya çevrilir; bozuk sayı (1.2.3) null */
-function normCoord(s) {
-  if (!/^[@*#+\-\d.,;<e/]+$/i.test(s)) return s;
-  let bad = false;
-  const out = s.replace(/[^@*#,;<]+/g, (n) => { // ayraçlar arasındaki her parça tek bir sayı olmalı: "10+5", "1e3.5" bozuktur
-    const m = n.match(/^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(?:\/(\d+\.?\d*|\.\d+))?$/i);
-    const v = m ? Number(m[1]) / (m[2] == null ? 1 : Number(m[2])) : NaN;
-    if (!Number.isFinite(v)) { bad = true; return n; }
-    return m[2] == null && !/[e+]/i.test(m[1]) ? m[1] : v.toFixed(16).replace(/\.?0+$/, '');
-  });
-  return bad ? null : out;
-}
+const DIM_REF = new WeakMap(); // belge → ölçü yazısı yüksekliğinin alındığı ölçü (stil yokken)
+const LAST_POINT = new WeakMap(); // belgenin geri alma yığını (dosya yüklenince yenilenir) → son nokta (LASTPOINT)
 const SHAPE_CACHE = new WeakMap(); // Ü1.7: it.prims → yakalama şekilleri (ilkeller her yeniden kurulumda yenilenir)
 
 export const COMMANDS = {
@@ -168,8 +163,7 @@ export function resolveCommand(cmdRaw, up = String(cmdRaw).trim().toUpperCase(),
   return pg ? resolveCommand(pg, pg, depth + 1) : raw;
 }
 
-// tek kimlik kaynağı: "Last" ve (entlast) en büyük kimliği en son çizilen nesne sayar
-export const newId = () => newItemId();
+export const newId = newItemId; // tek sayaç: en büyük kimlik en yeni nesnedir ("Son" seçimi)
 
 export class Editor {
   constructor(app) {
@@ -231,7 +225,7 @@ export class Editor {
   toolClick(e) {
     const p = this.point();
     this._pick = this.snap && this.cursorScreen ? { p: [p[0], p[1]], raw: this.r.toWorld(...this.cursorScreen) } : null;
-    try { return this.tool?.onPoint?.(p, e); } finally { this._pick = null; }
+    try { if (this.tool) this.givePoint(p, e); } finally { this._pick = null; }
   }
   onToolPrompt(tool, spec) { SO.onPrompt(this, tool, spec); }
   /** Etkin doküman: modelde model, paftada kâğıt alanı */
@@ -390,7 +384,8 @@ export class Editor {
     const [wx, wy] = this.r.toWorld(sx, sy);
     const id = this.hitTest(wx, wy, this.tol(8));
     if (id == null) {
-      if (this.app.inLayout) { const vp = this.viewportAt(wx, wy); if (vp) this.app.viewportDialog?.(vp); }
+      const F = this.app.floating;
+      if (F ? !F.inside(wx, wy) : this.app.inLayout) this.app.mspaceAt?.(sx, sy); // AutoCAD: pencereye çift tık → MSPACE, dışına → PSPACE
       return;
     }
     if (SYSVARS.get('DBLCLKEDIT') === 0 || this.app.dblClickAction?.(id)) return; // Ü5.5: CUI çift tık eylemi
@@ -417,6 +412,12 @@ export class Editor {
     // Ü1.7: Tab döngüsü imleç açıklıktan (APERTURE) uzaklaşınca biter
     const cy = this.snapCycle;
     if (cy && Math.hypot(sx - cy.at[0], sy - cy.at[1]) > (this.aperture || 10)) this.snapCycle = null;
+    // "Nesne seçin" isteminde (TTR, FILLET, BREAK, TRIM…) nokta değil nesne aranır: yakalama, ızgara ve izleme imleci kaydırmaz (AutoCAD)
+    if (!this.snapOverride && this.ptTool && activeSpec(this.tool)?.inputKind === 'pick') {
+      this.snapCands = []; this.trackHit = this.polarHit = this.alignHit = null;
+      this.cursor = [x, y];
+      return;
+    }
     if ((this.osnap || this.snapOverride) && (this.ptTool || this.drag?.kind === 'grip')) { // snapOverride: tek seferlik geçersiz kılma (eklenti; F3 kapalıyken de)
       const s = this.findSnap(x, y, this.tol(this.aperture || 10)); // Ü1.7: APERTURE (piksel, AutoCAD varsayılanı 10)
       if (s) { this.snap = s; if (this.magnet()) { x = s.x; y = s.y; } } // mıknatıs kapalıysa imleç yerinde kalır, tıklama yine yakalanan noktayı verir
@@ -875,6 +876,7 @@ export class Editor {
     if (!pw.dash) { const nw = newerCommand(name, up); if (nw && (EXT.tools[nw] || EXT.actions[nw])) name = nw; }
     this.cancel(true);
     if (name === 'cancel') { this.cancel(); return; } // ESC takma adı: temiz durum; son komut değişmez
+    if (app.floating && ['mview', 'vpscale', 'plot', 'titleblock', 'layoutnew'].includes(name)) app.floating.leave(); // kâğıt alanı komutları
     if (app.inLayout && ['panel', 'light', 'xattach', 'image', 'hatch', 'areapick'].includes(name)) {
       app.message(t('Bu komut paftada kullanılamaz — Model sekmesine geçin'), true);
       return;
@@ -898,12 +900,12 @@ export class Editor {
     if (isKnownCommand(name)) this.lastCommand = name === 'undo' && up !== 'UNDO' ? 'U' : name;
     switch (name) {
       case 'undo': { if (up === 'UNDO' && EXT.actions.undoopts) { EXT.actions.undoopts(this, app); return; } // UNDO: seçenekli istem (src/ext/undo.js); U, Ctrl+Z: tek adım
-        const l = this.doc.undo(); app.message(l ? t('Geri alındı: {l}', { l }) : t('Geri alınacak işlem yok')); this.sel.clear(); this.selectionChanged(); return; }
+        const l = this.doc.undo(); app.message(l ? t('Geri alındı: {l}', { l }) : this.doc.undoBlocked || t('Geri alınacak işlem yok')); this.sel.clear(); this.selectionChanged(); return; }
       case 'redo': { const l = this.doc.redo(); app.message(l ? t('Yinelendi: {l}', { l }) : t('Yinelenecek işlem yok')); return; }
       case 'zoomext': this.pushView(); this.r.zoomExtents(); return;
       case 'erase': {
         const ids = [...this.sel];
-        this.doc.deleteIds(t('{length} nesne silindi', { length: ids.length }), ids);
+        erasing(this.doc, ids, () => this.doc.deleteIds(t('{length} nesne silindi', { length: ids.length }), ids)); // OOPS için anımsanır
         this.sel.clear(); this.selectionChanged();
         app.message(t('{length} nesne silindi', { length: ids.length }));
         return;
@@ -993,6 +995,7 @@ export class Editor {
       if (SYSVARS.has(up)) { this.sysvarPrompt(up); return; }
       app.message(t('Bilinmeyen komut: "{cmd}"', { cmd: up }), true); return;
     }
+    if (!this._transRun) beginCommandUndo(this);
     this.tool = factory(this);
     this.tool.name = name;
     if (this.tool.autoRun) { this.tool.autoRun(); if (!this.tool) return; } // önceden seçili nesnelerle istemsiz biten komut (JOIN, AREA)
@@ -1057,7 +1060,7 @@ export class Editor {
 
   /** ZOOM Önceki için görünüm geçmişi (en çok 10) — Model ve her pafta ayrı listede (AutoCAD) */
   get viewStack() {
-    const k = this.app.inLayout ? 'L' + (this.app.layoutIndex ?? 0) : 'M';
+    const k = this.app.floating ? 'V' + this.app.floating.index : this.app.inLayout ? 'L' + (this.app.layoutIndex ?? 0) : 'M';
     return ((this.viewStacks ||= {})[k] ||= []);
   }
   pushView() {
@@ -1089,6 +1092,7 @@ export class Editor {
     this.clearHoverTimer(); this._hoverSnap = null;
     this.snapCycle = null;
     if (this.transStack?.length && !this._transRun) { resumeTransparent(this, msg); return; } // Ü1.3: dış komut sürer
+    endCommandUndo(this);
     this.app.onTool?.(null);
     this.app.prompt(t('Komut:'));
     SEL.endCommand(this); // Ü3.1: seçim kullanan komut bitti
@@ -1105,7 +1109,7 @@ export class Editor {
     if (!this._transRun) this._selCmd = false;
     SO.abort(this);
     if (this.lispSelect && !silent) { const r = this.lispSelect.resolve; this.lispSelect = null; r(null); }
-    if (this.tool) { this.tool.cancel?.(); this.tool = null; this.app.onTool?.(null); }
+    if (this.tool) { this.tool.cancel?.(); this.tool = null; this.app.onTool?.(null); if (!this._transRun) endCommandUndo(this); }
     this.clearHoverTimer(); this._hoverSnap = null;
     this.snapCycle = null;
     this.inputLock = null; // Ü1.5: açı geçersiz kılma / DYN kilitleri
@@ -1184,7 +1188,7 @@ export class Editor {
         return;
       }
       const p = this.parsePoint(str);
-      if (p && this.tool.onPoint) { this.tool.onPoint(p); this.pointDone(); this.refreshCursor(); this.r.request(); return; }
+      if (p && this.tool.onPoint) { this.givePoint(p); this.pointDone(); this.refreshCursor(); this.r.request(); return; }
       // Ü1.1: istem içinde yazılan komut adı etkin komutu iptal edip başka komut çalıştırmaz (AutoCAD: "Z ↵ E ↵"
       // ya da ÇİZGİ'de "E" seçili nesneleri silmemeli). Komut değiştirmek için önce Esc.
       if (/^[a-zA-ZçğıöşüÇĞİÖŞÜ]+$/.test(str)) {
@@ -1207,31 +1211,17 @@ export class Editor {
   }
 
   parsePoint(str) {
-    // Ü1.5: # öneki mutlak koordinat (DYN'de ikinci nokta göreli varsayıldığında); burada zaten mutlaktır
-    const s = normCoord(str.replace(/\s+/g, '').replace(/^#(?=[-+\d.*][^]*[,;<])/, ''));
-    if (s == null) return null;
+    // Söz dizimi: src/cmdline/coord.js. Ü1.5: # öneki mutlak koordinat (DYN'de ikinci nokta göreli varsayıldığında)
+    const s = str.replace(/\s+/g, '');
     const base = this.ptTool ? this.tool.base?.() : this.selWin?.a ?? SO.methodOf(this)?.pts?.at(-1); // Ü3.1: seçim penceresinde @ ilk köşeye göre
-    let m;
-    // * öneki: dünya koordinatı (UCS yok sayılır), AutoCAD gibi
-    const wcs = s.startsWith('*') || s.startsWith('@*');
-    const ss = s.replace('*', '');
-    const ua = wcs ? 0 : this.ucs?.a || 0;
-    const R = (v) => (wcs ? v : this.rotU(v)), A = (u) => (wcs ? u : this.toW(u));
-    // göreli 2B giriş 3B taban noktasında Z'yi korur (@dx,dy ≡ @dx,dy,0)
-    const bz = base && base.length > 2 && Number.isFinite(base[2]) ? [base[2]] : [];
-    if ((m = ss.match(/^@(-?[\d.]+)<(-?[\d.]+)$/))) {
-      const d = +m[1], u = TR.dir((+m[2] * Math.PI) / 180 + ua); const b = base || [0, 0]; // dir: 90° ve katlarında tam 0/±1
-      return [b[0] + d * u[0], b[1] + d * u[1], ...bz];
-    }
-    if ((m = ss.match(/^@(-?[\d.]+)[,;](-?[\d.]+)$/))) { const b = base || [0, 0]; const v = R([+m[1], +m[2]]); return [b[0] + v[0], b[1] + v[1], ...bz]; }
-    if ((m = ss.match(/^(-?[\d.]+)[,;](-?[\d.]+)$/))) return A([+m[1], +m[2]]);
-    // 3B nokta: x,y,z ve @dx,dy,dz (Z, UCS dönüşümünden etkilenmez); dönüş [x, y, z]
-    if ((m = ss.match(/^@(-?[\d.]+)[,;](-?[\d.]+)[,;](-?[\d.]+)$/))) { const b = base || [0, 0]; const v = R([+m[1], +m[2]]); return [b[0] + v[0], b[1] + v[1], (b[2] || 0) + +m[3]]; }
-    if ((m = ss.match(/^(-?[\d.]+)[,;](-?[\d.]+)[,;](-?[\d.]+)$/))) return [...A([+m[1], +m[2]]), +m[3]];
-    if ((m = ss.match(/^(-?[\d.]+)<(-?[\d.]+)$/))) { const d = +m[1], u = TR.dir((+m[2] * Math.PI) / 180); return A([d * u[0], d * u[1]]); }
-    if ((m = s.match(/^(-?[\d.]+)$/)) && base) { // eksi değer: ters yönde (AutoCAD)
-      // doğrudan mesafe girişi: imleç yönünde; Ü1.8: iz/polar yolundaysa yol boyunca, iz yolunda edinilen noktadan (AutoCAD)
-      const d = +m[1];
+    const c = parseCoord(s);
+    if (c) return coordPoint(c, { base: base || this.lastPoint, rot: (v) => this.rotU(v), toW: (u) => this.toW(u) }); // taban yoksa @ LASTPOINT'e göre (AutoCAD)
+    const d = base ? coordNum(s) : NaN;
+    if (Number.isFinite(d)) {
+      const bz = base.length > 2 && Number.isFinite(base[2]) ? [base[2]] : [];
+      // doğrudan mesafe girişi: imleç yönünde (eksi değer ters yönde); Ü1.8: iz/polar yolundaysa yol boyunca, iz yolunda edinilen noktadan (AutoCAD)
+      const lk = this.inputLock; // açı geçersiz kılma (<45): fare hiç oynamadıysa da yön kilittir
+      if (lk?.a != null && lk.tool === this.tool && lk.base && Math.abs(lk.base[0] - base[0]) < 1e-12 && Math.abs(lk.base[1] - base[1]) < 1e-12) return [base[0] + d * Math.cos(lk.a), base[1] + d * Math.sin(lk.a), ...bz];
       let ah = this.alignHit;
       // eski tabanda çözülmüş hizalama kullanılmaz (nokta kabulünden sonra fare kıpırdamadıysa) — AutoCAD hep geçerli tabandan ölçer
       if (ah && !(ah.base && Math.abs(ah.base[0] - base[0]) < 1e-12 && Math.abs(ah.base[1] - base[1]) < 1e-12)) ah = null;
@@ -1246,6 +1236,12 @@ export class Editor {
     return null;
   }
 
+  /** Son girilen nokta (LASTPOINT): çizim alanı başına ayrı; taban noktası olmayan istemde "@" ve "@dx,dy" bundan ölçülür */
+  get lastPoint() { return (this.app && LAST_POINT.get(this.doc.undoStack || this.doc)) || null; }
+  set lastPoint(p) { if (p && Number.isFinite(+p[0]) && Number.isFinite(+p[1])) LAST_POINT.set(this.doc.undoStack || this.doc, p.length > 2 && Number.isFinite(+p[2]) ? [+p[0], +p[1], +p[2]] : [+p[0], +p[1]]); }
+  /** Noktayı araca verir; nesne seçme istemi dışında son nokta olur (promptTool yakalama zincirinden çıkan kesin noktayı ayrıca yazar) */
+  givePoint(p, e) { if (activeSpec(this.tool)?.inputKind !== 'pick') this.lastPoint = p; this.tool.onPoint?.(p, e); }
+
   newEntityProps() {
     const L = this.currentLayer;
     if (!this.doc.layers.has(L)) this.doc.addLayer(L);
@@ -1255,7 +1251,15 @@ export class Editor {
   /** Geçerli ölçü stili (DIMSTYLE) — yeni ölçülere uygulanır */
   dimProps() {
     const s = this.app.dimStyle || {};
-    const h = s.txt || this.app.dimTextHeight || this.defaultTextHeight();
+    // stil yoksa ilk ölçünün yüksekliği bütün çizimde sürer (yakınlaştırma değişince ölçüler farklı boyda olmaz)
+    let h = s.txt || this.app.dimTextHeight;
+    if (!h) {
+      const n = this.doc.items.size, ref = DIM_REF.get(this.doc); // {id} ya da {none: nesne sayısı}: önizleme her karede bütün çizimi taramasın
+      let it = this.doc.items.get(ref?.id);
+      if (!it && ref?.none !== n) { for (const x of this.doc.items.values()) if (x.e._native && x.e._dimTxt > 0) { it = x; break; } DIM_REF.set(this.doc, it ? { id: it.id } : { none: n }); }
+      if (it) h = it.e._dimTxt;
+    }
+    h = h || this.defaultTextHeight();
     return { _dimTxt: h, _dimAsz: s.asz || h, _prec: s.prec ?? (this.doc.units === 4 ? 0 : 2), _aprec: s.aprec ?? 0, _dsep: s.dsep || ',', _tick: !!s.tick, _lfac: s.lfac || 1, _suffix: s.suffix || '', styleName: 'VOLTCAD' };
   }
 
@@ -1806,75 +1810,6 @@ const TOOLS = {
     return t;
   },
 
-  dimrad: (ed) => radDimTool(ed, 'rad'),
-  dimdia: (ed) => radDimTool(ed, 'dia'),
-
-  dimang: (ed) => {
-    const t = {
-      picking: () => !t.l1 || !t.l2,
-      prompt: i18n.t('AÇISAL ÖLÇÜ — 1. çizgiyi seçin'), l1: null, l2: null,
-      make(loc) {
-        const seg = (o) => { const e = o.e; return [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]]; };
-        const [a1, b1] = seg(t.l1), [a2, b2] = seg(t.l2);
-        const d1 = [b1[0] - a1[0], b1[1] - a1[1]], d2 = [b2[0] - a2[0], b2[1] - a2[1]];
-        const den = d1[0] * d2[1] - d1[1] * d2[0];
-        if (Math.abs(den) < 1e-12) return null;
-        const u = ((a2[0] - a1[0]) * d2[1] - (a2[1] - a1[1]) * d2[0]) / den;
-        const X = [a1[0] + d1[0] * u, a1[1] + d1[1] * u];
-        // kollar: tıklanan noktaların bulunduğu taraf
-        const arm = (a, b, click) => { const fa = Math.hypot(a[0] - X[0], a[1] - X[1]), fb = Math.hypot(b[0] - X[0], b[1] - X[1]); const far = fb >= fa ? b : a; const dir = [far[0] - X[0], far[1] - X[1]]; const s = (click[0] - X[0]) * dir[0] + (click[1] - X[1]) * dir[1] >= 0 ? 1 : -1; const L = Math.max(fa, fb) || 1; return { x: X[0] + (dir[0] / (Math.hypot(...dir) || 1)) * L * s, y: X[1] + (dir[1] / (Math.hypot(...dir) || 1)) * L * s }; };
-        const p1 = arm(a1, b1, t.l1.p), p2 = arm(a2, b2, t.l2.p);
-        return { type: 'DIMENSION', _native: true, _kind: 'ang', ...ed.newEntityProps(), ...ed.dimProps(), text: '', centerPoint: { x: X[0], y: X[1], z: 0 }, firstPoint: { ...p1, z: 0 }, arcPoint: { ...p2, z: 0 }, textPoint: { x: loc[0], y: loc[1], z: 0 } };
-      },
-      onPoint(p) {
-        if (!t.l1 || !t.l2) {
-          const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e.type === 'LINE');
-          if (id == null) { ed.app.message(i18n.t('Çizgi (LINE) seçin')); return; }
-          const o = { id, e: ed.doc.items.get(id).e, p };
-          if (!t.l1) { t.l1 = o; ed.setPrompt(i18n.t('AÇISAL ÖLÇÜ — 2. çizgiyi seçin')); return; }
-          t.l2 = o; ed.setPrompt(i18n.t('AÇISAL ÖLÇÜ — Ölçü yayının konumu'));
-          return;
-        }
-        const d = t.make(p); if (d) ed.doc.addEntities(i18n.t('Açısal ölçü'), [d]); else ed.app.message(i18n.t('Çizgiler paralel'), true);
-        ed.finishTool();
-      },
-      preview(ctx, r, c) { if (t.l1 && t.l2) { const d = t.make(c); if (d) previewEntity(ctx, r, ed, d); } },
-    };
-    return t;
-  },
-
-  dimarc: (ed) => {
-    const t = {
-      picking: () => !t.src,
-      prompt: i18n.t('YAY UZUNLUĞU ÖLÇÜSÜ — Yay seçin'), src: null,
-      make(p) {
-        const e = t.src, fl = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-        let a0 = e.startAngle, a1 = e.endAngle;
-        if (fl < 0) { const s = Math.PI - a1; a1 = Math.PI - a0; a0 = s; }
-        const c = { x: e.center.x * fl, y: e.center.y, z: 0 };
-        return { type: 'DIMENSION', _native: true, _kind: 'arclen', ...ed.newEntityProps(), ...ed.dimProps(), text: '', centerPoint: c,
-          firstPoint: { x: c.x + e.radius * Math.cos(a0), y: c.y + e.radius * Math.sin(a0), z: 0 }, arcPoint: { x: c.x + e.radius * Math.cos(a1), y: c.y + e.radius * Math.sin(a1), z: 0 }, textPoint: { x: p[0], y: p[1], z: 0 } };
-      },
-      onPoint(p) {
-        if (!t.src) { const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e.type === 'ARC'); if (id == null) { ed.app.message(i18n.t('Yay (ARC) seçin')); return; } t.src = ed.doc.items.get(id).e; ed.setPrompt(i18n.t('YAY UZUNLUĞU — Ölçü yayının konumu')); return; }
-        ed.doc.addEntities(i18n.t('Yay uzunluğu ölçüsü'), [t.make(p)]); ed.finishTool();
-      },
-      preview(ctx, r, c) { if (t.src) previewEntity(ctx, r, ed, t.make(c)); },
-    };
-    return t;
-  },
-
-  donut: (ed) => {
-    const st = ed.app.donut || (ed.app.donut = { din: 0, dout: +(ed.defaultTextHeight() * 2).toPrecision(2) });
-    const t = {
-      prompt: i18n.t('HALKA (iç {din}, dış {dout}) — Merkez noktası [İ<iç çap> / D<dış çap>] (Esc: bitir)', { din: fmt(st.din), dout: fmt(st.dout) }),
-      onValue(s) { const m = s.trim().toUpperCase().match(/^([İID])\s*([\d.,]+)$/); if (!m) return false; if (m[1] === 'D') st.dout = parseVal(m[2]); else st.din = parseVal(m[2]); ed.setPrompt(i18n.t('HALKA (iç {din}, dış {dout}) — Merkez noktası', { din: fmt(st.din), dout: fmt(st.dout) })); return true; },
-      onPoint(p) { if (!(st.dout > st.din)) { ed.app.message(i18n.t('Dış çap iç çaptan büyük olmalı'), true); return; } ed.doc.addEntities(i18n.t('Halka'), [donut(p[0], p[1], st.din, st.dout, ed.newEntityProps())]); },
-      preview(ctx, r, c) { previewEntity(ctx, r, ed, donut(c[0], c[1], st.din, st.dout, ed.newEntityProps())); },
-    };
-    return t;
-  },
-
   ucs: (ed) => {
     const t = {
       picking: () => !!t.obj,
@@ -1914,50 +1849,16 @@ const TOOLS = {
     return t;
   },
 
-  dimord: (ed) => {
-    const t = {
-      prompt: i18n.t('KOORDİNAT ÖLÇÜSÜ — Özellik noktası [O=orijin, şu an {ordOrigin},{ordOrigin2}]', { ordOrigin: fmt(ed.app.ordOrigin?.[0] ?? 0), ordOrigin2: fmt(ed.app.ordOrigin?.[1] ?? 0) }), f: null, setO: false,
-      base: () => t.f,
-      make(p) {
-        const o = ed.app.ordOrigin || [0, 0];
-        const axis = Math.abs(p[0] - t.f[0]) >= Math.abs(p[1] - t.f[1]) ? 'Y' : 'X';
-        return { type: 'DIMENSION', _native: true, _kind: 'ord', _axis: axis, ...ed.newEntityProps(), ...ed.dimProps(), text: '', basePoint: { x: o[0], y: o[1], z: 0 }, firstPoint: { x: t.f[0], y: t.f[1], z: 0 }, textPoint: { x: p[0], y: p[1], z: 0 } };
-      },
-      onValue(s) { if (/^[Oo]$/.test(s)) { t.setO = true; ed.setPrompt(i18n.t('KOORDİNAT ÖLÇÜSÜ — Yeni orijin noktası')); return true; } return false; },
-      onPoint(p) {
-        if (t.setO) { ed.app.ordOrigin = p; t.setO = false; ed.setPrompt(i18n.t('KOORDİNAT ÖLÇÜSÜ — Özellik noktası (orijin {x},{y})', { x: fmt(p[0]), y: fmt(p[1]) })); return; }
-        if (!t.f) { t.f = p; ed.setPrompt(i18n.t('KOORDİNAT ÖLÇÜSÜ — Kılavuz ucu (yatay → Y, düşey → X değeri)')); return; }
-        ed.doc.addEntities(i18n.t('Koordinat ölçüsü'), [t.make(p)]); t.f = null; ed.setPrompt(i18n.t('KOORDİNAT ÖLÇÜSÜ — Özellik noktası (Enter: bitir)'));
-      },
-      preview(ctx, r, c) { if (t.f) previewEntity(ctx, r, ed, t.make(c)); },
-    };
-    return t;
-  },
-
-  mview: (ed) => {
-    const t = {
-      prompt: i18n.t('GÖRÜNÜM PENCERESİ — İlk köşe'), pts: [],
-      base: () => t.pts[0],
-      onPoint(p) {
-        if (!t.pts.length) { t.pts.push(p); ed.setPrompt(i18n.t('GÖRÜNÜM PENCERESİ — Karşı köşe')); return; }
-        const a = t.pts[0];
-        const vp = { type: 'VIEWPORT', viewportCenter: { x: (a[0] + p[0]) / 2, y: (a[1] + p[1]) / 2, z: 0 }, width: Math.abs(p[0] - a[0]), height: Math.abs(p[1] - a[1]), status: 2, viewportId: 0 };
-        if (!(vp.width > 0 && vp.height > 0)) { ed.finishTool(); return; }
-        ed.finishTool();
-        ed.app.addViewport?.(vp);
-      },
-      preview(ctx, r, c) { if (t.pts.length) { const a = t.pts[0]; ctx.setLineDash([6, 4]); linePath(ctx, r, [a, [c[0], a[1]], c, [a[0], c[1]], a]); ctx.setLineDash([]); } },
-    };
-    return t;
-  },
+  // mview (GÖRÜNÜM PENCERESİ): src/ext/layoutcli.js
   vpscale: (ed) => ({
     picking: true,
     prompt: t('PENCERE ÖLÇEĞİ — Görünüm penceresinin içine tıklayın'),
     onPoint(p) { const vp = ed.viewportAt(p[0], p[1]); if (!vp) { ed.app.message(t('Pencere bulunamadı')); return; } ed.finishTool(); ed.app.viewportDialog?.(vp); },
   }),
 
-  dimlin: (ed) => dimTool(ed, false),
-  dimal: (ed) => dimTool(ed, true),
+  dimlin: (ed) => CD.linearDimTool(ed, false), dimal: (ed) => CD.linearDimTool(ed, true), // src/commands/dims.js
+  dimrad: (ed) => CD.radialDimTool(ed, 'rad'), dimdia: (ed) => CD.radialDimTool(ed, 'dia'),
+  dimang: CD.angularDimTool, dimarc: CD.arcLengthDimTool, dimord: CD.ordinateDimTool, donut: CD.donutTool,
 
   // matchprop (ÖZELLİK EŞLE): src/ext/geomtools.js — Ayarlar (A) seçeneği ve pencere ile hedef seçimiyle
 };
@@ -2075,67 +1976,6 @@ function constraintTool(ed, type) {
       ed.doc.addConstraint({ type, a: { id: t.a.id, k: t.a.k || undefined }, b: { id: s.id, k: s.k || undefined } });
       ed.sel.clear(); ed.selectionChanged();
       ed.finishTool((ed.doc.lastSolveError > 1e-6 ? i18n.t('{name} kısıtlaması eklendi — uyarı: kısıtlamalar tam sağlanamadı (çelişki olabilir)', { name: NAMES[type] }) : i18n.t('{name} kısıtlaması eklendi', { name: NAMES[type] })));
-    },
-  };
-  return t;
-}
-
-function radDimTool(ed, kind) {
-  const nm = kind === 'rad' ? i18n.t('YARIÇAP') : i18n.t('ÇAP');
-  const t = {
-    picking: () => !t.src,
-    prompt: i18n.t('{nm} ÖLÇÜSÜ — Daire veya yay seçin', { nm }), src: null,
-    make(p) {
-      const e = t.src;
-      const fl = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-      const c = { x: e.center.x * fl, y: e.center.y, z: 0 };
-      return { type: 'DIMENSION', _native: true, _kind: kind, ...ed.newEntityProps(), ...ed.dimProps(), text: '', centerPoint: c, arcPoint: { x: p[0], y: p[1], z: 0 }, radius: e.radius };
-    },
-    onPoint(p) {
-      if (!t.src) {
-        const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e.type === 'CIRCLE' || it.e.type === 'ARC');
-        if (id == null) { ed.app.message(i18n.t('Daire veya yay seçin')); return; }
-        t.src = ed.doc.items.get(id).e; ed.setPrompt(i18n.t('{nm} ÖLÇÜSÜ — Ölçü çizgisi / yazı konumu', { nm })); return;
-      }
-      ed.doc.addEntities(i18n.t('{name} ölçüsü', { name: nm.toLowerCase() }), [t.make(p)]); ed.finishTool();
-    },
-    preview(ctx, r, c) { if (t.src) previewEntity(ctx, r, ed, t.make(c)); },
-  };
-  return t;
-}
-
-function dimTool(ed, aligned) {
-  const name = aligned ? i18n.t('HİZALI ÖLÇÜ') : i18n.t('DOĞRUSAL ÖLÇÜ');
-  const t = {
-    prompt: i18n.t('{name} — 1. uzatma çizgisi başlangıcı', { name }), pts: [],
-    base: () => t.pts.at(-1),
-    make(c) {
-      const [p1, p2] = t.pts;
-      let rot = 0;
-      if (!aligned) {
-        // UCS eksenlerine göre yatay/düşey karar (UCS yoksa dünya)
-        const [q1, q2, cc] = [p1, p2, c].map((q) => ed.toU(q));
-        const mx = (q1[0] + q2[0]) / 2, my = (q1[1] + q2[1]) / 2;
-        const outX = cc[0] < Math.min(q1[0], q2[0]) || cc[0] > Math.max(q1[0], q2[0]);
-        const outY = cc[1] < Math.min(q1[1], q2[1]) || cc[1] > Math.max(q1[1], q2[1]);
-        rot = (outX && !outY ? Math.PI / 2 : !outX && outY ? 0 : Math.abs(cc[1] - my) >= Math.abs(cc[0] - mx) ? 0 : Math.PI / 2) + (ed.ucs?.a || 0);
-      }
-      const h = ed.app.dimTextHeight || ed.defaultTextHeight();
-      return {
-        type: 'DIMENSION', _native: true, ...ed.newEntityProps(), dimensionType: aligned ? 1 : 0, rotationAngle: rot,
-        subDefinitionPoint1: { x: p1[0], y: p1[1], z: 0 }, subDefinitionPoint2: { x: p2[0], y: p2[1], z: 0 }, definitionPoint: { x: c[0], y: c[1], z: 0 },
-        text: '', ...ed.dimProps(),
-      };
-    },
-    onPoint(p) {
-      t.pts.push(p);
-      if (t.pts.length === 1) ed.setPrompt(i18n.t('{name} — 2. uzatma çizgisi başlangıcı', { name }));
-      else if (t.pts.length === 2) ed.setPrompt(i18n.t('{name} — Ölçü çizgisi konumu', { name }));
-      else { ed.doc.addEntities(i18n.t('Ölçü'), [t.make(p)]); t.pts = []; ed.setPrompt(i18n.t('{name} — 1. uzatma çizgisi başlangıcı (Enter: bitir)', { name })); }
-    },
-    preview(ctx, r, c) {
-      if (t.pts.length === 1) linePath(ctx, r, [t.pts[0], c]);
-      if (t.pts.length === 2) previewEntity(ctx, r, ed, t.make(c));
     },
   };
   return t;

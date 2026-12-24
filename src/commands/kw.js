@@ -157,6 +157,16 @@ export const KW = {
   multiplePts: { key: 'Multiple', en: 'Multiple points', tr: 'Çoklu nokta' },
   // MATCHPROP
   settings: { key: 'Settings', tr: 'Ayarlar' },
+  // DIMLINEAR … DIMORDINATE
+  dimMtext: { key: 'Mtext', tr: 'Mtext' },
+  dimText: { key: 'Text', tr: 'yaZı' },
+  dimHor: { key: 'Horizontal', tr: 'YATay' },
+  dimVer: { key: 'Vertical', tr: 'Düşey' },
+  dimRot: { key: 'Rotated', tr: 'döndüRülmüş' },
+  dimQuad: { key: 'Quadrant', tr: 'Çeyrek' },
+  dimXdatum: { key: 'Xdatum', tr: 'X koordinatı' },
+  dimYdatum: { key: 'Ydatum', tr: 'Y koordinatı' },
+  dimOrigin: { key: 'Origin', tr: 'Orijin' },
 };
 
 /** Komutların istemlerinde birlikte görünen seçenek kümeleri (çakışma testi ve belge için) */
@@ -196,4 +206,7 @@ export const KW_SETS = {
   AREA: [[KW.object, KW.add, KW.subtract], [KW.object, KW.subtract], [KW.object, KW.add], [KW.arc, KW.length, KW.undo, KW.total]],
   DIST: [[KW.multiplePts], [KW.arc, KW.close, KW.length, KW.undo, KW.total]],
   MATCHPROP: [[KW.settings]],
+  DIMLINEAR: [[KW.dimMtext, KW.dimText, KW.dimHor, KW.dimVer, KW.dimRot]],
+  DIMANGULAR: [[KW.dimMtext, KW.dimText, KW.dimQuad]],
+  DIMORDINATE: [[KW.dimMtext, KW.dimText, KW.dimXdatum, KW.dimYdatum], [KW.dimOrigin]],
 };

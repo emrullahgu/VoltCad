@@ -303,6 +303,7 @@ function startOverride(ed, o) {
   sync(ed);
   const tt = ed.tool;
   if (!tt?.onPoint) return false;
+  if (!st.chain && tt.onSnapOverride?.(o)) { setOv(ed, null); return true; } // CIRCLE 2N/3N + TAN
   hookTool(ed, tt);
   if (o.filter) {
     if (st.chain?.type === 'filter') st.chain.f = o.filter; else st.chain = { type: 'filter', f: o.filter, acc: {}, up: st.chain };

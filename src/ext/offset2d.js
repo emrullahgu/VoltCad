@@ -138,7 +138,7 @@ export function offsetTool(ed) {
       case 'dist2': return prompt(ed, tt, t('İkinci noktayı belirtin'), { title: t('ÖTELE') });
       case 'erase': return prompt(ed, tt, t('Öteledikten sonra kaynak nesne silinsin mi?'), { title: t('ÖTELE'), keywords: kw, default: S.erase ? 'yes' : 'no', inputKind: 'keyword' });
       case 'layer': return prompt(ed, tt, t('Ötelenen nesnelerin katman seçeneğini girin'), { title: t('ÖTELE'), keywords: kw, or: false, default: S.layer === 'current' ? 'current' : 'source', inputKind: 'keyword' });
-      case 'pick': return prompt(ed, tt, t('Ötelenecek nesneyi seçin'), { title: t('ÖTELE ({v})', { v: distText() }), keywords: kw, default: 'exit' });
+      case 'pick': return prompt(ed, tt, t('Ötelenecek nesneyi seçin'), { title: t('ÖTELE ({v})', { v: distText() }), keywords: kw, default: 'exit', inputKind: 'pick' });
       default: {
         const what = S.through ? t('Geçiş noktasını belirtin') : t('Ötelenecek tarafta bir nokta belirtin');
         return prompt(ed, tt, what, { title: t('ÖTELE ({v}{v2})', { v: distText(), v2: tt.multiple ? t(', Çoklu') : '' }), keywords: kw, ...(tt.multiple ? { defaultText: t('sonraki nesne') } : { default: 'exit' }) });

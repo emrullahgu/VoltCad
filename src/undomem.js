@@ -225,6 +225,7 @@ export function combineOps(doc, ops, label = null) {
     label: lbl, changes: [], ops: list,
     hooks: {
       bytes,
+      veto: () => { for (const o of list) { const why = o.hooks?.veto?.(); if (why) return why; } return null; }, // document.js undo
       undo: () => { for (let i = list.length - 1; i >= 0; i--) { const o = list[i]; doc._applyChanges([...o.changes].reverse(), 'before'); o.hooks?.undo?.(); } },
       redo: () => { for (const o of list) { doc._applyChanges(o.changes, 'after'); o.hooks?.redo?.(); } },
     },
@@ -261,6 +262,36 @@ export function undoEnd(doc) {
   return op;
 }
 
+/** Adımdaki bütün değişiklikler (birleşik adımlar düzleştirilir) */
+export function* eachChange(op) {
+  yield* op?.changes || [];
+  for (const o of op?.ops || []) yield* eachChange(o);
+}
+
+/**
+ * top adımından sonra eklenen adımları tek adıma çevirir (src/cmdundo.js: bir komut = bir geri alma adımı).
+ * Kancasız adımların değişiklikleri düz listede toplanır; kancalı adım varsa combineOps kullanılır. Yığın değiştiyse, top
+ * artık yığında değilse ya da arada işaret (Mark) varsa dokunulmaz. Dönüş: birleşik adım | null
+ */
+export function mergeSince(doc, stack, top) {
+  const st = doc?.undoStack;
+  if (!st || st !== stack) return null;
+  const start = top ? st.lastIndexOf(top) + 1 : 0;
+  if ((top && !start) || st.length - start < 2) return null;
+  const ops = st.slice(start);
+  if (ops.slice(0, -1).some((o) => o[MARK])) return null;
+  const names = [...new Set(ops.map((o) => o.label).filter(Boolean))];
+  const label = names.length > 3 ? `${names.slice(0, 3).join(', ')} …` : names.join(', ');
+  const op = ops.some((o) => o.hooks) ? combineOps(doc, ops, label) : { label, changes: ops.flatMap((o) => o.changes), hooks: null };
+  if (ops.at(-1)[MARK]) op[MARK] = true;
+  // toplam önbelleği yerinde güncellenir: çok parçalı komutlardan oluşan uzun betikte yığın her komutta baştan toplanmasın
+  const c = totals.get(doc), n = st.length, valid = c && c.stack === st && c.len === n && c.top === st[n - 1];
+  const was = valid ? ops.reduce((s, o) => s + opBytes(o), 0) : 0;
+  st.splice(start, ops.length, op);
+  if (valid) { c.total += opBytes(op) - was; c.len = st.length; c.top = op; }
+  return op;
+}
+
 // ---------------- Mark / Back / sayı ----------------
 /** UNDO Mark: geçerli konuma işaret koyar (en üstteki adım; yığın boşsa "en baş") */
 export function undoMark(doc) {
@@ -281,17 +312,17 @@ export function hasMark(doc) {
 export function undoBack(doc) {
   if (isGroupOpen(doc)) undoEnd(doc);
   const labels = [];
-  let mark = false;
+  let mark = false, blocked = null;
   for (;;) {
     const st = doc.undoStack;
     const top = st[st.length - 1];
     if (!top) { mark = baseMarks.get(doc) === st; baseMarks.delete(doc); break; }
     if (top[MARK]) { delete top[MARK]; mark = true; break; }
     const l = doc.undo();
-    if (l == null) break;
+    if (l == null) { blocked = doc.undoBlocked || null; break; }
     labels.push(l);
   }
-  return { count: labels.length, labels, mark };
+  return { count: labels.length, labels, mark, ...(blocked ? { blocked } : {}) };
 }
 
 /** UNDO <sayı>: n adım geri alır (açık grup önce kapatılır). Dönüş: geri alınan adım etiketleri. */
@@ -378,11 +409,11 @@ export async function runUndoTokens(doc, next, docs = [doc]) {
   const o = parseUndoOption(tok);
   if (!o) throw new Error(t('UNDO: geçersiz seçenek "{opt}"', { opt: tok }));
   switch (o.kind) {
-    case 'number': { const l = undoNumber(doc, o.n); return l.length ? t('Geri alındı: {list}', { list: l.join(', ') }) : t('Geri alınacak işlem yok'); }
+    case 'number': { const l = undoNumber(doc, o.n); return l.length ? t('Geri alındı: {list}', { list: l.join(', ') }) : doc.undoBlocked || t('Geri alınacak işlem yok'); }
     case 'begin': undoBegin(doc); return t('Geri alma grubu başladı');
     case 'end': { const op = undoEnd(doc); return op ? t('Geri alma grubu kapandı: {label}', { label: op.label }) : t('Geri alma grubu kapandı'); }
     case 'mark': undoMark(doc); return t('İşaret konuldu');
-    case 'back': { const r = undoBack(doc); return (r.mark ? tn('{n} adım geri alındı (işarete kadar)', r.count) : tn('{n} adım geri alındı (işaret yok: tümü)', r.count)); }
+    case 'back': { const r = undoBack(doc); if (r.blocked) return r.blocked; return (r.mark ? tn('{n} adım geri alındı (işarete kadar)', r.count) : tn('{n} adım geri alındı (işaret yok: tümü)', r.count)); }
     case 'auto': { const v = parseOnOff(await next()); if (v != null) undoSettings.auto = v; return (undoSettings.auto ? t('UNDO Auto açık (her komut zaten tek geri alma adımıdır)') : t('UNDO Auto kapalı (her komut zaten tek geri alma adımıdır)')); }
     case 'control': {
       const t2 = await next();

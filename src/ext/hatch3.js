@@ -99,7 +99,7 @@ function drawPreview(ctx, r, pv, { color = '#ffb020', alpha = 0.18, dash = null 
 }
 
 // ================================================================ TARA aracı (canlı önizlemeli)
-const boundaryOk = (it) => it && (((it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1)) || it.e.type === 'CIRCLE' || !!registry.hatchBoundaryOk?.(it.e));
+export const boundaryOk = (it) => it && (((it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1)) || it.e.type === 'CIRCLE' || !!registry.hatchBoundaryOk?.(it.e));
 
 /** Taramanın sınır nesnelerinin kimlikleri (HPDRAWORDER 3/4): seçilen nesneler + bölge sınırına oturan nesneler */
 export function boundaryIdsFor(doc, ents, pickedIds = []) {
@@ -160,14 +160,17 @@ export function hatchTool(ed) {
     onPoint(p) {
       if (phase) return;
       clearHover();
-      const id = ed.hitTest(p[0], p[1], ed.tol(5), boundaryOk);
-      if (id != null) {
+      const pickObj = (px) => {
+        const id = ed.hitTest(p[0], p[1], ed.tol(px), boundaryOk);
+        if (id == null) return false;
         if (picked.has(id)) { picked.delete(id); ed.sel.delete(id); } else { picked.add(id); ed.sel.add(id); }
-        ed.selectionChanged?.(); refresh(); return;
-      }
+        ed.selectionChanged?.(); refresh(); return true;
+      };
+      if (pickObj(2)) return; // tam çizginin üstü: nesne; yakını iç noktadır (ekranda ince duvar bandı nesne sayılıp bütün evi doldurmasın)
       const ring = registry.ringFinder ? registry.ringFinder(ed, p, 'hatch') : null;
       const reg = ring ? null : regionAt(p[0], p[1]);
       const outer = ring || reg?.outer;
+      if (!outer && pickObj(5)) return;
       if (!outer) { msg(ed, t('Kapalı sınır bulunamadı (açıklık varsa T ile boşluk toleransı — HPGAPTOL — verin)'), true); return; }
       let islands = reg?.islands || [];
       if (ring) { const rr = regionAt(p[0], p[1]); if (rr?.islands?.length && rr.outer?.length === ring.length) islands = rr.islands; }
