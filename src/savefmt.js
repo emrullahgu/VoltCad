@@ -100,6 +100,7 @@ const list = (o, max = 6) => { const e = Object.entries(o || {}); return e.slice
 export function lossLines(rep = {}) {
   const lost = [], changed = [];
   if (Object.keys(rep.lost || {}).length) lost.push(t('Yazılmayan nesneler: {list}', { list: list(rep.lost) }));
+  if (Object.keys(rep.objs || {}).length) changed.push(t('Yazılamayan çizim verisi: {list}', { list: list(rep.objs) }));
   if (rep.layouts) lost.push(t('Paftalar bu biçimde yazılmaz (yalnız model uzayı): {n}', { n: rep.layouts }));
   if (rep.images) lost.push(t('Altlık resimler yalnız .vcad dosyasında saklanır: {n}', { n: rep.images }));
   if (Object.keys(rep.converted || {}).length) changed.push(t('Başka nesneye dönüştürülenler: {list}', { list: list(rep.converted) }));

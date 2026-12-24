@@ -4,7 +4,7 @@
 // Sistem değişkeni: DXFPASS (1: bilinmeyen veri DXF 2004 kaydına yazılır, 0: yazılmaz — .vcad etkilenmez).
 import {
   registerCommand, registerAction, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerNativeHook,
-  registerSysvar, getHost, registry, registerDocState,
+  registerSysvar, getSysvar, getHost, registry, registerDocState,
 } from '../ext-api.js';
 import { applyPassthrough, writePassEntity, passFinalize, passOptions, passSummary, tagsToXdataValues, lastWriteStats, passUnmodified, resolvePtr } from '../dxfpass.js';
 import { writeNativeRec, nativeFinalize } from '../dxf/nativerec.js';
@@ -12,6 +12,7 @@ import { resetHandleSeed, contentHash, normHandle } from '../dxfident.js';
 import { parseXdataValues } from '../dxfcompat.js';
 import { t, tn } from '../i18n.js';
 
+passOptions.mleader = () => getSysvar('MLEADERDXF', 1) === 1;
 const PREF = 'voltcad.dxfpass';
 try { if (globalThis.localStorage?.getItem(PREF) === '0') passOptions.enabled = false; } catch { /* depolama yok */ }
 

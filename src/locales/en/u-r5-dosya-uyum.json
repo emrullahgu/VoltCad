@@ -1,0 +1,5 @@
+{
+  "yazılamayan çizim verisi: {list}": "drawing data that cannot be written: {list}",
+  "Yazılamayan çizim verisi: {list}": "Drawing data that cannot be written: {list}",
+  "Çizim tam yeniden yazılırsa kaybolan çizim verisi: {list}": "Drawing data lost if the drawing is fully rewritten: {list}"
+}

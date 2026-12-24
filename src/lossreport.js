@@ -6,7 +6,7 @@
 import { contextsKept, contextsLost } from './dxf/annoctx.js';
 import { tess, I } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
-import { passOptions, rawHasData, passUnmodified, dynInsertKept, isForeignPass, rawBodyOf } from './dxfpass.js';
+import { passOptions, rawHasData, passUnmodified, dynInsertKept, isForeignPass, rawBodyOf, mleaderBodyOf } from './dxfpass.js';
 import { nativeKept } from './dxf/nativerec.js'; // Ü2.10b
 import { imageWritable, invertedLoss } from './raster/dxfimage.js'; // Ü2.4
 import { customInfo } from './proxy/custom.js';
@@ -111,6 +111,7 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
     }
     if (t === 'ACAD_PROXY_ENTITY') { bump(r.lost, t); continue; } // ham verisi olmayan proxy (okunamayan DWG kaydı)
     if (t === 'ACAD_TABLE') { tableDrawable(e) ? bump(r.converted, t) : bump(r.lost, t); continue; }
+    if (!dwg && mleaderNative && pass && p?.ml && mleaderBodyOf(e, doc)) { bump(r.kept, t); continue; } // dosya uyumu: kendi kaydıyla
     if ((t === 'MULTILEADER' || t === 'MLEADER') && !(mleaderNative && e._ml && !e._xf)) { bump(r.converted, t); continue; }
     if (p?.rec && nativeKept(e, dwg)) { if (!SAME.has(t)) bump(r.kept, t); continue; } // Ü2.10b: LEADER, MLINE, ölçüler kendi kaydıyla
     if (dwg && t === 'ARC_DIMENSION') { bump(r.converted, t); continue; }
@@ -128,12 +129,22 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
     add(doc?._passNod?.objs); for (const e of allEntities(doc)) { add(e._pass?.objs); add(e._pass?.own?.objs); }
     if (seen.size) r.lost.ACAD_PROXY_OBJECT = (r.lost.ACAD_PROXY_OBJECT || 0) + seen.size;
   }
+  if (!patch) r.objs = objectLoss(doc, { pass, dwg });
   if (pass && doc?._passNod?.keys) r.nod = Object.keys(doc._passNod.keys).length;
   return r;
+}
+
+/** Dosya uyumu: tam yeniden yazımda taşınamayan OBJECTS / tablo kayıtları, tür tür {TÜR: adet} (varlığa bağlı olanlar xdict'te sayılır) */
+export function objectLoss(doc, { pass = true, dwg = false } = {}) {
+  const nat = doc?._nat, o = { ...(nat?.lostObj || {}) };
+  if ((!pass || dwg) && nat?.sty) for (const r of Object.values(nat.sty.objs)) { const t = String(r[0][1]).trim(); if (!/^DICTIONARY$/i.test(t)) bump(o, t); }
+  const gone = (nat?.emptyLays || []).filter((n) => !(doc.layouts || []).some((l) => l.name === n)).length - ((doc?.layouts || []).length ? 0 : 1); // paftasız çizime yazıcı bir boş pafta koyar
+  if (gone > 0) o.LAYOUT = gone;
+  return o;
 }
 
 const sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
 /** Raporda kullanıcıya gösterilecek bir şey var mı */
 export const openHasIssues = (r) => r?.total > 0;
-export const saveHasIssues = (r) => !!r && (sum(r.lost) + sum(r.converted) + r.xdict + r.xdata + (r.dyn || 0) + (r.tblLost || 0)) > 0;
+export const saveHasIssues = (r) => !!r && (sum(r.lost) + sum(r.converted) + r.xdict + r.xdata + (r.dyn || 0) + (r.tblLost || 0) + sum(r.objs)) > 0;
 export const totalOf = sum;

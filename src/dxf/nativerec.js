@@ -9,6 +9,7 @@ import { transformEntity } from '../document.js';
 import { contentHash } from '../dxfident.js';
 import { recodeBody } from '../proxy/data.js';
 import { STANDARD_MLSTYLE, mlineVertexPairs, mlineStyleOf, mlineStylePairs, mlineStyleFromPairs } from '../mline.js';
+import { stylePtr } from './styledicts.js'; // dosya uyumu: stil sözlükleri
 import { retextDim, isAngularDim } from '../dimblock.js';
 import { dimStyleRecords, dimStylePairs, DXF_CODES } from '../dimstyle.js';
 
@@ -424,6 +425,7 @@ export function symbolHandle(h, w) {
   const [tab, name] = s, nu = up(name), eu = up(w.enc ? w.enc(name) : name);
   if (tab === 'MLINESTYLE') return mlineStyles(w).get(nu) ?? null;
   if (tab === 'SCALE') return scaleHandles(w).get(nu) ?? null;
+  if (tab[0] === '*') return stylePtr(h, w);
   const c = (w._symCache ||= new Map()), key = tab + '|' + nu;
   if (c.has(key)) return c.get(key);
   const { s: a, e: b } = w.tableRange(tab);

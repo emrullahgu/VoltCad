@@ -51,6 +51,7 @@ registerDxfFinalizer((w) => {
       const bits = [];
       if (totalOf(r.lost)) bits.push(t('kaybolan: {list}', { list: list(r.lost) }));
       if (totalOf(r.converted)) bits.push(t('dönüştürülen: {list}', { list: list(r.converted) }));
+      if (totalOf(r.objs)) bits.push(t('yazılamayan çizim verisi: {list}', { list: list(r.objs) }));
       if (r.xdict) bits.push(tn('{n} uzantı sözlüğü atıldı (nesne değişti)', r.xdict, { n: r.xdict }));
       if (r.xdata) bits.push(tn('{n} nesnenin XDATA\'sı yazılmadı (DXFPASS = 0)', r.xdata, { n: r.xdata }));
       if (r.dyn) bits.push(tn('{n} dinamik bloğun parametreleri yazılamadı (blok statik kalır)', r.dyn, { n: r.dyn })); // u2-10a
@@ -83,6 +84,7 @@ function showReport() {
       pr?.mode === 'patch' ? h('p', {}, t('Kaynak yaması (son kayıt): {kept} nesne kaynaktan aynen, {changed} değişen, {added} yeni, {deleted} silinen; {foreign} tanınmayan kayıt aynen korundu.', { kept: pr.kept, changed: pr.changed, added: pr.added, deleted: pr.deleted, foreign: pr.foreign })) : null,
       patchMessage(pr) ? h('p', {}, patchMessage(pr)) : null,
       s.nod ? h('p', {}, tn('{n} kök sözlük girdisi (başka uygulama verisi, DATALINK, alt kayıt tanımları) korunur.', s.nod, { n: s.nod })) : null,
+      totalOf(s.objs) ? h('p', {}, t('Çizim tam yeniden yazılırsa kaybolan çizim verisi: {list}', { list: list(s.objs, 40) })) : null,
       s.xdict ? h('p', {}, tn('{n} nesnenin uzantı sözlüğü atılır (nesne değişti).', s.xdict, { n: s.xdict })) : null,
       s.xdata ? h('p', {}, tn('{n} nesnenin XDATA\'sı yazılmaz (DXFPASS = 0).', s.xdata, { n: s.xdata })) : null,
       s.dyn ? h('p', {}, tn('{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD\'de statik olur. Dinamik blokları korumak için çizimi AutoCAD\'de DXF olarak kaydedip VoltCad\'de o DXF ile çalışın.', s.dyn, { n: s.dyn })) : null,
