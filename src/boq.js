@@ -7,6 +7,7 @@ import { registry as EXT } from './ext-api.js';
 import { tOut, N_, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ, csvDec } from './csvout.js';
 import { toOut, srcOut } from './i18nout.js';
+import { round } from './report-round.js';
 
 /** Dinamik sembollerin metraj adları (ad — durum): adlar Türkçe saklanır, belgeye bu anahtarlarla çevrilir (srcOut) */
 export const DYN_ITEMS = [
@@ -79,7 +80,7 @@ export function projectBoq(list, doc = null, src = null) {
 
 export function boqCsv(b) {
   const head = [tOut('Grup'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Not')];
-  const f = (v) => (typeof v === 'number' ? String(+v.toFixed(3)).replace('.', csvDec()) : v);
+  const f = (v) => (typeof v === 'number' ? String(round(v, 3)).replace('.', csvDec()) : v);
   const lines = [head, ...b.rows.map((r) => [r.grp, r.item, f(r.qty), r.unit, r.note || '']), [], ...b.notes.map((n) => [tOut('Not'), n])];
   return '﻿' + lines.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }

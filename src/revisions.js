@@ -12,14 +12,14 @@
 //      değişiklik listesi PDF'e (buildRevisionPdf) ya da rapor kitabına (revisionChangeRows kaynağı) çıkar.
 // Bulut + antet satırları tek geri alma adımıdır (planRevision → per: belge → değişiklikler; çağıran commitAcross ile uygular).
 // EPLAN revizyon yönetimi fikri (tamamlanmış revizyon, sayfa revizyon indeksi, en yüksek indeks) esas alındı; kod / biçim alınmadı.
-import { revcloudEntities, describeChange, entityLabel, KIND_LABEL, KINDS, summaryText, statsOf, fmtValue, compareDocs } from './compare.js';
+import { revcloudEntities, describeChange, entityLabel, KIND_LABEL, kindLabelOut, KINDS, summaryText, statsOf, fmtValue, compareDocs } from './compare.js';
 import { PdfDoc } from './pdfdoc.js';
 import {
   revisionRowEntity, revisionHeaderEntity, titleBlocksOf, bindRevAttr, REV_ROW_TAGS, revCustomName, REV_CURRENT_PROP, TB_H, REV_ROW_H,
   REV_ROW_BLOCK, REV_HEAD_BLOCK,
 } from './titleblock.js';
 import { t, tOut, tnOut, numLocale, getOutLang } from './i18n.js';
-import { toOut, dateOut } from './i18nout.js';
+import { dateOut, todayIso } from './i18nout.js';
 
 export const REV_LAYER = 'REVİZYON';
 export const REV_LAYER_COLOR = '#ff0000';
@@ -172,8 +172,8 @@ export function makeRevision(o = {}) {
   const stats = o.res ? (o.res.stats || statsOf(o.res)) : null;
   return {
     id: o.id || newRevId(t), seq: o.seq ?? null, rev: checkRevIndex(o.rev),
-    date: str(o.date).trim().slice(0, 32) || new Date(t).toLocaleDateString(numLocale(getOutLang())),
-    desc: str(o.desc).slice(0, 400), by: str(o.by).slice(0, 60), checked: str(o.checked).slice(0, 60), approved: str(o.approved).slice(0, 60),
+    date: str(o.date).trim().slice(0, 32) || todayIso(new Date(t)),
+    desc: str(o.desc), by: str(o.by), checked: str(o.checked), approved: str(o.approved),
     base: o.base ? { id: str(o.base.id), name: str(o.base.name), t: +o.base.t || null } : null,
     t, stats, summary: o.res ? summaryText(o.res) : '',
     changes: rows.slice(0, MAX_CHANGE_ROWS), truncated: Math.max(0, rows.length - MAX_CHANGE_ROWS),
@@ -187,15 +187,15 @@ export function normalizeRevision(r) {
   let rev;
   try { rev = checkRevIndex(r.rev); } catch { return null; }
   const changes = (Array.isArray(r.changes) ? r.changes : []).filter(isObj).slice(0, MAX_CHANGE_ROWS).map((c) => ({
-    n: +c.n || 0, kind: KINDS.includes(c.kind) ? c.kind : 'modified', kindLabel: str(c.kindLabel), object: str(c.object).slice(0, 200), layer: str(c.layer).slice(0, 255),
-    xy: str(c.xy).slice(0, 60), detail: str(c.detail).slice(0, 600), group: ['entity', 'layer', 'block', 'panel'].includes(c.group) ? c.group : 'entity',
+    n: +c.n || 0, kind: KINDS.includes(c.kind) ? c.kind : 'modified', kindLabel: str(c.kindLabel), object: str(c.object), layer: str(c.layer),
+    xy: str(c.xy), detail: str(c.detail), group: ['entity', 'layer', 'block', 'panel'].includes(c.group) ? c.group : 'entity',
   }));
   return {
-    id: str(r.id) || newRevId(+r.t || Date.now()), seq: Number.isInteger(r.seq) ? r.seq : null, rev, date: str(r.date).slice(0, 32), desc: str(r.desc).slice(0, 400),
-    by: str(r.by).slice(0, 60), checked: str(r.checked).slice(0, 60), approved: str(r.approved).slice(0, 60),
+    id: str(r.id) || newRevId(+r.t || Date.now()), seq: Number.isInteger(r.seq) ? r.seq : null, rev, date: str(r.date).slice(0, 32), desc: str(r.desc),
+    by: str(r.by), checked: str(r.checked), approved: str(r.approved),
     base: isObj(r.base) ? { id: str(r.base.id), name: str(r.base.name), t: +r.base.t || null } : null,
     t: +r.t || 0, stats: isObj(r.stats) ? r.stats : null, summary: str(r.summary).slice(0, 400), changes, truncated: +r.truncated || 0,
-    sheets: Array.isArray(r.sheets) ? r.sheets.map(str).slice(0, 500) : [], clouds: +r.clouds || 0,
+    sheets: Array.isArray(r.sheets) ? r.sheets.map(str) : [], clouds: +r.clouds || 0,
   };
 }
 
@@ -289,9 +289,10 @@ export function planRevision(modelDoc, r, o = {}) {
 /** Rapor kaynağı satırları (tüm revizyonların değişiklikleri): [{rev, date, n, kind, object, layer, xy, detail}] */
 export function revisionChangeRows(list, { rev = null } = {}) {
   const out = [];
+  const labels = kindLabelOut();
   for (const r of list || []) {
     if (rev && r.rev !== rev) continue;
-    for (const c of r.changes || []) out.push({ rev: r.rev, date: r.date, n: c.n, kind: c.kindLabel || KIND_LABEL[c.kind] || c.kind, object: c.object, layer: c.layer, xy: c.xy, detail: c.detail });
+    for (const c of r.changes || []) out.push({ rev: r.rev, date: dateOut(r.date), n: c.n, kind: labels[c.kind] || c.kindLabel || c.kind, object: c.object, layer: c.layer, xy: c.xy, detail: c.detail });
   }
   return out;
 }
@@ -316,12 +317,13 @@ export async function buildRevisionPdf(r, meta = {}) {
     [tOut('Paftalar'), r.sheets?.length ? r.sheets.join(', ') : '—'],
     [tOut('Revizyon bulutu'), String(r.clouds || 0)],
   ]);
-  if (r.summary) D.para(r.summary, 10, { bold: true });
+  if (r.summary || r.stats) D.para(r.stats ? summaryText({ stats: r.stats }, { out: true }) : r.summary, 10, { bold: true });
   const s = r.stats;
+  const labels = kindLabelOut();
   if (s) {
     D.heading(tOut('Özet'), 2);
     D.table([{ t: tOut('Değişiklik'), w: 50 }, { t: tOut('Adet'), w: 20, align: 'right' }], [
-      ...KINDS.map((k) => ({ cells: [toOut(KIND_LABEL[k]), String(s[k] || 0)], colors: [RGB[k], null] })),
+      ...KINDS.map((k) => ({ cells: [labels[k], String(s[k] || 0)], colors: [RGB[k], null] })),
       [tOut('Katman farkı'), String(s.layers || 0)], [tOut('Blok tanımı farkı'), String(s.blocks || 0)], [tOut('Pano satırı farkı'), String(s.panelRows || 0)],
     ]);
   }
@@ -330,7 +332,7 @@ export async function buildRevisionPdf(r, meta = {}) {
   D.heading(tOut('Değişiklik listesi'), 2);
   if (r.changes?.length) {
     D.table([{ t: tOut('No'), w: 9, align: 'right' }, { t: tOut('Değişiklik'), w: 18 }, { t: tOut('Nesne'), w: 28 }, { t: tOut('Katman'), w: 22 }, { t: tOut('Konum (X; Y)'), w: 26 }, { t: tOut('Ayrıntı'), w: 71 }],
-      r.changes.slice(0, max).map((c) => ({ cells: [String(c.n), toOut(c.kindLabel || KIND_LABEL[c.kind] || c.kind), c.object, c.layer, c.xy, c.detail || '—'], colors: [null, RGB[c.kind] || null] })), { pt: 7.5 });
+      r.changes.slice(0, max).map((c) => ({ cells: [String(c.n), labels[c.kind] || c.kindLabel || c.kind, c.object, c.layer, c.xy, c.detail || '—'], colors: [null, RGB[c.kind] || null] })), { pt: 7.5 });
     const more = Math.max(0, r.changes.length - max) + (r.truncated || 0);
     if (more) D.para(tnOut('… {n} değişiklik daha listelenmedi.', more), 8);
   } else D.para(tOut('Değişiklik yok (ya da taban sürüm seçilmedi).'), 9);

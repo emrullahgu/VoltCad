@@ -124,6 +124,10 @@ Kaynaklar:
 
 Son fark projede (`lastDiff`) saklanır. XLSX ve PDF çıktısına "Metraj farkı" olarak eklenir; ayrıca CSV olarak kaydedilebilir.
 
+## Belge çıktıları
+
+PDF, Word ve XLSX'te birim fiyatlar dört ondalığa kadar, tutarlar iki ondalıkla gösterilir. PDF ve Word'de tüm farklı uyarılar listelenir. Dönem özeti Excel'de gerçek tarih hücreleri kullanır. Gün, ay ve yılın sırası belge diline bağlıdır.
+
 ## Formüllü XLSX
 
 `src/xlsx.js` yalnız değer yazar. `src/progress/xlsxf.js` aynı SpreadsheetML paketini (ECMA-376) yazar, ama hücreye **formülü (`<f>`) ve hesaplanmış değeri (`<v>`) birlikte** koyar. Çalışma kitabı "açılışta yeniden hesapla" (`calcPr fullCalcOnLoad`) işaretlidir. Formülleri yorumlamayan okuyucular (ör. VoltCAD'in kendi `readXlsx`'i) önbellek değerini görür. Formüller dosya içi dilde yazılır (İngilizce işlev adı, `,` ayırıcı); Excel Türkçe arayüzde `TOPLA` / `YUVARLA` diye gösterir.

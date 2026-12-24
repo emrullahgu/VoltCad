@@ -15,6 +15,13 @@ export function textW(s, pt, bold = false) { return (textUnits(s) / 1000) * pt /
 /** Satır kaydırma: satıra sığmayan sözcük bölünür, CJK metni karakterler arasından kırılır */
 export function wrap(s, pt, maxW, bold = false) { return wrapUnits(s, (maxW * PT / pt) * 1000 + 1e-6, bold ? 1.07 : 1); }
 
+// Tek satırlık üst/alt bilgi. Tam proje bilgisi belge gövdesinde yer alır.
+function runningText(text, pt, width) {
+  const s = String(text).replace(/\s+/g, ' ');
+  if (textW(s, pt) <= width) return s;
+  return wrap(s, pt, width - textW('…', pt))[0] + '…';
+}
+
 /** Yazı tipi belge kapatılırken belli olan metin (PdfDoc.render yerine koyar) */
 class LateText {
   constructor(t) { Object.assign(this, t); }
@@ -132,9 +139,10 @@ export class PdfDoc {
    * Tablo: cols = [{t: başlık, w: mm (oransal), align}], rows = [[...]] ; satır nesnesi {cells, bold, fill, color:[idx→'r g b']}
    * Sayfa sonunda bölünür, başlık yinelenir. Sütun genişlikleri içerik alanına ölçeklenir; sığmayan sözcük / tutar varsa dar sütun genişler (colfit.js).
    */
-  table(cols, rows, { pt = 8, head = true, zebra = true } = {}) {
+  table(cols, rows, { pt = 8, head = true, zebra = true, fixed = false, onPart } = {}) {
     const pad = 1.1, lh = pt / PT * 1.25;
-    let ws = fitColumns(cols, rows, { width: this.cw, pad: pad * 2 + 0.05, head, measure: (s, b) => textW(s, pt, b) });
+    let ws = fixed ? cols.map((c) => c.w * this.cw / cols.reduce((s, col) => s + col.w, 0))
+      : fitColumns(cols, rows, { width: this.cw, pad: pad * 2 + 0.05, head, measure: (s, b) => textW(s, pt, b) });
     if (this.rtl) { // Arapça belge: ilk sütun sağda, metin sağa yaslı
       ws = ws.slice().reverse();
       const rev = (a) => (a ? Array.from({ length: cols.length }, (_, i) => a[cols.length - 1 - i]) : a);
@@ -145,7 +153,7 @@ export class PdfDoc {
     const heightOf = (L) => Math.max(1, ...L.map((x) => x.length)) * lh + pad * 1.4;
     const pageH = () => this.H - this.mt - (this.header ? 6 : 0) - (this.mb + 6);
     const headL = head ? cellLines(cols.map((c) => c.t), true) : null, headH = headL ? heightOf(headL) : 0;
-    const drawPart = (L, { bold = false, fill = null, colors = null } = {}) => {
+    const drawPart = (L, { bold = false, fill = null, colors = null, index } = {}) => {
       const h = heightOf(L), top = this.y;
       if (fill) this.rect(this.ml, top - h, this.cw, h, fill);
       let x = this.ml;
@@ -162,6 +170,7 @@ export class PdfDoc {
       x = this.ml;
       for (let i = 0; i <= ws.length; i++) { this.line(x, top, x, top - h, 0.15); if (i < ws.length) x += ws[i]; }
       this.y -= h;
+      if (onPart && index != null) onPart(index, this.pageIndex, [this.ml, this.y, this.ml + this.cw, top]);
     };
     const topLine = () => this.line(this.ml, this.y, this.ml + this.cw, this.y, 0.3);
     const drawHead = () => { topLine(); if (headL) drawPart(headL, { bold: true, fill: '0.86 0.9 0.96' }); };
@@ -186,7 +195,7 @@ export class PdfDoc {
     drawHead();
     rows.forEach((r, i) => {
       const o = Array.isArray(r) ? { cells: r } : r;
-      drawRow(o.cells, { bold: o.bold, fill: o.fill || (zebra && i % 2 ? '0.97 0.975 0.98' : null), colors: o.colors });
+      drawRow(o.cells, { index: i, bold: o.bold, fill: o.fill || (zebra && i % 2 ? '0.97 0.975 0.98' : null), colors: o.colors });
     });
     this.y -= 2.5;
   }
@@ -199,7 +208,9 @@ export class PdfDoc {
     const N = this.pages.length, out = [];
     const num = (i) => tOut('Sayfa {i} / {n}', { i: i + 1, n: N });
     const late = (p) => p.filter((o) => o instanceof LateText).map((o) => o.s);
-    const texts = [...new Set([...this.pages.flatMap(late), ...(this.chrome ? [this.header, this.footer, num(0)] : [])].filter(needsFont))];
+    const header = this.chrome && this.header ? runningText(this.header, 8, this.cw) : '';
+    const footer = this.chrome && this.footer ? runningText(this.footer, 7.5, this.cw - textW(num(N - 1), 7.5) - 4) : '';
+    const texts = [...new Set([...this.pages.flatMap(late), header, footer, ...(this.chrome ? [num(0)] : [])].filter(needsFont))];
     const fonts = texts.length ? await PdfFonts.load(texts, { lang: this.lang }) : null;
     const rec = [];
     for (let i = 0; i < N; i++) {
@@ -207,9 +218,9 @@ export class PdfDoc {
       const extra = [];
       const save = this.ops; this.ops = extra; this._chromePage = i;
       if (this.chrome) {
-        if (this.header) { this.text(this.ml, this.H - this.mt + 1, this.header, 8, { color: '0.35 0.35 0.4' }); this.line(this.ml, this.H - this.mt - 0.5, this.W - this.mr, this.H - this.mt - 0.5, 0.2); }
+        if (header) { this.text(this.ml, this.H - this.mt + 1, header, 8, { color: '0.35 0.35 0.4' }); this.line(this.ml, this.H - this.mt - 0.5, this.W - this.mr, this.H - this.mt - 0.5, 0.2); }
         this.line(this.ml, this.mb - 2, this.W - this.mr, this.mb - 2, 0.2);
-        if (this.footer) this.text(this.ml, this.mb - 6, this.footer, 7.5, { color: '0.35 0.35 0.4' });
+        if (footer) this.text(this.ml, this.mb - 6, footer, 7.5, { color: '0.35 0.35 0.4' });
         this.text(this.W - this.mr, this.mb - 6, num(i), 7.5, { align: 'right', color: '0.35 0.35 0.4' });
       }
       this.ops = save; this._chromePage = undefined;

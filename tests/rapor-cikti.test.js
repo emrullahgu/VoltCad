@@ -18,8 +18,10 @@ import { defaultProgress, computeAll, progressCsv } from '../src/progress/model.
 import { buildProgressPdf } from '../src/progress/report.js';
 import { progressXlsx } from '../src/progress/workbook.js';
 import { computeCost, costCsv, defaultState } from '../src/boqcost.js';
-import { buildIndexPdf, indexRows, placeFiles } from '../src/projpack.js';
-import { buildRevisionPdf } from '../src/revisions.js';
+import { buildIndexPdf, indexRows, placeFiles, buildProjectPackage } from '../src/projpack.js';
+import { buildRevisionPdf, revisionChangeRows, makeRevision, normalizeRevState } from '../src/revisions.js';
+import { writeXlsx, readWorkbook, LIMITS } from '../src/xlsx.js';
+import { writeXlsxF } from '../src/progress/xlsxf.js';
 import { csvSep } from '../src/csvout.js';
 import { readPdf, allText, LIBERATION } from './_pdfread.js';
 
@@ -51,6 +53,101 @@ function openXlsx(bytes) {
 }
 const columns = [{ field: 'poz', header: 'Poz', w: 20 }, { field: 'desc', header: 'Açıklama', w: 60 }, { field: 'qty', header: 'Miktar', w: 20, align: 'right', fmt: 'num:2' }];
 const formOf = (o = {}) => normalizeForm({ id: 'x', name: 'X', title: 'Deneme', source: 'table', columns, totals: { label: 'TOPLAM', fields: ['qty'] }, ...o }).form;
+
+test('XLSX: iki yazıcıda sınırdaki metin, Unicode, Excel kaçışları ve sınır aşımı', () => {
+  const value = 'İلوحةЩ电缆\r\n_x0041_\u0001';
+  const long = 'A'.repeat(LIMITS.cellChars - 2) + '𠀀';
+  for (const write of [writeXlsx, writeXlsxF]) {
+    const bytes = write([{ name: 'X'.repeat(30) + '𠀀', rows: [[value, long], [{ f: '1+1', v: 2 }]] }]);
+    const [sheet] = openXlsx(bytes);
+    assert.equal(sheet.name, 'X'.repeat(30));
+    assert.equal(sheet.cells.A1, 'İلوحةЩ电缆_x000D_\n_x005F_x0041__x0001_');
+    assert.equal(sheet.cells.B1, long);
+    assert.deepEqual(readWorkbook(bytes).sheets[0].rows[0], [value, long]);
+    assert.throws(() => write([{ name: 'P', rows: [[], ['', { v: long + 'a' }]] }]), /P!B2/);
+    assert.throws(() => write([{ name: 'P', rows: [[{ f: '1', v: long + 'a' }]] }]), /P!A1/);
+    assert.throws(() => write([{ name: 'P', rows: [Array(LIMITS.cols + 1)] }]), RangeError);
+    assert.throws(() => write([{ name: 'P', rows: Array(LIMITS.rows + 1) }]), RangeError);
+  }
+});
+
+test('form: görünen satırların toplamı, grup başlığı ve süzgeç alanı', async () => langs('tr', 'en', async () => {
+  // 1,005 + 1,005 + 0,005 → 1,01 + 1,01 + 0,01 = 2,03
+  const table = [1.005, 1.005, 0.005].map((qty) => ({ poz: 'A', desc: 'Cable', qty }));
+  const rep = buildReport(formOf({ notes: ['Note'], header: { left: '%<TARIH>%', center: '%<PROJETARIHI>%', right: '%<TARIH|yyyy-MM-dd>%' } }), { table });
+  const pg = drawPage(rep, 0, { base: { now: new Date(2026, 2, 31), project: { date: '01.05.2026' } } });
+  const fields = pg.prims.filter((x) => x.t === 'text').map((x) => x.s);
+  assert.deepEqual(fields.slice(0, 3), ['Mar 31, 2026', 'May 1, 2026', '2026-03-31']);
+  const bytes = reportsXlsx([rep]);
+  const { cells } = openXlsx(bytes)[0];
+  assert.deepEqual([cells.C2, cells.C3, cells.C4, cells.C5], [1.01, 1.01, 0.01, 2.03]);
+  assert.match(strFromU8(unzipSync(bytes)['xl/worksheets/sheet1.xml']), /<autoFilter ref="A1:C4"/);
+  assert.match(strFromU8(unzipSync(bytes)['xl/styles.xml']), /wrapText="1"/);
+  assert.match(reportCsv(rep), /TOTAL,2\.03/);
+  const group = 'Cable '.repeat(75) + 'FinalGroup';
+  const grouped = buildReport(formOf({ groupBy: { field: 'desc', subtotal: ['qty'] } }), { table: table.map((r) => ({ ...r, desc: group })) });
+  const txt = allText(await readPdf(await reportPdf(grouped)));
+  assert.match(txt, /FinalGroup/);
+  assert.doesNotMatch(txt, /…/);
+  assert.equal(txt.match(/2\.03/g)?.length, 2);
+}));
+
+test('revizyon: eski kayıt ve değişiklik etiketleri belge dilinde, açıklama kullanıcı metni', async () => langs('tr', 'en', async () => {
+  const entry = { rev: 'B', date: '2026-03-31', desc: 'Eklendi', summary: 'eklendi 1', stats: { added: 1 }, changes: [{ n: 1, kind: 'added', kindLabel: 'Eklendi', object: 'LINE', layer: '0', xy: '', detail: '' }] };
+  const rev = buildReport(formOf({ source: 'revisions', columns: [{ field: 'date' }, { field: 'desc' }] }), { revisions: [entry] });
+  assert.deepEqual(openXlsx(reportsXlsx([rev]))[0].cells.A2, 'Mar 31, 2026');
+  assert.match(reportCsv(rev), /"Mar 31, 2026",Eklendi/);
+  const [row] = revisionChangeRows([entry]);
+  assert.equal(row.date, 'Mar 31, 2026');
+  assert.equal(row.kind, 'Added');
+  const pdf = allText(await readPdf(await buildRevisionPdf(entry)));
+  assert.match(pdf, /added 1/i);
+  assert.equal(pdf.match(/Eklendi/g)?.length, 1);
+}));
+
+test('revizyon: uzun açıklama, imza ve değişiklik ayrıntısı kaydedilip açılınca korunur', async () => {
+  const desc = 'Çizim '.repeat(100) + 'FinalDesc';
+  const by = 'Mühendis '.repeat(10) + 'FinalBy';
+  const entry = makeRevision({ rev: 'B', desc, by, now: new Date(2026, 2, 31).getTime() });
+  entry.changes = [{ n: 1, kind: 'added', object: 'LINE', detail: 'Metin '.repeat(130) + 'FinalDetail' }];
+  const [r] = normalizeRevState(JSON.parse(JSON.stringify({ list: [entry] }))).list;
+  assert.equal(r.date, '2026-03-31');
+  assert.equal(r.desc, desc);
+  assert.equal(r.by, by);
+  assert.equal(r.changes[0].detail, entry.changes[0].detail);
+  const txt = allText(await readPdf(await buildRevisionPdf(r)));
+  for (const s of ['FinalDesc', 'FinalBy', 'FinalDetail']) assert.ok(txt.includes(s));
+});
+
+test('proje paketi: uzun başlık her çıktıda tam, bölünen satırın tüm bağlantıları gerçek hedefe gider', async () => langs('tr', 'en', async () => {
+  const title = 'Panel '.repeat(800) + 'FinalTitle';
+  const report = await reportPdf(buildReport(formOf(), { table: [{ desc: 'TargetPage' }] }));
+  const pack = await buildProjectPackage({ meta: { project: 'P', date: '2026-03-31' }, files: [{ section: 'reports', name: 'report.pdf', title, data: report }] });
+  const zip = unzipSync(pack.zip);
+  assert.equal(JSON.parse(strFromU8(zip['manifest.json'])).files[0].title, title);
+  assert.ok(strFromU8(zip['00_DIZIN.csv']).includes(title));
+  const index = await readPdf(zip['00_DIZIN.pdf']);
+  assert.match(allText(index), /FinalTitle/);
+  assert.equal(allText(index).match(/Panel /g)?.length, 800);
+  const merged = await readPdf(zip[pack.pdfName]);
+  assert.equal(merged.pages.length, index.pages.length + 1);
+  assert.match(merged.pages.at(-1).text, /TargetPage/);
+  const lib = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const task = lib.getDocument({ data: new Uint8Array(pack.pdf), verbosity: 0 });
+  const pdf = await task.promise;
+  try {
+    let links = 0;
+    for (let n = 1; n <= index.pages.length; n++) {
+      const page = await pdf.getPage(n);
+      for (const link of await page.getAnnotations()) {
+        assert.equal(await pdf.getPageIndex(link.dest[0]), index.pages.length);
+        assert.ok(link.rect[1] > 0 && link.rect[3] <= page.view[3]);
+        links++;
+      }
+    }
+    assert.ok(links > 1);
+  } finally { await task.destroy(); }
+}));
 
 test('form raporu: uzun hücre kesilmez, satır alta geçer; sayfadan uzun satır sonraki sayfada sürer', async () => langs('tr', 'tr', async () => {
   const long = Array.from({ length: 60 }, (_, i) => `sözcük${i}`).join(' '), huge = Array.from({ length: 2500 }, (_, i) => `k${i}`).join(' ');

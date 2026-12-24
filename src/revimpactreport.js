@@ -4,7 +4,7 @@ import { PdfDoc } from './pdfdoc.js';
 import { kindLabelOut, KINDS } from './compare.js';
 import { fmtNum, fmtVal, fieldLabelOut, SUMMARY_LABELS, hasChanges } from './revimpact.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
-import { toOut, srcOut, pctOut, itemOut } from './i18nout.js';
+import { toOut, srcOut, pctOut, itemOut, dateOut } from './i18nout.js';
 import { unitLabelOut } from './prices.js';
 
 const RGB = { added: '0.1 0.55 0.2', deleted: '0.8 0.1 0.1', modified: '0.6 0.45 0', moved: '0.1 0.35 0.8', props: '0.5 0.2 0.7', removed: '0.8 0.1 0.1', changed: '0.6 0.45 0', result: '0.35 0.35 0.4' };
@@ -25,7 +25,7 @@ export async function buildRevImpactPdf(imp, meta = {}) {
     ...(meta.project ? [[tOut('Proje'), String(meta.project)]] : []),
     [tOut('Eski revizyon (referans)'), `${meta.old || '—'}${meta.revOld ? ` (Rev. ${meta.revOld})` : ''}`],
     [tOut('Yeni revizyon'), `${meta.new || '—'}${meta.revNew ? ` (Rev. ${meta.revNew})` : ''}`],
-    [tOut('Tarih'), String(meta.date || new Date(meta.at || Date.now()).toLocaleString(numLocale(getOutLang())))],
+    [tOut('Tarih'), dateOut(meta.date) || new Date(meta.at || Date.now()).toLocaleString(numLocale(getOutLang()))],
     ...(meta.user ? [[tOut('Hazırlayan'), String(meta.user)]] : []),
   ]);
   D.para(imp.summary || '', 10.5, { bold: true });
@@ -136,8 +136,7 @@ export async function buildRevImpactPdf(imp, meta = {}) {
     D.heading(tOut('Gerekçelerin tamamı'), 2);
     for (const c of imp.redo) {
       D.para(c.label, 9, { bold: true });
-      for (const r of c.reasons.slice(0, 60)) D.para(`• ${toOut(r.text)}`, 8, { indent: 3, gap: 0.6 });
-      if (c.reasons.length > 60) D.para(tOut('… {n} gerekçe daha', { n: c.reasons.length - 60 }), 8, { indent: 3 });
+      for (const r of c.reasons) D.para(`• ${toOut(r.text)}`, 8, { indent: 3, gap: 0.6 });
     }
   }
   D.para(tOut('Bu rapor iki revizyonun çizim, pano cetveli ve metraj verisini karşılaştırır; hesapları yeniden yapmaz, hangi hesabın yenilenmesi gerektiğini gösterir. Eşleme pano adı ve devre numarasıyla yapılır. Ayrıntı: VoltCAD belgeleri, docs/features/revimpact.md.'), 7.5, { color: MUTED });

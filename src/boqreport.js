@@ -4,14 +4,15 @@ import { PdfDoc } from './pdfdoc.js';
 import { writeXlsx } from './xlsx.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
 import { dateOut } from './i18nout.js';
+import { round } from './report-round.js';
 
 const HEAD = () => [tOut('Grup'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Not')];
-const qty3 = (v) => +(+v || 0).toFixed(3);
+const qty3 = (v) => round(+v || 0, 3);
 
 /** Excel çalışma kitabı; miktarlar sayı hücresidir */
 export function boqXlsx(b) {
   return writeXlsx([{
-    name: tOut('Metraj'), widths: [22, 52, 12, 10, 44], freeze: true, landscape: true, autoFilter: true, filterRows: b.rows.length,
+    name: tOut('Metraj'), widths: [22, 52, 12, 10, 44], freeze: true, landscape: true, wrap: true, autoFilter: true, filterRows: b.rows.length,
     rows: [HEAD(), ...b.rows.map((r) => [r.grp, r.item, qty3(r.qty), r.unit, r.note || '']), [], ...b.notes.map((n) => [tOut('Not'), n])],
   }], { title: tOut('Metraj / keşif özeti') });
 }

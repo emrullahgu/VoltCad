@@ -14,6 +14,11 @@ import { newPanel } from '../src/panel.js';
 import { costQuantities, computeCost, normalizeState, defaultState, costCsv, rowKey } from '../src/boqcost.js';
 import { costDocument, costSheets, costXlsx } from '../src/costreport.js';
 import { checkFormulas } from '../src/progress/xlsxf.js';
+import { defaultProgress, computeAll, progressCsv } from '../src/progress/model.js';
+import { manualItem } from '../src/progress/contract.js';
+import { normalizePeriods } from '../src/progress/periods.js';
+import { buildProgressPdf } from '../src/progress/report.js';
+import { progressXlsx } from '../src/progress/workbook.js';
 import { setPdfFontProvider } from '../src/pdftext.js';
 import { parseTTF } from '../src/ttf.js';
 import { readPdf, allText, LIBERATION } from './_pdfread.js';
@@ -79,6 +84,38 @@ test('hesap raporu: Türkçe arayüzde İngilizce belge — PDF ve Word\'de Tür
   });
 });
 
+test('hak ediş: dört haneli fiyat, kuruş ve 60. uyarıdan sonraki kayıtlar', async () => {
+  const st = defaultProgress();
+  st.template.vatPct = 20;
+  const item = manualItem({ poz: 'P1', qty: 100, price: 1.2345, unit: 'm', desc: 'Cable' });
+  st.contract.items.push(item);
+  st.periods = normalizePeriods([{ no: 1, date: '2026-03-31', cum: { [item.id]: 100 } }]);
+  const res = computeAll(st);
+  // 100 × 1,2345 = 123,45. KDV 24,69. Ödenecek 148,14.
+  assert.equal(res.icmal[0].now.pay, 148.14);
+  res.icmal[0].warnings.push(...Array.from({ length: 75 }, (_, i) => `Issue-${i}`));
+  for (const [out, price, pay, date] of [['en', '1.2345', '148.14', 'mm/dd/yyyy'], ['tr', '1,2345', '148,14', 'dd.mm.yyyy']]) {
+    await langs(out === 'tr' ? 'en' : 'tr', out, async () => {
+      const pdf = allText(await readPdf(await buildProgressPdf(st, res, 0)));
+      const doc = openDocx(await buildProgressPdf(st, res, 0, { Doc: DocxDoc }));
+      const csv = progressCsv(st, res, 0);
+      for (const s of [pdf, doc.text, csv]) {
+        assert.ok(s.includes(price) && s.includes(pay));
+        assert.ok(s.includes('Issue-74'));
+      }
+      const z = unzipSync(progressXlsx(st, res));
+      const xml = (key) => new DOMParser({ onError: (l, m) => { throw new Error(m); } }).parseFromString(strFromU8(z[key]), 'text/xml');
+      const styles = xml('xl/styles.xml'), formats = Array.from(styles.getElementsByTagName('numFmt'));
+      assert.ok(formats.some((f) => f.getAttribute('formatCode') === date));
+      const cells = Array.from(xml('xl/worksheets/sheet1.xml').getElementsByTagName('c'));
+      const p = cells.find((c) => c.textContent === '1.2345');
+      const style = styles.getElementsByTagName('cellXfs')[0].getElementsByTagName('xf')[+p.getAttribute('s')];
+      assert.equal(formats.find((f) => f.getAttribute('numFmtId') === style.getAttribute('numFmtId')).getAttribute('formatCode'), '#,##0.00##');
+      assert.ok(cells.some((c) => c.getElementsByTagName('v')[0]?.textContent === '123.45'));
+    });
+  }
+});
+
 test('Word: Arapça yön, CJK / Kiril metin, özel karakterler, satır sonu, boş belge', async () => {
   await langs('tr', 'ar', async () => {
     const D = new DocxDoc({ title: 'x', header: 'h' }); D.para('لوحة & <1>\nİkinci'); D.table([{ t: 'أ', w: 1 }, { t: 'ب', w: 1, align: 'right' }], [['1', '电缆'], ['\u0001Щит', '']]);
@@ -120,6 +157,28 @@ test('keşif: formüllü XLSX önbellekleri computeCost ile kuruşu kuruşuna ay
     for (const s of [pdf, W.text]) { assert.ok(s.includes(total), total); assert.match(s, /Miniature circuit breaker/); assert.doesNotMatch(s, /Otomatik|Kablolar/); assert.match(s, /Fiyatsız kalem/); /* kullanıcı metni çevrilmez */ assert.match(s, /Items not included in the total \(1\)/); }
     assert.match(costCsv(cost), /Miniature circuit breaker/); assert.match(costCsv(cost), /'=1\+1/);
   });
+});
+
+test('keşif: fire payı, işçilik ve KDV hesapları Excel dosyasında kuruşu kuruşuna', () => {
+  const row = { key: 'K', cat: 'Ek kalemler', item: 'Kablo', unit: 'm', qty: 3, byPanel: { A: 3 } };
+  const st = defaultState();
+  st.lists = [{ id: 'L', currency: 'TRY', items: [{ poz: 'P1', price: 1.005, unit: 'm', waste: 10, labor: 25 }] }];
+  st.map.K = { list: 'L', poz: 'P1' };
+  const cost = computeCost([row], st);
+  // 3 × 1,005 = 3,015 → 3,02. Fireli 3,3 × 1,005 = 3,3165 → 3,32.
+  // Fire 0,30. İşçilik 0,83. Malzeme 2,49. KDV 0,66. Genel toplam 3,98.
+  const z = unzipSync(costXlsx(cost, st));
+  const cells = (i) => {
+    const doc = new DOMParser({ onError: (l, m) => { throw new Error(m); } }).parseFromString(strFromU8(z[`xl/worksheets/sheet${i}.xml`]), 'text/xml');
+    return Object.fromEntries(Array.from(doc.getElementsByTagName('c'), (c) => [c.getAttribute('r'), c]));
+  };
+  const sheet = cells(1), summary = cells(2);
+  for (const [ref, value] of Object.entries({ M5: 3.32, O5: 0.83, P5: 2.49, R5: 0.30, R7: 0.30, M9: 0.66, M10: 3.98 })) {
+    assert.equal(+sheet[ref].getElementsByTagName('v')[0].textContent, value, ref);
+    assert.ok(sheet[ref].getElementsByTagName('f').length);
+  }
+  assert.match(summary.E3.getElementsByTagName('f')[0].textContent, /R5:R5/);
+  assert.equal(+summary.E3.getElementsByTagName('v')[0].textContent, 0.30);
 });
 
 test('keşif: boş proje ve binlerce kalem (PDF sayfaları, Word, XLSX)', async () => {

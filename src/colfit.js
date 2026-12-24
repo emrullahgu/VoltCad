@@ -24,7 +24,7 @@ export function fitColumns(cols, rows, { width, pad, measure, head = true }) {
     for (const w of s.split(/[\s\u00a0\u202f]+/)) {
       if (!w || (CJK.test(w) && !/\d/.test(w))) continue; // CJK her karakterden bölünebilir
       // "/ - _" sonrası bölünebilir uzun sözcük (yol, etiket): en uzun parça
-      const x = m(w, bold), y = x + pad <= base[i] ? x : Math.max(...w.split(/(?<=[/\\\-_,;|+.])(?=\p{L})/u).map((p) => m(p, bold)));
+      const x = m(w, bold), y = x + pad <= base[i] ? x : w.split(/(?<=[/\\\-_,;|+.])(?=\p{L})/u).reduce((max, p) => Math.max(max, m(p, bold)), 0);
       if (y + pad <= cap) word[i] = Math.max(word[i], y + pad);
     }
     // sağa yaslı hücre (tutar, miktar + birim) tek satırda kalsın

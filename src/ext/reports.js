@@ -20,7 +20,8 @@ import { ensureData } from '../projstruct.js';
 import { PAPERS } from '../pdf.js';
 import { plotBookPages } from '../plot/bookfont.js';
 import { lookup as catalogLookup } from './catalog.js';
-import { t, tn, getOutLang, numLocale } from '../i18n.js';
+import { t, tn } from '../i18n.js';
+import { todayIso } from '../i18nout.js';
 
 const KEY = 'reports';
 
@@ -236,7 +237,7 @@ function revisionEditor(H, onChange) {
         h('button', { class: 'btn small', type: 'button', onclick: () => {
           const last = st.revisions[st.revisions.length - 1]?.rev || '';
           const next = /^\d+$/.test(last) ? String(+last + 1) : /^[A-Y]$/i.test(last) ? String.fromCharCode(last.toUpperCase().charCodeAt(0) + 1) : last ? `${last}.1` : '0';
-          st.revisions.push({ rev: next, date: new Date().toLocaleDateString(numLocale(getOutLang())), desc: '', by: '', checked: '', approved: '' });
+          st.revisions.push({ rev: next, date: todayIso(), desc: '', by: '', checked: '', approved: '' });
           H.saveProject?.(); draw(); onChange?.();
         } }, t('+ Revizyon')),
         h('button', { class: 'btn small', type: 'button', onclick: () => guard(async () => {

@@ -10,12 +10,12 @@ import { decimalSep, getOutLang } from './i18n.js';
 export const csvDec = (lang = getOutLang()) => (decimalSep(lang) === ',' ? ',' : '.');
 export const csvSep = (lang = getOutLang()) => (csvDec(lang) === ',' ? ';' : ',');
 
-const RISKY = /^[\s\u00a0]*[=+\-@\uff1d\uff0b\uff0d\uff20]|^[\t\r]/;
+const RISKY = /^[\s\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2060-\u2069\u061c]*[=+\-@\uff1d\uff0b\uff0d\uff20]|^[\t\r\n]/;
 const NUMERIC = /^\s*[+-]?\s?\d[\d.,\s\u00a0\u202f']*(e[+-]?\d+)?\s*[%‰°]?\s*$|^\s*[+-]?[.,]\d+\s*$|^\s*[-+]+\s*$/i;
 /** Formül olarak çalışabilecek metnin başına ' koyar */
 export const csvGuard = (s) => (RISKY.test(s) && !NUMERIC.test(s) ? "'" + s : s);
 /** csvGuard'ın tersi (içe aktarma) */
-export const csvUnguard = (s) => (typeof s === 'string' && s[0] === "'" && RISKY.test(s.slice(1)) ? s.slice(1) : s);
+export const csvUnguard = (s) => (typeof s === 'string' && s[0] === "'" && RISKY.test(s.slice(1)) && !NUMERIC.test(s.slice(1)) ? s.slice(1) : s);
 
 /** Hücre metni: number tipi çıktı dilinin ondalığıyla (gruplamasız), metin formül korumalı */
 export function csvValue(v, dec = csvDec()) {

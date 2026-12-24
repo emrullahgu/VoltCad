@@ -13,6 +13,7 @@
   "Keşif": "Estimate",
   "Birim çarpanı": "Unit factor",
   "KDV %": "VAT %",
+  "Keşif artışı": "Cost increase",
   "Keşif / maliyet (formüllü XLSX)…": "Cost estimate (XLSX with formulas)…",
   "Keşif / maliyet (PDF)…": "Cost estimate (PDF)…",
   "Keşif / maliyet (Word)…": "Cost estimate (Word)…",
@@ -120,5 +121,7 @@
   "Uç (K)": "End (S)",
   "Yüksük (K)": "Ferrule (S)",
   "Uç (H)": "End (T)",
-  "Yüksük (H)": "Ferrule (T)"
+  "Yüksük (H)": "Ferrule (T)",
+  "Excel sayfa sınırı aşıldı: {sheet} (en çok {rows} satır, {cols} sütun).": "Excel sheet limit exceeded: {sheet} (maximum {rows} rows, {cols} columns).",
+  "Excel hücre sınırı aşıldı: {sheet}!{ref} (en çok {n} karakter).": "Excel cell limit exceeded: {sheet}!{ref} (maximum {n} characters)."
 }

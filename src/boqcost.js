@@ -15,7 +15,9 @@ import { entLength } from './qprops.js';
 import { unitToMeter } from './calc.js';
 import { fold, unitFactor, unitLabel, unitLabelOut, currencyCode, toCsv, csvNum } from './prices.js';
 import { t, tOut, N_ } from './i18n.js';
-import { srcOut, itemOut } from './i18nout.js';
+import { srcOut, itemOut, pctOut } from './i18nout.js';
+import { round } from './report-round.js';
+export { round };
 
 /** Kategori sırası (METRAJ ile aynı adlar) */
 export const CATS = [N_('Kablolar'), N_('Şalt'), N_('Pano'), N_('Semboller / bloklar'), N_('Kanal / boru'), N_('Ek kalemler')];
@@ -244,12 +246,6 @@ export function autoMatch(rows, lists, map = {}, { overwrite = false, threshold 
 
 // ---------------------------------------------------------------- maliyet
 
-/** Kuruş yuvarlaması (yarım değerde sıfırdan uzağa; kayan nokta hatasına karşı düzeltmeli) */
-export function round(v, d = 2) {
-  const f = 10 ** d;
-  return Math.sign(v) * Math.round(Math.abs(v) * f * (1 + Number.EPSILON) + 1e-9) / f;
-}
-
 /**
  * Tutarın paylara göre kuruş hassasiyetinde dağıtımı (en büyük kalan yöntemi; toplam korunur).
  * @param {number} amount
@@ -375,7 +371,7 @@ export function costCsv(cost, { title = tOut('Keşif / maliyet özeti'), notes =
   R.push([], [tOut('Ara toplam (fire dahil)'), '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.subtotal)],
     ['  ' + tOut('içinde fire payı'), '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.waste)],
     ['  ' + tOut('içinde işçilik'), '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.labor)]);
-  if (cost.vatOn) R.push([tOut('KDV %{pct}', { pct: csvNum(cost.vatPct) }), '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.vat)]);
+  if (cost.vatOn) R.push([`${tOut('KDV')} ${pctOut(csvNum(cost.vatPct))}`, '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.vat)]);
   R.push([tOut('Genel toplam'), '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.total)]);
   for (const [c, v] of Object.entries(cost.unconverted)) R.push([tOut('Kuru girilmeyen ({cur})', { cur: c }), '', '', '', '', '', '', '', '', '', '', '', '', `${csvNum(v)} ${c}`]);
   if (notes.length) { R.push([]); for (const n of notes) R.push([tOut('Not'), tOut(n)]); }

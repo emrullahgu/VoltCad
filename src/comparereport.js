@@ -2,6 +2,7 @@
 import { PdfDoc } from './pdfdoc.js';
 import { KINDS, kindLabelOut, matchLabelOut, summaryText, describeChange, entityLabel, fmtValue, fieldLabel, statsOf } from './compare.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
+import { dateOut } from './i18nout.js';
 
 const num = (v) => (Math.abs(v) < 1e-9 ? '0' : (+v.toFixed(3)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 3 }));
 // tür renkleri (PDF rg, 0–1): eklendi yeşil, silindi kırmızı, değişti koyu sarı, taşındı mavi, özellik mor
@@ -22,7 +23,7 @@ export async function buildComparePdf(res, meta = {}) {
     [tOut('Geçerli çizim (A)'), String(meta.a || '—')],
     [tOut('Karşı çizim (B)'), String(meta.b || '—')],
     [tOut('Yön'), res.reverse ? tOut('B yeni, A eski (eklendi: yalnız B\'de)') : tOut('B eski, A yeni (eklendi: yalnız A\'da)')],
-    [tOut('Tarih'), String(meta.date || new Date().toLocaleString(numLocale(getOutLang())))],
+    [tOut('Tarih'), dateOut(meta.date) || new Date().toLocaleString(numLocale(getOutLang()))],
     ...(meta.user ? [[tOut('Kullanıcı'), String(meta.user)]] : []),
     [tOut('Tolerans'), tOut('{tol} çizim birimi', { tol: num(res.tol) })],
     [tOut('Nesne sayısı'), tOut('A: {a}, B: {b}, değişmeyen: {same}', { a: res.counts.a, b: res.counts.b, same: res.counts.same })],

@@ -8,7 +8,7 @@ import { buildProjectPackage, PACK_SECTIONS, selectedParts, mergePartPref } from
 import { writeDxf2004 } from '../dxf2004.js';
 import { encodeVcad } from '../vcadfile.js';
 import { plotPdfMulti, plotPdf } from '../pdf.js';
-import { toOut } from '../i18nout.js';
+import { toOut, dateOut, todayIso } from '../i18nout.js';
 import { bindDrawingFont } from '../plot/bookfont.js';
 import { PAPERS } from '../pdf.js';
 import { paperFor, layoutWindow } from '../reports.js';
@@ -23,7 +23,7 @@ import { makeBook, selectedForms } from './reports.js';
 import { compute as costCompute } from './boqcost.js';
 import { currentModel as lightModel, makeReport as lightReport } from './lightreport.js';
 import { currentPvDesign, buildTrReport } from './pvelec.js';
-import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut } from '../i18n.js';
 
 const H = () => getHost();
 const model = () => H()?.modelDoc || H()?.doc || null;
@@ -102,14 +102,18 @@ registerPackPart({
     const out = [];
     if (b.rows.length) {
       out.push({ name: `${ctx.base}_metraj.csv`, data: boqCsv(b), mime: 'text/csv', title: tOut('Metraj özeti (CSV)') });
-      out.push({ name: `${ctx.base}_metraj.xlsx`, data: boqXlsx(b), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Metraj özeti (Excel)') });
+      try {
+        out.push({ name: `${ctx.base}_metraj.xlsx`, data: boqXlsx(b), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Metraj özeti (Excel)') });
+      } catch (err) { ctx.warn(tOut('{p}: üretilemedi ({m})', { p: tOut('Metraj özeti (Excel)'), m: err.message })); }
     }
     try {
       const { cost, st } = costCompute();
-      if (cost?.lines?.length) out.push({ name: `${ctx.base}_kesif_maliyet.csv`, data: costCsv(cost, { title: tOut('{name} — keşif / maliyet özeti ({v})', { name: ctx.meta.project || ctx.base, v: ctx.meta.date }), notes: COST_NOTES }), mime: 'text/csv', title: tOut('Keşif / maliyet özeti (CSV)') });
+      if (cost?.lines?.length) out.push({ name: `${ctx.base}_kesif_maliyet.csv`, data: costCsv(cost, { title: tOut('{name} — keşif / maliyet özeti ({v})', { name: ctx.meta.project || ctx.base, v: dateOut(ctx.meta.date) }), notes: COST_NOTES }), mime: 'text/csv', title: tOut('Keşif / maliyet özeti (CSV)') });
       if (cost?.counts?.mapped) {
         const o = { project: ctx.meta.project || ctx.base, date: ctx.meta.date, author: ctx.meta.author || '' };
-        out.push({ name: `${ctx.base}_kesif_maliyet.xlsx`, data: costXlsx(cost, st, { title: `${o.project} — ${tOut('Keşif ve maliyet özeti')}` }), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Keşif / maliyet (formüllü Excel)') });
+        try {
+          out.push({ name: `${ctx.base}_kesif_maliyet.xlsx`, data: costXlsx(cost, st, { title: `${o.project} — ${tOut('Keşif ve maliyet özeti')}` }), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Keşif / maliyet (formüllü Excel)') });
+        } catch (err) { ctx.warn(tOut('{p}: üretilemedi ({m})', { p: tOut('Keşif / maliyet (formüllü Excel)'), m: err.message })); }
         out.push({ name: `${ctx.base}_kesif_maliyet.pdf`, data: await costDocument(cost, st, o), mime: 'application/pdf', title: tOut('Keşif ve maliyet özeti') });
       }
     } catch (err) { ctx.warn(tOut('Keşif / maliyet hesaplanamadı: {m}', { m: err.message })); }
@@ -122,7 +126,7 @@ registerPackPart({
   build: async (ctx) => {
     const list = revStateOf(ctx.doc).list;
     const head = [tOut('Rev.'), tOut('Tarih'), tOut('Açıklama'), tOut('Hazırlayan'), tOut('Kontrol'), tOut('Onay')];
-    const out = [{ name: `${ctx.base}_revizyon_listesi.csv`, data: toCsv([head, ...ctx.revisions.map((r) => [r.rev, r.date, r.desc, r.by, r.checked, r.approved])]), mime: 'text/csv', title: tOut('Revizyon listesi (CSV)') }];
+    const out = [{ name: `${ctx.base}_revizyon_listesi.csv`, data: toCsv([head, ...ctx.revisions.map((r) => [r.rev, dateOut(r.date), r.desc, r.by, r.checked, r.approved])]), mime: 'text/csv', title: tOut('Revizyon listesi (CSV)') }];
     const ch = revisionChangeRows(list);
     if (ch.length) out.push({ name: `${ctx.base}_revizyon_degisiklikleri.csv`, data: toCsv([CHANGE_FIELDS.map(([, l]) => toOut(l)), ...ch.map((r) => CHANGE_FIELDS.map(([k]) => r[k] ?? ''))]), mime: 'text/csv', title: tOut('Revizyon değişiklikleri (CSV)') });
     const last = list[list.length - 1];
@@ -143,7 +147,7 @@ export function packContext(host = H()) {
   return {
     host, doc, project, revisions, warnings, warn: (s) => warnings.push(s),
     base: baseName(),
-    meta: { project: pm.project || baseName(), location: pm.location || '', owner: pm.owner || '', author: pm.author || getSysvar('LOGINNAME', '') || '', date: pm.date || new Date().toLocaleDateString(numLocale(getOutLang())), revision: last ? `${last.rev}${last.date ? ' — ' + last.date : ''}` : '', note: '' },
+    meta: { project: pm.project || baseName(), location: pm.location || '', owner: pm.owner || '', author: pm.author || getSysvar('LOGINNAME', '') || '', date: pm.date || todayIso(), revision: last ? `${last.rev}${last.date ? ' — ' + dateOut(last.date) : ''}` : '', note: '' },
   };
 }
 /** Kayıtlı bölümler (sıralı) ve uygunluk */

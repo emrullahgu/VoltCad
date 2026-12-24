@@ -9,7 +9,8 @@
 import { registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem, registerInit, extData, getHost, onActiveDoc } from '../ext-api.js';
 import { defaultState, normalizeState, costQuantities, computeCost, autoMatch, resolvePrice, costCsv, CATS, UNASSIGNED, STATUS_TEXT, COST_NOTES } from '../boqcost.js';
 import { parsePriceList, priceListCsv, decodeBytes, TEMPLATE_CSV, EXAMPLE_CSV, currencyCode, unitLabel, unitLabelOut, newListId } from '../prices.js';
-import { t, getLang, getOutLang, numLocale, tOut } from '../i18n.js';
+import { t, getLang, numLocale, tOut } from '../i18n.js';
+import { dateOut, todayIso } from '../i18nout.js';
 import { costSection, costDocument, costXlsx } from '../costreport.js';
 import { DocxDoc, DOCX_MIME } from '../docx.js';
 import { XLSX_MIME } from '../xlsx.js';
@@ -83,7 +84,8 @@ async function exportCsv() {
   const { cost } = compute();
   if (!cost.lines.length) { H.toast(t('Metraj kalemi yok (pano cetveli ya da çizimde blok yok)'), true); return; }
   const name = (H.app?.fileName || 'proje').replace(/\.[^.]+$/, '');
-  await H.saveBlob(`${name}_maliyet.csv`, costCsv(cost, { title: tOut('{name} — keşif / maliyet özeti ({v})', { name, v: new Date().toLocaleDateString(numLocale(getOutLang())) }), notes: COST_NOTES }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
+  const date = dateOut(H.project?.()?.meta?.date || todayIso());
+  await H.saveBlob(`${name}_maliyet.csv`, costCsv(cost, { title: tOut('{name} — keşif / maliyet özeti ({v})', { name, v: date }), notes: COST_NOTES }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
 }
 
 /** Keşif belgesi: 'xlsx' (formüllü) | 'pdf' | 'docx' */
@@ -92,7 +94,7 @@ async function exportDoc(kind) {
   const { cost, st } = compute();
   if (!cost.lines.length) { H.toast(t('Metraj kalemi yok (pano cetveli ya da çizimde blok yok)'), true); return; }
   const name = (H.app?.fileName || 'proje').replace(/\.[^.]+$/, ''), meta = H.project?.()?.meta || {};
-  const o = { project: meta.project || name, date: meta.date || new Date().toLocaleDateString(numLocale(getOutLang())), author: meta.author || '' };
+  const o = { project: meta.project || name, date: meta.date || todayIso(), author: meta.author || '' };
   try {
     const [data, mime, label] = kind === 'xlsx' ? [costXlsx(cost, st, { title: `${o.project} — ${tOut('Keşif ve maliyet özeti')}` }), XLSX_MIME, t('Excel çalışma kitabı')]
       : [await costDocument(cost, st, { ...o, Doc: kind === 'docx' ? DocxDoc : undefined }), kind === 'docx' ? DOCX_MIME : 'application/pdf', kind === 'docx' ? t('Word belgesi') : 'PDF'];

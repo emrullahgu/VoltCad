@@ -41,6 +41,15 @@ test('ayırıcı ve ondalık belge dilinden; bağımsız okuyucuda sütunlar kay
   });
 });
 
+test('görünmez yön işaretli ve satır başlı CSV metinleri bağımsız okuyucuda güvenli kalır', () => {
+  const row = ['\u200f=1+1', '\u200b@SUM(A1)', '\n+X', '\u061c-F2', '\tA', "'-12,5", 'İş لوحة Щит 电缆'];
+  for (const lang of ['tr', 'en']) withLang(lang, () => {
+    const csv = xToCsv([row]);
+    assert.deepEqual(rfc(csv, csvSep())[0], [...row.slice(0, 5).map((v) => "'" + v), ...row.slice(5)]);
+    assert.deepEqual(xParse(csv), [row]);
+  });
+});
+
 test('gidiş-dönüş: içe aktarma koruma işaretini geri alır', () => {
   const rows = [['Etiket', 'Ad'], ['-F2', '=A1+K1'], ['@x', 'düz']];
   for (const l of ['tr', 'en']) withLang(l, () => {

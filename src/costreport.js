@@ -18,7 +18,7 @@ const statusOut = (L) => [STATUS_TEXT[L.status] ? tOut(STATUS_TEXT[L.status]) : 
 const summaryRows = (cost) => {
   const cur = cost.currency, m = (v) => money(v, cur);
   return [[tOut('Ara toplam (fire dahil)'), m(cost.subtotal)], [tOut('  içinde fire payı'), m(cost.waste)], [tOut('  içinde işçilik'), m(cost.labor)],
-    ...(cost.vatOn ? [[tOut('KDV %{pct}', { pct: num(cost.vatPct, 0, 2) }), m(cost.vat)]] : []), [tOut('Genel toplam'), m(cost.total)],
+    ...(cost.vatOn ? [[`${tOut('KDV')} ${pctOut(num(cost.vatPct, 0, 2))}`, m(cost.vat)]] : []), [tOut('Genel toplam'), m(cost.total)],
     ...Object.entries(cost.unconverted).map(([k, v]) => [tOut('Kuru girilmeyen ({currency})', { currency: k }), tOut('{v} — toplama katılmadı', { v: money(v, k) })])];
 };
 const metaRows = (cost, st) => {
@@ -87,26 +87,27 @@ export function costSheets(cost, st, o = {}) {
   const name = tOut('Keşif'), rows = [[{ v: o.title || tOut('Keşif ve maliyet özeti'), s: ST.title }],
     metaRows(cost, st).flatMap(([k, v]) => [{ v: k, s: ST.bold }, v]), []];
   rows.push([tOut('Kategori'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Poz No'), tOut('Poz tanımı'), tOut('Fire %'), tOut('Birim çarpanı'), tOut('Fiyat birimi'), tOut('Birim fiyat'), tOut('Para birimi'), tOut('Kur'),
-    tOut('Tutar ({cur})', { cur }), tOut('İşçilik %'), tOut('İşçilik ({cur})', { cur }), tOut('Malzeme ({cur})', { cur }), tOut('Durum')].map(h));
+    tOut('Tutar ({cur})', { cur }), tOut('İşçilik %'), tOut('İşçilik ({cur})', { cur }), tOut('Malzeme ({cur})', { cur }), tOut('Durum'), tOut('Fire payı ({cur})', { cur })].map(h));
   const first = rows.length + 1; // Excel satır numarası (1 tabanlı)
   for (const L of cost.lines) {
     const n = rows.length + 1, ok = priced(L), text = (v) => ({ v: v || '', s: ST.wrap });
     rows.push([srcOut(L.cat), text(itemOut(L)), { v: L.qty, s: ST.qty }, unitLabelOut(L.unit), L.poz || L.ref?.poz || '', text(L.pozDesc), L.poz ? L.wastePct : '', L.poz ? L.factor ?? '' : '', L.poz ? unitLabelOut(L.priceUnit) : '',
-      L.unitPrice != null ? L.unitPrice : '', L.currency || '', L.poz && L.rate != null ? { v: L.rate, s: ST.idx } : '',
+      L.unitPrice != null ? { v: L.unitPrice, s: ST.price } : '', L.currency || '', L.poz && L.rate != null ? { v: L.rate, s: ST.idx } : '',
       ok ? { f: `ROUND(C${n}*(1+G${n}/100)*H${n}*J${n}*L${n},2)`, v: L.amount, s: ST.money } : '', ok ? L.laborPct : '',
-      ok ? { f: `ROUND(M${n}*N${n}/100,2)`, v: L.labor, s: ST.money } : '', ok ? { f: `M${n}-O${n}`, v: L.material, s: ST.money } : '', text(statusOut(L))]);
+      ok ? { f: `ROUND(M${n}*N${n}/100,2)`, v: L.labor, s: ST.money } : '', ok ? { f: `M${n}-O${n}`, v: L.material, s: ST.money } : '', text(statusOut(L)),
+      ok ? { f: `ROUND(M${n}-ROUND(C${n}*H${n}*J${n}*L${n},2),2)`, v: L.wasteAmount, s: ST.money } : '']);
   }
   const last = rows.length;
   const sum = (c, v) => (last >= first ? { f: `SUM(${c}${first}:${c}${last})`, v, s: ST.moneyB } : { v: 0, s: ST.moneyB });
   const line = (label, m, extra = []) => rows.push([{ v: label, s: ST.bold }, ...Array(11).fill(null), m, ...extra]);
   rows.push([]);
-  line(tOut('Ara toplam (fire dahil)'), sum('M', cost.subtotal), [null, sum('O', cost.labor), sum('P', cost.material)]);
+  line(tOut('Ara toplam (fire dahil)'), sum('M', cost.subtotal), [null, sum('O', cost.labor), sum('P', cost.material), null, sum('R', cost.waste)]);
   const rSub = rows.length;
   if (cost.vatOn) { line(tOut('KDV %'), { v: cost.vatPct, s: ST.qty }); line(tOut('KDV'), { f: `ROUND(M${rSub}*M${rSub + 1}/100,2)`, v: cost.vat, s: ST.moneyB }); }
   line(tOut('Genel toplam'), { f: cost.vatOn ? `M${rSub}+M${rSub + 2}` : `M${rSub}`, v: cost.total, s: ST.totalMoney });
   for (const [k, v] of Object.entries(cost.unconverted)) line(tOut('Kuru girilmeyen ({currency})', { currency: k }), null, [`${tOut('{v} — toplama katılmadı', { v: money(v, k) })}`]);
   rows.push([], ...COST_NOTES.map((n) => [{ v: `${tOut('Not')}: ${tOut(n)}`, s: ST.note }]));
-  const sheets = [{ name, rows, widths: [18, 46, 11, 8, 15, 40, 8, 9, 9, 13, 9, 11, 16, 9, 15, 15, 40], freeze: first - 1, landscape: true }];
+  const sheets = [{ name, rows, widths: [18, 46, 11, 8, 15, 40, 8, 9, 9, 13, 9, 11, 16, 9, 15, 15, 40, 16], freeze: first - 1, landscape: true }];
   // özet: kategori (keşif sayfasındaki satır aralığının toplamı) ve pano dağılımı
   const S = [[{ v: tOut('Kategori toplamları'), s: ST.title }], [tOut('Kategori'), tOut('Tutar ({cur})', { cur }), tOut('İşçilik ({cur})', { cur }), tOut('Malzeme ({cur})', { cur }), tOut('Fire payı ({cur})', { cur })].map(h)];
   const ref = sheetRef(name), s0 = S.length + 1;
@@ -115,7 +116,7 @@ export function costSheets(cost, st, o = {}) {
     const runs = [];
     cost.lines.forEach((L, i) => { if (L.cat !== c.cat) return; const n = first + i, z = runs[runs.length - 1]; if (z && z[1] === n - 1) z[1] = n; else runs.push([n, n]); });
     const f = (col) => runs.map(([a, b]) => `SUM(${ref}${col}${a}:${col}${b})`).join('+');
-    S.push([srcOut(c.cat), { f: f('M'), v: c.amount, s: ST.money }, { f: f('O'), v: c.labor, s: ST.money }, { f: f('P'), v: c.material, s: ST.money }, { v: c.waste, s: ST.money }]);
+    S.push([srcOut(c.cat), { f: f('M'), v: c.amount, s: ST.money }, { f: f('O'), v: c.labor, s: ST.money }, { f: f('P'), v: c.material, s: ST.money }, { f: f('R'), v: c.waste, s: ST.money }]);
   }
   if (cost.byCat.length) S.push([{ v: tOut('Toplam'), s: ST.bold }, ...[['B', cost.subtotal], ['C', cost.labor], ['D', cost.material], ['E', cost.waste]].map(([c, v]) => ({ f: `SUM(${c}${s0}:${c}${S.length})`, v, s: ST.moneyB }))]);
   if (cost.byPanel.length) {

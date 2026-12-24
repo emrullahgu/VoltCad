@@ -10,7 +10,7 @@
 // Okuma: src/catalog-import.js readXlsx (paylaşılan dizgiler + sayfa XML'i; biçim/formül yorumlanmaz) — burada tüm sayfalar.
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { readXlsx, unzipXlsx } from './catalog-import.js';
-import { tOut, isRtl, getOutLang } from './i18n.js';
+import { t, tOut, isRtl, getOutLang } from './i18n.js';
 import { csvCell, csvSep, csvUnguard } from './csvout.js';
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -37,13 +37,36 @@ export function colName(i) {
 /** (0, 0) → A1 */
 export const cellRef = (r, c) => `${colName(c)}${r + 1}`;
 
+/** Dosya oluşmadan önce sınırı aşan sayfa / hücreyi bildir. Her iki XLSX yazıcısı aynı kuralları kullanır. */
+export function checkSheetLimits(name, rows) {
+  if (rows.length > LIMITS.rows || rows.some((row) => row?.length > LIMITS.cols)) {
+    throw new RangeError(t('Excel sayfa sınırı aşıldı: {sheet} (en çok {rows} satır, {cols} sütun).', { sheet: name, rows: LIMITS.rows, cols: LIMITS.cols }));
+  }
+  rows.forEach((row, r) => {
+    if (!Array.isArray(row)) return;
+    row.forEach((cell, c) => {
+      const value = cell?.v ?? cell;
+      if (typeof value === 'string' && value.length > LIMITS.cellChars) {
+        throw new RangeError(t('Excel hücre sınırı aşıldı: {sheet}!{ref} (en çok {n} karakter).', { sheet: name, ref: cellRef(r, c), n: LIMITS.cellChars }));
+      }
+    });
+  });
+}
+
+/** SpreadsheetML'in _xHHHH_ dizilerini ve XML'de geçersiz denetim karakterlerini kayıpsız yaz. */
+export function xlsxText(s) {
+  return xmlEscape(s.replace(/_x[\da-fA-F]{4}_/g, (m) => '_x005F_' + m.slice(1))
+    .replace(/[\u0000-\u0008\u000b-\u000d\u000e-\u001f\ufffe\uffff]/g, (c) => '_x' + c.charCodeAt(0).toString(16).padStart(4, '0').toUpperCase() + '_'));
+}
+
 /** Sayfa adı: en çok 31 karakter, \ / ? * [ ] : yok, baş/son kesme işareti yok; boşsa "Sayfa" */
 export function sheetName(name, taken = new Set()) {
-  let s = String(name ?? '').replace(/[\\/?*[\]:]/g, ' ').replace(/^'+|'+$/g, '').replace(/\s+/g, ' ').trim() || tOut('Sayfa');
-  s = s.slice(0, LIMITS.sheetName);
+  let s = String(name ?? '').replace(/[\\/?*[\]:\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^'+|'+$/g, '').trim() || tOut('Sayfa');
+  const cut = (n) => s.slice(0, n).replace(/[\ud800-\udbff]$/, '').replace(/'+$/, '').trimEnd();
+  s = cut(LIMITS.sheetName) || tOut('Sayfa');
   let out = s, i = 2;
   const low = new Set([...taken].map((x) => x.toLowerCase()));
-  while (low.has(out.toLowerCase())) { const suf = ` (${i++})`; out = s.slice(0, LIMITS.sheetName - suf.length) + suf; }
+  while (low.has(out.toLowerCase())) { const suf = ` (${i++})`; out = cut(LIMITS.sheetName - suf.length) + suf; }
   taken.add(out);
   return out;
 }
@@ -64,7 +87,7 @@ function cellOf(v) {
   if (typeof v === 'object' && typeof v.f === 'string' && v.f) return { t: 'f', f: v.f.replace(/^=/, ''), v: v.v, s: v.s }; // formül + önbellek değeri
   if (typeof v === 'object' && 'v' in v) { const c = cellOf(v.v); return c ? { ...c, s: v.s } : null; } // {v, s: biçim}
   const s = String(v);
-  return s ? { t: 's', v: s.slice(0, LIMITS.cellChars) } : null;
+  return s ? { t: 's', v: s } : null;
 }
 
 /**
@@ -72,7 +95,7 @@ function cellOf(v) {
  * @param {{name: string, rows: any[][], header?: number, widths?: number[], freeze?: boolean, autoFilter?: boolean,
  *          styles?: Record<number, number>}[]} sheets
  *   rows: satırlar (hücre: sayı, metin, mantıksal, Date ya da {v, s} biçimli değer); header: kalın yazılacak baştaki satır
- *   sayısı (varsayılan 1); widths: sütun genişlikleri (karakter); freeze: başlık satırlarını dondur; autoFilter: başlığa
+ *   sayısı (varsayılan 1); widths: sütun genişlikleri (karakter); wrap: metin hücrelerinde satır kaydır; freeze: başlık satırlarını dondur; autoFilter: başlığa
  *   süzgeç (filterRows: kapsadığı veri satırı sayısı, notlar dışarıda kalsın); landscape: yatay yazdırma (verilmezse genişlikten); styles: satır indeksi → biçim (2: grup satırı)
  * @param {{title?: string, creator?: string, date?: Date}} meta
  * @returns {Uint8Array} .xlsx baytları
@@ -86,21 +109,23 @@ export function writeXlsx(sheets, meta = {}) {
   let sstCount = 0;
   const si = (s) => { sstCount++; let i = sstIndex.get(s); if (i == null) { i = sst.length; sst.push(s); sstIndex.set(s, i); } return i; };
   const files = {}, rtl = isRtl(getOutLang()) ? ' rightToLeft="1"' : '';
-  let formulas = 0;
+  let formulas = 0, wrapped = false;
   const titles = [];
   list.forEach((sh, k) => {
-    const rows = (sh.rows || []).slice(0, LIMITS.rows);
+    const rows = sh.rows || [];
+    checkSheetLimits(names[k], rows);
     const header = Number.isInteger(sh.header) ? Math.max(0, sh.header) : 1;
     let maxC = 0;
     const rowXml = [];
     rows.forEach((row, r) => {
       const cells = [];
       const rs = sh.styles?.[r] ?? (r < header ? 1 : 0);
-      (Array.isArray(row) ? row : []).slice(0, LIMITS.cols).forEach((v, c) => {
+      (Array.isArray(row) ? row : []).forEach((v, c) => {
         const cell = cellOf(v);
         if (!cell) return;
         maxC = Math.max(maxC, c + 1);
-        const s = cell.s ?? rs;
+        let s = cell.s ?? rs;
+        if (!s && cell.t === 's' && sh.wrap) { wrapped = true; s = 4; }
         const sa = s ? ` s="${s}"` : '';
         if (cell.t === 'f') { formulas++; cells.push(formulaCell(cellRef(r, c), sa, cell)); }
         else if (cell.t === 'n') cells.push(`<c r="${cellRef(r, c)}"${sa}><v>${cell.v}</v></c>`);
@@ -127,8 +152,8 @@ export function writeXlsx(sheets, meta = {}) {
   files['docProps/app.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>VoltCAD</Application></Properties>`;
   files['xl/workbook.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="${NS}" xmlns:r="${RNS}"><bookViews><workbookView/></bookViews><sheets>${names.map((n, k) => `<sheet name="${xmlEscape(n)}" sheetId="${k + 1}" r:id="rId${k + 1}"/>`).join('')}</sheets>${definedNames(titles)}${formulas ? '<calcPr calcId="191029" fullCalcOnLoad="1"/>' : ''}</workbook>`;
   files['xl/_rels/workbook.xml.rels'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="${PNS}">${list.map((_, k) => `<Relationship Id="rId${k + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${k + 1}.xml"/>`).join('')}<Relationship Id="rId${list.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId${list.length + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>`;
-  files['xl/styles.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="${NS}"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.00"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6EAF0"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
-  files['xl/sharedStrings.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<sst xmlns="${NS}" count="${sstCount}" uniqueCount="${sst.length}">${sst.map((s) => `<si><t${/^\s|\s$|\n/.test(s) ? ' xml:space="preserve"' : ''}>${xmlEscape(s)}</t></si>`).join('')}</sst>`;
+  files['xl/styles.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="${NS}"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.00"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6EAF0"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${wrapped ? 5 : 4}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>${wrapped ? '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>' : ''}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  files['xl/sharedStrings.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<sst xmlns="${NS}" count="${sstCount}" uniqueCount="${sst.length}">${sst.map((s) => `<si><t${/^\s|\s$|\n/.test(s) ? ' xml:space="preserve"' : ''}>${xlsxText(s)}</t></si>`).join('')}</sst>`;
   const u8 = {};
   for (const [k, v] of Object.entries(files)) u8[k] = strToU8(v);
   return zipSync(u8, { level: 6 });
@@ -141,7 +166,7 @@ function formulaCell(ref, sa, cell) {
   if (isNum(v)) return `<c r="${ref}"${sa}>${f}<v>${v}</v></c>`;
   if (typeof v === 'boolean') return `<c r="${ref}"${sa} t="b">${f}<v>${v ? 1 : 0}</v></c>`;
   if (v && typeof v === 'object' && typeof v.error === 'string') return `<c r="${ref}"${sa} t="e">${f}<v>${xmlEscape(v.error)}</v></c>`;
-  if (typeof v === 'string') return `<c r="${ref}"${sa} t="str">${f}<v>${xmlEscape(v.slice(0, LIMITS.cellChars))}</v></c>`;
+  if (typeof v === 'string') return `<c r="${ref}"${sa} t="str">${f}<v>${xlsxText(v)}</v></c>`;
   return `<c r="${ref}"${sa}>${f}</c>`;
 }
 

@@ -27,7 +27,7 @@ Paket çizimi DXF ve .vcad olarak içerdiği için inceleme modunda yasaktır. D
 | Yol | İçerik |
 |---|---|
 | `00_DIZIN.pdf` | Kapak, dosya dizini, revizyon listesi |
-| `00_DIZIN.csv` | Dizin tablosu (Excel; `;` ayraçlı) |
+| `00_DIZIN.csv` | Dizin tablosu (ayırıcı belge diline göre) |
 | `manifest.json` | Şema `voltcad.projepaket/1`, proje bilgisi, her dosyanın boyutu, sayfa sayısı, SHA-256 özeti |
 | `01_Cizim/` | DXF 2004, kayıpsız `.vcad` (pano ve hesap verisi dahil) |
 | `02_Paftalar/` | Bütün paftalar tek PDF; pafta yoksa model A3'e sığdırılır (ölçeksiz) |
@@ -39,7 +39,7 @@ Paket çizimi DXF ve .vcad olarak içerdiği için inceleme modunda yasaktır. D
 | `<proje>_proje_dosyasi.pdf` | Birleşik PDF: kapak + dizin + bütün PDF'ler |
 
 Klasör adları çıktı dilindedir. Dosya adları ASCII'ye çevrilir; aynı ad ikinci kez gelirse `_2` eklenir. Birleşik PDF'te dizin
-satırına tıklayınca ilgili dosyanın ilk sayfasına gidilir.
+satırına tıklayınca ilgili dosyanın ilk sayfasına gidilir. Başlıklar dizinde ve manifestte tam olarak saklanır. Dizin satırı birden fazla sayfaya yayılırsa her parça aynı dosyaya bağlanır.
 
 Bir bölüm üretilemezse paket yine yazılır ve uyarı gösterilir. PDF okunamazsa (şifreli, nesne akışlı, akış uzunluğu yanlış) dosya yalnız ZIP'te kalır.
 

@@ -442,7 +442,7 @@ export function readXlsx(bytes, o = {}) {
       let val = '';
       if (t === 's') val = shared[+txt(v)] ?? '';
       else if (t === 'inlineStr') val = siText(kid(c, 'is'));
-      else if (t === 'str') val = txt(v);
+      else if (t === 'str') val = decodeXlsxText(txt(v));
       else if (t === 'b') val = txt(v) === '1' ? 'TRUE' : txt(v) ? 'FALSE' : '';
       else if (t === 'e') val = '';
       else { const s = txt(v); val = s === '' ? '' : Number.isFinite(+s) ? +s : s; }
@@ -467,6 +467,8 @@ function percentStyles(xml) {
   kids(xfs, 'xf').forEach((xf, i) => { if (isPct(+(xf.attrs.numFmtId || 0))) out.add(i); });
   return out;
 }
+// Tek geçiş: _x005F_x0041_ metindeki gerçek "_x0041_" dizisidir.
+const decodeXlsxText = (s) => s.replace(/_x([\da-fA-F]{4})_/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
 function siText(si) {
   if (!si) return '';
   // fonetik okuma (rPh) hariç tüm <t> metinleri
@@ -474,7 +476,7 @@ function siText(si) {
   const st = [];
   for (let i = si.children.length - 1; i >= 0; i--) st.push(si.children[i]);
   while (st.length) { const c = st.pop(); if (c.name === 'rPh') continue; if (c.name === 't') parts.push(c.text); else for (let i = c.children.length - 1; i >= 0; i--) st.push(c.children[i]); } // Ü7: yığınla (özyineleme yok)
-  return parts.join('');
+  return decodeXlsxText(parts.join(''));
 }
 
 // ---------------------------------------------------------------- ETIM özellikleri

@@ -3,7 +3,7 @@
 import { PdfDoc } from './pdfdoc.js';
 import { CATEGORIES, catLabel, statusText } from './precheck.js';
 import { tOut, numLocale, getOutLang } from './i18n.js';
-import { toOut } from './i18nout.js';
+import { toOut, dateOut } from './i18nout.js';
 
 const RGB = { error: '0.75 0.1 0.1', dimfail: '0.75 0.3 0.05', warning: '0.65 0.45 0', info: '0.4 0.4 0.45', unchecked: '0.45 0.35 0.75' };
 const ST_RGB = { pass: '0.1 0.5 0.2', fail: '0.75 0.1 0.1', warn: '0.65 0.45 0', info: '0.4 0.4 0.45', skip: '0.55 0.55 0.6', off: '0.55 0.55 0.6' };
@@ -23,7 +23,7 @@ export async function buildPrecheckPdf(res, meta = {}) {
     ...(meta.project ? [[tOut('Proje'), String(meta.project)]] : []),
     ...(meta.file ? [[tOut('Dosya'), String(meta.file)]] : []),
     [tOut('Kontrol profili'), res.profile.name],
-    [tOut('Tarih'), String(meta.date || new Date(res.at || Date.now()).toLocaleString(numLocale(getOutLang())))],
+    [tOut('Tarih'), dateOut(meta.date) || new Date(res.at || Date.now()).toLocaleString(numLocale(getOutLang()))],
     ...(meta.user ? [[tOut('Kontrol eden'), String(meta.user)]] : []),
     [tOut('Sonuç'), tOut('{e} hata, {w} uyarı, {i} bilgi', { e: res.counts.error + (res.counts.dimfail || 0), w: res.counts.warning + (res.counts.unchecked || 0), i: res.counts.info })],
   ]);

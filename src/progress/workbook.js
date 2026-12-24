@@ -23,6 +23,8 @@ import { tOut, fmtNumOut } from '../i18n.js';
 import { toOut, srcOut, dateOut, itemOut, todayIso } from '../i18nout.js';
 
 const money = (v) => ({ v: +v || 0, s: ST.money });
+const price = (v) => ({ v: +v || 0, s: ST.price });
+const wrap = (v) => ({ v, s: ST.wrap });
 const qty = (v) => ({ v: +v || 0, s: ST.qty });
 const F = (f, v, s = ST.money) => ({ f, v, s });
 const head = (t) => ({ v: t, s: ST.head });
@@ -65,7 +67,7 @@ export function progressSheets(st, res, o = {}) {
     const r0 = rows.length;
     items.forEach((it, k) => {
       const r = r0 + k;
-      rows.push([it.no, it.poz, it.desc, unitLabelOut(it.unit), qty(it.qty), money(it.price), F(`ROUND(${A1(r, 4)}*${A1(r, 5)},2)`, round(it.qty * it.price, 2)), it.src === 'manual' ? tOut('elle') : tOut('keşif')]);
+      rows.push([it.no, it.poz, wrap(it.desc), unitLabelOut(it.unit), qty(it.qty), price(it.price), F(`ROUND(${A1(r, 4)}*${A1(r, 5)},2)`, round(it.qty * it.price, 2)), it.src === 'manual' ? tOut('elle') : tOut('keşif')]);
     });
     const rt = rows.length;
     rows.push(['', '', bold(tOut('Sözleşme bedeli')), '', '', '', items.length ? F(`SUM(${A1(r0, 6)}:${A1(rt - 1, 6)})`, contractTotal(C), ST.totalMoney) : { v: 0, s: ST.totalMoney }]);
@@ -86,7 +88,7 @@ export function progressSheets(st, res, o = {}) {
       const r = r0 + k, x = P.items.get(it.id), xp = n > 0 ? res.q[n - 1].items.get(it.id) : null;
       const G = prevSheet ? Fx(`${sheetRef(prevSheet)}${A1(firstRow + k, 8)}`, x.prev, xp?.cum ?? 0, ST.qty, 1e-9) : qty(x.prev);
       const J = prevSheet ? Fx(`${sheetRef(prevSheet)}${A1(firstRow + k, 10)}`, x.amtPrev, xp?.amtCum ?? 0) : Fx(`ROUND(${A1(r, 6)}*${A1(r, 5)},2)`, x.amtPrev, round(x.prev * it.price, 2));
-      rows.push([it.no, it.poz, it.desc, unitLabelOut(it.unit), qty(it.qty), money(it.price), G,
+      rows.push([it.no, it.poz, wrap(it.desc), unitLabelOut(it.unit), qty(it.qty), price(it.price), G,
         F(`${A1(r, 8)}-${A1(r, 6)}`, x.now, ST.qty), qty(x.cum),
         J, Fx(`ROUND(${A1(r, 8)}*${A1(r, 5)},2)`, x.amtCum, round(x.cum * it.price, 2)), F(`${A1(r, 10)}-${A1(r, 9)}`, x.amtNow),
         it.qty > 0 ? F(`${A1(r, 8)}/${A1(r, 4)}`, x.cum / it.qty, ST.pct) : '']);
@@ -115,13 +117,13 @@ export function progressSheets(st, res, o = {}) {
         const r = rows.length;
         const ev = L.expr ? evalQtyExpr(L.expr) : { value: L.value, error: null };
         const fx = L.expr ? exprFormula(L.expr) : null;
-        rows.push([++k, it?.poz || '?', it?.desc || tOut('(sözleşmede yok)'), L.desc, L.expr || '', fx && ev.error == null ? F(fx, ev.value, ST.qty) : qty(ev.value ?? 0), unitLabelOut(it?.unit), { manual: tOut('elle'), sel: tOut('çizim seçimi'), layer: tOut('katman'), boq: tOut('metraj') }[L.src] || L.src]);
+        rows.push([++k, it?.poz || '?', wrap(it?.desc || tOut('(sözleşmede yok)')), wrap(L.desc), wrap(L.expr || ''), fx && ev.error == null ? F(fx, ev.value, ST.qty) : qty(ev.value ?? 0), unitLabelOut(it?.unit), { manual: tOut('elle'), sel: tOut('çizim seçimi'), layer: tOut('katman'), boq: tOut('metraj') }[L.src] || L.src]);
         void r;
       }
       const cums = items.filter((it) => Object.prototype.hasOwnProperty.call(p.cum, it.id));
       if (cums.length) {
         rows.push([], [bold(tOut('Doğrudan girilen kümülatif miktarlar'))], [tOut('Sıra'), tOut('Poz No'), tOut('Tanım'), '', '', tOut('Kümülatif'), tOut('Birim'), ''].map(head));
-        cums.forEach((it, j) => rows.push([j + 1, it.poz, it.desc, '', '', qty(p.cum[it.id]), unitLabelOut(it.unit), '']));
+        cums.forEach((it, j) => rows.push([j + 1, it.poz, wrap(it.desc), '', '', qty(p.cum[it.id]), unitLabelOut(it.unit), '']));
       }
       if (!p.lines.length && !cums.length) rows.push(['', note(tOut('Bu dönemde ölçüm satırı yok (miktarlar önceki dönemden taşındı)'))]);
       sheets.push({ name: tOut('Ataşman {no}', { no: p.no }), rows, widths: [6, 14, 40, 30, 20, 12, 8, 12], freeze: 3, landscape: true });
@@ -154,7 +156,7 @@ export function progressSheets(st, res, o = {}) {
         const t0 = rows.length;
         for (const t of I.escTerms) {
           const r = rows.length;
-          rows.push([t.key, t.label, { v: t.weight || 0, s: ST.idx }, t.base == null ? '' : { v: t.base, s: ST.idx }, t.cur == null ? '' : { v: t.cur, s: ST.idx },
+          rows.push([t.key, wrap(t.label), { v: t.weight || 0, s: ST.idx }, t.base == null ? '' : { v: t.base, s: ST.idx }, t.cur == null ? '' : { v: t.cur, s: ST.idx },
             t.ratio == null ? '' : F(`${A1(r, 2)}*${A1(r, 4)}/${A1(r, 3)}`, (t.weight || 0) * t.ratio, ST.idx)]);
         }
         const t1 = rows.length - 1;

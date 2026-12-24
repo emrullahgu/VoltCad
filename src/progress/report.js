@@ -7,7 +7,7 @@ import { DIFF_STATUS } from './revdiff.js';
 import { tOut, numLocale, getOutLang } from '../i18n.js';
 import { toOut, dateOut, pctOut, itemOut } from '../i18nout.js';
 
-const fm = (v) => (+v || 0).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fm = (v, max = 2) => (+v || 0).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 2, maximumFractionDigits: max });
 const f1 = (v) => (+v || 0).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const fq = (v) => (+v || 0).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: 3 });
 
@@ -36,7 +36,7 @@ export function writeProgressSection(D, st, res, idx, o = {}) {
     D.heading(tOut('Yapılan işler (sözleşme fiyatlarıyla)'), lv + 1);
     const rows = st.contract.items.map((it) => {
       const x = P.items.get(it.id);
-      return [it.poz || it.no, it.desc, `${fq(it.qty)} ${unitLabelOut(it.unit)}`, fm(it.price), fq(x.prev), fq(x.now), fq(x.cum), fm(x.amtNow), fm(x.amtCum), x.pct == null ? '' : `${pctOut(f1(x.pct))}`];
+      return [it.poz || it.no, it.desc, `${fq(it.qty)} ${unitLabelOut(it.unit)}`, fm(it.price, 4), fq(x.prev), fq(x.now), fq(x.cum), fm(x.amtNow), fm(x.amtCum), x.pct == null ? '' : pctOut(f1(x.pct))];
     }).filter((r, k) => { const x = P.items.get(st.contract.items[k].id); return x.cum || x.prev || o.allItems; });
     rows.push({ cells: ['', tOut('Toplam'), '', '', '', '', '', fm(P.work.now), fm(P.work.cum), ''], bold: true });
     D.table([{ t: tOut('Poz'), w: 12 }, { t: tOut('Tanım'), w: 34 }, { t: tOut('Sözl. miktar'), w: 13, align: 'right' }, { t: tOut('B. fiyat'), w: 11, align: 'right' }, { t: tOut('Önceki'), w: 10, align: 'right' },
@@ -50,7 +50,7 @@ export function writeProgressSection(D, st, res, idx, o = {}) {
   }
   D.table([{ t: tOut('Kalem'), w: 46 }, { t: tOut('Kümülatif ({cur})', { cur }), w: 18, align: 'right' }, { t: tOut('Önceki ({cur})', { cur }), w: 18, align: 'right' }, { t: tOut('Bu dönem ({cur})', { cur }), w: 18, align: 'right' }], ic, { pt: 7.8 });
   const warns = [...new Set(I.warnings)];
-  if (warns.length) { D.heading(tOut('Uyarılar'), lv + 1); for (const w of warns.slice(0, 60)) D.para(`• ${toOut(w)}`, 7.8, { color: '0.6 0.2 0.1', gap: 0.3 }); }
+  if (warns.length) { D.heading(tOut('Uyarılar'), lv + 1); for (const w of warns) D.para(`• ${toOut(w)}`, 7.8, { color: '0.6 0.2 0.1', gap: 0.3 }); }
   if (st.template.fictional) D.para(tOut('UYARI: KURGUSAL örnek şablon kullanılıyor — kesinti ve fiyat farkı oranları gerçek değildir.'), 8.5, { bold: true, color: '0.7 0.1 0.1' });
   if (o.diff?.d) writeDiffSection(D, o.diff, cur, lv + 1);
 }
@@ -62,7 +62,7 @@ export function writeDiffSection(D, diff, cur, lv = 2) {
   const rows = d.rows.filter((r) => r.status !== 'same').map((r) => [itemOut(r), r.poz || '', fq(r.qOld), fq(r.qNew), `${r.dQty > 0 ? '+' : ''}${fq(r.dQty)} ${unitLabelOut(r.unit)}`, r.dAmt == null ? '—' : fm(r.dAmt), tOut(DIFF_STATUS[r.status])]);
   if (!rows.length) { D.para(tOut('Miktar farkı yok.'), 9); return; }
   D.table([{ t: tOut('Kalem'), w: 40 }, { t: tOut('Poz'), w: 12 }, { t: tOut('Eski'), w: 11, align: 'right' }, { t: tOut('Yeni'), w: 11, align: 'right' }, { t: tOut('Δ miktar'), w: 15, align: 'right' }, { t: tOut('Δ tutar ({cur})', { cur }), w: 15, align: 'right' }, { t: tOut('Durum'), w: 10 }], rows, { pt: 7 });
-  D.kv([[tOut('Eski tutar'), `${fm(d.totals.old)} ${cur}`], [tOut('Yeni tutar'), `${fm(d.totals.new)} ${cur}`], [tOut('Fark'), `${fm(d.totals.d)} ${cur}${d.totals.pct == null ? '' : tOut(' (keşif artışı %{pct})', { pct: fm(d.totals.pct) })}`],
+  D.kv([[tOut('Eski tutar'), `${fm(d.totals.old)} ${cur}`], [tOut('Yeni tutar'), `${fm(d.totals.new)} ${cur}`], [tOut('Fark'), `${fm(d.totals.d)} ${cur}${d.totals.pct == null ? '' : ` (${tOut('Keşif artışı')} ${pctOut(fm(d.totals.pct))})`}`],
     ...(d.counts.unpriced ? [[tOut('Fiyatsız kalem'), tOut('{unpriced} (tutara katılmadı)', { unpriced: d.counts.unpriced })]] : [])], 8.5, 40);
 }
 

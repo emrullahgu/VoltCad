@@ -8,7 +8,7 @@ import { keepIdentity } from './contract.js';
 import { normalizeTemplate, emptyTemplate, computeIcmal } from './icmal.js';
 import { toCsv, csvNum, unitLabelOut } from '../prices.js';
 import { tOut, N_, fmtNumOut } from '../i18n.js';
-import { toOut, dateOut } from '../i18nout.js';
+import { toOut, dateOut, pctOut } from '../i18nout.js';
 
 export const PROGRESS_KEY = 'progress';
 export const PROGRESS_VERSION = 1;
@@ -100,7 +100,7 @@ export const ICMAL_ROWS = [
   [() => tOut('Sözleşme fiyatlarıyla yapılan iş (A)'), 'work'],
   [(I) => tOut('Fiyat farkı (F){pn}', { pn: I.pn != null ? ` — Pn = ${fmtNumOut(I.pn, 6)}` : '' }), 'esc'],
   [() => tOut('Toplam (A + F)'), 'total'],
-  [(I) => tOut('KDV (%{vatPct})', { vatPct: fmtNumOut(I.vatPct ?? 0) }), 'vat'],
+  [(I) => `${tOut('KDV')} (${pctOut(fmtNumOut(I.vatPct ?? 0))})`, 'vat'],
   [() => tOut('Tahakkuk (KDV dahil)'), 'gross'],
   [() => '', 'ded'],
   [() => tOut('Kesintiler toplamı'), 'dedTotal'],
