@@ -22,7 +22,7 @@ const ERR = {
 /** ui: {page, cred, errP, authed, msgFor} (server/src/pages.js) */
 export function registerSubscriptionPage(r, ctx, { page, cred, errP, authed, msgFor }) {
   const url = '/account/subscription';
-  const service = () => { if (!ctx.billing?.service) throw new HttpError(404, 'not_found'); return ctx.billing.service; };
+  const service = () => ctx.billing.service;
   const loginForm = (m = '') => page('Aboneliğim', `${errP(m)}<p>Aboneliğinizi görmek, iptal etmek ya da yenilemeyi onaylamak için giriş yapın.</p>
 <form method="post" action="${url}">${cred}<button type="submit" name="action" value="view">Aboneliğimi göster</button></form>`);
 
@@ -64,8 +64,10 @@ ${subs.length ? subs.map((s) => card(s, newToken(user))).join('<hr>') : '<p>Sür
 <p class="muted">Abonelik bitse de çizimleriniz sizindir: VoltCAD onları açmaya, kaydetmeye ve dışa aktarmaya devam eder.</p>`);
   }
 
-  r.get(url, (req, res) => { service(); html(res, 200, loginForm()); });
+  const none = (res) => html(res, 404, page('Aboneliğim', '<p>Bu sunucuda satın alma kapalı; yönetilecek bir abonelik yok.</p>'));
+  r.get(url, (req, res) => (ctx.billing?.service ? html(res, 200, loginForm()) : none(res)));
   r.post(url, async (req, res) => {
+    if (!ctx.billing?.service) return none(res);
     const svc = service();
     requireSameOrigin(req, ctx.config.issuer);
     const b = req.body, action = String(b.action || 'view');

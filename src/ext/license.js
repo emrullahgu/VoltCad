@@ -387,6 +387,7 @@ export function accountDialog() {
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
         act(t('Yenile'), () => refreshNow()), ...(trialBtn ? [trialBtn] : []),
         act(t('Cihazlar'), devicesDialog), act(t('İki adımlı doğrulama'), mfaDialog), act(t('Verilerim (KVKK)'), privacyDialog),
+        serverPage(h, '/account/subscription', t('Aboneliği yönet'), close), // iptal ve yenileme onayı: parola yalnız tarayıcıda
         ...(st.seat || st.account?.team ? [act(t('Ekip'), teamDialog)] : []),
         act(t('Çıkış yap'), signOut), h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: close }, t('Kapat'))));
   });

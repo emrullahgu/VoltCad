@@ -10,4 +10,7 @@ if (!Object.keys(cfg.tokenKeys).length) {
   process.exit(1);
 }
 const { server } = await createFromConfig(cfg, { onAudit: (e) => console.log('[denetim]', JSON.stringify(e)) });
+const stop = () => { server.close(() => process.exit(0)); server.closeIdleConnections?.(); setTimeout(() => { server.closeAllConnections?.(); }, 8000).unref(); };
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, stop);
+process.on('message', (m) => { if (m === 'shutdown') stop(); }); // server/tools/dev.mjs (Windows SIGTERM iletmez)
 server.listen(cfg.port, cfg.host, () => console.log('[voltcad-storage] dinleniyor', JSON.stringify(describeConfig(cfg))));

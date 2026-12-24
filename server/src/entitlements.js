@@ -11,7 +11,7 @@
 import { HttpError } from './http.js';
 import { requireUser, planOf, teamOf, trialMark, legalPending } from './accounts.js';
 import { signJws } from './keys.js';
-import { newId, DAY, HOUR, normEmail } from './util.js';
+import { newId, DAY, HOUR, normEmail, cleanLine } from './util.js';
 import { featuresFor, limitsFor, PLANS, isPlan, trialStatus, TRIAL_DAYS, TRIAL_EXTENSION_DAYS, OFFLINE_GRACE_DAYS, TOKEN_TTL_HOURS } from '../../src/license/plans.js';
 
 export const ENT_TYP = 'vc-ent+jwt';
@@ -106,7 +106,7 @@ export function createEntitlements(ctx) {
       if (dev) { dev.active = true; dev.activatedAt = ctx.now(); }
       else {
         const id = newId('d_');
-        dev = ctx.store.put('devices', id, { id, user: user.id, hash, name: String(req.body.device_name || '').slice(0, 80), client, createdAt: ctx.now(), activatedAt: ctx.now(), lastSeen: ctx.now(), active: true });
+        dev = ctx.store.put('devices', id, { id, user: user.id, hash, name: cleanLine(req.body.device_name, 80), client, createdAt: ctx.now(), activatedAt: ctx.now(), lastSeen: ctx.now(), active: true });
       }
       ctx.audit.append('device.activated', { actor: user.id, ip: req.ip, details: { device: dev.id, client } });
     }
