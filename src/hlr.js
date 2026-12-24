@@ -239,8 +239,10 @@ export function computeHLR(input) {
  */
 export function mergeSegments(vis, hid, { tol = 1e-9 } = {}) {
   const items = [];
+  // yerel başlangıç: büyük koordinatta (UTM) açı gürültüsü × koordinat, aynı doğrudaki parçaların ρ'sunu ayırıyordu
+  const o = vis[0] || hid[0] || [0, 0], ox = o[0], oy = o[1];
   const add = (s, cls) => {
-    let [x0, y0, x1, y1] = s;
+    let x0 = s[0] - ox, y0 = s[1] - oy, x1 = s[2] - ox, y1 = s[3] - oy;
     let dx = x1 - x0, dy = y1 - y0;
     const l = Math.hypot(dx, dy);
     if (!(l > tol)) return;
@@ -273,6 +275,7 @@ export function mergeSegments(vis, hid, { tol = 1e-9 } = {}) {
     }
     i = j;
   }
+  for (const L of [out.visible, out.hidden]) for (const s of L) { s[0] += ox; s[1] += oy; s[2] += ox; s[3] += oy; }
   return out;
 }
 

@@ -43,11 +43,11 @@ Sıcak dosyalardaki küçük eklemeler: `src/document.js` (VSOLID dönüşümü 
 | **CONVTOSOLID** (`KATIYACEVIR`) | Seçili 3DFACE'leri birlikte, her POLYFACE ağını ve kalınlıklı her kapalı nesneyi ayrı ayrı katıya çevirir. Kapalı hacim oluşturmayan yüzler çevrilmez (açık kenar sayısı bildirilir). DELOBJ geçerlidir. |
 | **3DMOVE**, **3DROTATE** (`ROTATE3D`), **3DSCALE**, **3DALIGN**, **MIRROR3D** (`3DMIRROR`) | 3B dönüşümler. 3DROTATE ekseni iki nokta ya da `X` / `Y` / `Z` (UCS). 3DALIGN 1–3 nokta çiftiyle çalışır, ölçeklemez. Noktalar `x,y,z` yazılabilir; **MOVE / COPY** da yazılan Z'yi uygular. |
 | **3DARRAY** (`3A`, `3BDIZI`) | 3B dizi: dikdörtgen (satır = UCS Y, sütun = UCS X, kat = Z) ya da dairesel (eleman sayısı kaynak dahil, dolgu açısı, herhangi yönde eksen, nesneler dönerek ya da dönmeden). Tek geri alma adımı; en çok 20 000 kopya |
-| **POLYSOLID** (`PSOLID`, `COKLUKATI`) | Yatay yol boyunca duvar: `Genişlik`, `Yükseklik`, `Hizalama` (yol duvarın solunda / ortasında / sağında), noktalarla ya da `Nesne` (çizgi, polyline, yay, daire); `Kapat`. Köşeler gönyelidir. Kendini kesen ya da genişliğe dar gelen yol reddedilir. Çizerken yay parçası yoktur (yaylı polyline çizip `Nesne` kullanın) |
+| **POLYSOLID** (`PSOLID`, `COKLUKATI`) | Yatay yol boyunca duvar: `Genişlik`, `Yükseklik`, `Hizalama` (yol duvarın solunda / ortasında / sağında), noktalarla ya da `Nesne` (çizgi, polyline, yay, daire); `Kapat` (başlangıç noktasına dönen yol da kapalı sayılır). Köşeler gönyelidir. Kendini kesen ya da genişliğe dar gelen yol reddedilir. Çizerken yay parçası yoktur (yaylı polyline çizip `Nesne` kullanın) |
 | **KESISIM** (`INTERSECT`, `IN`) | Seçili katıların ortak hacmi. |
 | **KATIBIRLESIM**, **KATICIKAR**, **KATIKESISIM** (`SOLIDUNION`, `SOLIDSUBTRACT`, `SOLIDINTERSECT`) | Yalnız katılar için aynı işlemler (bölge işlemine düşmez). |
 | **MASSPROP** (`KUTLEOZ`) | Seçimde katı varsa: hacim, yüzey alanı, sınır kutusu, kütle merkezi (birim yoğunluk), üçgen / köşe sayısı, su geçirmezlik. |
-| **X / EXPLODE** | VSOLID → 3DFACE'ler (eş düzlemli iç kenarlar görünmez işaretlenir). |
+| **X / EXPLODE** | VSOLID → 3DFACE'ler (eş düzlemli iç kenarlar görünmez işaretlenir). Blok parçalanırsa içindeki katı VSOLID kalır (bkz. model3d.md). |
 
 - UNION / SUBTRACT / INTERSECT / MASSPROP adları bölge (REGION) komutlarıyla ortaktır: **seçimde en az bir VSOLID varsa katı işlemi, yoksa eskisi gibi bölge işlemi çalışır** (`src/ext/region.js` davranışı değişmez).
 - Her komut **tek geri alma adımıdır**: yeni katının eklenmesi ve işlenenlerin / profilin silinmesi tek `doc.commit` içindedir. Hesap sürerken **Esc** (ya da yeni bir komut) işçiyi durdurur ve çizime hiçbir şey yazılmaz. Hesap işçide sürerken çizim değişirse (işlenen silinir ya da düzenlenirse) sonuç uygulanmaz ve "çizim değişti" bildirilir.
@@ -103,7 +103,7 @@ Boolean için iki arka uç vardır:
 
 - **2B (plan)**: `registerEntityTess('VSOLID', …)` ile özellik kenarlarının XY izdüşümü çizilir (`geometry.js` değiştirilmedi). Düşey kenarlar noktaya indiği için, üst üste düşen kenarlar bir kez çizilir. Seçim, sınır kutusu, yakalama, yazdırma ve PDF bu çizgileri kullanır.
 - **3B**: yeni `registerView3dProvider({entity?, scene?})` uzantı noktası `collect3D` içindedir. `entity(e, api)` model ve blok içindeki her nesne için çağrılır; `true` dönerse yerleşik çizim atlanır. `scene(api)` model gezildikten sonra bir kez çağrılır (nesneye bağlı olmayan geometri). `api`: `tri`, `quad`, `edge`, `seg`, `triArray` (toplu üçgen), `m` (blok dönüşümü), `zOff`, `col`, `layer`, `depth`, `doc`, `colorOf`, `stats`. Üçgenler `collect3D` çıktısına girdiği için görsel stiller (tel kafes, gölgeli, gizli çizgi), Z kesit düzlemi, 3B ölçüm (köşe yakalama) ve 3B dışa aktarma (glTF / STL / OBJ / 3MF) katıları kendiliğinden görür. Mevcut `registerView3DAddon` sahneye three.js nesnesi ekler ve `collect3D`'ye girmez; ikisi ayrı kayıtlardır. Hata veren sağlayıcı yok sayılır.
-- Kapalı / dondurulmuş katmandaki katı çizilmez; blok içindeki katı INSERT dönüşümü ve Z'siyle çizilir.
+- Kapalı / dondurulmuş katmandaki katı çizilmez; blok içindeki katı INSERT dönüşümü, Z'si ve `zScale`'iyle çizilir ve dışa aktarılır (iç içe bloklarda birikmiş ölçek).
 
 ## Dosya biçimleri
 
@@ -127,7 +127,7 @@ Boolean için iki arka uç vardır:
 - **LOFT** kesitleri yatay düzlemlerdedir ve düz yüzeylerle bağlanır; delikli kesit, kılavuz eğri ve yumuşak geçiş yoktur.
 - **SLICE / INTERFERE** açık (su geçirmez olmayan) katıda çalışmaz ya da atlar; iletide bildirilir.
 - **Geçmiş parametrik değildir**: profil ya da işlenen değişince katı güncellenmez; tutamaçla yüz / köşe düzenleme yoktur (düz yüz için PRESSPULL).
-- **Yerleşik çekirdek**: eş düzlemli bölge birleştirme yalnız sonuç kapalıysa uygulanır; birleştirilen yüzler uzun ince üçgenler içerebilir (earcut). Eğri yüzler (silindir yan yüzleri) tek tek düzlemsel kalır. Yalnız bir çizgide değen gövdeler tek nesnede ayrı kapalı kabuklar olur. Neredeyse çakışık (tolerans sınırındaki) yüzlerde sonuç bozulabilir; kapalı değilse bildirilir. Çok ince bölümlü (256) kürelerde işlem saniyeler sürer; Esc keser. Kendini kesen ya da açık girdi ağlarında sonuç tanımsızdır.
+- **Yerleşik çekirdek**: eş düzlemli bölge birleştirme yalnız sonuç kapalıysa uygulanır; birleştirilen yüzler uzun ince üçgenler içerebilir (earcut). Eğri yüzler (silindir yan yüzleri) tek tek düzlemsel kalır. Yalnız bir çizgide değen gövdeler tek nesnede ayrı kapalı kabuklar olur; uçları başka yerden bağlı kısa değme çizgisi orta noktasından ayrılır. Dilim yüzünde delik köprüsüne denk gelen köşeler üçgenlere eklenir. Neredeyse çakışık (tolerans sınırındaki) yüzlerde sonuç bozulabilir; kapalı değilse bildirilir. Çok ince bölümlü (256) kürelerde işlem saniyeler sürer; Esc keser. Kendini kesen ya da açık girdi ağlarında sonuç tanımsızdır.
 - **Plan görünüşü** gizli çizgi ayıklamaz: tüm özellik kenarlarının izdüşümü çizilir (alt ve üst yüz kenarları üst üste). Kesit / FLATSHOT: bkz. section3d.md.
 - **Yabancı POLYFACE** (işaretsiz) dosyada korunur ve 3B görünümde çizilir (acis3d.js); katı komutlarında kullanmak için CONVTOSOLID.
 - 3B görünüm yalnız Model'i gösterir; paftadaki katı plan çizgileriyle görünür.

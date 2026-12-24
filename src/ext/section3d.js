@@ -116,8 +116,8 @@ export async function section2dCommand(doc, plane, { insert = null, hatch = getS
   const res = S.computeSection(doc, pl, { collect3D: V.collect3D, solidWorldMesh: K.solidWorldMesh, isSolid: K.isSolid, manifold: W });
   if (!res.loops.length) return { ok: false, msg: t('KESIT2B: düzlem hiçbir 3B yüzü kesmiyor (3DFACE, kalınlıklı nesne ya da katı yok mu?)'), ids: [], res };
   const ents = S.sectionEntities(res, { insert: insert || defaultInsert(doc), hatch });
-  ensureLayer(doc, SECTION_LAYER, '#ff5050');
   if (isAborted(signal)) return cancelled('KESIT2B');
+  ensureLayer(doc, SECTION_LAYER, '#ff5050');
   const ids = doc.addEntities('KESIT2B', ents);
   const nFill = res.regions.length, nOpen = res.loops.filter((L) => !L.closed).length;
   return {
@@ -149,9 +149,9 @@ export async function flatshotCommand(doc, view, { insert = null, hidden = getSy
   const res = await cl.run({ tris: input.tris, lines: input.lines, dir: view.dir, up: view.up || [0, 0, 1], featureAngle, hidden });
   const ents = H.flatshotEntities(res, { insert: insert || defaultInsert(doc) });
   if (!ents.length) return { ok: false, msg: t('FLATSHOT: görünüşte kenar yok'), ids: [], res };
+  if (isAborted(signal)) return cancelled('FLATSHOT');
   ensureLayer(doc, H.FLAT_LAYER, '#ffffff');
   if (hidden) ensureLayer(doc, H.HIDDEN_LAYER, '#a0a0a0', { lt: 'HIDDEN' });
-  if (isAborted(signal)) return cancelled('FLATSHOT');
   const ids = doc.addEntities('FLATSHOT', ents);
   return {
     ok: true, ids, res,

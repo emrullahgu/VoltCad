@@ -194,5 +194,9 @@
   " — {n} ACIS katısı / ağ nesnesi yalnız XY düzleminde taşınabilir, atlandı: önce CONVTOSOLID": {
     "one": " — {n} ACIS solid / mesh object can only be moved in the XY plane and was skipped: use CONVTOSOLID first",
     "other": " — {n} ACIS solids / mesh objects can only be moved in the XY plane and were skipped: use CONVTOSOLID first"
+  },
+  "{n} blok parçalanamadı: içindeki ACIS katısı ağa çevrilemiyor ya da blok çok büyük; olduğu gibi bırakıldı": {
+    "one": "{n} block could not be exploded: the ACIS solid inside cannot be converted to a mesh or the block is too large; left as it is",
+    "other": "{n} blocks could not be exploded: the ACIS solids inside cannot be converted to a mesh or the blocks are too large; left as they are"
   }
 }

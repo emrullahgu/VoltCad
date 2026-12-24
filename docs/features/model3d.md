@@ -22,6 +22,9 @@ Basit 3B yapı (duvar, kolon, kanal, pano gövdesi vb.) için AutoCAD'in klasik 
 - DXF grup kodları (AutoCAD DXF Reference, ENTITIES): 39 kalınlık (LINE, CIRCLE, ARC, LWPOLYLINE; R12'de POLYLINE), 38 LWPOLYLINE yüksekliği, 210/220/230 ekstrüzyon yönü, 70 3DFACE görünmez kenar bayrakları (1, 2, 4, 8 = 1.–4. kenar). Hem DXF 2004 hem R12 (AC1009) çıktısı ezdxf `recover` denetiminde 0 hata / 0 düzeltme verir ve değerler geri okunur.
 - OCS (AutoCAD DXF Reference, Arbitrary Axis Algorithm): N = (0,0,−1) için OCS X = (−1,0,0), Y = (0,1,0) → WCS (x, y, z) = (−x, y, −z). CIRCLE/ARC/LWPOLYLINE/TEXT/INSERT/SOLID noktaları ve yüksekliği OCS'de, LINE/ELLIPSE/MTEXT/POINT/SPLINE/3DFACE noktaları WCS'dedir; kalınlık her türde ekstrüzyon yönünde uzanır. 3B görünüm (bloklar dahil: x aynalanır, Z işaret değiştirir), Özellik paneli ve EXTRUDE bu dönüşümü uygular; taşı/döndür vb. dönüşümlerde (normalizeOcs) yükseklik ve kalınlığın işareti de çevrilir, 3B konum korunur.
 
+## Blok parçalama (EXPLODE, BURST, parçalayarak INSERT)
+Parçalar 3B konumunu korur (`src/explodez.js`): WCS z′ = zScale·(z − taban Z) + ekleme Z; kalınlık zScale ile çarpılır, ters OCS'li (0,0,−1) blok aynalanır. VSOLID her ölçekte katı kalır. ACIS katısı Z'si değişmiyorsa ham kalır, değişiyorsa üçgen ağı katısına (VSOLID), ham ağ (POLYFACE, MESH) 3DFACE'lere çevrilir. Ağa çevrilemeyen ACIS katısı içeren blok parçalanmaz, ileti nedenini söyler. Eşit olmayan XY ölçeğinde elipse dönen daire ve yayın kalınlığı saklanamaz.
+
 ## Kabuller
 - Daire 64 kenarlı düzgün çokgenle, polyline yayları `bulgePts` örneklemesiyle yaklaşık alınır (çokgen alanı gerçek alandan biraz küçüktür).
 - Ağda düşey kenarlar yalnız polyline köşelerinde ve dairenin çeyrek noktalarında görünür (AutoCAD ISOLINES=4 benzeri); kapak köşegenleri görünmez, sınır kenarları görünür.

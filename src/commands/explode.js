@@ -14,7 +14,7 @@ function insertFail(doc, e, parts) {
   const blk = doc.blocks.get(e.name);
   if (!blk) return 'missing';
   if (parts) return blk.explodable === false ? 'locked' : 'empty'; // [] : "parçalanabilir" kapalı ya da blok boş
-  return 'large';
+  return blk.entities?.some((x) => x.type === '3DSOLID' || x.type === 'BODY') ? 'solid' : 'large';
 }
 /** Parçalama planı: {done:[{id, before, parts}], fail:{neden: sayı}, widths, tags} — belge değişmez */
 export function explodePlan(doc, ids, { burst = false } = {}) {
@@ -38,6 +38,7 @@ export function explodeCommand(ed, ids, { burst = false } = {}) {
   const { done, fail, widths, tags } = explodePlan(ed.doc, ids, { burst });
   const why = Object.entries({
     large: (n) => tn('{n} blok parçalanamayacak kadar büyük (çok fazla nesne oluşurdu); olduğu gibi bırakıldı', n),
+    solid: (n) => tn('{n} blok parçalanamadı: içindeki ACIS katısı ağa çevrilemiyor ya da blok çok büyük; olduğu gibi bırakıldı', n),
     locked: (n) => tn('{n} blok "parçalanabilir" değil (blok tanımında kapalı)', n),
     xref: (n) => tn('{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)', n),
     empty: (n) => tn('{n} blok boş', n),

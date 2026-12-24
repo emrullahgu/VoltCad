@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CadDocument } from '../src/document.js';
 import { explodeEntity } from '../src/modify.js';
+import { explodePlan } from '../src/commands/explode.js';
 import { collect3D } from '../src/view3d.js';
 import { gather3D } from '../src/export3d.js';
 import { pathOfEntity } from '../src/model3d.js';
@@ -15,6 +16,8 @@ import { solidInfo } from '../src/kernel3d/api.js';
 import { csgBoolean } from '../src/kernel3d/csg.js';
 import { primitive, sliceMesh, xf3Mesh } from '../src/kernel3d/solids.js';
 import { checkClosed, meshVolume } from '../src/kernel3d/mesh.js';
+import { flatshotCommand } from '../src/ext/section3d.js';
+import { NAMED_VIEWS } from '../src/hlr.js';
 import * as F from './acis3d-fixtures.js';
 
 const B = { layer: '0', colorIndex: 256 };
@@ -124,4 +127,24 @@ test('fark: uçları zaten bağlı kısa çizgide değen oyuklar kapalı ağ ver
   const s = csgBoolean('subtract', [a, b]).mesh, i = csgBoolean('intersect', [a, b]).mesh;
   assert.ok(checkClosed(s).closed, JSON.stringify(checkClosed(s)));
   near((meshVolume(s) + meshVolume(i)) / meshVolume(a), 1, 1e-9);
+});
+
+test('FLATSHOT: UTM koordinatında üst üste gizli çizgi kalmaz (orijindekiyle aynı uzunluk)', async () => {
+  const len = async (o) => {
+    const d = new CadDocument(), box = (s, p) => primitiveEntity('box', { dx: s[0], dy: s[1], dz: s[2] }, p.map((v, i) => v + o[i]), { props: B });
+    d.addEntities('x', [box([10, 10, 4], [0, 0, 0]), box([2, 2, 2], [4, 4, 4]), box([1, 1, 1], [4, 4, -5])]);
+    const r = await flatshotCommand(d, NAMED_VIEWS.iso, { hidden: true });
+    return [r.res.visible, r.res.hidden].map((L) => L.reduce((s, q) => s + Math.hypot(q[2] - q[0], q[3] - q[1]), 0));
+  };
+  const a = await len([0, 0, 0]), b = await len([512345.678, 4456789.123, 850]);
+  near(b[0], a[0], 1e-6, 'görünür'); near(b[1], a[1], 1e-6, 'gizli');
+});
+
+test('EXPLODE: çevrilemeyen ACIS katısı Z kayacaksa blok olduğu gibi kalır; Z aynıysa ham katı korunur', () => {
+  const d = new CadDocument(), raw = { type: '3DSOLID', ...B, _acisSat: 'bozuk' };
+  d.blocks.set('B', { name: 'B', basePoint: P3(0, 0, 0), entities: [raw] });
+  const ins = (z) => ({ type: 'INSERT', ...B, name: 'B', insertionPoint: P3(3, 0, z), xScale: 1, yScale: 1, zScale: 1 });
+  const [a, b] = d.addEntities('x', [ins(0), ins(5)]), p = explodePlan(d, [a, b]);
+  assert.deepEqual(p.done.map((q) => [q.id, q.parts[0]._acisSat]), [[a, 'bozuk']]);
+  assert.deepEqual(p.fail, { solid: 1 });
 });
