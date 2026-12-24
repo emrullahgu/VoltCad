@@ -177,7 +177,7 @@ export function trimExtendTool(ed, kind) {
     if (tt.phase === 'mode') return prompt(ed, tt, isTrim ? t('Kırpma modu seçeneğini girin') : t('Uzatma modu seçeneğini girin'), { title: NAME, or: false, inputKind: 'keyword', keywords: [K.quick, K.standard], default: trimSettings.quick ? 'quick' : 'standard' });
     const st = `${isTrim ? t('kenar') : t('sınır')}: ${tt.edges ? t('{size} seçili', { size: tt.edges.size }) : t('tümü')}, ${t('kenar modu')}: ${trimSettings.edgeExtend ? t('uzat') : t('uzatma yok')}`;
     const what = isTrim ? t('Kırpılacak nesneyi seçin ya da uzatmak için Shift ile seçin') : t('Uzatılacak nesneyi seçin ya da kırpmak için Shift ile seçin');
-    return prompt(ed, tt, what, { title: `${NAME} (${st})`, keywords: mainKw() });
+    return prompt(ed, tt, what, { title: `${NAME} (${st})`, keywords: mainKw(), inputKind: 'pick' });
   }
   function refresh() { show(); }
 

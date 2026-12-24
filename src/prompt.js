@@ -17,6 +17,7 @@
 // Anahtar sözcük metinleri (Kapat, Geri al…) t() ile SARILMAZ: kullanıcı onları yazar; çevirileri eşleşmeyi bozar.
 // Türkçe arayüzde Türkçe karşılık, öteki dillerde AutoCAD'in İngilizce (evrensel) anahtar sözcüğü gösterilir.
 import { getLang, t, parseNum } from './i18n.js';
+import { fractionNum } from './cmdline/coord.js'; // 1/2, 1-3/4
 
 const NFC = (s) => String(s ?? '').normalize('NFC');
 /** Karşılaştırma için katlama: Türkçe büyük harf, İ → I, boşluksuz */
@@ -114,7 +115,7 @@ export function keywordConflicts(keywords) {
 
 // ------------------------------------------------------------------ sayı girdisi
 /** Tek ayırıcılı sayı ('2', '2,5', '-0.5'); '1,2' gibi nokta sözdizimi sayıdır (AutoCAD'de mesafe isteminde de öyle) */
-const numOf = (s) => { const v = String(s ?? '').trim(); return /[.,;][^]*[.,;]|\s/.test(v) ? NaN : parseNum(v); };
+const numOf = (s) => { const v = String(s ?? '').trim(); const f = fractionNum(v); if (f != null) return f; return /[.,;][^]*[.,;]|\s/.test(v) ? NaN : parseNum(v); };
 /** Sayı biçimi (editor.js fmt ile aynı) */
 export const fmtNum = (v, d = 4) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
 
@@ -228,6 +229,7 @@ export function dispatchEnter(ed, tool) {
 export function dispatchPoint(ed, tool, p, ev) {
   const spec = activeSpec(tool);
   if (!spec?.onPoint) return false;
+  if (spec.inputKind !== 'pick' && p) ed.lastPoint = p; // LASTPOINT
   return spec.onPoint(p, ev) !== false;
 }
 

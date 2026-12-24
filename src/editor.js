@@ -20,6 +20,7 @@ import { rightClickAction, SHORTCUTMENU_DEFAULT, SHORTCUTMENUDURATION_DEFAULT } 
 import * as S from './snaps.js';
 import * as TR from './tracking.js'; // Ü1.8: polar / OTRACK / PolarSnap / ızgara yakalaması
 import { prompt as askPrompt, promptTool, activeSpec, specOptions } from './prompt.js'; // Ü1.2: yapılandırılmış istem
+import { parseCoord, coordPoint, coordNum } from './cmdline/coord.js';
 import { parseAngleOverride, lockPoint, dynFlags, dynShowsLenAng } from './cmdline/dyn.js'; // Ü1.5: açı geçersiz kılma, DYN alan kilidi
 import { KW } from './commands/kw.js'; // Ü1.10: komutlar
 import { gv as cv } from './cmdvars.js'; // Ü1.10: FILLETRAD, OFFSETDIST, PDMODE…
@@ -44,6 +45,7 @@ const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed
 // girdi ('2.000,300', '1,000,000', '1.000,5') sayı sayılmaz (NaN) → Editor.input() onu nokta girişi olarak işler.
 const parseVal = (s) => { const v = String(s ?? '').trim(); return /[.,;][^]*[.,;]|\s/.test(v) ? NaN : parseNum(v); };
 const deg = (r) => ((r * 180) / Math.PI + 360) % 360;
+const LAST_POINT = new WeakMap(); // belge → son nokta (LASTPOINT)
 const SHAPE_CACHE = new WeakMap(); // Ü1.7: it.prims → yakalama şekilleri (ilkeller her yeniden kurulumda yenilenir)
 
 export const COMMANDS = {
@@ -249,7 +251,7 @@ export class Editor {
     this.updateCursor(sx, sy);
     if (this.ptTool) {
       if (e.pointerType === 'touch') { this.drag = { kind: 'touchtool', start: [sx, sy], moved: false }; return; }
-      this.tool.onPoint?.(this.point(), e); // e: değiştirici tuşlar (ör. KIRP/UZAT'ta Shift+tık)
+      this.givePoint(this.point(), e); // e: değiştirici tuşlar (ör. KIRP/UZAT'ta Shift+tık)
       this.pointDone();
       this.refreshCursor();
       this.r.request();
@@ -332,7 +334,7 @@ export class Editor {
     const d = this.drag;
     this.drag = null;
     if (!d) return;
-    if (d.kind === 'touchtool' && !d.moved) { this.updateCursor(sx, sy); this.tool?.onPoint?.(this.point(), e); this.pointDone(); }
+    if (d.kind === 'touchtool' && !d.moved) { this.updateCursor(sx, sy); if (this.tool) this.givePoint(this.point(), e); this.pointDone(); }
     if (d.kind === 'grip') {
       if (d.live) { if (this.tool === d.live) { this.updateCursor(sx, sy); this.tool.onPoint(this.point(), e); this.pointDone(); } }
       else if (d.shift) GT.toggleHot(this, d.grip);
@@ -369,6 +371,12 @@ export class Editor {
     // Ü1.7: Tab döngüsü imleç açıklıktan (APERTURE) uzaklaşınca biter
     const cy = this.snapCycle;
     if (cy && Math.hypot(sx - cy.at[0], sy - cy.at[1]) > (this.aperture || 10)) this.snapCycle = null;
+    // "Nesne seçin" isteminde (TTR, FILLET, BREAK, TRIM…) nokta değil nesne aranır: yakalama, ızgara ve izleme imleci kaydırmaz (AutoCAD)
+    if (!this.snapOverride && this.ptTool && activeSpec(this.tool)?.inputKind === 'pick') {
+      this.snapCands = []; this.trackHit = this.polarHit = this.alignHit = null;
+      this.cursor = [x, y];
+      return;
+    }
     if ((this.osnap || this.snapOverride) && (this.ptTool || this.drag?.kind === 'grip')) { // snapOverride: tek seferlik geçersiz kılma (eklenti; F3 kapalıyken de)
       const s = this.findSnap(x, y, this.tol(this.aperture || 10)); // Ü1.7: APERTURE (piksel, AutoCAD varsayılanı 10)
       if (s) { this.snap = s; if (this.magnet()) { x = s.x; y = s.y; } } // mıknatıs kapalıysa imleç yerinde kalır, tıklama yine yakalanan noktayı verir
@@ -1097,7 +1105,7 @@ export class Editor {
         return;
       }
       const p = this.parsePoint(str);
-      if (p && this.tool.onPoint) { this.tool.onPoint(p); this.pointDone(); this.refreshCursor(); this.r.request(); return; }
+      if (p && this.tool.onPoint) { this.givePoint(p); this.pointDone(); this.refreshCursor(); this.r.request(); return; }
       // Ü1.1: istem içinde yazılan komut adı etkin komutu iptal edip başka komut çalıştırmaz (AutoCAD: "Z ↵ E ↵"
       // ya da ÇİZGİ'de "E" seçili nesneleri silmemeli). Komut değiştirmek için önce Esc.
       if (/^[a-zA-ZçğıöşüÇĞİÖŞÜ]+$/.test(str)) {
@@ -1120,30 +1128,17 @@ export class Editor {
   }
 
   parsePoint(str) {
-    // Ü1.5: # öneki mutlak koordinat (DYN'de ikinci nokta göreli varsayıldığında); burada zaten mutlaktır
-    const s = str.replace(/\s+/g, '').replace(/^#(?=[-\d.*][^]*[,;<])/, '');
+    // Söz dizimi: src/cmdline/coord.js. Ü1.5: # öneki mutlak koordinat (DYN'de ikinci nokta göreli varsayıldığında)
+    const s = str.replace(/\s+/g, '');
     const base = this.ptTool ? this.tool.base?.() : this.selWin?.a ?? SO.methodOf(this)?.pts?.at(-1); // Ü3.1: seçim penceresinde @ ilk köşeye göre
-    let m;
-    // * öneki: dünya koordinatı (UCS yok sayılır), AutoCAD gibi
-    const wcs = s.startsWith('*') || s.startsWith('@*');
-    const ss = s.replace('*', '');
-    const ua = wcs ? 0 : this.ucs?.a || 0;
-    const R = (v) => (wcs ? v : this.rotU(v)), A = (u) => (wcs ? u : this.toW(u));
-    // göreli 2B giriş 3B taban noktasında Z'yi korur (@dx,dy ≡ @dx,dy,0)
-    const bz = base && base.length > 2 && Number.isFinite(base[2]) ? [base[2]] : [];
-    if ((m = ss.match(/^@(-?[\d.]+)<(-?[\d.]+)$/))) {
-      const d = +m[1], a = (+m[2] * Math.PI) / 180 + ua; const b = base || [0, 0];
-      return [b[0] + d * Math.cos(a), b[1] + d * Math.sin(a), ...bz];
-    }
-    if ((m = ss.match(/^@(-?[\d.]+)[,;](-?[\d.]+)$/))) { const b = base || [0, 0]; const v = R([+m[1], +m[2]]); return [b[0] + v[0], b[1] + v[1], ...bz]; }
-    if ((m = ss.match(/^(-?[\d.]+)[,;](-?[\d.]+)$/))) return A([+m[1], +m[2]]);
-    // 3B nokta: x,y,z ve @dx,dy,dz (Z, UCS dönüşümünden etkilenmez); dönüş [x, y, z]
-    if ((m = ss.match(/^@(-?[\d.]+)[,;](-?[\d.]+)[,;](-?[\d.]+)$/))) { const b = base || [0, 0]; const v = R([+m[1], +m[2]]); return [b[0] + v[0], b[1] + v[1], (b[2] || 0) + +m[3]]; }
-    if ((m = ss.match(/^(-?[\d.]+)[,;](-?[\d.]+)[,;](-?[\d.]+)$/))) return [...A([+m[1], +m[2]]), +m[3]];
-    if ((m = ss.match(/^(-?[\d.]+)<(-?[\d.]+)$/))) { const d = +m[1], a = (+m[2] * Math.PI) / 180; return A([d * Math.cos(a), d * Math.sin(a)]); }
-    if ((m = s.match(/^([\d.]+)$/)) && base) {
-      // doğrudan mesafe girişi: imleç yönünde; Ü1.8: iz/polar yolundaysa yol boyunca, iz yolunda edinilen noktadan (AutoCAD)
-      const d = +m[1];
+    const c = parseCoord(s);
+    if (c) return coordPoint(c, { base: base || this.lastPoint, rot: (v) => this.rotU(v), toW: (u) => this.toW(u) }); // taban yoksa @ LASTPOINT'e göre (AutoCAD)
+    const d = base ? coordNum(s) : NaN;
+    if (Number.isFinite(d)) {
+      const bz = base.length > 2 && Number.isFinite(base[2]) ? [base[2]] : [];
+      // doğrudan mesafe girişi: imleç yönünde (eksi değer ters yönde); Ü1.8: iz/polar yolundaysa yol boyunca, iz yolunda edinilen noktadan (AutoCAD)
+      const lk = this.inputLock; // açı geçersiz kılma (<45): fare hiç oynamadıysa da yön kilittir
+      if (lk?.a != null && lk.tool === this.tool && lk.base && Math.abs(lk.base[0] - base[0]) < 1e-12 && Math.abs(lk.base[1] - base[1]) < 1e-12) return [base[0] + d * Math.cos(lk.a), base[1] + d * Math.sin(lk.a), ...bz];
       let ah = this.alignHit;
       // eski tabanda çözülmüş hizalama kullanılmaz (nokta kabulünden sonra fare kıpırdamadıysa) — AutoCAD hep geçerli tabandan ölçer
       if (ah && !(ah.base && Math.abs(ah.base[0] - base[0]) < 1e-12 && Math.abs(ah.base[1] - base[1]) < 1e-12)) ah = null;
@@ -1153,6 +1148,12 @@ export class Editor {
     }
     return null;
   }
+
+  /** Son girilen nokta (LASTPOINT): çizim alanı başına ayrı; taban noktası olmayan istemde "@" ve "@dx,dy" bundan ölçülür */
+  get lastPoint() { return LAST_POINT.get(this.doc) || null; }
+  set lastPoint(p) { if (p && Number.isFinite(+p[0]) && Number.isFinite(+p[1])) LAST_POINT.set(this.doc, p.length > 2 && Number.isFinite(+p[2]) ? [+p[0], +p[1], +p[2]] : [+p[0], +p[1]]); }
+  /** Noktayı araca verir; nesne seçme istemi dışında son nokta olur (promptTool yakalama zincirinden çıkan kesin noktayı ayrıca yazar) */
+  givePoint(p, e) { if (activeSpec(this.tool)?.inputKind !== 'pick') this.lastPoint = p; this.tool.onPoint?.(p, e); }
 
   newEntityProps() {
     const L = this.currentLayer;

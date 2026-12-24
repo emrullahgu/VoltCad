@@ -285,6 +285,7 @@ function startOverride(ed, o) {
   sync(ed);
   const tt = ed.tool;
   if (!tt?.onPoint) return false;
+  if (!st.chain && tt.onSnapOverride?.(o)) { setOv(ed, null); return true; } // CIRCLE 2N/3N + TAN
   hookTool(ed, tt);
   if (o.filter) {
     if (st.chain && st.chain.type !== 'filter') { ed.app.message(t('Nokta süzgeci FROM, M2P ya da TT sürerken kullanılamaz'), true); return true; }
