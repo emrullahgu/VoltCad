@@ -230,7 +230,7 @@ export function scanDxfPass(text) {
     closeParent();
     const old = isOldMesh(t, r) ? parseInt(val(r, 70), 10) : 0;
     if (old) r = markMesh(r);
-    const s = splitRecord(r), ex = scanExtra(t, r); // dosya uyumu: dönüştürücünün vermediği alanlar
+    const s = splitRecord(r), ex = scanExtra(t, r, !blk && !(s.own && need.own.knows(s.own))); // dosya uyumu: dönüştürücünün vermediği alanlar
     if (ex && s.handle) out.ext[s.handle] = ex;
     seq.step(blk, t, s.handle, ex);
     // d3a/kernel3d: POLYFACE (70 & 64) ve çokgen ağı (70 & 16) POLYLINE'ları libredwg-web hiç okumuyor → ham saklanır
@@ -282,12 +282,12 @@ export function scanDxfPass(text) {
         else if (t === 'STYLE') { const nm = String(val(r, 2) ?? '').trim(), f = styleFamilyX(r); if (nm && f) (out.styleFonts ||= {})[up(nm)] = f; } // u2-9-shx-font
         break;
       case 'BLOCKS':
-        if (t === 'BLOCK') { need.entity(r); closeParent(); blk = String(val(r, 2) ?? '').trim(); need.block(blk); }
+        if (t === 'BLOCK') { need.entity(r); closeParent(); blk = String(val(r, 2) ?? '').trim(); need.block(blk, r); }
         else if (t === 'ENDBLK') { closeParent(); blk = null; }
         else entity(r);
         break;
       case 'ENTITIES': entity(r); break;
-      case 'OBJECTS': { const h = normH(val(r, 5)); if (h) { allObjs.set(h, r); if (!nodH && t === 'DICTIONARY') nodH = h; } break; } // ilk nesne kök sözlüktür
+      case 'OBJECTS': { const h = normH(val(r, 5)); if (h) { need.own.seen(h); allObjs.set(h, r); if (!nodH && t === 'DICTIONARY') nodH = h; } break; } // ilk nesne kök sözlüktür
       case 'ACDSDATA': if (t === 'ACDSRECORD') { const a = acdsRecord(r); const h = a && normH(a.handle); if (h) acds.set(h, a.hex); } break; // d3c/acis3d
       default: break;
     }
@@ -355,7 +355,7 @@ export function scanDxfPass(text) {
   out.x2 = x2.finish(allObjs, out.classes); // u2-10a
   for (const [n, x] of x2ins) if (n.startsWith('*')) x2.insert(n, repBlockHandle(allObjs, x));
   { const kept = new Set([...Object.keys(out.objs), ...Object.keys(out.x2?.objs || {})]), z = scanStyleDicts(allObjs, { nodH, ver: out.acadver, subtree: objectSubtree, kept, classes: out.classes, dec: decodeDxfU, syms, tabs: tabRecs }); if (z.sty) out.nat.sty = z.sty; if (z.lost) out.nat.lostObj = z.lost; }
-  out.need = need.finish();
+  out.need = need.finish(out.acadver);
   out.rawT = rawT.finish();
   if (seq.any) out.extSeq = seq;
   if (!any) return { ...out, ents: {}, objs: {} };
