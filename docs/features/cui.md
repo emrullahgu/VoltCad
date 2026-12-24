@@ -20,7 +20,7 @@ Makro yazımı: [palettes](palettes.md). Satır başına bir komut; seçenekler 
 Dosyaya güvenilmez. İçe aktarma sırasında hiçbir şey çalıştırılmaz; önce ne ekleneceği, hangi tuşların kapatılacağı ve hangi öğelerin gizleneceği gösterilir.
 
 - Makro yalnız var olan yerleşik komutlara bağlanabilir. Yüklü LISP komutları ve kullanıcının takma adları sayılmaz; varsayılan PGP adları (PR…) sayılır.
-- Reddedilir: LISP ve DIESEL ifadesi, `C:` komutu, eklenti / betik / kural yükleyen, makro oynatan, güvenlik, gizlilik, hesap, bulut ve ajan komutları, bunları `SETVAR` ile değiştirmek.
+- Reddedilir: LISP ve DIESEL ifadesi, yinelenen makro (`*^C^C`), `C:` komutu, eklenti / betik / kural yükleyen, makro oynatan, güvenlik, gizlilik, hesap, bulut ve ajan komutları, bunları `SETVAR` ile değiştirmek.
 - Birden çok adımlı makro yalnız tek tek onaylanırsa alınır.
 - Palet öğesine bağlı kısayollar taşınmaz; onlar palet dosyasıyla taşınır.
 
