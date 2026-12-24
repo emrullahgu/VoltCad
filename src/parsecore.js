@@ -23,6 +23,7 @@ import { applyDxfPlotProps } from './plot/layerprops.js'; // Ü4.6: katman 290, 
 import { dxfUserInts, dxfHeaderNumbers, SYSVARS } from './sysvars.js'; // d2x/actrec
 import { DRAWING_HEADER_VARS } from './cmdvars.js'; // Ü1.10: FILLETRAD, PDMODE… (çizimde saklanan komut değişkenleri)
 import { dxfCurrentProps } from './props/dxfcel.js'; // Ü3.6
+import { fixMLeaderTexts, fixMLeaderColors, resolveMLeaders, mleaderStyleNames } from './dwg/mleaderread.js'; // r5
 import { N_ } from './i18n.js';
 import { fixLoneCr } from './filename.js';
 import { scanDxfTableProps, pageUnset } from './dxf/tableprops.js'; // blok birimi/açıklaması, sayfa ayarları
@@ -120,6 +121,8 @@ export function parseDrawing(lib, consts, name, buffer) {
     try { enrichTables(lib, ptr, db, Dwg_Object_Type); } catch { /* STYLE sabit yükseklik / LTYPE stil başvurusu okunamadı */ }
     if (!isDxf) { try { extractDwgAcis(lib, db); } catch { /* ACIS okunamadı */ } } // d2/dxfpass: 3DSOLID SAT (dwg_free öncesi)
     if (!isDxf) { try { nat = readDwgNative(lib, ptr, Dwg_Object_Type); } catch { nat = null; } } // Ü2.10b: ölçü / LEADER / MLINE bütün alanlarıyla
+    try { fixMLeaderTexts(db, lib, ptr, Dwg_Object_Type, { version: isDxf ? String(srcDxf?.acadver || db.header?.ACADVER || '') : dwgVer, codepage: lib.dwg_get_codepage(ptr) }); } catch { /* MLEADER yazısı dönüştürücünün verdiği gibi kalır */ } // r5
+    try { fixMLeaderColors(db, lib, ptr, Dwg_Object_Type); } catch { /* MLEADER renkleri Bloktan kalır */ } // r5
     if (!isDxf) unreadProxies = countUnreadProxies(lib, ptr); // Ü2.7
     try { xref = xrefInfoFromLibredwg(lib, ptr, Dwg_Object_Type, db); } catch { /* dış referans tablosu okunamadı */ }
     try { raster = applyImages(db, text ? scanDxfImages(text) : readDwgImages(lib, ptr, Dwg_Object_Type, db)); } catch { /* resim tanımları okunamadı */ } // Ü2.4
@@ -186,6 +189,7 @@ export function parseDrawing(lib, consts, name, buffer) {
     xref, // dış referans blokları: ad, yol (BLOCK 1), bindirme bayrağı ve $INSBASE (src/xref.js)
   };
   for (const k of ['USERI1', 'USERI2', 'USERI3', 'USERI4', 'USERI5', 'USERR1', 'USERR2', 'USERR3', 'USERR4', 'USERR5']) if (db.header?.[k] != null) out.header[k] = db.header[k]; // d2x/actrec: kullanıcı değişkenleri (src/sysvars.js)
+  try { resolveMLeaders(out, db, mleaderStyleNames(db)); } catch { /* ok / stil adları çözülemedi: varsayılan görünüm */ } // r5: e._mlr, e._lar, out.mlstyles
   if (!isDxf && typeof db.header?.TEXTSTYLE === 'string') out.header.TEXTSTYLE = db.header.TEXTSTYLE; // r5: geçerli yazı stili
   out.plotFlagsOk = true; // DWG'de doğru, DXF'te aşağıda / yukarıda ham dosyadan düzeltildi: document.load bayrağa güvenebilir
   if (isDxf) applyDxfPlotFlags(buffer, out); // Ü4.1 u4-plot: DXF'te grup 290 yoksa katman yazdırılır

@@ -34,7 +34,7 @@ export function editableKind(doc, e) {
 }
 
 // ------------------------------------------------------------------ ekran yardımcıları
-function screenOf(H, wx, wy) {
+export function screenOf(H, wx, wy) {
   const r = H.renderer;
   const [sx, sy] = r.toScreen(wx, wy);
   const rect = r.canvas?.getBoundingClientRect?.() || { left: 0, top: 0 };

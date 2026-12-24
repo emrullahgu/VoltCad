@@ -13,7 +13,7 @@ import { transformEntity } from './document.js';
 import { freshIdentity } from './dxfident.js';
 import { findBoundary } from './boundary.js';
 import * as GT from './griptool.js'; // Ü3.3: tutamaçlar ve sıcak tutamaç kipleri
-import { isNativeML, stretchMLeader } from './mleader.js'; // d3b/annot
+import { nativizeMLeader, stretchMLeader } from './mleader.js'; // d3b/annot
 import * as i18n from './i18n.js';
 import { t, tn, tOut, parseNum } from './i18n.js';
 import { SYSVARS, formatSysvar } from './sysvars.js';
@@ -1863,7 +1863,7 @@ function stretchEntity(e, win, dx, dy) {
         return;
       }
       transformEntity(e, translate(dx, dy)); return;
-    case 'MULTILEADER': case 'MLEADER': if (isNativeML(e)) { stretchMLeader(e, [x0, y0, x1, y1], dx, dy); return; } // d3b/annot: yalnız penceredeki köşeler
+    case 'MULTILEADER': case 'MLEADER': if (nativizeMLeader(e)) { stretchMLeader(e, [x0, y0, x1, y1], dx, dy); return; } // d3b/annot: yalnız penceredeki köşeler
     // falls through
     default: {
       const ref = e.insertionPoint || e.center || e.startPoint || e.position;

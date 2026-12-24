@@ -17,6 +17,7 @@ import { hasFormatting } from './text/mtext.js'; // Ü3.7: biçimli MTEXT yerle�
 import { layoutMText } from './text/mtextlayout.js';
 import { mtextMask, textDecor, verticalText } from './text/textdraw.js';
 import { fitAligned } from './text/dtext.js';
+import { drawMLeader, drawLeader } from './mleaderdraw.js';
 import { dimParts, linearGeometry } from './dim/draw.js'; // r5: ölçü çizimi (DIMSTYLE değişkenleri)
 const DIM_KINDS = new Set(['rad', 'dia', 'ang', 'arclen', 'ord', 'jog']);
 
@@ -635,35 +636,9 @@ export function tess(e, ctx, out) {
       }
       break;
     }
-    case 'LEADER': {
-      const pts = (e.vertices || []).flatMap((v) => [v.x, v.y]);
-      pl(pts);
-      if (e.isArrowheadEnabled && e.vertices?.length >= 2) arrow(e.vertices[1], e.vertices[0], ctx.arrowSize || 2.5, pl);
+    case 'LEADER': case 'MULTILEADER': case 'MLEADER': // r5: src/mleaderdraw.js
+      if (ctx.depth <= 16) (e.type === 'LEADER' ? drawLeader : drawMLeader)(e, ctx, out, { pl, fill, tess, entColor, m, color, lw, layer, measure: textWidth });
       break;
-    }
-    case 'MULTILEADER': case 'MLEADER': {
-      const as = e.arrowheadSize || 2.5;
-      for (const sec of e.leaderSections || []) {
-        for (const ln of sec.leaderLines || []) {
-          const v = [...(ln.vertices || [])];
-          if (sec.lastLeaderLinePoint) v.push(sec.lastLeaderLinePoint);
-          pl(v.flatMap((p) => [p.x, p.y]));
-          if (v.length >= 2) arrow(v[1], v[0], as, pl);
-        }
-        if (sec.lastLeaderLinePoint && sec.doglegVector && e.doglegEnabled !== false) {
-          const p = sec.lastLeaderLinePoint, d = sec.doglegVector, L = sec.doglegLength || e.doglegLength || 0;
-          pl([p.x, p.y, p.x + d.x * L, p.y + d.y * L]);
-        }
-      }
-      if (e.textContent && e.textAnchor) {
-        const h = e.textHeight || 2.5;
-        const rot = e.textDirection ? Math.atan2(e.textDirection.y, e.textDirection.x) : e.textRotation || 0;
-        const mm = mul(m, mul(translate(e.textAnchor.x, e.textAnchor.y), rotate(rot)));
-        wrapLines(cleanMText(e.textContent), h, e.textWidth || 0).forEach((ln, i) => text(0, -h - i * h * 1.667 * (e.textLineSpacingFactor || 1), h, 0, ln, 'left', 'alphabetic', mm));
-      }
-      if (e._ml?.ins?.name && ctx.blocks?.has?.(e._ml.ins.name)) tess({ ...e._ml.ins, type: 'INSERT', layer: e.layer, colorIndex: e.colorIndex ?? 256, ...(e.color != null ? { color: e.color } : {}) }, { ...ctx, m, depth: ctx.depth + 1 }, out); // d3b/annot: yerel MLEADER blok içeriği (devre balonu)
-      break;
-    }
     case 'WIPEOUT': case 'IMAGE': {
       if (e.type === 'WIPEOUT') { // maske (src/wipeout.js): altındakileri zemin rengiyle örter; çerçeve isteğe bağlı
         const r = wipeoutRing(e);
@@ -807,12 +782,6 @@ function dimFontProps(styles) {
   const v = p && (p.sx || p.ff || p.tf) ? { ff: p.ff, fi: p.fi, fb: p.fb, sx: p.sx, bx: p.bx, tf: p.tf } : null;
   dimFontMemo.set(styles, { st, v });
   return v;
-}
-
-function arrow(from, tip, size, pl) {
-  const a = Math.atan2(tip.y - from.y, tip.x - from.x);
-  const s = size, w = 0.33;
-  pl([tip.x - s * Math.cos(a - w), tip.y - s * Math.sin(a - w), tip.x, tip.y, tip.x - s * Math.cos(a + w), tip.y - s * Math.sin(a + w)]);
 }
 
 export function primsBBox(prims) {

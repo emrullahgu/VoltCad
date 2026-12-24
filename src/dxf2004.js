@@ -146,8 +146,9 @@ export function writeDxf2004(doc, opts = {}) {
         used.push(e.name);
       }
       if (isNativeDim(e.type) && !e._native && e.name && !usedSet.has(e.name) && doc.blocks.has(e.name)) { usedSet.add(e.name); visit((doc.blocks.get(e.name).entities || []).map(dyn)); } // Ü2.10b: ölçü bloğunun içindeki eklemeler (ok blokları) tanımsız kalmasın
-      const mb = (e.type === 'MULTILEADER' || e.type === 'MLEADER') && !e._xf && e._ml?.ins?.name; // d3b/annot: yerel MLEADER blok içeriği (LEADER + INSERT)
+      const mb = (e.type === 'MULTILEADER' || e.type === 'MLEADER') && (e._ml?.ins?.name || e._mlr?.ins?.name); // d3b/annot: yerel MLEADER blok içeriği (LEADER + INSERT)
       if (mb && doc.blocks.has(mb) && !usedSet.has(mb)) { usedSet.add(mb); visit((doc.blocks.get(mb).entities || []).map(dyn)); used.push(mb); }
+      if (e._mlr?.arrow && doc.blocks.has(e._mlr.arrow)) visit([{ type: 'INSERT', name: e._mlr.arrow }]); // r5: kullanıcı ok bloğu
     }
   };
   visit(ents);
@@ -409,7 +410,7 @@ export function writeDxf2004(doc, opts = {}) {
     if (e._src) return; // altlık resim DXF'e gömülemez (.vcad ile saklanır)
     for (const fn of EXT.dxfWriters) if (fn(e, owner, extW)) return;
     if (e.type === 'DIMENSION' && !inBlockDef && !e._xf && writeDimension(e, owner)) return;
-    if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && !e._xf && (EXT.mleaderWriter?.(e, owner, extW) || writeMLeader(e, owner))) return; // d3b/annot: yerel MLEADER
+    if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && (EXT.mleaderWriter?.(e, owner, extW) || (!e._xf && writeMLeader(e, owner)))) return; // d3b/annot: yerel MLEADER
     if (e.type === 'VSOLID') return writeVSolid(e, owner); // d3a/kernel3d (_xf ağa uygulanır)
     if (isOle(e)) return writeOle(e, owner); // u2-1-ole (_xf köşelere uygulanır; veri yoksa yazılmaz — kayıp raporunda)
     if (e._xf) return writeExploded(e, owner);
