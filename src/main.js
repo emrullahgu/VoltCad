@@ -1406,12 +1406,12 @@ app.circuitAssign = async () => {
     fillExist();
     const pw = new Map();
     const grid = h('div', { class: 'prop-grid' });
-    for (const t of types.values()) {
-      const cur = new Set(ents.filter((e) => typeKey(e).key === t.key).map((e) => getAttr(e, 'GUC') || ''));
-      const v = cur.size === 1 && [...cur][0] ? [...cur][0] : symPower[t.key] ?? DEFAULT_POWER[t.cat] ?? '';
+    for (const ty of types.values()) { // t değil: çeviri işlevi gölgelenirse pencere açılmaz
+      const cur = new Set(ents.filter((e) => typeKey(e).key === ty.key).map((e) => getAttr(e, 'GUC') || ''));
+      const v = cur.size === 1 && [...cur][0] ? [...cur][0] : symPower[ty.key] ?? DEFAULT_POWER[ty.cat] ?? '';
       const inp = h('input', { type: 'number', step: 'any', min: '0', value: String(v), placeholder: t('W girin') });
-      pw.set(t.key, inp);
-      grid.append(h('label', {}, i18n.t('{label} × {n} — güç [W/adet]', { label: t.label, n: t.n })), inp);
+      pw.set(ty.key, inp);
+      grid.append(h('label', {}, i18n.t('{label} × {n} — güç [W/adet]', { label: ty.label, n: ty.n })), inp);
     }
     const route = h('input', { type: 'checkbox', checked: true }), ortho = h('input', { type: 'checkbox', checked: true }), label = h('input', { type: 'checkbox', checked: true });
     const ok = () => {

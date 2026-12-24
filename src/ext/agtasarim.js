@@ -435,6 +435,7 @@ async function wizardDialog() {
     const favs = () => loadFavs();
     function render() {
       const idx = WIZ_STEPS.findIndex((s) => s.key === step);
+      const favName = h('input', { value: W.main?.name || '', 'aria-label': t('Favori şablon adı'), placeholder: t('Favori şablon adı'), style: 'width:130px' });
       body.replaceChildren(
         h('h2', {}, t('Ağ tasarım sihirbazı (AGTASARIM)')),
         h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px;margin:0 0 6px;flex-wrap:wrap' },
@@ -445,8 +446,8 @@ async function wizardDialog() {
             W = normalizeWizard(v === '__sample' ? WIZ_SAMPLE : favs().find((x) => x.name === v)?.data);
             dimRes = null; report = null; render();
           }),
-          h('button', { class: 'btn small', type: 'button', title: t('Geçerli girdiyi favori şablon olarak sakla (bu tarayıcıda)'), onclick: async () => {
-            const name = typeof prompt === 'function' ? prompt(t('Favori şablon adı'), W.main.name) : W.main.name;
+          favName, h('button', { class: 'btn small', type: 'button', title: t('Geçerli girdiyi favori şablon olarak sakla (bu tarayıcıda)'), onclick: async () => {
+            const name = favName.value.trim(); // prompt() Electron'da çalışmaz
             if (!name) return;
             saveFavs([...favs().filter((x) => x.name !== name), { name, data: W }]); render();
           } }, t('★ Kaydet'))),
