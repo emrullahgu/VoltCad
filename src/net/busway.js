@@ -18,7 +18,7 @@
 import { voltageDrop } from '../calc.js';
 import { RHO20, ALPHA20 } from '../losses.js';
 import { shortCircuit, projectShortCircuit } from '../sc60909.js';
-import { overall } from '../verdict.js';
+import { overall, judge, given, cosGiven, lvVolt } from '../verdict.js';
 import { t, numLocale } from '../i18n.js';
 
 export const BUSWAY_SCHEMA = 'voltcad.busway/1';
@@ -206,18 +206,26 @@ export function buswayCheck(o = {}) {
   const L = pos(o.L) ?? pos(bw.L);
   if (!L) errors.push(t('Bara kanalı uzunluğu girilmedi'));
   if (errors.length) return { ok: false, errors, warnings };
+  // Alan hiç verilmemişse (undefined) varsayılan geçerlidir; verilmiş ama boş / olanaksız değer varsayılana dönüp "uygun" vermez.
+  // Üst sınırlar olabilirlik ölçütüdür (kA yerine A yazılmış Icw, V yerine kV …), standart değeri değildir.
+  const bad = (v, ok) => v !== undefined && !ok(num(v));
+  const upTo = (max) => (v) => v > 0 && v <= max;
   const U = pos(o.U, 400), cos = Math.min(1, Math.max(0.05, num(o.cos, 0.9)));
+  const uBad = bad(o.U, lvVolt) || bad(o.Un, lvVolt), dropBad = [bad(o.cos, cosGiven) && 'cos φ', uBad && 'U', bad(o.theta, (v) => given(v) && v >= 0) && 'θ'].filter(Boolean);
   const kt = kTemp(bw, num(o.Ta, null));
   if (kt.assumed) warnings.push(t('Ortam sıcaklığı katsayı tablosu (kT) tipte yok — kT = 1 alındı'));
   if (num(o.Ta, null) == null && !kt.assumed) warnings.push(t('Ortam sıcaklığı girilmedi — kT = 1 alındı'));
   const kH = pos(o.kH, 1), kM = pos(o.kM, 1);
+  // kT tablosu var ama ortam sıcaklığı yok ya da tablonun üstünde: gerçek katsayı bilinenden küçük olabilir
+  const Ta = num(o.Ta, null), kTab = Array.isArray(bw.kT) && bw.kT.length ? bw.kT : null;
+  const rateBad = [bw.In > 2e4 && 'In', kTab && (Ta == null || Ta > kTab[kTab.length - 1][0] + 1e-9) && 'Ta', bad(o.kH ?? undefined, upTo(2)) && 'kH', bad(o.kM ?? undefined, upTo(2)) && 'kM'].filter(Boolean);
   const Iz = bw.In * kt.k * kH * kM;
   const Ib = pos(o.Ib);
-  const rating = { In: bw.In, kT: kt.k, kH, kM, Iz, Ib, ok: Ib == null ? null : Ib <= Iz + 1e-9, util: Ib != null ? Ib / Iz : null };
+  const rating = { In: bw.In, kT: kt.k, kH, kM, Iz, Ib, ok: Ib == null ? null : judge(Ib <= Iz + 1e-9, rateBad.length > 0), util: Ib != null ? Ib / Iz : null };
   const phase = o.phase === 1 ? 1 : 3;
   const drop = buswayDrop({ bw, L, I: Ib, cos, U, phase, theta: num(o.theta, 20), dist: o.dist, taps: o.taps });
-  const duMax = pos(o.duMax);
-  const okDrop = drop && duMax ? drop.pct <= duMax + 1e-9 : null;
+  const duGiven = o.duMax != null && o.duMax !== '', duMax = upTo(100)(num(o.duMax)) ? num(o.duMax) : null; // boş: ΔU denetlenmez (proje kuralı)
+  const okDrop = drop && duMax && Ib != null && !dropBad.length ? drop.pct <= duMax + 1e-9 : null;
   // kısa devre: kanal başı (Icw, Ipk karşılaştırması) ve kanal sonu (sonraki koruma için)
   const c = pos(o.c, 1.1), Un = pos(o.Un, phase === 3 ? U : 400);
   let IkStart = pos(o.IkStart), ipStart = pos(o.ipStart), IkEnd = null, ipEnd = null;
@@ -230,17 +238,22 @@ export function buswayCheck(o = {}) {
   }
   const tk = pos(o.tk, bw.tcw ?? 1);
   let okIcw = null, okIpk = null;
-  if (IkStart != null && bw.Icw) okIcw = IkStart * IkStart * tk <= bw.Icw * bw.Icw * (bw.tcw ?? 1) + 1e-9;
-  else if (IkStart != null) warnings.push(t('Tipte Icw yok — ısıl kısa devre dayanımı denetlenemedi'));
-  if (ipStart != null && bw.Ipk) okIpk = ipStart <= bw.Ipk + 1e-9;
-  else if (ipStart != null) warnings.push(t('Tipte Ipk yok — dinamik dayanım denetlenmedi ({sc434}: koruma cihazı akım sınırlaması ile değerlendirin)', { sc434: REFS.sc434 }));
+  // tk boş: tipin tcw'si (arayüzde yazılı); geçersiz tk, tcw ya da Icw ile ısıl dayanım denetlenmiş sayılmaz
+  const icwBad = [bad(o.tk ?? undefined, (v) => v > 0) && 'tk', bw.tcw != null && !upTo(10)(+bw.tcw) && 'tcw', bw.Icw != null && !upTo(1000)(+bw.Icw) && 'Icw', uBad && o.IkStart == null && 'U'].filter(Boolean);
+  const ipkBad = [bw.Ipk != null && !upTo(2500)(+bw.Ipk) && 'Ipk', uBad && o.ipStart == null && 'U'].filter(Boolean);
+  if (IkStart != null && bw.Icw && !icwBad.length) okIcw = IkStart * IkStart * tk <= bw.Icw * bw.Icw * (bw.tcw ?? 1) + 1e-9;
+  else if (IkStart != null && !bw.Icw) warnings.push(t('Tipte Icw yok — ısıl kısa devre dayanımı denetlenemedi'));
+  if (ipStart != null && bw.Ipk && !ipkBad.length) okIpk = ipStart <= bw.Ipk + 1e-9;
+  else if (ipStart != null && !bw.Ipk) warnings.push(t('Tipte Ipk yok — dinamik dayanım denetlenmedi ({sc434}: koruma cihazı akım sınırlaması ile değerlendirin)', { sc434: REFS.sc434 }));
   if (bw.sample) warnings.push(t('KURGUSAL örnek tip kullanılıyor — gerçek ürün verisini katalogdan girin'));
   if (tk > (bw.tcw ?? 1) + 1e-9) warnings.push(t('Arıza süresi tk = {tk} s > tcw = {tcw} s — I²t eşdeğeri kullanıldı', { tk: fmt(tk, 2), tcw: fmt(bw.tcw ?? 1, 2) }));
   const sc = { IkStart, ipStart, IkEnd, ipEnd, tk, Icw: bw.Icw ?? null, tcw: bw.tcw ?? null, Ipk: bw.Ipk ?? null, Z: zb };
   const checks = { rating: rating.ok, drop: okDrop, icw: okIcw, ipk: okIpk };
   // zorunlu denetimler: anma, Icw, Ipk (ΔU yalnız sınır girildiyse); biri yapılamadıysa genel sonuç null (kontrol edilemedi)
-  const missing = [...(rating.ok == null ? ['Ib'] : []), ...(okIcw == null ? [IkStart == null ? 'Ik' : 'Icw'] : []), ...(okIpk == null ? [ipStart == null ? 'ip' : 'Ipk'] : []), ...(duMax && okDrop == null ? ['ΔU'] : [])];
-  return { ok: true, errors, warnings, rating, drop, sc, checks, L, missing, pass: overall([rating.ok, okIcw, okIpk, ...(duMax ? [okDrop] : [])]) };
+  const orOf = (list, d) => (list.length ? list : [d]);
+  const missing = [...new Set([...(rating.ok == null ? (Ib == null ? ['Ib'] : rateBad) : []), ...(okIcw == null ? (IkStart == null ? ['Ik'] : orOf(icwBad, 'Icw')) : []),
+    ...(okIpk == null ? (ipStart == null ? ['ip'] : orOf(ipkBad, 'Ipk')) : []), ...(duGiven && okDrop == null ? ['ΔU', ...dropBad] : [])])];
+  return { ok: true, errors, warnings, rating, drop, sc, checks, L, missing, pass: overall([rating.ok, okIcw, okIpk, ...(duGiven ? [okDrop] : [])]) };
 }
 
 /** Bara kanalı eşdeğer kesiti (yalnız bilgi): aynı R′20'yi veren bakır kesit S = ρ20,Cu / R′20 */
@@ -256,7 +269,8 @@ export function normalizeBuswayStore(raw) {
   const seen = new Set();
   for (const t of Array.isArray(o.types) ? o.types : []) { const n = normalizeBuswayType(t); if (n && !seen.has(n.id)) { seen.add(n.id); types.push(n); } }
   const st = o.settings && typeof o.settings === 'object' ? o.settings : {};
-  return { v: 1, types, settings: { duMax: pos(st.duMax), Ta: num(st.Ta, null), kH: pos(st.kH, 1), kM: pos(st.kM, 1), theta: num(st.theta, 20), tk: pos(st.tk) }, report: !!o.report };
+  return { v: 1, types, // 0 / eksi değer silinmez: sessizce 1 ya da "denetlenmez" olurdu, buswayCheck bunu denetlenemedi yapar
+    settings: { duMax: num(st.duMax), Ta: num(st.Ta, null), kH: num(st.kH, 1), kM: num(st.kM, 1), theta: num(st.theta, 20), tk: num(st.tk) }, report: !!o.report };
 }
 
 /**
@@ -278,7 +292,7 @@ export function projectBusways(project, panels = null) {
     const f = pn.feeder || {};
     const bwF = normBuswayRef(f.busway, f.L);
     if (bwF) {
-      const check = buswayCheck({ bw: bwF, L: bwF.L, Ib: res?.incomplete?.length ? null : res?.It ?? null, cos: res?.cos ?? 0.9, U: pn.U || 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, Zs: zAt(pn.parent || null) });
+      const check = buswayCheck({ bw: bwF, L: bwF.L, Ib: res?.incomplete?.length ? null : res?.It ?? null, cos: res?.cos ?? 0.9, U: pn.U ?? 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, Zs: zAt(pn.parent || null) });
       out.push({ where: 'feeder', panel: pn.name, circuit: null, label: t('{name} besleme', { name: pn.name }), bw: bwF, L: bwF.L, check });
     }
     const rows = res?.rows || pn.circuits || [];
@@ -287,7 +301,7 @@ export function projectBusways(project, panels = null) {
       const bw = normBuswayRef(r.busway, r.L);
       if (!bw) continue;
       const three = r.phase === '3F';
-      const check = buswayCheck({ bw, L: bw.L, Ib: r.I ?? null, cos: num(r.cos, 0.9), U: three ? pn.U || 400 : pn.U1 || 230, phase: three ? 3 : 1, Un: pn.U || 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, Zs: zAt(pn.name) });
+      const check = buswayCheck({ bw, L: bw.L, Ib: r.I ?? null, cos: r.cos ?? 0.9, U: three ? pn.U ?? 400 : pn.U1 ?? 230, phase: three ? 3 : 1, Un: pn.U ?? 400, Ta: S.Ta, kH: S.kH, kM: S.kM, duMax: S.duMax, theta: S.theta, tk: S.tk, Zs: zAt(pn.name) });
       out.push({ where: 'circuit', panel: pn.name, circuit: String(r.no ?? ''), label: `${pn.name}/${r.no}${r.desc ? ' ' + r.desc : ''}`, bw, L: bw.L, check });
     }
   }

@@ -142,7 +142,7 @@ export function ibfCases(bus, cfg, sc, { useMin = true } = {}) {
       const Un = num(cfg?.Un_V) ?? b.Un ?? bus.Un_V;
       if (b.infinite || !(b.Ik3 > 0)) { out.push({ modeId: mid, modeName: names.get(mid) || mid, kase, Ibf_kA: null, Un_V: Un, infinite: !!b.infinite }); continue; }
       const Z = b.Z1;
-      out.push({ modeId: mid, modeName: names.get(mid) || mid, kase, Ibf_kA: b.Ik3 / 1000, Un_V: Un, RX: Z && Z.X > 0 ? Z.R / Z.X : null });
+      out.push({ modeId: mid, modeName: names.get(mid) || mid, kase, Ibf_kA: b.Ik3 / 1000, missing: b.missing || [], Un_V: Un, RX: Z && Z.X > 0 ? Z.R / Z.X : null });
     }
   }
   return out;
@@ -186,6 +186,12 @@ export function runArcStudy({ sc = null, state, tcc = [], mv = [], lookup = () =
           issue('ARC.INF', 'warning', (T) => T('{name} ({modeName}, {kase}): sonsuz kaynak — Ibf belirsiz, hesaplanmadı (S"kQ girin); en kötü durum belirlenemez, etiket üretilmez', { name: bus.name, modeName: c.modeName, kase: c.kase }), bus);
         }
         continue;
+      }
+      // besleme yolunda boyu / kesiti girilmemiş kablo 0 ohm alındı: Ibf üst sınırdır, açma süresi olduğundan kısa çıkabilir
+      if (c.missing?.length) {
+        const list = c.missing.join(', ');
+        ent.unresolved.push({ modeId: c.modeId, modeName: c.modeName, kase: c.kase, reason: 'missing', list });
+        issue('ARC.EKSIK', 'unchecked', (T) => T('{name} ({modeName}, {kase}): kablo uzunluğu / kesiti girilmemiş ({list}) — Ibf yalnız üst sınır; en kötü durum belirlenemez, etiket üretilmez', { name: bus.name, modeName: c.modeName, kase: c.kase, list }), bus);
       }
       const Voc_kV = (c.Un_V || 400) / 1000;
       const p = {
@@ -256,10 +262,13 @@ export function iacCheck(ent, cfg, lookup = () => null) {
     add('ARC.IAC.NODATA', 'info', (T) => T('IEC TR 61641 iç ark beyanı yok (pano üreticisinin test beyanını girin ya da katalog kaydına internalArc ekleyin)'));
     return { decl, findings };
   }
+  // beyan eksik ya da olanaksızsa (Ip A, t_s ms olarak yazılmış) ilgili denetim yapılmış sayılmaz; sınırlar olabilirlik ölçütüdür
+  const ipOk = decl.Ip_kA <= 1000, tOk = decl.t_s > 0 && decl.t_s <= 10;
+  if (!ipOk || !tOk) add('ARC.IAC.VERI', 'unchecked', (T) => T('IEC TR 61641: iç ark beyanının {v} değeri eksik ya da olanaksız ({from}) — kontrol edilemedi', { v: [!ipOk && 'Ip [kA]', !tOk && 't [s]'].filter(Boolean).join(', '), from: decl.from }));
   const IkMax = Math.max(...ent.rows.filter((r) => fin(r.Ibf_kA)).map((r) => r.Ibf_kA));
   if (fin(IkMax) && IkMax > decl.Ip_kA) add('ARC.IAC.IP', 'error', (T) => T('IEC TR 61641: Ik3max {IkMax} kA > beyan edilen iç ark test akımı Ip {Ip_kA} kA ({from})', { IkMax: IkMax.toFixed(2), Ip_kA: decl.Ip_kA, from: decl.from }), { IkMax, Ip: decl.Ip_kA });
   const tMax = Math.max(...ent.rows.filter((r) => r.res.ok).flatMap((r) => [r.res.full?.T_raw_ms ?? r.res.full?.T_ms, r.res.reduced?.T_raw_ms ?? r.res.reduced?.T_ms]).filter(fin));
-  if (decl.t_s > 0 && fin(tMax) && tMax / 1000 > decl.t_s) add('ARC.IAC.T', 'warning', (T) => T('IEC TR 61641: açma süresi {tMax} s > beyan edilen ark süresi {t_s} s ({from})', { tMax: (tMax / 1000).toFixed(3), t_s: decl.t_s, from: decl.from }), { t: tMax / 1000, tDecl: decl.t_s });
+  if (tOk && fin(tMax) && tMax / 1000 > decl.t_s) add('ARC.IAC.T', 'warning', (T) => T('IEC TR 61641: açma süresi {tMax} s > beyan edilen ark süresi {t_s} s ({from})', { tMax: (tMax / 1000).toFixed(3), t_s: decl.t_s, from: decl.from }), { t: tMax / 1000, tDecl: decl.t_s });
   return { decl, findings };
 }
 

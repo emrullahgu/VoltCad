@@ -172,7 +172,17 @@ export function riskR1(inp = {}, over = null) {
   const nzSum = zones.reduce((a, z) => a + (nzOf(z) || 0), 0);
   const nt = numv(inp.nt) > 0 ? numv(inp.nt) : nzSum;
   if (!errors.length && numv(inp.nt) > 0 && nzSum < nt - 1e-9) errors.push(t('Bölgelerdeki kişi toplamı ({sum}) nt = {nt} değerinden küçük: risk eksik hesaplanır, kabul edilebilirlik denetlenemez', { sum: nzSum, nt }));
-  if (!(nt > 0)) errors.push(t('Yapıdaki toplam kişi sayısı nt > 0 olmalı'));
+  if (!(nt > 0) && !(numv(inp.nt) <= 0)) errors.push(t('Yapıdaki toplam kişi sayısı nt > 0 olmalı'));
+  // Verilmiş ama olanaksız değer varsayılana dönüp "kabul edilebilir" vermez (boş alan: çizelge varsayılanı, sonuçta yazılır)
+  const typed = (v) => v != null && String(v).trim() !== '';
+  if (typed(inp.RT) && !(numv(inp.RT) > 0 && numv(inp.RT) < 1)) errors.push(t('Kabul edilebilir risk RT 0 ile 1 arasında olmalı (ör. 0,00001)'));
+  if (typed(inp.nt) && !(numv(inp.nt) > 0)) errors.push(t('Yapıdaki toplam kişi sayısı nt > 0 olmalı'));
+  if (typed(s.Hp) && !(Hp >= 0)) errors.push(t('Yapı çıkıntısının yüksekliği Hp eksi olamaz'));
+  zones.forEach((z, i) => {
+    const zone = z.name || `Z${i + 1}`;
+    if (nzOf(z) > 0 && typed(z.tz) && !(numv(z.tz) > 0)) errors.push(t('{zone}: bulunma süresi tz > 0 olmalı [h/yıl] (boş bölge için nz = 0 yazın)', { zone }));
+    if (typed(z.LT) && !(numv(z.LT) > 0 && numv(z.LT) <= 1)) errors.push(t('{zone}: kayıp oranı LT 0 ile 1 arasında olmalı', { zone }));
+  });
   const RT = numv(inp.RT) > 0 ? numv(inp.RT) : RT_DEFAULT.L1;
   const lineName = (l, i) => l.name || t('Hat {n}', { n: i + 1 });
   const UW_MAX = 1000; // kV: üstü birim hatasıdır (V yazılmış); büyük UW hat ve manyetik alan olasılıklarını sıfırlardı

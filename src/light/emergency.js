@@ -245,6 +245,7 @@ export function routeSamples(pts, width, { step = 0.5, bandPts = 5, rules = DEFA
   let st = +step > 0 ? +step : 0.5;
   const nStep = Math.ceil(L / st - 1e-9);
   const perSec = n * (1 + Math.max(2, bandPts));
+  if (perSec * 2 > LIMITS.samples) throw new Error(t('{v} olanaksız büyük — değeri ve birimini denetleyin', { v: `${t('Genişlik')} = ${Math.round(width)} m` })); // örnek sayısı sınırsız büyürdü
   if ((nStep + 1) * perSec > LIMITS.samples) st = L / Math.max(1, Math.floor(LIMITS.samples / perSec) - 1);
   // kesit konumları: eşit adım + köşeler
   const sects = [];

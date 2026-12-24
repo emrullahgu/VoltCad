@@ -58,6 +58,8 @@ export function lumenCalc(o) {
   else if (sayi(o.UF) > UF_MAX) errors.push(t('Kullanım faktörü UF = {v} olanaksız: yüzde değil oran girin (ör. 0,6)', { v: String(o.UF) }));
   if (sayi(o.susp) < 0) errors.push(t('Sarkma eksi olamaz'));
   if (!(MF > 0 && MF <= 1)) errors.push(t('Bakım faktörü 0 < MF ≤ 1 olmalı'));
+  // yerleşim noktası adet kadar üretilir: olanaksız adet (E ya da Φ birimi yanlış) hesaplanmaz
+  if (!errors.length && !((sayi(o.E) * A) / (sayi(o.phi) * sayi(o.UF) * MF) <= 1e5)) errors.push(t('{v} olanaksız büyük — değeri ve birimini denetleyin', { v: 'N = E·A / (Φ·UF·MF)' }));
   let per = 0;
   for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; per += Math.hypot(r[j] - r[i], r[j + 1] - r[i + 1]); }
   per *= o.toM;

@@ -15,7 +15,7 @@
 //   ΔU                 = 2 · L · I · R′(θ)   (gidiş + dönüş, iki kutup)  ·  %ΔU = 100 · ΔU / U_mpp
 //   Kayıp              = 2 · L · I² · R′(θ)  (işletme akımı Imp ile; STC)
 import CABLE_JSON from '../../data/pv/cable-en50618.json' with { type: 'json' };
-import { groupFactor, GROUP_MODES } from '../ampacity.js';
+import { groupFactor, groupBeyondTable, GROUP_MODES } from '../ampacity.js';
 
 import { t, numLocale, getOutLang, N_ } from '../i18n.js';
 import { birlesik, pozitif, sinir } from '../karar.js';
@@ -120,18 +120,20 @@ export function stringCableCurrent({ iscMax = 0, np = 1, protectedIn = null } = 
 export function sizeCable(o = {}) {
   const notes = [];
   const Ireq = pozitif(o.Ireq), Iop = pozitif(o.Iop), L = pozitif(o.L), U = pozitif(o.U);
-  const vdLimit = pozitif(o.vdLimit);
+  const vdLimit = pozitif(o.vdLimit) <= 100 ? pozitif(o.vdLimit) : null; // %100'den büyük sınır denetim değildir
   const vdGap = [L == null && t('kablo uzunluğu'), Iop == null && t('işletme akımı'), U == null && t('sistem gerilimi'), vdLimit == null && t('gerilim düşümü sınırı')].filter(Boolean);
   const fixed = numv(o.S);
   const minS = numv(o.minS) ?? 0;
   // Boşaltılmış (null / '') ortam sıcaklığı ya da devre sayısı: hesap en iyimser katsayıyla (k = 1) yapılır; yalnız "yetmiyor"
   // sonucu kesindir, "yetiyor" denemez. Alan hiç verilmemişse (undefined) tablo tabanı geçerlidir.
   const blank = (v) => v !== undefined && numv(v) == null;
-  const gap = [blank(o.Tamb) && t('ortam sıcaklığı'), o.group !== undefined && !(numv(o.group) >= 1) && t('gruplanan devre sayısı')].filter(Boolean);
+  const gap = [blank(o.Tamb) && t('ortam sıcaklığı'), o.group !== undefined && !(numv(o.group) >= 1) && t('gruplanan devre sayısı'),
+    numv(o.group) >= 1 && groupBeyondTable(numv(o.group), o.groupMode || 'bunch') && t('kg (demette > 20 devre)')].filter(Boolean);
   const evalS = (S) => {
     const iz = izPv(S, o);
     if (!iz) return null;
-    const theta = numv(o.Tcond) ?? conductorTemp(Iop ?? NaN, iz.IzC, o.Tamb);
+    // yük altındaki iletken ortamdan soğuk olamaz: elle verilen düşük sıcaklık direnci küçük göstermez
+    const theta = numv(o.Tcond) != null ? Math.max(numv(o.Tcond), numv(o.Tamb) ?? 20) : conductorTemp(Iop ?? NaN, iz.IzC, o.Tamb);
     const drop = dcDrop({ L, I: Iop, S, theta, U });
     return { S, iz, theta, drop, okIz: sinir(iz.IzC, '≥', Ireq, EPS), okVd: sinir(drop.pct, '≤', vdLimit) }; // değer ya da sınır bilinmiyorsa null (geçti sayılmaz)
   };

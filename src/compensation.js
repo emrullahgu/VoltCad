@@ -7,16 +7,22 @@
 import { t } from './i18n.js';
 import { given } from './verdict.js';
 
+/** Olabilirlik sınırları (program ölçütü, standart değeri değildir): üstü yazım / birim hatasıdır */
+export const HUGE = 1e6, STEP_MAX = 100;
+
 /**
  * Hesap penceresi girdi denetimi: P > 0, 0 < cosφ ≤ 1, reaktör oranı 0 ≤ p < %100, gerilimler > 0. Sorun yoksa null, varsa gerekçe.
  * (tanOf aralık dışı cosφ'yi sessizce kırpar; kullanıcı girdisi bu yüzden önce buradan geçer.)
  */
 export function compInputError({ P, c1, c2, n = 1, p = 0, Un = 400 } = {}) {
   if (!(+P > 0)) return t('Aktif güç P > 0 olmalı');
+  if (+P >= HUGE) return t('{v} olanaksız büyük — değeri ve birimini denetleyin', { v: t('Aktif güç P [kW]') });
   for (const c of [c1, c2]) if (!(+c > 0 && +c <= 1)) return t('cos φ 0 ile 1 arasında olmalı (ör. 0,85)');
   if (!(+n >= 1)) return t('Kademe sayısı en az 1 olmalı');
+  if (+n > STEP_MAX) return t('Kademe sayısı en çok {n} olabilir', { n: STEP_MAX }); // plan dizisi kademe sayısı kadar büyür
   if (!(+p >= 0 && +p < 100)) return t('Reaktör oranı p %0 ile %100 arasında olmalı');
-  if (Un !== '' && Un != null && !(+Un > 0)) return t('Şebeke gerilimi Un > 0 olmalı');
+  // reaktörlü kademede kondansatör gerilimi Un'den gelir: boş Un 400 V sayılıp Uc ≤ Ur onaylanmaz
+  if ((+p > 0 || (Un !== '' && Un != null)) && !(+Un > 0 && +Un < HUGE)) return t('Şebeke gerilimi Un > 0 olmalı');
   return null;
 }
 
@@ -77,5 +83,5 @@ export function reactiveCheck({ Wa, Wri, Wrc, ind = REACTIVE_LIMITS.ind, cap = R
   if (!(+Wa > 0)) return null;
   const ratio = (v) => (given(v) && +v >= 0 ? (100 * +v) / +Wa : null);
   const ri = ratio(Wri), rc = ratio(Wrc);
-  return { ri, rc, okInd: ri == null ? null : ri <= ind + 1e-9, okCap: rc == null ? null : rc <= cap + 1e-9, ind, cap, cosMinInd: cosForRatio(ind) };
+  return { ri, rc, okInd: ri == null || ind == null ? null : ri <= ind + 1e-9, okCap: rc == null || cap == null ? null : rc <= cap + 1e-9, ind, cap, cosMinInd: ind == null ? null : cosForRatio(ind) };
 }

@@ -106,6 +106,8 @@ export function tempFactor(ins, t, ground = false) {
 }
 /** Toprak katsayısı için olabilirlik sınırı (standart değeri değildir): üstü, katsayı yerine K·m/W yazılmış sayılır */
 const KSOIL_MAX = 2;
+/** Olanaklı en düşük ortam / toprak sıcaklığı (olabilirlik sınırı, standart değeri değildir); üst uç tabloda zaten 0 katsayı verir */
+const tempOk = (v) => v >= -60;
 /** Demet düzeninde devre sayısı B.52.17'nin son sütununu (20) aşıyor mu: gerçek katsayı tablodaki son değerden küçüktür */
 export const groupBeyondTable = (n, mode = 'bunch') => (!KG[mode] || mode === 'bunch') && Math.round(+n || 1) > 20;
 /** Gruplama katsayısı (aradaki sayılarda bir üst devre sayısının katsayısı; tek sıra düzenlerinde 9'dan sonra azalma yok) */
@@ -139,7 +141,7 @@ export function izCorrected(S, o = {}) {
   // alanı hiç olmayan eski kayıt: tablo referansı (30 / 20 °C, 1 devre; çıktıda yazılır). Silinmiş ya da geçersiz değer: izMiss
   const izMiss = [];
   const val = (v, d, key, ok) => (v == null ? d : given(v) && ok(+v) ? +v : (izMiss.push(key), d));
-  const kt = buried ? tempFactor(o.ins || 'PVC', val(o.ground, 20, 'ground', () => true), true) : tempFactor(o.ins || 'PVC', val(o.ambient, 30, 'ambient', () => true));
+  const kt = buried ? tempFactor(o.ins || 'PVC', val(o.ground, 20, 'ground', tempOk), true) : tempFactor(o.ins || 'PVC', val(o.ambient, 30, 'ambient', tempOk));
   let kg, kgMissing = false, kgOut = false;
   if (buried) {
     if (o.kgBuried != null && o.kgBuried !== '' && !(+o.kgBuried > 0 && +o.kgBuried <= 1)) izMiss.push('kg'); // 1'den büyük gruplama katsayısı olamaz (0,65 yerine 65)

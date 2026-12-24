@@ -122,6 +122,10 @@ export function stringLimits(mod = {}, inv = {}, site = {}, opts = {}) {
   const errors = [];
   for (const [k, l] of [['Voc_V', 'Voc'], ['Vmp_V', 'Vmp'], ['Isc_A', 'Isc'], ['Imp_A', 'Imp']]) if (!(mod[k] > 0)) errors.push(t('Modül {l} değeri eksik', { l }));
   for (const [k, l] of [['Vdc_max_V', t('en yüksek DC gerilimi')], ['Vmppt_min_V', t('MPPT alt sınırı')], ['Vmppt_max_V', t('MPPT üst sınırı')]]) if (!(inv[k] > 0)) errors.push(t('Evirici {l} eksik', { l }));
+  // Olabilirlik sınırları (standart değeri değildir): büyüklük hatası sınırı etkisiz bırakır, MPPT sayısı ise dizi boyudur
+  const big = [['VsysMax', mod.VsysMax_V, 1e4], ['Vdc_max', inv.Vdc_max_V, 1e4], ['Vmppt_max', inv.Vmppt_max_V, 1e4], ['nMppt', inv.nMppt, 1000],
+    ...[['Imax_mppt', inv.Imax_mppt_A, 1e4], ['Isc_max_mppt', inv.Isc_max_mppt_A, 1e4], ['inputsPerMppt', inv.inputsPerMppt, 1000]].map(([l, v, m]) => [l, Array.isArray(v) ? Math.max(...v.map((x) => +x || 0)) : v, m])];
+  for (const [l, v, max] of big) if (+v > max) errors.push(t('{v} olanaksız büyük — değeri ve birimini denetleyin', { v: `${l} = ${f1(+v, 0)}` }));
   const o = { ...DEFAULTS.opts, ...opts };
   const T = cellTemps(mod, site, o);
   const coeffs = tempCoeffs(mod, o);
@@ -132,6 +136,7 @@ export function stringLimits(mod = {}, inv = {}, site = {}, opts = {}) {
   for (const [k, l] of [['betaVoc_pct', 'βVoc'], ['betaVmp_pct', 'βVmp'], ['gammaPmp_pct', 'γPmp']]) if (mod[k] < 0 && mod[k] > -COEF_MIN) errors.push(t('Modül {l} = {v} %/K: olanaksız küçük — birimi (%/K) denetleyin', { l, v: f1(mod[k], 5) }));
   if (mod.Vmp_V >= mod.Voc_V) errors.push(t('Modül Vmp değeri Voc değerinden küçük olmalı'));
   if (mod.Imp_A > mod.Isc_A) errors.push(t('Modül Imp değeri Isc değerinden büyük olamaz'));
+  if (T.Tmax > 150) errors.push(t('{v} olanaksız büyük — değeri ve birimini denetleyin', { v: `Tcell = ${f1(T.Tmax, 0)} °C` }));
   if (T.Tmax <= T.Tmin) errors.push(t('En yüksek hücre sıcaklığı en düşükten büyük olmalı'));
   if (errors.length) return { ok: false, errors, notes };
   const cold = moduleAt(mod, T.Tmin, o), hot = moduleAt(mod, T.Tmax, o);
@@ -207,8 +212,9 @@ export function normalizeDesign(d = {}) {
   for (const k of Object.keys(site)) { const v = numv(d.site?.[k]); if (v != null) site[k] = v; else if (k !== 'G') site[k] = null; } // boş / verilmemiş sıcaklık boş kalır: varsayılanla karar verilmez
   const opts = { ...DEFAULTS.opts };
   for (const k of Object.keys(opts)) { const v = numv(d.opts?.[k]); if (v != null) opts[k] = v; }
+  if (!(opts.revFactor > 0 && opts.revFactor <= 1.35)) opts.revFactor = DEFAULTS.opts.revFactor; // 1 ya da 1,35; büyük çarpan koruma gereksinimini gizlerdi
   const inv = d.inverter || {};
-  const nM = Math.max(1, Math.round(inv.nMppt || 1));
+  const nM = Math.max(1, Math.min(1000, Math.round(inv.nMppt || 1))); // üst sınır: stringLimits hatası yazar
   const c = d.config || {};
   let mppts;
   if (Array.isArray(c.mppts) && c.mppts.length) {

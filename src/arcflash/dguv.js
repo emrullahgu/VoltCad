@@ -16,7 +16,7 @@
 //     E [cal/cm²] = 0,01 · Vsys [V] · Iarc [A] · Tarc [s] / D² [cm]
 //   Muhafaza içi ark ("arc-in-a-box") için Ek D yaklaşık 3 kat çarpan önerir (isteğe bağlı, açıkça etiketlenir).
 import G from '../../data/arcflash/dguv-203-077.json' with { type: 'json' };
-import { J_PER_CAL } from './ieee1584.js';
+import { D_MAX_MM, J_PER_CAL } from './ieee1584.js';
 import { t, tOut } from '../i18n.js';
 
 export const DGUV = G;
@@ -64,6 +64,7 @@ export function dguvAssess(p) {
   if (!(Ik > 0)) errors.push(t('I"k3 pozitif olmalı'));
   if (!(tk > 0)) errors.push(t('Ark süresi tk pozitif olmalı (koruma açma süresi)'));
   if (!(a > 0)) errors.push(t('Çalışma mesafesi a pozitif olmalı'));
+  else if (a > D_MAX_MM) errors.push(t('Çalışma mesafesi {v} mm olanaksız büyük — birimi (mm) denetleyin', { v: a }));
   let kP = fin(p.kP) && p.kP > 0 ? +p.kP : kPof(+p.RX, s);
   if (kP == null) errors.push(t('kP için R/X ya da doğrudan kP girin'));
   const [kTmin, kTmax] = G.deviceFactor.range;
@@ -75,12 +76,12 @@ export function dguvAssess(p) {
   const W_LB = (kP * Sk * tk) / 1000; // kJ
   const k = p.box === false ? s.kOpen : s.kBox;
   // a < a_test bağıntının geçerlilik aralığı dışında: enerji zaten aşılıyorsa yetersiz, aşılmıyorsa kontrol edilemedi (pass null)
-  const near = a < s.a_test_mm - 1e-9;
+  const near = a < s.a_test_mm - 1e-9 || Un > 1000; // OG: kutu testi sınıfları geçerli değil, "yeterli" denemez
   const classes = s.classes.map((c) => {
     const W = (c.W_LP_kJ * (a / s.a_test_mm) ** k) * kT;
     return { key: c.key, label: c.label, W_LP_kJ: c.W_LP_kJ, W_LBaeq_kJ: W, pass: W_LB <= W ? (near ? null : true) : false };
   });
-  if (near) warnings.push(t('a = {a} mm < {a_test} mm: bağıntı yalnız a ≥ {a_test} mm için verilmiştir', { a, a_test: s.a_test_mm }));
+  if (a < s.a_test_mm - 1e-9) warnings.push(t('a = {a} mm < {a_test} mm: bağıntı yalnız a ≥ {a_test} mm için verilmiştir', { a, a_test: s.a_test_mm }));
   const pick = classes.find((c) => c.pass)?.key ?? null;
   if (classes.every((c) => c.pass === false)) warnings.push(t('Hiçbir kutu testi sınıfı beklenen ark enerjisini karşılamıyor — teknik / örgütsel önlem gerekir'));
   const unverified = !s.verified || s.classes.some((c) => c.verified === false);
