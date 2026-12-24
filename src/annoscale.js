@@ -400,6 +400,9 @@ function scaledPrims(doc, it, N) {
   return r;
 }
 
+/** Nesnenin N ölçeğindeki temsilinin ilkelleri {prims, bbox} (önbellekli) */
+export const repPrims = scaledPrims;
+
 /**
  * Çizim için nesne görünümü seçici (renderer.drawTo / pdf.js). Gereksizse null (hızlı yol).
  *   vpN verilmezse model alanı: ANNOALLVISIBLE = 0 iken geçerli ölçeği desteklemeyenler gizlenir.
@@ -446,6 +449,13 @@ export function annoViewOf(doc, { vpN = null, vp = null } = {}) {
 const layoutOfVp = (doc, vp) => (doc?.layouts || []).find((L) => L?.viewports?.includes(vp)) || null;
 /** Alanın ANNOALLVISIBLE'ı: paftanın kendi değeri (L.annoAllVis) yoksa çizimin (model) değeri */
 export const allVisOf = (doc, L = null) => (L?.annoAllVis != null ? (L.annoAllVis ? 1 : 0) : cfgOf(doc).allVis);
+/** ANNOALLVISIBLE'ı yalnız verilen alanda değiştirir (L yoksa model); henüz kendi değeri olmayan paftalar görünümünü korur */
+export function setAllVis(doc, L, v) {
+  const x = v ? 1 : 0;
+  if (L) L.annoAllVis = x;
+  else { const old = cfgOf(doc).allVis; for (const l of doc.layouts || []) if (l.annoAllVis == null) l.annoAllVis = old; cfgRef(doc).allVis = x; }
+  doc.dirty = true;
+}
 /** Pafta penceresinin 1:N değeri (vp.viewHeight model birimi, vp.height kâğıt mm) */
 export const viewportN = (vp, unitMm) => (vp && vp.height > 0 && vp.viewHeight > 0 ? (vp.viewHeight * unitMm) / vp.height : NaN);
 
@@ -560,7 +570,7 @@ export function finishDxfLoad(doc) {
   if (cur) setCurRaw(doc, cur.nm, cur.N);
   const k = curK(doc), cn = cfgOf(doc).cur, N0 = curN(doc), uMm = unitMmOf(doc);
   // blok tanımı içindekiler yazıldıkları ölçekte durur (ek açıklamalı ATTDEF eklemede kâğıt boyutunu buradan alır)
-  for (const b of doc.blocks?.values?.() || []) for (const e of b?.entities || []) {
+  for (const [bn, b] of doc.blocks || []) if (!/^\*(model|paper)_space/i.test(bn)) for (const e of b?.entities || []) {
     const a = e?._anno;
     if (!a || !('_c' in a || '_n' in a || a.k === 0)) continue;
     const nW = okN(a._n) ? a._n : nOfName(doc, a._c);

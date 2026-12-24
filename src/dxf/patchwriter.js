@@ -27,7 +27,8 @@ import { gcRecordPairs, GC_XRECORD } from '../gcdxf.js';
 import { plcRecordPairs, PLC_XRECORD } from '../plcdxf.js';
 import { refdesRecordPairs, REFDES_XRECORD } from '../refdesdxf.js';
 import { INDEX_DICT } from '../layerstates.js';
-import { layerAci, layerColorPairs, layerTrPairs, TR_APP, blockProps, blockGroups, designCenterItems, blockXItems, BLOCK_X, BLOCK_GROUPS_VERSION, pagePlotPairs, pageXItems } from './tableprops.js';
+import { patchCanno } from './canno.js'; // CANNOSCALE
+import { layerAci, layerColorPairs, layerTrPairs, TR_APP, blockProps, blockGroups, designCenterItems, blockXItems, blockAnnoItems, isBlockAnno, BLOCK_X, BLOCK_GROUPS_VERSION, pagePlotPairs, pageXItems } from './tableprops.js';
 import { docPageSetups, normalizePageSetup, PS_FLAGS } from '../plot/pagesetup.js';
 import { unitToMeter } from '../calc.js';
 import { invertedClip } from '../raster/dxfimage.js'; // Ü2.4
@@ -332,7 +333,7 @@ function patchCore(doc, P, ctx) {
     const db = doc.blocks.get(b.name) || [...doc.blocks.entries()].find(([k]) => up(k) === nu)?.[1];
     if (!db) continue;
     const was = snap.blocks.get(nu), now = blockSig(doc, db, db.name || b.name);
-    const props = was.u !== now.u || was.x !== now.x || was.s !== now.s;
+    const props = was.u !== now.u || was.x !== now.x || was.s !== now.s || was.a !== now.a;
     if (was.p === now.p && was.flags === now.flags && was.path === now.path && !props && was.d === now.d) continue;
     const r = S.recs[b.begin], bp = db.basePoint || {};
     if (was.d !== now.d) { // açıklama (BLOCK 4)
@@ -347,7 +348,8 @@ function patchCore(doc, P, ctx) {
         const miss = [];
         for (const [c, v] of blockGroups(now)) { let at = -1; for (let k = br.s + 1; k < br.e && at < 0; k++) if (S.code[k] === c) at = k; if (at >= 0) pe.set(at, { to: at + 1, pairs: [[S.cl[at], v]] }); else miss.push([c, v]); }
         addGroups(bri, miss);
-      } else setXdata(bri, 'VOLTCAD', blockXItems(now), (from, to) => { let i0 = -1; for (let k = from; k < to; k++) if (S.code[k] === 1000 && S.vl[k] === BLOCK_X) i0 = k; return items(from, to, (k) => i0 >= 0 && k >= i0 && k < i0 + 3); });
+        if (was.a !== now.a) setXdata(bri, 'VOLTCAD', blockAnnoItems(now), (from, to) => items(from, to, (k) => S.code[k] === 1000 && isBlockAnno(S.vl[k])));
+      } else setXdata(bri, 'VOLTCAD', [...blockXItems(now), ...blockAnnoItems(now)], (from, to) => { let i0 = -1; for (let k = from; k < to; k++) if (S.code[k] === 1000 && S.vl[k] === BLOCK_X) i0 = k; return items(from, to, (k) => (i0 >= 0 && k >= i0 && k < i0 + 3) || (S.code[k] === 1000 && isBlockAnno(S.vl[k]))); });
       if (was.u !== now.u && (S.acadver < BLOCK_GROUPS_VERSION || xdataAt(bri, 'ACAD'))) setXdata(bri, 'ACAD', now.u ? designCenterItems(now.u) : [], (from, to) => {
         let a = -1, z = -1;
         for (let k = from; k < to; k++) { if (a < 0 && S.code[k] === 1000 && S.vl[k].trim() === 'DesignCenter Data') a = k; else if (a >= 0 && z < 0 && S.code[k] === 1002 && S.vl[k].trim() === '}') z = k; }
@@ -595,6 +597,7 @@ function patchCore(doc, P, ctx) {
     }
   };
   let uidNod = null, uidRepl = null;
+  patchCanno(S, sNodI, pe, doc, dictEntries); // CANNOSCALE değişti
   if (sNodI >= 0 && fNodI >= 0) {
     setM(F.recs[fNodI].h, S.recs[sNodI].h);
     const sNodL = dictEntries(S, S.recs[sNodI]);
@@ -1108,7 +1111,7 @@ function patchCore(doc, P, ctx) {
     }
     if (r.type === 'BLOCK_RECORD' && S.acadver >= BLOCK_GROUPS_VERSION) { // kaynak R2007+: birim / parçalanabilirlik / ölçek kendi gruplarında
       const x = o.findIndex((p) => p[0] === 1001 && p[1] === 'VOLTCAD');
-      if (x >= 0 && o[x + 1]?.[1] === BLOCK_X) o.splice(x, 4);
+      if (x >= 0 && o[x + 1]?.[1] === BLOCK_X) { o.splice(x + 1, 3); if (!(o[x + 1]?.[0] > 1001 || o[x + 1]?.[0] === 1000)) o.splice(x, 1); }
       const at = o.findIndex((p) => p[0] >= 1000), nm = o.find((p) => p[0] === 2)?.[1];
       o.splice(at < 0 ? o.length : at, 0, ...blockGroups(blockProps([...(doc.blocks || [])].find(([k]) => up(k) === up(nm))?.[1])));
     }

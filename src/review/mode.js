@@ -129,8 +129,8 @@ export const REVIEW_DENY = Object.freeze([
   'catalog', 'catimport', 'catexport', 'catassign', 'catinfo', 'catplace', 'catsync', 'catcheck', 'agtasarim',
   'aggorunum', 'agbelge',
   // annoscale.js
-  'scaleListEdit', 'sv_annoautoscale', 'sv_annoallvisible', 'sv_vcannonew', 'cannoscale', 'annotative',
-  'objectscale', 'annoupdate',
+  'scaleListEdit', 'sv_annoautoscale', 'sv_annoallvisible', 'sv_vcannonew', 'sv_selectionannodisplay', 'cannoscale', 'annotative',
+  'objectscale', 'annoupdate', 'annoreset',
   // annot.js
   'sv_dimassoc', 'sv_mleaderdxf', 'sv_notemleader', 'sv_cmleaderstyle', 'dimreassoc', 'dimdisassoc', 'dimassoclist',
   'mleader', 'devrebalon', 'mleaderedit', 'mleaderstyle',

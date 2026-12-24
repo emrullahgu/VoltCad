@@ -1,0 +1,228 @@
+// Ek açıklama (annotative): ölçek başına konum, açıklayıcı blok / öznitelik / ATTDEF / tarama, pafta başına ANNOALLVISIBLE, ölçek listesi
+// değişikliği, SELECTIONANNODISPLAY, CANNOSCALE'in dosyaya yazılması. Belge: docs/features/annoscale.md
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { CadDocument } from '../src/document.js';
+import { LibreDwg, Dwg_File_Type, Dwg_Object_Type } from '@mlightcad/libredwg-web';
+import { loadExtensions } from './roundtrip/harness.js';
+import { parseDrawing } from '../src/parsecore.js';
+import { writeDxf2004 } from '../src/dxf2004.js';
+import { parseSource } from '../src/dxf/sourcedoc.js';
+import { registry } from '../src/ext-api.js';
+import * as A from '../src/annoscale.js';
+import { noteRepMove, resetReps, addRep } from '../src/anno/reps.js';
+import { applyScaleList } from '../src/anno/scales.js';
+import { otherReps, selAnnoDisplay } from '../src/anno/seldisplay.js';
+import { planBlock, planInsert, syncChanges, makeAttdef, attText } from '../src/block/core.js';
+import { applyGrip } from '../src/griptool.js';
+import { serializeBlock, installBlock } from '../src/palettes.js';
+
+await loadExtensions();
+const X = await import('../src/ext/annoscale.js');
+const near = (a, b, m) => assert.ok(Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)), `${m || ''} ${a} ≠ ${b}`);
+const P = (x, y) => ({ x, y, z: 0 });
+const text = (x, y, h = 250) => ({ type: 'TEXT', layer: '0', text: 'YAZI', startPoint: P(x, y), textHeight: h, rotation: 0, styleName: 'Standard' });
+const line = () => ({ type: 'LINE', layer: '0', startPoint: P(0, 0), endPoint: P(10, 0) });
+const first = (d, ty) => [...d.items.values()].find((x) => x.e.type === ty);
+function docWith(ents, scale = '1:100') {
+  const d = new CadDocument(); A.setCannoscale(d, scale); d.addEntities('x', ents);
+  return d;
+}
+const ed = (d) => ({ doc: d, app: { message() {} }, selectionChanged() {} });
+
+test('Tutamaç yalnız geçerli ölçeğin temsilini taşır; TAŞI hepsini; ANNORESET birleştirir; geri alınır', () => {
+  const d = docWith([text(10, 20)]), it = first(d, 'TEXT');
+  X.setAnnotative(d, [it.id], true); X.editObjectScales(d, [it.id], { add: ['1:50'] });
+  assert.ok(applyGrip(ed(d), { id: it.id, k: 'move', x: 10, y: 20 }, [110, 20]));
+  const e = () => first(d, 'TEXT').e;
+  near(e().startPoint.x, 110); near(A.displayEntity(d, e(), 50).startPoint.x, 10); near(A.displayEntity(d, e(), 50).textHeight, 125);
+  A.setCannoscale(d, '1:50'); near(e().startPoint.x, 10); near(e().textHeight, 125);
+  A.setCannoscale(d, '1:100'); near(e().startPoint.x, 110);
+  d.transformIds('taşı', [it.id], [1, 0, 0, 1, 5, 5]);
+  near(e().startPoint.x, 115); near(A.displayEntity(d, e(), 50).startPoint.x, 15);
+  d.transformIds('döndür', [it.id], [0, 1, -1, 0, 0, 0]); // 90°: fark da döner
+  near(A.displayEntity(d, e(), 50).startPoint.y - e().startPoint.y, -100);
+  assert.equal(X.resetPositions(d, [it.id]), 1); near(A.displayEntity(d, e(), 50).startPoint.y, e().startPoint.y);
+  d.undo(); assert.ok(e()._anno.off); d.undo(); d.undo(); d.undo(); d.undo(); d.undo(); // CANNOSCALE ×2 de adımdır
+  assert.equal(e()._anno.off, undefined); near(e().startPoint.x, 10);
+});
+
+test('Ölçek başına konum: eklenen ölçek geçerli yerinde başlar; tek ölçekli ve geçerli ölçeği desteklemeyen nesne birlikte taşınır', () => {
+  const a = { k: 100, scales: ['1:100', '1:50'], off: [[100, 0, 0], [50, 7, 0]] };
+  addRep(a, 20); assert.deepEqual(a.off[2], [20, 0, 0]);
+  const kOf = (n) => +n.split(':')[1];
+  const e0 = { ...text(0, 0), _anno: { paper: { h: 2.5 }, scales: ['1:100'], k: 100 } }, e1 = structuredClone(e0); e1.startPoint.x = 5;
+  assert.equal(noteRepMove(e0, e1, kOf), false);
+  e0._anno.scales = e1._anno.scales = ['1:50', '1:20']; assert.equal(noteRepMove(e0, e1, kOf), false);
+  assert.equal(resetReps(e1), false);
+});
+
+test('Açıklayıcı blok: tanım kâğıt boyutunda, ekleme geçerli ölçekte; ölçek değişince öznitelikle birlikte boyutlanır', () => {
+  const d = docWith([line(), makeAttdef({ tag: 'NO', pt: [0, 5], height: 250, value: 'A1' })]);
+  d.units = 4;
+  const p = planBlock(d, { name: 'SEMBOL', base: [0, 0], ids: [...d.items.keys()], annotative: true, units: 4 });
+  near(p.def.entities[0].endPoint.x, 0.1); near(p.def.entities[1].textHeight, 2.5);
+  near(p.insert.xScale, 100); near(p.insert.attribs[0].textHeight, 250); near(p.insert.attribs[0].startPoint.y, 5);
+  d.blocks.set('SEMBOL', p.def); d.commit('blok', p.changes);
+  A.setCannoscale(d, '1:50');
+  const i = first(d, 'INSERT').e; near(i.xScale, 50); near(i.attribs[0].textHeight, 125); near(i.attribs[0].startPoint.y, 2.5);
+  const q = planInsert(d, 'SEMBOL', { pt: [1000, 0], sx: 2 }).insert;
+  near(q.xScale, 100); assert.deepEqual(q._anno.scales, ['1:50']); near(q._anno.paper.s, 2); near(q.attribs[0].startPoint.y, 5);
+  d.units = 6; near(planInsert(d, 'SEMBOL', { pt: [0, 0] }).insert.xScale, 0.05, 'metre çizimi'); d.units = 4;
+  near(planInsert(Object.assign(Object.create(d), { isPaper: true }), 'SEMBOL', { pt: [0, 0] }).insert.xScale, 1, 'pafta');
+  // aynalanan blok: işaret korunur
+  const id = first(d, 'INSERT').id; d.transformIds('ayna', [id], [-1, 0, 0, 1, 0, 0]); const s = Math.sign(first(d, 'INSERT').e.xScale * first(d, 'INSERT').e.yScale);
+  A.setCannoscale(d, '1:200'); const m = first(d, 'INSERT').e; near(Math.abs(m.xScale), 200); assert.equal(Math.sign(m.xScale * m.yScale), s);
+  // palet yükü işareti taşır
+  const d2 = new CadDocument(); installBlock(d2, serializeBlock(d, 'SEMBOL')); assert.equal(d2.blocks.get('SEMBOL').annotative, true);
+});
+
+test('Ek açıklamalı öznitelik: yalnız yazı yüksekliği ölçeklenir; ATTSYNC ölçeği korur', () => {
+  const def = makeAttdef({ tag: 'NO', pt: [0, 5], height: 250 }), sabit = makeAttdef({ tag: 'SABIT', pt: [0, 9], height: 300 });
+  const d = docWith([def, sabit]); const id = first(d, 'ATTDEF').id;
+  assert.equal(X.setAnnotative(d, [id], true), 1); near(first(d, 'ATTDEF').e._anno.paper.h, 2.5);
+  const ents = [...d.items.values()].map((x) => structuredClone(x.e));
+  d.deleteIds('sil', [...d.items.keys()]); d.blocks.set('K', { name: 'K', basePoint: P(0, 0), entities: [...ents, line()] });
+  A.setCannoscale(d, '1:50');
+  d.addEntities('ins', planInsert(d, 'K', { pt: [100, 0] }).entities);
+  let i = first(d, 'INSERT').e; assert.equal(i.xScale, 1); near(i.attribs[0].textHeight, 125); near(i.attribs[1].textHeight, 300); near(i.attribs[0].startPoint.y, 5);
+  A.setCannoscale(d, '1:20'); i = first(d, 'INSERT').e; near(i.attribs[0].textHeight, 50); near(i.attribs[1].textHeight, 300); assert.equal(i.xScale, 1);
+  assert.equal(syncChanges(d, 'K').length, 0, 'eşit durumda ATTSYNC değişiklik üretmez');
+  const blk = structuredClone(d.blocks.get('K')); blk.entities[0].textHeight = 500;
+  const ch = syncChanges(d, 'K', { blk }); near(ch[0].after.attribs[0].textHeight, 100);
+  // özniteliği olan sıradan blok ANNOTATIVE ile: öznitelikler; özniteliksiz blok yapılamaz
+  d.blocks.set('B', { name: 'B', basePoint: P(0, 0), entities: [line()] });
+  const [nid] = d.addEntities('b', planInsert(d, 'B', { pt: [0, 0] }).entities); assert.equal(X.setAnnotative(d, [nid], true), 0);
+});
+
+test('Tarama: desen ölçeği kâğıtta sabit, sınır değişmez; dolu tarama uygun değil', () => {
+  const h = { type: 'HATCH', layer: '0', patternName: 'ANSI31', solidFill: 0, patternScale: 100, patternAngle: 0, _hatchOrigin: { x: 10, y: 0 }, elevationPoint: P(0, 0),
+    definitionLines: [{ angle: Math.PI / 4, base: { x: 20, y: 0 }, offset: { x: -200, y: 200 }, dashLengths: [30, -10] }],
+    boundaryPaths: [{ boundaryPathTypeFlag: 2, vertices: [P(0, 0), P(1000, 0), P(1000, 1000), P(0, 1000)], isClosed: true }] };
+  const d = docWith([h, { ...structuredClone(h), solidFill: 1, patternName: 'SOLID' }]), ids = [...d.items.keys()];
+  assert.equal(X.setAnnotative(d, ids, true), 1);
+  A.setCannoscale(d, '1:50'); const e = d.items.get(ids[0]).e, L = e.definitionLines[0];
+  near(e.patternScale, 50); assert.deepEqual([L.base.x, L.offset.y, L.dashLengths[0]], [15, 100, 15]); assert.equal(e.boundaryPaths[0].vertices[1].x, 1000);
+  d.undo(); near(d.items.get(ids[0]).e.definitionLines[0].offset.y, 200);
+});
+
+test('ANNOALLVISIBLE pafta başınadır; pencerede ölçek boyutu ve ayrı konum; ızgara payı ayrı konumu kapsar', () => {
+  const d = docWith([text(0, 0)]), it = first(d, 'TEXT'); X.setAnnotative(d, [it.id], true); X.editObjectScales(d, [it.id], { add: ['1:50'] });
+  applyGrip(ed(d), { id: it.id, k: 'move', x: 0, y: 0 }, [900, 0]);
+  const vp = () => ({ height: 100, viewHeight: 2000, width: 100, viewportCenter: P(0, 0), displayCenter: P(0, 0) }); // 1:20 (desteklenmiyor)
+  const L1 = { name: 'P1', entities: [], viewports: [vp()] }, L2 = { name: 'P2', entities: [], viewports: [vp()] }; d.layouts = [L1, L2];
+  const cur = () => first(d, 'TEXT'), see = (L) => !!A.annoViewOf(d, { vpN: 20, vp: L.viewports[0] })(cur());
+  assert.deepEqual([see(L1), see(L2)], [true, true]);
+  A.setAllVis(d, L1, 0); assert.deepEqual([see(L1), see(L2), A.cfgOf(d).allVis], [false, true, 1]);
+  A.setAllVis(d, null, 0); assert.deepEqual([see(L1), see(L2)], [false, true], 'model değişince pafta görünümü korunur');
+  A.setAllVis(d, null, 1);
+  const v = A.annoViewOf(d, { vpN: 50, vp: L1.viewports[0] }), r = v(cur());
+  assert.ok(r.bbox[0] < 100 && cur().bbox[0] > 800); assert.ok(v.pad() >= 900);
+});
+
+test('Ölçek listesi: ad değişikliği ve silme nesnelere yansır, tek adımda geri alınır', () => {
+  const d = new CadDocument(); d._scaleList = [{ name: '1:100', paper: 1, drawing: 100 }, { name: 'Detay', paper: 1, drawing: 30 }, { name: 'Plan', paper: 1, drawing: 75 }];
+  A.setCannoscale(d, '1:100'); d.addEntities('x', [text(0, 0)]); const id = first(d, 'TEXT').id;
+  X.setAnnotative(d, [id], true); X.editObjectScales(d, [id], { add: ['Detay', 'Plan'] });
+  const n = applyScaleList(d, [{ name: '1:100', paper: 1, drawing: 100 }, { name: 'Büyük', paper: 1, drawing: 30 }], [['1:100', '1:100'], ['Detay', 'Büyük']]);
+  assert.equal(n, 1); const s = () => first(d, 'TEXT').e._anno.scales;
+  assert.deepEqual(s(), ['1:100', 'Büyük', '1:75']); assert.ok(A.supportsN(d, first(d, 'TEXT').e, 30)); assert.ok(A.supportsN(d, first(d, 'TEXT').e, 75));
+  d.undo(); assert.deepEqual(s(), ['1:100', 'Detay', 'Plan']); assert.equal(d._scaleList.length, 3); d.redo(); assert.equal(d._scaleList.length, 2);
+  // değeri değişen ölçek
+  applyScaleList(d, [{ name: '1:100', paper: 1, drawing: 100 }, { name: 'Büyük', paper: 1, drawing: 40 }], [['1:100', '1:100'], ['Büyük', 'Büyük']]);
+  assert.ok(A.supportsN(d, first(d, 'TEXT').e, 40)); near(first(d, 'TEXT').e.textHeight, 250);
+});
+
+test('SELECTIONANNODISPLAY: seçili nesnenin yalnız öteki temsilleri', () => {
+  const d = docWith([text(0, 0), text(0, 900)]), ids = [...d.items.keys()]; X.setAnnotative(d, ids, true); X.editObjectScales(d, [ids[0]], { add: ['1:50', '1:20'] });
+  const r = otherReps(d, new Set(ids)); assert.equal(r.order.length, 2); assert.equal(r.layers, d.layers);
+  selAnnoDisplay.on = 0; assert.equal(otherReps(d, new Set(ids)), null); selAnnoDisplay.on = 1; assert.equal(otherReps(d, new Set()), null);
+});
+
+// ---------------------------------------------------------------- dosya
+registry.loadHooks.push((db, doc) => { X.afterDxfLoad(doc); });
+const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
+function open(data, name = 'a.dxf') {
+  const b = typeof data === 'string' ? Buffer.from(data, 'utf8') : data;
+  const d = new CadDocument(); d.load(parseDrawing(lib, { Dwg_File_Type, Dwg_Object_Type }, name, b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), name);
+  return d;
+}
+/** Yinelenen tutamaç / boşta işaretçi yok */
+function audit(txt) {
+  const S = parseSource(txt), h = new Set(), bad = [];
+  for (const r of S.recs) if (r.h) { if (h.has(r.h)) bad.push('yinelenen ' + r.h); h.add(r.h); }
+  for (const r of S.recs) for (let k = r.s + 1; k < r.e; k++) if ((S.code[k] >= 320 && S.code[k] <= 369) || S.code[k] === 1005) { const x = S.vl[k].trim().toUpperCase().replace(/^0+(?=.)/, ''); if (x !== '0' && !h.has(x)) bad.push(`${r.type} ${S.code[k]} → ${x}`); }
+  assert.deepEqual(bad, []);
+}
+const recs = (txt, type) => { const S = parseSource(txt); return S.recs.filter((r) => r.type === type).map((r) => { const o = []; for (let k = r.s; k < r.e; k++) o.push([S.code[k], S.vl[k].trim()]); return o; }); };
+const val = (r, c) => r.find((p) => p[0] === c)?.[1];
+/** Dosyadaki CANNOSCALE; ACAD_SCALELIST'te kaydı ve tutamaç tohumu da denetlenir */
+function cannoIn(txt) {
+  audit(txt);
+  const D = recs(txt, 'DICTIONARY'), ent = (r, k) => { const i = r.findIndex((p) => p[0] === 3 && p[1].toUpperCase() === k); return i < 0 ? null : r[i + 1][1]; };
+  const byH = (l, h) => l.find((r) => val(r, 5) === h), vd = byH(D, ent(D[0], 'ACDBVARIABLEDICTIONARY')), v = vd && byH(recs(txt, 'DICTIONARYVAR'), ent(vd, 'CANNOSCALE'));
+  if (!v) return null;
+  const sl = byH(D, ent(D[0], 'ACAD_SCALELIST')), sc = recs(txt, 'SCALE').find((r) => val(r, 300) === val(v, 1));
+  assert.ok(sc && sl.some((p) => p[1] === val(sc, 5)), 'SCALE kaydı listede'); assert.equal(val(v, 330), val(vd, 5));
+  const seed = parseInt(/\$HANDSEED\r?\n *5\r?\n *([0-9A-F]+)/.exec(txt)[1], 16);
+  assert.ok(parseSource(txt).recs.every((r) => !r.h || parseInt(r.h, 16) < seed), 'HANDSEED');
+  assert.equal(D[0].filter((p) => p[0] === 3 && p[1].toUpperCase() === 'ACDBVARIABLEDICTIONARY').length, 1);
+  return val(v, 1);
+}
+
+test('CANNOSCALE dosyaya yazılır: tam yazım, kaynak yaması (sözlüksüz ve sözlüklü kaynak); ek açıklama ayarı yoksa dosya değişmez', () => {
+  const plain = new CadDocument(); plain.addEntities('x', [line()]); const bare = writeDxf2004(plain); assert.equal(cannoIn(bare), null);
+  const d = docWith([line()], '1:50'), full = writeDxf2004(d); assert.equal(cannoIn(full), '1:50');
+  const r = open(full); assert.equal(A.cfgOf(r).cur, '1:50', 'nesne olmadan da okunur');
+  A.setCannoscale(r, '1:20');
+  for (const o of [{}, { patch: false }]) assert.equal(cannoIn(writeDxf2004(r, o)), '1:20', JSON.stringify(o));
+  const b = open(bare); A.setCannoscale(b, '1:25'); b.addEntities('y', [line()]);
+  for (const o of [{}, { patch: false }]) assert.equal(cannoIn(writeDxf2004(b, o)), '1:25', 'sözlüksüz ' + JSON.stringify(o));
+  // listede olmayan özel oran
+  const c = docWith([line()], '1:33'); assert.equal(cannoIn(writeDxf2004(c)), A.cfgOf(c).cur);
+});
+
+test('AutoCAD örnek dosyası: CANNOSCALE değişikliği yamada yalnız ilgili kaydı değiştirir, öteki değişkenler kalır', () => {
+  const src = fs.readFileSync(fileURLToPath(new URL('../samples/example_2000.dxf', import.meta.url))), txt = src.toString('utf8');
+  const was = cannoIn(txt); assert.ok(was);
+  const d = open(src), vars = (t) => recs(t, 'DICTIONARYVAR').map((r) => [val(r, 330), val(r, 5), val(r, 1)]).filter((x) => x[0] !== '2D' && x[2] !== '1:50' && x[2] !== was).sort().join(';'); // 2D: şablonun kendi sözlüğü
+  assert.ok(A.curN(d) > 0);
+  A.setCannoscale(d, '1:50');
+  for (const o of [{}, { patch: false }]) { const t = writeDxf2004(d, o); assert.equal(cannoIn(t), '1:50'); assert.equal(vars(t), vars(txt)); }
+});
+
+test('DXF gidiş-dönüş: açıklayıcı blok, ek açıklamalı öznitelik, tarama ve ölçek başına konum', () => {
+  const d = docWith([text(0, 0), text(0, 500)]), ids = [...d.items.keys()]; X.setAnnotative(d, ids, true); X.editObjectScales(d, [ids[0]], { add: ['1:50'] });
+  applyGrip(ed(d), { id: ids[0], k: 'move', x: 0, y: 0 }, [77, 0]);
+  d.blocks.set('S', { name: 'S', basePoint: P(0, 0), entities: [{ type: 'LINE', layer: '0', startPoint: P(0, 0), endPoint: P(3, 0) }], annotative: true, explodable: false });
+  d.addEntities('i', planInsert(d, 'S', { pt: [5, 5] }).entities);
+  for (const o of [{}, { patch: false }]) {
+    const r = open(writeDxf2004(d, o)), e = [...r.items.values()].map((x) => x.e).find((x) => x._anno?.off);
+    near(e.startPoint.x, 77); near(A.displayEntity(r, e, 50).startPoint.x, 0);
+    assert.equal(r.blocks.get('S').annotative, true); assert.equal(r.blocks.get('S').explodable, false);
+    A.setCannoscale(r, '1:50'); near(first(r, 'INSERT').e.xScale, 50);
+    r.blocks.set('S', { ...r.blocks.get('S'), annotative: undefined }); // işaret kaldırılır (yama ve tam yazım)
+    for (const q of [{}, { patch: false }]) { const z = open(writeDxf2004(r, q)); assert.ok(!z.blocks.get('S').annotative); assert.equal(z.blocks.get('S').explodable, false); }
+  }
+});
+
+test('DWG: dosyanın geçerli ölçeği okunur', () => {
+  for (const f of ['example_2000.dwg', 'example_2018.dwg']) {
+    const d = open(fs.readFileSync(fileURLToPath(new URL(`../samples/${f}`, import.meta.url))), f);
+    assert.ok(d.items.size > 0); assert.equal(d._nat?.canno, '1:1'); assert.equal(A.cfgOf(d).cur, '1:1');
+  }
+});
+
+test('DXF gidiş-dönüş: ek açıklamalı ATTDEF tanımda kâğıt oranını korur; yeni ekleme doğru boyda', () => {
+  const d = docWith([makeAttdef({ tag: 'NO', pt: [0, 5], height: 250 })]), id = [...d.items.keys()][0]; X.setAnnotative(d, [id], true);
+  d.blocks.set('K', { name: 'K', basePoint: P(0, 0), entities: [structuredClone(d.items.get(id).e), line()] }); d.deleteIds('sil', [id]);
+  d.addEntities('i', planInsert(d, 'K', { pt: [5, 5] }).entities); A.setCannoscale(d, '1:50');
+  for (const o of [{}, { patch: false }]) {
+    const r = open(writeDxf2004(d, o)), i = first(r, 'INSERT').e; assert.equal(i._anno?.att, 1); near(attText(i.attribs[0]).textHeight, 125);
+    near(r.blocks.get('K').entities.find((e) => e.type === 'ATTDEF')._anno.k, 100);
+    near(planInsert(r, 'K', { pt: [0, 0] }).insert.attribs[0].textHeight, 125);
+    A.setCannoscale(r, '1:20'); near(attText(first(r, 'INSERT').e.attribs[0]).textHeight, 50); near(first(r, 'INSERT').e.xScale, 1);
+  }
+});

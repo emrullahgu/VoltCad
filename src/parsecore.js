@@ -25,7 +25,7 @@ import { DRAWING_HEADER_VARS } from './cmdvars.js'; // Ü1.10: FILLETRAD, PDMODE
 import { dxfCurrentProps } from './props/dxfcel.js'; // Ü3.6
 import { N_ } from './i18n.js';
 import { fixLoneCr } from './filename.js';
-import { scanDxfTableProps, pageUnset } from './dxf/tableprops.js'; // blok birimi/açıklaması, sayfa ayarları
+import { scanDxfTableProps, pageUnset, acadAnnoFlag } from './dxf/tableprops.js'; // blok birimi/açıklaması, sayfa ayarları
 import { nameKey } from './dxf/sourcedoc.js';
 import { dwgVersionOf } from './dwg/inplace/r2000file.js';
 import { applyDxfPlotFlags } from './plot/dxfplot.js'; // Ü4.1 u4-plot
@@ -120,6 +120,7 @@ export function parseDrawing(lib, consts, name, buffer) {
     try { enrichTables(lib, ptr, db, Dwg_Object_Type); } catch { /* STYLE sabit yükseklik / LTYPE stil başvurusu okunamadı */ }
     if (!isDxf) { try { extractDwgAcis(lib, db); } catch { /* ACIS okunamadı */ } } // d2/dxfpass: 3DSOLID SAT (dwg_free öncesi)
     if (!isDxf) { try { nat = readDwgNative(lib, ptr, Dwg_Object_Type); } catch { nat = null; } } // Ü2.10b: ölçü / LEADER / MLINE bütün alanlarıyla
+    if (nat?.dvars) { for (const d of db.objects?.DICTIONARY || []) for (const [key, v] of Object.entries(d?.entries || {})) if (/^cannoscale$/i.test(key)) nat.canno = nat.dvars[String(v?.value ?? v).replace(/^0+/, '').toUpperCase()]?.trim() || null; delete nat.dvars; }
     if (!isDxf) unreadProxies = countUnreadProxies(lib, ptr); // Ü2.7
     try { xref = xrefInfoFromLibredwg(lib, ptr, Dwg_Object_Type, db); } catch { /* dış referans tablosu okunamadı */ }
     try { raster = applyImages(db, text ? scanDxfImages(text) : readDwgImages(lib, ptr, Dwg_Object_Type, db)); } catch { /* resim tanımları okunamadı */ } // Ü2.4
@@ -146,6 +147,7 @@ export function parseDrawing(lib, consts, name, buffer) {
     if (isDxf) return tprops?.blocks.get(nameKey(b.name)) || {};
     const o = {};
     if (b.description?.trim?.()) o.description = b.description.trim();
+    if (acadAnnoFlag(x2?.brs?.[String(b.name).trim().toUpperCase()]?.xd)) o._acAnno = o.annotative = true;
     if (dwgBlk && !/^\*(model|paper)_space/i.test(b.name)) {
       if (b.insertionUnits > 0 && b.insertionUnits <= 20) o.units = b.insertionUnits;
       if (b.explodability === 0) o.explodable = false;

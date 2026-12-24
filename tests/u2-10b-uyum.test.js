@@ -330,6 +330,25 @@ test('Açıklamalı: taşınan / ölçeği eklenen / çıkarılan nesnede bağla
   }
 });
 
+test('Açıklamalı blok: ölçekleri doğrulanan bağlam verisi okunur, ölçek değişiminde ve döndürmede güncellenir; doğrulanamayan aynen kalır', () => {
+  const src = annoDxf(), scl = (t) => recsOf(t, 'ACDB_BLKREFOBJECTCONTEXTDATA_CLASS').map((r) => [+v(r, 10), +v(r, 20), +v(r, 41), +v(r, 42), +v(r, 43), +v(r, 50)]).sort((a, b) => a[2] - b[2]);
+  for (const o of [{}, { patch: false }]) {
+    const d = open(src, 'a.dxf'), e = typ(d, 'INSERT'); assert.deepEqual(e._anno.scales, ['1:50', '1:100']); assert.equal(e._anno.paper.s, 1);
+    A.setCannoscale(d, '1:100'); assert.deepEqual([typ(d, 'INSERT').xScale, typ(d, 'INSERT').insertionPoint.y], [100, 950]);
+    let t = writeDxf2004(d, o); audit(t);
+    assert.deepEqual(scl(t), [[0, 900, 50, 50, 50, 0], [0, 950, 100, 100, 100, 0]]); assert.equal(+v(recsOf(t, 'INSERT')[0], 41), 100);
+    assert.deepEqual(typ(open(t, 'b.dxf'), 'INSERT')._anno.paper, e._anno.paper);
+    edit(d, typ(d, 'INSERT'), (x) => { x.xScale = x.yScale = x.zScale = 200; A.addScaleTo(x, '1:20'); }); // kâğıt ölçeği 2
+    t = writeDxf2004(d, o); audit(t); assert.deepEqual(scl(t).map((x) => x[2]), [40, 100, 200]);
+    // ANNORESET: konum farkı bağlamdan da kalkar
+    const d2 = open(src, 'a.dxf'); edit(d2, typ(d2, 'INSERT'), (x) => { delete x._anno.off; }); t = writeDxf2004(d2, o); audit(t); assert.deepEqual(scl(t).map((x) => x[1]), [900, 900]);
+    // ölçekleri orantılı olmayan bağlam: ek açıklamalı sayılmaz, kayıt aynen durur
+    const bad = src.replace(/\n41\n100\n42\n100\n43\n100\n/, '\n41\n50\n42\n50\n43\n50\n'); assert.notEqual(bad, src);
+    const d3 = open(bad, 'a.dxf'); assert.equal(typ(d3, 'INSERT')._anno, undefined); A.setCannoscale(d3, '1:100'); assert.equal(typ(d3, 'INSERT').xScale, 50);
+    t = writeDxf2004(d3, o); audit(t); assert.deepEqual(scl(t), scl(bad));
+  }
+});
+
 // ---------------------------------------------------------------- 2) ölçüler, LEADER, MLINE
 
 const DIM_T = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION']);

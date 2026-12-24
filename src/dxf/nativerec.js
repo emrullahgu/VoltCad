@@ -9,6 +9,8 @@ import { transformEntity } from '../document.js';
 import { contentHash } from '../dxfident.js';
 import { recodeBody } from '../proxy/data.js';
 import { STANDARD_MLSTYLE, mlineVertexPairs, mlineStyleOf, mlineStylePairs, mlineStyleFromPairs } from '../mline.js';
+import { cannoOut, writeCanno } from './canno.js'; // CANNOSCALE
+import { scaleListOf } from '../scalelist.js';
 import { retextDim, isAngularDim } from '../dimblock.js';
 import { dimStyleRecords, dimStylePairs, DXF_CODES } from '../dimstyle.js';
 
@@ -443,7 +445,8 @@ export function scaleHandles(w) {
   if (w._scaleH) return w._scaleH;
   const m = (w._scaleH = new Map()), doc = w.doc, src = doc?._nat?.scales || [];
   w._scalePend = [];
-  const list = Array.isArray(doc?._scaleList) && doc._scaleList.length ? doc._scaleList : src;
+  const cn = w.opts?.dwg ? null : cannoOut(doc); // CANNOSCALE'in adı listede bulunmalı
+  const list = [...(Array.isArray(doc?._scaleList) && doc._scaleList.length ? doc._scaleList : src.length || !cn ? src : scaleListOf(doc)), ...(cn ? [cn] : [])];
   const usedN = new Set(doc?._nat?.usedScales || []);
   const keys = new Set(src.map((s) => up(s.key)));
   let n = 0;
@@ -462,11 +465,13 @@ export function scaleHandles(w) {
 /** registerDxfFinalizer (passFinalize'dan ÖNCE): ölçek listesi, MLINESTYLE kayıtları, ölçü stili değişkenleri (en son) */
 export function nativeFinalize(w) {
   const doc = w.doc, nat = doc?._nat, st = stateOf(w);
-  if (nat?.scales?.length || (Array.isArray(doc?._scaleList) && doc._scaleList.length)) scaleHandles(w);
+  const canno = !w.opts?.dwg && !!cannoOut(doc);
+  if (canno || nat?.scales?.length || (Array.isArray(doc?._scaleList) && doc._scaleList.length)) scaleHandles(w);
   for (const [key, h, pairs] of w._scalePend || []) addToDict(w, 'ACAD_SCALELIST', key, 'SCALE', pairs, h);
   for (const s of nat?.ml || []) { syncMlineStyle(w, s); mlineStyleHandle(w, st, s); }
   for (const [h, s] of st.mlPend) addToDict(w, 'ACAD_MLINESTYLE', s.name, 'MLINESTYLE', mlineStylePairs(s, { num: fnum, enc: w.enc }), h);
   st.mlPend = [];
+  if (canno) (w.late ||= []).push(() => w.late.push(() => writeCanno(w, { nodDict, addToDict, scaleHandles }))); // kaynağın değişken sözlüğü (writeNod) yerleştikten sonra
   if (nat?.ds || st.ds.size) (w.last ||= []).push(() => { addMissingStyles(w, nat, st); if (nat?.ds) mergeDimStyles(w, nat); });
 }
 

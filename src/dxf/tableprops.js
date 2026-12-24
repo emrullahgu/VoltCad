@@ -49,7 +49,7 @@ export const BLOCK_X = '_block';
 /** Bloğun taşınan özellikleri (karşılaştırma ve yazım için normalleştirilmiş) */
 export function blockProps(b) {
   const u = Number(b?.units);
-  return { u: Number.isInteger(u) && u > 0 && u <= 20 ? u : 0, x: b?.explodable === false ? 0 : 1, s: b?.scaleUniform ? 1 : 0, d: String(b?.description ?? '').replace(/[\r\n]+/g, ' ').trim() };
+  return { u: Number.isInteger(u) && u > 0 && u <= 20 ? u : 0, x: b?.explodable === false ? 0 : 1, s: b?.scaleUniform ? 1 : 0, a: b?.annotative ? 1 : b?._acAnno ? 0 : null, d: String(b?.description ?? '').replace(/[\r\n]+/g, ' ').trim() };
 }
 /** R2007+ BLOCK_RECORD grupları */
 export const blockGroups = (p) => [[70, String(p.u)], [280, String(p.x)], [281, String(p.s)]];
@@ -57,11 +57,22 @@ export const blockGroups = (p) => [[70, String(p.u)], [280, String(p.x)], [281, 
 export const designCenterItems = (u) => [[1000, 'DesignCenter Data'], [1002, '{'], [1070, '1'], [1070, String(u)], [1002, '}']];
 /** R2007 öncesinde karşılığı olmayan parçalanamaz / eşit ölçek özellikleri VOLTCAD XDATA'sında (AutoCAD aynen saklar; 1001 hariç) */
 export const blockXItems = (p) => (p.x && !p.s ? [] : [[1000, BLOCK_X], [1070, String(p.x)], [1070, String(p.s)]]);
+/**
+ * Açıklayıcı (annotative) işareti: bütün sürümlerde VOLTCAD XDATA'sında (_blockanno=1; AutoCAD'in işaretlediği blokta kaldırıldıysa =0).
+ * AutoCAD'in kendi işareti (AcadAnnotative) yalnız okunur: başvuruların bağlam verisi yazılmadan konursa AutoCAD boyutları kendi hesaplar.
+ */
+export const blockAnnoItems = (p) => (p.a == null ? [] : [[1000, `_blockanno=${p.a}`]]);
+export const isBlockAnno = (v) => /^_blockanno=[01]$/.test(String(v));
+/** XDATA çiftleri AutoCAD'in açıklayıcı işaretini taşıyor mu (AcadAnnotative: AnnotativeData { 1070 sürüm, 1070 1 }) */
+export function acadAnnoFlag(pairs) {
+  const i = (pairs || []).findIndex((p) => p[0] === 1000 && String(p[1]).trim() === 'AnnotativeData');
+  return i >= 0 && pairs.slice(i, i + 6).filter((p) => p[0] === 1070).map((p) => parseInt(p[1], 10))[1] === 1;
+}
 /** R2004 (AC1018) BLOCK_RECORD kaydının sonuna eklenecek XDATA */
 export function blockXdataPairs(p) {
   const out = [];
   if (p.u) out.push([1001, 'ACAD'], ...designCenterItems(p.u));
-  const x = blockXItems(p);
+  const x = [...blockXItems(p), ...blockAnnoItems(p)];
   if (x.length) out.push([1001, 'VOLTCAD'], ...x);
   return out;
 }
@@ -193,6 +204,9 @@ export function scanDxfTableProps(text) {
     if (u > 0 && u <= 20) o.units = u;
     if (g.has(280) ? parseInt(g.get(280), 10) === 0 : flags[0] === 0) o.explodable = false;
     if (g.has(281) ? parseInt(g.get(281), 10) === 1 : flags[1] === 1) o.scaleUniform = true;
+    const ba = vx.find((p) => p[0] === 1000 && isBlockAnno(p[1]))?.[1];
+    if (acadAnnoFlag(xd.get('AcadAnnotative'))) o._acAnno = o.annotative = true;
+    if (ba) { if (ba.endsWith('1')) o.annotative = true; else delete o.annotative; }
   }
   if (B) for (const r of recordsOf(text, 'BLOCK', B[0], B[1])) {
     const nm = r.find((p) => p[0] === 2)?.[1], d = r.find((p) => p[0] === 4)?.[1];
