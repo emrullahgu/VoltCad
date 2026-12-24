@@ -115,6 +115,19 @@ export function loadFundamental(L, Un) {
   return I > 0 ? I : NaN;
 }
 
+/** Boş alan "girilmedi" demektir; dolu ama okunamayan ya da aralık dışı değer sessizce varsayılana çevrilmez */
+const blank = (v) => v == null || (typeof v === 'string' && v.trim() === '');
+const badField = (v, ok) => { if (blank(v)) return false; const x = num(v); return !(Number.isFinite(x) && ok(x)); };
+const nonNeg = (x) => x >= 0;
+/** İsteğe bağlı ağ / trafo alanlarının girdi hataları (ileti dizisi) */
+export function fieldErrors(st) {
+  const out = [];
+  const chk = (key, field) => { if (badField(st?.[key], nonNeg)) out.push(tl(N_('{field}: okunamayan ya da negatif değer ("{v}")'), { field, v: String(st[key]) })); };
+  if (st?.src !== 'sk') chk('SkQ', 'S"kQ [MVA]');
+  chk('RX', 'R/X'); chk('Qc', 'Qc [kVAr]'); chk('p', 'p [%]'); chk('IL', 'IL [A]'); chk('f', 'f [Hz]'); chk('PECR', 'PEC-R'); chk('PLLR', 'PLL-R');
+  return out;
+}
+
 /**
  * Yüklerin harmonik akımlarını toplar.
  * Temel bileşen: fazör toplamı Σ n·I1·(cosφ − j·sinφ) (cosφ girilmezse 1 → aritmetik toplam).
@@ -127,6 +140,12 @@ export function aggregate(loads, Un, law = 'arith') {
     const name = String(L?.name || tl(N_('Yük {n}'), { n: i + 1 }));
     const I1 = loadFundamental(L, Un);
     if (!(I1 > 0)) { errors.push(tl(N_('{name}: {field} > 0 girilmeli'), { name, field: L?.mode === 'P' ? 'P [kW]' : 'I1 [A]' })); return; }
+    if (badField(L.cos, (x) => x > 0 && x <= 1)) { errors.push(tl(N_('{name}: cos φ 0 ile 1 arasında olmalı (girilen "{v}")'), { name, v: String(L.cos) })); return; }
+    if (badField(L.n, (x) => Math.round(x) >= 1)) { errors.push(tl(N_('{name}: adet en az 1 olmalı (girilen "{v}")'), { name, v: String(L.n) })); return; }
+    if (L.spec !== '6p' && L.spec !== '12p') {
+      const bad = Object.entries(L.pct || {}).filter(([h, v]) => +h >= 2 && +h <= H_MAX && badField(v, nonNeg)).map(([h]) => h);
+      if (bad.length) { errors.push(tl(N_('{name}: h = {list} için okunamayan ya da negatif Ih/I1 değeri'), { name, list: bad.join(', ') })); return; }
+    }
     const nn = Math.round(num(L.n));
     const n = nn >= 1 ? nn : 1;
     const c = num(L.cos), cos = c > 0 && c <= 1 ? c : 1;
@@ -286,6 +305,7 @@ export function analyze(st) {
   const fv = num(st?.f), f = fv > 0 ? fv : 50;
   const cap = net.error ? null : capacitorBank(st, Un);
   if (cap?.error) errors.push(cap.error);
+  errors.push(...fieldErrors(st));
   const loads = st?.loads || [];
   if (!loads.length) errors.push(tl(N_('En az bir yük girilmeli')));
   const law = st?.sum === 'iec' ? 'iec' : 'arith';

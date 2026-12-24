@@ -7,6 +7,9 @@ import { riskR1, protectionSelection, sampleInput } from '../src/lightning/risk.
 import { stokesArc } from '../src/arcflash/dcarc.js';
 import { compInputError, detuned, resonance } from '../src/compensation.js';
 import { t4Ground, rateCable } from '../src/mvcable/iec60287.js';
+import { newTccDevice } from '../src/tcc/devices.js';
+import { evaluatePair } from '../src/tcc/coord.js';
+import { analyze } from '../src/harmonics.js';
 
 const near = (a, b, tol = 1e-6, m = '') => assert.ok(Math.abs(a - b) <= tol * Math.max(1e-12, Math.abs(b)), `${m} ${a} ≉ ${b}`);
 
@@ -95,4 +98,29 @@ test('trafo yaşlanması: okunamayan yük ya da ortam değeri 0 sayılmaz, redde
   assert.ok(simulateCycle({ params, profile: Array(24).fill(1) }).ok);
   for (const v of ['1.0.0', '', -0.2]) assert.equal(simulateCycle({ params, profile: [...Array(23).fill(1), v], ambient: 20 }).ok, false);
   assert.equal(simulateCycle({ params, profile: Array(24).fill(1), ambient: 'sıcak' }).ok, false);
+});
+
+test('TCC: Ik maks alt cihazın alma akımının altındaysa "tam seçici" denmez (A / kA karışıklığı)', () => {
+  const up = newTccDevice('MCB-60898', { curve: 'C', In: 63 }), dn = newTccDevice('MCB-60898', { curve: 'C', In: 16 });
+  const a = evaluatePair(up, dn, { Ikmax: 6 }); // 6 kA yerine 6 A
+  assert.equal(a.level, 'bilinmiyor'); assert.ok(a.notes.length);
+  assert.notEqual(evaluatePair(up, dn, { Ikmax: 6000 }).level, 'bilinmiyor');
+});
+
+test('harmonik: el hesabı (6 darbe, trafo empedansı) ve okunamayan / aralık dışı girdinin reddi', () => {
+  const st = (o = {}, L = {}) => ({ Un: 400, f: 50, src: 'trafo', Sn: 1000, uk: 6, ...o, loads: [{ mode: 'P', P: 100, cos: 0.85, n: 1, spec: '6p', ...L }] });
+  const r = analyze(st());
+  // I1 = 100e3/(√3·400·0,85); X1 = 0,06·0,16 = 9,6 mΩ; V5 = (I1/5)·5·X1 = I1·X1; 6 darbede (h ≤ 50) 16 mertebenin her biri aynı Vh
+  const I1 = 1e5 / (Math.sqrt(3) * 400 * 0.85), v = (I1 * 0.0096) / (400 / Math.sqrt(3));
+  near(r.I1, I1); near(r.rows.find((x) => x.h === 5).V, I1 * 0.0096); near(r.THDv, 100 * v * Math.sqrt(16));
+  let s = 0; for (const h of [5, 7, 11, 13, 17, 19, 23, 25, 29, 31, 35, 37, 41, 43, 47, 49]) s += 1 / (h * h);
+  near(r.THDi, 100 * Math.sqrt(s));
+  for (const c of [85, -1, 0, 'x']) assert.equal(analyze(st({}, { cos: c })).ok, false, `cos ${c}`);
+  for (const n of [0, -2, 'x']) assert.equal(analyze(st({}, { n })).ok, false, `n ${n}`);
+  for (const [k, v2] of [['RX', -1], ['SkQ', 'x'], ['Qc', -5], ['p', '7a'], ['IL', 'x'], ['f', -1], ['PECR', 'x'], ['PLLR', -1]]) assert.equal(analyze(st({ [k]: v2 })).ok, false, k);
+  assert.equal(analyze(st({}, { spec: 'table', pct: { 5: -20 } })).ok, false);
+  assert.equal(analyze(st({}, { spec: 'table', pct: { 7: '1a' } })).ok, false);
+  // boş alan "girilmedi" demektir; ondalık virgül okunur
+  assert.equal(analyze(st({ RX: '', SkQ: '', Qc: '', p: '', IL: '', PECR: '' }, { cos: '', n: '' })).ok, true);
+  near(analyze(st({}, { cos: '0,85' })).I1, I1);
 });

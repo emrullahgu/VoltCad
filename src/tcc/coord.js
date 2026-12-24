@@ -31,6 +31,11 @@ export function evaluatePair(up, down, o = {}) {
   const res = { up: U.dev, down: D.dev, Ikmax, Ikmin, level: 'bilinmiyor', Is: null, IsCurve: null, basis: 'eğri', notes: [], warnings: [], intervals: [], overloadOverlap: false, below80: false, table: null, ground: null };
   if (!U.ok || !D.ok) { res.notes.push(...(U.ok ? [] : [t('Üst cihaz: {errors}', { errors: U.errors.join('; ') })]), ...(D.ok ? [] : [t('Alt cihaz: {errors}', { errors: D.errors.join('; ') })])); return res; }
   if (U.pickLo < D.pickLo) res.warnings.push(t('Üst cihazın alma akımı alt cihazınkinden küçük — sıralamayı denetleyin'));
+  // Ik maks alt cihazın kesin alma akımına ulaşmıyorsa taranacak bölge yoktur: boş tarama "tam seçici" kanıtı sayılmaz (çoğunlukla A/kA karışıklığı)
+  if (Ikmax && isFinite(D.pickHi) && Ikmax <= D.pickHi) {
+    res.notes.push(t('Ik maks = {I}, alt cihazın alma akımının ({pick}) altında — değeri ve birimini (A / kA) denetleyin', { I: fmtA(Ikmax), pick: fmtA(D.pickHi) }));
+    return res;
+  }
   const Ia = Math.min(D.pickLo, U.pickLo) * 0.98;
   const Ib = Ikmax || Math.max(D.instI, U.instI, D.pickHi * 50) * 20;
   const scan = scanSelectivity(U.tmin, D.tmax, Ia, Ib, { n: o.n || 400, dt });
@@ -76,8 +81,10 @@ export function evaluatePair(up, down, o = {}) {
   }
   // toprak arızası (G) — iki cihazda da varsa
   if (U.ground && D.ground) {
-    const g = scanSelectivity(U.ground.tmin, D.ground.tmax, Math.min(U.ground.pickLo, D.ground.pickLo) * 0.98, Ikmin || Ikmax || D.ground.pickHi * 100, { n: 200, dt });
-    res.ground = { level: g.first == null ? 'tam' : 'kısmi', Is: g.first };
+    const Ig = Ikmin || Ikmax || D.ground.pickHi * 100;
+    const g = scanSelectivity(U.ground.tmin, D.ground.tmax, Math.min(U.ground.pickLo, D.ground.pickLo) * 0.98, Ig, { n: 200, dt });
+    // arıza akımı alt cihazın G alma akımına ulaşmıyorsa seçicilik değerlendirilemez
+    res.ground = { level: Ig <= D.ground.pickHi ? 'bilinmiyor' : g.first == null ? 'tam' : 'kısmi', Is: g.first };
   }
   if (res.overloadOverlap && res.level !== 'yok') res.warnings.push(t('Alt cihazın gecikmeli (ısıl / L) bölgesinde bantlar örtüşüyor ({from} – {to})', { from: fmtA(res.IsCurve), to: fmtA(fast) }));
   return res;
