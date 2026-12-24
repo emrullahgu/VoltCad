@@ -13,6 +13,8 @@ import { encodeMesh } from './kernel3d/mesh.js';
 import { apply3, applyVec3, isPlanar3, similarity3, xf3Mesh, xf3Props } from './kernel3d/solids.js';
 import { hasBrep, dropBrep } from './brep/entity.js';
 import { transformProps } from './brep/massprop.js';
+import { isAcisSolid } from './acis/solid.js';
+import { isPolyMeshEntity } from './acis/doc.js';
 import { t, tn } from './i18n.js';
 
 const clone = (o) => structuredClone(o);
@@ -50,12 +52,16 @@ function solid(e, M, planar) {
 
 /**
  * Tek nesne (kopyası üzerinde çağrılır). Dönüş: {e, state}: 'ok' | 'noz' (Z bileşeni bu türde saklanmaz: yalnız XY uygulandı) |
- * 'tilt' (eğik düzleme yatırılamaz: nesne değişmedi)
+ * 'raw' (ACIS katısı / ham ağ yükseklikte ya da eğik dönüşüm almaz: nesne değişmedi) | 'tilt' (eğik düzleme yatırılamaz: nesne değişmedi)
  */
 export function transformEntity3(e, M) {
   const planar = isPlanar3(M);
   if (isSolid(e)) return { e: solid(e, M, planar), state: 'ok' };
   if (spatial(e, M)) return { e, state: 'ok' };
+  if (isAcisSolid(e) || isPolyMeshEntity(e)) { // ham verili katı / ağ yalnız XY'de taşınır (_xf): yarım uygulanan dönüşüm yerine nesne olduğu gibi kalır
+    const s = Math.sqrt(Math.abs(M[0] * M[5] - M[1] * M[4]));
+    if (!planar || M[11] !== 0 || Math.abs(M[10] - s) > 1e-12 * s) return { e, state: 'raw' };
+  }
   if (!planar) return { e, state: 'tilt' };
   const region = isNativeRegion(e), z0 = region ? +e.elevation || 0 : getElevation(e);
   transformEntity(e, [M[0], M[4], M[1], M[5], M[3], M[7]]);
@@ -73,21 +79,27 @@ export function transformEntity3(e, M) {
  * Belge komutu: tek geri alma adımı. copy: kopya üretir (kaynak kalır).
  * @returns {{ok, ids, n, tilt, noz, brep, note}}  note: atlanan / kısmen uygulanan nesneler için ileti eki
  */
-export function transform3Command(doc, label, ids, M, { copy = false } = {}) {
-  const changes = [], out = [];
-  let tilt = 0, noz = 0, brep = 0;
-  for (const id of ids) {
+export function transform3Command(doc, label, ids, M, { copy = false } = {}) { return transformMany3Command(doc, label, ids, [M], { copy }); }
+
+/** Aynı nesnelere birden çok dönüşüm (3DARRAY: her matris için bir kopya) — tek geri alma adımı */
+export function transformMany3Command(doc, label, ids, Ms, { copy = true } = {}) {
+  const changes = [], out = [], skip = new Set(), rawSkip = new Set(), flatZ = new Set();
+  let brep = 0;
+  for (const M of Ms) for (const id of ids) {
     const it = doc.items.get(id);
     if (!it) continue;
     const had = hasBrep(it.e), r = transformEntity3(clone(it.e), M);
-    if (r.state === 'tilt') { tilt++; continue; }
-    if (r.state === 'noz') noz++;
+    if (r.state === 'tilt') { skip.add(id); continue; }
+    if (r.state === 'raw') { rawSkip.add(id); continue; }
+    if (r.state === 'noz') flatZ.add(id);
     if (had && !hasBrep(r.e)) brep++;
     if (copy) { const nid = newId(); changes.push({ id: nid, before: null, after: freshIdentity(doc, r.e) }); out.push(nid); } else { changes.push({ id, before: clone(it.e), after: r.e }); out.push(id); }
   }
   if (changes.length) doc.commit(label, changes);
+  const tilt = skip.size, noz = flatZ.size;
   const note = (tilt ? tn(' — {n} 2B nesne eğik düzleme yatırılamadığı için atlandı', tilt) : '')
     + (noz ? tn(' — {n} nesnenin türü yükseklik saklamıyor: yalnız XY uygulandı', noz) : '')
+    + (rawSkip.size ? tn(' — {n} ACIS katısı / ağ nesnesi yalnız XY düzleminde taşınabilir, atlandı: önce CONVTOSOLID', rawSkip.size) : '')
     + (brep ? tn(' — {n} katının kesin B-rep verisi düştü (ağ katısı olarak kaldı)', brep) : '');
   return { ok: changes.length > 0, ids: out, n: changes.length, tilt, noz, brep, note };
 }

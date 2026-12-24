@@ -65,7 +65,7 @@ export const MENUS = Object.freeze([
     L(N_('Blok'), ['BLOCKDLG', 'ATTDEF', 'WBLOCK']), ['TABLE', N_('Tablo…')], '-',
     'HATCH', 'HATCHPATH', 'PATLOAD', 'BOUNDARY', 'REGION', 'WIPEOUT', ['REVCLOUD', N_('Revizyon bulutu')], '-',
     'MTEXT', 'DTEXT', '-',
-    L(N_('3B modelleme'), ['BOX', 'WEDGE', 'CYLINDER', 'CONE', 'SPHERE', 'TORUS', 'PYRAMID', '-', 'EXTRUDE', 'REVOLVE', 'SWEEP', 'LOFT', '-', '3DPOLY', '3DFACE', 'EXTRUDEAG', 'ELEV', '-', ['KATIBIRLESIM', N_('Katı birleşim')], ['KATICIKAR', N_('Katı fark')], ['KATIKESISIM', N_('Katı kesişim')], 'KATIBREP']),
+    L(N_('3B modelleme'), ['BOX', 'WEDGE', 'CYLINDER', 'CONE', 'SPHERE', 'TORUS', 'PYRAMID', 'POLYSOLID', '-', 'EXTRUDE', 'REVOLVE', 'SWEEP', 'LOFT', '-', '3DPOLY', '3DFACE', 'EXTRUDEAG', 'ELEV', '-', ['KATIBIRLESIM', N_('Katı birleşim')], ['KATICIKAR', N_('Katı fark')], ['KATIKESISIM', N_('Katı kesişim')], 'KATIBREP']),
   ] },
   { id: 'dim', label: N_('Ölçü'), items: [
     'DIM', 'QDIM', '-', ['DIMLINEAR', N_('Doğrusal ölçü')], ['DIMALIGNED', N_('Hizalı ölçü')], ['DIMARC', N_('Yay uzunluğu ölçüsü')], ['DIMORDINATE', N_('Koordinat ölçüsü')], ['DIMRADIUS', N_('Yarıçap ölçüsü')], ['DIMDIAMETER', N_('Çap ölçüsü')], ['DIMANGULAR', N_('Açısal ölçü')], '-',
@@ -78,7 +78,7 @@ export const MENUS = Object.freeze([
     ['ERASE', N_('Sil')], ['COPY', N_('Kopyala')], ['MIRROR', N_('Aynala')], ['OFFSET', N_('Ötele')], L(N_('Dizi'), ['ARRAYRECTDLG', ['ARRAYPOLAR', N_('Dairesel dizi')], 'ARRAYPATH']),
     ['MOVE', N_('Taşı')], ['ROTATE', N_('Döndür')], ['SCALE', N_('Ölçekle')], ['STRETCH', N_('Esnet')], ['LENGTHEN', N_('Boy değiştir')], ['ALIGN', N_('Hizala')], '-',
     ['TRIM', N_('Kırp')], ['EXTEND', N_('Uzat')], ['BREAK', N_('Kopar')], ['JOIN', N_('Birleştir')], ['CHAMFER', N_('Pah kır')], ['FILLET', N_('Yuvarla')], '-',
-    L(N_('3B işlemler'), ['3DMOVE', '3DROTATE', '3DSCALE', '3DALIGN', 'MIRROR3D', '-', 'SLICE', 'PRESSPULL', 'INTERFERE', 'CONVTOSOLID']),
+    L(N_('3B işlemler'), ['3DMOVE', '3DROTATE', '3DSCALE', '3DALIGN', 'MIRROR3D', '3DARRAY', '-', 'SLICE', 'PRESSPULL', 'INTERFERE', 'CONVTOSOLID']),
     L(N_('Bölge (REGION) işlemleri'), ['UNION', 'SUBTRACT', 'INTERSECT']), ['EXPLODE', N_('Parçala')], 'OVERKILL', ['DRAWORDER', N_('Çizim sırası…')],
   ] },
   { id: 'param', label: N_('Parametrik'), items: [
