@@ -219,7 +219,21 @@ function pluralIn(code, singular, plural, n, params) {
 }
 
 /** Arayüz metni */
-export function t(msg, params) { return translateIn(lang, msg, params); }
+export function t(msg, params) { const s = translateIn(lang, msg, params); if (trace && params) trace.set(s, [msg, params]); return s; }
+/**
+ * İşçide (katalog yok) t() ile üretilmiş, değerleri yerine konmuş ileti ana iş parçacığında çevrilebilsin: fn çalışırken t() çağrıları
+ * izlenir; pack(metin) → {msg, params} (params'taki iletiler de), izlenmemiş metin → {msg: metin}. Ana tarafta unpackMessage çevirir.
+ */
+let trace = null;
+export function withMessageTrace(fn) {
+  const own = trace = new Map();
+  const pack = (v, depth = 0) => { const k = own.get(v); return !k || depth > 4 ? { msg: v } : { msg: k[0], params: Object.fromEntries(Object.entries(k[1]).map(([n, x]) => [n, own.has(x) ? pack(x, depth + 1) : x])) }; };
+  try { return fn(pack); } finally { trace = null; }
+}
+export function unpackMessage(m) {
+  if (!m || typeof m !== 'object') return t(String(m ?? ''));
+  return t(m.msg, m.params && Object.fromEntries(Object.entries(m.params).map(([n, x]) => [n, x && typeof x === 'object' ? unpackMessage(x) : x])));
+}
 /**
  * "Burada çevirme, yalnız işaretle" (gettext N_). Web worker'lar ve ana iş parçacığında çevrilecek veri tabloları için:
  * worker kendi i18n örneğine sahiptir, katalog orada YÜKLENMEZ, t() orada hep Türkçe döner. Worker iletisi

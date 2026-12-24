@@ -87,3 +87,19 @@ test('iletiler: her hasar türü söylenir, sağlam dosyada boş', () => {
   assert.match(damageMessages({ kind: 'vcad', truncated: true, kept: 12 })[0], /12 nesne/);
   assert.match(recoverLines({ loss: [], found: 0, fixed: null, n: 5, layers: 2 }).join(' '), /sağlam.*bulunmadı.*5 nesne/);
 });
+
+test('blok yazma (WBLOCK) çıktısı hasarlı sayılmaz; kimliği eşlenmeyen grup sayılır', () => {
+  const w = { ...obj, idMap: [], constraints: [], layouts: [] }; delete w.groups;
+  assert.equal(readProject(strToU8(JSON.stringify(w))).damage, undefined);
+  assert.equal(readProject(strToU8(JSON.stringify({ ...w, groups: [{ name: 'G', ids: [3] }] }))).damage.mapping, true);
+});
+
+test('UTF-8 projede tek bozuk bayt öteki Türkçe harfleri bozmaz ve bildirilir; ANSI kaydedilmiş dosya okunur', () => {
+  const u = strToU8(JSON.stringify({ ...obj, layers: [{ name: 'ŞALT' }, { name: 'aydınlatma' }, { name: 'xyz' }] })), b = u.slice();
+  const at = new TextDecoder('latin1').decode(b).indexOf('xyz'); b[at + 1] = 0xF9;
+  const r = readProject(b);
+  assert.deepEqual(r.obj.layers.map((l) => l.name), ['ŞALT', 'aydınlatma', 'x\uFFFDz']); assert.equal(r.damage.chars, true);
+  assert.match(damageMessages(r.damage).join(' '), /çözülemeyen karakter/);
+  const ansi = Uint8Array.from(JSON.stringify({ format: 'voltcad', version: 2, layers: [{ name: 'x\xDEx' }], entities: [] }), (c) => c.charCodeAt(0));
+  assert.equal(readProject(ansi).obj.layers[0].name, 'xŞx');
+});

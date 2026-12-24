@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Worker as NodeWorker } from 'node:worker_threads';
 import { createIfcClient, createIfcHandler } from '../src/ifc/loader.js';
+import { parseStepSteps } from '../src/ifc/step.js';
 import { webIfcGeometry } from '../src/ifc/webifc.js';
 import { loadModelSteps } from '../src/ifc/model.js';
 import { sampleIfc, largeIfc } from '../src/ifc/sample.js';
@@ -23,6 +24,12 @@ test('IFC: ortada eksik noktalı virgül sonraki kaydı yutmaz, eksiklik bildiri
   const badNumber = await C.load('sayı', text.replace('0.0174532925199433', '1e999'));
   assert.ok(badNumber.warnings.some((m) => /1 bozuk kayıt/.test(m)));
   C.terminate();
+});
+
+test('STEP: karmaşık örnek (#n=(A()B())) bozuk kayıt sayılmaz', () => {
+  const g = parseStepSteps("ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\n#1=(IFCA(1.)IFCB('x'));\n#2=IFCY(#1);\nENDSEC;\nEND-ISO-10303-21;\n");
+  let r; do r = g.next(); while (!r.done);
+  r.value.get(1); r.value.get(2); assert.equal(r.value.count, 2); assert.equal(r.value.damaged, 0);
 });
 
 /** Olay döngüsü gözcüsü: 5 ms aralıklı zamanlayıcının en büyük gecikmesi */

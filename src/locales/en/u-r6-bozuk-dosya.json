@@ -1,4 +1,5 @@
 {
+  "Dosyada çözülemeyen karakterler var. Bazı yazılar ya da adlar yanlış olabilir.": "The file contains characters that could not be decoded. Some texts or names may be wrong.",
   "Eğri derecesi geçersiz ya da çok büyük. Çizim açılmadı.": "The curve degree is invalid or too large. The drawing was not opened.",
   "IFC dosyasında {n} bozuk kayıt var. Model eksik olabilir.": "The IFC file contains {n} damaged records. The model may be incomplete.",
   "Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı.": "The project structure is damaged. An object, layer or definition list could not be read.",

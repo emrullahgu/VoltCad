@@ -13,13 +13,19 @@ Yarım kopyalanmış, bozulmuş ya da kasıtlı bozuk dosyalar için ilkeler:
 | DWG 2000, 2004, 2010, 2013, 2018 | Sağlama toplamı (CRC) tutmayan kayıtlar ayıklanır, kalanlar açılır. Nesne haritası kayıpsa sağlam kayıtlar taranarak bulunur. DWG 2000'de dosya başı ya da bölüm konumları bozuk / kaymışsa bölümler nöbetçi baytlarından bulunur, bulunamayan ayar bölümü yerine boş bölüm konur (`src/dwg/repair.js`). |
 | DWG R13, R14 | Onarılmaz; bozuk kayıtlar sayılır ve bildirilir. |
 | DXF (metin, ikili) | Yarım son nesne atılır, açık kalan blok ve bölümler kapatılır, araya giren çöp satırlar geçilir, okunamayan sayı yerine 0 yazılır (`src/dxf/repair.js`). |
-| .vcad | Yarım JSON ya da zip baştan okunabildiği yere kadar açılır. CRC hatası, eksik gömülü dosya ve tutarsız nesne kimlikleri bildirilir. Sekme değiştirilmeden önce proje dizileri ve sürümü denetlenir (`src/vcadrecover.js`). |
+| .vcad | Yarım JSON ya da zip baştan okunabildiği yere kadar açılır. CRC hatası, eksik gömülü dosya, çözülemeyen karakter ve tutarsız nesne kimlikleri bildirilir. Sekme değiştirilmeden önce proje dizileri ve sürümü denetlenir (`src/vcadrecover.js`). |
 
 DXF'te sağlama toplamı olmadığından ayrıca **eksiksizlik denetimi** vardır (`src/dxf/complete.js`): dosyadaki nesne, katman ve blok
 kayıtları sayılır, okunanlarla karşılaştırılır. Sayı tutmazsa ya da nesne adı, tutamaç, alt sınıf adı, blok adı, kod sayfası bozuksa
 çizim eksik olabilir diye bildirilir. Yazı / ölçü / çizgi tipi stilleri ve paftalar da sayılır. Satır düzeni bozulmayan kayıplar için basit nesnelerin
 (çizgi, daire, yay, nokta, yazı, polyline, elips, blok) alt sınıfı ve zorunlu koordinatları denetlenir: iki nesnenin birleşmesi böyle
-anlaşılır. Metinde bulunamayacak baytlar (sıfır dolu disk sektörü), geçersiz sayı biçimi, sayı taşması ve ilk EOF'tan sonraki kayıtlar da hasar sayılır.
+anlaşılır. Bir kayıtta iki tutamaç, adsız tablo kaydı, silinmiş katman tablosu ve yanlış bölümde kalan kayıtlar da böyle yakalanır.
+Metinde bulunamayacak baytlar (sıfır dolu disk sektörü), geçersiz sayı biçimi, sayı taşması ve ilk EOF'tan sonraki kayıtlar da hasar sayılır.
+
+Geçerli ama LibreDWG'nin eksik okuduğu DXF'ler okuyucuya düzeltilmiş bir **kopyayla** verilir, hasar sayılmaz ve özgün metin değişmez:
+yalnız ENTITIES bölümü olan dosya (model uzayı bloğu eklenir), `$DWGCODEPAGE` içermeyen 2007+ dosya (eklenmezse bütün adlar bozuk çözülür
+ve çizim boş açılırdı). Bölüm içindeki 999 açıklamaları okunurken atlanır ve kaydedilen dosyaya yazılmaz. Görsel stil (VISUALSTYLE)
+kayıtları okuyucuya hiç verilmez: alan sırası bozuk olanı okuyucuyu sonsuza dek döndürüyordu.
 
 Açılışta kapatılana kadar duran bir pencere neyin kaybolduğunu yazar. Belge "hasarlı" işaretlenir: **Kaydet** yeni ad sorar, özgün
 dosyanın adı seçilse de üzerine yazılmaz. Tarayıcıda dosya tutamacı varsa aynı dosya seçimi de engellenir. DWG yerinde kaydedilmez.
@@ -45,7 +51,7 @@ yanlış uzantılı çizimler de açılır. Yedekten açılan çizim yeni belged
 
 DWG, DXF ve .vcad ayrıştırması işçide yapılır. 3 sn sonra ilerleme perdesinde **Vazgeç** çıkar (Esc de olur).
 Vazgeçilmezse okuma 180 sn + MB başına 20 sn sonunda durdurulur. Belgeye yerleştirme bu sürenin dışındadır.
-Modelde, blokta, paftada ya da tarama kenarında 64'ten büyük spline derecesi varsa çizim açılmaz. Bu sınır,
+64'ten büyük spline dereceli eğri ya da tarama DWG / DXF'te atlanır ve bildirilir; .vcad projesinde proje açılmaz. Bu sınır,
 bozuk derece değerinin milyarlarca düğüm ayırmasına ve karesel hesap yüküne yol açmasını önler.
 
 ## Kayıt sırasında hata

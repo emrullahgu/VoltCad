@@ -134,3 +134,67 @@ test('bozuk sayı biçimi, taşma ve erken EOF eksik çizim olarak bildirilir', 
   }
   assert.ok(open(enc(FULL + FULL)).damage?.critical);
 });
+
+// ---- bağımsız inceleme (r6): aşağıdaki durumlar LibreDWG'yi askıda bırakıyor ya da çizimi uyarısız eksik / boş açtırıyordu
+const LAYOUT = fs.readFileSync(new URL('../samples/layout_test.dxf', import.meta.url), 'latin1');
+const pairs = (...a) => enc([...a.flat(), '0', 'EOF', ''].join('\n'));
+const SEC = (n, ...a) => ['0', 'SECTION', '2', n, ...a.flat(), '0', 'ENDSEC'];
+const LINE1 = ['0', 'LINE', '8', 'Duvar', '10', '0', '20', '0', '11', '1', '21', '1'], CIRCLE1 = ['0', 'CIRCLE', '8', '0', '10', '0', '20', '0', '40', '2'];
+
+test('görsel stil kaydının ortası silinmişse okuma askıda kalmaz', () => {
+  const i = LAYOUT.indexOf('\n  2\nOverhangOff\n'), mid = LAYOUT.indexOf('16777215\n', i); assert.ok(i > 0 && mid > i);
+  const d = open(enc(LAYOUT.slice(0, i + 9) + LAYOUT.slice(mid))); // tür ve sayım alanı yok, 176 dizisi duruyor
+  assert.equal(d.entities.length, 10);
+  assert.equal(open(enc(LAYOUT)).damage, undefined);
+});
+
+test('kayıtta önce bozuk sayı, sonra satır kayması: kayıt bütünüyle atılır, kalan satır düzeni kaymaz', () => {
+  const i = LAYOUT.indexOf(' 45\n0.0\n 46\n', LAYOUT.indexOf('\nEZ_M_1_H25_CM\n')); assert.ok(i > 0);
+  const r = repairDxf(enc(LAYOUT.slice(0, i) + ' 45\n0.0\x0b 46\n' + LAYOUT.slice(i + 12)));
+  const L = dec(r.bytes).split(/\r?\n/);
+  for (let k = 0; k + 1 < L.length; k += 2) assert.match(L[k], /^\s*-?\d+$/, 'satır ' + k);
+  assert.equal(r.dropped, 1); assert.equal(dec(r.bytes).includes('EZ_M_1_H25_CM\n 70'), false);
+  assert.equal(open(r.bytes).entities.length, 10);
+});
+
+test('$DWGCODEPAGE içermeyen R2007+ DXF boş ve bozuk adlarla açılmaz', () => {
+  const s = LAYOUT.replace('  9\n$DWGCODEPAGE\n  3\nANSI_1252\n', ''); assert.notEqual(s, LAYOUT);
+  const d = open(enc(s)), full = open(enc(LAYOUT));
+  assert.equal(d.damage, undefined); assert.equal(d.entities.length, 10);
+  assert.deepEqual(d.blocks.map((b) => b.name), full.blocks.map((b) => b.name));
+  assert.equal(d.srcDxf?.text ?? s, s); // kaynak belgeye ek yazılmaz
+});
+
+test('yalnız ENTITIES içeren geçerli DXF (AutoCAD açar) eksiksiz açılır, hasar sayılmaz', () => {
+  for (const [what, b] of Object.entries({
+    'yalnız ENTITIES': pairs(SEC('ENTITIES', LINE1, CIRCLE1)), 'boş BLOCKS': pairs(SEC('HEADER', ['9', '$ACADVER', '1', 'AC1009']), SEC('BLOCKS'), SEC('ENTITIES', LINE1, CIRCLE1)),
+    'R2000 başlığı': pairs(SEC('HEADER', ['9', '$ACADVER', '1', 'AC1015']), SEC('ENTITIES', LINE1, CIRCLE1)),
+  })) { const d = open(b); assert.equal(d.entities.length, 2, what); assert.equal(d.damage, undefined, what); }
+  const empty = open(pairs(SEC('HEADER'), SEC('TABLES'), SEC('BLOCKS'), SEC('ENTITIES'))); assert.equal(empty.entities.length, 0); assert.equal(empty.damage, undefined);
+});
+
+test('bölüm içindeki açıklama (999) sonraki nesneleri yutturmaz ve hasar sayılmaz', () => {
+  const b = pairs(['999', 'baş'], SEC('ENTITIES', ['999', 'ara'], LINE1, ['999', '0'], CIRCLE1, ['999', 'son']));
+  const d = open(b); assert.equal(d.entities.length, 2); assert.equal(d.damage, undefined);
+  assert.equal(repairDxf(b).status, 'clean');
+});
+
+test('silinen baytlar iki kaydı ya da bölümü birleştirmişse bildirilir', () => {
+  const E = LAYOUT.indexOf('\nBLOCKS\n'), cut = (from, to, at = 0) => { const i = LAYOUT.indexOf(from, at), j = LAYOUT.indexOf(to, i + from.length); assert.ok(i > 0 && j > i, from); return LAYOUT.slice(0, i) + LAYOUT.slice(j); };
+  for (const [what, s] of [
+    ['iki VIEWPORT', (() => { const i = LAYOUT.indexOf('  0\nVIEWPORT\n', E), v = '  0\nVIEWPORT\n'; return LAYOUT.slice(0, i) + LAYOUT.slice(i + v.length); })()],
+    ['iki harfi silinmiş alt sınıf', LAYOUT.replace('AcDbViewport', 'AcDbewport')],
+    ['başlık ile tablolar', cut('  9\n$DWFFRAME\n', '330\n0\n100\nAcDbSymbolTable\n')],
+    ['katman tablosu', cut('  2\nLAYER\n', '  2\nSTYLE\n')],
+    ['blok kaydının alt sınıfı', LAYOUT.replace('AcDbSymbolTableRecord\n100\nAcDbBlockTableRecord', 'AcDbTableRecord')],
+    ['bloksuz tablo', dec(pairs(SEC('HEADER', ['9', '$ACADVER', '1', 'AC1015']), SEC('TABLES', ['0', 'TABLE', '2', 'LAYER', '70', '1', '0', 'LAYER', '2', '0', '70', '0', '62', '7', '6', 'CONTINUOUS', '0', 'ENDTAB']),
+      SEC('BLOCKS', ...['*Model_Space', '*Paper_Space', 'K'].map((n) => ['0', 'BLOCK', '8', '0', '2', n, '70', '0', '10', '0', '20', '0', '3', n, '1', '', ...(n === 'K' ? CIRCLE1 : []), '0', 'ENDBLK', '8', '0'])), SEC('ENTITIES', LINE1)))],
+  ]) { assert.ok(E > 0); assert.notEqual(s, LAYOUT, what); const d = open(enc(s)); assert.ok(d.damage, what); }
+});
+
+test('derecesi bozulmuş eğri bütün çizimi açılamaz yapmaz: yalnız o nesne atlanır ve bildirilir', () => {
+  const S = fs.readFileSync(new URL('../samples/example_2000.dxf', import.meta.url), 'latin1'), i = S.indexOf('AcDbSpline', S.indexOf('ENTITIES'));
+  const d = open(enc(S.slice(0, i) + S.slice(i).replace(/(\r\n 71\r\n) *3\r\n/, (_, a) => a + '   400\r\n')));
+  assert.equal(d.entities.length, 64);
+  assert.deepEqual(d.warnings.filter((w) => w.code === 'badEntity'), [{ code: 'badEntity', n: 1 }]);
+});

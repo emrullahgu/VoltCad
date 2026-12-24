@@ -113,10 +113,13 @@ const countOf = (o) => (Array.isArray(o?.entities) ? o.entities.length : 0);
 
 /** Belge temizlenmeden önce yükleyicinin kullandığı dizileri ve kimlik eşlemesini denetle. */
 export function readProject(buffer) {
-  let input = buffer;
+  let input = buffer, chars = false;
   if (!isZip(buffer)) {
     try { input = new TextDecoder('utf-8', { fatal: true }).decode(buffer); }
-    catch { input = new TextDecoder('windows-1254').decode(buffer); }
+    catch { // VoltCAD hep UTF-8 yazar: tek bozuk bayt yüzünden bütün Türkçe harfler 1254 diye yanlış çözülmesin; elle ANSI kaydedilmiş dosya 1254
+      chars = true; input = new TextDecoder('utf-8').decode(buffer);
+      if (!/[\u0080-\uFFFC]/.test(input)) input = new TextDecoder('windows-1254').decode(buffer);
+    }
   }
   const pack = decodeVcadSafe(input), o = pack.obj;
   if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
@@ -138,11 +141,13 @@ export function readProject(buffer) {
   migrateVcad(o, info);
   pack.fromVer = info.from;
   const ids = new Set(o.idMap);
-  if ((o.idMap && (ids.size !== countOf(o) || ids.size !== o.idMap.length))
+  // boş eşleme: blok yazma (WBLOCK) çıktısı; grup ve kısıt da yoksa eşlenecek bir şey yoktur
+  if ((o.idMap?.length && (ids.size !== countOf(o) || ids.size !== o.idMap.length))
     || o.constraints?.some((c) => !ids.has(c.a.id) || (c.b && !ids.has(c.b.id)))
     || o.groups?.some((g) => g.ids?.some((id) => !ids.has(id)))) {
     pack.damage ||= { kind: 'vcad', kept: countOf(o) };
     pack.damage.mapping = true;
   }
+  if (chars) { pack.damage ||= { kind: 'vcad', kept: countOf(o) }; pack.damage.chars = true; }
   return pack;
 }

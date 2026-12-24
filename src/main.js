@@ -51,7 +51,7 @@ import { nfc, extOf, safeFileName, normalizeEol, nameKey } from './filename.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
 import { createDialogs } from './ui/dialogs.js';
 import * as i18n from './i18n.js';
-import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum, fmtNumOut } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
+import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum, fmtNumOut, unpackMessage } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
 applyDom(document.documentElement); // <head><title> da çevrilir
 
 const $ = (s) => document.querySelector(s);
@@ -503,7 +503,7 @@ const pending = new Map();
 function getWorker() {
   if (worker) return worker;
   worker = new Worker(new URL('./parser.worker.js', import.meta.url), { type: 'module' });
-  worker.onmessage = (ev) => { if (onGeometryMessage(ev.data)) return; const p = pending.get(ev.data.id); if (p) { pending.delete(ev.data.id); ev.data.ok ? p.res(ev.data) : p.rej(new Error(t(ev.data.error, ev.data.params))); } }; // worker iletisi N_ ile işaretli: burada çevrilir
+  worker.onmessage = (ev) => { if (onGeometryMessage(ev.data)) return; const p = pending.get(ev.data.id); if (p) { pending.delete(ev.data.id); ev.data.ok ? p.res(ev.data) : p.rej(new Error(unpackMessage({ msg: ev.data.error, params: ev.data.params }))); } }; // worker iletisi N_ ile işaretli: burada çevrilir
   worker.onerror = (ev) => { failGeometry(); for (const p of pending.values()) p.rej(new Error(ev.message || t('Ayrıştırıcı hatası'))); pending.clear(); worker = null; };
   return worker;
 }
@@ -871,7 +871,7 @@ async function openVcad(name, buffer, path = null) {
     if (o.view) { renderer.view = o.view; renderer.request(); } else renderer.zoomExtents();
     renderLayers(); renderProps(); updateStatus(); updateTitle();
     toast(t('{name} açıldı — {n} nesne', { name, n: doc.items.size }) + (fromVer < VCAD_VERSION ? t(' (.vcad v{fromVer} → v{VCAD_VERSION} yükseltildi; kaydedince yeni sürümde yazılır)', { fromVer, VCAD_VERSION }) : ''));
-    if (pack.warnings.length) toast(pack.warnings.join(' · '), true);
+    if (pack.warnings.length) toast(pack.warnings.map(unpackMessage).join(' · '), true);
     if (pack.damage) EXT.vcadDamaged?.(doc, pack.damage);
     return true;
   } catch (err) {

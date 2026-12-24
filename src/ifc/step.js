@@ -166,7 +166,7 @@ export function* parseStepSteps(input, { chunk = 1e6 } = {}) {
       let args;
       const status = {};
       try { args = parseArgs(text, st[i], en[i], status); } catch { args = []; status.bad = true; }
-      if (status.bad) model.damaged++;
+      if (status.bad && t !== '(COMPLEX)') model.damaged++;
       r = { id, type: t, args };
       cache.set(id, r);
       return r;

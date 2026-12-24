@@ -1,5 +1,6 @@
 // Dosyadan gelen eğri derecesi, de Boor hesabında hem ayırma boyunu hem karesel iş yükünü belirler.
-// Sınırı aşan çizim, belgeye dokunulmadan ve işçi geometrisi kurulmadan reddedilir.
+// .vcad'de sınırı aşan proje, belgeye dokunulmadan reddedilir. DWG / DXF'te yalnız o nesne ayıklanıp bildirilir (dropOverLimit):
+// tek rakamı bozulmuş bir eğri yüzünden bütün çizim (KURTAR ile bile) açılamaz kalmasın.
 import { N_ } from './i18n.js';
 
 export function checkSplineDegree(degree) {
@@ -22,4 +23,15 @@ export function checkDrawingLimits(drawing) {
   check(drawing.entities);
   for (const b of drawing.blocks || []) check(b.entities);
   for (const l of drawing.layouts || []) check(l.entities);
+}
+
+/** DWG / DXF: sınırı aşan eğri ve taramaları çıkar @returns {number} çıkarılan nesne sayısı (model uzayı bloğunda da duran nesne bir kez) */
+export function dropOverLimit(drawing) {
+  const bad = new Set();
+  const ok = (e) => {
+    if (e?.type !== 'SPLINE' && e?.type !== 'HATCH') return true;
+    try { checkDrawingLimits({ entities: [e] }); return true; } catch { bad.add(e.handle ?? e); return false; }
+  };
+  for (const o of [drawing, ...(drawing.blocks || [])]) if (o.entities?.some((e) => !ok(e))) o.entities = o.entities.filter(ok);
+  return bad.size;
 }

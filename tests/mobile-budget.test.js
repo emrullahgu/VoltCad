@@ -398,6 +398,18 @@ test('parser.worker: reclaim bayrağıyla ayrıştırma bitince idle bildirir, b
   assert.equal(out.at(-2).pack.fromVer, 1);
   assert.equal(out.at(-2).pack.damage.mapping, true);
   assert.equal(out.at(-1).idle, true);
+  // işçide katalog yok: değerli iletiler anahtar + değer olarak gelir, ana tarafta çevrilir
+  const { addCatalog, setLang, unpackMessage } = await import('../src/i18n.js'), { zipSync, strToU8 } = await import('three/examples/jsm/libs/fflate.module.js');
+  await globalThis.self.onmessage({ data: { id: 16, name: 'a.vcad', project: true, buffer: project({ version: 99 }) } });
+  const newer = out.at(-1);
+  await globalThis.self.onmessage({ data: { id: 17, name: 'a.vcad', project: true, buffer: zipSync({ 'project.json': strToU8(JSON.stringify({ format: 'voltcad', entities: [{ type: 'VSOLID', mesh: 'vcad-mesh:mesh/1.vcm' }] })) }).slice().buffer } });
+  const lost = out.at(-1).pack.warnings;
+  for (const f of ['Bu proje daha yeni bir VoltCAD sürümüyle kaydedilmiş (.vcad v{from}); bu sürüm en çok v{max} açabilir', 'Katı ağı bulunamadı: {path}']) addCatalog('en', { [f]: f.includes('{path}') ? 'Mesh not found: {path}' : 'Newer v{from} > v{max}' });
+  setLang('en', { persist: false });
+  try {
+    assert.equal(unpackMessage({ msg: newer.error, params: newer.params }), 'Newer v99 > v2');
+    assert.deepEqual(lost.map(unpackMessage), ['Mesh not found: mesh/1.vcm']);
+  } finally { setLang('tr', { persist: false }); }
 });
 
 // ------------------------------------------------------------------ arayüz modülü (src/ext/mobilperf.js, DOM'suz sahte ana makineyle)
