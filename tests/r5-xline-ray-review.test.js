@@ -189,3 +189,13 @@ test('sınır arama: çok sayıda yapım doğrusunda da sonuç doğru ve hata yo
   const r = pickRegion(make(...many, ...grid).doc, 50, 30, [0, 0, 600, 500], { mode: 'region' });
   boxOf(r.outer).forEach((v, i) => nr(v, [47, 27, 87, 67][i], 'göz'));
 });
+
+// Arama kapsamı daraltılırken erişim kaybolmamalı: köşe çizimin 100 katından uzakta (≈ 250 kat) olsa da göz bulunur
+test('sınır arama: neredeyse paralel iki yapım doğrusunun çok uzaktaki kesişimi de sınır kapatır', () => {
+  const { doc } = make(line(60, -5, 100, -100), xline(0, 0, 90), xline(0, 0, 0), xline(50, 0, 90 + Math.atan2(50, 25000) * 180 / Math.PI));
+  for (const mode of ['ring', 'region']) {
+    const r = pickRegion(doc, 20, 30, [0, -100, 100, 60], { mode });
+    boxOf(r.outer).forEach((v, i) => nr(v, [0, 0, 50, 25000][i], mode, 1e-2));
+    nr(r.area, 50 * 25000 / 2, mode, 1);
+  }
+});

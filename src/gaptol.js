@@ -207,7 +207,8 @@ const validRect = (r) => Array.isArray(r) && r.length >= 4 && r.slice(0, 4).ever
 
 /**
  * Arama kapsamı: XLINE / RAY kapsamın dışında da birbiriyle kesişebilir ve sınır kapatabilir. Kapsam yalnız bu kesişimleri
- * ve ışın başlangıçlarını (köprülenebilir uç) içerecek kadar, en çok çizimin 100 katına dek büyütülür; sıradan nesneyle
+ * ve ışın başlangıçlarını (köprülenebilir uç) içerecek kadar, en çok çizimin 500 katına dek büyütülür (kırpma payı
+ * infRegion ile önceki 100 katlık aramanın gerçek erişimi); sıradan nesneyle
  * kesişim zaten kapsamın içindedir. Sonsuz doğru yoksa `full` aynen döner.
  */
 function infReach(doc, full, rect, tol) {
@@ -217,7 +218,7 @@ function infReach(doc, full, rect, tol) {
     for (const p of x.prims) { const g = p.infinite && doc.primVisible(p) && infPrim(p); if (g) G.push(g); }
   }
   if (!G.length) return full;
-  const u = full ? union(full, rect) : rect, cap = grow(u, 100 * Math.max(u[2] - u[0], u[3] - u[1], 1e-9));
+  const u = full ? union(full, rect) : rect, cap = grow(u, 500 * Math.max(u[2] - u[0], u[3] - u[1], 1e-9));
   if (G.length > 2000) return cap; // çift sayısı patlamasın
   let out = full || rect;
   const add = (x, y) => { if (covers(cap, [x, y, x, y])) out = union(out, [x - tol, y - tol, x + tol, y + tol]); };
