@@ -37,16 +37,16 @@ registerAction('pdfimport2', () => { getHost()?.app?.lispCommand?.('PDFIMPORT');
 const num = (s, def) => { const v = parseNum(String(s ?? '').trim()); return Number.isFinite(v) ? v : def; };
 
 /** Diyalog: info = inspectPdf sonucu → seçenekler | null */
-function optionsDialog(H, name, info) {
+function optionsDialog(H, name, info, pre = null) {
   const { h } = H;
   const last = loadPref('last', {});
   const filter = filterToOptions(getSysvar('PDFIMPORTFILTER', DEFAULT_FILTER));
   const modeIdx = getSysvar('PDFIMPORTLAYERS', 0) | 0;
   return H.openDlg((f, resolve, close) => {
-    const pages = h('input', { value: '1', title: t('Örn. 1, 1-3, 2,5, * (tümü). Birden çok sayfa yan yana yerleştirilir.') });
-    const sc = h('input', { type: 'number', min: '0', step: 'any', value: String(last.scale || 1), title: t('PDF 1:N ölçekli çizilmişse N; kâğıt ölçüsünde almak için 1') });
-    const ox = h('input', { type: 'number', step: 'any', value: '0' }), oy = h('input', { type: 'number', step: 'any', value: '0' });
-    const rot = h('input', { type: 'number', step: 'any', value: String(last.rotation || 0) });
+    const pages = h('input', { value: pre?.pages || '1', title: t('Örn. 1, 1-3, 2,5, * (tümü). Birden çok sayfa yan yana yerleştirilir.') });
+    const sc = h('input', { type: 'number', min: '0', step: 'any', value: String(pre?.scale ?? (last.scale || 1)), title: t('PDF 1:N ölçekli çizilmişse N; kâğıt ölçüsünde almak için 1') });
+    const ox = h('input', { type: 'number', step: 'any', value: String(pre?.origin?.x ?? 0) }), oy = h('input', { type: 'number', step: 'any', value: String(pre?.origin?.y ?? 0) });
+    const rot = h('input', { type: 'number', step: 'any', value: String(pre?.rotation ?? (last.rotation || 0)) });
     const ly = h('input', { value: last.layer || 'PDF', title: t('Nesne türü / renk kipinde katman öneki, adlı tek katman kipinde katman adı') });
     const ocgPre = h('input', { value: last.ocgPrefix ?? 'PDF_', title: t('PDF katmanı (OCG) adlarının öneki; AutoCAD "PDF_" kullanır, boş bırakılabilir') });
     const cur = H.editor?.currentLayer || '0';
@@ -68,7 +68,7 @@ function optionsDialog(H, name, info) {
     const [cTess, lTess] = chk(filter.tessArcs, t('Kısa doğrularla çizilmiş daire / yayı tanı (çokgen yaklaşımı)'));
     const [cLt, lLt] = chk(filter.linetypes, t('Kesik çizgi desenlerini çizgi tipine çevir'));
     const tol = h('input', { type: 'number', min: '0.001', step: 'any', value: String(last.arcTol || 0.05), title: t('Yay/daire uydurma toleransı, kâğıt üzerinde mm') });
-    const ocgBoxes = info.ocgs.map((g) => { const c = h('input', { type: 'checkbox' }); c.checked = true; c.dataset.id = g.id; return [c, h('label', { class: 'chk' }, c, g.name + (g.visible ? '' : t(' (gizli → katman kapalı)')))]; });
+    const ocgBoxes = info.ocgs.map((g) => { const c = h('input', { type: 'checkbox' }); c.checked = !pre?.layHide?.includes('-' + g.name); c.dataset.id = g.id; return [c, h('label', { class: 'chk' }, c, g.name + (g.visible ? '' : t(' (gizli → katman kapalı)')))]; });
     const ocgBox = info.ocgs.length
       ? h('fieldset', { style: 'max-height:140px;overflow:auto' }, h('legend', {}, t('Alınacak PDF katmanları')), ...ocgBoxes.map((x) => x[1]))
       : null;
@@ -82,7 +82,7 @@ function optionsDialog(H, name, info) {
         ocgSkip: ocgBoxes.filter((x) => !x[0].checked).map((x) => x[0].dataset.id),
       };
       try { setSysvar('PDFIMPORTLAYERS', +mode.value); setSysvar('PDFIMPORTFILTER', optionsToFilter(opts)); } catch { /* yok say */ }
-      savePref('last', { scale: opts.scale, rotation: opts.rotation, layer: opts.layer, ocgPrefix: opts.ocgPrefix, arcTol: opts.arcTol });
+      if (!pre) savePref('last', { scale: opts.scale, rotation: opts.rotation, layer: opts.layer, ocgPrefix: opts.ocgPrefix, arcTol: opts.arcTol });
       resolve(opts); close();
     };
     f.append(...[h('h2', {}, t('PDF içe aktar — {name}', { name })),
@@ -100,7 +100,9 @@ function optionsDialog(H, name, info) {
   });
 }
 
-registerFileImporter('pdf', async (name, buffer, ctx = {}) => {
+registerFileImporter('pdf', (name, buffer, ctx) => runPdfImport(name, buffer, ctx));
+/** pre: PDF altlığından içe aktarmada ön değerler {pages, scale, origin, rotation, clipBox, layHide, target} (src/ext/pdfattach.js) */
+export async function runPdfImport(name, buffer, ctx = {}, pre = null) {
   const H = getHost();
   if (!H) return;
   let pdf = null, lib;
@@ -108,16 +110,16 @@ registerFileImporter('pdf', async (name, buffer, ctx = {}) => {
     lib = await loadPdfjs();
     pdf = await openPdf(buffer, lib);
     const info = await inspectPdf(pdf);
-    const opts = await optionsDialog(H, name, info);
+    const opts = await optionsDialog(H, name, info, pre);
     if (!opts) return;
     ctx.ensureDrawing?.();
     const doc = H.modelDoc || H.doc;
     ctx.busy?.(true, t('PDF çözümleniyor…'));
-    const r = await importPdfDoc(pdf, { ...opts, units: doc.units, ltscale: doc.ltscale }, lib);
+    const r = await importPdfDoc(pdf, { ...opts, clipBox: pre?.clipBox, units: doc.units, ltscale: doc.ltscale }, lib);
     if (!r.entities.length) { H.toast(t('PDF sayfasında vektörel çizim bulunamadı (taranmış PDF olabilir)'), true); return; }
     applyPdfImport(doc, r);
-    doc.addEntities(t('PDF içe aktar: {name}', { name }), r.entities);
-    H.renderLayers?.(); H.renderer?.zoomExtents?.();
+    (pre?.target || doc).addEntities(t('PDF içe aktar: {name}', { name }), r.entities);
+    H.renderLayers?.(); if (!pre) H.renderer?.zoomExtents?.();
     const s = r.stats, parts = [];
     if (s.lines) parts.push(tn('{n} çizgi', s.lines)); if (s.polylines) parts.push(tn('{n} polyline', s.polylines)); if (s.arcs) parts.push(tn('{n} yay', s.arcs));
     if (s.circles) parts.push(tn('{n} daire', s.circles)); if (s.ellipses) parts.push(tn('{n} elips', s.ellipses)); if (s.hatches) parts.push(tn('{n} dolgu', s.hatches)); if (s.texts) parts.push(tn('{n} yazı', s.texts));
@@ -130,5 +132,5 @@ registerFileImporter('pdf', async (name, buffer, ctx = {}) => {
     ctx.busy?.(false);
     if (pdf) await closePdf(pdf);
   }
-});
+}
 

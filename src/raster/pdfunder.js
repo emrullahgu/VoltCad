@@ -2,16 +2,15 @@
 // Bellekte resimle (IMAGE, src/raster/image.js) aynı alanlar kullanılır: position, uPixel / vPixel, imageSize, clippingBoundaryPath…
 // "Piksel" burada 1 PDF punto (1/72 inç) sayılır; böylece kırpma, tutamaç, dönüşüm ve çizim kodu ortaktır. Ek alanlar:
 //   _idef {key, path, page, h0}        tanım (PDFDEFINITION: 1 yol, 2 sayfa); key: ACAD_PDFDEFINITIONS anahtarı
-//   _und  {mono, bg, off: [katman], ocgs?, sz, hi, x}   tek renk, zemine uydur, kapalı PDF katmanları, sz: sayfa boyu biliniyor,
+//   _und  {mono, bg, lay: ['-ad' | '+ad'], sz, hi, x}   tek renk, zemine uydur, kapatılan / açılan PDF katmanları, sz: sayfa boyu biliniyor,
 //                                     hi: bizim yorumlamadığımız 280 bitleri (32+), x: yorumlanmayan gruplar (aynen yazılır)
 // DXF ölçeği (41/42): çizim birimi / PDF inçi. Kırpma köşeleri (11/21) ölçeksiz inç, sol alt köşeden, y yukarı.
 // Sayfa boyu dosyada yoktur; PDF okununca fitPage ile oturur. Dosyaya yazılan değerler sayfa boyundan bağımsızdır.
 import { isPdfUnderlay, hasClip, underlayIdentity, imgOrigin, imgU, imgV, clipPixels, clipOn, stemOf, isSpaceBlock, IMG_SHOW, IMG_SHOW_ROTATED, IMG_CLIP } from './image.js';
-import { nodHandle } from '../dxfpass.js'; // döngüsel içe aktarma: yalnız işlev içinde kullanılır
 
 export const PT_IN = 72;
 export const DICT = 'ACAD_PDFDEFINITIONS';
-export const APP = 'VOLTCAD_PDF'; // kapalı katmanlar bu uygulamanın XDATA'sında
+export const APP = 'VOLTCAD_PDF'; // katman durumu bu uygulamanın XDATA'sında
 const R2D = 180 / Math.PI;
 const up = (s) => String(s ?? '').trim().toUpperCase();
 const normH = (h) => { const s = up(h).replace(/^0+/, ''); return /^[0-9A-F]{1,16}$/.test(s) ? s : null; };
@@ -19,18 +18,18 @@ const decU = (s) => String(s ?? '').replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h) => 
 
 export { isPdfUnderlay, hasClip, underlayIdentity };
 export const pageOf = (e) => Math.max(1, parseInt(e?._idef?.page, 10) || 1);
-export const offOf = (e) => (Array.isArray(e?._und?.off) ? e._und.off : []);
+export const layOf = (e) => (Array.isArray(e?._und?.lay) ? e._und.lay : []);
 /** Yükleyici kaydının anahtarı: aynı dosyanın her sayfası / katman durumu ayrı görüntüdür */
-export const underKey = (e) => `${e._idef.path}\n${pageOf(e)}\n${JSON.stringify([...offOf(e)].sort())}`;
+export const underKey = (e) => `${e._idef.path}\n${pageOf(e)}\n${JSON.stringify([...layOf(e)].sort())}`;
 
 /** Yeni altlık. scale: çizim birimi / PDF inçi; wpt × hpt: sayfa boyu (punto); rotation radyan */
-export function makePdfUnderlay({ path, key, page = 1, wpt, hpt, x, y, scale, rotation = 0, props = {}, mono = 0, bg = 1, off = [] }) {
+export function makePdfUnderlay({ path, key, page = 1, wpt, hpt, x, y, scale, rotation = 0, props = {}, mono = 0, bg = 1, lay = [] }) {
   if (!(wpt > 0 && hpt > 0 && scale > 0 && Number.isFinite(x) && Number.isFinite(y))) return null;
   const s = scale / PT_IN, c = Math.cos(rotation), n = Math.sin(rotation);
   return {
     type: 'PDFUNDERLAY', ...props, position: { x, y, z: 0 }, uPixel: { x: s * c, y: s * n, z: 0 }, vPixel: { x: -s * n, y: s * c, z: 0 }, imageSize: { x: wpt, y: hpt },
     flags: IMG_SHOW | IMG_SHOW_ROTATED, clipping: 0, contrast: 100, fade: 0, clipMode: 0, clippingBoundaryType: 1, countBoundaryPoints: 2, clippingBoundaryPath: fullPath(wpt, hpt),
-    _idef: { key, path, page: String(page) }, _und: { mono: mono ? 1 : 0, bg: bg ? 1 : 0, off: [...off], sz: 1 },
+    _idef: { key, path, page: String(page) }, _und: { mono: mono ? 1 : 0, bg: bg ? 1 : 0, lay: [...lay], sz: 1 },
   };
 }
 const fullPath = (W, H) => [{ x: -0.5, y: -0.5 }, { x: W - 0.5, y: H - 0.5 }];
@@ -83,15 +82,15 @@ export function underlayFromRaw(raw, defs, xd = []) {
   if (!sx || !sy) return null;
   // sayfa boyu henüz bilinmiyor: kırpma kutusu ya da A4 (PDF okununca fitPage düzeltir)
   const W = Math.max(...clip.map((p) => p.x * PT_IN), clip.length ? 1 : 595.28), H = Math.max(...clip.map((p) => p.y * PT_IN), clip.length ? 1 : 841.89);
-  const off = [];
-  for (let i = 0, on = false; i < xd.length; i++) { if (xd[i][0] === 1001) on = up(xd[i][1]) === APP; else if (on && xd[i][0] === 1000) off.push(decU(xd[i][1])); }
+  const lay = [];
+  for (let i = 0, on = false; i < xd.length; i++) { if (xd[i][0] === 1001) on = up(xd[i][1]) === APP; else if (on && xd[i][0] === 1000) lay.push(decU(xd[i][1])); }
   return {
     position: { x: v[10], y: v[20], z: v[30] || 0 },
     uPixel: { x: (sx / PT_IN) * Math.cos(a), y: (sx / PT_IN) * Math.sin(a), z: 0 }, vPixel: { x: (-sy / PT_IN) * Math.sin(a), y: (sy / PT_IN) * Math.cos(a), z: 0 }, imageSize: { x: W, y: H },
     flags: (fl & 2 ? IMG_SHOW | IMG_SHOW_ROTATED : 0) | (fl & 1 ? IMG_CLIP : 0), clipping: fl & 1 && clip.length > 1 ? 1 : 0, clipMode: fl & 16 ? 1 : 0, contrast: v[281] ?? 100, fade: v[282] ?? 0,
     clippingBoundaryType: clip.length > 2 ? 2 : 1, countBoundaryPoints: clip.length || 2,
     clippingBoundaryPath: clip.length > 1 ? clip.map((p) => ({ x: p.x * PT_IN - 0.5, y: H - p.y * PT_IN - 0.5 })) : fullPath(W, H),
-    _idef: { ...d }, _und: { mono: fl & 4 ? 1 : 0, bg: fl & 8 ? 1 : 0, off, sz: 0, ...(fl & ~31 ? { hi: fl & ~31 } : {}), ...(x.length ? { x } : {}), ...(Math.abs((v[43] ?? sx) - sx) > 1e-9 ? { sz3: v[43] } : {}) },
+    _idef: { ...d }, _und: { mono: fl & 4 ? 1 : 0, bg: fl & 8 ? 1 : 0, lay, sz: 0, ...(fl & ~31 ? { hi: fl & ~31 } : {}), ...(x.length ? { x } : {}), ...(Math.abs((v[43] ?? sx) - sx) > 1e-9 ? { sz3: v[43] } : {}) },
   };
 }
 let ready = false;
@@ -132,7 +131,9 @@ export function underlayGroups(e) {
 }
 
 const states = new WeakMap();
-const handle = (w, h) => (h && (nodHandle(w, normH(h)) || w.handles?.keep?.(h))) || w.H();
+/** dxfpass.js kurar (nodHandle): ham varlıklarla aynı tutamaç eşlemesi. İçe aktarma döngüsü olmasın diye bağ ters yönde */
+export const link = { nod: () => null };
+const handle = (w, h) => (h && (link.nod(w, normH(h)) || w.handles?.keep?.(h))) || w.H();
 function stateOf(w) {
   let st = states.get(w);
   if (!st) states.set(w, (st = { defs: new Map(), n: 0, src: sourceDefs(w.doc) }));
@@ -158,7 +159,7 @@ export function underlayDxfWriter(e, owner, w) {
   const st = stateOf(w), def = defFor(w, st, e._idef), a = w.out.a, h = w.common('PDFUNDERLAY', e, owner, 'AcDbUnderlayReference');
   a.push([340, def.h]);
   for (const [c, v] of underlayGroups(e)) a.push([c, typeof v === 'number' ? w.num(v) : w.enc(v)]);
-  if (offOf(e).length) { w.ensureApp(APP); a.push([1001, APP]); for (const n of offOf(e)) a.push([1000, w.enc(String(n).slice(0, 250))]); }
+  if (layOf(e).length) { w.ensureApp(APP); a.push([1001, APP]); for (const n of layOf(e)) a.push([1000, w.enc(String(n).slice(0, 250))]); }
   def.re.push(h); st.n++;
   return true;
 }

@@ -3,12 +3,12 @@
 // Dosya bulunamazsa AutoCAD gibi çerçeve + kayıtlı yol yazılır; yazı ilkeli ph: true (dosyaya yazılmaz).
 import { imgOrigin, imgU, imgV, validImage, visibleRegion, adjustOf, IMG_SHOW } from './image.js';
 import { fileRecord, frameMode } from './state.js';
-import { isPdfUnderlay, underKey, pageOf, offOf, fitPage } from './pdfunder.js';
+import { isPdfUnderlay, underKey, pageOf, layOf, fitPage } from './pdfunder.js';
 
 /** h: {m, apply, pl, text, out, layer, color, blocks, full} */
 export function tessRaster(e, h) {
   if (!validImage(e)) return;
-  const pdf = isPdfUnderlay(e), rec = h.full ? null : pdf ? fileRecord(h.blocks, e._idef?.path, underKey(e), { page: pageOf(e), off: offOf(e) }) : fileRecord(h.blocks, e._idef?.path);
+  const pdf = isPdfUnderlay(e), rec = h.full ? null : pdf ? fileRecord(h.blocks, e._idef?.path, underKey(e), { page: pageOf(e), lay: layOf(e) }) : fileRecord(h.blocks, e._idef?.path);
   if (pdf && rec?.st === 'ok') fitPage(e, rec.w, rec.h); // r6: sayfa boyu PDF'ten öğrenilir (içerik özeti değişmez)
   const { m, apply, out } = h, o = imgOrigin(e), u = imgU(e), v = imgV(e), { x: W, y: H } = e.imageSize;
   const reg = visibleRegion(e), shown = e.flags == null || (e.flags & IMG_SHOW) !== 0;

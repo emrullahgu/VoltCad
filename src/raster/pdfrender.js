@@ -26,11 +26,10 @@ export async function pageInfo(pdf, page) {
   const v = (await pdf.getPage(page)).getViewport({ scale: 1 });
   return { w: v.width, h: v.height, pages: pdf.numPages };
 }
-async function ocConfig(pdf, off) {
-  if (!off?.length) return undefined;
-  const cfg = await pdf.getOptionalContentConfig(), hide = new Set(off);
-  for (const g of (await inspectPdf(pdf)).ocgs) if (hide.has(g.name)) cfg.setVisibility(g.id, false);
-  return Promise.resolve(cfg);
+async function ocConfig(pdf, lay) {
+  const cfg = await pdf.getOptionalContentConfig(), want = new Map(lay.map((n) => [n.slice(1), n[0] === '+']));
+  for (const g of (await inspectPdf(pdf)).ocgs) if (want.has(g.name)) cfg.setVisibility(g.id, want.get(g.name));
+  return cfg;
 }
 /** Katman listesi [{name, visible}] (aynı adlar birleşir) */
 export async function pdfLayers(pdf) {
@@ -39,12 +38,11 @@ export async function pdfLayers(pdf) {
   return [...m.values()];
 }
 /** Sayfanın bir bölümünü çizer. box: [x0, y0, x1, y1] punto, sol alt köşeden; yoksa tüm sayfa → tuval */
-export async function renderPart(pdf, { page = 1, off = [] }, k, box = null) {
+export async function renderPart(pdf, { page = 1, lay = [] }, k, box = null) {
   const pg = await pdf.getPage(page), v0 = pg.getViewport({ scale: 1 }), b = box || [0, 0, v0.width, v0.height];
   const c = env.canvas(Math.max(1, Math.round((b[2] - b[0]) * k)), Math.max(1, Math.round((b[3] - b[1]) * k)));
   const viewport = pg.getViewport({ scale: k, offsetX: -b[0] * k, offsetY: -(v0.height - b[3]) * k });
-  const oc = ocConfig(pdf, off);
-  await pg.render({ canvasContext: c.getContext('2d'), canvas: c, viewport, background: 'rgba(0,0,0,0)', ...(off?.length ? { optionalContentConfigPromise: oc } : {}) }).promise;
+  await pg.render({ canvasContext: c.getContext('2d'), canvas: c, viewport, background: 'rgba(0,0,0,0)', ...(lay?.length ? { optionalContentConfigPromise: ocConfig(pdf, lay) } : {}) }).promise;
   return c;
 }
 

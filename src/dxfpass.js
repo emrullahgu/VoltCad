@@ -30,7 +30,7 @@ import { isProxyType, proxyClassId, classKey, graphicsBytes, graphicNames, ltype
 import { decodeMetafile } from './proxy/metafile.js';
 import { proxyEntities } from './proxy/display.js';
 import { customInfo } from './proxy/custom.js';
-import { adoptPdfUnderlays } from './raster/pdfunder.js';
+import { adoptPdfUnderlays, link as pdfLink } from './raster/pdfunder.js';
 
 export const PASS_VERSION = 1;
 export const passOptions = { enabled: true };
@@ -811,7 +811,7 @@ function planNod(w, st) {
 }
 
 /** r6: kök sözlük ağacındaki özgün nesnenin bu yazımdaki tutamacı (ham varlıkların işaretçileriyle aynı); yoksa null */
-export const nodHandle = (w, h) => (w.doc?._passNod && passOptions.enabled ? planNod(w, stateOf(w)).get(h) || null : null);
+pdfLink.nod = (w, h) => (w.doc?._passNod && passOptions.enabled ? planNod(w, stateOf(w)).get(h) || null : null);
 
 /** Varlık düzeyi işaretçi: yazılmış nesnenin tutamacı, ya da korunacak (belgede var, şablonla çakışmayan) tutamaç */
 function resolveEntityPtr(v, w, st) {

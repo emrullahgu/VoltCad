@@ -23,7 +23,7 @@ export function resetState(blocks) {
 export const BLOBS = new Map();
 export function release(r) { if (r?.src?.startsWith?.('blob:')) { BLOBS.delete(r.src); onRelease?.(r.src); try { URL.revokeObjectURL(r.src); } catch { /* yok say */ } } }
 /** tess: yolun kaydı; yoksa istek bırakır. Yükleyici yoksa (testler, dışa aktarım) null */
-export function fileRecord(blocks, path, key = path, pdf = null) { // r6: pdf {page, off}: PDF altlığı (key: pdfunder.js underKey)
+export function fileRecord(blocks, path, key = path, pdf = null) { // r6: pdf {page, lay}: PDF altlığı (key: pdfunder.js underKey)
   if (!blocks || !path) return null;
   const s = states.get(blocks), r = s?.files.get(key);
   if (r || !onWant) return r || null;

@@ -6,7 +6,7 @@
 //   * en çok 64 MB; ağ erişimi yok
 // Yöntemler (desktop.call('images', yöntem, yük)):
 //   read       {paths: [..12], host} → {path, bytes} | {path, why: 'blocked'|'big'|'bad'} | null (bulunamadı)
-//   pick       {name?}               → {path, bytes} | {path, why} | null (vazgeçildi)
+//   pick       {name?, kind?}               → {path, bytes} | {path, why} | null (vazgeçildi)
 //   folders    null                  → [klasör]      (destek klasörleri)
 //   addFolder  null                  → [klasör] | null
 //   dropFolder {dir}                 → [klasör]
@@ -17,7 +17,7 @@ const { t } = require('../i18n.cjs');
 
 const MAX_BYTES = 64 * 1024 * 1024;
 const EXTS = ['png', 'jpg', 'jpeg', 'jpe', 'jfif', 'bmp', 'dib', 'gif', 'tif', 'tiff', 'webp'];
-const EXT_RE = new RegExp(`\\.(${EXTS.join('|')})$`, 'i');
+const EXT_RE = new RegExp(`\\.(${[...EXTS, 'pdf'].join('|')})$`, 'i'); // pdf: PDF altlığı (docs/features/pdf-altlik.md)
 const DEVICE = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]|conin\$|conout\$)(\..*)?$/i;
 const CONFIG = 'images.json';
 
@@ -39,6 +39,8 @@ function isImageBytes(b) {
   const a = b.toString('latin1', 0, 12);
   return a.startsWith('\x89PNG') || a.startsWith('\xff\xd8') || a.startsWith('GIF8') || a.startsWith('BM') || a.startsWith('II*\0') || a.startsWith('MM\0*') || (a.startsWith('RIFF') && a.slice(8) === 'WEBP');
 }
+
+const isPdfBytes = (b) => !!b && b.length >= 8 && b.toString('latin1', 0, 5) === '%PDF-';
 
 function createImageStore({ fs = nodeFs, path = nodePath, platform = process.platform, userData, isTrusted = () => false }) {
   const cfgFile = () => path.join(typeof userData === 'function' ? userData() : userData, CONFIG);
@@ -84,7 +86,7 @@ function createImageStore({ fs = nodeFs, path = nodePath, platform = process.pla
       if (st.size > MAX_BYTES) return { path: p, why: 'big' };
       const head = Buffer.alloc(12);
       await fh.read(head, 0, 12, 0);
-      if (!isImageBytes(head)) return { path: p, why: 'bad' };
+      if (!(/\.pdf$/i.test(p) ? isPdfBytes(head) : isImageBytes(head))) return { path: p, why: 'bad' };
       const buf = Buffer.alloc(st.size);
       let n = 0;
       while (n < buf.length) { const { bytesRead } = await fh.read(buf, n, buf.length - n, n); if (!bytesRead) break; n += bytesRead; }
@@ -119,7 +121,7 @@ function createImageStore({ fs = nodeFs, path = nodePath, platform = process.pla
 const PATH = { type: 'string', minLength: 1, maxLength: 1024 };
 const SCHEMAS = {
   read: { type: 'object', required: ['paths'], props: { paths: { type: 'array', maxItems: 12, items: PATH }, host: { type: ['string', 'null'], maxLength: 1024 } } },
-  pick: { type: 'object', props: { name: { type: ['string', 'null'], maxLength: 1024 } } },
+  pick: { type: 'object', props: { name: { type: ['string', 'null'], maxLength: 1024 }, kind: { type: 'string', enum: ['image', 'pdf', 'any'] } } },
   folders: { type: 'null' },
   addFolder: { type: 'null' },
   dropFolder: { type: 'object', required: ['dir'], props: { dir: PATH } },
@@ -134,7 +136,9 @@ module.exports = {
       read: (p) => store.read(p),
       pick: async (p) => {
         const name = String(p?.name || '').split(/[\\/]/).pop();
-        const r = await dlg().showOpenDialog(win(), { title: name ? t('Resim dosyasını seçin — {name}', { name }) : t('Resim dosyasını seçin'), properties: ['openFile'], filters: [{ name: t('Resim'), extensions: EXTS }] });
+        const kind = p?.kind || 'image', pdf = kind === 'pdf', filters = pdf ? [{ name: 'PDF', extensions: ['pdf'] }] : kind === 'any' ? [{ name: `${t('Resim')} / PDF`, extensions: [...EXTS, 'pdf'] }] : [{ name: t('Resim'), extensions: EXTS }];
+        const title = pdf ? (name ? `PDF — ${name}` : 'PDF') : name ? t('Resim dosyasını seçin — {name}', { name }) : t('Resim dosyasını seçin');
+        const r = await dlg().showOpenDialog(win(), { title, properties: ['openFile'], filters });
         return r.canceled || !r.filePaths?.[0] ? null : store.picked(r.filePaths[0]);
       },
       folders: () => store.folders(),
