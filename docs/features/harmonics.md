@@ -23,6 +23,7 @@ PCC / bara için kararlı durum harmonik hesabı: yük spektrumlarının toplanm
 - EN 50160 AG THDv ≤ %8 (haftalık 10 dk değerlerinin %95'i) yalnız bilgi olarak raporda: Siemens "Influence of modern technology on harmonics…" Tab. 1, https://www.a-eberle.de/en/knowledge/harmonic-distortion-low-voltage-networks/ . Bireysel EN 50160 / IEC 61000-2-2 seviyeleri iki kaynaktan doğrulanamadığı için kodlanmadı.
 
 ## Kabuller ve sınırlamalar
+- IL, f ve PLL-R için 0 ya da negatif değer hata verir (sessizce varsayılana dönülmez); boş alan "girilmedi" demektir.
 - Dengeli 3F, tek faz eşdeğeri; faz açıları bilinmez (aritmetik toplama en kötü durumdur). Sk reaktif kabul edilir; IEC 60909 c / KT düzeltmeleri uygulanmaz; R frekansla sabit (deri etkisi yok); R/X boşsa R = 0 (sönümsüz; tam rezonansta |Z| = ∞ uyarısı).
 - Yükler ideal akım kaynağıdır; yük sönümü, kablo empedansı, arka plan gerilim bozulması ve ara harmonikler yoktur. Kondansatör kolu direnci ihmal; Qc devredeki kademelerin Un'deki toplam gücüdür.
 - IEEE 519 sınırları PCC'de ölçümle (istatistiksel) değerlendirilir; bu araç tahmin yapar. Akım tablosu yalnız 120 V – 69 kV, gerilim tablosu ≤ 69 kV kodludur. Isc/IL sınırlarında 20/50/100 üst sınıfa, 1000 "100 – 1000" sınıfına alınır (kabul). IL boşsa IL = I1 (proje kabulü, uyarı verilir).

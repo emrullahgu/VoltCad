@@ -252,7 +252,8 @@ export function ieee80(o) {
   if (UTp != null && UE != null) checks.ue = UE <= UTp;
   for (const w of utp.warnings) warnings.push(w);
   const pass = checks.touch && checks.step && (UTp == null || checks.etty);
-  const valid = rangeTs && (rangeEm || checks.gpr); // GPR ≤ Edokunma ise ağ/adım gerilimi denklemlerine gerek yoktur
+  // GPR ≤ Edokunma (ve UTp varsa GPR ≤ UTp) ise ağ/adım gerilimi denklemlerine gerek yoktur
+  const valid = rangeTs && (rangeEm || (checks.gpr && (UTp == null || checks.ettyGpr)));
   return {
     ok: true, errors, warnings, weight,
     rho, rhoS, hs, surface, h, d, ts, tf: tf > 0 ? tf : null,

@@ -21,6 +21,7 @@
 - D modunda iletken sayısı, gerçek aralık ≤ D olacak şekilde yukarı yuvarlanır.
 
 **Sınırlamalar**
+- Em / Es denklemlerinin aralığı dışında "güvenli" sonucu yalnız GPR ≤ Edokunma ise (UTp girilmişse ayrıca GPR ≤ UTp ise) verilir; yoksa sonuç "belirsiz"dir.
 - Yalnız homojen toprak ve dikdörtgen ağ; iki/çok katmanlı toprak, L/T biçimli ya da düzensiz ağlar için bilgisayar destekli analiz gerekir.
 - Geçerlilik uyarıları: n ≤ 25, 0,25 m ≤ h ≤ 2,5 m, d < 0,25h, D > 2,5 m, 0,03 s ≤ ts ≤ 3 s; aşılırsa sayılar gösterilir ama "sağlıyor" denmez: "Karar verilemez" yazılır, rapora sorun olarak girer. GPR ≤ Edokunma ise Em/Es denklemlerine gerek yoktur; yalnız ts aralığı aranır.
 - İletken kesiti (ısıl dayanım), metal–metal dokunma, çit/aktarılan potansiyeller hesaplanmaz.

@@ -210,7 +210,7 @@ export function runBattery(st, { lookup = () => null } = {}) {
   const table = Array.isArray(B.table) && B.table.length >= 2 ? B.table : d.discharge?.length >= 2 ? d.discharge : null;
   const Cref = table === B.table ? numOr(B.Cref_Ah, 100) : numOr(d.C_Ah, numOr(B.Cref_Ah, 100));
   const sizes = Array.isArray(B.sizes) ? B.sizes : [];
-  const batt = sizeBattery({ chem, periods: B.periods, random: B.random && +B.random.A > 0 ? B.random : null, table, Cref_Ah: Cref, Href_h: d.Crt_h ?? null,
+  const batt = sizeBattery({ chem, periods: B.periods, random: B.random && +B.random.A ? B.random : null, table, Cref_Ah: Cref, Href_h: d.Crt_h ?? null,
     T_C: B.T_C, Tt: B.Tt, DM: B.DM, AF: B.AF, sizes, Umax_V: B.Umax_V, Umin_V: B.Umin_V, n: B.n });
   batt.catalog = rec ? { id: rec.id, description: rec.description } : null;
   if (!batt.ok) for (const e of batt.errors) add('DC.BAT.INPUT', 'error', e);

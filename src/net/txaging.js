@@ -260,7 +260,7 @@ export function agingChartSvg(res, { w = 560, h = 220, dark = false } = {}) {
   parts.push(`<path d="${path((r) => r.thetaH)}" fill="none" stroke="#d62" stroke-width="1.8"/>`);
   parts.push(`<rect x="${L}" y="${T}" width="${W}" height="${H}" fill="none" stroke="${fg}"/>`);
   parts.push(tOut('<text x="{v1}" y="{v2}" text-anchor="end" fill="{fg}"><tspan fill="#d62">θh</tspan>  <tspan fill="#36c">θo</tspan>  <tspan fill="#888">θa</tspan> (°C, sol)  <tspan fill="#7a5">K (p.u., sağ)</tspan></text>', { v1: L + W - 4, v2: T + 12, fg }));
-  parts.push(`<text x="${L + W / 2}" y="${h - 1}" text-anchor="middle" fill="${fg}">saat</text></svg>`);
+  parts.push(`<text x="${L + W / 2}" y="${h - 1}" text-anchor="middle" fill="${fg}">${tOut('saat')}</text></svg>`);
   return parts.join('');
 }
 

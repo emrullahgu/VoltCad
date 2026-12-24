@@ -10,7 +10,7 @@
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { logspace } from './envelope.js';
 import { ggConventional } from './fuse.js';
-import { decimalSep, t } from '../i18n.js';
+import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
 
 const SQ3 = Math.sqrt(3);
 const num = (v, d = null) => (v === '' || v == null || !isFinite(+v) ? d : +v);
@@ -46,21 +46,24 @@ export function insKey(ins) {
   return 'PVC';
 }
 
+/** Sayı metni; out: grafiğe / çizime yazılır (belgenin çıktı dili) */
+const sepOf = (v, out) => String(v).replace('.', decimalSep(out ? getOutLang() : undefined));
+
 /** Kablo hasar eğrisi: {k, kS, pts:[[I,t]], Iz?, valid: 't ≤ 5 s', label} — n paralel iletkenle S toplamı */
-export function cableOverlay(c = {}) {
+export function cableOverlay(c = {}, { out = false } = {}) {
   const S = num(c.S, 0) * Math.max(1, Math.round(num(c.n, 1))), mat = c.mat === 'Al' ? 'Al' : 'Cu';
   const k = num(c.k, null) ?? kValue({ mat, ins: c.ins, S: num(c.S, 0) });
   if (!(S > 0) || !(k > 0)) return { error: t('Kablo kesiti ve k değeri gerekli'), pts: [] };
   const kS = k * S, tMax = P.cable.tMaxAdiabatic;
   const Ia = kS / Math.sqrt(tMax), Ib = kS / Math.sqrt(1e-3);
   const pts = logspace(Ia, Ib, 40).map((I) => [I, (kS / I) ** 2]);
-  return { kind: 'cable', k, kS, k2S2: kS * kS, pts, Iz: num(c.Iz, null), tMax, label: c.label || t('Kablo {n}{S} mm² {mat} (k = {k})', { n: num(c.n, 1) > 1 ? `${num(c.n, 1)}×` : '', S: num(c.S, 0), mat, k }) };
+  return { kind: 'cable', k, kS, k2S2: kS * kS, pts, Iz: num(c.Iz, null), tMax, label: c.label || (out ? tOut : t)('Kablo {n}{S} mm² {mat} (k = {k})', { n: num(c.n, 1) > 1 ? `${num(c.n, 1)}×` : '', S: num(c.S, 0), mat, k }) };
 }
 /** Kablonun dayanım süresi (s) — t ≤ 5 s dışında null */
 export const cableTime = (ov, I) => (ov?.kS > 0 && I > 0 ? (ov.kS / I) ** 2 : null);
 
 /** Trafo kaplaması (AG tarafı akımları): Ir, ani akım noktası, IEC 60076-5 dayanım noktası ve I²t uzatması */
-export function trafoOverlay(T = {}) {
+export function trafoOverlay(T = {}, { out = false } = {}) {
   const Sr = num(T.Sr, 0) * 1000, U = num(T.U, 400), uk = num(T.uk, 0);
   if (!(Sr > 0) || !(U > 0) || !(uk > 0)) return { error: t('Trafo Sr, U ve uk gerekli'), pts: [] };
   const Ir = Sr / (SQ3 * U);
@@ -72,27 +75,27 @@ export function trafoOverlay(T = {}) {
   const pts = logspace(IaExt, Ith, 30).map((I) => [I, tk * (Ith / I) ** 2]);
   return {
     kind: 'trafo', Ir, Ith, tk, Zt, Zs, inrush: kI > 0 && tI > 0 ? { I: kI * Ir, t: tI, k: kI } : null, pts,
-    label: T.label || t('Trafo {Sr} kVA uk %{uk}', { Sr: num(T.Sr, 0), uk }),
+    label: T.label || (out ? tOut : t)('Trafo {Sr} kVA uk %{uk}', { Sr: num(T.Sr, 0), uk }),
   };
 }
 
 /** Motor yol alma eğrisi (basamak): In → Ist (tst) → tepe (tPeak) */
-export function motorOverlay(m = {}) {
+export function motorOverlay(m = {}, { out = false } = {}) {
   let In = num(m.In, null);
   if (!(In > 0) && num(m.P, 0) > 0) { const U = num(m.U, 400), cos = num(m.cos, 0.85), eta = num(m.eta, 0.9); In = (num(m.P) * 1000) / (SQ3 * U * cos * eta); }
   if (!(In > 0)) return { error: t('Motor In (ya da P) gerekli'), pts: [] };
   const kst = num(m.kst, P.motor.kst), tst = num(m.tst, P.motor.tst), pk = num(m.peakK, P.motor.peakK), tpk = num(m.tPeak, P.motor.tPeak);
   const Ist = kst * In, Ipk = pk * Ist;
   const pts = [[In, 1e4], [In, tst], [Ist, tst], [Ist, tpk], [Ipk, tpk], [Ipk, 1e-3]];
-  return { kind: 'motor', In, Ist, Ipk, tst, tpk, pts, label: m.label || `Motor In ${+In.toFixed(1)} A, Ist ${kst}·In / ${tst} s` };
+  return { kind: 'motor', In, Ist, Ipk, tst, tpk, pts, label: m.label || `Motor In ${sepOf(+In.toFixed(1), out)} A, Ist ${sepOf(kst, out)}·In / ${sepOf(tst, out)} s` };
 }
 
 /** Ik dikey çizgileri (A): [{I, label, key}] */
 export function ikLines({ Ikmax = null, Ikmin = null, extra = [] } = {}) {
   const out = [];
-  const fmt = (I) => (I >= 1000 ? `${+(I / 1000).toFixed(2)} kA` : `${Math.round(I)} A`);
-  if (num(Ikmax, 0) > 0) out.push({ key: 'max', I: +Ikmax, label: `Ik maks ${fmt(+Ikmax)}` });
-  if (num(Ikmin, 0) > 0) out.push({ key: 'min', I: +Ikmin, label: `Ik min ${fmt(+Ikmin)}` });
+  const fmt = (I) => (I >= 1000 ? `${sepOf(+(I / 1000).toFixed(2), true)} kA` : `${Math.round(I)} A`);
+  if (num(Ikmax, 0) > 0) out.push({ key: 'max', I: +Ikmax, label: `${tOut('Ik maks')} ${fmt(+Ikmax)}` });
+  if (num(Ikmin, 0) > 0) out.push({ key: 'min', I: +Ikmin, label: `${tOut('Ik min')} ${fmt(+Ikmin)}` });
   for (const e of extra || []) if (num(e.I, 0) > 0) out.push({ key: e.key || 'x', I: +e.I, label: e.label || fmt(+e.I) });
   return out;
 }

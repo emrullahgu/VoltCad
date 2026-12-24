@@ -3,9 +3,21 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { polesFromSpeed, buildMotorModel, normalizeMotorDyn, normalizeMdSettings, simulateStart, loadTorqueFn, theveninProvider, endSpeed } from '../src/net/motordyn.js';
 import { motorData } from '../src/net/motorstart.js';
-import { tempFactor } from '../src/dc/battery.js';
+import { tempFactor, sizeBattery } from '../src/dc/battery.js';
+import { runBattery, defaultState } from '../src/dc/study.js';
+import { rateCable } from '../src/mvcable/iec60287.js';
+import { ieee80 } from '../src/earthgrid.js';
+import { analyze, normalizeState } from '../src/harmonics.js';
 import { busbarForces } from '../src/busbar-calc.js';
-import { coordinate } from '../src/mvprot.js';
+import { coordinate, chartModel } from '../src/mvprot.js';
+import { tccChartModel } from '../src/tcc/chart.js';
+import { simulateCycle, agingChartSvg, SAMPLE_PROFILE } from '../src/net/txaging.js';
+import * as i18n from '../src/i18n.js';
+import fs from 'node:fs';
+import { buildNetModel } from '../src/net/model.js';
+import { buildNetGraph } from '../src/netgraph.js';
+import { simulateFault, faultCsv, inOutLang } from '../src/net/faultsim.js';
+import { newPanel } from '../src/panel.js';
 import { networkLosses } from '../src/losses.js';
 import { fromLfNetwork, solveUnbalanced } from '../src/net/unbal.js';
 import { solveLoadFlow } from '../src/net/loadflow.js';
@@ -106,4 +118,90 @@ test('yük akışı (süpürme ve Y-bus): rastgele gözlü, dengesiz, iki kaynak
       }
     }
   }
+});
+
+const C240 = { cores: 1, mat: 'Cu', S: 240, dc: 18.4, R20: 0.0754, ks: 1, kp: 1, ins: 'XLPE', ti: 6.9, screen: { mat: 'Cu', type: 'wire', A: 25, t: 0.8 }, t3: 2.5, jacket: 'PE', U0: 12, U: 20 };
+test('üçgen dizilişte tepe kablo toprağın üstünde kalıyorsa gerekçeyle reddedilir (T4 = NaN, I = 0 değil)', () => {
+  for (const inst of [{ install: 'duct', ductDi: 180, ductDo: 200, s: 200, L: 0.2 }, { install: 'ground', s: 500, L: 0.3 }]) {
+    const r = rateCable(C240, { formation: 'trefoil', bonding: 'both', rhoSoil: 1, theta0: 20, ...inst });
+    assert.equal(r.ok, false); assert.ok(r.errors.some((e) => /tepe kablo/.test(e)), r.errors.join());
+  }
+  for (const inst of [{ install: 'ground', L: 0.7 }, { install: 'ground', s: 500, L: 0.35 }, { install: 'duct', ductDi: 180, ductDo: 200, s: 200, L: 0.8 }]) {
+    const r = rateCable(C240, { formation: 'trefoil', bonding: 'both', rhoSoil: 1, theta0: 20, ...inst });
+    assert.ok(r.ok && r.I > 0 && Number.isFinite(r.T4), JSON.stringify([inst, r.errors, r.I, r.T4]));
+  }
+});
+
+test('topraklama ağı: denklem aralığı dışında GPR > UTp iken "güvenli" denmez', () => {
+  // h = 3 m > 2,5 m: Em denklemi aralık dışı; GPR yalnız Edokunma'nın altında
+  const o = { rho: 100, rhoS: 5000, hs: 0.2, Lx: 70, Ly: 70, mode: 'D', D: 7, h: 3, d: 0.01, nR: 0, ts: 0.5, tf: 0.5, IG: 600 };
+  const a = ieee80(o);
+  assert.ok(a.ok && a.rangeEm === false && a.checks.gpr && a.safe, 'UTp yokken GPR ≤ Edokunma yeter');
+  const b = ieee80({ ...o, UTp: (a.GPR + a.Em) / 2 });
+  assert.ok(b.checks.etty && !b.checks.ettyGpr, 'örnek: Em ≤ UTp < GPR');
+  assert.equal(b.safe, false); assert.equal(b.undetermined, true);
+  assert.equal(ieee80({ ...o, UTp: a.GPR + 1 }).safe, true);
+});
+
+test('harmonik: IL, f ve PLL-R için 0 sessizce varsayılana dönmez', () => {
+  for (const k of ['IL', 'f', 'PLLR']) for (const v of [0, '0', '0,0', -1]) {
+    const r = analyze(normalizeState({ [k]: v }));
+    assert.ok(r.errors.some((e) => e.startsWith(k === 'PLLR' ? 'PLL-R' : k)), `${k} = ${v}: ${r.errors.join()}`);
+  }
+  assert.deepEqual(analyze(normalizeState({ IL: '', f: 50, PLLR: '' })).errors, []);
+});
+
+test('akü: Tt ≤ 0 ve negatif rastgele yük reddedilir; boş / sıfır rastgele yük geçerlidir', () => {
+  const p = { chem: 'PbA-VRLA', periods: [{ A: 50, M: 60 }], n: 55 };
+  assert.ok(sizeBattery({ ...p, random: { A: 0, M: 1 } }).ok);
+  for (const x of [{ Tt: 0 }, { Tt: -1 }, { random: { A: -20, M: 1 } }]) assert.equal(sizeBattery({ ...p, ...x }).ok, false, JSON.stringify(x));
+  const st = defaultState();
+  assert.ok(runBattery(st).batt.ok, 'varsayılan durum');
+  st.batt.random = { A: -20, M: 1 };
+  const r = runBattery(st);
+  assert.equal(r.batt.ok, false); assert.ok(r.issues.some((i) => i.code === 'DC.BAT.INPUT'));
+});
+
+/** Dağıtılan İngilizce katalog (birleşik) */
+function loadEn() {
+  const dir = new URL('../src/locales/en/', import.meta.url);
+  const cat = {};
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json') && !x.startsWith('_'))) Object.assign(cat, JSON.parse(fs.readFileSync(new URL(f, dir), 'utf8')));
+  i18n.addCatalog('en', cat);
+}
+
+test('grafik çıktıları belgenin dilinde: KORUMA ve TCC açıklamaları, yaşlanma eksen yazısı, sayı ayırıcısı', async () => {
+  loadEn();
+  const pts = '100; 10\n1000; 0,1', ptsMin = '80; 10\n800; 0,1';
+  const st = { Ubase: 0.4, cti: 0.3, devices: [
+    { id: 'a', kind: 'relay', name: 'R1', U: 34.5, ph: { I1: { on: true, mode: 'idmt', curve: 'IEC-SI', Is: 50, tms: 0.2 } }, e: { I1: { on: true, Is: 10, t: 0.5 } } },
+    { id: 'b', kind: 'fuse', name: 'F1', U: 34.5, ptsMax: pts, ptsMin }], pairs: { b: { Imax: 900 } } };
+  const tcc = { Un: 400, devices: [], overlays: [{ id: 'k', type: 'cable', S: 95, mat: 'Cu', ins: 'PVC' }, { id: 'm', type: 'motor', In: 65.5, kst: 6.5, tst: 5 }], Ik: { max: 12340, min: 900 } };
+  const texts = () => { const m = chartModel(st), q = tccChartModel(tcc); return [...m.legend, ...m.vlines, ...q.legend, ...q.vlines].map((x) => x.label).join(' | '); };
+  const age = simulateCycle({ profile: SAMPLE_PROFILE, ambient: 20, params: { R: 8, dThetaOr: 50, dThetaHr: 23 } });
+  assert.match(texts(), /kesikli: toprak.*kesikli: en erken.*Ik maks F1.*Kablo 95.*65,5 A.*12,34 kA/);
+  assert.match(agingChartSvg(age), />saat</);
+  i18n.setOutLang('en');
+  try {
+    assert.match(texts(), /34\.5 kV.*dashed: earth.*dashed: earliest.*Ik max F1.*Cable 95.*65\.5 A.*Ik max 12\.34 kA/);
+    assert.doesNotMatch(texts(), /kesikli|maks|Kablo|\d,\d/);
+    assert.match(agingChartSvg(age), />hour</);
+  } finally { i18n.setOutLang(null); }
+});
+
+test('ARIZASIM CSV: simülasyon iletileri de çıktı dilinde (arayüz dili karışmaz)', () => {
+  loadEn();
+  const p = Object.assign(newPanel(), { name: 'DB', feeder: { L: 5, S: 25, mat: 'Cu' }, mainKind: 'MCCB', mainIn: 63, mainIix: 10,
+    circuits: [{ no: '1', desc: 'C1', kind: 'priz', phase: 'L1', P: 2, cos: 0.9, L: 20, S: 2.5, Spe: 2.5, cable: 'NYY', curve: 'B', In: 16 }] });
+  const project = { list: [p], source: { SkQ: 500, Sr: 630, uk: 6, Pk: 6.5, Ur: 400 } };
+  const M = buildNetModel({ project, graph: buildNetGraph(null, project), net: { system: 'TN-S' } });
+  const node = [...M.nodes.values()].find((n) => n.kind === 'load').id;
+  const run = () => simulateFault(M, node, { project });
+  i18n.setOutLang('en');
+  try {
+    const csv = faultCsv(M, inOutLang(run));
+    assert.match(csv, /Fault cleared|Fault:/i);
+    assert.doesNotMatch(csv, /Arıza|açar|açabilir|açmaz|maks|en geç|seçici/, csv); // şalter ve mod adları modelden gelir
+    assert.match(run().cases[1].timeline[0].text, /^Arıza: Ik1 min \(faz-toprak/, 'diyalog arayüz dilinde kalır');
+  } finally { i18n.setOutLang(null); }
 });

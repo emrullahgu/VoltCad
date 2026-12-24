@@ -285,7 +285,7 @@ export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null,
     const bus = dgBus(M, n.id);
     const Sr = pos(n.params?.Sr);
     const pf = clamp(cfg.pf, 0.1, 1, 1);
-    const row = { id: n.id, name: n.name, kind: n.srcKind, kindLabel: SOURCE_KINDS[n.srcKind], on: cfg.on, Sr, U: sc?.U ?? pos(n.params?.Ur) ?? 400, conn: cfg.conn, pf, q: cfg.q, bess: n.srcKind === 'storage' ? cfg.bess : null, bus, busName: bus ? M.nodes.get(bus)?.name : null, Pmax: Sr ? Math.min(pos(cfg.P) ?? Sr * pf, Sr) : null, Ir: sc?.Ir ?? null, k: sc?.k ?? null, Ilim: sc?.Ilim ?? null, single: !!sc?.single, U0: sc?.U0 ?? null, scNote: sc?.note || '' };
+    const row = { id: n.id, name: n.name, kind: n.srcKind, kindLabel: SOURCE_KINDS[n.srcKind], on: cfg.on, Sr, U: sc?.U ?? pos(n.params?.Ur) ?? 400, conn: cfg.conn, pf, q: cfg.q, bess: n.srcKind === 'storage' ? cfg.bess : null, bus, busName: bus ? M.nodes.get(bus)?.name : null, Pmax: Sr ? Math.min(pos(cfg.P) ?? Sr * pf, Sr * pf) : null, Ir: sc?.Ir ?? null, k: sc?.k ?? null, Ilim: sc?.Ilim ?? null, single: !!sc?.single, U0: sc?.U0 ?? null, scNote: sc?.note || '' };
     A.dg.push(row);
     if (!Sr) issue('GEN.INPUT', t('{name}: Sr (kVA) girilmemiş — üretim ve kısa devre katkısı hesaplanamadı', { name: n.name }), [n.id]);
     else if (pos(cfg.P) && cfg.P > Sr + 1e-9) issue('GEN.INPUT', t('{name}: ayarlanan P = {P} kW > Sr = {Sr} kVA — Sr ile sınırlandı', { name: n.name, P: nf(cfg.P, 1), Sr: nf(Sr, 1) }), [n.id], { severity: 'warning' });

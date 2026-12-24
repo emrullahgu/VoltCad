@@ -118,13 +118,15 @@ export function loadFundamental(L, Un) {
 /** Boş alan "girilmedi" demektir; dolu ama okunamayan ya da aralık dışı değer sessizce varsayılana çevrilmez */
 const blank = (v) => v == null || (typeof v === 'string' && v.trim() === '');
 const badField = (v, ok) => { if (blank(v)) return false; const x = num(v); return !(Number.isFinite(x) && ok(x)); };
-const nonNeg = (x) => x >= 0;
+const nonNeg = (x) => x >= 0, positive = (x) => x > 0;
 /** İsteğe bağlı ağ / trafo alanlarının girdi hataları (ileti dizisi) */
 export function fieldErrors(st) {
   const out = [];
   const chk = (key, field) => { if (badField(st?.[key], nonNeg)) out.push(tl(N_('{field}: okunamayan ya da negatif değer ("{v}")'), { field, v: String(st[key]) })); };
   if (st?.src !== 'sk') chk('SkQ', 'S"kQ [MVA]');
-  chk('RX', 'R/X'); chk('Qc', 'Qc [kVAr]'); chk('p', 'p [%]'); chk('IL', 'IL [A]'); chk('f', 'f [Hz]'); chk('PECR', 'PEC-R'); chk('PLLR', 'PLL-R');
+  chk('RX', 'R/X'); chk('Qc', 'Qc [kVAr]'); chk('p', 'p [%]'); chk('PECR', 'PEC-R');
+  // sıfırın anlamı olmayan alanlar: 0 da sessizce 50 Hz / I1 / 1 + PEC-R sayılmaz
+  for (const [key, field] of [['IL', 'IL [A]'], ['f', 'f [Hz]'], ['PLLR', 'PLL-R']]) if (badField(st?.[key], positive)) out.push(tl(N_('{field}: 0\'dan büyük bir sayı olmalı (girilen "{v}")'), { field, v: String(st[key]) }));
   return out;
 }
 
@@ -291,7 +293,7 @@ export const DEFAULTS = {
 /** Varsayılanları tamamlar (aynı nesne korunur) */
 export function normalizeState(st) {
   for (const [k, v] of Object.entries(DEFAULTS)) if (!(k in st)) st[k] = structuredClone(v);
-  if (!Array.isArray(st.loads)) st.loads = [];
+  st.loads = Array.isArray(st.loads) ? (st.loads.every((L) => L && typeof L === 'object') ? st.loads : st.loads.filter((L) => L && typeof L === 'object')) : [];
   for (const L of st.loads) { L.pct = L.pct && typeof L.pct === 'object' ? L.pct : {}; if (!L.spec) L.spec = 'table'; if (!L.mode) L.mode = 'I'; }
   return st;
 }

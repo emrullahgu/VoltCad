@@ -311,6 +311,11 @@ function buildCtx(cable, inst0) {
     const Dod = install === 'duct' ? ductDims({ g, inst }).Do : g.De;
     const rMm = Math.max(g.De, Dod) / 2;
     if (!(num(inst.L) * 1000 > rMm)) errors.push(t('Gömme derinliği L ({L} m) kablo/boru yarıçapından ({rMm} mm) büyük olmalı — birim (m) denetlenmeli', { L: inst.L, rMm: rMm.toFixed(1) }));
+    else if (formation === 'trefoil') {
+      // L grup ekseninin derinliğidir: tepe kablo s/√3 daha yukarıdadır ve o da bütünüyle toprak altında kalmalı (yoksa u < 1, T4 tanımsız)
+      const top = Math.max(spacingMm({ g, inst, install }), 2 * rMm) / Math.sqrt(3);
+      if (!(num(inst.L) * 1000 - top > rMm)) errors.push(t('Üçgen dizilişte tepe kablo toprak yüzeyinin üstünde kalıyor: L ({L} m) en az {min} mm olmalı (s/√3 + yarıçap)', { L: inst.L, min: (top + rMm).toFixed(0) }));
+    }
   }
   return { inst, g, ins, jk, f, three, formation, thetaMax, theta0, install, errors };
 }

@@ -48,5 +48,14 @@
   "Kademelendirme aralığı CTI geçersiz ({v}) — 0,3 s ile hesaplandı": "The grading margin CTI is invalid ({v}) — 0.3 s was used",
   "Yük faktörü {k} = {girilen} 0…1 aralığında değil — {v} ile hesaplandı": "Load factor {k} = {girilen} is outside 0…1 — {v} was used",
   "Yük profilinde geçerli satır yok — LF = {LF}, k = {k} ile hesaplandı": "The load profile has no valid row — LF = {LF}, k = {k} were used",
-  "{v1}: transformatör tanımı kullanılamadı ({message}) — dal açık kabul edildi, beslediği kısım hesaplanmadı": "{v1}: the transformer definition could not be used ({message}) — the branch was treated as open and the part it feeds was not calculated"
+  "{v1}: transformatör tanımı kullanılamadı ({message}) — dal açık kabul edildi, beslediği kısım hesaplanmadı": "{v1}: the transformer definition could not be used ({message}) — the branch was treated as open and the part it feeds was not calculated",
+  "Rastgele yükün akımı negatif olamaz": "The random load current cannot be negative",
+  "{field}: 0'dan büyük bir sayı olmalı (girilen \"{v}\")": "{field}: must be a number greater than 0 (entered \"{v}\")",
+  "Üçgen dizilişte tepe kablo toprak yüzeyinin üstünde kalıyor: L ({L} m) en az {min} mm olmalı (s/√3 + yarıçap)": "In trefoil formation the top cable would lie above the ground surface: L ({L} m) must be at least {min} mm (s/√3 + radius)",
+  "Ik maks": "Ik max",
+  "Ik min": "Ik min",
+  "Ik1 (toprak)": "Ik1 (earth)",
+  " — kesikli: toprak": " — dashed: earth",
+  " — kesikli: en erken": " — dashed: earliest",
+  "saat": "hour"
 }

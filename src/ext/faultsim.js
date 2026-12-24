@@ -14,13 +14,13 @@ import { buildNetGraph, nodeOfEntity, resolveTarget, simulateOpen } from '../net
 import { buildNetModel, resolveBus, netLabel } from '../net/model.js';
 import { modesOf, NORMAL_MODE } from '../net/opmodes.js';
 import {
-  FAULTSIM_KEY, FAULT_CASES, FAULT_CASE_KEYS, normalizeFaultSettings, prepareFaultSim, simulateFault, scanFaults, faultCsv, scanCsv,
+  FAULTSIM_KEY, FAULT_CASES, FAULT_CASE_KEYS, normalizeFaultSettings, prepareFaultSim, simulateFault, scanFaults, faultCsv, scanCsv, inOutLang,
   fmtA, fmtT, PRESET_NOTE,
 } from '../net/faultsim.js';
 import { registerFaultPack } from '../rules/faultsim.js';
 import { SEVERITY_TR } from '../rules.js';
 import { lookup as catLookup } from './catalog.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, getLang, getOutLang } from '../i18n.js';
 // src/ext/impact.js tembel yüklenir (kaplama): statik içe aktarma onu bu dosyadan önce çalıştırıp menü / kanca kayıt
 // sırasını değiştirirdi (main.js src/ext/*.js'i alfabetik yükler).
 
@@ -319,7 +319,7 @@ async function simDialog() {
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
         h('button', { class: 'btn', type: 'button', disabled: !c?.timeline?.length, title: t('Olayları sırayla oynat: açmalar çizimde kaplamaya eklenir'), onclick: () => { end(); animate(c); } }, t('Canlandır')),
         h('button', { class: 'btn', type: 'button', disabled: !c?.first, onclick: () => { guard(() => showOverlay(c.trips)); end(); } }, t('Çizimde göster')),
-        h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase(H)}_ariza.csv`, faultCsv(C.M, R)) }, 'CSV'),
+        h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase(H)}_ariza.csv`, faultCsv(C.M, inOutLang(() => simulateFault(C.M, FS.node, { ...simOptions(C, modeOf(C.M)), I: FS.I })))) }, 'CSV'),
         h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(scanDialog); } }, t('Ağı tara')),
         h('label', { title: t('Ağ taraması bulgularını kural denetimine (MESAJLAR) kat') }, h('input', { type: 'checkbox', checked: st.rule, onchange: (e) => saveSettings({ ...settings(), rule: e.target.checked }) }), t(' Kural denetimine kat')),
         h('span', { style: 'flex:1' }),
@@ -341,10 +341,12 @@ export function runScan({ drawing = false } = {}) {
   FS.scan = S; FS.scanSig = sig;
   return { S, C };
 }
+/** CSV için tarama: çıktı dili arayüz dilinden farklıysa bulgular o dilde yeniden üretilir */
+const scanOut = (C, S) => (getOutLang() === getLang() ? S : inOutLang(() => scanFaults(C.M, { ctx: prepareFaultSim(C.M, simOptions(C, modeOf(C.M))) })));
 async function exportScan() {
   const H = getHost();
   const { S, C } = runScan();
-  return saveCsv(H, `${fileBase(H)}_ariza_taramasi.csv`, scanCsv(C.M, S));
+  return saveCsv(H, `${fileBase(H)}_ariza_taramasi.csv`, scanCsv(C.M, scanOut(C, S)));
 }
 
 async function scanDialog() {
@@ -367,7 +369,7 @@ async function scanDialog() {
         : h('p', {}, t('Tüm taranan noktalarda yalnız en yakın koruma açıyor (seçici).')),
       h('p', { class: 'note' }, t('Bulgular: {n} (ARIZA.SECICILIK, ARIZA.ACMAYOK, ARIZA.VERI). "Kural denetimine kat" açıksa MESAJLAR paletinde de görünür.', { n: S.findings.length })),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase(H)}_ariza_taramasi.csv`, scanCsv(C.M, S)) }, 'CSV'),
+        h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase(H)}_ariza_taramasi.csv`, scanCsv(C.M, scanOut(C, S))) }, 'CSV'),
         h('button', { class: 'btn', type: 'button', onclick: () => { end(); H.editor?.run?.('messages'); } }, t('Mesajlar')),
         h('span', { style: 'flex:1' }),
         h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: end }, t('Kapat'))));

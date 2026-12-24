@@ -20,6 +20,8 @@
 
 **Kabuller:** CTI varsayılanı 0,3 s ve mıknatıslanma ani akımı 12·Ir / 0,1 s yeni trafoda proje kabulüdür (etiketli; üretici verisiyle değiştirin). Üst cihaz için en erken, alt cihaz için en geç açma süresi kullanılır; röle/kesici toleransları, kesici açma süresi ve AT doyması CTI içinde kabul edilir. Dyn çarpanlarında AG faz-toprak arıza akımı kullanıcı girdisidir.
 
+Grafik açıklamaları ve sayı ayırıcısı belgenin çıktı dilindedir.
+
 **Sınırlamalar:** Yön, mesafe, diferansiyel, gerilim bağımlı (51V) ve negatif bileşen kademeleri yoktur; reset (geri dönüş) karakteristiği ve değişken akımda integral (C37.112 denklem 3) modellenmez; YNyn/Dd vb. bağlantılarda faz-faz/faz-toprak katsayıları uygulanmaz; motor katkısı ve arıza akımı azalması dikkate alınmaz. Türk yönetmeliklerine özel bir sınır kodlanmamıştır.
 
 **Doğrulama kaynakları**

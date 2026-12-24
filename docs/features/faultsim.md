@@ -107,6 +107,7 @@ Normalleştirme bilinmeyen alanları atar; Δt 0…2 s; bilinmeyen durum adları
 
 ## Kabuller ve sınırlar
 
+- CSV çıktısının ileti metinleri belgenin çıktı dilinde yeniden üretilir; şalter ve işletme modu adları ağ modelinden geldiği gibi yazılır.
 - **Radyal akım kabulü**: yol üzerindeki her cihazdan arıza akımının tamamı geçer. Paralel kaynak, motor ve evirici katkısında üst
   cihazların gerçek akımı daha küçüktür; bu kabul onları daha hızlı açtırır (seçicilik açısından güvenli taraf). Çok kaynaklı adada not düşülür.
 - Gözlü (ring) ya da paralel işletmede ilk yol kaynaktan genişlik öncelikli ağaç yoludur; diğer yollar ancak ilk yolun açmasından
