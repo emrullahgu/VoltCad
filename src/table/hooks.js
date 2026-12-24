@@ -17,11 +17,22 @@ registerPrimFilter((e, prims, doc) => {
   tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, out);
   return out;
 });
+const mirrored = (e) => (e.xScale ?? 1) * (e.yScale ?? 1) < 0 && !(e.extrusionDirection?.z < 0) && !((e.columnCount || 1) > 1 || (e.rowCount || 1) > 1);
+/** AYNALA: tablo aynalanmış yerine geçer ama yazılar ve sütun sırası okunur kalır (AutoCAD gibi) */
+function unmirror(e) {
+  const W = tableWidth(e._tbl), H = tableHeight(e._tbl) * (e._tbl.up ? -1 : 1), m = tableMatrix(e), r = e.rotation || 0, sx = Math.abs(e.xScale ?? 1), sy = Math.abs(e.yScale ?? 1);
+  // aynalı dikdörtgenin köşesi: aynı yönde okunursa öteki yatay kenar, 180° dönük okunursa öteki düşey kenar
+  const flipX = (e.xScale ?? 1) < 0, dir = r + (flipX ? Math.PI : 0), back = Math.cos(dir) < -1e-9 || (Math.abs(Math.cos(dir)) <= 1e-9 && Math.sin(dir) < 0);
+  const [x, y] = back ? [W, 0] : [0, -H], a = back ? dir + Math.PI : dir;
+  e.insertionPoint = { ...e.insertionPoint, x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5] };
+  e.xScale = sx; e.yScale = sy; e.rotation = Math.atan2(Math.sin(a), Math.cos(a));
+}
 registerTxHook({
   before(doc, changes) {
     for (const c of changes) {
       const a = c.after;
       if (!isTable(a)) continue;
+      if (mirrored(a) && !(c.before && mirrored(c.before))) unmirror(a);
       if (doc.blocks.has(a.name) && a.name !== PREVIEW && (!c.before || (same(c.before._tbl, a._tbl) && c.before.name === a.name))) continue;
       if (doc.blocks.has(a.name) && c.before && same(c.before._tbl, a._tbl)) continue; // yalnız blok adı değişti (ör. yeniden adlandırma)
       refreshTable(doc, a);
@@ -41,13 +52,15 @@ registerNativeHook({
   load: (doc, d) => {
     delete doc.tableStyles; delete doc._tblSrc;
     if (d?.tbl && typeof d.tbl === 'object') { const tbl = {}; for (const [n, s] of Object.entries(d.tbl)) tbl[n] = normalizeTableStyle(s, n); if (Object.keys(tbl).length) { doc.tableStyles = { cur: String(d.cur || 'Standard'), tbl }; styleTable(doc); } }
-    for (const it of doc.items.values()) if (it.e._tbl) { const T = sanitizeTable(it.e._tbl); if (T) it.e._tbl = T; else delete it.e._tbl; }
+    const clean = (e) => { if (e?._tbl) { const T = sanitizeTable(e._tbl); if (T) e._tbl = T; else delete e._tbl; } };
+    for (const it of doc.items.values()) clean(it.e);
+    for (const L of doc.layouts || []) (L.entities || []).forEach(clean);
     pruneTableBlocks(doc, new Set(doc.blocks.keys())); // önizleme / artık bloklar
   },
 });
 if (!(EXT.collabFields || []).some((x) => x.key === 'tablestyles')) registerCollabField({ key: 'tablestyles', label: t('Tablo stilleri') });
 registerLoadHook((db, doc) => { loadTables(db, doc); mergeXdataStyles(doc); });
-registerXdataField({ key: '_tbl', label: t('Tablo verisi'), get: () => '', set() {}, items: tableXdata, load: tableFromXdata });
+registerXdataField({ key: '_tbl', label: t('Tablo verisi'), inBlocks: true, get: () => '', set() {}, items: tableXdata, load: tableFromXdata });
 registerDxfWriter(writeTable);
 
 // ---------------------------------------------------------------- modeli olmayan tablo → model

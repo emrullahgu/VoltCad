@@ -541,6 +541,7 @@ function joinStage(M, ids, o, R, eps) {
 export function purgeScan(M, { keepLayers = [], keepStyles = [] } = {}) {
   const usedL = new Set(['0', 'DEFPOINTS', ...keepLayers.map(U)]);
   const usedB = new Set(), usedLt = new Set(), usedSt = new Set(['STANDARD', ...keepStyles.map(U)]);
+  for (const S of Object.values((M.tableStyles || M.src?.tableStyles)?.tbl || {})) for (const k of ['title', 'header', 'data']) if (S?.[k]?.st) usedSt.add(U(S[k].st)); // r5/tablo: tablo stilinin yazı stili
   const byUpper = new Map();
   for (const n of M.blocks.keys()) { const k = U(n); if (!byUpper.has(k)) byUpper.set(k, []); byUpper.get(k).push(n); }
   const x2 = M._x2 || M.src?._x2;

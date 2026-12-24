@@ -76,6 +76,7 @@ async function parse(name, data) {
     try { d.loadNative(o, name); } finally { registry.nativeHooks = saved; }
     const ds = o.docExt?.dimstyle;
     if (ds?.tbl) d._dimStyles = structuredClone(ds);
+    if (o.docExt?.tablestyles?.tbl) d.tableStyles = structuredClone(o.docExt.tablestyles);
     return d;
   }
   const app = H()?.app;

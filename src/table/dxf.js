@@ -9,6 +9,7 @@ import { deflateSync, inflateSync, strToU8, strFromU8 } from 'three/examples/jsm
 import { sanitizeTable, normalizeTableStyle, styleTable, tableStyleOf, isTable } from './model.js';
 import { hx, dec, up } from './scan.js';
 import { contentHash } from '../dxfident.js';
+import { voltcadXdata } from '../dxfcompat.js';
 
 const num = (v) => Number(v) || 0;
 const int = (v) => parseInt(v, 10) || 0;
@@ -103,7 +104,7 @@ function parseCell(rec, s, e, ctx) {
     delete x.blk;
     x.t = dec(text || inner || shown);
     const f = x.fd && ctx.formula?.(x.fd);
-    if (f) x.f = f;
+    if (f) { x.f = f; const p = ctx.prec?.(x.fd); if (p != null) x.dec = p; }
   }
   if (!x.fd) delete x.fd;
   return x;
@@ -127,7 +128,7 @@ export function loadTables(db, doc) {
   const syms = P.nat?.syms || {}, byBr = new Map();
   for (const b of doc.blocks.values()) if (b.handle) byBr.set(hx(b.handle), b.name);
   const blockName = (h) => (syms[h]?.[0] === 'BLOCK_RECORD' ? syms[h][1] : byBr.get(h)) || null;
-  const ctx = { styleName: (h) => names.get(h), blockName, formula: (h) => P.tblObj?.fx?.[h] };
+  const ctx = { styleName: (h) => names.get(h), blockName, formula: (h) => P.tblObj?.fx?.[h], prec: (h) => P.tblObj?.pr?.[h] };
   const conv = (e) => {
     const rec = e?.type === 'ACAD_TABLE' && P.tbl[hx(e.handle)];
     if (!rec) return null;
@@ -180,11 +181,11 @@ export function writeTable(e, owner, w) {
   return true;
 }
 
-export const XKEY = '_tbl', CHUNK = 250, MAX_CHUNKS = 48; // XDATA nesne başına 16 KB ile sınırlıdır
+export const XKEY = '_tbl', CHUNK = 250, MAX_CHUNKS = 48, ENT_CHUNKS = 40; // XDATA nesne başına 16 KB ile sınırlıdır
 const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 /** Tablo bloğunun metin özeti: başka CAD'de blok değiştirildiyse kayıtlı model geçersizdir */
-export const blockSig = (b) => contentHash({ t: (b?.entities || []).filter((x) => x.type === 'MTEXT' || x.type === 'TEXT').map((x) => dec(x.text).replace(/\s+/g, '')) });
+export const blockSig = (b) => contentHash({ t: (b?.entities || []).filter((x) => x.type === 'MTEXT' || x.type === 'TEXT').map((x) => dec(x.text).replace(/\^[ -~]/g, '').replace(/[\s^]+/g, '')) });
 /** Stil, DXF kaynağındaki TABLESTYLE'dan (kaynakta yoksa varsayılandan) farklı mı */
 export function styleChanged(doc, name) {
   const main = doc._model || doc, src = main._tblSrc, S = tableStyleOf(main, name), k = src && Object.keys(src).find((n) => up(n) === up(S.name));
@@ -209,21 +210,38 @@ export function tableChunks(doc, e) {
   const s = b64(deflateSync(strToU8(JSON.stringify({ T: e._tbl, S, ...(styleChanged(doc, S.name) ? { c: 1 } : {}), g: blockSig(doc.blocks.get(e.name)) })), { level: 9 }));
   const out = [];
   for (let i = 0; i < s.length; i += CHUNK) out.push(s.slice(i, i + CHUNK));
-  return out.length <= MAX_CHUNKS ? out : [];
+  return out.length <= MAX_CHUNKS + ENT_CHUNKS * (doc.blocks.get(e.name)?.entities?.length || 0) ? out : [];
+}
+/** Eklemeye sığmayan parçalar tablo bloğundaki nesnelerin XDATA'sına dağıtılır: blok nesnesi → [ilk parça no, parçalar]. Yazım başına bir kez kurulur. */
+const spills = new WeakMap();
+function spillOf(doc, w) {
+  let m = spills.get(w);
+  if (m) return m;
+  spills.set(w, (m = new Map()));
+  const main = doc._model || doc, see = (e) => {
+    if (!isTable(e) || keepsNative(e, w.doc, w.srcPtr)) return;
+    const L = tableChunks(main, e), E = L.length > MAX_CHUNKS ? main.blocks.get(e.name).entities : [];
+    for (let i = MAX_CHUNKS, k = 0; i < L.length; i += ENT_CHUNKS, k++) m.set(E[k], [i, L.slice(i, i + ENT_CHUNKS)]);
+  };
+  for (const it of main.items.values()) see(it.e);
+  for (const x of main.layouts || []) for (const e of x._doc ? [...x._doc.items.values()].map((i) => i.e) : x.entities || []) see(e);
+  return m;
 }
 /** VOLTCAD XDATA'sına yazılacak alanlar (registerXdataField.items) */
 export function tableXdata(e, doc, w) {
-  if (!isTable(e) || w?.inBlockDef || (w && keepsNative(e, w.doc, w.srcPtr))) return [];
+  if (w?.inBlockDef) { const s = spillOf(doc, w).get(e); return s ? s[1].map((v, i) => [`${XKEY}${s[0] + i}`, v]) : []; }
+  if (!isTable(e) || (w && keepsNative(e, w.doc, w.srcPtr))) return [];
   const L = tableChunks(doc, e);
-  return L.map((s, i) => [`${XKEY}${i}`, i ? s : `${L.length}:${s}`]);
+  return L.slice(0, MAX_CHUNKS).map((s, i) => [`${XKEY}${i}`, i ? s : `${L.length}:${s}`]);
 }
 /** XDATA → e._tbl (ve belgede olmayan stil) */
 export function tableFromXdata(e, d, doc) {
   const s0 = d.get(`${XKEY}0`);
   if (typeof s0 !== 'string' || e.type !== 'INSERT') return false;
   const m = /^(\d+):(.*)$/s.exec(s0);
-  if (!m || +m[1] > MAX_CHUNKS) return false;
+  if (!m || +m[1] > 20000) return false;
   let s = m[2];
+  if (+m[1] > MAX_CHUNKS) { d = new Map(d); for (const be of doc.blocks.get(e.name)?.entities || []) { const x = voltcadXdata(be); for (const [k, v] of x || []) if (k.startsWith(XKEY) && !d.has(k)) d.set(k, v); } }
   for (let i = 1; i < +m[1]; i++) { const x = d.get(`${XKEY}${i}`); if (typeof x !== 'string') return false; s += x; }
   let o; try { o = JSON.parse(strFromU8(inflateSync(unb64(s)))); } catch { return false; }
   const T = sanitizeTable(o?.T);

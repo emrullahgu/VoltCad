@@ -142,7 +142,7 @@ export function eachCell(T, R, fn) { holdMerges(T, () => { for (let r = R.r1; r 
 
 export const cellPlain = (x) => (x?.t ? mtextPlain(x.t) : '');
 /** Düzenleme satırında görünen metin: formül ya da düz metin */
-export const editText = (x) => x?.f || cellPlain(x);
+export const editText = (x) => { if (x?.f) return x.f; const s = cellPlain(x); return /^'?=/.test(s) ? "'" + s : s; }; // düz metin '=…' formül sanılmasın
 /** Kullanıcının yazdığı düz metin: '=' ile başlıyorsa formül, "'=" ise düz metin */
 export function setText(T, r, c, s) {
   s = String(s ?? '');
@@ -152,7 +152,7 @@ export function setText(T, r, c, s) {
   if (editText(old) === s && !old?.fd) return false;
   const x = put(T, r, c);
   delete x.f; delete x.t; delete x.fd; delete x.blk;
-  if (/^=\s*\S/.test(s)) { x.f = s.trim(); x.t = ''; } else if (s) x.t = plainToMText(s.startsWith("'=") ? s.slice(1) : s);
+  if (/^=\s*\S/.test(s)) { x.f = s.trim(); x.t = ''; } else if (s) x.t = plainToMText(/^''?=/.test(s) ? s.slice(1) : s);
   tidy(T, r, c);
   return true;
 }
@@ -164,9 +164,11 @@ export const cellRef = (r, c) => colName(c) + (r + 1);
 const NUM = /^[-+]?(\d+([.,]\d+)?|\d{1,3}(\.\d{3})+(,\d+)?|\d{1,3}(,\d{3})+(\.\d+)?|[.,]\d+)$/;
 /** 1.250 / 12,500: tek ayırıcı ve ardından tam üç hane — ondalık da binlik de olabilir */
 const AMBIG = /^[-+]?[1-9]\d{0,2}([.,])\d{3}$/;
+/** Sayı metninin boşluksuz hali: boşluk yalnız uçlarda, işaretten sonra ve binlik ayırıcı olarak (1 250,5) olabilir; "3 4" sayı değildir */
+const squash = (v) => { const s = String(v ?? '').trim().replace(/\u00a0|\u202f/g, ' ').replace(/^([-+]) +/, '$1'); return !s.includes(' ') ? s : /^[-+]?\d{1,3}( \d{3})+([.,]\d+)?$/.test(s) ? s.replace(/ /g, '') : ''; };
 /** Hücre metni → sayı (ondalık nokta ya da virgül, binlik ayırıcılı); sayı değilse null. sep: tablonun ondalık ayırıcısı (1.250 → ',' ise 1250, değilse 1,25) */
 export function parseNumber(s, sep = null) {
-  s = String(s ?? '').replace(/[\s\u00a0]/g, '');
+  s = squash(s);
   if (!NUM.test(s)) return null;
   const d = s.lastIndexOf('.'), v = s.lastIndexOf(',');
   if (d >= 0 && v >= 0) s = d > v ? s.replace(/,/g, '') : s.replace(/\./g, '').replace(',', '.');
@@ -182,7 +184,7 @@ export function decimalSep(T) {
   let comma = 0, dot = 0, weak = false;
   for (const row of T.cells) for (const x of row || []) {
     if (!x?.t || x.f) continue;
-    const s = cellPlain(x).replace(/[\s\u00a0]/g, '');
+    const s = squash(cellPlain(x));
     if (!/[.,]/.test(s) || !NUM.test(s)) continue;
     if (AMBIG.test(s)) { weak ||= s.includes(','); continue; }
     const d = s.lastIndexOf('.'), v = s.lastIndexOf(','), many = (s.match(/[.,]/g) || []).length > 1;
@@ -200,18 +202,37 @@ export function formatNumber(v, dec, sep = '.') {
 export function recalc(T) { return holdMerges(T, () => recalcNow(T)); }
 function recalcNow(T) {
   const memo = new Map(), nc = nCols(T), nr = nRows(T), sep = decimalSep(T);
-  let n = 0;
-  const value = (r, c) => {
+  let n = 0, depth = 0;
+  const read = (r, c) => {
     if (r < 0 || c < 0 || r >= nr || c >= nc) return null;
     const x = cellAt(T, r, c);
     if (!x || (covered(T, r, c))) return null;
-    if (!x.f) { const s = cellPlain(x).trim(); if (!s) return null; const v = parseNumber(s, sep); return v == null ? s : v; }
     const k = r * MAX_COLS * 4 + c;
     if (memo.has(k)) return memo.get(k);
+    if (!x.f) { const s = cellPlain(x).trim(), v = s ? parseNumber(s, sep) ?? s : null; memo.set(k, v); return v; }
+    if (depth >= 100) throw new TooDeep(r, c); // uzun zincir: önce bu hücre hesaplanır (yığın taşmaz)
     memo.set(k, FAIL); // döngü: kendine dönen başvuru hata verir
-    const v = evalOne(x.f, (q) => value(q.r, q.c), { r, c }, { rows: nr, cols: nc });
-    memo.set(k, v);
-    return v;
+    depth++;
+    try {
+      const v = evalOne(x.f, (q) => read(q.r, q.c), { r, c }, { rows: nr, cols: nc });
+      memo.set(k, v);
+      return v;
+    } catch (err) { memo.delete(k); throw err; } finally { depth--; }
+  };
+  const value = (r, c) => {
+    const work = [[r, c]], open = new Set([r * MAX_COLS * 4 + c]);
+    for (;;) {
+      const [a, b] = work.at(-1);
+      let v;
+      try { v = read(a, b); } catch (err) {
+        if (!(err instanceof TooDeep)) throw err;
+        const k = err.r * MAX_COLS * 4 + err.c;
+        if (open.has(k)) memo.set(k, FAIL); else { open.add(k); work.push([err.r, err.c]); } // yeniden aynı hücre: döngü
+        continue;
+      }
+      if (work.length === 1) return v;
+      work.pop();
+    }
   };
   for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) {
     const x = cellAt(T, r, c);
@@ -225,6 +246,7 @@ function recalcNow(T) {
 }
 const FAIL = Object.freeze({ fail: true });
 class CellError extends Error {}
+class TooDeep extends Error { constructor(r, c) { super('derin'); this.r = r; this.c = c; } }
 function evalOne(f, get, at, bounds) {
   const getCell = (...a) => { // değerlendirici (s, r, c) ile sorar
     const [, r, c] = a, v = get({ r, c });
@@ -237,7 +259,7 @@ function evalOne(f, get, at, bounds) {
       if (isErr(v)) return FAIL;
       if (v && typeof v === 'object') return FAIL;
       return v;
-    } catch (err) { if (err instanceof CellError) return FAIL; }
+    } catch (err) { if (err instanceof TooDeep) throw err; if (err instanceof CellError) return FAIL; }
   }
   return FAIL;
 }
@@ -261,8 +283,10 @@ export function shiftRefs(f, axis, at, n) {
       if (axis === 'r') ri = mv(ri, end); else ci = mv(ci, end);
       return ri == null || ci == null ? null : [ci, ri];
     };
-    const p = conv(c1, r1, c2 ? 1 : 0), q = c2 ? conv(c2, r2, 2) : null;
-    if (!p || (c2 && (!q || q[0] < p[0] || q[1] < p[1]))) return '#REF!';
+    // ters yazılmış aralık (A5:A1): kaydırılan eksende küçük uç aralığın başıdır
+    const back = !!c2 && (axis === 'r' ? +r1 > +r2 : colIx(c1) > colIx(c2)), ax = axis === 'r' ? 1 : 0;
+    const p = conv(c1, r1, c2 ? (back ? 2 : 1) : 0), q = c2 ? conv(c2, r2, back ? 1 : 2) : null;
+    if (!p || (c2 && (!q || (back ? p[ax] < q[ax] : q[ax] < p[ax])))) return '#REF!';
     return `${a1}${colName(p[0])}${a2}${p[1] + 1}${c2 ? `:${b1}${colName(q[0])}${b2}${q[1] + 1}` : ''}`;
   }))).join('');
 }
@@ -347,6 +371,7 @@ export function mergeCells(T, R, mode = 'all') {
 function mergeOne(T, X0) {
   const X = expandRange(T, X0), rs = X.r2 - X.r1 + 1, cs = X.c2 - X.c1 + 1;
   if (rs * cs < 2) return false;
+  for (let r = X.r1; r <= X.r2; r++) for (let c = X.c1; c <= X.c2; c++) if (cellAt(T, r, c)?.lk) return false; // kilitli içerik silinmez
   let keep = null;
   for (let r = X.r1; r <= X.r2 && !keep; r++) for (let c = X.c1; c <= X.c2 && !keep; c++) { const x = cellAt(T, r, c); if (x && !covered(T, r, c) && (x.t || x.f || x.blk)) keep = x; }
   const root = { ...fmtOf(cellAt(T, X.r1, X.c1)) };
@@ -499,7 +524,11 @@ export function fillRange(T, R, dir = 'down') {
     if (!dr && !dc) return;
     const src = cellAt(T, r - dr, c - dc);
     if (cellAt(T, r, c)?.lk) return;
-    setText(T, r, c, src?.f ? moveRefs(src.f, dr, dc) : cellPlain(src));
+    if (src?.f) { setText(T, r, c, moveRefs(src.f, dr, dc)); return; }
+    if (!src?.t) { setText(T, r, c, ''); return; }
+    const x = put(T, r, c); // metin içi biçim (MTEXT kodları) da taşınır
+    for (const k of ['f', 'fd', 'blk']) delete x[k];
+    x.t = src.t;
   });
 }
 /** Kopyalanan formülün göreli başvuruları (dolar işaretli olanlar sabit) */

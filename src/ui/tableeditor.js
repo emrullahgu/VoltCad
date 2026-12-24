@@ -104,7 +104,7 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
         grp(btn('↶', t('Geri al (Ctrl+Z)'), () => step(undo, redo), !undo.length), btn('↷', t('Yinele (Ctrl+Y)'), () => step(redo, undo), !redo.length)),
         grp(pick(t('Satır'), [['', t('Satır…')], ['a', t('Üste satır ekle')], ['b', t('Alta satır ekle')], ['d', t('Seçili satırları sil')]], (v) => { if (v === 'd') fail(act((z) => M.deleteRows(z, X.r1, X.r2)), t('Tabloda en az bir satır kalmalı')); else fail(act((z) => M.insertRows(z, v === 'a' ? X.r1 : X.r2 + 1, n, v === 'a' ? X.r1 : X.r2)), t('Satır eklenemedi (tablo sınırı)')); }),
           pick(t('Sütun'), [['', t('Sütun…')], ['a', t('Sola sütun ekle')], ['b', t('Sağa sütun ekle')], ['d', t('Seçili sütunları sil')]], (v) => { if (v === 'd') fail(act((z) => M.deleteCols(z, X.c1, X.c2)), t('Tabloda en az bir sütun kalmalı')); else fail(act((z) => M.insertCols(z, v === 'a' ? X.c1 : X.c2 + 1, k, v === 'a' ? X.c1 : X.c2)), t('Sütun eklenemedi (tablo sınırı)')); })),
-        grp(pick(t('Hücreleri birleştir'), [['', t('Birleştir…')], ['all', t('Tümünü birleştir')], ['row', t('Satır satır birleştir')], ['col', t('Sütun sütun birleştir')]], (v) => act((z) => M.mergeCells(z, X, v))), btn(t('Birleşimi aç'), t('Birleştirmeyi çöz'), () => act((z) => { M.unmergeCells(z, X); }), !isM)),
+        grp(pick(t('Hücreleri birleştir'), [['', t('Birleştir…')], ['all', t('Tümünü birleştir')], ['row', t('Satır satır birleştir')], ['col', t('Sütun sütun birleştir')]], (v) => { if (act((z) => M.mergeCells(z, X, v)) === false && !one) say(t('Hücre kilitli'), true); }), btn(t('Birleşimi aç'), t('Birleştirmeyi çöz'), () => act((z) => { M.unmergeCells(z, X); }), !isM)),
         grp(pick(t('Hizalama'), [['0', t('Stilden')], ...alignNames().map((a, i) => [i + 1, a])], (v) => act((z) => { M.setFormat(z, X, { al: +v || null }); }), q.al),
           pick(t('Yazı stili'), [['', t('Yazı stili…')], ['\u0000', t('Stilden')], ...[...new Set([...textStyles, q.st])].map((s) => [s, s])], (v) => act((z) => { M.setFormat(z, X, { st: v === '\u0000' ? null : v }); }), q.st),
           h('label', {}, t('Yükseklik'), numBox(t('Yazı yüksekliği (boş: stilden)'), fmt(q.h), (v) => act((z) => { M.setFormat(z, X, { h: +v > 0 ? +v : null }); }))),
@@ -179,7 +179,7 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
     wrap.addEventListener('dblclick', (e) => { if (cellOf(e)) start(); });
     const dlg = () => f.closest('dialog');
     const finish = (v) => { dlg()?.removeEventListener('cancel', onCancel); resolve(v); close(); };
-    const done = () => { commitBox(); finish(dirty ? T : null); };
+    const done = () => { commitBox(); finish(dirty && JSON.stringify(T) !== JSON.stringify(src) ? T : null); };
     const quit = () => { if (dirty && !armed) { armed = true; say(t('Kaydedilmemiş değişiklik var: atmak için yeniden İptal ya da Esc'), true); return; } finish(null); };
     const onCancel = (e) => { e.preventDefault(); quit(); };
     f.classList.add('tbl-form');
