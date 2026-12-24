@@ -132,7 +132,7 @@ export function buildPvSld(res, o = {}) {
   const xs = invCenters;
   const xMid = (xs[0] + xs[xs.length - 1]) / 2;
   ln(Math.min(...xs) - 0.6, Y.bus, Math.max(...xs) + 0.6, Y.bus);
-  tx(Math.max(...xs) + 0.9, Y.bus - 0.05, tOut('FV AC dağıtım panosu · {v}', { v: ac.ph === 1 ? '230 V' : `${f(ac.U ?? 400, 0)} V 3F` }), th);
+  tx(Math.max(...xs) + 0.9, Y.bus - 0.05, tOut('FV AC dağıtım panosu · {v}', { v: ac.ph === 1 ? `${f(ac.U0 ?? 230, 0)} V` : `${f(ac.U ?? 400, 0)} V 3F` }), th);
   ln(xMid, Y.bus, xMid, Y.main + 0.5);
   ins('brk', xMid, Y.main);
   lines(xMid + 0.35, Y.main + 0.1, [tOut('Ana kesici {v}', { v: ac.mainIn != null ? f(ac.mainIn, 0) + ' A' : '? A' }), ac.Itot != null ? `ΣI ${f(ac.Itot, 1)} A` : null]);
@@ -156,7 +156,7 @@ export function buildPvSld(res, o = {}) {
   // not
   lines(0, Y.grid - 1.4, [
     tOut('Kablo kesitleri ve koruma değerleri GESDC hesabından (IEC 62548-1:2023, IEC 60364-7-712, IEC 61643-32 esaslı ön tasarım); madde numaraları ve kablo verisi doğrulanmalıdır.'),
-    tOut('Oluşturan: VoltCAD GESSLD · {v}', { v: res.ok ? tOut('denetimler uygun') : tOut('UYGUN OLMAYAN denetimler var — MESAJLAR / GESDC') }),
+    tOut('Oluşturan: VoltCAD GESSLD · {v}', { v: res.ok ? tOut('denetimler uygun') : res.ok == null ? tOut('denetim EKSİK — uygunluk kontrol edilemedi (GESDC)') : tOut('UYGUN OLMAYAN denetimler var — MESAJLAR / GESDC') }),
   ]);
   return { ents, blocks: [...blocks], bbox: { x0: bx0, y0: by0, x1: bx1, y1: by1 }, counts };
 }

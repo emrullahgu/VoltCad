@@ -99,6 +99,7 @@ export function dcSpdCheck(o = {}) {
     if (!s) return;
     const t1 = s.type === '1' || s.type === '1+2';
     if (req.type === '1') add('PVE.SPD.TYPE', t1, 'error', s.type, '1', '', { clause: SPD_REFS.type, where });
+    else if (o.sit?.lps == null && !t1) add('PVE.SPD.TYPE', null, 'unchecked', s.type, null, '', { clause: SPD_REFS.type, where }); // YKS bilinmiyor: Tip 2'nin yettiği söylenemez
     if (s.Ucpv == null) add('PVE.SPD.UCPV', null, 'unchecked', null, vocMax, 'V', { where });
     else add('PVE.SPD.UCPV', s.Ucpv >= vocMax - EPS, 'error', s.Ucpv, vocMax, 'V', { where });
     if (s.Iscpv == null) add('PVE.SPD.ISCPV', null, 'unchecked', null, isc, 'A', { where });
@@ -134,7 +135,9 @@ export function acSpdCheck(o = {}) {
   const add = (code, ok, severity, value, limit, unit, where, clause = SPD_REFS.ac) => checks.push({ code, ok, severity, value, limit, unit, where, clause });
   const one = (s, where) => {
     if (!s) return;
-    if (where === 'main' && lps === true) add('PVE.AC.SPD.TYPE', s.type === '1' || s.type === '1+2', 'error', s.type, '1', '', where);
+    const t1 = s.type === '1' || s.type === '1+2';
+    if (where === 'main' && lps === true) add('PVE.AC.SPD.TYPE', t1, 'error', s.type, '1', '', where);
+    else if (where === 'main' && lps == null && !t1) add('PVE.AC.SPD.TYPE', null, 'unchecked', s.type, null, '', where);
     if (s.Uc == null) add('PVE.AC.SPD.UC', null, 'unchecked', null, UcMin, 'V', where);
     else add('PVE.AC.SPD.UC', s.Uc >= UcMin - EPS, 'error', s.Uc, UcMin, 'V', where);
     const e = spdUpEff(s), Uw = s.Uw ?? UwDef;
@@ -146,6 +149,7 @@ export function acSpdCheck(o = {}) {
   one(spd, 'main');
   const needInv = L == null ? null : L > NEAR_LIMIT_M + EPS;
   if (needInv === true && !inv) add('PVE.AC.SPD.NEAR', false, 'warning', L, NEAR_LIMIT_M, 'm', 'inv', SPD_REFS.near);
+  if (needInv == null && !inv) add('PVE.AC.SPD.NEAR', null, 'unchecked', null, NEAR_LIMIT_M, 'm', 'inv', SPD_REFS.near);
   one(inv, 'inv');
   return { spd, inv, UcMin, Uw: UwDef, needInv, checks, reqType: lps === true ? '1' : '2' };
 }

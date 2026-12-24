@@ -121,6 +121,7 @@ export function buildInputs(s = yieldStore()) {
     try {
       const er = elecResult(design);
       if (er?.totals && Ls.dcFromElec && er.totals.loss_pct != null) { losses.dcWiring_pct = er.totals.loss_pct; losses.dcWiringSource = tOut('GESDC kablo hesabı'); }
+      else if (Ls.dcFromElec) notes.push(tOut('GESDC kablo kaybı bilinmiyor (kablo uzunluğu ya da modül gücü eksik): penceredeki DC kablo kaybı %{v} alındı', { v: f(Ls.dcWiring_pct, 1) }));
       if (er?.ac && Ls.acFromElec && er.ac.loss != null && er.ac.P > 0) { losses.acWiring_pct = (100 * er.ac.loss) / er.ac.P; losses.acWiringSource = tOut('GESDC evirici AC kablosu'); }
     } catch (err) { notes.push(tOut('GESDC kablo kaybı alınamadı: {message}', { message: err.message })); }
   }

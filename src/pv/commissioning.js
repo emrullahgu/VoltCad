@@ -225,13 +225,21 @@ export function commissioningModel(o = {}) {
     const e = expectedString(mod, s.ns, cond, d.opts);
     // ışınım girilmediyse Isc STC'ye göre değerlendirilemez (sahada G ≠ 1000) → denetlenmez
     const gKnown = cond.G != null;
+    // ölçüm sıcaklığı yoksa beklenen Voc bilinmez (25 °C sayılırsa sıcak günde bozuk string de, sağlam string de yanlış karar alır)
+    const tKnown = cond.Tmod != null || cond.Tamb != null;
     const vocDev = dev(m.voc, e.voc), iscDev = gKnown ? dev(m.isc, e.isc) : null;
     if (m.isc != null && !gKnown) e.notes.push(t('Işınım girilmedi: Isc değerlendirilmedi (G girin)'));
     const risoMin = m.risoP != null || m.risoN != null ? Math.min(m.risoP ?? Infinity, m.risoN ?? Infinity) : null;
     const st = { voc: null, isc: null, riso: null, pol: null };
-    if (vocDev != null) st.voc = Math.abs(vocDev) <= tol + EPS;
+    if (m.voc != null && !tKnown) e.notes.push(t('Ölçüm sıcaklığı girilmedi: Voc değerlendirilmedi (modül ya da ortam sıcaklığını girin)'));
+    if (vocDev != null && tKnown) st.voc = Math.abs(vocDev) <= tol + EPS;
     if (iscDev != null) st.isc = Math.abs(iscDev) <= tol + EPS;
-    if (risoMin != null) st.riso = risoMin >= iso.min - EPS && (m.testV == null || m.testV >= iso.testV - EPS);
+    if (risoMin != null) {
+      // iki kutup da ölçülmüş ve test gerilimi yazılmış olmalı; eksikse "uygun" denmez (bilinen kötü değer yine uygunsuzdur)
+      const low = risoMin < iso.min - EPS || (m.testV != null && m.testV < iso.testV - EPS);
+      st.riso = low ? false : m.risoP != null && m.risoN != null && m.testV != null ? true : null;
+      if (st.riso === null) e.notes.push(t('Yalıtım testi eksik: R+, R− ve test gerilimi birlikte girilmeden sonuç verilmez'));
+    }
     if (m.pol) st.pol = m.pol === 'ok';
     const label = `${name} — ${s.id}`;
     const key = `${d.id}|${s.id}`;

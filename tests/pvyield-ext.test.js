@@ -37,6 +37,7 @@ function setup() {
   const design = { id: 'fv-1', name: 'Çatı A', module: { ...MOD }, inverter: { ...INV, inputsPerMppt: 2 }, site: { ...SITE }, config: { ns: 18, np: 3, nInv: 1 } };
   const project = { list: [newPanel()], cur: 0, ext: {
     pvstrings: { v: 1, designs: [design], cur: 'fv-1' },
+    pvelec: { v: 1, items: { 'fv-1': { main: { L: 20 } } } }, // 3 string > 2 giriş: birleştirici kutu → ana DC kablo boyu gerekli
     pvweather: { v: 1, sets: [{ id: 'iv-1', name: 'Kurgusal yıl', data: WDATA, horizon: null }], cur: 'iv-1', seq: 1, plane: { tilt: 25, surfAz: 180, model: 'perez', albedo: 0.2, iam: 'ashrae', horizonDiffuse: false } },
   } };
   const toasts = [], blobs = [];
