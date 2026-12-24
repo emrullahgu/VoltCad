@@ -24,6 +24,7 @@ import { dependentBlocks, rebuildBlockRefs } from '../arrays.js';
 import { explodeEntity } from '../modify.js';
 import { nameOk } from '../ops.js';
 import { commitAcross } from '../multicommit.js';
+import { annoBlock, annotateInsert, syncAnnoAttribs, paperDefinition } from '../anno/insert.js'; // ek açıklamalı blok
 import { t, decimalSep } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
@@ -194,10 +195,11 @@ export function planBlock(doc, o) {
   }
   const m = translate(-base[0], -base[1]);
   const entities = ids.map((id) => { const e = clone(doc.items.get(id).e); freshIdentity(doc, e, { uid: true }); delete e._bedit; transformEntity(e, m); return e; });
+  if (o.annotative) paperDefinition(doc, entities, transformEntity); // açıklayıcı blok tanımı kâğıt mm'sindedir
   const before = doc.blocks.get(name) || null;
   // _vis (görünürlük durumları) ve sayım tablosu verisi eski nesne listesine aittir: yeni içerikle taşınmaz
   const def = { ...(before && o.redefine ? Object.fromEntries(Object.entries(before).filter(([k]) => !['_vis', '_countTable', '_countSig', 'entities', 'basePoint', 'description', 'units', 'explodable', 'scaleUniform', 'annotative'].includes(k))) : {}),
-    name, basePoint: { x: 0, y: 0, z: 0 }, entities, ...blockProps(o) };
+    name, basePoint: { x: 0, y: 0, z: 0 }, entities, ...blockProps(o.annotative && !doc.isPaper && o.units ? { ...o, units: 4 } : o) };
   const objects = o.objects || 'convert';
   const changes = [];
   let insert = null, insId = null;
@@ -207,6 +209,7 @@ export function planBlock(doc, o) {
       insertionPoint: { x: base[0], y: base[1], z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
     const at = attribsFor(def, insert);
     if (at.length) insert.attribs = at;
+    annotateInsert(doc, insert, def);
     insId = (o.newId || (() => allocId(doc)))();
     changes.push({ id: insId, before: null, after: insert });
   }
@@ -239,7 +242,7 @@ export function planInsert(doc, name, o = {}) {
   let sz = Number.isFinite(o.sz) && o.sz !== 0 ? o.sz : sx;
   if (o.uniform || blk.scaleUniform) { sy = Math.sign(sy) * Math.abs(sx); sz = Math.abs(sx); }
   let factor = 1, unitNote = '';
-  const from = srcUnits(blk.units), to = dstUnits(doc.units); // Ü5.5: INSUNITSDEFSOURCE / INSUNITSDEFTARGET
+  const from = srcUnits(blk.units), to = annoBlock(doc, blk) ? 4 : dstUnits(doc.units); // açıklayıcı blok önce kâğıt mm'sine; // Ü5.5: INSUNITSDEFSOURCE / INSUNITSDEFTARGET
   if (o.unitScale !== false && from) {
     factor = unitFactor(from, to);
     if (unitUnconverted(from, to)) unitNote = t('Blok birimi çevrilemedi, ölçek ×1');
@@ -254,6 +257,7 @@ export function planInsert(doc, name, o = {}) {
     for (const a of at) { const v = vals[a.tag] ?? vals[U(a.tag)]; if (v != null) a.text = String(v); }
     insert.attribs = at;
   }
+  annotateInsert(doc, insert, blk); // açıklayıcı blok / öznitelik: geçerli ek açıklama ölçeğinde
   if (o.explode) {
     if (blk.explodable === false) return { error: t('"{name}" bloğu parçalanamaz olarak tanımlı', { name }) };
     const parts = explodeEntity(doc, insert); // görünür öznitelik değerleri çekirdekte yazıya (TEXT) çevrilir
@@ -417,6 +421,7 @@ export function syncChanges(doc, name, o = {}) {
     if (o.keepOrphans) { const tags = new Set(fresh.map((a) => U(a.tag))); for (const a of e.attribs || []) if (a && a.type !== 'ATTDEF' && !tags.has(ren.get(U(a.tag)) || U(a.tag))) fresh.push(clone(a)); }
     const after = { ...clone(e), attribs: fresh };
     if (!fresh.length) delete after.attribs;
+    syncAnnoAttribs(after, blk);
     if (JSON.stringify(after.attribs || []) === JSON.stringify(e.attribs || [])) continue;
     out.push({ id, before: clone(e), after });
   }

@@ -9,6 +9,7 @@
 //       paper  kâğıt boyutları (yazı için {h}, MTEXT {h, w}, ölçü {txt, asz, exo?, exe?}, MLEADER {h, asz, dl, gap, bs?})
 //       scales desteklenen ölçek ADLARI (çizimin ölçek listesinden, src/scalelist.js; listede yoksa "1:N" olarak çözülür)
 //       k      geometrinin kurulduğu model/kâğıt katsayısı (model = kâğıt × k); k = N / birimMm
+//       off    ölçek başına ayrı konum (src/anno/reps.js) · att: 1 → INSERT'in yalnız öznitelikleri (src/anno/kinds.js)
 //   - Çizim ayarı: doc.annoscale = { cur, n, nFor, auto, allVis, newAnno, textH, dimTxt } (.vcad 'annoscale' belge verisi)
 //       cur     CANNOSCALE (ölçek adı)          auto   ANNOAUTOSCALE (1: ölçek değişince nesnelere eklenir)
 //       n       CANNOSCALE'in 1:N değeri (nFor = n'nin kurulduğu ad). Ölçek listesinden ad silinse / yeniden adlandırılsa /
@@ -20,6 +21,8 @@ import { isNativeML, layoutMLeader } from './mleader.js';
 import { unitToMeter } from './calc.js';
 import { tess, primsBBox, I } from './geometry.js';
 import { t } from './i18n.js';
+import { kindX, readX, writeX, isAttPaper } from './anno/kinds.js'; // ATTDEF, blok, tarama
+import { shiftToRep, addRep, sanitizeOff } from './anno/reps.js'; // ölçek başına konum
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const okN = (v) => Number.isFinite(v) && v > 0;
@@ -28,14 +31,23 @@ const near = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.a
 export const DEFAULT_CFG = Object.freeze({ cur: null, auto: 1, allVis: 1, newAnno: 0, textH: 2.5, dimTxt: 2.5 });
 
 // ============================================================ nesne türleri ve boyutlar
-/** Ek açıklamalı olabilen tür: 'text' | 'mtext' | 'dim' | 'mleader' | null (blok tabanlı / ham nesneler hariç) */
+/** Ek açıklamalı olabilen tür: 'text' | 'mtext' | 'dim' | 'mleader' | 'att' | 'insert' | 'atts' | 'hatch' | null (blok tabanlı ölçü / ham nesneler hariç) */
 export function annoKind(e) {
   if (!e || e._xf || e._pass?.raw) return null;
   if (e.type === 'TEXT') return 'text';
   if (e.type === 'MTEXT') return 'mtext';
   if (e.type === 'DIMENSION' && e._native) return 'dim';
   if (isNativeML(e)) return 'mleader';
-  return null;
+  return kindX(e);
+}
+/**
+ * Kullanıcı bu nesneyi ek açıklamalı yapabilir mi: blok başvurusu yalnız tanımı açıklayıcıysa ya da öznitelikleri varsa (öznitelikler
+ * ek açıklamalı olur). Ek açıklamalı nesnede her zaman true.
+ */
+export function annoCapable(doc, e) {
+  const k = annoKind(e);
+  if (!k || e.type !== 'INSERT' || e._anno) return !!k;
+  return !!doc?.blocks?.get(e.name)?.annotative || !!e.attribs?.length;
 }
 /** Nesne ek açıklamalı mı (geçerli _anno ve uygun tür) */
 export const isAnno = (e) => !!(e && e._anno && typeof e._anno === 'object' && annoKind(e));
@@ -58,7 +70,7 @@ export function readSizes(e) {
       if (e._ml?.kind === 'block' && +e._ml.bs > 0) s.bs = +e._ml.bs;
       return s;
     }
-    default: return null;
+    default: return readX(e, annoKind(e));
   }
 }
 
@@ -81,7 +93,7 @@ export function writeSizes(e, s, blocks = null) {
       if (s.bs != null && e._ml) e._ml.bs = s.bs;
       layoutMLeader(e, blocks);
       break;
-    default: break;
+    default: writeX(e, s, annoKind(e));
   }
   return e;
 }
@@ -194,10 +206,11 @@ export function supportsN(doc, e, N) {
   return (e._anno.scales || []).some((nm) => near(nOfName(doc, nm), N));
 }
 /** Nesneyi geçerli boyutu kâğıt boyutu sayılarak ek açıklamalı yapar (model boyutu değişmez); yapıldıysa true */
-export function makeAnno(doc, e, { k = curK(doc), scales = [cfgOf(doc).cur] } = {}) {
+export function makeAnno(doc, e, { k = curK(doc), scales = [cfgOf(doc).cur], att = false } = {}) {
   if (!annoKind(e)) return false;
+  if (att) { e._anno = { att: 1 }; if (!annoKind(e)) { delete e._anno; return false; } }
   const s = readSizes(e);
-  e._anno = { paper: scaleSizes(s, 1 / k), scales: [...new Set(scales)], k };
+  e._anno = { ...(att ? { att: 1 } : {}), paper: scaleSizes(s, 1 / k), scales: [...new Set(scales)], k };
   return true;
 }
 /** Kâğıt boyutu verilerek ek açıklamalı yapar: model = kâğıt × k (yeni nesneler) */
@@ -234,18 +247,10 @@ export function annotateNew(doc, e, { paperGiven = false } = {}) {
 }
 /** Ek açıklamayı kaldırır (model boyutu korunur) */
 export function clearAnno(e) { if (e && '_anno' in e) { delete e._anno; return true; } return false; }
-/** Ü2.10b: ölçek başına konum (AutoCAD bağlam verisi; _anno.off = [[k, dx, dy]], varsayılan temsil başta) — yazı k ölçeğindeki yerine geçer */
-function shiftTo(e, k) {
-  const of = (v) => e._anno.off.find((o) => near(o[0] / v, 1)) || e._anno.off[0];
-  const a = of(e._anno.k), b = of(k), dx = b[1] - a[1], dy = b[2] - a[2];
-  if (!dx && !dy) return;
-  const pts = e.type === 'TEXT' ? [e.startPoint, e.endPoint && (e.endPoint.x || e.endPoint.y) ? e.endPoint : null] : [e.insertionPoint];
-  for (const p of pts) if (p) { p.x += dx; p.y += dy; }
-}
 /** Kâğıt boyutlarını k katsayısıyla model boyutuna uygular */
 export function applyK(e, k, blocks = null) {
   if (!isAnno(e) || !okN(k)) return e;
-  if (e._anno.off) shiftTo(e, k);
+  if (e._anno.off) shiftToRep(e, k);
   writeSizes(e, scaleSizes(e._anno.paper, k), blocks);
   e._anno.k = k;
   return e;
@@ -253,14 +258,15 @@ export function applyK(e, k, blocks = null) {
 /** Kâğıt yüksekliğini (yazı / ölçü yazısı / MLEADER yazısı) değiştirir; diğer kâğıt boyutları orantılı. Model güncellenir. */
 export function setPaperHeight(e, h, k, blocks = null) {
   if (!isAnno(e) || !okN(h)) return false;
-  const p = e._anno.paper, key = 'txt' in p ? 'txt' : 'h';
-  const f = h / (+p[key] || h);
+  const p = e._anno.paper, f = h / (Math.abs(+p[mainKey(p)]) || h);
   e._anno.paper = annoKind(e) === 'mtext' ? { ...p, h } : scaleSizes(p, f);
   applyK(e, k, blocks);
   return true;
 }
 /** Kâğıt yüksekliği (gösterim için) */
-export function paperHeight(e) { if (!isAnno(e)) return NaN; const p = e._anno.paper; return +(p.txt ?? p.h); }
+export function paperHeight(e) { if (!isAnno(e)) return NaN; const p = e._anno.paper; return Math.abs(+p[mainKey(p)]); }
+/** Boyut nesnesinin ana değeri: ölçü yazısı, yazı yüksekliği, blok / desen ölçeği, ilk öznitelik */
+function mainKey(p) { return 'txt' in p ? 'txt' : 'h' in p ? 'h' : 's' in p ? 's' : Object.keys(p)[0]; }
 
 /** Nesnenin ölçek listesine ekler / çıkarır (en az bir ölçek kalır); değiştiyse true */
 export function addScaleTo(e, name) {
@@ -291,7 +297,7 @@ export function planCannoscale(doc, name, { auto = cfgOf(doc).auto } = {}) {
     const it = doc.items.get(id);
     if (!it || !isAnno(it.e)) continue;
     const after = clone(it.e);
-    if (auto && !supportsN(doc, after, N)) addScaleTo(after, name);
+    if (auto && !supportsN(doc, after, N) && addScaleTo(after, name)) addRep(after._anno, k);
     applyK(after, k, doc.blocks);
     if (JSON.stringify(after) !== JSON.stringify(it.e)) changes.push({ id, before: clone(it.e), after });
   }
@@ -398,15 +404,15 @@ function scaledPrims(doc, it, N) {
  * Çizim için nesne görünümü seçici (renderer.drawTo / pdf.js). Gereksizse null (hızlı yol).
  *   vpN verilmezse model alanı: ANNOALLVISIBLE = 0 iken geçerli ölçeği desteklemeyenler gizlenir.
  *   vpN verilirse pafta penceresi: pencere ölçeğini destekleyen nesne o ölçekte (görüntü dönüşümü) çizilir; desteklemeyen
- *   ANNOALLVISIBLE = 1 ise geçerli boyutunda görünür, 0 ise gizlenir.
+ *   ANNOALLVISIBLE = 1 ise geçerli boyutunda görünür, 0 ise gizlenir. vp verilirse penceresi olduğu paftanın ANNOALLVISIBLE'ı geçerlidir.
  * Dönüş işlevi (it) → it (değişmeden) | {prims, bbox} | null (gizli).
  */
-export function annoViewOf(doc, { vpN = null } = {}) {
+export function annoViewOf(doc, { vpN = null, vp = null } = {}) {
   if (!doc?.annoscale) {
     // ayar yoksa: model alanında her şey görünür; pencerede yine de pencere ölçeği uygulanır (nesne varsa)
     if (vpN == null) return null;
   }
-  const c = cfgOf(doc), N0 = curN(doc);
+  const c = cfgOf(doc), N0 = curN(doc), all = vp ? allVisOf(doc, layoutOfVp(doc, vp)) : c.allVis;
   if (vpN == null) {
     if (c.allVis) return null;
     return (it) => (!isAnno(it.e) || supportsN(doc, it.e, N0) ? it : null);
@@ -417,7 +423,7 @@ export function annoViewOf(doc, { vpN = null } = {}) {
   // (CANNOSCALE ile karşılaştırmak yerine nesnenin k'si — eski / uyumsuz k'li nesne de doğru kâğıt boyutunda çizilir)
   const fn = (it) => {
     if (!isAnno(it.e)) return it;
-    if (!supportsN(doc, it.e, vpN)) return c.allVis ? it : null;
+    if (!supportsN(doc, it.e, vpN)) return all ? it : null;
     return near(+it.e._anno.k, kv) ? it : scaledPrims(doc, it, vpN);
   };
   // uzamsal ızgara sorgusu için pay (model birimi): pencerede büyüyen nesnenin kayıtlı sınırı görünümün dışında kalsa da
@@ -429,12 +435,17 @@ export function annoViewOf(doc, { vpN = null } = {}) {
     for (const it of doc.items?.values?.() || []) {
       if (!it?.bbox || !isAnno(it.e) || !supportsN(doc, it.e, vpN)) continue;
       const g = kv / (+it.e._anno.k > 0 ? +it.e._anno.k : kOfN(doc, N0));
-      if (g > 1 + 1e-9) { const b = it.bbox; pad = Math.max(pad, (g - 1) * ((b[2] - b[0]) + (b[3] - b[1]))); }
+      const sh = (it.e._anno.off || []).reduce((m, o) => Math.max(m, Math.hypot(o[1], o[2])), 0) * 2; // ölçek başına ayrı konum
+      if (g > 1 + 1e-9 || sh) { const b = it.bbox; pad = Math.max(pad, sh + Math.max(0, g - 1) * ((b[2] - b[0]) + (b[3] - b[1]))); }
     }
     return pad;
   };
   return fn;
 }
+/** Pencerenin bulunduğu pafta kaydı (doc.layouts) */
+const layoutOfVp = (doc, vp) => (doc?.layouts || []).find((L) => L?.viewports?.includes(vp)) || null;
+/** Alanın ANNOALLVISIBLE'ı: paftanın kendi değeri (L.annoAllVis) yoksa çizimin (model) değeri */
+export const allVisOf = (doc, L = null) => (L?.annoAllVis != null ? (L.annoAllVis ? 1 : 0) : cfgOf(doc).allVis);
 /** Pafta penceresinin 1:N değeri (vp.viewHeight model birimi, vp.height kâğıt mm) */
 export const viewportN = (vp, unitMm) => (vp && vp.height > 0 && vp.viewHeight > 0 ? (vp.viewHeight * unitMm) / vp.height : NaN);
 
@@ -446,6 +457,7 @@ export function markImportedAnnotative(doc, appNamesOf) {
   for (const it of doc.items.values()) {
     const e = it.e;
     if (e._anno || !annoKind(e)) continue;
+    if (e.type === 'INSERT' || (e.type === 'HATCH' && e._pass?.objs)) continue; // blok: yalnız bağlam verisiyle; bağlamı okunmayan tarama ölçeklenirse veri kaybolurdu
     const names = appNamesOf(e) || [];
     if (!names.some((s) => String(s).toUpperCase() === 'ACADANNOTATIVE')) continue;
     makeAnno(doc, e, { k, scales: [cur] });
@@ -471,6 +483,7 @@ function xdataBase(e, doc) {
   const o = { p, s: e._anno.scales || [], c: cfgOf(doc).cur };
   const nW = okN(+e._anno.k) ? +e._anno.k * unitMmOf(doc) : curN(doc);
   o.n = round(nW);
+  if (e._anno.off?.length) o.o = e._anno.off.map(([k, x, y]) => [round(k * unitMmOf(doc)), round(x), round(y)]);
   return o;
 }
 function withMap(o, doc, names) {
@@ -491,7 +504,7 @@ export function annoXdataPart(e, k, doc) {
   if (n <= 1) return k === 0 ? s : undefined;
   if (n > ANNO_XKEYS.length) {
     if (k) return undefined;
-    const o = xdataBase(e, doc); o.s = o.s.slice(0, 1);
+    const o = xdataBase(e, doc); o.s = o.s.slice(0, 1); delete o.o;
     return asciiJson(withMap(o, doc, [...o.s, o.c]));
   }
   return k < n ? `${n}|${s.slice(k * CH, (k + 1) * CH)}` : undefined;
@@ -513,6 +526,8 @@ export function annoXdataSet(e, v, k = 0) {
   const paper = {};
   for (const [key, val] of Object.entries(o.p)) if (Number.isFinite(+val)) paper[key] = +val;
   e._anno = { paper, scales: (Array.isArray(o.s) ? o.s : []).map(String).filter(Boolean).slice(0, 200), k: 0, ...(typeof o.c === 'string' ? { _c: o.c } : {}) };
+  if (isAttPaper(paper)) e._anno.att = 1;
+  if (o.o) { const off = sanitizeOff(o.o); if (off) e._anno._o = off; }
   if (okN(+o.n)) e._anno._n = +o.n;
   if (o.m && typeof o.m === 'object') {
     const m = {};
@@ -544,6 +559,16 @@ export function finishDxfLoad(doc) {
   for (const [nm, r] of votes) { const N = okN(nOfName(doc, nm)) ? nOfName(doc, nm) : r.n; if (r.v > best && okN(N)) { cur = { nm, N }; best = r.v; } }
   if (cur) setCurRaw(doc, cur.nm, cur.N);
   const k = curK(doc), cn = cfgOf(doc).cur, N0 = curN(doc), uMm = unitMmOf(doc);
+  // blok tanımı içindekiler yazıldıkları ölçekte durur (ek açıklamalı ATTDEF eklemede kâğıt boyutunu buradan alır)
+  for (const b of doc.blocks?.values?.() || []) for (const e of b?.entities || []) {
+    const a = e?._anno;
+    if (!a || !('_c' in a || '_n' in a || a.k === 0)) continue;
+    const nW = okN(a._n) ? a._n : nOfName(doc, a._c);
+    if (!annoKind(e) || !okN(nW)) { delete e._anno; continue; }
+    if (!a.scales?.length) a.scales = [cn];
+    a.k = nW / uMm;
+    for (const x of ['_c', '_n', '_m', '_o']) delete a[x];
+  }
   for (const it of doc.items.values()) {
     const e = it.e, a = e._anno;
     if (!a) continue;
@@ -552,10 +577,11 @@ export function finishDxfLoad(doc) {
     let nW = okN(a._n) ? a._n : a._c ? nOfName(doc, a._c) : NaN;
     const hasPaper = a.paper && Object.keys(a.paper).length;
     if (!okN(nW) && hasPaper) {
-      const s = readSizes(e), key = 'txt' in a.paper ? 'txt' : 'h';
-      if (okN(+s?.[key]) && okN(+a.paper[key])) nW = (s[key] / a.paper[key]) * uMm;
+      const s = readSizes(e), key = mainKey(a.paper);
+      if (okN(s?.[key] / a.paper[key])) nW = (s[key] / a.paper[key]) * uMm;
     }
-    delete a._c; delete a._n; delete a._m;
+    if (a._o) a.off = a._o.map(([N, x, y]) => [N / uMm, x, y]);
+    delete a._c; delete a._n; delete a._m; delete a._o;
     if (!hasPaper) { a.paper = scaleSizes(readSizes(e), 1 / k); a.k = k; count++; continue; }
     // geçerli ölçeği desteklemeyen nesne yazıldığı ölçekte kalır (reconcileChanges ile aynı kural): kaydet-aç boyunu değiştirmez
     if (okN(nW) && !near(nW, N0) && !supportsN(doc, e, N0) && supportsN(doc, e, nW)) { a.k = nW / uMm; count++; continue; }

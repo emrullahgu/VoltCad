@@ -1,0 +1,50 @@
+// Ek açıklamalı bloğun eklenmesi, eşitlenmesi ve tanımlanması (saf mantık, DOM yok).
+// Kullanan: src/block/core.js, src/ext/palettes.js · belge: docs/features/annoscale.md · testler: tests/r5-annotative.test.js
+//   Açıklayıcı blok (tanım.annotative): tanım KÂĞIT mm'sindedir; eklemede ölçek = kullanıcı ölçeği × k (model = kâğıt × k).
+//   Ek açıklamalı öznitelik tanımı (ATTDEF._anno, blok açıklayıcı değil): blok geometrisi değişmez, o etiketlerin yazı yüksekliği kâğıt boyutundadır.
+import { makeAnnoFromPaper, readSizes, writeSizes, scaleSizes, curK, cfgOf } from '../annoscale.js';
+import { attBody } from './reps.js';
+
+const okN = (v) => Number.isFinite(v) && v > 0;
+const U = (s) => String(s ?? '').trim().toUpperCase();
+/** Ek açıklamalı öznitelik tanımları: ETİKET → tanımın kurulduğu k (açıklayıcı blokta boş: öznitelikler blokla ölçeklenir) */
+function attDefs(blk) {
+  const m = new Map();
+  if (!blk?.annotative) for (const d of blk?.entities || []) if (d?.type === 'ATTDEF' && okN(d._anno?.k) && !m.has(U(d.tag))) m.set(U(d.tag), d._anno.k);
+  return m;
+}
+/** Bu eklemede ek açıklama ölçeği uygulanır mı (pafta kâğıt boyutundadır) */
+export const annoBlock = (doc, blk) => !!blk?.annotative && !doc?.isPaper;
+
+/** Yeni ekleme (öznitelikleriyle, kâğıt boyutunda kurulmuş) geçerli ölçeğe getirilir; ek açıklamalı olduysa true */
+export function annotateInsert(doc, ins, blk) {
+  if (!doc || doc.isPaper || !ins) return false;
+  if (blk?.annotative) return makeAnnoFromPaper(doc, ins, readSizes(ins));
+  const defs = attDefs(blk);
+  return defs.size && ins.attribs?.length ? attAnno(ins, defs, curK(doc), [cfgOf(doc).cur]) : false;
+}
+function attAnno(ins, defs, k, scales) {
+  ins._anno = { att: 1, paper: null, scales, k };
+  const s = readSizes(ins), paper = {};
+  for (const [key, h] of Object.entries(s || {})) { const kd = defs.get(key.slice(2).replace(/#\d+$/, '')); if (kd) paper[key] = h / kd; }
+  if (!Object.keys(paper).length) { delete ins._anno; return false; }
+  ins._anno.paper = paper;
+  writeSizes(ins, scaleSizes(paper, k));
+  return true;
+}
+/** ATTSYNC: tanımdan yeniden kurulan öznitelikler (after.attribs) eklemenin kendi ölçeğine getirilir */
+export function syncAnnoAttribs(after, blk) {
+  const a = after?._anno;
+  if (!a?.att) return;
+  if (!after.attribs?.length) { delete after._anno; return; }
+  const defs = attDefs(blk);
+  if (defs.size) { if (!attAnno(after, defs, a.k, a.scales)) after._anno = a; } else a.paper = scaleSizes(readSizes({ ...after, _anno: { att: 1 } }), 1 / a.k);
+}
+
+/** BLOCK, açıklayıcı: seçilen nesneler model boyutundadır → tanım kâğıt boyutuna (1/k) indirilir; içteki nesneler ayrıca ölçeklenmez */
+export function paperDefinition(doc, entities, transform) {
+  const k = curK(doc);
+  if (doc?.isPaper || !okN(k)) return entities;
+  for (const e of entities) { delete e._anno; if (Math.abs(k - 1) > 1e-12) transform(e, [1 / k, 0, 0, 1 / k, 0, 0]); }
+  return entities;
+}

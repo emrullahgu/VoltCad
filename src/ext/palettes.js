@@ -9,6 +9,7 @@ import { ACI, nearestAci } from '../colors.js';
 import { colorProps } from '../props/common.js'; // Ü3.6: geçerli renk gerçek renk olabilir
 import { PAUSE } from '../lisp.js';
 import * as P from '../palettes.js';
+import { annoBlock, annotateInsert } from '../anno/insert.js';
 import { drawThumb } from '../hatchpalette.js';
 import { LIBRARY_PATTERNS } from '../hatchlib.js';
 import { userPatterns, lookup as patternOf } from './hatch2.js';
@@ -226,7 +227,7 @@ function startBlock(it) {
   if (r.added.length || r.layersAdded.length) (host.modelDoc || ed.doc).dirty = true; // paftada da tanımlar model belgesinde (ortak blok/katman tabloları)
   if (r.layersAdded.length) host.renderLayers();
   if (r.conflict) host.toast(t('Çizimde farklı içerikli "{name}" bloğu var; çizimdeki tanım kullanılıyor', { name: r.name }), true);
-  const f = P.unitFactor(it.block.units, ed.doc.units);
+  const f = P.unitFactor(it.block.units, annoBlock(ed.doc, ed.doc.blocks.get(r.name)) ? 4 : ed.doc.units);
   placing = { name: r.name, label: it.label, scale: it.scale * f, rotation: it.rotation, layer: it.layer,
     unitNote: f !== 1 ? ` · birim ${P.UNIT_NAMES[it.block.units]}→${P.UNIT_NAMES[ed.doc.units]} ×${fmt(f, 6)}`
       : P.unitUnconverted(it.block.units, ed.doc.units) ? t(' · birim {v}→{v2} çevrilemedi, ölçek ×1', { v: P.UNIT_NAMES[it.block.units] ?? it.block.units, v2: P.UNIT_NAMES[ed.doc.units] ?? ed.doc.units }) : '' };
@@ -249,6 +250,7 @@ registerTool('palblock', (ed) => {
         xScale: sc, yScale: sc, zScale: sc, rotation: rot + (ed.ucs?.a || 0), columnCount: 1, rowCount: 1, extrusionDirection: { x: 0, y: 0, z: 1 } };
       const at = P.attribsFor(ed.doc.blocks.get(spec.name), e);
       if (at.length) e.attribs = at;
+      annotateInsert(ed.doc, e, ed.doc.blocks.get(spec.name)); // açıklayıcı blok geçerli ölçekte
       return e;
     },
     onValue(s) {

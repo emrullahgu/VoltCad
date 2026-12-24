@@ -1029,7 +1029,7 @@ function writePass(e, owner, w, st) {
   const dyn = modified && !st.foreign && dynInsertKept(e); // u2-10a: taşınan dinamik örneğin sözlüğü (temsil verisi) kalır
   // Ü2.10b: değişen açıklamalı nesnenin bağlam verisi (ölçek listesi, ölçek başına konum) güncellenerek yazılır
   const ctx = modified && !wrapped && !st.foreign && p.objs && p.xdict ? rebuildContexts(e, w.doc, { scaleH: (n) => scaleHandles(w).get(up(n)) || null, newH: () => w.H() }) : undefined;
-  if (ctx === null) { (w.annoDrop ||= new Set()).add(normH(p.xdict)); if (e._anno || p.ctx?.na || !annoKind(e)) st.stats.annoLost = (st.stats.annoLost || 0) + 1; }
+  if (ctx === null) { (w.annoDrop ||= new Set()).add(normH(p.xdict)); if (e._anno || p.ctx?.na || p.ctx?.ins || !annoKind(e)) st.stats.annoLost = (st.stats.annoLost || 0) + 1; }
   const keep = !modified ? p : ctx ? { ...p, objs: dyn ? { ...ctx.objs, [normH(p.xdict)]: p.objs[normH(p.xdict)] } : ctx.objs } : dyn ? (ctx === null ? withoutContexts(p) : p) : null;
   if (p.objs && p.xdict && !wrapped && !st.foreign && keep && hi >= 0) {
     let has = false;

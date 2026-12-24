@@ -357,7 +357,7 @@ async function pageContent(doc, o) {
     ops.push(`q ${n(px0)} ${n(py0)} ${n(px1 - px0)} ${n(py1 - py0)} re W n`);
     curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null;
     // u2-10a: pencerede donuk / geçersiz kılınan katmanlar (katman rengi ve kalınlığı doc'tan da okunur: ikisi birlikte)
-    withVpLayers(o.layout.modelDoc, vp, () => withVpLayers(doc === o.layout.modelDoc ? null : doc, vp, () => drawDoc(o.layout.modelDoc, annoViewOf(o.layout.modelDoc, { vpN: viewportN(vp, unitMmOf(o.layout.modelDoc) / (o.unitMm > 0 ? o.unitMm : 1)) }))));
+    withVpLayers(o.layout.modelDoc, vp, () => withVpLayers(doc === o.layout.modelDoc ? null : doc, vp, () => drawDoc(o.layout.modelDoc, annoViewOf(o.layout.modelDoc, { vpN: viewportN(vp, unitMmOf(o.layout.modelDoc) / (o.unitMm > 0 ? o.unitMm : 1)), vp }))));
     closeOc();
     ops.push('Q');
     curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null; curAlpha = -1;
