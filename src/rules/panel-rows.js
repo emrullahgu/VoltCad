@@ -8,13 +8,54 @@
 // Sıra önemlidir: rowIssues çıktısındaki sırayla aynıdır.
 // Madde numaraları IEC 60364 serisine göredir (yalnız madde numarası ve kendi ifademiz; standart metni kopyalanmaz).
 import { t } from '../i18n.js';
+import { cableConflicts } from '../cabletext.js';
+
+const bad = (v) => v !== '' && v != null && !Number.isFinite(+v);
+/** Hesabı anlamsız kılan girdi: neden metni ya da null */
+export function rowDataProblem({ pn, row }) {
+  const U = row.phase === '3F' ? pn.U : pn.U1;
+  if (!(+U > 0)) return t('pano gerilimi geçersiz');
+  if (row.phase !== undefined && !['L1', 'L2', 'L3', '3F'].includes(row.phase)) return t('faz seçilmemiş');
+  for (const [k, n] of [['P', 'P'], ['cos', 'cos φ'], ['L', 'L'], ['S', 'S'], ['In', 'In']]) if (bad(row[k])) return t('{alan} sayı değil', { alan: n });
+  if (+row.P < 0 || +row.L < 0) return t('eksi güç ya da uzunluk');
+  if (row.cos != null && row.cos !== '' && !(+row.cos > 0 && +row.cos <= 1)) return t('cos φ 0 ile 1 arasında olmalı');
+  if (row.I != null && !row.busway && !(+row.S > 0)) return t('kesit girilmemiş');
+  if (row.I > 0 && !row.InUsed) return t('Ib için uygun anma akımı yok; devreyi bölün');
+  return null;
+}
+const conflictText = (q) => ({
+  mat: () => t('iletken adda {a}, hesapta {b}', { a: q.text, b: q.calc }),
+  S: () => t('kesit adda {a} mm², hesapta {b} mm²', { a: q.text, b: q.calc }),
+  Spe: () => t('koruma iletkeni adda {a} mm², hesapta {b} mm²', { a: q.text, b: q.calc }),
+  n: () => t('paralel kablo adda {a}, hesapta {b}', { a: q.text, b: q.calc }),
+}[q.key]());
+/** Kablo adı ↔ hesap uyuşmazlığı metni (yoksa '') */
+export const cableConflictText = (c) => cableConflicts(c).map(conflictText).join('; ');
 
 export const ROW_RULES = [
+  {
+    kind: 'data', code: 'PNL.DATA', severity: 'error', clause: 'IEC 60364-4-43 433.1',
+    fix: t('Devrenin eksik ya da geçersiz girdisini düzeltin'),
+    when: (x) => !!rowDataProblem(x),
+    text: (x) => t('Hesap yapılamadı: {neden}', { neden: rowDataProblem(x) }),
+  },
+  {
+    kind: 'cable', code: 'PNL.CABLE', severity: 'error', clause: 'IEC 60364-5-52 523',
+    fix: t('Kablo adını ya da hesap kesitini düzeltin: metraj ve tek hat adı, hesap kesiti kullanır'),
+    when: (x) => !x.row.busway && cableConflicts(x.row).length > 0,
+    text: (x) => t('Kablo adı "{ad}" hesapla uyuşmuyor: {fark}', { ad: x.row.cable, fark: cableConflictText(x.row) }),
+  },
+  {
+    kind: 'dup', code: 'PNL.DUPNO', severity: 'error', clause: 'IEC 60364-5-51 514.1',
+    fix: t('Devrelere pano içinde tekil numara verin'),
+    when: (x) => !x.row.virtual && x.row.no !== '' && x.row.no != null && (x.pn.circuits || []).filter((c) => String(c.no) === String(x.row.no)).length > 1,
+    text: (x) => t('{no} numaralı devre panoda birden çok', { no: x.row.no }),
+  },
   {
     kind: 'In', code: 'PNL.IN', severity: 'error', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)',
     fix: t('Anma akımı Ib\'den büyük koruma cihazı seçin ya da devreyi bölün'),
     when: (x) => !!x.row.warnIn,
-    text: (x) => t('In {InUsed} A < Ib {v1} A (In ≥ Ib sağlanmıyor)', { InUsed: x.row.InUsed, v1: x.nf(x.row.I, 1) }),
+    text: (x) => t('In {InUsed} A < Ib {v1} A (In ≥ Ib sağlanmıyor)', { InUsed: x.row.InUsed, v1: x.nf(Math.max(x.row.I, +x.row.Imax || 0), 1) }),
   },
   {
     kind: 'Iz', code: 'PNL.IZ', severity: 'error', clause: 'IEC 60364-4-43 433.1 (In ≤ Iz)',
@@ -39,6 +80,18 @@ export const ROW_RULES = [
     fix: t('Besleme ya da devre kesitini büyütün'),
     when: (x) => x.limT > 0 && x.row.cum != null && x.row.cum > x.limT + x.EPS,
     text: (x) => t('kaynaktan Σ%e {v1} > sınır %{v2}', { v1: x.nf(x.row.cum, 2), v2: x.nf(x.limT, 1) }),
+  },
+  {
+    kind: 'cumUnb', code: 'PNL.VDUNB', severity: 'error', clause: 'IEC 60364-5-52 525',
+    fix: t('Tek fazlı devreleri fazlara dağıtın ya da besleme kesitini büyütün'),
+    when: (x) => x.limT > 0 && x.row.cum != null && x.row.cum <= x.limT + x.EPS && x.row.cumMax > x.limT + x.EPS,
+    text: (x) => t('faz dengesizliğiyle kaynaktan Σ%e {v1} > sınır %{v2} (dengeli yükte {v3})', { v1: x.nf(x.row.cumMax, 2), v2: x.nf(x.limT, 1), v3: x.nf(x.row.cum, 2) }),
+  },
+  {
+    kind: 'len', code: 'PNL.LEN', severity: 'warning', warn: true, clause: 'IEC 60364-5-52 525',
+    fix: t('Hat boyunu girin ya da çizimden güncelleyin'),
+    when: (x) => +x.row.P > 0 && !(Math.abs(+x.row.L) > 0),
+    text: () => t('Hat boyu girilmedi: gerilim düşümü ve otomatik kesme devre için denetlenmedi'),
   },
   {
     kind: 'loop', code: 'PNL.LOOP', severity: 'error', clause: 'IEC 60364-4-41 411.4.4 (Zs·Ia ≤ U0)',

@@ -195,7 +195,7 @@ test('boyutlandırma: tali pano besleme hattı ve yineleme (uygula → yeniden h
   assert.equal(sub.feeder.S, fr.to.S);
   // tali panonun Ze'si yeni besleme kesitinden türetilir
   const res = computeProject(P.list, null);
-  near(res.get('TP').Ze, 0.05 + (1.2 * 40) / (56 * sub.feeder.S) * 2, 1e-9);
+  near(res.get('TP').Ze, 0.05 + Math.hypot((1.2 * 40) / (56 * sub.feeder.S) * 2, 2 * 0.08 * 40 / 1000), 1e-9);
   const R2 = dimensionProject(P, {});
   assert.equal(R2.changes.length, 0);
   assert.equal(R2.iterations, 1);

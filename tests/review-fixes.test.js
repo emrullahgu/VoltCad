@@ -97,9 +97,9 @@ test('4 — kök panoda Ze IEC 60909 faz-PE döngüsünden, I"k1min = cmin·U0/Z
   near(ra.Ik1min, 0.95 * 230 / ZeA, 1e-9);
   assert.ok(ra.rows.every((r) => r.loop)); // otomatik kesme kontrolü artık yapılıyor
   near(m.scSource.Ik1minBus, 0.95 * (400 / Math.sqrt(3)) / mag(loop), 1e-9);
-  // tali pano: üst panonun Ze'si + besleme direnci
+  // tali pano: üst panonun Ze'si + besleme döngü empedansı (R ve X)
   const rt = m.get('TP-1');
-  near(rt.Ze, ZeA + 1.2 * 30 / (56 * 16) * 2, 1e-12);
+  near(rt.Ze, ZeA + Math.hypot(1.2 * 30 / (56 * 16) * 2, 2 * 0.08 * 30 / 1000), 1e-12);
   assert.equal(rt.zeFrom, 'üst pano');
   // elle girilen Ze önceliklidir
   ana.Ze = 0.05;
