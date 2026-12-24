@@ -1,13 +1,14 @@
 // Ü4.3 (u4-plot): vektörel yazdırma — Electron ana süreç. Ayrıntı: docs/features/plot.md
 // Oluşturucu (src/plot/devices.js): desktop.call('plot', yöntem, yük)
 //   printers null                                         → [{name, displayName, isDefault, description}]
-//   print    {svg, widthMm, heightMm, printer?, copies?, title?}  → {ok: true} | hata
+//   print    {svg, widthMm, heightMm, printer?, copies?, title?}  → {ok: true} | {ok: false, canceled: true} | hata
 // SVG, src/plot/svg.js'nin ürettiği biçimde olmalıdır (betik / dış bağlantı reddedilir; gömülü resim yalnız src/raster/svgimage.js'nin data: biçiminde). Belge geçici
 // klasöre yazılan HTML olarak gizli, betiksiz (javascript:false, sandbox) bir pencerede açılır ve kâğıt ölçüsü
 // (pageSize, mikron) ile yazdırılır; yazıcı adı verilmişse sistem diyaloğu açılmaz (kullanıcı VoltCAD PLOT
 // diyaloğunda seçti), verilmemişse işletim sistemi yazdırma diyaloğu gösterilir. Ağ erişimi YOK.
 'use strict';
 const nodePath = require('node:path');
+const { t } = require('../i18n.cjs'); // çıkarıcı işareti: from 'i18n'
 
 const MAX_SVG = 128 * 1024 * 1024;
 const SVG_HEAD = '<svg xmlns="http://www.w3.org/2000/svg"';
@@ -69,6 +70,39 @@ function printOptions(req) {
   return o;
 }
 
+/** Chromium'un yazdırma nedeni → ileti */
+function printReason(reason) {
+  const s = String(reason || '');
+  if (/invalid printer|settings/i.test(s)) return t('Yazıcıya ulaşılamıyor ya da ayarları geçersiz. Yazıcının açık ve bağlı olduğunu denetleyin.');
+  return t('Yazıcı işi kabul etmedi ({reason}).', { reason: s || '?' });
+}
+/**
+ * HTML belgesini geçici dosyadan gizli, betiksiz pencerede açıp yazdırır; pencere ve geçici dosya her durumda kaldırılır
+ * (açık kalan gizli pencere programın kapanmasını engellerdi).
+ * → {ok: true} | {ok: false, canceled: true} (kullanıcı vazgeçti) | hata
+ */
+async function printHtmlFile({ BrowserWindow, fs, os, lock = () => {} }, html, options) {
+  const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'voltcad-plot-'));
+  let pw = null;
+  try {
+    const file = nodePath.join(dir, 'plot.html');
+    fs.writeFileSync(file, html, 'utf8');
+    pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } });
+    try { lock(pw.webContents); } catch { /* yok */ }
+    await pw.loadFile(file);
+    return await new Promise((resolve, reject) => {
+      pw.webContents.print(options, (ok, reason) => {
+        if (ok) resolve({ ok: true });
+        else if (/cancel/i.test(String(reason || ''))) resolve({ ok: false, canceled: true });
+        else reject(new Error(printReason(reason)));
+      });
+    });
+  } finally {
+    try { pw?.close(); } catch { /* yok */ }
+    try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* yok */ }
+  }
+}
+
 function createPlotService({ BrowserWindow, fs, os, lock = () => {}, getWin = () => null }) {
   return {
     async printers() {
@@ -79,29 +113,14 @@ function createPlotService({ BrowserWindow, fs, os, lock = () => {}, getWin = ()
     },
     async print(p) {
       const req = validatePrint(p);
-      const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'voltcad-plot-'));
-      const file = nodePath.join(dir, 'plot.html');
-      fs.writeFileSync(file, printDoc(req), 'utf8');
-      const cleanup = () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* yok */ } };
-      const pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } });
-      try { lock(pw.webContents); } catch { /* yok */ }
-      try {
-        await pw.loadFile(file);
-        return await new Promise((resolve, reject) => {
-          pw.webContents.print(printOptions(req), (ok, reason) => {
-            try { pw.close(); } catch { /* yok */ }
-            cleanup();
-            if (ok) resolve({ ok: true }); else reject(new Error(String(reason || 'yazdırma iptal edildi')));
-          });
-        });
-      } catch (err) { try { pw.close(); } catch { /* yok */ } cleanup(); throw err; }
+      return printHtmlFile({ BrowserWindow, fs, os, lock }, printDoc(req), printOptions(req));
     },
   };
 }
 
 module.exports = {
   ns: 'plot',
-  SCHEMAS, validatePrint, printDoc, printOptions, createPlotService,
+  SCHEMAS, validatePrint, printDoc, printOptions, printHtmlFile, createPlotService,
   register(ipc, ctx = {}) {
     const electron = ctx.BrowserWindow ? null : require('electron');
     let lock = () => {};

@@ -214,6 +214,9 @@ function focusWin() {
   try { if (win.isMinimized()) win.restore(); if (typeof win.show === 'function') win.show(); win.focus(); } catch { /* pencere kapanıyor */ }
 }
 
+const { createHangGuard, createErrorSink } = require('./hang.cjs');
+let hang = null, restarting = false;
+
 function createWindow() {
   const screen = require('electron').screen, dataDir = app.getPath('userData'); // screen yalnız 'ready'den sonra kullanılabilir
   const place = winstate.placeWindow(winstate.read(fs, dataDir), winstate.displaysOf(screen));
@@ -243,8 +246,13 @@ function createWindow() {
   win.webContents.on('render-process-gone', (_e, d) => rendererGone(d));
   // Windows oturumu kapanıyor: kaydedilmemiş çizim varken kapanış bekletilir, kurtarma kaydı hemen yazılır
   win.on('query-session-end', (e) => { if (state.dirty) { e?.preventDefault?.(); sendFileEvent({ kind: 'flush' }); } });
+  // Oluşturucu takıldıysa X düğmesi işlemez: bekle / yeniden başlat / kapat sorulur (electron/hang.cjs)
+  hang = createHangGuard({ win, dialog, lossy: () => state.dirty,
+    restart: () => { restarting = true; try { win.webContents.forcefullyCrashRenderer(); } catch { restarting = false; } },
+    close: () => { savePlace(); const quit = quitting; win.destroy(); if (quit) app.quit(); } });
   win.on('close', (e) => {
     savePlace();
+    hang.probe();
     if (!state.dirty) return;
     const quit = quitting; quitting = false;
     // Ü5.9: birden çok (ya da arka planda) kaydedilmemiş çizim: her biri için uygulama sorar. Oluşturucu yanıt vermezse ikinci denemede aşağıdaki pencere açılır
@@ -262,16 +270,18 @@ function createWindow() {
   win.on('closed', () => {
     if (win !== self) return;
     watcher.stop(); releaseAllLocks();
-    win = null; rendererReady = false; asking = false; state = { dirty: false, ask: false, title: 'VoltCad 2026' };
+    win = null; hang = null; restarting = false; rendererReady = false; asking = false; state = { dirty: false, ask: false, title: 'VoltCad 2026' };
   });
 }
 
 /** Arayüz süreci çöktü (bellek bitti, sürücü hatası): boş pencere yerine soru; yeniden açılınca kurtarma kayıtları sunulur */
 async function rendererGone(d) {
   if (!hasWin() || d?.reason === 'clean-exit') return;
+  hang?.wake();
   console.error('[pencere] oluşturucu süreci sonlandı:', d && d.reason, d && d.exitCode);
   rendererReady = false; asking = false; state = { ...state, dirty: false, ask: false };
   watcher.stop(); releaseAllLocks();
+  if (restarting) { restarting = false; win.webContents.reload(); return; } // yanıt vermeyen pencerede kullanıcı istedi
   const r = await dialog.showMessageBox(win, {
     type: 'error', buttons: [t('Yeniden başlat'), t('Kapat')], defaultId: 0, cancelId: 1, noLink: true, title: 'VoltCad 2026',
     message: t('Çizim penceresi beklenmedik biçimde durdu.'),
@@ -318,6 +328,7 @@ if (profileGate.action === 'fail') {
 else if (PLATFORM !== 'win32') app.quit(); // macOS / Linux: ölü sürecin kilidi kendiliğinden geçersizdir
 else instance.waitForLock({ background: true, request: askLock, fs, dir: app.getPath('userData'), token: ackToken }).then((r) => { if (r === 'locked') run(); else app.quit(); }); // önceki süreç çöktüyse kilidi bırakması beklenir
 function run() {
+  if (process.versions.electron) process.on('uncaughtException', createErrorSink({ fs, dir: () => app.getPath('userData'), show: (o) => (hasWin() ? dialog.showMessageBox(win, o) : dialog.showMessageBox(o)) }));
   // eski / işaretsiz profil: yeni ana sürümle ilk kullanımdan önce IndexedDB + Local Storage yedeği
   try { profileGuard.runBackup(fs, profileGate); } catch (err) { console.error('Profil yedeği alınamadı', err); }
   app.on('second-instance', (_e, argv, workingDirectory, data) => {
@@ -381,6 +392,7 @@ function run() {
 // ---------- Ad alanlı IPC (Dalga 4) ----------
 // electron/ipc/*.cjs modülleri tek kanaldan ('vc:call') çağrılır: yalnız kayıtlı ad alanı / yöntem ve şemaya uyan yük
 // kabul edilir (electron/ipc/_hub.cjs). Aşağıdaki düz kanallar bundan bağımsızdır ve değişmez.
+const { printHtmlFile } = require('./ipc/plot.cjs');
 const ipcHub = require('./ipc/_hub.cjs');
 const egressIpc = require('./ipc/egress.cjs');
 const hub = ipcHub.createHub(ipcMain.raw, { app, net, dialog, shell, t, getWin: () => win, userData: () => app.getPath('userData'), closeWindow, isTrusted: (p) => isTrusted(p) }, { isTrustedSender: (e) => sec.isTrustedSender(e, () => win) });
@@ -505,11 +517,8 @@ ipcMain.on('set-state', (_e, s0) => { const s = sec.statePatch(s0); asking = fal
 ipcMain.handle('print-image', async (_e, req) => {
   const pl = sec.printPayload(req); // Y-2: yalnız data:image/(png|jpeg|webp);base64, boyut sınırlı
   if (!pl) throw new Error(t('Yazdırma verisi geçersiz'));
-  const pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } });
-  sec.lockWebContents(pw.webContents);
-  const html = sec.printHtml(pl);
-  await pw.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
-  pw.webContents.print({ printBackground: true }, () => pw.close());
+  // Geçici dosyadan yüklenir: Chromium 2 MB'tan uzun data: adresini açmaz (büyük çizimin görüntüsü basılmıyordu)
+  return printHtmlFile({ BrowserWindow, fs, os: require('node:os'), lock: sec.lockWebContents }, sec.printHtml(pl), { printBackground: true });
 });
 
 // ---------- Dosya kilidi / dış değişiklik IPC ----------

@@ -765,7 +765,10 @@ async function exportPng(currentView) {
 function printDrawing() {
   if (!doc.items.size) { toast(t('Yazdırılacak çizim yok'), true); return; }
   const c = renderImage(renderer, { maxPx: 5000, darkBg: false });
-  if (desktop?.printImage) { desktop.printImage(c.toDataURL('image/png'), baseName()); return; }
+  if (desktop?.printImage) {
+    desktop.printImage(c.toDataURL('image/png'), baseName()).then((r) => toast(r?.canceled ? t('Yazdırma iptal edildi') : t('Yazıcıya gönderildi')), (err) => toast(t('Yazdırma başarısız: {msg}', { msg: err?.message || err }), true));
+    return;
+  }
   if (!printCanvas(c, baseName())) toast(t('Açılır pencere engellendi — tarayıcı izin vermeli'), true);
 }
 

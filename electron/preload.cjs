@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld('desktop', {
   clearRecent: () => ipcRenderer.send('recent-clear'),
   saveFile: (opts) => ipcRenderer.invoke('save-file', opts).catch(plain),
   setState: (s) => ipcRenderer.send('set-state', s),
-  printImage: (dataUrl, title) => ipcRenderer.invoke('print-image', { dataUrl, title }),
+  printImage: (dataUrl, title) => ipcRenderer.invoke('print-image', { dataUrl, title }).catch(plain),
   onOpenFile: (cb) => ipcRenderer.on('open-file', (_e, f) => cb(f)),
   // oluşturucu hazır: abonelikler kuruldu, ana süreç bekleyen dosyayı (komut satırı / ikinci örnek / Finder) şimdi gönderir
   rendererReady: () => ipcRenderer.send('renderer-ready'),

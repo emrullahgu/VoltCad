@@ -232,8 +232,7 @@ test('güncelleme indirmesi: veri kesilirse (kablo çekildi) uzun süre asılı 
   };
   await assert.rejects(run((res) => res.emit('data', Buffer.alloc(10))), (e) => e.code === 'NET');
   await assert.rejects(run((res) => { res.emit('data', Buffer.alloc(10)); res.emit('aborted'); }), (e) => e.code === 'NET');
-  await until(() => !fs.readdirSync(dir).length);
-  assert.deepEqual(fs.readdirSync(dir), []);
+  assert.deepEqual(fs.readdirSync(dir), [], 'hata bildirildiğinde yarım dosya silinmiştir');
 });
 test('Windows kurulumu: dosya türü adları package.json ile aynı; sahip korunur, kaldırınca varsayılan temizlenir', () => {
   const nsh = fs.readFileSync(new URL('../build/installer.nsh', import.meta.url), 'utf8');
@@ -304,4 +303,57 @@ test('tek örnek: açık program yanıt verince kapanır; çöken süreç kilidi
   const tmp = tmpDir(), M = loadMain(tmp); await M.start();
   M.app['second-instance']({}, ['x.exe'], tmp, { ack: token });
   assert.equal(fs.readFileSync(path.join(tmp, 'ud', I.FILE), 'utf8'), token);
+});
+
+// ---------------------------------------------------------------- yazdırma, yanıt vermeyen pencere, ana süreç hatası
+test('yazdırma: büyük görüntü dosyadan yüklenir; vazgeçme hata değildir; hata nedeniyle söylenir; gizli pencere ve geçici dosya kalmaz', async () => {
+  const { printHtmlFile } = require('../electron/ipc/plot.cjs');
+  const run = async (answer, load = null) => {
+    let file, closed = false, size = 0;
+    class BW { constructor() { this.webContents = { print: (_o, cb) => cb(...answer) }; } async loadFile(f) { file = f; size = fs.statSync(f).size; if (load) throw load; } close() { closed = true; } }
+    let r; try { r = await printHtmlFile({ BrowserWindow: BW, fs, os: require('node:os') }, 'x'.repeat(5e6), {}); } catch (e) { r = e; }
+    assert.ok(closed && !fs.existsSync(file) && !fs.existsSync(path.dirname(file)));
+    assert.equal(size, 5e6);
+    return r;
+  };
+  assert.deepEqual(await run([true, '']), { ok: true });
+  assert.deepEqual(await run([false, 'Print job canceled']), { ok: false, canceled: true });
+  assert.match((await run([false, 'Invalid printer settings'])).message, /Yazıcıya ulaşılamıyor/);
+  assert.match((await run([false, 'Print job failed'])).message, /kabul etmedi \(Print job failed\)/);
+  assert.match((await run([true], new Error('yüklenemedi'))).message, /yüklenemedi/);
+});
+test('yanıt vermeyen pencere: kapatınca sorulur; kendine gelirse soru kapanır; bekle denince hemen yeniden sorulmaz', async () => {
+  const { createHangGuard, SNOOZE } = require('../electron/hang.cjs');
+  const ev = {}, box = [], did = [];
+  let clock = 1e6, wakeJs = null, gone = false;
+  const win = { on: (e, f) => { ev[e] = f; }, isDestroyed: () => gone, webContents: { executeJavaScript: () => new Promise((r) => { wakeJs = r; }) } };
+  const dialog = { showMessageBox: (_w, o) => new Promise((res) => { box.push({ o, res }); o.signal.addEventListener('abort', () => res({ response: 0 })); }) };
+  const g = createHangGuard({ win, dialog, lossy: () => true, restart: () => did.push('restart'), close: () => did.push('close'), now: () => clock });
+  const answer = async (n) => { box.at(-1).res({ response: n }); await wait(5); };
+  ev.unresponsive(); ev.unresponsive();
+  assert.equal(box.length, 1, 'tek soru'); assert.match(box[0].o.detail, /kurtarma kaydı/);
+  await answer(0); ev.unresponsive(); assert.equal(box.length, 1, 'bekle: hemen yeniden sorulmaz');
+  let p = g.probe(20); await until(() => box.length === 2); await answer(2); assert.equal(await p, false); // kapatma denemesi beklemez
+  clock += SNOOZE + 1; ev.unresponsive(); await answer(1);
+  assert.deepEqual(did, ['close', 'restart']);
+  ev.unresponsive(); ev.responsive(); await wait(5); assert.ok(box.at(-1).o.signal.aborted);
+  p = g.probe(20); await until(() => box.length === 5); wakeJs(1); await p; assert.ok(box.at(-1).o.signal.aborted, 'geç yanıt soruyu kapatır');
+  assert.equal(did.length, 2);
+  p = g.probe(20); gone = true; await p; assert.equal(box.length, 5, 'pencere kapandıysa sorulmaz');
+});
+test('ana süreç: takılan oluşturucu yeniden başlatılınca ikinci soru sorulmaz', async () => {
+  const M = loadMain(tmpDir(), { answer: 1 }), w = await M.start();
+  let killed = 0; w.webContents.forcefullyCrashRenderer = () => { killed++; w.wc['render-process-gone']({}, { reason: 'killed', exitCode: 1 }); };
+  const quiet = console.error; console.error = () => {};
+  try { w.ev.unresponsive(); await until(() => w.reloads); } finally { console.error = quiet; }
+  assert.equal(killed, 1); assert.equal(M.box.length, 1); assert.equal(w.reloads, 1);
+});
+test('ana süreç hatası: günlüğe yazılır, oturumda bir kez söylenir, günlük sınırsız büyümez', async () => {
+  const { createErrorSink } = require('../electron/hang.cjs');
+  const dir = tmpDir(), box = [], sink = createErrorSink({ fs, dir: () => dir, show: async (o) => { box.push(o); } }), f = path.join(dir, 'hata.log');
+  sink(new Error('birinci')); sink('ikinci');
+  assert.equal(box.length, 1); assert.ok(box[0].detail.includes(f));
+  assert.match(fs.readFileSync(f, 'utf8'), /birinci[\s\S]*ikinci/);
+  fs.writeFileSync(f, 'x'.repeat(300 * 1024)); sink(new Error('üç'));
+  assert.ok(fs.statSync(f).size < 10000 && fs.existsSync(f + '.1'));
 });
