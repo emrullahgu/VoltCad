@@ -33,6 +33,7 @@ registerTool('palhatch', (ed) => {
   if (!it) { setTimeout(() => ed.finishTool(t('Araç paletinden bir tarama öğesi seçin')), 0); return { prompt: '', onPoint() {}, finish() { ed.finishTool(); } }; }
   let n = 0;
   return {
+    picking: true,
     prompt: t('TARAMA {pattern} — taranacak alanın içine tıklayın (Enter: bitir)', { pattern: it.pattern }),
     onPoint(p) {
       if (!hatchAt(ed, it, p)) { ed.app.message(t('Kapalı sınır bulunamadı (açıklık varsa HPGAPTOL ile boşluk toleransı verin)'), true); return; }

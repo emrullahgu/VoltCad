@@ -801,8 +801,9 @@ export const farD = (tol, d) => tol * (1 - 1e-6 / (1 + d / tol));
  */
 export function shapePointCands(near, q, tol, on = () => true, ref = 0) {
   const out = [];
-  const add = (p, k, d, far) => { if (d < tol && Number.isFinite(p[0]) && Number.isFinite(p[1])) out.push(far ? { x: p[0], y: p[1], k, d, far } : { x: p[0], y: p[1], k, d }); };
-  for (const n of near) {
+  let n;
+  const add = (p, k, d, far) => { if (d < tol && (!n.vis || n.vis(p)) && Number.isFinite(p[0]) && Number.isFinite(p[1])) out.push(far ? { x: p[0], y: p[1], k, d, far } : { x: p[0], y: p[1], k, d }); };
+  for (n of near) {
     const sh = n.sh;
     if (sh.t === 'seg') continue;
     if (on('center')) { const dc = dist(sh.c, q); if (dc < tol) add(sh.c, 'center', dc); else add(sh.c, 'center', farD(tol, dc), true); }

@@ -318,7 +318,7 @@ export function pickId(ed, id, { shift = false, pickadd = sv('PICKADD') } = {}) 
 }
 
 // ---------------------------------------------------------------- önizleme ve döngü
-const PREVIEW_ITEMS = 50000, PREVIEW_MAX = 1000; // büyük çizimde ve çok nesnede imleç takılmasın
+const PREVIEW_ITEMS = 20000, PREVIEW_MAX = 1000; // büyük çizimde ve çok nesnede imleç takılmasın
 /** r6: pencere / kesişen kutu çizilirken seçilecek nesneler vurgulanır (kementte yok) */
 export function windowPreview(ed, w) {
   ed.r.hover = null; ed.r.hoverMore = null; ed.hoverLocked = false;

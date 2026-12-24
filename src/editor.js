@@ -59,10 +59,11 @@ function midAlong(p) {
 function normCoord(s) {
   if (!/^[@*#+\-\d.,;<e/]+$/i.test(s)) return s;
   let bad = false;
-  const out = s.replace(/[+-]?[\d.]+(?:e[+-]?\d+)?(?:\/[\d.]+)?/gi, (n) => {
-    const [a, b] = n.split('/'), v = b == null ? Number(a) : Number(a) / Number(b);
+  const out = s.replace(/[^@*#,;<]+/g, (n) => { // ayraçlar arasındaki her parça tek bir sayı olmalı: "10+5", "1e3.5" bozuktur
+    const m = n.match(/^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(?:\/(\d+\.?\d*|\.\d+))?$/i);
+    const v = m ? Number(m[1]) / (m[2] == null ? 1 : Number(m[2])) : NaN;
     if (!Number.isFinite(v)) { bad = true; return n; }
-    return b == null && !/[e+]/i.test(a) ? a : v.toFixed(16).replace(/\.?0+$/, '');
+    return m[2] == null && !/[e+]/i.test(m[1]) ? m[1] : v.toFixed(16).replace(/\.?0+$/, '');
   });
   return bad ? null : out;
 }
@@ -406,7 +407,7 @@ export class Editor {
     let [x, y] = this.r.toWorld(sx, sy);
     this.snap = null;
     if (this.picking) { // r6: nesne seçme istemi — imleç serbest (yakalama, Ortho, polar, ızgara tıklanan yeri kaydırmaz)
-      this.snapCands = []; this.snapCycle = null; this.trackHit = null; this.polarHit = null; this.alignHit = null;
+      this.snapCands = []; this.snapCycle = null; this.trackHit = null; this.polarHit = null; this.alignHit = null; this.orthoHit = null;
       this.cursor = [x, y];
       return;
     }
@@ -746,7 +747,7 @@ export class Editor {
           if (n.blk || seen.has(n.id)) continue;
           seen.add(n.id);
           const g = n.it && this.snapsOf(n.it).find((v) => v.k === 'gcen'), s = g && (n.toP ? n.toP(g) : g);
-          if (s) { const dc = Math.hypot(s.x - x, s.y - y); cands.push(dc < tol ? { x: s.x, y: s.y, k: 'gcen', d: dc } : { x: s.x, y: s.y, k: 'gcen', d: S.farD(tol, dc), far: true }); } // kenardayken: gerçek nokta adaylarının gerisinde
+          if (s) { const dc = Math.hypot(s.x - x, s.y - y); if (!n.vis || n.vis([s.x, s.y])) cands.push(dc < tol ? { x: s.x, y: s.y, k: 'gcen', d: dc } : { x: s.x, y: s.y, k: 'gcen', d: S.farD(tol, dc), far: true }); } // kenardayken: gerçek nokta adaylarının gerisinde
         }
       }
     }
@@ -1651,7 +1652,7 @@ const TOOLS = {
     ed.sel.clear(); for (const id of picked) ed.sel.add(id); ed.selectionChanged();
     const status = () => i18n.t('TARAMA — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: desen seç{hint}', { n: picked.size + rings.length, hint: EXT.toolOptions?.hatch?.hint?.(ed) ?? '' });
     const t = {
-      prompt: status(),
+      picking: true, prompt: status(),
       onPoint(p) {
         const id = ed.hitTest(p[0], p[1], ed.tol(5), ok);
         if (id != null) {
@@ -1715,6 +1716,7 @@ const TOOLS = {
   },
 
   light: (ed) => ({
+    picking: true, // r6: iç nokta ve nesne tıklaması yakalanmaz (uzak uç/orta noktası tohumu duvara çekerdi)
     prompt: t('AYDINLATMA — Oda içine tıklayın veya oda sınırı (kapalı polyline) seçin'),
     onPoint(p) {
       const id = ed.hitTest(p[0], p[1], ed.tol(4), (it) => (it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1));
@@ -1734,6 +1736,7 @@ const TOOLS = {
   }),
 
   delcon: (ed) => ({
+    picking: true,
     prompt: t('KISITLAMA SİL — Nesneye tıklayın (tüm kısıtlamaları kaldırılır)'),
     onPoint(p) {
       const id = ed.hitTest(p[0], p[1], ed.tol(8));
@@ -1755,6 +1758,7 @@ const TOOLS = {
   areapick: (ed) => {
     let total = 0, n = 0;
     const t = {
+      picking: true,
       prompt: i18n.t('ALAN (iç nokta) — Ölçülecek alanın içine tıklayın (toplam alınır; Enter: bitir)'),
       rings: [],
       onPoint(p) {
@@ -1804,6 +1808,7 @@ const TOOLS = {
 
   dimang: (ed) => {
     const t = {
+      picking: () => !t.l1 || !t.l2,
       prompt: i18n.t('AÇISAL ÖLÇÜ — 1. çizgiyi seçin'), l1: null, l2: null,
       make(loc) {
         const seg = (o) => { const e = o.e; return [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]]; };
@@ -1837,6 +1842,7 @@ const TOOLS = {
 
   dimarc: (ed) => {
     const t = {
+      picking: () => !t.src,
       prompt: i18n.t('YAY UZUNLUĞU ÖLÇÜSÜ — Yay seçin'), src: null,
       make(p) {
         const e = t.src, fl = e.extrusionDirection?.z < -0.5 ? -1 : 1;
@@ -1868,6 +1874,7 @@ const TOOLS = {
 
   ucs: (ed) => {
     const t = {
+      picking: () => !!t.obj,
       prompt: i18n.t('UCS — Orijin noktası veya [D=Dünya, Ö=Önceki, N=Nesne, Z<açı>=Z ekseni etrafında döndür] (2. nokta: X ekseni yönü)'), pts: [],
       base: () => t.pts[0],
       onValue(s) {
@@ -1941,6 +1948,7 @@ const TOOLS = {
     return t;
   },
   vpscale: (ed) => ({
+    picking: true,
     prompt: t('PENCERE ÖLÇEĞİ — Görünüm penceresinin içine tıklayın'),
     onPoint(p) { const vp = ed.viewportAt(p[0], p[1]); if (!vp) { ed.app.message(t('Pencere bulunamadı')); return; } ed.finishTool(); ed.app.viewportDialog?.(vp); },
   }),
@@ -2035,6 +2043,7 @@ function constraintTool(ed, type) {
     return { id, k, e };
   };
   const t = {
+    picking: true, // r6: tıklanan yer ucu mu gövdeyi mi gösteriyor — yakalama değiştirmemeli
     prompt: (type === 'COIN' ? i18n.t('{name} KISITLAMASI — 1. nesnenin ucunu seçin', { name: NAMES[type] }) : type === 'FIX' ? i18n.t('{name} KISITLAMASI — Sabitlenecek ucu veya nesneyi seçin', { name: NAMES[type] }) : two ? i18n.t('{name} KISITLAMASI — 1. nesneyi (referans) seçin', { name: NAMES[type] }) : i18n.t('{name} KISITLAMASI — Nesneyi seçin', { name: NAMES[type] })),
     a: null,
     async onPoint(p) {
@@ -2071,6 +2080,7 @@ function constraintTool(ed, type) {
 function radDimTool(ed, kind) {
   const nm = kind === 'rad' ? i18n.t('YARIÇAP') : i18n.t('ÇAP');
   const t = {
+    picking: () => !t.src,
     prompt: i18n.t('{nm} ÖLÇÜSÜ — Daire veya yay seçin', { nm }), src: null,
     make(p) {
       const e = t.src;

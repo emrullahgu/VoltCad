@@ -45,7 +45,7 @@ export function addShapes(ed, x, y, tol, out) {
         if (!sh) continue;
         if (n.sh.approx) sh.approx = true;
         if (n.sh.qa != null) sh.qa = n.sh.qa;
-        out.push({ ...n, sh, d: n.d * T.k, id: `${key}:${n.id}`, sid: `${key}:${n.sid}`, toP });
+        out.push({ ...n, sh, d: n.d * T.k, id: `${key}:${n.id}`, sid: `${key}:${n.sid}`, toP, vis: (p) => inside(vp, p[0], p[1], 1e-9 * vp.width) });
       }
     });
   }

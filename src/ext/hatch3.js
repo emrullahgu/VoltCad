@@ -155,6 +155,7 @@ export function hatchTool(ed) {
   // Desen adı olduğu gibi aranır (.PAT adlarındaki Türkçe harfler korunur); bulunamazsa Türkçe büyük harfle, sonra harfler sadeleştirilerek
   const patternNameOf = (s) => { const raw = String(s).trim(); return [raw, raw.toLocaleUpperCase('tr-TR'), up(raw)].find((k) => k.toUpperCase() === '_USER' || lookup(k)) || raw; };
   const tool = {
+    picking: true, // r6: iç nokta yakalanmaz
     prompt: '',
     onPoint(p) {
       if (phase) return;

@@ -109,6 +109,7 @@ export function boundaryTool(ed) {
   // HPGAPTOL > 0: tolerans içindeki açıklıklar düz köprüyle kapatılır; bölge ekrana sığmıyorsa arama büyütülür (src/gaptol.js)
   const compute = (p) => pickRegion(ed.doc, p[0], p[1], ed.r?.viewRect?.() || ed.doc.extents?.(false) || [-1e9, -1e9, 1e9, 1e9], { islands: geomSettings.islands, gapTol: getSysvar('HPGAPTOL', 0) });
   const tool = {
+    picking: true, // r6: iç nokta yakalanmaz
     prompt: '',
     refresh() {
       tool.prompt = tn('SINIR (BO) [ada algılama: {v}] — İç noktaya tıklayın ({n} bölge) · A=Ada algılama G=Geri al T=Boşluk toleransı ({v2}) · Enter: oluştur', picks.length, { v: geomSettings.islands ? t('AÇIK') : t('KAPALI'), v2: fmt(getSysvar('HPGAPTOL', 0), 6) });

@@ -12,8 +12,9 @@ const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
  */
 export function farPoints(near, q, tol, on, ref = 0) {
   const out = [];
-  const add = (p, k) => { const d = p ? dist(p, q) : 0; if (d >= tol && Number.isFinite(d)) out.push({ x: p[0], y: p[1], k, d: S.farD(tol, d), far: true }); };
-  for (const { sh } of near) {
+  const put = (p, k) => { const d = dist(p, q); if (d >= tol && Number.isFinite(d)) out.push({ x: p[0], y: p[1], k, d: S.farD(tol, d), far: true }); };
+  for (const n of near) {
+    const sh = n.sh, add = (p, k) => { if (p && (!n.vis || n.vis(p))) put(p, k); }; // vis: pencere dışında kalan model noktası önerilmez
     if (sh.approx) continue;
     if (on('end')) for (const p of S.endpointsOf(sh)) add(p, 'end');
     if (on('mid')) add(sh.t === 'seg' ? (sh.inf ? null : S.midBetween(sh.a, sh.b)) : S.arcMid(sh), 'mid');
@@ -47,7 +48,7 @@ export function pathHit(q, tol, lines, shapes) {
     for (const sh of shapes) {
       for (const p of S.shapeIntersections(ls, sh)) {
         const e = l.t ? p : exact(p, l), d = dist(e, q);
-        if (l.ray && dist(e, l.o) <= 1e-9) continue; // tabanın kendisi
+        if (l.ray && dist(e, l.o) <= 1e-9 + 8 * S.coordEps(l.o)) continue; // tabanın kendisi
         if (d < tol && (!best || d < best.d)) best = { x: e[0], y: e[1], l: l.t ? null : l, d };
       }
     }

@@ -155,9 +155,9 @@ export function addSource(o, st = atexState(true)) {
   return s;
 }
 
-async function askPointThen(ed, prompt, fn) {
+async function askPointThen(ed, prompt, fn, o) {
   let p;
-  try { p = await ed.ask('point', prompt); } catch { p = null; }
+  try { p = await ed.ask('point', prompt, null, o); } catch { p = null; }
   if (p) { try { fn(p); } catch (err) { say(err.message, true); } }
   return zoneDialog(ed);
 }
@@ -200,7 +200,7 @@ function zoneDialog(ed) {
           for (let i = 0; i < ring.length; i += 2) pts.push([ring[i], ring[i + 1]]);
           addSource({ kind: 'area', pts, zones: [{ zone: '2', r_m: 0 }] });
           say(t('Alan kaynağı eklendi ({ptsCount} köşe)', { ptsCount: pts.length }));
-        });
+        }, { picking: true });
       } }, t('+ İç noktadan alan')),
       h('button', { class: 'btn small', type: 'button', 'data-ex': 'draw', onclick: () => {
         const r = drawZones(modelDoc());
