@@ -392,16 +392,18 @@ export class Renderer {
           if (px < 1.2) continue;
           texts.push({ p, col, px, isSel });
         } else if (p.t === 'img') {
-          if (p.raster) yield* flushBatched.call(this); // Ü2.4: çizim sırası — resmin altında kalan çizgiler resimle örtülür
+          if (p.raster) yield* flushMid.call(this); // Ü2.4: çizim sırası — resmin altında kalan çizgiler resimle örtülür
           this.drawImage(ctx, p, X, Y, s, opts);
         } else if (p.t === 'wipe') {
           // WIPEOUT (src/wipeout.js): altında kalanların bekleyen toplu çizimleri basılır, maske zemin rengiyle doldurulur
-          yield* flushBatched.call(this);
+          yield* flushMid.call(this);
           this.drawFill(ctx, p, opts.bg ?? this.backColor(opts.darkBg), X, Y, s, dark);
         }
       }
     }
     yield* flushBatched.call(this);
+    /** Döngü ortasında basım: ara verilirken başka çizim (dışa aktarım, yama) ortak saydamlık durumunu değiştirmiş olabilir */
+    function* flushMid() { const a = this._entAlpha; yield* flushBatched.call(this); this._entAlpha = a; this._lockAlpha = lockA; }
     /** Toplu çizgi ve yazı çizimlerini basar (çizim sonunda ve her WIPEOUT maskesinden önce) */
     function* flushBatched() {
       ctx.lineWidth = opts.lineWidth || 1;
