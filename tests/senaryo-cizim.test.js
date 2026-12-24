@@ -115,3 +115,28 @@ test('makine parçası: teğetler, kollar, yuvarlatma, pah, diziler, ölçüler'
   validate(doc, { dims: 4 });
   await dxfRoundtrip(doc);
 });
+
+test('kat planı baştan sona yazılarak: -BLOCK, -INSERT, -HATCH, TEXT, -LAYOUT, MV, MS, ZOOM 1/50XP, antet', async () => {
+  const c = cizim(), { doc } = c, V = c.app.renderer.view; Object.assign(V, { s: 0.05, cx: 3000, cy: 2000 });
+  c.go('-LA', 'M', 'DUVAR', '', 'REC', '0,0', '6000,4000', 'O', '200', [3000, 0], '3000,-100', '');
+  // kapı: kanat + yay + öznitelik
+  c.go('-LA', 'M', 'KAPI', '', 'L', '0,0', '900,0', '', 'A', 'C', '0,0', '900,0', '0,900', '-ATTDEF', '', 'NO', 'Kapı no', 'K0', '200,200', '150', '0');
+  c.go('-B', 'KAPI90', '0,0', 'L'); c.go('CP', '-50,-50', '950,-50', '950,950', '-50,950', '');
+  while (c.ed.tool) c.go('');
+  const def = doc.blocks.get('KAPI90'); assert.ok(def); assert.equal(def.entities.filter((e) => e.type === 'ATTDEF').length, 1);
+  c.go('-I', 'KAPI90', '1000,0', '', '', '', 'K1', '-I', 'KAPI90', '6000,1000', '', '', '90', 'K2');
+  assert.deepEqual(c.all('INSERT').map((e) => e.attribs[0].text?.text ?? e.attribs[0].text), ['K1', 'K2']);
+  c.go('-LA', 'M', 'TARAMA', '', '-H', 'P', 'ANSI31', '50', '0', '-100,2000', ''); assert.equal(c.all('HATCH').length, 1);
+  c.go('-LA', 'M', 'YAZI', '', 'TEXT', 'J', 'MC', '3000,2000', '250', '0', 'SALON', '24 m²', '');
+  c.go('-LA', 'M', 'OLCU', '', 'DLI', '0,0', '6000,0', '3000,-800', 'DLI', '0,0', '0,4000', '-800,2000');
+  assert.equal(c.all('TEXT').length, 2); assert.deepEqual(c.all('DIMENSION').map(dimValue), [6000, 4000]);
+  // antet bloğu paftada tanımlanır, öznitelikleri sorulur; pencere silinip yerine 1:50 pencere
+  c.go('-LAYOUT', 'N', 'A3 PLAN', 'LO', 'S', 'A3 PLAN', 'MV', 'L', 'OFF', 'ALL');
+  c.go('REC', '0,0', '180,40', '-ATTDEF', '', 'PROJE', 'Proje adı', '', '5,25', '5', '0', '-B', 'ANTET', '0,0', 'ALL', '', '-I', 'ANTET', '230,10', '', '', '', 'Örnek Konut');
+  const vp = doc.layouts[0].viewports[0];
+  c.go('MS', 'Z', '1/50XP', 'PS', 'MV', 'L', 'ON', 'ALL');
+  near(vp.viewHeight / vp.height, 50); assert.equal(vp.locked, true); near(vp.displayCenter.x, 3000, 400);
+  c.go('MODEL'); assert.deepEqual(c.errs(), []);
+  const back = await dxfRoundtrip(doc), L = back.layouts.find((l) => l.name === 'A3 PLAN'), w = L.viewports.find((v) => Math.abs(v.viewHeight / v.height - 50) < 1e-6);
+  assert.ok(w); assert.ok(L.entities.some((e) => e.type === 'INSERT' && e.name === 'ANTET' && (e.attribs[0].text?.text ?? e.attribs[0].text) === 'Örnek Konut'));
+});

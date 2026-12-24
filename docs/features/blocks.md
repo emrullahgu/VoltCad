@@ -47,6 +47,11 @@ Tanım alanları (`doc.blocks` değerine eklenir, `.vcad`'e olduğu gibi yazıl�
 - **Öznitelik değerleri**: sabit olmayan her ATTDEF için istem ve değer alanı (varsayılan değerle dolu).
 - Son ayarlar oturum boyunca hatırlanır (palet tıklaması ölçek ve açıyı kullanır). Öznitelik değerleri yalnız aynı blok için hatırlanır, başka bloğa geçmez.
 
+## -BLOCK ve -INSERT (kutusuz)
+
+`-BLOCK` (`-B`): ad ya da `?` → (varsa) yeniden tanımlansın mı `<Hayır>` → taban noktası → nesneler. Nesneler AutoCAD'deki gibi çizimden kalkar. Kendini içeren tanım reddedilir.
+`-INSERT` (`-I`): ad `<son>` → nokta ya da [Taban noktası/Ölçek/X/Y/Z/Döndürme] → X ölçeği ya da karşı köşe → Y ölçeği → açı → öznitelikler. `*ad` patlatılmış ekler. Kod: `src/ext/blockcli.js`.
+
 ## ATTDEF
 
 Diyalogda şunlar girilir: kip (Görünmez, Sabit, Doğrula, Ön ayarlı, Konumu kilitle), etiket, istem, varsayılan değer, hizalama (Sol / Orta / Sağ / Ortala), yazı stili, yükseklik ve açı. *Önceki özniteliğin altına hizala* açıksa nokta istenmez, önceki tanımın yüksekliğinin 1,5 katı aşağıya konur. Etiket büyük harfe çevrilir. Boşluk, `!`, `<`, `>` ve `"` içeremez. Tanım geçerli katmana eklenir; ardından BLOCKDLG ya da BEDIT ile bloğa katılır. DXF 70 bayrakları: 1 görünmez, 2 sabit, 4 doğrula, 8 ön ayarlı. "Konumu kilitle" `lockPosition` alanıdır.

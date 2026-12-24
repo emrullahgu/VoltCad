@@ -222,6 +222,7 @@ export function dispatchValue(ed, tool, input) {
   }
   if (r.type === 'value' && spec.onValue) { const res = spec.onValue(r.value); return res !== false; }
   if (r.type === 'invalid') { ed.app?.message?.(r.message, true); return true; }
+  if (r.type === 'other' && spec.inputKind === 'pick' && spec.onPoint && ed.pickLast && /^_?(L|LAST|SON)$/i.test(r.text)) { ed.pickLast((p) => dispatchPoint(ed, tool, p)); return true; } // entsel: Last
   if (r.type === 'other' && spec.onText) { const res = spec.onText(r.text); return res !== false; }
   return false;
 }

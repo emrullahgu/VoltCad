@@ -17,6 +17,8 @@
 
 UZAT artık **açık LWPOLYLINE'ın yay uç parçasını** kendi çemberi üzerinde uzatır (önceden reddediliyordu); ilk ya da son parça olabilir, yön (CW/CCW) korunur. Uçtaki tekrarlı (sıfır uzunluklu) köşe atlanır, uzatma bir önceki gerçek parçanın doğrultusunda yapılır.
 
+Sınır ve silinecek nesne seçiminde `L` (son), `P` (önceki) ve `ALL` (tümü) yazılabilir.
+
 ## Bağıntılar
 - Çizgi–çizgi: P + s·D = A + v·E → s = (W×E)/(D×E), v = (W×D)/(D×E), W = A − P (2B çapraz çarpım); |D×E| ≤ 10⁻¹²·|D||E| ise paralel/çakışık sayılır ve kesişim alınmaz.
 - Çizgi–çember: merkezin doğru üzerindeki izdüşümü t₀, uzaklık d; h = √(r² − d²), s = (t₀ ± h)/|D|.

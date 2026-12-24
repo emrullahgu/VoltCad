@@ -151,5 +151,17 @@
   "{n} blok: {l}": {"one":"{n} block: {l}","other":"{n} blocks: {l}"},
   "{n} nesne kilitli katmanda, atlandı": {"one":"{n} object on a locked layer skipped","other":"{n} objects on a locked layer skipped"},
   "{n} nesne katman özelliklerine döndü": {"one":"{n} object set to ByLayer","other":"{n} objects set to ByLayer"},
-  "{n} nesne seçildi (sonraki komutta Önceki)": {"one":"{n} object selected (Previous in the next command)","other":"{n} objects selected (Previous in the next command)"}
+  "{n} nesne seçildi (sonraki komutta Önceki)": {"one":"{n} object selected (Previous in the next command)","other":"{n} objects selected (Previous in the next command)"},
+  "Dizi: {n} yeni nesne": {"one":"Array: {n} new object","other":"Array: {n} new objects"},
+  "Tek öğeli dizi, yapılacak bir şey yok": "One-element array, nothing to do",
+  "Satırlar arasındaki mesafeyi ya da birim hücreyi belirtin": "Enter the distance between rows or specify unit cell",
+  "Doldurulacak açıyı belirtin (+: saat yönünün tersi, -: saat yönü)": "Specify the angle to fill (+: counterclockwise, -: clockwise)",
+  "Açı sıfır olamaz": "Angle cannot be zero",
+  "Dizilen nesneler döndürülsün mü?": "Rotate arrayed objects?",
+  "Polar dizi ({n} öğe)": "Polar array ({n} items)",
+  "DOLU YÜZEY": "SOLID",
+  "Üçüncü noktayı belirtin": "Specify third point",
+  "Dördüncü noktayı belirtin": "Specify fourth point",
+  "{n} işlem yinelendi": {"one":"{n} action redone","other":"{n} actions redone"},
+  "İşlem sayısını girin": "Enter number of actions"
 }

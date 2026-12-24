@@ -18,6 +18,10 @@ Kod: `src/hatchlib.js` (saf: kütüphane desenleri, kategori, palet listesi, kü
 - AS (ilişkili), AD (ada algılama) ve T (boşluk toleransı) eskisi gibi. Enter tarama iletişim kutusunu açar; kutu seçeneklerle ayarlanan değerlerle dolu gelir.
 - İletişim kutusunda **Palet…** düğmesi desenleri küçük resimlerle kutunun içinde açar (ikinci pencere açılmaz).
 
+### -HATCH (kutusuz)
+
+`-H`: iç nokta ya da [Özellikler/Nesne seç/Gelişmiş/Çizim sırası/Orijin/Katman/geriaL]; Enter taramayı oluşturur. Özellikler desen adı, ölçek ve açıyı (ya da `S` dolu, `U` kullanıcı tanımlı) sorar. Sınır çizme, açıklama ölçekli tarama, renk, saydamlık ve gradyan seçenekleri yoktur; bunlar için TARA kutusu. Kod: `src/ext/hatchcli.js`.
+
 ### Canlı önizleme
 - Seçilen sınırlar (kapalı nesneler ve iç noktalar, adalarıyla) geçerli ayarlarla (HPNAME, HPSCALE, HPANG, kullanıcı tanımlı aralık, ada algılama, orijin) çizilir. Kesin tarama ile aynı alanlar (`fieldsFor`) ve aynı çizgi üreticisi kullanılır.
 - Ekranda 3 pikselden sık aileler atlanır; bütün aileler çok sıksa ya da parça bütçesi (25 000) aşılırsa alan renk tonuyla doldurulur. Dolu ve gradyan taramalar tonla gösterilir.

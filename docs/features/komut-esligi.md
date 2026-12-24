@@ -38,6 +38,23 @@ Durum: **tam** — istem sırası ve seçenekler karşılandı, otomatik testi v
 | DIVIDE | Select object to divide → Enter the number of segments or [Block] · Block: name → Align block with object? `<Y>` → number of segments | tam |
 | MEASURE | Select object to measure → Specify length of segment or [Block] | tam |
 
+### Komut satırı sürümleri ve özellikler
+
+Kod: `src/ext/klasikcli.js`, `src/ext/propcli.js`. Sınama: `tests/komut-satiri-surumleri.test.js`. Ayrıca [bloklar](blocks.md), [tarama](hatch3.md), [yazı](text-editor.md), [pafta](pafta-pencere.md).
+
+| Komut | AutoCAD istem sırası | Durum |
+|---|---|---|
+| -ARRAY | Select objects → [Rectangular/Polar] `<R>` → rows `<1>` → columns `<1>` → distance between rows or unit cell → distance between columns · polar: center or [Base] → items → angle to fill `<360>` → Rotate? `<Y>` | kısmi: öğe sayısı atlanıp öğe açısı verilemez |
+| SOLID | first → second → third → fourth `<exit>`; Enter: üçgen | tam |
+| COLOR, CECOLOR | 1–255, ByLayer, ByBlock, renk adı, R,G,B, #rrggbb | tam |
+| CHPROP | [Color/LAyer/LType/ltScale/LWeight/Thickness/TRansparency] | kısmi: Material, Plotstyle, Annotative yok |
+| CHANGE | Specify change point or [Properties] | kısmi: değişim noktası yalnız çizgi ve dairede |
+| SETBYLAYER | Select objects → Change ByBlock to ByLayer? `<Y>` | kısmi: Settings yok; blok içine işlemez |
+| SELECT | Select objects (sonraki komutta `P`) | tam |
+| MREDO | Enter number of actions or [All/Last] | tam |
+
+Nesne seçtiren tekil istemlerde (PEDIT, DIVIDE, BREAK…) `L` son çizilen nesneyi seçer.
+
 ### Düzenleme
 
 | Komut | AutoCAD istem sırası | Durum |

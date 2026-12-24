@@ -73,3 +73,29 @@ test('CHPROP / CHANGE / COLOR / SETBYLAYER', () => {
   c.go('CECOLOR', 'BYLAYER', 'SELECT', 'L', '', 'E', 'P', ''); assert.equal(c.all('CIRCLE').length, 1);
   assert.deepEqual(c.errs(), []);
 });
+
+test('-ARRAY: dikdörtgen ve polar ayrı kopyalar (AutoCAD: satır, sütun, satır aralığı, sütun aralığı)', () => {
+  const c = cizim().go('C', '0,0', '2', '-AR', 'L', '', 'R', '2', '3', '25', '30');
+  const xy = () => c.all('CIRCLE').map((e) => `${Math.round(e.center.x)},${Math.round(e.center.y)}`).sort();
+  assert.deepEqual(xy(), ['0,0', '0,25', '30,0', '30,25', '60,0', '60,25']);
+  c.go('U'); assert.equal(c.all().length, 1); c.go('U');
+  c.go('C', '100,0', '2', '-ARRAY', 'L', '', 'P', '0,0', '3', '180', '');
+  assert.deepEqual(xy(), ['-100,0', '0,100', '100,0']);
+  c.go('U', '-ARRAY', 'L', '', 'P', '0,0', '4', '', 'N'); assert.deepEqual(xy(), ['-100,0', '0,-100', '0,100', '100,0']);
+  c.go('-ARRAY', 'L', '', '', '1', '1'); assert.match(c.msg, /Tek öğeli/);
+});
+
+test('nesne seçin istemlerinde L: PEDIT, DIVIDE; altta daha yakın nesne olsa da son nesne', () => {
+  const c = cizim().go('L', '0,0', '50,0', '50,50', '', 'PE', 'L', '', 'J', 'ALL', '', 'W', '2', '');
+  assert.equal(c.all().length, 1); assert.equal(c.all()[0].constantWidth, 2);
+  c.go('C', '0,0', '20', 'DIV', 'L', '4'); assert.equal(c.all('POINT').length, 4);
+  assert.equal(Object.hasOwn(c.ed, 'hitCandidates'), false);
+});
+
+test('SOLID ve MREDO, -BOUNDARY', () => {
+  const c = cizim().go('SO', '0,0', '10,0', '0,10', '10,10', '', 'SO', '20,0', '30,0', '20,10', '');
+  assert.equal(c.ed.tool, null);
+  assert.deepEqual(c.all('SOLID').map((e) => [e.corner3.x, e.corner4.x, e.corner4.y]), [[0, 10, 10], [20, 20, 10]]);
+  c.go('U', 'U', 'MREDO', '2'); assert.equal(c.all('SOLID').length, 2);
+  c.go('REC', '100,0', '130,30', '-BO', '105,5', ''); assert.equal(c.all('LWPOLYLINE').length, 2);
+});
