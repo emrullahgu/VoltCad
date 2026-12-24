@@ -6,5 +6,6 @@
   "{n} nesnenin saydamlığı R2000'de yok; yazılmadı": "The transparency of {n} objects does not exist in R2000; it was not written",
   "{n} MTEXT'in arka planı R2000'de yok; yazılmadı": "The background of {n} MTEXT objects does not exist in R2000; it was not written",
   "{n} 3DFACE'in gizli kenar bilgisi yazılamadı (bütün kenarlar görünür)": "The hidden edges of {n} 3DFACE objects could not be written (all edges are visible)",
-  "Dosyanın bir bölümü okunamadı: bozuk bir kayıttan sonraki nesneler eksik olabilir. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": "Part of the file could not be read: objects after a damaged record may be missing. Save under a different name instead of overwriting the original file."
+  "Dosyanın bir bölümü okunamadı: bozuk bir kayıttan sonraki nesneler eksik olabilir. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.": "Part of the file could not be read: objects after a damaged record may be missing. Save under a different name instead of overwriting the original file.",
+  "{n} blok eğik düzlemde (normali Z ekseni değil); parçalanamaz": "{n} block(s) lie in a tilted plane (normal is not the Z axis); cannot be exploded"
 }

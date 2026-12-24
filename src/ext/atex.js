@@ -9,6 +9,7 @@
 //   Rapor kaynağı "exliste"             RAPORLAR .vform şablonlarında
 // Kalıcılık: proje verisi ext.atex (.vcad); çizim nesneleri e._exz (DXF XDATA "exzone", JSON) ve katman adı EX-BOLGE-n.
 // Saf mantık: src/atex.js, src/atex-zones.js. Belge: docs/features/atex.md
+import { ocsMatrix, ocsApply, isTiltedOcs } from '../ocs.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerXdataField, registerReportSource, extData, getHost, registry,
 } from '../ext-api.js';
@@ -135,11 +136,11 @@ const SAMPLES = (SAMPLE_SUBSTANCES.items || []).map(normalizeSubstance).filter(B
 /** Seçili nesneden kaynak: CIRCLE → nokta, kapalı polyline → alan, açık polyline / LINE → çizgi */
 export function sourceFromEntity(e) {
   if (!e) return null;
-  if (e.type === 'CIRCLE' && e.center) return { kind: 'point', pts: [[e.center.x, e.center.y]] };
+  if (e.type === 'CIRCLE' && e.center) return { kind: 'point', pts: [ocsApply(ocsMatrix(e), [e.center.x, e.center.y])] };
   if (e.type === 'POINT' && e.position) return { kind: 'point', pts: [[e.position.x, e.position.y]] };
   if (e.type === 'LINE' && e.startPoint && e.endPoint) return { kind: 'line', pts: [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]] };
   if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') && (e.vertices || []).length >= 2) {
-    if (e.extrusionDirection?.z < -0.5) return null;
+    if (e.extrusionDirection?.z < -0.5 || isTiltedOcs(e)) return null;
     const v = e.vertices.filter((q) => !(q.flag & 16));
     const closed = (e.flag & 1) && v.length >= 3;
     return { kind: closed ? 'area' : 'line', pts: v.map((q) => [q.x, q.y, q.bulge || 0]) };

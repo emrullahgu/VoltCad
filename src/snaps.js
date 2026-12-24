@@ -16,7 +16,8 @@
 //   Paralel (PAR)  : son noktadan edinilen doğrultuya paralel ışın üzerine izdüşüm.
 //   M2P            : (A + B) / 2.
 import { t } from './i18n.js';
-import { tess, mul, translate, rotate, scale as scaleM, FLIP_OCS, I as IDENT, inBlockChain } from './geometry.js';
+import { ocsMatrix, ocsApply, isTiltedOcs, isTilted, ellipseAxes, planeCopy } from './ocs.js';
+import { tess, mul, translate, rotate, scale as scaleM, I as IDENT, inBlockChain } from './geometry.js';
 
 const TAU = Math.PI * 2;
 const EPS = 1e-12;
@@ -105,6 +106,10 @@ export function midBetween(a, b) { return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
 /** Varlığın tam (eğri korunarak) şekilleri; desteklenmeyen türde null (çağıran tessellate edilmiş parçaları kullanır) */
 export function entityShapes(e) {
   if (!e || e._xf) return null;
+  if (isTiltedOcs(e)) { // eğik düzlem: şekiller izdüşümüyle (daire → elips); kenardan görünüyorsa null → çizim parçaları
+    const M = ocsMatrix(e), out = entityShapes(planeCopy(e))?.map((s) => transformShape(s, M));
+    return out?.every(Boolean) ? out.filter((s) => s.t !== 'seg' || dist(s.a, s.b) >= EPS) : null;
+  }
   const flip = e.extrusionDirection?.z < -0.5;
   const fx = flip ? -1 : 1;
   switch (e.type) {
@@ -130,6 +135,7 @@ export function entityShapes(e) {
       const u0 = flip ? t1 : t0, u1 = flip ? t0 : t1;
       let sw = normA(u1 - u0); const full = sw < 1e-9 || Math.abs(Math.abs(t1 - t0) - TAU) < 1e-9;
       if (full) sw = TAU;
+      if (isTilted(e.extrusionDirection)) { const { U, V } = ellipseAxes(e), t2 = t0 + (normA(t1 - t0) || TAU), s = conicShape([e.center.x, e.center.y], U, V, t0, t2, full); return s ? [s] : null; }
       return [{ t: 'ell', c: [e.center.x, e.center.y], m, ratio: e.axisRatio, u0: full ? 0 : u0, u1: full ? TAU : u0 + sw, full }];
     }
     case 'LWPOLYLINE': case 'POLYLINE2D': {
@@ -577,7 +583,7 @@ function walkInsert(e, blocks, M, depth, chain, acc, sid, lay) {
   const blk = blocks?.get?.(e.name);
   if (!blk || depth > 16 || inBlockChain(chain, e.name)) return;
   const ch = { name: e.name, up: chain };
-  const mo = e.extrusionDirection?.z < -0.5 ? mul(M, FLIP_OCS) : M;
+  const om = ocsMatrix(e), mo = om ? mul(M, om) : M;
   const bp = blk.basePoint || { x: 0, y: 0 }, ip = e.insertionPoint || { x: 0, y: 0 };
   const cols = Math.max(1, e.columnCount || 1), rows = Math.max(1, e.rowCount || 1);
   let idx = (blk.entities || []).map((_, i) => i);
@@ -780,6 +786,53 @@ export function gcenOf(e, prims) {
   if (!closed) return null;
   const p = (prims || []).find((x) => x.t === 'pl' && !x.infinite && !x.point && x.pts?.length >= 6);
   return p ? polygonCentroid(p.pts) : null;
+}
+
+/** Nesnenin yakalama noktaları [{x, y, k}] (dünya koordinatı): merkez, çeyrek, ekleme, düğüm, uç, orta. prims: çizim ilkelleri */
+export function itemSnapPts(e, prims) {
+  const out = [];
+  const add = (x, y, k) => out.push({ x, y, k });
+  const at = (o, p, k) => add(...ocsApply(ocsMatrix(o), [p.x, p.y]), k); // aynalı / eğik düzlemdeki nokta: çizildiği yer
+  if (e.type === 'CIRCLE' || e.type === 'ARC') {
+    const sh = isTiltedOcs(e) ? entityShapes(e)?.[0] : null; // eğik düzlem: izdüşüm elipsinin çeyrekleri
+    at(e, e.center, 'center');
+    if (e.type === 'CIRCLE' && sh) for (const q of quadPts(sh)) add(q[0], q[1], 'quad');
+    else if (e.type === 'CIRCLE') for (let k = 0; k < 4; k++) at(e, { x: e.center.x + e.radius * Math.cos((k * Math.PI) / 2), y: e.center.y + e.radius * Math.sin((k * Math.PI) / 2) }, 'quad');
+  }
+  if (e.type === 'INSERT') at(e, e.insertionPoint, 'ins');
+  if (e.type === 'TEXT' && e.startPoint) at(e, e.startPoint, 'ins');
+  if (e.type === 'MTEXT') add(e.insertionPoint.x, e.insertionPoint.y, 'ins');
+  if (e.type === 'POINT') add(e.position.x, e.position.y, 'node');
+  // Ü1.7: öznitelik ve öznitelik tanımı (INS), ölçü tanım noktaları ve yazı orijini (NOD), kapalı polyline/spline ağırlık merkezi (GCEN)
+  for (const a of e.type === 'INSERT' ? e.attribs || [] : e.type === 'ATTDEF' || e.type === 'ATTRIB' ? [e] : []) {
+    const p = a.startPoint || a.insertionPoint || a.text?.startPoint;
+    if (p && !(a.flags & 1)) at(a, p, 'ins');
+  }
+  if (/DIMENSION$/.test(e.type)) for (const k of ['definitionPoint', 'subDefinitionPoint1', 'subDefinitionPoint2', 'textPoint']) if (e[k]) add(e[k].x, e[k].y, 'node');
+  const gc = gcenOf(e, prims);
+  if (gc) add(gc[0], gc[1], 'gcen');
+  let budget = 3000;
+  for (const p of prims || []) {
+    if (p.t !== 'pl' || p.infinite) continue;
+    const pts = p.pts, n = pts.length;
+    if (p.point) { add(pts[0], pts[1], 'node'); continue; } // Ü1.7: nokta nesnesi (blok içindekiler dahil) NOD verir, END değil
+    if (p.sn) { // yaylı polyline: gerçek köşeler (END) ve parça ortaları (MID) — geometry.js polySnapPts
+      const sn = p.sn;
+      for (let i = 0; i + 2 < sn.length && budget > 0; i += 3, budget--) add(sn[i], sn[i + 1], sn[i + 2] ? 'mid' : 'end');
+      continue;
+    }
+    if (p.curve) {
+      add(pts[0], pts[1], 'end'); add(pts[n - 2], pts[n - 1], 'end');
+      if (e.type === 'ARC') { const k = (n / 2) | 0; add(pts[k - (k % 2)], pts[k - (k % 2) + 1], 'mid'); }
+      continue;
+    }
+    for (let i = 0; i < n && budget > 0; i += 2, budget--) {
+      add(pts[i], pts[i + 1], 'end');
+      if (i + 3 < n) add((pts[i] + pts[i + 2]) / 2, (pts[i + 1] + pts[i + 3]) / 2, 'mid');
+    }
+    if (p.closed && n >= 4) add((pts[0] + pts[n - 2]) / 2, (pts[1] + pts[n - 1]) / 2, 'mid');
+  }
+  return out;
 }
 
 // ---------------- Tab döngüsü ----------------

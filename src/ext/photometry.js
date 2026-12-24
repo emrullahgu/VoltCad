@@ -3,6 +3,7 @@
 // Emin / Eort / Emax / U0 / g2, çizime ızgara değerleri ve eş aydınlık eğrileri, Hesap sekmesinde tek nokta kontrolü,
 // elektrik hesap raporunda "Ek hesaplar" bölümü. ARMATURTIPI: seçili armatürlere tip / yükseklik / eğim atama.
 // Hesap kodu: src/light/illum.js (çekirdek), src/light/phfile.js (dosya, TILT, tip B → C, saklama), src/photometry.js.
+import { flatToWorld } from '../geometry.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerXdataField, getHost, extData, mfAssist } from '../ext-api.js';
 import { gridField, isolines, niceLevels, parseLevels, photometryEntities, luminairesFromInserts, luminousFlux, ringArea, SYMMETRY_LABELS, fmtLux } from '../photometry.js';
 import { prepareInstance, prepareScene, contribution, measureSpec, evalGrid, gridStats, resolveInstances, lampSets, lampSetFlux, sanitizeOverride, MEASURE_LABELS } from '../light/illum.js';
@@ -181,8 +182,7 @@ const isClosedPoly = (e) => (e?.type === 'LWPOLYLINE' || e?.type === 'POLYLINE2D
 /** Kapalı polyline köşeleri (dünya); OCS Z = −1 (aynalı) polyline'da x işareti çevrilir */
 function ringOf(e) {
   const r = bulgePts(e.vertices, true);
-  if (e.extrusionDirection?.z < -0.5) for (let i = 0; i < r.length; i += 2) r[i] = -r[i];
-  return r;
+  return flatToWorld(e, r);
 }
 const isLumSymbol = (name) => symbolInfo(name)?.cat === 'aydinlatma';
 /** Blok (iç içe) VoltCAD aydınlatma sembolü içeriyor mu */

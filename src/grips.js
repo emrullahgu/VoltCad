@@ -18,6 +18,7 @@ import {
   polyGrips, mleaderGrips, stretchGripEntity, isEditablePoly, isArcSeg, segCount, isClosed,
   insertVertex, removeVertex, segmentToArc, segmentToLine, stretchSegment,
 } from './gripedit.js';
+import { ocsMatrix, ocsApply, ocsInverse, isTiltedOcs, isTilted, planeCopy, ellipseAxes } from './ocs.js';
 import { t } from './i18n.js';
 
 const TAU = Math.PI * 2;
@@ -49,15 +50,13 @@ function arcThrough(e, [a, m, b]) {
 
 // ---------------------------------------------------------------- elips
 /** Yarı eksen vektörleri: P(t) = C + M cos t + m sin t */
-function axes(e) {
-  const M = e.majorAxisEndPoint, r = e.axisRatio, s = flipOf(e);
-  return { M: [M.x, M.y], m: [-s * r * M.y, s * r * M.x] };
-}
+const axes = (e) => { const { U, V } = ellipseAxes(e); return { M: U, m: V }; };
 const ellAt = (e, a) => { const { M, m } = axes(e), c = Math.cos(a), s = Math.sin(a); return [e.center.x + M[0] * c + m[0] * s, e.center.y + M[1] * c + m[1] * s]; };
 const ellSweep = (e) => { let d = (e.endAngle ?? TAU) - (e.startAngle ?? 0); while (d <= 1e-9) d += TAU; return d; };
 const ellFull = (e) => ellSweep(e) >= TAU - 1e-9;
 function ellParam(e, p) {
   const { M, m } = axes(e), dx = p[0] - e.center.x, dy = p[1] - e.center.y;
+  if (isTilted(e.extrusionDirection)) { const D = M[0] * m[1] - M[1] * m[0], s = Math.sign(D); return Math.atan2((M[0] * dy - M[1] * dx) * s, (dx * m[1] - dy * m[0]) * s); } // eşlenik (dik olmayan) yarı eksenler
   return Math.atan2((dx * m[0] + dy * m[1]) / (m[0] ** 2 + m[1] ** 2), (dx * M[0] + dy * M[1]) / (M[0] ** 2 + M[1] ** 2));
 }
 /** q. çeyrek tutamacı: o eksenin yarı uzunluğu = merkez–nokta uzaklığı; büyük eksen hep uzun olandır (DXF oranı ≤ 1) */
@@ -65,6 +64,13 @@ function ellStretchAxis(e, q, p) {
   const L = Math.hypot(p[0] - e.center.x, p[1] - e.center.y);
   const { M, m } = axes(e), a = Math.hypot(...M), b = Math.hypot(...m);
   if (!(L > 1e-12) || !(a > 0) || !(b > 0)) return false;
+  if (isTilted(e.extrusionDirection)) { // izdüşümdeki oran düzlemdeki oranla aynıdır; büyük eksen küçülüp ötekinden kısalamaz
+    const k = L / (q % 2 ? b : a), r = q % 2 ? e.axisRatio * k : e.axisRatio / k;
+    if (!(r <= 1)) return false;
+    e.axisRatio = r;
+    if (!(q % 2)) for (const c of ['x', 'y', 'z']) if (e.majorAxisEndPoint[c]) e.majorAxisEndPoint[c] *= k;
+    return true;
+  }
   const na = q % 2 ? a : L, nb = q % 2 ? L : b;
   if (nb <= na) {
     e.majorAxisEndPoint.x = (M[0] / a) * na; e.majorAxisEndPoint.y = (M[1] / a) * na;
@@ -158,11 +164,16 @@ const xy = (k, p, extra) => ({ k, x: p.x, y: p.y, ...extra });
 
 const MAX = 500; // tek nesnede en çok köşe tutamacı
 
+const FLAT = new Set(['LWPOLYLINE', 'POLYLINE2D', 'CIRCLE', 'ARC', 'SOLID', 'TRACE']); // köşeleri kendi düzleminde olanlar
 /** Varlığın tutamaçları (dünya koordinatı) */
 export function entityGrips(e, { bbox = null, mid = true, px = 1, id = null, doc = null, spline = null } = {}) {
   const ext = EXT.gripProviders?.[e.type];
   if (ext) { const r = ext.grips?.(e, { bbox, mid, px, id, doc }); if (r) return r; }
-  const f = flipOf(e), fallback = () => (bbox && bbox.every((v) => Number.isFinite(v)) ? [at('move', [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2])] : []);
+  if (FLAT.has(e.type) && isTiltedOcs(e)) { // eğik düzlem: tutamaçlar izdüşüm yerinde
+    const M = ocsMatrix(e);
+    return entityGrips(planeCopy(e), { mid, px, id, doc }).map((g) => { const [x, y] = ocsApply(M, [g.x, g.y]); return { ...g, x, y }; });
+  }
+  const f = flipOf(e), W = (o, p) => { const [x, y] = ocsApply(ocsMatrix(o), [p.x, p.y]); return { x, y }; }, fallback = () => (bbox && bbox.every((v) => Number.isFinite(v)) ? [at('move', [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2])] : []);
   switch (e.type) {
     case 'LINE': return [xy('start', e.startPoint), xy('end', e.endPoint), at('move', [(e.startPoint.x + e.endPoint.x) / 2, (e.startPoint.y + e.endPoint.y) / 2])];
     case 'LWPOLYLINE': case 'POLYLINE2D': return polyGrips(id, e, f, MAX).filter((g) => mid || !g.mid);
@@ -188,8 +199,8 @@ export function entityGrips(e, { bbox = null, mid = true, px = 1, id = null, doc
     case 'TEXT': case 'ATTDEF': {
       const b = bodyOf(e), p = textAnchor(e);
       if (!p) return fallback();
-      const g = [xy('move', p)], s = b.startPoint, pad = (b.textHeight || 2.5) * 0.5;
-      if (s && s !== p && bbox && s.x >= bbox[0] - pad && s.x <= bbox[2] + pad && s.y >= bbox[1] - pad && s.y <= bbox[3] + pad) g.push(xy('move1', s)); // hizalı yazının sol alt noktası
+      const g = [xy('move', W(e, p))], s = b.startPoint && b.startPoint !== p ? W(e, b.startPoint) : null, pad = (b.textHeight || 2.5) * 0.5;
+      if (s && bbox && s.x >= bbox[0] - pad && s.x <= bbox[2] + pad && s.y >= bbox[1] - pad && s.y <= bbox[3] + pad) g.push(xy('move1', s)); // hizalı yazının sol alt noktası
       return g;
     }
     case 'MTEXT': {
@@ -198,8 +209,8 @@ export function entityGrips(e, { bbox = null, mid = true, px = 1, id = null, doc
       return g;
     }
     case 'INSERT': {
-      const g = [at('move', [e.insertionPoint.x * f, e.insertionPoint.y])];
-      (e.attribs || []).slice(0, MAX).forEach((a, i) => { const p = textAnchor(a); if (p && !(a.flags & 1) && a.isVisible !== false) g.push(xy('a' + i, p)); });
+      const g = [xy('move', W(e, e.insertionPoint))];
+      (e.attribs || []).slice(0, MAX).forEach((a, i) => { const p = textAnchor(a); if (p && !(a.flags & 1) && a.isVisible !== false) g.push(xy('a' + i, W(a, p))); });
       return g;
     }
     case 'POINT': return [xy('move', e.position)];
@@ -240,11 +251,22 @@ function stretchPoly(e, grips, dx, dy) {
   return true;
 }
 
+/** f'yi nesnenin kendi düzleminde (normal +Z) çalıştırır; normal sonra geri konur */
+function inPlane(e, f) {
+  const n = e.extrusionDirection;
+  e.extrusionDirection = { x: 0, y: 0, z: 1 };
+  try { return f(e); } finally { e.extrusionDirection = n; }
+}
 export function stretchByGrips(e, grips, dx, dy) {
   if (!grips.length) return false;
   const ext = EXT.gripProviders?.[e.type];
   if (ext?.stretch) { const r = ext.stretch(e, grips, dx, dy); if (r != null) return r; }
   if (grips.some((g) => isMoveGrip(g.k))) { transformEntity(e, translate(dx, dy)); return true; }
+  if (FLAT.has(e.type) && isTiltedOcs(e)) { // eğik düzlem: imlecin düzlemdeki karşılığıyla; kenardan görünüyorsa belirsiz
+    const V = ocsInverse(ocsMatrix(e));
+    if (!V) return false;
+    return inPlane(e, (q) => { const L = [V[0], V[1], V[2], V[3], 0, 0], [x, y] = ocsApply(L, [dx, dy]); return stretchByGrips(q, grips.map((g) => { const [gx, gy] = ocsApply(V, [g.x, g.y]); return { ...g, x: gx, y: gy }; }), x, y); });
+  }
   const f = flipOf(e), P = (g) => [g.x + dx, g.y + dy], last = grips.at(-1);
   if (POLY.has(e.type)) return stretchPoly(e, grips, dx, dy);
   const shift = (p, s = 1) => { p.x += dx * s; p.y += dy; };
@@ -368,6 +390,7 @@ export function gripTitle(e, k) {
 export function applyGripOption(e, k, id, p) {
   const ext = EXT.gripProviders?.[e.type];
   if (ext?.apply) { const r = ext.apply(e, k, id, p); if (r != null) return r; }
+  if (isTiltedOcs(e)) { const V = p ? ocsInverse(ocsMatrix(e)) : null; return !!(V || !p) && inPlane(e, (x) => applyGripOption(x, k, id, p && ocsApply(V, p))); }
   const f = flipOf(e), i = num(k), q = p ? [p[0] * f, p[1]] : null;
   switch (id) {
     case 'addv': return insertVertex(e, i, q) >= 0;
@@ -411,7 +434,7 @@ export function applyGripOption(e, k, id, p) {
  * merkezden ölçülür (AutoCAD). Yoksa null.
  */
 export function gripCenter(e, k, opt = 'stretch') {
-  if (!e?.center) return null;
+  if (!e?.center || isTilted(e.extrusionDirection)) return null; // eğik düzlemde uzaklık izdüşümde kısalır
   const f = e.type === 'ELLIPSE' ? 1 : flipOf(e);
   return /^q\d$/.test(k) || opt === 'radius' ? [e.center.x * f, e.center.y] : null;
 }

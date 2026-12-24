@@ -6,6 +6,7 @@
 //   P = ip + R(rot) · ( (c·columnSpacing, r·rowSpacing) + S · (b − bp) )      S = diag(xScale, yScale)
 // "Dizi açısı" satır/sütun eksenlerini döndürür; öğeler kendi yönünü korur (VoltCAD kabulü; tüm diziyi döndürmek
 // için ROTATE). Bu yüzden blok içeriği −açı kadar ters döndürülerek saklanır: ilişkili ve ilişkisiz sonuç aynı geometriyi verir.
+import { isTiltedOcs } from './ocs.js';
 import { tameAngle } from './angle.js'; // Ü7
 import { mul, translate, rotate, apply, splinePts, tess, newTessPass, primsBBox, I } from './geometry.js';
 import { transformEntity, normalizeOcs } from './document.js';
@@ -187,7 +188,7 @@ function finishPath(segs, closed) {
  * ELLIPSE (yoğun örnekleme), SPLINE (geometry.js splinePts). Dönüş: {segs, cum, length, closed} | null
  */
 export function pathModel(e0) {
-  if (!e0 || !PATH_TYPES.includes(e0.type)) return null;
+  if (!e0 || !PATH_TYPES.includes(e0.type) || isTiltedOcs(e0)) return null;
   const e = clone(e0);
   normalizeOcs(e);
   switch (e.type) {

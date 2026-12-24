@@ -9,6 +9,8 @@ import { currentProps, colorProps } from './props/common.js'; // Ü3.6
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS, DYNAMIC_SYMBOLS, ensureDynamicSymbol } from './symbols.js';
 import { CONSTRAINT_GLYPH, glyphAnchor } from './constraints.js';
 import { transformEntity } from './document.js';
+import { isTiltedOcs, ocsMatrix, ocsInverse, ocsApply } from './ocs.js';
+import { boundaryPathOf } from './hatchassoc.js';
 import { freshIdentity } from './dxfident.js';
 import { findBoundary } from './boundary.js';
 import * as GT from './griptool.js'; // Ü3.3: tutamaçlar ve sıcak tutamaç kipleri
@@ -546,52 +548,7 @@ export class Editor {
   /** Ü1.7: AUTOSNAP bitleri (1 işaret, 2 ipucu, 4 mıknatıs, 32 izleme ipucu; 8/16 polar/OTRACK ayrı tutulur) */
   magnet() { return ((this.autosnapBits ?? 39) & 4) !== 0; }
 
-  snapsOf(it) {
-    if (it.snaps) return it.snaps;
-    const out = [];
-    const e = it.e;
-    const add = (x, y, k) => out.push({ x, y, k });
-    if (e.type === 'CIRCLE' || e.type === 'ARC') {
-      const cx = e.center.x * (e.extrusionDirection?.z < -0.5 ? -1 : 1), cy = e.center.y;
-      add(cx, cy, 'center');
-      if (e.type === 'CIRCLE') for (let k = 0; k < 4; k++) add(cx + e.radius * Math.cos((k * Math.PI) / 2), cy + e.radius * Math.sin((k * Math.PI) / 2), 'quad');
-    }
-    if (e.type === 'INSERT') add(e.insertionPoint.x, e.insertionPoint.y, 'ins');
-    if (e.type === 'TEXT' && e.startPoint) add(e.startPoint.x, e.startPoint.y, 'ins');
-    if (e.type === 'MTEXT') add(e.insertionPoint.x, e.insertionPoint.y, 'ins');
-    if (e.type === 'POINT') add(e.position.x, e.position.y, 'node');
-    // Ü1.7: öznitelik ve öznitelik tanımı (INS), ölçü tanım noktaları ve yazı orijini (NOD), kapalı polyline/spline ağırlık merkezi (GCEN)
-    for (const a of e.type === 'INSERT' ? e.attribs || [] : e.type === 'ATTDEF' || e.type === 'ATTRIB' ? [e] : []) {
-      const p = a.startPoint || a.insertionPoint || a.text?.startPoint;
-      if (p && !(a.flags & 1)) add(p.x, p.y, 'ins');
-    }
-    if (/DIMENSION$/.test(e.type)) for (const k of ['definitionPoint', 'subDefinitionPoint1', 'subDefinitionPoint2', 'textPoint']) if (e[k]) add(e[k].x, e[k].y, 'node');
-    const gc = S.gcenOf(e, it.prims);
-    if (gc) add(gc[0], gc[1], 'gcen');
-    let budget = 3000;
-    for (const p of it.prims) {
-      if (p.t !== 'pl' || p.infinite) continue;
-      const pts = p.pts, n = pts.length;
-      if (p.point) { add(pts[0], pts[1], 'node'); continue; } // Ü1.7: nokta nesnesi (blok içindekiler dahil) NOD verir, END değil
-      if (p.sn) { // yaylı polyline: gerçek köşeler (END) ve parça ortaları (MID) — geometry.js polySnapPts
-        const sn = p.sn;
-        for (let i = 0; i + 2 < sn.length && budget > 0; i += 3, budget--) add(sn[i], sn[i + 1], sn[i + 2] ? 'mid' : 'end');
-        continue;
-      }
-      if (p.curve) {
-        add(pts[0], pts[1], 'end'); add(pts[n - 2], pts[n - 1], 'end');
-        if (e.type === 'ARC') { const k = (n / 2) | 0; add(pts[k - (k % 2)], pts[k - (k % 2) + 1], 'mid'); }
-        continue;
-      }
-      for (let i = 0; i < n && budget > 0; i += 2, budget--) {
-        add(pts[i], pts[i + 1], 'end');
-        if (i + 3 < n) add((pts[i] + pts[i + 2]) / 2, (pts[i + 1] + pts[i + 3]) / 2, 'mid');
-      }
-      if (p.closed && n >= 4) add((pts[0] + pts[n - 2]) / 2, (pts[1] + pts[n - 1]) / 2, 'mid');
-    }
-    it.snaps = out;
-    return out;
-  }
+  snapsOf(it) { return it.snaps ||= S.itemSnapPts(it.e, it.prims); }
 
   /**
    * Ü1.7: imleç çevresindeki kesin yakalama şekilleri [{sh, d, id, sid, blk}] (yakından uzağa). Blok (INSERT) içi
@@ -1579,7 +1536,7 @@ const TOOLS = {
         const res = await ed.app.askHatch?.({ scale: ed.app.hatchScale || +((12 / ed.r.view.s) / 3.175).toPrecision(2) });
         if (!res) { ed.finishTool(); return; }
         ed.app.hatchScale = res.scale;
-        const paths = [...picked].map((id) => boundaryPath(ed.doc.items.get(id).e));
+        const paths = [...picked].map((id) => boundaryPath(ed.doc.items.get(id).e)).filter(Boolean);
         for (const r of rings) { const v = []; for (let i = 0; i < r.length; i += 2) v.push({ x: r[i], y: r[i + 1], bulge: 0 }); paths.push({ boundaryPathTypeFlag: 3, hasBulge: false, isClosed: true, numberOfVertices: v.length, vertices: v }); }
         ed.doc.addEntities(i18n.t('Tarama {pattern}', { pattern: res.pattern }), EXT.hatchBuilder?.(ed, { paths, ids: [...picked], rings, res }) || [makeHatch(ed, paths, res)]); // .PAT/gradyan/ilişkili: src/ext/hatch2.js
         ed.sel.clear(); ed.selectionChanged();
@@ -1759,7 +1716,7 @@ const TOOLS = {
           firstPoint: { x: c.x + e.radius * Math.cos(a0), y: c.y + e.radius * Math.sin(a0), z: 0 }, arcPoint: { x: c.x + e.radius * Math.cos(a1), y: c.y + e.radius * Math.sin(a1), z: 0 }, textPoint: { x: p[0], y: p[1], z: 0 } };
       },
       onPoint(p) {
-        if (!t.src) { const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e.type === 'ARC'); if (id == null) { ed.app.message(i18n.t('Yay (ARC) seçin')); return; } t.src = ed.doc.items.get(id).e; ed.setPrompt(i18n.t('YAY UZUNLUĞU — Ölçü yayının konumu')); return; }
+        if (!t.src) { const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e.type === 'ARC' && !isTiltedOcs(it.e)); if (id == null) { ed.app.message(i18n.t('Yay (ARC) seçin')); return; } t.src = ed.doc.items.get(id).e; ed.setPrompt(i18n.t('YAY UZUNLUĞU — Ölçü yayının konumu')); return; }
         ed.doc.addEntities(i18n.t('Yay uzunluğu ölçüsü'), [t.make(p)]); ed.finishTool();
       },
       preview(ctx, r, c) { if (t.src) previewEntity(ctx, r, ed, t.make(c)); },
@@ -1873,6 +1830,7 @@ export const HATCH_PATTERNS = {
 };
 
 function boundaryPath(e0) {
+  if (isTiltedOcs(e0)) return boundaryPathOf(e0);
   const e = structuredClone(e0);
   if (e.extrusionDirection?.z < -0.5) {
     if (e.type === 'CIRCLE') e.center.x = -e.center.x;
@@ -1917,8 +1875,10 @@ function stretchEntity(e, win, dx, dy) {
   switch (e.type) {
     case 'LINE': if (inw(e.startPoint)) mv(e.startPoint); if (inw(e.endPoint)) mv(e.endPoint); return;
     case 'LWPOLYLINE': case 'POLYLINE2D': case 'POLYLINE3D': {
-      const flip = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-      for (const v of e.vertices || []) if (inw({ x: v.x * flip, y: v.y })) { v.x += dx * flip; v.y += dy; }
+      const M = ocsMatrix(e), V = M && ocsInverse(M), at = (x, y) => { const q = ocsApply(M, [x, y]); return { x: q[0], y: q[1] }; };
+      if (M && !V) { if ((e.vertices || []).every((v) => inw(at(v.x, v.y)))) transformEntity(e, translate(dx, dy)); return; } // kenardan görünen düzlem: yalnız bütünü taşınır
+      const [ux, uy] = V ? [V[0] * dx + V[2] * dy, V[1] * dx + V[3] * dy] : [dx, dy];
+      for (const v of e.vertices || []) if (inw(at(v.x, v.y))) { v.x += ux; v.y += uy; }
       return;
     }
     case 'DIMENSION':
@@ -1928,7 +1888,8 @@ function stretchEntity(e, win, dx, dy) {
     // falls through
     default: {
       const ref = e.insertionPoint || e.center || e.startPoint || e.position;
-      if (!ref || inw(ref)) transformEntity(e, translate(dx, dy));
+      const M = ocsMatrix(e), q = ref && (M ? ocsApply(M, [ref.x, ref.y]) : [ref.x, ref.y]);
+      if (!ref || inw({ x: q[0], y: q[1] })) transformEntity(e, translate(dx, dy));
     }
   }
 }
@@ -1986,8 +1947,7 @@ function radDimTool(ed, kind) {
     prompt: i18n.t('{nm} ÖLÇÜSÜ — Daire veya yay seçin', { nm }), src: null,
     make(p) {
       const e = t.src;
-      const fl = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-      const c = { x: e.center.x * fl, y: e.center.y, z: 0 };
+      const [cx, cy] = ocsApply(ocsMatrix(e), [e.center.x, e.center.y]), c = { x: cx, y: cy, z: 0 };
       return { type: 'DIMENSION', _native: true, _kind: kind, ...ed.newEntityProps(), ...ed.dimProps(), text: '', centerPoint: c, arcPoint: { x: p[0], y: p[1], z: 0 }, radius: e.radius };
     },
     onPoint(p) {

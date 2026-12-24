@@ -1,5 +1,6 @@
 // Ü3.4 — Birleştirme geometrisi (saf): JOIN spline / elips yayı / 3B polyline, PEDIT Çoklu Birleştir (tolerans ve birleştirme türü).
 // Belge: docs/features/duzenleme-secenekleri.md
+import { isTilted } from './ocs.js';
 import { piecesOf, joinProps, elevationOf } from './modify.js';
 import { curveOf, nurbsOf, insertKnot } from './curves.js';
 import { pieceStart, pieceEnd, reversePieces, polyFromPieces, widePieces } from './editgeom.js';
@@ -15,7 +16,7 @@ export function endsOf(e) {
   const P = piecesOf(e);
   if (P) return P.closed || !P.pieces.length ? null : [pieceStart(P.pieces[0]), pieceEnd(P.pieces.at(-1))];
   if (e.type === 'POLYLINE3D') { const v = e.vertices || []; return (e.flag & 1) || v.length < 2 ? null : [[v[0].x, v[0].y], [v.at(-1).x, v.at(-1).y]]; }
-  const C = curveOf(e);
+  const C = isTilted(e.type === 'ELLIPSE' ? e.extrusionDirection : null) ? null : curveOf(e);
   return !C || C.closed ? null : [C.ev(C.t0), C.ev(C.t1)];
 }
 
@@ -36,6 +37,7 @@ export function beziersOf(e) {
   const P = piecesOf(e);
   if (P) return lift(P.pieces.flatMap((pc) => (pc.k === 'L' ? [[[...pc.a, 1], [...pc.b, 1]]] : conicBeziers(pc.a0, pc.a0 + pc.sw, ([x, y]) => [pc.c[0] + pc.r * x, pc.c[1] + pc.r * y]))));
   if (e.type === 'ELLIPSE') {
+    if (isTilted(e.extrusionDirection)) return null; // birleşim düz SPLINE olur: eğik elips yassılırdı
     const C = curveOf(e), c = [e.center.x, e.center.y], M = C.ev(0), N = C.ev(Math.PI / 2);
     return lift(conicBeziers(C.t0, C.t1, ([x, y]) => [c[0] + (M[0] - c[0]) * x + (N[0] - c[0]) * y, c[1] + (M[1] - c[1]) * x + (N[1] - c[1]) * y]));
   }
@@ -97,6 +99,7 @@ function chainFrom(items, eq, join, rev) {
 function joinEllipses(ents, tol) {
   const s = ents[0], M = s.majorAxisEndPoint, L = Math.hypot(M.x, M.y), flip = (e) => (e.extrusionDirection?.z < -0.5 ? -1 : 1);
   const arcs = [];
+  if (ents.some((e) => isTilted(e.extrusionDirection))) return null;
   for (const e of ents) {
     const N = e.majorAxisEndPoint, k = N.x * M.x + N.y * M.y > 0 ? 1 : -1;
     if (Math.hypot(e.center.x - s.center.x, e.center.y - s.center.y) > tol || Math.hypot(N.x - k * M.x, N.y - k * M.y) > tol || Math.abs(e.axisRatio - s.axisRatio) * L > tol || flip(e) !== flip(s)) return null;

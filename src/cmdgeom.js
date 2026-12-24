@@ -1,5 +1,6 @@
 // Ü1.10 — Komut seçeneklerinin saf geometrisi (DOM yok): polyline yayları (bulge), TTR daire, kesin kübik spline,
 // PEDIT Fit/Spline/Decurve, paralel çizgi yuvarlatma, tek nokta kopma, eşdoğrusal/eşmerkezli birleştirme, LENGTHEN açı.
+import { isTiltedOcs, planeCopy } from './ocs.js';
 import { piecesOf, nearestOnPiece, subEntity, filletCurves, joinEntities, joinProps, elevationOf, uprightClone } from './modify.js';
 import { curveOf, nearestParam, nurbsOf } from './curves.js';
 
@@ -61,6 +62,7 @@ export function nearestPiece(e, p) {
 }
 /** Parça → LINE / ARC / CIRCLE varlığı (polyline parçasına TTR, açıortay, XLINE Ötele uygulayabilmek için) */
 export function pieceEntity(e, p) {
+  if (isTiltedOcs(e)) return null;
   if (e.type === 'LINE' || e.type === 'ARC' || e.type === 'CIRCLE') return e;
   const n = nearestPiece(e, p);
   if (!n) return null;
@@ -363,7 +365,7 @@ export function joinGroups(ents, tol = 1e-6) {
 
 /** Nesnenin uzunluğu ve (yayda) kapsanan açısı derece: {length, angle} */
 export function lengthOf(e) {
-  const P = piecesOf(e);
+  const P = piecesOf(isTiltedOcs(e) ? planeCopy(e) : e); // eğik düzlemde gerçek uzunluk
   if (P) {
     let L = 0;
     for (const pc of P.pieces) L += pc.k === 'L' ? dist(pc.a, pc.b) : Math.abs(pc.r * pc.sw);
@@ -377,7 +379,7 @@ export function lengthOf(e) {
 }
 /** LENGTHEN Açı: yayın kapsanan açısını değiştirir (mode 'delta' | 'total', derece). Seçime yakın uç oynar */
 export function lengthenArcAngle(e0, mode, deg, p) {
-  if (e0.type !== 'ARC') return null;
+  if (e0.type !== 'ARC' || isTiltedOcs(e0)) return null;
   const e = clone(e0), sw = norm(e.endAngle - e.startAngle) || TAU;
   const ns = mode === 'delta' ? sw + (deg * Math.PI) / 180 : (deg * Math.PI) / 180;
   if (!(ns > 1e-9) || ns >= TAU - 1e-9) return null;
@@ -387,6 +389,7 @@ export function lengthenArcAngle(e0, mode, deg, p) {
 }
 /** LINE / ARC → tek parçalı LWPOLYLINE; SPLINE → LWPOLYLINE: her düğüm aralığı precision + 1 doğru parçası (0–99) */
 export function toPolyline(e, precision = 10) {
+  if (isTiltedOcs(e)) { const x = toPolyline(planeCopy(e), precision); return x && { ...x, extrusionDirection: { ...e.extrusionDirection } }; } // aynı düzlemde kalır
   const base = uprightClone(e); delete base.handle;
   const P = piecesOf(e);
   let vertices = null, flag = 0;

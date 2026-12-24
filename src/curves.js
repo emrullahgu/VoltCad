@@ -3,6 +3,7 @@
 // öteleme (fit noktalı SPLINE olarak).
 
 import { tameAngle } from './angle.js'; // Ü7
+import { ellipseAxes, isTilted } from './ocs.js';
 const TAU = Math.PI * 2;
 const norm = (a) => ((a % TAU) + TAU) % TAU;
 
@@ -90,10 +91,8 @@ export function subNurbs(N, ua, ub) {
  */
 export function curveOf(e) {
   if (e.type === 'ELLIPSE') {
-    const c = e.center, M = e.majorAxisEndPoint, r = e.axisRatio;
-    const flip = e.extrusionDirection?.z < -0.5;
-    const s = flip ? -1 : 1;
-    const ev = (t) => [c.x + M.x * Math.cos(t) - s * r * M.y * Math.sin(t), c.y + M.y * Math.cos(t) + s * r * M.x * Math.sin(t)];
+    const c = e.center, { U, V } = ellipseAxes(e); // eğik düzlemde izdüşüm (çizimle aynı)
+    const ev = (t) => [c.x + U[0] * Math.cos(t) + V[0] * Math.sin(t), c.y + U[1] * Math.cos(t) + V[1] * Math.sin(t)];
     let t0 = tameAngle(e.startAngle ?? 0), t1 = tameAngle(e.endAngle ?? TAU);
     while (t1 <= t0 + 1e-12) t1 += TAU;
     const full = t1 - t0 >= TAU - 1e-9;
@@ -149,8 +148,9 @@ export function intersectCurveSegs(C, segs, n = 512) {
   return out;
 }
 
-/** Öteleme: d mesafesinde (sx,sy) tarafına, fit noktalı SPLINE */
+/** Öteleme: d mesafesinde (sx,sy) tarafına, fit noktalı SPLINE. Eğik düzlemdeki elipste null (izdüşümün ötelemesi ötelemenin izdüşümü değildir) */
 export function offsetCurve(e, C, d, sx, sy) {
+  if (e.type === 'ELLIPSE' && isTilted(e.extrusionDirection)) return null;
   const n = Math.max(48, Math.min(400, Math.round((C.t1 - C.t0) / TAU * 96) || 96));
   const h = (C.t1 - C.t0) * 1e-6;
   const nrm = (t) => { const a = C.ev(C.periodic ? t - h : Math.max(C.t0, t - h)), b = C.ev(C.periodic ? t + h : Math.min(C.t1, t + h)); const tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1; return [-ty / L, tx / L]; };

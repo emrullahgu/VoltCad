@@ -2,6 +2,7 @@
 // Belge: docs/features/duzenleme-secenekleri.md
 //   EXPLODE: öznitelikler etiketlerine (ATTDEF) döner, polyline genişliği yitirilir; parçalanamayan her nesnenin nedeni söylenir
 //   BURST:   yalnız bloklar; görünür öznitelik değerleri yazı (TEXT) olarak kalır
+import { isTiltedOcs } from '../ocs.js';
 import { t, tn } from '../i18n.js';
 import { explodeEntity } from '../modify.js';
 import { newId } from '../editor.js';
@@ -13,6 +14,7 @@ const hasWidth = (e) => /^(LWPOLYLINE|POLYLINE2D)$/.test(e.type) && !!(e.constan
 function insertFail(doc, e, parts) {
   const blk = doc.blocks.get(e.name);
   if (!blk) return 'missing';
+  if (isTiltedOcs(e)) return 'tilted';
   if (parts) return blk.explodable === false ? 'locked' : 'empty'; // [] : "parçalanabilir" kapalı ya da blok boş
   return 'large';
 }
@@ -38,6 +40,7 @@ export function explodeCommand(ed, ids, { burst = false } = {}) {
   const { done, fail, widths, tags } = explodePlan(ed.doc, ids, { burst });
   const why = Object.entries({
     large: (n) => tn('{n} blok parçalanamayacak kadar büyük (çok fazla nesne oluşurdu); olduğu gibi bırakıldı', n),
+    tilted: (n) => tn('{n} blok eğik düzlemde (normali Z ekseni değil); parçalanamaz', n),
     locked: (n) => tn('{n} blok "parçalanabilir" değil (blok tanımında kapalı)', n),
     xref: (n) => tn('{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)', n),
     empty: (n) => tn('{n} blok boş', n),

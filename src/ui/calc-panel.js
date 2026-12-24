@@ -1,5 +1,6 @@
 // Hesap sekmesi (sağ panel): gerilim düşümü, kompanzasyon, trafo kısa devre, topraklama direnci, Iz, ısıl dayanım.
 // main.js'ten ayrıldı; uygulama nesnelerine ext-api host'u üzerinden erişir (h, $, fmt, toast, editor, app, modelDoc).
+import { isTiltedOcs, planeCopy } from '../ocs.js';
 import { registry as EXT, getHost } from '../ext-api.js';
 import { voltageDrop, minSection, SECTIONS, unitToMeter, rodResistance, rodResistanceDwight, parallelRods, meshResistance, thermalMinSection, thermalMaxCurrent, K_THERMAL } from '../calc.js';
 import { requiredQc, tanOf, stepPlan, resonance, detuned, reactiveCheck, cosForRatio, REACTIVE_LIMITS } from '../compensation.js';
@@ -26,7 +27,7 @@ export function selectionLengthM(ids = editor.sel) {
   let L = 0, n = 0;
   for (const id of ids) {
     const e = doc.items.get(id)?.e;
-    const P = e && piecesOf(e);
+    const P = e && piecesOf(isTiltedOcs(e) ? planeCopy(e) : e); // eğik düzlemde gerçek uzunluk
     if (!P) continue;
     n++;
     for (const pc of P.pieces) L += pc.k === 'L' ? Math.hypot(pc.b[0] - pc.a[0], pc.b[1] - pc.a[1]) : Math.abs(pc.sw) * pc.r;

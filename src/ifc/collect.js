@@ -14,6 +14,7 @@
 //
 // Koordinat: IFC metre = (çizim − öteleme) · s; s = çizim birimi başına metre (ya da içe aktarılmış IFC modelinin
 // yerleşiminin tersi, federasyon). Z kat tabanına göredir (kat kotu ayrıca IfcBuildingStorey yerleşimindedir).
+import { worldVerts } from '../geometry.js';
 import { symbolInfo, getAttr, LINYE_LAYER, circuitOfRoute } from '../electrical.js';
 import { effectiveBlockName, getTag } from '../devtag.js';
 import { parseCable, estimateCableOd, normTray, isTrayPathType, TRAY_KEY } from '../tray3d.js';
@@ -100,8 +101,7 @@ const X = (xf, p) => [((+p[0] || 0) - xf.ox) * xf.s, ((+p[1] || 0) - xf.oy) * xf
 
 /** Kapalı polyline halkası (çizim birimi, [x,y][]) */
 function polyRing(e) {
-  const f = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-  const loop = (e.vertices || []).map((v) => ({ x: f * v.x, y: v.y, b: f * (v.bulge || 0) }));
+  const loop = worldVerts(e);
   const pts = flattenBulgeLoop(loop, 32);
   const out = [];
   for (const p of pts) { const q = out[out.length - 1]; if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-9) out.push(p); }

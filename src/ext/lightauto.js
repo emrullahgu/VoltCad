@@ -12,6 +12,7 @@
 // Yerleştirilen armatürler INSERT'tir: genel armatürde _illum (tip, montaj kotu), acil armatürde _acil {k:'lum', ad: gerekçe}
 // ve _illum; ikisinde de _lauto ('g' / 'e') — üçü de DXF 2004 VOLTCAD XDATA'sında taşınır.
 // Rapor kaynakları (registerReportSource): acil_armaturler, acil_test_defteri, acil_ozerklik — şablonlar forms/emergency/*.vform.
+import { flatToWorld } from '../geometry.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerNativeHook, registerXdataField, registerReportSource, getHost, extData, getRooms,
 } from '../ext-api.js';
@@ -144,8 +145,7 @@ function ensureLayer(doc, name, color) { if (!doc.layers?.has?.(name)) doc.addLa
 /** Kapalı polyline → dünya halkası (m, düz dizi) */
 function ringOf(e, toM) {
   const r = bulgePts(e.vertices || [], true);
-  if (e.extrusionDirection?.z < -0.5) for (let i = 0; i < r.length; i += 2) r[i] = -r[i];
-  return r.map((v) => v * toM);
+  return flatToWorld(e, r).map((v) => v * toM);
 }
 const rotPt = (x, y, cx, cy, a) => { const c = Math.cos(a), s = Math.sin(a); return [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]; };
 /** En uzun kenarın açısı (rad, (−π/2, π/2]) */

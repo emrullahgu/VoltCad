@@ -6,6 +6,7 @@
 // iki köşeli açık polyline = duvarın plan izi). Böylece yüzey TAŞI / DÖNDÜR / KOPYALA ile birlikte gider, geri alınır;
 // .vcad'de nesneyle, DXF 2004'te VOLTCAD XDATA'sında (_calcsurf) saklanır. Hesap sonuçları belge kapsamlı .vcad verisidir
 // (registerNativeHook 'lightcalc'); kullanıcı kural tablosu proje verisindedir (extData('lightcalc').rules).
+import { worldVerts } from '../geometry.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, registerXdataField, registerNativeHook,
   getHost, extData, mfAssist, indirectFor,
@@ -87,10 +88,7 @@ const isPoly = (e) => e?.type === 'LWPOLYLINE' || e?.type === 'POLYLINE2D';
 const isClosedPoly = (e) => isPoly(e) && (e.flag & 1) && (e.vertices?.length || 0) >= 3;
 const isSurf = (e) => isPoly(e) && !!e._calcsurf;
 /** Polyline köşeleri (dünya; OCS Z = −1'de x ve bulge işareti çevrilir) */
-function vertsOf(e) {
-  const f = e.extrusionDirection?.z < -0.5 ? -1 : 1;
-  return (e.vertices || []).map((v) => ({ x: f * v.x, y: v.y, b: f * (v.bulge || 0) }));
-}
+const vertsOf = (e) => worldVerts(e);
 /** Nesne geometrisi: kapalı → {loops}, açık / doğru → {line} (ilk iki köşe) */
 function geomOf(e) {
   if (e.type === 'LINE') return { line: [[e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]] };

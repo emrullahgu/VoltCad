@@ -11,6 +11,7 @@
 //   ACILETIKETSIL, EMUNTAG                   seçili nesnelerin acil etiketini kaldırır
 // Etiket nesnenin _acil alanındadır: .vcad'de nesneyle, DXF 2004'te VOLTCAD XDATA'sında (_acil) saklanır.
 // Belge ayarları (acil tip kayıtları, parametreler, kullanıcı sınır tablosu) .vcad belge verisinde (registerNativeHook 'emergency').
+import { flatToWorld } from '../geometry.js';
 import {
   registerCommand, registerAction, registerMenuItem, registerNativeHook, registerXdataField, registerReportSection, getHost, extData,
 } from '../ext-api.js';
@@ -129,8 +130,7 @@ const isLineish = (e) => e?.type === 'LINE' || (isPoly(e) && (e.vertices?.length
 export function entityPts(e, closed = false) {
   if (e?.type === 'LINE') return [e.startPoint.x, e.startPoint.y, e.endPoint.x, e.endPoint.y];
   const r = bulgePts(e.vertices || [], closed);
-  if (e.extrusionDirection?.z < -0.5) for (let i = 0; i < r.length; i += 2) r[i] = -r[i];
-  return r;
+  return flatToWorld(e, r);
 }
 const scaleFlat = (a, k) => a.map((v) => v * k);
 

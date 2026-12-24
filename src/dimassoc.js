@@ -10,6 +10,7 @@
 //     k = 1 → "kopuk": başvurulan nesne silindi ya da nokta artık çözülemiyor (ölçü olduğu yerde kalır)
 // Akış (src/hatchassoc.js deseni): document.commit → registerTxHook.after → dimAssocAfterCommit. Değişen / silinen
 // nesneye bağlı ölçüler yeniden hesaplanır; değişiklikler AYNI geri alma adımına eklenir (tek geri al).
+import { isTiltedOcs, ocsMatrix, ocsInverse, ocsApply, planeCopy } from './ocs.js';
 import { validUid } from './uid.js';
 import { entityShapes, extIntersections } from './snaps.js';
 import { t, tc } from './i18n.js';
@@ -82,6 +83,7 @@ function bulgeMid(a, b, bulge) {
  */
 export function refPoints(e) {
   if (!e || e._xf || !ASSOC_TARGETS.has(e.type)) return [];
+  if (e.type !== 'INSERT' && isTiltedOcs(e)) { const M = ocsMatrix(e); return refPoints(planeCopy(e)).map((q) => { const [x, y] = ocsApply(M, [q.x, q.y]); return { ...q, x, y }; }); } // eğik düzlem: izdüşüm yerinde
   const out = [];
   const add = (s, i, p, extra) => { if (p && Number.isFinite(p[0]) && Number.isFinite(p[1])) out.push({ s, i, x: p[0], y: p[1], ...extra }); };
   switch (e.type) {
@@ -108,7 +110,7 @@ export function refPoints(e) {
       break;
     }
     case 'POINT': add('nod', 0, xy(e.position)); break;
-    case 'INSERT': add('ins', 0, xy(e.insertionPoint)); break;
+    case 'INSERT': add('ins', 0, e.insertionPoint && ocsApply(ocsMatrix(e), xy(e.insertionPoint))); break;
     case 'ELLIPSE': add('cen', 0, xy(e.center)); break;
     default: break;
   }
@@ -120,6 +122,10 @@ function inArc(sh, a) { if (sh.full) return true; const d = normA(a - sh.a0); re
 /** Noktanın nesne üzerindeki parametresi (ve uzaklığı); desteklenmeyen türde null */
 export function paramOf(e, p) {
   if (!e || e._xf) return null;
+  if (isTiltedOcs(e)) { // parametre düzlemde, uzaklık üstten görünüşte
+    const V = ocsInverse(ocsMatrix(e)), r = V && paramOf(planeCopy(e), ocsApply(V, p)), q = r && pointAtParam(e, r.t);
+    return q ? { t: r.t, d: dist(p, q) } : null;
+  }
   if (e.type === 'LINE') {
     const a = xy(e.startPoint), b = xy(e.endPoint);
     if (!a || !b) return null;
@@ -152,6 +158,7 @@ export function paramOf(e, p) {
   return null;
 }
 function pointAtParam(e, t) {
+  if (isTiltedOcs(e)) { const q = pointAtParam(planeCopy(e), t); return q && ocsApply(ocsMatrix(e), q); }
   if (e.type === 'LINE') {
     const a = xy(e.startPoint), b = xy(e.endPoint);
     return a && b ? [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] : null;
@@ -246,7 +253,7 @@ export function findRefAt(doc, p, { tol = null, exclude = null, obj = false, byU
         const e = it.e;
         if (e.type !== 'CIRCLE' && e.type !== 'ARC') continue;
         const sh = entityShapes(e)?.[0];
-        if (sh && Math.abs(dist(p, sh.c) - sh.r) <= T) cand.push({ u: e.uid, s: 'cen', i: 0, d: Math.abs(dist(p, sh.c) - sh.r), o: 2 });
+        if (sh?.t === 'arc' && Math.abs(dist(p, sh.c) - sh.r) <= T) cand.push({ u: e.uid, s: 'cen', i: 0, d: Math.abs(dist(p, sh.c) - sh.r), o: 2 });
       }
     }
   } else if (!cand.length) {

@@ -4,6 +4,7 @@ import { explodeProxy } from './proxy/explode.js'; // Ü2.7
 import { tameAngle } from './angle.js'; // Ü7
 import { bulgePts, mul, translate, rotate, scale, I, tess, newTessPass, TESS_LIMITS } from './geometry.js';
 import { transformEntity, normalizeOcs } from './document.js';
+import { isTiltedOcs, ocsMatrix, ocsPoint, ocsHeight, planeCopy, normalOf } from './ocs.js';
 import { curveOf, nearestParam, intersectCurveSegs, offsetCurve } from './curves.js';
 import { offsetEntities } from './offset2d.js';
 import { overkillPlan } from './overkill.js';
@@ -16,7 +17,9 @@ const EPS = 1e-9;
 
 // ---------- Parça (piece) gösterimi ----------
 // L: {k:'L', a:[x,y], b:[x,y]}   A: {k:'A', c:[x,y], r, a0, sw}  (a0'dan sw kadar; sw>0 CCW, sw<0 CW)
+/** Eğik düzlemdeki (normali ±Z olmayan) nesnede null: parçalar üstten görünüşte yay değildir; komut nesneyi değiştirmeden reddeder */
 export function piecesOf(e) {
+  if (isTiltedOcs(e)) return null;
   const ee = clone(e);
   normalizeOcs(ee);
   switch (ee.type) {
@@ -271,7 +274,7 @@ export function trimEntity(doc, id, x, y) {
 /** Uzat: tıklanan uca en yakın sınıra kadar (LINE, ARC, açık LWPOLYLINE uç parçası) */
 export function extendEntity(doc, id, x, y) {
   const it = doc.items.get(id);
-  if (!it) return null;
+  if (!it || isTiltedOcs(it.e)) return null;
   const e = clone(it.e);
   normalizeOcs(e);
   const segs = cuttingSegments(doc, id, null);
@@ -333,6 +336,7 @@ export function extendEntity(doc, id, x, y) {
 /** Öteleme (OFFSET): d mesafesinde, (sx,sy) tarafına */
 export function offsetEntity(e0, d, sx, sy) {
   if (e0.type === 'ELLIPSE' || e0.type === 'SPLINE') { const C = curveOf(e0); return C ? offsetCurve(clone(e0), C, d, sx, sy) : null; }
+  if (isTiltedOcs(e0)) return null;
   const e = clone(e0);
   delete e.handle;
   normalizeOcs(e);
@@ -428,6 +432,18 @@ export function primsToEntities(prims, base) {
   return out;
 }
 
+/** Eğik düzlemdeki polyline → 3B konumunu koruyan LINE ve (aynı normalli) ARC parçaları */
+function explodeTilted(e) {
+  const n = e.extrusionDirection, h = ocsHeight(e), base = clone(e);
+  for (const k of ['handle', 'vertices', 'flag', 'constantWidth', 'startWidth', 'endWidth', 'elevation']) delete base[k];
+  return piecesOf(planeCopy(e)).pieces.map((pc) => {
+    const x = clone(base);
+    if (pc.k === 'L') return { ...x, type: 'LINE', startPoint: ocsPoint(n, ...pc.a, h), endPoint: ocsPoint(n, ...pc.b, h) };
+    const s = Math.min(pc.a0, pc.a0 + pc.sw);
+    return { ...x, type: 'ARC', center: { x: pc.c[0], y: pc.c[1], z: h }, radius: pc.r, startAngle: norm(s), endAngle: norm(s + Math.abs(pc.sw)) };
+  });
+}
+
 export const KEEP_WHOLE = new Set(['OLE2FRAME', 'OLEFRAME', 'IMAGE', 'WIPEOUT']);
 /** Parçala (EXPLODE). attdefs: öznitelikler etiketleriyle ATTDEF olur (AutoCAD; EXPLODE komutu), yoksa görünür değerler TEXT */
 export function explodeEntity(doc, e, { attdefs = false } = {}) {
@@ -436,6 +452,7 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
   if (e?._pass?.raw && !xp) return explodeProxy(doc, e); // Ü2.7: özel sınıflı ham varlık — kendi grafiğinden (izin bayraklarıyla)
   const props = (x) => ({ ...x });
   if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D') {
+    if (isTiltedOcs(e)) return explodeTilted(e);
     const P = piecesOf(e);
     return P.pieces.map((pc) => subEntity(e, { pieces: [pc], poly: false }, 0, 1)).filter(Boolean).map((x) => { delete x.vertices; delete x.flag; delete x.constantWidth; return x; });
   }
@@ -445,7 +462,8 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
   }
   if (e.type === 'INSERT') {
     const blk = doc.blocks.get(e.name);
-    if (!blk) return null;
+    if (!blk || isTiltedOcs(e)) return null; // eğik blok: içeriğin 3B dönüşümü yok, yerinden oynatmak yerine parçalanmaz
+    const flip = ocsMatrix(e); // −Z normal: içerik aynalı
     // görünürlük durumlu (dinamik) blok: yalnız etkin durumun nesneleri (geometry.js çizimiyle aynı; önceden tüm durumlar üst üste)
     const vis = blk._vis?.states?.length ? blk._vis.states.find((s) => s.name === e._state) || blk._vis.states[0] : null;
     const keep = vis ? new Set(vis.idx) : null;
@@ -458,7 +476,7 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
     if (cols * rows * bents.length > TESS_LIMITS.explode) return null; // Ü7: 32767 × 32767 MINSERT belleği tüketirdi; nesne olduğu gibi kalır
     const pass = newTessPass();
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const m = mul(translate(e.insertionPoint.x, e.insertionPoint.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(xs, ys), translate(-bp.x, -bp.y)))));
+      const m0 = mul(translate(e.insertionPoint.x, e.insertionPoint.y), mul(rotate(e.rotation || 0), mul(translate(c * (e.columnSpacing || 0), r * (e.rowSpacing || 0)), mul(scale(xs, ys), translate(-bp.x, -bp.y))))), m = flip ? mul(flip, m0) : m0;
       for (const be of bents) {
         if (be.type === 'ATTDEF' && !attdefs) continue;
         let parts;
@@ -480,7 +498,7 @@ export function explodeEntity(doc, e, { attdefs = false } = {}) {
     if (!attdefs) for (const a of e.attribs || []) {
       const t = typeof a.text === 'object' ? a.text : a;
       if (a.flags & 1) continue;
-      out.push({ type: 'TEXT', layer: a.layer || e.layer, colorIndex: a.colorIndex ?? 256, text: t.text || '', startPoint: { ...t.startPoint }, endPoint: { ...(t.endPoint || t.startPoint) }, textHeight: t.textHeight, rotation: t.rotation || 0, xScale: t.xScale || 1, ...(t.obliqueAngle ? { obliqueAngle: t.obliqueAngle } : {}), ...(t.styleName ? { styleName: t.styleName } : {}), halign: t.halign || 0, valign: t.valign || 0 });
+      out.push({ type: 'TEXT', layer: a.layer || e.layer, colorIndex: a.colorIndex ?? 256, text: t.text || '', startPoint: { ...t.startPoint }, endPoint: { ...(t.endPoint || t.startPoint) }, textHeight: t.textHeight, rotation: t.rotation || 0, xScale: t.xScale || 1, ...(t.obliqueAngle ? { obliqueAngle: t.obliqueAngle } : {}), ...(t.styleName ? { styleName: t.styleName } : {}), halign: t.halign || 0, valign: t.valign || 0, ...(ocsMatrix(a) ? { extrusionDirection: { ...normalOf(a) } } : {}) });
     }
     return out;
   }
@@ -665,7 +683,7 @@ export function cornerPolyline(e0, mode, a, b = a, only = null) {
  * @returns {{a:object|null, b:object|null, arc:object}|null}  a/b: güncellenmiş nesneler (null: değişmez)
  */
 export function filletCurves(e1, p1, e2, p2, r) {
-  if (!(r > 0)) return null;
+  if (!(r > 0) || isTiltedOcs(e1) || isTiltedOcs(e2)) return null;
   const C = (e) => { const x = clone(e); normalizeOcs(x); return x; };
   const A = C(e1), B = C(e2);
   const geo = (e) => e.type === 'LINE'

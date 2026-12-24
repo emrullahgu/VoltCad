@@ -11,6 +11,7 @@
 // Sınır nesnesi değişince (taşı, uzat, tutamaç, döndür…) tarama aynı geri alma adımında yeniden kurulur
 // (document.commit → registerTxHook). Sınır nesnesi silinirse ya da bölge artık bulunamazsa ilişki kaldırılır
 // (tarama olduğu gibi kalır) — AutoCAD'deki gibi.
+import { isTiltedOcs } from './ocs.js';
 import { tess, I, primsBBox, bulgePts } from './geometry.js';
 import { offsetPline, plineFromEntity } from './offset2d.js';
 import { interiorPoint, ringArea } from './hatchpat.js';
@@ -52,7 +53,7 @@ export const ringPath = (r) => { const v = []; for (let i = 0; i < r.length; i +
 export function boundaryPathOf(e0) {
   if (!isClosedBoundary(e0)) return null;
   const e = clone(e0);
-  if (e.type === 'ELLIPSE' || e.type === 'SPLINE') {
+  if (e.type === 'ELLIPSE' || e.type === 'SPLINE' || isTiltedOcs(e)) { // eğik düzlem: izdüşümü
     const prims = [];
     tess(e, { m: I, layer: null, color: null, depth: 0 }, prims);
     const pl = prims.find((p) => p.t === 'pl' && p.pts.length >= 6);

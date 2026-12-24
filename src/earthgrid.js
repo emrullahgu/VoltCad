@@ -16,6 +16,8 @@
 //   LM = LC + LR  ya da  LC + [1,55 + 1,22·Lr/√(Lx²+Ly²)]·LR (çubuklar köşe/çevrede),  LS = 0,75·LC + 0,85·LR
 //   IG = Df·Ig, Ig = Sf·If (If = 3I0),  Df = √(1 + Ta/tf·(1 − e^(−2tf/Ta))), Ta = (X/R)/(2πf),  GPR = IG·Rg
 
+import { worldVerts } from './geometry.js';
+import { isTiltedOcs } from './ocs.js';
 import { resolveUTp, earthPotentialRise } from './earthing/method.js';
 import { t, tOut, numLocale, getOutLang, tn, tnOut } from './i18n.js';
 
@@ -363,6 +365,7 @@ export function entityRectFrame(e, ref) {
   if (!e || (e.type !== 'LWPOLYLINE' && e.type !== 'POLYLINE2D')) return null;
   const vs = (e.vertices || []).filter((q) => !(q.flag & 16)); // spline çerçeve noktaları hariç
   if (!((e.flag & 1) || vs.length === 5)) return null;
+  if (isTiltedOcs(e)) return vs.some((q) => q.bulge) ? null : rectFrame(worldVerts(e, vs).map((q) => ({ x: q.x, y: q.y, bulge: 0 })), ref);
   const fl = e.extrusionDirection?.z < -0.5 ? -1 : 1;
   return rectFrame(vs.map((q) => ({ x: fl * q.x, y: q.y, bulge: q.bulge || 0 })), ref);
 }

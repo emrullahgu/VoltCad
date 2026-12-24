@@ -16,7 +16,7 @@ import { olePreview, emitPreview } from './ole/preview.js'; // u2-2-ole-onizleme
 import { hasFormatting } from './text/mtext.js'; // Ü3.7: biçimli MTEXT yerleşimi
 import { layoutMText } from './text/mtextlayout.js';
 import { fitAligned } from './text/dtext.js';
-import { OCS_TYPES, isTilted, normalOf, ocsHeight, ocsPlan } from './ocs.js';
+import { OCS_TYPES, isTilted, normalOf, ocsHeight, ocsPlan, ellipseAxes, ocsMatrix, ocsApply, isTiltedOcs } from './ocs.js';
 
 export const I = [1, 0, 0, 1, 0, 0];
 export const mul = (m, n) => [
@@ -61,6 +61,19 @@ function ellipsePts(cx, cy, mx, my, ratio, t0, t1, ccw = true) {
 }
 
 /** Bulge'lı köşe dizisini nokta listesine çevirir */
+/** Nesne düzlemindeki düz [x, y, …] dizisini yerinde üstten görünüme taşır (−Z: ayna, eğik: izdüşüm) */
+export function flatToWorld(e, r) {
+  const m = ocsMatrix(e);
+  if (m) for (let i = 0; i + 1 < r.length; i += 2) [r[i], r[i + 1]] = ocsApply(m, [r[i], r[i + 1]]);
+  return r;
+}
+/** Polyline köşeleri üstten görünümde [{x, y, b}]; eğik düzlemde yaylar parçalanmış (b = 0) gelir */
+export function worldVerts(e, vs = e.vertices || []) {
+  if (isTiltedOcs(e)) { const r = flatToWorld(e, [...bulgePts(vs, (e.flag & 1) === 1)]), o = []; for (let i = 0; i + 1 < r.length; i += 2) o.push({ x: r[i], y: r[i + 1], b: 0 }); return o; }
+  const f = ocsMatrix(e) ? -1 : 1;
+  return vs.map((v) => ({ x: f * v.x, y: v.y, b: f * (v.bulge || 0) }));
+}
+
 export function bulgePts(verts, closed) {
   const pts = [];
   const n = verts.length;
@@ -366,11 +379,11 @@ export function minsertGrid(e, max = TESS_LIMITS.minsert) {
 
 /** Eğik düzlemdeki elips / elips yayının üstten görünümü (küçük eksen = normal × büyük eksen) */
 function ellipsePlan(e) {
-  const { x: U, y: V } = ((n, a) => { const L = Math.hypot(n.x, n.y, n.z), k = (e.axisRatio || 1) / L; return { x: a, y: { x: (n.y * (a.z || 0) - n.z * a.y) * k, y: (n.z * a.x - n.x * (a.z || 0)) * k } }; })(e.extrusionDirection, e.majorAxisEndPoint);
+  const { U, V } = ellipseAxes(e);
   let s = e.startAngle || 0, d = (e.endAngle ?? TAU) - s;
   while (d <= 1e-12) d += TAU;
   const n = Math.max(8, Math.ceil(d / TAU * 72)), out = [];
-  for (let i = 0; i <= n; i++) { const a = s + d * i / n, c = Math.cos(a), q = Math.sin(a); out.push(e.center.x + U.x * c + V.x * q, e.center.y + U.y * c + V.y * q); }
+  for (let i = 0; i <= n; i++) { const a = s + d * i / n, c = Math.cos(a), q = Math.sin(a); out.push(e.center.x + U[0] * c + V[0] * q, e.center.y + U[1] * c + V[1] * q); }
   return out;
 }
 
