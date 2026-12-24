@@ -7,7 +7,7 @@ import { explodeEntity } from './modify.js';
 import { ACI, setLayerColor } from './colors.js';
 import { runUndoTokens } from './undomem.js';
 import { parseModeList } from './snaps.js';
-import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
+import { dir, parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
 import { registry as EXT } from './ext-api.js';
 import { t } from './i18n.js';
@@ -109,10 +109,10 @@ export class CommandEngine {
     const b = base || this.host.lastPoint || [0, 0, 0];
     const v = s.trim().replace(/\s+/g, '').replace(/^(@?)\*/, '$1'); // "*x,y": dünya koordinatı (AutoCAD; motor UCS kullanmaz)
     let m, p = null;
-    if ((m = v.match(/^@(-?[\d.]+)<(-?[\d.]+)$/))) p = [b[0] + +m[1] * Math.cos(+m[2] * D2R), b[1] + +m[1] * Math.sin(+m[2] * D2R), b[2] || 0];
+    if ((m = v.match(/^@(-?[\d.]+)<(-?[\d.]+)$/))) { const u = dir(+m[2] * D2R); p = [b[0] + +m[1] * u[0], b[1] + +m[1] * u[1], b[2] || 0]; } // dir: 90° katlarında tam
     else if ((m = v.match(/^@(-?[\d.]+),(-?[\d.]+)(?:,(-?[\d.]+))?$/))) p = [b[0] + +m[1], b[1] + +m[2], (b[2] || 0) + (+m[3] || 0)];
     else if ((m = v.match(/^(-?[\d.]+),(-?[\d.]+)(?:,(-?[\d.]+))?$/))) p = [+m[1], +m[2], +m[3] || 0];
-    else if ((m = v.match(/^(-?[\d.]+)<(-?[\d.]+)$/))) p = [+m[1] * Math.cos(+m[2] * D2R), +m[1] * Math.sin(+m[2] * D2R), 0];
+    else if ((m = v.match(/^(-?[\d.]+)<(-?[\d.]+)$/))) { const u = dir(+m[2] * D2R); p = [+m[1] * u[0], +m[1] * u[1], 0]; }
     if (!p || p.some((x) => isNaN(x))) throw new LispError(t('geçersiz nokta: "{s}"', { s }));
     this.host.lastPoint = p;
     return p;
