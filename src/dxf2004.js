@@ -66,6 +66,7 @@ class Pairs {
 function lwCode(idx) {
   const v = lwValue(idx);
   if (idx === 30 || idx === -2) return -2;
+  if (idx === 31 || idx === -3) return -3; // r6: Varsayılan (ByLayer'a düşmesin)
   if (v == null) return -1;
   let best = LW_TABLE[0];
   for (const x of LW_TABLE) if (Math.abs(x - v) < Math.abs(best - v)) best = x;
@@ -208,7 +209,7 @@ function writeDxf(doc, opts) {
   let trApp = false, descApp = false;
   /** Katman kaydının gövdesi (2'den sonrası): renk ikiz indeksiyle (L.aci), çizdirilmeyen katman 290 = 0, saydamlık XDATA'sı */
   const layerBody = (L, noPlot) => {
-    const r = [[70, String((L.frozen ? 1 : 0) | (L.vpFrozenNew ? 2 : 0) | (L.locked ? 4 : 0))], ...layerColorPairs(L), [6, ltName(L.lt || 'CONTINUOUS')]];
+    const r = [[70, String((L.frozen ? 1 : 0) | (L.vpFrozenNew ? 2 : 0) | (L.locked ? 4 : 0))], ...layerColorPairs(L), [6, enc(ltName(L.lt || 'CONTINUOUS'))]];
     if (noPlot) r.push([290, '0']);
     r.push([370, String(L.lw != null ? L.lw : -3)]);
     if (plotStyle) r.push([390, plotStyle]);
@@ -272,7 +273,7 @@ function writeDxf(doc, opts) {
     const ci = e.colorIndex;
     if (ci === 0) out.i(62, 0);
     else if (ci >= 1 && ci <= 255) out.i(62, ci);
-    else if (ci > 256 && e.color != null && e.color >= 0) { out.i(62, nearestAci('#' + (e.color & 0xffffff).toString(16).padStart(6, '0'))); out.i(420, e.color & 0xffffff); }
+    else if (ci > 256 && e.color != null && e.color >= 0) { out.i(62, nearestAci('#' + (e.color & 0xffffff).toString(16).padStart(6, '0'))); out.i(420, e.color & 0xffffff); if (typeof e.colorName === 'string' && e.colorName.trim()) out.s(430, e.colorName); } // 430: renk kitabı adı (KİTAP$RENK)
     else if (e._hex) { out.i(62, nearestAci(e._hex)); out.i(420, parseInt(e._hex.slice(1), 16)); }
     const lw = lwCode(e.lineweight);
     if (lw !== -1) out.i(370, lw);

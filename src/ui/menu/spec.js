@@ -27,7 +27,7 @@ export const MENUS = Object.freeze([
   { id: 'edit', label: N_('Düzen'), items: [
     ['U', N_('Geri al')], ['REDO', N_('Yinele')], 'UNDOMEM', '-',
     ['CUTCLIP', N_('Kes')], ['COPYCLIP', N_('Kopyala')], ['COPYBASE', N_('Baz noktasıyla kopyala')], ['PASTECLIP', N_('Yapıştır')], ['PASTEBLOCK', N_('Blok olarak yapıştır')], 'PASTEORIG', '-',
-    ['ERASE', N_('Sil')], ['AI_SELALL', N_('Tümünü seç')], ['QSELECT', N_('Hızlı seçim…')], ['SELECTSIMILAR', N_('Benzerini seç')], 'KIMLIKBUL', '-', 'FIND',
+    ['ERASE', N_('Sil')], ['AI_SELALL', N_('Tümünü seç')], ['QSELECT', N_('Hızlı seçim…')], ['FILTER', N_('Seçim süzgeci (FILTER)…')], ['SELECTSIMILAR', N_('Benzerini seç')], 'KIMLIKBUL', '-', 'FIND',
   ] },
   { id: 'view', label: N_('Görünüm'), items: [
     ['REDRAW', N_('Yeniden çiz')], ['REGEN', N_('Yeniden oluştur')], '-',
@@ -45,8 +45,8 @@ export const MENUS = Object.freeze([
   ] },
   { id: 'format', label: N_('Biçim'), items: [
     ['LAYER', N_('Katmanlar')], 'LAYERSTATE', 'KATMANFILTRE',
-    L(N_('Katman araçları'), ['LAYISO', 'LAYUNISO', 'LAYMCUR', 'LAYWALK', '-', ['LAYOFF', N_('Nesnenin katmanını kapat')], ['LAYON', N_('Tüm katmanları aç')], ['LAYFRZ', N_('Nesnenin katmanını dondur')], ['LAYTHW', N_('Tüm katmanları çöz')], ['LAYLCK', N_('Nesnenin katmanını kilitle')], ['LAYULK', N_('Nesnenin katman kilidini aç')], '-', ['LAYMCH', N_('Katman eşle')], ['LAYCUR', N_('Geçerli katmana taşı')], ['LAYMRG', N_('Katmanları birleştir')], ['LAYDEL', N_('Katmanı sil')], 'LAYTRANS']), '-',
-    ['LINETYPE', N_('Çizgi tipleri…')], 'STYLE', 'DIMSTYLE', 'MLEADERSTYLE', ['HPPALETTE', N_('Tarama desen paleti…')], 'STYLESMANAGER', '-',
+    L(N_('Katman araçları'), ['LAYISO', 'LAYUNISO', 'LAYMCUR', 'LAYWALK', '-', ['LAYOFF', N_('Nesnenin katmanını kapat')], ['LAYON', N_('Tüm katmanları aç')], ['LAYFRZ', N_('Nesnenin katmanını dondur')], ['LAYTHW', N_('Tüm katmanları çöz')], ['LAYLCK', N_('Nesnenin katmanını kilitle')], ['LAYULK', N_('Nesnenin katman kilidini aç')], '-', ['LAYMCH', N_('Katman eşle')], ['LAYCUR', N_('Geçerli katmana taşı')], ['COPYTOLAYER', N_('Nesneleri katmana kopyala')], ['LAYMRG', N_('Katmanları birleştir')], ['LAYDEL', N_('Katmanı sil')], 'LAYTRANS', '-', ['LAYVPI', N_('Katmanı pencerede yalıt')], ['LAYERP', N_('Önceki katman ayarları')]]), '-',
+    ['COLOR', N_('Renk…')], ['LINETYPE', N_('Çizgi tipleri…')], ['LWEIGHT', N_('Çizgi kalınlığı ayarları…')], 'STYLE', 'DIMSTYLE', 'MLEADERSTYLE', ['HPPALETTE', N_('Tarama desen paleti…')], 'STYLESMANAGER', '-',
     ['UNITS', N_('Birimler…')], ['LIMITS', N_('Çizim sınırları')], 'SCALELISTEDIT', '-', 'STANDARDS', 'CHECKSTANDARDS',
   ] },
   { id: 'tools', label: N_('Araçlar'), items: [
@@ -73,7 +73,7 @@ export const MENUS = Object.freeze([
     'DIMSTYLE', 'DIMOVERRIDE', 'DIMREASSOCIATE', 'DIMDISASSOCIATE',
   ] },
   { id: 'modify', label: N_('Değiştir'), items: [
-    ['PROPERTIES', N_('Özellikler')], ['MATCHPROP', N_('Özellik eşle')], ['MATCHPROPAYAR', N_('Özellik eşle ayarları…')],
+    ['PROPERTIES', N_('Özellikler')], ['MATCHPROP', N_('Özellik eşle')], ['MATCHPROPAYAR', N_('Özellik eşle ayarları…')], ['SETBYLAYER', N_('ByLayer yap')],
     L(N_('Nesne'), ['HATCHEDIT', 'HATCHSETORIGIN', 'HATCHSETBOUNDARY', 'HATCHGENERATEBOUNDARY', ['PEDIT', N_('Polyline düzenle')], ['SPLINEDIT', N_('Spline düzenle')], ['TEXTEDIT', N_('Yazıyı düzenle')], 'ARRAYEDIT', 'BEDIT', ['EATTEDIT', N_('Öznitelikleri düzenle')], 'BATTMAN', ['BLOCKREPLACE', N_('Blok değiştir')], ['NCOPY', N_('İç nesne kopyala')], ['XPLODE', N_('Özellikli parçala')], ['REVERSE', N_('Yönü ters çevir')]]), '-',
     ['ERASE', N_('Sil')], ['OOPS', N_('Son silineni geri getir')], ['COPY', N_('Kopyala')], ['MIRROR', N_('Aynala')], ['OFFSET', N_('Ötele')], L(N_('Dizi'), ['ARRAYRECTDLG', ['ARRAYPOLAR', N_('Dairesel dizi')], 'ARRAYPATH']),
     ['MOVE', N_('Taşı')], ['ROTATE', N_('Döndür')], ['SCALE', N_('Ölçekle')], ['STRETCH', N_('Esnet')], ['LENGTHEN', N_('Boy değiştir')], ['ALIGN', N_('Hizala')], '-',
@@ -135,9 +135,9 @@ export const RIBBON = Object.freeze([
     P('draw', N_('Çiz'), ['!LINE', '!PLINE', '!CIRCLE', '!ARC', 'RECTANG', 'ELLIPSE', 'HATCH', 'POLYGON', 'SPLINE', 'XLINE']),
     P('modify', N_('Değiştir'), ['MOVE', 'COPY', 'STRETCH', 'ROTATE', 'MIRROR', 'SCALE', 'TRIM', 'EXTEND', 'FILLET', 'ARRAYRECTDLG', 'OFFSET', 'EXPLODE', 'ERASE', 'CHAMFER', 'JOIN', 'BREAK', 'LENGTHEN', 'ARRAYPOLAR']),
     P('annot', N_('Açıklama'), ['!MTEXT', '!DIM', 'DIMLINEAR', 'MLEADER', 'TABLE']),
-    P('layers', N_('Katmanlar'), ['!LAYER', 'LAYISO', 'LAYUNISO', 'LAYMCUR', 'LAYOFF', 'LAYFRZ', 'LAYLCK', 'LAYMCH', 'LAYERSTATE', 'LAYWALK']),
+    P('layers', N_('Katmanlar'), ['!LAYER', 'LAYISO', 'LAYUNISO', 'LAYMCUR', 'LAYOFF', 'LAYFRZ', 'LAYLCK', 'LAYMCH', 'LAYERSTATE', 'LAYWALK', 'LAYERP']),
     P('block', N_('Blok'), ['!INSERTDLG', 'BLOCKDLG', 'BEDIT', 'EATTEDIT']),
-    P('props', N_('Özellikler'), ['!MATCHPROP', 'PROPERTIES', 'QPROPS', 'DRAWORDER']),
+    P('props', N_('Özellikler'), ['!MATCHPROP', 'PROPERTIES', 'QPROPS', 'DRAWORDER', 'COLOR', 'LINETYPE', 'LWEIGHT', 'SETBYLAYER', 'LIST']),
     P('groups', N_('Grup'), ['GROUP', 'UNGROUP', 'GRUPLAR']),
     P('util', N_('Yardımcılar'), ['!MEASUREGEOM', 'QSELECT', 'SELECTSIMILAR', 'FIND', 'DIST', 'AREA', 'QUICKCALC']),
     P('clip', N_('Kopyala ve yapıştır'), ['!PASTECLIP', 'COPYCLIP', 'CUTCLIP', 'COPYBASE']),

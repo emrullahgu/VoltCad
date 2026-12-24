@@ -38,7 +38,7 @@ export const VIEWER_EXCLUDED_EXT = Object.freeze([
   // proje denetimi ve proje dosyası paketi (hesap / rapor çıktısı)
   'precheck.js', 'projpack.js', 'revimpact.js',
   // çizim / düzenleme araçları
-  'arrays.js', 'hatch3.js', 'hatch4.js', 'hygiene.js', 'mleadertools.js', 'offset2d.js', 'smartdim.js', 'textedit.js', 'textltype.js',
+  'arrays.js', 'hatch3.js', 'hatch4.js', 'hygiene.js', 'linetypes.js', 'mleadertools.js', 'offset2d.js', 'propcmds.js', 'smartdim.js', 'textedit.js', 'textltype.js',
   'trimmodes.js', 'undo.js',
   // komut satırı sürümleri (-HATCH, -MTEXT, -ARRAY, SOLID): yalnız düzenleme
   'hatchcli.js', 'klasikcli.js', 'mtextcli.js',

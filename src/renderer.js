@@ -380,7 +380,7 @@ export class Renderer {
       const b = it.bbox || [vx0, vy0, vx1, vy1]; // r6: sonsuz çizgi görünüme kırpılır
       if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
       const isSel = sel?.has(id);
-      this._entAlpha = it.e.transparencyType === 3 ? Math.max(0.1, (it.e.transparency ?? 255) / 255) : null;
+      this._entAlpha = it.e.transparencyType === 3 ? Math.max(0.1, ((it.e.transparency ?? 255) & 255) / 255) : null;
       // çok küçük varlıklar tek nokta olarak
       const pxSize = Math.max(b[2] - b[0], b[3] - b[1]) * s;
       for (let p of it.prims) {

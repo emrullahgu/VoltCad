@@ -447,7 +447,7 @@ function explodeTilted(e) {
 
 /** ByBlock renk / çizgi tipi / kalınlık parçalanınca eklemeninkine döner (gerçek renk dahil) */
 function byBlockFrom(x, e) {
-  if (x.colorIndex === 0) { x.colorIndex = e.colorIndex ?? 256; if (e.color != null && !(x.colorIndex >= 1 && x.colorIndex <= 255)) x.color = e.color; else delete x.color; }
+  if (x.colorIndex === 0) { x.colorIndex = e.colorIndex ?? 256; if (e.color != null && !(x.colorIndex >= 1 && x.colorIndex <= 255)) x.color = e.color; else delete x.color; for (const k of ['colorName', '_hex']) if (x.color != null && e[k] != null) x[k] = e[k]; else delete x[k]; }
   if (x.lineType && String(x.lineType).toUpperCase() === 'BYBLOCK') x.lineType = e.lineType || '';
   if (x.lineweight === 30 || x.lineweight === -2) { if (e.lineweight != null) x.lineweight = e.lineweight; else delete x.lineweight; }
   return x;

@@ -36,6 +36,7 @@ export const REVIEW_ALLOW = Object.freeze([
   // çekirdek: görünüm, gezinme, ölçüm, sorgu
   'mspace', 'pspace', 'modeltab', 'vpmax', 'vpmin', 'selectcl', // pafta penceresine giriş (görünüm yazımı belge korumasıyla geri alınır), seçim
   'zoom', 'zoomext', 'pan', 'view3d', 'cshow', 'dist', 'area', 'areapick', 'idpoint', 'list', 'bcount', 'qselect', 'cancel',
+  'listinfo', 'dblist', 'filter', // R6: listcmd.js, filtercmd.js (sorgu ve seçim)
   // durum / bilgi pencereleri (belgeyi değiştirmez, ağa veri göndermez)
   'membudget', 'fileplatform', 'recentfiles',
   // eklenti ağ günlüğü (yalnız bu cihazdaki kaydı gösterir / temizler; belgeyi değiştirmez, ağa veri göndermez)
@@ -328,8 +329,10 @@ export const REVIEW_DENY = Object.freeze([
   'sweep3d', 'trayDefine', 'tray3d', 'trayFill',
   // tccview.js
   'tccview',
-  // textltype.js
-  'textstyle', 'ltypeinfo', 'psltscale',
+  // textltype.js, linetypes.js
+  'textstyle', 'ltypeinfo', 'psltscale', 'ltypecl',
+  // propcmds.js, laytools2.js (R6): nesne özellikleri, geçerli özellikler, katman ayarı geçmişi
+  'color', 'colorcl', 'lweight', 'lweightcl', 'chprop', 'change', 'setbylayer', 'layerp', 'copytolayer', 'layvpi',
   // thermal.js
   'panelheat',
   // thermeq.js
@@ -375,7 +378,7 @@ export const REVIEW_DENY = Object.freeze([
   '-plot', 'pagesetup', 'plotpreview', 'plotwinpick', 'limits',
   // u3-7-yazi (textedit.js): yazı ekleme / düzenleme; BUL penceresi DEĞİŞTİR de içerir
   // layoutcli.js, hatchcli.js, mtextcli.js, propcli.js, klasikcli.js (komut satırı sürümleri)
-  'layoutcl', 'hatchcl', 'mtextcl', 'colorcl', 'chprop', 'change', 'setbylayer', 'arraycl', 'solid2d', 'mredo',
+  'layoutcl', 'hatchcl', 'mtextcl', 'arraycl', 'solid2d', 'mredo',
   'dtext', 'mtextnew', 'textedit', 'attedit', 'findreplace',
   // Ü3.9 bloklar (src/ext/blocks.js): tanım / ekleme / öznitelik / blok düzenleyici / temizleme / onarım belgeyi değiştirir;
   // WBLOCK dış dosya yazar

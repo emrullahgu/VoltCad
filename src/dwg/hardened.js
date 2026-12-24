@@ -7,6 +7,8 @@
 //   3) Dizi boyu dosyadan gelir (ör. SPLINE num_ctrl_pts = 1,7 milyar, işaretçi NULL): dizi okuyucular boş işaretçide ve
 //      WASM belleğine sığmayan boyda boş dizi döndürür (eskiden JS yığını bitip işçi çöküyordu). Geometrisi böyle boş kalan
 //      varlık sayısı ayrıca döner (damaged): kullanıcı özgün dosyanın üzerine kaydetmeden önce bilmeli.
+//   4) ATTDEF varsayılan değeri (default_value): dönüştürücü okuyup atıyor, yazı nesnesini 'text_value' alanından yeniden kuruyor
+//      (ATTDEF'te o alan yok). Aynı varlığın 'text_value' isteği okunan varsayılanla yanıtlanır.
 import { N_ } from '../i18n.js';
 
 /** dizi okuyucu → öğe başına en az bayt (WASM belleğindeki C yapısı; bilinmeyen yapılar için güvenli alt sınır 4) */

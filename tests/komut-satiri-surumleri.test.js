@@ -67,7 +67,7 @@ test('CHPROP / CHANGE / COLOR / SETBYLAYER', () => {
   const c = cizim().go('L', '0,0', '100,0', '', '-LAYER', 'M', 'DUVAR', '', 'CHPROP', 'L', '', 'C', 'red', 'LA', 'duvar', 'LW', '0.5', 'S', '2', '');
   let e = c.last('LINE'); assert.deepEqual([e.colorIndex, e.layer, e.lineTypeScale], [1, 'DUVAR', 2]); assert.ok(e.lineweight >= 0 && e.lineweight < 24);
   c.go('U'); assert.equal(c.last('LINE').layer, '0'); c.go('REDO');
-  c.go('SETBYLAYER', 'ALL', '', ''); e = c.last('LINE'); assert.equal(e.colorIndex, 256); assert.equal(e.lineweight, 29);
+  c.go('SETBYLAYER', 'ALL', '', '', ''); e = c.last('LINE'); assert.equal(e.colorIndex, 256); assert.equal(e.lineweight, 29);
   c.go('CHANGE', 'L', '', '0,20'); assert.equal(c.last('LINE').startPoint.y, 20);
   c.go('COLOR', '3', 'C', '0,0', '5'); assert.equal(c.last('CIRCLE').colorIndex, 3);
   c.go('CECOLOR', '12,200,3', 'C', '0,0', '6'); assert.equal(c.last('CIRCLE').color, 0x0cc803);

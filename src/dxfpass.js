@@ -62,7 +62,7 @@ export const nodKeep = (key) => { const k = up(key); return !!k && !NOD_OWN.has(
 const SUB_TYPES = new Set(['VERTEX', 'SEQEND', 'ATTRIB']);
 const DIM_TYPES = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'LEADER', 'TOLERANCE', 'MULTILEADER', 'MLEADER']);
 // AcDbEntity bölümünde VoltCAD'in kendi değerinden yeniden ürettiği kodlar (katman, çizgi tipi, renk, kalınlık, ölçek, kâğıt alanı)
-const COMMON_CODES = new Set([5, 6, 8, 48, 62, 67, 100, 330, 370, 420]);
+const COMMON_CODES = new Set([5, 6, 8, 48, 62, 67, 100, 330, 370, 420, 430, 440]);
 const MAX_SUBTREE = 20000;
 
 /** Bilinmeyen / yazılamayan tür mü (ham saklanır) */
@@ -597,6 +597,8 @@ export function entityFromRaw(type, handle, body) {
     else if (c === 62) { const x = parseInt(v, 10); if (Number.isFinite(x)) e.colorIndex = Math.abs(x) <= 256 ? Math.abs(x) : 256; }
     else if (c === 420) { const x = parseInt(v, 10); if (Number.isFinite(x)) { e.color = x & 0xffffff; e.colorIndex = 257; } }
     else if (c === 6) e.lineType = decodeU(v).trim();
+    else if (c === 430) e.colorName = decodeU(v);
+    else if (c === 440) { const x = parseInt(v, 10) >>> 0; if (x & 0x02000000) { e.transparency = x; e.transparencyType = 3; } else if (x & 0x01000000) { e.transparency = 0; e.transparencyType = 1; } } // plot/layerprops.js ile aynı
     else if (c === 370) e.lineweight = lwIndex(v);
     else if (c === 48) { const x = parseFloat(v); if (x > 0) e.lineTypeScale = x; }
     else if (c === 60) e.isVisible = String(v).trim() !== '1';
