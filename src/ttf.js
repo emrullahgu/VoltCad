@@ -247,13 +247,13 @@ export function writeSfnt(tables) {
 export function parseTTF(bytes, { face = 0 } = {}) { return new TrueTypeFont(bytes, face); }
 
 const hex4 = (n) => n.toString(16).toUpperCase().padStart(4, '0');
-const utf16hex = (cp) => (cp > 0xffff ? hex4(0xd800 + ((cp - 0x10000) >> 10)) + hex4(0xdc00 + ((cp - 0x10000) & 0x3ff)) : hex4(cp));
+const utf16hex = (cp) => (typeof cp === 'string' ? [...cp].map((c) => utf16hex(c.codePointAt(0))).join('') : cp > 0xffff ? hex4(0xd800 + ((cp - 0x10000) >> 10)) + hex4(0xdc00 + ((cp - 0x10000) & 0x3ff)) : hex4(cp));
 
 /** PDF'e gömülecek yazı tipi: kullanılan glifleri toplar (bütün sayfalar), sonunda alt kümeyi üretir */
 export class EmbeddedFont {
   constructor(font, res = 'FU') {
     this.font = font; this.res = res;
-    this.used = new Map(); // gid → codepoint (ToUnicode)
+    this.used = new Map(); // gid → codepoint ya da kaynak metin (ToUnicode; ör. lam-elif bitişiği iki harf)
   }
   has(ch) { return !!this.font.gid(ch); }
   covers(str) { return this.font.covers(str); }

@@ -522,6 +522,8 @@ const pdfAscii = (s) => `(${String(s ?? '').replace(/[^\x20-\x7e]/g, (c) => enco
  *   pages[i].extG  = ['/GA50 << /Type /ExtGState /CA 0.5 /ca 0.5 >>']  → saydamlık grafik durumları
  *   opts.fonts     = [EmbeddedFont.pdfParts()]   → Type0 / CIDFontType2 (Identity-H) + FontFile2 alt kümesi + ToUnicode;
  *       her sayfanın /Font sözlüğüne /<res> olarak eklenir.
+ *   pages[i].fontParts = [EmbeddedFont.pdfParts()]  → yalnız o sayfanın /Font sözlüğüne eklenen gömülü yazı tipleri (raporlar;
+ *       aynı kayıt nesnesi birden çok sayfada bir kez yazılır; farklı belgelerin aynı <res> adı çakışmaz)
  *   opts.meta      = {author, subject, keywords, creator, created: Date}  → belge bilgi sözlüğü
  *   Bunlar yoksa çıktı eskisiyle aynıdır.
  */
@@ -558,7 +560,8 @@ export function buildPdf(pages, title, opts = {}) {
   // Ü4.6: OCG'ler (key → nesne no), gömülü fontlar (5 nesne: Type0, CIDFont, tanımlayıcı, FontFile2, ToUnicode)
   const ocNum = new Map(), ocList = [];
   for (const pg of pages) for (const g of pg.ocgs || []) if (g?.key != null && !ocNum.has(g.key)) { ocNum.set(g.key, next++); ocList.push(g); }
-  const fonts = (Array.isArray(opts.fonts) ? opts.fonts : []).filter((f) => f && /^[A-Za-z][A-Za-z0-9]{0,15}$/.test(String(f.res)) && f.fontFile?.data?.length)
+  const shared = new Set(Array.isArray(opts.fonts) ? opts.fonts : []);
+  const fonts = [...new Set([...shared, ...pages.flatMap((pg) => pg.fontParts || [])])].filter((f) => f && /^[A-Za-z][A-Za-z0-9]{0,15}$/.test(String(f.res)) && f.fontFile?.data?.length)
     .map((f) => ({ f, num: next, cid: next + 1, fd: next + 2, ff: next + 3, tu: next + 4, _: (next += 5) }));
   const visible = (nodes) => nodes.reduce((c, x) => c + 1 + (x.o.open !== false ? visible(x.kids) : 0), 0);
   let ocProps = '';
@@ -583,7 +586,7 @@ export function buildPdf(pages, title, opts = {}) {
     const pn = first + i * 2, cn = pn + 1;
     const an = annots[i].length ? ` /Annots [${annots[i].map((a) => `${a.num} 0 R`).join(' ')}]` : '';
     const xo = imgs[i].length ? ` /XObject << ${imgs[i].map((x) => `/${x.im.name} ${x.num} 0 R`).join(' ')} >>` : '';
-    const f4 = (pg.dingbats && dingNum ? ` /F4 ${dingNum} 0 R` : '') + fonts.map((x) => ` /${x.f.res} ${x.num} 0 R`).join('');
+    const f4 = (pg.dingbats && dingNum ? ` /F4 ${dingNum} 0 R` : '') + fonts.filter((x) => shared.has(x.f) || pg.fontParts?.includes(x.f)).map((x) => ` /${x.f.res} ${x.num} 0 R`).join('');
     const props = pg.ocgs?.length ? ` /Properties << ${pg.ocgs.filter((g) => ocNum.has(g.key)).map((g) => `/${g.res} ${ocNum.get(g.key)} 0 R`).join(' ')} >>` : '';
     const gsd = [...(pg.extG || []), ...(pg.extGState ? [pg.extGState] : [])];
     const gs = gsd.length ? ` /ExtGState << ${gsd.join(' ')} >>` : '';
