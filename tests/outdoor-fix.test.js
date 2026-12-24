@@ -16,7 +16,7 @@ const area = { loops: [rectB(0, 0, 10, 10)] };
 const scene = [prepareInstance({ x: 5, y: 5, z: 8 }, { id: 'T', ph: isoPh(20000) })];
 const raCheck = (r) => r.checks.find((c) => c.key === 'Ra');
 
-test('Ra: kurulu Ra verilmezse Ra denetimi alan kararını belirsiz yapmaz (Em/Uo/GR uygun → uygun), uyarı verilir', () => {
+test('Ra: kurulu Ra verilmezse alan kararı verilmez (Em/Uo/GR uygun olsa da kontrol edilemedi), uyarı verilir', () => {
   const req = outdoorRequirement({ ref: 'ORNEK-D1', Ra: '' }, DEFAULT_OUTDOOR_RULES);
   assert.equal(req.Ra, 20);
   const r = computeOutdoor(area, scene, { req, rho: 0.2 });
@@ -24,7 +24,7 @@ test('Ra: kurulu Ra verilmezse Ra denetimi alan kararını belirsiz yapmaz (Em/U
   const c = raCheck(r);
   assert.equal(c.value, null);
   assert.equal(c.ok, null);
-  assert.equal(r.ok, true);
+  assert.equal(r.ok, null, 'denetlenmemiş gereksinimle "uygun" denmez');
   assert.ok(r.warnings.some((w) => /kurulu \(armatür\) Ra girilmedi/.test(w)));
 });
 

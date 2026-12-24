@@ -19,7 +19,7 @@ Yeni `ext-api` kancası eklenmedi; mevcut `registerLightReportPart`, `registerRe
 
 - `DISALAN` / `DIŞALAN` / `DISALANHESAP` / `OUTDOORAREA` / `OUTDOOR` (Araçlar ▾ "Dış alan aydınlatması — EN 12464-2 + GR…"): önce alan sınırı olan kapalı polyline(lar) seçilir. Diyalogda şunlar girilir:
   - Görev profili (DISKURAL tablosundan) ya da elle gereksinim Em [lx] / Uo / GR_L / Ra. Elle girilen değer profildekinin önüne geçer; boş alan profilden alınır.
-  - Kurulu armatür Ra: tesisin sağladığı renksel geriverim (gereksinimden ayrı alan). Boş bırakılırsa Ra denetimi “—” gösterilir, uyarı verilir ve alan kararına (uygun / uygun değil) katılmaz.
+  - Kurulu armatür Ra: tesisin sağladığı renksel geriverim (gereksinimden ayrı alan). Boş bırakılırsa Ra gereksinimi denetlenemez: alan kararı “kontrol edilemedi (eksik: Ra)” olur, “uygun” yazılmaz.
   - Yüzey kotu z [m], eğim [°] ve yükselen yön [°]. Eğim 0 değilse yüzey eğik düzlem olur (rampa, şev).
   - Izgara aralığı [m]. 0 verilirse ızgara bağıntısı kullanılır (aşağıda).
   - Alan yansıtması ρ: GR'deki Lve için gerekir. Proje kabulüdür; varsayılan 0,2.

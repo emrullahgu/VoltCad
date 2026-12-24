@@ -24,6 +24,7 @@ import { prepareScene } from './illum.js';
 import {
   DEFAULT_RULES, evalRoute, antiPanic, emphasisCheck, toFindings, toPts, polylineLength, segDist, ringEdgeDist, autoSpacing,
 } from './emergency.js';
+import { birlesik } from '../karar.js';
 import { insideRing } from '../photometry.js';
 import { decimalSep, N_, t, tOut } from '../i18n.js';
 
@@ -197,6 +198,10 @@ export function placeEmergency(o = {}) {
   }
 
   // 2) aralık tablosu (yol genişliğine göre) + 3) aralık doldurma
+  // Aralık, acil akı bilinmeden belirlenemez: anma akısıyla yerleştirmek armatür sayısını sessizce az çıkarır.
+  if (type.em?.src === 'yok' && (routes.length || areas.length)) {
+    throw new Error(t('Acil armatür tipi {id}: acil akı (Φ_acil) ya da BLF girilmemiş — armatür aralığı hesaplanamaz (ACILTIP ile girin)', { id: type.id }));
+  }
   const spacing = [];
   let weak = false;
   const tables = new Map();
@@ -261,7 +266,9 @@ export function placeEmergency(o = {}) {
     const pts = [...(o.points || []).filter((p) => p && kinds.has(p.kind)), ...autoPoints];
     if (pts.length && sc.length) results.push(...emphasisCheck(sc, pts, { rules, measure: o.measure || null }));
     const findings = toFindings(results).filter((f) => f.severity === 'error' || f.severity === 'warning');
-    return { results, findings, scene: sc };
+    // en az bir ölçüt denetlenmiş ve hepsi sağlanmış olmalı; denetlenemeyen (ör. mevcut armatürün acil akısı yok) → null
+    const ok = findings.length ? false : birlesik(results);
+    return { results, findings, unchecked: toFindings(results).filter((f) => f.severity === 'unchecked'), ok, scene: sc };
   };
   let st = check();
   let it = 0;
@@ -323,7 +330,7 @@ export function placeEmergency(o = {}) {
   }
   if (st.findings.length && it >= maxIter) log.push(t('Yineleme sınırı ({maxIter}) doldu; {length} bulgu kaldı', { maxIter, length: st.findings.length }));
   return {
-    placed, spacing, Sa, results: st.results, findings: st.findings, ok: !st.findings.length, iterations: it, log, weak,
+    placed, spacing, Sa, results: st.results, findings: st.findings, unchecked: st.unchecked, ok: st.ok, iterations: it, log, weak,
     nExisting: existing.length, autoPoints, h, MF,
   };
 }
@@ -336,7 +343,7 @@ export function placementSummary(res, routes = [], fmt = (v, d = 1) => (+v).toFi
   const parts = Object.entries(by).map(([k, n]) => `${REASONS[k] ? t(REASONS[k]) : k} ${n}`);
   return t('{n} acil armatür eklendi ({parts}); mevcut {existing}; yol {L} m; {status}', {
     n: res.placed.length, parts: parts.join(', ') || '—', existing: res.nExisting, L: fmt(L),
-    status: res.ok ? t('EN 1838 bulgusu yok ✓') : t('{n} bulgu kaldı ✗', { n: res.findings.length }),
+    status: res.ok ? t('EN 1838 bulgusu yok ✓') : res.ok == null ? t('EN 1838 kontrol edilemedi: {v}', { v: (res.unchecked || []).map((f) => f.message).slice(0, 3).join('; ') || t('denetlenen ölçüt yok') }) : t('{n} bulgu kaldı ✗', { n: res.findings.length }),
   });
 }
 

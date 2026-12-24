@@ -18,6 +18,7 @@ import CABLE_JSON from '../../data/pv/cable-en50618.json' with { type: 'json' };
 import { groupFactor, GROUP_MODES } from '../ampacity.js';
 
 import { t, numLocale } from '../i18n.js';
+import { birlesik, pozitif, sinir } from '../karar.js';
 export const CABLE_DATA = CABLE_JSON;
 /** Dayanaklar (madde numaraları lisanslı metinden doğrulanmalıdır) */
 export const CABLE_REFS = {
@@ -90,7 +91,8 @@ export function conductorTemp(I, IzC, Tamb, thetaBase = IZ_BASIS_C) {
  */
 export function dcDrop({ L, I, S, theta = 20, U } = {}) {
   const r = rAt(S, theta);
-  const R = (2 * (numv(L) ?? 0) * r) / 1000; // döngü direnci Ω
+  if (!(numv(L) > 0) || numv(I) == null) return { R: null, dU: null, pct: null, P: null }; // uzunluk / akım yok: 0 kayıp değil, bilinmiyor
+  const R = (2 * numv(L) * r) / 1000; // döngü direnci Ω
   const dU = R * (numv(I) ?? 0);
   return { R, dU, pct: U > 0 ? (100 * dU) / U : null, P: R * (numv(I) ?? 0) ** 2 };
 }
@@ -114,16 +116,20 @@ export function stringCableCurrent({ iscMax = 0, np = 1, protectedIn = null } = 
  */
 export function sizeCable(o = {}) {
   const notes = [];
-  const Ireq = numv(o.Ireq) ?? 0, Iop = numv(o.Iop) ?? 0, L = Math.max(0, numv(o.L) ?? 0), U = numv(o.U) ?? 0;
+  const Ireq = numv(o.Ireq) ?? 0, Iop = numv(o.Iop) ?? 0, L = pozitif(o.L), U = numv(o.U) ?? 0;
   const vdLimit = numv(o.vdLimit);
   const fixed = numv(o.S);
   const minS = numv(o.minS) ?? 0;
+  // Boşaltılmış (null / '') ortam sıcaklığı ya da devre sayısı: hesap en iyimser katsayıyla (k = 1) yapılır; yalnız "yetmiyor"
+  // sonucu kesindir, "yetiyor" denemez. Alan hiç verilmemişse (undefined) tablo tabanı geçerlidir.
+  const blank = (v) => v !== undefined && numv(v) == null;
+  const gap = [blank(o.Tamb) && t('ortam sıcaklığı'), o.group !== undefined && !(numv(o.group) >= 1) && t('gruplanan devre sayısı')].filter(Boolean);
   const evalS = (S) => {
     const iz = izPv(S, o);
     if (!iz) return null;
     const theta = numv(o.Tcond) ?? conductorTemp(Iop, iz.IzC, o.Tamb);
     const drop = dcDrop({ L, I: Iop, S, theta, U });
-    return { S, iz, theta, drop, okIz: iz.IzC >= Ireq - EPS, okVd: vdLimit == null || drop.pct == null || drop.pct <= vdLimit + EPS };
+    return { S, iz, theta, drop, okIz: iz.IzC >= Ireq - EPS, okVd: vdLimit == null ? true : sinir(drop.pct, '≤', vdLimit) }; // sınır istenmemişse ölçüt yok; ΔU hesaplanamıyorsa null
   };
   let sIz = null, sVd = null;
   for (const S of SECTIONS) {
@@ -131,7 +137,7 @@ export function sizeCable(o = {}) {
     const r = evalS(S);
     if (!r) continue;
     if (sIz == null && r.okIz) sIz = S;
-    if (sVd == null && r.okVd) sVd = S;
+    if (sVd == null && r.okVd !== false) sVd = S;
     if (sIz != null && sVd != null) break;
   }
   let S = fixed;
@@ -146,7 +152,11 @@ export function sizeCable(o = {}) {
   const r = evalS(S);
   if (!r) return { ok: false, S, auto, iz: null, theta: null, drop: null, okIz: false, okVd: false, sIz, sVd, Ireq, Iop, L, U, vdLimit, notes: [...notes, t('Kesit {S} mm² veri tablosunda yok', { S: fmt(S) })] };
   if (!r.iz.verified) notes.push(t('Iz gösterge veriden (doğrulanmamış) alındı'));
-  return { ok: r.okIz && r.okVd, S, auto, iz: r.iz, theta: r.theta, drop: r.drop, okIz: r.okIz, okVd: r.okVd, sIz, sVd, Ireq, Iop, L, U, vdLimit, notes };
+  if (L == null) notes.push(t('Kablo uzunluğu girilmedi: kesit yalnız akım taşımaya göre, gerilim düşümü hesaplanmadı'));
+  const okIz = gap.length && r.okIz ? null : r.okIz, okVd = gap.length && r.okVd !== false ? null : r.okVd;
+  const drop = gap.length && okVd === null ? { R: null, dU: null, pct: null, P: null } : r.drop;
+  if (gap.length) notes.push(t('kontrol edilemedi: {v} girilmemiş', { v: gap.join(', ') }));
+  return { ok: birlesik([okIz, okVd]), S, auto, iz: r.iz, theta: r.theta, drop, okIz, okVd, sIz, sVd, Ireq, Iop, L, U, vdLimit, gap, notes };
 }
 
 /** Kablo gösterimi: "H1Z2Z2-K 1×6 mm²" */

@@ -15,6 +15,7 @@
 - **İklim verisi:** IKLIMVERISI'nde yüklenen veriler (etkin veri ya da seçilen kayıt); ufuk profili aynı kayıttan alınır.
 - **Düzlem:** iklim penceresinin POA ayarı, GES yerleşimi (`GESYERLES` kaydının eğim / azimutu) ya da elle (eğim, azimut, albedo, gök modeli, IAM).
 - **Modeller:** hücre sıcaklığı (Faiman, PVsyst Uc/Uv, SAPM, NOCT), DC (PVWatts / De Soto), evirici (verim eğrisi / PVWatts / sabit verim). **PAN tek diyot değerleri…** PAN dosyasından `RSerie`, `RShunt`, `Gamma`, `NCelS` okur (De Soto için). **OND eşik / gece tüketimi…** OND'den başlama eşiği ve gece tüketimini alır.
+- **Eksik iklim verisi:** ışınımı ya da hava sıcaklığı olmayan gündüz adımları sayılır; sonuç, PDF, XLSX ve hesap raporu **EKSİK VERİ** yazar, yıllık değer geçicidir. Hava sıcaklığı yoksa **Sabit hava sıcaklığı** girilebilir (raporda varsayım olarak yazılır). Rüzgâr hızı yoksa 1 m/s alınır ve not düşülür.
 - **Kayıplar:** kirlenme (sabit ya da 12 aylık), modül kalitesi, LID, yaşlanma (%/yıl ve benzetim yılı), uyumsuzluk, diğer DC, DC kablo ve AC kablo (STRING tasarımında **GESDC** kablo hesabından otomatik), sıra gölgesi (GES yerleşiminden ya da elle; doğrusal / baypas blokları), trafo (Sn, P0, Pk, cos φ, sürekli / yalnız üretimde enerjili), kullanılamazlık. **PVWatts kayıp varsayımları** düğmesi PVWatts v5 kalemlerini doldurur.
 - **Öz tüketim:** yük profili CSV'si ya da kurgusal örnek profil (konut / ticari / sanayi / sabit, yıllık kWh ile ölçeklenir) ve isteğe bağlı ihracat sınırı (kW).
 

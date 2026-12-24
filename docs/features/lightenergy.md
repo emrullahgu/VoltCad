@@ -73,7 +73,7 @@ Kabul testi: FD = FO = FC = 1 ise W_L = Pn · (tD + tN) / 1000 (`tests/lightener
   - 0,9 ≤ FA ≤ 1 → FO = (7 − 10·FOC)·(FA − 1)
 
   Bağıntı uç noktalarda süreklidir (testle sabitlenmiştir). FA yoksa FO = FOC alınır (basitleştirme). FO bölgede doğrudan da girilebilir.
-- **FD (gün ışığı):** basit yaklaşımda FD = 1 − FD,S · FD,C · (A_D / A). FD,S bölgede kullanıcı tarafından girilir. FD,C kontrol tipine göre **örnek** değerdir. FD doğrudan da girilebilir. Ayrıntılı FD yöntemi (pencere, DF sınıfı, enlem) Dalga 2f gün ışığı birimine bırakılmıştır.
+- **FD (gün ışığı):** basit yaklaşımda FD = 1 − FD,S · FD,C · (A_D / A). FD,S bölgede kullanıcı tarafından girilir. A_D girilmemişse gün ışığı tasarrufu sayılmaz (güvenli taraf; uyarı yazılır). FD,C kontrol tipine göre **örnek** değerdir. FD doğrudan da girilebilir. Ayrıntılı FD yöntemi (pencere, DF sınıfı, enlem) Dalga 2f gün ışığı birimine bırakılmıştır.
 - **FC (sabit aydınlık düzeyi kontrolü):** kontrol yoksa 1. Seçenekler:
   - yaklaşık: FC ≈ (1 + MF)/2,
   - doğrusal: FC = MF·ln(1/MF)/(1 − MF) (`maintenance.js fcLinear`; MF bakım çevriminde doğrusal düşer kabulü),

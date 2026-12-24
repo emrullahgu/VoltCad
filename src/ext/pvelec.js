@@ -10,7 +10,7 @@ import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, extData, getHost,
 } from '../ext-api.js';
 import { pvStore } from './pvstrings.js';
-import { analyzePvElec, normalizeElec, elecWorst, lpsFromProject, ELEC_DEFAULTS, ELEC_VERSION } from '../pv/elecdesign.js';
+import { analyzePvElec, normalizeElec, elecWorst, elecVerdict, lpsFromProject, ELEC_DEFAULTS, ELEC_VERSION } from '../pv/elecdesign.js';
 import { INSTALLS, INSTALL_LABEL, GROUP_MODES, SECTIONS, cableLabel } from '../pv/dccable.js';
 import { EARTHING, FUSE_FACTORS } from '../pv/dcprotect.js';
 import { t as tUi, tOut as tOutDoc } from '../i18n.js'; // takma ad: yerel t değişkenleriyle çakışmasın
@@ -119,7 +119,7 @@ function view() {
     secT(t('Birleştirici kutu ve ana DC kablosu'));
     add(t('Birleştirici kutu'), sel(c, 'combiner', [['auto', t('otomatik (giriş sayısı / sigorta)')], ['yes', 'var'], ['none', t('yok')]], true));
     add(t('MPPT başına kutu (alt dizi) sayısı'), num(c, 'nSub', { min: '1', step: '1' }));
-    add(t('Ana DC kablo uzunluğu [m]'), num(c.main, 'L', { min: '0' }), t('Kutu → evirici (0: kutu evirici yanında)'));
+    add(t('Ana DC kablo uzunluğu [m]'), num(c.main, 'L', { min: '0' }), t('Kutu → evirici. Kutu evirici yanındaysa da gerçek kısa boyu yazın; boş ya da 0 girilmemiş sayılır'));
     add(t('Ana DC kesit'), sel(c.main, 'S', sOpts));
     add(t('Ana DC döşeme'), sel(c.main, 'install', INSTALLS.map((k) => [k, tData(INSTALL_LABEL[k])])));
     add(t('Ana DC ortam [°C]'), num(c.main, 'Tamb'));
@@ -145,6 +145,7 @@ function view() {
     spdBox(c.spd, 'near', { label: t('Modül / kutu tarafı DC SPD tanımlı'), items: [['Ucpv', 'Ucpv [V]'], ['Iscpv', 'Iscpv [A]'], ['Up', 'Up [kV]'], ['lead', t('Bağlantı boyu [m]')]] }, ['1', '1+2', '2']);
     secT(t('AC çıkışı ve bağlantı'));
     add(t('Sistem'), sel(c.ac, 'sys', ['TN-S', 'TN-C-S', 'TT', 'IT'].map((x) => [x, x])));
+    add(t('Evirici AC gerilimi [V]'), num(c.ac, 'U', { min: '0' }), t('Hat gerilimi; evirici kaydında AC gerilimi varsa o kullanılır'));
     add(t('Evirici AC kablo boyu [m]'), num(c.ac, 'L', { min: '0' }));
     add(t('AC kesit'), sel(c.ac, 'S', [['', t('otomatik')], ...[1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240].map((S) => [S, `${fmtNum(S)} mm²`])]));
     add(t('AC kablo tipi (ad)'), h('input', { value: c.ac.cableType || '', 'data-k': 'cableType', onchange: (e) => { c.ac.cableType = e.target.value.trim(); update(); } }));
@@ -153,7 +154,7 @@ function view() {
     add(t('Aşırı gerilim kategorisi (Uw)'), sel(c.ac, 'uwCat', Object.entries(UW_KV).map(([k, v]) => [k, `${k} — ${fmtNum(v)} kV`])));
     add(t('Evirici – pano SPD arası [m]'), num(c.ac, 'Lspd', { placeholder: t('AC kablo boyu') }));
     spdBox(c.ac, 'spd', { label: t('Bağlantı panosu AC SPD tanımlı'), items: [['Uc', 'Uc [V]'], ['Up', 'Up [kV]'], ['lead', t('Bağlantı boyu [m]')]] }, ['1', '1+2', '2', '3']);
-    spdBox(c.ac, 'spdInv', { label: t('Evirici AC çıkışı SPD tanımlı'), items: [['Uc', 'Uc [V]'], ['Up', 'Up [kV]']] }, ['1+2', '2', '3']);
+    spdBox(c.ac, 'spdInv', { label: t('Evirici AC çıkışı SPD tanımlı'), items: [['Uc', 'Uc [V]'], ['Up', 'Up [kV]'], ['lead', t('Bağlantı boyu [m]')]] }, ['1+2', '2', '3']);
     add(t('Şebeke bağlantısı'), sel(c.ac, 'connection', [['AG', 'AG'], ['OG', t('OG (trafo üzerinden)')]]));
     add(t('Trafo gücü [kVA]'), num(c.ac, 'trafo_kVA'));
     full(h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!c.report, 'data-k': 'report', onchange: (e) => { c.report = e.target.checked; persist(); } }), t('Elektrik hesap raporuna ekle (3A. Ek hesaplar)')));
@@ -176,8 +177,8 @@ function view() {
 function resultNodes(r) {
   const { h, fmt } = getHost();
   if (r.errors?.length) return r.errors.map((e) => h('div', { class: 'bad' }, e));
-  const st = elecWorst(r), out = [];
-  out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` }, `${SEV_MARK[st]} ${r.ok ? (st === 'ok' ? t('DC / AC tasarımı uygun') : t('Uygun (uyarılarla)')) : t('UYGUN DEĞİL')}`));
+  const st = r.ok == null ? 'unchecked' : elecWorst(r), out = [];
+  out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` }, `${SEV_MARK[st]} ${elecVerdict(r)}`));
   for (const g of r.groups) {
     out.push(h('div', { style: 'font-size:12px' }, `MPPT ${g.mppt + 1}: ${g.np} × ${g.ns} · string ${g.strCable?.S ? cableLabel(g.strCable.S) : '—'}${g.fuse.provided ? ` · gPV ${fmt(g.fuse.In, 0)} A × ${g.fuse.poles}` : ''}${g.combinerUsed ? t(' · {boxes} kutu', { boxes: g.layout.boxes }) : ''}${g.mainCable?.S ? t(' · ana {S}', { S: cableLabel(g.mainCable.S) }) : ''} · ΔU %${fmt(g.vdTotal, 2)}`));
   }
@@ -234,7 +235,7 @@ registerTool('pvsldplace', (ed) => {
       try {
         const r = placeSld(p, tt.s);
         H.renderLayers?.();
-        ed.finishTool(t('FV tek hat şeması çizildi: {inserts} sembol, {texts} yazı ({sym}, {text}){v}', { inserts: r.counts.inserts, texts: r.counts.texts, sym: SLD_LAYERS.sym, text: SLD_LAYERS.text, v: r.ok ? '' : t(' — uygun olmayan denetimler var (GESDC)') }));
+        ed.finishTool(t('FV tek hat şeması çizildi: {inserts} sembol, {texts} yazı ({sym}, {text}){v}', { inserts: r.counts.inserts, texts: r.counts.texts, sym: SLD_LAYERS.sym, text: SLD_LAYERS.text, v: r.ok ? '' : r.ok == null ? t(' — denetim eksik, uygunluk kontrol edilemedi (GESDC)') : t(' — uygun olmayan denetimler var (GESDC)') }));
       } catch (err) { ed.finishTool(t('Tek hat şeması çizilemedi: {message}', { message: err.message })); }
     },
     finish() { ed.finishTool(t('İptal edildi')); },
@@ -306,12 +307,14 @@ export function reportSection(D, ctx = {}) {
     D.heading(tOut('FV DC kablo ve koruma — {name}', { name: d.name || d.id }), 2);
     if (r.errors?.length) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.join('; ') }), 9, { color: BAD }); ctx.issues?.push(tOut('FV DC ({name}): girdiler eksik', { name: d.name || d.id })); continue; }
     D.kv([
-      [tOut('Dizi'), tnOut('{earthing}; {n} evirici; {p} kWp', r.totals.nInv, { earthing: EARTHING[r.cfg.earthing] && tOutDoc(EARTHING[r.cfg.earthing]), p: f(r.totals.Pdc_W / 1000) })],
+      [tOut('Dizi'), tnOut('{earthing}; {n} evirici; {p} kWp', r.totals.nInv, { earthing: EARTHING[r.cfg.earthing] && tOutDoc(EARTHING[r.cfg.earthing]), p: r.totals.Pdc_W == null ? '—' : f(r.totals.Pdc_W / 1000) })],
       [tOut('DC kablo kaybı'), `${f(r.totals.loss_W, 0)} W (%${f(r.totals.loss_pct)})`],
       [tOut('AC çıkışı'), `${r.ac.label}, In ${f(r.ac.In, 0)} A, ΔU %${f(r.ac.vd)}`],
     ], 8.5, 34);
     D.table([{ t: tOut('Kod'), w: 16 }, { t: tOut('Denetim'), w: 70 }, { t: tOut('Durum'), w: 14 }],
       r.checks.map((k) => ({ cells: [k.code, k.message, k.ok === true ? tOut('uygun') : k.ok === null ? tOut('denetlenmedi') : k.severity === 'error' ? tOut('UYGUN DEĞİL') : k.severity === 'warning' ? tOut('uyarı') : tOut('bilgi')], colors: [null, null, PDF_SEV[k.ok === true ? 'ok' : k.severity]] })), { pt: 7.2 });
+    D.para(tOut('Sonuç: {v}', { v: elecVerdict(r, { out: true }) }), 9, { bold: true, color: r.ok === true ? PDF_SEV.ok : r.ok === false ? BAD : PDF_SEV.unchecked });
+    if (r.ok == null) ctx.issues?.push(tOut('FV DC ({name}): {message}', { name: d.name || d.id, message: elecVerdict(r, { out: true }) }));
     for (const k of r.checks) if (k.ok === false && k.severity === 'error') ctx.issues?.push(tOut('FV DC ({name}): {message}', { name: d.name || d.id, message: k.message }));
     for (const n of r.notes || []) D.para(tOut('Kabul: {note}', { note: n }), 7.6, { color: WARNC, gap: 0.3 });
     D.para(tOut(NOTE, noteParams(fmtNumOut)), 7.4, { color: '0.3 0.3 0.35' });

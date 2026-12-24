@@ -36,7 +36,7 @@ const D2 = Math.SQRT2;
 const finite = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const clampName = (s, d = '') => String(s ?? d).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, LIMITS.name) || d;
 const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
-const nf = (v, d = 2) => (Number.isFinite(+v) ? (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }) : '—');
+const nf = (v, d = 2) => (v != null && v !== '' && Number.isFinite(+v) ? (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }) : '—');
 export { nf as fmtTr };
 
 function deepMerge(a, b) {
@@ -133,14 +133,23 @@ export function lpd({ P, A, Eavg = null } = {}) {
   const L = p != null && p >= 0 && a > 0 ? p / a : null;
   return { P: p, A: a, Eavg: e, lpd: L, lpdn: L != null && e > 0 ? L / (e / 100) : null };
 }
-/** LPD sınır denetimi → null (profil yok) | {ok, fails: [{k, val, max}], profile} */
+/**
+ * LPD sınır denetimi → null (profil yok) | {ok, fails: [{k, val, max}], missing: string[], profile}.
+ * ok: true | false | null (kontrol edilemedi: güç, alan ya da Ē eksik; missing neyin eksik olduğunu yazar).
+ * Gücü bilinmeyen armatür varken hesaplanan LPD bir alt sınırdır: aşım yine kesindir, uygunluk ise verilemez.
+ */
 export function lpdCheck(r, profile) {
   if (!isObj(profile)) return null;
   const fails = [];
   const a = finite(profile.lpd_max), b = finite(profile.lpdn_max);
   if (a != null && r?.lpd != null && r.lpd > a + 1e-12) fails.push({ k: 'lpd', val: r.lpd, max: a });
   if (b != null && r?.lpdn != null && r.lpdn > b + 1e-12) fails.push({ k: 'lpdn', val: r.lpdn, max: b });
-  return { ok: !fails.length, fails, profile };
+  const missing = [];
+  if (a == null && b == null) missing.push(t('profilde LPD sınırı'));
+  if ((a != null || b != null) && !(r?.lpd > 0)) missing.push(t('armatür gücü ya da alan')) /* 0 W/m²: güç girilmemiş ya da armatür yok */;
+  if (r?.unknown > 0) missing.push(t('{n} armatürün gücü', { n: r.unknown }));
+  if (b != null && r?.lpd > 0 && !(r?.lpdn > 0)) missing.push(t('ortalama aydınlık Ē'));
+  return { ok: fails.length ? false : missing.length ? null : true, fails, missing, profile };
 }
 
 /**
@@ -158,7 +167,7 @@ export function instancesPower(instances, powerOf) {
     const id = i?.typeId ?? i?.type?.id ?? '?';
     const t = byType.get(id) || { n: 0, P: 0, W };
     t.n++;
-    if (W != null && W >= 0) { P += W; t.P += W; } else unknown++;
+    if (W > 0) { P += W; t.P += W; } else unknown++;
     byType.set(id, t);
   }
   return { P, n, unknown, byType };
@@ -166,15 +175,18 @@ export function instancesPower(instances, powerOf) {
 
 // ------------------------------------------------------------------ LENI faktörleri
 
-/** FO, FOC ve FA'dan (parçalı bağıntı; doğrulanmalı). FA verilmezse FO = FOC */
+/**
+ * FO, FOC ve FA'dan (parçalı bağıntı; doğrulanmalı). FA verilmezse FO = FOC.
+ * Bağıntı küçük FOC ile büyük FA'da eksiye iner (FOC 0,5, FA 0,85 → −0,15): bağıntının geçerlik alanı dışıdır, NaN döner.
+ */
 export function foFromFA(FOC, FA) {
   const c = Math.min(1, Math.max(0, +FOC));
   if (!Number.isFinite(c)) return NaN;
   if (FA == null || FA === '' || !Number.isFinite(+FA)) return c;
   const a = Math.min(1, Math.max(0, +FA));
   if (a < 0.2) return 1 - ((1 - c) * a) / 0.2;
-  if (a < 0.9) return c + 0.2 - a;
-  return (7 - 10 * c) * (a - 1);
+  const fo = a < 0.9 ? c + 0.2 - a : (7 - 10 * c) * (a - 1);
+  return fo < -1e-9 ? NaN : Math.min(1, Math.max(0, fo));
 }
 
 /** Bölgenin yıllık kullanım saatleri → {tD, tN, src} */
@@ -200,7 +212,7 @@ export function daylightFactor(zone = {}, table = DEFAULTS) {
   const k = table.FD?.kontrol?.[zone.daylight || 'yok'] || { FDC: 0 };
   const FDC = finite(k.FDC, 0), FDS = Math.min(1, Math.max(0, finite(zone.FDS, 0)));
   const A = finite(zone.A), AD = finite(zone.AD);
-  const share = AD != null && A > 0 ? Math.min(1, Math.max(0, AD / A)) : (FDS > 0 ? 1 : 0);
+  const share = AD != null && A > 0 ? Math.min(1, Math.max(0, AD / A)) : 0; // A_D bilinmiyor: gün ışığı tasarrufu sayılmaz (güvenli taraf)
   const FD = 1 - FDS * FDC * share;
   return { FD, FDS, FDC, share, src: tData(k.ad) || zone.daylight || t('yok') };
 }
@@ -232,7 +244,11 @@ export function scheduleEnergy(groups, schedule, { p0 = DEFAULTS.karartma?.p0 ??
   let E = 0, hours = 0;
   const perGroup = {};
   const issues = [];
-  for (const g of groups || []) perGroup[g.id] = 0;
+  let complete = true;
+  for (const g of groups || []) {
+    perGroup[g.id] = 0;
+    if (finite(g.P) == null || finite(g.P) < 0 || g.unknown > 0) { complete = false; issues.push(t('"{name}" grubunda gücü bilinmeyen armatür var', { name: g.name || g.id })); }
+  }
   for (const s of (schedule || []).slice(0, LIMITS.schedule)) {
     const h = finite(s?.h, 0);
     if (!(h > 0)) continue;
@@ -244,8 +260,8 @@ export function scheduleEnergy(groups, schedule, { p0 = DEFAULTS.karartma?.p0 ??
       perGroup[g.id] += e; E += e;
     }
   }
-  if (hours > ty) issues.push(t('Program saatleri toplamı {hours} h > ty {ty} h', { hours: nf(hours, 0), ty: nf(ty, 0) }));
-  return { E, hours, perGroup, issues };
+  if (hours > ty) { complete = false; issues.push(t('Program saatleri toplamı {hours} h > ty {ty} h', { hours: nf(hours, 0), ty: nf(ty, 0) })); }
+  return { E, hours, perGroup, issues, complete };
 }
 
 // ------------------------------------------------------------------ LENI
@@ -260,7 +276,7 @@ export function normZone(z, i = 0) {
   }
   for (const k of ['profile', 'control', 'daylight', 'fc', 'parasitic', 'study', 'source']) if (typeof z[k] === 'string' && z[k]) out[k] = z[k].slice(0, 60);
   if (Array.isArray(z.groups)) {
-    out.groups = z.groups.slice(0, LIMITS.groups).filter(isObj).map((g) => ({ id: String(g.id ?? '').slice(0, 120), name: clampName(g.name, String(g.id ?? '')), P: Math.max(0, finite(g.P, 0)), n: Math.max(0, Math.round(finite(g.n, 0))) })).filter((g) => g.id);
+    out.groups = z.groups.slice(0, LIMITS.groups).filter(isObj).map((g) => ({ id: String(g.id ?? '').slice(0, 120), name: clampName(g.name, String(g.id ?? '')), P: finite(g.P) >= 0 ? finite(g.P) : null, n: Math.max(0, Math.round(finite(g.n, 0))), ...(g.unknown > 0 ? { unknown: Math.round(g.unknown) } : {}) })).filter((g) => g.id);
   }
   if (Array.isArray(z.schedule)) {
     out.schedule = z.schedule.slice(0, LIMITS.schedule).filter(isObj).map((s) => ({ scene: String(s.scene ?? '').slice(0, 60), h: Math.max(0, finite(s.h, 0)) })).filter((s) => s.scene);
@@ -275,15 +291,18 @@ export function normZone(z, i = 0) {
  *   daylight?, FDS?, AD?, FD?, fc?, MF?, FC?, parasitic: 'guc'|'varsayilan'|'yok', Ppc? [W], Pem? [W], te? [h],
  *   schedule?: [{scene: {levels, def} | id, h}] (scenes ile çözülmüş), groups?: [{id, P}]}
  * @param {object} table varsayılan tablosu
+ * @returns {object} complete: gerekli girdilerin tümü var ve geçerli mi; değilse eksik girdiye bağlı değerler (WL, WP, W, LENI) null, nedeni issues'ta
  */
 export function zoneEnergy(zone, table = DEFAULTS) {
   const issues = [];
   const ty = finite(table.ty_h, 8760);
   const A = finite(zone.A);
-  const gP = Array.isArray(zone.groups) ? zone.groups.reduce((s, g) => s + (finite(g.P, 0) || 0), 0) : null;
+  const gKnown = Array.isArray(zone.groups) && zone.groups.length > 0 && zone.groups.every((g) => finite(g.P) != null && finite(g.P) >= 0 && !(g.unknown > 0));
+  const gP = gKnown ? zone.groups.reduce((s, g) => s + finite(g.P), 0) : null;
   const Pn = finite(zone.Pn, gP);
+  const nUnk = Array.isArray(zone.groups) ? zone.groups.reduce((s, g) => s + (g.unknown > 0 ? g.unknown : 0), 0) : 0;
   if (!(A > 0)) issues.push(t('Alan A tanımlı değil'));
-  if (!(Pn >= 0)) issues.push(t('Anma gücü Pn tanımlı değil'));
+  if (Pn == null || Pn < 0) issues.push(nUnk ? t('Anma gücü Pn bilinmiyor: {n} armatürün gücü yok', { n: nUnk }) : t('Anma gücü Pn tanımlı değil'));
   const { FC, src: fcSrc } = constantIlluminance(zone);
   const sched = Array.isArray(zone.schedule) ? zone.schedule.filter((s) => s && s.scene && finite(s.h, 0) > 0) : [];
   let WL = 0, tD = null, tN = null, FO = null, FD = null, method, foSrc = '', fdSrc = '', hSrc = '', opHours = 0;
@@ -292,37 +311,45 @@ export function zoneEnergy(zone, table = DEFAULTS) {
     method = 'program';
     const r = scheduleEnergy(zone.groups, sched, { p0, ty });
     issues.push(...r.issues);
-    WL = (FC * r.E) / 1000;
+    WL = r.complete ? (FC * r.E) / 1000 : null;
+    if (zone.missingScenes?.length) { WL = null; issues.push(t('Programdaki sahne bulunamadı: {list}', { list: zone.missingScenes.join(', ') })); }
     opHours = r.hours;
     hSrc = t('sahne programı');
   } else {
     method = 'basit';
     ({ tD, tN, src: hSrc } = usageHours(zone, table));
-    if (tD == null || tN == null) { issues.push(t('Kullanım saatleri (tD, tN) yok — bina tipi seçin ya da girin')); tD = tD ?? 0; tN = tN ?? 0; }
-    if (tD + tN > ty) issues.push(`tD + tN = ${nf(tD + tN, 0)} h > ty ${nf(ty, 0)} h`);
-    const o = occupancyFactor(zone, table); FO = o.FO; foSrc = o.src;
+    if (tD == null || tN == null) { issues.push(t('Kullanım saatleri (tD, tN) yok — bina tipi seçin ya da girin')); }
+    const hBad = tD != null && tN != null && (tD < 0 || tN < 0 || tD + tN > ty);
+    if (hBad) issues.push(`tD + tN = ${nf(tD + tN, 0)} h > ty ${nf(ty, 0)} h`);
+    const o = occupancyFactor(zone, table); FO = Number.isFinite(o.FO) ? o.FO : null; foSrc = o.src;
+    if (FO == null) issues.push(t('Doluluk faktörü FO hesaplanamadı: FOC {FOC} ile FA {FA} bağıntının geçerlik alanı dışında', { FOC: nf(o.FOC, 2), FA: nf(o.FA, 2) }));
     const d = daylightFactor(zone, table); FD = d.FD; fdSrc = d.src;
-    WL = (Pn > 0 ? Pn : 0) * FC * FO * (tD * FD + tN) / 1000;
-    opHours = tD + tN;
+    if (d.FDS > 0 && d.FDC > 0 && finite(zone.AD) == null) issues.push(t('A_D girilmedi: gün ışığı tasarrufu sayılmadı (güvenli taraf)'));
+    const hOk = tD != null && tN != null && !hBad;
+    WL = Pn >= 0 && Pn != null && FO != null && hOk ? Pn * FC * FO * (tD * FD + tN) / 1000 : null;
+    opHours = hOk ? tD + tN : null;
   }
   // parazitik
   let WP = 0, wpSrc = t('yok');
   const par = zone.parasitic || 'yok';
   if (par === 'guc') {
-    const Ppc = finite(zone.Ppc, 0), Pem = finite(zone.Pem, 0), te = finite(zone.te, finite(table.parazitik?.te_h, ty));
-    WP = (Ppc * Math.max(0, ty - opHours) + Pem * te) / 1000;
+    const Ppc = finite(zone.Ppc), Pem = finite(zone.Pem), te = finite(zone.te, finite(table.parazitik?.te_h, ty));
+    const miss = [Ppc == null && 'Ppc', Pem == null && 'Pem'].filter(Boolean);
+    if (miss.length) issues.push(t('Parazitik güç girilmedi: {list} (yoksa 0 yazın)', { list: miss.join(', ') }));
+    WP = miss.length || opHours == null ? null : (Ppc * Math.max(0, ty - opHours) + Pem * te) / 1000;
     wpSrc = t('Ppc {Ppc} W, Pem {Pem} W × {te} h', { Ppc: nf(Ppc, 1), Pem: nf(Pem, 1), te: nf(te, 0) });
   } else if (par === 'varsayilan') {
     const v = table.parazitik?.varsayilan_kWh_m2 || {};
     const q = (finite(v.acil, 0) || 0) + (finite(v.kontrol, 0) || 0);
-    WP = A > 0 ? q * A : 0;
+    WP = A > 0 ? q * A : null;
     wpSrc = t('varsayılan {q} kWh/(m²·a) (doğrulanmalı)', { q: nf(q, 2) });
   }
-  const W = WL + WP;
+  const W = WL != null && WP != null ? WL + WP : null;
   const L = lpd({ P: Pn, A });
+  const complete = A > 0 && Number.isFinite(W);
   return {
     id: zone.id, name: zone.name || '', A, Pn, method, tD, tN, opHours, FO, FD, FC, WL, WP, W,
-    LENI: A > 0 ? W / A : null, lpd: L.lpd,
+    LENI: complete ? W / A : null, lpd: L.lpd, complete,
     src: { hours: hSrc, FO: foSrc, FD: fdSrc, FC: fcSrc, WP: wpSrc },
     issues,
   };
@@ -330,15 +357,17 @@ export function zoneEnergy(zone, table = DEFAULTS) {
 
 /**
  * Bölgeler toplamı ve bina LENI'si.
- * @returns {{zones: object[], A, Pn, WL, WP, W, LENI, issues: string[]}}
+ * Bir bölge bile eksikse toplam enerji ve bina LENI'si verilmez (null): eksik bölgeyi atlayan toplam gerçeğinden küçük çıkar.
+ * @returns {{zones: object[], A, Pn, WL, WP, W, LENI, complete: boolean, issues: string[]}}
  */
 export function leni(zones, { table = DEFAULTS } = {}) {
   const out = (zones || []).slice(0, LIMITS.zones).map((z) => zoneEnergy(z, table));
-  const sum = (k) => out.reduce((s, z) => s + (Number.isFinite(z[k]) ? z[k] : 0), 0);
+  const sum = (k) => (out.every((z) => Number.isFinite(z[k])) ? out.reduce((s, z) => s + z[k], 0) : null);
   const A = sum('A'), W = sum('W');
   const issues = [];
   for (const z of out) for (const m of z.issues) issues.push(`${z.name}: ${m}`);
-  return { zones: out, A, Pn: sum('Pn'), WL: sum('WL'), WP: sum('WP'), W, LENI: A > 0 ? W / A : null, issues };
+  const complete = out.length > 0 && out.every((z) => z.complete);
+  return { zones: out, A, Pn: sum('Pn'), WL: sum('WL'), WP: sum('WP'), W, LENI: complete && A > 0 ? W / A : null, complete, issues };
 }
 
 // ------------------------------------------------------------------ sürücü ve MCB
@@ -657,6 +686,11 @@ export function lpdFindings(results, profiles = {}, defProfile = '') {
     if (!p) continue;
     const chk = lpdCheck(r, p);
     if (!chk || chk.ok) continue;
+    if (chk.ok === null) {
+      out.push({ code: 'AYD.LPD', severity: 'unchecked', key: `lpd#${r.name}`, refs: { uids: r.uids || [] }, clause: CLAUSE.lpd,
+        message: t('{name}: LPD sınırı kontrol edilemedi — eksik: {list}', { name: r.name, list: chk.missing.join(', ') }), fix: t('LENI komutunda armatür tipi gücünü girin') });
+      continue;
+    }
     const parts = chk.fails.map((f) => (f.k === 'lpd' ? `LPD ${nf(f.val, 2)} W/m² > ${nf(f.max, 2)}` : `LPD/100 lx ${nf(f.val, 2)} > ${nf(f.max, 2)} W/(m²·100 lx)`));
     out.push({ code: 'AYD.LPD', severity: 'warning', key: `lpd#${r.name}`, refs: { uids: r.uids || [] }, clause: `${CLAUSE.lpd}: ${p.ad || key}${p.kaynak ? ` (${p.kaynak})` : ''}`,
       message: `${r.name}: ${parts.join('; ')}`, fix: t('Daha verimli armatür seçin ya da armatür sayısını / gücünü azaltın'), data: { lpd: r.lpd, lpdn: r.lpdn } });

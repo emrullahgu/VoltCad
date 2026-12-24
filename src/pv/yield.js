@@ -20,7 +20,7 @@ import { cellTempFn } from './celltemp.js';
 import { makeDcModel } from './dcmodel.js';
 import { makeInverterModel } from './inverter.js';
 
-import { t, N_ } from '../i18n.js';
+import { t, tOut, N_ } from '../i18n.js';
 const D2R = Math.PI / 180;
 const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : +String(v).replace(',', '.'); return Number.isFinite(n) ? n : null; };
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -177,6 +177,9 @@ export function runYield(w, system, cfg = {}, opt = {}) {
   const svf = horizon && plane.horizonDiffuse ? skyViewFactor(horizon) : 1;
 
   // ---- kayıp parametreleri
+  const LOSS_NAMES = { soiling_pct: t('Kirlenme'), quality_pct: t('Modül kalitesi'), lid_pct: 'LID', degradation_pct_yr: t('Yaşlanma'), mismatch_pct: t('Uyumsuzluk'), otherDc_pct: t('Diğer DC'), dcWiring_pct: t('DC kablo (STC)'), acWiring_pct: t('AC kablo (anma)'), availability_pct: t('Kullanılamazlık') };
+  const noLoss = Object.keys(LOSS_NAMES).filter((k) => !Array.isArray(L[k]) && numv(L[k]) == null);
+  if (noLoss.length) warnings.push(t('Boş bırakılan kayıplar %0 alındı (varsayım): {list}', { list: noLoss.map((k) => LOSS_NAMES[k]).join(', ') }));
   const soilOf = monthlyFrac(L.soiling_pct, 0);
   const fQual = 1 - pct(L.quality_pct), fLid = 1 - pct(L.lid_pct);
   const year = Math.max(1, Math.round(numv(L.year) ?? 1));
@@ -207,9 +210,9 @@ export function runYield(w, system, cfg = {}, opt = {}) {
   const NST = STAGES.length;
   const E = new Float64Array(NST); // aşama çıkış enerjileri (STAGES ile hizalı) [kWh]
   const mon = Array.from({ length: 12 }, () => ({ H_ghi: 0, H_poa: 0, E_nom: 0, E_dc: 0, E_ac: 0, E_grid: 0, tSum: 0, tN: 0, tcMax: -Infinity }));
-  const ann = { H_ghi: 0, H_poa_free: 0, H_poa: 0, H_eff: 0, hoursProd: 0, missing: 0, mpptOut: 0, clipHours: 0, tcMax: -Infinity, pacMax: 0, pdcMax: 0, E_fixed: 0 };
+  const ann = { H_ghi: 0, H_poa_free: 0, H_poa: 0, H_eff: 0, hoursProd: 0, missing: 0, sunSteps: 0, noTair: 0, noWs: 0, mpptOut: 0, clipHours: 0, tcMax: -Infinity, pacMax: 0, pdcMax: 0, E_fixed: 0 };
   const want = opt.hourly !== false;
-  const hr = want ? { t: w.t, poa: new Float32Array(n), eff: new Float32Array(n), tcell: new Float32Array(n), pdc: new Float32Array(n), pac: new Float32Array(n), pgrid: new Float32Array(n) } : null;
+  const hr = want ? { t: w.t, poa: new Float32Array(n), eff: new Float32Array(n), tcell: new Float32Array(n), pdc: new Float32Array(n), pac: new Float32Array(n), pgrid: new Float32Array(n), gap: new Uint8Array(n) } : null;
   const P0m = dc.P0;
   const Pstc = S.Pstc;
   const groups = S.groups;
@@ -220,15 +223,22 @@ export function runYield(w, system, cfg = {}, opt = {}) {
   // 15 eşik, 16 Pdc_max, 17 verim, 18 kırpma, 19 gece tüketimi (AC çıkış), 20 AC kablo, 21 trafo, 22 kullanılabilirlik (şebeke)
   const stage = new Float64Array(NST);
 
+  // hava sıcaklığı olmayan adımlar: kullanıcının onayladığı sabit sıcaklık (varsayım olarak yazılır); yoksa 20 °C ile geçici hesap ve "eksik" işareti
+  const constTair = numv(tempCfg.constTair);
   for (let i = 0; i < n; i++) {
     const m = monthOf(w.t[i], tz);
     const ghi = wc.ghi[i], dni = wc.dni[i], dhi = wc.dhi[i];
-    const ta = w.tAir && Number.isFinite(w.tAir[i]) ? w.tAir[i] : 20;
-    const ws = w.ws && Number.isFinite(w.ws[i]) ? w.ws[i] : 1;
-    if (Number.isFinite(ta)) { mon[m].tSum += ta; mon[m].tN++; }
+    const hasT = !!w.tAir && Number.isFinite(w.tAir[i]), hasW = !!w.ws && Number.isFinite(w.ws[i]);
+    const ta = hasT ? w.tAir[i] : constTair ?? 20;
+    const ws = hasW ? w.ws[i] : 1;
+    if (hasT) { mon[m].tSum += ta; mon[m].tN++; }
     stage.fill(0);
     const ok = Number.isFinite(ghi) && Number.isFinite(dni) && Number.isFinite(dhi);
-    if (!ok && (Number.isFinite(ghi) || Number.isFinite(dni) || Number.isFinite(dhi))) ann.missing++;
+    // güneş ufkun üstündeyken ışınımı bilinmeyen her adım (tümü boş olanlar da) eksiktir; gece boşlukları üretimi etkilemez
+    if (sun.zenith[i] < 90) {
+      ann.sunSteps++;
+      if (!ok) { ann.missing++; if (hr) hr.gap[i] = 1; } else if (ghi > 0) { if (!hasT) ann.noTair++; if (!hasW) ann.noWs++; }
+    }
     let Gsh = 0, Geff = 0, tc = ta, vmpMod = null;
     if (ok && sun.zenith[i] < 90 && ghi > 0) {
       const alb = plane.useWeatherAlbedo !== false && w.albedo && Number.isFinite(w.albedo[i]) && w.albedo[i] > 0 && w.albedo[i] < 1 ? w.albedo[i] : (numv(plane.albedo) ?? 0.2);
@@ -368,12 +378,23 @@ export function runYield(w, system, cfg = {}, opt = {}) {
       Yf: Pstc > 0 ? x.E_grid / (Pstc / 1000) : null, PR: x.H_poa > 0 ? x.E_grid / (x.H_poa * Pstc / 1000) : null,
       tAir: x.tN ? x.tSum / x.tN : null, tcMax: Number.isFinite(x.tcMax) ? x.tcMax : null,
     }));
-    if (ann.missing) warnings.push(t('{missing} adımda ışınım bileşeni eksik — üretim 0 alındı', { missing: ann.missing }));
+    // yıllık değeri geçersiz kılan eksikler (missing) → complete = false; ekran, rapor ve dışa aktarım "eksik veri" yazar
+    const missing = [];
+    if (ann.missing) {
+      missing.push(t('ışınım ({n} gündüz adımı, %{pct})', { n: ann.missing, pct: ((100 * ann.missing) / ann.sunSteps).toFixed(1) }));
+      warnings.push(t('{missing} adımda ışınım bileşeni eksik — üretim 0 alındı', { missing: ann.missing }));
+    }
+    if (ann.noTair && constTair == null) {
+      missing.push(t('hava sıcaklığı ({n} adım)', { n: ann.noTair }));
+      warnings.push(t('{n} üretim adımında hava sıcaklığı yok: 20 °C ile geçici hesap yapıldı, sıcak iklimde enerjiyi olduğundan büyük gösterir — sıcaklık verisi yükleyin ya da sabit sıcaklık girin', { n: ann.noTair }));
+    } else if (ann.noTair) notes.push(t('Varsayım: hava sıcaklığı olmayan {n} adımda kullanıcının girdiği sabit {T} °C alındı', { n: ann.noTair, T: constTair }));
+    if (ann.noWs) notes.push(t('Varsayım: rüzgâr hızı olmayan {n} adımda 1 m/s alındı', { n: ann.noWs }));
     if (ann.mpptOut > 0) {
       const hrs = ann.mpptOut.toFixed(0);
       if (dc.pAtV) notes.push(t('{hrs} saat MPPT gerilim penceresi dışında — gerilim pencere sınırına çekilerek P(V) ile hesaplandı', { hrs })); else warnings.push(t('{hrs} saat MPPT gerilim penceresi dışında (PVWatts modelinde gerilime bağlı kayıp hesaplanmaz — De Soto modeli önerilir)', { hrs }));
     }
     const nYear = (n * dt) / 8760;
+    if (Math.abs(nYear - 1) > 0.02) missing.push(t('tam yıl ({v} saat)', { v: (n * dt).toFixed(0) }));
     if (Math.abs(nYear - 1) > 0.02) warnings.push(t('İklim verisi {v} saat ({nYear} yıl) — yıllık değerler bu süre içindir', { v: (n * dt).toFixed(0), nYear: nYear.toFixed(2) }));
     const sizes = {
       nMod: S.nMod, Pstc_W: Pstc, Pac_W: Pac_nom_tot, nInv, dcac: Pac_nom_tot > 0 ? Pstc / Pac_nom_tot : null, groups: groups.map((g) => ({ ns: g.ns, np: g.np, nMod: g.nMod })), simple: S.simple,
@@ -385,7 +406,7 @@ export function runYield(w, system, cfg = {}, opt = {}) {
     const E_fix = ann.E_fixed, E1var = (E_grid - E_fix) / (fDeg || 1);
     for (let y = 1; y <= Math.max(1, Math.round(numv(L.lifetimeYears) ?? 25)); y++) lifetime.push({ year: y, E: E1var * (1 - d) ** (y - 1) + E_fix });
     return {
-      ok: true, notes, warnings, sizes,
+      ok: true, complete: !missing.length, missing, notes, warnings, sizes,
       models: { temp: tempCfg.model, dc: dc.type, inv: inv.type, transposition: plane.model || 'perez', iam: plane.iam || 'none', kq: dc.kq, n: dc.n ?? null },
       annual: {
         H_ghi: ann.H_ghi, H_poa_free: ann.H_poa_free, H_poa: ann.H_poa, H_eff: ann.H_eff,
@@ -398,6 +419,12 @@ export function runYield(w, system, cfg = {}, opt = {}) {
       meta: { site: { lat: w.meta?.lat, lon: w.meta?.lon, tz, elev: w.meta?.elev, name: w.meta?.name || '' }, n, stepMin: w.stepMin || 60, plane, losses: L, svf, shDiff },
     };
   }
+}
+
+/** Yıllık değerin geçerli olmadığını yazan satır ('' : veri tam). r: {complete, missing}; o.out: rapor dili */
+export function yieldIncomplete(r, { out = false } = {}) {
+  if (!r || r.complete !== false) return '';
+  return (out ? tOut : t)(N_('EKSİK VERİ — yıllık verim kontrol edilemedi; eksik: {list}. Aşağıdaki değerler geçicidir.'), { list: (r.missing || []).join(', ') });
 }
 
 /** Şelaleden grup toplamları {ışınım, 'FV dizisi', evirici, AC} [kWh] */

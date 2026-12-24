@@ -18,6 +18,7 @@ import EN1838 from '../rules/en1838.json' with { type: 'json' };
 import { prepareInstance, illuminanceAt, measureSpec, localAngles, intensityC, lampSetScale } from './illum.js';
 import { luminousFlux, insideRing, ringArea } from '../photometry.js';
 import { decimalSep, getOutLang, N_, t, tOut } from '../i18n.js';
+import { birlesik, kararImi, kararMetni, sinir } from '../karar.js';
 
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 export const DEFAULT_RULES = EN1838;
@@ -120,6 +121,8 @@ export function ratedFlux(type) {
   if (!(type._fluxDist > 0)) type._fluxDist = luminousFlux(type.ph);
   return type._fluxDist * lampSetScale(type.ph, type.lampSet ?? 0) * (type.fluxScale ?? 1);
 }
+/** Acil akı anma akısını aşamaz (pay: katalog yuvarlaması); aşan değer geçersizdir, "veri yok" sayılır */
+const EM_FLUX_TOL = 1.05;
 /**
  * Acil işletme akı çarpanı k_acil = Φ_acil / Φ_anma.
  * Öncelik: kayıttaki emFlux → kayıttaki BLF → tipin kendi acil verisi (type.emergency: GLDF vb.) → 1 (veri yok, uyarı).
@@ -130,11 +133,11 @@ export function emergencyFactor(type, rec = null) {
   const own = normEmergency(type?.emergency);
   const rated = ratedFlux(type);
   const pick = (e, src) => {
-    if (e.emFlux > 0 && rated > 0) return { k: e.emFlux / rated, src, emFlux: e.emFlux, rated };
+    if (e.emFlux > 0 && rated > 0 && e.emFlux <= rated * EM_FLUX_TOL) return { k: e.emFlux / rated, src, emFlux: e.emFlux, rated };
     if (e.blf > 0) return { k: e.blf, src: src === 'emFlux' ? 'blf' : src, emFlux: rated * e.blf, rated };
     return null;
   };
-  return pick(em, 'emFlux') || pick(own, 'tip') || { k: 1, src: 'yok', emFlux: rated, rated };
+  return pick(em, 'emFlux') || pick(own, 'tip') || { k: 1, src: 'yok', emFlux: rated, rated, over: rated > 0 && (em.emFlux > 0 || own.emFlux > 0) };
 }
 /** Tip için birleşik acil verisi (kayıt alanı boşsa tipin kendi verisi) */
 export function emergencyData(type, rec = null) {
@@ -276,10 +279,25 @@ export function routeSamples(pts, width, { step = 0.5, bandPts = 5, rules = DEFA
   return { strips, length: L, step: st, n };
 }
 
+// Acil akısı bilinmeyen armatürler (tip kaydında ne Φ_acil ne BLF, src = 'yok'): sahne anma akısının tamamıyla hesaplanır. Bu bir
+// ÜST SINIRDIR (akü / evirici ile çalışan armatür anma akısını aşmaz). Tam akıyla bile sağlanmayan ölçüt "uygun değil"dir; tam
+// akıyla sağlanan ölçüt ise ancak akısı bilinen armatürler tek başına yetiyorsa "uygun", yoksa "kontrol edilemedi" olur.
+function fluxUnknown(scene) {
+  const un = (scene || []).filter((L) => L?.type?.em?.src === 'yok');
+  return { n: un.length, known: un.length ? scene.filter((L) => !un.includes(L)) : scene, all: un.length === (scene || []).length, ids: [...new Set(un.map((L) => String(L.type.id ?? '')))] };
+}
+const judgeMin = (U) => (value, limit, lower) => {
+  const ok = sinir(value, '≥', limit);
+  if (!U.n || ok !== true) return ok;
+  return U.known.length && sinir(lower(), '≥', limit) === true ? true : null;
+};
+/** Oran ölçütü (Emax/Emin, U0): bütün armatürler aynı tipse akı çarpanından bağımsızdır; değilse akı bilinmeden karar verilemez */
+const judgeRatio = (ok, U) => (!U.n || (U.all && U.ids.length === 1 && ok === false) ? ok : null);
+
 /**
  * Kaçış yolu denetimi (4.2). scene: illum.js prepareScene çıktısı (acil akı çarpanları uygulanmış, MF dahil).
  * @param {{pts:number[][], width:number, z?:number, label?:string}} route z: zemin kotu [m] (ölçüm zeminde)
- * @returns {{kind:'route', strips, Emin, Emax, ratio, bandMin, length, width, checks: object[], ok:boolean}}
+ * @returns {{kind:'route', strips, Emin, Emax, ratio, bandMin, length, width, checks: object[], ok:boolean|null}} ok null: kontrol edilemedi (fluxMissing: acil akısı girilmemiş tipler)
  */
 export function evalRoute(scene, route, { step = 0.5, rules = DEFAULT_RULES, visible = null } = {}) {
   const K = rules.kacis_yolu;
@@ -287,6 +305,8 @@ export function evalRoute(scene, route, { step = 0.5, rules = DEFAULT_RULES, vis
   const S = routeSamples(route.pts, +route.width, { step, rules });
   const m = measureSpec('Eh');
   const E = (p) => illuminanceAt(scene, [p.x, p.y, z], m, { visible });
+  const U = fluxUnknown(scene), judge = judgeMin(U);
+  const Elow = (p) => illuminanceAt(U.known, [p.x, p.y, z], m, { visible });
   const strips = S.strips.map((s) => {
     const cv = s.centre.map(E), bv = s.band.map(E);
     const c = statsOf(cv), b = statsOf(bv);
@@ -301,14 +321,14 @@ export function evalRoute(scene, route, { step = 0.5, rules = DEFAULT_RULES, vis
   const rMax = strips.reduce((a, s) => (s.centre.ratio > a.centre.ratio ? s : a), strips[0]);
   const clause = `EN 1838 ${K.madde}`;
   const checks = [
-    { key: 'merkez', label: t('Merkez hattında Emin'), labelOut: tOut('Merkez hattında Emin'), value: cMin.centre.Emin, limit: +K.merkez_min_lx, op: '≥', ok: cMin.centre.Emin >= +K.merkez_min_lx - 1e-9, at: cMin.centre.minAt, clause },
-    { key: 'bant', label: t('Orta bantta (genişliğin %{v}\'i) Emin', { v: Math.round((+K.bant_orani || 0.5) * 100) }), labelOut: tOut('Orta bantta (genişliğin %{v}\'i) Emin', { v: Math.round((+K.bant_orani || 0.5) * 100) }), value: bMin.band.Emin, limit: +K.bant_min_lx, op: '≥', ok: bMin.band.Emin >= +K.bant_min_lx - 1e-9, at: bMin.band.minAt, clause },
-    { key: 'oran', label: t('Merkez hattında Emax/Emin'), labelOut: tOut('Merkez hattında Emax/Emin'), value: rMax.centre.ratio, limit: +K.oran_max, op: '≤', ok: rMax.centre.ratio <= +K.oran_max + 1e-9, at: rMax.centre.minAt, clause },
+    { key: 'merkez', label: t('Merkez hattında Emin'), labelOut: tOut('Merkez hattında Emin'), value: cMin.centre.Emin, limit: +K.merkez_min_lx, op: '≥', ok: judge(cMin.centre.Emin, +K.merkez_min_lx, () => Math.min(...S.strips.map((s) => Math.min(...s.centre.map(Elow))))), at: cMin.centre.minAt, clause },
+    { key: 'bant', label: t('Orta bantta (genişliğin %{v}\'i) Emin', { v: Math.round((+K.bant_orani || 0.5) * 100) }), labelOut: tOut('Orta bantta (genişliğin %{v}\'i) Emin', { v: Math.round((+K.bant_orani || 0.5) * 100) }), value: bMin.band.Emin, limit: +K.bant_min_lx, op: '≥', ok: judge(bMin.band.Emin, +K.bant_min_lx, () => Math.min(...S.strips.map((s) => Math.min(...s.band.map(Elow))))), at: bMin.band.minAt, clause },
+    { key: 'oran', label: t('Merkez hattında Emax/Emin'), labelOut: tOut('Merkez hattında Emax/Emin'), value: rMax.centre.ratio, limit: +K.oran_max, op: '≤', ok: judgeRatio(sinir(rMax.centre.ratio, '≤', +K.oran_max), U), at: rMax.centre.minAt, clause },
   ];
   return {
     kind: 'route', label: route.label || '', width: +route.width, length: S.length, step: S.step, nStrips: S.n, strips,
     Emin: cMin.centre.Emin, Emax: Math.max(...strips.map((s) => s.centre.Emax)), ratio: rMax.centre.ratio, bandMin: bMin.band.Emin,
-    checks, ok: checks.every((c) => c.ok), wide: S.n > 1,
+    checks, ok: birlesik(checks), fluxMissing: U.ids, wide: S.n > 1,
   };
 }
 
@@ -350,18 +370,19 @@ export function antiPanic(scene, area, { spacing = 'auto', rules = DEFAULT_RULES
   const clause = `EN 1838 ${A.madde}`;
   const base = { kind: 'antipanic', label: area.label || '', area: G.area, spacing: G.spacing, n: G.pts.length, pts: G.pts };
   if (!G.pts.length) {
-    return { ...base, Emin: NaN, Emax: NaN, Eavg: NaN, ratio: NaN, ok: false, unchecked: true,
-      checks: [{ key: 'cekirdek', label: t('Kenar bandı dışında hesap noktası'), labelOut: tOut('Kenar bandı dışında hesap noktası'), value: 0, limit: 1, op: '≥', ok: false, unchecked: true, clause }] };
+    return { ...base, Emin: NaN, Emax: NaN, Eavg: NaN, ratio: NaN, ok: null, unchecked: true,
+      checks: [{ key: 'cekirdek', label: t('Kenar bandı dışında hesap noktası'), labelOut: tOut('Kenar bandı dışında hesap noktası'), value: 0, limit: 1, op: '≥', ok: null, unchecked: true, clause }] };
   }
   const m = measureSpec('Eh');
   const vals = G.pts.map((p) => illuminanceAt(scene, [p.x, p.y, z], m, { visible }));
   const s = statsOf(vals);
+  const U = fluxUnknown(scene), judge = judgeMin(U);
   const checks = [
-    { key: 'min', label: t('Çekirdek alanda Emin'), labelOut: tOut('Çekirdek alanda Emin'), value: s.Emin, limit: +A.min_lx, op: '≥', ok: s.Emin >= +A.min_lx - 1e-9, at: G.pts[s.iMin], clause },
-    { key: 'oran', label: 'Emax/Emin', value: s.ratio, limit: +A.oran_max, op: '≤', ok: s.ratio <= +A.oran_max + 1e-9, at: G.pts[s.iMin], clause },
+    { key: 'min', label: t('Çekirdek alanda Emin'), labelOut: tOut('Çekirdek alanda Emin'), value: s.Emin, limit: +A.min_lx, op: '≥', ok: judge(s.Emin, +A.min_lx, () => Math.min(...G.pts.map((p) => illuminanceAt(U.known, [p.x, p.y, z], m, { visible })))), at: G.pts[s.iMin], clause },
+    { key: 'oran', label: 'Emax/Emin', value: s.ratio, limit: +A.oran_max, op: '≤', ok: judgeRatio(sinir(s.ratio, '≤', +A.oran_max), U), at: G.pts[s.iMin], clause },
   ];
   const small = G.area <= +A.alan_esigi_m2;
-  return { ...base, ...s, values: vals, checks, ok: checks.every((c) => c.ok), small,
+  return { ...base, ...s, values: vals, checks, ok: birlesik(checks), fluxMissing: U.ids, small,
     note: small ? t('Alan {area} m² ≤ {alan_esigi_m2} m²: anti-panik aydınlatması yalnız risk değerlendirmesi gerektiriyorsa zorunludur', { area: fmt(G.area, 1), alan_esigi_m2: A.alan_esigi_m2 }) : '' };
 }
 
@@ -382,6 +403,7 @@ export function highRisk(scene, area, { spacing = 'auto', rules = DEFAULT_RULES,
   const m = measureSpec('Eh');
   const vals = G.pts.map((p) => illuminanceAt(scene, [p.x, p.y, z], m, { visible }));
   const s = statsOf(vals);
+  const U = fluxUnknown(scene), judge = judgeMin(U);
   const crit = R.olcut === 'ort' ? 'ort' : 'min';
   const Ev = crit === 'ort' ? s.Eavg : s.Emin;
   const clause = `EN 1838 ${R.madde}`;
@@ -389,10 +411,10 @@ export function highRisk(scene, area, { spacing = 'auto', rules = DEFAULT_RULES,
   const Umax = s.Emax > 0 ? s.Emin / s.Emax : 0;
   const Uval = uoDef === 'ort' ? s.U0 : Umax;
   const checks = [
-    { key: 'e', label: t('{v} (gerekli max({oran_gorev}%·{Et}; {v2}) lx)', { v: crit === 'ort' ? 'Ē' : 'Emin', oran_gorev: fmt(+R.oran_gorev * 100, 0), Et: fmt(Et, 0), v2: fmt(+R.min_lx, 0) }), labelOut: tOut('{v} (gerekli max({oran_gorev}%·{Et}; {v2}) lx)', { v: crit === 'ort' ? 'Ē' : 'Emin', oran_gorev: fmtO(+R.oran_gorev * 100, 0), Et: fmtO(Et, 0), v2: fmtO(+R.min_lx, 0) }), value: Ev, limit: Ereq, op: '≥', ok: Ev >= Ereq - 1e-9, at: G.pts[s.iMin], clause },
-    { key: 'uo', label: uoDef === 'ort' ? 'U0 = Emin/Ē' : 'Emin/Emax', value: Uval, limit: +R.uo_min, op: '≥', ok: Uval >= +R.uo_min - 1e-9, at: G.pts[s.iMin], clause },
+    { key: 'e', label: t('{v} (gerekli max({oran_gorev}%·{Et}; {v2}) lx)', { v: crit === 'ort' ? 'Ē' : 'Emin', oran_gorev: fmt(+R.oran_gorev * 100, 0), Et: fmt(Et, 0), v2: fmt(+R.min_lx, 0) }), labelOut: tOut('{v} (gerekli max({oran_gorev}%·{Et}; {v2}) lx)', { v: crit === 'ort' ? 'Ē' : 'Emin', oran_gorev: fmtO(+R.oran_gorev * 100, 0), Et: fmtO(Et, 0), v2: fmtO(+R.min_lx, 0) }), value: Ev, limit: Ereq, op: '≥', ok: judge(Ev, Ereq, () => { const lo = statsOf(G.pts.map((p) => illuminanceAt(U.known, [p.x, p.y, z], m, { visible }))); return crit === 'ort' ? lo.Eavg : lo.Emin; }), at: G.pts[s.iMin], clause },
+    { key: 'uo', label: uoDef === 'ort' ? 'U0 = Emin/Ē' : 'Emin/Emax', value: Uval, limit: +R.uo_min, op: '≥', ok: judgeRatio(sinir(Uval, '≥', +R.uo_min), U), at: G.pts[s.iMin], clause },
   ];
-  return { kind: 'highrisk', label: area.label || '', area: G.area, spacing: G.spacing, n: G.pts.length, pts: G.pts, values: vals, ...s, Umax, uoDef, Ereq, Etask: Et, crit, checks, ok: checks.every((c) => c.ok) };
+  return { kind: 'highrisk', label: area.label || '', area: G.area, spacing: G.spacing, n: G.pts.length, pts: G.pts, values: vals, ...s, Umax, uoDef, Ereq, Etask: Et, crit, checks, ok: birlesik(checks), fluxMissing: U.ids };
 }
 
 // ------------------------------------------------------------------ 4.1 vurgu noktaları
@@ -414,6 +436,7 @@ export function emphasisCheck(scene, points, { rules = DEFAULT_RULES, visible = 
   const equip = new Set(V.ekipman || []);
   const meas = measure || V.ekipman_olcu || 'Eh';
   const clause = `EN 1838 ${V.madde}`;
+  const U = fluxUnknown(scene), judge = judgeMin(U);
   return (points || []).slice(0, LIMITS.points).map((p) => {
     let dmin = Infinity, near = null;
     for (const L of scene) { const d = Math.hypot(L.x - p.x, L.y - p.y); if (d < dmin) { dmin = d; near = L; } }
@@ -421,12 +444,13 @@ export function emphasisCheck(scene, points, { rules = DEFAULT_RULES, visible = 
     let E = null;
     if (equip.has(p.kind)) {
       const z0 = +p.z || 0;
-      E = meas === 'Eh'
-        ? illuminanceAt(scene, [p.x, p.y, z0], measureSpec('Eh'), { visible })
-        : illuminanceAt(scene, [p.x, p.y, z0 + (+V.ekipman_yukseklik_m || 1.2)], measureSpec('Ev', { az: +p.az || 0 }), { visible });
-      checks.push({ key: 'e', label: t('Ekipman noktasında {v}', { v: meas === 'Eh' ? t('Eh (zemin)') : t('Ev (düşey)') }), labelOut: tOut('Ekipman noktasında {v}', { v: meas === 'Eh' ? tOut('Eh (zemin)') : tOut('Ev (düşey)') }), value: E, limit: +V.ekipman_min_lx, op: '≥', ok: E >= +V.ekipman_min_lx - 1e-9, at: p, clause });
+      const at = (sc) => (meas === 'Eh'
+        ? illuminanceAt(sc, [p.x, p.y, z0], measureSpec('Eh'), { visible })
+        : illuminanceAt(sc, [p.x, p.y, z0 + (+V.ekipman_yukseklik_m || 1.2)], measureSpec('Ev', { az: +p.az || 0 }), { visible }));
+      E = at(scene);
+      checks.push({ key: 'e', label: t('Ekipman noktasında {v}', { v: meas === 'Eh' ? t('Eh (zemin)') : t('Ev (düşey)') }), labelOut: tOut('Ekipman noktasında {v}', { v: meas === 'Eh' ? tOut('Eh (zemin)') : tOut('Ev (düşey)') }), value: E, limit: +V.ekipman_min_lx, op: '≥', ok: judge(E, +V.ekipman_min_lx, () => at(U.known)), at: p, clause });
     }
-    return { kind: 'emphasis', point: p, dist: dmin, nearest: near ? { x: near.x, y: near.y } : null, E, measure: meas, checks, ok: checks.every((c) => c.ok) };
+    return { kind: 'emphasis', point: p, dist: dmin, nearest: near ? { x: near.x, y: near.y } : null, E, measure: meas, checks, ok: birlesik(checks), fluxMissing: U.ids };
   });
 }
 
@@ -492,6 +516,11 @@ export function maxIntensityInZone(prep, { gMin = 60, gMax = 90, dA = 5, dG = 1,
   }
   return best;
 }
+/** Akı bilinmiyorsa Imax üst sınırdır: sınırın altındaysa kesin uygundur, üstündeyse karar verilemez */
+function glareOk(I, limit, type) {
+  const ok = sinir(I, '≤', limit);
+  return ok === false && type?.em?.src === 'yok' ? null : ok;
+}
 /**
  * Kamaşma denetimi (tip × montaj yüksekliği başına bir kez).
  * @param {object[]} instances illum.js örnekleri (type: acil tipi) @param {{floorZ?:number, kind?:string}} o
@@ -507,7 +536,7 @@ export function glareCheck(instances, { rules = DEFAULT_RULES, floorZ = 0, kind 
     const prep = prepareInstance(inst, inst.type, { MF: 1 });
     const mx = maxIntensityInZone(prep, { gMin: +G.gamma_min, gMax: +G.gamma_max });
     const limit = glareLimit(h, kind, rules);
-    seen.set(key, { typeId: inst.type?.id ?? inst.typeId, h, Imax: mx.I, az: mx.az, gamma: mx.gamma, limit, ok: mx.I <= limit + 1e-9, n: 1, uids: inst.uid ? [inst.uid] : [], kind: 'glare', use: kind, clause: `EN 1838 ${G.madde}` });
+    seen.set(key, { typeId: inst.type?.id ?? inst.typeId, h, Imax: mx.I, az: mx.az, gamma: mx.gamma, limit, ok: glareOk(mx.I, limit, inst.type), fluxMissing: inst.type?.em?.src === 'yok', n: 1, uids: inst.uid ? [inst.uid] : [], kind: 'glare', use: kind, clause: `EN 1838 ${G.madde}` });
   }
   return [...seen.values()];
 }
@@ -542,7 +571,7 @@ export function signCoverage(signs, points, { rules = DEFAULT_RULES, segments = 
     }
     return { ...p, by, dist, ok: by >= 0 };
   });
-  return { signs: list, points: out, covered: out.filter((p) => p.ok).length, total: out.length, ok: out.every((p) => p.ok) };
+  return { signs: list, points: out, covered: out.filter((p) => p.ok).length, total: out.length, ok: birlesik(out) };
 }
 
 // ------------------------------------------------------------------ süre / renksel geriverim
@@ -551,7 +580,7 @@ export function signCoverage(signs, points, { rules = DEFAULT_RULES, segments = 
 export function durationCheck(em, requiredMin = null, rules = DEFAULT_RULES) {
   const req = +requiredMin > 0 ? +requiredMin : +rules.genel.sure_min_dk;
   const d = normEmergency(em).durationMin;
-  return { required: req, value: d, ok: d != null && d >= req - 1e-9, missing: d == null, clause: 'EN 1838 4.2 / 4.3' };
+  return { required: req, value: d, ok: sinir(d, '≥', req), missing: d == null, clause: 'EN 1838 4.2 / 4.3' };
 }
 /** Tipin renksel geriverim indeksi (EULUMDAT lamba seti CRI; yoksa null) */
 export function typeRa(type) {
@@ -580,31 +609,39 @@ export function toFindings(results, { out: outLang = false } = {}) {
     code, severity, message, clause: c?.clause || r?.clause || '', refs: { uids: [...new Set([].concat(r?.uid || [], r?.uids || []))].filter(Boolean) },
     key: key || c?.key || '', data: { value: c?.value ?? null, limit: c?.limit ?? null, at: c?.at ? { x: c.at.x, y: c.at.y } : null },
   });
+  const sev = (c, bad = 'error') => (c.ok === false ? bad : 'unchecked');
+  // denetlenemeyen ölçütün nedeni (eksik girdi adıyla)
+  const why = (r, c) => (c.ok === false ? '' : r.fluxMissing?.length
+    ? T(N_(' — kontrol edilemedi: {ids} için acil akı (Φ_acil) ya da BLF girilmemiş; değer anma akısının tamamıyla'), { ids: r.fluxMissing.join(', ') })
+    : T(N_(' — kontrol edilemedi: değer ya da sınır hesaplanamadı')));
   for (const r of results || []) {
     if (!r) continue;
     const name = r.label ? `"${r.label}"` : '';
     if (r.kind === 'route') {
-      for (const c of r.checks) if (!c.ok) push(`EM.KACIS.${c.key.toUpperCase()}`, 'error', T('Kaçış yolu {name}: {c}{v}', { name, c: ck(c), v: r.wide ? T(' — {nStrips} şeride bölündü', { nStrips: r.nStrips }) : '' }), r, c);
+      for (const c of r.checks) if (c.ok !== true) push(`EM.KACIS.${c.key.toUpperCase()}`, sev(c), T('Kaçış yolu {name}: {c}{v}', { name, c: ck(c) + why(r, c), v: r.wide ? T(' — {nStrips} şeride bölündü', { nStrips: r.nStrips }) : '' }), r, c);
     } else if (r.kind === 'antipanic') {
       if (r.unchecked) push('EM.ANTIPANIK.CEKIRDEK', 'unchecked', T('Anti-panik alanı {name}: kenar bandı dışında hesap noktası kalmadı (alan çok küçük)', { name }), r, r.checks[0]);
-      else for (const c of r.checks) if (!c.ok) push(`EM.ANTIPANIK.${c.key.toUpperCase()}`, 'error', T('Anti-panik alanı {name}: {c}', { name, c: ck(c) }), r, c);
+      else for (const c of r.checks) if (c.ok !== true) push(`EM.ANTIPANIK.${c.key.toUpperCase()}`, sev(c), T('Anti-panik alanı {name}: {c}', { name, c: ck(c) + why(r, c) }), r, c);
       if (r.small && !r.unchecked) push('EM.ANTIPANIK.ALAN', 'info', T('Anti-panik alanı {name}: {note}', { name, note: r.note }), r, null, 'alan');
     } else if (r.kind === 'highrisk') {
-      for (const c of r.checks) if (!c.ok) push(`EM.YR.${c.key.toUpperCase()}`, 'error', T('Yüksek riskli görev alanı {name}: {c}', { name, c: ck(c) }), r, c);
+      for (const c of r.checks) if (c.ok !== true) push(`EM.YR.${c.key.toUpperCase()}`, sev(c), T('Yüksek riskli görev alanı {name}: {c}', { name, c: ck(c) + why(r, c) }), r, c);
     } else if (r.kind === 'emphasis') {
       const lbl = r.point?.label || (EMPHASIS_IDS[r.point?.kind] ? T(EMPHASIS_IDS[r.point.kind]) : '') || T('Vurgu noktası');
-      for (const c of r.checks) if (!c.ok) push(c.key === 'mesafe' ? 'EM.VURGU.MESAFE' : 'EM.VURGU.E', c.key === 'mesafe' ? 'warning' : 'error', `${lbl}: ${ck(c)}`, { ...r, uid: r.point?.uid }, c);
+      for (const c of r.checks) if (c.ok !== true) push(c.key === 'mesafe' ? 'EM.VURGU.MESAFE' : 'EM.VURGU.E', c.key === 'mesafe' ? sev(c, 'warning') : sev(c), `${lbl}: ${ck(c)}${why(r, c)}`, { ...r, uid: r.point?.uid }, c);
     } else if (r.kind === 'glare') {
-      if (!r.ok) push('EM.KAMASMA', 'warning', T('Acil armatür tipi {typeId} (h = {h} m): {v}° / azimut {az}° yönünde I = {Imax} cd > {limit} cd (kamaşma sınırı)', { typeId: r.typeId, h: F(r.h, 2), v: +r.gamma.toFixed(0), az: r.az, Imax: F(r.Imax, 0), limit: F(r.limit, 0) }), r, { key: `${r.typeId}|${r.h.toFixed(2)}`, clause: r.clause, value: r.Imax, limit: r.limit });
+      if (r.ok === null) push('EM.KAMASMA', 'unchecked', T(N_('Acil armatür tipi {typeId}: kamaşma sınırı kontrol edilemedi — acil akı (Φ_acil) ya da BLF girilmemiş (anma akısıyla {Imax} cd, sınır {limit} cd)'), { typeId: r.typeId, Imax: F(r.Imax, 0), limit: F(r.limit, 0) }), r, { key: `${r.typeId}|${r.h.toFixed(2)}`, clause: r.clause, value: r.Imax, limit: r.limit });
+      else if (!r.ok) push('EM.KAMASMA', 'warning', T('Acil armatür tipi {typeId} (h = {h} m): {v}° / azimut {az}° yönünde I = {Imax} cd > {limit} cd (kamaşma sınırı)', { typeId: r.typeId, h: F(r.h, 2), v: +r.gamma.toFixed(0), az: r.az, Imax: F(r.Imax, 0), limit: F(r.limit, 0) }), r, { key: `${r.typeId}|${r.h.toFixed(2)}`, clause: r.clause, value: r.Imax, limit: r.limit });
     } else if (r.kind === 'signs') {
-      if (!r.ok) push('EM.ISARET.KAPSAM', 'warning', T('Güvenlik işareti kapsamı {name}: {total}/{total2} yol noktası hiçbir işaretin görüş mesafesinde değil (d = Z·h)', { name, total: r.total - r.covered, total2: r.total }), r, { key: 'kapsam', clause: r.clause || 'EN 1838 5', value: r.covered, limit: r.total, at: r.firstGap });
+      if (r.ok !== true) push('EM.ISARET.KAPSAM', r.ok === null ? 'unchecked' : 'warning', T('Güvenlik işareti kapsamı {name}: {total}/{total2} yol noktası hiçbir işaretin görüş mesafesinde değil (d = Z·h)', { name, total: r.total - r.covered, total2: r.total }), r, { key: 'kapsam', clause: r.clause || 'EN 1838 5', value: r.covered, limit: r.total, at: r.firstGap });
     } else if (r.kind === 'duration') {
       if (r.missing) push('EM.SURE', 'unchecked', T('Acil armatür tipi {typeId}: anma süresi girilmemiş (gerekli ≥ {required} dk)', { typeId: r.typeId, required: r.required }), r, { key: r.typeId, clause: r.clause });
       else if (!r.ok) push('EM.SURE', 'error', T('Acil armatür tipi {typeId}: anma süresi {value} dk < {required} dk', { typeId: r.typeId, value: r.value, required: r.required }), r, { key: r.typeId, clause: r.clause, value: r.value, limit: r.required });
     } else if (r.kind === 'ra') {
-      if (r.value != null && r.value < r.limit) push('EM.RA', 'warning', T('Acil armatür tipi {typeId}: Ra {value} < {limit}', { typeId: r.typeId, value: r.value, limit: r.limit }), r, { key: r.typeId, clause: 'EN 1838 4.2 / 4.3', value: r.value, limit: r.limit });
+      if (r.value == null) push('EM.RA', 'unchecked', T(N_('Acil armatür tipi {typeId}: Ra kontrol edilemedi — fotometri dosyasında renksel geriverim yok (gerekli ≥ {limit})'), { typeId: r.typeId, limit: r.limit }), r, { key: r.typeId, clause: 'EN 1838 4.2 / 4.3', limit: r.limit });
+      else if (r.value < r.limit) push('EM.RA', 'warning', T('Acil armatür tipi {typeId}: Ra {value} < {limit}', { typeId: r.typeId, value: r.value, limit: r.limit }), r, { key: r.typeId, clause: 'EN 1838 4.2 / 4.3', value: r.value, limit: r.limit });
     } else if (r.kind === 'flux') {
-      if (r.src === 'yok') push('EM.AKI', 'unchecked', T('Acil armatür tipi {typeId}: acil akı (Φ_acil) ya da BLF girilmemiş — anma akısının tamamı kullanıldı', { typeId: r.typeId }), r, { key: r.typeId, clause: 'EN 1838 4.1' });
+      if (r.src === 'yok' && r.over) push('EM.AKI', 'unchecked', T('Acil armatür tipi {typeId}: girilen acil akı (Φ_acil) anma akısından büyük, geçersiz — anma akısının tamamı kullanıldı', { typeId: r.typeId }), r, { key: r.typeId, clause: 'EN 1838 4.1' });
+      else if (r.src === 'yok') push('EM.AKI', 'unchecked', T('Acil armatür tipi {typeId}: acil akı (Φ_acil) ya da BLF girilmemiş — anma akısının tamamı kullanıldı', { typeId: r.typeId }), r, { key: r.typeId, clause: 'EN 1838 4.1' });
       if (r.sample) push('EM.ORNEK', 'info', T('Acil armatür tipi {typeId}: {SAMPLE_LABEL} — gerçek fotometri yükleyin', { typeId: r.typeId, SAMPLE_LABEL }), r, { key: r.typeId, clause: '' });
     }
   }
@@ -613,10 +650,14 @@ export function toFindings(results, { out: outLang = false } = {}) {
 
 /** Sonuç özeti (rapor / komut satırı): "Kaçış yolu: Emin 1,25 lx ✓ …" */
 export function summaryLine(r) {
-  const ok = (b) => (b ? '✓' : '✗');
+  const tail = r?.ok == null && r?.fluxMissing?.length ? tOut(' — KONTROL EDİLEMEDİ: {ids} için acil akı (Φ_acil) ya da BLF girilmemiş (değerler anma akısının tamamıyla)', { ids: r.fluxMissing.join(', ') }) : '';
+  return summaryText(r) + tail;
+}
+function summaryText(r) {
+  const ok = kararImi;
   switch (r?.kind) {
     case 'route': return tOut('Kaçış yolu {label} (w {width} m, L {length} m{v}): merkez Emin {Emin} lx {v2} · bant Emin {bandMin} lx {v3} · Emax/Emin {ratio} {v4}', { label: r.label || '', width: fmtO(r.width, 2), length: fmtO(r.length, 1), v: r.wide ? tOut(', {nStrips} şerit', { nStrips: r.nStrips }) : '', Emin: fmtO(r.Emin), v2: ok(r.checks[0].ok), bandMin: fmtO(r.bandMin), v3: ok(r.checks[1].ok), ratio: fmtO(r.ratio, 1), v4: ok(r.checks[2].ok) });
-    case 'antipanic': return r.unchecked ? tOut('Anti-panik {label}: çekirdek alan yok', { label: r.label || '' }) : tOut('Anti-panik {label} ({area} m²): Emin {Emin} lx {v} · Emax/Emin {ratio} {v2}', { label: r.label || '', area: fmtO(r.area, 1), Emin: fmtO(r.Emin), v: ok(r.checks[0].ok), ratio: fmtO(r.ratio, 1), v2: ok(r.checks[1].ok) });
+    case 'antipanic': return r.unchecked ? `${tOut('Anti-panik {label}: çekirdek alan yok', { label: r.label || '' })} — ${kararMetni(null, { out: true })}` : tOut('Anti-panik {label} ({area} m²): Emin {Emin} lx {v} · Emax/Emin {ratio} {v2}', { label: r.label || '', area: fmtO(r.area, 1), Emin: fmtO(r.Emin), v: ok(r.checks[0].ok), ratio: fmtO(r.ratio, 1), v2: ok(r.checks[1].ok) });
     case 'highrisk': return tOut('Yüksek risk {label} ({area} m²): {v} {v2} / {Ereq} lx {v3} · {v4} {v5} {v6}', { label: r.label || '', area: fmtO(r.area, 1), v: r.crit === 'ort' ? 'Ē' : 'Emin', v2: fmtO(r.crit === 'ort' ? r.Eavg : r.Emin), Ereq: fmtO(r.Ereq, 1), v3: ok(r.checks[0].ok), v4: r.checks[1].labelOut ?? r.checks[1].label, v5: fmtO(r.checks[1].value), v6: ok(r.checks[1].ok) });
     default: return '';
   }

@@ -28,6 +28,8 @@ export const SPD_REFS = {
 };
 export const UP_MARGIN = 0.8;
 export const NEAR_LIMIT_M = 10;
+/** Uw bundan büyükse V olarak girilmiştir (6000 V → 6 kV); denetimde kullanılmaz. Program ölçütü, standart değeri değildir */
+export const UW_SANE_KV = 100;
 export const DC_SPD_TYPES = ['1', '1+2', '2'];
 export { UW_KV, SPD_LEAD_MAX, SPD_LEAD_KV_PER_M };
 
@@ -71,6 +73,9 @@ export function requiredDcSpdType(sit = {}) {
   return { type: '2', reason: 'YKS durumu bilinmiyor — Tip 2 kabul edildi (YKS varsa denetleyin)' };
 }
 
+/** Up,etkin ≤ sınır; bağlantı boyu girilmemişse iletken düşümü bilinmez: yalnız aşım kesindir, uygunluk denetlenemez (null) */
+const upOk = (e, limit, lead) => (e > limit + EPS ? false : lead == null || lead < 0 ? null : true);
+
 /** SPD kaydını normalize eder (DC): {type, Ucpv, Iscpv, Up, lead, In, Iimp} | null */
 export function dcSpdOf(s) {
   if (!s || typeof s !== 'object' || !s.type) return null;
@@ -91,7 +96,8 @@ export function dcSpdCheck(o = {}) {
   const req = requiredDcSpdType(o.sit || {});
   const spd = dcSpdOf(o.spd), near = dcSpdOf(o.spdNear);
   const vocMax = numv(o.vocMax) ?? 0, iscInv = numv(o.iscMax) ?? 0, iscNear = numv(o.iscMaxNear) ?? iscInv;
-  const UwInv = numv(o.UwInv), UwMod = numv(o.UwMod), L = numv(o.Lcable);
+  const uw = (v) => (numv(v) > 0 && numv(v) <= UW_SANE_KV ? numv(v) : null);
+  const UwInv = uw(o.UwInv), UwMod = uw(o.UwMod), L = numv(o.Lcable);
   const checks = [];
   const add = (code, ok, severity, value, limit, unit, extra = {}) => checks.push({ code, ok, severity, value, limit, unit, clause: extra.clause || SPD_REFS.dc, where: extra.where || 'inv' });
   const upEff = (s) => (s?.Up > 0 ? s.Up + (s.lead > 0 ? s.lead * SPD_LEAD_KV_PER_M : 0) : null);
@@ -99,13 +105,14 @@ export function dcSpdCheck(o = {}) {
     if (!s) return;
     const t1 = s.type === '1' || s.type === '1+2';
     if (req.type === '1') add('PVE.SPD.TYPE', t1, 'error', s.type, '1', '', { clause: SPD_REFS.type, where });
+    else if (o.sit?.lps == null && !t1) add('PVE.SPD.TYPE', null, 'unchecked', s.type, null, '', { clause: SPD_REFS.type, where }); // YKS bilinmiyor: Tip 2'nin yettiği söylenemez
     if (s.Ucpv == null) add('PVE.SPD.UCPV', null, 'unchecked', null, vocMax, 'V', { where });
     else add('PVE.SPD.UCPV', s.Ucpv >= vocMax - EPS, 'error', s.Ucpv, vocMax, 'V', { where });
     if (s.Iscpv == null) add('PVE.SPD.ISCPV', null, 'unchecked', null, isc, 'A', { where });
     else add('PVE.SPD.ISCPV', s.Iscpv >= isc - EPS, 'error', s.Iscpv, isc, 'A', { where });
     const e = upEff(s);
     if (e == null || Uw == null) add('PVE.SPD.UP', null, 'unchecked', e, Uw == null ? null : UP_MARGIN * Uw, 'kV', { clause: SPD_REFS.up, where });
-    else add('PVE.SPD.UP', e <= UP_MARGIN * Uw + EPS, 'error', e, UP_MARGIN * Uw, 'kV', { clause: SPD_REFS.up, where });
+    else add('PVE.SPD.UP', upOk(e, UP_MARGIN * Uw, s.lead), 'error', e, UP_MARGIN * Uw, 'kV', { clause: SPD_REFS.up, where });
     if (s.lead != null && s.lead > SPD_LEAD_MAX + EPS) add('PVE.SPD.LEAD', false, 'warning', s.lead, SPD_LEAD_MAX, 'm', { clause: SPD_REFS.lead, where });
   };
   if (!spd) add('PVE.SPD.MISSING', false, 'warning', null, null, '', { where: 'inv' });
@@ -134,18 +141,21 @@ export function acSpdCheck(o = {}) {
   const add = (code, ok, severity, value, limit, unit, where, clause = SPD_REFS.ac) => checks.push({ code, ok, severity, value, limit, unit, where, clause });
   const one = (s, where) => {
     if (!s) return;
-    if (where === 'main' && lps === true) add('PVE.AC.SPD.TYPE', s.type === '1' || s.type === '1+2', 'error', s.type, '1', '', where);
+    const t1 = s.type === '1' || s.type === '1+2';
+    if (where === 'main' && lps === true) add('PVE.AC.SPD.TYPE', t1, 'error', s.type, '1', '', where);
+    else if (where === 'main' && lps == null && !t1) add('PVE.AC.SPD.TYPE', null, 'unchecked', s.type, null, '', where);
     if (s.Uc == null) add('PVE.AC.SPD.UC', null, 'unchecked', null, UcMin, 'V', where);
     else add('PVE.AC.SPD.UC', s.Uc >= UcMin - EPS, 'error', s.Uc, UcMin, 'V', where);
     const e = spdUpEff(s), Uw = s.Uw ?? UwDef;
     if (e == null) add('PVE.AC.SPD.UP', null, 'unchecked', null, Uw, 'kV', where);
-    else add('PVE.AC.SPD.UP', e <= Uw + EPS, 'error', e, Uw, 'kV', where);
+    else add('PVE.AC.SPD.UP', upOk(e, Uw, s.lead), 'error', e, Uw, 'kV', where);
     if (s.lead != null && s.lead > SPD_LEAD_MAX + EPS) add('PVE.AC.SPD.LEAD', false, 'warning', s.lead, SPD_LEAD_MAX, 'm', where, SPD_REFS.lead);
   };
   if (!spd) add('PVE.AC.SPD.MISSING', false, lps === true ? 'error' : 'warning', null, null, '', 'main', SPD_REFS.acNeed);
   one(spd, 'main');
   const needInv = L == null ? null : L > NEAR_LIMIT_M + EPS;
   if (needInv === true && !inv) add('PVE.AC.SPD.NEAR', false, 'warning', L, NEAR_LIMIT_M, 'm', 'inv', SPD_REFS.near);
+  if (needInv == null && !inv) add('PVE.AC.SPD.NEAR', null, 'unchecked', null, NEAR_LIMIT_M, 'm', 'inv', SPD_REFS.near);
   one(inv, 'inv');
   return { spd, inv, UcMin, Uw: UwDef, needInv, checks, reqType: lps === true ? '1' : '2' };
 }

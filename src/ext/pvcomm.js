@@ -278,8 +278,8 @@ export function earthNodes(r) {
   const { h } = getHost();
   if (!r) return [];
   if (r.error) return [h('div', { class: 'bad' }, r.error)];
-  const st = earthWorst(r), out = [];
-  out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` }, `${SEV_MARK[st]} ${r.ok ? (st === 'ok' || st === 'info' ? t('Topraklama ve eşpotansiyel bağlama uygun') : t('Uygun (uyarılarla / denetlenmeyenlerle)')) : t('UYGUN DEĞİL')}`));
+  const st = r.ok == null ? 'unchecked' : earthWorst(r), out = [];
+  out.push(h('div', { style: `margin-top:8px;font-weight:700;${SEV_STYLE[st]}` }, `${SEV_MARK[st]} ${r.ok == null ? t('Uygunluk kontrol edilemedi — denetlenmeyen ölçüt var (aşağıda ?)') : r.ok ? (st === 'ok' || st === 'info' ? t('Topraklama ve eşpotansiyel bağlama uygun') : t('Uygun (uyarılarla / denetlenmeyenlerle)')) : t('UYGUN DEĞİL')}`));
   for (const k of r.checks) out.push(h('div', { style: `${SEV_STYLE[k.severity] || ''};font-size:12px`, 'data-code': k.code, title: k.clause }, `${SEV_MARK[k.severity] || '•'} ${k.message}`));
   for (const n of r.notes || []) out.push(h('div', { class: 'muted', style: 'font-size:11px' }, tUi('Not: {n}', { n })));
   return out;
