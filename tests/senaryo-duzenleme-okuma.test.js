@@ -154,6 +154,14 @@ test('ÖTELE: başlangıcında keskin köşe olan kapalı spline köşeyi kesmez
   }
   assert.deepEqual(bad, []);
 });
+test('ÖTELE: 1. dereceden kapalı spline (dikdörtgen) köşelerde bel vermez', () => {
+  const P = [[0, 0], [60, 0], [60, 40], [0, 40], [0, 0]].map(xyz), e = { type: 'SPLINE', layer: '0', colorIndex: 1, flag: 9, degree: 1, knots: [0, 0, 1, 2, 3, 4, 4], controlPoints: P, weights: P.map(() => 1), fitPoints: [], numberOfFitPoints: 0 };
+  for (const d of [1, 3, 5, 12]) {
+    const r = offsetEntities(e, d, 30, 20), C = curveOf(r[0]);
+    assert.equal(r.length, 1);
+    for (let i = 0; i <= 2000; i++) { const [x, y] = C.ev(C.t0 + ((C.t1 - C.t0) * i) / 2000); assert.ok(Math.abs(Math.min(x, 60 - x, y, 40 - y) - d) < 2e-3 * d, `d=${d} ${x},${y}`); }
+  }
+});
 test('ÖTELE: köşesi eğrinin ortasında da olan spline (tam katlı düğüm) parça parça ötelenir; sonuç kayıttan sonra aynıdır', async () => {
   const [{ LibreDwg, Dwg_File_Type, Dwg_Object_Type }, { parseDrawing }, { writeDxf2004 }, { fileURLToPath }] = await Promise.all([import('@mlightcad/libredwg-web'), import('../src/parsecore.js'), import('../src/dxf2004.js'), import('node:url')]);
   const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');

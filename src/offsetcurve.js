@@ -115,6 +115,10 @@ function offsetCornered(raw, C, d, sx, sy, K) {
       let j = i; while (j < n && !bad[j + 1]) j++;
       const u0 = i ? edge(i, -1) : 0, u1 = j < n ? edge(j, 1) : 1;
       const f = [at(u0), ...Q.slice(i, j + 1), at(u1)].filter((q, k, L) => !k || Math.hypot(q.x - L[k - 1].x, q.y - L[k - 1].y) > 1e-7 * d);
+      // uca çok yakın örnek atılır: komşu parçayla birleşirken ucun binde birlik kayması bile eğriyi orada savururdu
+      const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+      if (f.length > 3 && D(f[0], f[1]) < 0.1 * D(f[1], f[2])) f.splice(1, 1);
+      if (f.length > 3 && D(f.at(-1), f.at(-2)) < 0.1 * D(f.at(-2), f.at(-3))) f.splice(-2, 1);
       if (f.length > 1) runs.push(Object.assign(f, { tan: [tan(u0), tan(u1)] }));
       i = j;
     }
