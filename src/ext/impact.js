@@ -17,6 +17,7 @@ import {
 import { netFindings } from '../rules/views.js';
 import { SEVERITY_TR } from '../rules.js';
 import { t, tn, tOut, numLocale } from '../i18n.js';
+import { forView } from '../infline.js'; // XLINE / RAY
 // src/ext/rules.js tembel yüklenir (issuesDialog): statik içe aktarma, ESM bağımlılık sırası nedeniyle onu impact.js'ten önce
 // çalıştırıp Araçlar menüsü ve kanca kayıt sırasını değiştirirdi (main.js src/ext/*.js'i alfabetik yükler).
 
@@ -174,7 +175,7 @@ function drawRefs(ctx, r, doc, refs, sheet, { color, width = 3, dash = null, cro
     const it = doc.items.get(ref.id);
     if (!it?.prims) continue;
     if (budget.n-- <= 0) break;
-    for (const p of it.prims) {
+    for (const p of forView(it.prims, r)) {
       const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
       for (const g of rings) { if (!g || g.length < 2) continue; const [a, b] = r.toScreen(g[0], g[1]); path.moveTo(a, b); for (let i = 2; i < g.length; i += 2) { const [x, y] = r.toScreen(g[i], g[i + 1]); path.lineTo(x, y); } }
     }

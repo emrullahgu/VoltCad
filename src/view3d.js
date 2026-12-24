@@ -188,7 +188,7 @@ export function collect3D(doc, colorOf, { infinite = true } = {}) {
 }
 function scaleZ(e, k) {
   const c = structuredClone(e);
-  for (const key of ['startPoint', 'endPoint', 'center', 'corner1', 'corner2', 'corner3', 'corner4', 'insertionPoint']) if (c[key]?.z) c[key].z *= k;
+  for (const key of ['startPoint', 'endPoint', 'center', 'corner1', 'corner2', 'corner3', 'corner4', 'insertionPoint', 'firstPoint']) if (c[key]?.z) c[key].z *= k;
   if (c.vertices) for (const v of c.vertices) if (v.z) v.z *= k;
   if (c.thickness) c.thickness *= k;
   if (c.elevation) c.elevation *= k;

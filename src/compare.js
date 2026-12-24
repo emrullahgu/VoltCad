@@ -269,7 +269,7 @@ export function roughBBox(e) {
   const walk = (o, d) => {
     if (!isObj(o) || d > 8) return;
     if (finPt(o) && !Array.isArray(o)) { x0 = Math.min(x0, o.x); y0 = Math.min(y0, o.y); x1 = Math.max(x1, o.x); y1 = Math.max(y1, o.y); }
-    for (const k of Object.keys(o)) { if (IDENT.has(k) || k === 'majorAxisEndPoint' || k === 'direction' || k === 'extrusionDirection' || k === 'normal') continue; walk(o[k], d + 1); }
+    for (const k of Object.keys(o)) { if (IDENT.has(k) || k === 'majorAxisEndPoint' || k === 'direction' || k === 'unitDirection' || k === 'extrusionDirection' || k === 'normal') continue; walk(o[k], d + 1); }
   };
   walk(e, 0);
   if (!(x0 <= x1)) return null;

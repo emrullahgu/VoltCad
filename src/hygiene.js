@@ -122,7 +122,7 @@ function rec(R, step, fix, info = {}) {
   S.items.push({ fix, id: info.id ?? null, uid: e?.uid || '', type: info.type || e?.type || '', layer: info.layer ?? e?.layer ?? '', name: info.name || '', x, y, desc: info.desc || '' });
 }
 function anyPoint(e) {
-  for (const k of ['startPoint', 'center', 'insertionPoint', 'position', 'definitionPoint', 'corner1']) { const p = e[k]; if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) return [p.x, p.y]; }
+  for (const k of ['startPoint', 'center', 'insertionPoint', 'position', 'definitionPoint', 'corner1', 'firstPoint']) { const p = e[k]; if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) return [p.x, p.y]; }
   const v = e.vertices?.find((q) => Number.isFinite(q.x) && Number.isFinite(q.y));
   return v ? [v.x, v.y] : null;
 }

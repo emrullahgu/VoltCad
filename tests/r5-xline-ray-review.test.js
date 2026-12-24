@@ -19,6 +19,9 @@ import { packGeometry, attachPrebuilt, geomStats } from '../src/perfworker.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { dxfToDwgR2000 } from '../src/dwg/r2000.js';
 import { parseDrawing } from '../src/parsecore.js';
+import { roughBBox, compareDocs } from '../src/compare.js';
+import { redactDrawing } from '../src/privacy/egress.js';
+import { makeVisibilityBlock } from '../src/symbols.js';
 
 const B = { layer: '0', colorIndex: 256 };
 const line = (a, b, c, d) => ({ type: 'LINE', ...B, startPoint: { x: a, y: b, z: 0 }, endPoint: { x: c, y: d, z: 0 } });
@@ -164,4 +167,37 @@ test('KIRP: XLINE hedefinde kenar ön elemesi sonucu değiştirmez; kenar modu U
   const k = make(line(0, 0, 100, 0), ray(40, 5, 90)), t = k.doc.items.get(k.ids[0]).e;
   assert.equal(trimAt(t, 90, 0, collectEdges(k.doc, { exclude: k.ids[0] }), { deleteIsolated: false }), null);
   np(trimAt(t, 90, 0, collectEdges(k.doc, { exclude: k.ids[0], extend: true })).add[0].endPoint, 40, 0);
+});
+
+test('KIRP, UTM koordinatı: başı bir çizginin üzerinde kalan ışın o çizgiyi keser (yuvarlama payı)', () => {
+  let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 400; i++) {
+    const a = rnd() * 6.28, b = a + 0.15 + rnd() * 2.8, x = 5e5 + rnd() * 50, y = 4.5e6 + rnd() * 50, c = Math.cos(a), s = Math.sin(a);
+    const l = line(x - 50 * c, y - 50 * s, x + 50 * c, y + 50 * s), X = xline(x - 300 * Math.cos(b), y - 300 * Math.sin(b), (b * 180) / Math.PI);
+    const [r] = trimAt(X, x - 20 * Math.cos(b), y - 20 * Math.sin(b), collectEdges(make(l).doc)).add;
+    assert.equal(r.type, 'RAY');
+    const t = trimAt(l, x + 49 * c, y + 49 * s, collectEdges(make(r).doc), { deleteIsolated: false });
+    assert.ok(t, `deneme ${i}`); np(t.add[0].endPoint, x, y);
+  }
+  // payın sınırı: başı çizgiden 0,001 uzakta olan ışın kesmez
+  assert.equal(trimAt(line(5e5, 4.5e6, 5e5 + 10, 4.5e6), 5e5 + 9, 4.5e6, collectEdges(make(ray(5e5 + 5, 4.5e6 + 0.001, 90)).doc), { deleteIsolated: false }), null);
+});
+
+test('karşılaştırma: XLINE kutusu yalnız baz noktasıdır, yön vektörü nokta sayılmaz (yakınlaştırma ve revizyon bulutu)', () => {
+  assert.deepEqual(roughBBox(xline(5e5, 4.5e6, 30)), [5e5, 4.5e6, 5e5, 4.5e6]);
+  const l = line(5e5, 4.5e6, 5e5 + 900, 4.5e6 + 900);
+  const [d] = compareDocs(make(xline(5e5, 4.5e6 + 3, 0), l).doc, make(xline(5e5, 4.5e6, 0), l).doc).items;
+  assert.equal(d.kind, 'moved'); assert.deepEqual(d.bbox, [5e5, 4.5e6, 5e5, 4.5e6 + 3]);
+});
+
+test('gizlilik: orijine taşımada yön vektörü kaydırılmaz ve gerçek koordinat kalmaz', () => {
+  const { data } = redactDrawing({ entities: [xline(5e5, 4.5e6, 90), line(5e5 + 10, 4.5e6 + 5, 5e5 + 20, 4.5e6 + 5)] }, { toOrigin: true });
+  np(data.entities[0].firstPoint, 0, 0); np(data.entities[0].unitDirection, 0, 1); np(data.entities[1].startPoint, 10, 5);
+});
+
+test('görünürlük durumlu blok: XLINE öteki nesnelerle birlikte taban noktasına kaydırılır', () => {
+  const doc = new CadDocument();
+  doc.blocks.set('K', { name: 'K', basePoint: { x: 100, y: 50 }, entities: [xline(100, 50, 0), line(100, 50, 110, 50)] });
+  const [x, l] = makeVisibilityBlock(doc, 'D', [['A', 'K']]).entities;
+  np(x.firstPoint, 0, 0); np(x.unitDirection, 1, 0); np(l.startPoint, 0, 0);
 });

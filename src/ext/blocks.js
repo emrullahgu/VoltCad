@@ -33,7 +33,7 @@ import { blockPreviewSvg, UNIT_NAMES } from '../palettes.js';
 import { rebuildBlockRefs } from '../arrays.js';
 import { tess, newTessPass, I, translate, apply } from '../geometry.js';
 import { encodeVcad } from '../vcadfile.js';
-import { infAnchor } from '../infline.js'; // XLINE / RAY
+import { infAnchor, forView } from '../infline.js'; // XLINE / RAY
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 import { setPlacer, pushRecentBlock } from './contentsrc.js';
 import { renderBlocksPalette } from './blockspalette.js';
@@ -380,7 +380,7 @@ function placeTool(ed, st0, stage = null) {
       ctx.save(); ctx.strokeStyle = 'rgba(80,200,255,.85)'; ctx.lineWidth = 1;
       const path = new Path2D();
       let budget = 120000;
-      for (const p of prims) {
+      for (const p of forView(prims, r, m)) {
         const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
         for (const rg of rings) {
           for (let i = 0; i < rg.length && budget > 0; i += 2, budget--) { const [wx, wy] = apply(m, rg[i], rg[i + 1]); const [x, y] = r.toScreen(wx, wy); i ? path.lineTo(x, y) : path.moveTo(x, y); }

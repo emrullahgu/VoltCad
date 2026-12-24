@@ -26,8 +26,8 @@ export const EXTEND_TYPES = ['LINE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE
 // {k:'C', C, ts, pts, bb}: ELLIPSE / SPLINE eğrisi (curves.js curveOf); örnekler yalnız işaret değişimini bulmak
 //   içindir, kesişim gerçek eğri üzerinde ikiye bölmeyle (bisection) çözülür
 const segEdge = (x1, y1, x2, y2) => ({ k: 'L', a: [x1, y1], b: [x2, y2], lo: 0, hi: 1 });
-/** Sonsuz doğru kenarı (g: infline.js): v bazdan uzaklık */
-const infEdge = (g, extend = false) => ({ k: 'L', a: [g.x, g.y], b: [g.x + g.dx, g.y + g.dy], lo: g.ray && !extend ? 0 : -Infinity, hi: Infinity });
+/** Sonsuz doğru kenarı (g: infline.js): v bazdan uzaklık. Işın başının payı koordinat büyüklüğüne bağlıdır (UTM'de yuvarlama ~1e-9) */
+const infEdge = (g, extend = false) => ({ k: 'L', a: [g.x, g.y], b: [g.x + g.dx, g.y + g.dy], lo: g.ray && !extend ? -1e-14 * (Math.abs(g.x) + Math.abs(g.y)) : -Infinity, hi: Infinity });
 const FULL = (c, r) => ({ k: 'A', c, r, a0: 0, sw: TAU });
 
 /** Eğri kenarı: [t0, t1] aralığında n+1 örnek, örneklerin sınır kutusu ve en uzun örnek kirişi (step) */
