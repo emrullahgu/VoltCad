@@ -185,6 +185,7 @@ function remapUids(e, map) {
 }
 /** Panoya alınmamış nesneye bağlı ilişki kopar (AutoCAD: yalnız ölçü / tarama yapıştırılırsa ilişkisiz olur) */
 function dropLooseAssoc(e, uids) {
+  if (e._hsrc) { e = { ...e }; delete e._hsrc; } // dosyadaki sınır tutamaçları kopyada geçersizdir
   if (e.type === 'HATCH' && e._hassoc && !assocUids(e._hassoc).every((u) => uids.has(u))) return dropAssoc(e);
   if (e._dassoc) {
     let loose = false;

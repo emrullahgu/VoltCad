@@ -351,12 +351,20 @@ class Ctx {
   }
 
   // ------------------------------------------------------------ varlıklar
+  /** İlişkili taramanın sınır nesnesi: {ACAD_REACTORS} içindeki taramalar (öteki reaktörler yazılmaz) */
+  hatchReactors(r) {
+    const l = r.reactors || [];
+    if (!l.length) return { numReactors: 0, reactors: [] };
+    this.hatchSet ||= new Set([...this.dxf.entities, ...this.dxf.blocks.flatMap((b) => b.ents)].filter((e) => e.type === 'HATCH' && e.i(71)).map((e) => up(e.handle)));
+    const reactors = l.filter((x) => this.hatchSet.has(up(x))).map((x) => ({ h: this.ref(x) })).filter((x) => x.h);
+    return { numReactors: reactors.length, reactors };
+  }
   entCommon(r, h) {
     const lt = this.ltypeOf(r.s(6));
     return {
       handle: h, color: r.has(62) ? r.i(62) : 256, ltscale: r.n(48, 1), ltflags: lt.flags, ltype: lt.h, psflags: 0,
       invisible: r.i(60), lw: lwIndex(r.has(370) ? r.i(370) : -1), layer: this.layerH(r.s(8, '0')), xdic: this.ref(r.xdic), eed: this.eedOf(r),
-      nolinks: 0, prev: 0, next: 0, numReactors: 0, reactors: [], entmode: 2, owner: 0,
+      nolinks: 0, prev: 0, next: 0, ...this.hatchReactors(r), entmode: 2, owner: 0,
     };
   }
   /** DXF varlığı → [{key, handle, o, subs}] (alt varlıklar sırayla); desteklenmiyorsa [] */

@@ -10,7 +10,7 @@
 //   GFCLRSTATE, GFCLR1, GFCLR2, GFCLRLUM — AutoCAD sistem değişkenleri (SETVAR, LISP getvar/setvar)
 // Saf mantık: src/hatchpat.js (desen/gradyan), src/hatchassoc.js (ilişki, şerit). Belge: docs/features/hatch2.md
 import {
-  registerCommand, registerTool, registerAction, registerMenuItem, registerSysvar, getSysvar, setSysvar, registerXdataField,
+  registerCommand, registerTool, registerAction, registerMenuItem, registerSysvar, getSysvar, setSysvar, registerXdataField, registerDxfFinalizer,
   registerInit, registerTxHook, registerHatchBuilder, registerHatchBoundaryFilter, registry, getHost,
 } from '../ext-api.js';
 import {
@@ -22,6 +22,7 @@ import {
   ASSOC_XKEYS, assocXdataPart, assocXdataSet, dropAssoc, pathPline,
 } from '../hatchassoc.js';
 import { LIBRARY_PATTERNS, LIBRARY_PAT, lintPat } from '../hatchlib.js';
+import { adoptSources, hatchSourceFinalizer } from '../hatchsource.js';
 import { buildPalette } from '../hatchpalette.js';
 import { newId } from '../editor.js';
 import { sysvarTool } from './gaptol.js';
@@ -220,7 +221,7 @@ export function editedHatch(e, S) {
     'gradientFlag', 'gradientName', 'gradientRotation', 'gradientDefinition', 'colorTint', 'gradientColorFlag', 'numberOfColors', 'gradientColors', 'hatchStyle', '_hatchOrigin', 'associativity']) delete keep[k];
   const f = fieldsFor(S, e.boundaryPaths || [], e._hatchOrigin || null);
   const out = { ...keep, ...f, boundaryPaths: clone(e.boundaryPaths || []), numberOfBoundaryPaths: (e.boundaryPaths || []).length };
-  if (!S.assoc) { delete out._hassoc; out.associativity = 0; } else out.associativity = out._hassoc ? 1 : 0;
+  if (!S.assoc) { delete out._hassoc; delete out._hsrc; out.associativity = 0; } else out.associativity = out._hassoc || out._hsrc ? 1 : 0;
   return out;
 }
 
@@ -245,7 +246,7 @@ export function separateHatch(e) {
   return groups.map((g) => {
     const idx = [...g].sort((x, y) => x - y);
     const x = { ...clone(e), boundaryPaths: idx.map((i) => clone(paths[i])), numberOfBoundaryPaths: idx.length };
-    delete x.handle; delete x.uid;
+    delete x.handle; delete x.uid; delete x._hsrc;
     if (a && !a.p) {
       const o = [], seeds = new Set();
       let ok = true;
@@ -507,7 +508,7 @@ export async function hatchEdit(ed, ids) {
   let sepN = 0, reN = 0, reFail = 0;
   for (const it of its) {
     let after = editedHatch(it.e, S);
-    if (S.assoc && !after._hassoc) {
+    if (S.assoc && !after._hassoc && !after._hsrc) {
       const a = reassociate(doc, it);
       if (a) { after._hassoc = a; after.associativity = 1; reN++; } else { after.associativity = 0; reFail++; }
     }
@@ -597,14 +598,15 @@ registerMenuItem({ label: t('.PAT desen yükle…'), kbd: 'PATLOAD', run: () => 
 
 // ================================================================ ilişkili tarama kancaları
 registerTxHook({
-  before: (doc, changes) => assocBeforeCommit(doc, changes),
+  before: (doc, changes) => { adoptSources(doc, changes); assocBeforeCommit(doc, changes); }, // AutoCAD ilişkisi → VoltCAD ilişkisi
   after: (doc, changes) => assocAfterCommit(doc, changes, {
     find: (d, x, y, o) => findRegionAt(d, x, y, o),
     onLost: (n, reasons) => msg(tn('{n} taramanın ilişkisi kaldırıldı ({v})', n, { v: [...new Set(reasons)].join(', ') })),
   }),
 });
 
-// DXF 2004: ilişki kaydı ve desen orijini VOLTCAD XDATA'sında (AutoCAD için tarama ilişkisizdir: DXF 71 = 0)
+// DXF 2004: ilişki kaydı ve desen orijini VOLTCAD XDATA'sında (AutoCAD ilişkisi 71 / 97 / 330: hatchSourceFinalizer)
+registerDxfFinalizer(hatchSourceFinalizer);
 ASSOC_XKEYS.forEach((key, k) => registerXdataField({ key, label: t('İlişkili tarama'), get: (e) => assocXdataPart(e, k), set: (e, v) => assocXdataSet(e, k, v) }));
 registerXdataField({
   key: '_hatchOpt', label: t('Tarama orijini'),

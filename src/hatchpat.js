@@ -661,7 +661,7 @@ export function hatchFields(o) {
 /** Varlıktan tarama ayarları (HATCHEDIT diyaloğunun başlangıç değerleri) */
 export function hatchSettingsOf(e, libs = []) {
   const g = gradientSpec(e);
-  const base = { style: +e.hatchStyle || 0, assoc: !!e._hassoc, origin: e._hatchOrigin || null };
+  const base = { style: +e.hatchStyle || 0, assoc: !!(e._hassoc || e._hsrc), origin: e._hatchOrigin || null };
   if (g) return { ...base, kind: 'gradient', gradient: { name: g.name, angle: +(g.angle * R2D).toFixed(6), centered: g.shift < 0.5, one: g.one, tint: g.tint, color1: rgbArrToHex(g.c1), color2: rgbArrToHex(g.c2) } };
   if (e.solidFill === 1 || /^SOLID$/i.test(e.patternName || '')) return { ...base, kind: 'solid' };
   const angle = +((+e.patternAngle || 0) * R2D).toFixed(6), scale = +e.patternScale > 0 ? +e.patternScale : 1;

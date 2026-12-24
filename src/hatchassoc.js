@@ -6,7 +6,7 @@
 //          s:[[x,y]…]          iç nokta (tohum) — her biri bir bölge (dış halka + adalar)
 //          n:[sayı…]           her tohum bölgesinin yol sayısı (dış + ada)
 //          b:[uid…]            tohum bölgelerinin sınırını oluşturan nesneler (değişince bölge yeniden aranır)
-//          g:HPGAPTOL, i:adalar (bool) }
+//          g:HPGAPTOL, i:adalar (bool), t:[uid…] yazı adaları, x:0 yazılar ada sayılmaz (AutoCAD taraması) }
 //   { v:1, p:uid, w:genişlik, j:'C'|'L'|'R' }   yol boyunca tarama (şerit)
 // Sınır nesnesi değişince (taşı, uzat, tutamaç, döndür…) tarama aynı geri alma adımında yeniden kurulur
 // (document.commit → registerTxHook). Sınır nesnesi silinirse ya da bölge artık bulunamazsa ilişki kaldırılır
@@ -318,7 +318,7 @@ export function regenHatch(doc, it, ctx = {}) {
         if (!ctx.selfChanged && ip) cands.push(ip);
         let got = null;
         for (const c of cands) {
-          const reg = find(doc, c[0], c[1], { gapTol: a.g || 0, islands: a.i !== false, nested: !(+e.hatchStyle), exclude: [it.id], view: ctx.view || null });
+          const reg = find(doc, c[0], c[1], { gapTol: a.g || 0, islands: a.i !== false, nested: !(+e.hatchStyle), exclude: [it.id], view: ctx.view || null, ...(a.x === 0 ? { texts: false } : {}) });
           if (!reg?.outer) continue;
           // geçerlilik: yeni sınır eski sınır nesnelerinden en az birine dayanmalı (başka odaya atlamasın)
           const on = objectsOnRings(doc, [reg.outer, ...(reg.islands || [])], { exclude: new Set([it.id]) });
@@ -346,7 +346,7 @@ export function regenHatch(doc, it, ctx = {}) {
 /** İlişkiyi kaldırılmış kopya (tarama yerinde kalır) */
 export function dropAssoc(e) {
   const x = clone(e);
-  delete x._hassoc;
+  delete x._hassoc; delete x._hsrc;
   x.associativity = 0;
   return x;
 }
@@ -486,9 +486,12 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
   const onBoundary = (e, g) => { const prims = []; try { tess(g, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles }, prims); } catch { return true; } return objectsOnRings({ query: () => [0], items: new Map([[0, { e: g, prims }]]) }, pathRings(e.boundaryPaths)).length > 0; };
   const touched = new Map(); // uid → {deleted, dx, dy}
   const selfIds = new Set();
+  const pre = [];
+  let srcLost = 0; // dosyadaki ilişkisi VoltCAD'de kurulamayan taramalar (src/hatchsource.js)
   const selfMoved = []; // sınırı değişmeden yalnız kendisi taşınan / sınır yolu değişen ilişkili taramalar
   for (const c of changes) {
     if (!c || c.before == null) continue;
+    if (c._adopt) { if (c._adopt === 2) srcLost++; continue; }
     const e = c.after || c.before;
     if (e?.type === 'HATCH') {
       if (c.after) { selfIds.add(c.id); if (c.after._hassoc && JSON.stringify(c.after.boundaryPaths) !== JSON.stringify(c.before.boundaryPaths)) selfMoved.push(c); }
@@ -509,13 +512,13 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
   }
   // AutoCAD gibi: ilişkili tarama sınır nesneleri olmadan tek başına taşınır/biçimlenirse ilişki kalkar
   const SEP = t('tarama sınırından ayrı düzenlendi');
-  const pre = [];
   for (const c of selfMoved) {
     if (assocUids(c.after._hassoc).some((u) => touched.has(u))) continue;
     const it = doc.items.get(c.id);
     if (it?.e?._hassoc) pre.push({ id: c.id, before: clone(it.e), after: dropAssoc(it.e) });
   }
-  const early = () => { if (pre.length) ctx.onLost?.(pre.length, pre.map(() => SEP)); return pre; };
+  const LOST = Array(srcLost).fill(t('bölge bulunamadı'));
+  const early = () => { if (pre.length + srcLost) ctx.onLost?.(pre.length + srcLost, [...pre.map(() => SEP), ...LOST]); return pre; };
   if (!touched.size) return early();
   const hits = [];
   for (const it of doc.items.values()) {
@@ -528,8 +531,8 @@ export function assocAfterCommit(doc, changes, ctx = {}) {
   const byUid = uidIndex(doc);
   const moved = new Map();
   for (const [u, tc] of touched) if (!tc.deleted) moved.set(u, tc.mv);
-  const out = [...pre], reasons = pre.map(() => SEP);
-  let lostN = pre.length, regenN = 0;
+  const out = [...pre], reasons = [...pre.map(() => SEP), ...LOST];
+  let lostN = pre.length + srcLost, regenN = 0;
   for (const it of hits) {
     const a = it.e._hassoc;
     let r;
