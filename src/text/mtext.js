@@ -171,11 +171,13 @@ function fmtCodes(f) {
   if (f.K) o += '\\K';
   return o;
 }
-function cellText(c) {
+const CARET = /\^(?=[ @-_\t]|$)/g; // yazılan şapka DXF denetim karakteri (^I sekme, ^J satır) sanılmasın: '^ '
+function cellText(c, next) {
   if (c.raw != null) return c.raw;
   if (c.stack) return `\\S${c.stack.top}${c.stack.kind}${c.stack.bot};`;
   if (c.ch === '\u00a0') return '\\~';
   if (c.ch === '\t') return '^I';
+  if (c.ch === '^' && next) return next.para || next.col || next.raw != null || next.stack || !fmtEqual(cleanFmt(next.f), cleanFmt(c.f)) ? '^ ' : ('^' + next.ch).replace(CARET, '^ ').slice(0, -next.ch.length || undefined);
   return escText(c.ch);
 }
 
@@ -192,12 +194,13 @@ export function serializeMText(cells, pp0 = '') {
     out += codes ? `{${codes}${run}}` : run;
     run = null; runF = null;
   };
-  for (const c of cells) {
+  for (let i = 0; i < cells.length; i++) {
+    const c = cells[i], next = cells[i + 1];
     if (c.para) { flush(); out += '\\P' + (c.pp || ''); continue; }
     if (c.col) { flush(); out += '\\N' + (c.pp || ''); continue; }
     const f = cleanFmt(c.f);
-    if (run != null && fmtEqual(f, runF)) { run += cellText(c); continue; }
-    flush(); run = cellText(c); runF = f;
+    if (run != null && fmtEqual(f, runF)) { run += cellText(c, next); continue; }
+    flush(); run = cellText(c, next); runF = f;
   }
   flush();
   return out;
@@ -359,4 +362,4 @@ export function hasFormatting(src) {
 }
 
 /** Düz metni MTEXT'e çevirir (yeni yazı): kaçışlar ve \P */
-export function plainToMText(plain) { return String(plain ?? '').replace(/\r\n?/g, '\n').split('\n').map((x) => escText(x).replace(/\t/g, '^I')).join('\\P'); }
+export function plainToMText(plain) { return String(plain ?? '').replace(/\r\n?/g, '\n').split('\n').map((x) => escText(x).replace(CARET, '^ ').replace(/\t/g, '^I')).join('\\P'); }
