@@ -13,9 +13,16 @@ import { caseText, justifyText, anchorPoint, textsToMText, textFrame, frameCorne
 
 // MTEXT sütunları AC1018 kaydında yoktur: VOLTCAD XDATA'sında saklanır (başka programda tek sütun görünür)
 registerXdataField({
-  key: '_mtcol', label: t('Sütun'),
+  key: '_mtcol', label: t('Sütun'), geometry: true,
   get: (e) => (e.type === 'MTEXT' && (e.columnType > 0 || e.columnCount > 1) ? [e.columnType || 1, e.columnCount || 0, e.columnGutter || 0, e.columnWidth || 0, ...(e.columnHeights || []).slice(0, 8)].map((v) => +(+v).toPrecision(9)).join(' ') : undefined),
   set: (e, v) => { const a = String(v).split(' ').map(Number); if (e.type !== 'MTEXT' || a.length < 4 || a.some((x) => !Number.isFinite(x))) return; e.columnType = a[0]; if (a[1]) e.columnCount = a[1]; e.columnGutter = a[2]; e.columnWidth = a[3]; if (a.length > 4) e.columnHeights = a.slice(4); },
+});
+
+// Renkli zeminin rengi DXF okuyucusunda (libredwg-web) kaybolur; kendi kaydımız XDATA'dan geri gelir
+registerXdataField({
+  key: '_mtbg', label: t('Yazı zemini rengi'), geometry: true,
+  get: (e) => (e.type === 'MTEXT' && ((e.backgroundFill | 0) & 3) === 1 && e.backgroundFillColor > 0 ? String(e.backgroundFillColor | 0) : undefined),
+  set: (e, v) => { if (e.type === 'MTEXT' && ((e.backgroundFill | 0) & 3) === 1 && !(e.backgroundFillColor > 0) && +v > 0) e.backgroundFillColor = +v | 0; },
 });
 
 const measure = (s, h) => textWidth(cleanText(s), h);
