@@ -764,6 +764,7 @@ class Ctx {
       if (t === 'BD3' || t === 'RD2') vals[name] = hdrPt(hd, dn);
       else if (t === 'TV') { const v = hdrVal(hd, dn); vals[name] = v == null ? '' : String(v); } else { const v = Number(hdrVal(hd, dn)); if (Number.isFinite(v)) vals[name] = t === 'B' ? (v ? 1 : 0) : v; }
     }
+    if (vals.ANGBASE) vals.ANGBASE *= Math.PI / 180; // DXF derece, DWG radyan
     const jd = (n) => { const v = Number(hdrVal(hd, n)); if (!Number.isFinite(v)) return null; const d = Math.floor(v); return [d, Math.round((v - d) * 86400000)]; };
     for (const [n, k] of [['TDCREATE', 'TDCREATE'], ['TDUPDATE', 'TDUPDATE'], ['TDINDWG', 'TDINDWG'], ['TDUSRTIMER', 'TDUSRTIMER']]) { const j = jd(n); if (j) { vals[k + '_D'] = j[0]; vals[k + '_MS'] = j[1]; } }
     const celw = hd.has('CELWEIGHT') ? lwIndex(hdrVal(hd, 'CELWEIGHT')) : 29;

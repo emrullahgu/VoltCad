@@ -152,13 +152,13 @@ export function donut(cx, cy, din, dout, props = {}) {
 }
 
 /** LIST: nesne bilgisi satırları */
-export function entityInfo(e, f = (v) => (+v).toFixed(3)) {
+export function entityInfo(e, f = (v) => (+v).toFixed(3), { ang = f, dir = f, txt = (s) => s } = {}) {
   const L = [t('{type}  katman: {layer}', { type: e.type, layer: e.layer || '0' }) + (e.colorIndex != null && e.colorIndex !== 256 ? '  ' + t('renk: {c}', { c: e.colorIndex }) : '') + (e.lineType ? '  ' + t('çizgi tipi: {lt}', { lt: e.lineType }) : '')];
   const P = (p) => `${f(p.x)}, ${f(p.y)}`;
   switch (e.type) {
-    case 'LINE': { const dx = e.endPoint.x - e.startPoint.x, dy = e.endPoint.y - e.startPoint.y; L.push(t('başlangıç {a}   bitiş {b}', { a: P(e.startPoint), b: P(e.endPoint) }), t('uzunluk {len}   açı {ang}°   ΔX {dx}   ΔY {dy}', { len: f(Math.hypot(dx, dy)), ang: f((norm(Math.atan2(dy, dx)) * 180) / Math.PI), dx: f(dx), dy: f(dy) })); break; }
+    case 'LINE': { const dx = e.endPoint.x - e.startPoint.x, dy = e.endPoint.y - e.startPoint.y; L.push(t('başlangıç {a}   bitiş {b}', { a: P(e.startPoint), b: P(e.endPoint) }), t('uzunluk {len}   açı {ang}°   ΔX {dx}   ΔY {dy}', { len: f(Math.hypot(dx, dy)), ang: dir((norm(Math.atan2(dy, dx)) * 180) / Math.PI), dx: f(dx), dy: f(dy) })); break; }
     case 'CIRCLE': L.push(t('merkez {c}   yarıçap {r}   çevre {per}   alan {area}', { c: P(e.center), r: f(e.radius), per: f(TAU * e.radius), area: f(Math.PI * e.radius ** 2) })); break;
-    case 'ARC': { let sw = tameAngle(e.endAngle - e.startAngle); while (sw <= 0) sw += TAU; L.push(t('merkez {c}   yarıçap {r}   başlangıç açısı {a0}°   bitiş {a1}°', { c: P(e.center), r: f(e.radius), a0: f((e.startAngle * 180) / Math.PI), a1: f((e.endAngle * 180) / Math.PI) }), t('yay uzunluğu {len}   merkez açı {ang}°', { len: f(sw * e.radius), ang: f((sw * 180) / Math.PI) })); break; }
+    case 'ARC': { let sw = tameAngle(e.endAngle - e.startAngle); while (sw <= 0) sw += TAU; L.push(t('merkez {c}   yarıçap {r}   başlangıç açısı {a0}°   bitiş {a1}°', { c: P(e.center), r: f(e.radius), a0: dir((e.startAngle * 180) / Math.PI), a1: dir((e.endAngle * 180) / Math.PI) }), t('yay uzunluğu {len}   merkez açı {ang}°', { len: f(sw * e.radius), ang: ang((sw * 180) / Math.PI) })); break; }
     case 'LWPOLYLINE': case 'POLYLINE2D': case 'SPLINE': case 'ELLIPSE': {
       const p = pathOf(e);
       if (p) {
@@ -168,8 +168,8 @@ export function entityInfo(e, f = (v) => (+v).toFixed(3)) {
       break;
     }
     case 'TEXT': case 'MTEXT': L.push(t('yazı "{text}"   yükseklik {h}   konum {p}', { text: (e.text || '').slice(0, 80), h: f(e.textHeight || 0), p: P(e.startPoint || e.insertionPoint) })); break;
-    case 'INSERT': L.push(t('blok {name}   ekleme {p}   ölçek {sx} × {sy}   dönüş {rot}°', { name: e.name, p: P(e.insertionPoint), sx: f(e.xScale ?? 1), sy: f(e.yScale ?? 1), rot: f(((e.rotation || 0) * 180) / Math.PI) })); for (const a of e.attribs || []) L.push(`  ${a.tag} = ${typeof a.text === 'object' ? a.text.text : a.text}`); break;
+    case 'INSERT': L.push(t('blok {name}   ekleme {p}   ölçek {sx} × {sy}   dönüş {rot}°', { name: e.name, p: P(e.insertionPoint), sx: f(e.xScale ?? 1), sy: f(e.yScale ?? 1), rot: dir(((e.rotation || 0) * 180) / Math.PI) })); for (const a of e.attribs || []) L.push(`  ${a.tag} = ${typeof a.text === 'object' ? a.text.text : a.text}`); break;
     default: break;
   }
-  return L;
+  return L.map(txt);
 }

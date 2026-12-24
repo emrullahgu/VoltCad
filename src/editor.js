@@ -34,11 +34,11 @@ import * as SO from './selectobj.js'; // Ü3.2: "Nesneleri seçin" motoru
 import { inPoly } from './selectgeom.js';
 import { drawCursor } from './options/cursor.js'; // Ü5.5: CURSORSIZE, PICKBOX
 import { wheelFactor } from './options/sysvars.js'; // Ü5.5: ZOOMFACTOR, ZOOMWHEEL
+import { unitsOf, convertInput, isDecimal, isFeet, areaText, uL, uU, uD, uA, unDeg, UNIT_NAMES } from './units.js'; // UNITS
 import * as SEL from './selection.js'; // Ü3.1: AutoCAD seçim modeli (PICKADD, tık-tık pencere, önizleme, döngü, PICKFIRST)
 import { zoomTool, parseZoomInput, ZOOM_KEYWORDS } from './cmdline/zoom.js'; // Ü1.3: ZOOM seçenekleri, gerçek zamanlı
 export { parseZoomInput, ZOOM_KEYWORDS };
 
-const UNIT_NAMES = { 0: '', 1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km' };
 const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
 // İstem değeri: eski +s.replace(',', '.') yalnız tek ayırıcılı sayıyı kabul ediyordu. İki ayırıcılı ya da iç boşluklu
 // girdi ('2.000,300', '1,000,000', '1.000,5') sayı sayılmaz (NaN) → Editor.input() onu nokta girişi olarak işler.
@@ -852,7 +852,7 @@ export class Editor {
       }
       case 'list': {
         const lines = [];
-        for (const id of [...this.sel].slice(0, 50)) { const e = this.doc.items.get(id)?.e; if (e) lines.push(...entityInfo(e, (v) => fmt(v, 3)), ''); }
+        for (const id of [...this.sel].slice(0, 50)) { const e = this.doc.items.get(id)?.e; if (e) lines.push(...entityInfo(e, (v) => uL(this, v), { ang: (d) => uA(this, d), dir: (d) => uD(this, d), txt: unDeg }), ''); }
         SEL.endCommand(this);
         app.showText?.(t('LIST — nesne bilgisi'), lines.join('\n')) ?? app.message(lines.join(' | '));
         return;
@@ -1076,6 +1076,7 @@ export class Editor {
   /** Komut satırı girdisi: koordinat, sayı ya da komut */
   input(str) {
     str = str.trim();
+    this.rawPoint = this.rawInput === str; this.rawInput = null; // DYN alanlarından gelen nokta iç birimdedir
     if (!str) { this.enter(); return; }
     // Ü1.3: şeffaf komut ('Z, 'CAL, 'LA …): dış komut askıya alınır, şeffaf komut bitince sürer. "Nesneleri seçin:"
     // isteminde (TAŞI/KOPYALA… pendingCommand, LISP ssget) de çalışır: seçim istemi şeffaf komuttan sonra sürer.
@@ -1084,15 +1085,15 @@ export class Editor {
     }
     if (SO.input(this, str)) return; // Ü3.2: seçim istemi (W, C, F, P, L, ALL…, koordinat) ve pencerenin karşı köşesi
     if (this.tool) {
-      if (this.tool.onValue?.(str) || EXT.toolOptions?.[this.tool.name]?.onValue?.(this, str, this.tool)) { this.r.request(); return; }
+      if (this.tool.onValue?.(this.legacyLength(str)) || EXT.toolOptions?.[this.tool.name]?.onValue?.(this, str, this.tool)) { this.r.request(); return; }
       if (this.inputHook?.(str)) { this.r.request(); return; } // nokta isteminde OSNAP geçersiz kılma (PER, TAN, FROM…) — eklenti
       // Ü1.5: "<45" açı geçersiz kılma — sonraki nokta tabandan 45° ışınında (AutoCAD "Açı geçersiz kılma: 45")
-      const ao = this.tool.onPoint ? parseAngleOverride(str) : null;
+      const ao = this.tool.onPoint ? parseAngleOverride(str.startsWith('<') ? this.unitPoint(str) : str) : null;
       if (ao != null) {
         const b = this.tool.base?.();
         if (!b) { this.app.message(t('Açı geçersiz kılma için önce baz noktası gerekli.'), true); return; }
         this.inputLock = { src: 'override', tool: this.tool, base: [b[0], b[1]], a: (ao * Math.PI) / 180 + (this.ucs?.a || 0) };
-        this.app.message(t('Açı geçersiz kılma: {a}°', { a: fmt(ao, 4) }));
+        this.app.message(unDeg(t('Açı geçersiz kılma: {a}°', { a: uD(this, ao) })));
         this.refreshCursor(); this.r.request();
         return;
       }
@@ -1119,7 +1120,16 @@ export class Editor {
     return al ? resolveCommand(al) : resolveCommand(pw.word, pw.word.toUpperCase());
   }
 
+  /** UNITS: yazılan nokta (1'6",2' · @10<45d30' · 5<N45dE) iç birime; çözülemezse girdinin kendisi */
+  unitPoint(str) { return this.rawPoint ? str : convertInput(str, unitsOf(this.doc)) ?? str; }
+  /** spec'siz (eski) araçların sayı istemi: fit/inç ve kesir sayıya çevrilir; ondalık birimde girdi değişmez */
+  legacyLength(str) {
+    if (activeSpec(this.tool) || !this.tool.onPoint || this.tool.spaces || this.tool.name === 'lispask' || !/['"/]/.test(str)) return str;
+    const u = unitsOf(this.doc);
+    return isDecimal(u) || /[,;<]/.test(str) ? str : convertInput(str, u, { kind: 'distance' }) ?? str;
+  }
   parsePoint(str) {
+    str = this.unitPoint(str);
     // Ü1.5: # öneki mutlak koordinat (DYN'de ikinci nokta göreli varsayıldığında); burada zaten mutlaktır
     const s = str.replace(/\s+/g, '').replace(/^#(?=[-\d.*][^]*[,;<])/, '');
     const base = this.ptTool ? this.tool.base?.() : this.selWin?.a ?? SO.methodOf(this)?.pts?.at(-1); // Ü3.1: seçim penceresinde @ ilk köşeye göre
@@ -1246,7 +1256,7 @@ export class Editor {
       ctx.setLineDash([]);
       if (ah.kind === 'int') { const [cx, cy] = r.toScreen(ah.x, ah.y); ctx.beginPath(); ctx.moveTo(cx - 4, cy - 4); ctx.lineTo(cx + 4, cy + 4); ctx.moveTo(cx + 4, cy - 4); ctx.lineTo(cx - 4, cy + 4); ctx.stroke(); }
       ctx.restore();
-      if ((this.autosnapBits ?? 39) & 32) label(ctx, r, this.cursor, trackTip(ah));
+      if ((this.autosnapBits ?? 39) & 32) label(ctx, r, this.cursor, trackTip(ah, this));
     }
     // dinamik giriş (DYN): istem ve yazılan değer imlecin yanında
     if (this.dyn && !this.dynUi && this.cursorScreen && this.tool && this.tool.name !== 'pan') { // dynUi: src/ext/dyninput.js (Ü1.5)
@@ -1426,13 +1436,13 @@ const TOOLS = {
       if (Math.abs(angle) < 1e-12 && !t.copy) { ed.finishTool(); return; }
       const [bx, by] = t.pts[0];
       const m = mul(translate(bx, by), mul(rotate(angle), translate(-bx, -by)));
-      ed.doc.transformIds((t.copy ? i18n.t('Döndür {deg}° (kopya)', { deg: fmt(deg(angle), 2) }) : i18n.t('Döndür {deg}°', { deg: fmt(deg(angle), 2) })), ids, m, t.copy);
+      ed.doc.transformIds(unDeg(t.copy ? i18n.t('Döndür {deg}° (kopya)', { deg: uA(ed, deg(angle)) }) : i18n.t('Döndür {deg}°', { deg: uA(ed, deg(angle)) })), ids, m, t.copy);
       ed.selectionChanged();
-      ed.finishTool((t.copy ? i18n.t('{n} nesne {deg}° döndürüldü (kopyası)', { n: ids.length, deg: fmt((angle * 180) / Math.PI, 2) }) : i18n.t('{n} nesne {deg}° döndürüldü', { n: ids.length, deg: fmt((angle * 180) / Math.PI, 2) })));
+      ed.finishTool(unDeg(t.copy ? i18n.t('{n} nesne {deg}° döndürüldü (kopyası)', { n: ids.length, deg: uA(ed, (angle * 180) / Math.PI) }) : i18n.t('{n} nesne {deg}° döndürüldü', { n: ids.length, deg: uA(ed, (angle * 180) / Math.PI) })));
     }
     const base = () => askPrompt(ed, t, i18n.t('Baz noktasını belirtin'), { title: ttl(), onPoint: (p) => { t.pts = [p]; angle(); } });
     const angle = () => { t.ref = null; askPrompt(ed, t, i18n.t('Dönme açısını belirtin'), {
-      title: ttl(), keywords: [KW.copy, KW.reference], inputKind: 'angle', points: true, default: ed.app.rotAngle ?? 0,
+      title: ttl(), keywords: [KW.copy, KW.reference], inputKind: 'angle', angle: 'rot', points: true, default: ed.app.rotAngle ?? 0,
       onValue: (d) => apply((d * Math.PI) / 180),
       onPoint: (p) => apply(ang(t.pts[0], p)),
       onKeyword: (id) => {
@@ -1464,7 +1474,7 @@ const TOOLS = {
         const a = (t.ref === 'pts2' ? ang(t.newPts[0], c) : Math.atan2(c[1] - by, c[0] - bx)) - (t.ref === 'new' || t.ref === 'pts2' ? t.refAng : 0);
         linePath(ctx, r, [t.ref === 'pts2' ? t.newPts[0] : t.pts[0], c]);
         previewPrims(ctx, r, ed, ids, mul(translate(bx, by), mul(rotate(a), translate(-bx, -by))));
-        label(ctx, r, c, `${fmt(deg(a), 2)}°`);
+        label(ctx, r, c, unDeg(`${uA(ed, deg(a))}°`));
       },
     });
   },
@@ -1678,7 +1688,7 @@ const TOOLS = {
         t.rings.push(ring);
         const u = ed.unitName(), toM2 = u === 'mm' ? 1e-6 : u === 'cm' ? 1e-4 : u === 'm' ? 1 : null;
         const pts = []; for (let i = 0; i < ring.length; i += 2) pts.push([ring[i], ring[i + 1]]);
-        const lbl = i18n.t('Alan: {A} {u}²{m2}\nÇevre: {P} {u}', { A: fmt(A), u, m2: toM2 && u !== 'm' ? ` = ${fmt(A * toM2, 3)} m²` : '', P: fmt(P) }) + (n > 1 ? '\n' + i18n.t('Toplam ({n}): {total}', { n, total: toM2 ? fmt(total * toM2, 3) + ' m²' : fmt(total) }) : '');
+        const uf = isFeet(unitsOf(ed.doc)), lbl = (uf ? `${i18n.t('Alan: {A}', { A: areaText(ed.doc, A) })}\n${i18n.t('Çevre: {P} {u}', { P: uL(ed, P), u: '' }).trim()}` : i18n.t('Alan: {A} {u}²{m2}\nÇevre: {P} {u}', { A: uL(ed, A), u, m2: toM2 && u !== 'm' ? ` = ${fmt(A * toM2, 3)} m²` : '', P: uL(ed, P) })) + (n > 1 ? '\n' + i18n.t('Toplam ({n}): {total}', { n, total: toM2 ? fmt(total * toM2, 3) + ' m²' : fmt(total) }) : '');
         ed.measure = { pts, closed: true, label: lbl, at: p };
         ed.app.message(lbl.replace(/\n/g, '  |  '));
       },
@@ -1808,7 +1818,7 @@ const TOOLS = {
         const o = t.pts[0];
         if (Math.hypot(p[0] - o[0], p[1] - o[1]) < 1e-12) return;
         ed.ucsPrev = ed.ucs; ed.setUcs({ o, a: Math.atan2(p[1] - o[1], p[0] - o[0]) });
-        ed.finishTool(i18n.t('UCS: orijin {x},{y}, X açısı {deg}°', { x: fmt(o[0]), y: fmt(o[1]), deg: fmt(Math.atan2(p[1] - o[1], p[0] - o[0]) * 180 / Math.PI) }));
+        ed.finishTool(i18n.t('UCS: orijin {x},{y}, X açısı {deg}°', { x: uL(ed, o[0]), y: uL(ed, o[1]), deg: fmt(Math.atan2(p[1] - o[1], p[0] - o[0]) * 180 / Math.PI) }));
       },
       finish() { if (t.pts.length) { const c = ed.ucs || { a: 0 }; ed.ucsPrev = ed.ucs; ed.setUcs({ o: t.pts[0], a: c.a }); ed.finishTool(i18n.t('UCS: orijin taşındı')); } else ed.finishTool(); },
       preview(ctx, r, c) { if (t.pts.length) linePath(ctx, r, [t.pts[0], c]); },
@@ -2137,9 +2147,9 @@ function previewPrims(ctx, r, ed, ids, m) {
 }
 
 /** Ü1.8: izleme ipucu (AutoCAD: "Polar: 12 < 45°", "Uç nokta: 10 < 0°", kesişimde "… < 0°, Polar: < 90°") */
-function trackTip(h) {
+function trackTip(h, ed) {
   const part = (l, tt, withD) => {
-    const a = fmt(TR.pathAngleDeg(l, tt), 2) + '°', d = withD ? `${fmt(Math.abs(tt))} ` : '';
+    const a = unDeg(uD(ed, TR.pathAngleDeg(l, tt)) + '°'), d = withD ? `${uL(ed, Math.abs(tt))} ` : '';
     const who = l.src === 'polar' ? t('Polar') : l.src === 'ortho' ? t('Dik') : l.src === 'lock' ? t('Açı kilidi') : S.SNAP_NAMES[l.pt?.kind] || t('İz');
     return `${who}: ${d}< ${a}`;
   };
@@ -2155,7 +2165,7 @@ function label(ctx, r, p, s) {
 function lenLabel(ctx, r, a, b, ed, pre = '') {
   if (!pre && ed.dynUi && dynShowsLenAng(dynFlags(ed, (n) => SYSVARS.get(n)))) return; // Ü1.5: DYN uzunluk/açı alanları aynı bilgiyi gösterir
   const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  label(ctx, r, b, `${pre}${fmt(d)} ${ed.unitName()}  ∠${fmt(deg(Math.atan2(b[1] - a[1], b[0] - a[0])), 1)}°`);
+  label(ctx, r, b, unDeg(`${pre}${uL(ed, d)} ${uU(ed)}  ∠${uD(ed, deg(Math.atan2(b[1] - a[1], b[0] - a[0])))}°`));
 }
 
 // ---------------- Geometrik yardımcılar ----------------

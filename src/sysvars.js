@@ -66,6 +66,7 @@ export function normalizeTyped(e, v) {
 /** Kullanıcıya gösterilecek değer metni (Türkçe ondalık virgül) */
 export function formatSysvar(e, v = e?.value) {
   if (v == null) return '';
+  if (e?.format) return e.format(v);
   const n = (x) => (+(+x).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6, useGrouping: false });
   if (Array.isArray(v)) return v.map(n).join('; ');
   if (e?.type === 'string' || typeof v === 'string') return `"${v}"`;
@@ -517,6 +518,7 @@ export function dxfHeaderPairs(table = SYSVARS, ctx = null) {
     if (!e.dxf || e.scope !== 'drawing') continue;
     const v = table.get(e.name, ctx);
     if (v == null) continue;
+    if (e.dxfPair) { out.push([`$${e.name}`, [e.dxfPair(v)]]); continue; }
     out.push([`$${e.name}`, [[e.type === 'int' ? 70 : 40, e.type === 'int' ? String(Math.round(Number(v))) : (Number.isInteger(v) ? Number(v).toFixed(1) : String(v))]]]);
   }
   return out;

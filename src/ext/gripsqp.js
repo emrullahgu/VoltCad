@@ -1,6 +1,8 @@
 // Çok işlevli tutamaç menüsü (üzerinde bekleyince) ve Ctrl tuşu, Hızlı Özellikler (QPROPS) ve GROUP / UNGROUP.
 // Saf mantık: src/grips.js, src/griptool.js (tutamaçlar, Ü3.3), src/qprops.js, src/groups.js. Bu dosya kayıt yapar; DOM'a yalnız çalışma anında
 // (getHost() hazır olunca) dokunur.
+import { unitsOf, isDecimal, isPlainAngle, isFeet, areaText, lenUnitText } from '../units.js';
+import { unitText, parseUnit } from '../props/ui.js';
 import { registry, registerCommand, registerAction, registerMenuItem, registerDxfFinalizer, registerLoadHook, registerSysvar, getHost, onActiveDoc } from '../ext-api.js';
 import { startGrip, optionsOf, ctrlTap } from '../griptool.js';
 import { gripTitle } from '../grips.js';
@@ -268,15 +270,17 @@ function qpPlace(H, ids, keep = false) {
 
 const R = (v, d = 6) => String(+(+v).toFixed(d));
 function unitTxt(H, f, v) {
-  const u = H.editor.unitName(), F = (x, d = 3) => H.fmt(x, d);
+  const u = H.editor.unitName(), F = (x, d = 3) => H.fmt(x, d), doc = H.editor.doc, U = unitsOf(doc);
+  if ((f.unit === 'L' && !isDecimal(U)) || (f.unit === 'deg' && !isPlainAngle(U))) return f.unit === 'L' ? lenUnitText(doc, v) : unitText(f, v, doc);
+  if (f.unit === 'A' && isFeet(U)) return areaText(doc, v);
   if (f.unit === 'deg') return `${F(v, 4)}°`;
   if (f.unit === 'A') return `${F(v)} ${u ? u + '²' : ''}${u === 'mm' ? ` (${F(v / 1e6, 4)} m²)` : u === 'cm' ? ` (${F(v / 1e4, 4)} m²)` : ''}`;
   if (f.unit === 'L') return `${F(v)} ${u}${u === 'mm' ? ` (${F(v / 1000, 3)} m)` : u === 'cm' ? ` (${F(v / 100, 3)} m)` : ''}`;
   return typeof v === 'number' ? F(v) : String(v ?? '');
 }
 function labelTxt(H, f) {
-  const u = H.editor.unitName();
-  if (f.kind === 'ro') return f.label;
+  const u = H.editor.unitName(), U = unitsOf(H.editor.doc);
+  if (f.kind === 'ro' || (f.unit === 'deg' && U.aunits) || (f.unit === 'L' && isFeet(U))) return f.label;
   if (f.unit === 'deg') return `${f.label} (°)`;
   if (f.unit === 'L' && u) return `${f.label} (${u})`;
   if (f.unit === 'A' && u) return `${f.label} (${u}²)`;
@@ -310,7 +314,11 @@ function qpRender(H, ids, model) {
         s.style.borderLeft = `6px solid ${f.value >= 1 && f.value <= 255 ? ACI[f.value] : 'transparent'}`;
         return s;
       }
-      case 'num': return h('input', { ...common, type: 'number', step: 'any', value: vary ? '' : R(f.value, f.unit === 'deg' ? 4 : 6), placeholder: vary ? t('*FARKLI*') : null,
+      case 'num': if ((f.unit === 'L' && !isDecimal(unitsOf(doc))) || (f.unit === 'deg' && !isPlainAngle(unitsOf(doc)))) {
+        return h('input', { ...common, type: 'text', value: vary ? '' : unitText(f, f.value, doc), placeholder: vary ? t('*FARKLI*') : null,
+          onchange: (e) => { const tl = String(e.target.value).trim(); if (tl !== '') apply(f, parseUnit(f, tl, doc)); } });
+      }
+      return h('input', { ...common, type: 'number', step: 'any', value: vary ? '' : R(f.value, f.unit === 'deg' ? 4 : 6), placeholder: vary ? t('*FARKLI*') : null,
         onchange: (e) => { const tl = String(e.target.value).trim(); if (tl !== '') apply(f, parseNum(tl)); } });
       case 'text': return h('input', { ...common, type: 'text', value: vary ? '' : f.value, placeholder: vary ? t('*FARKLI*') : null, onchange: (e) => apply(f, e.target.value) });
       case 'mtext': { const tl = h('textarea', { ...common, rows: 2, placeholder: vary ? t('*FARKLI*') : null, onchange: (e) => apply(f, e.target.value) }); tl.value = vary ? '' : f.value; return tl; }

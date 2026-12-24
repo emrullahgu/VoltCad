@@ -9,6 +9,7 @@ import { getHost } from '../ext-api.js';
 import { t } from '../i18n.js';
 import { SYSVARS } from '../sysvars.js';
 import { activeSpec, fmtNum } from '../prompt.js';
+import { unitsOf } from '../units.js';
 import { spaceSubmits } from '../cmdkeys.js';
 import { DynFields, dynFlags, fieldKind, isPolarKind } from '../cmdline/dyn.js';
 
@@ -40,7 +41,7 @@ function pointPrompt(ed) {
 function baseOf(ed) { try { return ed.tool?.base?.() || null; } catch { return null; } }
 function ctxOf(ed, f = flagsOf(ed)) {
   const base = baseOf(ed);
-  return { base, cursor: ed.cursor, toU: (v) => ed.toU(v), hasBase: !!base, relative: f.pointer && !f.picoords };
+  return { base, cursor: ed.cursor, toU: (v) => ed.toU(v), hasBase: !!base, relative: f.pointer && !f.picoords, units: unitsOf(ed.doc) };
 }
 
 /** Alanları araç, taban ve nokta sırasına göre kurar (nokta kabul edilince ya da araç değişince sıfırlanır) */
@@ -52,7 +53,7 @@ function sync(ed) {
   const key = `${kind}|${base ? `${base[0]},${base[1]}` : ''}|${ed.pointSeq || 0}|${ed.tool?.prompt || ''}`;
   if (ed.tool !== st.tool || key !== st.key) {
     st.tool = ed.tool; st.key = key; st.kind = kind;
-    st.fields = kind ? new DynFields(kind) : null;
+    st.fields = kind ? new DynFields(kind, unitsOf(ed.doc)) : null;
     if (ed.inputLock?.src === 'dyn') ed.inputLock = null;
   }
   return f;
@@ -107,7 +108,7 @@ function onCmdKey(e, ed, input) {
   const submit = e.key === 'Enter' || (e.key === ' ' && spaceSubmits(input.value, ed.tool));
   if (submit && F) {
     const r = F.compose(input.value, ctxOf(ed));
-    if (r.text != null) input.value = r.text;
+    if (r.text != null) { input.value = r.text; if (r.raw) ed.rawInput = r.text; }
   }
 }
 
@@ -179,11 +180,12 @@ function promptText(ed) {
   return p.replace(/^[^—]*—\s*/, '').replace(/\s*\[[^\]]*\]/, '').replace(/\s*:\s*$/, '');
 }
 
-function fieldEl(F, i, buffer, live) {
+function fieldEl(F, i, buffer, live, c) {
   const f = F.f[i], act = i === F.active;
+  const ut = live[i] != null ? F.liveText(i, live[i], c) : null, lt = live[i] != null ? ut ?? fmtNum(live[i]) : '';
   let text, cls = 'vc-dyn-f';
-  if (act) { text = buffer; cls += ' act'; if (!buffer) { text = live[i] != null ? fmtNum(live[i]) : ''; cls += ' sel'; } } else if (f.locked) { text = f.text; cls += ' lock'; } else { text = live[i] != null ? fmtNum(live[i]) : ''; cls += ' live'; }
-  if (isPolarKind(F.kind) && i === 1 && text !== '') text += '°';
+  if (act) { text = buffer; cls += ' act'; if (!buffer) { text = lt; cls += ' sel'; } } else if (f.locked) { text = f.text; cls += ' lock'; } else { text = lt; cls += ' live'; }
+  if (isPolarKind(F.kind) && i === 1 && text !== '' && F.liveText(1, 0, c) == null) text += '°';
   return { text, cls, locked: f.locked && !act };
 }
 function paintField(el, d, floating = false) {
@@ -221,7 +223,7 @@ function render(ctx, r, ed, input) {
   if (inline) {
     for (let i = 0; i < F.n; i++) {
       if (i && F.kind === 'ppolar') { const sep = document.createElement('span'); sep.textContent = '<'; E.inl.append(sep); }
-      const s = document.createElement('span'); paintField(s, fieldEl(F, i, buffer, live)); E.inl.append(s);
+      const s = document.createElement('span'); paintField(s, fieldEl(F, i, buffer, live, c)); E.inl.append(s);
     }
   }
   E.inl.classList.toggle('hidden', !inline);
@@ -240,8 +242,8 @@ function render(ctx, r, ed, input) {
   if (!polar) return;
   const B = r.toScreen(c.base[0], c.base[1]), C = r.toScreen(ed.cursor[0], ed.cursor[1]);
   const dx = C[0] - B[0], dy = C[1] - B[1], L = Math.hypot(dx, dy);
-  paintField(E.len, fieldEl(F, 0, buffer, live), true);
-  paintField(E.ang, fieldEl(F, 1, buffer, live), true);
+  paintField(E.len, fieldEl(F, 0, buffer, live, c), true);
+  paintField(E.ang, fieldEl(F, 1, buffer, live, c), true);
   if (L < 2) { E.len.classList.add('hidden'); E.ang.classList.add('hidden'); return; }
   const nx = dy / L, ny = -dx / L, off = 26; // ölçü çizgisi lastik çizginin solunda (ekran)
   const P0 = [B[0] + nx * off, B[1] + ny * off], P1 = [C[0] + nx * off, C[1] + ny * off];

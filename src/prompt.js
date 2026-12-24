@@ -17,6 +17,7 @@
 // Anahtar sözcük metinleri (Kapat, Geri al…) t() ile SARILMAZ: kullanıcı onları yazar; çevirileri eşleşmeyi bozar.
 // Türkçe arayüzde Türkçe karşılık, öteki dillerde AutoCAD'in İngilizce (evrensel) anahtar sözcüğü gösterilir.
 import { getLang, t, parseNum } from './i18n.js';
+import { unitsOf, isDecimal, isPlainAngle, convertInput, formatLength, formatDirection, formatAngle } from './units.js';
 
 const NFC = (s) => String(s ?? '').normalize('NFC');
 /** Karşılaştırma için katlama: Türkçe büyük harf, İ → I, boşluksuz */
@@ -178,8 +179,15 @@ export function makeSpec(text, opts = {}) {
   return spec;
 }
 
+/** <varsayılan> metni: ondalık birim ve derecede null (makeSpec yazar) */
+function unitDefault(u, o) {
+  if (o.inputKind === 'distance' && !isDecimal(u)) return formatLength(o.default, u);
+  if (o.inputKind === 'angle' && !isPlainAngle(u)) return o.angle && o.angle !== 'dir' ? formatAngle(o.angle === 'rot' && u.angdir ? -o.default : o.default, u) : formatDirection(o.default, u);
+  return null;
+}
 /** Araç istemi: tool.spec ve tool.prompt'u kurar, komut satırını günceller */
 export function prompt(ed, tool, text, opts = {}) {
+  if (typeof opts.default === 'number' && opts.defaultText == null) { const d = unitDefault(unitsOf(ed?.doc), opts); if (d != null) opts = { ...opts, defaultText: d }; }
   const spec = makeSpec(text, opts);
   tool.spec = spec;
   tool.prompt = spec.text;
@@ -202,7 +210,12 @@ export function activeSpec(tool) { return tool?.spec && tool.spec.text === tool.
 export function dispatchValue(ed, tool, input) {
   const spec = activeSpec(tool);
   if (!spec) return false;
-  const r = readInput(spec, input);
+  let r = readInput(spec, input);
+  // UNITS: 1'6", 1/2, 45d30', 0.5r … iç birime çevrilir; nokta ('other') çevrilmez, Editor.parsePoint çevirir
+  if ((r.type === 'value' || r.type === 'other' || r.type === 'invalid') && (spec.inputKind === 'distance' || spec.inputKind === 'angle')) {
+    const src = NFC(input).trim(), cv = convertInput(src, unitsOf(ed?.doc), { kind: spec.inputKind, angle: spec.angle });
+    if (cv != null && cv !== src && !/[,;<]/.test(cv)) r = readInput({ ...spec, keywords: [] }, cv);
+  }
   if (r.type === 'enter') return dispatchEnter(ed, tool);
   if (r.type === 'keyword') {
     if (spec.onKeyword) { const res = spec.onKeyword(r.id, r.kw); return res !== false; }

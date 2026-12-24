@@ -206,7 +206,7 @@ export function parseDrawing(lib, consts, name, buffer) {
   }
   if (isDxf) fixViewportIds([out.entities, ...out.blocks.map((b) => b.entities)], out.x2?.vps); // u2-10a
   sortBlocks(out.blocks, out.x2?.sort); // u2-10a: blok içi çizim sırası, INSERT geometrisi (işçide ya da doc.load'da) kurulmadan önce
-  for (const [k, v] of Object.entries(cmdVars)) { try { out.header[k] = SYSVARS.normalize(k, v); } catch { /* aralık dışı değer: varsayılan kullanılır */ } }
+  for (const [k, v] of Object.entries(cmdVars)) { try { out.header[k] = SYSVARS.normalize(k, isDxf && SYSVARS.entry(k)?.fromDxf ? SYSVARS.entry(k).fromDxf(v) : v); } catch { /* aralık dışı değer: varsayılan kullanılır */ } }
   if (cel) Object.assign(out.header, cel);
   const cycles = blockCycles(out.blocks);
   if (cycles.length) out.warnings = cycles.map((c) => ({ code: 'blockCycle', blocks: c })); // ana taraf uyarı gösterir

@@ -7,6 +7,7 @@
 //   toggleHot(ed, g)                 Shift+tık: birden çok sıcak tutamaç (ed.hotGrips: 'kimlik:anahtar')
 //   escape(ed)                       Esc: önce tutamaç kipini, sonra sıcak tutamaçları bırakır; seçim kalır
 //   drawGrips(ctx, r, ed)            tutamaçları çizer (GRIPCOLOR / GRIPHOT / GRIPHOVER / GRIPCONTOUR)
+import { uA, uLU, unDeg } from './units.js';
 import { t, tn } from './i18n.js';
 import { SYSVARS } from './sysvars.js';
 import { ACI } from './colors.js';
@@ -267,7 +268,7 @@ export function startGrip(ed, g, { opt = 'stretch' } = {}) {
   const askRef = () => {
     const rot = gs.mode === 'rotate', set = (v) => { gs.ref = v; ask(); };
     subAsk('ref', rot ? t('Referans açısını belirtin') : t('Referans uzunluğunu belirtin'), {
-      inputKind: rot ? 'angle' : 'distance', points: true, positive: !rot, default: rot ? 0 : 1,
+      inputKind: rot ? 'angle' : 'distance', angle: 'dir', points: true, positive: !rot, default: rot ? 0 : 1,
       onValue: (v) => set(rot ? v * D2R : v),
       onPoint: (p) => {
         gs.refPt = [p[0], p[1]];
@@ -290,7 +291,7 @@ export function startGrip(ed, g, { opt = 'stretch' } = {}) {
     prompt(ed, tool, text, {
       title: title(),
       keywords: [KW.base, opt ? null : KW.copy, KW.undo, rs ? KW.ref : null, KW.exit],
-      inputKind: m === 'rotate' ? 'angle' : m === 'scale' ? 'distance' : 'point', points: true, positive: m === 'scale',
+      inputKind: m === 'rotate' ? 'angle' : m === 'scale' ? 'real' : 'point', angle: 'rot', points: true, positive: m === 'scale',
       onPoint: (p, ev) => {
         if (ev && (ev.ctrlKey || ev.metaKey) && !opt) gs.copy = true; // Ctrl basılı tık: çoklu kopya
         apply(ev ? settle(p, ev.pointerType === 'touch') : p);
@@ -354,9 +355,9 @@ export function startGrip(ed, g, { opt = 'stretch' } = {}) {
       const M = matrix(c);
       if (!M) return;
       previewPrims(ctx, r, ed, ids, M);
-      if (gs.mode === 'rotate') drawLabel(ctx, r, c, `${fmt((((angleTo(c) - (gs.ref ?? 0)) / D2R) % 360 + 360) % 360, 2)}°`);
+      if (gs.mode === 'rotate') drawLabel(ctx, r, c, unDeg(`${uA(ed, (((angleTo(c) - (gs.ref ?? 0)) / D2R) % 360 + 360) % 360)}°`));
       else if (gs.mode === 'scale') drawLabel(ctx, r, c, `×${fmt(M[0], 4)}`);
-      else if (gs.mode === 'move') drawLabel(ctx, r, c, `${fmt(Math.hypot(...delta(c)))} ${ed.unitName()}`);
+      else if (gs.mode === 'move') drawLabel(ctx, r, c, uLU(ed, Math.hypot(...delta(c))));
     },
   });
   ed.tool = tool;

@@ -1,6 +1,7 @@
 // Ü1.10 — Çizim komutları (AutoCAD istem sırası ve seçenekleri). Tablo: docs/features/komut-esligi.md
 // LINE, PLINE, CIRCLE, ARC, ELLIPSE, RECTANG, POLYGON, SPLINE, XLINE, RAY, POINT, DIVIDE, MEASURE
 import { t } from '../i18n.js';
+import { uL, uU } from '../units.js';
 import { prompt, promptTool } from '../prompt.js';
 import { KW } from './kw.js';
 import { gv, sv } from '../cmdvars.js';
@@ -115,7 +116,7 @@ export function circleTool(ed) {
     if (!(rad > 0)) { msg(ed, t('Yarıçap sıfırdan büyük olmalı.'), true); return true; }
     sv(ed, 'CIRCLERAD', rad);
     ed.doc.addEntities(t('Daire'), [{ type: 'CIRCLE', ...ed.newEntityProps(), center: XY(c), radius: rad, thickness: 0, extrusionDirection: UP }]);
-    ed.finishTool(t('Daire: R={rad} {unit}', { rad: fmt(rad), unit: ed.unitName() }));
+    ed.finishTool(t('Daire: R={rad} {unit}', { rad: uL(ed, rad), unit: uU(ed) }));
     return true;
   }
   const center = () => {
@@ -211,7 +212,7 @@ export function arcTool(ed) {
   const about = (a) => ({ q: polar(tl.c, ang(tl.c, tl.s) + a, dist(tl.c, tl.s)), b: Math.tan(a / 4) });
   function angle(go) {
     const chk = (a) => { if (!a || Math.abs(a) >= TAU - 1e-12) { msg(ed, t('Açı 0 ile ±360 arasında olmalı.'), true); return true; } go(a); return true; };
-    ask(t('Kapsanan açıyı belirtin'), { inputKind: 'angle', points: true, onValue: (d) => chk(d * D2R), onPoint: (p) => chk(norm(tl.c ? ang(tl.c, p) - ang(tl.c, tl.s) : ang(tl.s, p))) });
+    ask(t('Kapsanan açıyı belirtin'), { inputKind: 'angle', angle: 'rot', points: true, onValue: (d) => chk(d * D2R), onPoint: (p) => chk(norm(tl.c ? ang(tl.c, p) - ang(tl.c, tl.s) : ang(tl.s, p))) });
   }
 
   const start = () => ask(t('Yayın başlangıç noktasını belirtin'), {
@@ -320,7 +321,7 @@ export function ellipseTool(ed) {
           if (k < 0.01) { msg(ed, t('Döndürme açısı 0 ile 89,4 derece arasında olmalı'), true); return true; }
           finish(shape(dist(S.o, S.a) * k)); return true;
         };
-        ask(t('Ana eksen etrafındaki döndürmeyi belirtin'), { inputKind: 'angle', points: true, onValue: go, onPoint: (p) => go((ang(S.o, p) - ang(S.o, S.a)) / D2R) });
+        ask(t('Ana eksen etrafındaki döndürmeyi belirtin'), { inputKind: 'angle', angle: 'size', points: true, onValue: go, onPoint: (p) => go((ang(S.o, p) - ang(S.o, S.a)) / D2R) });
       },
     });
   }
@@ -340,7 +341,7 @@ export function ellipseTool(ed) {
     S.stage = 'arc';
     const set = (u) => { S.s = u; endAngle(par); };
     ask(par ? t('Başlangıç parametresini belirtin') : t('Başlangıç açısını belirtin'), {
-      keywords: [par ? KW.angle : KW.parameter], inputKind: 'angle', points: true,
+      keywords: [par ? KW.angle : KW.parameter], inputKind: 'angle', angle: 'rot', points: true,
       onValue: (d) => { set(par ? byParam(d) : byAngle(d)); return true; }, onPoint: (p) => set(toParam(ang(S.o, p))),
       onKeyword: () => startAngle(!par),
     });
@@ -352,12 +353,12 @@ export function ellipseTool(ed) {
     };
     const viaPoint = (p) => end(toParam(ang(S.o, p)));
     ask(par ? t('Bitiş parametresini belirtin') : t('Bitiş açısını belirtin'), {
-      keywords: [par ? KW.angle : KW.parameter, KW.included], inputKind: 'angle', points: true,
+      keywords: [par ? KW.angle : KW.parameter, KW.included], inputKind: 'angle', angle: 'rot', points: true,
       onValue: (d) => end(par ? byParam(d) : byAngle(d)), onPoint: viaPoint,
       onKeyword: (id) => {
         if (id !== 'included') { endAngle(!par); return; }
         const w0 = dirOf(S.g) + Math.atan2(Math.sin(S.s) * S.g.ratio, Math.cos(S.s)); // başlangıcın dünya doğrultusu
-        ask(t('Yay için kapsanan açıyı belirtin'), { inputKind: 'angle', points: true, default: 180, onValue: (d) => end(toParam(w0 + d * D2R)), onPoint: viaPoint });
+        ask(t('Yay için kapsanan açıyı belirtin'), { inputKind: 'angle', angle: 'rot', points: true, default: 180, onValue: (d) => end(toParam(w0 + d * D2R)), onPoint: viaPoint });
       },
     });
   }
@@ -447,7 +448,7 @@ export function rectTool(ed) {
     if (Math.abs(u[0]) < 1e-12 || Math.abs(u[1]) < 1e-12) { msg(ed, t('Dikdörtgenin kenarı sıfır olamaz'), true); return; }
     if (note) msg(ed, note);
     ed.doc.addEntities(t('Dikdörtgen'), [{ type: 'LWPOLYLINE', ...ed.newEntityProps(), flag: 1, constantWidth: o.width || 0, vertices, ...(o.elev ? { elevation: o.elev } : {}), ...(o.thick ? { thickness: o.thick } : {}) }]);
-    ed.finishTool(t('Dikdörtgen: {w} × {h} {unit}', { w: fmt(Math.abs(u[0])), h: fmt(Math.abs(u[1])), unit: ed.unitName() }));
+    ed.finishTool(t('Dikdörtgen: {w} × {h} {unit}', { w: uL(ed, Math.abs(u[0])), h: uL(ed, Math.abs(u[1])), unit: uU(ed) }));
   }
   return promptTool(ed, {
     pts: [], dim: false,
@@ -599,7 +600,7 @@ export function xlineTool(ed) {
     const text = t('Sonsuz çizginin açısını girin');
     ask(text, {
       ...angOpts(ed, tl, { title, onValue: (a) => { through((p) => [p, a]); return true; } }), keywords: [KW.reference], default: 0,
-      onKeyword: () => pickLine((a, b) => ask(text, { inputKind: 'angle', default: 0, onValue: (d) => { through((p) => [p, ang(a, b) + d * D2R]); return true; } })),
+      onKeyword: () => pickLine((a, b) => ask(text, { inputKind: 'angle', angle: 'rot', default: 0, onValue: (d) => { through((p) => [p, ang(a, b) + d * D2R]); return true; } })),
     });
   }
   /** Çizgi, polyline kenarı, XLINE ya da RAY seçimi → iki noktası */
