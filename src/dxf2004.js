@@ -332,7 +332,9 @@ export function writeDxf2004(doc, opts = {}) {
       type = 6 | (e._axis === 'X' ? 64 : 0); def = e.basePoint || { x: 0, y: 0 };
       sub = [['AcDbOrdinateDimension', [[13, e.firstPoint], [14, e.textPoint]]]];
     }
-    if (e0._native) { const tb = dimTextBox(e0, { measure: textWidth }); const mv = e0._txtPt || (e0._textMoved && e0.textPoint); if (tb) mid = mv && Math.hypot(mv.x - tb.x, mv.y - tb.y) < tb.h ? mv : tb; if (e0._txtPt) type |= 128; } // 11: yazının gerçek ortası
+    if (e0._native) { const tb = dimTextBox(e0, { measure: textWidth }); const mv = e0._txtPt || (e0._textMoved && e0.textPoint); if (tb) mid = mv && Math.hypot(mv.x - tb.x, mv.y - tb.y) < tb.h ? mv : tb; if (e0._txtPt) type |= 128;
+      if (tb && (k === 'rad' || k === 'dia') && !e0._txtPt) { const c = e.centerPoint, a = e.arcPoint, r = e.radius, L = Math.hypot(a.x - c.x, a.y - c.y) || 1; if (L <= r && ((tb.x - c.x) * (a.x - c.x) + (tb.y - c.y) * (a.y - c.y)) / L > r) sub[0][3] = 2 * (e._dimAsz || e._dimTxt || 2.5); } // sığmayıp dışarı çıkan yazı: çizilen kılavuz boyu
+    } // 11: yazının gerçek ortası
     common('DIMENSION', e, owner, 'AcDbDimension');
     out.s(2, name); out.pt(10, P3(def)); out.pt(11, P3(mid || def));
     out.i(70, type | 32); out.i(71, 5);

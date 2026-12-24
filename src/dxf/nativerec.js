@@ -475,9 +475,11 @@ export function nativeFinalize(w) {
 
 const OWN_DS = [...Object.values(DXF_CODES), ...Object.values(LATE_CODES).filter((c) => c !== 70)];
 const dsVal = (v) => { const s = String(v).trim(); return s !== '' && Number.isFinite(Number(s)) ? fnum(s) : s; };
+/** R2007+ değişkeninin DXF yazımı: DIMJOGANG radyan, DIMFXL gerçel, ötekiler tamsayı (DIMTFILLCLR kaydın ikinci 70'idir) */
+const CLR = 'DIMTFILLCLR', lateVal = (c, v) => (c === LATE_CODES.DIMJOGANG ? fnum((Number(v) * Math.PI) / 180) : c === LATE_CODES.DIMFXL ? v : String(Math.round(Number(v))));
 const dsValues = (pairs) => { const o = {}; for (const [c, v] of pairs) if (OWN_DS.includes(c) && o[c] === undefined) o[c] = dsVal(v); return o; };
 /** Belgedeki stil kayıtlarının VoltCAD değerleri: {AD: {kod: değer}} — yüklemedeki hâl doc._nat.dsRec'te; fark = kullanıcı değiştirdi */
-export const dimStyleValues = (doc) => Object.fromEntries(dimStyleRecords(doc).map((r) => [up(r.name), dsValues([...dimStylePairs(r, [[2, '']], { ref: (k, n) => n }), ...Object.entries(LATE_CODES).filter(([k]) => r[k] !== undefined && k !== 'DIMTFILLCLR').map(([k, c]) => [c, String(r[k])])])]));
+export const dimStyleValues = (doc) => Object.fromEntries(dimStyleRecords(doc).map((r) => [up(r.name), { ...(r[CLR] !== undefined ? { [CLR]: String(r[CLR]) } : {}), ...dsValues([...dimStylePairs(r, [[2, '']], { ref: (k, n) => n }), ...Object.entries(LATE_CODES).filter(([k]) => r[k] !== undefined && k !== 'DIMTFILLCLR').map(([k, c]) => [c, String(r[k])])]) }]));
 
 /** Yerel ölçülerin adını verdiği ama tabloda olmayan stiller (ör. yazıcının eski VOLTCAD_n kaydı): Standard kopyasıyla eklenir, değerler birleştirmede gelir */
 function addMissingStyles(w, nat, st) {
@@ -509,12 +511,14 @@ function mergeDimStyles(w, nat) {
     const base = nat.dsRec?.[nm], now = vals[nm], dirty = (c) => !!now && now[c] !== undefined && now[c] !== base?.[c] && cur.some((p) => p[0] === c);
     const out = cur.filter((p) => p[0] === 0 || p[0] === 105 || p[0] === 330 || p[0] === 100 || p[0] === 2);
     const seen = new Set();
+    let n70 = 0;
     for (const [c, v] of src) {
+      if (c === 70 && ++n70 === 2) { out.push([70, now?.[CLR] !== undefined && base?.[CLR] !== undefined && now[CLR] !== base[CLR] ? lateVal(70, now[CLR]) : v]); continue; }
       if (seen.has(c)) continue;
       seen.add(c);
       if (c >= 1000) continue; // LATE_PAIR: kaydın kendi XDATA'sında
       if (c >= 340 && c <= 344 && now && base && now[c] !== base[c]) { const own = cur.find((p) => p[0] === c); if (own && now[c]) out.push(own); continue; } // ok bloğu / yazı stili VoltCAD'de değişti
-      if (!cur.some((p) => p[0] === c) && now?.[c] !== undefined && base?.[c] !== undefined && now[c] !== base[c]) { out.push([c, now[c]]); continue; } // R2007+ değişkeni
+      if (!cur.some((p) => p[0] === c) && now?.[c] !== undefined && base?.[c] !== undefined && now[c] !== base[c]) { out.push([c, lateVal(c, now[c])]); continue; } // R2007+ değişkeni
       if (c >= 340 && c <= 347) { const h = symbolHandle(hx(v), w); if (h) out.push([c, h]); continue; }
       const own = dirty(c) ? cur.find((p) => p[0] === c) : null;
       out.push(own || [c, w.enc(v)]);

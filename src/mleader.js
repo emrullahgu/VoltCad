@@ -761,7 +761,7 @@ export function mleaderFinalize(w) {
   let se = si + 1; while (P[se][0] !== 0) se++;
   const tpl = P.slice(si, se).map((x) => [...x]);
   const dictH = (() => { for (let j = si + 1; j < se; j++) if (P[j][0] === 330) return P[j][1]; return 'F'; })();
-  const patch = (rec, r) => {
+  const patch = (rec, r) => { // kayda yeni çift ekleyebilir: dönen dizi P'ye geri yazılmalı
     const z = styleSizes(r.st, +r.e.textHeight || 2.5);
     const set = (code, v) => { const i = rec.findIndex((x) => x[0] === code); if (i >= 0) rec[i][1] = v; };
     set(170, r.st.kind === 'block' ? '1' : '2'); set(42, num(z.gap)); set(43, num(z.dogleg)); set(44, num(z.asz)); set(45, num(z.h));
@@ -777,7 +777,7 @@ export function mleaderFinalize(w) {
   };
   const adds = [], dict = [];
   for (const r of s.styles.values()) {
-    if (r.name.toUpperCase() === 'STANDARD') { const rec = P.slice(si, se); patch(rec, r); continue; }
+    if (r.name.toUpperCase() === 'STANDARD') { const rec = P.slice(si, se); patch(rec, r); P.splice(si, se - si, ...rec); se = si + rec.length; continue; }
     const rec = tpl.map((x) => [...x]);
     rec[rec.findIndex((x) => x[0] === 5)][1] = r.handle;
     patch(rec, r);

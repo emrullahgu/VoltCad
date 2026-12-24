@@ -23,7 +23,11 @@ const fraction = (n, d, frac) => (frac === 2 ? `${n}/${d}` : `\\S${n}${frac === 
  * 3 ve 4'te 1 birim = 1 inç (AutoCAD). zin: 0–3 fit / inç sıfırları, +4 öndeki, +8 sondaki sıfırlar.
  * @returns {string} MTEXT parçası
  */
-export function fmtLength(v, { unit = 2, dec = 2, zin = 8, rnd = 0, sep = ',', frac = 0 } = {}) {
+export function fmtLength(v, o = {}) { // yuvarlanınca sıfır olan eksi değer '-0' yazılmaz
+  const s = fmtLen(v, o);
+  return s[0] === '-' && !/[1-9]/.test(s) ? s.slice(1) : s;
+}
+function fmtLen(v, { unit = 2, dec = 2, zin = 8, rnd = 0, sep = ',', frac = 0 } = {}) {
   v = roundTo(v, rnd);
   const neg = v < 0 ? '-' : '', a = Math.abs(v), dot = (s) => (sep === '.' ? s : s.replace('.', sep));
   if (unit === 1) {
@@ -59,7 +63,11 @@ export function fmtLength(v, { unit = 2, dec = 2, zin = 8, rnd = 0, sep = ',', f
 }
 
 /** Açı biçimi (radyan girer). unit (DIMAUNIT): 0 derece, 1 derece/dakika/saniye, 2 grad, 3 radyan. zin: 1 öndeki, 2 sondaki sıfırlar */
-export function fmtAngle(rad, { unit = 0, dec = 0, zin = 0, sep = ',' } = {}) {
+export function fmtAngle(rad, o = {}) {
+  const s = fmtAbsAngle(Math.abs(rad), o);
+  return (rad < 0 && /[1-9]/.test(s) ? '-' : '') + s; // eksi sınır değeri: işaret bütün yazının önünde, sıfırın önünde değil
+}
+function fmtAbsAngle(rad, { unit = 0, dec = 0, zin = 0, sep = ',' } = {}) {
   const z = (s) => zeros(s, (zin & 1 ? 4 : 0) | (zin & 2 ? 8 : 0));
   const dot = (s) => (sep === '.' ? s : s.replace('.', sep));
   if (unit === 2) return dot(z(((rad * 200) / Math.PI).toFixed(dec))) + 'g';

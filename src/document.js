@@ -610,9 +610,9 @@ export function transformEntity(e, m) {
       }
       const hasDir = e.direction && (e.direction.x || e.direction.y);
       if (mir) {
-        const r0 = hasDir ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0;
-        const r1 = readableAngle(ang - r0, r0);
-        mirrorMText(e, ang - r0, r1);
+        const refl = hasDir ? Math.atan2(e.direction.y, e.direction.x) : ang - (e.rotation || 0); // direction yukarıda (VEC_KEYS) aynalandı
+        const r1 = readableAngle(refl, ang - refl);
+        mirrorMText(e, refl, r1);
         if (hasDir) { e.direction.x = Math.cos(r1); e.direction.y = Math.sin(r1); } else e.rotation = r1;
       } else if (!hasDir) e.rotation = (e.rotation || 0) + ang;
       break;

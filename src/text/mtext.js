@@ -149,6 +149,8 @@ export function parseMText(src) {
       if (end > 0) { const raw = s.slice(i, end); push({ ch: raw, raw, f: { ...st } }); i = end; continue; }
     }
     if (c === '^' && (s[i + 1] === 'I' || s[i + 1] === ' ')) { push({ ch: s[i + 1] === 'I' ? '\t' : '^', raw: s.slice(i, i + 2), f: { ...st } }); i += 2; continue; } // DXF denetim karakteri: sekme, şapka
+    if (c === '^' && s[i + 1] === 'M') { i += 2; continue; } // ^M^J: satır sonu
+    if (c === '^' && s[i + 1] === 'J') { lastPara = { ch: '\n', para: true }; push(lastPara); i += 2; continue; }
     if (c === '\r') { i++; continue; }
     if (c === '\n') { lastPara = { ch: '\n', para: true }; push(lastPara); i++; continue; }
     ch(c); i++;
@@ -171,11 +173,16 @@ function fmtCodes(f) {
   if (f.K) o += '\\K';
   return o;
 }
-function cellText(c) {
+const CARET = /\^(?=[ @-_\t]|$)/g; // yazılan şapka DXF denetim karakteri (^I sekme, ^J satır) sanılmasın: '^ '
+function cellText(c, next) {
   if (c.raw != null) return c.raw;
   if (c.stack) return `\\S${c.stack.top}${c.stack.kind}${c.stack.bot};`;
   if (c.ch === '\u00a0') return '\\~';
   if (c.ch === '\t') return '^I';
+  if (c.ch === '^' && next) { // dizgide ardından gelecek karakter: biçim / paragraf kodları ve kaçışlar '\' ile başlar
+    const same = !next.para && !next.col && !next.stack && fmtEqual(cleanFmt(next.f), cleanFmt(c.f));
+    return !same || /^[ @-_\t {}]/.test(next.raw ?? next.ch) ? '^ ' : '^';
+  }
   return escText(c.ch);
 }
 
@@ -192,12 +199,13 @@ export function serializeMText(cells, pp0 = '') {
     out += codes ? `{${codes}${run}}` : run;
     run = null; runF = null;
   };
-  for (const c of cells) {
+  for (let i = 0; i < cells.length; i++) {
+    const c = cells[i], next = cells[i + 1];
     if (c.para) { flush(); out += '\\P' + (c.pp || ''); continue; }
     if (c.col) { flush(); out += '\\N' + (c.pp || ''); continue; }
     const f = cleanFmt(c.f);
-    if (run != null && fmtEqual(f, runF)) { run += cellText(c); continue; }
-    flush(); run = cellText(c); runF = f;
+    if (run != null && fmtEqual(f, runF)) { run += cellText(c, next); continue; }
+    flush(); run = cellText(c, next); runF = f;
   }
   flush();
   return out;
@@ -355,8 +363,8 @@ export function mtextStats(src) {
 /** Dizgede biçim kodu (yalnız \P dışında) var mı — düz yol / zengin yol seçimi için */
 export function hasFormatting(src) {
   const s = String(src ?? '');
-  return /\\[fFHCcWQTALlOoKkSpN]|[{}\t]|\^[I ]|%%[uUoOkK]/.test(s.replace(/\\\\/g, ''));
+  return /\\[fFHCcWQTALlOoKkSpN]|[{}\t]|\^[IJM ]|%%[uUoOkK]/.test(s.replace(/\\\\/g, ''));
 }
 
 /** Düz metni MTEXT'e çevirir (yeni yazı): kaçışlar ve \P */
-export function plainToMText(plain) { return String(plain ?? '').replace(/\r\n?/g, '\n').split('\n').map((x) => escText(x).replace(/\t/g, '^I')).join('\\P'); }
+export function plainToMText(plain) { return String(plain ?? '').replace(/\r\n?/g, '\n').split('\n').map((x) => escText(x).replace(CARET, '^ ').replace(/\t/g, '^I')).join('\\P'); }

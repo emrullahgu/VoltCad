@@ -228,7 +228,7 @@ export function dimStyleManager(ed) {
     const desc = h('input', { type: 'text', style: 'width:100%' });
     desc.addEventListener('change', () => { const st = S().tbl[sel]; if (target !== 'style' || !st || st.desc === desc.value) return; st.desc = desc.value.slice(0, 120); touched.add(sel); });
     const tabs = dimStyleTabs(h, {
-      parseNum, styles: [...(doc.styles?.values?.() || [])].map((x) => x.name).filter(Boolean), blocks: [...(doc.blocks?.keys?.() || [])].filter((n) => !/^\*|^_/.test(n) && !n.includes('|')).slice(0, 500),
+      parseNum, styles: [...(doc.textStyles?.values?.() || [])].filter((x) => !x.shape).map((x) => x.name).filter(Boolean), blocks: [...(doc.blocks?.keys?.() || [])].filter((n) => !/^\*|^_/.test(n) && !n.includes('|')).slice(0, 500),
       onSet(k, v) {
         if (target === 'override') setOverride(work, k, v);
         else { S().tbl[sel] = normalizeStyle({ ...S().tbl[sel], [k]: v }, sel); touched.add(sel); }
@@ -243,7 +243,7 @@ export function dimStyleManager(ed) {
       if (!st) return;
       tabs.show(st, target === 'override' ? S().ovr : {});
       desc.value = st.desc || ''; desc.disabled = target === 'override';
-      drawPreview(svg, st, { units: doc.units, blocks: doc.blocks, styles: doc.styles });
+      drawPreview(svg, st, { units: doc.units, blocks: doc.blocks, styles: doc.textStyles });
       ovrRow.style.display = target === 'override' ? '' : 'none';
     };
     tgtStyle.addEventListener('change', () => { target = 'style'; show(); });

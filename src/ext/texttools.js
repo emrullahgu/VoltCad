@@ -148,7 +148,7 @@ export function textMaskTool(ed) {
 export function masksOf(doc, id) {
   const e = doc.items.get(id)?.e, F = e && textFrame(e, measure, doc.textStyles), out = [];
   if (!F) return out;
-  const local = ([x, y]) => [(x - F.o.x) * Math.cos(F.rot) + (y - F.o.y) * Math.sin(F.rot), -(x - F.o.x) * Math.sin(F.rot) + (y - F.o.y) * Math.cos(F.rot)];
+  const local = ([x, y]) => [((x - F.o.x) * Math.cos(F.rot) + (y - F.o.y) * Math.sin(F.rot)) * (F.sx || 1), (-(x - F.o.x) * Math.sin(F.rot) + (y - F.o.y) * Math.cos(F.rot)) * (F.sy || 1)];
   const [x0, y0, x1, y1] = F.box, tol = F.h * 1e-6, max = F.h * 4.1;
   for (const [k, it] of doc.items) {
     if (it.e.type !== 'WIPEOUT' || it.e._frame !== false) continue;

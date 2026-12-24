@@ -67,7 +67,7 @@ export function drawPreview(svg, st, { units, blocks, styles } = {}) {
   for (const p of prims) {
     if (p.t === 'pl') el('path', { d: path(p.pts, p.closed), fill: 'none', stroke: p.aci ? col(p) : 'currentColor', 'stroke-width': Math.max(0.2, p.lw > 0 ? p.lw : 0) * k });
     else if (p.t === 'fill') el('path', { d: p.rings.map((r) => path(r, true)).join(''), fill: p.aci ? col(p) : 'currentColor', 'fill-rule': 'evenodd', stroke: 'none' });
-    else if (p.t === 'text') el('text', { transform: `translate(${p.x} ${-p.y}) rotate(${-(p.rot || 0) * 180 / Math.PI}) scale(${p.wf || 1} 1)`, 'font-size': p.h * 1.39, 'font-family': 'Arial, sans-serif', fill: p.aci ? col(p) : 'currentColor', 'text-anchor': p.ha === 1 ? 'middle' : p.ha === 2 ? 'end' : 'start', dy: p.va === 2 ? p.h / 2 : p.va === 3 ? p.h : 0 }, p.str);
+    else if (p.t === 'text') el('text', { transform: `translate(${p.x} ${-p.y}) rotate(${-(p.rot || 0) * 180 / Math.PI}) scale(${p.wf || 1} 1)`, 'font-size': p.h * 1.39, 'font-family': `${p.ff ? `"${String(p.ff).replace(/"/g, '')}", ` : ''}Arial, sans-serif`, fill: p.aci ? col(p) : 'currentColor', 'text-anchor': p.ha === 'center' ? 'middle' : p.ha === 'right' ? 'end' : 'start', dy: p.va === 'middle' ? p.h / 2 : p.va === 'top' ? p.h : 0 }, p.str);
   }
 }
 
