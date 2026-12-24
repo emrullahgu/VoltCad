@@ -4,6 +4,7 @@
 // commit(label, değişiklikler, {undo, redo}) kancalarıyla geri alınır (layerstates.js commitEdits ile aynı kalıp).
 import { t } from './i18n.js';
 import { renameVpLayer, vpLayerSnapshot, restoreVpLayers } from './vplayers.js'; // u2-10a
+import { ensureUid } from './uid.js';
 
 const FIELDS = ['off', 'frozen', 'locked'];
 const pick = (L) => Object.fromEntries(FIELDS.map((k) => [k, !!L[k]]));
@@ -189,6 +190,7 @@ export function layerRenamable(doc, name, to) {
  */
 export function renameLayer(ctx, name, to, label, onSide = () => {}) {
   const L = ctx.model.layers.get(name);
+  ensureUid(L); // yeni kayıt aynı katmandır (OOPS silinen nesneyi yeni ada koyar)
   return removeLayers({ ...ctx, rename: { ...L, name: to }, onSide }, [name], to, label);
 }
 /** Silinen katmandaki öznitelikler düşer; yoksa null */

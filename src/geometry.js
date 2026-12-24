@@ -950,8 +950,8 @@ export function primsBBox(prims) {
     else if (p.t === 'text') {
       const w = textWidth(p.str, p.h) * (p.wf || 1);
       const c = Math.cos(p.rot), s = Math.sin(p.rot), k = Math.tan(p.obl || 0); // eğiklik: üst kenar k·h kayar
-      const dx = p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0;
-      for (const [u, v] of [[dx - 0.3 * k * p.h, -p.h * 0.3], [dx + w - 0.3 * k * p.h, -p.h * 0.3], [dx + k * p.h, p.h], [dx + w + k * p.h, p.h]]) add(p.x + u * c - v * s, p.y + u * s + v * c);
+      const dx = p.ha === 'center' ? -w / 2 : p.ha === 'right' ? -w : 0, dy = p.va === 'top' ? -p.h : p.va === 'middle' ? -p.h / 2 : p.va === 'bottom' ? p.h * 0.3 : 0; // düşey yaslama: taban çizgisinin yeri
+      for (const [u, v] of [[dx - 0.3 * k * p.h, dy - p.h * 0.3], [dx + w - 0.3 * k * p.h, dy - p.h * 0.3], [dx + k * p.h, dy + p.h], [dx + w + k * p.h, dy + p.h]]) add(p.x + u * c - v * s, p.y + u * s + v * c);
     }
   }
   return x0 === Infinity ? null : [x0, y0, x1, y1];

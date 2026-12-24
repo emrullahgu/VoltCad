@@ -6,8 +6,13 @@
 import { nearestParam, offsetCurve } from './curves.js';
 import { beziersOf, splineOf } from './joincurves.js';
 
-/** @returns {object[]} öteleme sonucu (boş: bu uzaklıkta öteleme yok) */
+/** @returns {object[]} öteleme sonucu (boş: bu uzaklıkta öteleme yok); kaynağın düzleminde kalır (z yitmez) */
 export function offsetFree(e, C, d, sx, sy) {
+  const out = offsetFlat(e, C, d, sx, sy), src = e.type === 'ELLIPSE' ? [e.center] : e.controlPoints?.length ? e.controlPoints : e.fitPoints, z = src[0].z || 0;
+  if (z && src.every((p) => Math.abs((p.z || 0) - z) <= 1e-9 * Math.max(1, Math.abs(z)))) for (const r of out) for (const p of [...(r.fitPoints || []), ...(r.controlPoints || [])]) p.z = z;
+  return out;
+}
+function offsetFlat(e, C, d, sx, sy) {
   const raw = offsetCurve(e, C, d, sx, sy);
   if (!raw) return [];
   const Q = raw.fitPoints, n = C.closed ? Q.length : Q.length - 1, o = Q[0];
