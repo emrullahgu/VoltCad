@@ -8,7 +8,7 @@
 // Hücre (bütün alanlar isteğe bağlı; olmayan alan stilden gelir):
 //   t metin (MTEXT kodlu) · f formül ('=SUM(A1:A5)'; t son hesaplanan değerdir) · al hizalama 1–9 · h yazı yüksekliği · st yazı stili ·
 //   c yazı rengi · bg zemin rengi (0: zemin yok) · rot açı (derece, 0/90/180/270) · b kenarlıklar {t,r,b,l: {v,w,c}} ·
-//   ms [satır, sütun] birleşik hücre boyu (sol üst hücrede) · dec ondalık hane · nf AutoCAD alanından sayı biçimi {p ön ek, s son ek, k çarpan, th binlik, ds ondalık ayırıcı, z sondaki sıfırlar yok} · blk blok {name, k ölçek, auto} · lk kilit · fd kaynak FIELD tutamacı
+//   ms [satır, sütun] birleşik hücre boyu (sol üst hücrede) · dec ondalık hane · nf AutoCAD alanından sayı biçimi {p ön ek, s son ek, k çarpan, th binlik, ds ondalık ayırıcı, z sondaki sıfırlar yok} · blk blok {name, k ölçek, auto, att? öznitelik değerleri [[etiket, değer] …]} · lk kilit · fd kaynak FIELD tutamacı
 // Renk: ACI sayısı (0 ByBlock, 256 ByLayer) ya da '#rrggbb'. Çizgi kalınlığı w: DXF 370 değeri (mm × 100; −1 ByLayer, −2 ByBlock, −3 varsayılan).
 import { evaluateFormula } from '../formula/deps.js';
 import { isErr } from '../formula/values.js';
@@ -604,7 +604,7 @@ function cleanCell(x) {
   if (Array.isArray(x.ms) && x.ms.length === 2 && x.ms.every((v) => Number.isInteger(v) && v >= 1)) o.ms = [...x.ms];
   if (x.lk) o.lk = 1;
   if (typeof x.fd === 'string' && /^[0-9A-Fa-f]{1,16}$/.test(x.fd)) o.fd = x.fd;
-  if (x.blk && typeof x.blk.name === 'string') o.blk = { name: x.blk.name, k: pos(x.blk.k, 1), auto: x.blk.auto ? 1 : 0, ...(x.blk.rec ? { rec: String(x.blk.rec) } : {}) };
+  if (x.blk && typeof x.blk.name === 'string') { const att = (Array.isArray(x.blk.att) ? x.blk.att : []).filter((a) => Array.isArray(a) && typeof a[0] === 'string' && typeof a[1] === 'string').map((a) => [a[0], a[1]]); o.blk = { name: x.blk.name, k: pos(x.blk.k, 1), auto: x.blk.auto ? 1 : 0, ...(x.blk.rec ? { rec: String(x.blk.rec) } : {}), ...(att.length ? { att } : {}) }; }
   if (x.b && typeof x.b === 'object') { const b = {}; for (const s of SIDES) { const q = x.b[s]; if (q && typeof q === 'object') b[s] = { v: q.v === 0 || q.v === false ? 0 : 1, ...(Number.isInteger(q.w) ? { w: q.w } : {}), ...(colorOk(q.c) ? { c: q.c } : {}) }; } if (Object.keys(b).length) o.b = b; }
   return Object.keys(o).length ? o : null;
 }

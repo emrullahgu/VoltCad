@@ -76,7 +76,7 @@ export function tableFromEntities(ents, { style = 'Standard', st = defaultTableS
     const L = q.x1 - X1, Rr = X2 - q.x2, tol = 0.6 * q.h, hz = q.al ? (q.al - 1) % 3 : Math.abs(L - Rr) < tol && L > tol ? 1 : L <= Rr ? 0 : 2;
     x.al = (q.al ? Math.floor((q.al - 1) / 3) * 3 : 3) + hz + 1;
   }
-  for (const s of subs) { const k = cellOf(s.insertionPoint.x, s.insertionPoint.y); if (!k) return null; const x = root(...k); if (x.t || x.blk || s.rotation) return null; x.blk = { name: s.name, k: s.xScale || 1, auto: 0 }; }
+  for (const s of subs) { const k = cellOf(s.insertionPoint.x, s.insertionPoint.y); if (!k) return null; const x = root(...k); if (x.t || x.blk || s.rotation) return null; const att = (s.attribs || []).filter((a) => a?.type === 'ATTRIB').map((a) => [String(a.tag || ''), String((a.text && typeof a.text === 'object' ? a.text.text : a.text) ?? '')]); x.blk = { name: s.name, k: s.xScale || 1, auto: 0, ...(att.length ? { att } : {}) }; }
   const out = sanitizeTable(T);
   if (!out) return null;
   // stilden farklı kenarlıklar hücreye yazılır

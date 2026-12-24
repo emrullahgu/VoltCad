@@ -47,7 +47,7 @@ const col = (v) => { const n = int(v); return n >= 0 && n <= 256 ? n : null; };
 const SIDE = { 69: ['t', 'c'], 65: ['r', 'c'], 66: ['b', 'c'], 68: ['l', 'c'], 279: ['t', 'w'], 275: ['r', 'w'], 276: ['b', 'w'], 278: ['l', 'w'], 289: ['t', 'v'], 285: ['r', 'v'], 286: ['b', 'v'], 288: ['l', 'v'] };
 
 /**
- * ACAD_TABLE kaydı → {T, name, br, styleH, ip, dir} ya da null. ctx: {styleName(tutamaç), blockName(tutamaç), formula(alan tutamacı)}
+ * ACAD_TABLE kaydı → {T, name, br, styleH, ip, dir} ya da null. ctx: {styleName(tutamaç), blockName(tutamaç), attTag(blok adı, ATTDEF tutamacı, sıra), formula(alan tutamacı)}
  * Metin: 1 / 2 grupları; R2007+ kaydında yoksa CELL_VALUE bölümündeki değer.
  */
 export function parseAcadTable(rec, ctx = {}) {
@@ -84,6 +84,7 @@ export function parseAcadTable(rec, ctx = {}) {
 }
 function parseCell(rec, s, e, ctx) {
   const x = {}, b = {};
+  const att = [];
   let text = '', inner = '', shown = '', nest = false, type = 1, w = 1, h = 1, fill = null, bg = null;
   for (let i = s; i < e; i++) {
     const [c, v] = rec[i];
@@ -94,13 +95,14 @@ function parseCell(rec, s, e, ctx) {
     else if (c === 7) x.st = dec(v); else if (c === 140) x.h = num(v); else if (c === 170) x.al = int(v);
     else if (c === 64) { const k = col(v); if (k != null) x.c = k; } else if (c === 63) bg = col(v); else if (c === 283) fill = int(v);
     else if (c === 340) x.blk = { name: ctx.blockName?.(hx(v)) || '', k: 1, auto: 0 }; else if (c === 144 && x.blk) x.blk.k = num(v);
+    else if (c === 331) att.push([hx(v), '']); else if (c === 300 && att.length) att.at(-1)[1] += dec(v); // bloğun öznitelikleri: ATTDEF tutamacı + değer
     else if (SIDE[c]) { const [k, p] = SIDE[c]; (b[k] ||= {})[p] = p === 'v' ? (int(v) ? 1 : 0) : int(v); }
   }
   for (const k of Object.values(b)) k.v ??= 1;
   if (fill === 0) x.bg = 0; else if (bg != null) x.bg = bg;
   if (Object.keys(b).length) x.b = b;
   if (w > 1 || h > 1) x.ms = [Math.max(1, h), Math.max(1, w)];
-  if (type === 2) { if (!x.blk?.name) delete x.blk; } else {
+  if (type === 2) { if (!x.blk?.name) delete x.blk; else if (att.length) x.blk.att = att.map(([h, s], i) => [ctx.attTag?.(x.blk.name, h, i) || '', s]); } else {
     delete x.blk;
     x.t = dec(text || inner || shown);
     const f = x.fd && ctx.formula?.(x.fd);
@@ -128,7 +130,9 @@ export function loadTables(db, doc) {
   const syms = P.nat?.syms || {}, byBr = new Map();
   for (const b of doc.blocks.values()) if (b.handle) byBr.set(hx(b.handle), b.name);
   const blockName = (h) => (syms[h]?.[0] === 'BLOCK_RECORD' ? syms[h][1] : byBr.get(h)) || null;
-  const ctx = { styleName: (h) => names.get(h), blockName, formula: (h) => P.tblObj?.fx?.[h], prec: (h) => P.tblObj?.pr?.[h], numFmt: (h) => P.tblObj?.nf?.[h] };
+  /** ATTDEF tutamacı → etiket; tutamaç tanınmazsa bloğun i. (sabit olmayan) tanımı */
+  const attTag = (name, h, i) => { const D = (doc.blocks.get(name)?.entities || []).filter((x) => x.type === 'ATTDEF'), d = D.find((x) => x.handle && hx(x.handle) === h) || D.filter((x) => !(x.flags & 2))[i]; return d?.tag; };
+  const ctx = { attTag, styleName: (h) => names.get(h), blockName, formula: (h) => P.tblObj?.fx?.[h], prec: (h) => P.tblObj?.pr?.[h], numFmt: (h) => P.tblObj?.nf?.[h] };
   const conv = (e) => {
     const rec = e?.type === 'ACAD_TABLE' && P.tbl[hx(e.handle)];
     if (!rec) return null;
@@ -185,7 +189,7 @@ export const XKEY = '_tbl', CHUNK = 250, MAX_CHUNKS = 48, ENT_CHUNKS = 40; // XD
 const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 /** Tablo bloğunun metin özeti: başka CAD'de blok değiştirildiyse kayıtlı model geçersizdir */
-export const blockSig = (b) => contentHash({ t: (b?.entities || []).filter((x) => x.type === 'MTEXT' || x.type === 'TEXT').map((x) => dec(x.text).replace(/\^[ -~]/g, '').replace(/[\s^]+/g, '')) });
+export const blockSig = (b) => contentHash({ t: (b?.entities || []).flatMap((x) => (x.type === 'MTEXT' || x.type === 'TEXT' ? [x.text] : x.type === 'INSERT' ? (x.attribs || []).map((a) => (a.text && typeof a.text === 'object' ? a.text.text : a.text)) : [])).map((s) => dec(s).replace(/\^[ -~]/g, '').replace(/[\s^]+/g, '')) });
 /** Stil, DXF kaynağındaki TABLESTYLE'dan (kaynakta yoksa varsayılandan) farklı mı */
 export function styleChanged(doc, name) {
   const main = doc._model || doc, src = main._tblSrc, S = tableStyleOf(main, name), k = src && Object.keys(src).find((n) => up(n) === up(S.name));
