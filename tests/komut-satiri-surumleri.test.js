@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { cizim } from './_senaryo.js';
+
+const val = (a) => a.text?.text ?? a.text;
+
+test('-BLOCK / -INSERT: öznitelikli kapı bloğu yazılarak tanımlanır ve eklenir', () => {
+  const c = cizim().go('REC', '0,0', '90,10', '-ATTDEF', '', 'KAPI_NO', 'Kapı numarası?', 'K1', '45,20', '10', '0', '-B', 'Kapi', '0,0', 'ALL', '');
+  assert.equal(c.all().length, 0, '-BLOCK nesneleri kaldırır'); assert.equal(c.doc.blocks.get('Kapi').entities.length, 2);
+  c.go('-I', 'kapi', '100,100', '', '', '', 'K 12');
+  c.go('-I', '', 'S', '2', 'R', '90', '300,0', '');
+  const [a, b] = c.all('INSERT');
+  assert.equal(val(a.attribs[0]), 'K 12'); assert.equal(a.name, 'Kapi');
+  assert.equal(val(b.attribs[0]), 'K1'); assert.equal(b.xScale, 2); assert.ok(Math.abs(b.rotation - Math.PI / 2) < 1e-9);
+  c.go('-INSERT', '*Kapi', '0,300', '1', '0'); assert.equal(c.all('LWPOLYLINE').length, 1);
+  c.go('U'); assert.equal(c.all('LWPOLYLINE').length, 0);
+  assert.deepEqual(c.errs(), []);
+});
+
+test('-INSERT: X / Y ölçeği, karşı köşe ve olmayan blok', () => {
+  const c = cizim().go('REC', '0,0', '10,10', '-B', 'KUTU', '', 'L', '', '-I', 'YOK');
+  assert.match(c.msg, /YOK/);
+  c.go('KUTU', '0,0', '2', '3', '30', '-I', '', '50,50', '#80,70', '');
+  const [a, b] = c.all('INSERT');
+  assert.deepEqual([a.xScale, a.yScale], [2, 3]); assert.deepEqual([b.xScale, b.yScale], [30, 20]);
+});
+
+test('-BLOCK var olan ada <Hayır> ile döner, Evet yeniden tanımlar', () => {
+  const c = cizim().go('C', '0,0', '5', '-B', 'X1', '0,0', 'L', '', '-I', 'X1', '0,0', '', '', '', 'C', '0,0', '9', '-B', 'X1', '', 'X1', 'Y', '0,0', 'L', '');
+  assert.equal(c.doc.blocks.get('X1').entities[0].radius, 9);
+  c.go('U'); assert.equal(c.doc.blocks.get('X1').entities[0].radius, 5); assert.equal(c.all('CIRCLE').length, 1);
+});
+
+test('-HATCH: desen, ölçek, açı, iç nokta; ada boş kalır; tek geri alma', () => {
+  const c = cizim().go('REC', '0,0', '100,100', 'C', '50,50', '20', '-H', 'P', 'ANSI31', '2', '45', '10,10', '');
+  const h = c.last('HATCH') || c.all('HATCH')[0];
+  assert.equal(h.patternName, 'ANSI31'); assert.equal(h.patternScale, 2); assert.equal(h.boundaryPaths.length, 2);
+  c.go('U'); assert.equal(c.all('HATCH').length, 0);
+  c.go('-H', 'P', 'S', 'S', 'L', '', ''); assert.equal(c.all('HATCH').length, 1);
+  c.go('-H', '900,900'); assert.match(c.msg, /sınırı bulunamadı/); c.go('');
+  assert.equal(c.all('HATCH').length, 1);
+});
+
+test('TEXT: Enter son yazının altına aynı ayarlarla sürer; açı anımsanır', () => {
+  const c = cizim().go('TEXT', '0,0', '6', '90', 'Salon 1', '', 'TEXT', '', 'Mutfak', '', 'TEXT', '50,0', '', '', 'Oda', '');
+  const [a, b, d] = c.all('TEXT');
+  assert.equal(a.text, 'Salon 1'); assert.equal(b.textHeight, 6); assert.ok(Math.abs(b.startPoint.x - 10) < 1e-9);
+  assert.ok(Math.abs(d.rotation - Math.PI / 2) < 1e-9);
+  cizim().go('TEXT', '0,0', '3', '0', 'x', ''); // oturum varsayılanı öteki testlere taşınmasın
+});
+
+test('-MTEXT: karşı köşe seçenekleri', () => {
+  const c = cizim().go('-MTEXT', '0,0', 'H', '3', 'J', 'MC', 'R', '90', 'L', 'E', '1.5x', '100,-50', 'Genel notlar', '2. satır', '');
+  const e = c.last('MTEXT');
+  assert.deepEqual([e.insertionPoint.x, e.insertionPoint.y, e.textHeight, e.attachmentPoint, e.rectWidth, e.lineSpacing, e.lineSpacingStyle], [50, -25, 3, 5, 100, 1.5, 2]);
+  assert.equal(e.text, 'Genel notlar\\P2. satır'); assert.ok(Math.abs(e.rotation - Math.PI / 2) < 1e-9);
+});
+
+test('TRIM: cuTting edges isteminde Last / ALL', () => {
+  const c = cizim().go('L', '0,0', '100,0', '', 'L', '50,-10', '50,10', '', 'L', '70,-10', '70,10', '', 'TR', 'T', 'L', '', [60, 0], '');
+  const h = c.all('LINE').filter((e) => e.startPoint.y === 0 && e.endPoint.y === 0);
+  assert.equal(h.length, 1); assert.deepEqual([h[0].startPoint.x, h[0].endPoint.x], [70, 100]);
+});
+
+test('CHPROP / CHANGE / COLOR / SETBYLAYER', () => {
+  const c = cizim().go('L', '0,0', '100,0', '', '-LAYER', 'M', 'DUVAR', '', 'CHPROP', 'L', '', 'C', 'red', 'LA', 'duvar', 'LW', '0.5', 'S', '2', '');
+  let e = c.last('LINE'); assert.deepEqual([e.colorIndex, e.layer, e.lineTypeScale], [1, 'DUVAR', 2]); assert.ok(e.lineweight >= 0 && e.lineweight < 24);
+  c.go('U'); assert.equal(c.last('LINE').layer, '0'); c.go('REDO');
+  c.go('SETBYLAYER', 'ALL', '', ''); e = c.last('LINE'); assert.equal(e.colorIndex, 256); assert.equal(e.lineweight, 29);
+  c.go('CHANGE', 'L', '', '0,20'); assert.equal(c.last('LINE').startPoint.y, 20);
+  c.go('COLOR', '3', 'C', '0,0', '5'); assert.equal(c.last('CIRCLE').colorIndex, 3);
+  c.go('CECOLOR', '12,200,3', 'C', '0,0', '6'); assert.equal(c.last('CIRCLE').color, 0x0cc803);
+  c.go('CECOLOR', 'BYLAYER', 'SELECT', 'L', '', 'E', 'P', ''); assert.equal(c.all('CIRCLE').length, 1);
+  assert.deepEqual(c.errs(), []);
+});

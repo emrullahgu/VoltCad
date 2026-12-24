@@ -1,7 +1,7 @@
 // Pafta ve pencere komutları komut satırından (AutoCAD sırası): MSPACE / PSPACE / MODEL, VPMAX / VPMIN, LAYOUT / -LAYOUT ve
 // MVIEW seçenekleri. Pencere içinde çalışma: src/plot/floating.js. Belge: docs/features/pafta-pencere.md
 import { registerCommand, registerTool, registerAction, registerInit } from '../ext-api.js';
-import { prompt, promptTool } from '../prompt.js';
+import { prompt, promptTool, kwLabel } from '../prompt.js';
 import { enterViewport, changeViewports } from '../plot/floating.js';
 import { docPageSetups, setDocPageSetups } from '../plot/pagesetup.js';
 import { freshIdentity } from '../dxfident.js';
@@ -147,7 +147,7 @@ registerTool('layoutcl', (ed) => {
   };
   return promptTool(ed, { start(tt) {
     tl = tt;
-    prompt(ed, tl, t('Pafta seçeneğini girin'), { title, inputKind: 'keyword', keywords: OPTS, default: 'set', defaultText: t('Geçerli'), onKeyword: (id) => run[id](), onEnter: () => { run.set(); return true; } });
+    prompt(ed, tl, t('Pafta seçeneğini girin'), { title, inputKind: 'keyword', keywords: OPTS, default: 'set', onKeyword: (id) => run[id](), onEnter: () => { run.set(); return true; } });
   } });
 });
 
@@ -178,9 +178,9 @@ registerTool('mview', (ed) => {
     ed.finishTool();
   };
   const second = () => prompt(ed, tl, t('Karşı köşeyi belirtin'), { title, onPoint: (p) => make([Math.min(s.a[0], p[0]), Math.min(s.a[1], p[1]), Math.max(s.a[0], p[0]), Math.max(s.a[1], p[1])]) });
-  const corner = () => prompt(ed, tl, s.how ? t('İlk köşeyi belirtin') : t('Pencerenin köşesini belirtin'), { title, keywords: s.how ? [MV[0]] : MV, defaultText: t('Sığdır'),
+  const corner = () => prompt(ed, tl, s.how ? t('İlk köşeyi belirtin') : t('Pencerenin köşesini belirtin'), { title, keywords: s.how ? [MV[0]] : MV, defaultText: kwLabel(MV[0]),
     onPoint: (p) => { s.a = p; second(); }, onEnter: () => { make(paper()); return true; }, onKeyword: (id) => opts[id]() });
-  const kw = (text, keywords, def, next) => prompt(ed, tl, text, { title, inputKind: 'keyword', keywords, defaultText: t(keywords.find((k) => k.id === def).tr), onKeyword: next, onEnter: () => { next(def); return true; } });
+  const kw = (text, keywords, def, next) => prompt(ed, tl, text, { title, inputKind: 'keyword', keywords, defaultText: kwLabel(keywords.find((k) => k.id === def)), onKeyword: next, onEnter: () => { next(def); return true; } });
   const HV = [{ key: 'Horizontal', tr: 'Yatay', id: 'h' }, { key: 'Vertical', tr: 'Dikey', id: 'v' }];
   const opts = {
     fit: () => make(paper()),

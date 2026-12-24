@@ -15,6 +15,8 @@ import { createDtextSession, parseJustify, needsTwoPoints, refitText } from '../
 import { collectEntries, buildEditsPatch, applyTextPatch, isTableInsert, isBlockDim } from '../text/findreplace.js';
 import { editTextPlain, textPlain } from '../text/textcodes.js';
 import { mtextPlain, editMTextPlain } from '../text/mtext.js';
+import { askMtextCorner, newMtextOpts, mtextFields } from '../text/mtextopts.js';
+import { dispatchPoint, dispatchValue, dispatchEnter } from '../prompt.js';
 
 const R2D = 180 / Math.PI;
 const DIM_TYPES = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION']);
@@ -162,10 +164,11 @@ export async function editTextEntity(H, id) {
 }
 
 // ------------------------------------------------------------------ DTEXT
-let lastJust = 'L';
+let lastJust = 'L', lastDeg = null;
+const lastText = new WeakMap(); // belge → son TEXT komutunun ayarları ve sonraki satır noktası (Enter: altına devam)
 registerTool('dtext', (ed) => {
   const H = getHost();
-  const st = { phase: 'start', just: lastJust, height: ed.defaultTextHeight(), deg: +(((ed.ucs?.a || 0) * R2D).toFixed(6)), style: 'Standard', fixed: 0, wf: 1, obl: 0, p: null, p2: null, session: null, box: null, raf: 0 };
+  const st = { phase: 'start', just: lastJust, height: ed.defaultTextHeight(), deg: lastDeg ?? +(((ed.ucs?.a || 0) * R2D).toFixed(6)), style: 'Standard', fixed: 0, wf: 1, obl: 0, p: null, p2: null, session: null, box: null, raf: 0 };
   const setPrompt = (s) => { tool.prompt = s; ed.app.prompt(s); };
   const promptStart = () => setPrompt(needsTwoPoints(st.just)
     ? t('DTEXT — Satırın ilk ucu ya da [Yasla (J) / Stil (S)] — yaslama {j}:', { j: st.just })
@@ -200,13 +203,15 @@ registerTool('dtext', (ed) => {
     if (st.raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(st.raf);
     st.raf = 0;
     if (st.box) { const v = st.box.value; st.box.close(); st.box = null; if (v && v.trim() && st.session) commit(v); }
-    if (st.session) { if (st.just !== 'A' && !st.fixed) ed.app.textHeight = st.height; lastJust = st.just; }
+    if (st.session) { if (st.just !== 'A' && !st.fixed) ed.app.textHeight = st.height; lastJust = st.just; lastDeg = +(st.session.rotation * R2D).toFixed(6); }
+    if (st.session?.lines.length) lastText.set(ed.doc, { ...st, p: [...st.session.point], p2: st.session.p2 && [...st.session.p2], session: null, box: null, raf: 0 });
   };
   const end = () => { close(); st.phase = 'done'; ed.finishTool(st.session?.lines.length ? t('{n} satır yazı eklendi', { n: st.session.lines.length }) : undefined); };
   const startLines = () => {
     st.phase = 'lines';
     st.session = createDtextSession({ height: st.height, rotation: st.deg / R2D, just: st.just, props: ed.newEntityProps(), styleName: st.style, xScale: st.wf, obliqueAngle: st.obl, measure: measureText }).start(st.p);
     if (st.p2) st.session.setSecond(st.p2);
+    if (typeof document === 'undefined') { tool.spaces = true; setPrompt(t('Yazı:')); return; } // arayüzsüz: satırlar komut satırından
     setPrompt(t('DTEXT — Yazın; Enter: sonraki satır, boş satırda Enter / Esc: bitir; tıklama: yeni satır yeri'));
     st.box = openLineInput({
       screen: screenOf(H, st.p[0], st.p[1]), px: pxOf(H, st.height), deg: st.session.rotation * R2D,
@@ -249,6 +254,7 @@ registerTool('dtext', (ed) => {
         if (!Number.isFinite(n)) { ed.app.message(t('Açı bir sayı olmalı'), true); return true; }
         st.deg = n; startLines(); return true;
       }
+      if (st.phase === 'lines' && !st.box) { if (v) commit(String(s)); return true; }
       return false;
     },
     onPoint(p) {
@@ -273,6 +279,8 @@ registerTool('dtext', (ed) => {
       if (st.phase === 'height') { if (st.p2) startLines(); else promptRot(); return; }
       if (st.phase === 'rot') { startLines(); return; }
       if (st.phase === 'just' || st.phase === 'style') { st.phase = 'start'; promptStart(); return; }
+      const last = st.phase === 'start' && lastText.get(ed.doc);
+      if (last) { Object.assign(st, last, { p: [...last.p], p2: last.p2 && [...last.p2] }); startLines(); return; } // AutoCAD: son yazının altına, aynı ayarlarla
       end();
     },
     cancel() { close(); },
@@ -291,25 +299,24 @@ registerTool('dtext', (ed) => {
 // ------------------------------------------------------------------ MTEXT (yeni)
 registerTool('mtextnew', (ed) => {
   const H = getHost();
-  const st = { c1: null, busy: false };
+  const st = { c1: null, busy: false, opt: newMtextOpts() };
   const tool = {
     name: 'mtextnew',
     prompt: t('MTEXT — İlk köşe:'),
     base: () => st.c1,
-    async onPoint(p) {
+    async onPoint(p, ev) {
       if (st.busy) return;
-      if (!st.c1) { st.c1 = [p[0], p[1]]; tool.prompt = t('MTEXT — Karşı köşe ya da genişlik:'); ed.app.prompt(tool.prompt); return; }
-      st.busy = true;
-      const x0 = Math.min(st.c1[0], p[0]), y1 = Math.max(st.c1[1], p[1]);
-      const w = Math.abs(p[0] - st.c1[0]);
-      await create(x0, y1, w > ed.tol(4) ? w : 0);
+      if (!st.c1) { st.c1 = [p[0], p[1]]; askMtextCorner(ed, tool, 'MTEXT', st.c1, st.opt, (b) => { st.busy = true; create(b.x, b.y, b.width); }); return; }
+      dispatchPoint(ed, tool, p, ev);
     },
+    finish() { if (!st.busy && !dispatchEnter(ed, tool)) ed.finishTool(); },
+    // eskisi gibi doğrudan genişlik de yazılabilir
     onValue(s) {
       if (!st.c1 || st.busy) return false;
-      const w = Number(String(s).replace(',', '.'));
+      if (dispatchValue(ed, tool, s)) return true;
+      const w = tool.spec?.keywords?.length ? Number(String(s).replace(',', '.')) : NaN;
       if (!(w >= 0)) return false;
-      st.busy = true;
-      create(st.c1[0], st.c1[1], w);
+      st.busy = true; create(st.c1[0], st.c1[1], w);
       return true;
     },
     preview(ctx, r, c) {
@@ -320,11 +327,12 @@ registerTool('mtextnew', (ed) => {
   };
   async function create(x, y, width) {
     const h0 = ed.defaultTextHeight();
-    const res = await openMTextEditor({ src: '', height: h0, screen: screenOf(H, x, y), pxPerUnit: H.renderer?.view?.s || 4, baseFont: styleFont(ed.doc, 'Standard'), fonts: fontNames(ed.doc), title: t('Yeni çok satırlı yazı') });
+    const res = await openMTextEditor({ src: '', height: st.opt.height || h0, screen: screenOf(H, x, y), pxPerUnit: H.renderer?.view?.s || 4, baseFont: styleFont(ed.doc, 'Standard'), fonts: fontNames(ed.doc), title: t('Yeni çok satırlı yazı') });
     if (res && mtextPlain(res.text).trim()) {
       const e = { type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x, y, z: 0 }, textHeight: res.height, rectWidth: width, attachmentPoint: 1, text: res.text, rotation: (ed.ucs?.a || 0), styleName: 'Standard', lineSpacing: 1 };
       applyColumns(e, res.columns);
       ed.app.textHeight = res.height;
+      Object.assign(e, mtextFields(st.opt)); // karşı köşe istemindeki seçenekler
       ed.doc.addEntities(t('Çok satırlı yazı'), [e]);
     }
     if (ed.tool === tool) ed.finishTool();

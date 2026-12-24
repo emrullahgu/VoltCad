@@ -1,6 +1,6 @@
 // -HATCH: taramanın kutusuz sürümü (AutoCAD istem sırası). Ayarlar HP* sistem değişkenlerinde; kurucu hatch2 buildHatches
 import { registerCommand, registerTool, registry, getSysvar, setSysvar } from '../ext-api.js';
-import { prompt, promptTool, fmtNum } from '../prompt.js';
+import { prompt, promptTool, fmtNum, kwLabel } from '../prompt.js';
 import { askObjects } from '../commands/util.js';
 import { currentHatchSettings, lookup } from './hatch2.js';
 import { boundaryOk, boundaryIdsFor, addHatchesOrdered } from './hatch3.js';
@@ -41,7 +41,7 @@ registerTool('hatchcl', (ed) => {
   }
   const num = (text, def, next, positive) => ask(text, { inputKind: 'real', default: def, positive, onValue: (v) => { next(v); return true; }, onEnter: () => { next(def); return true; } });
   const yn = (text, cur, next) => ask(text, { inputKind: 'keyword', keywords: YN, default: cur ? 'yes' : 'no', onKeyword: (id) => next(id === 'yes'), onEnter: () => { next(cur); return true; } });
-  const pickKw = (text, list, cur, next) => ask(text, { inputKind: 'keyword', keywords: list, defaultText: t(list.find((k) => k.id === cur)?.tr || list[0].tr), onKeyword: next, onEnter: () => { next(cur); return true; } });
+  const pickKw = (text, list, cur, next) => ask(text, { inputKind: 'keyword', keywords: list, defaultText: kwLabel(list.find((k) => k.id === cur) || list[0]), onKeyword: next, onEnter: () => { next(cur); return true; } });
   const opt = {
     props() {
       const take = (v) => {

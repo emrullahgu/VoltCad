@@ -171,7 +171,7 @@ export function viewerPrompt(msg, app, doc) {
   const L = app?.inLayout ? doc?.layouts?.[app.layoutIndex] : null;
   if (!L) return msg;
   const v = { name: L.name, n: L.viewports.length };
-  return msg === t('Pafta: {name} — {n} pencere (MV: yeni pencere, pencereye çift tık: ölçek/merkez)', v) ? t('Pafta: {name} — {n} pencere', v) : msg;
+  return msg === t('Pafta: {name} — {n} pencere (MV: yeni pencere, çift tık: model alanına gir, VPS: ölçek)', v) ? t('Pafta: {name} — {n} pencere', v) : msg;
 }
 function wrapPrompt(H) {
   const app = H?.app;

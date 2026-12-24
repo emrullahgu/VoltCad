@@ -11,6 +11,7 @@ import { linePath, newId, previewEntity } from '../editor.js';
 import { TRIM_TYPES, EXTEND_TYPES, collectEdges, trimAt, extendAt, fenceTrim, fenceExtend } from '../trimmodes.js';
 import { t, tn } from '../i18n.js';
 import { prompt, matchKeyword } from '../prompt.js';
+import { SELECT_KW, lastId, previousIds, allIds } from '../selectobj.js';
 import { trimSettings, gv, sv } from '../cmdvars.js';
 
 export { trimSettings };
@@ -78,6 +79,12 @@ export function trimExtendTool(ed, kind) {
       if (tt.phase === 'edges' || tt.phase === 'erase') {
         if (is(K.undo)) { const b = tt.batches.pop(); if (b) { b.forEach((id) => tt.picked.delete(id)); showSel(tt.picked); } else msg(t('Geri alınacak seçim yok')); refresh(); return true; }
         if (tt.phase === 'edges' && is(K.mode)) { tt.phase = 'mode'; refresh(); return true; }
+        const how = matchKeyword(s, SELECT_KW)?.en.toLowerCase(); // Son / Önceki / Tümü (AutoCAD nesne seçimi)
+        if (['last', 'previous', 'all'].includes(how)) {
+          const l = lastId(ed.doc), ids = (how === 'all' ? allIds(ed.doc) : how === 'previous' ? previousIds(ed) : l == null ? [] : [l]).filter((id) => !tt.picked.has(id));
+          ids.forEach((id) => tt.picked.add(id)); if (ids.length) tt.batches.push(ids);
+          msg(tn('{n} nesne eklendi', ids.length)); showSel(tt.picked); refresh(); return true;
+        }
         return false;
       }
       if (tt.phase === 'fence') {
