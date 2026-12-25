@@ -12,7 +12,7 @@ import { TRIM_TYPES, EXTEND_TYPES, alongOf, collectEdges, trimAt, extendAt, fenc
 import { trimHatchAt } from '../hatchtrim.js';
 import { t, tn } from '../i18n.js';
 import { prompt, matchKeyword } from '../prompt.js';
-import { SELECT_KW, lastId, previousIds, allIds } from '../selectobj.js';
+import { SELECT_KW, lastId, lastNote, previousIds, allIds } from '../selectobj.js';
 import { trimSettings, gv, sv } from '../cmdvars.js';
 
 export { trimSettings };
@@ -85,7 +85,7 @@ export function trimExtendTool(ed, kind) {
         if (['last', 'previous', 'all'].includes(how)) {
           const l = lastId(ed.doc), ids = (how === 'all' ? allIds(ed.doc) : how === 'previous' ? previousIds(ed) : l == null ? [] : [l]).filter((id) => !tt.picked.has(id));
           ids.forEach((id) => tt.picked.add(id)); if (ids.length) tt.batches.push(ids);
-          msg(tn('{n} nesne eklendi', ids.length)); showSel(tt.picked); refresh(); return true;
+          msg(tn('{n} nesne eklendi', ids.length)); if (how === 'last' && lastNote(ed.doc)) msg(lastNote(ed.doc), true); showSel(tt.picked); refresh(); return true;
         }
         return false;
       }

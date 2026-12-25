@@ -11,7 +11,7 @@
 import { vpIds } from './layout/vpitems.js'; // r6-pafta
 import { editingFrozen } from './vplayers.js';
 import { pickPx } from './options/sysvars.js'; // Ü5.5: PICKBOX
-import { t } from './i18n.js';
+import { t, tn } from './i18n.js';
 import { makeSpec, matchKeyword, specOptions, activeSpec, kwLabel } from './prompt.js';
 import { groupsOf, gkey } from './groups.js';
 import { selfCrosses } from './selectgeom.js';
@@ -172,6 +172,17 @@ export const allIds = (doc) => [...doc.order, ...vpIds(doc)].filter((id) => {
   const name = doc.items.get(id)?.e.layer, L = doc.layers.get(name);
   return !(L?.frozen || L?.locked || editingFrozen(doc, name) || doc._isoHidden?.has(id)); // HIDEOBJECTS ile gizlenen seçilmez
 });
+/** r6: kilitli (donuk ya da gizli olmayan) katmandaki nesne sayısı — seçimin dışında kaldıkları söylenir */
+export const lockedCount = (doc, ids = [...doc.order, ...vpIds(doc)]) => ids.filter((id) => {
+  const name = doc.items.get(id)?.e.layer, L = doc.layers.get(name);
+  return L?.locked && !L.frozen && !editingFrozen(doc, name) && !doc._isoHidden?.has(id);
+}).length;
+/** r6: "Son" en yeni nesneyi alamadıysa (kilitli katman) uyarı metni, yoksa '' — SİL ↵ L sessizce başka nesne seçmesin */
+export function lastNote(doc) {
+  const l = lastId(doc), n = lastId(doc, { locked: true });
+  if (l === n) return '';
+  return l == null ? tn('{n} nesne kilitli katmanda', 1) : t('En son oluşturulan nesne kilitli katmanda; ondan önceki seçilebilir nesne alındı.');
+}
 export function groupIds(doc, name) {
   const g = groupsOf(doc).get(gkey(name));
   return g ? g.ids.filter((id) => editable(doc, id)) : null;
@@ -277,6 +288,7 @@ export function input(ed, str) {
     if (!ids) { say(ed, t('Grup bulunamadı: {name}', { name: str }), true); return true; }
     dropMethod(ed);
     applyIds(ed, ids);
+    SEL.sayLocked(ed, lockedCount(ed.doc, groupsOf(ed.doc).get(gkey(str)).ids)); // r6
     return true;
   }
   if (m && matchKeyword(str, m.spec.keywords)) { // Geri al
@@ -305,9 +317,24 @@ function keyword(ed, ss, id) {
     case 'cpolygon': setMethod(ed, { k: 'cpoly', pts: [] }); break;
     case 'group': setMethod(ed, { k: 'group' }); break;
     case 'multiple': setMethod(ed, { k: 'multiple', pts: [] }); break;
-    case 'last': { const l = lastId(ed.doc); some(l == null ? [] : [l], t('Çizimde seçilebilecek nesne yok.')); break; }
-    case 'previous': some(previousIds(ed), t('Önceki seçim kümesi yok.')); break;
-    case 'all': some(allIds(ed.doc), t('Çizimde seçilebilecek nesne yok.')); break;
+    case 'last': {
+      const l = lastId(ed.doc), note = lastNote(ed.doc);
+      if (l != null || !note) some(l == null ? [] : [l], t('Çizimde seçilebilecek nesne yok.'));
+      if (note) say(ed, note, true); // r6
+      break;
+    }
+    case 'previous': {
+      const ids = previousIds(ed), n = ed.prevSel?.doc === ed.doc ? lockedCount(ed.doc, ed.prevSel.ids) : 0;
+      if (ids.length || !n) some(ids, t('Önceki seçim kümesi yok.'));
+      SEL.sayLocked(ed, n); // r6
+      break;
+    }
+    case 'all': {
+      const ids = allIds(ed.doc), n = lockedCount(ed.doc);
+      if (ids.length || !n) some(ids, t('Çizimde seçilebilecek nesne yok.'));
+      SEL.sayLocked(ed, n); // r6
+      break;
+    }
     case 'add': case 'remove': ss.mode = id; showPrompt(ed); break;
     case 'undo': {
       const h = ss.hist.pop();

@@ -18,7 +18,8 @@ import {
 import { COMMANDS } from '../editor.js';
 import { PickSet, Ename, PAUSE, LispError, T as LISP_T } from '../lisp.js';
 import { parseScript } from '../cmdengine.js';
-import { isSelecting, inSubPrompt, lastId, byCreation } from '../selectobj.js'; // Ü3.2
+import { isSelecting, inSubPrompt, lastId, allIds, lastNote, byCreation } from '../selectobj.js'; // Ü3.2
+import { coordNum } from '../cmdline/coord.js';
 import { setPickWindow } from '../selection.js';
 import { polySelect } from '../selectgeom.js';
 import {
@@ -105,11 +106,11 @@ function stretchCrit(ed) {
 const selCrit = (ed, name) => (name === 'stretch' ? stretchCrit(ed) : critFor(ed, [...ed.sel]));
 /**
  * Çıplak sayı + taban noktalı araç: düzenleyici bunu imleç yönünde doğrudan mesafe girişi olarak çözer (editor.js parsePoint).
- * Dönüş: çözülen nokta ya da null (sayı değil / taban yok / parsePoint yok).
+ * Taban yokken yalnız iz yolu ya da uzantı boyunca (editor.pathDistance). Dönüş: çözülen nokta ya da null (sayı değil / yol yok / parsePoint yok).
  */
 function directDistance(ed, s) {
-  if (!/^[+-]?[\d.]+(\/[\d.]+)?$/.test(ed.unitPoint?.(s) ?? s) || typeof ed.parsePoint !== 'function') return null;
-  try { if (!ed.tool?.base?.()) return null; const p = ed.parsePoint(s); return Array.isArray(p) ? p : null; } catch { return null; }
+  if (!Number.isFinite(coordNum(ed.unitPoint?.(s) ?? s)) || typeof ed.parsePoint !== 'function') return null;
+  try { const p = ed.parsePoint(s); return Array.isArray(p) ? p : null; } catch { return null; }
 }
 const samePt = (a, b) => Array.isArray(a) && Array.isArray(b) && [0, 1, 2].every((i) => Math.abs((a[i] || 0) - (b[i] || 0)) <= 1e-9 * Math.max(1, Math.abs(b[i] || 0)));
 function addSel(ed, ids) {
@@ -332,8 +333,8 @@ function feed(ed, tv) {
   const s = String(tv);
   if (isSelecting(ed)) {
     const u = s.toUpperCase();
-    if (u === 'ALL' || u === 'TÜMÜ') addSel(ed, ed.doc.order);
-    else if (u === 'L' || u === 'LAST') { const id = lastId(ed.doc); if (id != null) addSel(ed, [id]); }
+    if (u === 'ALL' || u === 'TÜMÜ') addSel(ed, allIds(ed.doc)); // istemdeki Tümü ile aynı küme: kilitli ve donuk katman girmez
+    else if (u === 'L' || u === 'LAST') { const id = lastId(ed.doc), w = lastNote(ed.doc); if (id != null) addSel(ed, [id]); if (w) ed.app.message?.(w, true); }
     else { const m = s.replace(/^\*/, '').match(/^(-?[\d.]+),(-?[\d.]+)/); if (m) feed(ed, [+m[1], +m[2], 0]); }
     return;
   }

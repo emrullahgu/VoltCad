@@ -13,7 +13,7 @@ import { registry as EXT } from './ext-api.js';
 import { t, tn } from './i18n.js';
 import { parseCoord, coordPoint } from './cmdline/coord.js';
 import { unitsOf, convertInput, plainNumber } from './units.js'; // UNITS
-import { SELECT_KW, allIds, lastId, groupIds } from './selectobj.js'; // Ü3.2
+import { SELECT_KW, allIds, lastId, lastNote, groupIds } from './selectobj.js'; // Ü3.2
 import { matchKeyword } from './prompt.js';
 import { addArea } from './selection.js'; // Ü3.4
 import { polySelect, ptsBox } from './selectgeom.js';
@@ -330,7 +330,7 @@ export class CommandEngine {
       else if (typeof tk === 'string') {
         const id = matchKeyword(tk.replace(/^\./, ''), SELECT_KW)?.id;
         switch (id) {
-          case 'last': { const l = lastId(this.doc); got = put(l == null ? [] : [l]); break; }
+          case 'last': { const l = lastId(this.doc), w = lastNote(this.doc); if (w) this.say(w); got = put(l == null ? [] : [l]); break; }
           case 'previous': got = put(this.host.prevSelection || []); break;
           case 'all': got = put(allIds(this.doc)); break;
           case 'window': got = put(...await this.boxOf(() => false)); break;

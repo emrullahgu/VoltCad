@@ -6,7 +6,7 @@ import { solidTool } from '../commands/sketch.js';
 import { unionBox } from '../commands/array.js';
 import { rectParams, createRectArray, createPathArray, MAX_ARRAY_ENTITIES } from '../arrays.js';
 import { rotate, translate } from '../geometry.js';
-import { savePrevious, lastId } from '../selectobj.js';
+import { savePrevious, lastId, lastNote } from '../selectobj.js';
 import { newId } from '../editor.js';
 import { t, tn } from '../i18n.js';
 
@@ -88,7 +88,9 @@ registerInit((host) => {
   /** prompt.js: pick isteminde L yazıldı. Bu tek seçim boyunca isabet yalnız son nesnedir */
   ed.pickLast = (give) => {
     const id = lastId(ed.doc), it = id == null ? null : ed.doc.items.get(id);
-    if (!it) { ed.app.message(t('Çizimde seçilebilecek nesne yok.'), true); return; }
+    const note = lastNote(ed.doc); // en yeni nesne kilitli katmandaysa söylenir
+    if (!it) { ed.app.message(note || t('Çizimde seçilebilecek nesne yok.'), true); return; }
+    if (note) ed.app.message(note, true);
     const own = Object.hasOwn(ed, 'hitCandidates') ? ed.hitCandidates : null;
     ed.hitCandidates = (x, y, tol, filter) => (!filter || filter(it) ? [{ id, d: 0 }] : []);
     try { give(pointOn(it)); } finally { if (own) ed.hitCandidates = own; else delete ed.hitCandidates; }

@@ -231,6 +231,8 @@ function hookTool(ed, tt) {
   const op = tt.onPoint, ob = tt.base;
   tt.__osnap = true;
   tt.onPoint = function (p, e) { return onToolPoint(ed, tt, op, p, e); };
+  // @: M2P'nin ikinci noktasında ilk noktaya göre; iç içe zincirde en içteki FROM / M2P geçerlidir
+  tt.atBase = () => { for (let c = st.tool === tt ? st.chain : null; c; c = c.up) if (c.stage === 1) return c.type === 'm2p' ? c.p1 : c.base; return null; };
   tt.base = function () { for (let c = st.tool === tt ? st.chain : null; c; c = c.up) if (c.type === 'from' && c.stage === 1) return c.base; return ob ? ob.call(tt) : undefined; };
 }
 
@@ -252,6 +254,7 @@ function onToolPoint(ed, tt, op, p, e) {
     }
     if (snap?.deferred && !st.chain) { st.deferred = { k: snap.k, sh: snap.def, pick: [p[0], p[1]], ref: p }; newDeferred = true; }
   }
+  const chained = !!st.chain;
   while (st.chain) { // r6: iç içe zincir — biten zincirin noktası dıştakine gider (FROM içinde M2P, M2P içinde .X …)
     const c = st.chain;
     if (c.type === 'tt') { // Ü1.7: geçici iz noktası — araca nokta verilmez, OTRACK hizası için edinilir
@@ -269,13 +272,13 @@ function onToolPoint(ed, tt, op, p, e) {
       st.chain = c.up || null;
       p = ed.toW(S.filterPoint(c.acc));
     } else if (c.type === 'from') {
-      if (c.stage === 0) { c.base = [p[0], p[1]]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
+      if (c.stage === 0) { c.base = [...p]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
       st.chain = c.up || null;
     } else {
-      if (c.stage === 0) { c.p1 = [p[0], p[1]]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
+      if (c.stage === 0) { c.p1 = [...p]; c.stage = 1; ed.app.prompt(chainPrompt(tt)); softRequest(ed.r); return undefined; }
       st.chain = c.up || null;
       const m = S.midBetween(c.p1, p);
-      p = [m[0], m[1]];
+      p = c.p1.length > 2 || p.length > 2 ? [m[0], m[1], ((c.p1[2] || 0) + (p[2] || 0)) / 2] : [m[0], m[1]]; // yazılan Z yitirilmez
     }
   }
   if (st.deferred && !newDeferred) {
@@ -287,6 +290,7 @@ function onToolPoint(ed, tt, op, p, e) {
   ed.app.prompt(tt.prompt);
   // TT geçici iz noktası yalnız sonraki nokta içindir (AutoCAD): araca nokta verilince silinir
   if (ed.tracks?.some((q) => q.tmp)) ed.tracks = ed.tracks.filter((q) => !q.tmp);
+  if (chained) ed.lastPoint = p; // LASTPOINT: zincirin sonucu (ara nokta değil)
   const r = op.call(tt, p, e);
   if (newDeferred && st.tool === ed.tool) ed.app.message(t('Ertelenmiş {v} — sonraki noktayla çözülecek', { v: S.SNAP_NAMES[st.deferred.k].toLowerCase() }));
   return r;

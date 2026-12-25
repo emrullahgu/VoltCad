@@ -269,7 +269,7 @@ export function pointerUp(ed, d, p, e = {}) {
 export const pickAt = (ed, p) => click(ed, p, ed.r.toScreen(p[0], p[1]), { shift: false, touch: false });
 
 /** r6: kilitli katmandaki nesneler seçilmez; kullanıcı nedenini görür (AutoCAD "n were on a locked layer") */
-const sayLocked = (ed, n) => { if (n) ed.app.message?.(tn('{n} nesne kilitli katmanda', n), true); };
+export const sayLocked = (ed, n) => { if (n) ed.app.message?.(tn('{n} nesne kilitli katmanda', n), true); };
 /** İmleç altında (çizgi / yazı) yalnız kilitli katmandaki nesne: dolgu ve altlık içinde pencere başlatmayı engellemez */
 export function lockedAt(ed, x, y, tol) {
   const id = ed.hitCandidates(x, y, tol, (it) => it.prims.some((p) => p.t === 'pl' || p.t === 'text') && !it.prims.some((p) => p.t === 'fill' || p.t === 'img'), true)[0]?.id;

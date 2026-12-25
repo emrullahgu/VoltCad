@@ -415,7 +415,7 @@ export class Editor {
 
   // ---------------- İmleç / yakalama ----------------
   updateCursor(sx, sy) {
-    this.cursorScreen = [sx, sy];
+    this.cursorScreen = [sx, sy]; this._aimTool = this.tool; // r6: snap ve alignHit bu araç için çözüldü (parsePoint)
     let [x, y] = this.r.toWorld(sx, sy);
     this.snap = null;
     if (this.picking) { // r6: nesne seçme istemi — imleç serbest (yakalama, Ortho, polar, ızgara tıklanan yeri kaydırmaz)
@@ -1107,7 +1107,7 @@ export class Editor {
     if (!this._transRun) this._selCmd = false;
     SO.abort(this);
     if (this.lispSelect && !silent) { const r = this.lispSelect.resolve; this.lispSelect = null; r(null); }
-    if (this.tool) { this.tool.cancel?.(); this.tool = null; this.app.onTool?.(null); if (!this._transRun) endCommandUndo(this); }
+    if (this.tool) { this.tool.cancel?.(); this.tool = null; this.tracks = []; this.alignHit = null; this.app.onTool?.(null); if (!this._transRun) endCommandUndo(this); }
     this.clearHoverTimer(); this._hoverSnap = null;
     this.snapCycle = null;
     this.inputLock = null; // Ü1.5: açı geçersiz kılma / DYN kilitleri
@@ -1223,13 +1223,16 @@ export class Editor {
     const s = str.replace(/\s+/g, '');
     const base = this.ptTool ? this.tool.base?.() : this.selWin?.a ?? SO.methodOf(this)?.pts?.at(-1); // Ü3.1: seçim penceresinde @ ilk köşeye göre
     const c = parseCoord(s);
-    if (c) return coordPoint(c, { base: base || this.lastPoint, rot: (v) => this.rotU(v), toW: (u) => this.toW(u) }); // taban yoksa @ LASTPOINT'e göre (AutoCAD)
-    const d = base ? coordNum(s) : NaN;
+    if (c) return coordPoint(c, { base: this.ptTool?.atBase?.() || base || this.lastPoint, rot: (v) => this.rotU(v), toW: (u) => this.toW(u) }); // taban yoksa @ LASTPOINT'e göre (AutoCAD)
+    const d = base || this.ptTool ? coordNum(s) : NaN;
+    if (Number.isFinite(d) && !base) return this.pathDistance(d); // ilk nokta: yalnız iz yolu ya da uzantı boyunca
     if (Number.isFinite(d)) {
       const bz = base.length > 2 && Number.isFinite(base[2]) ? [base[2]] : [];
       // doğrudan mesafe girişi: imleç yönünde (eksi değer ters yönde); Ü1.8: iz/polar yolundaysa yol boyunca, iz yolunda edinilen noktadan (AutoCAD)
       const lk = this.inputLock; // açı geçersiz kılma (<45): fare hiç oynamadıysa da yön kilittir
       if (lk?.a != null && lk.tool === this.tool && lk.base && Math.abs(lk.base[0] - base[0]) < 1e-12 && Math.abs(lk.base[1] - base[1]) < 1e-12) return [base[0] + d * Math.cos(lk.a), base[1] + d * Math.sin(lk.a), ...bz];
+      const ep = this.pathDistance(d, base);
+      if (ep) return [...ep, ...bz];
       let ah = this.alignHit;
       // eski tabanda çözülmüş hizalama kullanılmaz (nokta kabulünden sonra fare kıpırdamadıysa) — AutoCAD hep geçerli tabandan ölçer
       if (ah && !(ah.base && Math.abs(ah.base[0] - base[0]) < 1e-12 && Math.abs(ah.base[1] - base[1]) < 1e-12)) ah = null;
@@ -1242,6 +1245,18 @@ export class Editor {
       return [base[0] + d * u[0], base[1] + d * u[1], ...bz];
     }
     return null;
+  }
+
+  /**
+   * r6: yazılan mesafe uzantıda (EXT) edinilen uçtan, taban noktası yokken iz yolunda (OTRACK, TT) edinilen noktadan ölçülür (AutoCAD).
+   * Taban uzantının üzerindeyse ya da Ortho açıksa null: olağan doğrudan mesafe (tabandan) geçerlidir.
+   */
+  pathDistance(d, base = null) {
+    if (!this.ptTool || this._aimTool !== this.tool) return null; // önceki komuttan kalan yakalama / yol kullanılmaz
+    const q = this.snap?.k === 'ext' && !this.snap.from2 && !this.alignHit ? this.snap.acq : null;
+    if (q?.t === 'line' && !(base && (TR.orthoActive(this.ortho, this.shiftHeld) || Math.abs((base[0] - q.p[0]) * q.d[1] - (base[1] - q.p[1]) * q.d[0]) < 1e-6))) return [q.p[0] + d * q.d[0], q.p[1] + d * q.d[1]];
+    const h = this.alignHit;
+    return !base && h && !h.base && h.paths.length === 1 && h.paths[0].src === 'track' && !this.snap ? TR.alongPath(h.paths[0], this.cursor, d) : null;
   }
 
   /** Son girilen nokta (LASTPOINT): çizim alanı başına ayrı; taban noktası olmayan istemde "@" ve "@dx,dy" bundan ölçülür */

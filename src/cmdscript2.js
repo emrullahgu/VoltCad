@@ -30,7 +30,7 @@ import { t, tn } from './i18n.js';
 import { newItemId as newId, transformEntity } from './document.js';
 import { freshIdentity } from './dxfident.js';
 import { LIBRARY_PATTERNS } from './hatchlib.js';
-import { lastId } from './selectobj.js';
+import { lastId, lastNote } from './selectobj.js';
 import { scriptCmds3, splitChanges } from './cmdscript3.js';
 
 const D2R = Math.PI / 180, YES = /^[_.]*(Y|YES|E|EVET)$/i, YN = /^[_.]*(Y|YES|E|EVET|N|NO|H|HAYIR)$/i;
@@ -56,7 +56,7 @@ export async function pick(eng, prompt, { kws = [], types = null } = {}) {
   if (tk instanceof Ename) { eng.q.shift(); return byId(tk.id); }
   if (Array.isArray(tk) && tk[0] instanceof Ename) { eng.q.shift(); return byId(tk[0].id, tk[1]); }
   if (tk instanceof PickSet) { eng.q.shift(); return tk.ids.length ? byId(tk.ids[0]) : { miss: true }; }
-  if (/^[_.]*(L|LAST)$/i.test(typeof tk === 'string' ? tk : '')) { eng.q.shift(); const id = lastId(D); return id == null ? { miss: true } : byId(id); }
+  if (/^[_.]*(L|LAST)$/i.test(typeof tk === 'string' ? tk : '')) { eng.q.shift(); const id = lastId(D), w = lastNote(D); if (w) eng.say(w); return id == null ? { miss: true } : byId(id); }
   const r = await eng.ask(prompt, { kws });
   if (!r.p) return r;
   const id = eng.ed.hitTest(r.p[0], r.p[1], eng.ed.tol(8), types ? (it) => types.includes(it.e.type) : undefined);
