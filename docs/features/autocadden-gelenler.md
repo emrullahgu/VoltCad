@@ -23,3 +23,5 @@ Programda: `AUTOCADREHBERI` ya da F1 → "AutoCAD'den gelenler".
 | MLINE | PLINE, OFFSET | İki yana ötele |
 
 Karşılığı olmayanlardan sık kullanılanlar: TOLERANCE, DATALINK, RENDER, SOLIDEDIT, HYPERLINK, HELIX. Render sahnesi `RSAHNE` komutuyla hazırlanır.
+
+Ölçü düzenleme komutları (DIMEDIT, DIMSPACE, DIMBREAK) AutoCAD'deki adlarıyla çalışır ([dimedit](dimedit.md)).
