@@ -444,10 +444,12 @@ export class BillingService {
       case 'ignored': return { type: e.type, reason: e.reason };
       case 'subscription.sync':
         if (e.provider === 'paddle') {
-          let snap = e.snapshot;
-          if (this.policy.resyncFromApi && this.providers.paddle) snap = paddleSubscriptionSnapshot(await this.providers.paddle.getSubscription(snap.providerSubscriptionId), this.config.planRefs.paddle);
+          const snap = (await this.#readPaddle(e.snapshot.providerSubscriptionId)) || e.snapshot;
           if (!snap.userId) snap.userId = e.snapshot.userId;
+          const before = await this.store.findSubscriptionByProviderId('paddle', snap.providerSubscriptionId);
           const sub = await this.#upsertFromSnapshot('paddle', snap, e);
+          // "past_due" olayı ödeme hatasından önce gelebilir: müşteri yine uyarılır (sonraki payment.failed ikinci kez uyarmaz)
+          if (before && before.status !== 'past_due' && sub.status === 'past_due' && snap.providerStatus !== 'paused') await this.#notify('payment_failed', sub, { graceDays: this.policy.pastDueGraceDays });
           return { type: e.type, subscriptionId: sub?.id || null, status: sub?.status || null };
         } else {
           const sub = await this.#syncIyzico(e.providerSubscriptionId, e);
@@ -459,6 +461,12 @@ export class BillingService {
       case 'chargeback': return this.#onChargeback(e);
       default: return { type: 'ignored', reason: e.type };
     }
+  }
+
+  /** Paddle aboneliğinin API'deki şimdiki hâli; yeniden okuma kapalıysa null */
+  async #readPaddle(id) {
+    if (!this.policy.resyncFromApi || !this.providers.paddle) return null;
+    return paddleSubscriptionSnapshot(await this.providers.paddle.getSubscription(id), this.config.planRefs.paddle);
   }
 
   /**
@@ -678,6 +686,13 @@ export class BillingService {
       await this.#audit('payment_failed_stale', { subscriptionId: sub.id, eventId: e.eventId });
       return { type: e.type, subscriptionId: sub.id, status: sub.status, ignored: 'stale' };
     }
+    // Her başarısız işlem yenileme değildir (kart değiştirme, ek ücret): sağlayıcı aboneliği etkin gösteriyorsa gecikme sayılmaz.
+    // Yenileme gerçekten başarısızsa Paddle ayrıca subscription.past_due gönderir.
+    const live = sub.status === 'active' ? await this.#readPaddle(e.providerSubscriptionId) : null;
+    if (live?.status === 'active') {
+      await this.#audit('payment_failed_unconfirmed', { subscriptionId: sub.id, status: sub.status, eventId: e.eventId });
+      return { type: e.type, subscriptionId: sub.id, status: sub.status, ignored: 'unconfirmed' };
+    }
     const later = e.occurredAt != null && e.occurredAt > (sub.lastFailedAt ?? 0);
     if (later) sub.lastFailedAt = e.occurredAt;
     if (canTransition(sub.status, 'past_due') && sub.status !== 'past_due') {
@@ -721,7 +736,10 @@ export class BillingService {
     r.status = e.status;
     r.updatedAt = this.now();
     await this.store.saveRefund(r);
+    if (r.idemKey) await this.store.putIdempotent(r.idemKey, refundView(r)); // aynı anahtarla yineleyen yönetici güncel sonucu görür
     if (r.status === 'completed') { await this.#issueRefundDocument(r); await this.store.saveRefund(r); }
+    // müşteriye "işleme alındı" denmişti ama para dönmedi: yönetici görmeli
+    if (r.status === 'rejected') await this.#audit('refund_rejected', { subscriptionId: r.subscriptionId, refundId: r.id, amount: r.amount });
     return { type: e.type, refundId: r.id, status: r.status };
   }
 
@@ -1071,6 +1089,18 @@ export class BillingService {
       }
       if (sub.status === 'canceled') return;
     }
+    const unpaidTooLong = () => sub.status === 'past_due' && sub.pastDueSince != null && now - sub.pastDueSince >= this.policy.pastDueCancelDays * DAY_MS;
+    if (sub.provider === 'paddle' && sub.providerSubscriptionId && !sub.cancelAtPeriodEnd && unpaidTooLong()) {
+      // Ödenmiş aboneliği kaçırılmış bildirim yüzünden iptal etme: son karardan önce sağlayıcının şimdiki durumu okunur
+      try {
+        const snap = await this.#readPaddle(sub.providerSubscriptionId);
+        if (snap?.status && snap.status !== 'past_due') { sub = await this.#upsertFromSnapshot('paddle', snap, { eventId: 'job:resync', occurredAt: now }); summary.resynced++; }
+      } catch (err) {
+        resyncFailed = true;
+        await this.#audit('resync_failed', { subscriptionId: sub.id, error: err.code || err.message });
+      }
+      if (sub.status === 'canceled') return;
+    }
     if (sub.providerCancelPending) {
       const r = await this.#providerCancel(sub, sub.providerCancelPending);
       if (r === 'done') { summary.providerCancelRetried++; changed = true; }
@@ -1084,7 +1114,7 @@ export class BillingService {
       transition(sub, 'canceled', { at: now, reason: sub.cancelReason || 'period_end' });
       summary.periodEnded++;
       changed = true;
-    } else if (sub.status === 'past_due' && !resyncFailed && sub.pastDueSince != null && now - sub.pastDueSince >= this.policy.pastDueCancelDays * DAY_MS) {
+    } else if (!resyncFailed && unpaidTooLong()) {
       await this.#providerCancel(sub, 'now');
       transition(sub, 'canceled', { at: now, reason: 'dunning_exhausted' });
       await this.#notify('subscription_ended_unpaid', sub);

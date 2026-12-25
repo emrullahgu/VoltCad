@@ -56,7 +56,7 @@ işaretlenir; "Engel" bölümü bitmeden müşteri kabul edilmez. Değişkenleri
 - [ ] `/healthz` ve `/v1/health` dışarıdan izleniyor; 5xx oranı ve disk doluluğu için uyarı var.
 - [ ] Hesap denetim kaydında `billing.notice_stuck` (e-posta gitmiyor) ve `oauth.refresh_reuse`; ödeme deposunun kendi denetim
       kaydında `duplicate_subscription`, `payment_after_cancel`, `chargeback`, `chargeback_rejected`, `provider_cancel_failed`, `cancel_refund_failed`,
-      `invoice_deadline_near` ve sonucu `unknown` kalan iade için uyarı. Hazır uyarı aracı yok; kayıtlar veri dosyalarından okunur.
+      `refund_rejected`, `invoice_deadline_near` ve sonucu `unknown` kalan iade için uyarı. Hazır uyarı aracı yok; kayıtlar veri dosyalarından okunur.
 - [ ] Günlükte `[depo] yazılamadı` uyarısı: sunucu çalışmayı sürdürür ama değişiklik henüz diskte değildir.
 - [ ] Hesap, ödeme ve depo verisi birlikte, şifreli ve günlük yedekleniyor; geri yükleme en az bir kez denendi.
 - [ ] Yedek saklama süresi aydınlatma metnindekiyle aynı (silinen hesap yedekten de o sürede düşer).

@@ -155,6 +155,10 @@ Bildirim (webhook) güvenilirliği:
   `payment_after_cancel` yazılır; abonelik canlanmaz.
 - Paddle ters ibrazı (`chargeback`) ve sağlayıcı panelinden yapılan iade de iade kaydına işlenir. Reddedilen ya da geri çevrilen
   ters ibraz iade sayılmaz ve aboneliği bitirmez; daha önce bitmiş aboneliği kendiliğinden açmaz (denetimde `chargeback_rejected`).
+- Paddle'da her başarısız işlem yenileme değildir. API okuması açıkken (`BILLING_RESYNC`) sağlayıcı aboneliği etkin gösteriyorsa
+  gecikme başlamaz (denetimde `payment_failed_unconfirmed`). Gecikme iptalinden önce abonelik Paddle'dan yeniden okunur; ulaşılamazsa
+  iptal sonraki tura kalır. Kart değiştirmenin tutarsız işlemi ne ödeme ne hata sayılır.
+- Sağlayıcı bekleyen iadeyi reddederse denetime `refund_rejected` yazılır; müşteriye bildirimi yönetici yapar.
 - Aynı kullanıcıda ikinci süren abonelik görülürse kullanıcıya bildirilir, denetime `duplicate_subscription` yazılır.
 
 Veritabanı bağdaştırıcısında `claimEvent`, `claimIdempotent` ve `acquireLock` atomik olmalıdır (tek deyimle
@@ -172,6 +176,7 @@ dolmuş `processing` satırını yeniden alabilmelidir; `updateOutbox` ve `remov
   `REFUND` webhook türü doğrulanmalı.
 - Paddle `adjustments` kısmi iade gövdesi (`type: "partial"`, satır kalemi kimliği) ve `transaction.completed`
   toplamlarının alan adları sandbox'ta doğrulanmalı.
+- Paddle kart değiştirme işleminin `origin: "subscription_payment_method_change"` değeri ve sıfır tutarı sandbox'ta doğrulanmalı.
 - Yenileme onayı süreleri, metin sürümü ve "belirli süreli yıllık plan" kurgusu **[AVUKAT]** onayına bağlı.
 - e-Arşiv iade/iptal kurgusu ve Paddle satışlarının muhasebeleştirilmesi **[MALİ MÜŞAVİR]**.
 
