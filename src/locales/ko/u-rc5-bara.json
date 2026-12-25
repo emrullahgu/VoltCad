@@ -1,0 +1,12 @@
+{
+  "elastik; yalnız eğilme gerilmesi için güvenli taraf": "탄성; 굽힘 응력에 대해서만 안전측",
+  "mesnet kuvveti sınırı için": "지지점 힘 한계용",
+  "plastik sınır (σF, R′p0,2)": "소성 한계(σF, R′p0.2)",
+  "Ortak dal direnci doğrultucu AC reaktansına göre büyük (ρ > 1): standart doğrultucu bağıntısı burada akımı düşük verebilir (bağımsız devre çözümüne göre ip %15, Ik %10’a kadar). Kesme kapasitesinde bu payı bırakın ya da Rc = 0 ile denetleyin": "공통 분기 저항이 정류기 AC 리액턴스에 비해 큽니다(ρ > 1). 표준 정류기 식이 여기서 전류를 낮게 계산할 수 있습니다(독립적인 회로 해석 대비 ip 최대 15 %, Ik 최대 10 %). 차단 용량에 이 여유를 두거나 Rc = 0으로 확인하십시오",
+  "Ortak dal direnci Rc ve elle girilen kaynak: kaynağın dal direnci bilinmediğinden UnDC gerilimli eşdeğer kullanıldı; akım gerçekten düşük çıkabilir. Kesme kapasitesi seçiminde bu kaynağın akımını Rc dahil girin ve Rc = 0 ile de denetleyin": "공통 분기 저항 Rc와 수동 입력 전원: 전원의 분기 저항을 알 수 없어 전압 UnDC의 등가 전원을 사용했습니다. 결과가 실제 전류보다 낮을 수 있습니다. 차단 용량을 선정할 때 이 전원의 전류를 Rc를 포함하여 입력하고 Rc = 0으로도 확인하십시오",
+  "Birden çok kaynak ortak dal direnci Rc üzerinden besliyor: toplam akım bara gerilimi denklemiyle bulundu; IEC 61660-1 ortak dal düzeltme çarpanlarıyla doğrulanmadı. Kesme kapasitesi sınıra yakınsa Rc = 0 ile de denetleyin": "여러 전원이 공통 분기 저항 Rc를 통해 공급합니다. 총 전류는 모선 전압 방정식으로 구했으며 IEC 61660-1 공통 분기 보정 계수로 검증되지 않았습니다. 차단 용량이 한계에 가까우면 Rc = 0으로도 확인하십시오",
+  "Elastik (yalnız eğilme gerilmesi için güvenli taraf)": "탄성(굽힘 응력에 대해서만 안전측)",
+  "{n} paralel baranın akımı doğrulanamadı: üreticinin {n} baralı toplam akımını \"Tablo akımı elle\" alanına girin": "병렬 부스바 {n}개의 전류를 검증할 수 없습니다. 제조사의 부스바 {n}개 총 전류를 \"표 전류 수동\" 필드에 입력하십시오",
+  "Paralel bara: tek bara akımına ({lo} A) kadar uygun, ideal ısı dengesi üst sınırının ({hi} A) üstünde uygun değil sayılır; yaklaşık katsayı yargıda kullanılmaz": "병렬 부스바: 단일 부스바 전류({lo} A)까지 적합, 이상적인 열평형 상한({hi} A)을 넘으면 부적합으로 판정합니다. 근사 계수는 판정에 사용하지 않습니다",
+  "Ana bara ({name}): I = {I} A — KONTROL EDİLEMEDİ: {why}": "주 부스바 ({name}): I = {I} A — 확인 불가: {why}"
+}

@@ -1,0 +1,12 @@
+{
+  "elastik; yalnız eğilme gerilmesi için güvenli taraf": "弹性；仅对弯曲应力偏安全",
+  "mesnet kuvveti sınırı için": "用于支撑力限值",
+  "plastik sınır (σF, R′p0,2)": "塑性极限（σF，R′p0.2）",
+  "Ortak dal direnci doğrultucu AC reaktansına göre büyük (ρ > 1): standart doğrultucu bağıntısı burada akımı düşük verebilir (bağımsız devre çözümüne göre ip %15, Ik %10’a kadar). Kesme kapasitesinde bu payı bırakın ya da Rc = 0 ile denetleyin": "公共支路电阻相对于整流器交流电抗较大（ρ > 1）：标准整流器公式在此可能给出偏低的电流（与独立电路求解相比，ip 最多低 15 %，Ik 最多低 10 %）。请在分断能力中留出该裕量，或用 Rc = 0 校核",
+  "Ortak dal direnci Rc ve elle girilen kaynak: kaynağın dal direnci bilinmediğinden UnDC gerilimli eşdeğer kullanıldı; akım gerçekten düşük çıkabilir. Kesme kapasitesi seçiminde bu kaynağın akımını Rc dahil girin ve Rc = 0 ile de denetleyin": "公共支路电阻 Rc 与手动输入的电源：该电源的支路电阻未知，因此采用电压为 UnDC 的等效电源；结果可能低于实际电流。选择分断能力时，请输入该电源包含 Rc 的电流，并同时用 Rc = 0 校核",
+  "Birden çok kaynak ortak dal direnci Rc üzerinden besliyor: toplam akım bara gerilimi denklemiyle bulundu; IEC 61660-1 ortak dal düzeltme çarpanlarıyla doğrulanmadı. Kesme kapasitesi sınıra yakınsa Rc = 0 ile de denetleyin": "多个电源通过公共支路电阻 Rc 供电：总电流由母线电压方程求得；未用 IEC 61660-1 的公共支路修正系数验证。如果分断能力接近限值，请同时用 Rc = 0 校核",
+  "Elastik (yalnız eğilme gerilmesi için güvenli taraf)": "弹性（仅对弯曲应力偏安全）",
+  "{n} paralel baranın akımı doğrulanamadı: üreticinin {n} baralı toplam akımını \"Tablo akımı elle\" alanına girin": "无法验证 {n} 根并联母线的电流：请在“手动表格电流”字段中输入制造商给出的 {n} 根母线总电流",
+  "Paralel bara: tek bara akımına ({lo} A) kadar uygun, ideal ısı dengesi üst sınırının ({hi} A) üstünde uygun değil sayılır; yaklaşık katsayı yargıda kullanılmaz": "并联母线：不超过单根母线电流（{lo} A）视为合格，超过理想热平衡上限（{hi} A）视为不合格；近似系数不用于判定",
+  "Ana bara ({name}): I = {I} A — KONTROL EDİLEMEDİ: {why}": "主母线（{name}）：I = {I} A — 无法检查：{why}"
+}

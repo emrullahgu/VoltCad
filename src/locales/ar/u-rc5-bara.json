@@ -1,0 +1,12 @@
+{
+  "elastik; yalnız eğilme gerilmesi için güvenli taraf": "مرن؛ الجانب الآمن لإجهاد الانحناء فقط",
+  "mesnet kuvveti sınırı için": "لحد القوة على الدعامة",
+  "plastik sınır (σF, R′p0,2)": "الحد اللدن (σF، R′p0.2)",
+  "Ortak dal direnci doğrultucu AC reaktansına göre büyük (ρ > 1): standart doğrultucu bağıntısı burada akımı düşük verebilir (bağımsız devre çözümüne göre ip %15, Ik %10’a kadar). Kesme kapasitesinde bu payı bırakın ya da Rc = 0 ile denetleyin": "مقاومة الفرع المشترك كبيرة مقارنةً بمفاعلة التيار المتردد للمقوّم (ρ > 1): قد تعطي معادلة المقوّم القياسية هنا تيارًا أقل من الفعلي (حتى 15 % في ip و10 % في Ik مقارنةً بحل دائرة مستقل). اترك هذا الهامش في سعة القطع أو تحقق مع Rc = 0",
+  "Ortak dal direnci Rc ve elle girilen kaynak: kaynağın dal direnci bilinmediğinden UnDC gerilimli eşdeğer kullanıldı; akım gerçekten düşük çıkabilir. Kesme kapasitesi seçiminde bu kaynağın akımını Rc dahil girin ve Rc = 0 ile de denetleyin": "مقاومة الفرع المشترك Rc مع مصدر مُدخل يدويًا: مقاومة فرع المصدر غير معروفة، لذا استُخدم مصدر مكافئ بجهد UnDC؛ قد تكون النتيجة أقل من التيار الفعلي. عند اختيار سعة القطع أدخل تيار هذا المصدر شاملًا Rc وتحقق أيضًا مع Rc = 0",
+  "Birden çok kaynak ortak dal direnci Rc üzerinden besliyor: toplam akım bara gerilimi denklemiyle bulundu; IEC 61660-1 ortak dal düzeltme çarpanlarıyla doğrulanmadı. Kesme kapasitesi sınıra yakınsa Rc = 0 ile de denetleyin": "تغذي عدة مصادر عبر مقاومة الفرع المشترك Rc: حُسب التيار الكلي من معادلة جهد قضيب التوزيع؛ ولم يُتحقق منه بمعاملات تصحيح الفرع المشترك في IEC 61660-1. إذا كانت سعة القطع قريبة من الحد فتحقق أيضًا مع Rc = 0",
+  "Elastik (yalnız eğilme gerilmesi için güvenli taraf)": "مرن (الجانب الآمن لإجهاد الانحناء فقط)",
+  "{n} paralel baranın akımı doğrulanamadı: üreticinin {n} baralı toplam akımını \"Tablo akımı elle\" alanına girin": "تعذر التحقق من تيار {n} قضبان متوازية: أدخل التيار الكلي من الشركة المصنعة لعدد {n} قضبان في الحقل \"تيار الجدول يدويًا\"",
+  "Paralel bara: tek bara akımına ({lo} A) kadar uygun, ideal ısı dengesi üst sınırının ({hi} A) üstünde uygun değil sayılır; yaklaşık katsayı yargıda kullanılmaz": "القضبان المتوازية: مقبول حتى تيار القضيب الواحد ({lo} A)، وغير مقبول فوق الحد الأعلى المثالي للاتزان الحراري ({hi} A)؛ لا يُستخدم المعامل التقريبي في الحكم",
+  "Ana bara ({name}): I = {I} A — KONTROL EDİLEMEDİ: {why}": "قضيب التوزيع الرئيسي ({name}): I = {I} A — تعذّر الفحص: {why}"
+}
