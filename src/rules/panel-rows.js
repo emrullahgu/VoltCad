@@ -10,7 +10,7 @@
 // Madde numaraları IEC 60364 serisine göredir (yalnız madde numarası ve kendi ifademiz; standart metni kopyalanmaz).
 import { lowerFirst, t as tUI, tOut } from '../i18n.js';
 import { cableConflicts } from '../cabletext.js';
-import { izMissText } from '../ampacity.js';
+import { izMissText, typicalCurve, MAGNETIC, CMIN } from '../ampacity.js';
 import { lvVolt } from '../verdict.js';
 import { rowDeviceText } from '../selectivity.js';
 
@@ -136,6 +136,19 @@ export const ROW_RULES = [
     fix: t('Bölümün TN-S (PE ayrı) olduğunu doğrulayın'),
     when: (x) => !!x.row.loop?.viaRcd,
     text: (x) => (x.row.mccb ? t('Kompakt şalter ile otomatik kesme sağlanmıyor (Zs·Ia = {v1} V > U0); {v2} KAK ile sağlanır — yalnız TN-S (PE ayrı) bölümde geçerlidir (IEC 60364-4-41 411.4.5)', { v1: x.nf(x.row.loop.Zs * x.row.loop.Ia, 0), v2: x.rcdLabel(x.row) }) : t('MCB ile otomatik kesme sağlanmıyor (Zs·Ia = {v1} V > U0); {v2} KAK ile sağlanır — yalnız TN-S (PE ayrı) bölümde geçerlidir (IEC 60364-4-41 411.4.5)', { v1: x.nf(x.row.loop.Zs * x.row.loop.Ia, 0), v2: x.rcdLabel(x.row) })),
+  },
+  {
+    // açık uzman sorusu: iki yöntem değiştirilmedi, sonuç ayrışınca söylenir (BOYUTLANDIR 3. ölçüt aynı şeyi ters yönden yazar)
+    kind: 'loopCmin', code: 'PNL.LOOPCMIN', severity: 'warning', warn: true, clause: 'IEC 60364-4-41 411.4.4',
+    fix: t('BOYUTLANDIR ile denetleyin; hat boyunu kısaltın ya da PE / faz kesitini büyütün'),
+    when: (x) => { const l = x.row.loop; return !!l && !l.tt && l.sys !== 'IT' && l.ok && l.okRcd !== true && l.Zs * l.Ia > CMIN * l.Ulim + x.EPS; },
+    text: (x) => t('Otomatik kesme sınıra yakın: Zs·Ia = {v1} V ≤ U0 = {u0} V, ama cmin·U0 = {v2} V değerini aşıyor — cmin ile denetleyen BOYUTLANDIR bu devrede farklı (uygun değil) sonuç verebilir', { v1: x.nf(x.row.loop.Zs * x.row.loop.Ia, 1), u0: x.nf(x.row.loop.Ulim, 0), v2: x.nf(CMIN * x.row.loop.Ulim, 1) }),
+  },
+  {
+    kind: 'curveTyp', code: 'PNL.CURVETYP', severity: 'warning', warn: true, clause: 'IEC 60898-1',
+    fix: t('Ani açma sınırlarını üretici verisinden doğrulayın'),
+    when: (x) => !x.row.mccb && typicalCurve(x.row.curve) && !!((x.row.loop && !x.row.loop.tt) || x.row.motor),
+    text: (x) => t('{curve} eğrisi IEC 60898-1\'de tanımlı değil: ani açma üst sınırı {m}·In tipik üretici değeridir, üretici verisiyle doğrulayın', { curve: x.row.curve, m: MAGNETIC[x.row.curve] }),
   },
   {
     kind: 'rcd', code: 'PNL.RCD', severity: 'error', clause: 'IEC 60364-4-41 411.3.3',

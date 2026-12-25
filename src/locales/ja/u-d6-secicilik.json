@@ -8,5 +8,17 @@
   "Seçici olmayan çiftler": "選択性のない組合せ",
   "Kısmen seçici çiftler": "部分選択性の組合せ",
   "Seçiciliği değerlendirilemeyen çiftler": "選択性を評価できない組合せ",
-  "Tam seçici, ama kabuller doğrulanacak": "完全選択性、ただし仮定の確認が必要"
+  "Tam seçici, ama kabuller doğrulanacak": "完全選択性、ただし仮定の確認が必要",
+  "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "Ii 設定が未入力です: {kabul}。遮断器の実際の設定値を入力してください。仮定値と同じでもかまいません",
+  " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": "（{curve} 特性: メーカーの代表的な上限値 {m}·In、メーカーデータで確認してください）",
+  "Sınıra yakın: cmin olmadan Zs·Ia = {v1} V ≤ U0 = {u0} V — PANO yöntemi (cmin'siz) otomatik kesmeyi \"uygun\" gösterir": "限界付近: cmin なしでは Zs·Ia = {v1} V ≤ U0 = {u0} V — PANO の方法（cmin なし）では自動遮断が「適合」と表示されます",
+  "BOYUTLANDIR ile denetleyin; hat boyunu kısaltın ya da PE / faz kesitini büyütün": "BOYUTLANDIR で確認し、線路を短くするか PE / 相の断面積を大きくしてください",
+  "Otomatik kesme sınıra yakın: Zs·Ia = {v1} V ≤ U0 = {u0} V, ama cmin·U0 = {v2} V değerini aşıyor — cmin ile denetleyen BOYUTLANDIR bu devrede farklı (uygun değil) sonuç verebilir": "自動遮断が限界付近です: Zs·Ia = {v1} V ≤ U0 = {u0} V ですが、cmin·U0 = {v2} V を超えています — cmin で検証する BOYUTLANDIR では、この回路で異なる結果（不適合）になる場合があります",
+  "Ani açma sınırlarını üretici verisinden doğrulayın": "瞬時引外しの限界値をメーカーデータで確認してください",
+  "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In tipik üretici değeridir, üretici verisiyle doğrulayın": "{curve} 特性は IEC 60898-1 で定義されていません: 瞬時引外し上限値 {m}·In はメーカーの代表値です。メーカーデータで確認してください",
+  " — katalog / TCC kaydıyla: {list}": " — カタログ / TCC レコードを使用: {list}",
+  "{c}: ani açma aralığı tipik üretici değeri": "{c}: 瞬時引外し範囲はメーカーの代表値",
+  "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "瞬時引外し範囲はメーカーの代表値（{curve}: {m1}…{m2}·In）、その他の点は IEC 60898-1 8.6.1 項",
+  "tipik aralık": "代表的な範囲",
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "、選択協調で上位機器とする場合は最小 {a} A"
 }

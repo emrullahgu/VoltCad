@@ -8,5 +8,17 @@
   "Seçici olmayan çiftler": "Non-selective pairs",
   "Kısmen seçici çiftler": "Partially selective pairs",
   "Seçiciliği değerlendirilemeyen çiftler": "Pairs whose selectivity could not be assessed",
-  "Tam seçici, ama kabuller doğrulanacak": "Fully selective, but assumptions must be confirmed"
+  "Tam seçici, ama kabuller doğrulanacak": "Fully selective, but assumptions must be confirmed",
+  "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "Ii setting not entered: {kabul}. Enter the actual setting of the breaker; it may equal the assumed value",
+  " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": " (curve {curve}: typical manufacturer upper limit {m}·In, confirm with manufacturer data)",
+  "Sınıra yakın: cmin olmadan Zs·Ia = {v1} V ≤ U0 = {u0} V — PANO yöntemi (cmin'siz) otomatik kesmeyi \"uygun\" gösterir": "Near the limit: without cmin, Zs·Ia = {v1} V ≤ U0 = {u0} V — the PANO method (without cmin) shows automatic disconnection as \"compliant\"",
+  "BOYUTLANDIR ile denetleyin; hat boyunu kısaltın ya da PE / faz kesitini büyütün": "Check with BOYUTLANDIR; shorten the line or increase the PE / phase cross-section",
+  "Otomatik kesme sınıra yakın: Zs·Ia = {v1} V ≤ U0 = {u0} V, ama cmin·U0 = {v2} V değerini aşıyor — cmin ile denetleyen BOYUTLANDIR bu devrede farklı (uygun değil) sonuç verebilir": "Automatic disconnection is near the limit: Zs·Ia = {v1} V ≤ U0 = {u0} V, but exceeds cmin·U0 = {v2} V — BOYUTLANDIR, which checks with cmin, may give a different result (not compliant) for this circuit",
+  "Ani açma sınırlarını üretici verisinden doğrulayın": "Confirm the instantaneous trip limits from manufacturer data",
+  "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In tipik üretici değeridir, üretici verisiyle doğrulayın": "Curve {curve} is not defined in IEC 60898-1: the upper instantaneous trip limit {m}·In is a typical manufacturer value, confirm with manufacturer data",
+  " — katalog / TCC kaydıyla: {list}": " — using the catalogue / TCC record: {list}",
+  "{c}: ani açma aralığı tipik üretici değeri": "{c}: instantaneous trip range is a typical manufacturer value",
+  "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "Instantaneous trip range is a typical manufacturer value ({curve}: {m1}…{m2}·In); other points per IEC 60898-1 clause 8.6.1",
+  "tipik aralık": "typical range",
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "; for selectivity as upstream device, lowest {a} A"
 }

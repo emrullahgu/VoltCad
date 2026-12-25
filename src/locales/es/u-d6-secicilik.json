@@ -8,5 +8,17 @@
   "Seçici olmayan çiftler": "Pares no selectivos",
   "Kısmen seçici çiftler": "Pares parcialmente selectivos",
   "Seçiciliği değerlendirilemeyen çiftler": "Pares cuya selectividad no se pudo evaluar",
-  "Tam seçici, ama kabuller doğrulanacak": "Selectividad total, pero hay que confirmar los supuestos"
+  "Tam seçici, ama kabuller doğrulanacak": "Selectividad total, pero hay que confirmar los supuestos",
+  "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "Ajuste Ii no introducido: {kabul}. Introduzca el ajuste real del interruptor; puede ser igual al valor supuesto",
+  " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": " (curva {curve}: límite superior típico del fabricante {m}·In, confirme con los datos del fabricante)",
+  "Sınıra yakın: cmin olmadan Zs·Ia = {v1} V ≤ U0 = {u0} V — PANO yöntemi (cmin'siz) otomatik kesmeyi \"uygun\" gösterir": "Cerca del límite: sin cmin, Zs·Ia = {v1} V ≤ U0 = {u0} V — el método de PANO (sin cmin) muestra la desconexión automática como \"conforme\"",
+  "BOYUTLANDIR ile denetleyin; hat boyunu kısaltın ya da PE / faz kesitini büyütün": "Compruebe con BOYUTLANDIR; acorte la línea o aumente la sección de PE / fase",
+  "Otomatik kesme sınıra yakın: Zs·Ia = {v1} V ≤ U0 = {u0} V, ama cmin·U0 = {v2} V değerini aşıyor — cmin ile denetleyen BOYUTLANDIR bu devrede farklı (uygun değil) sonuç verebilir": "Desconexión automática cerca del límite: Zs·Ia = {v1} V ≤ U0 = {u0} V, pero supera cmin·U0 = {v2} V — BOYUTLANDIR, que comprueba con cmin, puede dar un resultado distinto (no conforme) en este circuito",
+  "Ani açma sınırlarını üretici verisinden doğrulayın": "Confirme los límites de disparo instantáneo con los datos del fabricante",
+  "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In tipik üretici değeridir, üretici verisiyle doğrulayın": "La curva {curve} no está definida en IEC 60898-1: el límite superior de disparo instantáneo {m}·In es un valor típico del fabricante, confirme con sus datos",
+  " — katalog / TCC kaydıyla: {list}": " — con el registro de catálogo / TCC: {list}",
+  "{c}: ani açma aralığı tipik üretici değeri": "{c}: el rango de disparo instantáneo es un valor típico del fabricante",
+  "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "El rango de disparo instantáneo es un valor típico del fabricante ({curve}: {m1}…{m2}·In); los demás puntos según IEC 60898-1, apartado 8.6.1",
+  "tipik aralık": "rango típico",
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "; para la selectividad como dispositivo aguas arriba, mínimo {a} A"
 }

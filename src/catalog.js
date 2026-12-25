@@ -14,6 +14,8 @@ import { needStorage } from './storageready.js';
 import { tData } from './i18n-data.js';
 import { normalizePv, checkPv, pvSummary, pvSortKey, PV_KINDS } from './pv/schema.js'; // d2z/pvstrings
 import { normalizeDc, checkDc, dcSummary, dcSortKey, DC_KINDS } from './dc/schema.js'; // d3a/dcsys
+import { recordIiX } from './tcc/devices.js';
+import P from '../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { normalizeEx, checkEx, exSummary } from './atex.js'; // d3b/atex: Ex ekipman alanı (EPL, grup, T sınıfı)
 
 export const CATALOG_SCHEMA = 'voltcad.catalog/1';
@@ -660,7 +662,7 @@ export function recordSummary(r) {
 // ---------------------------------------------------------------- koruma / açma verisi
 
 /** IEC 60898-1 ani açma bölgesi katları (B/C/D; K ve Z üretici tanımlıdır → tipik kabul) */
-export const MCB_MAG = { B: [3, 5], C: [5, 10], D: [10, 20], K: [8, 14], Z: [2, 3] };
+export const MCB_MAG = P.mcb.mag;
 
 /**
  * IEC 60898-1 (madde 8.6.1, zaman-akım çalışma karakteristiği tablosu) standart noktaları ile MCB bantları:
@@ -828,9 +830,15 @@ export function applyMainDevice(pn, rec, { In = null, where = t('Pano {name} ana
   setF(pn, 'mainKind', dev.kind, changes, where);
   if (dev.kind === 'MCB') setF(pn, 'mainCurve', dev.curve, changes, where);
   else {
-    setF(pn, 'mainIix', +(dev.Ii / dev.In).toFixed(4), changes, where);
-    if (fixedIn) setF(pn, 'mainIi', dev.Ii, changes, where);
-    else clrF(pn, 'mainIi', changes, where);
+    const x = recordIiX(rec);
+    if (x > 0) {
+      setF(pn, 'mainIix', +x.toFixed(4), changes, where);
+      if (fixedIn) setF(pn, 'mainIi', x * dev.In, changes, where);
+      else clrF(pn, 'mainIi', changes, where);
+    } else { // kayıtta belirli bir Ii yok: 10·In girilmiş gibi yazılmaz; elle girilen ayar aynı kayıtta korunur
+      if (pn.mainCatalogId !== rec.id || near(+pn.mainIi, +pn.mainIix * dev.In)) clrF(pn, 'mainIi', changes, where);
+      clrF(pn, 'mainIix', changes, where);
+    }
   }
   if (fixedIn) setF(pn, 'mainIn', dev.In, changes, where);
   setF(pn, 'mainCatalogId', rec.id, changes, where);

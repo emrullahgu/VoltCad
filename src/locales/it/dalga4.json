@@ -3220,7 +3220,7 @@
   "Açma eğrisi girilmedi: otomatik kesme denetlenemedi": "Curva di intervento non immessa: impossibile verificare l'interruzione automatica dell'alimentazione",
   "KAK IΔn (mA) girilmedi ya da geçersiz": "IΔn (mA) del dispositivo differenziale mancante o non valida",
   "Reaktans x′ ya da PE kesiti geçersiz — denetlenemedi": "Reattanza x′ o sezione del PE non valida — verifica non eseguita",
-  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, Z)": "limite superiore di intervento istantaneo della curva sconosciuto (solo B, C, D, Z)",
+  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, K, Z)": "limite superiore di intervento istantaneo della curva sconosciuto (solo B, C, D, K, Z)",
   "reaktans x′ ya da PE kesiti geçersiz": "reattanza x′ o sezione del PE non valida",
   "reaktans x′ geçersiz": "reattanza x′ non valida",
   "PE kesiti geçersiz": "sezione del PE non valida",

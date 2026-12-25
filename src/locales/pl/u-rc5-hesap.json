@@ -28,6 +28,6 @@
   "Kompakt şalterin (IEC 60947-2, 125 A üstü) ani açma ayarı Ii (A), ±%20 tolerans; boş: 10·In kabul edilir": "Nastawa wyzwolenia bezzwłocznego Ii (A) wyłącznika kompaktowego (IEC 60947-2, powyżej 125 A), tolerancja ±20%; puste: przyjęto 10·In",
   "Besleme koruması tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2)": "Rodzaj zabezpieczenia linii zasilającej: powyżej 125 A zawsze wyłącznik kompaktowy (IEC 60947-2)",
   "c: PVC ~70 °C {a}, XLPE/EPR 90 °C {b}": "c: PVC ~70 °C {a}, XLPE/EPR 90 °C {b}",
-  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: górna granica bezzwłocznego wyzwolenia wyłącznika (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1); powyżej 125 A wyłącznik kompaktowy, 1,2·Ii (IEC 60947-2, tolerancja 20%; 10·In, jeśli nie wprowadzono Ii).",
+  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: górna granica bezzwłocznego wyzwolenia wyłącznika (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, typowe wartości producenta); powyżej 125 A wyłącznik kompaktowy, 1,2·Ii (IEC 60947-2, tolerancja 20%; 10·In, jeśli nie wprowadzono Ii).",
   "Kesme kapasitesi: Ze değerinden Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA": "Zdolność wyłączalna: z Ze wynika Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA"
 }

@@ -8,5 +8,17 @@
   "Seçici olmayan çiftler": "선택차단이 되지 않는 쌍",
   "Kısmen seçici çiftler": "부분 선택차단 쌍",
   "Seçiciliği değerlendirilemeyen çiftler": "선택차단을 평가할 수 없는 쌍",
-  "Tam seçici, ama kabuller doğrulanacak": "완전 선택차단이나 가정 확인 필요"
+  "Tam seçici, ama kabuller doğrulanacak": "완전 선택차단이나 가정 확인 필요",
+  "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "Ii 설정이 입력되지 않음: {kabul}. 차단기의 실제 설정값을 입력하십시오. 가정값과 같아도 됩니다",
+  " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": " ({curve} 곡선: 제조사의 대표적 상한값 {m}·In, 제조사 데이터로 확인하십시오)",
+  "Sınıra yakın: cmin olmadan Zs·Ia = {v1} V ≤ U0 = {u0} V — PANO yöntemi (cmin'siz) otomatik kesmeyi \"uygun\" gösterir": "한계에 가까움: cmin 없이 Zs·Ia = {v1} V ≤ U0 = {u0} V — PANO 방식(cmin 미적용)은 자동차단을 \"적합\"으로 표시합니다",
+  "BOYUTLANDIR ile denetleyin; hat boyunu kısaltın ya da PE / faz kesitini büyütün": "BOYUTLANDIR로 확인하고, 선로 길이를 줄이거나 PE / 상 단면적을 늘리십시오",
+  "Otomatik kesme sınıra yakın: Zs·Ia = {v1} V ≤ U0 = {u0} V, ama cmin·U0 = {v2} V değerini aşıyor — cmin ile denetleyen BOYUTLANDIR bu devrede farklı (uygun değil) sonuç verebilir": "자동차단이 한계에 가까움: Zs·Ia = {v1} V ≤ U0 = {u0} V이지만 cmin·U0 = {v2} V를 초과합니다 — cmin으로 검토하는 BOYUTLANDIR는 이 회로에서 다른 결과(부적합)를 낼 수 있습니다",
+  "Ani açma sınırlarını üretici verisinden doğrulayın": "순시 트립 한계값을 제조사 데이터로 확인하십시오",
+  "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In tipik üretici değeridir, üretici verisiyle doğrulayın": "{curve} 곡선은 IEC 60898-1에 정의되어 있지 않습니다: 순시 트립 상한값 {m}·In은 제조사의 대표값이므로 제조사 데이터로 확인하십시오",
+  " — katalog / TCC kaydıyla: {list}": " — 카탈로그 / TCC 레코드 사용: {list}",
+  "{c}: ani açma aralığı tipik üretici değeri": "{c}: 순시 트립 범위는 제조사의 대표값",
+  "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "순시 트립 범위는 제조사의 대표값({curve}: {m1}…{m2}·In), 나머지 점은 IEC 60898-1 8.6.1항",
+  "tipik aralık": "대표 범위",
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "; 선택성에서 상위 기기로는 최소 {a} A"
 }

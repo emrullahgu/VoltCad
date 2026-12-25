@@ -28,6 +28,6 @@
   "Kompakt şalterin (IEC 60947-2, 125 A üstü) ani açma ayarı Ii (A), ±%20 tolerans; boş: 10·In kabul edilir": "Einstellwert Ii (A) der unverzögerten Auslösung des Kompaktleistungsschalters (IEC 60947-2, über 125 A), Toleranz ±20 %; leer: 10·In angenommen",
   "Besleme koruması tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2)": "Art des Abgangsschutzes: über 125 A immer ein Kompaktleistungsschalter (IEC 60947-2)",
   "c: PVC ~70 °C {a}, XLPE/EPR 90 °C {b}": "c: PVC ~70 °C {a}, XLPE/EPR 90 °C {b}",
-  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: Obergrenze der unverzögerten Auslösung des Leitungsschutzschalters (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1); über 125 A Kompaktleistungsschalter, 1,2·Ii (IEC 60947-2, Toleranz 20 %; ohne Eingabe von Ii: 10·In).",
+  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: Obergrenze der unverzögerten Auslösung des Leitungsschutzschalters (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14·In, Z: 3·In, typische Herstellerwerte); über 125 A Kompaktleistungsschalter, 1,2·Ii (IEC 60947-2, Toleranz 20 %; ohne Eingabe von Ii: 10·In).",
   "Kesme kapasitesi: Ze değerinden Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA": "Ausschaltvermögen: aus Ze folgt Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA"
 }

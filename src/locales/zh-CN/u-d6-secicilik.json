@@ -8,5 +8,17 @@
   "Seçici olmayan çiftler": "无选择性的组合",
   "Kısmen seçici çiftler": "部分选择性的组合",
   "Seçiciliği değerlendirilemeyen çiftler": "无法评估选择性的组合",
-  "Tam seçici, ama kabuller doğrulanacak": "完全选择性，但需确认假定"
+  "Tam seçici, ama kabuller doğrulanacak": "完全选择性，但需确认假定",
+  "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "未输入 Ii 整定值：{kabul}。请输入断路器的实际整定值；可以与假定值相同",
+  " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": "（{curve} 曲线：制造商典型上限 {m}·In，请用制造商数据确认）",
+  "Sınıra yakın: cmin olmadan Zs·Ia = {v1} V ≤ U0 = {u0} V — PANO yöntemi (cmin'siz) otomatik kesmeyi \"uygun\" gösterir": "接近限值：不计 cmin 时 Zs·Ia = {v1} V ≤ U0 = {u0} V — PANO 的方法（不计 cmin）将自动切断显示为“符合”",
+  "BOYUTLANDIR ile denetleyin; hat boyunu kısaltın ya da PE / faz kesitini büyütün": "用 BOYUTLANDIR 校验；缩短线路或增大 PE / 相线截面",
+  "Otomatik kesme sınıra yakın: Zs·Ia = {v1} V ≤ U0 = {u0} V, ama cmin·U0 = {v2} V değerini aşıyor — cmin ile denetleyen BOYUTLANDIR bu devrede farklı (uygun değil) sonuç verebilir": "自动切断接近限值：Zs·Ia = {v1} V ≤ U0 = {u0} V，但超过 cmin·U0 = {v2} V — 按 cmin 校验的 BOYUTLANDIR 对该回路可能给出不同结果（不符合）",
+  "Ani açma sınırlarını üretici verisinden doğrulayın": "请根据制造商数据确认瞬时脱扣限值",
+  "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In tipik üretici değeridir, üretici verisiyle doğrulayın": "IEC 60898-1 未定义 {curve} 曲线：瞬时脱扣上限 {m}·In 为制造商典型值，请用制造商数据确认",
+  " — katalog / TCC kaydıyla: {list}": " — 采用目录 / TCC 记录：{list}",
+  "{c}: ani açma aralığı tipik üretici değeri": "{c}：瞬时脱扣范围为制造商典型值",
+  "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "瞬时脱扣范围为制造商典型值（{curve}：{m1}…{m2}·In）；其余点按 IEC 60898-1 第 8.6.1 条",
+  "tipik aralık": "典型范围",
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "；选择性中作为上级设备时最低 {a} A"
 }

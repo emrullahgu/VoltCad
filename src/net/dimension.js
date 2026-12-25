@@ -36,10 +36,10 @@
 import { voltageDrop, SECTIONS } from '../calc.js';
 import { given, lvVolt } from '../verdict.js';
 import { feedMissText } from '../rules/panel-level.js';
-import { izCorrected, izMissText, insulationOf, hasTable, hotFactor, CMIN } from '../ampacity.js';
-import { computeProject, RATINGS, mainDeviceSel, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
-import { newTccDevice, normalizeTccDevice, tripModel, tccFromLegacy, tccFromCatalog, deviceLabel } from '../tcc/devices.js';
-import { isMccbRow, rowIi, rowDeviceSel, selectivity, levelText, levelTextOut } from '../selectivity.js';
+import { izCorrected, izMissText, insulationOf, hasTable, hotFactor, CMIN, MAGNETIC, typicalCurve } from '../ampacity.js';
+import { computeProject, RATINGS, mainSelDevice, feederRow, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
+import { newTccDevice, normalizeTccDevice, tripModel, tccFromLegacy, deviceLabel } from '../tcc/devices.js';
+import { isMccbRow, rowIi, rowDeviceSel, rowSelDevice, rowOwnDevice, selectivity, levelText, levelTextOut } from '../selectivity.js';
 import { i2tAt, ggConventional } from '../tcc/fuse.js';
 import { kValue } from '../tcc/overlays.js';
 import { powerMismatchText, withLargerPower } from '../netgraph.js';
@@ -160,13 +160,14 @@ const MCB_CURVES = ['B', 'C', 'D', 'K', 'Z'];
 const modelCache = new Map();
 /**
  * Satırın TCC cihaz kaydı: row.tcc (açık eğri) > katalog kaydı (catalog(id)) > MCB-60898 (In ≤ 125 A, B/C/D/K/Z) > TM-60947.
+ * catalog verilmezse bağlı katalog (selectivity.js setDeviceCatalog) kullanılır.
  * @param {object} row satır (InUsed / In, curve, catalogId, tcc, Ii)
  */
 export function deviceOf(row, { catalog = null, In = null } = {}) {
   const I = pos(In) ?? pos(row?.InUsed) ?? pos(row?.In);
   if (!I) return null;
-  if (row?.tcc && typeof row.tcc === 'object') { const d = normalizeTccDevice(row.tcc); d.device.In = d.device.In || I; return d; }
-  if (row?.catalogId && typeof catalog === 'function') { try { const rec = catalog(row.catalogId); const d = rec ? tccFromCatalog(rec, I) : null; if (d) return d; } catch { /* yok say */ } }
+  const own = rowOwnDevice(row, catalog, I);
+  if (own) return own;
   const curve = MCB_CURVES.includes(row?.curve) ? row.curve : 'B';
   const mccb = isMccbRow({ ...row, InUsed: I }), Ii = rowIi({ ...row, InUsed: I }) ?? 10 * I;
   if (!mccb) return newTccDevice('MCB-60898', { id: `dim-mcb-${curve}${I}`, In: I, curve });
@@ -472,7 +473,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     const okO = X.Ia != null && isFinite(X.Ia) && end.Ik >= X.Ia * (1 - 1e-9) && (X.model?.model === 'MCB-60898' || t <= X.tA.t + 1e-9);
     c3.lines.push(`Ik1 min = cmin·U0/(Zb + Zkablo) = ${nf(CMIN, 2)} × ${nf(X.U0, 0)} / (${nf(X.Zb, 4)} + ${nf(end.Zc, 4)}) = ${nf(end.Ik, 0)} A; Zkablo = √(R² + X²), R = ${nf(X.loopC, 2)}·L/(k·n)·(1/S + 1/SPE) = ${nf(end.Rc, 4)} Ω, X = 2·x·L/n = ${nf(end.Xc, 4)} Ω`);
     const mcb = X.model?.model === 'MCB-60898';
-    c3.lines.push(i18n.t('Ia({t} s) = {v1}{v2}: Ik1 min {v3} Ia{v4} ({v5}); eşdeğeri Zs·Ia = {v6} V {v7} cmin·U0 = {v8} V', { t: nf(X.tA.t, 2), v1: X.Ia == null ? '—' : isFinite(X.Ia) ? `${nf(X.Ia, 0)} A` : '∞', v2: mcb ? i18n.t(' (MCB ani açma üst sınırı, IEC 60898-1)') : '', v3: okO ? '≥' : '<', v4: mcb ? '' : i18n.t(', açma süresi {v1} {v2} {t} s', { v1: tS(t), v2: t <= X.tA.t + 1e-9 ? '≤' : '>', t: nf(X.tA.t, 2) }), v5: sys === 'TT' ? PROT_CLAUSE.ttOcpd : PROT_CLAUSE.tnOcpd, v6: nf(end.Zs * (isFinite(X.Ia) ? X.Ia : 0), 0), v7: okO ? '≤' : '>', v8: nf(CMIN * X.U0, 0) }));
+    c3.lines.push(i18n.t('Ia({t} s) = {v1}{v2}: Ik1 min {v3} Ia{v4} ({v5}); eşdeğeri Zs·Ia = {v6} V {v7} cmin·U0 = {v8} V', { t: nf(X.tA.t, 2), v1: X.Ia == null ? '—' : isFinite(X.Ia) ? `${nf(X.Ia, 0)} A` : '∞', v2: !mcb ? '' : typicalCurve(X.dev?.device?.curve) ? i18n.t(' ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)', { curve: X.dev.device.curve, m: MAGNETIC[X.dev.device.curve] }) : i18n.t(' (MCB ani açma üst sınırı, IEC 60898-1)'), v3: okO ? '≥' : '<', v4: mcb ? '' : i18n.t(', açma süresi {v1} {v2} {t} s', { v1: tS(t), v2: t <= X.tA.t + 1e-9 ? '≤' : '>', t: nf(X.tA.t, 2) }), v5: sys === 'TT' ? PROT_CLAUSE.ttOcpd : PROT_CLAUSE.tnOcpd, v6: nf(end.Zs * (isFinite(X.Ia) ? X.Ia : 0), 0), v7: okO ? '≤' : '>', v8: nf(CMIN * X.U0, 0) }));
     if (okO && sys === 'TT' && X.metalLoop) { c3.status = 'unchecked'; hot(c3, i18n.t('TT: döngü empedansı kaynak verisinden türetildi, topraklayıcı dirençlerini içermez — Ze ölçülmeden denetlenemez')); }
     else if (okO && X.scMissing.length) { c3.status = 'unchecked'; hot(c3, i18n.t('Besleme kablosunun boyu / kesiti girilmemiş ({list}): Ik1 min olduğundan büyük — otomatik kesme denetlenemedi', { list: X.scMissing.join(', ') })); }
     else if (okO) c3.status = 'ok';
@@ -486,6 +487,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
       c3.status = 'bad';
       hot(c3, i18n.t('TT: KAK yok ve aşırı akım cihazıyla kesme sağlanmıyor (411.5.4) — KAK ekleyin'));
     } else c3.status = 'bad';
+    if (c3.status === 'bad' && isFinite(X.Ia) && X.Ia > 0 && end.Zs * X.Ia <= X.U0 + 1e-9) c3.lines.push(i18n.t('Sınıra yakın: cmin olmadan Zs·Ia = {v1} V ≤ U0 = {u0} V — PANO yöntemi (cmin\'siz) otomatik kesmeyi "uygun" gösterir', { v1: nf(end.Zs * X.Ia, 1), u0: nf(X.U0, 0) }));
   }
   if (X.noL && c3.status === 'ok' && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, t('Hat boyu girilmedi: otomatik kesme denetlenemedi')); }
   if (X.In == null && X.miss.length && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, missLine(X)); }
@@ -765,7 +767,7 @@ const SEL_RANK = { yok: 0, 'kısmi?': 1, kısmi: 1, tam: 2 };
 const pairVerdict = (e) => ({ level: e.level, Is: e.Is, text: pairText(e), textOut: pairText(e, { out: true }), ...(e.confirm?.length ? { confirm: true } : {}) });
 function sameVerdict(e, up, down, Ikmax) {
   const s = e.level === 'bilinmiyor' ? null : selectivity(up, down, Ikmax);
-  return s && SEL_RANK[s.level] < SEL_RANK[e.level] ? { level: s.level === 'kısmi?' ? 'kısmi' : s.level, Is: s.Is, text: levelText(s), textOut: levelTextOut(s) } : pairVerdict(e);
+  return s && SEL_RANK[s.level] < SEL_RANK[e.level] ? { level: s.level === 'kısmi?' ? 'kısmi' : s.level, Is: s.Is, text: levelText(s), textOut: levelTextOut(s), ...(s.confirm?.length ? { confirm: true } : {}) } : pairVerdict(e);
 }
 /** Seçicilik özeti (TCC bantları, IEC 60898-1 / 60947-2 modelleri): ana şalter ↔ devre, üst çıkış ↔ tali ana şalter */
 export function selectivitySummary(list, res, sc, rows, opts = {}) {
@@ -775,7 +777,7 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
   for (const p of list) {
     const r = res.get(p.name);
     if (!r?.main) continue;
-    const upDev = tccFromLegacy(mainDeviceSel(p, r.main));
+    const upSel = mainSelDevice(p, r.main, opts.catalog), upDev = tccFromLegacy(upSel);
     const B = scBus.get(`P:${p.name}`);
     const Ikmax = ikMaxOf(B, r);
     for (const row of r.rows) {
@@ -784,8 +786,8 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
       const down = selDeviceOf({ ...row, In: dr?.In ?? row.InUsed }, { catalog: opts.catalog, In: dr?.In ?? row.InUsed });
       if (!down) continue;
       let e;
-      try { e = evaluatePair(upDev, down, { Ikmax, n: 200 }); } catch { continue; }
-      out.push({ pano: p.name, up: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev) }), upOut: tOut('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev, OUT) }), down: `${row.no} ${deviceLabel(down)}`, downOut: `${row.no} ${deviceLabel(down, OUT)}`, no: String(row.no), Ikmax, ...(row.tcc || row.catalogId ? pairVerdict(e) : sameVerdict(e, mainDeviceSel(p, r.main), rowDeviceSel({ ...row, InUsed: dr?.In ?? row.InUsed, In: dr?.In ?? row.InUsed }), Ikmax)) });
+      try { e = evaluatePair(upDev, down, { Ikmax }); } catch { continue; }
+      out.push({ pano: p.name, up: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev) }), upOut: tOut('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev, OUT) }), down: `${row.no} ${deviceLabel(down)}`, downOut: `${row.no} ${deviceLabel(down, OUT)}`, no: String(row.no), Ikmax, ...sameVerdict(e, upSel, rowSelDevice({ ...row, InUsed: dr?.In ?? row.InUsed, In: dr?.In ?? row.InUsed }, 'B', opts.catalog), Ikmax) });
     }
     // tali pano ana şalteri ↔ üst panodaki çıkış
     const par = p.parent && byName.get(p.parent);
@@ -793,11 +795,11 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
       const rp = res.get(par.name);
       const v = rp?.rows.find((x) => x.virtual && x.no === '→' + p.name);
       if (v?.InUsed) {
-        const up = selDeviceOf(v, { catalog: opts.catalog, In: v.InUsed });
-        const down = tccFromLegacy(mainDeviceSel(p, r.main));
+        const fr = feederRow(v, p), up = selDeviceOf(fr, { catalog: opts.catalog, In: v.InUsed });
+        const downSel = mainSelDevice(p, r.main, opts.catalog), down = tccFromLegacy(downSel);
         const Bp = scBus.get(`P:${p.name}`);
         const Ikc = ikMaxOf(Bp, r);
-        try { const e = evaluatePair(up, down, { Ikmax: Ikc, n: 200 }); out.push({ pano: par.name, up: t('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up) }), upOut: tOut('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up, OUT) }), down: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down) }), downOut: tOut('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down, OUT) }), no: '→' + p.name, Ikmax: Ikc, ...(v.tcc || v.catalogId ? pairVerdict(e) : sameVerdict(e, rowDeviceSel(v, 'C'), mainDeviceSel(p, r.main), Ikc)) }); } catch { /* yok say */ }
+        try { const e = evaluatePair(up, down, { Ikmax: Ikc }); out.push({ pano: par.name, up: t('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up) }), upOut: tOut('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up, OUT) }), down: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down) }), downOut: tOut('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down, OUT) }), no: '→' + p.name, Ikmax: Ikc, ...sameVerdict(e, rowSelDevice(fr, 'C', opts.catalog), downSel, Ikc) }); } catch { /* yok say */ }
       }
     }
   }

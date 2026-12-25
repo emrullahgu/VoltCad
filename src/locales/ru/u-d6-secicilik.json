@@ -8,5 +8,17 @@
   "Seçici olmayan çiftler": "Неселективные пары",
   "Kısmen seçici çiftler": "Частично селективные пары",
   "Seçiciliği değerlendirilemeyen çiftler": "Пары, селективность которых не удалось оценить",
-  "Tam seçici, ama kabuller doğrulanacak": "Полная селективность, но допущения нужно подтвердить"
+  "Tam seçici, ama kabuller doğrulanacak": "Полная селективность, но допущения нужно подтвердить",
+  "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "Уставка Ii не введена: {kabul}. Введите фактическую уставку выключателя; она может совпадать с принятым значением",
+  " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": " (характеристика {curve}: типовой верхний предел производителя {m}·In, подтвердите по данным производителя)",
+  "Sınıra yakın: cmin olmadan Zs·Ia = {v1} V ≤ U0 = {u0} V — PANO yöntemi (cmin'siz) otomatik kesmeyi \"uygun\" gösterir": "Близко к пределу: без cmin Zs·Ia = {v1} В ≤ U0 = {u0} В — метод PANO (без cmin) показывает автоматическое отключение как \"соответствует\"",
+  "BOYUTLANDIR ile denetleyin; hat boyunu kısaltın ya da PE / faz kesitini büyütün": "Проверьте в BOYUTLANDIR; сократите длину линии или увеличьте сечение PE / фазы",
+  "Otomatik kesme sınıra yakın: Zs·Ia = {v1} V ≤ U0 = {u0} V, ama cmin·U0 = {v2} V değerini aşıyor — cmin ile denetleyen BOYUTLANDIR bu devrede farklı (uygun değil) sonuç verebilir": "Автоматическое отключение близко к пределу: Zs·Ia = {v1} В ≤ U0 = {u0} В, но больше cmin·U0 = {v2} В — BOYUTLANDIR, проверяющий с cmin, может дать для этой цепи другой результат (не соответствует)",
+  "Ani açma sınırlarını üretici verisinden doğrulayın": "Подтвердите пределы мгновенного срабатывания по данным производителя",
+  "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In tipik üretici değeridir, üretici verisiyle doğrulayın": "Характеристика {curve} не определена в IEC 60898-1: верхний предел мгновенного срабатывания {m}·In — типовое значение производителя, подтвердите по его данным",
+  " — katalog / TCC kaydıyla: {list}": " — по записи каталога / TCC: {list}",
+  "{c}: ani açma aralığı tipik üretici değeri": "{c}: диапазон мгновенного срабатывания — типовое значение производителя",
+  "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "Диапазон мгновенного срабатывания — типовое значение производителя ({curve}: {m1}…{m2}·In); остальные точки по IEC 60898-1, пункт 8.6.1",
+  "tipik aralık": "типовой диапазон",
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "; для селективности в качестве вышестоящего аппарата не менее {a} А"
 }

@@ -34,9 +34,10 @@ import { topology, feedPath, NORMAL_MODE } from './opmodes.js';
 import { solveMode, normalizeSc } from './shortcircuit.js';
 import { netLabel } from './model.js';
 import { panelTopology } from '../netgraph.js';
-import { computeProject, mainDeviceSel } from '../panel.js';
+import { computeProject, mainDeviceSel, mainOwnDevice } from '../panel.js';
+import { rowOwnDevice } from '../selectivity.js';
 import { CMIN } from '../ampacity.js';
-import { tripModel, normalizeTccDevice, tccFromLegacy, tccFromCatalog, deviceLabel } from '../tcc/devices.js';
+import { tripModel, normalizeTccDevice, tccFromLegacy, deviceLabel } from '../tcc/devices.js';
 import { evaluatePair, pairText } from '../tcc/coord.js';
 import { selDeviceOf } from './dimension.js';
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
@@ -151,7 +152,7 @@ export function deviceResolver(project, { catalog = null, overrides = null, tcc 
     // besleme döngüsü (computeProject hata verir): döngüdeki panolar dışarıda bırakılarak yeniden hesaplanır
     try { const cyc = panelTopology(list).inCycle; res = computeProject(list.filter((pn) => !cyc.has(pn?.name)), project?.source || null); } catch { res = null; }
   }
-  const cat = (id) => { if (!id || typeof catalog !== 'function') return null; try { return catalog(id) || null; } catch { return null; } };
+  const own = (row, In) => (row.tcc ? t('satır TCC kaydı') : rowOwnDevice(row, catalog, In) ? t('katalog') : t('standart model'));
   const cache = new Map();
   const resolve = (id) => {
     const ov = overrides?.[id];
@@ -168,8 +169,7 @@ export function deviceResolver(project, { catalog = null, overrides = null, tcc 
       const pn = byName.get(m[1]);
       const In = pos(res?.get(m[1])?.main) ?? pos(pn?.mainIn);
       if (!pn || !In) return { dev: null, source: t('yok'), note: t('ana şalter anma akımı yok') };
-      const rec = cat(pn.mainCatalogId);
-      const d = rec ? tccFromCatalog(rec, In) : null;
+      const d = mainOwnDevice(pn, In, catalog);
       if (d) return { dev: d, source: t('katalog') };
       return { dev: tccFromLegacy(mainDeviceSel(pn, In)), source: t('standart model') };
     }
@@ -182,7 +182,7 @@ export function deviceResolver(project, { catalog = null, overrides = null, tcc 
       const In = pos(row?.InUsed) ?? pos(row?.In);
       if (!row || !In) return { dev: null, source: t('yok'), note: t('besleme şalteri anma akımı yok') };
       const d = selDeviceOf(row, { catalog, In });
-      return d ? { dev: d, source: row.tcc ? t('satır TCC kaydı') : row.catalogId && cat(row.catalogId) ? t('katalog') : t('standart model') } : { dev: null, source: t('yok') };
+      return d ? { dev: d, source: own(row, In) } : { dev: null, source: t('yok') };
     }
     m = /^B:(.+)\/([^/]+)$/.exec(id);
     if (m && byName.has(m[1])) {
@@ -190,7 +190,7 @@ export function deviceResolver(project, { catalog = null, overrides = null, tcc 
       const In = pos(row?.InUsed) ?? pos(row?.In);
       if (!row || !In) return { dev: null, source: t('yok'), note: t('devre şalteri anma akımı yok') };
       const d = selDeviceOf(row, { catalog, In });
-      return d ? { dev: d, source: row.tcc ? t('satır TCC kaydı') : row.catalogId && cat(row.catalogId) ? t('katalog') : t('standart model') } : { dev: null, source: t('yok') };
+      return d ? { dev: d, source: own(row, In) } : { dev: null, source: t('yok') };
     }
     return { dev: null, source: t('yok'), note: t('cihaz atanmamış (kaynak giriş / kuplaj şalteri)') };
   };

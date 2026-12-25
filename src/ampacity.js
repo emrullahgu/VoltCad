@@ -8,6 +8,7 @@
 // Yüklü iletken sayısı: 1F → 2, 3F → 3.
 // Alüminyum iletken ve 60 °C kauçuk yalıtımlı (H05RN-F / H07RN-F) kablolarda IEC tablosu kullanılmaz: Iz elle girilmelidir.
 // Not: D1/D2 ve F değerleri kullanıma almadan önce standardın geçerli baskısıyla bir kez karşılaştırılmalıdır.
+import P from '../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { t, tOut } from './i18n.js';
 import { given } from './verdict.js';
 
@@ -163,8 +164,10 @@ export function minSectionForIn(In, o = {}) {
 }
 
 // ---- TN sisteminde otomatik kesme (IEC 60364-4-41, 411.4.4): Zs · Ia ≤ U0 ----
-// MCB ani açma eşiği (IEC 60898-1 üst sınır): B 5·In, C 10·In, D 20·In; K ve Z tipik üretici üst sınırı
-export const MAGNETIC = { B: 5, C: 10, D: 20, K: 14, Z: 3 };
+// MCB ani açma eşiği (IEC 60898-1 üst sınır): B 5·In, C 10·In, D 20·In; K ve Z tipik üretici üst sınırı (tek kaynak: data/tcc/tolerance-presets.json)
+export const MAGNETIC = Object.fromEntries(Object.entries(P.mcb.mag).map(([k, m]) => [k, m[1]]));
+/** IEC 60898-1'de tanımlı olmayan eğriler: ani açma aralığı yalnız tipik üretici değeridir */
+export const typicalCurve = (c) => c === 'K' || c === 'Z';
 /**
  * Sıcak iletken payı c (IEC 60909-0: 1 + 0,004·(θ − 20)): PVC ve 60 °C kauçukta ~70 °C → 1,2; XLPE/EPR'de 90 °C → 1,28.
  * ins: insulationOf sonucu. Bütün döngü empedansı hesapları (pano satırı, besleme, BOYUTLANDIR) bunu kullanır.

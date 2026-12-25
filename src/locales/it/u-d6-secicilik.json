@@ -8,5 +8,17 @@
   "Seçici olmayan çiftler": "Coppie non selettive",
   "Kısmen seçici çiftler": "Coppie parzialmente selettive",
   "Seçiciliği değerlendirilemeyen çiftler": "Coppie la cui selettività non è valutabile",
-  "Tam seçici, ama kabuller doğrulanacak": "Selettività totale, ma ipotesi da confermare"
+  "Tam seçici, ama kabuller doğrulanacak": "Selettività totale, ma ipotesi da confermare",
+  "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "Regolazione Ii non inserita: {kabul}. Inserire la regolazione reale dell'interruttore; può coincidere con il valore assunto",
+  " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": " (curva {curve}: limite superiore tipico del costruttore {m}·In, confermare con i dati del costruttore)",
+  "Sınıra yakın: cmin olmadan Zs·Ia = {v1} V ≤ U0 = {u0} V — PANO yöntemi (cmin'siz) otomatik kesmeyi \"uygun\" gösterir": "Vicino al limite: senza cmin, Zs·Ia = {v1} V ≤ U0 = {u0} V — il metodo di PANO (senza cmin) indica l'interruzione automatica come \"conforme\"",
+  "BOYUTLANDIR ile denetleyin; hat boyunu kısaltın ya da PE / faz kesitini büyütün": "Verificare con BOYUTLANDIR; accorciare la linea o aumentare la sezione PE / fase",
+  "Otomatik kesme sınıra yakın: Zs·Ia = {v1} V ≤ U0 = {u0} V, ama cmin·U0 = {v2} V değerini aşıyor — cmin ile denetleyen BOYUTLANDIR bu devrede farklı (uygun değil) sonuç verebilir": "Interruzione automatica vicina al limite: Zs·Ia = {v1} V ≤ U0 = {u0} V, ma supera cmin·U0 = {v2} V — BOYUTLANDIR, che verifica con cmin, può dare un risultato diverso (non conforme) per questo circuito",
+  "Ani açma sınırlarını üretici verisinden doğrulayın": "Confermare i limiti di intervento istantaneo con i dati del costruttore",
+  "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In tipik üretici değeridir, üretici verisiyle doğrulayın": "La curva {curve} non è definita nella IEC 60898-1: il limite superiore di intervento istantaneo {m}·In è un valore tipico del costruttore, confermare con i suoi dati",
+  " — katalog / TCC kaydıyla: {list}": " — con la scheda di catalogo / TCC: {list}",
+  "{c}: ani açma aralığı tipik üretici değeri": "{c}: il campo di intervento istantaneo è un valore tipico del costruttore",
+  "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "Il campo di intervento istantaneo è un valore tipico del costruttore ({curve}: {m1}…{m2}·In); gli altri punti secondo IEC 60898-1, punto 8.6.1",
+  "tipik aralık": "campo tipico",
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "; per la selettività come dispositivo a monte, minimo {a} A"
 }

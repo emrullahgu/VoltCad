@@ -3085,7 +3085,7 @@
   "Açma eğrisi girilmedi: otomatik kesme denetlenemedi": "트립 곡선이 입력되지 않았습니다: 자동 차단을 검증할 수 없습니다",
   "KAK IΔn (mA) girilmedi ya da geçersiz": "RCD IΔn (mA) 값이 누락되었거나 유효하지 않습니다",
   "Reaktans x′ ya da PE kesiti geçersiz — denetlenemedi": "리액턴스 x′ 또는 PE 단면적이 유효하지 않습니다 — 검증하지 못했습니다",
-  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, Z)": "이 트립 곡선의 순시 트립 상한값을 알 수 없습니다 (B, C, D, Z만 해당)",
+  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, K, Z)": "이 트립 곡선의 순시 트립 상한값을 알 수 없습니다 (B, C, D, K, Z만 해당)",
   "reaktans x′ ya da PE kesiti geçersiz": "리액턴스 x′ 또는 PE 단면적이 유효하지 않습니다",
   "reaktans x′ geçersiz": "리액턴스 x′가 유효하지 않습니다",
   "PE kesiti geçersiz": "PE 단면적이 유효하지 않습니다",

@@ -3084,7 +3084,7 @@
   "Açma eğrisi girilmedi: otomatik kesme denetlenemedi": "トリップ曲線が未入力です: 電源の自動遮断を検証できませんでした",
   "KAK IΔn (mA) girilmedi ya da geçersiz": "RCD の IΔn (mA) が未入力または無効です",
   "Reaktans x′ ya da PE kesiti geçersiz — denetlenemedi": "リアクタンス x′ または PE 導体の断面積が無効です — 検証できませんでした",
-  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, Z)": "トリップ曲線の瞬時引外し電流の上限値が不明です (B, C, D, Z のみ)",
+  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, K, Z)": "トリップ曲線の瞬時引外し電流の上限値が不明です (B, C, D, K, Z のみ)",
   "reaktans x′ ya da PE kesiti geçersiz": "リアクタンス x′ または PE 導体の断面積が無効です",
   "reaktans x′ geçersiz": "リアクタンス x′ が無効です",
   "PE kesiti geçersiz": "PE 導体の断面積が無効です",

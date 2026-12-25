@@ -7,7 +7,7 @@
 // Çakışma 80 ms altındaysa (presets.study.tTableOnly) eğrilerle karar verilemez: üretici seçicilik tablosu gerekir
 // (akım sınırlayıcı kesicilerde dinamik davranış eğrilerde görünmez). Tablo satırı varsa sonuç tablodan alınır.
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
-import { tripModel, normalizeTccDevice, applySetting, stepsOf, assumedIi, SETTING_KEYS } from './devices.js';
+import { tripModel, normalizeTccDevice, applySetting, stepsOf, assumedIi, isTyp, SETTING_KEYS } from './devices.js';
 import { scanSelectivity } from './envelope.js';
 import { lookupSelectivity } from './tables.js';
 import { fuseFuseI2t } from './fuse.js';
@@ -23,7 +23,7 @@ const modelOf = (d) => (d && d.tmin && d.tmax && d.dev ? d : tripModel(d));
  * "Tam" sonucunun dayandığı, projede girilmemiş kabuller (kullanıcının doğrulaması gerekenler): [{k, I?}]
  *   upIi / downIi: kompakt şalterin Ii ayarı girilmemiş (üstte kabul edilen en küçük, altta en büyük değer, A);
  *   th: ısıl bölgenin ara biçimi (6·Ir süre bandı) proje kabulü — alt cihaz, üst cihazın alma akımının üstünde de gecikmeli açıyorsa sonucu etkiler;
- *   etu: elektronik birimin toleransları ön ayar
+ *   etu: elektronik birimin toleransları ön ayar; typ: K / Z eğrisinin ani açma aralığı tipik üretici değeri (c: cihazlar)
  */
 function assumptions(U, D) {
   const out = [], Ua = U.std && assumedIi(U.dev), Da = D.std && assumedIi(D.dev);
@@ -31,13 +31,15 @@ function assumptions(U, D) {
   if (Da) out.push({ k: 'downIi', I: Da[1] * D.dev.device.In });
   if (D.instI > U.pickLo && [U, D].some((m) => m.model === 'TM-60947' && m.std && !m.dev.parametric.t6)) out.push({ k: 'th' });
   if ([U, D].some((m) => m.model === 'ETU-LSIG' && !m.dev.curves.min.length && !m.dev.curves.max.length && !Object.keys(m.dev.parametric.tol).length)) out.push({ k: 'etu' });
+  const typ = [U, D].filter((m) => m.std && isTyp(m.dev)).map((m) => `${m.dev.device.curve}${m.dev.device.In}`);
+  if (typ.length) out.push({ k: 'typ', c: typ.join(', ') });
   return out;
 }
 /** Kabullerin metni (" — doğrulayın: …"); liste boşsa boş. tr: t (arayüz) / tOut (belge) */
 export function confirmText(list, tr) {
   if (!list?.length) return '';
   const I = (x) => Math.round(x.I);
-  return tr(N_(' — doğrulayın: {list}'), { list: list.map((x) => (x.k === 'upIi' ? tr(N_('üst cihazın Ii ayarı girilmemiş, {I} A kabul edildi'), { I: I(x) }) : x.k === 'downIi' ? tr(N_('alt cihazın Ii ayarı girilmemiş, {I} A kabul edildi'), { I: I(x) }) : x.k === 'th' ? tr(N_('kompakt şalterin ısıl eğrisi kabul (üretici eğrisi)')) : tr(N_('elektronik açma biriminin toleransları kabul (üretici beyanı)')))).join('; ') });
+  return tr(N_(' — doğrulayın: {list}'), { list: list.map((x) => (x.k === 'upIi' ? tr(N_('üst cihazın Ii ayarı girilmemiş, {I} A kabul edildi'), { I: I(x) }) : x.k === 'downIi' ? tr(N_('alt cihazın Ii ayarı girilmemiş, {I} A kabul edildi'), { I: I(x) }) : x.k === 'typ' ? tr(N_('{c}: ani açma aralığı tipik üretici değeri'), { c: x.c }) : x.k === 'th' ? tr(N_('kompakt şalterin ısıl eğrisi kabul (üretici eğrisi)')) : tr(N_('elektronik açma biriminin toleransları kabul (üretici beyanı)')))).join('; ') });
 }
 /** Ani açma bölgeleri ayrık değil: gerekçe metni */
 export const instantText = (down, up, tr) => tr(N_('seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A'), { down: Math.round(down), up: Math.round(up) });

@@ -3271,7 +3271,7 @@
   "Açma eğrisi girilmedi: otomatik kesme denetlenemedi": "Courbe de déclenchement non renseignée: impossible de vérifier la coupure automatique",
   "KAK IΔn (mA) girilmedi ya da geçersiz": "IΔn (mA) du DDR manquant ou non valide",
   "Reaktans x′ ya da PE kesiti geçersiz — denetlenemedi": "Réactance x′ ou section du conducteur PE non valide — vérification impossible",
-  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, Z)": "seuil supérieur de déclenchement instantané inconnu pour cette courbe (B, C, D, Z uniquement)",
+  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, K, Z)": "seuil supérieur de déclenchement instantané inconnu pour cette courbe (B, C, D, K, Z uniquement)",
   "reaktans x′ ya da PE kesiti geçersiz": "réactance x′ ou section du conducteur PE non valide",
   "reaktans x′ geçersiz": "réactance x′ non valide",
   "PE kesiti geçersiz": "section du conducteur PE non valide",

@@ -8,5 +8,17 @@
   "Seçici olmayan çiftler": "Paires non sélectives",
   "Kısmen seçici çiftler": "Paires partiellement sélectives",
   "Seçiciliği değerlendirilemeyen çiftler": "Paires dont la sélectivité n’a pas pu être évaluée",
-  "Tam seçici, ama kabuller doğrulanacak": "Sélectivité totale, mais hypothèses à confirmer"
+  "Tam seçici, ama kabuller doğrulanacak": "Sélectivité totale, mais hypothèses à confirmer",
+  "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "Réglage Ii non saisi : {kabul}. Saisissez le réglage réel du disjoncteur ; il peut être égal à la valeur supposée",
+  " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": " (courbe {curve} : limite supérieure typique du fabricant {m}·In, à confirmer avec les données du fabricant)",
+  "Sınıra yakın: cmin olmadan Zs·Ia = {v1} V ≤ U0 = {u0} V — PANO yöntemi (cmin'siz) otomatik kesmeyi \"uygun\" gösterir": "Proche de la limite : sans cmin, Zs·Ia = {v1} V ≤ U0 = {u0} V — la méthode de PANO (sans cmin) affiche la coupure automatique comme \"conforme\"",
+  "BOYUTLANDIR ile denetleyin; hat boyunu kısaltın ya da PE / faz kesitini büyütün": "Vérifiez avec BOYUTLANDIR ; raccourcissez la ligne ou augmentez la section PE / phase",
+  "Otomatik kesme sınıra yakın: Zs·Ia = {v1} V ≤ U0 = {u0} V, ama cmin·U0 = {v2} V değerini aşıyor — cmin ile denetleyen BOYUTLANDIR bu devrede farklı (uygun değil) sonuç verebilir": "Coupure automatique proche de la limite : Zs·Ia = {v1} V ≤ U0 = {u0} V, mais supérieur à cmin·U0 = {v2} V — BOYUTLANDIR, qui vérifie avec cmin, peut donner un résultat différent (non conforme) pour ce circuit",
+  "Ani açma sınırlarını üretici verisinden doğrulayın": "Confirmez les limites de déclenchement instantané avec les données du fabricant",
+  "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In tipik üretici değeridir, üretici verisiyle doğrulayın": "La courbe {curve} n’est pas définie dans l’IEC 60898-1 : la limite supérieure de déclenchement instantané {m}·In est une valeur typique du fabricant, à confirmer avec ses données",
+  " — katalog / TCC kaydıyla: {list}": " — selon la fiche catalogue / TCC : {list}",
+  "{c}: ani açma aralığı tipik üretici değeri": "{c} : la plage de déclenchement instantané est une valeur typique du fabricant",
+  "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "La plage de déclenchement instantané est une valeur typique du fabricant ({curve} : {m1}…{m2}·In) ; autres points selon l’IEC 60898-1, article 8.6.1",
+  "tipik aralık": "plage typique",
+  "; seçicilikte üst cihaz olarak en düşük {a} A": " ; pour la sélectivité en tant qu’appareil amont, minimum {a} A"
 }

@@ -8,5 +8,17 @@
   "Seçici olmayan çiftler": "أزواج غير انتقائية",
   "Kısmen seçici çiftler": "أزواج انتقائية جزئيًا",
   "Seçiciliği değerlendirilemeyen çiftler": "أزواج تعذّر تقييم انتقائيتها",
-  "Tam seçici, ama kabuller doğrulanacak": "انتقائية كاملة، لكن يجب تأكيد الافتراضات"
+  "Tam seçici, ama kabuller doğrulanacak": "انتقائية كاملة، لكن يجب تأكيد الافتراضات",
+  "Ii ayarı girilmedi: {kabul}. Şalterin gerçek ayarını yazın; kabul edilen değerle aynı da olabilir": "لم يُدخل ضبط Ii: {kabul}. اكتب الضبط الفعلي للقاطع؛ ويمكن أن يساوي القيمة المفترضة",
+  " ({curve} eğrisi: tipik üretici üst sınırı {m}·In, üretici verisiyle doğrulayın)": " (المنحنى {curve}: الحد الأعلى النموذجي للشركة المصنعة {m}·In، أكّده ببيانات الشركة المصنعة)",
+  "Sınıra yakın: cmin olmadan Zs·Ia = {v1} V ≤ U0 = {u0} V — PANO yöntemi (cmin'siz) otomatik kesmeyi \"uygun\" gösterir": "قريب من الحد: دون cmin يكون Zs·Ia = {v1} V ≤ U0 = {u0} V — طريقة PANO (دون cmin) تُظهر الفصل التلقائي \"مطابقًا\"",
+  "BOYUTLANDIR ile denetleyin; hat boyunu kısaltın ya da PE / faz kesitini büyütün": "تحقّق باستخدام BOYUTLANDIR؛ قصّر الخط أو زد مقطع PE / الطور",
+  "Otomatik kesme sınıra yakın: Zs·Ia = {v1} V ≤ U0 = {u0} V, ama cmin·U0 = {v2} V değerini aşıyor — cmin ile denetleyen BOYUTLANDIR bu devrede farklı (uygun değil) sonuç verebilir": "الفصل التلقائي قريب من الحد: Zs·Ia = {v1} V ≤ U0 = {u0} V لكنه يتجاوز cmin·U0 = {v2} V — قد يعطي BOYUTLANDIR الذي يتحقق باستخدام cmin نتيجة مختلفة (غير مطابق) لهذه الدارة",
+  "Ani açma sınırlarını üretici verisinden doğrulayın": "أكّد حدود الفصل اللحظي من بيانات الشركة المصنعة",
+  "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In tipik üretici değeridir, üretici verisiyle doğrulayın": "المنحنى {curve} غير معرّف في IEC 60898-1: الحد الأعلى للفصل اللحظي {m}·In قيمة نموذجية للشركة المصنعة، أكّدها ببياناتها",
+  " — katalog / TCC kaydıyla: {list}": " — وفق سجل الكتالوج / TCC: {list}",
+  "{c}: ani açma aralığı tipik üretici değeri": "{c}: نطاق الفصل اللحظي قيمة نموذجية للشركة المصنعة",
+  "Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1": "نطاق الفصل اللحظي قيمة نموذجية للشركة المصنعة ({curve}: {m1}…{m2}·In)؛ النقاط الأخرى وفق IEC 60898-1 البند 8.6.1",
+  "tipik aralık": "نطاق نموذجي",
+  "; seçicilikte üst cihaz olarak en düşük {a} A": "؛ في الانتقائية كجهاز أعلى، الحد الأدنى {a} A"
 }

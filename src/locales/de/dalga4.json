@@ -3178,7 +3178,7 @@
   "Açma eğrisi girilmedi: otomatik kesme denetlenemedi": "Auslösekennlinie nicht eingegeben: Automatische Abschaltung konnte nicht geprüft werden",
   "KAK IΔn (mA) girilmedi ya da geçersiz": "RCD IΔn (mA) fehlt oder ist ungültig",
   "Reaktans x′ ya da PE kesiti geçersiz — denetlenemedi": "Reaktanz x′ oder PE-Querschnitt ungültig — nicht prüfbar",
-  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, Z)": "Obere Grenze der Schnellauslösung für diese Auslösekennlinie unbekannt (nur B, C, D, Z)",
+  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, K, Z)": "Obere Grenze der Schnellauslösung für diese Auslösekennlinie unbekannt (nur B, C, D, K, Z)",
   "reaktans x′ ya da PE kesiti geçersiz": "Reaktanz x′ oder PE-Querschnitt ungültig",
   "reaktans x′ geçersiz": "Reaktanz x′ ungültig",
   "PE kesiti geçersiz": "PE-Querschnitt ungültig",

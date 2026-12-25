@@ -3364,7 +3364,7 @@
   "Açma eğrisi girilmedi: otomatik kesme denetlenemedi": "Время-токовая характеристика не задана: не удалось проверить автоматическое отключение питания",
   "KAK IΔn (mA) girilmedi ya da geçersiz": "Значение IΔn (mA) УДТ не задано или неверно",
   "Reaktans x′ ya da PE kesiti geçersiz — denetlenemedi": "Неверное значение реактивного сопротивления x′ или сечения PE — проверка не выполнена",
-  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, Z)": "верхний предел тока мгновенного срабатывания для этой характеристики неизвестен (только B, C, D, Z)",
+  "açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, K, Z)": "верхний предел тока мгновенного срабатывания для этой характеристики неизвестен (только B, C, D, K, Z)",
   "reaktans x′ ya da PE kesiti geçersiz": "неверное значение реактивного сопротивления x′ или сечения PE",
   "reaktans x′ geçersiz": "неверное значение реактивного сопротивления x′",
   "PE kesiti geçersiz": "неверное сечение PE",

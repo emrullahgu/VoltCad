@@ -26,6 +26,7 @@
 //   Sempatik açma (yönsüz koruma) göstergesi: dalın aşağısındaki eviricilerin Σ Ik sınırı > dal korumasının ani açma eşiği
 //       (feeder.Ii, yoksa eğri alt sınırı m·In — IEC 60898-1 ani açma bölgeleri B 3–5, C 5–10, D 10–20·In; alt sınır alınır).
 //       Σ Ik birkaç·In ise termik (dakika) bölgesindedir; arıza süresinde açma beklenmez, gösterge yalnız ani bölgeye bakar.
+import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import * as X from './cmatrix.js';
 import { buildLfNetwork, solveLoadFlow, summarize, normalizeLfSettings, pickMode, LF_SOLVERS, cableImpedance, X_DEFAULT } from './loadflow.js';
 import { topology } from './opmodes.js';
@@ -432,7 +433,7 @@ export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null,
 }
 
 /** IEC 60898-1 ani açma bölgelerinin ALT sınırı (×In): B 3–5, C 5–10, D 10–20 (K, Z üretici eğrileri için tipik alt değer) */
-export const INST_LOW = Object.freeze({ B: 3, C: 5, D: 10, K: 8, Z: 2 });
+export const INST_LOW = Object.freeze(Object.fromEntries(Object.entries(P.mcb.mag).map(([k, m]) => [k, m[0]])));
 /**
  * Besleme korumasının ani (manyetik / kısa gecikmeli) açma eşiği [A]: feeder.Ii (kullanıcı, A) > eğri alt sınırı·In.
  * Eğri girilmemişse C kabul edilir (panel.js sanal devre varsayılanı).
