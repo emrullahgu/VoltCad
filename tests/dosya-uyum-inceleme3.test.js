@@ -74,3 +74,22 @@ for (const s of SAVERS.filter((x) => x.id === 'dwg2000-js' || (x.id === 'dwg2000
     assert.equal([...n.items.values()].filter((i) => i.e.startPoint?.x === 77).length, 1);
   });
 }
+
+test('pafta yaması: bütün paftalar silinip yenileri konunca dosya baştan yazılmaz', () => {
+  const src = base([pafta('Layout1', [1, 2], 1), pafta('Layout2', [3], 2)]);
+  for (const f of [(d) => { d.layouts = [pafta('A3 Yatay', [7, 8, 9])]; }, (d) => { d.layouts = [pafta('A3', [7]), pafta('Layout1', [8, 9])]; }]) {
+    const d = open(src); f(d);
+    const t = save(d);
+    assert.equal(PW.lastPatchReport.mode, 'patch', PW.lastPatchReport.reason);
+    assert.deepEqual(audit(t, audit(src)), []);
+    assert.deepEqual(ozet(open(t)), ozet(d));
+  }
+});
+
+test('pafta yaması: silinen paftanın adını alan paftada çizim sırası korunur', () => {
+  const d = open(base([pafta('P0', [1, 2], 1), pafta('P1', [3], 2)]));
+  d.layouts.splice(1, 1); d.layouts[0].name = 'P1'; d.layouts[0].entities.reverse();
+  const t = save(d);
+  assert.equal(PW.lastPatchReport.mode, 'patch');
+  assert.deepEqual(ozet(open(t)), ['P1:2,1']);
+});

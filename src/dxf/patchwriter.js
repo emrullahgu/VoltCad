@@ -1474,7 +1474,8 @@ function patchCore(doc, P, ctx) {
     emitSrcRec(i);
   }
   // u2-10a: değişen / yeni pafta pencereleri, pencere katman geçersiz kılmaları, çizim sırası; silinen tutamaçların kalıntıları
-  const x2d = x2Diff(doc, LP?.ren.size && snap.x2 ? { ...snap.x2, order: new Map([...snap.x2.order].map(([k, v]) => [k.startsWith('l|') ? 'l|' + (up(LP.names.get(k.slice(2))) || k.slice(2)) : k, v])) } : snap.x2);
+  // adı değişen paftanın sırası yeni adıyla karşılaştırılır; o adı daha önce taşıyan (silinen, adı değişen) paftanınki karışmaz
+  const x2d = x2Diff(doc, LP?.ren.size && snap.x2 ? { ...snap.x2, order: new Map([...[...snap.x2.order].filter(([k]) => !(k.startsWith('l|') && (LP.ren.has(k.slice(2)) || LP.names.has(k.slice(2))))), ...[...LP.ren].map(([nu, n]) => ['l|' + nu, snap.x2.order.get('l|' + n)]).filter(([, v]) => v)]) } : snap.x2);
   const x2Refs = () => S.recs.some((r) => { // silinen nesneye sıra tablosu, pencere ya da dinamik blok nesnesi başvuruyor mu (yoksa çıktı yeniden ayrıştırılmaz)
     if (!r.h || deleted.has(r.h) || !(r.type === 'SORTENTSTABLE' || r.type === 'VIEWPORT' || isDynParam(r.type))) return false;
     for (let k = r.s + 1; k < r.e; k++) if (isPointerCode(S.code[k]) && deleted.has(normH(S.vl[k]))) return true;

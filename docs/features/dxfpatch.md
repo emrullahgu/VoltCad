@@ -47,7 +47,7 @@ Aşağıdaki durumlarda eski yol kullanılır: çizim şablondan baştan yazıl�
 - Kaynak yok. Örnek: yeni çizim, `.vcad` ya da DWG'den açılan çizim.
 - Kaynak 96 M karakterden büyük, ikili DXF ya da R12.
 - `DXFPATCH = 0` ya da `DXFPASS = 0`.
-- Pafta değişikliği kaynağa güvenle işlenemedi. Olağan pafta ekleme, silme ve yeniden adlandırma yamayla yazılır (`src/dxf/patchlayouts.js`).
+- Pafta değişikliği kaynağa güvenle işlenemedi. Olağan pafta ekleme, silme ve yeniden adlandırma yamayla yazılır (`src/dxf/patchlayouts.js`). Bütün paftalar silinip yenileri konursa ilk yeni pafta etkin paftanın kaydını devralır.
 - Yama sırasında hata oldu.
 
 Bu durumda, kaynak yoksa ileti verilmez. Diğer durumlarda kullanıcıya nedeni bildirilir.
