@@ -133,8 +133,9 @@ sütunları — Dalga 3 formül katmanı, `docs/features/formula.md`). Düzenlen
 - Nesne kaynağı etkin alanı (model ya da açık pafta) gösterir; pano devreleri ve katalog proje düzeyindedir.
 - Tür alanları ilk nesnenin Hızlı Özellikler alan listesinden gelir; biçimli MTEXT metni salt okunurdur (`qprops` kuralı).
 - Eksik öznitelik oluşturulmaz; blok tanımı / ATTDEF değiştirilmez. Nesne ekleme / silme ızgaradan yapılmaz.
-- Hücreye `=` ile yazılan formüller ve hesap sütunları XLSX'e formül olarak yazılır ([formula](formula.md)). XLSX okumada
-  formülün son hesaplanan değeri okunur (`readXlsx`).
+- Hücreye `=` ile yazılan formüller ve hesap sütunları XLSX'e formül olarak yazılır. Dışa aktarılmayan sütuna ya da
+  bütün sütuna başvuran ve VoltCAD işlevi kullanan formüllerin yalnız değeri yazılır ([formula](formula.md)). XLSX
+  okumada formülün son hesaplanan değeri okunur (`readXlsx`).
 - Pano devresi değişikliği sonrası pano sekmesi kendiliğinden yeniden çizilmeyebilir (sekme değiştirince güncellenir).
 - Sanal kaydırma sabit satır yüksekliği varsayar; çok satırlı metin tek satırda gösterilir (düzenleyici tek satır).
 - Örnek ve test verileri kurgusaldır; üretici kataloğu / fiyat verisi dağıtılmaz.
