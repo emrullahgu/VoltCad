@@ -6,9 +6,11 @@
 import { registerCommand, registerAction, registerMenuItem, registerNativeHook, getHost } from '../ext-api.js';
 import { scaleListOf, sanitizeList, isCustomList, parseScale, defaultName, scaleN, formatN, fmtNum, DEFAULT_SCALES } from '../scalelist.js';
 import { applyScaleList } from '../anno/scales.js'; // ek açıklamalı nesnelerin ölçek adları
-import { t, tn, parseNum } from '../i18n.js';
+import { t, tn, parseNum, decimalSep } from '../i18n.js';
 
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
+/** Girdi alanı değeri: parseNum'un okuduğu biçim (arayüz dilinin ondalık ayırıcısı, gruplamasız, tam duyarlık) */
+export const fmtInput = (v) => String(v).replace('.', decimalSep());
 const say = (m, bad = false) => { const H = getHost(); if (H?.app?.message) H.app.message(m, bad); else H?.toast?.(m, bad); };
 
 registerNativeHook({
@@ -63,7 +65,7 @@ export function scaleListDialog(H = getHost()) {
       const s = list[sel];
       info.textContent = s ? t('Seçili: {name} — {paper} kâğıt birimi = {drawing} çizim birimi · {s}', { name: s.name, paper: fmtNum(s.paper), drawing: fmtNum(s.drawing), s: formatN(scaleN(s)) }) : '';
     };
-    const load = () => { const s = list[sel]; if (!s) return; nameIn.value = s.name; paperIn.value = fmtNum(s.paper); drawIn.value = fmtNum(s.drawing); updForm(); };
+    const load = () => { const s = list[sel]; if (!s) return; nameIn.value = s.name; paperIn.value = fmtInput(s.paper); drawIn.value = fmtInput(s.drawing); updForm(); };
     box.addEventListener('change', () => { sel = +box.value; render(); load(); });
     [nameIn, paperIn, drawIn].forEach((el) => el.addEventListener('input', updForm));
     const add = () => {

@@ -8,6 +8,7 @@
 //   - Pano talebi = Σ sınıf talepleri (isteğe bağlı olarak × ks). Profil seçilmemişse panel.js eski yolu (Pt = Pk · ks) kullanır.
 // Katsayılar mühendislik varsayımıdır: yönetmelik/standart değerleri kullanıcı tarafından yürürlükteki metinden doğrulanmalıdır.
 import { kindOf } from './panel.js';
+import { foldDesc, demandClassFromText, isSpareText } from './loadwords.js';
 import { selectTransformer } from './net/sources.js';
 import TR_PROFILE from '../data/demand/tr-ic-tesisler.json' with { type: 'json' };
 import GENERIC_PROFILE from '../data/demand/genel-sabit.json' with { type: 'json' };
@@ -51,19 +52,20 @@ const fmt = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—'
 const fmtOut = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 // ---------------- Sınıflandırma ----------------
+// Katlanmış metinde (foldDesc) aranır; öbür dillerin sözcükleri loadwords.js'te
 const RX = [
   ['yedek', /\b(yedek|rezerv|spare)\b|^yedek/],
-  ['asansor', /asansör|asansor|yürüyen merdiven|yuruyen merdiven|lift\b/],
-  ['mutfak', /mutfak|fırın|firin|ocak|bulaşık|bulasik|davlumbaz|kuzine|set üstü|set ustu|mikrodalga/],
-  ['hvac', /klima|split|\bvrf\b|\bvrv\b|chiller|fan ?coil|fancoil|iklimlendir|havalandırma|havalandirma|\bhvac\b|ısı pompası|isi pompasi|klima santrali|\bkst\b/],
-  ['isitma', /ısıtıcı|isitici|ısıtma|isitma|kombi|termosifon|şofben|sofben|boyler|rezistans|radyatör|radyator|kazan\b|elektrikli ısıt/],
+  ['asansor', /asansor|yuruyen merdiven|lift\b/],
+  ['mutfak', /mutfak|firin|ocak|bulasik|davlumbaz|kuzine|set ustu|mikrodalga/],
+  ['hvac', /klima|split|\bvrf\b|\bvrv\b|chiller|fan ?coil|fancoil|iklimlendir|havalandirma|\bhvac\b|isi pompasi|klima santrali|\bkst\b/],
+  ['isitma', /isitici|isitma|kombi|termosifon|sofben|boyler|rezistans|radyator|kazan(i|\b)|elektrikli isit/],
   ['konut', /\bdaire\b|konut|mesken/],
 ];
 /** Priz devresinde cihaz adı sayılan sözcükler (yer adları — mutfak, asansör, kazan dairesi, daire — sayılmaz) */
 const RX_EQUIP = [
-  ['mutfak', /fırın|firin|ocak|bulaşık|bulasik|davlumbaz|kuzine|set üstü|set ustu|mikrodalga/],
+  ['mutfak', /firin|ocak|bulasik|davlumbaz|kuzine|set ustu|mikrodalga/],
   ['hvac', RX[3][1]],
-  ['isitma', /ısıtıcı|isitici|kombi|termosifon|şofben|sofben|boyler|rezistans|radyatör|radyator|elektrikli ısıt/],
+  ['isitma', /isitici|kombi|termosifon|sofben|boyler|rezistans|radyator|elektrikli isit/],
 ];
 /**
  * Devre satırının yük sınıfı. Öncelik: tali besleme → satırdaki loadClass → pano sınıfı (opts.panelClass) →
@@ -76,7 +78,7 @@ export function classify(row, opts = {}) {
   if (row.virtual) return 'tali';
   if (isClass(row.loadClass) && row.loadClass !== 'tali') return row.loadClass;
   if (isClass(opts.panelClass) && opts.panelClass !== 'tali') return opts.panelClass;
-  const d = String(row.desc || '').toLocaleLowerCase('tr');
+  const d = foldDesc(row.desc);
   const k = row.kind && ['aydinlatma', 'priz', 'motor', 'diger'].includes(row.kind) ? row.kind : kindOf(row);
   // Aydınlatma/priz devrelerinde yer adları (mutfak, asansör, kazan dairesi, daire) sınıfı değiştirmez:
   // "Mutfak aydınlatma" ve "Asansör kabin aydınlatması" aydınlatma, "Mutfak priz" priz kalır.
@@ -84,10 +86,11 @@ export function classify(row, opts = {}) {
   if (k === 'aydinlatma' || k === 'priz') {
     if (RX[0][1].test(d)) return 'yedek';
     if (k === 'priz') for (const [cls, rx] of RX_EQUIP) if (rx.test(d)) return cls;
-    return k;
+    return (k === 'priz' && demandClassFromText(d, true)) || k;
   }
   for (const [cls, rx] of RX) if (rx.test(d)) return cls;
-  return k === 'motor' ? k : 'diger';
+  if (isSpareText(d)) return 'yedek';
+  return demandClassFromText(d) || (k === 'motor' ? k : 'diger');
 }
 
 // ---------------- Kademe metni ----------------

@@ -52,6 +52,10 @@ LISP: `(vc:demand)` → bina talebi [kW]; `(vc:demand "TP-1")` → pano talebi [
    yedek, daire/konut).
 6. `panel.js` devre türü motor ise `motor`; geri kalanı `diger`.
 
+Tür boşken (`kind` seçilmemiş) açıklamadaki priz, aydınlatma ve motor sözcükleri 13 arayüz dilinde tanınır; büyük/küçük harf,
+aksan ve ı/i farkı önemsizdir ("PRIZ", "Socket outlet", "Außensteckdose"). Açıklamada iki tür geçiyorsa koruması sıkı olan alınır:
+"Aydınlatma ve priz" priz devresidir (30 mA KAK aranır). Sözcükler `src/loadwords.js` içindedir.
+
 ### Kural yöntemleri
 
 Kural biçimi: `{method, factor?, steps?: [{upTo, factor}], basis?: 'kW'|'kVA', largest?, note?}`. `upTo: null`

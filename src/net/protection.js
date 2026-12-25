@@ -19,6 +19,7 @@
 // Madde numaraları standardın baskısına göre değişebilir; "(doğrulanmalı)" ile işaretli olanlar kullanılan baskıda kontrol edilmelidir.
 // Standart metni kopyalanmamıştır; tablolar sayısal değer olarak yeniden yazılmıştır.
 import { lowerFirst, t, numLocale, getLang } from '../i18n.js';
+import { foldDesc, isLightText, loadTypeText, LED_RX } from '../loadwords.js';
 
 export const PROT_VERSION = 1;
 
@@ -129,16 +130,16 @@ export const LOAD_TYPES = {
 export function loadTypeOf(row) {
   if (row?.loadType && LOAD_TYPES[row.loadType]) return row.loadType;
   const raw = String(row?.desc || '');
-  const d = raw.toLocaleLowerCase('tr');
+  const d = foldDesc(raw), other = (k) => loadTypeText(k, d); // other: Türkçe dışındaki diller
   // "sürücü" tek başına LED sürücüsünü de anlatır (elektronik yük): aydınlatma bağlamında frekans çevirici sayılmaz
-  const ledDrv = /led|aydınlatma|aydinlatma|armatür|armatur/.test(d);
-  if (/frekans|inverter|invertör|invertor|vfd|hız kontrol|hiz kontrol|soft ?start/.test(d) || (/sürücü|surucu/.test(d) && !ledDrv)) return 'vfd';
+  const ledDrv = isLightText(d);
+  if (/frekans|inverter|invertor|vfd|hiz kontrol|soft ?start/.test(d) || (/surucu/.test(d) && !ledDrv) || other('vfd')) return 'vfd';
   // "ev" Türkçede konut demektir: elektrikli araç kısaltması yalnız büyük harfle yazılmış ayrı sözcük "EV" olarak tanınır
   // (tümü büyük harfli açıklamada "EV PRİZ" konut anlamında olabileceğinden tanınmaz)
-  if (/şarj|sarj|elektrikli araç|elektrikli arac|wallbox/.test(d) || (/(^|[^\p{L}\p{N}])EV([^\p{L}\p{N}]|$)/u.test(raw) && /\p{Ll}/u.test(raw))) return 'ev';
-  if (/\bfv\b|\bpv\b|güneş|gunes|solar/.test(d)) return 'pv';
-  if (/\bkgk\b|\bups\b/.test(d)) return 'ups';
-  if (row?.kind === 'aydinlatma' || row?.kind === 'priz' || /bilgisayar|server|sunucu|led/.test(d)) return 'electronic';
+  if (/sarj|elektrikli arac|wallbox/.test(d) || other('ev') || (/(^|[^\p{L}\p{N}])EV([^\p{L}\p{N}]|$)/u.test(raw) && /\p{Ll}/u.test(raw))) return 'ev';
+  if (/\bfv\b|\bpv\b|gunes|solar/.test(d) || other('pv')) return 'pv';
+  if (/\bkgk\b|\bups\b/.test(d) || other('ups')) return 'ups';
+  if (row?.kind === 'aydinlatma' || row?.kind === 'priz' || /bilgisayar|server|sunucu/.test(d) || LED_RX.test(d) || other('electronic')) return 'electronic';
   return 'general';
 }
 /**
