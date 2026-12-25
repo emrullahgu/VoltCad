@@ -8,13 +8,14 @@ import { transformEntity, normalizeOcs } from './document.js';
 import { translate, rotate, scale, mul, tess, I, LW_TABLE } from './geometry.js';
 import { ACI, setLayerColor } from './colors.js';
 import { offsetEntity, explodeEntity } from './modify.js';
-import { commitBlocks, attdefList, planInsert } from './block/core.js';
+import { commitBlocks, attdefList, planInsert, blockContains, blockNameError } from './block/core.js';
 import { SYSVARS } from './sysvars.js';
 import { findName, styleTable } from './dimstyle.js';
 import { aciOfLayer, commitLayer, newLayer, findKey, up } from './lispent.js';
 import { parseScript } from './cmdengine.js';
 import { undoBegin, undoEnd } from './undomem.js';
 import { itemShapes, extIntersectionsAll, onShape } from './snaps.js';
+import { turn } from './lispfmt.js';
 import { t } from './i18n.js';
 import { vlaMore } from './vlamore.js';
 import { dimMeasure } from './lispdim.js';
@@ -35,18 +36,23 @@ const nz = (k) => ({ get: (e) => e[k] ?? 0, set: (e, v) => { e[k] = num(v); } })
 
 // ---------------------------------------------------------------- ek nesne özellikleri (PROPS ile aynı biçim)
 let extended = false;
+const nonZero = (v) => num(v) || fail(t('ölçek sıfır olamaz'));
+/** Eklemenin konumu / dönüşü ActiveX ile değişince öznitelikleri de birlikte gider (AutoCAD; entmod yalnız eklemeyi değiştirir) */
+const withAttribs = (P, m) => ({ ...P, set: (e, v, c) => { const a = e.type === 'INSERT' && e.attribs?.length ? clone({ p: e.insertionPoint, r: e.rotation || 0 }) : null; P.set(e, v, c); if (a) for (const at of e.attribs) transformEntity(at, m(a, e)); } });
 function extendProps() { if (extended) return; extended = true; Object.assign(PROPS, {
+  InsertionPoint: withAttribs(PROPS.InsertionPoint, (a, e) => translate(e.insertionPoint.x - a.p.x, e.insertionPoint.y - a.p.y)),
+  Rotation: withAttribs(PROPS.Rotation, (a, e) => mul(translate(a.p.x, a.p.y), mul(rotate(e.rotation - a.r), translate(-a.p.x, -a.p.y)))),
   Visible: { types: null, get: (e) => vb(e.isVisible !== false), set: (e, v) => { e.isVisible = on(v); } },
-  LinetypeScale: { types: null, get: (e) => e.lineTypeScale ?? 1, set: (e, v) => { e.lineTypeScale = num(v); } },
+  LinetypeScale: { types: null, get: (e) => e.lineTypeScale ?? 1, set: (e, v) => { const s = num(v); if (!(s > 0)) fail(t('ölçek sıfırdan büyük olmalı')); e.lineTypeScale = s; } },
   Name: { types: ['INSERT'], get: (e) => e.name },
   EffectiveName: { types: ['INSERT'], get: (e) => e._dynName || e.name },
   HasAttributes: { types: ['INSERT'], get: (e) => vb(e.attribs?.length) },
   IsDynamicBlock: { types: ['INSERT'], get: (e, c) => vb(c.doc.blocks.get(e.name)?._vis) },
-  XScaleFactor: { types: ['INSERT'], get: (e) => e.xScale ?? 1, set: (e, v) => { e.xScale = num(v); } },
-  YScaleFactor: { types: ['INSERT'], get: (e) => e.yScale ?? 1, set: (e, v) => { e.yScale = num(v); } },
-  ZScaleFactor: { types: ['INSERT'], get: (e) => e.zScale ?? 1, set: (e, v) => { e.zScale = num(v); } },
+  XScaleFactor: { types: ['INSERT'], get: (e) => e.xScale ?? 1, set: (e, v) => { e.xScale = nonZero(v); } },
+  YScaleFactor: { types: ['INSERT'], get: (e) => e.yScale ?? 1, set: (e, v) => { e.yScale = nonZero(v); } },
+  ZScaleFactor: { types: ['INSERT'], get: (e) => e.zScale ?? 1, set: (e, v) => { e.zScale = nonZero(v); } },
   StyleName: { types: ['TEXT', 'MTEXT', 'DIMENSION'], get: (e) => e.styleName || 'Standard', set: (e, v, c) => { const n = str(v); if (e.type === 'DIMENSION') { const k = findName(styleTable(c.doc), n); if (!k) fail(t('ölçü stili yok: {name}', { name: n })); e.styleName = k; return; } const st = c.doc.textStyles?.get(up(n)); if (!st && up(n) !== 'STANDARD') fail(t('yazı stili yok: {name}', { name: n })); e.styleName = st?.name || 'Standard'; } },
-  ScaleFactor: { types: ['TEXT'], get: (e) => e.xScale ?? 1, set: (e, v) => { e.xScale = num(v); } },
+  ScaleFactor: { types: ['TEXT'], get: (e) => e.xScale ?? 1, set: (e, v) => { const s = num(v); if (!(s > 0)) fail(t('ölçek sıfırdan büyük olmalı')); e.xScale = s; } },
   ObliqueAngle: { types: ['TEXT'], ...nz('obliqueAngle') },
   Alignment: {
     types: ['TEXT'], get: (e) => BigInt(e.valign ? 6 + (3 - e.valign) * 3 + (e.halign || 0) : e.halign || 0),
@@ -59,7 +65,7 @@ function extendProps() { if (extended) return; extended = true; Object.assign(PR
   Elevation: { types: ['LWPOLYLINE', 'POLYLINE2D'], ...nz('elevation') },
   Thickness: { types: ['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'TEXT', 'POINT'], ...nz('thickness') },
   Diameter: { types: ['CIRCLE'], get: (e) => e.radius * 2, set: (e, v) => { const d = num(v); if (!(d > 0)) fail(t('Radius: pozitif olmalı')); e.radius = d / 2; } },
-  StartAngle: { types: ['ARC'], ...nz('startAngle') }, EndAngle: { types: ['ARC'], ...nz('endAngle') },
+  StartAngle: { types: ['ARC'], ...nz('startAngle'), get: (e) => turn(e.startAngle || 0) }, EndAngle: { types: ['ARC'], ...nz('endAngle'), get: (e) => turn(e.endAngle || 0) },
   TotalAngle: { types: ['ARC'], get: (e) => { const s = (e.endAngle - e.startAngle) % (2 * Math.PI); return s <= 0 ? s + 2 * Math.PI : s; } },
   Angle: { types: ['LINE'], get: (e) => { const a = Math.atan2(e.endPoint.y - e.startPoint.y, e.endPoint.x - e.startPoint.x); return a < 0 ? a + 2 * Math.PI : a; } },
   Delta: { types: ['LINE'], get: (e) => point3Variant([e.endPoint.x - e.startPoint.x, e.endPoint.y - e.startPoint.y, (e.endPoint.z || 0) - (e.startPoint.z || 0)]) },
@@ -148,7 +154,7 @@ export function installVlaApp(lisp, host, base) {
   };
   const putX = (o, name, v) => {
     const k = kindOf(o), n = name.toUpperCase();
-    if (k === 'DOC' && n === 'ACTIVELAYER') { const l = val(v); if (!(l instanceof VlaObject) || !String(l.id).startsWith('T|LAYER|')) fail(t('dize bekleniyordu: {x}', { x: show(l) })); if (layer(l).frozen) fail(t('Donuk katman geçerli yapılamaz: {name}', { name: layer(l).name })); host.editor.currentLayer = layer(l).name; return null; }
+    if (k === 'DOC' && n === 'ACTIVELAYER') { const l = val(v); if (!(l instanceof VlaObject) || !String(l.id).startsWith('T|LAYER|')) fail(t('dize bekleniyordu: {x}', { x: show(l) })); if (layer(l).frozen) fail(t('Donuk katman geçerli yapılamaz: {name}', { name: layer(l).name })); if (layer(l).name.includes('|')) fail(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: layer(l).name })); host.editor.currentLayer = layer(l).name; return null; }
     if (k === 'REC' && rec(o).tbl === 'LAYER') { const f = by(LAYER, n); if (!f?.set) known(name); commitLayer(doc(), host, `VLA ${name}`, layer(o), (L) => f.set(L, v)); return null; }
     return known(name);
   };
@@ -162,22 +168,24 @@ export function installVlaApp(lisp, host, base) {
     commitBlocks(doc(), `VLA Add${e.type}`, [{ name: n, before: B, after: { ...B, entities: [...(B.entities || []), { ...props(), ...e }] } }]);
     return O(`E|${n}|${B.entities?.length || 0}`);
   };
-  const styleName = () => { const s = lisp.sysvars?.get('TEXTSTYLE'); return typeof s === 'string' ? s : 'Standard'; };
+  const sysv = (n) => lisp.globals.get(sym('GETVAR'))([n], lisp); // çizimin geçerli değeri (SYSVARS), LISP'e özel tablo değil
+  const styleName = () => { const s = sysv('TEXTSTYLE'), st = typeof s === 'string' ? doc().textStyles?.get(up(s)) : null; return st?.name || 'Standard'; };
+  const styleBody = () => { const st = doc().textStyles?.get(up(styleName())); return { xScale: st?.widthFactor || 1, ...(st?.obliqueAngle ? { obliqueAngle: st.obliqueAngle } : {}) }; };
   const verts = (v, n) => { const a = nums(v); if (a.length < 2 * n || a.length % n) fail(t('Coordinates: LWPOLYLINE için çift sayıda (en az 4) değer bekleniyordu')); const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
   const ADD = {
     AddLine: (o, a, b) => put(o, { type: 'LINE', startPoint: xyz(pt(a)), endPoint: xyz(pt(b)) }),
     AddCircle: (o, c, r) => { if (!(num(r) > 0)) fail(t('Radius: pozitif olmalı')); return put(o, { type: 'CIRCLE', center: xyz(pt(c)), radius: num(r), extrusionDirection: { ...Z } }); },
     AddArc: (o, c, r, a, b) => { if (!(num(r) > 0)) fail(t('Radius: pozitif olmalı')); return put(o, { type: 'ARC', center: xyz(pt(c)), radius: num(r), startAngle: num(a), endAngle: num(b), extrusionDirection: { ...Z } }); },
     AddPoint: (o, p) => put(o, { type: 'POINT', position: xyz(pt(p)) }),
-    AddText: (o, s, p, h) => put(o, { type: 'TEXT', text: str(s), startPoint: { x: pt(p)[0], y: pt(p)[1] }, endPoint: { x: 0, y: 0 }, textHeight: size(num(h)), rotation: 0, xScale: 1, halign: 0, valign: 0, styleName: styleName() }),
-    AddMText: (o, p, w, s) => put(o, { type: 'MTEXT', insertionPoint: xyz(pt(p)), rectWidth: num(w), text: str(s), textHeight: Number(lisp.sysvars?.get('TEXTSIZE')) || host.editor?.defaultTextHeight?.() || 2.5, attachmentPoint: 1, rotation: 0, styleName: styleName(), lineSpacing: 1 }),
+    AddText: (o, s, p, h) => put(o, { type: 'TEXT', text: str(s), startPoint: { x: pt(p)[0], y: pt(p)[1] }, endPoint: { x: 0, y: 0 }, textHeight: size(num(h)), rotation: 0, ...styleBody(), halign: 0, valign: 0, styleName: styleName() }),
+    AddMText: (o, p, w, s) => put(o, { type: 'MTEXT', insertionPoint: xyz(pt(p)), rectWidth: num(w), text: str(s), textHeight: Number(sysv('TEXTSIZE')) || host.editor?.defaultTextHeight?.() || 2.5, attachmentPoint: 1, rotation: 0, styleName: styleName(), lineSpacing: 1 }),
     AddLightWeightPolyline: (o, v) => put(o, { type: 'LWPOLYLINE', flag: 0, constantWidth: 0, vertices: verts(v, 2).map(([x, y]) => ({ x, y, bulge: 0 })) }),
     AddPolyline: (o, v) => put(o, { type: 'LWPOLYLINE', flag: 0, constantWidth: 0, vertices: verts(v, 3).map(([x, y]) => ({ x, y, bulge: 0 })) }),
     Add3DPoly: (o, v) => put(o, { type: 'POLYLINE3D', flag: 0, vertices: verts(v, 3).map(([x, y, z]) => ({ x, y, z })) }),
     AddEllipse: (o, c, m, r) => (num(r) > 0 && num(r) <= 1 && Math.hypot(...pt(m)) > 0 ? null : fail(t('elips eksen oranı 0 ile 1 arasında olmalı'))) ?? put(o, { type: 'ELLIPSE', center: xyz(pt(c)), majorAxisEndPoint: xyz(pt(m)), axisRatio: num(r), startAngle: 0, endAngle: 2 * Math.PI }),
     AddXline: (o, a, b) => { const p = pt(a), q = pt(b), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || fail(t('hatalı nokta: {value}', { value: show(val(b)) })); return put(o, { type: 'XLINE', firstPoint: xyz(p), unitDirection: { x: (q[0] - p[0]) / l, y: (q[1] - p[1]) / l, z: 0 } }); },
     AddRay: (o, a, b) => { const p = pt(a), q = pt(b), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || fail(t('hatalı nokta: {value}', { value: show(val(b)) })); return put(o, { type: 'RAY', firstPoint: xyz(p), unitDirection: { x: (q[0] - p[0]) / l, y: (q[1] - p[1]) / l, z: 0 } }); },
-    InsertBlock: (o, p, n, sx, sy, sz, r) => { const k = findKey(doc().blocks, str(n)) ?? fail(t('blok bulunamadı: {name}', { name: str(n) })), q = pt(p), pl = planInsert(doc(), k, { pt: q, sx: num(sx), sy: num(sy), sz: num(sz), rotation: num(r), unitScale: false, props: props() }); if (pl.error) fail(pl.error); if (!num(sx) || !num(sy) || !num(sz)) fail(t('ölçek sıfır olamaz')); pl.insert.insertionPoint.z = q[2]; return put(o, pl.insert); },
+    InsertBlock: (o, p, n, sx, sy, sz, r) => { const k = findKey(doc().blocks, str(n)) ?? fail(t('blok bulunamadı: {name}', { name: str(n) })), q = pt(p), pl = planInsert(doc(), k, { pt: q, sx: num(sx), sy: num(sy), sz: num(sz), rotation: num(r), unitScale: false, props: props() }); if (pl.error) fail(pl.error); if (!num(sx) || !num(sy) || !num(sz)) fail(t('ölçek sıfır olamaz')); if (kindOf(o) === 'BLOCK' && blockContains(doc().blocks, k, nameOf(o))) fail(t('"{name}" bloğu kendisini içeremez (döngüsel başvuru)', { name: nameOf(o) })); pl.insert.insertionPoint.z = q[2]; return put(o, pl.insert); },
   };
   const names = (list, kind, n) => list().find((x) => up(nameOf(x)) === up(n)) || fail(t('Anahtar bulunamadı: {name}', { name: n }));
   const COLL = {
@@ -201,7 +209,7 @@ export function installVlaApp(lisp, host, base) {
     Rotate: (o, p, a) => tr(o, 'VLA Rotate', about(pt(p), rotate(num(a)))),
     ScaleEntity: (o, p, k) => { if (!(num(k) > 0)) fail(t('ölçek sıfırdan büyük olmalı')); return tr(o, 'VLA Scale', about(pt(p), scale(num(k), num(k)))); },
     Copy: (o) => copyOf(o),
-    Mirror: (o, a, b) => { const p = pt(a), q = pt(b), g = 2 * Math.atan2(q[1] - p[1], q[0] - p[0]); return copyOf(o, about(p, [Math.cos(g), Math.sin(g), Math.sin(g), -Math.cos(g), 0, 0]), 'VLA Mirror'); },
+    Mirror: (o, a, b) => { const p = pt(a), q = pt(b); if (Math.hypot(q[0] - p[0], q[1] - p[1]) < 1e-12) fail(t('hatalı nokta: {value}', { value: show(val(b)) })); const g = 2 * Math.atan2(q[1] - p[1], q[0] - p[0]); return copyOf(o, about(p, [Math.cos(g), Math.sin(g), Math.sin(g), -Math.cos(g), 0, 0]), 'VLA Mirror'); },
     /** ActiveX kuralı: daire/yayda artı uzaklık yarıçapı büyütür; çizgi ve çoklu çizgide artı → çizim yönünün sağı */
     Offset: (o, k) => {
       const r = own(o), dist = num(k), e = clone(r.e); normalizeOcs(e); if (!dist) fail(t('Uzaklık sıfır olamaz'));
@@ -238,7 +246,7 @@ export function installVlaApp(lisp, host, base) {
   };
   const TABLE = {
     LAYERS: { Add: (o, n) => { const s = str(n); if (!s || /[<>/\\":;?*|,=`]/.test(s)) fail(t('geçersiz katman adı: {name}', { name: s })); const k = findKey(doc().layers, s) ?? (newLayer(doc(), host, s), host.app?.onLayers?.(), s); return O(`T|LAYER|${k}`); } },
-    BLOCKS: { Add: (o, p, n) => { const s = str(n), k = findKey(doc().blocks, s), q = pt(p); if (k) return O(`B|${k}`); commitBlocks(doc(), 'VLA AddBlock', [{ name: s, before: null, after: { name: s, basePoint: xyz(q), entities: [] } }]); return O(`B|${s}`); } },
+    BLOCKS: { Add: (o, p, n) => { let s = str(n); if (/^\*U$/i.test(s)) { let i = 1; while (doc().blocks.has('*U' + i)) i++; s = '*U' + i; } const k = findKey(doc().blocks, s), q = pt(p); if (k) return O(`B|${k}`); const bad = /^\*U\d+$/.test(s) ? null : blockNameError(doc(), s); if (bad) fail(bad); commitBlocks(doc(), 'VLA AddBlock', [{ name: s, before: null, after: { name: s, basePoint: xyz(q), entities: [] } }]); return O(`B|${s}`); } },
   };
   const REC = { Delete: (o) => fail(t('{name}: tablo kaydı LISP ile silinemez; PURGE kullanın', { name: rec(o).name })) };
   const APPM = { ZoomExtents: () => { host.app?.renderer?.zoomExtents?.(); return null; }, ZoomAll: () => { host.app?.renderer?.zoomExtents?.(); return null; }, ZoomPrevious: () => null, Update: () => null, ZoomWindow: (o, a, b) => { const p = pt(a), q = pt(b); host.app?.renderer?.zoomBox?.([Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])], 0); return null; } };

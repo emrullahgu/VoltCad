@@ -1,0 +1,6 @@
+{
+  "Yayın bitiş noktası: ": "圆弧的端点: ",
+  "Kiriş yönü: ": "弦的方向: ",
+  "entmod: nesne türü değiştirilemez ({a} → {b})": "entmod: 无法更改对象类型 ({a} → {b})",
+  "entmake: POLYLINE için en az 2 köşe gerekli": "entmake: POLYLINE 至少需要 2 个顶点"
+}

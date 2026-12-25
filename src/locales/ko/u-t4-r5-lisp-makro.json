@@ -1,0 +1,6 @@
+{
+  "Yayın bitiş noktası: ": "호의 끝점: ",
+  "Kiriş yönü: ": "현의 방향: ",
+  "entmod: nesne türü değiştirilemez ({a} → {b})": "entmod: 객체 유형을 변경할 수 없습니다 ({a} → {b})",
+  "entmake: POLYLINE için en az 2 köşe gerekli": "entmake: POLYLINE에는 정점이 2개 이상 필요합니다"
+}

@@ -24,6 +24,7 @@ import { syncAllChanges, commitBlocks, attdefList, makeAttdef } from './block/co
 import { buildMLeader } from './mleader.js';
 import { translate, rotate, mul } from './geometry.js';
 import { trimSettings } from './cmdvars.js';
+import { parseTrans, setTrans } from './props/common.js';
 import { findKey } from './lispent.js';
 import { registry as EXT, getHost } from './ext-api.js';
 import { t, tn } from './i18n.js';
@@ -264,7 +265,7 @@ async function dimedit(eng) {
 // ------------------------------------------------------------------ TARAMA / SINIR
 const viewOf = (eng) => eng.doc.extents?.(false) || eng.ed.r?.viewRect?.() || null;
 async function hatch(eng) {
-  const D = eng.doc, ed = eng.ed, S = { name: String(eng.getVar('HPNAME') || 'ANSI31').replace(/^\*/, '').toUpperCase(), scale: Number(eng.getVar('HPSCALE')) || 1, angle: (Number(eng.getVar('HPANG')) || 0) / D2R, space: 1, dbl: false, assoc: true, layer: null, color: null, style: 0, origin: null };
+  const D = eng.doc, ed = eng.ed, S = { name: String(eng.getVar('HPNAME') || 'ANSI31').replace(/^\*/, '').toUpperCase(), scale: Number(eng.getVar('HPSCALE')) || 1, angle: (Number(eng.getVar('HPANG')) || 0) / D2R, space: 1, dbl: false, assoc: true, layer: null, color: null, transp: null, style: 0, origin: null };
   const ids = [], rings = [], seeds = [];
   const props = async () => {
     const nm = await eng.str(t('Desen adı <{v}>: ', { v: S.name }), { def: S.name }), u = eng.opt(nm);
@@ -285,9 +286,10 @@ async function hatch(eng) {
     else if (r.kw === 'Select objects') objects(await eng.selection());
     else if (r.kw === 'Origin') { const q = await eng.ask(t('Başlangıç noktası: '), { kws: ['Use current origin', 'Set to new', 'Default to boundary extents'] }), p = q.kw === 'Set to new' ? await eng.point() : q.p; if (p) S.origin = xyz(p); }
     else if (r.kw === 'LAyer') { const v = await eng.str(t('Katman: '), { def: '.' }); if (v !== '.') { S.layer = findKey(D.layers, v); if (!S.layer) throw new LispError(t('katman yok: {name}', { name: v })); } }
-    else if (r.kw === 'hatch COlor') { const v = await eng.str(t('Renk: '), { def: '.' }), n = Number(v); if (Number.isInteger(n) && n >= 0 && n <= 256) S.color = n; if (await eng.trailing('', /^[_.]*(N|NONE|T)$/i) == null) { /* arka plan rengi istemi yanıtsız */ } }
+    else if (r.kw === 'hatch COlor') { let v = await eng.str(t('Renk: '), { def: '.' }); if (/^[_.]*T(RUECOLOR)?$/i.test(v)) v = await eng.str(t('Renk: '), { def: '.' }); if (v !== '.') S.color = eng.colorOf(v); if (await eng.trailing('', /^(\.|[_.]*(N|NONE|T))$/i) == null) { /* arka plan rengi istemi yanıtsız */ } }
     else if (r.kw === 'Advanced') { for (;;) { const a = eng.opt(await eng.str(t('Gelişmiş seçenek [Style/Associativity]: '), { def: '' })); if (!a) break; if (/^A/.test(a)) S.assoc = !/^[_.]*(N|H)/i.test(await eng.str(t('İlişkili olsun mu [Y/N]: '), { def: 'Y' })); else if (/^S/.test(a)) { const v = eng.opt(await eng.str(t('Ada algılama [Ignore/Outer/Normal]: '), { def: 'N' })); S.style = /^I/.test(v) ? 2 : /^O/.test(v) ? 1 : 0; } else throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'HATCH', tok: a })); } }
-    else if (r.kw === 'DRaw order' || r.kw === 'Transparency' || r.kw === 'ANnotative') await eng.str('', { def: '' });
+    else if (r.kw === 'Transparency') { const v = await eng.str(t('Saydamlık: '), { def: '.' }), n = parseTrans(v); if (v !== '.' && n == null) throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'HATCH', tok: v })); S.transp = n; }
+    else if (r.kw === 'DRaw order' || r.kw === 'ANnotative') await eng.str('', { def: '' });
     else throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'HATCH', tok: r.kw }));
   }
   if (!ids.length && !rings.length) { eng.say(t('Taranacak sınır seçilmedi.')); return; }
@@ -295,7 +297,7 @@ async function hatch(eng) {
   const res = { kind, pattern: S.name, patternName: S.name, patternObj: kind === 'pattern' ? patOf(S.name) : null, scale, angle: S.angle, double: S.dbl, style: S.style, assoc: S.assoc, separate: false, originMode: S.origin ? 'xy' : 'current', origin: S.origin };
   const paths = [...ids.map((id) => boundaryPathOf(D.items.get(id).e)), ...rings.flatMap((g) => [ringPath(g.outer), ...(S.style === 2 ? [] : g.islands.map(ringPath))])];
   const made = EXT.hatchBuilder?.(ed, { paths, ids, rings: rings.map((g, k) => builderRing(g, seeds[k])), res }) || [{ ...eng.props(), ...hatchFields({ paths, kind, pattern: res.patternObj, scale, angle: S.angle, double: S.dbl, style: S.style, origin: S.origin }) }];
-  for (const e of made) { if (S.layer) e.layer = S.layer; if (S.color != null) { e.colorIndex = S.color; delete e.color; } }
+  for (const e of made) { if (S.layer) e.layer = S.layer; if (S.color) { delete e._hex; if (S.color.rgb != null) { e.colorIndex = 257; e.color = S.color.rgb; } else { e.colorIndex = S.color.aci; delete e.color; } } if (S.transp != null) setTrans(e, S.transp); }
   const added = eng.add(t('Tarama {pattern}', { pattern: S.name }), made);
   if (kind === 'pattern') { eng.setVar('HPNAME', S.name); eng.setVar('HPSCALE', S.scale); eng.setVar('HPANG', S.angle * D2R); }
   return added;
@@ -453,6 +455,7 @@ async function attdef(eng) {
   let p = null, j = J.L, style = String(eng.getVar('TEXTSTYLE') || 'Standard');
   while (!p) { const r = await eng.ask(t('Başlangıç noktası: '), { kws: ['Justify', 'Style', ...Object.keys(J)], exact: true }); if (r.end) return; if (r.p) p = r.p; else if (r.kw === 'Style') style = await eng.str(t('Yazı stili: ')); else { const q = r.kw === 'Justify' ? eng.opt(await eng.str(t('Yaslama: '))) : r.kw; if (!J[q]) throw new LispError(t('TEXT: bilinmeyen yaslama "{tok}"', { tok: q })); j = J[q]; } }
   const fixed = eng.doc.textStyles?.get(style.toUpperCase())?.fixedHeight, h = fixed > 0 ? fixed : await eng.val(t('Yükseklik: '), { base: p, def: Number(eng.getVar('TEXTSIZE')) || 2.5 }), a = await eng.ask(t('Açı: '), { base: p, num: true, angle: 'dir' });
+  if (!(h > 0)) throw new LispError(t('yazı yüksekliği sıfırdan büyük olmalı'));
   let e; try { e = makeAttdef({ tag, prompt: pr, value: val, modes: { invisible: !!(fl & 1), constant: !!(fl & 2), verify: !!(fl & 4), preset: !!(fl & 8) }, lockPosition: !!(fl & 16), pt: p, height: h, rotation: a.p ? ang(p, a.p) : (a.n || 0) * D2R, halign: j[0], valign: j[1], styleName: style, ...eng.props() }); } catch (err) { throw new LispError(err.message); }
   eng.add(t('Öznitelik tanımı'), [{ ...eng.props(), ...e }]);
 }

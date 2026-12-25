@@ -1,0 +1,6 @@
+{
+  "Yayın bitiş noktası: ": "Endpunkt des Bogens: ",
+  "Kiriş yönü: ": "Richtung der Sehne: ",
+  "entmod: nesne türü değiştirilemez ({a} → {b})": "entmod: Der Objekttyp kann nicht geändert werden ({a} → {b})",
+  "entmake: POLYLINE için en az 2 köşe gerekli": "entmake: POLYLINE erfordert mindestens 2 Scheitelpunkte"
+}

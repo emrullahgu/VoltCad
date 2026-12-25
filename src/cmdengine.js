@@ -1,11 +1,11 @@
 // Komut motoru: AutoLISP (command ...) çağrıları ve .scr betikleri için AutoCAD komut satırı sözdizimi
 import { Ename, PickSet, PAUSE, LispError, toNum, toPoint, show } from './lisp.js';
-import { SCRIPT_CMDS, setNamed } from './cmdscript.js';
+import { SCRIPT_CMDS, setNamed, colorOf } from './cmdscript.js';
 import { closestSnap } from './lispsnap.js';
 import { LISP_VARS } from './lispvars.js';
 import { commitBlocks } from './block/core.js';
 import { erasing } from './oops.js';
-import { runUndoTokens, mergeSince, isGroupOpen } from './undomem.js';
+import { runUndoTokens, mergeSince, openGroup } from './undomem.js';
 import { parseModeList } from './snaps.js';
 import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
@@ -350,7 +350,7 @@ export class CommandEngine {
       if (single && got) break;
     }
     const out = [...ids].filter((id) => this.doc.items.has(id));
-    this.host.prevSelection = out;
+    if (out.length) this.host.prevSelection = out; // boş seçim Previous kümesini silmez
     if (areas.size) out.areas = areas;
     return out;
   }
@@ -365,12 +365,14 @@ export class CommandEngine {
   }
 
   props() { return this.ed.newEntityProps(); }
+  /** Renk adı / numarası / "r,g,b" → {aci, rgb?}; geçersizse LispError (src/cmdscript.js) */
+  colorOf(v) { return colorOf(v); }
   add(label, ents) { return this.doc.addEntities(label, ents); }
 
   /** Bir komutun bütün değişiklikleri tek geri alma adımıdır (AutoCAD: U son komutu geri alır; src/cmdundo.js ile aynı kural); açık UNDO grubu ve işaretler korunur */
   async oneStep(fn) {
-    const D = this.doc, st = D?.undoStack, top = st?.at(-1);
-    try { return await fn(); } finally { if (st && this.doc === D && !isGroupOpen(D)) mergeSince(D, st, top); }
+    const D = this.doc, st = D?.undoStack, top = st?.at(-1), g = D && openGroup(D);
+    try { return await fn(); } finally { if (st && this.doc === D && openGroup(D) === g) mergeSince(D, st, top); }
   }
   /** Komutu düzenleyicide sürer (d2x/actrec geri dönüşü); düzenleyicisiz motorda false */
   async drive(raw) {

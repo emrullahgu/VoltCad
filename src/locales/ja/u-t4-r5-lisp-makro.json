@@ -1,0 +1,6 @@
+{
+  "Yayın bitiş noktası: ": "円弧の終点: ",
+  "Kiriş yönü: ": "弦の方向: ",
+  "entmod: nesne türü değiştirilemez ({a} → {b})": "entmod: オブジェクトのタイプは変更できません ({a} → {b})",
+  "entmake: POLYLINE için en az 2 köşe gerekli": "entmake: POLYLINE には少なくとも 2 個の頂点が必要です"
+}

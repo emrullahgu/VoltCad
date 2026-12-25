@@ -343,7 +343,7 @@ export class Lisp {
       return n.slice(1).reduce((s, v) => { if (op === '/' && v === 0) err(t('sıfıra bölme')); return op === '+' ? s + v : op === '-' ? s - v : op === '*' ? s * v : s / v; }, n[0]);
     };
     const err = (m) => { throw new LispError(m); };
-    d('+', (a) => wide(arith('+', a, 0n))); d('-', (a) => wide(arith('-', a, 0n))); d('*', (a) => wide(arith('*', a, 1n))); d('/', (a) => wide(arith('/', a, 0n)));
+    d('+', (a) => wide(arith('+', a, 0n))); d('-', (a) => wide(arith('-', a, 0n))); d('*', (a) => wide(arith('*', a, 0n))); d('/', (a) => wide(arith('/', a, 0n)));
     d('1+', ([a]) => (typeof a === 'bigint' ? wide(a + 1n) : num(a) + 1)); d('1-', ([a]) => (typeof a === 'bigint' ? wide(a - 1n) : num(a) - 1));
     d('REM', (a) => (!a.length ? 0n : a.slice(1).some((v) => num(v) === 0) ? err(t('sıfıra bölme')) : a.every((v) => typeof v === 'bigint') ? a.slice(1).reduce((s, v) => s % v, a[0]) : a.slice(1).reduce((s, v) => s % num(v), num(a[0]))));
     d('ABS', ([a]) => (typeof a === 'bigint' ? (a < 0n ? -a : a) : Math.abs(num(a))));
@@ -497,7 +497,7 @@ export class Lisp {
     d('EXIT', () => { throw new Exit(); }); d('QUIT', () => { throw new Exit(); });
     d('GC', () => null); d('MEM', () => null); d('TEXTSCR', () => null); d('GRAPHSCR', () => null); d('REDRAW', () => { this.host?.app?.renderer?.request?.(); return null; });
     d('VER', () => 'VoltCAD LISP 1.0');
-    d('LOAD', async ([name, ...fail], ip) => { const code = await this.host.loadSource?.(str(name)); if (code == null && fail.length) { const f = fail[0], fn = f instanceof Closure || typeof f === 'function' || (f instanceof Sym && f !== T); return fn ? ip.apply(f, []) : f; } if (code == null) throw new LispError(t('yüklenemedi: {name}', { name })); return ip.evalString(code); });
+    d('LOAD', async ([name, ...fail], ip) => { const code = await this.host.loadSource?.(str(name)); if (code == null && fail.length) { const f = fail[0], v = f instanceof Sym && f !== T ? ip.lookup(f) : f, fn = v instanceof Closure || typeof v === 'function'; return fn ? ip.apply(f, []) : f; } if (code == null) throw new LispError(t('yüklenemedi: {name}', { name })); return ip.evalString(code); });
     // etkileşim
     installInputFns(this);
     // çizim ve nesne erişimi

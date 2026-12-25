@@ -1,0 +1,6 @@
+{
+  "Yayın bitiş noktası: ": "Ponto final do arco: ",
+  "Kiriş yönü: ": "Direção da corda: ",
+  "entmod: nesne türü değiştirilemez ({a} → {b})": "entmod: o tipo do objeto não pode ser alterado ({a} → {b})",
+  "entmake: POLYLINE için en az 2 köşe gerekli": "entmake: POLYLINE requer pelo menos 2 vértices"
+}

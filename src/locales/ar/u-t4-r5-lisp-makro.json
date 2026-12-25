@@ -1,0 +1,6 @@
+{
+  "Yayın bitiş noktası: ": "نقطة نهاية القوس: ",
+  "Kiriş yönü: ": "اتجاه الوتر: ",
+  "entmod: nesne türü değiştirilemez ({a} → {b})": "entmod: لا يمكن تغيير نوع الكائن ({a} → {b})",
+  "entmake: POLYLINE için en az 2 köşe gerekli": "entmake: يتطلب POLYLINE عددًا لا يقل عن 2 من الرؤوس"
+}

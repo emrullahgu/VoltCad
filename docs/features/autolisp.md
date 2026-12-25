@@ -6,7 +6,7 @@ Kod: `src/lisp.js` (yorumlayıcı), `src/lispent.js` (nesne, seçim, tablo), `sr
 - Dinamik kapsam, `*error*`, `initget` + anahtar sözcükler, `vl-catch-all-apply`, tam sayı / gerçek ayrımı, dosya işlevleri (uygulamanın kendi sanal klasöründe), DCL pencereleri ve belgelenmiş çekirdek işlevler.
 - `entmod`, `entmake`, `entdel` geçersiz kayıtta ya da kilitli katmanda hata fırlatmaz: nil döner, ERRNO ayarlanır, neden komut satırına yazılır. Korumalı ajan yorumlayıcısında hata olarak görünür.
 - 32 bit dışına taşan tam sayı sonucu gerçek sayıya döner. Özyineleme 20.000 düzeyde kesilir ("özyineleme çok derin").
-- `entmake`, `entmod` ve ActiveX sonlu olmayan sayıyı, sıfır yarıçapı, sıfır ölçeği, bozuk elips oranını, yüklü olmayan çizgi tipini ve olmayan yazı stilini reddeder. `entmod` taramada ölçek (41) ve açıyı (52) desen çizgileriyle değiştirir; desen adı gibi değiştirilemeyen grupta nil döner ve nedeni yazar. Yalnız model uzayına yazılır (67 = 1 ya da başka pafta adı reddedilir).
+- `entmake`, `entmod` ve ActiveX sonlu olmayan sayıyı, sıfır yarıçapı, sıfır ölçeği, bozuk elips oranını, yüklü olmayan çizgi tipini ve olmayan yazı stilini reddeder. `entmod` taramada ölçek (41) ve açıyı (52) desen çizgileriyle değiştirir; desen adı gibi değiştirilemeyen grupta nil döner ve nedeni yazar. Nesne türü (0) değiştirilemez. LTYPE, DIMSTYLE ve APPID kayıtları ile STYLE kaydının adı `entmod` ile değiştirilemez: nil döner. Blok kendisini (dolaylı da olsa) içeremez. Yalnız model uzayına yazılır (67 = 1 ya da başka pafta adı reddedilir).
 - `getvar "DATE"` yerel saattir ve tam sayı gece yarısında değişir.
 - `layerstate-getnames / -has / -save / -restore / -delete` katman durumlarını kullanır (maske bağımsız değişkeni yok sayılır, bütün özellikler kaydedilir).
 
@@ -32,6 +32,7 @@ Kod: `src/lisp.js` (yorumlayıcı), `src/lispent.js` (nesne, seçim, tablo), `sr
 
 ## Sınırlar
 - Komut ve LISP koordinatları her zaman dünya koordinatıdır; UCS etkinken de böyledir. LISP pafta sekmesinde de model alanında çalışır.
+- `-HATCH` komutunun DRaw order ve ANnotative seçenekleri okunur ama etkisizdir.
 - `MLINE` ve `MINSERT` yok; `-VIEW`, `-WBLOCK`, `-ATTEDIT` ve `-PLOT` komutlarının komut satırı biçimi yok. `-RENAME` yalnız katman, ölçü stili ve grup; `-BOUNDARY` yalnız çoklu çizgi üretir; `LEADER` çoklu kılavuz (MULTILEADER) oluşturur; `FILL` ve `VIEWRES` kabul edilir ama etkisizdir; `MATCHPROP` ayarları betikten değiştirilemez.
 - `entmake`: HATCH, DIMENSION, LEADER ve DIMSTYLE oluşturulmaz (komut ya da ActiveX kullanın). `grread` yalnız bir nokta ya da Enter döndürür; `grdraw`, `grvecs` çizmez.
 - Renk pencereleri (`acad_colordlg`, `acad_truecolordlg`) komut satırından renk numarası sorar.

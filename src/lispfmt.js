@@ -3,6 +3,9 @@
 
 const D2R = Math.PI / 180;
 
+/** Nesne açısı (radyan) → [0, tam tur]: entget ve ActiveX eksi açı döndürmez (AutoCAD); 2π olduğu gibi kalır */
+export function turn(a) { const T = 2 * Math.PI; return a >= 0 && a <= T ? a : ((a % T) + T) % T; }
+
 /** Eksi sıfırı (-0.00) sıfıra çevirerek sabit basamak */
 export function fixed(v, prec) {
   const s = Math.abs(v) < 1e21 ? v.toFixed(prec) : String(v);

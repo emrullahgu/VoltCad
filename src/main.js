@@ -1944,7 +1944,7 @@ const cmdEngine = new CommandEngine({ get doc() { return doc; }, editor, app, ge
 Object.assign(lispHost, cmdEngine.feeds({ getPoint: lispHost.getPoint, getString: lispHost.getString, getSelection: lispHost.getSelection })); // betikten başlatılan LISP'in girdisi sıradaki belirteçlerdir
 const runLispCmd = (name) => holdTabs(callLispCmd(name));
 /** Bir LISP komutu tek geri alma adımıdır (AutoCAD); rutin kendi UNDO Begin/End grubunu açtıysa o geçerlidir */
-async function oneUndo(label, fn) { const d = doc, own = !isGroupOpen(d); if (own) undoBegin(d, label); try { return await fn(); } finally { if (own) undoEnd(d); } }
+async function oneUndo(label, fn) { const d = doc, own = !isGroupOpen(d); if (own) undoBegin(d, label, true); try { return await fn(); } finally { if (own) undoEnd(d); } }
 async function callLispCmd(name) {
   if (!lisp.commandFn(name)) return false;
   lispPrint('\n' + t('Komut: {name}', { name: name.toUpperCase() }));

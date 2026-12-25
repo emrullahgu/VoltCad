@@ -1,0 +1,6 @@
+{
+  "Yayın bitiş noktası: ": "Punkt końcowy łuku: ",
+  "Kiriş yönü: ": "Kierunek cięciwy: ",
+  "entmod: nesne türü değiştirilemez ({a} → {b})": "entmod: nie można zmienić typu obiektu ({a} → {b})",
+  "entmake: POLYLINE için en az 2 köşe gerekli": "entmake: POLYLINE wymaga co najmniej 2 wierzchołków"
+}
