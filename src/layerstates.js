@@ -141,7 +141,7 @@ export function computeRestore(doc, state, { mask = state.mask, offMissing = fal
   let current = currentLayer && doc.layers.has(currentLayer) ? currentLayer : null;
   if (setCurrent && state.current) {
     const hit = inDoc(state.current);
-    if (hit) current = hit;
+    if (hit && !hit.includes('|')) current = hit; // dış referans katmanı geçerli olamaz (AutoCAD)
   }
   let keptThawed = null;
   for (const L of doc.layers.values()) {

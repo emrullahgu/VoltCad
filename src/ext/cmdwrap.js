@@ -224,12 +224,12 @@ export function layerClTool(ed) {
       });
       case 'make': return prompt(ed, z, t('Yeni geçerli katmanın adını girin'), {
         title: T, inputKind: 'string', or: false, spaces: true, default: ed.currentLayer,
-        onValue: (s) => { const n = s.trim(); if (!doc().layers.has(n)) doc().addLayer(n); ed.currentLayer = n; refresh(); main(); return true; },
+        onValue: (s) => { const n = s.trim(); if (n.includes('|')) { msg(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: n }), true); main(); return true; } if (!doc().layers.has(n)) doc().addLayer(n); ed.currentLayer = n; refresh(); main(); return true; },
         onEnter: () => { main(); return true; },
       });
       case 'set': return prompt(ed, z, t('Geçerli yapılacak katmanın adını girin'), {
         title: T, inputKind: 'string', or: false, spaces: true, default: ed.currentLayer,
-        onValue: (s) => { const n = s.trim(); if (!doc().layers.has(n)) msg(t('"{name}" katmanı bulunamadı.', { name: n }), true); else { if (doc().layers.get(n).frozen) msg(t('Donmuş katman geçerli yapılamaz.'), true); else { ed.currentLayer = n; refresh(); } } main(); return true; },
+        onValue: (s) => { const n = s.trim(); if (!doc().layers.has(n)) msg(t('"{name}" katmanı bulunamadı.', { name: n }), true); else { if (doc().layers.get(n).frozen) msg(t('Donmuş katman geçerli yapılamaz.'), true); else if (n.includes('|')) msg(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: n }), true); else { ed.currentLayer = n; refresh(); } } main(); return true; },
         onEnter: () => { main(); return true; },
       });
       case 'new': return prompt(ed, z, t('Yeni katman adlarını girin (virgülle)'), {

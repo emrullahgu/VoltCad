@@ -872,7 +872,7 @@ function bindTables(doc, name, { type, policy }) {
     const d = doc.ltypes.get(k), tgt = bindTargetName(src(d.name || k), name, { exists: (n) => hasCI(doc.ltypes, n), type, policy });
     m.ltypes.set(k, tgt.name);
     doc.ltypes.delete(k);
-    if (!tgt.reuse) doc.ltypes.set(up(tgt.name), renameLtypeStyles({ ...d, name: tgt.name }, m.styles));
+    if (!tgt.reuse) doc.ltypes.set(up(tgt.name), { ...renameLtypeStyles({ ...d, name: tgt.name }, m.styles), _keep: true });
   }
   for (const k of D.layers) {
     const tgt = bindTargetName(src(k), name, { exists: (n) => hasCI(doc.layers, n), type, policy });
@@ -894,7 +894,8 @@ function bindTables(doc, name, { type, policy }) {
     doc.blocks.delete(k);
     if (reuseB.has(k)) continue; // KEEP: mevcut tanım kullanılır
     const tgt = m.blocks.get(k);
-    doc.blocks.set(tgt, { name: tgt, basePoint: db.basePoint, ...(db.annotative ? { annotative: true } : {}), entities: (db.entities || []).map((e) => ({ ...renameRefs(e, m) })) });
+    // _keep: eklemesi olmasa da DXF'e yazılır (artık dosyasından gelemez)
+    doc.blocks.set(tgt, { name: tgt, basePoint: db.basePoint, ...(db.annotative ? { annotative: true } : {}), entities: (db.entities || []).map((e) => ({ ...renameRefs(e, m) })), ...(tgt.startsWith('*') ? {} : { _keep: true }) });
   }
   const x = doc.blocks.get(name);
   doc.blocks.set(name, { name, basePoint: x.basePoint, entities: (x.entities || []).map((e) => ({ ...renameRefs(e, m) })) });

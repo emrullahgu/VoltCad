@@ -98,6 +98,7 @@ function setCurrent(ed, name) {
   const L = ed.doc.layers.get(name);
   if (!L) return;
   if (L.frozen) { say(ed, t('Donmuş katman geçerli yapılamaz.'), true); return; }
+  if (name.includes('|')) { say(ed, t('Dış referans katmanı geçerli yapılamaz: {name}', { name }), true); return; }
   if (!commitLayerEdits(env(ed), t('Geçerli katman: {name}', { name }), [], name)) { say(ed, t('"{name}" zaten geçerli katman.', { name })); return; }
   say(ed, t('"{name}" artık geçerli katman.', { name }));
 }
@@ -118,7 +119,7 @@ export function isolate(ed, ids) {
   const e = env(ed), keep = new Set(ids.map((id) => ed.doc.items.get(id)?.e.layer).filter(Boolean));
   if (!keep.size) return false;
   const edits = isolateEdits(ed.doc, keep, prefs.iso);
-  const cur = keep.has(ed.currentLayer) ? ed.currentLayer : [...keep][0]; // geçerli katman yalıtılanlardan biri olur
+  const cur = keep.has(ed.currentLayer) ? ed.currentLayer : [...keep].find((n) => !n.includes('|')) ?? [...keep][0]; // geçerli katman yalıtılanlardan biri olur (varsa dış referansa bağlı olmayan)
   const ok = commitLayerEdits(e, t('Katman yalıt'), edits, cur);
   if (edits.length) saveIso(e.model, edits);
   say(ed, keep.size === 1 ? t('"{name}" katmanı yalıtıldı.', { name: [...keep][0] }) : tn('{n} katman yalıtıldı.', keep.size));

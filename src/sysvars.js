@@ -268,7 +268,7 @@ export const BUILTIN_SYSVARS = {
   CLAYER: {
     type: 'string', scope: 'drawing', desc: t('Geçerli katman'),
     get: (c) => c.editor?.currentLayer,
-    set: (v, c) => { const d = docOf(c); if (d && !d.layers?.has(v)) throw new Error(t('katman yok: {name}', { name: v })); if (c.editor) c.editor.currentLayer = v; c.app?.onLayers?.(); },
+    set: (v, c) => { const d = docOf(c); if (d && !d.layers?.has(v)) throw new Error(t('katman yok: {name}', { name: v })); if (v.includes('|')) throw new Error(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: v })); if (c.editor) c.editor.currentLayer = v; c.app?.onLayers?.(); },
     normalize: (v) => { const s = String(v ?? ''); if (!s) throw new Error(t('CLAYER: katman adı boş olamaz')); return s; },
   },
   CECOLOR: {
