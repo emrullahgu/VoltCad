@@ -6,7 +6,7 @@
 import { nameOk } from '../ops.js';
 import { commitAcross } from '../multicommit.js';
 import { t, N_ } from '../i18n.js';
-import { blockNameError, findBlockName, userBlocks, blockUsage } from './core.js';
+import { blockNameError, nameKey, userBlocks, blockUsage } from './core.js';
 
 const up = (s) => String(s ?? '').toUpperCase();
 /** RENAME'in türleri; map: belge tablosu */
@@ -26,13 +26,6 @@ export function renameNames(doc, kind) {
   if (kind === 'textStyles') return own([...doc.textStyles.values()].filter((s) => s?.name && !s.shape && up(s.name) !== 'STANDARD').map((s) => s.name));
   return own(Object.keys(doc._dimStyles?.tbl || {}).filter((n) => up(n) !== 'STANDARD'));
 }
-/** Tablodaki anahtar (büyük/küçük harf duyarsız) ya da null */
-export function renameKey(doc, kind, name) {
-  if (kind === 'blocks') return findBlockName(doc, name);
-  const map = doc[RENAME_KINDS.find((k) => k.id === kind)?.map];
-  for (const k of map?.keys?.() || []) if (up(k) === up(name)) return k;
-  return null;
-}
 /**
  * Jokerli yeniden adlandırma (AutoCAD RENAME): "XR$0$*" → "*", "KAPI?" → "DOOR?". Yeni addaki jokerler sırayla eski addakilerin
  * karşılığını alır.
@@ -45,17 +38,29 @@ export function wildcardPairs(names, from, to) {
   for (const n of names) { const m = re.exec(n); if (!m) continue; let i = 0; out.push([n, String(to).replace(/[*?]/g, () => m[++i] ?? '')]); }
   return out;
 }
-/** Hata metni ya da null */
-export function renameError(doc, kind, from, to) {
-  const key = renameKey(doc, kind, from), n = String(to ?? '').trim();
-  if (key == null || !renameNames(doc, kind).some((x) => up(x) === up(key))) return t('Yeniden adlandırılamaz ya da bulunamadı: {name}', { name: from });
-  if (kind === 'blocks') {
-    const hit = findBlockName(doc, n); // yalnız harf büyüklüğü değişiyorsa kendisiyle çakışma sayılmaz
-    return blockNameError(doc, n, { redefine: hit === key });
-  }
-  if (!n || !nameOk(n)) return t('Geçersiz ad: {name}', { name: n });
-  const hit = renameKey(doc, kind, n);
-  return hit != null && hit !== key ? t('Bu ad zaten kullanılıyor: {name}', { name: n }) : null;
+/**
+ * Tablonun ad görünümü (belge değişmez): art arda adlandırmalar denetlenirken önceki adımların sonucu görülür. Adlar katlanmış
+ * anahtarla dizinlenir; her çift için bütün tablo yeniden sıralanmaz (binlerce blokta jokerli RENAME dakikalar sürerdi).
+ */
+function nameView(doc, kind) {
+  const map = new Map(doc[RENAME_KINDS.find((k) => k.id === kind).map]), fold = kind === 'blocks' ? nameKey : up, idx = new Map(); // fold: "KAPI" ≠ "kapı"
+  const add = (k) => { const f = fold(k); if (idx.has(f)) idx.get(f).push(k); else idx.set(f, [k]); };
+  for (const k of map.keys()) add(k);
+  const can = new Set(renameNames(doc, kind).map(fold)), same = (n) => idx.get(fold(n)) || [];
+  const find = (n) => (map.has(n) ? n : same(n)[0] ?? null);
+  return {
+    map, find,
+    move(key, newKey, rec) { const l = same(key); l.splice(l.indexOf(key), 1); map.delete(key); map.set(newKey, rec); add(newKey); if (!l.length) can.delete(fold(key)); can.add(fold(newKey)); },
+    /** Hata metni ya da null */
+    error(from, to) {
+      const key = find(from), n = String(to ?? '').trim();
+      if (key == null || !can.has(fold(key))) return t('Yeniden adlandırılamaz ya da bulunamadı: {name}', { name: from });
+      const hit = find(n); // yalnız harf büyüklüğü değişiyorsa kendisiyle çakışma sayılmaz
+      if (kind === 'blocks') return blockNameError({ blocks: { has: (x) => map.has(x), get: (x) => map.get(x), keys: () => same(n) } }, n, { redefine: hit === key });
+      if (!n || !nameOk(n)) return t('Geçersiz ad: {name}', { name: n });
+      return hit != null && hit !== key ? t('Bu ad zaten kullanılıyor: {name}', { name: n }) : null;
+    },
+  };
 }
 
 /**
@@ -91,14 +96,14 @@ export function renameBatch({ model, active = model, onSide = () => {}, refresh 
   const order = (ren) => { const all = [...map]; map.clear(); for (const [k, v] of all) map.set(ren.get(k) ?? k, v); };
   let error = null;
   // Adlar sırayla denetlenir (önceki çiftin boşalttığı ad kullanılabilir); denetim sahte bir tablo üzerindedir
-  const view = Object.create(model, { [mapKey]: { value: new Map(map) } }), vm = view[mapKey];
+  const view = nameView(model, kind);
   for (const [from, to] of pairs) {
-    const err = renameError(view, kind, from, to);
+    const err = view.error(from, to);
     if (err) { error ||= err; continue; }
-    const key = renameKey(view, kind, from), name = String(to).trim(), newKey = kind === 'blocks' ? name : up(name), rec = map.get(key), old = kind === 'textStyles' ? rec.name : key;
+    const key = view.find(from), name = String(to).trim(), newKey = kind === 'blocks' ? name : up(name), rec = map.get(key), old = kind === 'textStyles' ? rec.name : key;
     if (old === name) continue;
     steps.push({ key, newKey, old, name, rec, had: rec?.name, was: rec?.srcNames });
-    const v = vm.get(key); vm.delete(key); vm.set(newKey, kind === 'textStyles' ? { ...v, name } : v);
+    const v = view.map.get(key); view.move(key, newKey, kind === 'textStyles' ? { ...v, name } : v);
     names.set(kind === 'blocks' ? old : up(old), name);
   }
   if (!steps.length) return { error, done: 0, n: 0 };

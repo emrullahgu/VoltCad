@@ -978,7 +978,11 @@ export class Editor {
       app.message(t('Bilinmeyen komut: "{cmd}"', { cmd: up }), true); return;
     }
     if (!this._transRun) beginCommandUndo(this);
-    this.tool = factory(this);
+    this._ended = false;
+    const tool = factory(this);
+    // istem göstermeden bitti: araç yok (REFCLOSE oturumsuz, REFEDIT seçili blokla) ya da ilk adım finishTool() çağırdı (BLOCKREPLACE bloksuz çizimde)
+    if (!tool || this._ended) { if (!this._ended) endCommandUndo(this); return; }
+    this.tool = tool;
     this.tool.name = name;
     if (this.tool.autoRun) { this.tool.autoRun(); if (!this.tool) return; } // önceden seçili nesnelerle istemsiz biten komut (JOIN, AREA)
     app.prompt(this.tool.prompt, activeSpec(this.tool));
@@ -1075,6 +1079,7 @@ export class Editor {
     if (this._idle?.length) queueMicrotask(() => { if (!this.tool && !this.transStack?.length) for (const f of this._idle.splice(0)) f(); });
   }
   finishTool(msg) {
+    this._ended = true; // run(): aracın kurulumu sırasında bittiyse araç açılmaz
     this._settle();
     SO.abort(this); // Ü3.2: araç seçim istemindeyken bitti
     this.tool = null;
