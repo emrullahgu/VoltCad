@@ -133,7 +133,7 @@ export function setCurrent(name) {
   if (!L) return false;
   if (L.frozen) { say(t('Donuk katman geçerli yapılamaz: {name}', { name }), true); return false; }
   if (name.includes('|')) { say(t('Dış referans katmanı geçerli yapılamaz: {name}', { name }), true); return false; }
-  pickCurrent(h.editor, 'currentLayer', name);
+  if (isReviewActive()) h.editor.currentLayer = name; else pickCurrent(h.editor, 'currentLayer', name); // inceleme modunda kayıt kapalı: görüntüleme seçimi kapanışta sorulmaz
   h.renderLayers?.(); say(t('Geçerli katman: {name}', { name }));
   if (L.off) say(t('Geçerli katman kapalı: çizdikleriniz görünmez.'), true);
   return true;

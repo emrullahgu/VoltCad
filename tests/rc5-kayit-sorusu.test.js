@@ -11,6 +11,7 @@ import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { adoptCurrent, vcadCurrent } from '../src/props/current.js';
 import { world } from './_sekme-world.js';
+import { world as lispWorld } from './r5-lisp-host.mjs';
 
 const EXT_DIR = new URL('../src/ext/', import.meta.url);
 let w, H;
@@ -81,6 +82,30 @@ test('geçerli katman ve renk: katman paleti ve COLOR komutu da çizimi kaydedil
   setCurrent('K2'); assert.equal(w.doc.dirty, true, 'katman'); assert.equal(H.editor.currentLayer, 'K2');
   w.doc.dirty = false;
   setCurrentColor(H.editor, 3); assert.equal(w.doc.dirty, true, 'renk'); assert.equal(H.editor.currentColor, 3);
+});
+
+test('LISP ActiveLayer, tasarım merkezi ve .vcad çiziminde UCS seçimi de sorulur; UCS yazılmayan DXF ve paftada sorulmaz', async () => {
+  const L = lispWorld(); L.doc.addLayer('K2'); L.doc.dirty = false;
+  await L.ev('(vla-put-ActiveLayer (setq d (vla-get-ActiveDocument (vlax-get-acad-object))) (vla-Item (vla-get-Layers d) "K2"))');
+  setHost(H); // LISP dünyası kendi ana uygulamasını bağlar
+  assert.equal(L.doc.dirty, true, 'vla-put-ActiveLayer');
+  assert.ok(!/\.currentLayer = /.test(fs.readFileSync(new URL('../src/ext/designcenter.js', import.meta.url), 'utf8')), 'tasarım merkezi: pickCurrent');
+  const d = { dirty: false }, noop = () => {}, app = { doc: d, fileName: 'a.vcad', inLayout: false };
+  const ed = Object.assign(Object.create(Editor.prototype), { app, r: { request: noop, requestOverlay: noop }, ucs: null, ucsPrev: null, ucsOf: new WeakMap() });
+  ed.pickUcs(null); assert.equal(d.dirty, false, 'aynı UCS');
+  ed.pickUcs({ o: [5, 6], a: 0 }); assert.equal(d.dirty, true, '.vcad UCS\'yi saklar'); assert.deepEqual(ed.modelUcs(), { o: [5, 6], a: 0 });
+  d.dirty = false; ed.pickUcs({ o: [5, 6], a: 0 }); assert.equal(d.dirty, false, 'eşit UCS');
+  ed.setUcs(null); assert.equal(d.dirty, false, 'açılış ve sekme geçişi');
+  app.fileName = 'a.dxf'; ed.pickUcs({ o: [1, 1], a: 0 }); assert.equal(d.dirty, false, 'DXF');
+  app.fileName = 'a.vcad'; app.inLayout = true; ed.pickUcs({ o: [2, 2], a: 0 }); assert.equal(d.dirty, false, 'pafta UCS\'si');
+  assert.deepEqual(ed.ucsPrev, { o: [1, 1], a: 0 }, 'önceki UCS');
+});
+
+test('inceleme modunda geçerli katman seçimi (görüntüleme) çizimi kaydedilmemiş saymaz', async () => {
+  const review = await import('../src/ext/review.js'), { setCurrent } = await import('../src/ext/layerpalette.js');
+  H.editor.currentLayer = '0'; w.doc.dirty = false;
+  review.setActive(true, { quiet: true });
+  try { setCurrent('K2'); assert.equal(H.editor.currentLayer, 'K2'); assert.equal(w.doc.dirty, false, 'kaydedilemeyen modda kayıt sorulmaz'); } finally { review.setActive(false, { quiet: true }); }
 });
 
 test('inceleme modu: çizimi yazan her yol kayıt işlevinde durur, mod kapanınca açılır', async () => {
