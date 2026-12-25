@@ -1084,7 +1084,9 @@ export class Editor {
     }
     if (SO.input(this, str)) return; // Ü3.2: seçim istemi (W, C, F, P, L, ALL…, koordinat) ve pencerenin karşı köşesi
     if (this.tool) {
-      if (this.tool.onValue?.(this.legacyLength(str)) || EXT.toolOptions?.[this.tool.name]?.onValue?.(this, str, this.tool)) { this.r.request(); return; }
+      const lv = this.legacyLength(str);
+      if (lv == null) { this.app.message(t('Geçersiz giriş: {input}', { input: str })); return; }
+      if (this.tool.onValue?.(lv) || EXT.toolOptions?.[this.tool.name]?.onValue?.(this, str, this.tool)) { this.r.request(); return; }
       if (this.inputHook?.(str)) { this.r.request(); return; } // nokta isteminde OSNAP geçersiz kılma (PER, TAN, FROM…) — eklenti
       // Ü1.5: "<45" açı geçersiz kılma — sonraki nokta tabandan 45° ışınında (AutoCAD "Açı geçersiz kılma: 45")
       const ao = this.tool.onPoint ? parseAngleOverride(str.startsWith('<') ? this.unitPoint(str) : str) : null;
@@ -1121,12 +1123,13 @@ export class Editor {
 
   /** UNITS: yazılan nokta (1'6",2' · @10<45d30' · 5<N45dE) iç birime; çözülemezse girdinin kendisi */
   unitPoint(str) { return !this.app ? str : convertInput(str, unitsOf(this.doc)) ?? str; }
-  /** Girdiyi kendi çözen araçların (spec'siz ya da mesafe istemli, ör. ÖTELE) sayı istemi: fit/inç ve kesir sayıya çevrilir; ondalık birimde girdi değişmez */
+  /** Girdiyi kendi çözen araçların (spec'siz ya da mesafe istemli, ör. ÖTELE) sayı istemi: fit/inç ve kesir sayıya çevrilir; ondalık birimde girdi değişmez.
+   *  tool.textInput: istem metin bekliyor (ölçü yazısı 3/4", devre no 1/2), çevrilmez · tool.lengthInput: nokta almayan uzunluk istemi. Dönüş null: bozuk fit-inç yazımı (1'1') */
   legacyLength(str) {
     const sp = activeSpec(this.tool);
-    if ((sp && sp.inputKind !== 'distance') || !this.tool.onPoint || this.tool.spaces || this.tool.name === 'lispask' || !/['"/]/.test(str)) return str;
+    if ((sp && sp.inputKind !== 'distance') || (!this.tool.onPoint && !this.tool.lengthInput) || this.tool.spaces || this.tool.textInput || this.tool.name === 'lispask' || !/['"/]/.test(str)) return str;
     const u = unitsOf(this.doc);
-    return isDecimal(u) || /[,;<]/.test(str) ? str : convertInput(str, u, { kind: 'distance' }) ?? str;
+    return isDecimal(u) || /[,;<]/.test(str) ? str : convertInput(str, u, { kind: 'distance' });
   }
   parsePoint(str) {
     str = this.unitPoint(str);

@@ -6,9 +6,10 @@
 // Polyline'lar yayları koruyarak ve kendini kesmeden ötelenir; bir polyline birden çok parçaya ayrılabilir.
 // Geometri: src/offset2d.js
 import { registerCommand, registerTool } from '../ext-api.js';
-import { linePath, previewEntity, newId, fmt } from '../editor.js';
+import { linePath, previewEntity, newId } from '../editor.js';
 import { offsetEntities, entityDistance, plineFromEntity, plineSide, OFFSET_TYPES } from '../offset2d.js';
 import { t, tn } from '../i18n.js';
+import { uL } from '../units.js';
 import { prompt, matchKeyword } from '../prompt.js';
 import { offsetSettings, gv, sv } from '../cmdvars.js';
 
@@ -123,7 +124,7 @@ export function offsetTool(ed) {
   function done() { clearSel(); ed.finishTool(); }
   function clearSel() { if (ed.sel?.size) { ed.sel.clear(); ed.selectionChanged(); } }
   function srcEntity() { const id = tt.cur ?? tt.src; return id != null ? ed.doc.items.get(id)?.e || null : null; }
-  const distText = () => { const d = tt.d ?? gv(ed, 'OFFSETDIST'); return d > 0 ? fmt(d) : t('Noktadan geçen'); };
+  const distText = () => { const d = tt.d ?? gv(ed, 'OFFSETDIST'); return d > 0 ? uL(ed, d) : t('Noktadan geçen'); };
   const yn = (v) => (v ? t('Evet') : t('Hayır'));
   const layerText = () => (S.layer === 'current' ? t('Geçerli') : t('Kaynak'));
   // AutoCAD "Current settings: Erase source=No Layer=Source OFFSETGAPTYPE=0" — başlıkta parantez içinde

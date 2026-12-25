@@ -17,7 +17,7 @@
 // Anahtar sözcük metinleri (Kapat, Geri al…) t() ile SARILMAZ: kullanıcı onları yazar; çevirileri eşleşmeyi bozar.
 // Türkçe arayüzde Türkçe karşılık, öteki dillerde AutoCAD'in İngilizce (evrensel) anahtar sözcüğü gösterilir.
 import { getLang, t, parseNum } from './i18n.js';
-import { unitsOf, isDecimal, isPlainAngle, convertInput, formatLength, formatDirection, formatAngle } from './units.js';
+import { unitsOf, isDecimal, isPlainAngle, isFeet, convertInput, formatLength, formatDirection, formatAngle } from './units.js';
 
 const NFC = (s) => String(s ?? '').normalize('NFC');
 /** Karşılaştırma için katlama: Türkçe büyük harf, İ → I, boşluksuz */
@@ -217,6 +217,7 @@ export function dispatchValue(ed, tool, input) {
     if (cv === null && r.type === 'value') r = { type: 'invalid', message: t('Sayı gerekli.') }; // 1'6 (kesirli birimde fit yok): 16 sayılmaz
     if (cv != null && cv !== src && !/[,;<]/.test(cv)) r = readInput({ ...spec, keywords: [] }, cv);
   }
+  if (r.type === 'value' && (spec.inputKind === 'real' || spec.inputKind === 'int') && /['"′″’”]/.test(input) && isFeet(unitsOf(ed?.doc))) r = { type: 'invalid', message: t('Sayı gerekli.') }; // ölçek 1' → 1 sayılmaz
   if (r.type === 'enter') return dispatchEnter(ed, tool);
   if (r.type === 'keyword') {
     if (spec.onKeyword) { const res = spec.onKeyword(r.id, r.kw); return res !== false; }

@@ -305,7 +305,7 @@ export class Lisp {
     const uo = (lin, mode, prec) => { const dd = this.host.doc, u = unitsOf(dd), i = (x) => Number(int(x)); if (lin) { if (mode != null) u.lunits = i(mode); if (prec != null) u.luprec = Math.max(0, Math.min(15, i(prec))); } else { if (mode != null) u.aunits = i(mode); if (prec != null) u.auprec = Math.max(0, Math.min(15, i(prec))); else if (dd?.header?.AUPREC == null) u.auprec = 0; } return u; };
     d('RTOS', ([n, mode, prec]) => formatLength(num(n), uo(true, mode, prec), { fixed: true }));
     d('ANGTOS', ([a, mode, prec]) => formatDirection(num(a) / D2R, uo(false, mode, prec), { fixed: true, bare: true }));
-    d('DISTOF', ([s, mode]) => { const u = uo(true, mode); if (!isDecimal(u)) { const q = parseLength(str(s), u); return Number.isFinite(q) ? q : null; } const v = parseFloat(str(s).replace(',', '.')); return isNaN(v) ? null : v; });
+    d('DISTOF', ([s, mode]) => { const u = uo(true, mode); if (/^\s*[+-]?[\d\s-]*\d+\/\d+\s*$/.test(str(s)) && isDecimal(u)) u.lunits = 5; /* "1/2" 1 değil 0.5 */ if (!isDecimal(u)) { const q = parseLength(str(s), u); return Number.isFinite(q) ? q : null; } const v = parseFloat(str(s).replace(',', '.')); return isNaN(v) ? null : v; });
     d('ANGTOF', ([s, mode]) => { const u = uo(false, mode); if (u.aunits || u.angbase || u.angdir || Number.isFinite(parseAngle(str(s), u))) { const q = parseAngle(str(s), u); return Number.isFinite(q) ? q * D2R : null; } const v = parseFloat(str(s).replace(',', '.')); return isNaN(v) ? null : v * D2R; });
     d('WCMATCH', ([s, p]) => bool(wcmatch(str(s), str(p))));
     d('VL-STRING-SEARCH', ([p, s, st]) => { const i = str(s).indexOf(str(p), st == null ? 0 : Number(int(st))); return i < 0 ? null : BigInt(i); });

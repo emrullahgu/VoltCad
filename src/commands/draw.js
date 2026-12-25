@@ -202,7 +202,7 @@ export function arcTool(ed) {
   function done(r) {
     const a = r?.b ? arcFromBulge(tl.s, r.q, r.b) : null;
     if (a) { const ids = ed.doc.addEntities('Yay', [ent(a)]); setLast(ed, ids, r.q, endDir(tl.s, r.q, r.b), true); }
-    ed.finishTool(a ? t('Yay: R={r}', { r: fmt(a.r) }) : t('Noktalar doğrusal, yay çizilemez'));
+    ed.finishTool(a ? t('Yay: R={r}', { r: uL(ed, a.r) }) : t('Noktalar doğrusal, yay çizilemez'));
   }
   /** Nokta istemi: fn(p, ev) → {q, b}; önizleme aynı işlevle */
   const point = (text, fn, opts = {}) => { prompt(ed, tl, text, { title, ...opts, onPoint: (p, ev) => done(fn(p, ev)) }); tl.fn = fn; };

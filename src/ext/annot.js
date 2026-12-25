@@ -226,6 +226,7 @@ function mleaderTool(ed, mode = 'auto') {
                 : tv.phase === 'style' ? t('Stil adı <{name}> ({v}):', { name: st.name, v: Object.keys(styleTable(doc)).join(', ') }) : name;
       ed.setPrompt(tv.prompt);
     },
+    get textInput() { return ['style', 'devre', 'kesit'].includes(tv.phase); }, // devre no 1/2 sayıya çevrilmez (editor.legacyLength)
     onValue(s) {
       const v = s.trim();
       if (tv.phase === 'style') {
