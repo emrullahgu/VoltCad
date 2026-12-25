@@ -138,8 +138,8 @@ test('pano cetveli: her pano yeni sayfada, P ara toplamı; revizyon listesi ve s
   assert.equal(rep.pages[1][0].type, 'group');
   const sub = rep.items.filter((i) => i.type === 'subtotal');
   assert.equal(sub.length, 2);
-  const pIdx = rep.form.columns.findIndex((c) => c.field === 'P');
-  assert.equal(sub[1].raw[pIdx], 10.8);
+  const pIdx = rep.form.columns.findIndex((c) => c.field === 'Pel');
+  assert.equal(sub[1].raw[pIdx], 11.48);
   assert.equal(sub[0].cells[1], 'Ara toplam', 'etiket en geniş metin sütununda');
   // tali pano TP-2, TP-1'e sanal satır olarak eklenir
   assert.ok(rep.rows.some((r) => r.panel === 'TP-1' && r.kind === 'tali pano'));
@@ -310,14 +310,14 @@ test('rapor kitabı: içindekiler + raporlar + paftalar; içindekiler sayfa no v
 test('rapor tablosu ve CSV: başlıkta birim, grup/toplam satırları, sayılar ham', () => {
   const rep = buildReport(form('pano-cetveli'), { project: { list: [examplePanel()] } });
   const t = reportTable(rep);
-  assert.ok(t.rows[0].includes('P (kW)'));
+  assert.ok(t.rows[0].includes('Pel (kW)'));
   assert.equal(t.rows[1][0], 'Pano TP-1 (4)');
   assert.equal(t.styles[1], 2);
   assert.equal(typeof t.rows[2][4], 'number');
   const csv = reportCsv(rep);
   assert.ok(csv.startsWith('﻿No;Açıklama'));
   assert.match(csv, /\r\n1;Aydınlatma;Aydınlatma;L1;0,8;0,95;3,7;B6;/);
-  assert.match(csv, /\r\n;Ara toplam;;;10,8;/);
+  assert.match(csv, /\r\n;Ara toplam;;;11,48;/);
   assert.match(csv, /Not;"Değerler pano cetveli[^"]*; hesap/, '; içeren hücre tırnaklanır');
 });
 

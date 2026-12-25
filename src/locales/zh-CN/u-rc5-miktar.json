@@ -1,0 +1,6 @@
+{
+  "Kablo uzunluğu okunamadı ya da iki anlamlı: \"{text}\". Metre olarak, binlik ayırıcı kullanmadan yazın (ör. 1234,5 ya da 12,5).": "电缆长度无效或有歧义：“{text}”。请以米为单位输入，不要使用千位分隔符（例如 1234.5 或 12.5）。",
+  "Kablo uzunluğu okunamadı (listeye ve toplama katılmadı)": "无法读取电缆长度（未计入列表和合计）",
+  "UZUNLUK özniteliğine metre değerini binlik ayırıcı kullanmadan yazın (ör. 1234,5)": "请在 UZUNLUK 属性中以米为单位输入数值，不要使用千位分隔符（例如 1234.5）",
+  "{cable}: uzunluk \"{text}\" okunamadı ya da iki anlamlı": "{cable}：长度“{text}”无效或有歧义"
+}

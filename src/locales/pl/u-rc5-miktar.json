@@ -1,0 +1,6 @@
+{
+  "Kablo uzunluğu okunamadı ya da iki anlamlı: \"{text}\". Metre olarak, binlik ayırıcı kullanmadan yazın (ör. 1234,5 ya da 12,5).": "Nieprawidłowa lub niejednoznaczna długość kabla: „{text}”. Wpisz ją w metrach bez separatora tysięcy (np. 1234,5 lub 12,5).",
+  "Kablo uzunluğu okunamadı (listeye ve toplama katılmadı)": "Nie można odczytać długości kabla (pominięta na liście i w sumie)",
+  "UZUNLUK özniteliğine metre değerini binlik ayırıcı kullanmadan yazın (ör. 1234,5)": "Wpisz wartość w metrach w atrybucie UZUNLUK bez separatora tysięcy (np. 1234,5)",
+  "{cable}: uzunluk \"{text}\" okunamadı ya da iki anlamlı": "{cable}: długość „{text}” jest nieprawidłowa lub niejednoznaczna"
+}

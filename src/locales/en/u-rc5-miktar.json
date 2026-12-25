@@ -1,0 +1,6 @@
+{
+  "Kablo uzunluğu okunamadı ya da iki anlamlı: \"{text}\". Metre olarak, binlik ayırıcı kullanmadan yazın (ör. 1234,5 ya da 12,5).": "Cable length is invalid or ambiguous: \"{text}\". Enter metres without a thousands separator (e.g. 1234.5 or 12.5).",
+  "Kablo uzunluğu okunamadı (listeye ve toplama katılmadı)": "Cable length could not be read (left out of the list and the total)",
+  "UZUNLUK özniteliğine metre değerini binlik ayırıcı kullanmadan yazın (ör. 1234,5)": "Enter the value in metres in the UZUNLUK attribute without a thousands separator (e.g. 1234.5)",
+  "{cable}: uzunluk \"{text}\" okunamadı ya da iki anlamlı": "{cable}: length \"{text}\" is invalid or ambiguous"
+}
