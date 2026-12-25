@@ -1,0 +1,6 @@
+{
+  " (katalog kaydı: {dev})": "（カタログの記録: {dev}）",
+  "cihaz kaydında geçerli açma eğrisi yok": "機器の記録に有効な引外し曲線がありません",
+  "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "自動遮断に機器の記録（カタログ / TCC）を使用: {list}",
+  "Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ω、{dev} (機器の記録) Ia = {ia} A、Zs·Ia = {zsia} V {op} {u0} V、I\"k1min = {ik} A、最大線路長 {lmax} m"
+}

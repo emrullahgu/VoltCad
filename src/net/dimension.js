@@ -35,10 +35,10 @@
 // Ik1 min'in en küçüğü); yük akımı sağlayıcısı (ib) modların en büyük akımını verebilir.
 import { voltageDrop, SECTIONS } from '../calc.js';
 import { given, lvVolt } from '../verdict.js';
-import { feedMissText } from '../rules/panel-level.js';
+import { feedMissText, loopMissText } from '../rules/panel-level.js';
 import { izCorrected, izMissText, insulationOf, hasTable, hotFactor, CMIN, MAGNETIC, typicalCurve } from '../ampacity.js';
 import { computeProject, RATINGS, mainSelDevice, feederRow, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
-import { newTccDevice, normalizeTccDevice, tripModel, tccFromLegacy, deviceLabel } from '../tcc/devices.js';
+import { newTccDevice, normalizeTccDevice, tripModel, tripIa, iaFor, assumedIi, tccFromLegacy, deviceLabel } from '../tcc/devices.js';
 import { isMccbRow, rowIi, rowDeviceSel, rowSelDevice, rowOwnDevice, selectivity, levelText, levelTextOut } from '../selectivity.js';
 import { i2tAt, ggConventional } from '../tcc/fuse.js';
 import { kValue } from '../tcc/overlays.js';
@@ -200,21 +200,7 @@ export function conventionalI2(model) {
   if (model.model === 'TM-60947' || model.model === 'ETU-LSIG') return { I2: model.pickHi, text: 'I2 = 1,30·Ir', basis: t('IEC 60947-2 Tablo 6') };
   return { I2: model.pickHi, text: t('I2 = en geç eğrinin alma akımı (kabul)'), basis: t('nokta tablosu') };
 }
-/** t süresi içinde kesin açma sağlayan en küçük akım Ia(t) [A]; MCB'de ani açma üst sınırı (IEC 60898-1, güvenli taraf) */
-export function iaFor(model, t) {
-  if (!model?.ok || !(t > 0)) return null;
-  if (model.model === 'MCB-60898' && Array.isArray(model.breaks) && model.breaks[1] > 0) {
-    // ısıl bölgenin ara biçimi standartla tanımlı değildir: 5 s'ye kadar ani açma üst sınırı esas alınır
-    if (t <= 5 + 1e-9 || !(model.tmax(model.breaks[1] * 0.999) <= t)) return model.breaks[1];
-  }
-  let lo = Math.max(1e-6, model.pickLo * 0.999), hi = Math.max(lo * 2, isFinite(model.instI) ? model.instI * 1.01 : lo * 2);
-  let g = 0;
-  while (!(model.tmax(hi) <= t) && g++ < 60) hi *= 2;
-  if (!(model.tmax(hi) <= t)) return Infinity;
-  if (model.tmax(lo) <= t) return lo;
-  for (let i = 0; i < 70; i++) { const m = Math.sqrt(lo * hi); if (model.tmax(m) <= t) hi = m; else lo = m; }
-  return hi;
-}
+export { iaFor };
 /**
  * Koruyucunun Ik'de geçirdiği enerji.
  * @returns {{t, i2t: number|null, basis: 'süre'|'veri'|'elle'|'kabul'|'yok'|'açmıyor', adiabatic: boolean, estimate?}}
@@ -292,8 +278,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   // kesme süresi
   const final = isFinalCircuit(row, In, { finalLimit: st.finalLimit });
   const tA = disconnectTime(sys.sys, U0, { final, itSeparate: !!pn.itSeparate });
-  // kompakt şalterin standart modelinde ısıl bölge biçimi proje kabulüdür: kesin açma 1,2·Ii (pano cetveliyle aynı)
-  const Ia = /^dim-tm-/.test(dev?.id || '') && model?.ok ? model.breaks[1] : iaFor(model, tA.t);
+  const Ia = tripIa(model, tA.t); // pano cetveliyle aynı kural
   // KAK
   // TT'de devre KAK'ı yoksa pano ana KAK'ı da kesmeyi sağlar (411.5.3)
   const rcd = (row.virtual ? null : rcdOf(target)) ?? (sys.sys === 'TT' && pos(pn.mainRcd) ? { IdN: +pn.mainRcd, main: true } : null);
@@ -325,7 +310,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const { k, kpe, peBasis } = kValues({ mat, ins, S: num(row.S, 0), peSeparate: st.peSeparate });
   return {
     pn, res, row, target, devRow, three, loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibFrom: ibExt != null ? t('yük akışı') : t('pano cetveli'), ibSrc: ibExt != null ? 'lf' : 'panel', In, inChanged, userIn, dev, model, i2,
-    mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !row.busway && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), iiAssumed: isMccbRow(devRow) && !devRow.tcc && /^dim-tm-/.test(dev?.id || '') && !given(devRow.Ii) ? 10 * In : null, noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, zeNote, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: !!B || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
+    mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !row.busway && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), iiAssumed: isMccbRow(devRow) && !devRow.tcc && /^dim-tm-/.test(dev?.id || '') && !given(devRow.Ii) ? 10 * In : dev && assumedIi(dev)?.[1] === 10 ? 10 * dev.device.In : null, noDev: !!dev && !model?.ok, noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, zeNote, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: !!B || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
     loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, IkLowStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, harmMiss, harmFree, thdFree, annexFree, annex, lim, limT, cumBase, st, list,
     ltStart: (IkmaxStart || IkLowStart) && model?.ok ? { ...letThrough(model, devRow, IkmaxStart || IkLowStart, { fallback: st.i2tFallback }), Ik: IkmaxStart || IkLowStart } : null,
   };
@@ -492,6 +477,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   if (X.noL && c3.status === 'ok' && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, t('Hat boyu girilmedi: otomatik kesme denetlenemedi')); }
   if (X.In == null && X.miss.length && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, missLine(X)); }
   if (c3.status === 'ok' && !(sys === 'TT' && X.rcd) && (X.noU0 || (X.noCurve && !c3.viaRcd))) { c3.status = 'unchecked'; hot(c3, X.noU0 ? t('pano gerilimi geçersiz') : t('Açma eğrisi girilmedi: otomatik kesme denetlenemedi')); }
+  if (X.noDev && !c3.viaRcd && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, t('Otomatik kesme denetlenemedi: {list}', { list: loopMissText('DEV', t) })); }
   if (X.iiAssumed && !(sys === 'TT' && X.rcd)) c3.lines.push(t('Kompakt şalterin Ii ayarı girilmedi: 10·In = {ii} A kabul edildi', { ii: nf(X.iiAssumed, 0) }));
   if (X.noIi && !c3.viaRcd && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, t('Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)')); }
   if (X.noIdn && c3.status !== 'bad' && (sys === 'TT' || c3.viaRcd)) { c3.status = 'unchecked'; hot(c3, t('KAK IΔn (mA) girilmedi ya da geçersiz')); }

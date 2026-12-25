@@ -1,0 +1,6 @@
+{
+  " (katalog kaydı: {dev})": " (카탈로그 기록: {dev})",
+  "cihaz kaydında geçerli açma eğrisi yok": "기기 기록에 유효한 트립 곡선이 없음",
+  "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "자동 차단에 기기 기록(카탈로그 / TCC)을 사용: {list}",
+  "Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ω, {dev} (기기 기록) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, 최대 선로 길이 {lmax} m"
+}

@@ -1,0 +1,6 @@
+{
+  " (katalog kaydı: {dev})": " (rekord katalogu: {dev})",
+  "cihaz kaydında geçerli açma eğrisi yok": "rekord aparatu nie zawiera prawidłowej charakterystyki wyzwalania",
+  "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "Do samoczynnego wyłączenia użyto rekordu aparatu (katalog / TCC): {list}",
+  "Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ω, {dev} (rekord aparatu) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, największa długość linii {lmax} m"
+}

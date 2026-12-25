@@ -1,0 +1,6 @@
+{
+  " (katalog kaydı: {dev})": " (registro del catálogo: {dev})",
+  "cihaz kaydında geçerli açma eğrisi yok": "el registro del dispositivo no tiene una curva de disparo válida",
+  "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "Registro del dispositivo (catálogo / TCC) usado para la desconexión automática: {list}",
+  "Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ω, {dev} (registro del dispositivo) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, longitud máxima {lmax} m"
+}

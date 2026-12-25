@@ -81,11 +81,22 @@ export function rowOwnDevice(r, catalog = null, In = rowIn(r)) {
   const mccb = isMccbSize(In) || String(r?.devKind || '').toUpperCase() === 'MCCB';
   return recordDevice(catalogRecord(r?.catalogId, catalog), { In, Ii: rowIi({ ...r, InUsed: In }), curve: r?.curve, kind: mccb ? 'MCCB' : '' });
 }
+const recState = (id, catalog, fits) => {
+  if (!id || !(typeof catalog === 'function' || catalogFn)) return null; // katalog bağlı değilse kaydın olup olmadığı söylenemez
+  const rec = catalogRecord(id, catalog);
+  return { id, rec, state: !rec ? 'missing' : fits(rec) ? 'ok' : 'changed' };
+};
+/** Satırın katalog kaydının durumu: null (kayıt seçilmemiş) | {id, rec, state: 'ok' | 'missing' (bu katalogda yok) | 'changed' (tür / eğri kayıtla uyuşmuyor)} */
+export const rowRecordState = (r, catalog = null, In = rowIn(r)) => (In > 0 ? recState(r?.catalogId, catalog, () => !!rowOwnDevice({ ...r, tcc: null }, catalog, In)) : null);
+/** Ana şalterin katalog kaydının durumu (rowRecordState gibi) */
+export const mainRecordState = (pn, In, catalog = null) => (In > 0 ? recState(pn?.mainCatalogId, catalog, () => !!mainOwnDevice(pn, In, catalog)) : null);
 /** Seçicilikte satırın cihazı: kendi kaydı, yoksa cetvel alanları (rowDeviceSel) */
 export const rowSelDevice = (r, curve = 'B', catalog = null) => rowOwnDevice(r, catalog) || rowDeviceSel(r, curve);
 /** Cihaz adı (grafik, açıklama): TCC kaydı ya da eski biçim. out: belge dili */
 export const selDeviceText = (d, out = false) => (d?.parametric ? deviceLabel(d, { out }) : d?.kind === 'MCCB' ? `MCCB ${d.In} A` : `${d?.curve || 'B'}${d?.In}`);
 
+/** Hesapta kullanılan cihazın adı: satırın kendi kaydı (row.ownDev), yoksa cetvel alanları */
+export const usedDeviceText = (r, out = false) => (r?.ownDev ? selDeviceText(r.ownDev, out) : rowDeviceText(r));
 /** Satır cihazının kısa adı: "C16" ya da "MCCB 250" */
 export const rowDeviceText = (r, curve = 'B') => (isMccbRow(r) ? `MCCB ${r.InUsed ?? r.In}` : `${r?.curve || curve}${r?.InUsed ?? '?'}`);
 

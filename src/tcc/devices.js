@@ -227,6 +227,38 @@ export function tripModel(raw) {
   return out;
 }
 
+/** t süresi içinde kesin açma sağlayan en küçük akım Ia(t) [A]; MCB'de ani açma üst sınırı (IEC 60898-1, güvenli taraf) */
+export function iaFor(model, t) {
+  if (!model?.ok || !(t > 0)) return null;
+  if (model.model === 'MCB-60898' && Array.isArray(model.breaks) && model.breaks[1] > 0) {
+    // ısıl bölgenin ara biçimi standartla tanımlı değildir: 5 s'ye kadar ani açma üst sınırı esas alınır
+    if (t <= 5 + 1e-9 || !(model.tmax(model.breaks[1] * 0.999) <= t)) return model.breaks[1];
+  }
+  let lo = Math.max(1e-6, model.pickLo * 0.999), hi = Math.max(lo * 2, isFinite(model.instI) ? model.instI * 1.01 : lo * 2);
+  let g = 0;
+  while (!(model.tmax(hi) <= t) && g++ < 60) hi *= 2;
+  if (!(model.tmax(hi) <= t)) return Infinity;
+  if (model.tmax(lo) <= t) return lo;
+  for (let i = 0; i < 70; i++) { const m = Math.sqrt(lo * hi); if (model.tmax(m) <= t) hi = m; else lo = m; }
+  return hi;
+}
+/**
+ * Otomatik kesmede kullanılan Ia (PANO ve BOYUTLANDIR ortak): iaFor; termik-manyetik cihazda ısıl bölgenin biçimi üretici verisi
+ * değil proje kabulüyse (t6 girilmemiş) kesin açma yalnız ani bölgede sayılır: 1,2·Ii. Model geçersizse null, sürede açmıyorsa Infinity
+ */
+export const tripIa = (model, t) => (model?.ok && model.model === 'TM-60947' && model.std && !model.dev.parametric.t6 ? model.breaks[1] : iaFor(model, t));
+/** Ani açmama sınırı: cihazın 0,1 s'den kısa sürede açabileceği en küçük akım (A); hiç açmıyorsa Infinity, model geçersizse null */
+export function noTripI(model) {
+  if (!model?.ok) return null;
+  const fast = (I) => model.tmin(I) < P.mcb.magTime * (1 - 1e-6);
+  let lo = model.pickLo * 0.99, hi = lo * 2, g = 0;
+  while (!fast(hi) && g++ < 40) hi *= 2;
+  if (!fast(hi)) return Infinity;
+  if (fast(lo)) return lo;
+  for (let i = 0; i < 60; i++) { const m = Math.sqrt(lo * hi); if (fast(m)) hi = m; else lo = m; }
+  return hi;
+}
+
 /** K / Z eğrili MCB: ani açma aralığı standartta değil, tipik üretici değeridir */
 export const isTyp = (d) => d?.parametric?.model === 'MCB-60898' && (d.device.curve === 'K' || d.device.curve === 'Z');
 
