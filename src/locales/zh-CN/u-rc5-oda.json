@@ -1,0 +1,15 @@
+{
+  "Esas": "依据",
+  "klemens": "端子",
+  "ray": "导轨",
+  "kısayol kaldırıldı": "已移除快捷键",
+  "Karakteristik": "特性",
+  "Gerilim U [kV]": "电压 U [kV]",
+  "Rp0,2 (N/mm²)": "Rp0.2 (N/mm²)",
+  "Kuvvet: {force}; gerilme: {stress}; mesnet: {support}; frekans: {freq}. ": "力：{force}；应力：{stress}；支撑：{support}；频率：{freq}。",
+  "duvar olmayabilecek katman: {names}": "可能不是墙的图层：{names}",
+  "kapı kanadı ya da yayı: {names}": "门扇或门弧线：{names}",
+  "blok: {names}": "块：{names}",
+  "elektrik katmanındaki çizgi: {names}": "电气图层上的线：{names}",
+  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "警告：找到的边界有一部分可能不是墙（{list}）。请检查面积；如有误，请选择闭合多段线"
+}

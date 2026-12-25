@@ -21,6 +21,7 @@ import { boundaryPathOf } from './hatchassoc.js';
 import { freshIdentity } from './dxfident.js';
 import { bulgePolyInfo } from './measuregeom.js';
 import { findBoundary } from './boundary.js';
+import { pointInRing } from './boundtools.js';
 import * as GT from './griptool.js'; // Ü3.3: tutamaçlar ve sıcak tutamaç kipleri
 import { nativizeMLeader } from './mleader.js'; // d3b/annot
 
@@ -1707,7 +1708,9 @@ const TOOLS = {
     picking: true, // r6: iç nokta ve nesne tıklaması yakalanmaz (uzak uç/orta noktası tohumu duvara çekerdi)
     prompt: t('AYDINLATMA — Oda içine tıklayın veya oda sınırı (kapalı polyline) seçin'),
     onPoint(p) {
-      const id = ed.hitTest(p[0], p[1], ed.tol(4), (it) => (it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1));
+      const closed = (it) => (it.e.type === 'LWPOLYLINE' || it.e.type === 'POLYLINE2D') && (it.e.flag & 1);
+      // önce noktayı içeren sınır: duvarın dibine tıklanınca duvarın kendi kapalı çizgisi oda sanılmasın
+      const id = ed.hitTest(p[0], p[1], ed.tol(4), (it) => closed(it) && pointInRing(p[0], p[1], bulgePts(it.e.vertices, true))) ?? ed.hitTest(p[0], p[1], ed.tol(4), closed);
       let ring = null;
       if (id != null) ring = bulgePts(ed.doc.items.get(id).e.vertices, true);
       else ring = EXT.ringFinder ? EXT.ringFinder(ed, p, 'light') : findBoundary(ed.doc, p[0], p[1], ed.r.viewRect());
@@ -1754,7 +1757,7 @@ const TOOLS = {
         const pts = []; for (let i = 0; i < ring.length; i += 2) pts.push([ring[i], ring[i + 1]]);
         const uf = isFeet(showUnitsOf(ed.doc)), lbl = (uf ? `${i18n.t('Alan: {A}', { A: areaText(ed.doc, A) })}\n${i18n.t('Çevre: {P} {u}', { P: uL(ed, P), u: '' }).trim()}` : i18n.t('Alan: {A} {u}²{m2}\nÇevre: {P} {u}', { A: uL(ed, A), u, m2: toM2 && u !== 'm' ? ` = ${fmt(A * toM2, 3)} m²` : '', P: uL(ed, P) })) + (n > 1 ? '\n' + i18n.t('Toplam ({n}): {total}', { n, total: toM2 ? fmt(total * toM2, 3) + ' m²' : fmt(total) }) : '');
         ed.measure = { pts, closed: true, label: lbl, at: p };
-        ed.app.message(lbl.replace(/\n/g, '  |  '));
+        ed.app.message(lbl.replace(/\n/g, '  |  ') + (ring.warn ? '  |  ' + ring.warn : ''), !!ring.warn);
       },
       preview(ctx, r) {
         ctx.fillStyle = 'rgba(255,79,216,.10)';

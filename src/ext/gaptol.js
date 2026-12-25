@@ -6,8 +6,9 @@
 //   BO, ışık yerleşimi, iç noktadan alan: aynı HPGAPTOL değeri; bölge ekranda tam görünmese de bulunur.
 // Saf hesap: src/gaptol.js (ezdxf edgeminer fikri, MIT). Değer tarayıcıda saklanır (AutoCAD'de de çizime değil kullanıcı
 // ayarlarına yazılır).
-import { registerCommand, registerTool, registerSysvar, getSysvar, setSysvar, registerToolOption, registerRingFinder, registerLispInstaller, registry } from '../ext-api.js';
+import { registerCommand, registerTool, registerSysvar, getSysvar, setSysvar, registerToolOption, registerRingFinder, registerLispInstaller, registry, getHost } from '../ext-api.js';
 import { normalizeGapTol, parseGapTolOption, pickRegion, HPGAPTOL_MAX } from '../gaptol.js';
+import { pickRoomRegion } from '../roomboundary.js';
 import { sym, LispError } from '../lisp.js';
 import { sysvarListText, isPattern } from '../sysvars.js';
 import { t, tn, numLocale } from '../i18n.js';
@@ -157,12 +158,26 @@ export function reportRegion(ed, reg, kind, tol) {
   if (n || reg.expanded) ed.app?.message?.(`${kind === 'hatch' ? t('Tarama sınırı bulundu') : t('Sınır bulundu')}${n ? tn(' — {n} boşluk köprülendi (HPGAPTOL = {tol})', n, { tol: fmtNum(tol) }) : ''}${reg.expanded ? t(' — bölge ekran dışına taşıyor, tüm sınır kullanıldı') : ''}`);
 }
 
+const DOUBT_TEXT = {
+  layer: (n) => t('duvar olmayabilecek katman: {names}', { names: n }),
+  door: (n) => t('kapı kanadı ya da yayı: {names}', { names: n }),
+  block: (n) => t('blok: {names}', { names: n }),
+  program: (n) => t('elektrik katmanındaki çizgi: {names}', { names: n }),
+};
+/** Kuşkulu oda sınırı uyarısı; kuşku yoksa '' */
+export const roomDoubtText = (doubt) => (doubt?.length ? t('Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin', { list: doubt.map((d) => DOUBT_TEXT[d.kind](d.names.slice(0, 4).join(', ') + (d.names.length > 4 ? '…' : ''))).join('; ') }) : '');
+
 registerRingFinder((ed, p, kind) => {
   const tol = getSysvar('HPGAPTOL', 0);
   const view = ed.r?.viewRect?.() || ed.doc.extents?.(false);
-  const reg = pickRegion(ed.doc, p[0], p[1], view, { gapTol: tol, mode: 'ring' });
+  // HATCH AutoCAD gibi her çizgiyi sınır sayar; ışık / oda / alan duvar olmayanı saymaz (src/roomboundary.js)
+  const room = kind !== 'hatch', pr = room ? getHost()?.project?.()?.ext?.room?.params : null;
+  const reg = room ? pickRoomRegion(ed.doc, p[0], p[1], view, { gapTol: tol, patterns: pr ? { window: pr.winPat || null, door: pr.doorPat || null } : null })
+    : pickRegion(ed.doc, p[0], p[1], view, { gapTol: tol, mode: 'ring' });
   if (reg?.tooMany) ed.app?.message?.(t('Ekranda çok fazla nesne var — bölgeye yakınlaştırıp tekrar deneyin'), true);
   if (!reg || reg.tooMany) return null;
   reportRegion(ed, reg, kind, tol);
+  const warn = roomDoubtText(reg.doubt);
+  if (warn) { ed.app?.message?.(warn, true); Object.defineProperty(reg.outer, 'warn', { value: warn }); } // çağıran kendi iletisinde / penceresinde yineler
   return reg.outer;
 });

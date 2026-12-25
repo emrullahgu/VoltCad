@@ -1,0 +1,15 @@
+{
+  "Esas": "Podstawa",
+  "klemens": "zacisk",
+  "ray": "szyna",
+  "kısayol kaldırıldı": "skrót usunięty",
+  "Karakteristik": "Charakterystyka",
+  "Gerilim U [kV]": "Napięcie U [kV]",
+  "Rp0,2 (N/mm²)": "Rp0,2 (N/mm²)",
+  "Kuvvet: {force}; gerilme: {stress}; mesnet: {support}; frekans: {freq}. ": "Siła: {force}; naprężenie: {stress}; podpora: {support}; częstotliwość: {freq}. ",
+  "duvar olmayabilecek katman: {names}": "warstwa, która może nie być ścianą: {names}",
+  "kapı kanadı ya da yayı: {names}": "skrzydło lub łuk drzwi: {names}",
+  "blok: {names}": "blok: {names}",
+  "elektrik katmanındaki çizgi: {names}": "linia na warstwie elektrycznej: {names}",
+  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "Ostrzeżenie: część znalezionej granicy może nie być ścianą ({list}). Sprawdź powierzchnię; jeśli jest błędna, wybierz zamkniętą polilinię"
+}

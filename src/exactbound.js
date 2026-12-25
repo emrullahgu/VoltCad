@@ -137,14 +137,33 @@ function curvesOfPrim(it, p, pts, closed) {
   return runs.length ? (k) => runs[k] : null;
 }
 
+/** Kapı bloğunun çizimi: daire yayları {c, r, p, q (uçlar), sweep} ve düz çizgiler [x1, y1, x2, y2] */
+export function doorArcs(it) {
+  const arcs = [], lines = [];
+  for (const p of it?.prims || []) {
+    if (p.t !== 'pl' || p.infinite || p.point) continue;
+    const r = p.pts, n = r.length / 2, cv = curvesOfPrim(it, p, r, p.closed);
+    let last = null;
+    for (let k = 0; k < (p.closed ? n : n - 1); k++) {
+      const a = [r[2 * k], r[2 * k + 1]], j = (k + 1) % n, b = [r[2 * j], r[2 * j + 1]], got = cv?.(k), c = got?.c || got;
+      if (!c?.circle) { last = null; lines.push([...a, ...b]); continue; }
+      const w = wrapPi(c.par(...b) - c.par(...a));
+      if (last?.curve === c) { last.q = b; last.sweep += w; } else arcs.push(last = { curve: c, c: [c.cx, c.cy], r: c.r, p: a, q: b, sweep: w });
+    }
+  }
+  return { arcs, lines };
+}
+
 /**
  * Görünür ilkellerden sınır parçaları: [x1, y1, x2, y2] + (yay/eğri kirişinde) .c eğri, .ta/.tb parametreler, .id nesne.
  * Yalnız dikdörtgene değen parçalar alınır (tek blok/xref içindeki binlerce uzak parça aramayı şişirmez).
+ * @param {((it, p) => boolean)|null} skip oda aramasında (src/roomboundary.js) duvar sayılmayan ilkeller
  * @returns {number[][]|null} null: maxSegs aşıldı
  */
-export function collectBoundary(doc, region, maxSegs = 40000) {
+export function collectBoundary(doc, region, maxSegs = 40000, skip = null) {
   const segs = [];
   const [X0, Y0, X1, Y1] = region, wide = infRegion(region);
+  let layer; // ilkelin katmanı (yalnız skip varken yazılır)
   const push = (a, b, c, d, id, cv, art) => {
     if ((a < c ? c : a) < X0 || (a < c ? a : c) > X1 || (b < d ? d : b) < Y0 || (b < d ? b : d) > Y1) return;
     if (!cv && a !== c && b !== d) { // uzun eğik çizgi: dikdörtgenin tümü bir yanındaysa değmez (kutusu değse de)
@@ -153,6 +172,7 @@ export function collectBoundary(doc, region, maxSegs = 40000) {
     }
     const s = [a, b, c, d];
     s.id = id;
+    if (skip) s.layer = layer;
     if (art) s.art = art; // XLINE / RAY'in kırpma uçları (gaptol.js serbest uç saymaz)
     if (cv) {
       if (cv.c) { s.c = cv.c; s.ta = cv.ta; s.tb = cv.tb; } else { s.c = cv; s.ta = cv.par(a, b); s.tb = s.ta + wrapPi(cv.par(c, d) - s.ta); }
@@ -167,6 +187,7 @@ export function collectBoundary(doc, region, maxSegs = 40000) {
       if (p.point || (p.ph && p.tc) || !doc.primVisible(p)) continue; // (ph & tc: OLE önizleme içeriği sınır değil)
       const isFill = p.t === 'fill' && !p.hatch;
       if (p.t !== 'pl' && !isFill) continue;
+      if (skip) { if (skip(it, p)) continue; layer = p.layer; }
       for (const r of isFill ? p.rings : [p.pts]) {
         const closed = isFill || p.closed, n = r.length;
         const cv = curvesOfPrim(it, p, r, closed);

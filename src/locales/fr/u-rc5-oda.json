@@ -1,0 +1,15 @@
+{
+  "Esas": "Base",
+  "klemens": "borne",
+  "ray": "rail",
+  "kısayol kaldırıldı": "raccourci supprimé",
+  "Karakteristik": "Caractéristique",
+  "Gerilim U [kV]": "Tension U [kV]",
+  "Rp0,2 (N/mm²)": "Rp0,2 (N/mm²)",
+  "Kuvvet: {force}; gerilme: {stress}; mesnet: {support}; frekans: {freq}. ": "Force : {force} ; contrainte : {stress} ; support : {support} ; fréquence : {freq}. ",
+  "duvar olmayabilecek katman: {names}": "calque qui n'est peut-être pas un mur : {names}",
+  "kapı kanadı ya da yayı: {names}": "vantail ou arc de porte : {names}",
+  "blok: {names}": "bloc : {names}",
+  "elektrik katmanındaki çizgi: {names}": "ligne sur un calque électrique : {names}",
+  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "Attention : une partie du contour trouvé n'est peut-être pas un mur ({list}). Vérifiez la surface ; si elle est fausse, sélectionnez une polyligne fermée"
+}

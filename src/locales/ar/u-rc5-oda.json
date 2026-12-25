@@ -1,0 +1,15 @@
+{
+  "Esas": "الأساس",
+  "klemens": "طرف توصيل",
+  "ray": "سكة",
+  "kısayol kaldırıldı": "أُزيل الاختصار",
+  "Karakteristik": "الخاصية",
+  "Gerilim U [kV]": "الجهد U [kV]",
+  "Rp0,2 (N/mm²)": "Rp0.2 (N/mm²)",
+  "Kuvvet: {force}; gerilme: {stress}; mesnet: {support}; frekans: {freq}. ": "القوة: {force}؛ الإجهاد: {stress}؛ المسند: {support}؛ التردد: {freq}. ",
+  "duvar olmayabilecek katman: {names}": "طبقة قد لا تكون جدارًا: {names}",
+  "kapı kanadı ya da yayı: {names}": "درفة الباب أو قوسه: {names}",
+  "blok: {names}": "كتلة: {names}",
+  "elektrik katmanındaki çizgi: {names}": "خط على طبقة كهربائية: {names}",
+  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "تحذير: قد لا يكون جزء من الحدود التي عُثر عليها جدارًا ({list}). تحقق من المساحة؛ وإذا كانت خاطئة فاختر خطًا متعددًا مغلقًا"
+}

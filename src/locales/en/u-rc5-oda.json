@@ -1,0 +1,15 @@
+{
+  "Esas": "Basis",
+  "klemens": "terminal",
+  "ray": "rail",
+  "kısayol kaldırıldı": "shortcut removed",
+  "Karakteristik": "Characteristic",
+  "Gerilim U [kV]": "Voltage U [kV]",
+  "Rp0,2 (N/mm²)": "Rp0.2 (N/mm²)",
+  "Kuvvet: {force}; gerilme: {stress}; mesnet: {support}; frekans: {freq}. ": "Force: {force}; stress: {stress}; support: {support}; frequency: {freq}. ",
+  "duvar olmayabilecek katman: {names}": "layer that may not be a wall: {names}",
+  "kapı kanadı ya da yayı: {names}": "door leaf or swing arc: {names}",
+  "blok: {names}": "block: {names}",
+  "elektrik katmanındaki çizgi: {names}": "line on an electrical layer: {names}",
+  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "Warning: part of the boundary found may not be a wall ({list}). Check the area; if it is wrong, select a closed polyline"
+}

@@ -1,0 +1,15 @@
+{
+  "Esas": "Основа",
+  "klemens": "клемма",
+  "ray": "рейка",
+  "kısayol kaldırıldı": "сочетание клавиш удалено",
+  "Karakteristik": "Характеристика",
+  "Gerilim U [kV]": "Напряжение U [кВ]",
+  "Rp0,2 (N/mm²)": "Rp0,2 (Н/мм²)",
+  "Kuvvet: {force}; gerilme: {stress}; mesnet: {support}; frekans: {freq}. ": "Сила: {force}; напряжение: {stress}; опора: {support}; частота: {freq}. ",
+  "duvar olmayabilecek katman: {names}": "слой, который может не быть стеной: {names}",
+  "kapı kanadı ya da yayı: {names}": "полотно или дуга двери: {names}",
+  "blok: {names}": "блок: {names}",
+  "elektrik katmanındaki çizgi: {names}": "линия на электрическом слое: {names}",
+  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "Внимание: часть найденной границы может не быть стеной ({list}). Проверьте площадь; если она неверна, выберите замкнутую полилинию"
+}
