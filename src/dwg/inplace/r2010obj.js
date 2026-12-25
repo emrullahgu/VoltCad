@@ -101,14 +101,15 @@ export function locateHandseed2010(data, version, maint) {
   for (let i = 0; i < 8; i++) r.BS();
   for (let i = 0; i < 3; i++) r.BL();
   for (let i = 0; i < 19; i++) r.BS();
-  for (let i = 0; i < 21; i++) r.BD();
+  let textSize = null;
+  for (let i = 0; i < 21; i++) { const at = r.pos, v = r.BD(); if (i === 1) textSize = { start: at, end: r.pos, value: v }; } // LTSCALE, TEXTSIZE, …
   for (let i = 0; i < 4; i++) r.BL(); // TDCREATE, TDUPDATE
   for (let i = 0; i < 3; i++) r.BL();
   for (let i = 0; i < 4; i++) r.BL(); // TDINDWG, TDUSRTIMER
   r.BS(); r.BL(); r.RC(); // CECOLOR (R2004+ CMC; ad/kitap dizeleri dize akışında)
   const start = r.pos; const h = r.H();
   if (h.code !== 0 || r.pos > L.strEnd) throw err(N_('AcDb:Header içinde HANDSEED bulunamadı'));
-  return { start, end: r.pos, value: h.value, code: h.code, layout: L };
+  return { start, end: r.pos, value: h.value, code: h.code, textSize, layout: L };
 }
 
 /**
@@ -116,10 +117,23 @@ export function locateHandseed2010(data, version, maint) {
  * kalır); boy, bit boyu ve CRC yeniden yazılır. Dönen bölüm yeniden çözülüp değer doğrulanır.
  */
 export function spliceHandseed2010(data, version, maint, value) {
-  const span = locateHandseed2010(data, version, maint); const L = span.layout;
+  const span = locateHandseed2010(data, version, maint);
+  const out = splice2010(data, span.layout, span, (w) => w.H(0, value));
+  if (locateHandseed2010(out, version, maint).value !== value) throw err(N_('HANDSEED yazımı doğrulanamadı'));
+  return out;
+}
+/** Başlıktaki TEXTSIZE. BD ya 2 ya 66 bittir: kayma her zaman tam bayttır */
+export function spliceTextSize2010(data, version, maint, value) {
+  const at = locateHandseed2010(data, version, maint), was = at.textSize;
+  if (!(was?.value > 0)) throw err(N_('DWG başlığında $TEXTSIZE bulunamadı'));
+  const out = splice2010(data, at.layout, was, (w) => w.BD(value)), now = locateHandseed2010(out, version, maint);
+  if (now.textSize.value !== value || now.value !== at.value) throw err(N_('DWG başlığında $TEXTSIZE bulunamadı'));
+  return out;
+}
+function splice2010(data, L, span, put) {
   const w = new BitWriter(data.length + 16);
   copyBits(w, data, 0, span.start);
-  w.H(0, value);
+  put(w);
   const delta = w.pos - span.end; // 8'in katı
   copyBits(w, data, span.end, (L.crcAt) * 8);
   if (delta % 8) throw err(N_('HANDSEED kayması bayt katı değil'));
@@ -133,8 +147,6 @@ export function spliceHandseed2010(data, version, maint, value) {
   const crc = crc16(out, 0xC0C1, 16, crcAt);
   out[crcAt] = crc & 0xFF; out[crcAt + 1] = crc >> 8;
   out.set(data.subarray(L.crcAt + 2), crcAt + 2);
-  const back = locateHandseed2010(out, version, maint);
-  if (back.value !== value) throw err(N_('HANDSEED yazımı doğrulanamadı'));
   return out;
 }
 

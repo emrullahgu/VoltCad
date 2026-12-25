@@ -1,5 +1,6 @@
 // DWG yerinde kayıt (Ü2.6 üretim) — "özgün DWG sürümüyle geri kaydet" yolu.
 // Girdi: DWG'den açılmış çizimin özgün baytları + nesne işlemleri (plan.js'in VoltCAD belgesinden çıkardığı):
+//   {op: 'header', name: 'TEXTSIZE', value} ·
 //   {op: 'modify', h, type: 'LINE', p1, p2} · {op: 'add', type: 'LINE', p1, p2, layer: <katman tutamacı>, color?} · {op: 'delete', h}
 // Akış: oturum aç (R2000 → InplaceR2000, R2010/2013/2018 → InplaceR2010) → işlemler hep-ya-hiç → yaz → kap denetimi → LibreDWG ile
 // bağımsız yeniden okuma ve envanter karşılaştırması. HERHANGİ bir adım tutmazsa sonuç {ok:false} olur ve hiçbir bayt yazılmaz:
@@ -54,7 +55,8 @@ export function buildInplace(srcBytes, ops) {
         }
         s.deleteEntity(op.h);
         expect.removed.push(op.h);
-      } else throw new Error(interpolate(N_('Bilinmeyen işlem: {op}'), { op: String(op.op) }));
+      } else if (op.op === 'header' && op.name === 'TEXTSIZE' && op.value > 0 && Number.isFinite(op.value)) s.textSize = expect.textSize = op.value;
+      else throw new Error(interpolate(N_('Bilinmeyen işlem: {op}'), { op: String(op.op) }));
     });
   };
   s.atomic(run);

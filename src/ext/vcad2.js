@@ -6,6 +6,7 @@ import { uidXdataField, writeUidXrecord, applyDxfUids, dxfUidOptions } from '../
 import { voltcadXdata } from '../dxfcompat.js';
 import { ensureDocUids, findByUid, validUid } from '../uid.js';
 import { VCAD_VERSION } from '../vcad-migrate.js';
+import { noteGivenSize } from '../props/current.js';
 import { t } from '../i18n.js';
 
 const PREF = 'voltcad.dxfuid';
@@ -17,6 +18,7 @@ registerDxfFinalizer(writeUidXrecord);
 // dxfcompat'ın yükleme kancasından sonra çalışır (eklentiler alfabetik yüklenir: dxfcompat < vcad2)
 registerLoadHook((db, doc) => {
   const r = applyDxfUids(db, doc, (e) => voltcadXdata(e, false));
+  noteGivenSize(doc, db?.uids?.textSize);
   if (r.duplicates) console.info(`UID: ${r.duplicates} yinelenen kimlik yenilendi (ör. başka CAD'de kopyalanmış nesneler)`);
 });
 

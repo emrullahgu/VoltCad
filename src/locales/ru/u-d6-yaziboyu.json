@@ -1,0 +1,4 @@
+{
+  "DWG başlığında $TEXTSIZE bulunamadı": "$TEXTSIZE не найден в заголовке DWG",
+  "$TEXTSIZE beklenen değerde değil: {got} (beklenen {exp})": "$TEXTSIZE имеет неожиданное значение: {got} (ожидалось {exp})"
+}

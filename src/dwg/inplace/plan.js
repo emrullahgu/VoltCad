@@ -15,6 +15,7 @@ import { normHandle } from '../../dxfident.js';
 import { registry as EXT } from '../../ext-api.js';
 import { strictPrint } from '../../dxf/fingerprint.js';
 import { underlayIdentity } from '../../raster/image.js';
+import { textSizeOf } from '../../props/current.js';
 import { RAW_KEY } from './source.js';
 import { N_, interpolate } from '../../i18n.js';
 
@@ -150,7 +151,7 @@ export function snapshotDoc(doc, src, fresh = []) {
   }
   const layers = new Map();
   for (const l of src?.layers || []) { const h = normHandle(l?.handle); if (h && l?.name != null) layers.set(up(l.name), parseInt(h, 16)); }
-  return { v: PLAN_VERSION, version: src?.version || '', name: doc.name, ents, rest, order, layers, ambiguous };
+  return { v: PLAN_VERSION, version: src?.version || '', textSize: src?.textSize ?? null, name: doc.name, ents, rest, order, layers, ambiguous };
 }
 
 /** snapshotDoc(…, fresh) ile alınan görüntüde yeni öğeleri DWG'de aldıkları tutamaçlara bağla: pairs [[öğe kimliği, tutamaç]] */
@@ -235,5 +236,7 @@ export function planInplace(doc, snap) {
   if (unsupported > 10) R(N_('… ve {n} değişiklik daha'), { n: unsupported - 10 });
   const counts = { modify: 0, add: 0, delete: 0 };
   for (const o of ops) counts[o.op]++;
+  const ts = textSizeOf(doc); // TEXTSIZE belge imzasında değildir (açılış ve sekme geçişi değiştirir): ayrıca karşılaştırılır
+  if (ts != null && ts !== snap.textSize) ops.push({ op: 'header', name: 'TEXTSIZE', value: ts });
   return { ok: !reasons.length, ops, reasons, newItems, counts };
 }

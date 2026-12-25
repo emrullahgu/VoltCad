@@ -2,16 +2,17 @@
 //  - Model/pafta ve blok içi nesneler: 'VOLTCAD' APPID'li XDATA'da "_uid" anahtarı (1000 "_uid" + 1000 <uid>);
 //    yazım/geri okuma src/dxfcompat.js'nin XDATA altyapısıyla (registerXdataField) yapılır.
 //  - Katman, blok ve belge: OBJECTS bölümünde kök sözlüğe (named object dictionary) bağlı "VOLTCAD_UID" XRECORD'u.
-//    Kayıt başına: 70 tür (0 katman, 1 blok, 2 belge) · 2 ad · 320 tablo kaydı tutamacı (varsa) · 1 UID.
+//    Kayıt başına: 70 tür (0 katman, 1 blok, 2 belge, 3 ayar) · 2 ad · 320 tablo kaydı tutamacı (varsa) · 1 UID.
 //    Geri okumada önce tutamaçla eşlenir (AutoCAD'de yeniden adlandırılan katman/blok da UID'sini korur), yoksa adla.
 // Bu modül parser.worker.js'ten de içe aktarılır (uidTableFromLibredwg): ağır modül içe aktarmayın.
 import { insertAll } from './dxf/pushall.js';
 import { newUid, validUid, ensureDocUids } from './uid.js';
+import { textSizeOf, isTemplateSize } from './props/current.js';
 import { N_ } from './i18n.js';
 
 export const UID_XRECORD = 'VOLTCAD_UID';
 export const UID_XDATA_KEY = '_uid';
-const KIND = { layer: 0, block: 1, doc: 2 };
+const KIND = { layer: 0, block: 1, doc: 2, set: 3 };
 
 /** DXF yazımında UID'ler yazılsın mı (DXFUID: 1/0 — kapatılırsa XDATA ve XRECORD eklenmez) */
 export const dxfUidOptions = { enabled: true };
@@ -21,11 +22,12 @@ const up = (s) => String(s ?? '').toUpperCase();
 
 // ---------------------------------------------------------------- okuma (libredwg-web çıktısı)
 
-/** XRECORD veri çiftleri ({code, value}) → {doc, layers:[{name, handle, uid}], blocks:[…]} */
+/** XRECORD veri çiftleri ({code, value}) → {doc, layers:[{name, handle, uid}], blocks:[…], textSize?} */
 export function parseUidRecords(data) {
   const out = { doc: null, layers: [], blocks: [] };
   let cur = null;
   const flush = () => {
+    if (cur?.kind === KIND.set && cur.name === 'TEXTSIZE' && +cur.uid > 0) out.textSize = +cur.uid;
     if (cur && validUid(cur.uid)) {
       if (cur.kind === KIND.doc) out.doc = cur.uid;
       else if (cur.kind === KIND.layer) out.layers.push(cur);
@@ -124,7 +126,8 @@ function tableHandles(w, table, type) {
 
 /** XRECORD veri çiftleri ([[kod, değer], …]) */
 export function uidRecordPairs(doc, enc, layerHandles = new Map(), blockHandles = new Map()) {
-  const out = [[70, String(KIND.doc)], [2, ''], [1, doc.uid]];
+  const out = [[70, String(KIND.doc)], [2, ''], [1, doc.uid]], ts = textSizeOf(doc);
+  if (isTemplateSize(ts)) out.push([70, String(KIND.set)], [2, 'TEXTSIZE'], [1, String(ts)]); // başlıktaki aynı değer dokunulmamış varsayılan sayılmasın
   const rec = (kind, name, uid, hmap) => {
     if (!validUid(uid)) return;
     const n = enc(name);

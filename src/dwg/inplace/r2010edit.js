@@ -11,7 +11,7 @@ import { SPECS, Enc, Dec, T } from '../r2000spec.js';
 import { parseR2004, writeR2004 } from './r2004file.js';
 import { readObjectMap, encodeObjectMap, copyBits, hex, CanonBitWriter } from './r2000file.js';
 import {
-  parseRecord2010, maintOf, locateHandseed2010, spliceHandseed2010, patchAuxHandseed, parseClasses2010, entityCommon2010,
+  parseRecord2010, maintOf, locateHandseed2010, spliceHandseed2010, spliceTextSize2010, patchAuxHandseed, parseClasses2010, entityCommon2010,
   entityHandles2010, parseBlockHeader2010, rewriteBlockOwned2010, encodeLine2010, readRefs,
 } from './r2010obj.js';
 import { N_, interpolate } from '../../i18n.js';
@@ -39,7 +39,7 @@ export class InplaceR2010 {
     this.mapCrcOk = m.crcOk;
     this.loc = m.map;
     this.replace = new Map(); this.add = []; this.remove = new Set();
-    this.log = [];
+    this.log = []; this.textSize = null; // null: başlıktaki TEXTSIZE aynen
     this._hs = undefined; this._classes = undefined; this._sortOwners = undefined;
     this._journal = []; this._depth = 0;
     this._addIdx = new Map(); // eklenen tutamaç → add girdisi
@@ -304,10 +304,11 @@ export class InplaceR2010 {
     const out = new Uint8Array(pos); let k = 0; for (const x of parts) { out.set(x, k); k += x.length; }
     newLoc.sort((a, b) => a[0] - b[0]);
     const secs = { 'AcDb:AcDbObjects': out, 'AcDb:Handles': encodeObjectMap(newLoc) };
+    if (this.textSize != null) secs['AcDb:Header'] = spliceTextSize2010(this.doc.section('AcDb:Header').data, this.version, this.maint, this.textSize);
     // $HANDSEED + AuxHeader kopyası
     const hs = this._hs;
     if (hs && this.handseed !== hs.value) {
-      secs['AcDb:Header'] = spliceHandseed2010(this.doc.section('AcDb:Header').data, this.version, this.maint, this.handseed);
+      secs['AcDb:Header'] = spliceHandseed2010(secs['AcDb:Header'] || this.doc.section('AcDb:Header').data, this.version, this.maint, this.handseed);
       const aux = this.doc.section('AcDb:AuxHeader');
       if (aux) {
         const r = patchAuxHandseed(aux.data, hs.value, this.handseed); this.auxOffset = r.offset;

@@ -1,0 +1,4 @@
+{
+  "DWG başlığında $TEXTSIZE bulunamadı": "DWG 헤더에서 $TEXTSIZE를 찾을 수 없습니다",
+  "$TEXTSIZE beklenen değerde değil: {got} (beklenen {exp})": "$TEXTSIZE 값이 예상과 다릅니다: {got} (예상 {exp})"
+}

@@ -42,7 +42,7 @@ registerLoadHook((db, doc) => {
   doc._dwgSrc = null; doc._dwgInplace = null;
   const src = db?.dwgSource;
   if (!src) return;
-  doc._dwgSrc = { version: src.version, bytes: src.bytes || null, size: src.size | 0, tooBig: !!src.tooBig, layers: (db.layers || []).map((l) => ({ name: l?.name, handle: l?.handle })) };
+  doc._dwgSrc = { version: src.version, bytes: src.bytes || null, size: src.size | 0, tooBig: !!src.tooBig, textSize: db.srcHeader?.TEXTSIZE ?? null, layers: (db.layers || []).map((l) => ({ name: l?.name, handle: l?.handle })) };
   if (typeof doc.on !== 'function') return;
   fresh.add(doc);
   if (watched.has(doc)) return;
@@ -229,6 +229,7 @@ async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
   const pairs = plan.newItems.map((n) => [n.id, hexOf(byIndex.get(n.opIndex))]);
   for (const [id, h] of pairs) adoptHandle(doc, id, temp.get(id), h);
   src.bytes = bytes;
+  const ts = plan.ops.find((o) => o.op === 'header'); if (ts) src.textSize = next.textSize = ts.value;
   doc._dwgInplace = bindFresh(next, pairs);
   const since = planOf(doc);
   const edited = !since.ok || since.ops.length > 0; // bekleme sırasında düzenlendi: bu dosyada yok

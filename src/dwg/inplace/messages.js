@@ -30,6 +30,7 @@ export const INPLACE_MSG_TEMPLATES = [
   // verify.js
   N_('Yazılan DWG LibreDWG ile okunamadı (kod {code})'),
   N_('LibreDWG hata kodu değişti: {a} → {b}'),
+  N_('$TEXTSIZE beklenen değerde değil: {got} (beklenen {exp})'),
   N_('Nesne sayısı beklenmedik: {got} (beklenen {exp})'),
   N_('Tür envanteri farkı: {type} {got} (beklenen {exp})'),
   N_('Varlık kayboldu: {h}'),
