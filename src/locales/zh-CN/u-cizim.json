@@ -1,0 +1,12 @@
+{
+  "{n} tarama parçalanamadı: desen çok sık (en çok 200.000 parça); desen ölçeğini HATCHEDIT ile büyütün": {
+    "other": "{n} 个图案填充未分解：图案过密（最多 200,000 个部分）；请用 HATCHEDIT 增大图案比例"
+  },
+  "{n} dinamik blok örneğinin parametresi değiştirilmiş: değiştirilmedi": {
+    "other": "{n} 个动态块参照的参数已修改：未替换"
+  },
+  "FARK — Önce çıkarılacağı (kalacak) bölgeleri seçin, ardından Enter (Esc: iptal)": "差集 (SUBTRACT) — 请先选择要从中减去的面域（将保留），然后按 Enter（Esc：取消）",
+  "BİRLEŞİM — Birleştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "并集 (UNION) — 请选择要合并的面域，然后按 Enter（Esc：取消）",
+  "KESİŞİM — Kesiştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "交集 (INTERSECT) — 请选择要求交的面域，然后按 Enter（Esc：取消）",
+  "⚠ Adlandırılmış görünüm alanı desteklenmiyor (\"{n}\") — onun yerine ekran ya da tümü yazdırılır.": "⚠ 不支持命名视图打印区域（“{n}”）— 将改为打印显示画面或图形范围。"
+}

@@ -731,6 +731,7 @@ registerInit((H) => {
   };
 });
 function repaint(ed, tool, prev) {
+  if (tool.refresh) { tool.refresh(); return; }
   const base = String(tool.prompt || '').split(' · AS=')[0];
   ed.setPrompt(base + (registry.toolOptions.hatch?.hint?.(ed, tool) ?? ''));
   void prev;

@@ -1,0 +1,16 @@
+{
+  "{n} tarama parçalanamadı: desen çok sık (en çok 200.000 parça); desen ölçeğini HATCHEDIT ile büyütün": {
+    "one": "{n} sombreado no se descompuso: el patrón es demasiado denso (200 000 piezas como máximo); aumente la escala del patrón con HATCHEDIT",
+    "many": "{n} sombreados no se descompusieron: el patrón es demasiado denso (200 000 piezas como máximo); aumente la escala del patrón con HATCHEDIT",
+    "other": "{n} sombreados no se descompusieron: el patrón es demasiado denso (200 000 piezas como máximo); aumente la escala del patrón con HATCHEDIT"
+  },
+  "{n} dinamik blok örneğinin parametresi değiştirilmiş: değiştirilmedi": {
+    "one": "{n} referencia de bloque dinámico tiene parámetros modificados: no se ha cambiado",
+    "many": "{n} referencias de bloque dinámico tienen parámetros modificados: no se han cambiado",
+    "other": "{n} referencias de bloque dinámico tienen parámetros modificados: no se han cambiado"
+  },
+  "FARK — Önce çıkarılacağı (kalacak) bölgeleri seçin, ardından Enter (Esc: iptal)": "SUBTRACT — Designe primero las regiones de las que restar (se conservan) y pulse Intro (Esc: cancelar)",
+  "BİRLEŞİM — Birleştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "UNION — Designe las regiones que desea unir y pulse Intro (Esc: cancelar)",
+  "KESİŞİM — Kesiştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "INTERSECT — Designe las regiones que desea intersecar y pulse Intro (Esc: cancelar)",
+  "⚠ Adlandırılmış görünüm alanı desteklenmiyor (\"{n}\") — onun yerine ekran ya da tümü yazdırılır.": "⚠ El área de trazado de vista guardada no es compatible («{n}») — se traza la pantalla o la extensión en su lugar."
+}

@@ -14,7 +14,7 @@ Kod: `src/region.js` (saf geometri, DOM yok), `src/ext/region.js` (komutlar, çi
 |---|---|---|---|
 | `REGION` | `REG` | `BOLGE` / `BÖLGE` | Seçili kapalı nesnelerden bölge oluşturur. |
 | `UNION` | `UNI` | `BIRLESIM` / `BİRLEŞİM` | Seçili bölgeleri birleştirir. |
-| `SUBTRACT` | `SU` | `FARK` / `CIKAR` / `ÇIKAR` | Önce çıkarılacağı bölgeler (seçim), Enter; sonra çıkarılacak bölgeler, Enter. |
+| `SUBTRACT` | `SU` | `FARK` / `CIKAR` / `ÇIKAR` | Önce çıkarılacağı bölgeler (seçim), Enter; sonra çıkarılacak bölgeler, Enter. Hemen önceki bölge komutunun seçili kalan sonuçları ön seçim sayılmaz: çıkarılacağı bölgeler yeniden sorulur. |
 | `INTERSECT` | `IN` | `KESISIM` / `KESİŞİM` | Seçili bölgelerin ortak alanı. |
 | `MASSPROP` | – | `KUTLEOZ` / `KÜTLEÖZ` | Kütle (alan) özellikleri penceresi; `Dosyaya yaz (.mpr)` ve `Kopyala` düğmeleri. |
 | `EXPLODE` | `X` | `PARCALA` | Bölge → her halkası için bir kapalı LWPOLYLINE (yaylar korunur). |

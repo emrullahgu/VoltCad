@@ -1,0 +1,12 @@
+{
+  "{n} tarama parçalanamadı: desen çok sık (en çok 200.000 parça); desen ölçeğini HATCHEDIT ile büyütün": {
+    "other": "해치 {n}개를 분해하지 못했습니다: 패턴이 너무 조밀합니다(최대 200,000개). HATCHEDIT로 패턴 축척을 키우십시오"
+  },
+  "{n} dinamik blok örneğinin parametresi değiştirilmiş: değiştirilmedi": {
+    "other": "동적 블록 참조 {n}개는 매개변수가 수정되어 바꾸지 않았습니다"
+  },
+  "FARK — Önce çıkarılacağı (kalacak) bölgeleri seçin, ardından Enter (Esc: iptal)": "빼기(SUBTRACT) — 먼저 빼기 대상 영역(남는 영역)을 선택한 다음 Enter 키를 누르십시오(Esc: 취소)",
+  "BİRLEŞİM — Birleştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "합집합(UNION) — 합칠 영역을 선택한 다음 Enter 키를 누르십시오(Esc: 취소)",
+  "KESİŞİM — Kesiştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "교집합(INTERSECT) — 교차할 영역을 선택한 다음 Enter 키를 누르십시오(Esc: 취소)",
+  "⚠ Adlandırılmış görünüm alanı desteklenmiyor (\"{n}\") — onun yerine ekran ya da tümü yazdırılır.": "⚠ 명명된 뷰 플롯 영역은 지원되지 않습니다(\"{n}\") — 대신 화면 표시 또는 범위를 플롯합니다."
+}

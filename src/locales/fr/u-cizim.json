@@ -1,0 +1,16 @@
+{
+  "{n} tarama parçalanamadı: desen çok sık (en çok 200.000 parça); desen ölçeğini HATCHEDIT ile büyütün": {
+    "one": "{n} hachure n’a pas été décomposée : le motif est trop dense (200 000 éléments au maximum) ; augmentez l’échelle du motif avec HATCHEDIT",
+    "many": "{n} hachures n’ont pas été décomposées : le motif est trop dense (200 000 éléments au maximum) ; augmentez l’échelle du motif avec HATCHEDIT",
+    "other": "{n} hachures n’ont pas été décomposées : le motif est trop dense (200 000 éléments au maximum) ; augmentez l’échelle du motif avec HATCHEDIT"
+  },
+  "{n} dinamik blok örneğinin parametresi değiştirilmiş: değiştirilmedi": {
+    "one": "{n} référence de bloc dynamique a des paramètres modifiés : non remplacée",
+    "many": "{n} références de bloc dynamique ont des paramètres modifiés : non remplacées",
+    "other": "{n} références de bloc dynamique ont des paramètres modifiés : non remplacées"
+  },
+  "FARK — Önce çıkarılacağı (kalacak) bölgeleri seçin, ardından Enter (Esc: iptal)": "SUBTRACT — sélectionnez d’abord les régions dont soustraire (elles sont conservées), puis Entrée (Échap : annuler)",
+  "BİRLEŞİM — Birleştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "UNION — sélectionnez les régions à réunir, puis Entrée (Échap : annuler)",
+  "KESİŞİM — Kesiştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "INTERSECT — sélectionnez les régions à intersecter, puis Entrée (Échap : annuler)",
+  "⚠ Adlandırılmış görünüm alanı desteklenmiyor (\"{n}\") — onun yerine ekran ya da tümü yazdırılır.": "⚠ L’aire de tracé « vue existante » n’est pas prise en charge (« {n} ») — l’affichage ou l’étendue est tracé à la place."
+}
