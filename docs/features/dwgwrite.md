@@ -18,7 +18,9 @@ Kaynak: Dalga 3 planı (`docs/arastirma/2026-12-02-dalga-3-plani.md`) "dwgwrite"
 |---|---|---|
 | `DWGOUT` | `DWGKAYDET`, `DWGYAZ`, `SAVEASDWG` | Deneysel uyarıyı gösterir → DXF 2004 üretir → işçide DWG R2000'e çevirir → aynı LibreDWG WASM ile yeniden okuyup karşılaştırır → **öz denetim raporunu** gösterir → kullanıcı onaylarsa `<ad>_r2000.dwg` olarak kaydeder |
 
-- Menü: **Dışa aktar ▾ → DWG (deneysel) olarak kaydet — R2000…** (VoltCAD'de "… olarak kaydet" seçenekleri — DXF 2004, DXF R12, .vcad — bu menüdedir; Ctrl+S / Ctrl+Shift+S DXF 2004 olarak kalır)
+- Menü: **Dosya → Dışa aktar → DWG (R2000)…**; üst çubuktaki **Dışa aktar ▾** düğmesinde **DWG (deneysel) olarak kaydet — R2000…**.
+- `Ctrl+S` bu yazıcıyı çalıştırmaz. `Ctrl+Shift+S` (Farklı kaydet) biçim listesindeki **DWG R2000 (deneysel)** seçilirse bu akış başlar.
+  Kaydetme biçimleri ve `SAVEFORMAT` / `DWGCTRLS`: [kayit-akisi](kayit-akisi.md).
 - "Deneysel" uyarı kutusu hem başlangıç penceresinde hem rapor penceresinde **her seferinde** gösterilir.
 - Öz denetim farklar bulursa düğme "Farklara rağmen kaydet" olur; dosya hiç yeniden okunamazsa kayıt düğmesi gösterilmez.
 - "Raporu kopyala" düğmesi düz metin raporu panoya alır.

@@ -19,7 +19,7 @@
 | `CLEANUP`, `HYGIENE` | `HIJYEN`, `PROJEHIJYENI`, `TEMIZLIK` | Proje hijyeni iletişim kutusu: adımları seçme, önizleme raporu, CSV, uygulama. |
 | `-CLEANUP` | `-HIJYEN`, `-TEMIZLIK` | Kayıtlı ayarlarla doğrudan uygular. Betik ve LISP içinden `(command "-HIJYEN")` biçiminde çağrılabilir. |
 
-İki komut da "Araçlar ▾" menüsünde bulunur.
+İki komut da Dosya → Çizim yardımcıları menüsünde ve şeritte Yönet → Temizle panelinde bulunur. `OVERKILL` Değiştir menüsünde de vardır.
 
 Son kullanılan ayarlar tarayıcıda saklanır. Anahtarlar `voltcad.overkill` ve `voltcad.hygiene`'dir. AutoCAD de OVERKILL ayarlarını kullanıcı profilinde tutar.
 
@@ -37,7 +37,7 @@ Ana istem (AutoCAD `[Done/Ignore/tOlerance/optimize Plines/combine parTial overl
 | `P` | optimize Plines: polyline parçalarını iyileştir | `E`/`H`. "Evet" seçilirse iki soru daha gelir: parça genişliklerini yok say (`ignoreWidths`) ve polyline'ları bölme (`noBreak`). |
 | `T` | combine parTial overlap: kısmen örtüşenleri birleştir | `E`/`H`. Eski VoltCAD harfi `L` de kabul edilir. |
 | `E` | combine Endtoend: uç uca olanları birleştir | `E`/`H` |
-| `A` | Associativity: ilişkisel nesneleri koru | `E`/`H`. VoltCAD'de ilişkisel dizi olmadığından etkisizdir; betik uyumu için kabul edilir. |
+| `A` | Associativity: ilişkisel nesneleri koru | `E`/`H`. VoltCAD'de etkisizdir; yalnız betik uyumu için kabul edilir. |
 | `B` | Blocks (VoltCAD eki): blok tanımlarının içini de temizle | `E`/`H`. Varsayılanı **Hayır**'dır, yani bloklar bozulmaz. |
 
 Alt istemlerde Enter `<varsayılan>` değeri korur.

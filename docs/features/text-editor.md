@@ -15,7 +15,7 @@
 | `DTEXT` | `DYAZI` | Tek satırlı yazı akışı: her satır ayrı TEXT, Enter sonraki satır |
 | `MTEXT` | `COKYAZI` | İki köşe (ya da genişlik) → yerinde düzenleyici → yeni MTEXT |
 | `TEXTEDIT` | `DDEDIT`, `ED`, `MTEDIT`, `YAZIDUZENLE` | Yazı / öznitelikli blok / tablo / ölçü seçip düzenle (çoklu; Enter bitirir) |
-| `EATTEDIT` | `ATTEDIT`, `ATE`, `OZNITELIKDUZENLE` | Öznitelikli bloğun değerleri |
+| `ATTEDIT` | `ATE`, `OZNITELIKDUZENLE` | Öznitelikli bloğun değerleri. Yükseklik, açı, katman, renk ve görünmezlik için `EATTEDIT` (`OZNDUZENLE`) kullanılır |
 | `FIND` | `BUL`, `BULDEGISTIR` | Bul ve değiştir penceresi |
 
 Çift tık: TEXT → yerinde satır kutusu; MTEXT → yerinde düzenleyici; öznitelikli blok → öznitelik penceresi; tablo
