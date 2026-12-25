@@ -14,6 +14,7 @@ import { modelFromAnalysis, collisions25d, deviceHeights, extraLossRows, heatDen
 import { CABCHECK_CODES } from './rules/cabinet.js';
 import { t, tOut, tcOut, numLocale, getOutLang, decimalSep, tn } from './i18n.js';
 import { csvRow, csvCell, csvCellQ } from './csvout.js';
+import { isMccbRow } from './selectivity.js';
 
 // ---------------------------------------------------------------- sabitler ve başvurular
 
@@ -340,8 +341,9 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
       add({ key: `r:${id}`, tag: schem?.rcd.get(id) || freeTag(`-F${id}.1`), label: tOut('{dev} (devre {no})', { dev: rb, no }), bom: rr.src?.startsWith('katalog') ? `${rb} — ${rr.src}` : rb, group, kind: 'RCD', In, poles: three ? 4 : 2,
         catalogId: row.rcdCatalogId || null, ...stripRec(rr) });
     }
-    const mb = `${isRcbo ? 'RCBO' : 'MCB'} ${poles}K ${row.curve || 'C'}${In || '?'} A`;
-    add({ key: `c:${id}`, tag: (!row.virtual && schem?.protect.get(id)) || freeTag(row.virtual ? `-F${nm}` : `-F${id}`), label: `${row.virtual ? tOut('{name} besleme', { name: nm }) : tOut('Devre {no}', { no }) + (row.desc ? ' ' + row.desc : '')} ${row.curve || 'C'}${In || '?'} A ${poles}K${isRcbo ? ' (RCBO)' : ''}`,
+    const mccb = !rec && isMccbRow(row);
+    const mb = mccb ? `MCCB ${poles}K ${In} A` : `${isRcbo ? 'RCBO' : 'MCB'} ${poles}K ${row.curve || 'C'}${In || '?'} A`;
+    add({ key: `c:${id}`, tag: (!row.virtual && schem?.protect.get(id)) || freeTag(row.virtual ? `-F${nm}` : `-F${id}`), label: `${row.virtual ? tOut('{name} besleme', { name: nm }) : tOut('Devre {no}', { no }) + (row.desc ? ' ' + row.desc : '')} ${mccb ? `MCCB ${In}` : `${row.curve || 'C'}${In || '?'}`} A ${poles}K${isRcbo ? ' (RCBO)' : ''}`,
       bom: rec ? `${mb} — ${rec.src}` : mb, group, kind: isRcbo ? 'RCBO' : 'MCB', In, poles, catalogId: row.catalogId || null, ...stripRec(g), wires });
     if (settings.terminals !== false) {
       const tw = terminalWidth(S);

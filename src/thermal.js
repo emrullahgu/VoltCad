@@ -25,6 +25,7 @@
 // Δθ ∝ I^1,7 yaklaşıklığıyla yapılır (bkz. busbarCheck).
 import { lowerFirst, tOut, tnOut, numLocale, getOutLang } from './i18n.js';
 import { sayi } from './karar.js';
+import { rowDeviceText } from './selectivity.js';
 
 // ---------------- Sabitler ----------------
 export const AE_SMALL = 1.25; // m² — küçük/büyük pano sınırı (yöntem eğrileri bu sınırda ayrılır)
@@ -465,7 +466,7 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
     const rcdSep = !!(look && In > 0 && c.rcd && c.rcdCatalogId && !isRcbo(c) && catPole(c.rcdCatalogId, In));
     const poles = three ? 3 : c.rcd && !rcdSep ? 2 : 1;
     const label = c.virtual ? tOut('{name} besleme şalteri', { name: c.no.slice(1) }) : tOut('Devre {no} {desc}', { no: c.no, desc: c.desc || '' }).trim();
-    if (In > 0) add({ key: 'c:' + id, kind: 'device', label: `${label} (${c.curve || 'B'}${In}, ${poles}K)`, In, Ib: I, poles, currents: Iph || Array(poles).fill(I), catalogId: c.catalogId || null });
+    if (In > 0) add({ key: 'c:' + id, kind: 'device', label: `${label} (${rowDeviceText(c)}, ${poles}K)`, In, Ib: I, poles, currents: Iph || Array(poles).fill(I), catalogId: c.catalogId || null });
     // d3c/cabcheck: katalog kaydı olan KAK (RCCB) — yalnız lookup ile ve kayıtta kayıp verisi varsa ayrı satır
     if (rcdSep) {
       const rp = three ? 4 : 2;

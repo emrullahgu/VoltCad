@@ -236,13 +236,14 @@ export function cableSize(input) {
   }
   if (kind === 'motor' && c.eta === '') assumptions.push(t('Motor verimi η = {eta} alındı', { eta: ETA_DEFAULT }));
   if (!(+input.P_kW > 0) && +input.I_A > 0) assumptions.push(t('Güç akımdan hesaplandı (P = {P} kW)', { P: rd(c.P, 3) }));
-  if (input.curve == null) assumptions.push(t('MCB eğrisi B alındı'));
   assumptions.push(t('İletken direnci k = 56 (Cu) / 35 (Al) m/(Ω·mm²); otomatik kesmede sıcak iletken payı c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE, 90 °C); PE kesiti faz kesitine eşit'));
   const engine = ['src/panel.js computePanel', 'src/ampacity.js izCorrected / minSectionForIn / loopCheck', 'src/calc.js voltageDrop / minSection'];
   const sources = srcs('iz', 'izCorr', 'overload', 'vd', 'vdIec');
 
   const manual = (c.mat !== 'Cu') || !hasTable(ins);
   const r0 = rowAt(pn, c.S);
+  if (r0.mccb) assumptions.push(t('125 A üstü koruma kompakt şalterdir (IEC 60947-2): ani açma Ia = 1,2·Ii, Ii = 10·In kabul edildi'));
+  else if (input.curve == null) assumptions.push(t('MCB eğrisi B alındı'));
   if (manual) warnings.push(r0.needIzWhy ? t('Iz tablo dışı: {why} — Iz elle girilmeli (VoltCAD tablosu yalnız bakır PVC/XLPE)', { why: r0.needIzWhy }) : t('Iz tablo dışı — elle girilmeli'));
   if (r0.kgMissing) warnings.push(t('Gömülü gruplamada katsayı (B.52.18/B.52.19) elle girilmeli; kg = 1 ile Iz′ yalnız üst sınırdır, In ≤ Iz′ doğrulanamadı'));
   if (r0.warnIn) warnings.push(t('In ({In} A) < Ib ({Ib} A): koruma yük akımının altında', { In: r0.InUsed, Ib: rd(r0.I, 1) }));
@@ -267,7 +268,7 @@ export function cableSize(input) {
   if (rec?.kgOut) warnings.push(t('Demetteki devre sayısı B.52.17 tablosunun dışında (> 20): In ≤ Iz′ doğrulanamadı'));
   if (rec?.loop && !rec.loop.okAny) warnings.push(t('Önerilen {S} mm² kesitte otomatik kesme sağlanmıyor', { S: Srec }));
   const out = {
-    Ib_A: rd(r0.I, 2), In_A: r0.InUsed ?? null, In_auto_A: r0.sug ?? null, curve: c.curve, P_el_kW: rd(r0.Pel, 3), U_V: U, cos_phi: cos,
+    Ib_A: rd(r0.I, 2), In_A: r0.InUsed ?? null, In_auto_A: r0.sug ?? null, ...(r0.mccb ? { curve: null, device: 'MCCB', Ii_A: r0.IiUsed } : { curve: c.curve }), P_el_kW: rd(r0.Pel, 3), U_V: U, cos_phi: cos,
     insulation: ins, method: pn.method,
     S_ampacity_mm2: Sin, S_vdrop_mm2: Se, S_ads_mm2: adsChecked ? Sads : undefined, S_recommended_mm2: Srec,
     cable_name: Srec != null ? cableName({ cable: input.cable || '', phase: c.phase, S: Srec }) : null,

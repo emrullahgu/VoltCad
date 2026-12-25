@@ -1,7 +1,9 @@
 // rc5: bağımsız Rust karşılaştırmasında bulunan hesap hataları (döngü empedansı, 125 A üstü cihaz, ısıl dayanım, Ik, harmonik)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newPanel, computeProject } from '../src/panel.js';
+import { newPanel, computeProject, panelCsv, panelEntities } from '../src/panel.js';
+import { CadDocument } from '../src/document.js';
+import { scheduleRow } from '../src/agent/tools/elec-panel.js';
 import { dimensionProject } from '../src/net/dimension.js';
 import { shortCircuitCalc } from '../src/agent/tools/elec-sc.js';
 
@@ -26,4 +28,33 @@ test('döngü empedansı: XLPE 90 °C → c = 1,28; PVC 1,2 aynı kalır (satır
   // asistan: zincir kipinde yalıtım döngüye de girer
   const z = (insulation) => shortCircuitCalc(null, { mode: 'chain', source: { Sr_kVA: 400, uk_pct: 4 }, cables: [{ L_m: 100, S_mm2: 25, insulation }] }).nodes[1].Ze_ohm;
   assert.ok(z('XLPE') > z('PVC') * 1.05);
+});
+
+test('125 A üstü koruma: kompakt şalter, Ia = 1,2·Ii (Ii yoksa 1,2·10·In); 125 A ve altı MCB aynı kalır', () => {
+  const kur = (feeder) => [pano({ Ze: 0.08 }), pano({ name: 'TP-2', parent: 'TP-1', Ze: '', feeder: { cable: 'NYY 5x150', L: 10, S: 150, In: 250, curve: 'C', ...feeder } }, [devre({ P: 60, L: 5, S: 35, cable: 'NYY 5x35', In: 100, curve: 'B' })])];
+  const satir = (f) => computeProject(kur(f)).get('TP-1').rows[0];
+  const a = satir({});
+  yakin(a.loop.Ia, 3000); assert.equal(a.loop.ok, false); assert.ok(a.mccb && a.IiAssumed); // eskiden 10·In = 2500 A → 208 V "UYGUN"
+  const b = satir({ Ii: 1500 });
+  yakin(b.loop.Ia, 1800); assert.equal(b.loop.ok, true); assert.equal(b.IiAssumed, false);
+  assert.equal(satir({ Ii: 6 }).loopMiss, 'II'); // kat olarak yazılmış: denetlenemez
+  const c = satir({ In: 100 });
+  yakin(c.loop.Ia, 1000); assert.equal(c.mccb, undefined);
+  yakin(satir({ In: 100, devKind: 'MCCB', Ii: 600 }).loop.Ia, 720);
+  // etiket: çizim, CSV, asistan, kayıp listesi
+  const list = kur({ Ii: 1500 });
+  assert.match(panelCsv(list[0], list), /MCCB 250/); assert.match(panelCsv(list[0], list), /UYGUN \(MCCB\)/);
+  const { entities } = panelEntities(new CadDocument(), list[0], [0, 0], 250, list);
+  assert.ok(entities.some((e) => e.text === 'MCCB 250 A')); assert.ok(!entities.some((e) => /^C250/.test(e.text || '')));
+  assert.equal(scheduleRow(list[0], b).device, 'MCCB');
+  assert.match(computeProject(list).get('TP-2').mainSelUp, /MCCB 250/);
+  // BOYUTLANDIR aynı Ia'yı kullanır; ayar değişince önbellekteki eski model kullanılmaz
+  const ia = (f) => boyut(kur(f)).rows.find((r) => r.virtual).Ia;
+  yakin(ia({}), 3000); yakin(ia({ Ii: 1500 }), 1800); yakin(ia({ Ii: 2000 }), 2400); yakin(ia({ In: 100 }), 1000);
+  assert.equal(boyut(kur({ Ii: 6 })).rows.find((r) => r.virtual).criteria.c3.status, 'unchecked');
+});
+
+test('125 A üstü motor devresi: ani açmama 0,8·Ii; Ii girilmeden sonuç eskisinden iyi olamaz', () => {
+  const m = (o) => computeProject([pano({}, [devre({ kind: 'motor', desc: 'Pompa', P: 75, eta: 0.95, kst: 6, cos: 0.87, S: 95, cable: 'NYY 5x95', In: 160, ...o })])]).get('TP-1').rows[0].motor;
+  yakin(m({}).noTrip, 800); yakin(m({ curve: 'D' }).noTrip, 1280); yakin(m({ Ii: 1600 }).noTrip, 1280); yakin(m({ In: 125 }).noTrip, 625);
 });

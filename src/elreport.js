@@ -4,7 +4,7 @@ import { PdfDoc } from './pdfdoc.js';
 import { known, computeProject, rowStatus, rowStatusText, rcdLabel, mainRcdLabel, KINDS_SRC, SUPPLY, SUPPLY_SRC, VD_DEFAULTS } from './panel.js';
 import { voltageDrop, K } from './calc.js';
 import { methodsOut, MAGNETIC, groupModesOut, isBuried, CMIN } from './ampacity.js';
-import { levelTextOut as levelText } from './selectivity.js';
+import { levelTextOut as levelText, rowDeviceText } from './selectivity.js';
 import { registry as EXT } from './ext-api.js';
 import { rowFindings, rowReportFinding, panelReportFinding, reportFinding, issueFindings, findingLine, protectionErrors } from './rules/report.js';
 import { cableShown } from './cabletext.js';
@@ -157,7 +157,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       const fl = rowFindings(p, c);
       const st = rowStatus(p, c), rf = rowReportFinding(p, c, fl);
       if (rf) reportFinding(RC, rf);
-      return { cells: [c.virtual ? '→' : c.no, c.desc, c.phase, f(c.Pel ?? c.P), f(c.cos === '' ? null : c.cos), f(c.I == null ? null : Math.max(c.I, c.Imax || 0), 1), `${c.curve || 'B'}${c.InUsed ?? '?'}`, c.rcd ? rcdLabel(c) : '—', cableShown(c, tOut), f(c.L, 1), f(c.pct), f(c.cum), c.IzC == null ? '—' : f(c.IzC, 1) + (c.izManual ? '*' : ''), c.loop ? f(c.loop.Zs, 3) : '—', c.sel ? { tam: tOut('tam'), kısmi: tOut('kısmi'), 'kısmi?': tOut('kısmi'), yok: tOut('yok') }[c.sel.level] : '—', rowStatusText(st, tOut)],
+      return { cells: [c.virtual ? '→' : c.no, c.desc, c.phase, f(c.Pel ?? c.P), f(c.cos === '' ? null : c.cos), f(c.I == null ? null : Math.max(c.I, c.Imax || 0), 1), rowDeviceText(c), c.rcd ? rcdLabel(c) : '—', cableShown(c, tOut), f(c.L, 1), f(c.pct), f(c.cum), c.IzC == null ? '—' : f(c.IzC, 1) + (c.izManual ? '*' : ''), c.loop ? f(c.loop.Zs, 3) : '—', c.sel ? { tam: tOut('tam'), kısmi: tOut('kısmi'), 'kısmi?': tOut('kısmi'), yok: tOut('yok') }[c.sel.level] : '—', rowStatusText(st, tOut)],
         colors: { 14: c.sel?.level === 'tam' ? OK : c.sel?.level === 'yok' ? BAD : '0.6 0.45 0.05', 15: st === 'bad' ? BAD : st === 'ok' ? OK : UNK } };
     });
     D.table([{ t: tOut('No'), w: 5 }, { t: tOut('Açıklama'), w: 19 }, { t: tOut('Faz'), w: 5 }, { t: 'Pel kW', w: 7, align: 'right' }, { t: 'cosφ', w: 6, align: 'right' }, { t: 'Ib A', w: 7, align: 'right' },
@@ -176,13 +176,18 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       const PelW = (c.Pel ?? c.P) * 1000;
       if (c.eta) lines.push(tOut('Motor: Pel = P / η = {p} / {eta}{assumed} = {pel} kW', { p: f(c.P, 2), eta: f(c.eta, 3), assumed: c.etaAssumed ? ' ' + tOut('(kabul)') : '', pel: f(c.Pel, 3) }));
       if (c.I != null) lines.push(three ? `Ib = ${f(PelW, 0)} / (√3 · ${f(U, 0)} · ${f(cos, 2)}) = ${f(c.I, 2)} A` : `Ib = ${f(PelW, 0)} / (${f(U, 0)} · ${f(cos, 2)}) = ${f(c.I, 2)} A`);
-      if (c.motor) lines.push(tOut('Kalkış: Ist = {kst} · {ib} = {ist} A; {dev} ani açmama sınırı {notrip} A {op} 1,2·Ist = {ist12} A', { kst: f(c.motor.kst, 1) + (c.motor.kstAssumed ? ' ' + tOut('(kabul)') : ''), ib: f(c.I, 2), ist: f(c.motor.Ist, 0), dev: `${c.curve || 'B'}${c.InUsed}`, notrip: f(c.motor.noTrip, 0), op: c.motor.ok ? '≥' : '<', ist12: f(1.2 * c.motor.Ist, 0) }));
+      if (c.motor) lines.push(tOut('Kalkış: Ist = {kst} · {ib} = {ist} A; {dev} ani açmama sınırı {notrip} A {op} 1,2·Ist = {ist12} A', { kst: f(c.motor.kst, 1) + (c.motor.kstAssumed ? ' ' + tOut('(kabul)') : ''), ib: f(c.I, 2), ist: f(c.motor.Ist, 0), dev: rowDeviceText(c), notrip: f(c.motor.noTrip, 0), op: c.motor.ok ? '≥' : '<', ist12: f(1.2 * c.motor.Ist, 0) }));
       if (c.Imax > c.I * 1.0001) lines.push(tOut('En yüklü fazın akımı {i} A (tek fazlı yüklerin dağılımıyla); koruma bununla seçilir', { i: f(c.Imax, 2) }));
-      lines.push(`In = ${c.InUsed ?? '?'} A (${c.curve || 'B'}) ${c.I == null ? `— ${tOut('KONTROL EDİLEMEDİ')}` : `${c.warnIn ? '<' : '≥'} Ib`}`);
+      lines.push(`In = ${c.InUsed ?? '?'} A (${c.mccb ? 'MCCB' : c.curve || 'B'}) ${c.I == null ? `— ${tOut('KONTROL EDİLEMEDİ')}` : `${c.warnIn ? '<' : '≥'} Ib`}`);
       if (c.IzC != null) lines.push(c.izManual ? tOut('Iz′ = {izc} A (elle) {op} In', { izc: f(c.IzC, 1), op: c.okIz === false ? '<' : '≥' }) : tOut('Iz′ = {iz} · {kt} · {kg} = {izc} A {op} In  [{ins}, {method}, {n} yüklü iletken]', { iz: f(c.Iz, 1), kt: f(c.kt, 2), kg: f(c.kg, 2), izc: f(c.IzC, 1), op: c.okIz === false ? '<' : c.okIz == null ? '?' : '≥', ins: c.ins, method: c.method, n: three ? 3 : 2 }));
       if (c.pct != null) lines.push(`R = ${c.busway ? `R′20 · ${f(c.L, 1)}` : `${f(c.L, 1)} / (${k} · ${np > 1 ? `${np} · ` : ''}${f(c.S, 1)})`} = ${f(vd.R, 4)} Ω, X = ${f(vd.X, 4)} Ω → %e = 100 · ${three ? '√3' : '2'} · ${f(c.I, 2)} · (${f(vd.R, 4)}·${f(cos, 2)} + ${f(vd.X, 4)}·${f(sin, 2)}) / ${f(U, 0)} = ${f(c.pct, 3)} ${c.pct <= c.lim + 1e-9 ? '≤' : '>'} ${pctOut(f(c.lim, 1))} (${c.virtual ? tOut('besleme') : lowOut(KINDS_SRC[c.kind] ? tOut(KINDS_SRC[c.kind]) : '')})  (Σ%e = ${f(c.cum, 3)}${c.limT != null && c.cum != null ? ` ${c.cum <= c.limT + 1e-9 ? '≤' : '>'} ${pctOut(f(c.limT, 1))}` : ''})`);
       if (c.sel) lines.push(tOut('Seçicilik (ana şalter ile): {sel}', { sel: levelText(c.sel) }) + (c.sel.overload ? '' : '; ' + tOut('aşırı yük bantları örtüşüyor')));
       if (c.loop?.tt) lines.push(`TT: RA·IΔn = ${f(c.loop.Ra, 1)} Ω × ${f(c.loop.IdN / 1000, 3)} A = ${f(c.loop.V, 1)} V ${c.loop.ok ? '≤' : '>'} 50 V (IEC 60364-4-41 411.5.3)`);
+      else if (c.loop && c.mccb) lines.push(tOut('Zs = {zs} Ω, kompakt şalter Ii = {ii} A{kabul}, Ia = 1,2 · Ii = {ia} A, Zs·Ia = {zsia} V {op} {u0} V{rcd}, I"k1min ≈ cmin·U0/Zs = {ik} A, en büyük hat boyu {lmax} m', {
+        zs: f(c.loop.Zs, 3), ii: f(c.IiUsed, 0), kabul: c.IiAssumed ? ' ' + tOut('(girilmedi: 10·In kabul)') : '', ia: f(c.loop.Ia, 0), zsia: f(c.loop.Zs * c.loop.Ia, 1), op: c.loop.ok ? '≤' : '>', u0: f(c.loop.Ulim, 0),
+        rcd: c.loop.viaRcd ? ' → ' + tOut('KAK {rcd} ile: Zs·IΔn = {v} V ≤ U0 (TN-S, 411.4.5)', { rcd: rcdLabel(c), v: f(c.loop.Zs * (+c.rcdIdn || 30) / 1000, 2) }) : '',
+        ik: f(c.loop.Ikmin, 0), lmax: f(c.loop.Lmax, 0),
+      }) + (c.loop.c > 1.2 ? `  (c = ${f(c.loop.c, 2)})` : ''));
       else if (c.loop) lines.push(tOut('Zs = {zs} Ω, Ia = {mag} · {In} = {ia} A, Zs·Ia = {zsia} V {op} {u0} V{rcd}, I"k1min ≈ cmin·U0/Zs = {ik} A, en büyük hat boyu (MCB) {lmax} m', {
         zs: f(c.loop.Zs, 3), mag: MAGNETIC[c.curve || 'B'] || 5, In: c.InUsed, ia: f(c.loop.Ia, 0), zsia: f(c.loop.Zs * c.loop.Ia, 1), op: c.loop.ok ? '≤' : '>', u0: f(c.loop.Ulim, 0),
         rcd: c.loop.viaRcd ? ' → ' + tOut('KAK {rcd} ile: Zs·IΔn = {v} V ≤ U0 (TN-S, 411.4.5)', { rcd: rcdLabel(c), v: f(c.loop.Zs * (+c.rcdIdn || 30) / 1000, 2) }) : '',

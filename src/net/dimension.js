@@ -38,6 +38,7 @@ import { feedMissText } from '../rules/panel-level.js';
 import { izCorrected, izMissText, insulationOf, hasTable, hotFactor, CMIN } from '../ampacity.js';
 import { computeProject, RATINGS, mainDevice, panelIk, rcdOf, SUPPLY } from '../panel.js';
 import { newTccDevice, normalizeTccDevice, tripModel, tccFromLegacy, tccFromCatalog, deviceLabel } from '../tcc/devices.js';
+import { isMccbRow, rowIi, rowDeviceLow } from '../selectivity.js';
 import { i2tAt, ggConventional } from '../tcc/fuse.js';
 import { kValue } from '../tcc/overlays.js';
 import { evaluatePair, pairText } from '../tcc/coord.js';
@@ -164,8 +165,9 @@ export function deviceOf(row, { catalog = null, In = null } = {}) {
   if (row?.tcc && typeof row.tcc === 'object') { const d = normalizeTccDevice(row.tcc); d.device.In = d.device.In || I; return d; }
   if (row?.catalogId && typeof catalog === 'function') { try { const rec = catalog(row.catalogId); const d = rec ? tccFromCatalog(rec, I) : null; if (d) return d; } catch { /* yok say */ } }
   const curve = MCB_CURVES.includes(row?.curve) ? row.curve : 'B';
-  if (I <= 125 && String(row?.devKind || 'MCB').toUpperCase() !== 'MCCB') return newTccDevice('MCB-60898', { id: `dim-mcb-${curve}${I}`, In: I, curve });
-  return newTccDevice('TM-60947', { id: `dim-tm-${I}`, In: I, settings: { Ir: 1, Ii: pos(row?.Ii) ? +row.Ii / I : 10 } });
+  const mccb = isMccbRow({ ...row, InUsed: I }), Ii = rowIi({ ...row, InUsed: I }) ?? 10 * I;
+  if (!mccb) return newTccDevice('MCB-60898', { id: `dim-mcb-${curve}${I}`, In: I, curve });
+  return newTccDevice('TM-60947', { id: `dim-tm-${I}-${Ii}`, In: I, settings: { Ir: 1, Ii: Ii / I } });
 }
 /** tripModel (parametrik standart cihazlarda önbellekli) */
 export function modelOf(dev) {
@@ -270,7 +272,8 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   // kesme süresi
   const final = isFinalCircuit(row, In, { finalLimit: st.finalLimit });
   const tA = disconnectTime(sys.sys, U0, { final, itSeparate: !!pn.itSeparate });
-  const Ia = iaFor(model, tA.t);
+  // kompakt şalterin standart modelinde ısıl bölge biçimi proje kabulüdür: kesin açma 1,2·Ii (pano cetveliyle aynı)
+  const Ia = /^dim-tm-/.test(dev?.id || '') && model?.ok ? model.breaks[1] : iaFor(model, tA.t);
   // KAK
   // TT'de devre KAK'ı yoksa pano ana KAK'ı da kesmeyi sağlar (411.5.3)
   const rcd = (row.virtual ? null : rcdOf(target)) ?? (sys.sys === 'TT' && pos(pn.mainRcd) ? { IdN: +pn.mainRcd, main: true } : null);
@@ -298,7 +301,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const { k, kpe, peBasis } = kValues({ mat, ins, S: num(row.S, 0), peSeparate: st.peSeparate });
   return {
     pn, res, row, target, devRow, three, loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibFrom: ibExt != null ? t('yük akışı') : t('pano cetveli'), ibSrc: ibExt != null ? 'lf' : 'panel', In, inChanged, userIn, dev, model, i2,
-    mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !row.busway && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve), noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: !!B || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
+    mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !row.busway && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: !!B || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
     loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, annex, lim, limT, cumBase, st, list,
     ltStart: IkmaxStart && model?.ok ? { ...letThrough(model, devRow, IkmaxStart, { fallback: st.i2tFallback }), Ik: IkmaxStart } : null,
   };
@@ -444,6 +447,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   if (X.noL && c3.status === 'ok' && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, t('Hat boyu girilmedi: otomatik kesme denetlenemedi')); }
   if (X.In == null && X.miss.length && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, missLine(X)); }
   if (c3.status === 'ok' && !(sys === 'TT' && X.rcd) && (X.noU0 || (X.noCurve && !c3.viaRcd))) { c3.status = 'unchecked'; hot(c3, X.noU0 ? t('pano gerilimi geçersiz') : t('Açma eğrisi girilmedi: otomatik kesme denetlenemedi')); }
+  if (X.noIi && !c3.viaRcd && !(sys === 'TT' && X.rcd)) { c3.status = 'unchecked'; hot(c3, t('Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)')); }
   if (X.noIdn && c3.status !== 'bad' && (sys === 'TT' || c3.viaRcd)) { c3.status = 'unchecked'; hot(c3, t('KAK IΔn (mA) girilmedi ya da geçersiz')); }
   // ---- ölçüt 4
   const c4 = { key: 'c4', lines: [], status: 'ok' };
@@ -713,7 +717,7 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
       const rp = res.get(par.name);
       const v = rp?.rows.find((x) => x.virtual && x.no === '→' + p.name);
       if (v?.InUsed) {
-        const up = deviceOf(v, { catalog: opts.catalog, In: v.InUsed });
+        const up = deviceOf(isMccbRow(v) && !rowIi(v) ? { ...v, Ii: rowDeviceLow(v, 'C').Ii } : v, { catalog: opts.catalog, In: v.InUsed });
         const down = tccFromLegacy(mainDevice(p, r.main));
         const Bp = scBus.get(`P:${p.name}`);
         const Ikc = pos(Bp?.Ik3max) ?? pos(r.Ik) ?? null;

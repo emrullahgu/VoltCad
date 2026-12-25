@@ -17,6 +17,21 @@ import { t, tOut, N_ } from './i18n.js';
 
 export const MAG = { B: [3, 5], C: [5, 10], D: [10, 20] };
 
+// ---- cetvel satırının koruma cihazı (devre ya da tali pano çıkışı) ----
+/** 125 A üstü IEC 60898-1 kapsamı dışıdır: kompakt şalter (IEC 60947-2) */
+export const isMccbSize = (In) => +In > 125;
+const rowIn = (r) => +(r?.InUsed ?? r?.In) || 0;
+/** Satırın cihazı kompakt şalter mi (125 A üstü ya da devKind: 'MCCB') */
+export const isMccbRow = (r) => isMccbSize(rowIn(r)) || String(r?.devKind || '').toUpperCase() === 'MCCB';
+/** Kompakt şalterin girilen ani açma ayarı Ii (A); boşsa ya da In'den küçükse (×In yazılmış) null */
+export const rowIi = (r) => (+r?.Ii > 0 && +r.Ii >= rowIn(r) ? +r.Ii : null);
+/** Satırın cihaz tanımı; Ii girilmemiş kompakt şalterde ayar 10·In kabul edilir */
+export const rowDevice = (r, curve = 'B') => (isMccbRow(r) ? { kind: 'MCCB', In: rowIn(r), Ii: rowIi(r) ?? 10 * rowIn(r) } : { kind: 'MCB', curve: r.curve || curve, In: r.InUsed });
+/** Ani açmama sınırının (kalkış, üst cihaz olarak seçicilik) cihazı: Ii girilmemişse güvenli taraf — seçili eğrinin alt sınırı, en çok 8·In */
+export const rowDeviceLow = (r, curve = 'B') => { const d = rowDevice(r, curve); return d.kind === 'MCB' || rowIi(r) ? d : { ...d, Ii: (Math.min((MAG[r.curve || curve] || MAG.B)[0], 8) / 0.8) * d.In }; };
+/** Satır cihazının kısa adı: "C16" ya da "MCCB 250" */
+export const rowDeviceText = (r, curve = 'B') => (isMccbRow(r) ? `MCCB ${r.InUsed ?? r.In}` : `${r?.curve || curve}${r?.InUsed ?? '?'}`);
+
 /**
  * Cihaz: {kind:'MCB', curve:'B'|'C'|'D', In} veya {kind:'MCCB', In, Ii}
  * @returns {{lo:[I,t][], hi:[I,t][], magLo:number, magHi:number}} lo: en erken açma sınırı, hi: en geç açma sınırı
