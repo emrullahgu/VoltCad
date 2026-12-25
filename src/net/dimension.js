@@ -36,7 +36,7 @@ import { voltageDrop, SECTIONS } from '../calc.js';
 import { given, lvVolt } from '../verdict.js';
 import { feedMissText } from '../rules/panel-level.js';
 import { izCorrected, izMissText, insulationOf, hasTable, hotFactor, CMIN } from '../ampacity.js';
-import { computeProject, RATINGS, mainDevice, panelIk, rcdOf, SUPPLY } from '../panel.js';
+import { computeProject, RATINGS, mainDevice, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
 import { newTccDevice, normalizeTccDevice, tripModel, tccFromLegacy, tccFromCatalog, deviceLabel } from '../tcc/devices.js';
 import { isMccbRow, rowIi, rowDeviceLow } from '../selectivity.js';
 import { i2tAt, ggConventional } from '../tcc/fuse.js';
@@ -266,6 +266,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const B = scBus?.get(busId) || null;
   const scIk = (q) => (B && pos(B[q]) ? +B[q] : null);
   const IkmaxStart = Math.max(scIk('Ik3max') ?? 0, scIk('Ik1max') ?? 0, scIk('Ik2max') ?? 0) || pos(res.Ik) || pos(panelIk(pn, res.Ze)) || null;
+  const IkLowStart = IkmaxStart ? null : pos(panelIkLow(pn, res.Ze)); // yalnız Ze: alt sınır, uygunluk kanıtı değil
   const Ik1minBus = scIk('Ik1min') ?? (pos(res.Ze) ? (CMIN * U0) / res.Ze : null);
   const ikFrom = B ? t('kısa devre hesabı (işletme modları zarfı)') : pos(res.Ze) ? t('pano Ze') : 'yok';
   const Zb = Ik1minBus ? (CMIN * U0) / Ik1minBus : null;
@@ -302,8 +303,8 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   return {
     pn, res, row, target, devRow, three, loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibFrom: ibExt != null ? t('yük akışı') : t('pano cetveli'), ibSrc: ibExt != null ? 'lf' : 'panel', In, inChanged, userIn, dev, model, i2,
     mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !row.busway && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: !!B || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
-    loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, annex, lim, limT, cumBase, st, list,
-    ltStart: IkmaxStart && model?.ok ? { ...letThrough(model, devRow, IkmaxStart, { fallback: st.i2tFallback }), Ik: IkmaxStart } : null,
+    loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, IkLowStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, annex, lim, limT, cumBase, st, list,
+    ltStart: (IkmaxStart || IkLowStart) && model?.ok ? { ...letThrough(model, devRow, IkmaxStart || IkLowStart, { fallback: st.i2tFallback }), Ik: IkmaxStart || IkLowStart } : null,
   };
 }
 
@@ -383,6 +384,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   const end = ik1End(X, S, n, pe);
   const pts = [];
   if (X.IkmaxStart) pts.push([t('Ik maks (devre başı)'), X.IkmaxStart, 'start']);
+  else if (X.IkLowStart) pts.push([t('Ik alt sınırı U0/Ze (devre başı)'), X.IkLowStart, 'start']);
   if (end?.Ik) pts.push([t('Ik1 min (devre sonu)'), end.Ik, 'end']);
   if (!pts.length) { c2.status = 'unchecked'; hot(c2, t('Kısa devre akımı yok (kısa devre hesabı ya da pano Ze / Ik3 girilmeli)')); }
   for (const [lbl, Ik, where] of pts) {
@@ -399,6 +401,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
       c2.lines.push(`${lbl} = ${nf(Ik / 1000, 3)} kA, t = ${tS(lt.t)}: I²t = ${how} = ${nf(lt.i2t, 0)} A²s ${okP ? '≤' : '>'} k²·(n·S)² = ${X.k}² × ${n > 1 ? `(${n}×${sec(S)})` : sec(S)}² = ${nf(kS2, 0)} A²s; Smin = √(I²t)/k = ${nf(Math.sqrt(lt.i2t) / X.k / n, 2)} mm²`);
       if (pe !== S || X.kpe !== X.k) c2.lines.push(`  PE: I²t ${okE ? '≤' : '>'} kPE²·(n·SPE)² = ${X.kpe}² × ${n > 1 ? `(${n}×${sec(pe)})` : sec(pe)}² = ${nf(kpe2, 0)} A²s (${X.peBasis})`);
     }
+    if (where === 'start' && !X.IkmaxStart && s !== 'bad' && s !== 'unchecked') { s = 'unchecked'; hot(c2, t('En büyük kısa devre akımı bilinmiyor (yalnız Ze girilmiş): panoda Ik3 ya da kaynak / trafo verileri girilmeli')); }
     c2.checks.push({ where, Ik, lt, status: s });
   }
   if (pts.length) c2.status = worst(c2.checks.map((c) => c.status));

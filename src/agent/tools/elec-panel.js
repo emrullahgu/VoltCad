@@ -7,7 +7,7 @@
 //                               suggest: 'size' (sizeCircuits) ve 'balance' (balancePhases) pano projesinin KOPYASINDA
 //                               çalışır; değişiklik listesi öneri olarak döner, projeye yazılmaz.
 // Kesme kapasitesi denetimi (Icn ≥ Ik, IEC 60364-4-43 434.5.1): pano alanındaki Icn [kA] ile baradaki en büyük kısa devre akımı
-// (girilen Ik3, IEC 60909 kaynak zincirinden I"k3 ve Ze'den U0/Ze'nin büyüğü) karşılaştırılır. Pano gövdesinin anma kısa devre dayanımı (IEC 61439 Icw / Icc)
+// (girilen Ik3 ya da IEC 60909 kaynak zincirinden I"k3) karşılaştırılır; yalnız Ze varsa U0/Ze alt sınırdır (Ik_low_A): uygunsuzluğu gösterebilir, "uygun" kanıtı olamaz. Pano gövdesinin anma kısa devre dayanımı (IEC 61439 Icw / Icc)
 // üretici tasarım doğrulamasıdır; VoltCAD bunu hesaplamaz, yalnız hatırlatır.
 import { icnStatus, loopMissText } from '../../rules/panel-level.js';
 import { known, computeProject, computePanel, rowIssues, rowStatus, sizeCircuits, balancePhases, panelIk, KINDS_SRC } from '../../panel.js';
@@ -27,12 +27,12 @@ export const PANEL_SCHEMA = {
 
 /** Pano toplamları (modele dönen) */
 export function panelTotals(pn, r) {
-  // En büyük kısa devre akımı: girilen Ik3 / U0/Ze (panelIk) ile IEC 60909 kaynak zincirinden I"k3 (r.sc / r.Ik3 [kA]);
+  // En büyük kısa devre akımı: girilen Ik3 (panelIk) ile IEC 60909 kaynak zincirinden I"k3 (r.sc / r.Ik3 [kA]);
   // src/rules/panel.js PNL.ICN ve elec_short_circuit ile aynı denetim (zincir I"k3 genelde U0/Ze'den çok büyüktür)
   const Ik = Math.max(panelIk(pn, r.Ze ?? (pn.Ze === '' || pn.Ze == null ? null : +pn.Ze)) ?? 0, r.sc?.Ik3 ?? 0, (+r.Ik3 || 0) * 1000) || null;
   const Icn = +pn.Icn > 0 ? +pn.Icn : null;
   // yalnız Ze'den gelen Ik1, üç faz akımından küçük olabilir: aşıyorsa kesin uygunsuz, aşmıyorsa Ik3 bilinmeden "uygun" denemez
-  const icn = icnStatus(pn, r), icnOk = icn.why === 'unit' || Ik == null || Icn == null ? null : Ik / 1000 > Icn + 1e-9 ? false : icn.ok;
+  const icn = icnStatus(pn, r), icnOk = icn.why === 'unit' || Icn == null ? null : Ik == null ? icn.ok : Ik / 1000 > Icn + 1e-9 ? false : icn.ok;
   return {
     name: pn.name, parent: pn.parent || null, supply: r.supply || pn.supply || null, circuits: (pn.circuits || []).length,
     Pk_kW: rd(r.Pk, 3), Pt_kW: rd(r.Pt, 3), demand_factor: r.demand ? rd(r.demand.k, 3) : rd(r.ks, 3), cos_phi: rd(r.cos, 3),
@@ -41,7 +41,7 @@ export function panelTotals(pn, r) {
     feeder: { cable: pn.feeder?.cable || '', L_m: rd(pn.feeder?.L === '' ? null : pn.feeder?.L, 2), vd_pct: rd(known(r, r.feed?.pct), 3) }, cum_vd_pct: rd(known(r, r.cumFeed), 3),
     Ze_ohm: rd(r.Ze, 4), Ze_from: r.zeFrom || (pn.Ze !== '' && pn.Ze != null ? 'elle' : null), Ik1min_A: rd(r.Ik1min, 0),
     Ik3_kA: r.sc ? rd(r.sc.Ik3 / 1000, 2) : (+pn.Ik3 > 0 ? +pn.Ik3 : null), ip_kA: r.sc ? rd(r.sc.ip / 1000, 2) : null,
-    Ik_max_A: rd(Ik, 0), Icn_kA: Icn, icn_ok: icnOk,
+    Ik_max_A: rd(Ik, 0), ...(Ik == null && r.IkLow > 0 ? { Ik_low_A: rd(r.IkLow, 0) } : {}), Icn_kA: Icn, icn_ok: icnOk,
   };
 }
 
@@ -90,7 +90,7 @@ export function panelSchedule(project, input = {}) {
   if (project.source && +project.source.Sr > 0) sources.push(...srcs('sc', 'scTable1'));
   const totalsOf = (pn) => {
     const tot = panelTotals(pn, res.get(pn.name));
-    if (tot.icn_ok === false) warnings.push(t('{name}: baradaki kısa devre akımı {Ik} kA > koruma elemanı kesme kapasitesi {Icn} kA', { name: pn.name, Ik: rd(tot.Ik_max_A / 1000, 2), Icn: tot.Icn_kA }));
+    if (tot.icn_ok === false) warnings.push(t('{name}: baradaki kısa devre akımı {Ik} kA > koruma elemanı kesme kapasitesi {Icn} kA', { name: pn.name, Ik: rd((tot.Ik_max_A ?? tot.Ik_low_A) / 1000, 2), Icn: tot.Icn_kA }));
     if (tot.icn_ok == null) assumptions.push(t('{name}: Ik3 ya da Icn bilinmiyor / geçersiz: kesme kapasitesi denetlenmedi', { name: pn.name }));
     if (tot.main_low) warnings.push(t('{name}: ana şalter talep akımının altında', { name: pn.name }));
     return tot;

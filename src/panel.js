@@ -11,7 +11,7 @@ import { phaseDrops } from './feedvd.js';
 import { normBuswayRef, buswayDrop, buswayXKnown } from './net/busway.js';
 import { earthingResolver } from './net/protection.js';
 import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './verdict.js';
-import { feedDropMiss, icnStatus, panelLevelIssues, loopMissText, PANEL_LEVEL } from './rules/panel-level.js';
+import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, PANEL_LEVEL } from './rules/panel-level.js';
 import { t, tOut, N_, numLocale, getOutLang, getLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
 
@@ -402,7 +402,7 @@ export function computeProject(list, src = null) {
     if (v) sameFeederIz(p, rc, v);
     if (!v?.InUsed || !rc.main) continue;
     const up = rowDeviceLow(v, 'C');
-    rc.mainSel = selectivity(up, mainDevice(p, rc.main), panelIk(p, rc.Ze));
+    rc.mainSel = selAt(up, mainDevice(p, rc.main), panelIk(rc.ik3Auto ? { ...p, Ik3: rc.Ik3 } : p, rc.Ze), panelIkLow(p, rc.Ze));
     rc.mainSelUp = t('{name} çıkışı {dev}', { name: par.name, dev: rowDeviceText(v, 'C') });
   }
   return memo;
@@ -420,20 +420,26 @@ function sameFeederIz(p, rc, v) {
 
 /** Ana şalter cihaz tanımı */
 export const mainDevice = (pn, In) => (pn.mainKind === 'MCCB' ? { kind: 'MCCB', In, Ii: +pn.mainIi || (+pn.mainIix > 0 ? +pn.mainIix : 10) * In } : { kind: 'MCB', curve: pn.mainCurve || MAIN_CURVE, In });
-/** Pano baralarındaki en büyük kısa devre akımı (A): Ik3 girilmişse o, Ze'den Ik1 = U0/Ze; ikisinin büyüğü */
+/** Yalnız Ze'den bulunan Ik1 = U0/Ze (A): en büyük kısa devre akımının alt sınırıdır; "uygun" kanıtı olamaz, yalnız uygunsuzluğu gösterir */
+export const panelIkLow = (pn, Ze) => (Ze != null && +Ze > 0 ? (pn.U1 || 230) / +Ze : null);
+/** Pano baralarındaki en büyük kısa devre akımı (A): Ik3 biliniyorsa o ile U0/Ze'nin büyüğü; Ik3 bilinmiyorsa null (panelIkLow yalnız alt sınır) */
 export function panelIk(pn, Ze) {
-  const v = [];
-  if (+pn.Ik3 > 0) v.push(+pn.Ik3 * 1000);
-  if (Ze != null && +Ze > 0) v.push((pn.U1 || 230) / +Ze);
-  return v.length ? Math.max(...v) : null;
+  return +pn.Ik3 > 0 ? Math.max(+pn.Ik3 * 1000, panelIkLow(pn, Ze) ?? 0) : null;
+}
+/** Panonun Ik'siyle seçicilik; Ik3 bilinmiyorsa "tam" denmez, alt sınır Is'yi aşıyorsa kısmi olduğu kesindir */
+function selAt(up, dn, Ik, low) {
+  const s = selectivity(up, dn, Ik);
+  return Ik == null && low > s.Is && s.level === 'kısmi?' ? { ...s, level: 'kısmi', Ik: low, ikLow: true } : s;
 }
 /** Her devre için ana şaltere göre seçicilik */
 function applySelectivity(pn, res) {
+  const Ze = pn.Ze === '' || pn.Ze == null ? null : +pn.Ze;
+  res.IkLow = panelIkLow(pn, Ze);
   if (!res.main) return;
   const up = mainDevice(pn, res.main);
-  const Ik = panelIk(pn, pn.Ze === '' || pn.Ze == null ? null : +pn.Ze);
+  const Ik = panelIk(pn, Ze);
   res.Ik = Ik;
-  for (const r of res.rows) if (r.InUsed) r.sel = selectivity(up, rowDevice(r), Ik);
+  for (const r of res.rows) if (r.InUsed) r.sel = selAt(up, rowDevice(r), Ik, res.IkLow);
 }
 
 /** Iz′ neden hesaplanamadı (t: arayüz çevirmeni, raporda tOut) */
@@ -734,7 +740,7 @@ export function panelStatus(pn, res, out = false) {
   const T = out ? tOut : t, n = out ? f : nf;
   const level = panelLevelIssues(pn, res, n, T, (c) => (out ? inOutLang(() => cableConflictText(c)) : cableConflictText(c)))
     .filter((q) => PANEL_LEVEL[q.code].severity !== 'warning').map((q) => ({ ...q, bad: PANEL_LEVEL[q.code].severity === 'error' }));
-  if (icnStatus(pn, res).ok === false) level.push({ code: 'PNL.ICN', bad: true, text: T(N_('Kesme kapasitesi: Ik3 {Ik3} kA > Icn {Icn} kA{v1}'), { Ik3: n(res.Ik3, 2), Icn: n(pn.Icn, 1), v1: '' }) });
+  if (icnStatus(pn, res).ok === false) level.push({ code: 'PNL.ICN', bad: true, text: icnBadText(pn, res, n, T) });
   if (res.feedAmp?.okIz === false && res.rootFeed !== false) level.push({ code: 'PNL.FEEDIZ', bad: true, text: T(N_('Besleme kablosu Iz′ {iz} A < ana şalter {main} A'), { iz: n(res.feedAmp.IzC, 1), main: res.main }) });
   const bad = pick('bad'), unk = pick('unchecked');
   const status = !st.length ? 'empty' : bad.length || level.some((q) => q.bad) ? 'bad' : unk.length || level.length ? 'unchecked' : st.every((x) => x[1] === 'na') ? 'spare' : 'ok';

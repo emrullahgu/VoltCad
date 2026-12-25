@@ -12,7 +12,7 @@ import { applyCableText, setSection, withSection } from '../cabletext.js';
 import { rowDataProblem } from '../rules/panel-rows.js';
 import { given } from '../verdict.js';
 import { renamePanelData, dropPanelData } from '../panelkeys.js';
-import { icnStatus, icnWhy, loopMissText, loopRules, mainCircuitText, mainCbText } from '../rules/panel-level.js';
+import { icnStatus, icnWhy, icnBadText, loopMissText, loopRules, mainCircuitText, mainCbText } from '../rules/panel-level.js';
 import { t, tc, tOut, tn, fmtNum, numLocale, lowerFirst } from '../i18n.js';
 import { CMIN } from '../ampacity.js';
 import { isolateLtr } from './bidi.js';
@@ -31,7 +31,7 @@ const UNK = 'color:var(--unchecked)';
 /** Kesme kapasitesi hücresi: denetlenemeyen (eksik ya da birimi şüpheli) değer yeşil / kırmızı değildir */
 function icnCell(p, r) {
   const q = icnStatus(p, r);
-  return q.ok == null ? h('span', { style: UNK, 'data-verdict': 'unchecked' }, icnWhy(q.why, t)) : h('span', { class: q.ok ? 'ok' : 'bad' }, `Icn ${fmt(p.Icn, 1)} kA ${q.ok ? '≥' : '<'} Ik3`);
+  return q.ok == null ? h('span', { style: UNK, 'data-verdict': 'unchecked' }, icnWhy(q.why, t)) : h('span', { class: q.ok ? 'ok' : 'bad' }, `Icn ${fmt(p.Icn, 1)} kA ${q.ok ? '≥' : '<'} ${q.low ? 'U0/Ze' : 'Ik3'}`);
 }
 /** Kompakt şalterli satırın Zs hücresi ipucu */
 const mccbLoopTitle = (row) => t('Zs = {Zs} Ω, kompakt şalter Ii = {Ii} A{kabul}, Ia = 1,2·Ii = {Ia} A, I"k1min = {Ikmin} A, en büyük boy {Lmax} m', { Zs: fmt(row.loop.Zs, 3), Ii: fmt(row.IiUsed, 0), kabul: row.IiAssumed ? ' ' + t('(girilmedi: 10·In kabul)') : '', Ia: fmt(row.loop.Ia, 0), Ikmin: fmt(row.loop.Ikmin, 0), Lmax: fmt(row.loop.Lmax, 0) }) + (row.loop.viaRcd ? ` — ${t('{rcd} KAK ile sağlanır (yalnız TN-S)', { rcd: rcdLabel(row) })}` : '');
@@ -88,7 +88,7 @@ export function sourceDialog() {
 export function tccDialog(pn, r, row) {
   const up = mainDevice(pn, r.main), dn = rowDevice(row);
   const dark = document.documentElement.dataset.theme !== 'light';
-  const svg = tccSvg([{ dev: up, label: tOut('Ana şalter {dev}', { dev: up.kind === 'MCCB' ? 'MCCB ' + up.In + ' A' : up.curve + up.In }), color: '#58a6ff' }, { dev: dn, label: `${row.no} ${rowDeviceText(row)}`, color: '#f78166' }], { Ik: r.Ik, dark });
+  const svg = tccSvg([{ dev: up, label: tOut('Ana şalter {dev}', { dev: up.kind === 'MCCB' ? 'MCCB ' + up.In + ' A' : up.curve + up.In }), color: '#58a6ff' }, { dev: dn, label: `${row.no} ${rowDeviceText(row)}`, color: '#f78166' }], { Ik: r.Ik ?? row.sel?.Ik ?? null, dark });
   const dlg = $('#dlg'); dlg.classList.add('wide');
   openDlg((f, resolve, close) => {
     const box = h('div', { style: 'overflow:auto' }); box.innerHTML = svg;
@@ -257,7 +257,7 @@ export function panelDialog() {
         (() => { if (zeIn) zeIn.placeholder = r.zeDerived ? fmt(r.Ze, 3) : ''; return r.Ze != null ? h('div', {}, `Ze ${r.zeDerived ? (r.zeFrom === 'IEC 60909' ? t('(IEC 60909 faz-PE döngüsünden, Dyn trafo Z(0)T = Z(1)T)') : t('(üst panodan türetildi)')) : t('(elle)')} = ${fmt(r.Ze, 3)} Ω   I"k1min = cmin·U0/Ze = ${fmt(r.Ik1min / 1000, 3)} kA`) : r.sys === 'TT' ? ttNote(r) : h('div', { class: 'bad' }, t('Ze yok: otomatik kesme kontrolü yapılmıyor — Ze girin veya "Kaynak / trafo (IEC 60909)" verilerini tanımlayın')); })(),
         defaultsNote(),
         h('div', {}, t('Kaynaktan pano girişine Σ%e = {cumFeed}{parent}   En kötü devre sonu Σ%e = ', { cumFeed: r.cumUnk ? '?' : fmt(r.cumFeed ?? r.feed.pct, 2), parent: pn.parent ? t(' (üst pano: {parent})', { parent: pn.parent }) : t(' (doğrudan kaynaktan beslenir)') }), (() => { const real = r.rows.filter((x) => !x.virtual); const m = Math.max(...real.map((x) => x.cum ?? 0), 0); const bad = real.some((x) => x.limT != null && x.cumMax > x.limT + 1e-9), unk = !real.length || real.some((x) => !x.spare && (x.limT == null || x.cumMax == null)); return h('span', { class: bad ? 'bad' : unk ? '' : 'ok', style: unk && !bad ? UNK : '' }, real.some((x) => x.cum != null) ? fmt(m, 2) : '—'); })(), +pn.limitTotal > 0 ? t('  (Σ sınırı %{limitTotal})', { limitTotal: fmt(pn.limitTotal, 1) }) : SUPPLY[r.supply] ? t('  (Σ sınırı: {supply} — aydınlatma/priz %{light}, motor/diğer %{motor})', { supply: lowerFirst(SUPPLY[r.supply].label), light: fmt(SUPPLY[r.supply].aydinlatma, 1), motor: fmt(SUPPLY[r.supply].motor, 1) }) : t('  (Σ sınırı yok)')),
-        r.rows.length && icnStatus(pn, r).ok == null ? h('div', { style: UNK }, icnWhy(icnStatus(pn, r).why, t)) : r.Ik3 > 0 ? h('div', {}, t('Kesme kapasitesi: Ik3 {Ik3} kA{auto} ', { Ik3: fmt(r.Ik3, 2), auto: r.ik3Auto ? ' ' + t('(IEC 60909 zincirinden)') : '' }), h('span', { class: +pn.Icn >= r.Ik3 ? 'ok' : 'bad' }, +pn.Icn >= r.Ik3 ? t('≤ Icn {Icn} kA UYGUN', { Icn: fmt(pn.Icn, 1) }) : t('> Icn {Icn} kA — daha yüksek kesme kapasiteli cihaz veya kaskad (üretici tablosu) gerekir', { Icn: fmt(pn.Icn || 0, 1) })), r.IkMotor > 0 ? h('span', { class: +pn.Icn >= r.Ik3 && +pn.Icn < r.Ik3 + r.IkMotor ? 'bad' : '' }, t(' — motor katkısı hariç (en çok +{v} kA; KISADEVRE)', { v: fmt(r.IkMotor, 2) })) : '') : '',
+        r.rows.length && icnStatus(pn, r).ok == null ? h('div', { style: UNK }, icnWhy(icnStatus(pn, r).why, t)) : r.rows.length && icnStatus(pn, r).low ? h('div', { class: 'bad' }, icnBadText(pn, r, fmt, t)) : r.Ik3 > 0 ? h('div', {}, t('Kesme kapasitesi: Ik3 {Ik3} kA{auto} ', { Ik3: fmt(r.Ik3, 2), auto: r.ik3Auto ? ' ' + t('(IEC 60909 zincirinden)') : '' }), h('span', { class: +pn.Icn >= r.Ik3 ? 'ok' : 'bad' }, +pn.Icn >= r.Ik3 ? t('≤ Icn {Icn} kA UYGUN', { Icn: fmt(pn.Icn, 1) }) : t('> Icn {Icn} kA — daha yüksek kesme kapasiteli cihaz veya kaskad (üretici tablosu) gerekir', { Icn: fmt(pn.Icn || 0, 1) })), r.IkMotor > 0 ? h('span', { class: +pn.Icn >= r.Ik3 && +pn.Icn < r.Ik3 + r.IkMotor ? 'bad' : '' }, t(' — motor katkısı hariç (en çok +{v} kA; KISADEVRE)', { v: fmt(r.IkMotor, 2) })) : '') : '',
         (() => {
           const ps = panelStatus(pn, r), dr = drift();
           const all = r.rows.map((x) => ({ x, is: rowIssues(pn, x) }));

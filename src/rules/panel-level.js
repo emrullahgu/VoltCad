@@ -58,15 +58,23 @@ export function panelDataProblem(pn, root = true, demand = false) {
 /** kA olarak girilen alanda bu değerin üstü A ile karıştırılmış sayılır (AG panoda 200 kA üstü Icn / Ik3 yoktur) */
 const KA_MAX = 200;
 /**
- * Kesme kapasitesi: Icn ≥ Ik3. Rapor, pano penceresi, kural motoru ve asistan aynı sonucu kullanır.
- * @returns {{ok: boolean|null, why: null|'Ik3'|'Icn'|'unit'}} ok null: denetlenemedi (why)
+ * Kesme kapasitesi: Icn ≥ Ik3. Ze'den bulunan U0/Ze (res.IkLow, A) yalnız alt sınırdır: Icn'i aşıyorsa kesin uygunsuz, aşmıyorsa kanıt değildir. Rapor, pano penceresi, kural motoru ve asistan aynı sonucu kullanır.
+ * @returns {{ok: boolean|null, why: null|'Ik3'|'Icn'|'unit', low?: number}} ok null: denetlenemedi (why); low: uygunsuzluk U0/Ze'den (kA)
  */
 export function icnStatus(pn, res) {
   const ik = posOf(res?.Ik3), icn = posOf(pn?.Icn);
+  const low = res?.IkLow > 0 ? res.IkLow / 1000 : 0;
+  if (icn != null && icn <= KA_MAX && low <= KA_MAX && !(ik >= low) && low > icn + 1e-9) return { ok: false, why: null, low };
   if (ik == null) return { ok: null, why: 'Ik3' };
   if (icn == null) return { ok: null, why: 'Icn' };
   if (ik > KA_MAX || icn > KA_MAX) return { ok: null, why: 'unit' };
   return { ok: icn >= ik, why: null };
+}
+/** Kesme kapasitesi uygunsuzluğunun metni (t: arayüz ya da rapor çevirmeni) */
+export function icnBadText(pn, res, nf, t, src = '') {
+  const { low } = icnStatus(pn, res);
+  return low ? t('Kesme kapasitesi: Ze değerinden Ik ≥ U0/Ze = {ik} kA > Icn {icn} kA', { ik: nf(low, 2), icn: nf(+pn.Icn || 0, 1) })
+    : t('Kesme kapasitesi: Ik3 {Ik3} kA > Icn {Icn} kA{v1}', { Ik3: nf(res.Ik3, 2), Icn: nf(+pn.Icn || 0, 1), v1: src });
 }
 export const icnWhy = (why, t) => (why === 'Ik3' ? t('Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor') : why === 'Icn' ? t('Kesme kapasitesi denetlenemedi: Icn girilmedi') : t('Kesme kapasitesi denetlenemedi: Ik3 ya da Icn 200 kA üstünde — değer A değil kA girilmeli'));
 /** Otomatik kesmenin denetlenemediği nedenler (panel.js loopMiss; hat boyu "len" satır kuralında) */

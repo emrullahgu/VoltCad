@@ -82,6 +82,7 @@ const levelTextIn = (s, tr) => (s.tcc ? (tr === t || typeof s.textFor !== 'funct
   tam: tr(N_('tam seçici (Ik ≤ Is = {is} A)'), { is: Math.round(s.Is) }),
   kısmi: s.reason === 'aşırı yük'
     ? tr(N_('kısmi seçici: aşırı yük bölgesinde bantlar örtüşüyor (alt cihaz 1,45·In > üst cihaz 1,13·In); kısa devrede Is = {is} A\'e kadar seçici'), { is: Math.round(s.Is) })
+    : s.ikLow ? tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ze değerinden Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) })
     : tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) }),
   'kısmi?': tr(N_('Is = {is} A\'e kadar seçici (Ik bilinmiyor)'), { is: Math.round(s.Is) }),
   yok: tr(N_('seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A'), { down: Math.round(s.downMagHi), up: Math.round(s.upMagLo) }),

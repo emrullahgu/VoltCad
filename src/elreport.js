@@ -8,7 +8,7 @@ import { levelTextOut as levelText, rowDeviceText } from './selectivity.js';
 import { registry as EXT } from './ext-api.js';
 import { rowFindings, rowReportFinding, panelReportFinding, reportFinding, issueFindings, findingLine, protectionErrors } from './rules/report.js';
 import { cableShown } from './cabletext.js';
-import { panelLevelIssues, icnStatus, loopRules } from './rules/panel-level.js';
+import { panelLevelIssues, icnStatus, icnBadText, loopRules } from './rules/panel-level.js';
 import { given } from './verdict.js';
 import { cableConflictText, inOutLang } from './rules/panel-rows.js';
 import { sectionFailed } from './rules/calcfind.js';
@@ -150,7 +150,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       [tOut('Ana şalter'), mainText],
       ['Ze / Ik3 / Icn', `${zeText}; Ik3 ${ikText}; Icn ${f(p.Icn, 1)} kA${icnOk}`],
     ], 8.5, 34);
-    if (icn === false) reportFinding(RC, panelReportFinding('PNL.ICN', p.name, tOut('{panel}: kesme kapasitesi Ik3 {ik} kA > Icn {icn} kA', { panel: p.name, ik: f(r.Ik3, 2), icn: f(p.Icn, 1) })));
+    if (icn === false) reportFinding(RC, panelReportFinding('PNL.ICN', p.name, icnStatus(p, r).low ? `${p.name}: ${icnBadText(p, r, f, tOut)}` : tOut('{panel}: kesme kapasitesi Ik3 {ik} kA > Icn {icn} kA', { panel: p.name, ik: f(r.Ik3, 2), icn: f(p.Icn, 1) })));
     if (r.feedAmp?.okIz === false) reportFinding(RC, panelReportFinding('PNL.FEEDIZ', p.name, tOut('{panel}: besleme kablosu Iz′ {iz} A < ana şalter {main} A', { panel: p.name, iz: f(r.feedAmp.IzC, 1), main: r.main })));
     for (const q of panelLevelIssues(p, r, f, tOut, (c) => inOutLang(() => cableConflictText(c)))) reportFinding(RC, panelReportFinding(q.code, p.name, `${p.name}: ${q.text}`));
     const rows = r.rows.map((c) => {

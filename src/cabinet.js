@@ -693,19 +693,21 @@ export function ratingCheck(pn, res, rating = panelRating(pn)) {
   const okIncomer = InAuser && main ? InAuser <= main + 1e-9 : null;
   // kısa devre
   const IkA = +res?.Ik3 > 0 ? +res.Ik3 : +res?.Ik > 0 ? +res.Ik / 1000 : null; // kA
+  const IkLow = !IkA && res?.IkLow > 0 ? res.IkLow / 1000 : null; // yalnız Ze: U0/Ze alt sınır — dayanımı aşıyorsa kesin uygunsuz, aşmıyorsa kanıt değil
   const Icw = pos(rt.Icw), Icc = pos(rt.Icc);
   const nIk = IkA ? ipkFactor(IkA) : null;
   const ip = IkA ? nIk.n * IkA : null;
   const Ipk = pos(rt.Ipk) ?? (Icw ? ipkFactor(Icw).n * Icw : null);
   const IpkSrc = pos(rt.Ipk) ? t('elle') : Icw ? t('n·Icw (Tablo 7)') : null;
-  const okIcw = IkA && Icw ? IkA <= Icw + 1e-9 : null;
+  const lowBad = (lim) => (IkLow && lim && IkLow > lim + 1e-9 ? false : null);
+  const okIcw = IkA && Icw ? IkA <= Icw + 1e-9 : lowBad(Icw);
   const okIpk = ip && Ipk ? ip <= Ipk + 1e-9 : null;
-  const okIcc = IkA && Icc ? IkA <= Icc + 1e-9 : null;
+  const okIcc = IkA && Icc ? IkA <= Icc + 1e-9 : lowBad(Icc);
   const ipc = rt.IP ? parseIP(rt.IP) : null, ikc = rt.IK ? parseIK(rt.IK) : null;
   const form = FORMS[String(rt.form || '').toLowerCase()] ? String(rt.form).toLowerCase() : null;
   return {
     table, tableLabel: RDF_TABLES[table].label, rdfDist, rdfManual: manual, nDist: dist.length, items, phases, sumMax, main, busIn, InA, InAsrc, okInA, okIncomer,
-    IkA, Icw, tcw: num(rt.tcw, 1), Icc, n: nIk?.n ?? null, ip, Ipk, IpkSrc, okIcw, okIpk, okIcc,
+    IkA, IkLow, Icw, tcw: num(rt.tcw, 1), Icc, n: nIk?.n ?? null, ip, Ipk, IpkSrc, okIcw, okIpk, okIcc,
     form, formText: form ? FORMS[form] : null, formRaw: rt.form || '', IP: ipc, IK: ikc, location: rt.location === 'dis' ? 'dis' : 'ic',
   };
 }
@@ -816,10 +818,12 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
     if (!R.InA) findings.push(F('PANO.INA', t('Montaj anma akımı InA belirlenemedi (ana şalter ya da elle değer yok)'), { severity: 'unchecked' }));
     const over = R.items.filter((x) => x.over);
     if (over.length) findings.push(F('PANO.INC', tn('{n} devrede Ib > RDF·Inc: {list}', over.length, { list: over.slice(0, 5).map((x) => `${x.no} (${fmtN(x.Ib, 1)} > ${fmtN(x.load, 1)} A)`).join(', ') + (over.length > 5 ? '…' : '') })));
-    if (R.okIcw === false) findings.push(F('PANO.ICW', `Ik3 ${fmtN(R.IkA, 2)} kA > Icw ${fmtN(R.Icw, 1)} kA (${fmtN(R.tcw, 2)} s)`));
+    const ikTxt = R.IkA ? `Ik3 ${fmtN(R.IkA, 2)} kA` : `Ik ≥ U0/Ze = ${fmtN(R.IkLow, 2)} kA`;
+    if (R.okIcw === false) findings.push(F('PANO.ICW', `${ikTxt} > Icw ${fmtN(R.Icw, 1)} kA (${fmtN(R.tcw, 2)} s)`));
     if (R.okIpk === false) findings.push(F('PANO.ICW', `ip = n·Ik ${fmtN(R.ip, 1)} kA > Ipk ${fmtN(R.Ipk, 1)} kA (${R.IpkSrc}; n = ${fmtN(R.n, 1)})`));
-    if (R.okIcc === false) findings.push(F('PANO.ICW', `Ik3 ${fmtN(R.IkA, 2)} kA > Icc ${fmtN(R.Icc, 1)} kA`));
+    if (R.okIcc === false) findings.push(F('PANO.ICW', `${ikTxt} > Icc ${fmtN(R.Icc, 1)} kA`));
     if (R.IkA && !R.Icw && !R.Icc) findings.push(F('PANO.ICW', t('Kısa devre dayanımı girilmedi (Icw ya da Icc) — Ik3 {ik} kA denetlenemedi', { ik: fmtN(R.IkA, 2) }), { severity: 'unchecked' }));
+    if (R.IkLow && (R.Icw || R.Icc || R.Ipk) && R.okIcw !== false && R.okIcc !== false) findings.push(F('PANO.ICW', t('Kısa devre dayanımı denetlenemedi: Ik3 bilinmiyor (Ze değerinden yalnız Ik ≥ {ik} kA) — panoda Ik3 ya da kaynak / trafo verileri girilmeli', { ik: fmtN(R.IkLow, 2) }), { severity: 'unchecked' }));
     if (!R.form) findings.push(F('PANO.FORM', R.formRaw ? t('Geçersiz iç ayırma biçimi "{form}" (1, 2a, 2b, 3a, 3b, 4a, 4b)', { form: R.formRaw }) : t('İç ayırma biçimi kaydedilmemiş'), { severity: R.formRaw ? 'warning' : 'unchecked' }));
     if (!R.IP) findings.push(F('PANO.IP', t('IP koruma derecesi kaydedilmemiş'), { severity: 'unchecked' }));
     else if (!R.IP.ok) findings.push(F('PANO.IP', t('Geçersiz IP kodu "{code}" (IEC 60529 biçimi: IP54, IP2X, IPXXB…)', { code: R.IP.code }), { severity: 'error' }));
@@ -989,6 +993,7 @@ export function summaryLines(A) {
   if (worst) out.push(tOut('En dolu kanal {id}: %{fill} ({n} iletken)', { id: worst.id, fill: fmtNOut(worst.fill * 100, 0), n: worst.n }));
   if (R?.InA) out.push(`Σ Inc·RDF = ${fmtNOut(R.sumMax, 1)} A ${R.okInA ? '≤' : '>'} InA = ${fmtNOut(R.InA, 0)} A (RDF ${fmtNOut(R.rdfDist, 2)})`);
   if (R?.IkA) out.push(`Ik3 = ${fmtNOut(R.IkA, 2)} kA${R.Icw ? `, Icw = ${fmtNOut(R.Icw, 1)} kA` : ''}${R.ip ? `, ip ≈ ${fmtNOut(R.ip, 1)} kA` : ''}${R.Ipk ? `, Ipk = ${fmtNOut(R.Ipk, 1)} kA` : ''}`);
+  else if (R?.IkLow && (R.Icw || R.Icc || R.Ipk)) out.push(tOut('Kısa devre dayanımı: {v}', { v: R.okIcw === false || R.okIcc === false ? tOut('UYGUN DEĞİL') : tOut('KONTROL EDİLEMEDİ') }) + ` — Ik3 ?, Ik ≥ U0/Ze = ${fmtNOut(R.IkLow, 2)} kA${R.Icw ? `, Icw = ${fmtNOut(R.Icw, 1)} kA` : ''}${R.Icc ? `, Icc = ${fmtNOut(R.Icc, 1)} kA` : ''}`);
   if (A.thermal?.ok) out.push(tOut('IEC TR 60890: P = {p} W, T({level}h) = {tdev} °C (sınır {tlim} °C)', { p: fmtNOut(A.thermal.r.P, 0), level: A.thermal.r.level.replace('.', decimalSep(getOutLang())), tdev: fmtNOut(A.thermal.r.Tdev, 1), tlim: fmtNOut(A.thermal.r.Tlim, 0) }));
   return out;
 }

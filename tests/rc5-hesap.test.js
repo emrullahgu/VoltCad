@@ -1,11 +1,14 @@
 // rc5: bağımsız Rust karşılaştırmasında bulunan hesap hataları (döngü empedansı, 125 A üstü cihaz, ısıl dayanım, Ik, harmonik)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newPanel, computeProject, panelCsv, panelEntities } from '../src/panel.js';
+import { newPanel, computeProject, panelCsv, panelEntities, panelStatus } from '../src/panel.js';
 import { setup, change, settle } from './_diyalog.js';
 import { showCalcKind } from '../src/ui/calc-panel.js';
 import { CadDocument } from '../src/document.js';
-import { scheduleRow } from '../src/agent/tools/elec-panel.js';
+import { levelText } from '../src/selectivity.js';
+import { icnStatus } from '../src/rules/panel-level.js';
+import { analyzeCabinet, ratingCheck, panelRating } from '../src/cabinet.js';
+import { scheduleRow, panelTotals } from '../src/agent/tools/elec-panel.js';
 import { dimensionProject } from '../src/net/dimension.js';
 import { shortCircuitCalc } from '../src/agent/tools/elec-sc.js';
 
@@ -78,4 +81,27 @@ test('ısıl dayanım kartı ve asistan: t < 0,1 s denetlenemez; k kesite göre 
   assert.equal(t.ok, null); assert.ok(a.uyarilar.some((w) => /434\.5\.2/.test(w)));
   assert.equal(arac(0.02, 1.5).nodes[1].thermal.ok, null);
   assert.equal(arac(0.2, 1.5).nodes[1].thermal.ok, false); assert.equal(arac(0.2, 240).nodes[1].thermal.ok, true);
+});
+
+test('yalnız Ze: U0/Ze en büyük kısa devre akımı değildir — uygun kanıtı olmaz, uygunsuzluğu gösterebilir', () => {
+  const kur = (Ze, o = {}, c = {}) => { const p = pano({ Ze, mainIn: 160, mainKind: 'MCCB', ...o }, [devre({ In: 16, curve: 'B', ...c })]); return { p, r: computeProject([p]).get('TP-1') }; };
+  // seçicilik: Ik = 230/0,2 = 1150 A ≤ Is = 1280 A → eskiden "tam"
+  const a = kur(0.2);
+  assert.equal(a.r.Ik, null); yakin(a.r.IkLow, 1150); assert.equal(a.r.rows[0].sel.level, 'kısmi?');
+  const b = kur(0.05).r.rows[0].sel; // 4600 A > 1280 A: tam olmadığı kesin
+  assert.equal(b.level, 'kısmi'); assert.match(levelText(b), /Ik ≥ 4600 A/);
+  const c = kur(0.2, { Ik3: 1.2 }); assert.equal(c.r.Ik, 1200); assert.equal(c.r.rows[0].sel.level, 'tam'); // Ik3 girilince aynı
+  // kesme kapasitesi
+  assert.equal(icnStatus(a.p, a.r).ok, null); assert.equal(panelTotals(a.p, a.r).icn_ok, null);
+  assert.equal(panelTotals(a.p, a.r).Ik_max_A, null); assert.equal(panelTotals(a.p, a.r).Ik_low_A, 1150);
+  const d = kur(0.02, { Icn: 6 }); // 11,5 kA > 6 kA
+  assert.equal(icnStatus(d.p, d.r).ok, false); assert.equal(panelTotals(d.p, d.r).icn_ok, false);
+  assert.ok(panelStatus(d.p, d.r).level.some((q) => q.code === 'PNL.ICN' && /U0\/Ze = 11,5/.test(q.text)));
+  // pano gövdesi (Icw, Ipk): 11,5 kA ≤ 12 kA → eskiden uygun
+  const kab = (Icw) => ratingCheck(d.p, d.r, { ...panelRating(d.p), Icw });
+  assert.equal(kab(12).okIcw, null); assert.equal(kab(12).okIpk, null); assert.equal(kab(12).IkA, null); assert.equal(kab(10).okIcw, false);
+  const bul = (Icw) => analyzeCabinet({ pn: { ...d.p, iec61439: { Icw } }, res: d.r }).findings.filter((x) => x.code === 'PANO.ICW').map((x) => x.severity);
+  assert.deepEqual(bul(12), ['unchecked']); assert.deepEqual(bul(10), ['error']);
+  // BOYUTLANDIR: ölçüt 2 yalnız alt sınırla uygun olamaz
+  const R = boyut([a.p]).rows[0]; assert.equal(R.IkmaxStart, null); assert.notEqual(R.criteria.c2.status, 'ok');
 });
