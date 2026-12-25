@@ -187,3 +187,20 @@ test('DWG yazımının program tuttuğu özeti (son dışa aktarma) proje deği�
   p.ext = { dwgout: { last: { date: '2026', ok: true } }, dwginplace: { last: { date: '2026', ok: false } } };
   assert.equal(projectSig(p), once);
 });
+
+test('Çizimsiz girilen panolar, ardından dosya açılınca kaybolmaz: kendi sekmesine geçer', async () => {
+  const w = world(); await sleep(2);
+  assert.equal(w.tabs.startTyped(), false, 'boş proje: dosya başlangıç sekmesine açılır');
+  dev(w); assert.equal(w.tabs.startTyped(), true);
+  w.neu(); await sleep(2); const A = w.tabs.active; // main.js açmadan önce newDrawing çağırır
+  assert.equal(w.tabs.startTyped(), false);
+  await w.open('a.dxf', 'C:/a.dxf'); await sleep(2);
+  assert.notEqual(w.tabs.active, A); assert.equal(w.tabs.tabs.length, 2); assert.equal(A.doc.dirty, true);
+  assert.notEqual(w.project.list[0]?.circuits?.[0]?.desc, 'Oven', 'panolar açılan dosyaya karışmaz');
+  await w.tabs.switchTo(A); assert.equal(w.project.list[0].circuits[0].desc, 'Oven');
+  // önceki oturumun kendi dosyasında duran projesi yeni sekme açtırmaz
+  const s = memStore(), once = world({ over: { store: s } }); await once.open('b.dxf', 'C:/b.dxf'); await sleep(2);
+  const sonra = await oturum(s); assert.equal(sonra.tabs.startTyped(), false);
+  const { readFileSync } = await import('node:fs'), src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.equal(src.match(/if \(EXT\.fileTabs\?\.startTyped\(\)\) newDrawing\(\);[^\n]*\n\s*await EXT\.fileTabs\?\.enter\(/g)?.length, 2);
+});

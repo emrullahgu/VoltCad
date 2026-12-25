@@ -577,6 +577,7 @@ async function loadBuffer(name, buffer, path = null) {
     busy(true, t('Çizim hazırlanıyor…'));
     await new Promise((r) => setTimeout(r, 16));
     await adoptWorkerGeometry(res, (m) => worker?.postMessage(m)); // d2/perfworker: işçide hazırlanan geometri (GEOMWORKER=0 ya da hata: ana iş parçacığı)
+    if (EXT.fileTabs?.startTyped()) newDrawing(); // çizimsiz girilen panolar kendi sekmesine
     await EXT.fileTabs?.enter({ name, path }); // buradan yüklemenin sonuna kadar bekleme yok: araya başka sekme giremez
     editor.cancel(true);
     editor.sel.clear();
@@ -930,6 +931,7 @@ async function openVcad(name, buffer, path = null) {
     const o = pack.obj;
     if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
     const fromVer = pack.fromVer;
+    if (EXT.fileTabs?.startTyped()) newDrawing(); // çizimsiz girilen panolar kendi sekmesine
     await EXT.fileTabs?.enter({ name, path });
     editor.cancel(true); editor.sel.clear();
     doc.loadNative(o, name, { migrated: true });

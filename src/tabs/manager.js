@@ -153,9 +153,14 @@ export function createTabs(o) {
   /** Başlangıç ekranındaki proje yeni çizime geçer mi. Önceki oturumun çiziminden kaldıysa geçmez (kendi dosyasında / kurtarma kaydında durur).
    *  Hiçbir çizime ait değilse ya da bu oturumda değiştirildiyse tek kopyadır: geçer ve değişiklik sayılır. Eski sürüm yeni çizimin projesini
    *  'ad:Yeni çizim.dxf' sahibiyle yazar ve kapanışta sormazdı: o da tek kopyadır */
-  function carryStart(keep) {
+  const startOwned = () => {
     const { owner, v } = readProjects(store), old = projectKeys({ fileName: o.newDrawingName || 'Yeni çizim.dxf' })[0];
-    if (!keep && owner && (v || owner !== old) && untouched()) { H.setProject?.(core.newProject()); return; }
+    return !!owner && (v || owner !== old) && untouched();
+  };
+  /** Başlangıç ekranında çizimsiz girilmiş, başka yerde kopyası olmayan pano var mı: dosya açılmadan önce yeni çizime alınır (main.js), yoksa dosyanınki onu ezer */
+  const startTyped = () => !!store && !!H.setProject && isBlank() && !startOwned() && projSigNow() !== projectSig(core.newProject());
+  function carryStart(keep) {
+    if (!keep && startOwned()) { H.setProject?.(core.newProject()); return; }
     const s = projSigNow();
     if (s === projectSig(core.newProject())) return;
     active.carried = s;
@@ -408,7 +413,7 @@ export function createTabs(o) {
   }
 
   return {
-    tabs, sid, info, get active() { return active; }, visible, isBlank, switchTo, beforeOpen, enter, openFailed, enterNew, newName,
+    tabs, sid, info, get active() { return active; }, visible, isBlank, switchTo, beforeOpen, enter, openFailed, enterNew, startTyped, newName,
     expectReload: (p) => { reloadKey = pathKey(p); }, closeTab, closeActive: () => closeTab(active), closeMany, saveAll,
     step: (d) => switchTo(neighbor(tabs, active, d)), move: (tab, i) => { const r = moveTab(tabs, tab, i); if (r) changed('order'); return r; },
     anyDirty: () => tabs.some(unsaved), confirmQuit, discardActive,
