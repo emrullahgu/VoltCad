@@ -452,7 +452,7 @@
   "LF = {lf}, LLF = {llf}{k}, T = {T} h; akım kaynağı: {src}": "LF = {lf}، LLF = {llf}{k}، T = {T} h؛ مصدر التيار: {src}",
   "(yük profili)": "(منحنى الحِمل)",
   "yük akışı": "سريان الأحمال",
-  "devre Ib (panel.js)": "Ib الدارة (panel.js)",
+  "devre Ib": "Ib الدارة",
   "Koşul çok derin": "الشرط متداخل بعمق كبير",
   "Bilinmeyen koşul işlemi: {ops}": "عملية شرط غير معروفة: {ops}",
   "Varsayılan": "افتراضي",

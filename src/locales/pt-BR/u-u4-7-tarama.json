@@ -13,7 +13,7 @@
   "Desen adı (SOLID, _USER, ANSI31 …) <{v}>:": "Nome do padrão (SOLID, _USER, ANSI31 …) <{v}>:",
   "Desen ölçeği <{v}>:": "Escala do padrão <{v}>:",
   "Desen açısı (°) <{v}>:": "Ângulo do padrão (°) <{v}>:",
-  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "HACHURA [{s}] — {n} contorno(s); clique em um ponto interno ou selecione um objeto fechado; Enter: aplicar · DE=Padrão PL=Paleta OL=Escala AC=Ângulo G=Desfazer{hint}",
+  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "HACHURA [{s}] — {n} contorno(s); clique em um ponto interno ou selecione um objeto fechado; Enter: aplicar · P=Padrão PL=Paleta SC=Escala AN=Ângulo U=Desfazer{hint}",
   "Tarama oluşturulamadı": "Não foi possível criar a hachura",
   "Seçili {n} taramaya uygula": {
     "one": "Aplicar a {n} hachura selecionada",

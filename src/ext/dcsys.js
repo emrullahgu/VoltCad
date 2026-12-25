@@ -265,8 +265,8 @@ function battResultNodes(K, R) {
   }
   if (R.ups) {
     const a = R.ups.autonomy, q = R.ups.required;
-    out.push(title(t('KGK özerkliği (IEC 62040-3)')));
-    if (a.ok) out.push(h('div', { 'data-dc': 'ups' }, t('Pdc = {p} kW, Idc ≈ {i} A (Uort {u} V) → özerklik ≈ ', { p: f(a.Pdc / 1000, 2), i: f(a.Idc, 1), u: f(a.Uavg, 0) }), h('b', {}, t('{v} dk', { v: f(a.t_min, 1) })), ` (${a.method === 'table' ? t('sabit güç tablosu') : 'Peukert'})`));
+    out.push(title(t('KGK yedekleme süresi (IEC 62040-3)')));
+    if (a.ok) out.push(h('div', { 'data-dc': 'ups' }, t('Pdc = {p} kW, Idc ≈ {i} A (Uort {u} V) → yedekleme süresi ≈ ', { p: f(a.Pdc / 1000, 2), i: f(a.Idc, 1), u: f(a.Uavg, 0) }), h('b', {}, t('{v} dk', { v: f(a.t_min, 1) })), ` (${a.method === 'table' ? t('sabit güç tablosu') : 'Peukert'})`));
     if (q.ok) out.push(h('div', {}, t('İstenen {t} dk için gereken kapasite ≈ {c} Ah/dizi (enerji {e} kWh akü tarafı)', { t: f(q.t_min, 0), c: f(q.C_Ah, 1), e: f(q.E_Wh / 1000, 2) })));
   }
   if (R.vent?.ok) {
@@ -313,9 +313,9 @@ export function openBatteryDialog() {
       try { R = computeBattery(st); } catch (e) { err = e; }
       const U = st.ups, gu = grid();
       const addu = (l, e, tip = null) => gu.append(h('label', { title: tip }, l), e);
-      addu('', chk(U, 'on', t('KGK özerkliği')));
+      addu('', chk(U, 'on', t('KGK yedekleme süresi')));
       if (U.on) {
-        addu(t('Yük gücü P [W]'), numIn(U, 'P_W')); addu(t('Evirici verimi η'), numIn(U, 'eta', { step: '0.01' })); addu(t('İstenen özerklik [dk]'), numIn(U, 't_min'));
+        addu(t('Yük gücü P [W]'), numIn(U, 'P_W')); addu(t('Evirici verimi η'), numIn(U, 'eta', { step: '0.01' })); addu(t('İstenen yedekleme süresi [dk]'), numIn(U, 't_min'));
         addu(t('Kimya'), sel(U, 'chem', CHEM_KEYS.map((k) => [k, CHEMS[k].label])));
         addu(t('Katalog kaydı'), sel(U, 'catalogId', [[null, t('— elle —')], ...dcRecords('BATTERY').map((r) => [r.id, recordText(r)])], { onchange: (e) => { U.catalogId = e.target.value || null; embed(U.catalogId); pickRec(U, U.catalogId, 'ups'); render(); } }));
         addu(t('Seri hücre n / paralel dizi'), h('span', {}, numIn(U, 'n', { step: '1' }), numIn(U, 'strings', { step: '1' })));
@@ -332,7 +332,7 @@ export function openBatteryDialog() {
         addv('Igas [mA/Ah]', numIn(V, 'Igas', { placeholder: t('tipik'), step: '0.1' }), t('Igas = I · fg · fs (IEC 62485-2 tablosundan doğrulayın)'));
       }
       body.replaceChildren(...[
-        h('h2', {}, t('Akü boyutlandırma (IEEE 485 / IEEE 1115), KGK özerkliği ve havalandırma')),
+        h('h2', {}, t('Akü boyutlandırma (IEEE 485 / IEEE 1115), KGK yedekleme süresi ve havalandırma')),
         title(t('Akü ve sistem')), g,
         title(t('Görev çevrimi')),
         tbl(['#', t('Açıklama'), t('Akım A [A]'), t('Süre M [dk]'), ''], pRows),
@@ -361,7 +361,7 @@ registerAction('dcshortcircuit', guard(openScDialog));
 registerAction('dcshortcircuitcsv', guard(exportScCsv));
 registerAction('batterysize', guard(openBatteryDialog));
 registerMenuItem({ label: t('DC kısa devre (IEC 61660-1) ve DC ark — DCKISADEVRE'), kbd: 'DCKISADEVRE', run: () => getHost().editor.run('dcshortcircuit') });
-registerMenuItem({ label: t('Akü boyutlandırma, KGK özerkliği, akü odası havalandırması — AKUBOYUT'), kbd: 'AKUBOYUT', run: () => getHost().editor.run('batterysize') });
+registerMenuItem({ label: t('Akü boyutlandırma, KGK yedekleme süresi, akü odası havalandırması — AKUBOYUT'), kbd: 'AKUBOYUT', run: () => getHost().editor.run('batterysize') });
 registerExportItem({ label: t('DC kısa devre eğrisi (CSV)…'), kbd: 'DCKISADEVRECSV', run: () => getHost().editor.run('dcshortcircuitcsv') });
 
 // LISP: (vc:dcsc-ip) (vc:dcsc-ik) → A · (vc:dcark-e) → J/cm² · (vc:aku-ah) → Ah · (vc:aku-hava) → m³/h
@@ -404,7 +404,7 @@ export function reportSection(D, raw, ctx = {}) {
     }
     for (const i of R.issues.filter((x) => x.severity !== 'info')) D.para(i.severity === 'error' ? tOut('Hata: {text}', { text: toOut(i.text) }) : tOut('Uyarı: {text}', { text: toOut(i.text) }), 7.8, { color: i.severity === 'error' ? BAD : C });
     sectionErrors(ctx, tOut('DC kısa devre'), R.issues, toOut);
-    if (R.sc.parts.some((p) => p.approx)) D.para(tOut('"yaklaşık": standart şekillerinden okunan değer girilmediği için kestirim kullanıldı (docs/features/dcsys.md).'), 7.5, { color: C });
+    if (R.sc.parts.some((p) => p.approx)) D.para(tOut('"yaklaşık": standart şekillerinden okunan değer girilmediği için kestirim kullanıldı.'), 7.5, { color: C });
   }
   let B = null;
   if (st.usedBatt) try { B = runBattery(st, { lookup }); } catch (e) { const msg = tOut('Akü boyutlandırma yapılamadı: {msg}', { msg: e.message }); D.para(msg, 8.5, { color: BAD }); sectionFailed(ctx, msg); }
@@ -422,7 +422,7 @@ export function reportSection(D, raw, ctx = {}) {
       [tOut('Hücre sayısı'), b.cells?.ok ? tOut('{n} (bitiş {v} V/hücre)', { n: b.cells.n, v: fo(b.cells.Vend, 3) }) : '—'],
       [tOut('Kt kaynağı'), b.userTable ? tOut('boşalma tablosu (girdi / katalog)') : tOut('kurgusal Peukert eğrisi — ön boyutlandırma')],
     ], 8.5, 40);
-    if (B.ups?.autonomy?.ok) D.para(tOut('KGK özerkliği (IEC 62040-3 tasarım tahmini): ≈ {a} dk; istenen {t} dk için ≈ {c} Ah/dizi.', { a: fo(B.ups.autonomy.t_min, 1), t: fo(st.ups.t_min, 0), c: fo(B.ups.required.C_Ah, 1) }), 8.5);
+    if (B.ups?.autonomy?.ok) D.para(tOut('KGK yedekleme süresi (IEC 62040-3 tasarım tahmini): ≈ {a} dk; istenen {t} dk için ≈ {c} Ah/dizi.', { a: fo(B.ups.autonomy.t_min, 1), t: fo(st.ups.t_min, 0), c: fo(B.ups.required.C_Ah, 1) }), 8.5);
     if (B.vent?.ok) D.para(tOut('Akü odası havalandırması (IEC 62485-2): Q = 0,05 · n · Igas · Crt · 10⁻³ = 0,05 · {n} · {igas} · {crt} · 10⁻³ = {q} m³/h; doğal havalandırma açıklığı A = {a} cm².', { n: B.vent.n, igas: fo(B.vent.Igas, 2), crt: fo(B.vent.Crt, 0), q: fo(B.vent.Q_m3h, 3), a: fo(B.vent.A_cm2, 0) }), 8.5);
     for (const i of B.issues.filter((x) => x.severity !== 'info')) D.para(i.severity === 'error' ? tOut('Hata: {text}', { text: toOut(i.text) }) : tOut('Uyarı: {text}', { text: toOut(i.text) }), 7.8, { color: i.severity === 'error' ? BAD : C });
     D.para(toOut(BATTERY_REF.note), 7.5, { color: C });

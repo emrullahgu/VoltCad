@@ -444,7 +444,7 @@
   "LF = {lf}, LLF = {llf}{k}, T = {T} h; akım kaynağı: {src}": "LF = {lf}, LLF = {llf}{k}, T = {T} h; origine della corrente: {src}",
   "(yük profili)": "(profilo di carico)",
   "yük akışı": "flusso di potenza",
-  "devre Ib (panel.js)": "Ib del circuito (panel.js)",
+  "devre Ib": "Ib del circuito",
   "Koşul çok derin": "Condizione nidificata troppo in profondità",
   "Bilinmeyen koşul işlemi: {ops}": "Operazione di condizione sconosciuta: {ops}",
   "Varsayılan": "Predefinito",

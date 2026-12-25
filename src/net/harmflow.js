@@ -56,7 +56,7 @@ export const BUILTIN_SPECTRA = {
 };
 /** Standart başvurular (yalnız numara / ad; metin kopyalanmadı) */
 export const HF_REFS = {
-  method: t('Akım enjeksiyonu yöntemi; seyrek karmaşık LU (src/net/sparse.js)'),
+  method: t('Akım enjeksiyonu yöntemi; seyrek karmaşık LU'),
   skin: t('IEC 60287-1-1:2006+A1:2014 2.1.2 (deri etkisi katsayısı ys)'),
   ieee519: t('IEEE 519-2022 5.1 Tablo 1 (gerilim), 5.2 Tablo 2 (akım, TDD)'),
   iec: t('IEC TR 61000-3-6:2008 (planlama seviyeleri, toplama yasası, aşama 2 emisyon tahsisi)'),

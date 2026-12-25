@@ -357,7 +357,7 @@ export function modeMatrix(M, modes = modesOf(M, { all: true }), { circuits = fa
   return switchList(M, { circuits }).map((sw) => ({ sw, cells: modes.map((m) => ({ state: switchState(M, m, sw.id), explicit: m.sw?.[sw.id] != null })) }));
 }
 
-const SEV_TR = () => ({ error: tOut('Hata'), dimfail: tOut('Boyutlandırma'), warn: tOut('Uyarı'), unchecked: tOut('Denetlenemedi'), info: tOut('Bilgi') });
+const SEV_TR = () => ({ error: tOut('Hata'), dimfail: tOut('Boyutlandırma'), warn: tOut('Uyarı'), unchecked: tOut('Kontrol edilemedi'), info: tOut('Bilgi') });
 /** İşletme modları raporu (';' ayraçlı, UTF-8 BOM) */
 export function modesCsv(M, A = analyze(M)) {
   const modes = A.modes;

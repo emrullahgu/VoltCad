@@ -78,7 +78,7 @@ export class InplaceR2010 {
   /** Geçerli kayıt başlığı */
   record(h) {
     const c = this.cur(h);
-    if (!c) throw new Error(interpolate(N_('Tutamaç bulunamadı: {h}'), { h: hex(h) }));
+    if (!c) throw new Error(interpolate(N_('Nesne kimliği (handle) bulunamadı: {h}'), { h: hex(h) }));
     return parseRecord2010(c.b, c.at);
   }
   typeOf(h) { const c = this.cur(h); return c ? parseRecord2010(c.b, c.at).type : -1; }
@@ -175,7 +175,7 @@ export class InplaceR2010 {
   }
   /** LINE uç noktalarını değiştir: veri yeniden kodlanır, ortak veri, tutamaç akışı ve dize bayrağı ham kopyalanır */
   modifyLine(h, mutate) {
-    const c = this.cur(h); if (!c) throw new Error(interpolate(N_('Tutamaç bulunamadı: {h}'), { h: hex(h) }));
+    const c = this.cur(h); if (!c) throw new Error(interpolate(N_('Nesne kimliği (handle) bulunamadı: {h}'), { h: hex(h) }));
     const ob = c.b; const p = parseRecord2010(ob, c.at);
     if (p.type !== T.LINE) throw new Error(interpolate(N_('{h} bir LINE değil'), { h: hex(h) }));
     const r = new BitReader(ob, p.afterHandleBit);
@@ -228,7 +228,7 @@ export class InplaceR2010 {
     this.encoderGate();
     return this.atomic(() => {
       const h = this.handseed++;
-      if (this.cur(h) || this.loc.has(h)) throw new Error(msg(N_('Yeni tutamaç {h} zaten kullanılıyor'), { h: hex(h) }));
+      if (this.cur(h) || this.loc.has(h)) throw new Error(msg(N_('Yeni nesne kimliği (handle) {h} zaten kullanılıyor'), { h: hex(h) }));
       const rec = encodeLine2010({ handle: h, version: this.version, entmode: blk === ms ? 2 : 0, owner: blk, layer: lay, color, p1, p2 });
       const a = { h, rec }; this.add.push(a); this._addIdx.set(h, a);
       this._do(() => { this.add.splice(this.add.lastIndexOf(a), 1); this._addIdx.delete(h); });
@@ -261,11 +261,11 @@ export class InplaceR2010 {
    * (SORTENTSTABLE) bulunanlar reddedilir. Sahip blok kaydının sahiplik listesi güncellenir.
    */
   deleteEntity(h) {
-    const c = this.cur(h); if (!c) throw new Error(msg(N_('Tutamaç bulunamadı: {h}'), { h: hex(h) }));
+    const c = this.cur(h); if (!c) throw new Error(msg(N_('Nesne kimliği (handle) bulunamadı: {h}'), { h: hex(h) }));
     const p = parseRecord2010(c.b, c.at);
     if (!R2010_DELETABLE.has(p.type)) throw new Error(msg(N_('{h}: bu varlık türünün silinmesi yerinde kayıtta desteklenmiyor'), { h: hex(h) }));
     const cc = entityCommon2010(new BitReader(c.b, p.afterHandleBit), this.version);
-    if (cc.numReactors || !cc.noXdic) throw new Error(msg(N_('{h}: tepkisi ya da uzantı sözlüğü olan varlığın silinmesi desteklenmiyor'), { h: hex(h) }));
+    if (cc.numReactors || !cc.noXdic) throw new Error(msg(N_('{h}: tepkileyicisi ya da uzantı sözlüğü olan varlığın silinmesi desteklenmiyor'), { h: hex(h) }));
     const owner = this.ownerBlock(h);
     if (this.hasSortents(this._parsed.get(owner) || this._parseBlock(owner))) throw new Error(msg(N_('{h}: sahip bloğunda çizim sırası tablosu (SORTENTSTABLE) var; silme desteklenmiyor'), { h: hex(h) }));
     this.atomic(() => {

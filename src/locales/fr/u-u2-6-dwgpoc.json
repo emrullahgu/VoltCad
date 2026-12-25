@@ -1,14 +1,14 @@
 {
   "Yerinde düzenleme şimdilik yalnız R2000 (AC1015) başlığıyla sınanmıştır": "La modification sur place n’a été testée pour l’instant qu’avec l’en-tête R2000 (AC1015)",
-  "Tutamaç bulunamadı: {h}": "Handle introuvable : {h}",
+  "Nesne kimliği (handle) bulunamadı: {h}": "Handle introuvable : {h}",
   "Nesne türü çözülemedi, başvuruları değiştirilemez: {h}": "Impossible de décoder le type d’objet, ses références ne peuvent pas être modifiées : {h}",
   "Başvuru alanı yok: {key}": "Champ de référence inexistant : {key}",
-  "{h} tutamaçlı nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "L’objet de handle {h} ne peut pas être réencodé en toute sécurité (la définition ne reproduit pas exactement les bits bruts) ; modification refusée",
+  "{h} kimlikli (handle) nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "L’objet de handle {h} ne peut pas être réencodé en toute sécurité (la définition ne reproduit pas exactement les bits bruts) ; modification refusée",
   "Zincirde çözülemeyen varlık: {h}": "Entité non décodable dans la chaîne : {h}",
   "Son varlık çözülemiyor; ekleme yapılamadı": "Impossible de décoder la dernière entité ; aucun ajout effectué",
   "Katman tutamacı belirlenemedi": "Impossible de déterminer le handle du calque",
   "Varlık çözülemedi: {h}": "Impossible de décoder l’entité : {h}",
-  "{h}: tepkisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu PoC'de yok": "{h} : la suppression d’objets comportant des réacteurs, un dictionnaire d’extension ou des sous-entités ne fait pas partie de ce PoC",
+  "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h} : la suppression d’objets comportant des réacteurs, un dictionnaire d’extension ou des sous-entités n’est pas disponible dans cette version",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "Conteneur lu/écrit ; champs d’en-tête selon la branche R2000, modification non testée",
   "Değiştir/ekle/sil; değişmeyen nesneler bayt bayt aynı": "Modifier/ajouter/supprimer ; les objets non modifiés restent identiques octet par octet",
   "Kap okunur/yazılır; nesne düzenleyicisi (R2004 nesne başlığı) yazılmadı, örnek dosya yok": "Conteneur lu/écrit ; pas encore d’éditeur d’objets (en-tête d’objet R2004), aucun fichier d’exemple",
@@ -34,5 +34,5 @@
   "{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı": "{h} n’est pas un enregistrement de bloc (BLOCK_HEADER) ; aucun ajout effectué",
   "Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi": "Impossible de déterminer l’espace papier actif à partir de l’en-tête ; ajout dans l’espace papier refusé",
   "{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi": "L’entité {h} n’appartient pas à l’enregistrement de bloc {b} (son propriétaire est {o}) ; suppression refusée",
-  "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu PoC'de yok": "{h} : son bloc propriétaire possède une table d’ordre de tracé (ACAD_SORTENTS) ; sa suppression ne fait pas partie de ce PoC"
+  "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu sürümde yok": "{h} : son bloc propriétaire possède une table d’ordre de tracé (ACAD_SORTENTS) ; la suppression n’est pas disponible dans cette version"
 }

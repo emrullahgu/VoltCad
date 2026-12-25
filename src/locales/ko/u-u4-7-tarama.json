@@ -11,7 +11,7 @@
   "Desen adı (SOLID, _USER, ANSI31 …) <{v}>:": "패턴 이름(SOLID, _USER, ANSI31 …) <{v}>:",
   "Desen ölçeği <{v}>:": "패턴 축척 <{v}>:",
   "Desen açısı (°) <{v}>:": "패턴 각도(°) <{v}>:",
-  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "HATCH [{s}] — 경계 {n}개. 내부 점을 클릭하거나 닫힌 객체 선택, Enter: 적용 · DE=패턴 PL=팔레트 OL=축척 AC=각도 G=명령 취소{hint}",
+  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "HATCH [{s}] — 경계 {n}개. 내부 점을 클릭하거나 닫힌 객체 선택, Enter: 적용 · P=패턴 PL=팔레트 SC=축척 AN=각도 U=명령 취소{hint}",
   "Tarama oluşturulamadı": "해치를 작성할 수 없습니다",
   "Seçili {n} taramaya uygula": {
     "other": "선택한 해치 {n}개에 적용"

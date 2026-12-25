@@ -1,14 +1,14 @@
 {
   "Yerinde düzenleme şimdilik yalnız R2000 (AC1015) başlığıyla sınanmıştır": "Até o momento, a edição no local foi testada somente com o cabeçalho R2000 (AC1015)",
-  "Tutamaç bulunamadı: {h}": "Handle não encontrado: {h}",
+  "Nesne kimliği (handle) bulunamadı: {h}": "Handle não encontrado: {h}",
   "Nesne türü çözülemedi, başvuruları değiştirilemez: {h}": "Não foi possível decodificar o tipo do objeto; suas referências não podem ser alteradas: {h}",
   "Başvuru alanı yok: {key}": "Campo de referência inexistente: {key}",
-  "{h} tutamaçlı nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "O objeto com handle {h} não pode ser recodificado com segurança (a definição não reproduz exatamente os bits brutos); edição recusada",
+  "{h} kimlikli (handle) nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "O objeto com handle {h} não pode ser recodificado com segurança (a definição não reproduz exatamente os bits brutos); edição recusada",
   "Zincirde çözülemeyen varlık: {h}": "Entidade não decodificável na cadeia: {h}",
   "Son varlık çözülemiyor; ekleme yapılamadı": "Não é possível decodificar a última entidade; nada foi adicionado",
   "Katman tutamacı belirlenemedi": "Não foi possível determinar o handle da camada",
   "Varlık çözülemedi: {h}": "Não foi possível decodificar a entidade: {h}",
-  "{h}: tepkisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu PoC'de yok": "{h}: a exclusão de objetos com reatores, dicionário de extensão ou subentidades não faz parte desta PoC",
+  "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}: a exclusão de objetos com reatores, dicionário de extensão ou subentidades não está disponível nesta versão",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "O contêiner é lido/gravado; os campos do cabeçalho seguem o ramo R2000, edição não testada",
   "Değiştir/ekle/sil; değişmeyen nesneler bayt bayt aynı": "Modificar/adicionar/excluir; objetos não alterados permanecem idênticos byte a byte",
   "Kap okunur/yazılır; nesne düzenleyicisi (R2004 nesne başlığı) yazılmadı, örnek dosya yok": "O contêiner é lido/gravado; ainda não há editor de objetos (cabeçalho de objeto R2004), nenhum arquivo de exemplo",
@@ -34,5 +34,5 @@
   "{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı": "{h} não é um registro de bloco (BLOCK_HEADER); nada foi adicionado",
   "Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi": "Não foi possível determinar o espaço do papel ativo a partir do cabeçalho; a adição ao espaço do papel foi recusada",
   "{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi": "A entidade {h} não pertence ao registro de bloco {b} (seu proprietário é {o}); exclusão recusada",
-  "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu PoC'de yok": "{h}: seu bloco proprietário tem uma tabela de ordem de desenho (ACAD_SORTENTS); excluí-la não faz parte desta PoC"
+  "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu sürümde yok": "{h}: o bloco proprietário tem uma tabela de ordem de desenho (ACAD_SORTENTS); a exclusão não está disponível nesta versão"
 }

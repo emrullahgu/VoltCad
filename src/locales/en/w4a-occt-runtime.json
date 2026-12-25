@@ -65,5 +65,5 @@
   "indirme {size} MB, yedek kaynaklarda en çok {max} MB (açılınca {installed} MB)": "download {size} MB, up to {max} MB from fallback sources ({installed} MB unpacked)",
   "İndirme gizlilik kapısından geçer: kapı bu hedef için izin ve her istek için önizleme sorar; istek denetim kaydına yazılır.": "The download goes through the privacy gate: the gate asks for permission for this target and shows a preview for each request; the request is written to the audit log.",
   "OCCT WASM modülünün indirilmesi (GET, gövde yok; çizim verisi gönderilmez)": "Download of the OCCT WASM module (GET, no body; no drawing data is sent)",
-  "B-rep çekirdeği yeniden başlatıldı; önceki şekil tutamaçları geçersiz. İşlem kayıtlı B-rep/STEP verisinden yeniden kurulmalı.": "The B-rep kernel was restarted; earlier shape handles are invalid. The operation must be rebuilt from the saved B-rep/STEP data."
+  "B-rep çekirdeği yeniden başlatıldı; önceki şekil kimlikleri geçersiz. İşlem kayıtlı B-rep/STEP verisinden yeniden kurulmalı.": "The B-rep kernel was restarted; earlier shape handles are invalid. The operation must be rebuilt from the saved B-rep/STEP data."
 }

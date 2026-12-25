@@ -138,7 +138,7 @@ export const SRC = Object.freeze({
   lumen: N_('CIE 40 / CIE 52 lümen yöntemi: N = Ē·A/(Φ·UF·MF)'),
   shr: N_('SHR_max üretici değeridir (armatür ışık dağılımı); varsayılan 1,5 proje kabulüdür'),
   em1838: N_('EN 1838:2013 madde 4.1 (vurgu noktaları), 4.2 (kaçış yolu), 4.3 (anti-panik alanı)'),
-  em50172: N_('EN 50172 (acil aydınlatma sistemleri: özerklik, test ve kayıt) — Türkiye yangın yönetmeliği profiliyle doğrulanmalı'),
+  em50172: N_('EN 50172 (acil aydınlatma sistemleri: çalışma süresi, test ve kayıt) — Türkiye yangın yönetmeliği profiliyle doğrulanmalı'),
 });
 /** Kaynak madde metinleri (arayüz dili) */
 export const srcs = (...keys) => keys.map((k) => (SRC[k] ? t(SRC[k]) : k));

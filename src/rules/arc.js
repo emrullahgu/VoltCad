@@ -15,7 +15,7 @@ export const ARC_RULES = {
   'ARC.NOSC': { title: t('Kısa devre sonucu yok'), clause: '', fix: t('KISADEVRE ile hesaplayın ya da baraya elle Ibf girin'), fixCmd: 'KISADEVRE' },
   'ARC.INF': { title: t('Sonsuz kaynak: Ibf belirsiz'), clause: '', fix: t('Kaynağın S"kQ değerini girin (AGMODELI / KISADEVRE)'), fixCmd: 'KISADEVRE' },
   'ARC.EKSIK': { title: t('Besleme yolunda uzunluğu / kesiti girilmemiş kablo: Ibf belirsiz'), clause: '', fix: t('Pano beslemesinin kablo uzunluğunu ve kesitini girin') },
-  'ARC.COEF': { title: t('Elektrot düzeni katsayıları örnekle sınanmadı'), clause: t('IEEE 1584-2018 Tablo 1–5'), fix: t('data/arcflash/ieee1584-2018.json satırlarını standart nüshanızla karşılaştırın') },
+  'ARC.COEF': { title: t('Elektrot düzeni katsayıları örnekle sınanmadı'), clause: t('IEEE 1584-2018 Tablo 1–5'), fix: t('IEEE 1584-2018 satırlarını standart nüshanızla karşılaştırın') },
   'ARC.DC': { title: t('DC ark hesabı yapılamadı'), clause: 'NFPA 70E Ek D', fix: t('DC gerilimi, Ibf ve ark süresini girin') },
   'ARC.DGUV': { title: t('DGUV-I 203-077: kutu testi sınıfı yetersiz'), clause: 'DGUV-I 203-077', fix: t('Teknik / örgütsel önlem; sınıf değerlerini doğrulayın') },
   'ARC.IAC.IP': { title: t('IEC TR 61641: Ik3max > iç ark test akımı'), clause: 'IEC TR 61641', fix: t('Daha yüksek iç ark beyanlı pano seçin ya da kısa devre akımını sınırlayın') },

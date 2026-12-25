@@ -117,7 +117,7 @@ export const circuitKey = (pano, devre) => `${pano}/${devre}`;
 /**
  * Blok ya da ilişkili dizi içinde kalmış atanmış yük sembolleri: 'PANO/DEVRE' → {key, pano, devre, n, W, bad: gücü boş / okunamayan adet, ids: üst eklemeler}.
  * Devrenin yükü bunlarla daha büyüktür; bloğun kaç kez eklendiği devre sayısını da değiştirebileceğinden güçleri toplanmaz,
- * devre "denetlenemedi" sayılır (EXPLODE sonrası toplanır); W ve bad yalnız değişikliği görmek içindir (powerGapTrace). Dış referanslar başka çizimdir, bakılmaz.
+ * devre "kontrol edilemedi" sayılır (EXPLODE sonrası toplanır); W ve bad yalnız değişikliği görmek içindir (powerGapTrace). Dış referanslar başka çizimdir, bakılmaz.
  */
 export function nestedCircuits(doc) {
   const out = new Map(), memo = new Map(), none = new Map();
@@ -315,7 +315,7 @@ const clearPowerGap = (row) => { delete row._gucEksik; delete row._gucIz; };
  * Çizimden pano cetveline aktarım.
  * - Sembolü olan her devre için P = ΣGUC, açıklama = içerik özeti (elle değiştirilmişse korunur), faz/kablo korunur
  * - Gücü boş / okunamayan ya da blok / dizi içinde kalan sembolü olan devrede P yalnız alt sınırdır: küçültülmez, satıra
- *   _gucEksik = P yazılır ve devre "denetlenemedi" sayılır (panel.js); P elle yazılınca ya da eksik giderilince kalkar
+ *   _gucEksik = P yazılır ve devre "kontrol edilemedi" sayılır (panel.js); P elle yazılınca ya da eksik giderilince kalkar
  * - Güzergâhı olan devrelerde L = güzergâh × m/birim × (1 + pay%) + düşey pay (m)
  * - Cetvelde olmayan devre numaraları yeni satır olarak eklenir (kategoriye göre varsayılan kesit)
  * panels: projedeki pano adları (güzergâh etiketinde boşluklu pano adı için).

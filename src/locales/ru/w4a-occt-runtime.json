@@ -65,5 +65,5 @@
   "indirme {size} MB, yedek kaynaklarda en çok {max} MB (açılınca {installed} MB)": "загрузка {size} МБ, с резервных источников до {max} МБ ({installed} МБ после распаковки)",
   "İndirme gizlilik kapısından geçer: kapı bu hedef için izin ve her istek için önizleme sorar; istek denetim kaydına yazılır.": "Загрузка проходит через шлюз конфиденциальности: шлюз запрашивает разрешение для этого получателя и показывает предварительный просмотр каждого запроса; запрос записывается в журнал аудита.",
   "OCCT WASM modülünün indirilmesi (GET, gövde yok; çizim verisi gönderilmez)": "Загрузка модуля OCCT WASM (GET, без тела запроса; данные чертежа не отправляются)",
-  "B-rep çekirdeği yeniden başlatıldı; önceki şekil tutamaçları geçersiz. İşlem kayıtlı B-rep/STEP verisinden yeniden kurulmalı.": "Ядро B-rep перезапущено; прежние дескрипторы форм недействительны. Операцию необходимо заново построить по сохранённым данным B-rep/STEP."
+  "B-rep çekirdeği yeniden başlatıldı; önceki şekil kimlikleri geçersiz. İşlem kayıtlı B-rep/STEP verisinden yeniden kurulmalı.": "Ядро B-rep перезапущено; прежние дескрипторы форм недействительны. Операцию необходимо заново построить по сохранённым данным B-rep/STEP."
 }

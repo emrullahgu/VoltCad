@@ -10,7 +10,7 @@
 //       (faz ya da nötr IN = 3·I3) → Iesas ≤ k·Iz.
 //   Ölçüt 2 — kısa devre ısıl dayanımı (IEC 60364-4-43 434.5.2):  I²t ≤ k²S²  (faz: k Tablo 43A; PE: IEC 60364-5-54 A.54.x)
 //       I²t: t ≥ 0,1 s ise Ik²·t (t = koruyucunun en geç açma süresi, TCC modeli; t ≤ 5 s geçerli); t < 0,1 s ise cihazın
-//       geçirdiği enerji (TCC letThrough.i2t ya da devrede elle i2t). Veri yoksa "denetlenemedi" (kesiti büyütmez).
+//       geçirdiği enerji (TCC letThrough.i2t ya da devrede elle i2t). Veri yoksa "kontrol edilemedi" (kesiti büyütmez).
 //       Denetim noktaları: devre başında Ik maks, devre sonunda Ik1 min.
 //   Ölçüt 3 — otomatik kesme (IEC 60364-4-41 411): devre sonundaki Ik1 min'de koruyucunun en geç açma süresi ≤ Tablo 41.1
 //       (son devre) ya da 5 s / 1 s (dağıtım). Eşdeğeri Ik1min ≥ Ia(t). MCB'de Ia = ani açma üst sınırı (B 5, C 10, D 20·In).
@@ -771,11 +771,11 @@ export function sizePanelCircuits(pn, onlyIncrease = true, { project = null, set
 }
 
 // ---------------------------------------------------------------- çıktı
-const ST_TR = { ok: t('UYGUN'), bad: t('YETERSİZ'), unchecked: t('DENETLENEMEDİ'), na: '—' };
+const ST_TR = { ok: t('UYGUN'), bad: t('YETERSİZ'), unchecked: t('KONTROL EDİLEMEDİ'), na: '—' };
 export const statusText = (s) => ST_TR[s] || s;
 export const governingText = (g) => (g === 'min' ? t('en küçük kesit') : CRITERIA[g] || '—');
 // Çıktı (CSV / PDF) biçimleri — çıktı dili (tOut); arayüz biçimleri yukarıda (t)
-export const statusTextOut = (s) => (s === 'ok' ? tOut('UYGUN') : s === 'bad' ? tOut('YETERSİZ') : s === 'unchecked' ? tOut('DENETLENEMEDİ') : s === 'na' ? '—' : s);
+export const statusTextOut = (s) => (s === 'ok' ? tOut('UYGUN') : s === 'bad' ? tOut('YETERSİZ') : s === 'unchecked' ? tOut('KONTROL EDİLEMEDİ') : s === 'na' ? '—' : s);
 export const criterionOut = (k) => (k === 'c1' ? tOut('Aşırı yük') : k === 'c2' ? tOut('Kısa devre ısıl (I²t)') : k === 'c3' ? tOut('Otomatik kesme') : k === 'c4' ? tOut('Gerilim düşümü') : null);
 export const governingTextOut = (g) => (g === 'min' ? tOut('en küçük kesit') : criterionOut(g) || '—');
 const ibFromOut = (r) => (r.ibSrc === 'lf' ? tOut('yük akışı') : r.ibSrc === 'panel' ? tOut('pano cetveli') : r.ibFrom);

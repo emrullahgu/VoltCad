@@ -127,7 +127,7 @@ export function dgCtxFindings(ctx) {
 }
 export const DG_PACK = {
   id: KEY, name: t('GES / BESS bağlantı ön değerlendirmesi'), version: '1', source: KEY,
-  desc: t('GESBAGLANTI bulguları: gerilim yükselmesi, ters güç, evirici Ik katkısı ile kesme kapasitesi, ihracat sınırı ve kullanıcı doğrulamalı TR lisanssız üretim eşikleri (data/regs/tr-lisanssiz.json)'),
+  desc: t('GESBAGLANTI bulguları: gerilim yükselmesi, ters güç, evirici Ik katkısı ile kesme kapasitesi, ihracat sınırı ve kullanıcı doğrulamalı TR lisanssız üretim eşikleri'),
   rules: Object.entries(DG_CODES).map(([code, x]) => ({
     code, scope: 'project', severity: x.severity, title: x.title, fix: x.fix, clause: '',
     check: (tl, ctx) => dgCtxFindings(ctx).filter((f) => f.code === code),
@@ -209,7 +209,7 @@ async function loadRegsFlow() {
 // ---------------- sekme ----------------
 const SEVC = { error: 'var(--danger)', warning: 'var(--warn)', info: 'var(--muted)', unchecked: 'var(--unchecked)' };
 const SEVM = { error: '✖', warning: '⚠', info: 'ℹ', unchecked: '?' };
-const NOTE = t('Bağlantı Görüşü Ön Değerlendirmesi: eviriciler sabit güç enjeksiyonu olarak faz bazında yük akışına (YUKAKISI ayarları: θ, R20, eşzamanlılık) katılır. Gerilim yükselmesi "en yüksek üretim + en düşük yük" ile "üretim yok + en düşük yük" durumlarının farkıdır; OG bağlantı noktası için ΔU ≈ (R·P + X·Q)/U² yaklaşımı S"kQ min ile kullanılır. Evirici kısa devre katkısı akım sınırlı (k·Ir, üretici verisi) kabul edilir ve KISADEVRE ayarlarıyla hesaplanır. Eşikler data/regs/tr-lisanssiz.json kümesindedir ve tamamı kullanıcı doğrulamalıdır; sonuç resmî başvuru formu ya da EDAŞ bağlantı görüşü değildir.');
+const NOTE = t('Bağlantı Görüşü Ön Değerlendirmesi: eviriciler sabit güç enjeksiyonu olarak faz bazında yük akışına (YUKAKISI ayarları: θ, R20, eşzamanlılık) katılır. Gerilim yükselmesi "en yüksek üretim + en düşük yük" ile "üretim yok + en düşük yük" durumlarının farkıdır; OG bağlantı noktası için ΔU ≈ (R·P + X·Q)/U² yaklaşımı S"kQ min ile kullanılır. Evirici kısa devre katkısı akım sınırlı (k·Ir, üretici verisi) kabul edilir ve KISADEVRE ayarlarıyla hesaplanır. Eşikler "TR lisanssız üretim" kümesindedir ve tamamı kullanıcı doğrulamalıdır; sonuç resmî başvuru formu ya da EDAŞ bağlantı görüşü değildir.');
 
 export function render(el) {
   const H = getHost();
@@ -367,7 +367,7 @@ export function dgReport(D, A) {
   }
   D.table([{ t: tOut('Denetim'), w: 46 }, { t: tOut('Sınır'), w: 14, align: 'right' }, { t: tOut('Bulunan'), w: 14, align: 'right' }, { t: tOut('Sonuç'), w: 22 }],
     A.checks.filter((c) => c.enabled).map((c) => [`${c.id} ${toOut(c.label)}`, c.value == null ? '—' : `${f(c.value, 2)} ${c.unit}`, c.actual == null ? '—' : `${f(c.actual, 2)} ${c.unit}`, c.ok == null ? (toOut(c.note) || tOut('denetlenmedi')) : c.ok ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.2 });
-  for (const i of A.issues.filter((x) => ['error', 'warning', 'unchecked'].includes(x.severity))) D.para(tOut('{sev}: {text}', { sev: i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Denetlenemedi') : tOut('Uyarı'), text: toOut(i.textOut ?? i.text) }), 7.8);
+  for (const i of A.issues.filter((x) => ['error', 'warning', 'unchecked'].includes(x.severity))) D.para(tOut('{sev}: {text}', { sev: i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Kontrol edilemedi') : tOut('Uyarı'), text: toOut(i.textOut ?? i.text) }), 7.8);
   D.para(tOut('Yöntem: {rise}; {inv}; {sc}; {en50160}. Eşik değerleri kullanıcı doğrulamalıdır.', { rise: DG_REFS.rise, inv: DG_REFS.inv, sc: DG_REFS.sc, en50160: DG_REFS.en50160 }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }
 

@@ -11,7 +11,7 @@
   "Desen adı (SOLID, _USER, ANSI31 …) <{v}>:": "图案名称（SOLID、_USER、ANSI31 …）<{v}>：",
   "Desen ölçeği <{v}>:": "图案比例 <{v}>：",
   "Desen açısı (°) <{v}>:": "图案角度 (°) <{v}>：",
-  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "HATCH [{s}] — {n} 个边界；单击内部点或选择闭合对象；Enter：应用 · DE=图案 PL=选项板 OL=比例 AC=角度 G=放弃{hint}",
+  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "HATCH [{s}] — {n} 个边界；单击内部点或选择闭合对象；Enter：应用 · P=图案 PL=选项板 SC=比例 AN=角度 U=放弃{hint}",
   "Tarama oluşturulamadı": "无法创建图案填充",
   "Seçili {n} taramaya uygula": {
     "other": "应用于 {n} 个选定的图案填充"

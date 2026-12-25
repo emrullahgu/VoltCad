@@ -50,11 +50,11 @@ export const NC_CODES = {
   'NC.CAKISMA': t('Delikler / kesimler arasında et kalınlığı en küçük değerin altında'),
 };
 export const NC_REFS = {
-  safety: t('G-code üretilmez (Dalga 3 güvenlik kararı; CAM Dalga 4). DXF imalattan önce denetlenmelidir.'),
+  safety: t('G-code üretilmez; dosyayı CAM programında işleyin. DXF imalattan önce denetlenmelidir.'),
   iec61554: t('IEC 61554 (pano tipi ölçü aletleri: ön çerçeve ve pano kesiti anma ölçüleri)'),
   push: t('IEC 60947-5-1 (kumanda devresi cihazları; 22 mm seri montaj deliği yaygın 22,3 mm — üretici verisiyle doğrulanmalı)'),
   tap: t('ISO 2306 (kılavuz matkabı çapları): M5 × 0,8 → Ø4,2 mm'),
-  layer: t('Katman adı işlem türünü taşır (NC-KESIM, NC-DELIK-Ø) — SIMARIS/EPLAN araştırması §5.3 P8'),
+  layer: t('Katman adı işlem türünü taşır (NC-KESIM, NC-DELIK-Ø)'),
 };
 
 /** IEC 61554 ön çerçeve anma ölçüsü → pano kesiti anma ölçüsü (mm) */

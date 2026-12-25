@@ -85,6 +85,6 @@ export async function buildComparePdf(res, meta = {}) {
       if (rows.length) D.table([{ t: tOut('Satır'), w: 20 }, { t: tOut('No'), w: 12 }, { t: tOut('Alan / açıklama'), w: 46 }, { t: tOut('Önce'), w: 40 }, { t: tOut('Sonra'), w: 40 }], rows, { pt: 7.5 });
     }
   }
-  D.para(tOut('Karşılaştırma yalnız model alanını kapsar; paftalar, kısıtlamalar ve gruplar karşılaştırılmaz. Ayrıntı: VoltCAD belgeleri, docs/features/compare.md.'), 7.5, { color: '0.4 0.4 0.45' });
+  D.para(tOut('Karşılaştırma yalnız model alanını kapsar; paftalar, kısıtlamalar ve gruplar karşılaştırılmaz.'), 7.5, { color: '0.4 0.4 0.45' });
   return D.build();
 }

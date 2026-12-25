@@ -20,7 +20,7 @@ const panel = (circuits = []) => ({ ...newPanel(), name: 'D1', ks: 1, Ze: 0.2, I
 const priz = (o) => ({ no: '1', desc: '', kind: 'priz', phase: 'L1', P: 1, L: 5, cos: 0.9, S: 2.5, In: 16, curve: 'B', cable: 'NYM 3x2,5', rcd: true, rcdIdn: 30, rcdType: 'A', ...o });
 const st = (pn) => { const r = computeProject([pn]).get('D1'); return [rowStatus(pn, r.rows[0]), panelStatus(pn, r).status]; };
 
-test('GUC boş ya da okunamıyor: 0 W sayılmaz, P küçülmez, devre "Uygun" değil "denetlenemedi" olur', () => {
+test('GUC boş ya da okunamıyor: 0 W sayılmaz, P küçülmez, devre "Uygun" değil "kontrol edilemedi" olur', () => {
   const doc = new CadDocument(), pn = panel([priz({ P: 1.5 })]);
   doc.commit('x', [add(doc, 'a', 0, '1', '300'), add(doc, 'b', 1, '1', ''), add(doc, 'c', 2, '1', null)]);
   assert.equal(st(pn)[0], 'ok');
@@ -68,7 +68,7 @@ test('ilişkili dizi ve blok içindeki yükler: P sessizce küçülmez, devre de
   assert.equal(nestedCircuits(doc).size, 0);
 });
 
-test('eksiğin nedeni olan semboller silinince, taşınınca ya da blok kaldırılınca "denetlenemedi" işareti kalkar', () => {
+test('eksiğin nedeni olan semboller silinince, taşınınca ya da blok kaldırılınca "kontrol edilemedi" işareti kalkar', () => {
   const kur = () => { const doc = new CadDocument(), pn = panel([priz({ P: 1.5 })]); doc.commit('x', [add(doc, 'a', 0, '1', '300'), add(doc, 'b', 1, '1', '')]); syncPanel(pn, doc, 0.001); assert.deepEqual(st(pn), ['unchecked', 'unchecked']); return { doc, pn }; };
   { const { doc, pn } = kur(); doc.commit('sil', ['a', 'b'].map((id) => ({ id, before: doc.items.get(id).e, after: null })));
     const r = syncPanel(pn, doc, 0.001); assert.deepEqual(r.stale, ['1']); assert.deepEqual(st(pn), ['ok', 'ok']); assert.ok(!Object.keys(pn.circuits[0]).some((k) => k.startsWith('_guc'))); }

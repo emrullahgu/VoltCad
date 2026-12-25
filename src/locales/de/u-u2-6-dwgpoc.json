@@ -1,14 +1,14 @@
 {
   "Yerinde düzenleme şimdilik yalnız R2000 (AC1015) başlığıyla sınanmıştır": "Die direkte Bearbeitung wurde bisher nur mit dem R2000-Header (AC1015) getestet",
-  "Tutamaç bulunamadı: {h}": "Handle nicht gefunden: {h}",
+  "Nesne kimliği (handle) bulunamadı: {h}": "Handle nicht gefunden: {h}",
   "Nesne türü çözülemedi, başvuruları değiştirilemez: {h}": "Objekttyp konnte nicht dekodiert werden, seine Verweise können nicht geändert werden: {h}",
   "Başvuru alanı yok: {key}": "Kein solches Verweisfeld: {key}",
-  "{h} tutamaçlı nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "Objekt mit Handle {h} kann nicht sicher neu kodiert werden (die Definition reproduziert die Rohbits nicht exakt); Bearbeitung abgelehnt",
+  "{h} kimlikli (handle) nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "Objekt mit Handle {h} kann nicht sicher neu kodiert werden (die Definition reproduziert die Rohbits nicht exakt); Bearbeitung abgelehnt",
   "Zincirde çözülemeyen varlık: {h}": "Nicht dekodierbares Objekt in der Kette: {h}",
   "Son varlık çözülemiyor; ekleme yapılamadı": "Das letzte Objekt kann nicht dekodiert werden; es wurde nichts hinzugefügt",
   "Katman tutamacı belirlenemedi": "Layer-Handle konnte nicht ermittelt werden",
   "Varlık çözülemedi: {h}": "Objekt konnte nicht dekodiert werden: {h}",
-  "{h}: tepkisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu PoC'de yok": "{h}: Das Löschen von Objekten mit Reaktoren, Erweiterungswörterbuch oder Unterobjekten ist nicht Teil dieses PoC",
+  "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}: Das Löschen von Objekten mit Reaktoren, Erweiterungswörterbuch oder Unterobjekten ist in dieser Version nicht verfügbar",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "Container wird gelesen/geschrieben; Header-Felder folgen dem R2000-Zweig, Bearbeitung nicht getestet",
   "Değiştir/ekle/sil; değişmeyen nesneler bayt bayt aynı": "Ändern/Hinzufügen/Löschen; unveränderte Objekte bleiben byteidentisch",
   "Kap okunur/yazılır; nesne düzenleyicisi (R2004 nesne başlığı) yazılmadı, örnek dosya yok": "Container wird gelesen/geschrieben; noch kein Objekteditor (R2004-Objekt-Header), keine Beispieldatei",
@@ -34,5 +34,5 @@
   "{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı": "{h} ist kein Blockdatensatz (BLOCK_HEADER); es wurde nichts hinzugefügt",
   "Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi": "Der aktive Papierbereich konnte nicht aus dem Header ermittelt werden; Hinzufügen zum Papierbereich abgelehnt",
   "{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi": "Objekt {h} gehört nicht zum Blockdatensatz {b} (Eigentümer: {o}); Löschen abgelehnt",
-  "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu PoC'de yok": "{h}: Sein Eigentümerblock hat eine Zeichenreihenfolgetabelle (ACAD_SORTENTS); das Löschen ist nicht Teil dieses PoC"
+  "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu sürümde yok": "{h}: Der Eigentümerblock hat eine Zeichenreihenfolgetabelle (ACAD_SORTENTS); Löschen ist in dieser Version nicht verfügbar"
 }

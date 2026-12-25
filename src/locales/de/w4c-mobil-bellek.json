@@ -38,7 +38,7 @@
   "Bellek bütçesi": "Speicherbudget",
   "Bu çizim bu cihaz için büyük: görüntüleme ve ölçme için uygundur, düzenleme ve ağır hesaplar için masaüstü sürümü önerilir.": "Diese Zeichnung ist für dieses Gerät groß: Zum Anzeigen und Messen ist sie geeignet; zum Bearbeiten und für aufwendige Berechnungen wird die Desktop-Version empfohlen.",
   "Düşük bellek profilinde tuval çözünürlüğü sınırlanır; 3B görünüm ve ışık/ağ hesapları belleği hızla artırır.": "Im Profil für wenig Arbeitsspeicher wird die Canvas-Auflösung begrenzt; die 3D-Ansicht sowie Licht- und Netzberechnungen erhöhen den Speicherbedarf schnell.",
-  "Katsayılar ampiriktir; gerçek cihaz ölçümleri docs/features/mobil.md dosyasında toplanır. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "Die Koeffizienten sind empirisch; Messungen an realen Geräten werden in docs/features/mobil.md gesammelt. Die Messzeile wird nur in die Zwischenablage geschrieben, wenn Sie sie kopieren, und nirgendwohin gesendet.",
+  "Katsayılar ampiriktir. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "Die Koeffizienten sind empirisch. Die Messzeile wird nur in die Zwischenablage geschrieben, wenn Sie sie kopieren, und nirgendwohin gesendet.",
   "Cihaz modeli (isteğe bağlı, yalnız ölçüm satırı için)": "Gerätemodell (optional, nur für die Messzeile)",
   "Ölçüm satırı panoya kopyalandı": "Messzeile in die Zwischenablage kopiert",
   "Pano kullanılamadı; metni seçip kopyalayın": "Zwischenablage nicht verfügbar; markieren und kopieren Sie den Text",

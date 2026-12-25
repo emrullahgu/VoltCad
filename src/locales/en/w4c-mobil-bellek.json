@@ -38,7 +38,7 @@
   "Bellek bütçesi": "Memory budget",
   "Bu çizim bu cihaz için büyük: görüntüleme ve ölçme için uygundur, düzenleme ve ağır hesaplar için masaüstü sürümü önerilir.": "This drawing is large for this device: it is fine for viewing and measuring; the desktop app is recommended for editing and heavy calculations.",
   "Düşük bellek profilinde tuval çözünürlüğü sınırlanır; 3B görünüm ve ışık/ağ hesapları belleği hızla artırır.": "The low-memory profile limits canvas resolution; the 3D view and lighting/network calculations increase memory use quickly.",
-  "Katsayılar ampiriktir; gerçek cihaz ölçümleri docs/features/mobil.md dosyasında toplanır. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "The coefficients are empirical; real-device measurements are collected in docs/features/mobil.md. The measurement row is written to the clipboard only if you copy it and is never sent anywhere.",
+  "Katsayılar ampiriktir. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "The coefficients are empirical. The measurement row is written to the clipboard only if you copy it and is never sent anywhere.",
   "Cihaz modeli (isteğe bağlı, yalnız ölçüm satırı için)": "Device model (optional, only for the measurement row)",
   "Ölçüm satırı panoya kopyalandı": "Measurement row copied to the clipboard",
   "Pano kullanılamadı; metni seçip kopyalayın": "Clipboard unavailable; select the text and copy it",

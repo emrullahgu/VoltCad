@@ -153,7 +153,7 @@ registerReportSection((D, ctx = {}) => {
 
 // ---------------- sekme ----------------
 const SEVC = { error: 'var(--danger)', warn: 'var(--warn)', info: 'var(--muted)', unchecked: 'var(--unchecked)' };
-const NOTE = t('Ağ harmonik akışı akım enjeksiyonu yöntemiyle her harmonik mertebesi için ayrı çözülür (seyrek karmaşık LU). Yük spektrumları üretici / ölçüm verisi olmalıdır; ideal 6/12 darbeli spektrum teoridir. Sınır profilleri data/regs/harmonic-limits altındadır ve doğrulanmalıdır. Sonuçlar tasarım tahminidir; IEEE 519 uygunluğu PCC\'de ölçümle değerlendirilir.');
+const NOTE = t('Ağ harmonik akışı akım enjeksiyonu yöntemiyle her harmonik mertebesi için ayrı çözülür (seyrek karmaşık LU). Yük spektrumları üretici / ölçüm verisi olmalıdır; ideal 6/12 darbeli spektrum teoridir. Sınır profilleri gösterge değerlerdir ve doğrulanmalıdır. Sonuçlar tasarım tahminidir; IEEE 519 uygunluğu PCC\'de ölçümle değerlendirilir.');
 
 function svgNode(str) {
   const d = new DOMParser().parseFromString(str, 'image/svg+xml');

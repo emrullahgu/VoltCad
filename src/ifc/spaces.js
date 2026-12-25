@@ -1,5 +1,5 @@
 // IFC içe aktarma (Dalga 3, ifcin): IfcSpace → oda modeli girdisi (src/light/room.js buildRoom; room.js DEĞİŞTİRİLMEZ).
-// Saf mantık (DOM yok). Odalar src/ext/ifc.js'te mevcut registerRoomProvider kancasıyla verilir; böylece RADYOZITE, ARMOTO
+// Saf mantık (DOM yok). Odalar src/ext/ifc.js'te mevcut registerRoomProvider kancasıyla verilir; böylece RADYOZITE, ARMYERLES
 // (otomatik armatür yerleşimi), UGR ve (çizimde ODA yoksa) ODAUF / ODAYUZEY gibi getRooms tüketicileri IFC mahallerini de görür. Belge: docs/features/ifcin.md §5
 //
 // Eşleme:

@@ -1,14 +1,14 @@
 {
   "Yerinde düzenleme şimdilik yalnız R2000 (AC1015) başlığıyla sınanmıştır": "Редактирование на месте пока проверено только с заголовком R2000 (AC1015)",
-  "Tutamaç bulunamadı: {h}": "Дескриптор не найден: {h}",
+  "Nesne kimliği (handle) bulunamadı: {h}": "Дескриптор не найден: {h}",
   "Nesne türü çözülemedi, başvuruları değiştirilemez: {h}": "Не удалось декодировать тип объекта, его ссылки нельзя изменить: {h}",
   "Başvuru alanı yok: {key}": "Нет такого поля ссылки: {key}",
-  "{h} tutamaçlı nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "Объект с дескриптором {h} невозможно безопасно перекодировать (определение не воспроизводит исходные биты точно); редактирование отклонено",
+  "{h} kimlikli (handle) nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "Объект с дескриптором {h} невозможно безопасно перекодировать (определение не воспроизводит исходные биты точно); редактирование отклонено",
   "Zincirde çözülemeyen varlık: {h}": "Недекодируемый примитив в цепочке: {h}",
   "Son varlık çözülemiyor; ekleme yapılamadı": "Не удается декодировать последний примитив; добавление не выполнено",
   "Katman tutamacı belirlenemedi": "Не удалось определить дескриптор слоя",
   "Varlık çözülemedi: {h}": "Не удалось декодировать примитив: {h}",
-  "{h}: tepkisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu PoC'de yok": "{h}: удаление объектов с реакторами, словарем расширений или вложенными примитивами в этом PoC не поддерживается",
+  "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}: удаление объектов с реакторами, словарём расширений или вложенными примитивами в этой версии недоступно",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "Контейнер читается/записывается; поля заголовка — по ветви R2000, редактирование не проверено",
   "Değiştir/ekle/sil; değişmeyen nesneler bayt bayt aynı": "Изменение/добавление/удаление; неизмененные объекты остаются побайтно идентичными",
   "Kap okunur/yazılır; nesne düzenleyicisi (R2004 nesne başlığı) yazılmadı, örnek dosya yok": "Контейнер читается/записывается; редактор объектов (заголовок объекта R2004) еще не реализован, образца файла нет",
@@ -34,5 +34,5 @@
   "{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı": "{h} не является записью блока (BLOCK_HEADER); добавление не выполнено",
   "Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi": "Не удалось определить активное пространство листа по заголовку; добавление в пространство листа отклонено",
   "{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi": "Примитив {h} не принадлежит записи блока {b} (владелец — {o}); удаление отклонено",
-  "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu PoC'de yok": "{h}: в блоке-владельце есть таблица порядка прорисовки (ACAD_SORTENTS); такое удаление в этом PoC не поддерживается"
+  "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu sürümde yok": "{h}: в блоке-владельце есть таблица порядка прорисовки (ACAD_SORTENTS); удаление в этой версии недоступно"
 }

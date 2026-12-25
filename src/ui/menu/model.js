@@ -10,7 +10,8 @@ export const cmdOf = (it) => (Array.isArray(it) ? it[0] : typeof it === 'string'
 /** Menü etiketinden komut adını ayıklar: "Tel listesi — TELLISTESI" → "Tel listesi"; "Alan (FIELD)…" → "Alan…" */
 export function cleanLabel(label) {
   let s = String(label || '').trim();
-  s = s.replace(/(?:\s+|(?<=）))[—–-]\s+[A-ZÇĞİÖŞÜ0-9]{2,}(…?)$/u, '$1').replace(/（[A-Z0-9-]{3,}）(…?)$/u, (m, dots) => (/^（(IEC|PDF|CSV|DXF|DWG|XLSX|JSON|DALI)/.test(m) ? m : dots)); // Çince / Japonca: （ ）
+  // Sonda tek ad ("… — KATALOG") ya da çift ad ("… — CATALOG / KATALOG"); "STL / 3MF" gibi dosya biçimleri kalır
+  s = s.replace(/(?:\s+|(?<=）))[—–-]\s+[A-ZÇĞİÖŞÜ0-9]{2,}(?:\s*[/／]\s*[A-ZÇĞİÖŞÜ0-9]{2,})*(…?)$/u, (m, dots) => (/^\s*[—–-]\s+(STL|3MF|PDF|CSV|XLSX|DXF|DWG|IES)\s*[/／]/.test(m) ? m : dots)).replace(/（[A-Z0-9-]{3,}）(…?)$/u, (m, dots) => (/^（(IEC|PDF|CSV|DXF|DWG|XLSX|JSON|DALI)/.test(m) ? m : dots)); // Çince / Japonca: （ ）
   s = s.replace(/\s*\((?:[A-Z0-9-]{2,}(?:\s*\/\s*)?)+\)(…?)$/u, (m, dots) => (/^\s*\((IEC|PDF|CSV|DXF|DWG|UID|TCC|GES|SD|JSON|ZIP|XLSX|IDS|UGR|SLD)/.test(m) ? m : dots));
   return s;
 }

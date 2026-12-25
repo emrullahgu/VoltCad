@@ -410,7 +410,7 @@ export function mdReport(Dd, D) {
   ], 8.5, 40);
   if (D.results.length) Dd.table([{ t: 'Motor', w: 30 }, { t: tOut('Yöntem'), w: 18 }, { t: 'J kg·m²', w: 10, align: 'right' }, { t: tOut('Süre s'), w: 10, align: 'right' }, { t: tOut('Uç çökme %'), w: 11, align: 'right' }, { t: 'U min %', w: 10, align: 'right' }, { t: tOut('Durum'), w: 11 }],
     D.results.map((r) => [r.name, toOut(r.methodLabel), rf(r.mdl.J, 3), rf(r.sim.tAcc, 2), rf(r.dip0, 2), rf(r.sim.Umin, 2), mdResultOut(r)]), { pt: 7.3 });
-  for (const i of D.issues.filter((x) => x.severity !== 'info')) Dd.para(`${i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Denetlenemedi') : tOut('Uyarı')}: ${toOut(i.text)}`, 7.8);
+  for (const i of D.issues.filter((x) => x.severity !== 'info')) Dd.para(`${i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Kontrol edilemedi') : tOut('Uyarı')}: ${toOut(i.text)}`, 7.8);
   Dd.para(tOut('Kaynaklar: {refs}.', { refs: [MD_REFS.eq, MD_REFS.slr, MD_REFS.guide, MD_REFS.rk4].join('; ') }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }
 /** Çıktı (rapor/CSV) için satır adları çıktı dilinde: name/origin arayüz dilinde, outName/outOrigin çıktı dilinde */
@@ -426,6 +426,6 @@ export function flkReport(Dd, F) {
   ], 8.5, 40);
   if (F.rows.length) Dd.table([{ t: tOut('Kaynak'), w: 34 }, { t: 'd %', w: 9, align: 'right' }, { t: 'F', w: 7, align: 'right' }, { t: tOut('1/saat'), w: 9, align: 'right' }, { t: 'Pst', w: 10, align: 'right' }, { t: 'Plt', w: 10, align: 'right' }, { t: tOut('Sonuç'), w: 12 }],
     F.rows.map((x) => [x.outName ?? x.name, rf(x.d, 2), rf(x.F, 2), rf(x.perHour, 1), rf(x.pst, 3), rf(x.plt, 3), x.ok ? tOut('uygun') : x.ok === null ? tOut('kontrol edilemedi') : tOut('aşıldı')]), { pt: 7.3 });
-  for (const i of F.issues) Dd.para(i.severity === 'unchecked' ? `${tOut('Denetlenemedi')}: ${toOut(i.text)}` : tOut('Uyarı: {text}', { text: toOut(i.text) }), 7.8);
+  for (const i of F.issues) Dd.para(i.severity === 'unchecked' ? `${tOut('Kontrol edilemedi')}: ${toOut(i.text)}` : tOut('Uyarı: {text}', { text: toOut(i.text) }), 7.8);
   Dd.para(tOut('Kaynaklar: {refs}.', { refs: [FLK_REFS.m33, FLK_REFS.m37, FLK_REFS.m415].join('; ') }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }

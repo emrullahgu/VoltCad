@@ -159,7 +159,7 @@ test('yer tutucu kaynaklar (klemens, kablo): boş rapor + not; kayıtlı kaynak 
   const rep = buildReport(form('klemens-plani'), {});
   assert.equal(rep.rows.length, 0);
   assert.equal(rep.pageCount, 1);
-  assert.match(rep.notes.join(' '), /2c-11/);
+  assert.match(rep.notes.join(' '), /şema ağı modülü/);
   const sources = { terminals: { label: 'test', rows: () => [{ strip: '-X1', no: 2 }, { strip: '-X1', no: 1 }, { strip: '-X2', no: 1 }] } };
   const r2 = buildReport(form('klemens-plani'), {}, { sources });
   assert.equal(r2.rows.length, 3);

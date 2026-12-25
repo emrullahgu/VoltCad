@@ -5,7 +5,7 @@
   "Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi": "Kabel zasilający {cable}: brakujące lub nieprawidłowe dane do korekty Iz′ ({list}), nie sprawdzono obciążalności prądowej",
   "Boş bırakılırsa {v} kullanılır": "Jeśli pole jest puste, stosuje się {v}",
   "Boş alanlarda varsayılan değer kullanıldı: {list}": "W pustych polach użyto wartości domyślnej: {list}",
-  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: nie sprawdzono samoczynnego wyłączenia w obwodach bez RCD ({list}) — dodaj RCD do obwodu lub podaj zmierzoną wartość Ze",
+  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: nie można sprawdzić samoczynnego wyłączenia w obwodach bez RCD ({list}) — dodaj RCD do obwodu lub podaj zmierzoną wartość Ze",
   "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "Przekrojów nie zmieniono — obwody, których przekroju nie sprawdzono lub jest nadal niewystarczający: {list}",
   "Akımlar kA. En büyük: cmax, 20 °C, S\"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S\"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım —); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).": "Prądy w kA. Maksymalny: cmax, 20 °C, S\"kQmax, KT/KG, udział silników i falowników; minimalny: cmin, {thetaE} °C, S\"kQmin, bez KT (spójnie z istniejącymi obliczeniami; ponieważ dla typowego transformatora KT > 1, prąd minimalny wychodzi o ok. 1 % większy). Obwiednia: najgorszy przypadek z aktywnych stanów pracy (przy sieci sztywnej prąd maksymalny wynosi —); podpowiedź komórki pokazuje stan decydujący. ip: z R/X w sieci zasilanej jednostronnie, metoda {method} w sieciach oczkowych / wieloźródłowych ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).",
   "kaynak verisi yok": "brak danych źródła",
@@ -17,21 +17,21 @@
   "Denetim yapılmadı: panoda devre cihazı yok": "Nie sprawdzono: rozdzielnica nie zawiera aparatów obwodów",
   "Denetlenecek öğe yok": "Brak elementów do sprawdzenia",
   "Kontrol edilemeyen devreler (eksik veri)": "Obwody niesprawdzone (brak danych)",
-  "Otomatik kesme denetlenemedi: {list}": "Nie sprawdzono samoczynnego wyłączenia: {list}",
+  "Otomatik kesme denetlenemedi: {list}": "Nie można sprawdzić samoczynnego wyłączenia: {list}",
   "Uygunsuzluk bulunmadı; bir bölümü kontrol edilemedi (aşağıda)": "Nie znaleziono niezgodności; części nie udało się sprawdzić (poniżej)",
   "denetim yapılmadı (panoda karşılaştırılacak cihaz yok)": "nie sprawdzono (brak aparatów do porównania w rozdzielnicy)",
   "denetlenecek bağlantı yok": "brak połączeń do sprawdzenia",
-  "{panel}/{no}: kontrol edilemedi (eksik veri)": "{panel}/{no}: nie sprawdzono (brak danych)",
+  "{panel}/{no}: kontrol edilemedi (eksik veri)": "{panel}/{no}: nie można sprawdzić (brak danych)",
   "Çizimde etiketli cihaz sembolü yok: denetlenecek bir şey yok.": "Rysunek nie zawiera oznaczonych symboli aparatów: nie ma czego sprawdzać.",
   "Çizimde yük sembolü, pano projesinde devre yok: denetim yapılmadı.": "Brak symboli odbiorników na rysunku i obwodów w projekcie rozdzielnic: nie wykonano sprawdzenia.",
   "Pano ısıl hesabı ({name}): {v}": "Obliczenia cieplne rozdzielnicy ({name}): {v}",
   "cihaz sıcaklık sınırı girilmedi": "nie podano granicy temperatury aparatów",
   "güç kaybı 0 W (pano boş ya da kayıp verisi yok)": "straty mocy 0 W (rozdzielnica pusta lub brak danych o stratach)",
   "{n} satır kontrol edilemedi": {
-    "one": "nie sprawdzono {n} wiersza",
-    "few": "nie sprawdzono {n} wierszy",
-    "many": "nie sprawdzono {n} wierszy",
-    "other": "nie sprawdzono {n} wiersza"
+    "one": "nie można sprawdzić {n} wiersza",
+    "few": "nie można sprawdzić {n} wierszy",
+    "many": "nie można sprawdzić {n} wierszy",
+    "other": "nie można sprawdzić {n} wiersza"
   },
   "{n} devrenin akımı bilinmiyor: kayıp yalnız alt sınır": {
     "one": "nieznany prąd {n} obwodu: straty są tylko dolną granicą",
@@ -40,9 +40,9 @@
     "other": "nieznany prąd {n} obwodu: straty są tylko dolną granicą"
   },
   "{n} madde çalıştırılamadı: kontrol edilemedi.": {
-    "one": "Nie udało się uruchomić {n} punktu: nie sprawdzono.",
-    "few": "Nie udało się uruchomić {n} punktów: nie sprawdzono.",
-    "many": "Nie udało się uruchomić {n} punktów: nie sprawdzono.",
-    "other": "Nie udało się uruchomić {n} punktu: nie sprawdzono."
+    "one": "Nie udało się uruchomić {n} punktu: nie można sprawdzić.",
+    "few": "Nie udało się uruchomić {n} punktów: nie można sprawdzić.",
+    "many": "Nie udało się uruchomić {n} punktów: nie można sprawdzić.",
+    "other": "Nie udało się uruchomić {n} punktu: nie można sprawdzić."
   }
 }

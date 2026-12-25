@@ -5,7 +5,7 @@
   "Değer girilmedi: dizi açısı (0 yazılabilir)": "Valeur non saisie : angle du réseau (0 est accepté)",
   "Değer girilmedi: {alanlar}": "Valeur non saisie : {alanlar}",
   "Eksik ölçüm": "Mesure incomplète",
-  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "NON VÉRIFIÉ — saisissez des valeurs dans les champs vides (0 est accepté)",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "NON VÉRIFIABLE — saisissez des valeurs dans les champs vides (0 est accepté)",
   "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "Aucun objet de la sélection n'est mesurable de cette façon — aucune ligne ajoutée",
   "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "Pertes totales non saisies : saisissez P [W] (0 est accepté)",
   "Yine de yaz": "Écrire quand même",

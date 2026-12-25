@@ -4,7 +4,7 @@
   " · {n} denetim kontrol edilemedi": " · {n} checks could not be made",
   "ACILDENETIM: {n} denetim kontrol edilemedi": "ACILDENETIM: {n} checks could not be made",
   " ? sınır kontrol edilemedi: {list}": " ? limit could not be checked: {list}",
-  "programdaki sahneler SAHNE çalışmasında yok — basit yöntem kullanıldı": "the scenes of the schedule are not in the SCENE study — simple method used",
+  "programdaki sahneler SAHNE çalışmasında yok — basit yöntem kullanıldı": "the scenes of the schedule are not in the SAHNE study — simple method used",
   "eksik: {list}": "missing: {list}",
   "LENI kontrol edilemedi: en az bir bölgenin girdisi eksik ya da geçersiz.": "LENI could not be checked: the input of at least one zone is missing or invalid.",
   "LENI hesaplanamadı: en az bir bölgenin girdisi eksik ya da geçersiz (ayrıntı uyarılarda).": "LENI could not be calculated: the input of at least one zone is missing or invalid (see the warnings).",

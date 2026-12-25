@@ -29,7 +29,7 @@
   "Bu cihazdaki bütün kabul, okuma ve rıza kayıtları silinecek. Satın alma ya da hesap açarken metinler yeniden sorulur. Bu işlem geri alınamaz.": "All acceptance, read and consent records on this device will be deleted. The texts will be asked again when you buy or create an account. This cannot be undone.",
   "Yasal kayıtlar silindi": "Legal records deleted",
   "Kayıtları sil": "Delete records",
-  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz (node tools/build-legal.mjs --release).": "Legal texts are drafts or incomplete: live sales are not possible (node tools/build-legal.mjs --release).",
+  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz.": "Legal texts are drafts or incomplete: live sales are not possible.",
   "Onayla ve ödemeye geç": "Confirm and go to payment",
   "Onayla ve devam et": "Confirm and continue",
   "Okudum: {title}": "I have read: {title}",

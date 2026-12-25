@@ -38,7 +38,7 @@
   "Bellek bütçesi": "Бюджет памяти",
   "Bu çizim bu cihaz için büyük: görüntüleme ve ölçme için uygundur, düzenleme ve ağır hesaplar için masaüstü sürümü önerilir.": "Этот чертеж велик для данного устройства: он подходит для просмотра и измерений, а для редактирования и ресурсоемких расчетов рекомендуется настольная версия.",
   "Düşük bellek profilinde tuval çözünürlüğü sınırlanır; 3B görünüm ve ışık/ağ hesapları belleği hızla artırır.": "В профиле низкого потребления памяти разрешение холста ограничивается; 3D-вид и расчеты освещения/сетей быстро увеличивают потребление памяти.",
-  "Katsayılar ampiriktir; gerçek cihaz ölçümleri docs/features/mobil.md dosyasında toplanır. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "Коэффициенты эмпирические; измерения на реальных устройствах собираются в файле docs/features/mobil.md. Строка измерений записывается в буфер обмена, только если вы ее скопируете, и никуда не отправляется.",
+  "Katsayılar ampiriktir. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "Коэффициенты эмпирические. Строка измерений записывается в буфер обмена, только если вы ее скопируете, и никуда не отправляется.",
   "Cihaz modeli (isteğe bağlı, yalnız ölçüm satırı için)": "Модель устройства (необязательно, только для строки измерений)",
   "Ölçüm satırı panoya kopyalandı": "Строка измерений скопирована в буфер обмена",
   "Pano kullanılamadı; metni seçip kopyalayın": "Буфер обмена недоступен; выделите текст и скопируйте его",

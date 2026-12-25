@@ -441,5 +441,5 @@ export function summaryCsv(sum) {
 export const REFS = {
   tr: t('Elektrik İç Tesisleri Yönetmeliği (eşzamanlılık katsayıları) — yürürlükteki metin ve EDAŞ şartları kullanıcı tarafından doğrulanmalıdır'),
   iec: t('IEC 60364-3 / IEC 60364-1 (talep ve eşzamanlılığın belirlenmesi tasarımcıya bırakılır; katsayı tablosu standartta zorunlu değildir)'),
-  trafo: t('Trafo seçimi: src/net/sources.js selectTransformer (Sgerek = S · (1 + yedek) / βmax)'),
+  trafo: t('Trafo seçimi: Sgerek = S · (1 + yedek) / βmax'),
 };

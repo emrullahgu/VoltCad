@@ -123,9 +123,9 @@ export function compareInventories(exp, got, wrep = {}) {
   if (bad.length) errors.push(dwgMsg(N_('Nesne sayısı farkı: {list}'), { list: bad.map((r) => `${r.type} ${r.expected}→${r.actual}`).join(', ') }));
   if (missingLayers.length) errors.push(dwgMsg(N_('Eksik katman: {list}'), { list: missingLayers.slice(0, 10).join(', ') }));
   if (missingBlocks.length) errors.push(dwgMsg(N_('Eksik blok: {list}'), { list: missingBlocks.slice(0, 10).join(', ') }));
-  if (mismatched.length) errors.push(dwgMsg(N_('Tutamaç türü uyuşmuyor: {list}'), { list: mismatched.slice(0, 5).join('; ') }));
-  if (missing.length > remapped) errors.push(dwgMsg(N_('Kayıp tutamaç: {n} ({list})'), { n: missing.length, list: missing.slice(0, 8).join(', ') }));
-  else if (missing.length) warnings.push(dwgMsg(N_('{n} tutamaç çakışma nedeniyle yeniden numaralandı'), { n: missing.length }));
+  if (mismatched.length) errors.push(dwgMsg(N_('Nesne kimliğinin (handle) türü uyuşmuyor: {list}'), { list: mismatched.slice(0, 5).join('; ') }));
+  if (missing.length > remapped) errors.push(dwgMsg(N_('Kayıp nesne kimliği (handle): {n} ({list})'), { n: missing.length, list: missing.slice(0, 8).join(', ') }));
+  else if (missing.length) warnings.push(dwgMsg(N_('{n} nesne kimliği (handle) çakışma nedeniyle yeniden numaralandı'), { n: missing.length }));
   const uns = Object.entries(exp.unsupported);
   if (uns.length) warnings.push(dwgMsg(N_('R2000\'e yazılamayan varlıklar atlandı: {list}'), { list: uns.map(([t, n]) => `${t} ×${n}`).join(', ') }));
   return {
@@ -153,7 +153,7 @@ export function checkText(res) {
   const miss = (list) => (list.length ? t(' eksik: {list}', { list: list.join(', ') }) : '');
   L.push('  ' + t('Katman {actual}/{expected}{missing}', { actual: c.layers.actual, expected: c.layers.expected, missing: miss(c.layers.missing) }));
   L.push('  ' + t('Blok {actual}/{expected}{missing}', { actual: c.blocks.actual, expected: c.blocks.expected, missing: miss(c.blocks.missing) }));
-  L.push('  ' + t('Tutamaç korunan {kept}/{expected}', { kept: c.handles.kept, expected: c.handles.expected }));
+  L.push('  ' + t('Korunan nesne kimliği (handle) {kept}/{expected}', { kept: c.handles.kept, expected: c.handles.expected }));
   for (const e of c.errors) L.push(t('HATA: {msg}', { msg: trDwgMsg(e, t) }));
   for (const w of c.warnings) L.push(t('UYARI: {msg}', { msg: trDwgMsg(w, t) }));
   for (const n of res.report?.notes || []) L.push(t('NOT: {msg}', { msg: trDwgMsg(n, t) }));

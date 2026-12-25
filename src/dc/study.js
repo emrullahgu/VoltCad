@@ -229,8 +229,8 @@ export function runBattery(st, { lookup = () => null } = {}) {
     const aut = upsAutonomy({ ...common, C_Ah: numOr(U.C_Ah, ud.C_Ah ?? null), table: useTab ? ud.power : null });
     const req = upsRequired({ ...common, t_min: U.t_min });
     ups = { autonomy: aut, required: req, catalog: urec ? { id: urec.id, description: urec.description } : null };
-    if (!aut.ok) add('DC.UPS.INPUT', 'warning', t('KGK özerkliği hesaplanamadı: {errors}', { errors: aut.errors.join('; ') }));
-    else if (numOr(U.t_min) > 0 && aut.t_min < U.t_min) add('DC.UPS.TIME', 'error', t('KGK özerkliği {t_min} dk < istenen {t_min2} dk', { t_min: aut.t_min.toFixed(1), t_min2: U.t_min }), { t: aut.t_min });
+    if (!aut.ok) add('DC.UPS.INPUT', 'warning', t('KGK yedekleme süresi hesaplanamadı: {errors}', { errors: aut.errors.join('; ') }));
+    else if (numOr(U.t_min) > 0 && aut.t_min < U.t_min) add('DC.UPS.TIME', 'error', t('KGK yedekleme süresi {t_min} dk < istenen {t_min2} dk', { t_min: aut.t_min.toFixed(1), t_min2: U.t_min }), { t: aut.t_min });
     for (const w of [...(aut.warnings || []), ...(req.warnings || [])]) add('DC.UPS.NOTE', 'info', w);
   }
   let vent = null;

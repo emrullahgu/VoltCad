@@ -38,7 +38,7 @@ const LAYER = 'E-AYD-SAHNE';
 const MEASURES = ['Eh', 'Ev', 'Ez', 'Esz', 'Ehs'];
 /** Hesap değerlerinin başlangıcı FOTOMETRİ parametreleridir (proje kabulü; standart değeri değildir) */
 const PARAM_DEFAULTS = { Hm: 2.8, wp: 0.85, MF: 0.8, spacing: 0.5, c0: 0, measure: 'Eh', az: 0, useElev: true, defType: '', textH: 0.1 };
-const ASSUME = N_('Grup sonuçları yalnız doğrudan bileşenle (FOTOMETRİ çekirdeği, src/light/illum.js) hesaplanır; sahne aydınlık düzeyi grup sonuçlarının karartma düzeyiyle doğrusal toplamıdır: E = Σ k_g · E_g. Karartma düzeyi ışık akısı oranıdır (sürücü verimi / renk sıcaklığı kayması yok sayılır). UGR doğrusal değildir ve burada hesaplanmaz. Izgara dünya X/Y eksenlerine hizalıdır. Varsayılan kontrol grubu armatürün elektrik devresidir.');
+const ASSUME = N_('Grup sonuçları yalnız doğrudan bileşenle (FOTOMETRİ çekirdeği) hesaplanır; sahne aydınlık düzeyi grup sonuçlarının karartma düzeyiyle doğrusal toplamıdır: E = Σ k_g · E_g. Karartma düzeyi ışık akısı oranıdır (sürücü verimi / renk sıcaklığı kayması yok sayılır). UGR doğrusal değildir ve burada hesaplanmaz. Izgara dünya X/Y eksenlerine hizalıdır. Varsayılan kontrol grubu armatürün elektrik devresidir.');
 
 // ---------------- durum (belge kapsamlı) ----------------
 const states = new WeakMap();

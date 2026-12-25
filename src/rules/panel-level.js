@@ -43,7 +43,7 @@ export const PANEL_LEVEL = {
 /**
  * Hesabın sessizce varsayılanla (ks = 1, otomatik ana şalter, besleme şeklinin sınırı, yuvarlanmış kablo sayısı) değiştirdiği
  * geçersiz pano değerleri: "ks = -0,5; n = 2,6" ya da ''. Boş alan varsayılan demektir. U, Ze, x′, Ik3, sıcaklık, gruplama ve
- * besleme L / S kendi "denetlenemedi" kurallarında yazılır.
+ * besleme L / S kendi "kontrol edilemedi" kurallarında yazılır.
  */
 export function panelDataProblem(pn, root = true, demand = false) {
   const f = pn.feeder || {}, out = [];

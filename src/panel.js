@@ -276,7 +276,7 @@ export function computePanel(pn, virtual = []) {
   feed.ph = { L1: pcts[0], L2: pcts[1], L3: pcts[2] };
   feed.pctMax = Math.max(feed.pct, ...pcts);
   if (noU) feed.pct = feed.pctMax = NaN;
-  // kesit girilmemiş: 1 mm² varsayımıyla düşüm uydurulmaz (alt sınır 0; Σ%e "denetlenemedi" — cumUnk)
+  // kesit girilmemiş: 1 mm² varsayımıyla düşüm uydurulmaz (alt sınır 0; Σ%e "kontrol edilemedi" — cumUnk)
   else if (!pn.feeder?.busway && posOf(pn.feeder?.S) == null) { feed.pct = feed.pctMax = 0; feed.ph = { L1: 0, L2: 0, L3: 0 }; }
   // ks tek devrenin kendi akımını azaltmaz: ana şalter, herhangi bir fazdaki en büyük tek devre akımından küçük seçilmez
   let big = null, bigCb = null;

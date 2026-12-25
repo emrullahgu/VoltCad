@@ -413,7 +413,7 @@ function resultNodes(L) {
   return out;
 }
 
-const NOTE = N_('Ön tasarım: sıra adımı sonsuz uzun sıralar ve düz, aynı kotta zemin varsayımıyla 2B profil geometrisinden (kış gündönümü, seçilen saatler) hesaplanır; eğimli arazi, engel gölgesi (3B yakın gölge) ve yıllık gölge kaybı bu hesabın dışındadır. Kenar payı, yangın/bakım geçitleri ve itfaiye erişimi yerel yönetmelik ve idarenin şartına göre proje girdisidir; VoltCAD bir değer dayatmaz. Kablo boyları dik açılı güzergâh tahminidir; kesit ve gerilim düşümü DC kablo hesabında (Dalga 2e-7) yapılır. Örnek modül ölçüleri kurgusaldır.');
+const NOTE = N_('Ön tasarım: sıra adımı sonsuz uzun sıralar ve düz, aynı kotta zemin varsayımıyla 2B profil geometrisinden (kış gündönümü, seçilen saatler) hesaplanır; eğimli arazi, engel gölgesi (3B yakın gölge) ve yıllık gölge kaybı bu hesabın dışındadır. Kenar payı, yangın/bakım geçitleri ve itfaiye erişimi yerel yönetmelik ve idarenin şartına göre proje girdisidir; VoltCAD bir değer dayatmaz. Kablo boyları dik açılı güzergâh tahminidir; kesit ve gerilim düşümü DC kablo hesabında yapılır. Örnek modül ölçüleri kurgusaldır.');
 
 const drawingOpen = () => { const em = globalThis.document?.getElementById?.('empty'); return !em || em.classList.contains('hidden'); };
 function doPlace(L) {

@@ -315,7 +315,7 @@ export function circuitSummary(doc = mdoc()) {
   rows.sort((a, b) => a.key.localeCompare(b.key, 'tr', { numeric: true }));
   return { rows, findings: electricalFindings(loads, { lib, mcbOf, cfg, tol: +S.tol || 0.05 }), devresiz: loads.get('')?.n || 0 };
 }
-const STATUS_TR = { ok: N_('uygun'), warn: N_('sınıra yakın'), fail: N_('AŞIM'), unchecked: N_('denetlenemedi'), nodata: N_('sürücü verisi yok'), none: '—' };
+const STATUS_TR = { ok: N_('uygun'), warn: N_('sınıra yakın'), fail: N_('AŞIM'), unchecked: N_('kontrol edilemedi'), nodata: N_('sürücü verisi yok'), none: '—' };
 
 registerAction('inrushcheck', () => {
   const H = H_(), { h } = H;

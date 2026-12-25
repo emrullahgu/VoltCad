@@ -23,7 +23,7 @@
   "Ik alt sınırı U0/Ze (devre başı)": "Ik 下限 U0/Ze（回路始端）",
   "En büyük kısa devre akımı bilinmiyor (yalnız Ze girilmiş): panoda Ik3 ya da kaynak / trafo verileri girilmeli": "最大短路电流未知（仅输入了 Ze）：请在配电盘中输入 Ik3 或电源 / 变压器数据",
   "Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)": "塑壳断路器的 Ii 整定值小于额定电流：应以 A 输入（不是倍数）",
-  "UYGUN (MCCB)": "满足（MCCB）",
+  "UYGUN (MCCB)": "合格（MCCB）",
   "kaba değer": "粗略值",
   "Kompakt şalterin (IEC 60947-2, 125 A üstü) ani açma ayarı Ii (A), ±%20 tolerans; boş: 10·In kabul edilir": "塑壳断路器（IEC 60947-2，125 A 以上）的瞬时脱扣整定值 Ii (A)，容差 ±20%；留空：假定 10·In",
   "Besleme koruması tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2)": "馈线保护类型：125 A 以上始终为塑壳断路器（IEC 60947-2）",

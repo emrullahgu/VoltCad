@@ -159,7 +159,7 @@ function resultNodes(A, { update, build }) {
   out.push(title(t('Kayıp özeti (tepe yükte)'), 'sum'));
   out.push(h('div', {}, ...boldIn(h, net.pct != null ? t('Toplam kayıp P = {P} (talep gücünün %{pct}\'i)', { P: '\u0001', pct: fmt(net.pct, 2) }) : t('Toplam kayıp P = {P}', { P: '\u0001' }), `${fmt(net.totalW / 1000, 3)} kW`)));
   out.push(h('div', {}, t('Yıllık enerji kaybı E = '), h('b', {}, `${fmt(net.E, 0)} kWh`), t('  ·  maliyet {cost}', { cost: money(net.cost) })));
-  out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('LF = {LF}, LLF = {LLF}{k}, T = {T} h · akımlar: {currents}', { LF: fmt(net.lf.LF, 3), LLF: fmt(net.lf.LLF, 3), k: net.lf.k != null ? ` (k = ${fmt(net.lf.k, 2)})` : t(' (yük profili)'), T: fmt(net.lf.T, 0), currents: net.currentSrc === 'loadflow' ? (net.currentLabelUi || net.currentLabel || t('yük akışı')) : t('devre Ib (panel.js)') })));
+  out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('LF = {LF}, LLF = {LLF}{k}, T = {T} h · akımlar: {currents}', { LF: fmt(net.lf.LF, 3), LLF: fmt(net.lf.LLF, 3), k: net.lf.k != null ? ` (k = ${fmt(net.lf.k, 2)})` : t(' (yük profili)'), T: fmt(net.lf.T, 0), currents: net.currentSrc === 'loadflow' ? (net.currentLabelUi || net.currentLabel || t('yük akışı')) : t('devre Ib') })));
   out.push(h('div', {}, ...Object.entries(net.byKind).map(([k, v]) => h('span', { style: 'margin-right:12px' }, `${KIND[k] ? t(KIND[k]) : k}: ${fmt(v, 1)} W`))));
   if (net.trafo) {
     const tf = net.trafo;
@@ -289,7 +289,7 @@ function tierText(tr, fmt, out = false) {
   return `${tr.lim.label || ''}${interp}: ${list}`;
 }
 
-const NOTE = N_('Kayıplar tepe yükte hesaplanır ve yıllık enerjiye kayıp yük faktörüyle (LLF) çevrilir. Kablo: Σ I²·R(θ)·L, {resistance}; işletme sıcaklığı θ = θa + (θmax − θa)(I/Iz′)² ({insulation}). Cihaz: Σ Ppol·(I/In)² — ≤ 125 A {mcbLoss} üst sınırları, üstünde tipik değerler (kabul). Trafo: P0 + Pk·(S/Sr)² ({trafo}). {llf}. Yük akımları devre Ib değerleridir (panel.js); yük akışı modülü kayıt olunca onun akımları kullanılır. Harmonik ek kayıpları ve deri etkisi (kablolarda) ihmal edilmiştir. PEI ve TOC: {pei}. Kademe tabloları kullanıcı verisidir; örnek tablo kurgusaldır.');
+const NOTE = N_('Kayıplar tepe yükte hesaplanır ve yıllık enerjiye kayıp yük faktörüyle (LLF) çevrilir. Kablo: Σ I²·R(θ)·L, {resistance}; işletme sıcaklığı θ = θa + (θmax − θa)(I/Iz′)² ({insulation}). Cihaz: Σ Ppol·(I/In)² — ≤ 125 A {mcbLoss} üst sınırları, üstünde tipik değerler (kabul). Trafo: P0 + Pk·(S/Sr)² ({trafo}). {llf}. Yük akımları devre Ib değerleridir; yük akışı modülü kayıt olunca onun akımları kullanılır. Harmonik ek kayıpları ve deri etkisi (kablolarda) ihmal edilmiştir. PEI ve TOC: {pei}. Kademe tabloları kullanıcı verisidir; örnek tablo kurgusaldır.');
 /** NOTE yer tutucuları (standart başvuruları) */
 const noteParams = () => ({ resistance: REFS.resistance, insulation: REFS.insulation, mcbLoss: REFS.mcbLoss, trafo: REFS.trafo, llf: REFS.llf, pei: SREFS.pei });
 
@@ -329,7 +329,7 @@ export function reportSection(D, ctx = {}) {
     [tOut('Toplam kayıp (tepe)'), `${f(net.totalW / 1000, 3)} kW${net.pct != null ? tOut(' — talep gücünün %{pct}\'i', { pct: f(net.pct, 2) }) : ''}`],
     [tOut('Yıllık enerji kaybı'), `${f(net.E, 0)} kWh${net.cost != null ? tOut(' — {cost} {cur}/yıl ({price} {cur}/kWh)', { cost: f(net.cost, 0), cur, price: f(net.price, 4) }) : tOut(' (enerji fiyatı girilmedi)')}`],
     [tOut('Yük faktörleri'), `LF = ${f(net.lf.LF, 3)}, LLF = ${f(net.lf.LLF, 3)}${net.lf.k != null ? ` (LLF = k·LF + (1−k)·LF², k = ${f(net.lf.k, 2)})` : tOut(' (yük profilinden)')}, T = ${f(net.lf.T, 0)} h`],
-    [tOut('Akım kaynağı'), net.currentSrc === 'loadflow' ? (net.currentLabel || tOut('yük akışı')) : tOut('devre Ib (panel.js), RDF = {rdf}', { rdf: f(net.rdf, 2) })],
+    [tOut('Akım kaynağı'), net.currentSrc === 'loadflow' ? (net.currentLabel || tOut('yük akışı')) : tOut('devre Ib, RDF = {rdf}', { rdf: f(net.rdf, 2) })],
     [tOut('İletken sıcaklığı'), net.thetaMode === 'auto' ? 'θ = θa + (θmax − θa)(I/Iz′)²' : tOut('sabit {theta} °C', { theta: f(st.theta, 0) })],
   ], 8.5, 40);
   const kinds = Object.entries(net.byKind).map(([k, v]) => [KIND[k] ? tOut(KIND[k]) : k, f(v, 1)]);

@@ -29,7 +29,7 @@ const CORE_SRC = Object.freeze({
   delcon: N_('Kısıtlama sil'), dynblock: N_('Dinamik blok'), mview: N_('Görünüm penceresi'), layoutnew: N_('Yeni pafta'),
   arraypolar: N_('Dairesel dizi'), dimarc: N_('Yay uzunluğu ölçüsü'), dimord: N_('Koordinat ölçüsü'),
   view3d: N_('3B görünüm'), ellipse: N_('Elips'), spline: N_('Spline'), polygon: N_('Çokgen'), chamfer: N_('Pah kır'), dimrad: N_('Yarıçap ölçüsü'), dimdia: N_('Çap ölçüsü'), dimang: N_('Açısal ölçü'), dimstyle: N_('Ölçü stili'), table: N_('Tablo'), xattach: N_('Dış referans (XREF)'), aliasedit: N_('Komut takma adları'),
-  zoomext: N_('Tümünü göster'), stretch: N_('Uzat-taşı'), break: N_('Kopar'), join: N_('Birleştir'), overkill: N_('Çift nesneleri sil'), purge: N_('Kullanılmayanları temizle'), undo: N_('Geri al'), redo: N_('Yinele'), image: N_('Resim / taranmış PDF altlık'), light: N_('Aydınlatma hesabı'),
+  zoomext: N_('Tümünü göster'), stretch: N_('Esnet'), break: N_('Kopar'), join: N_('Birleştir'), overkill: N_('Çift nesneleri sil'), purge: N_('Kullanılmayanları temizle'), undo: N_('Geri al'), redo: N_('Yinele'), image: N_('Resim / taranmış PDF altlık'), light: N_('Aydınlatma hesabı'),
   'gc:HOR': N_('Yatay kısıtlama'), 'gc:VER': N_('Düşey kısıtlama'), 'gc:PAR': N_('Paralel kısıtlama'), 'gc:PERP': N_('Dik kısıtlama'), 'gc:EQ': N_('Eşit kısıtlama'), 'gc:COIN': N_('Çakışık kısıtlama'), 'gc:FIX': N_('Sabit kısıtlama'), 'gc:CONC': N_('Eşmerkezli kısıtlama'), 'gc:LEN': N_('Uzunluk kısıtlaması'), 'gc:RAD': N_('Yarıçap kısıtlaması'),
   touchpalette: N_('Komut paleti'), touchui: N_('Dokunmatik arayüz'), touchaudit: N_('Dokunma hedefi denetimi'),
 });

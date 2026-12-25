@@ -29,7 +29,7 @@
   "Bu cihazdaki bütün kabul, okuma ve rıza kayıtları silinecek. Satın alma ya da hesap açarken metinler yeniden sorulur. Bu işlem geri alınamaz.": "Wszystkie zapisy akceptacji, zapoznania się i zgód na tym urządzeniu zostaną usunięte. Teksty zostaną ponownie przedstawione przy zakupie lub zakładaniu konta. Tej operacji nie można cofnąć.",
   "Yasal kayıtlar silindi": "Usunięto zapisy prawne",
   "Kayıtları sil": "Usuń zapisy",
-  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz (node tools/build-legal.mjs --release).": "Teksty prawne są projektami lub są niekompletne: sprzedaż produkcyjna jest niemożliwa (node tools/build-legal.mjs --release).",
+  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz.": "Teksty prawne są projektami lub są niekompletne: sprzedaż produkcyjna jest niemożliwa.",
   "Onayla ve ödemeye geç": "Potwierdź i przejdź do płatności",
   "Onayla ve devam et": "Potwierdź i kontynuuj",
   "Okudum: {title}": "Zapoznałem(-am) się: {title}",

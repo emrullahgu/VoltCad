@@ -317,7 +317,7 @@ export function analyzePvElec(design = {}, cfg = {}, env = {}) {
   }
   // veri doğrulama bilgisi
   const unverified = groups.some((g) => g.strCable.iz && !g.strCable.iz.verified) || groups.some((g) => g.mainCable?.iz && !g.mainCable.iz.verified);
-  if (unverified) add('PVE.DATA', false, 'info', t('Kablo akım taşıma değerleri gösterge veriden (data/pv/cable-en50618.json, doğrulanmamış) alındı — seçilen kablonun veri sayfasıyla doğrulayın ya da GESDC\'de Iz değerini girin'), CABLE_REFS.table);
+  if (unverified) add('PVE.DATA', false, 'info', t('Kablo akım taşıma değerleri gösterge veriden (doğrulanmamış) alındı — seçilen kablonun veri sayfasıyla doğrulayın ya da GESDC\'de Iz değerini girin'), CABLE_REFS.table);
   if (sit.source && sit.lps !== false) notes.push(t('YKS durumu: {v} ({source}){v2}', { v: sit.lps === true ? t('var') : t('bilinmiyor'), source: sit.source, v2: sit.s != null ? t('; ayırma mesafesi s = {s} m{v}', { s: f(sit.s), v: sit.dist != null ? t(', mevcut {dist} m', { dist: f(sit.dist) }) : '' }) : '' }));
   notes.push(...ac.notes);
   const Pdc = r.totals.Pdc_W;

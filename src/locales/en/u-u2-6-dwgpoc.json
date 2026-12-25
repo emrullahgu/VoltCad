@@ -1,14 +1,14 @@
 {
   "Yerinde düzenleme şimdilik yalnız R2000 (AC1015) başlığıyla sınanmıştır": "In-place editing has only been tested with the R2000 (AC1015) header so far",
-  "Tutamaç bulunamadı: {h}": "Handle not found: {h}",
+  "Nesne kimliği (handle) bulunamadı: {h}": "Handle not found: {h}",
   "Nesne türü çözülemedi, başvuruları değiştirilemez: {h}": "Object type could not be decoded, its references cannot be changed: {h}",
   "Başvuru alanı yok: {key}": "No such reference field: {key}",
-  "{h} tutamaçlı nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "Object with handle {h} cannot be re-encoded safely (the definition does not reproduce the raw bits exactly); edit refused",
+  "{h} kimlikli (handle) nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "Object with handle {h} cannot be re-encoded safely (the definition does not reproduce the raw bits exactly); edit refused",
   "Zincirde çözülemeyen varlık: {h}": "Undecodable entity in the chain: {h}",
   "Son varlık çözülemiyor; ekleme yapılamadı": "The last entity cannot be decoded; nothing was added",
   "Katman tutamacı belirlenemedi": "Could not determine the layer handle",
   "Varlık çözülemedi: {h}": "Entity could not be decoded: {h}",
-  "{h}: tepkisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu PoC'de yok": "{h}: deleting objects with reactors, an extension dictionary or sub-entities is not part of this PoC",
+  "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}: deleting objects with reactors, an extension dictionary or sub-entities is not available in this version",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "Container is read/written; header fields follow the R2000 branch, editing not tested",
   "Değiştir/ekle/sil; değişmeyen nesneler bayt bayt aynı": "Modify/add/delete; unchanged objects stay byte-identical",
   "Kap okunur/yazılır; nesne düzenleyicisi (R2004 nesne başlığı) yazılmadı, örnek dosya yok": "Container is read/written; no object editor (R2004 object header) yet, no sample file",
@@ -34,5 +34,5 @@
   "{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı": "{h} is not a block record (BLOCK_HEADER); nothing was added",
   "Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi": "The active paper space could not be determined from the header; adding to paper space was refused",
   "{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi": "Entity {h} does not belong to block record {b} (its owner is {o}); delete refused",
-  "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu PoC'de yok": "{h}: its owner block has a draw order table (ACAD_SORTENTS); deleting it is not part of this PoC"
+  "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu sürümde yok": "{h}: its owner block has a draw order table (ACAD_SORTENTS); deleting is not available in this version"
 }

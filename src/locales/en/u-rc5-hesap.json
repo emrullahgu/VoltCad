@@ -23,7 +23,7 @@
   "Ik alt sınırı U0/Ze (devre başı)": "Ik lower bound U0/Ze (start of circuit)",
   "En büyük kısa devre akımı bilinmiyor (yalnız Ze girilmiş): panoda Ik3 ya da kaynak / trafo verileri girilmeli": "Maximum short-circuit current unknown (only Ze entered): enter Ik3 or the source / transformer data in the panel",
   "Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)": "The Ii setting of the moulded-case circuit breaker is below its rated current: enter it in A (not as a multiple)",
-  "UYGUN (MCCB)": "OK (MCCB)",
+  "UYGUN (MCCB)": "COMPLIANT (MCCB)",
   "kaba değer": "rough value",
   "Kompakt şalterin (IEC 60947-2, 125 A üstü) ani açma ayarı Ii (A), ±%20 tolerans; boş: 10·In kabul edilir": "Instantaneous trip setting Ii (A) of the moulded-case circuit breaker (IEC 60947-2, above 125 A), ±20% tolerance; blank: 10·In assumed",
   "Besleme koruması tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2)": "Feeder protection type: above 125 A it is always a moulded-case circuit breaker (IEC 60947-2)",

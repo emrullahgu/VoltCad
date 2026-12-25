@@ -91,7 +91,7 @@ export const ERC_LEVELS = ['ok', 'info', 'warning', 'error'];
 export const ERC_LEVEL_TR = { ok: t('Uygun'), info: t('Bilgi'), warning: t('Uyarı'), error: t('Hata') };
 export const ERC_CODES = ERC_DEFAULT.codes;
 const ERC_GENERIC = 'ERC.UYUMSUZ';
-export const ERC_CLAUSE = t('IEC 61082-1 (bağlantı gösterimi); uç tipi matrisi VoltCAD proje kabulü (src/rules/erc-matrix.json)');
+export const ERC_CLAUSE = t('IEC 61082-1 (bağlantı gösterimi); uç tipi matrisi VoltCAD proje kabulü');
 const foldUp = (s) => String(s ?? '').trim().toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/Ş/g, 'S').replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
 const TYPE_ALIAS = new Map();
 for (const ty of ERC_TYPES) { TYPE_ALIAS.set(ty, ty); for (const a of ERC_DEFAULT.types[ty].aliases || []) TYPE_ALIAS.set(foldUp(a), ty); }

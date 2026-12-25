@@ -101,7 +101,7 @@ test('rapor XLSX: rapor başına sayfa, grup satırı stili, sayılar sayı, not
   assert.equal(p[6][4], 10.8);
   assert.match(p.at(-1)[0], /^Not: Değerler pano cetveli/);
   assert.deepEqual(wb.sheets[1].rows[1].slice(0, 3), ['A', '01.10.2026', 'İlk']);
-  assert.match(wb.sheets[2].rows.at(-1)[0], /2c-11/, 'yer tutucu notu');
+  assert.match(wb.sheets[2].rows.at(-1)[0], /şema ağı modülü/, 'yer tutucu notu');
   const s1 = strFromU8(unzipSync(bytes)['xl/worksheets/sheet1.xml']);
   assert.match(s1, /<c r="A2" s="2" t="s">/, 'grup satırı stili');
   assert.match(s1, /<c r="B7" s="1" t="s">/, 'ara toplam kalın');

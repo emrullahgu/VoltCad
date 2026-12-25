@@ -11,7 +11,7 @@
   "Desen adı (SOLID, _USER, ANSI31 …) <{v}>:": "パターン名（SOLID、_USER、ANSI31 …）<{v}>:",
   "Desen ölçeği <{v}>:": "パターンの尺度 <{v}>:",
   "Desen açısı (°) <{v}>:": "パターンの角度（°）<{v}>:",
-  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "HATCH [{s}] — 境界 {n} 個。内部点をクリックするか閉じたオブジェクトを選択。Enter: 適用 · DE=パターン PL=パレット OL=尺度 AC=角度 G=元に戻す{hint}",
+  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "HATCH [{s}] — 境界 {n} 個。内部点をクリックするか閉じたオブジェクトを選択。Enter: 適用 · P=パターン PL=パレット SC=尺度 AN=角度 U=元に戻す{hint}",
   "Tarama oluşturulamadı": "ハッチングを作成できませんでした",
   "Seçili {n} taramaya uygula": {
     "other": "選択した {n} 個のハッチングに適用"

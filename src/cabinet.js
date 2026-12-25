@@ -41,7 +41,7 @@ export const REFS = {
   ip: 'IEC 60529 (IP kodu); IEC 61439-1:2011 md. 8.2.2 (muhafaza koruma derecesi)',
   ipMin: t('IEC 61439-1:2011 md. 8.2.2 / 8.4.2.3 (kapalı montajda en az IP2X / IPXXB)'),
   ik: 'IEC 62262 (IK kodu); IEC 61439-1:2011 md. 10.2.6 (mekanik darbe)',
-  temp: t('IEC 61439-1:2011 md. 10.10 (sıcaklık artışı doğrulaması); hesap: IEC TR 60890 (src/thermal.js)'),
+  temp: t('IEC 61439-1:2011 md. 10.10 (sıcaklık artışı doğrulaması); hesap: IEC TR 60890'),
   clash: t('Montaj açıklığı ve çakışma: üretici montaj talimatı (cihaz "clearance" alanı)'),
   fill: t('Kanal doluluğu = Σ π·d²/4 ÷ A_net (program kabulü; standart sınırı değildir)'),
 };

@@ -65,5 +65,5 @@
   "indirme {size} MB, yedek kaynaklarda en çok {max} MB (açılınca {installed} MB)": "ダウンロード {size} MB、予備ソースからは最大 {max} MB（展開後 {installed} MB）",
   "İndirme gizlilik kapısından geçer: kapı bu hedef için izin ve her istek için önizleme sorar; istek denetim kaydına yazılır.": "ダウンロードはプライバシー ゲートを経由します: ゲートはこの送信先への許可を求め、要求ごとにプレビューを表示します。要求は監査ログに記録されます。",
   "OCCT WASM modülünün indirilmesi (GET, gövde yok; çizim verisi gönderilmez)": "OCCT WASM モジュールのダウンロード（GET、本文なし。図面データは送信されません）",
-  "B-rep çekirdeği yeniden başlatıldı; önceki şekil tutamaçları geçersiz. İşlem kayıtlı B-rep/STEP verisinden yeniden kurulmalı.": "B-rep カーネルが再起動されました。以前の形状ハンドルは無効です。保存された B-rep/STEP データから操作を再構築する必要があります。"
+  "B-rep çekirdeği yeniden başlatıldı; önceki şekil kimlikleri geçersiz. İşlem kayıtlı B-rep/STEP verisinden yeniden kurulmalı.": "B-rep カーネルが再起動されました。以前の形状ハンドルは無効です。保存された B-rep/STEP データから操作を再構築する必要があります。"
 }

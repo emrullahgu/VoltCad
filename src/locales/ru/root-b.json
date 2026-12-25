@@ -448,7 +448,7 @@
   "LF = {lf}, LLF = {llf}{k}, T = {T} h; akım kaynağı: {src}": "LF = {lf}, LLF = {llf}{k}, T = {T} ч; источник тока: {src}",
   "(yük profili)": "(профиль нагрузки)",
   "yük akışı": "расчёт потокораспределения",
-  "devre Ib (panel.js)": "группа Ib (panel.js)",
+  "devre Ib": "группа Ib",
   "Koşul çok derin": "Слишком глубокая вложенность условия",
   "Bilinmeyen koşul işlemi: {ops}": "Неизвестная операция условия: {ops}",
   "Varsayılan": "По умолчанию",

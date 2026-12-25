@@ -13,7 +13,7 @@
   "Desen adı (SOLID, _USER, ANSI31 …) <{v}>:": "Nombre del patrón (SOLID, _USER, ANSI31 …) <{v}>:",
   "Desen ölçeği <{v}>:": "Escala del patrón <{v}>:",
   "Desen açısı (°) <{v}>:": "Ángulo del patrón (°) <{v}>:",
-  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "SOMBREADO [{s}] — {n} contornos; haga clic en un punto interior o designe un objeto cerrado; Intro: aplicar · DE=Patrón PL=Paleta OL=Escala AC=Ángulo G=Deshacer{hint}",
+  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "SOMBREADO [{s}] — {n} contornos; haga clic en un punto interior o designe un objeto cerrado; Intro: aplicar · P=Patrón PL=Paleta SC=Escala AN=Ángulo U=Deshacer{hint}",
   "Tarama oluşturulamadı": "No se ha podido crear el sombreado",
   "Seçili {n} taramaya uygula": {
     "one": "Aplicar a {n} sombreado seleccionado",

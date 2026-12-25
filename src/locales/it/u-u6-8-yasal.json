@@ -29,7 +29,7 @@
   "Bu cihazdaki bütün kabul, okuma ve rıza kayıtları silinecek. Satın alma ya da hesap açarken metinler yeniden sorulur. Bu işlem geri alınamaz.": "Tutte le registrazioni di accettazione, lettura e consenso su questo dispositivo verranno eliminate. I testi verranno richiesti di nuovo al momento dell'acquisto o della creazione di un account. L'operazione non può essere annullata.",
   "Yasal kayıtlar silindi": "Registrazioni legali eliminate",
   "Kayıtları sil": "Elimina registrazioni",
-  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz (node tools/build-legal.mjs --release).": "I testi legali sono bozze o incompleti: la vendita effettiva non è possibile (node tools/build-legal.mjs --release).",
+  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz.": "I testi legali sono bozze o incompleti: la vendita effettiva non è possibile.",
   "Onayla ve ödemeye geç": "Conferma e procedi al pagamento",
   "Onayla ve devam et": "Conferma e continua",
   "Okudum: {title}": "Ho letto: {title}",

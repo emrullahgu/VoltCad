@@ -5,7 +5,7 @@
   "Değer girilmedi: dizi açısı (0 yazılabilir)": "Valor não informado: ângulo da matriz (0 é permitido)",
   "Değer girilmedi: {alanlar}": "Valor não informado: {alanlar}",
   "Eksik ölçüm": "Medição incompleta",
-  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "NÃO FOI POSSÍVEL VERIFICAR — informe valores nos campos vazios (0 é permitido)",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "NÃO VERIFICÁVEL — informe valores nos campos vazios (0 é permitido)",
   "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "Nenhum objeto da seleção pode ser medido desta forma — nenhuma linha foi adicionada",
   "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "Perda total de potência não informada: informe P [W] (0 é permitido)",
   "Yine de yaz": "Gravar mesmo assim",

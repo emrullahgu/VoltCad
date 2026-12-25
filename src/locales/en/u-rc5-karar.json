@@ -5,7 +5,7 @@
   "Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi": "Feeder cable {cable}: Iz′ correction input missing or invalid ({list}), current-carrying capacity not checked",
   "Boş bırakılırsa {v} kullanılır": "If left blank, {v} is used",
   "Boş alanlarda varsayılan değer kullanıldı: {list}": "Default value used for blank fields: {list}",
-  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: automatic disconnection not checked for circuits without an RCD ({list}) — add an RCD to the circuit or enter the measured Ze",
+  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: automatic disconnection could not be checked for circuits without an RCD ({list}) — add an RCD to the circuit or enter the measured Ze",
   "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "Cross-sections not changed — circuits whose cross-section could not be checked or is still insufficient: {list}",
   "Akımlar kA. En büyük: cmax, 20 °C, S\"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S\"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım —); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).": "Currents in kA. Maximum: cmax, 20 °C, S\"kQmax, KT/KG, motor and inverter contribution; minimum: cmin, {thetaE} °C, S\"kQmin, no KT (consistent with the existing calculation; since KT > 1 for a typical transformer, the minimum current comes out ~1 % higher). Envelope: worst case of the active operating modes (with an infinite grid the maximum current is —); the cell tooltip shows the governing mode. ip: from R/X in a single-fed network, method {method} in meshed / multi-source networks ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).",
   "kaynak verisi yok": "no source data",
@@ -36,7 +36,7 @@
     "other": "the current of {n} circuits is unknown: the loss is only a lower bound"
   },
   "{n} madde çalıştırılamadı: kontrol edilemedi.": {
-    "one": "{n} item could not be run: not checked.",
-    "other": "{n} items could not be run: not checked."
+    "one": "{n} item could not be run: could not be checked.",
+    "other": "{n} items could not be run: could not be checked."
   }
 }

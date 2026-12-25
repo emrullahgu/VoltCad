@@ -38,7 +38,7 @@ export const UB_REFS = {
   method: t('İleri-geri süpürme, abc faz koordinatları (W. H. Kersting, Distribution System Modeling and Analysis, bl. 10) — yöntem, kod sıfırdan'),
   carson: t('Değiştirilmiş Carson denklemleri + Kron indirgemesi (Kersting bl. 4)'),
   vuf: t('Gerilim dengesizliği |V2|/|V1| (IEC 61000-4-30 tanımı); EN 50160:2010 §4.2.5 AG sınırı %2 (10 dk ortalamaların %95\'i) bilgi amaçlı'),
-  ieee: t('Doğrulama: IEEE PES DSAS radyal test fiderleri (4 ve 13 düğüm) yayımlanmış sonuçları — sayısal fikstür olarak tests/unbal1-fixtures.js'),
+  ieee: t('Doğrulama: IEEE PES DSAS radyal test fiderleri (4 ve 13 düğüm) yayımlanmış sonuçları'),
 };
 
 // ---------------------------------------------------------------- küçük yardımcılar
@@ -195,7 +195,7 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
       const b = brs.get(bid);
       if (tree.has(bid)) continue;
       const o = b.from === k ? b.to : b.from;
-      if (seen.has(o)) { if (!b.meshReported) { b.meshReported = true; issue('mesh', 'error', t('{v1}: göz oluşturan dal — dengesiz akış aşama 1 yalnız radyal ağ çözer (gözlü ağ Dalga 4); dal açık kabul edildi', { v1: b.name || b.id }), [b.id]); } continue; }
+      if (seen.has(o)) { if (!b.meshReported) { b.meshReported = true; issue('mesh', 'error', t('{v1}: göz oluşturan dal — dengesiz akış aşama 1 yalnız radyal ağ çözer; dal açık kabul edildi', { v1: b.name || b.id }), [b.id]); } continue; }
       if ((b.kind === 'xf' || b.kind === 'reg') && b.from !== k) { issue('reversed', 'error', t('{v1}: {v2} ters yönde beslenir (from = YG / giriş ucu olmalı) — dal açık kabul edildi', { v1: b.name || b.id, v2: b.kind === 'xf' ? t('transformatör') : t('regülatör') }), [b.id]); continue; }
       tree.add(bid); seen.add(o); order.push(o);
       parent.set(o, { from: k, branch: bid });
@@ -208,7 +208,7 @@ export function solveUnbalanced(net, { maxIt = 100, tol = 1e-9, diversity = true
     }
   }
   const energized = new Set(order);
-  for (const b of brs.values()) if (!tree.has(b.id) && energized.has(b.from) && energized.has(b.to) && !b.meshReported) issue('mesh', 'error', t('{v1}: göz oluşturan dal — radyal olmayan kısım yok sayıldı', { v1: b.name || b.id }), [b.id]);
+  for (const b of brs.values()) if (!tree.has(b.id) && energized.has(b.from) && energized.has(b.to) && !b.meshReported) issue('mesh', 'error', t('{v1}: göz oluşturan dal — dengesiz akış yalnız radyal ağ çözer; dal açık kabul edildi', { v1: b.name || b.id }), [b.id]);
   // yükler
   const loadsAt = new Map();
   const skipped = new Set(); // girdi yük nesneleri değiştirilmez (yeniden çözümde eski işaret kalmasın)

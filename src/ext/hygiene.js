@@ -108,7 +108,7 @@ export function overkillTool(ed) {
         select: t('-OVERKILL — Nesneleri seçin [Tümü(ALL)/Önceki(P)/Son(L)] (Enter: {v}):', { v: scope ? tn('{n} nesne', scope.length, { n: fmtN(scope.length) }) : t('seçim yoksa tüm çizim') }),
         main: t('-OVERKILL — Seçenek [Bitti(D)/Yoksay(I)/tOlerans(O)/Polyline(P)/kısmi örTüşme(T)/uç uca(E)/ilişkisellik(A)/Bloklar(B)] <Bitti>: (tol {tol}{v})', { tol: o.tol, v: o.ignore.length ? t(', yok say: {list}', { list: o.ignore.join(',') }) : '' }),
         ignore: t('Yok sayılacak özellikler [Hiçbiri(N)/Tümü(A)/Renk(C)/kAtman(LA)/çizgi tipi(L)/LTS/LW/kalınlık(T)/saydamlık(TR)/çizim stili(PL)/malzeme(M)] (virgülle; * tümü, - hiçbiri) <{v}>:', { v: o.ignore.join(',') || t('hiçbiri') }),
-        assoc: t('İlişkisel nesneleri koru [Evet(E)/Hayır(H)] <Evet>: (VoltCAD\'de ilişkisel dizi yok; seçenek etkisiz)'),
+        assoc: t('İlişkisel nesneleri koru [Evet(E)/Hayır(H)] <Evet>: (VoltCAD\'de bu seçeneğin etkisi yok)'),
         tol: `Tolerans <${o.tol}>:`,
         plines: t('Polyline parçalarını iyileştir [Evet(E)/Hayır(H)] <{plines}>:', { plines: yn(o.plines) }),
         widths: t('Polyline parça genişliklerini yok say [Evet(E)/Hayır(H)] <{ignoreWidths}>:', { ignoreWidths: yn(o.ignoreWidths) }),
@@ -146,7 +146,7 @@ export function overkillTool(ed) {
       if (v == null) { app.message(t('Evet (E) ya da Hayır (H)'), true); return true; }
       if (mode === 'plines') { o.plines = v; mode = v ? 'widths' : 'main'; tool.refresh(); return true; }
       if (mode === 'widths') { o.ignoreWidths = v; mode = 'noBreak'; tool.refresh(); return true; }
-      if (mode === 'assoc') { if (!v) app.message(t('İlişkisellik: VoltCAD\'de ilişkisel dizi yok — seçenek etkisiz')); return back(); }
+      if (mode === 'assoc') { if (!v) app.message(t('İlişkisellik: VoltCAD\'de bu seçeneğin etkisi yok')); return back(); }
       if (mode === 'noBreak') o.noBreak = v; else if (mode === 'overlap') o.overlap = v; else if (mode === 'endToEnd') o.endToEnd = v; else if (mode === 'blocks') o.blocks = v;
       return back();
     },

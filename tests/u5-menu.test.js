@@ -203,6 +203,7 @@ test('şerit durumu: bozuk kayıt, küçük ekran, döngü; değişkenler', () =
 });
 
 test('etiket ayıklama', () => {
+  for (const [l, v] of [['Cihaz kataloğu — CATALOG / KATALOG', 'Cihaz kataloğu'], ['Blok sayımı — COUNT / SAY', 'Blok sayımı'], ['Etki analizi — ETKI / IMPACT', 'Etki analizi'], ['3B baskı — STL / 3MF…', '3B baskı — STL / 3MF…']]) assert.equal(M.cleanLabel(l), v);
   assert.equal(M.cleanLabel('Tel listesi — TELLISTESI'), 'Tel listesi'); assert.equal(M.cleanLabel('Alan (FIELD)…'), 'Alan…'); assert.equal(M.cleanLabel('Sonuç (CSV)…'), 'Sonuç (CSV)…');
   assert.equal(M.labelCommand('Tel listesi — TELLISTESI'), 'TELLISTESI');
   assert.ok(buildCatalog([{ id: 'x-sc2', label: 'x' }]).size);

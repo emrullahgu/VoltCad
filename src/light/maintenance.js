@@ -80,7 +80,7 @@ export function defaultTables() {
         lx: [{ x: 90, y: 50, h: 25000 }, { x: 80, y: 50, h: 50000 }], cz: { z: 10, h: 50000 } },
       { id: 'led-l70b10', label: t('Örnek LED modül (kurgusal) — L80B10 35 000 h, L70B10 60 000 h'), type: 'led',
         lx: [{ x: 80, y: 10, h: 35000 }, { x: 70, y: 10, h: 60000 }], cz: null },
-      { id: 'tablo-ornek', label: t('Örnek tablo lamba (kurgusal) — LLMF/LSF saat tablosu'), type: 'table',
+      { id: 'tablo-ornek', label: t('Tablo tabanlı örnek lamba (kurgusal) — LLMF/LSF saat tablosu'), type: 'table',
         llmf: [[0, 1], [2000, 0.96], [4000, 0.93], [8000, 0.9], [12000, 0.87], [16000, 0.85]],
         lsf: [[0, 1], [4000, 1], [8000, 0.99], [12000, 0.95], [16000, 0.85]] },
     ],

@@ -29,7 +29,7 @@
   "Bu cihazdaki bütün kabul, okuma ve rıza kayıtları silinecek. Satın alma ya da hesap açarken metinler yeniden sorulur. Bu işlem geri alınamaz.": "Todos os registros de aceite, leitura e consentimento neste dispositivo serão excluídos. Os textos serão solicitados novamente ao comprar ou criar uma conta. Esta ação não pode ser desfeita.",
   "Yasal kayıtlar silindi": "Registros legais excluídos",
   "Kayıtları sil": "Excluir registros",
-  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz (node tools/build-legal.mjs --release).": "Os textos legais são rascunhos ou estão incompletos: não é possível vender (node tools/build-legal.mjs --release).",
+  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz.": "Os textos legais são rascunhos ou estão incompletos: não é possível vender.",
   "Onayla ve ödemeye geç": "Confirmar e ir para o pagamento",
   "Onayla ve devam et": "Confirmar e continuar",
   "Okudum: {title}": "Li: {title}",

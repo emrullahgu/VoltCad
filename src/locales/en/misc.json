@@ -27,7 +27,6 @@
   "Eklentiyi kaldır": "Remove plugin",
   "\"{name}\" eklentisi kaldırılsın mı?": "Remove the \"{name}\" plugin?",
   "Silinecek klasör: {dir}": "Folder to be deleted: {dir}",
-
   "Gerçek boyut": "Actual size",
   "Yakınlaştır": "Zoom in",
   "Uzaklaştır": "Zoom out",
@@ -54,7 +53,6 @@
   "Kaydedilmemiş değişiklikler": "Unsaved changes",
   "Çizimde kaydedilmemiş değişiklikler var. Yine de pencere kapatılsın mı?": "The drawing has unsaved changes. Close the window anyway?",
   "Çizimde kaydedilmemiş değişiklikler var. Yine de çıkılsın mı?": "The drawing has unsaved changes. Quit anyway?",
-
   "dosya değil": "not a file",
   "dosya çok büyük": "file too large",
   "sembolik bağ izlenmez": "symbolic links are not followed",
@@ -67,7 +65,6 @@
   "Manifest kimliği istekle uyuşmuyor": "Manifest ID does not match the request",
   "Geçersiz hedef": "Invalid target",
   "Geçersiz klasör adı": "Invalid folder name",
-
   "1 dk'dan az": "less than 1 min",
   "{m} dk": "{m} min",
   "{h} sa {m} dk": "{h} h {m} min",
@@ -82,7 +79,6 @@
   "bilinmeyen makine": "unknown machine",
   " — {time} tarihinden beri": " — since {time}",
   ", son etkinlik {age} önce": ", last activity {age} ago",
-
   "Pafta: {name}": "Layout: {name}",
   "Blok: {name}": "Block: {name}",
   "POLYLINE (M×N ağ)": "POLYLINE (M×N mesh)",
@@ -94,13 +90,31 @@
   "okunamadı: {error}": "unreadable: {error}",
   "kısmen çizildi": "partially drawn",
   "Çizimde ACIS katısı ya da POLYFACE/ağ yok.": "The drawing contains no ACIS solids or POLYFACE/mesh entities.",
-  "{n} ACIS varlığı": { "one": "{n} ACIS entity", "other": "{n} ACIS entities" },
-  "{n} POLYFACE/ağ": { "one": "{n} POLYFACE/mesh", "other": "{n} POLYFACEs/meshes" },
+  "{n} ACIS varlığı": {
+    "one": "{n} ACIS entity",
+    "other": "{n} ACIS entities"
+  },
+  "{n} POLYFACE/ağ": {
+    "one": "{n} POLYFACE/mesh",
+    "other": "{n} POLYFACEs/meshes"
+  },
   "{drawn}/{faces} yüz çizildi": "{drawn}/{faces} faces drawn",
-  "{n} desteklenmeyen yüz ({kinds})": { "one": "{n} unsupported face ({kinds})", "other": "{n} unsupported faces ({kinds})" },
-  "{n} yüz üçgenlenemedi": { "one": "{n} face could not be triangulated", "other": "{n} faces could not be triangulated" },
-  "{n} yaklaşık kenar": { "one": "{n} approximated edge", "other": "{n} approximated edges" },
-  "{n} varlık okunamadı": { "one": "{n} entity could not be read", "other": "{n} entities could not be read" },
+  "{n} desteklenmeyen yüz ({kinds})": {
+    "one": "{n} unsupported face ({kinds})",
+    "other": "{n} unsupported faces ({kinds})"
+  },
+  "{n} yüz üçgenlenemedi": {
+    "one": "{n} face could not be triangulated",
+    "other": "{n} faces could not be triangulated"
+  },
+  "{n} yaklaşık kenar": {
+    "one": "{n} approximated edge",
+    "other": "{n} approximated edges"
+  },
+  "{n} varlık okunamadı": {
+    "one": "{n} entity could not be read",
+    "other": "{n} entities could not be read"
+  },
   "SAT: boş veri": "SAT: empty data",
   "SAT: sürüm satırı okunamadı": "SAT: version line could not be read",
   "SAB: imza yok": "SAB: signature missing",
@@ -115,11 +129,10 @@
   "topoloji okunamadı": "topology could not be read",
   "sınırsız düzlem": "unbounded plane",
   "üçgen yok": "no triangles",
-
   "DWG bit akışı taştı": "DWG bit stream overflow",
   "Çatal WASM yazma işlevi yok": "The fork WASM has no write function",
   "LibreDWG boş DWG üretti": "LibreDWG produced an empty DWG",
-  "Çatal LibreDWG yazma WASM'ı (public/wasm/libredwg-write.*) bulunamadı": "The forked LibreDWG write WASM (public/wasm/libredwg-write.*) was not found",
+  "Çatal LibreDWG yazma WASM'ı bulunamadı": "The forked LibreDWG write WASM was not found",
   "Yazılan DWG LibreDWG ile yeniden okunamadı": "The written DWG could not be re-read with LibreDWG",
   "Denetim için LibreDWG yüklenemedi": "LibreDWG could not be loaded for verification",
   "{type} tablo kayıtları R2000 yazıcısında henüz yok (atlandı)": "{type} table records are not yet supported by the R2000 writer (skipped)",
@@ -129,7 +142,7 @@
   "LibreDWG çöktü ({err})": "LibreDWG crashed ({err})",
   "LibreDWG yazma hatası (kod {code}: {names})": "LibreDWG write error (code {code}: {names})",
   "LibreDWG DWG dosyası üretmedi (kod {code})": "LibreDWG did not produce a DWG file (code {code})",
-  "LibreDWG sabit tutamaç çakışması için yeniden numaralandı: {list}": "Renumbered because of LibreDWG fixed-handle conflicts: {list}",
+  "LibreDWG sabit nesne kimliği (handle) çakışması için yeniden numaralandı: {list}": "Renumbered because of LibreDWG fixed-handle conflicts: {list}",
   "R2000'de karşılığı olmayan nesneler çıkarıldı: {list}": "Objects with no R2000 equivalent were removed: {list}",
   "{n} yay uzunluğu ölçüsü blok eklemesi olarak yazıldı": "{n} arc length dimension(s) written as block inserts",
   "{n} dizili ekleme MINSERT olarak işaretlendi": "{n} array insert(s) marked as MINSERT",
@@ -146,11 +159,11 @@
   "Nesne sayısı farkı: {list}": "Object count difference: {list}",
   "Eksik katman: {list}": "Missing layers: {list}",
   "Eksik blok: {list}": "Missing blocks: {list}",
-  "Tutamaç türü uyuşmuyor: {list}": "Handle type mismatch: {list}",
-  "Kayıp tutamaç: {n} ({list})": "Lost handles: {n} ({list})",
-  "{n} tutamaç çakışma nedeniyle yeniden numaralandı": "{n} handle(s) renumbered because of conflicts",
+  "Nesne kimliğinin (handle) türü uyuşmuyor: {list}": "Handle type mismatch: {list}",
+  "Kayıp nesne kimliği (handle): {n} ({list})": "Lost handles: {n} ({list})",
+  "{n} nesne kimliği (handle) çakışma nedeniyle yeniden numaralandı": "{n} handle(s) renumbered because of conflicts",
   "R2000'e yazılamayan varlıklar atlandı: {list}": "Entities that cannot be written to R2000 were skipped: {list}",
-  "Çakışan tutamaçlar yeniden numaralandı": "Conflicting handles were renumbered",
+  "Çakışan nesne kimlikleri (handle) yeniden numaralandı": "Conflicting handles were renumbered",
   "Kök sözlük yoktu, boş sözlük oluşturuldu": "No root dictionary; an empty one was created",
   "Katman 0 yoktu, eklendi": "Layer 0 was missing and has been added",
   "Çizgi tipi gömülü metinleri 256 bayt sınırını aştı (kısaltıldı)": "Linetype embedded text exceeded the 256-byte limit (truncated)",
@@ -175,11 +188,10 @@
   " eksik: {list}": " missing: {list}",
   "Katman {actual}/{expected}{missing}": "Layers {actual}/{expected}{missing}",
   "Blok {actual}/{expected}{missing}": "Blocks {actual}/{expected}{missing}",
-  "Tutamaç korunan {kept}/{expected}": "Handles preserved {kept}/{expected}",
+  "Korunan nesne kimliği (handle) {kept}/{expected}": "Handles preserved {kept}/{expected}",
   "HATA: {msg}": "ERROR: {msg}",
   "UYARI: {msg}": "WARNING: {msg}",
   "NOT: {msg}": "NOTE: {msg}",
-
   "vcnet: yük akışı ağı (net) gerekli": "vcnet: a load-flow network (net) is required",
   "İç empedansı sıfır (ideal, gerilim ayarlı) kaynaklar hedef araçta çok küçük bir empedansla temsil edilir.": "Sources with zero internal impedance (ideal, voltage-controlled) are represented in the target tool by a very small impedance.",
   "Hiçbir dala bağlı olmayan (bu işletme modunda devre dışı) kaynaklar yazılmadı: {list}.": "Sources not connected to any branch (out of service in this operating mode) were not written: {list}.",
@@ -299,12 +311,14 @@
   "Gereksinim: pip install pandapower  (VoltCAD'in bağımlılığı DEĞİLDİR; pandapower BSD-3 lisanslıdır)": "Requirement: pip install pandapower  (NOT a VoltCAD dependency; pandapower is BSD-3 licensed)",
   "pandapower kurulu değil — pip install pandapower": "pandapower is not installed — pip install pandapower",
   "pandapower JSON yazıldı:": "pandapower JSON written:",
-
   "Hesap sütunu: {formula}": "Calculated column: {formula}",
   "Düzenleme": "Editing",
   "Formül: {msg}": "Formula: {msg}",
   "Aşağı doldur": "Fill down",
-  "{n} formül": { "one": "{n} formula", "other": "{n} formulas" },
+  "{n} formül": {
+    "one": "{n} formula",
+    "other": "{n} formulas"
+  },
   "son hesap {n} hücre {ms} ms": "last calculation {n} cells in {ms} ms",
   "Geçersiz sayı: {text}": "Invalid number: {text}",
   "Kapanmayan metin (\")": "Unterminated text (\")",
@@ -331,14 +345,12 @@
   "Aralığın iki ucu aynı sayfada olmalı": "Both ends of a range must be on the same sheet",
   "Bağımsız değişken ayırıcı yalnız işlev içinde kullanılabilir": "The argument separator can only be used inside a function",
   "Fazladan ')'": "Extra ')'",
-
   "Geçersiz BVH verisi": "Invalid BVH data",
   "Düzlem normali gerekli": "Plane normal required",
   "Düzlem normali sıfır": "Plane normal is zero",
   "BVH hatası": "BVH error",
   "BVH işçisi durdu; BVH yeniden kurulmalı": "The BVH worker stopped; the BVH must be rebuilt",
   "BVH istemcisi kapatıldı": "BVH client closed",
-
   "Blok eşlemesi {n}. satır anlaşılmadı: \"{text}\"": "Block mapping line {n} not understood: \"{text}\"",
   "\"{name}\" adlı birden çok pano sembolü var — cetvel ilkine bağlandı": "There are several board symbols named \"{name}\" — the schedule was linked to the first one",
   "Pano sembolünde PANO özniteliği yok ({label}) — koruma cihazları bağlanamaz": "Board symbol has no PANO attribute ({label}) — protective devices cannot be linked",
@@ -364,9 +376,18 @@
   "VoltCAD ODA": "VoltCAD ROOM",
   "VSOLID çözülemedi: {msg}": "VSOLID could not be decoded: {msg}",
   "VoltCAD katısı": "VoltCAD solid",
-  "{n} tek hat / şema sembolü dışa aktarılmadı (koruma cihazları pano cetvelinden yazılır)": { "one": "{n} single-line / schematic symbol was not exported (protective devices are written from the board schedule)", "other": "{n} single-line / schematic symbols were not exported (protective devices are written from the board schedule)" },
-  "{n} tanınmayan blok eklemesi atlandı — gerekirse blok eşlemesine ekleyin": { "one": "{n} unrecognized block insert skipped — add it to the block mapping if needed", "other": "{n} unrecognized block inserts skipped — add them to the block mapping if needed" },
-  "{n} nesnede kalıcı UID yok — GlobalId nesne numarasından türetildi (kaydedip yeniden dışa aktarın)": { "one": "{n} object has no persistent UID — GlobalId derived from the object number (save and export again)", "other": "{n} objects have no persistent UID — GlobalId derived from the object number (save and export again)" },
+  "{n} tek hat / şema sembolü dışa aktarılmadı (koruma cihazları pano cetvelinden yazılır)": {
+    "one": "{n} single-line / schematic symbol was not exported (protective devices are written from the board schedule)",
+    "other": "{n} single-line / schematic symbols were not exported (protective devices are written from the board schedule)"
+  },
+  "{n} tanınmayan blok eklemesi atlandı — gerekirse blok eşlemesine ekleyin": {
+    "one": "{n} unrecognized block insert skipped — add it to the block mapping if needed",
+    "other": "{n} unrecognized block inserts skipped — add them to the block mapping if needed"
+  },
+  "{n} nesnede kalıcı UID yok — GlobalId nesne numarasından türetildi (kaydedip yeniden dışa aktarın)": {
+    "one": "{n} object has no persistent UID — GlobalId derived from the object number (save and export again)",
+    "other": "{n} objects have no persistent UID — GlobalId derived from the object number (save and export again)"
+  },
   "GlobalId çakışması: {key} {role}": "GlobalId conflict: {key} {role}",
   "Arsa": "Site",
   "Bina": "Building",
@@ -400,14 +421,14 @@
   "{entity} parçası olmamalı": "must not be part of {entity}",
   "{relation} ile {entity} parçası değil": "not part of {entity} via {relation}",
   "ilişki": "relation",
-  "desteklenmeyen yüzey: {tag}": "unsupported facet: {tag}",
+  "desteklenmeyen ölçüt türü (facet): {tag}": "unsupported facet: {tag}",
   "IFC sürümü {schema} belirtimde yok ({list})": "IFC version {schema} is not in the specification ({list})",
   "desteklenmeyen {list} — belirtim değerlendirilemedi": "unsupported {list} — specification could not be evaluated",
   "belirtim bu nesneleri yasaklıyor (maxOccurs = 0)": "the specification prohibits these objects (maxOccurs = 0)",
   "en çok {max} uygulanabilir nesne bekleniyordu, {n} bulundu": "at most {max} applicable objects expected, {n} found",
   "en az {min} uygulanabilir nesne bekleniyordu, {n} bulundu": "at least {min} applicable objects expected, {n} found",
   "kısıt {name} ({where})": "restriction {name} ({where})",
-  "yüzey {tag}": "facet {tag}",
+  "ölçüt türü {tag}": "facet {tag}",
   "Belirtim": "Specification",
   "Durum": "Status",
   "Uygulanabilir": "Applicable",
@@ -452,7 +473,6 @@
   "{name}: ayak izi geçersiz ({err})": "{name}: invalid footprint ({err})",
   "IFC/STEP dosyası değil (ISO-10303-21 başlığı yok)": "Not an IFC/STEP file (no ISO-10303-21 header)",
   "{n} elemanda boşluk farkı alınamadı (kesit boşluksuz bırakıldı)": "Opening subtraction failed for {n} element(s) (section left without openings)",
-
   "Katı çekirdeği hatası": "Solid kernel error",
   "Katı çekirdeği kapatıldı": "Solid kernel shut down",
   "Katı çekirdeği zaman aşımı ({ms} ms): {op}": "Solid kernel timeout ({ms} ms): {op}",

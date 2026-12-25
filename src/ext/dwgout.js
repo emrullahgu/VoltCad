@@ -50,7 +50,7 @@ function reportView(h, res) {
   return h('div', {},
     h('p', {}, h('b', { style: `color:${c.ok ? 'var(--ok)' : 'var(--danger)'}` }, c.ok ? t('Öz denetim geçti') : (c.fatal ? t('Öz denetim başarısız — dosya yeniden okunamadı') : t('Öz denetim farklar buldu'))),
       t(' — {version}, {kb} KB, yazıcı: {writer}, {ms} ms', { version: res.version, kb: (res.bytes?.length / 1024 || 0).toFixed(1), writer: res.writer === 'libredwg-wasm' ? t('{writerVersion} WASM (çatal)', { writerVersion: res.writerVersion || 'LibreDWG' }) : t('yerleşik JS R2000'), ms: res.ms })),
-    h('p', { class: 'muted' }, t('Katman {layers}/{layersExp} · Blok {blocks}/{blocksExp} · Tutamaç korunan {kept}/{handlesExp}', { layers: c.layers.actual, layersExp: c.layers.expected, blocks: c.blocks.actual, blocksExp: c.blocks.expected, kept: c.handles.kept, handlesExp: c.handles.expected })),
+    h('p', { class: 'muted' }, t('Katman {layers}/{layersExp} · Blok {blocks}/{blocksExp} · Korunan nesne kimliği (handle) {kept}/{handlesExp}', { layers: c.layers.actual, layersExp: c.layers.expected, blocks: c.blocks.actual, blocksExp: c.blocks.expected, kept: c.handles.kept, handlesExp: c.handles.expected })),
     h('div', { style: 'max-height:40vh;overflow:auto' }, tbl),
     list(t('Hatalar'), c.errors, 'var(--danger)'), list(t('Uyarılar'), [...c.warnings, ...(res.notes || [])], 'var(--warn)'), list(t('Dönüşüm notları'), res.report?.notes || [], 'inherit'));
 }

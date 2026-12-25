@@ -5,7 +5,7 @@
   "Değer girilmedi: dizi açısı (0 yazılabilir)": "Nie podano wartości: kąt szyku (0 jest dozwolone)",
   "Değer girilmedi: {alanlar}": "Nie podano wartości: {alanlar}",
   "Eksik ölçüm": "Niepełny pomiar",
-  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "NIE MOŻNA BYŁO SPRAWDZIĆ — wprowadź wartości w pustych polach (0 jest dozwolone)",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "NIE MOŻNA SPRAWDZIĆ — wprowadź wartości w pustych polach (0 jest dozwolone)",
   "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "Żadnego obiektu z wyboru nie można zmierzyć w ten sposób — nie dodano wiersza",
   "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "Nie podano całkowitych strat mocy: wprowadź P [W] (0 jest dozwolone)",
   "Yine de yaz": "Zapisz mimo to",
@@ -26,10 +26,10 @@
     "other": "Nie udało się zmierzyć lub znaleźć na rysunku {n} obiektów; nie uwzględniono ich w sumie. Czy mimo to zapisać ilość {qty}?"
   },
   "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
-    "one": "nie sprawdzono {n} wymiaru: standard nie definiuje stylu wymiarowania",
-    "few": "nie sprawdzono {n} wymiarów: standard nie definiuje stylu wymiarowania",
-    "many": "nie sprawdzono {n} wymiarów: standard nie definiuje stylu wymiarowania",
-    "other": "nie sprawdzono {n} wymiaru: standard nie definiuje stylu wymiarowania"
+    "one": "nie można sprawdzić {n} wymiaru: standard nie definiuje stylu wymiarowania",
+    "few": "nie można sprawdzić {n} wymiarów: standard nie definiuje stylu wymiarowania",
+    "many": "nie można sprawdzić {n} wymiarów: standard nie definiuje stylu wymiarowania",
+    "other": "nie można sprawdzić {n} wymiaru: standard nie definiuje stylu wymiarowania"
   },
   "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "Nie udało się zapisać projektu rozdzielnic na tym urządzeniu (pamięć pełna). Zapisz rysunek jako .vcad, aby go nie utracić.",
   "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "Rozdzielnicy „{name}” nie ma w projekcie; nie można było zapisać żądanej dla niej sekcji",

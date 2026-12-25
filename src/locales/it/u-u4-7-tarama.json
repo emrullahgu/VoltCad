@@ -13,7 +13,7 @@
   "Desen adı (SOLID, _USER, ANSI31 …) <{v}>:": "Nome modello (SOLID, _USER, ANSI31 …) <{v}>:",
   "Desen ölçeği <{v}>:": "Scala modello <{v}>:",
   "Desen açısı (°) <{v}>:": "Angolo modello (°) <{v}>:",
-  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "TRATTEGGIO [{s}] — {n} contorni; fare clic su un punto interno o selezionare un oggetto chiuso; Invio: applica · DE=Modello PL=Tavolozza OL=Scala AC=Angolo G=Annulla{hint}",
+  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "TRATTEGGIO [{s}] — {n} contorni; fare clic su un punto interno o selezionare un oggetto chiuso; Invio: applica · P=Modello PL=Tavolozza SC=Scala AN=Angolo U=Annulla{hint}",
   "Tarama oluşturulamadı": "Impossibile creare il tratteggio",
   "Seçili {n} taramaya uygula": {
     "one": "Applica a {n} tratteggio selezionato",

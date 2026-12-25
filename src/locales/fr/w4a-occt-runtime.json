@@ -65,5 +65,5 @@
   "indirme {size} MB, yedek kaynaklarda en çok {max} MB (açılınca {installed} MB)": "téléchargement de {size} Mo, jusqu’à {max} Mo depuis les sources de secours ({installed} Mo une fois décompressé)",
   "İndirme gizlilik kapısından geçer: kapı bu hedef için izin ve her istek için önizleme sorar; istek denetim kaydına yazılır.": "Le téléchargement passe par la passerelle de confidentialité : celle-ci demande une autorisation pour cette destination et affiche un aperçu pour chaque requête ; la requête est consignée dans le journal d’audit.",
   "OCCT WASM modülünün indirilmesi (GET, gövde yok; çizim verisi gönderilmez)": "Téléchargement du module OCCT WASM (GET, sans corps ; aucune donnée de dessin n’est envoyée)",
-  "B-rep çekirdeği yeniden başlatıldı; önceki şekil tutamaçları geçersiz. İşlem kayıtlı B-rep/STEP verisinden yeniden kurulmalı.": "Le noyau B-rep a été redémarré ; les anciens descripteurs de forme ne sont plus valides. L’opération doit être reconstruite à partir des données B-rep/STEP enregistrées."
+  "B-rep çekirdeği yeniden başlatıldı; önceki şekil kimlikleri geçersiz. İşlem kayıtlı B-rep/STEP verisinden yeniden kurulmalı.": "Le noyau B-rep a été redémarré ; les anciens descripteurs de forme ne sont plus valides. L’opération doit être reconstruite à partir des données B-rep/STEP enregistrées."
 }

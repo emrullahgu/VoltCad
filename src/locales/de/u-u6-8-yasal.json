@@ -29,7 +29,7 @@
   "Bu cihazdaki bütün kabul, okuma ve rıza kayıtları silinecek. Satın alma ya da hesap açarken metinler yeniden sorulur. Bu işlem geri alınamaz.": "Alle Annahme-, Lese- und Einwilligungseinträge auf diesem Gerät werden gelöscht. Beim Kauf oder beim Erstellen eines Kontos werden die Texte erneut abgefragt. Dieser Vorgang kann nicht rückgängig gemacht werden.",
   "Yasal kayıtlar silindi": "Rechtliche Einträge gelöscht",
   "Kayıtları sil": "Einträge löschen",
-  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz (node tools/build-legal.mjs --release).": "Rechtliche Texte sind Entwürfe oder unvollständig: Live-Verkauf nicht möglich (node tools/build-legal.mjs --release).",
+  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz.": "Rechtliche Texte sind Entwürfe oder unvollständig: Live-Verkauf nicht möglich.",
   "Onayla ve ödemeye geç": "Bestätigen und zur Zahlung",
   "Onayla ve devam et": "Bestätigen und fortfahren",
   "Okudum: {title}": "Gelesen: {title}",

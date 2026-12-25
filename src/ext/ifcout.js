@@ -257,7 +257,7 @@ export function idsReportDialog(rep, H = getHost(), { idsName = '', ifcName = ''
     f.append(h('h2', {}, t('IDS doğrulama — {v}', { v: idsVerdict(rep) })),
       h('p', { class: 'muted' }, t('{v} · {ifcName} ({schema}) · {n} geçti, {n2} kaldı, {n3} atlandı', { v: rep.title || idsName, ifcName, schema: rep.schema, n: rep.specs.filter((s) => s.status === 'pass').length, n2: rep.specs.filter((s) => s.status === 'fail').length, n3: rep.specs.filter((s) => s.status === 'skip').length })),
       h('div', { style: 'max-height:460px;overflow:auto' }, ...rows),
-      h('p', { class: 'note' }, t('Yerleşik doğrulayıcı IDS 1.0 yüzeylerinin alt kümesidir; resmî denetim için IfcOpenShell ifctester kullanın (tools/validate/ids/).')),
+      h('p', { class: 'note' }, t('Yerleşik doğrulayıcı IDS 1.0 ölçüt türlerinin (facet) yalnız bir bölümünü destekler; resmî denetim için IfcOpenShell ifctester kullanın.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { saveText(H, `${String(ifcName || 'ids').replace(/\.[^.]+$/, '')}_ids.csv`, '﻿' + idsReportCsv(rep), 'text/csv', 'CSV', 'csv'); } }, t('CSV olarak kaydet')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));

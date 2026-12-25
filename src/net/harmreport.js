@@ -24,7 +24,7 @@ export const HF_ASSUMPTIONS = [
   t('3\'ün katı harmoniklerde (seçenek) sıfır bileşen yolu: kablo Zf + 3·Zn, Dyn trafo yalnız ZT; üçgen bağlı kondansatör / filtre bu mertebelerde yol vermez. Şebeke bağlantısında Z0 bilinmediğinden Z1 kullanılır.'),
   t('Karşılıklı endüktans, kablo kapasitansı, yakınlık etkisi ve trafo mıknatıslanma doymaları ihmal edilir. Tüm dallar kararlı durumdadır.'),
   t('IEEE 519 sınırları PCC\'de istatistiksel ölçüm için tanımlıdır; bu çalışma tasarım tahminidir. IL girilmezse yük akışı kaynak akımı (eşzamanlılık katsayılı), o da yoksa bağlı yük temel akımı alınır; IL yük akışından geliyorsa TDD ve % IL için PCC harmonik akımları kd = min(1, IL / I1bağlı) ile aynı yükleme temeline indirgenir.'),
-  t('Planlama seviyeleri ve emisyon tahsisi gösterge değerlerle yapılır; şebeke işletmecisinin verdiği değerler ve lisanslı standart metni esastır (data/regs/harmonic-limits/*.json "doğrulanmalı").'),
+  t('Planlama seviyeleri ve emisyon tahsisi gösterge değerlerle yapılır; şebeke işletmecisinin verdiği değerler ve lisanslı standart metni esastır.'),
 ];
 
 // ---------------------------------------------------------------- CSV
@@ -137,7 +137,7 @@ export function harmflowReport(D, S, { top = 30 } = {}) {
     D.table([{ t: 'h', w: 8, align: 'right' }, { t: 'α', w: 8, align: 'right' }, { t: 'L %', w: 10, align: 'right' }, { t: 'G_h %', w: 11, align: 'right' }, { t: 'E_U %', w: 11, align: 'right' }, { t: 'Vh %', w: 11, align: 'right' }, { t: 'E_I A', w: 12, align: 'right' }, { t: 'Ih A', w: 12, align: 'right' }, { t: tOut('Durum'), w: 13 }],
       e.rows.map((r) => [r.h, fmt(r.alpha, 1), fmt(r.L, 2), fmt(r.G, 3), fmt(r.EU, 3), fmt(r.V, 3), fmt(r.EI, 2), fmt(r.I, 2), r.okV === false || r.okI === false ? tOut('AŞIM') : r.EU == null ? '—' : okText(r.okV)]), { pt: 7.2 });
   }
-  for (const i of S.issues.filter((x) => x.severity !== 'info')) D.para(`${i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Denetlenemedi') : tOut('Uyarı')}: ${toOut(i.text)}`, 7.8);
+  for (const i of S.issues.filter((x) => x.severity !== 'info')) D.para(`${i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Kontrol edilemedi') : tOut('Uyarı')}: ${toOut(i.text)}`, 7.8);
   D.para(tOut('Kabuller: {list}', { list: HF_ASSUMPTIONS.join(' ') }), 7.2, { color: '0.3 0.3 0.35' });
   D.para(tOut('Kaynaklar: {list}.', { list: Object.values(HF_REFS).join('; ') }), 7.2, { color: '0.3 0.3 0.35', gap: 0.4 });
 }

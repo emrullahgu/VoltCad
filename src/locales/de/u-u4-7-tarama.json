@@ -12,7 +12,7 @@
   "Desen adı (SOLID, _USER, ANSI31 …) <{v}>:": "Mustername (SOLID, _USER, ANSI31 …) <{v}>:",
   "Desen ölçeği <{v}>:": "Musterskalierung <{v}>:",
   "Desen açısı (°) <{v}>:": "Musterwinkel (°) <{v}>:",
-  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "SCHRAFFUR [{s}] – {n} Umgrenzungen; inneren Punkt anklicken oder geschlossenes Objekt wählen; Enter: anwenden · DE=Muster PL=Palette OL=Skalierung AC=Winkel G=Zurück{hint}",
+  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "SCHRAFFUR [{s}] – {n} Umgrenzungen; inneren Punkt anklicken oder geschlossenes Objekt wählen; Enter: anwenden · P=Muster PL=Palette SC=Skalierung AN=Winkel U=Zurück{hint}",
   "Tarama oluşturulamadı": "Schraffur konnte nicht erstellt werden",
   "Seçili {n} taramaya uygula": {
     "one": "Auf {n} gewählte Schraffur anwenden",

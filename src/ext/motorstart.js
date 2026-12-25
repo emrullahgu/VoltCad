@@ -235,7 +235,7 @@ function caseRow(c, { h, f, td }) {
     td(c.worstBus ? `${c.worstBus.name} ${f(c.worstBus.dip, 1)}` : '—', true, { class: c.worstBus && c.worstBus.ok === false ? 'bad' : '' }),
     td(lo ? `${f(lo.dip, 1)}` : '—', true, { class: lo && lo.ok === false ? 'bad' : '' }),
     td(c.sources.map((s) => `${s.name} ${f(s.kVA, 0)}`).join(', '), false),
-    td(!c.converged ? t('YAKINSAMADI') : c.ok ? t('uygun') : c.ok === null ? t('Denetlenemedi') : t('aşıldı'), false, { class: c.ok === false ? 'bad' : '' }));
+    td(!c.converged ? t('YAKINSAMADI') : c.ok ? t('uygun') : c.ok === null ? t('Kontrol edilemedi') : t('aşıldı'), false, { class: c.ok === false ? 'bad' : '' }));
 }
 
 function resultNodes(R, { h, f, tbl, td, title }) {
@@ -284,9 +284,9 @@ export function msReport(D, R) {
     R.motors.map((m) => [m.name, f(m.md.Pn, 1), f(m.md.Sin, 1), f(m.md.kst, 2), f(m.md.SLR, 1), f(m.md.cosst, 2), toOut(m.md.methodLabel)]), { pt: 7.3 });
   const rows = [...R.cases, ...(R.sequence?.steps || [])].map((c) => {
     const wm = c.motorsAt.reduce((w, m) => (m.dip != null && (w == null || m.dip > w.dip) ? m : w), null);
-    return [c.kind === 'step' ? tOut('Sıralı {label}', { label: c.label }) : c.label, f(wm?.dip, 1), f(wm?.Ust, 1), c.worstBus ? `${c.worstBus.name} ${f(c.worstBus.dip, 1)}` : '—', !c.converged ? tOut('YAKINSAMADI') : c.ok ? tOut('uygun') : c.ok === null ? tOut('Denetlenemedi') : tOut('aşıldı')];
+    return [c.kind === 'step' ? tOut('Sıralı {label}', { label: c.label }) : c.label, f(wm?.dip, 1), f(wm?.Ust, 1), c.worstBus ? `${c.worstBus.name} ${f(c.worstBus.dip, 1)}` : '—', !c.converged ? tOut('YAKINSAMADI') : c.ok ? tOut('uygun') : c.ok === null ? tOut('Kontrol edilemedi') : tOut('aşıldı')];
   });
   if (rows.length) D.table([{ t: tOut('Durum'), w: 40 }, { t: tOut('Motor çökme %'), w: 13, align: 'right' }, { t: 'U %Un', w: 10, align: 'right' }, { t: tOut('En kötü bara %'), w: 22, align: 'right' }, { t: tOut('Sonuç'), w: 15 }], rows, { pt: 7.3 });
-  for (const i of R.issues.filter((x) => x.severity !== 'info')) D.para(`${i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Denetlenemedi') : tOut('Uyarı')}: ${toOut(i.text)}`, 7.8);
+  for (const i of R.issues.filter((x) => x.severity !== 'info')) D.para(`${i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Kontrol edilemedi') : tOut('Uyarı')}: ${toOut(i.text)}`, 7.8);
   D.para(tOut('Kaynaklar: {refs}.', { refs: [REFS.guide, REFS.slr, REFS.gen, REFS.lf].join('; ') }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }

@@ -270,7 +270,7 @@ export function storeyDialog(m, H = getHost()) {
       h('div', { class: 'row', style: 'flex-wrap:wrap' }, ...checks.map(({ cb, c }) => h('label', { class: 'chk' }, cb, `${c.label} (${c.layer})`))),
       h('label', { class: 'chk' }, only, t('Yalnız bu kata bağlı elemanlar (kesiti geçen diğer katların elemanları hariç)')),
       h('label', { class: 'chk' }, labels, t('Mahal adı ve alanı yazılsın (IFC-MAHAL)')),
-      h('label', { class: 'chk' }, rooms, t('Mahaller oda modeli olarak verilsin (RADYOZITE, ARMOTO … görür; ODAUF / ODAYUZEY çizimde ODA yoksa)')),
+      h('label', { class: 'chk' }, rooms, t('Mahaller oda modeli olarak verilsin (RADYOZITE, ARMYERLES … görür; ODAUF / ODAYUZEY çizimde ODA yoksa)')),
       h('label', { class: 'chk' }, show3d, t('3B görünümde referans model gösterilsin (IFC-3B katmanı)')),
       h('p', { class: 'note' }, tn('Altlık kilitli IFC-* katmanlarına yazılır; aynı katın kesiti yeniden alınırsa eskisinin yerine geçer. Ölçek: 1 m = {v} çizim birimi.', k0, { v: fmtN(k0, 3) })),
       h('div', { class: 'actions' },

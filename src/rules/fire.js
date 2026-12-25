@@ -27,7 +27,7 @@ export const FIRE_CODES = {
   'YANGIN.KABLO': { severity: 'error', title: t('Güvenlik servisi devresinde yangına dayanıklı kablo / bara sınıfı yok'), clause: t('IEC 60364-5-56:2018 md. 560.8 (güvenlik servisi devreleri yangında çalışmayı sürdürmeli); proje kuralı (ext.fire)'), fix: t('Devre satırında yangın dayanım sınıfını girin (ör. PH90, E30) ya da yangına dayanıklı kablo / bara kanalı seçin') },
   'YANGIN.SINIF': { severity: 'error', title: t('Yangın dayanım süresi proje kuralının altında'), clause: t('Proje kuralı (ext.fire; yürürlükteki yangın yönetmeliği maddesi kullanıcıca girilir)'), fix: t('Daha uzun dayanım süreli kablo / sistem seçin (YANGINKURAL penceresindeki gereksinime bakın)') },
   'YANGIN.SISTEM': { severity: 'warning', title: t('Proje sistem (E) fonksiyon dayanımı istiyor, yalnız kablo sınıfı var'), clause: t('DIN 4102-12 (sistem fonksiyon dayanımı E30/E60/E90); proje kuralı'), fix: t('Kablo taşıyıcı sistemiyle birlikte sınanmış E sınıfı sistem seçin ya da kuralı güncelleyin') },
-  'YANGIN.DU': { severity: 'warning', title: t('Yangın bölgesinde sıcak iletkenle gerilim düşümü sınırı aşıyor'), clause: t('SIMARIS/EPLAN araştırması §5.3 S13 yaklaşımı; sınır proje kuralı (ext.fire.duMax)'), fix: t('Kesiti büyütün ya da yangın bölgesindeki uzunluğu (Lfire) azaltın') },
+  'YANGIN.DU': { severity: 'warning', title: t('Yangın bölgesinde sıcak iletkenle gerilim düşümü sınırı aşıyor'), clause: t('VoltCAD proje kuralı: yangın kablosu gerilim düşümü sınırı (proje ayarından değiştirilir)'), fix: t('Kesiti büyütün ya da yangın bölgesindeki uzunluğu (Lfire) azaltın') },
 };
 
 /** Güvenlik servisi kategorileri ve açıklamada aranan anahtar kelimeler (Türkçe karakterler katlanmış) */

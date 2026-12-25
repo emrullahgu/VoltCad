@@ -1,14 +1,14 @@
 {
   "Yerinde düzenleme şimdilik yalnız R2000 (AC1015) başlığıyla sınanmıştır": "لم يُختبر التحرير الموضعي حتى الآن إلا مع ترويسة R2000 (AC1015)",
-  "Tutamaç bulunamadı: {h}": "لم يتم العثور على المعرّف (Handle): {h}",
+  "Nesne kimliği (handle) bulunamadı: {h}": "لم يتم العثور على المعرّف (Handle): {h}",
   "Nesne türü çözülemedi, başvuruları değiştirilemez: {h}": "تعذّر فك ترميز نوع الكائن، ولا يمكن تغيير مراجعه: {h}",
   "Başvuru alanı yok: {key}": "لا يوجد حقل مرجع بهذا الاسم: {key}",
-  "{h} tutamaçlı nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "يتعذّر إعادة ترميز الكائن ذي المعرّف {h} بأمان (التعريف لا يعيد إنتاج البتات الخام بدقة)؛ تم رفض التعديل",
+  "{h} kimlikli (handle) nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "يتعذّر إعادة ترميز الكائن ذي المعرّف {h} بأمان (التعريف لا يعيد إنتاج البتات الخام بدقة)؛ تم رفض التعديل",
   "Zincirde çözülemeyen varlık: {h}": "كيان تعذّر فك ترميزه في السلسلة: {h}",
   "Son varlık çözülemiyor; ekleme yapılamadı": "يتعذّر فك ترميز الكيان الأخير؛ لم تتم أي إضافة",
   "Katman tutamacı belirlenemedi": "تعذّر تحديد معرّف الطبقة",
   "Varlık çözülemedi: {h}": "تعذّر فك ترميز الكيان: {h}",
-  "{h}: tepkisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu PoC'de yok": "{h}: حذف الكائنات التي لها مفاعلات (reactors) أو قاموس امتداد أو كيانات فرعية غير مشمول في إثبات المفهوم (PoC) هذا",
+  "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}: حذف الكائنات التي لها مفاعلات (reactors) أو قاموس امتداد أو كيانات فرعية غير متاح في هذا الإصدار",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "تتم قراءة الحاوية/كتابتها؛ حقول الترويسة تتبع فرع R2000، ولم يُختبر التحرير",
   "Değiştir/ekle/sil; değişmeyen nesneler bayt bayt aynı": "تعديل/إضافة/حذف؛ تبقى الكائنات غير المعدّلة مطابقة بايتاً ببايت",
   "Kap okunur/yazılır; nesne düzenleyicisi (R2004 nesne başlığı) yazılmadı, örnek dosya yok": "تتم قراءة الحاوية/كتابتها؛ لم يُكتب محرّر الكائنات (ترويسة كائنات R2004) بعد، ولا يوجد ملف نموذجي",
@@ -34,5 +34,5 @@
   "{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı": "{h} ليس سجل كتلة (BLOCK_HEADER)؛ لم تتم أي إضافة",
   "Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi": "تعذّر تحديد فضاء الورق النشط من الترويسة؛ تم رفض الإضافة إلى فضاء الورق",
   "{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi": "الكيان {h} لا ينتمي إلى سجل الكتلة {b} (مالكه {o})؛ تم رفض الحذف",
-  "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu PoC'de yok": "{h}: تحتوي الكتلة المالكة له على جدول ترتيب الرسم (ACAD_SORTENTS)؛ الحذف غير مشمول في إثبات المفهوم (PoC) هذا"
+  "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu sürümde yok": "{h}: تحتوي الكتلة المالكة له على جدول ترتيب الرسم (ACAD_SORTENTS)؛ الحذف غير متاح في هذا الإصدار"
 }

@@ -5,7 +5,7 @@
   "Değer girilmedi: dizi açısı (0 yazılabilir)": "Valore non inserito: angolo della serie (0 è ammesso)",
   "Değer girilmedi: {alanlar}": "Valore non inserito: {alanlar}",
   "Eksik ölçüm": "Misura incompleta",
-  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "VERIFICA NON ESEGUITA — inserire i valori nei campi vuoti (0 è ammesso)",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "NON VERIFICABILE — inserire i valori nei campi vuoti (0 è ammesso)",
   "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "Nessun oggetto della selezione è misurabile in questo modo: nessuna riga aggiunta",
   "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "Perdita di potenza totale non inserita: inserire P [W] (0 è ammesso)",
   "Yine de yaz": "Scrivi comunque",
@@ -22,8 +22,8 @@
     "other": "{n} oggetti non sono stati misurati o non sono stati trovati nel disegno e non sono inclusi nel totale. Scrivere comunque la quantità {qty}?"
   },
   "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
-    "one": "{n} quota non verificata: lo standard non definisce uno stile di quota",
-    "other": "{n} quote non verificate: lo standard non definisce uno stile di quota"
+    "one": "{n} quota non verificabile: lo standard non definisce uno stile di quota",
+    "other": "{n} quote non verificabili: lo standard non definisce uno stile di quota"
   },
   "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "Impossibile conservare il progetto dei quadri su questo dispositivo (memoria piena). Salvare il disegno come .vcad per non perderlo.",
   "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "Il quadro \"{name}\" non è nel progetto; la sezione richiesta non è stata scritta",

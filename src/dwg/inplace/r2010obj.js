@@ -203,7 +203,7 @@ export function readRefs(b, fromBit, n, own, limitBit) {
   const r = new BitReader(b, fromBit); const out = [];
   for (let i = 0; i < n; i++) {
     const s = r.pos; const h = r.H();
-    if (r.pos > limitBit) throw err(N_('Tutamaç akışı taştı'));
+    if (r.pos > limitBit) throw err(N_('Nesne kimliği (handle) akışı taştı'));
     out.push({ code: h.code, value: h.value, abs: absRef(h.code, h.value, own), bits: [s, r.pos] });
   }
   return { refs: out, pos: r.pos };

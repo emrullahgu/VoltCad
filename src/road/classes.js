@@ -286,7 +286,7 @@ export function checkClass(rules, cls, values = {}, { edition, yuzTanima, kosull
 }
 
 function appendRuleWarnings(rules, edition, warnings) {
-  if (!rules?.verified) warnings.push(t('Kural tablosu doğrulanmamış (src/rules/en13201-2.json “dogrulandi”: false)'));
+  if (!rules?.verified) warnings.push(t('Kural tablosu doğrulanmamış'));
   const e = rules?.editions?.[edition];
   if (e?.draft) warnings.push(t('{ed} taslaktır, son EN değildir', { ed: e.name }));
 }
@@ -325,7 +325,7 @@ export function selectClass(rules, family, choices = {}) {
   if (missing.length) warnings.push(t('Seçilmeyen parametreler: {keys}', { keys: missing.join(', ') }));
   if (nullW.length) warnings.push(t('Ağırlık (vw) girilmemiş: {keys}; sınıf “–”', { keys: nullW.join(', ') }));
   if (w.base == null) warnings.push(t('Eksik alan: {key}', { key: `secim.aileler.${family}.taban` }));
-  if (!rules.wizard.verified) warnings.push(t('Seçim tablosu doğrulanmamış (src/rules/en13201-2.json “secim.dogrulandi”: false)'));
+  if (!rules.wizard.verified) warnings.push(t('Seçim tablosu doğrulanmamış'));
   if (missing.length || nullW.length || w.base == null) return { family, cls: null, vws: null, raw: null, missing, warnings };
   vws = Math.round(vws * 1e9) / 1e9;
   const raw = w.base - vws;
@@ -422,7 +422,7 @@ export function normalizeTedasProfile(json = TEDAS_JSON) {
 export const DEFAULT_TEDAS_PROFILE = normalizeTedasProfile(TEDAS_JSON);
 
 function profileWarnings(profile, warnings) {
-  if (!profile?.verified) warnings.push(t('TEDAŞ profili doğrulanmamış (src/rules/tedas-yol-2022.json “dogrulandi”: false)'));
+  if (!profile?.verified) warnings.push(t('TEDAŞ profili doğrulanmamış'));
 }
 
 /** TEDAŞ Çizelge 2 satırının sınıfı */
@@ -454,7 +454,7 @@ export function junctionClass(profile, incoming = []) {
     else { warnings.push(t('{cls} için eşdeğer C sınıfı tanımlı değil; giriş yok sayıldı', { cls: name })); continue; }
     if (best == null || c < best) { best = c; from = name; }
   }
-  if (!profile?.junction?.verified) warnings.push(t('Kavşak kuralı doğrulanmamış (src/rules/tedas-yol-2022.json “kavsak.dogrulandi”: false)'));
+  if (!profile?.junction?.verified) warnings.push(t('Kavşak kuralı doğrulanmamış'));
   profileWarnings(profile, warnings);
   if (best == null) return { cls: null, from: null, warnings };
   const want = best - (profile?.junction?.step || 0);

@@ -262,7 +262,7 @@ async function showBudget() {
       h('table', {}, ...rows),
       D?.profile?.suggestDesktop ? h('p', {}, t('Bu çizim bu cihaz için büyük: görüntüleme ve ölçme için uygundur, düzenleme ve ağır hesaplar için masaüstü sürümü önerilir.')) : null,
       D?.profile?.avoid3d ? h('p', { class: 'muted' }, t('Düşük bellek profilinde tuval çözünürlüğü sınırlanır; 3B görünüm ve ışık/ağ hesapları belleği hızla artırır.')) : null,
-      h('p', { class: 'muted' }, t('Katsayılar ampiriktir; gerçek cihaz ölçümleri docs/features/mobil.md dosyasında toplanır. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.')),
+      h('p', { class: 'muted' }, t('Katsayılar ampiriktir. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.')),
       h('label', {}, t('Cihaz modeli (isteğe bağlı, yalnız ölçüm satırı için)'), devName),
       out, msg,
       h('div', { class: 'actions' },

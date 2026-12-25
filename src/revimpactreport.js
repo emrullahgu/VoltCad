@@ -141,6 +141,6 @@ export async function buildRevImpactPdf(imp, meta = {}) {
       for (const r of c.reasons) D.para(`• ${toOut(r.text)}`, 8, { indent: 3, gap: 0.6 });
     }
   }
-  D.para(tOut('Bu rapor iki revizyonun çizim, pano cetveli ve metraj verisini karşılaştırır; hesapları yeniden yapmaz, hangi hesabın yenilenmesi gerektiğini gösterir. Eşleme pano adı ve devre numarasıyla yapılır. Ayrıntı: VoltCAD belgeleri, docs/features/revimpact.md.'), 7.5, { color: MUTED });
+  D.para(tOut('Bu rapor iki revizyonun çizim, pano cetveli ve metraj verisini karşılaştırır; hesapları yeniden yapmaz, hangi hesabın yenilenmesi gerektiğini gösterir. Eşleme pano adı ve devre numarasıyla yapılır.'), 7.5, { color: MUTED });
   return D.build();
 }

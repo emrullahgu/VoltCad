@@ -23,7 +23,7 @@
   "Ik alt sınırı U0/Ze (devre başı)": "Dolna granica Ik: U0/Ze (początek obwodu)",
   "En büyük kısa devre akımı bilinmiyor (yalnız Ze girilmiş): panoda Ik3 ya da kaynak / trafo verileri girilmeli": "Maksymalny prąd zwarciowy nieznany (wprowadzono tylko Ze): wprowadź Ik3 lub dane źródła / transformatora w rozdzielnicy",
   "Kompakt şalterin Ii ayarı anma akımından küçük: A olarak girilmeli (kat değil)": "Nastawa Ii wyłącznika kompaktowego jest mniejsza od prądu znamionowego: wprowadź ją w A (nie jako krotność)",
-  "UYGUN (MCCB)": "SPEŁNIA (MCCB)",
+  "UYGUN (MCCB)": "ZGODNE (MCCB)",
   "kaba değer": "wartość przybliżona",
   "Kompakt şalterin (IEC 60947-2, 125 A üstü) ani açma ayarı Ii (A), ±%20 tolerans; boş: 10·In kabul edilir": "Nastawa wyzwolenia bezzwłocznego Ii (A) wyłącznika kompaktowego (IEC 60947-2, powyżej 125 A), tolerancja ±20%; puste: przyjęto 10·In",
   "Besleme koruması tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2)": "Rodzaj zabezpieczenia linii zasilającej: powyżej 125 A zawsze wyłącznik kompaktowy (IEC 60947-2)",

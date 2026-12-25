@@ -487,7 +487,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
 const nf = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
 const kA = (v) => nf(v == null ? null : v / 1000, 3);
 const noSrc = (inf, v) => (inf && v == null ? tOut('kaynak verisi yok') : kA(v)); // S"kQ yok: en büyük akım hesaplanamaz
-const SEV_TR = () => ({ error: tOut('Hata'), warn: tOut('Uyarı'), unchecked: tOut('Denetlenemedi'), info: tOut('Bilgi') });
+const SEV_TR = () => ({ error: tOut('Hata'), warn: tOut('Uyarı'), unchecked: tOut('Kontrol edilemedi'), info: tOut('Bilgi') });
 /** Kısa devre listesi (';' ayraçlı, UTF-8 BOM; akımlar kA, empedanslar mΩ) */
 export function scCsv(M, R = scAnalyze(M)) {
   const S = R.settings;

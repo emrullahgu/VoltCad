@@ -33,13 +33,13 @@ export const EARTH_VERSION = 1;
 export const EARTH_REFS = {
   prot: t('IEC 60364-4-41:2005 411.3.1.1 (sınıf I donanımın açıktaki iletken bölümleri koruma iletkenine bağlanır); IEC 61730-1 modül koruma sınıfı'),
   bond: t('IEC 62548-1:2023 dizi topraklama / eşpotansiyel bağlama karar akışı (madde no. doğrulanmalı); IEC 60364-7-712:2017 712.54'),
-  lps: t('IEC 62305-3:2010 6.2 yıldırım eşpotansiyel bağlaması, 6.3 ayırma mesafesi (src/lightning.js, src/pv/spd.js)'),
+  lps: t('IEC 62305-3:2010 6.2 yıldırım eşpotansiyel bağlaması, 6.3 ayırma mesafesi'),
   size: t('IEC 62305-3:2010 Tablo 8 / Tablo 9 en küçük bağlama kesitleri (Cu 16 / 6, Al 25 / 10, Fe 50 / 16 mm² — doğrulanmalı); IEC 62548-1 bağlama iletkeni ≥ 6 mm² Cu (doğrulanmalı)'),
   fe: t('IEC 62548-1:2023 işlevsel topraklama ve FE iletkeni koruması (madde no. doğrulanmalı); IEC 62109-2:2011 evirici yalıtımı'),
   iso: t('IEC 62548-1:2023 / IEC 62109-2:2011 dizi yalıtım direnci ölçümü ve toprak arızası uyarısı (madde no. doğrulanmalı)'),
   rcd: t('IEC 60364-7-712:2017 712.531.3.101 (B tipi KAK ya da evirici beyanı — doğrulanmalı)'),
   tt: 'IEC 60364-4-41:2005 411.5.3: RA · IΔn ≤ 50 V',
-  mv: t('EN 50522:2010 6.2 / TR Topraklamalar Yönetmeliği — UTp(tf) proje topraklama yönteminden (src/earthing/method.js, TOPRAKYONTEM)'),
+  mv: t('EN 50522:2010 6.2 / TR Topraklamalar Yönetmeliği — UTp(tf) proje topraklama yönteminden (TOPRAKYONTEM)'),
 };
 
 /** Malzemeye göre en küçük bağlama kesiti [mm²]: {lightning: yıldırım akımı taşıyan, bonding: öteki eşpotansiyel} — doğrulanmalı */

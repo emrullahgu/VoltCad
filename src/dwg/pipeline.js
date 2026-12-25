@@ -76,7 +76,7 @@ export function prepNotes(prep) {
   const n = [];
   if (!prep) return n;
   const hm = Object.entries(prep.handleMap || {});
-  if (hm.length) n.push(dwgMsg(N_('LibreDWG sabit tutamaç çakışması için yeniden numaralandı: {list}'), { list: hm.map(([a, b]) => `${a}→${b}`).join(', ') }));
+  if (hm.length) n.push(dwgMsg(N_('LibreDWG sabit nesne kimliği (handle) çakışması için yeniden numaralandı: {list}'), { list: hm.map(([a, b]) => `${a}→${b}`).join(', ') }));
   const dr = Object.entries(prep.droppedObjects || {});
   if (dr.length) n.push(dwgMsg(N_('R2000\'de karşılığı olmayan nesneler çıkarıldı: {list}'), { list: dr.map(([t, c]) => `${t} ×${c}`).join(', ') }));
   if (prep.arcDims) n.push(dwgMsg(N_('{n} yay uzunluğu ölçüsü blok eklemesi olarak yazıldı'), { n: prep.arcDims }));
@@ -144,7 +144,7 @@ export function writeDwgFromDxf(dxfText, { lib, fork = null, backend = 'auto', d
       if (backend === 'wasm') throw err;
       notes.push(dwgMsg(N_('Çatal WASM yazamadı ({err}); yerleşik JS yazıcıya geçildi'), { err: err.message }));
     }
-  } else if (backend === 'wasm') throw new Error(N_('Çatal LibreDWG yazma WASM\'ı (public/wasm/libredwg-write.*) bulunamadı'));
+  } else if (backend === 'wasm') throw new Error(N_('Çatal LibreDWG yazma WASM\'ı bulunamadı'));
   if (!bytes) { const P = parseDxfPairs(dxfText); if (fixChains(P)) scan = scanDxf(serializeDxfPairs(P)); const r = dxfToDwgR2000(scan); bytes = r.bytes; report = r.report; writer = 'js-r2000'; }
   try { notes.push(...r2000LossNotes(dxfText, { native, rgbLeft: native ? rgbLeft : 0 })); } catch { /* sayım yapılamadı: kayıt sürer */ }
   const exp = expectedFromDxf(scan, { native });

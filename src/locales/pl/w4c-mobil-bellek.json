@@ -38,7 +38,7 @@
   "Bellek bütçesi": "Budżet pamięci",
   "Bu çizim bu cihaz için büyük: görüntüleme ve ölçme için uygundur, düzenleme ve ağır hesaplar için masaüstü sürümü önerilir.": "Ten rysunek jest duży dla tego urządzenia: nadaje się do wyświetlania i pomiarów; do edycji i wymagających obliczeń zalecana jest wersja stacjonarna.",
   "Düşük bellek profilinde tuval çözünürlüğü sınırlanır; 3B görünüm ve ışık/ağ hesapları belleği hızla artırır.": "Profil niskiego zużycia pamięci ogranicza rozdzielczość obszaru rysowania; widok 3D oraz obliczenia oświetleniowe/sieciowe szybko zwiększają zużycie pamięci.",
-  "Katsayılar ampiriktir; gerçek cihaz ölçümleri docs/features/mobil.md dosyasında toplanır. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "Współczynniki są empiryczne; pomiary na rzeczywistych urządzeniach są zbierane w pliku docs/features/mobil.md. Wiersz pomiaru trafia do schowka tylko wtedy, gdy go skopiujesz, i nigdzie nie jest wysyłany.",
+  "Katsayılar ampiriktir. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "Współczynniki są empiryczne. Wiersz pomiaru trafia do schowka tylko wtedy, gdy go skopiujesz, i nigdzie nie jest wysyłany.",
   "Cihaz modeli (isteğe bağlı, yalnız ölçüm satırı için)": "Model urządzenia (opcjonalnie, tylko dla wiersza pomiaru)",
   "Ölçüm satırı panoya kopyalandı": "Skopiowano wiersz pomiaru do schowka",
   "Pano kullanılamadı; metni seçip kopyalayın": "Schowek jest niedostępny; zaznacz tekst i skopiuj go",

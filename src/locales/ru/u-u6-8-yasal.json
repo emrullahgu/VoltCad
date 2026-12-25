@@ -29,7 +29,7 @@
   "Bu cihazdaki bütün kabul, okuma ve rıza kayıtları silinecek. Satın alma ya da hesap açarken metinler yeniden sorulur. Bu işlem geri alınamaz.": "Все записи о принятии, прочтении и согласии на этом устройстве будут удалены. При покупке или создании учётной записи тексты будут запрошены снова. Это действие нельзя отменить.",
   "Yasal kayıtlar silindi": "Юридические записи удалены",
   "Kayıtları sil": "Удалить записи",
-  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz (node tools/build-legal.mjs --release).": "Юридические тексты являются проектами или неполны: реальные продажи невозможны (node tools/build-legal.mjs --release).",
+  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz.": "Юридические тексты являются проектами или неполны: реальные продажи невозможны.",
   "Onayla ve ödemeye geç": "Подтвердить и перейти к оплате",
   "Onayla ve devam et": "Подтвердить и продолжить",
   "Okudum: {title}": "Прочитано: {title}",

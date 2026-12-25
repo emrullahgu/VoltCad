@@ -269,7 +269,7 @@ function optionNodes(d, rebuild) {
   ];
 }
 
-const NOTE = N_('Ön tasarım denetimi: {std} ve {inst} esas alınmıştır; madde numaraları ve çarpanlar lisanslı metinden doğrulanmalıdır. Voc,maks en düşük ortam sıcaklığında (hücre ≈ ortam), Vmp,min NOCT bağıntısıyla en yüksek hücre sıcaklığında hesaplanır. ISC MAX = K_I·ISC STC (K_I ≥ 1,25). Ters akım ölçütünde Np paralel string sayısıdır. Gölge, uyumsuzluk, kablo gerilim düşümü ve DC koruma seçimi bu hesabın dışındadır (Dalga 2e-7 / 3). Örnek (jenerik) kayıtlar kurgusaldır; gerçek ürün verisi kullanın.');
+const NOTE = N_('Ön tasarım denetimi: {std} ve {inst} esas alınmıştır; madde numaraları ve çarpanlar lisanslı metinden doğrulanmalıdır. Voc,maks en düşük ortam sıcaklığında (hücre ≈ ortam), Vmp,min NOCT bağıntısıyla en yüksek hücre sıcaklığında hesaplanır. ISC MAX = K_I·ISC STC (K_I ≥ 1,25). Ters akım ölçütünde Np paralel string sayısıdır. Gölge, uyumsuzluk, kablo gerilim düşümü ve DC koruma seçimi bu hesabın dışındadır. Örnek (jenerik) kayıtlar kurgusaldır; gerçek ürün verisi kullanın.');
 const NOTE_P = { std: REFS.std, inst: REFS.inst };
 
 // ---------------- Hesap sekmesi, komutlar, menü, dosya açma ----------------

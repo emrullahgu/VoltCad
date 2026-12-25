@@ -32,7 +32,7 @@
     { "field": "clause", "header": "Kaynak madde", "w": 34 }
   ],
   "notes": [
-    "Test periyotları ve madde numaraları programdaki EN 50172 profilindendir ve kullanıcı doğrulamalıdır (bkz. 'Özerklik ve test profili' raporu).",
+    "Test periyotları ve madde numaraları programdaki EN 50172 profilindendir ve kullanıcı doğrulamalıdır (bkz. 'Çalışma süresi ve test profili' raporu).",
     "Yıllık tam süre testinin yapıldığı ay aylık işlev testi ayrıca yazılmaz. Tam süre testinden sonra akülerin yeniden dolması için bina kullanımı planlanmalıdır."
   ],
   "empty": "Test çizelgesi yok — ACILBELGE ile başlangıç tarihi girin",

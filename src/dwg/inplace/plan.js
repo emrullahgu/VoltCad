@@ -198,7 +198,7 @@ export function planInplace(doc, snap) {
   if (!snap || snap.v !== PLAN_VERSION) { R(N_('çizim DWG\'den açılmadı ya da açılış görüntüsü yok')); return { ok: false, ops, reasons, newItems }; }
   let rest = null; try { rest = docRestSig(doc); } catch { /* imza alınamadı: değişmiş say */ }
   if (rest !== snap.rest) R(N_('katman, blok, pafta, stil ya da başlık değişikliği var (yerinde kayıt yalnız model uzayı varlıklarını kapsar)'));
-  if (snap.ambiguous) R(N_('çizimde tutamaçsız ya da aynı tutamaçlı varlıklar var; DWG nesneleriyle güvenle eşlenemiyor'));
+  if (snap.ambiguous) R(N_('çizimde nesne kimliği (handle) olmayan ya da aynı kimlikli varlıklar var; DWG nesneleriyle güvenle eşlenemiyor'));
   const seen = new Set(); const now = []; // now: var olan varlıkların geçerli sırası
   let unsupported = 0, moved = false;
   const left = orderedIds(doc).reduce((n, id) => { const h = normHandle(doc.items.get(id)?.e?.handle); return h && snap.ents.has(h) ? n + 1 : n; }, 0);

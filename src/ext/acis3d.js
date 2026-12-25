@@ -73,7 +73,7 @@ registerReportSource('acis', {
   label: t('ACIS katıları ve POLYFACE ağları'),
   fields: FIELDS,
   rows: (ctx) => scanDocAcis(ctx?.doc || getHost()?.modelDoc || getHost()?.doc, tessOpts()).rows,
-  note: t('Spline/NURBS yüzeyler çizilmez, "Desteklenmeyen" sütununda sayılır (docs/features/acis3d.md).'),
+  note: t('Spline/NURBS yüzeyler çizilmez, "Desteklenmeyen" sütununda sayılır.'),
 });
 
 function showReport() {

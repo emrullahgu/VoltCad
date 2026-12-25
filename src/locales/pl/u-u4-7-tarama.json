@@ -14,7 +14,7 @@
   "Desen adı (SOLID, _USER, ANSI31 …) <{v}>:": "Nazwa wzoru (SOLID, _USER, ANSI31 …) <{v}>:",
   "Desen ölçeği <{v}>:": "Skala wzoru <{v}>:",
   "Desen açısı (°) <{v}>:": "Kąt wzoru (°) <{v}>:",
-  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "KRESKOWANIE [{s}] — obwiednie: {n}; kliknij punkt wewnętrzny lub wybierz zamknięty obiekt; Enter: zastosuj · DE=Wzór PL=Paleta OL=Skala AC=Kąt G=Cofnij{hint}",
+  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "KRESKOWANIE [{s}] — obwiednie: {n}; kliknij punkt wewnętrzny lub wybierz zamknięty obiekt; Enter: zastosuj · P=Wzór PL=Paleta SC=Skala AN=Kąt U=Cofnij{hint}",
   "Tarama oluşturulamadı": "Nie można utworzyć kreskowania",
   "Seçili {n} taramaya uygula": {
     "one": "Zastosuj do {n} wybranego kreskowania",

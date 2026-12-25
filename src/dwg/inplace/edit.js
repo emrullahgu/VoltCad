@@ -133,7 +133,7 @@ export class InplaceR2000 {
   }
   open(h) {
     const rec = this.rec(h);
-    if (!rec) throw new Error(msg(N_('Tutamaç bulunamadı: {h}'), { h: hex(h) }));
+    if (!rec) throw new Error(msg(N_('Nesne kimliği (handle) bulunamadı: {h}'), { h: hex(h) }));
     const p = parseRecord(rec, 0);
     const isEntity = p.type >= 500 ? !!this.doc.classes[p.type]?.entity : ENTITY_TYPES.has(p.type);
     return openRecord(rec, typeKey(this.doc, p.type), h, { isEntity });
@@ -170,7 +170,7 @@ export class InplaceR2000 {
   /** Veri alanlarını değiştir (yalnız tanım ham bitleri birebir üretiyorsa) */
   modify(h, mutate) {
     const info = this.open(h);
-    if (!dataRoundTrips(info)) throw new Error(msg(N_('{h} tutamaçlı nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi'), { h: hex(h) }));
+    if (!dataRoundTrips(info)) throw new Error(msg(N_('{h} kimlikli (handle) nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi'), { h: hex(h) }));
     const o = structuredClone(info.o);
     mutate(o);
     const { w, rlPos } = encodeData(info, o);
@@ -301,10 +301,10 @@ export class InplaceR2000 {
   deleteEntity(h, { block } = {}) {
     const e = this.open(h);
     if (!e.o || e.spec?.kind !== 'entity') throw new Error(msg(N_('Varlık çözülemedi: {h}'), { h: hex(h) }));
-    if (e.o.numReactors || e.o.xdic || e.o.firstVertex || e.o.firstAttrib || e.o.seqend) throw new Error(msg(N_('{h}: tepkisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu PoC\'de yok'), { h: hex(h) }));
+    if (e.o.numReactors || e.o.xdic || e.o.firstVertex || e.o.firstAttrib || e.o.seqend) throw new Error(msg(N_('{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok'), { h: hex(h) }));
     const owner = this.ownerBlock(e);
     if (block != null && block !== owner) throw new Error(msg(N_('{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi'), { h: hex(h), b: hex(block), o: hex(owner) }));
-    if (this.hasSortents(owner)) throw new Error(msg(N_('{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu PoC\'de yok'), { h: hex(h) }));
+    if (this.hasSortents(owner)) throw new Error(msg(N_('{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu sürümde yok'), { h: hex(h) }));
     const prev = e.o.nolinks ? h - 1 : e.o.prev; const next = e.o.nolinks ? h + 1 : e.o.next;
     const bh = this.open(owner);
     this.atomic(() => {

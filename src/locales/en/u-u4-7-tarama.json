@@ -12,7 +12,7 @@
   "Desen adı (SOLID, _USER, ANSI31 …) <{v}>:": "Pattern name (SOLID, _USER, ANSI31 …) <{v}>:",
   "Desen ölçeği <{v}>:": "Pattern scale <{v}>:",
   "Desen açısı (°) <{v}>:": "Pattern angle (°) <{v}>:",
-  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "HATCH [{s}] — {n} boundaries; click an internal point or select a closed object; Enter: apply · DE=Pattern PL=Palette OL=Scale AC=Angle G=Undo{hint}",
+  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "HATCH [{s}] — {n} boundaries; click an internal point or select a closed object; Enter: apply · P=Pattern PL=Palette SC=Scale AN=Angle U=Undo{hint}",
   "Tarama oluşturulamadı": "Could not create the hatch",
   "Seçili {n} taramaya uygula": {
     "one": "Apply to {n} selected hatch",

@@ -88,7 +88,7 @@ const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '—' : (+v).
 const kA = (v, d = 2) => (v == null ? '—' : nf(v / 1000, d));
 const noSrc = (inf, v, d = 2) => (inf && v == null ? t('kaynak verisi yok') : kA(v, d)); // S"kQ yok: en büyük akım hesaplanamaz
 const unkCount = (R) => (R.counts.unchecked ? ` · ${tn('{n} denetlenemedi', R.counts.unchecked)}` : '');
-const SEV = { error: [t('Hata'), 'var(--danger)'], warn: [t('Uyarı'), 'var(--warn)'], unchecked: [t('Denetlenemedi'), 'var(--unchecked)'], info: [t('Bilgi'), 'var(--muted)'] };
+const SEV = { error: [t('Hata'), 'var(--danger)'], warn: [t('Uyarı'), 'var(--warn)'], unchecked: [t('Kontrol edilemedi'), 'var(--unchecked)'], info: [t('Bilgi'), 'var(--muted)'] };
 
 // ---------------- sekme ----------------
 let panelEl = null, timer = 0;
@@ -287,6 +287,6 @@ registerReportSection((D, ctx = {}) => {
   ], 8.5, 34);
   D.table([{ t: tOut('Bara'), w: 16 }, { t: 'I"k3 max kA', w: 11, align: 'right' }, { t: 'ip kA', w: 9, align: 'right' }, { t: 'I"k1 max kA', w: 11, align: 'right' }, { t: 'I"k3 min kA', w: 11, align: 'right' }, { t: 'I"k1 min kA', w: 11, align: 'right' }, { t: tOut('Belirleyici mod'), w: 31 }],
     R.buses.filter((b) => b.energizedIn.length).map((b) => [b.name, b.infinite && b.Ik3max == null ? tOut('kaynak verisi yok') : f(b.Ik3max), f(b.ipmax), f(b.Ik1max), f(b.Ik3min), f(b.Ik1min, 3), `${mn(b.Ik3maxMode)} / ${mn(b.Ik1minMode ?? b.Ik3minMode)}`]), { pt: 7.2 });
-  for (const i of R.issues.filter((x) => x.severity === 'unchecked').slice(0, 20)) D.para(`${tOut('Denetlenemedi')}: ${toOut(i.text)}`, 7.8);
+  for (const i of R.issues.filter((x) => x.severity === 'unchecked').slice(0, 20)) D.para(`${tOut('Kontrol edilemedi')}: ${toOut(i.text)}`, 7.8);
   for (const i of R.issues.filter((x) => x.severity === 'error')) ctx.issues?.push?.(tOut('Kısa devre: {text}', { text: toOut(i.text) }));
 });

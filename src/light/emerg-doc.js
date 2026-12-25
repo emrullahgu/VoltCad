@@ -146,7 +146,7 @@ export function batterySizing(o = {}, en = DEFAULT_EN50172) {
   const DoD = num(o.DoD) > 0 ? +o.DoD : num(a.DoD) || 0.8;
   const aging = num(o.aging) >= 1 ? +o.aging : num(a.yaslanma) || 1.25;
   if (!(P >= 0)) throw new Error(t('Acil yük gücü ≥ 0 olmalı'));
-  if (!(tMin > 0)) throw new Error(t('Özerklik süresi > 0 olmalı'));
+  if (!(tMin > 0)) throw new Error(t('Çalışma süresi > 0 olmalı'));
   if (!(U > 0)) throw new Error(t('Akü gerilimi > 0 olmalı'));
   if (!(eta > 0 && eta <= 1) || !(DoD > 0 && DoD <= 1)) throw new Error(t('η ve DoD 0 < x ≤ 1 olmalı'));
   const Wh = (P * tMin) / 60;
@@ -277,8 +277,8 @@ export function profileRows({ en = DEFAULT_EN50172, tr = DEFAULT_TR, use = 'gene
   const push = (group, param, value, madde, verified) => rows.push({ group, param, value: str(value), madde: str(madde), verified: yes(verified) });
   push(tOut('Profiller'), tOut('EN 50172 profili'), en?.surum, en?.kaynak_madde, en?.kullanici_dogruladi);
   push(tOut('Profiller'), tOut('TR yangın yönetmeliği profili'), tr?.surum, tr?.kaynak_madde, tr?.kullanici_dogruladi);
-  for (const p of req.parts) push(tOut('Özerklik süresi'), p.src, `${p.value} dk`, p.madde, p.verified);
-  push(tOut('Özerklik süresi'), tOut('GEREKLİ (en büyük)'), `${req.min} dk`, req.governing.madde, req.governing.verified);
+  for (const p of req.parts) push(tOut('Çalışma süresi'), p.src, `${p.value} dk`, p.madde, p.verified);
+  push(tOut('Çalışma süresi'), tOut('GEREKLİ (en büyük)'), `${req.min} dk`, req.governing.madde, req.governing.verified);
   for (const t of en?.testler || []) if (t.kapsam !== 'merkezi' || central) push(tOut('Periyodik testler'), t.ad, `${t.periyot === 'gun' ? tOut('her') : `${t.aralik || 1}`} ${t.periyot === 'gun' ? tOut('gün') : t.periyot === 'ay' ? tOut('ayda bir') : tOut('yılda bir')}`, t.kaynak_madde, t.kullanici_dogruladi);
   for (const d of tr?.degerler || []) push(tOut('TR profili'), d.ad, d.deger == null ? tOut('— (girilmedi)') : d.deger === true ? tOut('evet') : d.deger === false ? tOut('hayır') : `${d.deger}${d.birim ? ` ${d.birim}` : ''}`, d.kaynak_madde, d.kullanici_dogruladi);
   if (en?.kayit_defteri) push(tOut('Kayıt defteri'), tOut('Kayıt defteri alanları'), (en.kayit_defteri.alanlar || []).join(', '), en.kayit_defteri.kaynak_madde, en.kayit_defteri.kullanici_dogruladi);
@@ -312,7 +312,7 @@ export function reportSources(data) {
       get note() { return tOut('Test çizelgesi için ACILBELGE ile başlangıç tarihi girin.'); },
     },
     acil_ozerklik: {
-      get label() { return tOut('Acil aydınlatma özerklik ve test profili (EN 50172 / TR)'); },
+      get label() { return tOut('Acil aydınlatma çalışma süresi ve test profili (EN 50172 / TR)'); },
       get fields() { return F([['no', tOut('No')], ['group', tOut('Grup')], ['param', tOut('Parametre')], ['value', tOut('Değer')], ['madde', tOut('Kaynak madde')], ['verified', tOut('Kullanıcı doğruladı')]]); },
       rows: (ctx) => { const d = get(ctx); return profileRows({ en: d.en, tr: d.tr, use: d.use, rules: d.rules, battery: d.battery, central: d.central }); },
     },

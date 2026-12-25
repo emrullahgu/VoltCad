@@ -5,7 +5,7 @@
   "Değer girilmedi: dizi açısı (0 yazılabilir)": "Kein Wert eingegeben: Winkel der Anordnung (0 ist zulässig)",
   "Değer girilmedi: {alanlar}": "Kein Wert eingegeben: {alanlar}",
   "Eksik ölçüm": "Unvollständige Messung",
-  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "NICHT GEPRÜFT — Werte in die leeren Felder eingeben (0 ist zulässig)",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "NICHT PRÜFBAR — Werte in die leeren Felder eingeben (0 ist zulässig)",
   "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "Kein Objekt der Auswahl ist mit dieser Messart messbar — keine Zeile hinzugefügt",
   "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "Gesamtverlustleistung nicht eingegeben: P [W] eingeben (0 ist zulässig)",
   "Yine de yaz": "Trotzdem schreiben",
@@ -22,8 +22,8 @@
     "other": "{n} Objekte konnten nicht gemessen werden oder wurden in der Zeichnung nicht gefunden und sind nicht in der Summe enthalten. Menge trotzdem als {qty} schreiben?"
   },
   "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
-    "one": "{n} Bemaßung nicht geprüft: Der Standard enthält keine Bemaßungsstil-Definition",
-    "other": "{n} Bemaßungen nicht geprüft: Der Standard enthält keine Bemaßungsstil-Definition"
+    "one": "{n} Bemaßung nicht prüfbar: Der Standard enthält keine Bemaßungsstil-Definition",
+    "other": "{n} Bemaßungen nicht prüfbar: Der Standard enthält keine Bemaßungsstil-Definition"
   },
   "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "Das Verteilerprojekt konnte auf diesem Gerät nicht gespeichert werden (Speicher voll). Speichern Sie die Zeichnung als .vcad, damit es nicht verloren geht.",
   "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "Der Verteiler „{name}“ ist nicht im Projekt; der dafür angeforderte Abschnitt konnte nicht geschrieben werden",

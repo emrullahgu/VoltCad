@@ -397,6 +397,6 @@ export function lossCsv(r) {
   const rows = r.items.map((i) => [i.key, i.panel, KIND[i.kind] || i.kind, i.label, fmt(i.I, 2), i.In ?? '', i.S ?? '', i.L ?? '', i.theta != null ? fmt(i.theta, 1) : '', fmt(i.P, 2), fmt(i.E, 1), i.cost == null ? '' : fmt(i.cost, 2)]);
   if (r.trafo) rows.push(['trafo', '', tOut('trafo'), tOut('Trafo {sr} kVA, β = {pct} %', { sr: fmt(r.trafo.Sr, 0), pct: fmt(r.trafo.beta * 100, 1) }), '', '', '', '', '', fmt(r.trafo.P * 1000, 1), fmt(r.trafo.E, 1), r.trafo.cost == null ? '' : fmt(r.trafo.cost, 2)]);
   rows.push([], ['', '', '', tOut('Toplam'), '', '', '', '', '', fmt(r.totalW, 1), fmt(r.E, 1), r.cost == null ? '' : fmt(r.cost, 2)]);
-  rows.push(['', '', '', tOut('LF = {lf}, LLF = {llf}{k}, T = {T} h; akım kaynağı: {src}', { lf: fmt(r.lf.LF, 3), llf: fmt(r.lf.LLF, 3), k: r.lf.k != null ? ` (k = ${fmt(r.lf.k, 2)})` : ' ' + tOut('(yük profili)'), T: fmt(r.lf.T, 0), src: r.currentSrc === 'loadflow' ? tOut('yük akışı') : tOut('devre Ib (panel.js)') })]);
+  rows.push(['', '', '', tOut('LF = {lf}, LLF = {llf}{k}, T = {T} h; akım kaynağı: {src}', { lf: fmt(r.lf.LF, 3), llf: fmt(r.lf.LLF, 3), k: r.lf.k != null ? ` (k = ${fmt(r.lf.k, 2)})` : ' ' + tOut('(yük profili)'), T: fmt(r.lf.T, 0), src: r.currentSrc === 'loadflow' ? tOut('yük akışı') : tOut('devre Ib') })]);
   return '﻿' + [head, ...rows].map((x) => csvRow(x, csvCellQ)).join('\r\n');
 }

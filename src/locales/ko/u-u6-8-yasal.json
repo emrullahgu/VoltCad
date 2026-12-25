@@ -29,7 +29,7 @@
   "Bu cihazdaki bütün kabul, okuma ve rıza kayıtları silinecek. Satın alma ya da hesap açarken metinler yeniden sorulur. Bu işlem geri alınamaz.": "이 장치의 모든 동의, 읽음 및 승낙 기록이 삭제됩니다. 구매하거나 계정을 만들 때 문서를 다시 확인해야 합니다. 이 작업은 취소할 수 없습니다.",
   "Yasal kayıtlar silindi": "법적 기록 삭제됨",
   "Kayıtları sil": "기록 삭제",
-  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz (node tools/build-legal.mjs --release).": "법적 문서가 초안이거나 불완전하여 실제 판매를 할 수 없습니다(node tools/build-legal.mjs --release).",
+  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz.": "법적 문서가 초안이거나 불완전하여 실제 판매를 할 수 없습니다.",
   "Onayla ve ödemeye geç": "확인 후 결제로 이동",
   "Onayla ve devam et": "확인 후 계속",
   "Okudum: {title}": "읽었습니다: {title}",

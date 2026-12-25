@@ -444,7 +444,7 @@
   "LF = {lf}, LLF = {llf}{k}, T = {T} h; akım kaynağı: {src}": "LF = {lf}, LLF = {llf}{k}, T = {T} h ; source du courant : {src}",
   "(yük profili)": "(profil de charge)",
   "yük akışı": "répartition de charge",
-  "devre Ib (panel.js)": "Ib du circuit (panel.js)",
+  "devre Ib": "Ib du circuit",
   "Koşul çok derin": "Condition trop imbriquée",
   "Bilinmeyen koşul işlemi: {ops}": "Opération de condition inconnue : {ops}",
   "Varsayılan": "Par défaut",

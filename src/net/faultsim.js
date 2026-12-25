@@ -68,7 +68,7 @@ export const FAULT_CASE_KEYS = Object.keys(FAULT_CASES);
 export const DEFAULT_CASES = ['Ik3max', 'Ik1min'];
 /** Bulgu kodları (src/rules/faultsim.js aynı kodları kullanır) */
 export const FAULT_CODES = {
-  'ARIZA.SECICILIK': { severity: 'warning', title: t('Arızada üst kademe koruma da açıyor (seçicilik kaybı)'), clause: t('IEC 60364-5-53:2019 536.4 (seçicilik; eski baskıda 535.1 — baskıya göre doğrulanmalı); ölçüt: src/tcc/coord.js'), fix: t('Üst cihazın gecikme / ani açma ayarını yükseltin ya da alt cihazı küçültün (TCC penceresi ayar önerileri); üretici seçicilik tablosunu girin') },
+  'ARIZA.SECICILIK': { severity: 'warning', title: t('Arızada üst kademe koruma da açıyor (seçicilik kaybı)'), clause: t('IEC 60364-5-53:2019 536.4 (seçicilik; eski baskıda 535.1 — baskıya göre doğrulanmalı)'), fix: t('Üst cihazın gecikme / ani açma ayarını yükseltin ya da alt cihazı küçültün (TCC penceresi ayar önerileri); üretici seçicilik tablosunu girin') },
   'ARIZA.ACMAYOK': { severity: 'error', title: t('Arızayı hiçbir koruma cihazı açmıyor'), clause: 'IEC 60364-4-41 411.3.2 / IEC 60364-4-43 434', fix: t('Koruma cihazının anma / ayar değerini düşürün ya da kablo kesitini büyütün (Ik min); BOYUTLANDIR ile denetleyin') },
   'ARIZA.VERI': { severity: 'unchecked', title: t('Arıza simülasyonu yapılamadı (eksik veri)'), clause: t('IEC 60909-0:2016; TCC cihaz verisi'), fix: t('Kaynak / kablo verisini (KISADEVRE) ve cihaz anma değerlerini tamamlayın ya da ARIZASIM penceresinde cihaz atayın') },
 };
@@ -613,4 +613,4 @@ export function scanCsv(M, S) {
 }
 
 /** Ön ayar notu (belge / arayüz) */
-export const PRESET_NOTE = t('Cihaz modelleri: MCB ani açma {tInstMin}…{tInstMax} s, kompakt şalter ani açma {tInstMin2}…{tInstMax2} s (data/tcc/tolerance-presets.json — düzenlenebilir proje kabulü)', { tInstMin: P.mcb.tInstMin, tInstMax: P.mcb.tInstMax, tInstMin2: P.tm.tInstMin, tInstMax2: P.tm.tInstMax });
+export const PRESET_NOTE = t('Cihaz modelleri: MCB ani açma {tInstMin}…{tInstMax} s, kompakt şalter ani açma {tInstMin2}…{tInstMax2} s (düzenlenebilir proje kabulü)', { tInstMin: P.mcb.tInstMin, tInstMax: P.mcb.tInstMax, tInstMin2: P.tm.tInstMin, tInstMax2: P.tm.tInstMax });

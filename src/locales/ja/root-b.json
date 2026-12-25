@@ -442,7 +442,7 @@
   "LF = {lf}, LLF = {llf}{k}, T = {T} h; akım kaynağı: {src}": "LF = {lf}、LLF = {llf}{k}、T = {T} h、電流ソース: {src}",
   "(yük profili)": "（負荷プロファイル）",
   "yük akışı": "潮流計算",
-  "devre Ib (panel.js)": "回路 Ib（panel.js）",
+  "devre Ib": "回路 Ib",
   "Koşul çok derin": "条件の入れ子が深すぎます",
   "Bilinmeyen koşul işlemi: {ops}": "不明な条件演算: {ops}",
   "Varsayılan": "既定",

@@ -51,9 +51,9 @@ export const CASES = {
   charge: t('Depolama şarjda, FV yok, en yüksek yük'),
 };
 export const DG_REFS = {
-  rise: t('ΔU = (R·P + X·Q)/U² doğrusal yaklaşımı ve faz bazında yük akışı farkı (src/net/loadflow.js)'),
+  rise: t('ΔU = (R·P + X·Q)/U² doğrusal yaklaşımı ve faz bazında yük akışı farkı'),
   inv: t('Evirici: akım sınırlı kaynak k·Ir (ürün verisi); IEC 60909-0:2016 tam dönüştürücülü birim yaklaşımı (madde numarası doğrulanmalı)'),
-  sc: t('IEC 60909-0:2016 eşdeğer gerilim kaynağı + evirici süperpozisyonu (src/net/shortcircuit.js)'),
+  sc: t('IEC 60909-0:2016 eşdeğer gerilim kaynağı + evirici süperpozisyonu'),
   en50160: t('EN 50160 AG besleme gerilimi değişimi Un ± %10 (madde 4.2.2, baskıya göre doğrulanmalı)'),
   disclaimer: t('Bağlantı Görüşü Ön Değerlendirmesi — resmî başvuru formu, bağlantı görüşü ya da mevzuat yorumu değildir; eşikler kullanıcı doğrulamalıdır.'),
 };

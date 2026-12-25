@@ -39,7 +39,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 const text = (node) => (node == null ? '' : typeof node === 'string' ? node : Array.isArray(node) ? node.map(text).join('') : (node.kids || []).map(text).join(''));
 
 test('komut adları, menü ve kural paketi kayıtları', () => {
-  for (const c of ['ARIZASIM', 'ARIZASİM', 'FAULTSIM', 'ARIZATARA', 'FAULTSCAN', 'ARIZAKAPAT', 'FAULTCLEAR']) assert.ok(registry.commands[c], c);
+  for (const c of ['ARIZASIM', 'ARIZASİM', 'FAULTSIM', 'ARIZATARA', 'FAULTSCAN', 'ARIZATARACSV', 'FAULTSCANCSV', 'ARIZAKAPAT', 'FAULTCLEAR']) assert.ok(registry.commands[c], c);
   assert.equal(registry.commands.ARIZASIM, 'faultsim');
   assert.ok(registry.tools.faultsimpick);
   assert.ok(registry.menu.some((m) => /ARIZASIM/.test(m.label)));

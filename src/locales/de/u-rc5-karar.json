@@ -5,7 +5,7 @@
   "Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi": "Zuleitung {cable}: Angabe zur Korrektur von Iz′ fehlt oder ist ungültig ({list}), Strombelastbarkeit nicht geprüft",
   "Boş bırakılırsa {v} kullanılır": "Bei leerem Feld wird {v} verwendet",
   "Boş alanlarda varsayılan değer kullanıldı: {list}": "Für leere Felder wurde der Standardwert verwendet: {list}",
-  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: automatische Abschaltung für Stromkreise ohne RCD ({list}) nicht geprüft — RCD ergänzen oder gemessenes Ze eingeben",
+  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: automatische Abschaltung für Stromkreise ohne RCD ({list}) nicht prüfbar — RCD ergänzen oder gemessenes Ze eingeben",
   "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "Querschnitte nicht geändert — Stromkreise, deren Querschnitt nicht geprüft werden konnte oder weiterhin nicht ausreicht: {list}",
   "Akımlar kA. En büyük: cmax, 20 °C, S\"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S\"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım —); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).": "Ströme in kA. Maximum: cmax, 20 °C, S\"kQmax, KT/KG, Motor- und Wechselrichterbeitrag; Minimum: cmin, {thetaE} °C, S\"kQmin, ohne KT (konsistent mit der bestehenden Berechnung; da KT bei einem typischen Transformator > 1 ist, ergibt sich der Minimalstrom ~1 % höher). Hüllkurve: ungünstigster Fall der aktiven Betriebsfälle (bei unendlichem Netz ist der Maximalstrom —); der Zellen-Tooltip zeigt den maßgebenden Betriebsfall. ip: aus R/X in einem einseitig gespeisten Netz, Verfahren {method} in vermaschten Netzen / Netzen mit mehreren Quellen ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).",
   "kaynak verisi yok": "keine Quellendaten",
@@ -36,7 +36,7 @@
     "other": "Strom von {n} Stromkreisen unbekannt: Verlust ist nur eine Untergrenze"
   },
   "{n} madde çalıştırılamadı: kontrol edilemedi.": {
-    "one": "{n} Punkt konnte nicht ausgeführt werden: nicht geprüft.",
-    "other": "{n} Punkte konnten nicht ausgeführt werden: nicht geprüft."
+    "one": "{n} Punkt konnte nicht ausgeführt werden: nicht prüfbar.",
+    "other": "{n} Punkte konnten nicht ausgeführt werden: nicht prüfbar."
   }
 }

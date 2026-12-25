@@ -14,7 +14,7 @@
   "Desen adı (SOLID, _USER, ANSI31 …) <{v}>:": "Имя образца (SOLID, _USER, ANSI31 …) <{v}>:",
   "Desen ölçeği <{v}>:": "Масштаб образца <{v}>:",
   "Desen açısı (°) <{v}>:": "Угол образца (°) <{v}>:",
-  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "ШТРИХОВКА [{s}] — контуров: {n}; укажите внутреннюю точку или выберите замкнутый объект; Enter: применить · DE=Образец PL=Палитра OL=Масштаб AC=Угол G=Отменить{hint}",
+  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "ШТРИХОВКА [{s}] — контуров: {n}; укажите внутреннюю точку или выберите замкнутый объект; Enter: применить · P=Образец PL=Палитра SC=Масштаб AN=Угол U=Отменить{hint}",
   "Tarama oluşturulamadı": "Не удалось создать штриховку",
   "Seçili {n} taramaya uygula": {
     "one": "Применить к {n} выбранной штриховке",

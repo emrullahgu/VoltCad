@@ -16,7 +16,7 @@
   "Desen adı (SOLID, _USER, ANSI31 …) <{v}>:": "اسم النمط (SOLID، _USER، ANSI31 …) <{v}>:",
   "Desen ölçeği <{v}>:": "مقياس النمط <{v}>:",
   "Desen açısı (°) <{v}>:": "زاوية النمط (°) <{v}>:",
-  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "HATCH [{s}] — {n} حدود؛ انقر نقطة داخلية أو حدِّد كائنًا مغلقًا؛ Enter: تطبيق · DE=النمط PL=لوحة الأنماط OL=المقياس AC=الزاوية G=تراجع{hint}",
+  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "HATCH [{s}] — {n} حدود؛ انقر نقطة داخلية أو حدِّد كائنًا مغلقًا؛ Enter: تطبيق · P=النمط PL=لوحة الأنماط SC=المقياس AN=الزاوية U=تراجع{hint}",
   "Tarama oluşturulamadı": "تعذّر إنشاء التهشير",
   "Seçili {n} taramaya uygula": {
     "zero": "تطبيق على {n} تهشير محدد",

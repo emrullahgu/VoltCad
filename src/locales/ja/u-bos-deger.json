@@ -5,7 +5,7 @@
   "Değer girilmedi: dizi açısı (0 yazılabilir)": "値が未入力です: 配列の角度（0 も可）",
   "Değer girilmedi: {alanlar}": "値が未入力です: {alanlar}",
   "Eksik ölçüm": "計測が不完全",
-  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "未確認 — 空欄に値を入力してください（0 も可）",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "確認不可 — 空欄に値を入力してください（0 も可）",
   "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "選択したオブジェクトにこの方法で計測できるものがありません — 行は追加されませんでした",
   "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "合計電力損失が未入力です: P [W] を入力してください（0 も可）",
   "Yine de yaz": "それでも書き込む",

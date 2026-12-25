@@ -535,7 +535,7 @@ async function layoutDialog(ed, ids) {
       ]),
       out,
       ...errors.slice(0, 3).map((t) => h('div', { class: 'muted' }, `⚠ ${t}`)),
-      h('p', { class: 'note' }, t('Yöntem: N = Ē·A/(Φ·UF·MF) (lighting.js lumenCalc) → aralık ≤ SHR_max·hm, kenara yarım aralık → çalışma düzleminde doğrudan hesap (illum.js, EN 12464-1 ızgarası ve 0,5 m kenar bandı) + düzgün dolaylı bileşen → gerekirse ±1 sıra/sütun. SHR_max armatür üreticisinin değeridir; varsayılan {shrMax} proje kabulüdür. {SAMPLE_LABEL} tip yalnız ön tasarım içindir.', { shrMax: AUTO_DEFAULTS.shrMax, SAMPLE_LABEL })),
+      h('p', { class: 'note' }, t('Yöntem: N = Ē·A/(Φ·UF·MF) → aralık ≤ SHR_max·hm, kenara yarım aralık → çalışma düzleminde doğrudan hesap (EN 12464-1 ızgarası ve 0,5 m kenar bandı) + düzgün dolaylı bileşen → gerekirse ±1 sıra/sütun. SHR_max armatür üreticisinin değeridir; varsayılan {shrMax} proje kabulüdür. {SAMPLE_LABEL} tip yalnız ön tasarım içindir.', { shrMax: AUTO_DEFAULTS.shrMax, SAMPLE_LABEL })),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
         h('button', { class: 'btn', type: 'button', onclick: calc }, t('Hesapla')),
@@ -576,7 +576,7 @@ async function emergDialog(ed) {
         [t('Sembol boyu [m]'), inputFor(h, P, 'emSize')],
       ]),
       out,
-      h('p', { class: 'note' }, t('Girdiler: KACISYOLU, ANTIPANIK ve VURGUNOKTA etiketleri, ODA kapıları. Yerleşim: zorunlu noktalar (≤ {dist} m) → aralık tablosu (S, Se; ikili arama) → doğrulama döngüsü (emergency.js) bulgu kalmayana dek. Yalnız doğrudan bileşen (yansıma 0). Tasarım yardımıdır; yönetmelik, itfaiye onayı ve mühendis doğrulaması esastır.', { dist: EMX.activeRules(doc).vurgu?.mesafe_max_m ?? 2 })),
+      h('p', { class: 'note' }, t('Girdiler: KACISYOLU, ANTIPANIK ve VURGUNOKTA etiketleri, ODA kapıları. Yerleşim: zorunlu noktalar (≤ {dist} m) → aralık tablosu (S, Se; ikili arama) → doğrulama döngüsü bulgu kalmayana dek. Yalnız doğrudan bileşen (yansıma 0). Tasarım yardımıdır; yönetmelik, itfaiye onayı ve mühendis doğrulaması esastır.', { dist: EMX.activeRules(doc).vurgu?.mesafe_max_m ?? 2 })),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
         h('button', { class: 'btn', type: 'button', onclick: () => run(false) }, t('Hesapla')),
@@ -598,7 +598,7 @@ async function docDialog(ed) {
       const d = docData(doc, H);
       status.textContent = t('EN 50172 profili: {version} — {en} · TR profili: {tr}', { version: tData(en.surum), en: en.kullanici_dogruladi ? t('kullanıcı doğruladı') : t('DOĞRULANMADI'), tr: tr.kullanici_dogruladi ? t('kullanıcı doğruladı') : t('DOĞRULANMADI') });
       out.replaceChildren(
-        h('div', {}, t('Gerekli özerklik: {min} dk (belirleyen: {src}{unverified})', { min: d.req.min, src: d.req.governing.src, unverified: d.req.governing.verified ? '' : t(', doğrulanmadı') })),
+        h('div', {}, t('Gerekli çalışma süresi: {min} dk (belirleyen: {src}{unverified})', { min: d.req.min, src: d.req.governing.src, unverified: d.req.governing.verified ? '' : t(', doğrulanmadı') })),
         h('div', {}, [tn('{n} acil armatür', d.instances.length), tn('{n} planlı test', d.plan ? d.plan.length : 0), tn('{n} kayıt', d.records.length)].join(' · ')),
         d.battery ? h('div', {}, t('Merkezi akü: ΣP {P} W → C ≈ {Ah} Ah ({U} V)', { P: fmt(d.battery.P, 1), Ah: fmt(d.battery.Ah, 1), U: d.battery.U })) : '');
     };
@@ -613,7 +613,7 @@ async function docDialog(ed) {
         const { bytes, book } = await makeEmergencyBook(H);
         const name = (H.app?.fileName || 'proje').replace(/\.[^.]+$/, '');
         await H.saveBlob(`${name}_acil_belgeler.pdf`, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
-        say(ed, tn('Acil aydınlatma belgeleri: {n} sayfa (armatür listesi, özerklik/test profili, test kayıt defteri)', book.pageCount));
+        say(ed, tn('Acil aydınlatma belgeleri: {n} sayfa (armatür listesi, çalışma süresi/test profili, test kayıt defteri)', book.pageCount));
       } catch (err) { say(ed, err.message, true); } finally { H.busy?.(false); }
     };
     const chk = (kind) => { const cur = profilesOf(doc)[kind]; return h('input', { type: 'checkbox', checked: !!cur.kullanici_dogruladi, onchange: (e) => { setVerified(doc, kind, e.target.checked); refresh(); } }); };

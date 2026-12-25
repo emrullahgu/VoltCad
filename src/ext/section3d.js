@@ -16,7 +16,7 @@ import { linePath } from '../editor.js';
 import {
   makePlane, zPlane, flipPlane, planeFromLine2D, planeFrom3Points, sanitizeState, SECTION_LAYER,
 } from '../section3d.js';
-import { t, numLocale, parseNum } from '../i18n.js';
+import { t, tc, numLocale, parseNum } from '../i18n.js';
 import { cutNote3D } from '../model3d.js'; // Ü7
 
 const num = (s) => { const v = parseNum(s); return Number.isFinite(v) ? v : null; };
@@ -203,17 +203,17 @@ registerTool('sectionPlane', (ed) => {
       if (o.mode === 'z') { const v = num(s); if (v == null) return false; apply(zPlane(v), t('Z = {v} yatay kesit', { v: f3(v) })); return true; }
       if (o.pts.length) return false;
       if (u === 'Z') { o.mode = 'z'; ed.setPrompt(t('KESITDUZLEM — Kesit yüksekliği (Z) <{v}>', { v: f3(sectionState(doc)?.z ?? 0) })); return true; }
-      if (u === '3' || u === '3N' || u === '3NOKTA') { o.mode = 'p3'; ed.setPrompt(t('KESITDUZLEM — 1. nokta (3B koordinat: x,y,z)')); return true; }
-      if (u === 'G' || u === 'GORUNUM') { via3D('view'); return true; }
-      if (u === 'Y' || u === 'YUZEY') { via3D('face'); return true; }
-      if (u === 'T' || u === 'TERS') {
+      if (u === '3' || u === '3N' || u === '3NOKTA' || u === '3P' || u === '3POINT') { o.mode = 'p3'; ed.setPrompt(t('KESITDUZLEM — 1. nokta (3B koordinat: x,y,z)')); return true; }
+      if (u === 'G' || u === 'GORUNUM' || u === 'V' || u === 'VIEW') { via3D('view'); return true; }
+      if (u === 'Y' || u === 'YUZEY' || u === 'F' || u === 'FACE') { via3D('face'); return true; }
+      if (u === 'T' || u === 'TERS' || u === 'R' || u === 'REVERSE') {
         const pl = activeSectionPlane(doc) || (sectionState(doc)?.plane ?? null);
         if (!pl) { ed.app.message(t('KESITDUZLEM: ters çevrilecek kesit düzlemi yok'), true); return true; }
         setSectionState(doc, { on: true, plane: flipPlane(pl), z: sectionState(doc)?.z ?? 0 });
         ed.finishTool(t('KESITDUZLEM: kesit yönü ters çevrildi'));
         return true;
       }
-      if (u === 'K' || u === 'KAPAT') { const S = sectionState(doc); setSectionState(doc, S ? { ...S, on: false } : null); ed.finishTool(t('KESITDUZLEM: kesit kapatıldı')); return true; }
+      if (u === 'K' || u === 'KAPAT' || u === 'O' || u === 'OFF') { const S = sectionState(doc); setSectionState(doc, S ? { ...S, on: false } : null); ed.finishTool(t('KESITDUZLEM: kesit kapatıldı')); return true; }
       return false;
     },
     onPoint(p) {
@@ -250,7 +250,7 @@ registerTool('section2d', (ed) => {
       const u = up(s);
       if (o.z) { const v = num(s); if (v == null) return false; o.z = false; o.plane = zPlane(v); askInsert(); return true; }
       if (!o.plane && !o.pts.length && u === 'Z') { o.z = true; ed.setPrompt(t('KESIT2B — Kesit yüksekliği (Z)')); return true; }
-      if (o.plane && (u === 'D' || u === 'DUZLEM')) { o.plane = null; o.pts = []; ed.setPrompt(t('KESIT2B — Kesit çizgisinin ilk noktası (düşey düzlem) [Z: yatay kesit]')); return true; }
+      if (o.plane && (u === 'D' || u === 'DUZLEM' || u === 'P' || u === 'PLANE')) { o.plane = null; o.pts = []; ed.setPrompt(t('KESIT2B — Kesit çizgisinin ilk noktası (düşey düzlem) [Z: yatay kesit]')); return true; }
       return false;
     },
     onPoint(p) {
@@ -283,12 +283,12 @@ registerTool('flatshot', (ed) => {
   const cur = viewer && ed.app.in3D ? currentView() : null;
   const askInsert = () => ed.setPrompt(t('FLATSHOT — Yerleştirme noktası (sol alt köşe; Enter: çizimin sağına)'));
   const tt = {
-    prompt: t('FLATSHOT — Görünüş [{v}On / Arka / Sol / Sag / Ust / Alt / Izo] <{v1}>', { v: cur ? 'Gecerli / ' : '', v1: cur ? 'Gecerli' : 'On' }),
+    prompt: t('FLATSHOT — Görünüş [{v}On / Arka / Sol / Sag / Ust / Alt / Izo] <{v1}>', { v: cur ? `${t('Gecerli')} / ` : '', v1: cur ? t('Gecerli') : tc('görünüş', 'On') }),
     onValue(s) {
       if (o.busy) return false;
       const u = up(s);
       if (o.view) return false;
-      if ((u === 'G' || u === 'GECERLI') && cur) { o.view = cur; askInsert(); return true; }
+      if ((u === 'G' || u === 'GECERLI' || u === 'C' || u === 'CURRENT') && cur) { o.view = cur; askInsert(); return true; }
       const k = VIEW_KEYS[u];
       if (!k) return false;
       import('../hlr.js').then((H) => { o.view = H.NAMED_VIEWS[k]; askInsert(); });

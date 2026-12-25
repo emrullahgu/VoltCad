@@ -65,5 +65,5 @@
   "indirme {size} MB, yedek kaynaklarda en çok {max} MB (açılınca {installed} MB)": "التنزيل {size} MB، وحتى {max} MB من المصادر الاحتياطية ({installed} MB بعد فك الضغط)",
   "İndirme gizlilik kapısından geçer: kapı bu hedef için izin ve her istek için önizleme sorar; istek denetim kaydına yazılır.": "يمر التنزيل عبر بوابة الخصوصية: تطلب البوابة الإذن لهذه الوجهة وتعرض معاينة لكل طلب؛ ويُسجَّل الطلب في سجل التدقيق.",
   "OCCT WASM modülünün indirilmesi (GET, gövde yok; çizim verisi gönderilmez)": "تنزيل وحدة OCCT WASM (GET، بلا محتوى للطلب؛ لا تُرسَل بيانات الرسم)",
-  "B-rep çekirdeği yeniden başlatıldı; önceki şekil tutamaçları geçersiz. İşlem kayıtlı B-rep/STEP verisinden yeniden kurulmalı.": "أُعيد تشغيل نواة B-rep؛ مقابض الأشكال السابقة لم تعد صالحة. يجب إعادة بناء العملية من بيانات B-rep/STEP المحفوظة."
+  "B-rep çekirdeği yeniden başlatıldı; önceki şekil kimlikleri geçersiz. İşlem kayıtlı B-rep/STEP verisinden yeniden kurulmalı.": "أُعيد تشغيل نواة B-rep؛ مقابض الأشكال السابقة لم تعد صالحة. يجب إعادة بناء العملية من بيانات B-rep/STEP المحفوظة."
 }

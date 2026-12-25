@@ -227,7 +227,7 @@ async function docDialog() {
   return sized(H, 'min(640px, 96vw)', (f, resolve, close) => {
     f.append(
       h('h2', {}, t('Ağ belge listeleri (AGBELGE)')),
-      h('p', { class: 'muted', style: 'font-size:12px' }, t('Sütunlar sabit şemadadır (docs/features/agtasarim.md "Belge CSV şeması"). İşletme modları raporu ISLETMEMODU, ayrıntılı kısa devre raporu KISADEVRE, vcnet / OpenDSS / pandapower / MATPOWER AGEXPORT komutlarındadır.')),
+      h('p', { class: 'muted', style: 'font-size:12px' }, t('Sütunlar sabit şemadadır. İşletme modları raporu ISLETMEMODU, ayrıntılı kısa devre raporu KISADEVRE, vcnet / OpenDSS / pandapower / MATPOWER AGEXPORT komutlarındadır.')),
       h('table', { class: 'count-table' }, h('tbody', {}, ...DOC_CSV_KINDS.map((k) => h('tr', {},
         h('td', {}, DOC_CSV_SCHEMA[k].title), h('td', { class: 'muted' }, B[k] ? t('{v} satır', { v: B[k].split('\r\n').length - 1 }) : k === 'shortcircuit' ? t('kısa devre sonucu yok (KISADEVRE)') : t('veri yok')),
         h('td', {}, h('button', { class: 'btn small', type: 'button', disabled: !B[k], onclick: () => save(k) }, 'CSV')))))),
@@ -305,7 +305,7 @@ const STEP_HELP = {
   source: t('Kaynak verileri KULLANICI verisidir: S"kQ dağıtım şirketinden, trafo Sr / uk / Pk etiketten. RQ/XQ = 0,1 ve S"kQ min boşsa en küçük akımlar S"kQ max ile hesaplanır. Sistem tipi IEC 60364-1 312.2; çok kaynaklı TN-S’de tek CEP ve 4 kutuplu giriş şalterleri (IEC 60364-4-44 444.4.6 / 444.4.7) kendiliğinden kurulur.'),
   main: t('Ana pano: kaynaktan gelen besleme hattı ve doğrudan bağlı devreler. Tek fazlı "otomatik" devreler L1 → L2 → L3 sırasıyla dağıtılır. Kalkış yöntemi VFD olan motor sürücülü yük (vfdload) sayılır.'),
   feeders: t('Tali panolar: üst pano (boşsa ana pano), besleme kablosu ve devreler. Kesitler BOYUTLANDIR adımında seçilir (yalnız artırma).'),
-  dimension: t('BOYUTLANDIR: dört ölçüt (aşırı yük, I²t, otomatik kesme, gerilim düşümü) ve işletme modları zarfıyla kısa devre — mevcut motor (src/net/dimension.js). Sonuç sihirbaz kopyasına uygulanır; projeye "Uygula" ile yazılır.'),
+  dimension: t('BOYUTLANDIR: dört ölçüt (aşırı yük, I²t, otomatik kesme, gerilim düşümü) ve işletme modları zarfıyla kısa devre — mevcut motor. Sonuç sihirbaz kopyasına uygulanır; projeye "Uygula" ile yazılır.'),
   report: t('Rapor: kısa devre, BOYUTLANDIR, arıza simülasyonu (ARIZASIM), VFD yükleri (SURUCUYUK), bara kanalı (BARAKANALI) ve dengesiz akış (DENGESIZAKIS) özetleri. Uygula: proje + ağ verisi tek geri alma adımı, paftalar ayrı adım.'),
 };
 
@@ -394,7 +394,7 @@ async function wizardDialog() {
           h('div', { style: 'max-height:40vh;overflow:auto' }, h('table', { class: 'count-table', style: 'font-size:11px' },
             h('thead', {}, h('tr', {}, ...[t('Pano'), t('Devre'), 'Ib A', 'In A', t('Kesit önce'), t('Kesit sonra'), t('Belirleyici'), t('Durum')].map((x) => h('th', {}, x)))),
             h('tbody', {}, ...R.rows.map((r) => h('tr', {}, td(r.pano), td(r.no), td(f2(r.Ib, 1)), td(r.In ?? '—'),
-              td(r.from ? `${r.from.n > 1 ? r.from.n + '×' : ''}${f2(r.from.S, 1)}` : '—'), td(`${r.to.n > 1 ? r.to.n + '×' : ''}${f2(r.to.S, 1)}`), td(governingText(r.governing)), td({ ok: 'uygun', bad: 'YETERSİZ', unchecked: 'denetlenemedi' }[r.status] || r.status)))))));
+              td(r.from ? `${r.from.n > 1 ? r.from.n + '×' : ''}${f2(r.from.S, 1)}` : '—'), td(`${r.to.n > 1 ? r.to.n + '×' : ''}${f2(r.to.S, 1)}`), td(governingText(r.governing)), td({ ok: 'uygun', bad: 'YETERSİZ', unchecked: 'kontrol edilemedi' }[r.status] || r.status)))))));
       },
       report: () => {
         if (!report) {

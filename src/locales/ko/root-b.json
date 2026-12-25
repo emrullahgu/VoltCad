@@ -444,7 +444,7 @@
   "LF = {lf}, LLF = {llf}{k}, T = {T} h; akım kaynağı: {src}": "LF = {lf}, LLF = {llf}{k}, T = {T} h; 전류 출처: {src}",
   "(yük profili)": "(부하 프로파일)",
   "yük akışı": "조류 계산",
-  "devre Ib (panel.js)": "회로 Ib (panel.js)",
+  "devre Ib": "회로 Ib",
   "Koşul çok derin": "조건이 너무 깊게 중첩되어 있습니다",
   "Bilinmeyen koşul işlemi: {ops}": "알 수 없는 조건 연산: {ops}",
   "Varsayılan": "기본값",

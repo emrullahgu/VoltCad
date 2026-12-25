@@ -29,7 +29,7 @@
   "Bu cihazdaki bütün kabul, okuma ve rıza kayıtları silinecek. Satın alma ya da hesap açarken metinler yeniden sorulur. Bu işlem geri alınamaz.": "ستُحذف جميع سجلات القبول والقراءة والموافقة على هذا الجهاز. ستُطلب منك النصوص مجددًا عند الشراء أو إنشاء حساب. لا يمكن التراجع عن هذا الإجراء.",
   "Yasal kayıtlar silindi": "حُذفت السجلات القانونية",
   "Kayıtları sil": "حذف السجلات",
-  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz (node tools/build-legal.mjs --release).": "النصوص القانونية مسودات أو ناقصة: لا يمكن البيع الفعلي (node tools/build-legal.mjs --release).",
+  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz.": "النصوص القانونية مسودات أو ناقصة: لا يمكن البيع الفعلي.",
   "Onayla ve ödemeye geç": "تأكيد والانتقال إلى الدفع",
   "Onayla ve devam et": "تأكيد ومتابعة",
   "Okudum: {title}": "قرأت: {title}",

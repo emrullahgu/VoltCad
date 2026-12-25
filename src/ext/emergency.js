@@ -512,7 +512,7 @@ function formDialog(title, fields, note = '') {
 function guard(ed, fn) {
   return Promise.resolve().then(fn).catch((err) => { console.error(err); say(ed, `EN 1838: ${err.message}`, true); });
 }
-const NOTE = t('{DISCLAIMER} Sınırlar src/rules/en1838.json (EN 1838:2013 değerleri; 2024 farkları doğrulanmalı) — ACILKURAL ile kendi tablonuzu yükleyin.', { DISCLAIMER });
+const NOTE = t('{DISCLAIMER} Sınırlar EN 1838 (EN 1838:2013 değerleri; 2024 farkları doğrulanmalı) — ACILKURAL ile kendi tablonuzu yükleyin.', { DISCLAIMER });
 
 registerCommand(['KACISYOLU', 'KAÇIŞYOLU', 'ESCAPEROUTE', 'EMROUTE'], 'em_route');
 registerAction('em_route', (ed) => guard(ed, async () => {

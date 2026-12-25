@@ -38,7 +38,7 @@
   "Bellek bütçesi": "内存预算",
   "Bu çizim bu cihaz için büyük: görüntüleme ve ölçme için uygundur, düzenleme ve ağır hesaplar için masaüstü sürümü önerilir.": "此图形对此设备而言较大：适合查看和测量；建议使用桌面版进行编辑和繁重计算。",
   "Düşük bellek profilinde tuval çözünürlüğü sınırlanır; 3B görünüm ve ışık/ağ hesapları belleği hızla artırır.": "低内存配置会限制画布分辨率；三维视图和照明/网络计算会迅速增加内存占用。",
-  "Katsayılar ampiriktir; gerçek cihaz ölçümleri docs/features/mobil.md dosyasında toplanır. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "这些系数为经验值；真实设备的测量结果收集在 docs/features/mobil.md 中。测量行仅在您复制时才会写入剪贴板，绝不会发送到任何地方。",
+  "Katsayılar ampiriktir. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "这些系数为经验值。测量行仅在您复制时才会写入剪贴板，绝不会发送到任何地方。",
   "Cihaz modeli (isteğe bağlı, yalnız ölçüm satırı için)": "设备型号（可选，仅用于测量行）",
   "Ölçüm satırı panoya kopyalandı": "测量行已复制到剪贴板",
   "Pano kullanılamadı; metni seçip kopyalayın": "剪贴板不可用；请选择文本并复制",

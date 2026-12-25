@@ -29,7 +29,7 @@
   "Bu cihazdaki bütün kabul, okuma ve rıza kayıtları silinecek. Satın alma ya da hesap açarken metinler yeniden sorulur. Bu işlem geri alınamaz.": "Tous les enregistrements d’acceptation, de lecture et de consentement de cet appareil seront supprimés. Les textes vous seront de nouveau soumis lors d’un achat ou de la création d’un compte. Cette opération est irréversible.",
   "Yasal kayıtlar silindi": "Enregistrements juridiques supprimés",
   "Kayıtları sil": "Supprimer les enregistrements",
-  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz (node tools/build-legal.mjs --release).": "Les textes juridiques sont à l’état de projet ou incomplets : la vente réelle est impossible (node tools/build-legal.mjs --release).",
+  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz.": "Les textes juridiques sont à l’état de projet ou incomplets : la vente réelle est impossible.",
   "Onayla ve ödemeye geç": "Confirmer et passer au paiement",
   "Onayla ve devam et": "Confirmer et continuer",
   "Okudum: {title}": "J’ai lu : {title}",

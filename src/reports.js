@@ -390,7 +390,7 @@ function revisionRows(ctx) {
 
 /**
  * Yerleşik kaynaklar. fields: şablon düzenleyicisinde önerilen alanlar. Kayıtlı (registerReportSource) kaynak aynı adı gölgeler.
- * terminals / cables yer tutucudur (klemens ve kablo modeli Dalga 2c-11 ile gelir).
+ * terminals / cables / wires / cablecores yer tutucudur (gerçek kaynakları src/ext/schemnet.js kaydeder).
  */
 export const SOURCES = {
   devices: {
@@ -423,23 +423,23 @@ export const SOURCES = {
   },
   terminals: {
     label: t('Klemens planı (yer tutucu)'), rows: () => [], placeholder: true,
-    note: t('Klemens modeli henüz yok: klemens planı Dalga 2c-11 (klemens/kablo modeli) registerReportSource("terminals") ile bağlanınca dolar.'),
+    note: t('Bu liste şema ağı modülü yüklenince çizimden dolar.'),
     fields: [['strip', t('Klemens dizisi')], ['no', t('Klemens')], ['inner', t('İç bağlantı')], ['outer', t('Dış bağlantı')], ['cable', t('Kablo')], ['core', t('Damar')]],
   },
   cables: {
     label: t('Kablo listesi (yer tutucu)'), rows: () => [], placeholder: true,
-    note: t('Kablo modeli henüz yok: kablo listesi Dalga 2c-11 (klemens/kablo modeli) registerReportSource("cables") ile bağlanınca dolar.'),
+    note: t('Bu liste şema ağı modülü yüklenince çizimden dolar.'),
     fields: [['dt', t('Kablo')], ['type', t('Tip')], ['from', t('Kaynak')], ['to', t('Hedef')], ['length', t('Uzunluk (m)')], ['cores', t('Damar')]],
   },
   // d2z/schemnet: tel listesi ve kablo damar planı (src/ext/schemnet.js registerReportSource ile dolar)
   wires: {
     label: t('Tel listesi (yer tutucu)'), rows: () => [], placeholder: true,
-    note: t('Tel listesi şema ağı birimi (src/ext/schemnet.js) registerReportSource("wires") ile bağlanınca dolar.'),
+    note: t('Bu liste şema ağı modülü yüklenince çizimden dolar.'),
     fields: [['no', t('Tel no')], ['from', t('Kaynak')], ['to', t('Hedef')], ['potential', t('Potansiyel')], ['color', t('Renk')], ['cs', t('Kesit')], ['cable', t('Kablo')], ['core', t('Damar')], ['page', t('Sayfa')]],
   },
   cablecores: {
     label: t('Kablo damar planı (yer tutucu)'), rows: () => [], placeholder: true,
-    note: t('Damar planı şema ağı birimi (src/ext/schemnet.js) registerReportSource("cablecores") ile bağlanınca dolar.'),
+    note: t('Bu liste şema ağı modülü yüklenince çizimden dolar.'),
     fields: [['cable', t('Kablo')], ['core', t('Damar')], ['color', t('Renk')], ['roleLabel', t('İşlev')], ['potential', t('Potansiyel')], ['wire', t('Tel no')], ['from', t('Kaynak')], ['to', t('Hedef')]],
   },
 };

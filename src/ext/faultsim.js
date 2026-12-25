@@ -5,6 +5,7 @@
 //                               enerjisiz kalanlar. Enerjisiz bölge ETKI kaplamasıyla (src/ext/impact.js) çizimde gösterilir.
 //                               [Tara(T)/Kapat(K)]
 //   ARIZATARA, FAULTSCAN        ağ çapında tarama: her devre ucu ve bara için simülasyon; seçici olmayanlar listesi + CSV
+//   ARIZATARACSV, FAULTSCANCSV  taramayı CSV olarak dışa aktarır (menüde kendi öğesi)
 //   ARIZAKAPAT, FAULTCLEAR      arıza kaplamasını kaldırır (ETKIKAPAT ile aynı kaplama)
 // Ayarlar (durumlar, Δt, cihaz atamaları, kural denetimi) proje verisinde saklanır: project.ext.faultsim (.vcad).
 import {
@@ -37,6 +38,7 @@ export const FS = { last: null, node: null, caseIdx: 0, anim: 0, scan: null, sca
 // ---------------- kayıtlar ----------------
 registerCommand(['ARIZASIM', 'ARIZASİM', 'FAULTSIM', 'ARIZASIMULASYONU', 'ARIZASİMÜLASYONU', 'SECICILIKSIM', 'SEÇİCİLİKSİM'], 'faultsim');
 registerCommand(['ARIZATARA', 'FAULTSCAN', 'SECICILIKTARA', 'SEÇİCİLİKTARA'], 'faultscan');
+registerCommand(['ARIZATARACSV', 'FAULTSCANCSV', 'SECICILIKTARACSV', 'SEÇİCİLİKTARACSV'], 'faultscancsv');
 registerCommand(['ARIZAKAPAT', 'FAULTCLEAR'], 'faultclear');
 registerAction('faultsim', (ed) => {
   if (ed.sel?.size === 1) {
@@ -48,10 +50,11 @@ registerAction('faultsim', (ed) => {
 });
 registerTool('faultsimpick', (ed) => pickTool(ed));
 registerAction('faultscan', () => guard(scanDialog));
+registerAction('faultscancsv', () => guard(() => exportScan()));
 registerAction('faultclear', (ed) => { stopAnim(); guard(async () => { await clearOverlay(); ed?.app?.message?.(t('Arıza kaplaması kaldırıldı')); }); });
 registerMenuItem({ label: t('Arıza simülasyonu / seçicilik canlandırması — ARIZASIM'), kbd: 'ARIZASIM', run: () => getHost().editor.run('faultsim') });
 registerMenuItem({ label: t('Ağ çapında arıza / seçicilik taraması — ARIZATARA'), kbd: 'ARIZATARA', run: () => getHost().editor.run('faultscan') });
-registerExportItem({ label: t('Arıza / seçicilik taraması (CSV)…'), kbd: 'ARIZATARA', run: () => guard(() => exportScan()) });
+registerExportItem({ label: t('Arıza / seçicilik taraması (CSV)…'), kbd: 'ARIZATARACSV', run: () => getHost().editor.run('faultscancsv') });
 
 function guard(fn) {
   const H = getHost();

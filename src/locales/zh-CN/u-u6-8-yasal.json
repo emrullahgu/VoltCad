@@ -29,7 +29,7 @@
   "Bu cihazdaki bütün kabul, okuma ve rıza kayıtları silinecek. Satın alma ya da hesap açarken metinler yeniden sorulur. Bu işlem geri alınamaz.": "将删除此设备上的所有接受、阅读和同意记录。购买或创建帐户时将再次询问这些文本。此操作无法撤消。",
   "Yasal kayıtlar silindi": "法律记录已删除",
   "Kayıtları sil": "删除记录",
-  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz (node tools/build-legal.mjs --release).": "法律文本为草案或不完整：无法进行正式销售 (node tools/build-legal.mjs --release)。",
+  "Yasal metinler taslak ya da eksik: canlı satış yapılamaz.": "法律文本为草案或不完整：无法进行正式销售。",
   "Onayla ve ödemeye geç": "确认并前往付款",
   "Onayla ve devam et": "确认并继续",
   "Okudum: {title}": "我已阅读：{title}",

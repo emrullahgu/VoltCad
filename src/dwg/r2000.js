@@ -23,7 +23,7 @@ export const DWG_MSG_TEMPLATES = [
   N_('LibreDWG çöktü ({err})'),
   N_('LibreDWG yazma hatası (kod {code}: {names})'),
   N_('LibreDWG DWG dosyası üretmedi (kod {code})'),
-  N_('LibreDWG sabit tutamaç çakışması için yeniden numaralandı: {list}'),
+  N_('LibreDWG sabit nesne kimliği (handle) çakışması için yeniden numaralandı: {list}'),
   N_('R2000\'de karşılığı olmayan nesneler çıkarıldı: {list}'),
   N_('{n} yay uzunluğu ölçüsü blok eklemesi olarak yazıldı'),
   N_('{n} dizili ekleme MINSERT olarak işaretlendi'),
@@ -40,9 +40,9 @@ export const DWG_MSG_TEMPLATES = [
   N_('Nesne sayısı farkı: {list}'),
   N_('Eksik katman: {list}'),
   N_('Eksik blok: {list}'),
-  N_('Tutamaç türü uyuşmuyor: {list}'),
-  N_('Kayıp tutamaç: {n} ({list})'),
-  N_('{n} tutamaç çakışma nedeniyle yeniden numaralandı'),
+  N_('Nesne kimliğinin (handle) türü uyuşmuyor: {list}'),
+  N_('Kayıp nesne kimliği (handle): {n} ({list})'),
+  N_('{n} nesne kimliği (handle) çakışma nedeniyle yeniden numaralandı'),
   N_('R2000\'e yazılamayan varlıklar atlandı: {list}'),
   N_('{n} nesne ya da katmanın gerçek rengi R2000\'de yok; en yakın renk indeksi yazıldı'), // r2000loss.js
   N_('{n} nesnenin saydamlığı R2000\'de yok; yazılmadı'), // r2000loss.js
@@ -152,7 +152,7 @@ class Ctx {
   claim(rec) {
     const hex = rec?.handle; const n = this.hexNum(hex);
     if (n > 0 && !this.used.has(n)) { this.used.add(n); this.map.set(up(hex), n); return n; }
-    const h = this.alloc(); if (n > 0) { this.remapped++; this.note(N_('Çakışan tutamaçlar yeniden numaralandı')); }
+    const h = this.alloc(); if (n > 0) { this.remapped++; this.note(N_('Çakışan nesne kimlikleri (handle) yeniden numaralandı')); }
     if (hex != null && !this.map.has(up(hex))) this.map.set(up(hex), h);
     return h;
   }

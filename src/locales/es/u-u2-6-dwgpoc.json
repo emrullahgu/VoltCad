@@ -1,14 +1,14 @@
 {
   "Yerinde düzenleme şimdilik yalnız R2000 (AC1015) başlığıyla sınanmıştır": "Por ahora, la edición in situ solo se ha probado con la cabecera R2000 (AC1015)",
-  "Tutamaç bulunamadı: {h}": "No se ha encontrado el identificador: {h}",
+  "Nesne kimliği (handle) bulunamadı: {h}": "No se ha encontrado el identificador: {h}",
   "Nesne türü çözülemedi, başvuruları değiştirilemez: {h}": "No se ha podido descodificar el tipo de objeto; no se pueden modificar sus referencias: {h}",
   "Başvuru alanı yok: {key}": "No existe el campo de referencia: {key}",
-  "{h} tutamaçlı nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "El objeto con identificador {h} no se puede volver a codificar de forma segura (la definición no reproduce exactamente los bits sin procesar); se ha rechazado la edición",
+  "{h} kimlikli (handle) nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "El objeto con identificador {h} no se puede volver a codificar de forma segura (la definición no reproduce exactamente los bits sin procesar); se ha rechazado la edición",
   "Zincirde çözülemeyen varlık: {h}": "Entidad no descodificable en la cadena: {h}",
   "Son varlık çözülemiyor; ekleme yapılamadı": "No se puede descodificar la última entidad; no se ha añadido nada",
   "Katman tutamacı belirlenemedi": "No se ha podido determinar el identificador de la capa",
   "Varlık çözülemedi: {h}": "No se ha podido descodificar la entidad: {h}",
-  "{h}: tepkisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu PoC'de yok": "{h}: la supresión de objetos con reactores, diccionario de extensión o subentidades no forma parte de esta PoC",
+  "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}: la supresión de objetos con reactores, diccionario de extensión o subentidades no está disponible en esta versión",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "El contenedor se lee/escribe; los campos de cabecera siguen la rama R2000, la edición no se ha probado",
   "Değiştir/ekle/sil; değişmeyen nesneler bayt bayt aynı": "Modificar/añadir/suprimir; los objetos sin cambios permanecen idénticos byte a byte",
   "Kap okunur/yazılır; nesne düzenleyicisi (R2004 nesne başlığı) yazılmadı, örnek dosya yok": "El contenedor se lee/escribe; aún no hay editor de objetos (cabecera de objeto R2004) ni archivo de ejemplo",
@@ -34,5 +34,5 @@
   "{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı": "{h} no es un registro de bloque (BLOCK_HEADER); no se ha añadido nada",
   "Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi": "No se ha podido determinar el espacio papel activo a partir de la cabecera; se ha rechazado la adición al espacio papel",
   "{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi": "La entidad {h} no pertenece al registro de bloque {b} (su propietario es {o}); se ha rechazado la supresión",
-  "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu PoC'de yok": "{h}: su bloque propietario tiene una tabla de orden de dibujo (ACAD_SORTENTS); la supresión no forma parte de esta PoC"
+  "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu sürümde yok": "{h}: su bloque propietario tiene una tabla de orden de dibujo (ACAD_SORTENTS); la supresión no está disponible en esta versión"
 }

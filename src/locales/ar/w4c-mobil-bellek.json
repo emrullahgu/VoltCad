@@ -38,7 +38,7 @@
   "Bellek bütçesi": "ميزانية الذاكرة",
   "Bu çizim bu cihaz için büyük: görüntüleme ve ölçme için uygundur, düzenleme ve ağır hesaplar için masaüstü sürümü önerilir.": "هذا الرسم كبير بالنسبة لهذا الجهاز: فهو مناسب للعرض والقياس، ويوصى بإصدار سطح المكتب للتحرير والحسابات الثقيلة.",
   "Düşük bellek profilinde tuval çözünürlüğü sınırlanır; 3B görünüm ve ışık/ağ hesapları belleği hızla artırır.": "في ملف تعريف الذاكرة المنخفضة تُقيَّد دقة لوحة الرسم؛ ويزيد العرض ثلاثي الأبعاد وحسابات الإنارة/الشبكة استهلاك الذاكرة بسرعة.",
-  "Katsayılar ampiriktir; gerçek cihaz ölçümleri docs/features/mobil.md dosyasında toplanır. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "المعاملات تجريبية؛ وتُجمع قياسات الأجهزة الحقيقية في الملف docs/features/mobil.md. لا يُكتب سطر القياس في الحافظة إلا إذا نسخته بنفسك، ولا يُرسل إلى أي مكان.",
+  "Katsayılar ampiriktir. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "المعاملات تجريبية. لا يُكتب سطر القياس في الحافظة إلا إذا نسخته بنفسك، ولا يُرسل إلى أي مكان.",
   "Cihaz modeli (isteğe bağlı, yalnız ölçüm satırı için)": "طراز الجهاز (اختياري، لسطر القياس فقط)",
   "Ölçüm satırı panoya kopyalandı": "تم نسخ سطر القياس إلى الحافظة",
   "Pano kullanılamadı; metni seçip kopyalayın": "الحافظة غير متاحة؛ حدّد النص وانسخه",

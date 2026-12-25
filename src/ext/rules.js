@@ -402,7 +402,7 @@ async function packsDialog() {
     f.append(
       h('h2', {}, t('Kural paketleri')),
       body,
-      h('p', { class: 'note' }, t('Yok sayılan bulgu: {H}. Paket ve kural seçimleri, kullanıcı paketleri ve yok saymalar .vcad dosyasında saklanır; nesneye bağlı yok saymalar DXF\'te nesnenin VOLTCAD XDATA\'sına da yazılır. Biçim: docs/features/rules.md.', { H: ignoredCount(ignoreStore(H)) })),
+      h('p', { class: 'note' }, t('Yok sayılan bulgu: {H}. Paket ve kural seçimleri, kullanıcı paketleri ve yok saymalar .vcad dosyasında saklanır; nesneye bağlı yok saymalar DXF\'te nesnenin VOLTCAD XDATA\'sına da yazılır.', { H: ignoredCount(ignoreStore(H)) })),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: async () => { await guard(() => loadPackDialog()); draw(); } }, t('JSON paket yükle…')),
         h('button', { class: 'btn', type: 'button', onclick: () => { clearIgnores(); draw(); } }, t('Yok saymaları temizle')),

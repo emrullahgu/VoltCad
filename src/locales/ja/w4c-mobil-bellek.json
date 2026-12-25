@@ -38,7 +38,7 @@
   "Bellek bütçesi": "メモリ予算",
   "Bu çizim bu cihaz için büyük: görüntüleme ve ölçme için uygundur, düzenleme ve ağır hesaplar için masaüstü sürümü önerilir.": "この図面はこのデバイスには大きすぎます。表示や計測には問題ありませんが、編集や負荷の高い計算にはデスクトップ版をお勧めします。",
   "Düşük bellek profilinde tuval çözünürlüğü sınırlanır; 3B görünüm ve ışık/ağ hesapları belleği hızla artırır.": "低メモリ プロファイルではキャンバスの解像度が制限されます。3D ビューや照明／ネットワーク計算はメモリ使用量を急速に増加させます。",
-  "Katsayılar ampiriktir; gerçek cihaz ölçümleri docs/features/mobil.md dosyasında toplanır. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "係数は経験値です。実機での測定結果は docs/features/mobil.md にまとめられています。測定行は、コピーした場合にのみクリップボードに書き込まれ、どこにも送信されません。",
+  "Katsayılar ampiriktir. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "係数は経験値です。測定行は、コピーした場合にのみクリップボードに書き込まれ、どこにも送信されません。",
   "Cihaz modeli (isteğe bağlı, yalnız ölçüm satırı için)": "デバイスのモデル（任意、測定行でのみ使用）",
   "Ölçüm satırı panoya kopyalandı": "測定行をクリップボードにコピーしました",
   "Pano kullanılamadı; metni seçip kopyalayın": "クリップボードを使用できません。テキストを選択してコピーしてください",

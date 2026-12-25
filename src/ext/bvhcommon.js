@@ -10,7 +10,7 @@ import { t } from '../i18n.js';
 
 registerSysvar('RADBVH', {
   type: 'int', init: 0, values: [0, 1], scope: 'registry',
-  desc: t('Radyozite görünürlük BVH\'si: 0 yerleşik, 1 ortak BVH (src/geom/bvh.js; aynı sonuç, büyük sahnede hızlı)'),
+  desc: t('Radyozite görünürlük BVH\'si: 0 yerleşik, 1 ortak BVH (aynı sonuç, büyük sahnede hızlı)'),
 });
 
 let client = null;

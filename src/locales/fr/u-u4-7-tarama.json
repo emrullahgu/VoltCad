@@ -13,7 +13,7 @@
   "Desen adı (SOLID, _USER, ANSI31 …) <{v}>:": "Nom du motif (SOLID, _USER, ANSI31 …) <{v}> :",
   "Desen ölçeği <{v}>:": "Échelle du motif <{v}> :",
   "Desen açısı (°) <{v}>:": "Angle du motif (°) <{v}> :",
-  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "HACHURES [{s}] — {n} contours ; cliquez un point intérieur ou sélectionnez un objet fermé ; Entrée : appliquer · DE=Motif PL=Palette OL=Échelle AC=Angle G=Annuler{hint}",
+  "TARAMA [{s}] — {n} sınır; iç noktaya tıklayın veya kapalı nesne seçin; Enter: uygula · DE=Desen PL=Palet OL=Ölçek AC=Açı G=Geri al{hint}": "HACHURES [{s}] — {n} contours ; cliquez un point intérieur ou sélectionnez un objet fermé ; Entrée : appliquer · P=Motif PL=Palette SC=Échelle AN=Angle U=Annuler{hint}",
   "Tarama oluşturulamadı": "Impossible de créer les hachures",
   "Seçili {n} taramaya uygula": {
     "one": "Appliquer à {n} hachure sélectionnée",

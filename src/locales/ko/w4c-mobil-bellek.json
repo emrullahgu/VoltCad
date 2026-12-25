@@ -38,7 +38,7 @@
   "Bellek bütçesi": "메모리 예산",
   "Bu çizim bu cihaz için büyük: görüntüleme ve ölçme için uygundur, düzenleme ve ağır hesaplar için masaüstü sürümü önerilir.": "이 도면은 이 장치에 비해 큽니다. 보기와 측정에는 적합하지만, 편집과 무거운 계산에는 데스크톱 앱을 권장합니다.",
   "Düşük bellek profilinde tuval çözünürlüğü sınırlanır; 3B görünüm ve ışık/ağ hesapları belleği hızla artırır.": "저메모리 프로필에서는 캔버스 해상도가 제한됩니다. 3D 뷰와 조명/네트워크 계산은 메모리 사용량을 빠르게 늘립니다.",
-  "Katsayılar ampiriktir; gerçek cihaz ölçümleri docs/features/mobil.md dosyasında toplanır. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "계수는 경험적 값입니다. 실제 장치 측정값은 docs/features/mobil.md 파일에 수집됩니다. 측정 행은 사용자가 복사할 때만 클립보드에 기록되며 어디로도 전송되지 않습니다.",
+  "Katsayılar ampiriktir. Ölçüm satırı yalnız siz kopyalarsanız panoya yazılır, hiçbir yere gönderilmez.": "계수는 경험적 값입니다. 측정 행은 사용자가 복사할 때만 클립보드에 기록되며 어디로도 전송되지 않습니다.",
   "Cihaz modeli (isteğe bağlı, yalnız ölçüm satırı için)": "장치 모델(선택 사항, 측정 행에만 사용)",
   "Ölçüm satırı panoya kopyalandı": "측정 행이 클립보드에 복사되었습니다",
   "Pano kullanılamadı; metni seçip kopyalayın": "클립보드를 사용할 수 없습니다. 텍스트를 선택하여 복사하십시오",

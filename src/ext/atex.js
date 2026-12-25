@@ -215,7 +215,7 @@ function zoneDialog(ed) {
     f.append(h('h2', {}, t('Tehlikeli bölgeler (ATEX) — salım kaynakları')), body, toolbar, out,
       h('p', { class: 'note' }, t('Bölge türü ve yayılım mesafesi proje girdisidir (IEC 60079-10-1 / -10-2 değerlendirmesi). VoltCAD yalnız bölge içindeki ekipmanın uygunluğunu denetler (EPL, grup, sıcaklık sınıfı). ')
         + t('"Tahmin" düğmesi basitleştirilmiş bir serbest jet tahminidir ve "doğrulanmalı" etiketlidir. Örnek maddeler kurgusaldır; gerçek değerleri SDS / IEC 60079-20-1 verisinden girin. ')
-        + t('Katmanlar: {v}, {SOURCE_LAYER}. Tarama desenleri VoltCAD özgündür (data/atex/patterns.json).', { v: ZONE_KEYS.map((z) => zoneLayer(z)).join(', '), SOURCE_LAYER })),
+        + t('Katmanlar: {v}, {SOURCE_LAYER}. Tarama desenleri VoltCAD özgündür.', { v: ZONE_KEYS.map((z) => zoneLayer(z)).join(', '), SOURCE_LAYER })),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => done(true) }, t('Kapat'))));
   });
 }

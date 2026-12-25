@@ -257,7 +257,7 @@ test('üst panodan türetilen Ze: besleme kesiti ya da boyu eksikse alt pano "uy
   for (const f of [{ L: '' }, { L: -5 }, { S: '' }, { S: 0 }, { Spe: -10 }]) assert.notEqual(kur(f), 'ok', JSON.stringify(f));
 });
 
-test('boyutlandırma: aynı eksik girdilerde ölçüt "denetlenemedi"', () => {
+test('boyutlandırma: aynı eksik girdilerde ölçüt "kontrol edilemedi"', () => {
   const D = (c, o = {}) => dimensionProject({ list: [pano(dv(c), o)] }, { sc: () => null }).rows[0].criteria;
   assert.deepEqual([D().c1.status, D().c3.status, D().c4.status], ['ok', 'ok', 'ok']);
   for (const [k, c, o] of [['c1', {}, { ambient: '' }], ['c1', {}, { group: '' }], ['c3', { x: -1 }, {}], ['c4', { x: -1 }, {}], ['c3', { curve: '' }, {}], ['c3', {}, { U1: '' }], ['c3', { rcdIdn: '' }, { sys: 'TT', Ra: 20, Ze: '' }]]) assert.equal(D(c, o)[k].status, 'unchecked', JSON.stringify([k, c, o]));

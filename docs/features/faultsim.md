@@ -21,6 +21,7 @@ Salt okunan mevcut modüller: `src/net/opmodes.js` (`topology`, `feedPath` — e
 |---|---|---|
 | `ARIZASIM` | `ARIZASİM`, `FAULTSIM`, `ARIZASIMULASYONU`, `SECICILIKSIM` | Arıza noktası seçilir (pano / devre / yük sembolü / linye güzergâhı ya da etiketine tıklama, ya da `TP-1`, `TP-1/3` yazma; tek seçili nesne varsa doğrudan). Ayarlardaki her arıza durumu için sonuç penceresi açılır ve ilk durumun enerjisiz bölgesi çizimde gösterilir. Seçenekler: `Tara(T)`, `Kapat(K)`. |
 | `ARIZATARA` | `FAULTSCAN`, `SECICILIKTARA` | Ağ çapında tarama: her enerjili devre ucu ve bara için simülasyon; seçici olmayan / açanı olmayan noktalar listesi (satıra tıklayınca o noktada ARIZASIM), CSV. |
+| `ARIZATARACSV` | `FAULTSCANCSV`, `SECICILIKTARACSV` | Taramayı CSV olarak kaydeder (Hesap › Sonuç listeleri). |
 | `ARIZAKAPAT` | `FAULTCLEAR` | Arıza kaplamasını kaldırır; ARIZASIM öncesinde ETKI / SALTERAC ile kurulmuş şalter simülasyonu varsa geri yükler. |
 
 Menü: **Hesap → Koruma ve seçicilik** altında "Arıza simülasyonu / seçicilik canlandırması" ve "Ağ çapında arıza / seçicilik taraması".

@@ -69,7 +69,7 @@ export const REFS = {
   guide: t('IEEE 3002.7-2018 (motor kalkışı etüdü önerilen uygulaması) — yöntem'),
   slr: t('IEC 60034-12 (tasarım N/H: kilitli rotor görünür gücü sLR = S_LR/Pn üst sınırı, kVA/kW)'),
   gen: t('Senkron makine geçici reaktansı x′d: IEC 60034-4-1 (tanım); sabit akı bağı kabulü'),
-  lf: t('Yük akışı: src/net/loadflow.js (geri/ileri süpürme, faz bazında)'),
+  lf: t('Yük akışı: geri/ileri süpürme, faz bazında'),
 };
 /** Başlangıç değerleri — PROJE KABULÜDÜR / YAYGIN UYGULAMADIR (standart değeri değildir) */
 export const MS_DEFAULTS = Object.freeze({
@@ -463,11 +463,11 @@ export function motorStartCsv(R) {
   for (const m of R.motors) rows.push([m.name, m.key, fx(m.md.Pn, 2), fx(m.md.eta, 3), fx(m.md.cos, 3), fx(m.md.Sin, 2), fx(m.md.In, 1), fx(m.md.kst, 2), toOut(m.md.kstSrc), fx(m.md.SLR, 1), fx(m.md.ZLR, 4), fx(m.md.cosst, 2), toOut(m.md.methodLabel), fx(m.md.Sline, 1), fx(m.md.Iline, 1), fx(m.md.tst, 1), m.md.assumed.map((x) => toOut(x)).join(', ')]);
   const caseRows = (c) => {
     rows.push([]);
-    rows.push([`${c.kind === 'step' ? tOut('Adım') : tOut('Kalkış')}: ${c.label}`, c.converged ? (c.ok ? tOut('uygun') : c.ok === null ? tOut('Denetlenemedi') : tOut('SINIR AŞILDI')) : tOut('YAKINSAMADI')]);
+    rows.push([`${c.kind === 'step' ? tOut('Adım') : tOut('Kalkış')}: ${c.label}`, c.converged ? (c.ok ? tOut('uygun') : c.ok === null ? tOut('Kontrol edilemedi') : tOut('SINIR AŞILDI')) : tOut('YAKINSAMADI')]);
     rows.push([tOut('Motor'), tOut('U önce %'), tOut('U kalkış %'), tOut('Çökme %'), tOut('Yaklaşık %'), 'I A', tOut('Moment ×Tn'), tOut('Durum')]);
-    for (const m of c.motorsAt) rows.push([m.name, fx(m.Upre, 2), fx(m.Ust, 2), fx(m.dip, 2), fx(m.approx, 2), fx(m.I, 1), fx(m.torque, 2), m.ok ? tOut('uygun') : m.ok === null ? tOut('Denetlenemedi') : tOut('aşıldı')]);
+    for (const m of c.motorsAt) rows.push([m.name, fx(m.Upre, 2), fx(m.Ust, 2), fx(m.dip, 2), fx(m.approx, 2), fx(m.I, 1), fx(m.torque, 2), m.ok ? tOut('uygun') : m.ok === null ? tOut('Kontrol edilemedi') : tOut('aşıldı')]);
     rows.push([tOut('Bara'), tOut('U önce %'), tOut('U kalkış %'), tOut('Çökme %'), 'Sk MVA', tOut('Durum')]);
-    for (const b of c.buses) rows.push([b.name, fx(b.Upre, 2), fx(b.Ust, 2), fx(b.dip, 2), fx(b.Sk, 2), b.ok ? tOut('uygun') : b.ok === null ? tOut('Denetlenemedi') : tOut('aşıldı')]);
+    for (const b of c.buses) rows.push([b.name, fx(b.Upre, 2), fx(b.Ust, 2), fx(b.dip, 2), fx(b.Sk, 2), b.ok ? tOut('uygun') : b.ok === null ? tOut('Kontrol edilemedi') : tOut('aşıldı')]);
   };
   for (const c of R.cases) caseRows(c);
   if (R.sequence) for (const c of R.sequence.steps) caseRows(c);

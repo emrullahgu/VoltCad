@@ -1,14 +1,14 @@
 {
   "Yerinde düzenleme şimdilik yalnız R2000 (AC1015) başlığıyla sınanmıştır": "原位编辑目前仅针对 R2000 (AC1015) 文件头进行过测试",
-  "Tutamaç bulunamadı: {h}": "未找到句柄：{h}",
+  "Nesne kimliği (handle) bulunamadı: {h}": "未找到句柄：{h}",
   "Nesne türü çözülemedi, başvuruları değiştirilemez: {h}": "无法解码对象类型，无法更改其引用：{h}",
   "Başvuru alanı yok: {key}": "不存在此引用字段：{key}",
-  "{h} tutamaçlı nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "无法安全地重新编码句柄为 {h} 的对象（定义无法精确重现原始位）；已拒绝编辑",
+  "{h} kimlikli (handle) nesne güvenle yeniden kodlanamıyor (tanım ham bitleri birebir üretmiyor); düzenleme reddedildi": "无法安全地重新编码句柄为 {h} 的对象（定义无法精确重现原始位）；已拒绝编辑",
   "Zincirde çözülemeyen varlık: {h}": "链中存在无法解码的实体：{h}",
   "Son varlık çözülemiyor; ekleme yapılamadı": "无法解码最后一个实体；未添加任何内容",
   "Katman tutamacı belirlenemedi": "无法确定图层句柄",
   "Varlık çözülemedi: {h}": "无法解码实体：{h}",
-  "{h}: tepkisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu PoC'de yok": "{h}：此 PoC 不支持删除带有反应器、扩展字典或子实体的对象",
+  "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}：此版本不支持删除带有反应器、扩展字典或子实体的对象",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "容器可读/写；文件头字段遵循 R2000 分支，编辑未经测试",
   "Değiştir/ekle/sil; değişmeyen nesneler bayt bayt aynı": "修改/添加/删除；未更改的对象逐字节保持一致",
   "Kap okunur/yazılır; nesne düzenleyicisi (R2004 nesne başlığı) yazılmadı, örnek dosya yok": "容器可读/写；尚无对象编辑器（R2004 对象头），无示例文件",
@@ -34,5 +34,5 @@
   "{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı": "{h} 不是块记录 (BLOCK_HEADER)；未添加任何内容",
   "Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi": "无法从文件头确定当前图纸空间；已拒绝添加到图纸空间",
   "{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi": "实体 {h} 不属于块记录 {b}（其所有者为 {o}）；已拒绝删除",
-  "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu PoC'de yok": "{h}：其所有者块包含绘图次序表 (ACAD_SORTENTS)；此 PoC 不支持删除"
+  "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu sürümde yok": "{h}：其所有者块包含绘图次序表 (ACAD_SORTENTS)；此版本不支持删除"
 }

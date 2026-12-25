@@ -65,5 +65,5 @@
   "indirme {size} MB, yedek kaynaklarda en çok {max} MB (açılınca {installed} MB)": "下载 {size} MB，备用来源最多 {max} MB（解压后 {installed} MB）",
   "İndirme gizlilik kapısından geçer: kapı bu hedef için izin ve her istek için önizleme sorar; istek denetim kaydına yazılır.": "下载需经过隐私网关：网关会针对此目标请求权限，并为每个请求显示预览；请求将记录到审计日志。",
   "OCCT WASM modülünün indirilmesi (GET, gövde yok; çizim verisi gönderilmez)": "下载 OCCT WASM 模块（GET，无正文；不发送图形数据）",
-  "B-rep çekirdeği yeniden başlatıldı; önceki şekil tutamaçları geçersiz. İşlem kayıtlı B-rep/STEP verisinden yeniden kurulmalı.": "B-rep 内核已重新启动；先前的形状句柄已失效。必须从已保存的 B-rep/STEP 数据重建该操作。"
+  "B-rep çekirdeği yeniden başlatıldı; önceki şekil kimlikleri geçersiz. İşlem kayıtlı B-rep/STEP verisinden yeniden kurulmalı.": "B-rep 内核已重新启动；先前的形状句柄已失效。必须从已保存的 B-rep/STEP 数据重建该操作。"
 }
