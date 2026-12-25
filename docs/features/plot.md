@@ -210,10 +210,11 @@ offset, upsideDown, lwScale, colorMode ('color' | 'mono' | 'gray'), plotStyle(p,
 - Arapça, Çince… için sistem yazı tipi yalnız masaüstünde okunur; web'de bu karakterler PDF'e ince noktalı resim olarak gömülür
   (aranır, çok büyütülünce kenarı pürüzlenir). Arapça'da yalnız Unicode sunum biçimleri kullanılır (OpenType kuralları, hareke
   yerleşimi ve kaşida yok); satır yönü soldan sağadır.
-- Üstten bakmayan (3B yönlü) görünüm pencereleri üstten görünüşle çizdirilir. XLINE / RAY basılmaz.
+- Üstten bakmayan (3B yönlü) görünüm pencereleri üstten görünüşle çizdirilir.
+- XLINE ve RAY çizdirilen pencereye (paftada görünüm penceresine) kırpılarak basılır.
 - `view` alanı (adlandırılmış görünüm) henüz bağlı değil; ekran görünümü (yoksa tümü) kullanılır ve uyarı verilir.
 - `monochrome.ctb` ve `grayscale.ctb` yerleşiktir; kendi CTB/STB dosyalarınız için: [plotstyles.md](plotstyles.md).
 - `PLOT` çıktısında saydamlık uygulanmaz (nesneler opak basılır); saydam PDF için `PUBLISH` kullanın.
 - Gradyan taramalar SVG yazdırmada düz gri tonla gösterilir (PDF dosyasında gradyan korunur).
 - Yazıcının gerçek yazdırılamayan kenarı sorgulanmaz (5 mm kabulü).
-- Çekirdekteki eski "Ölçekli PDF" diyaloğu `src/main.js` içinde duruyor; `PLOT`, Ctrl+P ve menüdeki "Ölçekli PDF / yazdır…" bu birimi açar.
+- Çekirdekteki eski "Ölçekli PDF" diyaloğu `src/main.js` içinde duruyor; `PLOT`, Ctrl+P, **Dosya → Yazdır / ölçekli PDF…** ve üst çubuktaki **Dışa aktar ▾ → Ölçekli PDF / yazdır…** bu birimi açar.
