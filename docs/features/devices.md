@@ -23,7 +23,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 | `PINNUM`, `UCNUM`, `BNNUM` | Eksik (ya da tümü) uç adlarını atar; önce eski → yeni listesi |
 | `DEVICES`, `CIHAZLAR`, `DEVICELIST` | Sağ panel → **Cihazlar**: cihaz başına işlevler (tür, uç adları, adres, mevcut başvuru, "Git"), kapasite kullanımı, bağlanmamış işlevler, kesinti noktası grupları; arama, "yalnız sorunlu", Güncelle / Ayarlar / Denetle / Uç adları düğmeleri. Güncel olmayan işlevler renkli gösterilir |
 
-Elektrik → Şema ve cihaz menüsünde `CIHAZLAR`, `CAPRAZREF`, `CREFGIT`, `KONTAKATA` ve `UCNUM` bulunur; `CROSSREFUPDATE` yalnız komut satırından çalışır. Komutla yapılan her güncelleme **tek geri alma adımıdır**; birden çok alanı (model + paftalar) etkileyen değişiklikler her alanın kendi geri alma yığınına bağlı adımlarla yazılır (`src/multicommit.js`, YAPI/DTNUM ile aynı düzen). Eksik uç adı ataması (seçiliyse) ondan önce ayrı bir adımdır. Ayar değişikliği güncelleme adımıyla birlikte geri alınır.
+Elektrik → Şema ve cihaz menüsünde `CIHAZLAR`, `CAPRAZREF`, `CREFGIT`, `KONTAKATA` ve `UCNUM` bulunur; `CROSSREFUPDATE` menüde yoktur: komut satırından ya da **Cihazlar** sekmesindeki **Güncelle** düğmesinden çalışır. Komutla yapılan her güncelleme **tek geri alma adımıdır**; birden çok alanı (model + paftalar) etkileyen değişiklikler her alanın kendi geri alma yığınına bağlı adımlarla yazılır (`src/multicommit.js`, YAPI/DTNUM ile aynı düzen). Eksik uç adı ataması (seçiliyse) ondan önce ayrı bir adımdır. Ayar değişikliği güncelleme adımıyla birlikte geri alınır.
 
 ## Veri modeli
 ### İşlev (function)
