@@ -25,6 +25,8 @@
     "one": "{n} dimension could not be checked: the standard has no dimension style definition",
     "other": "{n} dimensions could not be checked: the standard has no dimension style definition"
   },
+  "Pano ve hesap verileri DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "Panel and calculation data are not written to the DXF / DWG file; they are kept only on this computer and come back when you reopen this file. If you will move or share the file, save the drawing as .vcad.",
+  "Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.": "Panel data entered with no drawing open were carried into the new drawing. Save the drawing as .vcad to keep them.",
   "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "The panel project could not be stored on this device (storage is full). Save the drawing as .vcad so it is not lost.",
   "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "Panel \"{name}\" is not in the project; the section requested for it could not be written",
   "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "The panel has only spare circuits: no circuit was checked",

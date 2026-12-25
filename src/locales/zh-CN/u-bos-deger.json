@@ -25,6 +25,8 @@
     "one": "{n} 个标注无法检查：标准中没有标注样式定义",
     "other": "{n} 个标注无法检查：标准中没有标注样式定义"
   },
+  "Pano ve hesap verileri DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "配电箱和计算数据不会写入 DXF / DWG 文件；仅保存在本计算机上，重新打开此文件时会恢复。如需移动或共享该文件，请将图纸另存为 .vcad。",
+  "Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.": "未打开图纸时输入的配电箱数据已转入新图纸。如需保留，请将图纸另存为 .vcad。",
   "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "无法在此设备上保存配电箱项目（存储空间已满）。请将图纸另存为 .vcad，以免丢失。",
   "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "项目中没有配电箱“{name}”；无法写入为其请求的章节",
   "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "配电箱中只有备用回路：未检查任何回路",

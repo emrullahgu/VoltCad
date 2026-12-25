@@ -9,7 +9,7 @@
 // (FV / depolama) doc.net'tedir (AGMODELI). Çizim nesnesi üretmez; DXF'e yazılmaz.
 import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerLispInstaller, registerExportItem,
-  registerCommitHook, registerGridConnSource, extData, getHost, registerDocState,
+  registerCommitHook, registerGridConnSource, extData, extOpen, getHost, registerDocState,
 } from '../ext-api.js';
 import { findingId, registerPack, getPack } from '../rules.js';
 import { buildNetGraph } from '../netgraph.js';
@@ -145,7 +145,7 @@ try { registerDgPack(); } catch (err) { console.warn('GES bağlantı kural paket
 registerCommand(['GESBAGLANTI', 'GESBAĞLANTI', 'DERBAGLANTI', 'DERBAĞLANTI', 'GRIDCONN', 'DGCONNECT'], 'gridconn');
 registerCommand(['GESBAGLANTICSV', 'GESBAĞLANTICSV', 'GRIDCONNCSV'], 'gridconncsv');
 registerCommand(['GESKURAL', 'GESKURALYUKLE', 'GRIDCONNREGS'], 'gridconnregs');
-registerAction('gridconn', () => { dgState(); persist(); showTab(); });
+registerAction('gridconn', () => { extOpen([KEY], dgState); persist(); showTab(); });
 registerAction('gridconncsv', () => { exportCsv().catch((err) => getHost()?.toast?.(t('GES bağlantı CSV: {message}', { message: err.message }), true)); });
 registerAction('gridconnregs', () => { loadRegsFlow().catch((err) => getHost()?.toast?.(t('Kural kümesi: {message}', { message: err.message }), true)); });
 registerMenuItem({ label: t('GES / BESS bağlantı ön değerlendirmesi (gerilim yükselmesi, Ik katkısı, ters güç) — GESBAGLANTI'), kbd: 'GESBAGLANTI', run: () => getHost().editor.run('gridconn') });

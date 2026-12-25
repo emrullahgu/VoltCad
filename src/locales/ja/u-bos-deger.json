@@ -22,6 +22,8 @@
   "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
     "other": "寸法 {n} 個を確認できません: 標準に寸法スタイルの定義がありません"
   },
+  "Pano ve hesap verileri DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "盤データと計算データは DXF / DWG ファイルには書き込まれません。このコンピューターにのみ保存され、このファイルを再び開くと復元されます。ファイルを移動または共有する場合は、図面を .vcad で保存してください。",
+  "Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.": "図面を開かずに入力された盤データを新しい図面に引き継ぎました。残すには図面を .vcad で保存してください。",
   "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "盤プロジェクトをこの端末に保存できませんでした（ストレージ不足）。失われないよう、図面を .vcad で保存してください。",
   "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "盤「{name}」はプロジェクトにありません。要求されたセクションは出力できませんでした",
   "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "盤には予備回路しかありません：回路は検査されていません",

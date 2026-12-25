@@ -3,7 +3,7 @@
 // parıltı (luminans) sınır tablosu, CSV dışa aktarma; elektrik hesap raporunda "Ek hesaplar" bölümü.
 // Hesap kodu: src/light/glare.js (saf). Armatür tipleri FOTOMETRİ kitaplığından (extData('photometry')) okunur.
 import { flatToWorld } from '../geometry.js';
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, getHost, extData, ugrBackground } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerReportSection, getHost, extData, extOpen, ugrBackground } from '../ext-api.js';
 import { luminairesFromInserts } from '../photometry.js';
 import { prepareScene, resolveInstances } from '../light/illum.js';
 import { axisWarning } from '../light/axischeck.js';
@@ -251,7 +251,7 @@ registerMenuItem({ label: t('UGR tablosu (CIE 190) ve armatür parıltı tablosu
 const REFL_HEAD = UGR_REFL.map((r) => r.map((v) => Math.round(v * 100)).join('/'));
 function openTableDialog() {
   const H = getHost(), { h, fmt } = H;
-  const S = store(), c = S.tcalc;
+  const S = extOpen([KEY], store), c = S.tcalc;
   let tab = null, lt = null, T = null;
   H.openDlg((f, resolve, close) => {
     const out = h('div', {});
