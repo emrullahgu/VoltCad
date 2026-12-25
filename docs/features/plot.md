@@ -20,7 +20,8 @@ AutoCAD tipi yazdırma çekirdeği. Kod: `src/plot/*.js` (saf mantık), `src/ext
 - **NoPlot ve Defpoints katmanları artık basılmaz.** Katmanın "Yazdırma" bayrağı kapalıysa (`L.plot === false`) ya da
   katman adı `Defpoints` ise, o katmandaki çizim kâğıda gitmez. DWG yüklemesinde bayrak libredwg `plotFlag`
   alanından, DXF'te dosyadaki grup 290'dan okunur (`src/plot/dxfplot.js`; libredwg 290 yoksa da 0 verir, oysa yokluğu
-  "yazdırılır" demektir). Kural tek yerde: `isPlotLayer(name, L)` (`src/pdf.js`). PUBLISH ve rapor paftaları da bu kuralı izler.
+  "yazdırılır" demektir). Kural tek yerde: `isPlotLayer(name, L)` (`src/plot/noplot.js`). PUBLISH ve rapor paftaları da bu kuralı izler.
+  Blok başvurusunun kendi katmanı yazdırılmıyorsa içindeki nesneler başka katmanda olsa da basılmaz (AutoCAD gibi).
 - Model çıktısındaki 10 mm çerçeve, 18 mm antet ve sığdırmadaki %4 pay artık seçenek: diyalogda "Çerçeve", "Antet" ve
   "Sığdırma payı (%)". Yeni sayfa ayarının varsayılanı eski çıktıyla aynıdır (çerçeve + antet + %4).
 - Ofset: "Çizimi ortala" kapalıyken çizimin sol alt köşesi yazdırılabilir alanın köşesine gelir ve X/Y (mm) kadar kayar.
@@ -77,12 +78,13 @@ Kâğıda giden çizim, PDF dosyasıyla aynı içerik akışından üretilir. `s
 yazdırması başlar (`@page` kâğıt ölçüsü, kenar boşluğu sıfır). Ağ erişimi yoktur.
 
 Yazıcıların yazdırılamayan kenarı 5 mm kabul edilir. Dosya cihazlarında (PDF, SVG) kenar sıfırdır. Çerçeve ya da antet
-açıksa kenar en az 10 mm olur.
+açıksa kenar en az 10 mm olur. Paftada da "Çerçeve" bu payı ayırıp çerçeveyi çizer; dışına taşan nesne kesilir ve uyarı verilir. Antet yalnız modelde çizilir,
+paftada pay ayırmaz.
 
 ## Tam ve kısmi önizleme (Ü4.5)
 
 `PREVIEW` geçerli sayfa ayarıyla kâğıda gidecek çizimi gösterir: yakınlaştır, uzaklaştır, sığdır, 1:1, Yazdır. SVG bir
-`<img>` içinde gösterilir (betik çalışmaz).
+`<img>` içinde gösterilir (betik çalışmaz). PLOT penceresinden açılınca kopya sayısı da taşınır. Kısmi önizleme "Ters çevir" açıkken dönmüş yerleşimi gösterir.
 
 ## -PLOT
 
@@ -158,10 +160,11 @@ Adlandırılmış ayarda ayrıca `model` (true: model ayarı, false: pafta ayar�
 ve "Yeni…" açık sekmenin türünü yazar, düzenleme türü değiştirmez. Alanı olmayan eski .vcad ayarında tür çizim alanından tahmin edilir.
 
 AutoCAD dosyasından okunan ayarda "Varsayılan" kalınlık 0,25 mm'dir (LWDEFAULT'un ilk değeri; VoltCAD'in kendi ayarı kaydın XDATA'sından gelir).
-Paftanın kaydı yoksa varsayılan: kâğıt = paftanın kendi boyutu (katalogda birebir yoksa sığan en küçük A, A0'dan büyükse özel), alan = pafta, ölçek 1:1, çerçeve/antet/pay yok. Modelin varsayılanı eski çıktıdır.
+Paftanın kaydı yoksa varsayılan: kâğıt = paftanın kendi boyutu (katalogda birebir yoksa sığan en küçük A, A0'dan büyükse özel), alan = pafta, ölçek 1:1, çerçeve/antet/pay yok. Modelin varsayılanı eski çıktıdır. STYLESMANAGER'da etkin tablo seçiliyse iki varsayılan da o tabloyla açılır.
 
 Paftada ölçü birimi çizimin INSUNITS değeri değil, sayfa ayarının kâğıt birimidir (`units`: mm → 1, inç → 25,4): 1:1, bir
-kâğıt birimini bir mm (ya da inç) basar. Alan "Pafta" ve "Ortala" kapalıyken kâğıt alanının (0,0) noktası yazdırılabilir
+kâğıt birimini bir mm (ya da inç) basar. PLOT, önizleme ve PUBLISH birimi aynı işlevle çözer (`resolvePaperUnits`): dosyadan gelen inç kodu, sınırları 70 birimden
+büyük paftada unutulmuş sayılır ve mm olur; `-PLOT`'ta seçilen inç (`unitsSet`) değişmez. Alan "Pafta" ve "Ortala" kapalıyken kâğıt alanının (0,0) noktası yazdırılabilir
 alanın köşesine (+ kaydırma) gelir; "Ortala" açıkken pafta sınırları kâğıda ortalanır. "Tümü" kâğıt nesneleriyle birlikte
 görünüm pencerelerini de kapsar. Yeni çizim yüklenince önceki çizimin ayarları silinir.
 
@@ -213,8 +216,9 @@ offset, upsideDown, lwScale, colorMode ('color' | 'mono' | 'gray'), plotStyle(p,
 - Üstten bakmayan (3B yönlü) görünüm pencereleri üstten görünüşle çizdirilir.
 - XLINE ve RAY çizdirilen pencereye (paftada görünüm penceresine) kırpılarak basılır.
 - `view` alanı (adlandırılmış görünüm) henüz bağlı değil; ekran görünümü (yoksa tümü) kullanılır ve uyarı verilir.
+- "Kâğıt alanı nesnelerini gizle" AutoCAD'deki gibi nesneleri çıktıdan çıkarmaz: 3B gizli çizgi (HIDE) seçeneğidir. VoltCAD gizli çizgi yazdırmadığı için çıktıyı değiştirmez, dosyada saklanır.
 - `monochrome.ctb` ve `grayscale.ctb` yerleşiktir; kendi CTB/STB dosyalarınız için: [plotstyles.md](plotstyles.md).
 - `PLOT` çıktısında saydamlık uygulanmaz (nesneler opak basılır); saydam PDF için `PUBLISH` kullanın.
-- Gradyan taramalar SVG yazdırmada düz gri tonla gösterilir (PDF dosyasında gradyan korunur).
+- Gradyan taramalar SVG yazdırmada düz gri tonla gösterilir (PDF dosyasında gradyan korunur). Siyah-beyazda ve sabit renk veren tabloda gradyan yerine düz dolgu basılır.
 - Yazıcının gerçek yazdırılamayan kenarı sorgulanmaz (5 mm kabulü).
 - Çekirdekteki eski "Ölçekli PDF" diyaloğu `src/main.js` içinde duruyor; `PLOT`, Ctrl+P, **Dosya → Yazdır / ölçekli PDF…** ve üst çubuktaki **Dışa aktar ▾ → Ölçekli PDF / yazdır…** bu birimi açar.

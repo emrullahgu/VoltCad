@@ -209,8 +209,9 @@ export function partialPreviewEl(lay, size = 180) {
   const Y = (y) => Hh - y * s;
   const rect = (b, attrs) => svgEl('rect', { x: b[0] * s, y: Y(b[3]), width: Math.max(0.5, (b[2] - b[0]) * s), height: Math.max(0.5, (b[3] - b[1]) * s), ...attrs });
   root.append(svgEl('rect', { x: 2, y: 2, width: W, height: Hh, fill: 'rgba(0,0,0,.25)' }), svgEl('rect', { x: 0, y: 0, width: W, height: Hh, fill: '#fff', stroke: '#888', 'stroke-width': 0.5 }));
-  root.append(rect(lay.printable, { fill: 'none', stroke: '#999', 'stroke-dasharray': '3 2', 'stroke-width': 0.6 }));
-  if (lay.rect) root.append(rect(lay.rect, { fill: lay.clipped ? 'rgba(220,60,60,.25)' : 'rgba(40,110,220,.22)', stroke: lay.clipped ? '#d33' : '#2a6edc', 'stroke-width': 0.8 }));
+  const turn = (b) => (lay.upsideDown ? [lay.W - b[2], lay.H - b[3], lay.W - b[0], lay.H - b[1]] : b); // ters çıktı kâğıt ortasında 180° döner
+  root.append(rect(turn(lay.printable), { fill: 'none', stroke: '#999', 'stroke-dasharray': '3 2', 'stroke-width': 0.6 }));
+  if (lay.rect) root.append(rect(turn(lay.rect), { fill: lay.clipped ? 'rgba(220,60,60,.25)' : 'rgba(40,110,220,.22)', stroke: lay.clipped ? '#d33' : '#2a6edc', 'stroke-width': 0.8 }));
   return root;
 }
 
@@ -219,7 +220,7 @@ export function partialPreviewEl(lay, size = 180) {
  * mode 'plot': PLOT diyaloğu (Tamam = çizdir); mode 'setup': sayfa ayarı düzenleme (Tamam = onResult(ayar)).
  * Pencere seçimi / önizleme diyaloğu kapatıp yeniden açar; onResult bu geçişlerde taşınır. Dönüş Promise<ayar | null>.
  */
-export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = null, title = null, onResult = null } = {}) {
+export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = null, title = null, onResult = null, copies: copies0 = 1 } = {}) {
   const doc = docOf(H);
   if (!doc) { say(t('Açık çizim yok'), true); return Promise.resolve(null); }
   if (mode === 'plot' && !doc.items?.size && !(doc.layouts || []).length) { say(nothingToPlot(), true); return Promise.resolve(null); }
@@ -249,7 +250,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       dev.replaceChildren(...list.map((d) => h('option', { value: d.id, selected: d.id === s.device }, d.label)));
       syncDev();
     }).catch(() => {});
-    const copies = numIn(1, 60, '1'); copies.min = '1'; copies.max = '99';
+    const copies = numIn(copies0, 60, '1'), nCopies = () => Math.max(1, Math.min(99, Math.round(+copies.value || 1))); copies.min = '1'; copies.max = '99';
     const copiesLab = h('label', {}, t('Kopya sayısı'), copies);
     const syncDev = () => { const k = deviceKind(dev.value); copiesLab.style.display = k === 'printer' || k === 'system' ? '' : 'none'; };
     dev.addEventListener('change', () => { s.device = dev.value; syncDev(); upd(); });
@@ -368,12 +369,12 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
       say(t('"{n}" sayfa ayarı eklendi', { n: nm }));
     };
     const applyLayout = () => { if (!oku()) return; setCurrentPageSetup(doc, c.layoutName, s); say(t('Sayfa ayarı {name} için kaydedildi', { name: c.layoutName || 'Model' })); };
-    const preview = () => { if (!oku()) return; resolve(null); close(); fullPreview(H, s, c, { mode, title, onResult }); };
+    const preview = () => { if (!oku()) return; resolve(null); close(); fullPreview(H, s, c, { mode, title, onResult, copies: nCopies() }); };
     const okBtn = async () => {
       if (!oku()) return;
       if (mode === 'setup') { resolve(s); close(); try { onResult?.(s); } catch (err) { console.warn(err); } return; }
       resolve(s); close();
-      await runPlot(s, c, H, { copies: Math.max(1, Math.min(99, Math.round(+copies.value || 1))) });
+      await runPlot(s, c, H, { copies: nCopies() });
     };
     const row = (...k) => h('div', { class: 'row', style: 'gap:10px;flex-wrap:wrap;align-items:end' }, ...k);
     const sec = (tt) => h('div', { class: 'section-title' }, tt);
@@ -473,15 +474,15 @@ function askName(H, label, def) {
 export async function fullPreview(H = getHost(), setup = null, ctx = null, back = null) {
   if (readOnly()) return null;
   let res = null;
-  try { res = await previewDlg(H, setup, ctx, !!back); } finally {
+  try { res = await previewDlg(H, setup, ctx, !!back, back?.copies); } finally {
     // diyalogdan gelindiyse ona dönülür (önizleme açılamasa da); "Yazdır" PLOT diyaloğunu bitirir, sayfa ayarı düzenlemesini bitirmez
-    if (back && (res !== 'plot' || back.mode === 'setup')) plotDialog(H, { mode: back.mode, title: back.title, ctx, setup, onResult: back.onResult });
+    if (back && (res !== 'plot' || back.mode === 'setup')) plotDialog(H, { mode: back.mode, title: back.title, ctx, setup, onResult: back.onResult, copies: back.copies });
   }
   return res;
 }
 const missingFont = (chars) => say(t('Yazı tipinde bulunmayan karakterler "?" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.', { list: [...chars].slice(0, 20).join(' ') + ([...chars].length > 20 ? ' …' : '') }), true);
 const imgSkipped = (n) => say(tn('{n} resim çok büyük olduğu için çıktıya eklenemedi; PDF çıktısı kullanın', n), true); // Ü2.4
-async function previewDlg(H, setup, ctx, wait) {
+async function previewDlg(H, setup, ctx, wait, copies = 1) {
   const c = ctx || plotContext(H);
   const s = normalizePageSetup(setup || currentPageSetup(docOf(H), c.layoutName));
   if (!s.title.drawing) s.title.drawing = baseName(H);
@@ -513,7 +514,7 @@ async function previewDlg(H, setup, ctx, wait) {
     setTimeout(apply, 0);
   }).finally(() => dlg?.classList.remove('wide'));
   setTimeout(() => URL.revokeObjectURL(url), 30000);
-  if (res === 'plot') await runPlot(s, c, H);
+  if (res === 'plot') await runPlot(s, c, H, { copies });
   return res;
 }
 
