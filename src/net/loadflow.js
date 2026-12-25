@@ -23,11 +23,12 @@
 //   ΔU (yaklaşık, calc.js ile aynı biçim): 3F √3·I·(R cosφ + X sinφ), 1F 2·I·(R cosφ + X sinφ) — karşılaştırma için
 //   Kompanzasyon: Qc = P·(tanφ1 − tanφ2) (src/compensation.js requiredQc); kondansatör sabit empedans (Q ∝ U²), üçgen bağlı
 //   Gerilim dengesizliği: VUF = |V2|/|V1| (simetrili bileşenler)
-import { affectedNodes, buswayXUnknown, cableUnknown } from './eksikboy.js';
+import { affectedNodes, buswayXUnknown, cableUnknown, connectedNodes } from './eksikboy.js';
 import * as X from './cmatrix.js';
 import { topology, NORMAL_MODE, modesOf } from './opmodes.js';
 import { resolveBus } from './model.js';
-import { electricalP, kindOf, rowLimits } from '../panel.js';
+import { electricalP, isSpare, kindOf, rowLimits } from '../panel.js';
+import { cosGiven } from '../verdict.js';
 import { requiredQc, stepPlan, resonance, tanOf } from '../compensation.js';
 import { RHO20, ALPHA20 } from '../losses.js';
 import { buswayImpedance } from './busway.js'; // d3b/busbar
@@ -519,7 +520,8 @@ function supplyOf(byName, pn, depth = 0) {
  * @param {object} M buildNetModel · @param {object} T topology(M, mode)
  * @param {object} st normalizeLfSettings · @param {{lookup?, extraLoads?: object[]}} o
  * @returns {{net, info: Map, issues: object[], unknown: object[], missing: Map<string, string[]>}}
- *   missing: düğüm → besleme yolunda boyu / kesiti girilmemiş dalların adları (gerilim düşümü yalnız alt sınır)
+ *   missing: düğüm → besleme yolunda boyu / kesiti girilmemiş dalların ve aynı adada gücü / cos φ'si girilmemiş yüklerin adları
+ *   (gerilim düşümü yalnız alt sınır)
  */
 export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null, extraLoads = [], panelRes = null } = {}) {
   const issues = [], unknown = []; // unknown: boyu / kesiti girilmemiş dallar (empedansı 0 alınır, sonuç yalnız sınırdır)
@@ -577,12 +579,17 @@ export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null
     const three = b.kind !== 'circuit' || M.nodes.get(b.b)?.phase === '3F';
     branches.push({ id: bid, a: b.a, b: b.b, Z: z.Z, Zn: z.Zn, name: label, kind: b.kind, meta: { cable: b.busway ? t('{name} (bara kanalı)', { name: b.busway.name }) : cab?.cable || '', L: z.L ?? null, S: z.S ?? null, SN: z.SN ?? null, n: z.n ?? 1, mat: z.mat || '', R20: z.R20 ?? null, Xkm: z.Xkm ?? null, src: z.src || '', Rcut: z.Rcut ?? null, three, panel: pn?.name || null } });
   }
-  // yükler
+  // yükler (gücü / cos φ'si girilmemiş yük 0 kW ya da varsayılan cos φ ile girer: akımlar kesin değildir)
+  const gaps = [];
   for (const n of M.nodes.values()) {
     if (n.kind !== 'load') continue;
     const pn = byName.get(n.pano);
     const row = pn?.circuits?.find((c) => String(c.no) === String(n.devre)) || { desc: n.desc, kind: n.loadKind, P: n.P, cos: n.cos, phase: n.phase };
     const kind = kindOf(row);
+    if (T.energized.has(n.id) && !n.missingRow && !isSpare(row)) {
+      const g = [!(num(n.P) > 0) && 'P', !cosGiven(row.cos) && !n.vfd && 'cos φ'].filter(Boolean);
+      if (g.length) gaps.push({ id: n.id, label: `${n.name} ${g.join(', ')}` });
+    }
     const Pel = electricalP({ ...row, P: n.P }, kind).Pel;
     const cos = Math.min(1, Math.max(0.05, num(row.cos, n.cos) ?? 0.9));
     let conn = n.phase === '3F' ? '3F' : PHASES.includes(n.phase) ? n.phase : null;
@@ -598,6 +605,12 @@ export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null
   for (const e of extraLoads) loads.push(e);
   for (const n of nodes) info.set(n.id, n);
   const missing = affectedNodes(unknown, branches, sources.map((s) => s.id));
+  if (gaps.length) {
+    const list = gaps.slice(0, 5).map((g) => g.label);
+    if (gaps.length > 5) list.push(`+${gaps.length - 5}`);
+    issue('loadData', 'unchecked', t('Yük verisi girilmedi: {list} — yük akımları olduğundan küçük, sonuçlar yalnız sınır değerdir', { list: list.join('; ') }), gaps.map((g) => g.id));
+    for (const id of connectedNodes(gaps.map((g) => g.id), branches)) if (T.energized.has(id)) missing.set(id, [...(missing.get(id) || []), ...list]);
+  }
   return { net: { nodes, sources, branches, loads }, info, issues, unknown, missing };
 }
 

@@ -20,6 +20,7 @@
 //   Z-bus tam ters alınmadan seyrek LDLᵀ ile okunur (sczbus.js zSolve): radyal ağda doğrusal, büyük projede ana iş
 //   parçacığını kilitlemez.
 import { affectedNodes, buswayXUnknown, cableUnknown } from './eksikboy.js';
+import { isSpare } from '../panel.js';
 import {
   transformerZ, gridZ, transformerZ0, generatorZ, motorZ, converterSource, cableSeqZ, cFactor, kappaOf, kappaB, kappaC,
   peakOf, ithOf, muFactor, qFactor, faultCurrents, VG_Z0,
@@ -212,6 +213,7 @@ function islandNet(M, T, I, S, kase, issue) {
   for (const l of I.loads) {
     const load = M.nodes.get(l);
     const mz = motorOf(M, load, Un);
+    if (!mz && kase === 'max' && load.loadKind === 'motor' && load.phases === 3 && !load.missingRow && !(load.P > 0) && !isSpare(M.G?.nodes?.get(l)?.row || {})) issue('motorPower', 'unchecked', t('{name}: motor gücü girilmedi — kısa devre akımına katkısı hesaba katılamadı', { name: load.name || l }), [l]);
     if (!mz) continue;
     const br = (M.adj.get(l) || []).map((x) => M.branches.get(x)).find((b) => b.kind === 'circuit' && I.branches.has(b.id));
     if (!br) continue;

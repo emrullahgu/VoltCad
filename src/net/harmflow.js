@@ -694,7 +694,7 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
   }
   const unkBus = buses.filter((b) => b.missing.length);
   if (allMiss.length && (unkBus.length || caps.length || pcc?.missing.length)) {
-    issue('cableMissing', 'unchecked', t('Harmonik sınırları kontrol edilemedi — empedansı bilinmeyen dal: {list}; etkilenen: {names}', { list: allMiss.join(', '), names: [...new Set([...unkBus.map((b) => b.name), ...caps.map((c) => c.name)])].join(', ') || pcc.name }), unkBus.length ? [unkBus[0].id] : [], { missing: allMiss });
+    issue('cableMissing', 'unchecked', t('Harmonik sınırları kontrol edilemedi — eksik veri: {list}; etkilenen: {names}', { list: allMiss.join(', '), names: [...new Set([...unkBus.map((b) => b.name), ...caps.map((c) => c.name)])].join(', ') || pcc.name }), unkBus.length ? [unkBus[0].id] : [], { missing: allMiss });
   }
   return { buses, branches, caps, sources, pcc, emission, issues, profiles: { ieee, iec, duty } };
 }

@@ -45,3 +45,11 @@ Motor kst girilmemişse 7 alınır; cetvelde (PNL.KST), kısa devre katkısında
 
 Yeni pano boş açılır ve besleme türü "Sayaçtan"dır (kaynaktan Σ%e sınırı aydınlatma ve prizde %1,5). Örnek devreler pano penceresindeki
 **Örnek devreler** düğmesiyle eklenir. Kayıtlı projelerin besleme türü değişmez.
+
+Dinamik motor kalkışı ve flicker de aynı kurala uyar: besleme yolunda eksik veri varsa "tamamlandı" / "uygun" yerine
+"kontrol edilemedi" yazılır (MD.EKSIK, FLK.EKSIK); durma ve hesaplanan aşım olduğu gibi bildirilir. Hiç kaynak yoksa, bir
+motorun kalkışı hesaplanamadıysa ya da emisyon payı için Si / St girilmediyse flicker sonucu da kontrol edilemedidir.
+
+Gücü ya da cos φ değeri girilmemiş yük (yedek devre hariç) yük akışında aynı adadaki bütün gerilim düşümü, harmonik, dengesizlik
+ve motor kalkışı yargılarını belirsiz yapar (`loadData`); gücü girilmemiş motorun kısa devre katkısı `motorPower` ile bildirilir.
+İç ark beyanında yalnız süre ya da ölçüt yazılmışsa (Ip boş) ARC.IAC.VERI verilir.

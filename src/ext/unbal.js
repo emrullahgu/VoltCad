@@ -156,7 +156,7 @@ export const PACK = {
     { code: 'UB.NOTR', scope: 'project', severity: 'info', title: t('Yüksek nötr akımı'), clause: t('eşik: kullanıcı; nötr kesiti IEC 60364-5-52 524'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.NOTR']) },
     { code: 'UB.YAKINSAMA', scope: 'project', severity: 'error', title: t('Dengesiz yük akışı yakınsamadı'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.YAKINSAMA']) },
     { code: 'UB.TOPOLOJI', scope: 'project', severity: 'error', title: t('Radyal olmayan ağ / çok kaynak / ters trafo (aşama 1 kapsamı dışı)'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.TOPOLOJI']) },
-    { code: 'UB.EKSIK', scope: 'project', severity: 'unchecked', title: t('Gerilim dengesizliği denetlenemedi: dal empedansı bilinmiyor'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.EKSIK']) },
+    { code: 'UB.EKSIK', scope: 'project', severity: 'unchecked', title: t('Gerilim dengesizliği denetlenemedi: dal ya da yük verisi eksik'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.EKSIK']) },
     { code: 'UB.VERI', scope: 'project', severity: 'info', title: t('Faz bağlantısı / hat tanımı veri sorunları'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.VERI']) },
   ],
 };

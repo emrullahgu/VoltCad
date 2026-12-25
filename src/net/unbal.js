@@ -536,7 +536,7 @@ export function ubFindings(S, st = normalizeUbSettings(), { isBus = null } = {})
   }
   // empedansı bilinmeyen dalın beslediği baralar: aşım yukarıda bildirilir, aşmayanlar "uygun" sayılamaz
   const unk = [...S.nodes.values()].filter((n) => n.energized && n.missing?.length && (!isBus || isBus(n.id)));
-  if (unk.length) add('cableMissing', 'unchecked', t('VUF ve faz gerilimi sınırları kontrol edilemedi — empedansı bilinmeyen dal: {list}; etkilenen: {names}', { list: [...new Set(unk.flatMap((n) => n.missing))].join(', '), names: unk.map((n) => n.name).join(', ') }), [unk[0].id]);
+  if (unk.length) add('cableMissing', 'unchecked', t('VUF ve faz gerilimi sınırları kontrol edilemedi — eksik veri: {list}; etkilenen: {names}', { list: [...new Set(unk.flatMap((n) => n.missing))].join(', '), names: unk.map((n) => n.name).join(', ') }), [unk[0].id]);
   for (const b of S.branches.values()) {
     if (b.deenergized || b.In == null || b.phases?.length !== 3) continue;
     const Im = Math.max(...b.mag);

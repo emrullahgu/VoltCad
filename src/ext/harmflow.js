@@ -361,7 +361,7 @@ async function runFilterSearch(el, busName) {
     const b = res.best;
     lastSearch = b ? tn('Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)', res.rows.length, { busName, hn: fmtTR(b.hn, 1), Qeff: fmtTR(b.Qeff, 0), THDv: fmtTR(b.THDv, 2) })
       : tn('Filtre araması ({busName}): görev sınırlarını sağlayan aday yok ({n} aday)', res.rows.length, { busName });
-    if (res.missing?.length) lastSearch += ' · ' + t('KONTROL EDİLEMEDİ — empedansı bilinmeyen dal: {list}', { list: res.missing.join(', ') });
+    if (res.missing?.length) lastSearch += ' · ' + t('KONTROL EDİLEMEDİ — eksik veri: {list}', { list: res.missing.join(', ') });
     render(el);
   } catch (e) { H.toast(t('Filtre araması: {message}', { message: e.message }), true); }
 }

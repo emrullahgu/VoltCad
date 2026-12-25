@@ -15,6 +15,15 @@ export function cableUnknown(c) {
 /** Bara kanalının boyu ve R′20'si var, X′ değeri yok mu? (Empedans yalnız alt sınır; açıkça yazılmış 0 bilinen değerdir.) */
 export const buswayXUnknown = (c) => !!c?.busway && num(c.L ?? c.busway.L) > 0 && !(num(c.busway.X) >= 0 && num(c.busway.X) != null);
 
+/** Verilen düğümlerle aynı adada (dallarla bağlı) olan bütün düğümler */
+export function connectedNodes(from, edges) {
+  const adj = new Map();
+  for (const e of edges) for (const [p, q] of [[e.a, e.b], [e.b, e.a]]) { if (!adj.has(p)) adj.set(p, []); adj.get(p).push(q); }
+  const seen = new Set(from), st = [...from];
+  while (st.length) for (const q of adj.get(st.pop()) || []) if (!seen.has(q)) { seen.add(q); st.push(q); }
+  return seen;
+}
+
 /**
  * Bilinmeyen dallardan etkilenen düğümler. Dal çıkarılınca kaynaksız kalan taraf etkilenir; iki yanı da kaynaklıysa ya da
  * dal bir göz üzerindeyse o parçanın bütünü etkilenmiş sayılır (güvenli taraf).

@@ -16,6 +16,9 @@ import { unbalCsv } from '../src/net/unbal.js';
 import { normalizeBuswayType, buswayFromRecord, buswayCheck, buswayXKnown, SAMPLE_TYPES } from '../src/net/busway.js';
 import { buswayXUnknown } from '../src/net/eksikboy.js';
 import { sizeGenerator, motorAssumed } from '../src/net/sources.js';
+import { runDynamicStart, motorDynCsv } from '../src/net/motordyn.js';
+import { runFlicker, normalizeFlkSettings, flickerCsv } from '../src/net/flicker.js';
+import { flickerRows } from '../src/ext/motordyn.js';
 
 const src = { kind: 'trafo', Sr: 400, uk: 4, Pk: 4.6, Skq: 500 };
 const proje = ({ kok = 20, tali = 30, kst, bw } = {}) => {
@@ -124,4 +127,51 @@ test('motor kst: girilmemişse 7 kabulü cetvelde, kısa devrede ve jeneratör h
   assert.match(g.warnings.join('\n'), /Pompa.*Ist\/In = 7/);
   assert.equal(sizeGenerator({ loads: [{ ...m, eta: 0.9, kst: 7 }] }).Sreq, g.Sreq); // kabul değerleri sonucu değiştirmez
   assert.ok(!sizeGenerator({ loads: [{ ...m, eta: 0.9, kst: 7 }] }).warnings.some((w) => /Pompa \(/.test(w)));
+});
+
+const motorlu = (deg = () => {}) => {
+  const p = proje(), m = { no: 2, desc: 'Pompa', kind: 'motor', phase: '3F', P: 5.5, cos: 0.85, eta: 0.9, kst: 7, L: 25, S: 6, cable: 'NYY', In: 20, curve: 'D', start: 'DOL' };
+  p.list[1].circuits.push(m); deg(p.list);
+  return { ...p, M: buildNetModel({ project: p.project, net: null }), panelRes: computeProject(p.list) };
+};
+
+test('dinamik kalkış ve flicker: eksik dal verisinde "tamamlandı" / "uygun" denmez', () => {
+  const kos = (deg) => { const p = motorlu(deg), D = runDynamicStart({ M: p.M, panelRes: p.panelRes, keys: ['TP/2'] }), st = normalizeFlkSettings({}); return { D, F: runFlicker({ rows: flickerRows(D, st, {motors: {}}), settings: st }) }; };
+  const tam = kos(), e = kos((l) => { l[1].feeder.L = ''; });
+  assert.equal(tam.D.results[0].ok, true); assert.ok(!tam.D.issues.some((i) => i.code === 'cableMissing'));
+  assert.equal(e.D.results[0].sim.ok, true); assert.equal(e.D.results[0].ok, null);
+  assert.ok(e.D.issues.some((i) => i.code === 'cableMissing' && i.severity === 'unchecked' && /TP/.test(i.text)));
+  assert.match(motorDynCsv(e.D), /kontrol edilemedi/); assert.doesNotMatch(motorDynCsv(tam.D), /kontrol edilemedi/);
+  assert.ok(e.F.missing.length); assert.notEqual(e.F.ok, true); assert.equal(tam.F.missing.length, 0);
+});
+
+test('flicker genel sonucu: kaynak yok, hesaplanamayan motor ya da eksik Si / St → kontrol edilemedi; aşım kesin', () => {
+  const r = { name: 'A', d: 0.5, F: 1, perHour: 1 };
+  assert.equal(runFlicker({ rows: [r] }).ok, true); assert.equal(runFlicker({ rows: [] }).ok, null);
+  const x = runFlicker({ rows: [r], missing: ['M1'] });
+  assert.equal(x.ok, null); assert.match(x.issues[0].text, /M1/);
+  assert.equal(runFlicker({ rows: [{ ...r, missing: ['TP'] }] }).rows[0].ok, null); assert.match(flickerCsv(runFlicker({ rows: [{ ...r, missing: ['TP'] }] })), /kontrol edilemedi/);
+  assert.equal(runFlicker({ rows: [{ ...r, d: 20, missing: ['TP'] }] }).ok, false);
+  assert.equal(runFlicker({ rows: [r], settings: { plan: { on: true, Si: 1 } } }).ok, null);
+  assert.equal(runFlicker({ rows: [r], settings: { plan: { on: true, Si: 1, St: 10 } } }).ok, true);
+});
+
+test('gücü / cos φ\'si girilmemiş yük: yük akışı, harmonik ve kalkış yargısı belirsiz; yedek devre etkilemez', () => {
+  const lf = (deg) => { const p = motorlu(deg); return { p, L: runLoadFlow({ M: p.M }) }; };
+  const ok = (L) => [...L.S.loads.values()].filter((l) => l.meta?.limT != null).map((l) => l.okVd);
+  assert.ok(ok(lf().L).every((v) => v === true));
+  for (const k of ['P', 'cos']) {
+    const { p, L } = lf((l) => { l[1].circuits[0][k] = ''; });
+    assert.ok(ok(L).every((v) => v === null), k); assert.ok(L.issues.some((i) => i.code === 'loadData' && i.severity === 'unchecked' && /TP/.test(i.text)));
+    assert.equal(runHarmonicStudy({ M: p.M, lf: false, scan: false, settings: { byKind: { motor: 'six' } } }).buses.find((b) => b.name === 'TP').okThd, null);
+    assert.ok(runUnbalanced({ M: p.M }).issues.some((i) => i.code === 'cableMissing'));
+  }
+  assert.ok(ok(lf((l) => { l[1].circuits.push({ no: 3, desc: 'Yedek', phase: 'L1', P: '', cos: '', L: 10, S: 2.5 }); }).L).every((v) => v === true));
+  assert.ok(scAnalyze(motorlu((l) => { l[1].circuits[1].P = ''; }).M).issues.some((i) => i.code === 'motorPower' && i.severity === 'unchecked'));
+});
+
+test('iç ark: yalnız süresi yazılmış beyan "beyan yok" bilgisiyle geçmez', () => {
+  const ent = { rows: [{ Ibf_kA: 20, T_ms: 100, missing: [], res: { ok: true } }] }, kod = (iac) => iacCheck(ent, { iac }).findings.map((f) => f.code);
+  assert.deepEqual(kod({ Ip_kA: '', t_s: '', criteria: '' }), ['ARC.IAC.NODATA']);
+  assert.deepEqual(kod({ Ip_kA: '', t_s: 0.3 }), ['ARC.IAC.VERI']); assert.deepEqual(kod({ Ip_kA: -5, t_s: '' }), ['ARC.IAC.VERI']);
 });
