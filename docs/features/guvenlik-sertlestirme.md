@@ -108,7 +108,7 @@ Kötü niyetli blok silindikten sonra çizim yeniden kurulunca (`REGEN`) kalan b
 | Sürüm geçmişi, şifreli bulut zarfı, elle seçilen OCCT paketi (gzip) | 1536 MB (en büyük proje JSON'u ile aynı), OCCT 256 MB |
 | Aynı `media/` girdisine farklı MIME ile binlerce başvuru | Girdi bir kez base64'e çevrilir |
 | `= + - @` ile başlayan metin → CSV (Excel'de formül) | `src/csvout.js` `csvGuard`: bütün CSV yazıcıları ve TABLEEXPORT. Okuyucular öneki geri alır; özgün metin `'=…` ise ona da `'` eklenir (kayıpsız) |
-| Aynı metin → pano (TSV), ATTOUT metni, SCADA etiket CSV'si | `csvGuardData` (dar kural): yalnız `AD(`, `AD ("…"`, ağ işlevleri, DDE ve dış başvuru. `=A1+K1-F2`, `-M1 Pompa (yedek)` aynen kalır, çünkü AutoCAD / SCADA `'` işaretini silmez |
+| Aynı metin → pano (TSV), ATTOUT metni, SCADA etiket CSV'si | `csvGuardData` (dar kural): yalnız `AD(`, `AD ("…"`, ağ işlevleri, DDE ve dış başvuru. `=A1+K1-F2`, `-M1 Pompa (yedek)` aynen kalır; `-` ya da `+` ile başlayan etikette (`-MCB(C16)`, `- DİKKAT! …`) yalnız ağ / komut işlevi, DDE ve gerçek dış başvuru aranır. Nedeni: AutoCAD / SCADA `'` işaretini silmez |
 | CSV Excel'de açılıp XLSX kaydedilirse `'` hücrede metin olarak kalır | İçe aktarma (`diffTable`) öneki kaldırır; çizimdeki değer `'` ile başlıyorsa dokunmaz |
 | Form gönderimi, WebRTC, yazım denetimi sözlüğü (Google CDN), `app://baska/…` | CSP `form-action 'self'`; `disable_non_proxied_udp`; yazım denetimi kapalı; yalnız `app://local` |
 

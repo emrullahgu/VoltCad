@@ -28,7 +28,16 @@ const TIGHT = /(?:^|[^\p{L}\p{N}_.])[\p{L}_][\p{L}_.]*(?:[(\uff08]|\s+[(\uff08][
 const NETFN = /(?:^|[^\p{L}\p{N}_])(?:WEBSERVICE|HYPERLINK|IMAGE|IMPORT(?:XML|DATA|HTML|FEED|RANGE)|WEBH[İIı]ZMET[İIı]|KÖPRÜ|WEBDIENST|SERVICEWEB|LIEN_HYPERTEXTE|SERVICIOWEB|HIPERV[IÍ]NCULO|SERVIZIO\.WEB|COLLEG\.IPERTESTUALE|SERVIÇOWEB|HIPERLIGAÇÃO|HIPERŁĄCZE|ВЕБСЛУЖБА|ГИПЕРССЫЛКА)\s*[(\uff08]/iu;
 const REF = /!\s*[$#'"\p{L}]|'\s*#|:\/\//u;
 const dde = (s) => { const i = s.indexOf('|'); return i >= 0 && s.indexOf('!', i) > 0; };
-const dataRisky = (s) => risky(s) && (dde(s) || REF.test(s) || TIGHT.test(s) || NETFN.test(s));
+// "-" ve "+" ile başlayan metin çoğunlukla cihaz / yer etiketidir ("-MCB(C16)", "+PANO(ADP)", "- DİKKAT! …", "-KÖPRÜ (diyot)"):
+// ada bitişik ayraç, "! " ya da yalın adres yetmez; dışarı çıkan işlev, adresli işlev, DDE ve gerçek dış başvuru aranır.
+const SIGNED = /^[\s\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2060-\u2069\u061c]*[+\-\uff0b\uff0d]/;
+const BRIDGE = /(?<![\p{L}\p{N}_])KÖPRÜ\s*[(\uff08](?!\s*\$?[A-Z]{1,3}\$?\d+\s*&)/giu; // Türkçe HYPERLINK, ama "köprü" bir devre elemanı adı da
+const noBridge = (s) => { const q = s.lastIndexOf('"'); return s.replace(BRIDGE, (m, at) => (q > at ? m : ' ')); };
+const HOSTFN = /(?:^|[^\p{L}\p{N}_])(?:(?:CALL|DDE|EXEC|REGISTER(?:\.ID)?|RTD)\s*[(\uff08]\s*["']|(?:CALL|DDE|REGISTER(?:\.ID)?)\s*[(\uff08]\s*\$?[A-Z]{1,3}\$?\d+\s*[;,])/iu;
+const EXTREF = /!(?:[$#'"]|[A-Z]{1,3}\$?\d+(?![\p{L}\p{N}])|R\d+C\d)|'\s*!\s*\S|\][^!\s\]]*!\S|'#[$'"\p{L}]/iu;
+const urlFn = (s) => /:\/\/|\\\\/.test(s) && s.includes('"') && TIGHT.test(s);
+const signedRisky = (s) => dde(s) || EXTREF.test(s) || HOSTFN.test(s) || urlFn(s) || NETFN.test(noBridge(s));
+const dataRisky = (s) => risky(s) && (SIGNED.test(s) ? signedRisky(s) : dde(s) || REF.test(s) || TIGHT.test(s) || NETFN.test(s));
 /** csvGuard'ın dar hali (değişim dosyaları ve pano) */
 export const csvGuardData = (s) => (dataRisky(bare(s)) ? "'" + s : s);
 /** csvGuardData'nın tersi */
