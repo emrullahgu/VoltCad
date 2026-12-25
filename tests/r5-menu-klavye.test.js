@@ -415,6 +415,6 @@ test('sağdan sola yazım: açık menüde sol ok sonraki, sağ ok önceki menüy
 
 test('#dlg dışındaki pencerede (güncelleme, bakım faktörü) Enter ve Delete çizime gitmez', async () => {
   const src = (await import('node:fs')).readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  const guard = src.indexOf("closest?.('dialog[open]')) return;"), del = src.indexOf("if (e.key === 'Delete' || e.key === 'Backspace')"), enter = src.indexOf("if (e.key === 'Enter') { e.preventDefault(); editor.enter(); return; }");
+  const guard = src.indexOf("if (document.querySelector('dialog[open]')) return;"), del = src.indexOf("if (e.key === 'Delete' || e.key === 'Backspace')"), enter = src.indexOf("if (e.key === 'Enter') { e.preventDefault(); editor.enter(); return; }");
   assert.ok(guard > 0 && del > guard && enter > guard);
 });
