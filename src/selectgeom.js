@@ -57,7 +57,7 @@ function crossesEdges({ r, closed }, edges, box) {
   return false;
 }
 
-export function polySelect(doc, path, mode) {
+export function polySelect(doc, path, mode, skip = null) { // skip: bakılmayacak nesneler (Set)
   const pts = path.map((p) => [p[0], p[1]]); // betik noktaları 3B olabilir
   if (pts.length < (mode === 'window' ? 3 : 2)) return [];
   const box = ptsBox(pts), edges = [];
@@ -85,6 +85,7 @@ export function polySelect(doc, path, mode) {
   };
   const out = [];
   for (const id of doc.query(...box)) {
+    if (skip?.has(id)) continue;
     const it = doc.items.get(id), b = it?.bbox;
     if (!b || !doc.isVisible(it) || doc.isLocked(it)) continue;
     if (b[2] < box[0] || b[0] > box[2] || b[3] < box[1] || b[1] > box[3]) continue;

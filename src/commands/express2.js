@@ -178,7 +178,7 @@ export function extrim(doc, id, p) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const [x, y] of S.pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   const fence = sideFence(S, sideOf(S, p), 1e-4 * Math.hypot(x1 - x0, y1 - y0));
-  return fenceTrim(doc, fence, { edgeIds: [id], deleteIsolated: false }).filter((r) => r.id !== id);
+  return fenceTrim(doc, fence, { edgeIds: [id], deleteIsolated: false, skip: new Set([id]) });
 }
 export function extrimTool(ed) {
   const title = 'EXTRIM';

@@ -1,6 +1,6 @@
 // Komut denetimi, 2. bölüm: FLATTEN, MREDO, GEOMCONSTRAINT, DIMCONSTRAINT ve LISP rutinlerinin okuduğu sistem değişkenleri
 // (LIMMIN, LIMMAX, WORLDUCS, UCSORG, UCSXDIR, UCSYDIR, PLATFORM, LOCALE). Belge: docs/features/komut-denetimi.md
-import { registerCommand, registerAction, registerTool, registerMenuItem, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerDxfHeaderHook, getHost } from '../ext-api.js';
 import { SYSVARS } from '../sysvars.js';
 import { t, tn, getLang } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
@@ -69,6 +69,8 @@ const lim = (n, i) => {
   });
 };
 lim('LIMMIN', 0); lim('LIMMAX', 1);
+// yeni yazılan DXF şablonun 420 × 297'sini değil çizimin sınırlarını taşır (.vcad: src/ext/plot.js)
+registerDxfHeaderHook((doc) => { const h = (doc?._model || doc)?.header, ok = (p) => Number.isFinite(p?.x) && Number.isFinite(p?.y); return ok(h?.LIMMIN) && ok(h?.LIMMAX) ? ['LIMMIN', 'LIMMAX'].map((k) => ['$' + k, [[10, String(h[k].x)], [20, String(h[k].y)]]]) : []; });
 ro('WORLDUCS', 'int', t('UCS dünya sistemiyle aynı mı (1 evet)'), (c) => (c?.editor ? (c.editor.ucs ? 0 : 1) : undefined));
 ro('UCSORG', 'point', t('Geçerli UCS orijini (dünya koordinatı)'), (c) => (c?.editor ? [...(c.editor.ucs?.o || [0, 0]), 0].slice(0, 3) : undefined));
 ro('UCSXDIR', 'point', t('Geçerli UCS X ekseni'), (c) => { const a = c?.editor?.ucs?.a || 0; return c?.editor ? [Math.cos(a), Math.sin(a), 0] : undefined; });

@@ -213,6 +213,12 @@ export function planBlock(doc, o) {
   return { name, def, before, changes, insert, insId };
 }
 
+/** BLOCK'un çizimden kaldırdığı nesneler OOPS ile geri gelir (AutoCAD); eklenen blok yerinde kalır */
+export function noteBlockErased(doc, changes) {
+  const gone = changes.filter((c) => c.before && !c.after);
+  if (gone.length) doc._lastErased = gone;
+}
+
 // ---------------------------------------------------------------- INSERT
 /** Ekleme dönüşümü: dünya ← blok (taban noktası ekleme noktasına) */
 export function insertMatrix(ins, blk) {

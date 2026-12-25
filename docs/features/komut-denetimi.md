@@ -51,6 +51,7 @@ AutoCAD'in 2B komut, takma ad ve sistem değişkeni listesine karşı yapılan d
 
 - `OOPS` son silinen nesneleri geri getirir; silmeden sonra yapılan işler kalır (U'dan farkı budur). Nesneler çizim sırasındaki eski
   yerlerine döner; SİL geri alınırsa (U) OOPS ondan önceki silmeye döner. Tanımı bu arada temizlenmiş (PURGE) blok geri gelmez.
+  BLOCK ve WBLOCK'un çizimden kaldırdığı nesneleri de getirir; oluşan blok ve eklemesi yerinde kalır.
 - `MREDO` birden çok adımı yineler.
 - `ISOLATEOBJECTS`, `HIDEOBJECTS`, `UNISOLATEOBJECTS`: nesneleri geçici gizler. Gizli nesne seçilmez, yakalanmaz ve
   **yazdırılmaz**; dosyaya her zaman yazılır. Geri alınabilir.

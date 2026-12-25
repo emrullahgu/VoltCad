@@ -23,7 +23,7 @@ import { registerCommand, registerAction, registerMenuItem, registerTab, registe
 import {
   planBlock, planInsert, commitBlocks, makeAttdef, tagError, belowPoint, attdefList, attributedBlocks, userBlocks, reorderAttdefs, updateAttdef,
   removeAttdef, insertAttribs, editAttribs, blockNameError, suggestName, blockUsage, explodeGuard, withBlockProps, blockDeps, allocId,
-  findBlockName, syncAllChanges, changeCount, trackTag, insertValuesFor, editNum,
+  findBlockName, syncAllChanges, changeCount, trackTag, insertValuesFor, editNum, noteBlockErased,
 } from '../block/core.js';
 import { planStart, planSave, planDiscard, workingSet, trackChanges, sessionToNative, sessionFromNative, clearMarks } from '../block/bedit.js';
 import { wblockNative, wblockDxf, wblockAllDxf, wblockFileName } from '../block/wblock.js';
@@ -227,6 +227,7 @@ async function blockDialog(ed, st0 = null) {
   if (p.error) { msg(p.error, true); blockDialog(ed, st); return; }
   st.name = p.name;
   commitBlocks(doc, t('Blok tanımla: {name}', { name: st.name }), [{ name: st.name, before: p.before, after: p.def }], p.changes, { onRestore: onRestore(ed), model: modelOf(ed) });
+  noteBlockErased(doc, p.changes);
   ed.sel.clear(); if (p.insId != null) ed.sel.add(p.insId);
   refresh(ed);
   pushRecent(st.name);
