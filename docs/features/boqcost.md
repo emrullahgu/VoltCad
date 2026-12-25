@@ -79,6 +79,8 @@ METRAJ (`src/boq.js`, `projectBoq`) ile aynı kalem adları ve kurallar kullanı
   - İç içe bloklar ayara bağlıdır. Varsayılan kapalıdır; METRAJ gibi yalnız üst düzey eklemeler sayılır.
   - Dinamik VoltCAD sembollerinde durum satır adına girer (`Priz — Çift`).
   - Pano: bloğun `PANO` özniteliğidir (AUTODEVRE/DEVRE atar). Boşsa `(pano dışı)`. Projede tanımlı olmayan pano adı uyarı verir.
+  - Malzeme olmayan eklemeler sayılmaz (METRAJ ile ortak kural, `src/boq.js` `notMaterial`): çizime yerleştirilen tek hat şemasının MCB / KAK sembolleri (`E-TEK-HAT`; cetvelde devre yoksa sayılır), FV tek hat şeması (`FV-TEKHAT`), antet ve pano ön görünüşü. Sayılmayan şema sembolleri notta adetleriyle yazılır.
+  - `PANO` özniteliği projedeki bir panoyu gösteren pano sembolü "Dağıtım panosu" satırındadır, ayrıca sayılmaz.
 - **Kanal / boru**:
   - Kural eşleşen katmanlardaki model uzayı üst düzey LINE, ARC, LWPOLYLINE ve 2B POLYLINE nesnelerinin uzunluğu alınır (`qprops.js` `entLength`; yay ve şişkin kenarlar dahil). Uzunluk çizim biriminden metreye çevrilir (`calc.js` `unitToMeter`).
   - Varsayılan kurallar: `^E[-_].*(KANAL|TAVA|TRAY)` → "Kablo kanalı / tava", `^E[-_].*(BORU|SPIRAL|CONDUIT|PIPE)` → "Boru". Kalem adı `etiket — katman` olur.

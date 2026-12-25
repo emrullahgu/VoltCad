@@ -53,6 +53,13 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - Üç fazlı priz içeren yeni devre 3F ve 5 damarlı açılır. Yeni tek fazlı devre en az yüklü faza yazılır.
 - Başka programda kaydedilmiş çizimde güzergâh, üzerindeki etiketten tanınır. Pano adında boşluk olabilir: `Zemin Kat/3  NYM 3x2,5`; bu ad yalnız o pano projede ya da çizimde varsa tanınır. Katmandaki kablo yazıları (`NYY 3x25/16`) ve notlar (`kesit 3/4`) devre etiketi sayılmaz.
 - Sembolü silinen ya da başka devreye taşınan satır silinmez, bildirilir.
+- DEVRE ile başka devreye geçen sembollerin eski güzergâhı silinir; eski devrede sembol kaldıysa güzergâh kalanlarla yeniden çizilir (kopyalanan dairenin boyu kaynak devreye eklenmez).
+- Linye etiketindeki kablo cetvelden farklıysa TESISATDENETIM ve ONKONTROL yazar. BOYUTLANDIR, **Kesitleri boyutlandır** ve **Çizimden güncelle** etiketi yeniler; elle yazılmış başka metinlere dokunulmaz.
+
+## Pano adı ve silme
+
+- Pano adı değişince çizimdeki semboller, linye güzergâhları ve etiketleri, ağ modelindeki bara / şalter başvuruları ve hesap ayarları da değişir; çizim ya da ağ değiştiyse tek geri alma adımıdır. Daha önce yerleştirilen tek hat, cetvel ve kolon şeması yenilenmez.
+- Silinen panonun tali panoları üst panoya bağlanır; silinen panoda tanımlı topraklama sistemini, kök silindiyse boş olan besleme şeklini alır. Çizimde kalan semboller bildirilir.
 - Çizim değişip **Çizimden güncelle** yapılmadıysa PANO, hesap raporu, CSV, çizilen cetvel, MESAJLAR ve ONKONTROL genel sonuç olarak "uygun" yazmaz; farklı pano ve devreleri listeler (`scheduleDrift`). Çizimde sembolü olmayan elle yazılmış devreler ve elle onaylanan P değerleri fark sayılmaz. Blok ya da dizi içindeki sembolün gücü değişince onay düşer; bu devrelerin güzergâh boyu da aktarılır.
 - Sembol güçleri DEVRE ve AUTODEVRE pencerelerine aynı okumayla gelir; GUC en çok iki ondalıkla yazılır.
 - DEVRE ataması ile pano cetveli tek geri alma adımıdır. Sembolün eski panosu da güncellenir.
@@ -61,6 +68,7 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 
 - Üst panodaki tali pano çıkış şalterleri sayılır. 125 A üstü cihaz "Kompakt şalter (MCCB)" olarak yazılır.
 - Paralel hatta kalem adı tek kablodur, miktar n·L'dir: 2 paralel `4x185`, 20 m → `4x185`, 40 m.
+- Yerleştirilen tek hat şemasındaki MCB / KAK sembolleri, FV tek hat şeması, antet ve pano ön görünüşü malzeme sayılmaz; şema sembollerinin adedi notta yazılır. Projedeki panonun sembolü "Dağıtım panosu" satırındadır.
 - Boyu girilmemiş hatlar metraj notunda listelenir.
 
 ## Sınırlar

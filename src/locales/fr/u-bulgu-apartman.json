@@ -1,0 +1,12 @@
+{
+  "Şema ve pafta öğeleri malzeme sayılmadı: {list}. Şemada olup pano cetvelinde bulunmayan malzemeyi elle ekleyin.": "Les éléments de schéma et de feuille n'ont pas été comptés comme matériel : {list}. Ajoutez à la main le matériel présent sur le schéma mais absent du tableau des circuits.",
+  "Etiketleri yenile": "Actualiser les étiquettes",
+  "Kablosu cetvelden farklı linye etiketleri": "Étiquettes de circuit dont le câble diffère du tableau",
+  "Linye etiketleri cetvelle güncellendi": "Étiquettes de circuit mises à jour d'après le tableau",
+  "Linye etiketlerindeki kablolar cetvelle aynı.": "Les câbles des étiquettes de circuit correspondent au tableau.",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.": "Nom du tableau mis à jour sur {n} objets du dessin (symboles, parcours, étiquettes). Les schémas unifilaires, tableaux de circuits et schémas de colonne déjà placés gardent l'ancien nom ; replacez-les.",
+  "Pano adı: {from} → {to}": "Nom du tableau : {from} → {to}",
+  "Planda {n} linye etiketinin kablosu cetvele göre yenilendi": "Câble actualisé d'après le tableau sur {n} étiquettes de circuit du plan",
+  "{key}: planda {from}, cetvelde {to}": "{key} : {from} sur le plan, {to} dans le tableau",
+  "Çizimde \"{name}\" panosuna bağlı {n} sembol kaldı: silin ya da DEVRE ile başka panoya atayın (TESISATDENETIM listeler)": "{n} symboles affectés au tableau \"{name}\" restent dans le dessin : supprimez-les ou affectez-les à un autre tableau avec DEVRE (TESISATDENETIM les liste)"
+}

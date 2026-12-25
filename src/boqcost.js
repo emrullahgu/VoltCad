@@ -10,7 +10,7 @@
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
 import { collectInstances, blockLabel } from './count.js';
-import { normCable, parallelCount, lineName } from './boq.js';
+import { normCable, parallelCount, lineName, notMaterial, drawnNote } from './boq.js';
 import { isMccbRow } from './selectivity.js';
 
 export const deviceName = (curve, In, three, row) => (isMccbRow({ ...row, InUsed: In }) ? `Kompakt şalter (MCCB) ${In} A ${three ? '3P' : '1P'}` : `Otomatik sigorta (MCB) ${curve}${In ?? '?'} A ${three ? '3P' : '1P'}`);
@@ -123,13 +123,17 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     const dyn = new Map(DYNAMIC_SYMBOLS.map((d) => [d.name, d]));
     let inst = [];
     try { inst = collectInstances(doc, { nested: !!o.nested, states: true, attrs: ['PANO'], duplicates: false, exploded: false }).instances; } catch (err) { issues.push(t('Blok sayımı yapılamadı: {msg}', { msg: err.message })); }
+    const skipOf = notMaterial(list), drawn = new Map();
     for (const x of inst) {
       const d = dyn.get(x.name);
       const item = d ? `${blockLabel(x.name)} — ${x.state || d.states[0][0]}` : blockLabel(x.name);
       const pano = x.attrs?.PANO || '';
+      const why = skipOf(x.name, x.layer, pano);
+      if (why) { if (why === 'drawn') drawn.set(item, (drawn.get(item) || 0) + x.w); continue; }
       add('Semboller / bloklar', item, 'adet', x.w, pano, null);
       if (pano && !names.has(pano) && !issues.some((s) => s.includes(`"${pano}"`))) issues.push(t('Sembollerde PANO özniteliği "{pano}" projede tanımlı değil (ayrı sütunda gösterilir)', { pano }));
     }
+    const dn = drawnNote(drawn, t); if (dn) issues.push(dn);
     // kanal / boru: kural eşleşen katmanlardaki doğrusal nesnelerin boyu (model uzayı, üst düzey)
     if (o.linear !== false) {
       const rules = compileRules(o.linearRules || DEFAULT_LINEAR_RULES, issues);

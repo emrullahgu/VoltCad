@@ -23,6 +23,7 @@ import { reportFinding } from '../rules/calcfind.js';
 import { t, tOut, getLang, getOutLang, numLocale, tcOut } from '../i18n.js';
 import { toOut } from '../i18nout.js';
 import { isolateLtr } from '../ui/bidi.js';
+import { refreshLabels } from '../autocircuit.js';
 
 const KEY = 'dimension';
 let fallback = null;
@@ -249,6 +250,7 @@ async function dialog() {
           if (!R) return;
           const done = applyDimension(P, R);
           H.saveProject?.();
+          if (done.length && mdoc()) refreshLabels(mdoc(), P.list); // plandaki etiketler yeni kesiti yazar
           H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map((d) => `${d.pano}/${d.no} ${cfg(d.from)}→${cfg(d.to)}`).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler denetlenemedi') : t('Değişiklik yok — tüm kesitler uygun'));
           resolve(done); close();
         } }, t('Uygula'))));

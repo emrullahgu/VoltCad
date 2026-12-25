@@ -1,0 +1,12 @@
+{
+  "Şema ve pafta öğeleri malzeme sayılmadı: {list}. Şemada olup pano cetvelinde bulunmayan malzemeyi elle ekleyin.": "Schema- und Blattelemente wurden nicht als Material gezählt: {list}. Material, das im Schema steht, aber in der Stromkreisliste fehlt, von Hand ergänzen.",
+  "Etiketleri yenile": "Beschriftungen aktualisieren",
+  "Kablosu cetvelden farklı linye etiketleri": "Stromkreisbeschriftungen mit anderem Kabel als in der Stromkreisliste",
+  "Linye etiketleri cetvelle güncellendi": "Stromkreisbeschriftungen aus der Stromkreisliste aktualisiert",
+  "Linye etiketlerindeki kablolar cetvelle aynı.": "Die Kabel in den Stromkreisbeschriftungen stimmen mit der Stromkreisliste überein.",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.": "Verteilername an {n} Zeichnungsobjekten aktualisiert (Symbole, Leitungswege, Beschriftungen). Früher platzierte Übersichtsschaltpläne, Stromkreislisten und Steigleitungsschemas tragen noch den alten Namen; bitte neu platzieren.",
+  "Pano adı: {from} → {to}": "Verteilername: {from} → {to}",
+  "Planda {n} linye etiketinin kablosu cetvele göre yenilendi": "Kabel in {n} Stromkreisbeschriftungen im Plan nach der Stromkreisliste aktualisiert",
+  "{key}: planda {from}, cetvelde {to}": "{key}: im Plan {from}, in der Stromkreisliste {to}",
+  "Çizimde \"{name}\" panosuna bağlı {n} sembol kaldı: silin ya da DEVRE ile başka panoya atayın (TESISATDENETIM listeler)": "In der Zeichnung sind noch {n} dem Verteiler \"{name}\" zugeordnete Symbole: löschen oder mit DEVRE einem anderen Verteiler zuordnen (TESISATDENETIM listet sie auf)"
+}

@@ -1,0 +1,12 @@
+{
+  "Şema ve pafta öğeleri malzeme sayılmadı: {list}. Şemada olup pano cetvelinde bulunmayan malzemeyi elle ekleyin.": "لم تُحسب عناصر المخططات واللوحات الورقية كمواد: {list}. أضف يدويًا أي مادة تظهر في المخطط ولا توجد في جدول اللوحة.",
+  "Etiketleri yenile": "تحديث التسميات",
+  "Kablosu cetvelden farklı linye etiketleri": "تسميات دوائر يختلف كابلها عن الجدول",
+  "Linye etiketleri cetvelle güncellendi": "حُدّثت تسميات الدوائر وفق الجدول",
+  "Linye etiketlerindeki kablolar cetvelle aynı.": "الكابلات في تسميات الدوائر مطابقة للجدول.",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.": "حُدّث اسم اللوحة في {n} من عناصر الرسم (الرموز والمسارات والتسميات). تبقى المخططات أحادية الخط والجداول ومخططات الصواعد الموضوعة سابقًا بالاسم القديم؛ ضعها من جديد.",
+  "Pano adı: {from} → {to}": "اسم اللوحة: {from} → {to}",
+  "Planda {n} linye etiketinin kablosu cetvele göre yenilendi": "حُدّث الكابل وفق الجدول في {n} من تسميات الدوائر على المخطط",
+  "{key}: planda {from}, cetvelde {to}": "{key}: في المخطط {from}، وفي الجدول {to}",
+  "Çizimde \"{name}\" panosuna bağlı {n} sembol kaldı: silin ya da DEVRE ile başka panoya atayın (TESISATDENETIM listeler)": "بقي في الرسم {n} من الرموز المرتبطة باللوحة \"{name}\": احذفها أو عيّنها للوحة أخرى بالأمر DEVRE (يسردها TESISATDENETIM)"
+}

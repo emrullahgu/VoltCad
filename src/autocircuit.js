@@ -14,7 +14,8 @@ import {
 } from './electrical.js';
 import { computeProject, cableName, rowIssues, rowStatus, isBadIssue, panelStatus } from './panel.js';
 import { loopMissText } from './rules/panel-level.js';
-import { panelTopology } from './netgraph.js';
+import { panelTopology, splitCircuitKey } from './netgraph.js';
+import { parseCableText } from './cabletext.js';
 import { t, tOut, N_, fmtNum, fmtNumOut, numLocale } from './i18n.js';
 
 export const CAT_LABEL = { aydinlatma: t('Aydınlatma'), priz: t('Priz'), priz3f: t('Trifaze priz') };
@@ -321,6 +322,26 @@ export function autoCircuitChanges(doc, circuits, { pano, start, newId, ortho = 
 }
 
 /**
+ * DEVRE ile başka devreye (keep) geçen sembollerin eski devreleri: eski güzergâh ve etiket silinir, kalan sembol varsa ilk güzergâhın başından
+ * yeniden çizilir (AUTODEVRE ile aynı kural). Yapılmazsa kopyalanan dairenin güzergâhı kaynak devrenin boyuna eklenmiş kalır.
+ */
+export function leftCircuitChanges(doc, ids, keep, { newId, ortho = true, textHeight = 1, rowOf = () => null, panels = [] }) {
+  const moved = new Set(ids), idx = routeIndex(doc, panels), out = [];
+  for (const [key, c] of collectCircuits(doc).circuits) {
+    const r = idx.get(key);
+    if (key === keep || !r?.routes.length || !c.ids.some((id) => moved.has(id))) continue;
+    const first = r.routes.map((id) => doc.items.get(id).e).find((e) => e.vertices?.length);
+    const rem = c.ids.map((id, i) => ({ id, pt: c.pts[i] })).filter((x) => !moved.has(x.id));
+    for (const id of new Set([...r.routes, ...r.labels])) out.push({ id, before: clone(doc.items.get(id).e), after: null });
+    if (!rem.length || !first) continue;
+    const st = ocsApply(ocsMatrix(first), [first.vertices[0].x, first.vertices[0].y]);
+    const cable = rowOf(c.pano, c.devre)?.cable || newCircuitDefaults(new Set(rem.map((x) => typeKey(doc.items.get(x.id).e).cat))).cable;
+    for (const after of routeEntities(key, circuitRoute(st, rem, ortho), { label: !!r.labels.length, cable, textHeight })) out.push({ id: newId(), before: null, after });
+  }
+  return out;
+}
+
+/**
  * Yalnız verilen (yeni) tek fazlı devreleri, mevcut devrelerin faz yüklerini sabit tutarak büyükten küçüğe
  * en az yüklü faza dağıtır (panel.js balancePhases ile aynı kural; eşitlikte L1 < L2 < L3).
  */
@@ -477,6 +498,31 @@ export function unsyncedCircuits(doc, list, { unitM = null, circuits = collectCi
   return out.sort((a, b) => natural(a.pano, b.pano) || natural(a.devre, b.devre));
 }
 
+/**
+ * Plandaki linye / kablo etiketlerinden cetveldekinden farklı kablo yazanlar (kesit cetvelde ya da BOYUTLANDIR'da değişmiş).
+ * Yalnız programın yazdığı biçim ("PANO/NO  kablo", "PANO/NO kablo L=… m") tanınır; elle eklenmiş başka metne dokunulmaz.
+ * @returns {{id, key, pano, devre, text: string, from: string, to: string}[]} text: etiketin yeni metni
+ */
+export function staleLabels(doc, list = []) {
+  const names = panelNames(doc, list.map((p) => p.name)), out = [];
+  for (const id of doc.order) {
+    const e = doc.items.get(id)?.e;
+    if (e?.type !== 'TEXT' || typeof e.text !== 'string' || !(e._circuitLabel || e.layer === LINYE_LAYER || e.layer === 'E-KABLO-ETIKET')) continue;
+    const key = e._circuitLabel || labelKey(e.text, names), q = key && e.text.startsWith(key) ? splitCircuitKey(key, names) : null;
+    const row = q && list.find((p) => p.name === q.pano)?.circuits?.find((r) => String(r.no) === q.devre);
+    const m = row?.cable && /^(\s+)(\S.*?)( L=[\d.,\s]+ m)?$/.exec(e.text.slice(key.length));
+    if (!m || !parseCableText(m[2]) || m[2] === row.cable) continue;
+    out.push({ id, key, pano: q.pano, devre: q.devre, from: m[2], to: row.cable, text: key + m[1] + row.cable + (m[3] ? ` L=${fmtNumOut(row.L, 1, { group: true })} m` : '') });
+  }
+  return out;
+}
+/** Etiketleri cetveldeki kabloyla yeniler (tek geri alma adımı); değişen etiket sayısı */
+export function refreshLabels(doc, list) {
+  const s = staleLabels(doc, list);
+  if (s.length) doc.commit(t('Linye etiketleri cetvelle güncellendi'), s.map((x) => { const before = clone(doc.items.get(x.id).e); return { id: x.id, before, after: { ...clone(before), text: x.text } }; }));
+  return s.length;
+}
+
 // ---- Cetvel çizimle uyumlu mu: cetvelden genel sonuç yazan her yer (PANO, rapor, CSV, çizilen cetvel, ONKONTROL, TESISATDENETIM) bunu kullanır ----
 
 /** Karşılaştırmanın çizim tarafı (pahalı bölüm); pencere yenilenirken bir kez alınıp scheduleDrift'e verilir */
@@ -535,7 +581,7 @@ export const driftNote = (drift) => (drift.length ? tOut('cetvel çizimle uyumlu
  * Tesisat denetimi.
  * @param {{list: object[], source?: object}} project pano projesi
  * @param {{unitM?: number}} opt çizim birimi → m (verilirse cetvel boyları da çizimle karşılaştırılır)
- * @returns {{unassigned: {ids, count}, unknownPanels: object[], noRoute: object[], orphanRoutes: object[], unsynced: object[], staleRows: object[], drift: object[], powerGaps: {key, pano, devre, ids, bad: number, nested: number}[], badRows: object[], error: string|null, total: number}}
+ * @returns {{unassigned: {ids, count}, unknownPanels: object[], noRoute: object[], orphanRoutes: object[], unsynced: object[], staleRows: object[], staleLabels: object[], drift: object[], powerGaps: {key, pano, devre, ids, bad: number, nested: number}[], badRows: object[], error: string|null, total: number}}
  */
 export function auditInstallation(doc, project, { unitM = null } = {}) {
   const list = project?.list || [];
@@ -543,7 +589,7 @@ export function auditInstallation(doc, project, { unitM = null } = {}) {
   const { circuits, unassigned } = collectCircuits(doc);
   const idx = routeIndex(doc, names), nested = nestedCircuits(doc), routes = unitM > 0 ? routeLengths(doc, list.map((p) => p.name)) : null;
   const count = (ids) => ids.reduce((s, id) => s + symbolCount(doc.items.get(id).e), 0);
-  const out = { unassigned: { ids: unassigned, count: count(unassigned) }, unknownPanels: [], noRoute: [], orphanRoutes: [], unsynced: [], staleRows: [], drift: [], powerGaps: [], badRows: [], uncheckedRows: [], error: null, total: 0, scope: null };
+  const out = { unassigned: { ids: unassigned, count: count(unassigned) }, unknownPanels: [], noRoute: [], orphanRoutes: [], unsynced: [], staleRows: [], staleLabels: [], drift: [], powerGaps: [], badRows: [], uncheckedRows: [], error: null, total: 0, scope: null };
 
   // projede olmayan PANO adları (yük ve pano sembolleri)
   const unk = new Map();
@@ -578,6 +624,7 @@ export function auditInstallation(doc, project, { unitM = null } = {}) {
     const { pano, devre } = c || q, bad = c?.badPower ? c.ids.filter((id) => parsePowerW(getAttr(doc.items.get(id).e, 'GUC')) == null) : [];
     out.powerGaps.push({ key, pano, devre, ids: [...bad, ...(q?.ids || [])], bad: c?.badPower || 0, nested: q?.n || 0 });
   }
+  out.staleLabels = staleLabels(doc, list);
   out.powerGaps.sort((a, b) => natural(a.pano, b.pano) || natural(a.devre, b.devre));
 
   // cetvele çizimden aktarılmış ama çizimde sembolü kalmamış devreler
@@ -606,6 +653,6 @@ export function auditInstallation(doc, project, { unitM = null } = {}) {
   const keys = new Set([...circuits.keys(), ...nested.keys()]);
   out.scope = { loads: unassigned.length + keys.size, panos: keys.size + unassigned.length + out.unknownPanels.length, circuits: keys.size, routes: idx.size, synced: list.reduce((n, p) => n + (p.circuits || []).filter((r) => r._autoDesc != null).length, 0), rows: res ? [...res.values()].reduce((n, r) => n + (r?.rows || []).filter((x) => !x.spare).length, 0) : 0 };
   out.empty = !Object.values(out.scope).some((n) => n > 0) && !out.error;
-  out.total = (unassigned.length ? 1 : 0) + out.unknownPanels.length + out.noRoute.length + out.orphanRoutes.length + out.unsynced.length + out.staleRows.length + out.powerGaps.length + out.badRows.length + (out.error ? 1 : 0);
+  out.total = (unassigned.length ? 1 : 0) + out.unknownPanels.length + out.noRoute.length + out.orphanRoutes.length + out.unsynced.length + out.staleRows.length + out.staleLabels.length + out.powerGaps.length + out.badRows.length + (out.error ? 1 : 0);
   return out;
 }

@@ -9,7 +9,7 @@ import { balancePhases } from '../panel.js';
 import { unitToMeter } from '../calc.js';
 import {
   CAT_LABEL, DEFAULT_CAT_ORDER, planCat, applyCircuitKinds, loadItems, planCircuits, circuitNumbers, parseCircuitNo, usedNumbers, suggestStartNo,
-  circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, auditInstallation, powerGapText, symbolCount, MAX_CIRCUIT_NO,
+  circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, auditInstallation, refreshLabels, powerGapText, symbolCount, MAX_CIRCUIT_NO,
 } from '../autocircuit.js';
 import { polyLength, parsePowerW } from '../electrical.js';
 import { lowerFirst, t, tn, numLocale } from '../i18n.js';
@@ -299,7 +299,9 @@ function resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes = [] }) {
 function syncFromDrawing(H, names) {
   const doc = H.doc, toM = unitToMeter(doc.units);
   const r = commitWithPanels(H, doc, t('Cetvel çizimden güncellendi: {v}', { v: names.join(', ') }), [], names, (pns) => pns.map((p) => ({ name: p.name, ...syncPanel(p, doc, toM, { ...syncOpt(p), autoPhase: true }) })));
+  const nLab = refreshLabels(doc, H.project().list);
   const msg = r.map((x) => `${x.name}: ${x.added.length ? t('eklenen {v}', { v: x.added.join(', ') }) : ''}${x.added.length && x.changes.length ? '; ' : ''}${x.changes.join('; ')}`).filter((tv) => !/: $/.test(tv));
+  if (nLab) msg.push(t('Planda {n} linye etiketinin kablosu cetvele göre yenilendi', { n: nLab }));
   H.toast(msg.length ? msg.join(' — ') : t('Cetvel zaten güncel'));
 }
 
@@ -357,6 +359,10 @@ async function auditDialog() {
       ...section(t('Cetvelde sembolü kalmamış devreler'), A.staleRows.length,
         A.staleRows.map((s) => row(t('{pano}/{no} {desc} — çizimden aktarılmış (P = {P} kW) ancak çizimde sembolü yok', { pano: s.pano, no: s.no, desc: s.desc, P: H.fmt(s.P, 3) }), [], '')),
         t('Çizimden aktarılmış tüm cetvel satırlarının sembolü var.'), A.scope.synced),
+      ...section(t('Kablosu cetvelden farklı linye etiketleri'), A.staleLabels.length,
+        [...A.staleLabels.map((s) => row(t('{key}: planda {from}, cetvelde {to}', { key: s.key, from: s.from, to: s.to }), [s.id], t('{key} güzergâhı', { key: s.key }))),
+          ...(A.staleLabels.length ? [h('tr', {}, h('td', { colspan: '2', style: 'font-family:inherit' }, h('button', { class: 'btn small', type: 'button', onclick: () => { resolve(null); close(); const n = refreshLabels(doc, H.project().list); H.toast(t('Planda {n} linye etiketinin kablosu cetvele göre yenilendi', { n })); setTimeout(() => guard(auditDialog, 'TESISATDENETIM'), 0); } }, t('Etiketleri yenile'))))] : [])],
+        t('Linye etiketlerindeki kablolar cetvelle aynı.'), A.scope.routes),
       ...section(t('Gücü tam okunamayan devreler'), A.powerGaps.length,
         A.powerGaps.map((g) => row(`${g.key} — ${powerGapText(g)}`, g.ids, t('{key} sembolleri', { key: g.key }))),
         t('Devrelere atanmış bütün sembollerin gücü okunuyor.'), A.scope.circuits),

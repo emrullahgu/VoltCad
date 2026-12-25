@@ -7,11 +7,11 @@ import { MAIN_CURVE, sysText, mainDevice, newPanel, exampleCircuits, panelStatus
 import { levelText, tccSvg, rowDevice, rowDeviceText } from '../selectivity.js';
 import { projectBoq, boqCsv } from '../boq.js';
 import { syncPanel, collectCircuits, lightestPhase, getAttr } from '../electrical.js';
-import { scheduleDrift, drawingCircuits, driftFor, driftHead, driftLines, driftNote } from '../autocircuit.js';
+import { scheduleDrift, refreshLabels, drawingCircuits, driftFor, driftHead, driftLines, driftNote } from '../autocircuit.js';
 import { applyCableText, setSection, withSection } from '../cabletext.js';
 import { rowDataProblem } from '../rules/panel-rows.js';
 import { given } from '../verdict.js';
-import { renamePanelData, dropPanelData } from '../panelkeys.js';
+import { renamePanel, deletePanel } from '../panelkeys.js';
 import { icnStatus, icnWhy, icnBadText, loopMissText, loopRules, mainCircuitText, mainCbText, iiAssumedText, zeMismatchText } from '../rules/panel-level.js';
 import { t, tc, tOut, tn, fmtNum, numLocale, lowerFirst } from '../i18n.js';
 import { CMIN } from '../ampacity.js';
@@ -281,11 +281,10 @@ export function panelDialog() {
     const nameIn = h('input', { value: pn.name, style: 'width:90px', onchange: (e) => {
       const nv = e.target.value.trim();
       if (!nv || C.project.list.some((p) => p !== pn && p.name === nv)) { toast(t('Pano adı boş veya kullanımda'), true); e.target.value = pn.name; return; }
-      for (const p of C.project.list) if (p.parent === pn.name) p.parent = nv;
-      const left = [...doc.items.values()].filter((it) => it.e.type === 'INSERT' && getAttr(it.e, 'PANO') === pn.name).length;
-      renamePanelData(C.project, pn.name, nv);
-      pn.name = nv; refresh();
-      if (left) toast(t('Çizimde {n} sembol eski pano adıyla kaldı; DEVRE komutuyla yeniden atayın', { n: left }), true);
+      const q = renamePanel({ project: () => C.project, doc: H().modelDoc, pn, to: nv, save: () => C.save() });
+      e.target.value = pn.name; refresh();
+      if (q.nested) toast(t('Çizimde {n} sembol eski pano adıyla kaldı; DEVRE komutuyla yeniden atayın', { n: q.nested }), true);
+      else if (q.changed) toast(t('Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.', { n: q.changed }));
     } });
     let zeIn, ik3In;
     const projBar = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px;margin-bottom:6px' },
@@ -299,9 +298,10 @@ export function panelDialog() {
         if (C.project.list.length < 2) { toast(t('Projede en az bir pano kalmalı'), true); return; }
         resolve(null); close();
         if (!(await C.confirm(t('Panoyu sil'), t('{name} silinsin mi? Tali panoları bunun üst panosuna bağlanır.', { name: pn.name }), t('Sil')))) { panelDialog(); return; }
-        for (const p of C.project.list) if (p.parent === pn.name) p.parent = pn.parent || '';
-        dropPanelData(C.project, pn.name);
-        C.project.list.splice(C.project.list.indexOf(pn), 1); C.current = C.project.list[0]; C.save(); panelDialog();
+        const left = [...doc.items.values()].filter((it) => it.e.type === 'INSERT' && getAttr(it.e, 'PANO') === pn.name).length;
+        deletePanel(C.project, pn, H().modelDoc?.net);
+        if (left) toast(t('Çizimde "{name}" panosuna bağlı {n} sembol kaldı: silin ya da DEVRE ile başka panoya atayın (TESISATDENETIM listeler)', { name: pn.name, n: left }), true);
+        C.current = C.project.list[0]; C.save(); panelDialog();
       } }, t('Panoyu sil')),
       h('button', { class: 'btn small', type: 'button', title: t('Şebeke ve trafo verileri — IEC 60909 kısa devre zinciri'), onclick: () => { resolve(null); close(); setTimeout(sourceDialog, 0); } }, t('Kaynak / trafo (IEC 60909)')),
       h('label', {}, t('Üst pano'), parentSel),
@@ -344,7 +344,7 @@ export function panelDialog() {
     const actions = h('div', { class: 'actions', style: 'flex-wrap:wrap' },
       h('button', { class: 'btn', type: 'button', onclick: () => { let n = 1; while (pn.circuits.some((c) => String(c.no) === String(n))) n++; pn.circuits.push({ no: String(n), desc: tOut('Priz'), kind: 'priz', phase: lightestPhase(pn), P: 1, cos: 0.9, L: 20, cable: 'NYM 3x2,5', S: 2.5, curve: 'B', In: 0, rcd: true, rcdIdn: 30, rcdType: 'A' }); rows(); refresh(); } }, t('+ Devre')),
       h('button', { class: 'btn', type: 'button', title: t('Panoya dört örnek devre ekler (aydınlatma, priz, klima, motor); değerleri projenize göre değiştirin'), onclick: () => { const used = new Set(pn.circuits.map((c) => String(c.no))); let n = 0; for (const c of exampleCircuits()) { do n++; while (used.has(String(n))); pn.circuits.push({ ...c, no: String(n) }); } rows(); refresh(); } }, t('Örnek devreler')),
-      h('button', { class: 'btn', type: 'button', title: t("Kesiti yetersiz devreleri In ≤ Iz' ve %e sınırını sağlayan en küçük standart kesite büyütür"), onclick: () => { const ch = sizeCircuits(pn); rows(); refresh(); toast(ch.length ? ch.map((x) => `${x.no}: ${x.from}→${x.to} mm²`).join(', ') : sizeNote()); } }, t('Kesitleri boyutlandır')),
+      h('button', { class: 'btn', type: 'button', title: t("Kesiti yetersiz devreleri In ≤ Iz' ve %e sınırını sağlayan en küçük standart kesite büyütür"), onclick: () => { const ch = sizeCircuits(pn); if (ch.length) { C.save(); refreshLabels(H().modelDoc, C.project.list); } rows(); refresh(); toast(ch.length ? ch.map((x) => `${x.no}: ${x.from}→${x.to} mm²`).join(', ') : sizeNote()); } }, t('Kesitleri boyutlandır')),
       h('button', { class: 'btn', type: 'button', title: t('Tek fazlı devreleri büyükten küçüğe en az yüklü faza dağıtır'), onclick: () => {
         const base = { L1: 0, L2: 0, L3: 0 }, old = pn.circuits.map((c) => c.phase);
         for (const x of C.projectResult(pn).rows) if (x.virtual) for (const k of ['L1', 'L2', 'L3']) base[k] += (+x.Pel || 0) * (x.ph ? x.ph[k] || 0 : 1 / 3);
@@ -358,9 +358,10 @@ export function panelDialog() {
       h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
       h('button', { class: 'btn', type: 'button', title: t('DEVRE komutuyla atanmış sembollerden güçleri (ΣGUC) ve linye güzergâhlarından boyları cetvele aktarır'), onclick: () => {
         const r = syncPanel(pn, doc, unitToMeter(doc.units), { extraPct: +pn.routeExtra || 0, vertical: +pn.vertical || 0, autoPhase: true, panels: C.project.list.map((p) => p.name) });
+        const nLab = refreshLabels(H().modelDoc, C.project.list);
         const un = collectCircuits(doc).unassigned.length;
         rows(); refresh();
-        toast(`${r.added.length ? t('Eklenen devre: {list}. ', { list: r.added.join(', ') }) : ''}${r.changes.length ? r.changes.join('; ') : t('Değişiklik yok')}${un ? t(' — {un} yük sembolü henüz bir devreye atanmamış (DEVRE komutu)', { un }) : ''}`);
+        toast(`${r.added.length ? t('Eklenen devre: {list}. ', { list: r.added.join(', ') }) : ''}${r.changes.length ? r.changes.join('; ') : nLab ? '' : t('Değişiklik yok')}${nLab ? ` ${t('Planda {n} linye etiketinin kablosu cetvele göre yenilendi', { n: nLab })}` : ''}${un ? t(' — {un} yük sembolü henüz bir devreye atanmamış (DEVRE komutu)', { un }) : ''}`);
       } }, t('Çizimden güncelle')),
       h('button', { class: 'btn', type: 'button', title: t('Tüm panolar için hesap raporu (PDF)'), onclick: () => { resolve(null); close(); setTimeout(app.reportDialog, 0); } }, t('Hesap raporu')),
       h('button', { class: 'btn', type: 'button', title: t('Kablo boyları, şalt malzemesi ve sembol adetleri'), onclick: () => { resolve(null); close(); setTimeout(boqDialog, 0); } }, t('Metraj')),

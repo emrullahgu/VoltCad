@@ -1,0 +1,12 @@
+{
+  "Şema ve pafta öğeleri malzeme sayılmadı: {list}. Şemada olup pano cetvelinde bulunmayan malzemeyi elle ekleyin.": "Elementów schematu i arkusza nie policzono jako materiału: {list}. Materiał obecny na schemacie, a nieujęty w zestawieniu obwodów, dodaj ręcznie.",
+  "Etiketleri yenile": "Odśwież etykiety",
+  "Kablosu cetvelden farklı linye etiketleri": "Etykiety obwodów z kablem innym niż w zestawieniu",
+  "Linye etiketleri cetvelle güncellendi": "Etykiety obwodów zaktualizowano według zestawienia",
+  "Linye etiketlerindeki kablolar cetvelle aynı.": "Kable w etykietach obwodów są zgodne z zestawieniem.",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.": "Nazwę rozdzielnicy zaktualizowano w obiektach rysunku: {n} (symbole, trasy, etykiety). Wstawione wcześniej schematy jednokreskowe, zestawienia i schematy pionów zachowują starą nazwę; wstaw je ponownie.",
+  "Pano adı: {from} → {to}": "Nazwa rozdzielnicy: {from} → {to}",
+  "Planda {n} linye etiketinin kablosu cetvele göre yenilendi": "Kabel odświeżono według zestawienia w etykietach obwodów na planie: {n}",
+  "{key}: planda {from}, cetvelde {to}": "{key}: na planie {from}, w zestawieniu {to}",
+  "Çizimde \"{name}\" panosuna bağlı {n} sembol kaldı: silin ya da DEVRE ile başka panoya atayın (TESISATDENETIM listeler)": "Symbole przypisane do rozdzielnicy \"{name}\" pozostałe na rysunku: {n}. Usuń je lub przypisz do innej rozdzielnicy poleceniem DEVRE (listę podaje TESISATDENETIM)"
+}

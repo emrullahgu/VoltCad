@@ -11,7 +11,7 @@ import { ELEC_SOURCE, ELEC_MAX_BYTES, ELEC_BUDGET, elecMeta, srcs, checkInput, f
 import { t, tn } from '../../i18n.js';
 import { emptyText } from '../../verdict.js';
 
-export const AUDIT_SECTIONS = ['unassigned', 'unknown_panels', 'no_route', 'orphan_routes', 'unsynced', 'stale_rows', 'power_gaps', 'bad_rows', 'unchecked_rows'];
+export const AUDIT_SECTIONS = ['unassigned', 'unknown_panels', 'no_route', 'orphan_routes', 'unsynced', 'stale_rows', 'stale_labels', 'power_gaps', 'bad_rows', 'unchecked_rows'];
 export const AUDIT_SCHEMA = {
   type: 'object', additionalProperties: false,
   properties: {
@@ -39,12 +39,13 @@ export function electricalAudit(doc, project, input = {}) {
   if (want.has('orphan_routes')) for (const r of a.orphanRoutes) rows.push({ section: 'orphan_routes', circuit: r.key, text: t('{key}: sembolü olmayan güzergâh / etiket', { key: r.key }), ...U(r.ids) });
   if (want.has('unsynced')) for (const u of a.unsynced) rows.push({ section: 'unsynced', circuit: u.key, missing_row: u.missing, diffs: u.diffs, text: u.missing ? t('{key}: cetvelde satır yok', { key: u.key }) : t('{key}: cetvel çizimle eşleşmiyor ({fields})', { key: u.key, fields: u.diffs.map((d) => d.field).join(', ') }), ...U(u.ids) });
   if (want.has('stale_rows')) for (const s of a.staleRows) rows.push({ section: 'stale_rows', panel: s.pano, no: s.no, text: t('{panel}/{no}: çizimde sembolü kalmamış cetvel satırı', { panel: s.pano, no: s.no }) });
+  if (want.has('stale_labels')) for (const s of a.staleLabels) rows.push({ section: 'stale_labels', circuit: s.key, text: t('{key}: planda {from}, cetvelde {to}', { key: s.key, from: s.from, to: s.to }), ...U([s.id]) });
   if (want.has('power_gaps')) for (const g of a.powerGaps) rows.push({ section: 'power_gaps', circuit: g.key, unreadable: g.bad, nested: g.nested, text: `${g.key}: ${powerGapText(g)}`, ...U(g.ids) });
   if (want.has('bad_rows')) for (const b of a.badRows) rows.push({ section: 'bad_rows', panel: b.pano, no: b.no, virtual: b.virtual, issues: b.issues.map((i) => i.text), text: t('{panel}/{no}: cetvelde uygunsuzluk', { panel: b.pano, no: b.no || '-' }), ...U(b.ids || []) });
   if (want.has('unchecked_rows')) for (const b of a.uncheckedRows) rows.push({ section: 'unchecked_rows', panel: b.pano, no: b.no, virtual: b.virtual, issues: b.issues.map((i) => i.text), text: t('{panel}/{no}: kontrol edilemedi (eksik veri)', { panel: b.pano, no: b.no || '-' }), ...U(b.ids || []) });
   const counts = {
     unassigned: a.unassigned.count, unknown_panels: a.unknownPanels.length, no_route: a.noRoute.length, orphan_routes: a.orphanRoutes.length,
-    unsynced: a.unsynced.length, stale_rows: a.staleRows.length, power_gaps: a.powerGaps.length, bad_rows: a.badRows.length, unchecked_rows: a.uncheckedRows.length,
+    unsynced: a.unsynced.length, stale_rows: a.staleRows.length, stale_labels: a.staleLabels.length, power_gaps: a.powerGaps.length, bad_rows: a.badRows.length, unchecked_rows: a.uncheckedRows.length,
   };
   if (a.total) warnings.push(t('{n} bulgu: TESISATDENETIM komutu aynı listeyi gösterir ve bulgulara yakınlaştırır', { n: a.total }));
   if (a.uncheckedRows.length) warnings.push(tn('{n} satır kontrol edilemedi', a.uncheckedRows.length));

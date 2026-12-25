@@ -1,0 +1,12 @@
+{
+  "Şema ve pafta öğeleri malzeme sayılmadı: {list}. Şemada olup pano cetvelinde bulunmayan malzemeyi elle ekleyin.": "図式および用紙の要素は材料として数えていません: {list}。図式にあり盤の回路表にない材料は手動で追加してください。",
+  "Etiketleri yenile": "ラベルを更新",
+  "Kablosu cetvelden farklı linye etiketleri": "ケーブルが回路表と異なる回路ラベル",
+  "Linye etiketleri cetvelle güncellendi": "回路ラベルを回路表に合わせて更新しました",
+  "Linye etiketlerindeki kablolar cetvelle aynı.": "回路ラベルのケーブルは回路表と一致しています。",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.": "図面内の {n} 個のオブジェクトで盤名を更新しました（シンボル、経路、ラベル）。以前に配置した単線結線図、回路表、幹線系統図は古い名前のままです。配置し直してください。",
+  "Pano adı: {from} → {to}": "盤名: {from} → {to}",
+  "Planda {n} linye etiketinin kablosu cetvele göre yenilendi": "平面図の回路ラベル {n} 件のケーブルを回路表に合わせて更新しました",
+  "{key}: planda {from}, cetvelde {to}": "{key}: 平面図は {from}、回路表は {to}",
+  "Çizimde \"{name}\" panosuna bağlı {n} sembol kaldı: silin ya da DEVRE ile başka panoya atayın (TESISATDENETIM listeler)": "図面に盤 \"{name}\" に割り当てられたシンボルが {n} 個残っています。削除するか、DEVRE で別の盤に割り当ててください（TESISATDENETIM で一覧表示）"
+}

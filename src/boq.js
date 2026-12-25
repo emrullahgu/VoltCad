@@ -4,6 +4,7 @@ import { isMccbRow } from './selectivity.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { insertCount } from './count.js';
 import { effectiveBlockName } from './dxf/effname.js';
+import { getAttr } from './electrical.js';
 import { registry as EXT } from './ext-api.js';
 import { cableConflicts, stripParallel } from './cabletext.js';
 import { tOut, N_, numLocale, getOutLang } from './i18n.js';
@@ -30,6 +31,22 @@ function perCable(c) {
   if (!(parallelCount(c) > 1) || !s) return s;
   return stripParallel(s);
 }
+/**
+ * Malzeme olmayan eklemeler (METRAJ ve MALIYET ortak): programın ürettiği şema ve pafta öğeleri.
+ * 'drawn': malzemesi başka satırda (şalt / pano) sayılan ya da malzeme olmayan sembol; 'panel': "Dağıtım panosu" satırında sayılan pano, 'sheet': antet (ikisi nota da yazılmaz); null: sayılır.
+ * Tek hat şemasındaki MCB / KAK yalnız cetvelde devre varsa atlanır (yalnız elle çizilmiş şemada tek kaynak odur).
+ */
+export function notMaterial(list = []) {
+  const names = new Set(list.map((p) => p.name)), sched = list.some((p) => p.circuits?.length);
+  return (name, layer, pano) => {
+    if (sched && layer === 'E-TEK-HAT' && (name === 'VC_MCB' || name === 'VC_KAK')) return 'drawn'; // panel.js panelEntities
+    if (layer === 'FV-TEKHAT' || /^VC_PANO_/.test(name)) return 'drawn'; // pv/sld.js, cabinet.js ön görünüş
+    if (name === 'VC_ANTET') return 'sheet'; // titleblock.js
+    return (name === 'VC_TALI_PANO' || name === 'VC_ANA_PANO') && names.has(pano) ? 'panel' : null;
+  };
+}
+/** Sayılmayan şema sembollerinin notu (T: arayüz t, çıktı tOut); yoksa '' */
+export const drawnNote = (m, T) => (m.size ? T(N_('Şema ve pafta öğeleri malzeme sayılmadı: {list}. Şemada olup pano cetvelinde bulunmayan malzemeyi elle ekleyin.'), { list: [...m].map(([k, n]) => `${n} × ${k}`).join(', ') }) : '');
 const normCable = (s) => String(s || '').trim().replace(/\s+/g, ' ').replace(/[xX×]/g, 'x').replace(/(\d)\.(\d)/g, '$1,$2') || '(tanımsız)';
 
 /**
@@ -66,11 +83,11 @@ export function projectBoq(list, doc = null, src = null) {
   for (const [k, v] of [...rcd].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
   if (list.length) rows.push({ grp: tOut('Pano'), item: tOut('Dağıtım panosu'), qty: list.length, unit: tOut('adet'), note: list.map((p) => p.name).join(', ') });
   // eklenti metraj bölümleri (registerBoqSection); kendi saydıkları bloklar genel sembol sayımına girmez
-  const skip = new Set(), extNotes = [];
+  const skip = new Set(), extNotes = [], drawn = new Map();
   if (doc) for (const fn of EXT.boqSections || []) { try { const r = fn(doc); if (!r) continue; rows.push(...(r.rows || [])); extNotes.push(...(r.notes || [])); for (const n of r.skipBlocks || []) skip.add(n); } catch { /* eklenti hatası metrajı engellemez */ } }
   if (doc) {
     const lbl = new Map([...SYMBOLS, ...DYNAMIC_SYMBOLS].map((s) => [s.name, srcOut(s.label)]));
-    const sym = new Map();
+    const sym = new Map(), skipOf = notMaterial(list);
     for (const id of doc.order) {
       const e = doc.items.get(id)?.e;
       if (!e || e.type !== 'INSERT') continue;
@@ -79,6 +96,8 @@ export function projectBoq(list, doc = null, src = null) {
       const n = insertCount(e); // MINSERT: sütun × satır (count.js ortak kuralı)
       const dyn = DYNAMIC_SYMBOLS.find((d) => d.name === e.name);
       const name = dyn ? srcOut(`${dyn.label.replace(' (dinamik)', '')} — ${e._state || dyn.states[0][0]}`) : lbl.get(bn) || bn;
+      const why = skipOf(bn, e.layer, getAttr(e, 'PANO'));
+      if (why) { if (why === 'drawn') add(drawn, name, n); continue; }
       add(sym, name, n);
     }
     for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: tOut('Semboller / bloklar'), item: k, qty: v, unit: tOut('adet') });
@@ -91,7 +110,9 @@ export function projectBoq(list, doc = null, src = null) {
     }
     if (pn.feeder && !pn.feeder.busway && cableConflicts(pn.feeder).length) diff.push(tOut('{no} beslemesi', { no: pn.name }));
   }
+  const dn = drawnNote(drawn, tOut);
   const notes = [
+    ...(dn ? [dn] : []),
     ...(diff.length ? [tOut('DİKKAT: kablo adı hesap kesitiyle uyuşmayan hatlar: {list}. Metraj addaki kabloyu sayar.', { list: diff.join(', ') })] : []),
     ...(noLen.length ? [tOut('DİKKAT: boyu girilmemiş hatlar metraja girmedi: {list}.', { list: noLen.join(', ') })] : []),
     tOut('Kablo boyları pano cetvelindeki L değerlerinden (güzergâhtan alınmışsa güzergâh payı dahil; paralel kablolu hatlarda n·L) toplanmıştır; pano içi bağlantı payı eklenmemiştir.'),

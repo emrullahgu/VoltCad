@@ -1,0 +1,12 @@
+{
+  "Şema ve pafta öğeleri malzeme sayılmadı: {list}. Şemada olup pano cetvelinde bulunmayan malzemeyi elle ekleyin.": "도식 및 시트 요소는 자재로 집계하지 않았습니다: {list}. 도식에는 있지만 분전반 회로표에 없는 자재는 직접 추가하십시오.",
+  "Etiketleri yenile": "레이블 새로 고침",
+  "Kablosu cetvelden farklı linye etiketleri": "케이블이 회로표와 다른 회로 레이블",
+  "Linye etiketleri cetvelle güncellendi": "회로 레이블을 회로표에 맞게 업데이트함",
+  "Linye etiketlerindeki kablolar cetvelle aynı.": "회로 레이블의 케이블이 회로표와 일치합니다.",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.": "도면 객체 {n}개에서 분전반 이름을 업데이트했습니다(기호, 경로, 레이블). 이전에 배치한 단선도, 회로표, 간선 계통도에는 이전 이름이 남아 있으므로 다시 배치하십시오.",
+  "Pano adı: {from} → {to}": "분전반 이름: {from} → {to}",
+  "Planda {n} linye etiketinin kablosu cetvele göre yenilendi": "평면도의 회로 레이블 {n}개의 케이블을 회로표에 맞게 새로 고쳤습니다",
+  "{key}: planda {from}, cetvelde {to}": "{key}: 평면도 {from}, 회로표 {to}",
+  "Çizimde \"{name}\" panosuna bağlı {n} sembol kaldı: silin ya da DEVRE ile başka panoya atayın (TESISATDENETIM listeler)": "도면에 분전반 \"{name}\"에 지정된 기호가 {n}개 남아 있습니다. 삭제하거나 DEVRE로 다른 분전반에 지정하십시오(TESISATDENETIM에서 목록 표시)"
+}

@@ -291,6 +291,7 @@ export const CHECKS = [
         out.push({ key: `unsynced|${u.pano}|${u.devre}`, message: tOut('{panel}/{no}: cetvel çizimle uyumsuz ({why})', { panel: u.pano, no: u.devre, why }), refs: { panel: u.pano, circuit: u.devre, ents: ents(u.ids || []) } });
       }
       for (const g of A.powerGaps || []) out.push({ key: `guc|${g.key}`, message: `${g.key}: ${powerGapText(g, tOut)}`, refs: { panel: g.pano, circuit: g.devre, ents: ents(g.ids) } });
+      for (const s of A.staleLabels || []) out.push({ key: `label|${s.key}|${s.id}`, message: tOut('{key}: planda {from}, cetvelde {to}', { key: s.key, from: s.from, to: s.to }), refs: { panel: s.pano, circuit: s.devre, ents: ents([s.id]) } });
       for (const s of A.staleRows) out.push({ key: `stale|${s.pano}|${s.no}`, message: tOut('{panel}/{no}: çizimde karşılığı kalmamış cetvel satırı ({desc})', { panel: s.pano, no: s.no, desc: s.desc || '—' }), refs: { panel: s.pano, circuit: s.no } });
       return out;
     },

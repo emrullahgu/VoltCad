@@ -1,0 +1,12 @@
+{
+  "Şema ve pafta öğeleri malzeme sayılmadı: {list}. Şemada olup pano cetvelinde bulunmayan malzemeyi elle ekleyin.": "Diagram and sheet items were not counted as material: {list}. Add by hand any material shown in the diagram but missing from the panel schedule.",
+  "Etiketleri yenile": "Refresh labels",
+  "Kablosu cetvelden farklı linye etiketleri": "Circuit labels whose cable differs from the schedule",
+  "Linye etiketleri cetvelle güncellendi": "Circuit labels updated from the schedule",
+  "Linye etiketlerindeki kablolar cetvelle aynı.": "Cables in the circuit labels match the schedule.",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.": "Panel name updated on {n} drawing objects (symbols, routes, labels). Single-line diagrams, schedules and riser diagrams placed earlier keep the old name; place them again.",
+  "Pano adı: {from} → {to}": "Panel name: {from} → {to}",
+  "Planda {n} linye etiketinin kablosu cetvele göre yenilendi": "Cable refreshed from the schedule on {n} circuit labels in the plan",
+  "{key}: planda {from}, cetvelde {to}": "{key}: {from} on the plan, {to} in the schedule",
+  "Çizimde \"{name}\" panosuna bağlı {n} sembol kaldı: silin ya da DEVRE ile başka panoya atayın (TESISATDENETIM listeler)": "{n} symbols assigned to panel \"{name}\" remain in the drawing: delete them or assign them to another panel with DEVRE (listed by TESISATDENETIM)"
+}

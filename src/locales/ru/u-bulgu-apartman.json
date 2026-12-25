@@ -1,0 +1,12 @@
+{
+  "Şema ve pafta öğeleri malzeme sayılmadı: {list}. Şemada olup pano cetvelinde bulunmayan malzemeyi elle ekleyin.": "Элементы схем и листов не учтены как материал: {list}. Материалы, показанные на схеме, но отсутствующие в таблице щита, добавьте вручную.",
+  "Etiketleri yenile": "Обновить подписи",
+  "Kablosu cetvelden farklı linye etiketleri": "Подписи линий, где кабель отличается от таблицы щита",
+  "Linye etiketleri cetvelle güncellendi": "Подписи линий обновлены по таблице щита",
+  "Linye etiketlerindeki kablolar cetvelle aynı.": "Кабели в подписях линий совпадают с таблицей щита.",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.": "Имя щита обновлено в объектах чертежа: {n} (символы, трассы, подписи). Ранее вставленные однолинейные схемы, таблицы и схемы стояков сохраняют старое имя; вставьте их заново.",
+  "Pano adı: {from} → {to}": "Имя щита: {from} → {to}",
+  "Planda {n} linye etiketinin kablosu cetvele göre yenilendi": "Кабель обновлён по таблице щита в подписях линий на плане: {n}",
+  "{key}: planda {from}, cetvelde {to}": "{key}: на плане {from}, в таблице {to}",
+  "Çizimde \"{name}\" panosuna bağlı {n} sembol kaldı: silin ya da DEVRE ile başka panoya atayın (TESISATDENETIM listeler)": "На чертеже остались символы, назначенные щиту \"{name}\": {n}. Удалите их или назначьте другому щиту командой DEVRE (список даёт TESISATDENETIM)"
+}

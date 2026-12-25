@@ -1,0 +1,12 @@
+{
+  "Şema ve pafta öğeleri malzeme sayılmadı: {list}. Şemada olup pano cetvelinde bulunmayan malzemeyi elle ekleyin.": "示意图和图纸元素未计入材料：{list}。示意图中有而配电箱回路表中没有的材料请手动添加。",
+  "Etiketleri yenile": "刷新标签",
+  "Kablosu cetvelden farklı linye etiketleri": "电缆与回路表不一致的回路标签",
+  "Linye etiketleri cetvelle güncellendi": "已按回路表更新回路标签",
+  "Linye etiketlerindeki kablolar cetvelle aynı.": "回路标签中的电缆与回路表一致。",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.": "已在图中 {n} 个对象上更新配电箱名称（符号、路径、标签）。之前放置的单线图、回路表和竖向干线图仍显示旧名称，请重新放置。",
+  "Pano adı: {from} → {to}": "配电箱名称：{from} → {to}",
+  "Planda {n} linye etiketinin kablosu cetvele göre yenilendi": "已按回路表刷新平面图中 {n} 个回路标签的电缆",
+  "{key}: planda {from}, cetvelde {to}": "{key}：平面图为 {from}，回路表为 {to}",
+  "Çizimde \"{name}\" panosuna bağlı {n} sembol kaldı: silin ya da DEVRE ile başka panoya atayın (TESISATDENETIM listeler)": "图中仍有 {n} 个属于配电箱 \"{name}\" 的符号：请删除，或用 DEVRE 分配到其他配电箱（TESISATDENETIM 会列出）"
+}
