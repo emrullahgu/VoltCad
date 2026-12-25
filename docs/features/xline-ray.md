@@ -19,7 +19,8 @@ XLINE iki yöne, RAY tek yöne sonsuz uzanır. Saf geometri `src/infline.js`, s�
 | ESNET | Baz noktası kesişen pencerenin içindeyse taşınır |
 | Baskı, SVG | PDF'te çizdirilen pencereye (paftada görünüm penceresine), SVG'de çizim kapsamına kırpılır |
 | XCLIP | Kırpılan blokta yalnız sınırın içi, ters kırpmada sınırın iki yanından sonsuza giden kısımlar çizilir |
-| Tarama, SINIR | Sınır sayılır; ilişkili taramada sınır nesnesi olur. Kesişimler ekranın ya da çizim kapsamının dışındaysa arama büyütülür. HPGAPTOL yalnız RAY'in gerçek başlangıcını köprüler, paralel iki doğruyu birleştirmez |
+| Tarama, SINIR | Sınır sayılır; ilişkili taramada sınır nesnesi olur. Kesişimler ekranın ya da çizim kapsamının dışındaysa arama büyütülür. Yüzlerce sonsuz doğru varken arama iç noktanın yakınından başlayıp büyür. HPGAPTOL yalnız RAY'in gerçek başlangıcını köprüler, paralel iki doğruyu birleştirmez |
+| LIST | Baz noktası (RAY'de başlangıç), birim yön vektörü ve açı |
 | Pano, blok | Seçimde yalnız sonsuz doğru varsa baz noktası ilk doğrunun baz noktasıdır |
 | 3B görünüm | Çizim kapsamına kırpılır (sığdırmayı büyütmez); 3B dosyaya aktarılmaz |
 | Eğik yön (Z'li) | Kırpma, kopma, taşıma ve tutamaçta eğim ve yükseklik korunur; 2B işlemler plan izdüşümünde çözülür |
@@ -31,7 +32,7 @@ XLINE iki yöne, RAY tek yöne sonsuz uzanır. Saf geometri `src/infline.js`, s�
 | --- | --- |
 | KIRP | XLINE → RAY; iki kesici arası silinirse iki RAY; iki yanı silinirse LINE. RAY → LINE ya da RAY. İkisi de kesici kenar olur; kenar modu Uzat'ta RAY geriye de uzar |
 | UZAT | İkisi de sınır olur. RAY'in başlangıcı geriye doğru sınıra uzar; XLINE uzatılamaz |
-| YUVARLA, PAH | Seçilen taraf kalır: XLINE → RAY, RAY → RAY ya da LINE. Paralel çiftte yarım daire, ucu olan nesneye hizalanır; iki paralel XLINE yuvarlatılamaz. Polyline ile köşe yapılır ama tek polyline'a birleşmez |
+| YUVARLA, PAH | Seçilen taraf kalır: XLINE → RAY, RAY → RAY ya da LINE. Paralel çiftte yarım daire, ucu olan nesneye hizalanır; iki paralel XLINE yuvarlatılamaz ("Çizgiler paralel"). Polyline ile köşe yapılır ama tek polyline'a birleşmez |
 | ÖTELE | Aynı türde paralel kopya; Noktadan geçen seçeneğinde uzaklık doğruya diktir |
 | KOPAR | XLINE → iki RAY; RAY → LINE + RAY |
 

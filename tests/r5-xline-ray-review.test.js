@@ -21,6 +21,7 @@ import { dxfToDwgR2000 } from '../src/dwg/r2000.js';
 import { parseDrawing } from '../src/parsecore.js';
 import { roughBBox, compareDocs } from '../src/compare.js';
 import { redactDrawing } from '../src/privacy/egress.js';
+import { entityInfo } from '../src/modify2.js';
 import { makeVisibilityBlock } from '../src/symbols.js';
 
 const B = { layer: '0', colorIndex: 256 };
@@ -200,4 +201,36 @@ test('görünürlük durumlu blok: XLINE öteki nesnelerle birlikte taban noktas
   doc.blocks.set('K', { name: 'K', basePoint: { x: 100, y: 50 }, entities: [xline(100, 50, 0), line(100, 50, 110, 50)] });
   const [x, l] = makeVisibilityBlock(doc, 'D', [['A', 'K']]).entities;
   np(x.firstPoint, 0, 0); np(x.unitDirection, 1, 0); np(l.startPoint, 0, 0);
+});
+
+// ---------------------------------------------------------------- 3. inceleme
+test('sınır arama: 2000 XLINE içinde doğru hücre bulunur ve saniyelerce sürmez', () => {
+  const E = []; for (let i = 0; i < 1000; i++) E.push(xline(i * 10, 0, 90), xline(0, i * 10, 0));
+  const { doc } = make(...E);
+  for (const mode of ['region', 'ring']) for (const view of [[4000, 4000, 6000, 6000], [5003, 5003, 5006, 5006]]) {
+    const t0 = performance.now(), r = pickRegion(doc, 5004, 5005, view, { mode }), ms = performance.now() - t0;
+    assert.ok(r, mode); boxOf(r.outer).forEach((v, i) => nr(v, [5000, 5000, 5010, 5010][i], mode));
+    assert.equal(r.expanded, view[0] > 5000, 'yalnız ekrandan taşan sınır bildirilir');
+    assert.ok(ms < 8000, `${ms} ms`); // önce: ızgara ~1 milyon kesişimle dakikalar sürüyor ya da hiç bulunmuyordu
+  }
+});
+
+test('sınır arama: çok sayıda XLINE varken büyük bölge ve adası da eksiksiz bulunur', () => {
+  const E = []; for (let i = 0; i < 200; i++) E.push(xline(1000 + i, 0, 90), xline(0, -500 - i, 0)); // noktadan uzakta sık demet
+  const { doc } = make(...E, xline(0, 0, 90), xline(0, 700, 0), line(300, 100, 320, 100), line(320, 100, 320, 120), line(320, 120, 300, 100));
+  const r = pickRegion(doc, 600, 300, [590, 290, 610, 310]);
+  boxOf(r.outer).forEach((v, i) => nr(v, [0, -500, 1000, 700][i], 'kutu'));
+  assert.equal(r.islands.length, 1); nr(r.area, 1000 * 1200 - 200);
+});
+
+test('LIST: XLINE baz noktası, RAY başlangıcı, yön ve açı', () => {
+  const f = (v) => String(+(+v).toFixed(3));
+  assert.equal(entityInfo(xline(1, 2, 30), f)[1], 'baz noktası 1, 2, 0   yön 0.866, 0.5, 0   açı 30°');
+  assert.equal(entityInfo({ ...ray(5, 50, 270), firstPoint: { x: 5, y: 50, z: 7 } }, f)[1], 'başlangıç 5, 50, 7   yön 0, -1, 0   açı 270°');
+});
+
+test('YUVARLA: iki paralel XLINE paralel diye bildirilir (yarıçap sorunu değil)', () => {
+  const r = cornerEntities(xline(0, 0, 0), [0, 0], xline(0, 9, 0), [0, 9], { r: 1 });
+  assert.deepEqual(r, { error: 'fit', par: true });
+  assert.equal(cornerEntities(xline(0, 0, 0), [0, 0], xline(7, 0, 180), [9, 0], { r: 1 }).error, 'parallel'); // aynı doğru üzerinde
 });

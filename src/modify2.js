@@ -1,4 +1,5 @@
 // Ek düzenleme işlemleri: LENGTHEN, DIVIDE/MEASURE (yol boyunca noktalar), ALIGN, REVERSE, PEDIT, DONUT, LIST
+import { infEntity, infBase, infDir } from './infline.js'; // XLINE / RAY
 import { tameAngle } from './angle.js'; // Ü7
 import { tess, I, mul, translate, rotate, scale } from './geometry.js';
 import { normalizeOcs } from './document.js';
@@ -157,6 +158,11 @@ export function entityInfo(e, f = (v) => (+v).toFixed(3)) {
   const P = (p) => `${f(p.x)}, ${f(p.y)}`;
   switch (e.type) {
     case 'LINE': { const dx = e.endPoint.x - e.startPoint.x, dy = e.endPoint.y - e.startPoint.y; L.push(t('başlangıç {a}   bitiş {b}', { a: P(e.startPoint), b: P(e.endPoint) }), t('uzunluk {len}   açı {ang}°   ΔX {dx}   ΔY {dy}', { len: f(Math.hypot(dx, dy)), ang: f((norm(Math.atan2(dy, dx)) * 180) / Math.PI), dx: f(dx), dy: f(dy) })); break; }
+    case 'XLINE': case 'RAY': { // AutoCAD: geçtiği (RAY'de başladığı) nokta, birim yön vektörü, düzlemdeki açı
+      const g = infEntity(e); if (!g) break;
+      const v = { p: `${P(infBase(e))}, ${f(infBase(e).z || 0)}`, d: `${P(infDir(e))}, ${f(infDir(e).z || 0)}`, ang: f((norm(Math.atan2(g.dy, g.dx)) * 180) / Math.PI) };
+      L.push(g.ray ? t('başlangıç {p}   yön {d}   açı {ang}°', v) : t('baz noktası {p}   yön {d}   açı {ang}°', v)); break;
+    }
     case 'CIRCLE': L.push(t('merkez {c}   yarıçap {r}   çevre {per}   alan {area}', { c: P(e.center), r: f(e.radius), per: f(TAU * e.radius), area: f(Math.PI * e.radius ** 2) })); break;
     case 'ARC': { let sw = tameAngle(e.endAngle - e.startAngle); while (sw <= 0) sw += TAU; L.push(t('merkez {c}   yarıçap {r}   başlangıç açısı {a0}°   bitiş {a1}°', { c: P(e.center), r: f(e.radius), a0: f((e.startAngle * 180) / Math.PI), a1: f((e.endAngle * 180) / Math.PI) }), t('yay uzunluğu {len}   merkez açı {ang}°', { len: f(sw * e.radius), ang: f((sw * 180) / Math.PI) })); break; }
     case 'LWPOLYLINE': case 'POLYLINE2D': case 'SPLINE': case 'ELLIPSE': {

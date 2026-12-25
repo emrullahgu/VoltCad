@@ -13,6 +13,7 @@
 // (eski davranış). Bölge ekranda tam görünmüyorsa arama dikdörtgeni bulunan sınırı (ve toleransı) kapsayana dek büyütülür.
 import { collectSegments, regionFromSegments, ringArea } from './boundtools.js';
 import { findBoundary } from './boundary.js';
+import { infDist } from './infline.js'; // XLINE / RAY
 import { t } from './i18n.js';
 
 /** Bir serbest ucun bağlanacağı en çok serbest uç sayısı (yoğun uç kümelerinde köprü patlamasını önler) */
@@ -197,6 +198,7 @@ function rayHitsCycle(segs, px, py, reg) {
   return onRing(reg.outer) || reg.islands.some(onRing);
 }
 
+const NEAR_INF = 24; // ilk aramaya giren en çok XLINE / RAY sayısı (yaklaşık)
 const covers = (a, b) => a[0] <= b[0] && a[1] <= b[1] && a[2] >= b[2] && a[3] >= b[3];
 const union = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
 const grow = (r, m) => [r[0] - m, r[1] - m, r[2] + m, r[3] + m];
@@ -221,9 +223,17 @@ export function pickRegion(doc, px, py, view, { gapTol = 0, islands = true, maxS
   let full = validRect(ext) ? grow(ext, tol) : null;
   let rect = validRect(view) ? view.slice(0, 4) : full ? full.slice() : [px - 1, py - 1, px + 1, py + 1];
   rect = union(rect, [px, py, px, py]);
-  for (const x of doc.items?.values?.() || []) if (x.inf) { // XLINE / RAY kapsamın dışında da kesişebilir: arama kapsamla sınırlanmaz
+  const view0 = rect, dInf = []; // dInf: XLINE / RAY'lerin noktaya uzaklıkları
+  let turns = 8, extra = 0;
+  for (const x of doc.items?.values?.() || []) if (x.inf && doc.isVisible(x)) for (const p of x.prims) if (p.infinite) dInf.push(infDist(p, px, py));
+  if (dInf.length) { // XLINE / RAY kapsamın dışında da kesişebilir: arama kapsamla sınırlanmaz
     const u = full ? union(full, rect) : rect;
-    full = grow(u, 100 * Math.max(u[2] - u[0], u[3] - u[1], 1e-9)); break;
+    full = grow(u, 100 * Math.max(u[2] - u[0], u[3] - u[1], 1e-9));
+  }
+  if (dInf.length > NEAR_INF) { // yüzlerce sonsuz doğru her arama dikdörtgenine girer (kesişim sayısı n²): arama noktanın yakınından başlar, sonuç yine kesindir
+    const d = Float64Array.from(dInf).sort()[NEAR_INF], near = [Math.max(rect[0], px - d), Math.max(rect[1], py - d), Math.min(rect[2], px + d), Math.min(rect[3], py + d)];
+    const k = Math.max(rect[2] - rect[0], rect[3] - rect[1]) / Math.max(near[2] - near[0], near[3] - near[1]);
+    if (k > 1 && Number.isFinite(k)) { rect = near; extra = Math.ceil(Math.log(k) / Math.log(3)); turns += extra; }
   }
   const ringMode = mode === 'ring';
   const solve = (R) => {
@@ -240,14 +250,14 @@ export function pickRegion(doc, px, py, view, { gapTol = 0, islands = true, maxS
     return { outer: reg.outer, islands: [], area: ringArea(reg.outer), bridges: reg.bridges };
   };
   let best = null;
-  for (let it = 0; it < 8; it++) {
+  for (let it = 0; it < turns; it++) {
     const reg = solve(rect);
-    if (reg?.tooMany) return it === 0 ? reg : best;
+    if (reg?.tooMany) return it <= extra && !best ? reg : best;
     let next;
     if (reg) {
       const bb = bboxOf([reg.outer]);
       const need = grow(bb, tol);
-      reg.rect = rect; reg.expanded = it > 0;
+      reg.rect = rect; reg.expanded = extra ? !covers(view0, rect) : it > 0;
       if (covers(rect, need)) return reg;
       best = reg;
       const m = Math.max(bb[2] - bb[0], bb[3] - bb[1]) * 0.05;

@@ -1,6 +1,8 @@
 {
   "{type}: 10 (nokta) ve 11 (yön) grupları gerekli": "{type}: groups 10 (point) and 11 (direction) are required",
   "{v} ötelenemez (LINE, XLINE, RAY, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE desteklenir)": "{v} cannot be offset (LINE, XLINE, RAY, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE are supported)",
+  "başlangıç {p}   yön {d}   açı {ang}°": "start {p}   direction {d}   angle {ang}°",
+  "baz noktası {p}   yön {d}   açı {ang}°": "base point {p}   direction {d}   angle {ang}°",
   "Kırpılabilir nesne yok (LINE, XLINE, RAY, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE)": "No trimmable object (LINE, XLINE, RAY, ARC, CIRCLE, POLYLINE, ELLIPSE, SPLINE)",
   "Uzatılabilir nesne yok (LINE, RAY, ARC, açık POLYLINE, elips yayı)": "No extendable object (LINE, RAY, ARC, open POLYLINE, elliptical arc)"
 }
