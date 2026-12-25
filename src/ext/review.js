@@ -260,6 +260,9 @@ function onSaveClick(e) {
   readOnlyNotice(saveNotice());
 }
 
+/** Çizimi dosyaya yazan her kayıt işlevi başta sorar (savedrawing.js, dwgout.js, dwginplace.js, cloud.js, pwafiles.js): menü adı değişse de geçici katman görünürlüğü dosyaya yazılmaz */
+registry.saveBlocked = () => { if (!state.active) return false; readOnlyNotice(saveNotice()); return true; };
+
 let domGuards = false;
 function installDomGuards() {
   if (!HAS_DOM || domGuards) return;

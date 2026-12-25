@@ -8,6 +8,7 @@ import { tess } from '../geometry.js';
 import { isMod } from '../platform.js';
 import { ACI, nearestAci } from '../colors.js';
 import { colorProps } from '../props/common.js'; // Ü3.6: geçerli renk gerçek renk olabilir
+import { pickCurrent } from '../props/current.js';
 import { PAUSE } from '../lisp.js';
 import * as P from '../palettes.js';
 import { annoBlock, annotateInsert, appliedUnit } from '../anno/insert.js';
@@ -233,7 +234,7 @@ function applyPreset(it) {
   let made = false;
   if (!doc.layers.has(it.layer)) { doc.addLayer(it.layer, it.layerColor || '#ffffff'); (host.modelDoc || doc).dirty = true; made = true; }
   const L = doc.layers.get(it.layer);
-  ed.currentLayer = it.layer; ed.currentColor = it.color;
+  pickCurrent(ed, 'currentLayer', it.layer); pickCurrent(ed, 'currentColor', it.color);
   host.renderLayers(); ed.selectionChanged();
   const warn = L.off || L.frozen ? t(' — uyarı: katman {v}', { v: L.frozen ? t('dondurulmuş') : t('kapalı') }) : '';
   host.toast(t('Geçerli katman: {layer}{v} · yeni nesne rengi: {color}{warn}', { layer: it.layer, v: made ? t(' (oluşturuldu)') : '', color: colorLabel(it.color), warn }), !!warn);

@@ -56,6 +56,7 @@ Değişkenler: `FILETABSTATE` (salt okunur), `FILETABPREVIEW` (0/1), `TABRESTORE
 - Palette ya da şeritte yazılmakta olan değer geçişten önce kendi çizimine işlenir; kapatırken komut iptal edilir, sonra sorulur.
 - Bir soru açıkken gelen dosya, pencere kapanana dek bekler; sorunun ait olduğu çizim değişmez.
 - Kapanışta "Kaydetme" denen çizim yeniden sorulmaz ve kurtarma kaydı silinir; pencere kapanmazsa ya da çizim değişirse yine sorulur.
+- Yalnız ekrandaki çizim kaydedilmemişse soru işletim sistemi penceresinde sorulur. Orada "Kaydetmeden çık" (macOS: "Kaydetmeden kapat") da o çizimin kurtarma kaydını siler; yeni açılışta sunulmaz. İptal, çökme ve birden çok kaydedilmemiş çizimde yanıtsız kalan soru kayıtlara dokunmaz.
 - `.vcad` çiziminde pano projesi değişince çizim kaydedilmemiş sayılır: pano listesi, kaynak / trafo, rapor kapağı ve ek hesap ayarları. Yalnız pencere açmak ya da etkin panoyu değiştirmek sayılmaz. Kapatırken ve SAVEALL'da `.vcad` olarak kaydedilir.
 - Bulut kaydı ve IFC içe aktarma, beklerken başka çizime geçildiyse o çizime dokunmadan durur.
 

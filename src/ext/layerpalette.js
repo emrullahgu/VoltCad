@@ -14,6 +14,7 @@ import { layerFilterKey, setLayerFilter } from './layerstates.js';
 import { tableTx } from '../tabletx.js';
 import { createVirtList, moveIndex, pickKeys } from '../ui/virtlist.js';
 import { pickColor } from '../props/ui.js';
+import { pickCurrent } from '../props/current.js';
 import { LW_TABLE } from '../geometry.js';
 import { isReviewActive } from './review.js';
 import { showMenu } from './ctxmenu.js';
@@ -132,7 +133,7 @@ export function setCurrent(name) {
   if (!L) return false;
   if (L.frozen) { say(t('Donuk katman geçerli yapılamaz: {name}', { name }), true); return false; }
   if (name.includes('|')) { say(t('Dış referans katmanı geçerli yapılamaz: {name}', { name }), true); return false; }
-  h.editor.currentLayer = name;
+  pickCurrent(h.editor, 'currentLayer', name);
   h.renderLayers?.(); say(t('Geçerli katman: {name}', { name }));
   if (L.off) say(t('Geçerli katman kapalı: çizdikleriniz görünmez.'), true);
   return true;

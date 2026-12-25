@@ -8,7 +8,7 @@ import { savePrevious } from '../selectobj.js';
 import { pickColor } from '../props/ui.js';
 import { stageTables } from '../tabletx.js';
 import { isXrefBlock } from '../xref.js';
-import { layerNamed } from '../props/current.js';
+import { layerNamed, pickCurrent } from '../props/current.js';
 import { colorOk, colorText, colorValue, lwIndex, transValue, currentVar, celFromLw, lwFromCel, parseTrans, LW_OPTIONS } from '../props/common.js';
 import { parseEntityColor, parseEntityLw, parseEntityLtype, applyValues, byLayerChanges, BYLAYER_DEFAULT } from '../props/chprop.js';
 
@@ -20,13 +20,13 @@ const lwName = (i) => LW_OPTIONS().find(([k]) => k === i)?.[1] || '';
 // ------------------------------------------------------------------ COLOR, CECOLOR
 /** CECOLOR değeri AutoCAD yazımıyla: BYLAYER, BYBLOCK, 1–255, RGB:r,g,b */
 const colorVar = (v) => (typeof v === 'string' ? 'RGB:' + [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16)).join(',') : v === 256 ? 'BYLAYER' : v === 0 ? 'BYBLOCK' : String(v));
-registerSysvar('CECOLOR', { type: 'string', scope: 'session', default: 'BYLAYER', desc: t('Yeni nesnelerin rengi (ByLayer, ByBlock, 1–255 ya da r,g,b)'),
+registerSysvar('CECOLOR', { type: 'string', scope: 'session', marksDirty: true, default: 'BYLAYER', desc: t('Yeni nesnelerin rengi (ByLayer, ByBlock, 1–255 ya da r,g,b)'),
   normalize: (v) => { const c = parseEntityColor(v); if (c == null) throw new Error(t('Geçersiz renk: {v}', { v })); return colorVar(c); },
   get: (c) => { const ed = c?.editor || H()?.editor; return ed ? colorVar(ed.currentColor ?? 256) : undefined; },
   set: (v, c) => { const ed = c?.editor || H()?.editor, x = parseEntityColor(v); if (ed && colorOk(x)) { ed.currentColor = x; ed.app?.onSelection?.(); } } });
 export function setCurrentColor(ed, v) {
   if (!colorOk(v)) return false;
-  ed.currentColor = v; ed.app?.onSelection?.();
+  pickCurrent(ed, 'currentColor', v); ed.app?.onSelection?.();
   say(ed, t('Geçerli renk: {c}', { c: colorText(v) }));
   return true;
 }

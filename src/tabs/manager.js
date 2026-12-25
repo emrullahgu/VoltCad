@@ -29,7 +29,7 @@ export function createTabs(o) {
   const core = H.tabCore, app = H.app, ed = H.editor;
   const now = o.now || Date.now, say = o.say || (() => {}), changed = o.changed || (() => {}), modalOpen = o.modalOpen || (() => false);
   const store = o.store || null, idbOf = o.idb || null, sid = o.sid || newId(), softWait = o.softWait ?? 1500;
-  let seq = 0, entering = null, reloadKey = '', closing = false, memTold = null, recFailed = false, recBusy = false;
+  let seq = 0, entering = null, reloadKey = '', closing = false, memTold = null, recFailed = false, recBusy = false, recJob = null;
   const mk = (doc) => ({ id: ++seq, doc, state: null, modules: null, thumb: null, rev: 0, recRev: '', recT: 0, recCost: 0, chgT: null, rec: false, closed: false });
   const tabs = [mk(H.modelDoc)];
   let active = tabs[0];
@@ -211,6 +211,19 @@ export function createTabs(o) {
       return true;
     } finally { closing = false; }
   }
+  /**
+   * İşletim sistemi penceresinde "Kaydetmeden çık": yalnız ekrandaki çizim kaydedilmemişse onun kurtarma kaydı silinir (bilinçli
+   * vazgeçme; yeni açılışta sunulmaz). Başka kaydedilmemiş çizim varsa hiçbir kayda dokunulmaz. Pencere kapanmazsa çizim yine korunur.
+   */
+  async function discardActive() {
+    const l = tabs.filter(unsaved), x = active;
+    if (closing || l.length !== 1 || l[0] !== x) return false;
+    x.dropped = true;
+    await delRec(x); await recJob; // yazımı süren kayıt da silinir (writeRec sonu)
+    core.titleChanged?.();
+    setTimeout(() => undrop([x]), o.dropMs ?? 10000).unref?.();
+    return true;
+  }
   async function saveAll() {
     const back = active; let n = 0;
     for (const x of [...tabs]) {
@@ -271,17 +284,19 @@ export function createTabs(o) {
     return tab.doc.toNative({ panel: p?.list?.[p.cur || 0], panels: p, ucs: (s.modelUcs === undefined ? s.ucs : s.modelUcs) || null, view: packView(tab.doc, s.layout ? savedModelView(tab.doc) : s.view), current: vcadCurrent(s.editor), app: 'VoltCAD', saved: new Date(now()).toISOString() });
   }
   const sigOf = (x) => `${x.rev}/${x.doc._dirtyGen ?? 0}`; // olaylar + doğrudan 'dirty = true' atamaları (savedrawing.js)
-  async function writeRec(tab) {
+  function writeRec(tab) { const p = writeRecNow(tab); recJob = p; return p; }
+  async function writeRecNow(tab) {
     if (!idbOf) return;
     if (o.storageOk?.() === false) return false;
     const idb = idbOf(), sig = sigOf(tab), i = info(tab), time = now(); // içeriğin anı: metin üretimi saniyeler sürebilir
     recBusy = true; tab.chgT = null; tab.recT = time;
     try {
       const vcad = await stringifyIdle(snapshot(tab)); // görüntü eşzamanlı alınır (sekme değişse de doğru çizim), metin dilim dilim üretilir (büyük çizim donmaz)
+      if (tab.dropped) return false; // bu arada vazgeçildi
       await idb.put(recKey(sid, tab.id), { name: i.name, path: i.path, time, vcad });
       tab.recRev = sig; tab.rec = true; tab.recCost = now() - time;
       recFailed = false;
-      if (tab.closed || !tab.doc.dirty) await delRec(tab);
+      if (tab.closed || !unsaved(tab)) await delRec(tab);
       return tab.rec && sigOf(tab) === sig;
     } catch (err) {
       tab.recRev = '';
@@ -355,7 +370,7 @@ export function createTabs(o) {
     tabs, sid, info, get active() { return active; }, visible, isBlank, switchTo, beforeOpen, enter, openFailed, enterNew, newName,
     expectReload: (p) => { reloadKey = pathKey(p); }, closeTab, closeActive: () => closeTab(active), closeMany, saveAll,
     step: (d) => switchTo(neighbor(tabs, active, d)), move: (tab, i) => { const r = moveTab(tabs, tab, i); if (r) changed('order'); return r; },
-    anyDirty: () => tabs.some(unsaved), confirmQuit,
+    anyDirty: () => tabs.some(unsaved), confirmQuit, discardActive,
     /** Pencere kapanırken çizim çizim sorulsun mu (birden çok çizim ya da görünmeyen çizim); değilse işletim sistemi penceresi yeter */
     asksOnClose: () => { const l = tabs.filter(unsaved); return l.length > 1 || (l.length === 1 && l[0] !== active); },
     openElsewhere: (p) => { const k = pathKey(p); return !!k && tabs.some((x) => x !== active && [info(x).filePath, info(x).savePath].some((q) => pathKey(q) === k)); }, paint: () => changed('mark'), handleElsewhere,

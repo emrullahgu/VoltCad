@@ -33,6 +33,8 @@ Yalnız yazıcısı olan biçimler listelenir. .dwg adına DXF içeriği yazılm
 ## Kaydedilmemiş değişiklikler
 CLOSE, CLOSEALL, QUIT ve pencere kapatma üç seçenek sunar: **Kaydet**, **Kaydetme**, **Vazgeç**. NEW, OPEN ve son dosyalar yeni sekme açtığı için sormaz; sekmesiz sürümde (web görüntüleyici) onlar da sorar. Kaydetmekten vazgeçilir ya da kayıt başarısız olursa çizim açık kalır. Diskte değişen dosya yeniden açılıyorsa üzerine yazma yerine "Farklı kaydet" sunulur. Tarayıcı sekmesi kapanırken yalnız tarayıcının kendi uyarısı gösterilebilir.
 
+Çizimle birlikte saklanan bir ayar değişince de sorulur: LTSCALE, PSLTSCALE, CELTYPE, CELTSCALE, CELWEIGHT, CETRANSPARENCY, CLAYER, CECOLOR, USERI1–5, USERR1–5, INSBASE, DIMASSOC, CMLEADERSTYLE, ACISTESS ve INSUNITS gibi. Aynı değeri yeniden vermek soru açmaz. Çizime yazılmayan ayarlar (TEXTSIZE, ORTHOMODE, GRIDMODE, SNAPMODE, SNAPSTYL, SNAPANG…) sorulmaz.
+
 Masaüstünde aynı dosyaya yazmadan önce diskteki içerik denetlenir: dosya açıldıktan ya da son kaydedildikten sonra başkası tarafından değiştirildiyse Vazgeç / Üzerine yaz / Farklı kaydet sorulur. Kayıt sürerken başka bir çizim açılırsa yazılan dosya önceki çizimindir; yeni çizim o dosyaya bağlanmaz. `doc.dirty` izlenir (`watchDirty`): eklenti yalnız `doc.dirty = true` yazsa da başlık işareti ve kapanış sorusu güncellenir.
 
 ## Komutlar
