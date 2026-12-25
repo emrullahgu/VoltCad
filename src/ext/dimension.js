@@ -322,7 +322,7 @@ registerReportSection((D, ctx = {}) => {
   if (unk.length) reportFinding(ctx, { code: 'DIM.UNCHECKED', severity: 'unchecked', message: tOut('Boyutlandırma: denetlenemeyen ölçütü olan satırlar: {list}', { list: unk.map((r) => `${r.pano}/${r.no}`).join(', ') }), clause: '', fix: null });
   if (R.selectivity.length) {
     D.para(tOut('Seçicilik özeti (TCC bantları; kesin değerlendirme üretici tablosuyla):'), 8, { bold: true });
-    D.table([{ t: tcOut('koruma', 'Üst'), w: 38 }, { t: tcOut('koruma', 'Alt'), w: 30 }, { t: tOut('Sonuç'), w: 52 }], R.selectivity.map((s) => [s.up, s.down, s.textOut ?? toOut(s.text)]), { pt: 6.8 });
+    D.table([{ t: tcOut('koruma', 'Üst'), w: 38 }, { t: tcOut('koruma', 'Alt'), w: 30 }, { t: tOut('Sonuç'), w: 52 }], R.selectivity.map((s) => [s.upOut ?? s.up, s.downOut ?? s.down, s.textOut ?? toOut(s.text)]), { pt: 6.8 });
     for (const x of selectivityNames(R.selectivity, { out: true })) D.para(`${x.label}: ${x.list.join('; ')}`, 7.2, { gap: 0.3 });
   }
 });

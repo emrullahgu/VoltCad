@@ -15,7 +15,8 @@ import { evaluatePair, confirmText, instantText } from './tcc/coord.js';
 import { tccFromLegacy } from './tcc/devices.js';
 import { t, tOut, N_, fmtNum, fmtNumOut } from './i18n.js';
 
-export const MAG = { B: [3, 5], C: [5, 10], D: [10, 20] };
+/** Ani açma bölgesi (×In). K ve Z standart dışıdır: tipik üretici aralığı (TCC modeli ve katalogla aynı) */
+export const MAG = { B: [3, 5], C: [5, 10], D: [10, 20], K: [8, 14], Z: [2, 3] };
 
 // ---- cetvel satırının koruma cihazı (devre ya da tali pano çıkışı) ----
 /** 125 A üstü IEC 60898-1 kapsamı dışıdır: kompakt şalter (IEC 60947-2) */
@@ -37,7 +38,7 @@ export const rowDeviceSel = (r, curve = 'B') => { const d = rowDevice(r, curve);
 export const rowDeviceText = (r, curve = 'B') => (isMccbRow(r) ? `MCCB ${r.InUsed ?? r.In}` : `${r?.curve || curve}${r?.InUsed ?? '?'}`);
 
 /**
- * Cihaz: {kind:'MCB', curve:'B'|'C'|'D', In} veya {kind:'MCCB', In, Ii}
+ * Cihaz: {kind:'MCB', curve:'B'|'C'|'D'|'K'|'Z', In} veya {kind:'MCCB', In, Ii}
  * @returns {{lo:[I,t][], hi:[I,t][], magLo:number, magHi:number}} lo: en erken açma sınırı, hi: en geç açma sınırı
  */
 export function band(dev) {
@@ -50,7 +51,7 @@ export function band(dev) {
   }
   const [m1, m2] = MAG[dev.curve] || MAG.B;
   const t255 = In <= 32 ? 60 : 120;
-  const lo = [[1.13 * In, 3600], [2.55 * In, 1], [m1 * In, 0.1], [m1 * In, 0.01], [Math.max(m2 * In * 10, 50 * In), 0.01]];
+  const lo = [[1.13 * In, 3600], ...(m1 > 2.55 ? [[2.55 * In, 1]] : []), [m1 * In, 0.1], [m1 * In, 0.01], [Math.max(m2 * In * 10, 50 * In), 0.01]];
   const hi = [[1.45 * In, 3600], [2.55 * In, t255], [m2 * In, 0.1], [m2 * In, 0.01], [Math.max(m2 * In * 10, 50 * In), 0.01]];
   return { lo, hi, magLo: m1 * In, magHi: m2 * In, thLo: 1.13 * In, thHi: 1.45 * In };
 }

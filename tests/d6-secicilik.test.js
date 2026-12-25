@@ -1,6 +1,7 @@
 // Seçicilik: aynı çift her görünümde (PANO, BOYUTLANDIR, TCC, ARIZASIM) aynı yargıyı verir; "tam" girilmemiş veriye dayanıyorsa
 // neyin doğrulanacağı yazılır.
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { setup, openDialog } from './_diyalog.js';
 import { newPanel, computeProject, mainDeviceSel } from '../src/panel.js';
@@ -13,6 +14,8 @@ import { selectivitySummary, selectivityNames } from '../src/net/dimension.js';
 import { selectivityRows } from '../src/export/net/doccsv.js';
 import { electricalReport } from '../src/elreport.js';
 import { openWindow } from '../src/ext/tccview.js';
+import { loopCheck } from '../src/ampacity.js';
+import { addCatalog, setOutLang } from '../src/i18n.js';
 
 const si = globalThis.setInterval;
 globalThis.setInterval = (...a) => { const q = si(...a); q.unref?.(); return q; };
@@ -119,4 +122,33 @@ test('BOYUTLANDIR özeti ve rapor: seçici olmayan / kısmi çiftler adıyla, ka
   class Doc { build() { return new Uint8Array(); } space() {} newPage() {} heading() {} para(x) { say.push(x); } kv() {} table(c, rows) { cells.push(...rows.flatMap((x) => x.cells || x)); } }
   await electricalReport([T], {}, null, { Doc });
   assert.ok(cells.includes('tam*')); assert.ok(say.some((x) => /^\* Seçicilik, girilmemiş/.test(x))); assert.ok(say.some((x) => /Seçicilik \(ana şalter ile\): tam seçici.*doğrulayın: üst cihazın Ii ayarı girilmemiş, 1000 A/.test(x)));
+});
+
+test('K ve Z eğrisi: pano cetveli B eğrisi saymaz, öbür görünümlerle aynı yargıyı verir', () => {
+  // Elle: K40 en geç 14 · 40 = 560 A ≥ C63 en erken 5 · 63 = 315 A → Ik = 300 A'de de seçici değil (B sayılsaydı 5 · 40 = 200 A < 315 A: "tam")
+  assert.deepEqual(levels(pano({ mainIn: 63, mainKind: 'MCB', mainCurve: 'C', Ik3: 0.3 }, row({ In: 40, curve: 'K' }))), ['yok', 'yok', 'yok', 'yok']);
+  // Elle: Z40 en geç 3 · 40 = 120 A, alma 45,2…58 A; B160 kompakt kabul en erken 3 · 160 = 480 A, alma 168 A → Ik = 300 A'de tam
+  assert.deepEqual(levels(pano({ mainIn: 160, mainKind: 'MCB', mainCurve: 'B', Ik3: 0.3 }, row({ In: 40, curve: 'Z' }))), ['tam', 'tam', 'tam', 'tam']);
+  // Otomatik kesme, K16: Ia = 14 · 16 = 224 A; Zs = 1,5 Ω → 336 V > 230 V uygun değil (5 · In sayılsaydı 120 V: "uygun"). Zs = 1 Ω → 224 V ≤ 230 V
+  const z = (Ze, curve) => loopCheck({ Ze, L: 0, S: 2.5, curve, In: 16 });
+  assert.equal(z(1.5, 'K').Ia, 224); assert.equal(z(1.5, 'K').ok, false); assert.equal(z(1, 'K').ok, true); assert.equal(z(1.5, 'Z').Ia, 48);
+});
+
+test('Ik alma akımının altında: raporda "kısmi" değil "?" yazılır', async () => {
+  // Elle: C16 kesin alma akımı 1,45 · 16 = 23,2 A > Ik = 10 A → değerlendirilemedi
+  const p = pano({ mainIn: 63, mainKind: 'MCB', mainCurve: 'C', Ik3: 0.01 }, row({})), cells = [];
+  class Doc { build() { return new Uint8Array(); } space() {} newPage() {} heading() {} para() {} kv() {} table(c, rows) { if (c.length === 16) cells.push(...rows.map((x) => x.cells[14])); } }
+  await electricalReport([p], {}, null, { Doc });
+  assert.deepEqual(cells, ['?']);
+});
+
+test('seçicilik çiftlerinin adları belgede çıktı dilindedir', () => {
+  const p = pano({ mainIn: 160, mainKind: 'MCB', mainCurve: 'C', Ik3: 1 }, row({ In: 32 }));
+  const main = JSON.parse(readFileSync(new URL('../src/locales/en/net.json', import.meta.url), 'utf8'));
+  addCatalog('en', { '(kabul)': '(assumed)', '{name} ana şalter {v1}': main['{name} ana şalter {v1}'] }); setOutLang('en');
+  try {
+    const pairs = selectivitySummary([p], computeProject([p]), null, []), s = selectivityNames(pairs, { out: true })[0].list[0];
+    assert.doesNotMatch(s, /ana şalter|kabul/); assert.doesNotMatch(selectivityRows(pairs)[0].up, /ana şalter|kabul/);
+    assert.match(selectivityNames(pairs)[0].list[0], /ADP ana şalter/); // pencerede arayüz dili
+  } finally { setOutLang(null); }
 });

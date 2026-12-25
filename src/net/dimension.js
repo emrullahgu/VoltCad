@@ -760,6 +760,7 @@ function noSourceData(B) { return !!(B?.noSource || B?.mvOnly); }
 /** Baradaki en büyük kısa devre akımı: ağ hesabı (kaynak verisi varsa) ile pano değerinin büyüğü */
 const ikMaxOf = (B, r) => Math.max((noSourceData(B) ? null : pos(B?.Ik3max)) ?? 0, pos(r.Ik) ?? 0) || null;
 /** Pano cetvelinin yargısı (selectivity.js) daha temkinliyse o yazılır: aynı çift her pencerede aynı sonucu verir */
+const OUT = { out: true }; // cihaz etiketi belge dilinde
 const SEL_RANK = { yok: 0, 'kısmi?': 1, kısmi: 1, tam: 2 };
 const pairVerdict = (e) => ({ level: e.level, Is: e.Is, text: pairText(e), textOut: pairText(e, { out: true }), ...(e.confirm?.length ? { confirm: true } : {}) });
 function sameVerdict(e, up, down, Ikmax) {
@@ -784,7 +785,7 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
       if (!down) continue;
       let e;
       try { e = evaluatePair(upDev, down, { Ikmax, n: 200 }); } catch { continue; }
-      out.push({ pano: p.name, up: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev) }), down: `${row.no} ${deviceLabel(down)}`, no: String(row.no), Ikmax, ...(row.tcc || row.catalogId ? pairVerdict(e) : sameVerdict(e, mainDeviceSel(p, r.main), rowDeviceSel({ ...row, InUsed: dr?.In ?? row.InUsed, In: dr?.In ?? row.InUsed }), Ikmax)) });
+      out.push({ pano: p.name, up: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev) }), upOut: tOut('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(upDev, OUT) }), down: `${row.no} ${deviceLabel(down)}`, downOut: `${row.no} ${deviceLabel(down, OUT)}`, no: String(row.no), Ikmax, ...(row.tcc || row.catalogId ? pairVerdict(e) : sameVerdict(e, mainDeviceSel(p, r.main), rowDeviceSel({ ...row, InUsed: dr?.In ?? row.InUsed, In: dr?.In ?? row.InUsed }), Ikmax)) });
     }
     // tali pano ana şalteri ↔ üst panodaki çıkış
     const par = p.parent && byName.get(p.parent);
@@ -796,7 +797,7 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
         const down = tccFromLegacy(mainDeviceSel(p, r.main));
         const Bp = scBus.get(`P:${p.name}`);
         const Ikc = ikMaxOf(Bp, r);
-        try { const e = evaluatePair(up, down, { Ikmax: Ikc, n: 200 }); out.push({ pano: par.name, up: t('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up) }), down: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down) }), no: '→' + p.name, Ikmax: Ikc, ...(v.tcc || v.catalogId ? pairVerdict(e) : sameVerdict(e, rowDeviceSel(v, 'C'), mainDeviceSel(p, r.main), Ikc)) }); } catch { /* yok say */ }
+        try { const e = evaluatePair(up, down, { Ikmax: Ikc, n: 200 }); out.push({ pano: par.name, up: t('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up) }), upOut: tOut('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up, OUT) }), down: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down) }), downOut: tOut('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down, OUT) }), no: '→' + p.name, Ikmax: Ikc, ...(v.tcc || v.catalogId ? pairVerdict(e) : sameVerdict(e, rowDeviceSel(v, 'C'), mainDeviceSel(p, r.main), Ikc)) }); } catch { /* yok say */ }
       }
     }
   }
@@ -807,7 +808,7 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
 export function selectivityNames(pairs, { out = false } = {}) {
   const T = out ? tOut : t;
   const L = [['yok', T(N_('Seçici olmayan çiftler'))], ['kısmi', T(N_('Kısmen seçici çiftler'))], ['bilinmiyor', T(N_('Seçiciliği değerlendirilemeyen çiftler'))], ['tam', T(N_('Tam seçici, ama kabuller doğrulanacak'))]];
-  return L.map(([l, label]) => ({ level: l, label, list: (pairs || []).filter((p) => p.level === l && (l !== 'tam' || p.confirm)).map((p) => `${p.up} → ${p.down}`) })).filter((x) => x.list.length);
+  return L.map(([l, label]) => ({ level: l, label, list: (pairs || []).filter((p) => p.level === l && (l !== 'tam' || p.confirm)).map((p) => (out ? `${p.upOut ?? p.up} → ${p.downOut ?? p.down}` : `${p.up} → ${p.down}`)) })).filter((x) => x.list.length);
 }
 
 /**

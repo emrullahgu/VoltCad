@@ -163,8 +163,8 @@ export function minSectionForIn(In, o = {}) {
 }
 
 // ---- TN sisteminde otomatik kesme (IEC 60364-4-41, 411.4.4): Zs · Ia ≤ U0 ----
-// MCB ani açma eşiği (IEC 60898-1 üst sınır): B 5·In, C 10·In, D 20·In
-export const MAGNETIC = { B: 5, C: 10, D: 20 };
+// MCB ani açma eşiği (IEC 60898-1 üst sınır): B 5·In, C 10·In, D 20·In; K ve Z tipik üretici üst sınırı
+export const MAGNETIC = { B: 5, C: 10, D: 20, K: 14, Z: 3 };
 /**
  * Sıcak iletken payı c (IEC 60909-0: 1 + 0,004·(θ − 20)): PVC ve 60 °C kauçukta ~70 °C → 1,2; XLPE/EPR'de 90 °C → 1,28.
  * ins: insulationOf sonucu. Bütün döngü empedansı hesapları (pano satırı, besleme, BOYUTLANDIR) bunu kullanır.
