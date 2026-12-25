@@ -464,6 +464,7 @@ export function busbarForces(p0 = {}) {
     th = thermalWithstand({ S: S.A * 1e6, Ith: p.thermal.Ith, Ik: p.thermal.Ik, kappa, Tk: p.thermal.Tk, f, mat: p.mat, thetaB: num(p.thermal.thetaB, 65), thetaE: num(p.thermal.thetaE, 200) });
     if (th.Ith == null) { warnings.push(t('Isıl kontrol: Ith (ya da Ik / Icw) girilmedi')); missing.push(t('Isıl kontrol Ith (kA)')); }
     if (!pos(p.thermal.Tk)) { th = { ...th, ok: null }; missing.push(t('Tk ısıl (s)')); }
+    if (num(p.thermal.thetaB) == null || num(p.thermal.thetaE) == null) { th = { ...th, ok: null }; missing.push('θb / θe (°C)'); }
   }
   // uyarılar
   if (M0.typical && !pos(p.Rp02)) warnings.push(t('Rp0,2 = {v} N/mm² tipik değerdir — bara malzeme sertifikasındaki değeri girin', { v: fmt(M.Rp02, 0) }));

@@ -46,6 +46,9 @@ test('bara kuvveti: istenen ısıl kontrol yapılamadıysa sonuç "kontrol edile
   // süre silinince sessizce 1 s alınmaz
   const T = busbarForces({ ...BAR, Fsupport: 1e5, thermal: isil({ Ith: 10, Tk: '' }) });
   assert.equal(T.pass, null); assert.match(T.missing.join(), /Tk/);
+  // sıcaklık silinince sessizce 65 / 200 °C alınmaz; alan hiç yoksa (eski kayıt) varsayılan geçerlidir
+  for (const o of [{ thetaB: '' }, { thetaE: '' }]) { const X = busbarForces({ ...BAR, Fsupport: 1e5, thermal: isil({ Ith: 10, ...o }) }); assert.equal(X.pass, null); assert.match(X.missing.join(), /θb/); }
+  assert.equal(busbarForces({ ...BAR, Fsupport: 1e5, thermal: { on: true, Ith: 10 } }).pass, true);
   // istenmeyen ısıl kontrol sonucu etkilemez
   assert.equal(busbarForces({ ...BAR, Fsupport: 1e5, thermal: isil({ on: false }) }).pass, true);
 
