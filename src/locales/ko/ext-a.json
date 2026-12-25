@@ -237,7 +237,7 @@
   "CANNOSCALE — yeni ek açıklama ölçeği (ad ya da oran, ör. 1:50) <{v}> [Enter: diyalog]:": "CANNOSCALE — 새 주석 축척(이름 또는 비율, 예: 1:50) <{v}> [Enter: 대화상자]:",
   "Ek açıklamalı yap": "주석으로 설정",
   "Ek açıklamayı kaldır": "주석 해제",
-  "EKAÇIKLAMALI — seçili yazı / ölçü / MLEADER [Evet/Hayır] <Evet>:": "ANNOTATIVE — 선택한 문자 / 치수 / MLEADER [예/아니요] <예>:",
+  "EKAÇIKLAMALI — seçili yazı / ölçü / MLEADER [Evet/Hayır] <Evet>:": "ANNOTATIVE — 선택한 문자 / 치수 / MLEADER [예(Y)/아니요(N)] <예>:",
   "Pafta (kâğıt) alanında ek açıklama ölçeği kullanılmaz — model sekmesine geçin": "배치(도면 공간)에서는 주석 축척을 사용하지 않습니다 — 모형 탭으로 전환하십시오",
   "{n} nesne {v}": "객체 {n}개 {v}",
   "ek açıklamalı yapıldı (ölçek {v}, geçerli boyut kâğıt boyutu sayıldı)": "주석으로 설정됨(축척 {v}, 현재 크기를 도면 크기로 간주)",

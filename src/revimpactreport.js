@@ -3,7 +3,7 @@
 import { PdfDoc } from './pdfdoc.js';
 import { kindLabelOut, KINDS } from './compare.js';
 import { fmtNum, fmtVal, fieldLabelOut, SUMMARY_LABELS, hasChanges } from './revimpact.js';
-import { tOut, numLocale, getOutLang } from './i18n.js';
+import { tOut, numLocale, getOutLang, tcOut } from './i18n.js';
 import { toOut, srcOut, pctOut, itemOut, dateOut } from './i18nout.js';
 import { unitLabelOut } from './prices.js';
 
@@ -63,7 +63,7 @@ export async function buildRevImpactPdf(imp, meta = {}) {
     D.heading(tOut('Kablo ve kesit değişiklikleri'), 2);
     const dirTxt = { up: tOut('büyüdü'), down: tOut('küçüldü'), type: tOut('tip / ad') };
     if (imp.cables.length) {
-      D.table([{ t: tOut('Pano'), w: 26 }, { t: tOut('Devre'), w: 16 }, { t: tOut('Açıklama'), w: 40 }, { t: tOut('Önce'), w: 34 }, { t: tOut('Sonra'), w: 34 }, { t: tOut('Yön'), w: 24 }],
+      D.table([{ t: tOut('Pano'), w: 26 }, { t: tOut('Devre'), w: 16 }, { t: tOut('Açıklama'), w: 40 }, { t: tOut('Önce'), w: 34 }, { t: tOut('Sonra'), w: 34 }, { t: tcOut('doğrultu', 'Yön'), w: 24 }],
         imp.cables.slice(0, max).map((c) => ({ cells: [c.panel, c.feeder ? tOut('besleme') : c.circuit, c.desc, c.from || '—', c.to || '—', dirTxt[c.dir] || ''], colors: [null, null, null, null, null, c.dir === 'down' ? RED : c.dir === 'up' ? GREEN : null] })), { pt: 8 });
       more(imp.cables);
     }

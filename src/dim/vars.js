@@ -150,7 +150,7 @@ export const ARROWS = Object.freeze({
   _DOTSMALL: { label: t('Küçük nokta'), cut: 0, still: true, ents: [D(0.125)] },
   _DOTBLANK: { label: t('Boş nokta'), cut: 0.5, ents: [C(0.5), L(-0.5, 0, -1, 0)] },
   _SMALL: { label: t('Küçük boş nokta'), cut: 0.25, still: true, ents: [C(0.25)] },
-  _BOXBLANK: { label: t('Kutu'), cut: 0.5, ents: [L(-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5, -0.5, -0.5), L(-0.5, 0, -1, 0)] },
+  _BOXBLANK: { label: tc('ok ucu', 'Kutu'), cut: 0.5, ents: [L(-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5, -0.5, -0.5), L(-0.5, 0, -1, 0)] },
   _BOXFILLED: { label: t('Dolu kutu'), cut: 0.5, ents: [F(-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5), L(-0.5, 0, -1, 0)] },
   _DATUMBLANK: { label: t('Referans üçgeni'), cut: 1, ents: [L(0, D30, -1, 0, 0, -D30, 0, D30)] },
   _DATUMFILLED: { label: t('Dolu referans üçgeni'), cut: 1, ents: [F(0, D30, -1, 0, 0, -D30)] },

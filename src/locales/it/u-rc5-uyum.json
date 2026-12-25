@@ -2,7 +2,7 @@
   "çizimde sembolü yok; gerekmiyorsa cetvelden silin": "nessun simbolo nel disegno; eliminare la riga se non serve",
   "ve {n} devre daha": "e altri {n} circuiti",
   "ve {n} pano daha": "e altri {n} quadri",
-  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. PANO penceresinde bu panoları açıp \"{button}\" düğmesine basın:": "Lo schema quadro non corrisponde al disegno, il risultato complessivo non è stato verificato. Aprire questi quadri nella finestra PANO e premere \"{button}\":",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. PANO penceresinde bu panoları açıp \"{button}\" düğmesine basın:": "Lo schema quadro non corrisponde al disegno, il risultato complessivo non è verificabile. Aprire questi quadri nella finestra PANO e premere \"{button}\":",
   "cetvel çizimle uyumlu değil ({list}); PANO penceresinde \"{button}\" düğmesine basın": "lo schema quadro non corrisponde al disegno ({list}); premere \"{button}\" nella finestra PANO",
   "Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}": "Lo schema quadro non corrisponde al disegno, i calcoli non sono stati verificati — {list}",
   "PANO penceresinde bu panoyu açıp \"{button}\" düğmesine basın": "Aprire questo quadro nella finestra PANO e premere \"{button}\"",

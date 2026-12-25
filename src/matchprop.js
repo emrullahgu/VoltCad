@@ -8,7 +8,7 @@
 // Ü3.6: AutoCAD'in bütün grupları (temel + özel); belge docs/features/ozellikler.md.
 
 import { vpLocked } from './layout/vp.js';
-import { t } from './i18n.js';
+import { t, tc } from './i18n.js';
 import { isMLeader, nativizeMLeader, layoutMLeader } from './mleader.js';
 import { patternFromDefLines, patternToDefLines } from './hatchpat.js';
 
@@ -19,7 +19,7 @@ export const MATCH_PROPS = [
   { key: 'ltscale', label: t('Çizgi tipi ölçeği'), short: t('Ç.tipi ölçeği'), group: 'basic' },
   { key: 'lineweight', label: t('Çizgi kalınlığı (lineweight)'), short: t('Çizgi kalınlığı'), group: 'basic' },
   { key: 'transparency', label: t('Saydamlık'), short: t('Saydamlık'), group: 'basic' },
-  { key: 'thickness', label: t('Kalınlık (thickness — 3B yükseklik)'), short: t('Kalınlık'), group: 'basic' },
+  { key: 'thickness', label: t('Kalınlık (thickness — 3B yükseklik)'), short: tc('özellik', 'Kalınlık'), group: 'basic' },
   { key: 'plotstyle', label: t('Çizim stili'), short: t('Çizim stili'), group: 'basic' },
   { key: 'dim', label: t('Ölçü: ölçü stili ve ölçü özellikleri'), short: t('Ölçü'), group: 'special' },
   { key: 'text', label: t('Yazı: yükseklik ve yazı stili'), short: t('Yazı'), group: 'special' },

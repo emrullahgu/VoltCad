@@ -24,7 +24,7 @@ import { applyOps } from '../ops.js';
 import { commitAcross } from '../multicommit.js';
 import { XLSX_MIME } from '../xlsx.js';
 import { library as vmacLibrary } from './macros.js';
-import { t, tOut, tn } from '../i18n.js';
+import { t, tOut, tn, tc } from '../i18n.js';
 
 /** Oturum durumu (testler de okur) */
 export const S = { last: null, reconcile: null };
@@ -251,7 +251,7 @@ async function reconcileDialog() {
       h('p', {}, t('{matched} satır eşlendi{v} · {n} kanalda fark · {summary}', { matched: pre.matched, v: pre.byAddress ? t(' ({byAddress} satır kimliksiz, adresle)', { byAddress: pre.byAddress }) : '', n: pre.diffs.length, summary: describeSummary(pre.dry.summary) })),
       h('p', { class: 'muted' }, t('Üretilmiş PLC sayfalarında {texts} metin güncellenecek (belge işlemleri doğrulandı){v}', { texts: pre.pages.texts, v: pre.pages.stale.length ? t(' · yeniden üretilmesi gereken sayfalar: {stale}', { stale: pre.pages.stale.join(', ') }) : '' })),
       pre.diffs.length ? h('div', { style: 'max-height:46vh;overflow:auto' }, h('table', { class: 'grid', style: 'width:100%;font-size:12px' },
-        h('tr', {}, ...[t('Satır'), t('Kanal'), t('Adres'), t('İşlem'), t('Alan'), t('Modelde'), t('Tabloda')].map((tt) => h('th', {}, tt))), ...rows)) : h('p', { class: 'muted' }, t('Fark yok.')),
+        h('tr', {}, ...[t('Satır'), t('Kanal'), t('Adres'), t('İşlem'), tc('veri', 'Alan'), t('Modelde'), t('Tabloda')].map((tt) => h('th', {}, tt))), ...rows)) : h('p', { class: 'muted' }, t('Fark yok.')),
       pre.warnings.length ? h('details', {}, h('summary', {}, tn('{n} uyarı', pre.warnings.length)), h('ul', {}, ...pre.warnings.slice(0, 200).map((w) => h('li', {}, w)))) : '',
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(false); close(); } }, t('Vazgeç')),

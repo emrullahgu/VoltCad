@@ -1038,7 +1038,7 @@
   "Akım yok: {reason}": "Brak prądu: {reason}",
   "{I} — hiçbir koruma kesin açmıyor": "{I} – żadne urządzenie zabezpieczające nie zadziała z pewnością",
   "{I} — ilk açan: {v}; ARIZA TEMİZLENMİYOR ({feeds}. besleme yolunda açan koruma yok)": "{I} – pierwsze zadziała: {v}; ZWARCIE NIEWYŁĄCZONE (brak zadziałania zabezpieczenia na drodze zasilania {feeds})",
-  "{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}": "{I} – pierwsze zadziała: {v}, wyłączone najpóźniej przez {v2}; {v3}",
+  "{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}": "{I} – pierwsze zadziała: {v}, zwarcie wyłączone najpóźniej po {v2}; {v3}",
   "SEÇİCİ (yalnız en yakın koruma açıyor)": "SELEKTYWNE (zadziała tylko najbliższe urządzenie zabezpieczające)",
   "seçicilik BELİRSİZ — {feeds} besleme yolu, {n} cihaz açar": "selektywność NIEPEWNA – drogi zasilania: {feeds}, wyzwalające aparaty: {n}",
   "SEÇİCİ DEĞİL — {n} cihaz açabilir": {

@@ -428,7 +428,7 @@ async function numberDialog(preset = {}) {
     upd();
     f.append(h('h2', {}, t('Cihaz etiketi numaralama (DTNUM)')),
       h('div', { class: 'prop-grid' }, h('label', {}, t('Kapsam')), where, h('label', {}, t('Hangi etiketler')), mode, h('label', {}, t('Biçim')), h('div', { class: 'row', style: 'gap:6px' }, presetSel, tpl),
-        h('label', {}, tc('numara', 'Sayaç')), scope, h('label', {}, t('Başlangıç / adım')), h('div', { class: 'row', style: 'gap:6px' }, start, step), h('label', {}, t('Sıra')), dir, h('label', {}, t('Sınıf kodu')), level),
+        h('label', {}, tc('numara', 'Sayaç')), scope, h('label', {}, t('Başlangıç / adım')), h('div', { class: 'row', style: 'gap:6px' }, start, step), h('label', {}, tc('sıralama', 'Sıra')), dir, h('label', {}, t('Sınıf kodu')), level),
       h('label', { class: 'row', style: 'gap:6px' }, gaps, t('Boşlukları doldur (kapalıysa grubun en büyük numarasından devam)')),
       info, h('div', { style: 'max-height:42vh;overflow:auto' }, table),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),

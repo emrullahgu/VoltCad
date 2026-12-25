@@ -7,7 +7,7 @@
   "İnceleme modunda bu komut kullanılamaz: {cmd}": "В режиме просмотра эта команда недоступна: {cmd}",
   "Komut çalıştırılamadı: {msg}": "Не удалось выполнить команду: {msg}",
   "Seçenek çipleri ve komut paleti düğmesi: 0 otomatik (dokunmatik arayüzde), 1 her zaman, 2 hiçbir zaman": "Кнопки-параметры и кнопка палитры команд: 0 — автоматически (в сенсорном интерфейсе), 1 — всегда, 2 — никогда",
-  "Komut ya da açıklama yazın (ör. daire, ÇİZGİ, olcu)": "Введите команду или описание (напр. круг, ÇİZGİ, olcu)",
+  "Komut ya da açıklama yazın (ör. daire, ÇİZGİ, olcu)": "Введите команду или описание (напр. круг, LINE, DIM)",
   "Kapat (Esc)": "Закрыть (Esc)",
   "Eşleşen komut yok": "Нет подходящих команд",
   "{n} komut": {

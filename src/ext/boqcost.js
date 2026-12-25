@@ -9,7 +9,7 @@
 import { registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem, registerInit, extData, getHost, onActiveDoc } from '../ext-api.js';
 import { defaultState, normalizeState, costQuantities, computeCost, autoMatch, resolvePrice, costCsv, CATS, UNASSIGNED, STATUS_TEXT, COST_NOTES, DEFAULT_LINEAR_RULES } from '../boqcost.js';
 import { parsePriceList, priceListCsv, decodeBytes, TEMPLATE_CSV, EXAMPLE_CSV, currencyCode, unitLabel, newListId } from '../prices.js';
-import { t, getLang, numLocale, tOut, N_ } from '../i18n.js';
+import { t, getLang, numLocale, tOut, N_, tc } from '../i18n.js';
 import { girilen } from '../karar.js';
 import { tData, matchesShown } from '../i18n-data.js';
 import { itemText, unitText } from '../symtext.js';
@@ -354,7 +354,7 @@ function render(el) {
       st.linearRules.map((r) => `${r.pattern} => ${tData(r.label)}`).join('\n'))));
 
   // ek kalemler
-  const xin = { cat: h('input', { placeholder: t('kategori'), value: t(EXTRA_CAT), style: 'width:100%' }), item: h('input', { placeholder: t('kalem (ör. Topraklama işçiliği)'), style: 'width:100%' }), unit: h('input', { placeholder: t('birim'), value: t('adet'), style: 'width:70px' }), qty: h('input', { type: 'number', step: 'any', min: '0', placeholder: t('miktar'), style: 'width:80px' }), panel: h('input', { placeholder: t('pano (isteğe bağlı)'), style: 'width:100%' }) };
+  const xin = { cat: h('input', { placeholder: t('kategori'), value: t(EXTRA_CAT), style: 'width:100%' }), item: h('input', { placeholder: t('kalem (ör. Topraklama işçiliği)'), style: 'width:100%' }), unit: h('input', { placeholder: tc('ölçü birimi', 'birim'), value: t('adet'), style: 'width:70px' }), qty: h('input', { type: 'number', step: 'any', min: '0', placeholder: t('miktar'), style: 'width:80px' }), panel: h('input', { placeholder: t('pano (isteğe bağlı)'), style: 'width:100%' }) };
   const extra = h('details', {},
     h('summary', { class: 'muted', style: 'cursor:pointer' }, t('Ek kalemler ({length})', { length: st.extra.length })),
     ...st.extra.map((x) => h('div', { class: 'row', style: 'gap:4px;align-items:center;margin-top:3px' },

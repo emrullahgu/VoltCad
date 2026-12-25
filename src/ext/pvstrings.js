@@ -14,7 +14,7 @@ import { readPanOnd } from '../pv/import-panond.js';
 import { checkDesign, stringOptions, normalizeDesign, worstStatus, designVerdict, DEFAULTS, REFS, REV_FACTORS, KI_MIN } from '../pv/strings.js';
 import { pvSummary, PV_KIND_LABEL } from '../pv/schema.js';
 import { registerPvPack, PV_PACK } from '../rules/pv-strings.js';
-import { t, tOut, tn, N_, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, tn, N_, numLocale, getOutLang, tc } from '../i18n.js';
 import { recordText } from '../catalog.js';
 import { tName } from '../i18n-data.js';
 import { toOut } from '../i18nout.js';
@@ -131,7 +131,7 @@ export function importPanOndFile(name, data, { layer: layer0 = 'user' } = {}) {
       rec ? h('p', {}, `${PV_KIND_LABEL[rec.kind]}: `, h('b', {}, recordText(rec)), ` — ${pvSummary(rec)}`) : '',
       ...res.errors.map((e) => h('div', { class: 'bad' }, e)),
       res.warnings.length ? h('details', { open: true }, h('summary', {}, tn('Uyarılar ({n})', res.warnings.length)), ...res.warnings.map((w) => h('div', { class: 'muted', style: 'font-size:11px' }, '• ' + w))) : '',
-      rec ? h('div', { style: 'max-height:40vh;overflow:auto' }, h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, h('th', {}, t('Alan')), h('th', {}, t('Değer')))), h('tbody', {}, ...rows))) : '',
+      rec ? h('div', { style: 'max-height:40vh;overflow:auto' }, h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, h('th', {}, tc('veri', 'Alan')), h('th', {}, t('Değer')))), h('tbody', {}, ...rows))) : '',
       rec ? h('div', { class: 'prop-grid' }, h('label', {}, t('Hedef')), h('select', { onchange: (e) => { layer = e.target.value; } },
         h('option', { value: 'user', selected: layer0 === 'user' }, t('Kullanıcı kütüphanesi')), h('option', { value: 'project', selected: layer0 === 'project' }, t('Proje (.vcad içinde)')))) : '',
       h('p', { class: 'muted', style: 'font-size:11px' }, t('Dosya kullanıcının kendi verisidir; değerleri veri sayfasıyla karşılaştırın. Eksik alanlar (ör. seri sigorta değeri) Katalog sekmesinde ya da JSON ile tamamlanabilir.')),

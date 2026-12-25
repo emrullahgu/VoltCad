@@ -71,7 +71,7 @@ export function sourceDialog() {
           h('div', {}, t('Trafo: Ir = {Ir} A, ZT = {ZT} mΩ, RT = {RT} mΩ, XT = {XT} mΩ, xT = {xT}, KT = 0,95·c/(1+0,6·xT) = {KT}', { Ir: fmt(T.Ir, 0), ZT: mo(T.ZT), RT: mo(T.RT), XT: mo(T.XT), xT: fmt(T.xT, 4), KT: fmt(T.KT, 4) })),
           h('div', {}, t('Trafo AG barası: I"k3 = {Ik3} kA, R/X = {rx}, κ = {kappa}, ip = {ip} kA', { Ik3: fmt(S0.bus.Ik3 / 1000, 2), rx: fmt(S0.bus.rx, 3), kappa: fmt(S0.bus.kappa, 3), ip: fmt(S0.bus.ip / 1000, 2) })),
           S0.loop ? h('div', {}, t('Faz-PE döngüsü (Dyn, Z(0)T = Z(1)T): Zloop = (2·Z(1) + Z(0))/3 = {zloop} mΩ → barada I"k1min = 0,90·U0/Zloop = {Ik1minBus} kA; Ze girilmemiş kök panolarda bu döngü + besleme kablosu kullanılır', { zloop: mo(Math.hypot(S0.loop.R, S0.loop.X)), Ik1minBus: fmt(S0.Ik1minBus / 1000, 2) })) : ''),
-        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Pano'), t('Beslendiği'), 'Rk mΩ', 'Xk mΩ', 'I"k3 kA', 'κ', 'ip kA', t('Kullanılan'), t('Kesme kapasitesi'), 'Ze Ω', 'I"k1min kA'].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
+        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Pano'), t('Beslendiği'), 'Rk mΩ', 'Xk mΩ', 'I"k3 kA', 'κ', 'ip kA', tc('hesap değeri', 'Kullanılan'), t('Kesme kapasitesi'), 'Ze Ω', 'I"k1min kA'].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)));
     }
     f.append(h('h2', {}, t('Kaynak ve trafo — IEC 60909 kısa devre zinciri')),
       h('div', { class: 'prop-grid' },

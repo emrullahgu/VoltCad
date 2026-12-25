@@ -237,7 +237,7 @@
   "CANNOSCALE — yeni ek açıklama ölçeği (ad ya da oran, ör. 1:50) <{v}> [Enter: diyalog]:": "CANNOSCALE — مقياس التعليقات التوضيحية الجديد (اسم أو نسبة، مثل 1:50) <{v}> [Enter: مربع الحوار]:",
   "Ek açıklamalı yap": "جعله توضيحياً",
   "Ek açıklamayı kaldır": "إزالة الخاصية التوضيحية",
-  "EKAÇIKLAMALI — seçili yazı / ölçü / MLEADER [Evet/Hayır] <Evet>:": "ANNOTATIVE — النصوص / الأبعاد / MLEADER المحددة [Yes/No] <Yes>:",
+  "EKAÇIKLAMALI — seçili yazı / ölçü / MLEADER [Evet/Hayır] <Evet>:": "ANNOTATIVE — النصوص / الأبعاد / MLEADER المحددة [Yes(Y)/No(N)] <Yes>:",
   "Pafta (kâğıt) alanında ek açıklama ölçeği kullanılmaz — model sekmesine geçin": "لا يُستخدم مقياس التعليقات التوضيحية في فضاء الورق — انتقل إلى علامة التبويب Model",
   "{n} nesne {v}": "{n} كائن {v}",
   "ek açıklamalı yapıldı (ölçek {v}, geçerli boyut kâğıt boyutu sayıldı)": "أصبح توضيحياً (المقياس {v}، اعتُبر الحجم الحالي حجم الورق)",

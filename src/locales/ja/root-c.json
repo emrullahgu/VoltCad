@@ -1,6 +1,6 @@
 {
   "Özel": "カスタム",
-  "Tipik": "標準",
+  "Tipik": "標準品",
   "Adet": "数量",
   "İhtiyaç": "必要数",
   "Yedekli (+%{spare})": "予備込み（+{spare}%）",
@@ -573,7 +573,7 @@
   "Doğrusal / hizalı ölçü": "長さ／平行寸法",
   "Çap ölçüsü (R: yarıçap)": "直径寸法（R: 半径）",
   "Yarıçap ölçüsü (D: çap, L: yay boyu, A: açı)": "半径寸法（D: 直径、L: 弧長、A: 角度）",
-  "Düğüm": "点",
+  "Düğüm": "ノード",
   "En yakın": "近接点",
   "Görünür kesişim": "仮想交点",
   "Uzantı": "延長",

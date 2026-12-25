@@ -159,7 +159,7 @@
   "Eksik katman: {list}": "Fehlende Layer: {list}",
   "Eksik blok: {list}": "Fehlende Blöcke: {list}",
   "Nesne kimliğinin (handle) türü uyuşmuyor: {list}": "Referenztyp stimmt nicht überein: {list}",
-  "Kayıp nesne kimliği (handle): {n} ({list})": "Verlorene Referenzen: {n} ({list})",
+  "Kayıp nesne kimliği (handle): {n} ({list})": "Verlorene Handles: {n} ({list})",
   "{n} nesne kimliği (handle) çakışma nedeniyle yeniden numaralandı": "{n} Referenz(en) wegen Konflikten neu nummeriert",
   "R2000'e yazılamayan varlıklar atlandı: {list}": "Objekte, die nicht in R2000 geschrieben werden können, wurden übersprungen: {list}",
   "Çakışan nesne kimlikleri (handle) yeniden numaralandı": "Kollidierende Referenzen wurden neu nummeriert",
@@ -171,7 +171,7 @@
   "Blok geometrisi olmayan ölçüler atlandı": "Bemaßungen ohne Blockgeometrie wurden übersprungen",
   "DIMENSION nesneleri blok eklemesi (patlatılmış ölçü) olarak yazıldı": "DIMENSION-Objekte wurden als Blockreferenzen (aufgelöste Bemaßungen) geschrieben",
   "Tanımı olmayan blok eklemeleri atlandı": "Blockreferenzen ohne Definition wurden übersprungen",
-  "Gradyan taramalar R2000'de desteklenmez (desen/dolgu olarak yazıldı)": "Verlaufsschraffuren werden in R2000 nicht unterstützt (als Muster/Volumenfüllung geschrieben)",
+  "Gradyan taramalar R2000'de desteklenmez (desen/dolgu olarak yazıldı)": "Verlaufsschraffuren werden in R2000 nicht unterstützt (als Muster/Vollfüllung geschrieben)",
   "Sınırı çözülemeyen taramalar atlandı": "Schraffuren mit nicht auflösbarer Umgrenzung wurden übersprungen",
   "Noktası olmayan eğriler atlandı": "Splines ohne Punkte wurden übersprungen",
   "{name} WASM (çatal)": "{name} WASM (Fork)",
@@ -379,8 +379,8 @@
   "VSOLID çözülemedi: {msg}": "VSOLID konnte nicht dekodiert werden: {msg}",
   "VoltCAD katısı": "VoltCAD-Volumenkörper",
   "{n} tek hat / şema sembolü dışa aktarılmadı (koruma cihazları pano cetvelinden yazılır)": {
-    "one": "{n} Einpoligen-/Schaltplansymbol wurde nicht exportiert (Schutzeinrichtungen werden aus dem Verteilerplan geschrieben)",
-    "other": "{n} Einpoligen-/Schaltplansymbole wurden nicht exportiert (Schutzeinrichtungen werden aus dem Verteilerplan geschrieben)"
+    "one": "{n} Übersichtsschaltplan-/Schaltplansymbol wurde nicht exportiert (Schutzeinrichtungen werden aus dem Verteilerplan geschrieben)",
+    "other": "{n} Übersichtsschaltplan-/Schaltplansymbole wurden nicht exportiert (Schutzeinrichtungen werden aus dem Verteilerplan geschrieben)"
   },
   "{n} tanınmayan blok eklemesi atlandı — gerekirse blok eşlemesine ekleyin": {
     "one": "{n} unbekannte Blockreferenz übersprungen – fügen Sie sie bei Bedarf der Blockzuordnung hinzu",

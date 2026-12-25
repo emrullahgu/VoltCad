@@ -1008,7 +1008,7 @@
   "3DEXPORT başarısız: ": "Ошибка 3DEXPORT: ",
   "-3DEXPORT — Biçim [GLB/GLTF/STL/STLA/OBJ/3MF] <{format}>": "-3DEXPORT — Формат [GLB/GLTF/STL/STLA/OBJ/3MF] <{format}>",
   "Geçersiz biçim: ": "Недопустимый формат: ",
-  "STLOUT — İkili STL dosyası oluşturulsun mu? [Evet/Hayır] <Evet>": "STLOUT — Создать двоичный файл STL? [Да/Нет] <Да>",
+  "STLOUT — İkili STL dosyası oluşturulsun mu? [Evet/Hayır] <Evet>": "STLOUT — Создать двоичный файл STL? [Да(Y)/Нет(N)] <Да>",
   "STLOUT başarısız: ": "Ошибка STLOUT: ",
   "3B dışa aktar — glTF / STL / OBJ / 3MF (3DEXPORT)…": "3D-экспорт — glTF / STL / OBJ / 3MF (3DEXPORT)…",
   "3B model — glTF / GLB…": "3D-модель — glTF / GLB…",
@@ -1038,7 +1038,7 @@
   "Akım yok: {reason}": "Нет тока: {reason}",
   "{I} — hiçbir koruma kesin açmıyor": "{I} — ни один защитный аппарат гарантированно не срабатывает",
   "{I} — ilk açan: {v}; ARIZA TEMİZLENMİYOR ({feeds}. besleme yolunda açan koruma yok)": "{I} — первым срабатывает: {v}; ЗАМЫКАНИЕ НЕ ОТКЛЮЧЕНО (нет срабатывающей защиты на пути питания {feeds})",
-  "{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}": "{I} — первым срабатывает: {v}, отключается не позднее чем {v2}; {v3}",
+  "{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}": "{I} — первым срабатывает: {v}, отключается не позднее чем через {v2}; {v3}",
   "SEÇİCİ (yalnız en yakın koruma açıyor)": "СЕЛЕКТИВНО (срабатывает только ближайший защитный аппарат)",
   "seçicilik BELİRSİZ — {feeds} besleme yolu, {n} cihaz açar": "селективность НЕ ОПРЕДЕЛЕНА — пути питания: {feeds}, срабатывающих аппаратов: {n}",
   "SEÇİCİ DEĞİL — {n} cihaz açabilir": {

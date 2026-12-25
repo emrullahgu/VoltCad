@@ -16,7 +16,7 @@ import {
 import { registerEarthLpPack, EARTHLP_PACK } from '../rules/earthlp.js';
 import { DEFAULTS as LPS_DEFAULTS } from './lightning.js';
 import { calcInputChanged } from './findings.js';
-import { t, tn, tOut, N_, numLocale, getOutLang, tc } from '../i18n.js';
+import { t, tn, tOut, N_, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 import { toOut, todayIso } from '../i18nout.js';
 
@@ -365,7 +365,7 @@ registerReportSection((D, ctx = {}) => {
   const lab = (opts, k) => opts.find((o) => o.key === k)?.label || String(k ?? '—');
   D.kv([
     [tOut('Yer yıldırım yoğunluğu NG'), tOut('{v} 1/km²/yıl (proje girdisi)', { v: f(r.NG, 2) })],
-    [tOut('Yapı'), `L × W × H = ${f(num(s.L), 2)} × ${f(num(s.W), 2)} × ${f(num(s.H), 2)} m; CD = ${f(r.CD, 2)} (${lab(CD_OPTS, s.cd)})`],
+    [tcOut('bina', 'Yapı'), `L × W × H = ${f(num(s.L), 2)} × ${f(num(s.W), 2)} × ${f(num(s.H), 2)} m; CD = ${f(r.CD, 2)} (${lab(CD_OPTS, s.cd)})`],
     [tOut('Toplama alanları'), `AD = ${f(r.AD, 0)} m², AM = ${E(r.AM)} m²`],
     [tOut('Tehlikeli olay sayıları'), tOut('ND = {v}, NM = {v2} 1/yıl', { v: E(r.ND), v2: E(r.NM) })],
     [tOut('Mevcut önlemler'), `${lab(PB_OPTS, rs.input.measures?.lps)} (PB = ${f(r.PB, 3)}), PEB = ${f(r.PEB, 3)}`],

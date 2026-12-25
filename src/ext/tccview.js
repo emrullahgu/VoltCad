@@ -147,7 +147,7 @@ function pointsEditor(d, onChange) {
   return h('div', { style: 'margin-top:4px' },
     h('div', { class: 'row', style: 'gap:4px;align-items:center;font-size:11.5px' },
       h('span', { style: 'flex:1' }, t('Nokta tablosu (her satır: akım; süre)')),
-      h('span', { style: 'flex:0 0 auto' }, t('birim')), I.sel(d.curves, 'unit', [['A', 'A'], ['xIn', '×In']], { style: 'flex:0 0 auto;width:auto', disabled: d.locked }),
+      h('span', { style: 'flex:0 0 auto' }, tc('ölçü birimi', 'birim')), I.sel(d.curves, 'unit', [['A', 'A'], ['xIn', '×In']], { style: 'flex:0 0 auto;width:auto', disabled: d.locked }),
       small(t('CSV içe aktar…'), imp, { style: 'flex:0 0 auto', disabled: d.locked, title: t('I;t satırları ya da egri;I;t (egri: min/max). WebPlotDigitizer CSV desteklenir.') })),
     h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:2px' },
       h('div', {}, h('div', { class: 'muted', style: 'font-size:10.5px' }, t('en erken / erime öncesi (min)')), ta('min', t('boş: en geç eğriden türetilir'))),

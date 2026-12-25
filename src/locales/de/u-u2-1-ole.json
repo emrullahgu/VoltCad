@@ -4,7 +4,7 @@
   "Açılışta görüntülenemeyen nesneler (proxy, OLE, ACIS…) için bilgi göster: 1 göster (AutoCAD varsayılanı), 0 gösterme": "Beim Öffnen Informationen zu nicht anzeigbaren Objekten (Proxy, OLE, ACIS…) anzeigen: 1 anzeigen (AutoCAD-Vorgabe), 0 nicht anzeigen",
   "PROXYNOTICE 0 ya da 1 olmalı": "PROXYNOTICE muss 0 oder 1 sein",
   "yer tutucu": "Platzhalter",
-  "gösterilemiyor": "nicht angezeigt",
+  "gösterilemiyor": "nicht darstellbar",
   "yalnız çerçeve": "nur Rahmen",
   "hücrelerden çizildi": "aus Zellen gezeichnet",
   "{n} nesne tam görüntülenemiyor: {list}. Ayrıntı ve kayıtta korunma durumu: DOSYARAPORU": {

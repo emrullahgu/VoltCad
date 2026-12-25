@@ -970,7 +970,7 @@
   "Akım yok: {reason}": "Sem corrente: {reason}",
   "{I} — hiçbir koruma kesin açmıyor": "{I} — nenhum dispositivo de proteção dispara com certeza",
   "{I} — ilk açan: {v}; ARIZA TEMİZLENMİYOR ({feeds}. besleme yolunda açan koruma yok)": "{I} — primeiro a disparar: {v}; FALTA NÃO ELIMINADA (nenhuma proteção dispara no caminho de alimentação {feeds})",
-  "{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}": "{I} — primeiro a disparar: {v}, eliminada no máximo por {v2}; {v3}",
+  "{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}": "{I} — primeiro a disparar: {v}, falta eliminada em no máximo {v2}; {v3}",
   "SEÇİCİ (yalnız en yakın koruma açıyor)": "SELETIVO (somente o dispositivo de proteção mais próximo dispara)",
   "seçicilik BELİRSİZ — {feeds} besleme yolu, {n} cihaz açar": "seletividade INCERTA — caminhos de alimentação: {feeds}, dispositivos que disparam: {n}",
   "SEÇİCİ DEĞİL — {n} cihaz açabilir": {

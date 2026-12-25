@@ -26,7 +26,7 @@ import { allForms, reportContext } from './reports.js';
 import { FormulaLayer, calcColumn } from '../formula/gridlayer.js';
 import { parse } from '../formula/parser.js';
 import { VC_FUNCTIONS } from './formula.js';
-import { t, numLocale } from '../i18n.js';
+import { t, numLocale, tc } from '../i18n.js';
 
 const KEY = 'datagrid';
 const KIND_LABEL = { ...SOURCE_KINDS, report: 'Rapor sorgusu' };
@@ -404,7 +404,7 @@ export function openDataGrid(o = {}) {
     const calcSel = h('select', { style: 'min-width:150px;max-width:220px', title: t('Hesap sütunu') });
     const calcName = h('input', { placeholder: t('Sütun adı'), style: 'width:110px' });
     const calcFx = h('input', { placeholder: '=[Ib]*1,25', style: 'width:260px', spellcheck: 'false', title: t('Satır formülü: [alan] aynı satır, A2 göreli (her satırda kayar), $A$2 mutlak') });
-    const calcUnit = h('input', { placeholder: t('birim'), style: 'width:56px' });
+    const calcUnit = h('input', { placeholder: tc('ölçü birimi', 'birim'), style: 'width:56px' });
     const reloadKeep = () => {
       const fx = layer?.serialize() || null;
       const p = model?.changes().flatMap((c) => Object.entries(c.fields).filter(([colKey]) => !fx?.[c.key]?.[colKey]).map(([colKey, v]) => ({ key: c.key, colKey, value: v.to }))) || [];

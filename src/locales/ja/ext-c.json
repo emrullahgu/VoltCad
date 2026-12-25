@@ -1614,7 +1614,7 @@
   "Alt cihaz konumunda en büyük 3 faz kısa devre akımı (alt cihazın gerilim seviyesinde)": "下位機器位置での最大三相短絡電流（下位機器の電圧レベルで）",
   "Ik min [A] ve türü": "Ik最小 [A]と種類",
   "Alt cihaz konumunda faz-toprak arıza akımı (toprak kademeleri için)": "下位機器位置での地絡電流（地絡段用）",
-  "değerlendirilemedi": "評価不可",
+  "değerlendirilemedi": "評価できませんでした",
   "açmaz": "不動作",
   "Arıza akımı girilmedi": "故障電流が入力されていません",
   "Çift (üst → alt)": "組（上位 → 下位）",

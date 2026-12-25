@@ -942,7 +942,7 @@
   "3DEXPORT başarısız: ": "3DEXPORT non riuscito: ",
   "-3DEXPORT — Biçim [GLB/GLTF/STL/STLA/OBJ/3MF] <{format}>": "-3DEXPORT — Formato [GLB/GLTF/STL/STLA/OBJ/3MF] <{format}>",
   "Geçersiz biçim: ": "Formato non valido: ",
-  "STLOUT — İkili STL dosyası oluşturulsun mu? [Evet/Hayır] <Evet>": "STLOUT — Creare un file STL binario? [Sì/No] <Sì>",
+  "STLOUT — İkili STL dosyası oluşturulsun mu? [Evet/Hayır] <Evet>": "STLOUT — Creare un file STL binario? [Sì(Y)/No(N)] <Sì>",
   "STLOUT başarısız: ": "STLOUT non riuscito: ",
   "3B dışa aktar — glTF / STL / OBJ / 3MF (3DEXPORT)…": "Esportazione 3D — glTF / STL / OBJ / 3MF (3DEXPORT)…",
   "3B model — glTF / GLB…": "Modello 3D — glTF / GLB…",
@@ -970,7 +970,7 @@
   "Akım yok: {reason}": "Nessuna corrente: {reason}",
   "{I} — hiçbir koruma kesin açmıyor": "{I} — nessun dispositivo di protezione interviene con certezza",
   "{I} — ilk açan: {v}; ARIZA TEMİZLENMİYOR ({feeds}. besleme yolunda açan koruma yok)": "{I} — primo a intervenire: {v}; GUASTO NON ELIMINATO (nessuna protezione che interviene sul percorso di alimentazione {feeds})",
-  "{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}": "{I} — primo a intervenire: {v}, eliminato al più tardi da {v2}; {v3}",
+  "{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}": "{I} — primo a intervenire: {v}, guasto eliminato al più tardi in {v2}; {v3}",
   "SEÇİCİ (yalnız en yakın koruma açıyor)": "SELETTIVO (interviene solo il dispositivo di protezione più vicino)",
   "seçicilik BELİRSİZ — {feeds} besleme yolu, {n} cihaz açar": "selettività INCERTA — percorsi di alimentazione: {feeds}, dispositivi che intervengono: {n}",
   "SEÇİCİ DEĞİL — {n} cihaz açabilir": {

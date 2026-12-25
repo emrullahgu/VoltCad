@@ -22,7 +22,7 @@ export async function buildComparePdf(res, meta = {}) {
   D.kv([
     [tOut('Geçerli çizim (A)'), String(meta.a || '—')],
     [tOut('Karşı çizim (B)'), String(meta.b || '—')],
-    [tOut('Yön'), res.reverse ? tOut('B yeni, A eski (eklendi: yalnız B\'de)') : tOut('B eski, A yeni (eklendi: yalnız A\'da)')],
+    [tcOut('doğrultu', 'Yön'), res.reverse ? tOut('B yeni, A eski (eklendi: yalnız B\'de)') : tOut('B eski, A yeni (eklendi: yalnız A\'da)')],
     [tOut('Tarih'), dateOut(meta.date) || new Date().toLocaleString(numLocale(getOutLang()))],
     ...(meta.user ? [[tOut('Kullanıcı'), String(meta.user)]] : []),
     [tOut('Tolerans'), tOut('{tol} çizim birimi', { tol: num(res.tol) })],

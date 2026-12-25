@@ -970,7 +970,7 @@
   "Akım yok: {reason}": "No current: {reason}",
   "{I} — hiçbir koruma kesin açmıyor": "{I} — no protective device trips with certainty",
   "{I} — ilk açan: {v}; ARIZA TEMİZLENMİYOR ({feeds}. besleme yolunda açan koruma yok)": "{I} — first to trip: {v}; FAULT NOT CLEARED (no tripping protection on supply path {feeds})",
-  "{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}": "{I} — first to trip: {v}, cleared at the latest by {v2}; {v3}",
+  "{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}": "{I} — first to trip: {v}, cleared within {v2} at the latest; {v3}",
   "SEÇİCİ (yalnız en yakın koruma açıyor)": "SELECTIVE (only the nearest protective device trips)",
   "seçicilik BELİRSİZ — {feeds} besleme yolu, {n} cihaz açar": "selectivity UNCERTAIN — supply paths: {feeds}, devices tripping: {n}",
   "SEÇİCİ DEĞİL — {n} cihaz açabilir": {

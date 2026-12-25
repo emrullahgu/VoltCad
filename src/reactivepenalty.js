@@ -10,7 +10,7 @@
 
 import { tanOf, requiredQc, stepPlan, cosForRatio, REACTIVE_LIMITS } from './compensation.js';
 import { PdfDoc } from './pdfdoc.js';
-import { tOut, tnOut, N_, fmtNumOut, numLocale, getOutLang } from './i18n.js';
+import { tOut, tnOut, N_, fmtNumOut, numLocale, getOutLang, tcOut } from './i18n.js';
 import { pctOut, dateOut, todayIso } from './i18nout.js';
 import { csvRow, csvDec } from './csvout.js';
 
@@ -270,8 +270,8 @@ export async function buildReactivePdf(A, meta = {}) {
   if (!T.penaltyComplete) D.para(tOut('Uyarı: {n} dönemde birim fiyat girilmediği için tutar eksiktir.', { n: T.missingPricePeriods }), 9, { color: '0.75 0.1 0.1' });
   D.kv([
     [tOut('Toplam aktif enerji'), `${nf(T.Wa, 0)} kWh`],
-    [tOut('Endüktif oran (ortalama)'), `${pctOut(nf(T.ri))}  (${tOut('sınır')} ${pctOut(nf(A.limits.ind))})`],
-    [tOut('Kapasitif oran (ortalama)'), `${pctOut(nf(T.rc))}  (${tOut('sınır')} ${pctOut(nf(A.limits.cap))})`],
+    [tOut('Endüktif oran (ortalama)'), `${pctOut(nf(T.ri))}  (${tcOut('sınır değer', 'sınır')} ${pctOut(nf(A.limits.ind))})`],
+    [tOut('Kapasitif oran (ortalama)'), `${pctOut(nf(T.rc))}  (${tcOut('sınır değer', 'sınır')} ${pctOut(nf(A.limits.cap))})`],
     [tOut('Sınırı aşan dönem (endüktif / kapasitif)'), `${T.exInd} / ${T.exCap}`],
     [tOut('Bedellenen reaktif enerji'), `${nf(T.billInd, 0)} / ${nf(T.billCap, 0)} kVArh`],
   ]);

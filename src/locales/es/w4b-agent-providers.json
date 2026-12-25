@@ -18,7 +18,7 @@
   "{provider}: beklenmeyen yanıt": "{provider}: respuesta inesperada",
   "{provider}: akış hatası": "{provider}: error en el flujo",
   "{provider}: veri gönderme rızası yok": "{provider}: no hay consentimiento para enviar datos",
-  "Çıkış kapısı kurulu değil; ağ isteği yapılmadı": "La puerta de salida no está configurada; no se ha realizado ninguna solicitud de red",
+  "Çıkış kapısı kurulu değil; ağ isteği yapılmadı": "El control de salida de datos no está configurado; no se ha realizado ninguna solicitud de red",
   "{provider}: API anahtarı girilmemiş": "{provider}: no se ha introducido ninguna clave de API",
   "{provider}: bağlantı kurulamadı": "{provider}: no se ha podido establecer la conexión",
   "{provider}: yanıt JSON değil": "{provider}: la respuesta no es JSON",

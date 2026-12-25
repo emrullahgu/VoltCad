@@ -1636,7 +1636,7 @@
   "Alt cihaz konumunda en büyük 3 faz kısa devre akımı (alt cihazın gerilim seviyesinde)": "하위 장치 위치의 최대 3상 단락전류(하위 장치 전압 레벨 기준)",
   "Ik min [A] ve türü": "Ik 최소 [A] 및 유형",
   "Alt cihaz konumunda faz-toprak arıza akımı (toprak kademeleri için)": "하위 장치 위치의 지락 고장 전류(지락 단계용)",
-  "değerlendirilemedi": "평가하지 않음",
+  "değerlendirilemedi": "평가할 수 없음",
   "açmaz": "트립 없음",
   "Arıza akımı girilmedi": "고장 전류가 입력되지 않음",
   "Çift (üst → alt)": "쌍(상위 → 하위)",

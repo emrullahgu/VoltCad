@@ -22,7 +22,7 @@ import { queuedDlg } from './privacy.js';
 import { requireAcceptance } from './legal.js';
 import { resolveCommand } from '../editor.js';
 import { resolveForReview } from '../review/mode.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, tc } from '../i18n.js';
 import { platform } from '../platform.js';
 import { resolveConfig } from '../license/keys.js';
 import { createLicenseManager, memoryStorage } from '../license/manager.js';
@@ -58,7 +58,7 @@ export const FEATURE_LABELS = () => ({
   'team.cloud': t('Ortak bulut alanı'), 'team.admin': t('Koltuk yönetimi'),
 });
 const STATUS_LABELS = () => ({
-  none: t('Belirteç yok'), valid: t('Geçerli'), offline: t('Çevrimdışı (tolerans süresinde)'), expired: t('Süresi doldu'),
+  none: t('Belirteç yok'), valid: tc('belirteç', 'Geçerli'), offline: t('Çevrimdışı (tolerans süresinde)'), expired: t('Süresi doldu'),
   revoked: t('İptal edildi'), device: t('Başka cihazın belirteci'), clock: t('Sistem saati geri alınmış görünüyor'), invalid: t('Geçersiz imza ya da biçim'),
 });
 
@@ -380,7 +380,7 @@ export function accountDialog() {
         h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: close }, t('Kapat')), act(t('Giriş yap'), signIn, true)));
       return;
     }
-    const rows = [[t('Hesap'), st.account?.email || '—'], [t('Sunucu'), config.issuer], ...planRows(st)];
+    const rows = [[tc('kullanıcı', 'Hesap'), st.account?.email || '—'], [t('Sunucu'), config.issuer], ...planRows(st)];
     const trialBtn = !st.trial || st.trial.state === 'none' ? act(t('{days} günlük denemeyi başlat', { days: TRIAL_DAYS }), startTrial)
       : st.trial.canExtend ? act(t('Denemeyi {days} gün uzat', { days: TRIAL_EXTENSION_DAYS }), extendTrial) : null;
     f.append(kv(h, rows),

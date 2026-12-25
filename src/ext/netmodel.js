@@ -188,7 +188,7 @@ export async function netDialog(view = 'modes') {
           ...[['mvtrafo', 'TR', t('+ Trafo')], ['gen', 'G', t('+ Jeneratör')], ['ups', 'UPS', t('+ KGK')], ['pv', 'PV', t('+ FV')], ['storage', 'BAT', t('+ Depolama')]].map(([k, p, l]) =>
             h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { const id = newId(D, p); D.sources.push({ id, kind: k, name: id, bus: buses[0] || '', params: { ...SOURCE_DEFAULTS[k] }, sw: {} }); }) }, l))),
         h('div', { class: 'section-title' }, t('Kuplajlar')),
-        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Kimlik / ad'), t('Bara A'), t('Bara B'), t('Yön'), t('Kutup'), t('Normal'), tc('şalter', 'Kilit'), ''].map((x) => th(x)))), h('tbody', {}, ...cpRows)),
+        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Kimlik / ad'), t('Bara A'), t('Bara B'), tc('doğrultu', 'Yön'), t('Kutup'), t('Normal'), tc('şalter', 'Kilit'), ''].map((x) => th(x)))), h('tbody', {}, ...cpRows)),
         h('div', { class: 'actions', style: 'justify-content:flex-start' }, h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { const id = newId(D, 'K'); D.couplings.push({ id, name: id, a: buses[0] || '', b: buses[1] || '', normal: 'open' }); }) }, t('+ Kuplaj'))),
         h('div', { class: 'section-title' }, t('Pano şalterleri (kutup / normal durum)')),
         h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Şalter'), t('Rol'), t('Kutup'), t('Normal durum')].map((x) => th(x)))), h('tbody', {}, ...swRows)),

@@ -942,7 +942,7 @@
   "3DEXPORT başarısız: ": "3DEXPORT 실패: ",
   "-3DEXPORT — Biçim [GLB/GLTF/STL/STLA/OBJ/3MF] <{format}>": "-3DEXPORT — 형식 [GLB/GLTF/STL/STLA/OBJ/3MF] <{format}>",
   "Geçersiz biçim: ": "유효하지 않은 형식: ",
-  "STLOUT — İkili STL dosyası oluşturulsun mu? [Evet/Hayır] <Evet>": "STLOUT — 바이너리 STL 파일을 작성하시겠습니까? [Yes/No] <Yes>",
+  "STLOUT — İkili STL dosyası oluşturulsun mu? [Evet/Hayır] <Evet>": "STLOUT — 바이너리 STL 파일을 작성하시겠습니까? [Yes(Y)/No(N)] <Yes>",
   "STLOUT başarısız: ": "STLOUT 실패: ",
   "3B dışa aktar — glTF / STL / OBJ / 3MF (3DEXPORT)…": "3D 내보내기 — glTF / STL / OBJ / 3MF(3DEXPORT)…",
   "3B model — glTF / GLB…": "3D 모델 — glTF / GLB…",
@@ -970,7 +970,7 @@
   "Akım yok: {reason}": "전류 없음: {reason}",
   "{I} — hiçbir koruma kesin açmıyor": "{I} — 확실하게 트립되는 보호장치가 없습니다",
   "{I} — ilk açan: {v}; ARIZA TEMİZLENMİYOR ({feeds}. besleme yolunda açan koruma yok)": "{I} — 최초 트립: {v}; 고장이 제거되지 않음(공급 경로 {feeds}에 트립되는 보호장치 없음)",
-  "{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}": "{I} — 최초 트립: {v}, 늦어도 {v2}에 의해 제거됨; {v3}",
+  "{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}": "{I} — 최초 트립: {v}, 늦어도 {v2} 이내에 제거됨; {v3}",
   "SEÇİCİ (yalnız en yakın koruma açıyor)": "선택차단됨(가장 가까운 보호장치만 트립)",
   "seçicilik BELİRSİZ — {feeds} besleme yolu, {n} cihaz açar": "선택차단 불확실 — 공급 경로: {feeds}, 트립 장치: {n}",
   "SEÇİCİ DEĞİL — {n} cihaz açabilir": {

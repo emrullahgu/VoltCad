@@ -4,5 +4,5 @@
   "ısıl kontrol yapılamadı": "thermal check could not be made",
   "{n} lamba seti var; tüm setler ({flux} lm) kullanıldı": "There are {n} lamp sets; all sets ({flux} lm) used",
   "{n} lamba seti var; {k}. set ({flux} lm) kullanıldı": "There are {n} lamp sets; set {k} ({flux} lm) used",
-  "HARMONIK penceresinde eksik satır var ({list}): harmonik yük tam bilinmiyor, Iz yalnız üst sınırdır — denetlenemedi": "Incomplete row in the HARMONIK window ({list}): the harmonic load is not fully known, Iz is only an upper limit — not checked"
+  "HARMONIK penceresinde eksik satır var ({list}): harmonik yük tam bilinmiyor, Iz yalnız üst sınırdır — denetlenemedi": "Incomplete row in the HARMONIK window ({list}): the harmonic load is not fully known, Iz is only an upper limit — could not be checked"
 }

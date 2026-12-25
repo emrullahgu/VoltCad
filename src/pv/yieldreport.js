@@ -3,7 +3,7 @@
 import { PdfDoc } from '../pdfdoc.js';
 import { toCsv } from '../xlsx.js';
 import { waterfallGroups, yieldIncomplete } from './yield.js';
-import { tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { tOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
 import { pctOut, dateOut } from '../i18nout.js';
 
 const AY = [N_('Oca'), N_('Şub'), N_('Mar'), N_('Nis'), N_('May'), N_('Haz'), N_('Tem'), N_('Ağu'), N_('Eyl'), N_('Eki'), N_('Kas'), N_('Ara')];
@@ -168,7 +168,7 @@ export function yieldXlsxSheets(res, self = null, model = null, { hourlyLoad = n
   const m = model || yieldReportModel(res, self);
   const A = res.annual;
   const sheets = [];
-  sheets.push({ name: tOut('Özet'), rows: [[tOut('Alan'), tOut('Değer')], ...m.meta, ...m.sections[0].blocks.find((b) => b.t === 'kv').rows, ...res.warnings.map((n) => [tOut('Uyarı: {n}', { n })])], widths: [44, 50] });
+  sheets.push({ name: tOut('Özet'), rows: [[tcOut('veri', 'Alan'), tOut('Değer')], ...m.meta, ...m.sections[0].blocks.find((b) => b.t === 'kv').rows, ...res.warnings.map((n) => [tOut('Uyarı: {n}', { n })])], widths: [44, 50] });
   sheets.push({ name: tOut('Aylık'), freeze: true, rows: [[tOut('Ay'), 'GHI kWh/m²', 'POA kWh/m²', tOut('T hava °C'), 'DC kWh', 'AC kWh', tOut('Şebeke kWh'), 'Yf kWh/kWp', 'PR'],
     ...res.monthly.map((x) => [ayOut(x.month), r3(x.H_ghi), r3(x.H_poa), r3(x.tAir), r3(x.E_dc), r3(x.E_ac), r3(x.E_grid), r3(x.Yf), r4(x.PR)]),
     [tOut('Yıl'), r3(A.H_ghi), r3(A.H_poa), '', r3(A.E_dc), r3(A.E_ac), r3(A.E_grid), r3(A.Yf), r4(A.PR)]] });

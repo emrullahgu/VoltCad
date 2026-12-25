@@ -183,7 +183,7 @@ export function openMTextEditor(opts = {}) {
     const caseSel = h('select', { title: t('Harf düzeni (seçim; seçim yoksa bütün metin)') }, opt([['', 'Aa'], ['upper', t('BÜYÜK HARF')], ['lower', t('küçük harf')], ['title', t('Başlık Biçimi')], ['sentence', t('Cümle biçimi')], ['toggle', t('Tersine çevir')]], ''));
     caseSel.addEventListener('change', () => { const [a, b] = lastSel, m = caseSel.value; caseSel.value = ''; if (!m) return; buf.setPlain(ta.value); buf.changeCase(a, b, m, numLocale()); ta.value = buf.plain(); ta.focus(); ta.setSelectionRange(a, b); refresh(); });
     const insert = (s) => { const [a, b] = lastSel; buf.setPlain(ta.value.slice(0, a) + s + ta.value.slice(b)); ta.value = buf.plain(); ta.focus(); ta.setSelectionRange(a + s.length, a + s.length); refresh(); };
-    const fldSel = opts.fields?.length ? h('select', { title: t('Alan ekle (kapanınca değeri hesaplanır)') }, opt([['', t('Alan')], ...opts.fields], '')) : null;
+    const fldSel = opts.fields?.length ? h('select', { title: t('Alan ekle (kapanınca değeri hesaplanır)') }, opt([['', tc('veri', 'Alan')], ...opts.fields], '')) : null;
     fldSel?.addEventListener('change', () => { const s = fldSel.value; fldSel.value = ''; if (s) insert(s); });
     const sym = h('select', { title: t('Simge ekle') }, h('option', { value: '' }, t('Simge')), ...['Ø', '°', '±', '≈', '≤', '≥', '²', '³', 'Ω', 'µ', '∆', '√'].map((s) => h('option', { value: s }, s)));
     sym.addEventListener('change', () => { const [a, b] = lastSel; const s = sym.value; sym.value = ''; if (!s) return; buf.setPlain(ta.value.slice(0, a) + s + ta.value.slice(b)); ta.value = buf.plain(); ta.focus(); ta.setSelectionRange(a + s.length, a + s.length); refresh(); });
