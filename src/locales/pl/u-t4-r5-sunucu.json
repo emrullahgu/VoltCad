@@ -1,0 +1,9 @@
+{
+  "Ekip adını yazın.": "Wpisz nazwę zespołu.",
+  "Geçerli bir e-posta adresi yazın.": "Wpisz prawidłowy adres e-mail.",
+  "Zaten bir ekiptesiniz; önce ekipten ayrılın.": "Należysz już do zespołu; najpierw go opuść.",
+  "Bu kişi zaten ekipte.": "Ta osoba jest już w zespole.",
+  "Bu adrese zaten davet gönderilmiş.": "Na ten adres wysłano już zaproszenie.",
+  "Hesap sunucusu isteği tamamlayamadı ({code}); biraz sonra yeniden deneyin.": "Serwer kont nie mógł zrealizować żądania ({code}); spróbuj ponownie za chwilę.",
+  "En çok indirme 1 ile 100000 arasında tam sayı olmalı; sınırsız için boş bırakın.": "Limit pobrań musi być liczbą całkowitą od 1 do 100000; pozostaw puste, aby nie ograniczać."
+}

@@ -1,0 +1,9 @@
+{
+  "Ekip adını yazın.": "Введите название команды.",
+  "Geçerli bir e-posta adresi yazın.": "Введите действительный адрес электронной почты.",
+  "Zaten bir ekiptesiniz; önce ekipten ayrılın.": "Вы уже состоите в команде; сначала выйдите из неё.",
+  "Bu kişi zaten ekipte.": "Этот человек уже в команде.",
+  "Bu adrese zaten davet gönderilmiş.": "На этот адрес приглашение уже отправлено.",
+  "Hesap sunucusu isteği tamamlayamadı ({code}); biraz sonra yeniden deneyin.": "Сервер учётных записей не смог выполнить запрос ({code}); повторите попытку чуть позже.",
+  "En çok indirme 1 ile 100000 arasında tam sayı olmalı; sınırsız için boş bırakın.": "Предел загрузок должен быть целым числом от 1 до 100000; оставьте поле пустым, чтобы не ограничивать."
+}

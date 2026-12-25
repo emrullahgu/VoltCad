@@ -210,8 +210,15 @@ function errText(err) {
       device_inactive: t('Bu cihaz etkin değil; HESAP penceresinden "Yenile" ile yeniden etkinleştirin.'),
       legal_required: t('Önce güncel hizmet koşullarını ve aydınlatma metnini onaylayın.'),
       legal_mismatch: t('Yasal metinlerin sürümü sunucudakiyle aynı değil; uygulamayı güncelleyin.'),
+      invalid_name: t('Ekip adını yazın.'),
+      invalid_email: t('Geçerli bir e-posta adresi yazın.'),
+      already_in_team: t('Zaten bir ekiptesiniz; önce ekipten ayrılın.'),
+      already_member: t('Bu kişi zaten ekipte.'),
+      already_invited: t('Bu adrese zaten davet gönderilmiş.'),
     };
-    return map[err.error] || err.message || err.error;
+    if (map[err.error]) return map[err.error];
+    // açıklamasız yanıtta ileti makine kodudur ("server_error", "http_502"): kullanıcıya cümle içinde gösterilir
+    return err.message && err.message !== err.error ? err.message : t('Hesap sunucusu isteği tamamlayamadı ({code}); biraz sonra yeniden deneyin.', { code: err.error });
   }
   return String(err?.message || err);
 }
@@ -461,7 +468,7 @@ function showDevices(list) {
   return showDlg((f, resolve, close) => {
     const { h } = H();
     f.append(h('h2', {}, t('Cihazlar')),
-      h('p', { class: 'muted' }, t('Etkin cihaz: {used} / {max}. Cihaz kaldırılınca o cihazdaki yetki belirteci iptal edilir; cihaz iptali bir sonraki yenilemede, çevrimdışıysa en geç {days} gün içinde görür.', { used: list.devices.filter((d) => d.active).length, max: list.devices_max, days: OFFLINE_GRACE_DAYS })),
+      h('p', { class: 'muted' }, t('Etkin cihaz: {used} / {max}. Cihaz kaldırılınca o cihazdaki yetki belirteci iptal edilir; cihaz iptali bir sonraki yenilemede, çevrimdışıysa en geç {days} gün içinde görür.', { used: list.devices.filter((d) => d.active).length, max: list.devices_max || t('(sınırsız)'), days: OFFLINE_GRACE_DAYS })),
       h('table', { style: 'border-collapse:collapse;font-size:12px;width:100%' }, h('tbody', {}, ...list.devices.map((d) => h('tr', {},
         h('td', { style: 'padding:2px 8px 2px 0' }, d.name || d.id, d.device && d.device === mine ? ` (${t('bu cihaz')})` : '', d.active ? '' : ` (${t('kaldırıldı')})`),
         h('td', {}, fmtDate(d.last_seen)),

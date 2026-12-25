@@ -1,0 +1,9 @@
+{
+  "Ekip adını yazın.": "أدخل اسم الفريق.",
+  "Geçerli bir e-posta adresi yazın.": "أدخل عنوان بريد إلكتروني صالحًا.",
+  "Zaten bir ekiptesiniz; önce ekipten ayrılın.": "أنت عضو في فريق بالفعل؛ غادره أولًا.",
+  "Bu kişi zaten ekipte.": "هذا الشخص موجود في الفريق بالفعل.",
+  "Bu adrese zaten davet gönderilmiş.": "أُرسلت دعوة إلى هذا العنوان بالفعل.",
+  "Hesap sunucusu isteği tamamlayamadı ({code}); biraz sonra yeniden deneyin.": "تعذّر على خادم الحسابات إكمال الطلب ({code})؛ حاول مرة أخرى بعد قليل.",
+  "En çok indirme 1 ile 100000 arasında tam sayı olmalı; sınırsız için boş bırakın.": "يجب أن يكون حد التنزيل عددًا صحيحًا من 1 إلى 100000؛ اتركه فارغًا لعدد غير محدود."
+}

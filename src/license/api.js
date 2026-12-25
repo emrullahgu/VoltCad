@@ -43,11 +43,13 @@ export function createAccountApi({ issuer, send, client = 'desktop', now = () =>
   const refreshSession = () => (refreshing ||= doRefresh().finally(() => { refreshing = null; }));
   async function doRefresh() {
     if (!session?.refresh) throw new ApiError(401, 'not_signed_in', t('Oturum süresi doldu; yeniden giriş yapın'));
+    const mine = session.refresh;
     try {
       const tok = await call('/oauth/token', { method: 'POST', auth: false, form: { grant_type: 'refresh_token', refresh_token: session.refresh, client_id: clientId }, summary: t('Oturum yenileme') });
+      if (session?.refresh !== mine) throw new ApiError(401, 'not_signed_in', t('Giriş yapılmadı')); // bu arada çıkış yapıldı: geç gelen yanıt oturumu geri açmaz
       return setSession(tok);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 400) setSession(null); // döndürülmüş / iptal edilmiş: oturum kapandı
+      if (err instanceof ApiError && err.status === 400 && session?.refresh === mine) setSession(null); // döndürülmüş / iptal edilmiş: oturum kapandı
       throw err;
     }
   }

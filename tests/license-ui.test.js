@@ -257,3 +257,34 @@ test('bu cihaz pencereden kaldırılınca yetki hemen düşer; önizleme iptal e
   assert.ok(!JSON.stringify(audit.list()).includes(PASSWORD));
   assert.equal(gate.hasConsent('voltcad-account'), true);
 });
+
+test('sunucunun makine kodları kullanıcıya cümleyle gösterilir; ücretsiz hesapta cihaz sınırı "0" görünmez', async () => {
+  dlg.close();
+  await sleep(10);
+  registry.actions.teamadmin();
+  await approveUntil(/Team: Proje/);
+  s.ctx.store.all('teams')[0].seats = 9;
+  for (const [email, want] of [['', /Geçerli bir e-posta/], ['uye@ornek.com', /zaten ekipte/]]) {
+    toasts.length = 0;
+    dlg.all('input')[0].value = email; // boş alan
+    await click(/Davet et/);
+    await approveUntil(() => toasts.length && /Team: Proje/.test(title() || ''));
+    assert.match(toasts[0][0], want);
+  }
+  const orig = s.ctx.entitlements.listDevices;
+  s.ctx.entitlements.listDevices = () => { throw new Error('beklenmeyen'); };
+  toasts.length = 0;
+  dlg.close();
+  await sleep(10);
+  await openFromAccount(/Cihazlar/);
+  await approveUntil(() => toasts.length > 0);
+  assert.match(toasts[0][0], /tamamlayamadı \(server_error\)/);
+  s.ctx.entitlements.listDevices = orig;
+  s.ctx.store.all('teams')[0].until = 1;
+  const me = s.ctx.store.userByEmail(EMAIL);
+  Object.assign(me, { subscription: null, grant: null, trial: null });
+  await openFromAccount(/Cihazlar/);
+  await approveUntil(/^Cihazlar$/);
+  assert.match(dlg.textContent, /Etkin cihaz: \d+ \/ \(sınırsız\)/);
+  dlg.close();
+});

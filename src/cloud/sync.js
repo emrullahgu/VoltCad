@@ -38,7 +38,7 @@ export function conflictCopyName(name, date = new Date()) {
   return t('{name} (çakışan kopya {date})', { name: base, date: stamp });
 }
 
-/** Bağ kaydı doğrulama (.vcad docExt.cloud verisi elle değiştirilmiş olabilir) */
+/** Bağ kaydı doğrulama (.vcad docExt.cloud verisi elle değiştirilmiş olabilir). local: dosyada buluta gönderilmemiş değişiklik var */
 export function normalizeLink(o) {
   if (!o || typeof o !== 'object') return null;
   const id = /^[A-Za-z0-9_-]{22}$/;
@@ -47,7 +47,7 @@ export function normalizeLink(o) {
   if (!Number.isInteger(baseRev) || baseRev < 1) return null;
   let server = '';
   try { const u = new URL(String(o.server)); if (u.protocol !== 'https:' && u.protocol !== 'http:') return null; server = u.origin; } catch { return null; }
-  return { server, projectId: String(o.projectId), folderId: String(o.folderId), baseRev, name: String(o.name ?? '').slice(0, 200) };
+  return { server, projectId: String(o.projectId), folderId: String(o.folderId), baseRev, name: String(o.name ?? '').slice(0, 200), ...(o.local === true ? { local: true } : {}) };
 }
 
 /** Proje adı: dosya adından uzantısız ("pano_rev.dxf" → "pano") */

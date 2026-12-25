@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { setHost, registry } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
 import { encodeVcad, decodeVcad, isZip } from '../src/vcadfile.js';
-import { _test, localPins } from '../src/ext/cloud.js';
+import { _test, localPins, downloadLimit } from '../src/ext/cloud.js';
+import { watchDirty } from '../src/savedrawing.js';
 import { createCloudClient } from '../src/cloud/client.js';
 import { utf8 } from '../src/cloud/format.js';
 import { BASE, world } from './_cloud-world.js';
@@ -40,6 +41,7 @@ async function setup() {
   const edit = (x) => doc.addEntities('çiz', [line(x)]);
   return { W, s, doc, ui, app, edit, fid: s.personalFolder.id };
 }
+const hostOf = (doc, ui) => ({ modelDoc: doc, app: { fileName: 'pano.vcad' }, toast: (m) => ui.toasts.push(m), confirm: async () => false, openDlg: async () => ui.answers.shift() ?? null, vcadData: () => doc.toNative({}) });
 const second = async (W) => { const s = W.sessionFor({ sub: 'ali' }).s; await s.refresh(); await s.unlock('ali-nin uzun parolası'); return s; };
 
 test('aynı proje yeniden açılırken "vazgeç" denirse bağ eski sürümde kalır; sonraki kayıt buluttaki yeni sürümü ezmez', async () => {
@@ -218,4 +220,75 @@ test('depo belirteci reddederse (TOKEN_STALE / süresi dolmuş) istek bir kez ye
     await assert.rejects(client.bootstrap(), (e) => e.code === 'TOKEN_STALE');
     assert.equal(W.sent.length, 1);
   }
+});
+
+test('BULUTESITLE: yerel kayıt (.vcad ya da DXF) sonrası buluta gönderilmemiş değişiklik "eşit" sayılmaz; .vcad yeniden açılınca da bilinir', async () => {
+  for (const app of [false, true]) { // app: uygulamadaki gibi savedrawing.js dirty sayacıyla
+    const { W, s, doc, ui, edit, fid } = await setup();
+    if (app) watchDirty(doc, () => {});
+    const sync = async () => { ui.toasts.length = 0; const n = ui.asked; await registry.actions.cloudSync(); return ui.asked > n ? 'sor' : ui.toasts.join('|'); };
+    ui.asked = 0;
+    setHost({ ...hostOf(doc, ui), confirm: async () => { ui.asked++; return false; } });
+    edit(1);
+    ui.answers.push({ name: 'pano', folderId: fid });
+    await _test.cloudSave();
+    assert.match(await sync(), /eşit/);
+    if (app) doc.dirty = true; else edit(2); // olay yayımlamayan değişiklik de sayılır
+    doc.dirty = false; // DXF kaydı
+    assert.equal(await sync(), 'sor');
+    const file = structuredClone(doc.toNative());
+    doc.loadNative(file, 'pano.vcad');
+    assert.equal(doc.dirty, false);
+    assert.equal(await sync(), 'sor', 'dosyadan yeniden açıldı');
+    const link = _test.currentLink();
+    await (await second(W)).push({ projectId: link.projectId, baseRev: 1, bytes: bytesOf(drawing(9)) });
+    ui.answers.push('both'); // yerel değişiklik + bulutta yeni sürüm: çakışma, sessizce bulut sürümü açılmaz
+    await registry.actions.cloudSync();
+    assert.match(_test.currentLink().name, /çakışan kopya/);
+    assert.match(await sync(), /eşit/, 'gönderilince eşitlenir');
+    doc.loadNative(structuredClone(doc.toNative()), 'pano.vcad');
+    assert.match(await sync(), /eşit/, 'değişmemiş dosya yeniden açıldı');
+    assert.equal(s.boot.projects.length, 2);
+  }
+});
+
+test('paylaş / sürümler: önbellekte olmayan bağlı proje yenilenir; silinmişse pencere açılmaz, bildirilir', async () => {
+  const { W, s, ui, doc, fid } = await setup();
+  let opened = 0;
+  setHost({ ...hostOf(doc, ui), openDlg: async () => { opened++; return null; } });
+  const other = await second(W);
+  const p = await other.saveNew({ folderId: fid, name: 'yeni', bytes: bytesOf(drawing(1)) });
+  _test.setLink({ server: BASE, projectId: p.projectId, folderId: fid, baseRev: 1, name: 'yeni' });
+  assert.equal(s.boot.projects.length, 0);
+  await registry.actions.cloudShare();
+  assert.equal(opened, 1); assert.equal(s.boot.projects.length, 1);
+  await other.deleteProject(p.projectId); await s.refresh();
+  for (const a of ['cloudShare', 'cloudVersions']) { ui.toasts.length = 0; await registry.actions[a](); assert.match(ui.toasts.join('|'), /artık yok/, a); }
+  assert.equal(opened, 1);
+});
+
+test('paylaşım indirme sınırı: boş = sınırsız; okunamayan ya da geçersiz sayı sınırsız sayılmaz', () => {
+  assert.equal(downloadLimit({ value: '' }), null);
+  assert.equal(downloadLimit({ value: '5' }), 5);
+  assert.equal(downloadLimit({ value: '', validity: { badInput: true } }), undefined);
+  for (const v of ['0', '-3', '2.5', '100001', 'x']) assert.equal(downloadLimit({ value: v }), undefined, v);
+});
+
+test('BULUTESITLE: yeni sekmede açılan değişmemiş .vcad, yüklerken geri konan değişkenler yüzünden "değişmiş" sayılmaz', async () => {
+  const { doc, ui, edit, fid } = await setup();
+  edit(1);
+  ui.answers.push({ name: 'pano', folderId: fid });
+  await _test.cloudSave();
+  const file = structuredClone(doc.toNative());
+  const hook = { key: 'sinama', save: () => undefined, load: (d) => { d.dirty = true; } }; // ör. src/cmdvars.js değişken geri yükleme
+  registry.nativeHooks.push(hook);
+  try {
+    const tab = new CadDocument();
+    watchDirty(tab, () => {});
+    setHost(hostOf(tab, ui));
+    tab.loadNative(file, 'pano.vcad');
+    assert.equal(tab.dirty, false);
+    await registry.actions.cloudSync();
+    assert.match(ui.toasts.at(-1), /eşit/);
+  } finally { registry.nativeHooks.splice(registry.nativeHooks.indexOf(hook), 1); }
 });

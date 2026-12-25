@@ -1,0 +1,9 @@
+{
+  "Ekip adını yazın.": "팀 이름을 입력하십시오.",
+  "Geçerli bir e-posta adresi yazın.": "올바른 이메일 주소를 입력하십시오.",
+  "Zaten bir ekiptesiniz; önce ekipten ayrılın.": "이미 팀에 속해 있습니다. 먼저 팀에서 나가십시오.",
+  "Bu kişi zaten ekipte.": "이 사용자는 이미 팀에 있습니다.",
+  "Bu adrese zaten davet gönderilmiş.": "이 주소로 이미 초대를 보냈습니다.",
+  "Hesap sunucusu isteği tamamlayamadı ({code}); biraz sonra yeniden deneyin.": "계정 서버가 요청을 완료하지 못했습니다({code}). 잠시 후 다시 시도하십시오.",
+  "En çok indirme 1 ile 100000 arasında tam sayı olmalı; sınırsız için boş bırakın.": "최대 다운로드 수는 1~100000 사이의 정수여야 합니다. 무제한으로 하려면 비워 두십시오."
+}

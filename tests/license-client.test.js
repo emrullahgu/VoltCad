@@ -10,6 +10,7 @@ import { resolveConfig, normIssuer, PINNED_ENTITLEMENT_KEYS } from '../src/licen
 import { createPkce, authorizeUrl, checkCallback } from '../src/license/pkce.js';
 import { createLicenseManager, memoryStorage } from '../src/license/manager.js';
 import { createAccountApi, ApiError } from '../src/license/api.js';
+import { syncEntitlement } from '../src/license/sync.js';
 import { createFeatureMap, DEFAULT_FEATURE_COMMANDS } from '../src/license/features.js';
 import { THIRD_PARTY, sourceUrl, APP_VERSION, SOURCE_REPO } from '../src/license/notice.js';
 import { nodeVerifier, nobleVerify } from '../src/store/trust.js';
@@ -473,4 +474,25 @@ test('cihaz başka yerden kaldırılınca çevrimiçi yenileme yetkiyi düşür�
     await manager.setRevocations((await api.revocations()).list);
     assert.equal(manager.state().status, 'revoked');
   } finally { await s.close(); }
+});
+
+test('çıkış, süren yenileme / etkinleştirme yanıtıyla geri alınmaz', async () => {
+  let release; const held = new Promise((r) => { release = r; });
+  const saved = [], tokens = [];
+  const api = createAccountApi({
+    issuer: 'https://hesap.test', onSession: (x) => saved.push(x),
+    send: async ({ url }) => { if (/token$|activate$/.test(url)) await held; return { ok: true, status: 200, json: async () => ({ access_token: 'A2', refresh_token: 'R2', expires_in: 900, token: 'yetki' }) }; },
+  });
+  api.setSession({ access: 'A', refresh: 'R', accessExp: 1 }); // süresi dolmuş: önce yenilenir
+  const me = api.me();
+  await api.signOut();
+  api.setSession({ access: 'B', refresh: 'RB' });
+  const act = syncEntitlement({ api, activate: true, manager: { state: () => ({ device: 'd' }), setToken: async (x) => { tokens.push(x); return { ok: true }; } } });
+  await api.signOut();
+  release();
+  await assert.rejects(me, (e) => e.error === 'not_signed_in');
+  await assert.rejects(act);
+  assert.equal(api.signedIn(), false);
+  assert.equal(saved.at(-1), null, 'eski oturum önbelleğe yeniden yazılmaz');
+  assert.deepEqual(tokens, []);
 });

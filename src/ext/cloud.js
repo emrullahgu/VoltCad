@@ -82,10 +82,18 @@ function clientFor(origin) {
 }
 
 // ---------------------------------------------------------------- belge ↔ bulut bağı
+/**
+ * Çizimde buluta gönderilmemiş değişiklik var mı. doc.dirty yetmez: yerel kayıt (.vcad, DXF, DWG) onu temizler. _dirtyGen:
+ * src/savedrawing.js watchDirty sayacı, her değişiklikte artar. .vcad içinde link.local olarak saklanır.
+ */
+const GEN = new WeakMap(); // belge → bağ kurulduğu andaki sayaç
+const genOf = (d) => d._dirtyGen ?? watch(d).edits;
+const putLink = (d, l) => { watch(d); LINKS.set(d, l); GEN.set(d, genOf(d)); };
+const ahead = (d) => { const l = LINKS.get(d); return !!l && (!!d.dirty || l.local === true || genOf(d) !== GEN.get(d)); };
 registerNativeHook({
   key: 'cloud',
-  save: (doc) => { const l = LINKS.get(doc); return l ? { server: l.server, projectId: l.projectId, folderId: l.folderId, baseRev: l.baseRev, name: l.name } : undefined; },
-  load: (doc, data) => { const n = normalizeLink(data); if (n) LINKS.set(doc, n); else LINKS.delete(doc); },
+  save: (doc) => { const l = LINKS.get(doc); return l ? { server: l.server, projectId: l.projectId, folderId: l.folderId, baseRev: l.baseRev, name: l.name, ...(ahead(doc) ? { local: true } : {}) } : undefined; },
+  load: (doc, data) => { const n = normalizeLink(data); if (n) putLink(doc, n); else LINKS.delete(doc); },
 });
 registerLoadHook((db, doc) => { LINKS.delete(doc); }); // DXF / DWG / yeni çizim: bağ yok
 function currentLink() {
@@ -97,10 +105,16 @@ function currentLink() {
 const WATCH = new WeakMap();
 function watch(d) {
   let w = WATCH.get(d);
-  if (!w) { w = { loads: 0 }; WATCH.set(d, w); d.on?.((kind) => { if (kind === 'load') w.loads++; }); }
+  if (!w) {
+    w = { loads: 0, edits: 0 }; WATCH.set(d, w);
+    d.on?.((kind) => {
+      if (kind === 'load') { w.loads++; if (LINKS.has(d)) GEN.set(d, genOf(d)); } // yüklerken geri konan değişkenler değişiklik sayılmaz
+      else if (kind === 'change' && d.dirty) w.edits++;
+    });
+  }
   return w;
 }
-function setLink(l) { const d = H()?.modelDoc; if (d) { if (l) LINKS.set(d, l); else LINKS.delete(d); } }
+function setLink(l) { const d = H()?.modelDoc; if (d) { if (l) putLink(d, l); else LINKS.delete(d); } }
 
 /** İşlem hangi çizim için başladıysa onun için sürer: ağ / pencere beklerken başka çizime geçildiyse durur (Ü5.9) */
 function sameDrawing(d = H()?.modelDoc) {
@@ -290,9 +304,10 @@ function takeSnapshot() {
 function finishSave(snap, link) {
   const d = H()?.modelDoc;
   if (watch(snap.doc).loads !== snap.loads) return 'other';
-  if (d !== snap.doc) { LINKS.set(snap.doc, link); return 'back'; }
-  setLink(link);
-  if (contentSig(H().vcadData()) !== snap.sig) return 'changed';
+  if (d !== snap.doc) { putLink(snap.doc, { ...link, local: true }); return 'back'; }
+  const same = contentSig(H().vcadData()) === snap.sig;
+  setLink({ ...link, local: !same });
+  if (!same) return 'changed';
   d.dirty = false;
   try { d.emit?.('change'); } catch { /* yok say */ } // main.js başlık + masaüstü kapanış koruması
   return 'clean';
@@ -413,7 +428,7 @@ async function cloudSync() {
   const link = currentLink();
   if (!link) return;
   const proj = S.session.boot.projects.find((x) => x.id === link.projectId);
-  const plan = planSync(link, proj ? proj.head : null, !!H().modelDoc?.dirty);
+  const plan = planSync(link, proj ? proj.head : null, ahead(H().modelDoc));
   if (plan === 'up-to-date') toast(t('Çizim bulutla eşit (sürüm {rev}).', { rev: link.baseRev }));
   else if (plan === 'gone') toast(t('Bağlı bulut projesi artık yok ya da erişiminiz kaldırılmış.'));
   else if (plan === 'pull') await openProject(link.projectId);
@@ -449,6 +464,14 @@ async function versionsFlow(projectId) {
 }
 
 // ---------------------------------------------------------------- paylaşım
+/** İndirme sınırı kutusu → sayı | null (boş: sınırsız) | undefined (geçersiz). Okunamayan girdide .value boştur: sınırsız SAYILMAZ */
+export function downloadLimit(el) {
+  if (el.validity?.badInput) return undefined;
+  const s = String(el.value ?? '').trim();
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isInteger(n) && n >= 1 && n <= 100000 ? n : undefined;
+}
 async function shareFlow(projectId) {
   const p = (await S.session.listing()).projects.find((x) => x.id === projectId);
   const maxDays = S.session.boot.limits?.maxShareDays ?? 90;
@@ -458,15 +481,20 @@ async function shareFlow(projectId) {
     const pw = h('input', { type: 'password', autocomplete: 'new-password', placeholder: t('(isteğe bağlı)') });
     const pin = h('input', { type: 'checkbox' });
     const lim = h('input', { type: 'number', min: '1', max: '100000', placeholder: t('(sınırsız)'), style: 'width:8em' });
+    const err = h('p', { class: 'muted', style: 'color:var(--danger,#c33)' });
     f.append(h('h2', {}, t('Paylaşım bağlantısı — {name}', { name: p?.name || '?' })),
       h('label', {}, t('Geçerlilik süresi'), days),
       h('label', {}, t('Parola'), pw),
       h('label', {}, pin, ' ', t('Yalnız şu anki sürümü paylaş (sürüm {rev})', { rev: p?.head })),
       h('label', {}, t('En çok indirme'), lim),
-      h('p', { class: 'muted' }, t('Bağlantıdaki anahtar (# işaretinden sonrası) sunucuya gönderilmez; bağlantıyı alan herkes projeyi açabilir. Parola ayrı bir kanaldan iletilmelidir.')),
+      h('p', { class: 'muted' }, t('Bağlantıdaki anahtar (# işaretinden sonrası) sunucuya gönderilmez; bağlantıyı alan herkes projeyi açabilir. Parola ayrı bir kanaldan iletilmelidir.')), err,
       h('div', { class: 'actions' }, label(btn(h, '', () => { resolve(null); close(); }), t('Vazgeç')),
         label(btn(h, '', () => { resolve({ type: 'list' }); close(); }), t('Mevcut bağlantılar…')),
-        label(btn(h, '', () => { resolve({ type: 'create', days: Number(days.value), password: pw.value, rev: pin.checked ? p.head : null, maxDownloads: lim.value ? Math.max(1, Math.floor(Number(lim.value))) : null }); close(); }, { primary: true }), t('Bağlantı oluştur'))));
+        label(btn(h, '', () => {
+          const maxDownloads = downloadLimit(lim);
+          if (maxDownloads === undefined) { err.textContent = t('En çok indirme 1 ile 100000 arasında tam sayı olmalı; sınırsız için boş bırakın.'); return; }
+          resolve({ type: 'create', days: Number(days.value), password: pw.value, rev: pin.checked ? p.head : null, maxDownloads }); close();
+        }, { primary: true }), t('Bağlantı oluştur'))));
   });
   if (!opts) return;
   if (opts.type === 'list') return sharesListFlow(projectId);
@@ -676,7 +704,7 @@ async function cloudPanel() {
         if (n) {
           await S.session.rename(act.projectId, n);
           const l = currentLink();
-          if (l?.projectId === act.projectId) setLink({ ...l, name: n });
+          if (l?.projectId === act.projectId) l.name = n; // setLink değil: gönderilmemiş değişiklik bilgisi kalır
         }
       } else if (act.type === 'delete') {
         const p = L.projects.find((x) => x.id === act.projectId);
@@ -706,16 +734,24 @@ async function cloudPanel() {
   }
 }
 
+/** Bağlı proje önbellekte mi; değilse (başka bilgisayarda oluşturulmuş olabilir) bir kez yenilenir. Yoksa bildirir → false */
+async function linkedProject(link) {
+  const has = () => S.session.boot.projects.some((x) => x.id === link.projectId);
+  if (!has()) await S.session.refresh();
+  if (has()) return true;
+  toast(t('Bağlı bulut projesi artık yok ya da erişiminiz kaldırılmış.'));
+  return false;
+}
 async function cloudVersions() {
   const link = currentLink();
   if (!link) { toast(t('Açık çizim buluta bağlı değil.')); return; }
-  if (!(await ready())) return;
+  if (!(await ready()) || !(await linkedProject(link))) return;
   await versionsFlow(link.projectId);
 }
 async function cloudShare() {
   const link = currentLink();
   if (!link) { toast(t('Açık çizim buluta bağlı değil. Önce BULUTKAYDET.')); return; }
-  if (!(await ready())) return;
+  if (!(await ready()) || !(await linkedProject(link))) return;
   await shareFlow(link.projectId);
 }
 function cloudLock() {

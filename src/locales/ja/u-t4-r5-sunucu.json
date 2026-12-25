@@ -1,0 +1,9 @@
+{
+  "Ekip adını yazın.": "チーム名を入力してください。",
+  "Geçerli bir e-posta adresi yazın.": "有効なメールアドレスを入力してください。",
+  "Zaten bir ekiptesiniz; önce ekipten ayrılın.": "すでにチームに参加しています。先にそのチームから退出してください。",
+  "Bu kişi zaten ekipte.": "このユーザーはすでにチームに参加しています。",
+  "Bu adrese zaten davet gönderilmiş.": "このアドレスにはすでに招待を送信済みです。",
+  "Hesap sunucusu isteği tamamlayamadı ({code}); biraz sonra yeniden deneyin.": "アカウントサーバーが要求を完了できませんでした ({code})。しばらくしてからもう一度お試しください。",
+  "En çok indirme 1 ile 100000 arasında tam sayı olmalı; sınırsız için boş bırakın.": "最大ダウンロード数は 1 ～ 100000 の整数で指定してください。無制限にする場合は空欄にします。"
+}

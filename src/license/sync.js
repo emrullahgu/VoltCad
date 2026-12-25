@@ -33,6 +33,7 @@ export async function syncEntitlement({ api, manager, activate = false, deviceNa
     else if (err?.status >= 400 && err.status < 500 && !listed && manager.token) { try { await syncRevocations({ api, manager }); } catch { /* asıl hata bildirilir */ } }
     throw err;
   }
+  if (api.signedIn?.() === false) throw new Error(t('Giriş yapılmadı')); // yanıt beklenirken çıkış yapıldı: yetki geri yazılmaz
   const v = await manager.setToken(r.token);
   if (!v.ok) throw new Error(t('Sunucunun yetki belirteci doğrulanamadı ({reason}). Uygulama sürümünüz güncel mi?', { reason: v.reason }));
   return v;

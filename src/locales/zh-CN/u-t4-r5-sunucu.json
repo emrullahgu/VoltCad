@@ -1,0 +1,9 @@
+{
+  "Ekip adını yazın.": "请输入团队名称。",
+  "Geçerli bir e-posta adresi yazın.": "请输入有效的电子邮件地址。",
+  "Zaten bir ekiptesiniz; önce ekipten ayrılın.": "您已在一个团队中；请先退出该团队。",
+  "Bu kişi zaten ekipte.": "此人已在团队中。",
+  "Bu adrese zaten davet gönderilmiş.": "已向此地址发送过邀请。",
+  "Hesap sunucusu isteği tamamlayamadı ({code}); biraz sonra yeniden deneyin.": "账户服务器无法完成请求 ({code})；请稍后重试。",
+  "En çok indirme 1 ile 100000 arasında tam sayı olmalı; sınırsız için boş bırakın.": "下载次数上限必须是 1 到 100000 之间的整数；留空表示不限。"
+}
