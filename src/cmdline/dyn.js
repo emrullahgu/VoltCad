@@ -10,6 +10,7 @@
 //   - Açı alanı 0–180° gösterilir ve imlecin bulunduğu yarıda ölçülür: imleç tabanın altındayken 30 yazmak 330° verir.
 //   - Yalnız uzunluk yazıp Enter: imleç yönünde doğrudan mesafe (izleme/polar yolu varsa yol boyunca).
 //   - "<45" açı geçersiz kılma: sonraki nokta 45° ışınına kilitlenir (DYN kapalıyken de çalışır; editor.js).
+import { packSpaces } from './coord.js';
 import { unitsOf, isDecimal, isPlainAngle, convertInput, parseLength, parseAngle, formatLength, formatDirection, formatAngle, toUserAngle } from '../units.js';
 
 const D2R = Math.PI / 180;
@@ -75,7 +76,8 @@ export function fieldKind(f, { pointPrompt, hasBase }) {
  * @param {{hasBase: boolean, relative: boolean}} o relative: DYN işaretçi girişi açık ve DYNPICOORDS=0
  */
 export function pointInputText(str, { hasBase = false, relative = false, units = STD_UNITS } = {}) {
-  const s = String(str ?? '').trim().replace(/(\d)\s+(?=\d+\/\d)/g, '$1-').replace(/\s+/g, ''); // 6 1/2 → 6-1/2 (61/2 değil)
+  const s = packSpaces(str); // 6 1/2 → 6-1/2 (61/2 değil)
+  if (s == null) return String(str).trim(); // "1 2" sayı değildir: istem geri çevirir
   if (!hasBase || !relative || /^[#@*]/.test(s)) return s;
   const c = convertInput(s, units) ?? s; // 1'6",2' · 10<45d30' (UNITS)
   if (/^-?[\d.]+[,;]-?[\d.]+([,;]-?[\d.]+)?$/.test(c) || /^-?[\d.]+<-?[\d.]+$/.test(c)) return '@' + s;

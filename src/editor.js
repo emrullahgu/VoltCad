@@ -35,7 +35,7 @@ import { boxHits, inFill } from './selectgeom.js';
 import * as VPS from './vpsnap.js'; // r6: paftada görünüm penceresinden modele yakalama
 import * as TR from './tracking.js'; // Ü1.8: polar / OTRACK / PolarSnap / ızgara yakalaması
 import { prompt as askPrompt, promptTool, activeSpec, specOptions } from './prompt.js'; // Ü1.2: yapılandırılmış istem
-import { parseCoord, coordPoint, coordNum } from './cmdline/coord.js';
+import { parseCoord, coordPoint, coordNum, packSpaces } from './cmdline/coord.js';
 import { parseAngleOverride, lockPoint, dynFlags, dynShowsLenAng } from './cmdline/dyn.js'; // Ü1.5: açı geçersiz kılma, DYN alan kilidi
 import { KW } from './commands/kw.js'; // Ü1.10: komutlar
 import { gv as cv } from './cmdvars.js'; // Ü1.10: FILLETRAD, OFFSETDIST, PDMODE…
@@ -1223,7 +1223,8 @@ export class Editor {
   parsePoint(str) {
     str = this.unitPoint(str);
     // Söz dizimi: src/cmdline/coord.js. Ü1.5: # öneki mutlak koordinat (DYN'de ikinci nokta göreli varsayıldığında)
-    const s = str.replace(/\s+/g, '');
+    const s = packSpaces(str);
+    if (s == null) return null; // "1 2" 12 değildir
     const base = this.ptTool ? this.tool.base?.() : this.selWin?.a ?? SO.methodOf(this)?.pts?.at(-1); // Ü3.1: seçim penceresinde @ ilk köşeye göre
     const c = parseCoord(s);
     if (c) return coordPoint(c, { base: base || this.lastPoint, rot: (v) => this.rotU(v), toW: (u) => this.toW(u) }); // taban yoksa @ LASTPOINT'e göre (AutoCAD)
