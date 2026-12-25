@@ -494,7 +494,7 @@ ipcMain.handle('open-dropped', async (_e, p) => {
 ipcMain.on('recent-clear', () => { if (app.isPackaged) { try { app.clearRecentDocuments(); } catch { /* desteklenmiyor */ } } });
 
 ipcMain.handle('save-file', (e, req) => saveFile(e, req).catch((err) => { throw err?.code ? fileio.friendly(err, { write: true }) : err; }));
-async function saveFile(_e, { defaultName, path: p, data, filters, backup, expect, avoid, keep }) {
+async function saveFile(_e, { defaultName, path: p, data, filters, backup, expect, avoid, keep, retype }) {
   const elsewhere = new Set((Array.isArray(avoid) ? avoid.slice(0, 500) : []).filter((x) => typeof x === 'string' && x)), open = new Set([...elsewhere].map(keyOf)); // Ü5.9: öbür sekmelerde açık dosyalar
   let target = typeof p === 'string' && p && isTrusted(p) && SAVE_EXT.test(p) && savesafe.typeMatches(p, data) ? p : null; // Ü2.6: .dwg'ye yalnız DWG baytları
   // Ü2.6: expect {size, sha256} — oluşturucunun bildiği son disk içeriği. Penceresiz yazımda dosya bundan farklıysa (başkası
@@ -509,13 +509,16 @@ async function saveFile(_e, { defaultName, path: p, data, filters, backup, expec
     target = r.filePath;
     // Linux penceresi uzantı eklemez: "plan" → "plan.dxf". Pencere bu adı sormadığı için var olan dosyada üzerine yazma ayrıca sorulur
     const ext = path.extname(target) ? null : (Array.isArray(filters) && filters[0]?.extensions?.[0]);
-    if (typeof ext === 'string' && /^[a-z0-9]{1,8}$/i.test(ext)) {
-      target += '.' + ext;
-      if (fs.existsSync(target)) {
-        const q = await dialog.showMessageBox(win, { type: 'warning', buttons: [t('Üzerine yaz'), t('İptal')], defaultId: 1, cancelId: 1, noLink: true, title: t('Kaydet'), message: t('{path} zaten var. Üzerine yazılsın mı?', { path: target }) });
-        if (q.response !== 0) return null;
-      }
+    const other = retype === 'dxf' ? 'vcad' : retype === 'vcad' ? 'dxf' : null; // çizim kaydı: pencerede öbür biçimin adı da seçilebilir
+    const twice = other && target.toLowerCase().endsWith(`.${other}.${retype}`); // Windows, tanımadığı uzantının ardına süzgeçtekini ekler: "ev.vcad" → "ev.vcad.dxf"
+    if (twice) target = target.slice(0, -(retype.length + 1));
+    else if (typeof ext === 'string' && /^[a-z0-9]{1,8}$/i.test(ext)) target += '.' + ext;
+    if ((twice || ext) && fs.existsSync(target)) {
+      const q = await dialog.showMessageBox(win, { type: 'warning', buttons: [t('Üzerine yaz'), t('İptal')], defaultId: 1, cancelId: 1, noLink: true, title: t('Kaydet'), message: t('{path} zaten var. Üzerine yazılsın mı?', { path: target }) });
+      if (q.response !== 0) return null;
     }
+    // içerik seçilen ada uymuyor: hiçbir şey yazılmaz; oluşturucu doğru içeriği üretip bu yola yeniden kaydeder (yol pencerede seçildi: güvenilir)
+    if (other && path.extname(target).toLowerCase() === '.' + other) { trust(target); return { retype: target }; }
   }
   // r6: hasarlı okunan özgün dosya — kullanıcı pencerede onu seçse de üzerine yazılmaz (elindeki tek kopya olabilir)
   const keepKey = typeof keep === 'string' && keep ? keyOf(keep) : null;

@@ -153,6 +153,7 @@ if (WEB) {
       const opt = await inPlace(o);
       if (!opt) return null;
       const r = await svc.save(opt);
+      if (r?.how === 'retype') return r; // henüz yazılmadı
       if (r?.how === 'fsa' && o.key) { // Çizim artık yazılan dosyadır (kopyada anahtar yoktur)
         const handle = svc.handleFor(o.key); let now = null;
         try { now = fileStamp(await handle?.getFile()); } catch { /* izin yok */ }

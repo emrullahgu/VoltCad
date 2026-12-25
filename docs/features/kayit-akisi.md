@@ -6,7 +6,7 @@
 
 | Çizim | Hedef |
 |---|---|
-| Yeni çizim | Ad sorulur; biçim `SAVEFORMAT` (varsayılan DXF 2004) |
+| Yeni çizim | Ad sorulur; biçim `SAVEFORMAT` (varsayılan DXF 2004). Çizimde pano ya da hesap verisi varsa önce VoltCAD projesi (.vcad) önerilir; DXF bu veriyi taşımaz |
 | DWG'den açıldı, `DWGCTRLS` = 0 (varsayılan) | Ayrı DXF dosyası (`pano_rev.dxf` önerilir). **Kaynak DWG'ye dokunulmaz.** İlk kayıtta bu açıkça anlatılır |
 | DWG'den açıldı, `DWGCTRLS` = 1 | DWG'nin kendisi, özgün sürümüyle ([dwg-yerinde](dwg-yerinde.md)) |
 | DXF'ten açıldı | Aynı DXF, kendi sürümüyle. Sürüm değişecekse (ör. R12, R14), nesne kaybı varsa ya da yedek kapalıysa (`ISAVEBAK` = 0) önce sorulur |
@@ -28,7 +28,7 @@ Kaydet düğmesinin ipucu hedef dosyayı ve biçimi gösterir. Kayıttan sonra i
 | DWG (özgün sürüm) | Yalnız DWG'den açılan ve yerinde kaydedilebilen çizimde. AutoCAD'de henüz denetlenmedi |
 | DWG R2000 (deneysel) | Kopya yazar; çizim kaydedilmiş sayılmaz. AutoCAD'de henüz denetlenmedi |
 
-Yalnız yazıcısı olan biçimler listelenir. .dwg adına DXF içeriği yazılmaz. Seçilen ad biçimin uzantısını taşımıyorsa çizim kaydedilmiş sayılmaz ve uyarı verilir.
+Yalnız yazıcısı olan biçimler listelenir. .dwg adına DXF içeriği yazılmaz. Kayıt penceresinde DXF yerine .vcad adı (ya da .vcad yerine .dxf adı) seçilirse dosyaya o uzantının içeriği yazılır; DXF'in taşıyamadığı veriler önce sorulur. Seçilen ad başka bir uzantı taşıyorsa çizim kaydedilmiş sayılmaz ve uyarı verilir.
 
 ## Kaydedilmemiş değişiklikler
 CLOSE, CLOSEALL, QUIT ve pencere kapatma üç seçenek sunar: **Kaydet**, **Kaydetme**, **Vazgeç**. NEW, OPEN ve son dosyalar yeni sekme açtığı için sormaz; sekmesiz sürümde (web görüntüleyici) onlar da sorar. Kaydetmekten vazgeçilir ya da kayıt başarısız olursa çizim açık kalır. Diskte değişen dosya yeniden açılıyorsa üzerine yazma yerine "Farklı kaydet" sunulur. Tarayıcı sekmesi kapanırken yalnız tarayıcının kendi uyarısı gösterilebilir.

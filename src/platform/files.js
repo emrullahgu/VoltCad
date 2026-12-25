@@ -188,11 +188,11 @@ export function createFileService(env) {
     return { how: 'share', name };
   }
 
-  async function save({ name, data, type, filters = null, key = null, reuse = false, prefer = null } = {}) {
+  async function save({ name, data, type, filters = null, key = null, reuse = false, prefer = null, retype = null, into = null } = {}) {
     type = type || mimeForName(name);
     const backend = chooseSaveBackend(caps, { prefer });
     if (backend === 'fsa') {
-      let handle = reuse && key ? saveHandles.get(key) : null;
+      let handle = into || (reuse && key ? saveHandles.get(key) : null);
       if (handle && !(await ensureWritable(handle))) handle = null;
       if (!handle) {
         const ext = extOfName(name);
@@ -205,6 +205,9 @@ export function createFileService(env) {
           env.download?.(name, data, type);
           return { how: 'download', name, fallback: true };
         }
+        // seçicide .dxf yerine .vcad (ya da tersi) seçildi: içerik uyana dek yazılmaz (src/savedrawing.js)
+        const got = extOfName(handle.name || '');
+        if (retype && got !== retype && (got === 'vcad' || got === 'dxf')) return { how: 'retype', name: handle.name, handle };
       }
       if (await env.taken?.(handle)) return null; // başka sekmede açık dosya (Ü5.9)
       await writeToHandle(handle, toBlob(data, type, Blob_));

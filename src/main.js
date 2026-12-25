@@ -812,6 +812,7 @@ const saver = createSaver({ get doc() { return doc; }, app, desktop, EXT, h, ope
   vcadPack: () => encodeVcad(vcadData()), platformSave: (o) => platformSave(o), download: (...a) => downloadRaw(...a),
   updateTitle: () => updateTitle(), pushRecent: (p) => pushRecent(p),
   hold: (work) => holdTabs(work, { hard: true }), // kayıt sürerken sekme değişmez (yarıda kalan kayıt başka çizimin yolunu / durumunu yazmasın)
+  hasProject: () => !!EXT.fileTabs?.hasProject?.(),
   saved: (o) => EXT.fileTabs?.saved?.(o) });
 const saveDxf = (saveAs = false, format = null) => EXT.viewerOpen ? Promise.resolve(false) : saver.save({ saveAs, format });
 async function exportSvgFile() {
