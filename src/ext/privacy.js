@@ -11,6 +11,8 @@
 import { registerCommand, registerAction, registerMenuItem, registerTab, registerInit, getHost, setEgressGate } from '../ext-api.js';
 import { t, tn, numLocale } from '../i18n.js';
 import { createEgressGate, createConsentStore, previewText, isLoopbackUrl, createAllowSync, createDesktopTransport, fileParamDecision, cspAllows, recCovers } from '../privacy/egress.js';
+import { urlFileName } from '../filename.js';
+import { girilen } from '../karar.js';
 import { createAuditLog, MIN_RETENTION_DAYS, MAX_RETENTION_DAYS } from '../privacy/auditlog.js';
 
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
@@ -189,7 +191,7 @@ function privacyView() {
   const RL = RESULT_LABEL();
   const ret = h('input', { type: 'number', min: String(MIN_RETENTION_DAYS), max: String(MAX_RETENTION_DAYS), step: '1', style: 'width:6em' });
   ret.value = String(audit.retentionDays());
-  ret.addEventListener('change', () => { const d = audit.setRetentionDays(ret.value); ret.value = String(d); toast(t('Denetim kaydı saklama süresi: {n} gün', { n: d })); });
+  ret.addEventListener('change', () => { if (girilen(ret, audit.retentionDays(), toast) == null) return; const d = audit.setRetentionDays(ret.value); ret.value = String(d); toast(t('Denetim kaydı saklama süresi: {n} gün', { n: d })); });
   const clearBtn = h('button', { class: 'btn small', type: 'button', onclick: async () => {
     const ok = H().confirm ? await H().confirm(t('Denetim kaydını sil'), t('Bütün çıkış denetim kaydı bu cihazdan silinecek. Bu işlem geri alınamaz.'), t('Sil')) : false;
     if (ok) { audit.clear(); toast(t('Denetim kaydı silindi')); }
@@ -300,7 +302,7 @@ async function askRemoteFile(d) {
     audit.append({ ...entry, result: 'sent', status });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const buf = await r.arrayBuffer();
-    const name = decodeURIComponent(new URL(d.url).pathname.split('/').pop() || 'cizim.dxf');
+    const name = urlFileName(d.url);
     await window.voltcad?.openBuffer?.(name, buf);
   } catch (err) {
     if (status == null) audit.append({ ...entry, result: 'error', reason: String(err?.message || err).slice(0, 200) });

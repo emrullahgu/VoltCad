@@ -1,0 +1,16 @@
+{
+  "Anahtar bu tarayıcıda saklanamadı (depolama dolu ya da kapalı); yalnız bu oturum için bellekte tutuluyor.": "La clé n'a pas pu être enregistrée dans ce navigateur (stockage plein ou désactivé) ; elle reste en mémoire pour cette session uniquement.",
+  "Anahtar kasası okunamadı ({error}); hiçbir şey değiştirilmedi. Yeniden deneyin.": "Le coffre de clés n'a pas pu être lu ({error}) ; rien n'a été modifié. Réessayez.",
+  "Kayıtlı anahtarlar silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}": "Les clés enregistrées n'ont pas pu être supprimées ({error}) ; le fichier est toujours sur cet ordinateur : {path}",
+  "Kayıtlı oturum silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}": "La session enregistrée n'a pas pu être supprimée ({error}) ; le fichier est toujours sur cet ordinateur : {path}",
+  "Güvenlik ayarı bu cihaza kaydedilemedi (depolama dolu ya da kapalı); yalnız bu oturumda geçerli.": "Le réglage de sécurité n'a pas pu être enregistré sur cet appareil (stockage plein ou désactivé) ; il ne vaut que pour cette session.",
+  "Anahtar bu cihaza kaydedilemedi (depolama dolu ya da kapalı).": "La clé n'a pas pu être enregistrée sur cet appareil (stockage plein ou désactivé).",
+  "Kurulu eklentiler okunamadı: {message}": "Les extensions installées n'ont pas pu être lues : {message}",
+  "Bu anahtar zaten listede: {v}": "Cette clé est déjà dans la liste : {v}",
+  "{name} {version} kuruldu": "{name} {version} installé",
+  "izinsiz": "aucune autorisation",
+  "Anahtarlar…": "Clés…",
+  "risk: düşük": "risque : faible",
+  "risk: orta": "risque : moyen",
+  "risk: yüksek": "risque : élevé"
+}

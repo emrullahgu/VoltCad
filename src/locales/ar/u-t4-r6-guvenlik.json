@@ -1,0 +1,16 @@
+{
+  "Anahtar bu tarayıcıda saklanamadı (depolama dolu ya da kapalı); yalnız bu oturum için bellekte tutuluyor.": "تعذّر حفظ المفتاح في هذا المتصفح (التخزين ممتلئ أو معطّل)؛ يبقى في الذاكرة لهذه الجلسة فقط.",
+  "Anahtar kasası okunamadı ({error}); hiçbir şey değiştirilmedi. Yeniden deneyin.": "تعذّرت قراءة خزنة المفاتيح ({error})؛ لم يتغيّر شيء. حاول مرة أخرى.",
+  "Kayıtlı anahtarlar silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}": "تعذّر حذف المفاتيح المحفوظة ({error})؛ لا يزال الملف على هذا الحاسوب: {path}",
+  "Kayıtlı oturum silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}": "تعذّر حذف الجلسة المحفوظة ({error})؛ لا يزال الملف على هذا الحاسوب: {path}",
+  "Güvenlik ayarı bu cihaza kaydedilemedi (depolama dolu ya da kapalı); yalnız bu oturumda geçerli.": "تعذّر حفظ إعداد الأمان على هذا الجهاز (التخزين ممتلئ أو معطّل)؛ يسري على هذه الجلسة فقط.",
+  "Anahtar bu cihaza kaydedilemedi (depolama dolu ya da kapalı).": "تعذّر حفظ المفتاح على هذا الجهاز (التخزين ممتلئ أو معطّل).",
+  "Kurulu eklentiler okunamadı: {message}": "تعذّرت قراءة الإضافات المثبّتة: {message}",
+  "Bu anahtar zaten listede: {v}": "هذا المفتاح موجود في القائمة بالفعل: {v}",
+  "{name} {version} kuruldu": "تم تثبيت {name} {version}",
+  "izinsiz": "بلا أذونات",
+  "Anahtarlar…": "المفاتيح…",
+  "risk: düşük": "الخطورة: منخفضة",
+  "risk: orta": "الخطورة: متوسطة",
+  "risk: yüksek": "الخطورة: عالية"
+}

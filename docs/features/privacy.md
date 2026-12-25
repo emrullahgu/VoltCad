@@ -125,7 +125,7 @@ Satır: `{at, target, origin, method, size, sha256, result, status?, reason?}`. 
 gövde **saklanmaz**. `result`: `sent` (gönderildi), `denied` (rıza yok), `cancelled` (önizlemede vazgeçildi), `blocked` (izin listesi / CSP / ana süreç
 süzgeci), `error` (ağ hatası).
 
-- Saklama süresi varsayılan **90 gün**dür (K-P4). 1–3650 gün arasında ayarlanır. Süresi dolan satırlar her ekleme ve okumada silinir.
+- Saklama süresi varsayılan **90 gün**dür (K-P4). 1–3650 gün arasında ayarlanır. Süresi dolan satırlar her ekleme ve okumada silinir. Alan boş bırakılırsa eski süre korunur, kayıt silinmez.
   Süre kısaltılınca eski satırlar hemen silinir.
 - "Denetim kaydını sil" bütün kaydı onayla siler (saklama ayarı korunur).
 - En çok 5000 satır tutulur.

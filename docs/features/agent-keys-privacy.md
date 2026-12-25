@@ -70,7 +70,7 @@ Ham yoldan verilmiş kapı rızası KVKK kaydı içermez. Gizleyen yol ilk kulla
 - Dosya: `<userData>/agent-keys.json`. Biçim: `{v:1, entries: {sağlayıcı: {origin, auth, at, blob}}}`. `blob` şifreli içeriktir:
   `{v, provider, key, origin, auth}`. Köken ve şema şifrenin içinde de durur. Dosyadaki dış `origin` elle değiştirilse de anahtar
   başka bir kökene bağlanamaz. Başka sağlayıcı adına kopyalanan kayıt çözülmez. Yazım atomiktir (geçici dosya ve yeniden
-  adlandırma), dosya izni 0600'dür. Kasa boşalınca dosya silinir.
+  adlandırma), dosya izni 0600'dür. Kasa boşalınca dosya silinir; silinemezse hata gösterilir. Dosya o an okunamıyorsa kasaya yazılmaz (öbür anahtarlar silinmesin).
 - IPC yöntemleri (`secrets` ad alanı): `status`, `list`, `store`, `remove`, `removeAll`. Hiçbiri anahtarı döndürmez. Anahtarı
   döndüren bir yöntem yoktur.
 - Kullanım: `secrets.cjs` yüklenince `agent.cjs`'in `setKeyResolver` kancasına bağlanır. Ajan isteği anahtarı bellekte bulamazsa

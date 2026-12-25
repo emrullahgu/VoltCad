@@ -1,0 +1,16 @@
+{
+  "Anahtar bu tarayıcıda saklanamadı (depolama dolu ya da kapalı); yalnız bu oturum için bellekte tutuluyor.": "Не удалось сохранить ключ в этом браузере (хранилище заполнено или отключено); он хранится в памяти только в течение этого сеанса.",
+  "Anahtar kasası okunamadı ({error}); hiçbir şey değiştirilmedi. Yeniden deneyin.": "Не удалось прочитать хранилище ключей ({error}); ничего не изменено. Повторите попытку.",
+  "Kayıtlı anahtarlar silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}": "Не удалось удалить сохранённые ключи ({error}); файл всё ещё на этом компьютере: {path}",
+  "Kayıtlı oturum silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}": "Не удалось удалить сохранённый сеанс ({error}); файл всё ещё на этом компьютере: {path}",
+  "Güvenlik ayarı bu cihaza kaydedilemedi (depolama dolu ya da kapalı); yalnız bu oturumda geçerli.": "Не удалось сохранить настройку безопасности на этом устройстве (хранилище заполнено или отключено); она действует только в этом сеансе.",
+  "Anahtar bu cihaza kaydedilemedi (depolama dolu ya da kapalı).": "Не удалось сохранить ключ на этом устройстве (хранилище заполнено или отключено).",
+  "Kurulu eklentiler okunamadı: {message}": "Не удалось прочитать установленные плагины: {message}",
+  "Bu anahtar zaten listede: {v}": "Этот ключ уже есть в списке: {v}",
+  "{name} {version} kuruldu": "{name} {version}: установлено",
+  "izinsiz": "без разрешений",
+  "Anahtarlar…": "Ключи…",
+  "risk: düşük": "риск: низкий",
+  "risk: orta": "риск: средний",
+  "risk: yüksek": "риск: высокий"
+}

@@ -74,10 +74,10 @@ function installPlugin(fs, root, req) {
   try {
     fs.writeFileSync(path.join(tmp, 'manifest.json'), r.manifest);
     fs.writeFileSync(path.join(tmp, r.main), r.code);
-    const old = fs.existsSync(target) ? `${target}.eski-${Date.now()}` : null;
+    const old = fs.existsSync(target) ? path.join(root, `.eski-${r.id}-${Date.now()}`) : null; // '.' ile başlar: silinemeyip kalırsa eklenti olarak listelenmez
     if (old) fs.renameSync(target, old);
     try { fs.renameSync(tmp, target); } catch (err) { if (old) fs.renameSync(old, target); throw err; }
-    if (old) fs.rmSync(old, { recursive: true, force: true });
+    if (old) { try { fs.rmSync(old, { recursive: true, force: true }); } catch { /* yeni sürüm yerinde: kurulum başarılı */ } }
   } catch (err) { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* yok */ } throw err; }
   return target;
 }

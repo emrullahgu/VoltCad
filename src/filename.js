@@ -96,3 +96,9 @@ export function fixLoneCr(buf) {
   for (let i = 0; i < u8.length; i++) out[i] = u8[i] === 13 && u8[i + 1] !== 10 ? 10 : u8[i];
   return buf instanceof ArrayBuffer ? out.buffer : out;
 }
+
+/** Adresteki dosya adı; bozuk % dizisi ('%80 yük.dxf') olduğu gibi kalır (decodeURIComponent hata verip çizimi açtırmazdı) */
+export function urlFileName(url, fallback = 'cizim.dxf') {
+  const s = String(url ?? '').split(/[?#]/)[0].split('/').pop() || fallback;
+  try { return decodeURIComponent(s); } catch { return s; }
+}

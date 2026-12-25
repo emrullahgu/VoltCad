@@ -1,0 +1,16 @@
+{
+  "Anahtar bu tarayıcıda saklanamadı (depolama dolu ya da kapalı); yalnız bu oturum için bellekte tutuluyor.": "No se pudo guardar la clave en este navegador (almacenamiento lleno o desactivado); se conserva en memoria solo durante esta sesión.",
+  "Anahtar kasası okunamadı ({error}); hiçbir şey değiştirilmedi. Yeniden deneyin.": "No se pudo leer el almacén de claves ({error}); no se cambió nada. Inténtelo de nuevo.",
+  "Kayıtlı anahtarlar silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}": "No se pudieron eliminar las claves guardadas ({error}); el archivo sigue en este equipo: {path}",
+  "Kayıtlı oturum silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}": "No se pudo eliminar la sesión guardada ({error}); el archivo sigue en este equipo: {path}",
+  "Güvenlik ayarı bu cihaza kaydedilemedi (depolama dolu ya da kapalı); yalnız bu oturumda geçerli.": "No se pudo guardar el ajuste de seguridad en este dispositivo (almacenamiento lleno o desactivado); solo se aplica a esta sesión.",
+  "Anahtar bu cihaza kaydedilemedi (depolama dolu ya da kapalı).": "No se pudo guardar la clave en este dispositivo (almacenamiento lleno o desactivado).",
+  "Kurulu eklentiler okunamadı: {message}": "No se pudieron leer los complementos instalados: {message}",
+  "Bu anahtar zaten listede: {v}": "Esta clave ya está en la lista: {v}",
+  "{name} {version} kuruldu": "{name} {version} instalado",
+  "izinsiz": "sin permisos",
+  "Anahtarlar…": "Claves…",
+  "risk: düşük": "riesgo: bajo",
+  "risk: orta": "riesgo: medio",
+  "risk: yüksek": "riesgo: alto"
+}

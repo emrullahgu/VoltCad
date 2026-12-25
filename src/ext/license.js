@@ -314,7 +314,7 @@ async function completeWebLogin() {
 
 export async function signOut() {
   try { await getApi()?.signOut(); } catch { /* yerel çıkış */ }
-  await manager.signOut();
+  try { await manager.signOut(); } catch (err) { toast(err?.message || String(err), true); return; } // kayıt silinemedi: yeniden açılışta oturum geri gelirdi
   toast(t('Çıkış yapıldı'));
 }
 async function refreshNow({ auto = false } = {}) {

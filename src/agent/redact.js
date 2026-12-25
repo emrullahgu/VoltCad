@@ -195,7 +195,7 @@ function isPhoneLike(m) {
   const n = m.replace(/\D/g, '').length;
   return n >= 9 && n <= 15;
 }
-const RE_PATH = /(?<=(?:^|[^\p{L}\p{N}])(?:[A-Za-z]:[\\/]{1,2}(?:Users|Documents and Settings|Kullanıcılar)[\\/]{1,2}|\/(?:home|Users)\/))([^\\/:*?"<>|\r\n\s]{1,64})(?=[\\/]|$|\s)/gu;
+const RE_PATH = /(?<=(?:^|[^\p{L}\p{N}])(?:[A-Za-z]:[\\/]{1,2}(?:Users|Documents and Settings|Kullanıcılar)[\\/]{1,2}|\/(?:home|Users)\/))([^\\/:*?"<>|\r\n\s](?:[^\\/:*?"<>|\r\n]{0,62}[^\\/:*?"<>|\r\n\s])?(?=[\\/])|[^\\/:*?"<>|\r\n\s]{1,64}(?=$|\s))/gu; // boşluklu ad ("Users\Ahmet Yılmaz\") bütünüyle
 const NAME_WORD = String.raw`\p{Lu}[\p{L}'’\-]*\.?`;
 const NAME_SEQ = String.raw`${NAME_WORD}(?:[ \t]+${NAME_WORD}){0,3}`;
 const HONORIFIC = String.raw`(?:(?:Elk|Mak|İnş|Ins|Elektrik|Makine|İnşaat|Jeoloji|Harita|Çevre)\.?[ \t]*(?:Yük\.?[ \t]*)?Müh\.|Yük\.[ \t]*Müh\.|Müh\.|Mühendis|Mim\.|Yük\.[ \t]*Mim\.|Mimar|Tekn\.|Tekniker|Dr\.|Doç\.|Prof\.|Av\.|Sn\.|Sayın|Bay|Bayan|Mr\.|Mrs\.|Ms\.|Eng\.)`;
@@ -418,7 +418,8 @@ export function createRedactor(settings = {}) {
 
 function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 function buildCustomRe(list) {
-  const terms = (list || []).filter((x) => x && x.length >= 2).sort((a, b) => b.length - a.length).map((x) => escapeRe(x).replace(/\s+/g, '\\s+'));
+  // 'i' bayrağı ı/I ve i/İ çiftlerini eşlemez: "Işık" listedeyken antetteki "IŞIK" açık giderdi
+  const terms = (list || []).filter((x) => x && x.length >= 2).sort((a, b) => b.length - a.length).map((x) => escapeRe(x).replace(/[iıİI]̇?/g, '[iıİI]\\u0307?').replace(/\s+/g, '\\s+'));
   if (!terms.length) return null;
   return new RegExp(`(?<![\\p{L}\\p{N}])(?:${terms.join('|')})(?![\\p{L}\\p{N}])`, 'giu');
 }

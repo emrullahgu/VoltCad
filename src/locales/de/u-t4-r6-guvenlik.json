@@ -1,0 +1,16 @@
+{
+  "Anahtar bu tarayıcıda saklanamadı (depolama dolu ya da kapalı); yalnız bu oturum için bellekte tutuluyor.": "Der Schlüssel konnte in diesem Browser nicht gespeichert werden (Speicher voll oder deaktiviert); er bleibt nur für diese Sitzung im Arbeitsspeicher.",
+  "Anahtar kasası okunamadı ({error}); hiçbir şey değiştirilmedi. Yeniden deneyin.": "Der Schlüsseltresor konnte nicht gelesen werden ({error}); nichts wurde geändert. Versuchen Sie es erneut.",
+  "Kayıtlı anahtarlar silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}": "Die gespeicherten Schlüssel konnten nicht gelöscht werden ({error}); die Datei ist noch auf diesem Computer: {path}",
+  "Kayıtlı oturum silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}": "Die gespeicherte Anmeldung konnte nicht gelöscht werden ({error}); die Datei ist noch auf diesem Computer: {path}",
+  "Güvenlik ayarı bu cihaza kaydedilemedi (depolama dolu ya da kapalı); yalnız bu oturumda geçerli.": "Die Sicherheitseinstellung konnte auf diesem Gerät nicht gespeichert werden (Speicher voll oder deaktiviert); sie gilt nur für diese Sitzung.",
+  "Anahtar bu cihaza kaydedilemedi (depolama dolu ya da kapalı).": "Der Schlüssel konnte auf diesem Gerät nicht gespeichert werden (Speicher voll oder deaktiviert).",
+  "Kurulu eklentiler okunamadı: {message}": "Die installierten Plugins konnten nicht gelesen werden: {message}",
+  "Bu anahtar zaten listede: {v}": "Dieser Schlüssel ist bereits in der Liste: {v}",
+  "{name} {version} kuruldu": "{name} {version} installiert",
+  "izinsiz": "keine Berechtigungen",
+  "Anahtarlar…": "Schlüssel…",
+  "risk: düşük": "Risiko: niedrig",
+  "risk: orta": "Risiko: mittel",
+  "risk: yüksek": "Risiko: hoch"
+}

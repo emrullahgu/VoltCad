@@ -77,7 +77,7 @@ function createLicenseVault({ safeStorage, dir, fs = nodeFs, platform = process.
     } catch { return { data: null }; }
   }
 
-  function clear() { const p = file(CACHE_FILE); try { if (p) fs.unlinkSync(p); } catch { /* yok */ } return { cleared: true }; }
+  function clear() { const p = file(CACHE_FILE); try { if (p) fs.unlinkSync(p); } catch (x) { if (x && x.code !== 'ENOENT') throw err('IO', t('Kayıtlı oturum silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}', { error: x.code || x.message, path: p })); } return { cleared: true }; }
 
   let sessionId = null; // dosya okunamıyor / yazılamıyorsa oturum boyunca aynı kimlik (her çağrı yeni cihaz sayılmasın)
   function deviceId() {

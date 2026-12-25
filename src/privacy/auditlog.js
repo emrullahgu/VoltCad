@@ -7,6 +7,7 @@
 //
 // Depo: {get(): object|null, set(object)} (ör. localStorage JSON sarmalayıcı); verilmezse bellekte tutulur.
 import { csvGuard } from '../csvout.js';
+import { sayi } from '../karar.js';
 
 export const DEFAULT_RETENTION_DAYS = 90;
 export const MIN_RETENTION_DAYS = 1;
@@ -79,8 +80,8 @@ export function createAuditLog({ storage = null, now = () => Date.now() } = {}) 
     /** Bütün kaydı sil (saklama süresi ayarı korunur) */
     clear() { const st = read(); write({ retentionDays: st.retentionDays, entries: [] }); fire(); },
     retentionDays: () => read().retentionDays,
-    /** Saklama süresini değiştir; kısaltılırsa eski satırlar hemen silinir */
-    setRetentionDays(days) { const st = read(); st.retentionDays = normRetention(days); write(cut(st)); fire(); return st.retentionDays; },
+    /** Saklama süresini değiştir; kısaltılırsa eski satırlar hemen silinir. Boş / sayı olmayan değer süreyi değiştirmez (0 sayılıp kaydı silmez) */
+    setRetentionDays(days) { const st = read(); if (sayi(days) == null) return st.retentionDays; st.retentionDays = normRetention(days); write(cut(st)); fire(); return st.retentionDays; },
     /** CSV dışa aktarma (kişinin kendi kaydı; içerik yok) */
     toCsv() {
       const rows = [['at', 'target', 'origin', 'method', 'size', 'sha256', 'result', 'status']];

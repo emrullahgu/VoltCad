@@ -67,7 +67,7 @@ import { spaceSubmits, F_KEYS, exclusiveOrthoPolar } from './cmdkeys.js'; // Ü1
 import { POLAR_INCS, parseAddAng } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
 import { loadPgp } from './cmdline/pgp.js'; // Ü1.3: acad.pgp takma adları (ALIASEDIT: src/ext/pgpedit.js)
-import { nfc, extOf, safeFileName, normalizeEol, nameKey } from './filename.js';
+import { urlFileName, nfc, extOf, safeFileName, normalizeEol, nameKey } from './filename.js';
 import { pathKey as fileKey } from './tabs/model.js';
 import { serialQueue } from './openqueue.js';
 import { installShortcutLabels } from './ui/shortcut-labels.js';
@@ -766,7 +766,7 @@ const qFile = import.meta.env.VOLTCAD_VIEWER ? null : new URLSearchParams(locati
 if (qFile && /^https:\/\//i.test(qFile)) {
   busy(true, t('Dosya indiriliyor…'));
   fetch(qFile).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
-    .then((buf) => openBuffer(decodeURIComponent(qFile.split('/').pop().split('?')[0]), buf))
+    .then((buf) => openBuffer(urlFileName(qFile), buf))
     .catch((err) => { busy(false); toast(t('Uzak dosya açılamadı: {msg}', { msg: err.message }), true); });
 }
 

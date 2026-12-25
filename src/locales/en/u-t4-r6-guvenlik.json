@@ -1,0 +1,16 @@
+{
+  "Anahtar bu tarayıcıda saklanamadı (depolama dolu ya da kapalı); yalnız bu oturum için bellekte tutuluyor.": "The key could not be stored in this browser (storage is full or disabled); it is kept in memory for this session only.",
+  "Anahtar kasası okunamadı ({error}); hiçbir şey değiştirilmedi. Yeniden deneyin.": "The key vault could not be read ({error}); nothing was changed. Try again.",
+  "Kayıtlı anahtarlar silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}": "The stored keys could not be deleted ({error}); the file is still on this computer: {path}",
+  "Kayıtlı oturum silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}": "The stored sign-in could not be deleted ({error}); the file is still on this computer: {path}",
+  "Güvenlik ayarı bu cihaza kaydedilemedi (depolama dolu ya da kapalı); yalnız bu oturumda geçerli.": "The security setting could not be saved on this device (storage is full or disabled); it applies to this session only.",
+  "Anahtar bu cihaza kaydedilemedi (depolama dolu ya da kapalı).": "The key could not be saved on this device (storage is full or disabled).",
+  "Kurulu eklentiler okunamadı: {message}": "The installed plugins could not be read: {message}",
+  "Bu anahtar zaten listede: {v}": "This key is already in the list: {v}",
+  "{name} {version} kuruldu": "{name} {version} installed",
+  "izinsiz": "no permissions",
+  "Anahtarlar…": "Keys…",
+  "risk: düşük": "risk: low",
+  "risk: orta": "risk: medium",
+  "risk: yüksek": "risk: high"
+}

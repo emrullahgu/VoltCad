@@ -10,6 +10,8 @@
 //             CryptoKey olarak IndexedDB'de durur. SINIR: aynı kökende çalışan betik (XSS) ya da tarayıcı profilini ele
 //             geçiren biri çözebilir; bu yüzden önerilmez ve varsayılan kapalıdır (plan §4).
 
+import { t } from '../i18n.js';
+
 /** Masaüstü kasa durumundan arayüz kararı. status: secrets.status yanıtı ya da null (web). */
 export function persistPolicy({ desktop = false, status = null, webOptIn = false } = {}) {
   if (desktop) {
@@ -86,6 +88,7 @@ export function createKeySync({ list, removePersisted, bindingOf, isSet = () => 
   };
 }
 
+const NOT_STORED = () => t('Anahtar bu tarayıcıda saklanamadı (depolama dolu ya da kapalı); yalnız bu oturum için bellekte tutuluyor.');
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 const b64 = (u8) => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s); };
@@ -117,7 +120,11 @@ export function createWebKeyVault({ storage, keyStore, subtle = globalThis.crypt
   return {
     enabled: () => read().enabled === true,
     /** Kullanıcı açıkça "bu tarayıcıda hatırla" dedi */
-    async enable() { const s = read(); s.enabled = true; write(s); await getKey(true); },
+    async enable() {
+      const s = read(); s.enabled = true; write(s);
+      if (!read().enabled) throw Object.assign(new Error(NOT_STORED()), { code: 'STORAGE' });
+      await getKey(true);
+    },
     /** Kapat: bütün şifreli kayıtlar ve şifre anahtarı silinir */
     async disable() { write({ v: 1, enabled: false, entries: {} }); cryptoKey = null; try { await keyStore.clear(); } catch { /* yok */ } },
     async put(id, key, { origin = '', auth = '' } = {}) {
@@ -132,6 +139,8 @@ export function createWebKeyVault({ storage, keyStore, subtle = globalThis.crypt
       const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(String(id)) }, ck, pt));
       s.entries = { ...(s.entries || {}), [id]: { origin: String(origin), auth: String(auth), iv: b64(iv), ct: b64(ct), at: now() } };
       write(s);
+      // depolama yazımı sessizce düşebilir: saklanmadıysa söylenir, eski anahtar da kalmaz (yeniden açılışta geri gelmesin)
+      if (read().entries?.[id]?.ct !== s.entries[id].ct) { this.remove(id); throw Object.assign(new Error(NOT_STORED()), { code: 'STORAGE' }); }
     },
     /** Çözülmüş kayıt {key, origin, auth} ya da null (kapalı / yok / bozuk / başka kimliğe ait) */
     async take(id) {

@@ -60,11 +60,16 @@ function createVault({ safeStorage, file, fs = nodeFs, platform = process.platfo
     return { available, backend, platform, persistent: !reason, reason, stored: list().length };
   }
 
-  function readFile() {
+  /** strict (yazmadan önce): dosya var ama okunamıyorsa hata; boş sayılıp üzerine yazılsaydı öbür anahtarlar silinirdi */
+  function readFile(strict = false) {
     const p = filePath();
     if (!p) return { v: 1, entries: {} };
+    let text = '';
+    try { text = fs.readFileSync(p, 'utf8'); } catch (x) {
+      if (strict && x && x.code && x.code !== 'ENOENT') throw err('IO', t('Anahtar kasası okunamadı ({error}); hiçbir şey değiştirilmedi. Yeniden deneyin.', { error: x.code }));
+    }
     try {
-      const j = JSON.parse(fs.readFileSync(p, 'utf8'));
+      const j = JSON.parse(text);
       if (j && j.v === 1 && j.entries && typeof j.entries === 'object' && !Array.isArray(j.entries)) return j;
     } catch { /* yok ya da bozuk */ }
     return { v: 1, entries: {} };
@@ -73,7 +78,7 @@ function createVault({ safeStorage, file, fs = nodeFs, platform = process.platfo
     const p = filePath();
     if (!p) throw err('NO_PATH', t('Anahtar kasası dosya yolu yok'));
     const ids = Object.keys(data.entries || {});
-    if (!ids.length) { try { fs.unlinkSync(p); } catch { /* zaten yok */ } return; }
+    if (!ids.length) { try { fs.unlinkSync(p); } catch (x) { if (x && x.code !== 'ENOENT') throw err('IO', t('Kayıtlı anahtarlar silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}', { error: x.code || x.message, path: p })); } return; }
     try { fs.mkdirSync(path.dirname(p), { recursive: true }); } catch { /* var */ }
     const tmp = `${p}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(data), { encoding: 'utf8', mode: 0o600 });
@@ -100,7 +105,7 @@ function createVault({ safeStorage, file, fs = nodeFs, platform = process.platfo
     const plain = JSON.stringify({ v: 1, provider, key: k, origin: b.origin, auth: b.auth });
     const buf = await safeStorage.encryptStringAsync(plain);
     const blob = Buffer.from(buf).toString('base64');
-    const d = readFile();
+    const d = readFile(true);
     d.entries = { ...d.entries, [provider]: { origin: b.origin, auth: b.auth, at: now(), blob } };
     writeFile(d);
     cache.set(provider, { key: k, origin: b.origin, auth: b.auth });
@@ -140,7 +145,7 @@ function createVault({ safeStorage, file, fs = nodeFs, platform = process.platfo
 
   function remove(provider) {
     cache.delete(provider);
-    const d = readFile();
+    const d = readFile(true);
     if (!d.entries[provider]) return { removed: false };
     const e = { ...d.entries };
     delete e[provider];

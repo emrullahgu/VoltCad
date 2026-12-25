@@ -1,0 +1,16 @@
+{
+  "Anahtar bu tarayıcıda saklanamadı (depolama dolu ya da kapalı); yalnız bu oturum için bellekte tutuluyor.": "无法在此浏览器中保存密钥(存储已满或已禁用);仅在本次会话的内存中保留。",
+  "Anahtar kasası okunamadı ({error}); hiçbir şey değiştirilmedi. Yeniden deneyin.": "无法读取密钥库({error});未做任何更改。请重试。",
+  "Kayıtlı anahtarlar silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}": "无法删除已保存的密钥({error});文件仍在此计算机上:{path}",
+  "Kayıtlı oturum silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}": "无法删除已保存的登录会话({error});文件仍在此计算机上:{path}",
+  "Güvenlik ayarı bu cihaza kaydedilemedi (depolama dolu ya da kapalı); yalnız bu oturumda geçerli.": "无法在此设备上保存安全设置(存储已满或已禁用);仅对本次会话有效。",
+  "Anahtar bu cihaza kaydedilemedi (depolama dolu ya da kapalı).": "无法在此设备上保存密钥(存储已满或已禁用)。",
+  "Kurulu eklentiler okunamadı: {message}": "无法读取已安装的插件:{message}",
+  "Bu anahtar zaten listede: {v}": "此密钥已在列表中:{v}",
+  "{name} {version} kuruldu": "已安装 {name} {version}",
+  "izinsiz": "无权限",
+  "Anahtarlar…": "密钥…",
+  "risk: düşük": "风险:低",
+  "risk: orta": "风险:中",
+  "risk: yüksek": "风险:高"
+}

@@ -234,7 +234,8 @@ export function previewText(bytes, max = 4000) {
   const b = toBytes(bytes);
   if (!b.length) return '';
   try {
-    const s = new TextDecoder('utf-8', { fatal: true }).decode(b.subarray(0, Math.min(b.length, max * 4)));
+    // stream: kesilen yerde bölünen çok baytlı harf (ş, ı, 漢) hata sayılmaz; yoksa bütün metin onaltılık dökülürdü
+    const s = new TextDecoder('utf-8', { fatal: true }).decode(b.subarray(0, Math.min(b.length, max * 4)), { stream: b.length > max * 4 });
     return s.length > max ? s.slice(0, max) + '…' : s;
   } catch {
     const n = Math.min(b.length, 512);

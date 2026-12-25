@@ -1,0 +1,16 @@
+{
+  "Anahtar bu tarayıcıda saklanamadı (depolama dolu ya da kapalı); yalnız bu oturum için bellekte tutuluyor.": "이 브라우저에 키를 저장할 수 없습니다(저장소가 가득 찼거나 비활성화됨). 이 세션 동안만 메모리에 유지됩니다.",
+  "Anahtar kasası okunamadı ({error}); hiçbir şey değiştirilmedi. Yeniden deneyin.": "키 보관소를 읽을 수 없습니다({error}). 변경된 내용이 없습니다. 다시 시도하십시오.",
+  "Kayıtlı anahtarlar silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}": "저장된 키를 삭제할 수 없습니다({error}). 파일이 아직 이 컴퓨터에 있습니다: {path}",
+  "Kayıtlı oturum silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}": "저장된 로그인 세션을 삭제할 수 없습니다({error}). 파일이 아직 이 컴퓨터에 있습니다: {path}",
+  "Güvenlik ayarı bu cihaza kaydedilemedi (depolama dolu ya da kapalı); yalnız bu oturumda geçerli.": "이 장치에 보안 설정을 저장할 수 없습니다(저장소가 가득 찼거나 비활성화됨). 이 세션에만 적용됩니다.",
+  "Anahtar bu cihaza kaydedilemedi (depolama dolu ya da kapalı).": "이 장치에 키를 저장할 수 없습니다(저장소가 가득 찼거나 비활성화됨).",
+  "Kurulu eklentiler okunamadı: {message}": "설치된 플러그인을 읽을 수 없습니다: {message}",
+  "Bu anahtar zaten listede: {v}": "이 키는 이미 목록에 있습니다: {v}",
+  "{name} {version} kuruldu": "{name} {version} 설치됨",
+  "izinsiz": "권한 없음",
+  "Anahtarlar…": "키…",
+  "risk: düşük": "위험: 낮음",
+  "risk: orta": "위험: 중간",
+  "risk: yüksek": "위험: 높음"
+}

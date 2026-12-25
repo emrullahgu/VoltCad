@@ -1,0 +1,16 @@
+{
+  "Anahtar bu tarayıcıda saklanamadı (depolama dolu ya da kapalı); yalnız bu oturum için bellekte tutuluyor.": "このブラウザーにキーを保存できませんでした(ストレージが満杯または無効)。このセッション中のみメモリに保持されます。",
+  "Anahtar kasası okunamadı ({error}); hiçbir şey değiştirilmedi. Yeniden deneyin.": "キー保管庫を読み取れませんでした({error})。何も変更されていません。もう一度お試しください。",
+  "Kayıtlı anahtarlar silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}": "保存済みのキーを削除できませんでした({error})。ファイルはまだこのコンピューターにあります: {path}",
+  "Kayıtlı oturum silinemedi ({error}); dosya hâlâ bu bilgisayarda: {path}": "保存済みのサインイン情報を削除できませんでした({error})。ファイルはまだこのコンピューターにあります: {path}",
+  "Güvenlik ayarı bu cihaza kaydedilemedi (depolama dolu ya da kapalı); yalnız bu oturumda geçerli.": "このデバイスにセキュリティ設定を保存できませんでした(ストレージが満杯または無効)。このセッションでのみ有効です。",
+  "Anahtar bu cihaza kaydedilemedi (depolama dolu ya da kapalı).": "このデバイスにキーを保存できませんでした(ストレージが満杯または無効)。",
+  "Kurulu eklentiler okunamadı: {message}": "インストール済みのプラグインを読み取れませんでした: {message}",
+  "Bu anahtar zaten listede: {v}": "このキーは既にリストにあります: {v}",
+  "{name} {version} kuruldu": "{name} {version} をインストールしました",
+  "izinsiz": "権限なし",
+  "Anahtarlar…": "キー…",
+  "risk: düşük": "リスク: 低",
+  "risk: orta": "リスク: 中",
+  "risk: yüksek": "リスク: 高"
+}

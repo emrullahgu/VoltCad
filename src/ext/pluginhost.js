@@ -37,13 +37,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------------------------------------------------------------- kalıcı ayarlar (yalnız bu cihaz)
 function readJson(key, def) { try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v ?? def; } catch { return def; } }
-function writeJson(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* depolama kapalı */ } }
+function writeJson(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch { return false; /* depolama kapalı / dolu */ } }
 const sec0 = readJson(KEY_SEC, {});
 const SEC = {
   secureload: (() => { try { return P.normSecureload(sec0.secureload ?? 1); } catch { return 1; } })(),
   trustedPaths: typeof sec0.trustedPaths === 'string' ? sec0.trustedPaths : '',
 };
-const saveSec = () => writeJson(KEY_SEC, SEC);
+const saveSec = () => { if (!writeJson(KEY_SEC, SEC)) toast(t('Güvenlik ayarı bu cihaza kaydedilemedi (depolama dolu ya da kapalı); yalnız bu oturumda geçerli.'), true); };
 const pluginState = () => readJson(KEY_STATE, {});
 function patchState(id, patch) { const s = pluginState(); s[id] = { ...(s[id] || { enabled: true }), ...patch }; writeJson(KEY_STATE, s); }
 function dropState(id) { const s = pluginState(); delete s[id]; writeJson(KEY_STATE, s); }
@@ -111,7 +111,7 @@ const btn = (label, onclick, cls = 'btn') => H().h('button', { class: cls, type:
 const add = (f, ...kids) => f.append(...kids.flat().filter((x) => x != null && x !== false));
 /** id → kayıt: {id, raw, code, manifest, check, source, hash, sig, decision, status, error, grants, worker, ch, panels, cmdNames, log} */
 const RT = new Map();
-let rootPath = null, scanned = false, changeSub = null, discoverOverride = null;
+let rootPath = null, scanned = false, scanError = '', changeSub = null, discoverOverride = null;
 const STATUS = { running: t('çalışıyor'), stopped: t('durduruldu'), disabled: t('devre dışı'), blocked: t('engellendi'), pending: t('onay bekliyor'), invalid: t('hatalı'), error: t('hata'), starting: t('başlatılıyor'), unresponsive: t('yanıt vermiyor') };
 
 async function verifiers() {
@@ -138,8 +138,7 @@ async function discover() {
       out.push(rec);
     }
   } else {
-    let list = [];
-    try { list = await DB.all(); } catch (err) { console.warn('Eklenti deposu açılamadı', err); }
+    const list = await DB.all(); // okunamazsa hata refresh'e gider: "kurulu eklenti yok" denmez, çalışanlar durdurulmaz
     for (const p of list || []) out.push({ source: { kind: 'idb', file: p.fileName || '' }, raw: p.manifest, code: p.code || '', loadError: null });
   }
   return out;
@@ -147,7 +146,8 @@ async function discover() {
 
 /** Kaynakları tara, doğrula, güven kararını ver; gerekirse onay sor ve başlat */
 async function refresh({ ask = true } = {}) {
-  const found = await discover();
+  let found;
+  try { found = await discover(); scanError = ''; } catch (err) { scanError = t('Kurulu eklentiler okunamadı: {message}', { message: err?.message || String(err) }); throw new Error(scanError); }
   const keys = trustedKeys(), vf = await verifiers();
   const seen = new Set();
   const tp = P.parseTrustedPaths(SEC.trustedPaths);
@@ -305,8 +305,8 @@ function handlersFor(e) {
     'ui.panel': ([spec]) => { e.panels.set(spec.id, { ...spec, values: {} }); renderTab(true); return true; },
     'ui.closePanel': ([id]) => { e.panels.delete(id); renderTab(); return true; },
     'ui.toast': ([s, err]) => { toast(`${m.name}: ${s}`, err); return true; },
-    'files.open': ([o]) => queued(() => fileOpenDialog(e, isObj(o) ? o : {})),
-    'files.save': ([name, data, mime]) => queued(() => fileSaveDialog(e, name, data, mime)),
+    'files.open': ([o]) => fileOpenDialog(e, isObj(o) ? o : {}),
+    'files.save': ([name, data, mime]) => fileSaveDialog(e, name, data, mime),
     'storage.get': async ([k]) => { const s = (await DB.getData(m.id)) || {}; return Object.prototype.hasOwnProperty.call(s, k) ? JSON.parse(s[k]) : null; },
     'storage.set': async ([k, v]) => { const s = (await DB.getData(m.id)) || {}; await DB.setData(m.id, P.storageSet(s, k, v)); return true; },
     'storage.remove': async ([k]) => { const s = { ...((await DB.getData(m.id)) || {}) }; delete s[k]; await DB.setData(m.id, s); return true; },
@@ -338,27 +338,28 @@ function handlersFor(e) {
 function fileOpenDialog(e, o) {
   const exts = (Array.isArray(o.accept) ? o.accept : []).map((x) => String(x).replace(/^\./, '').toLowerCase()).filter((x) => /^[a-z0-9]{1,8}$/.test(x)).slice(0, 10);
   const H0 = H();
-  return H0.openDlg((f, resolve, close) => {
-    const pick = async () => {
-      close();
-      try {
-        let name, bytes;
-        const D = desktop();
-        if (D) { const r = await D.openFile(exts.length ? [{ name: t('Dosya'), extensions: exts }] : undefined); if (!r) return resolve(null); name = r.name; bytes = new Uint8Array(r.data); }
-        else {
-          const file = await new Promise((res) => { const i = H0.h('input', { type: 'file', accept: exts.map((x) => '.' + x).join(',') }); i.onchange = () => res(i.files[0] || null); i.click(); });
-          if (!file) return resolve(null);
-          name = file.name; bytes = new Uint8Array(await file.arrayBuffer());
-        }
-        if (bytes.length > 16 * 1048576) { toast(t('Dosya çok büyük (en çok 16 MB)'), true); return resolve(null); }
-        logLine(e, t('Dosya verildi: {name}', { name }));
-        resolve(o.binary ? { name, base64: P.bytesToBase64(bytes) } : { name, text: P.decodeUtf8(bytes) });
-      } catch (err) { toast(t('Dosya okunamadı: {message}', { message: err.message }), true); resolve(null); }
-    };
+  // Dosya, pencere KAPANDIKTAN sonra seçilir: close() pencerenin yanıtını null yapar, sonradan verilen yanıt yok sayılırdı.
+  // Seçim diyalog sırasının dışındadır: yanıtlanmayan dosya penceresi LISP / izin sorularını bekletmesin
+  const pick = async () => {
+    try {
+      let name, bytes;
+      const D = desktop();
+      if (D) { const r = await D.openFile(exts.length ? [{ name: t('Dosya'), extensions: exts }] : undefined); if (!r) return null; name = r.name; bytes = new Uint8Array(r.data); }
+      else {
+        const file = await new Promise((res) => { const i = H0.h('input', { type: 'file', accept: exts.map((x) => '.' + x).join(',') }); i.onchange = () => res(i.files[0] || null); i.oncancel = () => res(null); i.click(); });
+        if (!file) return null;
+        name = file.name; bytes = new Uint8Array(await file.arrayBuffer());
+      }
+      if (bytes.length > 16 * 1048576) { toast(t('Dosya çok büyük (en çok 16 MB)'), true); return null; }
+      logLine(e, t('Dosya verildi: {name}', { name }));
+      return o.binary ? { name, base64: P.bytesToBase64(bytes) } : { name, text: P.decodeUtf8(bytes) };
+    } catch (err) { toast(t('Dosya okunamadı: {message}', { message: err.message }), true); return null; }
+  };
+  return queued(() => H0.openDlg((f, resolve, close) => {
     add(f, H0.h('h2', {}, t('{name} bir dosya istiyor', { name: e.manifest.name })),
       H0.h('p', { class: 'muted' }, t('Seçeceğiniz dosyanın içeriği eklentiye verilecek{v}. Başka dosyalara erişemez.', { v: exts.length ? ` (${exts.map((x) => '.' + x).join(', ')})` : '' })),
-      H0.h('div', { class: 'actions' }, btn(t('Vazgeç'), () => { resolve(null); close(); }), btn(t('Dosya seç…'), pick, 'btn primary')));
-  });
+      H0.h('div', { class: 'actions' }, btn(t('Vazgeç'), () => { resolve(null); close(); }), btn(t('Dosya seç…'), () => { resolve(true); close(); }, 'btn primary')));
+  })).then((ok) => (ok ? pick() : null));
 }
 
 function fileSaveDialog(e, name0, data, mime) {
@@ -370,17 +371,18 @@ function fileSaveDialog(e, name0, data, mime) {
   else if (isObj(data) && typeof data.base64 === 'string') payload = P.base64ToBytes(data.base64);
   else return Promise.reject(new Error(t('Veri metin ya da {base64} olmalı')));
   if ((payload.length || 0) > 32 * 1048576) return Promise.reject(new Error(t('Dosya çok büyük')));
-  return H0.openDlg((f, resolve, close) => {
+  return queued(() => H0.openDlg((f, resolve, close) => {
     add(f, H0.h('h2', {}, t('{name} bir dosya kaydetmek istiyor', { name: e.manifest.name })),
       H0.h('p', { class: 'muted' }, t('Dosya: {name} ({v} KB). Konumu siz seçersiniz.', { name, v: Math.ceil((payload.length || 0) / 1024) })),
-      H0.h('div', { class: 'actions' }, btn(t('Vazgeç'), () => { resolve(false); close(); }), btn(t('Kaydet…'), async () => {
-        close();
-        try { const ext = name.split('.').pop(); const r = await H0.saveBlob(name, payload, typeof mime === 'string' && /^[a-z]+\/[a-z0-9.+-]+$/i.test(mime) ? mime : 'text/plain', [{ name: ext.toUpperCase(), extensions: [ext] }]); logLine(e, t('Dosya kaydedildi: {name}', { name })); resolve(!!r); } catch (err) { toast(err.message, true); resolve(false); }
-      }, 'btn primary')));
-  }).then((v) => !!v);
+      H0.h('div', { class: 'actions' }, btn(t('Vazgeç'), () => { resolve(false); close(); }), btn(t('Kaydet…'), () => { resolve(true); close(); }, 'btn primary')));
+  })).then(async (ok) => {
+    if (!ok) return false;
+    try { const ext = name.split('.').pop(); const r = await H0.saveBlob(name, payload, typeof mime === 'string' && /^[a-z]+\/[a-z0-9.+-]+$/i.test(mime) ? mime : 'text/plain', [{ name: ext.toUpperCase(), extensions: [ext] }]); if (r) logLine(e, t('Dosya kaydedildi: {name}', { name })); return !!r; } catch (err) { toast(err.message, true); return false; }
+  });
 }
 
 // ---------------------------------------------------------------- onay diyaloğu
+const RISK_TEXT = { yüksek: t('risk: yüksek'), orta: t('risk: orta'), düşük: t('risk: düşük') };
 const RISK_CLS = { yüksek: 'color:var(--danger,#d64545);font-weight:600', orta: 'color:var(--accent2,#d9a400)', düşük: 'opacity:.8' };
 function srcText(e) { return e.source.kind === 'folder' ? t('Klasör: {path}', { path: e.source.path }) : t('Tarayıcı deposu{v}', { v: e.source.file ? t(' (dosya: {file})', { file: e.source.file }) : '' }); }
 function sigText(e) { const s = e.sig || { status: 'none' }; return `${P.SIG_TEXT[s.status] || s.status}${s.fingerprint ? t(' · parmak izi {fingerprint}', { fingerprint: s.fingerprint }) : ''}${s.keyName ? ` · ${s.keyName}` : ''}`; }
@@ -400,7 +402,7 @@ function consentDialog(e) {
       // "her seferinde sor" (Dalga 4D): izin verilir ama her çağrıdan önce önizlemeyle sorulur
       const askCb = SP.ASKABLE.includes(p) ? h('input', { type: 'checkbox', checked: prevAsk.has(p) }) : null;
       const netNote = p === 'network' ? h('span', { class: 'muted' }, h('br'), t('Her istek gönderilmeden önce çıkış kapısı önizlemesiyle sorulur; Eklenti yöneticisinden ağ erişimini tümüyle kapatabilirsiniz.')) : null;
-      return { p, cb, askCb, el: h('label', { style: 'display:flex;gap:6px;align-items:flex-start;margin:3px 0' }, cb, h('span', {}, h('b', {}, P0.label), ` (${p}) `, h('span', { style: RISK_CLS[P0.risk] || '' }, `risk: ${P0.risk}`), h('br'), h('span', { class: 'muted' }, P0.desc + extra),
+      return { p, cb, askCb, el: h('label', { style: 'display:flex;gap:6px;align-items:flex-start;margin:3px 0' }, cb, h('span', {}, h('b', {}, P0.label), ` (${p}) `, h('span', { style: RISK_CLS[P0.risk] || '' }, RISK_TEXT[P0.risk] || P0.risk), h('br'), h('span', { class: 'muted' }, P0.desc + extra),
         reason ? h('span', {}, h('br'), h('i', {}, t('Yayımcının gerekçesi: {reason}', { reason }))) : null,
         askCb ? h('span', { style: 'display:flex;gap:6px;margin-top:2px' }, askCb, t('Her seferinde sor (her değişiklikten önce özetini gösterip onayınızı ister)')) : null, netNote)) };
     });
@@ -531,7 +533,7 @@ async function netLogDialog(pluginId = null) {
 async function pickPackage() {
   const D = desktop(), H0 = H();
   if (D) { const r = await D.openFile([{ name: t('VoltCAD eklentisi'), extensions: ['vcplugin', 'zip', 'js'] }]); return r ? { name: r.name, data: new Uint8Array(r.data) } : null; }
-  const file = await new Promise((res) => { const i = H0.h('input', { type: 'file', accept: '.vcplugin,.zip,.js' }); i.onchange = () => res(i.files[0] || null); i.click(); });
+  const file = await new Promise((res) => { const i = H0.h('input', { type: 'file', accept: '.vcplugin,.zip,.js' }); i.onchange = () => res(i.files[0] || null); i.oncancel = () => res(null); i.click(); });
   return file ? { name: file.name, data: new Uint8Array(await file.arrayBuffer()) } : null;
 }
 
@@ -548,7 +550,7 @@ export async function installPackage(name, data) {
     if (RT.has(v.manifest.id) && !(await confirmQ(t('Eklentiyi güncelle'), t('{id} zaten kurulu. {version} sürümüyle değiştirilsin mi?', { id: v.manifest.id, version: v.manifest.version }), t('Güncelle')))) return false;
     try { await DB.put({ id: v.manifest.id, manifest: pkg.manifest, code: pkg.code, fileName: String(name || '').slice(0, 120), installedAt: Date.now() }); } catch (err) { toast(t('Eklenti saklanamadı: {message}', { message: err.message }), true); return false; }
   }
-  toast(`${v.manifest.name} ${v.manifest.version} kuruldu`);
+  toast(t('{name} {version} kuruldu', { name: v.manifest.name, version: v.manifest.version }));
   if (v.warnings.length) console.warn('Eklenti manifest uyarıları:', v.warnings);
   await refresh();
   const ie = RT.get(v.manifest.id);
@@ -563,7 +565,7 @@ async function removePlugin(e) {
     if (!r?.ok) { if (!r?.canceled) toast(t('Kaldırılamadı: {error}', { error: r?.error || '' }), true); return false; }
   } else {
     if (!(await confirmQ(t('Eklentiyi kaldır'), t('"{name}" kaldırılsın mı? Eklentinin kendi deposundaki veriler de silinir.', { name: e.manifest?.name || e.id }), t('Kaldır')))) return false;
-    try { await DB.del(e.id); } catch { /* yok */ }
+    try { await DB.del(e.id); } catch (err) { toast(t('Kaldırılamadı: {error}', { error: err?.message || String(err) }), true); return false; } // depoda kaldı: yeniden açılışta geri gelirdi
   }
   stop(e);
   RT.delete(e.id);
@@ -576,7 +578,7 @@ async function removePlugin(e) {
 
 // ---------------------------------------------------------------- eklenti yöneticisi (APPLOAD benzeri)
 async function managerDialog() {
-  if (!scanned) await refresh();
+  if (!scanned) { try { await refresh(); } catch (err) { console.warn('Eklentiler', err); } } // neden pencerede yazılır
   const { h } = H(); const openDlg = openQ;
   const D = desktop();
   let again = null;
@@ -586,7 +588,7 @@ async function managerDialog() {
       const m = e.manifest;
       const st = pluginState()[e.id] || {};
       const en = h('input', { type: 'checkbox', checked: st.enabled !== false, disabled: !m, title: t('Etkin'), onchange: (ev) => { again = async () => { patchState(e.id, { enabled: ev.target.checked }); await evaluate(e, { ask: true }); }; resolve(null); close(); } });
-      const perms = e.worker ? (e.grants.length ? e.grants.join(', ') : 'izinsiz') : (m?.permissions.join(', ') || '—');
+      const perms = e.worker ? (e.grants.length ? e.grants.join(', ') : t('izinsiz')) : (m?.permissions.join(', ') || '—');
       return h('tr', {},
         h('td', {}, en),
         h('td', {}, h('b', {}, m?.name || e.id), h('br'), h('span', { class: 'muted' }, `${m ? m.version + ' · ' : ''}${e.id}`)),
@@ -605,10 +607,11 @@ async function managerDialog() {
     });
     add(f, 
       h('h2', {}, t('Eklenti yöneticisi')),
-      h('p', { class: 'muted' }, `SECURELOAD = ${SEC.secureload} (${P.SECURELOAD_TEXT[SEC.secureload].slice(4)})`, D && rootPath ? h('br') : null, D && rootPath ? t('Eklenti klasörü: {rootPath}', { rootPath }) : null),
+      h('p', { class: 'muted' }, `SECURELOAD = ${SEC.secureload} (${secText(SEC.secureload)})`, D && rootPath ? h('br') : null, D && rootPath ? t('Eklenti klasörü: {rootPath}', { rootPath }) : null),
       rows.length ? h('div', { style: 'max-height:55vh;overflow:auto' }, h('table', { class: 'co-table', style: 'border-collapse:collapse;font-size:12px' },
         h('thead', {}, h('tr', {}, ...['', t('Eklenti'), t('Durum'), t('İzinler'), t('İmza'), ''].map((x) => h('th', { style: 'text-align:left;padding:2px 8px 2px 0' }, x)))),
-        h('tbody', {}, ...rows))) : h('p', { class: 'muted' }, t('Kurulu eklenti yok.')),
+        h('tbody', {}, ...rows))) : scanError ? null : h('p', { class: 'muted' }, t('Kurulu eklenti yok.')),
+      scanError ? h('p', { style: 'color:var(--danger,#d64545)' }, scanError) : null,
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
         btn(t('Eklenti kur…'), go(async () => { const p = await pickPackage(); if (p) await installPackage(p.name, p.data); })),
         D ? btn(t('Klasörü aç'), go(() => D.plugins.reveal())) : null,
@@ -621,9 +624,11 @@ async function managerDialog() {
 }
 
 // ---------------------------------------------------------------- güvenlik ayarları
+/** Düzey açıklaması, baştaki "0 — " olmadan (ayraç dile göre değişir: "0: ", "0 – ") */
+const secText = (n) => P.SECURELOAD_TEXT[n].replace(/^\d\s*[—–:：-]\s*/, '');
 async function confirmLower(next) {
   if (next >= SEC.secureload) return true;
-  return confirmQ(t('Güvenlik düzeyini düşür'), t('SECURELOAD {secureload} → {next}: {v}. Güvenilmeyen konumlardaki eklentiler {v2} yüklenebilir. Devam edilsin mi?', { secureload: SEC.secureload, next, v: P.SECURELOAD_TEXT[next].slice(4), v2: next === 0 ? t('ve otomatik yüklenen LISP dosyaları uyarısız') : t('uyarıyla') }), t('Düşür'));
+  return confirmQ(t('Güvenlik düzeyini düşür'), t('SECURELOAD {secureload} → {next}: {v}. Güvenilmeyen konumlardaki eklentiler {v2} yüklenebilir. Devam edilsin mi?', { secureload: SEC.secureload, next, v: secText(next), v2: next === 0 ? t('ve otomatik yüklenen LISP dosyaları uyarısız') : t('uyarıyla') }), t('Düşür'));
 }
 async function applySecureload(v) {
   const n = P.normSecureload(v);
@@ -657,7 +662,7 @@ async function securityDialog() {
       D && rootPath ? h('div', { class: 'row' }, btn(t('Eklenti klasörünü ekle'), () => { ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + rootPath.replace(/[\\/]$/, '') + '\\...'; }, 'btn small')) : h('p', { class: 'note' }, t('Tarayıcıda eklentiler bir klasörden değil, tarayıcı deposundan yüklenir: güvenilir konum yoktur; güven ancak imza (güvenilir anahtar) ya da onayla verilir.')),
       h('p', { class: 'muted' }, tn('Güvenilir anahtarlar: {n} · güvenilen LISP dosyaları: {n2}', keys.length, { n2: lt.length })),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
-        btn('Anahtarlar…', go(() => keysDialog())),
+        btn(t('Anahtarlar…'), go(() => keysDialog())),
         btn(t('LISP güveni…'), go(() => lispTrustDialog())),
         btn(t('Vazgeç'), () => { resolve(null); close(); }),
         btn(t('Uygula'), go(async () => { await applyTrustedPaths(ta.value.split(/\r?\n|;/).map((x) => x.trim()).filter(Boolean).join(';')); if (+sel.value !== SEC.secureload) await applySecureload(+sel.value); }), 'btn primary')));
@@ -678,7 +683,11 @@ async function keysDialog() {
       h('p', { class: 'note' }, t('Anahtarı yayımcıdan güvenli bir kanalla alın ve parmak izini onunla karşılaştırın. Güvenilir anahtarla imzalı eklenti, SECURELOAD açısından güvenilir konumdan yüklenmiş sayılır (izin onayı yine sorulur).')),
       h('div', { class: 'actions' }, btn(t('Kapat'), () => { resolve(null); close(); }),
         btn(t('Ekle'), () => {
-          try { const next = P.addTrustedKey(trustedKeys(), { name: name.value, publicKey: key.value }); writeJson(KEY_KEYS, next); again = () => refresh({ ask: false }); resolve(null); close(); toast(t('Anahtar eklendi: {v}', { v: next.at(-1).fingerprint })); }
+          try {
+            const cur = trustedKeys(), next = P.addTrustedKey(cur, { name: name.value, publicKey: key.value });
+            if (next.length === cur.filter((x) => typeof x?.publicKey === 'string').length) { toast(t('Bu anahtar zaten listede: {v}', { v: P.keyFingerprint(key.value) }), true); return; }
+            if (!writeJson(KEY_KEYS, next)) throw new Error(t('Anahtar bu cihaza kaydedilemedi (depolama dolu ya da kapalı).'));
+            again = () => refresh({ ask: false }); resolve(null); close(); toast(t('Anahtar eklendi: {v}', { v: next.at(-1).fingerprint })); }
           catch (err) { toast(err.message, true); }
         }, 'btn primary')));
   });
@@ -916,4 +925,5 @@ export const __test = Object.freeze({
   RT, refresh, netLog, handlersFor, unresponsive, STATUS, askSummary, netReasonText,
   setDiscover(fn) { discoverOverride = typeof fn === 'function' ? fn : null; },
   setSecureload(v) { SEC.secureload = P.normSecureload(v); svSecure.value = SEC.secureload; },
+  keysDialog, removePlugin, managerDialog, setDb(o) { Object.assign(DB, o); },
 });

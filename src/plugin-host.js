@@ -431,7 +431,7 @@ export const SECURELOAD_TEXT = Object.freeze({
   2: t('2 — yalnız güvenilir konumdan / güvenilir imzalıdan yükle'),
 });
 export function normSecureload(v) {
-  const n = typeof v === 'bigint' ? Number(v) : Number(String(v).trim());
+  const s = String(v).trim(), n = s === '' ? NaN : Number(s); // Number('') 0'dır: boş değer korumayı kapatmasın
   if (!Number.isInteger(n) || n < 0 || n > 2) throw new Error(t('SECURELOAD 0, 1 veya 2 olmalı'));
   return n;
 }

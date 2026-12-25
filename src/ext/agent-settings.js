@@ -12,7 +12,7 @@
 //                                  iletilere ayrılmış görünümü, gizlenen değerleri ve kaçmış olabilecek desenleri gösterir.
 //                                  Aynı rıza deposu ve denetim kaydı (src/ext/privacy.js) kullanılır. agent-ui bunu kullanır.
 import { registerCommand, registerAction, registerMenuItem, registerInit, getHost, getEgressGate, setAgentPrivacy } from '../ext-api.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, numLocale } from '../i18n.js';
 import { createEgressGate } from '../privacy/egress.js';
 import { consent, audit, transport as webTransport } from './privacy.js';
 import { manager } from './agent-providers.js';
@@ -90,7 +90,7 @@ function queuedDlg(build) {
   return p;
 }
 const fmtBytes = (n) => tn('{n} bayt', '{n} bayt', n);
-const fmtTime = (ms) => { try { return new Date(ms).toLocaleString(); } catch { return String(ms); } };
+const fmtTime = (ms) => { try { return new Date(ms).toLocaleString(numLocale()); } catch { return String(ms); } };
 const preStyle = 'max-height:220px;overflow:auto;font-size:11px;white-space:pre-wrap;word-break:break-word;border:1px solid var(--line);padding:6px;margin:4px 0';
 
 function kv(h, rows) {
@@ -244,15 +244,14 @@ async function persistKey(id, key, { persist = true } = {}) {
   });
 }
 /** Yalnız kalıcı kaydı sil (oturum anahtarı kalır) */
-async function removePersisted(id) {
+async function removePersisted(id, { strict = false } = {}) {
   const D = desktop();
-  if (D) { try { await D.call('secrets', 'remove', { provider: id }); } catch { /* yok */ } }
+  if (D) { try { await D.call('secrets', 'remove', { provider: id }); } catch (e) { if (strict) throw e; } }
   webVault?.remove(id);
 }
 /** Kullanıcı "Sil" dedi: kalıcı kayıt ve oturum anahtarı birlikte silinir */
 async function forgetKey(id) {
-  await removePersisted(id);
-  try { await manager.keys?.clear?.(id); } catch { /* yok */ }
+  try { await removePersisted(id, { strict: true }); } finally { try { await manager.keys?.clear?.(id); } catch { /* yok */ } }
 }
 
 // Kalıcı kayıtların oturum anahtarlarıyla eşitlenmesi (sıralı; ayrıntı src/agent/keyvault.js createKeySync):
@@ -326,16 +325,16 @@ function keysSection(h, repaint, state) {
       h('td', { style: cell }, p ? t('Kayıtlı ({at})', { at: fmtTime(p.at) }) : t('Yok')),
       h('td', { style: cell + ';white-space:nowrap' }, inp,
         h('button', { class: 'btn small', type: 'button', onclick: save }, canPersist ? t('Şifreli sakla') : t('Oturum için gir')),
-        p || canPersist ? h('button', { class: 'btn small', type: 'button', onclick: async () => { await forgetKey(c.id); repaint(); } }, t('Sil')) : null));
+        p || canPersist ? h('button', { class: 'btn small', type: 'button', onclick: async () => { try { await forgetKey(c.id); } catch (err) { toast(err?.message || String(err), true); } repaint(); } }, t('Sil')) : null));
   });
   const optIn = webVault ? (() => {
     const cb = h('input', { type: 'checkbox' });
     cb.checked = webVault.enabled();
     cb.addEventListener('change', async () => {
-      if (cb.checked) {
+      try { if (cb.checked) {
         await webVault.enable();
         for (const c of providers) { const k = manager.keys?.get?.(c.id); if (k) await webVault.put(c.id, k, keyBinding(c)); }
-      } else await webVault.disable();
+      } else await webVault.disable(); } catch (err) { toast(err?.message || String(err), true); }
       repaint();
     });
     return h('label', { style: 'display:flex;gap:6px;align-items:flex-start;margin:6px 0' }, cb,
@@ -349,7 +348,7 @@ function keysSection(h, repaint, state) {
       ? h('table', { style: 'border-collapse:collapse;font-size:12px;width:100%' }, h('tbody', {}, ...rows))
       : h('p', { class: 'muted' }, t('Anahtar gerektiren sağlayıcı yok. Sağlayıcıları AJANSAGLAYICI komutuyla ekleyin.')),
     desktop() && pol.mode === 'vault' && state.persisted.length
-      ? h('button', { class: 'btn small', type: 'button', onclick: async () => { try { await desktop().call('secrets', 'removeAll', null); } catch { /* yok */ } for (const x of state.persisted) { try { await manager.keys?.clear?.(x.provider); } catch { /* yok */ } } repaint(); } }, t('Kayıtlı bütün anahtarları sil'))
+      ? h('button', { class: 'btn small', type: 'button', onclick: async () => { try { await desktop().call('secrets', 'removeAll', null); } catch (err) { toast(err?.message || String(err), true); } for (const x of state.persisted) { try { await manager.keys?.clear?.(x.provider); } catch { /* yok */ } } repaint(); } }, t('Kayıtlı bütün anahtarları sil'))
       : null);
 }
 
