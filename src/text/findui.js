@@ -95,7 +95,8 @@ export function openFindDialog(H, { initial = '' } = {}) {
   q.addEventListener('input', () => { matches = []; });
   q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); search(); if (matches[0]) zoomTo(matches[0]); } });
   for (const c of [cCase, cWord, cWild, cRe, cSel, ...kindBoxes.map(([c]) => c)]) c.addEventListener('change', () => { if (q.value) search(); });
-  const close = () => { box.remove(); openBox = null; };
+  let stopDrag = null;
+  const close = () => { stopDrag?.(); box.remove(); openBox = null; };
   const head = h('div', { style: 'display:flex;justify-content:space-between;align-items:center;cursor:move' }, h('strong', {}, t('Bul ve değiştir')),
     h('button', { type: 'button', class: 'btn small', title: t('Kapat'), onclick: close }, '✕'));
   const box = h('div', { class: 'vc-mte', role: 'dialog', 'aria-label': t('Bul ve değiştir'), style: 'width:min(520px,calc(100vw - 16px))' },
@@ -113,8 +114,10 @@ export function openFindDialog(H, { initial = '' } = {}) {
     if (e.target.closest('button')) return;
     const r = box.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
     const mv = (ev) => { box.style.left = `${ev.clientX - dx}px`; box.style.top = `${ev.clientY - dy}px`; };
-    const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
-    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+    stopDrag?.(); // önceki sürükleme bitmeden yeni basış
+    const ends = ['pointerup', 'pointercancel', 'blur'];
+    const stop = stopDrag = () => { window.removeEventListener('pointermove', mv); for (const k of ends) window.removeEventListener(k, stop); stopDrag = null; };
+    window.addEventListener('pointermove', mv); for (const k of ends) window.addEventListener(k, stop);
   });
   document.body.append(box);
   const r = box.getBoundingClientRect();
