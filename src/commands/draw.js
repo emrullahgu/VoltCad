@@ -597,7 +597,7 @@ export function splineTool(ed) {
       onPoint: (p) => { if (dist(p, tl.pts.at(-1)) > 1e-12) tl.pts.push(p); next(); },
       onEnter: () => done(),
       onKeyword: (id) => {
-        if (id === 'undo') { tl.pts.pop(); next(); } else if (id === 'close') done(true);
+        if (id === 'undo') { tl.pts.pop(); ed.lastPoint = tl.pts.at(-1); next(); } else if (id === 'close') done(true);
         else if (id === 'tolerance') ask(t('Uydurma toleransını belirtin'), distOpts(ed, tl, { title, default: S.tol, onValue: nonNeg(ed, (v) => { S.tol = v; next(); }) }));
         else if (n === 1) askTan(t('Başlangıç teğetini belirtin'), (v) => { S.t0 = v; next(); });
         else askTan(t('Bitiş teğetini belirtin'), (v) => { S.t1 = v; done(); });

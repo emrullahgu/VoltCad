@@ -20,6 +20,7 @@ import { RESERVED, builtinLtypes, addLtypes, parseLin } from './ltypelib.js';
 import { tableTx } from './tabletx.js';
 import { SCRIPT_CMDS2, pick } from './cmdscript2.js';
 import { circleTtr } from './cmdscript3.js';
+import { undoOwn } from './undomem.js';
 
 const D2R = Math.PI / 180;
 const COLOR_NAMES = { RED: 1, KIRMIZI: 1, YELLOW: 2, SARI: 2, GREEN: 3, YESIL: 3, 'YEŞİL': 3, CYAN: 4, BLUE: 5, MAVI: 5, 'MAVİ': 5, MAGENTA: 6, WHITE: 7, BEYAZ: 7, BYLAYER: 256, BYBLOCK: 0 };
@@ -218,13 +219,14 @@ async function moveCopy(eng) {
   const go = (d) => eng.doc.transformIds(label, ids, translate(d[0], d[1]), copy);
   if (r.kw) { const d = await eng.point(null, t('Yer değiştirme: ')); go(d); return; }
   if (r.end) return;
-  const b = r.p; let n = 0;
+  const b = r.p, hist = []; let n = 0;
   for (;;) {
     const q = await eng.ask(t('İkinci nokta: '), { base: b, kws: copy ? ['Exit', 'Undo'] : [] });
     if (q.end) { if (!n) go(b); return; } // ilk isteme Enter: baz nokta yer değiştirme sayılır (AutoCAD)
     if (q.kw === 'Exit') return;
-    if (q.kw) { if (n && ids.length) { eng.doc.undo(); n--; } continue; }
-    go([q.p[0] - b[0], q.p[1] - b[1]]); n++;
+    if (q.kw) { const h = hist.pop(); if (h) { if (undoOwn(eng.doc, h.op)) eng.doc.deleteIds(t('Kopyala geri al'), h.made); n--; } continue; } // geri alma kapalıysa kopyalar silinir
+    const made = go([q.p[0] - b[0], q.p[1] - b[1]]); n++;
+    if (copy && ids.length) hist.push({ op: eng.doc.undoStack.at(-1), made });
     if (!copy) return;
     const nx = eng.q[0]; // (command "COPY" ss "" p1 p2) tek kopyadır; ardından nokta ya da Enter geldiyse sürer
     if (!multi && !(nx === '' || Array.isArray(nx) || (typeof nx === 'string' && /^[@\d.-][^ ]*[,<]/.test(nx)))) return;

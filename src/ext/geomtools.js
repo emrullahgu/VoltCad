@@ -270,7 +270,7 @@ export function wipeoutTool(ed) {
         return false;
       }
       if (tool.phase === 'pts') {
-        if (/^(G|U|GERI|UNDO)$/.test(v) && tool.pts.length) { tool.pts.pop(); tool.refresh(); return true; }
+        if (/^(G|U|GERI|UNDO)$/.test(v) && tool.pts.length) { tool.pts.pop(); ed.lastPoint = tool.pts.at(-1); tool.refresh(); return true; }
         if (!tool.pts.length && /^(P|POLYLINE)$/.test(v)) { tool.phase = 'pline'; tool.refresh(); return true; }
         if (!tool.pts.length && /^(C|F|CERCEVE|CERCEVELER|FRAMES)$/.test(v)) { tool.phase = 'frames'; tool.refresh(); return true; }
       }
@@ -449,9 +449,9 @@ export function measureGeomTool(ed) {
       const v = up(s);
       // alt seçenekler önce (ör. Ç: mesafede çoklu nokta, alanda çıkar)
       if (tool.mode === 'dist' && tool.pts.length === 1 && !tool.multi && RX.multi.test(v)) { tool.multi = true; tool.refresh(); return true; }
-      if (tool.mode === 'dist' && tool.multi && RX.undo.test(v)) { tool.pts.pop(); if (!tool.pts.length) tool.multi = false; tool.refresh(); return true; }
+      if (tool.mode === 'dist' && tool.multi && RX.undo.test(v)) { tool.pts.pop(); ed.lastPoint = tool.pts.at(-1); if (!tool.pts.length) tool.multi = false; tool.refresh(); return true; }
       if (tool.mode === 'area') {
-        if (tool.phase === 'pts' && RX.undo.test(v)) { tool.pts.pop(); if (!tool.pts.length) tool.phase = 'start'; tool.refresh(); return true; }
+        if (tool.phase === 'pts' && RX.undo.test(v)) { tool.pts.pop(); ed.lastPoint = tool.pts.at(-1); if (!tool.pts.length) tool.phase = 'start'; tool.refresh(); return true; }
         if (tool.phase !== 'pts') {
           if (RX.obj.test(v)) { tool.phase = 'obj'; tool.refresh(); return true; }
           if (RX.add.test(v)) { tool.areaMode = 1; tool.phase = 'start'; tool.refresh(); msg(ed, t('Ekle modu — toplam {value}', { value: areaText(ed, total.total) })); return true; }

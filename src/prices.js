@@ -6,7 +6,7 @@
 //
 // Veri modeli fikri IfcOpenShell ifc5d (LGPL-3.0-or-later) maliyet çizelgelerinden alınmıştır (yalnız fikir, kod yok):
 // IfcCostSchedule (fiyat listesi) → IfcCostItem (poz) → IfcCostValue (birim fiyat, alt bileşen: işçilik payı).
-import { t, tn, tOut, N_ } from './i18n.js';
+import { t, tn, tOut, N_, brokenDigits } from './i18n.js';
 import { csvCell, csvSep, csvDec, csvUnguard } from './csvout.js';
 import { todayIso } from './i18nout.js';
 import { round } from './report-round.js';
@@ -98,6 +98,7 @@ function parseNum(s, dec) {
   if (!t) return null;
   let neg = false;
   if (/^\(.*\)$/.test(t)) { neg = true; t = t.slice(1, -1); }
+  if (brokenDigits(t.replace(CUR_SYM, '').replace('%', ''))) return null; // "1 2" 12 değildir
   t = t.replace(CUR_SYM, '').replace(/[%\s  ']/g, '');
   if (t.startsWith('-')) { neg = !neg; t = t.slice(1); } else if (t.startsWith('+')) t = t.slice(1);
   if (!t || !/^[\d.,]+$/.test(t) || !/\d/.test(t)) return null;

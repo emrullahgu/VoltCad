@@ -17,7 +17,7 @@
 // Satır kimliği: opts.key(row, i) (varsayılan row.key ?? i) — düzenlemeler bu kimlikle tutulur, sıralama/süzgeçten etkilenmez.
 
 import { isMod, isModClick } from '../platform.js';
-import { t, numLocale, tc } from '../i18n.js';
+import { t, numLocale, tc, brokenDigits } from '../i18n.js';
 import { csvGuardData, csvUnguardData } from '../csvout.js';
 
 const collator = typeof Intl !== 'undefined' ? new Intl.Collator('tr', { numeric: true, sensitivity: 'base' }) : null;
@@ -32,6 +32,7 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
  */
 export function parseNumber(text) {
   if (isNum(text)) return text;
+  if (brokenDigits(String(text ?? ''))) return NaN;
   let s = String(text ?? '').replace(/[\s  ]/g, '');
   if (!s) return null;
   if (/^[+-]?\d+(?:[.,]\d+)?e[+-]?\d+$/i.test(s)) return Number(s.replace(',', '.'));

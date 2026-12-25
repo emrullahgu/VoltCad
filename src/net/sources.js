@@ -17,7 +17,7 @@
 // Kademe tabloları (EN 50708-2-1 / 548/2014 Ek I) DAĞITILMAZ: kullanıcı CSV ile girer. Örnek tablo KURGUSALDIR.
 
 import { transformerLoss, transformerEfficiency, optimalLoading, lossLoadFactor, HOURS_YEAR } from '../losses.js';
-import { t, numLocale } from '../i18n.js';
+import { t, numLocale, brokenDigits } from '../i18n.js';
 import * as i18n from '../i18n.js';
 
 export const REFS = {
@@ -74,7 +74,7 @@ export function parseTierCsv(text) {
   for (const [i, l] of lines.entries()) {
     const sep = l.includes(';') ? ';' : l.includes('\t') ? '\t' : ',';
     const c = l.split(sep).map((x) => x.trim());
-    const n = (x) => (x === '' || x == null ? null : num(String(x).replace(/\s/g, '').replace(',', '.'), NaN));
+    const n = (x) => (x === '' || x == null ? null : brokenDigits(x) ? NaN : num(String(x).replace(/\s/g, '').replace(',', '.'), NaN));
     const Sr = n(c[0]);
     if (!(Sr > 0)) { if (!(i === 0 && isNaN(Sr))) errors.push(t('Satır {v1}: Sr okunamadı', { v1: i + 1 })); continue; } // ilk satır başlık olabilir
     const P0max = n(c[1]), Pkmax = n(c[2]), PEImin = n(c[3]);

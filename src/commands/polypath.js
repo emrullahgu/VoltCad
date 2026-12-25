@@ -18,6 +18,8 @@ export function polyPath(ed, tl, c) {
   const cur = () => P(-1);
   const lastDir = () => (S.v.length > 1 ? endDir(P(-2), P(-1), S.v.at(-2).bulge) : c.dir0 ?? 0);
   const title = () => c.title();
+  /** Geçerli noktayla çakışan nokta yön vermez: ileti, istem sürer */
+  const apart = (p) => { const ok = dist(cur(), p) > 0; if (!ok) msg(ed, t('Noktalar çakışık'), true); return ok; };
 
   function start(p) { S.v = [{ x: p[0], y: p[1], bulge: 0 }]; ask(); }
   function add(q, b = 0) {
@@ -81,7 +83,7 @@ export function polyPath(ed, tl, c) {
       case 'center': askCenter(null); return;
       case 'direction': {
         const go = (d) => pointPrompt(t('Yayın bitiş noktasını belirtin'), (p, ev) => flip({ q: p, b: tangentBulge(cur(), d, p) }, ev));
-        sub(t('Yayın başlangıç noktasındaki teğet yönünü belirtin'), { inputKind: 'angle', points: true, onValue: (d) => { go((d * Math.PI) / 180 + (ed.ucs?.a || 0)); return true; }, onPoint: (p) => go(ang(cur(), p)) });
+        sub(t('Yayın başlangıç noktasındaki teğet yönünü belirtin'), { inputKind: 'angle', points: true, onValue: (d) => { go((d * Math.PI) / 180 + (ed.ucs?.a || 0)); return true; }, onPoint: (p) => { if (apart(p)) go(ang(cur(), p)); } });
         return;
       }
       case 'radius': sub(t('Yayın yarıçapını belirtin'), distOpts(ed, tl, { title: title(), positive: true, onValue: (r) => { askRadiusEnd(r); return true; } })); return;
@@ -102,7 +104,7 @@ export function polyPath(ed, tl, c) {
     sub(t('Yay kirişinin yönünü belirtin'), {
       inputKind: 'angle', points: true, default: +(((lastDir() - (ed.ucs?.a || 0)) * 180) / Math.PI).toFixed(6),
       onValue: (d) => { add(polar(cur(), (d * Math.PI) / 180 + (ed.ucs?.a || 0), 2 * r * Math.sin(Math.abs(a) / 2)), Math.tan(a / 4)); return true; },
-      onPoint: (p) => add(polar(cur(), ang(cur(), p), 2 * r * Math.sin(Math.abs(a) / 2)), Math.tan(a / 4)),
+      onPoint: (p) => { if (apart(p)) add(polar(cur(), ang(cur(), p), 2 * r * Math.sin(Math.abs(a) / 2)), Math.tan(a / 4)); },
     });
   }
   const included = (go) => {
