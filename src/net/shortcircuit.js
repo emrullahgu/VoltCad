@@ -370,7 +370,7 @@ export function solveMode(M, mode, settings = null, { T = null } = {}) {
         const r = groupRes.get(net.idx.get(bus));
         if (!r) continue;
         const sys = Tp.busSys?.get(bus) || '';
-        const b = { ...r, sys, missing: net.missing.get(bus) || [] };
+        const b = { ...r, sys, missing: net.missing.get(bus) || [], noSource: net.vsrc.some((q) => q.sm.infinite) };
         if (!isTN(sys)) { b.Ik1 = null; b.ik1Reason = sys ? t('{sys}: faz-toprak akımı toprak / ilk arıza koşullarına bağlı — hesaplanmadı', { sys }) : t('sistem tipi yok'); }
         else if (b.Ik1 == null && !b.infinite) b.ik1Reason = t('sıfır bileşen yolu yok (topraklı yıldız noktası yok)');
         out[kase].buses.set(bus, b);
@@ -392,7 +392,7 @@ export function solveMode(M, mode, settings = null, { T = null } = {}) {
         if (noX) buswayXIssue(issue, load.name, l);
         const theta = thetaOf(S, kase, cab);
         const cz = ok ? seqZ(cab, { theta, x0: cab.x * S.x0ratio }) : { Z1: { R: 0, X: 0 }, Z0: { R: 0, X: 0 } };
-        const res = { phases: load.phases, sys: B.sys, Un: net.Un, c, missing: unk ? [...B.missing, load.name] : noX ? [...B.missing, `${load.name} X′`] : B.missing };
+        const res = { phases: load.phases, sys: B.sys, Un: net.Un, c, noSource: B.noSource, missing: unk ? [...B.missing, load.name] : noX ? [...B.missing, `${load.name} X′`] : B.missing };
         if (B.infinite && !ok) { out[kase].loads.set(l, { ...res, ...NULLS, infinite: true }); continue; }
         const conv = convs.map((q) => ({ zr: hasV ? cabs(Z1.get(g, q.g)) : 0, I: q.sm.Ilim, I1: q.sm.Ilim1 }));
         let Zl = null, Zlc = null;
@@ -459,6 +459,8 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
     o.infinite = infMode != null;
     // boyu girilmemiş kablolar: akım yalnız üst sınırdır (en küçük akıma dayanan "uygun" verilemez)
     o.missing = [...new Set([...perMode.values()].flatMap((r) => r.max[where].get(id)?.missing || []))];
+    // kaynak verisi (S"kQ) girilmemiş mod: akımlar kaynak empedansı olmadan bulunur, yalnız üst sınırdır
+    o.noSource = [...perMode.values()].some((r) => r.max[where].get(id)?.noSource);
     return o;
   };
   const buses = [...M.nodes.values()].filter((n) => n.kind === 'bus').sort((a, b) => natural(a.name, b.name)).map((n) => ({ id: n.id, name: n.name, ...env('buses', n.id) }));

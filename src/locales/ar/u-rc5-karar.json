@@ -1,4 +1,6 @@
 {
+  "kaynak / trafo verisi ya da geçerli pano Ze girilmedi": "لم تُدخل بيانات المصدر / المحوّل ولا قيمة Ze صالحة للوحة",
+  "{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı": "{pano}: القيمة Zb = {a} Ω من حساب قِصَر الدارة لا تتوافق مع Ze = {b} Ω المُدخلة للوحة — استُخدمت القيمة الأكبر {c} Ω للفصل التلقائي",
   "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "تعذّر التحقق من Σ%e من المصدر: لم يُدخل مقطع خط التغذية",
   "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "تعذّر التحقق من Σ%e من المصدر: لم يُدخل طول خط التغذية ومقطعه",
   "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "تعذّر التحقق من Σ%e من المصدر: المفاعلة x′ غير صالحة",

@@ -228,7 +228,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
   const listOf = (color, title, xs) => { D.para(title, 9.5, { bold: true, color }); for (const x of xs) D.para('• ' + findingLine(x), 9, { indent: 3, gap: 0.5 }); };
   const unk = result.filter((x) => x.severity === 'unchecked'), bad = result.filter((x) => x.severity !== 'unchecked');
   const empty = order.filter(({ p }) => !res.get(p.name)?.rows?.length).map(({ p }) => p.name);
-  const spare = order.filter(({ p }) => { const w = res.get(p.name)?.rows || []; return w.length && w.every((c) => rowStatus(p, c) === 'na'); }).map(({ p }) => p.name);
+  const spare = order.filter(({ p }) => { const w = res.get(p.name)?.rows || []; return w.length && w.every((c) => c.spare && ['na', 'ok'].includes(rowStatus(p, c))); }).map(({ p }) => p.name);
   if (!result.length && !empty.length && !spare.length && !drift.length) D.para(tOut('Tüm panolar ve devreler için Ib ≤ In ≤ Iz′, gerilim düşümü sınırları, otomatik kesme ve kesme kapasitesi koşulları sağlanmaktadır.'), 9.5, { color: OK });
   driftPara();
   if (bad.length) listOf(BAD, tnOut('{n} uygunsuzluk tespit edilmiştir:', '{n} uygunsuzluk tespit edilmiştir:', bad.length), bad);

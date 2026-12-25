@@ -733,7 +733,7 @@ export function rowStatus(pn, row, issues = rowIssues(pn, row)) {
   return 'ok';
 }
 /**
- * Panonun genel sonucu (çizim, CSV ve pano penceresi ortak). status: 'bad' | 'unchecked' | 'ok' | 'empty' (devre yok) | 'spare' (yalnız yüksüz yedek devre: denetlenen devre yok).
+ * Panonun genel sonucu (çizim, CSV ve pano penceresi ortak). status: 'bad' | 'unchecked' | 'ok' | 'empty' (devre yok) | 'spare' (yalnız yüksüz yedek devre: hat boyu girilmiş olsa da denetlenen yük yok).
  * "ok" yalnız her satır denetimi ve pano düzeyi denetimi yapılıp sağlandıysa döner.
  * @returns {{status, bad: string[], unk: string[], level: {code, text, bad: boolean}[]}} bad / unk: devre numaraları
  */
@@ -746,7 +746,7 @@ export function panelStatus(pn, res, out = false) {
   if (icnStatus(pn, res).ok === false) level.push({ code: 'PNL.ICN', bad: true, text: icnBadText(pn, res, n, T) });
   if (res.feedAmp?.okIz === false && res.rootFeed !== false) level.push({ code: 'PNL.FEEDIZ', bad: true, text: T(N_('Besleme kablosu Iz′ {iz} A < ana şalter {main} A'), { iz: n(res.feedAmp.IzC, 1), main: res.main }) });
   const bad = pick('bad'), unk = pick('unchecked');
-  const status = !st.length ? 'empty' : bad.length || level.some((q) => q.bad) ? 'bad' : unk.length || level.length ? 'unchecked' : st.every((x) => x[1] === 'na') ? 'spare' : 'ok';
+  const status = !st.length ? 'empty' : bad.length || level.some((q) => q.bad) ? 'bad' : unk.length || level.length ? 'unchecked' : res.rows.every((r) => r.spare) ? 'spare' : 'ok';
   return { status, bad, unk, level };
 }
 /** Çizim ve CSV için tek satırlık sonuç (çıktı dili); drift: cetvelin çizimle uyumsuzluk notu, doluysa sonuç "uygun" olamaz */

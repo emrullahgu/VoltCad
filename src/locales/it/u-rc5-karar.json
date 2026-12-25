@@ -1,4 +1,6 @@
 {
+  "kaynak / trafo verisi ya da geçerli pano Ze girilmedi": "dati della sorgente / del trasformatore o Ze valido del quadro non inseriti",
+  "{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı": "{pano}: Zb = {a} Ω dal calcolo di cortocircuito e Ze = {b} Ω inserito nel quadro non concordano — per l’interruzione automatica è stato usato il valore maggiore, {c} Ω",
   "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "Σ%e dalla sorgente non verificata: sezione della linea di alimentazione non inserita",
   "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "Σ%e dalla sorgente non verificata: lunghezza e sezione della linea di alimentazione non inserite",
   "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "Σ%e dalla sorgente non verificata: reattanza x′ non valida",

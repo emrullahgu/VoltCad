@@ -16,7 +16,8 @@
 //       (son devre) ya da 5 s / 1 s (dağıtım). Eşdeğeri Ik1min ≥ Ia(t). MCB'de Ia = ani açma üst sınırı (B 5, C 10, D 20·In).
 //       KAK seçeneği: TN-S / TN-C-S'de Zs·IΔn ≤ U0 (411.4.5), TT'de RA·IΔn ≤ 50 V (411.5.3). IT: ikinci arıza 2·Ia·Zs ≤ U (N yok)
 //       ya da ≤ U0 (N dağıtılmış) (411.6.4; Zs pano Ze alanından).
-//       Ik1 min (aday kesitle): Ik1 = cmin·U0 / (Zb + Zkablo), Zb = cmin·U0 / Ik1min,bara (kısa devre sonucu ya da pano Ze'si),
+//       Ik1 min (aday kesitle): Ik1 = cmin·U0 / (Zb + Zkablo), Zb = max(cmin·U0 / Ik1min,bara; pano Ze'si) — büyük olan kazanır,
+//       kaynak verisi olmayan kısa devre sonucu tek başına kanıt değildir (Ze de yoksa denetlenemedi),
 //       Zkablo = √(Rk² + Xk²), Rk = c·L/(k·n·S) + c·L/(k·n·S_PE) (c = 1,2 PVC ~70 °C / 1,28 XLPE 90 °C: ampacity.js hotFactor, panel.js loopCheck ile aynı),
 //       Xk = 2·x·L/n (faz + PE döngüsü; x pano alanı Ω/km, varsayılan 0,08). Zb ile Zkablo'nun açıları bilinmediğinden
 //       büyüklükleri aritmetik toplanır (|Zb| + |Zkablo| ≥ |Zb + Zkablo| → Ik1 min düşük kalır, güvenli taraf).
@@ -264,12 +265,19 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   // kısa devre değerleri
   const busId = `P:${pn.name}`;
   const B = scBus?.get(busId) || null;
-  const scIk = (q) => (B && pos(B[q]) ? +B[q] : null);
-  const IkmaxStart = Math.max(scIk('Ik3max') ?? 0, scIk('Ik1max') ?? 0, scIk('Ik2max') ?? 0) || pos(res.Ik) || pos(panelIk(pn, res.Ze)) || null;
+  // kaynak verisi yoksa ağ hesabı kaynak empedansını 0 alır: en büyük akım olarak kullanılmaz
+  const noSrc = !!B?.noSource;
+  const scIk = (q) => (B && !noSrc && pos(B[q]) ? +B[q] : null);
+  // ağ hesabı ile pano değeri birlikte varsa elverişsiz olan: en büyük akımda büyüğü, döngüde büyük empedans
+  const IkmaxStart = Math.max(scIk('Ik3max') ?? 0, scIk('Ik1max') ?? 0, scIk('Ik2max') ?? 0, pos(res.Ik) ?? 0, pos(panelIk(pn, res.Ze)) ?? 0) || null;
   const IkLowStart = IkmaxStart ? null : pos(panelIkLow(pn, res.Ze)); // yalnız Ze: alt sınır, uygunluk kanıtı değil
-  const Ik1minBus = scIk('Ik1min') ?? (pos(res.Ze) ? (CMIN * U0) / res.Ze : null);
-  const ikFrom = B ? t('kısa devre hesabı (işletme modları zarfı)') : pos(res.Ze) ? t('pano Ze') : 'yok';
-  const Zb = Ik1minBus ? (CMIN * U0) / Ik1minBus : null;
+  // girilen Ze geçersizse (0, eksi) PANO gibi denetlenmez; ağ değeri sessizce yerine konmaz
+  const Zpan = pos(res.Ze), noZ = Zpan == null && (noSrc || res.zeFrom === 'elle'), Znet = pos(B?.Ik1min) && !noZ ? (CMIN * U0) / B.Ik1min : null;
+  const Zb = Math.max(Znet ?? 0, Zpan ?? 0) || null;
+  const Ik1minBus = Zb ? (CMIN * U0) / Zb : null;
+  const ikFrom = noZ ? t('kaynak / trafo verisi ya da geçerli pano Ze girilmedi') : B && !noSrc && !(res.zeFrom === 'elle' && Zpan > (Znet ?? 0)) ? t('kısa devre hesabı (işletme modları zarfı)') : Zpan ? t('pano Ze') : 'yok';
+  const zeNote = !noSrc && Znet && res.zeFrom === 'elle' && Zpan && Math.abs(Znet - Zpan) > 0.05 * Zb
+    ? t('{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı', { pano: pn.name, a: nf(Znet, 4), b: nf(Zpan, 4), c: nf(Zb, 4) }) : null;
   // kesme süresi
   const final = isFinalCircuit(row, In, { finalLimit: st.finalLimit });
   const tA = disconnectTime(sys.sys, U0, { final, itSeparate: !!pn.itSeparate });
@@ -302,7 +310,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const { k, kpe, peBasis } = kValues({ mat, ins, S: num(row.S, 0), peSeparate: st.peSeparate });
   return {
     pn, res, row, target, devRow, three, loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibFrom: ibExt != null ? t('yük akışı') : t('pano cetveli'), ibSrc: ibExt != null ? 'lf' : 'panel', In, inChanged, userIn, dev, model, i2,
-    mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !row.busway && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: !!B || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
+    mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !row.busway && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, zeNote, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: !!B || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
     loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, IkLowStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, annex, lim, limT, cumBase, st, list,
     ltStart: (IkmaxStart || IkLowStart) && model?.ok ? { ...letThrough(model, devRow, IkmaxStart || IkLowStart, { fallback: st.i2tFallback }), Ik: IkmaxStart || IkLowStart } : null,
   };
@@ -410,6 +418,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     c2.checks.push({ where, Ik, lt, status: s });
   }
   if (pts.length) c2.status = worst(c2.checks.map((c) => c.status));
+  if (pts.length && !X.IkmaxStart && !X.IkLowStart && c2.status !== 'bad') { c2.status = 'unchecked'; hot(c2, t('Kısa devre akımı yok (kısa devre hesabı ya da pano Ze / Ik3 girilmeli)')); }
   if (X.noL && c2.status !== 'bad') { c2.status = 'unchecked'; hot(c2, t('Hat boyu girilmedi: devre sonu denetlenemedi')); }
   // ---- ölçüt 3
   const c3 = { key: 'c3', lines: [], status: 'unchecked', Ik1: end?.Ik ?? null, Zs: end?.Zs ?? null, t: null };
@@ -446,6 +455,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
       const v = end.Zs * X.rcd.IdN / 1000;
       const ok = v <= X.U0 + 1e-9;
       c3.status = ok ? 'ok' : 'bad'; c3.viaRcd = ok;
+      if (ok && X.scMissing.length) { c3.status = 'unchecked'; hot(c3, i18n.t('Besleme kablosunun boyu / kesiti girilmemiş ({list}): Ik1 min olduğundan büyük — otomatik kesme denetlenemedi', { list: X.scMissing.join(', ') })); }
       c3.lines.push(i18n.t('KAK ile ({tnRcd}): Zs·IΔn = {Zs} × {v1} = {v2} V {v3} U0 = {U0} V', { tnRcd: PROT_CLAUSE.tnRcd, Zs: nf(end.Zs, 4), v1: nf(X.rcd.IdN / 1000, 3), v2: nf(v, 2), v3: ok ? '≤' : '>', U0: nf(X.U0, 0) }));
     } else if (sys === 'TT') {
       c3.status = 'bad';
@@ -506,7 +516,7 @@ export function dimensionRow(args) {
   const Scur = num(row.S, num(target.S, 1.5)) || 1.5;
   const SpeCur = pos(target.Spe) ?? Scur;
   const from = { S: Scur, n: nCur, Spe: SpeCur, SN: pos(target.SN) ?? Scur };
-  const notes = [];
+  const notes = X.zeNote ? [X.zeNote] : [];
   const locked = !!target.sizeLock;
   const izProbe = izOf(X.pn, row, Scur, nCur, X.loaded, target);
   // eksik yükle kesit seçilmez; hat boyu ya da gruplama katsayısı bilinmiyorken kesit küçültülmez
@@ -588,7 +598,7 @@ export function dimensionRow(args) {
   return {
     pano: X.pn.name, no: String(row.no), index: args.index, virtual: !!row.virtual, child: row.virtual ? String(row.no).replace(/^→/, '') : null,
     desc: row.desc || '', three: X.three, phase: row.phase, kind: row.kind, Ib: X.Ib, ibFrom: X.ibFrom, ibSrc: X.ibSrc, In: X.In, inChanged: X.inChanged && !evalOnly,
-    device: X.dev ? deviceLabel(X.dev) : '—', deviceModel: X.model?.model || null, sys: X.sys, tA: X.tA, Ia: X.Ia, IkmaxStart: X.IkmaxStart, Ik1minBus: X.Ik1minBus, ikFrom: X.ikFrom,
+    device: X.dev ? deviceLabel(X.dev) : '—', deviceModel: X.model?.model || null, sys: X.sys, tA: X.tA, Ia: X.Ia, IkmaxStart: X.IkmaxStart, Ik1minBus: X.Ik1minBus, ikFrom: X.ikFrom, zeNote: X.zeNote,
     k: X.k, kpe: X.kpe, thd3: X.thd3, annex: X.annex, locked, evalOnly, mode, from, to, changed: changed && !evalOnly, cable: changed && !evalOnly ? cableLabel(target.cable ?? row.cable, X.three, to) : (target.cable ?? row.cable),
     criteria: crit, governing, status: worst(statuses) === 'na' ? 'ok' : worst(statuses), ok: !statuses.includes('bad'), notes,
   };
@@ -680,6 +690,7 @@ export function dimensionProject(project, opts = {}) {
   return finish();
 
   function finish() {
+    for (const text of new Set(rows.map((r) => r.zeNote).filter(Boolean))) issues.push({ code: 'zeMismatch', severity: 'warn', text });
     // özgün değerlere göre değişiklikler
     const changes = [];
     for (const r of rows) {
@@ -695,10 +706,12 @@ export function dimensionProject(project, opts = {}) {
     // yalnız denetim (kural paketi) seçicilik özetini kullanmaz
     const selectivity = st.selectivity && !opts.checkOnly && res ? selectivitySummary(work, res, sc, rows, opts) : [];
     const counts = { rows: rows.length, changed: changes.length, bad: rows.filter((r) => !r.ok).length, unchecked: rows.filter((r) => r.status === 'unchecked').length };
-    return { settings: st, rows, changes, iterations, converged, selectivity, issues, work, counts, sc: sc ? { from: 'sc' } : null };
+    return { settings: st, rows, changes, iterations, converged, selectivity, issues, work, counts, sc: sc?.buses?.some((b) => !b.noSource) ? { from: 'sc' } : null };
   }
 }
 
+/** Baradaki en büyük kısa devre akımı: ağ hesabı (kaynak verisi varsa) ile pano değerinin büyüğü */
+const ikMaxOf = (B, r) => Math.max((B?.noSource ? null : pos(B?.Ik3max)) ?? 0, pos(r.Ik) ?? 0) || null;
 /** Seçicilik özeti (TCC bantları, IEC 60898-1 / 60947-2 modelleri): ana şalter ↔ devre, üst çıkış ↔ tali ana şalter */
 export function selectivitySummary(list, res, sc, rows, opts = {}) {
   const out = [];
@@ -709,7 +722,7 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
     if (!r?.main) continue;
     const upDev = tccFromLegacy(mainDevice(p, r.main));
     const B = scBus.get(`P:${p.name}`);
-    const Ikmax = pos(B?.Ik3max) ?? pos(r.Ik) ?? null;
+    const Ikmax = ikMaxOf(B, r);
     for (const row of r.rows) {
       if (!row.InUsed) continue;
       const dr = rows.find((x) => x.pano === p.name && x.no === String(row.no));
@@ -728,7 +741,7 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
         const up = deviceOf(isMccbRow(v) && !rowIi(v) ? { ...v, Ii: rowDeviceLow(v, 'C').Ii } : v, { catalog: opts.catalog, In: v.InUsed });
         const down = tccFromLegacy(mainDevice(p, r.main));
         const Bp = scBus.get(`P:${p.name}`);
-        const Ikc = pos(Bp?.Ik3max) ?? pos(r.Ik) ?? null;
+        const Ikc = ikMaxOf(Bp, r);
         try { const e = evaluatePair(up, down, { Ikmax: Ikc, n: 200 }); out.push({ pano: par.name, up: t('{name} → {name2} çıkışı {v1}', { name: par.name, name2: p.name, v1: deviceLabel(up) }), down: t('{name} ana şalter {v1}', { name: p.name, v1: deviceLabel(down) }), no: '→' + p.name, level: e.level, Is: e.Is, Ikmax: Ikc, text: pairText(e) }); } catch { /* yok say */ }
       }
     }
