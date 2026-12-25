@@ -14,6 +14,11 @@ installDropGuard();
 const storage = globalThis.desktop ? waitForStorage() : null; // dil kataloğuyla koşut
 
 if (globalThis.desktop) setTextVariants(DESKTOP_TEXT);
+if (globalThis.desktop) {
+  // Web sayfasının başlığı ("Online DWG / DXF…") masaüstünde görünmez
+  document.querySelector('title')?.removeAttribute('data-i18n');
+  document.title = 'VoltCad 2026';
+}
 
 try {
   await initI18n();

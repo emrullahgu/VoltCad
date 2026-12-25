@@ -32,6 +32,7 @@ button { font: inherit; color: inherit; }
 .toggle.on { color: var(--on-primary); background: var(--active); border-color: var(--active-line); }
 .icon-btn { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg3); cursor: pointer; font-weight: 700; flex: none; }
 .download-btn { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 6px; background: var(--primary); color: var(--on-primary); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.download-btn[hidden] { display: none; } /* masaüstünde hiç görünmez; web'de main.js açar */
 .download-btn:hover { background: var(--primary-hover); }
 .menu { position: relative; }
 .menu-list { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; min-width: 220px; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px; box-shadow: 0 10px 30px rgba(0,0,0,.45); display: none; }

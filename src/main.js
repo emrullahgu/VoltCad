@@ -378,7 +378,7 @@ $('#toggleGroup').append(panelBtn);
 
 // İndirme düğmesi: masaüstü uygulamasında gizlenir
 if (desktop) $('#downloadBtn').remove();
-else $('#downloadBtn').href = DOWNLOAD_URL;
+else { $('#downloadBtn').href = DOWNLOAD_URL; $('#downloadBtn').hidden = false; }
 
 // ---------- Sol araç çubuğu ----------
 const TOOLBAR = [
