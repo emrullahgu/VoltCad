@@ -39,4 +39,10 @@ test('pano penceresi: kablo alanları hesapla eşit kalır, yeni devre tekil num
   const ph = f.querySelectorAll('select').find((s) => s.querySelectorAll('option').some((o) => o.value === '3F'));
   ph.value = '3F'; ph.fire('change');
   assert.equal(pn.circuits[0].cable, 'N2XH 5x6');
+  // gücü eksik okunan devre: P'ye aynı değer yeniden yazılınca kullanıcı onaylamış olur; başka alan işareti kaldırmaz
+  const eksik = (r) => computeProject([pn]).get('P1').rows.find((x) => x.no === r.no).missing.includes('guc'), d1 = pn.circuits[0];
+  Object.assign(d1, { P: 2.75, _gucEksik: 2.75, cos: 0.93 });
+  f.querySelectorAll('button').find((b) => b.textContent.includes('Devre') && b.textContent.startsWith('+')).fire('click'); // satırlar yenilenir
+  const co = byVal('0.93'); co.value = '0.9'; co.fire('input'); assert.equal(eksik(d1), true);
+  const p1 = byVal('2.75'); p1.fire('input'); assert.deepEqual([d1.P, eksik(d1)], [2.75, false]);
 });
