@@ -61,7 +61,7 @@ export function normalizeStore(raw, { defaultName = DEFAULT_ALIASES[0] } = {}) {
   const ids = new Set();
   let at = 0; // yerleşik alanın menüdeki sırası
   for (const it of Array.isArray(raw.items) ? raw.items : []) {
-    if (!isObj(it) || typeof it.id !== 'string' || ids.has(it.id) || S.items.length >= MAX_ITEMS) continue;
+    if (!isObj(it) || typeof it.id !== 'string' || ids.has(it.id) || (S.items.length >= MAX_ITEMS && it.id !== DEFAULT_ID)) continue; // yerleşik alanın yeri baştan sayılıdır: sonda dursa da düzeni atılmaz
     const data = dataOf(it.data);
     if (it.id === DEFAULT_ID) { Object.assign(def, { hidden: !!it.hidden, data }); at = S.items.length - 1; }
     else {

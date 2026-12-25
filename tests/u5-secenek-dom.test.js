@@ -146,3 +146,15 @@ test('CUI çift tık gerçek belge ve düzenleyiciyle çalışır (seçim o nesn
   E.onDblClick({ clientX: 25, clientY: 0 }); assert.deepEqual(ran, ['properties']); assert.deepEqual([...E.sel], [id]);
 });
 void registry;
+
+test('kullanıcı kısayolları: #dlg dışındaki pencere (güncelleme) açıkken çizimde komut çalıştırmaz', async () => {
+  document.activeElement = null; (await import('../src/ext-api.js')).getHost().renderLayers = () => {};
+  const q = document.querySelector, press = () => { const e = ev('F8', { code: 'F8', altKey: false, ctrlKey: false, shiftKey: false, metaKey: false }); keyL.forEach((f) => f(e)); return e.stopped; };
+  for (const [ad, kur] of [['CUI', () => CUI.setCuiState({ ...C.emptyCui(), keys: [{ combo: 'F8', macro: 'ERASE' }] })], ['palet', () => { CUI.setCuiState(C.emptyCui()); shortcutApi.set([{ combo: 'Alt+Q', macro: 'ERASE' }]); }]]) {
+    kur(); const key = ad === 'CUI' ? press : () => { const e = ev('q', { code: 'KeyQ', altKey: true, ctrlKey: false, shiftKey: false, metaKey: false }); keyL.forEach((f) => f(e)); return e.stopped; };
+    document.querySelector = (s) => (s === 'dialog[open]' ? {} : null);
+    try { assert.equal(key(), 0, ad); } finally { document.querySelector = q; }
+    assert.equal(key(), 1, ad + ': pencere kapanınca çalışır');
+    await new Promise((r) => setTimeout(r, 20)); // makro eşzamansız biter
+  }
+});

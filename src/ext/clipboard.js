@@ -223,7 +223,7 @@ registerCommand(['PASTEORIG', 'ASLINAYAPISTIR'], 'pasteorig');
 registerTool('pasteorig', (ed) => pasteTool(ed, 'orig'));
 
 // ------------------------------------------------------------------ tarayıcı olayları
-const dialogOpen = () => !!document.getElementById('dlg')?.open;
+const dialogOpen = () => !!(document.getElementById('dlg')?.open || document.querySelector?.('dialog[open]')); // güncelleme penceresi #dlg değildir
 const drawingOpen = () => { const em = document.getElementById('empty'); return !em || em.classList.contains('hidden'); };
 const editable = (a) => !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable);
 /** Odak: 'canvas' (çizim), 'cmd' (komut satırı) ya da 'text' (başka alan / pencere: tarayıcı davranışı) */

@@ -93,7 +93,7 @@ function focusKind() {
 }
 function onKeyDown(e) {
   if (e.key === 'Escape' && macroRun) macroRun.aborted = true; // Esc makronun kalanını iptal eder (olay normal işlenmeye devam eder)
-  if (!H() || document.getElementById('dlg')?.open || !S().shortcuts.length) return;
+  if (!H() || !S().shortcuts.length || document.getElementById('dlg')?.open || document.querySelector?.('dialog[open]')) return;
   if (!P.shortcutApplies(e, focusKind())) return;
   if (P.reservedFor(e)) return; // yazılan karaktere göre VoltCAD / tarayıcı kısayoluysa (QWERTY dışı yerleşim) dokunma
   const b = P.findShortcut(S().shortcuts, P.comboFromEvent(e));

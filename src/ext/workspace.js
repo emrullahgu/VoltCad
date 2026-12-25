@@ -39,11 +39,14 @@ function peek() {
   if (!peeked.S || raw == null || raw !== peeked.raw) peeked = { raw, S: load() };
   return peeked.S;
 }
+/** Dönüş: kalıcı yazıldı mı. false ise hata iletisi gösterilmiştir; başarı iletisi onu örtmesin */
 function store(S) {
   const raw = JSON.stringify(S);
+  let ok = true;
   peeked = { raw: undefined, S: null };
-  try { localStorage.setItem(W.WS_KEY, raw); mem = null; } catch { mem = JSON.parse(raw); msg(t('Çalışma alanları bu cihaza kaydedilemedi (depolama dolu ya da kapalı).'), true); }
+  try { localStorage.setItem(W.WS_KEY, raw); mem = null; } catch { ok = false; mem = JSON.parse(raw); msg(t('Çalışma alanları bu cihaza kaydedilemedi (depolama dolu ya da kapalı).'), true); }
   paintButton(S);
+  return ok;
 }
 
 const dock = () => app()?.dock?.manager || null;
@@ -86,19 +89,19 @@ function activate(S, id) {
   needDock();
   const d = W.switchTo(S, id, snapshot, opts());
   applyData(d);
-  store(S);
+  return store(S);
 }
-function pick(id) { attempt(() => { const S = load(); activate(S, id); msg(t('Geçerli çalışma alanı: {name}', { name: W.currentWs(S).name }) + narrowNote()); }); }
+function pick(id) { attempt(() => { const S = load(); if (activate(S, id)) msg(t('Geçerli çalışma alanı: {name}', { name: W.currentWs(S).name }) + narrowNote()); }); }
 export function resetWorkspace() {
   return attempt(() => {
     needDock();
     const S = load(), d = W.resetDefault(S, snapshot, opts());
-    applyData(d); store(S);
-    msg(t('Varsayılan çalışma alanı yüklendi.') + narrowNote());
+    applyData(d);
+    if (store(S)) msg(t('Varsayılan çalışma alanı yüklendi.') + narrowNote());
   });
 }
 function save(name) {
-  return attempt(() => { const S = load(), w = W.saveAs(S, name, snapshot()); store(S); msg(t('Çalışma alanı kaydedildi: {name}', { name: w.name })); });
+  return attempt(() => { const S = load(), w = W.saveAs(S, name, snapshot()); if (store(S)) msg(t('Çalışma alanı kaydedildi: {name}', { name: w.name })); });
 }
 function listText(S) { return S.items.map((w) => (w.id === S.current ? '* ' : '  ') + w.name).join('\n'); }
 function showList() {
@@ -146,12 +149,12 @@ export function workspaceTool(ed, start = 'main') {
   const rename = () => askExisting(t('Yeniden adlandırılacak çalışma alanının adını girin'), W.currentWs(load()).name, (w) => {
     if (w.id === W.DEFAULT_ID) { msg(ERR.builtin(), true); done(); return; }
     const next = () => askName(t('Çalışma alanının yeni adını girin'), null, (s) => {
-      if (attempt(() => { const S = load(); W.rename(S, w.id, s); store(S); msg(t('Yeniden adlandırıldı: {old} → {name}', { old: w.name, name: W.cleanName(s) })); })) done(); else next();
+      if (attempt(() => { const S = load(); W.rename(S, w.id, s); if (store(S)) msg(t('Yeniden adlandırıldı: {old} → {name}', { old: w.name, name: W.cleanName(s) })); })) done(); else next();
     });
     next();
   });
   const del = () => askExisting(t('Silinecek çalışma alanının adını girin'), null, (w) => {
-    attempt(() => { const S = load(); W.remove(S, w.id); store(S); msg(t('Çalışma alanı silindi: {name}', { name: w.name })); });
+    attempt(() => { const S = load(); W.remove(S, w.id); if (store(S)) msg(t('Çalışma alanı silindi: {name}', { name: w.name })); });
     done();
   });
   const main = () => prompt(ed, z, t('Çalışma alanı seçeneğini girin'), {
@@ -260,16 +263,15 @@ function settingsDialog() {
     const label = h('input', { type: 'checkbox', checked: S.label });
     const ok = () => {
       // adlar yeni kümede birlikte denetlenir (iki alanın adı değiş tokuş edilebilir)
-      const T = { ...S, items: [W.byId(S, W.DEFAULT_ID)] };
+      const N = load(), seen = new Set(S.items.map((w) => w.id)), added = N.items.filter((w) => !seen.has(w.id)); // pencere açıkken başka sekmede eklenenler
+      const T = { ...S, items: [W.byId(S, W.DEFAULT_ID), ...added] };
       for (const r of rows) {
         if (r.w.id === W.DEFAULT_ID) continue;
         const p = W.nameProblem(T, r.name);
         if (p) { note.textContent = `${W.cleanName(r.name) || '—'}: ${ERR[p]()}`; return; }
         T.items.push({ ...r.w, name: W.cleanName(r.name) });
       }
-      // pencere açıkken başka sekmede eklenen alan kaybolmasın
-      const N = load(), seen = new Set(S.items.map((w) => w.id));
-      N.items = [...rows.map((r) => ({ ...(W.byId(N, r.w.id) || r.w), name: r.w.id === W.DEFAULT_ID ? r.w.name : W.cleanName(r.name), hidden: r.hidden })), ...N.items.filter((w) => !seen.has(w.id))];
+      N.items = [...rows.map((r) => ({ ...(W.byId(N, r.w.id) || r.w), name: r.w.id === W.DEFAULT_ID ? r.w.name : W.cleanName(r.name), hidden: r.hidden })), ...added];
       N.autosave = auto[1].querySelector('input').checked;
       N.label = label.checked;
       store(N); resolve(true); close();
@@ -322,8 +324,7 @@ export async function importProfileText(text) {
   if (o.activate) { needDock(); if (S.autosave) W.currentWs(S).data = snapshot(); }
   const r = W.mergeProfile(S, P, { ...o, ...opts() });
   if (r.apply) applyData(r.apply);
-  store(S);
-  msg(t('Profil içe aktarıldı: {a} eklendi, {b} değiştirildi.', { a: r.added, b: r.replaced }) + (r.apply ? narrowNote() : ''));
+  if (store(S)) msg(t('Profil içe aktarıldı: {a} eklendi, {b} değiştirildi.', { a: r.added, b: r.replaced }) + (r.apply ? narrowNote() : ''));
   return r;
 }
 

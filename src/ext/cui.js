@@ -46,7 +46,7 @@ const importOpts = () => ({
 // ---------------------------------------------------------------- çalışma anı
 /** VoltCAD kısayolunun geçersiz kılınması. Modül değerlendirilirken kaydedilir: diğer dinleyicilerden önce çalışır */
 export function onKey(e) {
-  if (!S().keys.length || reviewing() || document.getElementById('dlg')?.open) return false;
+  if (!S().keys.length || reviewing() || document.getElementById('dlg')?.open || document.querySelector?.('dialog[open]')) return false;
   const a = document.activeElement, focus = !a || !(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable) ? null : a.id === 'cmdInput' ? 'cmd' : 'text';
   const k = C.findKey(S(), [P.typedComboFromEvent(e), P.comboFromEvent(e)].filter(Boolean));
   if (!k) return false;

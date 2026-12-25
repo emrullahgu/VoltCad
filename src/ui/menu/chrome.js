@@ -42,9 +42,10 @@ export function createBar(o) {
     o.showMenu(rtl ? r.right : r.left, r.bottom + 1, o.items(o.menus[i].spec), { focus, onClose: () => { if (openI === i) mark(-1); } });
     mark(i);
   }
+  // ctxmenu menüyü belgenin pointerdown yakalamasında kapatır: hangi menünün açık olduğu ondan önce, pencerede okunur (aynı düğmeye tık yeniden açmasın)
+  window.addEventListener('pointerdown', (e) => { wasOpen = btns[openI]?.contains(e.target) ? openI : -1; }, true);
   btns.forEach((b, i) => {
-    // ctxmenu menüyü pointerdown'da kapatır: aynı düğmeye tık kapatmış olsun, yeniden açmasın
-    b.addEventListener('pointerdown', () => { wasOpen = openI; });
+    b.addEventListener('pointerdown', () => { if (openI >= 0) wasOpen = openI; });
     b.addEventListener('click', (e) => { e.stopPropagation(); if (wasOpen === i && e.detail) { wasOpen = -1; o.closeMenus(); return; } wasOpen = -1; open(i, !e.detail); });
     b.addEventListener('pointerenter', () => { if (openI >= 0 && openI !== i && o.menuOpen()) open(i); });
     b.addEventListener('keydown', (e) => {

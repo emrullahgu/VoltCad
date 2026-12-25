@@ -64,3 +64,31 @@ test('WSSAVE: var olan ad iki pencereden geçerek değiştirilir; Vazgeç dokunm
   ext.gearMenu().find((x) => x.id === 'ws-save').run(); assert.equal(find('input').value, 'Test', 'geçerli alanın adı önerilir');
   await click('Kaydet'); await click('Değiştir'); assert.equal(size(), 403);
 });
+
+test('depolama doluyken yalnız hata söylenir: "kaydedildi", "silindi", "içe aktarıldı" denmez; değişiklik oturumda kalır', async () => {
+  await saveAs('Test'); const text = W.exportProfile(W.normalizeStore(JSON.parse(mem.get(W.WS_KEY))), W.makeData(live, {})).replaceAll('"Test"', '"Yeni"');
+  const set = globalThis.localStorage.setItem; msgs = [];
+  globalThis.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+  try {
+    await saveAs('Dolu'); assert.equal(msgs.length, 1); assert.match(msgs[0], /kaydedilemedi/);
+    assert.ok(ext.gearMenu().some((x) => x.label === 'Dolu'), 'oturum boyunca bellekte');
+    ext.gearMenu().find((x) => x.label === 'Test').run(); assert.equal(msgs.length, 2); assert.match(msgs[1], /kaydedilemedi/);
+    ext.resetWorkspace(); assert.equal(msgs.length, 3); assert.match(msgs[2], /kaydedilemedi/);
+    const p = ext.importProfileText(text); await click('İçe aktar'); await p; assert.equal(msgs.length, 4); assert.match(msgs[3], /kaydedilemedi/);
+  } finally { globalThis.localStorage.setItem = set; }
+  await saveAs('Sonra'); assert.equal(msgs.at(-1), 'Çalışma alanı kaydedildi: Sonra'); // depo yeniden yazılabilir: bellekteki kopya bırakılır
+  assert.ok(JSON.parse(mem.get(W.WS_KEY)).items.some((w) => w.name === 'Dolu'));
+});
+
+test('WSSETTINGS: pencere açıkken başka sekmede eklenen alanın adı verilemez; o alanın düzeni kaybolmaz', async () => {
+  await saveAs('Bir'); const q = El.prototype.querySelector;
+  El.prototype.querySelector = function (sel) { return sel === 'input' ? [...this.walk()].find((e) => e.tag === 'input') ?? null : q.call(this, sel); };
+  ext.gearMenu().find((x) => x.id === 'ws-settings').run();
+  const S = W.normalizeStore(JSON.parse(mem.get(W.WS_KEY))); W.saveAs(S, 'İki', W.makeData(live, {})); mem.set(W.WS_KEY, JSON.stringify(S)); // ikinci sekme
+  const box = [...dlg.walk()].find((e) => e.tag === 'input' && e.type === 'text' && e.value === 'Bir');
+  box.oninput({ target: { value: 'iki' } }); await click('Tamam');
+  assert.equal(dlg.open, true); assert.ok([...dlg.walk()].some((e) => /zaten var/.test(e.textContent)));
+  box.oninput({ target: { value: 'Üç' } }); await click('Tamam');
+  assert.deepEqual(W.normalizeStore(JSON.parse(mem.get(W.WS_KEY))).items.map((w) => w.name), ['Varsayılan', 'Üç', 'İki']);
+  El.prototype.querySelector = q;
+});

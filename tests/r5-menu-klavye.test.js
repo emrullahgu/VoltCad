@@ -418,3 +418,46 @@ test('#dlg dışındaki pencerede (güncelleme, bakım faktörü) Enter ve Delet
   const guard = src.indexOf("if (document.querySelector('dialog[open]')) return;"), del = src.indexOf("if (e.key === 'Delete' || e.key === 'Backspace')"), enter = src.indexOf("if (e.key === 'Enter') { e.preventDefault(); editor.enter(); return; }");
   assert.ok(guard > 0 && del > guard && enter > guard);
 });
+
+test('açık menünün başlığına ikinci tık menüyü kapatır, üçüncüsü açar (gerçek olay sırası: menü önce belge yakalamasında kapanır)', async () => {
+  win.ls.pointerdown = [];
+  const w = world(), [file, edit] = w.bar.root.querySelectorAll('.vc-mb');
+  const click = async (b) => {
+    const e = { type: 'pointerdown', target: b, preventDefault() {}, stopPropagation() {} };
+    for (const f of [...win.ls.pointerdown, ...(document.ls.pointerdown || []), ...(b.ls.pointerdown || [])]) f(e);
+    b.fire('click', { detail: 1 }); await new Promise((r) => setTimeout(r, 2)); // menü dinleyicileri sonraki görevde bağlanır
+  };
+  await click(file); assert.equal(w.bar.openId, 'file');
+  await click(file); assert.equal(w.bar.openId, null); assert.ok(!menuOpen());
+  await click(file); assert.equal(w.bar.openId, 'file');
+  await click(edit); assert.equal(w.bar.openId, 'edit', 'başka başlık kendi menüsünü açar');
+  closeMenus();
+});
+
+test('uygulama menüsünde başlığa ya da boşluğa basmak odağı arama kutusundan almaz (Delete çizime gitmez, Esc kapatır)', async () => {
+  const { createAppMenu } = await import('../src/ui/menu/appmenu.js');
+  world(); const a = new El('div'); body.append(a);
+  const m = createAppMenu({ anchor: a, model, run() {}, search: () => [], recent: () => [], openRecent() {}, toCanvas() {} });
+  m.open(); const q = m.box.querySelector('input');
+  assert.ok(m.box.querySelector('.vc-am-h').fire('mousedown').defaultPrevented); assert.ok(m.box.fire('mousedown').defaultPrevented);
+  assert.ok(!q.fire('mousedown').defaultPrevented, 'kutuda imleç konur'); m.close();
+});
+
+test('güncelleme penceresi açıkken Ctrl+X / Ctrl+C / Ctrl+V çizime gitmez (seçili nesneler kesilmez)', async () => {
+  const { setHost } = await import('../src/ext-api.js'), clip = await import('../src/ext/clipboard.js');
+  world(); const ran = [], old = win.getSelection; win.getSelection = () => null;
+  setHost({ editor: { run: (c) => ran.push(c), app: {} }, app: {}, renderer: {} });
+  const ev = () => ({ defaultPrevented: false, preventDefault() {}, clipboardData: { getData: () => 'VOLTCAD', setData() {} } });
+  const dlg = el('dialog', { id: 'appUpdate', open: true }), b = el('button', {}, 'Denetle'); dlg.append(b); body.append(dlg); b.focus();
+  clip.onCopyEvent(ev(), 'cutclip'); clip.onCopyEvent(ev(), 'copyclip'); clip.onPasteEvent(ev()); assert.deepEqual(ran, []);
+  dlg.remove(); document.activeElement = body; clip.onCopyEvent(ev(), 'cutclip'); assert.deepEqual(ran, ['cutclip'], 'pencere kapanınca çalışır');
+  win.getSelection = old;
+});
+
+test('çalışma alanı deposu doluyken sona taşınmış yerleşik alanın düzeni, sırası ve gizliliği korunur', () => {
+  const S = W.normalizeStore(null), d = W.makeData(defaultLayout(), { hidden: ['osnap'] });
+  for (let i = 0; S.items.length < W.MAX_ITEMS; i++) W.saveAs(S, 'n' + i, d);
+  Object.assign(W.byId(S, W.DEFAULT_ID), { data: d, hidden: true }); S.items.push(S.items.shift());
+  const N = W.normalizeStore(JSON.parse(JSON.stringify(S)));
+  assert.deepEqual(N, S); assert.deepEqual(W.byId(W.parseProfile(W.exportProfile(S, d)).store, W.DEFAULT_ID).data, d);
+});

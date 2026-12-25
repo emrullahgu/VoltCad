@@ -53,6 +53,7 @@ export function createAppMenu(o) {
     const inp = el('input', { type: 'search', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'vcAmList', 'aria-label': t('Komut ara'), placeholder: t('Komut ara: ad, takma ad ya da konu'), autocomplete: 'off', spellcheck: 'false' });
     box = el('div', { class: 'vc-am', role: 'dialog', 'aria-label': t('Uygulama menüsü') }, inp, el('div', { class: 'vc-am-list', id: 'vcAmList', role: 'listbox', 'aria-label': t('Komutlar') }));
     inp.addEventListener('input', fill);
+    box.addEventListener('mousedown', (e) => { if (e.target !== inp) e.preventDefault(); }); // başlığa ya da boşluğa tık odağı kutudan almasın: Delete çizimi silerdi, Esc menüyü kapatmazdı
     box.addEventListener('keydown', (e) => {
       const stop = () => { e.preventDefault(); e.stopPropagation(); };
       if (e.key === 'ArrowDown') { stop(); mark(sel + 1); } else if (e.key === 'ArrowUp') { stop(); mark(sel < 0 ? -1 : sel - 1); } else if (e.key === 'Enter') { stop(); rows[sel]?.click(); }
