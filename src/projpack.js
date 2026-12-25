@@ -13,7 +13,7 @@
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { PdfDoc } from './pdfdoc.js';
 import { mergePdfs, parsePdf } from './pdfmerge.js';
-import { tOut, N_, fmtNumOut } from './i18n.js';
+import { t, tOut, N_, fmtNumOut } from './i18n.js';
 import { csvRow } from './csvout.js';
 import { dateOut } from './i18nout.js';
 
@@ -175,7 +175,7 @@ export async function buildProjectPackage({ meta = {}, files = [], revisions = [
   // sayfa sayıları ve birleştirilebilirlik
   for (const p of placed) {
     if (!p.isPdf) continue;
-    try { p.pages = parsePdf(p.bytes).pages.length; p.mergeable = true; } catch (err) { p.pages = null; p.mergeable = false; warnings.push(tOut('{f}: birleşik PDF\'e eklenemedi ({m}); yalnız ZIP\'te', { f: p.path, m: err.message })); }
+    try { p.pages = parsePdf(p.bytes).pages.length; p.mergeable = true; } catch (err) { p.pages = null; p.mergeable = false; warnings.push(t('{f}: birleşik PDF\'e eklenemedi ({m}); yalnız ZIP\'te', { f: p.path, m: err.message })); }
   }
   const stem = safeName(meta.project || 'proje', 60);
   const pdfName = `${stem}_${safeName(tOut('proje_dosyasi'), 30)}.pdf`;
@@ -204,7 +204,7 @@ export async function buildProjectPackage({ meta = {}, files = [], revisions = [
       });
       pdf = m.bytes; starts = m.starts;
     } catch (err) {
-      warnings.push(tOut('Birleşik PDF oluşturulamadı: {m}', { m: err.message }));
+      warnings.push(t('Birleşik PDF oluşturulamadı: {m}', { m: err.message }));
       for (const p of placed) p.mergedAt = null;
       pdf = null;
     }

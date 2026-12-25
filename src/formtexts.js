@@ -190,3 +190,42 @@ export function localizeForm(form) {
     frame: { ...form.frame, titleBlock: form.frame.titleBlock.map((c) => ({ ...c, label: tx(c.label), value: tx(c.value) })) },
   };
 }
+
+/** Yerleşik sınıf adları (data/iec81346-2.json; Türkçe saklanır). Projenin kendi sınıf adı kullanıcı metnidir, çevrilmez. */
+export const CLASS_TEXTS = new Set([
+  N_('Birden çok ana amaçlı nesne'),
+  N_('Algılama / ölçme'),
+  N_('Depolama'),
+  N_('Işınım / ısı verme'),
+  N_('Doğrudan koruma'),
+  N_('Akış başlatma / üretme'),
+  N_('Yeni ürün üretme'),
+  N_('Sinyal / bilgi işleme'),
+  N_('Mekanik hareket enerjisi'),
+  N_('Bilgi sunma'),
+  N_('Denetimli anahtarlama / değiştirme'),
+  N_('Sınırlama / kararlı tutma'),
+  N_('Elle işlemi sinyale çevirme'),
+  N_('Tür korunarak dönüştürme'),
+  N_('Konumda tutma'),
+  N_('Malzeme işleme'),
+  N_('Bir yerden başka yere iletme'),
+  N_('Bağlama'),
+  N_('Elektrik enerjisini kapasitif depolama'),
+  N_('Işık üretme (aydınlatma)'),
+  N_('Aşırı gerilime karşı koruma'),
+  N_('Aşırı akıma karşı koruma'),
+  N_('Elektrik enerjisi üretme'),
+  N_('Elektrik sinyali işleme'),
+  N_('Elektrik motoruyla hareket'),
+  N_('Görsel gösterge / ölçü değeri sunma'),
+  N_('Elektrik enerjisini anahtarlama / değiştirme'),
+  N_('Elektrik enerjisini ayırma'),
+  N_('Devreyi topraklama'),
+  N_('Elle işlemi elektrik sinyaline çevirme'),
+  N_('Elektrik enerjisini dönüştürme (trafo)'),
+  N_('Alçak gerilim enerjisi iletme'),
+  N_('Sinyal iletme'),
+  N_('Elektrik enerjisi bağlantısı'),
+]);
+export const classOut = (s) => (CLASS_TEXTS.has(s) ? tOut(s) : s || '');

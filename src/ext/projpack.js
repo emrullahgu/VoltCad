@@ -104,7 +104,7 @@ registerPackPart({
       out.push({ name: `${ctx.base}_metraj.csv`, data: boqCsv(b), mime: 'text/csv', title: tOut('Metraj özeti (CSV)') });
       try {
         out.push({ name: `${ctx.base}_metraj.xlsx`, data: boqXlsx(b), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Metraj özeti (Excel)') });
-      } catch (err) { ctx.warn(tOut('{p}: üretilemedi ({m})', { p: tOut('Metraj özeti (Excel)'), m: err.message })); }
+      } catch (err) { ctx.warn(t('{p}: üretilemedi ({m})', { p: t('Metraj özeti (Excel)'), m: err.message })); }
     }
     try {
       const { cost, st } = costCompute();
@@ -113,10 +113,10 @@ registerPackPart({
         const o = { project: ctx.meta.project || ctx.base, date: ctx.meta.date, author: ctx.meta.author || '' };
         try {
           out.push({ name: `${ctx.base}_kesif_maliyet.xlsx`, data: costXlsx(cost, st, { title: `${o.project} — ${tOut('Keşif ve maliyet özeti')}` }), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: tOut('Keşif / maliyet (formüllü Excel)') });
-        } catch (err) { ctx.warn(tOut('{p}: üretilemedi ({m})', { p: tOut('Keşif / maliyet (formüllü Excel)'), m: err.message })); }
+        } catch (err) { ctx.warn(t('{p}: üretilemedi ({m})', { p: t('Keşif / maliyet (formüllü Excel)'), m: err.message })); }
         out.push({ name: `${ctx.base}_kesif_maliyet.pdf`, data: await costDocument(cost, st, o), mime: 'application/pdf', title: tOut('Keşif ve maliyet özeti') });
       }
-    } catch (err) { ctx.warn(tOut('Keşif / maliyet hesaplanamadı: {m}', { m: err.message })); }
+    } catch (err) { ctx.warn(t('Keşif / maliyet hesaplanamadı: {m}', { m: err.message })); }
     return out;
   },
 });
@@ -172,7 +172,7 @@ export async function makePackage(o = {}, host = H()) {
     try {
       const fs = await part.build(ctx);
       for (const f of fs || []) files.push({ ...f, section: part.section || f.section || 'other' });
-    } catch (err) { console.error(err); ctx.warn(tOut('{p}: üretilemedi ({m})', { p: part.label || part.key, m: err.message })); }
+    } catch (err) { console.error(err); ctx.warn(t('{p}: üretilemedi ({m})', { p: part.label || part.key, m: err.message })); }
   }
   const r = await buildProjectPackage({ meta: ctx.meta, files, revisions: ctx.revisions, zip: o.zip !== false, combined: o.combined !== false });
   r.warnings = [...ctx.warnings, ...r.warnings];

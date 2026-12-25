@@ -15,7 +15,7 @@ import { evaluateTemplate } from './fields.js';
 import { PdfDoc, textW, wrap } from './pdfdoc.js';
 import { fitColumns } from './colfit.js';
 import { round } from './report-round.js';
-import { localizeForm } from './formtexts.js';
+import { localizeForm, classOut } from './formtexts.js';
 import { PAPERS, buildPdf } from './pdf.js';
 import { collectDevices, effectiveBlockName } from './devtag.js';
 import { listPages, pageDesignation, pageTypeOut } from './projstruct.js';
@@ -251,7 +251,7 @@ function deviceRows(ctx) {
     const cell = d.cell ? `${d.cell.col}${d.cell.rowLabel}` : '';
     return {
       full: d.full || (d.dt ? d.dt : ''), dt: d.dt || '', fn: aspectsText(d.struct, ['==', '=']), loc: aspectsText(d.struct, ['++', '+']),
-      structure: d.structKey, cls: d.letters, clsName: ci?.ad || '', block: effectiveBlockName(d.e) || d.e.name || '',
+      structure: d.structKey, cls: d.letters, clsName: classOut(ci?.ad), block: effectiveBlockName(d.e) || d.e.name || '',
       page: pageNo, sheet: d.page && d.page.index >= 0 ? d.page.name : '', cell, address: pageNo ? `/${pageNo}${cell ? '.' + cell : ''}` : '',
       catalogId: d.e.catalogId || '', description: rec?.description || '', maker: rec?.commercial?.maker || '', orderNo: rec?.commercial?.orderNo || '',
       kind: rec?.kind || '', kindLabel: rec ? toOut(CAT_KINDS[rec.kind]) || rec.kind : '', locked: d.locked, space: d.space === 'model' ? tOut('Model') : d.space,
@@ -979,6 +979,8 @@ export function normalizeRevision(r) {
   if (!rev) return null;
   return { rev, date: str(r.date).trim().slice(0, 32), desc: str(r.desc), by: str(r.by), checked: str(r.checked), approved: str(r.approved) };
 }
+/** Excel tarih hücresi okuyucudan seri gün sayısı olarak gelir (46027 → 2026-01-05; 1900 düzeni); 2026 gibi yıl ya da metin olduğu gibi kalır */
+const sheetDate = (v) => (typeof v === 'number' && v >= 20000 && v < 73051 ? new Date((Math.floor(v) - 25569) * 864e5).toISOString().slice(0, 10) : v);
 /** Tablo satırları (XLSX/CSV içe aktarma) → revizyon kayıtları. Başlık satırı tanınırsa sütunlar eşlenir. */
 export function revisionsFromTable(rows) {
   const list = (rows || []).filter((r) => Array.isArray(r) && r.some((c) => str(c).trim()));
@@ -990,5 +992,5 @@ export function revisionsFromTable(rows) {
   const hasHead = map.rev != null;
   const order = ['rev', 'date', 'desc', 'by', 'checked', 'approved'];
   const body = hasHead ? list.slice(1) : list;
-  return body.map((r) => normalizeRevision(Object.fromEntries(order.map((k, i) => [k, r[hasHead ? map[k] ?? -1 : i] ?? ''])))).filter(Boolean);
+  return body.map((r) => normalizeRevision(Object.fromEntries(order.map((k, i) => [k, (k === 'date' ? sheetDate : str)(r[hasHead ? map[k] ?? -1 : i] ?? '')])))).filter(Boolean);
 }

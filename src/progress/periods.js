@@ -19,7 +19,7 @@ import { unitToMeter } from '../calc.js';
 import { findByUid } from '../uid.js';
 import { newId, itemAmount, keepIdentity } from './contract.js';
 import { unitFactor, unitLabel } from '../prices.js';
-import { t } from '../i18n.js';
+import { t, numLocale } from '../i18n.js';
 import { todayIso } from '../i18nout.js';
 
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
@@ -171,7 +171,7 @@ export function computeQuantities(contract, periods) {
       const tag = it.poz || it.desc || it.id;
       if (now < -1e-9) warnings.push(t('{tag}: bu dönem miktarı negatif ({now}) — önceki kümülatiften az ölçüldü', { tag, now }));
       if (cum < -1e-9) warnings.push(t('{tag}: kümülatif miktar negatif', { tag }));
-      if (it.qty > 0 && cum > it.qty * (1 + 1e-9)) warnings.push(t('{tag}: sözleşme miktarı aşıldı (%{cum}) — iş artışı onayı gerekir', { tag, cum: (cum / it.qty * 100).toFixed(1) }));
+      if (it.qty > 0 && cum > it.qty * (1 + 1e-9)) warnings.push(t('{tag}: sözleşme miktarı aşıldı (%{cum}) — iş artışı onayı gerekir', { tag, cum: ((cum / it.qty) * 100).toLocaleString(numLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }));
       else if (!(it.qty > 0) && cum > 1e-9) warnings.push(t('{tag}: sözleşme miktarı 0 iken ölçüm var', { tag }));
       wc += amtCum; wp += amtPrev;
       last.set(it.id, cum);
