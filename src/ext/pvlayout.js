@@ -16,6 +16,7 @@ import { pathOf } from '../modify2.js';
 import { newId } from '../editor.js';
 import { S as CAT } from './catalog.js';
 import { t, tOut, tn, N_, numLocale, getOutLang, fmtNum } from '../i18n.js';
+import { girilen, sayi } from '../karar.js';
 import { toOut, todayIso } from '../i18nout.js';
 
 const KEY = 'pvlayout';
@@ -372,7 +373,7 @@ function view(L0 = null, { onPlace = null } = {}) {
     add(t('Bağlantı deseni'), sel(L.cab, 'pattern', PATTERNS.map((p) => [p, PATTERN_LABEL[p]])));
     add(t('Modül kablosu erişimi [m]'), num(L.cab, 'leadReach', { min: '0' }), t('Ardışık iki modül merkezi arasında ek kablo gerektirmeyen en büyük uzaklık (≈ iki modül kablosu boyu)'));
     add(t('Uç başına iniş payı [m] / pay [%]'), h('span', { class: 'row', style: 'gap:4px' }, num(L.cab, 'riser', { style: 'width:64px' }),
-      h('input', { type: 'number', step: 'any', style: 'width:64px', value: String(+(L.cab.slack * 100).toFixed(2)), 'data-k': 'slack', oninput: (e) => { L.cab.slack = (+e.target.value || 0) / 100; update(); } })));
+      h('input', { type: 'number', step: 'any', style: 'width:64px', value: String(+(L.cab.slack * 100).toFixed(2)), 'data-k': 'slack', oninput: (e) => { const v = sayi(e.target.value); if (v != null) { L.cab.slack = v / 100; update(); } }, onchange: (e) => girilen(e.target, +(L.cab.slack * 100).toFixed(2), getHost().toast) })));
     full(h('div', { class: 'muted', style: 'font-size:11px' }, L.targets?.length ? tn('Evirici / toplama noktası: {n} nokta', L.targets.length) : t('Evirici / toplama noktası: yerleşimin ağırlık merkezi (çizimde göstermek için "Noktayı göster")')));
     sec(t('Taşıyıcı'));
     add(P.mount === 'inplane' ? t('Kanca aralığı [m]') : t('Ayak aralığı [m]'), P.mount === 'inplane' ? num(L.struct, 'hookSpacing', { min: '0.1' }) : num(L.struct, 'supportSpacing', { min: '0.1' }));
@@ -473,6 +474,7 @@ function pitchView() {
   return h('div', {}, h('div', { style: 'font-weight:700;margin-top:8px' }, t('Sıra aralığı / GCR (kış gündönümü gölge ölçütü)')), g, out);
 }
 
+const SUN_KEYS = ['lat', 'lon', 'tz', 'year', 'month', 'day', 'hour', 'minute'];
 function sunView() {
   const H = getHost(), { h, fmt } = H;
   const s = pvlStore();
@@ -480,6 +482,7 @@ function sunView() {
   const st = (s.sunCalc ||= { lat: s.site?.lat ?? 39.93, lon: s.site?.lon ?? 32.86, tz: s.site?.tz ?? 3, year: now.getFullYear(), month: 12, day: 21, hour: 12, minute: 0 });
   const out = h('div', { 'data-pvl': 'sun' });
   const render = () => {
+    if (SUN_KEYS.some((k) => sayi(st[k]) == null)) { out.replaceChildren(h('div', { style: 'color:var(--unchecked)' }, t('KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)'))); return; }
     try {
       const p = sunPosition({ ...st, second: 0 }, +st.lat, +st.lon);
       const eot = equationOfTime({ ...st, second: 0 });
@@ -488,7 +491,7 @@ function sunView() {
         h('div', { class: 'muted', style: 'font-size:11px' }, t('Meeus (Astronomical Algorithms böl. 25) düşük doğruluk + kırılma düzeltmesi (1010 mbar, 10 °C); azimut kuzeyden saat yönünde.')));
     } catch (err) { out.replaceChildren(h('div', { class: 'bad' }, String(err?.message || err))); }
   };
-  const num = (k, l) => [h('label', {}, l), h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), 'data-k': k, oninput: (e) => { st[k] = +e.target.value; persist(); render(); } })];
+  const num = (k, l) => [h('label', {}, l), h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), 'data-k': k, oninput: (e) => { st[k] = sayi(e.target.value) ?? ''; persist(); render(); } })];
   render();
   return h('div', {}, h('div', { class: 'prop-grid' }, ...num('lat', t('Enlem [°]')), ...num('lon', t('Boylam [°] (doğu +)')), ...num('tz', t('Saat dilimi (UTC+)')), ...num('year', t('Yıl')), ...num('month', t('Ay')), ...num('day', t('Gün')), ...num('hour', t('Saat')), ...num('minute', t('Dakika'))), out);
 }

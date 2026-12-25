@@ -11,6 +11,7 @@ import { scheduleDrift, drawingCircuits, driftFor, driftHead, driftLines, driftN
 import { applyCableText, setSection, withSection } from '../cabletext.js';
 import { rowDataProblem } from '../rules/panel-rows.js';
 import { given } from '../verdict.js';
+import { renamePanelData, dropPanelData } from '../panelkeys.js';
 import { icnStatus, icnWhy, loopMissText, loopRules, mainCircuitText, mainCbText } from '../rules/panel-level.js';
 import { t, tc, tOut, tn, fmtNum, numLocale, lowerFirst } from '../i18n.js';
 import { CMIN } from '../ampacity.js';
@@ -27,6 +28,11 @@ export function initPanelUI(ctx) { C = ctx; }
 
 /** Denetlenemeyen sonuç rengi (ne uygun ne uygun değil) */
 const UNK = 'color:var(--unchecked)';
+/** Kesme kapasitesi hücresi: denetlenemeyen (eksik ya da birimi şüpheli) değer yeşil / kırmızı değildir */
+function icnCell(p, r) {
+  const q = icnStatus(p, r);
+  return q.ok == null ? h('span', { style: UNK, 'data-verdict': 'unchecked' }, icnWhy(q.why, t)) : h('span', { class: q.ok ? 'ok' : 'bad' }, `Icn ${fmt(p.Icn, 1)} kA ${q.ok ? '≥' : '<'} Ik3`);
+}
 const H = () => getHost();
 const h = (...a) => H().h(...a);
 const $ = (q) => H().$(q);
@@ -56,7 +62,7 @@ export function sourceDialog() {
       if (transformerIssue(src)) { out.replaceChildren(h('p', { class: 'bad' }, t('trafo Pk ile uk bağdaşmıyor (RT ≥ ZT) — birimleri kontrol edin (Pk kW, uk %)'))); return; }
       if (!S0) { out.replaceChildren(h('p', { class: 'muted' }, t('Trafo gücü ve uk girildiğinde zincir hesaplanır. S"kQ boş bırakılırsa OG şebeke sonsuz güçlü kabul edilir.'))); return; }
       const T = S0.T, mo = (v) => fmt(v * 1000, 3);
-      const rows = C.project.list.map((p) => { const r = m.get(p.name); const sc = r.sc; return h('tr', {}, h('td', {}, p.name), h('td', {}, p.parent || t('trafo')), h('td', { class: 'n' }, mo(sc.R)), h('td', { class: 'n' }, mo(sc.X)), h('td', { class: 'n' }, fmt(sc.Ik3 / 1000, 2)), h('td', { class: 'n' }, fmt(sc.kappa, 3)), h('td', { class: 'n' }, fmt(sc.ip / 1000, 2)), h('td', { class: 'n' }, +p.Ik3 > 0 ? t('elle {Ik3}', { Ik3: fmt(p.Ik3, 2) }) : t('zincir')), h('td', {}, h('span', { class: +p.Icn >= r.Ik3 ? 'ok' : 'bad' }, `Icn ${fmt(p.Icn, 1)} kA ${+p.Icn >= r.Ik3 ? '≥' : '<'} Ik3`)), h('td', { class: 'n', title: r.zeFrom || '' }, r.Ze != null ? fmt(r.Ze, 4) : '—'), h('td', { class: 'n' }, r.Ik1min ? fmt(r.Ik1min / 1000, 2) : '—')); });
+      const rows = C.project.list.map((p) => { const r = m.get(p.name); const sc = r.sc; return h('tr', {}, h('td', {}, p.name), h('td', {}, p.parent || t('trafo')), h('td', { class: 'n' }, mo(sc.R)), h('td', { class: 'n' }, mo(sc.X)), h('td', { class: 'n' }, fmt(sc.Ik3 / 1000, 2)), h('td', { class: 'n' }, fmt(sc.kappa, 3)), h('td', { class: 'n' }, fmt(sc.ip / 1000, 2)), h('td', { class: 'n' }, +p.Ik3 > 0 ? t('elle {Ik3}', { Ik3: fmt(p.Ik3, 2) }) : t('zincir')), h('td', {}, icnCell(p, r)), h('td', { class: 'n', title: r.zeFrom || '' }, r.Ze != null ? fmt(r.Ze, 4) : '—'), h('td', { class: 'n' }, r.Ik1min ? fmt(r.Ik1min / 1000, 2) : '—')); });
       out.replaceChildren(
         h('div', { class: 'result' },
           h('div', {}, t('Şebeke: {zq}', { zq: S0.ZQ.Z ? `ZQ = c·Un²/S"kQ = ${mo(S0.ZQ.Z)} mΩ (RQ = ${mo(S0.ZQ.R)}, XQ = ${mo(S0.ZQ.X)} mΩ)` : t('sonsuz güçlü kabul (ZQ = 0)') })),
@@ -257,7 +263,7 @@ export function panelDialog() {
             dr.length ? h('div', { style: UNK, 'data-drift': dr.length }, driftHead(t), ...driftLines(dr, t).map((s) => h('div', { style: 'padding-left:10px' }, s))) : '',
             bad.length ? h('div', { class: 'bad' }, t('Uygun olmayan devreler:'), ...lst(bad, isBadIssue)) : '',
             unk.length || ps.level.length ? h('div', { style: UNK }, t('Kontrol edilemeyen ya da sağlanmayan koşullar:'), ...lst(unk, (i) => i.unk), ...ps.level.map((q) => h('div', { class: q.bad ? 'bad' : '', style: 'padding-left:10px' }, q.text))) : '',
-            ps.status === 'empty' ? h('div', { style: UNK }, t('Panoda devre yok: denetim yapılmadı')) : ps.status !== 'ok' || dr.length ? '' : h('div', { class: 'ok' }, t('Tüm devreler: In ≥ Ib, In ≤ Iz′, devre türüne göre %e ve Σ%e sınırı, KAK ek koruma') + t(', otomatik kesme') + ` [${sysText(r, t)}]` + (r.rows.some((x) => x.motor) ? t(', motor kalkışı') : '') + t(' sağlanıyor')),
+            ps.status === 'empty' ? h('div', { style: UNK }, t('Panoda devre yok: denetim yapılmadı')) : ps.status === 'spare' ? h('div', { style: UNK }, t('Panoda yalnız yedek devre var: devre denetimi yapılmadı')) : ps.status !== 'ok' || dr.length ? '' : h('div', { class: 'ok' }, t('Tüm devreler: In ≥ Ib, In ≤ Iz′, devre türüne göre %e ve Σ%e sınırı, KAK ek koruma') + t(', otomatik kesme') + ` [${sysText(r, t)}]` + (r.rows.some((x) => x.motor) ? t(', motor kalkışı') : '') + t(' sağlanıyor')),
             warn.length ? h('div', { style: 'color:var(--warn)' }, t('Uyarılar:'), ...lst(warn, (i) => i.warn && !i.unk)) : '');
         })());
     }
@@ -271,6 +277,7 @@ export function panelDialog() {
       if (!nv || C.project.list.some((p) => p !== pn && p.name === nv)) { toast(t('Pano adı boş veya kullanımda'), true); e.target.value = pn.name; return; }
       for (const p of C.project.list) if (p.parent === pn.name) p.parent = nv;
       const left = [...doc.items.values()].filter((it) => it.e.type === 'INSERT' && getAttr(it.e, 'PANO') === pn.name).length;
+      renamePanelData(C.project, pn.name, nv);
       pn.name = nv; refresh();
       if (left) toast(t('Çizimde {n} sembol eski pano adıyla kaldı; DEVRE komutuyla yeniden atayın', { n: left }), true);
     } });
@@ -287,6 +294,7 @@ export function panelDialog() {
         resolve(null); close();
         if (!(await C.confirm(t('Panoyu sil'), t('{name} silinsin mi? Tali panoları bunun üst panosuna bağlanır.', { name: pn.name }), t('Sil')))) { panelDialog(); return; }
         for (const p of C.project.list) if (p.parent === pn.name) p.parent = pn.parent || '';
+        dropPanelData(C.project, pn.name);
         C.project.list.splice(C.project.list.indexOf(pn), 1); C.current = C.project.list[0]; C.save(); panelDialog();
       } }, t('Panoyu sil')),
       h('button', { class: 'btn small', type: 'button', title: t('Şebeke ve trafo verileri — IEC 60909 kısa devre zinciri'), onclick: () => { resolve(null); close(); setTimeout(sourceDialog, 0); } }, t('Kaynak / trafo (IEC 60909)')),

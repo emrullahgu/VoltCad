@@ -32,6 +32,7 @@ import { newUid } from '../uid.js';
 import { newId } from '../editor.js';
 import { lookup as catalogLookup } from './catalog.js';
 import { t, tn, tOut, parseNum } from '../i18n.js';
+import { sayi } from '../karar.js';
 
 // ---------------------------------------------------------------- kalıcılık, kurallar, raporlar (DOM'suz)
 
@@ -382,7 +383,7 @@ async function termDialog() {
       h('p', { class: 'muted' }, t('{n} dizi · {n2} klemens · seçili {n3}', { n: strips.length, n2: strips.reduce((s, x) => s + x.terminals.length, 0), n3: selFns.length })),
       h('div', { class: 'row', style: 'gap:6px;align-items:center' }, t('Dizi'), pick), box,
       h('div', { class: 'row', style: 'gap:6px;align-items:center;margin-top:6px' }, t('Numarala: başlangıç'), start, h('label', { class: 'row', style: 'gap:4px' }, missing, t('yalnız boşlar')),
-        h('button', { class: 'btn', type: 'button', disabled: !strips.length, onclick: () => { resolve({ act: 'num', strip: +pick.value, start: +start.value, mode: missing.checked ? 'missing' : 'all' }); close(); } }, t('Diziyi numarala'))),
+        h('button', { class: 'btn', type: 'button', disabled: !strips.length, onclick: () => { if (sayi(start.value) == null) { H.toast(t('Başlangıç numarasını girin (0 yazılabilir)'), true); return; } resolve({ act: 'num', strip: +pick.value, start: +start.value, mode: missing.checked ? 'missing' : 'all' }); close(); } }, t('Diziyi numarala'))),
       h('h3', {}, t('Seçili klemenslere uygula ({n})', { n: selFns.length })),
       h('p', { class: 'muted' }, t('Boş alan değiştirilmez; "-" yazılırsa öznitelik silinir. Köprü: aynı dizide aynı değer = köprülü.')),
       h('div', { class: 'row', style: 'gap:6px;align-items:center;flex-wrap:wrap' }, 'DT', dt, t('Seviye'), level, t('Köprü'), bridge, t('Tür'), kind, plug, t('Pin sayısı'), pins,
@@ -475,6 +476,7 @@ async function wireNumDialog() {
     const read = () => ({ scheme: scheme.value, format: fmt.value.trim(), unnamed: unnamed.value.trim(), start: +start.value, keep: keep.checked, place: place.value, height: +height.value || 0 });
     const upd = () => {
       fmt.placeholder = SCHEMES[scheme.value].format;
+      if (sayi(start.value) == null) { preview.replaceChildren(h('div', { style: 'color:var(--warn,#c80)' }, t('Başlangıç numarasını girin (0 yazılabilir)'))); return; }
       const plan = planWireNumbers(sn, read());
       const list = [...plan.numbers].filter(([s]) => s.wires.length).slice(0, 60);
       preview.replaceChildren(...(plan.warnings || []).map((tt) => h('div', { style: 'color:var(--warn,#c80)' }, t('Uyarı: {msg}', { msg: tt }))),
@@ -491,7 +493,7 @@ async function wireNumDialog() {
       preview,
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve({ ...read(), selection: onlySel.checked }); close(); } }, t('Numarala'))));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { if (sayi(start.value) == null) { H.toast(t('Başlangıç numarasını girin (0 yazılabilir)'), true); return; } resolve({ ...read(), selection: onlySel.checked }); close(); } }, t('Numarala'))));
   });
   if (!res) return;
   const r = runWireNumbering(res);

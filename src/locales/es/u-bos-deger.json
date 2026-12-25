@@ -1,0 +1,42 @@
+{
+  "Alan boş bırakılamaz: değer girin (0 yazılabilir). Eski değer korundu.": "El campo no puede quedar vacío: introduzca un valor (se admite 0). Se conservó el valor anterior.",
+  "Başlangıç numarasını girin (0 yazılabilir)": "Introduzca el número inicial (se admite 0)",
+  "Bu satırın nesneleri çizimde bulunamadı ya da ölçülemiyor — miktar değiştirilmedi": "Los objetos de esta línea no se encontraron en el dibujo o no se pueden medir: la cantidad no se modificó",
+  "Değer girilmedi: dizi açısı (0 yazılabilir)": "Valor no introducido: ángulo de la matriz (se admite 0)",
+  "Değer girilmedi: {alanlar}": "Valor no introducido: {alanlar}",
+  "Eksik ölçüm": "Medición incompleta",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "SIN VERIFICAR — introduzca valores en los campos vacíos (se admite 0)",
+  "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "Ningún objeto de la selección se puede medir de este modo: no se añadió ninguna línea",
+  "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "Pérdida total de potencia no introducida: introduzca P [W] (se admite 0)",
+  "Yine de yaz": "Escribir de todos modos",
+  "denetlenen öğe yok": "no se verificó ningún elemento",
+  "genişlik": "anchura",
+  "{alan}: değer girin (boş bırakılan sınır \"sınırsız\" sayılmaz)": "{alan}: introduzca un valor (un límite vacío no significa «sin límite»)",
+  "Özel kâğıt ölçüsü girilmedi ya da sınır dışında: {alanlar} ({min}–{max} mm)": "Tamaño de papel personalizado no introducido o fuera de rango: {alanlar} ({min}–{max} mm)",
+  "{n} ek kayıp satırında güç ya da adet girilmedi: kayıp yalnız alt sınır": {
+    "one": "falta la potencia o la cantidad en {n} fila de pérdidas adicionales: la pérdida es solo un límite inferior",
+    "other": "falta la potencia o la cantidad en {n} filas de pérdidas adicionales: la pérdida es solo un límite inferior"
+  },
+  "{n} nesne ölçülemedi ya da çizimde bulunamadı; toplama girmedi. Miktar yine de {qty} olarak yazılsın mı?": {
+    "one": "{n} objeto no se pudo medir o no se encontró en el dibujo y no está incluido en el total. ¿Escribir la cantidad como {qty} de todos modos?",
+    "other": "{n} objetos no se pudieron medir o no se encontraron en el dibujo y no están incluidos en el total. ¿Escribir la cantidad como {qty} de todos modos?"
+  },
+  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+    "one": "{n} cota no se pudo verificar: la norma no define ningún estilo de cota",
+    "other": "{n} cotas no se pudieron verificar: la norma no define ningún estilo de cota"
+  },
+  "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "No se pudo guardar el proyecto de cuadros en este dispositivo (almacenamiento lleno). Guarde el dibujo como .vcad para no perderlo.",
+  "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "El cuadro «{name}» no está en el proyecto; no se pudo escribir la sección solicitada para él",
+  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "El cuadro solo tiene circuitos de reserva: no se comprobó ningún circuito",
+  "Denetim: yapılmadı (yalnız yedek devre)": "Comprobación: no realizada (solo circuitos de reserva)",
+  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "Cuadros cuyos circuitos no se comprobaron porque solo contienen circuitos de reserva: {list}.",
+  "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})": "IDS {v}: {v2} — especificaciones superadas: {nP}, no superadas: {nF}, omitidas: {nS} ({ifcName})",
+  "{n} nesne ölçülemedi": {
+    "one": "no se pudo medir {n} objeto",
+    "other": "no se pudieron medir {n} objetos"
+  },
+  "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
+    "one": "No se pudo medir {n} objeto seleccionado; longitud medida {m} m, longitud guardada {L} m. ¿Reemplazarla de todos modos?",
+    "other": "No se pudieron medir {n} objetos seleccionados; longitud medida {m} m, longitud guardada {L} m. ¿Reemplazarla de todos modos?"
+  }
+}

@@ -22,6 +22,7 @@ import { SEVERITY_TR } from '../rules.js';
 import { lookup as catLookup } from './catalog.js';
 import { labelKey } from '../electrical.js';
 import { t, tn, getLang, getOutLang } from '../i18n.js';
+import { girilen } from '../karar.js';
 // src/ext/impact.js tembel yüklenir (kaplama): statik içe aktarma onu bu dosyadan önce çalıştırıp menü / kanca kayıt
 // sırasını değiştirirdi (main.js src/ext/*.js'i alfabetik yükler).
 
@@ -305,7 +306,7 @@ async function simDialog() {
       h('h2', {}, t('Arıza simülasyonu — {label}', { label: R.label })),
       h('div', { class: 'actions', style: 'flex-wrap:wrap;gap:6px;justify-content:flex-start' },
         h('label', {}, t('İşletme modu '), h('select', { onchange: (e) => { FS.modeId = e.target.value; rerun(); } }, ...modes.map((m) => h('option', { value: m.id, selected: m.id === mode.id }, m.name)))),
-        h('label', { title: t('Seçicilik zaman payı (alt cihazın en geç süresi + Δt < üst cihazın en erken süresi)') }, ' Δt [s] ', h('input', { type: 'number', min: 0, max: 2, step: 0.01, value: String(st.dt), style: 'width:70px', onchange: (e) => { saveSettings({ ...settings(), dt: +e.target.value || 0 }); rerun(); } })),
+        h('label', { title: t('Seçicilik zaman payı (alt cihazın en geç süresi + Δt < üst cihazın en erken süresi)') }, ' Δt [s] ', h('input', { type: 'number', min: 0, max: 2, step: 0.01, value: String(st.dt), style: 'width:70px', onchange: (e) => { const v = girilen(e.target, st.dt, H.toast); if (v != null) { saveSettings({ ...settings(), dt: v }); rerun(); } } })),
         h('label', { title: t('Boş bırakılırsa kısa devre hesabı kullanılır') }, t(' Elle akım [A] '), h('input', { type: 'number', min: 0, step: 1, value: FS.I ? String(FS.I) : '', style: 'width:90px', onchange: (e) => { FS.I = +e.target.value > 0 ? +e.target.value : null; rerun(); } })),
         ...FAULT_CASE_KEYS.map((k) => h('label', { title: FAULT_CASES[k].label }, ' ', h('input', { type: 'checkbox', checked: st.cases.includes(k), onchange: (e) => { const s2 = settings(); const set = new Set(s2.cases); if (e.target.checked) set.add(k); else set.delete(k); s2.cases = FAULT_CASE_KEYS.filter((x) => set.has(x)); if (!s2.cases.length) s2.cases = [k]; saveSettings(s2); rerun(); } }), ` ${k}`))),
       h('div', { class: 'actions', style: 'flex-wrap:wrap;gap:4px;justify-content:flex-start' }, ...caseTabs),

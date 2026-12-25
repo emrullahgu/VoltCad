@@ -251,6 +251,7 @@ const SAY = {
   modal: () => toast(t('Dosya, açık pencere kapanınca açılacak.')),
   already: (name) => toast(t('{name} zaten açık; sekmesine geçildi.', { name })),
   project: () => toast(t('Pano projesi DXF dosyasına yazılmaz. Kaybolmaması için çizimi .vcad olarak kaydedin.'), true),
+  projfull: () => toast(t('Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.'), true),
   recfail: () => toast(t('Kurtarma kaydı yazılamadı (depolama dolu olabilir). Çizimlerinizi kaydedin.'), true),
   memory: (why) => toast(MEM[why](), true),
 };

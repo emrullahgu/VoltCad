@@ -1,0 +1,42 @@
+{
+  "Alan boş bırakılamaz: değer girin (0 yazılabilir). Eski değer korundu.": "This field cannot be blank: enter a value (0 is allowed). The previous value was kept.",
+  "Başlangıç numarasını girin (0 yazılabilir)": "Enter the start number (0 is allowed)",
+  "Bu satırın nesneleri çizimde bulunamadı ya da ölçülemiyor — miktar değiştirilmedi": "The objects of this line were not found in the drawing or cannot be measured — the quantity was not changed",
+  "Değer girilmedi: dizi açısı (0 yazılabilir)": "No value entered: array angle (0 is allowed)",
+  "Değer girilmedi: {alanlar}": "No value entered: {alanlar}",
+  "Eksik ölçüm": "Incomplete measurement",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "NOT CHECKED — enter values in the blank fields (0 is allowed)",
+  "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "No object in the selection can be measured this way — no line was added",
+  "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "Total power loss not entered: enter P [W] (0 is allowed)",
+  "Yine de yaz": "Write anyway",
+  "denetlenen öğe yok": "nothing was checked",
+  "genişlik": "width",
+  "{alan}: değer girin (boş bırakılan sınır \"sınırsız\" sayılmaz)": "{alan}: enter a value (a blank limit does not mean \"unlimited\")",
+  "Özel kâğıt ölçüsü girilmedi ya da sınır dışında: {alanlar} ({min}–{max} mm)": "Custom paper size missing or out of range: {alanlar} ({min}–{max} mm)",
+  "{n} ek kayıp satırında güç ya da adet girilmedi: kayıp yalnız alt sınır": {
+    "one": "power or quantity is missing in {n} additional loss row: the loss is only a lower bound",
+    "other": "power or quantity is missing in {n} additional loss rows: the loss is only a lower bound"
+  },
+  "{n} nesne ölçülemedi ya da çizimde bulunamadı; toplama girmedi. Miktar yine de {qty} olarak yazılsın mı?": {
+    "one": "{n} object could not be measured or was not found in the drawing and is not in the total. Write the quantity as {qty} anyway?",
+    "other": "{n} objects could not be measured or were not found in the drawing and are not in the total. Write the quantity as {qty} anyway?"
+  },
+  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+    "one": "{n} dimension could not be checked: the standard has no dimension style definition",
+    "other": "{n} dimensions could not be checked: the standard has no dimension style definition"
+  },
+  "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "The panel project could not be stored on this device (storage is full). Save the drawing as .vcad so it is not lost.",
+  "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "Panel \"{name}\" is not in the project; the section requested for it could not be written",
+  "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "The panel has only spare circuits: no circuit was checked",
+  "Denetim: yapılmadı (yalnız yedek devre)": "Check: not performed (spare circuits only)",
+  "Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.": "Panels whose circuits were not checked because they contain only spare circuits: {list}.",
+  "IDS {v}: {v2} — {nP} belirtim geçti, {nF} kaldı, {nS} atlandı ({ifcName})": "IDS {v}: {v2} — specifications passed: {nP}, failed: {nF}, skipped: {nS} ({ifcName})",
+  "{n} nesne ölçülemedi": {
+    "one": "{n} object could not be measured",
+    "other": "{n} objects could not be measured"
+  },
+  "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
+    "one": "{n} selected object could not be measured; measured length {m} m, stored length {L} m. Replace it anyway?",
+    "other": "{n} selected objects could not be measured; measured length {m} m, stored length {L} m. Replace it anyway?"
+  }
+}

@@ -133,7 +133,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     const envText = isBuried(p.method)
       ? tOut('toprak {t} °C', { t: f(p.groundTemp ?? 20, 0) }) + (+p.ksoil > 0 ? `, kρ ${f(p.ksoil, 2)}` : '') + (+p.kgBuried > 0 ? `, kg ${f(p.kgBuried, 2)}` : '')
       : `${f(p.ambient ?? 30, 0)} °C`;
-    const mainText = (p.mainKind === 'MCCB' ? `MCCB ${r.main} A, Ii = ${f(+p.mainIi || (+p.mainIix > 0 ? +p.mainIix : 10) * r.main, 0)} A` : `MCB ${p.mainCurve || 'C'}${r.main} A`)
+    const mainText = (p.mainKind === 'MCCB' ? `MCCB ${r.main ?? '?'} A, Ii = ${+p.mainIi > 0 || r.main > 0 ? f(+p.mainIi || (+p.mainIix > 0 ? +p.mainIix : 10) * r.main, 0) : '?'} A` : `MCB ${p.mainCurve || 'C'}${r.main ?? '?'} A`)
       + (mainRcdLabel(p) ? ' + ' + tOut('KAK {rcd}', { rcd: mainRcdLabel(p) }) : '')
       + (r.mainSel ? '; ' + tOut('{up} ile {sel}', { up: toOut(r.mainSelUp), sel: levelText(r.mainSel) }) : '');
     const zeText = r.Ze != null
@@ -223,11 +223,13 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
   const listOf = (color, title, xs) => { D.para(title, 9.5, { bold: true, color }); for (const x of xs) D.para('• ' + findingLine(x), 9, { indent: 3, gap: 0.5 }); };
   const unk = result.filter((x) => x.severity === 'unchecked'), bad = result.filter((x) => x.severity !== 'unchecked');
   const empty = order.filter(({ p }) => !res.get(p.name)?.rows?.length).map(({ p }) => p.name);
-  if (!result.length && !empty.length && !drift.length) D.para(tOut('Tüm panolar ve devreler için Ib ≤ In ≤ Iz′, gerilim düşümü sınırları, otomatik kesme ve kesme kapasitesi koşulları sağlanmaktadır.'), 9.5, { color: OK });
+  const spare = order.filter(({ p }) => { const w = res.get(p.name)?.rows || []; return w.length && w.every((c) => rowStatus(p, c) === 'na'); }).map(({ p }) => p.name);
+  if (!result.length && !empty.length && !spare.length && !drift.length) D.para(tOut('Tüm panolar ve devreler için Ib ≤ In ≤ Iz′, gerilim düşümü sınırları, otomatik kesme ve kesme kapasitesi koşulları sağlanmaktadır.'), 9.5, { color: OK });
   driftPara();
   if (bad.length) listOf(BAD, tnOut('{n} uygunsuzluk tespit edilmiştir:', '{n} uygunsuzluk tespit edilmiştir:', bad.length), bad);
   if (unk.length) listOf(UNK, tnOut('{n} koşul kontrol edilemedi (eksik girdi); bunlar tamamlanmadan proje uygun sayılmaz:', '{n} koşul kontrol edilemedi (eksik girdi); bunlar tamamlanmadan proje uygun sayılmaz:', unk.length), unk);
   if (empty.length) D.para(tOut('Devre girilmediği için denetlenmeyen panolar: {list}.', { list: empty.join(', ') }), 9.5, { bold: true, color: UNK });
+  if (spare.length) D.para(tOut('Yalnız yedek devre bulunduğu için devre denetimi yapılmayan panolar: {list}.', { list: spare.join(', ') }), 9.5, { bold: true, color: UNK });
   const noLen = order.flatMap(({ p }) => (res.get(p.name)?.rows || []).filter((c) => +c.P > 0 && !(+c.L > 0)).map((c) => `${p.name}/${c.no}`));
   if (noLen.length) D.para(tOut('Hat boyu girilmediği için gerilim düşümü ve otomatik kesme denetimi yapılmayan devreler: {list}.', { list: noLen.join(', ') }), 8.5, { color: '0.45 0.35 0.1' });
   // TT'de kesme RA ile denetlenir: Ze yalnız KAK'sız devre varsa eksiktir

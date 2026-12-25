@@ -122,6 +122,11 @@ function busbarView() {
     const pSel = h('select', { 'data-bb': 'panel', onchange: (e) => { curPanel = e.target.value; build(); } },
       ...(list.length ? list.map((p) => h('option', { value: p.name, selected: p.name === name }, p.name)) : [h('option', { value: '*' }, t('(pano yok — elle)'))]));
     add(t('Pano'), pSel);
+    for (const ad of Object.keys(project()?.ext?.[BUSBAR_KEY]?.panels || {})) {
+      if (ad === '*' || list.some((p) => p.name === ad) || !busbarState(ad).report) continue;
+      g.append(h('div', { style: 'grid-column:1/-1;color:var(--unchecked)' }, t('"{name}" panosu projede yok; bu ad için istenen bölüm yazılamadı', { name: ad }), ' ',
+        h('button', { class: 'btn small', type: 'button', onclick: () => { delete project().ext[BUSBAR_KEY].panels[ad]; persist(); build(); } }, t('Sil'))));
+    }
     sec(t('Kısa devre'));
     add(t('Arıza türü'), sel('phases', [[3, t('Üç fazlı (orta iletken)')], [2, t('İki fazlı')]]));
     add(t('ip kaynağı'), sel('ipFrom', [['cabinet', t('Pano Ik3 / Ipk / Icw (salt okuma)')], ['manual', t('Elle')]], true));
@@ -377,7 +382,11 @@ export function reportSection(D, ctx = {}) {
   for (const [name, s] of Object.entries(st)) {
     if (!s?.report) continue;
     const pn = list.find((x) => x.name === name);
-    if (!pn) continue;
+    if (!pn && name === '*') continue;
+    if (!pn) { // eski sürümde pano yeniden adlandırılınca ayar eski adda kalırdı
+      const msg = tOut('"{name}" panosu projede yok; bu ad için istenen bölüm yazılamadı', { name });
+      D.para(`${tOut('Bara kısa devre kuvvetleri — {name} (IEC 60865-1)', { name })}: ${msg}`, 8.5, { color: BAD }); sectionFailed(ctx, msg); continue;
+    }
     const { input, notes } = panelBusbarInput(pn, P?.get?.(name) || null, s, own(p.ext?.thermal?.panels, name) || null);
     const r = busbarForces(input);
     D.heading(tOut('Bara kısa devre kuvvetleri — {name} (IEC 60865-1)', { name }), 2);

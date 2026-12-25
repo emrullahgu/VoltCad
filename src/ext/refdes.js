@@ -26,6 +26,7 @@ import { writeRefdesXrecord } from '../refdesdxf.js';
 import { commitAcross } from '../multicommit.js';
 import { newId } from '../editor.js';
 import { t, tn } from '../i18n.js';
+import { sayi } from '../karar.js';
 import { tData } from '../i18n-data.js';
 
 // ---------------------------------------------------------------- kalıcılık (DOM'suz kayıtlar)
@@ -409,6 +410,7 @@ async function numberDialog(preset = {}) {
     let plan = null;
     const opts = () => ({ mode: mode.value, tpl: tpl.value.trim() || FORMATS.counter.tpl, scope: scope.value, start: +start.value, step: +step.value || 1, direction: dir.value, fillGaps: gaps.checked, codeLevel: +level.value });
     const upd = () => {
+      if (sayi(start.value) == null) { plan = null; tbody.replaceChildren(); info.textContent = t('Başlangıç numarasını girin (0 yazılabilir)'); return; }
       const o = opts();
       const devs = collectDevices(md, d, { codeLevel: o.codeLevel });
       // kimlikler belgeye özgüdür: süzgeç belge + kimlik ile
@@ -430,7 +432,7 @@ async function numberDialog(preset = {}) {
       h('label', { class: 'row', style: 'gap:6px' }, gaps, t('Boşlukları doldur (kapalıysa grubun en büyük numarasından devam)')),
       info, h('div', { style: 'max-height:42vh;overflow:auto' }, table),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve({ plan, opts: opts() }); close(); } }, t('Uygula'))));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { if (sayi(start.value) == null) { H.toast(t('Başlangıç numarasını girin (0 yazılabilir)'), true); return; } resolve({ plan, opts: opts() }); close(); } }, t('Uygula'))));
   });
   if (!res || !res.plan) return;
   if (!res.plan.assign.length) { H.toast(t('Değişecek etiket yok')); mutateData(t('DTNUM ayarları'), (w) => { w.dt = { ...w.dt, ...res.opts }; }, 'DTNUM'); return; }

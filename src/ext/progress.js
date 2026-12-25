@@ -33,6 +33,7 @@ import { decodeVcad, vcadInput } from '../vcadfile.js';
 import { idbStore, memoryStore } from '../histstore.js';
 import { listVersionsFor, loadVersion } from '../versions.js';
 import { t, tOut, tn, tnOut, numLocale } from '../i18n.js';
+import { sayi } from '../karar.js';
 import { itemText, unitText } from '../symtext.js';
 
 /** Birimin ekranda gösterimi (saklanan, CSV ve rapordaki birim değişmez) */
@@ -162,9 +163,11 @@ async function measureSelectionDialog(ed) {
     const mode = h('select', {}, h('option', { value: 'length' }, t('Uzunluk (m)')), h('option', { value: 'count' }, t('Adet')), h('option', { value: 'area' }, t('Alan (m²)')));
     const desc = h('input', { placeholder: t('açıklama (ör. 2. kat koridor)'), style: 'width:100%' });
     const info = h('div', { class: 'note' });
+    const addBtn = h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve({ itemId: sel.value, mode: mode.value, desc: desc.value.trim() }); close(); } }, t('Ekle'));
     const upd = () => {
       const it = st.contract.items.find((x) => x.id === sel.value);
       const m = measureEntities(ed.doc, ents, mode.value);
+      addBtn.disabled = !m.n;
       info.textContent = t('{n} nesne: {value} {v}{v2} → {v3} {unit}', { n: m.n, value: qf(m.value), v: mode.value === 'length' ? 'm' : mode.value === 'area' ? 'm²' : t('adet'), v2: m.skipped ? t(' ({skipped} nesne ölçülemedi)', { skipped: m.skipped }) : '', v3: qf(measureToPoz(it, m.value, mode.value)), unit: unitShown(it?.unit) });
     };
     sel.onchange = () => { const it = st.contract.items.find((x) => x.id === sel.value); mode.value = defaultMeasure(it); upd(); };
@@ -173,15 +176,16 @@ async function measureSelectionDialog(ed) {
     upd();
     f.append(h('h2', {}, t('{no} No\'lu hak ediş — seçimden ölçüm', { no: p.no })), h('div', { class: 'prop-grid' }, h('label', {}, t('Kalem')), sel, h('label', {}, t('Ölçüm')), mode, h('label', {}, t('Açıklama')), desc), info,
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve({ itemId: sel.value, mode: mode.value, desc: desc.value.trim() }); close(); } }, t('Ekle'))));
+        addBtn));
   });
   if (!r) return;
   const it = st.contract.items.find((x) => x.id === r.itemId);
   const m = measureEntities(ed.doc, ents, r.mode);
+  if (!m.n) { toast(t('Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi'), true); return; }
   p.lines.push({ id: newId('S'), itemId: it.id, desc: r.desc || tnOut('Seçimden ölçüm ({n} nesne)', m.n), expr: '', value: Math.round(measureToPoz(it, m.value, r.mode) * 1000) / 1000, src: 'sel', uids: ents.map((e) => ensureUid(e)), measure: r.mode });
   UI.open.add(it.id);
   persist();
-  toast(t('{item}: +{qty} {unit} eklendi', { item: it.poz || it.desc, qty: qf(measureToPoz(it, m.value, r.mode)), unit: unitShown(it.unit) }));
+  toast(t('{item}: +{qty} {unit} eklendi', { item: it.poz || it.desc, qty: qf(measureToPoz(it, m.value, r.mode)), unit: unitShown(it.unit) }) + (m.skipped ? t(' ({skipped} nesne ölçülemedi)', { skipped: m.skipped }) : ''), m.skipped > 0);
   refresh();
 }
 
@@ -396,6 +400,7 @@ function render(el) {
           const mode = defaultMeasure(it);
           const m = measureLayers(doc, pat.split(','), mode);
           if (!m.n) { toast(t('Katmanda ölçülebilir nesne yok'), true); return; }
+          if (m.skipped && !(await eksikOnay(m.skipped, `${qf(measureToPoz(it, m.value, mode))} ${unitShown(it.unit)}`))) return;
           set(() => { p.cum[it.id] = Math.round(measureToPoz(it, m.value, mode) * 1000) / 1000; });
           toast(tn('{n} nesne → {v} {unit}', m.n, { v: qf(measureToPoz(it, m.value, mode)), unit: unitShown(it.unit) }));
         }),
@@ -406,7 +411,14 @@ function render(el) {
         return [h('div', { style: 'grid-column:1/-1;display:flex;gap:4px;align-items:center;font-size:12px' },
           h('span', { style: 'flex:1' }, `${L.desc || '—'}${L.expr ? ` [${L.expr}]` : ''}`, h('span', { class: 'muted' }, ` ${{ manual: '', sel: t('· seçim'), layer: t('· katman'), boq: t('· metraj') }[L.src] || ''}`)),
           h('b', { style: ev.error ? 'color:var(--danger)' : '' }, ev.error ? t('hata') : qf(ev.value)),
-          L.src === 'sel' && !locked ? btn('↻', t('Nesnelerden yeniden ölç'), () => { const r = remeasureLine(doc, L, it); if (!r) return; if (r.raw.missing?.length) toast(tn('{n} nesne çizimde bulunamadı', r.raw.missing.length), true); set(() => { L.value = r.value; }); }) : null,
+          L.src === 'sel' && !locked ? btn('↻', t('Nesnelerden yeniden ölç'), async () => {
+            const r = remeasureLine(doc, L, it);
+            if (!r) return;
+            if (!r.raw.n) { toast(t('Bu satırın nesneleri çizimde bulunamadı ya da ölçülemiyor — miktar değiştirilmedi'), true); return; }
+            const eksik = (r.raw.missing?.length || 0) + (r.raw.skipped || 0);
+            if (eksik && !(await eksikOnay(eksik, `${qf(r.value)} ${unitShown(it.unit)}`))) return;
+            set(() => { L.value = r.value; });
+          }) : null,
           !locked ? btn(t('Sil'), '', () => set(() => { p.lines = p.lines.filter((y) => y !== L); }), 'btn small danger') : null)];
       }),
       ...(locked ? [] : [h('label', {}, t('Açıklama')), lineIn.desc, h('label', {}, t('Miktar')), h('div', { class: 'row', style: 'gap:4px' }, lineIn.expr,
@@ -525,12 +537,17 @@ function render(el) {
         btn(t('Ekle'), '', () => {
           const q = +xin.qty.value, pr = +xin.price.value;
           if (!xin.desc.value.trim() && !xin.poz.value.trim()) { toast(t('Poz ya da tanım girin'), true); return; }
-          if (!(q >= 0) || !(pr >= 0) || xin.price.value === '') { toast(t('Miktar ve birim fiyat girin'), true); return; }
+          if (!(q >= 0) || !(pr >= 0) || sayi(xin.qty.value) == null || sayi(xin.price.value) == null) { toast(t('Miktar ve birim fiyat girin'), true); return; }
           set(() => { C.items.push(manualItem({ poz: xin.poz.value.trim(), desc: xin.desc.value.trim(), unit: unitStored(xin.unit.value), qty: q, price: pr })); C.items.forEach((it, i) => { it.no = String(i + 1); }); });
         })));
   }
 }
 
+/** Ölçüme girmeyen nesne varsa eksik toplamın yazılması için onay */
+async function eksikOnay(n, qty) {
+  const H = getHost();
+  return !H.confirm || !!(await H.confirm(t('Eksik ölçüm'), tn('{n} nesne ölçülemedi ya da çizimde bulunamadı; toplama girmedi. Miktar yine de {qty} olarak yazılsın mı?', n, { qty }), t('Yine de yaz')));
+}
 async function askText(title, label, value = '') {
   const H = getHost();
   const { h } = H;

@@ -35,6 +35,7 @@ import { linePath } from '../editor.js';
 import { collectFunctions } from '../devices.js';
 import { collectDevices } from '../devtag.js';
 import { t, tOut, tn, tnOut, numLocale, getOutLang } from '../i18n.js';
+import { girilen, pozitif, sayi } from '../karar.js';
 import { tData, tName } from '../i18n-data.js';
 
 // ---------------------------------------------------------------- kalıcılık ve kurallar (DOM'suz)
@@ -113,7 +114,7 @@ async function mainDialog() {
       const tplSel = h('select', {}, ...templates(m).map((tt) => h('option', { value: tt.id, selected: tt.id === m.template }, tName(tt.name))));
       tplSel.onchange = () => { m = normalizeModel({ ...m, template: tplSel.value }); render(); };
       const spare = h('input', { type: 'number', min: '0', max: '100', value: String(m.settings.spareMin), style: 'width:60px' });
-      spare.onchange = () => { m = normalizeModel({ ...m, settings: { ...m.settings, spareMin: +spare.value } }); };
+      spare.onchange = () => { const v = girilen(spare, m.settings.spareMin, host.toast); if (v != null) m = normalizeModel({ ...m, settings: { ...m.settings, spareMin: v } }); };
       const nameTpl = h('input', { value: m.settings.nameTpl, style: 'width:130px', title: t('{DT} tam cihaz tanımı, {P} ürün kodu, {S} sinyal soneki') });
       nameTpl.onchange = () => { m = normalizeModel({ ...m, settings: { ...m.settings, nameTpl: nameTpl.value } }); };
       body.append(h('div', { class: 'prop-grid' },
@@ -144,7 +145,7 @@ async function mainDialog() {
         h('tr', {}, ...[t('Raf'), t('Yuva'), t('Tür'), t('Kanal'), t('Sinyal'), t('Başlangıç'), t('Adres aralığı'), 'DT', t('Katalog'), t('Kanal A'), t('Grup A'), ''].map((tt) => h('th', {}, tt))));
       for (const c of cards) {
         const io = CARD_KINDS[c.kind].io;
-        const num = (v, w, on) => { const i = h('input', { type: 'number', min: '0', value: v ?? '', style: `width:${w}px` }); i.onchange = () => on(i.value); return i; };
+        const num = (v, w, on) => { const i = h('input', { type: 'number', min: '0', value: v ?? '', style: `width:${w}px` }); i.onchange = () => { const n = girilen(i, v, host.toast); if (n != null) on(n); }; return i; };
         const kind = h('select', {}, ...KIND_KEYS.map((k) => h('option', { value: k, selected: k === c.kind, title: CARD_KINDS[k].label }, k)));
         kind.onchange = () => { m = updateCard(m, c.uid, { kind: kind.value, sigType: CARD_KINDS[kind.value].io === 'analog' ? '4-20mA' : CARD_KINDS[kind.value].io ? '24VDC' : '' }); render(); };
         const sig = h('select', { disabled: !io }, h('option', { value: '' }, '—'), ...Object.keys(SIG_TYPES).filter((k) => !io || SIG_TYPES[k] === io).map((k) => h('option', { value: k, selected: k === c.sigType }, k)));
@@ -467,8 +468,11 @@ async function ioDialog() {
     for (const k of IO_KINDS) sizes[k] = h('input', { type: 'number', min: '1', max: '256', value: String(DEFAULT_TYPICALS.cardSizes?.[k] ?? 16), style: 'width:50px' });
     const out = h('div');
     const inputs = new Map();
+    const bos = () => sayi(spare.value) == null || IO_KINDS.some((k) => pozitif(sizes[k].value) == null) || [...inputs.values()].some((i) => sayi(i.value) == null);
     const read = () => estimateIO([...inputs].map(([id, i]) => ({ id, qty: +i.value || 0 })), { spare: +spare.value, cardSizes: Object.fromEntries(IO_KINDS.map((k) => [k, +sizes[k].value])) });
+    const EKSIK = t('KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)');
     const show = () => {
+      if (bos()) { out.replaceChildren(h('p', { style: 'color:var(--unchecked)' }, EKSIK)); return; }
       const est = read();
       const tbl = estimateTable(est);
       const cmp = isEmptyModel(m) ? null : compareWithModel(est, m);
@@ -483,14 +487,15 @@ async function ioDialog() {
     });
     spare.oninput = show; for (const k of IO_KINDS) sizes[k].oninput = show;
     show();
+    const bitir = (act) => { if (bos()) { host.toast(EKSIK, true); return; } resolve({ act, est: read() }); close(); };
     f.append(h('h2', {}, t('Ön proje G/Ç sayımı (IOSAYIM)')),
       h('p', { class: 'muted' }, t('Çizimden: {n} cihaz tipiğe eşlendi{v}. {note}', { n: counted.devices.length, v: counted.unmatched ? t(', {unmatched} cihaz eşlenmedi', { unmatched: counted.unmatched }) : '', note: tData(DEFAULT_TYPICALS.note) })),
       h('div', { style: 'max-height:32vh;overflow:auto' }, h('table', { class: 'grid', style: 'width:100%;font-size:12px' }, h('tr', {}, h('th', {}, t('Tipik')), h('th', {}, t('G/Ç')), h('th', {}, t('Adet'))), ...rows)),
       h('div', { class: 'row', style: 'gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0' }, t('Yedek %'), spare, t('Kart kanalı:'), ...IO_KINDS.flatMap((k) => [k, sizes[k]])),
       out,
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { resolve({ act: 'csv', est: read() }); close(); } }, t('CSV kaydet')),
-        h('button', { class: 'btn', type: 'button', title: t('Hesaplanan kart sayısı kadar kartı yeni bir istasyona ekler'), onclick: () => { resolve({ act: 'cards', est: read() }); close(); } }, t('Kartları modele ekle')),
+        h('button', { class: 'btn', type: 'button', onclick: () => bitir('csv') }, t('CSV kaydet')),
+        h('button', { class: 'btn', type: 'button', title: t('Hesaplanan kart sayısı kadar kartı yeni bir istasyona ekler'), onclick: () => bitir('cards') }, t('Kartları modele ekle')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
   });
   if (!res) return;

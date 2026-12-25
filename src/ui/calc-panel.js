@@ -9,7 +9,7 @@ import { izCorrected, izMissText, minSectionForIn, IZ_SECTIONS, GROUP_MODES, isB
 import { piecesOf } from '../modify.js';
 import { given, posOf, cosGiven, lvVolt, uncheckedText } from '../verdict.js';
 import { isolateLtr } from './bidi.js';
-import { t, tOut, fmtNum, fmtNumOut, numLocale } from '../i18n.js';
+import { t, tn, tOut, fmtNum, fmtNumOut, numLocale } from '../i18n.js';
 import { pctUi } from '../i18nout.js';
 
 // host kısayolları (çağrı anında çözülür)
@@ -34,15 +34,25 @@ const inMax = (v, max) => posOf(v) != null && +v <= max;
 // ---------- Gerilim düşümü ----------
 const calcState = { phase: 3, U: 400, P: 10, I: '', cosphi: 0.9, L: 50, S: 4, mat: 'Cu', x: 0.08, parallel: 1, limit: 3, extra: 0, cable: 'NYY', cores: '' };
 export function selectionLengthM(ids = editor.sel) {
-  let L = 0, n = 0;
+  let L = 0, n = 0, skipped = 0;
   for (const id of ids) {
     const e = doc.items.get(id)?.e;
     const P = e && piecesOf(isTiltedOcs(e) ? planeCopy(e) : e); // eğik düzlemde gerçek uzunluk
-    if (!P) continue;
+    if (!P) { skipped++; continue; }
     n++;
     for (const pc of P.pieces) L += pc.k === 'L' ? Math.hypot(pc.b[0] - pc.a[0], pc.b[1] - pc.a[1]) : Math.abs(pc.sw) * pc.r;
   }
-  return n ? { m: L * unitToMeter(doc.units), n } : null;
+  return n ? { m: L * unitToMeter(doc.units), n, skipped } : null;
+}
+/**
+ * Devre güzergâhının boyu. Seçimde ölçülemeyen nesne varsa ve devrede kayıtlı boy varsa onay istenir (ask(ileti) → boolean).
+ * @returns {Promise<{m, n, skipped}|null>} null: ölçülecek nesne yok ya da vazgeçildi (eski boy kalır)
+ */
+export async function routeLength(ids, old, ask) {
+  const r = selectionLengthM(ids);
+  if (!r) { toast(t('Önce kablo güzergâhını (çizgi/polyline) seçin'), true); return null; }
+  if (r.skipped && +old > 0 && !(await ask(tn('Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?', r.skipped, { m: fmt(r.m, 1), L: fmt(old, 1) })))) return null;
+  return r;
 }
 let calcKind = 'vd';
 /** Hesap sekmesinde türü seçer (Ü5.4: GERILIMDUSUMU) */
@@ -69,7 +79,7 @@ export function renderCalc() {
     const r = selectionLengthM();
     if (!r) { toast(t('Önce kablo güzergâhını (çizgi/polyline) seçin'), true); return; }
     st.L = +(r.m * (1 + (+st.extra || 0) / 100)).toFixed(2); lIn.value = String(st.L); update();
-    toast(t('{n} nesne, {m} m{extra} (birim: {unit})', { n: r.n, m: fmt(r.m, 2), extra: st.extra ? ' ' + t('+ %{pct} pay', { pct: st.extra }) : '', unit: editor.unitName() || '?' }));
+    toast(t('{n} nesne, {m} m{extra} (birim: {unit})', { n: r.n, m: fmt(r.m, 2), extra: st.extra ? ' ' + t('+ %{pct} pay', { pct: st.extra }) : '', unit: editor.unitName() || '?' }) + (r.skipped ? ' — ' + tn('{n} nesne ölçülemedi', r.skipped) : ''), !!r.skipped);
   } }, t('Seçimden al'));
   const grid = h('div', { class: 'prop-grid' });
   const add = (l, el) => grid.append(h('label', {}, l), el);

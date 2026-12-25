@@ -214,7 +214,7 @@ function qpSchedule() {
   if (qp.raf || typeof requestAnimationFrame === 'undefined') return;
   qp.raf = requestAnimationFrame(() => { qp.raf = 0; qpRefresh(); });
 }
-function qpHide() { qp.el?.classList.add('hidden'); }
+function qpHide() { qp.stopDrag?.(); qp.el?.classList.add('hidden'); }
 
 function qpRefresh(force = false) {
   const H = getHost();
@@ -344,17 +344,22 @@ function dragBy(head, H) {
   head.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button')) return;
     e.preventDefault();
+    qp.stopDrag?.(); // önceki sürükleme bitmeden yeni basış
     const wrap = H.$('#canvasWrap');
     const x0 = e.clientX, y0 = e.clientY, l0 = qp.el.offsetLeft, t0 = qp.el.offsetTop;
     const mv = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
       qp.moved = true;
       qp.el.style.left = Math.max(0, Math.min(wrap.clientWidth - 40, l0 + ev.clientX - x0)) + 'px';
       qp.el.style.top = Math.max(0, Math.min(wrap.clientHeight - 24, t0 + ev.clientY - y0)) + 'px';
     };
-    const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
-    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+    const ends = ['pointerup', 'pointercancel', 'blur'];
+    const stop = qp.stopDrag = () => { window.removeEventListener('pointermove', mv); for (const k of ends) window.removeEventListener(k, stop); qp.stopDrag = null; };
+    window.addEventListener('pointermove', mv); for (const k of ends) window.addEventListener(k, stop);
   });
 }
+
+export const _test = { qp, dragBy, qpHide };
 
 // ---------------- GROUP / UNGROUP / grup yöneticisi ----------------
 function modelOnly(ed, app) {

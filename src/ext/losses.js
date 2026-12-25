@@ -6,6 +6,7 @@ import { networkLosses, fillDefaults, lossCsv, DEFAULTS, REFS, HOURS_YEAR, trans
 import { selectTransformer, compareAlternatives, capitalization, parseTierCsv, tierCheck, pei, sizeGenerator, SAMPLE_TIER_CSV, START_METHODS, REFS as SREFS } from '../net/sources.js';
 import { computeProject, kindOf } from '../panel.js';
 import { t, tnOut, tn, tc, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { girilen } from '../karar.js';
 import { toOut, pctOut, pctUi } from '../i18nout.js';
 
 const KEY = 'losses';
@@ -112,8 +113,8 @@ function view(focus = null) {
     add(t('Yöntem'), sel(st, 'mode', [['k', 'LF + k (LLF = k·LF + (1−k)·LF²)'], ['profile', t('Yük profili (saat × oran)')]], true));
     if (st.mode === 'profile') {
       const tb = h('tbody', {}, ...st.profile.map((r, i) => h('tr', {},
-        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(r.h ?? ''), style: 'width:70px', onchange: (e) => { r.h = +e.target.value || 0; update(); } })),
-        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(r.f ?? ''), style: 'width:60px', onchange: (e) => { r.f = +e.target.value || 0; update(); } })),
+        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(r.h ?? ''), style: 'width:70px', onchange: (e) => { const v = girilen(e.target, r.h, getHost().toast); if (v != null) { r.h = v; update(); } } })),
+        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(r.f ?? ''), style: 'width:60px', onchange: (e) => { const v = girilen(e.target, r.f, getHost().toast); if (v != null) { r.f = v; update(); } } })),
         h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { st.profile.splice(i, 1); persist(); build(); } }, '×')))));
       full(h('div', {}, h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, h('th', {}, t('Saat/yıl')), h('th', {}, t('Yük / tepe')), h('th', {}, ''))), tb),
         h('button', { class: 'btn small', type: 'button', onclick: () => { st.profile.push({ h: 1000, f: 0.5 }); persist(); build(); } }, '+ Basamak')));

@@ -18,6 +18,18 @@ export function sayi(v) {
 /** Sıfırdan büyük girilmiş sayı; değilse null (uzunluk, kesit, güç gibi 0 olamayan girdiler) */
 export function pozitif(v) { const n = sayi(v); return n != null && n > 0 ? n : null; }
 
+/**
+ * Pencere alanındaki sayı. Boş ya da geçersizse 0 sayılmaz: alana eski değer geri yazılır, değer istenir, null döner.
+ * @param {HTMLInputElement} el @param {*} eski kayıtlı değer @param {(ileti: string, hata: boolean) => void} [uyar]
+ */
+export function girilen(el, eski, uyar) {
+  const n = sayi(el.value);
+  if (n != null) return n;
+  el.value = String(eski ?? '');
+  uyar?.(t('Alan boş bırakılamaz: değer girin (0 yazılabilir). Eski değer korundu.'), true);
+  return null;
+}
+
 /** Sınır karşılaştırması → true | false | null (değer ya da sınır bilinmiyor). op: '≤' | '≥' */
 export function sinir(value, op, limit, tol = 1e-9) {
   const a = value === Infinity || value === -Infinity ? value : sayi(value), b = sayi(limit);

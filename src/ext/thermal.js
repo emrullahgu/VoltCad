@@ -5,6 +5,7 @@ import { thermalAnalysis, calcSteps, advice, fillDefaults, ARRANGEMENTS, BAR_SIZ
 import { computeProject, computePanel } from '../panel.js';
 import { lookup as catLookup } from './catalog.js'; // d3c/cabcheck: katalog Pv ısıl hesaba otomatik girer
 import { t, tOut, N_, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { sayi } from '../karar.js';
 import { toOut } from '../i18nout.js';
 import { sectionFailed } from '../rules/calcfind.js';
 import { dict } from '../safeobj.js'; // Ü7 O-1
@@ -148,9 +149,9 @@ function lossTable(a, st, update) {
       const c = st.custom[r.idx];
       return h('tr', {},
         h('td', { colspan: '2' }, h('input', { value: c.name || '', style: 'width:100%', onchange: (e) => { c.name = e.target.value; update(); } })),
-        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(c.W ?? 0), style: 'width:60px', title: t('Birim kayıp [W]'), onchange: (e) => { c.W = +e.target.value || 0; update(); } })),
-        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(c.qty ?? 1), style: 'width:46px', title: t('Adet'), onchange: (e) => { c.qty = +e.target.value || 0; update(); } })),
-        cell(fmt(r.P, 1), 'text-align:right'),
+        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(c.W ?? ''), style: 'width:60px', title: t('Birim kayıp [W]'), onchange: (e) => { c.W = sayi(e.target.value) ?? ''; update(); } })),
+        h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(c.qty ?? 1), style: 'width:46px', title: t('Adet'), onchange: (e) => { c.qty = sayi(e.target.value) ?? ''; update(); } })),
+        cell(r.eksik ? '—' : fmt(r.P, 1), 'text-align:right'),
         h('td', {}, h('button', { class: 'btn small', type: 'button', title: t('Satırı sil'), onclick: () => { st.custom.splice(r.idx, 1); update(); } }, '×')));
     }
     const o = ov[r.key] || {};
@@ -269,7 +270,7 @@ export function reportSection(D, ctx = {}) {
       [tOut('Ortam / sınır'), tOut('Ta = {Ta} °C; cihaz çevre sıcaklığı sınırı {Tlim} °C (kontrol seviyesi {v}h)', { Ta: f(r.Ta, 1), Tlim: f(r.Tlim, 1), v: r.level.replace('.', decimalSep(getOutLang())) })],
     ], 8.5, 40);
     if (a.usePanel) {
-      const rows = a.losses.rows.map((x) => [x.label, x.kind === 'device' ? `${f(x.Ppole, 1)}${x.PpoleKind === 'manual' ? '*' : ''}` : '', x.kind === 'custom' ? '' : f(x.Ib, 1), x.In ? f(x.In, 0) : '', x.off ? tOut('dahil değil') : f(x.P, 2) + (x.Pman != null ? '*' : '')]);
+      const rows = a.losses.rows.map((x) => [x.label, x.kind === 'device' ? `${f(x.Ppole, 1)}${x.PpoleKind === 'manual' ? '*' : ''}` : '', x.kind === 'custom' ? '' : f(x.Ib, 1), x.In ? f(x.In, 0) : '', x.off ? tOut('dahil değil') : x.eksik ? tOut('girilmedi') : f(x.P, 2) + (x.Pman != null ? '*' : '')]);
       rows.push({ cells: [tOut('Toplam'), '', '', '', f(a.losses.total, 1)], bold: true });
       D.table([{ t: tOut('Kalem'), w: 52 }, { t: 'Ppol W', w: 11, align: 'right' }, { t: 'I A', w: 11, align: 'right' }, { t: 'In A', w: 10, align: 'right' }, { t: 'P W', w: 16, align: 'right' }], rows, { pt: 7.2 });
       D.para(tOut('Cihaz kaybı P = n·Ppol·(I/In)², I = RDF·Ib (RDF = {rdf}); ana şalter/bara/besleme akımları ks = {ks} ile. İletken/bara P = Σ I²·ρ20·(1 + α(θ − 20))·L/S. * elle girilmiş değer.', { rdf: f(a.losses.rdf, 2), ks: f(a.losses.ks, 2) }), 7.6, { color: '0.3 0.3 0.35' });

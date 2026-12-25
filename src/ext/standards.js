@@ -5,7 +5,7 @@
 import { registerCommand, registerAction, registerMenuItem, registerLoadHook, getHost, extData, registerDocState } from '../ext-api.js';
 import {
   parseStandard, serializeStandard, mergeStandards, builtinStandard, standardFromDb, standardFromDoc, checkStandards, fixProblems, commitFix,
-  problemIds, reportCsv, reportHtml, newViolations, setDimStyleTable, KIND_LABEL, FILE_EXT, key,
+  problemIds, reportCsv, reportHtml, uncheckedNote, newViolations, setDimStyleTable, KIND_LABEL, FILE_EXT, key,
 } from '../standards.js';
 import { t, tn, getLang } from '../i18n.js';
 import { fileLoss, noticeLoss } from './openguard.js';
@@ -207,11 +207,11 @@ async function checkDialog() {
           h('td', {}, sel),
           h('td', { style: 'white-space:nowrap' }, fix, ' ', ign, ' ', pick));
       });
-      const ignCount = result.problems.length - open.length;
+      const ignCount = result.problems.length - open.length, note = uncheckedNote(result);
       f.replaceChildren(...[
         h('h2', {}, t('Standartları denetle (CHECKSTANDARDS)')),
         h('p', { class: 'muted' }, t('Standart: {name} · Çizim: {name2} · {stats}', { name: std.name, name2: md.name, stats })),
-        h('p', {}, open.length ? h('b', {}, tn('{n} sorun', '{n} sorun', open.length)) : h('b', {}, t('Standart ihlali yok ✓')), ignCount ? t(' · {ignCount} yok sayılan', { ignCount }) : '',
+        h('p', {}, open.length ? h('b', {}, tn('{n} sorun', '{n} sorun', open.length)) : h('b', note ? { style: 'color:var(--unchecked)' } : {}, note || t('Standart ihlali yok ✓')), open.length && note ? ` · ${note}` : '', ignCount ? t(' · {ignCount} yok sayılan', { ignCount }) : '',
           ' ', h('label', { class: 'chk', style: 'display:inline-flex;margin-left:12px' }, h('input', { type: 'checkbox', checked: showIgnored, onchange: (e) => { showIgnored = e.target.checked; render(); } }), t(' Yok sayılanları göster'))),
         list.length ? h('div', { style: 'overflow:auto;max-height:52vh' }, h('table', { class: 'count-table' },
           h('thead', {}, h('tr', {}, ...[t('Tür'), t('Ad'), t('Sorun (çizimde → standartta)'), t('Kullanım'), t('Değiştir'), ''].map((tt) => h('th', {}, tt)))), h('tbody', {}, ...rows))) : null,
