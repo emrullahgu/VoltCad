@@ -4,6 +4,7 @@
 // Belge: docs/features/brep-runtime.md
 import { BrepRuntimeError, BREP_ERR } from './errors.js';
 import { OCCT_WASM, OCCT_SOURCES } from './manifest.js';
+import { decompressLimited, STREAM_LIMITS } from '../inflatesafe.js';
 
 const subtle = () => {
   const s = globalThis.crypto?.subtle;
@@ -38,8 +39,7 @@ export async function sriMatches(bytes, integrity) {
 /** gzip açma (DecompressionStream: tarayıcı, Electron ve Node ≥ 18) */
 export async function gunzip(bytes, DS = globalThis.DecompressionStream) {
   if (!DS) throw new BrepRuntimeError(BREP_ERR.LOAD_FAILED, { detail: 'DecompressionStream' });
-  const stream = new Blob([u8(bytes)]).stream().pipeThrough(new DS('gzip'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  return decompressLimited(u8(bytes), 'gzip', STREAM_LIMITS.runtime, DS);
 }
 
 const dec = new TextDecoder();

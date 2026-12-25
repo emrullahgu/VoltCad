@@ -3,7 +3,8 @@
 // proje içi saklama. Tip C ve TILT=NONE dosyalarda sonuç src/photometry.js parseIes / parseLdt ile birebir aynıdır.
 import { parseIes, parseLdt, iesTokens } from '../photometry.js';
 import { C_DOMAIN, bracket, lampSetFlux } from './illum.js';
-import { deflateSync, inflateSync, strToU8, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
+import { deflateSync, strToU8, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
+import { inflateLimited, INFLATE_LIMITS } from '../inflatesafe.js';
 import { bytesToBase64, base64ToBytes } from '../vcadfile.js';
 import { t } from '../i18n.js';
 
@@ -230,7 +231,7 @@ export function packText(name, text) {
 export function unpackText(rec) {
   if (!rec || typeof rec !== 'object') throw new Error(t('Fotometri kaydı yok'));
   if (rec.enc === 'txt' || rec.enc == null) return String(rec.data ?? rec.text ?? '');
-  if (rec.enc === 'deflate') return strFromU8(inflateSync(base64ToBytes(String(rec.data || ''))));
+  if (rec.enc === 'deflate') return strFromU8(inflateLimited(base64ToBytes(String(rec.data || '')), INFLATE_LIMITS.photometry));
   throw new Error(t('Bilinmeyen fotometri kodlaması: {enc}', { enc: rec.enc }));
 }
 

@@ -1,5 +1,6 @@
 {
   "Dış referansın çizgi tipi geçerli yapılamaz: {lt}": "Ein Linientyp einer externen Referenz kann nicht als aktuell festgelegt werden: {lt}",
   "XCLIP — Polyline ya da daireyi seçin:": "XCLIP – Polylinie oder Kreis wählen:",
-  "Polyline ya da daire bulunamadı": "Keine Polylinie und kein Kreis gefunden"
+  "Polyline ya da daire bulunamadı": "Keine Polylinie und kein Kreis gefunden",
+  "Sıkıştırılmış veri açılınca çok büyük (> {max} MB)": "Komprimierte Daten sind entpackt zu groß (> {max} MB)"
 }

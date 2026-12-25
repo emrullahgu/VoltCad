@@ -163,13 +163,15 @@ export function decodeVcadEntries(files) {
   const warnings = [];
   const main = files[VCAD_ZIP_JSON] ? VCAD_ZIP_JSON : Object.keys(files).find((p) => !p.includes('/') && /\.json$/i.test(p));
   if (!main) throw new Error(t('Proje arşivinde {name} yok', { name: VCAD_ZIP_JSON }));
-  const cache = new Map();
+  // girdi başına tek base64 dizgisi: aynı girdiye farklı MIME / tür ekiyle binlerce başvuru belleği çoğaltmaz
+  const cache = new Map(), b64s = new Map();
+  const b64Of = (path) => { let s = b64s.get(path); if (s === undefined) { s = bytesToBase64(files[path]); b64s.set(path, s); } return s; };
   let media = 0;
   const obj = parseBytes(files[main], (k, v) => {
     if (k === 'mesh' && typeof v === 'string' && v.startsWith(MESH_REF_PREFIX)) { // d3a/kernel3d: ikili ağ girdisi → 'vcm1:' dizgisi
       const path = v.slice(MESH_REF_PREFIX.length), f = files[path];
       if (cache.has(v)) return cache.get(v);
-      if (f) { const mesh = MESH_DATA_PREFIX + bytesToBase64(f); cache.set(v, mesh); return mesh; }
+      if (f) { const mesh = MESH_DATA_PREFIX + b64Of(path); cache.set(v, mesh); return mesh; }
       warnings.push(t('Katı ağı bulunamadı: {path}', { path }));
       return v;
     }
@@ -178,7 +180,7 @@ export function decodeVcadEntries(files) {
       const path = hash >= 0 ? body.slice(0, hash) : body, kind = hash >= 0 ? body.slice(hash + 1) : 'bin';
       const f = files[path];
       if (cache.has(v)) return cache.get(v);
-      if (f && BREP_PREFIX_OF[kind]) { const brep = BREP_PREFIX_OF[kind] + bytesToBase64(f); cache.set(v, brep); return brep; }
+      if (f && BREP_PREFIX_OF[kind]) { const brep = BREP_PREFIX_OF[kind] + b64Of(path); cache.set(v, brep); return brep; }
       warnings.push(t('Katının B-rep verisi bulunamadı (ağıyla açıldı): {path}', { path }));
       return v;
     }
@@ -189,7 +191,7 @@ export function decodeVcadEntries(files) {
     const mime = (hash >= 0 ? body.slice(hash + 1) : '') || MIME[path.split('.').pop().toLowerCase()] || 'application/octet-stream';
     const f = files[path];
     let url;
-    if (f) { url = `data:${mime};base64,${bytesToBase64(f)}`; media++; } else warnings.push(t('Gömülü resim bulunamadı: {path}', { path }));
+    if (f) { url = `data:${mime};base64,${b64Of(path)}`; media++; } else warnings.push(t('Gömülü resim bulunamadı: {path}', { path }));
     cache.set(v, url);
     return url;
   });

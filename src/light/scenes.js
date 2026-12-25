@@ -14,7 +14,8 @@
 //    (kullanıcı değeri, standart üst sınır 250 mA), cihaz başına bus akımı (≤ 2 mA) ve bus kablosu gerilim düşümü (≤ 2 V).
 //    Madde numaraları kullanıcının lisanslı IEC 62386-101 / -102 nüshasıyla doğrulanmalıdır.
 import { illuminanceAt, measureSpec } from './illum.js';
-import { deflateSync, inflateSync } from 'three/examples/jsm/libs/fflate.module.js';
+import { deflateSync } from 'three/examples/jsm/libs/fflate.module.js';
+import { inflateLimited, INFLATE_LIMITS } from '../inflatesafe.js';
 import { numLocale, t } from '../i18n.js';
 
 // ------------------------------------------------------------------ sabitler
@@ -339,10 +340,11 @@ export function encodeF32(arr) {
   const a = arr instanceof Float32Array ? arr : Float32Array.from(arr || []);
   return b64(deflateSync(new Uint8Array(a.buffer, a.byteOffset, a.byteLength), { level: 6 }));
 }
+const capOf = (n, size) => (n != null ? Math.min(n * size, INFLATE_LIMITS.field) : INFLATE_LIMITS.field); // uzunluk biliniyorsa fazlası açılmaz
 /** encodeF32 çıktısı → Float32Array (n verilirse uzunluk denetlenir; bozuksa null) */
 export function decodeF32(s, n = null) {
   try {
-    const u = inflateSync(unb64(s));
+    const u = inflateLimited(unb64(s), capOf(n, 4));
     if (u.byteLength % 4) return null;
     const out = new Float32Array(u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength));
     if (n != null && out.length !== n) return null;
@@ -351,7 +353,7 @@ export function decodeF32(s, n = null) {
 }
 export function encodeU8(arr) { return b64(deflateSync(arr instanceof Uint8Array ? arr : Uint8Array.from(arr || []), { level: 6 })); }
 export function decodeU8(s, n = null) {
-  try { const u = inflateSync(unb64(s)); return n != null && u.length !== n ? null : new Uint8Array(u); } catch { return null; }
+  try { const u = inflateLimited(unb64(s), capOf(n, 1)); return n != null && u.length !== n ? null : new Uint8Array(u); } catch { return null; }
 }
 
 /** Boş durum */

@@ -1,5 +1,6 @@
 {
   "Dış referansın çizgi tipi geçerli yapılamaz: {lt}": "Un type de ligne de référence externe ne peut pas être rendu courant : {lt}",
   "XCLIP — Polyline ya da daireyi seçin:": "XCLIP — Sélectionnez une polyligne ou un cercle :",
-  "Polyline ya da daire bulunamadı": "Aucune polyligne ni aucun cercle trouvé"
+  "Polyline ya da daire bulunamadı": "Aucune polyligne ni aucun cercle trouvé",
+  "Sıkıştırılmış veri açılınca çok büyük (> {max} MB)": "Les données compressées sont trop volumineuses une fois décompressées (> {max} Mo)"
 }
