@@ -3,6 +3,9 @@
 import { commitAcross } from '../multicommit.js';
 import { isRaster, isSpaceBlock } from './image.js';
 import { rebuildImages } from './store.js';
+import { rasterState } from './state.js';
+import { pathKind } from './paths.js';
+import { makeStoredPath, samePath, joinPath, dirName } from '../xref.js';
 
 const up = (s) => String(s ?? '').toUpperCase();
 const normH = (h) => up(h).trim().replace(/^0+/, '');
@@ -73,12 +76,40 @@ export function detachDef(doc, cur, d, label) {
   const set = (removed) => { doc._raster = !removed && !before && !doc._raster?.vars ? null : { vars: null, unused: [], ...(doc._raster || {}), removed }; };
   return editDef(doc, cur, d, label, () => null, { undo: () => set(before?.removed), redo: () => set(after) });
 }
-/** Yolları yerinde değiştirir (geri alma adımı yok; farklı kaydederken göreli yol tazeleme). map: eski yol → yeni yol */
+function* historyEnts(doc) {
+  for (const d of [doc, ...(doc.layouts || []).map((L) => L._doc)]) for (const op of [...(d?.undoStack || []), ...(d?.redoStack || [])]) for (const c of Array.isArray(op.changes) ? op.changes : []) for (const e of [c.before, c.after]) if (isRaster(e) && e._idef) yield e;
+}
+/** Geri al / yinele adımlarındaki resim ve PDF yolları */
+export const historyPaths = (doc) => new Set([...historyEnts(doc)].map((e) => e._idef.path));
+/** Yolları yerinde değiştirir; geri al adımlarındaki kopyalar da yeni klasöre göre tazelenir (geri alma adımı yok; farklı kaydederken göreli yol tazeleme). map: eski yol → yeni yol */
 export function rewritePaths(doc, map) {
   let n = 0;
   for (const e of allEntities(doc)) {
     const p = isRaster(e) && e._idef && map.get(e._idef.path);
     if (p) { e._idef = { ...e._idef, path: p }; n++; }
   }
+  for (const e of historyEnts(doc)) { const p = map.get(e._idef.path); if (p) e._idef = { ...e._idef, path: p }; }
   return n;
+}
+/** Kopyalanan göreli yolların bulunduğu dosyalar: {kayıtlı yol: tam yol} | null */
+export function clipFiles(blocks, clip) {
+  const recs = [...rasterState(blocks).files.values()], out = {};
+  for (const e of [clip.entities, ...clip.blocks.map((b) => b.entities)].flat()) {
+    const p = isRaster(e) && e._idef?.path;
+    if (p && pathKind(p) === 'rel') { const f = recs.find((r) => r.path === p && r.found)?.found; if (f && pathKind(f) === 'abs') out[p] = f; }
+  }
+  return Object.keys(out).length ? out : null;
+}
+/** Başka klasördeki çizime yapıştırırken göreli yol yeni çizime göre kurulur; dosya aynı kalır. host: hedef çizimin yolu | null */
+export function relinkClip(clip, blocks, host) {
+  if (!clip?.files) return clip;
+  const recs = [...rasterState(blocks).files.values()], map = new Map();
+  for (const [p, abs] of Object.entries(clip.files)) {
+    if (typeof abs !== 'string' || pathKind(p) !== 'rel' || pathKind(abs) !== 'abs') continue;
+    if (recs.some((r) => r.path === p && r.found && samePath(r.found, abs)) || (host && samePath(joinPath(dirName(host), p), abs))) continue;
+    map.set(p, makeStoredPath(abs, host, 'relative'));
+  }
+  if (!map.size) return clip;
+  const fix = (e) => { const p = isRaster(e) && map.get(e._idef?.path); return p ? { ...e, _idef: { ...e._idef, path: p } } : e; };
+  return { ...clip, entities: clip.entities.map(fix), blocks: clip.blocks.map((b) => (b._xref || b._xdep ? b : { ...b, entities: b.entities.map(fix) })) };
 }

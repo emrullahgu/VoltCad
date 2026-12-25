@@ -127,6 +127,7 @@ export function decodeClip(text, mem = null) {
     layers: arr(o.layers).filter((L) => isObj(L) && nameOk(L.name)).map((L) => ({ ...L, color: /^#[0-9a-f]{6}$/i.test(L.color) ? L.color : '#ffffff' })),
     ltypes: arr(o.ltypes).filter((x) => isObj(x) && nameOk(x.key) && isObj(x.def) && Array.isArray(x.def.pattern)),
     textStyles: arr(o.textStyles).filter((s) => isObj(s) && nameOk(s.name)),
+    ...(isObj(o.files) ? { files: o.files } : {}), // r6: göreli resim / PDF yollarının bulunduğu dosyalar (src/raster/edit.js relinkClip)
   };
 }
 

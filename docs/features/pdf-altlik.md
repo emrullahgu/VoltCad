@@ -8,7 +8,7 @@ PDF sayfası çizimin altına **dosya başvurusu** olarak konur (AutoCAD `PDFATT
 
 | Komut | Takma adlar | İşlev |
 |---|---|---|
-| `PDFATTACH` | `-PDFATTACH`, `PDFALTLIK` | Dosya → sayfalar (`1-3`, `2,5`, `*`), 1:N ölçek, dönme, soldurma, yol türü → sol alt köşe. Birden çok sayfa yan yana yerleşir. PDF'te olmayan sayfa yazılırsa pencere kapanmaz. Paftada boyut kâğıt mm'sidir (model metre olsa da) |
+| `PDFATTACH` | `-PDFATTACH`, `PDFALTLIK` | Dosya → sayfalar (`1-3`, `2,5`, `*`), 1:N ölçek, dönme, soldurma, yol türü → sol alt köşe. Birden çok sayfa yan yana yerleşir. PDF'te olmayan sayfa (bir bölümü olmasa da) ya da boş / aralık dışı alan varsa ileti verilir, pencere kapanmaz. Bozuk sayfa atlanır ve adı söylenir. Paftada boyut kâğıt mm'sidir (model metre olsa da) |
 | `IMAGEATTACH` | `IMAGE`, `RESIM` | Resim ya da PDF seçilir; PDF seçilirse aynı pencere açılır |
 | `PDFCLIP` | `PDFKIRP` | Kırpma: aç, kapat, sil, dikdörtgen, çokgen, ters |
 | `PDFADJUST` | `PDFAYAR` | Karşıtlık (20–100), soldurma (0–80), tek renk, zemine uydurma |
@@ -18,6 +18,8 @@ PDF sayfası çizimin altına **dosya başvurusu** olarak konur (AutoCAD `PDFATT
 | `RESIMCIZGI` | `IMAGEVECTORIZE` | Taranmış resmin koyu çizgilerinin orta hattını çizgi / polyline yapar |
 | `PDFFRAME` | – | Sistem değişkeni: 0 çerçeve yok, 1 ekranda ve çıktıda, 2 yalnız ekranda |
 | `PDFOSNAP` | – | Sistem değişkeni (kullanıcı ayarı): altlıktaki çizgilere nesne yakalama; 0 kapalı, 1 açık (varsayılan) |
+
+`PDFALTLIKAL` ve `RESIMCIZGI` bir seferde bir altlıkla çalışır. Başka klasördeki çizime **yapıştırılan** resim ve altlığın göreli yolu yeni çizime göre kurulur; dosya aynı kalır (kaynak çizimde dosya bulunmuşsa).
 
 Altlık çerçevesine tıklanarak seçilir. Özellikler paletinde sayfa, boyut, karşıtlık, soldurma, tek renk ve zemine uydurma vardır. Dış referanslar paletinde (`XREF`) PDF'ler sayfasıyla listelenir; yol değişince aynı PDF'in bütün sayfaları değişir.
 
@@ -61,4 +63,4 @@ Eşikleme (Otsu) → inceltme (Zhang–Suen) → iskelet izleme → sadeleştirm
 ## Mimari
 
 `src/raster/pdfunder.js` (model, DXF) · `src/dwg/nativepdf.js` (DWG okuma) · `src/raster/pdfdwg.js` (R2000 çerçevesi) · `src/raster/pdfxref.js` (dış referanstaki altlık) · `src/raster/pdfsnap.js` (yakalama) · `src/raster/pdfrender.js` (çizim, parçalar) · `src/raster/vectorize.js` (resimden çizgi) · `src/pdfclip.js` (içe aktarmada kırpma) · `src/ext/pdfattach.js`, `src/ext/imagevector.js` (komutlar).
-Testler: `tests/r6-pdf-denetim.test.js`, `tests/r6-pdf-denetim2.test.js`, `tests/r6-pdf-denetim3.test.js`, `tests/r6-pdf-altlik.test.js`, `tests/r6-pdf-dwg.test.js`, `tests/r6-pdf-yakalama.test.js`, `tests/r6-pdf-kirpma.test.js`, `tests/r6-resim-cizgi.test.js`.
+Testler: `tests/r6-pdf-denetim.test.js`, `tests/r6-pdf-denetim2.test.js`, `tests/r6-pdf-denetim3.test.js`, `tests/r6-pdf-denetim4.test.js`, `tests/r6-pdf-altlik.test.js`, `tests/r6-pdf-dwg.test.js`, `tests/r6-pdf-yakalama.test.js`, `tests/r6-pdf-kirpma.test.js`, `tests/r6-resim-cizgi.test.js`.

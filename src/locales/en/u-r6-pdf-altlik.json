@@ -82,5 +82,16 @@
   "{n} resim / PDF altlığı gösterilemiyor ({names}) — Dış referanslar paletinden (XREF) dosyayı gösterin{net}": {"one": "{n} image / PDF underlay cannot be shown ({names}) — locate the file in the External References palette (XREF){net}", "other": "{n} images / PDF underlays cannot be shown ({names}) — locate the files in the External References palette (XREF){net}"},
   "PDF yolu: {name}": "PDF path: {name}",
   "PDF yolu — {name}": "PDF path — {name}",
-  "PDF altlığını ayır": "Detach PDF underlay"
+  "PDF altlığını ayır": "Detach PDF underlay",
+  "{label}: sayı girin": "{label}: enter a number",
+  "{label}: en az {min} olmalı": "{label}: must be at least {min}",
+  "{label}: {min} ile {max} arasında olmalı": "{label}: must be between {min} and {max}",
+  "{label}: {gt} değerinden büyük olmalı": "{label}: must be greater than {gt}",
+  "Sayfa numarası girin (ör. 1-3 ya da *)": "Enter a page number (e.g. 1-3 or *)",
+  "PDF'te olmayan ya da anlaşılmayan sayfa: {pages} (PDF {n} sayfa)": "Page not in the PDF or not understood: {pages} (the PDF has {n} pages)",
+  "Sayfa okunamadı: {pages}": "Could not read page: {pages}",
+  "nesne sınırı aşıldı, PDF eksik alındı": "object limit reached, the PDF was only partly imported",
+  "{n} görüntü alınmadı": {"one": "{n} image was not imported", "other": "{n} images were not imported"},
+  "Katman seçimi yalnız {name} altlıklarına uygulandı; {n} altlık başka PDF'i gösteriyor": {"one": "Layer selection applied only to {name} underlays; {n} underlay refers to another PDF", "other": "Layer selection applied only to {name} underlays; {n} underlays refer to another PDF"},
+  "Bir seferde yalnız bir altlık seçin ({n} seçili)": {"one": "Select only one underlay at a time ({n} selected)", "other": "Select only one underlay at a time ({n} selected)"}
 }

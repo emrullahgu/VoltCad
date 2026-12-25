@@ -8,8 +8,9 @@
 // Saf içe aktarma motoru: src/pdfimport2.js (testler: tests/pdfimport2.test.js). Değişken değerleri tarayıcıda saklanır.
 import { registerCommand, registerAction, registerSysvar, getSysvar, setSysvar, registerFileImporter, getHost } from '../ext-api.js';
 import { loadPdfjs } from '../pdfimport.js';
-import { openPdf, closePdf, inspectPdf, importPdfDoc, applyPdfImport, parsePageRange, filterToOptions, optionsToFilter, DEFAULT_FILTER, FILTER_MAX, LAYER_MODES } from '../pdfimport2.js';
-import { t, tn, parseNum } from '../i18n.js';
+import { openPdf, closePdf, inspectPdf, importPdfDoc, applyPdfImport, parsePageRange, missingPages, filterToOptions, optionsToFilter, DEFAULT_FILTER, FILTER_MAX, LAYER_MODES } from '../pdfimport2.js';
+import { readField } from './fieldnum.js';
+import { t, tn } from '../i18n.js';
 
 const PREF = 'voltcad.pdfimport';
 const loadPref = (k, def) => { try { const v = globalThis.localStorage?.getItem(`${PREF}.${k}`); return v == null ? def : JSON.parse(v); } catch { return def; } };
@@ -34,7 +35,13 @@ const MODE_OF = LAYER_MODES;
 registerCommand(['PDFICEAKTAR', 'PDFIÇEAKTAR', 'PDFİÇEAKTAR', 'PDFAL'], 'pdfimport2');
 registerAction('pdfimport2', () => { getHost()?.app?.lispCommand?.('PDFIMPORT'); });
 
-const num = (s, def) => { const v = parseNum(String(s ?? '').trim()); return Number.isFinite(v) ? v : def; };
+/** Sayfa alanı denetimi: hata iletisi | null */
+export function pageError(value, total) {
+  const bad = missingPages(value, total);
+  if (bad[0] === '') return t('Sayfa numarası girin (ör. 1-3 ya da *)');
+  if (!parsePageRange(value, total, true).length) return t('Bu aralıkta sayfa yok: {pages}', { pages: value });
+  return bad.length ? t('PDF\'te olmayan ya da anlaşılmayan sayfa: {pages} (PDF {n} sayfa)', { pages: bad.join(', '), n: total }) : null;
+}
 
 /** Diyalog: info = inspectPdf sonucu → seçenekler | null */
 function optionsDialog(H, name, info, pre = null) {
@@ -73,10 +80,16 @@ function optionsDialog(H, name, info, pre = null) {
       ? h('fieldset', { style: 'max-height:140px;overflow:auto' }, h('legend', {}, t('Alınacak PDF katmanları')), ...ocgBoxes.map((x) => x[1]))
       : null;
     const ok = () => {
-      if (!parsePageRange(pages.value, info.pages, true).length) { H.toast(t('Bu aralıkta sayfa yok: {pages}', { pages: pages.value }), true); return; }
+      const say = (s, err) => H.toast(s, err), bad = pageError(pages.value, info.pages);
+      if (bad) { say(bad, true); return; }
+      const scale = readField(sc, t('Ölçek (PDF 1:N ise N)'), say, { gt: 0 }); if (scale == null) return;
+      const x = readField(ox, t('Ekleme noktası X'), say); if (x == null) return;
+      const y = readField(oy, 'Y', say); if (y == null) return;
+      const rotation = readField(rot, t('Dönme (°)'), say); if (rotation == null) return;
+      const arcTol = readField(tol, t('Yay toleransı (kâğıtta mm)'), say, { gt: 0 }); if (arcTol == null) return;
       const opts = {
-        pages: pages.value.trim() || '1', scale: num(sc.value, 1) > 0 ? num(sc.value, 1) : 1,
-        origin: { x: num(ox.value, 0), y: num(oy.value, 0) }, rotation: num(rot.value, 0),
+        pages: pages.value.trim(), scale,
+        origin: { x, y }, rotation,
         layers: MODE_OF[+mode.value] || 'ocg', layer: ly.value.trim() || 'PDF', currentLayer: cur, ocgPrefix: ocgPre.value.trim(),
         vectors: cVec.checked, text: cTxt.checked, solidFills: cSolid.checked, fills: cFill.checked, lineweights: cLw.checked, join: cJoin.checked, arcs: cArc.checked, tessArcs: cTess.checked, linetypes: cLt.checked,
         arcTol: num(tol.value, 0.05) > 0 ? num(tol.value, 0.05) : 0.05,
@@ -114,9 +127,10 @@ export async function runPdfImport(name, buffer, ctx = {}, pre = null) {
     const opts = await optionsDialog(H, name, info, pre);
     if (!opts) return;
     ctx.ensureDrawing?.();
-    const doc = H.modelDoc || H.doc;
+    const doc = pre?.model || H.modelDoc || H.doc;
     ctx.busy?.(true, t('PDF çözümleniyor…'));
     const r = await importPdfDoc(pdf, { ...opts, clipBox: pre?.clipBox, ocgShow: pre?.layHide?.filter((n) => n[0] === '+').map((n) => n.slice(1)), units: pre?.units ?? doc.units, ltscale: doc.ltscale }, lib);
+    const left = [r.stats.truncated ? t('nesne sınırı aşıldı, PDF eksik alındı') : '', r.stats.images ? tn('{n} görüntü alınmadı', r.stats.images) : ''].filter(Boolean).join('; ');
     if (!r.entities.length) { H.toast(t('PDF sayfasında vektörel çizim bulunamadı (taranmış PDF olabilir)'), true); return; }
     applyPdfImport(doc, r);
     (pre?.target || doc).addEntities(t('PDF içe aktar: {name}', { name }), r.entities);
@@ -125,7 +139,7 @@ export async function runPdfImport(name, buffer, ctx = {}, pre = null) {
     if (s.lines) parts.push(tn('{n} çizgi', s.lines)); if (s.polylines) parts.push(tn('{n} polyline', s.polylines)); if (s.arcs) parts.push(tn('{n} yay', s.arcs));
     if (s.circles) parts.push(tn('{n} daire', s.circles)); if (s.ellipses) parts.push(tn('{n} elips', s.ellipses)); if (s.hatches) parts.push(tn('{n} dolgu', s.hatches)); if (s.texts) parts.push(tn('{n} yazı', s.texts));
     const pg = r.pageList.length > 1 ? `s.${r.pageList.join(',')}` : `s.${r.page}/${r.pages}`;
-    H.toast(tn('{name} {pg}: {n} nesne ({parts}), {n2} katman', r.entities.length, { name, pg, parts: parts.join(', '), n2: r.layers.length }));
+    H.toast(tn('{name} {pg}: {n} nesne ({parts}), {n2} katman', r.entities.length, { name, pg, parts: parts.join(', '), n2: r.layers.length }) + (left ? ' — ' + left : ''), !!r.stats.truncated);
   } catch (err) {
     console.error(err);
     H.toast(t('PDF içe aktarılamadı: {message}', { message: err.message }), true);

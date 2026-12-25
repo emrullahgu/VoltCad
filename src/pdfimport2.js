@@ -86,6 +86,17 @@ export function parsePageRange(s, n, strict = false) { // strict: aralıkta sayf
   return arr.length || strict ? arr : [1];
 }
 
+/** İstenip de PDF'te bulunmayan ya da anlaşılmayan parçalar ("1,9,x" → ['9', 'x']); boş alan → [''] */
+export function missingPages(s, n) {
+  const str = String(s ?? '').trim().toLowerCase();
+  if (!str) return [''];
+  if (['*', 'all', 'tümü', 'tumu', 'hepsi'].includes(str)) return [];
+  return str.replace(/\s*[-–—]\s*/g, '-').split(/[,;\s]+/).filter(Boolean).filter((p) => {
+    const m = /^(\d*)-(\d*)$/.exec(p), v = m && p !== '-' ? [m[1] || 1, m[2] || n].map(Number) : /^\d+$/.test(p) ? [+p] : [0];
+    return v.some((x) => x < 1 || x > n);
+  });
+}
+
 /** AutoCAD katman adında yasak karakterler: < > / \ " : ; ? * | = ` ve virgül */
 export function sanitizeLayerName(s, fallback = 'PDF-KATMAN') {
   const t = String(s ?? '').replace(/[<>/\\":;?*|=`,]/g, '_').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 255);
@@ -678,14 +689,14 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
   };
 
   const ents = [];
-  const stats = { lines: 0, arcs: 0, circles: 0, ellipses: 0, polylines: 0, hatches: 0, texts: 0, skipped: 0, clipped: 0 };
+  const stats = { lines: 0, arcs: 0, circles: 0, ellipses: 0, polylines: 0, hatches: 0, texts: 0, skipped: 0, clipped: 0, images: 0, truncated: 0 };
   const total = pdf.numPages;
   const list = o.pages != null ? parsePageRange(o.pages, total) : [Math.min(Math.max(1, o.page || 1), total)];
   let offX = 0;
   const gapPt = 10 / PT_MM; // sayfalar arası 10 mm (kâğıtta)
 
   for (const pageNo of list) {
-    if (ents.length >= maxEnts) break;
+    if (ents.length >= maxEnts) { stats.truncated = 1; break; }
     const page = await pdf.getPage(pageNo);
     const vp = page.getViewport({ scale: 1 });
     // kullanıcı uzayı → sayfa uzayı (punto, alt-sol orijin, y yukarı; /Rotate ve kırpma kutusu dahil)
@@ -847,6 +858,9 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
           tm = mulM(tm, [1, 0, 0, 1, adv, 0]);
           break;
         }
+        case OPS.paintImageXObject: case OPS.paintInlineImageXObject: case OPS.paintInlineImageXObjectGroup: case OPS.paintImageXObjectRepeat: case OPS.paintImageMaskXObject: case OPS.paintImageMaskXObjectGroup: case OPS.paintImageMaskXObjectRepeat:
+          if (!skipped(curOc())) stats.images++; // görüntü nesneye çevrilmez; sonuç iletisinde söylenir
+          break;
         case OPS.clip: case OPS.eoClip: pendClip = true; break;
         case OPS.constructPath: {
           const op = args[0], isClip = pendClip;
@@ -875,7 +889,7 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
         }
         default: break;
       }
-      if (ents.length + strokes.length > maxEnts) break;
+      if (ents.length + strokes.length > maxEnts) { stats.truncated = 1; break; }
     }
 
     // birleştirme → nesneler

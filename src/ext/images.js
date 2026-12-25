@@ -12,9 +12,10 @@ import {
 import { isRaster, isImageRef, clipPatch, hasClip, adjustOf, makeImage, freeDefKey, fileOf, IMG_CLIP } from '../raster/image.js';
 import { createImageLoader, imageList, sniffImage, resolveRasterPdf, rebuildImages, MAX_FILE } from '../raster/store.js';
 import { rasterState, BLOBS } from '../raster/state.js';
-import { setDefPath, detachDef, rewritePaths } from '../raster/edit.js';
+import { setDefPath, detachDef, rewritePaths, historyPaths } from '../raster/edit.js';
 import { pathKind, IMAGE_EXT, uncAllowed } from '../raster/paths.js';
 import { makeStoredPath } from '../xref.js';
+import { readField } from './fieldnum.js';
 import { t, tn, N_ } from '../i18n.js';
 
 const H = () => getHost();
@@ -88,7 +89,7 @@ registerDocState({
 
 registerSysvar('IMAGEFRAME', {
   init: 1, type: 'int', scope: 'drawing', values: [0, 1, 2], desc: t('Resim çerçevesi: 0 yok, 1 ekranda ve çıktıda, 2 yalnız ekranda'),
-  normalize: (v) => { const n = Math.round(Number(v)); if (!(n >= 0 && n <= 2)) throw new Error(t('IMAGEFRAME 0, 1 ya da 2 olmalı')); return n; },
+  normalize: (v) => { const n = v == null || v === '' ? NaN : Math.round(Number(v)); if (!(n >= 0 && n <= 2)) throw new Error(t('IMAGEFRAME 0, 1 ya da 2 olmalı')); return n; },
   get: () => model()?._raster?.vars?.frame ?? 1,
   set: (v) => {
     const doc = model();
@@ -113,6 +114,7 @@ export async function pickImage(name = null, kind = 'image') {
   const d = desk();
   if (d) { const r = await d.call('images', 'pick', { name, kind }); return r ? { ...r, name: fileOf(r.path) } : null; }
   const f = await pickWeb(false, kind);
+  if (f?.[0]?.size > MAX_FILE) return { path: f[0].name, name: f[0].name, why: 'big' };
   return f?.[0] ? { path: f[0].name, name: f[0].name, bytes: new Uint8Array(await f[0].arrayBuffer()) } : null;
 }
 function pickWeb(multiple, kind = 'any') {
@@ -120,7 +122,7 @@ function pickWeb(multiple, kind = 'any') {
   return new Promise((res) => {
     const i = document.createElement('input');
     i.type = 'file'; i.multiple = multiple; i.accept = [...(kind === 'pdf' ? [] : IMAGE_EXT), ...(kind === 'image' ? [] : ['pdf'])].map((x) => '.' + x).join(',');
-    i.onchange = () => res([...i.files].filter((f) => f.size <= MAX_FILE));
+    i.onchange = () => res([...i.files].filter((f) => !multiple || f.size <= MAX_FILE));
     i.addEventListener('cancel', () => res(null));
     i.click();
   });
@@ -206,7 +208,9 @@ export function selectImages(rec) {
 /** Farklı kaydet: başka klasöre kaydedilen çizimde göreli yollar yeni klasöre göre tazelenir. Dönüş: eski → yeni yol */
 export function relinkPaths(doc, path) {
   const map = new Map(), st = rasterState(doc.blocks), norm = (s) => s.replace(/^\.[\\/]/, '').replace(/\//g, '\\');
-  for (const r of imageList(doc)) {
+  const list = imageList(doc).filter((r) => r.xref !== true), have = new Set(list.map((r) => r.path)); // dış referansın yolu kendi dosyasına göredir
+  for (const p of historyPaths(doc)) if (!have.has(p)) { const f = [...st.files.values()].find((q) => q.path === p); if (f) list.push({ ...f }); } // silinmiş ama geri alınabilir
+  for (const r of list) {
     if (!r.found || (r.st !== 'ok' && r.st !== 'want') || pathKind(r.path) !== 'rel') continue;
     const np = makeStoredPath(r.found, path, 'relative');
     if (!np || norm(np) === norm(r.path)) continue;
@@ -394,7 +398,12 @@ async function adjust() {
       el('div', { class: 'actions' },
         el('button', { class: 'btn', type: 'button', onclick: () => { b.value = '50'; k.value = '50'; f.value = '0'; } }, t('Sıfırla')),
         el('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
-        el('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(adjustOf({ brightness: b.value, contrast: k.value, fade: f.value })); close(); } }, t('Tamam'))));
+        el('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => {
+          const o = { min: 0, max: 100, int: true }, vb = readField(b, t('Parlaklık'), msg, o); if (vb == null) return;
+          const vk = readField(k, t('Karşıtlık'), msg, o); if (vk == null) return;
+          const vf = readField(f, t('Soldurma'), msg, o); if (vf == null) return;
+          resolve({ b: vb, c: vk, f: vf }); close();
+        } }, t('Tamam'))));
   });
   if (!r) return;
   doc.modifyIds('IMAGEADJUST', ids.filter((id) => doc.items.has(id)), (e) => { e.brightness = r.b; e.contrast = r.c; e.fade = r.f; });
