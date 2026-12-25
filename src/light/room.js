@@ -52,10 +52,10 @@ const KIND_CODE = { window: 'w', door: 'd', opening: 'o' };
 
 // ------------------------------------------------------------------ halka yardımcıları
 
-/** İşaretli alan (CCW > 0) */
+/** İşaretli alan (CCW > 0); ilk köşeye göre — harita koordinatında basamak yitirmez */
 export function signedArea(r) {
   let a = 0;
-  for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; a += r[i] * r[j + 1] - r[j] * r[i + 1]; }
+  for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; a += (r[i] - r[0]) * (r[j + 1] - r[1]) - (r[j] - r[0]) * (r[i + 1] - r[1]); }
   return a / 2;
 }
 export function perimeter(r) {
@@ -72,20 +72,22 @@ export function pointInRing(r, x, y) {
   }
   return c;
 }
-/** Halkanın alan ağırlık merkezi */
+/** Halkanın alan ağırlık merkezi (ilk köşeye göre toplanır: harita koordinatında basamak yitirmez) */
 export function ringCentroid(r) {
   let a = 0, cx = 0, cy = 0;
+  const ox = r[0], oy = r[1];
   for (let i = 0; i < r.length; i += 2) {
     const j = (i + 2) % r.length;
-    const k = r[i] * r[j + 1] - r[j] * r[i + 1];
-    a += k; cx += (r[i] + r[j]) * k; cy += (r[i + 1] + r[j + 1]) * k;
+    const xi = r[i] - ox, yi = r[i + 1] - oy, xj = r[j] - ox, yj = r[j + 1] - oy;
+    const k = xi * yj - xj * yi;
+    a += k; cx += (xi + xj) * k; cy += (yi + yj) * k;
   }
   if (Math.abs(a) < 1e-18) {
     let sx = 0, sy = 0; const n = r.length / 2;
     for (let i = 0; i < r.length; i += 2) { sx += r[i]; sy += r[i + 1]; }
     return [sx / n, sy / n];
   }
-  return [cx / (3 * a), cy / (3 * a)];
+  return [ox + cx / (3 * a), oy + cy / (3 * a)];
 }
 
 /**

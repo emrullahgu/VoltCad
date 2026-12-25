@@ -134,7 +134,7 @@ export function inRing(ring, x, y) {
   }
   return inside;
 }
-export function ringAreaFlat(r) { let a = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += (r[j] + r[i]) * (r[j + 1] - r[i + 1]); return Math.abs(a) / 2; }
+export function ringAreaFlat(r) { let a = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += (r[j] - r[0] + (r[i] - r[0])) * (r[j + 1] - r[i + 1]); return Math.abs(a) / 2; }
 const scaleRing = (r, k) => (Array.isArray(r) ? r.map((v) => +v * k).filter(Number.isFinite) : []);
 /** Alanı (çizim birimi) metreye ölçekler */
 export function fieldToM(field, toM) {

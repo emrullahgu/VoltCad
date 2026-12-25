@@ -17,7 +17,7 @@ const UF_MAX = 2;
 
 function polyArea(ring) {
   let a = 0;
-  for (let i = 0; i < ring.length; i += 2) { const j = (i + 2) % ring.length; a += ring[i] * ring[j + 1] - ring[j] * ring[i + 1]; }
+  for (let i = 0; i < ring.length; i += 2) { const j = (i + 2) % ring.length; a += (ring[i] - ring[0]) * (ring[j + 1] - ring[1]) - (ring[j] - ring[0]) * (ring[i + 1] - ring[1]); } // ilk köşeye göre (harita koordinatı)
   return Math.abs(a) / 2;
 }
 function inside(x, y, r) {
