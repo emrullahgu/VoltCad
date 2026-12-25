@@ -567,6 +567,10 @@ export class BillingService {
     };
     // Ödeme belgeden ÖNCE yazılır: süreç arada ölürse belge aynı ödeme kimliğiyle (aynı draftId) yeniden denenir
     await this.store.savePayment(payment);
+    // İptal istendi ama sağlayıcı kabul etmedi (Paddle yenilemeden önceki 30 dakikada kilitlidir) ve yeni dönem çekildi: müşteriye
+    // "yeniden ücret alınmaz" denmişti. Ödenen dönemin erişimi kalır; iade yönetici kararıdır. (Biten Paddle aboneliği: #onPaymentSucceeded)
+    const asked = sub.providerCancelPending ? sub.cancelRequestedAt ?? sub.canceledAt : null;
+    if (asked != null && payment.periodStart >= asked && !(p.provider === 'paddle' && sub.status === 'canceled')) await this.#audit('payment_after_cancel', { subscriptionId: sub.id, paymentId: payment.id, amount: payment.amount });
     await this.#issueInvoice(payment, sub);
     await this.#notify('payment_receipt', sub, { paymentId: payment.id, amount: payment.amount, currency: payment.currency, invoice: payment.invoice ? { status: payment.invoice.status, number: payment.invoice.number || null } : null });
     return { payment, created: true };
@@ -703,6 +707,12 @@ export class BillingService {
     return { type: e.type, subscriptionId: sub.id, status: sub.status };
   }
 
+  /** İade / ters ibraz, ait olduğu ödemenin bildiriminden önce geldi: atlanırsa kaybolur (çift iade, bitmeyen erişim); sağlayıcı yeniden denesin */
+  async #awaitPayment(e) {
+    if (e.provider !== 'paddle' || !e.providerSubscriptionId || !e.providerPaymentId || (await this.store.findPaymentByProviderId('paddle', e.providerPaymentId))) return;
+    throw new BillingError('E_RETRY', 'ödeme henüz bilinmiyor; sağlayıcı yeniden denesin', { status: 503 });
+  }
+
   async #onRefundUpdated(e) {
     let r = e.providerRefundId ? await this.store.findRefundByProviderId(e.provider, e.providerRefundId) : null;
     if (!r && e.provider === 'iyzico' && e.providerPaymentId) {
@@ -731,6 +741,7 @@ export class BillingService {
         return { type: e.type, refundId: r.id, status: r.status };
       }
     }
+    if (!r) await this.#awaitPayment(e);
     if (!r) return { type: e.type, ignored: 'unknown_refund' };
     if (r.status === e.status || (e.status === 'pending' && REFUND_FINAL.includes(r.status))) return { type: e.type, refundId: r.id, status: r.status };
     r.status = e.status;
@@ -760,6 +771,7 @@ export class BillingService {
   async #onChargeback(e) {
     const pay = e.providerPaymentId ? await this.store.findPaymentByProviderId(e.provider, e.providerPaymentId) : null;
     const sub = pay ? await this.store.getSubscription(pay.subscriptionId) : null;
+    if (!sub) await this.#awaitPayment(e);
     if (!sub) return { type: e.type, ignored: 'orphan' };
     const status = await this.#recordChargeback(pay, e);
     await this.#audit(status === 'rejected' ? 'chargeback_rejected' : 'chargeback', { subscriptionId: sub.id, paymentId: pay.id, amount: e.amount, eventId: e.eventId });

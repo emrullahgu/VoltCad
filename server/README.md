@@ -152,9 +152,11 @@ Bildirim (webhook) güvenilirliği:
 - Olay anahtarı 10 dakikalık kiradır. Süreç işleme ortasında ölürse sağlayıcının yeniden denemesi işlenir; olay o sırada
   işleniyorsa `503 E_RETRY` döner (200 dönülseydi olay kaybolurdu).
 - Geç gelen eski "ödeme başarısız" bildirimi sonradan alınmış ödemeyi bozmaz. İptalden sonra gelen ödeme kaydedilir ve denetime
-  `payment_after_cancel` yazılır; abonelik canlanmaz.
+  `payment_after_cancel` yazılır; abonelik canlanmaz. Sağlayıcı dönem sonu iptalini kabul etmeden yeni dönemi çekerse aynı kayıt yazılır:
+  erişim ödenen dönem boyunca sürer, iptal yinelenir, iadeye yönetici karar verir.
 - Paddle ters ibrazı (`chargeback`) ve sağlayıcı panelinden yapılan iade de iade kaydına işlenir. Reddedilen ya da geri çevrilen
   ters ibraz iade sayılmaz ve aboneliği bitirmez; daha önce bitmiş aboneliği kendiliğinden açmaz (denetimde `chargeback_rejected`).
+  Ait olduğu ödemenin bildiriminden önce gelen abonelik iadesi ya da ters ibraz `503 E_RETRY` alır; Paddle yineleyince işlenir.
 - Paddle'da her başarısız işlem yenileme değildir. API okuması açıkken (`BILLING_RESYNC`) sağlayıcı aboneliği etkin gösteriyorsa
   gecikme başlamaz (denetimde `payment_failed_unconfirmed`). Gecikme iptalinden önce abonelik Paddle'dan yeniden okunur; ulaşılamazsa
   iptal sonraki tura kalır. Kart değiştirmenin tutarsız işlemi ne ödeme ne hata sayılır.
