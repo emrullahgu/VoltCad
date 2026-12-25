@@ -15,6 +15,7 @@ import { getTag, DT_TAG, productLevels, ownStructure } from './devtag.js';
 import { sheetStructure } from './projstruct.js';
 import { inherit, formatRefdes, natural } from './refdes.js';
 import { t, tOut } from './i18n.js';
+import { leadNum } from './leadnum.js';
 
 export const CABLE_BLOCK = 'VC_KABLO';
 export const CABLE_LAYER = 'E-KUMANDA';
@@ -34,7 +35,7 @@ export const rolesOut = () => rolesIn(tOut);
 export const SEQ_PE = { 1: ['GNYE'], 3: ['GNYE', 'BU', 'BN'], 4: ['GNYE', 'BN', 'BK', 'GY'], 5: ['GNYE', 'BU', 'BN', 'BK', 'GY'] };
 export const SEQ_NOPE = { 1: ['BK'], 2: ['BU', 'BN'], 3: ['BN', 'BK', 'GY'], 4: ['BU', 'BN', 'BK', 'GY'], 5: ['BU', 'BN', 'BK', 'GY', 'BK'] };
 
-const num = (s) => { const v = parseFloat(String(s ?? '').replace(',', '.')); return Number.isFinite(v) ? v : null; };
+const num = (s) => { const v = leadNum(s, { start: true }); return Number.isFinite(v) ? v : null; };
 const yes = (s) => /^(1|E|EVET|Y|YES|TRUE|VAR)$/i.test(String(s ?? '').trim());
 
 /**

@@ -9,6 +9,7 @@
 // power: [[t_dk, W]] — Vend_V'ye kadar sabit güç, HÜCRE başına (KGK özerkliği).
 import { CHEM_KEYS } from './battery.js';
 import { t, numLocale } from '../i18n.js';
+import { leadNum } from '../leadnum.js';
 
 export const DC_KINDS = ['BATTERY', 'RECTIFIER'];
 export const DC_KIND_LABEL = { BATTERY: t('Akü (hücre / blok)'), RECTIFIER: t('Doğrultucu / akü şarj cihazı') };
@@ -54,8 +55,8 @@ const REC_NUM = ['Udc_V', 'Idc_A', 'Ilim_A', 'Uac_V', 'eta', 'RD_mOhm', 'LD_mH',
 const fallbackNum = (v) => {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
   if (typeof v !== 'string') return null;
-  const m = /^\s*([-+]?\d+(?:[.,]\d+)?(?:e[-+]?\d+)?)/i.exec(v);
-  return m ? +m[1].replace(',', '.') : null;
+  const n = leadNum(v, { start: true });
+  return Number.isFinite(n) ? n : null;
 };
 const pts = (a, toNum) => (Array.isArray(a) ? a.map((p) => (Array.isArray(p) ? [toNum(p[0]), toNum(p[1])] : null)).filter((p) => p && p[0] != null && p[1] != null).sort((x, y) => x[0] - y[0]) : []);
 

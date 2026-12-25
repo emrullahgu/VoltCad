@@ -9,7 +9,7 @@
 //   - README.md: bölümler; tablo satırları ayrı girdidir. docs/features/<ad>.md bağlantısı olan satır o belgenin
 //     giriş bölümüne özet olarak eklenir (kullanıcı dostu özet + komut sütunu belgeyi bulmayı kolaylaştırır).
 //   - docs/features/*.md: ilk H1 belge başlığı; her H2/H3 bir bölüm. Kod blokları dizine girmez.
-//   - Komut adları: src/ext/*.js registerCommand([...]) kayıtları, çekirdek komut tablosu (src/editor.js COMMANDS) ve
+//   - Komut adları: src/ext/*.js registerCommand([...]) kayıtları (döngüyle ve def([...]) ile kaydedilenler dâhil), çekirdek komut tablosu (src/editor.js COMMANDS) ve
 //     src/main.js app.lispCommand içindeki adlar (PUBLISH, APPLOAD …). Çekirdek tablodaki 3 harften kısa takma adlar
 //     (L, CO, TR, PE …) alınmaz: düz metindeki kısaltmalarla (PE iletkeni gibi) karışır. Bölüm metninde geçen kayıtlı
 //     komutlar sonuçta `commands` alanında listelenir.
@@ -131,6 +131,25 @@ export function scanCommands(root) {
       const src = fs.readFileSync(path.join(dir, f), 'utf8');
       for (const m of src.matchAll(/registerCommand\(\s*\[([^\]]*)\]/g)) {
         for (const a of m[1].matchAll(/['"]([^'"]+)['"]/g)) put(a[1], f.replace(/\.js$/, ''));
+      }
+      // döngüyle / yardımcıyla kayıt: def(['AD', …], …) ve [['AD', …], 'araç', …] ya da ['id', ['AD', …], …] satırları
+      if (/registerCommand\(\s*[A-Za-z_$]/.test(src)) {
+        for (const m of src.matchAll(/(?:\bdef\(|\[|'[^']*',)\s*\[((?:'[-A-Z0-9_ÇĞİÖŞÜ]+'(?:,\s*)?)+)\]\s*,/g)) {
+          for (const a of m[1].matchAll(/'([^']+)'/g)) if (!/^-/.test(a[1])) put(a[1], f.replace(/\.js$/, ''));
+        }
+      }
+      // for (const [ad, …] of [['AD', …], …]) { registerCommand([ad]) … }: değişkenin sütunu
+      for (const m of src.matchAll(/for \(const \[([\w, ]+)\] of \[(.*)\]\) \{\n([^]{0,700}?)registerCommand\(\[([\w, ]+)\]/g)) {
+        const cols = m[1].split(', '), use = m[4].split(', ').map((x) => cols.indexOf(x));
+        for (const r of m[2].matchAll(/\[((?:'[^']*'|\w+\[\d+\])(?:, (?:'[^']*'|\w+\[\d+\]))*)/g)) {
+          const v = r[1].split(', ');
+          for (const i of use) if (/^'[^']+'$/.test(v[i] || '')) put(v[i].slice(1, -1), f.replace(/\.js$/, ''));
+        }
+      }
+      // const X = { anahtar: ['AD', …], … }; for (const [k, adlar] of Object.entries(X)) registerCommand(adlar, …)
+      for (const m of src.matchAll(/of Object\.entries\((\w+)\)\) \{\s*registerCommand\([a-z]/g)) {
+        const o = new RegExp(`const ${m[1]} = \\{(.*)\\};`).exec(src);
+        for (const a of (o ? o[1] : '').matchAll(/'([^']+)'/g)) put(a[1], f.replace(/\.js$/, ''));
       }
     }
   }

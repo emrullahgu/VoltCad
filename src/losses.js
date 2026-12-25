@@ -392,6 +392,7 @@ function fmtU(v, d = 2) { return v == null || !isFinite(v) ? '—' : (+v).toLoca
 
 /** Kayıp listesi CSV (Excel, ';' ayraçlı, UTF-8 BOM) */
 export function lossCsv(r) {
+  const fmt = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d, useGrouping: false })); // CSV: binliksiz
   const head = [tcOut('kayıt', 'Anahtar'), tOut('Pano'), tOut('Tür'), tOut('Kalem'), 'I (A)', 'In (A)', 'S (mm²)', 'L (m)', 'θ (°C)', tOut('P tepe (W)'), tOut('E (kWh/yıl)'), tOut('Maliyet ({currency}/yıl)', { currency: r.currency })];
   const KIND = { cable: tOut('kablo'), device: tOut('cihaz'), feeder: tOut('besleme'), main: tOut('ana şalter'), bus: tOut('bara') };
   const rows = r.items.map((i) => [i.key, i.panel, KIND[i.kind] || i.kind, i.label, fmt(i.I, 2), i.In ?? '', i.S ?? '', i.L ?? '', i.theta != null ? fmt(i.theta, 1) : '', fmt(i.P, 2), fmt(i.E, 1), i.cost == null ? '' : fmt(i.cost, 2)]);

@@ -470,12 +470,16 @@ function onEdge(E, B, eps) {
   const ex = E.b[0] - E.a[0], ey = E.b[1] - E.a[1];
   return Math.abs(cross(ex, ey, B[0] - E.a[0], B[1] - E.a[1])) <= eps * Math.hypot(ex, ey);
 }
+/** Büyük koordinatın payı: ikili yuvarlama + DXF'in 15 anlamlı haneli yazımı (1,2 milyonda son hane 1e-8). far: bu uzaklıktan ötedeki sınır her durumda sayılır */
+function coordTol(B, tol) {
+  const mag = Math.max(Math.abs(B[0]), Math.abs(B[1])), eps = 16 * Number.EPSILON * mag + (mag > 1 ? 2 * 10 ** (Math.floor(Math.log10(mag)) - 14) : 0);
+  return { eps, min: Math.max(tol, 4 * eps), far: Math.max(tol, 1e-9 * mag) };
+}
 /** A→B doğrultusunda B'den itibaren ilk sınır noktası. B'nin zaten üzerinde olduğu sınır sayılmaz; harita koordinatında birkaç mm ötedeki sınır sayılır */
 function rayExtend(A, B, edges) {
   const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy);
   if (L < 1e-12) return null;
-  const D = [dx / L, dy / L], mag = Math.max(Math.abs(B[0]), Math.abs(B[1])), tol = 1e-9 * Math.max(1, L);
-  const eps = 16 * Number.EPSILON * mag, min = Math.max(tol, 4 * eps), far = Math.max(tol, 1e-9 * mag);
+  const D = [dx / L, dy / L], { eps, min, far } = coordTol(B, 1e-9 * Math.max(1, L));
   let best = Infinity;
   for (const E of edges) for (const s of lineEdgeHits(B, D, E)) if (s > min && s < best && (s > far || !onEdge(E, B, eps))) best = s;
   return isFinite(best) ? [B[0] + D[0] * best, B[1] + D[1] * best] : null;
@@ -484,10 +488,11 @@ function rayExtend(A, B, edges) {
 /** Çember üzerinde aEnd açısından dir (+1 CCW / −1 CW) yönünde, en çok rest kadar ilerleyen ilk sınır → açı farkı */
 function arcExtend(c, r, aEnd, dir, rest, edges) {
   if (rest <= 1e-9) return null;
+  const B = [c[0] + r * Math.cos(aEnd), c[1] + r * Math.sin(aEnd)], { eps, min, far } = coordTol(B, 1e-9 * r);
   let best = Infinity;
   for (const E of edges) for (const th of circleEdgeAngles(c, r, E)) {
     const d = dir > 0 ? norm(th - aEnd) : norm(aEnd - th);
-    if (d > 1e-9 && d < rest - 1e-9 && d < best) best = d;
+    if (d > 1e-9 && d * r > min && d < rest - 1e-9 && d < best && (d * r > far || !onEdge(E, B, eps))) best = d; // uç zaten bu sınırdaysa sonrakine geçer
   }
   return isFinite(best) ? best : null;
 }
@@ -570,8 +575,8 @@ export function extendAt(e0, x, y, edges, force = null) {
     if (!C || C.closed) return null;
     const pe = C.ev(C.t1), ps = C.ev(C.t0);
     const atEnd = pickEnd(Math.hypot(x - pe[0], y - pe[1]), Math.hypot(x - ps[0], y - ps[1]));
-    const rest = TAU - (C.t1 - C.t0);
-    const ts = curveTargetHits(C, edges, atEnd ? C.t1 : C.t0 - rest, atEnd ? C.t1 + rest : C.t0).filter((t) => (atEnd ? t > C.t1 + 1e-9 && t < C.t1 + rest - 1e-9 : t < C.t0 - 1e-9 && t > C.t0 - rest + 1e-9));
+    const rest = TAU - (C.t1 - C.t0), B = atEnd ? pe : ps, { min } = coordTol(B, 0), away = (t) => { const q = C.ev(t); return Math.hypot(q[0] - B[0], q[1] - B[1]) > min; };
+    const ts = curveTargetHits(C, edges, atEnd ? C.t1 : C.t0 - rest, atEnd ? C.t1 + rest : C.t0).filter((t) => (atEnd ? t > C.t1 + 1e-9 && t < C.t1 + rest - 1e-9 : t < C.t0 - 1e-9 && t > C.t0 - rest + 1e-9) && away(t));
     if (!ts.length) return null;
     if (atEnd) e.endAngle = norm(Math.min(...ts)); else e.startAngle = norm(Math.max(...ts));
     return { e, end: atEnd ? 'end' : 'start' };

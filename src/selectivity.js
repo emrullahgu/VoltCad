@@ -23,6 +23,8 @@ export const isMccbSize = (In) => +In > 125;
 const rowIn = (r) => +(r?.InUsed ?? r?.In) || 0;
 /** Satırın cihazı kompakt şalter mi (125 A üstü ya da devKind: 'MCCB') */
 export const isMccbRow = (r) => isMccbSize(rowIn(r)) || String(r?.devKind || '').toUpperCase() === 'MCCB';
+/** Pano ana şalteri kompakt şalter mi (In: kullanılan anma akımı; 125 A üstünde seçili tür MCB olsa da) */
+export const isMccbMain = (pn, In) => pn?.mainKind === 'MCCB' || isMccbSize(In);
 /** Kompakt şalterin girilen ani açma ayarı Ii (A); boşsa ya da In'den küçükse (×In yazılmış) null */
 export const rowIi = (r) => (+r?.Ii > 0 && +r.Ii >= rowIn(r) ? +r.Ii : null);
 /** Satırın cihaz tanımı; Ii girilmemiş kompakt şalterde ayar 10·In kabul edilir */

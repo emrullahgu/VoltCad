@@ -1,0 +1,4 @@
+{
+  "Ana şalter tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2); altında MCB (IEC 60898-1) veya MCCB seçilir": "主開閉器の種類：125 A を超える場合は常に配線用遮断器 MCCB（IEC 60947-2）です。それ以下では MCB（IEC 60898-1）または MCCB を選択します",
+  "Seçimde boyu ölçülebilen nesne yok; kablo güzergâhı olarak çizgi, polyline, yay ya da daire seçin": "選択範囲に長さを測定できるオブジェクトがありません。ケーブル経路として線分、ポリライン、円弧、円のいずれかを選択してください"
+}

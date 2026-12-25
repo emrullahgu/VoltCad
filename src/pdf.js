@@ -461,10 +461,13 @@ async function pageContent(doc, o) {
     const t = o.title;
     ops.push(`${n(0.35 * PT)} w ${n(ml * PT)} ${n((mb + titleH) * PT)} m ${n((PW - mr) * PT)} ${n((mb + titleH) * PT)} l S`);
     const cols = [t.project || '', t.drawing || '', scaleText, t.date || '', t.author || ''].map((v, i) => [ml + fw * [0, 0.38, 0.66, 0.76, 0.88][i], titleLabels()[i], v]);
+    // sığmayan yazı küçülür: komşu hücreye taşmaz (dikey A4'te tarih sütunu 22,8 mm, 3,5 mm'lik tarih yazısı ≈ 24 mm)
+    const fitBody = (s, mm, room) => { const q = (z) => textBody(s, z * PT * 0.718 / 0.72, z * PT / 0.72), B = q(mm), max = room * PT; return B.w > max ? q(mm * (max / B.w)).body : B.body; };
     cols.forEach(([x, lab, val], i) => {
+      const room = (cols[i + 1]?.[0] ?? PW - mr) - x - 3;
       if (i) ops.push(`${n(x * PT)} ${n(mb * PT)} m ${n(x * PT)} ${n((mb + titleH) * PT)} l S`);
-      ops.push(`BT ${n((x + 2) * PT)} ${n((mb + titleH - 5) * PT)} Td ${textBody(lab, 2.2 * PT * 0.718 / 0.72, 2.2 * PT / 0.72).body} ET`);
-      ops.push(`BT ${n((x + 2) * PT)} ${n((mb + 4) * PT)} Td ${textBody([...String(val)].slice(0, 60).join(''), 3.5 * PT * 0.718 / 0.72, 3.5 * PT / 0.72).body} ET`);
+      ops.push(`BT ${n((x + 2) * PT)} ${n((mb + titleH - 5) * PT)} Td ${fitBody(lab, 2.2, room)} ET`);
+      ops.push(`BT ${n((x + 2) * PT)} ${n((mb + 4) * PT)} Td ${fitBody([...String(val)].slice(0, 60).join(''), 3.5, room)} ET`);
     });
   }
   const note = outputNote([doc, o.layout?.modelDoc]);

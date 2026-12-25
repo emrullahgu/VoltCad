@@ -35,7 +35,7 @@ SYSVARS.define('DONUTID', { type: 'real', scope: 'session', init: 0.5, min: 0, d
 SYSVARS.define('DONUTOD', { type: 'real', scope: 'session', init: 1, min: 0, desc: t('Halkanın varsayılan dış çapı') });
 
 const segDist = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy, u = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0; return dist(p, [a[0] + u * dx, a[1] + u * dy]); };
-const area2 = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return s; };
+const area2 = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], o = p[0]; s += (a[0] - o[0]) * (b[1] - o[1]) - (b[0] - o[0]) * (a[1] - o[1]); } return s; };
 
 /**
  * Yol boyunca bulut köşeleri. pts: [[x, y]…] (kapalı yolda son nokta ilk noktayı yinelemeyebilir).

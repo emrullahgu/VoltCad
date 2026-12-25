@@ -19,6 +19,7 @@
 import { insXY, ocsMatrix, ocsApply } from './ocs.js';
 import { symbolInfo, isLoadSymbol, getAttr, typeKey, parsePowerW, circuitKey, labelKey, LINYE_LAYER } from './electrical.js';
 import { validUid } from './uid.js';
+import { isMccbRow, isMccbMain } from './selectivity.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
 
@@ -207,7 +208,7 @@ export function buildNetGraph(doc, project = null, opt = {}) {
 
   // panolar: ana şalter + bara
   for (const pn of topo.byName.values()) {
-    const m = add({ key: `M:${pn.name}`, kind: 'breaker', breaker: 'main', pano: pn.name, ...lab(N_('{panel} ana şalter'), { panel: pn.name }), In: +pn.mainIn > 0 ? +pn.mainIn : null, curve: pn.mainKind === 'MCCB' ? 'MCCB' : pn.mainCurve || 'C' });
+    const m = add({ key: `M:${pn.name}`, kind: 'breaker', breaker: 'main', pano: pn.name, ...lab(N_('{panel} ana şalter'), { panel: pn.name }), In: +pn.mainIn > 0 ? +pn.mainIn : null, curve: isMccbMain(pn, pn.mainIn) ? 'MCCB' : pn.mainCurve || 'C' });
     const p = add({ key: `P:${pn.name}`, kind: 'panel', pano: pn.name, label: pn.name, priority: PRIORITY.panel, uid: validUid(pn.uid) ? pn.uid : null });
     link(m, p);
   }
@@ -216,7 +217,7 @@ export function buildNetGraph(doc, project = null, opt = {}) {
     const par = topo.parentOf(pn);
     if (par) {
       const f = pn.feeder || {};
-      const fb = add({ key: `B:${par.name}/→${pn.name}`, kind: 'breaker', breaker: 'feeder', pano: par.name, child: pn.name, ...lab(N_('{parent} → {panel} besleme şalteri'), { parent: par.name, panel: pn.name }), In: +f.In > 0 ? +f.In : null, curve: f.curve || 'C', cable: f.cable || '', L: +f.L || 0 });
+      const fb = add({ key: `B:${par.name}/→${pn.name}`, kind: 'breaker', breaker: 'feeder', pano: par.name, child: pn.name, ...lab(N_('{parent} → {panel} besleme şalteri'), { parent: par.name, panel: pn.name }), In: +f.In > 0 ? +f.In : null, curve: isMccbRow({ In: f.In, devKind: f.devKind }) ? 'MCCB' : f.curve || 'C', cable: f.cable || '', L: +f.L || 0 });
       link(G.nodes.get(`P:${par.name}`), fb); link(fb, m);
     } else if (!pn.parent || opt.missingParentAsRoot) link(top, m);
   }
@@ -232,7 +233,7 @@ export function buildNetGraph(doc, project = null, opt = {}) {
     let c = G.nodes.get(`C:${ck}`);
     if (c) return c;
     const pNode = G.nodes.get(`P:${pano}`);
-    const b = add({ key: `B:${ck}`, kind: 'breaker', breaker: 'circuit', pano, devre: String(devre), ...lab(N_('{circuit} devre şalteri'), { circuit: ck }), In: row && +row.In > 0 ? +row.In : null, curve: row?.curve || 'B', rcd: row?.rcd ? `${+row.rcdIdn > 0 ? +row.rcdIdn : 30} mA` : '', missing: !row });
+    const b = add({ key: `B:${ck}`, kind: 'breaker', breaker: 'circuit', pano, devre: String(devre), ...lab(N_('{circuit} devre şalteri'), { circuit: ck }), In: row && +row.In > 0 ? +row.In : null, curve: isMccbRow({ In: row?.In, devKind: row?.devKind }) ? 'MCCB' : row?.curve || 'B', rcd: row?.rcd ? `${+row.rcdIdn > 0 ? +row.rcdIdn : 30} mA` : '', missing: !row });
     c = add({ key: `C:${ck}`, kind: 'circuit', pano, devre: String(devre), ck, label: ck, priority: PRIORITY.circuit, row, desc: row?.desc || '', kWRow: row ? +row.P || 0 : null, phase: row?.phase || '', cable: row?.cable || '', noPanel: !pNode, missingRow: !row });
     if (pNode) link(pNode, b);
     link(b, c);

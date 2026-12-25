@@ -25,7 +25,7 @@
 // Δθ ∝ I^1,7 yaklaşıklığıyla yapılır (bkz. busbarCheck).
 import { lowerFirst, tOut, tnOut, numLocale, getOutLang } from './i18n.js';
 import { sayi } from './karar.js';
-import { rowDeviceText } from './selectivity.js';
+import { rowDeviceText, isMccbMain } from './selectivity.js';
 
 // ---------------- Sabitler ----------------
 export const AE_SMALL = 1.25; // m² — küçük/büyük pano sınırı (yöntem eğrileri bu sınırda ayrılır)
@@ -519,7 +519,7 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
   if (main > 0) {
     const mp = num(st.mainPoles, 3) === 4 ? 4 : 3;
     const cur = mp === 4 ? [...IL, IN] : IL;
-    add({ key: 'main', kind: 'device', label: tOut('Ana şalter {type}{main} ({mp}K)', { type: pn.mainKind === 'MCCB' ? 'MCCB' : (pn.mainCurve || 'C'), main, mp }), In: main, Ib: Imax, poles: mp, currents: cur, catalogId: pn.mainCatalogId || null });
+    add({ key: 'main', kind: 'device', label: tOut('Ana şalter {type}{main} ({mp}K)', { type: isMccbMain(pn, main) ? 'MCCB ' : (pn.mainCurve || 'C'), main, mp }), In: main, Ib: Imax, poles: mp, currents: cur, catalogId: pn.mainCatalogId || null });
   }
   const feed = pn.feeder || {};
   const LwF = Math.max(0, num(st.LwFeed, 1));

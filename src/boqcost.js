@@ -89,8 +89,11 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
   const rows = new Map(), issues = [];
   const add = (cat, item, unit, qty, panel, note) => {
     if (!(qty > 0)) return;
-    const key = rowKey(cat, item);
-    let r = rows.get(key);
+    let key = rowKey(cat, item), r = rows.get(key);
+    if (r && unitLabel(r.unit) !== unitLabel(unit)) { // metre ile adet toplanmaz: birimi farklı aynı adlı kalem ayrı satırdır
+      const uf = unitFactor(unit, r.unit);
+      if (uf.ok && !uf.warn) qty *= uf.factor; else { key += `|${unitLabel(unit)}`; r = rows.get(key); }
+    }
     if (!r) rows.set(key, (r = { key, cat, item, unit, qty: 0, byPanel: {} }));
     r.qty += qty;
     const p = panel || UNASSIGNED;

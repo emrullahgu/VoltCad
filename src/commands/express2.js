@@ -147,7 +147,8 @@ const normal = (a, b) => { const L = dist(a, b); return [-(b[1] - a[1]) / L, (b[
 export function sideOf({ pts, closed }, p) {
   if (closed) {
     let A = 0, inside = false;
-    pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length]; A += a[0] * b[1] - b[0] * a[1]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < a[0] + ((p[1] - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) inside = !inside; });
+    const [ox, oy] = pts[0]; // alan ilk noktaya göre: harita koordinatında küçük sınırın yönü yuvarlamada kaybolmaz
+    pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length]; A += (a[0] - ox) * (b[1] - oy) - (b[0] - ox) * (a[1] - oy); if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < a[0] + ((p[1] - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) inside = !inside; });
     return inside === A > 0 ? 1 : -1;
   }
   let best = Infinity, s = 1;

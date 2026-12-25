@@ -33,10 +33,13 @@ export function hexToRgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-/** Hex rengine en yakın ACI indeksini bulur (DXF dışa aktarım için). */
+/**
+ * Hex rengine en yakın ACI indeksini bulur (DXF / DWG dışa aktarım için). ACI 7 hem beyaz hem siyahtır (kâğıtta siyah basar):
+ * siyah ve siyaha en yakın renkler 7'dir, koyu kırmızı 18 değil (layerstates.js ve dxf/tableprops.js ile aynı kural).
+ */
 export function nearestAci(hex) {
   const [r, g, b] = hexToRgb(hex);
-  let best = 7, bd = Infinity;
+  let best = 7, bd = r * r + g * g + b * b;
   for (let i = 1; i < 256; i++) {
     const [r2, g2, b2] = hexToRgb(ACI[i]);
     const d = (r - r2) ** 2 + (g - g2) ** 2 + (b - b2) ** 2;
