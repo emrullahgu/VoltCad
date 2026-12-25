@@ -607,7 +607,7 @@ export function buildLightReport(model, opts = {}) {
     D.newPage();
     D.bookmark(tOut('3. Mahaller'), 0);
     D.heading(tOut('3. Mahaller — sonuç ve uygunluk özeti'));
-    D.table([{ t: tOut('Mahal'), w: 24 }, { t: tOut('Alan m²'), w: 9, align: 'right' }, { t: tOut('Em lx'), w: 9, align: 'right' }, { t: 'Uo', w: 7, align: 'right' }, { t: 'UGR', w: 7, align: 'right' },
+    D.table([{ t: tcOut('aydınlatma', 'Mahal'), w: 24 }, { t: tOut('Alan m²'), w: 9, align: 'right' }, { t: tOut('Em lx'), w: 9, align: 'right' }, { t: 'Uo', w: 7, align: 'right' }, { t: 'UGR', w: 7, align: 'right' },
       { t: 'Ra', w: 6, align: 'right' }, { t: 'LPD W/m²', w: 10, align: 'right' }, { t: tOut('Profil'), w: 11 }, { t: tOut('Sonuç'), w: 8, align: 'center' }],
     rooms.map((R) => {
       const colors = []; colors[8] = markColor(R.ok);
@@ -686,7 +686,7 @@ export function buildLightReport(model, opts = {}) {
     D.bookmark(tOut('5. Enerji'), 0);
     D.heading(tOut('5. Enerji — güç yoğunluğu (LPD) ve LENI'));
     const hasLeni = EN.rows.some((r) => r.LENI != null);
-    D.table([{ t: tOut('Mahal'), w: 26 }, { t: tOut('Alan m²'), w: 10, align: 'right' }, { t: 'ΣP W', w: 10, align: 'right' }, { t: 'LPD W/m²', w: 11, align: 'right' }, { t: 'W/(m²·100 lx)', w: 13, align: 'right' },
+    D.table([{ t: tcOut('aydınlatma', 'Mahal'), w: 26 }, { t: tOut('Alan m²'), w: 10, align: 'right' }, { t: 'ΣP W', w: 10, align: 'right' }, { t: 'LPD W/m²', w: 11, align: 'right' }, { t: 'W/(m²·100 lx)', w: 13, align: 'right' },
       ...(hasLeni ? [{ t: tOut('LENI kWh/(m²·a)'), w: 14, align: 'right' }] : []), { t: tOut('Sınır'), w: 10, align: 'right' }, { t: '', w: 5, align: 'center' }],
     EN.rows.map((r) => {
       const cells = [r.name, fmt(r.area, 1), r.P == null ? (r.partial ? tOut('güç eksik') : '—') : fmt(r.P, 1), lpdText(r.LPD, r.basis), fmt(r.LPDn, 2), ...(hasLeni ? [fmt(r.LENI, 1)] : []), r.limit != null ? `${fmt(r.limit, 2)}${r.limitLabel ? ' ' + r.limitLabel : ''}` : '—', mark(r.ok)];
@@ -721,7 +721,7 @@ export function reportSection(D, model, f = fmt) {
   if (!rooms.length) return false;
   D.heading(tOut('Aydınlatma — mahal uygunluk özeti (TS EN 12464-1 gereksinim tablosuna göre)'), 2);
   D.para(tOut('Hesap motoru: {engineLabel}. Gereksinim tablosu: {label}{v}. Ayrıntılı rapor: AYDRAPOR komutu.', { engineLabel: model.engineLabel, label: model.rules?.label || '—', v: model.rules?.verified ? '' : tOut(' (DOĞRULANMAMIŞ)') }), 8.8);
-  D.table([{ t: tOut('Mahal'), w: 24 }, { t: tOut('Em lx'), w: 9, align: 'right' }, { t: tOut('Gerekli Em'), w: 10, align: 'right' }, { t: 'Uo', w: 7, align: 'right' }, { t: tOut('Gerekli Uo'), w: 9, align: 'right' },
+  D.table([{ t: tcOut('aydınlatma', 'Mahal'), w: 24 }, { t: tOut('Em lx'), w: 9, align: 'right' }, { t: tOut('Gerekli Em'), w: 10, align: 'right' }, { t: 'Uo', w: 7, align: 'right' }, { t: tOut('Gerekli Uo'), w: 9, align: 'right' },
     { t: 'UGR / UGRL', w: 11, align: 'right' }, { t: 'LPD W/m²', w: 10, align: 'right' }, { t: tOut('Sonuç'), w: 8, align: 'center' }],
   rooms.map((R) => {
     const c = Object.fromEntries((R.checks || []).map((x) => [x.key, x]));

@@ -114,7 +114,7 @@
   "{fromRef} → {toRef}: kanallar arasında yol yok": "{fromRef} → {toRef}: sem caminho entre as canaletas",
   "{ref}: uca {n} tel bağlanıyor — ikiz yüksük en çok iki tel alır": "{ref}: {n} fios conectados ao borne — um terminal tubular duplo aceita no máximo dois fios",
   "Tel no": "Nº do fio",
-  "Kaynak": "Origem",
+  "Kaynak": "Fonte",
   "Hedef": "Destino",
   "Boy (mm)": "Comprimento (mm)",
   "Kesit (mm²)": "Seção (mm²)",

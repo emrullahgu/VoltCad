@@ -2344,7 +2344,7 @@
     "other": " — {n} 個の ACIS ソリッド / メッシュ オブジェクトは XY 平面内でのみ移動できるため、スキップしました: 先に CONVTOSOLID を実行してください"
   },
   "Malzeme dokuları aktarılmadı. Renk ve yüzey özellikleri yazıldı.": "マテリアルのテクスチャは書き出されませんでした. 色とサーフェス プロパティを書き出しました.",
-  "3B tutamaçla taşı": "3D ハンドルで移動",
+  "3B tutamaçla taşı": "3Dグリップで移動",
   "{axis} ekseninde taşı (Esc: iptal)": "{axis} 軸に沿って移動 (Esc: キャンセル)",
   " Atanmış render malzemeleri yüzlerde çizim renginin yerine geçer.": " 面には図面の色に代わって、割り当てられたレンダリング マテリアルが適用されます.",
   "{n} blok parçalanamadı: içindeki ACIS katısı ağa çevrilemiyor ya da blok çok büyük; olduğu gibi bırakıldı": {
@@ -2814,7 +2814,7 @@
   "{zone}: kişi sayısı nz girilmedi, tek bölge olduğundan nz = nt = {nt} alındı": "{zone}: 人数nzが未入力のため、ゾーンが1つであることから nz = nt = {nt} としました",
   "{zone}: kişi sayısı nz girilmedi ya da geçersiz (boş bölge için 0 yazın)": "{zone}: 人数nzが未入力または無効です (無人のゾーンには0を入力してください)",
   "Bölgelerdeki kişi toplamı ({sum}) nt = {nt} değerinden küçük: risk eksik hesaplanır, kabul edilebilirlik denetlenemez": "各ゾーンの人数の合計 ({sum}) が nt = {nt} より少なくなっています: リスクが過小評価され、許容可否を確認できません",
-  ", kontrol edilemeyen: {list}": ", 未確認: {list}",
+  ", kontrol edilemeyen: {list}": ", 確認できません: {list}",
   "Girdi eksik ({list}) — denetlenemedi": "入力不足 ({list}) — 確認不可",
   "tali pano yükü": "下位分電盤の負荷",
   "Gömülü gruplama katsayısı (B.52.18/19) girilmedi: kg = 1 ile Iz yalnız üst sınırdır — denetlenemedi": "地中埋設時の集合低減係数 (B.52.18/19) が未入力です: kg = 1 の場合、Izは上限値にすぎません — 確認不可",

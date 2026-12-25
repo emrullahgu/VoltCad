@@ -1898,7 +1898,7 @@
     "other": "PLCSAYFA: {n} листа"
   },
   "POA {H_poa} kWh/m²·yıl (GHI {H_ghi}; oran {v}) · direkt {H_poa_direct} · yaygın+zemin {H_poa_diffuse}": "POA {H_poa} кВт·ч/м²·год (GHI {H_ghi}; отношение {v}) · прямая {H_poa_direct} · рассеянная+отражённая от земли {H_poa_diffuse}",
-  "Poz": "Шифр",
+  "Poz": "Код позиции",
   "Poz / tanım": "Шифр / наименование",
   "Poz ya da tanım girin": "Введите шифр или наименование",
   "Prizler": "Розетки",
@@ -2033,7 +2033,7 @@
   "sınırlar": "пределы",
   "Sınırları proje / lisanslı metin için doğruladım": "Я проверил пределы для проекта / лицензионного текста",
   "sınırsız": "без ограничений",
-  "Sıra": "№ п/п",
+  "Sıra": "№",
   "Sıra adımı": "Шаг рядов",
   "Sıra adımı (önden öne) [m]": "Шаг рядов (от фронта до фронта) [м]",
   "Sıra adımı [m]": "Шаг рядов [м]",

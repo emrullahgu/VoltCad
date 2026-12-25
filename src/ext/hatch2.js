@@ -620,7 +620,7 @@ export function applyHatchEdits(ed, its, S0, init = null) {
 registerCommand(['HATCHPATH', 'TARAYOL', 'YOLTARA', 'YOLBOYUNCATARA'], 'hatchpath');
 const PATH_TYPES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE'];
 const pathState = { width: null, just: 'C' };
-const JUST_LABEL = { C: tc('hizalama', 'Orta'), L: t('Sol'), R: t('Sağ') };
+const JUST_LABEL = { C: tc('hizalama', 'Orta'), L: tc('hizalama', 'Sol'), R: tc('hizalama', 'Sağ') };
 registerTool('hatchpath', (ed) => {
   if (!(pathState.width > 0)) pathState.width = +((40 / (ed.r?.view?.s || 1))).toPrecision(2) || 1;
   const tool = {

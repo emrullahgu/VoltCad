@@ -1105,7 +1105,7 @@
   "Açma süresi t [s]": "Abschaltzeit t [s]",
   "İletken / yalıtım": "Leiter / Isolierung",
   "Seçilen kesit S [mm²]": "Gewählter Leiterquerschnitt S [mm²]",
-  "standart": "Norm",
+  "standart": "Standard",
   "{S} mm² için izin verilen: ": "Zulässig für {S} mm²: ",
   "Adyabatik bağıntı t ≤ 5 s için geçerlidir. k değerleri IEC 60364-4-43 (faz iletkenleri) içindir; koruma iletkenleri için IEC 60364-5-54 tablolarındaki k değerleri kullanılmalıdır. t, koruma cihazının akım-zaman eğrisinden okunmalıdır.": "Die adiabatische Gleichung gilt für t ≤ 5 s. Die k-Werte gelten für Außenleiter nach IEC 60364-4-43; für Schutzleiter sind die k-Werte aus den Tabellen der IEC 60364-5-54 zu verwenden. t ist aus der Strom-Zeit-Kennlinie der Schutzeinrichtung abzulesen.",
   "ΔU={dU} V  %e={pct} (sınır %{limit}) {verdict}": "ΔU={dU} V  %e={pct} (Grenzwert {limit} %) {verdict}",

@@ -21,7 +21,7 @@ import { trReportModel, trReportPdf, META_FIELDS, TR_CHECKLIST } from '../pv/trr
 import { registerPvProtPack, PV_PROT_PACK } from '../rules/pv-protection.js';
 import { ensureSymbolBlock } from '../symbols.js';
 import { linePath } from '../editor.js';
-import { t, tOut, tn, tnOut, N_, fmtNum, fmtNumOut, parseNum, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, tn, tnOut, N_, fmtNum, fmtNumOut, parseNum, numLocale, getOutLang, tc } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 import { planTextHeight } from '../schemsize.js';
 
@@ -146,7 +146,7 @@ function view() {
     spdBox(c.spd, 'dc', { label: t('Evirici girişi DC SPD tanımlı'), items: [['Ucpv', 'Ucpv [V]'], ['Iscpv', 'Iscpv [A]'], ['Up', 'Up [kV]'], ['lead', t('Bağlantı boyu [m]')]] }, ['1', '1+2', '2']);
     spdBox(c.spd, 'near', { label: t('Modül / kutu tarafı DC SPD tanımlı'), items: [['Ucpv', 'Ucpv [V]'], ['Iscpv', 'Iscpv [A]'], ['Up', 'Up [kV]'], ['lead', t('Bağlantı boyu [m]')]] }, ['1', '1+2', '2']);
     secT(t('AC çıkışı ve bağlantı'));
-    add(t('Sistem'), sel(c.ac, 'sys', ['TN-S', 'TN-C-S', 'TT', 'IT'].map((x) => [x, x])));
+    add(tc('topraklama', 'Sistem'), sel(c.ac, 'sys', ['TN-S', 'TN-C-S', 'TT', 'IT'].map((x) => [x, x])));
     add(t('Evirici AC gerilimi [V]'), num(c.ac, 'U', { min: '0' }), t('Hat gerilimi; evirici kaydında AC gerilimi varsa o kullanılır'));
     add(t('Evirici AC kablo boyu [m]'), num(c.ac, 'L', { min: '0' }));
     add(t('AC kesit'), sel(c.ac, 'S', [['', t('otomatik')], ...[1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240].map((S) => [S, `${fmtNum(S)} mm²`])]));

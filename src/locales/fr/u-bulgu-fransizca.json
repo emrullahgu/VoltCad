@@ -1,0 +1,32 @@
+{
+  "sekme\u0004Model": "Objet",
+  "3B\u0004Silindir": "Cylindre",
+  "sargı\u0004Bağlantı": "Couplage",
+  "şebeke\u0004Bağlantı noktası": "Point de raccordement",
+  "aydınlatma\u0004Adımlar: {steps}": "Étapes : {steps}",
+  "sayı\u0004Damar": "Conducteurs",
+  "tel ucu\u0004Kaynak": "Origine",
+  "tel ucu\u0004Hedef": "Destination",
+  "elektrik\u0004Kaynak": "Source",
+  "aydınlatma\u0004Mahal": "Local",
+  "vektör\u0004Normal": "Normale",
+  "pano\u0004Poz": "Repère",
+  "pano\u0004Sıra": "Rangée",
+  "sayı\u0004adet": "nombre",
+  "kesit\u0004standart": "normalisée",
+  "topraklama\u0004Sistem": "Schéma (SLT)",
+  "pano\u0004Modül": "Modules",
+  "pano\u0004modül": "modules",
+  "bina\u0004Pencere": "Fenêtre",
+  "koruma\u0004Arıza": "Défaut",
+  "renk\u0004Palet": "Palette",
+  "akü\u0004Bölüm": "Section",
+  "işaret\u0004Aydınlatma": "Éclairage",
+  "tel ucu\u0004çıplak": "nu",
+  "hizalama\u0004Sağ": "Droite",
+  "hizalama\u0004Sol": "Gauche",
+  "{n} damar": {
+    "one": "{n} conducteur",
+    "other": "{n} conducteurs"
+  }
+}

@@ -1321,7 +1321,7 @@
   "Kayıt": "레코드",
   "Kayıtlı alan ({rect})": "저장된 영역({rect})",
   "kayıtlı sürüm yok": "저장된 버전 없음",
-  "Kaynak": "원본",
+  "Kaynak": "출처",
   "Kaynak nesne artık yok": "원본 객체가 더 이상 없습니다",
   "KDV % (dönem)": "부가세 %(기간)",
   "Kenar etiketlerini paftaya çiz ({layer} katmanı yeniden kurulur)": "배치에 테두리 레이블 그리기(도면층 {layer} 재작성)",
@@ -1720,7 +1720,7 @@
     "other": "PLCSAYFA: 시트 {n}개"
   },
   "POA {H_poa} kWh/m²·yıl (GHI {H_ghi}; oran {v}) · direkt {H_poa_direct} · yaygın+zemin {H_poa_diffuse}": "POA {H_poa} kWh/m²·년(GHI {H_ghi}; 비율 {v}) · 직달 {H_poa_direct} · 확산+지면 {H_poa_diffuse}",
-  "Poz": "항목 번호",
+  "Poz": "품목 코드",
   "Poz / tanım": "항목 번호 / 설명",
   "Poz ya da tanım girin": "항목 번호 또는 설명을 입력하십시오",
   "Prizler": "콘센트",

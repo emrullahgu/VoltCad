@@ -53,7 +53,7 @@
   },
   "Buraya taşı": "Déplacer ici",
   "Buraya kopyala": "Copier ici",
-  "Kopyala, kes, yapıştır (çizimler ve pencereler arası; Ctrl+Shift+C: baz noktasıyla, Ctrl+Shift+V: blok olarak)": "Copier, couper, coller (entre dessins et fenêtres ; Ctrl+Shift+C : avec point de base, Ctrl+Shift+V : en tant que bloc)",
+  "Kopyala, kes, yapıştır (çizimler ve pencereler arası; Ctrl+Shift+C: baz noktasıyla, Ctrl+Shift+V: blok olarak)": "Copier, couper, coller (entre dessins et fenêtres ; Ctrl+Maj+C : avec point de base, Ctrl+Maj+V : en tant que bloc)",
   "Seçili nesneyi sürükle": "Faire glisser un objet sélectionné",
   "Taşı (Ctrl: kopyala; sağ tuş: menü)": "Déplacer (Ctrl : copier ; bouton droit : menu)"
 }

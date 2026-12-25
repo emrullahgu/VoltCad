@@ -13,7 +13,7 @@ import {
   circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, auditInstallation, powerGapText, symbolCount, MAX_CIRCUIT_NO,
 } from '../autocircuit.js';
 import { polyLength, parsePowerW } from '../electrical.js';
-import { lowerFirst, t, tn, numLocale } from '../i18n.js';
+import { lowerFirst, t, tn, numLocale, tc } from '../i18n.js';
 import { emptyText } from '../verdict.js';
 import { noLoadSymbol } from '../help/advice.js';
 import { noteHeight } from '../schemsize.js';
@@ -238,7 +238,7 @@ function setupDialog(H, doc, ids, proj) {
       const rows = plan.map((c, i) => {
         const L = polyLength(circuitRoute(start, c.items, o.ortho, angle)) * unitM;
         return h('tr', {}, h('td', {}, `${o.pano}/${nos[i]}`), h('td', {}, catName(c.cat)), h('td', { class: 'n' }, String(c.n)), h('td', { class: 'n' }, H.fmt(c.W, 0)), h('td', { class: 'n' }, H.fmt(L, 1)),
-          h('td', {}, c.over ? h('span', { class: 'bad' }, t('tek sembol sınırı aşıyor ({v})', { v: [c.over.count && t('adet'), c.over.W && t('güç')].filter(Boolean).join(', ') })) : ''));
+          h('td', {}, c.over ? h('span', { class: 'bad' }, t('tek sembol sınırı aşıyor ({v})', { v: [c.over.count && tc('sayı', 'adet'), c.over.W && t('güç')].filter(Boolean).join(', ') })) : ''));
       });
       preview.replaceChildren(
         h('div', {}, t('{planCount} devre, {v} sembol — pano noktası ({v2}; {v3})', { planCount: plan.length, v: items.reduce((s, i) => s + i.n, 0), v2: H.fmt(start[0], 1), v3: H.fmt(start[1], 1) })),

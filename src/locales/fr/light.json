@@ -679,7 +679,7 @@
   "Polar eğri çizilemedi: {message}": "Impossible de tracer la courbe polaire : {message}",
   "3. Mahaller": "3. Locaux",
   "3. Mahaller — sonuç ve uygunluk özeti": "3. Locaux — synthèse des résultats et de la conformité",
-  "Mahal": "Local",
+  "Mahal": "Espace",
   "Alan m²": "Aire m²",
   "Profil": "Profil",
   "✓ uygun · ✗ uygun değil · – denetlenmedi (gereksinim tanımlı değil ya da değer hesaplanmadı). Ayrıntı ve gerekli değerler mahal sayfalarındadır.": "✓ conforme · ✗ non conforme · – non contrôlé (aucune exigence définie ou valeur non calculée). Les détails et valeurs exigées figurent sur les pages des locaux.",

@@ -39,7 +39,7 @@ export function routeFillFindings(panel, rows) {
     if (d.status !== 'over') continue;
     out.push({
       code: 'PANO.KANAL.TEL', severity: CABCHECK_CODES['PANO.KANAL.TEL'].severity, key: `${panel}|${d.id}`,
-      message: t('{panel}: kanal {id} ({v1}) doluluğu %{v2} > sınır %{v3} (doğrulanmalı) — en dolu kesitte {n} tel{v4}', { panel, id: d.id, v1: d.orient === 'v' ? 'dikey' : t('yatay'), v2: fmt(d.fill * 100, 1), v3: fmt(d.limit * 100, 1), n: d.n, v4: d.at != null ? `, ${fmt(d.at, 0)} mm` : '' }),
+      message: t('{panel}: kanal {id} ({v1}) doluluğu %{v2} > sınır %{v3} (doğrulanmalı) — en dolu kesitte {n} tel{v4}', { panel, id: d.id, v1: d.orient === 'v' ? t('dikey') : t('yatay'), v2: fmt(d.fill * 100, 1), v3: fmt(d.limit * 100, 1), n: d.n, v4: d.at != null ? `, ${fmt(d.at, 0)} mm` : '' }),
       data: { duct: d.id, fill: d.fill, limit: d.limit, n: d.n, at: d.at },
     });
   }

@@ -7,7 +7,7 @@ import {
 } from '../harmonics.js';
 import { linePath } from '../editor.js';
 import { calcInputChanged } from './findings.js';
-import { t, tn, getLang, withOutLang } from '../i18n.js';
+import { t, tn, tc, getLang, withOutLang } from '../i18n.js';
 import { pctUi } from '../i18nout.js';
 import { isLightTheme } from '../ui/theme.js';
 import { noteHeight } from '../schemsize.js';
@@ -123,7 +123,7 @@ function formView(st, { onChange, labelW = '45%' }) {
     const row = (...kids) => h('div', { class: 'row', style: 'gap:4px;margin-top:4px;align-items:center' }, ...kids);
     const lab = (tl, title) => h('span', { class: 'muted', style: 'font-size:11px;flex:0 0 auto', title }, tl);
     const parts = [
-      row(name, lab(t('adet')), num('n', { min: '1', step: '1', style: 'width:56px;flex:0 0 56px' }), del),
+      row(name, lab(tc('sayı', 'adet')), num('n', { min: '1', step: '1', style: 'width:56px;flex:0 0 56px' }), del),
       row(mode, L.mode === 'P' ? num('P', { min: '0', placeholder: 'kW' }) : num('I1', { min: '0', placeholder: t('A (birim başına)') }),
         lab('cosφ1', t('Temel bileşen güç katsayısı (yer değiştirme); fazör toplamı için. 1: aritmetik toplam')), num('cos', { min: '0', max: '1', step: '0.01', style: 'width:64px;flex:0 0 64px' })),
       row(spec),

@@ -1,7 +1,7 @@
 // Yerleşik rapor şablonlarının (forms/**/*.vform, tel listesi) sabit metinleri ve belge diline çevrilmesi — saf mantık.
 // Şablon dosyaları Türkçedir; rapor üretilirken YALNIZ aşağıdaki bilinen metinler belge dilinde yazılır. Kullanıcının kendi
 // şablonuna yazdığı başka her metin olduğu gibi kalır. Yeni şablon metni buraya eklenmelidir (tests/rapor-cikti2.test.js denetler).
-import { tOut, N_, getOutLang, SOURCE_LANG } from './i18n.js';
+import { tOut, tcOut, N_, getOutLang, SOURCE_LANG } from './i18n.js';
 
 export const FORM_TEXTS = new Set([
   N_('CİHAZ LİSTESİ'),
@@ -177,7 +177,7 @@ export const FORM_TEXTS = new Set([
   N_('Kayıt yok'),
 ]);
 
-const tx = (s) => (FORM_TEXTS.has(s) ? tOut(s) : s);
+const tx = (s) => (s === 'Kaynak' ? tcOut('tel ucu', 'Kaynak') : s === 'Hedef' ? tcOut('tel ucu', 'Hedef') : FORM_TEXTS.has(s) ? tOut(s) : s); // şablonlarda yalnız tel / kablo uçları
 const map = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, typeof v === 'string' ? tx(v) : v]));
 
 /** normalizeForm çıktısı → belge dilinde görünen metinleri olan kopya (kaynak form değişmez) */
@@ -185,7 +185,7 @@ export function localizeForm(form) {
   if (getOutLang() === SOURCE_LANG) return form;
   return {
     ...form, title: tx(form.title), name: tx(form.name), empty: tx(form.empty), header: map(form.header), footer: map(form.footer), notes: form.notes.map(tx),
-    columns: form.columns.map((c) => ({ ...c, header: tx(c.header), unit: tx(c.unit) })),
+    columns: form.columns.map((c) => ({ ...c, header: c.field === 'cores' && c.header === 'Damar' ? tcOut('sayı', 'Damar') : tx(c.header), unit: tx(c.unit) })),
     groupBy: form.groupBy && { ...form.groupBy, label: tx(form.groupBy.label) }, totals: form.totals && { ...form.totals, label: tx(form.totals.label) },
     frame: { ...form.frame, titleBlock: form.frame.titleBlock.map((c) => ({ ...c, label: tx(c.label), value: tx(c.value) })) },
   };

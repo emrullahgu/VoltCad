@@ -679,7 +679,7 @@
   "Polar eğri çizilemedi: {message}": "Não foi possível desenhar a curva polar: {message}",
   "3. Mahaller": "3. Ambientes",
   "3. Mahaller — sonuç ve uygunluk özeti": "3. Ambientes — resumo de resultados e conformidade",
-  "Mahal": "Ambiente",
+  "Mahal": "Espaço",
   "Alan m²": "Área m²",
   "Profil": "Perfil",
   "✓ uygun · ✗ uygun değil · – denetlenmedi (gereksinim tanımlı değil ya da değer hesaplanmadı). Ayrıntı ve gerekli değerler mahal sayfalarındadır.": "✓ conforme · ✗ não conforme · – não verificado (requisito não definido ou valor não calculado). Detalhes e valores exigidos estão nas páginas dos ambientes.",

@@ -679,7 +679,7 @@
   "Polar eğri çizilemedi: {message}": "Polar curve could not be drawn: {message}",
   "3. Mahaller": "3. Rooms",
   "3. Mahaller — sonuç ve uygunluk özeti": "3. Rooms — results and compliance summary",
-  "Mahal": "Room",
+  "Mahal": "Space",
   "Alan m²": "Area m²",
   "Profil": "Profile",
   "✓ uygun · ✗ uygun değil · – denetlenmedi (gereksinim tanımlı değil ya da değer hesaplanmadı). Ayrıntı ve gerekli değerler mahal sayfalarındadır.": "✓ compliant · ✗ not compliant · – not checked (no requirement defined or value not calculated). Details and required values are on the room pages.",

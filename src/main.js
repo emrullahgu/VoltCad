@@ -1111,7 +1111,7 @@ function renderLayoutTabs() {
   const ls = doc.layouts || [];
   layoutBar.classList.toggle('hidden', !app.fileName);
   const on = !!renderer.layout;
-  layoutBar.replaceChildren(h('button', { class: 'ltab' + (!on ? ' active' : ''), 'data-i': -1, onclick: () => { if (renderer.layout) setLayout(-1); } }, t('Model')),
+  layoutBar.replaceChildren(h('button', { class: 'ltab' + (!on ? ' active' : ''), 'data-i': -1, onclick: () => { if (renderer.layout) setLayout(-1); } }, tc('sekme', 'Model')),
     ...ls.map((L, i) => h('button', { class: 'ltab' + (on && app.layoutIndex === i ? ' active' : ''), 'data-i': i, draggable: 'true', title: tn('{n} pencere', L.viewports.length), onclick: () => { if (renderer.layout?.L === L) app.leaveMspace?.(); else setLayout(i); } }, L.name)),
     h('button', { class: 'ltab', title: t('Yeni pafta (LAYOUTNEW)'), onclick: () => app.layoutNew() }, '+'));
 }

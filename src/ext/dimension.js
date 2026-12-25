@@ -23,7 +23,7 @@ import * as CAT from './catalog.js';
 import { commitCables } from '../autocircuit.js';
 import { labelReport } from '../routelabel.js';
 import { reportFinding } from '../rules/calcfind.js';
-import { t, tOut, getLang, getOutLang, numLocale, tcOut } from '../i18n.js';
+import { t, tOut, getLang, getOutLang, numLocale, tcOut, tc } from '../i18n.js';
 import { toOut } from '../i18nout.js';
 import { isolateLtr } from '../ui/bidi.js';
 
@@ -264,7 +264,7 @@ async function dialog() {
       h('details', {}, h('summary', {}, t('Koruma: sistem tipi, TT RA, IT IMD, KAK, SPD (pano başına)')),
         h('div', { style: 'margin:4px 0' }, chk(PR, 'lps', t('Yapıda yıldırımlık (LPS) var')), chk(PR, 'spdRequired', t('Kaynak girişinde SPD zorunlu')),
           h('label', {}, t(' Uw kategorisi '), sel(Object.entries(UW_KV).map(([k, v]) => [k, `${k} (${nf(v)} kV)`]), PR.uwCat, (v) => { PR.uwCat = v; }))),
-        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Pano'), t('Sistem'), 'RA Ω', 'IMD', t('Ana KAK S'), 'SPD', 'Up kV', 'Uc V', t('Bağlantı m')].map((tl) => h('th', {}, tl)))), h('tbody', {}, ...protRows()))),
+        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Pano'), tc('topraklama', 'Sistem'), 'RA Ω', 'IMD', t('Ana KAK S'), 'SPD', 'Up kV', 'Uc V', t('Bağlantı m')].map((tl) => h('th', {}, tl)))), h('tbody', {}, ...protRows()))),
       info, out,
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { saveState({ dim: D, prot: PR }); run(); } }, t('Hesapla')),

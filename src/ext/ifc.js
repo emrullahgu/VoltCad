@@ -21,10 +21,12 @@ import { CATEGORIES } from '../ifc/model.js';
 import { underlayEntities, underlayLayers, encodeIfcTag, decodeIfcTag, fmtTr } from '../ifc/underlay.js';
 import { roomsFromSummary, areaCheck } from '../ifc/spaces.js';
 import { sampleIfc } from '../ifc/sample.js';
-import { t, tn, numLocale } from '../i18n.js';
+import { t, tn, tc, numLocale } from '../i18n.js';
 import { girilen } from '../karar.js';
 
 export const LAYER_3D = 'IFC-3B';
+/** Eleman türünün arayüz adı (model.js'teki etiketler yalnız işaretlidir) */
+const catLabel = (k) => (k === 'window' ? tc('bina', 'Pencere') : CATEGORIES[k] ? t(CATEGORIES[k].label) : k);
 const CUT_CATS_DEFAULT = Object.entries(CATEGORIES).filter(([, c]) => c.cut).map(([k]) => k);
 
 registerSysvar('IFCKESITKOT', {
@@ -233,7 +235,7 @@ function pickFile() {
 function summaryLines(m) {
   const S = m.summary;
   const c = S.counts;
-  const cats = Object.entries(c.byCat || {}).map(([k, n]) => `${CATEGORIES[k]?.label || k} ${n}`).join(', ');
+  const cats = Object.entries(c.byCat || {}).map(([k, n]) => `${catLabel(k)} ${n}`).join(', ');
   const un = Object.entries(S.stats?.unsupported || {}).slice(0, 6).map(([k, n]) => `${k} ×${n}`).join(', ');
   const ap = Object.entries(S.stats?.approx || {}).slice(0, 6).map(([k, n]) => `${k} ×${n}`).join(', ');
   return [
@@ -267,7 +269,7 @@ export function storeyDialog(m, H = getHost()) {
       ...summaryLines(m).map((tt) => h('p', { class: 'muted' }, tt)),
       h('label', {}, t('Kat'), sel),
       h('div', { class: 'row' }, h('label', {}, t('Kesit yüksekliği (kat kotunun üstü, m)'), zIn), h('label', {}, t('Yerleşim'), place)),
-      h('div', { class: 'row', style: 'flex-wrap:wrap' }, ...checks.map(({ cb, c }) => h('label', { class: 'chk' }, cb, `${c.label} (${c.layer})`))),
+      h('div', { class: 'row', style: 'flex-wrap:wrap' }, ...checks.map(({ key, cb, c }) => h('label', { class: 'chk' }, cb, `${catLabel(key)} (${c.layer})`))),
       h('label', { class: 'chk' }, only, t('Yalnız bu kata bağlı elemanlar (kesiti geçen diğer katların elemanları hariç)')),
       h('label', { class: 'chk' }, labels, t('Mahal adı ve alanı yazılsın (IFC-MAHAL)')),
       h('label', { class: 'chk' }, rooms, t('Mahaller oda modeli olarak verilsin (RADYOZITE, ARMYERLES … görür; ODAUF / ODAYUZEY çizimde ODA yoksa)')),
@@ -292,7 +294,7 @@ export async function applyStoreyChoice(m, r, H = getHost()) {
   const st = m.summary.storeys.find((s) => s.gid === r.storey);
   const z = Number.isFinite(r.h) ? st.elevation + r.h : null;
   const res = await cutStorey(m, { storey: r.storey, z, cats: r.cats, labels: r.labels, onlyStorey: r.onlyStorey, H });
-  const parts = Object.entries(res.counts).map(([k2, n]) => `${CATEGORIES[k2]?.label || k2} ${n}`).join(', ');
+  const parts = Object.entries(res.counts).map(([k2, n]) => `${catLabel(k2)} ${n}`).join(', ');
   const nRooms = m.rooms ? ifcRooms(docOf(H)).filter((x) => x.model === m.id && x.storey === r.storey && x.room).length : 0;
   say(tn('IFC kat kesiti ({name}, z = {v} m): {ents} nesne — {v2}{v3}{v4}{v5}', res.ents, { name: res.storey.name, v: fmtTr(res.z, 2), ents: res.ents, v2: parts || t('kesişen eleman yok'), v3: m.rooms ? tn(' · {nRooms} oda', nRooms, { nRooms }) : '', v4: res.open ? tn(' · {open} açık kesit (açık ağ)', res.open, { open: res.open }) : '', v5: res.warnings.length ? ' · ' + res.warnings.join('; ') : '' }));
   return res;

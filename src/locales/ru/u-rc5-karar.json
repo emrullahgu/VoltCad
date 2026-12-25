@@ -18,7 +18,7 @@
   "Bulgu yok; ancak bazı kurallar çalıştırılamadı: sonuç eksik.": "Замечаний нет, но некоторые правила не удалось выполнить: результат неполный.",
   "Denetim yapılmadı: panoda devre cihazı yok": "Не проверено: в щите нет аппаратов цепей",
   "Denetlenecek öğe yok": "Проверять нечего",
-  "Kontrol edilemeyen devreler (eksik veri)": "Непроверенные цепи (нет данных)",
+  "Kontrol edilemeyen devreler (eksik veri)": "Цепи, которые не удалось проверить (нет данных)",
   "Otomatik kesme denetlenemedi: {list}": "Автоматическое отключение проверить нельзя: {list}",
   "Uygunsuzluk bulunmadı; bir bölümü kontrol edilemedi (aşağıda)": "Несоответствий не найдено; часть не удалось проверить (ниже)",
   "denetim yapılmadı (panoda karşılaştırılacak cihaz yok)": "не проверено (в щите нет аппаратов для сравнения)",

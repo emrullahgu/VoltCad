@@ -16,7 +16,7 @@ import { CHEMS, CHEM_KEYS, BATTERY_REF } from '../dc/battery.js';
 import { UPS_REF } from '../dc/ups.js';
 import { VENT_REF } from '../dc/ventilation.js';
 import { DC_ARC_METHODS } from '../arcflash/dcarc.js';
-import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
 import { recordText } from '../catalog.js';
 import { toOut } from '../i18nout.js';
 import { csvRow } from '../csvout.js';
@@ -144,7 +144,7 @@ function scResultNodes(K, R) {
   const out = [];
   const T = R.sc.total;
   out.push(title(t('Kısmi kısa devre akımları')));
-  out.push(tbl([t('Kaynak'), 'ip kA', 'tp ms', 'Ik kA', 'τ1 ms', 'τ2 ms', t('not')], R.sc.parts.map((p) => h('tr', {},
+  out.push(tbl([tc('elektrik', 'Kaynak'), 'ip kA', 'tp ms', 'Ik kA', 'τ1 ms', 'τ2 ms', t('not')], R.sc.parts.map((p) => h('tr', {},
     td(p.name || p.src?.name || p.kind, false), td(p.ok ? f(p.ip / 1000, 3) : '—'), td(p.ok ? f(p.tp * 1000, 2) : '—'), td(p.ok ? f(p.Ik / 1000, 3) : '—'),
     td(p.ok ? f(p.tau1 * 1000, 2) : '—'), td(p.ok ? f(p.tau2 * 1000, 1) : '—'), td(!p.ok ? t('hata') : p.approx ? t('yaklaşık') : '', false)))));
   if (T?.ok) {
@@ -254,7 +254,7 @@ function battResultNodes(K, R) {
   const b = R.batt;
   if (b.ok) {
     out.push(title(t('Görev çevrimi bölümleri ({std}, {chem})', { std: b.std, chem: b.chemLabel })));
-    out.push(tbl([t('Bölüm'), t('Periyot'), 'ΔA [A]', t('T [dk]'), 'Kt [h]', 'ΔA·Kt [Ah]'], b.sections.flatMap((s) => s.rows.map((r, j) => h('tr', {},
+    out.push(tbl([tc('akü', 'Bölüm'), t('Periyot'), 'ΔA [A]', t('T [dk]'), 'Kt [h]', 'ΔA·Kt [Ah]'], b.sections.flatMap((s) => s.rows.map((r, j) => h('tr', {},
       td(j ? '' : `S${s.s}${s.skip ? t(' (belirleyici değil)') : ''}`, false), td(String(r.p)), td(f(r.dA, 1)), td(f(r.T, 1)), td(f(r.Kt, 4)), td(f(r.v, 2)))))
       .concat(b.sections.map((s) => h('tr', {}, td(t('S{s} toplam', { s: s.s }), false), td(''), td(''), td(''), td(''), td(f(s.F, 2), true, { style: 'text-align:right;font-weight:700' }))))));
     out.push(h('div', { 'data-dc': 'batt' }, `F = max Fs (S${b.sMax}) ${f(b.Fmax, 2)}${b.FR ? t(' + rastgele {v}', { v: f(b.FR, 2) }) : ''} = ${f(b.F, 2)} Ah;  C = F · Tt · DM · AF = ${f(b.F, 2)} · ${f(b.Tt, 3)} · ${f(b.DM, 2)} · ${f(b.AF, 2)} = `,
@@ -390,7 +390,7 @@ export function reportSection(D, raw, ctx = {}) {
   if (R && st.usedSc && st.sc.sources.length) {
     D.heading(tOut('DC kısa devre akımları — IEC 61660-1'), 2);
     D.kv([[tOut('DC anma gerilimi'), `${fo(st.sc.UnDC_V, 1)} V`], [tOut('Ortak dal'), `Rc = ${fo(st.sc.Rc_ohm, 5)} Ω`], [tOut('Yöntem'), `${SC61660_REF.approx}; ${SC61660_REF.total}`]], 8.5, 40);
-    D.table([{ t: tOut('Kaynak'), w: 28 }, { t: 'ip kA', w: 12, align: 'right' }, { t: 'tp ms', w: 12, align: 'right' }, { t: 'Ik kA', w: 12, align: 'right' }, { t: 'τ1 ms', w: 12, align: 'right' }, { t: 'τ2 ms', w: 12, align: 'right' }, { t: tOut('Not'), w: 12 }],
+    D.table([{ t: tcOut('elektrik', 'Kaynak'), w: 28 }, { t: 'ip kA', w: 12, align: 'right' }, { t: 'tp ms', w: 12, align: 'right' }, { t: 'Ik kA', w: 12, align: 'right' }, { t: 'τ1 ms', w: 12, align: 'right' }, { t: 'τ2 ms', w: 12, align: 'right' }, { t: tOut('Not'), w: 12 }],
       R.sc.parts.map((p) => [p.name || p.kind, p.ok ? fo(p.ip / 1000, 3) : '—', p.ok ? fo(p.tp * 1000, 2) : '—', p.ok ? fo(p.Ik / 1000, 3) : '—', p.ok ? fo(p.tau1 * 1000, 2) : '—', p.ok ? fo(p.tau2 * 1000, 1) : '—', !p.ok ? tOut('hata') : p.approx ? tOut('yaklaşık') : '']), { pt: 7.5 });
     const T = R.sc.total;
     if (T?.ok) D.para(tOut('Toplam: {v}', { v: `ip = ${fo(T.ip / 1000, 3)} kA, tp = ${fo(T.tp * 1000, 2)} ms, Ik = ${fo(T.Ik / 1000, 3)} kA, τ1 = ${fo(T.tau1 * 1000, 2)} ms, τ2 = ${fo(T.tau2 * 1000, 1)} ms`
@@ -412,7 +412,7 @@ export function reportSection(D, raw, ctx = {}) {
     const b = B.batt;
     D.heading(tOut('Akü boyutlandırma — {std} görev çevrimi', { std: b.std }), 2);
     D.table([{ t: tOut('Periyot'), w: 10 }, { t: tOut('Açıklama'), w: 46 }, { t: 'A [A]', w: 14, align: 'right' }, { t: tOut('M [dk]'), w: 14, align: 'right' }], b.periods.map((p, i) => [String(i + 1), p.label || '', fo(p.A, 1), fo(p.M, 1)]), { pt: 7.5 });
-    D.table([{ t: tOut('Bölüm'), w: 20 }, { t: 'Fs [Ah]', w: 20, align: 'right' }], b.sections.map((s) => [`S${s.s}`, fo(s.F, 2)]), { pt: 7.5 });
+    D.table([{ t: tcOut('akü', 'Bölüm'), w: 20 }, { t: 'Fs [Ah]', w: 20, align: 'right' }], b.sections.map((s) => [`S${s.s}`, fo(s.F, 2)]), { pt: 7.5 });
     D.kv([
       [tOut('Kimya'), toOut(b.chemLabel)], [tOut('Düzeltilmemiş boyut F'), tOut('{f} Ah (en büyük bölüm S{s}{fr})', { f: fo(b.F, 2), s: b.sMax, fr: b.FR ? tOut(' + rastgele yük {v} Ah', { v: fo(b.FR, 2) }) : '' })],
       [tOut('Çarpanlar'), `Tt = ${fo(b.Tt, 3)} (${toOut(b.TtSrc)}), DM = ${fo(b.DM, 2)}, AF = ${fo(b.AF, 2)}`],

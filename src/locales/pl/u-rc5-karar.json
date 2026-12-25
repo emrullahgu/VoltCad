@@ -18,7 +18,7 @@
   "Bulgu yok; ancak bazı kurallar çalıştırılamadı: sonuç eksik.": "Brak uwag, ale niektórych reguł nie udało się uruchomić: wynik niepełny.",
   "Denetim yapılmadı: panoda devre cihazı yok": "Nie sprawdzono: rozdzielnica nie zawiera aparatów obwodów",
   "Denetlenecek öğe yok": "Brak elementów do sprawdzenia",
-  "Kontrol edilemeyen devreler (eksik veri)": "Obwody niesprawdzone (brak danych)",
+  "Kontrol edilemeyen devreler (eksik veri)": "Obwody, których nie można sprawdzić (brak danych)",
   "Otomatik kesme denetlenemedi: {list}": "Nie można sprawdzić samoczynnego wyłączenia: {list}",
   "Uygunsuzluk bulunmadı; bir bölümü kontrol edilemedi (aşağıda)": "Nie znaleziono niezgodności; części nie udało się sprawdzić (poniżej)",
   "denetim yapılmadı (panoda karşılaştırılacak cihaz yok)": "nie sprawdzono (brak aparatów do porównania w rozdzielnicy)",

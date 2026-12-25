@@ -1651,7 +1651,7 @@
   "PDF rapor": "PDF 报告",
   "PDF sayfasında vektörel çizim bulunamadı (taranmış PDF olabilir)": "PDF 页面中未找到矢量图形（可能是扫描的 PDF）",
   "PDF yazılamadı: {message}": "无法写入 PDF：{message}",
-  "Pencere": "窗户",
+  "Pencere": "窗口",
   "Pencere alt / üst kotu [m]": "窗户底部 / 顶部标高 [m]",
   "Pencere ızgara aralığı [m]": "窗户网格间距 [m]",
   "Pencere üst kotu alt kotundan büyük olmalı": "窗户顶部标高必须大于底部标高",
@@ -1720,7 +1720,7 @@
     "other": "PLCSAYFA：{n} 页"
   },
   "POA {H_poa} kWh/m²·yıl (GHI {H_ghi}; oran {v}) · direkt {H_poa_direct} · yaygın+zemin {H_poa_diffuse}": "POA {H_poa} kWh/m²·年（GHI {H_ghi}；比值 {v}）· 直射 {H_poa_direct} · 散射+地面反射 {H_poa_diffuse}",
-  "Poz": "条目编号",
+  "Poz": "清单编码",
   "Poz / tanım": "条目编号 / 说明",
   "Poz ya da tanım girin": "请输入条目编号或说明",
   "Prizler": "插座",

@@ -31,7 +31,7 @@ import { setBomProvider } from '../reports.js';
 import { newUid } from '../uid.js';
 import { newId } from '../editor.js';
 import { lookup as catalogLookup } from './catalog.js';
-import { t, tn, tOut, parseNum, tc } from '../i18n.js';
+import { t, tn, tOut, parseNum, tc, tcOut } from '../i18n.js';
 import { sayi } from '../karar.js';
 
 // ---------------------------------------------------------------- kalıcılık, kurallar, raporlar (DOM'suz)
@@ -97,17 +97,17 @@ registerReportSource('terminals', {
 });
 registerReportSource('cables', {
   get label() { return tOut('Kablo listesi'); }, rows: (ctx) => rowsFor(ctx).cables,
-  get fields() { return F([['dt', tOut('Kablo')], ['type', tOut('Tip')], ['from', tOut('Kaynak')], ['to', tOut('Hedef')], ['length', tOut('Uzunluk (m)')], ['cores', tOut('Damar')], ['used', tOut('Kullanılan')], ['free', tOut('Boş')], ['shield', tOut('Ekran')], ['partId', tOut('Katalog')], ['page', tOut('Sayfa')], ['address', tOut('Adres')]]); },
+  get fields() { return F([['dt', tOut('Kablo')], ['type', tOut('Tip')], ['from', tcOut('tel ucu', 'Kaynak')], ['to', tcOut('tel ucu', 'Hedef')], ['length', tOut('Uzunluk (m)')], ['cores', tcOut('sayı', 'Damar')], ['used', tOut('Kullanılan')], ['free', tOut('Boş')], ['shield', tOut('Ekran')], ['partId', tOut('Katalog')], ['page', tOut('Sayfa')], ['address', tOut('Adres')]]); },
   get note() { return tOut('Çizimde kablo tanımı (KABLO) yok.'); },
 });
 registerReportSource('cablecores', {
   get label() { return tOut('Kablo damar planı'); }, rows: (ctx) => rowsFor(ctx).cablecores,
-  get fields() { return F([['cable', tOut('Kablo')], ['type', tOut('Tip')], ['core', tOut('Damar')], ['color', tOut('Renk')], ['roleLabel', tOut('İşlev')], ['potential', tOut('Potansiyel')], ['wire', tOut('Tel no')], ['from', tOut('Kaynak')], ['to', tOut('Hedef')], ['used', tOut('Kullanılıyor')]]); },
+  get fields() { return F([['cable', tOut('Kablo')], ['type', tOut('Tip')], ['core', tOut('Damar')], ['color', tOut('Renk')], ['roleLabel', tOut('İşlev')], ['potential', tOut('Potansiyel')], ['wire', tOut('Tel no')], ['from', tcOut('tel ucu', 'Kaynak')], ['to', tcOut('tel ucu', 'Hedef')], ['used', tOut('Kullanılıyor')]]); },
   get note() { return tOut('Çizimde kablo tanımı (KABLO) yok.'); },
 });
 registerReportSource('wires', {
   get label() { return tOut('Tel listesi'); }, rows: (ctx) => rowsFor(ctx).wires,
-  get fields() { return F([['no', tOut('Tel no')], ['from', tOut('Kaynak')], ['to', tOut('Hedef')], ['potential', tOut('Potansiyel')], ['color', tOut('Renk')], ['cs', tOut('Kesit (mm²)')], ['cable', tOut('Kablo')], ['core', tOut('Damar')], ['page', tOut('Sayfa')], ['address', tOut('Adres')]]); },
+  get fields() { return F([['no', tOut('Tel no')], ['from', tcOut('tel ucu', 'Kaynak')], ['to', tcOut('tel ucu', 'Hedef')], ['potential', tOut('Potansiyel')], ['color', tOut('Renk')], ['cs', tOut('Kesit (mm²)')], ['cable', tOut('Kablo')], ['core', tOut('Damar')], ['page', tOut('Sayfa')], ['address', tOut('Adres')]]); },
   get note() { return tOut('Tel katmanlarında tel yok (POTANSIYEL → ayarlar).'); },
 });
 
@@ -416,7 +416,7 @@ async function cableDialog() {
   const res = await sized(H, '720px', (f, resolve, close) => {
     const td = (tt) => h('td', { style: 'padding:1px 6px' }, tt == null ? '' : String(tt));
     const table = h('table', { style: 'width:100%;border-collapse:collapse;font-size:12px' },
-      h('tr', {}, ...[t('Kablo'), t('Tip'), t('Kaynak'), t('Hedef'), t('Damar'), t('Uzunluk'), t('Adres')].map((x) => h('th', { style: 'text-align:left;padding:1px 6px' }, x))),
+      h('tr', {}, ...[t('Kablo'), t('Tip'), tc('tel ucu', 'Kaynak'), tc('tel ucu', 'Hedef'), t('Damar'), t('Uzunluk'), t('Adres')].map((x) => h('th', { style: 'text-align:left;padding:1px 6px' }, x))),
       ...rows.map((r) => h('tr', {}, td(r.dt), td(r.type), td(r.from), td(r.to), td(r.cores), td(r.length ?? ''), td(r.address))));
     const target = h('select', {}, h('option', { value: 'new' }, t('Yeni kablo')), ...M.cables.map((c, i) => h('option', { value: String(i) }, `${c.full || c.dt || c.key} — ${c.type || '?'}`)));
     const dt = h('input', { placeholder: '-W1', style: 'width:90px' });

@@ -20,7 +20,7 @@ import { S as CAT, lookup as catLookup } from './catalog.js';
 import { schemForPanel, schemConsistency, doorPlacements, SCHEM_CODES, schemClause } from '../cabinet/schemdev.js';
 import { linePath } from '../editor.js';
 import { ensureUid, newUid, validUid } from '../uid.js';
-import { t, N_, tOut } from '../i18n.js';
+import { t, N_, tOut, tc, tcOut } from '../i18n.js';
 import { recordText } from '../catalog.js';
 import { toOut, clauseOut } from '../i18nout.js';
 import { dict, own } from '../safeobj.js'; // Ü7 O-1: pano adı sözlükleri prototipsiz
@@ -195,7 +195,7 @@ function view({ onPlace = null } = {}) {
     sec(t('Ek cihazlar (güç kaynağı, kontaktör, ölçü…)'));
     cab.extra.forEach((x, i) => full(h('div', { class: 'row', style: 'gap:4px' },
       h('input', { value: x.name || '', placeholder: t('Ad'), style: 'flex:1', onchange: (e) => { x.name = e.target.value; update(); } }),
-      h('input', { type: 'number', min: '0', step: '1', value: String(x.modules ?? ''), placeholder: t('modül'), title: t('Modül sayısı (DIN 43880)'), style: 'width:60px', onchange: (e) => { x.modules = +e.target.value || ''; update(); } }),
+      h('input', { type: 'number', min: '0', step: '1', value: String(x.modules ?? ''), placeholder: tc('pano', 'modül'), title: t('Modül sayısı (DIN 43880)'), style: 'width:60px', onchange: (e) => { x.modules = +e.target.value || ''; update(); } }),
       h('input', { type: 'number', min: '1', step: '1', value: String(x.qty ?? 1), title: t('Adet'), style: 'width:50px', onchange: (e) => { x.qty = +e.target.value || 1; update(); } }),
       h('button', { class: 'btn small', type: 'button', onclick: () => { cab.extra.splice(i, 1); persist(); build(); } }, '×'))));
     full(h('button', { class: 'btn small', type: 'button', onclick: () => { cab.extra.push({ name: tOut('Ek cihaz'), modules: 2, qty: 1 }); persist(); build(); } }, t('+ Ek cihaz')));
@@ -235,7 +235,7 @@ function resultNodes(A, { cab, rebuild, onPlace }) {
   }
   const leg = legendRows(A);
   out.push(h('details', { style: 'margin-top:6px' }, h('summary', { style: 'cursor:pointer;font-size:12px' }, t('Lejant ({legCount} satır)', { legCount: leg.length })),
-    h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...[t('Poz'), 'DT', t('Açıklama'), t('Modül'), t('Adet')].map((tv) => h('th', {}, tv)))),
+    h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...[tc('pano', 'Poz'), 'DT', t('Açıklama'), tc('pano', 'Modül'), t('Adet')].map((tv) => h('th', {}, tv)))),
       h('tbody', {}, ...leg.map((r) => h('tr', {}, h('td', {}, String(r.pos)), h('td', {}, r.tag), h('td', {}, r.label), h('td', {}, String(r.modules ?? '')), h('td', {}, String(r.qty))))))));
   out.push(h('details', { style: 'margin-top:6px' }, h('summary', { style: 'cursor:pointer;font-size:12px' }, t('Malzeme listesi')),
     h('table', { class: 'count-table', style: 'font-size:11px' }, h('tbody', {}, ...bomRows(A).map((r) => h('tr', {}, h('td', {}, r.item), h('td', { style: 'text-align:right' }, fmtN(r.qty, 2)), h('td', {}, r.unit)))))));
@@ -392,7 +392,7 @@ export function reportSection(D, ctx = {}) {
     if (rows.length) D.table([{ t: tOut('Devre'), w: 16 }, { t: tOut('Faz'), w: 12 }, { t: 'Inc A', w: 16, align: 'right' }, { t: 'RDF', w: 14, align: 'right' }, { t: 'Inc·RDF A', w: 22, align: 'right' }, { t: 'Ib A', w: 20, align: 'right' }], rows, { pt: 7.2 });
     D.para(tOut('Σ Inc·RDF (en yüklü faz) = {sumMax} A {v} InA = {InA} A — {v2}', { sumMax: fmtN(R.sumMax, 1), v: R.okInA === false ? '>' : '≤', InA: fmtN(R.InA, 0), v2: R.okInA === false ? tOut('UYGUN DEĞİL') : R.okInA ? tOut('UYGUN') : tOut('kontrol edilemedi') }), 9, { bold: true, color: R.okInA === false ? BAD : R.okInA ? OK : null });
     const leg = legendRows(A).map((r) => [String(r.pos), r.tag, r.label, String(r.modules ?? ''), String(r.qty)]);
-    if (leg.length) D.table([{ t: tOut('Poz'), w: 8 }, { t: 'DT', w: 16 }, { t: tOut('Açıklama'), w: 58 }, { t: tOut('Modül'), w: 9, align: 'right' }, { t: tOut('Adet'), w: 9, align: 'right' }], leg, { pt: 7 });
+    if (leg.length) D.table([{ t: tcOut('pano', 'Poz'), w: 8 }, { t: 'DT', w: 16 }, { t: tOut('Açıklama'), w: 58 }, { t: tcOut('pano', 'Modül'), w: 9, align: 'right' }, { t: tOut('Adet'), w: 9, align: 'right' }], leg, { pt: 7 });
     for (const f of A.findings) {
       const bad = f.severity === 'error' || f.severity === 'dimfail';
       D.para(`${sevText(f.severity, true)} · ${f.code}: ${toOut(f.message)} [${clauseOut(f.clause)}]`, 7.8, { color: bad ? BAD : f.severity === 'warning' ? WARNC : null, gap: 0.3 });

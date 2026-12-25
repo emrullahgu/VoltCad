@@ -11,7 +11,7 @@
 //                yarısı + pay) bağlanır; denizlik / lento = eleman z aralığı − mahal tabanı
 // Ayak izindeki delikler (iç avlu, şaft) room.js modelinde yoktur; yok sayılır ve uyarı verilir.
 import { buildRoom, attachToWall, cleanRingInfo, ROOM_DEFAULTS } from '../light/room.js';
-import { t, tOut } from '../i18n.js'; // uyarılar arayüz (t); oda modeline yazılan adlar çıktı dili (tOut)
+import { t, tOut, tcOut } from '../i18n.js'; // uyarılar arayüz (t); oda modeline yazılan adlar çıktı dili (tOut)
 
 export const ROOM_ID_PREFIX = 'ifc:';
 /** Oda kimliği: ifc:<model>:<GlobalId> (model verilirse; aynı dosya iki model olarak yüklenince kimlikler çakışmaz), yoksa ifc:<GlobalId> */
@@ -55,7 +55,7 @@ export function spaceRoomInput(sp, { apertures = [], dx = 0, dy = 0, tol = 0.4, 
     for (let i = 0; i < h.length; i += 2) pts.push([h[i], h[i + 1]]);
     const at = attachToWall(clean, pts, { tol });
     if (!at) continue;
-    openings.push({ wall: at.wall, offset: at.offset, w: at.w, def: { k: a.cat === 'door' ? 'd' : 'w', s: +sill.toFixed(4), t: +head.toFixed(4), n: a.name || (a.cat === 'door' ? tOut('Kapı') : tOut('Pencere')) }, src: a.gid });
+    openings.push({ wall: at.wall, offset: at.offset, w: at.w, def: { k: a.cat === 'door' ? 'd' : 'w', s: +sill.toFixed(4), t: +head.toFixed(4), n: a.name || (a.cat === 'door' ? tOut('Kapı') : tcOut('bina', 'Pencere')) }, src: a.gid });
   }
   const nm = [sp.name, sp.longName].filter(Boolean).join(' ') || tOut('Mahal');
   return {

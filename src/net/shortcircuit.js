@@ -502,13 +502,13 @@ export function scCsv(M, R = scAnalyze(M)) {
     [tOut('Darbe akımı (gözlü / çok kaynaklı)'), tOut('yöntem {method}{v1} ({ip})', { method: S.method, v1: S.method === 'C' ? ` (fc = ${S.f === 60 ? 24 : 20} Hz)` : ' (1,15·κ)', ip: SC_CLAUSE.ip })],
     ['Tk / tmin / f', `${nf(S.Tk, 3)} s / ${nf(S.tmin, 2)} s / ${S.f} Hz`], [tOut('Motor katkısı'), { auto: tOut('otomatik (ΣIrM > %1·I"k ise)'), on: tOut('her zaman'), off: tcOut('zaman', 'hiç') }[S.motors]],
     [tOut('Kablo X(0)/X(1)'), nf(S.x0ratio, 2)], [tOut('İşletme modları'), R.modes.map((m) => m.name).join(', ')], []);
-  rows.push([tOut('KAYNAKLAR')], [tOut('Kimlik'), tOut('Ad'), tOut('Tür'), tOut('Sistem'), 'R1 max mΩ', 'X1 max mΩ', 'R0 mΩ', 'X0 mΩ', 'R1 min mΩ', 'X1 min mΩ', 'KT / KG', 'Ir A', tOut('Ik sınırı A'), tOut('Not')]);
+  rows.push([tOut('KAYNAKLAR')], [tOut('Kimlik'), tOut('Ad'), tOut('Tür'), tcOut('topraklama', 'Sistem'), 'R1 max mΩ', 'X1 max mΩ', 'R0 mΩ', 'X0 mΩ', 'R1 min mΩ', 'X1 min mΩ', 'KT / KG', 'Ir A', tOut('Ik sınırı A'), tOut('Not')]);
   for (const s of R.sources) {
     const a = s.max, b = s.min;
     if (!a.type) { rows.push([s.id, s.name, sourceKindOut(s.kind), s.earthing, '', '', '', '', '', '', '', '', '', a.error]); continue; }
     rows.push([s.id, s.name, sourceKindOut(s.kind), s.earthing, mohm(a.Z1, 'R'), mohm(a.Z1, 'X'), mohm(a.Z0, 'R'), mohm(a.Z0, 'X'), mohm(b.Z1, 'R'), mohm(b.Z1, 'X'), nf(a.KT ?? a.KG, 4), nf(a.Ir, 1), a.type === 'i' ? nf(a.Ilim, 1) : '', a.note]);
   }
-  rows.push([], [tOut('BARALAR (zarf: tüm etkin modlar)')], [tOut('Bara'), tOut('Sistem'), 'I"k3 max kA', 'ip kA', 'κ', 'Ib kA', 'Ith kA', 'I"k2 max kA', 'I"k1 max kA', 'I"k3 min kA', 'I"k2 min kA', 'I"k1 min kA', 'R1 mΩ', 'X1 mΩ', 'Zloop min mΩ', tOut('Belirleyici mod (max)'), tOut('Belirleyici mod (min)'), tOut('Not')]);
+  rows.push([], [tOut('BARALAR (zarf: tüm etkin modlar)')], [tOut('Bara'), tcOut('topraklama', 'Sistem'), 'I"k3 max kA', 'ip kA', 'κ', 'Ib kA', 'Ith kA', 'I"k2 max kA', 'I"k1 max kA', 'I"k3 min kA', 'I"k2 min kA', 'I"k1 min kA', 'R1 mΩ', 'X1 mΩ', 'Zloop min mΩ', tOut('Belirleyici mod (max)'), tOut('Belirleyici mod (min)'), tOut('Not')]);
   for (const b of R.buses) {
     if (!b.energizedIn.length) { rows.push([b.name, '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', tOut('hiçbir modda enerjili değil')]); continue; }
     const a = b.atMax, n = b.atMin;

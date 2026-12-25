@@ -25,7 +25,7 @@ import { buildRoom, cleanRingInfo, walls, ringCentroid } from '../light/room.js'
 import { textSpot, textBox } from '../light/textspot.js';
 import { autoLayout, sampleGeneralType, layoutSummary, AUTO_DEFAULTS, SAMPLE_LABEL } from '../light/autolayout.js';
 import { placeEmergency, placementSummary, project, routeFrame, REASONS } from '../light/emerg-auto.js';
-import { tOut, t, tn, decimalSep, getOutLang, parseNum } from '../i18n.js';
+import { tOut, t, tn, decimalSep, getOutLang, parseNum, tc } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 import {
   DEFAULT_EN50172, DEFAULT_TR, parseProfileJson, markVerified, validateProfile, usageOptions, requiredDuration, batterySizing, testPlan,
@@ -514,7 +514,7 @@ async function layoutDialog(ed, ids) {
         out.replaceChildren(...last.rows.map((r) => r.err
           ? h('div', { class: 'bad' }, `${r.room.name}: ${r.err}`)
           : h('div', {}, h('b', {}, `${r.room.name}: `), layoutSummary(r.res, fmt), ...r.res.warnings.map((w) => h('div', { class: 'muted' }, `⚠ ${w}`)),
-            h('div', { class: 'muted' }, t('Adımlar: {steps}', { steps: r.res.steps.map((s) => `${s.nx}×${s.ny} (${s.why}) Em ${fmt(s.Em, 0)} U0 ${fmt(s.U0)} ${s.ok ? '✓' : '✗'}`).join(' → ') })))));
+            h('div', { class: 'muted' }, tc('aydınlatma', 'Adımlar: {steps}', { steps: r.res.steps.map((s) => `${s.nx}×${s.ny} (${s.why}) Em ${fmt(s.Em, 0)} U0 ${fmt(s.U0)} ${s.ok ? '✓' : '✗'}`).join(' → ') })))));
       } catch (err) { out.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     };
     const place = () => {

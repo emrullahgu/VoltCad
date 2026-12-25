@@ -310,7 +310,7 @@
   "Zayıf akım katmanları kapanır, diğer E-* katmanları açılır; altlığa dokunulmaz": "Las capas de muy baja tensión (MBT) se desactivan y las demás capas E-* se activan; el fondo no se modifica",
   "Zayıf akım": "Corrientes débiles (MBT)",
   "Yalnız zayıf akım (data, TV, CCTV, yangın, ses…) E-* katmanları açık; altlığa dokunulmaz": "Solo se activan las capas E-* de corrientes débiles (datos, TV, CCTV, alarma de incendios, audio…); el fondo no se modifica",
-  "Aydınlatma": "Iluminación",
+  "Aydınlatma": "Alumbrado",
   "Aydınlatma, linye, pano, tek hat ve kablo etiketi açık; priz ve zayıf akım kapalı": "Se activan iluminación, recorridos de circuitos, cuadros, unifilar y etiquetas de cables; se desactivan tomas de corriente y corrientes débiles",
   "Altlık soluk": "Fondo atenuado",
   "E-* dışındaki (mimari) katmanlar %70 saydam ve kilitli; E-* katmanları opak ve kilitsiz": "Capas no E-* (arquitectura) con 70% de transparencia y bloqueadas; capas E-* opacas y desbloqueadas",
@@ -359,7 +359,7 @@
   "Yıldırımdan korunma (IEC 62305-3)": "Protección contra el rayo (IEC 62305-3)",
   "Yakalama çubuğu, h = {h} m": "Punta captadora, h = {h} m",
   "Yakalama çubuğu (yükseklik tanımsız)": "Punta captadora (altura no definida)",
-  "adet": "uds.",
+  "adet": "ud.",
   "Yakalama iletkeni ({layer} katmanı)": "Conductor captador (capa {layer})",
   "{n} nesne": {
     "one": "{n} objeto",

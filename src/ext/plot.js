@@ -294,7 +294,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     const tblock = chk(s.titleBlock, t('Antet'));
     const proj = h('input', { value: s.title.project, placeholder: t('Proje adı') }), drw = h('input', { value: s.title.drawing, placeholder: t('Pafta / çizim') }), auth = h('input', { value: s.title.author, placeholder: t('Çizen / kontrol') });
     // --- yön
-    const orient = sel([['1', t('Yatay')], ['0', t('Dikey')]], s.landscape ? '1' : '0');
+    const orient = sel([['1', tc('kağıt yönü', 'Yatay')], ['0', tc('kağıt yönü', 'Dikey')]], s.landscape ? '1' : '0');
     const upside = chk(s.upsideDown, t('Ters çevir (180°)'));
     // --- bilgi + kısmi önizleme
     const pv = h('div', { style: 'min-width:190px;min-height:140px;display:flex;align-items:center;justify-content:center' });
@@ -540,7 +540,7 @@ export function pageSetupManager(H = getHost()) {
     const pick = () => (list.value ? namedPageSetups(doc).find((x) => x.name === list.value) : currentPageSetup(doc, c.layoutName));
     const show = () => {
       const s = pick(); if (!s) { det.textContent = ''; return; }
-      det.textContent = t('Cihaz: {d} · Kâğıt: {p} ({o}) · Alan: {a} · Ölçek: {sc} · Stil: {st}', { d: s.device, p: paperById(s.paper, s.custom)?.label || s.paper, o: s.landscape ? t('Yatay') : t('Dikey'), a: s.area, sc: s.scale === 'fit' ? t('sığdır') : formatN(s.scale), st: s.styleTable || t('yok') });
+      det.textContent = t('Cihaz: {d} · Kâğıt: {p} ({o}) · Alan: {a} · Ölçek: {sc} · Stil: {st}', { d: s.device, p: paperById(s.paper, s.custom)?.label || s.paper, o: s.landscape ? tc('kağıt yönü', 'Yatay') : tc('kağıt yönü', 'Dikey'), a: s.area, sc: s.scale === 'fit' ? t('sığdır') : formatN(s.scale), st: s.styleTable || t('yok') });
     };
     list.addEventListener('change', show);
     const reopen = () => setTimeout(() => pageSetupManager(H), 30);

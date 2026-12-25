@@ -18,7 +18,7 @@
   "Bulgu yok; ancak bazı kurallar çalıştırılamadı: sonuç eksik.": "Nenhuma ocorrência, mas algumas regras não puderam ser executadas: resultado incompleto.",
   "Denetim yapılmadı: panoda devre cihazı yok": "Não verificado: o quadro não tem dispositivos de circuito",
   "Denetlenecek öğe yok": "Nada a verificar",
-  "Kontrol edilemeyen devreler (eksik veri)": "Circuitos não verificados (dados ausentes)",
+  "Kontrol edilemeyen devreler (eksik veri)": "Circuitos que não puderam ser verificados (dados ausentes)",
   "Otomatik kesme denetlenemedi: {list}": "Seccionamento automático não verificável: {list}",
   "Uygunsuzluk bulunmadı; bir bölümü kontrol edilemedi (aşağıda)": "Nenhuma não conformidade encontrada; parte não pôde ser verificada (abaixo)",
   "denetim yapılmadı (panoda karşılaştırılacak cihaz yok)": "não verificado (não há dispositivos para comparar no quadro)",

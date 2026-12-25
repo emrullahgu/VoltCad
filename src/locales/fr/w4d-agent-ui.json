@@ -86,7 +86,7 @@
   "Reddet": "Rejeter",
   "Durduruluyor…": "Arrêt en cours…",
   "Çizim hakkında soru sorun ya da bir değişiklik isteyin. Ajan çizimi doğrudan değiştirmez: önerileri burada görür, \"Uygula\" derseniz tek adımda uygulanır.": "Posez une question sur le dessin ou demandez une modification. L’agent ne modifie jamais directement le dessin : vous voyez ses propositions ici, et elles ne sont appliquées en une seule étape que si vous cliquez sur « Appliquer ».",
-  "Ajana yazın… (Enter: gönder, Shift+Enter: yeni satır)": "Écrivez à l’agent… (Enter : envoyer, Shift+Enter : nouvelle ligne)",
+  "Ajana yazın… (Enter: gönder, Shift+Enter: yeni satır)": "Écrivez à l’agent… (Entrée : envoyer, Maj+Entrée : nouvelle ligne)",
   "Durdur": "Arrêter",
   "Ajan yalnız okuma araçlarını kullanır; öneri üretmez": "L’agent n’utilise que des outils en lecture seule et ne fait aucune proposition",
   "Yalnız okuma": "Lecture seule",
