@@ -15,6 +15,7 @@
 import { pathOf, pointAt } from './modify2.js';
 import { planarGraph, faceCycles } from './boundtools.js';
 import { t, tOut, tnOut, getOutLang, numLocale } from './i18n.js';
+import { round } from './report-round.js';
 
 export const LPS = Object.freeze({
   I: Object.freeze({ R: 20, w: 5, d: 10, ki: 0.08 }),
@@ -784,10 +785,10 @@ export function lpsBoq(doc, { toM = 1, defaultL = null } = {}) {
   }
   const rows = [];
   for (const [k, v] of [...rods].sort((a, b) => a[0].localeCompare(b[0], 'tr', { numeric: true }))) rows.push({ grp: GRP, item: k, qty: v, unit: tOut('adet') });
-  if (nCond) rows.push({ grp: GRP, item: tOut('Yakalama iletkeni ({layer} katmanı)', { layer: LAYERS.cond }), qty: +Lcond.toFixed(1), unit: 'm', note: tnOut('{n} nesne', '{n} nesne', nCond) });
+  if (nCond) rows.push({ grp: GRP, item: tOut('Yakalama iletkeni ({layer} katmanı)', { layer: LAYERS.cond }), qty: round(Lcond, 3), unit: 'm', note: tnOut('{n} nesne', '{n} nesne', nCond) });
   if (nDown) {
     rows.push({ grp: GRP, item: tOut('İniş iletkeni'), qty: nDown, unit: tOut('adet') });
-    if (Ldown > 0) rows.push({ grp: GRP, item: tOut('İniş iletkeni boyu'), qty: +Ldown.toFixed(1), unit: 'm', note: missingL ? tOut('{n} inişte boy tanımsız (dahil değil)', { n: missingL }) : '' });
+    if (Ldown > 0) rows.push({ grp: GRP, item: tOut('İniş iletkeni boyu'), qty: round(Ldown, 3), unit: 'm', note: missingL ? tOut('{n} inişte boy tanımsız (dahil değil)', { n: missingL }) : '' });
   }
   const notes = [];
   if (nRod || nDown || nCond) notes.push(tOut('Yıldırımdan korunma: yakalama iletkeni boyu yalnız YK-ILETKEN katmanındaki çizgi/polyline nesnelerinden, iniş boyu iniş sembollerinin YK_L özniteliğinden toplanmıştır; bağlantı/klemens, tutucu ve büküm payları dahil değildir.'));

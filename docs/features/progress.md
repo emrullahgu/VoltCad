@@ -81,14 +81,14 @@ Birim fiyatlı işte hak ediş tutarı Σ(poz miktarı × sözleşme birim fiyat
 
 **Seçimden / katmandan ölçümün birimi.** Ölçülen değer (uzunluk m, alan m², adet) poz birimine şöyle çevrilir: ölçüm birimi kalemin metraj birimiyse `q × k`; değilse ve birimler dönüşebiliyorsa `q × unitFactor(ölçüm birimi, poz birimi)` (ör. 100 m → 0,1 km); aksi hâlde `q × k` (`periods.js measureToPoz`).
 
-**Onaylı dönem.** "Onaylı" işaretlenince dönemin girdileri kilitlenir ve o anki hesap **anlık görüntü** olarak saklanır (`snap`: kalem başına önceki/kümülatif miktar ve tutar; icmalin Kümülatif / Önceki / Bu dönem satırları, kesintiler, Pn, KDV %). Bundan sonra şablondaki KDV %, kesinti oranı, B, endeks terimleri değişse, keşif yeniden dondurulsa (yeni fiyat) ya da önceki taslak bir dönem düzenlense bile onaylı dönemin tutarları değişmez; sonraki dönemin "Önceki" miktar ve tutarları onaylı kümülatiften başlar:
+**Onaylı dönem.** "Onaylı" işaretlenince dönemin girdileri kilitlenir ve o anki hesap **anlık görüntü** olarak saklanır (`snap`: kalem başına önceki/kümülatif miktar ve tutar ile onay anındaki poz, tanım, birim, sözleşme miktarı ve birim fiyat; sözleşme bedeli ve para birimi; icmalin Kümülatif / Önceki / Bu dönem satırları, kesintiler, Pn, KDV %). Bundan sonra şablondaki KDV %, kesinti oranı, B, endeks terimleri değişse, keşif yeniden dondurulsa (yeni fiyat) ya da önceki taslak bir dönem düzenlense bile onaylı dönemin tutarları değişmez; sonraki dönemin "Önceki" miktar ve tutarları onaylı kümülatiften başlar:
 
 ```
 onaylı n:  Q, T, icmal(n) = anlık görüntü
 n+1:       Q_önc(n+1) = Q_kum,onaylı(n),  T_önc(n+1) = T_kum,onaylı(n),  icmal_önc(n+1) = icmal_kum,onaylı(n)
 ```
 
-Böylece dönem ortasında değişen bir oran (ör. KDV) yalnız onaylanmamış dönemlere uygulanır. Onaydan sonra önceki dönemler değişmişse onaylı dönemde uyarı verilir. Onayı kaldırmak anlık görüntüyü siler; dönem yeniden güncel girdilerle hesaplanır. Anlık görüntüsü olmayan eski kilitli dönemler ilk hesapta dondurulur. XLSX'te onaylı dönemin tutarları güncel fiyat/oranla formülden üretilemiyorsa hücreye değer yazılır; kesinti ve fiyat farkı satırları "onaylı" değer olarak gösterilir.
+Böylece dönem ortasında değişen bir oran (ör. KDV) yalnız onaylanmamış dönemlere uygulanır. Onaydan sonra önceki dönemler değişmişse onaylı dönemde uyarı verilir. Onayı kaldırmak anlık görüntüyü siler; dönem yeniden güncel girdilerle hesaplanır. Anlık görüntüsü olmayan eski kilitli dönemler ilk hesapta dondurulur. XLSX'te onaylı dönemin tutarları güncel fiyat/oranla formülden üretilemiyorsa hücreye değer yazılır (Dönemler sayfasında onaylı kümülatif, dönem sayfasının toplamına bağlanır); birim fiyatı saklanmamış eski onaylarda güncel fiyat onaylı tutarı vermiyorsa fiyat "—" yazılır; para birimi sonradan değişmişse sonraki dönemde uyarı verilir; kesinti ve fiyat farkı satırları "onaylı" değer olarak gösterilir.
 
 ### Fiyat farkı, KDV, kesintiler ve icmal (kullanıcı şablonu)
 

@@ -49,7 +49,7 @@ setBuiltinForms(RAW);
 export function allSources() { return { ...SOURCES, ...(registry.reportSources || {}) }; }
 const regSources = () => registry.reportSources || {};
 
-/** Proje durumu: {selected: [id], toc, drawings, title, revisions: [], forms: {id: vform nesnesi}} */
+/** Proje durumu: {selected: [id], picked?: seçim elle yapıldı (boş olabilir), toc, drawings, title, revisions: [], forms: {id: vform nesnesi}} */
 export function state() {
   const st = extData(KEY, { selected: [], toc: true, drawings: false, title: '', revisions: [], forms: {} });
   if (!Array.isArray(st.selected)) st.selected = [];
@@ -70,8 +70,16 @@ export function allForms() {
 export function selectedForms() {
   const all = allForms();
   const sel = state().selected.filter((id) => all.has(id) && id !== 'icindekiler');
+  if (!sel.length && (state().picked || state().selected.length)) return []; // kullanıcı seçimi boşalttı: varsayılana dönülmez
   const ids = sel.length ? sel : [...all.keys()].filter((id) => id !== 'icindekiler' && !all.get(id).source.match(/^(terminals|cables|cablecores|wires|table)$/));
   return ids.map((id) => all.get(id));
+}
+
+/** Toplu çıktı için seçim: boşsa kullanıcı uyarılır (guard bildirir) */
+function pickedForms() {
+  const l = selectedForms();
+  if (!l.length) throw new Error(t('Rapor seçilmedi — RAPORLAR penceresinde en az bir rapor işaretleyin'));
+  return l;
 }
 
 /** Rapor veri bağlamı */
@@ -109,7 +117,7 @@ async function drawingsFor(H) {
 /** Seçili raporların PDF kitabı → baytlar */
 export async function makeBook(H = getHost(), o = {}) {
   const st = state();
-  const forms = o.forms || selectedForms();
+  const forms = o.forms || pickedForms();
   const all = allForms();
   const tocForm = (o.toc ?? st.toc) ? all.get('icindekiler') || null : null;
   const dr = (o.drawings ?? st.drawings) ? await drawingsFor(H) : { drawings: [], pages: [] };
@@ -125,12 +133,12 @@ export async function exportBook(H = getHost()) {
     H.toast(t('Rapor kitabı: {pages} sayfa, {parts} bölüm (yer imleri ve iç bağlantılarla)', { pages: book.pageCount, parts: book.parts.length }));
   } finally { H.busy?.(false); }
 }
-export function makeXlsx(H = getHost(), forms = selectedForms()) {
+export function makeXlsx(H = getHost(), forms = pickedForms()) {
   const ctx = reportContext(H);
   const reps = forms.map((f) => buildReport(f, ctx, { sources: regSources() }));
   return reportsXlsx(reps, { title: state().title || baseName(H) });
 }
-export async function exportXlsx(H = getHost(), forms = selectedForms()) {
+export async function exportXlsx(H = getHost(), forms = pickedForms()) {
   const bytes = makeXlsx(H, forms);
   await H.saveBlob(`${baseName(H)}_raporlar.xlsx`, new Blob([bytes], { type: XLSX_MIME }), XLSX_MIME, [{ name: t('Excel çalışma kitabı'), extensions: ['xlsx'] }]);
   H.toast(tn('XLSX: {n} rapor (her biri ayrı sayfa)', forms.length));
@@ -144,7 +152,7 @@ export async function exportCsv(H, form) {
  * Raporları çizim paftası olarak üretir; aynı raporun eski paftaları silinir (yeniden üretim).
  * @returns {{added: string[], removed: string[]}}
  */
-export function makeLayouts(H = getHost(), forms = selectedForms(), o = {}) {
+export function makeLayouts(H = getHost(), forms = pickedForms(), o = {}) {
   const md = H.modelDoc;
   md.layouts = md.layouts || [];
   const ctx = reportContext(H);
@@ -190,7 +198,7 @@ async function pickFile(accept, filters) {
 /** XLSX/CSV dosyası → {sheets: [{name, rows}]} */
 export function readTableFile(name, data) {
   const ext = String(name).split('.').pop().toLowerCase();
-  if (ext === 'xlsx' || ext === 'xlsm') return readWorkbook(new Uint8Array(data));
+  if (ext === 'xlsx' || ext === 'xlsm') return readWorkbook(new Uint8Array(data), { errorText: true });
   const text = typeof data === 'string' ? data : decodeBytes(new Uint8Array(data)); // UTF-8 (BOM/UTF-16) geçersizse Windows-1254
   return { sheets: [{ name: String(name).replace(/\.[^.]+$/, ''), rows: parseCsv(text) }] };
 }
@@ -259,10 +267,10 @@ export function openManager() {
     const prevEl = h('div', {});
     const counts = new Map();
     const repOf = (form) => { try { return buildReport(form, ctx, { sources: regSources() }); } catch (err) { return { error: err.message }; } };
-    const isSel = (id) => (st.selected.length ? st.selected.includes(id) : selectedForms().some((x) => x.id === id));
+    const isSel = (id) => selectedForms().some((x) => x.id === id);
     const setSel = (id, on) => {
-      if (!st.selected.length) st.selected = selectedForms().map((x) => x.id);
-      st.selected = st.selected.filter((x) => x !== id);
+      st.selected = selectedForms().map((x) => x.id).filter((x) => x !== id);
+      st.picked = true;
       if (on) { const order = [...forms.keys()]; st.selected.push(id); st.selected.sort((a, b) => order.indexOf(a) - order.indexOf(b)); }
       H.saveProject?.();
     };
@@ -324,6 +332,14 @@ export function openManager() {
   }).finally(() => { if (dlg?.style) dlg.style.width = prevW; });
 }
 
+/** Tablo paftasının kimliği: dosya adı + sayfanın özgün adı. Okunur kısım yalnız a-z 0-9 olduğundan ("Zone A" = "Zone-A") özet eklenir. */
+export function tableFormId(file, sheet) {
+  let x = 0x811c9dc5;
+  for (const ch of `${file}\n${sheet}`) x = Math.imul(x ^ ch.codePointAt(0), 0x01000193) >>> 0;
+  const slug = String(sheet).toLocaleLowerCase('tr-TR').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 26).replace(/-$/, '');
+  return `tablo-${slug ? slug + '-' : ''}${x.toString(36)}`;
+}
+
 /** XLSXAL: tabloyu revizyon listesine ya da rapor paftasına aktarır */
 export async function importTableFlow(file = null) {
   const H = getHost(), { h } = H;
@@ -342,10 +358,10 @@ export async function importTableFlow(file = null) {
     const asLayout = () => guard(() => {
       const s = wb.sheets[si];
       const { form, table } = tableReport(s.rows, { title: s.name.toLocaleUpperCase('tr-TR'), name: s.name });
-      form.id = `tablo-${s.name}`.toLocaleLowerCase('tr-TR').replace(/[^a-z0-9]+/g, '-').slice(0, 40);
+      form.id = tableFormId(f.name, s.name);
       const rep = buildReport(form, { table });
       const r = makeLayouts(H, [form], { rep });
-      H.toast(t('Tablo paftası: {list}', { list: r.added.join(', ') })); resolve(true); close();
+      H.toast(t('Tablo paftası: {list}', { list: r.added.join(', ') }) + (r.removed.length ? tn(' ({n} eski pafta değişti)', r.removed.length) : '')); resolve(true); close();
     }, t('Tablo paftası'));
     const asRev = () => { const n = importRevisions(wb.sheets[si].rows); H.toast(tn('{n} revizyon kaydı alındı', n)); resolve(true); close(); };
     dlg.append(h('h2', {}, t('Tablo içe aktar — {name}', { name: f.name })), h('label', {}, t('Sayfa') + ' ', sel), prev,

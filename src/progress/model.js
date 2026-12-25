@@ -77,12 +77,12 @@ const n3 = (v) => csvNum(v, 3), n2 = (v) => csvNum(v, 2);
 export function progressCsv(st, res, idx) {
   const P = res.q[idx], I = res.icmal[idx];
   if (!P) return toCsv([[tOut('Hak ediş dönemi yok')]]);
-  const cur = st.contract.currency;
+  const cur = P.contract.currency;
   const R = [[tOut('{no} No\'lu hak ediş — {date}', { no: P.p.no, date: dateOut(P.p.date) })], [],
     [tOut('Sıra'), tOut('Poz No'), tOut('Tanım'), tOut('Birim'), tOut('Sözleşme miktarı'), tOut('Birim fiyat ({cur})', { cur }), tOut('Önceki kümülatif'), tOut('Bu dönem'), tOut('Kümülatif'), tOut('Önceki tutar ({cur})', { cur }), tOut('Kümülatif tutar ({cur})', { cur }), tOut('Bu dönem tutar ({cur})', { cur }), tOut('Gerçekleşme %')]];
   for (const it of st.contract.items) {
-    const r = P.items.get(it.id);
-    R.push([it.no, it.poz, it.desc, unitLabelOut(it.unit), n3(it.qty), csvNum(it.price, 4), n3(r.prev), n3(r.now), n3(r.cum), n2(r.amtPrev), n2(r.amtCum), n2(r.amtNow), r.pct == null ? '' : n2(r.pct)]);
+    const r = P.items.get(it.id), v = r.it; // onaylı dönemde onay anındaki birim fiyat ve miktar
+    R.push([it.no, v.poz, v.desc, unitLabelOut(v.unit), v.qty == null ? '—' : n3(v.qty), v.price == null ? '—' : csvNum(v.price, 4), n3(r.prev), n3(r.now), n3(r.cum), n2(r.amtPrev), n2(r.amtCum), n2(r.amtNow), r.pct == null ? '' : n2(r.pct)]);
   }
   R.push(['', '', tOut('Toplam'), '', '', '', '', '', '', n2(P.work.prev), n2(P.work.cum), n2(P.work.now), '']);
   R.push([], [tOut('İcmal'), '', '', tOut('Kümülatif'), tOut('Önceki'), tOut('Bu dönem')]);

@@ -14,7 +14,7 @@ import { schemSpaces, makeLocator, locAddress, normColor, potKey, COLORS } from 
 import { getTag, DT_TAG, productLevels, ownStructure } from './devtag.js';
 import { sheetStructure } from './projstruct.js';
 import { inherit, formatRefdes, natural } from './refdes.js';
-import { t, tOut } from './i18n.js';
+import { t, tOut, tnOut } from './i18n.js';
 
 export const CABLE_BLOCK = 'VC_KABLO';
 export const CABLE_LAYER = 'E-KUMANDA';
@@ -262,7 +262,7 @@ export function cableRows(sn, cables, usage = cableUsage(sn, cables), pattern = 
     const used = u.cores.size;
     return {
       dt: c.full || c.dt || tOut('(DT yok)'), type: c.type, from: c.from || ends.from, to: c.to || ends.to, length: c.length,
-      cores: `${c.spec ? coresText(c.spec) : n ? `${n} damar` : '?'}${n ? ` (${used}/${n})` : ''}`, coreCount: n, used, free: Math.max(0, n - used),
+      cores: `${c.spec ? coresText(c.spec) : n ? tnOut('{n} damar', n) : '?'}${n ? ` (${used}/${n})` : ''}`, coreCount: n, used, free: Math.max(0, n - used),
       shield: c.shield ? tOut('Evet') : '', partId: c.partId, page: c.page?.no ?? '', sheet: c.sheet, address: locAddress(c.loc, pattern), uid: c.uid || '',
     };
   });
@@ -312,7 +312,7 @@ export function cableFindings(sn, cables, usage = cableUsage(sn, cables)) {
     const k = potKey(c.full || c.dt);
     if (k) { if (seen.has(k)) F(CODES.DUP, [cref(seen.get(k)), cref(c)], t('{cable}: iki kablo tanımı', { cable: c.full || c.dt }), k); else seen.set(k, c); }
     const u = usage.get(c);
-    if (!c.cores.length) F(CODES.NOTYPE, [cref(c)], `${c.key}: damarlar belirlenemedi (tip "${c.type || ''}")`);
+    if (!c.cores.length) F(CODES.NOTYPE, [cref(c)], t('{cable}: damarlar belirlenemedi (tip "{type}")', { cable: c.key, type: c.type || '' }));
     if (!u.wires.length) { F(CODES.EMPTY, [cref(c)], t('{cable}: atanmış bağlantı yok', { cable: c.key })); continue; }
     for (const w of u.unknown) F(CODES.NOCORE, [wref(w), cref(c)], t('{cable}: "{core}" damarı yok (tel {wire})', { cable: c.key, core: w.data.core ?? '', wire: w.data.no || '' }), w.key);
     for (const [id, ws] of u.cores) {

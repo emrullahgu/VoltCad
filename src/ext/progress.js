@@ -108,7 +108,7 @@ function refresh() { if (visible()) render(panelEl); }
 // ---------------- işlemler ----------------
 function measuredIds(st) {
   const s = new Set();
-  for (const p of st.periods) { for (const L of p.lines) s.add(L.itemId); for (const k of Object.keys(p.cum)) s.add(k); }
+  for (const p of st.periods) { for (const L of p.lines) s.add(L.itemId); for (const k of Object.keys(p.cum)) s.add(k); for (const [k, x] of Object.entries(p.snap?.items || {})) if (x?.cum || x?.prev) s.add(k); }
   return s;
 }
 
@@ -308,7 +308,7 @@ function render(el) {
   // özet
   const sum = h('div', { class: 'result', style: 'margin-top:0' },
     h('div', {}, t('Sözleşme bedeli: '), h('b', {}, money(res.total, cur)), h('span', { class: 'muted' }, t(' · {n} kalem{v}', { n: C.items.length, v: C.frozenAt ? t(' · dondurulma {frozenAt}', { frozenAt: C.frozenAt }) : '' }))),
-    p ? h('div', {}, t('{no} No\'lu hak ediş ({date}){v}: bu dönem iş ', { no: p.no, date: p.date || '—', v: locked ? t(' — onaylı') : '' }), h('b', {}, money(I.now.work, cur)), t(' · kümülatif {work}{v}', { work: money(I.cum.work, cur), v: res.total > 0 ? ` (%${(I.cum.work / res.total * 100).toFixed(1)})` : '' })) : h('div', { class: 'muted' }, t('Dönem yok')),
+    p ? h('div', {}, t('{no} No\'lu hak ediş ({date}){v}: bu dönem iş ', { no: p.no, date: p.date || '—', v: locked ? t(' — onaylı') : '' }), h('b', {}, money(I.now.work, cur)), t(' · kümülatif {work}{v}', { work: money(I.cum.work, cur), v: P.contract.total > 0 ? ` (%${(I.cum.work / P.contract.total * 100).toFixed(1)})` : '' })) : h('div', { class: 'muted' }, t('Dönem yok')),
     p ? h('div', {}, t('Ödenecek (bu dönem): '), h('b', { class: 'ok' }, money(I.now.pay, cur))) : null,
     st.template.fictional ? h('div', { class: 'bad' }, t('KURGUSAL örnek şablon etkin — oranlar gerçek değildir')) : null);
 
@@ -324,7 +324,7 @@ function render(el) {
   // dönem seçici
   const per = h('div', { class: 'row', style: 'gap:4px;align-items:center;flex-wrap:wrap;margin-bottom:4px' },
     h('select', { onchange: (e) => set(() => { st.cur = e.target.value; }), disabled: !st.periods.length },
-      ...st.periods.map((x) => h('option', { value: x.id, selected: x === p }, `${x.no} No'lu — ${x.date || 'tarihsiz'}${x.locked ? t(' (onaylı)') : ''}`))),
+      ...st.periods.map((x) => h('option', { value: x.id, selected: x === p }, `${t('{no} No\'lu — {date}', { no: x.no, date: x.date || t('tarihsiz') })}${x.locked ? t(' (onaylı)') : ''}`))),
     p ? h('input', { type: 'date', value: p.date, disabled: locked, title: t('Dönem sonu (hak ediş) tarihi'), onchange: (e) => set(() => { p.date = e.target.value; }) }) : null,
     p ? h('label', { class: 'chk', title: t('Onaylı hak ediş: ölçümler kilitlenir ve miktar / tutar / icmal o anki değerleriyle dondurulur (şablon, fiyat ya da önceki dönem sonradan değişse de değişmez). Onayı kaldırmak dondurulmuş değerleri siler.') }, h('input', { type: 'checkbox', checked: locked, onchange: (e) => set(() => { setLocked(st, p, e.target.checked); }) }), t('Onaylı')) : null,
     p && !locked && idx === st.periods.length - 1 ? btn(t('Sil'), t('Son dönemi siler'), async () => {
@@ -361,14 +361,14 @@ function render(el) {
       const f = UI.filter.trim().toLocaleLowerCase('tr-TR');
       const tb = h('tbody');
       for (const it of C.items) {
-        const x = P.items.get(it.id);
-        if (f && !`${it.poz} ${it.desc} ${it.cat}`.toLocaleLowerCase('tr-TR').includes(f)) continue;
+        const x = P.items.get(it.id), v = x.it; // onaylı dönemde onay anındaki poz / miktar / fiyat
+        if (f && !`${v.poz} ${v.desc} ${it.cat}`.toLocaleLowerCase('tr-TR').includes(f)) continue;
         if (UI.onlyActive && !x.cum && !x.prev) continue;
         const open = UI.open.has(it.id);
-        const bad = x.now < -1e-9 || (it.qty > 0 && x.cum > it.qty * (1 + 1e-9));
-        tb.append(h('tr', { onclick: () => { if (open) UI.open.delete(it.id); else UI.open.add(it.id); draw(); }, title: `${it.poz}: ${it.desc}` },
-          h('td', {}, h('span', { style: bad ? 'color:var(--danger)' : '' }, `${bad ? '⚠ ' : ''}${it.poz || it.no}`), h('div', { class: 'muted', style: 'font-size:11px' }, it.desc)),
-          h('td', { class: 'n' }, `${qf(x.now)}`, h('div', { class: 'muted', style: 'font-size:11px' }, `Σ ${qf(x.cum)} / ${qf(it.qty)} ${unitShown(it.unit)}`)),
+        const bad = x.now < -1e-9 || (v.qty > 0 && x.cum > v.qty * (1 + 1e-9));
+        tb.append(h('tr', { onclick: () => { if (open) UI.open.delete(it.id); else UI.open.add(it.id); draw(); }, title: `${v.poz}: ${v.desc}` },
+          h('td', {}, h('span', { style: bad ? 'color:var(--danger)' : '' }, `${bad ? '⚠ ' : ''}${v.poz || it.no}`), h('div', { class: 'muted', style: 'font-size:11px' }, v.desc)),
+          h('td', { class: 'n' }, `${qf(x.now)}`, h('div', { class: 'muted', style: 'font-size:11px' }, `Σ ${qf(x.cum)} / ${v.qty == null ? '—' : qf(v.qty)} ${unitShown(v.unit)}`)),
           h('td', { class: 'n' }, money(x.amtNow), h('div', { class: 'muted', style: 'font-size:11px' }, x.pct == null ? '' : `%${x.pct.toFixed(1)}`))));
         if (open) tb.append(h('tr', {}, h('td', { colspan: '3', style: 'cursor:default' }, editor(it, x))));
       }
@@ -383,8 +383,8 @@ function render(el) {
     const lineIn = { desc: h('input', { placeholder: t('açıklama'), style: 'width:100%' }), expr: h('input', { placeholder: t('miktar ya da ifade (ör. 2 x 12,5)'), style: 'width:100%' }) };
     const doc = H.modelDoc || H.doc;
     return h('div', { class: 'prop-grid', style: 'padding:4px 0', onclick: (e) => e.stopPropagation() },
-      h('label', {}, t('Sözleşme')), h('div', { class: 'ro' }, `${qf(it.qty)} ${unitShown(it.unit)} × ${money(it.price, cur)} = ${money(it.qty * it.price, cur)}`),
-      h('label', {}, t('Önceki Σ')), h('div', { class: 'ro' }, `${qf(x.prev)} ${unitShown(it.unit)}`),
+      h('label', {}, t('Sözleşme')), h('div', { class: 'ro' }, x.it.price == null ? '—' : `${qf(x.it.qty)} ${unitShown(x.it.unit)} × ${money(x.it.price, cur)} = ${money(x.it.qty * x.it.price, cur)}`),
+      h('label', {}, t('Önceki Σ')), h('div', { class: 'ro' }, `${qf(x.prev)} ${unitShown(x.it.unit)}`),
       h('label', { title: t('Doğrudan kümülatif miktar (girilirse ölçüm satırları yok sayılır)') }, t('Kümülatif')),
       h('div', { class: 'row', style: 'gap:4px;align-items:center;flex-wrap:wrap' },
         numIn(hasCum ? p.cum[it.id] : null, (v) => set(() => { if (v == null) delete p.cum[it.id]; else p.cum[it.id] = v; }), { ph: qf(x.cum), disabled: locked, title: t('Boş: önceki Σ + ölçüm satırları') }),
@@ -594,7 +594,7 @@ registerReportSource('progress', {
     const res = computeAll(st);
     const P = res.q[periodIndex(st)];
     if (!P) return [];
-    return st.contract.items.map((it) => { const x = P.items.get(it.id); return { no: it.no, poz: it.poz, desc: it.desc, unit: unitLabel(it.unit), contractQty: it.qty, price: it.price, prev: x.prev, now: x.now, cum: x.cum, amountNow: x.amtNow, amountCum: x.amtCum }; });
+    return st.contract.items.map((it) => { const x = P.items.get(it.id), v = x.it; return { no: it.no, poz: v.poz, desc: v.desc, unit: unitLabel(v.unit), contractQty: v.qty, price: v.price, prev: x.prev, now: x.now, cum: x.cum, amountNow: x.amtNow, amountCum: x.amtCum }; });
   },
   note: t('HAKEDIS sekmesinde seçili dönem'),
 });

@@ -29,7 +29,7 @@ import { VC_FUNCTIONS } from './formula.js';
 import { t, numLocale } from '../i18n.js';
 
 const KEY = 'datagrid';
-const KIND_LABEL = { ...SOURCE_KINDS, report: 'Rapor sorgusu' };
+const KIND_LABEL = SOURCE_KINDS;
 
 /** Proje durumu: {last: {kind, params}, layout: {kaynak anahtarı: {widths, sort}}, profiles: {id: profil}} */
 export function state() {
@@ -207,12 +207,12 @@ async function pickFile(accept, filters) {
 }
 const TABLE_FILTERS = [{ name: t('Tablo (XLSX, sekmeli metin, CSV)'), extensions: ['xlsx', 'txt', 'tsv', 'csv'] }];
 /** Kaynağın profili: seçili profil kaynağa uyuyorsa o, yoksa yerleşik / anlık profil */
-function profileFor(source, profileId = null) {
+export function profileFor(source, profileId = null) {
   const all = allProfiles();
   const p = profileId && all.get(profileId);
   if (p && p.source === source.kind) return { ...p, params: source.params || p.params };
   const b = BUILTIN_PROFILES.find((x) => x.source === source.kind && (source.kind !== 'entities' || x.params.type === source.params?.type));
-  return normalizeProfile({ ...(b || {}), id: b?.id || source.kind, name: b?.name || source.label, source: source.kind, params: source.params || {}, sheet: b?.sheet || KIND_LABEL[source.kind] });
+  return normalizeProfile({ ...(b || {}), id: b?.id || source.kind, name: b?.name || source.label, source: source.kind, params: source.params || {}, sheet: b?.sheet });
 }
 async function saveTable(H, source0, profile, fmt, value = null, layer = null) {
   const base = `${baseName(H)}_${profile.id}`;

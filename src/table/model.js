@@ -12,6 +12,7 @@
 // Renk: ACI sayısı (0 ByBlock, 256 ByLayer) ya da '#rrggbb'. Çizgi kalınlığı w: DXF 370 değeri (mm × 100; −1 ByLayer, −2 ByBlock, −3 varsayılan).
 import { evaluateFormula } from '../formula/deps.js';
 import { isErr } from '../formula/values.js';
+import { round } from '../report-round.js';
 import { csvGuard, csvUnguard, csvGuardData, csvUnguardData } from '../csvout.js';
 import { mtextPlain, plainToMText } from '../text/mtext.js';
 
@@ -211,7 +212,9 @@ export function decimalSep(T) {
   return comma || dot ? (comma >= dot ? ',' : '.') : weak ? ',' : '.';
 }
 export function formatNumber(v, dec, sep = '.') {
-  let s = dec != null ? v.toFixed(Math.min(8, Math.max(0, dec))) : String(+v.toFixed(4));
+  const d = dec != null ? Math.min(8, Math.max(0, dec)) : 4;
+  if (Math.abs(v) * 10 ** d < 1e15) v = round(v, d); // 2,675 ikilikte 2,67499…: raporlar ve Excel gibi 2,68
+  let s = dec != null ? v.toFixed(d) : String(+v.toFixed(4));
   if (/e/i.test(s)) s = String(v);
   if (/^-0(\.0*)?$/.test(s)) s = s.slice(1);
   return sep === ',' ? s.replace('.', ',') : s;

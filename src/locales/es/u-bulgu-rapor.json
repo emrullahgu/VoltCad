@@ -1,0 +1,15 @@
+{
+  "{no} No'lu hak ediş: para birimi önceki dönemden farklı ({a} → {b}) — kümülatif tutarlar farklı para birimlerini toplar": "Certificación n.º {no}: la moneda difiere de la del período anterior ({a} → {b}); los importes acumulados suman monedas distintas",
+  "Rapor seçilmedi — RAPORLAR penceresinde en az bir rapor işaretleyin": "No hay ningún informe seleccionado: marque al menos uno en la ventana RAPORLAR",
+  "rapor seçilmedi (RAPORLAR)": "ningún informe seleccionado (RAPORLAR)",
+  "{n} damar": {
+    "one": "{n} conductor",
+    "many": "{n} conductores",
+    "other": "{n} conductores"
+  },
+  "{cable}: damarlar belirlenemedi (tip \"{type}\")": "{cable}: no se han podido determinar los conductores (tipo \"{type}\")",
+  "Malzeme listesi (katalog + DT)": "Lista de materiales (catálogo + DT)",
+  "Rapor sorgusu": "Consulta de informe",
+  "{no} No'lu — {date}": "N.º {no} — {date}",
+  "tarihsiz": "sin fecha"
+}
