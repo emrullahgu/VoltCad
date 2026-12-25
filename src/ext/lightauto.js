@@ -36,6 +36,7 @@ import { fieldEnv } from '../fields.js';
 import { ensureSymbolBlock } from '../symbols.js';
 import { bulgePts } from '../geometry.js';
 import { validUid } from '../uid.js';
+import { pozitif, sayi } from '../karar.js';
 
 export const KEY = 'lightauto';
 export const GEN_LAYER = 'E-AYDINLATMA';
@@ -74,7 +75,7 @@ function cleanParams(p) {
     if (!(k in p)) continue;
     const d = DEFAULTS[k], v = p[k];
     if (typeof d === 'boolean') out[k] = !!v;
-    else if (typeof d === 'number') { const n = +v; if (Number.isFinite(n) && n >= 0) out[k] = n; }
+    else if (typeof d === 'number') { const n = sayi(v); if (n != null && n >= 0) out[k] = n; } // boş alan 0 değildir: varsayılan kalır
     else if (['UF', 'phi', 'P', 'emH', 'eta', 'DoD', 'aging'].includes(k)) { const n = +v; out[k] = v === '' || v == null || !(n > 0) ? '' : n; }
     else out[k] = String(v ?? '').slice(0, 120);
   }
@@ -175,7 +176,7 @@ export function generalTypes(doc, P = docState(doc).params) {
 /**
  * Hedef odalar: seçimdeki kapalı polyline'lar. ODA ile tanımlanmış oda ise oda modeli (H, wp, ρ, açıklıklar) kullanılır;
  * değilse parametrelerden (H, wp, sarkma) oda kurulur.
- * @returns {{id, e, room, def}[]}
+ * @returns {{id, e, room, def: boolean}[]} def: oda parametrelerden (H, wp, sarkma) kuruldu
  */
 export function targetRooms(doc, ids, P, toM) {
   let provided = [];
@@ -190,7 +191,7 @@ export function targetRooms(doc, ids, P, toM) {
       const { ring } = cleanRingInfo(ringOf(e, toM));
       room = buildRoom({ ring, def: { H: +P.H, wp: +P.wp, su: +P.susp, mf: +P.MF, n: e._room?.n }, id: key }).room;
     }
-    out.push({ id, e, room });
+    out.push({ id, e, room, def: !provided.includes(room) });
   }
   return out;
 }
@@ -215,8 +216,12 @@ export function cmdLayout(ed, ids, o = {}) {
   const H = getHost();
   const doc = ed?.doc || modelDoc(H);
   const st = docState(doc);
-  const P = Object.assign(st.params, cleanParams({ ...st.params, ...o }));
-  const toM = toMOf(H);
+  // boş alan 0 sayılmaz, sessizce varsayılana da dönmez: değer istenir (st.params değişmeden)
+  const ham = { ...st.params, ...o }, toM = toMOf(H);
+  const bosMu = (L) => { const b = L.filter(([k]) => sayi(ham[k]) == null).map(([, ad]) => ad); if (b.length) throw new Error(t('Boş bırakılamaz: {list} — değer girin (0 yazılabilir)', { list: b.join(', ') })); };
+  bosMu([['E', t('Hedef Ē [lx]')], ['U0min', t('En küçük U0')], ['MF', t('Bakım faktörü MF')], ['shrMax', t('SHR_max (üretici değeri)')]]);
+  if (targetRooms(doc, ids, cleanParams(ham), toM).some((r) => r.def)) bosMu([['H', t('Oda yüksekliği H [m] (ODA yoksa)')], ['wp', t('Çalışma düzlemi [m] (ODA yoksa)')], ['susp', t('Sarkma [m] (ODA yoksa)')]]);
+  const P = Object.assign(st.params, cleanParams(ham));
   const { types } = generalTypes(doc, P);
   const type = types.find((t) => t.id === (o.type ?? P.type)) || types.find((t) => t.id === SAMPLE_GEN);
   const rooms = targetRooms(doc, ids, P, toM);
@@ -225,6 +230,7 @@ export function cmdLayout(ed, ids, o = {}) {
     try {
       const al = alignedRoom(room);
       const res = autoLayout(al.room, { type, E: P.E, U0min: P.U0min, MF: P.MF, shrMax: P.shrMax, UF: P.UF || null, phi: P.phi || null, P: P.P || type.P || 0, indirect: P.indirect });
+      if (!res.points.length) throw new Error(t('Odaya armatür yerleştirilemedi'));
       return { id, e, room, res, a: al.a, world: res.points.map(al.back) };
     } catch (err) { return { id, e, room, err: err.message }; }
   });
@@ -404,11 +410,13 @@ export function docData(doc, H = getHost()) {
   const start = P.start || isoDate(parseDate(new Date()) || new Date());
   let plan = null;
   try { plan = testPlan({ start, years: P.years, central: P.central, durationMin: req.min, en }); } catch { plan = null; }
-  let battery = null;
+  let battery = null, batteryErr = '';
   if (P.central) {
-    try { battery = batterySizing({ P: instances.length * (+P.lumW || 0), tMin: req.min, U: +P.U, eta: +P.eta || null, DoD: +P.DoD || null, aging: +P.aging || null }, en); } catch { battery = null; }
+    const eksik = [!instances.length && tOut('çizimde acil armatür yok'), pozitif(P.lumW) == null && tOut('armatür başına acil güç [W]'), pozitif(P.U) == null && tOut('akü gerilimi U [V]')].filter(Boolean);
+    if (eksik.length) batteryErr = tOut('eksik ya da geçersiz: {list}', { list: eksik.join(', ') });
+    else try { battery = batterySizing({ P: instances.length * (+P.lumW || 0), tMin: req.min, U: +P.U, eta: +P.eta || null, DoD: +P.DoD || null, aging: +P.aging || null }, en); } catch (err) { batteryErr = err.message; }
   }
-  return { instances, reasons: byUid, plan, records: st.records, en, tr, use: P.use, rules, battery, central: P.central, requiredMin: req.min, req };
+  return { instances, reasons: byUid, plan, records: st.records, en, tr, use: P.use, rules, battery, batteryErr, central: P.central, requiredMin: req.min, req };
 }
 
 const SOURCES = reportSources((ctx) => docData(ctx?.doc || modelDoc()));
@@ -508,20 +516,23 @@ async function layoutDialog(ed, ids) {
     const typeOpts = Object.fromEntries(types.map((t) => [t.id, `${t.id} — ${t.name}`]));
     if (!typeOpts[P.type]) P.type = types.find((t) => !t.sample)?.id || SAMPLE_GEN;
     let last = null;
-    const calc = () => {
-      try {
-        last = cmdLayout(ed, ids, {});
-        out.replaceChildren(...last.rows.map((r) => r.err
+    const show = (r) => out.replaceChildren(...r.rows.map((r) => r.err
           ? h('div', { class: 'bad' }, `${r.room.name}: ${r.err}`)
           : h('div', {}, h('b', {}, `${r.room.name}: `), layoutSummary(r.res, fmt), ...r.res.warnings.map((w) => h('div', { class: 'muted' }, `⚠ ${w}`)),
             h('div', { class: 'muted' }, t('Adımlar: {steps}', { steps: r.res.steps.map((s) => `${s.nx}×${s.ny} (${s.why}) Em ${fmt(s.Em, 0)} U0 ${fmt(s.U0)} ${s.ok ? '✓' : '✗'}`).join(' → ') })))));
+    const calc = () => {
+      try {
+        last = cmdLayout(ed, ids, {});
+        show(last);
       } catch (err) { out.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     };
     const place = () => {
       try {
         const r = cmdLayout(ed, ids, { place: true });
+        if (!r.placed) { show(r); return; } // hiçbir oda hesaplanamadı: neden pencerede kalır
         say(ed, tn('ARMYERLES: {n} armatür yerleştirildi{removed} — {rooms}', r.placed, { removed: r.removed ? tn(', {n} eski otomatik armatür kaldırıldı', r.removed) : '', rooms: r.rows.filter((x) => x.res).map((x) => `${x.room.name}: Em ${fmt(x.res.verify.Em, 0)} lx, U0 ${fmt(x.res.verify.U0)}`).join(' | ') }));
         H.renderLayers?.();
+        if (r.rows.some((x) => x.err)) { show(r); return; } // bazı odalar atlandı: nedenleri görülsün
         resolve(r); close();
       } catch (err) { out.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     };
@@ -601,7 +612,7 @@ async function docDialog(ed) {
       out.replaceChildren(
         h('div', {}, t('Gerekli çalışma süresi: {min} dk (belirleyen: {src}{unverified})', { min: d.req.min, src: d.req.governing.src, unverified: d.req.governing.verified ? '' : t(', doğrulanmadı') })),
         h('div', {}, [tn('{n} acil armatür', d.instances.length), tn('{n} planlı test', d.plan ? d.plan.length : 0), tn('{n} kayıt', d.records.length)].join(' · ')),
-        d.battery ? h('div', {}, t('Merkezi akü: ΣP {P} W → C ≈ {Ah} Ah ({U} V)', { P: fmt(d.battery.P, 1), Ah: fmt(d.battery.Ah, 1), U: d.battery.U })) : '');
+        d.battery ? h('div', {}, t('Merkezi akü: ΣP {P} W → C ≈ {Ah} Ah ({U} V)', { P: fmt(d.battery.P, 1), Ah: fmt(d.battery.Ah, 1), U: d.battery.U })) : d.batteryErr ? h('div', { class: 'bad' }, t('Merkezi akü boyutlandırılamadı — {why}', { why: d.batteryErr })) : '');
     };
     const loadJson = (kind) => {
       const i = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json' });

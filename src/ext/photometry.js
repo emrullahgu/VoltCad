@@ -15,6 +15,7 @@ import { transformEntity } from '../document.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { publishLightResult } from '../ext-api.js'; // d2y/lightviz: sahte renk / izolüks / fotometrik katı
 import { t, tOut, tn, N_, numLocale, getLang, getOutLang, parseNum, fmtNumOut } from '../i18n.js';
+import { sayi } from '../karar.js';
 import { blockText } from '../symtext.js';
 import { axisWarning } from '../light/axischeck.js';
 import { todayIso, pctUi } from '../i18nout.js';
@@ -276,8 +277,8 @@ function compute(P, ring, ids) {
   const ents = ids.map((id) => H.doc.items.get(id)?.e).filter((e) => lumKind(e, blocks));
   let lums = lumsOf(ents, blocks, +P.c0 || 0);
   if (!lums.length) throw new Error(t('Seçilen armatürler çizimde bulunamadı'));
-  const wp = +P.wp, MF = +P.MF, sp = +P.spacing;
-  if (!Number.isFinite(wp)) throw new Error(t('Çalışma düzlemi yüksekliği geçersiz'));
+  const wp = sayi(P.wp), MF = +P.MF, sp = +P.spacing; // boş alan 0 m (döşeme) sayılmaz
+  if (wp == null) throw new Error(t('Çalışma düzlemi yüksekliği geçersiz'));
   if (!(MF > 0 && MF <= 1)) throw new Error(t('Bakım faktörü 0 < MF ≤ 1 olmalı'));
   if (!(sp > 0)) throw new Error(t('Izgara aralığı > 0 olmalı'));
   // UCS döndürülmüşse ızgara UCS eksenlerine hizalanır: hesap −a döndürülmüş çerçevede yapılır, çizim nesneleri +a ile geri döndürülür
@@ -290,7 +291,7 @@ function compute(P, ring, ids) {
     for (let i = 0; i < ring.length; i += 2) ringL.push(...rp(ring[i], ring[i + 1]));
     lums = lums.map((l) => { const [x, y] = rp(l.x, l.y); return { ...l, x, y, a0: l.a0 - ua }; });
   }
-  const R = resolveInstances(lums, { types, blockMap: S.blockMap, defaultType: P.defType, Hm: +P.Hm, toM, useElev: !!P.useElev });
+  const R = resolveInstances(lums, { types, blockMap: S.blockMap, defaultType: P.defType, Hm: sayi(P.Hm) ?? NaN, toM, useElev: !!P.useElev });
   if (!R.instances.length) throw new Error(R.issues[0] || t('Armatür çözülemedi'));
   const scene = prepareScene(R.instances, types, { MF });
   const m = measureSpec(P.measure || 'Eh', { az: +P.az || 0 });

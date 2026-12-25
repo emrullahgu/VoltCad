@@ -166,3 +166,6 @@ Elektrik hesap raporuna "Aydınlatma enerjisi — LENI, LPD ve sürücü ani ak�
   - FC ≈ (1 + MF)/2,
   - IEC 60898-1 tablo numarası,
   - p0.
+- FO, FOC, FA, FD ve FD,S 0–1 arasında oran olmalıdır; yüzde yazılırsa (ör. 40) LENI verilmez. A_D bölge alanından büyük olamaz.
+- Devrede sürücüsü bilinmeyen armatür varsa ani akım sonucu "kontrol edilemedi" olur; bilinen parça tek başına eşiği aşıyorsa "AŞIM" kalır.
+- Okunamayan sahne programı kaydedilmez, eski program korunur.

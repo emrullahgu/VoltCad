@@ -95,6 +95,8 @@ L = eğim yönündeki masa derinliği (eğik), β = eğim, γ = dizi azimutu, α
 - Metraj metni belgenin çıktı dilindedir; yerleştirmeden sonra dil değişirse metraj da değişir (yerleştirme özeti saklanır, metin saklanmaz). Eski kayıtlarda yeniden yerleştirene kadar Türkçe kalır.
 - Gölge ölçütünde bitiş saati, örnekleme adımına denk gelmese de her zaman denetlenir.
 - Gölge oranı bağımsız ışın yöntemiyle, güneş konumu NREL SPA raporundaki örnekle karşılaştırılmıştır (`tests/r5-ges.test.js`).
+- Boş bırakılan pay, geçit ve kablo erişimi 0 sayılmaz, istenir (0 yazılabilir). Hiç masa sığmıyorsa eski yerleşim çizimde kalır.
+- Rapor, yerleştirme anındaki ayarı yazar; ayar sonradan değiştiyse "GÜNCEL DEĞİL" notu düşülür.
 
 ## Dosyalar
 - `src/pv/sun.js`, `src/pv/rowshade.js`, `src/pv/layout.js`, `src/pv/cabling.js` — saf mantık

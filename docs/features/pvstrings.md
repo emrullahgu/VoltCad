@@ -84,6 +84,7 @@ Yerleşik paket (kimlik `pv`, kaynak `pv`, kapsam `project`); tasarımlar `proje
 - MPPT başına akım OND dosyasında yoksa toplam akım eşit dağıtılır (asimetrik MPPT'li eviricilerde elle düzeltin).
 - gPV gösterge aralığı ve 1,35 çarpanı ikincil kaynaklara dayanır; DC koruma seçimi 2e-7 biriminde yapılır.
 - Bu hesap bir mühendislik yardımcısıdır; onaylı tasarım hesabının ve üretici verisinin yerine geçmez.
+- Ortak bara paralel string sayısı aynı MPPT'deki Np'den küçük olamaz: küçük girilirse Np kullanılır (STRING ve GESDC).
 
 ## Dosyalar
 `src/pv/schema.js`, `src/pv/import-panond.js`, `src/pv/strings.js`, `src/rules/pv-strings.js`, `src/ext/pvstrings.js`, `data/pv/schema.json`, `data/catalog/generic/pv-ornek.json`; `src/catalog.js` ve `data/catalog/catalog-record-1.schema.json`'da yalnız tür listesi ve `pv` alanı eklendi. Testler: `tests/pvstrings.test.js`, `tests/pvstrings-ext.test.js` (örnek veriler `tests/pvstrings-fixtures.js`, kurgusal).

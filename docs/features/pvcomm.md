@@ -83,6 +83,8 @@ Boş formda ölçülen değerler, sapma, sonuç ve künye alanları boş bırak�
 - Kategori 2 ve ek testler (I-V eğrisi, termografi vb.) bu birimde yoktur.
 - Topraklama denetimi tasarım verisine dayanır; saha sürekliliği / topraklama direnci ölçümleri formdaki "saha kontrolü" sütununa elle yazılır.
 - Yalıtım direnci tablosu, tolerans ve UL proje girdisidir; dağıtılan değerler örnek başlangıç değeridir.
+- Yalıtım sınır tablosunda boş ya da geçersiz hücre varsa başka satırın değeri kullanılmaz: sınır "—" yazılır, yalıtım ölçümleri değerlendirilmez.
+- TT denetiminde RA ve IΔn sıfırdan büyük, UL 0–50 V arasında olmalıdır; değilse sonuç "kontrol edilemedi" olur.
 
 ## Testler
 `tests/pvcomm.test.js` (saf mantık: beklenen Voc(T) STRING ile aynı, hücre sıcaklığı, ışınım düzeltmesi, yalıtım tablosu, sapma > %5 → FV.TEST, topraklama denetimleri, OG UTp, kural paketi, şablonların geçerliliği, her string için bir form satırı, boş / dolu form, XLSX) ve `tests/pvcomm-ext.test.js` (komutlar, GESDC düğmeleri, kalıcılık, ölçüm girişi, PDF / XLSX, RAPORLAR kurulumu).

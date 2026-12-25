@@ -16,6 +16,7 @@ import { bulgePts } from '../geometry.js';
 import { linePath } from '../editor.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { sayi } from '../karar.js';
 import { todayIso } from '../i18nout.js';
 
 const LAYER = 'E-AYD-HESAP';
@@ -123,8 +124,8 @@ function computePoint(P, ids, ring, eyes) {
   const MF = P.useMF ? +PP.MF : 1;
   if (!(MF > 0 && MF <= 1)) throw new Error(t('Bakım faktörü 0 < MF ≤ 1 olmalı'));
   const scene = prepareScene(R.instances, types, { MF });
-  const eyeH = +P.eyeH;
-  if (!Number.isFinite(eyeH)) throw new Error(t('Göz yüksekliği geçersiz'));
+  const eyeH = sayi(P.eyeH); // boş alan 0 m (döşeme) sayılmaz
+  if (eyeH == null) throw new Error(t('Göz yüksekliği geçersiz'));
   let zMax = -Infinity;
   for (const L of scene) zMax = Math.max(zMax, L.z);
   const noArea = types.filter((T) => R.byType.has(T.id)).filter((T) => { const g = luminousGeometry(T); return !(g.L > 0 || g.W > 0 || g.D > 0); });
