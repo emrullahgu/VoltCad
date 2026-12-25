@@ -193,7 +193,8 @@ Satır kuralları `src/rules/panel-rows.js` içindedir.
 | `PNL.MOTOR` | error | ani açmama sınırı < 1,2·Ist | IEC 60898-1 ani açma bantları (B 3–5·In, C 5–10·In, D 10–20·In) |
 | `PNL.ETA` | warning | motor verimi girilmedi (η kabul) | — |
 | `PNL.KG` | warning | gömülü döşemede kg girilmedi | IEC 60364-5-52 Tablo B.52.18 / B.52.19 |
-| `PNL.MAIN` | error | ana şalter In < talep akımı (bildirime dayalı: `warnMain` prohibited) | IEC 60364-4-43 433.1 |
+| `PNL.MAIN` | error | ana şalter In < talep akımı ya da en büyük tek devre akımı | IEC 60364-4-43 433.1 |
+| `PNL.MAINCB` | warning | ana şalter In < en büyük çıkış korumasının In değeri | IEC 60364-4-43 433.1 |
 | `PNL.FEEDIZ` | error | besleme kablosu Iz′ < ana şalter In (bildirime dayalı) | IEC 60364-4-43 433.1 |
 | `PNL.ICN` | error | Ik3 > Icn | IEC 60364-4-43 434.5.1 |
 | `PNL.MAINSEL`, `PNL.SEL` | info | üst cihazla seçicilik yok (ani açma bantları örtüşüyor) | IEC 60364-5-53 seçicilik; IEC 60898-1 / 60947-2 bantları |

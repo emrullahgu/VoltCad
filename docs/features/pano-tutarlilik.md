@@ -11,6 +11,22 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - Besleme satırındaki **%e** dengeli yük içindir. Σ%e sınırı ayrıca **en yüklü fazda**, nötr akımının düşümüyle birlikte denetlenir (`PNL.VDUNB`). Nötr kesiti faz kesitine eşit alınır.
 - Üst panodaki "→" satırı ile tali panonun beslemesi aynı kablodur; iki yerde aynı %e ve düşük olan Iz′ kullanılır. Kayıp, pano ısıl hesabı, pano yerleşimi ve kablo listesi de en yüklü faz akımını kullanır.
 
+## Ana şalter önerisi
+
+- Öneri üç akımın en büyüğünden bir üst standart anma akımıdır: üç fazlı talep akımı, en yüklü faz akımı (ikisi de ks uygulanmış) ve **en büyük tek devre akımı** (ks uygulanmamış). ks devreler arasındaki eşzamanlılıktır, tek devrenin kendi akımını azaltmaz.
+- Örnek: L1'de tek devre 2,1 kW, cos φ 0,9 → Ib = 10,1 A. ks = 0,7 ile faz talebi 7,1 A'dır; öneri 10 A değil 13 A'dır.
+- Elle girilen ana şalter devre akımından küçükse hata (`PNL.MAIN`), en büyük çıkış korumasından küçükse uyarı (`PNL.MAINCB`) verilir. İkinci durumda öneri değişmez: o devre tam yüklenince önce ana şalter açabilir.
+- Besleme kablosunun akım taşıma denetimi (In ≤ Iz′) önerilen ya da girilen ana şalter değeriyle yapılır.
+- Açma eğrisi seçilmemişse ana şalter ve besleme koruması pencerede, hesapta ve raporda **C**, son devre **B** alınır.
+- Pano gerilimi boşsa talep akımı, ana şalter ve gerilim düşümü hesaplanmaz; "denetlenemedi" yazılır.
+
+## Boş alanlar ve pencere yenileme
+
+- Boş bırakılan sayı alanı 0 sayılmaz ve boş kalır; hesaplanamayan değer "—" gösterilir.
+- Hesap yenilenirken hata oluşursa eski sonuç ekranda kalmaz: sonuç kutusunun yerine hata yazılır.
+- Hesap ayarı olan alanlar (ör. yük akışı sınırları) boşaltılınca varsayılan değer alana geri yazılır; ekrandaki değer hesabın kullandığı değerdir.
+- **Faz dengele** dengesizliği azaltamıyorsa hiçbir devreyi değiştirmez ve bunu bildirir.
+
 ## Kablo adı ve hesap kesiti
 
 - Kablo adı yazılınca kesit, koruma iletkeni, paralel sayısı ve malzeme hesaba alınır: `NYY 3x95+50`, `2x(5x120)`, `NAYY 4x150`.
