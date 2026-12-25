@@ -5,5 +5,8 @@
   "ATTSYNC: öznitelik tanımı olan blok yok": "ATTSYNC: 属性定義を持つブロックがありません",
   "{n} iç ekleme değiştirilmedi: blok kendisini içerirdi": {
     "other": "{n} 個のネストされた挿入は変更されませんでした: ブロックが自身を含むことになります"
+  },
+  "{n} OLE nesnesi bloğa alınmadı": {
+    "other": "{n} 個の OLE オブジェクトはブロックに含まれませんでした"
   }
 }

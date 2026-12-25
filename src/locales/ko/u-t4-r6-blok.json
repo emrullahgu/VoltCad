@@ -5,5 +5,8 @@
   "ATTSYNC: öznitelik tanımı olan blok yok": "ATTSYNC: 속성 정의가 있는 블록이 없습니다",
   "{n} iç ekleme değiştirilmedi: blok kendisini içerirdi": {
     "other": "중첩된 삽입 {n}개가 변경되지 않음: 블록이 자기 자신을 포함하게 됩니다"
+  },
+  "{n} OLE nesnesi bloğa alınmadı": {
+    "other": "OLE 객체 {n}개가 블록에 포함되지 않았습니다"
   }
 }

@@ -18,10 +18,9 @@ import { satSolids } from '../dxf/upgrade.js';
 import { dxfVersion } from '../savefmt.js';
 import { commitAcross } from '../multicommit.js';
 import { stageTables } from '../tabletx.js';
-import { noteErased } from '../oops.js';
 import { isReviewActive } from './review.js';
 import * as C from './contentsrc.js';
-import { modelOf, refresh, beditName, beditSession, _bsave, _discardBedit, openBedit, refsetMembers, wblockVer, wblockMsg } from './blocks.js';
+import { modelOf, refresh, beditName, beditSession, _bsave, _discardBedit, openBedit, refsetMembers, wblockVer, wblockMsg, eraseWritten } from './blocks.js';
 
 const msg = (ed, s, err = false) => ed.app?.message?.(s, err);
 const YN = [{ key: 'Yes', tr: 'Evet' }, { key: 'No', tr: 'Hayır' }];
@@ -64,6 +63,7 @@ export async function placeWhole(ed, src, { name = null, ask = askRedefine, opts
   }
   const w = wholeAsBlock(src.doc, as);
   if (w.error) { msg(ed, w.error, true); return false; }
+  if (w.ole) msg(ed, tn('{n} OLE nesnesi bloğa alınmadı', w.ole), true);
   if (w.name !== as) msg(ed, t('Dosyada "{name}" adlı blok da var: dosyanın tamamı "{as}" adıyla eklenir', { name: as, as: w.name }));
   return C.placeBlock(src, w.name, { ...opts, redefine });
 }
@@ -295,9 +295,9 @@ registerTool('-wblock', (ed) => promptTool(ed, { start(tl) {
     if (w.error) { msg(ed, w.error, true); return; }
     let text;
     try { text = o.source === 'all' ? wblockAllDxf(md, wblockVer()) : wblockDxf(w.native, file + '.dxf', wblockVer()); if (!(await getHost().saveBlob(file + '.dxf', text, 'application/dxf', [{ name: 'DXF', extensions: ['dxf'] }]))) return; } catch (err) { msg(ed, t('WBLOCK yazılamadı: {msg}', { msg: err.message }), true); return; }
-    if (o.source === 'objects') { noteErased(ed.doc, ed.doc.deleteIds(t('WBLOCK: nesneler silindi'), o.ids.filter((id) => ed.doc.items.has(id) && ed.doc.items.get(id).e.type !== 'VIEWPORT'))); refresh(ed); } // AutoCAD: seçilen nesneler çizimden kalkar (OOPS / Geri al)
+    const kept = o.source === 'objects' ? eraseWritten(ed, o.ids) : ''; // AutoCAD: seçilen nesneler çizimden kalkar (OOPS / Geri al)
     const acis = satSolids(text);
-    msg(ed, wblockMsg(w, dxfVersion(text), acis), acis > 0);
+    msg(ed, wblockMsg(w, dxfVersion(text), acis) + kept, acis > 0 || !!kept);
   };
   str(ed, tl, title, t('Çıktı dosyasının adını girin'), wblockFileName({ source: 'objects' }, md.name), (f0) => {
     const file = wblockFileName({ source: 'block', name: f0.trim().split(/[\\/]/).pop().replace(/\.(dxf|dwg|vcad)$/i, '') });

@@ -462,7 +462,8 @@ async function battmanDialog(ed, startName = null) {
   if (!names.length) { msg(t('Çizimde blok tanımı yok'), true); return; }
   let name = startName || selBlock(ed, names) || attributedBlocks(doc)[0] || names[0];
   let draft = doc.blocks.get(name), renames = {}, md = modelOf(ed), selTag = null, applyRefs = true, error = '';
-  const reset = (n) => { name = n; draft = doc.blocks.get(n); renames = {}; selTag = attdefList(draft)[0]?.tag || null; error = ''; };
+  const work = new Map(), keep = () => { if (draft !== doc.blocks.get(name)) work.set(name, { draft, renames }); }; // başka bloğa geçince önceki bloğun değişiklikleri yitmez, Tamam hepsini yazar
+  const reset = (n) => { keep(); name = n; ({ draft, renames } = work.get(n) || { draft: doc.blocks.get(n), renames: {} }); selTag = attdefList(draft)[0]?.tag || null; error = ''; };
   reset(name);
   const r = await withDlg('wide', (f, resolve, close) => {
     const render = () => {
@@ -513,15 +514,15 @@ async function battmanDialog(ed, startName = null) {
     render();
   });
   if (!r) return;
-  const before = doc.blocks.get(name);
   if (r.sync) { syncBlocks(ed, [name]); return; }
-  const changed = draft !== before;
-  const per = applyRefs ? syncAllChanges(md, name, { blk: draft, renames }) : new Map();
+  keep();
+  const names1 = work.size ? [...work.keys()] : [name], all = names1.join(', '), per = new Map();
+  if (applyRefs) for (const k of names1) for (const [d, ch] of syncAllChanges(md, k, { blk: work.get(k)?.draft || doc.blocks.get(k), renames: work.get(k)?.renames || {} })) per.set(d, [...(per.get(d) || []), ...ch]);
   const n = changeCount(per);
-  if (!changed && !n) { msg(t('BATTMAN: değişiklik yok')); return; }
-  commitBlocks(doc, t('Öznitelik yöneticisi: {name}', { name }), changed ? [{ name, before, after: draft }] : [], per.get(doc) || [], { onRestore: onRestore(ed), model: md, linked: per });
+  if (!work.size && !n) { msg(t('BATTMAN: değişiklik yok')); return; }
+  commitBlocks(doc, t('Öznitelik yöneticisi: {name}', { name: all }), [...work].map(([k, w]) => ({ name: k, before: doc.blocks.get(k), after: w.draft })), per.get(doc) || [], { onRestore: onRestore(ed), model: md, linked: per });
   refresh(ed);
-  msg(t('"{name}" öznitelikleri güncellendi', { name }) + (n ? ' · ' + tn('{n} ekleme eşitlendi', n) : '') + (applyRefs ? dynNote(md, [name]) : ''));
+  msg(t('"{name}" öznitelikleri güncellendi', { name: all }) + (n ? ' · ' + tn('{n} ekleme eşitlendi', n) : '') + (applyRefs ? dynNote(md, names1) : ''));
 }
 /** Eşitlenemeyen dinamik blok örnekleri (*U…: öznitelikleri kendi anonim tanımındadır) sessiz geçilmez */
 function dynNote(md, names) {
@@ -688,11 +689,15 @@ async function wblockDialog(ed, st0 = null) {
     else { const text = all ? wblockAllDxf(md, wblockVer()) : wblockDxf(w.native, base + '.dxf', wblockVer()); acis = satSolids(text); ver = dxfVersion(text); path = await H.saveBlob(base + '.dxf', text, 'application/dxf', [{ name: 'DXF', extensions: ['dxf'] }]); }
   } catch (err) { msg(t('WBLOCK yazılamadı: {msg}', { msg: err.message }), true); return; }
   if (!path) return;
-  if (st.source === 'objects' && st.objects === 'delete') {
-    noteErased(doc, doc.deleteIds(t('WBLOCK: nesneler silindi'), st.ids.filter((id) => doc.items.has(id) && doc.items.get(id).e.type !== 'VIEWPORT'))); // pencere dosyaya yazılmaz, paftada kalır
-    refresh(ed);
-  }
-  msg(wblockMsg(w, ver, acis), acis > 0);
+  const kept = st.source === 'objects' && st.objects === 'delete' ? eraseWritten(ed, st.ids) : '';
+  msg(wblockMsg(w, ver, acis) + kept, acis > 0 || !!kept);
+}
+/** Dosyaya yazılan nesneleri çizimden siler (OOPS ile döner); kilitli katmandakiler kalır → ileti eki. Pafta penceresi dosyaya yazılmaz, paftada kalır */
+export function eraseWritten(ed, ids) {
+  const doc = ed.doc, all = ids.filter((id) => doc.items.has(id) && doc.items.get(id).e.type !== 'VIEWPORT'), free = all.filter((id) => !doc.isLocked(doc.items.get(id)));
+  if (free.length) noteErased(doc, doc.deleteIds(t('WBLOCK: nesneler silindi'), free));
+  refresh(ed);
+  return free.length < all.length ? ' · ' + tn('{n} nesne kilitli katmanda', all.length - free.length) : '';
 }
 /** WBLOCK / -WBLOCK sonucu: yazılanlar, sürüm ve dosyaya girmeyen katılar */
 export const wblockMsg = (w, ver, acis) => t('WBLOCK: {n} nesne, {b} iç blok, {l} katman yazıldı', { n: w.stats.entities, b: w.stats.blocks, l: w.stats.layers }) + (w.stats.layouts ? ' · ' + tn('{n} pafta', w.stats.layouts) : '') + (ver ? ' · ' + formatLabel('dxf2004', ver) : '') + lossLines({ acis }).lost.map((x) => ' · ' + x).join('');

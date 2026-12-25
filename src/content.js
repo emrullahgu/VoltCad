@@ -5,6 +5,7 @@ import { buildClip, planPaste } from './clipboard/clip.js';
 import { userBlocks, blockDeps } from './block/core.js';
 import { dsState } from './dimstyle.js';
 import { isXrefBlock } from './xref.js';
+import { dimBlockNames } from './dim/dxfref.js';
 import { docPageSetups, setCurrentPageSetup } from './plot/pagesetup.js';
 import { ensureUid } from './uid.js';
 import { unitFactor } from './palettes.js';
@@ -70,6 +71,7 @@ export function installFrom(dst, src, name, { redefine = false } = {}) {
     // birimi yazılmamış blok kaynak çizimin birimindedir (açıklayıcı blok kâğıt mm'sinde): eklerken doğru ölçeklensin
     dst.blocks.set(n, { ...b, name: n, ...(k === name && !b.units && src.units ? { units: b.annotative ? 4 : src.units } : {}) });
   }
+  importDefs(dst, src, 'dimStyles', dimStylesOf([...plan.blocks.values()].flatMap((b) => b.entities || []))); // ölçülerin stilleri de gelir
   return { name: have ?? name, kept: false };
 }
 
@@ -77,7 +79,7 @@ const noun = { layers: N_('Katman'), ltypes: N_('Çizgi tipi'), textStyles: N_('
 export const kindNoun = (kind) => t(noun[kind] || kind);
 
 /** Ölçülerin kullandığı ölçü stilleri */
-const dimStylesOf = (ents) => [...new Set(ents.filter((e) => e.type === 'DIMENSION' || e.type === 'LEADER').map((e) => e.styleName).filter(Boolean))];
+const dimStylesOf = (ents) => [...new Set(ents.filter((e) => /DIMENSION$|^LEADER$|^TOLERANCE$/.test(e?.type)).map((e) => e.styleName).filter(Boolean))];
 /** Pafta adını çizimde tekil yapar: "A1" → "A1 (2)" */
 function layoutName(dst, name) {
   return findLayout(dst.layouts, name) < 0 ? name : copyName(dst.layouts, name);
@@ -101,8 +103,11 @@ export function importDefs(dst, src, kind, names) {
     } else if (kind === 'ltypes') { ok = !dst.ltypes.has(up(n)) && src.ltypes.has(up(n)); addLtype(dst, src, n); }
     else if (kind === 'textStyles') ok = addStyle(dst, src, n);
     else if (kind === 'dimStyles') {
-      const s = src._dimStyles?.tbl?.[n], D = dsState(dst);
-      if (s && findCi(Object.keys(D.tbl), n) == null) { D.tbl[n] = structuredClone(s); if (s.DIMTXSTY) addStyle(dst, src, s.DIMTXSTY); ok = true; }
+      const T = src._dimStyles?.tbl || {}, k = findCi(Object.keys(T), n), s = T[k];
+      if (s && findCi(Object.keys(dsState(dst).tbl), k) == null) {
+        dsState(dst).tbl[k] = structuredClone(s); if (s.DIMTXSTY) addStyle(dst, src, s.DIMTXSTY); ok = true;
+        for (const b of dimBlockNames({ blocks: { keys: () => src.blocks.keys(), values: () => [] }, _dimStyles: { tbl: { [k]: s } } })) if (!isXrefBlock(src.blocks.get(b))) installFrom(dst, src, b); // kullanıcı ok bloğu
+      }
     } else if (kind === 'layouts') {
       const L = (src.layouts || []).find((x) => x.name === n);
       if (L) { as = layoutName(dst, n); copyLayout(dst, src, L, as); ok = true; importDefs(dst, src, 'dimStyles', dimStylesOf(dst.layouts.at(-1).entities)); const p = src._pageSetups?.current?.[n]; if (p) pages.push([as, structuredClone(p)]); }

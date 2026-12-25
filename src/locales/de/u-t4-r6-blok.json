@@ -6,5 +6,9 @@
   "{n} iç ekleme değiştirilmedi: blok kendisini içerirdi": {
     "one": "{n} verschachtelte Einfügung nicht geändert: Der Block würde sich selbst enthalten",
     "other": "{n} verschachtelte Einfügungen nicht geändert: Der Block würde sich selbst enthalten"
+  },
+  "{n} OLE nesnesi bloğa alınmadı": {
+    "one": "{n} OLE-Objekt wurde nicht in den Block übernommen",
+    "other": "{n} OLE-Objekte wurden nicht in den Block übernommen"
   }
 }

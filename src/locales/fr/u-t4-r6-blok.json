@@ -7,5 +7,10 @@
     "one": "{n} insertion imbriquée non modifiée : le bloc se contiendrait lui-même",
     "many": "{n} d’insertions imbriquées non modifiées : le bloc se contiendrait lui-même",
     "other": "{n} insertions imbriquées non modifiées : le bloc se contiendrait lui-même"
+  },
+  "{n} OLE nesnesi bloğa alınmadı": {
+    "one": "{n} objet OLE n’a pas été inclus dans le bloc",
+    "many": "{n} d’objets OLE n’ont pas été inclus dans le bloc",
+    "other": "{n} objets OLE n’ont pas été inclus dans le bloc"
   }
 }

@@ -73,7 +73,7 @@ async function parse(name, data, whole = false) {
   const buf = data instanceof ArrayBuffer ? data.slice(0) : new Uint8Array(data).slice().buffer;
   const d = new CadDocument();
   if (/\.vcad$/i.test(name)) {
-    const o = decodeVcad(vcadInput(buf, decodeText)).obj;
+    const crc = [], pack = decodeVcad(vcadInput(buf, decodeText), { onBadCrc: (n) => crc.push(n) }), o = pack.obj;
     if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
     const saved = registry.nativeHooks; // kancalar yüklenen belgeyi geçerli çizim sayar
     registry.nativeHooks = [];
@@ -84,6 +84,7 @@ async function parse(name, data, whole = false) {
     if (o.docExt?.pagesetups) setDocPageSetups(d, o.docExt.pagesetups);
     const b = o.docExt?.actrec?.sysvars?.INSBASE; // BASE: kancalar kapalıyken yüklenmez
     if (Array.isArray(b) && b.every(Number.isFinite)) (d.header ||= {}).INSBASE = { x: b[0], y: b[1], z: b[2] || 0 };
+    if (crc.length || pack.warnings.length) lossOf.set(d, fileLoss(name, { damage: { kind: 'vcad', truncated: false, crc, missing: pack.warnings.length } }));
     return d;
   }
   const app = H()?.app;
@@ -106,12 +107,13 @@ export async function openData(name, data, path = null, whole = false) {
   let src;
   try {
     const doc = await parse(name, data, whole), id = path || `mem:${name}`;
-    if (whole) return { id, name, path: null, doc };
-    src = { id, name, path, doc };
-    open.delete(id);
-    open.set(id, src);
-    while (open.size > MAX_OPEN) open.delete(open.keys().next().value);
-    pushLib(name, path);
+    src = whole ? { id, name, path: null, doc } : { id, name, path, doc };
+    if (!whole) {
+      open.delete(id);
+      open.set(id, src);
+      while (open.size > MAX_OPEN) open.delete(open.keys().next().value);
+      pushLib(name, path);
+    }
   } finally { busy(false); }
   await noticeLoss(lossOf.get(src.doc));
   return src;

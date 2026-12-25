@@ -8,5 +8,11 @@
     "few": "Nie zmieniono {n} zagnieżdżonych wstawień: blok zawierałby samego siebie",
     "many": "Nie zmieniono {n} zagnieżdżonych wstawień: blok zawierałby samego siebie",
     "other": "Nie zmieniono {n} zagnieżdżonego wstawienia: blok zawierałby samego siebie"
+  },
+  "{n} OLE nesnesi bloğa alınmadı": {
+    "one": "{n} obiekt OLE nie został włączony do bloku",
+    "few": "{n} obiekty OLE nie zostały włączone do bloku",
+    "many": "{n} obiektów OLE nie zostało włączonych do bloku",
+    "other": "{n} obiektu OLE nie włączono do bloku"
   }
 }

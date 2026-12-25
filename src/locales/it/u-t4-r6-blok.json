@@ -7,5 +7,10 @@
     "one": "{n} inserimento nidificato non modificato: il blocco conterrebbe se stesso",
     "many": "{n} di inserimenti nidificati non modificati: il blocco conterrebbe se stesso",
     "other": "{n} inserimenti nidificati non modificati: il blocco conterrebbe se stesso"
+  },
+  "{n} OLE nesnesi bloğa alınmadı": {
+    "one": "{n} oggetto OLE non è stato incluso nel blocco",
+    "many": "{n} di oggetti OLE non sono stati inclusi nel blocco",
+    "other": "{n} oggetti OLE non sono stati inclusi nel blocco"
   }
 }

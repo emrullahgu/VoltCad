@@ -106,6 +106,7 @@ Eklemeyi seçin (önceden seçiliyse doğrudan açılır). Tabloda her özniteli
 - Eşitleme modeldeki ve **bütün paftalardaki** eklemeleri kapsar, hangi sekmeden çalıştırılırsa çalıştırılsın (antet blokları çoğunlukla paftadadır). Geri alma etkin sekmede tek adımdır; başka bir sekmede sonradan yapılmış düzenleme varsa o sekmedeki eşitleme orada ayrıca geri alınır.
 - `ATTSYNC` komutu seçili eklemelerin bloklarını eşitler. Seçim yoksa öznitelikli bütün blokları eşitler.
 - Aynı etiket blokta birden çoksa değerler sırayla eşlenir (ATTSYNC, BATTMAN, BLOCKREPLACE). Eşitlenmeyen dinamik blok örneklerinin sayısı bildirilir.
+- BATTMAN'da listeden başka bloğa geçince önceki bloğun değişiklikleri durur; *Tamam* hepsini tek geri alma adımında yazar.
 
 ## BEDIT (blok düzenleyici)
 
@@ -132,6 +133,8 @@ Sınırlar: dinamik parametreler (esnetme, dizi, eylem) yoktur. Görünürlük d
 - *Blok* ve *Nesneler*: yeni dosya yalnız gereken tanımları taşır: iç içe bloklar, kullanılan katmanlar (katmanın çizgi tipi dahil), çizgi tipleri ve yazı stilleri. UID ve tutamaçlar atılır, yeni dosyada yeniden verilir.
 - **Biçim**: DXF (`SAVEFORMAT`'taki sürüm, 2004–2018; R12 ya da VCAD seçiliyse 2004; DXF'ten açılan çizimin *Tüm çizim* kaydı kendi sürümünü korur) ya da `.vcad`. Birim, bloğun birimi varsa odur, yoksa çizimin birimi (birimsiz çizim birimsiz kalır).
 - `-WBLOCK` aynı sürüm kuralını kullanır ve yazılan sürümü bildirir.
+- Nesnelerin kullandığı ölçü ve çoklu kılavuz stilleri (yazı stili ve ok bloklarıyla) dosyaya yazılır. Dosyadan ya da Tasarım Merkezi'nden alınan blok da ölçü stillerini getirir; çizimde aynı adlı stil varsa çizimdeki korunur.
+- BLOCK, `-BLOCK` ve WBLOCK kilitli katmandaki nesneyi çizimden silmez, sayısını bildirir.
 - Dosya yalnız bu cihaza kaydedilir, hiçbir veri ağa gönderilmez.
 
 ## PURGE diyaloğu (PURGEDLG)
@@ -171,12 +174,13 @@ Bütün komutlar inceleme modunda **yasaktır** (`src/review/mode.js REVIEW_DENY
 ## Sınırlar
 
 - Betikte ve LISP `command` içinde `-INSERT ad=dosya` kullanılamaz: dosya eşzamansız okunduğundan sıradaki girdiler araca ulaşmaz. Dosyayı önce `INSERTFILE` ile ekleyin.
-- Dosyadan eklemede dosyanın yalnız model alanı alınır (paftalar ve OLE nesneleri alınmaz); WBLOCK DWG yazmaz (`.dxf` / `.vcad`). `BASE` yalnız model alanı içindir.
+- Dosyadan eklemede dosyanın yalnız model alanı alınır (paftalar ve OLE nesneleri alınmaz, alınmayan OLE sayısı bildirilir); WBLOCK DWG yazmaz (`.dxf` / `.vcad`). `BASE` yalnız model alanı içindir.
 - `RENAME`: görünüm, UCS, pencere, malzeme, çoklu kılavuz ve tablo stilleri yok. PURGE: grup, malzeme, tablo / kılavuz stili yok; sıfır uzunluklu geometri ile boş yazı birlikte temizlenir.
 - `ATTIPEDIT` yerinde değil, öznitelik değeri penceresinde düzenler. EATTEDIT penceresinde yazı stili ve genişlik yok (`-ATTEDIT` stil değiştirir). ATTSYNC, blok tanımlarının içindeki eklemeleri ve anonim dinamik blok kopyalarını eşitlemez.
 - Aynalı blokta yazı, aynalı harfle değil döndürülmüş olarak çizilir.
 - ByLayer eklemenin ByBlock nesnesi parçalanınca ByLayer olur. Blok dışındaki ByBlock nesne katman rengiyle görünür (AutoCAD: beyaz). DXF'e parçalanarak yazılan nesnelerde başka katmandan gelen ByBlock rengi ByLayer'a düşer.
 - Dinamik blok parametreleri düzenlenemez.
+- Özniteliğin *Konumu kilitle* işareti `.vcad`'de ve DXF 2007+ dosyalarında saklanır; DXF 2004 ve öncesinde bu alan yoktur.
 
 ## Testler
 

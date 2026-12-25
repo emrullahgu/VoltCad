@@ -18,6 +18,9 @@ import { writeDxf2004 } from '../dxf2004.js';
 import { blockDeps } from './core.js';
 import { purgeScan } from '../hygiene.js';
 import { dimStyleNames } from './purge.js';
+import { findName, load as loadDimStyles } from '../dimstyle.js';
+import { dimBlockNames } from '../dim/dxfref.js';
+import { isMLeader, mlStyleName, serializeStyles as serializeMlStyles, loadStyles as loadMlStyles } from '../mleader.js';
 import { stylesOf } from '../table/transfer.js';
 import { newUid } from '../uid.js';
 import { registry } from '../ext-api.js';
@@ -41,6 +44,16 @@ function topRefs(ents) {
     for (const n of mlBlockRefs(e)) names.add(n);
   }
   return names;
+}
+
+/** Nesnelerin kullandığı ölçü ve çoklu kılavuz stilleri, bu stillerin yazı stilleri ve blokları (oklar, içerik): tanımlar dosyayla gider */
+function usedStyles(doc, ents) {
+  const md = doc._model || doc, src = md._dimStyles?.tbl || {}, dim = {}, ml = {}, own = serializeMlStyles(md) || {};
+  for (const e of ents) {
+    if (isMLeader(e)) { const n = mlStyleName(e); if (own[n]) ml[n] = own[n]; } else if (e?.styleName && /DIMENSION|LEADER|TOLERANCE/.test(e.type)) { const n = findName(src, e.styleName); if (n) dim[n] = clone(src[n]); }
+  }
+  const view = { blocks: { keys: () => doc.blocks.keys(), values: () => [] }, _dimStyles: { tbl: dim }, items: new Map(ents.map((e, i) => [i, { e }])) };
+  return { dim, ml, text: [...Object.values(dim).map((s) => s.DIMTXSTY), ...Object.values(ml).map((s) => s.tstyle)].filter(Boolean), blocks: [...dimBlockNames(view), ...Object.values(ml).map((s) => s.block).filter(Boolean)] };
 }
 
 /** Tüm çizimde yazılmayacak (kullanılmayan) tanımlar */
@@ -99,9 +112,11 @@ export function wblockNative(doc, o) {
   // bağımlılıklar
   const deps = blockDeps(doc.blocks, topRefs(ents));
   if (o.source === 'block') deps.delete(o.name); // tanımın kendisi dosyanın modelidir
+  const used = usedStyles(doc, [...ents, ...[...deps].flatMap((n) => doc.blocks.get(n).entities || [])]);
+  for (const n of blockDeps(doc.blocks, used.blocks)) if (o.source !== 'block' || n !== o.name) deps.add(n);
   const blocks = [...deps].map((n) => { const b = clone(doc.blocks.get(n)); for (const e of b.entities || []) strip(e); delete b.handle; return b; });
   const all = [...ents, ...blocks.flatMap((b) => b.entities || [])];
-  const layerNames = new Set(['0']), ltNames = new Set(), styleNames = new Set();
+  const layerNames = new Set(['0']), ltNames = new Set(), styleNames = new Set(used.text.map(U));
   const visit = (e) => {
     if (!e || typeof e !== 'object') return;
     layerNames.add(e.layer || '0');
@@ -129,7 +144,8 @@ export function wblockNative(doc, o) {
     blocks, entities: ents, constraints: [], idMap: [], layouts: [], app: 'VoltCAD', saved: new Date().toISOString(), ...(ext ? { docExt: ext } : {}),
   };
   const tbl = stylesOf(doc, all), names = Object.keys(tbl); // r5/tablo
-  if (names.length) native.docExt = { tablestyles: { cur: names[0], tbl } };
+  const more = { ...(names.length ? { tablestyles: { cur: names[0], tbl } } : {}), ...(Object.keys(used.dim).length ? { dimstyle: { v: 1, tbl: used.dim, cur: 'Standard', ovr: {} } } : {}), ...(Object.keys(used.ml).length ? { mleader: used.ml } : {}) };
+  if (Object.keys(more).length) native.docExt = { ...native.docExt, ...more }; // ek açıklama ölçekleri de kalır
   return { native, stats: { entities: ents.length, blocks: blocks.length, layers: layers.length, layouts: 0 } };
 }
 
@@ -142,6 +158,8 @@ export function docFromNative(native, name = 'wblock.dxf') {
   try { d.loadNative(clone(native), name); } finally { registry.nativeHooks = hooks; }
   if (native.docExt?.scalelist) d._scaleList = clone(native.docExt.scalelist.list);
   if (native.docExt?.annoscale) d.annoscale = sanitizeCfg(native.docExt.annoscale, d);
+  if (native.docExt?.dimstyle?.tbl) loadDimStyles(d, clone(native.docExt.dimstyle));
+  if (native.docExt?.mleader) loadMlStyles(d, clone(native.docExt.mleader));
   if (native.docExt?.tablestyles?.tbl) d.tableStyles = clone(native.docExt.tablestyles);
   return d;
 }

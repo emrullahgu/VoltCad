@@ -7,7 +7,7 @@ import { nameOk, wcmatch } from '../ops.js';
 import { tess, newTessPass, I } from '../geometry.js';
 import { attText, attdefList, blockContains, findBlockName, builtDocs } from './core.js';
 import { effectiveBlockName } from '../dxf/effname.js';
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
 const U = (s) => String(s ?? '').toUpperCase();
@@ -112,16 +112,17 @@ export function fileBlockName(file) {
 /**
  * Okunmuş çizimin model alanını tek blok tanımı yapıp o çizimin blok tablosuna koyar (content.js installFrom oradan alır).
  * Taban noktası dosyanın BASE (INSBASE) noktası, birimi dosyanın birimidir. Dosyada aynı adlı blok varsa ad numaralanır.
- * @returns {{error?: string, name?: string}}
+ * @returns {{error?: string, name?: string, ole?: number}}  ole: bloğa alınamayan OLE nesnesi (AutoCAD de eklemez); sayısı bildirilir
  */
 export function wholeAsBlock(src, wanted) {
-  const entities = src.order.map((id) => src.items.get(id)?.e).filter((e) => e && !/^(VIEWPORT|OLE2FRAME|OLEFRAME)$/.test(e.type)).map((e) => { const c = clone(e); delete c._bedit; delete c._bjoin; delete c._bout; return c; });
-  if (!entities.length) return { error: t('Dosyanın model alanı boş') };
+  const all = src.order.map((id) => src.items.get(id)?.e).filter(Boolean), isOle = (e) => /^OLE2?FRAME$/.test(e.type), ole = all.filter(isOle).length;
+  const entities = all.filter((e) => e.type !== 'VIEWPORT' && !isOle(e)).map((e) => { const c = clone(e); delete c._bedit; delete c._bjoin; delete c._bout; return c; });
+  if (!entities.length) return { error: ole ? tn('{n} OLE nesnesi bloğa alınmadı', ole) : t('Dosyanın model alanı boş') };
   let name = wanted;
   for (let i = 1; findBlockName(src, name) != null; i++) name = `${wanted}_${i}`;
   const p = src.header?.INSBASE;
   src.blocks.set(name, { name, basePoint: { x: +p?.x || 0, y: +p?.y || 0, z: +p?.z || 0 }, entities, ...(src.units ? { units: src.units } : {}) });
-  return { name };
+  return { name, ...(ole ? { ole } : {}) };
 }
 
 // ---------------------------------------------------------------- NCOPY

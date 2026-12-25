@@ -3,7 +3,7 @@
 //   dwgExtra(lib, ptr)     aynı ek alanlar LibreDWG belleğinden (DWG; dwg_free'den ÖNCE)
 //   applyExtra(db, map)    ek alanları varlıklara işler ve dönüştürücünün bilinen yanlışlarını düzeltir
 // Ek alanlar: th kalınlık (39) · el kot (SOLID, 2B POLYLINE, HATCH) · dv ATTDEF öntanımlı değeri (1) · sf SPLINE bayrakları (70)
-//   mh MTEXT tanımlı yükseklik (46) · ma çok satırlı öznitelik (2 ATTRIB, 4 ATTDEF) · mc sütun türü (1 sabit, 2 dinamik) · bg dolgu rengi (63 / 421) · oc yazının kendi rengi [62, 420] · bh tarama yollarının sınır nesnesi tutamaçları (330) · ca çoklu kılavuzda 42 yok · v köşe kayıtları [{h, xd?, xdict?}] · se SEQEND kaydı · ps kâğıt uzayında · mv R12 pencere görünümü
+//   mh MTEXT tanımlı yükseklik (46) · ma çok satırlı öznitelik (2 ATTRIB, 4 ATTDEF) · lp öznitelik konum kilidi (280) · mc sütun türü (1 sabit, 2 dinamik) · bg dolgu rengi (63 / 421) · oc yazının kendi rengi [62, 420] · bh tarama yollarının sınır nesnesi tutamaçları (330) · ca çoklu kılavuzda 42 yok · v köşe kayıtları [{h, xd?, xdict?}] · se SEQEND kaydı · ps kâğıt uzayında · mv R12 pencere görünümü
 import { normHandle } from '../dxfident.js';
 import { inPaper, mviewOf } from './paperspace.js';
 
@@ -41,6 +41,14 @@ function mtextFill(r) {
   return aci;
 }
 
+/** Özniteliğin konum kilidi (R2007+): alt sınıfının son 280'i (R2010+'da ilk 280 sürüm numarasıdır). Çok satırlı özniteliğin sonraki alt sınıfındaki 280 başka alandır */
+function lockedAtt(r) {
+  let i = r.findIndex((p) => p[0] === 100 && /^AcDbAttribute(Definition)?$/.test(String(p[1]).trim())), v = 0;
+  if (i < 0) return false;
+  for (i++; i < r.length && r[i][0] !== 100 && r[i][0] !== 101 && r[i][0] < 1000; i++) if (r[i][0] === 280) v = parseInt(r[i][1], 10) || 0;
+  return v === 1;
+}
+
 /** DXF kaydı → ek alanlar ya da null (varsayılan değerler saklanmaz). paper: uzayı 67 grubu belirler (ENTITIES'te, sahipsiz) */
 export function scanExtra(t, r, paper = false) {
   const x = {};
@@ -55,6 +63,7 @@ export function scanExtra(t, r, paper = false) {
   else if (t === 'ATTDEF' || t === 'ATTRIB') { // 101: çok satırlı öznitelik (metni gömülü MTEXT'te)
     const v = t === 'ATTDEF' && first(r, 1); if (v) put('dv', String(v));
     if (r.some((p) => p[0] === 101)) put('ma', t === 'ATTDEF' ? 4 : 2);
+    if (lockedAtt(r)) put('lp', 1);
   }
   else if (t === 'SPLINE') put('sf', parseInt(first(r, 70), 10) || 0);
   else if (t === 'MTEXT') { // 101: R2018+ gömülü nesne (sütunlar; kendi 46'sı sütun yüksekliğidir)
@@ -176,6 +185,7 @@ export function applyExtra(db, map, seq = null) {
     if ((e.type === 'TEXT' || e.type === 'ATTDEF' || e.type === 'ATTRIB') && tx.elevation) for (const p of [tx.startPoint, tx.endPoint]) if (p && p.z == null) p.z = tx.elevation;
     if (e.type === 'ATTDEF' && x.dv != null && isObj(e.text) && e.text.text == null) e.text.text = x.dv;
     if (x.ma && (e.type === 'ATTRIB' || e.type === 'ATTDEF') && !(e.mtextFlag > 1)) e.mtextFlag = x.ma;
+    if (x.lp) e.lockPosition = true;
     if (e.type === 'SPLINE' && x.sf != null) e.flag = x.sf; // dönüştürücünün "splineflags" alanı DXF 70 değildir (R2013: 1 = uydurma yöntemi)
     if (e.type === 'MTEXT' && x.bg) e.backgroundFillColor = x.bg; // ACI 1–255 ya da RGB (rgbFill)
     if (e.type === 'MTEXT' && x.mc) e.columnType = x.mc; // VoltCAD tek sütun yazar: kayıp raporu (src/lossreport.js)

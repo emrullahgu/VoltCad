@@ -7,5 +7,10 @@
     "one": "{n} inserción anidada no modificada: el bloque se contendría a sí mismo",
     "many": "{n} de inserciones anidadas no modificadas: el bloque se contendría a sí mismo",
     "other": "{n} inserciones anidadas no modificadas: el bloque se contendría a sí mismo"
+  },
+  "{n} OLE nesnesi bloğa alınmadı": {
+    "one": "{n} objeto OLE no se incluyó en el bloque",
+    "many": "{n} de objetos OLE no se incluyeron en el bloque",
+    "other": "{n} objetos OLE no se incluyeron en el bloque"
   }
 }

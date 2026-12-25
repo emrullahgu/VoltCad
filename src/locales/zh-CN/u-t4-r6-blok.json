@@ -5,5 +5,8 @@
   "ATTSYNC: öznitelik tanımı olan blok yok": "ATTSYNC：没有带属性定义的块",
   "{n} iç ekleme değiştirilmedi: blok kendisini içerirdi": {
     "other": "{n} 个嵌套插入未更改：块将包含自身"
+  },
+  "{n} OLE nesnesi bloğa alınmadı": {
+    "other": "{n} 个 OLE 对象未包含在块中"
   }
 }

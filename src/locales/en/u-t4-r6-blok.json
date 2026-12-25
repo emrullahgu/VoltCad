@@ -6,5 +6,9 @@
   "{n} iç ekleme değiştirilmedi: blok kendisini içerirdi": {
     "one": "{n} nested insert not changed: the block would contain itself",
     "other": "{n} nested inserts not changed: the block would contain itself"
+  },
+  "{n} OLE nesnesi bloğa alınmadı": {
+    "one": "{n} OLE object was not included in the block",
+    "other": "{n} OLE objects were not included in the block"
   }
 }
