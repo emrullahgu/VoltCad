@@ -82,9 +82,11 @@ export function layoutUnitsOf(doc, layoutName) {
 /**
  * Paftada 1 kâğıt biriminin mm karşılığı (sayfa ayarı; yoksa sınırlardan tahmin). INSUNITS yalnız modeli ilgilendirir.
  * Kayıtlı ayar inç dese de sınırlar 70'ten büyükse pafta mm'dir (dosyada unutulmuş 72 = 0 kodu).
+ * lim: basılacak pencere [x0, y0, x1, y1]. Kayıtlı ayar yokken pafta sınırları güncellenmemişse (ör. 12 × 9) ama içerik mm kâğıt boyundaysa mm.
  */
-export function layoutUnitMm(doc, layoutName) {
-  const u = docPageSetups(doc).current[layoutName]?.units || layoutUnitsOf(doc, layoutName);
+export function layoutUnitMm(doc, layoutName, lim = null) {
+  const stored = docPageSetups(doc).current[layoutName]?.units, u = stored || layoutUnitsOf(doc, layoutName);
+  if (!stored && lim && Math.max(lim[2] - lim[0], lim[3] - lim[1]) >= 200) return 1;
   if (u !== 'in') return 1;
   const L = (doc?.layouts || []).find((x) => x.name === layoutName);
   return L?.min && L?.max && Math.max(L.max.x - L.min.x, L.max.y - L.min.y) > 70 ? 1 : 25.4;

@@ -10,6 +10,9 @@ registerAction('sample', () => { openSamples(); });
 registerCommand(['TUR', 'TOUR'], 'tour');
 registerAction('tour', () => { startTour(); });
 
+/** Karttaki düğmede Enter / Boşluk yalnız düğmeyi çalıştırır: pencere dinleyicisi son komutu yinelemesin, Boşluk'u kaydırmaya çevirmesin */
+const ownKeys = (el) => { el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); }); return el; };
+
 let loading = false;
 /** Örneği üretir ve kaydedilmemiş yeni çizim olarak açar (Kaydet dosya adı sorar) */
 export async function openSample(id) {
@@ -63,7 +66,7 @@ export function stopTour() {
 export function startTour(H = getHost()) {
   stopTour();
   const { h } = H, wrap = document.getElementById('canvasWrap') || document.body;
-  const card = h('div', { class: 'vc-tour', role: 'region', 'aria-label': t('Hızlı tur') });
+  const card = ownKeys(h('div', { class: 'vc-tour', role: 'region', 'aria-label': t('Hızlı tur') }));
   tour = { steps: tourSteps(), i: 0, card, timer: null, mark: null, snap: null };
   card.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); stopTour(); } });
   for (const ev of ['pointerdown', 'wheel', 'dblclick', 'contextmenu']) card.addEventListener(ev, (e) => e.stopPropagation());
@@ -124,8 +127,8 @@ registerInit((H) => {
   document.head?.append(s);
   if (!card) return;
   const link = (label, fn) => h('button', { class: 'link', type: 'button', onclick: fn }, label);
-  card.append(h('div', { class: 'section-title' }, t('Örnek çizimler')), h('div', { class: 'vc-samples' }, ...sampleButtons(h)),
-    h('div', { class: 'vc-start-links' }, link(t('Hızlı tur'), () => startTour(H)), link(t('AutoCAD\'den gelenler'), () => H.app.openHelp?.('acad')), link(t('Yardım (F1)'), () => H.app.openHelp?.())));
+  card.append(h('div', { class: 'section-title' }, t('Örnek çizimler')), ownKeys(h('div', { class: 'vc-samples' }, ...sampleButtons(h))),
+    ownKeys(h('div', { class: 'vc-start-links' }, link(t('Hızlı tur'), () => startTour(H)), link(t('AutoCAD\'den gelenler'), () => H.app.openHelp?.('acad')), link(t('Yardım (F1)'), () => H.app.openHelp?.()))));
   let tries = 0;
   const offer = () => {
     if (tour || get()) return;

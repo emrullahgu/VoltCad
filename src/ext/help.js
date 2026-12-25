@@ -53,7 +53,7 @@ export function openHelp(tab = 'start') {
         h('div', { class: 'vc-help-links' }, ...x.cmds.filter(known).map((c) => h('button', { class: 'btn small', type: 'button', onclick: run(c) }, c)))]),
       keys: () => {
         const list = h('div', {});
-        const q = h('input', { type: 'search', placeholder: t('Kısayol ya da komut ara…'), 'aria-label': t('Kısayol ara'), oninput: () => fill() });
+        const q = h('input', { type: 'search', placeholder: t('Kısayol ya da komut ara…'), 'aria-label': t('Kısayol ara'), oninput: () => fill(), onkeydown: (e) => { if (e.key === 'Enter') e.preventDefault(); } }); // tek alanlı form: Enter pencereyi kapatmasın
         const keys = shortcutRows(shortcutApi.list(), cuiState(), (b) => (b.itemId ? shortcutApi.itemText(b.itemId) : b.macro || '')), al = aliasRows(known);
         const fill = () => {
           const a = filterRows(keys, q.value), b = filterRows(al, q.value);
