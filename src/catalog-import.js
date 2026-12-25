@@ -393,7 +393,7 @@ export function unzipXlsx(bytes) {
  * Biçimlendirme, formül (yalnız önbellek değeri okunur) ve tarih biçimi yorumlanmaz; percentScale: true iken yüzde
  * biçimli sayısal hücreler 100 ile çarpılır (gösterilen değer: 0,05 → 5).
  * @param {Uint8Array|ArrayBuffer} bytes
- * @param {{sheet?: number|string, percentScale?: boolean, files?: object}} o  files: unzipXlsx() sonucu (birden çok sayfa
+ * @param {{sheet?: number|string, percentScale?: boolean, errorText?: boolean, files?: object}} o  errorText: hata hücresi boş yerine metniyle (#DIV/0!) okunur; files: unzipXlsx() sonucu (birden çok sayfa
  *   okunurken arşiv bir kez açılır; bytes yok sayılır)
  * @returns {{sheets: string[], sheet: string, rows: (string|number)[][]}}
  */
@@ -444,7 +444,7 @@ export function readXlsx(bytes, o = {}) {
       else if (t === 'inlineStr') val = siText(kid(c, 'is'));
       else if (t === 'str') val = decodeXlsxText(txt(v));
       else if (t === 'b') val = txt(v) === '1' ? 'TRUE' : txt(v) ? 'FALSE' : '';
-      else if (t === 'e') val = '';
+      else if (t === 'e') val = o.errorText ? txt(v).trim() : '';
       else { const s = txt(v); val = s === '' ? '' : Number.isFinite(+s) ? +s : s; }
       if (pctXf && typeof val === 'number' && pctXf.has(+(c.attrs.s || 0))) val = Math.round(val * 100 * 1e9) / 1e9;
       if (ci > cells.length && (st.pad += ci - cells.length) > XLSX_BUDGET.pad) throw tooBig();

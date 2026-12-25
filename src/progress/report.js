@@ -21,22 +21,23 @@ const fq = (v) => (+v || 0).toLocaleString(numLocale(getOutLang()), { maximumFra
  */
 export function writeProgressSection(D, st, res, idx, o = {}) {
   const lv = o.level ?? 1;
-  const cur = st.contract.currency;
   const P = res.q[idx], I = res.icmal[idx];
+  const K = P?.contract || { total: contractTotal(st.contract), currency: st.contract.currency, frozenAt: st.contract.frozenAt, n: st.contract.items.length };
+  const cur = K.currency;
   const m = st.meta || {};
   D.heading(P ? tOut('{no} No\'lu hak ediş', { no: P.p.no }) : tOut('Hak ediş'), lv);
   D.kv([
     ...(m.project ? [[tOut('İş / proje'), m.project]] : []), ...(m.contractNo ? [[tOut('Sözleşme no'), m.contractNo]] : []),
     ...(m.employer ? [[tOut('İşveren'), m.employer]] : []), ...(m.contractor ? [[tOut('Yüklenici'), m.contractor]] : []),
-    [tOut('Sözleşme bedeli'), tOut('{contract} {cur} ({items} kalem, dondurulma {frozenAt})', { contract: fm(contractTotal(st.contract)), cur, items: st.contract.items.length, frozenAt: dateOut(st.contract.frozenAt) || '—' })],
+    [tOut('Sözleşme bedeli'), K.total == null ? '—' : tOut('{contract} {cur} ({items} kalem, dondurulma {frozenAt})', { contract: fm(K.total), cur, items: K.n, frozenAt: dateOut(K.frozenAt) || '—' })],
     ...(P ? [[tOut('Dönem'), `${P.p.start ? dateOut(P.p.start) + ' – ' : ''}${dateOut(P.p.date) || '—'}${P.p.locked ? tOut(' (onaylı)') : tOut(' (taslak)')}`]] : []),
   ], 8.5, 40);
   if (!P) { D.para(tOut('Hak ediş dönemi tanımlanmamış.'), 9); return; }
   if (o.full !== false) {
     D.heading(tOut('Yapılan işler (sözleşme fiyatlarıyla)'), lv + 1);
     const rows = st.contract.items.map((it) => {
-      const x = P.items.get(it.id);
-      return [it.poz || it.no, it.desc, `${fq(it.qty)} ${unitLabelOut(it.unit)}`, fm(it.price, 4), fq(x.prev), fq(x.now), fq(x.cum), fm(x.amtNow), fm(x.amtCum), x.pct == null ? '' : pctOut(f1(x.pct))];
+      const x = P.items.get(it.id), v = x.it;
+      return [v.poz || it.no, v.desc, v.qty == null ? '—' : `${fq(v.qty)} ${unitLabelOut(v.unit)}`, v.price == null ? '—' : fm(v.price, 4), fq(x.prev), fq(x.now), fq(x.cum), fm(x.amtNow), fm(x.amtCum), x.pct == null ? '' : pctOut(f1(x.pct))];
     }).filter((r, k) => { const x = P.items.get(st.contract.items[k].id); return x.cum || x.prev || o.allItems; });
     rows.push({ cells: ['', tOut('Toplam'), '', '', '', '', '', fm(P.work.now), fm(P.work.cum), ''], bold: true });
     D.table([{ t: tOut('Poz'), w: 12 }, { t: tOut('Tanım'), w: 34 }, { t: tOut('Sözl. miktar'), w: 13, align: 'right' }, { t: tOut('B. fiyat'), w: 11, align: 'right' }, { t: tOut('Önceki'), w: 10, align: 'right' },
@@ -52,7 +53,7 @@ export function writeProgressSection(D, st, res, idx, o = {}) {
   const warns = [...new Set(I.warnings)];
   if (warns.length) { D.heading(tOut('Uyarılar'), lv + 1); for (const w of warns) D.para(`• ${toOut(w)}`, 7.8, { color: '0.6 0.2 0.1', gap: 0.3 }); }
   if (st.template.fictional) D.para(tOut('UYARI: KURGUSAL örnek şablon kullanılıyor — kesinti ve fiyat farkı oranları gerçek değildir.'), 8.5, { bold: true, color: '0.7 0.1 0.1' });
-  if (o.diff?.d) writeDiffSection(D, o.diff, cur, lv + 1);
+  if (o.diff?.d) writeDiffSection(D, o.diff, st.contract.currency, lv + 1);
 }
 
 /** Metraj farkı tablosu */

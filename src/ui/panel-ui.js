@@ -120,7 +120,7 @@ export function boqDialog() {
     let grp = null;
     for (const r of b.rows) {
       if (r.grp !== grp) { grp = r.grp; body.append(h('tr', {}, h('th', { colspan: '4', style: 'text-align:left' }, grp))); }
-      body.append(h('tr', {}, h('td', {}, r.item), h('td', { class: 'n' }, r.qty.toLocaleString(numLocale(), { maximumFractionDigits: 1 })), h('td', {}, r.unit), h('td', { class: 'muted' }, r.note || '')));
+      body.append(h('tr', {}, h('td', {}, r.item), h('td', { class: 'n' }, r.qty.toLocaleString(numLocale(), { maximumFractionDigits: 3 })), h('td', {}, r.unit), h('td', { class: 'muted' }, r.note || '')));
     }
     f.append(h('h2', {}, t('Metraj / keşif özeti')),
       h('p', { class: 'muted' }, tn('{n} pano ({names}) ve çizimdeki bloklar', C.project.list.length, { names: C.project.list.map((p) => p.name).join(', ') })),

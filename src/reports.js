@@ -394,11 +394,11 @@ function revisionRows(ctx) {
  */
 export const SOURCES = {
   devices: {
-    label: 'Cihaz listesi (DT)', rows: deviceRows,
+    label: t('Cihaz listesi (DT)'), rows: deviceRows,
     fields: [['full', t('Tam tanımlayıcı')], ['dt', t('DT')], ['fn', t('İşlev (=)')], ['loc', t('Konum (+)')], ['cls', t('Sınıf')], ['clsName', t('Sınıf adı')], ['block', tc('rapor alanı', 'Sembol')], ['page', t('Sayfa')], ['address', t('Sayfa/ızgara')], ['catalogId', t('Katalog kimliği')], ['description', t('Açıklama')], ['maker', t('Üretici')], ['orderNo', t('Sipariş no')], ['kindLabel', t('Tür')]],
   },
   bom: {
-    label: 'Malzeme listesi (katalog + DT)', rows: bomRows,
+    label: t('Malzeme listesi (katalog + DT)'), rows: bomRows,
     fields: [['catalogId', t('Katalog kimliği')], ['description', t('Açıklama')], ['maker', t('Üretici')], ['orderNo', t('Sipariş no')], ['kindLabel', t('Tür')], ['qty', t('Miktar')], ['unit', t('Birim')], ['tags', t('Tanımlayıcılar')], ['origin', t('Veri kaynağı')]],
   },
   pages: {

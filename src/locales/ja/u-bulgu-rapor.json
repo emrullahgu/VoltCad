@@ -1,0 +1,13 @@
+{
+  "{no} No'lu hak ediş: para birimi önceki dönemden farklı ({a} → {b}) — kümülatif tutarlar farklı para birimlerini toplar": "出来高払いNo. {no}: 通貨が前の期間と異なります（{a} → {b}）— 累計金額は異なる通貨を合算しています",
+  "Rapor seçilmedi — RAPORLAR penceresinde en az bir rapor işaretleyin": "レポートが選択されていません — RAPORLAR ウィンドウで 1 つ以上のレポートにチェックを入れてください",
+  "rapor seçilmedi (RAPORLAR)": "レポート未選択（RAPORLAR）",
+  "{n} damar": {
+    "other": "{n} 心"
+  },
+  "{cable}: damarlar belirlenemedi (tip \"{type}\")": "{cable}: 心線を特定できませんでした（形式「{type}」）",
+  "Malzeme listesi (katalog + DT)": "部品表（カタログ + DT）",
+  "Rapor sorgusu": "レポート クエリ",
+  "{no} No'lu — {date}": "No. {no} — {date}",
+  "tarihsiz": "日付なし"
+}

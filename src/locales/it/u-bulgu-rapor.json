@@ -1,0 +1,15 @@
+{
+  "{no} No'lu hak ediş: para birimi önceki dönemden farklı ({a} → {b}) — kümülatif tutarlar farklı para birimlerini toplar": "Stato di avanzamento n. {no}: la valuta è diversa da quella del periodo precedente ({a} → {b}) — gli importi cumulati sommano valute diverse",
+  "Rapor seçilmedi — RAPORLAR penceresinde en az bir rapor işaretleyin": "Nessun report selezionato — spuntare almeno un report nella finestra RAPORLAR",
+  "rapor seçilmedi (RAPORLAR)": "nessun report selezionato (RAPORLAR)",
+  "{n} damar": {
+    "one": "{n} anima",
+    "many": "{n} anime",
+    "other": "{n} anime"
+  },
+  "{cable}: damarlar belirlenemedi (tip \"{type}\")": "{cable}: impossibile determinare le anime (tipo \"{type}\")",
+  "Malzeme listesi (katalog + DT)": "Distinta materiali (catalogo + DT)",
+  "Rapor sorgusu": "Query del report",
+  "{no} No'lu — {date}": "N. {no} — {date}",
+  "tarihsiz": "senza data"
+}

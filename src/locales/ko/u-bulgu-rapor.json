@@ -1,0 +1,13 @@
+{
+  "{no} No'lu hak ediş: para birimi önceki dönemden farklı ({a} → {b}) — kümülatif tutarlar farklı para birimlerini toplar": "제{no}회 기성: 통화가 이전 기간과 다릅니다({a} → {b}) — 누계 금액에 서로 다른 통화가 합산됩니다",
+  "Rapor seçilmedi — RAPORLAR penceresinde en az bir rapor işaretleyin": "선택된 보고서가 없습니다 — RAPORLAR 창에서 보고서를 하나 이상 선택하세요",
+  "rapor seçilmedi (RAPORLAR)": "선택된 보고서 없음(RAPORLAR)",
+  "{n} damar": {
+    "other": "{n}심"
+  },
+  "{cable}: damarlar belirlenemedi (tip \"{type}\")": "{cable}: 심선을 결정할 수 없음(형식 \"{type}\")",
+  "Malzeme listesi (katalog + DT)": "자재 목록(카탈로그 + DT)",
+  "Rapor sorgusu": "보고서 쿼리",
+  "{no} No'lu — {date}": "제{no}회 — {date}",
+  "tarihsiz": "날짜 없음"
+}

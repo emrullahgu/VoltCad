@@ -394,7 +394,7 @@ export function reportSource(rep) {
     let allNum = rows.length > 0, any = false;
     for (const x of rows) { const v = fieldValue(x.r, c.field); if (v == null || v === '') continue; any = true; if (typeof v !== 'number') { allNum = false; break; } }
     const num = allNum && any;
-    return { key: `f${i}:${c.field}`, label: c.title || c.field, xh: c.title || c.field, unit: c.unit || '', type: num ? 'num' : 'text', readOnly: true, nullable: true, width: Math.max(60, Math.min(320, (c.w || 20) * 5)), get: (x) => { const v = fieldValue(x.r, c.field); return num ? v : v == null ? '' : typeof v === 'boolean' ? (v ? t('evet') : t('hayır')) : String(v); } };
+    return { key: `f${i}:${c.field}`, label: c.header || c.field, xh: c.header || c.field, unit: c.unit || '', type: num ? 'num' : 'text', readOnly: true, nullable: true, width: Math.max(60, Math.min(320, (c.w || 20) * 5)), get: (x) => { const v = fieldValue(x.r, c.field); return num ? v : v == null ? '' : typeof v === 'boolean' ? (v ? t('evet') : t('hayır')) : String(v); } };
   });
   return { kind: 'report', key: `report:${rep?.form?.id || ''}`, label: t('Rapor sorgusu — {name}', { name: rep?.form?.name || '' }), columns, rows, match: [], editable: false, note: (rep?.notes || []).join(' · ') };
 }

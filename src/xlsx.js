@@ -10,6 +10,7 @@
 // Okuma: src/catalog-import.js readXlsx (paylaşılan dizgiler + sayfa XML'i; biçim/formül yorumlanmaz) — burada tüm sayfalar.
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { readXlsx, unzipXlsx } from './catalog-import.js';
+import { detectDelimiter } from './prices.js';
 import { t, tOut, isRtl, getOutLang } from './i18n.js';
 import { csvCell, csvSep, csvUnguard, csvGuard, csvGuardData } from './csvout.js';
 
@@ -185,13 +186,14 @@ export function autoWidths(rows, max = 60) {
 /**
  * Çalışma kitabının tüm sayfaları (basit tablolar: paylaşılan dizgiler + sayfa XML'i). Biçim ve formül yorumlanmaz;
  * formüllü hücrede önbellek değeri okunur. o.percentScale: yüzde biçimli sayısal hücreler gösterilen değere (×100) çevrilir.
+ * o.errorText: hata hücresi boş yerine metniyle (#DIV/0!) okunur; yalnız hatadan oluşan satır da kalır.
  * @returns {{sheets: {name: string, rows: (string|number)[][]}[]}}
  */
 export function readWorkbook(bytes, o = {}) {
   const files = unzipXlsx(bytes); // arşiv bir kez (sınırlı) açılır, tüm sayfalarda yeniden kullanılır
-  const first = readXlsx(null, { sheet: 0, percentScale: !!o.percentScale, files });
+  const first = readXlsx(null, { sheet: 0, percentScale: !!o.percentScale, errorText: !!o.errorText, files });
   const out = [{ name: first.sheet, rows: first.rows }];
-  for (let i = 1; i < first.sheets.length; i++) { const s = readXlsx(null, { sheet: i, percentScale: !!o.percentScale, files }); out.push({ name: s.sheet, rows: s.rows }); }
+  for (let i = 1; i < first.sheets.length; i++) { const s = readXlsx(null, { sheet: i, percentScale: !!o.percentScale, errorText: !!o.errorText, files }); out.push({ name: s.sheet, rows: s.rows }); }
   return { sheets: out };
 }
 
@@ -209,13 +211,11 @@ export function toCsv(rows, { sep = csvSep(), dec = sep === ';' ? ',' : '.', bom
   return (bom ? '﻿' : '') + (rows || []).map((r) => (r || []).map((v) => cellOut(v, sep, dec, guard === 'data' ? csvGuardData : csvGuard)).join(sep)).join(eol);
 }
 
-/** CSV metni → satırlar (tırnaklı alanlar, kaçışlı tırnak, CRLF). sep verilmezse ilk satırdan ; , ya da sekme seçilir */
+/** CSV metni → satırlar (tırnaklı alanlar, kaçışlı tırnak, CRLF). sep verilmezse ilk kayıtlardan ; , ya da sekme seçilir */
 export function parseCsv(text, sep = null) {
   let s = String(text ?? '').replace(/^﻿/, '');
   if (!sep) {
-    const line = s.split(/\r\n|\r|\n/, 1)[0] || '';
-    const cnt = (ch) => line.split(ch).length - 1;
-    sep = [';', '\t', ','].reduce((best, ch) => (cnt(ch) > cnt(best) ? ch : best), ';');
+    sep = detectDelimiter(s, [';', '\t', ',']);
   }
   const rows = [];
   let row = [], cell = '', q = false;
