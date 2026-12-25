@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cizim } from './_senaryo.js';
 import { hatchNetArea } from '../src/hatchgeom.js';
-import { stripPaths } from '../src/hatchassoc.js';
+import { stripPaths, findRegionAt } from '../src/hatchassoc.js';
+import { boundaryPaths } from '../src/ext/hatch3.js';
 import { fieldsFor, currentHatchSettings } from '../src/ext/hatch2.js';
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} ≠ ${b}`);
@@ -77,4 +78,18 @@ test('yay yolunda tek yana hizalı şerit aynadan sonra yine yayın iç yanında
   const A = Math.PI * (100 - 64) / 4; near(area(c.last('HATCH')), A, 0.05);
   c.go('MIRROR', 'ALL', '', '0,0', '0,1', '_Yes');
   near(area(c.last('HATCH')), A, 0.05); assert.ok(box(c.last('HATCH'))[0] >= -10.001);
+});
+
+test('kutusu ve alanı aynı ama kendisi başka sınır ayıklanmaz: seçili üçgen + karşı üçgenin iç noktası', () => {
+  const c = cizim(); c.go('PL', '0,0', '10,0', '0,10', 'C', 'PL', '10,10', '10,0', '0,10', 'C'); c.ed.sel.add(c.doc.order[0]);
+  c.go('-HATCH', '_Properties', '_Solid', '8,8', '');
+  assert.equal(c.last('HATCH').boundaryPaths.length, 2); near(area(c.last('HATCH')), 100); // 50 + 50
+  const s = cizim(); s.go('PL', '0,0', '10,0', '0,10', 'C', 'PL', '10,10', '10,0', '0,10', 'C', 'C', '50,0', '3'); // HATCHSETBOUNDARY aynı ayıklamayı kullanır
+  s.go('-HATCH', '_Properties', '_Solid', '50,0', ''); s.ed.sel.clear(); s.ed.sel.add(s.doc.order.find((id) => s.doc.items.get(id).e.type === 'HATCH'));
+  s.go('HATCHSETBOUNDARY', [0, 4], [8, 8], ''); near(area(s.last('HATCH')), 100);
+});
+
+test('önizleme sonuçla aynıdır: seçili sınır + aynı sınırın iç noktası tek halka gösterir', () => {
+  const c = cizim(); c.go('REC', '0,0', '10,10'); const g = findRegionAt(c.doc, 5, 5, { nested: true });
+  assert.equal(boundaryPaths(c.doc, [c.doc.order[0]], [g]).length, 1);
 });
