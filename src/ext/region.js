@@ -261,9 +261,23 @@ registerCommand(['SUBTRACT', 'SU', 'FARK', 'CIKAR', 'ÇIKAR'], 'regsubtract');
 registerCommand(['INTERSECT', 'IN', 'KESISIM', 'KESİŞİM'], 'regintersect');
 registerCommand(['MASSPROP', 'KUTLEOZ', 'KÜTLEÖZ'], 'massprop');
 
+/**
+ * Bölge komutunun sonucu seçili bırakılır (MASSPROP, TAŞI …) ama kullanıcının seçimi değildir: ardından çalışan FARK bütün
+ * sonuçları "çıkarılacağı bölge" saymaz, AutoCAD gibi önce onları sorar. Kullanıcı seçimi değiştirirse ön seçimdir.
+ */
+let autoSel = null;
+const markAuto = (ed) => { autoSel = { doc: ed.doc, ids: [...ed.sel] }; };
+const isAuto = (ed) => autoSel?.doc === ed.doc && autoSel.ids.length === ed.sel.size && autoSel.ids.every((id) => ed.sel.has(id));
+/** Seçimi baştan sorar (null: vazgeçildi) */
+async function reselect(ed, text) {
+  ed.sel.clear(); ed.selectionChanged();
+  return ed.askSelection ? ed.askSelection(text) : null;
+}
+
 const done = (ed, r, selId = null) => {
   ed.sel.clear();
   if (selId != null && ed.doc.items.has(selId)) ed.sel.add(selId);
+  markAuto(ed);
   ed.selectionChanged();
   ed.app.message(r.msg, !r.ok);
 };
@@ -272,15 +286,28 @@ registerAction('region', (ed) => {
   const r = regionCommand(ed.doc, [...ed.sel]);
   ed.sel.clear();
   for (const id of r.ids) ed.sel.add(id);
+  markAuto(ed);
   ed.selectionChanged();
   ed.app.message(r.msg, !r.ok);
 }, { needsSel: true });
 
-registerAction('regunion', (ed) => { const r = unionCommand(ed.doc, [...ed.sel]); done(ed, r, r.id); }, { needsSel: true });
-registerAction('regintersect', (ed) => { const r = intersectCommand(ed.doc, [...ed.sel]); done(ed, r, r.id); }, { needsSel: true });
+/** Birleşim / kesişim: önceki komutun tek sonucu seçiliyse iki bölge yoktur, seçim sorulur */
+const combine = (fn, ask) => async (ed) => {
+  let ids = [...ed.sel];
+  if (ids.length < 2 && isAuto(ed)) { ids = await reselect(ed, ask()); if (!ids) return; }
+  const r = fn(ed.doc, ids);
+  done(ed, r, r.id);
+};
+registerAction('regunion', combine(unionCommand, () => t('BİRLEŞİM — Birleştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)')), { needsSel: true });
+registerAction('regintersect', combine(intersectCommand, () => t('KESİŞİM — Kesiştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)')), { needsSel: true });
 
 registerAction('regsubtract', async (ed) => {
-  const from = regionIds(ed.doc, [...ed.sel]);
+  let base = [...ed.sel];
+  if (isAuto(ed)) {
+    base = await reselect(ed, t('FARK — Önce çıkarılacağı (kalacak) bölgeleri seçin, ardından Enter (Esc: iptal)'));
+    if (!base) { ed.app.message(t('FARK iptal edildi')); return; }
+  }
+  const from = regionIds(ed.doc, base);
   if (!from.length) { done(ed, { ok: false, msg: t('FARK: önce çıkarılacağı bölgeleri seçin (seçimde bölge yok)') }); return; }
   ed.sel.clear(); ed.selectionChanged();
   const sub = ed.askSelection ? await ed.askSelection(tn('FARK — {n} bölgeden çıkarılacak bölgeleri seçin, ardından Enter (Esc: iptal)', from.length)) : null;

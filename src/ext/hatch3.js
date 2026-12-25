@@ -188,6 +188,7 @@ export function hatchTool(ed, { dialog = true, keep = null } = {}) { // dialog f
   const tool = {
     picking: true, // r6: iç nokta yakalanmaz
     prompt: '',
+    refresh, // T / AS / AD seçenekleri istemi baştan kurar (eski ipucu metni kalmaz)
     onPoint(p) {
       if (phase) return;
       clearHover();

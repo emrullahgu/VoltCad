@@ -1,0 +1,12 @@
+{
+  "{n} tarama parçalanamadı: desen çok sık (en çok 200.000 parça); desen ölçeğini HATCHEDIT ile büyütün": {
+    "other": "{n} 個のハッチングは分解されませんでした: パターンが細かすぎます（最大 200,000 個）。HATCHEDIT でパターンの尺度を大きくしてください"
+  },
+  "{n} dinamik blok örneğinin parametresi değiştirilmiş: değiştirilmedi": {
+    "other": "{n} 個のダイナミック ブロック参照はパラメータが変更されているため、置き換えられませんでした"
+  },
+  "FARK — Önce çıkarılacağı (kalacak) bölgeleri seçin, ardından Enter (Esc: iptal)": "差（SUBTRACT）— 先に差し引かれる領域（残す領域）を選択し、Enter を押してください（Esc: キャンセル）",
+  "BİRLEŞİM — Birleştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "和（UNION）— 結合する領域を選択し、Enter を押してください（Esc: キャンセル）",
+  "KESİŞİM — Kesiştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "交差（INTERSECT）— 交差させる領域を選択し、Enter を押してください（Esc: キャンセル）",
+  "⚠ Adlandırılmış görünüm alanı desteklenmiyor (\"{n}\") — onun yerine ekran ya da tümü yazdırılır.": "⚠ 名前の付いたビューの印刷領域には対応していません（「{n}」）— 代わりに画面表示またはオブジェクト範囲を印刷します。"
+}

@@ -8,6 +8,7 @@ import { prompt, promptTool } from '../prompt.js';
 import { askObjects, D2R } from '../commands/util.js';
 import { explodePlan } from '../commands/explode.js';
 import { translate } from '../geometry.js';
+import { effectiveBlockName } from '../dxf/effname.js';
 import { transformEntity } from '../document.js';
 import { setColor } from '../props/common.js';
 import { commitBlocks, findBlockName, userBlocks, allocId } from '../block/core.js';
@@ -106,7 +107,8 @@ registerTool('blockreplace', (ed) => promptTool(ed, { start(tl) {
       const p = planReplace(md, from, to, ids ? { doc: ed.doc, ids } : {});
       if (p.error) { ed.finishTool(); msg(ed, p.error, true); return; }
       if (p.locked) msg(ed, tn('{n} ekleme kilitli katmanda: değiştirilmedi', p.locked), true);
-      if (!p.n) { ed.finishTool(p.locked ? null : t('"{name}" bloğunun değiştirilecek eklemesi yok', { name: from })); return; }
+      if (p.dyn) msg(ed, tn('{n} dinamik blok örneğinin parametresi değiştirilmiş: değiştirilmedi', p.dyn), true);
+      if (!p.n) { ed.finishTool(p.locked || p.dyn ? null : t('"{name}" bloğunun değiştirilecek eklemesi yok', { name: from })); return; }
       applyReplace(ed, p, t('Blok değiştir: {from} → {to}', { from, to }));
       ed.finishTool(tn('{n} ekleme değiştirildi: {from} → {to}', p.n, { from, to }));
     };
@@ -148,7 +150,7 @@ registerTool('xplode', (ed) => promptTool(ed, { start(tl) {
     ed.finishTool(t('{n} nesne parçalandı → {length} nesne', { n: done.length, length: out.length }) + (bad ? '; ' + tn('{n} nesne parçalanamadı', bad) : ''));
   };
   const ids = [...ed.sel].filter((id) => layerFree(ed.doc.items.get(id), ed)); // needsSel: seçim komuttan önce ya da Editor.run ile
-  if (!ids.length) { ed.finishTool(); return; }
+  if (!ids.length) { const n = ed.sel.size; ed.finishTool(); msg(ed, tn('{n} nesne kilitli katmanda', n), true); return; }
   const all = () => ask(t('Parçalama seçeneğini girin'), (o) => finish(ids, () => o));
   if (ids.length === 1) { all(); return; }
   kw(ed, tl, title, tn('{n} nesne seçildi. Seçenek girin', ids.length), XPG, 'all', (g) => {
@@ -209,6 +211,7 @@ registerTool('ncopy', (ed) => {
 });
 
 // ---------------------------------------------------------------- -ATTEDIT, GATTE
+const lockedNote = (ed, list) => { const n = new Set(list.map((x) => x.doc.items.get(x.id))).size; if (n) msg(ed, tn('{n} ekleme kilitli katmanda: değiştirilmedi', n), true); };
 const total = (per) => [...per.values()].reduce((s, c) => s + c.length, 0);
 function commitEdit(ed, per, label) { if (total(per)) { commitAcross(ed.doc, per, label); refresh(ed); } return total(per); }
 registerCommand(['-ATTEDIT', '-OZNDUZENLE', '-ÖZNDÜZENLE'], '-attedit');
@@ -220,7 +223,8 @@ registerTool('-attedit', (ed) => promptTool(ed, { start(tl) {
   const global = () => kw(ed, tl, title, t('Yalnız ekranda seçilen öznitelikler mi değişsin?'), YN, 'yes', (vis) => specs((f) => {
     const run = (hits) => strings((from, to) => { const n = commitEdit(ed, editMatched(hits, replaceText(from, to)), t('Öznitelikleri toplu düzenle')); ed.finishTool(tn('{n} eklemenin öznitelikleri değişti', n)); });
     if (vis === 'yes') { select(f, run); return; }
-    const hits = matchAttribs([ed.doc, ...spacesWith(md, hasAtt).filter((d) => d !== ed.doc)], f); // model + bütün paftalar
+    const locked = [], hits = matchAttribs([ed.doc, ...spacesWith(md, hasAtt).filter((d) => d !== ed.doc)], { ...f, locked }); // model + bütün paftalar
+    lockedNote(ed, locked);
     if (!hits.length) { ed.finishTool(); msg(ed, t('Koşula uyan öznitelik yok'), true); return; }
     msg(ed, tn('{n} öznitelik seçildi', hits.length)); run(hits);
   }));
@@ -259,18 +263,20 @@ registerTool('gatte', (ed) => promptTool(ed, { start(tl) {
       if (!T) { msg(ed, t('Etiket bulunamadı: {tag}', { tag: s }), true); return; }
       str(ed, tl, title, t('Yeni öznitelik değerini girin'), '', (v) => {
         const run = (hits) => ed.finishTool(tn('{n} eklemenin özniteliği güncellendi', commitEdit(ed, editMatched(hits, setText(v)), t('Toplu öznitelik: {tag}', { tag: T }))));
-        const is = (e) => e?.type === 'INSERT' && e.name === name, pick = (docs, ids) => matchAttribs(docs, { ids }).filter((x) => is(x.doc.items.get(x.id).e) && x.tag.toUpperCase() === T.toUpperCase());
+        const is = (e) => e?.type === 'INSERT' && effectiveBlockName(md, e.name) === name, mine = (x) => is(x.doc.items.get(x.id).e) && x.tag.toUpperCase() === T.toUpperCase(); // dinamik örnek (*U…) kaynak bloğun eklemesidir
+        const locked = [], pick = (docs, ids) => matchAttribs(docs, ids ? { ids } : { locked }).filter(mine);
         const all = pick([ed.doc, ...spacesWith(md, is).filter((d) => d !== ed.doc)]);
+        lockedNote(ed, locked.filter(mine));
         kw(ed, tl, title, tn('{n} ekleme bulundu. Hepsi değişsin mi?', all.length), YN, 'yes', (y) => (y === 'yes' ? run(all) : askObjects(ed, tl, { title, filter: (it) => is(it?.e), onDone: (ids) => (ids.length ? run(pick([ed.doc], ids)) : ed.finishTool()) })));
       });
     };
     if (tags.length === 1) tag(tags[0]); else str(ed, tl, title, t('Etiketi girin ({tags})', { tags: tags.join(', ') }), tags[0], tag);
   };
   const pre = [...ed.sel].map((id) => ed.doc.items.get(id)?.e).find((e) => e?.type === 'INSERT' && e.attribs?.length);
-  if (pre) { go(pre.name); return; }
+  if (pre) { go(effectiveBlockName(md, pre.name)); return; }
   const BN = [{ key: 'Block', tr: 'Blok adı', en: 'Block name' }];
   prompt(ed, tl, t('Öznitelikli bloğu seçin'), { title, keywords: BN, onKeyword: () => str(ed, tl, title, t('Blok adını girin'), null, (s) => { const n = findBlockName(md, s.trim()); if (n == null) { msg(ed, t('Blok yok: {name}', { name: s }), true); return; } go(n); }),
-    onPoint: (p) => { const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e?.type === 'INSERT' && !!it.e.attribs?.length); if (id == null) { msg(ed, t('Bu noktada uygun blok eklemesi yok')); return; } go(ed.doc.items.get(id).e.name); } });
+    onPoint: (p) => { const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e?.type === 'INSERT' && !!it.e.attribs?.length); if (id == null) { msg(ed, t('Bu noktada uygun blok eklemesi yok')); return; } go(effectiveBlockName(md, ed.doc.items.get(id).e.name)); } });
 } }));
 
 // ---------------------------------------------------------------- -WBLOCK

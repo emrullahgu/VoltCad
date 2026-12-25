@@ -1,6 +1,7 @@
 // DXF 2004 (AC1018) yazıcı — MTEXT, LWPOLYLINE, HATCH, SPLINE, ELLIPSE, çizgi kalınlığı, gerçek renk korunur.
 // İskelet (tablolar, sözlükler, yerleşimler) ezdxf ile üretilmiş şablondan gelir; bu modül kayıtları ve varlıkları ekler.
 // Ölçü (DIMENSION), MLEADER, TABLE, LEADER blok/ilkel geometri olarak patlatılarak yazılır.
+import { pushAll, insertAll } from './dxf/pushall.js';
 import { beziersOf, splineOf } from './joincurves.js';
 import { wipeoutDxfWriter, wipeoutDxfFinalizer } from './wipeout.js';
 import { polyWidths } from './dxf/polywidth.js';
@@ -48,9 +49,6 @@ const num = (v) => {
   return s.length <= 16 ? s : String(+n.toPrecision(15)); // en çok 15 anlamlı hane: yuvarlama sayıyı değiştirmez
 };
 export { num as dxfNum };
-// Büyük diziyi yayma (...) olmadan ekle: splice/push(...a) argüman sayısı yığın sınırına takılır (~10 bin nesne üstü RangeError)
-const pushAll = (dst, src) => { for (let i = 0; i < src.length; i++) dst.push(src[i]); };
-const insertAll = (P, at, src) => { const tail = P.splice(at); pushAll(P, src); pushAll(P, tail); };
 
 function parseTemplate(txt) {
   const lines = txt.split(/\r\n|\r|\n/);
@@ -139,7 +137,7 @@ function writeDxf(doc, opts) {
   const addRecords = (name, recs) => {
     if (!recs.length) return;
     const { s, e } = tableRange(name);
-    P.splice(e, 0, ...recs.flat());
+    insertAll(P, e, recs.flat());
     const ci = find((p) => p[0] === 70, s);
     P[ci][1] = String(+P[ci][1] + recs.length);
   };
@@ -810,18 +808,19 @@ function writeDxf(doc, opts) {
       const br = H(), lo = H();
       newBr.push([[0, 'BLOCK_RECORD'], [5, br], [330, brT.h], [100, 'AcDbSymbolTableRecord'], [100, 'AcDbBlockTableRecord'], [2, `*Paper_Space${i - 1}`], [340, lo]]);
       const { r, lim } = layoutObj(L, lo, br, i + 1);
-      newLoObjs.push(...r);
+      pushAll(newLoObjs, r);
       dictAdds.push([3, enc(L.l.name)], [350, lo]);
       const save = out.a; out.a = [];
       writeLayoutEnts(L, br, lim);
       const body = out.a; out.a = save;
-      newBlk.push([0, 'BLOCK'], [5, H()], [330, br], [100, 'AcDbEntity'], [67, '1'], [8, '0'], [100, 'AcDbBlockBegin'], [2, `*Paper_Space${i - 1}`], [70, '0'], [10, '0.0'], [20, '0.0'], [30, '0.0'], [3, `*Paper_Space${i - 1}`], [1, ''],
-        ...body, [0, 'ENDBLK'], [5, H()], [330, br], [100, 'AcDbEntity'], [67, '1'], [8, '0'], [100, 'AcDbBlockEnd']);
+      newBlk.push([0, 'BLOCK'], [5, H()], [330, br], [100, 'AcDbEntity'], [67, '1'], [8, '0'], [100, 'AcDbBlockBegin'], [2, `*Paper_Space${i - 1}`], [70, '0'], [10, '0.0'], [20, '0.0'], [30, '0.0'], [3, `*Paper_Space${i - 1}`], [1, '']);
+      pushAll(newBlk, body);
+      newBlk.push([0, 'ENDBLK'], [5, H()], [330, br], [100, 'AcDbEntity'], [67, '1'], [8, '0'], [100, 'AcDbBlockEnd']);
     });
     if (dictAdds.length) { let k = loDict + 1; while (P[k][0] !== 0) k++; P.splice(k, 0, ...dictAdds); }
-    if (newLoObjs.length) { const oe = find((p, i) => p[0] === 0 && p[1] === 'ENDSEC', find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1][1] === 'OBJECTS')); P.splice(oe, 0, ...newLoObjs); }
+    if (newLoObjs.length) { const oe = find((p, i) => p[0] === 0 && p[1] === 'ENDSEC', find((p, i) => p[0] === 0 && p[1] === 'SECTION' && P[i + 1][1] === 'OBJECTS')); insertAll(P, oe, newLoObjs); }
     addRecords('BLOCK_RECORD', newBr);
-    blk.a.push(...newBlk);
+    pushAll(blk.a, newBlk);
   }
 
   if (vcApp) ensureApp('VOLTCAD');

@@ -164,3 +164,8 @@ export function layoutLimitsOf(L, pd) {
   }
   return b || [0, 0, 420, 297];
 }
+
+/** Paftanın sınırları; açılmamış paftada geçici kopyadan okunur (belge değişmez, layout._doc kurulmaz) */
+export function layoutLimitsIn(doc, L) {
+  return layoutLimitsOf(L, L._doc || doc.paperDoc({ ...L, entities: structuredClone(L.entities || []), viewports: structuredClone(L.viewports || []) }));
+}

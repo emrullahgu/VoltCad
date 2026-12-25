@@ -9,7 +9,8 @@
 //                                                                                {pageName, printer, plotFlags, mLeft, plotOrigin …} de olur)
 //   docPageSetups(doc) / setDocPageSetups(doc, veri)                            belge kapsamı (yükleme / yazma)
 
-import { paperById, canonicalMediaName, paperFromMediaName, orientedSize } from './papers.js';
+import { paperById, canonicalMediaName, paperFromMediaName, orientedSize, sheetForSize } from './papers.js';
+import { layoutLimitsIn } from './plotcalc.js';
 
 export const AREAS = Object.freeze(['display', 'extents', 'limits', 'window', 'layout', 'view']);
 export const SHADE = Object.freeze(['asDisplayed', 'wireframe', 'hidden', 'rendered']);
@@ -130,7 +131,14 @@ export function currentPageSetup(doc, layoutName) {
   const st = docPageSetups(doc);
   const cur = st.current[key];
   if (cur) return normalizePageSetup(cur);
-  return key === MODEL ? defaultPageSetup() : layoutDefault({ units: layoutUnitsOf(doc, layoutName) });
+  return key === MODEL ? defaultPageSetup() : layoutDefault(sheetOf(doc, layoutName));
+}
+/** Kayıtlı ayarı olmayan paftanın kâğıdı ve birimi: paftanın kendi boyutu (PUBLISH ile aynı kural); yoksa A1 pafta A3'e 1:1 kırpılarak basılırdı */
+function sheetOf(doc, layoutName) {
+  const L = (doc?.layouts || []).find((x) => x.name === layoutName);
+  if (!L || typeof doc.paperDoc !== 'function') return { units: layoutUnitsOf(doc, layoutName) };
+  const b = layoutLimitsIn(doc, L), mm = layoutUnitMm(doc, layoutName, b);
+  return { units: mm === 1 ? 'mm' : 'in', ...sheetForSize((b[2] - b[0]) * mm, (b[3] - b[1]) * mm) };
 }
 
 /** Geçerli sayfa ayarını yazar (belge kirli işaretlenir) */
@@ -254,7 +262,7 @@ export function pageSetupFromPlotSettings(src, { unitMm = 1, paperSpace = false 
     paperspaceLast: !!(flags & PS_FLAGS.PS_LAST), hidePaperspace: !!(flags & PS_FLAGS.HIDDEN),
     shade, quality: QUALITY[num(g[77], 2)] || 'normal', dpi: num(g[78], 300),
     margins: m.some((v) => v > 0) ? m : null,
-    frame: false, titleBlock: false, fitPad: 0, // dosyadan gelen ayar: AutoCAD gibi yalnız çizim
+    frame: false, titleBlock: false, fitPad: 0, lineMm: 0.25, // dosyadan gelen ayar: AutoCAD gibi yalnız çizim; "Varsayılan" kalınlık LWDEFAULT'un ilk değeri
   });
 }
 

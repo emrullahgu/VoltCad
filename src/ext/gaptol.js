@@ -140,13 +140,15 @@ export function gapTolEnter(tool, restorePrompt) {
   return true;
 }
 
+/** Araç istemini kendisi kurabiliyorsa o kurar: ipucunu metinden ayıklamak yalnız Türkçede ve ipucu en sondaysa çalışır */
+const hatchPrompt = (ed, tool) => (tool.refresh ? tool.refresh() : ed.setPrompt(tool._basePrompt + hatchHint()));
 registerToolOption('hatch', {
   hint: () => hatchHint(),
   onValue(ed, s, tool) {
     if (!tool._askTol) tool._basePrompt = (tool.prompt || '').replace(/ · T=boşluk toleransı \([^)]*\)$/, '');
-    return gapTolOption(ed, s, tool, () => ed.setPrompt(tool._basePrompt + hatchHint()));
+    return gapTolOption(ed, s, tool, () => hatchPrompt(ed, tool));
   },
-  onEnter: (ed, tool) => gapTolEnter(tool, () => ed.setPrompt(tool._basePrompt + hatchHint())),
+  onEnter: (ed, tool) => gapTolEnter(tool, () => hatchPrompt(ed, tool)),
 });
 
 // ---------------- iç noktadan halka (HATCH, ışık, alan) ----------------

@@ -1,0 +1,18 @@
+{
+  "{n} tarama parçalanamadı: desen çok sık (en çok 200.000 parça); desen ölçeğini HATCHEDIT ile büyütün": {
+    "one": "Nie rozbito {n} kreskowania: wzór jest zbyt gęsty (najwyżej 200 000 elementów); zwiększ skalę wzoru poleceniem HATCHEDIT",
+    "few": "Nie rozbito {n} kreskowań: wzór jest zbyt gęsty (najwyżej 200 000 elementów); zwiększ skalę wzoru poleceniem HATCHEDIT",
+    "many": "Nie rozbito {n} kreskowań: wzór jest zbyt gęsty (najwyżej 200 000 elementów); zwiększ skalę wzoru poleceniem HATCHEDIT",
+    "other": "Nie rozbito {n} kreskowania: wzór jest zbyt gęsty (najwyżej 200 000 elementów); zwiększ skalę wzoru poleceniem HATCHEDIT"
+  },
+  "{n} dinamik blok örneğinin parametresi değiştirilmiş: değiştirilmedi": {
+    "one": "{n} odniesienie do bloku dynamicznego ma zmienione parametry: nie zamieniono",
+    "few": "{n} odniesienia do bloku dynamicznego mają zmienione parametry: nie zamieniono",
+    "many": "{n} odniesień do bloku dynamicznego ma zmienione parametry: nie zamieniono",
+    "other": "{n} odniesienia do bloku dynamicznego ma zmienione parametry: nie zamieniono"
+  },
+  "FARK — Önce çıkarılacağı (kalacak) bölgeleri seçin, ardından Enter (Esc: iptal)": "SUBTRACT — Najpierw wybierz regiony, od których nastąpi odejmowanie (pozostaną), a następnie naciśnij Enter (Esc: anuluj)",
+  "BİRLEŞİM — Birleştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "UNION — Wybierz regiony do połączenia, a następnie naciśnij Enter (Esc: anuluj)",
+  "KESİŞİM — Kesiştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "INTERSECT — Wybierz regiony do wyznaczenia części wspólnej, a następnie naciśnij Enter (Esc: anuluj)",
+  "⚠ Adlandırılmış görünüm alanı desteklenmiyor (\"{n}\") — onun yerine ekran ya da tümü yazdırılır.": "⚠ Obszar wydruku „widok nazwany” nie jest obsługiwany („{n}”) — zamiast niego drukowany jest ekran lub zakres rysunku."
+}

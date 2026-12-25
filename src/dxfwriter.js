@@ -272,7 +272,9 @@ export function writeDxf(doc, view = false) {
   w.g(9, '$ACADVER'); w.g(1, 'AC1009');
   w.g(9, '$DWGCODEPAGE'); w.g(3, 'ANSI_1254');
   if (doc.ltscale > 0) { w.g(9, '$LTSCALE'); w.g(40, doc.ltscale); }
-  w.g(9, '$INSBASE'); w.g(10, 0); w.g(20, 0); w.g(30, 0);
+  const ib = doc.header?.INSBASE; // BASE: R12 dosyası blok / dış başvuru olarak eklenince taban noktası
+  w.g(9, '$INSBASE'); w.g(10, +ib?.x || 0); w.g(20, +ib?.y || 0); w.g(30, +ib?.z || 0);
+  if ([0, 2].includes(doc.header?.ATTMODE)) { w.g(9, '$ATTMODE'); w.i(70, doc.header.ATTMODE); } // 1: varsayılan
   w.g(9, '$EXTMIN'); w.g(10, ext[0]); w.g(20, ext[1]); w.g(30, 0);
   w.g(9, '$EXTMAX'); w.g(10, ext[2]); w.g(20, ext[3]); w.g(30, 0);
   const lim = drawingLimits(doc) || ext; // LIMITS (yoksa çizimin sınırları)

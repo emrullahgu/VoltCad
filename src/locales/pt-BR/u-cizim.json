@@ -1,0 +1,16 @@
+{
+  "{n} tarama parçalanamadı: desen çok sık (en çok 200.000 parça); desen ölçeğini HATCHEDIT ile büyütün": {
+    "one": "{n} hachura não foi explodida: o padrão é denso demais (no máximo 200.000 partes); aumente a escala do padrão com HATCHEDIT",
+    "many": "{n} hachuras não foram explodidas: o padrão é denso demais (no máximo 200.000 partes); aumente a escala do padrão com HATCHEDIT",
+    "other": "{n} hachuras não foram explodidas: o padrão é denso demais (no máximo 200.000 partes); aumente a escala do padrão com HATCHEDIT"
+  },
+  "{n} dinamik blok örneğinin parametresi değiştirilmiş: değiştirilmedi": {
+    "one": "{n} referência de bloco dinâmico tem parâmetros modificados: não foi alterada",
+    "many": "{n} referências de bloco dinâmico têm parâmetros modificados: não foram alteradas",
+    "other": "{n} referências de bloco dinâmico têm parâmetros modificados: não foram alteradas"
+  },
+  "FARK — Önce çıkarılacağı (kalacak) bölgeleri seçin, ardından Enter (Esc: iptal)": "SUBTRACT — Primeiro selecione as regiões das quais subtrair (elas permanecem) e pressione Enter (Esc: cancelar)",
+  "BİRLEŞİM — Birleştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "UNION — Selecione as regiões a unir e pressione Enter (Esc: cancelar)",
+  "KESİŞİM — Kesiştirilecek bölgeleri seçin, ardından Enter (Esc: iptal)": "INTERSECT — Selecione as regiões a interseccionar e pressione Enter (Esc: cancelar)",
+  "⚠ Adlandırılmış görünüm alanı desteklenmiyor (\"{n}\") — onun yerine ekran ya da tümü yazdırılır.": "⚠ A área de plotagem de vista nomeada não é suportada (\"{n}\") — a tela ou a extensão é plotada no lugar."
+}

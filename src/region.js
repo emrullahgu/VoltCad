@@ -335,6 +335,7 @@ export function combineLoops(A0, B0, op, info) {
   const iso = [];
   const isolate = (loops, otherSegs, otherLoops, isA) => {
     const ix = segIndex(otherSegs, E.S), m = E.on * 10, rest = [];
+    let all = null; // öteki halkaların parçaları (kendi toleranslarıyla) bir kez hazırlanır: yüzlerce halkada donmasın
     for (const lp of loops) {
       const b = loopBox(lp);
       const hit = ix.query(b[0] - m, b[1] - m, b[2] + m, b[3] + m).some((k) => {
@@ -344,7 +345,7 @@ export function combineLoops(A0, B0, op, info) {
       if (hit) { rest.push(lp); continue; }
       const E1 = tolOf(Math.max(b[2] - b[0], b[3] - b[1]));
       const [x, y] = pointAt(segsOfLoop(lp, E1)[0], 0.5);
-      const inside = windingNumber(otherLoops.flatMap((l) => segsOfLoop(l, tolOf(loopExtent(l)))), x, y, E1) !== 0;
+      const inside = windingNumber(all ||= otherLoops.flatMap((l) => segsOfLoop(l, tolOf(loopExtent(l)))), x, y, E1) !== 0;
       if (op === OPS.UNION ? !inside : op === OPS.INTERSECT ? inside : isA ? !inside : inside) iso.push(!isA && op === OPS.SUBTRACT ? reverseLoop(lp) : lp);
     }
     return rest;

@@ -29,7 +29,7 @@ export function explodePlan(doc, ids, { burst = false } = {}) {
     if (burst ? e.type !== 'INSERT' : e.type === 'SPLINE' || e.type === 'ELLIPSE') { no(burst ? 'notBlock' : 'type'); continue; } // AutoCAD: elips ve spline parçalanmaz
     if (e.type === 'INSERT' && isXrefBlock(doc.blocks.get(e.name))) { no('xref'); continue; } // AutoCAD: dış başvuru parçalanmaz (önce Bağla)
     const parts = explodeEntity(doc, e, { attdefs: !burst });
-    if (!parts?.length) { no(e.type === 'INSERT' ? insertFail(doc, e, parts) : 'type'); continue; }
+    if (!parts?.length) { no(e.type === 'INSERT' ? insertFail(doc, e, parts) : e.type === 'HATCH' && parts === null && !e.solidFill && e.definitionLines?.length ? 'dense' : 'type'); continue; }
     if (hasWidth(e)) widths++;
     if (!burst && e.attribs?.length) tags++;
     done.push({ id, before: structuredClone(e), parts });
@@ -40,6 +40,7 @@ export function explodeCommand(ed, ids, { burst = false } = {}) {
   const { done, fail, widths, tags } = explodePlan(ed.doc, ids, { burst });
   const why = Object.entries({
     large: (n) => tn('{n} blok parçalanamayacak kadar büyük (çok fazla nesne oluşurdu); olduğu gibi bırakıldı', n),
+    dense: (n) => tn('{n} tarama parçalanamadı: desen çok sık (en çok 200.000 parça); desen ölçeğini HATCHEDIT ile büyütün', n),
     solid: (n) => tn('{n} blok parçalanamadı: içindeki ACIS katısı ağa çevrilemiyor ya da blok çok büyük; olduğu gibi bırakıldı', n),
     tilted: (n) => tn('{n} blok eğik düzlemde (normali Z ekseni değil); parçalanamaz', n),
     locked: (n) => tn('{n} blok "parçalanabilir" değil (blok tanımında kapalı)', n),

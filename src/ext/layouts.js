@@ -94,7 +94,7 @@ export const LAYOUT_KEYS = {
 registerTool('layout', (ed) => promptTool(ed, { start(z) {
   const title = 'LAYOUT', end = () => { if (ed.tool === z) ed.finishTool(); };
   const askName = (text, def, next) => prompt(ed, z, text, { title, inputKind: 'string', spaces: true, ...(def ? { default: def } : {}), onValue: (s) => { next(s); return true; }, onEnter: () => { if (def) next(def); else end(); return true; } });
-  const which = (text, next) => askName(text, cur()?.name || lays()[0]?.name, (s) => { const i = findLayout(lays(), s); if (i < 0) say(t('Pafta bulunamadı: {name}', { name: s }), true); else next(lays()[i]); });
+  const which = (text, next, model = null) => askName(text, cur()?.name || lays()[0]?.name, (s) => { if (model && /^model$/i.test(s.trim())) { model(); return; } const i = findLayout(lays(), s); if (i < 0) say(t('Pafta bulunamadı: {name}', { name: s }), true); else next(lays()[i]); });
   const fresh = (s, next) => { const bad = layoutNameError(s, lays()); if (bad) say(bad, true); else next(s); };
   prompt(ed, z, t('Pafta seçeneği girin'), { title, or: false, inputKind: 'keyword', keywords: Object.values(LAYOUT_KEYS), default: 'set', onKeyword: (id) => {
     if (id === 'new') askName(t('Yeni paftanın adı'), nextLayoutName(lays()), (s) => fresh(s, () => { end(); ops.create(s); }));
@@ -111,7 +111,7 @@ registerTool('layout', (ed) => promptTool(ed, { start(z) {
     else if (id === 'del') which(t('Silinecek pafta'), (L) => { end(); ops.remove(L); });
     else if (id === 'ren') which(t('Yeniden adlandırılacak pafta'), (L) => askName(t('Yeni ad'), L.name, (s) => { const bad = layoutNameError(s, lays(), L); if (bad) say(bad, true); else { end(); ops.rename(L, s); } }));
     else if (id === 'move') which(t('Taşınacak pafta'), (L) => prompt(ed, z, t('Yeni sıra no'), { title, inputKind: 'int', default: lays().indexOf(L) + 1, onValue: (n) => { end(); ops.move(L, n - 1); return true; } }));
-    else which(t('Geçilecek pafta'), (L) => { end(); go(L); });
+    else which(t('Geçilecek pafta'), (L) => { end(); go(L); }, () => { end(); if (H().renderer?.layout) H().app.setLayout(-1); }); // AutoCAD: Set isteminde "Model" model alanına geçer
     return true;
   } });
 } }));
