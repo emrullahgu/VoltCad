@@ -133,12 +133,19 @@ export function currentPageSetup(doc, layoutName) {
   if (cur) return normalizePageSetup(cur);
   return key === MODEL ? defaultPageSetup() : layoutDefault(sheetOf(doc, layoutName));
 }
-/** Kayıtlı ayarı olmayan paftanın kâğıdı ve birimi: paftanın kendi boyutu (PUBLISH ile aynı kural); yoksa A1 pafta A3'e 1:1 kırpılarak basılırdı */
+/**
+ * Kayıtlı ayarı olmayan paftanın kâğıdı ve birimi: paftanın kendi boyutu (L.min/max); A1 pafta A3'e 1:1 kırpılarak basılmaz. Kâğıt
+ * içeriği izlemez (AutoCAD): dışarı taşan pencere ya da kenarda unutulmuş nesne kâğıdı değiştirmez. Dosyada güvenilir boyut yoksa
+ * (sınır yok, en küçük kâğıttan küçük ya da hiç ayarlanmamış 12 × 9) varsayılan A3 kalır.
+ */
 function sheetOf(doc, layoutName) {
   const L = (doc?.layouts || []).find((x) => x.name === layoutName);
   if (!L || typeof doc.paperDoc !== 'function') return { units: layoutUnitsOf(doc, layoutName) };
   const b = layoutLimitsIn(doc, L), mm = layoutUnitMm(doc, layoutName, b);
-  return { units: mm === 1 ? 'mm' : 'in', ...sheetForSize((b[2] - b[0]) * mm, (b[3] - b[1]) * mm) };
+  const units = mm === 1 ? 'mm' : 'in', w = L.min && L.max ? L.max.x - L.min.x : 0, h = L.min && L.max ? L.max.y - L.min.y : 0;
+  const unset = w === 12 && h === 9 && (b[2] - b[0] > w || b[3] - b[1] > h);
+  if (!(w > 0 && h > 0) || unset || Math.max(w, h) * mm < 209.5) return { units };
+  return { units, ...sheetForSize(w * mm, h * mm) };
 }
 
 /** Geçerli sayfa ayarını yazar (belge kirli işaretlenir) */

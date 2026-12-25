@@ -529,6 +529,19 @@ const hexOf = (v) => {
 };
 const numStr = (v) => { const x = Number(v); return Number.isFinite(x) ? (Number.isInteger(x) ? x.toFixed(1) : String(+x.toPrecision(15))) : null; };
 
+/**
+ * DWG LAYOUT / PLOTSETTINGS nesnesinin VOLTCAD XDATA'sındaki '_pagesetup' JSON'u ('' yoksa; src/dxf/tableprops.js pageXItems).
+ * Kayıt VoltCAD'in ama metni okunamıyorsa (R2007+) VoltCAD'in varsayılan kalınlığı kalır.
+ */
+export function pageXFromLibredwg(xdata) {
+  const x = (Array.isArray(xdata) ? xdata : []).find((q) => up(decodeAppName(q?.appName)) === 'VOLTCAD');
+  if (!x) return '';
+  const v = (Array.isArray(x.value) ? x.value : []).filter((q) => q?.code === 1000).map((q) => String(q.value ?? ''));
+  const js = v[0] === '_pagesetup' ? v.slice(1).join('') : '';
+  try { if (JSON.parse(js)) return js; } catch { /* okunamadı */ }
+  return '{"p":0,"w":0.18}';
+}
+
 /** libredwg-web e.xdata ([{appName, value:[{code, value}]}]) → DXF XDATA çiftleri; çözülemeyen uygulama atlanır, VOLTCAD hariç */
 export function xdataTagsFromLibredwg(xdata) {
   const out = [];

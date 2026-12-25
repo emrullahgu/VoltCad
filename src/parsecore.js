@@ -10,7 +10,7 @@ import { layerStatesFromLibredwg } from './layerstates.js';
 import { enrichTables } from './textltype.js';
 import { uidTableFromLibredwg } from './uiddxf.js';
 import { dwgLostObjects } from './dxf/styledicts.js';
-import { readDxfText, scanDxfPass, extractDwgAcis, xdataTagsFromLibredwg, xdataGroups } from './dxfpass.js';
+import { readDxfText, scanDxfPass, extractDwgAcis, xdataTagsFromLibredwg, xdataGroups, pageXFromLibredwg } from './dxfpass.js';
 import { sourceInfo, sourceRejectReason } from './dxf/sourcedoc.js'; // u2-3-dxf-yama
 import { readDwgNative, hexBytes } from './dwg/nativeread.js';
 import { readHatchSources, readDxfEdgeWeights } from './dwg/hatchread.js'; // r6: AutoCAD ilişkili tarama (97 / 330)
@@ -214,7 +214,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     if (!isDxf) unreadProxies = countUnreadProxies(lib, ptr); // Ü2.7
     try { xref = xrefInfoFromLibredwg(lib, ptr, Dwg_Object_Type, db); } catch { /* dış referans tablosu okunamadı */ }
     try { raster = applyImages(db, text ? scanDxfImages(text) : readDwgImages(lib, ptr, Dwg_Object_Type, db)); } catch { /* resim tanımları okunamadı */ } // Ü2.4
-    if (!isDxf) { try { x2 = x2FromLibredwg(lib, ptr, db, Dwg_Object_Type, dwgVer, { tags: xdataTagsFromLibredwg, groups: xdataGroups }); } catch { x2 = null; } } // u2-10a: çizim sırası, sayfa ayarı, pencere katmanları
+    if (!isDxf) { try { x2 = x2FromLibredwg(lib, ptr, db, Dwg_Object_Type, dwgVer, { tags: xdataTagsFromLibredwg, groups: xdataGroups, page: pageXFromLibredwg }); } catch { x2 = null; } } // u2-10a: çizim sırası, sayfa ayarı, pencere katmanları
   } finally { try { lib.dwg_free(ptr); } catch { /* WASM kapanı sonrası; asıl hata iletilir */ } } // hata olsa da: işçi kalıcı, bellek sızmasın
   // Yarım inmiş DWG'de LibreDWG hata vermeden boş belge döndürür. Her DWG'de en az '0' katmanı vardır: hiç katman ve nesne yoksa dosya okunamamıştır.
   if (!isDxf && !db.tables?.LAYER?.entries?.length && !db.entities?.length) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
@@ -258,7 +258,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     return o;
   };
   /** LAYOUT'un kayıtlı sayfa ayarı (hiç ayarlanmamışsa yok sayılır: VoltCAD varsayılanı geçerli kalır) */
-  const pageX = (n) => { const dw = x2?.plots?.[nameKey(n)], p = dw ? { pairs: dw, x: '' } : tprops?.layouts.get(nameKey(n)); return p && !pageUnset(p.pairs, /^model$/i.test(n)) ? { plotSettings: p.pairs, plotX: p.x } : {}; };
+  const pageX = (n) => { const dw = x2?.plots?.[nameKey(n)], p = dw ? { pairs: dw, x: x2.plotX?.[nameKey(n)] || '' } : tprops?.layouts.get(nameKey(n)); return p && !pageUnset(p.pairs, /^model$/i.test(n)) ? { plotSettings: p.pairs, plotX: p.x } : {}; };
   const out = {
     header: { INSUNITS: db.header?.INSUNITS, ACADVER: db.header?.ACADVER, LTSCALE: db.header?.LTSCALE, DIMSCALE: db.header?.DIMSCALE, DIMTXT: db.header?.DIMTXT, DIMASZ: db.header?.DIMASZ, PSLTSCALE: db.header?.PSLTSCALE,
       LIMMIN: db.header?.LIMMIN, LIMMAX: db.header?.LIMMAX, // Ü4.5 u4-plot: çizim sınırları (LIMITS)
