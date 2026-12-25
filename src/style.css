@@ -37,6 +37,7 @@ button { font: inherit; color: inherit; }
 .menu { position: relative; }
 .menu-list { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; min-width: 220px; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px; box-shadow: 0 10px 30px rgba(0,0,0,.45); display: none; }
 .menu.open .menu-list { display: block; }
+.topbar .menu-list { position: fixed; z-index: 60; overflow-y: auto; } /* üst çubuk taşanı keser; yer: ui/focus.js topMenuPlace */
 .menu-list button { display: flex; width: 100%; justify-content: space-between; gap: 16px; padding: 7px 10px; background: none; border: 0; border-radius: 5px; cursor: pointer; text-align: left; }
 .menu-list button:hover { background: var(--bg3); }
 .menu-list kbd, .kbd { color: var(--muted); font: 11px var(--font-mono); }

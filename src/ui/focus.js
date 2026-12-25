@@ -134,11 +134,23 @@ export function installRegionKeys({ canvas, blocked }) {
 }
 
 // ---------------------------------------------------------------- üst çubuk açılır menüleri (.menu > düğme + .menu-list)
+/** Açılan listenin ekran yeri: düğmenin altı, pencere içinde. Üst çubuk yatay kayar (overflow) ve taşan öğeyi keser; liste bu yüzden position: fixed */
+export function topMenuPlace({ btn, width, vw, vh, rtl = false, gap = 4, pad = 8 }) {
+  const left = Math.max(pad, Math.min(rtl ? btn.right - width : btn.left, vw - width - pad)), top = btn.bottom + gap;
+  return { left: Math.round(left), top: Math.round(top), maxHeight: Math.max(80, Math.floor(vh - top - pad)) };
+}
 export function installTopMenus(root) {
   const btnOf = (w) => w.querySelector('button'), rows = (w) => [...w.querySelectorAll('.menu-list button')].filter(visible);
   const wraps = [...root.querySelectorAll('.menu')];
-  const paint = (w) => btnOf(w).setAttribute('aria-expanded', String(w.classList.contains('open')));
+  const place = (w) => {
+    const L = w.querySelector('.menu-list'), b = btnOf(w); if (!w.classList.contains('open') || !b.getBoundingClientRect) return;
+    const p = topMenuPlace({ btn: b.getBoundingClientRect(), width: L.offsetWidth || 220, vw: window.innerWidth, vh: window.innerHeight, rtl: document.documentElement?.dir === 'rtl' });
+    Object.assign(L.style, { left: p.left + 'px', right: 'auto', top: p.top + 'px', maxHeight: p.maxHeight + 'px' });
+  };
+  const paint = (w) => { btnOf(w).setAttribute('aria-expanded', String(w.classList.contains('open'))); place(w); };
   const watch = typeof MutationObserver === 'undefined' ? null : new MutationObserver((l) => l.forEach((m) => paint(m.target)));
+  const again = () => wraps.forEach(place);
+  root.addEventListener('scroll', again); window.addEventListener?.('resize', again);
   for (const w of wraps) {
     btnOf(w).setAttribute('aria-haspopup', 'menu'); paint(w);
     w.querySelector('.menu-list').setAttribute('role', 'menu');
