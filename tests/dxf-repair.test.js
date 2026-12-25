@@ -235,6 +235,7 @@ test('bozuk alt sınıf adı, blok adı, sürüm: yalnız o kayıt etkilenir', (
   assert.equal(at('LINE', '100', 'AcDbLinf', 1).entities.length, total);
   assert.equal(at('LINE', '100', '?', 1).entities.length, total - 1);
   assert.equal(at('HATCH', '91', 'abc').entities.length, total - 1);
+  for (const code of ['98', '75', '76', '71']) { const d = at('HATCH', code, 'x'); assert.equal(d.entities.length, total, 'HATCH ' + code); assert.ok(d.damage, code); } // sayaç olmayan alan: tarama ve ardındakiler kalır
   const want = layoutOf(open(enc(src)));
   for (const s of [src.replace(/(\$ACADVER\s+1\s+)AC1015/, '$1AC1#15'), src.replace(/(AcDbBlockBegin\s+2\s+)\*Model_Space/i, '$1*Mod#l_Space')]) {
     assert.notEqual(s, src); const d = open(enc(s)); assert.equal(layoutOf(d), want); assert.ok(d.damage);
