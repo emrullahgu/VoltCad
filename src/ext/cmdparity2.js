@@ -33,7 +33,7 @@ function flatten(ed, ids) {
   const ch = []; let skip = 0;
   for (const id of ids) { const e = ed.doc.items.get(id)?.e; if (!e) continue; const f = flattenEntity(e); if (f === undefined) skip++; else if (f) ch.push({ id, before: structuredClone(e), after: f }); }
   if (ch.length) ed.doc.commit(t('Düzleştir (Z = 0)'), ch);
-  ed.finishTool(ch.length ? tn('{n} nesne Z = 0 düzlemine indirildi', ch.length) : t('Düzleştirilecek nesne yok; seçilenler zaten Z = 0'));
+  ed.finishTool(ch.length ? tn('{n} nesne Z = 0 düzlemine indirildi', ch.length) : skip ? '' : t('Düzleştirilecek nesne yok; seçilenler zaten Z = 0'));
   if (skip) msg(ed, tn('{n} nesne atlandı (3B katı / ağ ya da eğik düzlemde)', skip), true);
 }
 registerTool('flatten', (ed) => { const pre = [...ed.sel]; return promptTool(ed, { start(tl) { if (!pre.length) askObjects(ed, tl, { title: 'FLATTEN', onDone: (ids) => (ids.length ? flatten(ed, ids) : ed.finishTool()) }); }, autoRun: pre.length ? () => flatten(ed, pre) : null }); });

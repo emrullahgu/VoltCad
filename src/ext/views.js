@@ -80,9 +80,10 @@ export function viewTool(ed) {
   const run = {
     list: () => { const s = viewListText(doc); if (!ed.app.showText?.(t('Görünümler'), s)) ed.app.message(s); ed.finishTool(); },
     delete: () => name(t('Silinecek görünüm adları (virgülle ayırın)'), (s) => {
-      const l = s.split(',').map((x) => x.trim()).filter((x) => viewsOf(doc).has(viewKey(x)));
+      const all = [...new Map(s.split(',').map((x) => x.trim()).filter(Boolean).map((x) => [viewKey(x), x])).values()], l = all.filter((x) => viewsOf(doc).has(viewKey(x))), none = all.filter((x) => !l.includes(x));
       for (const x of l) setView(doc, x, null, t('Görünüm sil'));
-      ed.finishTool(l.length ? tn('{n} görünüm silindi', l.length) : t('Görünüm bulunamadı: {name}', { name: s }));
+      ed.finishTool(l.length ? tn('{n} görünüm silindi', l.length) : '');
+      if (none.length || !l.length) ed.app.message(t('Görünüm bulunamadı: {name}', { name: none.join(', ') || s }), true);
     }),
     restore: () => name(t('Geri çağrılacak görünümün adı'), (s) => { ed.finishTool(); restoreView(ed, s); }),
     save: () => name(t('Geçerli görünümün kaydedileceği ad'), (s) => over(s, () => { ed.finishTool(); saveCurrentView(ed, s); })),
@@ -116,7 +117,8 @@ export function viewDialog(ed, H = getHost()) {
     };
     const ren = () => {
       const v = cur(), n = validViewName(nameIn.value);
-      if (!v || !n || n === v.name) return;
+      if (v && !n) { say(t('Geçersiz görünüm adı: {name}', { name: nameIn.value })); return; }
+      if (!v || n === v.name) return;
       if (viewKey(n) !== viewKey(v.name) && viewsOf(doc).has(viewKey(n))) { say(t('"{name}" adlı görünüm zaten var', { name: n })); return; }
       const m = viewsOf(doc), was = new Map(m), put = (src) => { m.clear(); for (const [k, x] of src) m.set(k, x); };
       m.delete(viewKey(v.name)); m.set(viewKey(n), { ...v, name: n });

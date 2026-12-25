@@ -37,7 +37,7 @@ AutoCAD'in 2B komut, takma ad ve sistem değişkeni listesine karşı yapılan d
 
 | `COPYM` | Çoklu kopya: Yinele (son ötelemeyi sürdürür), Böl (aralığı eşit böler), Ölç (belli aralıkla doldurur), Dizi (satır × sütun), Geri al. Bir adımda en çok 100 000 nesne. |
 | `MOCORO` | Seçimi tek komutta taşır, kopyalar, döndürür, ölçekler; baz noktası nesneyle birlikte gider. |
-| `EXTRIM` | Seçilen kenarın (çizgi, polyline, daire, yay, elips, spline) gösterilen yanındaki her şeyi kenara kadar kırpar. Kenara değmeyen nesne kalır. |
+| `EXTRIM` | Seçilen kenarın (çizgi, polyline, daire, yay, elips, spline) gösterilen yanındaki her şeyi kenara kadar kırpar. Kenara değmeyen nesne kalır. XLINE ve RAY kırpılır ama kenar olarak seçilemez. |
 
 ## Düzenleme ve görünürlük
 

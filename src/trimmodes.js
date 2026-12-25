@@ -567,17 +567,18 @@ export function extendAt(e0, x, y, edges, force = null) {
 }
 
 // ---------------- Çit (fence) ----------------
-/** Nesnenin P + s·D (s ∈ [0,1]) çit parçasıyla kesişim s değerleri */
-function entityFenceHits(e, P, D) {
-  if (e.type === 'ELLIPSE' || e.type === 'SPLINE') {
-    const C = curveOf(e);
-    if (!C) return [];
-    const L2 = D[0] * D[0] + D[1] * D[1];
-    return intersectCurveSegs(C, [[P[0], P[1], P[0] + D[0], P[1] + D[1]]]).map((t) => { const q = C.ev(t); return ((q[0] - P[0]) * D[0] + (q[1] - P[1]) * D[1]) / L2; });
-  }
-  if (isInf(e)) { const g = infEntity(e); return g ? lineEdgeHits(P, D, infEdge(g)).filter((s) => s >= -1e-9 && s <= 1 + 1e-9) : []; }
+/** Nesnenin P + s·D (s ∈ [0,1]) çit parçasıyla kesişim s değerlerini veren işlev; eğri / parçalar bir kez çözülür */
+function fenceHitter(e) {
+  if (e.type === 'ELLIPSE' || e.type === 'SPLINE') { const C = curveOf(e); return C ? (P, D) => curveFenceHits(C, P, D) : null; }
+  if (isInf(e)) { const g = infEntity(e), E = g && infEdge(g); return E ? (P, D) => lineEdgeHits(P, D, E).filter((s) => s >= -1e-9 && s <= 1 + 1e-9) : null; }
   const Pc = piecesOf(e);
-  if (!Pc) return [];
+  return Pc ? (P, D) => piecesFenceHits(Pc, P, D) : null;
+}
+function curveFenceHits(C, P, D) {
+  const L2 = D[0] * D[0] + D[1] * D[1];
+  return intersectCurveSegs(C, [[P[0], P[1], P[0] + D[0], P[1] + D[1]]]).map((t) => { const q = C.ev(t); return ((q[0] - P[0]) * D[0] + (q[1] - P[1]) * D[1]) / L2; });
+}
+function piecesFenceHits(Pc, P, D) {
   const out = [];
   for (const pc of Pc.pieces) {
     const E = pc.k === 'L' ? { k: 'L', a: pc.a, b: pc.b, lo: 0, hi: 1 } : pc;
@@ -589,20 +590,29 @@ function entityFenceHits(e, P, D) {
 /**
  * Çitin kestiği nesneler ve çit boyunca sıralı kesişim noktaları.
  * Görünmeyen ve kilitli katmandaki nesneler atlanır.
+ * skip: bakılmayacak nesneler (Set)
  * @returns {{id, pts: number[][]}[]}
  */
-export function fenceCrossings(doc, fence, types = TRIM_TYPES) {
+export function fenceCrossings(doc, fence, types = TRIM_TYPES, skip = null) {
   if (!fence || fence.length < 2) return [];
   const xs = fence.map((p) => p[0]), ys = fence.map((p) => p[1]);
-  const out = [], box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  const min = (l) => l.reduce((a, b) => Math.min(a, b), Infinity), max = (l) => l.reduce((a, b) => Math.max(a, b), -Infinity); // uzun çit: yayılım (…) yığını taşırır
+  // çit 32'şer parçalık öbeklere ayrılır; nesnenin kutusuna girmeyen öbek ve parça atlanır
+  const STEP = 32, parts = [], apart = (b, x0, y0, x1, y1, q) => x1 < b[0] - q || x0 > b[2] + q || y1 < b[1] - q || y0 > b[3] + q;
+  for (let i = 0; i + 1 < fence.length; i += STEP) { const x = xs.slice(i, i + STEP + 1), y = ys.slice(i, i + STEP + 1); parts.push([i, min(x), min(y), max(x), max(y)]); }
+  const out = [], box = [min(xs), min(ys), max(xs), max(ys)], ALL = [-Infinity, -Infinity, Infinity, Infinity];
   for (const id of doc.query(...box)) {
+    if (skip?.has(id)) continue;
     const it = doc.items.get(id);
     if (!(it?.bbox || it?.inf) || (it.inf && itemMiss(it, ...box)) || !types.includes(it.e.type) || !doc.isVisible(it) || doc.isLocked?.(it)) continue;
-    const hits = [];
-    for (let i = 0; i + 1 < fence.length; i++) {
+    // pay: kutu, eğrinin kirişlerindendir; XLINE / RAY'in kutusu yoktur, bütün parçalara bakılır
+    const hits = [], b = it.inf ? ALL : it.bbox, q = it.inf ? 0 : Math.max(b[2] - b[0], b[3] - b[1]) * 0.05 + 1e-6 * Math.max(1, Math.abs(b[0]), Math.abs(b[1]), Math.abs(b[2]), Math.abs(b[3]));
+    let hit; // ilk gerektiğinde kurulur
+    for (const [i0, x0, y0, x1, y1] of parts) if (!apart(b, x0, y0, x1, y1, q)) for (let i = i0; i < i0 + STEP && i + 1 < fence.length; i++) {
       const P = fence[i], D = [fence[i + 1][0] - P[0], fence[i + 1][1] - P[1]];
-      if (Math.hypot(D[0], D[1]) < 1e-12) continue;
-      for (const s of entityFenceHits(it.e, P, D)) hits.push({ f: i + Math.min(1, Math.max(0, s)), p: [P[0] + s * D[0], P[1] + s * D[1]] });
+      if (Math.hypot(D[0], D[1]) < 1e-12 || apart(b, Math.min(P[0], P[0] + D[0]), Math.min(P[1], P[1] + D[1]), Math.max(P[0], P[0] + D[0]), Math.max(P[1], P[1] + D[1]), q)) continue;
+      if (hit === undefined) hit = fenceHitter(it.e);
+      if (hit) for (const s of hit(P, D)) hits.push({ f: i + Math.min(1, Math.max(0, s)), p: [P[0] + s * D[0], P[1] + s * D[1]] });
     }
     if (!hits.length) continue;
     hits.sort((a, b) => a.f - b.f);
@@ -618,12 +628,14 @@ export function fenceCrossings(doc, fence, types = TRIM_TYPES) {
  * (aynı çitle kırpılan nesneler birbirine göre ilk hâlleriyle kesici sayılır).
  * @returns {{id, add: object[], cut: object[]}[]}
  */
-export function fenceTrim(doc, fence, { edgeIds = null, extendEdges = false, deleteIsolated = true } = {}) {
-  const out = [];
-  for (const { id, pts } of fenceCrossings(doc, fence, TRIM_TYPES)) {
+export function fenceTrim(doc, fence, { edgeIds = null, extendEdges = false, deleteIsolated = true, skip = null } = {}) {
+  const out = [], own = edgeIds && new Set(edgeIds);
+  let common = null; // seçili kenarlar: kendisi kenar olmayan (ve sonsuz olmayan) her nesnede aynıdır
+  for (const { id, pts } of fenceCrossings(doc, fence, TRIM_TYPES, skip)) {
     const it = doc.items.get(id);
-    const edges = collectEdges(doc, { ids: edgeIds, exclude: id, bbox: it.bbox, along: alongOf(it.e), extend: extendEdges });
-    const r = trimMulti(it.e, pts, edges, { deleteIsolated, self: !edgeIds || [...edgeIds].includes(id) });
+    const edges = own && !own.has(id) && !it.inf ? (common ||= collectEdges(doc, { ids: edgeIds, extend: extendEdges }))
+      : collectEdges(doc, { ids: edgeIds, exclude: id, bbox: it.bbox, along: alongOf(it.e), extend: extendEdges });
+    const r = trimMulti(it.e, pts, edges, { deleteIsolated, self: !own || own.has(id) });
     if (r) out.push({ id, ...r });
   }
   return out;

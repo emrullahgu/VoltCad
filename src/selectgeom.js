@@ -101,7 +101,7 @@ export function boxHits(doc, it, box, crossing) {
   return !crossing && any;
 }
 
-export function polySelect(doc, path, mode, locked = null) {
+export function polySelect(doc, path, mode, locked = null, skip = null) { // skip: bakılmayacak nesneler (Set)
   const pts = path.map((p) => [p[0], p[1]]); // betik noktaları 3B olabilir
   if (pts.length < (mode === 'window' ? 3 : 2)) return [];
   const box = ptsBox(pts), edges = [];
@@ -131,6 +131,7 @@ export function polySelect(doc, path, mode, locked = null) {
   };
   const out = [];
   for (const id of doc.query(...box)) {
+    if (skip?.has(id)) continue;
     const it = doc.items.get(id);
     if (!it || !doc.isVisible(it) || (!locked && doc.isLocked(it)) || itemMiss(it, ...box)) continue;
     const b = it.bbox;

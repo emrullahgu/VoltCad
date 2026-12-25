@@ -33,6 +33,16 @@ test('VIEW yöneticisi: kaydet, yeniden adlandır, git, sil', () => {
   W.ed.run('VIEW'); W.btn('Sil').click(); assert.equal(W.doc.views.size, 0);
 });
 
+test('VIEW yöneticisi: boş ya da geçersiz yeni ad sessizce yok sayılmaz', () => {
+  const W = world(); W.ed.run('VIEW');
+  const name = W.dlg.querySelector('input'); name.value = 'Kat 1'; W.btn('Geçerli ekranı kaydet').click();
+  for (const bad of ['', 'a/b']) {
+    W.dlg.querySelector('select').value = 'KAT 1'; name.value = bad; W.btn('Yeniden adlandır').click();
+    assert.match(W.dlg.textContent, /Geçersiz görünüm adı/); assert.deepEqual([...W.doc.views.keys()], ['KAT 1']);
+    name.value = 'Kat 1'; W.btn('Yeniden adlandır').click(); W.dlg.querySelector('select').dispatchEvent?.({ type: 'change' });
+  }
+});
+
 test('PTYPE: stil ve boyut değişkenlere yazılır; geçersiz boyut reddedilir', () => {
   const W = world(); W.ed.run('PTYPE');
   W.dlg.querySelectorAll('button').find((b) => b.dataset.mode === '35').click();

@@ -57,7 +57,7 @@ function tcountTool(ed) {
   };
   const place = () => ask(t('Numaranın yeri'), { inputKind: 'keyword', keywords: TC_SETS[1], default: 'overwrite', onKeyword: (id) => (id === 'find' ? ask(t('Aranacak metni girin'), { inputKind: 'string', spaces: true, onEnter: place, onValue: (s) => { if (s) run(id, String(s)); else place(); return true; } }) : run(id)) });
   const num = () => ask(t('Başlangıç sayısı ve artım (başlangıç,artım)'), { inputKind: 'string', defaultText: '1,1', onEnter: place, onValue: (s) => {
-    const m = String(s).split(/[,;]/).map((x) => Number(x.trim()));
+    const m = String(s).split(/[,;]/).map((x) => (x.trim() ? Number(x) : NaN)); // ",2": boş alan 0 sayılmaz
     if (m.length > 2 || !m.every(Number.isFinite) || m[1] === 0) { msg(ed, t('İki sayı bekleniyordu (ör. 1,1)'), true); return true; }
     start = m[0]; inc = m[1] ?? 1; place(); return true;
   } });
@@ -164,12 +164,13 @@ registerMenuItem({ label: t('Düzenleme süresi (TIME)'), kbd: 'TIME', run: () =
 export function statusText(ed) {
   const d = ed.doc, g = (n) => { try { return SYSVARS.get(n, { editor: ed, app: ed.app, doc: d }); } catch { return undefined; } };
   const f = (v) => (Array.isArray(v) ? v.map((x) => fmt(x)).join(', ') : typeof v === 'number' ? fmt(v) : v == null ? '—' : String(v)), onoff = (v) => (v ? t('açık') : t('kapalı'));
+  const lwText = (v) => ({ [-1]: 'BYLAYER', [-2]: 'BYBLOCK', [-3]: t('Varsayılan') }[v] ?? (typeof v === 'number' ? `${fmt(v / 100)} mm` : f(v)));
   const ext = d.extents?.(), V = ed.r.view, W = (ed.r.W || 0) / 2 / V.s, H = (ed.r.H || 0) / 2 / V.s;
   const rows = [
     [t('Dosya'), g('DWGNAME') || t('Adsız çizim')], [t('Nesne sayısı'), d.order.length], [t('Gizlenen nesne'), d._isoHidden?.size || 0],
     [t('Model uzamı'), ext ? `${f([ext[0], ext[1]])}  —  ${f([ext[2], ext[3]])}` : t('çizim boş')], [t('Ekran'), `${f([V.cx - W, V.cy - H])}  —  ${f([V.cx + W, V.cy + H])}`],
     [t('Yakalama aralığı'), f(g('SNAPUNIT'))], [t('Izgara aralığı'), f(g('GRIDUNIT'))], [t('Geçerli katman'), f(g('CLAYER'))], [t('Geçerli renk'), f(g('CECOLOR'))],
-    [t('Geçerli çizgi tipi'), f(g('CELTYPE'))], [t('Geçerli çizgi kalınlığı'), f(g('CELWEIGHT'))],
+    [t('Geçerli çizgi tipi'), f(g('CELTYPE'))], [t('Geçerli çizgi kalınlığı'), lwText(g('CELWEIGHT'))],
     [t('Yardımcılar'), `${t('ızgara')} ${onoff(g('GRIDMODE'))}, ${t('yakalama')} ${onoff(g('SNAPMODE'))}, ortho ${onoff(ed.ortho)}, polar ${onoff(ed.polar)}, osnap ${onoff(ed.osnap)}`],
   ];
   return rows.map(([a, b]) => `${a}: ${b}`).join('\n');

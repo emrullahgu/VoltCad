@@ -7,7 +7,8 @@ import { prompt, promptTool } from '../prompt.js';
 import { gv, sv } from '../cmdvars.js';
 import { msg, showSel } from '../commands/util.js';
 import { translate } from '../geometry.js';
-import { polySelect, rings } from '../selectgeom.js';
+import { polySelect, ptsBox, rings } from '../selectgeom.js';
+import { itemMiss } from '../infline.js';
 import { isMod } from '../platform.js';
 import { addSelectedTool } from '../commands/addselected.js';
 
@@ -35,15 +36,22 @@ SYSVARS.define('FSMODE', { type: 'int', scope: 'session', init: 0, default: 0, v
 /** Nesneye değen ya da onu kesen nesneler; chain: bulunanlara değenler de (kendisi dahildir) */
 export function touching(doc, id, chain = false) {
   const got = new Set([id]), queue = [id];
-  while (queue.length) {
-    const it = doc.items.get(queue.shift());
-    for (const p of it?.prims || []) {
+  for (let q = 0; q < queue.length; q++) {
+    const paths = [];
+    for (const p of doc.items.get(queue[q])?.prims || []) {
       if (!doc.primVisible(p)) continue;
       for (const { r, closed } of rings(p)) {
         const path = []; for (let i = 0; i < r.length; i += 2) path.push([r[i], r[i + 1]]);
         if (path.length > 1 && closed) path.push(path[0]);
-        for (const o of polySelect(doc, path, 'fence')) if (!got.has(o)) { got.add(o); if (chain) queue.push(o); }
+        if (path.length > 1) paths.push(path);
       }
+    }
+    // büyük blokta adaylar her çizgi için değil, 64 çizgilik öbek için bir kez aranır
+    for (let k = 0; k < paths.length; k += 64) {
+      const part = paths.slice(k, k + 64), box = ptsBox(part.flat());
+      const near = [...doc.query(...box)].filter((o) => !got.has(o) && !itemMiss(doc.items.get(o), ...box)); // XLINE / RAY'in kutusu yoktur
+      const view = Object.create(doc, { query: { value: () => near } });
+      if (near.length) for (const path of part) for (const o of polySelect(view, path, 'fence', null, got)) { got.add(o); if (chain) queue.push(o); }
     }
   }
   return [...got];
@@ -69,6 +77,7 @@ export function nudge(ed, dir) {
   const u = ed.snapMode && ed.snapUnit ? ed.snapUnit : [2 / ed.r.view.s, 2 / ed.r.view.s];
   ed.doc.transformIds(t('Taşı'), ids, translate(dir[0] * u[0], dir[1] * u[1]), false);
   ed.selectionChanged(); ed.r.request();
+  if (ids.length < ed.sel.size) msg(ed, tn('{n} nesne kilitli katmanda', ed.sel.size - ids.length), true);
   return true;
 }
 registerInit((H) => {
