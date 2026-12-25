@@ -93,3 +93,30 @@ test('pafta yaması: silinen paftanın adını alan paftada çizim sırası koru
   assert.equal(PW.lastPatchReport.mode, 'patch');
   assert.deepEqual(ozet(open(t)), ['P1:2,1']);
 });
+
+test('kayıp raporu: VoltCAD\'in kendi kimlik kaydı ve köşe sözlüğü "yazılamayan XRECORD" sayılmaz; yabancı XRECORD sayılır', () => {
+  const B = base();
+  assert.equal(saveReport(open(B), { patch: false }).objs.XRECORD, undefined);
+  assert.equal(saveReport(open(zengin(B).txt), { patch: false }).objs.XRECORD, undefined);
+  assert.ok(saveReport(openB(new Uint8Array(fs.readFileSync(new URL('../samples/example_2018.dwg', import.meta.url))), 'k.dwg'), { patch: false }).objs.XRECORD > 0);
+});
+
+test('MTEXT dolgu rengi 420 ile yazılmışsa yazının kendi rengi değişmez', () => {
+  const B = base();
+  for (const [com, idx, rgb] of [[[], 256, undefined], [[[62, '3']], 3, undefined], [[[62, '3'], [420, '65280']], 257, 65280]]) {
+    const d = open(ekle(B, (ms) => [[0, 'MTEXT'], [5, 'F01'], [330, ms], [100, 'AcDbEntity'], [8, '0'], ...com, [100, 'AcDbMText'], [10, '0'], [20, '0'], [30, '0'], [40, '2'], [41, '9'], [71, '1'], [1, 'a'], [90, '1'], [63, '5'], [420, '128'], [45, '1.5']])), e = byH(d, 'F01');
+    assert.deepEqual([e.colorIndex, e.color], [idx, rgb]);
+    const r = recsOf(save(d, { patch: false })).find((x) => hOf(x) === 'F01');
+    assert.equal(g(r, 421), '128');
+  }
+});
+
+test('tam yazım: çoklu kılavuz stil tablosunun açılması ya da .vcad kaydı dosyadaki "Standard" stilini ezmez; düzenlenen stil yazılır', () => {
+  const src = sample('example_2000.dxf'), of = (t) => recsOf(t).find((r) => typ(r) === 'MLEADERSTYLE'), bosluk = g(of(src), 43);
+  const d = open(src); styleTable(d);
+  assert.equal(g(of(save(d, { patch: false })), 43), bosluk);
+  const e = new CadDocument(); quiet(() => e.loadNative(JSON.parse(JSON.stringify(open(src).toNative())), 'k.vcad'));
+  assert.equal(g(of(save(e, { patch: false })), 43), bosluk);
+  styleTable(d).Standard.gap = 5;
+  assert.notEqual(g(of(save(d, { patch: false })), 43), bosluk);
+});
