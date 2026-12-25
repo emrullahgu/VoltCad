@@ -15,7 +15,7 @@ import { sunPosition, equationOfTime } from '../pv/sun.js';
 import { pathOf } from '../modify2.js';
 import { newId } from '../editor.js';
 import { S as CAT } from './catalog.js';
-import { t, tOut, tn, N_, numLocale, getOutLang, fmtNum } from '../i18n.js';
+import { t, tOut, tn, N_, numLocale, getOutLang, fmtNum, tcOut } from '../i18n.js';
 import { girilen, sayi } from '../karar.js';
 import { toOut, todayIso } from '../i18nout.js';
 
@@ -572,7 +572,7 @@ export function reportSection(D, ctx = {}) {
     const S = L.last, P = L.prm;
     D.heading(tOut('FV yerleşimi — {name}', { name: L.name }), 2);
     D.kv([
-      [tOut('Modül / masa'), tOut('{label} {length} × {width} m; masa {cols} × {rows} ({orient})', { label: L.module?.label || tOut('modül'), length: f(L.module?.length, 3), width: f(L.module?.width, 3), cols: P.nCols, rows: P.nRows, orient: P.orient === 'landscape' ? tOut('yatay') : tOut('dikey') })],
+      [tOut('Modül / masa'), tOut('{label} {length} × {width} m; masa {cols} × {rows} ({orient})', { label: L.module?.label || tOut('modül'), length: f(L.module?.length, 3), width: f(L.module?.width, 3), cols: P.nCols, rows: P.nRows, orient: P.orient === 'landscape' ? tcOut('kâğıt', 'yatay') : tcOut('kâğıt', 'dikey') })],
       [tOut('Montaj'), tOut('{v}, eğim {tilt}°, azimut {azimuth}°', { v: P.mount === 'inplane' ? tOut('çatı düzleminde') : tOut('eğimli sehpa'), tilt: f(P.tilt, 1), azimuth: f(P.azimuth, 1) })],
       [tOut('Sıra adımı'), tOut('{pitch} m ({v}); GCR {gcr}; sınır açısı {limitAngle}°', { pitch: f(S.pitch, 3), v: S.mode === 'shade' ? tOut('kış gündönümü {from}–{to} h gölgesiz', { from: f(P.from, 1), to: f(P.to, 1) }) : S.mode === 'gcr' ? tOut('GCR girdisi') : S.mode === 'inplane' ? tOut('çatı düzlemi') : tOut('elle'), gcr: f(S.gcr, 3), limitAngle: f(S.limitAngle, 2) })],
       [tOut('Sonuç'), tOut('{modules} modül, {tables} masa, {rows} sıra{v}', { modules: S.modules, tables: S.tables, rows: S.rows, v: S.kWp != null ? `, ${f(S.kWp, 2)} kWp` : '' })],

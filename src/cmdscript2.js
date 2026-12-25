@@ -26,7 +26,7 @@ import { translate, rotate, mul } from './geometry.js';
 import { trimSettings } from './cmdvars.js';
 import { findKey } from './lispent.js';
 import { registry as EXT, getHost } from './ext-api.js';
-import { t, tn } from './i18n.js';
+import { t, tn, tc } from './i18n.js';
 import { newItemId as newId, transformEntity } from './document.js';
 import { freshIdentity } from './dxfident.js';
 import { LIBRARY_PATTERNS } from './hatchlib.js';
@@ -315,7 +315,7 @@ async function boundary(eng) {
     const g = pickRegion(D, r.p[0], r.p[1], viewOf(eng) || [-1e9, -1e9, 1e9, 1e9], { islands, gapTol: Number(eng.getVar('HPGAPTOL')) || 0 });
     if (!g || g.tooMany) { eng.say(t('Kapalı sınır bulunamadı')); continue; }
     const P = regionPolylines(g), mk = (v) => ({ type: 'LWPOLYLINE', ...eng.props(), flag: 1, constantWidth: 0, vertices: v });
-    eng.add(t('Sınır'), [mk(P.outer), ...P.islands.map(mk)]); n++;
+    eng.add(tc('çevre', 'Sınır'), [mk(P.outer), ...P.islands.map(mk)]); n++;
   }
 }
 

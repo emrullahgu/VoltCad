@@ -106,5 +106,6 @@
   "Tablonun üzerine yazılsın mı?": "Substituir a tabela?",
   "{name} adlı bir tablo zaten var. Kaydedilirse o tablonun yerini alır.": "Já existe uma tabela chamada {name}. Ao salvar, ela será substituída.",
   "Üzerine yaz": "Substituir",
-  "Kaydedilmedi: {name} adlı tablo zaten var.": "Não salvo: já existe uma tabela chamada {name}."
+  "Kaydedilmedi: {name} adlı tablo zaten var.": "Não salvo: já existe uma tabela chamada {name}.",
+  "çizgi\u0004Düz": "Reta"
 }

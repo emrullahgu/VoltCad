@@ -3155,5 +3155,6 @@
   "Besleme kablosunun boyu / kesiti girilmemiş ({list}): Ik1 min olduğundan büyük — otomatik kesme denetlenemedi": "給電ケーブルの長さ / 断面積が未入力です ({list}): Ik1 min が過大評価されています — 電源の自動遮断を確認できませんでした",
   "Evirici AC kablosu ΔU = %{vd} {op} %{limit} (L = {L} m, {U} V, θ = {theta} °C)": "インバータの AC ケーブル ΔU = {vd}% {op} {limit}% (L = {L} m, {U} V, θ = {theta} °C)",
   "Eğiklik açısı <yok>: ": "傾斜角度 <なし>: ",
-  "Arayüz dili (AutoCAD üç harfli kodu)": "インターフェース言語 (AutoCADの3文字コード)"
+  "Arayüz dili (AutoCAD üç harfli kodu)": "インターフェース言語 (AutoCADの3文字コード)",
+  "pencere\u0004Hizalama seçeneğini girin": "位置合わせオプションを入力"
 }

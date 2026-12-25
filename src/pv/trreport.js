@@ -8,7 +8,7 @@ import { PdfDoc } from '../pdfdoc.js';
 import { cableLabelOut as cableLabel, INSTALL_SRC, fmtOut as f } from './dccable.js';
 import { EARTHING } from './dcprotect.js';
 
-import { tOut, N_ } from '../i18n.js';
+import { tOut, N_, tcOut } from '../i18n.js';
 import { pctOut, dateOut } from '../i18nout.js';
 export const TR_CHECKLIST = CHECKLIST;
 export const DISCLAIMER = N_('Bu belge VoltCAD ile hazırlanmış bir proje dosyası ŞABLONUDUR: resmî başvuru formu, mevzuat yorumu ya da onaylı hesap değildir. Hesaplar IEC 62548-1:2023, IEC 60364-7-712:2017 ve IEC 61643-32 esaslı ön tasarım denetimidir; madde numaraları, çarpanlar ve kablo verisi lisanslı metinden / üretici verisinden doğrulanmalıdır. Kontrol listesi maddeleri hatırlatmadır ve "kullanıcı doğrulamalı" durumundadır; yürürlükteki mevzuat, EDAŞ bağlantı görüşü ve onay kurumunun kesin proje kapsamı esas alınır. Proje müellifi tüm değerleri doğrulamakla yükümlüdür.');
@@ -122,7 +122,7 @@ export function trReportModel(input = {}) {
   const checklist = (TR_CHECKLIST.items || []).map((it) => ({ ...it, ...checklistStatus(it, allChecks, input.checklist || {}), refs: (it.dayanak || []).map((r) => refText(r)) }));
   sec('kontrol', tOut('10. Kontrol listesi'),
     para(TR_CHECKLIST.notice, { pt: 7.8 }),
-    table([{ t: tOut('No'), w: 6 }, { t: tOut('Madde'), w: 44 }, { t: tOut('Dayanak'), w: 34 }, { t: tOut('Durum'), w: 16 }], checklist.map((it) => [it.id, it.metin + (it.note ? tOut(' — not: {note}', { note: it.note }) : ''), it.refs.join('; '), it.label])));
+    table([{ t: tOut('No'), w: 6 }, { t: tcOut('denetim listesi', 'Madde'), w: 44 }, { t: tOut('Dayanak'), w: 34 }, { t: tOut('Durum'), w: 16 }], checklist.map((it) => [it.id, it.metin + (it.note ? tOut(' — not: {note}', { note: it.note }) : ''), it.refs.join('; '), it.label])));
   sec('kabul', tOut('11. Kabuller ve sorumluluk'), ...(res.notes || []).map((n) => para(tOut('Kabul: {n}', { n }), { pt: 8.5 })), ...(S.notes || []).map((n) => para(tOut('Kabul: {n}', { n }), { pt: 8.5 })), para(tOut(DISCLAIMER), { pt: 8.5 }));
   const metaRows = META_FIELDS.map(([k, l]) => [tOut(l), meta[k] || '—']);
   const warnings = [];

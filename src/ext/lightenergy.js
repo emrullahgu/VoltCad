@@ -25,7 +25,7 @@ import { buildNetGraph } from '../netgraph.js';
 import { getAttr, setAttr, parsePowerW, ensureAttdefs, isLoadSymbol } from '../electrical.js';
 import { registerPack, getPack, createContext } from '../rules.js';
 import { validUid } from '../uid.js';
-import { t, tn, tOut, N_, parseNum } from '../i18n.js';
+import { t, tn, tOut, N_, parseNum, tc, tcOut } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 import { pctOut, toOut, todayIso } from '../i18nout.js';
 
@@ -328,7 +328,7 @@ registerAction('inrushcheck', () => {
   return H.openDlg((f, resolve, close) => {
     f.append(h('h2', {}, t('Aydınlatma devreleri — bağlı yük ve sürücü ani akımı')),
       h('table', { class: 'tbl', style: 'font-size:12px' },
-        h('tr', {}, ...[t('Devre'), t('Armatür'), t('P armatür W'), 'GUC W', 'MCB', t('Sürücü'), 'ΣÎ A', t('Eşik A'), t('Oran'), t('Durum')].map((x) => h('th', {}, x))),
+        h('tr', {}, ...[t('Devre'), t('Armatür'), t('P armatür W'), 'GUC W', 'MCB', tc('aydınlatma', 'Sürücü'), 'ΣÎ A', t('Eşik A'), t('Oran'), t('Durum')].map((x) => h('th', {}, x))),
         ...sum.rows.map((x) => h('tr', { class: x.r.status === 'fail' ? 'bad' : '' },
           h('td', {}, x.key), h('td', {}, String(x.n)), h('td', {}, fmtTr(x.P, 1) + (x.unknownP ? ` (+${x.unknownP}?)` : '')), h('td', {}, x.declared == null ? '—' : fmtTr(x.declared, 1)),
           h('td', {}, x.mcb ? `${x.mcb.curve}${fmtTr(x.mcb.In, 1)}` : '?'), h('td', {}, Object.entries(x.drivers).map(([k, v]) => `${v}×${k}`).join(', ') || '—'),
@@ -419,7 +419,7 @@ export function openLeniDialog() {
           h('td', {}, h('input', { value: d.n ?? 1, style: 'width:40px', onchange: (e) => { const v = Math.max(1, Math.min(64, Math.round(+num(e.target.value) || 1))); if (S.typeDrv[ty.id]) { S.typeDrv[ty.id].n = v; save(); } } })));
       });
       typesBox.replaceChildren(h('h3', {}, t('Armatür tipleri — güç ve sürücü')),
-        types.length ? h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...[t('Tip'), t('Armatür'), t('Dosya gücü W'), t('Güç W (kullanıcı)'), t('Sürücü'), t('Sürücü/armatür')].map((x) => h('th', {}, x))), ...rows)
+        types.length ? h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...[t('Tip'), t('Armatür'), t('Dosya gücü W'), t('Güç W (kullanıcı)'), tc('aydınlatma', 'Sürücü'), t('Sürücü/armatür')].map((x) => h('th', {}, x))), ...rows)
           : h('div', { class: 'muted' }, t('Armatür tipi yok — FOTOMETRİ ile fotometri dosyası yükleyin.')),
         h('div', { class: 'muted' }, t('Armatür başına farklı sürücü için SURUCU özniteliği ("ID" ya da "ID*2") kullanılabilir; tip atamasından önce gelir.')));
     };
@@ -560,7 +560,7 @@ registerReportSection((D, ctx) => {
   }
   if (sum?.rows?.length) {
     D.para(tOut('Aydınlatma devreleri — bağlı yük ve LED sürücü ani akımı. Açma eşiği Î = √2·m_min·In·k(tw) ({mcb}); ΣÎ: aynı devredeki sürücülerin tepe ani akımları toplamı (aynı anda anahtarlama kabulü).', { mcb: CLAUSE.mcb }), 9);
-    D.table([{ t: tOut('Devre'), w: 12 }, { t: tOut('Armatür'), w: 8, align: 'right' }, { t: 'P W', w: 9, align: 'right' }, { t: 'GUC W', w: 9, align: 'right' }, { t: 'MCB', w: 8 }, { t: tOut('Sürücü'), w: 18 }, { t: 'ΣÎ A', w: 8, align: 'right' }, { t: tOut('Eşik A'), w: 8, align: 'right' }, { t: tOut('Oran'), w: 7, align: 'right' }, { t: tOut('Durum'), w: 12 }],
+    D.table([{ t: tOut('Devre'), w: 12 }, { t: tOut('Armatür'), w: 8, align: 'right' }, { t: 'P W', w: 9, align: 'right' }, { t: 'GUC W', w: 9, align: 'right' }, { t: 'MCB', w: 8 }, { t: tcOut('aydınlatma', 'Sürücü'), w: 18 }, { t: 'ΣÎ A', w: 8, align: 'right' }, { t: tOut('Eşik A'), w: 8, align: 'right' }, { t: tOut('Oran'), w: 7, align: 'right' }, { t: tOut('Durum'), w: 12 }],
       sum.rows.map((x) => [x.key, f(x.n, 0), f(x.P, 1), x.declared == null ? '—' : f(x.declared, 1), x.mcb ? `${x.mcb.curve}${f(x.mcb.In, 1)}` : '?', Object.entries(x.drivers).map(([k, v]) => `${v}×${k}`).join(', ') || '—',
         f(x.r.Ipk, 1), f(x.r.Itrip, 1), x.r.ratio == null ? '—' : `${pctOut(f(100 * x.r.ratio, 0))}`, STATUS_TR[x.r.status] ? tOut(STATUS_TR[x.r.status]) : x.r.status]), { pt: 7.5 });
   }

@@ -67,5 +67,6 @@
   "Onayınız metin sürümü, içerik özeti, sipariş numarası ve zamanla bu cihazda kaydedilir.": "您的确认将连同文本版本、内容摘要、订单号和时间记录在此设备上。",
   "Onay kaydı oluşturulamadı; işlem durduruldu.": "无法创建确认记录；操作已停止。",
   "Onay kaydı bu cihaza yazılamadı (depolama kapalı ya da dolu); yalnız bu oturumda tutuluyor.": "无法将确认记录写入此设备（存储空间被禁用或已满）；仅在本次会话中保留。",
-  "Kayıtlar bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz. Hesap açarken ya da satın alırken onayladığınız metinlerin kaydı VoltCAD hesabınıza da iletilir.": "记录保存在此设备上：文本版本、内容摘要和时间。不会写入图形。您在创建帐户或购买时确认的文本记录也会发送到您的 VoltCAD 帐户。"
+  "Kayıtlar bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz. Hesap açarken ya da satın alırken onayladığınız metinlerin kaydı VoltCAD hesabınıza da iletilir.": "记录保存在此设备上：文本版本、内容摘要和时间。不会写入图形。您在创建帐户或购买时确认的文本记录也会发送到您的 VoltCAD 帐户。",
+  "antet\u0004Zorunlu": "必填"
 }

@@ -8,7 +8,7 @@ const plat = require('./platform.cjs');
 plat.pinUserData(app); // ad değişti, kullanıcı klasörü aynı kalır (profil denetimi ve tek örnek kilidinden önce)
 // Ana süreç metinleri: src/locales/<dil>/*.json ile aynı katalog (çıkarıcı işareti: from 'i18n')
 const i18n = require('./i18n.cjs');
-const { t } = i18n;
+const { t, tc } = i18n;
 // Ü0 güvenlik (electron/security.cjs): gezinme / pencere kilidi (Y-1), düz IPC kanallarında gönderen denetimi (Y-2),
 // varsayılan-ret izin işleyicisi (O-3). Aşağıdaki ipcMain.handle/on çağrıları bu sarmalayıcıdan geçer.
 const sec = require('./security.cjs');
@@ -631,7 +631,7 @@ ipcMain.handle('plugins-install', async (_e, req) => {
   const root = pluginRoot();
   const exists = fs.existsSync(path.join(root, r.id));
   const q = await dialog.showMessageBox(win, {
-    type: 'question', buttons: [exists ? t('Güncelle') : t('Kur'), t('İptal')], defaultId: 1, cancelId: 1, noLink: true, title: t('Eklenti kurulumu'),
+    type: 'question', buttons: [exists ? t('Güncelle') : tc('güncelleme', 'Kur'), t('İptal')], defaultId: 1, cancelId: 1, noLink: true, title: t('Eklenti kurulumu'),
     message: exists ? t('"{name}" {version} eklentisi güncellensin mi?', { name: r.name, version: r.version }) : t('"{name}" {version} eklentisi kurulsun mu?', { name: r.name, version: r.version }),
     detail: t('Kimlik: {id}\nKlasör: {dir}\n\nEklenti çalıştırılmadan önce istediği izinler ayrıca sorulur.', { id: r.id, dir: path.join(root, r.id) }),
   });

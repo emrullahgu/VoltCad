@@ -108,5 +108,6 @@
   "Tablonun üzerine yazılsın mı?": "Перезаписать таблицу?",
   "{name} adlı bir tablo zaten var. Kaydedilirse o tablonun yerini alır.": "Таблица с именем {name} уже существует. При сохранении она будет заменена.",
   "Üzerine yaz": "Перезаписать",
-  "Kaydedilmedi: {name} adlı tablo zaten var.": "Не сохранено: таблица с именем {name} уже существует."
+  "Kaydedilmedi: {name} adlı tablo zaten var.": "Не сохранено: таблица с именем {name} уже существует.",
+  "çizgi\u0004Düz": "Прямая"
 }

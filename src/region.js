@@ -25,7 +25,7 @@ import { _internal as OX, arcGeom } from './offset2d.js';
 import { curveOf } from './curves.js';
 import { curveArcs } from './exactbound.js';
 import { normalizeOcs } from './document.js';
-import { t } from './i18n.js';
+import { t, tc } from './i18n.js';
 import { visitRingPairs } from './hatchpat.js';
 
 const { mkSeg, intersectSegs, nearestOnSeg, pointAt } = OX;
@@ -706,7 +706,7 @@ export function regionAreaInfo(e) {
   if (!loops.length) return null;
   let A = 0, L = 0;
   for (const lp of loops) { A += loopArea(lp); L += loopLength(lp); }
-  return { area: Math.abs(A), perimeter: L, kind: t('Bölge'), exact: true, closed: true };
+  return { area: Math.abs(A), perimeter: L, kind: tc('geometri', 'Bölge'), exact: true, closed: true };
 }
 
 // ---------------------------------------------------------------- REGION oluşturma (kapalı nesnelerden)

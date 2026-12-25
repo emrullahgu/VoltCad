@@ -12,7 +12,7 @@
 'use strict';
 const path = require('node:path');
 const U = require('../updater.cjs');
-const { t } = require('../i18n.cjs');
+const { t, tc } = require('../i18n.cjs');
 
 const SCHEMAS = {
   info: { type: 'null' },
@@ -121,7 +121,7 @@ function createUpdateService(deps) {
     const f = d.file;
     const win = deps.getWin && deps.getWin();
     const r = await deps.dialog.showMessageBox(win || undefined, {
-      type: 'question', buttons: [t('Kur'), t('Vazgeç')], defaultId: 0, cancelId: 1, noLink: true,
+      type: 'question', buttons: [tc('güncelleme', 'Kur'), t('Vazgeç')], defaultId: 0, cancelId: 1, noLink: true,
       title: t('Güncellemeyi kur'),
       message: t('VoltCAD {version} kurulsun mu?', { version: d.version }),
       detail: f.kind === 'nsis' ? t('Kurulum programı açılacak ve VoltCAD kapanacak. Kaydedilmemiş çiziminiz varsa önce kaydedin.') : t('İndirilen dosya klasöründe gösterilecek; kurulumu siz başlatırsınız.'),

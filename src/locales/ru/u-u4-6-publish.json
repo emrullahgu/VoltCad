@@ -56,5 +56,6 @@
   "{name}: bulunamayan dış referanslar içeriksiz basılır: {list}": "{name}: ненайденные внешние ссылки будут напечатаны без содержимого: {list}",
   "Yazı tipinde bulunmayan karakterler \"?\" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.": "Символы, отсутствующие в шрифте, напечатаны как «?»: {list}. Выберите шрифт, содержащий эти символы.",
   "Bulunamayan dış referanslar içeriksiz basıldı: {list}": "Ненайденные внешние ссылки напечатаны без содержимого: {list}",
-  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "Не удалось повторно прочитать с диска; напечатано состояние на момент добавления: {list}"
+  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "Не удалось повторно прочитать с диска; напечатано состояние на момент добавления: {list}",
+  "etki\u0004Konu": "Тема"
 }

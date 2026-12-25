@@ -11,7 +11,7 @@ import { effectiveBlockName } from '../dxf/effname.js';
 import { countBlocks, countCsv, createCountTable, refreshCountTables, restoreCountTables, scopeText, fmtCount, normalizeOptions } from '../count.js';
 import { voltcadXdata } from '../dxfcompat.js';
 import { newId } from '../editor.js';
-import { t, numLocale } from '../i18n.js';
+import { t, numLocale, tc } from '../i18n.js';
 import { blockText, stateText, countText } from '../symtext.js';
 import { matchesShown } from '../i18n-data.js';
 
@@ -197,7 +197,7 @@ function renderPalette(el) {
     h('span', { class: 'muted', style: 'flex:1 1 100%' }, t('Kapsam: {scope}{sel}', { scope: scopeText(o), sel: S.scope === 'ids' ? t(' ({n} nesne)', { n: nSel }) : '' })),
     btn(t('Tüm çizim'), t('Tüm çizimdeki bloklar'), () => { setScope({ scope: 'all' }); renderPalette(el); }, S.scope === 'all' ? 'btn small primary' : 'btn small'),
     btn(t('Pencere'), t('İki köşe ile dikdörtgen alan (COUNTAREA / SAYALAN)'), () => ed.run('countarea'), S.scope === 'window' ? 'btn small primary' : 'btn small'),
-    btn(t('Sınır'), t('Kapalı polyline / daire / tarama içi (COUNTBOUNDARY / SAYSINIR)'), () => ed.run('countboundary'), S.scope === 'polygon' ? 'btn small primary' : 'btn small'),
+    btn(tc('çevre', 'Sınır'), t('Kapalı polyline / daire / tarama içi (COUNTBOUNDARY / SAYSINIR)'), () => ed.run('countboundary'), S.scope === 'polygon' ? 'btn small primary' : 'btn small'),
     btn(t('Seçim'), t('Seçili nesneler (iç içe bloklar dahil)'), () => {
       if (!ed.sel.size) { H.toast(t('Önce nesneleri seçin'), true); return; }
       setScope({ scope: 'ids', ids: [...ed.sel] }); renderPalette(el);

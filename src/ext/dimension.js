@@ -20,7 +20,7 @@ import {
 import { protectionPack, normalizeProtSettings, PROT_CLAUSE, SYSTEMS, SPD_TYPES, UW_KV, DISCONNECT_TIMES } from '../net/protection.js';
 import * as CAT from './catalog.js';
 import { reportFinding } from '../rules/calcfind.js';
-import { t, tOut, getLang, getOutLang, numLocale } from '../i18n.js';
+import { t, tOut, getLang, getOutLang, numLocale, tcOut } from '../i18n.js';
 import { toOut } from '../i18nout.js';
 
 const KEY = 'dimension';
@@ -288,7 +288,7 @@ registerReportSection((D, ctx = {}) => {
   if (unk.length) reportFinding(ctx, { code: 'DIM.UNCHECKED', severity: 'unchecked', message: tOut('Boyutlandırma: denetlenemeyen ölçütü olan satırlar: {list}', { list: unk.map((r) => `${r.pano}/${r.no}`).join(', ') }), clause: '', fix: null });
   if (R.selectivity.length) {
     D.para(tOut('Seçicilik özeti (TCC bantları; kesin değerlendirme üretici tablosuyla):'), 8, { bold: true });
-    D.table([{ t: tOut('Üst'), w: 38 }, { t: tOut('Alt'), w: 30 }, { t: tOut('Sonuç'), w: 52 }], R.selectivity.map((s) => [s.up, s.down, toOut(s.text)]), { pt: 6.8 });
+    D.table([{ t: tcOut('koruma', 'Üst'), w: 38 }, { t: tcOut('koruma', 'Alt'), w: 30 }, { t: tOut('Sonuç'), w: 52 }], R.selectivity.map((s) => [s.up, s.down, toOut(s.text)]), { pt: 6.8 });
   }
 });
 void DIM_DEFAULTS;

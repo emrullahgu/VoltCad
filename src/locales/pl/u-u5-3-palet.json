@@ -212,5 +212,6 @@
   "desensiz tarama öğesi atlandı": "pominięto element kreskowania bez wzoru",
   "Elektrik sembolleri": "Symbole elektryczne",
   "Semboller": "Symbole",
-  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "Nie można przedefiniować „{name}”: zawiera go blok zagnieżdżony w rysunku (odwołanie cykliczne)"
+  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "Nie można przedefiniować „{name}”: zawiera go blok zagnieżdżony w rysunku (odwołanie cykliczne)",
+  "sayfa\u0004Çizdirme": "Kreślenie"
 }

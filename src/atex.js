@@ -11,7 +11,7 @@
 //   ortam sıcaklığı        IEC 60079-0 (işaretsiz Ta aralığı −20 °C … +40 °C)
 // Madde numaraları IEC 60079-14:2013 baskısına göredir; standart metni kopyalanmamıştır (yalnız madde numarası ve kural).
 // Sıcaklık sınıfı üst sınırları (T1 450 … T6 85 °C) IEC 60079-0'ın genel kabul görmüş sınıf değerleridir.
-import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
+import { t, tOut, N_, numLocale, getOutLang, tcOut } from './i18n.js';
 import { csvRow } from './csvout.js';
 
 // ---------------------------------------------------------------- sabitler
@@ -654,7 +654,7 @@ export function sourceWarnings(src) {
 // ---------------------------------------------------------------- Ex ekipman listesi
 
 export const LIST_FIELDS = [
-  { key: 'tag', get label() { return tOut('Etiket'); } }, { key: 'block', get label() { return tOut('Blok'); } }, { key: 'desc', get label() { return tOut('Tanım'); } }, { key: 'zones', get label() { return tOut('Bölge'); } },
+  { key: 'tag', get label() { return tcOut('öznitelik', 'Etiket'); } }, { key: 'block', get label() { return tOut('Blok'); } }, { key: 'desc', get label() { return tOut('Tanım'); } }, { key: 'zones', get label() { return tOut('Bölge'); } },
   { key: 'req', get label() { return tOut('Gerekli'); } }, { key: 'marking', get label() { return tOut('Ex işareti'); } }, { key: 'cert', get label() { return tOut('Sertifika'); } }, { key: 'source', get label() { return tOut('Ex verisi'); } },
   { key: 'result', get label() { return tOut('Sonuç'); } }, { key: 'codes', get label() { return tOut('Bulgular'); } },
 ];

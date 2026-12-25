@@ -67,5 +67,6 @@
   "Onayınız metin sürümü, içerik özeti, sipariş numarası ve zamanla bu cihazda kaydedilir.": "Ваше подтверждение сохраняется на этом устройстве с версией текста, хешем содержимого, номером заказа и временем.",
   "Onay kaydı oluşturulamadı; işlem durduruldu.": "Не удалось создать запись о подтверждении; операция остановлена.",
   "Onay kaydı bu cihaza yazılamadı (depolama kapalı ya da dolu); yalnız bu oturumda tutuluyor.": "Не удалось записать подтверждение на это устройство (хранилище отключено или заполнено); запись хранится только в этом сеансе.",
-  "Kayıtlar bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz. Hesap açarken ya da satın alırken onayladığınız metinlerin kaydı VoltCAD hesabınıza da iletilir.": "Записи хранятся на этом устройстве: версия текста, хеш содержимого и время. В чертёж они не записываются. Записи о текстах, подтверждённых при создании учётной записи или покупке, передаются и в вашу учётную запись VoltCAD."
+  "Kayıtlar bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz. Hesap açarken ya da satın alırken onayladığınız metinlerin kaydı VoltCAD hesabınıza da iletilir.": "Записи хранятся на этом устройстве: версия текста, хеш содержимого и время. В чертёж они не записываются. Записи о текстах, подтверждённых при создании учётной записи или покупке, передаются и в вашу учётную запись VoltCAD.",
+  "antet\u0004Zorunlu": "Обязательно"
 }

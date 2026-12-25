@@ -67,5 +67,6 @@
   "Onayınız metin sürümü, içerik özeti, sipariş numarası ve zamanla bu cihazda kaydedilir.": "確認内容は、文面のバージョン、内容ダイジェスト、注文番号、日時とともにこのデバイスに記録されます。",
   "Onay kaydı oluşturulamadı; işlem durduruldu.": "確認の記録を作成できなかったため、処理を中止しました。",
   "Onay kaydı bu cihaza yazılamadı (depolama kapalı ya da dolu); yalnız bu oturumda tutuluyor.": "確認の記録をこのデバイスに書き込めませんでした（ストレージがブロックされているか、いっぱいです）。このセッションの間のみ保持されます。",
-  "Kayıtlar bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz. Hesap açarken ya da satın alırken onayladığınız metinlerin kaydı VoltCAD hesabınıza da iletilir.": "記録はこのデバイスに保持されます: 文面のバージョン、内容ダイジェスト、日時。図面には書き込まれません。アカウント作成時または購入時に確認した文面の記録は、VoltCAD アカウントにも送信されます。"
+  "Kayıtlar bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz. Hesap açarken ya da satın alırken onayladığınız metinlerin kaydı VoltCAD hesabınıza da iletilir.": "記録はこのデバイスに保持されます: 文面のバージョン、内容ダイジェスト、日時。図面には書き込まれません。アカウント作成時または購入時に確認した文面の記録は、VoltCAD アカウントにも送信されます。",
+  "antet\u0004Zorunlu": "必須"
 }

@@ -18,7 +18,7 @@ import { defaultProgress, normalizeProgress, computeAll, periodIndex, progressCs
 import { freezeContract, mergeContract, manualItem, contractTotal, toPozUnit, keepIdentity } from '../progress/contract.js';
 import { newPeriod, evalQtyExpr, measureEntities, measureLayers, remeasureLine, defaultMeasure, measureToPoz } from '../progress/periods.js';
 import { sampleTemplate, normalizeTemplate, DED_BASES, DED_KINDS } from '../progress/icmal.js';
-import { t as tUi } from '../i18n.js';
+import { t as tUi, tc } from '../i18n.js';
 import { quantityDiff, contractRows, pricesFromContract, pricesFromCost, mergePrices, diffTableRows, DIFF_STATUS } from '../progress/revdiff.js';
 import { progressXlsx } from '../progress/workbook.js';
 import { buildProgressPdf, writeProgressSection } from '../progress/report.js';
@@ -476,7 +476,7 @@ function render(el) {
       h('div', { style: 'font-weight:700;font-size:12px;margin-top:6px' }, t('Endeks terimleri (Pn = Σ a·In/I0)')), ...terms,
       btn(t('+ terim'), '', () => setT(() => { T.esc.terms.push({ key: `E${T.esc.terms.length + 1}`, label: t('Endeks'), weight: 0, base: null }); })),
       h('div', { style: 'font-weight:700;font-size:12px;margin-top:6px' }, t('Kesintiler')), ...deds,
-      btn(t('+ kesinti'), '', () => setT(() => { T.deductions.push({ id: newId('C'), label: t('Kesinti'), kind: 'pct', base: 'work', rate: null }); })),
+      btn(t('+ kesinti'), '', () => setT(() => { T.deductions.push({ id: newId('C'), label: tc('hak ediş', 'Kesinti'), kind: 'pct', base: 'work', rate: null }); })),
       h('div', { class: 'row', style: 'gap:4px;margin-top:8px;flex-wrap:wrap' },
         btn(t('Kurgusal örnek şablon'), t('Biçimi denemek için KURGUSAL şablon (gerçek oran değildir)'), async () => {
           if ((T.deductions.length || T.esc.terms.length) && H.confirm && !(await H.confirm(t('Şablonu değiştir'), t('Mevcut şablon kurgusal örnekle değiştirilsin mi?'), t('Değiştir')))) return;

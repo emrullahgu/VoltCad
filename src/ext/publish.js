@@ -6,7 +6,7 @@
 // saydamlık, IMAGE çıktısı, Unicode yazı tipi gömme, yer imleri ve PDF üst bilgisi. DSD (yayın listesi) içe/dışa aktarma.
 // Ağ erişimi yok: her şey bu cihazda üretilir; sistem yazı tipi yalnız okunur (electron/ipc/fonts.cjs).
 import { registerCommand, registerAction, registerExportItem, getHost, extData, registry as EXT } from '../ext-api.js';
-import { t } from '../i18n.js';
+import { t, tc } from '../i18n.js';
 import { fileLoss, noticeLoss } from './openguard.js';
 import { plotPdfMulti } from '../pdf.js';
 import { systemFonts, readSystemFont, fontFromBytes, autoFonts, embedAll, resolveImage, resetAutoFont, FONT_PREF } from './plotfont.js'; // r5-plot: yazı tipi seçimi PLOT ile ortak
@@ -201,7 +201,7 @@ async function openPublish() {
       body.replaceChildren(...list.map((s, i) => {
         const su = normalizeSetup(s.setup), set = (p) => { s.setup = normalizeSetup({ ...s.setup, ...p }); }; // önceki seçimler korunur
         const sel = (vals, cur, on) => h('select', { style: 'width:auto', onchange: (e) => on(e.target.value) }, ...vals.map(([v, l]) => h('option', { value: v, selected: String(cur) === String(v) }, l)));
-        const scaleSel = sel([['auto', t('Otomatik')], ['fit', t('Sığdır')], ['1', '1:1'], ['2', '1:2'], ['5', '1:5'], ['10', '1:10'], ['20', '1:20'], ['50', '1:50'], ['100', '1:100'], ['200', '1:200'], ['500', '1:500'], ['1000', '1:1000']]
+        const scaleSel = sel([['auto', t('Otomatik')], ['fit', tc('kâğıt', 'Sığdır')], ['1', '1:1'], ['2', '1:2'], ['5', '1:5'], ['10', '1:10'], ['20', '1:20'], ['50', '1:50'], ['100', '1:100'], ['200', '1:200'], ['500', '1:500'], ['1000', '1:1000']]
           .concat(typeof su.scale === 'number' && ![1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].includes(su.scale) ? [[String(su.scale), `1:${su.scale}`]] : []), su.scale, (v) => { set({ scale: v === 'auto' || v === 'fit' ? v : +v }); });
         const missing = s.src === 'file' && !S.docs.has(s.file);
         const names = Object.entries(docPageSetups(s.src === 'file' ? S.docs.get(s.file)?.doc : cur).named).filter(([, x]) => isModelSetup(x) === (s.layout == null)).map(([k]) => k);

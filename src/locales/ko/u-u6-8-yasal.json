@@ -67,5 +67,6 @@
   "Onayınız metin sürümü, içerik özeti, sipariş numarası ve zamanla bu cihazda kaydedilir.": "확인 내용은 문서 버전, 내용 다이제스트, 주문 번호 및 시간과 함께 이 장치에 기록됩니다.",
   "Onay kaydı oluşturulamadı; işlem durduruldu.": "확인 기록을 작성할 수 없어 작업이 중지되었습니다.",
   "Onay kaydı bu cihaza yazılamadı (depolama kapalı ya da dolu); yalnız bu oturumda tutuluyor.": "확인 기록을 이 장치에 쓸 수 없습니다(저장소가 차단되었거나 가득 참). 이 세션에만 유지됩니다.",
-  "Kayıtlar bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz. Hesap açarken ya da satın alırken onayladığınız metinlerin kaydı VoltCAD hesabınıza da iletilir.": "기록은 이 장치에 보관됩니다: 문서 버전, 내용 다이제스트 및 시간. 도면에는 기록되지 않습니다. 계정을 만들거나 구매할 때 확인한 문서의 기록은 VoltCAD 계정에도 전송됩니다."
+  "Kayıtlar bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz. Hesap açarken ya da satın alırken onayladığınız metinlerin kaydı VoltCAD hesabınıza da iletilir.": "기록은 이 장치에 보관됩니다: 문서 버전, 내용 다이제스트 및 시간. 도면에는 기록되지 않습니다. 계정을 만들거나 구매할 때 확인한 문서의 기록은 VoltCAD 계정에도 전송됩니다.",
+  "antet\u0004Zorunlu": "필수"
 }

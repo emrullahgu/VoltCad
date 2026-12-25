@@ -23,10 +23,10 @@ import {
   isNativeRegion, regionLoops, regionToPolylines, makeRegion, buildRegions, normalizeLoops, unionAll, intersectAll, subtractAll,
   massProps, massPropsReport,
 } from '../region.js';
-import { t, tn, tOut, tnOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tn, tOut, tnOut, numLocale, getOutLang, tc } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
-if (!TYPE_TR.REGION) TYPE_TR.REGION = t('Bölge'); // Hızlı Özellikler başlığı
+if (!TYPE_TR.REGION) TYPE_TR.REGION = tc('geometri', 'Bölge'); // Hızlı Özellikler başlığı
 /** XDATA anahtarı (DXF'te bölge halkası işareti) */
 export const REGION_XKEY = '_region';
 

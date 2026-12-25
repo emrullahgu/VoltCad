@@ -1,7 +1,7 @@
 // Ölçü stili iletişim kutusunun sekmeleri (Çizgiler / Simgeler ve oklar / Yazı / Sığdırma / Birincil birim / İkinci birim /
 // Toleranslar) ve canlı önizleme. Kullanan: src/ext/dimstyle.js · Belge: docs/features/dimstyle.md
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { t } from '../i18n.js';
+import { t, tc } from '../i18n.js';
 import { DS_VARS, normVar, propsFromStyle } from '../dimstyle.js';
 import { ARROWS } from '../dim/vars.js';
 import { tess, I, primsBBox } from '../geometry.js';
@@ -19,7 +19,7 @@ export const CHOICES = () => ({
   DIMALTU: [[2, t('Ondalık')], [1, t('Bilimsel')], [3, t('Mühendislik')], [4, t('Mimari (yığılı)')], [5, t('Kesirli (yığılı)')], [6, t('Mimari')], [7, t('Kesirli')], [8, t('Windows masaüstü')]],
   DIMFRAC: [[0, t('Yatay')], [1, t('Çapraz')], [2, t('Yığılmamış')]],
   DIMAUNIT: [[0, t('Ondalık derece')], [1, t('Derece / dakika / saniye')], [2, t('Grad')], [3, t('Radyan')]],
-  DIMTOLJ: [[0, t('Alt')], [1, t('Orta')], [2, t('Üst')]],
+  DIMTOLJ: [[0, t('Alt')], [1, tc('hizalama', 'Orta')], [2, t('Üst')]],
 });
 export const TABS = () => [
   ['lines', t('Çizgiler'), ['DIMCLRD', 'DIMLWD', 'DIMDLE', 'DIMDLI', 'DIMSD1', 'DIMSD2', '-', 'DIMCLRE', 'DIMLWE', 'DIMEXE', 'DIMEXO', 'DIMSE1', 'DIMSE2', 'DIMFXLON', 'DIMFXL']],

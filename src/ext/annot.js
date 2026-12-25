@@ -24,7 +24,7 @@ import { currentStyleRec, currentTextStyle, findTextStyle } from '../text/cursty
 import { registerPack, getPack } from '../rules.js';
 import { getAttr } from '../electrical.js';
 import { sysvarTool } from './gaptol.js';
-import { t } from '../i18n.js';
+import { t, tc } from '../i18n.js';
 
 const msg = (s, err = false) => getHost()?.app?.message?.(s, err);
 const clone = (o) => (o == null ? o : structuredClone(o));
@@ -242,7 +242,7 @@ function mleaderTool(ed, mode = 'auto') {
       const sname = t('stil {name}', { name: st.name });
       tv.prompt = tv.phase === 'tip' ? t('{name} ({sname}) — Ok ucu noktası · İ=iniş önce · Y=içerik önce · N=nokta sayısı · T=kılavuz türü · ST=stil', { name, sname })
         : tv.phase === 'npts' ? t('Kılavuzdaki en çok nokta sayısı (0: sınırsız) <{n}>:', { n: tv.maxPts })
-        : tv.phase === 'ltype' ? t('Kılavuz türü [Düz(D)/Eğri(E)/Yok(Y)] <{v}>:', { v: [t('Yok'), t('Düz'), t('Eğri')][tv.ltype] })
+        : tv.phase === 'ltype' ? t('Kılavuz türü [Düz(D)/Eğri(E)/Yok(Y)] <{v}>:', { v: [t('Yok'), tc('çizgi', 'Düz'), t('Eğri')][tv.ltype] })
         : tv.phase === 'land0' ? t('{name} — İniş (kırılma) noktası · O=ok ucu önce', { name })
         : tv.phase === 'land' && tv.maxPts !== 2 ? t('{name} — Sonraki nokta <Enter: son nokta iniştir>', { name })
         : tv.phase === 'att' ? t('{tag} <{v}>:', { tag: tags()[tv.ti]?.prompt || tags()[tv.ti]?.tag, v: tv.vals[tags()[tv.ti]?.tag] || '' })

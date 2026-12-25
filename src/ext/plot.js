@@ -7,7 +7,7 @@
 // Sayfa ayarları belgede saklanır (.vcad 'pagesetups'); DXF/DWG için src/plot/pagesetup.js eşleme işlevleri.
 // Çekirdekteki eski "Ölçekli PDF" diyaloğu (src/main.js plotDialog) app.plotDialog üzerinden devralınır.
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerInit, getHost, plotStyleTables, plotStyleNames, toolPrompt, promptTool, readInput, getSysvar, registerDocState } from '../ext-api.js';
-import { t, tn, getOutLang, numLocale } from '../i18n.js';
+import { t, tn, getOutLang, numLocale, tc } from '../i18n.js';
 import { sayi } from '../karar.js';
 import { nothingToPlot } from '../help/advice.js';
 import { plotPdf, plotPage } from '../pdf.js';
@@ -494,12 +494,12 @@ async function previewDlg(H, setup, ctx, wait) {
     const pane = h('div', { style: 'width:100%;height:min(72vh,800px);overflow:auto;background:#5a5f66;padding:16px;box-sizing:border-box' }, img);
     const zl = h('span', { class: 'muted' });
     const apply = () => {
-      if (!z) { const k = Math.min((pane.clientWidth - 40) / Wmm, (pane.clientHeight - 40) / Hmm) || 1; img.style.width = `${Wmm * k}px`; img.style.height = `${Hmm * k}px`; zl.textContent = t('Sığdır'); }
+      if (!z) { const k = Math.min((pane.clientWidth - 40) / Wmm, (pane.clientHeight - 40) / Hmm) || 1; img.style.width = `${Wmm * k}px`; img.style.height = `${Hmm * k}px`; zl.textContent = tc('kâğıt', 'Sığdır'); }
       else { img.style.width = `${Wmm * z * 3.78}px`; img.style.height = `${Hmm * z * 3.78}px`; zl.textContent = `${Math.round(z * 100)} %`; }
     };
     const b = (tt, fn, cls = 'btn small') => h('button', { class: cls, type: 'button', onclick: fn }, tt);
     f.append(h('h2', {}, t('Yazdırma önizlemesi') + ` — ${paperById(s.paper, s.custom)?.label || s.paper}, ${s.scale === 'fit' ? t('sığdır') : formatN(s.scale)}`),
-      h('div', { class: 'row', style: 'gap:6px;align-items:center' }, b('−', () => { z = Math.max(0.1, (z || 0.5) / 1.25); apply(); }), b('+', () => { z = Math.min(8, (z || 0.5) * 1.25); apply(); }), b(t('Sığdır'), () => { z = 0; apply(); }), b('1:1', () => { z = 1; apply(); }), zl),
+      h('div', { class: 'row', style: 'gap:6px;align-items:center' }, b('−', () => { z = Math.max(0.1, (z || 0.5) / 1.25); apply(); }), b('+', () => { z = Math.min(8, (z || 0.5) * 1.25); apply(); }), b(tc('kâğıt', 'Sığdır'), () => { z = 0; apply(); }), b('1:1', () => { z = 1; apply(); }), zl),
       pane,
       h('div', { class: 'actions' }, b(t('Kapat'), () => { resolve('close'); close(); }, 'btn'), b(t('Yazdır'), () => { resolve('plot'); close(); }, 'btn primary')));
     setTimeout(apply, 0);

@@ -3345,5 +3345,6 @@
   "Besleme kablosunun boyu / kesiti girilmemiş ({list}): Ik1 min olduğundan büyük — otomatik kesme denetlenemedi": "Falta la longitud / sección del cable de alimentación ({list}): Ik1 min está sobreestimada — no se pudo verificar la desconexión automática",
   "Evirici AC kablosu ΔU = %{vd} {op} %{limit} (L = {L} m, {U} V, θ = {theta} °C)": "Cable de CA del inversor ΔU = {vd}% {op} {limit}% (L = {L} m, {U} V, θ = {theta} °C)",
   "Eğiklik açısı <yok>: ": "Ángulo de oblicuidad <ninguno>: ",
-  "Arayüz dili (AutoCAD üç harfli kodu)": "Idioma de la interfaz (código de tres letras de AutoCAD)"
+  "Arayüz dili (AutoCAD üç harfli kodu)": "Idioma de la interfaz (código de tres letras de AutoCAD)",
+  "pencere\u0004Hizalama seçeneğini girin": "Indique una opción de alineación"
 }

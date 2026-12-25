@@ -1,8 +1,8 @@
 {
   "VoltCAD uygulama olarak yüklendi": "VoltCAD was installed as an app",
   "Yeni sürüm hazır — yenile": "New version ready — reload",
-  "Sonra": "Later",
-  "Yenile": "Reload",
+  "Sonra": "After",
+  "Yenile": "Refresh",
   "Yeni sürüm": "New version",
   "Kaydedilmemiş değişiklikler var. Yenilemeden önce çizimi kaydetmeniz önerilir; yenilerseniz kaydedilmemiş değişiklikler kaybolabilir.": "There are unsaved changes. Saving the drawing before reloading is recommended; if you reload, unsaved changes may be lost.",
   "Yine de yenile": "Reload anyway",

@@ -3345,5 +3345,6 @@
   "Besleme kablosunun boyu / kesiti girilmemiş ({list}): Ik1 min olduğundan büyük — otomatik kesme denetlenemedi": "Lunghezza / sezione del cavo di alimentazione non immesse ({list}): Ik1 min sovrastimata — impossibile verificare l'interruzione automatica dell'alimentazione",
   "Evirici AC kablosu ΔU = %{vd} {op} %{limit} (L = {L} m, {U} V, θ = {theta} °C)": "Cavo AC dell'inverter ΔU = {vd}% {op} {limit}% (L = {L} m, {U} V, θ = {theta} °C)",
   "Eğiklik açısı <yok>: ": "Angolo di inclinazione <nessuno>: ",
-  "Arayüz dili (AutoCAD üç harfli kodu)": "Lingua dell’interfaccia (codice AutoCAD di tre lettere)"
+  "Arayüz dili (AutoCAD üç harfli kodu)": "Lingua dell’interfaccia (codice AutoCAD di tre lettere)",
+  "pencere\u0004Hizalama seçeneğini girin": "Specificare un'opzione di allineamento"
 }

@@ -186,5 +186,6 @@
   "desensiz tarama öğesi atlandı": "Schraffurelement ohne Muster übersprungen",
   "Elektrik sembolleri": "Elektrosymbole",
   "Semboller": "Symbole",
-  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "„{name}“ kann nicht neu definiert werden: Ein verschachtelter Block in der Zeichnung enthält ihn (Zirkelbezug)"
+  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "„{name}“ kann nicht neu definiert werden: Ein verschachtelter Block in der Zeichnung enthält ihn (Zirkelbezug)",
+  "sayfa\u0004Çizdirme": "Plotten"
 }

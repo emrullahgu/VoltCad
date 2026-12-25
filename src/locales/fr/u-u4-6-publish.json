@@ -56,5 +56,6 @@
   "{name}: bulunamayan dış referanslar içeriksiz basılır: {list}": "{name} : les références externes introuvables seront tracées sans contenu : {list}",
   "Yazı tipinde bulunmayan karakterler \"?\" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.": "Les caractères absents de la police ont été imprimés sous la forme « ? » : {list}. Choisissez une police qui les contient.",
   "Bulunamayan dış referanslar içeriksiz basıldı: {list}": "Références externes introuvables tracées sans contenu : {list}",
-  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "Relecture impossible depuis le disque ; tracé dans l’état où il était lors de l’ajout : {list}"
+  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "Relecture impossible depuis le disque ; tracé dans l’état où il était lors de l’ajout : {list}",
+  "etki\u0004Konu": "Sujet"
 }

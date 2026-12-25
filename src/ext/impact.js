@@ -18,7 +18,7 @@ import {
 import { netFindings } from '../rules/views.js';
 import { SEVERITY_TR } from '../rules.js';
 import { labelKey } from '../electrical.js';
-import { t, tn, tOut, numLocale } from '../i18n.js';
+import { t, tn, tOut, numLocale, tc } from '../i18n.js';
 import { forView } from '../infline.js'; // XLINE / RAY
 // src/ext/rules.js tembel yüklenir (issuesDialog): statik içe aktarma, ESM bağımlılık sırası nedeniyle onu impact.js'ten önce
 // çalıştırıp Araçlar menüsü ve kanca kayıt sırasını değiştirirdi (main.js src/ext/*.js'i alfabetik yükler).
@@ -216,7 +216,7 @@ function drawOverlay(ctx, r) {
         if (!e?.insertionPoint) continue;
         const [x, y] = r.toScreen(...insXY(e));
         ctx.save(); ctx.strokeStyle = '#ff4d4f'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = '#ff4d4f'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(n.breaker === 'main' ? t('AÇIK') : t('AÇIK {circuit}', { circuit: n.devre ?? '→' + n.child }), x + 18, y - 10); ctx.restore();
+        ctx.fillStyle = '#ff4d4f'; ctx.font = 'bold 11px sans-serif'; ctx.fillText(n.breaker === 'main' ? tc('şalter', 'AÇIK') : t('AÇIK {circuit}', { circuit: n.devre ?? '→' + n.child }), x + 18, y - 10); ctx.restore();
       }
     }
   }
@@ -316,7 +316,7 @@ async function listDialog() {
       const isOpen = S.open.has(key);
       const on = live.has(key) && !isOpen;
       const L = totals.get(key) || { kW: 0, n: 0 };
-      const st = isOpen ? h('span', { style: 'color:var(--danger);font-weight:700' }, t('AÇIK')) : on ? h('span', { style: 'color:var(--ok)' }, t('kapalı · enerjili')) : h('span', { style: 'color:var(--danger)' }, t('enerjisiz'));
+      const st = isOpen ? h('span', { style: 'color:var(--danger);font-weight:700' }, tc('şalter', 'AÇIK')) : on ? h('span', { style: 'color:var(--ok)' }, t('kapalı · enerjili')) : h('span', { style: 'color:var(--danger)' }, t('enerjisiz'));
       return h('tr', {},
         h('td', { style: `padding-left:${6 + depth * 16}px;white-space:nowrap` }, nodeLabel(G, key), node.missing ? h('span', { class: 'muted' }, t(' (cetvelde yok)')) : '', node.breaker === 'circuit' && G.nodes.get(`C:${node.pano}/${node.devre}`)?.desc ? h('span', { class: 'muted' }, ` ${G.nodes.get(`C:${node.pano}/${node.devre}`).desc}`) : ''),
         h('td', {}, st),

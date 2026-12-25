@@ -31,7 +31,7 @@ test('qodo #11: desteklenmeyen uygulanabilirlik yüzeyi / kısıt maddesi GEÇT�
   // bilinmeyen yüzey uygulanabilirlikte: eskiden hiçbir nesne uygulanabilir değil → optional belirtim GEÇTİ
   const u = one(SPEC(`${LUM}<ids:gelecekYuzey/>`));
   assert.equal(u.status, 'skip');
-  assert.match(u.note, /desteklenmeyen yüzey gelecekYuzey/);
+  assert.match(u.note, /desteklenmeyen ölçüt türü gelecekYuzey/);
   // yok sayılan kısıt maddesi (totalDigits) uymayan değeri geçerli gösteriyordu
   const attr = '<ids:attribute><ids:name><ids:simpleValue>Name</ids:simpleValue></ids:name><ids:value><xs:restriction base="xs:string"><xs:enumeration value="A"/><xs:enumeration value="B"/><xs:totalDigits value="1"/></xs:restriction></ids:value></ids:attribute>';
   const k = one(SPEC(LUM, attr));

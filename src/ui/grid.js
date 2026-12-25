@@ -17,7 +17,7 @@
 // Satır kimliği: opts.key(row, i) (varsayılan row.key ?? i) — düzenlemeler bu kimlikle tutulur, sıralama/süzgeçten etkilenmez.
 
 import { isMod, isModClick } from '../platform.js';
-import { t, numLocale } from '../i18n.js';
+import { t, numLocale, tc } from '../i18n.js';
 import { csvGuardData, csvUnguardData } from '../csvout.js';
 
 const collator = typeof Intl !== 'undefined' ? new Intl.Collator('tr', { numeric: true, sensitivity: 'base' }) : null;
@@ -968,7 +968,7 @@ export function createGrid(host, model, opt = {}) {
       else { openEditor(); void col; return void e.preventDefault(); }
     } else if (k === ' ' && !ctrl && model.columns[model.sel.active.c]?.type === 'bool') {
       const { r, c } = model.sel.active;
-      reportBatch(model.applyBatch([{ vr: r, c, value: !model.value(r, c) }], t('Onay')), t('Değiştir'));
+      reportBatch(model.applyBatch([{ vr: r, c, value: !model.value(r, c) }], tc('hücre', 'Onay')), t('Değiştir'));
     } else if (k === 'Delete' || k === 'Backspace') reportBatch(model.clearSelection(), t('Temizle'));
     else if (ctrl && (k === 'a' || k === 'A')) model.selectAll();
     else if (ctrl && (k === 'd' || k === 'D')) reportBatch(model.fillDown(), t('Aşağı doldur'));

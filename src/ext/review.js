@@ -19,7 +19,7 @@ import {
 } from '../ext-api.js';
 import { resolveCommand } from '../editor.js';
 import { CadDocument } from '../document.js';
-import { t } from '../i18n.js';
+import { t, tc } from '../i18n.js';
 import { isMod } from '../platform.js';
 import {
   REVIEW_ALLOW, isAllowedInReview, resolveForReview, decideRun, installCommitGuard, snapshotLayers, restoreLayers,
@@ -339,7 +339,7 @@ function buildBar() {
     button(t('3B'), t('3B görünüm: döndür, hazır görünümler'), () => { try { getHost()?.app?.toggle3D?.(); } catch { /* yok say */ } }),
     // Ü6.6: görünümü PDF'e / yazıcıya (src/ext/reviewprint.js; belgeyi değiştirmez)
     ...(registry.actions.reviewpdf && !state.locked ? [button(t('PDF'), t('Görünümü PDF olarak indir (REVIEWPDF)'), () => runCmd('reviewpdf'))] : []),
-    ...(registry.actions.reviewprint ? [button(t('Yazdır'), t('Görünümü yazdır (REVIEWPRINT)'), () => runCmd('reviewprint'))] : []),
+    ...(registry.actions.reviewprint ? [button(tc('inceleme', 'Yazdır'), t('Görünümü yazdır (REVIEWPRINT)'), () => runCmd('reviewprint'))] : []),
     button(t('Çık'), t('İnceleme modundan çık (düzenlemeye geç)'), () => setActive(false), 'rv-exit'),
   );
   (document.getElementById('canvasWrap') || document.body).append(bar);

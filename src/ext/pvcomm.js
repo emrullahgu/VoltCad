@@ -23,7 +23,7 @@ import {
 } from '../pv/commissioning.js';
 import { analyzePvElec, normalizeElec } from '../pv/elecdesign.js';
 import { EARTHING } from '../pv/dcprotect.js';
-import { t as tUi } from '../i18n.js'; // takma ad: yerel t değişkenleriyle çakışmasın
+import { t as tUi, tc } from '../i18n.js'; // takma ad: yerel t değişkenleriyle çakışmasın
 import { registerPvCommPack, PV_COMM_PACK } from '../rules/pvcomm.js';
 import { parseVform, composeBook, bookPdf, buildReport, reportsXlsx } from '../reports.js';
 import { fieldEnv } from '../fields.js';
@@ -361,7 +361,7 @@ function commView() {
     const risoVer = h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: riso.verified === true, 'data-k': 'risoVerified', onchange: (e) => { riso.verified = e.target.checked; refresh(); } }),
       t('Sınırları proje / lisanslı metin için doğruladım'));
     // string tablosu
-    const head = ['String', 'Ns', t('Voc bekl. [V]'), t('Voc ölç. [V]'), t('Sapma %'), t('Isc bekl. [A]'), t('Isc ölç. [A]'), t('Sapma %'), t('Kutup'), 'R+ [MΩ]', 'R− [MΩ]', 'Test [V]', t('Sonuç'), t('Not')];
+    const head = ['String', 'Ns', t('Voc bekl. [V]'), t('Voc ölç. [V]'), t('Sapma %'), t('Isc bekl. [A]'), t('Isc ölç. [A]'), t('Sapma %'), tc('polarite', 'Kutup'), 'R+ [MΩ]', 'R− [MΩ]', 'Test [V]', t('Sonuç'), t('Not')];
     const rowsTbl = h('table', { class: 'grid', 'data-pvc': 'strings', style: 'font-size:12px' }, h('tr', {}, ...head.map((tq) => h('th', {}, tq))));
     for (const r of model.strings || []) {
       const m = (c.rows[r.id] ||= {});

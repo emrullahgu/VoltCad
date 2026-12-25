@@ -56,5 +56,6 @@
   "{name}: bulunamayan dış referanslar içeriksiz basılır: {list}": "{name}：缺失的外部参照将以无内容方式打印：{list}",
   "Yazı tipinde bulunmayan karakterler \"?\" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.": "字体中缺少的字符已打印为 \"?\"：{list}。请选择包含这些字符的字体。",
   "Bulunamayan dış referanslar içeriksiz basıldı: {list}": "缺失的外部参照已以无内容方式打印：{list}",
-  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "无法从磁盘重新读取，已按添加时的状态打印：{list}"
+  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "无法从磁盘重新读取，已按添加时的状态打印：{list}",
+  "etki\u0004Konu": "主题"
 }

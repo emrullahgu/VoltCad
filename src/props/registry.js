@@ -41,7 +41,7 @@ export const CATEGORIES = [
 /** Tür adları (qprops.js TYPE_TR'ye ek) */
 const MORE_TYPES = {
   RAY: t('Işın'), XLINE: t('Yapı çizgisi'), SOLID: t('2B katı'), TRACE: tc('özellik', 'İz'), '3DFACE': t('3B yüz'), LEADER: t('Kılavuz'), MULTILEADER: t('Çoklu kılavuz'), MLEADER: t('Çoklu kılavuz'),
-  ACAD_TABLE: t('Tablo'), IMAGE: t('Resim'), PDFUNDERLAY: t('PDF altlığı'), WIPEOUT: t('Maske'), ATTDEF: t('Öznitelik tanımı'), MLINE: t('Çoklu çizgi'), REGION: t('Bölge'), '3DSOLID': t('3B katı'), VSOLID: t('3B katı'),
+  ACAD_TABLE: t('Tablo'), IMAGE: t('Resim'), PDFUNDERLAY: t('PDF altlığı'), WIPEOUT: t('Maske'), ATTDEF: t('Öznitelik tanımı'), MLINE: t('Çoklu çizgi'), REGION: tc('geometri', 'Bölge'), '3DSOLID': t('3B katı'), VSOLID: t('3B katı'),
   VIEWPORT: t('Görünüm penceresi'), TOLERANCE: t('Tolerans'), OLE2FRAME: 'OLE', OLEFRAME: 'OLE',
 };
 export const typeLabel = (ty) => TYPE_TR[ty] || MORE_TYPES[ty] || ty;

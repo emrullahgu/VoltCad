@@ -3,7 +3,7 @@
 //
 // Saf kısımlar (cellsToRuns, clampBox) DOM'suz sınanır; open* işlevleri tarayıcıda çalışır.
 // Biçim modeli: src/text/mtext.js, arabellek: src/text/buffer.js. Ayrıntı: docs/features/text-editor.md
-import { t, numLocale } from '../i18n.js';
+import { t, numLocale, tc } from '../i18n.js';
 import { sayi } from '../karar.js';
 import { isMod } from '../platform.js';
 import { ACI, rgbIntToHex } from '../colors.js';
@@ -229,7 +229,7 @@ export function openMTextEditor(opts = {}) {
       resolve({ text, height, ...now, columnsChanged, changed: text !== (opts.src || '') || height !== baseH || JSON.stringify(now) !== JSON.stringify(st0) });
     };
     const foot = h('div', { class: 'vc-mte-foot' },
-      h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, h('label', {}, t('Stil'), styleSel), h('label', {}, t('Yükseklik'), hgt), ...(only ? [] : [h('label', {}, t('Sütun'), colT, cc), h('label', {}, t('Aralık'), cg), h('label', {}, t('Sütun genişliği'), colW), h('label', {}, t('Sütun yüksekliği'), colH), h('label', {}, t('Yaslama'), apSel), h('label', {}, t('Satır aralığı'), ls, lsT)]), h('label', {}, mask, t('Zemin maskesi'))),
+      h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, h('label', {}, t('Stil'), styleSel), h('label', {}, t('Yükseklik'), hgt), ...(only ? [] : [h('label', {}, t('Sütun'), colT, cc), h('label', {}, tc('sütun', 'Aralık'), cg), h('label', {}, t('Sütun genişliği'), colW), h('label', {}, t('Sütun yüksekliği'), colH), h('label', {}, t('Yaslama'), apSel), h('label', {}, t('Satır aralığı'), ls, lsT)]), h('label', {}, mask, t('Zemin maskesi'))),
       info,
       h('div', { style: 'display:flex;gap:6px' },
         h('button', { type: 'button', class: 'btn', onclick: () => finish(false) }, t('İptal')),

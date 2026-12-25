@@ -15,7 +15,7 @@
 //   Eyük   = Ptepe·LLF·T ;  E0 = P0·Tenerji           yıllık enerji kaybı [kWh]
 // LLF'nin yük profili ile doğrudan hesabı: LF = Σ(h·f)/T, LLF = Σ(h·f²)/T (f: tepe yüke oranla yük).
 
-import { t, tOut, numLocale, getOutLang } from './i18n.js';
+import { t, tOut, numLocale, getOutLang, tcOut } from './i18n.js';
 import { rowDeviceText } from './selectivity.js';
 import { csvRow, csvCellQ } from './csvout.js';
 
@@ -392,7 +392,7 @@ function fmtU(v, d = 2) { return v == null || !isFinite(v) ? '—' : (+v).toLoca
 
 /** Kayıp listesi CSV (Excel, ';' ayraçlı, UTF-8 BOM) */
 export function lossCsv(r) {
-  const head = [tOut('Anahtar'), tOut('Pano'), tOut('Tür'), tOut('Kalem'), 'I (A)', 'In (A)', 'S (mm²)', 'L (m)', 'θ (°C)', tOut('P tepe (W)'), tOut('E (kWh/yıl)'), tOut('Maliyet ({currency}/yıl)', { currency: r.currency })];
+  const head = [tcOut('kayıt', 'Anahtar'), tOut('Pano'), tOut('Tür'), tOut('Kalem'), 'I (A)', 'In (A)', 'S (mm²)', 'L (m)', 'θ (°C)', tOut('P tepe (W)'), tOut('E (kWh/yıl)'), tOut('Maliyet ({currency}/yıl)', { currency: r.currency })];
   const KIND = { cable: tOut('kablo'), device: tOut('cihaz'), feeder: tOut('besleme'), main: tOut('ana şalter'), bus: tOut('bara') };
   const rows = r.items.map((i) => [i.key, i.panel, KIND[i.kind] || i.kind, i.label, fmt(i.I, 2), i.In ?? '', i.S ?? '', i.L ?? '', i.theta != null ? fmt(i.theta, 1) : '', fmt(i.P, 2), fmt(i.E, 1), i.cost == null ? '' : fmt(i.cost, 2)]);
   if (r.trafo) rows.push(['trafo', '', tOut('trafo'), tOut('Trafo {sr} kVA, β = {pct} %', { sr: fmt(r.trafo.Sr, 0), pct: fmt(r.trafo.beta * 100, 1) }), '', '', '', '', '', fmt(r.trafo.P * 1000, 1), fmt(r.trafo.E, 1), r.trafo.cost == null ? '' : fmt(r.trafo.cost, 2)]);

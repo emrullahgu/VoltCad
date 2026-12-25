@@ -67,5 +67,6 @@
   "Onayınız metin sürümü, içerik özeti, sipariş numarası ve zamanla bu cihazda kaydedilir.": "Ihre Bestätigung wird auf diesem Gerät mit Textversion, Inhalts-Hash, Bestellnummer und Zeitpunkt gespeichert.",
   "Onay kaydı oluşturulamadı; işlem durduruldu.": "Der Bestätigungseintrag konnte nicht erstellt werden; der Vorgang wurde angehalten.",
   "Onay kaydı bu cihaza yazılamadı (depolama kapalı ya da dolu); yalnız bu oturumda tutuluyor.": "Der Bestätigungseintrag konnte nicht auf dieses Gerät geschrieben werden (Speicher deaktiviert oder voll); er wird nur für diese Sitzung vorgehalten.",
-  "Kayıtlar bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz. Hesap açarken ya da satın alırken onayladığınız metinlerin kaydı VoltCAD hesabınıza da iletilir.": "Die Einträge werden auf diesem Gerät gespeichert: Textversion, Inhalts-Hash und Zeitpunkt. Sie werden nicht in die Zeichnung geschrieben. Der Eintrag über die Texte, die Sie beim Erstellen eines Kontos oder beim Kauf bestätigen, wird auch an Ihr VoltCAD-Konto übermittelt."
+  "Kayıtlar bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz. Hesap açarken ya da satın alırken onayladığınız metinlerin kaydı VoltCAD hesabınıza da iletilir.": "Die Einträge werden auf diesem Gerät gespeichert: Textversion, Inhalts-Hash und Zeitpunkt. Sie werden nicht in die Zeichnung geschrieben. Der Eintrag über die Texte, die Sie beim Erstellen eines Kontos oder beim Kauf bestätigen, wird auch an Ihr VoltCAD-Konto übermittelt.",
+  "antet\u0004Zorunlu": "Erforderlich"
 }

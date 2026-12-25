@@ -26,7 +26,7 @@ import { settingsOf as crefSettings, addressOf as crefAddress } from './crossref
 import { getTag } from './devtag.js';
 import { sheetMeta, layoutRect, gridRect, gridCell, pageOfModelPoint, cellAddress, MODEL_SHEET, DEFAULT_GRID } from './projstruct.js';
 import { natural } from './refdes.js';
-import { t, tOut, N_ } from './i18n.js';
+import { t, tOut, N_, tc } from './i18n.js';
 
 export const POT_TAG = 'POT';
 export const POTTYPE_TAG = 'POTTUR';
@@ -544,7 +544,7 @@ export function netFindings(sn) {
   for (const p of sn.potentials) {
     if (!p.conflict) continue;
     const srcs = p.strong.map((x) => x.src);
-    F(CODES.SHORT, srcs, t('Potansiyeller birbirine bağlı: {pots} ({sources})', { pots: p.conflict.join(' ↔ '), sources: srcs.map((x) => `${x.t === 'def' ? t('tanım') : x.ref} ${where(sn, x.t === 'pin' ? x.fn : sn.locate(x.sp, x.x, x.y), x.sp.sheet)}`).join('; ') }), p.conflict.map(potKey).sort().join('|'));
+    F(CODES.SHORT, srcs, t('Potansiyeller birbirine bağlı: {pots} ({sources})', { pots: p.conflict.join(' ↔ '), sources: srcs.map((x) => `${x.t === 'def' ? tc('şema', 'tanım') : x.ref} ${where(sn, x.t === 'pin' ? x.fn : sn.locate(x.sp, x.x, x.y), x.sp.sheet)}`).join('; ') }), p.conflict.map(potKey).sort().join('|'));
   }
   // cihaz uçları aynı sinyalde: potansiyel aktarmayan (bobin / lamba kısa devre) ya da aktaran (kontak / klemens köprülenmiş;
   // ör. bölünmemiş telin üzerine bırakılan kontak — iki taraf tek sinyal olur ve aynı tel numarasını alır)

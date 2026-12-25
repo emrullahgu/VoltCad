@@ -3440,5 +3440,6 @@
   "Besleme kablosunun boyu / kesiti girilmemiş ({list}): Ik1 min olduğundan büyük — otomatik kesme denetlenemedi": "Не введена длина / сечение питающего кабеля ({list}): значение Ik1 min завышено — не удалось проверить автоматическое отключение",
   "Evirici AC kablosu ΔU = %{vd} {op} %{limit} (L = {L} m, {U} V, θ = {theta} °C)": "Кабель переменного тока инвертора ΔU = {vd}% {op} {limit}% (L = {L} m, {U} V, θ = {theta} °C)",
   "Eğiklik açısı <yok>: ": "Угол наклона <нет>: ",
-  "Arayüz dili (AutoCAD üç harfli kodu)": "Язык интерфейса (трёхбуквенный код AutoCAD)"
+  "Arayüz dili (AutoCAD üç harfli kodu)": "Язык интерфейса (трёхбуквенный код AutoCAD)",
+  "pencere\u0004Hizalama seçeneğini girin": "Укажите параметр выравнивания"
 }

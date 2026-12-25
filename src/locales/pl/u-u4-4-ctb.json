@@ -108,5 +108,6 @@
   "Tablonun üzerine yazılsın mı?": "Zastąpić tabelę?",
   "{name} adlı bir tablo zaten var. Kaydedilirse o tablonun yerini alır.": "Tabela o nazwie {name} już istnieje. Zapisanie zastąpi ją.",
   "Üzerine yaz": "Zastąp",
-  "Kaydedilmedi: {name} adlı tablo zaten var.": "Nie zapisano: tabela o nazwie {name} już istnieje."
+  "Kaydedilmedi: {name} adlı tablo zaten var.": "Nie zapisano: tabela o nazwie {name} już istnieje.",
+  "çizgi\u0004Düz": "Prosta"
 }

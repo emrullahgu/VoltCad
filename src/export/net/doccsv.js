@@ -33,7 +33,7 @@ export const DOC_CSV_SCHEMA = Object.freeze({
     title: N_('Kategorize cihaz listesi'),
     columns: [
       ['category', N_('Kategori')], ['id', N_('Kimlik')], ['label', N_('Cihaz')], ['bus', N_('Bara')], ['feeds', N_('Beslediği')], ['role', N_('Rol')],
-      ['poles', N_('Kutup')], ['normal', N_('Normal durum')], ['locked', N_('Kilit')], ['type', N_('Cihaz tipi')], ['In', 'In (A)'], ['data', N_('Cihaz verisi kaynağı')], ['note', N_('Not')],
+      ['poles', N_('Kutup')], ['normal', N_('Normal durum')], ['locked', N_('Kilitli')], ['type', N_('Cihaz tipi')], ['In', 'In (A)'], ['data', N_('Cihaz verisi kaynağı')], ['note', N_('Not')],
     ],
   },
   settings: {
@@ -53,7 +53,7 @@ export const DOC_CSV_SCHEMA = Object.freeze({
   cables: {
     title: N_('Bara / kablo listesi'),
     columns: [
-      ['id', N_('Dal')], ['kind', N_('Tür')], ['from', N_('Başlangıç')], ['to', N_('Bitiş')], ['medium', N_('Ortam')], ['cable', N_('Kablo / tip')], ['n', N_('Paralel')], ['S', 'S (mm²)'],
+      ['id', N_('Dal')], ['kind', N_('Tür')], ['from', N_('Başlangıç düğümü')], ['to', N_('Bitiş')], ['medium', N_('İletim ortamı')], ['cable', N_('Kablo / tip')], ['n', N_('Paralel')], ['S', 'S (mm²)'],
       ['Spe', 'PE (mm²)'], ['mat', N_('İletken')], ['L', 'L (m)'], ['Ib', 'Ib (A)'], ['In', 'In (A)'], ['switches', N_('Şalterler')], ['note', N_('Not')],
     ],
   },
@@ -105,9 +105,9 @@ export function csvHeader(text) {
 // CAT değerleri sıralama anahtarıdır (CAT_ORDER); satıra yazılırken tOut ile çevrilir
 const CAT = { incomer: N_('Kaynak giriş şalteri'), coupling: N_('Kuplaj şalteri'), feeder: N_('Tali pano besleme şalteri'), main: N_('Pano ana şalteri'), circuit: N_('Devre koruma cihazı') };
 const CAT_ORDER = ['Kaynak', ...Object.values(CAT)];
-const ROLE_TR = { incomer: N_('giriş'), coupling: N_('kuplaj'), feeder: N_('besleme'), main: N_('ana'), circuit: N_('devre') };
+const ROLE_TR = { incomer: N_('kaynak girişi'), coupling: N_('kuplaj'), feeder: N_('besleme'), main: N_('ana'), circuit: N_('devre') };
 const roleText = (role) => (ROLE_TR[role] ? tOut(ROLE_TR[role]) : role);
-const stateTr = (s) => (s === 'open' ? tOut('açık') : tOut('kapalı'));
+const stateTr = (s) => (s === 'open' ? tcOut('şalter', 'açık') : tcOut('şalter', 'kapalı'));
 /** Cihaz verisi kaynağı hücresi: çözücünün 'yok' işareti çevrilir, diğer kaynak adları (katalog / proje) olduğu gibi */
 const srcText = (s) => (s === 'yok' ? tOut('yok') : s);
 const nodeName = (M, id) => M.nodes.get(id)?.name ?? id ?? '';

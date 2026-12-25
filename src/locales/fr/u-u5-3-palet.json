@@ -199,5 +199,6 @@
   "desensiz tarama öğesi atlandı": "élément de hachures sans motif ignoré",
   "Elektrik sembolleri": "Symboles électriques",
   "Semboller": "Symboles",
-  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "« {name} » ne peut pas être redéfini : un bloc imbriqué du dessin le contient (référence circulaire)"
+  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "« {name} » ne peut pas être redéfini : un bloc imbriqué du dessin le contient (référence circulaire)",
+  "sayfa\u0004Çizdirme": "Tracé"
 }

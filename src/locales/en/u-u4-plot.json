@@ -123,5 +123,6 @@
   "Kâğıt alanı nesneleri gizlensin mi?": "Hide paperspace objects?",
   "Çıktı dosyaya yazılsın mı?": "Write the plot to a file?",
   "Dosya adını girin": "Enter file name",
-  "Dosya adı geçersiz.": "Invalid file name."
+  "Dosya adı geçersiz.": "Invalid file name.",
+  "inceleme\u0004Yazdır": "Print"
 }

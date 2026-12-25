@@ -23,7 +23,7 @@ import { analyzeFor } from './cabinet.js';
 import { lookup as catLookup } from './catalog.js';
 import { makeSolidEntity } from '../kernel3d/api.js';
 import { linePath, newId } from '../editor.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, tc } from '../i18n.js';
 import { dict } from '../safeobj.js'; // Ü7 O-1
 
 const KEY = 'cabviews';
@@ -288,7 +288,7 @@ async function openDialog(mode) {
           add(t('Görünüş aralığı (mm)'), numIn(s.view, 'gap'));
           const V = viewsFor(pn, { k: 1 });
           for (const tv of viewSummary(V.VM)) res.append(h('div', {}, tv));
-          const tb = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:6px' }, h('tr', {}, h('th', {}, t('Görünüş')), h('th', {}, t('Ölçü')), h('th', {}, 'mm')));
+          const tb = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:6px' }, h('tr', {}, h('th', {}, t('Görünüş')), h('th', {}, tc('boyut', 'Ölçü')), h('th', {}, 'mm')));
           const VN = { front: t('Ön'), side: t('Yan'), top: t('Üst'), door: t('Kapı') };
           for (const d of V.dims) tb.append(h('tr', {}, h('td', {}, VN[d.view] || d.view), h('td', {}, d.label), h('td', { style: 'text-align:right' }, fmt(d.measured, 1))));
           res.append(tb);

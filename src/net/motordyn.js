@@ -27,7 +27,7 @@ import * as X from './cmatrix.js';
 import { msPrepare, motorsOf, transientSources, theveninZ } from './motorstart.js';
 import { busSk } from './loadflow.js';
 import { judge } from '../verdict.js';
-import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang, decimalSep, tcOut } from '../i18n.js';
 import * as i18n from '../i18n.js';
 import { csvRow } from '../csvout.js';
 import { toOut } from '../i18nout.js';
@@ -753,7 +753,7 @@ export const mdResultOut = (r) => (r.ok === null ? tOut('kontrol edilemedi') : m
 /** Sonuç CSV (noktalı virgül, ondalık virgül); her motor için özet + zaman serisi (seyreltilmiş) */
 export function motorDynCsv(D, { points = 500 } = {}) {
   const rows = [[tOut('VoltCAD dinamik motor kalkışı'), D.mode?.name || '', `dt = ${D.settings.dt} s`, tOut('son hız = {v1} % ns', { v1: D.settings.endFrac * 100 })], []];
-  rows.push([tOut('Motor'), tOut('Anahtar'), tOut('Yöntem'), tOut('Model'), 'J kg·m²', 'Tn N·m', tOut('ns d/dk'), tOut('Hızlanma s'), tOut('Durum'), tOut('Uç çökme t=0 %'), tOut('Uç U min %'), 'I tepe A']);
+  rows.push([tOut('Motor'), tcOut('kayıt', 'Anahtar'), tOut('Yöntem'), tOut('Model'), 'J kg·m²', 'Tn N·m', tOut('ns d/dk'), tOut('Hızlanma s'), tOut('Durum'), tOut('Uç çökme t=0 %'), tOut('Uç U min %'), 'I tepe A']);
   for (const r of D.results) rows.push([r.name, r.key, toOut(r.methodLabel), r.mdl.kind, fx(r.mdl.J, 4), fx(r.mdl.Tn, 2), fx(r.mdl.ns, 0), fx(r.sim.tAcc, 3), mdResultOut(r), fx(r.dip0, 2), fx(r.sim.Umin, 2), fx(r.sim.peak?.I, 1)]);
   for (const r of D.results) {
     if (!r.sim.samples?.t?.length) continue;

@@ -23,7 +23,7 @@ import { lampSetFlux, lampSetScale } from './illum.js';
 import { typesFromLibrary } from './phfile.js';
 import { luminousFlux } from '../photometry.js';
 import { DEFAULT_RULES_JSON } from './calcsurf.js';
-import { N_, t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { N_, t, tOut, numLocale, getOutLang, tcOut } from '../i18n.js';
 import { toOut, clauseOut, pctOut, dateOut } from '../i18nout.js';
 
 export const SCHEMA = 'voltcad.aydrapor/1';
@@ -628,7 +628,7 @@ export function buildLightReport(model, opts = {}) {
           D.para(tOut('Plan: mahal sınırı, armatürler (tip kodu){v}; hesap çerçevesinde.', { v: img ? tOut(' ve sahte renkli aydınlık düzeyi (son ızgara hesabı)') : '' }), 7.5, { color: GREY });
         }
         D.heading(tOut('Hesap yüzeyleri'), 3);
-        D.table([{ t: tOut('Yüzey'), w: 24 }, { t: tOut('Tür'), w: 16 }, { t: tOut('Ölçü'), w: 7 }, { t: tOut('Em lx'), w: 8, align: 'right' }, { t: 'Emin', w: 8, align: 'right' }, { t: 'Emax', w: 8, align: 'right' },
+        D.table([{ t: tOut('Yüzey'), w: 24 }, { t: tOut('Tür'), w: 16 }, { t: tcOut('büyüklük', 'Ölçü'), w: 7 }, { t: tOut('Em lx'), w: 8, align: 'right' }, { t: 'Emin', w: 8, align: 'right' }, { t: 'Emax', w: 8, align: 'right' },
           { t: 'Uo', w: 6, align: 'right' }, { t: 'g2', w: 6, align: 'right' }, { t: tOut('Gerekli Em / Uo'), w: 12, align: 'right' }, { t: '', w: 5, align: 'center' }],
         (R.surfaces || []).map((s) => {
           const okS = s.main ? R.checks?.filter((c) => c.key === 'Em' || c.key === 'Uo') : null;

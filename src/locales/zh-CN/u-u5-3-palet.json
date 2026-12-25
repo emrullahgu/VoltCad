@@ -173,5 +173,6 @@
   "desensiz tarama öğesi atlandı": "已跳过没有图案的填充项",
   "Elektrik sembolleri": "电气符号",
   "Semboller": "符号",
-  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "无法重定义“{name}”：图形中的某个嵌套块包含它（循环参照）"
+  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "无法重定义“{name}”：图形中的某个嵌套块包含它（循环参照）",
+  "sayfa\u0004Çizdirme": "打印"
 }

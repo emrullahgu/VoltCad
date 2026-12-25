@@ -19,7 +19,7 @@
 // IEC 62446-1:2016+A1:2018 Kategori 1 test rejimi; madde numaraları lisanslı metinden doğrulanmalıdır.
 import { checkDesign, normalizeDesign, cellTemps, moduleAt, tempCoeffs } from './strings.js';
 
-import { tOut, t, N_, numLocale, getOutLang } from '../i18n.js';
+import { tOut, t, N_, numLocale, getOutLang, tc } from '../i18n.js';
 import { pctOut } from '../i18nout.js';
 export const COMM_VERSION = 1;
 export const COMM_REF = N_('IEC 62446-1:2016+A1:2018 — Kategori 1 test rejimi (madde no. lisanslı metinden doğrulanmalı)');
@@ -357,7 +357,7 @@ export function reportSources(getData) {
     fv_string_olcum: {
       label: t('FV string ölçüm tablosu'),
       fields: [['label', 'String'], ['mppt', 'MPPT'], ['ns', 'Ns'], ['vocExp', t('Voc beklenen')], ['vocMeas', t('Voc ölçülen')], ['vocDev', t('Voc sapma %')],
-        ['iscExp', t('Isc beklenen')], ['iscMeas', t('Isc ölçülen')], ['iscDev', t('Isc sapma %')], ['polLabel', t('Kutup')], ['risoP', 'R+ (MΩ)'], ['risoN', 'R− (MΩ)'], ['result', t('Sonuç')]],
+        ['iscExp', t('Isc beklenen')], ['iscMeas', t('Isc ölçülen')], ['iscDev', t('Isc sapma %')], ['polLabel', tc('polarite', 'Kutup')], ['risoP', 'R+ (MΩ)'], ['risoN', 'R− (MΩ)'], ['result', t('Sonuç')]],
       rows: (ctx) => {
         const x = data(ctx); if (!x?.model?.strings) return [];
         const b = !!x.blank;

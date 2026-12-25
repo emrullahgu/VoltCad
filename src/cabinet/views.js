@@ -22,7 +22,7 @@ import { LAYERS, fmtN } from '../cabinet.js';
 import { modelFromAnalysis } from './checks.js';
 import { linearDim } from '../smartdim.js';
 import { box as meshBox } from '../kernel3d/mesh.js';
-import { t, tOut } from '../i18n.js';
+import { t, tOut, tcOut } from '../i18n.js';
 
 export const CABVIEWS_SCHEMA = 'voltcad.cabviews/1';
 /** Görünüş katmanları: cabinet.js katmanları + kapı / gizli / 3B */
@@ -308,8 +308,8 @@ export function cabinet3dBoxes(VM, { k = 1, origin = [0, 0, 0], shell = VIEW_DEF
     add('shell', 'arka', 'arka', tOut('Arka duvar'), LAYERS.frame, 0, W, D, D + t, 0, H);
     add('shell', 'sol', 'sol', tOut('Sol yan duvar'), LAYERS.frame, -t, 0, 0, D + t, 0, H);
     add('shell', 'sag', 'sağ', tOut('Sağ yan duvar'), LAYERS.frame, W, W + t, 0, D + t, 0, H);
-    add('shell', 'alt', 'alt', tOut('Taban'), LAYERS.frame, -t, W + t, 0, D + t, -t, 0);
-    add('shell', 'ust', 'üst', tOut('Tavan'), LAYERS.frame, -t, W + t, 0, D + t, H, H + t);
+    add('shell', 'alt', 'alt', tcOut('pano', 'Taban'), LAYERS.frame, -t, W + t, 0, D + t, -t, 0);
+    add('shell', 'ust', 'üst', tcOut('pano', 'Tavan'), LAYERS.frame, -t, W + t, 0, D + t, H, H + t);
   }
   if (door3d) add('doorleaf', 'kapi', 'kapı', tOut('Kapı levhası'), VIEW_LAYERS.door, 0, W, -t, 0, 0, H);
   const P = VM.plate;

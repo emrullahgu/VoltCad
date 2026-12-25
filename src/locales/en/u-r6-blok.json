@@ -177,5 +177,6 @@
   "{n} ekleme kilitli katmanda: değiştirilmedi": {
     "one": "{n} insert is on a locked layer: not changed",
     "other": "{n} inserts are on a locked layer: not changed"
-  }
+  },
+  "pencere\u0004Hizalama seçeneğini girin": "Enter alignment option"
 }

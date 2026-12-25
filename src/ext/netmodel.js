@@ -13,7 +13,7 @@ import {
 } from '../net/model.js';
 import { analyze, suggestModes, modeMatrix, modesCsv, switchState, MODE_KINDS, NORMAL_MODE, feedPath } from '../net/opmodes.js';
 import { keepFocus } from '../ui/keepfocus.js';
-import { t, tn, numLocale } from '../i18n.js';
+import { t, tn, numLocale, tc } from '../i18n.js';
 
 // ---------------- kalıcılık ----------------
 registerNativeHook({
@@ -169,7 +169,7 @@ export async function netDialog(view = 'modes') {
       const swRows = switchList(M).filter((s) => s.role !== 'coupling' && !(s.role === 'incomer' && M.branches.get(s.branch)?.source !== M.defaultSource)).map((s) => h('tr', {},
         td(s.label), td(s.role),
         td(sel(draft.switches[s.id]?.poles ?? '', polesOpts, (v) => edit((D) => { D.switches[s.id] = { ...(D.switches[s.id] || {}), poles: v ? +v : null }; }))),
-        td(sel(draft.switches[s.id]?.normal ?? '', [['', `(${s.normal === 'open' ? t('açık') : t('kapalı')})`], ['closed', t('normalde kapalı')], ['open', t('normalde açık')]], (v) => edit((D) => { D.switches[s.id] = { ...(D.switches[s.id] || {}), normal: v || null }; })))));
+        td(sel(draft.switches[s.id]?.normal ?? '', [['', `(${s.normal === 'open' ? tc('şalter', 'açık') : tc('şalter', 'kapalı')})`], ['closed', t('normalde kapalı')], ['open', t('normalde açık')]], (v) => edit((D) => { D.switches[s.id] = { ...(D.switches[s.id] || {}), normal: v || null }; })))));
       const busRows = buses.map((b) => {
         const o = draft.buses.find((x) => x.name === b);
         return h('tr', {}, td(b), td(sel(o?.sys || '', earthOpts(t('(kaynaktan)')), (v) => edit((D) => { const x = D.buses.find((y) => y.name === b); if (x) x.sys = v; else D.buses.push({ name: b, sys: v }); }))));
@@ -188,7 +188,7 @@ export async function netDialog(view = 'modes') {
           ...[['mvtrafo', 'TR', t('+ Trafo')], ['gen', 'G', t('+ Jeneratör')], ['ups', 'UPS', t('+ KGK')], ['pv', 'PV', t('+ FV')], ['storage', 'BAT', t('+ Depolama')]].map(([k, p, l]) =>
             h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { const id = newId(D, p); D.sources.push({ id, kind: k, name: id, bus: buses[0] || '', params: { ...SOURCE_DEFAULTS[k] }, sw: {} }); }) }, l))),
         h('div', { class: 'section-title' }, t('Kuplajlar')),
-        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Kimlik / ad'), t('Bara A'), t('Bara B'), t('Yön'), t('Kutup'), t('Normal'), t('Kilit'), ''].map((x) => th(x)))), h('tbody', {}, ...cpRows)),
+        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Kimlik / ad'), t('Bara A'), t('Bara B'), t('Yön'), t('Kutup'), t('Normal'), tc('şalter', 'Kilit'), ''].map((x) => th(x)))), h('tbody', {}, ...cpRows)),
         h('div', { class: 'actions', style: 'justify-content:flex-start' }, h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { const id = newId(D, 'K'); D.couplings.push({ id, name: id, a: buses[0] || '', b: buses[1] || '', normal: 'open' }); }) }, t('+ Kuplaj'))),
         h('div', { class: 'section-title' }, t('Pano şalterleri (kutup / normal durum)')),
         h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Şalter'), t('Rol'), t('Kutup'), t('Normal durum')].map((x) => th(x)))), h('tbody', {}, ...swRows)),
@@ -217,7 +217,7 @@ export async function netDialog(view = 'modes') {
       const body2 = rows.map((r) => h('tr', {}, td(r.sw.label), td(r.sw.poles ? `${r.sw.poles}P` : '—'), ...r.cells.map((c, mi) => h('td', {
         style: `cursor:pointer;text-align:center;${c.state === 'open' ? 'color:var(--danger);font-weight:700' : 'color:var(--ok)'}${c.explicit ? '' : ';opacity:max(.55, var(--dim-min))'}`,
         title: t('Tıkla: normal durumdan farklı yap / normale döndür'), onclick: () => cycle(mi, r.sw.id),
-      }, c.state === 'open' ? t('AÇIK') : t('kapalı')))));
+      }, c.state === 'open' ? tc('şalter', 'AÇIK') : tc('şalter', 'kapalı')))));
       const sumRow = (label, fn) => h('tr', {}, td(h('b', {}, label)), td(''), ...modes.map((m) => td(fn(A.topo.get(m.id), m))));
       return h('div', {},
         h('div', { style: 'max-height:56vh;overflow:auto' }, modes.length

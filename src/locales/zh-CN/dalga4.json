@@ -3155,5 +3155,6 @@
   "Besleme kablosunun boyu / kesiti girilmemiş ({list}): Ik1 min olduğundan büyük — otomatik kesme denetlenemedi": "未输入供电电缆长度 / 截面积 ({list}): Ik1 min 估算值偏大 — 无法校核自动切断电源",
   "Evirici AC kablosu ΔU = %{vd} {op} %{limit} (L = {L} m, {U} V, θ = {theta} °C)": "逆变器 AC 电缆 ΔU = {vd}% {op} {limit}% (L = {L} m, {U} V, θ = {theta} °C)",
   "Eğiklik açısı <yok>: ": "倾斜角度 <无>: ",
-  "Arayüz dili (AutoCAD üç harfli kodu)": "界面语言 (AutoCAD三字母代码)"
+  "Arayüz dili (AutoCAD üç harfli kodu)": "界面语言 (AutoCAD三字母代码)",
+  "pencere\u0004Hizalama seçeneğini girin": "输入对齐选项"
 }

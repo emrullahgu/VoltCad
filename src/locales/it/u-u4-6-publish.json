@@ -56,5 +56,6 @@
   "{name}: bulunamayan dış referanslar içeriksiz basılır: {list}": "{name}: i riferimenti esterni mancanti verranno stampati senza contenuto: {list}",
   "Yazı tipinde bulunmayan karakterler \"?\" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.": "I caratteri mancanti nel font sono stati stampati come \"?\": {list}. Scegliere un font che li contenga.",
   "Bulunamayan dış referanslar içeriksiz basıldı: {list}": "I riferimenti esterni mancanti sono stati stampati senza contenuto: {list}",
-  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "Impossibile rileggere dal disco; stampato lo stato al momento dell'aggiunta: {list}"
+  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "Impossibile rileggere dal disco; stampato lo stato al momento dell'aggiunta: {list}",
+  "etki\u0004Konu": "Argomento"
 }

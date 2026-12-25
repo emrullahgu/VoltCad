@@ -9,7 +9,7 @@
 // Bu modül kapı örneğini kurar (setEgressGate): rıza diyaloğu, gönderim önizlemesi, denetim kaydı, masaüstü izin listesi
 // eşitlemesi. Rıza ve kayıt bu cihazda (localStorage) tutulur; çizime yazılmaz.
 import { registerCommand, registerAction, registerMenuItem, registerTab, registerInit, getHost, setEgressGate } from '../ext-api.js';
-import { t, tn, numLocale } from '../i18n.js';
+import { t, tn, numLocale, tc } from '../i18n.js';
 import { createEgressGate, createConsentStore, previewText, isLoopbackUrl, createAllowSync, createDesktopTransport, fileParamDecision, cspAllows, recCovers } from '../privacy/egress.js';
 import { createAuditLog, MIN_RETENTION_DAYS, MAX_RETENTION_DAYS } from '../privacy/auditlog.js';
 
@@ -170,7 +170,7 @@ function privacyView() {
   const stateOf = (tg) => {
     if (tg.consent === 'none') return t('Rıza gerekmez (yalnız bu bilgisayar)');
     const g = granted.filter((c) => c.id === tg.id);
-    if (!g.length) return t('Kapalı');
+    if (!g.length) return tc('ayar', 'Kapalı');
     return g.map((c) => (!recCovers(c, tg.origins) ? t('Adresler değişti: bir sonraki gönderimde yeniden sorulur')
       : c.scope ? t('Açık: {scope}', { scope: c.scope }) : t('Açık'))).join(', ');
   };

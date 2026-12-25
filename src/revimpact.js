@@ -434,7 +434,7 @@ export function impactSummary(imp) {
 
 /** CSV (; ayraçlı, rapor dili): yeniden yapılacaklar + kablo değişiklikleri + metraj farkı */
 export function impactCsv(imp) {
-  const R = [[tOut('Bölüm'), tOut('Konu'), tOut('Pano'), tOut('Devre'), tOut('Ayrıntı')]];
+  const R = [[tOut('Bölüm'), tcOut('etki', 'Konu'), tOut('Pano'), tOut('Devre'), tOut('Ayrıntı')]];
   for (const c of imp.redo) for (const r of c.reasons) R.push([tOut('Yeniden yapılacak'), c.label, r.panel ?? '', r.circuit ?? '', r.text]);
   for (const c of imp.cables) R.push([tOut('Kablo'), c.desc, c.panel, c.circuit ?? '', `${c.from} → ${c.to}`]);
   for (const r of imp.boq?.rows || []) R.push([tOut('Metraj'), `${srcOut(r.cat)} / ${itemOut(r)}`, '', '', `${fmtNum(r.qOld, 3)} → ${fmtNum(r.qNew, 3)} ${unitLabelOut(r.unit)}${r.dAmt != null ? ` (Δ ${fmtNum(r.dAmt)} ${imp.boq.currency || ''})` : ''}`]);

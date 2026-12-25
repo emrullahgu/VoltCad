@@ -22,7 +22,7 @@ import { lpsFindings, reportFinding } from '../rules/calcfind.js';
 import { calcInputChanged } from './findings.js';
 import { linePath, newId } from '../editor.js';
 import { riskOutcome, fmtE } from '../lightning/risk.js';
-import { t, tnOut, tn, tOut, N_, numLocale, getOutLang, parseNum as parseNumUI } from '../i18n.js';
+import { t, tnOut, tn, tOut, N_, numLocale, getOutLang, parseNum as parseNumUI, tc } from '../i18n.js';
 import { pctUi } from '../i18nout.js';
 
 const KEY = 'lightning';
@@ -710,7 +710,7 @@ registerCalc({
     const g3 = h('div', { class: 'prop-grid', style: 'grid-template-columns:' + NARROW },
       h('label', {}, t('Yapı çevresi P [m]')), numInput(st, 'Pcalc', { min: '0', placeholder: t('proje girdisi') }, upd));
     const btns = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px;margin-top:8px' },
-      ...[['YK', t('Yıldırım komutları (YK)')], ['YKPLAN', t('Plan analizi')], ['YKKESIT', t('Kesit')], ['YKAG', t('Ağ denetimi')], ['YKINIS', t('İnişler')], ['YKMETRAJ', t('Metraj')]]
+      ...[['YK', t('Yıldırım komutları (YK)')], ['YKPLAN', t('Plan analizi')], ['YKKESIT', tc('görünüş', 'Kesit')], ['YKAG', t('Ağ denetimi')], ['YKINIS', t('İnişler')], ['YKMETRAJ', t('Metraj')]]
         .map(([cmd, l]) => h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run(cmd) }, l)));
     const wrap = h('div', {}, g1, tbl, h('p', { class: 'note' }, t(SRC_NOTE)),
       sec(t('Yuvarlanan küre — çubuk koruma yarıçapı ve sehim')), g2, rodOut,

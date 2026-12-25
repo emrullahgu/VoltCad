@@ -3250,5 +3250,6 @@
   "Besleme kablosunun boyu / kesiti girilmemiş ({list}): Ik1 min olduğundan büyük — otomatik kesme denetlenemedi": "Länge / Querschnitt des Einspeisekabels nicht eingegeben ({list}): Ik1 min zu hoch angesetzt — automatische Abschaltung konnte nicht geprüft werden",
   "Evirici AC kablosu ΔU = %{vd} {op} %{limit} (L = {L} m, {U} V, θ = {theta} °C)": "AC-Kabel des Wechselrichters ΔU = {vd} % {op} {limit} % (L = {L} m, {U} V, θ = {theta} °C)",
   "Eğiklik açısı <yok>: ": "Neigungswinkel <keiner>: ",
-  "Arayüz dili (AutoCAD üç harfli kodu)": "Oberflächensprache (dreibuchstabiger AutoCAD-Code)"
+  "Arayüz dili (AutoCAD üç harfli kodu)": "Oberflächensprache (dreibuchstabiger AutoCAD-Code)",
+  "pencere\u0004Hizalama seçeneğini girin": "Ausrichtungsoption eingeben"
 }

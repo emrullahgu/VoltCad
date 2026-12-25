@@ -57,5 +57,6 @@
   "{name}: bulunamayan dış referanslar içeriksiz basılır: {list}": "{name}: missing external references will be plotted without content: {list}",
   "Yazı tipinde bulunmayan karakterler \"?\" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.": "Characters missing from the font were printed as \"?\": {list}. Choose a font that contains them.",
   "Bulunamayan dış referanslar içeriksiz basıldı: {list}": "Missing external references were plotted without content: {list}",
-  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "Could not be re-read from disk; plotted as it was when added: {list}"
+  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "Could not be re-read from disk; plotted as it was when added: {list}",
+  "etki\u0004Konu": "Topic"
 }

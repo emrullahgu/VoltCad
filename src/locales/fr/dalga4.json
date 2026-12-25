@@ -3345,5 +3345,6 @@
   "Besleme kablosunun boyu / kesiti girilmemiş ({list}): Ik1 min olduğundan büyük — otomatik kesme denetlenemedi": "Longueur / section du câble d’alimentation non renseignée ({list}) : Ik1 min surestimé — vérification de la coupure automatique impossible",
   "Evirici AC kablosu ΔU = %{vd} {op} %{limit} (L = {L} m, {U} V, θ = {theta} °C)": "Câble AC de l’onduleur ΔU = {vd}% {op} {limit}% (L = {L} m, {U} V, θ = {theta} °C)",
   "Eğiklik açısı <yok>: ": "Angle d’inclinaison <aucun> : ",
-  "Arayüz dili (AutoCAD üç harfli kodu)": "Langue de l’interface (code AutoCAD à trois lettres)"
+  "Arayüz dili (AutoCAD üç harfli kodu)": "Langue de l’interface (code AutoCAD à trois lettres)",
+  "pencere\u0004Hizalama seçeneğini girin": "Entrez une option d’alignement"
 }

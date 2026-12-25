@@ -56,5 +56,6 @@
   "{name}: bulunamayan dış referanslar içeriksiz basılır: {list}": "{name}: brakujące odnośniki zewnętrzne zostaną wydrukowane bez zawartości: {list}",
   "Yazı tipinde bulunmayan karakterler \"?\" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.": "Znaki niedostępne w czcionce wydrukowano jako „?”: {list}. Wybierz czcionkę, która je zawiera.",
   "Bulunamayan dış referanslar içeriksiz basıldı: {list}": "Brakujące odnośniki zewnętrzne wydrukowano bez zawartości: {list}",
-  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "Nie można ponownie odczytać z dysku; wydrukowano stan z chwili dodania: {list}"
+  "Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}": "Nie można ponownie odczytać z dysku; wydrukowano stan z chwili dodania: {list}",
+  "etki\u0004Konu": "Zagadnienie"
 }

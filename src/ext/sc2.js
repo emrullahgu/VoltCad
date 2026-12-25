@@ -11,7 +11,7 @@ import { analyze } from '../net/opmodes.js';
 import { scAnalyze, scCsv, thetaText, normalizeSc, serializeSc, SC_DEFAULTS, TMIN_VALUES, VECTOR_GROUPS, SC_CLAUSE } from '../net/shortcircuit.js';
 import { VG_Z0 } from '../sc60909.js';
 import { SOURCE_KINDS } from '../net/model.js';
-import { t, tn, tOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tn, tOut, numLocale, getOutLang, tc } from '../i18n.js';
 import { toOut } from '../i18nout.js';
 
 const KEY = 'sc2';
@@ -244,7 +244,7 @@ export async function scDialog(view = 'buses') {
           field('Tk (s)', numIn(D.Tk, set('Tk')), t('ısıl eşdeğer akım Ith süresi')),
           field('tmin (s)', sel(D.tmin, TMIN_VALUES.map((tt) => [tt, nf(tt, 2)]), (v) => set('tmin')(+v)), t('kesme akımı Ib için en kısa gecikme (μ, q)')),
           field(t('Frekans (Hz)'), sel(D.f, [[50, '50'], [60, '60']], (v) => set('f')(+v))),
-          field(t('Motor katkısı'), sel(D.motors, [['auto', t('otomatik (ΣIrM > %1·I"k)')], ['on', t('her zaman')], ['off', t('hiç')]], set('motors')), t('{clause}; RM/XM = 0,42 (AG motor grubu)', { clause: SC_CLAUSE.motor })),
+          field(t('Motor katkısı'), sel(D.motors, [['auto', t('otomatik (ΣIrM > %1·I"k)')], ['on', t('her zaman')], ['off', tc('zaman', 'hiç')]], set('motors')), t('{clause}; RM/XM = 0,42 (AG motor grubu)', { clause: SC_CLAUSE.motor })),
           field(t('Evirici katkısı (en büyük)'), h('input', { type: 'checkbox', checked: D.conv, onchange: (e) => set('conv')(e.target.checked) }), t('KGK / FV / depolama: akım sınırı (ürün verisi)')),
           field(t('Kablo X(0)/X(1)'), numIn(D.x0ratio, set('x0ratio')), t('dönüş PE / PEN iletkeninden; 4 → (2Z1+Z0)/3 = R + R_PE + j2X')),
           field(t('Elektrik raporuna ekle'), h('input', { type: 'checkbox', checked: D.report, onchange: (e) => set('report')(e.target.checked) }), t('elektrik hesap raporu "Ek hesaplar" bölümü')))),

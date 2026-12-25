@@ -67,5 +67,6 @@
   "Onayınız metin sürümü, içerik özeti, sipariş numarası ve zamanla bu cihazda kaydedilir.": "Potwierdzenie jest zapisywane na tym urządzeniu wraz z wersją tekstu, skrótem treści, numerem zamówienia i czasem.",
   "Onay kaydı oluşturulamadı; işlem durduruldu.": "Nie można utworzyć zapisu potwierdzenia; operację przerwano.",
   "Onay kaydı bu cihaza yazılamadı (depolama kapalı ya da dolu); yalnız bu oturumda tutuluyor.": "Nie można zapisać potwierdzenia na tym urządzeniu (pamięć zablokowana lub pełna); jest przechowywane tylko w tej sesji.",
-  "Kayıtlar bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz. Hesap açarken ya da satın alırken onayladığınız metinlerin kaydı VoltCAD hesabınıza da iletilir.": "Zapisy są przechowywane na tym urządzeniu: wersja tekstu, skrót treści i czas. Nie są zapisywane w rysunku. Zapis tekstów potwierdzonych przy zakładaniu konta lub zakupie jest też przekazywany na Twoje konto VoltCAD."
+  "Kayıtlar bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz. Hesap açarken ya da satın alırken onayladığınız metinlerin kaydı VoltCAD hesabınıza da iletilir.": "Zapisy są przechowywane na tym urządzeniu: wersja tekstu, skrót treści i czas. Nie są zapisywane w rysunku. Zapis tekstów potwierdzonych przy zakładaniu konta lub zakupie jest też przekazywany na Twoje konto VoltCAD.",
+  "antet\u0004Zorunlu": "Wymagane"
 }

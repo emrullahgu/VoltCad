@@ -17,7 +17,7 @@
 //   - PEN bir kez N ve PE olarak ayrıldıktan sonra yeniden birleştirilemez (TN-S'nin aşağısında TN-C olamaz) →
 //     IEC 60364-5-54:2011 543.4 "PEN, PEL or PEM conductors" (543.4.3).
 import { natural, resolveBus, switchList, incomerSwitches, netLabel, sourceKindOut } from './model.js';
-import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
 import { toOut } from '../i18nout.js';
 
@@ -72,7 +72,7 @@ export function topology(M, mode = NORMAL_MODE) {
   // kilitli şalter: durumu modla değiştirilemez
   for (const [id, v] of Object.entries(mode.sw || {})) {
     const s = M.switches.get(id);
-    if (s?.locked && v !== s.normal) issue('lockedChanged', 'error', `${s.label} kilitli (${s.normal === 'open' ? t('açık') : t('kapalı')}) ama "${mode.name}" modunda ${v === 'open' ? t('açılıyor') : t('kapatılıyor')}`, [id]);
+    if (s?.locked && v !== s.normal) issue('lockedChanged', 'error', `${s.label} kilitli (${s.normal === 'open' ? tc('şalter', 'açık') : tc('şalter', 'kapalı')}) ama "${mode.name}" modunda ${v === 'open' ? t('açılıyor') : t('kapatılıyor')}`, [id]);
   }
   // adalar
   const islandOf = new Map(), islands = [];
@@ -372,7 +372,7 @@ export function modesCsv(M, A = analyze(M)) {
   }
   rows.push([], [tOut('CEP (merkezi topraklama noktası)'), A.earthing.cep ? netLabel(M, A.earthing.cep) : '—'], []);
   rows.push([tOut('ŞALTER × MOD MATRİSİ')], [tOut('Şalter'), tOut('Rol'), tOut('Kutup'), ...modes.map((m) => m.name)]);
-  for (const r of modeMatrix(M, modes)) rows.push([r.sw.label, r.sw.role, r.sw.poles ?? '—', ...r.cells.map((c) => (c.state === 'open' ? tOut('AÇIK') : tOut('kapalı')) + (c.explicit ? '' : tOut(' (normal)')))]);
+  for (const r of modeMatrix(M, modes)) rows.push([r.sw.label, r.sw.role, r.sw.poles ?? '—', ...r.cells.map((c) => (c.state === 'open' ? tcOut('şalter', 'AÇIK') : tcOut('şalter', 'kapalı')) + (c.explicit ? '' : tOut(' (normal)')))]);
   rows.push([], [tOut('MOD ÖZETİ')], [tOut('Mod'), tOut('Tür'), tOut('Devredeki kaynaklar'), tOut('Enerjili kW'), tOut('Enerjisiz kW'), tOut('Enerjisiz devre'), tOut('Paralel'), tOut('Ada')]);
   for (const m of modes) {
     const T = A.topo.get(m.id);

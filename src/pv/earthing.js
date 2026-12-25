@@ -26,7 +26,7 @@ import { analyzePvElec, normalizeElec, lpsFromProject } from './elecdesign.js';
 import { EARTHING } from './dcprotect.js';
 import { projectEarthing, evaluateEarthing, verifyFinding, methodLabel, DEFAULT_METHOD } from '../earthing/method.js';
 
-import { lowerFirst, t, getLang, numLocale } from '../i18n.js';
+import { lowerFirst, t, getLang, numLocale, tc } from '../i18n.js';
 import { birlesik } from '../karar.js';
 export const EARTH_VERSION = 1;
 
@@ -182,7 +182,7 @@ export function analyzePvEarthing(design = {}, elecCfg = null, earthCfg = {}, en
     const ok = c.rcd === 'inv' || c.rcd === 'B';
     add('FV.TOPRAK.KAK', ok, 'warning', ok
       ? t('Trafosuz evirici: {RCD_TYPES}', { RCD_TYPES: RCD_TYPES[c.rcd] })
-      : t('Trafosuz evirici ve {v} KAK: evirici DC kaçak akımını önleyemiyorsa B tipi KAK gerekir (üretici beyanını denetleyin)', { v: c.rcd === 'A' ? t('A tipi') : t('hiç') }), EARTH_REFS.rcd);
+      : t('Trafosuz evirici ve {v} KAK: evirici DC kaçak akımını önleyemiyorsa B tipi KAK gerekir (üretici beyanını denetleyin)', { v: c.rcd === 'A' ? t('A tipi') : tc('RCD', 'hiç') }), EARTH_REFS.rcd);
   }
 
   // ---- TT sistemi

@@ -212,5 +212,6 @@
   "desensiz tarama öğesi atlandı": "элемент штриховки без образца пропущен",
   "Elektrik sembolleri": "Электрические символы",
   "Semboller": "Символы",
-  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "«{name}» нельзя переопределить: его содержит вложенный блок чертежа (циклическая ссылка)"
+  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "«{name}» нельзя переопределить: его содержит вложенный блок чертежа (циклическая ссылка)",
+  "sayfa\u0004Çizdirme": "Печать"
 }

@@ -3440,5 +3440,6 @@
   "Besleme kablosunun boyu / kesiti girilmemiş ({list}): Ik1 min olduğundan büyük — otomatik kesme denetlenemedi": "Nie wprowadzono długości / przekroju kabla zasilającego ({list}): Ik1 min jest zawyżony — nie można było sprawdzić samoczynnego wyłączenia zasilania",
   "Evirici AC kablosu ΔU = %{vd} {op} %{limit} (L = {L} m, {U} V, θ = {theta} °C)": "Kabel AC falownika ΔU = {vd}% {op} {limit}% (L = {L} m, {U} V, θ = {theta} °C)",
   "Eğiklik açısı <yok>: ": "Kąt pochylenia <brak>: ",
-  "Arayüz dili (AutoCAD üç harfli kodu)": "Język interfejsu (trzyliterowy kod AutoCAD)"
+  "Arayüz dili (AutoCAD üç harfli kodu)": "Język interfejsu (trzyliterowy kod AutoCAD)",
+  "pencere\u0004Hizalama seçeneğini girin": "Podaj opcję wyrównania"
 }

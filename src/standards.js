@@ -799,7 +799,7 @@ export function reportCsv(result, { drawing = '', date = new Date() } = {}) {
   const rows = [];
   for (const p of result.problems) {
     const base = [kindOut(p.kind), p.code === 'name' ? tOut('Standart dışı ad') : tOut('Özellik uyumsuz'), p.kind === 'dimension' ? tnOut('{n} ölçü', p.count) : p.name, p.count];
-    const st = p.ignored ? tOut('Yok sayıldı') : tOut('Açık');
+    const st = p.ignored ? tOut('Yok sayıldı') : tcOut('bulgu', 'Açık');
     if (!p.diffs.length) rows.push([...base, '', '', '', p.recommended || '', st]);
     for (const d of p.diffs) rows.push([...base, d.label, d.actualText, d.expectedText, p.recommended || '', st]);
   }
@@ -812,7 +812,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 export function reportHtml(result, { drawing = '', date = new Date() } = {}) {
   const open = result.problems.filter((p) => !p.ignored), ign = result.problems.length - open.length, note = uncheckedNote(result, { out: true });
   const stat = Object.entries(result.stats).map(([k, s]) => `<tr><td>${esc(kindOut(k))}</td><td>${s.checked}</td><td>${s.ok}</td><td>${s.checked - s.ok}</td><td>${s.skipped || 0}</td></tr>`).join('');
-  const rows = result.problems.map((p) => `<tr class="${p.ignored ? 'ign' : ''}"><td>${esc(kindOut(p.kind))}</td><td>${esc(p.kind === 'dimension' ? tnOut('{n} ölçü', p.count) : p.name)}</td><td>${p.code === 'name' ? esc(tOut('Standart dışı ad')) : esc(tOut('Özellik uyumsuz'))}</td><td>${p.diffs.length ? p.diffs.map((d) => `${esc(d.label)}: <b>${esc(d.actualText)}</b> → ${esc(d.expectedText)}`).join('<br>') : ''}</td><td>${p.count}</td><td>${esc(p.recommended || '—')}${p.reason ? `<br><small>${esc(p.reason)}</small>` : ''}</td><td>${p.ignored ? esc(tOut('Yok sayıldı')) : esc(tOut('Açık'))}</td></tr>`).join('');
+  const rows = result.problems.map((p) => `<tr class="${p.ignored ? 'ign' : ''}"><td>${esc(kindOut(p.kind))}</td><td>${esc(p.kind === 'dimension' ? tnOut('{n} ölçü', p.count) : p.name)}</td><td>${p.code === 'name' ? esc(tOut('Standart dışı ad')) : esc(tOut('Özellik uyumsuz'))}</td><td>${p.diffs.length ? p.diffs.map((d) => `${esc(d.label)}: <b>${esc(d.actualText)}</b> → ${esc(d.expectedText)}`).join('<br>') : ''}</td><td>${p.count}</td><td>${esc(p.recommended || '—')}${p.reason ? `<br><small>${esc(p.reason)}</small>` : ''}</td><td>${p.ignored ? esc(tOut('Yok sayıldı')) : esc(tcOut('bulgu', 'Açık'))}</td></tr>`).join('');
   const th = (...cols) => cols.map((c) => `<th>${esc(tOut(c))}</th>`).join('');
   return `<!doctype html><html lang="${esc(getOutLang())}"><head><meta charset="utf-8"><title>${esc(tOut('Standart denetimi — {drawing}', { drawing }))}</title>
 <style>body{font:13px/1.45 system-ui,Segoe UI,Arial,sans-serif;margin:24px;color:#222}h1{font-size:20px}table{border-collapse:collapse;width:100%;margin:12px 0}th,td{border:1px solid #ccc;padding:4px 8px;text-align:left;vertical-align:top}th{background:#f0f0f0}tr.ign{color:#888}.ok{color:#1a7f37}.bad{color:#b42318}.unk{color:#9a6700}small{color:#666}</style></head><body>

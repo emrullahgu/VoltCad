@@ -23,7 +23,7 @@ export const SPEC_SCHEMA = 'voltcad.sartname/1';
 /** Rapor kaynağı adı (registerReportSource) */
 export const SPEC_SOURCE = 'sartname';
 /** Kalem durumları */
-export const SPEC_STATUS = { ok: N_('tam'), nopoz: N_('poz eşlenmedi'), missing: N_('poz listede yok'), nocatalog: N_('katalog niteliği yok') };
+export const SPEC_STATUS = { ok: N_('eksiksiz'), nopoz: N_('poz eşlenmedi'), missing: N_('poz listede yok'), nocatalog: N_('katalog niteliği yok') };
 
 const str = (v) => (v == null ? '' : String(v));
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);

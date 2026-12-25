@@ -165,7 +165,7 @@ test('dogrulandi:false olduğunda sonuçta uyarı çıkar (dolu sınırlarla bil
   const R = normalizeClassRules(j);
   const r = checkClass(R, 'M3', { L_ort: 1.0, Uo: 0.45, Ul: 0.6, fTI: 15, REI: 0.35 });
   assert.equal(r.ok, true);
-  assert.ok(hasWarn(r.warnings, /en13201-2\.json.*dogrulandi/));
+  assert.ok(hasWarn(r.warnings, /Kural tablosu doğrulanmamış/));
 });
 
 // ------------------------------------------------------------------ CEN/TR 13201-1 sihirbazı
@@ -279,7 +279,7 @@ test('kavşak kuralı: M1…M5 girişleri C0…C4 sonucunu verir', () => {
 
 test('kavşak kuralı: doğrulanmamış profilde uyarı, doğrulanmışta yok', () => {
   const r = junctionClass(DEFAULT_TEDAS_PROFILE, ['M2']);
-  assert.ok(hasWarn(r.warnings, /kavsak\.dogrulandi/));
+  assert.ok(hasWarn(r.warnings, /Kavşak kuralı doğrulanmamış/));
   assert.ok(hasWarn(r.warnings, /TEDAŞ profili doğrulanmamış/));
   const ok = junctionClass(normalizeTedasProfile(filledProfile()), ['M2']);
   assert.deepEqual(ok.warnings, []);

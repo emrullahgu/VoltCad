@@ -800,7 +800,7 @@ export function dimensionCsv(R) {
 export function summaryText(R, out = false) {
   const i18n = out ? I18N_OUT : I18N_UI;
   const c = R.counts;
-  return i18n.t('{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} denetlenemedi · {iterations} yineleme{v1}', { rows: c.rows, changed: c.changed, bad: c.bad, unchecked: c.unchecked, iterations: R.iterations, v1: R.converged ? '' : i18n.t(' (kararsız)') });
+  return i18n.t('{rows} satır · {changed} değişiklik · {bad} yetersiz · {unchecked} denetlenemedi · {iterations} yineleme{v1}', { rows: c.rows, changed: c.changed, bad: c.bad, unchecked: c.unchecked, iterations: R.iterations, v1: R.converged ? '' : i18n.tc('yakınsama', ' (kararsız)') });
 }
 
 /**

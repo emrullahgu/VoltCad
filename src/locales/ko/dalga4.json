@@ -3155,5 +3155,6 @@
   "Besleme kablosunun boyu / kesiti girilmemiş ({list}): Ik1 min olduğundan büyük — otomatik kesme denetlenemedi": "급전 케이블 길이 / 단면적 미입력 ({list}): Ik1 min이 실제보다 크게 계산됩니다 — 자동 차단을 검증할 수 없습니다",
   "Evirici AC kablosu ΔU = %{vd} {op} %{limit} (L = {L} m, {U} V, θ = {theta} °C)": "인버터 AC 케이블 ΔU = {vd}% {op} {limit}% (L = {L} m, {U} V, θ = {theta} °C)",
   "Eğiklik açısı <yok>: ": "기울기 각도 <없음>: ",
-  "Arayüz dili (AutoCAD üç harfli kodu)": "인터페이스 언어 (AutoCAD 세 글자 코드)"
+  "Arayüz dili (AutoCAD üç harfli kodu)": "인터페이스 언어 (AutoCAD 세 글자 코드)",
+  "pencere\u0004Hizalama seçeneğini girin": "정렬 옵션 입력"
 }

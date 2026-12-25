@@ -18,7 +18,7 @@ import {
 } from '../fields.js';
 import { tess, I, textWidth } from '../geometry.js';
 import { previewEntity } from '../editor.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, tc } from '../i18n.js';
 
 const PREF_KEY = 'voltcad.fields';
 /** Kullanıcı ayarları: display (FIELDDISPLAY), mask (FIELDEVAL), syntax (yeni kodların sözdizimi) */
@@ -426,7 +426,7 @@ function fieldDialog(ed) {
           h('div', {}, h('button', { class: 'btn', type: 'button', onclick: () => { ui.template = tplArea.value; done(null); setTimeout(() => ed.run('fieldpick'), 0); } }, t('Nesne seç…')),
             h('div', { class: 'muted' }, res ? `${res.e.type}${res.e.name && res.e.type === 'INSERT' ? ` (${res.e.name})` : ''} — ${t('kimlik {objId}{v}', { objId: ui.objId, v: res.sp?.layout ? t(', pafta {name}', { name: res.sp.layout.name }) : '' })}` : ui.objId ? t('Nesne bulunamadı ({objId})', { objId: ui.objId }) : t('Henüz nesne seçilmedi'))),
           props.length ? h('label', {}, t('Özellik'), sel(props.map((p) => [p, OBJECT_PROPS[p].label]), ui.prop, (v) => { ui.prop = v; buildFmt(); })) : null,
-          ui.prop === 'ATTRIBUTE' && attrTags.length ? h('label', {}, t('Etiket'), sel(attrTags.map((tl) => [tl, tl]), ui.tag, (v) => { ui.tag = v; })) : null));
+          ui.prop === 'ATTRIBUTE' && attrTags.length ? h('label', {}, tc('öznitelik', 'Etiket'), sel(attrTags.map((tl) => [tl, tl]), ui.tag, (v) => { ui.tag = v; })) : null));
         if (OBJECT_PROPS[ui.prop]?.num) parts.push(numberOpts(OBJECT_PROPS[ui.prop].num !== 'angle')); else parts.push(caseSel());
       } else parts.push(caseSel());
       fmtBox.replaceChildren(...parts);

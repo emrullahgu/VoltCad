@@ -25,7 +25,7 @@ import { utilisationFactor } from '../light/room.js';
 import { controlGroupOf, sanitizeLgrp, collectGroups } from '../light/scenes.js';
 import { getAttr } from '../electrical.js';
 import { _internal as LC } from './lightcalc.js';
-import { t, tOut, tn, tnOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, tn, tnOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
 
 const KEY = 'radiosity';
 const LAYER = 'E-AYD-HESAP';
@@ -293,7 +293,7 @@ registerReportSection((D, ctx) => {
 
 /** Yüzey anahtarı → ad (çıktı dilinde; rapora yazılır) */
 function surfLabel(s) {
-  if (s === 'floor') return tOut('Döşeme');
+  if (s === 'floor') return tcOut('yüzey', 'Döşeme');
   if (s === 'ceiling') return tOut('Tavan');
   let m = /^wall:(\d+)$/.exec(s); if (m) return tOut('Duvar {n}', { n: +m[1] + 1 });
   m = /^opening:(\d+)$/.exec(s); if (m) return tOut('Açıklık {n}', { n: +m[1] + 1 });

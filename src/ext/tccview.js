@@ -276,7 +276,7 @@ function resultsView(st, R, onChange) {
   if (st.devices.length > 2) {
     const a = h('select', {}, ...st.devices.map((d) => h('option', { value: d.id }, d.name)));
     const b = h('select', {}, ...st.devices.map((d, i) => h('option', { value: d.id, selected: i === st.devices.length - 1 }, d.name)));
-    out.push(h('div', { class: 'row', style: 'gap:4px;margin-top:6px;font-size:11.5px;align-items:center' }, h('span', { style: 'flex:0 0 auto' }, t('Çift ekle: üst')), a, h('span', { style: 'flex:0 0 auto' }, t('alt')), b,
+    out.push(h('div', { class: 'row', style: 'gap:4px;margin-top:6px;font-size:11.5px;align-items:center' }, h('span', { style: 'flex:0 0 auto' }, t('Çift ekle: üst')), a, h('span', { style: 'flex:0 0 auto' }, tc('koruma', 'alt')), b,
       small(t('Ekle'), () => { if (a.value !== b.value && !st.extraPairs.some((x) => x.up === a.value && x.down === b.value)) { st.extraPairs.push({ up: a.value, down: b.value }); onChange(true); } }, { style: 'flex:0 0 auto' })));
   }
   for (const c of R.checks) {

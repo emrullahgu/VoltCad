@@ -10,7 +10,7 @@ import { readPlotStyleFile, writePlotStyleFile, MAX_FILE } from '../plotstyle/fo
 import {
   makeTable, makeStyle, cloneTable, builtinTables, makeStyler, colorToHex, hexToColor, OBJ, FIXED_LINETYPES, LINEWEIGHTS_MM,
 } from '../plotstyle/model.js';
-import { t, tn, parseNum } from '../i18n.js';
+import { t, tn, parseNum, tc } from '../i18n.js';
 
 const LS_KEY = 'voltcad.plotstyles.v1';
 const MAX_USER = 64;
@@ -200,7 +200,7 @@ async function exportTable(H, T) {
 }
 
 // ------------------------------------------------------------------ ortak etiketler
-const LT_TR = () => [t('Sürekli'), t('Kesikli'), t('Noktalı'), t('Çizgi nokta'), t('Kısa kesik'), t('Orta kesik'), t('Uzun kesik'), t('Kısa kesik ×2'),
+const LT_TR = () => [tc('çizgi tipi', 'Sürekli'), t('Kesikli'), t('Noktalı'), t('Çizgi nokta'), t('Kısa kesik'), t('Orta kesik'), t('Uzun kesik'), t('Kısa kesik ×2'),
   t('Orta kesik ×2'), t('Uzun kesik ×2'), t('Orta-uzun kesik'), t('Orta kesik, iki kısa kesik'), t('Uzun kesik, kısa kesik'), t('Uzun kesik, iki nokta'),
   t('Uzun kesik, nokta'), t('Orta kesik, nokta, kısa kesik, nokta'), t('Seyrek nokta'), t('ISO kesik'), t('ISO kesik, geniş boşluk'), t('ISO uzun kesik, nokta'),
   t('ISO uzun kesik, iki nokta'), t('ISO uzun kesik, üç nokta'), t('ISO nokta'), t('ISO uzun kesik, kısa kesik'), t('ISO uzun kesik, iki kısa kesik'),

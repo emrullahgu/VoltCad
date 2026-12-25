@@ -15,7 +15,7 @@ import { resolveInstances, prepareInstance } from '../light/illum.js';
 import { luminairesFromInserts } from '../photometry.js';
 import { symbolInfo } from '../electrical.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, tc } from '../i18n.js';
 
 const KEY = 'gldf';
 /** Projede saklanan geometri verisinin toplam sınırı (karakter; .vcad ve tarayıcı yerel deposu birlikte düşünülür) */
@@ -352,7 +352,7 @@ function l3dAttachDialog(name, u8) {
             refresh3d();
             resolve(g); close();
           } catch (err) { H.toast(err.message, true); }
-        } }, t('Bağla'))));
+        } }, tc('atama', 'Bağla'))));
   });
 }
 

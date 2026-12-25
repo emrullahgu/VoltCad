@@ -199,5 +199,6 @@
   "desensiz tarama öğesi atlandı": "item de hachura sem padrão ignorado",
   "Elektrik sembolleri": "Símbolos elétricos",
   "Semboller": "Símbolos",
-  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "\"{name}\" não pode ser redefinido: um bloco aninhado no desenho o contém (referência circular)"
+  "\"{name}\" yeniden tanımlanamaz: çizimdeki bir iç blok onu içeriyor (döngü)": "\"{name}\" não pode ser redefinido: um bloco aninhado no desenho o contém (referência circular)",
+  "sayfa\u0004Çizdirme": "Plotagem"
 }

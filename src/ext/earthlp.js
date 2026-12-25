@@ -16,7 +16,7 @@ import {
 import { registerEarthLpPack, EARTHLP_PACK } from '../rules/earthlp.js';
 import { DEFAULTS as LPS_DEFAULTS } from './lightning.js';
 import { calcInputChanged } from './findings.js';
-import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { t, tn, tOut, N_, numLocale, getOutLang, tc } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 import { toOut, todayIso } from '../i18nout.js';
 
@@ -238,7 +238,7 @@ function riskForm(rs, onChange, { cols = '220px 1fr' } = {}) {
       l.adj ||= null;
       const adjChk = h('input', { type: 'checkbox', checked: !!l.adj, onchange: (e) => { l.adj = e.target.checked ? { L: '', W: '', H: '', cd: 'isolated' } : null; build(); onChange(); } });
       kids.push(g(L(t('Ad')), txtOf(l, 'name', onChange),
-        L(t('Tür')), selOf(l, 'type', [{ key: 'power', label: t('Enerji') }, { key: 'telecom', label: t('Haberleşme / veri') }], onChange),
+        L(t('Tür')), selOf(l, 'type', [{ key: 'power', label: tc('hat türü', 'Enerji') }, { key: 'telecom', label: t('Haberleşme / veri') }], onChange),
         L(t('Uzunluk LL [m]'), t('Bilinmiyorsa 1000 m alınır')), numOf(l, 'LL', onChange),
         L(t('Tesis CI')), selOf(l, 'ci', CI_OPTS, onChange), L(t('Çevre CE')), selOf(l, 'ce', CE_OPTS, onChange), L(t('Hat tipi CT')), selOf(l, 'ct', CT_OPTS, onChange),
         L(t('Ekran / topraklama (CLD, CLI)')), h('select', { onchange: (e) => { l.cld = e.target.value; onChange(); } }, ...CLD_OPTS.map((o) => h('option', { value: o.key, selected: l.cld === o.key }, `${o.label} (${o.cld}; ${o.cli})`))),

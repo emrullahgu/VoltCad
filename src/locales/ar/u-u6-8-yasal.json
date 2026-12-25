@@ -67,5 +67,6 @@
   "Onayınız metin sürümü, içerik özeti, sipariş numarası ve zamanla bu cihazda kaydedilir.": "تُسجَّل موافقتك على هذا الجهاز مع إصدار النص وبصمة المحتوى ورقم الطلب والوقت.",
   "Onay kaydı oluşturulamadı; işlem durduruldu.": "تعذّر إنشاء سجل الموافقة؛ أُوقفت العملية.",
   "Onay kaydı bu cihaza yazılamadı (depolama kapalı ya da dolu); yalnız bu oturumda tutuluyor.": "تعذّرت كتابة سجل الموافقة على هذا الجهاز (التخزين محظور أو ممتلئ)؛ يُحتفظ به في هذه الجلسة فقط.",
-  "Kayıtlar bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz. Hesap açarken ya da satın alırken onayladığınız metinlerin kaydı VoltCAD hesabınıza da iletilir.": "تُحفظ السجلات على هذا الجهاز: إصدار النص وبصمة المحتوى والوقت. ولا تُكتب في الرسم. يُرسل أيضًا سجل النصوص التي توافق عليها عند إنشاء حساب أو الشراء إلى حسابك في VoltCAD."
+  "Kayıtlar bu cihazda tutulur: metin sürümü, içerik özeti ve zaman. Çizime yazılmaz. Hesap açarken ya da satın alırken onayladığınız metinlerin kaydı VoltCAD hesabınıza da iletilir.": "تُحفظ السجلات على هذا الجهاز: إصدار النص وبصمة المحتوى والوقت. ولا تُكتب في الرسم. يُرسل أيضًا سجل النصوص التي توافق عليها عند إنشاء حساب أو الشراء إلى حسابك في VoltCAD.",
+  "antet\u0004Zorunlu": "إلزامي"
 }

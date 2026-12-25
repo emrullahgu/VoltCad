@@ -4,7 +4,7 @@
 'use strict';
 const path = require('node:path');
 const { fileURLToPath } = require('node:url');
-const { t } = require('./i18n.cjs'); // menü / soru metinleri (çıkarıcı işareti: from 'i18n')
+const { t, tc } = require('./i18n.cjs'); // menü / soru metinleri (çıkarıcı işareti: from 'i18n')
 
 /** Komut satırından / dosya ilişkilendirmesinden / Finder'dan açılabilen dosyalar */
 const ARG_EXT = /\.(dwg|dxf|vcad|pdf|lsp|scr)$/i;
@@ -108,7 +108,7 @@ function menuTemplate(platform = process.platform, { appName = 'VoltCad 2026', i
     },
     { label: t('Dosya'), role: 'fileMenu', submenu: [{ role: 'recentDocuments', label: t('Son dosyalar'), submenu: [{ role: 'clearRecentDocuments', label: t('Listeyi temizle') }] }, { type: 'separator' }, { role: 'close', label: t('Pencereyi kapat') }] },
     {
-      label: t('Düzen'), role: 'editMenu', submenu: [
+      label: tc('menü', 'Düzen'), role: 'editMenu', submenu: [
         { role: 'undo', label: t('Geri al') }, { role: 'redo', label: t('Yinele') }, { type: 'separator' },
         { role: 'cut', label: t('Kes') }, { role: 'copy', label: t('Kopyala') }, { role: 'paste', label: t('Yapıştır') },
         { role: 'pasteAndMatchStyle', label: t('Yapıştır ve biçemi eşle') }, { role: 'delete', label: t('Sil') }, { role: 'selectAll', label: t('Tümünü seç') },

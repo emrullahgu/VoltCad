@@ -9,8 +9,14 @@
   "Dokunmatik jestler: kapalı": "Gesty dotykowe: wyłączone",
   "Büyüteç: araçta her dokunuşta": "Lupa: przy każdym dotknięciu podczas pracy narzędzia",
   "Büyüteç: araçta uzun basınca": "Lupa: po długim naciśnięciu podczas pracy narzędzia",
-  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": { "one": "Zaznaczenie: {n} obiekt (długie naciśnięcie: dodaj / usuń)", "few": "Zaznaczenie: {n} obiekty (długie naciśnięcie: dodaj / usuń)", "many": "Zaznaczenie: {n} obiektów (długie naciśnięcie: dodaj / usuń)", "other": "Zaznaczenie: {n} obiektu (długie naciśnięcie: dodaj / usuń)" },
+  "Seçim: {n} nesne (uzun bas: ekle / çıkar)": {
+    "one": "Zaznaczenie: {n} obiekt (długie naciśnięcie: dodaj / usuń)",
+    "few": "Zaznaczenie: {n} obiekty (długie naciśnięcie: dodaj / usuń)",
+    "many": "Zaznaczenie: {n} obiektów (długie naciśnięcie: dodaj / usuń)",
+    "other": "Zaznaczenie: {n} obiektu (długie naciśnięcie: dodaj / usuń)"
+  },
   "Büyüteç iptal edildi — nokta konmadı": "Lupa anulowana — nie wstawiono punktu",
   "Dokunmatik gezinme": "Nawigacja dotykowa",
-  "Sığdır": "Zoom – zakres"
+  "Sığdır": "Zoom – zakres",
+  "kâğıt\u0004Sığdır": "Dopasuj"
 }

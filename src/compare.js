@@ -33,7 +33,7 @@ import { validUid } from './uid.js';
 import { panelDiff } from './autocircuit.js';
 import { parseStyles } from './textltype.js';
 import { migrateVcad } from './vcad-migrate.js';
-import { t, tOut, numLocale, getOutLang, tn, tnOut } from './i18n.js';
+import { t, tOut, numLocale, getOutLang, tn, tnOut, tc } from './i18n.js';
 import { csvCell, csvSep } from './csvout.js';
 
 export const COMPARE_VERSION = 1;
@@ -518,7 +518,7 @@ const geoLabelsIn = (t) => ({
   type: t('Nesne tipi'), startPoint: t('Başlangıç noktası'), endPoint: t('Bitiş noktası'), center: t('Merkez'), radius: t('Yarıçap'), startAngle: t('Başlangıç açısı'),
   endAngle: t('Bitiş açısı'), vertices: t('Köşeler'), insertionPoint: t('Yerleştirme noktası'), rotation: t('Dönme'), xScale: t('X ölçeği'), yScale: t('Y ölçeği'),
   zScale: t('Z ölçeği'), name: t('Blok'), text: t('Yazı'), textHeight: t('Yazı yüksekliği'), attribs: t('Öznitelik konumu / biçimi'), flag: t('Bayrak'),
-  constantWidth: t('Sabit genişlik'), majorAxisEndPoint: t('Büyük eksen'), axisRatio: t('Eksen oranı'), boundaryPaths: t('Sınır'), patternName: t('Desen'),
+  constantWidth: t('Sabit genişlik'), majorAxisEndPoint: t('Büyük eksen'), axisRatio: t('Eksen oranı'), boundaryPaths: tc('çevre', 'Sınır'), patternName: t('Desen'),
   patternScale: t('Desen ölçeği'), patternAngle: t('Desen açısı'), styleName: t('Yazı stili'), controlPoints: t('Kontrol noktaları'), fitPoints: t('Uydurma noktaları'),
 });
 const GEO_LABEL = geoLabelsIn(t);
@@ -526,7 +526,7 @@ const GEO_LABEL = geoLabelsIn(t);
 // ---------------------------------------------------------------- katman / blok / pano
 
 const LAYER_FIELDS = ['color', 'off', 'frozen', 'locked', 'lt', 'lw', 'plot', 'transparency'];
-const layerLabelsIn = (t) => ({ color: t('Renk'), off: t('Kapalı'), frozen: t('Dondurulmuş'), locked: t('Kilitli'), lt: t('Çizgi tipi'), lw: t('Çizgi kalınlığı'), plot: t('Çizdirilir'), transparency: t('Saydamlık') });
+const layerLabelsIn = (t) => ({ color: t('Renk'), off: tc('ayar', 'Kapalı'), frozen: t('Dondurulmuş'), locked: t('Kilitli'), lt: t('Çizgi tipi'), lw: t('Çizgi kalınlığı'), plot: t('Çizdirilir'), transparency: t('Saydamlık') });
 const LAYER_LABEL = layerLabelsIn(t);
 /** Katman tablosu farkı: [{name, kind, fields:[{key,label,from,to}]}] (from = B, to = A) */
 export function compareLayers(docA, docB) {

@@ -21,7 +21,7 @@ import {
 import { runFlicker, normalizeFlkSettings, flickerCsv, dParams, FLK_LIMITS, FLK_RULES, ALPHAS, REFS as FLK_REFS } from '../net/flicker.js';
 import { computeLoadFlow, cableLookup } from './loadflow.js';
 import { msRead } from './motorstart.js';
-import { t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, N_, numLocale, getOutLang, tcOut } from '../i18n.js';
 import { toOut } from '../i18nout.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
@@ -421,7 +421,7 @@ export function flkReport(Dd, F) {
   Dd.heading(tOut('Gerilim dalgalanması / flicker'), 2);
   Dd.kv([
     [tOut('Yöntem'), tOut('Analitik yöntem: tf = 2,3·(F·dmax)^3,2; Pst = (Σtf/Tp)^(1/3,2); Plt = (ΣPst³/12)^(1/3)')],
-    [tOut('Sınırlar'), tOut('Pst ≤ {pst}, Plt ≤ {plt}, dmax ≤ %{dmax}, dc ≤ %{dc}, Tmax ≤ {tmax} ms (kullanıcı eşiği)', { pst: rf(L.pst), plt: rf(L.plt), dmax: rf(L.dmax, 1), dc: rf(L.dc, 1), tmax: rf(L.tmax * 1000, 0) })],
+    [tcOut('değer', 'Sınırlar'), tOut('Pst ≤ {pst}, Plt ≤ {plt}, dmax ≤ %{dmax}, dc ≤ %{dc}, Tmax ≤ {tmax} ms (kullanıcı eşiği)', { pst: rf(L.pst), plt: rf(L.plt), dmax: rf(L.dmax, 1), dc: rf(L.dc, 1), tmax: rf(L.tmax * 1000, 0) })],
     [tOut('Toplam'), `α = ${F.settings.alpha}: Pst = ${rf(F.total.pst, 3)}, Plt = ${rf(F.total.plt, 3)} — ${F.ok ? tOut('uygun') : F.ok === null ? tOut('kontrol edilemedi') : tOut('sınır aşıldı')}`],
   ], 8.5, 40);
   if (F.rows.length) Dd.table([{ t: tOut('Kaynak'), w: 34 }, { t: 'd %', w: 9, align: 'right' }, { t: 'F', w: 7, align: 'right' }, { t: tOut('1/saat'), w: 9, align: 'right' }, { t: 'Pst', w: 10, align: 'right' }, { t: 'Plt', w: 10, align: 'right' }, { t: tOut('Sonuç'), w: 12 }],

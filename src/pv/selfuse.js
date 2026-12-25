@@ -6,7 +6,7 @@
 // Batarya, talep yönetimi ve tarifeler bu birimde yoktur. Örnek profiller KURGUSALDIR (gerçek ölçüm değildir).
 import { parseTimeStamp, parseClock, slashDayFirst } from './weather.js';
 
-import { t, fmtNum } from '../i18n.js';
+import { t, fmtNum, tc } from '../i18n.js';
 const numv = (v) => { if (v === '' || v == null) return null; if (typeof v === 'number') return Number.isFinite(v) ? v : null;
   let s = String(v).trim().replace(/[\s\u00a0\u202f]/g, '');
   // iki ayraç birlikteyse sonda olan ondalıktır ("1.234,5" / "1,234.5"); aynı ayraç birden çoksa binliktir
@@ -289,7 +289,7 @@ export function profileFromShape({ annual_kWh, shape = 'konut', year = 2023, tz 
   for (let i = 0; i < n; i++) raw[i] *= k;
   let pk = 0;
   for (const v of raw) if (v > pk) pk = v;
-  return { n, stepMin: 60, kind: 'series', values: raw, t: ts, unit: 'kWh', annual_kWh: +annual_kWh || 0, peak_kW: pk, warnings: [], sample: true, name: S.label || t('Biçim') };
+  return { n, stepMin: 60, kind: 'series', values: raw, t: ts, unit: 'kWh', annual_kWh: +annual_kWh || 0, peak_kW: pk, warnings: [], sample: true, name: S.label || tc('profil', 'Biçim') };
 }
 
 /** Saklama: Wh tamsayıları + zaman düzenliyse t0/adım */

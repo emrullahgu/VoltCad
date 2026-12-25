@@ -4,7 +4,7 @@
 //
 // Yerel ölçüde (DIMENSION _native) bu değişkenler e._dv içinde durur; yalnız varsayılandan farklı olanlar yazılır.
 // LEN_VARS (uzunluklar) _dv'de DIMSCALE ile çarpılmıştır; öteki değerler stildeki gibidir.
-import { t } from '../i18n.js';
+import { t, tc } from '../i18n.js';
 
 /** Varsayılanlar VoltCAD'in önceki görünümüdür: yazı çizginin üstünde ve hizalı, uzatma arası çizgi hep çizilir. */
 export const EXT_VARS = Object.freeze({
@@ -142,7 +142,7 @@ export const ARROWS = Object.freeze({
   _DOT: { label: t('Nokta'), cut: 0.5, ents: [D(0.5), L(-0.5, 0, -1, 0)] },
   _ARCHTICK: { label: t('Mimari çentik'), cut: 0, still: true, ents: [F(-0.553, -0.447, -0.447, -0.553, 0.553, 0.447, 0.447, 0.553)] },
   _OBLIQUE: { label: t('Eğik çizgi'), cut: 0, still: true, ents: [L(-0.5, -0.5, 0.5, 0.5)] },
-  _OPEN: { label: t('Açık'), cut: 0, ents: [L(-1, 1 / 6, 0, 0, -1, -1 / 6), L(0, 0, -1, 0)] },
+  _OPEN: { label: tc('ok ucu', 'Açık'), cut: 0, ents: [L(-1, 1 / 6, 0, 0, -1, -1 / 6), L(0, 0, -1, 0)] },
   _ORIGIN: { label: t('Başlangıç işareti'), cut: 0, ents: [C(0.5), L(0, 0, -1, 0)] },
   _ORIGIN2: { label: t('Başlangıç işareti 2'), cut: 0.5, ents: [C(0.5), C(0.25), L(-0.5, 0, -1, 0)] },
   _OPEN90: { label: t('Dik açılı'), cut: 0, ents: [L(-0.5, 0.5, 0, 0, -0.5, -0.5), L(0, 0, -1, 0)] },

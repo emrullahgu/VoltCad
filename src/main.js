@@ -80,7 +80,7 @@ import { shownCommand } from './cmdnames.js';
 import { createDropQueue } from './dropqueue.js';
 import { symText, blockText, stateText } from './symtext.js';
 import { needStorage, storageState } from './storageready.js';
-import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, ensureLanguage, parseNum, fmtNumOut, unpackMessage } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
+import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, ensureLanguage, parseNum, fmtNumOut, unpackMessage, tcOut } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
 import { blockNameError } from './block/core.js';
 import { girilen, sayi } from './karar.js';
 import { csvRow, csvCellQ } from './csvout.js';
@@ -1270,7 +1270,7 @@ app.layoutNew = () => openDlg((f, resolve, close) => {
     let [W, H] = PAPERS[paper.value]; if (orient.value === '0') [W, H] = [H, W];
     const meta = panelProject.meta || {};
     const vps = vpOn.checked && app.makeViewport ? [app.makeViewport([25, 71, W - 15, H - 15])] : []; // antetin üstündeki alan
-    const ents = layoutFrame(doc, W, H, { PROJE: title.value || meta.project || '', YER: meta.location || '', YAPI_SAHIBI: meta.owner || '', MUELLIF: meta.author || '', PAFTA_ADI: nm.value.trim(), OLCEK: vps.length ? scaleText(vps, unitMmModel(null)) : '', TARIH: new Date().toLocaleDateString(numLocale(getOutLang())), KAGIT: `${paper.value} ${orient.value === '0' ? tOut('dikey') : tOut('yatay')}`, REV: '0' }, { meta, fileBase: baseName() });
+    const ents = layoutFrame(doc, W, H, { PROJE: title.value || meta.project || '', YER: meta.location || '', YAPI_SAHIBI: meta.owner || '', MUELLIF: meta.author || '', PAFTA_ADI: nm.value.trim(), OLCEK: vps.length ? scaleText(vps, unitMmModel(null)) : '', TARIH: new Date().toLocaleDateString(numLocale(getOutLang())), KAGIT: `${paper.value} ${orient.value === '0' ? tcOut('kâğıt', 'dikey') : tcOut('kâğıt', 'yatay')}`, REV: '0' }, { meta, fileBase: baseName() });
     addLayout(doc, { name: nm.value.trim(), min: { x: 0, y: 0 }, max: { x: W, y: H }, entities: ents, viewports: vps }, { lead: editor.doc, refresh: layoutsChanged });
     resolve(true); close();
     setLayout(doc.layouts.length - 1);

@@ -10,7 +10,7 @@
 //
 // Komutlar: PWADURUM / PWASTATUS (çevrimdışı önbellek ve depolama), UYGULAMAYUKLE / PWAINSTALL, GUNCELLEMEDENETLE / PWAUPDATE.
 import { registerCommand, registerAction, registerMenuItem, registerInit, getHost, registry } from '../ext-api.js';
-import { t, getLang, langInfo, onLangChange } from '../i18n.js';
+import { t, getLang, langInfo, onLangChange, tc } from '../i18n.js';
 import { platform } from '../platform.js';
 import { shouldNotifyUpdate, shouldCheckUpdate, shouldReloadOnControllerChange, installMode, warmGroups, statusRows, fmtMB, sortGroupIds } from '../pwa/plan.js';
 
@@ -84,8 +84,8 @@ function showUpdateBanner(worker) {
     ? t('Yeni sürüm hazır. Yenileyince açık çizimi tekrar seçmeniz gerekecek.')
     : t('Yeni sürüm hazır — yenile');
   el.append(txt,
-    btn(t('Sonra'), () => hideBanner(), false),
-    btn(t('Yenile'), () => applyUpdate(worker), true));
+    btn(tc('erteleme', 'Sonra'), () => hideBanner(), false),
+    btn(tc('sayfa', 'Yenile'), () => applyUpdate(worker), true));
   document.body.append(el);
   banner = el;
 }
@@ -132,7 +132,7 @@ function showReloadBanner() {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'btn primary';
-  b.textContent = t('Yenile');
+  b.textContent = tc('sayfa', 'Yenile');
   b.addEventListener('click', () => { hideBanner(); reloadForUpdate(); });
   el.append(txt, b);
   document.body.append(el);

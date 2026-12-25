@@ -33,7 +33,7 @@ const onText = (d) => ({ ...d, get: (e, c) => d.get(attText(e), c), set: d.set &
   opts: d.opts && ((c, e) => d.opts(c, e && attText(e))) });
 const flag = (k, label) => ({ key: 'att' + k, cat: 'misc', label, kind: 'bool', get: (e) => ((e.flags || 0) & ATT_FLAGS[k]) !== 0, set: (e, v) => { e.flags = v ? (e.flags || 0) | ATT_FLAGS[k] : (e.flags || 0) & ~ATT_FLAGS[k]; } });
 registerEntityProps('ATTDEF', [
-  { key: 'tag', cat: 'text', label: t('Etiket'), kind: 'text', get: (e) => e.tag || '', set: (e, v) => { e.tag = String(v).trim().toUpperCase(); }, valid: (v) => !tagError(v) },
+  { key: 'tag', cat: 'text', label: tc('öznitelik', 'Etiket'), kind: 'text', get: (e) => e.tag || '', set: (e, v) => { e.tag = String(v).trim().toUpperCase(); }, valid: (v) => !tagError(v) },
   { key: 'prompt', cat: 'text', label: t('İstem'), kind: 'text', get: (e) => e.prompt || '', set: (e, v) => { e.prompt = String(v); } },
   ...defsFor('TEXT').filter((d) => d.cat === 'text').map((d) => onText(d.key === 'contents' ? { ...d, label: t('Varsayılan') } : d)),
   ...textPos((e) => attText(e)),

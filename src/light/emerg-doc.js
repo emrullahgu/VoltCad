@@ -11,7 +11,7 @@
 
 import EN50172 from '../../data/regs/emergency/en50172.json' with { type: 'json' };
 import TR_YANGIN from '../../data/regs/emergency/tr-yangin.json' with { type: 'json' };
-import { t, tOut } from '../i18n.js';
+import { t, tOut, tcOut } from '../i18n.js';
 
 export const DEFAULT_EN50172 = EN50172;
 export const DEFAULT_TR = TR_YANGIN;
@@ -246,7 +246,7 @@ function kindLabel(kind, plan) {
 // ------------------------------------------------------------------ armatür listesi ve profil tablosu
 
 // belgeye yazılır: çıktı dilinde, çağrı anında
-const MODE_TR = () => ({ maintained: tOut('Sürekli'), 'non-maintained': tOut('Sürekli olmayan') });
+const MODE_TR = () => ({ maintained: tcOut('acil', 'Sürekli'), 'non-maintained': tOut('Sürekli olmayan') });
 const SUPPLY_TR = () => ({ self: tOut('Kendinden akülü'), central: tOut('Merkezi akü') });
 const r2 = (v, d = 2) => (v != null && v !== '' && Number.isFinite(+v) ? +(+v).toFixed(d) : '');
 /**

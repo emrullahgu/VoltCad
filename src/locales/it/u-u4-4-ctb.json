@@ -106,5 +106,6 @@
   "Tablonun üzerine yazılsın mı?": "Sovrascrivere la tabella?",
   "{name} adlı bir tablo zaten var. Kaydedilirse o tablonun yerini alır.": "Esiste già una tabella di nome {name}. Il salvataggio la sostituirà.",
   "Üzerine yaz": "Sovrascrivi",
-  "Kaydedilmedi: {name} adlı tablo zaten var.": "Non salvata: esiste già una tabella di nome {name}."
+  "Kaydedilmedi: {name} adlı tablo zaten var.": "Non salvata: esiste già una tabella di nome {name}.",
+  "çizgi\u0004Düz": "Retta"
 }

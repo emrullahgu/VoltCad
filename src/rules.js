@@ -29,7 +29,7 @@ import { buildNetGraph, sheetEntities, panelTopology } from './netgraph.js';
 import { getAttr, circuitKey } from './electrical.js';
 import { validUid } from './uid.js';
 import { BUILTIN_PACKS } from './rules/index.js';
-import { t, tOut, N_, numLocale } from './i18n.js';
+import { t, tc, tOut, tcOut, N_, numLocale } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { toOut, clauseOut } from './i18nout.js';
 
@@ -40,8 +40,8 @@ export const SEVERITIES = ['error', 'dimfail', 'warning', 'info', 'unchecked'];
 const SEVERITY_SRC = { error: N_('Hata'), dimfail: N_('Boyut yetersiz'), warning: N_('Uyarı'), info: N_('Bilgi'), unchecked: N_('Denetlenmedi') };
 export const SEVERITY_TR = Object.fromEntries(Object.entries(SEVERITY_SRC).map(([k, v]) => [k, t(v)]));
 export const STATES = ['open', 'ignored', 'fixed'];
-const STATE_SRC = { open: N_('Açık'), ignored: N_('Yok sayıldı'), fixed: N_('Düzeldi') };
-export const STATE_TR = Object.fromEntries(Object.entries(STATE_SRC).map(([k, v]) => [k, t(v)]));
+const STATE_SRC = { open: 'Açık', ignored: N_('Yok sayıldı'), fixed: N_('Düzeldi') };
+export const STATE_TR = Object.fromEntries(Object.entries(STATE_SRC).map(([k, v]) => [k, k === 'open' ? tc('bulgu', 'Açık') : t(v)]));
 export const SCOPES = ['entity', 'load', 'panel', 'circuit', 'project'];
 export const CARDINALITIES = ['required', 'optional', 'prohibited'];
 export const FACET_KINDS = ['entity', 'prop', 'attr', 'layer', 'block'];
@@ -650,7 +650,7 @@ export function filterFindings(list, flt = {}) {
 export function findingsCsv(list, { title = tOut('VoltCAD kural denetimi'), date = null } = {}) {
   const rows = [[title], ...(date ? [[tOut('Tarih'), date]] : []), [],
     [tOut('Şiddet'), tOut('Durum'), tOut('Kod'), tOut('Paket'), tOut('İleti'), tOut('Pano'), tOut('Devre'), tOut('Madde'), tOut('Öneri'), tOut('Nesne UID'), tOut('Kimlik')]];
-  for (const f of list) rows.push([SEVERITY_SRC[f.severity] ? tOut(SEVERITY_SRC[f.severity]) : f.severity, STATE_SRC[f.state] ? tOut(STATE_SRC[f.state]) : f.state, f.code, f.pack || '', toOut(f.message), f.refs.panel ?? '', f.refs.circuit ?? '', clauseOut(f.clause), toOut(f.fix || ''), f.refs.uids.join(' '), f.id]);
+  for (const f of list) rows.push([SEVERITY_SRC[f.severity] ? tOut(SEVERITY_SRC[f.severity]) : f.severity, f.state === 'open' ? tcOut('bulgu', 'Açık') : STATE_SRC[f.state] ? tOut(STATE_SRC[f.state]) : f.state, f.code, f.pack || '', toOut(f.message), f.refs.panel ?? '', f.refs.circuit ?? '', clauseOut(f.clause), toOut(f.fix || ''), f.refs.uids.join(' '), f.id]);
   return '﻿' + rows.map((r) => csvRow(r, csvCellQ)).join('\r\n');
 }
 

@@ -22,7 +22,7 @@ import { luminairesFromInserts, fmtLux } from '../photometry.js';
 import { symbolInfo } from '../electrical.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { linePath } from '../editor.js';
-import { t, tn, tOut, N_, fmtNum, numLocale, getOutLang, decimalSep, parseNum } from '../i18n.js';
+import { t, tn, tOut, N_, fmtNum, numLocale, getOutLang, decimalSep, parseNum, tc, tcOut } from '../i18n.js';
 import { tName } from '../i18n-data.js';
 import { todayIso } from '../i18nout.js';
 
@@ -574,7 +574,7 @@ registerAction('calcsurfrun', (ed, app) => {
         });
         out.replaceChildren(
           h('div', {}, tn('{n} armatür · MF {MF} · {mode}', last.nLum, { MF: fmt(MF, 2), mode: last.nInd ? tn('doğrudan + dolaylı bileşen (radyozite; {n} yüzey)', last.nInd) : t('yalnız doğrudan bileşen') })),
-          h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...[t('Yüzey'), t('Tür'), t('Ölçü'), t('Hücre m'), 'n', 'Em lx', 'Emin', 'Emax', 'Uo', 'g2', t('Gereksinim')].map(th)), ...trs),
+          h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...[t('Yüzey'), t('Tür'), tc('büyüklük', 'Ölçü'), t('Hücre m'), 'n', 'Em lx', 'Emin', 'Emax', 'Uo', 'g2', t('Gereksinim')].map(th)), ...trs),
           ...last.warnings.map((w) => h('div', { class: 'bad' }, '⚠ ' + w)),
           h('div', { class: 'muted' }, t('Hücre: hesap hücresi boyutu (p: EN 12464-1 üst sınırı; ⚠ kullanıcı aralığı p\'yi aşıyor; ↔ armatür hizasından kaçınmak için hücre sayısı artırıldı). Uo = Emin/Em, g2 = Emin/Emax.')));
         // sonuçlar belgeye (UID'ye göre; aynı yüzeyin eski sonucu değişir)
@@ -650,7 +650,7 @@ registerReportSection((D, ctx) => {
     + tOut('Em: nokta değerlerinin aritmetik ortalaması, Uo = Emin / Em, g2 = Emin / Emax. Yakın çevre ve arka plan görev alanının dış ötelemesiyle türetilir ve mahal sınırıyla kırpılır. ')
     + tOut('Kural tablosu: {label}{unverified}; madde: {clause}.', { label: R.label || tOut('kullanıcı'), unverified: R.verified ? '' : tOut(' (DOĞRULANMAMIŞ — TS EN 12464-1 ile kontrol edilmelidir)'), clause: R.grid.clause || '—' }), 9);
   const rows = [...res].sort((a, b) => String(a.parent || a.uid).localeCompare(String(b.parent || b.uid)) || (a.parent ? 1 : 0) - (b.parent ? 1 : 0));
-  D.table([{ t: tOut('Yüzey'), w: 22 }, { t: tOut('Ölçü'), w: 7 }, { t: tOut('Hücre m'), w: 11, align: 'right' }, { t: 'n', w: 6, align: 'right' }, { t: 'Em lx', w: 9, align: 'right' }, { t: 'Emin', w: 8, align: 'right' },
+  D.table([{ t: tOut('Yüzey'), w: 22 }, { t: tcOut('büyüklük', 'Ölçü'), w: 7 }, { t: tOut('Hücre m'), w: 11, align: 'right' }, { t: 'n', w: 6, align: 'right' }, { t: 'Em lx', w: 9, align: 'right' }, { t: 'Emin', w: 8, align: 'right' },
     { t: 'Emax', w: 8, align: 'right' }, { t: 'Uo', w: 6, align: 'right' }, { t: 'g2', w: 6, align: 'right' }, { t: tOut('Gerekli Em / Uo'), w: 13, align: 'right' }, { t: tOut('Sonuç'), w: 9 }],
   rows.map((r) => [r.name || '—', r.measure || '', `${f(r.su, 2)}x${f(r.sv, 2)}`, f(r.n, 0), f(r.Em, 1), f(r.Emin, 1), f(r.Emax, 1), f(r.Uo, 2), f(r.g2, 2),
     r.reqEm != null || r.reqUo != null ? `${f(r.reqEm, 0)} / ${f(r.reqUo, 2)}` : '—', r.ok == null ? '—' : r.ok ? tOut('uygun') : tOut('UYGUN DEĞİL')]), { pt: 7.5 });

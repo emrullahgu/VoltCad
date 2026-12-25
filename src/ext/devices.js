@@ -27,7 +27,7 @@ import {
 import { getTag, DT_TAG, productLevels } from '../devtag.js';
 import { commitAcross } from '../multicommit.js';
 import { newId } from '../editor.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, tc } from '../i18n.js';
 
 // ---------------------------------------------------------------- kalıcılık ve kurallar (DOM'suz)
 
@@ -325,7 +325,7 @@ async function assignDialog() {
       h('label', { class: 'row', style: 'gap:6px' }, pins, t('Eksik uç adlarını cihazdaki sıradaki numarayla ata')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { const tl = resolveTarget(inp.value, m); if (tl.error) { info.textContent = tl.error; return; } resolve({ t: tl, pins: pins.checked }); close(); } }, t('Bağla'))));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { const tl = resolveTarget(inp.value, m); if (tl.error) { info.textContent = tl.error; return; } resolve({ t: tl, pins: pins.checked }); close(); } }, tc('atama', 'Bağla'))));
   });
   if (!res) return;
   const per = assignFunctions(sel, res.t, m, { pins: res.pins });

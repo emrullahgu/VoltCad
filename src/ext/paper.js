@@ -22,7 +22,7 @@ import { scalePicker } from './scalelist.js';
 import { modelVports } from './tiles.js';
 import { isReviewActive } from './review.js';
 import { layoutPageUnitMm } from '../plot/layoutpage.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, tc } from '../i18n.js';
 
 /** Yeni pencerelerin katmanı: çizdirilmez (VoltCAD çerçeveyi hiç çizdirmez; bayrak dosyayı başka programda açanlar içindir) */
 export const VP_LAYER = 'PENCERE';
@@ -143,7 +143,7 @@ paperTool('mview', (ed, z) => {
     onKeyword: (id) => {
       if (id === 'fit') { addVps(pd, [fitBox()]); ed.finishTool(); }
       else if (id === 'on') state(t('Pencereyi aç'), (v) => { if (!vpOff(v)) return false; v.off = false; });
-      else if (id === 'off') state(t('Pencereyi kapat'), (v) => { if (vpOff(v)) return false; v.off = true; });
+      else if (id === 'off') state(tc('görünüm penceresi', 'Pencereyi kapat'), (v) => { if (vpOff(v)) return false; v.off = true; });
       else if (id === 'lock') prompt(ed, z, t('Pencere görünümü kilitlensin mi?'), { title, or: false, inputKind: 'keyword', keywords: ONOFF, default: 'on', onKeyword: (k) => { state(k === 'on' ? t('Pencereyi kilitle') : t('Pencere kilidini aç'), (v) => { if (vpLocked(v) === (k === 'on')) return false; v.locked = k === 'on'; }); return true; } });
       else if (id === 'object') askObjects(ed, z, { title, text: t('Pencereye dönüşecek kapalı nesneyi seçin'), filter: (it) => clipCandidate(it?.e), onDone: (ids) => {
         const e = pd.items.get(ids[0])?.e;
@@ -249,7 +249,7 @@ paperTool('mvsetup', (ed, z) => {
   /** b noktası (pencerede) kâğıtta istenen yere gelecek biçimde görünüm kaydırılır */
   const shift = (vp, dx, dy) => { const k = vpMap(vp).k; editVps(pd, t('Pencereleri hizala'), [vp], (v) => { v.displayCenter = { ...v.displayCenter, x: (v.displayCenter?.x || 0) - dx / k, y: (v.displayCenter?.y || 0) - dy / k }; }); };
   const target = (next) => prompt(ed, z, t('Kaydırılacak penceredeki noktayı belirtin'), { title, onPoint: (q) => { const vp = ed.viewportAt(q[0], q[1]); if (!vp) say(t('Pencere bulunamadı'), true); else if (vpLocked(vp)) say(t('Pencere kilitli — görünüm kaydırılamaz'), true); else next(vp, q); } });
-  const align = () => prompt(ed, z, t('Hizalama seçeneğini girin'), { title, or: false, inputKind: 'keyword', keywords: Object.values(ALIGN), onEnter: () => { main(); return true; }, onKeyword: (id) => {
+  const align = () => prompt(ed, z, tc('pencere', 'Hizalama seçeneğini girin'), { title, or: false, inputKind: 'keyword', keywords: Object.values(ALIGN), onEnter: () => { main(); return true; }, onKeyword: (id) => {
     if (id === 'rot') { pickOne(ed, z, title, (vp) => askTwist(ed, z, title, vp)); return true; }
     prompt(ed, z, t('Baz noktasını belirtin'), { title, onPoint: (a) => {
       z.base = () => a; z.preview = (ctx, r, c) => { ctx.setLineDash([6, 4]); linePath(ctx, r, [a, c]); ctx.setLineDash([]); };

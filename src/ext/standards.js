@@ -7,7 +7,7 @@ import {
   parseStandard, serializeStandard, mergeStandards, builtinStandard, standardFromDb, standardFromDoc, checkStandards, fixProblems, commitFix,
   problemIds, reportCsv, reportHtml, uncheckedNote, newViolations, setDimStyleTable, KIND_LABEL, FILE_EXT, key,
 } from '../standards.js';
-import { t, tn, getLang } from '../i18n.js';
+import { t, tn, getLang, tc } from '../i18n.js';
 import { fileLoss, noticeLoss } from './openguard.js';
 import { todayIso } from '../i18nout.js';
 
@@ -214,7 +214,7 @@ async function checkDialog() {
         h('p', {}, open.length ? h('b', {}, tn('{n} sorun', '{n} sorun', open.length)) : h('b', note ? { style: 'color:var(--unchecked)' } : {}, note || t('Standart ihlali yok ✓')), open.length && note ? ` · ${note}` : '', ignCount ? t(' · {ignCount} yok sayılan', { ignCount }) : '',
           ' ', h('label', { class: 'chk', style: 'display:inline-flex;margin-left:12px' }, h('input', { type: 'checkbox', checked: showIgnored, onchange: (e) => { showIgnored = e.target.checked; render(); } }), t(' Yok sayılanları göster'))),
         list.length ? h('div', { style: 'overflow:auto;max-height:52vh' }, h('table', { class: 'count-table' },
-          h('thead', {}, h('tr', {}, ...[t('Tür'), t('Ad'), t('Sorun (çizimde → standartta)'), t('Kullanım'), t('Değiştir'), ''].map((tt) => h('th', {}, tt)))), h('tbody', {}, ...rows))) : null,
+          h('thead', {}, h('tr', {}, ...[t('Tür'), t('Ad'), t('Sorun (çizimde → standartta)'), t('Kullanım'), tc('yerine', 'Değiştir'), ''].map((tt) => h('th', {}, tt)))), h('tbody', {}, ...rows))) : null,
         list.length > MAX_ROWS ? h('p', { class: 'muted' }, t('İlk {MAX_ROWS} sorun gösteriliyor (toplam {n}); raporlar tamamını içerir.', { MAX_ROWS, n: list.length })) : null,
         h('p', { class: 'muted' }, t('★ önerilen hedef (çeviri kuralı veya yalnız Türkçe harf / büyük-küçük harf farkı). Ad düzeltmesi: hedef çizimde varsa nesneler ona taşınır ve standart dışı tanım silinir, yoksa yeniden adlandırılıp standart özellikler uygulanır. Her düzeltme tek adımda geri alınır.')),
         h('div', { class: 'actions' },

@@ -3630,5 +3630,6 @@
   "Besleme kablosunun boyu / kesiti girilmemiş ({list}): Ik1 min olduğundan büyük — otomatik kesme denetlenemedi": "لم يُدخل طول كابل التغذية / مساحة مقطعه ({list}): قيمة Ik1 min أعلى من قيمتها الفعلية — تعذر التحقق من الفصل التلقائي",
   "Evirici AC kablosu ΔU = %{vd} {op} %{limit} (L = {L} m, {U} V, θ = {theta} °C)": "كابل AC للعاكس ΔU = {vd}% {op} {limit}% (L = {L} m, {U} V, θ = {theta} °C)",
   "Eğiklik açısı <yok>: ": "زاوية الميل <بلا>: ",
-  "Arayüz dili (AutoCAD üç harfli kodu)": "لغة الواجهة (رمز AutoCAD من ثلاثة أحرف)"
+  "Arayüz dili (AutoCAD üç harfli kodu)": "لغة الواجهة (رمز AutoCAD من ثلاثة أحرف)",
+  "pencere\u0004Hizalama seçeneğini girin": "أدخل خيار المحاذاة"
 }

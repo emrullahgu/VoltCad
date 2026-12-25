@@ -38,7 +38,7 @@ import { dxfVerOf, dxfVersion, idOfSaveFormat, formatLabel, lossLines } from '..
 import { satSolids, srcDxfVersion } from '../dxf/upgrade.js';
 import { erasing, noteErased } from '../oops.js';
 import { infAnchor } from '../infline.js'; // XLINE / RAY
-import { t, tn, numLocale, parseNum } from '../i18n.js';
+import { t, tn, numLocale, parseNum, tc } from '../i18n.js';
 import { setPlacer, pushRecentBlock } from './contentsrc.js';
 import { insertTool, askedAttdefs } from '../block/inserttool.js';
 import { renderBlocksPalette } from './blockspalette.js';
@@ -369,11 +369,11 @@ async function attdefDialog(ed) {
         h('fieldset', {}, h('legend', {}, t('Kip')),
           chk('invisible', t('Görünmez')), chk('constant', t('Sabit')), chk('verify', t('Doğrula')), chk('preset', t('Ön ayarlı')), chk('lockPosition', t('Konumu kilitle'))),
         h('fieldset', {}, h('legend', {}, t('Öznitelik')),
-          row(t('Etiket'), inp('tag', { autofocus: true, style: 'width:14em' })), row(t('İstem'), inp('prompt', { style: 'width:14em' })), row(t('Varsayılan'), inp('value', { style: 'width:14em' }))),
+          row(tc('öznitelik', 'Etiket'), inp('tag', { autofocus: true, style: 'width:14em' })), row(t('İstem'), inp('prompt', { style: 'width:14em' })), row(t('Varsayılan'), inp('value', { style: 'width:14em' }))),
         h('fieldset', {}, h('legend', {}, t('Ekleme noktası')),
           chk('below', t('Önceki özniteliğin altına hizala'), '', !last), h('p', { class: 'muted', style: 'font-size:11px;margin:2px 0' }, t('Kapalıysa nokta ekranda istenir.'))),
         h('fieldset', {}, h('legend', {}, t('Yazı')),
-          row(t('Hizalama'), h('select', { onchange: (e) => { st.halign = +e.target.value; } }, ...[[0, t('Sol')], [1, t('Orta')], [2, t('Sağ')], [4, t('Ortala')]].map(([v, l]) => h('option', { value: v, selected: st.halign === v }, l)))),
+          row(t('Hizalama'), h('select', { onchange: (e) => { st.halign = +e.target.value; } }, ...[[0, t('Sol')], [1, tc('hizalama', 'Orta')], [2, t('Sağ')], [4, t('Ortala')]].map(([v, l]) => h('option', { value: v, selected: st.halign === v }, l)))),
           row(t('Yazı stili'), h('select', { onchange: (e) => { st.styleName = e.target.value; } }, h('option', { value: '' }, '—'), ...styles.map((s) => h('option', { value: s, selected: s === st.styleName }, s)))),
           row(t('Yükseklik'), h('input', { type: 'text', value: editNum(st.height), style: 'width:7em', oninput: (e) => { st.height = num(e.target.value, st.height); } })),
           row(t('Açı (°)'), h('input', { type: 'text', value: editNum(st.rotDeg), style: 'width:7em', oninput: (e) => { st.rotDeg = num(e.target.value, 0); } })))),
@@ -409,7 +409,7 @@ async function eattedit(ed) {
     f.append(
       h('h2', {}, t('Öznitelikleri düzenle (EATTEDIT) — {name}', { name: e.name })),
       h('div', { style: 'overflow:auto;max-height:55vh' }, h('table', { class: 'count-table' },
-        h('thead', {}, h('tr', {}, ...[t('Etiket'), t('İstem'), t('Değer'), t('Yükseklik'), t('Açı (°)'), t('Katman'), t('Renk'), t('Görünmez')].map((x) => h('th', {}, x)))),
+        h('thead', {}, h('tr', {}, ...[tc('öznitelik', 'Etiket'), t('İstem'), t('Değer'), t('Yükseklik'), t('Açı (°)'), t('Katman'), t('Renk'), t('Görünmez')].map((x) => h('th', {}, x)))),
         h('tbody', {}, ...rows.map((a) => h('tr', {},
           h('td', {}, a.tag), h('td', {}, a.prompt + (a.verify ? ' ✓' : '')), h('td', {}, cell(a, 'value', '16em')), h('td', {}, cell(a, 'height', '5em')), h('td', {}, cell(a, 'rotDeg', '5em')),
           h('td', {}, h('select', { onchange: (ev) => { a.layer = ev.target.value; a._dirty = true; } }, ...layers.map((l) => h('option', { value: l, selected: l === a.layer }, l)))),
@@ -462,7 +462,7 @@ async function battmanDialog(ed, startName = null) {
           h('span', { class: 'muted' }, usage ? tn('{n} eklemede', usage.model + usage.layouts) : t('eklemesi yok'))),
         h('div', { style: 'display:grid;grid-template-columns:2fr 1fr;gap:12px' },
           h('div', { style: 'overflow:auto;max-height:45vh' }, L.length ? h('table', { class: 'count-table' },
-            h('thead', {}, h('tr', {}, ...[t('Etiket'), t('İstem'), t('Varsayılan'), t('Kip')].map((x) => h('th', {}, x)))),
+            h('thead', {}, h('tr', {}, ...[tc('öznitelik', 'Etiket'), t('İstem'), t('Varsayılan'), t('Kip')].map((x) => h('th', {}, x)))),
             h('tbody', {}, ...L.map((a) => h('tr', { style: a.tag === selTag ? 'background:var(--sel,rgba(80,160,255,.25));cursor:pointer' : 'cursor:pointer', onclick: () => { selTag = a.tag; render(); } },
               h('td', {}, a.tag), h('td', {}, a.prompt), h('td', {}, a.value),
               h('td', {}, [a.modes.invisible && t('G'), a.modes.constant && t('S'), a.modes.verify && t('D'), a.modes.preset && t('Ö')].filter(Boolean).join(' ')))))) : h('p', { class: 'muted' }, t('Bu blokta öznitelik tanımı yok (ATTDEF ile ekleyip BLOCKDLG / BEDIT ile bloğa katın).'))),
@@ -472,7 +472,7 @@ async function battmanDialog(ed, startName = null) {
               h('button', { class: 'btn small', type: 'button', disabled: !cur, onclick: () => move(1) }, t('Aşağı ▼')),
               h('button', { class: 'btn small', type: 'button', disabled: !cur, onclick: () => { draft = removeAttdef(draft, selTag); renames = trackTag(renames, selTag, null); selTag = attdefList(draft)[0]?.tag || null; render(); } }, t('Kaldır'))),
             cur ? h('fieldset', {}, h('legend', {}, t('Seçili öznitelik')),
-              row(t('Etiket'), h('input', { type: 'text', value: cur.tag, style: 'width:10em', onchange: (e) => patch({ tag: e.target.value }) })),
+              row(tc('öznitelik', 'Etiket'), h('input', { type: 'text', value: cur.tag, style: 'width:10em', onchange: (e) => patch({ tag: e.target.value }) })),
               row(t('İstem'), h('input', { type: 'text', value: cur.prompt, style: 'width:10em', onchange: (e) => patch({ prompt: e.target.value }) })),
               row(t('Varsayılan'), h('input', { type: 'text', value: cur.value, style: 'width:10em', onchange: (e) => patch({ value: e.target.value }) })),
               row(t('Yükseklik'), h('input', { type: 'text', value: editNum(cur.def.textHeight || cur.def.text?.textHeight || 2.5), style: 'width:6em', onchange: (e) => patch({ height: num(e.target.value, 0) }) })),

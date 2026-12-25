@@ -17,7 +17,7 @@ import {
 import { nativizeDim } from '../dim/nativize.js';
 import { effectiveStyle, setOverride } from '../dimstyle.js';
 import { addDimensions, manualTextPosition, positionedText } from '../dim/create.js';
-import { t, tn, numLocale, parseNum } from '../i18n.js';
+import { t, tn, numLocale, parseNum, tc } from '../i18n.js';
 
 const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
 /** Seçenek girişi: büyük harf, Türkçe harfler ASCII karşılığına (ç → C, ı/i → I …) */
@@ -435,7 +435,7 @@ export function chainTool(ed, mode, opts = {}) {
 
 // ---------------- QDIM ----------------
 
-const QNAMES = { continuous: t('Sürekli'), staggered: t('Kademeli'), baseline: t('Taban'), ordinate: t('Koordinat'), radius: t('Yarıçap'), diameter: t('Çap') };
+const QNAMES = { continuous: tc('ölçü', 'Sürekli'), staggered: t('Kademeli'), baseline: t('Taban'), ordinate: tc('ölçü', 'Koordinat'), radius: t('Yarıçap'), diameter: t('Çap') };
 
 export function qdimTool(ed) {
   const ents = [...ed.sel].map((id) => ed.doc.items.get(id)?.e).filter(Boolean);

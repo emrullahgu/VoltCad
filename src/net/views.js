@@ -20,7 +20,7 @@
 //   Kâğıt: A3 → A2 → A1 → A0 (yatay) içinde ölçek 1'de sığan en küçüğü; A0'a sığmazsa küçültülür (ölçek < 1).
 import { natural, sourceKindOut, branchType } from './model.js';
 import { topology, switchState, modesOf, modeKindOut } from './opmodes.js';
-import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang, tcOut } from '../i18n.js';
 
 export const VIEWS_VERSION = 1;
 /** Görünüm türleri → katman */
@@ -424,7 +424,7 @@ export function modePage(M, mode, o = {}) {
       switchSymbol(D, x, y, segDir, open, open ? VIEW_COLORS.open : VIEW_COLORS.closed);
       const lab = stack('switch', id);
       const tx = segDir === 'v' ? x + 2.6 : x - 3, ty = segDir === 'v' ? y + 0.6 : y + 4.5;
-      if (open) D.text(tOut('AÇIK'), segDir === 'v' ? x - 2.6 : x, segDir === 'v' ? y - 0.8 : y - 4.5, 1.6, { color: VIEW_COLORS.open, ha: segDir === 'v' ? 2 : 1 });
+      if (open) D.text(tcOut('şalter', 'AÇIK'), segDir === 'v' ? x - 2.6 : x, segDir === 'v' ? y - 0.8 : y - 4.5, 1.6, { color: VIEW_COLORS.open, ha: segDir === 'v' ? 2 : 1 });
       lab.forEach((l, i) => D.text(l.t, tx, ty - i * 2.2, 1.7, { layer: l.layer }));
       const sw = M.switches.get(id);
       swRows.push({ id, label: sw?.label || id, role: sw?.role || '', state: states[j], explicit: mode.sw?.[id] != null, branch: b.id });
