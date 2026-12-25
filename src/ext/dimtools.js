@@ -10,8 +10,9 @@ import { previewEntity } from '../editor.js';
 import { effectiveStyle } from '../dimstyle.js';
 import { dimChanges, canNativize, nativizeDim } from '../dim/nativize.js';
 import { centerLines } from '../dim/draw.js';
+import { getElevation, setElevation } from '../model3d.js';
 import { moveDimText, homeDimText, justifyDimText, obliqueDim, spaceDims, breakDim, jogDim, isLinear } from '../dim/edit.js';
-import { askObjects, angOpts, distOpts, msg, pickType } from '../commands/util.js';
+import { askObjects, angOpts, distOpts, msg, pickType, ucsA } from '../commands/util.js';
 
 const isDim = (it) => /DIMENSION$/.test(it?.e?.type || '') && canNativize(it.e);
 const selDims = (ed) => [...ed.sel].filter((id) => isDim(ed.doc.items.get(id)));
@@ -37,7 +38,7 @@ export function dimEditTool(ed) {
       onKeyword: (id) => {
         if (id === 'home') run(t('Ölçü yazısı varsayılan yerine'), (e) => { homeDimText(e); });
         else if (id === 'new') prompt(ed, tl, t('Yeni ölçü yazısını girin (<> = ölçülen değer)'), { title, inputKind: 'string', spaces: true, defaultText: '<>', onValue: (s) => { run(t('Ölçü metni'), (e) => { e.text = s === '<>' ? '' : s; }); return true; }, onEnter: () => { run(t('Ölçü metni'), (e) => { e.text = ''; }); return true; } });
-        else if (id === 'rotate') prompt(ed, tl, t('Ölçü yazısının açısını belirtin'), angOpts(ed, tl, { title, default: 0, onValue: (a) => { run(t('Ölçü yazısını döndür'), (e) => { if (Math.abs(a) < 1e-9) delete e._txtRot; else e._txtRot = a; }); return true; } }));
+        else if (id === 'rotate') prompt(ed, tl, t('Ölçü yazısının açısını belirtin'), angOpts(ed, tl, { title, default: 0, onValue: (a) => { run(t('Ölçü yazısını döndür'), (e) => { if (Math.abs(a - ucsA(ed)) < 1e-9) delete e._txtRot; else e._txtRot = a; }); return true; } }));
         else prompt(ed, tl, t('Eğiklik açısını girin'), { ...angOpts(ed, tl, { title, onValue: (a) => { run(t('Eğik ölçü'), (e) => obliqueDim(e, a)); return true; } }), defaultText: t('yok'), onEnter: () => { run(t('Eğik ölçü'), (e) => obliqueDim(e, null)); return true; } });
       },
     });
@@ -58,7 +59,7 @@ export function dimTeditTool(ed) {
         onPoint: (p) => one(t('Ölçü yazısını taşı'), (e) => { moveDimText(e, { x: p[0], y: p[1] }); }),
         onKeyword: (k) => {
           if (k === 'home') one(t('Ölçü yazısı varsayılan yerine'), (e) => { homeDimText(e); });
-          else if (k === 'angle') prompt(ed, tl, t('Ölçü yazısının açısını belirtin'), angOpts(ed, tl, { title, default: 0, onValue: (a) => { one(t('Ölçü yazısını döndür'), (e) => { if (Math.abs(a) < 1e-9) delete e._txtRot; else e._txtRot = a; }); return true; } }));
+          else if (k === 'angle') prompt(ed, tl, t('Ölçü yazısının açısını belirtin'), angOpts(ed, tl, { title, default: 0, onValue: (a) => { one(t('Ölçü yazısını döndür'), (e) => { if (Math.abs(a - ucsA(ed)) < 1e-9) delete e._txtRot; else e._txtRot = a; }); return true; } }));
           else one(t('Ölçü yazısını hizala'), (e) => justifyDimText(e, k));
         },
       });
@@ -160,8 +161,11 @@ export function dimCenterTool(ed) {
       const id = pickType(ed, p, ['CIRCLE', 'ARC']);
       if (id == null) { msg(ed, t('Daire veya yay seçin')); return; }
       const e = ed.doc.items.get(id).e, fl = e.extrusionDirection?.z < -0.5 ? -1 : 1, s = effectiveStyle(ed.doc), pr = ed.dimProps(); // DIMCEN 0 ise ok boyu kullanılır
+      const np = structuredClone(ed.newEntityProps()); // işaretsiz: kot daireden gelir, üstüne geçerli ELEVATION eklenmez
       const cen = (s.DIMCEN || 0) * (s.DIMSCALE || 1) || pr._dimAsz || 2.5;
-      const L = centerLines({ x: e.center.x * fl, y: e.center.y }, e.radius, cen).map(([a, b]) => ({ type: 'LINE', ...ed.newEntityProps(), startPoint: { ...a, z: 0 }, endPoint: { ...b, z: 0 } }));
+      const L = centerLines({ x: e.center.x * fl, y: e.center.y }, e.radius, cen).map(([a, b]) => ({ type: 'LINE', ...np, startPoint: { ...a, z: 0 }, endPoint: { ...b, z: 0 } }));
+      const z = getElevation(e) || 0;
+      if (z) for (const l of L) setElevation(l, z);
       ed.doc.addEntities(t('Merkez işareti'), L);
     } });
   });

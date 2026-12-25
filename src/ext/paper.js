@@ -282,6 +282,7 @@ registerCommand(['MVSETUP', 'PENCEREDUZENLE'], 'mvsetup');
 /** Ölçünün gösterdiği değer alan değişince aynı kalır (DIMLFAC 1/s olur); bağı da öteki alana çevrilir. s: hedef / kaynak boy */
 function dimSpace(e, s, paper, vp) {
   if (e.type !== 'DIMENSION' || !e._native || e._xf || !(s > 0)) return;
+  const tracked = e._dassoc?.r?.some((x) => x?.f != null);
   if (dimKind(e) !== 'ang') e._lfac = +((e._lfac || 1) / s).toPrecision(12);
   const r = e._dassoc?.r, n = dimSlots(e).length;
   if (paper) { // z: katsayıya uygulanmış oran — bağ kurulurken ikinci kez çarpılmasın (transdim.js TRANS.scale)
@@ -291,6 +292,8 @@ function dimSpace(e, s, paper, vp) {
     if (vp && r.some(Boolean) && r.every((x) => !x || x.v === vp.uid)) e._dassoc = { v: 1, r: r.map((x) => { if (!x) return null; const { v, z, f, ...q } = x; void v; void z; void f; return q; }) };
     else delete e._dassoc;
   }
+  // pencere oranı izlenmeyen ölçüde (yarıçap, bağsız) katsayı ölçünün kendi değeridir: stil yeniden uygulanınca eski değere dönmesin
+  if (dimKind(e) !== 'ang' && !tracked && !e._dassoc?.r?.some((x) => x?.f != null)) e._dovr = { ...(e._dovr || {}), DIMLFAC: e._lfac };
 }
 /** Nesneleri kâğıt ↔ model alanı arasında, ekrandaki yerleri ve boyları değişmeden taşır; iki belgede bağlı tek adım */
 export function changeSpace(from, to, ids, m, label = t('Alan değiştir'), vp = null) {

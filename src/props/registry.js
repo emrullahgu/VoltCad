@@ -345,13 +345,14 @@ const HATCH = [
 // ------------------------------------------------------------------ ölçü ve resim
 // VoltCAD yerel ölçüsü düzenlenir; dosyadan gelen blok tabanlı ölçüde değerler bloktadır (NaN). Ölçü birimi
 // registerEntityProps('DIMENSION', …) ile genişletir / değiştirir.
-const dimNum = (key, label, k, o = {}) => ({ key, cat: 'dim', label, kind: 'num', unit: 'L', get: (e) => (e._native ? e[k] ?? 0 : NaN), set: (e, v) => { e[k] = v; }, valid: (v, e) => !!e._native && pos(v), ...o });
+const dimOvr = (e, k, v) => { e._dovr = { ...(e._dovr || {}), [k]: v }; }; // yalnız bu ölçüde: stil yeniden uygulanınca kalır
+const dimNum = (key, label, k, o = {}, dv = '') => ({ key, cat: 'dim', label, kind: 'num', unit: 'L', get: (e) => (e._native ? e[k] ?? 0 : NaN), set: (e, v) => { e[k] = v; if (dv) dimOvr(e, dv, v); }, valid: (v, e) => !!e._native && pos(v), ...o });
 const DIMENSION = [
   { key: 'dimstyle', cat: 'misc', label: t('Ölçü stili'), kind: 'text', get: (e) => e.styleName || 'Standard' },
   dimNum('dimasz', t('Ok boyu'), '_dimAsz'), dimNum('dimtxt', t('Yazı yüksekliği'), '_dimTxt'),
-  dimNum('dimdec', t('Duyarlık'), '_prec', { kind: 'int', unit: undefined, valid: (v, e) => !!e._native && Number.isInteger(v) && v >= 0 && v <= 8 }),
-  dimNum('dimlfac', t('Uzunluk ölçeği'), '_lfac', { unit: undefined }),
-  { key: 'dimpost', cat: 'dim', label: t('Son ek'), kind: 'text', get: (e) => (e._native ? e._suffix || '' : NaN), set: (e, v) => { e._suffix = v; }, valid: (v, e) => !!e._native },
+  dimNum('dimdec', t('Duyarlık'), '_prec', { kind: 'int', unit: undefined, valid: (v, e) => !!e._native && Number.isInteger(v) && v >= 0 && v <= 8 }, 'DIMDEC'),
+  dimNum('dimlfac', t('Uzunluk ölçeği'), '_lfac', { unit: undefined }, 'DIMLFAC'),
+  { key: 'dimpost', cat: 'dim', label: t('Son ek'), kind: 'text', get: (e) => (e._native ? e._suffix || '' : NaN), set: (e, v) => { e._suffix = v; const x = String(e._dv?.DIMPOST || ''), post = x.includes('<>') ? x.slice(0, x.indexOf('<>') + 2) + v : v ? '<>' + v : ''; if (x) e._dv = { ...e._dv, DIMPOST: post }; dimOvr(e, 'DIMPOST', post); }, valid: (v, e) => !!e._native },
   { key: 'dimmeas', cat: 'dim', label: t('Ölçülen'), kind: 'num', get: (e) => (fin(e.measurement) ? (e._native ? e.measurement : rawMeasure(e)) : NaN) },
   { key: 'dimtext', cat: 'dim', label: t('Metin geçersiz kılma'), kind: 'text', get: (e) => (!e._native ? NaN : typeof e.text === 'string' && e.text !== '<>' ? e.text : ''), set: (e, v) => { e.text = v; }, valid: (v, e) => !!e._native },
 ];
