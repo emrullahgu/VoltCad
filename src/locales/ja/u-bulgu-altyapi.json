@@ -1,0 +1,15 @@
+{
+  "Elle girilen Iz′ = {iz} A önceki kabloya aitti, silindi. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.": "手入力の Iz′ = {iz} A は以前のケーブルの値のため削除しました。アルミ導体や表にないケーブルでは新しい値を入力してください。",
+  "Trafo aşırı yüklü: beslenen panoların ({list}) talebi {S} kVA ({P} kW) > Sr {Sr} kVA": "変圧器が過負荷です: 供給先の分電盤 ({list}) の需要 {S} kVA ({P} kW) > Sr {Sr} kVA",
+  "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı": "変圧器容量を検証できません: 供給先の分電盤 ({list}) の需要 {S} kVA > Sr {Sr} kVA。有効電力は {P} kW で、結果は力率改善によって変わります",
+  "Otomatik kesme yalnız şebeke beslemesinde sağlanıyor; yedek kaynakta ({kaynak}) kısa devre akımı yetmeyebilir: {list} — BOYUTLANDIR ile denetleyin ya da KAK kullanın": "自動遮断は商用電源でのみ満たされます。予備電源 ({kaynak}) では短絡電流が不足する可能性があります: {list} — BOYUTLANDIR で検証するか RCD を使用してください",
+  "Daha büyük trafo seçin, yükü azaltın ya da ikinci trafoyu AGMODELI ile tanımlayın": "より大きい変圧器を選ぶか、負荷を減らすか、2 台目の変圧器を AGMODELI で定義してください",
+  "Kompanzasyonla yüklenmeyi YUKAKISI ile denetleyin ya da daha büyük trafo seçin": "力率改善後の負荷率を YUKAKISI で検証するか、より大きい変圧器を選んでください",
+  "Yedek kaynağın x\"d değerini AGMODELI içinde girin, BOYUTLANDIR ile denetleyin; gerekirse KAK kullanın": "予備電源の x\"d を AGMODELI で入力し、BOYUTLANDIR で検証してください。必要に応じて RCD を使用してください",
+  "{n} sembol linye güzergâhının dışında": "{n} 個のシンボルが回路の経路から外れています",
+  "güzergâh pano sembolüne varmıyor": "経路が分電盤シンボルに達していません",
+  " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": " (L は実際の配線長ではありません。DEVRE で経路を描き直してください)",
+  "Güzergâhın uğramadığı semboller": "経路が通っていないシンボル",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "プログラムが描いた経路は、各回路のすべてのシンボルを通っています。",
+  "Kayıtlı bara ayarı \"{bus}\" artık modelde yok (pano silinmiş ya da adı değişmiş)": "保存された母線設定「{bus}」はモデルに存在しません (分電盤が削除または名前変更されました)"
+}

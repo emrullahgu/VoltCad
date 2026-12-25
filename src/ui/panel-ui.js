@@ -176,15 +176,17 @@ export function panelDialog({ focusPick = false } = {}) {
     const txt = (obj, k, w = 120) => h('input', { value: obj[k] ?? '', style: `width:${w}px`, oninput: (e) => { obj[k] = e.target.value; refresh(); } });
     const selc = (obj, k, opts, w = 58, def = opts[0]) => { const s = h('select', { style: `width:${w}px`, onchange: (e) => { obj[k] = e.target.value; refresh(); } }); for (const o of opts) s.append(h('option', { value: o, selected: String(obj[k] || def) === o }, o)); return s; }; // def: alan boşken hesabın kullandığı değer
     const cableFromS = (c) => { c.cable = cableName(c); };
+    /** Kablo (ya da yüklü damar sayısı) değişince silinen Iz′ söylenir (cabletext.js forgetCable) */
+    const izKeep = (obj, fn) => { const iz = +obj.Iz; fn(); if (iz > 0 && !(+obj.Iz > 0)) toast(t('Elle girilen Iz′ = {iz} A önceki kabloya aitti, silindi. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.', { iz: fmtNum(iz) }), true); };
     /** Kablo adı: yazarken yalnız metin; bitince kesit / PE / paralel sayısı / malzeme addan alınır */
-    const cableIn = (obj, w, after) => { let old = obj.cable; return h('input', { value: obj.cable ?? '', style: `width:${w}px`, title: t('Kesit, koruma iletkeni, paralel sayısı ve malzeme bu addan hesaba alınır (ör. NYY 3x95+50, 2x(5x120), NAYY 4x150)'), onfocus: () => { old = obj.cable; }, oninput: (e) => { obj.cable = e.target.value; }, onchange: () => { applyCableText(obj, old); old = obj.cable; refresh(); after(); } }); };
+    const cableIn = (obj, w, after) => { let old = obj.cable; return h('input', { value: obj.cable ?? '', style: `width:${w}px`, title: t('Kesit, koruma iletkeni, paralel sayısı ve malzeme bu addan hesaba alınır (ör. NYY 3x95+50, 2x(5x120), NAYY 4x150)'), onfocus: () => { old = obj.cable; }, oninput: (e) => { obj.cable = e.target.value; }, onchange: () => { izKeep(obj, () => applyCableText(obj, old)); old = obj.cable; refresh(); after(); } }); };
     const cells = [];
     const keep = keepFocus(f, 'input,select'), rows = () => keep(() => { buildRows(); refresh(); }); // satırlar ve sonuçlar yenilenir, klavye odağı aynı alanda kalır
     function buildRows() {
       body.replaceChildren();
       cells.length = 0;
       pn.circuits.forEach((c, i) => {
-        const sIn = h('select', { style: 'width:70px', onchange: (e) => { setSection(c, +e.target.value); cableFromS(c); applyCableText(c); rows(); } });
+        const sIn = h('select', { style: 'width:70px', onchange: (e) => { izKeep(c, () => { setSection(c, +e.target.value); cableFromS(c); applyCableText(c); }); rows(); } });
         const extra = (sl, v) => { if (+v > 0 && ![...sl.options].some((o) => +o.value === +v)) sl.append(h('option', { value: String(v), selected: true }, fmtNum(+v))); }; // listede olmayan değer gizlenmez
         for (const s of [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240]) sIn.append(h('option', { value: String(s), selected: +c.S === s }, fmtNum(s)));
         extra(sIn, c.S);
@@ -206,7 +208,7 @@ export function panelDialog({ focusPick = false } = {}) {
         const iiIn = num(c, 'Ii', 50, '1'); iiIn.style.display = 'none'; iiIn.placeholder = 'Ii A'; iiIn.title = t('Kompakt şalterin (IEC 60947-2, 125 A üstü) ani açma ayarı Ii (A), ±%20 tolerans; boş: 10·In kabul edilir');
         cells.push({ c, iiIn, Icell, eCell, cumCell, inSel, zCell, lCell, sCell });
         body.append(h('tr', {},
-          h('td', {}, txt(c, 'no', 36)), h('td', {}, txt(c, 'desc', 150)), h('td', {}, kSel), h('td', {}, (() => { const s = selc(c, 'phase', ['L1', 'L2', 'L3', '3F']); s.addEventListener('change', () => { cableFromS(c); rows(); }); return s; })()),
+          h('td', {}, txt(c, 'no', 36)), h('td', {}, txt(c, 'desc', 150)), h('td', {}, kSel), h('td', {}, (() => { const s = selc(c, 'phase', ['L1', 'L2', 'L3', '3F']); const was = c.phase === '3F'; s.addEventListener('change', () => { izKeep(c, () => { cableFromS(c); if (was !== (c.phase === '3F')) delete c.Iz; }); rows(); }); return s; })()),
           h('td', {}, num(c, 'P', 62)), h('td', { style: 'white-space:nowrap' }, etaIn, kstIn), h('td', {}, num(c, 'cos', 52, '0.01')), h('td', {}, num(c, 'L', 56)),
           h('td', {}, sIn), h('td', {}, cableIn(c, 110, rowsAgain)), h('td', { style: 'white-space:nowrap' }, selc(c, 'curve', curveOpts(c.curve), 46), iiIn), h('td', {}, inSel),
           h('td', { style: 'white-space:nowrap' }, h('input', { type: 'checkbox', checked: !!c.rcd, onchange: (e) => { c.rcd = e.target.checked; if (c.rcd) { c.rcdIdn = +c.rcdIdn || 30; c.rcdType = c.rcdType || 'A'; } rows(); } }), idnSel, typSel),
@@ -298,11 +300,12 @@ export function panelDialog({ focusPick = false } = {}) {
     const parentSel = h('select', { style: 'width:100px', title: t('Bu panoyu besleyen üst pano (boş: doğrudan kaynak / trafo / sayaç)'), onchange: (e) => { pn.parent = e.target.value; refresh(); } }, h('option', { value: '' }, t('— kaynak —')));
     const blocked = C.descendants(pn.name);
     for (const p of C.project.list) if (!blocked.has(p.name)) parentSel.append(h('option', { value: p.name, selected: pn.parent === p.name }, p.name));
+    const symbolsOf = (name) => [...doc.items.values()].filter((it) => it.e.type === 'INSERT' && getAttr(it.e, 'PANO') === name).length;
     const nameIn = h('input', { value: pn.name, style: 'width:90px', onchange: (e) => {
       const nv = e.target.value.trim();
       if (!nv || C.project.list.some((p) => p !== pn && p.name === nv)) { toast(t('Pano adı boş veya kullanımda'), true); e.target.value = pn.name; return; }
       for (const p of C.project.list) if (p.parent === pn.name) p.parent = nv;
-      const left = [...doc.items.values()].filter((it) => it.e.type === 'INSERT' && getAttr(it.e, 'PANO') === pn.name).length;
+      const left = symbolsOf(pn.name);
       renamePanelData(C.project, pn.name, nv);
       pn.name = nv; refresh();
       if (left) toast(t('Çizimde {n} sembol eski pano adıyla kaldı; DEVRE komutuyla yeniden atayın', { n: left }), true);
@@ -322,6 +325,7 @@ export function panelDialog({ focusPick = false } = {}) {
         for (const p of C.project.list) if (p.parent === pn.name) p.parent = pn.parent || '';
         dropPanelData(C.project, pn.name);
         C.project.list.splice(C.project.list.indexOf(pn), 1); C.current = C.project.list[0]; C.save(); panelDialog();
+        const left = symbolsOf(pn.name); if (left) toast(t('Çizimde {n} sembol eski pano adıyla kaldı; DEVRE komutuyla yeniden atayın', { n: left }), true); // yükleri hiçbir panoda sayılmaz
       } }, t('Panoyu sil')),
       h('button', { class: 'btn small', type: 'button', title: t('Şebeke ve trafo verileri — IEC 60909 kısa devre zinciri'), onclick: () => { resolve(null); close(); setTimeout(sourceDialog, 0); } }, t('Kaynak / trafo (IEC 60909)')),
       h('label', {}, t('Üst pano'), parentSel),
@@ -329,11 +333,13 @@ export function panelDialog({ focusPick = false } = {}) {
         (() => { const sl = h('select', { style: 'width:150px', disabled: !!pn.parent, onchange: (e) => { pn.supply = e.target.value; refresh(); } }, h('option', { value: '', selected: !pn.supply }, t('— Σ kontrolü yok —'))); for (const [k, v] of Object.entries(SUPPLY)) sl.append(h('option', { value: k, selected: pn.supply === k }, v.label)); return sl; })()),
       h('label', { title: t('Kaynaktan son devreye toplam gerilim düşümü sınırı — girilirse tüm devre türleri için besleme şeklinden gelen sınırların yerine kullanılır. Boş: besleme şekline göre') }, t('Σ%e sınırı (elle)'), num(pn, 'limitTotal', 50, '0.1')));
     // kablo adı ↔ S, S_PE, n, malzeme: alanlar yerinde tazelenir (pencere yeniden açılmaz)
-    const feedN = num(pn.feeder, 'n', 40, '1'), feedPe = num(pn.feeder, 'Spe', 50);
-    const feedShow = () => { feedS.value = String(pn.feeder.S ?? ''); feedN.value = String(pn.feeder.n ?? ''); feedPe.value = String(pn.feeder.Spe ?? ''); feedCable.value = pn.feeder.cable ?? ''; refresh(); };
+    const feedN = num(pn.feeder, 'n', 40, '1'), feedPe = num(pn.feeder, 'Spe', 50), feedIz = num(pn.feeder, 'Iz', 54);
+    let n0 = +pn.feeder.n || 1; // elle girilen Iz′ paralel kabloların toplamıdır
+    feedN.addEventListener('change', () => { if (n0 === (+pn.feeder.n || 1)) return; izKeep(pn.feeder, () => { delete pn.feeder.Iz; }); feedShow(); });
+    const feedShow = () => { n0 = +pn.feeder.n || 1; feedS.value = String(pn.feeder.S ?? ''); feedN.value = String(pn.feeder.n ?? ''); feedPe.value = String(pn.feeder.Spe ?? ''); feedCable.value = pn.feeder.cable ?? ''; feedIz.value = String(pn.feeder.Iz ?? ''); refresh(); };
     const feedS = h('input', { type: 'number', step: 'any', value: String(pn.feeder.S ?? ''), style: 'width:60px', onchange: (e) => {
-      const S = +e.target.value; pn.feeder.S = e.target.value === '' ? '' : S;
-      if (S > 0) { setSection(pn.feeder, S); pn.feeder.cable = withSection(pn.feeder.cable, { S, Spe: +pn.feeder.Spe || null, three: true }) || pn.feeder.cable; applyCableText(pn.feeder); }
+      const S = +e.target.value; if (!(S > 0)) pn.feeder.S = e.target.value === '' ? '' : S;
+      if (S > 0) izKeep(pn.feeder, () => { setSection(pn.feeder, S); pn.feeder.cable = withSection(pn.feeder.cable, { S, Spe: +pn.feeder.Spe || null, three: true }) || pn.feeder.cable; applyCableText(pn.feeder); });
       feedShow();
     } });
     const feedCable = cableIn(pn.feeder, 110, feedShow);
@@ -358,7 +364,7 @@ export function panelDialog({ focusPick = false } = {}) {
       h('label', { title: t('Boş/0: talep akımından otomatik') }, 'In A', num(pn, 'mainIn', 54, '1')), h('label', { title: t('MCCB ani açma ayarı (A), ±%20 tolerans kabul edilir') }, 'Ii A', (() => { const s = num(pn, 'mainIi', 60, '1'); s.addEventListener('input', () => { delete pn.mainIix; refresh(); }); return s; })()),
       h('label', { title: t('Bu panoyu besleyen, üst panodaki çıkış koruması (seçicilik için). Boş: ana şalter anma akımı') }, t('Besleme koruması'), selc(pn.feeder, 'curve', curveOpts(pn.feeder.curve), 44, MAIN_CURVE)), h('label', {}, 'In A', num(pn.feeder, 'In', 54, '1')),
       h('label', { title: t('Besleme koruması tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2)') }, t('Tip'), selc(pn.feeder, 'devKind', ['MCB', 'MCCB'], 64)), h('label', { title: t('Kompakt şalterin (IEC 60947-2, 125 A üstü) ani açma ayarı Ii (A), ±%20 tolerans; boş: 10·In kabul edilir') }, 'Ii A', num(pn.feeder, 'Ii', 60, '1')),
-      h('label', {}, t('Besleme kablosu'), feedCable), h('label', {}, 'L (m)', num(pn.feeder, 'L', 60)), h('label', {}, 'S (mm²)', feedS), h('label', { title: t('Paralel kablo sayısı') }, 'n', feedN), h('label', { title: t("Düzeltilmiş Iz' (A) — üretici tablosu, Al iletken veya 60 °C kauçuk (H05RN/H07RN) kablo için zorunlu. Boş: IEC tablosu") }, t('Iz elle'), num(pn.feeder, 'Iz', 54)), h('label', { title: t('Besleme kablosunun PE (koruma) iletkeni kesiti; boş: faz kesitine eşit') }, 'S_PE', feedPe));
+      h('label', {}, t('Besleme kablosu'), feedCable), h('label', {}, 'L (m)', num(pn.feeder, 'L', 60)), h('label', {}, 'S (mm²)', feedS), h('label', { title: t('Paralel kablo sayısı') }, 'n', feedN), h('label', { title: t("Düzeltilmiş Iz' (A) — üretici tablosu, Al iletken veya 60 °C kauçuk (H05RN/H07RN) kablo için zorunlu. Boş: IEC tablosu") }, t('Iz elle'), feedIz), h('label', { title: t('Besleme kablosunun PE (koruma) iletkeni kesiti; boş: faz kesitine eşit') }, 'S_PE', feedPe));
     const table = h('table', { class: 'count-table panel-table' },
       h('thead', {}, h('tr', {}, ...['No', t('Açıklama'), t('Tür'), t('Faz'), 'P kW', 'η / kst', 'cos φ', 'L m', 'S mm²', t('Kablo'), tc('açma', 'Eğri'), 'In A', t('KAK mA / tip'), t('Döş.'), t('Iz elle'), 'I A', '%e', 'Σ%e', "Iz' A", 'Zs Ω', t('Seç.'), ''].map((x) => h('th', {}, x)))), body);
     const actions = h('div', { class: 'actions', style: 'flex-wrap:wrap' },

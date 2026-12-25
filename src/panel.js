@@ -5,7 +5,7 @@ import { izCorrected, insulationOf, minSectionForIn, loopCheck, hotFactor, METHO
 import { selectivity, band, isMccbRow, isMccbMain, rowIi, rowDevice, rowSelDevice, rowOwnDevice, rowDeviceLow, rowDeviceText, selDeviceText, mainIiOf, mainOwnDevice } from './selectivity.js';
 export { mainOwnDevice };
 import { iiLowX } from './tcc/devices.js';
-import { projectShortCircuit, cableLoopZ, add as zAdd, mag as zMag, feederBuswayZ } from './sc60909.js';
+import { projectShortCircuit, cableLoopZ, generatorZ, add as zAdd, mag as zMag, feederBuswayZ } from './sc60909.js';
 import { ensureSymbolBlock } from './symbols.js';
 import { panelTopology } from './netgraph.js';
 import { rowRuleHits, inOutLang, cableConflictText } from './rules/panel-rows.js';
@@ -367,12 +367,15 @@ export function computeProject(list, src = null) {
     res.rootFeed = !(pn.parent && byName.has(pn.parent)); // beslemesi üst panoda satır olarak denetlenmiyor
     res.Ze = ze.z; res.zeNet = ze.net; res.zeDerived = ze.derived; res.zeFrom = ze.from; res.zeBad = ze.bad; res.zeMetal = ze.metal; res.sys = earth.sys; res.sysAssumed = !!earth.assumed; res.sc = sc; res.supply = eff.supply;
     res.Ik1min = ze.z > 0 ? (CMIN * (+pn.U1 || 230)) / (ze.net ?? ze.z) : null; res.ik3Auto = !!ik3Auto; res.Ik3 = +eff.Ik3 || null;
+    const bk = backupLoopRows(eff, res, backupLoop(topo, pn));
+    if (bk) res.backupLoop = bk;
     busy.delete(pn.name);
     memo.set(pn.name, res);
     return res;
   };
   for (const p of list) calc(p);
   memo.scSource = scMap?.source || null;
+  sourceLoad(topo, src, memo);
   // kümülatif gerilim düşümü (yukarıdan aşağı)
   const cum = (pn, depth = 0) => {
     const r = memo.get(pn.name);
@@ -414,6 +417,45 @@ export function computeProject(list, src = null) {
     rc.mainSelUp = t('{name} çıkışı {dev}', { name: par.name, dev: up.parametric ? selDeviceText(up) : rowDeviceText(v, 'C') });
   }
   return memo;
+}
+
+/** Ağ modelinin ek kaynakları: {ad: bağlı bara (pano) adı, küçük harf} */
+const netSources = (kinds) => (panelNet()?.sources || []).filter((s) => kinds.includes(s?.kind)).map((s) => ({ ...s, ad: String(s.bus ?? '').replace(/^P:/, '').toLocaleLowerCase('tr-TR') }));
+const lowName = (p) => String(p.name).toLocaleLowerCase('tr-TR');
+/**
+ * Yedek beslemede (ağ modelindeki jeneratör, KGK, depolama) panonun faz-PE döngüsü: Z = |2·Z(1) + Z(0)|/3 + besleme kablolarının döngüsü.
+ * Z(0): üretici verisi olmadığından generatorZ'nin 0,5·x"d kabulü. null: panoda yedek kaynak yok; Z null: akım sınırlı ya da verisi eksik kaynak.
+ */
+function backupLoop(topo, pn, depth = 0) {
+  const own = netSources(['gen', 'ups', 'storage']).filter((s) => s.ad === lowName(pn)), out = own.length ? { Z: 0, names: own.map((s) => s.name || s.id) } : null;
+  for (const s of own) { const G = s.kind === 'gen' ? generatorZ(s.params || {}, { Un: pn.U }) : null; out.Z = G && out.Z != null ? Math.max(out.Z, zMag({ R: 2 * G.R + G.R0, X: 2 * G.X + G.X0 }) / 3) : null; }
+  const par = topo.parentOf(pn), up = !out && par && depth < 50 ? backupLoop(topo, par, depth + 1) : null, f = pn.feeder || {};
+  if (!up) return out;
+  return { ...up, Z: up.Z == null || !zInputs(f, pn.x) ? null : up.Z + zMag(feederBuswayZ(f, { loop: true }) || cableLoopZ({ L: f.L, S: f.S, Spe: f.Spe, mat: f.mat, x: numOr(pn.x, 0.08), n: f.n, c: hotOf(f) })) };
+}
+/** Şebekede aşırı akım cihazıyla sağlanan otomatik kesme yedek beslemede de sağlanıyor mu; KAK'lı satır kaynağın akımına bağlı değildir */
+function backupLoopRows(pn, res, bk) {
+  if (!bk || !/^TN/.test(res.sys)) return null;
+  const nos = res.rows.filter((r) => {
+    if (r.spare || !r.loop?.ok || r.loop.tt || r.loop.okRcd) return false;
+    const q = bk.Z == null ? null : rowLoop({ ...pn, Ze: bk.Z, zeMetal: false }, r, r.InUsed, Math.max(1, Math.round(+r.n || 1)));
+    return !q?.loop?.ok;
+  }).map((r) => String(r.no));
+  return nos.length ? { names: bk.names, nos } : null;
+}
+
+/**
+ * Proje trafosunun toplam yüklenmesi (res.trafo = {Sr, S, P, names}, kVA / kW), beslediği kök panolara yazılır. Ağ modelinde kendi şebeke / trafo
+ * kaynağı olan kök pano sayılmaz: hangi trafonun ne kadar yük aldığı yalnız YUKAKISI ile bulunur. Panolar arası eşzamanlılık uygulanmaz.
+ */
+function sourceLoad(topo, src, memo) {
+  const Sr = posOf(src?.Sr);
+  if (Sr == null) return;
+  const own = new Set(netSources(['grid', 'mvtrafo', 'trafo']).filter((s) => s.role !== 'backup').map((s) => s.ad));
+  const fed = (p, depth = 0) => own.has(lowName(p)) || (depth < 50 && topo.kids(p).some((c) => fed(c, depth + 1)));
+  const roots = topo.roots.filter((p) => memo.get(p.name)?.Pt > 0 && !fed(p)), sum = (f) => roots.reduce((s, p) => s + f(memo.get(p.name)), 0);
+  const trafo = { Sr, S: sum((r) => r.Pt / Math.max(0.05, r.cos || 1)), P: sum((r) => r.Pt), names: roots.map((p) => p.name) };
+  for (const p of roots) memo.get(p.name).trafo = trafo;
 }
 
 /** Aynı besleme kablosu iki yerde denetlenir (tali panonun besleme satırı, üst panonun çıkış satırı): ortam koşulu farklıysa küçük Iz′ ikisinde de geçerlidir */

@@ -1,0 +1,15 @@
+{
+  "Elle girilen Iz′ = {iz} A önceki kabloya aitti, silindi. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.": "El valor Iz′ = {iz} A introducido manualmente correspondía al cable anterior y se ha eliminado. Para conductores de aluminio y cables que no estén en la tabla, introduzca el nuevo valor.",
+  "Trafo aşırı yüklü: beslenen panoların ({list}) talebi {S} kVA ({P} kW) > Sr {Sr} kVA": "Transformador sobrecargado: demanda de los cuadros alimentados ({list}) {S} kVA ({P} kW) > Sr {Sr} kVA",
+  "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı": "No se pudo comprobar la potencia del transformador: demanda de los cuadros alimentados ({list}) {S} kVA > Sr {Sr} kVA; potencia activa {P} kW, el resultado depende de la compensación",
+  "Otomatik kesme yalnız şebeke beslemesinde sağlanıyor; yedek kaynakta ({kaynak}) kısa devre akımı yetmeyebilir: {list} — BOYUTLANDIR ile denetleyin ya da KAK kullanın": "La desconexión automática solo se cumple con la red; con la fuente de respaldo ({kaynak}) la corriente de cortocircuito puede ser insuficiente: {list} — compruebe con BOYUTLANDIR o utilice un diferencial",
+  "Daha büyük trafo seçin, yükü azaltın ya da ikinci trafoyu AGMODELI ile tanımlayın": "Elija un transformador mayor, reduzca la carga o defina el segundo transformador con AGMODELI",
+  "Kompanzasyonla yüklenmeyi YUKAKISI ile denetleyin ya da daha büyük trafo seçin": "Compruebe la carga con compensación mediante YUKAKISI o elija un transformador mayor",
+  "Yedek kaynağın x\"d değerini AGMODELI içinde girin, BOYUTLANDIR ile denetleyin; gerekirse KAK kullanın": "Introduzca el valor x\"d de la fuente de respaldo en AGMODELI y compruebe con BOYUTLANDIR; si es necesario, utilice un diferencial",
+  "{n} sembol linye güzergâhının dışında": "{n} símbolo(s) fuera del recorrido del circuito",
+  "güzergâh pano sembolüne varmıyor": "el recorrido no llega al símbolo del cuadro",
+  " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": " (L no es la longitud real de la línea; vuelva a dibujar el recorrido con DEVRE)",
+  "Güzergâhın uğramadığı semboller": "Símbolos a los que no llega el recorrido",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "Los recorridos dibujados por el programa llegan a todos los símbolos de sus circuitos.",
+  "Kayıtlı bara ayarı \"{bus}\" artık modelde yok (pano silinmiş ya da adı değişmiş)": "El ajuste guardado del embarrado \"{bus}\" ya no existe en el modelo (cuadro eliminado o renombrado)"
+}

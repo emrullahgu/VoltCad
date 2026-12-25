@@ -47,7 +47,7 @@ import { vfdOfRow } from './model.js';
 import { evaluatePair, pairText } from '../tcc/coord.js';
 import { annexE2009, annexE2024 } from '../harmonics.js';
 import { disconnectTime, isFinalCircuit, earthingResolver, PROT_CLAUSE } from './protection.js';
-import { withSection, stripParallel } from '../cabletext.js';
+import { withSection, stripParallel, forgetCable } from '../cabletext.js';
 import { lowerFirst, t, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import * as i18n from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
@@ -669,6 +669,7 @@ function targetOf(list, pn, row, index) {
   return child.feeder;
 }
 function applyTo(target, r, three) {
+  if (+target.S !== r.to.S) forgetCable(target); // katalog kaydı eski kesitindir
   target.S = r.to.S;
   if (r.to.n > 1) target.n = r.to.n; else if (target.n != null) target.n = 1;
   if (r.to.Spe !== r.to.S || pos(target.Spe)) target.Spe = r.to.Spe;

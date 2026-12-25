@@ -22,7 +22,7 @@ import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
 import { layoutFrame, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
-import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, panelNames, routeLabels, labelKey } from './electrical.js';
+import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, isRoutePoly, panelNames, routeLabels, labelKey } from './electrical.js';
 import { commitWithPanels, routeEntities, scheduleDrift, driftFor, driftNote } from './autocircuit.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
 import { newPanel, computePanel, computeProject, panelEntities, riserEntities } from './panel.js';
@@ -1511,7 +1511,7 @@ app.circuitAssign = async () => {
     }
     // aynı devrenin eski güzergâhı ve etiketi silinir
     const pnames = panelNames(doc, [res.pano, ...panelProject.list.map((p) => p.name)]), labels = routeLabels(doc, pnames);
-    for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e && ((e.type === 'LWPOLYLINE' && circuitOfRoute(doc, e, labels) === key) || e._circuitLabel === key || (e.type === 'TEXT' && e.layer === LINYE_LAYER && labelKey(e.text, pnames) === key))) { ch.push({ id, before: structuredClone(e), after: null }); if (e.type === 'TEXT') oldH ||= e.textHeight; } } // yenilenen etiket boyunu korur
+    for (const id of doc.order) { const e = doc.items.get(id)?.e; if (e && ((isRoutePoly(e) && circuitOfRoute(doc, e, labels) === key) || e._circuitLabel === key || (e.type === 'TEXT' && e.layer === LINYE_LAYER && labelKey(e.text, pnames) === key))) { ch.push({ id, before: structuredClone(e), after: null }); if (e.type === 'TEXT') oldH ||= e.textHeight; } } // yenilenen etiket boyunu korur
     const all = collectCircuits(doc).circuits.get(key);
     const pts = [...new Map([...(all?.pts || []), ...ids.map((id) => insXY(doc.items.get(id).e))].map((p) => [p.join(','), p])).values()];
     const rp = routePoints(start, pts, res.ortho);

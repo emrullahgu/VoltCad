@@ -1,0 +1,15 @@
+{
+  "Elle girilen Iz′ = {iz} A önceki kabloya aitti, silindi. Al iletkende ve tabloda olmayan kabloda yeni değeri girin.": "Введённое вручную значение Iz′ = {iz} А относилось к прежнему кабелю и удалено. Для алюминиевых жил и кабелей, которых нет в таблице, введите новое значение.",
+  "Trafo aşırı yüklü: beslenen panoların ({list}) talebi {S} kVA ({P} kW) > Sr {Sr} kVA": "Трансформатор перегружен: расчётная нагрузка питаемых щитов ({list}) {S} кВА ({P} кВт) > Sr {Sr} кВА",
+  "Trafo gücü denetlenemedi: beslenen panoların ({list}) talebi {S} kVA > Sr {Sr} kVA; aktif güç {P} kW, sonuç kompanzasyona bağlı": "Не удалось проверить мощность трансформатора: расчётная нагрузка питаемых щитов ({list}) {S} кВА > Sr {Sr} кВА; активная мощность {P} кВт, результат зависит от компенсации",
+  "Otomatik kesme yalnız şebeke beslemesinde sağlanıyor; yedek kaynakta ({kaynak}) kısa devre akımı yetmeyebilir: {list} — BOYUTLANDIR ile denetleyin ya da KAK kullanın": "Автоматическое отключение обеспечено только при питании от сети; при резервном источнике ({kaynak}) тока короткого замыкания может не хватить: {list} — проверьте с помощью BOYUTLANDIR или примените УЗО",
+  "Daha büyük trafo seçin, yükü azaltın ya da ikinci trafoyu AGMODELI ile tanımlayın": "Выберите более мощный трансформатор, уменьшите нагрузку или задайте второй трансформатор в AGMODELI",
+  "Kompanzasyonla yüklenmeyi YUKAKISI ile denetleyin ya da daha büyük trafo seçin": "Проверьте загрузку с учётом компенсации в YUKAKISI или выберите более мощный трансформатор",
+  "Yedek kaynağın x\"d değerini AGMODELI içinde girin, BOYUTLANDIR ile denetleyin; gerekirse KAK kullanın": "Введите x\"d резервного источника в AGMODELI и проверьте с помощью BOYUTLANDIR; при необходимости примените УЗО",
+  "{n} sembol linye güzergâhının dışında": "символов вне трассы группы: {n}",
+  "güzergâh pano sembolüne varmıyor": "трасса не доходит до символа щита",
+  " (L gerçek hat boyu değil; DEVRE ile güzergâhı yeniden çizin)": " (L не равна фактической длине линии; начертите трассу заново командой DEVRE)",
+  "Güzergâhın uğramadığı semboller": "Символы, до которых не доходит трасса",
+  "Programın çizdiği güzergâhlar devrelerinin bütün sembollerine uğruyor.": "Трассы, начерченные программой, проходят через все символы своих групп.",
+  "Kayıtlı bara ayarı \"{bus}\" artık modelde yok (pano silinmiş ya da adı değişmiş)": "Сохранённая настройка шины «{bus}» больше не существует в модели (щит удалён или переименован)"
+}

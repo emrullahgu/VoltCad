@@ -146,7 +146,7 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
       if (rules.length) {
         for (const id of doc.order) {
           const e = doc.items.get(id)?.e;
-          if (!e || (e.type !== 'LINE' && e.type !== 'ARC' && e.type !== 'LWPOLYLINE' && e.type !== 'POLYLINE')) continue;
+          if (!e || (e.type !== 'LINE' && e.type !== 'ARC' && e.type !== 'LWPOLYLINE' && e.type !== 'POLYLINE2D')) continue;
           const ly = fold(e.layer || '0');
           const rule = rules.find((r) => r.re.test(ly));
           if (!rule) continue;
