@@ -87,7 +87,7 @@ async function printHtmlFile({ BrowserWindow, fs, os, lock = () => {} }, html, o
   try {
     const file = nodePath.join(dir, 'plot.html');
     fs.writeFileSync(file, html, 'utf8');
-    pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } });
+    pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false, spellcheck: false } });
     try { lock(pw.webContents); } catch { /* yok */ }
     await pw.loadFile(file);
     return await new Promise((resolve, reject) => {

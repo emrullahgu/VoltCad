@@ -189,6 +189,10 @@ OpenAI uyumlu sunucusu, eklenti manifestindeki adres) rızayla kullanılabilir.
 | `https://api.anthropic.com https://api.openai.com https://*.openai.azure.com` | Bulut LLM (K-A1: varsayılan kapalı, rızayla) |
 | `https://*.github.io https://raw.githubusercontent.com` | Eklenti mağazası kataloğu. K-S1 kararı (katalog alan adı) verilince daraltılmalı. |
 
+`form-action 'self'`: form gönderimiyle dış adrese veri çıkmaz (`connect-src` formları kapsamaz).
+
+Chromium yazım denetimi sözlüğü (Google CDN) indirilmez: `spellcheck: false` + `setSpellCheckerEnabled(false)` (`electron/security.cjs`).
+
 Önceki `https:` (her HTTPS kökeni) kaldırıldı. Sonraki birimler CSP'ye dokunmaz, hedeflerini çalışma anında `registerEgressTarget` ile bildirir.
 `tests/egress.test.js` üç kopyanın (meta, saf modül, Electron) aynı olduğunu denetler.
 

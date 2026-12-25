@@ -227,7 +227,7 @@ function createWindow() {
     title: 'VoltCad 2026',
     // Yalnız Linux'ta pencere simgesi açıkça verilir; Windows exe'ye gömülü .ico'yu, macOS uygulama paketinin .icns'ini kullanır
     icon: plat.iconPath(path.join(__dirname, '..'), { exists: (p) => fs.existsSync(p), platform: PLATFORM }),
-    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false }, // pencere arkada / küçültülmüşken açılan, kaydedilen çizim durmasın
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, spellcheck: false }, // pencere arkada / küçültülmüşken açılan, kaydedilen çizim durmasın
   });
   rendererReady = false;
   try {
@@ -376,16 +376,16 @@ function run() {
       // var olan dosya bir an okunamazsa (güvenlik yazılımı tarıyor) sayfa boş kalmasın: üç kez daha denenir
       const read = (left) => net.fetch(pathToFileURL(full).toString()).catch((err) => { if (!left || !fs.existsSync(full)) throw err; return new Promise((r) => setTimeout(r, 250)).then(() => read(left - 1)); });
       return read(3).then(async (res) => {
-        if (full.toLowerCase().endsWith('.wasm')) return new Response(await res.arrayBuffer(), { headers: { 'content-type': 'application/wasm' } });
+        if (full.toLowerCase().endsWith('.wasm')) return new Response(await res.arrayBuffer(), { headers: { 'content-type': 'application/wasm', 'x-content-type-options': 'nosniff' } });
         // Electron başlık politikası: <meta> CSP ile aynı (electron/ipc/egress.cjs CSP_POLICY)
-        if (full.toLowerCase().endsWith('.html')) return new Response(await res.arrayBuffer(), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': egressIpc.CSP_POLICY } });
+        if (full.toLowerCase().endsWith('.html')) return new Response(await res.arrayBuffer(), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': egressIpc.CSP_POLICY, 'x-content-type-options': 'nosniff' } });
         return res;
       }, () => new Response('Not found', { status: 404 }));
     });
     // Çıkış kapısı: izin listesi dışındaki http/https/ws/wss isteği kesilir (electron/ipc/egress.cjs, docs/features/privacy.md)
     try { egressIpc.installFilter(session.defaultSession); } catch (err) { console.error('Çıkış süzgeci kurulamadı', err); }
     // Ü0 (Y-1, O-3): sonradan açılan her webContents da kilitlenir; izin istekleri varsayılan ret
-    try { sec.installAppGuards(app, { openExternal: (u) => shell.openExternal(u) }); sec.installPermissionHandlers(session.defaultSession); } catch (err) { console.error('Güvenlik işleyicileri kurulamadı', err); }
+    try { sec.installAppGuards(app, { openExternal: (u) => shell.openExternal(u) }); sec.installPermissionHandlers(session.defaultSession); sec.disableSpellcheck(session.defaultSession); } catch (err) { console.error('Güvenlik işleyicileri kurulamadı', err); }
     // Windows / Linux: menü çubuğu yok. macOS: rol tabanlı en küçük menü (Cmd+C/V/Q için şart)
     buildMenu();
     i18n.onLangChange(() => { if (profileMarkerWritten) writeProfileMarker(); }); // açılış iletişim kutusu sonraki açılışta aynı dilde
