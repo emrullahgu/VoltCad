@@ -1,0 +1,18 @@
+{
+  "AutoCAD R14 – 2018+ DWG ve DXF desteklenir. Dosyalar bilgisayarınızda işlenir, sunucuya yüklenmez; program internetsiz de çalışır.": "AutoCAD R14 – 2018+ DWG 및 DXF를 지원합니다. 파일은 컴퓨터에서 처리되며 업로드되지 않습니다. 프로그램은 오프라인에서도 작동합니다.",
+  "Kopyası bu bilgisayarda saklanır.": "사본은 이 컴퓨터에 저장됩니다.",
+  "Geçerli girdiyi favori şablon olarak sakla (bu bilgisayarda)": "현재 입력을 즐겨찾기 템플릿으로 저장(이 컴퓨터)",
+  "Bu bilgiler proje verisinde (.vcad ve bu bilgisayar) saklanır; DXF dosyasına alanların değerleri ve kodları yazılır, özellik listesinin kendisi yazılmaz.": "이 정보는 프로젝트 데이터(.vcad 및 이 컴퓨터)에 저장됩니다. 필드 값과 코드는 DXF 파일에 기록되지만 특성 목록 자체는 기록되지 않습니다.",
+  "Yerel depolama kullanılamıyor: sürümler ve günlük yalnız bu oturumda tutulur.": "로컬 저장소를 사용할 수 없습니다. 버전과 기록은 이 세션에서만 유지됩니다.",
+  "Yerel depolama kullanılamıyor; paletler bu oturumla sınırlı": "로컬 저장소를 사용할 수 없습니다. 팔레트는 이 세션으로 제한됩니다",
+  "Sürüm, çizimin sıkıştırılmış anlık görüntüsüdür ve bu bilgisayarda (uygulama deposunda) saklanır.": "버전은 도면의 압축된 스냅샷이며 이 컴퓨터(앱 저장소)에 저장됩니다.",
+  "Eklenti ayrı bir iş parçacığında, ağ ve disk erişimi kapalı olarak çalışır; yalnız verdiğiniz izinler kadar işlem yapabilir. Üçüncü taraf kod yine de tümüyle güvenli sayılamaz: yalnız tanıdığınız kaynaklardan eklenti yükleyin.": "플러그인은 네트워크 및 디스크 접근이 차단된 별도 스레드에서 실행되며, 부여한 권한 범위 내에서만 작업할 수 있습니다. 그래도 타사 코드를 완전히 안전하다고 볼 수는 없습니다. 알고 있는 출처의 플러그인만 로드하십시오.",
+  "İklim serileri projede {v} M karakter yer kaplıyor ({n} veri; sınır {v2} M). Otomatik kayıt başarısız olabilir — kullanılmayan verileri silin.": "기후 시계열이 프로젝트에서 {v} M자를 차지합니다(데이터 세트 {n}개; 한계 {v2} M). 자동 저장이 실패할 수 있습니다 — 사용하지 않는 데이터 세트를 삭제하십시오.",
+  "Kaydedilemedi (yerel depolama alanı dolu olabilir). Büyük blok öğelerini silip yeniden deneyin.": "저장할 수 없습니다(로컬 저장 공간이 가득 찼을 수 있음). 큰 블록 항목을 삭제하고 다시 시도하십시오.",
+  "Yerel depo{v}": "로컬 저장소{v}",
+  "yerel depolama alanı doldu": "로컬 저장 공간이 가득 찼습니다",
+  "yerel depolama alanı doldu (büyük blok öğelerini silin)": "로컬 저장 공간이 가득 찼습니다(큰 블록 항목을 삭제하십시오)",
+  "Özelleştirme kaydedilemedi: yerel depo dolu ya da kapalı": "사용자화를 저장할 수 없습니다. 로컬 저장소가 가득 찼거나 비활성화되어 있습니다",
+  "Profil kaydedilemedi: yerel depo dolu ya da kapalı": "프로파일을 저장할 수 없습니다. 로컬 저장소가 가득 찼거나 비활성화되어 있습니다",
+  "Ekran kartı sürücüsünü güncelleyip programı yeniden başlatın.": "그래픽 드라이버를 업데이트하고 프로그램을 다시 시작하십시오."
+}

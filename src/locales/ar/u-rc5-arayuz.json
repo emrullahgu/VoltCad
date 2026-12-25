@@ -1,0 +1,18 @@
+{
+  "AutoCAD R14 – 2018+ DWG ve DXF desteklenir. Dosyalar bilgisayarınızda işlenir, sunucuya yüklenmez; program internetsiz de çalışır.": "ملفات DWG وDXF من AutoCAD R14 إلى 2018+ مدعومة. تُعالَج الملفات على حاسوبك ولا تُرفع أبداً؛ ويعمل البرنامج أيضاً دون اتصال.",
+  "Kopyası bu bilgisayarda saklanır.": "تُحفظ نسخة على هذا الحاسوب.",
+  "Geçerli girdiyi favori şablon olarak sakla (bu bilgisayarda)": "حفظ الإدخال الحالي كقالب مفضل (على هذا الحاسوب)",
+  "Bu bilgiler proje verisinde (.vcad ve bu bilgisayar) saklanır; DXF dosyasına alanların değerleri ve kodları yazılır, özellik listesinin kendisi yazılmaz.": "تُخزَّن هذه المعلومات في بيانات المشروع (.vcad وهذا الحاسوب)؛ تُكتب قيم الحقول ورموزها في ملف DXF، لكن لا تُكتب قائمة الخصائص نفسها.",
+  "Yerel depolama kullanılamıyor: sürümler ve günlük yalnız bu oturumda tutulur.": "التخزين المحلي غير متاح: تُحفظ الإصدارات والسجل لهذه الجلسة فقط.",
+  "Yerel depolama kullanılamıyor; paletler bu oturumla sınırlı": "مساحة التخزين المحلية غير متاحة؛ قوائم الأدوات مقصورة على هذه الجلسة",
+  "Sürüm, çizimin sıkıştırılmış anlık görüntüsüdür ve bu bilgisayarda (uygulama deposunda) saklanır.": "الإصدار لقطة مضغوطة للرسم وتُخزَّن على هذا الحاسوب (في تخزين التطبيق).",
+  "Eklenti ayrı bir iş parçacığında, ağ ve disk erişimi kapalı olarak çalışır; yalnız verdiğiniz izinler kadar işlem yapabilir. Üçüncü taraf kod yine de tümüyle güvenli sayılamaz: yalnız tanıdığınız kaynaklardan eklenti yükleyin.": "يعمل المكوّن الإضافي في مسار منفصل مع تعطيل الوصول إلى الشبكة والقرص؛ ولا يمكنه إلا ما تسمح به الأذونات التي تمنحها. لا يمكن اعتبار كود الجهات الخارجية آمنًا تمامًا: حمِّل المكوّنات الإضافية من مصادر تعرفها فقط.",
+  "İklim serileri projede {v} M karakter yer kaplıyor ({n} veri; sınır {v2} M). Otomatik kayıt başarısız olabilir — kullanılmayan verileri silin.": "تشغل السلاسل المناخية {v} مليون حرف في المشروع ({n} مجموعة بيانات؛ الحد {v2} مليون). قد يفشل الحفظ التلقائي — احذف مجموعات البيانات غير المستخدمة.",
+  "Kaydedilemedi (yerel depolama alanı dolu olabilir). Büyük blok öğelerini silip yeniden deneyin.": "تعذّر الحفظ (قد تكون مساحة التخزين المحلية ممتلئة). احذف عناصر الكتل الكبيرة وحاول مجددًا.",
+  "Yerel depo{v}": "التخزين المحلي{v}",
+  "yerel depolama alanı doldu": "مساحة التخزين المحلية ممتلئة",
+  "yerel depolama alanı doldu (büyük blok öğelerini silin)": "مساحة التخزين المحلية ممتلئة (احذف عناصر الكتل الكبيرة)",
+  "Özelleştirme kaydedilemedi: yerel depo dolu ya da kapalı": "تعذّر حفظ التخصيص: المخزن المحلي ممتلئ أو مُعطَّل",
+  "Profil kaydedilemedi: yerel depo dolu ya da kapalı": "تعذّر حفظ ملف التعريف: المخزن المحلي ممتلئ أو مُعطَّل",
+  "Ekran kartı sürücüsünü güncelleyip programı yeniden başlatın.": "حدِّث برنامج تشغيل بطاقة الرسومات وأعد تشغيل البرنامج."
+}
