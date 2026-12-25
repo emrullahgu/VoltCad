@@ -14,7 +14,6 @@
 import { isTiltedOcs, ocsMatrix, ocsApply, planeCopy } from './ocs.js';
 import { t } from './i18n.js';
 import { dimString } from './dim/format.js';
-import { rawOf } from './dim/raw.js';
 
 export const TAU = Math.PI * 2;
 /** AutoCAD varsayılanı: DIMDLI 3,75 / DIMTXT 2,5 = 1,5 */
@@ -186,6 +185,12 @@ export function angularLinesDim(l1, l2, loc, opts = {}) {
 export function ordinateDim(feature, leader, origin, axis, { props = {}, text = '', ang = 0 } = {}) {
   return { type: 'DIMENSION', _native: true, _kind: 'ord', _axis: axis === 'Y' ? 'Y' : 'X', ...props, text: text || '', basePoint: P(origin || [0, 0]), firstPoint: P(feature), textPoint: P(leader), ...(ang ? { _ordA: ang } : {}) };
 }
+/** Koordinat ölçüsünün ölçtüğü X ekseninin açısı: _ordA; dosyadan gelen ölçüde ham kaydın DXF 51 değerinin eksisi */
+export function ordAngle(e) {
+  if (e._kind || e._native) return e._ordA || 0;
+  const r = e._pass?.rec, i = Array.isArray(r) ? r.findIndex(([c]) => c === 51) : -1;
+  return i < 0 ? 0 : -r[i][1] * Math.PI / 180 || 0;
+}
 /** DOR kuralı: kılavuz yatay yönde baskınsa Y, düşey yönde baskınsa X koordinatı */
 export const ordinateAxis = (feature, leader, ang = 0) => { const [x, y] = rotV(sub(leader, feature), -ang); return Math.abs(x) >= Math.abs(y) ? 'Y' : 'X'; };
 
@@ -289,7 +294,7 @@ export function dimInfo(e) {
   if (k === 'ord') {
     if (e._kind) return { kind: 'ord', o: A(e.basePoint || { x: 0, y: 0 }), f: A(e.firstPoint), t: A(e.textPoint), axis: e._axis === 'Y' ? 'Y' : 'X', ang: e._ordA || 0 };
     if (!e.subDefinitionPoint1 || !e.subDefinitionPoint2) return null;
-    return { kind: 'ord', o: A(e.definitionPoint || { x: 0, y: 0 }), f: A(e.subDefinitionPoint1), t: A(e.subDefinitionPoint2), axis: (e.dimensionType ?? 0) & 64 ? 'X' : 'Y', ang: (-(rawOf(e)?.v[51] || 0) * Math.PI) / 180 || 0 };
+    return { kind: 'ord', o: A(e.definitionPoint || { x: 0, y: 0 }), f: A(e.subDefinitionPoint1), t: A(e.subDefinitionPoint2), axis: (e.dimensionType ?? 0) & 64 ? 'X' : 'Y', ang: ordAngle(e) };
   }
   return null;
 }

@@ -435,7 +435,12 @@ async function wizardDialog() {
     const favs = () => loadFavs();
     function render() {
       const idx = WIZ_STEPS.findIndex((s) => s.key === step);
-      const favName = h('input', { value: W.main?.name || '', 'aria-label': t('Favori şablon adı'), placeholder: t('Favori şablon adı'), style: 'width:130px' });
+      const favName = h('input', { value: W.main?.name || '', 'aria-label': t('Favori şablon adı'), placeholder: t('Favori şablon adı'), style: 'width:130px', onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); saveFav(); } } }); // Enter formu gönderip sihirbazı kapatmasın
+      const saveFav = () => {
+        const name = favName.value.trim(); // prompt() Electron'da çalışmaz
+        if (!name) return;
+        saveFavs([...favs().filter((x) => x.name !== name), { name, data: W }]); render();
+      };
       body.replaceChildren(
         h('h2', {}, t('Ağ tasarım sihirbazı (AGTASARIM)')),
         h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px;margin:0 0 6px;flex-wrap:wrap' },
@@ -446,11 +451,7 @@ async function wizardDialog() {
             W = normalizeWizard(v === '__sample' ? WIZ_SAMPLE : favs().find((x) => x.name === v)?.data);
             dimRes = null; report = null; render();
           }),
-          favName, h('button', { class: 'btn small', type: 'button', title: t('Geçerli girdiyi favori şablon olarak sakla (bu tarayıcıda)'), onclick: async () => {
-            const name = favName.value.trim(); // prompt() Electron'da çalışmaz
-            if (!name) return;
-            saveFavs([...favs().filter((x) => x.name !== name), { name, data: W }]); render();
-          } }, t('★ Kaydet'))),
+          favName, h('button', { class: 'btn small', type: 'button', title: t('Geçerli girdiyi favori şablon olarak sakla (bu tarayıcıda)'), onclick: saveFav }, t('★ Kaydet'))),
         h('p', { class: 'muted', style: 'font-size:11px;margin:0 0 6px' }, STEP_HELP[step]),
         h('div', { style: 'max-height:56vh;overflow:auto' }, views[step]()),
         preview(),

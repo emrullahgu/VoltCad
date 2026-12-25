@@ -211,6 +211,7 @@ export function sourcesOf(doc, it, byUid) {
     const ring = pathRings([paths[i]]);
     const hit = segs?.length ? pathSourceIds(pathVertices(paths[i]), segs) : null;
     let l = hit ? [...hit].map((id) => doc.items.get(id)).filter(Boolean) : objectsOnRings(doc, ring, { exclude: new Set([it.id]) }).map((u) => byUid.get(u)).filter(Boolean);
+    if (l.some((x) => x.e.type !== 'HATCH')) l = l.filter((x) => x.e.type !== 'HATCH');
     if (!l.length && ring[0]) l = text.filter((x) => x.bbox && ringHas(ring[0], (x.bbox[0] + x.bbox[2]) / 2, (x.bbox[1] + x.bbox[3]) / 2)); // yazı adası
     out.push(l);
   }

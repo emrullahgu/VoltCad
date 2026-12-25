@@ -722,7 +722,9 @@ export function hatchOriginOf(e, libs = []) {
   const o = { x: (D[0].base?.x || 0) - R[0].base.x, y: (D[0].base?.y || 0) - R[0].base.y };
   const tol = 1e-5 * Math.max(...R.map((L) => Math.hypot(L.offset.x, L.offset.y))) + 1e-12 * (Math.abs(o.x) + Math.abs(o.y));
   const far = (p, q, x = 0, y = 0) => !(Math.hypot((p?.x || 0) - q.x - x, (p?.y || 0) - q.y - y) <= tol);
-  if (D.some((L, i) => far(L.offset, R[i].offset) || far(L.base, R[i].base, o.x, o.y))) return null;
+  // eşit aralıklı kullanıcı çizgilerinde adımın yönü fark etmez (aynalanmış tarama)
+  const farStep = (p, q) => far(p, q) && !(user && !far({ x: -(p?.x || 0), y: -(p?.y || 0) }, q));
+  if (D.some((L, i) => farStep(L.offset, R[i].offset) || far(L.base, R[i].base, o.x, o.y))) return null;
   return Math.hypot(o.x, o.y) <= tol ? null : o;
 }
 

@@ -706,7 +706,9 @@ export function transformEntity(e, m, opts) {
       const d = e.unitDirection || e.direction; if (d) { const dz = (d.z || 0) * sc, L = Math.hypot(d.x, d.y, dz) || 1; d.x /= L; d.y /= L; if (d.z) d.z = dz / L; }
       break;
     }
-    case 'HATCH':
+    case 'HATCH': {
+      // aynalanmış düzlemde (OCS z = −1) açılar da OCS'dedir: dönme yönü mm'den alınır
+      const phi = (a) => Math.atan2(mm[1] * Math.cos(a) + mm[3] * Math.sin(a), mm[0] * Math.cos(a) + mm[2] * Math.sin(a));
       for (const bp of e.boundaryPaths || []) {
         if (bp.vertices) for (const v of bp.vertices) { tp(v, mm); if (mir && v.bulge) v.bulge = -v.bulge; }
         for (const ed of bp.edges || []) {
@@ -729,10 +731,17 @@ export function transformEntity(e, m, opts) {
         }
       }
       for (const dl of e.definitionLines || []) { tp(dl.base, mm); tv(dl.offset, mm); dl.angle = phi(dl.angle); if (dl.dashLengths && Math.abs(sc - 1) > 1e-12) dl.dashLengths = dl.dashLengths.map((v) => v * sc); }
+      // desen/gradyan açısı da döner (DXF 52 / 460): sonraki HATCHEDIT çizimdeki deseni eski yönüne çevirmesin. Aynada kütüphane deseninin açısı kalır (çizgileri aynalanır).
+      const turn = Math.atan2(mm[1], mm[0]), pos = (a) => { a %= 2 * Math.PI; return a < 0 ? a + 2 * Math.PI : a; };
+      if (e.gradientFlag > 0) { if (mir || turn) e.gradientRotation = pos(phi(e.gradientRotation || 0)); } else if (e.solidFill !== 1) {
+        if (!mir && turn) e.patternAngle = pos((e.patternAngle || 0) + turn);
+        else if (mir && (e.patternType === 0 || /^_USER$/i.test(e.patternName || ''))) e.patternAngle = pos(phi(e.patternAngle || 0));
+      }
       if (e._hatchOrigin) tp(e._hatchOrigin, mm); // desen orijini de taramayla taşınır
       if (e.patternScale) e.patternScale *= sc;
       for (const p of e.seedPoints || []) tp(p, mm);
       break;
+    }
     default: break;
   }
 }

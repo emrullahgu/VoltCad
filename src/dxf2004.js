@@ -23,6 +23,7 @@ import { layerColorPairs, layerTrPairs, TR_APP, layerDescPairs, DESC_APP, entity
 import { docPageSetups, isModelSetup } from './plot/pagesetup.js';
 import { unitToMeter } from './calc.js';
 import { styleFromDim, dimStylePairs } from './dimstyle.js';
+import { ordAngle } from './smartdim.js';
 import { dimTextBox } from './dim/draw.js';
 import { dimBlockNames, dimRefHandle, latePairs } from './dim/dxfref.js'; // r5
 import { isNativeDim, nativeBlockRefs } from './dxf/nativerec.js'; // Ü2.10b
@@ -392,7 +393,8 @@ function writeDxf(doc, opts) {
     if (e._meas != null) out.f(42, e._meas);
     out.s(1, e.text && e.text !== '<>' ? e.text : '');
     if (e0._native && e0._txtRot) out.f(53, e0._txtRot * R2D);
-    if (k === 'ord' && e._ordA) out.f(51, -e._ordA * R2D); // ölçülen X ekseninin açısı (eksi işaretli)
+    const oa = k === 'ord' || (rawKind && raw === 6) ? ordAngle(e) : 0;
+    if (oa) out.f(51, -oa * R2D); // ölçülen X ekseninin açısı (eksi işaretli)
     out.s(3, dimStyleFor(e));
     for (const [cls, pts, rot, leader, obl] of sub) {
       out.raw(100, cls);

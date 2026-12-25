@@ -183,8 +183,11 @@ export function importInto(src, kind, names, { redefine = false } = {}) {
   let res;
   const putPages = () => { for (const [n, p] of res?.pages || []) setCurrentPageSetup(dst, n, p); }, pageHooks = { undo: () => { for (const [n] of res?.pages || []) if (dst._pageSetups?.current) delete dst._pageSetups.current[n]; }, redo: putPages };
   try {
-    res = tableTx({ ...txCtx(), hooks: pageHooks }, label, () => (redefine && kind === 'blocks' ? { added: names.map((n) => installFrom(dst, src.doc, n, { redefine }).name), kept: [] } : importDefs(dst, src.doc, kind, names))).res;
-    putPages();
+    res = tableTx({ ...txCtx(), hooks: pageHooks }, label, () => {
+      res = redefine && kind === 'blocks' ? { added: names.map((n) => installFrom(dst, src.doc, n, { redefine }).name), kept: [] } : importDefs(dst, src.doc, kind, names);
+      putPages(); // adım yazılmadan önce: kayıt kancaları (ortak çalışma, işlem günlüğü) sayfa ayarını da görür
+      return res;
+    }).res;
   } catch (err) { say(err.message, true); return 0; }
   const parts = [];
   if (res.added.length) parts.push(tn('{n} tanım eklendi', res.added.length));

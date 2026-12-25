@@ -9,8 +9,8 @@ import { reopen } from './_dimrt.mjs';
 const tx = (o = {}) => ({ type: 'TEXT', layer: '0', text: 'ABC', startPoint: { x: 10, y: 0, z: 0 }, endPoint: { x: 0, y: 0, z: 0 }, textHeight: 2, rotation: 0, halign: 0, valign: 0, ...o });
 const mt = (o = {}) => ({ type: 'MTEXT', layer: '0', text: 'ABC', insertionPoint: { x: 10, y: 0, z: 0 }, textHeight: 2, rectWidth: 0, attachmentPoint: 1, ...o });
 const prim = (e) => { const out = []; tess(e, { m: I, layer: null, color: null, blocks: new Map(), depth: 0 }, out); return out; };
-// primsBBox düşey yaslamayı saymaz (kaba kutu): tek satırlı yazının kutusu yaslama payı kadar kaydırılır
-const box = (e) => { const P = prim(e), b = primsBBox(P), p = P[0], dy = e.type === 'TEXT' && p.t === 'text' ? ({ top: -p.h, middle: -p.h / 2 }[p.va] || 0) * Math.cos(p.rot) : 0; return [b[0], b[1] + dy, b[2], b[3] + dy]; };
+// primsBBox düşey yaslamayı kendisi hesaplar (senaryo-duzenleme): ek kaydırma yapılmaz
+const box = (e) => primsBBox(prim(e));
 const near = (a, b, d = 1e-6) => assert.ok(Math.abs(a - b) <= d, `${a} ≠ ${b}`);
 const MX = [-1, 0, 0, 1, 0, 0], MY = [1, 0, 0, -1, 0, 0];
 

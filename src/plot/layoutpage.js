@@ -47,7 +47,7 @@ export function layoutPage(doc, L, { over = {}, usePageSetup = true, base = {}, 
     const P = pdfOptions(doc, setup, { layout: { name: L.name, limits, paperDoc: pd, viewports }, modelDoc: doc });
     return { doc: P.doc, opts: P.opts, setup, styleMissing: P.styleMissing };
   }
-  const unitMm = layoutUnitMm(doc, L.name);
+  const unitMm = layoutUnitMm(doc, L.name, limits); // güncellenmemiş inç sınırlı mm paftası metrelerce büyük sayılmaz
   const w = (limits[2] - limits[0]) * unitMm, h = (limits[3] - limits[1]) * unitMm;
   const pp = over.paper && over.paper !== 'auto' ? { paper: over.paper, landscape: w >= h } : autoPaper(w, h);
   if (over.orient && over.orient !== 'auto') pp.landscape = over.orient === 'landscape';

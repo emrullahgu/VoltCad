@@ -92,6 +92,7 @@ export function buildClip(doc, ids, { base = null, name = doc.name } = {}) {
   viewports.forEach(need);
   const tableStyles = stylesOf(doc, [...entities, ...[...blocks.values()].flatMap((b) => b.entities)]);
   for (const s of Object.values(tableStyles)) for (const k of ['title', 'header', 'data']) addStyle(s[k].st);
+  for (const v of viewports) for (const o of Object.values(v.layerOvr || {})) addLtype(o?.lt);
   const bbox = boxOf([...items, ...vpItems.map((it) => (it.bbox ? it : { bbox: vpBox(it.e) }))]);
   const b = base || (bbox ? [bbox[0], bbox[1]] : infAnchor(items) || [0, 0]);
   const annoN = customScales(doc, [...entities, ...[...blocks.values()].flatMap((x) => x.entities)]);

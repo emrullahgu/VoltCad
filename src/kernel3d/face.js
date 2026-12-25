@@ -1,6 +1,7 @@
 // Katı ağında yüz bulma ve yüzü çekme / itme (saf mantık). Yüz: eş düzlemli ve bitişik üçgenlerin tümü.
 import { makeMesh, meshBBox } from './mesh.js';
 import { toleranceOf } from './csg.js';
+import { separateSheets } from './localcsg.js';
 
 const V = (m, i) => [m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -85,5 +86,5 @@ export function facePrism(m, F, h) {
   }
   for (const [a, b] of E.values()) tri.push(a, b, b + 1, a, b + 1, a + 1);
   if (h < 0) for (let i = 0; i < tri.length; i += 3) [tri[i + 1], tri[i + 2]] = [tri[i + 2], tri[i + 1]];
-  return makeMesh(pos, tri);
+  return separateSheets(makeMesh(pos, tri)); // yüzün iki parçası bir köşede değiyorsa ortak düşey kenar ayrılır
 }

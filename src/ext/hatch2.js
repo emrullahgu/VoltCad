@@ -250,6 +250,7 @@ export function editedHatch(e, S, doc = null, id = null) {
   const S1 = e.extrusionDirection?.z < -0.5 ? { ...S, originMode: { bl: 'br', br: 'bl', tl: 'tr', tr: 'tl' }[S.originMode] || S.originMode, origin: S.origin && { ...S.origin, x: -S.origin.x } } : S;
   const f = fieldsFor(S1, e.boundaryPaths || [], hatchOriginOf(e, [userPatterns, LIBRARY_PATTERNS]));
   const out = { ...keep, ...f, boundaryPaths: clone(e.boundaryPaths || []), numberOfBoundaryPaths: (e.boundaryPaths || []).length };
+  if (e.extrusionDirection) out.extrusionDirection = clone(e.extrusionDirection); // sınır OCS'dedir: düzlem değişirse tarama x = 0'ın öbür yanına atlar
   if (!S.assoc) { delete out._hassoc; delete out._hsrc; out.associativity = 0; } else out.associativity = out._hassoc || out._hsrc ? 1 : 0;
   // İç noktayla oluşturulurken Yok say/Dış kipinde alınmayan adaları yeniden bul.
   if (doc && out._hassoc?.s?.length && out.hatchStyle < +e.hatchStyle) {

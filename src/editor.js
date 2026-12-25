@@ -610,7 +610,7 @@ export class Editor {
   drawUcsIcon(ctx, r) {
     const vis = SYSVARS.has('UCSICON') ? SYSVARS.get('UCSICON') : 3; // 1 görünür, +2 orijinde
     if (!(vis & 1) || (this.app.inLayout && !this.ucs)) return; // paftada yalnız paftanın kendi UCS'si varsa
-    const c = this.ucs, a = (c?.a || 0) + (r.layout?.active ? vpTwist(r.layout.active.vp) : 0);
+    const c = this.ucs, a = (c?.a || 0) + vpTwist(r.layout?.active?.vp || r.maxView?.vp);
     let [sx, sy] = c ? r.toScreen(c.o[0], c.o[1]) : [0, 0];
     const [gx, gy, gw, gh] = regionOf(r), atOrigin = c && (vis & 2) && sx > gx + 20 && sy > gy + 20 && sx < gx + gw - 60 && sy < gy + gh - 20; // bölge: tuval, bölme (VPORTS) ya da pencere
     if (!atOrigin) { sx = gx + 30; sy = gy + gh - 70; }

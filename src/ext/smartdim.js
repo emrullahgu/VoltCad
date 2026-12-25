@@ -14,6 +14,7 @@ import {
   ordinateDim, ordinateAxis, isChainable, startChain, chainNext, styleOf, dliOf, qdimCollect, qdimBuild, QDIM_MODES, dimValue,
   dimValueText,
 } from '../smartdim.js';
+import { nativizeDim } from '../dim/nativize.js';
 import { effectiveStyle, setOverride } from '../dimstyle.js';
 import { addDimensions, manualTextPosition, positionedText } from '../dim/create.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
@@ -376,7 +377,7 @@ export function chainTool(ed, mode, opts = {}) {
     base: () => (tt.chain?.kind === 'linear' ? tt.chain.from : tt.chain?.kind === 'ang' ? tt.chain.c : null),
     begin(e, pick, quiet = false) {
       const style = styleOf(e, curProps(ed));
-      const ch = startChain(e, mode, pick, style);
+      const ch = startChain(nativizeDim(ed.doc, e) || e, mode, pick, style); // dosyadan gelen ölçü: DXF 51 ekseni ve taşınmış / döndürülmüş yeriyle
       if (!ch) return false;
       tt.chain = ch; tt.dli = dliFor(ed, style);
       tt.hist = []; tt.st = 'pick';

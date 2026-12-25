@@ -6,6 +6,7 @@
 // Eşleşme yoksa (kullanıcı metni, zaten çıktı dilinde) metin değişmeden döner. YALNIZ program iletilerine uygulanır:
 // kullanıcının yazdığı alanlara (tanım, ad, not) uygulanmaz.
 import { getLang, getOutLang, tOut, tnOut, tcOut, catalogOf, catalogRevision, numLocale, SOURCE_LANG } from './i18n.js';
+import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 
 const CTX = '\u0004';
 const RX = /[.*+?^${}()|[\]\\]/g;
@@ -147,8 +148,12 @@ export function dateOut(iso) {
  * arayüz dili ne olursa olsun Türkçe saklanır ("Şalt", "Otomatik sigorta (MCB) C16 A 1P"); belgeye bu işlevle yazılır.
  */
 export const srcOut = (text) => toOut(text, 0, SOURCE_LANG);
-/** Metraj kalem adı → çıktı dili. "Ek kalemler" kullanıcının yazdığı adlardır, çevrilmez. */
+const dynBase = (d) => d.label.replace(' (dinamik)', '');
+const SYM_ITEMS = new Set([...SYMBOLS.map((s) => s.label), ...DYNAMIC_SYMBOLS.flatMap((d) => [dynBase(d), ...d.states.map(([s]) => `${dynBase(d)} — ${s}`)])]);
+/** Sembol / blok adı (Türkçe saklanan etiket) → çıktı dili. Kullanıcının blok adı ("Pano", "TRAFO") program metni sanılıp çevrilmez. */
+export const symbolOut = (s) => (SYM_ITEMS.has(s) ? srcOut(s) : s);
+/** Metraj kalem adı → çıktı dili. "Ek kalemler" ve kullanıcı blokları kullanıcının yazdığı adlardır, çevrilmez. */
 export const itemOut = (r) => {
   const s = String(r?.item ?? ''), i = r?.cat === 'Kanal / boru' ? s.indexOf(' — ') : -1;
-  return !r || r.cat === 'Ek kalemler' ? s : i > 0 ? srcOut(s.slice(0, i)) + s.slice(i) : srcOut(s); // "Boru — E-BORU": katman adı çevrilmez
+  return !r || r.cat === 'Ek kalemler' ? s : r.cat === 'Semboller / bloklar' ? symbolOut(s) : i > 0 ? srcOut(s.slice(0, i)) + s.slice(i) : srcOut(s); // "Boru — E-BORU": katman adı çevrilmez
 };
