@@ -174,6 +174,11 @@ export function putNamedPageSetup(doc, name, setup) {
   return st.named[n] || null;
 }
 
+/** Adlandırılmış ayarın kayıtlı adı (AutoCAD gibi büyük/küçük harf duyarsız); yoksa null */
+export function setupKey(doc, name) { const k = str(name, 255).trim().toLowerCase(); return Object.keys(docPageSetups(doc).named).find((x) => x.toLowerCase() === k) ?? null; }
+/** Kullanılmayan ilk varsayılan ad. mk: (n) => ad */
+export function freeSetupName(doc, mk) { let n = Object.keys(docPageSetups(doc).named).length + 1; while (setupKey(doc, mk(n)) != null) n++; return mk(n); }
+
 export function namedPageSetups(doc) { const st = docPageSetups(doc); return Object.keys(st.named).sort((a, b) => a.localeCompare(b, 'tr')).map((k) => st.named[k]); }
 
 // ---------------------------------------------------------------- DXF / DWG PLOTSETTINGS eşlemesi

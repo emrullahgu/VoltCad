@@ -4,5 +4,7 @@
   "{n} resim okunamadı: çıktıda yerinde yalnız çerçevesi var": {
     "one": "{n} Bild konnte nicht gelesen werden: In der Ausgabe erscheint nur sein Rahmen",
     "other": "{n} Bilder konnten nicht gelesen werden: In der Ausgabe erscheinen nur ihre Rahmen"
-  }
+  },
+  "Boş basılan sayfalar (çizilecek görünür nesne yok): {list}": "Leer geplottete Seiten (keine sichtbaren Objekte): {list}",
+  "\"{n}\" adlı sayfa ayarı zaten var: başka bir ad verin.": "Eine Seiteneinrichtung mit dem Namen „{n}“ existiert bereits: Geben Sie einen anderen Namen ein."
 }

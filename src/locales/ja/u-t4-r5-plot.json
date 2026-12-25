@@ -3,5 +3,7 @@
   "Otomatik (yerleşik yazı tipi)": "自動（内蔵フォント）",
   "{n} resim okunamadı: çıktıda yerinde yalnız çerçevesi var": {
     "other": "{n} 個の画像を読み込めませんでした: 出力には枠だけが表示されます"
-  }
+  },
+  "Boş basılan sayfalar (çizilecek görünür nesne yok): {list}": "空白で印刷されたページ（表示オブジェクトなし）: {list}",
+  "\"{n}\" adlı sayfa ayarı zaten var: başka bir ad verin.": "ページ設定「{n}」は既に存在します: 別の名前を入力してください。"
 }

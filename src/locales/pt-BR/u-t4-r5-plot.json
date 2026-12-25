@@ -5,5 +5,7 @@
     "one": "Não foi possível ler {n} imagem: só a moldura aparece na saída",
     "many": "Não foi possível ler {n} imagens: só as molduras aparecem na saída",
     "other": "Não foi possível ler {n} imagens: só as molduras aparecem na saída"
-  }
+  },
+  "Boş basılan sayfalar (çizilecek görünür nesne yok): {list}": "Páginas plotadas em branco (nenhum objeto visível): {list}",
+  "\"{n}\" adlı sayfa ayarı zaten var: başka bir ad verin.": "Já existe uma configuração de página chamada \"{n}\": informe outro nome."
 }

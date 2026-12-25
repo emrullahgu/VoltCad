@@ -6,5 +6,7 @@
     "few": "Nie udało się odczytać {n} obrazów: na wydruku są tylko ich ramki",
     "many": "Nie udało się odczytać {n} obrazów: na wydruku są tylko ich ramki",
     "other": "Nie udało się odczytać {n} obrazu: na wydruku są tylko ramki"
-  }
+  },
+  "Boş basılan sayfalar (çizilecek görünür nesne yok): {list}": "Strony wydrukowane puste (brak widocznych obiektów): {list}",
+  "\"{n}\" adlı sayfa ayarı zaten var: başka bir ad verin.": "Ustawienia strony o nazwie „{n}” już istnieją: podaj inną nazwę."
 }

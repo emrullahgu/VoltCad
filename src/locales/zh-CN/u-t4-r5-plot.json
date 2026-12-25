@@ -3,5 +3,7 @@
   "Otomatik (yerleşik yazı tipi)": "自动（内置字体）",
   "{n} resim okunamadı: çıktıda yerinde yalnız çerçevesi var": {
     "other": "{n} 个图像无法读取：输出中仅显示其边框"
-  }
+  },
+  "Boş basılan sayfalar (çizilecek görünür nesne yok): {list}": "以空白打印的页面（没有可见对象）：{list}",
+  "\"{n}\" adlı sayfa ayarı zaten var: başka bir ad verin.": "名为“{n}”的页面设置已存在：请输入其他名称。"
 }

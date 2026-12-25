@@ -5,5 +5,7 @@
     "one": "Impossibile leggere {n} immagine: nell’output compare solo la cornice",
     "many": "Impossibile leggere {n} immagini: nell’output compaiono solo le cornici",
     "other": "Impossibile leggere {n} immagini: nell’output compaiono solo le cornici"
-  }
+  },
+  "Boş basılan sayfalar (çizilecek görünür nesne yok): {list}": "Pagine stampate vuote (nessun oggetto visibile): {list}",
+  "\"{n}\" adlı sayfa ayarı zaten var: başka bir ad verin.": "Esiste già un’impostazione pagina di nome \"{n}\": indicare un altro nome."
 }

@@ -4,17 +4,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
 import { kur, yaz, dugme, alan, bekle } from './_bosdeger.js';
+import { readPdf, allText } from './_pdfread.js';
 import * as X from './raster-fixture.js';
 import { CadDocument } from '../src/document.js';
-import { plotDialog, runPlot, plotContext } from '../src/ext/plot.js';
+import { plotDialog, pageSetupManager, runPlot, plotContext } from '../src/ext/plot.js';
 import '../src/ext/images.js';
 import { runPublish } from '../src/ext/publish.js';
 import { layoutPage } from '../src/plot/layoutpage.js';
-import { pageSpec, sheetsForDoc } from '../src/plot/publish.js';
+import { pageSpec, publishJob, sheetsForDoc } from '../src/plot/publish.js';
 import { pdfOptions } from '../src/plot/plotcalc.js';
-import { currentPageSetup, setCurrentPageSetup, layoutDefault, normalizePageSetup } from '../src/plot/pagesetup.js';
+import { currentPageSetup, setCurrentPageSetup, layoutDefault, normalizePageSetup, putNamedPageSetup, docPageSetups, freeSetupName } from '../src/plot/pagesetup.js';
 import { plotSteps, initialState, applyAnswer } from '../src/plot/cmdline.js';
-import { plotPdf } from '../src/pdf.js';
+import { plotPdf, plotPage } from '../src/pdf.js';
 import { makeImage } from '../src/raster/image.js';
 import { rasterState } from '../src/raster/state.js';
 
@@ -135,4 +136,62 @@ test('PUBLISH: eklenen çizimin resmi kendi klasöründen basılır; dosya yoksa
     assert.ok(reads.length && reads.every((q) => q.host === P), 'eklenen çizimin klasörü');
     assert.equal(r.images, 1, 'ikinci resim (logo.jpg) yok: sayılır');
   } finally { delete globalThis.window.desktop; await tick(5); }
+});
+
+test('adlandırılmış inç ayarı: PUBLISH ile PLOT aynı ölçekte basar (paftanın kendi ayarı mm ya da yok)', () => {
+  for (const own of [null, 'mm', 'in']) for (const [units, mm] of [['in', 25.4], ['mm', 1]]) {
+    const d = mk(); d.layouts = [pafta([line(0, 0, 1, 0)], 17, 11)];
+    if (own) setCurrentPageSetup(d, 'P', layoutDefault({ units: own, paper: 'ANSI_B' }));
+    const setup = putNamedPageSetup(d, 'N', layoutDefault({ units, paper: 'ANSI_B' })), pd = d.paperDoc(d.layouts[0]);
+    const plot = pdfOptions(d, setup, { layout: { name: 'P', limits: [0, 0, 17, 11], paperDoc: pd, viewports: [] }, modelDoc: d }).opts;
+    const pub = pageSpec({ layout: 'P', setup: { named: 'N' } }, d).opts;
+    assert.deepEqual([pub.unitMm, plot.unitMm], [mm, mm], `${own} / ${units}`); // 1 inç = 25,4 mm
+  }
+});
+
+test('PUBLISH: Model antetinde tarih ve çizim adı PLOT gibi; verilen ad korunur', async () => {
+  const d = mk(), H = kur({ doc: d }); H.app.fileName = 'Pano.dwg';
+  setCurrentPageSetup(d, null, normalizePageSetup({ title: { project: 'X' } }));
+  const s = { sheet: { label: 'a', layout: null, include: true, src: 'current' }, doc: d };
+  const T = (o, sheet) => publishJob([{ ...s, sheet: { ...s.sheet, ...sheet } }], o).pages[0].opts.title;
+  assert.deepEqual(T({ name: 'Pano.dwg', date: '1.2.2026' }), { project: 'X', drawing: 'Pano', author: '', date: '1.2.2026' });
+  assert.equal(T({ name: 'Pano.dwg' }, { src: 'file', file: 'D:\\is\\Kat 1.dwg' }).drawing, 'Kat 1');
+  await runPublish([{ ...s.sheet, setup: {} }]);
+  const yayin = H.files.at(-1)[1]; await runPlot(currentPageSetup(d, null), plotContext(H), H);
+  const oku = async (b) => allText(await readPdf(new Uint8Array(await b.arrayBuffer())));
+  assert.match(await oku(yayin), /Pano/); assert.equal(await oku(yayin), await oku(H.files.at(-1)[1]), 'antet yazıları aynı');
+  setCurrentPageSetup(d, null, normalizePageSetup({ title: { drawing: 'E-01' } }));
+  assert.equal(T({ name: 'Pano.dwg' }).drawing, 'E-01');
+});
+
+test('PUBLISH: "Çizdirilmeyen katmanları atla" kapalıyken o katmanlar basılır', async () => {
+  const d = mk(); d.layers.set('NP', { ...d.layers.get('0'), name: 'NP', plot: false }); d.addEntities('u', [{ ...line(0, 0, 30, 40), layer: 'NP' }]);
+  const say = async (skipNoPlot) => { const p = pageSpec({ layout: null, setup: {} }, d, { options: { skipNoPlot, ocg: false } }); return ((await plotPage(p.doc, p.opts)).content.match(/ l S/g) || []).length; };
+  assert.equal(await say(false), (await say(true)) + 1);
+});
+
+test('PUBLISH: boş basılan sayfa bildirilir (boş çizim, bütün katmanlar kapalı, boş pafta); dolu sayfa bildirilmez', async () => {
+  const d = new CadDocument(); d.units = 4; d.layouts = [pafta([]), { ...pafta([line(0, 0, 10, 0)]), name: 'D' }]; kur({ doc: d });
+  const model = { id: 'm', src: 'current', layout: null, label: 'M', include: true, setup: {} }, L = sheetsForDoc(d);
+  const r = await runPublish([model, ...L]);
+  assert.equal(r.pages, 3); assert.deepEqual(r.blank, ['M', L[0].label]); assert.deepEqual(r.areasMissing, []);
+  const k = mk(); kur({ doc: k }); assert.deepEqual((await runPublish([model])).blank, []);
+  k.layers.get('0').off = true; assert.deepEqual((await runPublish([model])).blank, ['M']);
+});
+
+test('sayfa ayarı eklerken var olan ayarın üzerine sessizce yazılmaz; seçili ayar kendi adıyla güncellenir', async () => {
+  const d = mk(), H = kur({ doc: d }), P = () => docPageSetups(d).named;
+  putNamedPageSetup(d, 'Ayar2', normalizePageSetup({ paper: 'A0' }));
+  assert.equal(freeSetupName(d, (n) => `Ayar${n}`), 'Ayar3'); // Ayar1 silinmişti: sıradaki ad "Ayar2" değil
+  const ekle = (ad) => { H.form.querySelectorAll('input').find((x) => x.getAttribute('placeholder') === 'Ayar adı').value = ad; dugme(H.form, /^Ekle…$/).click(); };
+  plotDialog(H, { setup: normalizePageSetup({ paper: 'A4' }) }); await bekle();
+  ekle('ayar2');
+  assert.equal(P().Ayar2.paper, 'A0'); assert.deepEqual(Object.keys(P()), ['Ayar2']);
+  assert.ok(H.toasts.some(([m, e]) => e && /"Ayar2" adlı sayfa ayarı zaten var/.test(m)), JSON.stringify(H.toasts));
+  ekle('B'); assert.equal(P().B.paper, 'A4');
+  yaz(H.form.querySelectorAll('select').find((s) => s.options.some((o) => o.value === 'CUSTOM')), 'A1'); dugme(H.form, /^Ekle…$/).click(); ekle('B'); // ilk tık ad alanını açar
+  assert.equal(P().B.paper, 'A1');
+  H.app.askName = async () => 'AYAR2'; H.toasts.length = 0; // yönetici: Yeni…
+  pageSetupManager(H); dugme(H.form, /^Yeni…$/).click(); await tick(60);
+  assert.ok(H.toasts.some(([m, e]) => e && /zaten var/.test(m))); assert.equal(P().Ayar2.paper, 'A0');
 });

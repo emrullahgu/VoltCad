@@ -3,5 +3,7 @@
   "Otomatik (yerleşik yazı tipi)": "자동(내장 글꼴)",
   "{n} resim okunamadı: çıktıda yerinde yalnız çerçevesi var": {
     "other": "이미지 {n}개를 읽을 수 없습니다: 출력에는 프레임만 표시됩니다"
-  }
+  },
+  "Boş basılan sayfalar (çizilecek görünür nesne yok): {list}": "빈 페이지로 플롯됨(표시할 객체 없음): {list}",
+  "\"{n}\" adlı sayfa ayarı zaten var: başka bir ad verin.": "\"{n}\" 페이지 설정이 이미 있습니다: 다른 이름을 입력하십시오."
 }

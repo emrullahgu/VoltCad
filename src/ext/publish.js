@@ -6,7 +6,7 @@
 // saydamlık, IMAGE çıktısı, Unicode yazı tipi gömme, yer imleri ve PDF üst bilgisi. DSD (yayın listesi) içe/dışa aktarma.
 // Ağ erişimi yok: her şey bu cihazda üretilir; sistem yazı tipi yalnız okunur (electron/ipc/fonts.cjs).
 import { registerCommand, registerAction, registerExportItem, getHost, extData, registry as EXT } from '../ext-api.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, getOutLang, numLocale } from '../i18n.js';
 import { fileLoss, noticeLoss } from './openguard.js';
 import { plotPdfMulti } from '../pdf.js';
 import { systemFonts, readSystemFont, fontFromBytes, autoFonts, embedAll, resolveImage, resetAutoFont, FONT_PREF } from './plotfont.js'; // r5-plot: yazı tipi seçimi PLOT ile ortak
@@ -131,7 +131,7 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
     const setup = normalizeSetup({ ...s.setup, mono: global.mono ?? DEFAULT_SETUP.mono, useLw: global.useLw ?? DEFAULT_SETUP.useLw, lineMm: global.lineMm ?? DEFAULT_SETUP.lineMm });
     return { sheet: { ...s, setup }, doc: s.src === 'file' ? loaded.get(s.file)?.doc || null : host.modelDoc, group: groups.get(keyOf(s)) };
   });
-  const job = publishJob(entries, { options: opt, resolveImage, meta: { title: title || baseOf(curName), ...meta } });
+  const job = publishJob(entries, { options: opt, resolveImage, name: curName, date: new Date().toLocaleDateString(numLocale(getOutLang())), meta: { title: title || baseOf(curName), ...meta } });
   if (!job.pages.length) throw new Error(t('Hiçbir sayfa çizdirilemedi (paftalar bulunamadı)'));
   // yazı tipi: sayfalar belli olduktan sonra, gerçekten gereken karakterlere göre seçilir
   let chosen = [], missing = [], extra = []; // extra: PLOT gibi gömülü Liberation / tuval ile basılacaklar (sistem yazı tiplerinde yok ya da web)
@@ -179,7 +179,7 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
     if (d?.stale) stale.push(baseOf(k));
     if (d?.loss?.length) loss.push(...d.loss);
   }
-  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded ? chosen.map((x) => x.label).join(', ') : null, missing: missing.join(''), xrefs, stale, stylesMissing: job.stylesMissing, setupsMissing: job.setupsMissing, areasMissing: job.areasMissing, images: noImage.size, loss };
+  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded ? chosen.map((x) => x.label).join(', ') : null, missing: missing.join(''), xrefs, stale, stylesMissing: job.stylesMissing, setupsMissing: job.setupsMissing, areasMissing: job.areasMissing, blank: job.blank, images: noImage.size, loss };
 
 }
 
@@ -347,6 +347,7 @@ async function openPublish() {
             for (const n of r.stylesMissing) host.toast(t('⚠ "{n}" çizim stili tablosu yüklü değil — renkli yazdırılır.', { n }), true);
             if (r.setupsMissing.length) host.toast(t('Çizimde bulunmayan sayfa ayarı yerine paftanın kendi ayarı kullanıldı: {list}', { list: r.setupsMissing.join(', ') }), true);
             if (r.areasMissing.length) host.toast(t('Sayfa ayarındaki yazdırma alanı (ekran, pencere, sınırlar ya da görünüm) kullanılamadı, tümü basıldı: {list}', { list: r.areasMissing.join(', ') }), true);
+            if (r.blank.length) host.toast(t('Boş basılan sayfalar (çizilecek görünür nesne yok): {list}', { list: r.blank.join(', ') }), true);
             if (r.images) host.toast(tn('{n} resim okunamadı: çıktıda yerinde yalnız çerçevesi var', r.images), true);
             if (r.stale.length) host.toast(t('Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}', { list: r.stale.join(', ') }), true);
             resolve(r); close();

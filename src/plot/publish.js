@@ -109,7 +109,7 @@ const isNoPlot = (doc) => (layer) => {
 const unitMmOf = (doc) => unitToMeter(doc?.units ?? 4) * 1000;
 
 /**
- * Sayfa → plotPdfMulti girdisi. o: {options, font, resolveImage, group, title}
+ * Sayfa → plotPdfMulti girdisi. o: {options, font, resolveImage, group, title, name: geçerli çizimin adı, date: antet tarihi}
  * @returns {{doc, opts}|null} pafta bulunamazsa null
  */
 export function pageSpec(sheet, doc, o = {}) {
@@ -120,14 +120,15 @@ export function pageSpec(sheet, doc, o = {}) {
     ocg: opt.ocg, ocgGroup: o.group ?? '', transparency: opt.transparency, images: opt.images,
     font: opt.fontMode !== 'off' ? o.font || null : null, fontMode: opt.fontMode,
     resolveImage: o.resolveImage || null,
-    skipLayer: opt.skipNoPlot ? isNoPlot(doc) : null,
+    skipLayer: opt.skipNoPlot ? isNoPlot(doc) : null, plotHidden: !opt.skipNoPlot,
   };
   const setupMissing = s.named && !namedSetup(doc, s.named) ? { setupMissing: s.named } : {};
   const over = { paper: s.paper, orient: s.orient, scale: s.scale };
   if (sheet.layout == null) { // Model: kayıtlı sayfa ayarı; yoksa kapsam, çerçeveli
     const ps = namedSetup(doc, s.named) || (opt.pageSetups ? storedPageSetup(doc, null) : null);
     if (ps) {
-      const P = pdfOptions(doc, overrideSetup(ps, over), { unitMm: unitMmOf(doc), title: o.title });
+      const P = pdfOptions(doc, overrideSetup(ps, over), { unitMm: unitMmOf(doc), title: { date: o.date } });
+      if (P.opts.title && !P.opts.title.drawing) P.opts.title.drawing = baseOf(sheet.src === 'file' ? fileOfKey(sheet.file) : o.name || doc.name); // PLOT gibi: boş pafta adı yerine çizim adı
       return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.styleMissing ? { styleMissing: ps.styleTable } : {}), ...(P.note ? { areaNote: P.note } : {}) };
     }
     const win = doc.extents?.(true) || [0, 0, 1, 1];
@@ -140,6 +141,9 @@ export function pageSpec(sheet, doc, o = {}) {
   const P = layoutPage(doc, L, { over, usePageSetup: opt.pageSetups, named: s.named, base: { mono: s.mono, lineMm: s.lineMm, useLw: s.useLw } });
   return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.styleMissing ? { styleMissing: P.setup.styleTable } : {}), ...(P.areaNote ? { areaNote: P.areaNote } : {}) };
 }
+
+/** Sayfada çizilecek nesne ya da pencere yok mu (boş çizim / pafta ya da bütün katmanlar kapalı): boş kâğıt basılır */
+const isBlank = ({ doc, opts }) => !opts.layout?.viewports?.length && ![...doc.items.values()].some((it) => (it.bbox || it.inf) && doc.isVisible(it));
 
 // ---------------------------------------------------------------- kayıtlı liste ↔ çizim
 
@@ -268,7 +272,7 @@ const safeFile = (s) => String(s || 'sayfa').replace(/[\\/:*?"<>|\u0000-\u001f]/
  */
 export function publishJob(entries, o = {}) {
   const opt = normalizeOptions(o.options);
-  const pages = [], outline = [], files = [], skipped = [], styles = new Set(), setups = new Set(), areas = [];
+  const pages = [], outline = [], files = [], skipped = [], styles = new Set(), setups = new Set(), areas = [], blank = [];
   const groups = new Map();
   const used = new Set();
   for (const en of entries) {
@@ -277,7 +281,7 @@ export function publishJob(entries, o = {}) {
     if (!spec) { skipped.push(en.sheet.label); continue; }
     if (spec.styleMissing) styles.add(spec.styleMissing);
     if (spec.setupMissing) setups.add(spec.setupMissing);
-    if (spec.areaNote) areas.push(en.sheet.label);
+    if (isBlank(spec)) blank.push(en.sheet.label); else if (spec.areaNote) areas.push(en.sheet.label);
     const idx = pages.length;
     pages.push(spec);
     let f = safeFile(en.sheet.label), k = 2;
@@ -289,7 +293,7 @@ export function publishJob(entries, o = {}) {
     groups.get(g).children.push({ title: en.sheet.layout == null ? 'Model' : en.sheet.layout, page: idx });
   }
   const meta = { creator: 'VoltCAD PUBLISH', created: o.now instanceof Date ? o.now : new Date(), ...(o.meta || {}) };
-  return { pages, outline: opt.bookmarks ? outline : [], meta, files, skipped, stylesMissing: [...styles], setupsMissing: [...setups], areasMissing: areas };
+  return { pages, outline: opt.bookmarks ? outline : [], meta, files, skipped, stylesMissing: [...styles], setupsMissing: [...setups], areasMissing: areas, blank };
 }
 
 // ---------------------------------------------------------------- DSD (AutoCAD yayın listesi)

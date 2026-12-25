@@ -5,5 +5,7 @@
     "one": "{n} image n’a pas pu être lue : seul son cadre figure dans la sortie",
     "many": "{n} images n’ont pas pu être lues : seuls leurs cadres figurent dans la sortie",
     "other": "{n} images n’ont pas pu être lues : seuls leurs cadres figurent dans la sortie"
-  }
+  },
+  "Boş basılan sayfalar (çizilecek görünür nesne yok): {list}": "Pages tracées vides (aucun objet visible) : {list}",
+  "\"{n}\" adlı sayfa ayarı zaten var: başka bir ad verin.": "Une mise en page nommée « {n} » existe déjà : indiquez un autre nom."
 }

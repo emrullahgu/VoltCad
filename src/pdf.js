@@ -113,7 +113,7 @@ export function primAlpha(e, layer) {
  * @param {boolean} [o.upsideDown] sayfayı 180° döndür
  * @param {number} [o.lwScale] çizgi kalınlığı çarpanı (scale lineweights)
  * @param {'color'|'mono'|'gray'} [o.colorMode] renk kipi (o.mono = 'mono')
- * @param {boolean} [o.plotHidden] true: NoPlot/Defpoints katmanları da çizilir (yalnız tanı amaçlı)
+ * @param {boolean} [o.plotHidden] true: NoPlot/Defpoints katmanları da çizilir (PUBLISH: "Çizdirilmeyen katmanları atla" kapalı)
  * @param {number} [o.unitMm] 1 çizim biriminin mm karşılığı (verilmezse doc.units). Paftada kâğıt birimi: 1 ya da 25,4 (INSUNITS'ten bağımsız)
  * @param {boolean} [o.paperLast] pafta: kâğıt alanı nesneleri pencerelerden SONRA çizilir
  * @param {object|null} [o.plotStyle] Ü4.4 çizim stili tablosu (src/plotstyle/model.js makeTable kaydı ya da makeStyler sonucu).

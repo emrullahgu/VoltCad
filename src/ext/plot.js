@@ -16,7 +16,7 @@ import { formatN } from '../scalelist.js';
 import { PAPER_CATALOG, paperById, orientedSize, CUSTOM_MIN, CUSTOM_MAX } from '../plot/papers.js';
 import {
   normalizePageSetup, currentPageSetup, setCurrentPageSetup, namedPageSetups, putNamedPageSetup, docPageSetups, sanitizeStore, setDocPageSetups,
-  pageSetupFromPlotSettings, AREAS, SHADE, QUALITY, PS_FLAGS,
+  pageSetupFromPlotSettings, setupKey, freeSetupName, AREAS, SHADE, QUALITY, PS_FLAGS,
 } from '../plot/pagesetup.js';
 import { pageFromRecord } from '../dxf/tableprops.js';
 import { pdfOptions, plotLayout, plotWindow, outputName, layoutLimitsOf, drawingLimits } from '../plot/plotcalc.js';
@@ -353,12 +353,16 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     area.addEventListener('change', () => { if (area.value === 'window' && !s.window) winBtn.click(); });
     const nameIn = h('input', { maxlength: '255', style: 'width:150px;display:none', placeholder: t('Ayar adı') });
     const addNamed = () => {
-      if (nameIn.style.display === 'none') { nameIn.value = s.name || t('Ayar{n}', { n: named.length + 1 }); nameIn.style.display = ''; nameIn.focus(); nameIn.select(); return; }
-      const nm = nameIn.value.trim();
+      if (nameIn.style.display === 'none') { nameIn.value = s.name || yeniAd(doc); nameIn.style.display = ''; nameIn.focus(); nameIn.select(); return; }
+      let nm = nameIn.value.trim();
       if (!oku() || !nm) return;
+      const eski = setupKey(doc, nm);
+      if (eski != null && eski !== s.name) { adVar(eski); return; } // yalnız seçili ayar kendi adıyla güncellenir
+      nm = eski ?? nm;
       const rec = putNamedPageSetup(doc, nm, { ...s, model: !c.layoutName });
       named.splice(0, named.length, ...namedPageSetups(doc));
-      psSel.append(h('option', { value: 'n:' + nm }, nm)); psSel.value = 'n:' + nm; s = normalizePageSetup({ ...s, name: rec?.name || nm });
+      if (eski == null) psSel.append(h('option', { value: 'n:' + nm }, nm));
+      psSel.value = 'n:' + nm; s = normalizePageSetup({ ...s, name: rec?.name || nm });
       nameIn.style.display = 'none';
       say(t('"{n}" sayfa ayarı eklendi', { n: nm }));
     };
@@ -397,6 +401,9 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     fill();
   });
 }
+const yeniAd = (doc) => freeSetupName(doc, (n) => t('Ayar{n}', { n }));
+/** Var olan ayarın üzerine sessizce yazılmaz */
+const adVar = (n) => say(t('"{n}" adlı sayfa ayarı zaten var: başka bir ad verin.', { n }), true);
 const tick = () => new Promise((r) => setTimeout(r, 30));
 export const fmtMm = (v) => (+v).toLocaleString(numLocale(), { maximumFractionDigits: 1, useGrouping: false });
 export const fmtFactor = (v) => (+v).toLocaleString(numLocale(), { maximumSignificantDigits: 3, useGrouping: false });
@@ -546,8 +553,9 @@ export function pageSetupManager(H = getHost()) {
     const create = async () => {
       close(); resolve(true);
       await tick(); // eski diyaloğun kapanma olayı yeni diyaloğu çözmesin
-      const nm = await askName(H, t('Yeni sayfa ayarı adı'), t('Ayar{n}', { n: namedPageSetups(doc).length + 1 }));
+      const nm = await askName(H, t('Yeni sayfa ayarı adı'), yeniAd(doc));
       if (!nm) { reopen(); return; }
+      if (setupKey(doc, nm) != null) { adVar(setupKey(doc, nm)); reopen(); return; }
       plotDialog(H, { mode: 'setup', setup: { ...currentPageSetup(doc, c.layoutName), name: nm }, ctx: c, title: t('Yeni sayfa ayarı: {n}', { n: nm }), onResult: (out) => { putNamedPageSetup(doc, nm, { ...out, model: !c.layoutName }); reopen(); } });
     };
     const setCurrent = () => { const s = pick(); if (s && list.value) { setCurrentPageSetup(doc, c.layoutName, { ...s, name: list.value }); say(t('"{n}" {k} için geçerli', { n: list.value, k: key })); } };

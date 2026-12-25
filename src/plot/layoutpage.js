@@ -4,7 +4,7 @@
 // Paftanın sayfa ayarı (PAGESETUP) kayıtlıysa AutoCAD gibi o kullanılır (PLOT ile aynı sonuç: pdfOptions). Yoksa kâğıt, pafta
 // sınırlarından seçilir. Kâğıt alanı kâğıt birimindedir (mm / inç); INSUNITS yalnız modeli ilgilendirir.
 import { pdfOptions, layoutLimitsOf, layoutLimitsIn } from './plotcalc.js';
-import { docPageSetups, normalizePageSetup, layoutUnitMm } from './pagesetup.js';
+import { docPageSetups, normalizePageSetup, layoutUnitMm, setupUnitMm } from './pagesetup.js';
 import { sheetForSize, paperById } from './papers.js';
 
 /** Sekmenin KAYITLI sayfa ayarı (layoutName null → Model); yoksa null */
@@ -52,7 +52,7 @@ export function layoutPage(doc, L, { over = {}, usePageSetup = true, base = {}, 
   const pd = doc.paperDoc(L), limits = layoutLimitsOf(L, pd), viewports = L.viewports || [];
   const stored = namedSetup(doc, named) || (usePageSetup ? storedPageSetup(doc, L.name) : null);
   if (stored) {
-    const setup = overrideSetup(layoutUnitMm(doc, L.name) === 1 ? { ...stored, units: 'mm' } : stored, over); // unutulmuş 72 = 0 kodu
+    const setup = overrideSetup(setupUnitMm(doc, L.name, stored) === 1 ? { ...stored, units: 'mm' } : stored, over); // unutulmuş 72 = 0 kodu; adlandırılmış ayarda kendi birimi geçerli (PLOT gibi)
     const P = pdfOptions(doc, setup, { layout: { name: L.name, limits, paperDoc: pd, viewports }, modelDoc: doc });
     return { doc: P.doc, opts: P.opts, setup, styleMissing: P.styleMissing, areaNote: P.note };
   }

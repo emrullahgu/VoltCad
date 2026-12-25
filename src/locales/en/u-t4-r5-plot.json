@@ -4,5 +4,7 @@
   "{n} resim okunamadı: çıktıda yerinde yalnız çerçevesi var": {
     "one": "{n} image could not be read: only its frame appears in the output",
     "other": "{n} images could not be read: only their frames appear in the output"
-  }
+  },
+  "Boş basılan sayfalar (çizilecek görünür nesne yok): {list}": "Pages plotted blank (no visible objects to plot): {list}",
+  "\"{n}\" adlı sayfa ayarı zaten var: başka bir ad verin.": "A page setup named \"{n}\" already exists: enter a different name."
 }
