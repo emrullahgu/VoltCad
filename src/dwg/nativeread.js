@@ -10,24 +10,24 @@ const hexOf = (v) => { if (v == null) return null; try { const s = (typeof v ===
 const TABLES = new Set(['BLOCK_RECORD', 'STYLE', 'LTYPE', 'LAYER', 'DIMSTYLE']);
 const ACIS = [['DWG_TYPE_3DSOLID', '3DSOLID'], ['DWG_TYPE_REGION', 'REGION'], ['DWG_TYPE_BODY', 'BODY']];
 /** libredwg-web'in hiç vermediği, ham DXF gövdesiyle taşınan türler */
-const RAW = new Set(['pface', 'mesh', 'tol', 'pdf', ...ACIS.map((a) => a[1])]);
+const RAW = new Set(['pface', 'mesh', 'tol', 'light', 'pdf', ...ACIS.map((a) => a[1])]);
 const MAX_ACIS = 64 * 1024 * 1024;
 
 /** @returns {{ents: Object, syms: Object, ml: Array, scales: Array, canno: string|null}} */
 export function readDwgNative(lib, ptr, T) {
-  const out = { ents: {}, syms: {}, ds: {}, ml: [], scales: [], canno: null, objTypes: [] };
+  const out = { ents: {}, syms: {}, ds: {}, ml: [], scales: [], canno: null, objTypes: [], entTypes: [] };
   const N = lib.dwg_get_num_objects(ptr) || 0;
   const TYPES = new Map([[T.DWG_TYPE_DIMENSION_LINEAR, 'lin'], [T.DWG_TYPE_DIMENSION_ALIGNED, 'ali'], [T.DWG_TYPE_DIMENSION_ANG2LN, 'an2'], [T.DWG_TYPE_DIMENSION_ANG3PT, 'an3'],
     [T.DWG_TYPE_DIMENSION_RADIUS, 'rad'], [T.DWG_TYPE_DIMENSION_DIAMETER, 'dia'], [T.DWG_TYPE_DIMENSION_ORDINATE, 'ord'], [T.DWG_TYPE_ARC_DIMENSION, 'arc'],
     [T.DWG_TYPE_LARGE_RADIAL_DIMENSION, 'jog'], [T.DWG_TYPE_LEADER, 'leader'], [T.DWG_TYPE_MLINE, 'mline'], [T.DWG_TYPE_MLINESTYLE, 'mlstyle'], [T.DWG_TYPE_SCALE, 'scale'], [T.DWG_TYPE_DICTIONARYVAR, 'dvar'],
     [T.DWG_TYPE_POLYLINE_PFACE, 'pface'], [T.DWG_TYPE_POLYLINE_MESH, 'mesh'], [T.DWG_TYPE_VERTEX_PFACE, 'v'], [T.DWG_TYPE_VERTEX_PFACE_FACE, 'vf'], [T.DWG_TYPE_VERTEX_MESH, 'v'],
-    [T.DWG_TYPE_TOLERANCE, 'tol'], [T.DWG_TYPE_PDFUNDERLAY, 'pdf'], [T.DWG_TYPE_PDFDEFINITION, 'pdfdef'], ...ACIS.map(([a, b]) => [T[a], b]), [T.DWG_TYPE_BLOCK_HEADER, 'BLOCK_RECORD'], [T.DWG_TYPE_STYLE, 'STYLE'], [T.DWG_TYPE_LTYPE, 'LTYPE'], [T.DWG_TYPE_LAYER, 'LAYER'], [T.DWG_TYPE_DIMSTYLE, 'DIMSTYLE']]);
+    [T.DWG_TYPE_TOLERANCE, 'tol'], [T.DWG_TYPE_LIGHT, 'light'], [T.DWG_TYPE_PDFUNDERLAY, 'pdf'], [T.DWG_TYPE_PDFDEFINITION, 'pdfdef'], ...ACIS.map(([a, b]) => [T[a], b]), [T.DWG_TYPE_BLOCK_HEADER, 'BLOCK_RECORD'], [T.DWG_TYPE_STYLE, 'STYLE'], [T.DWG_TYPE_LTYPE, 'LTYPE'], [T.DWG_TYPE_LAYER, 'LAYER'], [T.DWG_TYPE_DIMSTYLE, 'DIMSTYLE']]);
   TYPES.delete(undefined);
   const verts = new Map(); // ağ POLYLINE tutamacı → alt kayıtlar (dosya sırasıyla)
   for (let i = 0; i < N; i++) {
     let o = 0, k = null;
     try { o = lib.dwg_get_object(ptr, i); k = o ? TYPES.get(lib.dwg_object_get_fixedtype(o)) : null; } catch { k = null; }
-    try { if (o && lib.dwg_object_get_supertype(o) === 1) out.objTypes.push([hexOf(lib.dwg_object_get_handle_object(o).value), String(lib.dwg_object_get_dxfname(o) || '')]); } catch { /* sayılamadı */ } // kayıp raporu: OBJECTS türleri
+    try { if (o) (lib.dwg_object_get_supertype(o) === 1 ? out.objTypes : out.entTypes).push([hexOf(lib.dwg_object_get_handle_object(o).value), String(lib.dwg_object_get_dxfname(o) || '')]); } catch { /* sayılamadı */ } // kayıp raporu: OBJECTS ve varlık türleri
     if (!k) continue;
     try {
       const h = hexOf(lib.dwg_object_get_handle_object(o).value);
@@ -236,6 +236,19 @@ function rawRec(lib, g, k, tio) {
     const o = [[0, 'TOLERANCE'], [100, 'AcDbEntity'], [100, 'AcDbFcf'], [3, String(ds || 'Standard')]];
     pt(o, 10, p); o.push([1, txt.replace(/\r?\n/g, '^J')]); ext(o, g('extrusion')); pt(o, 11, x);
     return { t: 'TOLERANCE', raw: o };
+  }
+  if (k === 'light') { // dönüştürücü hiç vermez: ışık, DWG'den açılan çizimin DXF kaydında sessizce kayboluyordu
+    const p = g('position'), q = g('target'), name = g('name');
+    if (!p || !q || typeof name !== 'string') return null;
+    const col = g('light_color') || {}, deg = (f) => n2(+(Number(g(f) || 0) * R2D).toPrecision(12));
+    // DXF 90 (renk): yöntem baytı + değer; R2000 kaydında yalnız ACI sırası vardır
+    const rgb = col.rgb >>> 24 ? col.rgb | 0 : col.index === 256 ? 0xC0000000 | 0 : (0xC3000000 | (col.index & 255)) | 0;
+    const o = [[0, 'LIGHT'], [100, 'AcDbEntity'], [100, 'AcDbLight'], [90, String(Number(g('class_version')) || 1)], [1, name], [70, int(g('type'))], [290, int(g('status'))], [90, String(rgb)],
+      [291, int(g('plot_glyph'))], [40, n2(g('intensity'))]];
+    pt(o, 10, p); pt(o, 11, q);
+    o.push([72, int(g('attenuation_type'))], [292, int(g('use_attenuation_limits'))], [41, n2(g('attenuation_start_limit'))], [42, n2(g('attenuation_end_limit'))], [50, deg('hotspot_angle')], [51, deg('falloff_angle')],
+      [293, int(g('cast_shadows'))], [73, int(g('shadow_type'))], [91, int(g('shadow_map_size'))], [280, int(g('shadow_map_softness'))]);
+    return { t: 'LIGHT', raw: o };
   }
   // ACIS: sürüm 1 SAT metni, sürüm 2 (R2007+) SAB; veri AcDs bölümündeyse burada boştur (src/dwg/acds.js tamamlar)
   const p = Number(g('acis_data')) || 0, v = Number(g('version')), n = Number(g('sab_size')) || 0;

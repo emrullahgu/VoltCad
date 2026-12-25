@@ -639,7 +639,7 @@ export function applyPassthrough(db, doc, opts = {}) {
   const pass = db?.pass && typeof db.pass === 'object' && db.pass.ents ? db.pass : null;
   const touched = [];
   const nat = pass?.nat || db?.nat || null; // Ü2.10b
-  if (nat) doc._nat = { syms: nat.syms, ds: nat.ds || {}, ml: nat.ml, scales: nat.scales, canno: nat.canno, id: newUid(), ...(nat.sty && { sty: nat.sty }), ...(nat.lostObj && { lostObj: nat.lostObj }) };
+  if (nat) doc._nat = { syms: nat.syms, ds: nat.ds || {}, ml: nat.ml, scales: nat.scales, canno: nat.canno, id: newUid(), ...(nat.sty && { sty: nat.sty }), ...(nat.lostObj && { lostObj: nat.lostObj }), ...(nat.lostEnt && { lostEnt: nat.lostEnt }) };
   else delete doc._nat;
   { const L = nat && (db.layouts || []).filter((l) => l.br && l.br !== normH(pass?.ms) && !doc.layouts.some((d) => d.name === l.name) && !/^model$/i.test(l.name)).map((l) => l.name); if (L?.length) doc._nat.emptyLays = L; } // boş pafta: arayüzde görünmez
   const natCtx = nat && { nat, styles: new Map((db.dimstyles || []).filter((d) => d?.name).map((d) => [up(d.name), d])) };

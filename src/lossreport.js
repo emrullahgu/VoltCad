@@ -136,6 +136,7 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
   if (ts.unused) r.lost.TABLESTYLE = ts.unused;
   if (doc?.proxyLoss?.ent) r.lost.ACAD_PROXY_ENTITY = (r.lost.ACAD_PROXY_ENTITY || 0) + doc.proxyLoss.ent; // Ü2.7: DWG'den hiç okunamayanlar
   if (doc?.proxyLoss?.obj) r.lost.ACAD_PROXY_OBJECT = doc.proxyLoss.obj;
+  for (const [k, n] of Object.entries(doc?._nat?.lostEnt || {})) r.lost[k] = (r.lost[k] || 0) + n; // DWG'de var, okunamadı: adıyla bildirilir
   if (proxyBlock) { // R2000 DWG: proxy nesneleri (sözlüklerdeki, varlığa bağlı) yazılmaz
     const seen = new Set(), add = (objs) => { for (const [h, rec] of Object.entries(objs || {})) if (/^ACAD_PROXY_OBJECT$/i.test(String(rec?.[0]?.[1]).trim())) seen.add(h); };
     add(doc?._passNod?.objs); for (const e of allEntities(doc)) { add(e._pass?.objs); add(e._pass?.own?.objs); }
