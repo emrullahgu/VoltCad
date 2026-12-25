@@ -87,7 +87,7 @@ girilmemişse RT = 0, Pk tutarsızsa (RT > ZT) RT = ZT alınır ve bilgi bulgusu
 
 ### Yükler
 
-- Güç: devre gücü (çizimde yük sembolü varsa ΣGUC, yoksa cetvel P); motorlarda Pel = P/η (`panel.js electricalP`).
+- Güç: devre gücü (çizimde yük sembolü varsa ΣGUC, yoksa cetvel P; ikisi farklıysa büyüğü ve bir uyarı); motorlarda Pel = P/η (`panel.js electricalP`).
   Q = P·tan φ (endüktif).
 - Bağlantı: 1F devre faz-nötr (L1/L2/L3; faz atanmamışsa L1 kabulü ve bilgi bulgusu), 3F devre **üçgen eşdeğeri**
   (faz çiftleri başına S/3; nötr akımı çekmez, dengesiz gerilimde ΣI = 0 korunur).

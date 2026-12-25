@@ -14,7 +14,7 @@ import {
   getApi, loadFlowResult, getShortCircuit,
 } from '../ext-api.js';
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
-import { buildNetGraph } from '../netgraph.js';
+import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js';
 import { buildNetModel, normalizeNet, EARTHING } from '../net/model.js';
 import { analyze, modesOf } from '../net/opmodes.js';
 import { VIEW_KINDS, VIEW_KEYS, PAGE_MARK_RE, pageKey, pageKeyLegacy } from '../net/views.js';
@@ -209,11 +209,12 @@ export function currentDocBundle() {
   const H = getHost();
   const P = H.project();
   const M = currentNetModel();
+  const list = withLargerPower(P.list, powerMismatches(M.G)); // cetvel / çizim güç farkında büyük güç
   let sc = null;
   try { sc = getShortCircuit() || null; } catch { sc = null; }
   let panelRes = null;
-  try { panelRes = computeProject(P.list, P.source); } catch { panelRes = null; }
-  const resolver = deviceResolver(P, { catalog, overrides: P.ext?.faultsim?.devices || null });
+  try { panelRes = computeProject(list, P.source); } catch { panelRes = null; }
+  const resolver = deviceResolver({ ...P, list }, { catalog, overrides: P.ext?.faultsim?.devices || null });
   let pairs = null;
   // seçicilik çiftleri projenin OLDUĞU GİBİ hâlinden (BOYUTLANDIR çalışma kopyası değil): cihaz anma akımları pano cetveliyle aynı
   try { pairs = panelRes ? selectivitySummary(P.list, panelRes, sc, [], { catalog }) : null; } catch { pairs = null; }

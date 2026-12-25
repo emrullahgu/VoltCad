@@ -512,7 +512,7 @@ export function scCsv(M, R = scAnalyze(M)) {
   for (const b of R.buses) {
     if (!b.energizedIn.length) { rows.push([b.name, '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', tOut('hiçbir modda enerjili değil')]); continue; }
     const a = b.atMax, n = b.atMin;
-    rows.push([b.name, a?.sys || '', noSrc(b.infinite, b.Ik3max), kA(b.ipmax), nf(a?.kappa, 3), kA(b.Ibmax), kA(b.Ithmax), kA(b.Ik2max), kA(b.Ik1max), kA(b.Ik3min), kA(b.Ik2min), kA(b.Ik1min), mohm(a?.Z1, 'R'), mohm(a?.Z1, 'X'), nf(n?.Zloop == null ? null : n.Zloop * 1000, 3), mn(b.Ik3maxMode), mn(b.Ik1minMode ?? b.Ik3minMode), b.infinite ? `${tOut('kaynak verisi yok')} (${mn(b.Ik3maxMode)}) — ${tOut('kontrol edilemedi')}` : n?.ik1Reason || '']);
+    rows.push([b.name, a?.sys || '', noSrc(b.infinite, b.Ik3max), kA(b.ipmax), nf(a?.kappa, 3), kA(b.Ibmax), kA(b.Ithmax), kA(b.Ik2max), kA(b.Ik1max), kA(b.Ik3min), kA(b.Ik2min), kA(b.Ik1min), mohm(a?.Z1, 'R'), mohm(a?.Z1, 'X'), nf(n?.Zloop == null ? null : n.Zloop * 1000, 3), mn(b.Ik3maxMode), mn(b.Ik1minMode ?? b.Ik3minMode), b.infinite ? `${tOut('kaynak verisi yok')} (${mn(b.Ik3maxMode)}) — ${tOut('kontrol edilemedi')}` : [b.noSource || b.mvOnly ? tOut('üst sınır (kaynak verisi yok)') : '', n?.ik1Reason || ''].filter(Boolean).join(' · ')]);
   }
   rows.push([], [tOut('DEVRELER (cihaz yeri: şalter = bara; uç = kablo sonu)')], [tOut('Devre'), tOut('Açıklama'), tOut('Pano'), tOut('Faz'), tOut('Kablo'), 'L m', 'S mm²', tOut('Şalterde I"k3 max kA'), tOut('Şalterde ip kA'), tOut('Şalterde I"k1 max kA'), tOut('Uçta I"k3 min kA'), tOut('Uçta I"k2 min kA'), tOut('Uçta I"k1 min kA'), tOut('Uçta Zloop mΩ'), tOut('Belirleyici mod (min)')]);
   for (const c of R.circuits) {

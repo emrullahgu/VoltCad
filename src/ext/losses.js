@@ -1,6 +1,7 @@
 // Kayıp / enerji verimliliği raporu (KAYIPRAPOR), trafo seçimi, TOC/PEI karşılaştırması ve temel jeneratör boyutlandırması.
 // Hesap mantığı DOM'suzdur: src/losses.js (kayıplar, yıllık enerji) ve src/net/sources.js (seçim, TOC, PEI, jeneratör).
 // Durum proje kapsamlı eklenti verisinde (project.ext.losses → .vcad) saklanır. Belge: docs/features/losses.md
+import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js';
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, getHost, lossLoadSource } from '../ext-api.js';
 import { networkLosses, fillDefaults, lossCsv, DEFAULTS, REFS, HOURS_YEAR, transformerEfficiency } from '../losses.js';
 import { selectTransformer, compareAlternatives, capitalization, parseTierCsv, tierCheck, pei, sizeGenerator, SAMPLE_TIER_CSV, START_METHODS, REFS as SREFS } from '../net/sources.js';
@@ -36,18 +37,24 @@ function busbarsFromThermal(P) {
   return out;
 }
 
+/** Pano listesi, cetvel / çizim güç farkında büyük güçle (fark yoksa aynı liste) */
+function largerList(list) {
+  const d = getHost()?.modelDoc || getHost()?.doc;
+  if (!d || typeof d.items !== 'object') return list;
+  try { return withLargerPower(list, powerMismatches(buildNetGraph(d, { list }))); } catch { return list; }
+}
 /**
  * Tüm hesap (test edilebilir): {res, net, sel, cmp, tiers, gen, src}
  * @param {object} ctx isteğe bağlı {list, res, source, st}
  */
 export function computeAll(ctx = {}) {
   const P = project();
-  const list = ctx.list || P.list || [];
+  const list0 = ctx.list || P.list || [], list = largerList(list0);
   const source = ctx.source !== undefined ? ctx.source : P.source;
   const st = fillDefaults(ctx.st || lossState());
-  let res = ctx.res || null;
+  let res = list === list0 ? ctx.res || null : null;
   if (!res) { try { res = computeProject(list, source); } catch { res = new Map(); } }
-  const lsrc = lossLoadSource({ list, res, source });
+  const lsrc = lossLoadSource({ list: list0, res, source });
   const net = networkLosses(list, res, st, { source, currentOf: lsrc?.currentOf, transformerKVA: lsrc?.transformerKVA, busbars: busbarsFromThermal(P) });
   // currentLabel → rapor (çıktı dili), currentLabelUi → diyalog (arayüz dili); not (lsrc.note) bir ileti kimliğidir
   if (lsrc?.label) { net.currentLabel = lsrc.label + (lsrc.note ? tOut(lsrc.note) : ''); net.currentLabelUi = lsrc.label + (lsrc.note ? t(lsrc.note) : ''); }

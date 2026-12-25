@@ -42,6 +42,8 @@ import { newTccDevice, normalizeTccDevice, tripModel, tccFromLegacy, tccFromCata
 import { isMccbRow, rowIi, rowDeviceLow } from '../selectivity.js';
 import { i2tAt, ggConventional } from '../tcc/fuse.js';
 import { kValue } from '../tcc/overlays.js';
+import { powerMismatchText, withLargerPower } from '../netgraph.js';
+import { vfdOfRow } from './model.js';
 import { evaluatePair, pairText } from '../tcc/coord.js';
 import { annexE2009, annexE2024 } from '../harmonics.js';
 import { disconnectTime, isFinalCircuit, earthingResolver, PROT_CLAUSE } from './protection.js';
@@ -246,12 +248,15 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const three = row.phase === '3F';
   const U0 = pos(pn.U1) ?? 230;
   const U = three ? (pos(pn.U) ?? 400) : U0;
-  const ibExt = typeof opts.ib === 'function' ? pos(opts.ib(pn, row)) : null;
+  let ibExt = typeof opts.ib === 'function' ? pos(opts.ib(pn, row)) : null;
+  // cetvel ile çizim farklıysa yük akışı değeri, büyük güçle bulunan cetvel akımının altına inemez
+  if (ibExt != null && opts.differ?.has(`${pn.name}/${row.no}`)) ibExt = Math.max(ibExt, num(row.I, 0), num(row.Imax, 0));
   const Ib = ibExt ?? Math.max(num(row.I, 0), num(row.Imax, 0)); // tali pano beslemesinde en yüklü faz
   const Ivd = ibExt ?? num(row.I, 0); // %e dengeli yük akımıyla (panel.js ile aynı)
   const userIn = pos(target.In);
   // eksik güç ya da cos φ: Ib yalnız alt sınırdır, otomatik In seçilemez (panel.js missing)
-  const miss = ibExt != null ? [] : (row.missing || []).filter((k) => !['lim', 'x', 'Spe', 'IDN', 'bwX'].includes(k));
+  // yük akışı da aynı eksik girdiyi varsayılanla doldurur: Ib yine alt sınırdır (sürücülü yükte cos φ yerine giriş PF kullanılır)
+  const miss = (row.missing || []).filter((k) => !['lim', 'x', 'Spe', 'IDN', 'bwX'].includes(k) && !(k === 'cos' && ibExt != null && vfdOfRow(row)));
   const zMiss = (row.missing || []).filter((k) => k === 'x' || k === 'Spe'); // empedans girdisi geçersiz: ölçüt 2–4 denetlenemez
   let In = row.virtual ? (pos(row.In) ?? pos(row.InUsed)) : (userIn ?? (miss.length ? null : nextRating(Ib)));
   let inChanged = false;
@@ -289,16 +294,19 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   // harmonik (3F4T)
   const thd3 = pos(target.thd3) ?? (typeof opts.thd === 'function' ? pos(opts.thd(pn, row)) : null) ?? 0;
   const harmMiss = three && !row.spare && !pos(target.thd3) ? opts.thd?.missing?.(pn, row) || [] : []; // HARMONIK'te eksik satır
-  let annex = null;
-  if (three && thd3 > 0 && Ib > 0) {
+  const annexOf = (h3) => {
+    if (!(three && h3 > 0 && Ib > 0)) return null;
     if (st.annexE === '2024') {
-      const a = annexE2024(Ib, (Ib * thd3) / 100);
-      annex = a ? (a.outOfTable ? { outOfTable: true, x: a.x, edition: '2024' } : { edition: '2024', basis: 'phase', k: a.kEq, Ibase: Ib, Isize: a.IzEq, x: a.x, IN: 3 * (Ib * thd3) / 100 }) : null;
-    } else {
-      const a = annexE2009(Ib, (Ib * thd3) / 100);
-      annex = a ? { edition: '2009', basis: a.basis, k: a.k, Ibase: a.basis === 'phase' ? Ib : a.IN, Isize: a.Isize, x: a.h3, IN: a.IN } : null;
+      const a = annexE2024(Ib, (Ib * h3) / 100);
+      return a ? (a.outOfTable ? { outOfTable: true, x: a.x, edition: '2024' } : { edition: '2024', basis: 'phase', k: a.kEq, Ibase: Ib, Isize: a.IzEq, x: a.x, IN: 3 * (Ib * h3) / 100 }) : null;
     }
-  }
+    const a = annexE2009(Ib, (Ib * h3) / 100);
+    return a ? { edition: '2009', basis: a.basis, k: a.k, Ibase: a.basis === 'phase' ? Ib : a.IN, Isize: a.Isize, x: a.h3, IN: a.IN } : null;
+  };
+  const annex = annexOf(thd3);
+  // HARMONIK'te hiçbir devreye bağlanamayan satırlar: bu devrenin olabilirler; Ö1 en kötüsüyle de sağlanıyorsa etkisizdir
+  const harmFree = three && !row.spare && !pos(target.thd3) ? (opts.thd?.unassigned || []).filter((x) => x.THDi3n > 0) : [];
+  const thdFree = harmFree.length ? Math.max(thd3, ...harmFree.map((x) => x.THDi3n)) : 0, annexFree = annexOf(thdFree);
   // gerilim düşümü sınırları
   let lim = num(row.lim), limT = num(row.limT);
   if (st.normProfile === 'IEC') {
@@ -312,7 +320,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   return {
     pn, res, row, target, devRow, three, loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibFrom: ibExt != null ? t('yük akışı') : t('pano cetveli'), ibSrc: ibExt != null ? 'lf' : 'panel', In, inChanged, userIn, dev, model, i2,
     mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !row.busway && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve) && !isMccbRow(devRow), noIi: isMccbRow(devRow) && !devRow.tcc && given(devRow.Ii) && rowIi(devRow) == null, noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, zeNote, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: !!B || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
-    loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, IkLowStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, harmMiss, annex, lim, limT, cumBase, st, list,
+    loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, IkLowStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, harmMiss, harmFree, thdFree, annexFree, annex, lim, limT, cumBase, st, list,
     ltStart: (IkmaxStart || IkLowStart) && model?.ok ? { ...letThrough(model, devRow, IkmaxStart || IkLowStart, { fallback: st.i2tFallback }), Ik: IkmaxStart || IkLowStart } : null,
   };
 }
@@ -345,7 +353,7 @@ function peFor(X, S, n) {
 function nFor(X, S) {
   if (!X.three) return S;
   const lim = X.mat === 'Al' ? 25 : 16;
-  if (!X.st.allowReducedN || S <= lim + 1e-9 || X.thd3 > 15 + 1e-9 || X.harmMiss.length) return S;
+  if (!X.st.allowReducedN || S <= lim + 1e-9 || X.thd3 > 15 + 1e-9 || X.thdFree > 15 + 1e-9 || X.harmMiss.length) return S;
   return Math.min(S, stdCeil(Math.max(lim, S / 2)) ?? S);
 }
 const missLine = (X) => t('Girdi eksik ({list}) — denetlenemedi', { list: X.miss.map((k) => ({ P: 'P', cos: 'cos φ', load: t('tali pano yükü'), U: 'U' }[k] || k)).join(', ') });
@@ -393,6 +401,13 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     if (X.harmMiss.length) {
       if (c1.status === 'ok') c1.status = 'unchecked';
       hot(c1, t('HARMONIK penceresinde eksik satır var ({list}): harmonik yük tam bilinmiyor, Iz yalnız üst sınırdır — denetlenemedi', { list: X.harmMiss.join(', ') }));
+    }
+    if (c1.status === 'ok' && X.annexFree) {
+      const a = X.annexFree, Izh = a.outOfTable ? 0 : iz.IzTot * Math.min(1, X.Ib / a.Isize);
+      if (a.outOfTable || a.Isize > iz.IzTot + 1e-9 || X.In > Izh + 1e-9 || (X.i2?.I2 != null && X.i2.I2 > 1.45 * Izh * (1 + 1e-9))) {
+        c1.status = 'unchecked';
+        hot(c1, t('HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi3 = %{thd3} ile Ö1 sağlanmaz — denetlenemedi. Satırın adını "pano/devre no" biçiminde yazın (ör. {example})', { list: X.harmFree.map((x) => x.label).join(', '), thd3: nf(X.thdFree, 1), example: `${X.pn.name}/${X.row.no}` }));
+      }
     }
     c1.cableOk = okB && okC && okD;
   }
@@ -522,10 +537,12 @@ export function dimensionRow(args) {
   const SpeCur = pos(target.Spe) ?? Scur;
   const from = { S: Scur, n: nCur, Spe: SpeCur, SN: pos(target.SN) ?? Scur };
   const notes = X.zeNote ? [X.zeNote] : [];
+  const diff = args.opts?.differ?.get(`${X.pn.name}/${row.no}`) || null;
+  if (diff) notes.push(powerMismatchText(diff));
   const locked = !!target.sizeLock;
   const izProbe = izOf(X.pn, row, Scur, nCur, X.loaded, target);
   // eksik yükle kesit seçilmez; hat boyu ya da gruplama katsayısı bilinmiyorken kesit küçültülmez
-  const unkInput = X.miss.length > 0 || (!st.onlyIncrease && (X.noL || X.zMiss.length > 0 || X.harmMiss.length > 0 || !!izProbe.izUnk));
+  const unkInput = X.miss.length > 0 || (!st.onlyIncrease && (X.noL || X.zMiss.length > 0 || X.harmMiss.length > 0 || X.harmFree.length > 0 || !!izProbe.izUnk));
   const evalOnly = locked || izProbe.manual || args.checkOnly || unkInput;
   if (unkInput && !args.checkOnly) notes.push(t('Eksik girdi nedeniyle kesit değiştirilmedi — yalnız denetlendi'));
   if (izProbe.manual) notes.push(t('Iz tablosu kullanılmıyor ({why}) — yalnız denetlendi', { why: izProbe.why }));
@@ -628,6 +645,7 @@ export function scopePanels(list, st) {
   if (all.includes(st.panel)) add(st.panel);
   return out;
 }
+const exampleCircuit = (list) => { const p = list.find((x) => x.circuits?.length); return p ? `${p.name}/${p.circuits[0].no}` : 'ADP/1'; };
 const scBusIndex = (sc) => { const m = new Map(); for (const b of sc?.buses || []) m.set(b.id, b); return m; };
 const keyOf = (pano, index) => `${pano}\u0000${index}`;
 /** Satırın hedef nesnesi (devre satırı ya da tali panonun besleme kaydı) */
@@ -649,16 +667,27 @@ function applyTo(target, r, three) {
 /**
  * Proje boyutlandırması (yinelemeli). Girdi değişmez; sonuç uygulanacak değişiklikleri taşır (applyDimension).
  * @param {{list, source}} project
- * @param {{settings?, net?, sc?: (project) => scAnalyze sonucu | null, ib?: (pn, row) => A, thd?: (pn, row) => %, catalog?: (id) => kayıt,
+ * @param {{settings?, net?, power?: powerMismatches(graf) (cetvel / çizim güç farkları), sc?: (project) => scAnalyze sonucu | null, ib?: (pn, row) => A, thd?: (pn, row) => %, catalog?: (id) => kayıt,
  *          checkOnly?: boolean}} opts
  * @returns {{settings, rows, changes, iterations, converged, selectivity, issues, work, counts}}
  */
 export function dimensionProject(project, opts = {}) {
   const st = normalizeDimSettings(opts.settings);
   const source = project?.source ?? null;
-  const work = structuredClone(Array.isArray(project?.list) ? project.list : []);
+  // cetvel ile çizimdeki güç farklıysa hesap büyük güçle yapılır (devre, besleme, ana şalter, Σ%e, üst panolar); P projeye yazılmaz
+  const power = opts.power || [];
+  const work = structuredClone(withLargerPower(Array.isArray(project?.list) ? project.list : [], power));
   const issues = [];
   const scope = scopePanels(work, st);
+  const differ = new Map(); // "pano/devre" ya da "üst/→pano" → o satırın akımını etkileyen farklar
+  for (const m of power) {
+    const add = (k) => differ.set(k, [...(differ.get(k) || []), m]);
+    add(m.ck);
+    for (let p = work.find((x) => x.name === m.pano), g = 0; p?.parent && g < 50; g++) { add(`${p.parent}/→${p.name}`); p = work.find((x) => x.name === p.parent); }
+  }
+  if (power.length) { issues.push({ code: 'powerMismatch', severity: 'warn', text: powerMismatchText(power) }); opts = { ...opts, differ }; }
+  const free = opts.thd?.unassigned || [];
+  if (free.length) issues.push({ code: 'harmUnassigned', severity: 'unchecked', text: t('HARMONIK satırı hiçbir devreye bağlanamadı: {list} — satırın adını "pano/devre no" biçiminde yazın (ör. {example})', { list: free.map((x) => x.label).join(', '), example: exampleCircuit(work) }) });
   const sysOf = earthingResolver({ list: work }, opts.net ?? null);
   const orig = new Map();
   for (const p of work) {
@@ -783,9 +812,9 @@ export function applyDimension(project, R, { panels = null } = {}) {
  * panel.js sizeCircuits yerine geçen işlev (setSizingEngine ile bağlanır). Dönüş biçimi aynı: [{no, from, to}].
  * to: tek kablo ise kesit (sayı), paralelde "n×S" dizgisi.
  */
-export function sizePanelCircuits(pn, onlyIncrease = true, { project = null, settings = null, sc = null, ib = null, thd = null, catalog = null, net = null } = {}) {
+export function sizePanelCircuits(pn, onlyIncrease = true, { project = null, settings = null, sc = null, ib = null, thd = null, catalog = null, net = null, power = null } = {}) {
   const proj = project?.list?.includes(pn) ? project : { list: [pn], source: project?.source ?? null };
-  const R = dimensionProject(proj, { settings: { ...(settings || {}), scope: 'panel', panel: pn.name, onlyIncrease }, sc, ib, thd, catalog, net });
+  const R = dimensionProject(proj, { settings: { ...(settings || {}), scope: 'panel', panel: pn.name, onlyIncrease }, sc, ib, thd, catalog, net, power });
   const done = applyDimension(proj, R, { panels: [pn.name] });
   return done.map((d) => ({ no: d.no, from: d.from.n > 1 ? `${d.from.n}×${d.from.S}` : d.from.S, to: d.to.n > 1 ? `${d.to.n}×${d.to.S}` : d.to.S }));
 }
@@ -825,7 +854,7 @@ export function summaryText(R, out = false) {
 
 /**
  * Kural paketi "dimension": mevcut kesitlerle (boyutlandırmadan) dört ölçüt denetimi → DIM.C1…C4 bulguları.
- * get(ctx): {project?, settings?, net?, sc?, ib?, thd?, catalog?}
+ * get(ctx): {project?, settings?, net?, sc?, ib?, thd?, catalog?, power?}
  */
 export function dimensionPack(get = null) {
   const SEV = { c1: 'dimfail', c2: 'dimfail', c3: 'error', c4: 'dimfail' };
@@ -835,12 +864,12 @@ export function dimensionPack(get = null) {
     rules: [{
       code: 'DIM', scope: 'project', severity: 'dimfail', clause: 'IEC 60364-4-41 / 4-43 / 5-52',
       title: t('Boyutlandırma ölçütleri (mevcut kesitlerle)'),
-      codes: ['DIM.C1', 'DIM.C2', 'DIM.C3', 'DIM.C4', 'DIM.UNK'],
+      codes: ['DIM.C1', 'DIM.C2', 'DIM.C3', 'DIM.C4', 'DIM.HARM', 'DIM.UNK'],
       check: (t, ctx) => {
         const g = typeof get === 'function' ? (get(ctx) || {}) : {};
         const project = g.project || ctx.project;
         if (!project?.list?.length) return null;
-        const R = dimensionProject(project, { settings: { ...(g.settings || {}), scope: 'all' }, sc: g.sc, ib: g.ib, thd: g.thd, catalog: g.catalog, net: g.net !== undefined ? g.net : ctx.doc?.net ?? null, checkOnly: true });
+        const R = dimensionProject(project, { settings: { ...(g.settings || {}), scope: 'all' }, sc: g.sc, ib: g.ib, thd: g.thd, power: g.power, catalog: g.catalog, net: g.net !== undefined ? g.net : ctx.doc?.net ?? null, checkOnly: true });
         const out = [];
         for (const r of R.rows) {
           for (const k of ['c1', 'c2', 'c3', 'c4']) {
@@ -855,6 +884,8 @@ export function dimensionPack(get = null) {
             });
           }
         }
+        const free = R.issues.find((i) => i.code === 'harmUnassigned');
+        if (free) out.push({ code: 'DIM.HARM', severity: 'unchecked', message: free.text, clause: DIM_CLAUSE.annexE, fix: i18n.t('HARMONIK penceresinde satırın adını düzeltin'), fixCmd: 'HARMONIK', refs: { uids: [], panel: null, circuit: null, ents: [] }, key: 'harm' });
         // denetlenemeyen ölçütler tek bulguda: kural sessizce "uygun" görünmesin (nedenler satır ayrıntısında)
         const unk = R.rows.filter((r) => r.ok && r.status === 'unchecked');
         if (unk.length) out.push({ code: 'DIM.UNK', severity: 'unchecked', message: i18n.t('{n} satırda denetlenemeyen ölçüt var (eksik girdi ya da cihaz verisi): {list}', { n: unk.length, list: unk.slice(0, 8).map((r) => `${r.pano}/${r.no}`).join(', ') + (unk.length > 8 ? ' …' : '') }),

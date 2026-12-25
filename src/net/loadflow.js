@@ -27,6 +27,7 @@ import { affectedNodes, buswayXUnknown, cableUnknown, connectedNodes } from './e
 import * as X from './cmatrix.js';
 import { topology, NORMAL_MODE, modesOf } from './opmodes.js';
 import { resolveBus } from './model.js';
+import { powerMismatchText } from '../netgraph.js';
 import { electricalP, isSpare, kindOf, rowLimits } from '../panel.js';
 import { cosGiven } from '../verdict.js';
 import { requiredQc, stepPlan, resonance, tanOf } from '../compensation.js';
@@ -580,7 +581,7 @@ export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null
     branches.push({ id: bid, a: b.a, b: b.b, Z: z.Z, Zn: z.Zn, name: label, kind: b.kind, meta: { cable: b.busway ? t('{name} (bara kanalı)', { name: b.busway.name }) : cab?.cable || '', L: z.L ?? null, S: z.S ?? null, SN: z.SN ?? null, n: z.n ?? 1, mat: z.mat || '', R20: z.R20 ?? null, Xkm: z.Xkm ?? null, src: z.src || '', Rcut: z.Rcut ?? null, three, panel: pn?.name || null } });
   }
   // yükler (gücü / cos φ'si girilmemiş yük 0 kW ya da varsayılan cos φ ile girer: akımlar kesin değildir)
-  const gaps = [];
+  const gaps = [], differ = [];
   for (const n of M.nodes.values()) {
     if (n.kind !== 'load') continue;
     const pn = byName.get(n.pano);
@@ -591,6 +592,7 @@ export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null
       if (g.length) gaps.push({ id: n.id, label: `${n.name} ${g.join(', ')}` });
     }
     const Pel = electricalP({ ...row, P: n.P }, kind).Pel;
+    if (n.powerMismatch && T.energized.has(n.id)) differ.push({ id: n.id, ck: n.name, ...n.powerMismatch });
     const cos = Math.min(1, Math.max(0.05, num(row.cos, n.cos) ?? 0.9));
     let conn = n.phase === '3F' ? '3F' : PHASES.includes(n.phase) ? n.phase : null;
     if (!conn) { conn = 'L1'; if (T.energized.has(n.id) && Pel > 0) issue('phaseAssumed', 'info', t('{name}: faz atanmamış — L1 kabul edildi', { name: n.name }), [n.id]); }
@@ -600,11 +602,12 @@ export function buildLfNetwork(M, T, st = normalizeLfSettings(), { lookup = null
     const lim = pn ? rowLimits({ ...pn, supply: supplyOf(byName, pn) }, row) : null;
     // d3c/vfdload: sürücülü (VFD) yükte şebeke tarafı Q = P·tan(acos PF_giriş) (motor cos φ'si değil); meta.vfd yalnız VFD yükünde
     const qcos = n.vfd ? Math.min(1, Math.max(0.05, n.vfd.pfIn)) : cos;
-    loads.push({ id: n.id, node: n.id, conn, P: Pel, Q: Pel * tanOf(qcos), model, Unom, meta: { name: n.name, desc: n.desc, pano: n.pano, devre: n.devre, kind, cos, limT: lim?.limT ?? null, lim: lim?.lim ?? null, ...(n.vfd ? { vfd: { ...n.vfd } } : {}) } });
+    loads.push({ id: n.id, node: n.id, conn, P: Pel, Q: Pel * tanOf(qcos), model, Unom, meta: { name: n.name, desc: n.desc, pano: n.pano, devre: n.devre, kind, cos, ...(n.Plow != null ? { low: n.P > 0 ? n.Plow / n.P : 1 } : {}), limT: lim?.limT ?? null, lim: lim?.lim ?? null, ...(n.vfd ? { vfd: { ...n.vfd } } : {}) } });
   }
   for (const e of extraLoads) loads.push(e);
   for (const n of nodes) info.set(n.id, n);
   const missing = affectedNodes(unknown, branches, sources.map((s) => s.id));
+  if (differ.length) issue('powerMismatch', 'warn', powerMismatchText(differ), differ.map((d) => d.id));
   if (gaps.length) {
     const list = gaps.slice(0, 5).map((g) => g.label);
     if (gaps.length > 5) list.push(`+${gaps.length - 5}`);

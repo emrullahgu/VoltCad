@@ -28,6 +28,7 @@ PCC / bara için kararlı durum harmonik hesabı: yük spektrumlarının toplanm
 - Yükler ideal akım kaynağıdır; yük sönümü, kablo empedansı, arka plan gerilim bozulması ve ara harmonikler yoktur. Kondansatör kolu direnci ihmal; Qc devredeki kademelerin Un'deki toplam gücüdür.
 - IEEE 519 sınırları PCC'de ölçümle (istatistiksel) değerlendirilir; bu araç tahmin yapar. Akım tablosu yalnız 120 V – 69 kV, gerilim tablosu ≤ 69 kV kodludur. Isc/IL sınırlarında 20/50/100 üst sınıfa, 1000 "100 – 1000" sınıfına alınır (kabul). IL boşsa IL = I1 (proje kabulü, uyarı verilir).
 - Rezonans yakınlık uyarısı ±%10 (kabul, kompanzasyon modülüyle aynı). PEC-R/PLL-R üretici verisidir; PLL-R boşsa 1 + PEC-R alınır (kabul). Ek E ara değerlerinde bir üst satır (güvenli taraf); THDi3n > %50 tablo dışı.
+- BOYUTLANDIR satırı adıyla devreye bağlar: adı `pano/devre no` biçiminde yazın (ör. `ADP/1`). Açıklaması bu adla birebir aynı olan tek bir devre varsa o da tanınır; bağlanamayan satır BOYUTLANDIR sonucunda yazılır.
 - Boş spektrum tablosu "harmonik yok" sayılmaz: hesap durur, BOYUTLANDIR ilgili devreyi "denetlenemedi" gösterir. Yük harmonik üretmiyorsa h = 3 için 0 yazın.
 - Girdi denetimi: boş isteğe bağlı alan "girilmedi" sayılır; dolu ama okunamayan ya da negatif değer (S"kQ, R/X, Qc, p, IL, f, PEC-R, PLL-R, spektrum yüzdeleri), 0–1 dışındaki cos φ ve 1'den küçük adet hesabı durdurur ve nedeni yazılır.
 - Türk mevzuatına (EİTY, EKATY) özel harmonik sınırı kodlanmamıştır; dağıtım şirketi bağlantı şartlarıyla ayrıca karşılaştırın.
