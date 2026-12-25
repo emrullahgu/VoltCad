@@ -1,0 +1,5 @@
+{
+  "KOLON ŞEMASI — Sol üst köşeyi seçin": "RISER DIAGRAM — Pick the upper-left corner",
+  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet. Bu cihazlar pano cetvelinden sayılır.": "Symbols in the single-line diagram were not counted as material: {n}. These devices are counted from the panel schedule.",
+  "DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.": "WARNING: it could not be determined whether {n} symbols on the single-line layer belong to a diagram drawn by the program; they were counted in the take-off. Check for double counting with the panel rows."
+}

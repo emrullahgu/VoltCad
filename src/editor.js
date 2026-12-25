@@ -1739,10 +1739,14 @@ const TOOLS = {
     },
   }),
 
-  panelplace: (ed) => ({
-    prompt: t('TEK HAT ŞEMASI — Sol üst köşeyi seçin'),
-    onPoint(p) { ed.app.placePanel?.(p); ed.finishTool(); },
-  }),
+  panelplace: (ed) => {
+    const mode = ed.app.panelPlaceMode; // kip araçta kalır: Esc ya da yarıda bırakma sonraki yerleştirmeyi etkilemez
+    ed.app.panelPlaceMode = null;
+    return {
+      prompt: mode === 'riser' ? t('KOLON ŞEMASI — Sol üst köşeyi seçin') : mode === 'boq' ? t('TABLO — Sol üst köşe') : t('TEK HAT ŞEMASI — Sol üst köşeyi seçin'),
+      onPoint(p) { ed.app.placePanel?.(p, mode); ed.finishTool(); },
+    };
+  },
 
   areapick: (ed) => {
     let total = 0, n = 0;

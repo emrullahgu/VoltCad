@@ -21,7 +21,7 @@ const fmt = (...a) => H().fmt(...a);
 const toast = (...a) => H().toast(...a);
 const show = (el, ...kids) => { el.replaceChildren(...kids); isolateLtr(el); };
 const selBox = () => H().app.selBox();
-const proxy = (get) => new Proxy({}, { get: (_t, k) => { const o = get(); const v = o[k]; return typeof v === 'function' ? v.bind(o) : v; } });
+const proxy = (get) => new Proxy({}, { get: (_t, k) => { const o = get(); const v = o[k]; return typeof v === 'function' ? v.bind(o) : v; }, set: (_t, k, v) => { get()[k] = v; return true; } }); // yazma da asıl nesneye gider
 const editor = proxy(() => H().editor);
 const app = proxy(() => H().app);
 const doc = proxy(() => H().modelDoc);

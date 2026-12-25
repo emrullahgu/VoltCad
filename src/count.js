@@ -98,7 +98,7 @@ export function normalizeOptions(o = {}) {
   return {
     _norm: true, scope, ids: scope === 'ids' ? [...o.ids] : null, window: w, polygon: scope === 'polygon' ? polygon : null,
     nested: o.nested !== false, states: o.states !== false, byLayer: !!o.byLayer, attrs: [...new Set(attrs)],
-    names: o.names ? new Set([].concat(o.names)) : null,
+    names: o.names ? new Set([].concat(o.names)) : null, skip: typeof o.skip === 'function' ? o.skip : null,
     duplicates: o.duplicates !== false, exploded: o.exploded !== false, tol: +o.tol > 0 ? +o.tol : null,
   };
 }
@@ -143,7 +143,8 @@ export function collectInstances(doc, opts = {}, tol = 0) {
   const o = opts._norm ? opts : normalizeOptions(opts);
   const instances = [], missing = new Map();
   const ids = o.ids || doc.order;
-  const walk = (e, parentM, id, depth, parentLayer, stack, wParent) => {
+  const walk = (e, parentM, id, depth, parentLayer, stack, wParent, box = null) => {
+    if (o.skip?.(e, box)) return; // MALIYET: tek hat şemasının sembolleri (src/diagsym.js); box: içinde durduğu bloğun nesneleri
     const name = e.name;
     const blk = doc.blocks.get(name);
     if (blk?._countTable || stack.includes(name)) return; // döngüsel blok başvurusu yeniden sayılmaz
@@ -172,7 +173,7 @@ export function collectInstances(doc, opts = {}, tol = 0) {
           instances.push({ id, name: shown, state, attrs, layer, pt: [x, y], depth, rot: Math.atan2(M[1], M[0]), sc: Math.sqrt(Math.abs(det)), mir: det < 0, w });
         }
       }
-      for (const k of kids) walk(k, M, id, depth + 1, layer, sub, w);
+      for (const k of kids) walk(k, M, id, depth + 1, layer, sub, w, blk.entities);
     }
   };
   for (const id of ids) {

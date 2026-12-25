@@ -208,7 +208,7 @@ const app = {
   plotDialog: () => plotDialog(),
   panelDialog: () => panelDialog(),
   boqDialog: () => boqDialog(),
-  placePanel: (p) => placePanel(p),
+  placePanel: (p, mode) => placePanel(p, mode),
   setPlotWindow: (w) => { plotState.window = w; plotState.area = 'window'; },
   selBox: () => selBox(),
   symbolSize: null,
@@ -1585,17 +1585,15 @@ async function pickRoute(i) {
   editor.sel.clear(); editor.selectionChanged();
   panelDialog();
 }
-function placePanel(p) {
+function placePanel(p, mode = null) {
   const hgt = app.textHeight || editor.defaultTextHeight();
-  if (app.panelPlaceMode === 'boq') {
-    app.panelPlaceMode = null;
+  if (mode === 'boq') {
     let ents;
     try { ents = boqEntities(doc, projectBoq(panelProject.list, doc, panelProject.source), p, hgt); } catch (err) { toast(err.message, true); return; }
     doc.addEntities(t('Metraj tablosu'), ents); renderLayers(); toast(t('Metraj tablosu: {length} nesne', { length: ents.length })); renderer.zoomExtents();
     return;
   }
-  if (app.panelPlaceMode === 'riser') {
-    app.panelPlaceMode = null;
+  if (mode === 'riser') {
     let out;
     try { out = riserEntities(doc, panelProject.list, p, hgt, panelProject.source); } catch (err) { toast(err.message, true); return; }
     doc.addEntities(t('Kolon şeması'), out.entities);
