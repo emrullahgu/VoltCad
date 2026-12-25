@@ -191,8 +191,10 @@ export function transformDimPairs(type, pairs, M) {
   const phi = (a) => Math.atan2(O[1] * Math.cos(a) + O[3] * Math.sin(a), O[0] * Math.cos(a) + O[2] * Math.sin(a));
   const base = subRange(pairs, 'AcDbDimension'), kind = (parseInt(first(pairs, 70, ...(base || [])), 10) || 0) & 15;
   const angular = type === 'DIMENSION' && (kind === 2 || kind === 5), ord = type === 'DIMENSION' && kind === 6;
-  // 51: OCS X eksenine göre yatay yön (açı işareti ters). Koordinat ölçüsünde ölçülen eksen bununla belirlenir
-  const hdir = (v) => norm360(-phi(-v * D2R) * R2D);
+  // 51: OCS X eksenine göre yatay yön (açı işareti ters). Koordinat ölçüsünde ölçülen eksen bununla belirlenir. Ayna iki ekseni
+  // birlikte sağ elli tutamaz: Y ölçüsünde (70'te 64 yok) Y ekseni izlenir, yoksa değer işaret değiştirir (document.js transformEntity ile aynı)
+  const ax = ord && !((parseInt(first(pairs, 70, ...(base || [])), 10) || 0) & 64) ? Math.PI / 2 : 0;
+  const hdir = (v) => norm360(-(phi(-v * D2R + ax) - ax) * R2D);
   let sub = '', saw51 = false;
   for (let i = 0; i < pairs.length; i++) {
     const [c, v] = pairs[i];

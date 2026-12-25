@@ -63,3 +63,13 @@ test('başka sekmede silinmiş pafta (yeni ya da kopya), oluşturma adımı geri
   }
   const d = cizim().go('LO', 'N', 'A', 'MODEL', 'U'); assert.deepEqual(names(d), []); d.go('REDO'); assert.deepEqual(names(d), ['A']);
 });
+
+test('dosyadan gelen koordinat ölçüsü: aynala / döndür, kaydet, aç; Y ölçüsü de işaretini korur (DXF 51)', async () => {
+  const base = ucsDrawing().doc, c2 = cizim(); c2.go('DOR', '30,40', 'X', '30,60', 'DOR', '30,40', '50,40'); // KKS'li ve 51'siz kayıt
+  const s = Math.SQRT1_2;
+  for (const src of [base, c2.doc]) for (const m of [[-1, 0, 0, 1, 0, 0], [1, 0, 0, -1, 0, 0], [0, 1, 1, 0, 3, 4], [s, s, -s, s, 5, 7]]) {
+    const r = await reopen(src); r.transformIds('m', r.order.filter((q) => r.items.get(q).e.type === 'DIMENSION'), m, false);
+    const d = await reopen(r), l = dims(d); assert.equal(l.length, 2);
+    for (const [i, v] of [30, 40].entries()) { assert.equal(shown(l[i], d), String(v)); near(dimValue(l[i]), v); same(nativizeDim(d, l[i]), d, v); }
+  }
+});
