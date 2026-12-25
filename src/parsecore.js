@@ -10,7 +10,7 @@ import { enrichTables } from './textltype.js';
 import { uidTableFromLibredwg } from './uiddxf.js';
 import { readDxfText, scanDxfPass, extractDwgAcis, xdataTagsFromLibredwg, xdataGroups } from './dxfpass.js';
 import { sourceInfo, sourceRejectReason } from './dxf/sourcedoc.js'; // u2-3-dxf-yama
-import { readDwgNative, hexBytes } from './dwg/nativeread.js';
+import { readDwgNative, fixOrdinateTypes, hexBytes } from './dwg/nativeread.js';
 import { readAcdsSab } from './dwg/acds.js';
 import { gcFromLibredwg } from './gcdxf.js';
 import { xrefInfoFromLibredwg } from './xref.js';
@@ -21,6 +21,7 @@ import { fixDxfProxies } from './proxy/dxfproxy.js';
 import { stampRaw } from './dwg/inplace/audit.js'; // Ü2.6: okuyucunun bildirmediği özellikler
 import { applyDxfPlotProps } from './plot/layerprops.js'; // Ü4.6: katman 290, saydamlık 440 / 1071
 import { dxfUserInts, dxfHeaderNumbers, SYSVARS } from './sysvars.js'; // d2x/actrec
+import { DIM_HEADER_VARS } from './dim/dxfref.js';
 import { DRAWING_HEADER_VARS } from './cmdvars.js'; // Ü1.10: FILLETRAD, PDMODE… (çizimde saklanan komut değişkenleri)
 import { dxfCurrentProps } from './props/dxfcel.js'; // Ü3.6
 import { fixMLeaderTexts, fixMLeaderColors, resolveMLeaders, mleaderStyleNames } from './dwg/mleaderread.js'; // r5
@@ -79,9 +80,9 @@ export function sourceDxf(text) {
 }
 
 /** DWG başlığındaki komut değişkenleri; convert() bazılarını (PELLIPSE) aktarmadığından doğrudan okunur */
-function dwgHeaderNumbers(lib, ptr) {
+function dwgHeaderNumbers(lib, ptr, names = DRAWING_HEADER_VARS) {
   const out = {};
-  for (const n of DRAWING_HEADER_VARS) { try { const r = lib.dwg_dynapi_header_value(ptr, n); if (r?.success && r.data != null) out[n] = Number(r.data); } catch { /* bu sürümde yok */ } }
+  for (const n of names) { try { const r = lib.dwg_dynapi_header_value(ptr, n); if (r?.success && r.data != null) out[n] = Number(r.data); } catch { /* bu sürümde yok */ } }
   return out;
 }
 
@@ -112,6 +113,7 @@ export function parseDrawing(lib, consts, name, buffer) {
   const ptr = lib.dwg_read_data(buffer, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG);
   if (ptr == null) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
   const cmdVars = isDxf ? dxfHeaderNumbers(buffer, DRAWING_HEADER_VARS) : dwgHeaderNumbers(lib, ptr);
+  const dimVars = isDxf ? dxfHeaderNumbers(buffer, DIM_HEADER_VARS) : dwgHeaderNumbers(lib, ptr, DIM_HEADER_VARS); // r5: geçerli ölçü değişkenleri (stil geçersiz kılmaları)
   let version = '';
   try { version = String(lib.dwg_get_version_type(ptr)?.name ?? ''); } catch { /* yok say */ }
   let unreadProxies = 0;
@@ -120,7 +122,7 @@ export function parseDrawing(lib, consts, name, buffer) {
     ({ db, skipped, damaged } = convertHardened(lib, ptr)); // Ü7: tek bozuk varlık açılışı düşürmez
     try { enrichTables(lib, ptr, db, Dwg_Object_Type); } catch { /* STYLE sabit yükseklik / LTYPE stil başvurusu okunamadı */ }
     if (!isDxf) { try { extractDwgAcis(lib, db); } catch { /* ACIS okunamadı */ } } // d2/dxfpass: 3DSOLID SAT (dwg_free öncesi)
-    if (!isDxf) { try { nat = readDwgNative(lib, ptr, Dwg_Object_Type); } catch { nat = null; } } // Ü2.10b: ölçü / LEADER / MLINE bütün alanlarıyla
+    if (!isDxf) { try { nat = readDwgNative(lib, ptr, Dwg_Object_Type); fixOrdinateTypes(db, nat); } catch { nat = null; } } // Ü2.10b: ölçü / LEADER / MLINE bütün alanlarıyla
     try { fixMLeaderTexts(db, lib, ptr, Dwg_Object_Type, { version: isDxf ? String(srcDxf?.acadver || db.header?.ACADVER || '') : dwgVer, codepage: lib.dwg_get_codepage(ptr) }); } catch { /* MLEADER yazısı dönüştürücünün verdiği gibi kalır */ } // r5
     try { fixMLeaderColors(db, lib, ptr, Dwg_Object_Type); } catch { /* MLEADER renkleri Bloktan kalır */ } // r5
     if (!isDxf) unreadProxies = countUnreadProxies(lib, ptr); // Ü2.7
@@ -211,6 +213,7 @@ export function parseDrawing(lib, consts, name, buffer) {
   }
   if (isDxf) fixViewportIds([out.entities, ...out.blocks.map((b) => b.entities)], out.x2?.vps); // u2-10a
   sortBlocks(out.blocks, out.x2?.sort); // u2-10a: blok içi çizim sırası, INSERT geometrisi (işçide ya da doc.load'da) kurulmadan önce
+  out.dimVars = dimVars;
   for (const [k, v] of Object.entries(cmdVars)) { try { out.header[k] = SYSVARS.normalize(k, v); } catch { /* aralık dışı değer: varsayılan kullanılır */ } }
   if (cel) Object.assign(out.header, cel);
   const cycles = blockCycles(out.blocks);

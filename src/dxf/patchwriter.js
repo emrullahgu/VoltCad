@@ -81,7 +81,7 @@ function dimState(doc) {
   const tbl = new Map(), s = doc?._dimStyles;
   for (const [k, v] of Object.entries(s?.tbl || {})) tbl.set(up(k), normalizeStyle(v, k));
   if (!tbl.has(up(STANDARD))) tbl.set(up(STANDARD), defaultStyle());
-  return { tbl, cur: up(s?.cur || STANDARD) };
+  return { tbl, cur: up(s?.cur || STANDARD), ovr: JSON.stringify(s?.ovr || {}) };
 }
 /** Sayfa ayarları: {current: AD → ayar, named: AD → ayar} (adsız anahtar 'Model') */
 function pageState(doc) {
@@ -1205,6 +1205,8 @@ function patchCore(doc, P, ctx) {
   const sHdr = sectionOf(S, 'HEADER');
   const managed = ['$INSUNITS', '$LTSCALE', '$PSLTSCALE'];
   for (const fn of EXT.dxfHeaderHooks || []) { try { for (const [n] of fn(doc) || []) managed.push(n); } catch { /* yok say */ } }
+  const curDim = (s) => s.cur + s.ovr + JSON.stringify(s.tbl.get(s.cur) || null);
+  if (snap.dims && curDim(snap.dims) !== curDim(dimNow)) for (const nm of fHv.keys()) if (/^\$DIM/.test(nm) && !/^\$DIM(ASSOC|ASO|SHO|STYLE)$/.test(nm)) managed.push(nm); // geçerli ölçü değişkenleri stille birlikte değişir
   const isMod = modified();
   if (isMod) managed.push('$EXTMIN', '$EXTMAX');
   const hdrAdd = [];

@@ -150,8 +150,10 @@ export function masksOf(doc, id) {
   if (!F) return out;
   const local = ([x, y]) => [((x - F.o.x) * Math.cos(F.rot) + (y - F.o.y) * Math.sin(F.rot)) * (F.sx || 1), (-(x - F.o.x) * Math.sin(F.rot) + (y - F.o.y) * Math.cos(F.rot)) * (F.sy || 1)];
   const [x0, y0, x1, y1] = F.box, tol = F.h * 1e-6, max = F.h * 4.1;
-  for (const [k, it] of doc.items) {
-    if (it.e.type !== 'WIPEOUT' || it.e._frame !== false) continue;
+  const C = frameCorners(F), cx = C.map((p) => p[0]), cy = C.map((p) => p[1]); // maske kutuyu kaplar: uzamsal dizinden aday (büyük çizimde bütün nesneler taranmaz)
+  for (const k of doc.query(Math.min(...cx), Math.min(...cy), Math.max(...cx), Math.max(...cy))) {
+    const it = doc.items.get(k);
+    if (it?.e.type !== 'WIPEOUT' || it.e._frame !== false) continue;
     const r = wipeoutRing(it.e); if (!r || r.length !== 8) continue;
     const P = [0, 2, 4, 6].map((i) => local([r[i], r[i + 1]])), X = P.map((p) => p[0]), Y = P.map((p) => p[1]);
     const d = [x0 - Math.min(...X), y0 - Math.min(...Y), Math.max(...X) - x1, Math.max(...Y) - y1];

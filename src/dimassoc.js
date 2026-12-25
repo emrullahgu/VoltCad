@@ -223,18 +223,19 @@ export function resolveRef(ref, byUid, prev = null) {
 export function findRefAt(doc, p, { tol = null, exclude = null, obj = false, byUid = null, radius = null } = {}) {
   const T = tol ?? 1e-6 * (1 + Math.abs(p[0]) + Math.abs(p[1]));
   const cand = [];
-  const ids = doc.query ? doc.query(p[0] - T, p[1] - T, p[0] + T, p[1] + T) : [...doc.items.keys()];
+  const Q = obj && radius > 0 ? radius * (1 + 1e-6) + T : T; // yayın merkezi kendi kutusunun dışında olabilir: çemberin kutusu aranır
+  const ids = doc.query ? doc.query(p[0] - Q, p[1] - Q, p[0] + Q, p[1] + Q) : [...doc.items.keys()];
   const near = [];
   for (const id of ids) {
     if (exclude?.has(id)) continue;
     const it = doc.items.get(id);
     const e = it?.e;
     if (!e || !validUid(e.uid) || !ASSOC_TARGETS.has(e.type) || e._xf) continue;
+    if (obj && e.type !== 'CIRCLE' && e.type !== 'ARC') continue;
     if (doc.isVisible && it.prims && !doc.isVisible(it)) continue;
     near.push(it);
     for (const q of refPoints(e)) {
       if (obj && q.s !== 'cen') continue;
-      if (obj && e.type !== 'CIRCLE' && e.type !== 'ARC') continue;
       if (obj && radius > 0 && Math.abs(q.r - radius) > 1e-6 * radius) continue;
       const d = Math.hypot(q.x - p[0], q.y - p[1]);
       if (d <= T) cand.push({ u: e.uid, s: q.s, i: q.i, d, o: SNAP_ORDER.indexOf(q.s) });
@@ -251,14 +252,17 @@ export function findRefAt(doc, p, { tol = null, exclude = null, obj = false, byU
       }
     }
   } else if (!cand.length) {
-    for (let a = 0; a < near.length; a++) for (let b = a + 1; b < near.length; b++) {
-      for (const q of intersections(near[a].e, near[b].e)) {
+    // dizin hücresindeki bütün nesneler değil, yalnız noktadan geçebilenler çiftlenir (sık çizimde karesel süre)
+    const on = near.filter(({ bbox: k }) => !k || (p[0] >= k[0] - T && p[0] <= k[2] + T && p[1] >= k[1] - T && p[1] <= k[3] + T))
+      .filter((it) => { const q = it.e.vertices?.some((v) => v.bulge) ? null : paramOf(it.e, p); return !q || q.d <= T; }); // yaylı polyline'da yay parçası paramOf'ta yoktur
+    for (let a = 0; a < on.length; a++) for (let b = a + 1; b < on.length; b++) {
+      for (const q of intersections(on[a].e, on[b].e)) {
         const d = dist(q, p);
-        if (d <= T) cand.push({ u: near[a].e.uid, u2: near[b].e.uid, s: 'int', d, o: 6 });
+        if (d <= T) cand.push({ u: on[a].e.uid, u2: on[b].e.uid, s: 'int', d, o: 6 });
       }
     }
     if (!cand.length) {
-      for (const it of near) {
+      for (const it of on) {
         const r = paramOf(it.e, p);
         if (r && r.d <= T) cand.push({ u: it.e.uid, s: 'nea', t: r.t, d: r.d, o: 7 });
       }

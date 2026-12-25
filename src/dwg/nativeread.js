@@ -110,11 +110,14 @@ function dimRec(lib, g, k, tio) {
   const o = [[0, type], [100, 'AcDbEntity'], [100, 'AcDbDimension']];
   const name = lib.dwg_entity_get_block_name(tio, 'block');
   if (name) o.push([2, String(name)]);
-  const def = g(k === 'an2' ? 'xline2end_pt' : 'def_pt');
+  const def = g('def_pt');
   if (!def) return null;
   pt(o, 10, def); pt(o, 11, g('text_midpt') || { x: 0, y: 0 });
   const ci = g('clone_ins_pt'); if (ci && (ci.x || ci.y)) pt(o, 12, ci);
-  o.push([70, String(Number(g('flag')) | 32)]);
+  let fl = Number(g('flag')) | 32;
+  // koordinat ölçüsü: LibreDWG X türünü (flag2) 64 yerine 128'e yazar; 128'in (yazı taşındı) aslı flag1'in ters 1. bitidir
+  if (k === 'ord' && g('flag2') != null && g('flag1') != null) fl = (fl & ~192) | (Number(g('flag2')) & 1 ? 64 : 0) | (Number(g('flag1')) & 1 ? 0 : 128);
+  o.push([70, String(fl)]);
   const txt = g('user_text');
   o.push([1, String(txt ?? '')], [71, String(g('attachment') || 5)]);
   if (g('lspace_style')) o.push([72, String(g('lspace_style'))]);
@@ -132,7 +135,7 @@ function dimRec(lib, g, k, tio) {
     if (k === 'lin' && g('dim_rotation')) o.push([50, n2(g('dim_rotation') * R2D)]);
     if (g('oblique_angle')) o.push([52, n2(g('oblique_angle') * R2D)]);
     if (k === 'lin') o.push([100, 'AcDbRotatedDimension']);
-  } else if (k === 'an2') { o.push([100, 'AcDb2LineAngularDimension']); P(13, 'xline1start_pt'); P(14, 'xline1end_pt'); P(15, 'xline2start_pt'); P(16, 'def_pt'); }
+  } else if (k === 'an2') { o.push([100, 'AcDb2LineAngularDimension']); P(13, 'xline1start_pt'); P(14, 'xline1end_pt'); P(15, 'xline2start_pt'); P(16, 'xline2end_pt'); } // LibreDWG adı: xline2end_pt = DXF 16 (yay konumu)
   else if (k === 'an3') { o.push([100, 'AcDb3PointAngularDimension']); P(13, 'xline1_pt'); P(14, 'xline2_pt'); P(15, 'center_pt'); }
   else if (k === 'rad' || k === 'dia') { o.push([100, k === 'rad' ? 'AcDbRadialDimension' : 'AcDbDiametricDimension']); P(15, 'first_arc_pt'); o.push([40, n2(g('leader_len') || 0)]); }
   else if (k === 'ord') { o.push([100, 'AcDbOrdinateDimension']); P(13, 'feature_location_pt'); P(14, 'leader_endpt'); }
@@ -142,6 +145,13 @@ function dimRec(lib, g, k, tio) {
     P(16, 'leader1_pt'); P(17, 'leader2_pt');
   } else { o.push([100, 'AcDbRadialDimensionLarge']); P(13, 'ovr_center'); P(14, 'jog_point'); P(15, 'first_arc_pt'); o.push([40, n2(g('leader_len') || 0)]); }
   return o;
+}
+
+/** Dönüştürücünün verdiği koordinat ölçüsü türü (70) yerel kayıttakiyle düzeltilir: X / Y ekseni ve yazı bayrağı */
+export function fixOrdinateTypes(db, nat) {
+  const fix = (es) => { for (const e of es || []) if (e?.type === 'DIMENSION' && ((e.dimensionType ?? 0) & 15) === 6) { const v = nat?.ents?.[String(e.handle ?? '').toUpperCase()]?.rec?.find((p) => p[0] === 70); if (v) e.dimensionType = Number(v[1]); } };
+  fix(db.entities);
+  for (const b of db.tables?.BLOCK_RECORD?.entries || []) if (b.entities !== db.entities) fix(b.entities);
 }
 
 function leaderRec(lib, g, ref, tio) {

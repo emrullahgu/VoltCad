@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { t } from '../i18n.js';
 import { DS_VARS, normVar, propsFromStyle } from '../dimstyle.js';
-import { ARROWS } from '../dim/vars.js';
+import { ARROWS, toFile } from '../dim/vars.js';
 import { tess, I, primsBBox } from '../geometry.js';
 
 const LW = [-2, -1, -3, 0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211];
@@ -106,7 +106,7 @@ export function dimStyleTabs(h, { onSet, parseNum, styles = [], blocks = [] }) {
     if (d.kind === 'color') { const i = h('input', { type: 'text', list: 'dst-colors', style: 'width:100%', placeholder: 'ByBlock / ByLayer / 1–255' }); return simple(k, i, (v) => { i.value = v === 0 ? 'ByBlock' : v === 256 ? 'ByLayer' : String(v); }, () => i.value); }
     if (d.kind === 'str') { const i = h('input', { type: 'text', style: 'width:100%' }); return simple(k, i, (v) => { i.value = v || ''; }, () => (k === 'DIMPOST' ? postInput(i.value) : i.value)); }
     const i = h('input', { type: 'text', inputmode: 'decimal', style: 'width:100%' });
-    return simple(k, i, (v) => { i.value = String(+Number(v).toPrecision(12)); }, () => parseNum(i.value));
+    return simple(k, i, (v) => { i.value = String(+Number(toFile(k, v)).toPrecision(12)); }, () => parseNum(i.value));
   };
   const pages = {}, tabs = TABS();
   for (const [key, , vars] of tabs) {

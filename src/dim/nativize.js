@@ -4,7 +4,7 @@
 import { dsState, findName, normalizeStyle, propsFromStyle, DXF_CODES, DS_VARS, RESERVED_RE } from '../dimstyle.js';
 import { dstyleOverrides } from '../dxf/nativerec.js';
 import { varsFromPairs } from './dxfref.js';
-import { LATE_VARS } from './vars.js';
+import { LATE_VARS, fromFile } from './vars.js';
 import { transformEntity } from '../document.js';
 import { restoreNative } from '../dimassoc.js';
 
@@ -25,7 +25,8 @@ function rawOf(e) {
     if (v[c] === undefined) v[c] = x;
   }
   const pt = (c) => (v[c] !== undefined && v[c + 10] !== undefined ? { x: +v[c], y: +v[c + 10], z: 0 } : null);
-  if (e.definitionPoint && !near(pt(10), e.definitionPoint)) return null;
+  // iki doğrulu açıda libredwg definitionPoint'e yay konumunu (16) koyar, 10'u hiç vermez
+  if (e.definitionPoint && !near(pt(10), e.definitionPoint) && !(((e.dimensionType ?? 0) & 15) === 2 && near(pt(16), e.definitionPoint))) return null;
   return { v, pt, sub };
 }
 const cross = (a, b, c, d) => {
@@ -62,7 +63,7 @@ function basicVars(m, out) {
   for (const [k, c] of Object.entries(DXF_CODES)) {
     if (!m.has(c) || out[k] !== undefined) continue;
     const v = m.get(c);
-    if (k === 'DIMDSEP') { if (Number(v) > 0) out[k] = String.fromCharCode(Number(v)); } else out[k] = DS_VARS[k]?.kind === 'str' ? String(v) : Number(v);
+    if (k === 'DIMDSEP') { if (Number(v) > 0) out[k] = String.fromCharCode(Number(v)); } else out[k] = DS_VARS[k]?.kind === 'str' ? String(v) : fromFile(k, Number(v));
   }
   return out;
 }
@@ -103,7 +104,7 @@ export function nativizeDim(doc, e0) {
   const raw = rawOf(e0), type = e0.dimensionType ?? 0, kind = type & 15;
   const src = structuredClone(e0), e = { type: 'DIMENSION' };
   for (const k of ['uid', 'handle', 'layer', 'color', 'colorIndex', 'colorName', 'trueColor', 'lineType', 'lineweight', 'lineTypeScale', 'isVisible', 'transparency', 'transparencyType', 'ownerBlockRecordSoftId']) if (src[k] !== undefined) e[k] = src[k];
-  const def = P(src.definitionPoint), txt = P(src.textPoint), p13 = P(src.subDefinitionPoint1) || raw?.pt(13), p14 = P(src.subDefinitionPoint2) || raw?.pt(14), p15 = raw?.pt(15) || P(src.centerPoint), p16 = raw?.pt(16) || P(src.arcPoint);
+  const line2 = kind === 2 && raw, def = P(src.definitionPoint), txt = P(src.textPoint), p13 = (line2 && raw.pt(13)) || P(src.subDefinitionPoint1) || raw?.pt(13), p14 = (line2 && raw.pt(14)) || P(src.subDefinitionPoint2) || raw?.pt(14), p15 = raw?.pt(15) || P(src.centerPoint), p16 = raw?.pt(16) || P(src.arcPoint);
   const moved = !!(type & 128) && !!txt;
   if (!def) return null;
   if (kind <= 1) {
@@ -115,7 +116,8 @@ export function nativizeDim(doc, e0) {
     if (Math.abs(Math.sin(obl)) > 1e-6) e._obl = obl - (kind === 0 ? rot : Math.atan2(p14.y - p13.y, p14.x - p13.x)); // DXF 52 X eksenine göredir
     if (moved) { e.textPoint = txt; e._textMoved = true; }
   } else if (kind === 2 || kind === 5) {
-    const g = kind === 5 ? (p13 && p14 && p15 ? { centerPoint: p15, firstPoint: p13, arcPoint: p14 } : null) : (p13 && p14 && p15 && p16 ? twoLine(p13, p14, p15, def, p16) : null);
+    if (kind === 2 && !raw && !src.__dassocNative) return null; // dört uç yalnız ham kayıtta
+    const g = kind === 5 ? (p13 && p14 && p15 ? { centerPoint: p15, firstPoint: p13, arcPoint: p14 } : null) : (p13 && p14 && p15 && p16 ? twoLine(p13, p14, p15, raw?.pt(10) || def, p16) : null);
     if (!g) return null;
     Object.assign(e, g, { _kind: 'ang', textPoint: kind === 2 ? p16 : def });
     // uçların sırası korunur (yönden bağımsız: ölçülen bölgeyi konum belirler); DIMSE1 / DIMSD1 / DIMBLK1 ilk uca aittir

@@ -15,12 +15,13 @@ import {
   findName, styleUsage, renamedTo, restyleChanges, isAnyDim, nativeDim, setNativizer, applyCurrentChanges, overrideDimsChanges, serialize, load, importDimStyles,
   dimStyleRecords, dimStylePairs, dimOverridePairs, dimXdata, setDimXdata, nameError, styleFromDim, hasOverrides,
 } from '../dimstyle.js';
-import { dimRefHandle, latePairs, varsFromPairs } from '../dim/dxfref.js';
+import { dimRefHandle, latePairs, varsFromPairs, recordFixes } from '../dim/dxfref.js';
 import { LATE_VARS } from '../dim/vars.js';
 import { nativizeDim } from '../dim/nativize.js';
 import { dimStyleTabs, drawPreview } from '../ui/dimstyletabs.js';
 import { asciiEscape, decodeU } from '../dxf/sourcedoc.js';
 import { commitAcross } from '../multicommit.js';
+import { dimHeaderFinalize, headerOverrides, registerDimSysvars } from '../dim/header.js';
 import { t, numLocale, parseNum } from '../i18n.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
@@ -110,9 +111,10 @@ registerLoadHook((db, doc) => {
   const skipped = [];
   // libredwg'nin vermediği / tutamaçla verdiği değişkenler ham kayıttan tamamlanır (ok blokları, yazı stili, renkler, R2007+)
   const nat = db.pass?.nat || db.nat || null, up8 = (s) => String(s ?? '').trim().toUpperCase();
-  const list = db.dimstyles.map((r) => { const raw = nat?.ds?.[up8(decodeU(String(r?.name ?? '')))] || nat?.ds?.[up8(r?.name)]; const x = { ...r }; if (typeof x.DIMTXSTY !== 'string') delete x.DIMTXSTY; if (!raw) return x; for (const k of LATE_VARS) delete x[k]; return Object.assign(x, varsFromPairs(raw, nat.syms)); }); // ham kayıtta olmayan R2007+ değişkenini libredwg 0 verir: varsayılanı geçerlidir
+  const list = db.dimstyles.map((r) => { const raw = nat?.ds?.[up8(decodeU(String(r?.name ?? '')))] || nat?.ds?.[up8(r?.name)]; const x = { ...r }; if (typeof x.DIMTXSTY !== 'string') delete x.DIMTXSTY; if (!raw) return x; for (const k of LATE_VARS) delete x[k]; return Object.assign(x, varsFromPairs(raw, nat.syms), recordFixes(raw)); }); // ham kayıtta olmayan R2007+ değişkenini libredwg 0 verir: varsayılanı geçerlidir
   importDimStyles(doc, list, { current: typeof db.header?.DIMSTYLE === 'string' ? decodeU(db.header.DIMSTYLE) : null, skipped });
   if (skipped.length && doc === styleDoc()) msg(t('Adı geçersiz ya da yinelenen {n} ölçü stili alınmadı: {names}', { n: skipped.length, names: skipped.slice(0, 10).join(' · ') }), true);
+  if (db.dimVars) for (const [k, v] of Object.entries(headerOverrides(doc._dimStyles, db.dimVars))) setOverride(doc, k, v); // geçerli stilin geçersiz kılmaları başlıktadır
   // dosyada yalnız AutoCAD varsayılan Standard'ı varsa tablo "kurulmamış" sayılır (eski tek stil tercihi geçerli kalır)
   const s = doc._dimStyles;
   if (Object.keys(s.tbl).length === 1 && !serialize(doc)) delete doc._dimStyles;
@@ -122,7 +124,8 @@ registerDxfHeaderHook((doc) => {
   const n = doc?._dimStyles ? dsState(doc).cur : null;
   return n ? [['$DIMSTYLE', [[2, asciiEscape(n)]]]] : []; // Türkçe ad \U+XXXX kaçışıyla
 });
-registerDxfFinalizer((w) => writeDimStyleTable(w));
+registerDxfFinalizer((w) => { writeDimStyleTable(w); (w.last ||= []).push(() => w.last.push(() => dimHeaderFinalize(w, autoH()))); }); // başlık en son: tablo son hâlini almış olur
+registerDimSysvars({ doc: () => styleDoc(), legacy: () => getHost()?.app?.dimStyle, ensure: (d) => ensureTable(d), h0: () => autoH() });
 // ölçünün 3 grubu gerçek stil adını gösterir; stilden farkları (_dovr, ek açıklama ölçeği, elle verilen boylar) DSTYLE XDATA'sıdır.
 // Otomatik Standard'ın kaydı yazılmadığından (dimStyleRecords atlar) onu kullanan ölçü yazıcının VOLTCAD_n kaydında kalır.
 const recCache = new WeakMap(); // yazım (extW) → Map(ad → kayıt)

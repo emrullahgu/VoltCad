@@ -22,7 +22,7 @@
 //   dimStyleFor(e) içinde e.styleName tabloda varsa o ad yazılabilir (bkz. docs/features/dimstyle.md "Bütünleştirme").
 import { t } from './i18n.js';
 import { forEachEntity } from './standards.js';
-import { EXT_VARS, LEN_VARS, REF_TABLE, LATE_VARS, dvFromStyle, styleFromDv, inUse, tickSize, arrowKey } from './dim/vars.js'; // r5: 12 temel değişkenin dışındakiler
+import { EXT_VARS, LEN_VARS, REF_TABLE, LATE_VARS, dvFromStyle, styleFromDv, inUse, tickSize, arrowKey, toFile } from './dim/vars.js'; // r5: 12 temel değişkenin dışındakiler
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const num = (v) => { const x = typeof v === 'number' ? v : +String(v ?? '').trim().replace(',', '.'); return Number.isFinite(x) ? x : NaN; };
@@ -461,7 +461,7 @@ export function dimStyleRecords(doc, { h0 = 2.5 } = {}) {
     const p = propsFromStyle({ ...s, DIMSCALE: 1 }, { h0: h0 / (s.DIMSCALE || 1), units: doc.units });
     out.push({
       ...Object.fromEntries(Object.keys(EXT_VARS).map((x) => [x, s[x]])),
-      name: k, DIMSCALE: s.DIMSCALE, DIMTXT: p._dimTxt, DIMASZ: p._dimAsz, DIMEXO: s.DIMEXO > 0 ? s.DIMEXO : p._dimTxt * 0.25,
+      name: k, DIMSCALE: s.DIMSCALE, DIMDLI: s.DIMDLI > 0 ? s.DIMDLI : +(p._dimTxt * 1.5).toPrecision(12), DIMTXT: p._dimTxt, DIMASZ: p._dimAsz, DIMEXO: s.DIMEXO > 0 ? s.DIMEXO : p._dimTxt * 0.25,
       DIMEXE: s.DIMEXE > 0 ? s.DIMEXE : p._dimTxt * 0.5, DIMGAP: s.DIMGAP || p._dimTxt * 0.25, DIMDEC: p._prec, DIMADEC: s.DIMADEC,
       DIMDSEP: s.DIMDSEP, DIMLFAC: s.DIMLFAC, DIMPOST: s.DIMPOST, DIMTSZ: s.DIMTSZ,
     });
@@ -490,7 +490,7 @@ export function dimStylePairs(rec, tpl, { handle = null, num: fmt = (v) => Strin
       const i = r.findIndex((x) => x[0] === code), h = rec[k] ? ref?.(k, rec[k]) : null;
       if (h) set(code, h); else if (i >= 0 && ref && k !== 'DIMTXSTY') r.splice(i, 1);
     } else if (k === 'DIMDEC' || k === 'DIMADEC' || (EXT_VARS[k] && EXT_VARS[k].kind !== 'num' && EXT_VARS[k].kind !== 'str')) set(code, String(Math.round(rec[k])));
-    else set(code, fmt(rec[k]));
+    else set(code, fmt(toFile(k, rec[k])));
   }
   return r;
 }
@@ -505,7 +505,7 @@ export function dimOverridePairs(e, rec, ref = null) {
   const out = [];
   const real = (k, v) => out.push([1070, String(DXF_CODES[k])], [1040, String(v)]);
   const int = (k, v) => out.push([1070, String(DXF_CODES[k])], [1070, String(v)]);
-  for (const [k, v] of [['DIMTXT', h], ['DIMASZ', a], ['DIMEXO', e._dimExo ?? h * 0.25], ['DIMEXE', e._dimExe ?? h * 0.5], ['DIMGAP', e._dimGap ?? h * 0.25]]) if (!eq(v, rec[k] * sc)) real(k, v / sc);
+  for (const [k, v] of [['DIMTXT', h], ['DIMASZ', a], ['DIMEXO', e._dimExo ?? h * 0.25], ['DIMEXE', e._dimExe ?? h * 0.5], ['DIMGAP', e._dimGap ?? h * 0.25]]) if (!eq(v, rec[k] * sc)) real(k, toFile(k, v / sc));
   const st = { ...styleFromDv(e), DIMTSZ: tickSize(e) };
   for (const [k, d] of Object.entries(EXT_VARS)) {
     if (d.late || k === 'DIMDLI' || k === 'DIMLDRBLK' || k === 'DIMUPT') continue;

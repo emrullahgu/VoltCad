@@ -78,6 +78,11 @@ export const EXT_VARS = Object.freeze({
 /** DIMSCALE ile çarpılan uzunluklar */
 export const LEN_VARS = Object.freeze(['DIMTSZ', 'DIMDLE', 'DIMFXL', 'DIMCEN']);
 const LEN = new Set(LEN_VARS);
+/** Stilde 0 = otomatik olan boylar. Dosyadaki gerçek 0 (ör. DIMEXO = 0: uzatma çizgisi noktaya değer) ZERO_LEN ile taşınır, dosyaya yine 0 yazılır */
+const AUTO_LEN = new Set(['DIMASZ', 'DIMEXO', 'DIMEXE', 'DIMGAP']);
+const ZERO_LEN = 1e-9;
+export const fromFile = (k, v) => (AUTO_LEN.has(k) && Number(v) === 0 ? ZERO_LEN : v);
+export const toFile = (k, v) => (AUTO_LEN.has(k) && Math.abs(v) <= ZERO_LEN * 1.5 ? 0 : v);
 /** Ölçünün çizimine girmeyenler (yalnız stilde durur) */
 const STYLE_ONLY = new Set(['DIMDLI', 'DIMLDRBLK', 'DIMUPT']);
 /** Tutamaçla saklananlar: DXF'te ad değil tablo kaydı tutamacı */

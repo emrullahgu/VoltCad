@@ -5,7 +5,7 @@ import { t } from '../i18n.js';
 import { promptTool, prompt } from '../prompt.js';
 import { linePath, previewEntity, fmt } from '../editor.js';
 import { polySegmentAt } from '../measuregeom.js';
-import { analyzePick, autoRotation, linearDim, radialDim, arcLengthDim, arcAngleDim, angularLinesDim, angular3Dim, ordinateDim, ordinateAxis } from '../smartdim.js';
+import { analyzePick, dimValue, autoRotation, linearDim, radialDim, arcLengthDim, arcAngleDim, angularLinesDim, angular3Dim, ordinateDim, ordinateAxis } from '../smartdim.js';
 import { obliqueDim } from '../dim/edit.js';
 import { addDimensions, manualTextPosition, positionedText } from '../dim/create.js';
 import { angOpts, msg, ucsA } from './util.js';
@@ -36,6 +36,8 @@ function placer(ed, title, label) {
       tl.make = (c) => this.finishDim(make(c, opts()));
       const commit = (e) => {
         addDimensions(ed.doc, label, [e]); this.reset(); tl.make = null; done(e);
+        const v = dimValue(e); // AutoCAD "Dimension text = …"
+        if (v != null) msg(ed, t('Ölçü: {e}', { e: `${fmt(v)}${e._kind === 'ang' ? '°' : ''}` }));
       };
       const placeText = (e) => {
         tl.make = (p) => positionedText(e, p);

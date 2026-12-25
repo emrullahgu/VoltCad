@@ -1,6 +1,6 @@
 // DIMSTYLE kayıtlarının DXF/DWG tarafı: ok bloğu ve yazı stili tutamaçları, R2007+ değişkenleri, ham kayıt → stil değişkenleri.
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { EXT_VARS, REF_TABLE, LATE_VARS, ARROWS, arrowKey, arrowEntities } from './vars.js';
+import { EXT_VARS, REF_TABLE, LATE_VARS, ARROWS, arrowKey, arrowEntities, fromFile } from './vars.js';
 
 const up = (s) => String(s ?? '').trim().toUpperCase();
 const hx = (h) => up(h).replace(/^0+(?=.)/, '');
@@ -54,6 +54,24 @@ export function lateOf(rec) {
     else if (on && rec[i][0] === 1000 && rec[i][1] === LATE_KEY && rec[i + 1]?.[0] === 1000) return String(rec[i + 1][1]);
   }
   return null;
+}
+
+/** DXF'te yazılmamış DIMSTYLE grubunun anlamı: AutoCAD yalnız bu (inç) varsayılanlardan farklı değerleri yazar → ad: [kod, değer] */
+const ACAD_DEF = Object.freeze({
+  DIMSCALE: [40, 1], DIMASZ: [41, 0.18], DIMEXO: [42, 0.0625], DIMDLI: [43, 0.38], DIMEXE: [44, 0.18], DIMTXT: [140, 0.18], DIMCEN: [141, 0.09], DIMTSZ: [142, 0], DIMALTF: [143, 25.4],
+  DIMLFAC: [144, 1], DIMTFAC: [146, 1], DIMGAP: [147, 0.09], DIMTIH: [73, 1], DIMTOH: [74, 1], DIMTAD: [77, 0], DIMZIN: [78, 0], DIMAZIN: [79, 0], DIMALTD: [171, 2], DIMTOFL: [172, 0],
+  DIMADEC: [179, 0], DIMDEC: [271, 4], DIMTDEC: [272, 4], DIMALTU: [273, 2], DIMALTTD: [274, 2], DIMAUNIT: [275, 0], DIMLUNIT: [277, 2], DIMDSEP: [278, '.'], DIMTMOVE: [279, 0], DIMTOLJ: [283, 1],
+  DIMTZIN: [284, 0], DIMATFIT: [289, 3], DIMLWD: [371, -2], DIMLWE: [372, -2],
+});
+/** Başlıkta ($DIM…) sayı olarak duran değişkenler: geçerli stilin değerleri + geçersiz kılmaları (AutoCAD) */
+export const DIM_HEADER_VARS = Object.freeze(['DIMSCALE', 'DIMTXT', 'DIMASZ', 'DIMEXO', 'DIMEXE', 'DIMGAP', 'DIMDEC', 'DIMADEC', 'DIMDSEP', 'DIMLFAC', ...Object.keys(EXT_VARS).filter((k) => !EXT_VARS[k].late && !['str', 'blk', 'sty'].includes(EXT_VARS[k].kind))]);
+
+/** Ham DIMSTYLE kaydından, dönüştürücünün yanlış verdiği değerler: yazılmamış değişkenler ve otomatik sanılmaması gereken gerçek 0'lar */
+export function recordFixes(pairs) {
+  const o = {}, has = new Map();
+  for (const [c, v] of pairs) if (!has.has(c)) has.set(c, v);
+  for (const [k, [c, d]] of Object.entries(ACAD_DEF)) if (!has.has(c)) o[k] = d; else if (fromFile(k, has.get(c)) !== has.get(c)) o[k] = fromFile(k, has.get(c));
+  return o;
 }
 
 const BY_CODE = new Map(Object.entries(EXT_VARS).map(([k, d]) => [d.code, k]));
