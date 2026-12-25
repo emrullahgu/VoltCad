@@ -266,17 +266,17 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const busId = `P:${pn.name}`;
   const B = scBus?.get(busId) || null;
   // kaynak verisi yoksa ağ hesabı kaynak empedansını 0 alır: en büyük akım olarak kullanılmaz
-  const noSrc = !!B?.noSource;
+  const noSrc = noSourceData(B);
   const scIk = (q) => (B && !noSrc && pos(B[q]) ? +B[q] : null);
   // ağ hesabı ile pano değeri birlikte varsa elverişsiz olan: en büyük akımda büyüğü, döngüde büyük empedans
   const IkmaxStart = Math.max(scIk('Ik3max') ?? 0, scIk('Ik1max') ?? 0, scIk('Ik2max') ?? 0, pos(res.Ik) ?? 0, pos(panelIk(pn, res.Ze)) ?? 0) || null;
   const IkLowStart = IkmaxStart ? null : pos(panelIkLow(pn, res.Ze)); // yalnız Ze: alt sınır, uygunluk kanıtı değil
   // girilen Ze geçersizse (0, eksi) PANO gibi denetlenmez; ağ değeri sessizce yerine konmaz
-  const Zpan = pos(res.Ze), noZ = Zpan == null && (noSrc || res.zeFrom === 'elle'), Znet = pos(B?.Ik1min) && !noZ ? (CMIN * U0) / B.Ik1min : null;
+  const Zpan = pos(res.Ze), noZ = Zpan == null && (noSrc || !!res.zeBad), Znet = pos(B?.Ik1min) && !noZ ? (CMIN * U0) / B.Ik1min : null;
   const Zb = Math.max(Znet ?? 0, Zpan ?? 0) || null;
   const Ik1minBus = Zb ? (CMIN * U0) / Zb : null;
   const ikFrom = noZ ? t('kaynak / trafo verisi ya da geçerli pano Ze girilmedi') : B && !noSrc && !(res.zeFrom === 'elle' && Zpan > (Znet ?? 0)) ? t('kısa devre hesabı (işletme modları zarfı)') : Zpan ? t('pano Ze') : 'yok';
-  const zeNote = !noSrc && Znet && res.zeFrom === 'elle' && Zpan && Math.abs(Znet - Zpan) > 0.05 * Zb
+  const zeNote = Znet && (!noSrc || Znet > Zpan) && res.zeFrom === 'elle' && Zpan && Math.abs(Znet - Zpan) > 0.05 * Zb
     ? t('{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı', { pano: pn.name, a: nf(Znet, 4), b: nf(Zpan, 4), c: nf(Zb, 4) }) : null;
   // kesme süresi
   const final = isFinalCircuit(row, In, { finalLimit: st.finalLimit });
@@ -706,12 +706,14 @@ export function dimensionProject(project, opts = {}) {
     // yalnız denetim (kural paketi) seçicilik özetini kullanmaz
     const selectivity = st.selectivity && !opts.checkOnly && res ? selectivitySummary(work, res, sc, rows, opts) : [];
     const counts = { rows: rows.length, changed: changes.length, bad: rows.filter((r) => !r.ok).length, unchecked: rows.filter((r) => r.status === 'unchecked').length };
-    return { settings: st, rows, changes, iterations, converged, selectivity, issues, work, counts, sc: sc?.buses?.some((b) => !b.noSource) ? { from: 'sc' } : null };
+    return { settings: st, rows, changes, iterations, converged, selectivity, issues, work, counts, sc: sc?.buses?.some((b) => !noSourceData(b)) ? { from: 'sc' } : null };
   }
 }
 
+/** Bara akımları kaynak verisi olmadan mı bulundu (S"kQ / trafo girilmemiş ya da yalnız OG S"kQ var) */
+function noSourceData(B) { return !!(B?.noSource || B?.mvOnly); }
 /** Baradaki en büyük kısa devre akımı: ağ hesabı (kaynak verisi varsa) ile pano değerinin büyüğü */
-const ikMaxOf = (B, r) => Math.max((B?.noSource ? null : pos(B?.Ik3max)) ?? 0, pos(r.Ik) ?? 0) || null;
+const ikMaxOf = (B, r) => Math.max((noSourceData(B) ? null : pos(B?.Ik3max)) ?? 0, pos(r.Ik) ?? 0) || null;
 /** Seçicilik özeti (TCC bantları, IEC 60898-1 / 60947-2 modelleri): ana şalter ↔ devre, üst çıkış ↔ tali ana şalter */
 export function selectivitySummary(list, res, sc, rows, opts = {}) {
   const out = [];

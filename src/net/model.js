@@ -263,6 +263,8 @@ export function buildNetModel({ project = null, graph = null, net = null, doc = 
     id: hasTr ? TR : SRC, kind: 'source', srcKind: dkind, name: hasTr ? (num(ps.Sr) ? t('Trafo {Sr} kVA', { Sr: num(ps.Sr) }) : t('Trafo')) : t('Şebeke'), project: true,
     role: 'normal', earthing: N.grid.earthing || N.system || 'TN-S', earthingAssumed: !N.grid.earthing && !N.system, nEarth: N.grid.nEarth,
     params: { ...dparams, ...N.grid.params },
+    // pano penceresindeki S"kQ OG şebekesinindir: trafo girilmemişse AG kaynak verisi sayılmaz (AG bağlantısı ağ modelinde tanımlanır)
+    mvOnly: !hasTr && num(ps.SkQ) > 0 && (num(ps.uk) > 0 || num(ps.Pk) > 0 || !(N.grid.earthing || N.system || Object.values(N.grid.params || {}).some((v) => v != null))),
   });
   M.defaultSource = dsrc.id;
 

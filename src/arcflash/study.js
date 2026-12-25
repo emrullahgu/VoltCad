@@ -142,7 +142,9 @@ export function ibfCases(bus, cfg, sc, { useMin = true } = {}) {
       const b = r?.[kase]?.buses?.get?.(bus.id);
       if (!b) continue;
       const Un = num(cfg?.Un_V) ?? b.Un ?? bus.Un_V;
-      if (b.infinite || !(b.Ik3 > 0)) { out.push({ modeId: mid, modeName: names.get(mid) || mid, kase, Ibf_kA: null, Un_V: Un, infinite: !!b.infinite }); continue; }
+      // kaynak verisi yoksa (S"kQ girilmemiş) kablo sonundaki Ibf de yalnız üst sınırdır: açma süresi olduğundan kısa çıkar
+      const inf = !!(b.infinite || b.noSource);
+      if (inf || !(b.Ik3 > 0)) { out.push({ modeId: mid, modeName: names.get(mid) || mid, kase, Ibf_kA: null, Un_V: Un, infinite: inf }); continue; }
       const Z = b.Z1;
       out.push({ modeId: mid, modeName: names.get(mid) || mid, kase, Ibf_kA: b.Ik3 / 1000, missing: b.missing || [], Un_V: Un, RX: Z && Z.X > 0 ? Z.R / Z.X : null });
     }

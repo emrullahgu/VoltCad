@@ -15,6 +15,8 @@ import { auditInstallation } from '../src/autocircuit.js';
 import { electricalReport } from '../src/elreport.js';
 import { buildNetModel } from '../src/net/model.js';
 import { scanFaults } from '../src/net/faultsim.js';
+import { scAnalyze } from '../src/net/shortcircuit.js';
+import { runArcStudy } from '../src/arcflash/study.js';
 
 const TRAFO = { SkQ: 500, Sr: 1000, uk: 6, Pk: 10.5, Ur: 400, c: 1.1 };
 /** Deneme panosu: O3 motor devresi D40, KAK yok */
@@ -92,4 +94,32 @@ test('yalnız yedek devreli pano: hat boyu 20 m iken de tümü sağlanıyor denm
     await electricalReport([pn], {}, null, { Doc: Belge });
     assert.doesNotMatch(s.join('\n'), /sağlanmaktadır/); assert.match(s.join('\n'), /yapılmayan panolar: P1/);
   }
+});
+
+test('trafo girilmeden yazılan OG S"kQ kaynak verisi sayılmaz; ağ modelinde tanımlı AG bağlantısı sayılır', () => {
+  for (const src of [{ SkQ: 500, Sr: '', uk: 6, Pk: 10.5, Ur: 400, c: 1.1 }, { SkQ: 500, Sr: '', uk: '', Pk: '', Ur: 400, c: 1.1 }]) {
+    const { p, c, R } = kur({ Ze: '' }, src);
+    assert.equal(p.loopMiss, 'Ze'); assert.equal(c.c3.status, 'unchecked'); assert.equal(R.sc, null);
+  }
+  const M = (net) => buildNetModel({ project: { list: [], source: { SkQ: 20, Sr: '', uk: '', Pk: '' } }, net }).nodes.get('SRC').mvOnly;
+  assert.equal(M(null), true); assert.equal(M({ grid: { earthing: 'TN-S' } }), false);
+});
+
+test('üst panonun Ze değeri geçersizse tali pano da PANO gibi denetlenemez', () => {
+  const { project } = kur({ Ze: 0 }, TRAFO);
+  const b = { ...structuredClone(project.list[0]), name: 'TP-2', parent: 'TP-1', Ze: '' };
+  project.list.push(b);
+  assert.equal(computeProject(project.list, TRAFO).get('TP-2').rows[0].loopMiss, 'Ze');
+  assert.equal(runDimension().rows.find((r) => r.pano === 'TP-2' && r.no === 'O3').criteria.c3.status, 'unchecked');
+});
+
+test('kaynaksız projede besleme hattı girilen Ze değerinden büyükse uyuşmazlık yazılır', () => {
+  const { R, c } = kur({ Ze: 0.005, feeder: { L: 200 } });
+  assert.equal(c.c3.status, 'bad'); assert.ok(R.issues.some((i) => i.code === 'zeMismatch'));
+});
+
+test('ark parlaması: kaynak verisi yoksa kablo sonundaki akımla sonuç üretilmez', () => {
+  const { project } = kur({ Ze: 0.5 });
+  const A = runArcStudy({ sc: scAnalyze(buildNetModel({ project })) });
+  assert.ok(A.buses.length); assert.equal(A.rows.length, 0); assert.ok(A.issues.some((i) => i.code === 'ARC.INF'));
 });

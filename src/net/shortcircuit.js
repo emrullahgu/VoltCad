@@ -370,7 +370,7 @@ export function solveMode(M, mode, settings = null, { T = null } = {}) {
         const r = groupRes.get(net.idx.get(bus));
         if (!r) continue;
         const sys = Tp.busSys?.get(bus) || '';
-        const b = { ...r, sys, missing: net.missing.get(bus) || [], noSource: net.vsrc.some((q) => q.sm.infinite) };
+        const b = { ...r, sys, missing: net.missing.get(bus) || [], noSource: net.vsrc.some((q) => q.sm.infinite), mvOnly: net.vsrc.some((q) => q.node.mvOnly) };
         if (!isTN(sys)) { b.Ik1 = null; b.ik1Reason = sys ? t('{sys}: faz-toprak akımı toprak / ilk arıza koşullarına bağlı — hesaplanmadı', { sys }) : t('sistem tipi yok'); }
         else if (b.Ik1 == null && !b.infinite) b.ik1Reason = t('sıfır bileşen yolu yok (topraklı yıldız noktası yok)');
         out[kase].buses.set(bus, b);
@@ -461,6 +461,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
     o.missing = [...new Set([...perMode.values()].flatMap((r) => r.max[where].get(id)?.missing || []))];
     // kaynak verisi (S"kQ) girilmemiş mod: akımlar kaynak empedansı olmadan bulunur, yalnız üst sınırdır
     o.noSource = [...perMode.values()].some((r) => r.max[where].get(id)?.noSource);
+    o.mvOnly = [...perMode.values()].some((r) => r.max[where].get(id)?.mvOnly);
     return o;
   };
   const buses = [...M.nodes.values()].filter((n) => n.kind === 'bus').sort((a, b) => natural(a.name, b.name)).map((n) => ({ id: n.id, name: n.name, ...env('buses', n.id) }));

@@ -337,7 +337,7 @@ export function computeProject(list, src = null) {
         z = zMag(zAdd(srcLoop, bwLoop || cableLoopZ({ L: f.L, S: f.S, Spe: f.Spe, mat: f.mat, x: numOr(pn.x, 0.08), n: f.n, c: hotOf(f) }))); derived = true; metal = true; from = 'IEC 60909';
       }
     }
-    const r = { z, derived, from, metal };
+    const r = { z, derived, from, metal, bad: from === 'elle' ? z == null : !!(pn.parent && byName.has(pn.parent) && !(depth >= 50) && zeOf(byName.get(pn.parent), depth + 1).bad) };
     zeMemo.set(pn.name, r);
     return r;
   };
@@ -360,7 +360,7 @@ export function computeProject(list, src = null) {
     if (ik3Auto) eff.Ik3 = +(sc.Ik3 / 1000).toFixed(3);
     const res = computePanel(eff, virtual);
     res.rootFeed = !(pn.parent && byName.has(pn.parent)); // beslemesi üst panoda satır olarak denetlenmiyor
-    res.Ze = ze.z; res.zeDerived = ze.derived; res.zeFrom = ze.from; res.zeMetal = ze.metal; res.sys = earth.sys; res.sysAssumed = !!earth.assumed; res.sc = sc; res.supply = eff.supply;
+    res.Ze = ze.z; res.zeDerived = ze.derived; res.zeFrom = ze.from; res.zeBad = ze.bad; res.zeMetal = ze.metal; res.sys = earth.sys; res.sysAssumed = !!earth.assumed; res.sc = sc; res.supply = eff.supply;
     res.Ik1min = ze.z > 0 ? (CMIN * (+pn.U1 || 230)) / ze.z : null; res.ik3Auto = !!ik3Auto; res.Ik3 = +eff.Ik3 || null;
     busy.delete(pn.name);
     memo.set(pn.name, res);
