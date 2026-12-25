@@ -133,7 +133,8 @@ export function loadTypeOf(row) {
   const d = foldDesc(raw), other = (k) => loadTypeText(k, d); // other: Türkçe dışındaki diller
   // "sürücü" tek başına LED sürücüsünü de anlatır (elektronik yük): aydınlatma bağlamında frekans çevirici sayılmaz
   const ledDrv = isLightText(d);
-  if (/frekans|inverter|invertor|vfd|hiz kontrol|soft ?start/.test(d) || (/surucu/.test(d) && !ledDrv) || other('vfd')) return 'vfd';
+  if (/frekans|inverter|invertor|vfd|hiz kontrol|soft ?start/.test(d) || (/surucu/.test(d) && !ledDrv) || (other('vfd') && !ledDrv)) return 'vfd';
+  // Fransızca/İspanyolca "variateur/variador" ışık kısıcısı da olabilir: o da aydınlatma bağlamında sayılmaz
   // "ev" Türkçede konut demektir: elektrikli araç kısaltması yalnız büyük harfle yazılmış ayrı sözcük "EV" olarak tanınır
   // (tümü büyük harfli açıklamada "EV PRİZ" konut anlamında olabileceğinden tanınmaz)
   if (/sarj|elektrikli arac|wallbox/.test(d) || other('ev') || (/(^|[^\p{L}\p{N}])EV([^\p{L}\p{N}]|$)/u.test(raw) && /\p{Ll}/u.test(raw))) return 'ev';

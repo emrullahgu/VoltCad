@@ -89,7 +89,7 @@ export function classify(row, opts = {}) {
     return (k === 'priz' && demandClassFromText(d, true)) || k;
   }
   for (const [cls, rx] of RX) if (rx.test(d)) return cls;
-  if (isSpareText(d)) return 'yedek';
+  if (isSpareText(d) && !(+row.P > 0)) return 'yedek'; // Fransızca "Réserve" depo da demektir: gücü olan satır talepten düşmesin
   return demandClassFromText(d) || (k === 'motor' ? k : 'diger');
 }
 

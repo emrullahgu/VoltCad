@@ -18,22 +18,22 @@ export const LED_RX = /(?:(?<!\p{L})|(?<=rgbw?|\dw|\dm))led(?!g|er)/u;
 
 const SOCKET = rx(
   `receptacle|power ?points?${E}|plugs?(?!\\p{L}|-in)|(?<!(?:air|water) )outlets?(?!\\p{L}| (?:store|mall|cent|shop|avm|mag))`
-  + `|prises?(?!\\p{L}| de terre)|tomas?(?!\\p{L}| de tierra)|tomacorr|tomadas?${E}|enchufe|pres[ae]${E}|gniazd|schuko`,
-  'priz|socket|steckdose|розет|مقبس|مقابس|ماخذ|بريز[ةا]|插座|コンセント|콘센트');
+  + `|prises?(?!\\p{L}| de terre)|tomas?(?!\\p{L}| de tierra)|tomacorr|tomadas?${E}|enchufe|pres[ae]${E}|gniazd|schuko|(?:ال)?(?:افياش|فيش(?!\\p{L}))`,
+  'priz|socket|steckdose|розет|مقبس|مقابس|ماخذ|بريز[ةا]|برايز|插座|コンセント|콘센트');
 const LIGHT = rx(
-  `isik|spot|light(?!n|we|er|-?dut| dut)|lamp(?!rec|oon)|lumina[ir]|lumiere|fluoresc|floresc|chandelier|bulbs?${E}`
-  + `|licht(?!bog|schr|ung)|strahler|eclairag|plafon(?:nier|ier)|appliques?${E}|projecteur|illumina[tz]|ilumina[cr]|alumbrad|apliques?${E}`
-  + `|bombilla|lu[zc]${E}|luces${E}|luc[ei]${E}|focos?${E}|proyector|apparecchi(?:o)? (?:di )?(?:emergenza|illumin)|farett[oi]|proiettor|refletor|projetor|arandela`
-  + `|opraw|swiatl(?!owod)|zarowk|kinkiet|свет(?!к|л|оф)|ламп|люстр|люминесц|бра${E}`,
-  'aydinlat|armatur|lamba|projektor|(?:down|flood|spot|street|flash|head|up)lights?|streetlamp|leucht|scheinwerfer|lampen?(?!\\p{L})|(?:aussen|innen|decken|flur|not|treppen)licht'
-  + '|o?swietl|освещ|подсвет|светильник|прожектор|انارة|اضاءة|مصباح|مصابيح|كشاف|لمب[ةا]|سبوت'
-  + '|照明|[灯燈](?!油)|(?<!フ)ライト(?!ニング)|(?<!ク)ランプ|投光器|スポット|ブラケット|조명|전등|등기구|(?:형광|가로|비상|유도|보안)등|(?<!클)램프|투광|스폿|스포트|라이트(?!닝)');
+  `isik|spot(?! ?(?:weld|schwei))|light(?!n|we|er|-?dut| dut)|lamp(?!rec|oon)|lumina[ir]|lumiere|lumineu|lustres?${E}|baes${E}|fluoresc|floresc|chandelier|bulbs?${E}`
+  + `|licht(?!bog|schr|ung|ruf|kuppel)|strahler|eclairag|plafon(?:nier|ier)|appliques?${E}|projecteur|illumina[tz]|ilumina[cr]|alumbrad|apliques?${E}`
+  + `|bombilla|lu[zc]${E}|lu[zc]es${E}|luc[ei]${E}|focos?${E}|proyector|apparecchi(?:o)? (?:di )?(?:emergenza|illumin)|farett[oi]|proiettor|refletor|projetor|arandela`
+  + `|opraw|swiatl(?!owod)|zarowk|kinkiet|zyrandol|reflektor(?:y|ow)${E}|свет(?!к|л|оф)|ламп|люстр|люминесц|бра${E}`,
+  'aydinlat|armatur|lamba|projektor|(?:down|flood|spot|street|flash|head|up)lights?|streetlamp|leucht|scheinwerfer|lampen?(?!\\p{L})|(?:aussen|innen|decken|flur|not|treppen)licht|(?<!pf|sch)licht(?!\\p{L})'
+  + '|o?swietl|освещ|подсвет|светильник|прожектор|انارة|اضاءة|مصباح|مصابيح|كشاف|ثريا|لمب[ةا]|سبوت'
+  + '|照明|[灯燈](?!油)|(?<!フ)ライト(?!ニング)|(?<!ク)ランプ|投光器|スポット|ブラケット|조명|전등|등기구|(?:형광|가로|비상|유도|보안|외|센서|정원|거실|현관|벽)등(?!급|록)|(?<!클)램프|투광|스폿|스포트|(?<!플)라이트(?!닝)');
 const MOTOR = rx(
-  `fan(?!ta|te[zs]|fa|cy)|lifts?${E}|elevator|elevador|extract?or|exaustor|aufzug|bombas?${E}|pompes?${E}|pomp[ey]?${E}|pompow|dzwig|wind[ay]${E}|лифт|팬(?!트|시|티)`,
+  `fan(?!ta|te[zs]|fa|cy)|lifts?${E}|elevator|elevador|extract?or|extracteur|estrattor|montacarga|(?:electro|moto)(?:bomba|pompe)s?${E}|exaustor|aufzug|bombas?${E}|pompes?${E}|pomp[ey]?${E}|pompow|dzwig|wind[ay]${E}|лифт|팬(?!트|시|티)`,
   '(?<!pro|loco)motor|pompa|kompress?or|asansor|vantilator|aspirator|pump(?!kin|ern)|compress?(?:or|eur)|ventila(?:tor|teur|dor)|wentylator'
   + '|lufter(?!\\p{L})|geblase|verdichter|aufzug|moteur|surpresseur|ascenseur|ascensor|monte-charge|montacarichi|silnik|sprezark'
-  + '|двигател|мотор|насос|вентилятор|компрессор|محرك|مضخ|مروحة|مراوح|ضاغط|مصعد|مصاعد|电动机|(?<!发)电机|马达|泵|风机|风扇|压缩机|电梯'
-  + '|電動機|モータ|ポンプ|ファン|圧縮機|コンプレッサ|エレベータ|送風機|換気扇|전동기|모터|펌프|(?:배기|급기|환기|냉각|송풍)팬|압축기|컴프레서|엘리베이터|승강기|송풍기|환풍기');
+  + '|двигател|мотор|насос|вентилятор|компрессор|محرك|مضخ|مروحة|مراوح|ضاغط|شفاط|مصعد|مصاعد|电动机|(?<!发)电机|马达|泵|风机|风扇|压缩机|电梯'
+  + '|電動機|モータ|ポンプ|ファン(?!シ|タ|デ)|圧縮機|コンプレッサ|エレベータ|送風機|換気扇|전동기|모터|펌프|(?:배기|급기|환기|냉각|송풍)팬|압축기|컴프레서|엘리베이터|승강기|송풍기|환풍기');
 
 export const isLightText = (folded) => LIGHT.test(folded) || LED_RX.test(folded);
 /** Açıklamadan devre türü ya da null. Birden çok tür geçerse koruması sıkı olan: priz (30 mA KAK), aydınlatma (düşük %e), motor */
@@ -75,10 +75,10 @@ const TYPES = [
   ['vfd', rx(`vsd${E}|variable (?:speed|frequency)|frequency (?:convert|inver|drive)|variateur|variador|convert\\p{L}+ d[ei] frequen|inversor de frequen|przemiennik|falownik(?! pv)|чрп|частотн|преобразовател\\p{L}* частот`,
     'umrichter|变频|インバータ|周波数変換|인버터|주파수 ?변환|مغير تردد')],
   ['ev', rx(`electric vehicle|(?:ev|car|vehicle)[- ]charg|charging (?:station|point)|elektrofahrzeug|elektroauto|e-auto|ladestation|ladepunkt|ladesaule|vehicules? electri|bornes? de recharge|vehiculos? electri|puntos? de recarga|veicol[io] elettric|colonnin|veiculos? eletric`
-    + `|pojazd\\p{L}* elektr|stacj\\p{L}* ladowan|электромобил|зарядн\\p{L}+ станц`, 'شحن المركب|شحن السيار|电动汽车|充电桩|電気自動車|充電スタンド|전기 ?자동차|전기차|충전소')],
+    + `|pojazd\\p{L}* elektr|stacj\\p{L}* ladowan|электромобил|зарядн\\p{L}+ станц`, 'شحن المركب|شحن السيار|شاحن سيار|ev ?充電|电动汽车|充电桩|電気自動車|充電スタンド|전기 ?자동차|전기차|충전소')],
   ['pv', rx('photovolt|fotovolt|фотоэлектр|солнечн', 'كهروضويي|شمسي|光伏|太阳能|太陽光|태양광')],
   ['ups', rx(`usv${E}|sai${E}|gruppo di continuita|no-?break|ибп${E}`, '不间断电源|無停電|무정전')],
-  ['electronic', rx('computer|ordinateur|ordenador|serveur|servidor|komputer|компьютер|сервер', 'حاسوب|كمبيوتر|计算机|电脑|服务器|コンピュ|サーバ|컴퓨터|서버')],
+  ['electronic', rx('computer|ordinateur|ordenador|serveur|servidor|komputer|serwer|компьютер|сервер', 'حاسوب|كمبيوتر|计算机|电脑|服务器|コンピュ|サーバ|컴퓨터|서버')],
 ];
 const TYPE_RX = Object.fromEntries(TYPES);
 export const loadTypeText = (type, folded) => TYPE_RX[type].test(folded);

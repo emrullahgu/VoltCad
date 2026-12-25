@@ -75,3 +75,15 @@ test('KAK tipi yük türü ve yedek devre: öbür diller', () => {
   assert.ok(!isSpare({ desc: 'Reserve pump', P: 0 })); assert.ok(!isSpare({ desc: 'Reserve', P: 1 }));
   assert.equal(foldDesc('IŞIK ışık İ'), 'isik isik i');
 });
+
+test('denetimde bulunan açıklamalar: bileşik adlar, günlük sözcükler, benzer görünen başka sözcükler', () => {
+  each('priz', ['Socket pump room', 'أفياش', 'فيش', 'برايز', 'Prise de courant extérieure', 'ｺﾝｾﾝﾄ']);
+  each('aydinlatma', ['Badlicht', 'KELLERLICHT', 'Gartenlicht', 'Lustre salon', 'Points lumineux', 'BAES', 'Luzes', 'LUZES', 'Żyrandol', 'Reflektory', 'ثريا', '외등', '센서등', '라이트']);
+  each('motor', ['Motorised blind', 'Fancoil', 'Extracteur', 'Montacargas', 'Electrobomba', 'Motobomba', 'Motopompe', 'Estrattore', 'شفاط', 'ファン', 'ファンコイル']);
+  each('diger', ['Spot welder', 'Lichtruf', 'Lichtbogen', 'Pflicht', 'ファンシー雑貨', '플라이트', 'تفتيش', 'Cooker', 'Server', 'Spare', 'EV charger', 'Reflektör']);
+  const lt = (desc) => loadTypeOf({ desc });
+  assert.equal(lt("Variateur d'éclairage"), 'general'); assert.equal(lt('Variateur pompe'), 'vfd');
+  assert.equal(lt('EV充電器'), 'ev'); assert.equal(lt('شاحن سيارة كهربائية'), 'ev'); assert.equal(lt('Serwer'), 'electronic');
+  // "Réserve" depo da demektir: gücü girilmişse talepten düşmez
+  assert.equal(classify({ desc: 'Réserve', P: 0 }), 'yedek'); assert.equal(classify({ desc: 'Réserve', P: 2 }), 'diger');
+});
