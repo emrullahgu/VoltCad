@@ -13,7 +13,7 @@ import { distOpts, angOpts, msg, nonNeg } from './util.js';
  * @param {object} c {title(), widths, dir0, w0, onFirst() (tüm noktalar geri alındı), onEnter(), onClose()?, onTotal()?, totalFrom (Toplam seçeneğinin göründüğü en az nokta sayısı), onWidth(w)}
  */
 export function polyPath(ed, tl, c) {
-  const S = { v: [], w0: c.w0 || 0, w1: c.w0 || 0, arc: false, fn: null, base: null };
+  const S = { v: [], w0: c.w0 || 0, w1: c.w0 || 0, arc: false, fn: null, base: null }, last0 = ed.lastPoint || [0, 0];
   const P = (i) => { const q = S.v.at(i); return [q.x, q.y]; };
   const cur = () => P(-1);
   const lastDir = () => (S.v.length > 1 ? endDir(P(-2), P(-1), S.v.at(-2).bulge) : c.dir0 ?? 0);
@@ -32,6 +32,7 @@ export function polyPath(ed, tl, c) {
   function undo() {
     S.v.pop();
     const a = S.v.at(-1);
+    ed.lastPoint = a ? [a.x, a.y] : last0; // "@" kalan uçtan ölçülür
     if (!a) { c.onFirst(); return; }
     a.bulge = 0;
     if (c.widths) { S.w0 = a.startWidth || 0; S.w1 = a.endWidth || 0; }

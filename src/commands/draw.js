@@ -36,6 +36,7 @@ export function lineTool(ed) {
   const title = t('ÇİZGİ');
   const segs = []; // eklenen parçalar (Geri al): {doc, op, ids}
   let tl;
+  const last0 = ed.lastPoint || [0, 0]; // ilk nokta da geri alınırsa LASTPOINT komuttan önceki değerdir
   const first = () => prompt(ed, tl, t('İlk noktayı belirtin'), { title, onPoint: add, onEnter: resume });
   function resume() {
     const L = getLast(ed);
@@ -52,8 +53,11 @@ export function lineTool(ed) {
     onPoint: add,
     onKeyword: (id) => {
       if (id === 'close') { add(tl.pts[0]); ed.finishTool(); return; }
-      if (tl.pts.length > 1) { const s = segs.pop(); if (s && undoMark(ed, s, t('Çizgi geri al'))) ed.app.lastSeg = s.prev; }
+      const s = tl.pts.length > 1 ? segs.at(-1) : null;
+      if (s && s.ids.some((k) => s.doc.items.has(k)) && !undoMark(ed, s, t('Çizgi geri al'))) { next(); return; } // parça duruyorsa uç nokta da durur
+      if (s) { segs.pop(); ed.app.lastSeg = s.prev; }
       tl.pts.pop();
+      ed.lastPoint = tl.pts.at(-1) || last0; // "@" kalan uçtan ölçülür
       if (tl.pts.length) next(); else first();
     },
     onEnter: () => ed.finishTool(),

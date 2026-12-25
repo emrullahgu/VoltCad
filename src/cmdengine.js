@@ -5,7 +5,7 @@ import { closestSnap } from './lispsnap.js';
 import { LISP_VARS } from './lispvars.js';
 import { commitBlocks } from './block/core.js';
 import { erasing } from './oops.js';
-import { runUndoTokens, mergeSince, isGroupOpen } from './undomem.js';
+import { runUndoTokens, mergeSince, isGroupOpen, holdSteps, releaseSteps } from './undomem.js';
 import { parseModeList } from './snaps.js';
 import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
@@ -370,7 +370,8 @@ export class CommandEngine {
   /** Bir komutun bütün değişiklikleri tek geri alma adımıdır (AutoCAD: U son komutu geri alır; src/cmdundo.js ile aynı kural); açık UNDO grubu ve işaretler korunur */
   async oneStep(fn) {
     const D = this.doc, st = D?.undoStack, top = st?.at(-1);
-    try { return await fn(); } finally { if (st && this.doc === D && !isGroupOpen(D)) mergeSince(D, st, top); }
+    if (st) holdSteps(D);
+    try { return await fn(); } finally { if (st && this.doc === D && !isGroupOpen(D)) mergeSince(D, st, top); if (st) releaseSteps(D); }
   }
   /** Komutu düzenleyicide sürer (d2x/actrec geri dönüşü); düzenleyicisiz motorda false */
   async drive(raw) {

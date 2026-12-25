@@ -7,6 +7,7 @@
 //   LAYLOCKFADECTL  kilitli katman soldurması (sistem değişkeni)
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerSysvar, registerInit, getHost, getSysvar, setSysvar, registerDocState } from '../ext-api.js';
 import { t, tn, tc } from '../i18n.js';
+import { undoOwn } from '../undomem.js';
 import { prompt, promptTool } from '../prompt.js';
 import { wcmatch, namesMatching } from '../layerstates.js';
 import { layerNamed } from '../props/current.js';
@@ -176,7 +177,7 @@ function offTool(field, title, ask, label, done) {
       main();
     };
     const undo = () => {
-      if (mine.length && ed.doc.undoStack.at(-1) === mine.at(-1)) { mine.pop(); ed.doc.undo(); }
+      if (mine.length) { const no = undoOwn(ed.doc, mine.at(-1)); if (no) say(ed, no, true); else mine.pop(); }
       main();
     };
     const settings = () => prompt(ed, z, t('Blok seçimi iç içelik düzeyini girin'), { title, keywords: NEST_KW, default: prefs.nest, or: false, inputKind: 'keyword', onKeyword: (id) => { prefs.nest = id; savePrefs(); main(); return true; } });
