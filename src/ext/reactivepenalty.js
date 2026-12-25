@@ -6,11 +6,12 @@
 import { registerCommand, registerAction, registerMenuItem, registerCalc, registerPackPart, getHost, extData } from '../ext-api.js';
 import {
   analyzeReactive, buildReactivePdf, reactiveCsv, normalizeTable, parseTable, tableText, normalizeInvoice, parseInvoiceText,
-  limitsOf, DEFAULT_TABLE, SIZING_DEFAULTS, BILLING, BILLING_LABEL, ADVICE_TEXT,
+  limitsOf, costUnknown, DEFAULT_TABLE, SIZING_DEFAULTS, BILLING, BILLING_LABEL, ADVICE_TEXT,
 } from '../reactivepenalty.js';
 import { openCompensation } from '../ui/calc-panel.js';
 import { t, tOut, fmtNum, numLocale } from '../i18n.js';
 import { todayIso } from '../i18nout.js';
+import { uncheckedText } from '../verdict.js';
 
 const KEY = 'reactive';
 const H = () => getHost();
@@ -158,14 +159,15 @@ function openDialog() {
       last = A;
       const T = A.totals;
       const out = [];
+      if (A.periods.length && T.unchecked.length) out.push(h('div', { style: 'color:var(--unchecked)' }, uncheckedText(T.unchecked)));
       if (T.n) {
-        out.push(h('div', {}, h('b', {}, T.exInd || T.exCap ? t('{n} dönemde sınır aşıldı — tahmini reaktif bedel {sum} (yıllık ≈ {annual})', { n: T.exAny, sum: money(T.penalty), annual: money(T.annual) }) : t('Sınır aşılmadı'))));
+        if (T.verdict !== null) out.push(h('div', {}, h('b', {}, T.exInd || T.exCap ? t('{n} dönemde sınır aşıldı — tahmini reaktif bedel {sum} (yıllık ≈ {annual})', { n: T.exAny, sum: money(T.penalty), annual: money(T.annual) }) : t('Sınır aşılmadı'))));
         if (!T.penaltyComplete) out.push(h('div', { class: 'bad' }, t('{n} dönemde birim fiyat yok: tutar eksik', { n: T.missingPricePeriods })));
-        out.push(h('div', {}, t('Ortalama oran: endüktif '), h('span', { class: T.ri <= A.limits.ind ? 'ok' : 'bad' }, `%${nf(T.ri)}`), ' · ' + t('kapasitif') + ' ', h('span', { class: T.rc <= A.limits.cap ? 'ok' : 'bad' }, `%${nf(T.rc)}`)));
+        out.push(h('div', {}, t('Ortalama oran: endüktif '), h('span', { class: T.ri == null ? '' : T.ri <= A.limits.ind ? 'ok' : 'bad' }, `%${nf(T.ri)}`), ' · ' + t('kapasitif') + ' ', h('span', { class: T.rc == null ? '' : T.rc <= A.limits.cap ? 'ok' : 'bad' }, `%${nf(T.rc)}`)));
         out.push(h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Dönem'), t('End. %'), t('Kap. %'), t('Bedellenen kVArh'), t('Bedel')].map((x) => h('th', {}, x)))),
           h('tbody', {}, ...A.periods.map((p) => h('tr', {}, h('td', {}, p.period),
-            h('td', { class: 'n ' + (p.exInd ? 'bad' : 'ok') }, p.valid ? nf(p.ri) : '—'), h('td', { class: 'n ' + (p.exCap ? 'bad' : 'ok') }, p.valid ? nf(p.rc) : '—'),
-            h('td', { class: 'n' }, nf(p.billInd + p.billCap, 0)), h('td', { class: 'n' }, p.valid ? (p.cost == null ? '?' : money(p.cost)) : '—'))))));
+            h('td', { class: 'n ' + (p.exInd ? 'bad' : p.ri == null ? '' : 'ok') }, p.valid ? nf(p.ri) : '—'), h('td', { class: 'n ' + (p.exCap ? 'bad' : p.rc == null ? '' : 'ok') }, p.valid ? nf(p.rc) : '—'),
+            h('td', { class: 'n' }, nf(p.billInd + p.billCap, 0)), h('td', { class: 'n' }, p.valid ? (costUnknown(p) ? '?' : money(p.cost)) : '—'))))));
       }
       out.push(h('ul', { style: 'margin:4px 0 4px 18px;padding:0' }, ...A.advice.map((k) => h('li', {}, t(ADVICE_TEXT[k])))));
       if (A.ind) {

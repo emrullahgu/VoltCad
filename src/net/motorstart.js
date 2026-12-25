@@ -434,7 +434,7 @@ export function runMotorStart({ M, mode = null, lfSettings = {}, settings = {}, 
       const c = evaluate(`t = ${nf(t, 1)} s`, { kind: 'step', t, running: [...running, ...(st.sequence.unlistedOff ? [] : unlisted.map((m) => m.key))] }, newMs, prevMs, offIds);
       steps.push(c);
     }
-    sequence = { steps, unlisted: unlisted.map((m) => m.key), unlistedOff: st.sequence.unlistedOff, ok: steps.length ? overall(steps.map((s) => s.ok)) : true, worst: steps.reduce((w, s) => (s.worstBus && (w == null || s.worstBus.dip > w.worstBus.dip) ? s : w), null) };
+    sequence = { steps, unlisted: unlisted.map((m) => m.key), unlistedOff: st.sequence.unlistedOff, ok: steps.length ? overall(steps.map((s) => s.ok)) : null, worst: steps.reduce((w, s) => (s.worstBus && (w == null || s.worstBus.dip > w.worstBus.dip) ? s : w), null) };
   }
   // bulgular
   for (const c of [...cases, ...(sequence?.steps || [])]) {

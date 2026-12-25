@@ -43,6 +43,7 @@ Excel / CSV'den yapıştırılır. Başlık ve okunamayan satırlar atlanır; d�
 
 ## Hesap
 - Oran = 100 · reaktif / aktif. Tam sınır değerinde aşım sayılmaz.
+- Boş okuma 0 sayılmaz: aktif, endüktif ya da kapasitif enerjisi girilmemiş dönem "kontrol edilemedi" yazılır (gerçekten sıfırsa 0 girin).
 - Yıllık karşılık = toplam bedel · 12 / dönem sayısı (dönem bir ay kabul edilir).
 - Güç P = demant; demant yoksa aktif enerji / saat × pay (varsayılan 720 saat, ×1,25).
 - Qc = P · (tanφ₁ − tanφ₂), hedef cos φ₂ = 0,99. En büyük Qc isteyen dönem belirleyicidir. Girilen hedef, uygulanan endüktif sınırın %90'ını

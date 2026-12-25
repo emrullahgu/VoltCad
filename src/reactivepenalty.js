@@ -13,6 +13,7 @@ import { PdfDoc } from './pdfdoc.js';
 import { tOut, tnOut, N_, fmtNumOut, numLocale, getOutLang } from './i18n.js';
 import { pctOut, dateOut, todayIso } from './i18nout.js';
 import { csvRow, csvDec } from './csvout.js';
+import { uncheckedText } from './verdict.js';
 
 export const TABLE_SCHEMA = 'voltcad.reaktifceza/1';
 export const BILLING = ['all', 'excess'];
@@ -80,7 +81,7 @@ export function normalizeInvoice(r, i = 0) {
   const o = r && typeof r === 'object' ? r : {};
   return {
     period: str(o.period || `#${i + 1}`, 40),
-    Wa: pos(o.Wa, 0), Wri: pos(o.Wri, 0), Wrc: pos(o.Wrc, 0),
+    Wa: pos(o.Wa), Wri: pos(o.Wri), Wrc: pos(o.Wrc), // boş okuma 0 değil null (0 yazılabilir)
     priceInd: pos(o.priceInd), priceCap: pos(o.priceCap),
     hours: pos(o.hours), peakKw: pos(o.peakKw),
   };
@@ -121,7 +122,7 @@ export function parseInvoiceText(text) {
     const n = c.slice(1).map((x, i) => parseLooseNum(x, { loneDot: isPrice(i) ? 'decimal' : 'thousands' }));
     if (c.length < 3 || n[0] == null || n[1] == null) { skipped++; continue; }
     ambiguous += c.slice(1, 8).filter((x, i) => !isPrice(i) && /^[1-9]\d{0,2}[.,]\d{3}$/.test(x)).length;
-    rows.push(normalizeInvoice({ period: c[0], Wa: n[0], Wri: n[1], Wrc: n[2] ?? 0, priceInd: n[3], priceCap: n[4], hours: n[5], peakKw: n[6] }, rows.length));
+    rows.push(normalizeInvoice({ period: c[0], Wa: n[0], Wri: n[1], Wrc: n[2], priceInd: n[3], priceCap: n[4], hours: n[5], peakKw: n[6] }, rows.length));
   }
   return { rows, skipped, ambiguous };
 }
@@ -133,16 +134,18 @@ export function periodResult(row, table = DEFAULT_TABLE, groupKey = null) {
   const tb = normalizeTable(table), g = groupOf(tb, groupKey), L = limitsOf(tb, g);
   const r = normalizeInvoice(row);
   if (!(r.Wa > 0)) return { ...r, valid: false, ri: null, rc: null, exInd: false, exCap: false, billInd: 0, billCap: 0, costInd: null, costCap: null, cost: null, missingPrice: false };
-  const ri = (100 * r.Wri) / r.Wa, rc = (100 * r.Wrc) / r.Wa;
-  const exInd = ri > L.ind + 1e-9, exCap = rc > L.cap + 1e-9;
+  const ri = r.Wri == null ? null : (100 * r.Wri) / r.Wa, rc = r.Wrc == null ? null : (100 * r.Wrc) / r.Wa;
+  const exInd = ri != null && ri > L.ind + 1e-9, exCap = rc != null && rc > L.cap + 1e-9;
   const bill = (W, ex, lim) => (!ex ? 0 : tb.billing === 'excess' ? Math.max(0, W - (lim / 100) * r.Wa) : W);
   const billInd = bill(r.Wri, exInd, L.ind), billCap = bill(r.Wrc, exCap, L.cap);
   const pI = r.priceInd ?? g.priceInd, pC = r.priceCap ?? g.priceCap;
   const costInd = billInd > 0 ? (pI != null ? billInd * pI : null) : 0;
   const costCap = billCap > 0 ? (pC != null ? billCap * pC : null) : 0;
   const missingPrice = costInd == null || costCap == null;
-  return { ...r, valid: true, ri, rc, exInd, exCap, billInd, billCap, priceIndUsed: pI, priceCapUsed: pC, costInd, costCap, cost: missingPrice ? null : costInd + costCap, missingPrice, cosAvg: cosForRatio(ri) };
+  return { ...r, valid: true, ri, rc, exInd, exCap, billInd, billCap, priceIndUsed: pI, priceCapUsed: pC, costInd, costCap, cost: missingPrice ? null : costInd + costCap, missingPrice, cosAvg: ri == null ? null : cosForRatio(ri) };
 }
+/** Dönem bedeli bilinmiyor: birim fiyat yok ya da okuması eksik dönemde aşım görülmedi ("0" denemez) */
+export const costUnknown = (p) => p.valid && (p.cost == null || (!p.cost && (p.ri == null || p.rc == null)));
 
 /** Önerinin varsayılan parametreleri */
 export const SIZING_DEFAULTS = Object.freeze({
@@ -172,13 +175,16 @@ export function analyzeReactive({ rows = [], table = DEFAULT_TABLE, group = null
   const valid = periods.filter((p) => p.valid);
   const sum = (k) => valid.reduce((a, p) => a + (+p[k] || 0), 0);
   const Wa = sum('Wa'), Wri = sum('Wri'), Wrc = sum('Wrc');
+  // oran yalnız okuması girilmiş dönemlerden; okuması ya da aktif enerjisi eksik dönem "aşılmadı" sayılmaz
+  const ratio = (k) => { const v = valid.filter((p) => p[k] != null), W = v.reduce((a, p) => a + p.Wa, 0); return W > 0 ? (100 * v.reduce((a, p) => a + p[k], 0)) / W : null; };
+  const unchecked = periods.filter((p) => p.ri == null || p.rc == null).map((p) => p.period);
   const known = valid.filter((p) => p.cost != null);
   const penalty = known.reduce((a, p) => a + p.cost, 0);
   const missing = valid.filter((p) => p.missingPrice && (p.billInd > 0 || p.billCap > 0)).length;
   const exInd = valid.filter((p) => p.exInd).length, exCap = valid.filter((p) => p.exCap).length;
   const totals = {
     n: valid.length, Wa, Wri, Wrc,
-    ri: Wa > 0 ? (100 * Wri) / Wa : null, rc: Wa > 0 ? (100 * Wrc) / Wa : null,
+    ri: ratio('Wri'), rc: ratio('Wrc'), unchecked, verdict: exInd || exCap ? false : unchecked.length || !valid.length ? null : true,
     billInd: sum('billInd'), billCap: sum('billCap'),
     penalty, penaltyComplete: missing === 0, missingPricePeriods: missing,
     exInd, exCap, exAny: valid.filter((p) => p.exInd || p.exCap).length,
@@ -186,7 +192,7 @@ export function analyzeReactive({ rows = [], table = DEFAULT_TABLE, group = null
   };
   // ---- kompanzasyon önerisi (endüktif) ----
   const tan2 = tanOf(targetCos);
-  const indNeeds = valid.map((p) => {
+  const indNeeds = valid.filter((p) => p.ri != null).map((p) => {
     const hours = p.hours || hoursDef;
     const Pavg = p.Wa / hours;
     const c1 = cosForRatio(p.ri);
@@ -204,7 +210,7 @@ export function analyzeReactive({ rows = [], table = DEFAULT_TABLE, group = null
       Qc: worst.Qc, period: worst.period, P: worst.P, Pavg: worst.Pavg, c1: worst.c1, c2: targetCos, ratioTarget: 100 * tan2, fromPeak: worst.fromPeak,
       plan, invest, paybackMonths,
       // kompanzasyon hesabını (Hesap sekmesi) açmak için girdi
-      link: { P: +worst.P.toFixed(2), c1: +worst.c1.toFixed(3), c2: targetCos, n: plan.steps.length, pat: S.pattern, round: +S.round || 0, ind: L.ind, cap: L.cap, Wa: Wa || '', Wri: Wri || '', Wrc: Wrc || '' },
+      link: { P: +worst.P.toFixed(2), c1: +worst.c1.toFixed(3), c2: targetCos, n: plan.steps.length, pat: S.pattern, round: +S.round || 0, ind: L.ind, cap: L.cap, Wa: Wa || '', Wri: valid.some((p) => p.Wri == null) ? '' : Wri, Wrc: valid.some((p) => p.Wrc == null) ? '' : Wrc },
     };
   }
   // ---- kapasitif aşım: aşırı kompanzasyon ----
@@ -241,7 +247,7 @@ export const ADVICE_TEXT = {
 export function reactiveCsv(A) {
   const f = (v, d = 2) => (v == null ? '' : String(+(+v).toFixed(d)).replace('.', csvDec()));
   const head = [tOut('Dönem'), tOut('Aktif (kWh)'), tOut('Endüktif (kVArh)'), tOut('Kapasitif (kVArh)'), tOut('Endüktif oran (%)'), tOut('Kapasitif oran (%)'), tOut('Bedellenen endüktif (kVArh)'), tOut('Bedellenen kapasitif (kVArh)'), tOut('Reaktif bedel')];
-  const rows = A.periods.map((p) => [p.period, f(p.Wa, 0), f(p.Wri, 0), f(p.Wrc, 0), f(p.ri), f(p.rc), f(p.billInd, 0), f(p.billCap, 0), p.cost == null ? (p.valid ? '?' : '') : f(p.cost)]);
+  const rows = A.periods.map((p) => [p.period, f(p.Wa, 0), f(p.Wri, 0), f(p.Wrc, 0), f(p.ri), f(p.rc), f(p.billInd, 0), f(p.billCap, 0), costUnknown(p) ? '?' : f(p.cost)]);
   rows.push([tOut('Toplam'), f(A.totals.Wa, 0), f(A.totals.Wri, 0), f(A.totals.Wrc, 0), f(A.totals.ri), f(A.totals.rc), f(A.totals.billInd, 0), f(A.totals.billCap, 0), f(A.totals.penalty)]);
   return '\ufeff' + [head, ...rows].map((r) => csvRow(r)).join('\r\n') + '\r\n';
 }
@@ -265,8 +271,9 @@ export async function buildReactivePdf(A, meta = {}) {
   ]);
   const head = T.exInd || T.exCap
     ? tOut('{n} dönemde sınır aşıldı. Tahmini reaktif bedel: {sum} (yıllık karşılığı ≈ {annual}).', { n: T.exAny, sum: money(T.penalty), annual: money(T.annual) })
-    : tOut('İncelenen dönemlerde reaktif sınır aşılmadı.');
+    : T.verdict === null ? uncheckedText(T.unchecked, tOut) : tOut('İncelenen dönemlerde reaktif sınır aşılmadı.');
   D.para(head, 11, { bold: true });
+  if (T.verdict === false && T.unchecked.length) D.para(uncheckedText(T.unchecked, tOut), 9, { color: '0.75 0.1 0.1' });
   if (!T.penaltyComplete) D.para(tOut('Uyarı: {n} dönemde birim fiyat girilmediği için tutar eksiktir.', { n: T.missingPricePeriods }), 9, { color: '0.75 0.1 0.1' });
   D.kv([
     [tOut('Toplam aktif enerji'), `${nf(T.Wa, 0)} kWh`],
@@ -301,7 +308,7 @@ export async function buildReactivePdf(A, meta = {}) {
     { t: tOut('Dönem'), w: 18 }, { t: 'kWh', w: 18, align: 'right' }, { t: tOut('End. kVArh'), w: 17, align: 'right' }, { t: tOut('Kap. kVArh'), w: 17, align: 'right' },
     { t: tOut('End. %'), w: 12, align: 'right' }, { t: tOut('Kap. %'), w: 12, align: 'right' }, { t: tOut('Bedel'), w: 22, align: 'right' },
   ], A.periods.map((p) => ({
-    cells: [p.period, nf(p.Wa, 0), nf(p.Wri, 0), nf(p.Wrc, 0), p.valid ? nf(p.ri) : '—', p.valid ? nf(p.rc) : '—', p.valid ? (p.cost == null ? '?' : money(p.cost)) : '—'],
+    cells: [p.period, nf(p.Wa, 0), nf(p.Wri, 0), nf(p.Wrc, 0), p.valid ? nf(p.ri) : '—', p.valid ? nf(p.rc) : '—', p.valid ? (costUnknown(p) ? '?' : money(p.cost)) : '—'],
     colors: [null, null, null, null, p.exInd ? '0.8 0.1 0.1' : null, p.exCap ? '0.8 0.1 0.1' : null, null],
   })), { pt: 7.5 });
   D.heading(tOut('Kabuller'), 2);

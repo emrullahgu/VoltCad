@@ -162,8 +162,9 @@ export function normalizeFlkSettings(raw) {
   for (const k of Object.keys(FLK_LIMITS)) r.limits[k] = pos(L[k]) ?? FLK_LIMITS[k];
   for (const s of Array.isArray(o.sources) ? o.sources : []) {
     if (!s || typeof s !== 'object') continue;
-    const d = num(s.d);
-    if (d == null || d < 0) continue;
+    let d = num(s.d);
+    // silinen (ya da eksi yazılan) d: adı olan kaynak listede kalır, runFlicker eksik veri sayar
+    if (d == null || d < 0) { if (!String(s.name ?? '').trim()) continue; d = null; }
     r.sources.push({ name: String(s.name ?? '').slice(0, 80) || 'Kaynak', d, F: pos(s.F) ?? 1, perHour: pos(s.perHour) ?? 1, dc: num(s.dc) != null && +s.dc >= 0 ? +s.dc : null, tmax: num(s.tmax) != null && +s.tmax >= 0 ? +s.tmax : null });
   }
   return r;
@@ -181,7 +182,8 @@ export function runFlicker({ rows = [], settings = {}, missing = [] } = {}) {
   const L = st.limits;
   const issues = [];
   const issue = (code, severity, text, extra = {}) => issues.push({ code, severity, text, source: 'flicker', ...extra });
-  const out = rows.filter((r) => r && Number.isFinite(+r.d)).map((r) => {
+  missing = [...missing, ...rows.filter((r) => r && num(r.d) == null).map((r) => r.name)];
+  const out = rows.filter((r) => r && num(r.d) != null).map((r) => {
     const F = pos(r.F) ?? st.F, perHour = pos(r.perHour) ?? st.perHour;
     const a = pstFromRate({ d: r.d, F, perHour, Tp: st.Tp, worst: false });
     const w = pstFromRate({ d: r.d, F, perHour, Tp: st.Tp, worst: true });
