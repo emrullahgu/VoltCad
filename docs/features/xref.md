@@ -12,7 +12,7 @@ Kod:
 - `electron/ipc/xrefs.cjs`: masaüstünde dış referans dosyası okuma ve klasörde arama (yalnız okuma).
 - `src/ext/xref.js`: komutlar, palet, iletişim kutuları, dosya okuma, açılışta çözümleme, DXF kancaları.
 
-Testler: `tests/xref.test.js`, `tests/xclip.test.js`, `tests/xref-r5.test.js`, `tests/xref-r5-yama.test.js`, `tests/xref-r5-inceleme.test.js`, `tests/xref-r5-inceleme2.test.js`, `tests/xref-r5-inceleme3.test.js`.
+Testler: `tests/xref.test.js`, `tests/xclip.test.js`, `tests/xref-r5.test.js`, `tests/xref-r5-yama.test.js`, `tests/xref-r5-inceleme.test.js`, `tests/xref-r5-inceleme2.test.js`, `tests/xref-r5-inceleme3.test.js`, `tests/xref-t4-inceleme.test.js`.
 
 ## Komutlar
 
@@ -52,7 +52,8 @@ Testler: `tests/xref.test.js`, `tests/xclip.test.js`, `tests/xref-r5.test.js`, `
 - **Ekleme noktası**: ekranda belirtilir ya da X, Y olarak girilir. Ekranda belirtirken içeriğin sınır kutusu imleçte önizlenir ve komut satırına `X,Y` yazılabilir.
 - **Ölçek** X/Y (tekdüze seçeneğiyle) ve **döndürme** (derece).
 - **Birim dönüşümü**: referansın `$INSUNITS` değeri ana çizimden farklıysa ölçek çarpanı önerilir: `k = m(kaynak) / m(hedef)` (ör. mm → m için 0,001). Birimlerden biri tanımsızsa (0) çarpan 1'dir. Bu, AutoCAD'in INSUNITS ölçekleme kuralıdır.
-- Aynı dosya zaten bağlıysa yeni ekleme aynı referansı kullanır (yeniden yükleme yapılmaz).
+- Boş ya da geçersiz sayı alanı kabul edilmez (0 ya da 1 sayılmaz); ad, var olan blok adından yalnız harf büyüklüğüyle ayrılamaz.
+- Aynı dosya zaten bağlıysa yeni ekleme aynı referansı kullanır (yeniden yükleme yapılmaz); içeriği yüklü değilse iletide durumu yazar.
 - XATTACH (dosya okuma ve iç içe referanslar dahil) tek bir geri al adımıdır.
 
 ## Dış referanslar paleti
@@ -83,7 +84,7 @@ Palette her referans için ad, durum, tür (Ekli/Bindirme) ve ekleme sayısı li
 
 Eksik referans varsa üst çubukta **Eksik dosyaları klasörde ara…** görünür. Masaüstünde klasör seçilir, alt klasörleriyle taranır (8 düzey, 60 000 girdi, 15 sn; bağlar izlenmez) ve kayıtlı yola en çok benzeyen dosya bağlanır; yeni yol ve gelen içerik tek geri al adımıdır. Eşit uygunlukta birden çok dosya varsa seçilmez, adları bildirilir. Web'de dosyalar topluca seçtirilir. Klasör sonraki açılışlarda da aranır.
 
-Üst çubukta **DWG/DXF ekle…**, **Resim / PDF…**, **Tümünü yeniden yükle** ve **Durumu denetle** düğmeleri bulunur. **Durumu denetle** masaüstünde dosyaları okuyup değişenleri "Yeniden yüklenmeli" olarak işaretler.
+Üst çubukta **DWG/DXF ekle…**, **Resim / PDF…**, **Tümünü yeniden yükle** ve **Durumu denetle** düğmeleri bulunur. **Durumu denetle** masaüstünde dosyaları okuyup değişenleri "Yeniden yüklenmeli" olarak işaretler; dosyası okunamayan, boşaltılmış ya da bulunamayan referansları "Kontrol edilemedi" diye sayar.
 
 **Altlıklar:** VoltCAD'de var olan resim ve taranmış PDF altlıkları (IMAGE, `_src`) da aynı palette dosya adına göre gruplanarak listelenir.
 - Tür *Resim* ya da *PDF*'dir. Durum *Gömülü*, *Gizli (boşaltıldı)* ya da *Kısmen gizli* olabilir.
@@ -115,6 +116,8 @@ Eksik referans varsa üst çubukta **Eksik dosyaları klasörde ara…** görün
 2. Ana çizim klasöründe dosya adı.
 3. En son bulunduğu yol.
 4. Seçilmiş arama klasörleri (masaüstü).
+
+Göreli yol, çizim ya da kopyası (EXPORT) başka klasöre kaydedilince yeni klasöre göre yeniden yazılır (masaüstü; DXF, `.vcad`; `.vcad` kopyası hariç). Panoya kopyalanan ve WBLOCK ile yazılan referansta tam yola çevrilir.
 
 Yollar tam bu sırayla denenir: ana çizim klasöründe aynı adlı başka bir dosya olsa da kayıtlı yoldaki dosya yüklenir. Dosya var ama okunamıyorsa (ağ izni, boyut, biçim) neden, paletin **Not** satırında yazar.
 

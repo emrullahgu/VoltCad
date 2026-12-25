@@ -272,9 +272,9 @@ export function createSaver(d) {
     if (wrongExt(m, r)) { toast(t('{name} adlı dosyaya {fmt} içeriği yazıldı ama uzantısı .{ext} değil; çizim kaydedilmemiş sayılıyor. Doğru uzantıyla yeniden kaydedin.', { name: r.name, fmt: m.label, ext: m.ext }), true); return false; }
     if (desktop) {
       app.savePath = r.path;
-      if (d.savePathNeedsRewrite(r.path) && dxfVerOf(id)) { // ör. DOSYA alanları: kaydedilen dosyanın adıyla yeniden yaz (pencere yok)
+      if (d.savePathNeedsRewrite(r.path) && (dxfVerOf(id) || id === 'vcad')) { // ör. DOSYA alanları: kaydedilen dosyanın adıyla yeniden yaz (pencere yok)
         EXT.quietLoss = true;
-        try { const data = d.writeDxf2004(doc, { version: dxfVerOf(id) }); await desktop.saveFile({ path: r.path, data, backup: false }); adoptDisk(readDisk(r.path, data), S); } catch (err) { console.error(err); toast(t('DXF yeniden yazılamadı: {msg}', { msg: err.message }), true); } finally { EXT.quietLoss = false; }
+        try { const data = id === 'vcad' ? build(id).data : d.writeDxf2004(doc, { version: dxfVerOf(id) }); await desktop.saveFile({ path: r.path, data, backup: false }); adoptDisk(readDisk(r.path, data), S); } catch (err) { console.error(err); toast(t('DXF yeniden yazılamadı: {msg}', { msg: err.message }), true); } finally { EXT.quietLoss = false; }
       }
       app.filePath = r.path; app.dwgSaved = null;
       d.pushRecent?.(r.path);
@@ -325,11 +325,20 @@ export function createSaver(d) {
   /** Dosyayı başka biçimde yaz; açık çizimin adı, yolu ve kayıt durumu değişmez (EXPORT) */
   function exportCopy(id, { name = nameFor(id), empty = false, done = null } = {}) { // name / empty / done(yazılan, içerik): şablon kaydı (src/ext/templates.js)
     return once(async () => {
+      const doc = D();
       if (!empty && allEntities(D()).next().done) { toast(t('Kaydedilecek çizim yok'), true); return false; } // yalnız paftası dolu çizim de yazılır
       if (id === 'dwg2000') { EXT.actions.dwgout(); return true; }
       const m = build(id);
       const r = await put(m, { key: null, name }); // key yok: Kaydet'in tutamağı değişmez
       if (!r) return false;
+      const back = desktop && r.path && dxfVerOf(id) && EXT.copyPathHook?.(doc, r.path); // göreli dış referans yolları kopyanın klasörüne göre; açık çizim değişmez
+      if (back) {
+        let data;
+        EXT.quietLoss = true;
+        try { data = d.writeDxf2004(doc, { version: dxfVerOf(id) }); } finally { EXT.quietLoss = false; back(); }
+        m.data = data;
+        await desktop.saveFile({ path: r.path, data, backup: false });
+      }
       report(m, r, { moved: false });
       done?.(r, m);
       return true;

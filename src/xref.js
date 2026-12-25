@@ -111,6 +111,12 @@ export function relativePath(fromDir, to) {
   const rest = b.parts.slice(i);
   return (up ? Array(up).fill('..') : ['.']).concat(rest).join(sep);
 }
+/** Başka klasördeki bir çizime giden (pano, WBLOCK) referansın göreli yolu tam yola çevrilir; yeri bilinmiyorsa ya da iç içeyse aynen döner */
+export function fullPathXref(doc, name, b, host = null) {
+  if (!isXrefBlock(b) || pathTypeOf(b._xref.path) !== 'relative' || isNestedOnly(doc, name)) return b;
+  const at = b._xref.found || candidatePaths(b._xref.path, host)[0];
+  return at ? { ...b, _xref: { ...b._xref, path: normalizePath(at), pathType: 'full' } } : b;
+}
 /** Kaydedilecek yol: istenen türe göre (göreli yapılamıyorsa tam yol) */
 export function makeStoredPath(abs, hostPath, type = 'full') {
   if (!abs) return '';

@@ -17,6 +17,7 @@ import { t, tn } from '../i18n.js';
 import { vpBox } from '../layout/vp.js'; // r6-pafta
 import { CLIP_MIME, buildClip, encodeClip, decodeClip, isClipText, planPaste, commitPaste, commitPasteBlock, plainToMText } from '../clipboard/clip.js';
 import { forView } from '../infline.js'; // XLINE / RAY
+import { fullPathXref } from '../xref.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
 const S = {
@@ -74,6 +75,8 @@ function fromText(text) {
 function copyIds(ed, ids, base = null) {
   const clip = buildClip(ed.doc, ids, { base, name: getHost()?.doc?.name ?? ed.doc.name });
   if (!clip) return 0;
+  const H = getHost(), at = H?.app?.savePath || H?.app?.filePath; // göreli dış referans yolu başka klasördeki çizimde kopmasın
+  clip.blocks = clip.blocks.map((b) => fullPathXref(H?.modelDoc || ed.doc, b.name, b, at));
   const { text, full } = encodeClip(clip);
   S.mem = clip;
   if (!writeSystem(text)) { if (HAS_DOM) warnLocal(); } else if (!full) ed.app.message(t('Seçim çok büyük: yalnız bu pencerede yapıştırılabilir'), true);

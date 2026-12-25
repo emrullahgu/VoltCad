@@ -20,12 +20,15 @@ import { purgeScan } from '../hygiene.js';
 import { dimStyleNames } from './purge.js';
 import { stylesOf } from '../table/transfer.js';
 import { newUid } from '../uid.js';
-import { registry } from '../ext-api.js';
+import { registry, getHost } from '../ext-api.js';
+import { fullPathXref } from '../xref.js';
 import { annoExt, rescaleK, unitRatio } from '../anno/transfer.js'; // ek açıklama ölçekleri
 import { sanitizeCfg } from '../annoscale.js';
 import { t } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
+/** Dış referansın göreli yolu yeni dosyanın klasöründe kopmasın */
+const fullX = (doc, n, b) => fullPathXref(doc, n, b, getHost()?.app?.savePath || getHost()?.app?.filePath);
 const U = (s) => String(s ?? '').toUpperCase();
 const TEXTY = new Set(['TEXT', 'MTEXT', 'ATTDEF', 'ATTRIB', 'DIMENSION', 'LEADER', 'MULTILEADER', 'MLEADER']);
 
@@ -51,7 +54,7 @@ function unusedDefs(doc) {
 function wholeNative(doc) {
   const u = unusedDefs(doc);
   const n = doc.toNative();
-  const native = clone({ ...n, blocks: [...doc.blocks].filter(([k]) => !u.blocks.has(k)).map(([, b]) => b), layers: [...doc.layers].filter(([k]) => !u.layers.has(k)).map(([, L]) => L),
+  const native = clone({ ...n, blocks: [...doc.blocks].filter(([k]) => !u.blocks.has(k)).map(([k, b]) => fullX(doc, k, b)), layers: [...doc.layers].filter(([k]) => !u.layers.has(k)).map(([, L]) => L),
     ltypes: n.ltypes.filter((x) => !u.ltypes.has(x.key)), textStyles: [...doc.textStyles].filter(([k]) => !u.textStyles.has(k)).map(([, s]) => s) });
   native.uid = newUid(); // yeni belge; nesne UID'leri kalır (eklenti verisi ve kısıtlar onlara başvurur)
   native.app = 'VoltCAD'; native.saved = new Date().toISOString();
@@ -62,10 +65,11 @@ function wholeNative(doc) {
 }
 /** Tüm çizim → DXF: normal DXF kaydının aynısı, yalnız kullanılmayan tanımlar tablolardan geçici olarak çıkarılır */
 export function wblockAllDxf(doc, version) {
-  const u = unusedDefs(doc);
+  const u = unusedDefs(doc), full = new Map([...doc.blocks].map(([n, b]) => [n, fullX(doc, n, b)]));
   const keep = { blocks: doc.blocks, layers: doc.layers, ltypes: doc.ltypes, textStyles: doc.textStyles };
   try {
     for (const k of Object.keys(keep)) doc[k] = new Map([...keep[k]].filter(([n]) => !u[k].has(n)));
+    for (const n of doc.blocks.keys()) doc.blocks.set(n, full.get(n));
     return writeDxf2004(doc, doc._srcDxf ? {} : { version }); // DXF'ten açılan çizim kendi sürümünü ve tanınmayan verisini korur
   } finally { Object.assign(doc, keep); }
 }
@@ -99,7 +103,7 @@ export function wblockNative(doc, o) {
   // bağımlılıklar
   const deps = blockDeps(doc.blocks, topRefs(ents));
   if (o.source === 'block') deps.delete(o.name); // tanımın kendisi dosyanın modelidir
-  const blocks = [...deps].map((n) => { const b = clone(doc.blocks.get(n)); for (const e of b.entities || []) strip(e); delete b.handle; return b; });
+  const blocks = [...deps].map((n) => { const b = clone(fullX(doc, n, doc.blocks.get(n))); for (const e of b.entities || []) strip(e); delete b.handle; return b; });
   const all = [...ents, ...blocks.flatMap((b) => b.entities || [])];
   const layerNames = new Set(['0']), ltNames = new Set(), styleNames = new Set();
   const visit = (e) => {
