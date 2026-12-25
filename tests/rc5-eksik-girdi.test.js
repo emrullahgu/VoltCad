@@ -176,3 +176,11 @@ test('harmonik: boş spektrum tablosu "harmonik yok" sayılmaz, açıkça yazıl
   assert.equal(boyut([yuk({ name: 'TP-1/1', pct: { 3: 0 } })])['1'].criteria.c1.status, 'ok');
   assert.equal(boyut([yuk({ name: 'TP-1/1', spec: '6p', pct: {} })])['1'].criteria.c1.status, 'ok');
 });
+
+test('bara kuvveti: dinamik yanıtta silinen arıza süresi "uygun" bırakmaz, eski kayıtta varsayılan kalır', () => {
+  const o = { ...BAR, Fsupport: 1e5, method: 'dynamic' };
+  assert.equal(busbarForces({ ...o, Tk: 0.1 }).pass, true);
+  for (const Tk of ['', null, 0]) { const r = busbarForces({ ...o, Tk }); assert.equal(r.pass, null); assert.match(r.missing.join(), /Tk \(s\)/); }
+  assert.equal(busbarForces(o).pass, true);
+  assert.equal(busbarForces({ ...o, method: 'simple', Tk: '' }).pass, true);
+});
