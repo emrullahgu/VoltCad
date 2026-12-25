@@ -11,6 +11,7 @@ import {
   makeTable, makeStyle, cloneTable, builtinTables, makeStyler, colorToHex, hexToColor, OBJ, FIXED_LINETYPES, LINEWEIGHTS_MM,
 } from '../plotstyle/model.js';
 import { t, tn, parseNum, tc } from '../i18n.js';
+import { enterRuns } from '../ui/dialogs.js';
 
 const LS_KEY = 'voltcad.plotstyles.v1';
 const MAX_USER = 64;
@@ -413,6 +414,7 @@ export function plotStyleEditor(H, T0) {
       if (T.styles.some((s) => s.name.toLocaleUpperCase('tr') === nm.toLocaleUpperCase('tr'))) { msg.textContent = t('"{name}" adlı stil zaten var.', { name: nm }); return; }
       T.styles.push(makeStyle({ name: nm })); picked = [T.styles.length - 1]; newName.value = ''; renderList(); load();
     };
+    enterRuns(addStyle, newName);
     const delStyle = () => {
       const keep = picked.filter((i) => i === 0);
       if (picked.every((i) => i === 0)) { msg.textContent = t('Normal stili silinemez.'); return; }

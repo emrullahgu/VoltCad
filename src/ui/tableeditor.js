@@ -198,7 +198,7 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
     const dlg = () => f.closest('dialog');
     const finish = (v) => { dlg()?.removeEventListener('cancel', onCancel); resolve(v); close(); };
     const done = () => { commitBox(); finish(dirty && JSON.stringify(T) !== JSON.stringify(src) ? T : null); };
-    const quit = () => { if (dirty && !armed) { armed = true; say(t('Kaydedilmemiş değişiklik var: atmak için yeniden İptal ya da Esc'), true); return; } finish(null); };
+    const quit = () => { commitBox(); if (dirty && !armed) { armed = true; say(t('Kaydedilmemiş değişiklik var: atmak için yeniden İptal ya da Esc'), true); return; } finish(null); };
     const onCancel = (e) => { e.preventDefault(); quit(); };
     f.classList.add('tbl-form');
     f.addEventListener('submit', (e) => { e.preventDefault(); });

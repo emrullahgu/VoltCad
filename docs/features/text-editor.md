@@ -56,8 +56,9 @@ Seçim yokken seçilen biçim (kalın, renk, yükseklik …) imlece yazılacak m
 İmleç başka yere taşınırsa bırakılır. MTEXT'te paragraf ayarı (`\p…;`) değiştirilene kadar sonraki paragraflarda da
 geçerlidir: tek paragraf hizalanınca sonraki paragraf eski hizasında sabitlenir (`\pxql;`).
 
-Ctrl+Enter ya da Tamam kaydeder; Esc vazgeçer; düzenleyici dışına tıklamak kaydeder (AutoCAD). Kayıt tek geri alma
-adımıdır. Değişiklik yoksa belge değişmez. Bütün metni silinen TEXT / MTEXT nesnesi silinir (görünmez artık kalmaz).
+Ctrl+Enter ya da Tamam kaydeder; Esc vazgeçer; düzenleyici dışına tıklamak kaydeder (AutoCAD). Araç çubuğundaki bir alanda Esc
+yalnız o alanı eski değerine döndürür, imleç yazıya geçer. Kaydederken alana yazılmış, onaylanmamış değer de uygulanır. Çizim sekmesi
+değişirse açık yazı, başladığı çizime kaydedilir. Kayıt tek geri alma adımıdır. Değişiklik yoksa belge değişmez. Bütün metni silinen TEXT / MTEXT nesnesi silinir (görünmez artık kalmaz).
 Kilitli katmandaki yazı düzenlenmez; inceleme modunda düzenleyici açılmaz.
 
 **Sütunlar:** durağan (sayı, genişlik, aralık, yükseklik) ve devingen (yüksekliğe göre akar); `\N` sonraki sütuna geçirir.
@@ -120,7 +121,8 @@ Sonuç satırı tıklanınca nesne seçilir ve yakınlaştırılır. **İşaretl
 **Tümünü değiştir** hepsini değiştirir; tek geri alma adımıdır. Listede ilk 1000 sonuç gösterilir; İşaretlileri değiştir
 listede görünmeyen eşleşmelere dokunmaz. Tablo bloğu değişince blok tanımı ve ona başvuran
 bütün eklemeler güncellenir; geri al blok tanımını da geri getirir. Biçim kodları korunur. Kilitli katmandaki eşleşmeler
-değiştirilmez, sayısı pencerede yazılır.
+değiştirilmez, sayısı pencerede yazılır. Arama metni ya da çizim değiştiyse
+**İşaretlileri değiştir** önce yeni sonuçları gösterir; değiştirmek için yeniden basılır.
 
 Bloktan çizilen (DXF / DWG'den gelen `*D…`) ölçüde geçersiz kılma metniyle birlikte bloktaki yazı da değişir. Değişiklik
 bloğun yeni bir kopyasında yapılır, çünkü kopyalanan ölçüler aynı bloğu paylaşır. Bloktaki yazı ölçü metniyle eşleşmiyorsa ölçü

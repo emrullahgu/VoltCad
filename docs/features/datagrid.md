@@ -68,6 +68,12 @@ Eksik öznitelik hücresi `<>` gösterilir, salt okunurdur; dışa aktarmada `<>
   Tab / Shift+Tab; Enter / F2 düzenle (salt okunur hücrede Enter: nesneyi çizimde göster); yazmaya başlamak hücreyi
   o karakterle düzenler; düzenleyicide Enter (aşağı), Tab (sağa), Esc (vazgeç); Space onay kutusunu değiştirir;
   Del / Backspace temizle; Ctrl+C / Ctrl+X / Ctrl+V; Ctrl+D aşağı doldur; Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z).
+  Birden çok aralık seçiliyken Ctrl+X yapılmaz (panoya yalnız son aralık girerdi).
+- **Açık hücre:** başka kutuya tıklanınca değer işlenir, odak o kutuda kalır. Değer geçersizse hücre açık kalır; düzeltilene
+  dek sıralama yapılmaz, süzgeç bekler. Değer her durumda kendi satırına (satır kimliğiyle) yazılır.
+- **Kaynak / tür / profil değişimi:** bekleyen değişiklik varsa ilk seferde uyarılır ve kutu geri alınır; aynı seçim yinelenince
+  değişiklikler atılır. **Yalnız seçili** bekleyenleri korur; yalnız gizlenecek satırda değişiklik varsa uyarır. Yalnız seçili
+  satırlarla **Uygula** öbür satırların kayıtlı formüllerini silmez. Aynı kaynağa içe aktarma bekleyenlerle birleşir.
 - **Doğrulama:** geçersiz girdi uygulanmaz; düzenleyici açık kalır, kenarı kırmızı olur, hata durum çubuğunda yazılır.
 - **Excel yapıştırma kuralları:** pano metni sekme / CRLF ile bölünür; tırnaklı hücreler (içinde sekme, satır sonu, `""`)
   çözülür, kapanmayan tırnak düz metin sayılır, sondaki satır sonu boş satır üretmez. Tek hücrelik pano tüm seçime

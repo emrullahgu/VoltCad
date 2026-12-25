@@ -162,7 +162,7 @@ export function panelDialog({ focusPick = false } = {}) {
     /** Kablo adı: yazarken yalnız metin; bitince kesit / PE / paralel sayısı / malzeme addan alınır */
     const cableIn = (obj, w, after) => { let old = obj.cable; return h('input', { value: obj.cable ?? '', style: `width:${w}px`, title: t('Kesit, koruma iletkeni, paralel sayısı ve malzeme bu addan hesaba alınır (ör. NYY 3x95+50, 2x(5x120), NAYY 4x150)'), onfocus: () => { old = obj.cable; }, oninput: (e) => { obj.cable = e.target.value; }, onchange: () => { applyCableText(obj, old); old = obj.cable; refresh(); after(); } }); };
     const cells = [];
-    const keep = keepFocus(body), rows = () => keep(() => { buildRows(); refresh(); }); // satırlar ve sonuçlar yenilenir, klavye odağı aynı alanda kalır
+    const keep = keepFocus(f, 'input,select'), rows = () => keep(() => { buildRows(); refresh(); }); // satırlar ve sonuçlar yenilenir, klavye odağı aynı alanda kalır
     function buildRows() {
       body.replaceChildren();
       cells.length = 0;
@@ -355,7 +355,7 @@ export function panelDialog({ focusPick = false } = {}) {
         rows(); toast(moved ? t('Fazlar dengelendi') : t('Fazlar daha iyi dengelenemiyor: hiçbir devrenin fazı değiştirilmedi'));
       } }, t('Fazları dengele')),
       h('button', { class: 'btn', type: 'button', onclick: () => C.saveBlob(`${pn.name}_cetvel.csv`, panelCsv(pn, C.project.list, C.project.source, { drift: driftNote(drift()) }), 'text/csv', [{ name: 'CSV', extensions: ['csv'] }]) }, 'CSV (Excel)'),
-      h('button', { class: 'btn', type: 'button', onclick: async () => { if (await C.confirm(t('Projeyi sıfırla'), t('Tüm panolar silinip boş pano açılsın mı?'), t('Evet'))) { C.setProject({ list: [newPanel()], cur: 0 }); panelDialog(); } } }, t('Sıfırla')),
+      h('button', { class: 'btn', type: 'button', onclick: async () => { resolve(null); close(); if (await C.confirm(t('Projeyi sıfırla'), t('Tüm panolar silinip boş pano açılsın mı?'), t('Evet'))) C.setProject({ list: [newPanel()], cur: 0 }); panelDialog(); } }, t('Sıfırla')),
       h('span', { style: 'flex:1' }),
       h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
       h('button', { class: 'btn', type: 'button', title: t('DEVRE komutuyla atanmış sembollerden güçleri (ΣGUC) ve linye güzergâhlarından boyları cetvele aktarır'), onclick: () => {

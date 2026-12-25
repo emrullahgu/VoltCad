@@ -5,7 +5,7 @@
 //   FILETAB / FILETABCLOSE (SEKMECUBUGU / SEKMECUBUGUGIZLE)     CLOSEALL (TUMUNUKAPAT)   CLOSEALLOTHER (DIGERLERINIKAPAT)
 //   SAVEALL (filecmds.js; registry.saveAllDrawings buradan)   NEXTDRAWING / PREVDRAWING (SONRAKICIZIM / ONCEKICIZIM)       RESTORESESSION (SONOTURUM)
 // Değişkenler: FILETABSTATE (salt okunur, AutoCAD), FILETABPREVIEW (0/1 önizleme), TABRESTORE (0/1 son oturumu kendiliğinden aç)
-import { registry, registerCommand, registerAction, registerMenuItem, registerInit, registerSysvar, getSysvar, getHost, tabsHeld } from '../ext-api.js';
+import { registry, registerCommand, registerAction, registerMenuItem, registerInit, registerSysvar, getSysvar, getHost, tabsHeld, holdTabs } from '../ext-api.js';
 import { SYSVARS } from '../sysvars.js';
 import { t, tn, numLocale } from '../i18n.js';
 import { isMac } from '../platform.js';
@@ -15,6 +15,7 @@ import { createTabs } from '../tabs/manager.js';
 import { recordBytes } from '../bigjson.js';
 import { tabLabels, tabShortcut, shortcutLabels } from '../tabs/model.js';
 import { idbReady, storageState } from '../storageready.js';
+import { finishTextEditors } from '../text/editorui.js';
 import { holdSession, orphanRecords, parseSession, PATHS_KEY, HANDLES } from '../tabs/session.js';
 
 const HAS_DOM = typeof document !== 'undefined' && typeof window !== 'undefined';
@@ -225,15 +226,18 @@ function onKey(e) {
   const a = tabShortcut(e, { web: !desktop(), mac: isMac() });
   if (!a) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  if (a === 'new') host.editor.run('NEW');
+  if (a === 'new') { if (commitEdits()) setTimeout(() => host.editor.run('NEW'), 0); else host.editor.run('NEW'); }
   else if (a === 'close') go(M.closeActive());
   else if (M.visible().length > 1) go(M.step(a === 'next' ? 1 : -1));
 }
 
-/** Palette / şeritte yazılmakta olan alan sekme değişmeden bitirilir (blur → change): değer yazıldığı çizime gider */
+/** Palette / şeritte yazılmakta olan alan ve açık yazı düzenleyicisi sekme değişmeden bitirilir: değer yazıldığı çizime gider → açık yazı var mıydı */
 function commitEdits() {
+  const text = HAS_DOM && finishTextEditors() > 0;
+  if (text) holdTabs(new Promise((r) => setTimeout(r, 0))); // yazı söz çözülünce eklenir: geçiş onu bekler
   const el = HAS_DOM ? document.activeElement : null;
   if (el && el.id !== 'cmdInput' && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !el.closest?.('dialog')) el.blur();
+  return text;
 }
 
 // ---------------------------------------------------------------- pencereler
@@ -400,4 +404,4 @@ if (HAS_DOM) {
     paint();
   });
 }
-export const _test = { get M() { return M; }, get strip() { return strip; }, render, onKey, recover, storageNotice, readOrphans, restoreSession };
+export const _test = { get M() { return M; }, get strip() { return strip; }, render, onKey, commitEdits, recover, storageNotice, readOrphans, restoreSession };

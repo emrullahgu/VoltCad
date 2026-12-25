@@ -788,6 +788,8 @@ export function createGrid(host, model, opt = {}) {
       html += '</div>';
     }
     rowsEl.innerHTML = html;
+    const ev = editor ? model.viewIndexOfKey(editor.key) : -1;
+    if (ev >= 0) editor.el.style.top = ev * RH + 'px';
     drawStatus();
   }
   const request = () => { if (!raf) raf = (doc.defaultView?.requestAnimationFrame || ((f) => setTimeout(f, 16)))(drawRows); };
@@ -805,26 +807,32 @@ export function createGrid(host, model, opt = {}) {
     }
   }
   const setStatus = (text, err = false) => { msg = text || ''; msgErr = err; drawStatus(); };
-  const focus = () => { try { kb.focus({ preventScroll: true }); } catch { kb.focus(); } };
+  const focus = () => { if (editor) { editor.el.focus(); return; } try { kb.focus({ preventScroll: true }); } catch { kb.focus(); } };
   const reportBatch = (r, what) => {
     if (r.errors?.length) setStatus(t('{what}: {applied} hücre; {invalid} geçersiz — {error}', { what, applied: r.applied, invalid: r.errors.length, error: r.errors[0].error }), true);
     else setStatus((r.skipped ? t('{what}: {applied} hücre, {skipped} salt okunur atlandı', { what, applied: r.applied, skipped: r.skipped }) : t('{what}: {applied} hücre', { what, applied: r.applied })) + (r.clipped ? ' ' + t('(tablo kenarında kırpıldı)') : ''));
   };
 
   // ---------------- satır içi düzenleyici
-  function closeEditor(commit, moveR = 0, moveC = 0) {
+  // Satır kimliğiyle tutulur: düzenleyici açıkken görünüm değişse de değer kendi satırına yazılır
+  const waiting = new Map(); // geçersiz değer yüzünden bekleyen süzgeçler
+  /** fn'i düzenleyici kapanınca çalıştırır (açık hücre önce işlenir; değeri geçersizse düzeltilene dek beklenir) */
+  function whenClosed(id, fn) { if (closeEditor(true, 0, 0, false)) fn(); else waiting.set(id, fn); }
+  function closeEditor(commit, moveR = 0, moveC = 0, takeFocus = true) {
     if (!editor) return true;
-    const { el, vr, c, kind } = editor;
+    const { el, key, c, kind } = editor;
     if (commit) {
       const text = kind === 'bool' ? (el.checked ? 'evet' : 'hayır') : el.value;
-      const r = model.setCell(vr, c, text);
+      const vr = model.viewIndexOfKey(key), b = vr < 0 ? model.applyBatch([{ key, colKey: model.columns[c].key, text }], t('Hücre')) : null; // süzgeçle gizlenmiş satır
+      const r = b ? { ok: !b.errors.length, error: b.errors[0]?.error } : model.setCell(vr, c, text);
       if (!r.ok) { el.classList.add('bad'); el.title = r.error; setStatus(r.error, true); return false; }
     }
     editor = null;
     el.remove();
     if (moveR || moveC) model.move(moveR, moveC);
     const a = model.sel.active; scrollTo(a.r, a.c);
-    request(); focus();
+    request(); if (takeFocus) focus();
+    for (const [id, fn] of [...waiting]) { waiting.delete(id); fn(); }
     return true;
   }
   function openEditor(initial = null) {
@@ -853,7 +861,7 @@ export function createGrid(host, model, opt = {}) {
     const w = widths()[c];
     Object.assign(el.style, { left: colLeft(c) + 'px', top: vr * RH + 'px', width: Math.max(w, col.type === 'bool' ? 24 : 120) + 'px', height: RH + 'px' });
     sp.append(el);
-    editor = { el, vr, c, kind: fx ? 'text' : col.type };
+    editor = { el, key: model.keyAt(vr), c, kind: fx ? 'text' : col.type };
     el.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.key === 'Enter') { e.preventDefault(); closeEditor(true, e.shiftKey ? -1 : 1, 0); }
@@ -862,7 +870,7 @@ export function createGrid(host, model, opt = {}) {
       else if (kind() === 'text' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); closeEditor(true, e.key === 'ArrowUp' ? -1 : 1, 0); }
     });
     const kind = () => (!fx && (col.type === 'enum' || col.type === 'bool') ? col.type : 'text');
-    el.addEventListener('blur', () => { setTimeout(() => { if (editor && editor.el === el && !destroyed) closeEditor(true); }, 0); });
+    el.addEventListener('blur', () => { setTimeout(() => { if (!editor || editor.el !== el || destroyed) return; const a = doc.activeElement; closeEditor(true, 0, 0, !a || a === el || a.contains(root)); }, 0); }); // odak başka kutuya geçtiyse orada kalır
     if (!fx && (col.type === 'enum' || col.type === 'bool')) el.addEventListener('change', () => { if (col.type === 'bool') closeEditor(true); });
     el.focus();
     if (el.select && initial == null && (fx || col.type !== 'enum')) el.select();
@@ -914,7 +922,7 @@ export function createGrid(host, model, opt = {}) {
   head.addEventListener('click', (e) => {
     if (e.target.dataset?.rz != null) return;
     const h = e.target.closest?.('[data-c]');
-    if (!h) return;
+    if (!h || !closeEditor(true, 0, 0, false)) return; // geçersiz değer açıkken satırlar yer değiştirmez
     model.toggleSort(model.columns[+h.dataset.c].key, e.shiftKey);
     drawHead(); request(); opt.onLayout?.(null);
   });
@@ -923,12 +931,12 @@ export function createGrid(host, model, opt = {}) {
     const k = e.target.dataset?.k;
     if (k == null) return;
     clearTimeout(ft);
-    ft = setTimeout(() => { model.setFilter(k, e.target.value); body.scrollTop = 0; request(); }, 160);
+    ft = setTimeout(() => { whenClosed(k, () => { model.setFilter(k, e.target.value); body.scrollTop = 0; request(); }); }, 160);
   });
-  frow.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); if (e.key === 'Escape') { e.target.value = ''; model.setFilter(e.target.dataset.k, ''); request(); } focus(); } });
+  frow.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); if (e.key === 'Escape') { e.target.value = ''; const k = e.target.dataset.k; whenClosed(k, () => { model.setFilter(k, ''); request(); }); } focus(); } });
 
   kb.addEventListener('copy', (e) => { e.preventDefault(); e.clipboardData?.setData('text/plain', model.copy()); setStatus(t('Kopyalandı (Excel\'e yapıştırılabilir)')); });
-  kb.addEventListener('cut', (e) => { e.preventDefault(); e.clipboardData?.setData('text/plain', model.copy()); reportBatch(model.clearSelection(), t('Kes')); request(); });
+  kb.addEventListener('cut', (e) => { e.preventDefault(); if (model.sel.ranges.length > 1) { setStatus(t('Birden çok aralık kesilemez; tek aralık seçin'), true); return; } /* panoya yalnız son aralık girer */ e.clipboardData?.setData('text/plain', model.copy()); reportBatch(model.clearSelection(), t('Kes')); request(); });
   kb.addEventListener('paste', (e) => {
     e.preventDefault();
     const txt = e.clipboardData?.getData('text/plain') ?? '';
@@ -989,7 +997,7 @@ export function createGrid(host, model, opt = {}) {
   const unsub = (() => { const prev = model.onChange; model.onChange = (w, x) => { prev?.(w, x); if (w === 'view' || w === 'edit') request(); }; return () => { model.onChange = prev; }; })();
   render();
   const api = {
-    el: root, model, render, request, focus, scrollTo, setStatus, openEditor, drawNow: () => { if (raf) { (doc.defaultView?.cancelAnimationFrame || clearTimeout)(raf); raf = 0; } drawRows(); },
+    el: root, model, render, request, focus, scrollTo, setStatus, openEditor, whenClosed, drawNow: () => { if (raf) { (doc.defaultView?.cancelAnimationFrame || clearTimeout)(raf); raf = 0; } drawRows(); },
     destroy() { destroyed = true; unsub(); doc.removeEventListener('mouseup', stopDrag); root.remove(); },
     copyText: () => model.copy(),
   };

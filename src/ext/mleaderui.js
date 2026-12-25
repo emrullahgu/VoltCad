@@ -12,6 +12,7 @@ import { forEachEntity } from '../standards.js';
 import { ARROWS, arrowKey, arrowLabel } from '../dim/vars.js';
 import { cleanMText } from '../geometry.js';
 import { t, tc } from '../i18n.js';
+import { enterRuns } from '../ui/dialogs.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const LTYPES = [[1, tc('çizgi', 'Düz')], [2, t('Eğri')], [0, t('Yok')]];
@@ -169,6 +170,7 @@ export function mleaderStyleDialog(ed) {
       if (!n || work[n]) { if (n) H.toast?.(t('Bu adda stil var'), true); return; }
       work[n] = normalizeStyle({ ...work[cur] }, n); cur = n; fill(); show();
     });
+    enterRuns(() => add.click(), newName);
     const del = btn(t('Sil'), () => {
       if (BUILTIN_STYLES[cur]) { H.toast?.(t('Yerleşik stil silinemez'), true); return; }
       if (mlStyleUsed(doc, cur)) { H.toast?.(t('Stil çizimde kullanılıyor'), true); return; }

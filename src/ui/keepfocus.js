@@ -1,9 +1,13 @@
 // Değişince yeniden çizilen pencerelerde klavye odağı: çizimden önce odaktaki alan, çizimden sonra aynı sıradaki alandır.
 // Tab ya da fareyle başka alana geçerken gelen değişiklikte odak hedef alana gider.
 const FOCUS = 'input,select,textarea,button';
-/** @returns {(draw: () => void) => void} */
-export function keepFocus(box) {
-  const list = () => [...box.querySelectorAll(FOCUS)];
+/**
+ * box: odağın gezdiği bütün alanları içermeli (dışındaki alana tıklanınca odak geri alınırdı). sel: sayılacak öğeler; sayısı çizimle
+ * değişen düğmeler varsa yalnız alanlar verilir.
+ * @returns {(draw: () => void) => void}
+ */
+export function keepFocus(box, sel = FOCUS) {
+  const list = () => [...box.querySelectorAll(sel)];
   let next = -1;
   if (!box.addEventListener) return (draw) => draw(); // DOM'suz çizim
   box.addEventListener('focusin', () => { next = -1; });
@@ -13,7 +17,7 @@ export function keepFocus(box) {
     do i += step; while (a[i]?.disabled);
     next = i;
   });
-  box.addEventListener('pointerdown', (e) => { next = list().indexOf(e.target.closest?.(FOCUS)); });
+  box.addEventListener('pointerdown', (e) => { next = list().indexOf(e.target.closest?.(sel)); });
   return (draw) => {
     const act = document.activeElement, inside = act && act !== box && box.contains(act);
     const i = inside && next < 0 ? list().indexOf(act) : next >= 0 ? next : -1;

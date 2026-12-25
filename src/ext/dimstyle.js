@@ -23,6 +23,7 @@ import { dimStyleTabs, drawPreview } from '../ui/dimstyletabs.js';
 import { asciiEscape, decodeU } from '../dxf/sourcedoc.js';
 import { commitAcross } from '../multicommit.js';
 import { t, numLocale, parseNum } from '../i18n.js';
+import { enterRuns } from '../ui/dialogs.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const msg = (s, err = false) => getHost()?.app?.message?.(s, err);
@@ -264,6 +265,7 @@ export function dimStyleManager(ed) {
       if (r.error) { toast(errorText(r.error), true); return; }
       sel = r.name; touched.add(r.name); nameIn.value = ''; fill(); show();
     }, t('Seçili stilden yeni stil'));
+    enterRuns(() => bNew.click(), nameIn);
     const bRen = btn(t('Yeniden adlandır'), () => {
       const r = renameStyle(S().tbl, sel, nameIn.value);
       if (r.error) { toast(errorText(r.error), true); return; }

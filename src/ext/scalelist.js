@@ -7,6 +7,7 @@ import { registerCommand, registerAction, registerMenuItem, registerNativeHook, 
 import { scaleListOf, sanitizeList, isCustomList, parseScale, defaultName, scaleN, formatN, fmtNum, DEFAULT_SCALES } from '../scalelist.js';
 import { applyScaleList } from '../anno/scales.js'; // ek açıklamalı nesnelerin ölçek adları
 import { t, tn, parseNum } from '../i18n.js';
+import { enterRuns } from '../ui/dialogs.js';
 
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
 const say = (m, bad = false) => { const H = getHost(); if (H?.app?.message) H.app.message(m, bad); else H?.toast?.(m, bad); };
@@ -71,6 +72,7 @@ export function scaleListDialog(H = getHost()) {
       if (dupOf(r, -1) >= 0) { msg.textContent = t('"{name}" adlı ölçek zaten var — değiştirmek için Güncelle\'yi kullanın.', { name: r.name }); return; }
       list.push(r); sel = list.length - 1; render(); updForm();
     };
+    enterRuns(add, nameIn, paperIn, drawIn);
     const update = () => {
       const r = readForm(); if (!r || !list[sel]) { updForm(); return; }
       if (dupOf(r, sel) >= 0) { msg.textContent = t('"{name}" adlı başka bir ölçek var.', { name: r.name }); return; }

@@ -85,9 +85,9 @@ export function applyMask(x, on) {
 
 // ------------------------------------------------------------------ düzenleyiciler
 /** Bütün metni silinen yazı çizimde görünmez bir artık bırakmasın: nesne silinir (tek geri alma adımı) */
-function eraseEmpty(H, id) {
-  H.editor.sel.delete(id);
-  H.editor.doc.deleteIds(t('Boş yazı silindi'), [id]);
+function eraseEmpty(H, id, doc) {
+  if (H.editor.doc === doc) H.editor.sel.delete(id);
+  doc.deleteIds(t('Boş yazı silindi'), [id]);
   H.editor.selectionChanged();
 }
 
@@ -101,7 +101,7 @@ async function editMText(H, id) {
     columns: columnsOf(e), mask: !!((e.backgroundFill | 0) & 3), attachmentPoint: e.attachmentPoint, title: t('Çok satırlı yazı düzenleyicisi'),
   });
   if (!res || !res.changed || !doc.items.has(id)) return false;
-  if (!mtextPlain(res.text).trim()) { eraseEmpty(H, id); return true; }
+  if (!mtextPlain(res.text).trim()) { eraseEmpty(H, id, doc); return true; }
   doc.modifyIds(t('Yazı düzenle'), [id], (x) => { applyMTextResult(x, res); evalFields(H, doc, x, true); });
   return true;
 }
@@ -120,11 +120,11 @@ function editTextInPlace(H, id) {
       if (!ok || !doc.items.has(id)) { resolve(false); return; }
       const src = editSource(doc.items.get(id).e), next = editTextPlain(src, val);
       if (next === src) { resolve(false); return; }
-      if (!textPlain(next).trim()) eraseEmpty(H, id);
+      if (!textPlain(next).trim()) eraseEmpty(H, id, doc);
       else doc.modifyIds(t('Yazı düzenle'), [id], (x) => { x.text = next; evalFields(H, doc, x, false); refitText(x, measureText); });
       resolve(true);
     };
-    const box = openLineInput({ screen: screenOf(H, pos.x, pos.y), px: pxOf(H, e.textHeight || 2.5), deg, onEnter: (v) => end(true, v), onEscape: () => end(false) });
+    const box = openLineInput({ screen: screenOf(H, pos.x, pos.y), px: pxOf(H, e.textHeight || 2.5), deg, onEnter: (v) => end(true, v), onEscape: () => end(false), onFinish: (v) => end(true, v) });
     box.value = textPlain(editSource(e));
     box.el.style.width = `${Math.max(4, box.value.length + 2)}ch`;
     box.el.addEventListener('blur', () => setTimeout(() => end(true, box.value), 0)); // AutoCAD: dışarı tıklamak kaydeder
@@ -360,14 +360,15 @@ registerTool('mtextnew', (ed) => {
     },
   };
   async function create(x, y, width) {
+    const doc = ed.doc, props = ed.newEntityProps(); // yazılırken çizim değişse de yazı başladığı çizime eklenir
     const style = tool.styleName, h0 = ed.doc.textStyles?.get(style.toUpperCase())?.fixedHeight || ed.defaultTextHeight();
     const res = await openMTextEditor({ src: '', height: st.opt.height || h0, screen: screenOf(H, x, y), pxPerUnit: H.renderer?.view?.s || 4, ...editorOptions(ed.doc, style), fields: quickFields(), title: t('Yeni çok satırlı yazı') });
     if (res && mtextPlain(res.text).trim()) {
-      const e = { type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x, y, z: 0 }, textHeight: res.height, rectWidth: width, attachmentPoint: 1, text: res.text, rotation: (ed.ucs?.a || 0), styleName: style, lineSpacing: 1 };
-      applyMTextResult(e, res); evalFields(H, ed.doc, e, true);
+      const e = { type: 'MTEXT', ...props, insertionPoint: { x, y, z: 0 }, textHeight: res.height, rectWidth: width, attachmentPoint: 1, text: res.text, rotation: (ed.ucs?.a || 0), styleName: style, lineSpacing: 1 };
+      applyMTextResult(e, res); evalFields(H, doc, e, true);
       ed.app.textHeight = res.height;
       Object.assign(e, mtextFields(st.opt)); // karşı köşe istemindeki seçenekler
-      ed.doc.addEntities(t('Çok satırlı yazı'), [e]);
+      doc.addEntities(t('Çok satırlı yazı'), [e]);
     }
     if (ed.tool === tool) ed.finishTool();
   }

@@ -2080,7 +2080,7 @@ installDcl(lisp, {
     };
     // c.values içindeki radio cluster başlangıçları
     for (const cl of clusters) if (cl.key && c.values.has(cl.key)) c.ui.set(cl.key, c.values.get(cl.key));
-    dlg.onclose = () => { if (dlg.open) return; /* önceki pencerenin olayı (ui/dialogs.js) */ closed = true; c.ui = null; resolve(); };
+    dlg.onclose = () => { if (dlg.open) return; /* önceki pencerenin olayı (ui/dialogs.js) */ closed = true; c.ui = null; dlg.oncancel = null; resolve(); };
     dlg.oncancel = (e) => { e.preventDefault(); run('cancel', '', 1); };
     form.addEventListener('submit', (e) => { e.preventDefault(); });
     form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName !== 'INPUT') { const d = [...els.values()].find((x) => x.kind === 'button' && x.el.classList.contains('primary')); if (d) { e.preventDefault(); d.el.click(); } } });
