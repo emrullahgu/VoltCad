@@ -66,7 +66,8 @@ export function createBar(o) {
     if (inSub ? e.key === 'ArrowLeft' : e.key === 'ArrowRight' && first?.contains(a) && a.getAttribute('aria-haspopup')) return;
     if (inSub && a.getAttribute('aria-haspopup')) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    open((openI + (e.key === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length, true);
+    const rtl = document.documentElement?.dir === 'rtl'; // sağdan sola yazımda sonraki menü soldadır
+    open((openI + ((e.key === 'ArrowRight') !== rtl ? 1 : -1) + btns.length) % btns.length, true);
   };
   window.addEventListener('keydown', onKey, true);
   return { root, open: (id, focus) => { const i = o.menus.findIndex((m) => m.id === id); if (i >= 0) open(i, focus); }, focus: () => { roving(0); btns[0].focus(); }, get openId() { return openI < 0 ? null : o.menus[openI].id; } };
