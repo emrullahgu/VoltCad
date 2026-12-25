@@ -9,7 +9,7 @@
 // Sınırlar ve sembol güçleri kullanıcı girdisidir (proje kabulü); bu modül hiçbir yönetmelik sınırı varsaymaz.
 import { insXY, ocsMatrix, ocsApply } from './ocs.js';
 import {
-  isLoadSymbol, typeKey, getAttr, setAttr, ensureAttdefs, collectCircuits, routePoints, polyLength, circuitKey,
+  isLoadSymbol, typeKey, getAttr, setAttr, tagPanel, ensureAttdefs, collectCircuits, routePoints, polyLength, circuitKey,
   circuitOfRoute, newCircuitDefaults, symbolInfo, THREE_PHASE_KEYS, routeLengths, powerText, LINYE_LAYER, LOAD_CATS,
 } from './electrical.js';
 import { computeProject, cableName, rowIssues } from './panel.js';
@@ -257,7 +257,7 @@ export function autoCircuitChanges(doc, circuits, { pano, start, newId, ortho = 
   // pano sembolü (kullanıcı gösterdiyse) PANO özniteliğiyle etiketlenir
   if (panoSymbolId != null && doc.items.has(panoSymbolId)) {
     const pb = doc.items.get(panoSymbolId).e, pe = clone(pb);
-    ensureAttdefs(doc, pe.name); setAttr(doc, pe, 'PANO', pano);
+    tagPanel(doc, pe, pano);
     changes.push({ id: panoSymbolId, before: clone(pb), after: pe });
   }
   // sembol öznitelikleri

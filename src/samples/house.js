@@ -3,7 +3,7 @@
 // cetvel satırları syncPanel ile çizimden üretilir; böylece TESISATDENETIM bulgusuz açılır.
 import { tOut } from '../i18n.js';
 import { loadItems, autoCircuitChanges, applyCircuitKinds } from '../autocircuit.js';
-import { syncPanel, ensureAttdefs, setAttr } from '../electrical.js';
+import { syncPanel, tagPanel } from '../electrical.js';
 import { newPanel, balancePhases, panelEntities } from '../panel.js';
 import { SYMBOLS } from '../symbols.js';
 import { linearDim } from '../smartdim.js';
@@ -127,7 +127,7 @@ export function houseSample(o = {}) {
   // pano: giriş kapısının yanındaki hol duvarında
   const start = [165, 435 + 0.25 * 60];
   const pid = place('VC_TALI_PANO', start[0], start[1], 0, 60);
-  { const e = doc.items.get(pid).e; ensureAttdefs(doc, e.name); setAttr(doc, e, 'PANO', PANO); }
+  { const e = doc.items.get(pid).e; tagPanel(doc, e, PANO); }
   put(doc, [text('E-PANO', PANO, start[0], start[1] + 22, 12, 1)]);
 
   const plan = CIRCUITS.map((c, i) => {

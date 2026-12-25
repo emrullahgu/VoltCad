@@ -21,8 +21,8 @@ import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
 import { layoutFrame, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
-import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute } from './electrical.js';
-import { commitWithPanels } from './autocircuit.js';
+import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute } from './electrical.js';
+import { commitWithPanels, routeEntities } from './autocircuit.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
 import { newPanel, computePanel, computeProject, panelEntities, riserEntities } from './panel.js';
 import { Lisp, show as lispShow } from './lisp.js';
@@ -1488,7 +1488,7 @@ app.circuitAssign = async () => {
         const pid = editor.hitTest(p[0], p[1], editor.tol(10), (it) => it.e.type === 'INSERT' && symbolInfo(it.e.name)?.cat === 'pano');
         if (pid != null) {
           const pb = doc.items.get(pid).e, pe = structuredClone(pb);
-          ensureAttdefs(doc, pe.name); setAttr(doc, pe, 'PANO', res.pano);
+          tagPanel(doc, pe, res.pano);
           // pano sembolünde devre numarası gösterilmez
           ch.push({ id: pid, before: structuredClone(pb), after: pe });
           start = insXY(pe);
@@ -1501,16 +1501,8 @@ app.circuitAssign = async () => {
     const pts = [...new Map([...(all?.pts || []), ...ids.map((id) => insXY(doc.items.get(id).e))].map((p) => [p.join(','), p])).values()];
     const rp = routePoints(start, pts, res.ortho);
     if (!doc.layers.has(LINYE_LAYER)) doc.addLayer(LINYE_LAYER, '#ff5050');
-    ch.push({ id: newEntityId(), before: null, after: { type: 'LWPOLYLINE', layer: LINYE_LAYER, colorIndex: 256, flag: 0, _circuit: key, vertices: rp.map(([x, y]) => ({ x, y, bulge: 0 })) } });
-    if (res.label) {
-      let bi = 1, bl = 0;
-      for (let i = 1; i < rp.length; i++) { const L = Math.hypot(rp[i][0] - rp[i - 1][0], rp[i][1] - rp[i - 1][1]); if (L > bl) { bl = L; bi = i; } }
-      const a = rp[bi - 1], b = rp[bi];
-      let ang = Math.atan2(b[1] - a[1], b[0] - a[0]); if (ang > Math.PI / 2 || ang < -Math.PI / 2) ang += Math.PI;
-      const hgt = app.textHeight || editor.defaultTextHeight();
-      const pn = panelByName(res.pano), row = pn?.circuits.find((c) => String(c.no) === res.devre) || newCircuitDefaults(new Set([...types.values()].map((t) => t.cat)));
-      ch.push({ id: newEntityId(), before: null, after: { type: 'TEXT', layer: LINYE_LAYER, colorIndex: 256, _circuitLabel: key, text: `${key}${row?.cable ? '  ' + row.cable : ''}`, startPoint: { x: (a[0] + b[0]) / 2 - Math.sin(ang) * hgt * -0.4, y: (a[1] + b[1]) / 2 + Math.cos(ang) * hgt * 0.4 }, endPoint: { x: (a[0] + b[0]) / 2 - Math.sin(ang) * hgt * -0.4, y: (a[1] + b[1]) / 2 + Math.cos(ang) * hgt * 0.4 }, textHeight: hgt, rotation: ang, xScale: 1, halign: 1, valign: 0 } });
-    }
+    const pr = panelByName(res.pano), row = pr?.circuits.find((c) => String(c.no) === res.devre) || newCircuitDefaults(new Set([...types.values()].map((t) => t.cat)));
+    for (const after of routeEntities(key, rp, { label: res.label, cable: row?.cable, textHeight: app.textHeight || editor.defaultTextHeight() })) ch.push({ id: newEntityId(), before: null, after });
     toast(t('Linye {key}: {polyLength} m güzergâh', { key, polyLength: fmt(polyLength(rp) * unitToMeter(doc.units), 1) }));
   }
   // çizim + pano cetveli (eski panolar dahil) tek geri alma adımında
