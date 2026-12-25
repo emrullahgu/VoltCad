@@ -13,7 +13,7 @@ export const APP_FIELDS = {
   offsetDist: undefined, _arrPath: undefined, _arrRect: undefined, panelPlaceMode: undefined, pendingTable: undefined, pendingImage: undefined,
 };
 export const EDITOR_FIELDS = {
-  currentLayer: '0', currentColor: 256, measure: null, prevSel: null, pickWindow: null, viewStacks: undefined, ucsPrev: null,
+  currentLayer: '0', currentColor: 256, measure: null, prevSel: null, pickWindow: null, viewStacks: undefined, ucsPrev: null, lastPoint: null,
   snapStyl: 0, isoPair: 0, snapAng: 0, snapBase: [0, 0], // r6: izometrik kip ve ızgara çerçevesi çizime aittir
 };
 /** Sekme değişirken yarım kalmaması gereken geçici alanlar: her zaman temizlenir */

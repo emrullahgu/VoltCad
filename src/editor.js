@@ -230,8 +230,11 @@ export class Editor {
   toolClick(e) {
     const p = this.point();
     this._pick = this.snap && this.cursorScreen ? { p: [p[0], p[1]], raw: this.r.toWorld(...this.cursorScreen) } : null;
+    if (this.ptTool?.onPoint && !this.picking) this.setLastPoint(p);
     try { return this.tool?.onPoint?.(p, e); } finally { this._pick = null; }
   }
+  /** r6: LASTPOINT — son verilen nokta (dünya); tabanı olmayan istemde @ buna göredir (AutoCAD: ID, sonra @10,0) */
+  setLastPoint(p) { this.lastPoint = [p[0], p[1], p[2] || 0]; }
   onToolPrompt(tool, spec) { SO.onPrompt(this, tool, spec); }
   /** Etkin doküman: modelde model, paftada kâğıt alanı */
   get doc() { return this.app.inLayout && this.r.layout?.paperDoc ? this.r.layout.paperDoc : this.app.doc; }
@@ -618,7 +621,7 @@ export class Editor {
   setUcs(u) { this.ucs = u && (Math.abs(u.a) > 1e-12 || Math.hypot(u.o[0], u.o[1]) > 1e-12) ? u : null; this.r.ucs = this.ucs; this.ucsOf.set(this.doc, this.ucs); this.r.cacheView = null; this.app.onUcs?.(this.ucs); this.r.requestOverlay?.(); this.r.request(); }
 
   /** r6: alan değişti (Model ↔ pafta): o alanın kendi UCS'si etkinleşir (AutoCAD) */
-  restoreUcs() { this.ucsPrev = null; this.setUcs(this.ucsOf.get(this.doc) || null); }
+  restoreUcs() { this.ucsPrev = null; this.lastPoint = null; this.setUcs(this.ucsOf.get(this.doc) || null); }
   /** r6: dosyaya yazılan UCS her zaman model alanınınkidir (paftadayken de) */
   modelUcs() { return (this.app.inLayout && this.app.doc ? this.ucsOf.get(this.app.doc) : this.ucs) || null; }
 
@@ -1183,7 +1186,7 @@ export class Editor {
         return;
       }
       const p = this.parsePoint(str);
-      if (p && this.tool.onPoint) { this.tool.onPoint(p); this.pointDone(); this.refreshCursor(); this.r.request(); return; }
+      if (p && this.tool.onPoint) { this.setLastPoint(p); this.tool.onPoint(p); this.pointDone(); this.refreshCursor(); this.r.request(); return; }
       // Ü1.1: istem içinde yazılan komut adı etkin komutu iptal edip başka komut çalıştırmaz (AutoCAD: "Z ↵ E ↵"
       // ya da ÇİZGİ'de "E" seçili nesneleri silmemeli). Komut değiştirmek için önce Esc.
       if (/^[a-zA-ZçğıöşüÇĞİÖŞÜ]+$/.test(str)) {
@@ -1217,18 +1220,30 @@ export class Editor {
     const ua = wcs ? 0 : this.ucs?.a || 0;
     const R = (v) => (wcs ? v : this.rotU(v)), A = (u) => (wcs ? u : this.toW(u));
     // göreli 2B giriş 3B taban noktasında Z'yi korur (@dx,dy ≡ @dx,dy,0)
-    const bz = base && base.length > 2 && Number.isFinite(base[2]) ? [base[2]] : [];
+    const rel = this.ptTool?.atBase?.() || base || this.lastPoint || [0, 0]; // r6: M2P ikinci noktası, araç tabanı, LASTPOINT
+    if (s === '@') return rel[2] ? [...rel] : [rel[0], rel[1]]; // son nokta (AutoCAD)
+    const bz = rel.length > 2 && Number.isFinite(rel[2]) && (rel === base || rel[2]) ? [rel[2]] : [];
     if ((m = ss.match(/^@(-?[\d.]+)<(-?[\d.]+)$/))) {
-      const d = +m[1], u = TR.dir((+m[2] * Math.PI) / 180 + ua); const b = base || [0, 0]; // dir: 90° ve katlarında tam 0/±1
+      const d = +m[1], u = TR.dir((+m[2] * Math.PI) / 180 + ua); const b = rel; // dir: 90° ve katlarında tam 0/±1
       return [b[0] + d * u[0], b[1] + d * u[1], ...bz];
     }
-    if ((m = ss.match(/^@(-?[\d.]+)[,;](-?[\d.]+)$/))) { const b = base || [0, 0]; const v = R([+m[1], +m[2]]); return [b[0] + v[0], b[1] + v[1], ...bz]; }
+    if ((m = ss.match(/^@(-?[\d.]+)[,;](-?[\d.]+)$/))) { const b = rel; const v = R([+m[1], +m[2]]); return [b[0] + v[0], b[1] + v[1], ...bz]; }
     if ((m = ss.match(/^(-?[\d.]+)[,;](-?[\d.]+)$/))) return A([+m[1], +m[2]]);
     // 3B nokta: x,y,z ve @dx,dy,dz (Z, UCS dönüşümünden etkilenmez); dönüş [x, y, z]
-    if ((m = ss.match(/^@(-?[\d.]+)[,;](-?[\d.]+)[,;](-?[\d.]+)$/))) { const b = base || [0, 0]; const v = R([+m[1], +m[2]]); return [b[0] + v[0], b[1] + v[1], (b[2] || 0) + +m[3]]; }
+    if ((m = ss.match(/^@(-?[\d.]+)[,;](-?[\d.]+)[,;](-?[\d.]+)$/))) { const b = rel; const v = R([+m[1], +m[2]]); return [b[0] + v[0], b[1] + v[1], (b[2] || 0) + +m[3]]; }
     if ((m = ss.match(/^(-?[\d.]+)[,;](-?[\d.]+)[,;](-?[\d.]+)$/))) return [...A([+m[1], +m[2]]), +m[3]];
     if ((m = ss.match(/^(-?[\d.]+)<(-?[\d.]+)$/))) { const d = +m[1], u = TR.dir((+m[2] * Math.PI) / 180); return A([d * u[0], d * u[1]]); }
-    if ((m = s.match(/^(-?[\d.]+)$/)) && base) { // eksi değer: ters yönde (AutoCAD)
+    if ((m = s.match(/^(-?[\d.]+)$/)) && this.ptTool) { // r6: uzantıda mesafe edinilen uçtan ölçülür; ilk noktada da (AutoCAD)
+      const q = this.snap?.k === 'ext' && !this.snap.from2 && !this.alignHit ? this.snap.acq : null;
+      // taban uzantının üzerindeyse ya da Ortho açıksa olağan doğrudan mesafe (tabandan) geçerlidir
+      const own = base && q?.t === 'line' && (this.ortho || Math.abs((base[0] - q.p[0]) * q.d[1] - (base[1] - q.p[1]) * q.d[0]) < 1e-6);
+      if (q?.t === 'line' && !own) return [q.p[0] + +m[1] * q.d[0], q.p[1] + +m[1] * q.d[1], ...bz];
+    }
+    if (m && !base && this.ptTool) { // ilk nokta: iz yolunda edinilen noktadan
+      const h = this.alignHit;
+      if (h && !h.base && h.paths.length === 1 && h.paths[0].src === 'track' && !this.snap) return TR.alongPath(h.paths[0], this.cursor, +m[1]);
+    }
+    if (m && base) { // eksi değer: ters yönde (AutoCAD)
       // doğrudan mesafe girişi: imleç yönünde; Ü1.8: iz/polar yolundaysa yol boyunca, iz yolunda edinilen noktadan (AutoCAD)
       const d = +m[1];
       let ah = this.alignHit;

@@ -22,5 +22,6 @@
   "İzometrik kip kapalı (dikdörtgen yakalama ve ızgara)": "Isometric mode off (rectangular snap and grid)",
   "İzometrik kipi kapat": "Turn off isometric mode",
   "İzometrik yakalama (düzlem: F5; yalnız Y aralığı)": "Isometric snap (plane: F5; Y spacing only)",
-  "İzometrik: {name} düzlem": "Isometric: {name} plane"
+  "İzometrik: {name} düzlem": "Isometric: {name} plane",
+  "En son oluşturulan nesne kilitli katmanda; ondan önceki seçilebilir nesne alındı.": "The last created object is on a locked layer; the selectable object created before it was used."
 }

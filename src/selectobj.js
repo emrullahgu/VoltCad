@@ -166,6 +166,8 @@ export function lastId(doc, { locked = false } = {}) {
 }
 /** ALL: donuk ve kilitli katmanlardakiler dışında hepsi — kapalı katmandakiler dahil (AutoCAD) */
 export const allIds = (doc) => doc.order.filter((id) => { const L = doc.layers.get(doc.items.get(id)?.e.layer); return !(L?.frozen || L?.locked); });
+/** r6: kilitli (donuk olmayan) katmandaki nesne sayısı — seçimin dışında kaldıkları söylenir */
+const lockedCount = (doc, ids) => ids.filter((id) => { const L = doc.layers.get(doc.items.get(id)?.e.layer); return L?.locked && !L.frozen; }).length;
 export function groupIds(doc, name) {
   const g = groupsOf(doc).get(gkey(name));
   return g ? g.ids.filter((id) => editable(doc, id)) : null;
@@ -271,6 +273,7 @@ export function input(ed, str) {
     if (!ids) { say(ed, t('Grup bulunamadı: {name}', { name: str }), true); return true; }
     dropMethod(ed);
     applyIds(ed, ids);
+    SEL.sayLocked(ed, lockedCount(ed.doc, groupsOf(ed.doc).get(gkey(str)).ids)); // r6
     return true;
   }
   if (m && matchKeyword(str, m.spec.keywords)) { // Geri al
@@ -299,9 +302,19 @@ function keyword(ed, ss, id) {
     case 'cpolygon': setMethod(ed, { k: 'cpoly', pts: [] }); break;
     case 'group': setMethod(ed, { k: 'group' }); break;
     case 'multiple': setMethod(ed, { k: 'multiple', pts: [] }); break;
-    case 'last': { const l = lastId(ed.doc); some(l == null ? [] : [l], t('Çizimde seçilebilecek nesne yok.')); break; }
+    case 'last': {
+      const l = lastId(ed.doc);
+      some(l == null ? [] : [l], t('Çizimde seçilebilecek nesne yok.'));
+      if (l != null && l !== lastId(ed.doc, { locked: true })) say(ed, t('En son oluşturulan nesne kilitli katmanda; ondan önceki seçilebilir nesne alındı.'), true); // r6: SİL ↵ L'de sessizce başka nesne seçilmesin
+      break;
+    }
     case 'previous': some(previousIds(ed), t('Önceki seçim kümesi yok.')); break;
-    case 'all': some(allIds(ed.doc), t('Çizimde seçilebilecek nesne yok.')); break;
+    case 'all': {
+      const n = lockedCount(ed.doc, ed.doc.order), ids = allIds(ed.doc);
+      if (ids.length || !n) some(ids, t('Çizimde seçilebilecek nesne yok.'));
+      SEL.sayLocked(ed, n); // r6
+      break;
+    }
     case 'add': case 'remove': ss.mode = id; showPrompt(ed); break;
     case 'undo': {
       const h = ss.hist.pop();

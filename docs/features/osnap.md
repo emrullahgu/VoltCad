@@ -78,6 +78,8 @@ Tutamaç kipleri (ESNET → TAŞI → …) Ü3.3 ile ayrı modüle taşındı: [
 - **Nesne seçme istemi** (OFSET, KIRP, YUVARLA, ÖLÇ Alan › Nesne…): yakalama, Ortho, polar ve ızgara çalışmaz, imleç seçim kutusudur, altındaki nesne vurgulanır. Araç `inputKind: 'pick'` ya da `picking` ile bildirir; bildirmeyen araçta `hitTest` yakalanan noktayı değil tıklanan yeri kullanır. Tek seferlik geçersiz kılma yazılırsa yakalama yine çalışır.
 - **İç nokta tıklatan araçlar** (TARAMA, SINIR, ALAN iç nokta, AYDINLATMA, ODA, EXBOLGE) ile kısıt, açısal/yay/yarıçap ölçüsü ve UCS Nesne'nin nesne seçimi de yakalamasızdır: duvara yakın tıklama köşeye çekilmez, kısıtta tıklanan kenar ya da gövde seçilir.
 - **Yol ∩ nesne:** INT açıkken polar/iz yolunun ve uzantının (EXT) ya da paralelin (PAR) nesneyi kestiği nokta tam bulunur ("Polar: 50 < 0°, Kesişim"). Uzantı ayrıca polar, Ortho ve iz yollarıyla kesişir.
+- **Son nokta (LASTPOINT):** verilen her nokta saklanır; tabanı olmayan istemde `@10,0` buna göredir, yalnız `@` son noktanın kendisidir (`ID` ↵ nokta, sonra `ÇİZGİ` ↵ `@10,0`). M2P'nin ikinci noktasında `@` ilk noktaya göredir. Çizim sekmesine ve etkin alana özgüdür; betik ve LISP ile ortaktır.
+- **Yol boyunca mesafe:** iz yolunda (OTRACK, TT) ve uzantıda (EXT) yazılan sayı edinilen noktadan ölçülür; komutun ilk noktasında da çalışır. Taban uzantının üzerindeyse ya da Ortho açıksa tabandan ölçülür.
 - **INS:** ortalanmış/sağa yaslı yazıda hizalama noktası, −Z yönlü (aynalı) blok ve yazıda gerçek yeri, blok içindeki yazı ve bloklarda da.
 
 ## Sınırlamalar

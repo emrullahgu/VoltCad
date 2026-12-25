@@ -50,6 +50,12 @@ export function rings(p) {
 /** Halka bir seçim kenarını kesiyor mu (edges: [[ax, ay, bx, by], …], box: kenarların kutusu) */
 function crossesEdges({ r, closed }, edges, box) {
   const n = r.length;
+  if (edges.length > 8) { // r6: çok köşeli kement/çokgen — önce halkanın kutusuna değen kenarlar ayıklanır (büyük çizimde hız)
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < n; i += 2) { if (r[i] < x0) x0 = r[i]; if (r[i] > x1) x1 = r[i]; if (r[i + 1] < y0) y0 = r[i + 1]; if (r[i + 1] > y1) y1 = r[i + 1]; }
+    edges = edges.filter((e) => !((e[0] < x0 && e[2] < x0) || (e[0] > x1 && e[2] > x1) || (e[1] < y0 && e[3] < y0) || (e[1] > y1 && e[3] > y1)));
+    if (!edges.length) return false;
+  }
   if (n === 2) return edges.some((e) => segsMeet(r[0], r[1], r[0], r[1], ...e));
   for (let i = 0; i < n - (closed ? 0 : 2); i += 2) {
     const j = (i + 2) % n, ax = r[i], ay = r[i + 1], bx = r[j], by = r[j + 1];

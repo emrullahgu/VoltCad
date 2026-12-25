@@ -1884,6 +1884,7 @@ function lispPrint(s) {
   if (last) app.prompt(last.slice(0, 120));
 }
 const lispHost = {
+  get lastPoint() { return editor.lastPoint; }, set lastPoint(v) { editor.lastPoint = v; }, // r6: LASTPOINT komut satırı, betik ve LISP'te ortaktır
   get doc() { return doc; }, editor, app, // etkin sekmenin belgesi
   print: lispPrint,
   alert: (s) => confirmDialog('LISP', s, t('Tamam')),

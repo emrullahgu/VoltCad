@@ -228,6 +228,7 @@ function hookTool(ed, tt) {
   const op = tt.onPoint, ob = tt.base;
   tt.__osnap = true;
   tt.onPoint = function (p, e) { return onToolPoint(ed, tt, op, p, e); };
+  tt.atBase = () => (st.tool === tt && st.chain?.type === 'm2p' && st.chain.stage === 1 ? st.chain.p1 : null); // @: M2P'nin ilk noktasına göre
   tt.base = function () { for (let c = st.tool === tt ? st.chain : null; c; c = c.up) if (c.type === 'from' && c.stage === 1) return c.base; return ob ? ob.call(tt) : undefined; };
 }
 
@@ -284,6 +285,7 @@ function onToolPoint(ed, tt, op, p, e) {
   ed.app.prompt(tt.prompt);
   // TT geçici iz noktası yalnız sonraki nokta içindir (AutoCAD): araca nokta verilince silinir
   if (ed.tracks?.some((q) => q.tmp)) ed.tracks = ed.tracks.filter((q) => !q.tmp);
+  ed.setLastPoint?.(p);
   const r = op.call(tt, p, e);
   if (newDeferred && st.tool === ed.tool) ed.app.message(t('Ertelenmiş {v} — sonraki noktayla çözülecek', { v: S.SNAP_NAMES[st.deferred.k].toLowerCase() }));
   return r;
