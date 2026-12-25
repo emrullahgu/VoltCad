@@ -119,7 +119,7 @@ Boolean için iki arka uç vardır:
 
 - Eğriler çokgenle yaklaşıklanır (`VCSOLIDSEG`); ağ hacmi gerçek değerden biraz küçüktür (bkz. Pappus çarpanı).
 - Birim yoktur: hacim çizim birimi küptür (mm çizimde mm³). Kütle merkezi birim yoğunluk içindir.
-- Ekstrüzyon yalnız dünya Z yönündedir (koniklik açısıyla); dönme ekseni XY düzlemindedir ve profil eksenin tek tarafında olmalıdır (ekseni kesen profil reddedilir; denetim gerçek yay / elips üzerindendir, `VCSOLIDSEG` sonucu değiştirmez). İki yanda parçası olan bölge, parçalar dönerken aynı hacmi iki kez süpürecekse reddedilir.
+- Ekstrüzyon yalnız dünya Z yönündedir (koniklik açısıyla); dönme ekseni XY düzlemindedir ve profil eksenin tek tarafında olmalıdır (ekseni kesen profil reddedilir).
 - Profilin Z'si (LWPOLYLINE yüksekliği, daire merkezi Z'si) katının taban yüksekliği olur.
 
 ## Sınırlamalar (2½B)
