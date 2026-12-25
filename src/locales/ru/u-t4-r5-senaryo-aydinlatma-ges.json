@@ -1,0 +1,20 @@
+{
+  "Boş bırakılan alanları girin: {list}": "Заполните пустые поля: {list}",
+  "acil armatür, armatür başına acil güç ve akü gerilimi gerekli": "нужны аварийные светильники, аварийная мощность на светильник и напряжение батареи",
+  "10  ya da  0:5, 90:12, 180:3, 270:8": "10  или  0:5, 90:12, 180:3, 270:8",
+  "Evirici anma verimi girilmemiş: {v} kabul edildi": "Номинальный КПД инвертора не указан: принято {v}",
+  "Sıra gölgesi: \"{name}\" yerleşimi çatı düzleminde — sıradan sıraya gölge yok": "Затенение рядов: раскладка «{name}» лежит в плоскости крыши — затенения между рядами нет",
+  "Sıra gölgesi \"{name}\" yerleşiminden alınamadı: penceredeki L = {L} m, adım {pitch} m kullanıldı": "Не удалось взять затенение рядов из раскладки «{name}»: использованы L = {L} м и шаг {pitch} м из окна",
+  "{name}: değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}) — seçin; seçene kadar yük değişmez": "{name}: неясно, является ли «{sep}» в значениях разделителем тысяч или десятичным знаком (напр. {v}) — выберите; до этого нагрузка не изменится",
+  "Binlik ayraç ({mwh} MWh/yıl)": "Разделитель тысяч ({mwh} МВт·ч/год)",
+  "Ondalık işareti ({mwh} MWh/yıl)": "Десятичный знак ({mwh} МВт·ч/год)",
+  "Uç başına iniş payı [m]": "Запас на спуск на каждый конец [м]",
+  "Kablo payı [%]": "Запас кабеля [%]",
+  "Boş bırakılan alanlarda şu değerler kullanıldı — denetleyin: {list}": "Для пустых полей использованы эти значения — проверьте: {list}",
+  "Masa sütun sayısı": "Число столбцов стола",
+  "Masa şerit sayısı": "Число ярусов стола",
+  "Değerlerdeki \"{sep}\" binlik ayraç sayıldı (ör. {v} → {n})": "«{sep}» в значениях прочитан как разделитель тысяч (напр. {v} → {n})",
+  "Değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}): ondalık sayıldı — denetleyin": "Неясно, является ли «{sep}» в значениях разделителем тысяч или десятичным знаком (напр. {v}): прочитан как десятичный — проверьте",
+  "Trafo kaybı kontrol edilemedi, eksik hesaplandı — girin: {list}": "Потери трансформатора проверить нельзя, они неполные — укажите: {list}",
+  "Sıra gölgesi kontrol edilemedi, kayba katılmadı — girin: {list}": "Затенение рядов проверить нельзя, в потери оно не включено — укажите: {list}"
+}

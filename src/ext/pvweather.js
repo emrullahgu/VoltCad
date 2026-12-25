@@ -171,7 +171,7 @@ function openDlg() {
         parts.push(h('div', { style: 'font-weight:700;margin-top:8px' }, t('Ufuk profili')),
           h('div', {}, hz ? t('{name}: {n} nokta, en yüksek {v}°, gök görüş faktörü {v2}', { name: hz.name || hz.source, n: hz.az.length, v: f2(Math.max(...hz.el)), v2: f2(skyViewFactor(hz), 3) }) : t('Ufuk yok (açık ufuk).')),
           h('div', { class: 'prop-grid' }, h('label', { title: t('Sabit yükseklik (ör. 10) ya da "azimut:yükseklik" çiftleri (ör. 0:5, 90:12, 180:3, 270:8); azimut kuzeyden saat yönünde') }, t('Elle profil')),
-            h('input', { type: 'text', 'data-k': 'horizonText', placeholder: '10  ya da  0:5, 90:12, 180:3, 270:8', oninput: (e) => { manual.text = e.target.value; } })),
+            h('input', { type: 'text', 'data-k': 'horizonText', placeholder: t('10  ya da  0:5, 90:12, 180:3, 270:8'), oninput: (e) => { manual.text = e.target.value; } })),
           h('div', { class: 'actions', style: 'justify-content:flex-start' },
             h('button', { class: 'btn', type: 'button', 'data-act': 'hfile', onclick: () => loadHorizon(set) }, t('Ufuk dosyası…')),
             h('button', { class: 'btn', type: 'button', 'data-act': 'hman', onclick: () => { try { set.horizon = packHorizon(manualHorizon(manual.text)); persist(); render(); } catch (err) { msg(err.message, true); } } }, t('Elle profili uygula')),
@@ -191,7 +191,7 @@ function openDlg() {
         parts.push(h('div', { style: 'font-weight:700;margin-top:8px' }, t('Eğik düzlem (POA) denetimi')),
           h('div', { class: 'prop-grid' }, ...num(P, 'tilt', t('Eğim β [°]'), upd), ...num(P, 'surfAz', t('Yüzey azimutu [°] (güney 180)'), upd), ...num(P, 'albedo', 'Albedo ρ', upd),
             h('label', {}, t('Gök modeli')), sel(P, 'model', [['perez', 'Perez 1990'], ['haydavies', 'Hay-Davies'], ['isotropic', t('İzotropik')]], upd),
-            h('label', {}, 'IAM'), sel(P, 'iam', [['ashrae', 'ASHRAE (b0 = 0,05)'], ['martin_ruiz', 'Martin-Ruiz (a_r = 0,16)'], ['physical', t('Fizik (Fresnel)')], ['none', t('yok')]], upd),
+            h('label', {}, 'IAM'), sel(P, 'iam', [['ashrae', `ASHRAE (b0 = ${fmtNum(0.05, 2)})`], ['martin_ruiz', `Martin-Ruiz (a_r = ${fmtNum(0.16, 2)})`], ['physical', t('Fizik (Fresnel)')], ['none', t('yok')]], upd),
             h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!P.horizonDiffuse, 'data-k': 'horizonDiffuse', onchange: (e) => { P.horizonDiffuse = e.target.checked; upd(); } }), t('Ufuk yaygını da azaltsın (gök görüş faktörü)'))),
           out);
         calc();

@@ -12,6 +12,7 @@
 import EN50172 from '../../data/regs/emergency/en50172.json' with { type: 'json' };
 import TR_YANGIN from '../../data/regs/emergency/tr-yangin.json' with { type: 'json' };
 import { t, tOut } from '../i18n.js';
+import { kararMetni } from '../karar.js';
 
 export const DEFAULT_EN50172 = EN50172;
 export const DEFAULT_TR = TR_YANGIN;
@@ -285,7 +286,7 @@ export function profileRows({ en = DEFAULT_EN50172, tr = DEFAULT_TR, use = 'gene
   if (battery) {
     push(tOut('Merkezi akü'), tOut('Acil yük ΣP'), `${r2(battery.P, 1)} W`, en?.aku?.kaynak_madde, en?.aku?.kullanici_dogruladi);
     push(tOut('Merkezi akü'), 'C = ΣP·t/(U·η·DoD)·k', `${r2(battery.Ah, 1)} Ah (U ${battery.U} V, t ${r2(battery.t_h, 2)} h, η ${battery.eta}, DoD ${battery.DoD}, k ${battery.aging})`, en?.aku?.kaynak_madde, en?.aku?.kullanici_dogruladi);
-  }
+  } else if (central) push(tOut('Merkezi akü'), 'C = ΣP·t/(U·η·DoD)·k', `${kararMetni(null, { out: true })} — ${tOut('acil armatür, armatür başına acil güç ve akü gerilimi gerekli')}`, en?.aku?.kaynak_madde, en?.aku?.kullanici_dogruladi);
   return rows.map((r, i) => ({ no: i + 1, ...r }));
 }
 

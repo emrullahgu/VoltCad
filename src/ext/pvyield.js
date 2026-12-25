@@ -93,6 +93,7 @@ export function buildInputs(s = yieldStore()) {
     systemName = design.name || design.id;
   } else {
     const p = s.simple;
+    if (numv(p.etaNom_pct) == null) notes.push(tOut('Evirici anma verimi girilmemiş: {v} kabul edildi', { v: pctOut(96) }));
     system = { simple: { Pdc_W: (numv(p.Pdc_kWp) ?? 0) * 1000, Pac_W: (numv(p.Pac_kW) ?? 0) * 1000, gammaPmp_pct: numv(p.gammaPmp_pct), etaNom: (numv(p.etaNom_pct) ?? 96) / 100 } };
     systemName = tOut('Basit tanım {pdc} kWp / {pac} kW', { pdc: f(p.Pdc_kWp, 1), pac: f(p.Pac_kW, 1) });
   }
@@ -131,7 +132,12 @@ export function buildInputs(s = yieldStore()) {
     if (Ls.shadingFromLayout && layoutRes?.ok && layoutRes.table?.depth > 0 && layoutRes.pitch?.pitch > 0 && layoutRec?.prm?.mount !== 'inplane') {
       losses.shading = { ...Ls.shading, L: layoutRes.table.depth, pitch: layoutRes.pitch.pitch, nRows: layoutRes.rows?.length || Ls.shading.nRows, azimuth: numv(layoutRec.prm?.azimuth) ?? plane.surfAz };
       notes.push(tOut('Sıra gölgesi "{name}" yerleşiminden: L = {L} m, adım {pitch} m, {n} sıra', { name: layoutRec.name, L: f(losses.shading.L, 2), pitch: f(losses.shading.pitch, 2), n: losses.shading.nRows }));
-    } else losses.shading = { ...Ls.shading };
+    } else if (Ls.shadingFromLayout && layoutRes?.ok && layoutRec?.prm?.mount === 'inplane') {
+      notes.push(tOut('Sıra gölgesi: "{name}" yerleşimi çatı düzleminde — sıradan sıraya gölge yok', { name: layoutRec.name })); // penceredeki gizli L / adım kullanılmaz
+    } else {
+      losses.shading = { ...Ls.shading };
+      if (Ls.shadingFromLayout && layoutRec) notes.push(tOut('Sıra gölgesi "{name}" yerleşiminden alınamadı: penceredeki L = {L} m, adım {pitch} m kullanıldı', { name: layoutRec.name, L: f(Ls.shading.L, 2), pitch: f(Ls.shading.pitch, 2) }));
+    }
   }
   const cfg = {
     plane, losses,
@@ -230,9 +236,17 @@ function openDlg(focus = null) {
   const loadCsv = async () => {
     const x = await pickFile('.csv,.txt,.tsv', [{ name: t('Yük profili (CSV)'), extensions: ['csv', 'txt', 'tsv'] }]);
     if (!x) return;
+    readLoad(asText(x.data), x.name);
+  };
+  /** Binlik mi ondalık mı belirsizse kayıtlı yük değişmez; iki okuma pencerede sunulur, seçim kullanıcınındır */
+  let askLoad = null;
+  const readLoad = (text, name, thousands) => {
+    const read = (th) => parseLoadCsv(text, { tz: getWeather()?.site?.tz ?? 3, thousands: th });
+    askLoad = null;
     try {
-      const L = parseLoadCsv(asText(x.data), { tz: getWeather()?.site?.tz ?? 3 });
-      L.name = x.name;
+      const L = read(thousands);
+      if (L.ambiguous) { askLoad = { text, name, ...L.ambiguous, dec: L.annual_kWh, th: read(L.ambiguous.sep).annual_kWh }; render(); return; }
+      L.name = name;
       s.self.load = packLoad(L); upd();
       msg(L.warnings.length ? t('Yük profili yüklendi: {mwh} MWh/yıl — {warn}', { mwh: f(L.annual_kWh / 1000, 2), warn: L.warnings.join('; ') }) : t('Yük profili yüklendi: {mwh} MWh/yıl', { mwh: f(L.annual_kWh / 1000, 2) }), !!L.warnings.length);
     } catch (err) { msg(t('Yük profili okunamadı: {message}', { message: err.message }), true); }
@@ -307,6 +321,10 @@ function openDlg(focus = null) {
     const S = s.self, load = currentLoad(s);
     parts.push(sec(t('Öz tüketim')), h('div', { class: 'muted', style: 'font-size:11px' }, t('Saatlik (ya da 15 dk) yük profili CSV: tek sütun değer, zaman + değer ya da tarih + saat + değer; 24 değer tipik gün, 288 değer aylık tipik günler. Birim başlıktan (kWh, kW, W) okunur.')),
       h('div', { 'data-pvy': 'load' }, load ? (load.sample ? t('Yük: {name} (KURGUSAL örnek) — {mwh} MWh/yıl, tepe {kw} kW, {n} değer', loadP(load)) : t('Yük: {name} — {mwh} MWh/yıl, tepe {kw} kW, {n} değer', loadP(load))) : t('Yük profili yok.')),
+      ...(askLoad ? [h('div', { class: 'bad', 'data-pvy': 'askload' }, t('{name}: değerlerdeki "{sep}" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}) — seçin; seçene kadar yük değişmez', { name: askLoad.name, sep: askLoad.sep, v: askLoad.sample })),
+        h('div', { class: 'actions', style: 'justify-content:flex-start' },
+          h('button', { class: 'btn small', type: 'button', 'data-act': 'askth', onclick: () => readLoad(askLoad.text, askLoad.name, askLoad.sep) }, t('Binlik ayraç ({mwh} MWh/yıl)', { mwh: f(askLoad.th / 1000, 2) })),
+          h('button', { class: 'btn small', type: 'button', 'data-act': 'askdec', onclick: () => readLoad(askLoad.text, askLoad.name, false) }, t('Ondalık işareti ({mwh} MWh/yıl)', { mwh: f(askLoad.dec / 1000, 2) })))] : []),
       grid(...num(S, 'exportLimit_kW', t('İhracat sınırı [kW] (boş: yok)')), ...sel(S, 'sampleShape', t('Örnek biçim'), Object.entries(SAMPLE_PROFILES).map(([k, v]) => [k, v.label])), ...num(S, 'sampleAnnual_kWh', t('Örnek yıllık tüketim [kWh]'))),
       h('div', { class: 'actions', style: 'justify-content:flex-start' },
         h('button', { class: 'btn small', type: 'button', 'data-act': 'loadcsv', onclick: loadCsv }, t('Yük profili CSV…')),
@@ -351,7 +369,7 @@ function openDlg(focus = null) {
     const E0 = res.waterfall[0].kWh || 1;
     const wfTable = h('table', { class: 'tbl', style: 'font-size:11px;width:100%', 'data-pvy': 'waterfall' },
       h('tr', {}, h('th', {}, t('Kalem')), h('th', {}, t('Kayıp kWh')), h('th', {}, '%'), h('th', {}, ''), h('th', {}, t('Sonra kWh'))),
-      ...wf.map((x) => h('tr', {}, h('td', {}, x.label), h('td', { style: 'text-align:right' }, x.start ? '' : f(x.loss, 0)), h('td', { style: 'text-align:right' }, x.start ? '' : f(x.pct, 2)),
+      ...wf.map((x) => h('tr', {}, h('td', {}, t(x.label)), h('td', { style: 'text-align:right' }, x.start ? '' : f(x.loss, 0)), h('td', { style: 'text-align:right' }, x.start ? '' : f(x.pct, 2)),
         h('td', { style: 'width:30%' }, h('div', { style: `height:8px;background:${x.start ? '#7aa7d8' : x.loss >= 0 ? '#d65c4d' : '#4cae66'};width:${Math.min(100, (100 * Math.abs(x.start ? x.kWh : x.loss)) / E0 * (x.start ? 1 : 4)).toFixed(1)}%` })),
         h('td', { style: 'text-align:right' }, f(x.kWh, 0)))),
       h('tr', {}, h('td', {}, h('b', {}, t('Şebekeye verilen'))), h('td', { style: 'text-align:right' }, f(E0 - A.E_grid, 0)), h('td', { style: 'text-align:right' }, f(100 * (1 - A.E_grid / E0), 2)), h('td', {}), h('td', { style: 'text-align:right' }, h('b', {}, f(A.E_grid, 0)))));

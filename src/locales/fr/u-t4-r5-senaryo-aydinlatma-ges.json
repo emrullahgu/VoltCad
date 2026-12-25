@@ -1,0 +1,20 @@
+{
+  "Boş bırakılan alanları girin: {list}": "Renseignez les champs vides : {list}",
+  "acil armatür, armatür başına acil güç ve akü gerilimi gerekli": "luminaires de secours, puissance de secours par luminaire et tension de batterie requis",
+  "10  ya da  0:5, 90:12, 180:3, 270:8": "10  ou  0:5, 90:12, 180:3, 270:8",
+  "Evirici anma verimi girilmemiş: {v} kabul edildi": "Rendement nominal de l’onduleur non renseigné : {v} supposé",
+  "Sıra gölgesi: \"{name}\" yerleşimi çatı düzleminde — sıradan sıraya gölge yok": "Ombrage entre rangées : l’implantation « {name} » est dans le plan du toit — aucune ombre entre rangées",
+  "Sıra gölgesi \"{name}\" yerleşiminden alınamadı: penceredeki L = {L} m, adım {pitch} m kullanıldı": "L’ombrage entre rangées n’a pas pu être repris de l’implantation « {name} » : L = {L} m et pas {pitch} m de la boîte de dialogue utilisés",
+  "{name}: değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}) — seçin; seçene kadar yük değişmez": "{name} : impossible de savoir si « {sep} » dans les valeurs est un séparateur de milliers ou un signe décimal (ex. {v}) — choisissez ; la charge reste inchangée d’ici là",
+  "Binlik ayraç ({mwh} MWh/yıl)": "Séparateur de milliers ({mwh} MWh/an)",
+  "Ondalık işareti ({mwh} MWh/yıl)": "Signe décimal ({mwh} MWh/an)",
+  "Uç başına iniş payı [m]": "Marge de descente par extrémité [m]",
+  "Kablo payı [%]": "Marge de câble [%]",
+  "Boş bırakılan alanlarda şu değerler kullanıldı — denetleyin: {list}": "Valeurs utilisées pour les champs vides — à vérifier : {list}",
+  "Masa sütun sayısı": "Nombre de colonnes de la table",
+  "Masa şerit sayısı": "Nombre de niveaux de la table",
+  "Değerlerdeki \"{sep}\" binlik ayraç sayıldı (ör. {v} → {n})": "« {sep} » dans les valeurs a été lu comme séparateur de milliers (ex. {v} → {n})",
+  "Değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}): ondalık sayıldı — denetleyin": "Impossible de savoir si « {sep} » dans les valeurs est un séparateur de milliers ou un signe décimal (ex. {v}) : lu comme signe décimal — à vérifier",
+  "Trafo kaybı kontrol edilemedi, eksik hesaplandı — girin: {list}": "Les pertes du transformateur n’ont pas pu être vérifiées et sont incomplètes — renseignez : {list}",
+  "Sıra gölgesi kontrol edilemedi, kayba katılmadı — girin: {list}": "L’ombrage entre rangées n’a pas pu être vérifié et n’est pas compté dans les pertes — renseignez : {list}"
+}

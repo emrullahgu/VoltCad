@@ -219,10 +219,23 @@ export const CSV_ALIASES = Object.freeze({
   albedo: ['albedo'],
 });
 
+/** CSV satırı → alanlar; tırnak içindeki ayraç bölmez ("1,234.5"), çift tırnak "" tek tırnaktır. Alanın ortasındaki tırnak düz karakterdir. */
+export function splitCsvLine(line, sep) {
+  if (!line.includes('"')) return line.split(sep).map((s) => s.trim());
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"' && q) { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else if (c === '"' && !cur.trim()) { q = true; cur = ''; } else if (c === sep && !q) { out.push(cur.trim()); cur = ''; } else cur += c;
+  }
+  out.push(cur.trim());
+  return out;
+}
 function detectSep(lines) {
   const sample = lines.slice(0, 20).join('\n');
   const cnt = (ch) => (sample.match(new RegExp(ch === '\t' ? '\t' : `\\${ch}`, 'g')) || []).length;
   const c = { ';': cnt(';'), '\t': cnt('\t'), ',': cnt(',') };
+  // ondalık virgüllü çok sütunda ("0,5;20,5;3,1") virgül sayısı ayracı geçer: her satırda bulunan ; / sekme ayraçtır
+  for (const ch of [';', '\t']) if (lines.length > 1 && lines.slice(0, 20).every((l) => l.includes(ch))) return ch;
   if (c['\t'] >= c[';'] && c['\t'] >= c[','] && c['\t'] > 0) return '\t';
   if (c[';'] >= c[','] && c[';'] > 0) return ';';
   return ',';
@@ -309,8 +322,10 @@ export function parseWeatherCsv(text, opts = {}) {
   const lines = String(text ?? '').replace(/^﻿/, '').split(/\r\n|\r|\n/).filter((l) => l.trim() && !/^\s*#/.test(l));
   if (!lines.length) throw new Error(t('CSV boş'));
   const sep = detectSep(lines);
-  const dc = sep === ';' || sep === '\t' ? lines.slice(1, 30).some((l) => /\d,\d/.test(l)) : false;
-  const split = (l) => l.split(sep).map((s) => s.trim().replace(/^"(.*)"$/, '$1'));
+  const split = (l) => splitCsvLine(l, sep);
+  const cells = sep === ',' ? lines.slice(1, 30).flatMap(split) : [];
+  const dc = sep === ',' ? cells.some((v) => /^-?\d+,\d+$/.test(v)) && !cells.some((v) => /^-?\d+\.\d+$/.test(v)) // tırnaklı ondalık virgül ("20,5")
+    : lines.slice(1, 30).some((l) => /\d,\d/.test(l));
   // başlık: sayısal olmayan alan içeren ilk satır (ardından sayısal veri gelir)
   let hi = -1;
   for (let i = 0; i < Math.min(lines.length - 1, 40); i++) {

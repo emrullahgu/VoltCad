@@ -8,7 +8,7 @@
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerBoqSection, registerXdataField, extData, getHost,
 } from '../ext-api.js';
-import { layoutArray, LAYOUT_DEFAULTS, ringArea, cleanRing } from '../pv/layout.js';
+import { layoutArray, LAYOUT_DEFAULTS, ringArea, cleanRing, blankNote } from '../pv/layout.js';
 import { shadingPitch } from '../pv/rowshade.js';
 import { assignStrings, structureBoq, boqRows, CABLING_DEFAULTS, STRUCT_DEFAULTS, PATTERNS, PATTERN_LABEL } from '../pv/cabling.js';
 import { sunPosition, equationOfTime } from '../pv/sun.js';
@@ -178,7 +178,8 @@ export function computeLayout(L, k = toM()) {
   if (conflict) layout.notes.unshift(conflict.text);
   if (!layout.ok) return { layout, cabling: null, structure: null };
   const cabling = assignStrings(layout, stringPlan(L), { ...L.cab, targets: sc(L.targets) });
-  const structure = structureBoq(layout, L.prm.mount, L.struct);
+  const structure = structureBoq(layout, L.prm.mount, L.struct), inplane = L.prm.mount === 'inplane', sk = inplane ? 'hookSpacing' : 'supportSpacing';
+  layout.notes.push(...blankNote([[L.struct?.[sk], inplane ? t('Kanca aralığı [m]') : t('Ayak aralığı [m]'), STRUCT_DEFAULTS[sk]]]));
   return { layout, cabling, structure };
 }
 
@@ -372,7 +373,7 @@ function view(L0 = null, { onPlace = null } = {}) {
     add(t('Bağlantı deseni'), sel(L.cab, 'pattern', PATTERNS.map((p) => [p, PATTERN_LABEL[p]])));
     add(t('Modül kablosu erişimi [m]'), num(L.cab, 'leadReach', { min: '0' }), t('Ardışık iki modül merkezi arasında ek kablo gerektirmeyen en büyük uzaklık (≈ iki modül kablosu boyu)'));
     add(t('Uç başına iniş payı [m] / pay [%]'), h('span', { class: 'row', style: 'gap:4px' }, num(L.cab, 'riser', { style: 'width:64px' }),
-      h('input', { type: 'number', step: 'any', style: 'width:64px', value: String(+(L.cab.slack * 100).toFixed(2)), 'data-k': 'slack', oninput: (e) => { L.cab.slack = (+e.target.value || 0) / 100; update(); } })));
+      h('input', { type: 'number', step: 'any', style: 'width:64px', value: fin(L.cab.slack) == null ? '' : String(+(L.cab.slack * 100).toFixed(2)), 'data-k': 'slack', oninput: (e) => { const v = fin(e.target.value); L.cab.slack = v == null ? null : v / 100; update(); } })));
     full(h('div', { class: 'muted', style: 'font-size:11px' }, L.targets?.length ? tn('Evirici / toplama noktası: {n} nokta', L.targets.length) : t('Evirici / toplama noktası: yerleşimin ağırlık merkezi (çizimde göstermek için "Noktayı göster")')));
     sec(t('Taşıyıcı'));
     add(P.mount === 'inplane' ? t('Kanca aralığı [m]') : t('Ayak aralığı [m]'), P.mount === 'inplane' ? num(L.struct, 'hookSpacing', { min: '0.1' }) : num(L.struct, 'supportSpacing', { min: '0.1' }));
@@ -453,12 +454,20 @@ function openLayoutDlg(L = null) {
 }
 
 // ---------------- sıra aralığı hesabı (bağımsız) ----------------
+/** Boş alan 0 değildir: hesap yerine eksik alanların listesi */
+function missing(st, fields) {
+  const m = fields.filter(([k]) => fin(st[k]) == null).map(([, l]) => l);
+  return m.length ? t('Boş bırakılan alanları girin: {list}', { list: m.join(', ') }) : '';
+}
 function pitchView() {
   const H = getHost(), { h, fmt } = H;
   const s = pvlStore();
   const st = (s.pitchCalc ||= { L: 3.46, tilt: 25, azimuth: 180, lat: s.site?.lat ?? 39, from: 10, to: 14 });
   const out = h('div', { 'data-pvl': 'pitch' });
+  const fields = [['L', t('Masa eğik derinliği L [m]')], ['tilt', t('Eğim β [°]')], ['azimuth', t('Azimut γ [°]')], ['lat', t('Enlem [°]')], ['from', t('Başlangıç (güneş saati)')], ['to', t('Bitiş (güneş saati)')]];
   const render = () => {
+    const miss = missing(st, fields);
+    if (miss) { out.replaceChildren(h('div', { class: 'bad' }, miss)); return; }
     const r = shadingPitch(st);
     if (!r.ok) { out.replaceChildren(...r.errors.map((e) => h('div', { class: 'bad' }, e))); return; }
     out.replaceChildren(
@@ -468,7 +477,7 @@ function pitchView() {
       ...r.notes.map((n) => h('div', { class: 'muted', style: 'font-size:11px' }, '• ' + n)));
   };
   const num = (k, l) => [h('label', {}, l), h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), 'data-k': k, oninput: (e) => { st[k] = e.target.value === '' ? null : +e.target.value; persist(); render(); } })];
-  const g = h('div', { class: 'prop-grid' }, ...num('L', t('Masa eğik derinliği L [m]')), ...num('tilt', t('Eğim β [°]')), ...num('azimuth', t('Azimut γ [°]')), ...num('lat', t('Enlem [°]')), ...num('from', t('Başlangıç (güneş saati)')), ...num('to', t('Bitiş (güneş saati)')));
+  const g = h('div', { class: 'prop-grid' }, ...fields.flatMap(([k, l]) => num(k, l)));
   render();
   return h('div', {}, h('div', { style: 'font-weight:700;margin-top:8px' }, t('Sıra aralığı / GCR (kış gündönümü gölge ölçütü)')), g, out);
 }
@@ -479,7 +488,10 @@ function sunView() {
   const now = new Date();
   const st = (s.sunCalc ||= { lat: s.site?.lat ?? 39.93, lon: s.site?.lon ?? 32.86, tz: s.site?.tz ?? 3, year: now.getFullYear(), month: 12, day: 21, hour: 12, minute: 0 });
   const out = h('div', { 'data-pvl': 'sun' });
+  const fields = [['lat', t('Enlem [°]')], ['lon', t('Boylam [°] (doğu +)')], ['tz', t('Saat dilimi (UTC+)')], ['year', t('Yıl')], ['month', t('Ay')], ['day', t('Gün')], ['hour', t('Saat')], ['minute', t('Dakika')]];
   const render = () => {
+    const miss = missing(st, fields);
+    if (miss) { out.replaceChildren(h('div', { class: 'bad' }, miss)); return; }
     try {
       const p = sunPosition({ ...st, second: 0 }, +st.lat, +st.lon);
       const eot = equationOfTime({ ...st, second: 0 });
@@ -488,9 +500,9 @@ function sunView() {
         h('div', { class: 'muted', style: 'font-size:11px' }, t('Meeus (Astronomical Algorithms böl. 25) düşük doğruluk + kırılma düzeltmesi (1010 mbar, 10 °C); azimut kuzeyden saat yönünde.')));
     } catch (err) { out.replaceChildren(h('div', { class: 'bad' }, String(err?.message || err))); }
   };
-  const num = (k, l) => [h('label', {}, l), h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), 'data-k': k, oninput: (e) => { st[k] = +e.target.value; persist(); render(); } })];
+  const num = (k, l) => [h('label', {}, l), h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), 'data-k': k, oninput: (e) => { st[k] = fin(e.target.value); persist(); render(); } })];
   render();
-  return h('div', {}, h('div', { class: 'prop-grid' }, ...num('lat', t('Enlem [°]')), ...num('lon', t('Boylam [°] (doğu +)')), ...num('tz', t('Saat dilimi (UTC+)')), ...num('year', t('Yıl')), ...num('month', t('Ay')), ...num('day', t('Gün')), ...num('hour', t('Saat')), ...num('minute', t('Dakika'))), out);
+  return h('div', {}, h('div', { class: 'prop-grid' }, ...fields.flatMap(([k, l]) => num(k, l))), out);
 }
 
 // ---------------- komutlar, menü, hesap sekmesi ----------------

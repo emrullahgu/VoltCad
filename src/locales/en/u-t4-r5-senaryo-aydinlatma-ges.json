@@ -1,0 +1,20 @@
+{
+  "Boş bırakılan alanları girin: {list}": "Fill in the empty fields: {list}",
+  "acil armatür, armatür başına acil güç ve akü gerilimi gerekli": "emergency luminaires, emergency power per luminaire and battery voltage are required",
+  "10  ya da  0:5, 90:12, 180:3, 270:8": "10  or  0:5, 90:12, 180:3, 270:8",
+  "Evirici anma verimi girilmemiş: {v} kabul edildi": "Rated inverter efficiency not entered: {v} assumed",
+  "Sıra gölgesi: \"{name}\" yerleşimi çatı düzleminde — sıradan sıraya gölge yok": "Row shading: layout \"{name}\" lies in the roof plane — no shading between rows",
+  "Sıra gölgesi \"{name}\" yerleşiminden alınamadı: penceredeki L = {L} m, adım {pitch} m kullanıldı": "Row shading could not be taken from layout \"{name}\": L = {L} m and pitch {pitch} m from the dialog were used",
+  "{name}: değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}) — seçin; seçene kadar yük değişmez": "{name}: it is unclear whether \"{sep}\" in the values is a thousands separator or a decimal mark (e.g. {v}) — choose one; the load stays unchanged until you do",
+  "Binlik ayraç ({mwh} MWh/yıl)": "Thousands separator ({mwh} MWh/year)",
+  "Ondalık işareti ({mwh} MWh/yıl)": "Decimal mark ({mwh} MWh/year)",
+  "Uç başına iniş payı [m]": "Drop allowance per end [m]",
+  "Kablo payı [%]": "Cable allowance [%]",
+  "Boş bırakılan alanlarda şu değerler kullanıldı — denetleyin: {list}": "These values were used for the empty fields — check them: {list}",
+  "Masa sütun sayısı": "Number of table columns",
+  "Masa şerit sayısı": "Number of table tiers",
+  "Değerlerdeki \"{sep}\" binlik ayraç sayıldı (ör. {v} → {n})": "\"{sep}\" in the values was read as a thousands separator (e.g. {v} → {n})",
+  "Değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}): ondalık sayıldı — denetleyin": "It is unclear whether \"{sep}\" in the values is a thousands separator or a decimal mark (e.g. {v}): read as a decimal mark — check it",
+  "Trafo kaybı kontrol edilemedi, eksik hesaplandı — girin: {list}": "Transformer loss could not be checked and is incomplete — enter: {list}",
+  "Sıra gölgesi kontrol edilemedi, kayba katılmadı — girin: {list}": "Row shading could not be checked and is not included in the losses — enter: {list}"
+}

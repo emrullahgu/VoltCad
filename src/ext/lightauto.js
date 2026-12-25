@@ -24,8 +24,9 @@ import { typesFromLibrary } from '../light/phfile.js';
 import { buildRoom, cleanRingInfo, walls, ringCentroid } from '../light/room.js';
 import { autoLayout, sampleGeneralType, layoutSummary, AUTO_DEFAULTS, SAMPLE_LABEL } from '../light/autolayout.js';
 import { placeEmergency, placementSummary, project, routeFrame, REASONS } from '../light/emerg-auto.js';
-import { tOut, t, tn, decimalSep, getOutLang, parseNum } from '../i18n.js';
+import { tOut, t, tn, N_, decimalSep, getOutLang, parseNum } from '../i18n.js';
 import { tData } from '../i18n-data.js';
+import { sayi, pozitif } from '../karar.js';
 import {
   DEFAULT_EN50172, DEFAULT_TR, parseProfileJson, markVerified, validateProfile, usageOptions, requiredDuration, batterySizing, testPlan,
   sanitizeRecord, reportSources, RESULTS, isoDate, parseDate,
@@ -73,7 +74,7 @@ function cleanParams(p) {
     if (!(k in p)) continue;
     const d = DEFAULTS[k], v = p[k];
     if (typeof d === 'boolean') out[k] = !!v;
-    else if (typeof d === 'number') { const n = +v; if (Number.isFinite(n) && n >= 0) out[k] = n; }
+    else if (typeof d === 'number') { const n = sayi(v); if (n != null && n >= 0) out[k] = n; } // boş alan 0 değildir: varsayılan kalır
     else if (['UF', 'phi', 'P', 'emH', 'eta', 'DoD', 'aging'].includes(k)) { const n = +v; out[k] = v === '' || v == null || !(n > 0) ? '' : n; }
     else out[k] = String(v ?? '').slice(0, 120);
   }
@@ -205,6 +206,9 @@ function alignedRoom(room) {
   return { room: r2, a, back: ([x, y]) => rotPt(x, y, cx, cy, a) };
 }
 
+/** ARMYERLES'in boş bırakılamayan alanları (boş alan 0 sayılsaydı düzgünlük denetimsiz "uygun" çıkar, düzlem döşemeye inerdi) */
+const LAYOUT_REQ = { E: N_('Hedef Ē [lx]'), U0min: N_('En küçük U0'), MF: N_('Bakım faktörü MF'), shrMax: N_('SHR_max (üretici değeri)'), H: N_('Oda yüksekliği H [m] (ODA yoksa)'), wp: N_('Çalışma düzlemi [m] (ODA yoksa)') };
+
 /**
  * ARMYERLES çekirdeği (diyalogsuz). Seçili odalara yerleşimi hesaplar; place: true ise armatürleri TEK commit'te ekler
  * (replace: önceki ARMYERLES armatürleri aynı commit'te silinir).
@@ -214,7 +218,9 @@ export function cmdLayout(ed, ids, o = {}) {
   const H = getHost();
   const doc = ed?.doc || modelDoc(H);
   const st = docState(doc);
-  const P = Object.assign(st.params, cleanParams({ ...st.params, ...o }));
+  const raw = { ...st.params, ...o }, miss = Object.entries(LAYOUT_REQ).filter(([k]) => sayi(raw[k]) == null).map(([, l]) => t(l));
+  if (miss.length) throw new Error(t('Boş bırakılan alanları girin: {list}', { list: miss.join(', ') }));
+  const P = Object.assign(st.params, cleanParams(raw));
   const toM = toMOf(H);
   const { types } = generalTypes(doc, P);
   const type = types.find((t) => t.id === (o.type ?? P.type)) || types.find((t) => t.id === SAMPLE_GEN);
@@ -405,7 +411,8 @@ export function docData(doc, H = getHost()) {
   try { plan = testPlan({ start, years: P.years, central: P.central, durationMin: req.min, en }); } catch { plan = null; }
   let battery = null;
   if (P.central) {
-    try { battery = batterySizing({ P: instances.length * (+P.lumW || 0), tMin: req.min, U: +P.U, eta: +P.eta || null, DoD: +P.DoD || null, aging: +P.aging || null }, en); } catch { battery = null; }
+    // güç girilmemişse / acil armatür yoksa "0 Ah" yazılmaz: kapasite hesaplanamadı
+    try { battery = batterySizing({ P: pozitif(P.lumW) != null && instances.length ? instances.length * +P.lumW : null, tMin: req.min, U: +P.U, eta: +P.eta || null, DoD: +P.DoD || null, aging: +P.aging || null }, en); } catch { battery = null; }
   }
   return { instances, reasons: byUid, plan, records: st.records, en, tr, use: P.use, rules, battery, central: P.central, requiredMin: req.min, req };
 }
@@ -600,7 +607,7 @@ async function docDialog(ed) {
       out.replaceChildren(
         h('div', {}, t('Gerekli özerklik: {min} dk (belirleyen: {src}{unverified})', { min: d.req.min, src: d.req.governing.src, unverified: d.req.governing.verified ? '' : t(', doğrulanmadı') })),
         h('div', {}, [tn('{n} acil armatür', d.instances.length), tn('{n} planlı test', d.plan ? d.plan.length : 0), tn('{n} kayıt', d.records.length)].join(' · ')),
-        d.battery ? h('div', {}, t('Merkezi akü: ΣP {P} W → C ≈ {Ah} Ah ({U} V)', { P: fmt(d.battery.P, 1), Ah: fmt(d.battery.Ah, 1), U: d.battery.U })) : '');
+        d.battery ? h('div', {}, t('Merkezi akü: ΣP {P} W → C ≈ {Ah} Ah ({U} V)', { P: fmt(d.battery.P, 1), Ah: fmt(d.battery.Ah, 1), U: d.battery.U })) : d.central ? h('div', { class: 'bad' }, `${t('Merkezi akü')}: ${t('kontrol edilemedi')} — ${t('acil armatür, armatür başına acil güç ve akü gerilimi gerekli')}`) : '');
     };
     const loadJson = (kind) => {
       const i = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json' });

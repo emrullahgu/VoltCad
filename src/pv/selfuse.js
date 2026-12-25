@@ -4,7 +4,7 @@
 //   Öz tüketim oranı = Σ E_öz / Σ E_üretim ; öz yeterlilik (otarşi) = Σ E_öz / Σ E_tüketim
 //   İhracat sınırı (kW) verilirse sınır üstü ihracat kısılır (curtailment).
 // Batarya, talep yönetimi ve tarifeler bu birimde yoktur. Örnek profiller KURGUSALDIR (gerçek ölçüm değildir).
-import { parseTimeStamp, parseClock, slashDayFirst } from './weather.js';
+import { parseTimeStamp, parseClock, slashDayFirst, splitCsvLine } from './weather.js';
 
 import { t, fmtNum } from '../i18n.js';
 const numv = (v) => { if (v === '' || v == null) return null; if (typeof v === 'number') return Number.isFinite(v) ? v : null;
@@ -16,6 +16,30 @@ const numv = (v) => { if (v === '' || v == null) return null; if (typeof v === '
   else s = s.replace(',', '.');
   const n = +s; return s !== '' && Number.isFinite(n) ? n : null; };
 const DAY_MS = 86400000, H_MS = 3600000;
+const TH_ONE = /^[-+]?[1-9]\d{0,2}([.,])\d{3}$/;
+const bare = (c) => String(c ?? '').replace(/[\s\u00a0\u202f]/g, '');
+/**
+ * "1.234" 1,234 mü 1234 mü — hücre hücre değil SÜTUN düzeyinde karar verilir (yanlışı 1000 kat hatadır).
+ * Kesin kanıt aranır: "1.234,5" / "1.234.567" ya da öbür işaretin ondalık olması ("987,5") → binlik; "0.987", "12.5" ya da ayraçsız
+ * dört haneli tamsayı ("1234") → ondalık. Kanıt yoksa ("987" ve "1.234", "12" ve "1.234") metin gerçekten belirsizdir: seçilmez, bildirilir.
+ * @returns {{sep: '.'|','|null, sample: string, ambiguous: '.'|','|null}}
+ */
+function thousandsOf(cells) {
+  const one = new Set(), grp = new Set(), dec = new Set();
+  let sample = '', plain = false;
+  for (const c of cells) {
+    const s = bare(c);
+    const g = /^[-+]?\d{1,3}(?:([.,])\d{3})(?:\1\d{3})*(?!\1)[.,]\d+$/.exec(s) || /^[-+]?\d{1,3}([.,])\d{3}(?:\1\d{3})+$/.exec(s);
+    if (g) { grp.add(g[1]); continue; }
+    const m = TH_ONE.exec(s);
+    if (m) { sample ||= s; one.add(m[1]); } else if (/^[-+]?\d{4,}$/.test(s)) plain = true; else { const d = /^[-+]?\d*([.,])\d+$/.exec(s); if (d) dec.add(d[1]); }
+  }
+  if (!one.size) return { sep: null, sample, ambiguous: null };
+  const o = [...one][0], other = o === '.' ? ',' : '.';
+  if (one.size > 1 || (grp.has(o) && (dec.has(o) || grp.has(other)))) return { sep: null, sample, ambiguous: o };
+  if (grp.has(o) || (dec.has(other) && !dec.has(o))) return { sep: o, sample, ambiguous: null };
+  return { sep: null, sample, ambiguous: grp.has(other) || dec.has(o) || plain ? null : o };
+}
 
 /** Ayraç tahmini (`;` sekme `,`). Tek sütun + ondalık virgül ("0,55") ayraç sanılmaz. */
 export function detectSep(lines) {
@@ -54,16 +78,18 @@ const TIME_HINT = /(time|zaman|tarih|date|saat|hour|timestamp)/i;
  * Biçimler: (a) tek sütun sayı (adım adım, varsayılan saatlik, 1 Ocak 00:00'dan), (b) zaman + değer, (c) tarih + saat + değer,
  * (d) 24 değer (tipik gün) ya da 288 değer (12 ay × 24 saat tipik günler).
  * Birim: başlıktan (`kWh`, `kW`, `W`, `Wh`) ya da opts.unit ('kWh' | 'kW' | 'W' | 'Wh'); güç birimleri adım süresiyle enerjiye çevrilir.
- * @param {string} text @param {{unit?:string, tz?:number, year?:number, stepMin?:number, column?:string|number}} opts
+ * @param {string} text @param {{unit?:string, tz?:number, year?:number, stepMin?:number, column?:string|number, thousands?:'.'|','|false}} opts
+ *   thousands: "1.234" biçimli değerlerde kullanıcının seçtiği binlik ayraç (false: ondalık); verilmezse sütundan çıkarılır
  * @returns {{n, stepMin, kind:'series'|'day24'|'month288', values:Float64Array (kWh/adım), t:Float64Array|null (UTC ms, aralık başı),
- *           unit, annual_kWh, peak_kW, warnings:string[], name?:string}}
+ *           unit, annual_kWh, peak_kW, warnings:string[], name?:string,
+ *           ambiguous:{sep, sample}|null (binlik mi ondalık mı belirsiz: değerler ondalık okundu, kullanıcıya sorulmalı)}}
  */
 export function parseLoadCsv(text, opts = {}) {
   const warnings = [];
   const raw = String(text || '').replace(/^﻿/, '').split(/\r\n|\r|\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   if (!raw.length) throw new Error(t('Yük profili dosyası boş'));
   const sep = detectSep(raw);
-  const rows = raw.map((l) => (sep ? l.split(sep) : [l]).map((c) => c.trim().replace(/^"|"$/g, '')));
+  const rows = raw.map((l) => (sep ? splitCsvLine(l, sep) : [l.replace(/^"|"$/g, '')]));
   let header = null;
   if (rows[0].some((c) => c && numv(c) == null && !/^\d{1,4}[-./]\d/.test(c))) header = rows.shift();
   if (!rows.length) throw new Error(t('Yük profilinde veri satırı yok'));
@@ -91,9 +117,12 @@ export function parseLoadCsv(text, opts = {}) {
   const hText = header && vCol != null ? header[vCol] : '';
   let unit = opts.unit || (/kwh/i.test(hText) ? 'kWh' : /\bwh\b/i.test(hText) ? 'Wh' : /\bkw\b|\(kw\)|\[kw\]/i.test(hText) ? 'kW' : /\bw\b|\(w\)|\[w\]|watt/i.test(hText) ? 'W' : 'kWh');
   if (!opts.unit && !/kwh|wh|kw|\bw\b|watt/i.test(hText)) warnings.push(t('Birim belirtilmemiş: değerler adım başına kWh kabul edildi'));
-  const vals = [];
+  const vals = [], th = thousandsOf(rows.map((r) => r[vCol])), thSep = opts.thousands === undefined ? th.sep : opts.thousands || null;
+  const ambiguous = opts.thousands === undefined && th.ambiguous ? { sep: th.ambiguous, sample: th.sample } : null;
+  if (thSep && th.sample) warnings.push(t('Değerlerdeki "{sep}" binlik ayraç sayıldı (ör. {v} → {n})', { sep: thSep, v: th.sample, n: th.sample.split(thSep).join('') }));
+  else if (ambiguous) warnings.push(t('Değerlerdeki "{sep}" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}): ondalık sayıldı — denetleyin', { sep: ambiguous.sep, v: ambiguous.sample }));
   for (const r of rows) {
-    const v = numv(r[vCol]);
+    const s = bare(r[vCol]), v = numv(thSep && TH_ONE.exec(s)?.[1] === thSep ? s.split(thSep).join('') : r[vCol]);
     vals.push(v == null ? NaN : v);
   }
   const bad = vals.filter((v) => !Number.isFinite(v)).length;
@@ -140,7 +169,7 @@ export function parseLoadCsv(text, opts = {}) {
     ts = Float64Array.from(values, (_, i) => t0 + i * stepMin * 60000);
   }
   // saat altı → saatlik
-  let out = { n: values.length, stepMin, kind, values, t: ts, unit, warnings };
+  let out = { n: values.length, stepMin, kind, values, t: ts, unit, warnings, ambiguous };
   if (kind === 'series' && stepMin < 60 && 60 % stepMin === 0) out = toHourly(out);
   let ann = 0, pk = 0;
   for (const v of out.values) { ann += v; if (v / (out.stepMin / 60) > pk) pk = v / (out.stepMin / 60); }

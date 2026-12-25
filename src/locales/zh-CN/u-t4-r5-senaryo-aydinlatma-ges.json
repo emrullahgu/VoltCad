@@ -1,0 +1,20 @@
+{
+  "Boş bırakılan alanları girin: {list}": "请填写空白字段：{list}",
+  "acil armatür, armatür başına acil güç ve akü gerilimi gerekli": "需要应急灯具、每个灯具的应急功率和电池电压",
+  "10  ya da  0:5, 90:12, 180:3, 270:8": "10  或  0:5, 90:12, 180:3, 270:8",
+  "Evirici anma verimi girilmemiş: {v} kabul edildi": "未输入逆变器额定效率：假定为 {v}",
+  "Sıra gölgesi: \"{name}\" yerleşimi çatı düzleminde — sıradan sıraya gölge yok": "行间遮挡：布置“{name}”位于屋面平面内 — 行间无遮挡",
+  "Sıra gölgesi \"{name}\" yerleşiminden alınamadı: penceredeki L = {L} m, adım {pitch} m kullanıldı": "无法从布置“{name}”获取行间遮挡：使用对话框中的 L = {L} m、行距 {pitch} m",
+  "{name}: değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}) — seçin; seçene kadar yük değişmez": "{name}：无法确定数值中的“{sep}”是千位分隔符还是小数点（例如 {v}）— 请选择；选择之前负荷不变",
+  "Binlik ayraç ({mwh} MWh/yıl)": "千位分隔符（{mwh} MWh/年）",
+  "Ondalık işareti ({mwh} MWh/yıl)": "小数点（{mwh} MWh/年）",
+  "Uç başına iniş payı [m]": "每端下引余量 [m]",
+  "Kablo payı [%]": "电缆余量 [%]",
+  "Boş bırakılan alanlarda şu değerler kullanıldı — denetleyin: {list}": "空白字段使用了以下数值 — 请核对：{list}",
+  "Masa sütun sayısı": "支架列数",
+  "Masa şerit sayısı": "支架层数",
+  "Değerlerdeki \"{sep}\" binlik ayraç sayıldı (ör. {v} → {n})": "数值中的“{sep}”按千位分隔符读取（例如 {v} → {n}）",
+  "Değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}): ondalık sayıldı — denetleyin": "无法确定数值中的“{sep}”是千位分隔符还是小数点（例如 {v}）：按小数点读取 — 请核对",
+  "Trafo kaybı kontrol edilemedi, eksik hesaplandı — girin: {list}": "变压器损耗无法检查，计算不完整 — 请输入：{list}",
+  "Sıra gölgesi kontrol edilemedi, kayba katılmadı — girin: {list}": "行间遮挡无法检查，未计入损耗 — 请输入：{list}"
+}

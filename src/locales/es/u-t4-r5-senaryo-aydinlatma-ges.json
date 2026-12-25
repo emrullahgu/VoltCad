@@ -1,0 +1,20 @@
+{
+  "Boş bırakılan alanları girin: {list}": "Complete los campos vacíos: {list}",
+  "acil armatür, armatür başına acil güç ve akü gerilimi gerekli": "se requieren luminarias de emergencia, potencia de emergencia por luminaria y tensión de la batería",
+  "10  ya da  0:5, 90:12, 180:3, 270:8": "10  o  0:5, 90:12, 180:3, 270:8",
+  "Evirici anma verimi girilmemiş: {v} kabul edildi": "Rendimiento nominal del inversor no introducido: se supone {v}",
+  "Sıra gölgesi: \"{name}\" yerleşimi çatı düzleminde — sıradan sıraya gölge yok": "Sombreado entre filas: la disposición \"{name}\" está en el plano del tejado — no hay sombra entre filas",
+  "Sıra gölgesi \"{name}\" yerleşiminden alınamadı: penceredeki L = {L} m, adım {pitch} m kullanıldı": "No se pudo tomar el sombreado entre filas de la disposición \"{name}\": se usaron L = {L} m y paso {pitch} m del cuadro de diálogo",
+  "{name}: değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}) — seçin; seçene kadar yük değişmez": "{name}: no está claro si \"{sep}\" en los valores es separador de miles o signo decimal (p. ej. {v}) — elija; la carga no cambia hasta entonces",
+  "Binlik ayraç ({mwh} MWh/yıl)": "Separador de miles ({mwh} MWh/año)",
+  "Ondalık işareti ({mwh} MWh/yıl)": "Signo decimal ({mwh} MWh/año)",
+  "Uç başına iniş payı [m]": "Margen de bajada por extremo [m]",
+  "Kablo payı [%]": "Margen de cable [%]",
+  "Boş bırakılan alanlarda şu değerler kullanıldı — denetleyin: {list}": "En los campos vacíos se usaron estos valores — compruébelos: {list}",
+  "Masa sütun sayısı": "Número de columnas de la mesa",
+  "Masa şerit sayısı": "Número de niveles de la mesa",
+  "Değerlerdeki \"{sep}\" binlik ayraç sayıldı (ör. {v} → {n})": "\"{sep}\" en los valores se leyó como separador de miles (p. ej. {v} → {n})",
+  "Değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}): ondalık sayıldı — denetleyin": "No está claro si \"{sep}\" en los valores es separador de miles o signo decimal (p. ej. {v}): se leyó como decimal — compruébelo",
+  "Trafo kaybı kontrol edilemedi, eksik hesaplandı — girin: {list}": "La pérdida del transformador no se pudo comprobar y está incompleta — introduzca: {list}",
+  "Sıra gölgesi kontrol edilemedi, kayba katılmadı — girin: {list}": "El sombreado entre filas no se pudo comprobar y no se incluye en las pérdidas — introduzca: {list}"
+}

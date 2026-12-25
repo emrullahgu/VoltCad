@@ -13,6 +13,7 @@
 // köprü kablosu konur. Konnektör: her alan kablosunun iki ucu (tek parça sayısı); IEC 62852 uyumlu FV DC konnektör kabulü.
 // Bu bir ön metrajdır: gerçek güzergâh, tava/kanal yeri ve kesit (2e-7 dccable) proje kararıdır.
 import { t, tOut, N_ } from '../i18n.js';
+import { blankNote } from './layout.js';
 
 const fin = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
 
@@ -118,6 +119,7 @@ export function assignStrings(layout, plan, opts = {}) {
   }
   const tgt = (inv) => targets[Math.min(inv, targets.length - 1)];
   const reach = Math.max(0, fin(o.leadReach) ?? 0), riser = Math.max(0, fin(o.riser) ?? 0), k = 1 + Math.max(0, fin(o.slack) ?? 0);
+  notes.push(...blankNote([[o.leadReach, t('Modül kablosu erişimi [m]'), 0], [o.riser, t('Uç başına iniş payı [m]'), 0], [o.slack, t('Kablo payı [%]'), 0]]));
   const cpc = Math.max(0, Math.round(fin(o.connectorsPerCable) ?? 2));
   const strings = [];
   let pos = 0;

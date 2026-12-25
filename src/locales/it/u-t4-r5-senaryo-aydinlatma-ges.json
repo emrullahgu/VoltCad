@@ -1,0 +1,20 @@
+{
+  "Boş bırakılan alanları girin: {list}": "Compilare i campi vuoti: {list}",
+  "acil armatür, armatür başına acil güç ve akü gerilimi gerekli": "sono necessari apparecchi di emergenza, potenza di emergenza per apparecchio e tensione della batteria",
+  "10  ya da  0:5, 90:12, 180:3, 270:8": "10  oppure  0:5, 90:12, 180:3, 270:8",
+  "Evirici anma verimi girilmemiş: {v} kabul edildi": "Rendimento nominale dell’inverter non inserito: assunto {v}",
+  "Sıra gölgesi: \"{name}\" yerleşimi çatı düzleminde — sıradan sıraya gölge yok": "Ombreggiamento tra file: la disposizione \"{name}\" è nel piano del tetto — nessuna ombra tra le file",
+  "Sıra gölgesi \"{name}\" yerleşiminden alınamadı: penceredeki L = {L} m, adım {pitch} m kullanıldı": "Impossibile ricavare l’ombreggiamento tra file dalla disposizione \"{name}\": usati L = {L} m e passo {pitch} m della finestra di dialogo",
+  "{name}: değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}) — seçin; seçene kadar yük değişmez": "{name}: non è chiaro se \"{sep}\" nei valori sia separatore delle migliaia o segno decimale (es. {v}) — scegliere; fino ad allora il carico non cambia",
+  "Binlik ayraç ({mwh} MWh/yıl)": "Separatore delle migliaia ({mwh} MWh/anno)",
+  "Ondalık işareti ({mwh} MWh/yıl)": "Segno decimale ({mwh} MWh/anno)",
+  "Uç başına iniş payı [m]": "Margine di discesa per estremità [m]",
+  "Kablo payı [%]": "Margine cavo [%]",
+  "Boş bırakılan alanlarda şu değerler kullanıldı — denetleyin: {list}": "Per i campi vuoti sono stati usati questi valori — verificare: {list}",
+  "Masa sütun sayısı": "Numero di colonne della tavola",
+  "Masa şerit sayısı": "Numero di livelli della tavola",
+  "Değerlerdeki \"{sep}\" binlik ayraç sayıldı (ör. {v} → {n})": "\"{sep}\" nei valori è stato letto come separatore delle migliaia (es. {v} → {n})",
+  "Değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}): ondalık sayıldı — denetleyin": "Non è chiaro se \"{sep}\" nei valori sia separatore delle migliaia o segno decimale (es. {v}): letto come decimale — verificare",
+  "Trafo kaybı kontrol edilemedi, eksik hesaplandı — girin: {list}": "La perdita del trasformatore non è verificabile ed è incompleta — inserire: {list}",
+  "Sıra gölgesi kontrol edilemedi, kayba katılmadı — girin: {list}": "L’ombreggiamento tra file non è verificabile e non è incluso nelle perdite — inserire: {list}"
+}

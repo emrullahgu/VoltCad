@@ -158,6 +158,15 @@ export function rowPitch(prm, T) {
 }
 
 /**
+ * Pencerede boşaltılan (null / '') alanlar hesapta sessizce yedek değer almasın: "alan = değer" listesiyle not. Verilmemiş (undefined) alan sayılmaz.
+ * @param {[*, string, *][]} list [girilen değer, alan etiketi, hesapta kullanılan değer]
+ */
+export function blankNote(list) {
+  const b = list.filter(([v]) => v === null || v === '').map(([, label, used]) => `${label} = ${fmtNum(used, 2)}`);
+  return b.length ? [t('Boş bırakılan alanlarda şu değerler kullanıldı — denetleyin: {list}', { list: b.join('; ') })] : [];
+}
+
+/**
  * Yerleşim.
  * @param {object} prm LAYOUT_DEFAULTS alanları +
  *   boundary: [[x,y]] (m, dünya), obstacles: [[[x,y]]], paths: [{pts:[[x,y]], width?}], module: {length, width, Pmax_W?}
@@ -177,6 +186,17 @@ export function layoutArray(prm0 = {}) {
   if (P.errors.length || !(P.pitch > 0)) return { ok: false, errors: P.errors.length ? P.errors : [t('Sıra adımı belirlenemedi')], notes, tables: [], modules: [], rows: [], totals: null, pitch: P, table: T };
   const F = arrayFrame(fin(prm.azimuth) ?? 180, fin(prm.northDeg) ?? 90);
   const setback = Math.max(0, fin(prm.setback) ?? 0), clr = Math.max(0, fin(prm.clearance) ?? 0);
+  const shade = prm.mount !== 'inplane' && prm.pitchMode === 'shade';
+  notes.push(...blankNote([
+    [prm.nCols, t('Masa sütun sayısı'), T.nCols], [prm.nRows, t('Masa şerit sayısı'), T.nRows],
+    [prm.tilt, prm.mount === 'inplane' ? t('Çatı eğimi [°]') : t('Modül eğimi [°]'), P.tilt], [prm.azimuth, t('Azimut [°] (K=0, D=90, G=180)'), 180], [prm.northDeg, t('Kuzeyin çizim açısı [°]'), 90],
+    [prm.setback, t('Sınır kenar payı [m]'), 0], [prm.tableGap, t('Masa arası boşluk [m]'), 0],
+    ...(prm.obstacles?.length ? [[prm.clearance, t('Engel payı [m]'), 0]] : []),
+    ...((prm.paths || []).some((p) => fin(p.width) == null) ? [[prm.pathWidth, t('Yol çizgisi genişliği [m]'), 0]] : []),
+    ...(fin(prm.fireRun) > 0 ? [[prm.fireWidth, t('Geçit genişliği [m]'), 0]] : []),
+    prm.mount === 'inplane' ? [prm.rowGap, t('Sıra arası boşluk (eğik) [m]'), 0] : [prm.minAisle, t('En dar sıra arası geçiş [m]'), 0],
+    ...(shade ? [[prm.from, t('Başlangıç (güneş saati)'), 10], [prm.to, t('Bitiş (güneş saati)'), 14]] : []),
+  ]));
   const loc = (r) => r.map(F.toLocal);
   const bl = loc(boundary);
   const geo = {

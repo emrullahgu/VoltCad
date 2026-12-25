@@ -18,6 +18,7 @@ import { t, tOut, tn, N_, numLocale, getLang, getOutLang, parseNum, fmtNumOut } 
 import { blockText } from '../symtext.js';
 import { axisWarning } from '../light/axischeck.js';
 import { todayIso, pctUi } from '../i18nout.js';
+import { sayi } from '../karar.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'photometry';
@@ -276,8 +277,8 @@ function compute(P, ring, ids) {
   const ents = ids.map((id) => H.doc.items.get(id)?.e).filter((e) => lumKind(e, blocks));
   let lums = lumsOf(ents, blocks, +P.c0 || 0);
   if (!lums.length) throw new Error(t('Seçilen armatürler çizimde bulunamadı'));
-  const wp = +P.wp, MF = +P.MF, sp = +P.spacing;
-  if (!Number.isFinite(wp)) throw new Error(t('Çalışma düzlemi yüksekliği geçersiz'));
+  const wp = sayi(P.wp), MF = +P.MF, sp = +P.spacing; // boş alan 0 değildir
+  if (wp == null) throw new Error(t('Çalışma düzlemi yüksekliği geçersiz'));
   if (!(MF > 0 && MF <= 1)) throw new Error(t('Bakım faktörü 0 < MF ≤ 1 olmalı'));
   if (!(sp > 0)) throw new Error(t('Izgara aralığı > 0 olmalı'));
   // UCS döndürülmüşse ızgara UCS eksenlerine hizalanır: hesap −a döndürülmüş çerçevede yapılır, çizim nesneleri +a ile geri döndürülür
@@ -290,7 +291,7 @@ function compute(P, ring, ids) {
     for (let i = 0; i < ring.length; i += 2) ringL.push(...rp(ring[i], ring[i + 1]));
     lums = lums.map((l) => { const [x, y] = rp(l.x, l.y); return { ...l, x, y, a0: l.a0 - ua }; });
   }
-  const R = resolveInstances(lums, { types, blockMap: S.blockMap, defaultType: P.defType, Hm: +P.Hm, toM, useElev: !!P.useElev });
+  const R = resolveInstances(lums, { types, blockMap: S.blockMap, defaultType: P.defType, Hm: sayi(P.Hm) ?? NaN, toM, useElev: !!P.useElev });
   if (!R.instances.length) throw new Error(R.issues[0] || t('Armatür çözülemedi'));
   const scene = prepareScene(R.instances, types, { MF });
   const m = measureSpec(P.measure || 'Eh', { az: +P.az || 0 });
@@ -405,7 +406,7 @@ function openDialog() {
       const ents = photometryEntities(res, { layer: LAYER, textHeight: th, values: !!P.values, contours, summary, summaryAt: [x0, y1 + th * 0.8] });
       if (last.ua) { const m = rotate(last.ua); for (const e of ents) transformEntity(e, m); }
       if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ffaa00');
-      doc.addEntities(`Fotometri: ${clean(P.name)}`, ents);
+      doc.addEntities(t('Fotometri: {name}', { name: clean(P.name) }), ents);
       H.renderLayers();
       const single = last.used.length === 1 ? last.used[0] : null;
       const hU = Math.abs(last.zMax - last.zMin) < 1e-9 ? last.zMin - +P.wp : null;
@@ -538,7 +539,7 @@ function renderCalc() {
         type = { ...T, fluxScale: !T.ph.absolute && phi > 0 && base > 0 ? (phi / base) : T.fluxScale };
         src = t('dosyadan ({id}), C ve γ\'da çift doğrusal enterpolasyon{v}', { id: T.id, v: type.fluxScale !== 1 ? t(', akı ölçeği {fluxScale}', { fluxScale: fmt(type.fluxScale, 4) }) : '' });
       } else {
-        if (!(+c.I >= 0)) throw new Error(t('I ≥ 0 olmalı'));
+        if (!(sayi(c.I) >= 0) || sayi(c.I) == null) throw new Error(t('I ≥ 0 olmalı'));
         type = { id: 'elle', ph: isoPh(+c.I) };
         src = 'elle';
       }

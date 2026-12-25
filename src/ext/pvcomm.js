@@ -198,7 +198,7 @@ async function saveXlsx(H, design, blank) {
 const SEV_STYLE = { ok: 'color:var(--ok)', info: 'color:var(--muted)', unchecked: 'color:var(--unchecked)', warning: 'color:var(--warn)', error: 'color:var(--danger)' };
 const SEV_MARK = { ok: '✓', info: 'ℹ', unchecked: '?', warning: '⚠', error: '✗' };
 const NOTE_EARTH = t('Ön tasarım denetimi: IEC 60364-4-41, IEC 60364-7-712, IEC 62548-1 ve IEC 62305-3 karar akışı yeniden türetilmiştir; madde numaraları ve en küçük bağlama kesitleri lisanslı metinden doğrulanmalıdır. OG bağlantıda UTp proje topraklama yönteminden (TOPRAKYONTEM) alınır.');
-const NOTE_COMM = t('Test listesi ve ölçütler kendi sözlerimizle özetlenmiştir; uygulanacak yöntem {COMM_REF}. Yalıtım direnci sınırları ve sapma toleransı proje girdisidir; dağıtılan değerler doğrulanmamış başlangıç değeridir.', { COMM_REF });
+const NOTE_COMM = t('Test listesi ve ölçütler kendi sözlerimizle özetlenmiştir; uygulanacak yöntem {COMM_REF}. Yalıtım direnci sınırları ve sapma toleransı proje girdisidir; dağıtılan değerler doğrulanmamış başlangıç değeridir.', { COMM_REF: t(COMM_REF) });
 
 function designPicker(h, d, onPick) {
   return h('select', { 'data-k': 'design', onchange: (e) => onPick(e.target.value) },
@@ -235,8 +235,8 @@ function earthView() {
     add(t('Modül koruma sınıfı'), sel(c, 'moduleClass', Object.entries(MODULE_CLASSES)), t('Modül veri sayfası (IEC 61730-1 koruma sınıfı)'));
     add(t('Çerçeve bağlama iletkeni'), sel(c, 'frameBond', yn, true));
     if (c.frameBond === 'yes') {
-      add('  Malzeme', sel(c, 'bondMat', Object.entries(BOND_MIN).map(([k, v]) => [k, v.label])));
-      add('  Kesit [mm²]', num(c, 'bondS', { min: '0' }));
+      add('  ' + t('Malzeme'), sel(c, 'bondMat', Object.entries(BOND_MIN).map(([k, v]) => [k, v.label])));
+      add('  ' + t('Kesit [mm²]'), num(c, 'bondS', { min: '0' }));
       add(t('  YKS / eşpotansiyel baraya bağlı'), sel(c, 'bondLps', [['no', t('hayır')], ['yes', t('evet')]]));
     }
     secT(t('Evirici, işlevsel topraklama ve KAK'));
@@ -321,7 +321,7 @@ function commView() {
         x.isc.replaceChildren(f(r.iscExp, 2));
         x.vd.replaceChildren(devText(r.vocDev));
         x.id.replaceChildren(devText(r.iscDev));
-        x.res.replaceChildren(r.result || '—');
+        x.res.replaceChildren(r.result ? tUi(r.result) : '—');
         if (x.vd.style) x.vd.style.cssText = r.status.voc === false ? RES_STYLE['uygun değil'] : '';
         if (x.id.style) x.id.style.cssText = r.status.isc === false ? RES_STYLE['uygun değil'] : '';
         if (x.res.style) x.res.style.cssText = RES_STYLE[r.result] || '';
@@ -332,13 +332,13 @@ function commView() {
       onchange: (e) => { o[k] = e.target.value === '' ? null : +e.target.value; after(); } });
     const txtIn = (o, k, w = '10em') => h('input', { value: o[k] || '', 'data-k': k, style: `width:${w}`, onchange: (e) => { o[k] = e.target.value.trim(); persist(); } });
     const selIn = (o, k, opts) => h('select', { 'data-k': k, onchange: (e) => { o[k] = e.target.value; refresh(); } },
-      ...Object.entries(opts).map(([v, l]) => h('option', { value: v, selected: String(o[k] ?? '') === v }, l)));
+      ...Object.entries(opts).map(([v, l]) => h('option', { value: v, selected: String(o[k] ?? '') === v }, tUi(l))));
     const sec = (tq) => h('div', { style: 'margin-top:10px;font-weight:700;font-size:12px' }, tq);
 
     // künye
     const meta = h('div', { class: 'prop-grid' });
     meta.append(h('label', {}, t('STRING tasarımı')), designPicker(h, d, (id) => { curId = id; build(); }));
-    for (const [k, l] of META_FIELDS) meta.append(h('label', {}, l), txtIn(c.meta, k, '16em'));
+    for (const [k, l] of META_FIELDS) meta.append(h('label', {}, tUi(l)), txtIn(c.meta, k, '16em'));
     // ölçüm koşulu ve ölçütler
     const cond = h('div', { class: 'prop-grid' });
     const addC = (l, el, title = null) => cond.append(h('label', { title }, l), el);
@@ -366,7 +366,7 @@ function commView() {
     for (const r of model.strings || []) {
       const m = (c.rows[r.id] ||= {});
       const x = { voc: h('td', { style: 'text-align:right' }, f(r.vocExp, 1)), isc: h('td', { style: 'text-align:right' }, f(r.iscExp, 2)),
-        vd: h('td', { style: 'text-align:right' }, devText(r.vocDev)), id: h('td', { style: 'text-align:right' }, devText(r.iscDev)), res: h('td', { style: RES_STYLE[r.result] || '' }, r.result || '—') };
+        vd: h('td', { style: 'text-align:right' }, devText(r.vocDev)), id: h('td', { style: 'text-align:right' }, devText(r.iscDev)), res: h('td', { style: RES_STYLE[r.result] || '' }, r.result ? tUi(r.result) : '—') };
       cells.set(r.id, x);
       rowsTbl.append(h('tr', { 'data-string': r.id }, h('td', {}, r.id), h('td', {}, String(r.ns)), x.voc, h('td', {}, numIn(m, 'voc')), x.vd, x.isc, h('td', {}, numIn(m, 'isc')), x.id,
         h('td', {}, selIn(m, 'pol', POLARITY)), h('td', {}, numIn(m, 'risoP', '4.5em')), h('td', {}, numIn(m, 'risoN', '4.5em')), h('td', {}, numIn(m, 'testV', '4.5em')), x.res, h('td', {}, txtIn(m, 'note', '8em'))));
@@ -377,7 +377,7 @@ function commView() {
       const it = (c.items[tq.id] ||= {});
       const det = h('td', {}, tq.detail || '');
       cells.set(`t:${tq.id}`, det);
-      testTbl.append(h('tr', { title: tq.criterion }, h('td', {}, tq.id), h('td', {}, tq.title), det, h('td', {}, selIn(it, 'result', ITEM_RESULTS)), h('td', {}, txtIn(it, 'note', '10em'))));
+      testTbl.append(h('tr', { title: tUi(tq.criterion) }, h('td', {}, tq.id), h('td', {}, tUi(tq.title)), det, h('td', {}, selIn(it, 'result', ITEM_RESULTS)), h('td', {}, txtIn(it, 'note', '10em'))));
     }
     const msg = h('div', { 'data-pvc': 'msg' });
     const act = (label, fn) => h('button', { class: 'btn small', type: 'button', onclick: () => Promise.resolve().then(fn).catch((err) => msg.replaceChildren(h('div', { class: 'bad' }, t('İşlem yapılamadı: {message}', { message: err.message })))) }, label);

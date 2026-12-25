@@ -1,0 +1,20 @@
+{
+  "Boş bırakılan alanları girin: {list}": "املأ الحقول الفارغة: {list}",
+  "acil armatür, armatür başına acil güç ve akü gerilimi gerekli": "يلزم وجود وحدات إنارة طوارئ وقدرة الطوارئ لكل وحدة وجهد البطارية",
+  "10  ya da  0:5, 90:12, 180:3, 270:8": "10  أو  0:5, 90:12, 180:3, 270:8",
+  "Evirici anma verimi girilmemiş: {v} kabul edildi": "لم تُدخل الكفاءة الاسمية للعاكس: افتُرضت {v}",
+  "Sıra gölgesi: \"{name}\" yerleşimi çatı düzleminde — sıradan sıraya gölge yok": "تظليل الصفوف: المخطط \"{name}\" في مستوى السطح — لا تظليل بين الصفوف",
+  "Sıra gölgesi \"{name}\" yerleşiminden alınamadı: penceredeki L = {L} m, adım {pitch} m kullanıldı": "تعذر أخذ تظليل الصفوف من المخطط \"{name}\": استُخدم L = {L} م والخطوة {pitch} م من النافذة",
+  "{name}: değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}) — seçin; seçene kadar yük değişmez": "{name}: ليس واضحًا هل \"{sep}\" في القيم فاصل آلاف أم علامة عشرية (مثل {v}) — اختر؛ لن يتغير الحمل حتى تختار",
+  "Binlik ayraç ({mwh} MWh/yıl)": "فاصل آلاف ({mwh} ميغاواط ساعة/سنة)",
+  "Ondalık işareti ({mwh} MWh/yıl)": "علامة عشرية ({mwh} ميغاواط ساعة/سنة)",
+  "Uç başına iniş payı [m]": "احتياطي النزول لكل طرف [م]",
+  "Kablo payı [%]": "احتياطي الكابل [%]",
+  "Boş bırakılan alanlarda şu değerler kullanıldı — denetleyin: {list}": "استُخدمت هذه القيم للحقول الفارغة — تحقق منها: {list}",
+  "Masa sütun sayısı": "عدد أعمدة الطاولة",
+  "Masa şerit sayısı": "عدد مستويات الطاولة",
+  "Değerlerdeki \"{sep}\" binlik ayraç sayıldı (ör. {v} → {n})": "قُرئ \"{sep}\" في القيم فاصلَ آلاف (مثل {v} → {n})",
+  "Değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}): ondalık sayıldı — denetleyin": "ليس واضحًا هل \"{sep}\" في القيم فاصل آلاف أم علامة عشرية (مثل {v}): قُرئ علامةً عشرية — تحقق منه",
+  "Trafo kaybı kontrol edilemedi, eksik hesaplandı — girin: {list}": "تعذر التحقق من فقد المحول وهو غير مكتمل — أدخل: {list}",
+  "Sıra gölgesi kontrol edilemedi, kayba katılmadı — girin: {list}": "تعذر التحقق من تظليل الصفوف ولم يُحتسب في الفقد — أدخل: {list}"
+}

@@ -188,6 +188,12 @@ export function runYield(w, system, cfg = {}, opt = {}) {
   const kDc = pct(L.dcWiring_pct); // STC'de DC omik kayıp oranı; adımda oran ∝ P/P_STC
   const kAc = pct(L.acWiring_pct); // AC anma gücünde omik kayıp oranı; adımda oran ∝ P/P_AC,nom
   const fAvail = 1 - pct(L.availability_pct);
+  // seçili kayıp eksik girdiyle sessizce düşmesin
+  const lack = (o, m) => Object.entries(m).filter(([k, [, zero]]) => { const v = numv(o[k]); return v == null || !(zero ? v >= 0 : v > 0); }).map(([, [l]]) => l).join(', ');
+  const noT = L.transformer && lack(L.transformer, { Sn_kVA: [t('Trafo Sn [kVA]')], P0_W: [t('Boşta kayıp P0 [W]'), true], Pk_W: [t('Yük kaybı Pk [W]'), true] });
+  if (noT) warnings.push(t('Trafo kaybı kontrol edilemedi, eksik hesaplandı — girin: {list}', { list: noT }));
+  const noS = L.shading && lack(L.shading, { L: [t('Masa derinliği L [m] (eğik)')], pitch: [t('Sıra adımı [m]')] });
+  if (noS) warnings.push(t('Sıra gölgesi kontrol edilemedi, kayba katılmadı — girin: {list}', { list: noS }));
   const T = L.transformer && numv(L.transformer.Sn_kVA) > 0 ? {
     Sn: numv(L.transformer.Sn_kVA) * 1000, P0: numv(L.transformer.P0_W) ?? 0, Pk: numv(L.transformer.Pk_W) ?? 0,
     cos: numv(L.transformer.cosphi) ?? 1, always: L.transformer.energized !== 'production',

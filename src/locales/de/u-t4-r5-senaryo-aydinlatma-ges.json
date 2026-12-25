@@ -1,0 +1,20 @@
+{
+  "Boş bırakılan alanları girin: {list}": "Leere Felder ausfüllen: {list}",
+  "acil armatür, armatür başına acil güç ve akü gerilimi gerekli": "Notleuchten, Notlichtleistung je Leuchte und Batteriespannung erforderlich",
+  "10  ya da  0:5, 90:12, 180:3, 270:8": "10  oder  0:5, 90:12, 180:3, 270:8",
+  "Evirici anma verimi girilmemiş: {v} kabul edildi": "Nennwirkungsgrad des Wechselrichters nicht eingegeben: {v} angenommen",
+  "Sıra gölgesi: \"{name}\" yerleşimi çatı düzleminde — sıradan sıraya gölge yok": "Reihenverschattung: Belegung „{name}“ liegt in der Dachebene — keine Verschattung zwischen den Reihen",
+  "Sıra gölgesi \"{name}\" yerleşiminden alınamadı: penceredeki L = {L} m, adım {pitch} m kullanıldı": "Reihenverschattung konnte nicht aus der Belegung „{name}“ übernommen werden: L = {L} m und Reihenabstand {pitch} m aus dem Dialog verwendet",
+  "{name}: değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}) — seçin; seçene kadar yük değişmez": "{name}: Es ist unklar, ob „{sep}“ in den Werten Tausendertrennzeichen oder Dezimalzeichen ist (z. B. {v}) — bitte wählen; bis dahin bleibt die Last unverändert",
+  "Binlik ayraç ({mwh} MWh/yıl)": "Tausendertrennzeichen ({mwh} MWh/Jahr)",
+  "Ondalık işareti ({mwh} MWh/yıl)": "Dezimalzeichen ({mwh} MWh/Jahr)",
+  "Uç başına iniş payı [m]": "Zuschlag für Ableitung je Ende [m]",
+  "Kablo payı [%]": "Kabelzuschlag [%]",
+  "Boş bırakılan alanlarda şu değerler kullanıldı — denetleyin: {list}": "Für die leeren Felder wurden diese Werte verwendet — bitte prüfen: {list}",
+  "Masa sütun sayısı": "Anzahl der Tischspalten",
+  "Masa şerit sayısı": "Anzahl der Tischlagen",
+  "Değerlerdeki \"{sep}\" binlik ayraç sayıldı (ör. {v} → {n})": "„{sep}“ in den Werten wurde als Tausendertrennzeichen gelesen (z. B. {v} → {n})",
+  "Değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}): ondalık sayıldı — denetleyin": "Es ist unklar, ob „{sep}“ in den Werten Tausendertrennzeichen oder Dezimalzeichen ist (z. B. {v}): als Dezimalzeichen gelesen — bitte prüfen",
+  "Trafo kaybı kontrol edilemedi, eksik hesaplandı — girin: {list}": "Transformatorverlust konnte nicht geprüft werden und ist unvollständig — eingeben: {list}",
+  "Sıra gölgesi kontrol edilemedi, kayba katılmadı — girin: {list}": "Reihenverschattung konnte nicht geprüft werden und ist in den Verlusten nicht enthalten — eingeben: {list}"
+}

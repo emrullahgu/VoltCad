@@ -32,7 +32,7 @@ export const SAPM_PRESETS = Object.freeze({
   open_rack_glass_polymer: Object.freeze({ a: -3.56, b: -0.075, deltaT: 3, label: t('Açık sehpa, cam/polimer') }),
   insulated_back_glass_polymer: Object.freeze({ a: -2.81, b: -0.0455, deltaT: 0, label: t('Arkası yalıtımlı, cam/polimer') }),
 });
-export const TEMP_MODELS = Object.freeze({ faiman: 'Faiman (IEC 61853-2)', pvsyst: 'PVsyst Uc/Uv', sapm: 'SAPM (Sandia)', noct: 'NOCT basit' });
+export const TEMP_MODELS = Object.freeze({ faiman: 'Faiman (IEC 61853-2)', pvsyst: 'PVsyst Uc/Uv', sapm: 'SAPM (Sandia)', noct: t('NOCT basit') });
 
 /** Faiman modeli [°C] */
 export function faiman(E, Ta, ws = 1, u0 = FAIMAN_DEFAULTS.u0, u1 = FAIMAN_DEFAULTS.u1) {

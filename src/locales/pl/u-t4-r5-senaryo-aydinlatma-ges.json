@@ -1,0 +1,20 @@
+{
+  "Boş bırakılan alanları girin: {list}": "Uzupełnij puste pola: {list}",
+  "acil armatür, armatür başına acil güç ve akü gerilimi gerekli": "wymagane oprawy awaryjne, moc awaryjna na oprawę i napięcie akumulatora",
+  "10  ya da  0:5, 90:12, 180:3, 270:8": "10  lub  0:5, 90:12, 180:3, 270:8",
+  "Evirici anma verimi girilmemiş: {v} kabul edildi": "Nie podano sprawności znamionowej falownika: przyjęto {v}",
+  "Sıra gölgesi: \"{name}\" yerleşimi çatı düzleminde — sıradan sıraya gölge yok": "Zacienienie rzędów: układ „{name}” leży w płaszczyźnie dachu — brak cienia między rzędami",
+  "Sıra gölgesi \"{name}\" yerleşiminden alınamadı: penceredeki L = {L} m, adım {pitch} m kullanıldı": "Nie udało się pobrać zacienienia rzędów z układu „{name}”: użyto L = {L} m i rozstawu {pitch} m z okna dialogowego",
+  "{name}: değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}) — seçin; seçene kadar yük değişmez": "{name}: nie wiadomo, czy „{sep}” w wartościach to separator tysięcy, czy znak dziesiętny (np. {v}) — wybierz; do tego czasu obciążenie się nie zmieni",
+  "Binlik ayraç ({mwh} MWh/yıl)": "Separator tysięcy ({mwh} MWh/rok)",
+  "Ondalık işareti ({mwh} MWh/yıl)": "Znak dziesiętny ({mwh} MWh/rok)",
+  "Uç başına iniş payı [m]": "Zapas na zejście na koniec [m]",
+  "Kablo payı [%]": "Zapas kabla [%]",
+  "Boş bırakılan alanlarda şu değerler kullanıldı — denetleyin: {list}": "Dla pustych pól użyto tych wartości — sprawdź: {list}",
+  "Masa sütun sayısı": "Liczba kolumn stołu",
+  "Masa şerit sayısı": "Liczba poziomów stołu",
+  "Değerlerdeki \"{sep}\" binlik ayraç sayıldı (ör. {v} → {n})": "„{sep}” w wartościach odczytano jako separator tysięcy (np. {v} → {n})",
+  "Değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}): ondalık sayıldı — denetleyin": "Nie wiadomo, czy „{sep}” w wartościach to separator tysięcy, czy znak dziesiętny (np. {v}): odczytano jako znak dziesiętny — sprawdź",
+  "Trafo kaybı kontrol edilemedi, eksik hesaplandı — girin: {list}": "Nie można sprawdzić strat transformatora, są niepełne — podaj: {list}",
+  "Sıra gölgesi kontrol edilemedi, kayba katılmadı — girin: {list}": "Nie można sprawdzić zacienienia rzędów, nie ujęto go w stratach — podaj: {list}"
+}

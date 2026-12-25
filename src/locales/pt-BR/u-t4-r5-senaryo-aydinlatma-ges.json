@@ -1,0 +1,20 @@
+{
+  "Boş bırakılan alanları girin: {list}": "Preencha os campos vazios: {list}",
+  "acil armatür, armatür başına acil güç ve akü gerilimi gerekli": "são necessárias luminárias de emergência, potência de emergência por luminária e tensão da bateria",
+  "10  ya da  0:5, 90:12, 180:3, 270:8": "10  ou  0:5, 90:12, 180:3, 270:8",
+  "Evirici anma verimi girilmemiş: {v} kabul edildi": "Rendimento nominal do inversor não informado: adotado {v}",
+  "Sıra gölgesi: \"{name}\" yerleşimi çatı düzleminde — sıradan sıraya gölge yok": "Sombreamento entre fileiras: o arranjo \"{name}\" está no plano do telhado — não há sombra entre fileiras",
+  "Sıra gölgesi \"{name}\" yerleşiminden alınamadı: penceredeki L = {L} m, adım {pitch} m kullanıldı": "Não foi possível obter o sombreamento entre fileiras do arranjo \"{name}\": usados L = {L} m e passo {pitch} m da caixa de diálogo",
+  "{name}: değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}) — seçin; seçene kadar yük değişmez": "{name}: não está claro se \"{sep}\" nos valores é separador de milhar ou sinal decimal (ex.: {v}) — escolha; até lá a carga não muda",
+  "Binlik ayraç ({mwh} MWh/yıl)": "Separador de milhar ({mwh} MWh/ano)",
+  "Ondalık işareti ({mwh} MWh/yıl)": "Sinal decimal ({mwh} MWh/ano)",
+  "Uç başına iniş payı [m]": "Folga de descida por extremidade [m]",
+  "Kablo payı [%]": "Folga de cabo [%]",
+  "Boş bırakılan alanlarda şu değerler kullanıldı — denetleyin: {list}": "Nos campos vazios foram usados estes valores — verifique: {list}",
+  "Masa sütun sayısı": "Número de colunas da mesa",
+  "Masa şerit sayısı": "Número de níveis da mesa",
+  "Değerlerdeki \"{sep}\" binlik ayraç sayıldı (ör. {v} → {n})": "\"{sep}\" nos valores foi lido como separador de milhar (ex.: {v} → {n})",
+  "Değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}): ondalık sayıldı — denetleyin": "Não está claro se \"{sep}\" nos valores é separador de milhar ou sinal decimal (ex.: {v}): lido como decimal — verifique",
+  "Trafo kaybı kontrol edilemedi, eksik hesaplandı — girin: {list}": "A perda do transformador não pôde ser verificada e está incompleta — informe: {list}",
+  "Sıra gölgesi kontrol edilemedi, kayba katılmadı — girin: {list}": "O sombreamento entre fileiras não pôde ser verificado e não foi incluído nas perdas — informe: {list}"
+}

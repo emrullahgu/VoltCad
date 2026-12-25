@@ -30,6 +30,7 @@ import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { ensureUid, validUid } from '../uid.js';
 import { t, tn, tOut, N_, numLocale, parseNum, getOutLang, fmtNumOut } from '../i18n.js';
 import { pctOut } from '../i18nout.js';
+import { sayi } from '../karar.js';
 
 const KEY = 'scenes';
 const TAB = 'sahne';
@@ -108,6 +109,8 @@ function fpOf(e, blocks) {
   walk(e.name);
   return `${own}|${hashStr(out.join(';'))}`;
 }
+/** Çalışmadaki armatür sayısı (dizi / blok eklemesinin içindekiler tek tek) */
+const lumCount = (s) => (s.lums || []).reduce((n, l) => n + (l.n ?? 1), 0);
 /** Model çizimindeki üst düzey armatür eklemeleri: [{id, e, uid}] */
 function topLums(doc) {
   const out = [];
@@ -198,8 +201,8 @@ export function computeStudy(doc, study) {
   const toM = (H?.unitMm?.() || study.toM * 1000 || 1) / 1000;
   if (!(toM > 0)) throw new Error(t('Çizim birimi tanımsız'));
   const P = { ...PARAM_DEFAULTS, ...study.params };
-  const wp = +P.wp, MF = +P.MF, sp = +P.spacing;
-  if (!Number.isFinite(wp)) throw new Error(t('Çalışma düzlemi yüksekliği geçersiz'));
+  const wp = sayi(P.wp), MF = +P.MF, sp = +P.spacing; // boş alan 0 değildir
+  if (wp == null) throw new Error(t('Çalışma düzlemi yüksekliği geçersiz'));
   if (!(MF > 0 && MF <= 1)) throw new Error(t('Bakım faktörü 0 < MF ≤ 1 olmalı'));
   if (!(sp > 0)) throw new Error(t('Izgara aralığı > 0 olmalı'));
   if (!MEASURES.includes(P.measure)) P.measure = 'Eh';
@@ -228,7 +231,7 @@ export function computeStudy(doc, study) {
   const groupScenes = [];
   let nInst = 0;
   for (const [gid, p] of parts) {
-    const R = resolveInstances(p.lums, { types, blockMap: S.blockMap, defaultType: P.defType, Hm: +P.Hm, toM, useElev: !!P.useElev });
+    const R = resolveInstances(p.lums, { types, blockMap: S.blockMap, defaultType: P.defType, Hm: sayi(P.Hm) ?? NaN, toM, useElev: !!P.useElev });
     issues.push(...R.issues);
     leaves.push(...p.lums); insts.push(...R.instances);
     nInst += R.instances.length;
@@ -372,7 +375,7 @@ function startStudy(ids, ring) {
   try {
     const s = createStudy(doc, ids, ring);
     const msg = s.perGroup
-      ? t('Sahne çalışması "{name}": {n} armatür, {n2} kontrol grubu — Sahneler sekmesinde sahne düzeylerini ayarlayın', { name: s.name, n: s.lums.length, n2: s.groups.length })
+      ? t('Sahne çalışması "{name}": {n} armatür, {n2} kontrol grubu — Sahneler sekmesinde sahne düzeylerini ayarlayın', { name: s.name, n: lumCount(s), n2: s.groups.length })
       : t('Sahne çalışması "{name}" kuruldu ama hesaplanamadı: {v}', { name: s.name, v: s.issues[0] || '' });
     H.app.message(msg, !s.perGroup);
   } catch (err) { H.app.message(`SAHNE: ${err.message}`, true); }
@@ -577,7 +580,7 @@ export function renderTab(el) {
       } }, t('Bayatları yeniden hesapla ({nStale})', { nStale }))));
   const list = h('div', {}, ...st.studies.map((s) => h('div', { class: 'row' },
     h('button', { class: `btn small${s === study ? ' primary' : ''}`, type: 'button', style: 'flex:1 1 auto;text-align:left', onclick: () => { st.active = s.id; rerender(); } },
-      t('{name} — {n} armatür, {n2} grup, {n3} sahne', { name: s.name, n: s.lums.length, n2: s.groups.length, n3: s.scenes.length }), badge(h, s)))));
+      t('{name} — {n} armatür, {n2} grup, {n3} sahne', { name: s.name, n: lumCount(s), n2: s.groups.length, n3: s.scenes.length }), badge(h, s)))));
   el.replaceChildren(head, list, study ? studyPanel(H, doc, st, study, rerender) : h('div', { class: 'muted' }, t('Henüz sahne çalışması yok.')), daliPanel(H, doc, st, rerender),
     h('p', { class: 'note' }, t(ASSUME)));
 }
@@ -702,7 +705,7 @@ function daliPanel(H, doc, st, rerender) {
         D.lines.push(normalizeLine({ id: `D${n}`, name: tOut('DALI hattı {n}', { n }), psuMA: 250, lenM: 0, mm2: 1.5 }, D.lines.length)); rerender();
       } }, t('+ DALI hattı')),
       h('label', {}, t(' Akım rezervi % ')),
-      h('input', { type: 'number', min: '0', max: '90', style: 'width:50px', value: String(D.reservePct), onchange: (e) => { D.reservePct = Math.max(0, Math.min(90, +e.target.value || 0)); rerender(); } }),
+      h('input', { type: 'number', min: '0', max: '90', style: 'width:50px', value: String(D.reservePct), onchange: (e) => { D.reservePct = Math.max(0, Math.min(90, sayi(e.target.value) ?? emptyState().dali.reservePct)); rerender(); } }),
       h('button', { class: 'btn small', type: 'button', onclick: () => { ui.daliOut = daliCheck(doc); showFindings(ui.daliOut); } }, t('DALI denetle'))),
     outBox,
     h('div', { class: 'muted' }, t('Bulgular kural motorunda da ("dali" paketi) çalışır: KURALDENETIM / MESAJLAR.')));

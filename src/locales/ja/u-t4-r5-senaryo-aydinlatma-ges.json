@@ -1,0 +1,20 @@
+{
+  "Boş bırakılan alanları girin: {list}": "空欄を入力してください: {list}",
+  "acil armatür, armatür başına acil güç ve akü gerilimi gerekli": "非常用照明器具、器具あたりの非常時電力、蓄電池電圧が必要です",
+  "10  ya da  0:5, 90:12, 180:3, 270:8": "10  または  0:5, 90:12, 180:3, 270:8",
+  "Evirici anma verimi girilmemiş: {v} kabul edildi": "インバーターの定格効率が未入力です: {v} と仮定しました",
+  "Sıra gölgesi: \"{name}\" yerleşimi çatı düzleminde — sıradan sıraya gölge yok": "列間の影: 配置「{name}」は屋根面上にあるため、列間の影はありません",
+  "Sıra gölgesi \"{name}\" yerleşiminden alınamadı: penceredeki L = {L} m, adım {pitch} m kullanıldı": "列間の影を配置「{name}」から取得できません: ダイアログの L = {L} m、ピッチ {pitch} m を使用しました",
+  "{name}: değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}) — seçin; seçene kadar yük değişmez": "{name}: 値の「{sep}」が桁区切りか小数点か判別できません（例: {v}）— 選択してください。選択するまで負荷は変わりません",
+  "Binlik ayraç ({mwh} MWh/yıl)": "桁区切り（{mwh} MWh/年）",
+  "Ondalık işareti ({mwh} MWh/yıl)": "小数点（{mwh} MWh/年）",
+  "Uç başına iniş payı [m]": "端部ごとの引き下げ余長 [m]",
+  "Kablo payı [%]": "ケーブル余長 [%]",
+  "Boş bırakılan alanlarda şu değerler kullanıldı — denetleyin: {list}": "空欄には次の値を使用しました — 確認してください: {list}",
+  "Masa sütun sayısı": "架台の列数",
+  "Masa şerit sayısı": "架台の段数",
+  "Değerlerdeki \"{sep}\" binlik ayraç sayıldı (ör. {v} → {n})": "値の「{sep}」を桁区切りとして読み取りました（例: {v} → {n}）",
+  "Değerlerdeki \"{sep}\" binlik ayraç mı ondalık işareti mi belirsiz (ör. {v}): ondalık sayıldı — denetleyin": "値の「{sep}」が桁区切りか小数点か判別できません（例: {v}）: 小数点として読み取りました — 確認してください",
+  "Trafo kaybı kontrol edilemedi, eksik hesaplandı — girin: {list}": "変圧器損失を確認できず、計算は不完全です — 入力してください: {list}",
+  "Sıra gölgesi kontrol edilemedi, kayba katılmadı — girin: {list}": "列間の影を確認できず、損失に含めていません — 入力してください: {list}"
+}
