@@ -25,6 +25,7 @@ import { needStorage } from '../storageready.js';
 import * as P from '../plugin-host.js';
 import * as SP from '../plugin/sandbox-policy.js';
 import { t, tn, numLocale } from '../i18n.js';
+import { girilen, sayi } from '../karar.js';
 
 const KEY_SEC = 'voltcad.secureload', KEY_STATE = 'voltcad.plugins', KEY_KEYS = 'voltcad.plugins.keys', KEY_LISP = 'voltcad.lisptrust', KEY_NET = 'voltcad.plugins.netlog';
 const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
@@ -826,7 +827,7 @@ function panelEl(e, spec) {
   const { h } = H();
   const vals = spec.values;
   const ctl = new Map();
-  const values = () => { const o = {}; for (const [k, c] of ctl) o[k] = c.type === 'checkbox' ? c.el.checked : c.type === 'number' ? +c.el.value : c.el.value; return o; };
+  const values = () => { const o = {}; for (const [k, c] of ctl) o[k] = c.type === 'checkbox' ? c.el.checked : c.type === 'number' ? sayi(c.el.value) ?? sayi(vals[k]) ?? c.def : c.el.value; return o; };
   const send = (id, type, value) => { if (!e.ch?.emit('ui', { panel: spec.id, id, type, value, values: values() })) toast(t('{name} çalışmıyor', { name: e.manifest.name }), true); };
   const kids = spec.items.map((it) => {
     switch (it.type) {
@@ -837,8 +838,11 @@ function panelEl(e, spec) {
       case 'input': case 'number': {
         const inp = h('input', { type: it.type === 'number' ? 'number' : 'text', step: 'any' });
         inp.value = String(vals[it.id] ?? it.value);
-        inp.addEventListener('change', () => { vals[it.id] = inp.value; send(it.id, 'change', it.type === 'number' ? +inp.value : inp.value); });
-        ctl.set(it.id, { type: it.type, el: inp });
+        inp.addEventListener('change', () => {
+          if (it.type === 'number' && girilen(inp, vals[it.id] ?? it.value, toast) == null) return;
+          vals[it.id] = inp.value; send(it.id, 'change', it.type === 'number' ? +inp.value : inp.value);
+        });
+        ctl.set(it.id, { type: it.type, el: inp, def: it.value });
         return h('label', {}, it.label || it.id, inp);
       }
       case 'checkbox': {

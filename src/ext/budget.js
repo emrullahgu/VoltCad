@@ -23,6 +23,7 @@ import { compute, costState, refreshCostView } from './boqcost.js';
 import { lookup as catalogLookup, S as CAT } from './catalog.js';
 import { state as reportsState } from './reports.js';
 import { t, tOut } from '../i18n.js';
+import { girilen } from '../karar.js';
 import { itemOut, todayIso } from '../i18nout.js';
 import { DocxDoc, DOCX_MIME } from '../docx.js';
 
@@ -316,7 +317,9 @@ function wizard(H, f, src, sheets, st) {
     const dec = h('select', { onchange: (e) => { cfg.decimal = e.target.value || null; run(); } },
       h('option', { value: '' }, t('kendiliğinden')), h('option', { value: ',' }, t('1.234,56 (virgül)')), h('option', { value: '.' }, t('1,234.56 (nokta)')));
     const hdr = h('input', { type: 'number', min: '0', style: 'width:5em', title: t('Başlık satırı (1\'den; 0: başlık yok)'), onchange: (e) => {
-      const n = Math.min(sheets[si].rows.length, Math.max(0, Math.round(+e.target.value || 0)));
+      const v = girilen(e.target, cfg.headerRow + 1, H.toast);
+      if (v == null) return;
+      const n = Math.min(sheets[si].rows.length, Math.max(0, Math.round(v)));
       cfg = { ...suggestMapping(sheets[si].rows, { headerRow: n - 1 }), decimal: cfg.decimal, remembered: false, sig: cfg.sig };
       draw();
     } });

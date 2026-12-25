@@ -14,6 +14,7 @@ import { registerCommand, registerAction, registerSysvar, getSysvar, registerIni
 import { SYSVARS } from '../sysvars.js';
 import { resolveCommand, isKnownCommand } from '../editor.js';
 import { t } from '../i18n.js';
+import { sayi } from '../karar.js';
 import { currentSpec, answersPrompt } from '../selectobj.js'; // Ü3.2
 import { foldTr } from '../touch/palette.js';
 import { currentEntries } from './touchpalette.js';
@@ -531,7 +532,7 @@ async function optionsDialog() {
     i.value = String(v);
     const l = mk('label', { class: 'isr-row' });
     l.append(document.createTextNode(label + ' '), i);
-    return { el: l, get: () => Number(i.value) };
+    return { el: l, get: () => sayi(i.value) ?? v };
   };
   const res = await H.openDlg((f, resolve, close) => {
     const on = cb(t('Otomatik tamamlamayı etkinleştir'), mode & AC.ON);
