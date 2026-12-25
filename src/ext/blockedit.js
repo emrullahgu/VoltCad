@@ -15,6 +15,7 @@ import { planReplace, matchAttribs, editMatched, replaceText, setText, editableT
 import { wblockNative, wblockDxf, wblockAllDxf, wblockFileName } from '../block/wblock.js';
 import { commitAcross } from '../multicommit.js';
 import { stageTables } from '../tabletx.js';
+import { noteErased } from '../oops.js';
 import { isReviewActive } from './review.js';
 import * as C from './contentsrc.js';
 import { modelOf, refresh, beditName, beditSession, _bsave, _discardBedit, openBedit, refsetMembers } from './blocks.js';
@@ -282,7 +283,7 @@ registerTool('-wblock', (ed) => promptTool(ed, { start(tl) {
     const w = wblockNative(o.source === 'all' ? md : ed.doc, o);
     if (w.error) { msg(ed, w.error, true); return; }
     try { if (!(await getHost().saveBlob(file + '.dxf', o.source === 'all' ? wblockAllDxf(md) : wblockDxf(w.native, file + '.dxf'), 'application/dxf', [{ name: 'DXF', extensions: ['dxf'] }]))) return; } catch (err) { msg(ed, t('WBLOCK yazılamadı: {msg}', { msg: err.message }), true); return; }
-    if (o.source === 'objects') { ed.doc.deleteIds(t('WBLOCK: nesneler silindi'), o.ids.filter((id) => ed.doc.items.has(id) && ed.doc.items.get(id).e.type !== 'VIEWPORT')); refresh(ed); } // AutoCAD: seçilen nesneler çizimden kalkar (OOPS / Geri al)
+    if (o.source === 'objects') { noteErased(ed.doc, ed.doc.deleteIds(t('WBLOCK: nesneler silindi'), o.ids.filter((id) => ed.doc.items.has(id) && ed.doc.items.get(id).e.type !== 'VIEWPORT'))); refresh(ed); } // AutoCAD: seçilen nesneler çizimden kalkar (OOPS / Geri al)
     msg(ed, t('WBLOCK: {n} nesne, {b} iç blok, {l} katman yazıldı', { n: w.stats.entities, b: w.stats.blocks, l: w.stats.layers }));
   };
   str(ed, tl, title, t('Çıktı dosyasının adını girin'), wblockFileName({ source: 'objects' }, md.name), (f0) => {
