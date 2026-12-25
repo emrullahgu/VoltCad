@@ -102,12 +102,18 @@ export function vpLayerSnapshot(doc) {
   const vps = (doc?.layouts || []).flatMap((L) => (L.viewports || []).map((vp) => ({ vp, ...cut(vp) })));
   return { vps, doc, fresh: [...(doc?.layers || [])].map(([n, L]) => [n, !!L.vpFrozenNew]) }; // ad ile: başka bir komut katman nesnesini kopyasıyla değiştirebilir
 }
-export function restoreVpLayers(s) {
-  for (const { vp, fr, ov } of s.vps) {
-    if (fr) vp.frozenLayers = [...fr]; else delete vp.frozenLayers;
-    if (ov) vp.layerOvr = structuredClone(ov); else delete vp.layerOvr;
+/** names: yalnız bu katmanların ayarı geri yazılır; başka alanın yığınında sonradan değişen katmanlar bugünkü hâliyle kalır */
+export function restoreVpLayers(s, names = null) {
+  const only = names && new Set(names.map(upName));
+  for (const { vp, fr, ov, set = only } of s.vps) {
+    const other = (n) => !!set && !set.has(upName(n)), pickOther = (o) => Object.entries(o || {}).filter(([n]) => other(n));
+    const f0 = (vp.frozenLayers || []).filter(other), o0 = pickOther(vp.layerOvr);
+    const f = JSON.stringify(f0) === JSON.stringify((fr || []).filter(other)) ? [...(fr || [])] : [...f0, ...(fr || []).filter((n) => !other(n))];
+    const o = JSON.stringify(o0) === JSON.stringify(pickOther(ov)) ? structuredClone(ov || {}) : { ...Object.fromEntries(o0), ...structuredClone(Object.fromEntries(Object.entries(ov || {}).filter(([n]) => !other(n)))) };
+    if (f.length) vp.frozenLayers = f; else delete vp.frozenLayers;
+    if (Object.keys(o).length) vp.layerOvr = o; else delete vp.layerOvr;
   }
-  for (const [n, on] of s.fresh) { const L = s.doc.layers.get(n); if (!L) continue; if (on) L.vpFrozenNew = true; else delete L.vpFrozenNew; }
+  for (const [n, on] of s.fresh) { if (only && !only.has(upName(n))) continue; const L = s.doc.layers.get(n); if (!L) continue; if (on) L.vpFrozenNew = true; else delete L.vpFrozenNew; }
 }
 /** mutate() → değişen (pencere, katman) sayısı. Tek geri alma adımı; değişiklik yoksa adım açılmaz */
 export function editVpLayers(model, active, label, mutate, refresh = () => {}) {
@@ -115,13 +121,16 @@ export function editVpLayers(model, active, label, mutate, refresh = () => {}) {
   if (!n) return 0;
   const after = vpLayerSnapshot(model);
   // Farklı paftaların geri alma yığınları bağımsızdır. Yalnız bu işlemin değiştirdiği kayıtları geri yaz.
-  const changed = new Set(before.vps.filter((v, i) => {
+  const changed = new Map(before.vps.map((v, i) => { // pencere → değişen katmanlar (aynı pencerenin öteki katmanları başka yığında değişmiş olabilir)
     const next = after.vps[i];
-    return JSON.stringify(v.fr) !== JSON.stringify(next.fr) || JSON.stringify(v.ov) !== JSON.stringify(next.ov);
-  }).map((v) => v.vp));
+    if (JSON.stringify([v.fr, v.ov]) === JSON.stringify([next.fr, next.ov])) return [v.vp, new Set()];
+    const was = new Set((v.fr || []).map(upName)), now = new Set((next.fr || []).map(upName));
+    const all = new Set([...(v.fr || []), ...(next.fr || []), ...Object.keys(v.ov || {}), ...Object.keys(next.ov || {})].map(upName));
+    return [v.vp, new Set([...all].filter((u) => was.has(u) !== now.has(u) || JSON.stringify(v.ov?.[u]) !== JSON.stringify(next.ov?.[u])))];
+  }).filter(([, set]) => set.size));
   const fresh = new Set(before.fresh.filter(([, on], i) => on !== after.fresh[i][1]).map(([name]) => name));
   for (const state of [before, after]) {
-    state.vps = state.vps.filter((v) => changed.has(v.vp));
+    state.vps = state.vps.filter((v) => changed.has(v.vp)).map((v) => ({ ...v, set: changed.get(v.vp) }));
     state.fresh = state.fresh.filter(([name]) => fresh.has(name));
   }
   refresh();

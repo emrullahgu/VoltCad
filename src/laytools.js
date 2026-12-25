@@ -159,7 +159,7 @@ export function removeLayers({ model, active, ed, refresh = () => {}, rename = n
       const list = [...order.filter((nm) => all.has(nm)), ...[...all.keys()].filter((nm) => !order.includes(nm))];
       model.layers.clear();
       for (const nm of list) model.layers.set(nm, all.get(nm));
-      if (vpWas) restoreVpLayers(vpWas);
+      if (vpWas) restoreVpLayers(vpWas, rename ? [...names, target] : names);
     }
     for (const x of blocks) { x.b.entities = fwd ? x.after : x.before; if (x.visB) x.b._vis = fwd ? x.visA : x.visB; }
     ed.currentLayer = fwd ? nextCur : prevCur;

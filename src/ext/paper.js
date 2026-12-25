@@ -393,7 +393,7 @@ export function viewportDialog(vp) {
     const syncLock = () => { controls.disabled = vpLocked(vp) && lock.checked; };
     lock.addEventListener('change', syncLock);
     syncLock();
-    f.append(h('h2', {}, t('Görünüm penceresi')), h('p', { class: 'muted' }, t('Boyut: {width} × {height} (kâğıt birimi, mm)', { width: fmt(vp.width, 1), height: fmt(vp.height, 1) })),
+    f.append(h('h2', {}, t('Görünüm penceresi')), h('p', { class: 'muted' }, layoutPageUnitMm(md(), curL()?.name) === 1 ? t('Boyut: {width} × {height} (kâğıt birimi, mm)', { width: fmt(vp.width, 1), height: fmt(vp.height, 1) }) : t('Boyut: {width} × {height} (kâğıt birimi, inç)', { width: fmt(vp.width, 3), height: fmt(vp.height, 3) })),
       controls,
       h('div', { class: 'row' }, h('label', { class: 'chk' }, lock, t('Görünümü kilitle')), h('label', { class: 'chk' }, on, t('Pencere açık'))),
       h('div', { class: 'actions' }, btn(t('Pencereyi sil'), del, 'btn danger'), btn(t('İptal'), () => { resolve(null); close(); }), btn(t('Uygula'), apply, 'btn primary')));

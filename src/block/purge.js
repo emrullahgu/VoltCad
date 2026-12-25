@@ -133,7 +133,7 @@ export function purgeApply(doc, sel, o = {}) {
   // u2-10a: silinen katmanın pencere ayarları da gider
   const vpWas = v.layers.length ? vpLayerSnapshot(doc) : null, dropVp = () => { for (const n of v.layers) renameVpLayer(doc, n, null); };
   setSide(after); setDim(1); dropVp();
-  commitAcross(o.lead || doc, g.per, label, { undo: () => { setSide(before); setDim(0); if (vpWas) restoreVpLayers(vpWas); o.onRestore?.('undo'); }, redo: () => { setSide(after); setDim(1); dropVp(); o.onRestore?.('redo'); } });
+  commitAcross(o.lead || doc, g.per, label, { undo: () => { setSide(before); setDim(0); if (vpWas) restoreVpLayers(vpWas, v.layers); o.onRestore?.('undo'); }, redo: () => { setSide(after); setDim(1); dropVp(); o.onRestore?.('redo'); } });
   doc.dirty = true;
   return { counts, geometry };
 }

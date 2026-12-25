@@ -27,7 +27,7 @@ const edit = (ed, label, fn) => editVpLayers(model(ed), ed.doc, label, fn, () =>
 
 const LW_VALUES = [...new Set(LW_TABLE)].filter((v) => v >= 0).sort((a, b) => a - b);
 /** 0.25 → 25 (yalnız DXF'in tanıdığı kalınlıklar); tanınmazsa null */
-export const parseLw = (s) => { const v = Math.round(parseFloat(String(s).replace(',', '.')) * 100); return LW_VALUES.includes(v) ? v : null; };
+export const parseLw = (s) => { const m = String(s).trim().replace(',', '.').match(/^(\d+\.?\d*|\.\d+)\s*(mm)?$/i), v = m ? Math.round(+m[1] * 100) : NaN; return LW_VALUES.includes(v) ? v : null; };
 const describe = (o) => [o.color ? (o.aci ? t('renk {c}', { c: o.aci }) : t('renk {c}', { c: o.color })) : '', o.lt ? t('çizgi tipi {c}', { c: o.lt }) : '',
   o.lw != null ? t('kalınlık {c}', { c: o.lw < 0 ? t('Varsayılan') : (o.lw / 100).toFixed(2) }) : '', o.tr != null ? t('saydamlık %{c}', { c: o.tr }) : ''].filter(Boolean).join(', ');
 export const vpSummary = (vp, i) => {
@@ -92,8 +92,11 @@ registerTool('vplayer', (ed) => promptTool(ed, { start(z) {
     const add = names.filter((x) => ![...doc.layers.keys()].some((k) => upName(k) === upName(x)));
     if (!add.length) { say(ed, t('Bu adlarda katman zaten var.'), true); return true; }
     const vps = (doc.layouts || []).flatMap((L) => L.viewports || []);
-    const mk = () => { for (const n of add) { doc.addLayer(n, '#ffffff'); doc.layers.get(n).vpFrozenNew = true; for (const vp of vps) applyVpOp(doc, [vp], [n], 'freeze'); } refresh(ed); };
-    const rm = () => { for (const n of add) { for (const vp of vps) applyVpOp(doc, [vp], [n], 'thaw'); doc.layers.delete(n); } refresh(ed); };
+    const kept = new Map(); // geri alınan katmanın kaydı: yinelemede rengi ve öteki ayarlarıyla gelir
+    const used = (n) => [doc.items, ...(doc.layouts || []).map((L) => L._doc?.items || L.entities), ...[...doc.blocks.values()].map((b) => b.entities)]
+      .some((l) => [...(l instanceof Map ? l.values() : l || [])].some((x) => upName((x?.e || x)?.layer) === upName(n))) || vps.some((vp) => upName(vp.layer) === upName(n));
+    const mk = () => { for (const n of add) { if (kept.has(n) && !doc.layers.has(n)) doc.layers.set(n, kept.get(n)); doc.addLayer(n, '#ffffff'); doc.layers.get(n).vpFrozenNew = true; for (const vp of vps) applyVpOp(doc, [vp], [n], 'freeze'); } refresh(ed); };
+    const rm = () => { for (const n of add) { for (const vp of vps) applyVpOp(doc, [vp], [n], 'thaw'); if (!doc.layers.has(n)) continue; if (used(n)) { delete doc.layers.get(n).vpFrozenNew; continue; } kept.set(n, doc.layers.get(n)); doc.layers.delete(n); if (upName(ed.currentLayer) === upName(n)) ed.currentLayer = '0'; } refresh(ed); }; // başka alanda üstüne çizilmiş katman silinmez
     mk();
     ed.doc.commit(t('Pencerelerde donuk yeni katman'), [], { undo: rm, redo: mk });
     say(ed, tn('{n} katman eklendi; bütün pencerelerde donuk', add.length, { n: add.length }));
