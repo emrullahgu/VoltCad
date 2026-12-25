@@ -14,6 +14,7 @@ import { annoViewOf } from './annoscale.js'; // anno/annoscale
 import { otherReps, REP_ALPHA } from './anno/seldisplay.js'; // SELECTIONANNODISPLAY
 import { withVpLayers } from './vplayers.js'; // u2-10a
 import { vpView, vpClipRings } from './plot/vpview.js'; // r5-plot: hedef, burulma, kırpma sınırı
+import { viaSome } from './plot/noplot.js';
 import { layoutUnitMm } from './plot/pagesetup.js'; // r5-plot: inç kâğıtlı pafta
 import { clipInf, clipInfs } from './infline.js'; // XLINE / RAY
 import { vpOff, vpValid } from './layout/vp.js'; // r6-pafta
@@ -391,7 +392,7 @@ export class Renderer {
       const pxSize = Math.max(b[2] - b[0], b[3] - b[1]) * s;
       for (let p of dMode ? displayPrims(it.prims, dMode, it.e.type) : it.prims) {
         if (out && !p.infinite) continue;
-        if (!this.doc.primVisible(p) || (opts.noPlot && (p.noplot || p.oleFrame || opts.noPlot.has(p.layer)))) continue; // noPlot: baskıda çizilmeyen katmanlar
+        if (!this.doc.primVisible(p) || (opts.noPlot && (p.noplot || p.oleFrame || opts.noPlot.has(p.layer) || viaSome(p, (l) => opts.noPlot.has(l))))) continue; // noPlot: baskıda çizilmeyen katmanlar
         const inf = p.infinite;
         if (inf && !(p = this.clipInfinite(p, s, ltK, [vx0, vy0, vx1, vy1]))) continue;
         const col = it.e._paper ? opts.bg ?? this.backColor(opts.darkBg) : this.colorOf(p, dark); // _paper: PDF'in kâğıt beyazı (src/viewer/pdfopen.js)

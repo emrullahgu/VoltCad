@@ -21,6 +21,22 @@ test('Yazdırılmayan katmandaki blok: içindeki yazdırılan katman nesneleri d
   setCurrentPageSetup(d, null, S0);
   assert.equal((await pubOps(d, null)).S.length, 1, 'PUBLISH');
 });
+test('İç içe blok: içteki başvurunun katmanı yazdırılmıyorsa içindekiler basılmaz; kapalıysa basılır', async () => {
+  const mk = (over) => {
+    const d = blockDoc(over);
+    d.blocks.set('ORTA', { name: 'ORTA', basePoint: { x: 0, y: 0 }, entities: [line(0, 30, 10, 30), { type: 'INSERT', layer: '0', name: 'B', insertionPoint: { x: 0, y: 40, z: 0 } }] });
+    d.blocks.set('DIS', { name: 'DIS', basePoint: { x: 0, y: 0 }, entities: [line(0, 0, 10, 0), { type: 'INSERT', layer: 'GUIDE', name: 'ORTA', insertionPoint: { x: 0, y: 0, z: 0 } }] });
+    d.clear?.(); d.addLayer('ARA', '#0000ff');
+    d.addEntities('t', [{ type: 'INSERT', layer: 'ARA', name: 'DIS', insertionPoint: { x: 50, y: 0, z: 0 } }]);
+    return d;
+  };
+  const W = { ...S0, area: 'window', window: [45, -5, 70, 60] };
+  assert.equal((await plotOps(mk({}), W)).S.length, 4);
+  const d = mk({ plot: false }); assert.equal((await plotOps(d, W)).S.length, 1);
+  setCurrentPageSetup(d, null, W); assert.equal((await pubOps(d, null)).S.length, 1); assert.equal((await pubOps(d, null, { options: { skipNoPlot: false } })).S.length, 4);
+  assert.deepEqual([...jobChars([{ doc: d, opts: {} }])], []);
+  assert.equal((await plotOps(mk({ off: true }), W)).S.length, 2, 'kapalı katman: WALL çizgisi ve dış çizgi');
+});
 test('Kapalı ama yazdırılan katmandaki blokta öteki katmanların nesneleri basılır (AutoCAD)', async () => {
   assert.equal((await plotOps(blockDoc({ off: true }), { ...S0, area: 'window', window: [0, 0, 20, 30] })).S.length, 2);
 });

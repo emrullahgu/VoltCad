@@ -6,7 +6,7 @@
 //   pdfOptions(doc, setup, ctx)        pdf.js plotPdf / plotPage seçenekleri
 //   plotStyleFor(name)                 yerleşik / kayıtlı çizim stili tablosu → {colorMode, plotStyle}
 import { paperById, orientedSize } from './papers.js';
-import { isPlotLayer } from './noplot.js';
+import { isPlotLayer, viaSome } from './noplot.js';
 import { paperUnitMm, resolvePaperUnits } from './pagesetup.js';
 import { registry as EXT } from '../ext-api.js';
 import { builtinTables, makeStyler } from '../plotstyle/model.js';
@@ -146,8 +146,9 @@ function frameCuts(lay, win, pd, viewports) {
     const x0 = lay.rect[0] + (b[0] - win[0]) * lay.k, y0 = lay.rect[1] + (b[1] - win[1]) * lay.k, x1 = lay.rect[0] + (b[2] - win[0]) * lay.k, y1 = lay.rect[1] + (b[3] - win[1]) * lay.k;
     return x1 > 0 && y1 > 0 && x0 < lay.W && y0 < lay.H && (x0 < px0 - e || y0 < py0 - e || x1 > px1 + e || y1 > py1 + e);
   };
+  const prints = (n) => isPlotLayer(n, pd?.layers?.get(n)); // blok başvurusunun katmanı kapalıysa içindekiler yine basılır
   const plots = (n) => { const L = pd?.layers?.get(n); return isPlotLayer(n, L) && !L?.off && !L?.frozen; };
-  for (const it of pd?.items?.values?.() || []) if (it.bbox && plots(it.e?.layer ?? '0') && it.prims?.some((p) => !p.infinite && !p.noplot && plots(p.layer)) && cut(it.bbox)) return true;
+  for (const it of pd?.items?.values?.() || []) if (it.bbox && prints(it.e?.layer ?? '0') && it.prims?.some((p) => !p.infinite && !p.noplot && plots(p.layer) && !viaSome(p, (n) => !prints(n))) && cut(it.bbox)) return true;
   return (viewports || []).some((v) => v.viewportCenter && plots(v.layer ?? '0') && cut([v.viewportCenter.x - v.width / 2, v.viewportCenter.y - v.height / 2, v.viewportCenter.x + v.width / 2, v.viewportCenter.y + v.height / 2]));
 }
 

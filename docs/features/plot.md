@@ -21,7 +21,7 @@ AutoCAD tipi yazdırma çekirdeği. Kod: `src/plot/*.js` (saf mantık), `src/ext
   katman adı `Defpoints` ise, o katmandaki çizim kâğıda gitmez. DWG yüklemesinde bayrak libredwg `plotFlag`
   alanından, DXF'te dosyadaki grup 290'dan okunur (`src/plot/dxfplot.js`; libredwg 290 yoksa da 0 verir, oysa yokluğu
   "yazdırılır" demektir). Kural tek yerde: `isPlotLayer(name, L)` (`src/plot/noplot.js`). PUBLISH ve rapor paftaları da bu kuralı izler.
-  Blok başvurusunun kendi katmanı yazdırılmıyorsa içindeki nesneler başka katmanda olsa da basılmaz (AutoCAD gibi).
+  Blok başvurusunun kendi katmanı yazdırılmıyorsa içindeki nesneler başka katmanda olsa da basılmaz (AutoCAD gibi); iç içe bloklarda da geçerlidir.
 - Model çıktısındaki 10 mm çerçeve, 18 mm antet ve sığdırmadaki %4 pay artık seçenek: diyalogda "Çerçeve", "Antet" ve
   "Sığdırma payı (%)". Yeni sayfa ayarının varsayılanı eski çıktıyla aynıdır (çerçeve + antet + %4).
 - Ofset: "Çizimi ortala" kapalıyken çizimin sol alt köşesi yazdırılabilir alanın köşesine gelir ve X/Y (mm) kadar kayar.

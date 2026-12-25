@@ -19,7 +19,7 @@ import { outputNote } from './drawlimit.js'; // Ü7 O-2
 import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
 import { pdfImageOf, grayOf as oleGray } from './ole/pdfimage.js'; // u2-2-ole-onizleme: OLE önizleme resimleri ve gerçek renkler
 import { makeStyler, pdfFillPattern, isObjColor } from './plotstyle/model.js'; // Ü4.4 çizim stili tablosu (CTB/STB)
-import { isPlotLayer } from './plot/noplot.js';
+import { isPlotLayer, viaSome } from './plot/noplot.js';
 import { clipInf } from './infline.js'; // XLINE / RAY
 
 export const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
@@ -319,8 +319,8 @@ async function pageContent(doc, o) {
       const inf = p.infinite;
       if (inf ? !(p = clipInf(p, winBox, dashUnits(p))) : !shown) continue;
       if (!D.primVisible(p) || p.oleFrame || p.noplot) continue; // u2-2-ole-onizleme: OLE çerçevesi çizdirilmez (AutoCAD OLEFRAME=2)
-      if (offPlot(p.layer)) continue; // Ü4.1: NoPlot / Defpoints
-      if (o.skipLayer?.(p.layer, D)) continue; // Ü4.6: yayınlama süzgeci (ör. çizdirilmeyen katmanlar)
+      if (offPlot(p.layer) || viaSome(p, offPlot)) continue; // Ü4.1: NoPlot / Defpoints (iç içe bloğun katmanı da)
+      if (o.skipLayer && (o.skipLayer(p.layer, D) || viaSome(p, (l) => o.skipLayer(l, D)))) continue; // Ü4.6: yayınlama süzgeci (ör. çizdirilmeyen katmanlar)
       sty = styleHook ? styleHook(p, { doc: D, layer: D.layers.get(p.layer) || null }) || null : null;
       st = PS ? PS.resolve({ hex: p.color || (D.layers.get(p.cl ?? p.layer)?.color || '#ffffff'), aci: aciHint(D, it.e, p), layer: p.layer, styleName: p.plotStyle ?? it.e?.plotStyle }) : null;
       const col = colorOf(p);
