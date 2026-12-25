@@ -31,6 +31,7 @@ import { RHO20, ALPHA20 } from './losses.js';
 import { barGeometry } from './thermal.js';
 import { ratingCheck } from './cabinet.js';
 import { t, numLocale } from './i18n.js';
+import { judge } from './verdict.js';
 
 export const MU0 = 4e-7 * Math.PI;
 export const SQ3 = Math.sqrt(3);
@@ -456,6 +457,8 @@ export function busbarForces(p0 = {}) {
     th = thermalWithstand({ S: S.A * 1e6, Ith: p.thermal.Ith, Ik: p.thermal.Ik, kappa, Tk: p.thermal.Tk, f, mat: p.mat, thetaB: num(p.thermal.thetaB, 65), thetaE: num(p.thermal.thetaE, 200) });
     if (th.ok == null) warnings.push(t('Isıl kontrol: Ith (ya da Ik / Icw) girilmedi'));
   }
+  // girdisi olmayan denetim yapılmış sayılmaz: pass true olamaz (null = kontrol edilemedi)
+  const missing = [...(Fsup ? [] : [t('Mesnet dayanımı (N)')]), ...(p.thermal?.on && th?.ok == null ? [t('Ith (ya da Ik / Icw)')] : [])];
   // uyarılar
   if (M0.typical && !pos(p.Rp02)) warnings.push(t('Rp0,2 = {v} N/mm² tipik değerdir — bara malzeme sertifikasındaki değeri girin', { v: fmt(M.Rp02, 0) }));
   if (p.method === 'dynamic' && dyn && !dyn.quasiStatic && dyn.ratio > 0.5 && dyn.ratio < 3) warnings.push(t('fc/f = {r}: rezonans bölgesine yakın (f ve 2f) — mesnet aralığını değiştirmeyi düşünün', { r: fmt(dyn.ratio, 2) }));
@@ -487,7 +490,7 @@ export function busbarForces(p0 = {}) {
     ok: true, errors, warnings, phases, ip: ipkA, l, a, ls: lsU, layout: L, section: S, mat: M, support: sup, supportKey: SUPPORTS[p.support] ? p.support : 'ss',
     am: D.am, as: D.as, k12: D.k12, Fm, Fs, fc, fcs, ratio: fc / f, gamma, kappa, dyn, dyns,
     Vsigma, Vsigmas, Vr, beta, sigmaM, sigmaS, sigmaTot, q, limMain, okMain, okSub,
-    VFVr, FdA, FdB, alphaA, alphaB, Fsupport: Fsup, okSupport, thermal: th, pass: okMain && okSub !== false && okSupport !== false && th?.ok !== false, steps, method: p.method === 'dynamic' ? 'dynamic' : 'simple',
+    VFVr, FdA, FdB, alphaA, alphaB, Fsupport: Fsup, okSupport, thermal: th, missing, pass: judge(okMain && okSub !== false && okSupport !== false && th?.ok !== false, missing.length > 0), steps, method: p.method === 'dynamic' ? 'dynamic' : 'simple',
   };
 }
 

@@ -13,7 +13,7 @@ import {
 import { computeProject, setPanelDemand } from '../panel.js';
 import {
   LOAD_CLASSES, METHODS, BUILTIN_PROFILES, findProfile, validateProfile, makePanelDemandHook, hookOptions, loadSummary,
-  transformerForDemand, summaryCsv, classify, parseSteps, formatSteps, PROFILE_FORMAT, REFS,
+  transformerForDemand, summaryCsv, summaryGaps, classify, parseSteps, formatSteps, PROFILE_FORMAT, REFS,
 } from '../demand.js';
 import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { pctUi } from '../i18nout.js';
@@ -246,6 +246,7 @@ export function render(el) {
       h('button', { class: 'btn small', type: 'button', 'data-act': 'delete-invalid', onclick: () => { deleteProfile(ip.id); render(el); } }, t('Geçersiz profili sil ({id})', { id: ip.id || t('kimliksiz') }))));
   }
 
+  for (const w of summaryGaps(sum)) out.push(h('div', { style: `${WARN};font-size:12px;margin:6px 0`, 'data-demand': 'gaps' }, '⚠ ' + w));
   // ---- panolar ----
   out.push(title(t('Panolar')));
   if (!P.list?.length) out.push(h('p', { class: 'muted' }, t('Projede pano yok (Pano cetveli ile ekleyin).')));
@@ -392,6 +393,7 @@ export function reportSection(D, ctx = {}) {
   const b = sum.building;
   D.para(tOut('Bina: kurulu {v} kW, talep {v2} kW / {v3} kVA, cos φ {v4}, I = {v5} A{v6}.', { v: f(b.installed), v2: f(b.Pd), v3: f(b.Sd), v4: f(b.cos, 3), v5: f(b.I, 1), v6: b.buildingFactor !== 1 ? tOut(' (kök panolar arası eşzamanlılık {v})', { v: f(b.buildingFactor, 3) }) : '' }), 8.5, { bold: true });
   if (trafo?.ok && trafo.Sr) D.para(tOut('Trafo önerisi: {v} kVA × (1 + {v2}) / {v3} → {v4}{v5} kVA.', { v: f(trafo.load, 1), v2: f(trafo.reserve, 2), v3: f(trafo.bmax, 2), v4: trafo.n > 1 ? trafo.n + ' × ' : '', v5: f(trafo.Sr, 0) }), 8.5);
+  for (const w of summaryGaps(sum, tOut)) { D.para(tOut('Uyarı: {text}', { text: w }), 7.8, { color: '0.55 0.4 0.05' }); ctx.issues?.push?.(w); }
   const ver = [...new Set(sum.panels.filter((p) => p.method === 'profil' && p.verify).map((p) => p.profileName))];
   if (ver.length) { D.para(tOut('Uyarı: {ver} kullanıcı doğrulamalı profildir; katsayılar yürürlükteki mevzuat ve EDAŞ koşullarıyla doğrulanmalıdır.', { ver: ver.join(', ') }), 7.8, { color: '0.55 0.4 0.05' }); ctx.issues?.push?.(tOut('Talep profili doğrulanmalı: {ver}', { ver: ver.join(', ') })); }
   D.para(noteText(tOut), 7.2, { color: '0.3 0.3 0.35' });

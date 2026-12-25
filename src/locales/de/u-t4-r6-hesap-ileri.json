@@ -1,0 +1,9 @@
+{
+  "sıcaklık girilmedi: 25 °C varsayıldı — daha soğukta gereken kapasite büyür": "Temperatur nicht eingegeben: 25 °C angenommen — bei niedrigeren Temperaturen ist die erforderliche Kapazität größer",
+  "Muhafaza katsayıları a ve k pozitif olmalı": "Die Gehäusekoeffizienten a und k müssen positiv sein",
+  "{name}: elle bara için Un ve Ibf girilmedi — hesaplanmadı": "{name}: Un und Ibf für die manuelle Sammelschiene nicht eingegeben — nicht berechnet",
+  "Kablo kaybı hesaplanamayan {adet} devre var (yük, boy ya da kesit girilmemiş, ya da bara kanalı): {list} — toplam kayıp yalnız alt sınır": "Stromkreise ohne berechenbaren Kabelverlust: {adet} (Last, Länge oder Querschnitt fehlt oder Schienenverteiler): {list} — der Gesamtverlust ist nur eine untere Grenze",
+  "Dış kılıf kalınlığı (t3) ve dış çap (De) girilmedi: T3 = 0 alındı, akım olduğundan büyük çıkabilir": "Außenmanteldicke (t3) und Außendurchmesser (De) nicht eingegeben: T3 = 0 angenommen, der Strom kann zu hoch ausfallen",
+  "Ith (ya da Ik / Icw)": "Ith (oder Ik / Icw)",
+  "Yükü eksik devre ya da hesaplanamayan pano: {list} — talep gücü ve trafo önerisi yalnız alt sınır": "Stromkreise mit fehlender Last oder nicht berechenbare Verteiler: {list} — Leistungsbedarf und Transformatorvorschlag sind nur untere Grenzen"
+}

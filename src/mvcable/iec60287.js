@@ -367,6 +367,7 @@ export function rateCable(cable, inst = {}) {
     if (three) T2 = g.Dbed > g.Dlaid ? (jk.rhoT / (2 * PI)) * Math.log(g.Dbed / g.Dlaid) : 0;
     else T2 = layerT(jk.rhoT, g.t2, g.Dsc);
   }
+  if (!(g.t3 > 0) && !(pos(ov.T3) > 0)) warnings.push(t('Dış kılıf kalınlığı (t3) ve dış çap (De) girilmedi: T3 = 0 alındı, akım olduğundan büyük çıkabilir'));
   const T3raw = pos(ov.T3) ?? layerT(jk.rhoT, g.t3, g.Da);
   // toprağa gömülü bitişik üçgende metal ekranın üstündeki dış kılıf ısıyı çevresinin yalnız bir bölümünden verir: T3 × 1,6 (60287-2-1)
   const T3k = install === 'ground' && formation === 'trefoil' && !three && !(sMm > g.De * 1.001) && !(pos(ov.T3) > 0) ? 1.6 : 1;

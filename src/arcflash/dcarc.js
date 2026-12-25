@@ -66,6 +66,7 @@ export function stokesArc(p = {}) {
   if (!(z > 0)) errors.push(t('Elektrot aralığı pozitif olmalı'));
   if (!(T > 0)) errors.push(t('Ark süresi pozitif olmalı'));
   if (!(D > 0)) errors.push(t('Çalışma mesafesi pozitif olmalı'));
+  if (p.box && !(numOr(p.a_mm, BOX_DEFAULTS.a_mm) > 0 && numOr(p.k, BOX_DEFAULTS.k) > 0)) errors.push(t('Muhafaza katsayıları a ve k pozitif olmalı'));
   if (errors.length) return { ok: false, errors, method: 'stokes', label: DC_ARC_METHODS.stokes };
   const Ibf_A = Ibf * 1000, R = V / Ibf_A;
   // g(I) = V − R·I − Varc(I) azalan; kök (0, Ibf) aralığında ikiye bölme

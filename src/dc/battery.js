@@ -100,6 +100,7 @@ export function tempFactor({ chem = 'PbA-VRLA', T_C = 25, Tt = null, kT = null }
   const user = numOr(Tt);
   if (user > 0) return { Tt: user, src: 'girdi' };
   const ch = CHEMS[chem] || CHEMS['PbA-VRLA'];
+  if (numOr(T_C) == null) return { Tt: 1, src: t('sıcaklık girilmedi: 25 °C varsayıldı — daha soğukta gereken kapasite büyür') };
   const T = numOr(T_C, 25), k = numOr(kT, ch.kT);
   if (T >= 25) return { Tt: 1, src: t('T ≥ 25 °C (kazanç alınmaz)') };
   const d = 1 - k * (25 - T);
@@ -168,6 +169,7 @@ export function sizeBattery(p = {}) {
   if (!userTable) warnings.push(t('Boşalma tablosu girilmedi: kurgusal tipik Peukert eğrisi kullanıldı (ön boyutlandırma; üretici tablosunu girin)'));
   const dc = dutyCycleSections(periods, K.kt, p.random || null);
   const T = tempFactor({ chem, T_C: p.T_C, Tt: p.Tt });
+  if (!(numOr(p.Tt) > 0) && numOr(p.T_C) == null) warnings.push(`Tt: ${T.src}`);
   if (!(numOr(p.Tt) > 0) && numOr(p.T_C, 25) < -5) warnings.push(t('T = {T} °C: tipik doğrusal sıcaklık katsayısı −5 °C altında geçerli sayılmaz — üreticinin Tt çarpanını girin', { T: p.T_C }));
   const DM = numOr(p.DM, ch.DM), AF = numOr(p.AF, ch.AF);
   if (DM < 1) warnings.push(t('Tasarım payı 1\'den küçük'));

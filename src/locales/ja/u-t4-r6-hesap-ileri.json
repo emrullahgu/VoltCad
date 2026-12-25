@@ -1,0 +1,9 @@
+{
+  "sıcaklık girilmedi: 25 °C varsayıldı — daha soğukta gereken kapasite büyür": "温度が未入力です: 25 °C と仮定しました — 低温では必要容量が大きくなります",
+  "Muhafaza katsayıları a ve k pozitif olmalı": "筐体係数 a と k は正の値でなければなりません",
+  "{name}: elle bara için Un ve Ibf girilmedi — hesaplanmadı": "{name}: 手動母線の Un と Ibf が未入力です — 計算していません",
+  "Kablo kaybı hesaplanamayan {adet} devre var (yük, boy ya da kesit girilmemiş, ya da bara kanalı): {list} — toplam kayıp yalnız alt sınır": "ケーブル損失を計算できない回路: {adet} 件（負荷・長さ・断面積が未入力、またはバスダクト）: {list} — 合計損失は下限値にすぎません",
+  "Dış kılıf kalınlığı (t3) ve dış çap (De) girilmedi: T3 = 0 alındı, akım olduğundan büyük çıkabilir": "外装厚さ (t3) と外径 (De) が未入力です: T3 = 0 としたため、電流が過大になることがあります",
+  "Ith (ya da Ik / Icw)": "Ith（または Ik / Icw）",
+  "Yükü eksik devre ya da hesaplanamayan pano: {list} — talep gücü ve trafo önerisi yalnız alt sınır": "負荷が不足している回路または計算できない盤: {list} — 需要電力と変圧器の提案は下限値にすぎません"
+}

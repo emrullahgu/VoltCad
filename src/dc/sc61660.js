@@ -224,6 +224,7 @@ export function acImpedance({ Ur_V, SkQ_MVA = null, RXQ = 0.1, c = 1.1, Sr_kVA =
     const XT = Math.sqrt(ZT * ZT - RT * RT);
     R += RT; X += XT; parts.push({ name: 'Trafo', R: RT, X: XT });
   }
+  else if (Sr > 0 || uk > 0) return { ok: false, errors: [t('Trafo gücü ve uk girin')] }; // yarım girilmiş trafo sessizce atlanmaz
   const Rc = numOr(Rc_ohm, 0), Xc = numOr(Xc_ohm, 0);
   if (Rc > 0 || Xc > 0) { R += Rc; X += Xc; parts.push({ name: t('Komütasyon bobini / kablo'), R: Rc, X: Xc }); }
   if (!(X > 0)) return { ok: false, errors: [t('AC tarafı reaktansı sıfır: şebeke ya da trafo verisi girin')] };

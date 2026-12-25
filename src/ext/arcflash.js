@@ -177,7 +177,8 @@ function busCard(st, bus, R, ctx) {
       : ent ? t('hesap yok') : t('kapalı');
   const onBox = h('input', { type: 'checkbox', checked: cfg.on !== false, title: t('Çalışmaya dahil'), onclick: (e) => e.stopPropagation(), onchange: (e) => { cfg.on = e.target.checked; save(true); } });
   return h('details', { 'data-bus': bus.id, open: ctx.open.has(bus.id), ontoggle: (e) => { if (e.target.open) ctx.open.add(bus.id); else ctx.open.delete(bus.id); } },
-    h('summary', {}, onBox, ' ', h('b', {}, bus.name), had ? '' : h('span', { class: 'muted' }, t(' (varsayılan)')), ' — ', head), g);
+    h('summary', {}, onBox, ' ', h('b', {}, bus.name), had ? '' : h('span', { class: 'muted' }, t(' (varsayılan)')), ' — ', head), g,
+    bus.id.startsWith('M:') ? h('button', { class: 'btn small', type: 'button', 'data-act': 'delbus', onclick: () => { delete st.buses[bus.id]; persist(); ctx.refresh(true); } }, t('Sil')) : null);
 }
 
 function resultTable(R) {

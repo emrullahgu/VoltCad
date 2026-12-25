@@ -301,7 +301,12 @@ export function openBatteryDialog() {
       add(t('Tasarım payı DM'), numIn(B, 'DM', { step: '0.01' })); add(t('Yaşlanma çarpanı AF'), numIn(B, 'AF', { step: '0.01' }));
       add(t('Referans kapasite Cref [Ah]'), numIn(B, 'Cref_Ah'), t('Girilen boşalma tablosunun ait olduğu hücrenin anma kapasitesi'));
       add(t('Boşalma tablosu (dk;A satırları)'), h('textarea', { rows: 3, style: 'width:160px', placeholder: '1;620\n60;125\n600;20', 'data-k': 'table',
-        onchange: (e) => { const tv = parseTable(e.target.value); B.table = tv.length >= 2 ? tv : null; render(); } }, (B.table || []).map((r) => r.join(';')).join('\n')));
+        onchange: (e) => {
+          const tv = parseTable(e.target.value), bad = String(e.target.value).split(/\r\n|\r|\n/).find((l) => l.trim() && !parseTable(l).length);
+          // okunamayan satır sessizce atılmaz: yazı kutuda kalır, tablo değişmez
+          if (bad != null || tv.length === 1) { H.toast?.(bad != null ? t('Okunamadı: "{s}"', { s: bad.trim() }) : t('Kt için en az iki noktalı boşalma tablosu ve anma kapasitesi gerekli'), true); return; }
+          B.table = tv.length ? tv : null; render();
+        } }, (B.table || []).map((r) => r.join(';')).join('\n')));
       add(t('Seçilebilir boyutlar [Ah]'), h('input', { type: 'text', value: (B.sizes || []).join(' '), placeholder: '100 150 200 …', style: 'width:140px',
         onchange: (e) => { B.sizes = String(e.target.value).split(/[\s;,]+/).map(Number).filter((x) => x > 0); render(); } }));
       const pRows = B.periods.map((p, i) => h('tr', {},

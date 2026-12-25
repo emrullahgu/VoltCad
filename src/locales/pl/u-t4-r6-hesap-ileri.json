@@ -1,0 +1,9 @@
+{
+  "sıcaklık girilmedi: 25 °C varsayıldı — daha soğukta gereken kapasite büyür": "nie podano temperatury: przyjęto 25 °C — w niższej temperaturze wymagana pojemność rośnie",
+  "Muhafaza katsayıları a ve k pozitif olmalı": "Współczynniki obudowy a i k muszą być dodatnie",
+  "{name}: elle bara için Un ve Ibf girilmedi — hesaplanmadı": "{name}: nie podano Un i Ibf dla szyny wprowadzonej ręcznie — nie obliczono",
+  "Kablo kaybı hesaplanamayan {adet} devre var (yük, boy ya da kesit girilmemiş, ya da bara kanalı): {list} — toplam kayıp yalnız alt sınır": "Obwody, dla których nie można obliczyć strat w kablu: {adet} (brak obciążenia, długości lub przekroju albo szynoprzewód): {list} — straty całkowite są tylko dolną granicą",
+  "Dış kılıf kalınlığı (t3) ve dış çap (De) girilmedi: T3 = 0 alındı, akım olduğundan büyük çıkabilir": "Nie podano grubości powłoki zewnętrznej (t3) ani średnicy zewnętrznej (De): przyjęto T3 = 0, prąd może być zawyżony",
+  "Ith (ya da Ik / Icw)": "Ith (lub Ik / Icw)",
+  "Yükü eksik devre ya da hesaplanamayan pano: {list} — talep gücü ve trafo önerisi yalnız alt sınır": "Obwody z niepełnym obciążeniem lub rozdzielnice, których nie można obliczyć: {list} — moc zapotrzebowana i proponowany transformator są tylko dolną granicą"
+}

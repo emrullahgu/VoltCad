@@ -124,7 +124,8 @@ export function studyBuses(sc, state) {
     out.push({ id: b.id, name: b.name, Un_V: a?.Un ?? null, sc: b });
   }
   for (const [id, cfg] of Object.entries(state?.buses || {})) {
-    if (seen.has(id) || !num(cfg?.Ibf_kA) || !num(cfg?.Un_V)) continue;
+    // elle eklenen bara (M:…) alanı silinince pencereden ve sonuçtan kaybolmaz; eksik girdi bulgu olur
+    if (seen.has(id) || !(id.startsWith('M:') || (num(cfg?.Ibf_kA) && num(cfg?.Un_V)))) continue;
     out.push({ id, name: cfg.name || id, Un_V: num(cfg.Un_V), sc: null, manual: true });
   }
   return out;
@@ -177,6 +178,7 @@ export function runArcStudy({ sc = null, state, tcc = [], mv = [], lookup = () =
       else if (r.E_cal > S.thresholdCal) issue('ARC.THRESH', 'warning', (T) => T('{name}: DC olay enerjisi {E_cal} cal/cm² > kullanıcı eşiği {thresholdCal} cal/cm² (yaygın uygulama — standart hükmü değildir)', { name: bus.name, E_cal: r.E_cal.toFixed(1), thresholdCal: S.thresholdCal }), bus, { E_cal: r.E_cal });
       continue;
     }
+    if (bus.manual && !(num(cfg.Ibf_kA) > 0 && bus.Un_V > 0)) { issue('ARC.NOSC', 'unchecked', (T) => T('{name}: elle bara için Un ve Ibf girilmedi — hesaplanmadı', { name: bus.name }), bus); continue; }
     const cases = ibfCases(bus, cfg, sc, { useMin: S.useMin !== false });
     if (!cases.length) { issue('ARC.NOSC', 'info', (T) => T('{name}: kısa devre sonucu yok (KISADEVRE) ve elle Ibf girilmedi — hesaplanmadı', { name: bus.name }), bus); continue; }
     for (const c of cases) {

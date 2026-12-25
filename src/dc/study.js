@@ -42,6 +42,9 @@ export function defaultState() {
   };
 }
 
+/** Silinen (boş) akım / süre 0 değildir: null kalır ve sizeBattery "girilmeli" der; okunamayan yazı da aynen gider */
+const keep = (v) => (v === '' || v == null ? null : Number.isFinite(+v) ? +v : v);
+
 /** Kalıcı durumu tamamlar/düzeltir (yerinde değil; yeni nesne) */
 export function normalizeState(raw) {
   const d = defaultState();
@@ -58,8 +61,8 @@ export function normalizeState(raw) {
   if (!IBF_BASIS[out.arc.basis]) out.arc.basis = 'Ik';
   out.batt = { ...d.batt, ...obj(r.batt) };
   if (!CHEM_KEYS.includes(out.batt.chem)) out.batt.chem = 'PbA-VRLA';
-  out.batt.periods = Array.isArray(r.batt?.periods) ? r.batt.periods.filter((x) => x && typeof x === 'object').map((x) => ({ label: String(x.label ?? ''), A: numOr(x.A, 0), M: numOr(x.M, 0) })) : d.batt.periods;
-  out.batt.random = r.batt && 'random' in r.batt ? (r.batt.random && typeof r.batt.random === 'object' ? { A: numOr(r.batt.random.A, 0), M: numOr(r.batt.random.M, 1) } : null) : d.batt.random;
+  out.batt.periods = Array.isArray(r.batt?.periods) ? r.batt.periods.filter((x) => x && typeof x === 'object').map((x) => ({ label: String(x.label ?? ''), A: keep(x.A), M: keep(x.M) })) : d.batt.periods;
+  out.batt.random = r.batt && 'random' in r.batt ? (r.batt.random && typeof r.batt.random === 'object' ? { A: keep(r.batt.random.A), M: keep(r.batt.random.M) } : null) : d.batt.random;
   out.ups = { ...d.ups, ...obj(r.ups) };
   if (!CHEM_KEYS.includes(out.ups.chem)) out.ups.chem = 'PbA-VRLA';
   out.vent = { ...d.vent, ...obj(r.vent) };
@@ -208,14 +211,16 @@ export function runBattery(st, { lookup = () => null } = {}) {
   const d = rec?.kind === 'BATTERY' ? rec.dc || {} : {};
   const chem = d.chem && CHEMS[d.chem] ? d.chem : B.chem;
   const table = Array.isArray(B.table) && B.table.length >= 2 ? B.table : d.discharge?.length >= 2 ? d.discharge : null;
-  const Cref = table === B.table ? numOr(B.Cref_Ah, 100) : numOr(d.C_Ah, numOr(B.Cref_Ah, 100));
+  const Cref = table && table === B.table ? numOr(B.Cref_Ah, 0) : // girilen tablonun hücresi bilinmeden 100 Ah sayılmaz (C, Cref ile orantılıdır)
+    numOr(d.C_Ah, numOr(B.Cref_Ah, 100));
   const sizes = Array.isArray(B.sizes) ? B.sizes : [];
-  const batt = sizeBattery({ chem, periods: B.periods, random: B.random && +B.random.A ? B.random : null, table, Cref_Ah: Cref, Href_h: d.Crt_h ?? null,
+  const batt = sizeBattery({ chem, periods: B.periods, random: B.random && B.random.A !== 0 ? B.random : null, table, Cref_Ah: Cref, Href_h: d.Crt_h ?? null,
     T_C: B.T_C, Tt: B.Tt, DM: B.DM, AF: B.AF, sizes, Umax_V: B.Umax_V, Umin_V: B.Umin_V, n: B.n });
   batt.catalog = rec ? { id: rec.id, description: rec.description } : null;
   if (!batt.ok) for (const e of batt.errors) add('DC.BAT.INPUT', 'error', e);
   else {
     for (const w of batt.warnings) add('DC.BAT.NOTE', 'info', w);
+    if (!batt.cells?.ok) add('DC.BAT.INPUT', 'warning', (batt.cells?.errors || [t('Sistem gerilim aralığı (Umin < Umax) girilmeli')]).join('; '));
     if (rec && d.C_Ah > 0 && batt.C > d.C_Ah + 1e-9) add('DC.BAT.SIZE', 'error', t('Seçili akü {C_Ah} Ah < gereken {C} Ah ({std})', { C_Ah: d.C_Ah, C: batt.C.toFixed(1), std: batt.std }), { C: batt.C, sel: d.C_Ah });
   }
   let ups = null;

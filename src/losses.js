@@ -17,6 +17,8 @@
 
 import { t, tOut, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
+import { toOut } from './i18nout.js';
+import { given, posOf } from './verdict.js';
 
 // ---------------- İletken sabitleri ----------------
 export const RHO20 = { Cu: 0.017241, Al: 0.028264 }; // Ω·mm²/m (IEC 60028 / IEC 60889 tavlı değerler)
@@ -269,6 +271,8 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
     return conductorTemp({ I, Iz, thetaAmb: ambientOf(pn, row), thetaMax: THETA_MAX[ins] ?? 70 });
   };
   let assumedTheta = 0;
+  const skipped = []; // kaybı hesaplanamayan devreler: toplam bunlar olmadan yalnız alt sınırdır
+  const noSize = (x) => !(given(x?.L) && +x.L >= 0) || (+x.L > 0 && !posOf(x.S));
 
   for (const pn of list) {
     const res = resMap?.get?.(pn.name);
@@ -278,7 +282,8 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       const three = row.phase === '3F';
       const ov = cur('circuit', pn, row);
       const rf = row.virtual ? 1 : rdf; // tali pano beslemesi: alt panonun talep akımı (ks dahil), RDF yok
-      const Ib = Array.isArray(ov) ? Math.max(...ov) : ov != null ? +ov : (+row.I || 0) * rf;
+      const Ib = Array.isArray(ov) ? Math.max(...ov) : ov != null ? +ov : (Number.isFinite(+row.I) ? +row.I : 0) * rf; // U girilmemişse I sonsuz çıkar
+      if (!row.spare && (row.busway || noSize(row) || (res.incomplete || []).includes(String(row.no)))) skipped.push(`${pn.name} / ${row.no}`);
       // tali pano beslemesi: tek fazlı yüklerin gerçek faz dağılımı ve nötr akımı (panel.js row.phS)
       const IL3 = ov == null && row.phS ? ['L1', 'L2', 'L3'].map((k) => 3 * Ib * (row.phS[k] || 0)) : null;
       const currents = Array.isArray(ov) ? ov : IL3 ? [...IL3, neutralCurrent(...IL3)] : three ? [Ib, Ib, Ib] : [Ib, Ib];
@@ -311,6 +316,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
     // pano girişi: faz akımları (kurulu faz yükleri × ks, faz gerilimi); yük akışı varsa onunla
     const ks = res?.demand ? res.demand.k : num(pn.ks, 1) > 0 ? num(pn.ks, 1) : 1; // talep profili (src/demand.js) varsa etkin katsayı
     const cosP = num(res.cos, 1) > 0 ? num(res.cos, 1) : 1;
+    if (res.noU && !skipped.some((x) => x.startsWith(`${pn.name} / `))) skipped.push(pn.name);
     const U1 = num(pn.U1, 230) || 230;
     const ovF = cur('feeder', pn, null);
     let IL = Array.isArray(ovF) ? ovF.slice(0, 3) : ['L1', 'L2', 'L3'].map((k) => (res.phS && res.Sk > 0 ? ((+res.phS[k] || 0) * ((+res.Pt || 0) / cosP / res.Sk) * 1000) / U1 : ((+res.phases?.[k] || 0) * ks * 1000) / (U1 * cosP))); // panel.js Imax ile aynı: fazın kendi kVA'sı
@@ -321,6 +327,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
     const isRoot = !pn.parent || !byName.has(pn.parent);
     if (isRoot) {
       const f = pn.feeder || {};
+      if (res.Pt > 0 && (f.busway || noSize(f))) skipped.push(tOut('{name} besleme', { name: pn.name }));
       const nPar = Math.max(1, Math.round(+f.n || 1));
       const Iz = +res.feedAmp?.IzC > 0 ? +res.feedAmp.IzC : null;
       const t = tempFor(pn, { cable: f.cable, method: f.method || pn.method }, Imax, Iz);
@@ -348,6 +355,8 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
     panels.push(pTot);
   }
   if (assumedTheta) warnings.push(t('{n} iletkende Iz′ bilinmediği için işletme sıcaklığı θmax alındı (güvenli taraf)', { n: assumedTheta }));
+
+  if (skipped.length) warnings.push(t('Kablo kaybı hesaplanamayan {adet} devre var (yük, boy ya da kesit girilmemiş, ya da bara kanalı): {list} — toplam kayıp yalnız alt sınır', { adet: skipped.length, list: skipped.slice(0, 8).join(', ') + (skipped.length > 8 ? '…' : '') }));
 
   // ---- trafo ----
   let trafo = null;
@@ -397,5 +406,6 @@ export function lossCsv(r) {
   if (r.trafo) rows.push(['trafo', '', tOut('trafo'), tOut('Trafo {sr} kVA, β = {pct} %', { sr: fmt(r.trafo.Sr, 0), pct: fmt(r.trafo.beta * 100, 1) }), '', '', '', '', '', fmt(r.trafo.P * 1000, 1), fmt(r.trafo.E, 1), r.trafo.cost == null ? '' : fmt(r.trafo.cost, 2)]);
   rows.push([], ['', '', '', tOut('Toplam'), '', '', '', '', '', fmt(r.totalW, 1), fmt(r.E, 1), r.cost == null ? '' : fmt(r.cost, 2)]);
   rows.push(['', '', '', tOut('LF = {lf}, LLF = {llf}{k}, T = {T} h; akım kaynağı: {src}', { lf: fmt(r.lf.LF, 3), llf: fmt(r.lf.LLF, 3), k: r.lf.k != null ? ` (k = ${fmt(r.lf.k, 2)})` : ' ' + tOut('(yük profili)'), T: fmt(r.lf.T, 0), src: r.currentSrc === 'loadflow' ? tOut('yük akışı') : tOut('devre Ib (panel.js)') })]);
+  for (const w of r.warnings) rows.push(['', '', '', tOut('Uyarı: {text}', { text: toOut(w) })]);
   return '﻿' + [head, ...rows].map((x) => csvRow(x, csvCellQ)).join('\r\n');
 }

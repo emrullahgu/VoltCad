@@ -1,0 +1,9 @@
+{
+  "sıcaklık girilmedi: 25 °C varsayıldı — daha soğukta gereken kapasite büyür": "temperatura não informada: 25 °C assumidos — em temperaturas menores a capacidade necessária aumenta",
+  "Muhafaza katsayıları a ve k pozitif olmalı": "Os coeficientes do invólucro a e k devem ser positivos",
+  "{name}: elle bara için Un ve Ibf girilmedi — hesaplanmadı": "{name}: Un e Ibf não informados para o barramento manual — não calculado",
+  "Kablo kaybı hesaplanamayan {adet} devre var (yük, boy ya da kesit girilmemiş, ya da bara kanalı): {list} — toplam kayıp yalnız alt sınır": "Circuitos cuja perda no cabo não pôde ser calculada: {adet} (carga, comprimento ou seção não informados, ou barramento blindado): {list} — a perda total é apenas um limite inferior",
+  "Dış kılıf kalınlığı (t3) ve dış çap (De) girilmedi: T3 = 0 alındı, akım olduğundan büyük çıkabilir": "Espessura da capa externa (t3) e diâmetro externo (De) não informados: T3 = 0 adotado, a corrente pode estar superestimada",
+  "Ith (ya da Ik / Icw)": "Ith (ou Ik / Icw)",
+  "Yükü eksik devre ya da hesaplanamayan pano: {list} — talep gücü ve trafo önerisi yalnız alt sınır": "Circuitos com carga incompleta ou quadros que não puderam ser calculados: {list} — a demanda e o transformador sugerido são apenas limites inferiores"
+}

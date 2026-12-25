@@ -99,8 +99,9 @@ const STAGE_NAMES = { ph: { I1: 'I>', I2: 'I>>', I3: 'I>>>' }, e: { I1: 'I0>', I
 
 /** Rölenin etkin kademeleri (normalleştirilmiş) ve girdi hataları */
 export function relayStages(dev) {
-  const out = [], errors = [], warns = [];
+  const out = [], errors = [], warns = [], bad = {}; // bad: grubun (ph / e) ilk hatası
   for (const g of ['ph', 'e']) {
+    const n0 = errors.length;
     for (const [key, name] of Object.entries(STAGE_NAMES[g])) {
       const s = dev[g]?.[key];
       if (!s?.on) continue;
@@ -125,8 +126,9 @@ export function relayStages(dev) {
       }
       out.push(st);
     }
+    if (errors.length > n0) bad[g] = errors[n0];
   }
-  return { stages: out, errors, warns };
+  return { stages: out, errors, warns, bad };
 }
 
 /** Kademe süresi (s; ∞ = çalışmaz) ve aralık bilgisi */
@@ -204,9 +206,11 @@ const hi = (pts) => pts[pts.length - 1][0];
  */
 export function deviceTime(dev, Iph, Ie, role) {
   if (dev.kind === 'relay') {
-    const { stages, errors } = relayStages(dev);
+    const { stages, errors, bad } = relayStages(dev);
     if (errors.length && !stages.length) return { t: null, reason: errors[0] };
-    return relayTime(dev, Iph, Ie, stages);
+    // etkin ama ayarı eksik kademe hesaba katılamadı: süre yalnız üst sınırdır (partial: gerekçe)
+    const partial = bad.ph || (Ie > 0 ? bad.e : null);
+    return { ...relayTime(dev, Iph, Ie, stages), ...(partial ? { partial } : {}) };
   }
   if (dev.kind === 'fuse') {
     const c = pointsCurves(dev);
@@ -315,6 +319,8 @@ export function coordinatePair(pair, pin, cti) {
     // nokta tablosunda yalnız öteki uç eğrisi varsa süre farkı iyimserdir (üstte toplam açma, altta en küçük erime)
     if (pair.down.kind === 'fuse' && td.t != null && !(parsePoints(pair.down.ptsMax).pts.length >= 2)) r.warn.push(L(N_('alt cihazın toplam açma eğrisi yok: en erken eğri kullanıldı — Δt iyimser')));
     if (td.out) r.warn.push(L(N_('alt cihaz {stage}: I/Is = {m} etkin aralık dışında'), { stage: td.stage, m: fmtL(td.M, 2) }));
+    const noU = [pair.up, pair.down].find((d) => !(num(d.U) > 0)); // gerilimsiz cihaza akım yansıtılamaz (NaN akım "açmaz" sayılırdı)
+    if (noU) { r.reason = L(N_('{dev}: gerilim (kV) girilmedi'), { dev: noU.name }); continue; }
     const seen = seenByUp(c.F, c.I, pair.down.U, pair.up.U, pair.conn);
     if (!seen) { r.reason = L(N_('{fault} arızası: {u1} / {u2} kV arasındaki bağlantı için akım katsayısı tanımsız (yalnız Dyn desteklenir)'), { fault: L(FAULT_LABEL[c.F]), u1: pair.up.U, u2: pair.down.U }); continue; }
     r.Iup = seen.Iph; r.IupE = seen.Ie;
@@ -328,6 +334,9 @@ export function coordinatePair(pair, pin, cti) {
     r.dt = tu.t - td.t;
     r.status = tu.t === Infinity || r.dt >= cti - 1e-9 ? 'ok' : 'bad';
     if (tu.t === Infinity) r.reason = L(N_('üst cihaz bu akımda açmıyor'));
+    // eksik kademe süreyi yalnız kısaltır: üstte "uygun", altta "uygun değil" kesin olmaktan çıkar
+    const part = r.status === 'ok' ? tu.partial : td.partial;
+    if (part) { r.status = 'na'; r.reason = part; }
   }
   const ev = cases.filter((c) => c.status !== 'na');
   return { cases, ok: ev.length ? ev.every((c) => c.status === 'ok') : null };
@@ -414,6 +423,7 @@ export function trafoChecks(tr, devices) {
     const r = deviceTime(prot, I, 0, role);
     const c = { key, label, I, t, tdev: r.t, stage: r.stage, status: 'na', reason: r.reason || '' };
     if (r.t != null) c.status = cmp(r.t) ? 'ok' : 'bad';
+    if (r.partial && c.status === (role === 'up' ? 'ok' : 'bad')) { c.status = 'na'; c.reason = r.partial; }
     out.checks.push(c);
   };
   if (calc.inrush) chk('inrush', L(N_('Mıknatıslanma ani akımı (açmamalı)')), calc.inrush.I, calc.inrush.t, 'up', (t) => t > calc.inrush.t);

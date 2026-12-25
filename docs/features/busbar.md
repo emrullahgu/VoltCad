@@ -136,7 +136,7 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
 | `BARA.KUVVET` | hata | σtot > q·Rp0,2 ya da σs > Rp0,2 |
 | `BARA.MESNET` | hata | Fd > girilen mesnet dayanımı |
 | `BARA.ISIL` | hata | Sth > Sthr·√(1/Tk) |
-| `BARA.VERI` | denetlenmedi | Hesap için girdi eksik |
+| `BARA.VERI` | denetlenmedi | Hesap için girdi eksik, ya da mesnet dayanımı / istenen ısıl denetimin Ith değeri girilmemiş (genel sonuç "kontrol edilemedi") |
 | `BARA.KANAL.AKIM` | hata | Ib > In·kT·kH·kM |
 | `BARA.KANAL.ICW` | hata | Ik²·tk > Icw²·tcw |
 | `BARA.KANAL.IPK` | hata | ip > Ipk |
