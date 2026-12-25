@@ -1,0 +1,28 @@
+{
+  "Alan boş bırakılamaz: değer girin (0 yazılabilir). Eski değer korundu.": "O campo não pode ficar vazio: informe um valor (0 é permitido). O valor anterior foi mantido.",
+  "Başlangıç numarasını girin (0 yazılabilir)": "Informe o número inicial (0 é permitido)",
+  "Bu satırın nesneleri çizimde bulunamadı ya da ölçülemiyor — miktar değiştirilmedi": "Os objetos desta linha não foram encontrados no desenho ou não podem ser medidos — a quantidade não foi alterada",
+  "Değer girilmedi: dizi açısı (0 yazılabilir)": "Valor não informado: ângulo da matriz (0 é permitido)",
+  "Değer girilmedi: {alanlar}": "Valor não informado: {alanlar}",
+  "Eksik ölçüm": "Medição incompleta",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "NÃO FOI POSSÍVEL VERIFICAR — informe valores nos campos vazios (0 é permitido)",
+  "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "Nenhum objeto da seleção pode ser medido desta forma — nenhuma linha foi adicionada",
+  "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "Perda total de potência não informada: informe P [W] (0 é permitido)",
+  "Yine de yaz": "Gravar mesmo assim",
+  "denetlenen öğe yok": "nenhum item verificado",
+  "genişlik": "largura",
+  "{alan}: değer girin (boş bırakılan sınır \"sınırsız\" sayılmaz)": "{alan}: informe um valor (um limite vazio não significa \"ilimitado\")",
+  "Özel kâğıt ölçüsü girilmedi ya da sınır dışında: {alanlar} ({min}–{max} mm)": "Tamanho de papel personalizado não informado ou fora do intervalo: {alanlar} ({min}–{max} mm)",
+  "{n} ek kayıp satırında güç ya da adet girilmedi: kayıp yalnız alt sınır": {
+    "one": "potência ou quantidade não informada em {n} linha de perda adicional: a perda é apenas um limite inferior",
+    "other": "potência ou quantidade não informada em {n} linhas de perda adicional: a perda é apenas um limite inferior"
+  },
+  "{n} nesne ölçülemedi ya da çizimde bulunamadı; toplama girmedi. Miktar yine de {qty} olarak yazılsın mı?": {
+    "one": "{n} objeto não pôde ser medido ou não foi encontrado no desenho e não está incluído no total. Gravar a quantidade como {qty} mesmo assim?",
+    "other": "{n} objetos não puderam ser medidos ou não foram encontrados no desenho e não estão incluídos no total. Gravar a quantidade como {qty} mesmo assim?"
+  },
+  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+    "one": "{n} cota não pôde ser verificada: a norma não define estilo de cota",
+    "other": "{n} cotas não puderam ser verificadas: a norma não define estilo de cota"
+  }
+}

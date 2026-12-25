@@ -1,0 +1,28 @@
+{
+  "Alan boş bırakılamaz: değer girin (0 yazılabilir). Eski değer korundu.": "필드를 비워 둘 수 없습니다. 값을 입력하십시오(0 가능). 이전 값을 유지했습니다.",
+  "Başlangıç numarasını girin (0 yazılabilir)": "시작 번호를 입력하십시오(0 가능)",
+  "Bu satırın nesneleri çizimde bulunamadı ya da ölçülemiyor — miktar değiştirilmedi": "이 행의 객체를 도면에서 찾을 수 없거나 측정할 수 없습니다 — 수량을 변경하지 않았습니다",
+  "Değer girilmedi: dizi açısı (0 yazılabilir)": "값이 입력되지 않음: 배열 각도(0 가능)",
+  "Değer girilmedi: {alanlar}": "값이 입력되지 않음: {alanlar}",
+  "Eksik ölçüm": "불완전한 측정",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "확인 불가 — 빈 필드에 값을 입력하십시오(0 가능)",
+  "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "선택한 객체 중 이 방식으로 측정할 수 있는 객체가 없습니다 — 행을 추가하지 않았습니다",
+  "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "총 전력 손실이 입력되지 않음: P [W]를 입력하십시오(0 가능)",
+  "Yine de yaz": "그래도 기록",
+  "denetlenen öğe yok": "검사한 항목이 없음",
+  "genişlik": "너비",
+  "{alan}: değer girin (boş bırakılan sınır \"sınırsız\" sayılmaz)": "{alan}: 값을 입력하십시오(빈 한도는 \"무제한\"을 의미하지 않습니다)",
+  "Özel kâğıt ölçüsü girilmedi ya da sınır dışında: {alanlar} ({min}–{max} mm)": "사용자 지정 용지 크기가 입력되지 않았거나 범위를 벗어남: {alanlar} ({min}–{max} mm)",
+  "{n} ek kayıp satırında güç ya da adet girilmedi: kayıp yalnız alt sınır": {
+    "one": "추가 손실 {n}개 행에 전력 또는 수량이 입력되지 않음: 손실은 하한값일 뿐입니다",
+    "other": "추가 손실 {n}개 행에 전력 또는 수량이 입력되지 않음: 손실은 하한값일 뿐입니다"
+  },
+  "{n} nesne ölçülemedi ya da çizimde bulunamadı; toplama girmedi. Miktar yine de {qty} olarak yazılsın mı?": {
+    "one": "{n}개 객체를 측정할 수 없거나 도면에서 찾을 수 없어 합계에 포함되지 않았습니다. 그래도 수량을 {qty}(으)로 기록하시겠습니까?",
+    "other": "{n}개 객체를 측정할 수 없거나 도면에서 찾을 수 없어 합계에 포함되지 않았습니다. 그래도 수량을 {qty}(으)로 기록하시겠습니까?"
+  },
+  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+    "one": "치수 {n}개를 검사할 수 없음: 표준에 치수 스타일 정의가 없습니다",
+    "other": "치수 {n}개를 검사할 수 없음: 표준에 치수 스타일 정의가 없습니다"
+  }
+}

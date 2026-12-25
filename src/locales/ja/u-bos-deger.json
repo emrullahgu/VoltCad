@@ -1,0 +1,25 @@
+{
+  "Alan boş bırakılamaz: değer girin (0 yazılabilir). Eski değer korundu.": "空欄にはできません。値を入力してください（0 も可）。以前の値を保持しました。",
+  "Başlangıç numarasını girin (0 yazılabilir)": "開始番号を入力してください（0 も可）",
+  "Bu satırın nesneleri çizimde bulunamadı ya da ölçülemiyor — miktar değiştirilmedi": "この行のオブジェクトが図面に見つからないか、計測できません — 数量は変更していません",
+  "Değer girilmedi: dizi açısı (0 yazılabilir)": "値が未入力です: 配列の角度（0 も可）",
+  "Değer girilmedi: {alanlar}": "値が未入力です: {alanlar}",
+  "Eksik ölçüm": "計測が不完全",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "未確認 — 空欄に値を入力してください（0 も可）",
+  "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "選択したオブジェクトにこの方法で計測できるものがありません — 行は追加されませんでした",
+  "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "合計電力損失が未入力です: P [W] を入力してください（0 も可）",
+  "Yine de yaz": "それでも書き込む",
+  "denetlenen öğe yok": "確認した項目がありません",
+  "genişlik": "幅",
+  "{alan}: değer girin (boş bırakılan sınır \"sınırsız\" sayılmaz)": "{alan}: 値を入力してください（空欄の上限は「無制限」とはみなされません）",
+  "Özel kâğıt ölçüsü girilmedi ya da sınır dışında: {alanlar} ({min}–{max} mm)": "カスタム用紙サイズが未入力か範囲外です: {alanlar}（{min}–{max} mm）",
+  "{n} ek kayıp satırında güç ya da adet girilmedi: kayıp yalnız alt sınır": {
+    "other": "追加損失 {n} 行で電力または数量が未入力: 損失は下限値にすぎません"
+  },
+  "{n} nesne ölçülemedi ya da çizimde bulunamadı; toplama girmedi. Miktar yine de {qty} olarak yazılsın mı?": {
+    "other": "{n} 個のオブジェクトを計測できないか図面に見つからず、合計に含まれていません。それでも数量を {qty} として書き込みますか？"
+  },
+  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+    "other": "寸法 {n} 個を確認できません: 標準に寸法スタイルの定義がありません"
+  }
+}

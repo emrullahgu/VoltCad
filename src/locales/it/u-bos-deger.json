@@ -1,0 +1,28 @@
+{
+  "Alan boş bırakılamaz: değer girin (0 yazılabilir). Eski değer korundu.": "Il campo non può essere vuoto: inserire un valore (0 è ammesso). Il valore precedente è stato mantenuto.",
+  "Başlangıç numarasını girin (0 yazılabilir)": "Inserire il numero iniziale (0 è ammesso)",
+  "Bu satırın nesneleri çizimde bulunamadı ya da ölçülemiyor — miktar değiştirilmedi": "Gli oggetti di questa riga non sono stati trovati nel disegno o non sono misurabili: quantità non modificata",
+  "Değer girilmedi: dizi açısı (0 yazılabilir)": "Valore non inserito: angolo della serie (0 è ammesso)",
+  "Değer girilmedi: {alanlar}": "Valore non inserito: {alanlar}",
+  "Eksik ölçüm": "Misura incompleta",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "VERIFICA NON ESEGUITA — inserire i valori nei campi vuoti (0 è ammesso)",
+  "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "Nessun oggetto della selezione è misurabile in questo modo: nessuna riga aggiunta",
+  "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "Perdita di potenza totale non inserita: inserire P [W] (0 è ammesso)",
+  "Yine de yaz": "Scrivi comunque",
+  "denetlenen öğe yok": "nessun elemento verificato",
+  "genişlik": "larghezza",
+  "{alan}: değer girin (boş bırakılan sınır \"sınırsız\" sayılmaz)": "{alan}: inserire un valore (un limite vuoto non significa \"illimitato\")",
+  "Özel kâğıt ölçüsü girilmedi ya da sınır dışında: {alanlar} ({min}–{max} mm)": "Formato carta personalizzato non inserito o fuori dai limiti: {alanlar} ({min}–{max} mm)",
+  "{n} ek kayıp satırında güç ya da adet girilmedi: kayıp yalnız alt sınır": {
+    "one": "potenza o quantità non inserita in {n} riga di perdite aggiuntive: la perdita è solo un limite inferiore",
+    "other": "potenza o quantità non inserita in {n} righe di perdite aggiuntive: la perdita è solo un limite inferiore"
+  },
+  "{n} nesne ölçülemedi ya da çizimde bulunamadı; toplama girmedi. Miktar yine de {qty} olarak yazılsın mı?": {
+    "one": "{n} oggetto non è stato misurato o non è stato trovato nel disegno e non è incluso nel totale. Scrivere comunque la quantità {qty}?",
+    "other": "{n} oggetti non sono stati misurati o non sono stati trovati nel disegno e non sono inclusi nel totale. Scrivere comunque la quantità {qty}?"
+  },
+  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+    "one": "{n} quota non verificata: lo standard non definisce uno stile di quota",
+    "other": "{n} quote non verificate: lo standard non definisce uno stile di quota"
+  }
+}

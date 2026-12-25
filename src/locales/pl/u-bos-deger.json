@@ -1,0 +1,34 @@
+{
+  "Alan boş bırakılamaz: değer girin (0 yazılabilir). Eski değer korundu.": "Pole nie może być puste: wprowadź wartość (0 jest dozwolone). Zachowano poprzednią wartość.",
+  "Başlangıç numarasını girin (0 yazılabilir)": "Wprowadź numer początkowy (0 jest dozwolone)",
+  "Bu satırın nesneleri çizimde bulunamadı ya da ölçülemiyor — miktar değiştirilmedi": "Obiektów tego wiersza nie znaleziono na rysunku lub nie można ich zmierzyć — ilość nie została zmieniona",
+  "Değer girilmedi: dizi açısı (0 yazılabilir)": "Nie podano wartości: kąt szyku (0 jest dozwolone)",
+  "Değer girilmedi: {alanlar}": "Nie podano wartości: {alanlar}",
+  "Eksik ölçüm": "Niepełny pomiar",
+  "KONTROL EDİLEMEDİ — boş alanlara değer girin (0 yazılabilir)": "NIE MOŻNA BYŁO SPRAWDZIĆ — wprowadź wartości w pustych polach (0 jest dozwolone)",
+  "Seçimde bu ölçüm türüyle ölçülebilen nesne yok — satır eklenmedi": "Żadnego obiektu z wyboru nie można zmierzyć w ten sposób — nie dodano wiersza",
+  "Toplam güç kaybı girilmedi: P [W] değerini girin (0 yazılabilir)": "Nie podano całkowitych strat mocy: wprowadź P [W] (0 jest dozwolone)",
+  "Yine de yaz": "Zapisz mimo to",
+  "denetlenen öğe yok": "nie sprawdzono żadnego elementu",
+  "genişlik": "szerokość",
+  "{alan}: değer girin (boş bırakılan sınır \"sınırsız\" sayılmaz)": "{alan}: wprowadź wartość (pusty limit nie oznacza „bez limitu”)",
+  "Özel kâğıt ölçüsü girilmedi ya da sınır dışında: {alanlar} ({min}–{max} mm)": "Nie podano niestandardowego rozmiaru papieru lub jest poza zakresem: {alanlar} ({min}–{max} mm)",
+  "{n} ek kayıp satırında güç ya da adet girilmedi: kayıp yalnız alt sınır": {
+    "one": "nie podano mocy lub liczby sztuk w {n} dodatkowym wierszu strat: straty są tylko dolną granicą",
+    "few": "nie podano mocy lub liczby sztuk w {n} dodatkowych wierszach strat: straty są tylko dolną granicą",
+    "many": "nie podano mocy lub liczby sztuk w {n} dodatkowych wierszach strat: straty są tylko dolną granicą",
+    "other": "nie podano mocy lub liczby sztuk w {n} dodatkowych wierszach strat: straty są tylko dolną granicą"
+  },
+  "{n} nesne ölçülemedi ya da çizimde bulunamadı; toplama girmedi. Miktar yine de {qty} olarak yazılsın mı?": {
+    "one": "Nie udało się zmierzyć lub znaleźć na rysunku {n} obiektu; nie uwzględniono go w sumie. Czy mimo to zapisać ilość {qty}?",
+    "few": "Nie udało się zmierzyć lub znaleźć na rysunku {n} obiektów; nie uwzględniono ich w sumie. Czy mimo to zapisać ilość {qty}?",
+    "many": "Nie udało się zmierzyć lub znaleźć na rysunku {n} obiektów; nie uwzględniono ich w sumie. Czy mimo to zapisać ilość {qty}?",
+    "other": "Nie udało się zmierzyć lub znaleźć na rysunku {n} obiektów; nie uwzględniono ich w sumie. Czy mimo to zapisać ilość {qty}?"
+  },
+  "{n} ölçü denetlenemedi: standartta ölçü stili tanımı yok": {
+    "one": "nie sprawdzono {n} wymiaru: standard nie definiuje stylu wymiarowania",
+    "few": "nie sprawdzono {n} wymiarów: standard nie definiuje stylu wymiarowania",
+    "many": "nie sprawdzono {n} wymiarów: standard nie definiuje stylu wymiarowania",
+    "other": "nie sprawdzono {n} wymiaru: standard nie definiuje stylu wymiarowania"
+  }
+}
