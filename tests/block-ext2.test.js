@@ -194,3 +194,14 @@ test('WBLOCK: SAVEFORMAT 2018 iken 3B katı yazılınca uyarır; 2010 biçiminde
     }
   } finally { setSysvar('SAVEFORMAT', 'DXF2004'); }
 });
+
+test('WBLOCK penceresi, "Çizimden sil": dosyaya yazılmayan pafta penceresi paftada kalır', async () => {
+  const { restoreErased } = await import('../src/oops.js');
+  const d = new CadDocument(); d.loadNative(native(), 'a.vcad'); d.layouts = [{ name: 'P1', viewports: [], entities: [] }];
+  const pd = d.paperDoc(d.layouts[0]), [vp, ln] = pd.addEntities('p', [{ type: 'VIEWPORT', layer: '0', center: { x: 5, y: 5, z: 0 }, width: 10, height: 10 }, line(0, 0, 1, 0)]);
+  const { ed } = host(d, pd, (f) => { find(f, (x) => x.tag === 'label' && text(x).endsWith('Çizimden sil'))[0].kids[0].attrs.onchange(); button(f, 'Kaydet…').attrs.onclick(); }), saved = [];
+  getHost().saveBlob = async (n, data) => { saved.push(data); return n; };
+  ed.sel = new Set([vp, ln]); registry.actions.wblock(ed); await new Promise((r) => setTimeout(r, 50));
+  assert.equal(saved.length, 1); assert.ok(pd.items.has(vp), 'pencere silinmez'); assert.ok(!pd.items.has(ln));
+  assert.deepEqual(restoreErased(pd).ids, [ln]);
+});
