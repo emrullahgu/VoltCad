@@ -110,6 +110,7 @@ Room { id, name, ring (CCW, m), zF, H, wp, susp, MF, rho {ceil, wall, floor}, wa
 
 ## Sınırlar
 
+- Oda sınırındaki yaylar en çok 10°'lik düz duvarlara bölünür; 10° ve altındaki yay tek duvardır (duvar numaraları ve açıklık bağları buna göredir). Alan farkı %1'i aşarsa oda uyarı verir: yay üstüne ara köşe ekleyin.
 - Duvarlar düşey ve kalınlıksızdır (iç yüz); eğik tavan, kiriş, asma tavan boşluğu modellenmez.
 - Açıklık tek duvarda kalır (köşeden dönen pencere iki açıklık olarak girilmelidir).
 - Engeller düşey prizmadır; üst üste binen engellerin döşeme izleri çift çıkarılabilir (yama alanı sıfırın altına inmez).

@@ -19,6 +19,7 @@ import {
   utilisationFactor, lumenFromRoom, pointInRing, cleanRingInfo, ringCentroid, signedArea, describeRoom, DEFAULT_RHO, ROOM_DEFAULTS, OPENING_KINDS, OPENING_DEFAULTS,
 } from '../light/room.js';
 import { flattenLoop, sanitizeSurfDef } from '../light/calcsurf.js';
+import { loopArea } from '../region.js';
 import { findBoundary } from '../boundary.js';
 import { linePath } from '../editor.js';
 import { _internal as LC } from './lightcalc.js';
@@ -130,6 +131,8 @@ export function collectRooms(doc, k = toMeter(), { tol = +store().params.tol || 
     if (!r.ring) { out.push({ id: r.id, e: r.e, room: null, warnings: [t('Oda sınırı geçersiz: {err}', { err: r.err })] }); continue; }
     try {
       const { room, warnings } = buildRoom({ ring: r.ring, cw: r.cw, def: r.def, id: r.e.uid ?? r.id, openings: r.ops.map((o) => ({ wall: o.wall, offset: o.offset, w: o.w, def: o.def, src: o.src })), obstacles: r.obs, tol });
+      const A = Math.abs(loopArea(vertsOf(r.e))) * k * k; // yaylı sınırın gerçek alanı; duvarlar düzdür (duvar numarası ve açıklık bağları kirişe göredir)
+      if (Math.abs(A - r.area) > 0.01 * A) warnings.unshift(t('Yaylı duvar kirişle alındı: hesaplanan oda alanı {a} m², yaylı sınırın alanı {b} m². Yay üstüne ara köşe ekleyin.', { a: fmtNum(r.area, 2), b: fmtNum(A, 2) }));
       out.push({ id: r.id, e: r.e, room, warnings });
     } catch (err) { out.push({ id: r.id, e: r.e, room: null, warnings: [err.message] }); }
   }

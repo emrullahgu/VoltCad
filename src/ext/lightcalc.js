@@ -99,7 +99,7 @@ function geomOf(e) {
   if (e.flag & 1) return { loops: [v] };
   return { line: v.length >= 2 ? [[v[0].x, v[0].y], [v[1].x, v[1].y]] : null };
 }
-const ringAreaOf = (e) => Math.abs(flatArea(flattenLoop(vertsOf(e))));
+const ringAreaOf = (e) => Math.abs(flatArea(flattenLoop(vertsOf(e), undefined, { dev: true })));
 const lumIn = (doc) => doc.items;
 const isLumSymbol = (name) => symbolInfo(name)?.cat === 'aydinlatma';
 function hasLumSymbol(blocks, name, depth = 0, seen = new Set()) {
