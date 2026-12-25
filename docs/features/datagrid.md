@@ -32,7 +32,7 @@ Nesne düzenlemeleri mevcut `getApi().applyOps` üzerinden yapılır.
 | `ATTOUT` | `OZNDISA` | Blok özniteliklerini dışa aktarır (seçim varsa yalnız seçim): XLSX ya da sekmeli metin |
 | `ATTIN` | `OZNICE` | Düzenlenmiş tabloyu içe aktarır: özet → "Uygula" (tek adım) ya da "Izgarada incele" |
 
-Araçlar menüsünde "Veri tablosu…" ve "Öznitelikleri içe aktar…", Dışa aktar menüsünde "Blok öznitelikleri (XLSX / TXT)".
+Menüde: Veri tablosu **Ekle** ve **Araçlar → Sayım ve veri** altında, "Öznitelikleri içe aktar" **Dosya → İçe aktar** altında, "Blok öznitelikleri (XLSX / TXT)" **Dosya → Dışa aktar** altındadır.
 
 ## Kaynaklar
 
@@ -133,8 +133,8 @@ sütunları — Dalga 3 formül katmanı, `docs/features/formula.md`). Düzenlen
 - Nesne kaynağı etkin alanı (model ya da açık pafta) gösterir; pano devreleri ve katalog proje düzeyindedir.
 - Tür alanları ilk nesnenin Hızlı Özellikler alan listesinden gelir; biçimli MTEXT metni salt okunurdur (`qprops` kuralı).
 - Eksik öznitelik oluşturulmaz; blok tanımı / ATTDEF değiştirilmez. Nesne ekleme / silme ızgaradan yapılmaz.
-- Formül hücreleri yazılmaz; XLSX okumada formülün son hesaplanan değeri okunur (`readXlsx`). Uygulama içi formüllü
-  ızgara Dalga 3 işidir (§6.1).
+- Hücreye `=` ile yazılan formüller ve hesap sütunları XLSX'e formül olarak yazılır ([formula](formula.md)). XLSX okumada
+  formülün son hesaplanan değeri okunur (`readXlsx`).
 - Pano devresi değişikliği sonrası pano sekmesi kendiliğinden yeniden çizilmeyebilir (sekme değiştirince güncellenir).
 - Sanal kaydırma sabit satır yüksekliği varsayar; çok satırlı metin tek satırda gösterilir (düzenleyici tek satır).
 - Örnek ve test verileri kurgusaldır; üretici kataloğu / fiyat verisi dağıtılmaz.
