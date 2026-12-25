@@ -117,11 +117,11 @@ export function takeSnapshot(doc) {
   const undo = []; // yazıcı gibi: geçici kayıtlar (boşaltılmış dış referansın katmanları) kaynağa ait sayılsın
   try { for (const fn of doc ? EXT.dxfPrepares || [] : []) undo.push(fn(doc)); return snapshotOf(doc); } finally { while (undo.length) undo.pop()?.(); }
 }
-/** LIMITS: '' = model, öteki anahtarlar kaynaktaki pafta adı → [x0, y0, x1, y1] (geçersiz sınır alınmaz) */
+/** LIMITS: '' = model, öteki anahtarlar pafta adı → [x0, y0, x1, y1] (geçersiz sınır alınmaz) */
 function limitState(doc) {
   const out = new Map(), m = drawingLimits(doc);
   if (m) out.set('', m);
-  for (const L of doc?.layouts || []) { const v = [L?.min?.x, L?.min?.y, L?.max?.x, L?.max?.y].map(Number); if (L?._srcLay && (!out.has(up(L._srcLay)) || up(L.name) === up(L._srcLay)) && v.every(Number.isFinite) && v[2] > v[0] && v[3] > v[1]) out.set(up(L._srcLay), v); }
+  for (const L of doc?.layouts || []) { const v = [L?.min?.x, L?.min?.y, L?.max?.x, L?.max?.y].map(Number); if (L?.name && v.every(Number.isFinite) && v[2] > v[0] && v[3] > v[1]) out.set(up(L.name), v); }
   return out;
 }
 function snapshotOf(doc) {
@@ -927,18 +927,19 @@ function patchCore(doc, P, ctx) {
   {
     const cur = limitState(doc);
     const patchLim = (si, v) => {
-      const r = S.recs[si], at = {}; let on = false;
-      for (let k = r.s + 1; k < r.e; k++) { const c = S.code[k]; if (c === 100) on = S.vl[k].trim() === 'AcDbLayout'; else if (c >= 1000) break; else if (on && (c === 10 || c === 20 || c === 11 || c === 21)) at[c] ??= k; }
-      for (const [c, x] of [[10, v[0]], [20, v[1]], [11, v[2]], [21, v[3]]]) if (at[c] != null) pe.set(at[c], { to: at[c] + 1, pairs: [[S.cl[at[c]], fmtNum(x)]] });
+      const r = S.recs[si], at = {}, miss = []; let on = false, a0 = -1;
+      for (let k = r.s + 1; k < r.e; k++) { const c = S.code[k]; if (c === 100) { on = S.vl[k].trim() === 'AcDbLayout'; if (on) a0 = k; } else if (c >= 1000) break; else if (on && (c === 1 || c === 70 || c === 71)) a0 = k; else if (on && (c === 10 || c === 20 || c === 11 || c === 21)) at[c] ??= k; }
+      for (const [c, x] of [[10, v[0]], [20, v[1]], [11, v[2]], [21, v[3]]]) if (at[c] != null) pe.set(at[c], { to: at[c] + 1, pairs: [[S.cl[at[c]], fmtNum(x)]] }); else miss.push([c, fmtNum(x)]);
+      if (miss.length && a0 >= 0) { const ed = pe.get(a0); if (ed) ed.pairs.push(...miss); else pe.set(a0, { to: a0 + 1, pairs: [[S.cl[a0], S.vl[a0]], ...miss] }); } // kaynakta olmayan sınır grupları
       stats.pages++;
     };
-    const diff = (k) => { const a = snap.lims?.get(k), b = cur.get(k); return snap.lims && b && String(a) !== String(b) ? b : null; };
+    const diff = (k, was = k) => { const a = snap.lims?.get(was), b = cur.get(k); return snap.lims && b && String(a) !== String(b) ? b : null; };
     const active = sTab.get('BLOCK_RECORD')?.byName.get('*PAPER_SPACE'), aH = active != null ? S.recs[active].h : null;
     for (const [nu, sl] of sLay) {
-      const v = diff(nu === 'MODEL' ? '' : nu);
-      if (!v) continue;
-      patchLim(sl.rec, v);
-      if (nu !== 'MODEL' && aH && sl.br === aH) { limHdr.set('$PLIMMIN', v.slice(0, 2)); limHdr.set('$PLIMMAX', v.slice(2)); }
+      const v = nu === 'MODEL' ? diff('') : diff(nu, LP?.ren.get(nu) ?? nu); // yeniden adlandırılan pafta eski adıyla karşılaştırılır
+      if (v) patchLim(sl.rec, v);
+      const h = nu !== 'MODEL' && brName.get(sl.br) === '*PAPER_SPACE' && (v || (aH !== sl.br && cur.get(nu))); // etkin pafta silindiyse başlık yerine geçeni izler
+      if (h) { limHdr.set('$PLIMMIN', h.slice(0, 2)); limHdr.set('$PLIMMAX', h.slice(2)); }
     }
     const m = diff('');
     if (m) { limHdr.set('$LIMMIN', m.slice(0, 2)); limHdr.set('$LIMMAX', m.slice(2)); if (!sLay.has('MODEL')) stats.pages++; }

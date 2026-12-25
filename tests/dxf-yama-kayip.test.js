@@ -6,6 +6,7 @@ import { writeDxf2004 } from '../src/dxf2004.js';
 import * as PW from '../src/dxf/patchwriter.js';
 import { CadDocument } from '../src/document.js';
 import { noteCurrent } from '../src/props/current.js';
+import { captureState, saveState, getState, exportLas, parseLas } from '../src/layerstates.js';
 import { audit } from './fixtures/uyum3.mjs';
 
 const env = await createEnv();
@@ -52,6 +53,29 @@ test('LIMITS: model ve pafta sınırı yamayla yazılır, başka bayt değişmez
   }
 });
 
+const PAGES = (d) => { d.header.LIMMIN = { x: 0, y: 0 }; d.header.LIMMAX = { x: 420, y: 297 }; d.layouts = [1, 2].map((n) => ({ name: 'P' + n, tab: n, min: { x: 0, y: 0 }, max: { x: 420, y: 297 }, entities: [line()], viewports: [] })); };
+const plim = (t) => /\$PLIMMAX\r?\n\s*10\r?\n([^\r\n]*)/.exec(t)?.[1];
+
+test('LIMITS: yeniden adlandırılan, adları değiş tokuş edilen ve silinen etkin paftanın yerine geçen paftada da yazılır', () => {
+  const src = base(PAGES), read = (t) => open(t).layouts.map((l) => [l.name, l.max.x]);
+  let d = open(src); d.layouts[1].name = 'YENI'; d.layouts[1].max = { x: 800, y: 600 }; assert.deepEqual(read(save(d)), [['P1', 420], ['YENI', 800]]);
+  d = open(src); d.layouts[0].name = 'P2'; d.layouts[1].name = 'P1'; d.layouts[1].max = { x: 800, y: 600 }; assert.deepEqual(read(save(d)), [['P2', 420], ['P1', 800]]);
+  d = open(src); d.layouts[1].name = 'YENI'; assert.deepEqual(read(save(d)), [['P1', 420], ['YENI', 420]]);
+  const wide = base((x) => { PAGES(x); x.layouts[1].max = { x: 800, y: 600 }; });
+  assert.equal(plim(wide), '420.0');
+  d = open(wide); d.layouts.shift(); const t = save(d); assert.deepEqual(read(t), [['P2', 800]]); assert.equal(plim(t), '800.0');
+});
+
+test('LIMITS: kaynakta sınır grupları ya da başlık değişkeni yoksa eklenir; değişiklik yoksa dosya aynen kalır', () => {
+  const src = base(PAGES).replace(/(100\r\nAcDbLayout\r\n[^]*?) 10\r\n[^\r]*\r\n 20\r\n[^\r]*\r\n 11\r\n[^\r]*\r\n 21\r\n[^\r]*\r\n/g, '$1').replace(/  9\r\n\$P?LIMM(IN|AX)\r\n 10\r\n[^\r]*\r\n 20\r\n[^\r]*\r\n/g, '');
+  assert.equal(save(open(src)), src);
+  const d = open(src); d.header.LIMMIN = { x: 0, y: 0 }; d.header.LIMMAX = { x: 4512345.678, y: 5e6 };
+  for (const L of d.layouts) { L.min = { x: 0, y: 0 }; L.max = { x: 800, y: 600 }; }
+  d.layouts[1].name = 'YENI';
+  const n = open(save(d)); assert.deepEqual([n.header.LIMMAX.x, n.header.LIMMAX.y], [4512345.678, 5e6]);
+  assert.deepEqual(n.layouts.map((l) => [l.name, l.max.x, l.max.y]), [['P1', 800, 600], ['YENI', 800, 600]]);
+});
+
 test('geçerli yazı stili Standard\'a çevrilince yamada ve tam yazımda kalıcıdır; değişmeyen başlık aynen kalır', () => {
   const label = (d) => d.textStyles.set('LABEL', { name: 'Label', font: 'romans.shx', bigFont: '', widthFactor: 1, obliqueAngle: 0, fixedHeight: 0 });
   const mk = (cur) => base((d) => { label(d); d.header.TEXTSTYLE = cur; });
@@ -86,4 +110,15 @@ test('sayısal katman adı: "01" yerine "1" geçerli yapılınca başlığa yaz�
   const cur = (t) => /\$CLAYER\r?\n\s*8\r?\n([^\r\n]*)/.exec(t)[1];
   assert.equal(save(open(src)), src);
   for (const n of ['1', '1.0', '0']) { const d = open(src); noteCurrent(d, 'layer', n); assert.equal(cur(save(d)), n); }
+});
+
+test('katman durumunda siyah katman rengi DXF ve .las gidiş dönüşünde siyah kalır; beyaz beyaz kalır', () => {
+  const src = base((d) => { d.addLayer('S', '#ff0000'); d.addLayer('W', '#ffffff'); });
+  for (const w of [save, full]) {
+    const d = open(src); d.layers.get('S').color = '#000000'; // eskimiş indeks ipucu (aci) kalır
+    const st = saveState(d, captureState(d, 'D1')) || getState(d, 'D1'), col = (s, n) => s.layers.find((l) => l.name === n).color;
+    const n = getState(open(w(d)), 'D1');
+    assert.deepEqual([col(n, 'S'), col(n, 'W')], ['#000000', '#ffffff']);
+    const las = parseLas(exportLas([st]))[0]; assert.deepEqual([col(las, 'S'), col(las, 'W')], ['#000000', '#ffffff']);
+  }
 });
