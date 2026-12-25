@@ -18,12 +18,15 @@ let t = tUI;
 export function inOutLang(fn) { const old = t; t = tOut; try { return fn(); } finally { t = old; } }
 
 const bad = (v) => v !== '' && v != null && !Number.isFinite(+v);
+/** Paralel kablo sayısı kesirli, eksi ya da okunamıyor (boş ve 0: tek kablo). 2,6 → 3 kablo sayılıp Iz′ büyük çıkardı */
+export const wrongCount = (n) => n !== '' && n != null && !(Number.isInteger(+n) && +n >= 0);
 /** Hesabı anlamsız kılan girdi: neden metni ya da null */
 export function rowDataProblem({ pn, row }) {
   const U = row.phase === '3F' ? pn.U : pn.U1;
   if (!lvVolt(U)) return t('pano gerilimi geçersiz');
   if (row.phase !== undefined && !['L1', 'L2', 'L3', '3F'].includes(row.phase)) return t('faz seçilmemiş');
   for (const [k, n] of [['P', 'P'], ['cos', 'cos φ'], ['L', 'L'], ['S', 'S'], ['In', 'In']]) if (bad(row[k])) return t('{alan} sayı değil', { alan: n });
+  if (wrongCount(row.n)) return t('paralel kablo sayısı tam sayı olmalı');
   if (+row.P < 0 || +row.L < 0) return t('eksi güç ya da uzunluk');
   if (row.cos != null && row.cos !== '' && !(+row.cos > 0 && +row.cos <= 1)) return t('cos φ 0 ile 1 arasında olmalı');
   if (row.I != null && !row.busway && !(+row.S > 0)) return t('kesit girilmemiş');

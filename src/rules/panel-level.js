@@ -2,6 +2,7 @@
 // (src/elreport.js) aynı tanımı kullanır. Saf mantık, DOM yok. Belge: docs/features/pano-tutarlilik.md
 // Tali panonun besleme kablosu üst panonun "→" satırında denetlenir; burada yalnız kök panonun beslemesi bakılır.
 import { cableConflicts } from '../cabletext.js';
+import { wrongCount } from './panel-rows.js';
 import { given, posOf, wrong } from '../verdict.js';
 import { buswayXKnown } from '../net/busway.js';
 
@@ -9,6 +10,7 @@ import { buswayXKnown } from '../net/busway.js';
 export const feedDropKnown = (pn) => (pn.feeder?.busway ? buswayXKnown(pn.feeder.busway) : given(pn.feeder?.L) && +pn.feeder.L >= 0 && posOf(pn.feeder?.S) != null && !wrong(pn.x));
 
 export const PANEL_LEVEL = {
+  'PNL.PDATA': { severity: 'unchecked', clause: 'IEC 60364-4-43 433.1' },
   'PNL.MAIN': { severity: 'error', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
   'PNL.MAINCB': { severity: 'warning', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
   'PNL.NOMAIN': { severity: 'error', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
@@ -21,6 +23,21 @@ export const PANEL_LEVEL = {
   'PNL.ICNUNK': { severity: 'unchecked', clause: 'IEC 60364-4-43 434.5.1' },
   'PNL.SUMUNK': { severity: 'unchecked', clause: 'IEC 60364-5-52 525' },
 };
+
+/**
+ * Hesabın sessizce varsayılanla (ks = 1, otomatik ana şalter, besleme şeklinin sınırı, yuvarlanmış kablo sayısı) değiştirdiği
+ * geçersiz pano değerleri: "ks = -0,5; n = 2,6" ya da ''. Boş alan varsayılan demektir. U, Ze, x′, Ik3, sıcaklık, gruplama ve
+ * besleme L / S kendi "denetlenemedi" kurallarında yazılır.
+ */
+export function panelDataProblem(pn, root = true, demand = false) {
+  const f = pn.feeder || {}, out = [];
+  const chk = (v, name, bad) => { if (v !== '' && v != null && bad(v)) out.push(`${name} = ${String(v).replace('.', ',')}`); };
+  if (!demand) chk(pn.ks, 'ks', (v) => posOf(v) == null);
+  chk(pn.mainIn, 'In', wrong);
+  for (const [k, n] of [['limitLight', '%e (1)'], ['limitSocket', '%e (2)'], ['limitMotor', '%e (3)'], ['limit', '%e'], ['limitTotal', 'Σ%e']]) chk(pn[k], n, wrong);
+  if (root) chk(f.n, 'n', wrongCount); // tali panonun beslemesi üst panonun "→" satırında denetlenir
+  return out.join('; ');
+}
 
 /** kA olarak girilen alanda bu değerin üstü A ile karıştırılmış sayılır (AG panoda 200 kA üstü Icn / Ik3 yoktur) */
 const KA_MAX = 200;
@@ -70,6 +87,8 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   const out = [], f = pn.feeder || {};
   const Id = Math.max(res.It || 0, res.Imax || 0), Ineed = Math.max(Id, res.IbMax?.I || 0);
   const root = !pn.parent || res.rootFeed !== false;
+  const veri = panelDataProblem(pn, root, !!res.demand);
+  if (veri) out.push({ code: 'PNL.PDATA', text: t('Geçersiz pano değeri, sonuç denetlenemedi: {liste}', { liste: veri }) });
   if (Id > 0 && !res.main) out.push({ code: 'PNL.NOMAIN', text: t('Ana şalter seçilemedi: talep akımı {I} A için uygun anma akımı yok', { I: nf(Ineed, 0) }) });
   if (res.warnMain) out.push({ code: 'PNL.MAIN', text: res.warnMainBy === 'circuit' ? mainCircuitText(res, nf, t) : t('Ana şalter {main} A < talep akımı {I} A (en yüklü faz)', { main: res.main, I: nf(Id, 1) }) });
   if (res.warnMainCb) out.push({ code: 'PNL.MAINCB', text: mainCbText(res, t) });
