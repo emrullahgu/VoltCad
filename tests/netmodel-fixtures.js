@@ -6,7 +6,7 @@
 import { newPanel } from '../src/panel.js';
 
 export function panel(name, parent, circuits) {
-  const p = newPanel();
+  const p = newPanel(); p.feeder.L = 30; // yeni panoda besleme boyu boştur
   p.name = name; if (parent) p.parent = parent;
   p.circuits = circuits.map(([no, P, phase = 'L1']) => ({ no, desc: `Devre ${no}`, kind: 'priz', phase, P, cos: 0.9, L: 20, cable: 'NYM 3x2,5', S: 2.5, curve: 'B', In: 16, rcd: true, rcdIdn: 30 }));
   return p;

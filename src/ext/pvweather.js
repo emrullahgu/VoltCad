@@ -8,7 +8,7 @@ import { registerCommand, registerAction, registerMenuItem, registerFileImporter
 import { parseWeather, weatherSummary, packWeather, unpackWeather } from '../pv/weather.js';
 import { parseHorizon, manualHorizon, packHorizon, unpackHorizon, skyViewFactor } from '../pv/horizon.js';
 import { poaSeries } from '../pv/transpose.js';
-import { t } from '../i18n.js';
+import { t, fmtNum } from '../i18n.js';
 import { todayIso } from '../i18nout.js';
 
 const KEY = 'pvweather';
@@ -55,7 +55,7 @@ export const storeSize = (s = pvwStore()) => s.sets.reduce((a, x) => a + setSize
 export function storageWarning(s = pvwStore()) {
   const tot = storeSize(s);
   if (tot <= PVW_STORE_BUDGET) return null;
-  return t('İklim serileri projede {v} M karakter yer kaplıyor ({n} veri; sınır {v2} M). Tarayıcı otomatik kaydı başarısız olabilir — kullanılmayan verileri silin.', { v: (tot / 1e6).toFixed(1), n: s.sets.length, v2: (PVW_STORE_BUDGET / 1e6).toFixed(1) });
+  return t('İklim serileri projede {v} M karakter yer kaplıyor ({n} veri; sınır {v2} M). Tarayıcı otomatik kaydı başarısız olabilir — kullanılmayan verileri silin.', { v: fmtNum(tot / 1e6, 1), n: s.sets.length, v2: fmtNum(PVW_STORE_BUDGET / 1e6, 1) });
 }
 /** Aynı dosyanın yeniden yüklenmesini tanımak için parmak izi */
 const fingerprint = (d) => (d ? [d.source, d.meta?.file || '', d.meta?.name || '', d.n, d.stepMin, d.t0].join('|') : '');

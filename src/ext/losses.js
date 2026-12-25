@@ -76,7 +76,7 @@ export function genLoadsFromPanels(list) {
   for (const pn of list) {
     let other = 0, cosW = 0;
     for (const c of pn.circuits || []) {
-      if (kindOf(c) === 'motor') out.push({ name: `${pn.name}/${c.no} ${c.desc || ''}`.trim(), kW: +c.P || 0, cos: +c.cos || 0.85, eta: +c.eta || 0.9, motor: true, kst: +c.kst || 7, start: 'DOL' });
+      if (kindOf(c) === 'motor') out.push({ name: `${pn.name}/${c.no} ${c.desc || ''}`.trim(), kW: +c.P || 0, cos: +c.cos || '', eta: +c.eta || '', motor: true, kst: +c.kst || '', start: 'DOL' });
       else { other += +c.P || 0; cosW += (+c.P || 0) * (+c.cos || 1); }
     }
     if (other > 0) out.push({ name: tOut('{name} diğer yükler (ks = {ks})', { name: pn.name, ks: pn.ks ?? 1 }), kW: +(other * (+pn.ks > 0 ? +pn.ks : 1)).toFixed(3), cos: +(cosW / other).toFixed(3), motor: false });

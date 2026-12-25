@@ -12,7 +12,7 @@ export function sourceView(items) {
   const m = new Map(items.map((it) => [it.id, it]));
   return {
     items: m,
-    query: (x0, y0, x1, y1) => { const r = []; for (const it of m.values()) if (hits(it.bbox, x0, y0, x1, y1)) r.push(it.id); return r; },
+    query: (x0, y0, x1, y1) => { const r = []; for (const it of m.values()) if (it.inf || hits(it.bbox, x0, y0, x1, y1)) r.push(it.id); return r; },
     isVisible: () => true,
     primVisible: () => true,
     extents: () => { let b = null; for (const it of m.values()) b = join(b, it.bbox); return b; },

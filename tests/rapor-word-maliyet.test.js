@@ -10,7 +10,7 @@ import { pctOut, srcOut, toOut } from '../src/i18nout.js';
 import { DocxDoc, png } from '../src/docx.js';
 import { emf } from '../src/emf.js';
 import { electricalReport } from '../src/elreport.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { costQuantities, computeCost, normalizeState, defaultState, costCsv, rowKey } from '../src/boqcost.js';
 import { costDocument, costSheets, costXlsx } from '../src/costreport.js';
 import { checkFormulas } from '../src/progress/xlsxf.js';
@@ -45,8 +45,8 @@ function openDocx(bytes) {
   return { z, raw, doc, els, text: els(doc, 'w:t').map((x) => x.textContent).join('\n') };
 }
 const panels = () => {
-  const a = newPanel(); a.name = 'ADP'; a.Ze = 0.2; a.Ik3 = 8; a.Icn = 6; a.feeder = { cable: 'NYY 3x240+120', L: 20, S: 240, mat: 'Cu' };
-  const b = newPanel(); b.name = 'TP-1'; b.parent = 'ADP'; b.feeder = { cable: 'NYY 5x10', L: 30, S: 10, mat: 'Cu' }; b.circuits[1].In = 32;
+  const a = examplePanel(); a.name = 'ADP'; a.Ze = 0.2; a.Ik3 = 8; a.Icn = 6; a.feeder = { cable: 'NYY 3x240+120', L: 20, S: 240, mat: 'Cu' };
+  const b = examplePanel(); b.name = 'TP-1'; b.parent = 'ADP'; b.feeder = { cable: 'NYY 5x10', L: 30, S: 10, mat: 'Cu' }; b.circuits[1].In = 32;
   return [a, b];
 };
 const priceState = (rows) => {

@@ -117,7 +117,7 @@ export function makeVisibilityBlock(doc, name, states) {
     for (const e of b.entities || []) {
       const c = structuredClone(e);
       // taban noktasını ortak orijine kaydır
-      for (const k of ['startPoint', 'endPoint', 'center', 'insertionPoint', 'position', 'corner1', 'corner2', 'corner3', 'corner4']) if (c[k]) { c[k].x -= bp.x; c[k].y -= bp.y; }
+      for (const k of ['startPoint', 'endPoint', 'center', 'insertionPoint', 'position', 'corner1', 'corner2', 'corner3', 'corner4', 'firstPoint']) if (c[k]) { c[k].x -= bp.x; c[k].y -= bp.y; }
       if (c.vertices) for (const v of c.vertices) { v.x -= bp.x; v.y -= bp.y; }
       idx.push(entities.length); entities.push(c);
     }
@@ -250,6 +250,9 @@ SCHEM_SYMBOLS.push(...SCHEM_SYMBOLS_D3B);
 export const SCHEM_AUX_SYMBOLS = [
   { name: 'VC_KORUMA_TETIK', label: N_('Koruma açtırma elemanı (termik / manyetik)'), cat: 'sema', fn: 'trip', cls: 'FC',
     ents: [rect(-0.25, -0.3, 0.25, 0.3), text('I>', 0, 0.13, 0.15), poly([[-0.15, -0.21], [-0.15, -0.09], [-0.05, -0.09], [-0.05, -0.21], [0.05, -0.21], [0.05, -0.09], [0.15, -0.09], [0.15, -0.21]], false)],
+    pins: [] },
+  { name: 'VC_KAK_TETIK', label: N_('Kaçak akım açtırma elemanı (IΔ)'), cat: 'sema', fn: 'trip', cls: 'FB',
+    ents: [rect(-0.25, -0.3, 0.25, 0.3), text('IΔ', 0, 0.08, 0.2), line(-0.15, -0.15, 0.15, -0.15)],
     pins: [] },
 ];
 SYMBOLS.push(...SCHEM_SYMBOLS_D3B, ...SCHEM_AUX_SYMBOLS);

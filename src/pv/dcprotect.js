@@ -72,7 +72,7 @@ export function stringProtection(o = {}) {
   const UnReq = numv(o.vocMax) ?? 0;
   const Un = numv(o.Un);
   const checks = [];
-  if (rev.required === true && !provided) checks.push({ code: 'PVE.FUSE.NEED', ok: false, severity: 'warning', value: rev.Irev, limit: rev.limit, unit: 'A', clause: PROT_REFS.ocpr });
+  if (rev.required === true && !provided) checks.push({ code: 'PVE.FUSE.NEED', ok: false, severity: 'error', value: rev.Irev, limit: rev.limit, unit: 'A', clause: PROT_REFS.ocpr });
   if (rev.required == null && np > 1) checks.push({ code: 'PVE.FUSE.NEED', ok: null, severity: 'unchecked', value: rev.Irev, limit: null, unit: 'A', clause: PROT_REFS.ocpr });
   if (provided) {
     if (In == null) checks.push({ code: 'PVE.FUSE.WIN', ok: false, severity: 'error', value: null, limit: win.max, unit: 'A', clause: PROT_REFS.fuse });
@@ -80,7 +80,8 @@ export function stringProtection(o = {}) {
       const inWin = In > win.lo + EPS && In < win.hi - EPS && (win.ocpr == null || In <= win.ocpr + EPS);
       checks.push({ code: 'PVE.FUSE.WIN', ok: inWin, severity: 'error', value: In, limit: win.max, unit: 'A', clause: PROT_REFS.fuse });
     }
-    if (Un != null) checks.push({ code: 'PVE.FUSE.UN', ok: Un >= UnReq - EPS, severity: 'error', value: Un, limit: UnReq, unit: 'V', clause: PROT_REFS.fuse });
+    // girilmemiş anma gerilimi denetlenmiş sayılmaz (gereken değer UnReq olarak yazılır)
+    checks.push({ code: 'PVE.FUSE.UN', ok: Un == null ? null : Un >= UnReq - EPS, severity: Un == null ? 'unchecked' : 'error', value: Un, limit: UnReq, unit: 'V', clause: PROT_REFS.fuse });
   }
   return { required: rev.required, provided, rev, win, In, Un, UnReq, poles, count: provided ? nFused * poles : 0, checks, mode };
 }
@@ -100,7 +101,7 @@ export function subArrayProtection(o = {}) {
   const provided = nSub > 1 && (mode === 'yes' || (mode === 'auto' && required === true));
   const In = provided ? (numv(o.In) ?? options[0] ?? null) : null;
   const checks = [];
-  if (required === true && !provided) checks.push({ code: 'PVE.SUB.NEED', ok: false, severity: 'warning', value: Irev, limit: IzC, unit: 'A', clause: PROT_REFS.sub });
+  if (required === true && !provided) checks.push({ code: 'PVE.SUB.NEED', ok: false, severity: 'error', value: Irev, limit: IzC, unit: 'A', clause: PROT_REFS.sub });
   if (provided) checks.push({ code: 'PVE.SUB.WIN', ok: In != null && In >= lo - EPS && In <= hi + EPS, severity: 'error', value: In, limit: hi, unit: 'A', clause: PROT_REFS.sub });
   if (nSub > 2) checks.push({ code: 'PVE.SUB.INFO', ok: provided ? true : null, severity: 'info', value: nSub, limit: 2, unit: '', clause: PROT_REFS.sub });
   return { nSub, required, provided, Irev, lo, hi, options, In, checks, mode };

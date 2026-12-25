@@ -15,7 +15,7 @@
 // Bu yaklaşım yaygın mühendislik pratiğidir; bir standart maddesine dayanmaz (bağlayıcı bir eşik yoktur — proje kararı).
 import { sunFromSolarTime, sunPosition, declinationOn, winterSolstice } from './sun.js';
 
-import { t } from '../i18n.js';
+import { t, fmtNum } from '../i18n.js';
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
 const fin = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
 const angDiff = (a, b) => (((a - b) % 360) + 540) % 360 - 180;
@@ -91,8 +91,10 @@ export function shadingPitch(p = {}) {
   const step = Math.max(1, fin(p.stepMin) ?? 5) / 60;
   const samples = [];
   let worst = null, below = 0, behind = 0;
-  for (let hr = from; hr <= to + 1e-9; hr += step) {
-    const h = Math.min(hr, to);
+  // bitiş anı her zaman örneklenir (aralık adımın tam katı olmasa da; en kötü an çoğu kez uçtadır)
+  const nStep = Math.ceil((to - from) / step - 1e-6);
+  for (let k = 0; k <= nStep; k++) {
+    const h = k === nStep ? to : from + k * step;
     let s;
     if (time === 'solar') s = sunFromSolarTime(lat, decl, h);
     else {
@@ -104,14 +106,13 @@ export function shadingPitch(p = {}) {
     if (d == null) { below++; continue; }
     if (Math.cos(angDiff(s.azimuth, az) * D2R) <= 1e-9) behind++;
     if (!worst || d > worst.pitch) worst = { hour: h, elevation: s.elevation, azimuth: s.azimuth, profile: profileAngle(s.elevation, s.azimuth, az), pitch: d };
-    if (h >= to) break;
   }
   if (!worst) return { ok: false, errors: [t('Seçilen saatlerde güneş ufkun altında — saat aralığını daraltın')], notes, pitch: null, gcr: null, limitAngle: null, samples, worst: null, declination: decl, date };
   if (below) notes.push(t('{below} örnekte güneş ufkun altında (bu anlar ölçüt dışında bırakıldı)', { below }));
   const above = samples.length - below;
   const sunBehind = above > 0 && behind === above;
-  if (sunBehind) notes.push(t('Ölçüt saatlerinin tümünde güneş dizinin arkasında (dizi azimutu {az}°, enlem {lat}°) — gölge ölçütü yalnız masa izdüşümünü verir; dizi ekvatora bakmıyor olabilir ({v}), azimutu denetleyin', { az: az.toFixed(0), lat: lat.toFixed(1), v: lat < 0 ? t('güney yarıkürede kuzeye, azimut 0°') : t('kuzey yarıkürede güneye, azimut 180°') }));
-  if (worst.elevation < 5) notes.push(t('En kötü anda güneş yükseltisi {elevation}° — çok düşük yükseltide ölçüt sıra adımını aşırı büyütür', { elevation: worst.elevation.toFixed(1) }));
+  if (sunBehind) notes.push(t('Ölçüt saatlerinin tümünde güneş dizinin arkasında (dizi azimutu {az}°, enlem {lat}°) — gölge ölçütü yalnız masa izdüşümünü verir; dizi ekvatora bakmıyor olabilir ({v}), azimutu denetleyin', { az: fmtNum(az, 0), lat: fmtNum(lat, 1), v: lat < 0 ? t('güney yarıkürede kuzeye, azimut 0°') : t('kuzey yarıkürede güneye, azimut 180°') }));
+  if (worst.elevation < 5) notes.push(t('En kötü anda güneş yükseltisi {elevation}° — çok düşük yükseltide ölçüt sıra adımını aşırı büyütür', { elevation: fmtNum(worst.elevation, 1) }));
   const pitch = worst.pitch;
   return { ok: true, errors, notes, pitch, gcr: gcr(L, pitch), limitAngle: limitAngle(L, tilt, pitch), worst, samples, declination: decl, date, time, sunBehind };
 }

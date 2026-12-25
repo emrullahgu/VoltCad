@@ -21,7 +21,7 @@
 // Araç açıklamaları ve şema metinleri modele gider (arayüz dizgisi değildir; cad-read.js ile aynı ilke): t() ile sarılmaz.
 // Kullanıcının da görebileceği uyarı / varsayım metinleri t() ile sarılır.
 import { computePanel, cableName, rowLimits, RATINGS, VD_DEFAULTS, ETA_DEFAULT } from '../../panel.js';
-import { IZ_SECTIONS, insulationOf, hasTable, loopCheck } from '../../ampacity.js';
+import { IZ_SECTIONS, insulationOf, hasTable } from '../../ampacity.js';
 import { validate, formatErrors } from '../schema.js';
 import { sandboxDoc, diffToOps } from './cad-lisp.js';
 import { entityHash } from '../context.js';
@@ -213,7 +213,7 @@ const rowAt = (pn, S) => { const p = structuredClone(pn); p.circuits[0].S = S; r
 function checkOf(r) {
   return {
     S_mm2: +r.S, Iz_table_A: rd(r.Iz, 1), Iz_corrected_A: rd(r.IzC, 1), kt: rd(r.kt, 3), kg: rd(r.kg, 3), In_le_Iz: r.okIz,
-    vd_V: rd(r.dU, 2), vd_pct: rd(r.pct, 3), vd_limit_pct: r.lim, vd_ok: r.pct <= r.lim + 1e-9,
+    vd_V: rd(r.dU, 2), vd_pct: rd(r.pct, 3), vd_limit_pct: r.lim, vd_ok: r.pct == null ? null : r.pct <= r.lim + 1e-9,
     ...(r.loop ? { loop: { Zs_ohm: rd(r.loop.Zs, 4), Ia_A: rd(r.loop.Ia, 1), Ik1min_A: rd(r.loop.Ikmin, 1), mcb_ok: r.loop.ok, rcd_ok: r.loop.okRcd, ok: r.loop.okAny, Lmax_m: rd(r.loop.Lmax, 1) } } : {}),
   };
 }
@@ -244,7 +244,7 @@ export function cableSize(input) {
   const manual = (c.mat !== 'Cu') || !hasTable(ins);
   const r0 = rowAt(pn, c.S);
   if (manual) warnings.push(r0.needIzWhy ? t('Iz tablo dışı: {why} — Iz elle girilmeli (VoltCAD tablosu yalnız bakır PVC/XLPE)', { why: r0.needIzWhy }) : t('Iz tablo dışı — elle girilmeli'));
-  if (r0.kgMissing) warnings.push(t('Gömülü gruplamada katsayı (B.52.18/B.52.19) elle girilmeli; 1 alındı'));
+  if (r0.kgMissing) warnings.push(t('Gömülü gruplamada katsayı (B.52.18/B.52.19) elle girilmeli; kg = 1 ile Iz′ yalnız üst sınırdır, In ≤ Iz′ doğrulanamadı'));
   if (r0.warnIn) warnings.push(t('In ({In} A) < Ib ({Ib} A): koruma yük akımının altında', { In: r0.InUsed, Ib: rd(r0.I, 1) }));
   if (!r0.InUsed) warnings.push(t('Ib ({Ib} A) standart anma akımlarının üstünde', { Ib: rd(r0.I, 1) }));
   if (kind === 'motor') warnings.push(t('MCB motoru aşırı yüke karşı korumaz: termik röle ya da motor koruma şalteri (IEC 60947-4-1) gerekir'));
@@ -254,19 +254,18 @@ export function cableSize(input) {
   if (!manual && Sin == null && r0.InUsed) warnings.push(t('In ≤ Iz′ hiçbir tablo kesitinde sağlanamıyor (yöntem / gruplama koşullarında)'));
   // otomatik kesme: önerilen kesit sağlamıyorsa IZ_SECTIONS'ta sağlayan ilk kesit
   let Sads = null, adsChecked = false;
-  if (pn.Ze !== '' && pn.Ze != null && r0.InUsed) {
+  if (+pn.Ze > 0 && r0.InUsed && +c.L > 0) {
     adsChecked = true;
     sources.push(...srcs('adsTN', 'mcb', 'cmin'));
     if (c.rcd) sources.push(...srcs('adsRcd'));
-    const k = c.mat === 'Al' ? 35 : 56, np = Math.max(1, Math.round(+c.n || 1));
-    for (const S of IZ_SECTIONS) {
-      const lc = loopCheck({ Ze: +pn.Ze, L: c.L, S: S * np, k, curve: c.curve, In: r0.InUsed, U0: pn.U1, rcd: c.rcd ? { IdN: c.rcdIdn } : null });
-      if (lc.okAny) { Sads = S; break; }
-    }
+    // cetvelin kendi denetimi (reaktans ve paralel kablo dahil): öneri ile check_recommended çelişemez
+    for (const S of IZ_SECTIONS) if (rowAt(pn, S).loop?.okAny) { Sads = S; break; }
     if (Sads == null) warnings.push(t('Otomatik kesme 300 mm²\'de de sağlanamıyor: Ze çok büyük ya da hat çok uzun — KAK ya da başka önlem gerekir'));
-  } else assumptions.push(t('Ze verilmedi: otomatik kesme (IEC 60364-4-41) denetlenmedi'));
+  } else assumptions.push(+c.L > 0 ? t('Ze verilmedi ya da 0: otomatik kesme (IEC 60364-4-41) denetlenmedi') : t('Hat boyu 0: gerilim düşümü ve otomatik kesme denetlenmedi'));
   if (Srec != null && Sads != null && Sads > Srec) { warnings.push(t('Otomatik kesme için kesit {from} → {to} mm²\'ye büyütüldü', { from: Srec, to: Sads })); Srec = Sads; }
   const rec = Srec != null ? rowAt(pn, Srec) : null;
+  if (rec?.kgOut) warnings.push(t('Demetteki devre sayısı B.52.17 tablosunun dışında (> 20): In ≤ Iz′ doğrulanamadı'));
+  if (rec?.loop && !rec.loop.okAny) warnings.push(t('Önerilen {S} mm² kesitte otomatik kesme sağlanmıyor', { S: Srec }));
   const out = {
     Ib_A: rd(r0.I, 2), In_A: r0.InUsed ?? null, In_auto_A: r0.sug ?? null, curve: c.curve, P_el_kW: rd(r0.Pel, 3), U_V: U, cos_phi: cos,
     insulation: ins, method: pn.method,
@@ -278,7 +277,7 @@ export function cableSize(input) {
   if (input.S_mm2 != null) {
     const g = checkOf(r0);
     if (g.In_le_Iz === false) warnings.push(t('Verilen {S} mm² kesitte In > Iz′ (aşırı yük koruması sağlanmıyor)', { S: input.S_mm2 }));
-    if (!g.vd_ok) warnings.push(t('Verilen {S} mm² kesitte gerilim düşümü %{pct} > %{lim}', { S: input.S_mm2, pct: rd(g.vd_pct, 2), lim: g.vd_limit_pct }));
+    if (g.vd_ok === false) warnings.push(t('Verilen {S} mm² kesitte gerilim düşümü %{pct} > %{lim}', { S: input.S_mm2, pct: rd(g.vd_pct, 2), lim: g.vd_limit_pct }));
     if (g.loop && !g.loop.ok) warnings.push(t('Verilen {S} mm² kesitte otomatik kesme sağlanmıyor (Zs = {Zs} Ω)', { S: input.S_mm2, Zs: g.loop.Zs_ohm }));
   }
   if (out.S_ads_mm2 === undefined) delete out.S_ads_mm2;

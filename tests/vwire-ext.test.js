@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
 import { registry, setHost } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { normalizeLibredwg } from '../src/normalize.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { listPacks, evaluate } from '../src/rules.js';
@@ -30,7 +30,7 @@ function find(n, pred) {
 
 function setup() {
   const { doc } = makeProject();
-  const project = { list: [newPanel()], cur: 0, source: null };
+  const project = { list: [examplePanel()], cur: 0, source: null };
   const msgs = [], toasts = [], saved = [];
   const ed = {
     doc, tool: null, app: { message: (m, bad) => msgs.push([m, !!bad]) },

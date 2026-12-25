@@ -54,6 +54,9 @@ Her komut tek geri alma adımıdır; model ve paftalar birlikte değişiyorsa ö
 - **Potansiyel:** sinyaller + cihaz içi aktarım + klemens köprüleri.
   - Aktaran türler: klemens, ana kontak, NO / NC / değişken kontak, butonlar. Bobin, lamba, motor aktarmaz (yüktür).
     "Kontaklar aktarır" ayarı kapalıysa yalnız klemensler aktarır.
+  - Yıldız / üçgen ve ileri / geri yol vermede kontaklar farklı fazları tek potansiyel yapmaz: kontaklar arasındaki tel
+    parçası en yakın fazın potansiyelini alır. Faz ile N / PE / DC arasında yüksüz (yalnız kontaklı) yol, tanımlı iki fazı
+    doğrudan bağlayan tek kontak ve telle birleşen fazlar kısa devre bulgusudur.
   - Köprü: aynı klemens dizisinde aynı `KOPRU` değerini taşıyan klemensler (büyük/küçük harf duyarsız).
 - **Ad (sürücü önceliği):** potansiyel tanım noktası ve PE sembolü güçlü addır; kesinti noktası adı zayıf addır (güçlü ad
   yoksa kullanılır). Bir potansiyelde iki farklı güçlü ad → kısa devre bulgusu. Sinyal adı kendi tanımından, yoksa
@@ -73,6 +76,7 @@ kopyalanmadı). Potansiyel / sinyal ayrımı EPLAN'ın genel kavramıdır (araş
 - İç / dış bağlantı: üst uç (sembol ucu 1) iç, alt uç (2) dıştır; yalnız bir tarafa kablo damarı atanmışsa o taraf dıştır.
 - Klemens planı satırı: dizi, no, seviye, tür, köprü, iç bağlantı (aynı sinyaldeki öteki uçlar), dış bağlantı, kablo, damar,
   potansiyel, sayfa, adres.
+- Motor / sürücünün kendi uçları ve PLC kart uçları klemens dizisi sayılmaz.
 - Numaralama: dizideki klemensler sayfa → sütun → konum sırasıyla; "yalnız boşlar" dolu numaraları atlar.
 
 ### Kablo (`src/cables.js`)
@@ -109,11 +113,11 @@ Numara birimi **sinyaldir** (bir sinyalin tüm telleri aynı numarayı taşır).
 | Potansiyel | `{POT}` (adsız: `{N}`) | Adlı potansiyelin tüm sinyalleri adını alır; `{POT}.{n}` ile alt sayaç |
 
 Belirteçler: `{N}` sayaç, `{n}` potansiyel içi alt sayaç, `{POT}` potansiyel adı, `{S}` sayfa no, `{C}` sütun, `{R}` satır.
-"Mevcutları koru": numarası olan sinyaller (elle verilmiş dahil) korunur, yenilere boş numaralar verilir. "Yalnız seçili":
+"Mevcutları koru": numarası olan sinyaller (elle verilmiş dahil) korunur, yenilere boş numaralar verilir; kopyalanan devrenin başka potansiyelde yinelenen numarası yenilenir (özgün tel numarasını korur). "Yalnız seçili":
 seçili tellerin sinyalleri yeniden numaralanır, ötekiler aynen kalır. Fikir: QElectroTech autoNum (biçim belirteçli
 sayaçlar); kod kopyalanmadı. Etiket: `VC-TELNO` katmanında `TEXT`, telin en uzun parçasının ortasında (dikey parçada 90°,
 telin solunda), `_wno` = tel anahtarı; yeniden numaralamada güncellenir / silinir. `{N}` içermeyen biçimde (ör. `{S}.{C}`)
-numara sayaçla değişmez: çakışma aranmaz, aynı numara birden çok sinyale verilir ve önizlemede uyarı gösterilir.
+numara sayaçla değişmez: çakışma aranmaz, aynı numara birden çok sinyale verilir ve önizlemede uyarı gösterilir. Etiket telini izler: taşıma, uzatma, silme, kopyalama ve bölmede aynı geri alma adımında güncellenir (`src/wirelabels.js`).
 
 Tel listesinde (`wires`) kaynak / hedef, telin ucuna doğrudan değen uçlardır; uç başka tele T bağlantısıyla bağlıysa
 sinyaldeki öteki uçlar (karşı uçtakiler hariç) `… ` önekiyle yazılır.
@@ -191,7 +195,7 @@ Aynı klemens numarası `src/crossref.js` `CREF.UCCAKISMA` ile bildirilir (yinel
 - Kontakların konumu (açık / kapalı) potansiyel aktarımını etkilemez: aktarım topolojiktir (EPLAN mantığı).
 - Kablo damar kesiti tipten okunur; IEC 60364-5-52 hesap kablosu bağı (`calcRef`, panel devre satırı UID'si) ve kablo
   uzunluğunun güzergâhtan hesabı bu birimde yoktur.
-- Klemens dizisi uzunluğu / köprü malzemesinin metraja (BOQ) eklenmesi ve klemens / kablo grafiği (KLEMENSPLAN çizimi)
+- Klemens, fiş ve kablolar malzeme listesindedir (`src/schembom.js`); klemens dizisi uzunluğu, köprü malzemesi ve klemens / kablo grafiği (KLEMENSPLAN çizimi)
   sonraki birimlere bırakıldı; veriler rapor kaynaklarından alınabilir.
 - IEC 60204-1 en küçük kesit matrisi (araştırma belgesi E13) bu pakete dahil değildir.
 - Örnek veriler (`tests/schemnet-fixture.js`) kurgusaldır; hiçbir üretici kütüphanesi, makro ya da biçimi kullanılmadı.

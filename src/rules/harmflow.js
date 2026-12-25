@@ -19,9 +19,10 @@ export const HFLOW_CODES = {
   'HFLOW.EMIS': { severity: 'error', title: t('PCC emisyonu aşama 2 tahsisini aşıyor'), clause: t('IEC TR 61000-3-6:2008 aşama 2, OG madde 8.2 / YG-ÇYG madde 9.2 (E_Uhi = G_h·(Si/St)^(1/α), E_Ihi = E_Uhi/Z_h)'), fix: t('Emisyonu azaltın (filtre) ya da işletmeciyle aşama 3 değerlendirmesi yapın') },
   'HFLOW.EMISLV': { severity: 'unchecked', title: t('Emisyon tahsisi yapılmadı: PCC AG (OG/YG PCC gerekir)'), clause: t('IEC TR 61000-3-6:2008 aşama 2 (OG madde 8.2) — AG PCC kapsam dışı'), fix: t('OG şebeke / trafo OG barasını PCC olarak modelleyin ya da AG için işletmeci sınırlarını kullanın') },
   'HFLOW.EMISX': { severity: 'warning', title: t('Üst şebekeden aktarılan pay planlama seviyesini dolduruyor (G_h = 0)'), clause: t('IEC TR 61000-3-6:2008 aşama 2 küresel katkı'), fix: t('T_hUS ve üst şebeke planlama seviyesini işletmeciyle doğrulayın') },
+  'HFLOW.VERI': { severity: 'unchecked', title: t('Harmonik sınırları denetlenemedi: dal ya da yük verisi eksik'), clause: t('IEEE 519-2022 5.1, Tablo 1'), fix: t('Kablo boyunu, kesitini, bara kanalı X′ değerini ve yüklerin gücünü / cos φ değerini girin') },
   'HFLOW.INPUT': { severity: 'unchecked', title: t('Ağ harmonik çalışması hesaplanamadı'), clause: '', fix: t('HARMONIKAG sekmesinde ağ ve spektrum verisini denetleyin') },
 };
-const MAP = { thdv: 'HFLOW.THDV', vh: 'HFLOW.VH', plan: 'HFLOW.PLAN', tdd: 'HFLOW.TDD', ih: 'HFLOW.IH', res: 'HFLOW.RES', capDuty: 'HFLOW.CAPDUTY', emission: 'HFLOW.EMIS', emisExhausted: 'HFLOW.EMISX', emisLv: 'HFLOW.EMISLV' };
+const MAP = { thdv: 'HFLOW.THDV', vh: 'HFLOW.VH', plan: 'HFLOW.PLAN', tdd: 'HFLOW.TDD', ih: 'HFLOW.IH', res: 'HFLOW.RES', capDuty: 'HFLOW.CAPDUTY', emission: 'HFLOW.EMIS', emisExhausted: 'HFLOW.EMISX', emisLv: 'HFLOW.EMISLV', cableMissing: 'HFLOW.VERI' };
 
 /** Çalışma sonucu → ham bulgular (bulgu kimliği: kod + düğüm; çizim nesnesinden bağımsız) */
 export function harmflowFindings(S, { panelRefs = null } = {}) {

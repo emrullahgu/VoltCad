@@ -37,6 +37,7 @@ import { encodeVcad } from '../vcadfile.js';
 import { dxfVerOf, dxfIdOf, idOfSaveFormat, formatLabel, lossLines } from '../savefmt.js';
 import { satSolids } from '../dxf/upgrade.js';
 import { erasing, noteErased } from '../oops.js';
+import { infAnchor } from '../infline.js'; // XLINE / RAY
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 import { setPlacer, pushRecentBlock } from './contentsrc.js';
 import { insertTool, askedAttdefs } from '../block/inserttool.js';
@@ -197,7 +198,7 @@ async function blockDialog(ed, st0 = null) {
     // varsayılan baz noktası: seçimin sınır kutusunun sol alt köşesi
     let b = null;
     for (const id of st.ids) { const x = doc.items.get(id)?.bbox; if (x) b = b ? [Math.min(b[0], x[0]), Math.min(b[1], x[1])] : [x[0], x[1]]; }
-    st.base = b || [0, 0];
+    st.base = b || infAnchor(st.ids.map((id) => doc.items.get(id))) || [0, 0];
   }
   st.base = st.base || [0, 0];
   const r = await withDlg(null, (f, resolve, close) => {

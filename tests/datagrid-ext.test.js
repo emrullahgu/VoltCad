@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registry, setHost } from '../src/ext-api.js';
 import { CadDocument } from '../src/document.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { GridModel } from '../src/ui/grid.js';
 import { exportWorkbook, readTable, pickSheet } from '../src/xlsprofile.js';
 import { writeXlsx } from '../src/xlsx.js';
@@ -19,7 +19,7 @@ function setup() {
     { type: 'CIRCLE', layer: '0', center: { x: 5, y: 5, z: 0 }, radius: 2 },
   ]);
   doc.undoStack.length = 0;
-  const project = { list: [newPanel()], cur: 0 };
+  const project = { list: [examplePanel()], cur: 0 };
   let saves = 0;
   const toasts = [];
   const H = {

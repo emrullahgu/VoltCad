@@ -12,12 +12,13 @@
 // her uçta düşey iniş payı (riser) ve yüzde pay (slack). Modül kabloları (lead) erişimi aşan ardışık modüller arasına ek
 // köprü kablosu konur. Konnektör: her alan kablosunun iki ucu (tek parça sayısı); IEC 62852 uyumlu FV DC konnektör kabulü.
 // Bu bir ön metrajdır: gerçek güzergâh, tava/kanal yeri ve kesit (2e-7 dccable) proje kararıdır.
-import { t } from '../i18n.js';
+import { t, tOut, N_ } from '../i18n.js';
 
 const fin = (v) => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
 
 export const PATTERNS = ['serpentine', 'leapfrog', 'row'];
-export const PATTERN_LABEL = { serpentine: t('Yılan (şeritte gidiş-dönüş)'), leapfrog: t('Atlamalı (1-3-5 … 6-4-2)'), row: t('Doğrusal (şerit boyunca)') };
+const PATTERN_SRC = { serpentine: N_('Yılan (şeritte gidiş-dönüş)'), leapfrog: N_('Atlamalı (1-3-5 … 6-4-2)'), row: N_('Doğrusal (şerit boyunca)') };
+export const PATTERN_LABEL = { serpentine: t(PATTERN_SRC.serpentine), leapfrog: t(PATTERN_SRC.leapfrog), row: t(PATTERN_SRC.row) };
 
 export const CABLING_DEFAULTS = Object.freeze({
   pattern: 'serpentine', leadReach: 2.4, riser: 1.0, slack: 0.05, connectorsPerCable: 2,
@@ -173,8 +174,8 @@ export function structureBoq(layout, mount = 'flat', opts = {}) {
     const L = t.w + 2 * Math.max(0, fin(o.railOverhang) ?? 0);
     rails += t.lanes * rpl;
     rail += t.lanes * rpl * L;
-    endC += t.lanes * 2 * 2; // her şerit: iki uçta, iki ray hattında (modül kenarı başına)
-    midC += t.lanes * 2 * Math.max(0, t.cols - 1);
+    endC += t.lanes * 2 * rpl; // her şerit: iki uçta, her ray hattında (modül kenarı başına)
+    midC += t.lanes * rpl * Math.max(0, t.cols - 1);
     if (mount === 'inplane') hooks += t.lanes * rpl * (Math.ceil(L / Math.max(0.1, fin(o.hookSpacing) ?? 1.2)) + 1);
     else supports += Math.ceil(t.w / Math.max(0.1, fin(o.supportSpacing) ?? 2.5)) + 1;
   }
@@ -182,29 +183,30 @@ export function structureBoq(layout, mount = 'flat', opts = {}) {
 }
 
 /**
- * Metraj satırları (boq.js biçimi: {grp, item, qty, unit, note}).
+ * Metraj satırları (boq.js biçimi: {grp, item, qty, unit, note}); metinler belgenin çıktı dilinde. kind: 'module' → modül satırı.
  * @param {object} L {name, layout, cabling, structure, mount, moduleLabel}
  */
-export function boqRows({ name = 'FV', layout, cabling, structure, mount = 'flat', moduleLabel = 'FV modülü', group = null } = {}) {
-  const grp = group || `FV yerleşimi — ${name}`;
+export function boqRows({ name = 'FV', layout, cabling, structure, mount = 'flat', moduleLabel = tOut('FV modülü'), group = null } = {}) {
+  const grp = group || tOut('FV yerleşimi — {name}', { name });
+  const pcs = tOut('adet');
   const rows = [];
   if (!layout?.ok) return rows;
   const r1 = (v) => +(+v).toFixed(1);
-  rows.push({ grp, item: moduleLabel, qty: layout.totals.modules, unit: 'adet', note: layout.totals.kWp != null ? `${r1(layout.totals.kWp)} kWp` : '' });
-  for (const [k, v] of Object.entries(layout.totals.tableSizes || {}).sort((a, b) => b[0].localeCompare(a[0], 'tr', { numeric: true }))) rows.push({ grp, item: `Taşıyıcı masa ${k} (sütun × şerit), ${mount === 'inplane' ? 'çatı düzleminde' : 'eğimli sehpa'}`, qty: v, unit: 'adet' });
+  rows.push({ grp, item: moduleLabel, kind: 'module', qty: layout.totals.modules, unit: pcs, note: layout.totals.kWp != null ? `${r1(layout.totals.kWp)} kWp` : '' });
+  for (const [k, v] of Object.entries(layout.totals.tableSizes || {}).sort((a, b) => b[0].localeCompare(a[0], 'tr', { numeric: true }))) rows.push({ grp, item: mount === 'inplane' ? tOut('Taşıyıcı masa {k} (sütun × şerit), çatı düzleminde', { k }) : tOut('Taşıyıcı masa {k} (sütun × şerit), eğimli sehpa', { k }), qty: v, unit: pcs });
   const S = structure || structureBoq(layout, mount);
-  if (S.railLength) rows.push({ grp, item: 'Montaj rayı', qty: r1(S.railLength), unit: 'm', note: `${S.rails} parça hat` });
-  if (S.endClamps) rows.push({ grp, item: 'Modül uç kelepçesi', qty: S.endClamps, unit: 'adet' });
-  if (S.midClamps) rows.push({ grp, item: 'Modül ara kelepçesi', qty: S.midClamps, unit: 'adet' });
-  if (S.supports) rows.push({ grp, item: 'Sehpa ayağı (ön-arka dikme çifti)', qty: S.supports, unit: 'adet' });
-  if (S.hooks) rows.push({ grp, item: 'Çatı kancası / bağlantı elemanı', qty: S.hooks, unit: 'adet' });
+  if (S.railLength) rows.push({ grp, item: tOut('Montaj rayı'), qty: r1(S.railLength), unit: 'm', note: tOut('{n} parça hat', { n: S.rails }) });
+  if (S.endClamps) rows.push({ grp, item: tOut('Modül uç kelepçesi'), qty: S.endClamps, unit: pcs });
+  if (S.midClamps) rows.push({ grp, item: tOut('Modül ara kelepçesi'), qty: S.midClamps, unit: pcs });
+  if (S.supports) rows.push({ grp, item: tOut('Sehpa ayağı (ön-arka dikme çifti)'), qty: S.supports, unit: pcs });
+  if (S.hooks) rows.push({ grp, item: tOut('Çatı kancası / bağlantı elemanı'), qty: S.hooks, unit: pcs });
   if (cabling?.ok) {
     const T = cabling.totals;
-    rows.push({ grp, item: 'String sayısı', qty: T.strings, unit: 'adet', note: PATTERN_LABEL[cabling.pattern] || '' });
-    rows.push({ grp, item: 'FV DC kablo — string ana hat (+)', qty: r1(T.plus), unit: 'm' });
-    rows.push({ grp, item: 'FV DC kablo — string ana hat (−)', qty: r1(T.minus), unit: 'm' });
-    if (T.jumper > 0) rows.push({ grp, item: 'FV DC kablo — modül arası köprü', qty: r1(T.jumper), unit: 'm', note: `${T.nJumpers} köprü` });
-    rows.push({ grp, item: 'FV DC konnektör (tek parça, alan montajı)', qty: T.connectors, unit: 'adet', note: 'IEC 62852; aynı üretici ve tipte eşleşmiş çiftler kullanılmalı' });
+    rows.push({ grp, item: tOut('String sayısı'), qty: T.strings, unit: pcs, note: PATTERN_SRC[cabling.pattern] ? tOut(PATTERN_SRC[cabling.pattern]) : '' });
+    rows.push({ grp, item: tOut('FV DC kablo — string ana hat (+)'), qty: r1(T.plus), unit: 'm' });
+    rows.push({ grp, item: tOut('FV DC kablo — string ana hat (−)'), qty: r1(T.minus), unit: 'm' });
+    if (T.jumper > 0) rows.push({ grp, item: tOut('FV DC kablo — modül arası köprü'), qty: r1(T.jumper), unit: 'm', note: tOut('{n} köprü', { n: T.nJumpers }) });
+    rows.push({ grp, item: tOut('FV DC konnektör (tek parça, alan montajı)'), qty: T.connectors, unit: pcs, note: tOut('IEC 62852; aynı üretici ve tipte eşleşmiş çiftler kullanılmalı') });
   }
   return rows;
 }

@@ -18,7 +18,7 @@ export const PV_CODES = {
   'PV.ISC': { severity: 'error', title: t('MPPT kısa devre akımı sınırı aşıldı'), clause: REFS.iscmax, fix: t('MPPT başına paralel string sayısını (Np) azaltın') },
   'PV.IMP': { severity: 'warning', title: t('MPPT işletme akımı sınırı aşıldı (akım sınırlama)'), clause: REFS.mppt, fix: t('MPPT başına paralel string sayısını (Np) azaltın') },
   'PV.INPUTS': { severity: 'error', title: t('MPPT giriş sayısı yetersiz'), clause: REFS.mppt, fix: t('Stringleri diğer MPPT\'lere dağıtın ya da harici birleştirme kullanın') },
-  'PV.REV': { severity: 'warning', title: t('String aşırı akım (ters akım) koruması gerekli'), clause: REFS.ocpr, fix: t('String sigortası (gPV) öngörün ya da paralel string sayısını azaltın (DC koruma: Dalga 2e-7)') },
+  'PV.REV': { severity: 'error', title: t('String aşırı akım (ters akım) koruması gerekli'), clause: REFS.ocpr, fix: t('String sigortası (gPV) öngörün ya da paralel string sayısını azaltın (DC koruma: Dalga 2e-7)') },
   'PV.DCAC': { severity: 'warning', title: t('DC/AC oranı hedef aralık dışında'), clause: REFS.dcac, fix: t('Modül sayısını ya da evirici gücünü değiştirin') },
   'PV.PDC': { severity: 'warning', title: t('Evirici en büyük DC gücü aşıldı'), clause: REFS.mppt, fix: t('Evirici başına modül sayısını azaltın') },
   'PV.KI': { severity: 'warning', title: t('K_I 1,25\'ten küçük girildi'), clause: REFS.iscmax, fix: t('K_I ≥ 1,25 girin') },

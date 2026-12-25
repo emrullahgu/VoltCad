@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { electricalReport } from '../src/elreport.js';
 import { hasPdftotext, hasPdfinfo, pdfPageInfo, tmpFile } from './_env.js';
 
@@ -11,8 +11,8 @@ const hasPoppler = hasPdftotext();
 // Sayfa sayısı / PDF başlığı saf JS ile her ortamda denetlenir; yalnız pdftotext metin denetimleri
 // poppler yoksa atlanır (test o noktada t.skip ile atlandı olarak işaretlenir).
 test('elektrik hesap raporu PDF: kapak, özet, cetveller, ayrıntılar, uygunsuzluklar', async (t) => {
-  const a = newPanel(); a.name = 'ADP'; a.Ze = 0.2; a.Ik3 = 8; a.Icn = 6;
-  const b = newPanel(); b.name = 'TP-1'; b.parent = 'ADP'; b.feeder = { cable: 'NYY 5x10', L: 30, S: 10, mat: 'Cu' };
+  const a = examplePanel(); a.name = 'ADP'; a.Ze = 0.2; a.Ik3 = 8; a.Icn = 6;
+  const b = examplePanel(); b.name = 'TP-1'; b.parent = 'ADP'; b.feeder = { cable: 'NYY 5x10', L: 30, S: 10, mat: 'Cu' };
   b.circuits[1].In = 32; // 2,5 mm² için Iz′ yetersiz
   const bytes = await electricalReport([a, b], { project: 'Örnek Konut Şişli', author: 'Elk. Müh.', date: '27.11.2026' });
   const file = tmpFile('vc_report.pdf');
@@ -29,8 +29,8 @@ test('elektrik hesap raporu PDF: kapak, özet, cetveller, ayrıntılar, uygunsuz
 });
 
 test('rapor: IEC 60909 kısa devre bölümü ve zincirden Ik3', async (t) => {
-  const a = newPanel(); a.name = 'ADP'; a.Icn = 10; a.feeder = { cable: 'NYY 3x240+120', L: 20, S: 240, mat: 'Cu' };
-  const b = newPanel(); b.name = 'TP-1'; b.parent = 'ADP'; b.Icn = 6; b.feeder = { cable: 'NYY 5x16', L: 30, S: 16, mat: 'Cu' };
+  const a = examplePanel(); a.name = 'ADP'; a.Icn = 10; a.feeder = { cable: 'NYY 3x240+120', L: 20, S: 240, mat: 'Cu' };
+  const b = examplePanel(); b.name = 'TP-1'; b.parent = 'ADP'; b.Icn = 6; b.feeder = { cable: 'NYY 5x16', L: 30, S: 16, mat: 'Cu' };
   const bytes = await electricalReport([a, b], { project: 'Kısa devre' }, { SkQ: 500, Sr: 1000, uk: 6, Pk: 10, Ur: 400, c: 1.1 });
   assert.equal(Buffer.from(bytes.slice(0, 5)).toString('latin1'), '%PDF-');
   assert.ok(pdfPageInfo(bytes).count >= 1, 'en az bir sayfa');

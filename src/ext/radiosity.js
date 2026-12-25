@@ -158,7 +158,7 @@ function hostInsert(doc, inst) {
 
 /** Sahneyi kontrol gruplarına böler (armatürün _lgrp grubu, yoksa PANO/DEVRE öznitelikleri; yoksa "Devresiz") */
 export function groupScene(doc, scene, { byGroup = true } = {}) {
-  if (!byGroup) return [{ id: 'all', name: 'Tümü', scene }];
+  if (!byGroup) return [{ id: 'all', name: t('Tümü'), scene }];
   const parts = new Map();
   const tags = [];
   for (const L of scene) {
@@ -184,7 +184,7 @@ export async function solveRoomAsync(doc, room, scene, { params = store().params
   const inRoom = scene.filter((L) => inRoomPlan(room.ring, L.x, L.y));
   const groups = groupScene(doc, inRoom, { byGroup: params.groups !== false });
   const opts = { maxSize: num(params.maxSize, 0), eps: Math.min(0.1, Math.max(1e-6, num(params.eps, RADIOSITY_DEFAULTS.eps))), rays: Math.max(16, Math.round(num(params.rays, 256))), bvh: getSysvar('RADBVH', 0) ? 'shared' : 'own' };
-  const job = getSolver().solve(room, groups.length ? groups : [{ id: 'all', name: 'Tümü', scene: [] }], opts, { onProgress });
+  const job = getSolver().solve(room, groups.length ? groups : [{ id: 'all', name: t('Tümü'), scene: [] }], opts, { onProgress });
   onJob?.(job);
   const sol = await job.promise;
   sol.roomFp = roomFingerprint(room);

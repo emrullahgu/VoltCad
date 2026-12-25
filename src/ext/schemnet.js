@@ -12,7 +12,7 @@
 //   SCHEMCHECK, SEMADENETIM             bulgular → MESAJLAR (paket "schemnet")
 // Raporlar (src/reports.js kaynakları): terminals (klemens planı), cables (kablo listesi), cablecores (damar planı), wires (tel listesi).
 import {
-  registerCommand, registerAction, registerMenuItem, registerNativeHook, registerLoadHook, registerXdataField, registerReportSource, getHost,
+  registerCommand, registerAction, registerMenuItem, registerNativeHook, registerLoadHook, registerXdataField, registerReportSource, registerTxHook, getHost,
 } from '../ext-api.js';
 import { registerPack } from '../rules.js';
 import {
@@ -25,6 +25,9 @@ import { planWireNumbers, wireNumberChanges, normalizeOptions, SCHEMES, WNO_LAYE
 import { schemModel, schemRows, SCHEMNET_PACK, setCatalogLookup } from '../schemrules.js';
 import { setAttr, pinChanges, symbolSize } from '../devices.js';
 import { commitAcross } from '../multicommit.js';
+import { schemBomRows, plcBomRows } from '../schembom.js';
+import { labelFollowChanges } from '../wirelabels.js';
+import { setBomProvider } from '../reports.js';
 import { newUid } from '../uid.js';
 import { newId } from '../editor.js';
 import { lookup as catalogLookup } from './catalog.js';
@@ -75,6 +78,17 @@ const rowsFor = (ctx) => {
   return rowCache.get(key);
 };
 const F = (list) => list.map(([key, label]) => ({ key, label }));
+// Malzeme listesi: klemens, fiş ve kablolar (sembol cihazlarının yanında; src/reports.js "bom")
+setBomProvider((ctx, form) => [...schemBomRows(schemModel(ctx.doc, { lookup }), form?.options || {}), ...plcBomRows(ctx.doc.vcPlc, form?.options || {})]);
+// Tel numarası etiketleri teli izler (taşıma, silme, kopyalama, bölme) — aynı geri alma adımında
+registerTxHook({
+  after: (doc, changes) => {
+    const md = getHost()?.modelDoc;
+    if (!md) return undefined;
+    const ch = labelFollowChanges(doc, changes, { match: layerMatcher(settingsOf(md).wireLayers), newId });
+    return ch.length ? ch : undefined;
+  },
+});
 registerReportSource('terminals', {
   get label() { return tOut('Klemens planı'); }, rows: (ctx) => rowsFor(ctx).terminals,
   get fields() { return F([['strip', tOut('Klemens dizisi')], ['no', tOut('Klemens')], ['level', tOut('Seviye')], ['kind', tOut('Tür')], ['bridge', tOut('Köprü')], ['inner', tOut('İç bağlantı')], ['outer', tOut('Dış bağlantı')], ['cable', tOut('Kablo')], ['core', tOut('Damar')], ['potential', tOut('Potansiyel')], ['plug', tOut('Fiş')], ['page', tOut('Sayfa')], ['address', tOut('Adres')]]); },

@@ -15,7 +15,7 @@ import { sunPosition, equationOfTime } from '../pv/sun.js';
 import { pathOf } from '../modify2.js';
 import { newId } from '../editor.js';
 import { S as CAT } from './catalog.js';
-import { t, tOut, tn, N_, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, tn, N_, numLocale, getOutLang, fmtNum } from '../i18n.js';
 import { toOut, todayIso } from '../i18nout.js';
 
 const KEY = 'pvlayout';
@@ -99,11 +99,49 @@ function catalogDims(id) {
 }
 /** Yerleşimi STRING tasarımına bağlar: Pmax ve (varsa) ölçüler modülden, Ns/Np/MPPT/evirici düzeni tasarımdan */
 export function linkDesign(L, d, dims = null) {
+  const newModule = (L.module?.catId || null) !== (d.moduleId || null) && (L.strings?.source === 'design' || L.module?.dimsFrom === 'catalog');
   L.strings = { ...L.strings, source: 'design', designId: d.id };
-  if (d.module?.Pmax_W) L.module = { ...L.module, Pmax_W: d.module.Pmax_W, label: d.moduleLabel || d.moduleId || t('Tasarım modülü'), catId: d.moduleId || null, sample: false };
+  L.strings.sync = designKey(d);
+  if (d.module?.Pmax_W) Object.assign(L.module ||= {}, { Pmax_W: d.module.Pmax_W, label: d.moduleLabel || d.moduleId || t('Tasarım modülü'), catId: d.moduleId || null });
   const dm = dims || (d.moduleId ? catalogDims(d.moduleId) : null);
-  if (dm) Object.assign(L.module, dm, { dimsFrom: 'catalog' });
+  // katalogda mekanik ölçü yoksa örnek ölçüler kurgusal kalır (uyarı sürer); kullanıcı ölçü girince kalkar
+  if (dm) Object.assign(L.module, dm, { dimsFrom: 'catalog', sample: false });
+  // başka modül, katalogda ölçüsü yok: eski modülün ölçüleri yeni modülünmüş gibi sessizce kullanılmasın
+  else if (newModule) Object.assign(L.module, { sample: true, dimsFrom: null });
   return L;
+}
+const designKey = (d) => `${d.moduleId || ''}|${d.module?.Pmax_W ?? ''}`;
+const CONFLICT = N_('Yerleşimdeki modül ({a}, {pa}) bağlı STRING tasarımındakinden ({b}, {pb}) farklı; kWp yerleşimdeki güçle hesaplandı — GESYERLES penceresinde geçerli olanı seçin');
+const CONFLICT_NOP = N_('Yerleşimdeki modülün ({a}) gücü yazılı değil, bağlı STRING tasarımındaki {b}, {pb}; kWp hesaplanamadı — GESYERLES penceresinde geçerli olanı seçin');
+/**
+ * Eşleme izi (sync) olmayan eski kayıtta yerleşimin modülü bağlı tasarımınkinden farklıysa hangisinin geçerli olduğu bilinemez
+ * (güç elle yazılmış da olabilir, eski de kalmış olabilir): değer değiştirilmez, iki değer gösterilir ve kullanıcı seçer.
+ * @param {Function} [tr] t (arayüz dili) ya da tOut (çıktı dili)
+ * @returns {{d:object, text:string}|null}
+ */
+export function designConflict(L, tr = t) {
+  if (L?.strings?.source !== 'design' || L.strings.sync != null) return null;
+  const d = pvDesigns().find((x) => x.id === L.strings.designId), m = L.module || {};
+  if (!d?.module) return null;
+  const power = d.module.Pmax_W > 0 && +m.Pmax_W !== +d.module.Pmax_W, other = !!m.catId && !!d.moduleId && m.catId !== d.moduleId;
+  if (!power && !other) return null;
+  const W = (v) => (v > 0 ? `${fmtNum(+v, 1)} W` : '?'), name = (id, label) => label || id || '?';
+  return { d, text: tr(m.Pmax_W > 0 ? CONFLICT : CONFLICT_NOP, { a: name(m.catId, m.label), pa: W(m.Pmax_W), b: name(d.moduleId, d.moduleLabel), pb: W(d.module.Pmax_W) }) };
+}
+/** designConflict kararı: tasarımın modülü alınır (true) ya da yerleşimdeki değer korunur (false) */
+export function resolveDesign(L, take) {
+  const c = designConflict(L);
+  if (c && take) linkDesign(L, c.d); else if (c) L.strings.sync = designKey(c.d);
+  return L;
+}
+/** STRING tasarımında modül sonradan değiştiyse yerleşimin modül gücü / ölçüleri de güncellenir (kWp eski modülde kalmasın) */
+export function syncDesign(L) {
+  if (L?.strings?.source !== 'design') return L;
+  const d = pvDesigns().find((x) => x.id === L.strings.designId);
+  if (!d?.module) return L;
+  if (L.strings.sync == null) { if (designConflict(L)) return L; L.strings.sync = designKey(d); }
+  if (L.strings.sync === designKey(d)) return L;
+  return linkDesign(L, d);
 }
 
 /** Yerleşim kaydının string düzeni (tasarım bağlıysa tasarımın config'i) */
@@ -114,7 +152,9 @@ export function stringPlan(L) {
       const c = d.config;
       if (Array.isArray(c.mppts)) return { config: { mppts: c.mppts, nInv: c.nInv || 1 } };
       const nM = Math.max(1, Math.min(d.inverter?.nMppt || 1, Math.round(+c.mpptsUsed || d.inverter?.nMppt || 1)));
-      return { ns: c.ns, stringsPerMppt: Array.isArray(c.np) ? c.np[0] : c.np, mppts: nM, nInv: c.nInv || 1 };
+      // MPPT başına farklı paralel sayısı: her MPPT kendi değeriyle (liste kısaysa son değer)
+      if (Array.isArray(c.np)) return { config: { mppts: Array.from({ length: nM }, (_, i) => ({ ns: c.ns, np: c.np[Math.min(i, c.np.length - 1)] })), nInv: c.nInv || 1 } };
+      return { ns: c.ns, stringsPerMppt: c.np, mppts: nM, nInv: c.nInv || 1 };
     }
   }
   return { ns: L.strings?.ns, stringsPerMppt: L.strings?.stringsPerMppt, mppts: L.strings?.mppts, nInv: L.strings?.nInv };
@@ -125,6 +165,7 @@ export function stringPlan(L) {
  * @param {object} L yerleşim kaydı; @param {number} [k] çizim birimi → m
  */
 export function computeLayout(L, k = toM()) {
+  syncDesign(L);
   const sc = (r) => (r || []).map((p) => [p[0] * k, p[1] * k]);
   const g = L.geom || {};
   const layout = layoutArray({
@@ -132,6 +173,9 @@ export function computeLayout(L, k = toM()) {
     boundary: sc(g.boundary), obstacles: (g.obstacles || []).map(sc), paths: (g.paths || []).map((p) => ({ pts: sc(p.pts), width: p.width })),
     module: L.module,
   });
+  if (L.module?.sample) layout.notes.unshift(t('Modül ölçüleri ({length} × {width} m) örnek değerdir, seçilen modüle ait değildir — veri sayfasındaki ölçüleri girin', { length: fmtNum(L.module.length, 3), width: fmtNum(L.module.width, 3) }));
+  const conflict = designConflict(L);
+  if (conflict) layout.notes.unshift(conflict.text);
   if (!layout.ok) return { layout, cabling: null, structure: null };
   const cabling = assignStrings(layout, stringPlan(L), { ...L.cab, targets: sc(L.targets) });
   const structure = structureBoq(layout, L.prm.mount, L.struct);
@@ -210,8 +254,10 @@ export function placeLayout(doc, L, k = toM()) {
 
 /** Kalıcı özet (metraj ve rapor için) */
 export function summary(L, res) {
-  const { layout, cabling, structure } = res;
+  const { layout, cabling, structure } = res, conflict = designConflict(L)?.text;
   if (!layout?.ok) return null;
+  const { modules, kWp, tableSizes } = layout.totals;
+  const boqSrc = { name: L.name, label: L.module?.label || null, mount: L.prm.mount, structure, layout: { ok: true, totals: { modules, kWp, tableSizes } }, cabling: cabling?.ok ? { ok: true, pattern: cabling.pattern, totals: cabling.totals } : null };
   return {
     date: todayIso(),
     modules: layout.totals.modules, tables: layout.totals.tables, rows: layout.totals.rows, kWp: layout.totals.kWp,
@@ -219,8 +265,8 @@ export function summary(L, res) {
     worst: layout.pitch.shade?.worst ? { hour: layout.pitch.shade.worst.hour, elevation: layout.pitch.shade.worst.elevation, azimuth: layout.pitch.shade.worst.azimuth } : null,
     tableSizes: layout.totals.tableSizes, boundaryArea: layout.totals.boundaryArea, planCoverage: layout.totals.planCoverage,
     strings: cabling?.ok ? cabling.totals : null, pattern: cabling?.pattern || null,
-    boq: boqRows({ name: L.name, layout, cabling, structure, mount: L.prm.mount, moduleLabel: `FV modülü — ${L.module?.label || 'modül'}` }),
-    notes: [...layout.notes, ...(cabling?.notes || [])],
+    boq: boqRows(boqArgs(boqSrc)), boqSrc,
+    notes: [...layout.notes.filter((n) => n !== conflict), ...(cabling?.notes || [])], // modül farkı saklanmaz: karardan sonra eskimesin, rapor günceline bakar
   };
 }
 
@@ -252,6 +298,7 @@ function view(L0 = null, { onPlace = null } = {}) {
     if (!s.layouts.length) { wrap.replaceChildren(h('p', { class: 'muted' }, t('Henüz yerleşim yok: çatı/arazi sınırını (kapalı polyline) ve varsa engelleri seçip GESYERLES komutunu çalıştırın.')), pitchView()); return; }
     const L = L0 || s.layouts.find((x) => x.id === (curId || s.cur)) || s.layouts[0];
     curId = s.cur = L.id;
+    syncDesign(L); // alanlar güncel modülle dolsun
     const out = h('div', { 'data-pvl': 'result' });
     const update = () => { persist(); render(); };
     const g = h('div', { class: 'prop-grid', style: 'margin-top:8px' });
@@ -272,8 +319,14 @@ function view(L0 = null, { onPlace = null } = {}) {
     const ds = pvDesigns();
     add(t('String tasarımı (STRING)'), h('select', { 'data-k': 'design', onchange: (e) => { const d = ds.find((x) => x.id === e.target.value); if (d) linkDesign(L, d); else L.strings.source = 'manual'; update(); build(); } },
       h('option', { value: '', selected: L.strings.source !== 'design' }, t('— elle —')), ...ds.map((d) => h('option', { value: d.id, selected: L.strings.source === 'design' && L.strings.designId === d.id }, d.name))));
-    add(t('Modül uzun kenar [m]'), num(L.module, 'length', { min: '0.1' }));
-    add(t('Modül kısa kenar [m]'), num(L.module, 'width', { min: '0.1' }));
+    const conflict = designConflict(L);
+    if (conflict) {
+      const pick = (label, take) => h('button', { class: 'btn', type: 'button', 'data-pvl': take ? 'design-take' : 'design-keep', onclick: () => { resolveDesign(L, take); update(); build(); } }, label);
+      full(h('div', { style: SEV.warn, 'data-pvl': 'design-conflict' }, conflict.text, h('div', { class: 'row', style: 'gap:6px;margin-top:4px' }, pick(t('Tasarımın modülünü al'), true), pick(t('Yerleşimdekini koru'), false))));
+    }
+    const dimsEdited = () => { L.module.sample = false; L.module.dimsFrom = 'user'; persist(); build(); };
+    add(t('Modül uzun kenar [m]'), num(L.module, 'length', { min: '0.1', onchange: dimsEdited }));
+    add(t('Modül kısa kenar [m]'), num(L.module, 'width', { min: '0.1', onchange: dimsEdited }));
     add(t('Modül gücü Pmax [W]'), num(L.module, 'Pmax_W', { min: '0' }));
     if (L.module.sample) full(h('div', { class: 'muted', style: 'font-size:11px;' + SEV.warn }, t('Örnek modül ölçüleri kurgusaldır — veri sayfasındaki değerleri girin ya da STRING tasarımına bağlayın.')));
     add(t('Yerleşim'), sel(P, 'orient', [['portrait', t('Dikey (uzun kenar eğim yönünde)')], ['landscape', t('Yatay')]]));
@@ -415,7 +468,7 @@ function pitchView() {
       ...r.notes.map((n) => h('div', { class: 'muted', style: 'font-size:11px' }, '• ' + n)));
   };
   const num = (k, l) => [h('label', {}, l), h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), 'data-k': k, oninput: (e) => { st[k] = e.target.value === '' ? null : +e.target.value; persist(); render(); } })];
-  const g = h('div', { class: 'prop-grid' }, ...num('L', t('Masa eğik derinliği L [m]')), ...num('tilt', t('Eğim β [°]')), ...num('azimuth', 'Azimut γ [°]'), ...num('lat', 'Enlem [°]'), ...num('from', t('Başlangıç (güneş saati)')), ...num('to', t('Bitiş (güneş saati)')));
+  const g = h('div', { class: 'prop-grid' }, ...num('L', t('Masa eğik derinliği L [m]')), ...num('tilt', t('Eğim β [°]')), ...num('azimuth', t('Azimut γ [°]')), ...num('lat', t('Enlem [°]')), ...num('from', t('Başlangıç (güneş saati)')), ...num('to', t('Bitiş (güneş saati)')));
   render();
   return h('div', {}, h('div', { style: 'font-weight:700;margin-top:8px' }, t('Sıra aralığı / GCR (kış gündönümü gölge ölçütü)')), g, out);
 }
@@ -437,7 +490,7 @@ function sunView() {
   };
   const num = (k, l) => [h('label', {}, l), h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), 'data-k': k, oninput: (e) => { st[k] = +e.target.value; persist(); render(); } })];
   render();
-  return h('div', {}, h('div', { class: 'prop-grid' }, ...num('lat', 'Enlem [°]'), ...num('lon', t('Boylam [°] (doğu +)')), ...num('tz', t('Saat dilimi (UTC+)')), ...num('year', t('Yıl')), ...num('month', 'Ay'), ...num('day', t('Gün')), ...num('hour', t('Saat')), ...num('minute', t('Dakika'))), out);
+  return h('div', {}, h('div', { class: 'prop-grid' }, ...num('lat', t('Enlem [°]')), ...num('lon', t('Boylam [°] (doğu +)')), ...num('tz', t('Saat dilimi (UTC+)')), ...num('year', t('Yıl')), ...num('month', t('Ay')), ...num('day', t('Gün')), ...num('hour', t('Saat')), ...num('minute', t('Dakika'))), out);
 }
 
 // ---------------- komutlar, menü, hesap sekmesi ----------------
@@ -475,6 +528,8 @@ registerXdataField({ key: 'pvLayout', label: t('FV yerleşimi'), get: (e) => (ty
 registerXdataField({ key: 'pvString', label: t('FV string'), get: (e) => (typeof e?.pvString === 'string' ? e.pvString : ''), set: (e, v) => { if (typeof v === 'string' && v.trim()) e.pvString = v.trim(); } });
 
 // ---------------- metraj ----------------
+/** Metraj özeti (JSON) → boqRows girdisi; ad ve modül etiketi veri, geri kalan metin çıktı dilinde */
+const boqArgs = (s) => ({ ...s, moduleLabel: tOut('FV modülü — {label}', { label: s.label || tOut('modül') }) });
 /** Metraj bölümü: çizimde çıktısı bulunan yerleşimler; modül adedi çizimdeki INSERT'lerden, diğerleri yerleştirme özetinden */
 export function pvBoq(doc, layouts = getHost()?.project?.()?.ext?.[KEY]?.layouts || []) {
   const rows = [], notes = [];
@@ -482,15 +537,24 @@ export function pvBoq(doc, layouts = getHost()?.project?.()?.ext?.[KEY]?.layouts
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
     if (e?.type !== 'INSERT' || e.name !== MOD_BLOCK) continue;
-    if (e.pvLayout) count.set(e.pvLayout, (count.get(e.pvLayout) || 0) + 1); else free.n++;
+    const k = Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1); // MINSERT
+    if (e.pvLayout) count.set(e.pvLayout, (count.get(e.pvLayout) || 0) + k); else free.n += k;
   }
+  // kaydı silinmiş / başka projeden (ör. DXF) gelen yerleşimin modülleri metrajdan sessizce düşmesin
+  const known = new Set(layouts.filter((L) => L.last?.boq).map((L) => L.id));
+  for (const [id, n] of count) if (!known.has(id)) free.n += n;
   for (const L of layouts) {
     const n = count.get(L.id) || 0;
     if (!n || !L.last?.boq) continue;
-    for (const r of L.last.boq) rows.push(r.unit === 'adet' && /^FV modülü/.test(r.item) ? { ...r, qty: n } : r);
+    // metin saklanmaz, özetten çıktı dilinde yeniden kurulur (dil yerleştirmeden sonra değişse de); eski kayıtta saklı satırlar
+    for (const r of L.last.boqSrc ? boqRows(boqArgs(L.last.boqSrc)) : L.last.boq) {
+      // kind alanı olmayan eski kayıtlarda modül satırı adından tanınır
+      const { kind, ...row } = r;
+      rows.push(kind === 'module' || (kind == null && r.unit === 'adet' && /^FV modülü/.test(r.item)) ? { ...row, qty: n } : row);
+    }
     if (n !== L.last.modules) notes.push(tOut('{name}: çizimde {n} modül var, yerleştirmede {modules} idi — taşıyıcı ve kablo metrajı için GESYERLES ile yeniden yerleştirin', { name: L.name, n, modules: L.last.modules }));
   }
-  if (free.n) rows.push({ grp: 'FV yerleşimi', item: 'FV modülü (yerleşim kaydı olmayan)', qty: free.n, unit: 'adet' });
+  if (free.n) rows.push({ grp: tOut('FV yerleşimi'), item: tOut('FV modülü (yerleşim kaydı olmayan)'), qty: free.n, unit: tOut('adet') });
   if (rows.length) notes.push(tOut('FV yerleşimi: ray, kelepçe, ayak/kanca adetleri tipik masa kabulleriyle; DC kablo boyları dik açılı güzergâh tahmini (uç iniş payı ve yüzde pay dahil); konnektörler alan kablosu uçları başına bir parça sayılmıştır.'));
   return { rows, notes, skipBlocks: [MOD_BLOCK] };
 }
@@ -511,7 +575,9 @@ export function reportSection(D, ctx = {}) {
       [tOut('Sonuç'), tOut('{modules} modül, {tables} masa, {rows} sıra{v}', { modules: S.modules, tables: S.tables, rows: S.rows, v: S.kWp != null ? `, ${f(S.kWp, 2)} kWp` : '' })],
       ...(S.strings ? [[tOut('String / DC kablo'), tOut('{strings} string; ana hat {homeRun} m, köprü {jumper} m, konnektör {connectors}', { strings: S.strings.strings, homeRun: f(S.strings.homeRun, 1), jumper: f(S.strings.jumper, 1), connectors: S.strings.connectors })]] : []),
     ], 8.5, 34);
-    for (const n of S.notes || []) D.para(tOut('Not: {note}', { note: toOut(n) }), 7.6, { color: '0.55 0.4 0.05', gap: 0.3 });
+    const live = [designConflict(L, tOut)?.text], W0 = S.kWp > 0 && S.modules > 0 ? (S.kWp * 1000) / S.modules : null, W1 = fin(L.module?.Pmax_W);
+    if (W0 != null && !(Math.abs(W0 - (W1 ?? 0)) < 0.01)) live.push(tOut('kWp yerleştirme anındaki {a} W modül gücüyledir; güncel modül gücü {b} — GESYERLES ile yeniden yerleştirin', { a: f(W0, 1), b: W1 > 0 ? `${f(W1, 1)} W` : '?' }));
+    for (const n of [...live.filter(Boolean), ...(S.notes || []).map((n) => toOut(n))]) D.para(tOut('Not: {note}', { note: n }), 7.6, { color: '0.55 0.4 0.05', gap: 0.3 });
     D.para(tOut(NOTE), 7.4, { color: '0.3 0.3 0.35' });
   }
 }

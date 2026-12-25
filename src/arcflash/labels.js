@@ -37,6 +37,7 @@ export function worstCaseBlock(ent) {
   const w = ent?.worst;
   if (!w) return t('Hesap sonucu yok (açma süresi ya da kısa devre eksik)');
   const un = (ent.unresolved || [])[0];
+  if (un?.reason === 'missing') return t('Kısa devre akımı belirsiz: kablo uzunluğu / kesiti girilmemiş ({list}) — etiket üretilmez', { list: un.list });
   if (un) return t('Kısa devre akımı belirsiz ({modeName}, {kase}: sonsuz kaynak) — en kötü durum belirlenemedi, etiket üretilmez', { modeName: un.modeName, kase: un.kase });
   if (!w.inRange || (ent.rows || []).some((r) => r.res.ok && !r.inRange)) return t('IEEE 1584-2018 model aralığı dışında — etiket üretilmez');
   // Bir mod / Ibf durumu ya da senaryo açma süresiz kaldıysa en kötü durum bilinmiyor: diğer satırlardan etiket basılmaz

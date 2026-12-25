@@ -10,7 +10,7 @@ import {
 import { buildNetModel } from '../src/net/model.js';
 import { networkLosses, neutralCurrent } from '../src/losses.js';
 import { voltageDrop } from '../src/calc.js';
-import { newPanel, computeProject } from '../src/panel.js';
+import { examplePanel, computeProject } from '../src/panel.js';
 import { buildingProject, buildingNet, panel } from './netmodel-fixtures.js';
 
 const { C } = X;
@@ -362,8 +362,8 @@ test('calc.js yaklaşık formülü ile tutarlılık: approxDrop = voltageDrop (a
   assert.ok(near(approxDrop({ I: 10, R: v1.R, Xr: v1.X, cos: 0.9, three: false, U: 230 }), v1.pct, 1e-12));
 });
 
-test('panel fikstürü: tek panolu proje (newPanel) model üzerinden çözülür', () => {
-  const p = newPanel();
+test('panel fikstürü: tek panolu proje (examplePanel) model üzerinden çözülür', () => {
+  const p = examplePanel();
   const proj = { list: [p], source: { SkQ: 500, Sr: 400, uk: 4, Pk: 4.6, Ur: 400 } };
   const M = buildNetModel({ project: proj });
   const L = runLoadFlow({ M, panelRes: computeProject(proj.list, proj.source) });

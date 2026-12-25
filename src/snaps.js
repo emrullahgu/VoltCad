@@ -18,6 +18,7 @@
 import { t } from './i18n.js';
 import { ocsMatrix, ocsApply, isTiltedOcs, isTilted, ellipseAxes, planeCopy, normalOf } from './ocs.js';
 import { tess, minsertGrid, mul, translate, rotate, scale as scaleM, I as IDENT, inBlockChain } from './geometry.js';
+import { infPrim } from './infline.js'; // XLINE / RAY
 
 
 const TAU = Math.PI * 2;
@@ -187,7 +188,8 @@ export function bulgeArc(a, b, bulge) {
 /** Tessellate edilmiş çizgilerden imleç kutusundaki doğru parçaları (bloklar, spline vb.) */
 export function primSegsNear(prims, x, y, tol, out = [], budget = 600) {
   for (const p of prims || []) {
-    if (p.t !== 'pl' || p.infinite || p.point) continue;
+    if (p.t !== 'pl' || p.point) continue;
+    if (p.infinite) { const g = infPrim(p); if (g && out.length < budget) out.push({ t: 'seg', a: [g.x, g.y], b: [g.x + g.dx, g.y + g.dy], inf: g.ray ? 1 : 2 }); continue; }
     const r = p.pts, n = r.length + (p.closed ? 2 : 0);
     for (let i = 0; i + 3 < n && out.length < budget; i += 2) {
       const ax = r[i], ay = r[i + 1], bx = r[(i + 2) % r.length], by = r[(i + 3) % r.length];
@@ -883,9 +885,10 @@ export function itemSnapPts(e, prims, blocks = null) {
   if (gc) add(gc[0], gc[1], 'gcen');
   let budget = 3000;
   for (const p of prims || []) {
-    if (p.t !== 'pl' || p.infinite) continue;
+    if (p.t !== 'pl') continue;
     const pts = p.pts, n = pts.length;
     lay = p.layer ?? null;
+    if (p.infinite) { const g = e.type !== 'XLINE' && e.type !== 'RAY' && infPrim(p); if (g) add(g.x, g.y, g.ray ? 'end' : 'mid'); continue; } // blok içindeki yapı çizgisi
     if (p.point) { add(pts[0], pts[1], 'node'); continue; } // Ü1.7: nokta nesnesi (blok içindekiler dahil) NOD verir, END değil
     if (p.sn) { // yaylı polyline: gerçek köşeler (END) ve parça ortaları (MID) — geometry.js polySnapPts
       const sn = p.sn;

@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { CadDocument } from '../src/document.js';
 import { ensureSymbolBlock, ensureDynamicSymbol } from '../src/symbols.js';
 import { ensureAttdefs, setAttr, getAttr, syncPanel, polyLength, routeLengths, LINYE_LAYER } from '../src/electrical.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { ezdxfPython, tmpDir } from './_env.js';
 import {
@@ -69,7 +69,7 @@ test('KKS açısı gruplama sırasını da belirler (|dx|+|dy| KKS eksenlerinde)
 });
 
 test('cetvel faz türü: dolu numarası kullanılan satırda tek fazlı / trifaze uyuşmazlığı düzeltilir', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   pn.circuits = [
     { no: '4', phase: '3F', P: 5.5, cable: 'NYY 4x4', S: 4 },
     { no: '5', phase: 'L2', P: 1, cable: 'NYM 3x2,5', S: 2.5 },
@@ -92,7 +92,7 @@ test('dolu numara: çizilen etiket, faz türü düzeltilen cetvel satırının k
   for (const n of [PRIZ, 'VC_TALI_PANO']) ensureSymbolBlock(doc, n);
   const ids = doc.addEntities('s', [ins(PRIZ, 1000, 0), ins(PRIZ, 2000, 0)]);
   const { items } = loadItems(doc, ids, { [PRIZ]: 300 });
-  const pn = newPanel(); pn.name = 'TP-1'; // 4: Motor / pompa, 3F, NYY 4x4
+  const pn = examplePanel(); pn.name = 'TP-1'; // 4: Motor / pompa, 3F, NYY 4x4
   const plan = [{ cat: 'priz', items, ids, n: 2, W: 600, no: '4' }];
   const rowOf = (pano, no) => pn.circuits.find((r) => r.no === no) || null;
   doc.commit('a', autoCircuitChanges(doc, plan, { pano: 'TP-1', start: [0, 0], newId, textHeight: 100, rowOf }).changes);
@@ -121,7 +121,7 @@ test('denetim: çizimde olup cetvelde satırı olmayan ve P / L değeri güncel 
   const { doc } = drawn();
   // güzergâhlar: TP-1/1 2000, TP-1/2 3000, TP-1/3 3000 birim (mm)
   assert.deepEqual([...routeLengths(doc)].sort(), [['TP-1/1', 2000], ['TP-1/2', 3000], ['TP-1/3', 3000]]);
-  const pn = newPanel(); pn.name = 'TP-1'; pn.routeExtra = 10; pn.vertical = 3;
+  const pn = examplePanel(); pn.name = 'TP-1'; pn.routeExtra = 10; pn.vertical = 3;
   // L = 2 m × 1,10 + 3 = 5,2 m (güncel); TP-1/3: P çizimde 0,3 kW, L = 3 × 1,10 + 3 = 6,3 m
   pn.circuits = [{ no: '1', phase: 'L1', P: 0.6, L: 5.2, cable: 'NYM 3x2,5', S: 2.5 }, { no: '3', phase: 'L2', P: 0.5, L: 9, cable: 'NYM 3x2,5', S: 2.5 }];
   const u = unsyncedCircuits(doc, [pn], { unitM: 0.001 });

@@ -1,0 +1,17 @@
+{
+  "{v} olanaksız büyük — değeri ve birimini denetleyin": "{v} is impossibly large — check the value and its unit",
+  "Kademe sayısı en çok {n} olabilir": "The number of steps can be at most {n}",
+  "Reaktif sınır": "Reactive limit",
+  "Kabul edilebilir risk RT 0 ile 1 arasında olmalı (ör. 0,00001)": "Tolerable risk RT must be between 0 and 1 (e.g. 0.00001)",
+  "Yapı çıkıntısının yüksekliği Hp eksi olamaz": "Height of the structure's protrusion Hp cannot be negative",
+  "{zone}: bulunma süresi tz > 0 olmalı [h/yıl] (boş bölge için nz = 0 yazın)": "{zone}: time of presence tz must be > 0 [h/year] (enter nz = 0 for an empty zone)",
+  "{zone}: kayıp oranı LT 0 ile 1 arasında olmalı": "{zone}: loss ratio LT must be between 0 and 1",
+  "Çalışma mesafesi {v} mm olanaksız büyük — birimi (mm) denetleyin": "Working distance {v} mm is impossibly large — check the unit (mm)",
+  "IEC TR 61641: iç ark beyanının {v} değeri eksik ya da olanaksız ({from}) — kontrol edilemedi": "IEC TR 61641: the {v} value of the internal arc declaration is missing or impossible ({from}) — could not be checked",
+  "IEC TR 61641 iç ark beyanı eksik ya da olanaksız": "IEC TR 61641 internal arc declaration missing or impossible",
+  "Beyanın test akımını kA, süresini s olarak girin": "Enter the declared test current in kA and the duration in s",
+  "{name} ({modeName}, {kase}): kablo uzunluğu / kesiti girilmemiş ({list}) — Ibf yalnız üst sınır; en kötü durum belirlenemez, etiket üretilmez": "{name} ({modeName}, {kase}): cable length / cross-section not entered ({list}) — Ibf is only an upper bound; the worst case cannot be determined, no label is produced",
+  "Kısa devre akımı belirsiz: kablo uzunluğu / kesiti girilmemiş ({list}) — etiket üretilmez": "Short-circuit current uncertain: cable length / cross-section not entered ({list}) — no label is produced",
+  "Besleme yolunda uzunluğu / kesiti girilmemiş kablo: Ibf belirsiz": "Cable without length / cross-section in the supply path: Ibf uncertain",
+  "Pano beslemesinin kablo uzunluğunu ve kesitini girin": "Enter the cable length and cross-section of the panel feeder"
+}

@@ -4,10 +4,17 @@
 //   Öz tüketim oranı = Σ E_öz / Σ E_üretim ; öz yeterlilik (otarşi) = Σ E_öz / Σ E_tüketim
 //   İhracat sınırı (kW) verilirse sınır üstü ihracat kısılır (curtailment).
 // Batarya, talep yönetimi ve tarifeler bu birimde yoktur. Örnek profiller KURGUSALDIR (gerçek ölçüm değildir).
-import { parseTimeStamp } from './weather.js';
+import { parseTimeStamp, parseClock, slashDayFirst } from './weather.js';
 
-import { t } from '../i18n.js';
-const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : +String(v).trim().replace(/\s/g, '').replace(',', '.'); return Number.isFinite(n) ? n : null; };
+import { t, fmtNum } from '../i18n.js';
+const numv = (v) => { if (v === '' || v == null) return null; if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  let s = String(v).trim().replace(/[\s\u00a0\u202f]/g, '');
+  // iki ayraç birlikteyse sonda olan ondalıktır ("1.234,5" / "1,234.5"); aynı ayraç birden çoksa binliktir
+  const c = s.lastIndexOf(','), p = s.lastIndexOf('.');
+  if (c >= 0 && p >= 0) { const [th, dec] = c > p ? ['.', ','] : [',', '.']; if (!new RegExp(`^[-+]?\\d{1,3}(\\${th}\\d{3})+\\${dec}\\d*$`).test(s)) return null; s = s.split(th).join('').replace(dec, '.'); }
+  else if (/^[-+]?\d{1,3}(([.,])\d{3})(\2\d{3})+$/.test(s)) s = s.replace(/[.,]/g, '');
+  else s = s.replace(',', '.');
+  const n = +s; return s !== '' && Number.isFinite(n) ? n : null; };
 const DAY_MS = 86400000, H_MS = 3600000;
 
 /** Ayraç tahmini (`;` sekme `,`). Tek sütun + ondalık virgül ("0,55") ayraç sanılmaz. */
@@ -98,10 +105,15 @@ export function parseLoadCsv(text, opts = {}) {
   let ts = null;
   if (tCol != null) {
     ts = new Float64Array(rows.length);
+    const dF = slashDayFirst(rows.map((r) => r[tCol]));
+    if (dF.ambiguous) warnings.push(t('Tarih sırası belirsiz (gün/ay): ay/gün/yıl kabul edildi — GG.AA.YYYY ya da YYYY-AA-GG biçimini kullanın'));
     for (let i = 0; i < rows.length; i++) {
       let s = rows[i][tCol];
-      if (hCol != null) { const hh = numv(String(rows[i][hCol]).split(':')[0]); s = `${s} ${String(Math.floor(hh ?? 0)).padStart(2, '0')}:00`; }
-      ts[i] = parseTimeStamp(s, tz);
+      ts[i] = parseTimeStamp(s, tz, dF.dayFirst);
+      if (hCol != null && !/:/.test(s)) { // ayrı saat sütunu: "7", "07:15", "24:00" (dakika korunur: 15 dk'lık sayaç dökümleri)
+        const c = String(rows[i][hCol] ?? '').split(/\s*[-–]\s*/)[0], hh = c ? parseClock(c) : 0;
+        s = `${s} ${rows[i][hCol] ?? ''}`; ts[i] = Number.isFinite(ts[i]) ? ts[i] + hh * H_MS : NaN;
+      }
       if (!Number.isFinite(ts[i])) throw new Error(t('Zaman okunamadı (satır {v}): {s}', { v: i + 1, s }));
     }
   }
@@ -138,7 +150,7 @@ export function parseLoadCsv(text, opts = {}) {
     const nYears = span / (365 * DAY_MS);
     if (nYears > 1.01) {
       ann /= nYears;
-      warnings.push(t('Yük profili {nYears} yıl kapsıyor — yıllık tüketim yıllık ortalamadır; hizalamada aynı takvim saatinin yılları ortalanır', { nYears: nYears.toFixed(2) }));
+      warnings.push(t('Yük profili {nYears} yıl kapsıyor — yıllık tüketim yıllık ortalamadır; hizalamada aynı takvim saatinin yılları ortalanır', { nYears: fmtNum(nYears, 2) }));
     }
   }
   if (kind === 'month288') { ann = 0; const dm = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]; for (let m = 0; m < 12; m++) for (let h = 0; h < 24; h++) ann += out.values[m * 24 + h] * dm[m]; }
@@ -165,7 +177,7 @@ const localKey = (ms, tz) => { const d = new Date(ms + tz * H_MS); return (d.get
  * Yük profilini üretim zaman adımlarına hizalar (kWh / üretim adımı).
  * - Tipik gün (24) / aylık tipik günler (288): yerel saate göre yinelenir.
  * - Zamanlı seri: yerel takvim (ay, gün, saat) anahtarıyla; 29 Şubat yoksa 28 Şubat kullanılır; bulunamayan adım 0 (uyarı).
- * Üretim anı (weather.t: EPW/CSV'de aralık ortası, PVGIS'te aralık içindeki an) yerel saatin tabanına göre eşlenir.
+ * Üretim anı (weather.js labelTimes: EPW/CSV'de aralık ortası, PVGIS'te satır damgası) yerel saatin tabanına göre eşlenir.
  * Üretim adımı saatlik değilse değerler süre oranıyla ölçeklenir.
  * @param {object} load parseLoadCsv çıktısı @param {{t:Float64Array, n:number, stepH:number, tz:number}} prod
  * @returns {{values:Float64Array, missing:number}}

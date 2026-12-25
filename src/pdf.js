@@ -1,7 +1,6 @@
 // Ölçekli vektörel PDF çıktı (plot). Harici kütüphane kullanmaz.
 // Yazı tipi: PDF standart Helvetica + Türkçe glifler için /Differences (cp1254 konumları).
 import { withVpLayers } from './vplayers.js'; // u2-10a
-import { pickBox, clipInfinite } from './infline.js'; // r6
 import { visualText } from './plot/bidi.js'; // r5-plot: Arapça / İbranice
 import { layoutShx, shxEnabled } from './shx/registry.js'; // r5-plot: SHX yazı tek çizgili çizdirilir
 import { vpView, vpClipRings, vpBorderPrims } from './plot/vpview.js'; // r5-plot; hesap layout/vp.js'ten (r6-pafta)
@@ -19,6 +18,7 @@ import { outputNote } from './drawlimit.js'; // Ü7 O-2
 import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
 import { pdfImageOf, grayOf as oleGray } from './ole/pdfimage.js'; // u2-2-ole-onizleme: OLE önizleme resimleri ve gerçek renkler
 import { makeStyler, pdfFillPattern, isObjColor } from './plotstyle/model.js'; // Ü4.4 çizim stili tablosu (CTB/STB)
+import { clipInf } from './infline.js'; // XLINE / RAY
 
 export const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
 const PT = 72 / 25.4; // mm -> pt
@@ -194,7 +194,7 @@ async function pageContent(doc, o) {
   const setFill = (hex) => { if (hex !== curFill) { ops.push(`${rgb(hex)} rg`); curFill = hex; } };
   const setW = (mm) => { if (Math.abs(mm - curW) > 1e-6) { ops.push(`${n(mm * PT)} w`); curW = mm; } };
   const setDash = (arr) => { const s = arr ? `[${arr.map(n).join(' ')}] 0 d` : '[] 0 d'; if (s !== curDash) { ops.push(s); curDash = s; } };
-  let wr = [x0, y0, x1, y1];
+  let winBox = [x0, y0, x1, y1]; // çizdirilen model dikdörtgeni (XLINE / RAY buna kırpılır)
   let inWin = (b) => !(b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1);
 
   const lwk = o.lwScale > 0 ? o.lwScale : 1;
@@ -209,6 +209,8 @@ async function pageContent(doc, o) {
   let ltk = null; // PSLTSCALE=1 iken pafta penceresinde desen ölçeği: kâğıt k (pencere ölçeğinden bağımsız)
   const lts = (o.layout?.modelDoc || doc).ltscale || 1; // LTSCALE çizimindir (pafta belgesindeki kopya eski kalabilir)
   const ltDef = (p) => { const name = p.lt ?? doc.layers.get(p.tl ?? p.layer)?.lt; return name ? doc.ltypes.get(name) : null; };
+  /** Desen boyu (çizim birimi): sonsuz doğrunun kesikleri baz noktasından sayılır */
+  const dashUnits = (p) => (ltDef(p)?.total > 0 ? (ltDef(p).total * lts * (p.lts || 1) * (ltk ?? k)) / k : 0);
   const dashPt = (p) => {
     if (st) { const d = PS.dash(st); if (d !== undefined) return d && d.map((v) => v * PT); } // sabit (kâğıt) çizgi tipi
     const L = doc.layers.get(p.tl ?? p.layer);
@@ -302,11 +304,13 @@ async function pageContent(doc, o) {
   if (!o.plotHidden) for (const [name, L] of D.layers || []) if (!isPlotLayer(name, L)) noPlot.add(name);
   for (const id of D.order) {
     let it = D.items.get(id);
-    if (!pickBox(it) || D._isoHidden?.has(id)) continue; // HIDEOBJECTS: gizli nesne çizdirilmez
-    if (annoView && it.e?._anno) { const v = annoView(it); if (!v?.bbox) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox }; }
-    if (!inWin(pickBox(it))) continue;
+    if (!(it?.bbox || it?.inf) || D._isoHidden?.has(id)) continue; // HIDEOBJECTS: gizli nesne çizdirilmez
+    if (annoView && it.e?._anno) { const v = annoView(it); if (!(v?.bbox || (v && it.inf))) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox, inf: it.inf }; }
+    const shown = it.bbox && inWin(it.bbox);
+    if (!shown && !it.inf) continue;
     for (let p of dMode ? displayPrims(it.prims, dMode, it.e?.type) : it.prims) {
-      if (p.infinite && !(p = clipInfinite(p, wr))) continue; // r6: XLINE / RAY çizdirme alanına kırpılır
+      const inf = p.infinite;
+      if (inf ? !(p = clipInf(p, winBox, dashUnits(p))) : !shown) continue;
       if (!D.primVisible(p) || p.oleFrame || p.noplot) continue; // u2-2-ole-onizleme: OLE çerçevesi çizdirilmez (AutoCAD OLEFRAME=2)
       if (noPlot.size && noPlot.has(p.layer)) continue; // Ü4.1: NoPlot / Defpoints
       if (o.skipLayer?.(p.layer, D)) continue; // Ü4.6: yayınlama süzgeci (ör. çizdirilmeyen katmanlar)
@@ -342,6 +346,7 @@ async function pageContent(doc, o) {
         continue;
       }
       if (p.t === 'pl') {
+        if (inf) ops.push(`q ${n(X(winBox[0]))} ${n(Y(winBox[1]))} ${n(X(winBox[2]) - X(winBox[0]))} ${n(Y(winBox[3]) - Y(winBox[1]))} re W n`); // desen bazdan başlar: pencere dışına taşan başlangıç kesilir
         const lwt = LWT(p), wide = p.width * k > lwt; // genişlikli polyline: uçlar düz, köşeler gönyeli (AutoCAD); çizgi kalınlığı değil geometri
         setStroke(col); setW(wide ? p.width * k : lwt); setDash(dashPt(p)); if (wide) capJoin(0); else if (PS) setCapJoin(); else capJoin(1);
         const s = [];
@@ -360,6 +365,7 @@ async function pageContent(doc, o) {
         ops.push(s.join(' ') + ' S');
         // karmaşık çizgi tipi: gömülü yazılar (desen evresi ekrandaki ile aynı)
         if (curDash !== '[] 0 d' && ltDef(p)?.elems) for (const q of ltypeTextsFor(p, ltDef(p), lts * (p.lts || 1) * (ltk ?? k) / k, doc.textStyles)) emitText({ ...q, ha: 'left', va: 'alphabetic' }, col);
+        if (inf) { ops.push('Q'); curStroke = ''; curW = -1; curDash = ''; curFill = ''; curCap = null; curJoin = null; }
       } else if (p.t === 'fill' || p.t === 'wipe') {
         if (p.wd || !p.rings.every((r) => r.every(Number.isFinite))) continue; // wd: ardından aynı genişlikte çizilen polyline (saydamken iki kat koyu olmasın)
         const path = p.rings.map((r) => { const s = []; for (let i = 0; i < r.length; i += 2) s.push(`${n(X(r[i]))} ${n(Y(r[i + 1]))} ${i ? 'l' : 'm'}`); return s.join(' ') + ' h'; }).join(' ');
@@ -403,7 +409,7 @@ async function pageContent(doc, o) {
     const V = vpView(vp);
     if (!V || V.off) continue;
     const vs = V.vs;
-    const save = { X, Y, k, inWin, ptH, vbox, wr }, alpha0 = curAlpha;
+    const save = { X, Y, k, inWin, ptH, vbox, winBox }, alpha0 = curAlpha;
     ptH = vp.height * k * PT;
     const k0 = save.k;
     const Xp = (x) => (cxp + (x - cxw) * k0) * PT, Yp = (y) => (cyp + (y - cyw) * k0) * PT; // kâğıt -> pt (sabit ölçek)
@@ -411,7 +417,7 @@ async function pageContent(doc, o) {
     X = (mx) => Xp(c.x + (mx - V.m[0]) * vs); Y = (my) => Yp(c.y + (my - V.m[1]) * vs);
     k = save.k * vs;
     ltk = o.layout.modelDoc?.psltscale === 0 ? null : save.k;
-    const [mx0, my0, mx1, my1] = wr = vbox = V.box; // wr (r6): XLINE / RAY kırpma alanı
+    const [mx0, my0, mx1, my1] = winBox = vbox = V.box;
     inWin = (b) => !(b[2] < mx0 || b[0] > mx1 || b[3] < my0 || b[1] > my1);
     const px0 = Xp(c.x - vp.width / 2), py0 = Yp(c.y - vp.height / 2), px1 = Xp(c.x + vp.width / 2), py1 = Yp(c.y + vp.height / 2);
     ops.push(`q ${n(px0)} ${n(py0)} ${n(px1 - px0)} ${n(py1 - py0)} re W n`);
@@ -427,7 +433,7 @@ async function pageContent(doc, o) {
     closeOc();
     ops.push('Q');
     curStroke = ''; curFill = ''; curW = -1; curDash = ''; curCap = null; curJoin = null; curAlpha = alpha0;
-    ({ X, Y, k, inWin, ptH, vbox, wr } = save);
+    ({ X, Y, k, inWin, ptH, vbox, winBox } = save);
     ltk = null;
   }
   // pencere sınırları: AutoCAD gibi pencerenin kendi katmanında çizdirilir (Defpoints / yazdırılmayan katmanda görünmez)

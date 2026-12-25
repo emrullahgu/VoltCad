@@ -2,6 +2,7 @@
 import { segments, oneWay } from './nesneler.mjs';
 import { addConstraintsToDoc } from '../../src/constraints.js';
 import { tess, I, newTessPass } from '../../src/geometry.js';
+import { clipInfs } from '../../src/infline.js';
 import { randomDoc, randomInput, feed, snap, check, firstDiff, CURVES, TYPES, rng } from './surucu.mjs';
 
 /** Komut → ağırlık. Seçim ister: önce rastgele nesneler seçilir (kilitli katmandakiler dahil denenir) */
@@ -14,14 +15,15 @@ const plain = (e) => JSON.stringify(e && { ...e, _dassoc: undefined, _dimText: u
 const WIDE = (e) => e && (e.constantWidth || (e.vertices || []).some((v) => v.startWidth || v.endWidth));
 export function geometryRule(doc, cmd, ops, at = [0, 0]) {
   const rule = RULE[cmd]; if (!rule) return null;
-  const draw = (e) => { const out = []; tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles, pass: newTessPass() }, out); return segments(out.filter((p) => p.t === 'pl'), [1, 0, 0, 1, -at[0], -at[1]]); };
+  const FAR = 1e5, box = [at[0] - FAR, at[1] - FAR, at[0] + FAR, at[1] + FAR]; // sonsuz doğru: bu kutudaki parçası kaynak / sonuç sayılır
+  const draw = (e) => { const out = []; tess(e, { m: I, layer: null, color: null, blocks: doc.blocks, depth: 0, styles: doc.textStyles, pass: newTessPass() }, out); return segments(clipInfs(out, box).filter((p) => p.t === 'pl'), [1, 0, 0, 1, -at[0], -at[1]]); };
   for (const op of ops) {
     const first = new Map(), last = new Map(); // nesnenin adımdaki ilk ve son hâli
     for (const c of op.changes) { if (!first.has(c.id)) first.set(c.id, c.before); last.set(c.id, c.after); }
     const A0 = [...first.values()].filter(Boolean), B0 = [...last.values()].filter(Boolean);
     if ([...A0, ...B0].some((e) => WIDE(e) || /TEXT|DIMENSION|HATCH/.test(e.type))) continue; // yazı ve dolgu: geometri sınamasında (senaryo-duzenleme-geometri)
-    const A = A0.flatMap(draw), B = B0.flatMap(draw); if (!A.length) continue; // RAY, SOLID…
-    const span = (k) => { let a = Infinity, b = -Infinity; for (const S of [A, B]) for (const q of S) { a = Math.min(a, q[k], q[k + 2]); b = Math.max(b, q[k], q[k + 2]); } return b - a; }, tol = 0.2 + 0.004 * Math.max(span(0), span(1)); // örnekleme payı
+    const A = A0.flatMap(draw), B = B0.flatMap(draw); if (!A.length) continue; // SOLID…
+    const span = (k) => { let a = Infinity, b = -Infinity; for (const S of [A, B]) for (const q of S) if (Math.hypot(q[2] - q[0], q[3] - q[1]) < FAR / 10) { a = Math.min(a, q[k], q[k + 2]); b = Math.max(b, q[k], q[k + 2]); } return Math.max(0, b - a); }, tol = 0.2 + 0.004 * Math.max(span(0), span(1)); // örnekleme payı
     if (rule !== 'ust') { const d = oneWay(B, A); if (d > tol) return `sonuç kaynağın dışında (${d.toPrecision(3)})`; }
     if (rule !== 'alt') { const d = oneWay(A, B); if (d > tol) return `kaynağın bir bölümü kayıp (${d.toPrecision(3)})`; }
   }

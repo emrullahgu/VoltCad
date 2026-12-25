@@ -244,7 +244,7 @@ test('kısa devre: evirici katkısı = artış; Icn yalnız üretimle aşılırs
   const gb = B.sc.buses.find((b) => b.id === 'P:GES-P');
   assert.equal(gb.okBefore, true); assert.equal(gb.okAfter, false);
   assert.ok(B.issues.some((i) => i.code === 'GEN.ICN' && i.ids.includes('P:GES-P')));
-  // ADP: Icn 6 kA (newPanel varsayılanı) trafo tarafında zaten aşılıyor
+  // ADP: Icn 6 kA (examplePanel varsayılanı) trafo tarafında zaten aşılıyor
   assert.ok(B.issues.some((i) => i.code === 'GEN.ICN.PRE' && i.ids.includes('P:ADP')));
   // en küçük akımda evirici katkısı alınmaz (shortcircuit.js kuralı)
   assert.ok(near(g.Ik3minA, B.sc.buses.find((b) => b.id === 'P:GES-P').Ik3minA));

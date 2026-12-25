@@ -97,7 +97,21 @@ Yeniden yerleştirmede blok tanımı yerinde güncellenir (aynı bloğu kullanan
 - DXF: ön görünüş bloğu normal blok olarak yazılır; INSERT'in panosu VOLTCAD XDATA'sında `cabpano` alanıyla saklanır ve geri okunur.
 - Jenerik ölçüler: `data/catalog/generic/pano.json` (= `genericCabinetPackage()`; testte eşitliği denetlenir) katalog sekmesinde jenerik katmanda görünür.
 
+## Şemayla tutarlılık (`src/cabinet/schemdev.js`)
+"Şemadaki cihazları yerleştir" (varsayılan açık; `settings.schem`): SEMAURET ile üretilmiş devrelerde koruma / KAK / klemens etiketleri şemadan alınır; kontaktör, röle ve sürücü de raya ya da plakaya eklenir. Şemada `-Q1` kullanılıyorsa ana şalter `-Q0` olur. "Kapı cihazlarını ekle" buton ve lambaları kapıya dizer. Motorlar saha cihazıdır, panoda aranmaz.
+
+| Kod (paket `cabschem`) | Düzey | Anlam |
+|---|---|---|
+| `PANO.SEMAESKI` | Uyarı | Devre cetvelde değişti ya da silindi, şema eski |
+| `PANO.SEMAYOK` | Bilgi | Cetveldeki devre şemada yok |
+| `PANO.CIHAZYOK` | Uyarı | Şema cihazı pano yerleşiminde yok |
+| `PANO.KAPIYOK` | Bilgi | Buton / lamba kapıda yok |
+| `PANO.FAZLA` | Bilgi | Yerleşimdeki ek cihaz şemada yok |
+
+`PANO.SEMAESKI` üretim anında çizilen değerleri karşılaştırır (`doc.vcSchemgen` devre kaydı `v`: başlık, güç, akım, kablo; yerleşik besleme makrosunda faz / KAK düzeni) — yalnız makronun çizdiği değerler. Elle değiştirilmiş sayfada yeni değer yazılmışsa güncel sayılır. Kayıt yoksa (DXF / DWG, eski dosya) yalnız başlık ve güç yazısı denetlenir.
+
 ## Kabuller ve sınırlar
+- Katalog kaydı olmayan kontaktör, röle ve sürücünün gövde ölçüsü tipik kabuldür (listede "tipik ölçü" yazar) ve kaybı ısıl hesaba girmez. Elle çizilmiş (SEMAURET dışı) cihazların panosu bilinmediğinden yerleşime kendiliğinden eklenmez.
 - Jenerik muhafaza ölçü ızgarası, plaka payı (35 mm), kanal kesitleri ve et kalınlığı (2 mm), klemens genişlikleri, MCCB gövde ölçüleri (`MCCB_TYPICAL`), DIN cihaz gövdesi (90 × 70 mm) ve iletken çapları **tipik değerlerdir**, hiçbir üreticinin verisi değildir. Gerçek ölçüler kullanıcı tarafından katalog içe aktarmayla girilmelidir; katalog kaydı varsa her zaman kayıt kullanılır.
 - Cihazlar yalnız yatay raylara, soldan sağa dizilir; dikey ray, döndürülmüş cihaz, kapı üstü cihazlar ve çok hücreli şalt panosu sütunları (alan/sütun düzeni) v1'de yoktur. Sabitleme yalnız ray ve konum olarak saklanır; serbest sürükle-bırak yoktur.
 - Sanal kablolama (kanal grafiği, iletken boyu) yoktur; kanal doluluğu yukarıdaki güzergâh kabulüyle **tahmindir**.

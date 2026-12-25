@@ -250,7 +250,14 @@ export function listToEnt(list, base = null, { layer = '0' } = {}) {
     }
     case 'ELLIPSE': need(10); need(11); need(40); put(e, 'center', P(10)); put(e, 'majorAxisEndPoint', P(11)); put(e, 'axisRatio', N(40)); put(e, 'startAngle', N(41)); put(e, 'endAngle', N(42)); if (!base) { e.startAngle ??= 0; e.endAngle ??= 2 * Math.PI; } break;
     case 'SOLID': case 'TRACE': case '3DFACE': need(10); need(11); need(12); [10, 11, 12, 13].forEach((code, k) => put(e, 'corner' + (k + 1), P(code))); e.corner4 ??= { ...e.corner3 }; if (type === '3DFACE') put(e, 'flag', N(70)); break;
-    case 'RAY': case 'XLINE': need(10); need(11); if (P(10)) { const k = base?.basePoint ? 'basePoint' : 'firstPoint'; e[k] = P(10); } if (P(11)) { const k = base?.direction ? 'direction' : 'unitDirection'; e[k] = P(11); } break;
+    case 'RAY': case 'XLINE': {
+      need(10); need(11);
+      const p = P(10), d = P(11), L = d && Math.hypot(d.x, d.y, d.z);
+      if (d && !(L > 0)) throw new LispError(t('{type}: 10 (nokta) ve 11 (yön) grupları gerekli', { type }));
+      if (p) e[base?.basePoint ? 'basePoint' : 'firstPoint'] = p;
+      if (d) e[base?.direction ? 'direction' : 'unitDirection'] = { x: d.x / L, y: d.y / L, z: d.z / L };
+      break;
+    }
     case 'SPLINE': {
       const all = (code) => items.filter((x) => Number(car(x)) === code).map((x) => val(x)), pts = (code) => all(code).map((v) => { const q = pnt(v); return { x: q[0], y: q[1], z: q[2] }; });
       if (pts(10).length) e.controlPoints = pts(10); if (pts(11).length) e.fitPoints = pts(11); if (all(40).length) e.knots = all(40).map(num); if (all(41).length) e.weights = all(41).map(num);

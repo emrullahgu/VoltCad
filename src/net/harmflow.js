@@ -27,6 +27,7 @@
 //             paralel rezonans, yerel çukur = seri rezonans (parabolik ara değer).
 import { SparseBuilder, luFactor, luSolve, refactor, zbusView, SingularError } from './sparse.js';
 import { CVec } from './cplx.js';
+import { judge } from '../verdict.js';
 import { buildLfNetwork, normalizeLfSettings, sourceModel, runLoadFlow, pickMode } from './loadflow.js';
 import { topology } from './opmodes.js';
 import { resolveBus } from './model.js';
@@ -209,9 +210,10 @@ export function buildHarmNetwork(M, T, st = normalizeHfSettings(), { lfSettings 
   const issue = (code, severity, text, ids = []) => issues.push({ code, severity, text, ids, source: 'harmflow' });
   const lst = normalizeLfSettings(lfSettings);
   const B = buildLfNetwork(M, T, lst, { lookup, panelRes });
+  issues.push(...B.issues.filter((i) => i.severity === 'unchecked'));
   const net = B.net;
   const Un = new Map(net.nodes.map((n) => [n.id, pos(n.Un) ?? 400]));
-  const nodes = net.nodes.map((n) => ({ id: n.id, name: n.name || n.id, Un: Un.get(n.id), kind: M.nodes.get(n.id)?.kind || 'bus', on: T.energized.has(n.id) }));
+  const nodes = net.nodes.map((n) => ({ id: n.id, name: n.name || n.id, Un: Un.get(n.id), kind: M.nodes.get(n.id)?.kind || 'bus', on: T.energized.has(n.id), missing: B.missing.get(n.id) || [] }));
   const series = net.branches.map((b) => {
     const m = b.meta || {};
     const L = pos(m.L), n = Math.max(1, num(m.n, 1));
@@ -574,6 +576,12 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
   const iec = getLimits(st.iecProfile, { user, kind: 'iec61000-3-6' });
   const duty = getLimits('ieee18-2012-kondansator', { user, kind: 'capacitor-duty' });
   const H = hnet.hmax, orders = R.orders;
+  // Empedansı bilinmeyen dal (0 Ω alınır): tek kaynaklı, şöntsüz ağda yalnız aşağısındaki baralar etkilenir; kondansatör,
+  // sönüm ya da ikinci kaynak varsa akım paylaşımı ve rezonans bütün ağda değişir. Etkilenen yerde "uygun" denemez (null).
+  const allMiss = [...new Set(hnet.nodes.flatMap((n) => (n.on && n.missing) || []))];
+  const coupled = hnet.shunts.some((s) => s.kind !== 'source') || hnet.shunts.length > 1;
+  const missOf = (nd) => (coupled ? allMiss : nd?.missing || []);
+  const lower = (pass, unk) => (pass == null ? null : judge(pass, unk));
   const P = prepareHarm(hnet);
   const pccNode = hnet.shunts.find((s) => s.id === hnet.pcc)?.node ?? null;
   // baralar (kaynak düğümlerinden yalnız PCC)
@@ -592,9 +600,10 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
     const badV = vl ? orders.filter((h) => pct[h] > vl.ind + 1e-9) : [];
     const planBad = lvl ? orders.filter((h) => { const L = planningLevel(iec, lvl, h); return L != null && pct[h] > L + 1e-9; }) : [];
     const pThd = lvl ? planningThd(iec, lvl) : null;
-    const b = { id: nd.id, name: nd.name, kind: nd.kind, Un: nd.Un, U1, V: Vh, pct, THDv, worst, lim: vl, okThd: vl ? THDv <= vl.thd + 1e-9 : null, badV, level: lvl, planThd: pThd, planBad, okPlanThd: pThd != null ? THDv <= pThd + 1e-9 : null };
+    const missing = missOf(nd), unk = missing.length > 0;
+    const b = { id: nd.id, name: nd.name, missing, kind: nd.kind, Un: nd.Un, U1, V: Vh, pct, THDv, worst, lim: vl, okThd: vl ? judge(THDv <= vl.thd + 1e-9, unk) : null, badV, level: lvl, planThd: pThd, planBad, okPlanThd: pThd != null ? judge(THDv <= pThd + 1e-9, unk) : null };
     buses.push(b);
-    if (vl && !b.okThd) issue('thdv', 'error', `${nd.name}: THDv %${nf(THDv, 2)} > %${nf(vl.thd, 1)} (IEEE 519, ${vl.label})`, [nd.id], { THDv, lim: vl.thd });
+    if (b.okThd === false) issue('thdv', 'error', `${nd.name}: THDv %${nf(THDv, 2)} > %${nf(vl.thd, 1)} (IEEE 519, ${vl.label})`, [nd.id], { THDv, lim: vl.thd });
     if (vl && badV.length) issue('vh', 'error', t('{name}: {badV}. gerilim harmonikleri bireysel sınırı (%{ind}) aşıyor', { name: nd.name, badV: badV.join(', '), ind: nf(vl.ind, 1) }), [nd.id], { h: badV });
     if (lvl && (planBad.length || b.okPlanThd === false)) issue('plan', 'warn', t('{name}: IEC TR 61000-3-6 {lvl} planlama seviyesi aşılıyor{v1}{v2}', { name: nd.name, lvl, v1: planBad.length ? ` (h = ${planBad.join(', ')})` : '', v2: b.okPlanThd === false ? `; THDv %${nf(THDv, 2)} > %${nf(pThd, 1)}` : '' }), [nd.id], { h: planBad });
   });
@@ -623,8 +632,9 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
     const Ih = {};
     for (const h of orders) Ih[h] = R.Ish[sh.id][h];
     const d = capacitorDuty(sh.F, Ih, { limits: duty });
+    d.ok = lower(d.ok, allMiss.length > 0);
     caps.push({ id: sh.id, name: sh.name, node: sh.node, F: sh.F, Ih, duty: d });
-    if (!d.ok) issue('capDuty', 'error', t('{name}: kondansatör görev sınırı aşılıyor ({v1})', { name: sh.name, v1: d.fails.map((k) => `${k} %${nf(d.pct[k], 0)} > %${d.limits[k]}`).join(', ') }), [sh.node], { fails: d.fails, pct: d.pct });
+    if (d.ok === false) issue('capDuty', 'error', t('{name}: kondansatör görev sınırı aşılıyor ({v1})', { name: sh.name, v1: d.fails.map((k) => `${k} %${nf(d.pct[k], 0)} > %${d.limits[k]}`).join(', ') }), [sh.node], { fails: d.fails, pct: d.pct });
   }
   // kaynaklar ve PCC
   const sources = [];
@@ -652,9 +662,10 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
     const ratio = Isc && IL > 0 ? Isc / IL : null;
     const applies = ieee ? currentApplies(ieee, Un) : false;
     const cls = applies ? currentClass(ieee, ratio) : null;
-    const rows = orders.map((h) => { const lim = cls ? currentLimit(ieee, cls, h) : null; const p = IL > 0 ? ((kd * Ih[h]) / IL) * 100 : null; return { h, I: Ih[h], Id: kd * Ih[h], pctIL: p, lim, ok: lim == null || p == null || p <= lim + 1e-9 }; });
+    const pccMiss = missOf(nd), pccUnk = pccMiss.length > 0;
+    const rows = orders.map((h) => { const lim = cls ? currentLimit(ieee, cls, h) : null; const p = IL > 0 ? ((kd * Ih[h]) / IL) * 100 : null; return { h, I: Ih[h], Id: kd * Ih[h], pctIL: p, lim, ok: lim == null || p == null ? true : judge(p <= lim + 1e-9, pccUnk) }; });
     const TDD = IL > 0 ? ((kd * Math.sqrt(s2)) / IL) * 100 : null;
-    pcc = { ...row, Un, Z1, Isc, Sk: Isc ? (SQ3 * Un * Isc) / 1e6 : null, IL, ILsrc, kd, ratio, cls, TDD, tddOk: cls && TDD != null ? TDD <= cls.tdd + 1e-9 : null, rows, badI: rows.filter((r) => !r.ok).map((r) => r.h), Zh: R.Zsrc[sh.id] || [] };
+    pcc = { ...row, missing: pccMiss, Un, Z1, Isc, Sk: Isc ? (SQ3 * Un * Isc) / 1e6 : null, IL, ILsrc, kd, ratio, cls, TDD, tddOk: cls && TDD != null ? judge(TDD <= cls.tdd + 1e-9, pccUnk) : null, rows, badI: rows.filter((r) => r.ok === false).map((r) => r.h), Zh: R.Zsrc[sh.id] || [] };
     if (pcc.tddOk === false) issue('tdd', 'error', `PCC (${sh.name}): TDD %${nf(TDD, 2)} > %${nf(cls.tdd, 1)} (IEEE 519, Isc/IL = ${nf(ratio, 0)})`, [sh.node], { TDD, lim: cls.tdd });
     if (pcc.badI.length) issue('ih', 'error', t('PCC ({name}): {badI}. akım harmonikleri IEEE 519 sınırını aşıyor', { name: sh.name, badI: pcc.badI.join(', ') }), [sh.node], { h: pcc.badI });
   }
@@ -670,8 +681,8 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
     for (const r of em.rows) {
       const vpct = ((R.V[pcc.node]?.[r.h] || 0) / (pcc.Un / SQ3)) * 100;
       r.V = vpct; r.I = pcc.Ih[r.h];
-      r.okV = r.EU == null ? null : vpct <= r.EU + 1e-9;
-      r.okI = r.EI == null ? null : r.I <= r.EI + 1e-9;
+      r.okV = r.EU == null ? null : judge(vpct <= r.EU + 1e-9, pcc.missing.length > 0);
+      r.okI = r.EI == null ? null : judge(r.I <= r.EI + 1e-9, pcc.missing.length > 0);
     }
     emission = em;
     if (em.lv) issue('emisLv', 'warn', t('Emisyon tahsisi yapılmadı: {v1} (OG şebeke / trafo OG barasını PCC olarak modelleyin ya da AG için işletmeci sınırlarını kullanın)', { v1: em.errors[0] }), [pcc.node]);
@@ -680,6 +691,10 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
     if (badV.length || badI.length) issue('emission', 'error', t('PCC emisyonu IEC TR 61000-3-6 aşama 2 tahsisini aşıyor{v1}{v2}', { v1: badV.length ? ` — gerilim h = ${badV.join(', ')}` : '', v2: badI.length ? t(' — akım h = {badI}', { badI: badI.join(', ') }) : '' }), [pcc.node], { badV, badI });
     const ex = em.rows.filter((r) => r.exhausted).map((r) => r.h);
     if (ex.length) issue('emisExhausted', 'warn', t('Emisyon tahsisi: h = {ex} için üst şebekeden aktarılan pay planlama seviyesini dolduruyor (G_h = 0)', { ex: ex.join(', ') }), [pcc.node], { h: ex });
+  }
+  const unkBus = buses.filter((b) => b.missing.length);
+  if (allMiss.length && (unkBus.length || caps.length || pcc?.missing.length)) {
+    issue('cableMissing', 'unchecked', t('Harmonik sınırları kontrol edilemedi — eksik veri: {list}; etkilenen: {names}', { list: allMiss.join(', '), names: [...new Set([...unkBus.map((b) => b.name), ...caps.map((c) => c.name)])].join(', ') || pcc.name }), unkBus.length ? [unkBus[0].id] : [], { missing: allMiss });
   }
   return { buses, branches, caps, sources, pcc, emission, issues, profiles: { ieee, iec, duty } };
 }
@@ -769,5 +784,5 @@ export function filterSearch(hnet, { node, base = {}, hnList = [4.3, 4.7, 6.7], 
     rows.push({ hn, Qeff, F, THDv, duty: { pct: duty.pct, ok: duty.ok, fails: duty.fails }, ok, score: THDv });
   }
   const okRows = rows.filter((r) => r.ok).sort((a, b) => a.score - b.score || a.Qeff - b.Qeff);
-  return { best: okRows[0] || null, rows };
+  return { best: okRows[0] || null, rows, missing: [...new Set(hnet.nodes.flatMap((n) => (n.on && n.missing) || []))] };
 }

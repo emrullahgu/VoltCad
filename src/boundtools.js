@@ -8,6 +8,8 @@
 // başka bir adanın içinde olmayan CW çevrimler adadır (AutoCAD BOUNDARY "ada algılama" davranışı).
 // boundary.js/findBoundary tarama (HATCH) için olduğu gibi korunur; bu modül adaları da veren ayrı bir çözücüdür.
 import { bulgePolyInfo } from './measuregeom.js';
+import { clipInfs, infRegion } from './infline.js'; // XLINE / RAY
+import { forSegPairs } from './segpairs.js';
 
 /** Düz halka [x0,y0,x1,y1,...] işaretli alanı (CCW > 0). Ayakkabı bağı ilk köşeye göre (öteleme değişmez) hesaplanır:
  *  büyük mutlak koordinatlarda (ör. UTM, x·y ≈ 10¹²) çarpımların sadeleşme hatası önlenir. */
@@ -40,16 +42,17 @@ const reverseRing = (r) => { const o = []; for (let i = r.length - 2; i >= 0; i 
 
 /** Belgedeki görünür ilkellerden doğru parçaları (region: [x0,y0,x1,y1] dünya dikdörtgeni) */
 export function collectSegments(doc, region, maxSegs = 40000) {
-  const segs = [];
+  const segs = [], wide = infRegion(region);
   for (const id of doc.query(region[0], region[1], region[2], region[3])) {
     const it = doc.items.get(id);
-    if (!it?.bbox || !doc.isVisible(it)) continue;
-    for (const p of it.prims) {
-      if (!doc.primVisible(p) || p.infinite) continue;
+    if (!(it?.bbox || it?.inf) || !doc.isVisible(it)) continue;
+    for (const p of clipInfs(it.prims, wide)) {
+      if (!doc.primVisible(p)) continue;
       const rings = p.t === 'pl' && !p.point ? [[p.pts, p.closed]] : p.t === 'fill' && !p.hatch ? p.rings.map((r) => [r, true]) : [];
       for (const [r, closed] of rings) {
         const n = r.length;
         for (let i = 0; i + 3 < n; i += 2) segs.push([r[i], r[i + 1], r[i + 2], r[i + 3]]);
+        if (p.art) segs[segs.length - 1].art = p.art; // XLINE / RAY'in kırpma uçları (gaptol.js serbest uç saymaz)
         if (closed && n >= 6) segs.push([r[n - 2], r[n - 1], r[0], r[1]]);
       }
       if (segs.length > maxSegs) return null;
@@ -72,18 +75,7 @@ export function planarGraph(segs, minEps = 0, maxCross = Infinity, trackId = und
   // ör. UTM'de ulp ≈ 10⁻⁹ m) küçük olmamalı — yoksa aynı noktada buluşan uçlar ayrı köşe sayılır
   const M = Math.max(Math.abs(x0), Math.abs(y0), Math.abs(x1), Math.abs(y1));
   const eps = Math.max(diag * 1e-9, M * 64 * Number.EPSILON, minEps); // minEps: yerel aramada görünümün toleransı (gaptol.js)
-  const N = segs.length;
-  // ızgara kovaları: yalnız yakın parçalar sınanır
-  const cell = diag / Math.max(8, Math.sqrt(N));
-  const grid = new Map(), big = [];
-  segs.forEach((s, i) => {
-    const i0 = Math.floor((Math.min(s[0], s[2]) - x0) / cell), i1 = Math.floor((Math.max(s[0], s[2]) - x0) / cell);
-    const j0 = Math.floor((Math.min(s[1], s[3]) - y0) / cell), j1 = Math.floor((Math.max(s[1], s[3]) - y0) / cell);
-    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 4096) { big.push(i); return; }
-    for (let a = i0; a <= i1; a++) for (let b = j0; b <= j1; b++) { const k = a * 1e6 + b; (grid.get(k) || grid.set(k, []).get(k)).push(i); }
-  });
   const params = segs.map(() => [0, 1]);
-  const done = new Set();
   const onSeg = (s, x, y) => { // x,y parçanın üzerindeyse parametresi, değilse null
     const dx = s[2] - s[0], dy = s[3] - s[1], L2 = dx * dx + dy * dy;
     const t = ((x - s[0]) * dx + (y - s[1]) * dy) / L2;
@@ -94,11 +86,8 @@ export function planarGraph(segs, minEps = 0, maxCross = Infinity, trackId = und
   const bx = segs.map((s) => [Math.min(s[0], s[2]) - eps * 4, Math.min(s[1], s[3]) - eps * 4, Math.max(s[0], s[2]) + eps * 4, Math.max(s[1], s[3]) + eps * 4]);
   let cross = 0;
   const testPair = (i, j) => {
-    if (i === j || cross > maxCross) return;
     const p = bx[i], q = bx[j]; // kutuları değmeyen çift kesişmez (kalabalık çizimde asıl kazanç)
     if (p[0] > q[2] || q[0] > p[2] || p[1] > q[3] || q[1] > p[3]) return;
-    const key = i < j ? i * N + j : j * N + i;
-    if (done.has(key)) return; done.add(key);
     const a = segs[i], b = segs[j];
     const d1x = a[2] - a[0], d1y = a[3] - a[1], d2x = b[2] - b[0], d2y = b[3] - b[1];
     const den = d1x * d2y - d1y * d2x;
@@ -114,11 +103,7 @@ export function planarGraph(segs, minEps = 0, maxCross = Infinity, trackId = und
     cross++;
     params[i].push(Math.min(1, Math.max(0, u))); params[j].push(Math.min(1, Math.max(0, v)));
   };
-  for (const list of grid.values()) {
-    if (cross > maxCross) break;
-    for (let x = 0; x < list.length; x++) { for (let y = x + 1; y < list.length; y++) testPair(list[x], list[y]); for (const b of big) testPair(list[x], b); }
-  }
-  for (let x = 0; x < big.length; x++) for (let y = x + 1; y < big.length; y++) testPair(big[x], big[y]);
+  forSegPairs(segs, (i, j) => { testPair(i, j); return cross > maxCross; });
 
   if (cross > maxCross) return { V: [], adj: new Map(), eps, raw: new Map(), segV: new Map(), tooMany: true }; // yarım graf yanlış yüz verir
 

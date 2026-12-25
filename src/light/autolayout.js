@@ -23,7 +23,7 @@ import { gridLayout } from '../lighting.js';
 import { lumenFromRoom, utilisationFactor, calcSurfaces, pointInRing, signedArea, ringCentroid } from './room.js';
 import { prepareScene, lampSets } from './illum.js';
 import { evalSurface } from './calcsurf.js';
-import { decimalSep, t } from '../i18n.js';
+import { decimalSep, t, fmtNum } from '../i18n.js';
 
 const D2R = Math.PI / 180;
 export const SAMPLE_LABEL = t('Kurgusal örnek — gerçek ürün verisi değildir');
@@ -168,7 +168,9 @@ export function autoLayout(room, o = {}) {
   const ufSrc = UF ? t('kullanıcı') : t('yaklaşık (room.js utilisationFactor)');
   let lumen = null, grid = null;
   const layoutFor = (uf) => {
+    if (!(uf > 0)) throw new Error(t('UF sıfır: armatür ışığı çalışma düzlemine ulaşmıyor'));
     lumen = lumenFromRoom(room, { E, phi, P: num(o.P, type.P || 0), UF: uf, MF });
+    if (lumen.errors.length) throw new Error(lumen.errors.join('; '));
     if (lumen.N > maxLum) throw new Error(t('Gereken armatür sayısı {N} > {maxLum} — armatür akısını ya da UF\'yi denetleyin', { N: lumen.N, maxLum }));
     grid = shrGrid(room.ring, lumen.N, { hm, shrMax });
   };
@@ -222,8 +224,8 @@ export function autoLayout(room, o = {}) {
       steps.push({ nx: cur.nx, ny: cur.ny, n: cur.points.length, Em: cur.verify.Em, U0: cur.verify.U0, ok: cur.ok, why: `−1 ${cur.nx < prev.nx ? t('sütun (x)') : t('sıra (y)')}` });
     }
   }
-  if (!cur.ok) warnings.push(t('Ölçüt {maxIter} düzeltme adımında sağlanamadı (Em {Em} lx, U0 {U0}) — armatür tipini, SHR_max\'ı ya da hedefi gözden geçirin', { maxIter, Em: cur.verify.Em.toFixed(0), U0: cur.verify.U0.toFixed(2) }));
-  if (!cur.shrOk) warnings.push(t('Aralık SHR_max·hm = {smax} m\'yi aşıyor', { smax: smax.toFixed(2) }));
+  if (!cur.ok) warnings.push(t('Ölçüt {maxIter} düzeltme adımında sağlanamadı (Em {Em} lx, U0 {U0}) — armatür tipini, SHR_max\'ı ya da hedefi gözden geçirin', { maxIter, Em: cur.verify.Em.toFixed(0), U0: fmtNum(cur.verify.U0, 2) }));
+  if (!cur.shrOk) warnings.push(t('Aralık SHR_max·hm = {smax} m\'yi aşıyor', { smax: fmtNum(smax, 2) }));
   if (type.sample) warnings.push(t('{SAMPLE_LABEL}: gerçek fotometri (FOTOMETRİ) yükleyin', { SAMPLE_LABEL }));
   if (UF && !ufUser) warnings.push(t('UF eşdeğer kutu yaklaşığıdır; üretici UF tablosu ya da radyozite önceliklidir'));
   const P = num(o.P, type.P || 0);

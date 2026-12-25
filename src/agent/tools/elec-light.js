@@ -135,7 +135,9 @@ export function emergencyCore(doc, input) {
   assumptions.push(t('Acil hesapta yansıma 0 alınır (yalnız doğrudan bileşen), MF = {MF}', { MF: input.MF ?? AUTO_EM_DEFAULTS.MF }));
   const res = placeEmergency({ routes, points, areas, type, h, MF: input.MF ?? AUTO_EM_DEFAULTS.MF });
   for (const f of res.findings || []) if (f.severity === 'error' || f.severity === 'warning') warnings.push(String(f.message || f.text || ''));
-  if (!res.ok) warnings.push(t('Yerleşim tüm EN 1838 denetimlerini sağlamadı (bulgulara bakın)'));
+  for (const f of res.unchecked || []) warnings.push(String(f.message || ''));
+  if (res.ok == null) warnings.push(t('EN 1838 denetimi tamamlanamadı: yerleşimin uygunluğu kontrol edilemedi'));
+  else if (!res.ok) warnings.push(t('Yerleşim tüm EN 1838 denetimlerini sağlamadı (bulgulara bakın)'));
   warnings.push(t('Özerklik süresi, test ve kayıt EN 50172 ve Türkiye yangın yönetmeliği profiline göre ACILBELGE ile belgelenmelidir'));
   return { res, type, toM, assumptions, warnings, sources: srcs('em1838', 'em50172'), engine: ['src/light/emerg-auto.js placeEmergency', 'src/light/emergency.js evalRoute / antiPanic / emphasisCheck', 'src/light/illum.js'] };
 }
@@ -146,7 +148,7 @@ export function lightLayout(doc, input, deps = {}) {
     const C = emergencyCore(doc, input);
     const rows = C.res.placed.map((p) => ({ x_m: rd(p.x, 3), y_m: rd(p.y, 3), z_m: rd(p.z, 3), reason: p.reason, label: p.label, ...(doc ? { x: rd(p.x / C.toM, 3), y: rd(p.y / C.toM, 3) } : {}) }));
     const head = {
-      mode: 'emergency', placed: rows.length, ok: !!C.res.ok, iterations: C.res.iterations ?? null,
+      mode: 'emergency', placed: rows.length, ok: C.res.ok ?? null, iterations: C.res.iterations ?? null,
       spacing: (C.res.spacing || []).slice(0, 20).map((s) => ({ width_m: rd(s.width, 2), S_m: rd(s.S, 2), Se_m: rd(s.Se, 2) })),
       findings: (C.res.findings || []).filter((f) => f.severity !== 'info').slice(0, 20).map((f) => ({ severity: f.severity, text: String(f.message || f.text || '') })),
       ...elecMeta(C),
@@ -192,7 +194,7 @@ export function lightPropose(doc, input, deps = {}) {
   });
   const meta = elecMeta(C);
   const head = em
-    ? t('{n} acil armatür (EN 1838 denetimi: {ok})', { n: pts.length, ok: C.res.ok ? t('sağlandı') : t('sağlanmadı') })
+    ? t('{n} acil armatür (EN 1838 denetimi: {ok})', { n: pts.length, ok: C.res.ok ? t('sağlandı') : C.res.ok == null ? t('kontrol edilemedi') : t('sağlanmadı') })
     : t('{n} armatür ({nx}×{ny}), Em {Em} lx (hedef {E}), U0 {U0}', { n: pts.length, nx: C.res.nx, ny: C.res.ny, Em: rd(C.res.verify.Em, 0), E: C.res.E, U0: rd(C.res.verify.U0, 2) });
   const label = (input.title || (em ? t('Acil aydınlatma yerleşimi ({n})', { n: pts.length }) : t('Armatür yerleşimi ({n})', { n: pts.length }))).slice(0, 120);
   return { ops, label, rationale: rationaleText(head, meta), placed: pts.length, ...meta };

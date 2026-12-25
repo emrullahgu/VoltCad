@@ -55,12 +55,13 @@ Güneş konumu `src/pv/sun.js` (Meeus / PSA, Dalga 2e-8) ile hesaplanır; yeni b
 
 ### PVGIS TMY (CSV ve JSON)
 - Başlıktan `Latitude / Longitude / Elevation`, varsa `Irradiance Time Offset`, `month,year` tablosu; veri `time(UTC),T2m,RH,G(h),Gb(n),Gd(h),IR(h),WS10m,WD10m,SP`.
-- Zaman `YYYYMMDD:HHMM` **UTC**; ışınım o andaki değer kabul edilir (`stamp = instant`), güneş konumu aynı anda hesaplanır. Varsayılan olarak yıl 2023'e taşınır.
+- Zaman `YYYYMMDD:HHMM` **UTC**; ışınım anlık değerdir (`stamp = instant`). Damgaların tümü tam saatse `Irradiance Time Offset` (saat; JSON'da `irradiance_time_offset`) damgaya eklenir ve güneş konumu bu anda hesaplanır; damga dakika taşıyorsa yeniden eklenmez. Kayma yalnız güneş konumunu etkiler; yük profili satır damgasının saatiyle eşlenir. Kaymanın işareti (damga + kayma) PVGIS belgesinden doğrulanmalıdır. Varsayılan olarak yıl 2023'e taşınır.
 - Eğik düzlem saatlik seri dosyası (`G(i)`) yatay bileşen içermediği için reddedilir (açıklayıcı hata).
 
 ### Genel CSV
 - Ayraç (`,` `;` sekme) ve ondalık virgül kendiliğinden bulunur. Sütunlar eş anlamlılardan tanınır (`CSV_ALIASES`): `time/timestamp/zaman/tarih saat`, `ghi/G(h)/küresel`, `dni/Gb(n)`, `dhi/Gd(h)/yaygın`, `temp_air/T2m/sıcaklık`, `wind_speed/WS10m/rüzgâr`, `rh/nem`, `pressure/SP/basınç`, `albedo`; birim ekleri (`(W/m2)`, `[°C]`) yok sayılır. `map:{ghi:'Sütun'}` ile elle eşleme.
-- Zaman biçimleri: ISO 8601 (`Z` / `+03:00` destekli), `GG.AA.YYYY SS:DD`, `A/G/YYYY` (ilk alan > 12 ise `G/A/Y`), `YYYYMMDD:HHMM`, Unix saniyesi. Dilimsiz zaman `tz` yerel saatidir. Zaman sütunu yoksa `year` yılının 1 Ocak 00:00'ından `stepMin` adımla ardışık.
+- Zaman biçimleri: ISO 8601 (`Z` / `+03:00` destekli), `GG.AA.YYYY SS:DD`, `G/A/YYYY` ya da `A/G/YYYY` (AM/PM olabilir), `GG-AA-YYYY`, `YYYYMMDD:HHMM`, Unix saniyesi. Dilimsiz zaman `tz` yerel saatidir. Zaman sütunu yoksa `year` yılının 1 Ocak 00:00'ından `stepMin` adımla ardışık.
+- Eğik çizgili tarihte sıra **dosya düzeyinde** belirlenir (`slashDayFirst`): ilk alanda 12'den büyük değer varsa gün önce, ikincide varsa ay önce; hiçbiri yoksa daha sık değişen alan gündür, o da belirsizse ay önce alınır ve uyarı verilir. Geçersiz tarih (31.02) sonraki aya kaymaz, okunamadı sayılır.
 - Ayrı tarih + saat sütunları: `Tarih;Saat` / `Date;Hour` düzeninde saat sütunu tamsayı (`10`), ondalık (`10,5`) ya da `SS:DD[:ss]` (`10:00`) olabilir (`parseClock`); `Date` + `Time` sütunlarında `Time` yalnız saat taşıyorsa tarihle birleştirilir. Okunamayan saat değeri hata verir (sessizce atlanmaz).
 - Zaman damgaları kesin artan olmalıdır: yinelenen ya da geri giden damga uyarı üretir; satırların yarısı ya da fazlası böyleyse (ör. saat sütunu okunamadığı için tüm satırlar aynı ana düşüyorsa) dosya reddedilir.
 - Negatif ışınım 0 yapılır (uyarı); 1500 W/m² üstü değerler birim uyarısı verir; basınç ortalaması 20000'den büyükse Pa sayılıp hPa'ya, albedo 1,5'ten büyükse yüzde sayılıp orana çevrilir.

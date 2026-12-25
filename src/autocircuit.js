@@ -515,7 +515,7 @@ export function auditInstallation(doc, project, { unitM = null } = {}) {
       const r = res.get(pn.name);
       for (const row of r?.rows || []) {
         const issues = rowIssues(pn, row);
-        if (!issues.some((i) => !i.warn)) continue;
+        if (!issues.some((i) => !i.warn)) continue; // denetlenemeyen (unk) koşul da listelenir; metni nedenini söyler
         const key = row.virtual ? null : circuitKey(pn.name, row.no);
         out.badRows.push({ pano: pn.name, no: String(row.no), desc: row.desc || '', virtual: !!row.virtual, issues, key, ids: row.virtual ? panelSymbolIds(doc, String(row.no).slice(1)) : circuitObjectIds(key, circuits, idx) });
       }

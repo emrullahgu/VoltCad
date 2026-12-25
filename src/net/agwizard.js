@@ -292,7 +292,7 @@ export function wizardReport(B, { dim = null, catalog = null, lfSettings = null 
     let res = null;
     try { res = computeProject(B.project.list, B.project.source); } catch { res = null; }
     const bw = projectBusways(B.project, res);
-    return { count: bw.length, failed: bw.filter((x) => x.check && x.check.pass === false).map((x) => x.label), items: bw.map((x) => ({ label: x.label, pass: x.check?.pass ?? null, util: x.check?.rating?.util ?? null })) };
+    return { count: bw.length, failed: bw.filter((x) => x.check && x.check.pass === false).map((x) => x.label), unchecked: bw.filter((x) => x.check?.pass == null).map((x) => x.label), items: bw.map((x) => ({ label: x.label, pass: x.check?.pass ?? null, util: x.check?.rating?.util ?? null })) };
   });
   out.unbal = safe(() => {
     const U = runUnbalanced({ M, lfSettings: lfSettings || { vdRef: B.lf?.vdRef } });
@@ -323,7 +323,7 @@ export function reportLines(rep) {
   if (rep.vfd?.error) L.push(tOut('VFD yükleri: {error}', { error: rep.vfd.error }));
   else if (rep.vfd) L.push(tOut('VFD yükleri: {count} devre, {kW} kW{v1}', { count: rep.vfd.count, kW: nf(rep.vfd.kW, 1), v1: rep.vfd.rows?.length ? ` (${rep.vfd.rows.join(', ')})` : '' }));
   if (rep.busbar?.error) L.push(tOut('Bara kanalı: {error}', { error: rep.busbar.error }));
-  else if (rep.busbar) L.push(tOut('Bara kanalı: {count} atama{v1}', { count: rep.busbar.count, v1: rep.busbar.failed.length ? tOut(', uygun olmayan: {list}', { list: rep.busbar.failed.join(', ') }) : rep.busbar.count ? tOut(', tümü uygun') : '' }));
+  else if (rep.busbar) L.push(tOut('Bara kanalı: {count} atama{v1}', { count: rep.busbar.count, v1: rep.busbar.failed.length ? tOut(', uygun olmayan: {list}', { list: rep.busbar.failed.join(', ') }) : rep.busbar.unchecked?.length ? tOut(', kontrol edilemeyen: {list}', { list: rep.busbar.unchecked.join(', ') }) : rep.busbar.count ? tOut(', tümü uygun') : '' }));
   if (rep.unbal?.error) L.push(tOut('Dengesiz akış: {error}', { error: rep.unbal.error }));
   else if (rep.unbal) L.push(tOut('Dengesiz akış (unbal1): {v1} · en büyük VUF {v2} · {findings} bulgu', { v1: rep.unbal.converged ? tOut('yakınsadı') : tOut('YAKINSAMADI'), v2: rep.unbal.maxVuf != null ? `%${nf(rep.unbal.maxVuf, 2)} (${rep.unbal.at})` : '—', findings: rep.unbal.findings }));
   return L;

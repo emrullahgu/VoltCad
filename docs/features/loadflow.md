@@ -148,6 +148,11 @@ toplamdır (KCL tam).
 `underVoltage` / `overVoltage` (bara bandı, varsayılan %90…%110), `vdLimit`, `sourceOverload` (S > Sr), `inverterLimit`,
 `compBus`, `compResonance`, `noImpedance`, `phaseAssumed`, `sourceData`; ayrıca modun paralel / kilit hataları.
 
+Boyu ya da kesiti girilmemiş kablo (`noImpedance`, önem derecesi `unchecked`) çözümde sıfır empedans alınır; arkasındaki yüklerde
+`missing` eksik dalları sayar, ΔU "≥" ile gösterilir ve `okVd` aşım yoksa `null` (denetlenemedi) olur. Yazılmış 0 m bilinen değerdir.
+Aynı kural kısa devrede (`cableMissing`, `circuitCableMissing`), BOYUTLANDIR ölçüt 3'te, motor kalkışında ve GESBAGLANTI'da geçerlidir
+(`src/net/eksikboy.js`).
+
 ## KAYIPRAPOR bağlantısı
 
 `registerLossLoadSource` ile kayıtlıdır ("KAYIPRAPOR akımlarını yük akışından al" açıkken ve yük akışı yakınsadığında):

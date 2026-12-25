@@ -116,9 +116,9 @@ test('gPV sigorta: gereksinim (Np, Ns değil), anma aralığı ve kutup sayısı
   // bir kutbu topraklı dizi → tek kutup
   assert.equal(stringProtection({ mod: MOD, np: 3, iscMax: ISCMAX, earthing: 'neg' }).count, 3);
   assert.equal(protectedPoles('floating'), 2); assert.equal(protectedPoles('pos'), 1);
-  // "sigorta yok" seçilmiş ama gerekli → uyarı
+  // "sigorta yok" seçilmiş ama gerekli → hata
   const n = stringProtection({ mod: MOD, np: 3, iscMax: ISCMAX, mode: 'none' });
-  assert.deepEqual(n.checks.map((c) => [c.code, c.ok, c.severity]), [['PVE.FUSE.NEED', false, 'warning']]);
+  assert.deepEqual(n.checks.map((c) => [c.code, c.ok, c.severity]), [['PVE.FUSE.NEED', false, 'error']]);
   // aralık dışı kullanıcı değeri, düşük anma gerilimi
   const bad = stringProtection({ mod: MOD, np: 3, iscMax: ISCMAX, In: 25, Un: 800, vocMax: VOCMAX });
   assert.equal(bad.checks.find((c) => c.code === 'PVE.FUSE.WIN').ok, false);
@@ -208,7 +208,9 @@ test('AC çıkışı: Ib = P/(√3·U), kesici, kablo ve gerilim düşümü', ()
   near(a.Iac, 20000 / (Math.sqrt(3) * 400));
   assert.equal(a.In, 32);
   assert.equal(a.S, minSectionForIn(32, { ins: 'XLPE', method: 'C', ambient: 30, group: 1, loaded: 3 }));
-  near(a.vd, (100 * Math.sqrt(3) * a.Iac * (20 / (56 * a.S))) / 400);
+  // ΔU iletkenin işletme sıcaklığında (XLPE): θ = 30 + 60·(I/Iz′)², R′ = R′20·(1 + 0,00393·(θ − 20)); 20 °C direnciyle %16'ya varan eksik kalırdı
+  const th = 30 + 60 * (a.Iac / a.iz.IzC) ** 2;
+  near(a.theta, th); near(a.vd, (100 * Math.sqrt(3) * a.Iac * (20 / (56 * a.S)) * (1 + 0.00393 * (th - 20))) / 400);
   near(a.Itot, 2 * a.Iac); assert.equal(a.mainIn, 63);
   const b = acSide({ Pac_nom_W: 5000, phases: 1, Iac_max_A: 23 }, 1, normalizeElec({}).ac);
   assert.equal(b.Iac, 23); assert.equal(b.In, 25); assert.match(b.label, /3×/);

@@ -22,6 +22,7 @@
 import { newItemId } from './itemid.js';
 import { validUid, newUid } from './uid.js';
 import { mlBlockRefs } from './mleaderrefs.js';
+import { itemMiss } from './infline.js'; // XLINE / RAY
 import { safeJson } from './histstore.js';
 import { t, tn } from './i18n.js';
 
@@ -139,8 +140,7 @@ export function queryEntities(doc, filter = {}) {
     const x0 = Math.min(a, c), x1 = Math.max(a, c), y0 = Math.min(b, d), y1 = Math.max(b, d);
     cand = new Set();
     for (const id of doc.query(x0, y0, x1, y1)) {
-      const bb = doc.items.get(id)?.bbox;
-      if (bb && bb[0] <= x1 && bb[2] >= x0 && bb[1] <= y1 && bb[3] >= y0) cand.add(id);
+      if (!itemMiss(doc.items.get(id), x0, y0, x1, y1)) cand.add(id);
     }
   }
   const out = [];

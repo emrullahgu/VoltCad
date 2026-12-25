@@ -14,6 +14,7 @@
 // durum); yansıyan ışık (UFR) ve tabela/cephe parıltısı bu birimde hesaplanmaz.
 import { intensityC, localAngles, illuminanceAt, measureSpec, contribution } from './illum.js';
 import { verticalSurface, surfaceGrid } from './calcsurf.js';
+import { birlesik } from '../karar.js';
 import { t } from '../i18n.js';
 import RULES_JSON from '../rules/en12464-2.json' with { type: 'json' };
 
@@ -236,6 +237,9 @@ export function computeObtrusive(scene, o = {}) {
   if ([lim.Ev, lim.I, lim.ULR].every((x) => x == null)) warnings.push(t('{zone} bölgesi için sınır girilmemiş — yalnız değerler raporlanır (sınırları TS EN 12464-2 / CIE 150\'den girin)', { zone: lim.code }));
   if (!wins.length) warnings.push(t('Pencere tanımlanmadı — yalnız ULR hesaplandı'));
   const lims = checks.filter((c) => c.limit != null);
-  const ok = checks.some((c) => c.ok === false) ? false : lims.length && lims.every((c) => c.ok === true) ? true : null;
+  // sınırı tabloya girilmemiş ölçüt denetlenmemiştir: ötekiler sağlansa da genel karar "uygun" olmaz
+  const noLim = checks.filter((c) => c.limit == null);
+  if (lims.length && noLim.length) warnings.push(t('Sınırı girilmemiş ölçüt denetlenmedi: {list}', { list: noLim.map((c) => c.key).join(', ') }));
+  const ok = birlesik(checks.map((c) => c.ok));
   return { zone: lim, windows: wins, ulr, Ev, I, checks, ok, warnings };
 }

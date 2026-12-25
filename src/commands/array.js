@@ -13,6 +13,7 @@ import { apply, translate, rotate, mul } from '../geometry.js';
 import { rectParams, rectOffsets, createRectArray, PATH_TYPES, pathModel, reversePath, pathPoint, pathArrayItems, createPathArray, MAX_ARRAY_ENTITIES } from '../arrays.js';
 import { ang, dist } from '../cmdgeom.js';
 import { D2R, msg, ucsA, distOpts, showSel, clearSel } from './util.js';
+import { forView } from '../infline.js'; // XLINE / RAY
 
 const PREVIEW_ITEMS = 400; // önizlemede çizilen en çok öğe
 const round3 = (v) => +(+v).toPrecision(3);
@@ -24,7 +25,7 @@ export function drawPrims(ctx, r, prims, mats) {
   const path = new Path2D();
   let budget = 250000;
   for (const m of mats) {
-    for (const p of prims) {
+    for (const p of forView(prims, r, m)) {
       const rings = p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [];
       for (const rg of rings) {
         for (let i = 0; i < rg.length && budget > 0; i += 2, budget--) {

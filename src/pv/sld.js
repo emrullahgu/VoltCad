@@ -4,7 +4,8 @@
 // blokları belgeye ekleyen ve nesneleri tek geri alma adımında çizen taraf src/ext/pvelec.js'dir (GESSLD).
 // Kablo tipleri / kesitleri ve koruma cihazları GESDC sonucundan (src/pv/elecdesign.js analyzePvElec), düzen STRING'den gelir.
 // Semboller: src/symbols.js (VC_FV_*, VC_SAYAC_CIFT, VC_SEBEKE; mevcut VC_SIGORTA, VC_PARAFUDR, VC_MCB, VC_TRAFO, VC_TOPRAKLAMA).
-import { cableLabel, fmtTR as f } from './dccable.js';
+import { cableLabelOut as cableLabel, fmtOut as f } from './dccable.js';
+import { elecWorst } from './elecdesign.js';
 
 import { tOut, t } from '../i18n.js';
 import { pctOut } from '../i18nout.js';
@@ -90,7 +91,7 @@ export function buildPvSld(res, o = {}) {
       y = yFuseTop;
       if (g.fuse?.provided) {
         ins('fuse', x, Y.fuse);
-        lines(x + 0.35, Y.fuse + 0.1, [`gPV ${g.fuse.In != null ? f(g.fuse.In, 0) + ' A' : '? A'} × ${g.fuse.poles} kutup`, `Un ≥ ${f(g.fuse.UnReq, 0)} V`]);
+        lines(x + 0.35, Y.fuse + 0.1, [`gPV ${g.fuse.In != null ? f(g.fuse.In, 0) + ' A' : '? A'} × ${tOut('{n} kutup', { n: g.fuse.poles })}`, `Un ≥ ${f(g.fuse.UnReq, 0)} V`]);
         y = Y.fuse - 0.5;
         const next = g.combinerUsed ? Y.box + 0.5 : Y.spd;
         ln(x, y, x, next); y = next;
@@ -136,7 +137,7 @@ export function buildPvSld(res, o = {}) {
   const xs = invCenters;
   const xMid = (xs[0] + xs[xs.length - 1]) / 2;
   ln(Math.min(...xs) - 0.6, Y.bus, Math.max(...xs) + 0.6, Y.bus);
-  tx(Math.max(...xs) + 0.9, Y.bus - 0.05, tOut('FV AC dağıtım panosu · {v}', { v: ac.ph === 1 ? '230 V' : `${f(ac.U ?? 400, 0)} V 3F` }), th);
+  tx(Math.max(...xs) + 0.9, Y.bus - 0.05, tOut('FV AC dağıtım panosu · {v}', { v: ac.ph === 1 ? `${f(ac.U0 ?? 230, 0)} V` : `${f(ac.U ?? 400, 0)} V 3F` }), th);
   ln(xMid, Y.bus, xMid, Y.main + 0.5);
   ins('brk', xMid, Y.main);
   lines(xMid + 0.35, Y.main + 0.1, [tOut('Ana kesici {v}', { v: ac.mainIn != null ? f(ac.mainIn, 0) + ' A' : '? A' }), ac.Itot != null ? `ΣI ${f(ac.Itot, 1)} A` : null]);
@@ -160,7 +161,7 @@ export function buildPvSld(res, o = {}) {
   // not
   lines(0, Y.grid - 1.4, [
     tOut('Kablo kesitleri ve koruma değerleri GESDC hesabından (IEC 62548-1:2023, IEC 60364-7-712, IEC 61643-32 esaslı ön tasarım); madde numaraları ve kablo verisi doğrulanmalıdır.'),
-    tOut('Oluşturan: VoltCAD GESSLD · {v}', { v: res.ok ? tOut('denetimler uygun') : tOut('UYGUN OLMAYAN denetimler var — MESAJLAR / GESDC') }),
+    tOut('Oluşturan: VoltCAD GESSLD · {v}', { v: res.ok ? (elecWorst(res) === 'ok' || elecWorst(res) === 'info' ? tOut('denetimler uygun') : tOut('denetimler uygun — UYARILARLA (GESDC): {v}', { v: [...new Set(res.checks.filter((k) => k.ok === false && k.severity === 'warning').map((k) => k.code))].join(', ') })) : res.ok == null ? tOut('denetim EKSİK — uygunluk kontrol edilemedi (GESDC)') : tOut('UYGUN OLMAYAN denetimler var — MESAJLAR / GESDC') }),
   ]);
   return { ents, blocks: [...blocks], bbox: { x0: bx0, y0: by0, x1: bx1, y1: by1 }, counts };
 }

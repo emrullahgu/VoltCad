@@ -78,7 +78,7 @@ L = eğim yönündeki masa derinliği (eğik), β = eğim, γ = dizi azimutu, α
 - Eksik/artan modül ve kurulamayan string sayısı notla bildirilir.
 
 ## Taşıyıcı ve metraj
-- **Varsayımlar (değiştirilebilir):** her modül şeridinin altında `railsPerLane` (2) ray, masa genişliği + iki uçta `railOverhang` (0,05 m); uç kelepçe şerit başına 4; ara kelepçe şerit başına 2·(sütun − 1); eğimli sehpada masa başına ⌈genişlik / ayak aralığı⌉ + 1 ayak (ön-arka dikme çifti); çatı düzleminde ray başına ⌈ray / kanca aralığı⌉ + 1 kanca.
+- **Varsayımlar (değiştirilebilir):** her modül şeridinin altında `railsPerLane` (2) ray, masa genişliği + iki uçta `railOverhang` (0,05 m); uç kelepçe şerit başına 2·`railsPerLane`; ara kelepçe şerit başına `railsPerLane`·(sütun − 1); eğimli sehpada masa başına ⌈genişlik / ayak aralığı⌉ + 1 ayak (ön-arka dikme çifti); çatı düzleminde ray başına ⌈ray / kanca aralığı⌉ + 1 kanca.
 - **Metraj bölümü** (`registerBoqSection`): çizimde çıktısı olan her kayıt için modül adedi **çizimdeki INSERT'lerden**, diğer kalemler yerleştirme özetinden: masa türleri, montaj rayı (m), uç/ara kelepçe, ayak ya da kanca, string sayısı, DC kablo + ve − ana hat (m), köprü kablosu (m), konnektör. `VC_FV_MODUL` genel sembol sayımından çıkarılır. Modül sayısı özetten farklıysa yeniden yerleştirme notu verilir; kaydı olmayan modül blokları ayrı satırda sayılır.
 - **Elektrik hesap raporu:** "Elektrik hesap raporuna ekle" işaretli ve yerleştirilmiş kayıtlar için modül/masa, montaj, sıra adımı ölçütü, GCR, sınır açısı, sonuç ve string/kablo özeti.
 
@@ -90,6 +90,11 @@ L = eğim yönündeki masa derinliği (eğik), β = eğim, γ = dizi azimutu, α
 - Kablo boyları güzergâh tahminidir; tava/kanal yeri, kesit, gerilim düşümü ve DC koruma 2e-7 kapsamındadır.
 - Tracker, çift yüzlü ve doğu-batı (sırt sırta) masa düzeni kapsam dışıdır.
 - Hiçbir üretici kütüphanesi, eğrisi ya da biçimi kullanılmaz; ürün adları komut/arayüzde geçmez.
+
+- STRING tasarımına bağlı yerleşimde modül sonradan değişirse güç ve (katalogda varsa) ölçüler yerleşime de yansır. Eşleme izi olmayan eski kayıtta güç ya da modül tasarımınkinden farklıysa değer değiştirilmez: iki değer pencerede ve hesap notlarında gösterilir, geçerli olanı kullanıcı seçer. Katalogda mekanik ölçü yoksa örnek ölçüler kullanılır; pencerede ve hesap notlarında uyarı, kullanıcı ölçü girene kadar kalır. MPPT başına farklı paralel sayısı (Np listesi) korunur.
+- Metraj metni belgenin çıktı dilindedir; yerleştirmeden sonra dil değişirse metraj da değişir (yerleştirme özeti saklanır, metin saklanmaz). Eski kayıtlarda yeniden yerleştirene kadar Türkçe kalır.
+- Gölge ölçütünde bitiş saati, örnekleme adımına denk gelmese de her zaman denetlenir.
+- Gölge oranı bağımsız ışın yöntemiyle, güneş konumu NREL SPA raporundaki örnekle karşılaştırılmıştır (`tests/r5-ges.test.js`).
 
 ## Dosyalar
 - `src/pv/sun.js`, `src/pv/rowshade.js`, `src/pv/layout.js`, `src/pv/cabling.js` — saf mantık

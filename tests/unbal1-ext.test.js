@@ -48,7 +48,7 @@ test('komut adları, menü, sekme, dışa aktarma, sağlayıcı ve kural paketi 
   assert.ok(registry.exportItems.some((m) => /Dengesiz akış/.test(m.label)));
   assert.ok(registry.unbalProviders.length >= 1);
   assert.equal(getPack('unbal'), PACK);
-  assert.deepEqual(PACK.rules.map((r) => r.code), ['UB.VUF', 'UB.GERILIM', 'UB.NOTR', 'UB.YAKINSAMA', 'UB.TOPOLOJI', 'UB.VERI']);
+  assert.deepEqual(PACK.rules.map((r) => r.code), ['UB.VUF', 'UB.GERILIM', 'UB.NOTR', 'UB.YAKINSAMA', 'UB.TOPOLOJI', 'UB.EKSIK', 'UB.VERI']);
 });
 
 test('ayarlar project.ext.unbal; okuma veriyi oluşturmaz', () => {

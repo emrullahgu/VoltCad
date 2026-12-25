@@ -12,6 +12,7 @@ import { scAnalyze, scCsv, normalizeSc, serializeSc, SC_DEFAULTS, TMIN_VALUES, V
 import { VG_Z0 } from '../sc60909.js';
 import { SOURCE_KINDS } from '../net/model.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { toOut } from '../i18nout.js';
 
 const KEY = 'sc2';
 registerNativeHook({
@@ -126,7 +127,7 @@ function renderTab(el) {
     R.buses.length
       ? h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, h('th', {}, t('Bara')), h('th', {}, 'I"k3 max'), h('th', {}, 'ip'), h('th', {}, 'I"k1 min'), h('th', {}, 'I"k3 min'))), h('tbody', {}, ...rows))
       : h('p', { class: 'muted' }, t('Pano projesi boş. Pano cetveli ve ağ modeli (AGMODELI) girildiğinde sonuçlar burada görünür.')),
-    ...R.issues.filter((i) => i.severity === 'error' || i.severity === 'warn').slice(0, 8).map((i) => h('p', { style: `font-size:11px;color:${SEV[i.severity][1]};margin:2px 0` }, i.text)));
+    ...R.issues.filter((i) => i.severity !== 'info').slice(0, 8).map((i) => h('p', { style: `font-size:11px;color:${SEV[i.severity][1]};margin:2px 0` }, i.text)));
 }
 
 // ---------------- diyalog ----------------
@@ -285,5 +286,6 @@ registerReportSection((D, ctx = {}) => {
   ], 8.5, 34);
   D.table([{ t: tOut('Bara'), w: 16 }, { t: 'I"k3 max kA', w: 11, align: 'right' }, { t: 'ip kA', w: 9, align: 'right' }, { t: 'I"k1 max kA', w: 11, align: 'right' }, { t: 'I"k3 min kA', w: 11, align: 'right' }, { t: 'I"k1 min kA', w: 11, align: 'right' }, { t: tOut('Belirleyici mod'), w: 31 }],
     R.buses.filter((b) => b.energizedIn.length).map((b) => [b.name, b.infinite && b.Ik3max == null ? '∞' : f(b.Ik3max), b.infinite && b.ipmax == null ? '∞' : f(b.ipmax), f(b.Ik1max), f(b.Ik3min), f(b.Ik1min, 3), `${mn(b.Ik3maxMode)} / ${mn(b.Ik1minMode ?? b.Ik3minMode)}`]), { pt: 7.2 });
-  for (const i of R.issues.filter((x) => x.severity === 'error')) ctx.issues?.push?.(tOut('Kısa devre: {text}', { text: i.text }));
+  for (const i of R.issues.filter((x) => x.severity === 'unchecked').slice(0, 20)) D.para(`${tOut('Denetlenemedi')}: ${toOut(i.text)}`, 7.8);
+  for (const i of R.issues.filter((x) => x.severity === 'error')) ctx.issues?.push?.(tOut('Kısa devre: {text}', { text: toOut(i.text) }));
 });

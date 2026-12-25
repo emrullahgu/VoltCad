@@ -515,6 +515,7 @@ export const UB_RULES = {
   'UB.YAKINSAMA': ['notConverged'],
   'UB.TOPOLOJI': ['mesh', 'multiSource', 'reversed', 'xfPhases', 'noSource'],
   'UB.VERI': ['loadPhase', 'phaseMissing', 'lineSpec', 'badBranch', 'badLoad'],
+  'UB.EKSIK': ['cableMissing'],
 };
 
 /**
@@ -533,6 +534,9 @@ export function ubFindings(S, st = normalizeUbSettings(), { isBus = null } = {})
     if (lo < st.Umin) add('underVoltage', 'warn', t('{name}: en düşük faz gerilimi %{lo} < %{Umin}', { name: n.name, lo: nf(lo, 1), Umin: nf(st.Umin, 0) }), [n.id]);
     if (hi > st.Umax) add('overVoltage', 'warn', t('{name}: en yüksek faz gerilimi %{hi} > %{Umax} (dengesiz yükte nötr kayması)', { name: n.name, hi: nf(hi, 1), Umax: nf(st.Umax, 0) }), [n.id]);
   }
+  // empedansı bilinmeyen dalın beslediği baralar: aşım yukarıda bildirilir, aşmayanlar "uygun" sayılamaz
+  const unk = [...S.nodes.values()].filter((n) => n.energized && n.missing?.length && (!isBus || isBus(n.id)));
+  if (unk.length) add('cableMissing', 'unchecked', t('VUF ve faz gerilimi sınırları kontrol edilemedi — eksik veri: {list}; etkilenen: {names}', { list: [...new Set(unk.flatMap((n) => n.missing))].join(', '), names: unk.map((n) => n.name).join(', ') }), [unk[0].id]);
   for (const b of S.branches.values()) {
     if (b.deenergized || b.In == null || b.phases?.length !== 3) continue;
     const Im = Math.max(...b.mag);
@@ -550,7 +554,7 @@ export function unbalCsv(U) {
   rows.push([tOut('Düğüm'), tOut('Fazlar'), 'Ua V', '∠a °', 'Ub V', '∠b °', 'Uc V', '∠c °', 'Ua pu', 'Ub pu', 'Uc pu', 'Uab V', 'Ubc V', 'Uca V', 'VUF %', 'V0 V', 'Vn V']);
   for (const n of S.nodes.values()) {
     if (!n.energized) { rows.push([n.name, tOut('enerjisiz')]); continue; }
-    rows.push([n.name, n.phases, fx(n.mag[0], 2), fx(n.ang[0], 2), fx(n.mag[1], 2), fx(n.ang[1], 2), fx(n.mag[2], 2), fx(n.ang[2], 2), fx(n.pu[0], 4), fx(n.pu[1], 4), fx(n.pu[2], 4), fx(n.ll[0], 1), fx(n.ll[1], 1), fx(n.ll[2], 1), fx(n.vuf, 3), fx(n.seq?.V0, 2), fx(n.VnMag, 2)]);
+    rows.push([n.name, n.phases, fx(n.mag[0], 2), fx(n.ang[0], 2), fx(n.mag[1], 2), fx(n.ang[1], 2), fx(n.mag[2], 2), fx(n.ang[2], 2), fx(n.pu[0], 4), fx(n.pu[1], 4), fx(n.pu[2], 4), fx(n.ll[0], 1), fx(n.ll[1], 1), fx(n.ll[2], 1), fx(n.vuf, 3) + (n.missing?.length ? ` (${tOut('kontrol edilemedi')})` : ''), fx(n.seq?.V0, 2), fx(n.VnMag, 2)]);
   }
   rows.push([]);
   rows.push([tOut('Dal'), tOut('Tür'), tOut('Fazlar'), 'Ia A', 'Ib A', 'Ic A', 'IN A', '|Ia+Ib+Ic| A', 'P kW', 'Q kVAr', tOut('Kayıp kW')]);

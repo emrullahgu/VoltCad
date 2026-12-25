@@ -156,7 +156,7 @@ function runAt(node, { caseIdx = null } = {}) {
   if (caseIdx != null) FS.caseIdx = caseIdx;
   const { R } = compute(node);
   const c = R.cases[FS.caseIdx]?.first ? R.cases[FS.caseIdx] : R.cases.find((x) => x.first) || R.cases[0];
-  H.app?.message?.(`ARIZASIM ${R.label}: ${R.cases.map((x) => `${x.label}: ${x.I ? fmtA(x.I) : x.reason || '—'}${x.first ? ` → ${x.selective ? t('seçici') : t('SEÇİCİ DEĞİL')}` : ''}`).join(' · ')}`);
+  H.app?.message?.(`ARIZASIM ${R.label}: ${R.cases.map((x) => `${x.label}: ${x.I ? fmtA(x.I) : x.reason || '—'}${x.first ? ` → ${selText(x)}` : ''}`).join(' · ')}`);
   if (c?.first) guard(() => showOverlay(c.trips));
   return guard(() => simDialog());
 }
@@ -199,6 +199,8 @@ async function clearOverlay() {
   getHost()?.renderer?.request?.();
   return !!sv;
 }
+/** Seçicilik yargısı: null (çok yönlü besleme ya da eksik kablo verisi) "seçici değil" değildir */
+const selText = (x) => (x.selective ? t('seçici') : x.selective === false ? t('SEÇİCİ DEĞİL') : t('seçicilik kontrol edilemedi'));
 function stopAnim() { clearTimeout(FS.anim); FS.anim = 0; }
 /** Zaman çizelgesini adım adım oynatır: her açmada kaplama güncellenir, komut satırına olay yazılır */
 export function animate(c, { step = 900 } = {}) {
@@ -209,7 +211,7 @@ export function animate(c, { step = 900 } = {}) {
   const opened = [];
   let i = 0;
   const tick = () => {
-    if (i >= ev.length) { FS.anim = 0; H.app?.message?.(tn('Canlandırma bitti — {v}; enerjisiz {n} devre ({kW} kW)', c.deenergized.loads.length, { v: c.selective ? t('seçici') : t('SEÇİCİ DEĞİL'), kW: nf(c.deenergized.kW, 3) })); return; }
+    if (i >= ev.length) { FS.anim = 0; H.app?.message?.(tn('Canlandırma bitti — {v}; enerjisiz {n} devre ({kW} kW)', c.deenergized.loads.length, { v: selText(c), kW: nf(c.deenergized.kW, 3) })); return; }
     const e = ev[i++];
     if (e.kind === 'trip' && e.sw) { opened.push(e.sw); guard(() => showOverlay([...opened])); }
     H.app?.message?.(`t = ${fmtT(e.t)}: ${e.text}`);
@@ -292,10 +294,11 @@ async function simDialog() {
     const tl = (c?.timeline || []).map((e) => h('tr', {}, td(fmtT(e.t), { class: 'n', style: 'white-space:nowrap' }), td(h('span', { style: e.nonSelective ? 'color:var(--danger)' : e.first ? 'color:var(--ok)' : '' }, e.text))));
     const offs = (c?.deenergized?.loads || []).map((k) => netLabel(C.M, k));
     const caseTabs = R.cases.map((x, i) => h('button', { class: 'btn small' + (i === FS.caseIdx ? ' primary' : ''), type: 'button', onclick: () => { FS.caseIdx = i; end(); if (x.first) guard(() => showOverlay(x.trips)); setTimeout(() => guard(simDialog), 0); } },
-      `${x.label}${x.I ? ` ${fmtA(x.I)}` : ''}${x.selective === false ? ' ✗' : x.selective ? ' ✓' : ''}`));
+      `${x.label}${x.I ? ` ${fmtA(x.I)}` : ''}${x.selective === false ? ' ✗' : x.selective ? ' ✓' : x.first ? ' ?' : ''}`));
     const modes = modesOf(C.M);
     const summary = !c ? t('Durum yok.') : !c.I ? t('Akım yok: {reason}', { reason: c.reason || '—' }) : !c.first ? t('{I} — hiçbir koruma kesin açmıyor', { I: fmtA(c.I) }) :
       c.cleared === false ? t('{I} — ilk açan: {v}; ARIZA TEMİZLENMİYOR ({feeds}. besleme yolunda açan koruma yok)', { I: fmtA(c.I), v: C.M.switches.get(c.first)?.label || c.first, feeds: c.feeds }) :
+      c.cableMissing?.length ? t('En çok {I} — seçicilik ve temizleme KONTROL EDİLEMEDİ; eksik veri: {list}', { I: fmtA(c.I), list: c.cableMissing.join(', ') }) :
       t('{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}', { I: fmtA(c.I), v: C.M.switches.get(c.first)?.label || c.first, v2: fmtT(c.clearTime), v3: c.selective ? t('SEÇİCİ (yalnız en yakın koruma açıyor)') : c.selective == null ? t('seçicilik BELİRSİZ — {feeds} besleme yolu, {n} cihaz açar', { feeds: c.feeds, n: c.trips.length }) : tn('SEÇİCİ DEĞİL — {n} cihaz açabilir', c.trips.length) });
     f.append(
       h('h2', {}, t('Arıza simülasyonu — {label}', { label: R.label })),
@@ -367,7 +370,8 @@ async function scanDialog() {
       h('p', { class: 'muted', style: 'font-size:12px' }, t('"{name}" modu; durumlar: {v}. Ek enerjisiz: yalnız en yakın koruma açsaydı enerjili kalacak devre sayısı.', { name: S.mode.name, v: settings().cases.join(', ') })),
       bad.length ? h('div', { style: 'max-height:55vh;overflow:auto' }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...[t('Arıza noktası'), t('Durum'), t('Akım'), t('İlk açan'), t('Ayrıca açabilen'), t('Ek enerjisiz')].map((x) => h('th', {}, x)))), h('tbody', {}, ...rows)))
-        : h('p', {}, t('Tüm taranan noktalarda yalnız en yakın koruma açıyor (seçici).')),
+        : S.counts.unchecked ? '' : h('p', {}, t('Tüm taranan noktalarda yalnız en yakın koruma açıyor (seçici).')),
+      S.counts.unchecked ? h('p', { style: 'color:var(--unchecked)' }, t('{n} noktada seçicilik kontrol edilemedi (eksik veri ya da çok yönlü besleme); ayrıntı bulgularda.', { n: S.counts.unchecked })) : '',
       h('p', { class: 'note' }, t('Bulgular: {n} (ARIZA.SECICILIK, ARIZA.ACMAYOK, ARIZA.VERI). "Kural denetimine kat" açıksa MESAJLAR paletinde de görünür.', { n: S.findings.length })),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase(H)}_ariza_taramasi.csv`, scanCsv(C.M, scanOut(C, S))) }, 'CSV'),

@@ -156,6 +156,7 @@ export const PACK = {
     { code: 'UB.NOTR', scope: 'project', severity: 'info', title: t('Yüksek nötr akımı'), clause: t('eşik: kullanıcı; nötr kesiti IEC 60364-5-52 524'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.NOTR']) },
     { code: 'UB.YAKINSAMA', scope: 'project', severity: 'error', title: t('Dengesiz yük akışı yakınsamadı'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.YAKINSAMA']) },
     { code: 'UB.TOPOLOJI', scope: 'project', severity: 'error', title: t('Radyal olmayan ağ / çok kaynak / ters trafo (aşama 1 kapsamı dışı)'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.TOPOLOJI']) },
+    { code: 'UB.EKSIK', scope: 'project', severity: 'unchecked', title: t('Gerilim dengesizliği denetlenemedi: dal ya da yük verisi eksik'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.EKSIK']) },
     { code: 'UB.VERI', scope: 'project', severity: 'info', title: t('Faz bağlantısı / hat tanımı veri sorunları'), fixCmd: 'DENGESIZAKIS', check: byCodes(UB_RULES['UB.VERI']) },
   ],
 };
@@ -163,7 +164,7 @@ if (!getPack(PACK.id)) registerPack(PACK);
 function refreshRules() { try { if (RULES_STATE?.everRun) runRuleCheck({ quiet: true }); } catch (err) { console.warn('Kural denetimi', err); } }
 
 // ---------------- sekme ----------------
-const SEVC = { error: 'var(--danger)', warn: 'var(--warn)', info: 'var(--muted)' };
+const SEVC = { error: 'var(--danger)', warn: 'var(--warn)', info: 'var(--muted)', unchecked: 'var(--unchecked)' };
 const NOTE = t('Radyal ağ abc faz koordinatlarında ileri-geri süpürmeyle çözülür. Hat tanımı verilmeyen dallar mevcut yük akışıyla aynı modeldedir (faz ve nötr kablo R/X, açık nötr, karşılıklı endüktans yok) — dengeli yükte iki hesap aynı sonucu verir. Havai hat geometrisi ve eş merkezli nötrlü kablo değiştirilmiş Carson denklemleri + Kron indirgemesiyle (nötr her iki uçta topraklı), simetrili bileşen verisi tam çaprazlanmış hat kabulüyle faz matrisine çevrilir. VUF = |V2|/|V1| faz-faz gerilimlerinden hesaplanır. Gözlü ağ, birden fazla paralel kaynak ve otomatik kademe ayarı aşama 2 (Dalga 4) kapsamındadır. Sonuçlar tasarım kontrolüdür; ölçüm ve şebeke işletmecisi verisi esastır.');
 
 export function render(el) {
@@ -203,6 +204,8 @@ export function render(el) {
   el.replaceChildren(...kids.filter(Boolean));
 }
 
+/** VUF hücresi; empedansı bilinmeyen daldan beslenen barada değer kesin değildir */
+const vufCell = (n, f, T) => f(n.vuf, 2) + (n.missing?.length ? ` (${T('kontrol edilemedi')})` : '');
 function resultNodes(U, M, { h, f }) {
   const out = [];
   const S = U.S, tt = S.totals;
@@ -214,11 +217,11 @@ function resultNodes(U, M, { h, f }) {
   out.push(h('div', {}, S.converged ? t('Yakınsadı: {iterations} iterasyon', { iterations: S.iterations }) : h('span', { class: 'bad' }, t('Yakınsamadı')),
     t('  ·  Pyük = {Pload} kW, Qyük = {Qload} kVAr  ·  kaynak P = {Psrc} kW  ·  kayıp {Ploss} kW', { Pload: f(tt.Pload, 2), Qload: f(tt.Qload, 2), Psrc: f(tt.Psrc, 2), Ploss: f(tt.Ploss, 3) }),
     U.compare ? t('  ·  mevcut yük akışıyla en büyük fark {maxDiffPu} %', { maxDiffPu: f(U.compare.maxDiffPu * 100, 4) }) : ''));
-  for (const i of U.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : 'ℹ'} ${i.text}`));
+  for (const i of U.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : i.severity === 'unchecked' ? '?' : 'ℹ'} ${i.text}`));
   const buses = [...S.nodes.values()].filter((n) => M.nodes.get(n.id)?.kind !== 'load');
   out.push(title(t('Düğüm gerilimleri (faz-nötr)')));
   out.push(tbl([t('Düğüm'), 'Ua V ∠°', 'Ub V ∠°', 'Uc V ∠°', 'pu (a / b / c)', 'VUF %', 'V0 V', 'Vn V'], buses.map((n) => (n.energized
-    ? h('tr', { 'data-node': n.id }, td(n.name, false), ...[0, 1, 2].map((i) => td(n.mag[i] == null ? '—' : `${f(n.mag[i], 1)} ∠${f(n.ang[i], 1)}`)), td(n.pu.map((x) => f(x, 3)).join(' / ')), td(f(n.vuf, 2)), td(f(n.seq?.V0, 1)), td(f(n.VnMag, 2)))
+    ? h('tr', { 'data-node': n.id }, td(n.name, false), ...[0, 1, 2].map((i) => td(n.mag[i] == null ? '—' : `${f(n.mag[i], 1)} ∠${f(n.ang[i], 1)}`)), td(n.pu.map((x) => f(x, 3)).join(' / ')), td(vufCell(n, f, t)), td(f(n.seq?.V0, 1)), td(f(n.VnMag, 2)))
     : h('tr', {}, td(n.name, false), h('td', { colspan: 7, class: 'muted' }, t('enerjisiz')))))));
   const brs = [...S.branches.values()].filter((b) => !b.deenergized);
   out.push(title(t('Dallar — faz ve nötr akımları')));
@@ -313,10 +316,10 @@ export function ubReport(D, U, M) {
   ], 8.5, 40);
   const buses = [...S.nodes.values()].filter((n) => n.energized && M.nodes.get(n.id)?.kind === 'bus');
   D.table([{ t: tOut('Bara'), w: 26 }, { t: 'Ua V', w: 12, align: 'right' }, { t: 'Ub V', w: 12, align: 'right' }, { t: 'Uc V', w: 12, align: 'right' }, { t: 'VUF %', w: 12, align: 'right' }, { t: 'Vn V', w: 12, align: 'right' }],
-    buses.map((n) => [n.name, f(n.mag[0], 1), f(n.mag[1], 1), f(n.mag[2], 1), f(n.vuf, 2), f(n.VnMag, 2)]), { pt: 7.5 });
+    buses.map((n) => [n.name, f(n.mag[0], 1), f(n.mag[1], 1), f(n.mag[2], 1), vufCell(n, f, tOut), f(n.VnMag, 2)]), { pt: 7.5 });
   const brs = [...S.branches.values()].filter((b) => !b.deenergized && b.kind !== 'switch').sort((a, b) => (b.In ?? 0) - (a.In ?? 0)).slice(0, 30);
   if (brs.length) D.table([{ t: tOut('Dal'), w: 34 }, { t: 'Ia/Ib/Ic A', w: 26, align: 'right' }, { t: 'IN A', w: 12, align: 'right' }, { t: 'P kW', w: 12, align: 'right' }],
     brs.map((b) => [b.name, b.mag.map((x) => f(x, 1)).join(' / '), f(b.In, 1), f(b.P, 2)]), { pt: 7.2 });
-  for (const i of U.issues.filter((x) => x.severity !== 'info')) D.para(i.severity === 'error' ? tOut('Hata: {v}', { v: toOut(i.text) }) : tOut('Uyarı: {v}', { v: toOut(i.text) }), 7.8);
+  for (const i of U.issues.filter((x) => x.severity !== 'info')) D.para(i.severity === 'error' ? tOut('Hata: {v}', { v: toOut(i.text) }) : i.severity === 'unchecked' ? `${tOut('Denetlenemedi')}: ${toOut(i.text)}` : tOut('Uyarı: {v}', { v: toOut(i.text) }), 7.8);
   D.para(tOut('Kaynaklar: {v}.', { v: `${UB_REFS.method}; ${UB_REFS.carson}; ${UB_REFS.vuf}` }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }

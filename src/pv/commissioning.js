@@ -19,7 +19,7 @@
 // IEC 62446-1:2016+A1:2018 Kategori 1 test rejimi; madde numaraları lisanslı metinden doğrulanmalıdır.
 import { checkDesign, normalizeDesign, cellTemps, moduleAt, tempCoeffs } from './strings.js';
 
-import { tOut, t, N_, numLocale } from '../i18n.js';
+import { tOut, t, N_, numLocale, getOutLang } from '../i18n.js';
 import { pctOut } from '../i18nout.js';
 export const COMM_VERSION = 1;
 export const COMM_REF = N_('IEC 62446-1:2016+A1:2018 — Kategori 1 test rejimi (madde no. lisanslı metinden doğrulanmalı)');
@@ -81,6 +81,8 @@ const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v
 const str = (v, n = 300) => (v == null ? '' : String(v).trim().slice(0, n));
 export const fmtTR = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const f = fmtTR;
+/** Rapor (çıktı dili) sayısı */
+const fOut = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 const sgn = (v, d = 1) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${f(Math.abs(v), d)}`);
 
 /** Yalıtım tablosunu doğrular: satırlar uMax'a göre artan, son satır üst sınırsız */
@@ -144,11 +146,11 @@ export function measurementCellTemp(mod = {}, cond = {}, opts = {}) {
   const Tamb = numv(cond.Tamb);
   if (Tamb == null) return { T: 25, basis: t('STC (ölçüm sıcaklığı girilmedi)') };
   const ct = cellTemps(mod, { TambMax: Tamb, G, TcellMin: -100 }, opts);
-  if (ct.basis === 'NOCT' || ct.basis === 'NMOT') return { T: ct.Tmax, basis: `ortam + ${ct.basis}`, notes: [] };
+  if (ct.basis === 'NOCT' || ct.basis === 'NMOT') return { T: ct.Tmax, basis: t('ortam + {basis}', { basis: ct.basis }), notes: [] };
   // NOCT/NMOT yok: STRING'in tasarım kabulü (ortam + ΔT, en kötü durum) ölçüm anının ışınımıyla ölçeklenir
   const dT = numv(opts.dTcellDefault) ?? (ct.Tmax - Tamb);
   return {
-    T: Tamb + dT * G / 1000, basis: `ortam + ${f(dT)} K · G/1000`,
+    T: Tamb + dT * G / 1000, basis: `${t('ortam + {d} K', { d: f(dT) })} · G/1000`,
     notes: [t('NOCT/NMOT yok: hücre sıcaklığı ortam + {dT} K · G/1000 W/m² kabul edildi (yaklaşık) — modül sıcaklığını ölçüp girin', { dT: f(dT) })],
   };
 }
@@ -226,13 +228,21 @@ export function commissioningModel(o = {}) {
     const e = expectedString(mod, s.ns, cond, d.opts);
     // ışınım girilmediyse Isc STC'ye göre değerlendirilemez (sahada G ≠ 1000) → denetlenmez
     const gKnown = cond.G != null;
+    // ölçüm sıcaklığı yoksa beklenen Voc bilinmez (25 °C sayılırsa sıcak günde bozuk string de, sağlam string de yanlış karar alır)
+    const tKnown = cond.Tmod != null || cond.Tamb != null;
     const vocDev = dev(m.voc, e.voc), iscDev = gKnown ? dev(m.isc, e.isc) : null;
     if (m.isc != null && !gKnown) e.notes.push(t('Işınım girilmedi: Isc değerlendirilmedi (G girin)'));
     const risoMin = m.risoP != null || m.risoN != null ? Math.min(m.risoP ?? Infinity, m.risoN ?? Infinity) : null;
     const st = { voc: null, isc: null, riso: null, pol: null };
-    if (vocDev != null) st.voc = Math.abs(vocDev) <= tol + EPS;
+    if (m.voc != null && !tKnown) e.notes.push(t('Ölçüm sıcaklığı girilmedi: Voc değerlendirilmedi (modül ya da ortam sıcaklığını girin)'));
+    if (vocDev != null && tKnown) st.voc = Math.abs(vocDev) <= tol + EPS;
     if (iscDev != null) st.isc = Math.abs(iscDev) <= tol + EPS;
-    if (risoMin != null) st.riso = risoMin >= iso.min - EPS && (m.testV == null || m.testV >= iso.testV - EPS);
+    if (risoMin != null) {
+      // iki kutup da ölçülmüş ve test gerilimi yazılmış olmalı; eksikse "uygun" denmez (bilinen kötü değer yine uygunsuzdur)
+      const low = risoMin < iso.min - EPS || (m.testV != null && m.testV < iso.testV - EPS);
+      st.riso = low ? false : m.risoP != null && m.risoN != null && m.testV != null ? true : null;
+      if (st.riso === null) e.notes.push(t('Yalıtım testi eksik: R+, R− ve test gerilimi birlikte girilmeden sonuç verilmez'));
+    }
     if (m.pol) st.pol = m.pol === 'ok';
     const label = `${name} — ${s.id}`;
     const key = `${d.id}|${s.id}`;
@@ -319,15 +329,15 @@ export function reportSources(getData) {
         for (const [k, l] of META_FIELDS) row(tOut('1. Künye'), tOut(l), blankIf(blank, c.meta[k]));
         row(tOut('2. Tasarım'), tOut('FV dizi tasarımı'), d.name || d.id);
         const raw = m.source || {};
-        row(tOut('2. Tasarım'), tOut('Modül'), `${raw.moduleLabel || d.moduleId || '—'} — Pmax ${f(d.module.Pmax_W, 0)} W, Voc ${f(d.module.Voc_V, 2)} V, Isc ${f(d.module.Isc_A, 2)} A, βVoc ${f(tempCoeffs(d.module, d.opts).bVoc, 3)} %/K`);
+        row(tOut('2. Tasarım'), tOut('Modül'), `${raw.moduleLabel || d.moduleId || '—'} — Pmax ${fOut(d.module.Pmax_W, 0)} W, Voc ${fOut(d.module.Voc_V, 2)} V, Isc ${fOut(d.module.Isc_A, 2)} A, βVoc ${fOut(tempCoeffs(d.module, d.opts).bVoc, 3)} %/K`);
         row(tOut('2. Tasarım'), tOut('Evirici'), `${raw.inverterLabel || d.inverterId || '—'} × ${d.config.nInv}`);
         row(tOut('2. Tasarım'), tOut('String sayısı'), String(m.strings.length));
-        row(tOut('2. Tasarım'), tOut('Sistem gerilimi Voc,maks'), `${f(m.Usys, 0)} V`);
-        row(tOut('3. Ölçüm koşulu'), tOut('Işınım G [W/m²]'), blankIf(blank, c.cond.G != null ? f(c.cond.G, 0) : ''));
-        row(tOut('3. Ölçüm koşulu'), tOut('Ortam sıcaklığı [°C]'), blankIf(blank, c.cond.Tamb != null ? f(c.cond.Tamb) : ''));
-        row(tOut('3. Ölçüm koşulu'), tOut('Modül sıcaklığı [°C]'), blankIf(blank, c.cond.Tmod != null ? f(c.cond.Tmod) : ''));
-        row(tOut('4. Kabul ölçütleri'), tOut('Voc / Isc sapma toleransı'), `±${pctOut(f(c.tol))}`);
-        row(tOut('4. Kabul ölçütleri'), tOut('Yalıtım: test gerilimi / en küçük direnç'), `${f(m.iso.testV, 0)} V / ${f(m.iso.min, 2)} MΩ${c.riso.verified ? '' : tOut(' (doğrulanmamış başlangıç değeri)')}`);
+        row(tOut('2. Tasarım'), tOut('Sistem gerilimi Voc,maks'), `${fOut(m.Usys, 0)} V`);
+        row(tOut('3. Ölçüm koşulu'), tOut('Işınım G [W/m²]'), blankIf(blank, c.cond.G != null ? fOut(c.cond.G, 0) : ''));
+        row(tOut('3. Ölçüm koşulu'), tOut('Ortam sıcaklığı [°C]'), blankIf(blank, c.cond.Tamb != null ? fOut(c.cond.Tamb) : ''));
+        row(tOut('3. Ölçüm koşulu'), tOut('Modül sıcaklığı [°C]'), blankIf(blank, c.cond.Tmod != null ? fOut(c.cond.Tmod) : ''));
+        row(tOut('4. Kabul ölçütleri'), tOut('Voc / Isc sapma toleransı'), `±${pctOut(fOut(c.tol))}`);
+        row(tOut('4. Kabul ölçütleri'), tOut('Yalıtım: test gerilimi / en küçük direnç'), `${fOut(m.iso.testV, 0)} V / ${fOut(m.iso.min, 2)} MΩ${c.riso.verified ? '' : tOut(' (doğrulanmamış başlangıç değeri)')}`);
         row(tOut('4. Kabul ölçütleri'), tOut('Dayanak'), tOut(COMM_REF));
         return out;
       },

@@ -138,7 +138,7 @@ if (!getPack(PACK.id)) registerPack(PACK);
 function refreshRules() { try { if (RULES_STATE?.everRun) runRuleCheck({ quiet: true }); } catch (err) { console.warn('Kural denetimi', err); } }
 
 // ---------------- sekme ----------------
-const SEVC = { error: 'var(--danger)', warn: 'var(--warn)', info: 'var(--muted)' };
+const SEVC = { error: 'var(--danger)', warn: 'var(--warn)', info: 'var(--muted)', unchecked: 'var(--unchecked)' };
 const NOTE = () => t('Kalkan motor kilitli rotor empedansıyla (Z_LR = Un²/S_LR, S_LR = kst·Pn/(η·cos φ); kst yerine sLR [kVA/kW] ya da kod harfi girilebilir) yük akışına eklenir; diğer yükler yük akışı ayarındaki modeldedir. Yıldız-üçgen hat gücünü 1/3, oto-trafo a² ile küçültür; yumuşak yol verici ve frekans çevirici sabit akım (k·In) olarak alınır. Jeneratör, geçici reaktans x′d arkasında kalkış öncesi durumdan türetilen sabit EMK ile modellenir (AVR tepkisi ve hızlanma dinamiği yok). Çökme kalkış öncesi gerilime göredir. Eşik başlangıç değerleri yaygın uygulamadır, standart değeri değildir; üretici verisi esastır.');
 
 /** Sekmede düzenlenebilir motor satırları — hesapla aynı kural (panel.js kindOf; yük akışı motorsOf) */
@@ -230,22 +230,22 @@ function caseRow(c, { h, f, td }) {
   const wm = c.motorsAt.reduce((w, m) => (m.dip != null && (w == null || m.dip > w.dip) ? m : w), null);
   const lo = c.others[0];
   return h('tr', { 'data-case': c.key ?? `t${c.t}` }, td(c.label, false), td(c.starting.join(', ') + (c.still?.length ? ` (+${c.still.join(', ')})` : ''), false),
-    td(f(wm?.dip, 1), true, { class: wm && !wm.ok ? 'bad' : '' }), td(f(wm?.Ust, 1)), td(f(wm?.approx, 1)),
-    td(c.worstBus ? `${c.worstBus.name} ${f(c.worstBus.dip, 1)}` : '—', true, { class: c.worstBus && !c.worstBus.ok ? 'bad' : '' }),
-    td(lo ? `${f(lo.dip, 1)}` : '—', true, { class: lo && !lo.ok ? 'bad' : '' }),
+    td(f(wm?.dip, 1), true, { class: wm && wm.ok === false ? 'bad' : '' }), td(f(wm?.Ust, 1)), td(f(wm?.approx, 1)),
+    td(c.worstBus ? `${c.worstBus.name} ${f(c.worstBus.dip, 1)}` : '—', true, { class: c.worstBus && c.worstBus.ok === false ? 'bad' : '' }),
+    td(lo ? `${f(lo.dip, 1)}` : '—', true, { class: lo && lo.ok === false ? 'bad' : '' }),
     td(c.sources.map((s) => `${s.name} ${f(s.kVA, 0)}`).join(', '), false),
-    td(!c.converged ? t('YAKINSAMADI') : c.ok ? t('uygun') : t('aşıldı'), false, { class: c.ok ? '' : 'bad' }));
+    td(!c.converged ? t('YAKINSAMADI') : c.ok ? t('uygun') : c.ok === null ? t('Denetlenemedi') : t('aşıldı'), false, { class: c.ok === false ? 'bad' : '' }));
 }
 
 function resultNodes(R, { h, f, tbl, td, title }) {
   const out = [];
   const st = R.settings;
   out.push(title(t('Sonuç — {mode}', { mode: R.mode?.name || t('normal') })));
-  for (const i of R.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : 'ℹ'} ${i.text}`));
+  for (const i of R.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : i.severity === 'unchecked' ? '?' : 'ℹ'} ${i.text}`));
   const head = [t('Durum'), t('Kalkan'), t('Motor ucu çökme %'), 'U %Un', t('Yaklaşık %'), t('En kötü bara %'), t('Diğer yük en büyük %'), t('Kaynak kVA'), t('Sonuç')];
   if (R.cases.length) { out.push(title(t('Her motor tek tek'))); out.push(tbl(head, R.cases.map((c) => caseRow(c, { h, f, td })))); }
   if (R.sequence) {
-    out.push(title(t('Sıralı kalkış{exceeded}', { exceeded: R.sequence.ok ? '' : t(' — sınır aşıldı') })));
+    out.push(title(t('Sıralı kalkış{exceeded}', { exceeded: R.sequence.ok !== false ? '' : t(' — sınır aşıldı') })));
     out.push(tbl(head, R.sequence.steps.map((c) => caseRow(c, { h, f, td }))));
   }
   // en kötü durumun bara tablosu
@@ -253,7 +253,7 @@ function resultNodes(R, { h, f, tbl, td, title }) {
   const worst = all.reduce((w, c) => (c.worstBus && (w == null || c.worstBus.dip > w.worstBus.dip) ? c : w), null);
   if (worst) {
     out.push(title(t('Baralar — en kötü durum: {label}', { label: worst.label })));
-    out.push(tbl([t('Bara'), t('U önce %'), t('U kalkış %'), t('Çökme %'), 'Sk MVA'], worst.buses.map((b) => h('tr', { 'data-bus': b.id }, td(b.name, false), td(f(b.Upre, 2)), td(f(b.Ust, 2)), td(f(b.dip, 2), true, { class: b.ok ? '' : 'bad' }), td(f(b.Sk, 2))))));
+    out.push(tbl([t('Bara'), t('U önce %'), t('U kalkış %'), t('Çökme %'), 'Sk MVA'], worst.buses.map((b) => h('tr', { 'data-bus': b.id }, td(b.name, false), td(f(b.Upre, 2)), td(f(b.Ust, 2)), td(f(b.dip, 2), true, { class: b.ok === false ? 'bad' : '' }), td(f(b.Sk, 2))))));
   }
   out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('Eşikler: motor ucu çökme ≤ %{dipMotor}, U ≥ %{uMinMotor} Un; diğer çökme ≤ %{dipOther}, U ≥ %{uMinOther} Un (kullanıcı / yaygın uygulama).', { dipMotor: f(st.dipMotor, 0), uMinMotor: f(st.uMinMotor, 0), dipOther: f(st.dipOther, 0), uMinOther: f(st.uMinOther, 0) })));
   return out;
@@ -283,9 +283,9 @@ export function msReport(D, R) {
     R.motors.map((m) => [m.name, f(m.md.Pn, 1), f(m.md.Sin, 1), f(m.md.kst, 2), f(m.md.SLR, 1), f(m.md.cosst, 2), toOut(m.md.methodLabel)]), { pt: 7.3 });
   const rows = [...R.cases, ...(R.sequence?.steps || [])].map((c) => {
     const wm = c.motorsAt.reduce((w, m) => (m.dip != null && (w == null || m.dip > w.dip) ? m : w), null);
-    return [c.kind === 'step' ? tOut('Sıralı {label}', { label: c.label }) : c.label, f(wm?.dip, 1), f(wm?.Ust, 1), c.worstBus ? `${c.worstBus.name} ${f(c.worstBus.dip, 1)}` : '—', !c.converged ? tOut('YAKINSAMADI') : c.ok ? tOut('uygun') : tOut('aşıldı')];
+    return [c.kind === 'step' ? tOut('Sıralı {label}', { label: c.label }) : c.label, f(wm?.dip, 1), f(wm?.Ust, 1), c.worstBus ? `${c.worstBus.name} ${f(c.worstBus.dip, 1)}` : '—', !c.converged ? tOut('YAKINSAMADI') : c.ok ? tOut('uygun') : c.ok === null ? tOut('Denetlenemedi') : tOut('aşıldı')];
   });
   if (rows.length) D.table([{ t: tOut('Durum'), w: 40 }, { t: tOut('Motor çökme %'), w: 13, align: 'right' }, { t: 'U %Un', w: 10, align: 'right' }, { t: tOut('En kötü bara %'), w: 22, align: 'right' }, { t: tOut('Sonuç'), w: 15 }], rows, { pt: 7.3 });
-  for (const i of R.issues.filter((x) => x.severity !== 'info')) D.para(`${i.severity === 'error' ? tOut('Hata') : tOut('Uyarı')}: ${toOut(i.text)}`, 7.8);
+  for (const i of R.issues.filter((x) => x.severity !== 'info')) D.para(`${i.severity === 'error' ? tOut('Hata') : i.severity === 'unchecked' ? tOut('Denetlenemedi') : tOut('Uyarı')}: ${toOut(i.text)}`, 7.8);
   D.para(tOut('Kaynaklar: {refs}.', { refs: [REFS.guide, REFS.slr, REFS.gen, REFS.lf].join('; ') }), 7.5, { color: '0.3 0.3 0.35', gap: 0.4 });
 }

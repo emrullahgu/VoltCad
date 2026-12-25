@@ -8,6 +8,7 @@
 //   sigortalı / ayırmalı; boşsa potansiyel türünden), FIS (dizi bir fiştir: E/erkek, D/dişi), PINSAYISI (fiş pin sayısı).
 //   Klemensin üst ucu (sembol ucu "1") iç bağlantı, alt ucu ("2") dış bağlantıdır; yalnız bir tarafa kablo damarı atanmışsa
 //   o taraf dış sayılır.
+import { isCardPin } from './plc/marks.js';
 import { BRIDGE_TAG, otherRefs, fnTag, potKey } from './schemnet.js';
 import { getTag } from './devtag.js';
 import { functionOrder, setAttr, ATTR_PLACE, BN_TAG } from './devices.js';
@@ -46,8 +47,10 @@ const kindOf = (f) => { const t = String(getTag(f.e, KIND_TAG) ?? '').trim().toL
  */
 export function collectStrips(sn, o = {}) {
   const map = new Map();
+  // motor, sürücü gibi bir cihazın kendi uçları (ör. yıldız / üçgen motorun U2 V2 W2'si, sürücünün DI1'i) klemens dizisi değildir
+  const own = new Set(sn.fns.filter((f) => f.def?.main && f.full).map((f) => f.full));
   for (const f of sn.fns) {
-    if (!f.def?.terminal) continue;
+    if (!f.def?.terminal || (f.full && own.has(f.full)) || isCardPin(f.e)) continue;
     const key = f.full || f.dt || '';
     let s = map.get(key);
     if (!s) { s = { key, dt: f.dt || '', full: f.full || '', plug: '', pinCount: null, terminals: [], bridges: new Map() }; map.set(key, s); }

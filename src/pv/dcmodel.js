@@ -15,7 +15,7 @@
 // Bu modül hiçbir üreticinin parametre kütüphanesini içermez; değerler kullanıcının katalog / PAN verisidir.
 import { parsePvObjects, decodePvText, pvNum } from './import-panond.js';
 
-import { t } from '../i18n.js';
+import { t, fmtNum } from '../i18n.js';
 export const K_EV = 8.617333262e-5; // Boltzmann sabiti [eV/K]
 export const T_REF = 298.15; // 25 °C [K]
 export const EG_REF = 1.121; // eV
@@ -213,7 +213,7 @@ export function fitDesoto(mod, hints = {}) {
   const ok = sol.maxRes < 1e-6 && u.Rs < Voc / Isc && u.I0 > 0;
   if (!ok) notes.push(t('Tek diyot parametreleri yakınsamadı (en büyük artık {v}) — PVWatts modeli önerilir', { v: sol.maxRes.toExponential(2) }));
   const n = u.a / (Ns * Vth);
-  if (ok && (n < 0.5 || n > 2.5)) notes.push(t('Diyot idealite çarpanı n = {n} olağan aralık dışında (hücre sayısı Ns = {Ns} denetlenmeli)', { n: n.toFixed(2), Ns }));
+  if (ok && (n < 0.5 || n > 2.5)) notes.push(t('Diyot idealite çarpanı n = {n} olağan aralık dışında (hücre sayısı Ns = {Ns} denetlenmeli)', { n: fmtNum(n, 2), Ns }));
   return { ok, params: { IL_ref: u.IL, I0_ref: u.I0, Rs: u.Rs, Rsh_ref: u.Rsh, a_ref: u.a, alpha_sc, EgRef: EG_REF, dEgdT: DEGDT }, maxRes: sol.maxRes, n, Ns, notes };
 }
 
@@ -256,7 +256,7 @@ export function makeDcModel(mod = {}, o = {}) {
   if (type === 'pvwatts') {
     const g = numv(o.gamma) ?? (numv(mod.gammaPmp_pct) != null ? mod.gammaPmp_pct / 100 : null);
     const gamma = g ?? PVWATTS_GAMMA_DEFAULT;
-    if (g == null) notes.push(t('Güç sıcaklık katsayısı yok: γ = {v} %/K kabul edildi', { v: (PVWATTS_GAMMA_DEFAULT * 100).toFixed(2) }));
+    if (g == null) notes.push(t('Güç sıcaklık katsayısı yok: γ = {v} %/K kabul edildi', { v: fmtNum(PVWATTS_GAMMA_DEFAULT * 100, 2) }));
     const vmp0 = numv(mod.Vmp_V), bv = (numv(mod.betaVmp_pct) ?? numv(mod.betaVoc_pct) ?? -0.3) / 100;
     return {
       type, P0, kq: 1, gamma, params: { gamma }, notes,
@@ -277,7 +277,7 @@ export function makeDcModel(mod = {}, o = {}) {
   const r = fit.params;
   const stc = singleDiode(calcparamsDesoto(1000, 25, r));
   const kq = stc.pmp > 0 ? P0 / stc.pmp : 1;
-  if (Math.abs(kq - 1) > 0.02) notes.push(t('Tek diyot modelinin STC gücü {pmp} W, etiket {P0} W — model etikete ölçeklendi (×{kq})', { pmp: stc.pmp.toFixed(1), P0: P0.toFixed(1), kq: kq.toFixed(3) }));
+  if (Math.abs(kq - 1) > 0.02) notes.push(t('Tek diyot modelinin STC gücü {pmp} W, etiket {P0} W — model etikete ölçeklendi (×{kq})', { pmp: fmtNum(stc.pmp, 1), P0: fmtNum(P0, 1), kq: fmtNum(kq, 3) }));
   return {
     type, P0, kq, params: r, n: fit.n, Ns: fit.Ns, stc, notes,
     at(S, Tc) {

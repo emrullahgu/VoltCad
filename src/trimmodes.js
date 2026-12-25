@@ -11,6 +11,7 @@ import { normalizeOcs } from './document.js';
 import { textWidth } from './geometry.js';
 import { piecesOf, pieceAt, nearestOnPiece, subEntity } from './modify.js';
 import { curveOf, nearestParam, intersectCurveSegs } from './curves.js';
+import { isInf, infBase, infEntity, infPrim, infPiece, infParam, infSpan, itemMiss } from './infline.js';
 
 const TAU = Math.PI * 2;
 const norm = (a) => ((a % TAU) + TAU) % TAU;
@@ -18,8 +19,8 @@ const clone = (o) => structuredClone(o);
 const cross = (ax, ay, bx, by) => ax * by - ay * bx;
 const A_TOL = 1e-9; // açı toleransı (rad)
 
-export const TRIM_TYPES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE'];
-export const EXTEND_TYPES = ['LINE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE'];
+export const TRIM_TYPES = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE', 'XLINE', 'RAY'];
+export const EXTEND_TYPES = ['LINE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'RAY'];
 
 // ---------------- Kenarlar ----------------
 // {k:'L', a, b, lo, hi}: a + v·(b−a), v ∈ [lo, hi]  (lo/hi = ±Infinity → sanal uzantı)
@@ -27,6 +28,8 @@ export const EXTEND_TYPES = ['LINE', 'ARC', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE
 // {k:'C', C, ts, pts, bb}: ELLIPSE / SPLINE eğrisi (curves.js curveOf); örnekler yalnız işaret değişimini bulmak
 //   içindir, kesişim gerçek eğri üzerinde ikiye bölmeyle (bisection) çözülür
 const segEdge = (x1, y1, x2, y2) => ({ k: 'L', a: [x1, y1], b: [x2, y2], lo: 0, hi: 1 });
+/** Sonsuz doğru kenarı (g: infline.js): v bazdan uzaklık. Işın başının payı koordinat büyüklüğüne bağlıdır (UTM'de yuvarlama ~1e-9) */
+const infEdge = (g, extend = false) => ({ k: 'L', a: [g.x, g.y], b: [g.x + g.dx, g.y + g.dy], lo: g.ray && !extend ? -1e-14 * (Math.abs(g.x) + Math.abs(g.y)) : -Infinity, hi: Infinity });
 const FULL = (c, r) => ({ k: 'A', c, r, a0: 0, sw: TAU });
 
 /** Eğri kenarı: [t0, t1] aralığında n+1 örnek, örneklerin sınır kutusu ve en uzun örnek kirişi (step) */
@@ -63,6 +66,7 @@ function curveRoots(ev, ts, pts, f) {
 /** Bir nesnenin kesici/sınır kenarları (out dizisine eklenir) */
 export function entityEdges(it, extend = false, out = []) {
   const e = it.e, t = e.type;
+  if (isInf(e)) { const g = infEntity(e); if (g) out.push(infEdge(g, extend)); return out; }
   if (t === 'LINE' || t === 'ARC' || t === 'CIRCLE' || t === 'LWPOLYLINE' || t === 'POLYLINE2D') {
     const P = piecesOf(e);
     if (P && P.pieces.length) {
@@ -90,7 +94,7 @@ export function entityEdges(it, extend = false, out = []) {
   // diğerleri (blok, yazı, ölçü, katı dolgu…): çizim ilkelleri — modify.js cuttingSegments ile aynı kural
   for (const p of it.prims || []) {
     if (p.ph && p.tc) continue; // u2-2-ole-onizleme-fix: OLE önizleme içeriği kenar değil (yalnız çerçeve)
-    if (p.t === 'pl') {
+    if (p.infinite) { const g = infPrim(p); if (g) out.push(infEdge(g)); } else if (p.t === 'pl') {
       const r = p.pts;
       for (let i = 0; i + 3 < r.length; i += 2) out.push(segEdge(r[i], r[i + 1], r[i + 2], r[i + 3]));
       if (p.closed && r.length >= 4) out.push(segEdge(r[r.length - 2], r[r.length - 1], r[0], r[1]));
@@ -116,12 +120,14 @@ function textEdges(prims, out) {
   q.forEach((a, i) => { const b = q[(i + 1) % 4]; out.push(segEdge(a[0], a[1], b[0], b[1])); });
 }
 
+export const alongOf = (e) => (isInf(e) ? infEntity(e) : null);
 /**
  * Kenar kümesi.
  * @param {object} o ids: kenar nesneleri (null → tüm görünür nesneler), exclude: hariç tutulacak id(ler),
- *   bbox: hedef nesnenin sınır kutusu (yalnız uzatmasız kırpmada aday süzmek için), extend: kenar modu "Uzat"
+ *   bbox: hedef nesnenin sınır kutusu (yalnız uzatmasız kırpmada aday süzmek için), extend: kenar modu "Uzat",
+ *   along: hedef XLINE / RAY (alongOf) — kutusu olmadığından aday, kutusu doğruya değen nesnedir
  */
-export function collectEdges(doc, { ids = null, exclude = null, bbox = null, extend = false } = {}) {
+export function collectEdges(doc, { ids = null, exclude = null, bbox = null, extend = false, along = null } = {}) {
   const ex = exclude == null ? null : exclude instanceof Set ? exclude : new Set([].concat(exclude));
   let cand;
   if (ids) cand = ids;
@@ -130,11 +136,14 @@ export function collectEdges(doc, { ids = null, exclude = null, bbox = null, ext
     cand = doc.query(bbox[0] - pad, bbox[1] - pad, bbox[2] + pad, bbox[3] + pad);
   } else cand = doc.items.keys();
   const out = [];
-  // sınır kutusu olmayan nesneler (ör. XLINE/RAY) kenar sayılmaz
   for (const id of cand) {
     if (ex?.has(id)) continue;
     const it = doc.items.get(id);
-    if (!it?.bbox || !doc.isVisible(it)) continue;
+    if (!(it?.bbox || it?.inf) || !doc.isVisible(it)) continue;
+    if (along && !extend && !it.inf) {
+      const b = it.bbox, pad = 1e-9 * (1 + Math.max(...b.map(Math.abs))) + (b[2] - b[0] + b[3] - b[1]) * 0.01; // pay: yayın çizim kutusu gerçek eğriden biraz küçüktür
+      if (!infSpan(along, b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad)) continue;
+    }
     entityEdges(it, extend, out);
   }
   return out;
@@ -403,6 +412,15 @@ function piecesDomain(e, edges, self = false) {
   return { T0: 0, T1: N, closed: P.closed, eps: 1e-7, ts, cut, pick };
 }
 
+/** XLINE / RAY için parametre alanı (t: bazdan uzaklık): XLINE → RAY + RAY / LINE, RAY → LINE / RAY */
+function infDomain(e, edges) {
+  const g = infEntity(e);
+  if (!g) return null;
+  const ts = edges.flatMap((E) => lineEdgeHits([g.x, g.y], [g.dx, g.dy], E));
+  const cut = (a, b) => { const r = infPiece(e, a, b); if (r) delete r.handle; return r ? [r] : []; };
+  return { T0: g.ray ? 0 : -Infinity, T1: Infinity, closed: false, eps: 1e-7, ts, cut, pick: (x, y) => infParam(e, x, y) };
+}
+
 /** ELLIPSE / SPLINE için parametre alanı */
 function curveDomain(e, edges) {
   const C = curveOf(e);
@@ -432,7 +450,7 @@ function curveDomain(e, edges) {
  * @returns {{add: object[], cut: object[]}|null} add: kalan parçalar, cut: silinen parçalar; null: kırpılamaz
  */
 export function trimMulti(e, picks, edges, { deleteIsolated = true, self = deleteIsolated } = {}) {
-  const D = e.type === 'ELLIPSE' || e.type === 'SPLINE' ? curveDomain(e, edges) : piecesDomain(e, edges, self);
+  const D = isInf(e) ? infDomain(e, edges) : e.type === 'ELLIPSE' || e.type === 'SPLINE' ? curveDomain(e, edges) : piecesDomain(e, edges, self);
   if (!D || !picks.length) return null;
   return trimDomain(D, picks, deleteIsolated);
 }
@@ -463,7 +481,7 @@ function arcExtend(c, r, aEnd, dir, rest, edges) {
 
 /**
  * Uzat: (x, y)'ye yakın uç (ya da force ile verilen uç) en yakın sınıra kadar uzar.
- * LINE, ARC, açık LWPOLYLINE (doğru ya da yay uç parçası — yay kendi çemberi üzerinde), ELLIPSE yayı.
+ * RAY'in yalnız başlangıcı uzar (geriye doğru); LINE, ARC, açık LWPOLYLINE (doğru ya da yay uç parçası — yay kendi çemberi üzerinde), ELLIPSE yayı.
  * @param {'start'|'end'|null} [force] uzatılacak uç (verilmezse seçim noktasına yakın olan)
  * @returns {{e: object, end: 'start'|'end'}|null}
  */
@@ -473,6 +491,13 @@ export function extendAt(e0, x, y, edges, force = null) {
   normalizeOcs(e);
   const d2 = (p) => Math.hypot(x - p.x, y - p.y);
   const pickEnd = (dEnd, dStart) => (force ? force === 'end' : dEnd <= dStart);
+  if (e.type === 'RAY') {
+    const g = infEntity(e), B = infBase(e);
+    const q = g && force !== 'end' && rayExtend([g.x + g.dx, g.y + g.dy], [g.x, g.y], edges);
+    if (!q) return null;
+    B.x = q[0]; B.y = q[1];
+    return { e, end: 'start' };
+  }
   if (e.type === 'LINE') {
     const s = e.startPoint, en = e.endPoint, atEnd = pickEnd(d2(en), d2(s));
     const A = atEnd ? s : en, B = atEnd ? en : s;
@@ -550,6 +575,7 @@ function entityFenceHits(e, P, D) {
     const L2 = D[0] * D[0] + D[1] * D[1];
     return intersectCurveSegs(C, [[P[0], P[1], P[0] + D[0], P[1] + D[1]]]).map((t) => { const q = C.ev(t); return ((q[0] - P[0]) * D[0] + (q[1] - P[1]) * D[1]) / L2; });
   }
+  if (isInf(e)) { const g = infEntity(e); return g ? lineEdgeHits(P, D, infEdge(g)).filter((s) => s >= -1e-9 && s <= 1 + 1e-9) : []; }
   const Pc = piecesOf(e);
   if (!Pc) return [];
   const out = [];
@@ -568,10 +594,10 @@ function entityFenceHits(e, P, D) {
 export function fenceCrossings(doc, fence, types = TRIM_TYPES) {
   if (!fence || fence.length < 2) return [];
   const xs = fence.map((p) => p[0]), ys = fence.map((p) => p[1]);
-  const out = [];
-  for (const id of doc.query(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys))) {
+  const out = [], box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  for (const id of doc.query(...box)) {
     const it = doc.items.get(id);
-    if (!it?.bbox || !types.includes(it.e.type) || !doc.isVisible(it) || doc.isLocked?.(it)) continue;
+    if (!(it?.bbox || it?.inf) || (it.inf && itemMiss(it, ...box)) || !types.includes(it.e.type) || !doc.isVisible(it) || doc.isLocked?.(it)) continue;
     const hits = [];
     for (let i = 0; i + 1 < fence.length; i++) {
       const P = fence[i], D = [fence[i + 1][0] - P[0], fence[i + 1][1] - P[1]];
@@ -596,7 +622,7 @@ export function fenceTrim(doc, fence, { edgeIds = null, extendEdges = false, del
   const out = [];
   for (const { id, pts } of fenceCrossings(doc, fence, TRIM_TYPES)) {
     const it = doc.items.get(id);
-    const edges = collectEdges(doc, { ids: edgeIds, exclude: id, bbox: it.bbox, extend: extendEdges });
+    const edges = collectEdges(doc, { ids: edgeIds, exclude: id, bbox: it.bbox, along: alongOf(it.e), extend: extendEdges });
     const r = trimMulti(it.e, pts, edges, { deleteIsolated, self: !edgeIds || [...edgeIds].includes(id) });
     if (r) out.push({ id, ...r });
   }

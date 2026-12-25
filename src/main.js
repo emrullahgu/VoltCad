@@ -1009,7 +1009,7 @@ app.lightDialog = (ring) => {
   let res = null;
   openDlg((f, resolve, close) => {
     const out = h('div', { class: 'result' });
-    const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k]), ...a, oninput: (e) => { st[k] = +e.target.value; upd(); } });
+    const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k] ?? ''), ...a, oninput: (e) => { st[k] = e.target.value === '' ? null : +e.target.value; upd(); } });
     const preset = h('select', { onchange: (e) => { const v = +e.target.value; if (v) { st.E = v; eIn.value = String(v); } upd(); } }, ...LUX_PRESETS.map(([l, v]) => h('option', { value: String(v), selected: v === st.E }, v ? `${l} — ${v} lx` : l)));
     const eIn = inp('E');
     const symSel = h('select', { onchange: (e) => { st.sym = e.target.value; } }, ...['VC_ARMATUR_PANEL', 'VC_ARMATUR_LINEER', 'VC_SPOT', 'VC_PROJEKTOR'].map((n) => h('option', { value: n, selected: n === st.sym }, symText(n))));
@@ -1024,14 +1024,16 @@ app.lightDialog = (ring) => {
     function upd() {
       try { localStorage.setItem('voltcad.light', JSON.stringify(st)); } catch { /* yok say */ }
       res = lumenCalc({ ring, toM, ...st });
+      if (res.errors.length) { out.replaceChildren(...res.errors.map((x) => h('div', { class: 'bad' }, `⚠ ${x}`)), h('div', { class: 'muted' }, t('Hesap yapılamadı — armatür yerleştirilemez.'))); return; }
       out.replaceChildren(
         h('div', {}, t('A = {A} m²   ({Lm} × {Wm} m dış ölçü)   hm = {hm} m   k = {k}', { A: fmt(res.A, 2), Lm: fmt(res.Lm, 2), Wm: fmt(res.Wm, 2), hm: fmt(res.hm, 2), k: fmt(res.k, 2) })),
         h('div', {}, `N = E·A/(Φ·UF·MF) = ${fmt(res.Nreq, 2)} → `, h('b', {}, t('{N} armatür', { N: res.N })), t('   yerleşim {nx}×{ny} → {n} adet', { nx: res.nx, ny: res.ny, n: res.n })),
         h('div', {}, 'Ē = ', h('span', { class: res.Eavg >= st.E ? 'ok' : 'bad' }, `${fmt(res.Eavg, 0)} lx`), t('   aralık {sxm} × {sym} m (aralık/hm = {max})', { sxm: fmt(res.sxm, 2), sym: fmt(res.sym, 2), max: fmt(Math.max(res.sxm, res.sym) / res.hm, 2) })),
-        h('div', {}, t('Toplam güç {Ptot} W   {wpm2} W/m²   {wpm2_100lx} W/m²/100 lx', { Ptot: fmt(res.Ptot, 0), wpm2: fmt(res.wpm2, 2), wpm2_100lx: fmt(res.wpm2_100lx, 2) })));
+        h('div', {}, t('Toplam güç {Ptot} W   {wpm2} W/m²   {wpm2_100lx} W/m²/100 lx', { Ptot: res.Ptot == null ? '—' : fmt(res.Ptot, 0), wpm2: res.wpm2 == null ? '—' : fmt(res.wpm2, 2), wpm2_100lx: res.wpm2_100lx == null ? '—' : fmt(res.wpm2_100lx, 2) })));
     }
     const place = () => {
-      if (!res?.points.length) return;
+      if (!res?.points.length) { toast(res?.errors?.[0] || t('Hesap yapılamadı — armatür yerleştirilemez.'), true); return; }
+      if (!(st.size > 0)) { toast(t('Sembol boyu > 0 olmalı'), true); return; }
       ensureSymbolBlock(doc, st.sym);
       const L = 'E-AYDINLATMA';
       if (!doc.layers.has(L)) doc.addLayer(L, '#ffff00');
@@ -1042,7 +1044,7 @@ app.lightDialog = (ring) => {
       const th = 0.18 / toM;
       const fo = (v, d) => fmtNumOut(v, d, { group: true }); // çizime yazılır → çıktı dili
       ents.push({ type: 'MTEXT', layer: 'E-HESAP', colorIndex: 256, insertionPoint: { x: cx, y: cy, z: 0 }, textHeight: th, rectWidth: 0, attachmentPoint: 5, rotation: 0, lineSpacing: 1,
-        text: [tOut('A={a} m²  Ē={e} lx (hedef {target})', { a: fo(res.A, 1), e: fo(res.Eavg, 0), target: st.E }), `${res.n} × ${fo(st.phi, 0)} lm / ${fo(st.P, 0)} W  UF=${st.UF} MF=${st.MF}`, `${fo(res.wpm2, 1)} W/m²`].join('\\P') });
+        text: [tOut('A={a} m²  Ē={e} lx (hedef {target})', { a: fo(res.A, 1), e: fo(res.Eavg, 0), target: st.E }), `${res.n} × ${fo(st.phi, 0)} lm / ${st.P > 0 ? fo(st.P, 0) : '—'} W  UF=${fo(st.UF, 4)} MF=${fo(st.MF, 4)}`, `${res.wpm2 == null ? '—' : fo(res.wpm2, 1)} W/m²`].join('\\P') });
       doc.addEntities(t('Aydınlatma: {n} armatür', { n: res.n }), ents);
       renderLayers();
       toast(t('{n} armatür yerleştirildi — Ē ≈ {Eavg} lx', { n: res.n, Eavg: fmt(res.Eavg, 0) }));

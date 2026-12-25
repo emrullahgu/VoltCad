@@ -218,6 +218,12 @@ export function startKVA(l) {
   const k = num(l.startFactor, NaN) > 0 ? num(l.startFactor) : m.k;
   return loadKVA(l) * kst * k;
 }
+/** Motor yükünde girilmemiş, hesapta kabul edilen değerler (loadKVA / startKVA varsayılanları) */
+export function motorAssumed(l) {
+  if (!l.motor) return [];
+  const ok = (v) => num(v, NaN) > 0 && num(v) <= 1;
+  return [!ok(l.cos) && `cos φ = ${fmt(0.85, 2)}`, !ok(l.eta) && `η = ${fmt(0.9, 2)}`, !(num(l.kst, NaN) > 0) && `Ist/In = ${fmt(7, 0)}`].filter(Boolean);
+}
 /** Geçici gerilim çökmesi d ≈ x′d·s/(1 + x′d·s), s = Skalkış/Sgen */
 export function voltageDip(Sstep, Sgen, xd = 0.25) {
   const s = num(Sstep, 0) / num(Sgen, NaN);
@@ -241,6 +247,8 @@ export function sizeGenerator(p) {
   const startCap = num(p.startCap, 2.5) > 0 ? num(p.startCap, 2.5) : 2.5;
   if (errors.length) return { ok: false, errors, warnings };
   const rows = loads.map((l) => ({ name: l.name || '', kW: +l.kW, motor: !!l.motor, S: loadKVA(l), Sstart: startKVA(l), method: l.motor ? (START_METHODS[l.start] ? l.start : 'DOL') : null }));
+  const asm = loads.map((l) => ({ name: l.name || 'Motor', a: motorAssumed(l) })).filter((x) => x.a.length);
+  if (asm.length) warnings.push(t('Motor verisi girilmedi, kabul edilen: {list}', { list: asm.map((x) => `${x.name} (${x.a.join(', ')})`).join('; ') }));
   const Srun = rows.reduce((s, r) => s + r.S, 0) * kd;
   const Scont = Srun / bmax;
   // en büyük kalkış basamağı: en büyük motor en son yol alır (diğer yükler çalışırken)

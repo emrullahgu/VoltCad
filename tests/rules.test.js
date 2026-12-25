@@ -10,7 +10,7 @@ import {
 } from '../src/rules.js';
 import { ROW_RULES } from '../src/rules/panel-rows.js';
 import drawingPack from '../src/rules/drawing.js';
-import { newPanel, computePanel, computeProject, rowIssues, rowLimits, kindOf, rcdOf, rcdLabel, KINDS } from '../src/panel.js';
+import { examplePanel, computePanel, computeProject, rowIssues, rowLimits, kindOf, rcdOf, rcdLabel, KINDS } from '../src/panel.js';
 import { buildNetGraph } from '../src/netgraph.js';
 import { CadDocument } from '../src/document.js';
 import { fixture, panel } from './netgraph-fixtures.js';
@@ -38,7 +38,7 @@ function legacyRowIssues(pn, row) {
     if (!row.motor.ok) issues.push({ kind: 'motor', text: `Kalkışta açma riski: Ist ≈ ${nf(row.motor.kst, 1)} × ${nf(row.I, 1)} = ${nf(row.motor.Ist, 0)} A; ${row.curve || 'B'}${row.InUsed} ani açmama sınırı ${nf(row.motor.noTrip, 0)} A < 1,2·Ist — D eğrisi, daha büyük In veya motor koruma şalteri seçin` });
     if (row.etaAssumed) issues.push({ kind: 'eta', warn: true, text: `Motor verimi girilmedi: η = ${nf(row.eta, 2)} kabul edildi (Pel = P/η)` });
   }
-  if (row.kgMissing) issues.push({ kind: 'kg', warn: true, text: 'Gömülü döşemede gruplama katsayısı (B.52.18/19) girilmedi: kg = 1 alındı' });
+  if (row.kgMissing) issues.push({ kind: 'kg', warn: true, text: 'Gömülü döşemede gruplama katsayısı (B.52.18/19) girilmedi: kg = 1 ile Iz′ yalnız üst sınırdır, In ≤ Iz′ doğrulanamadı' }); // metin: denetim yapılamadı
   return issues;
 }
 
@@ -50,7 +50,7 @@ function rng(seed) {
 const pick = (r, arr) => arr[Math.floor(r() * arr.length)];
 
 function randomPanel(r, i) {
-  const pn = newPanel();
+  const pn = examplePanel();
   pn.name = `P${i}`;
   pn.Ze = pick(r, ['', 0.2, 0.8, 2.5, 6]);
   pn.limitTotal = pick(r, ['', 2, 4]);
@@ -67,9 +67,9 @@ function randomPanel(r, i) {
   return pn;
 }
 
-// sonradan eklenen satır kuralları (girdi, kablo adı, numara, dengesizlik, boy) eski kopyada yok
-const NEW_KINDS = new Set(['data', 'cable', 'dup', 'cumUnb', 'len']);
-const oldIssues = (pn, row) => rowIssues(pn, row).filter((x) => !NEW_KINDS.has(x.kind));
+// sonradan eklenen satır kuralları (girdi, kablo adı, numara, dengesizlik, boy, kst kabulü) eski kopyada yok
+const NEW_KINDS = new Set(['data', 'cable', 'dup', 'cumUnb', 'len', 'miss', 'kst']);
+const oldIssues = (pn, row) => rowIssues(pn, row).filter((x) => !NEW_KINDS.has(x.kind)).map(({ unk, ...x }) => x); // unk: "kontrol edilemedi" işareti sonradan eklendi
 
 test('panel.js rowIssues bağdaştırıcısı eski çıktıyla birebir aynı (rastgele 240 pano + fikstür projesi)', () => {
   const r = rng(20261130);
@@ -239,7 +239,7 @@ test('fikstür: netgraph bulguları NET.* olarak, pano satırları rowIssues ile
 });
 
 test('pano düzeyi bildirime dayalı kurallar: ana şalter, besleme Iz, kesme kapasitesi', () => {
-  const pn = newPanel();
+  const pn = examplePanel();
   pn.mainIn = 6; pn.Ik3 = 10; pn.Icn = 6;
   pn.feeder = { cable: 'NYY 5x1,5', L: 30, S: 1.5, mat: 'Cu' };
   const res = evaluate({ project: { list: [pn] } }, { packs: ['panel'] });

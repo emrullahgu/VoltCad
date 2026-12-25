@@ -27,6 +27,7 @@ import { EARTHING } from './dcprotect.js';
 import { projectEarthing, evaluateEarthing, verifyFinding, methodLabel, DEFAULT_METHOD } from '../earthing/method.js';
 
 import { t, getLang, numLocale } from '../i18n.js';
+import { birlesik } from '../karar.js';
 export const EARTH_VERSION = 1;
 
 export const EARTH_REFS = {
@@ -146,7 +147,7 @@ export function analyzePvEarthing(design = {}, elecCfg = null, earthCfg = {}, en
     } else {
       add('FV.TOPRAK.YKS', null, 'unchecked', t('YKS var, ayırma mesafesi bilinmiyor ({source}): yıldırım eşpotansiyel bağlaması gereksinimi belirlenemedi (YILDIRIM / GESDC)', { source: sit.source || '—' }), EARTH_REFS.lps);
     }
-  } else if (sit.lps == null) notes.push(t('YKS durumu bilinmiyor (GESDC / BOYUTLANDIR / YILDIRIMRISK): yıldırım eşpotansiyel bağlaması denetlenmedi'));
+  } else if (sit.lps == null) add('FV.TOPRAK.YKS', null, 'unchecked', t('YKS durumu bilinmiyor (GESDC / BOYUTLANDIR / YILDIRIMRISK): yıldırım eşpotansiyel bağlaması denetlenmedi'), EARTH_REFS.lps);
 
   if (bonded) {
     const lightningConductor = c.bondLps === 'yes' || bond.lightning === true;
@@ -219,8 +220,8 @@ export function analyzePvEarthing(design = {}, elecCfg = null, earthCfg = {}, en
 
   notes.push(t('Dizi topraklaması: {EARTHING} (GESDC)', { EARTHING: EARTHING[e.earthing] && t(EARTHING[e.earthing]) }));
   if (vocMax) notes.push(t('Dizi en yüksek DC gerilimi Voc,maks = {vocMax} V (bağlama ve FE iletkeni yalıtımı bu gerilime göre seçilir)', { vocMax: f(vocMax) }));
-  const fails = checks.filter((k) => k.ok === false && k.severity === 'error');
-  return { ok: !fails.length, checks, notes, sit, bond: { ...bond, provided: bonded, toLps: c.bondLps === 'yes' }, utp, ev, cfg: c, elec: e, vocMax };
+  const ok = birlesik(checks.map((k) => (k.ok === false && k.severity !== 'error' ? true : k.ok)));
+  return { ok, checks, notes, sit, bond: { ...bond, provided: bonded, toLps: c.bondLps === 'yes' }, utp, ev, cfg: c, elec: e, vocMax };
 }
 
 /** En ağır durum: 'error' | 'warning' | 'unchecked' | 'info' | 'ok' */

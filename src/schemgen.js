@@ -36,7 +36,7 @@ import { commitAcross } from './multicommit.js';
 import { POT_BLOCK } from './schemnet.js';
 import { ensureSymbolBlock, SYMBOLS } from './symbols.js';
 import { newUid, validUid } from './uid.js';
-import { builtinMacros, BUS, BUS_NAMES } from './schemgen-macros.js';
+import { builtinMacros, feederMacro, BUS, BUS_NAMES } from './schemgen-macros.js';
 import { t, tn, tOut } from './i18n.js';
 
 export const SG_VERSION = 1;
@@ -118,6 +118,14 @@ export function normalizeRules(rules) {
   }
   return out;
 }
+/** Sayfada çizilen devre değerleri (kayıt: circuits[].v; cetvel sonradan değişince karşılaştırılır — src/cabinet/schemdev.js) */
+export const DRAWN = ['BASLIK', 'P', 'IN', 'KABLO', 'KUTUP'];
+/** Çıktı dilinden bağımsız karşılaştırma değerleri; KUTUP: faz ve kaçak akım düzeni (yerleşik besleme makrosu) */
+export const drawnValues = (c) => ({ BASLIK: str([c.no, c.name].filter(Boolean).join(' ')), P: String(c.pKw ?? ''), IN: String(c.inA || ''), KABLO: c.cable || '', KUTUP: [c.phase || '3F', c.rcbo ? 'RCBO' : c.rcd ? 'KAK' : ''].filter(Boolean).join(' ') });
+function drawnRecord(c, it) {
+  const src = JSON.stringify(it.macro), all = drawnValues(c);
+  return Object.fromEntries(DRAWN.filter((k) => (k === 'KUTUP' ? it.source === 'builtin' && it.start === 'feeder' : src.includes(`{$${k}}`))).map((k) => [k, all[k]]));
+}
 /** Kalıcı durum (doc.vcSchemgen) doğrulama */
 export function normalizeState(o) {
   const st = { v: SG_VERSION, settings: normalizeSettings(o?.settings), pages: [] };
@@ -128,7 +136,7 @@ export function normalizeState(o) {
       if (!c || typeof c.key !== 'string' || !c.key) continue;
       const dts = {};
       if (c.dts && typeof c.dts === 'object') for (const [k, v] of Object.entries(c.dts)) if (/^\{=-[A-Z]{1,3}\?(:[A-Za-z0-9_]{1,12})?\}$/.test(k) && typeof v === 'string') dts[k] = v.slice(0, 40);
-      circuits.push({ key: c.key.slice(0, 120), macro: str(c.macro, 80), start: STARTS[c.start] ? c.start : '', dts, instance: str(c.instance, 40), col: Math.max(1, Math.round(+c.col || 1)), span: Math.max(1, Math.round(+c.span || 1)) });
+      circuits.push({ key: c.key.slice(0, 120), macro: str(c.macro, 80), start: STARTS[c.start] ? c.start : '', dts, ...(c.v && typeof c.v === 'object' ? { v: Object.fromEntries(DRAWN.filter((k) => c.v[k] != null).map((k) => [k, str(c.v[k], 200)])) } : {}), instance: str(c.instance, 40), col: Math.max(1, Math.round(+c.col || 1)), span: Math.max(1, Math.round(+c.span || 1)) });
     }
     st.pages.push({ pid: p.pid, name: str(p.name, 255), pageNo: str(p.pageNo, 16), group: str(p.group, 80), hash: typeof p.hash === 'string' ? p.hash.slice(0, 32) : '', locked: p.locked === true, circuits });
   }
@@ -157,6 +165,7 @@ export function normalizeCircuit(c) {
   if (!LOADS[load]) load = load ? (MOTOR_LOADS.some((m) => load.includes(m)) ? 'motor' : 'diger') : 'diger';
   return {
     key, panel, no, name, load, pKw: numOrNull(c.pKw ?? c.P), inA: numOrNull(c.inA ?? c.In), cable: str(c.cable, 60),
+    phase: ['L1', 'L2', 'L3'].includes(c.phase) ? c.phase : '', rcd: c.rcd === true, rcbo: c.rcd === true && c.rcbo === true,
     vfd: c.vfd === true || /^(1|evet|e|true|yes)$/i.test(String(c.vfd ?? '')), start: STARTS[c.start] ? c.start : '', macro: str(c.macro, 80),
   };
 }
@@ -170,11 +179,11 @@ export function circuitsFromPanels(panels, opt = {}) {
   const only = opt.only ? new Set(opt.only) : null;
   for (const pn of Array.isArray(panels) ? panels : []) {
     if (!pn || (only && !only.has(pn.name))) continue;
-    for (const c of Array.isArray(pn.circuits) ? pn.circuits : []) {
+    for (const [i, c] of (Array.isArray(pn.circuits) ? pn.circuits : []).entries()) {
       if (!c || c.virtual) continue;
-      const key = `${pn.name}/${c.no || c.desc || out.length + 1}`;
+      const key = `${pn.name}/${c.no || c.desc || i + 1}`;
       const ov = opt.overrides?.[key] || {};
-      const n = normalizeCircuit({ key, panel: pn.name, no: c.no, name: c.desc, load: ov.load || kindOf(c), P: c.P, In: c.In, cable: c.cable, vfd: ov.vfd ?? c.vfd, start: ov.start ?? c.start, macro: ov.macro ?? '' });
+      const n = normalizeCircuit({ key, panel: pn.name, no: c.no, name: c.desc, load: ov.load || kindOf(c), P: c.P, In: c.In, cable: c.cable, phase: c.phase, rcd: !!c.rcd, rcbo: !!c.rcd && !!c.catalogId && c.rcdCatalogId === c.catalogId, vfd: ov.vfd ?? c.vfd, start: ov.start ?? c.start, macro: ov.macro ?? '' });
       if (n) out.push(n);
     }
   }
@@ -211,6 +220,7 @@ export function resolveMacro(c, rules = DEFAULT_RULES, library = [], builtins = 
     if (!builtins[start]) return { start, macro: null, rule, source: '', warning: t('"{macro}" makrosu kütüphanede yok', { macro: rule.macro }) };
     return { start, macro: builtins[start], rule, source: 'builtin', warning: t('"{macro}" makrosu kütüphanede yok — yerleşik makro kullanıldı', { macro: rule.macro }) };
   }
+  if (start === 'feeder' && builtins.feeder?.sg) { const fm = feederMacro(c); if (fm) return { start, macro: fm, rule, source: 'builtin' }; } // tek faz / KAK
   return builtins[start] ? { start, macro: builtins[start], rule, source: 'builtin' } : null;
 }
 
@@ -229,11 +239,19 @@ export const colWidth = () => (PAGE.rect[2] - PAGE.rect[0]) / PAGE.cols;
 export const colX = (c) => PAGE.rect[0] + (c - 1) * colWidth();
 /** Bara uçları (sol / sağ) */
 export const busEnds = () => [PAGE.rect[0] + PAGE.band + PAGE.busInset, PAGE.rect[2] - PAGE.band - PAGE.busInset];
-/** Bara adı (birden çok pano zinciri varsa pano kodu eklenir: "L1-TP1") */
-export function busName(n, group, multi) {
+/** Pano adının bara kodu: her yazı sisteminin harf ve rakamları ("ÇATI" ile "ŞATI" ayrı kalır) */
+const busCode = (group) => String(group).normalize('NFC').toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/[^\p{L}\p{N}.]/gu, '');
+/** Bara adı (birden çok pano zinciri varsa pano kodu eklenir: "L1-TP1"); others: öteki panolar — kodu aynı çıkan ("TP-1" / "TP1", uzun adlar) panoya ada bağlı ek gelir */
+export function busName(n, group, multi, others = []) {
   if (!multi || !group) return n;
-  const code = String(group).toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/[^A-Z0-9.]/g, '').slice(0, 16);
-  return code ? `${n}-${code}` : n;
+  const cut = (g) => [...busCode(g)].slice(0, 16).join('');
+  let code = cut(group);
+  if (!code || others.some((g) => g && g !== group && cut(g) === code)) {
+    let h = 5381;
+    for (const ch of String(group)) h = (h * 33 + ch.codePointAt(0)) % 0x7fffffff;
+    code = `${[...code].slice(0, 11).join('')}${code ? '.' : ''}${h.toString(36).toUpperCase()}`;
+  }
+  return `${n}-${code}`;
 }
 
 /**
@@ -280,7 +298,7 @@ function canon(v, depth = 0) {
   for (const k of Object.keys(v).sort()) {
     if (DROP_KEYS.has(k) || v[k] === undefined || typeof v[k] === 'function') continue;
     if (k === 'attribs' && Array.isArray(v[k])) { o[k] = v[k].filter((a) => String(a?.tag ?? '').toUpperCase() !== 'CREF').map((a) => canon(a, depth + 1)); continue; }
-    if (k === '_wire' && v[k] && typeof v[k] === 'object') { const w = { ...v[k] }; delete w.no; o[k] = canon(w, depth + 1); continue; }
+    if (k === '_wire' && v[k] && typeof v[k] === 'object') { const w = { ...v[k] }; delete w.no; if (Object.keys(w).length) o[k] = canon(w, depth + 1); continue; }
     o[k] = canon(v[k], depth + 1);
   }
   return o;
@@ -346,9 +364,7 @@ const rectPoly = (x0, y0, x1, y1, layer) => ({ type: 'LWPOLYLINE', layer, colorI
 
 /**
  * Sayfa donatısı: ızgara, antet, baralar ve bara uçlarında kesinti noktaları (sol: sayfa başı, sağ: sayfa sonu).
- * Zincirin başı ve sonu da kesinti noktasıdır (potansiyel tanım noktası DEĞİL): baralar zayıf adlı kalır; yıldız / üçgen
- * makrosunun yıldız kontağı schemnet'te (kontaklar kapalı sayılır) fazları birleştirdiğinden güçlü adlar kısa devre
- * bulgusu verirdi. Her ad her sayfada en az iki kez geçer (sol + sağ) → tek kalan kesinti noktası olmaz.
+ * Zincirin başı ve sonu da kesinti noktasıdır (potansiyel tanım noktası DEĞİL): baralar zayıf adlı kalır. Her ad her sayfada en az iki kez geçer (sol + sağ) → tek kalan kesinti noktası olmaz.
  * @param {{pageNo, desc, group, names: Object<string,string>}} o
  */
 export function pageFurniture(o) {
@@ -464,6 +480,7 @@ export function planGeneration(md, input = {}, opt = {}) {
     const r = resolveMacro(c, rules, library, builtins);
     if (!r) { skipped.push({ c, reason: t('uyan kural yok') }); continue; }
     if (r.warning) warnings.push(`${c.key}: ${r.warning}`);
+    if (c.rcd && r.source === 'builtin' && r.start !== 'feeder') warnings.push(t('{key}: devredeki kaçak akım koruması bu yol verme makrosunda çizilmez — elle ekleyin', { key: c.key }));
     if (r.start === 'skip' || !r.macro) { skipped.push({ c, reason: r.start === 'skip' ? t('üretme seçildi') : t('makro yok') }); continue; }
     if (r.start === 'feeder' && !settings.feeders && !c.start && !c.macro) { skipped.push({ c, reason: t('besleme devreleri kapalı') }); continue; }
     const sp = macroSpan(r.macro);
@@ -495,6 +512,7 @@ export function planGeneration(md, input = {}, opt = {}) {
   // bara zincirleri (grup başına)
   const groups = [...new Set(pages.map((p) => p.group))];
   const multi = groups.length > 1 || kept.some((k) => k.group && !groups.includes(k.group));
+  const allGroups = [...new Set([...groups, ...kept.map((k) => k.group)])];
   ensureSymbolBlock(md, 'VC_KESINTI');
   const usedPids = new Set([...kept.map((k) => k.pid), ...state.pages.filter((r) => kept.some((k) => k.pid === r.pid)).map((r) => r.pid)]);
   for (const g of groups) {
@@ -502,7 +520,7 @@ export function planGeneration(md, input = {}, opt = {}) {
     list.forEach((p) => {
       do { p.pid = mkPid(); } while (usedPids.has(p.pid) || !validPid(p.pid));
       usedPids.add(p.pid);
-      const names = Object.fromEntries(BUS_NAMES.map((b) => [b, busName(b, g, multi)]));
+      const names = Object.fromEntries(BUS_NAMES.map((b) => [b, busName(b, g, multi, allGroups)]));
       const L = { name: p.name, tab: 0, min: { x: 0, y: 0 }, max: { x: PAGE.W, y: PAGE.H }, entities: [], viewports: [], _vcSchem: p.pid };
       const pd = paperOf(md, L) || null;
       p.L = L; p.pd = pd;
@@ -514,7 +532,7 @@ export function planGeneration(md, input = {}, opt = {}) {
         const values = resolveValues(m, it.rule?.valueSet || null, circuitValues(it.c));
         const phs = collectPlaceholders(m, variant, values);
         const before = prev.get(it.c.key);
-        const fixed = before && before.macro === m.name ? before.dts : null;
+        const fixed = before && (before.macro === m.name || (it.source === 'builtin' && it.start === 'feeder' && before.start === 'feeder')) ? before.dts : null;
         // önceki DT öteki devrelerce alınmışsa (ör. kilitli sayfada) otomatik numara
         const fx = fixed ? Object.fromEntries(Object.entries(fixed).filter(([, v]) => !taken.has(v))) : null;
         const { dtMap, warnings: w } = assignDesignations(phs, taken, { fixed: fx });
@@ -528,7 +546,7 @@ export function planGeneration(md, input = {}, opt = {}) {
         // bara kapsamı: baraya inen bağlantı noktaları bara uçları içinde mi
         const [xl, xr] = busEnds();
         for (const c of inst.connections) if (c.y >= PAGE.busY + BUS.PE - 1 && c.y <= PAGE.busY + 1 && (c.x < xl - 1e-6 || c.x > xr + 1e-6)) warnings.push(t('{key}: bağlantı noktası bara dışında (x={x})', { key: it.c.key, x: fmtNum(c.x) }));
-        p.circuits.push({ key: it.c.key, macro: m.name, start: it.start || '', dts: dtMap, instance, col: it.col, span: it.span });
+        p.circuits.push({ key: it.c.key, macro: m.name, start: it.start || '', dts: dtMap, v: drawnRecord(it.c, it), instance, col: it.col, span: it.span });
       }
       pd.reindex?.();
     });

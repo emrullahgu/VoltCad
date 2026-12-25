@@ -8,7 +8,7 @@ import {
   registerLispInstaller, extData, getHost, getShortCircuit, loadFlowResult, getHarmonics,
 } from '../ext-api.js';
 import { registerPack, getPack } from '../rules.js';
-import { setSizingEngine } from '../panel.js';
+import { setSizingEngine, setPanelNet } from '../panel.js';
 import { buildNetGraph } from '../netgraph.js';
 import { buildNetModel } from '../net/model.js';
 import { analyze, modesOf } from '../net/opmodes.js';
@@ -19,6 +19,7 @@ import {
 } from '../net/dimension.js';
 import { protectionPack, normalizeProtSettings, PROT_CLAUSE, SYSTEMS, SPD_TYPES, UW_KV, DISCONNECT_TIMES } from '../net/protection.js';
 import * as CAT from './catalog.js';
+import { reportFinding } from '../rules/calcfind.js';
 import { t, tOut, getLang, getOutLang, numLocale } from '../i18n.js';
 import { toOut } from '../i18nout.js';
 
@@ -108,6 +109,7 @@ export function runDimension(over = {}) {
 }
 
 // ---------------- pano cetveli düğmesinin devri ----------------
+setPanelNet(() => mdoc()?.net ?? null); // pano denetimleri topraklama sistemini (TN / TT / IT) ağdan okur
 setSizingEngine((pn, onlyIncrease) => {
   const st = dimState();
   if (!st.dim.engine) return null; // eski yol
@@ -238,7 +240,7 @@ async function dialog() {
           if (!R) return;
           const done = applyDimension(P, R);
           H.saveProject?.();
-          H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map((d) => `${d.pano}/${d.no} ${cfg(d.from)}→${cfg(d.to)}`).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) : t('Değişiklik yok — tüm kesitler uygun'));
+          H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map((d) => `${d.pano}/${d.no} ${cfg(d.from)}→${cfg(d.to)}`).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler denetlenemedi') : t('Değişiklik yok — tüm kesitler uygun'));
           resolve(done); close();
         } }, t('Uygula'))));
   });
@@ -282,6 +284,8 @@ registerReportSection((D, ctx = {}) => {
     for (const n of r.notes) D.para(tOut('Not: {n}', { n: toOut(n) }), 7.2, { indent: 4, gap: 0.3, color: '0.45 0.3 0.1' });
     if (!r.ok) ctx.issues?.push?.(tOut('Boyutlandırma {pano}/{no}: {v} sağlanmıyor', { pano: r.pano, no: r.no, v: ['c1', 'c2', 'c3', 'c4'].filter((k) => r.criteria[k].status === 'bad').map((k) => toOut(CRITERIA[k])).join(', ') }));
   }
+  const unk = R.rows.filter((r) => r.ok && r.status === 'unchecked');
+  if (unk.length) reportFinding(ctx, { code: 'DIM.UNCHECKED', severity: 'unchecked', message: tOut('Boyutlandırma: denetlenemeyen ölçütü olan satırlar: {list}', { list: unk.map((r) => `${r.pano}/${r.no}`).join(', ') }), clause: '', fix: null });
   if (R.selectivity.length) {
     D.para(tOut('Seçicilik özeti (TCC bantları; kesin değerlendirme üretici tablosuyla):'), 8, { bold: true });
     D.table([{ t: tOut('Üst'), w: 38 }, { t: tOut('Alt'), w: 30 }, { t: tOut('Sonuç'), w: 52 }], R.selectivity.map((s) => [s.up, s.down, toOut(s.text)]), { pt: 6.8 });

@@ -116,7 +116,7 @@ const isoDate = (d) => {
  * @param {Record<string, string>} [o.keywords] anahtar sözcük üzerine yazma / ekleme (anahtar büyük harfe çevrilir)
  * @param {Date|string} [o.date] [ISSUEDATE] (yoksa dosyadaki tarih, o da yoksa bugün)
  * @param {string} [o.fileGenType] dosya üretim türü (varsayılan 1.00001 tanımsız)
- * @param {{width:number, length:number, height?:number}} [o.opening] ışık yayan açıklık [m] (C0–C180 en, C90–C270 boy;
+ * @param {{width:number, length:number, height?:number}} [o.opening] ışık yayan açıklık [m] (LM-63: en C90–C270, boy C0–C180;
  *   negatif en ve boy = yuvarlak); yoksa dosyadan
  * @param {boolean} [o.tilt=true] okunan TILT tablosunu TILT=INCLUDE olarak yaz
  * @param {number} [o.maxLine=132] @param {string} [o.eol='\r\n'] @param {number} [o.sig=10] anlamlı hane
@@ -162,8 +162,8 @@ export function writeIes(ph, o = {}) {
     utype = info.utype === 1 ? 1 : 2;
     width = +info.dims.width || 0; length = +info.dims.length || 0; height = +info.dims.height || 0;
   } else if (ph.format === 'EULUMDAT' && (info.emitL > 0)) {
-    // EULUMDAT satır 16–17: ışık yayan alanın boyu (çap) ve eni (mm; en 0 → yuvarlak). Boy C0–C180 doğrultusunda kabul
-    // edilir (src/light/phfile.js emitDims ile aynı kabul — üretici belgesiyle doğrulanmalı).
+    // EULUMDAT satır 16–17: ışık yayan alanın boyu (çap) ve eni (mm; en 0 → yuvarlak). EULUMDAT boyu C90–C270
+    // doğrultusundadır; LM-63'te bu doğrultunun ölçüsü "genişlik"tir (src/light/phfile.js emitDims ile aynı kural).
     if (info.emitW > 0) { width = info.emitL / 1000; length = info.emitW / 1000; } else { width = length = -info.emitL / 1000; }
   } else if (ph.format === 'EULUMDAT') warnings.push(t('IES yazıcı: ışık yayan alan boyutu yok; açıklık 0 (nokta kaynak) yazıldı'));
 

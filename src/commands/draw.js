@@ -17,6 +17,7 @@ import { divideMeasure } from '../modify2.js';
 import { annoIns } from '../anno/insert.js'; // açıklayıcı blok
 import { ensureSymbolBlock, SYMBOLS, SYMBOL_LAYERS } from '../symbols.js';
 import { polyPath, polyEntity } from './polypath.js';
+import { isInf, infEntity } from '../infline.js';
 import { D2R, XY, UP, msg, ucsA, distOpts, angOpts, nonNeg, markOp, undoMark, pickType } from './util.js';
 
 const TAU = Math.PI * 2;
@@ -640,7 +641,8 @@ export function xlineTool(ed) {
     ask(t('Bir çizgi nesnesi seçin'), { inputKind: 'pick', onEnter: finish, onPoint: (p) => {
       const id = pickType(ed, p, ['LINE', 'LWPOLYLINE', 'POLYLINE2D', 'XLINE', 'RAY']);
       const e = id != null ? ed.doc.items.get(id).e : null;
-      if (e?.unitDirection) { const f = e.firstPoint, d = e.unitDirection; go([f.x, f.y], [f.x + d.x, f.y + d.y]); return; }
+      const g = isInf(e) && infEntity(e);
+      if (g) { go([g.x, g.y], [g.x + g.dx, g.y + g.dy]); return; }
       const s = e && pieceEntity(e, p);
       if (s?.type !== 'LINE') { msg(ed, t('Çizgi veya polyline seçin')); return; }
       go([s.startPoint.x, s.startPoint.y], [s.endPoint.x, s.endPoint.y]);

@@ -1,6 +1,5 @@
 // Çizim dokümanı: katmanlar, bloklar, varlıklar, geri al / yinele
 import { transformMLine } from './mline.js';
-import { isInfinite } from './infline.js'; // r6
 import { readableMirror, reseatText, reseatMText, toggleBackward } from './textmirror.js';
 import { ACI, ACI_TWIN, rgbIntToHex } from './colors.js';
 import { tess, primsBBox, I, apply, mul, rotate, translate, lwValue, newTessPass, TESS_LIMITS, textWidth, cleanText } from './geometry.js';
@@ -61,7 +60,8 @@ export class SpatialGrid {
   }
   add(it) {
     const b = it.bbox;
-    if (!b) { if (isInfinite(it)) { this.big.add(it.id); it.cells = 'big'; this._markAll(); } return; } // r6: XLINE / RAY her sorguda adaydır
+    if (it.inf) { this.big.add(it.id); it.cells = 'big'; this._markAll(); return; } // XLINE / RAY (blok içinde de): her sorguda adaydır
+    if (!b) return;
     this._mark(b);
     const s = this.size;
     const i0 = Math.floor(b[0] / s), j0 = Math.floor(b[1] / s), i1 = Math.floor(b[2] / s), j1 = Math.floor(b[3] / s);
@@ -75,7 +75,7 @@ export class SpatialGrid {
     it.cells = keys;
   }
   remove(it) {
-    if (it.cells && it.bbox) this._mark(it.bbox); else if (it.cells) this._markAll();
+    if (it.cells && it.bbox && !it.inf) this._mark(it.bbox); else if (it.cells) this._markAll();
     if (it.cells === 'big') this.big.delete(it.id);
     else if (it.cells) for (const k of it.cells) this.cells.get(k)?.delete(it.id);
     it.cells = null;
@@ -310,7 +310,7 @@ export class CadDocument {
     if (this.grid && it.cells) this.grid.remove(it);
     const pre = takePrebuilt(it.e); // d2/perfworker: doc.load sırasında işçide hazırlanmış ilkeller (yoksa null)
     if (it.cost) this._uncost(it);
-    if (pre) { this._cost(it, pre.cost, pre.trunc); it.prims = pre.prims; it.snaps = null; it.bbox = pre.bbox; if (this.grid && this.items.has(it.id)) this.grid.add(it); return; }
+    if (pre) { this._cost(it, pre.cost, pre.trunc); it.prims = pre.prims; it.snaps = null; it.bbox = pre.bbox; it.inf = pre.prims.some((p) => p.infinite); if (this.grid && this.items.has(it.id)) this.grid.add(it); return; }
     if (this._vps && it.e.type === 'VIEWPORT') { it.prims = vpPrims(it.e, this); it.snaps = null; it.bbox = primsBBox(it.prims); if (this.grid && this.items.has(it.id)) this.grid.add(it); return; } // r6-pafta
     const prims = [];
     const pass = newTessPass(TESS_LIMITS.doc - this.tessUsed);
@@ -320,6 +320,7 @@ export class CadDocument {
     it.prims = prims;
     it.snaps = null;
     it.bbox = primsBBox(prims);
+    it.inf = prims.some((p) => p.infinite); // sonsuz doğru: kutuya girmez (src/infline.js)
     if (this.grid && this.items.has(it.id)) this.grid.add(it);
   }
 

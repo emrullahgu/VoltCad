@@ -15,7 +15,7 @@ import { normalizeForm, buildReport, reportCsv, columnWidths, geometry } from '.
 import { projectBoq } from '../src/boq.js';
 import { boqXlsx, boqDocument } from '../src/boqreport.js';
 import { DocxDoc } from '../src/docx.js';
-import { newPanel } from '../src/panel.js';
+import { examplePanel } from '../src/panel.js';
 import { CadDocument } from '../src/document.js';
 import { DYNAMIC_SYMBOLS, ensureSymbolBlock } from '../src/symbols.js';
 import { DYN_ITEMS } from '../src/boq.js';
@@ -63,7 +63,7 @@ test('şablon metinleri: her yerleşik şablon metni listede ve İngilizce karş
   }
   await inEn(() => {
     const f = form('pano-cetveli.vform'); f.columns[1].header = 'Benim başlığım';
-    const rep = buildReport(f, { data: { list: [newPanel()] }, project: { list: [newPanel()] } }), csv = reportCsv(rep);
+    const rep = buildReport(f, { data: { list: [examplePanel()] }, project: { list: [examplePanel()] } }), csv = reportCsv(rep);
     assert.equal(rep.form.title, 'PANEL SCHEDULES');
     assert.match(csv, /Benim başlığım/); assert.match(csv, /Protection/); assert.doesNotMatch(csv, /Koruma|Kablo|Açıklama/);
     assert.match(rep.items.find((x) => x.type === 'group').text, /^Panel /);
@@ -84,7 +84,7 @@ test('metraj belgeleri: XLSX sayı hücreli, PDF ve Word belge dilinde; dinamik 
   await inEn(async () => {
     const doc = new CadDocument(); ensureSymbolBlock(doc, 'VC_DIN_ANAHTAR');
     doc.addEntities('e', [0, 5].map((x) => ({ type: 'INSERT', layer: '0', name: 'VC_DIN_ANAHTAR', position: { x, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, attribs: [], _state: 'Vavien' })));
-    const b = projectBoq([newPanel()], doc);
+    const b = projectBoq([examplePanel()], doc);
     assert.ok(b.rows.some((r) => r.item === 'Switch — two-way' && r.qty === 2), JSON.stringify(b.rows.at(-1)));
     assert.equal(itemOut({ cat: 'Kanal / boru', item: 'Boru — E-BORU' }), 'Conduit — E-BORU');
     const x = boqXlsx(b), z = unzipSync(x), sheet = strFromU8(z['xl/worksheets/sheet1.xml']);

@@ -8,6 +8,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { mul, translate, rotate, scale, apply, bulgePts, tess, I, entColor, FLIP_OCS, inBlockChain, minsertGrid, wholeTessPass, budgetShare, TESS_LIMITS } from './geometry.js';
 import { displayColor } from './colors.js';
 import { layerShown } from './document.js';
+import { clipInfs, isInf, infBase } from './infline.js'; // XLINE / RAY
 import { getElevation, ocsSign, splinePts3, uniqueVertices, VISUAL_STYLES } from './model3d.js';
 import { attachViewerTools } from './view3d-tools.js';
 import { registry } from './ext-api.js';
@@ -43,7 +44,7 @@ const CLONE_COST = 10;
  * faces: üçgenler. Her biri renk → [x,y,z,...] eşlemi.
  * stats.truncated (Ü7, O-2): blok açılımı bütçeyi aştığı için eksik toplanan üst düzey nesne sayısı.
  */
-export function collect3D(doc, colorOf) {
+export function collect3D(doc, colorOf, { infinite = true } = {}) {
   const lines = new Map(); // renk -> [x,y,z,...] (segment çiftleri)
   const edges = new Map(); // renk -> [x,y,z,...] (yüz/kalınlık kenarları)
   const faces = new Map(); // renk -> [x,y,z,...] (üçgenler)
@@ -57,6 +58,7 @@ export function collect3D(doc, colorOf) {
     if (visits >= 0 && stats.faces + stats.segs < maxParts) return false;
     return (cut = true);
   };
+  const infBox = (infinite && doc.extents?.(false)) || null; // XLINE / RAY çizim kapsamına kırpılır (3B sığdırmayı büyütmez)
   const scaled = new Map(); // blok nesnesi → Map(Z ölçeği → kopya): MINSERT / yinelenen başvuru aynı kopyayı kullanır
   const zCopy = (e, k) => {
     let m = scaled.get(e); if (!m) scaled.set(e, (m = new Map()));
@@ -198,8 +200,8 @@ export function collect3D(doc, colorOf) {
         const prims = []; tess(e, { m, layer, color: null, blocks: doc.blocks, depth, pass }, prims);
         visits -= pass.used;
         if (pass.truncated) cut = true;
-        const z = (getElevation(e) ?? (e.elevation || e.insertionPoint?.z || e.startPoint?.z || 0)) + zOff;
-        for (const p of prims) if (p.t === 'pl' && !p.infinite) { if (over()) break; const pts = []; for (let i = 0; i < p.pts.length; i += 2) pts.push([p.pts[i], p.pts[i + 1], z]); polyline(colorOf(p), pts, p.closed); }
+        const z = (getElevation(e) ?? (e.elevation || e.insertionPoint?.z || e.startPoint?.z || (isInf(e) && infBase(e)?.z) || 0)) + zOff;
+        for (const p of infBox ? clipInfs(prims, infBox) : prims) if (p.t === 'pl' && !p.infinite) { if (over()) break; const pts = []; for (let i = 0; i < p.pts.length; i += 2) pts.push([p.pts[i], p.pts[i + 1], z]); polyline(colorOf(p), pts, p.closed); }
       }
     }
   };
@@ -221,7 +223,7 @@ export function collect3D(doc, colorOf) {
 }
 function scaleZ(e, k) {
   const c = structuredClone(e);
-  for (const key of ['startPoint', 'endPoint', 'center', 'corner1', 'corner2', 'corner3', 'corner4', 'insertionPoint', 'position']) if (c[key]?.z) c[key].z *= k;
+  for (const key of ['startPoint', 'endPoint', 'center', 'corner1', 'corner2', 'corner3', 'corner4', 'insertionPoint', 'position', 'firstPoint']) if (c[key]?.z) c[key].z *= k;
   for (const key of ['controlPoints', 'fitPoints']) if (c[key]) for (const p of c[key]) if (p.z) p.z *= k;
   if (c.vertices) for (const v of c.vertices) if (v.z) v.z *= k;
   if (c.thickness) c.thickness *= k;

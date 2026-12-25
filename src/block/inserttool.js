@@ -6,6 +6,7 @@ import { prompt, promptTool } from '../prompt.js';
 import { mul, translate, rotate, scale, apply, tess, newTessPass, I } from '../geometry.js';
 import { angOpts, D2R, msg, ucsA } from '../commands/util.js';
 import { gv } from '../cmdvars.js';
+import { forView } from '../infline.js'; // XLINE / RAY
 import { uAngleIn } from '../units.js';
 import { getHost } from '../ext-api.js';
 import { attdefList, planInsert, insertMatrix } from './core.js';
@@ -56,7 +57,7 @@ const stroke = (ctx, r, prims, m, line = null) => {
   ctx.save(); ctx.strokeStyle = 'rgba(80,200,255,.85)'; ctx.lineWidth = 1;
   const path = new Path2D();
   let budget = 120000;
-  for (const p of prims) {
+  for (const p of forView(prims, r, m)) {
     for (const rg of p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : []) {
       for (let i = 0; i < rg.length && budget > 0; i += 2, budget--) { const [x, y] = r.toScreen(...apply(m, rg[i], rg[i + 1])); i ? path.lineTo(x, y) : path.moveTo(x, y); }
       if (p.closed && rg.length >= 4) path.closePath();

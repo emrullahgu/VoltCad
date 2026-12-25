@@ -14,6 +14,8 @@
 // (eski davranış). Bölge ekranda tam görünmüyorsa arama dikdörtgeni bulunan sınırı (ve toleransı) kapsayana dek büyütülür.
 import { regionFromSegments } from './boundtools.js';
 import { collectBoundary, splitExact, exactVertices, vertsArea } from './exactbound.js';
+import { infPrim } from './infline.js';
+import { gridFrame } from './segpairs.js';
 import { t } from './i18n.js';
 
 /** Bir serbest ucun bağlanacağı en çok serbest uç sayısı (yoğun uç kümelerinde köprü patlamasını önler) */
@@ -78,14 +80,14 @@ export function bridgeSegments(segs, tol, minEps = 0) {
   const S = segs.filter((s) => s.every(Number.isFinite) && Math.abs(s[2] - s[0]) + Math.abs(s[3] - s[1]) > 0);
   const N = S.length;
   if (!N) return [];
-  const { eps: eps0, box, diag } = mergeEps(S);
-  const eps = Math.max(eps0, minEps);
+  const eps = Math.max(mergeEps(S).eps, minEps), { x0: gx, y0: gy, diag } = gridFrame(S);
   const touch = eps * 4; // planarGraph'ın "parça üzerinde" ölçütü
   // ızgara: hücre ≥ tol → tolerans çevresi en çok 3×3 hücre
   const cell = Math.max(tol, diag / Math.max(8, Math.sqrt(N)));
-  const cx = (x) => Math.floor((x - box[0]) / cell), cy = (y) => Math.floor((y - box[1]) / cell);
+  const cx = (x) => Math.floor((x - gx) / cell), cy = (y) => Math.floor((y - gy) / cell);
   const grid = new Map(), big = [];
   S.forEach((s, i) => {
+    if (s.art) { big.push(i); return; } // kırpılmış XLINE / RAY
     const i0 = cx(Math.min(s[0], s[2])), i1 = cx(Math.max(s[0], s[2])), j0 = cy(Math.min(s[1], s[3])), j1 = cy(Math.max(s[1], s[3]));
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 4096) { big.push(i); return; }
     for (let a = i0; a <= i1; a++) for (let b = j0; b <= j1; b++) { const k = a * 1e7 + b; (grid.get(k) || grid.set(k, []).get(k)).push(i); }
@@ -106,7 +108,8 @@ export function bridgeSegments(segs, tol, minEps = 0) {
   const free = []; // {x, y, seg}
   for (let i = 0; i < N; i++) {
     const s = S[i];
-    for (const [x, y] of [[s[0], s[1]], [s[2], s[3]]]) {
+    for (const [x, y, bit] of [[s[0], s[1], 1], [s[2], s[3], 2]]) {
+      if (s.art & bit) continue; // XLINE / RAY'in arama bölgesindeki kırpma ucu gerçek uç değildir
       let touched = false;
       segsNear(x, y, touch, (j) => { if (!touched && j !== i && nearestOnSeg(x, y, S[j]).d <= touch) touched = true; });
       if (!touched) free.push({ x, y, seg: i });
@@ -236,6 +239,37 @@ const LOCAL_FROM = 1000;
 const LOCAL_START = 400;
 
 /**
+ * Arama kapsamı: XLINE / RAY kapsamın dışında da birbiriyle kesişebilir ve sınır kapatabilir. Kapsam yalnız bu kesişimleri
+ * ve ışın başlangıçlarını (köprülenebilir uç) içerecek kadar, en çok çizimin 500 katına dek büyütülür (kırpma payı
+ * infRegion ile önceki 100 katlık aramanın gerçek erişimi); sıradan nesneyle
+ * kesişim zaten kapsamın içindedir. Sonsuz doğru yoksa `full` aynen döner.
+ */
+function infReach(doc, full, rect, tol) {
+  const G = [];
+  for (const x of doc.items?.values?.() || []) {
+    if (!x.inf || !doc.isVisible(x)) continue;
+    for (const p of x.prims) { const g = p.infinite && doc.primVisible(p) && infPrim(p); if (g) G.push(g); }
+  }
+  if (!G.length) return full;
+  const u = full ? union(full, rect) : rect, cap = grow(u, 500 * Math.max(u[2] - u[0], u[3] - u[1], 1e-9));
+  if (G.length > 2000) return cap; // çift sayısı patlamasın
+  let out = full || rect;
+  const add = (x, y) => { if (covers(cap, [x, y, x, y])) out = union(out, [x - tol, y - tol, x + tol, y + tol]); };
+  for (let i = 0; i < G.length; i++) {
+    const a = G[i];
+    if (a.ray) add(a.x, a.y);
+    for (let j = i + 1; j < G.length; j++) {
+      const b = G[j], den = a.dx * b.dy - a.dy * b.dx;
+      if (Math.abs(den) < 1e-12) continue;
+      const s = ((b.x - a.x) * b.dy - (b.y - a.y) * b.dx) / den, q = ((b.x - a.x) * a.dy - (b.y - a.y) * a.dx) / den;
+      if ((a.ray && s < -tol) || (b.ray && q < -tol)) continue;
+      add(a.x + a.dx * s, a.y + a.dy * s);
+    }
+  }
+  return out;
+}
+
+/**
  * Belgede iç noktanın bölgesi — boşluk toleranslı, ekranla sınırlı olmayan ve yayları kesin veren arama.
  * İlk arama `view` dikdörtgeninde (kalabalık çizimde noktanın çevresinde) yapılır; bulunan sınır (toleransla genişletilmiş
  * kutusu) dikdörtgenin dışına taşıyorsa ya da sınır bulunamazsa dikdörtgen büyütülerek (en çok çizim kapsamına dek) yeniden
@@ -251,9 +285,10 @@ const LOCAL_START = 400;
 export function pickRegion(doc, px, py, view, { gapTol = 0, islands = true, nested = false, maxSegs = 120000, mode = 'region' } = {}) {
   const tol = gapTol > 0 ? gapTol : 0;
   const ext = doc.extents?.(false);
-  const full = validRect(ext) ? grow(ext, tol) : null;
+  let full = validRect(ext) ? grow(ext, tol) : null;
   let rect = validRect(view) ? view.slice(0, 4) : full ? full.slice() : [px - 1, py - 1, px + 1, py + 1];
   rect = union(rect, [px, py, px, py]);
+  full = infReach(doc, full, rect, tol);
   const base = rect;
   const minEps = Math.hypot(rect[2] - rect[0], rect[3] - rect[1]) * 1e-9; // yerel aramada da görünümün birleştirme toleransı
   const guard = mode === 'ring' || mode === 'hatch';

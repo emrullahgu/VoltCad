@@ -33,6 +33,7 @@
 // Standart metni ve çizelgeleri kopyalanmamıştır; bağıntılar ilk ilkelerden yeniden türetilmiştir (docs/features/ugr.md).
 import { intensityC, localAngles, prepareInstance, bracket, lampSetFlux, lampSetScale } from './illum.js';
 import { luminousFlux } from '../photometry.js';
+import { iesRound } from './phfile.js';
 import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
 import { csvRow, csvCell } from '../csvout.js';
 
@@ -124,7 +125,7 @@ export function luminousGeometry(type, prep = null) {
   let round = typeof type?.round === 'boolean' ? type.round : false;
   if (typeof type?.round !== 'boolean') {
     if (ph?.format === 'EULUMDAT') round = i.emitL > 0 && !(i.emitW > 0);
-    else if (ph?.format === 'IES' && i.dims) round = i.dims.width < 0 || i.dims.length < 0;
+    else if (ph?.format === 'IES' && i.dims) round = iesRound(i.dims);
   }
   let h = [0, 0, 0, 0];
   if (Array.isArray(type?.emitH) && type.emitH.length === 4) h = type.emitH.map((v) => (Number.isFinite(+v) && +v > 0 ? +v : 0));
@@ -180,7 +181,7 @@ export function ugrAt(scene, eye, azDeg, { Lb, fov = true, table = null, detail 
     const vx = P.x - ex, vy = P.y - ey, vz = P.z - ez;
     const R = vx * sx + vy * sy, T = Math.abs(-vx * sy + vy * sx), H = vz;
     let why = null;
-    if (!(R > 1e-9)) why = 'arkada';
+    if (!(R > 1e-9)) why = t('arkada');
     else if (!(H > 1e-9)) why = t('göz düzleminde/altında');
     else if (fov && (H / R > GUTH_FOV.HR + 1e-9 || T / R > GUTH_FOV.TR + 1e-9)) why = t('görüş alanı dışında');
     let p = null;
@@ -203,7 +204,7 @@ export function ugrAt(scene, eye, azDeg, { Lb, fov = true, table = null, detail 
   if (noArea) warnings.push(t('{noArea} armatürün ışık yayan alanı bilinmiyor — hesaba katılmadı (tipte ışık yayan alan boyutlarını girin)', { noArea }));
   if (small) warnings.push(t('{small} kaynağın katı açısı ω < 0,0003 sr (küçük kaynak; CIE 117 formül geçerlilik sınırı dışında)', { small }));
   if (large) warnings.push(t('{large} kaynağın katı açısı ω > 0,1 sr (büyük kaynak; CIE 117 formül geçerlilik sınırı dışında)', { large }));
-  const out = { UGR: ugrFromSum(sum, Lb), sum, Lb, n, warnings };
+  const out = { UGR: ugrFromSum(sum, Lb), sum, Lb, n, warnings, nOmega: (small ? 1 : 0) + (large ? 1 : 0) };
   if (parts) out.parts = parts;
   return out;
 }
@@ -390,7 +391,7 @@ export function referenceFlux(type) {
 }
 
 /**
- * Tablo yöntemi için armatür ekseni: ışık yayan alanın uzun kenarı (emitDims kabulü: L yerel X / C0–C180, W yerel Y / C90–C270).
+ * Tablo yöntemi için armatür ekseni: ışık yayan alanın uzun kenarı (emitDims: L yerel X / C0–C180, W yerel Y / C90–C270; EULUMDAT'ta boy C90, IES'te boy C0 doğrultusunda).
  * L > W → eksen C0–C180; aksi halde (W ≥ L, kare / yuvarlak dahil) C90–C270 kabul edilir.
  * @returns {'C0'|'C90'}
  */
@@ -438,7 +439,7 @@ export function ugrStandardRoom(type, X, Y, view = 'cross', { S = 0.25, norm = 1
     const Lb = ir.Eind[1] / Math.PI;
     return { UGR: Lb > 0 ? ugrFromSum(g.sum, Lb) : NaN, Lb, Eind: ir.Eind[1] };
   });
-  return { vals, sum: g.sum, n: g.n, nLum: nx * ny, split, warnings: g.warnings };
+  return { vals, sum: g.sum, n: g.n, nLum: nx * ny, split, warnings: g.warnings.slice(0, g.warnings.length - g.nOmega), omegaWarnings: g.warnings.slice(g.warnings.length - g.nOmega) };
 }
 
 /**
@@ -456,8 +457,8 @@ export function ugrTable(type, { S = 0.25, norm = 1000, fov = true, table = null
     const a = ugrStandardRoom(type, X, Y, 'cross', { S, norm, fov, table });
     const b = ugrStandardRoom(type, X, Y, 'end', { S, norm, fov, table });
     cross.push(a.vals.map((v) => v.UGR)); end.push(b.vals.map((v) => v.UGR));
-    // ω geçerlilik uyarıları tabloda anlamsızdır (tablo H'den bağımsızdır; ω mutlak H'ye bağlıdır)
-    for (const w of [...a.warnings, ...b.warnings]) if (!/katı açısı/.test(w)) warn.add(w);
+    // ω geçerlilik uyarıları (omegaWarnings) tabloda anlamsızdır (tablo H'den bağımsızdır; ω mutlak H'ye bağlıdır)
+    for (const w of [...a.warnings, ...b.warnings]) warn.add(w);
   }
   const flux = norm > 0 ? norm : ref.base;
   const correction = norm > 0 && ref.actual > 0 ? 8 * Math.log10(ref.actual / norm) : 0;

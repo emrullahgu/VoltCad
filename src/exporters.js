@@ -1,13 +1,13 @@
 // SVG / PNG / yazdırma dışa aktarımı
 import { displayModes, displayPrims } from './dispmode.js';
 import { displayColor } from './colors.js';
-import { pickBox, clipInfinite } from './infline.js'; // r6
 import { CAD_SANS } from './fontstack.js';
 import { isPlotLayer } from './pdf.js'; // yazdırılmayan katman kuralı (PLOT ile aynı)
 import { gradientPaint, rgbArrToHex } from './hatchpat.js';
 import { plotHatchSegments } from './hatchplot.js';
 import { tilesOf, regionOf, regionCenter } from './layout/region.js';
 import { outputNote } from './drawlimit.js'; // Ü7 O-2: sınırda kesilmiş çizimin çıktısına not basılır
+import { clipInfs } from './infline.js'; // XLINE / RAY
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -24,9 +24,9 @@ export function exportSvg(doc, { darkBg = false } = {}) {
   const byLayer = new Map(), dMode = displayModes(doc); // FILL / QTEXT
   for (const id of doc.order) {
     const it = doc.items.get(id);
-    if (!pickBox(it) || doc._isoHidden?.has(id)) continue; // HIDEOBJECTS
-    for (let p of dMode ? displayPrims(it.prims, dMode, it.e?.type) : it.prims) {
-      if (!doc.primVisible(p) || (p.infinite && !(p = clipInfinite(p, ext)))) continue;
+    if (!(it?.bbox || it?.inf) || doc._isoHidden?.has(id)) continue; // HIDEOBJECTS
+    for (const p of clipInfs(dMode ? displayPrims(it.prims, dMode, it.e?.type) : it.prims, ext)) {
+      if (!doc.primVisible(p)) continue;
       if (!byLayer.has(p.layer)) byLayer.set(p.layer, []);
       byLayer.get(p.layer).push(p);
     }

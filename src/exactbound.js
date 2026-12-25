@@ -7,6 +7,8 @@
 // noktalarından böler (splitExact) ve bulunan çokgen halkayı bulge'lı köşelere geri çevirir (exactVertices): doğrular düz,
 // daire yayları tam, elips/spline teğete yakın yay parçalarıyla (sapma ≤ 10⁻⁶ · eğri boyu).
 import { curveOf } from './curves.js';
+import { clipInfs, infRegion } from './infline.js'; // XLINE / RAY
+import { gridFrame } from './segpairs.js';
 
 const TAU = Math.PI * 2;
 const hyp = Math.hypot;
@@ -142,8 +144,8 @@ function curvesOfPrim(it, p, pts, closed) {
  */
 export function collectBoundary(doc, region, maxSegs = 40000) {
   const segs = [];
-  const [X0, Y0, X1, Y1] = region;
-  const push = (a, b, c, d, id, cv) => {
+  const [X0, Y0, X1, Y1] = region, wide = infRegion(region);
+  const push = (a, b, c, d, id, cv, art) => {
     if ((a < c ? c : a) < X0 || (a < c ? a : c) > X1 || (b < d ? d : b) < Y0 || (b < d ? b : d) > Y1) return;
     if (!cv && a !== c && b !== d) { // uzun eğik çizgi: dikdörtgenin tümü bir yanındaysa değmez (kutusu değse de)
       const f = (x, y) => (c - a) * (y - b) - (d - b) * (x - a), p = f(X0, Y0), q = f(X1, Y0), r = f(X1, Y1), t = f(X0, Y1), e = 1e-9 * (Math.abs(c - a) + Math.abs(d - b)) * (X1 - X0 + Y1 - Y0);
@@ -151,6 +153,7 @@ export function collectBoundary(doc, region, maxSegs = 40000) {
     }
     const s = [a, b, c, d];
     s.id = id;
+    if (art) s.art = art; // XLINE / RAY'in kırpma uçları (gaptol.js serbest uç saymaz)
     if (cv) {
       if (cv.c) { s.c = cv.c; s.ta = cv.ta; s.tb = cv.tb; } else { s.c = cv; s.ta = cv.par(a, b); s.tb = s.ta + wrapPi(cv.par(c, d) - s.ta); }
     }
@@ -159,15 +162,15 @@ export function collectBoundary(doc, region, maxSegs = 40000) {
   for (const id of doc.query(X0, Y0, X1, Y1)) {
     const it = doc.items.get(id);
     const bb = it?.bbox;
-    if (!bb || bb[2] < X0 || bb[0] > X1 || bb[3] < Y0 || bb[1] > Y1 || NOT_BOUNDARY.has(it.e?.type) || !doc.isVisible(it)) continue;
-    for (const p of it.prims) {
-      if (p.infinite || p.point || (p.ph && p.tc) || !doc.primVisible(p)) continue; // (ph & tc: OLE önizleme içeriği sınır değil)
+    if (!it || (!it.inf && (!bb || bb[2] < X0 || bb[0] > X1 || bb[3] < Y0 || bb[1] > Y1)) || NOT_BOUNDARY.has(it.e?.type) || !doc.isVisible(it)) continue;
+    for (const p of clipInfs(it.prims, wide)) {
+      if (p.point || (p.ph && p.tc) || !doc.primVisible(p)) continue; // (ph & tc: OLE önizleme içeriği sınır değil)
       const isFill = p.t === 'fill' && !p.hatch;
       if (p.t !== 'pl' && !isFill) continue;
       for (const r of isFill ? p.rings : [p.pts]) {
         const closed = isFill || p.closed, n = r.length;
         const cv = curvesOfPrim(it, p, r, closed);
-        for (let i = 0; i + 3 < n; i += 2) push(r[i], r[i + 1], r[i + 2], r[i + 3], id, cv?.(i / 2));
+        for (let i = 0; i + 3 < n; i += 2) push(r[i], r[i + 1], r[i + 2], r[i + 3], id, cv?.(i / 2), p.art);
         if (closed && n >= 6) push(r[n - 2], r[n - 1], r[0], r[1], id, cv?.(n / 2 - 1));
       }
       if (segs.length > maxSegs) return null;
@@ -266,12 +269,11 @@ export function splitExact(segs, eps = 0) {
   const curves = [];
   for (let i = 0; i < segs.length; i++) if (segs[i].c) curves.push(i);
   if (!curves.length) return segs;
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const s of segs) { x0 = Math.min(x0, s[0], s[2]); y0 = Math.min(y0, s[1], s[3]); x1 = Math.max(x1, s[0], s[2]); y1 = Math.max(y1, s[1], s[3]); }
-  const N = segs.length, cell = (hyp(x1 - x0, y1 - y0) || 1) / Math.max(8, Math.min(2000, Math.sqrt(N) * 1.5));
+  const { x0, y0, diag } = gridFrame(segs), N = segs.length, cell = diag / Math.max(8, Math.min(2000, Math.sqrt(N) * 1.5));
   const cx = (x) => Math.floor((x - x0) / cell), cy = (y) => Math.floor((y - y0) / cell);
   const grid = new Map(), big = [];
   segs.forEach((s, i) => {
+    if (s.art) { big.push(i); return; } // kırpılmış XLINE / RAY
     const i0 = cx(Math.min(s[0], s[2])), i1 = cx(Math.max(s[0], s[2])), j0 = cy(Math.min(s[1], s[3])), j1 = cy(Math.max(s[1], s[3]));
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 4096) { big.push(i); return; }
     for (let a = i0; a <= i1; a++) for (let b = j0; b <= j1; b++) { const k = a * 1e6 + b, l = grid.get(k); if (l) l.push(i); else grid.set(k, [i]); }
@@ -338,14 +340,15 @@ export function splitExact(segs, eps = 0) {
     if (!l) { out.push(s); return; }
     l.sort((p, q) => p[0] - q[0]);
     let px = s[0], py = s[1], pt = s.ta;
-    const emit = (x, y, t) => {
+    const emit = (x, y, t, last = 0) => {
       if (hyp(x - px, y - py) <= eps) return;
       const q = [px, py, x, y]; q.id = s.id;
+      if (s.art) { const a = s.art & ((px === s[0] && py === s[1] ? 1 : 0) | last); if (a) q.art = a; } // kırpma ucu yalnız uçtaki parçada kalır
       if (s.c) { q.c = s.c; q.ta = pt; q.tb = t; }
       out.push(q); px = x; py = y; pt = t;
     };
     for (const [u, x, y, t] of l) if (u > 0 && u < 1) emit(x, y, t);
-    emit(s[2], s[3], s.tb);
+    emit(s[2], s[3], s.tb, 2);
   });
   return out;
 }
