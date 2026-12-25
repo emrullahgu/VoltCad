@@ -16,7 +16,7 @@ import { getAttr, symbolInfo, LINYE_LAYER } from './electrical.js';
 import { TB_NAME, TB_TAGS, TB_LAYER, scaleText } from './titleblock.js';
 import { revStateOf } from './revisions.js';
 import { unitToMeter } from './calc.js';
-import { layoutUnitMm } from './plot/pagesetup.js';
+import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { scaleN, DEFAULT_SCALES } from './scalelist.js';
 import { validUid } from './uid.js';
 import { tOut, N_, fmtNumOut } from './i18n.js';
@@ -416,7 +416,7 @@ export const CHECKS = [
       const isStd = (N) => allowed.some((a) => Math.abs(a - N) <= 1e-3 * Math.max(1, a));
       const out = [];
       for (const lay of lays) {
-        const um = ctx.unitMm / layoutUnitMm(ctx.doc, lay.name); // inç kâğıtlı paftada pencere yüksekliği inçtir
+        const um = ctx.unitMm / layoutPageUnitMm(ctx.doc, lay.name); // inç kâğıtlı paftada pencere yüksekliği inçtir
         const Ns = [...new Set(lay.viewports.filter((v) => v.viewHeight > 0 && v.height > 0).map((v) => Math.round((v.viewHeight * um) / v.height * 100) / 100))];
         for (const N of Ns) if (!isStd(N)) out.push({ key: `${lay.name}|${N}`, message: tOut('Pafta "{s}": pencere ölçeği 1:{N} standart değil', { s: lay.name, N: fmtNumOut(N, 6) }) });
         const ant = ctx.antets().find((a) => a.sheet === lay.name);

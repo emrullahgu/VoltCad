@@ -5,10 +5,10 @@ import { withVpLayers } from '../vplayers.js';
 import { activeRot, rotFwd, rotInv, rotOf } from './region.js';
 import { vpTwist, vpBox, vpLocked, vpModelCenter, setVpModelCenter } from './vp.js';
 import { vpClipRings } from '../plot/vpview.js';
-import { layoutUnitMm } from '../plot/pagesetup.js';
+import { layoutPageUnitMm } from '../plot/layoutpage.js';
 
 /** Ek açıklamaların pencere ölçeği 1:N (inç kâğıtlı paftada kâğıt birimi 25,4 mm'dir) */
-const annoOf = (r, vp, name) => annoViewOf(r.doc, { vpN: viewportN(vp, unitMmOf(r.doc) / layoutUnitMm(r.doc, name)), vp });
+const annoOf = (r, vp, name) => annoViewOf(r.doc, { vpN: viewportN(vp, unitMmOf(r.doc) / layoutPageUnitMm(r.doc, name)), vp });
 const ringPath = (ctx, rings, X, Y) => { ctx.beginPath(); for (const q of rings) { for (let i = 0; i < q.length; i += 2) ctx[i ? 'lineTo' : 'moveTo'](X(q[i]), Y(q[i + 1])); ctx.closePath(); } };
 
 /** VPMAX: tuvali kaplayan dönük model görünümü. Çizim ile toScreen aynı merkezi ve açıyı kullanır. */

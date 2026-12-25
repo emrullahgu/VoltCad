@@ -19,6 +19,17 @@ export function namedSetup(doc, name) {
   return k ? normalizePageSetup(nm[k]) : null;
 }
 
+/**
+ * Paftada 1 kâğıt biriminin mm karşılığı, yayınlanan sayfayla (layoutPage) aynı: kayıtlı ayar yoksa pafta sınırları yerine
+ * gerçek içerik sınırları kullanılır. Pencere ölçeği yazıları, alanlar ve ön denetim bunu kullanır.
+ */
+export function layoutPageUnitMm(doc, name) {
+  const u = layoutUnitMm(doc, name), L = u === 1 || docPageSetups(doc).current[name] ? null : (doc?.layouts || []).find((x) => x.name === name); // içerik yalnız inçten mm'ye çevirebilir
+  if (!L || typeof doc.paperDoc !== 'function') return u;
+  const pd = L._doc || doc.paperDoc({ ...L, entities: structuredClone(L.entities || []), viewports: structuredClone(L.viewports || []) }); // açılmamış pafta: geçici kopya, belge değişmez
+  return layoutUnitMm(doc, name, layoutLimitsOf(L, pd));
+}
+
 /** Sayfa listesindeki seçimler (kâğıt / yön / ölçek 'auto' değilse) kayıtlı ayarın yerine geçer */
 export function overrideSetup(s, { paper = 'auto', orient = 'auto', scale = 'auto' } = {}) {
   const o = { ...s };
