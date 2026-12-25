@@ -8,9 +8,9 @@ const DIMS = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION']);
 
 /**
  * Çıkarılabilecek kaynak bloklar. Yalnız bütün başvuranları değişen / silinen ölçü olan ve taze yazımda da anılmayan bloklar döner.
- * @param {{S, F, sB, refs, containers, snap, cur: Map, fg: Map, up: Function, skip: Set, brOf: (ad: string) => string|null}} c
+ * @param {{S, F, sB, refs, containers, snap, cur: Map, fg: Map, up: Function, skip: Set, docBlocks: Set, brOf: (ad: string) => string|null}} c
  */
-export function staleDimBlocks({ S, F, sB, refs, containers, snap, cur, fg, up, skip, brOf }) {
+export function staleDimBlocks({ S, F, sB, refs, containers, snap, cur, fg, up, skip, docBlocks, brOf }) {
   const gone = new Set(); // değişen / silinen ölçü kayıtları
   for (const c of containers) for (const g of c.groups) {
     const r = S.recs[g[0]];
@@ -26,7 +26,7 @@ export function staleDimBlocks({ S, F, sB, refs, containers, snap, cur, fg, up, 
   const out = [];
   for (const b of sB) {
     const nu = up(b.name);
-    if (!/^\*D/.test(nu) || skip.has(b) || fresh.has(nu)) continue;
+    if (!/^\*D/.test(nu) || skip.has(b) || (fresh.has(nu) && docBlocks.has(nu))) continue; // belgede olmayan ad (yay ölçüsünün yüklemede kaldırılan bloğu): taze yazımdaki aynı adlı blok yenidir
     const by = refs.name.get('BLOCK|' + nu) || [], br = brOf(nu);
     if (by.length && by.every((i) => gone.has(i)) && !(br && refs.h.get(br)?.some((i) => !gone.has(i)))) out.push(b);
   }

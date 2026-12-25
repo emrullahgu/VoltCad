@@ -133,7 +133,8 @@ export function matchProps(src, dst, settings = defaultMatchSettings()) {
     const w = uniformWidth(src);
     if (w != null) { // değişken genişlik aktarılmaz (AutoCAD)
       put(e, 'constantWidth', w, 0);
-      for (const p of [e, ...(e.vertices || [])]) { if (p.startWidth) p.startWidth = w; if (p.endWidth) p.endWidth = w; }
+      if (e.startWidth) e.startWidth = w; if (e.endWidth) e.endWidth = w;
+      for (const v of e.vertices || []) { if (v.startWidth != null && v.startWidth !== w) v.startWidth = w; if (v.endWidth != null && v.endWidth !== w) v.endWidth = w; } // 0 da değişir: sivrilen uç kalmaz
     }
     put(e, 'flag', ((e.flag | 0) & ~128) | ((src.flag | 0) & 128), 0);
   });

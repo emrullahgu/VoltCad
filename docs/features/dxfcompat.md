@@ -23,6 +23,7 @@ DXF 2004 (AC1018) kaydında VoltCAD'e özgü veriyi taşır ve dosya LibreDWG il
 - Doğrulama (testler): ezdxf `recover` ve `audit` 0 hata; ezdxf `ArcLengthDimension` ölçüsü r·θ ile aynı (r = 1000, θ = π/2 → 1570,796; r = 10, θ = 3π/2 → 47,124). ezdxf `get_measurement()` bu tür için açıyı verir (90°).
 - Aynalama (MIRROR / ayna matrisi): ölçü firstPoint'ten arcPoint'e saat yönü tersinde tanımlı olduğundan aynada iki uç yer değiştirir (`document.js` `transformEntity`); aksi hâlde tümler yay (2π − θ) ölçülüyordu.
 - libredwg-web ARC_DIMENSION nesnesini okumuyor (nesne atlanıyor). Bu yüzden *D bloğuna `Defpoints` katmanında bir POINT konur; XDATA'sı ölçü tanımını ve model/pafta bilgisini taşır. Yeniden açılışta ölçü düzenlenebilir VoltCAD ölçüsü olarak geri kurulur ve blok silinir.
+- İşaret, ölçünün tutamacını ve önündeki nesnenin tutamacını da taşır: açılınca ölçü grubunda ve çizim sırasındaki yerinde kalır. DXF'te işaretli bloğu gösteren ARC_DIMENSION kaydı yoksa (taşınmış ya da silinmiş ölçünün eski bloğu) ölçü kurulmaz.
 
 ## (c) Tablolar → anonim blok + INSERT
 - Seçim gerekçesi: ezdxf 1.4.5'te ACAD_TABLE R2007 öncesine dışa aktarılmıyor (`MIN_DXF_VERSION_FOR_EXPORT = R2007`). Hücre okuma/yazma da boş (`load_table` ve `export_table` yalnızca `pass`). Yerel ACAD_TABLE bu yüzden ezdxf ile doğrulanamaz; güvenli seçenek anonim blok + INSERT'tir.

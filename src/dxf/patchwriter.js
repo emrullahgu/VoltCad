@@ -399,7 +399,7 @@ function patchCore(doc, P, ctx) {
   for (const b of sB) if (!droppedBlocks.has(b)) containers.push({ pfx: SPACE_RE.test(b.name) ? 's' : 'b|' + up(b.name), groups: b.groups });
   const refs = buildRefs(S);
   // değişen / silinen ölçünün boşta kalan eski *D bloğu (içeriği döngüde işlenmez)
-  for (const b of staleDimBlocks({ S, F, sB, refs, containers, snap, cur, fg, up, skip: droppedBlocks, brOf: (n) => { const i = sTab.get('BLOCK_RECORD')?.byName.get(n); return i != null ? S.recs[i].h : null; } })) {
+  for (const b of staleDimBlocks({ S, F, sB, refs, containers, snap, cur, fg, up, skip: droppedBlocks, docBlocks, brOf: (n) => { const i = sTab.get('BLOCK_RECORD')?.byName.get(n); return i != null ? S.recs[i].h : null; } })) {
     blockCand.push(b); droppedBlocks.add(b);
     const k = containers.findIndex((c) => c.groups === b.groups); if (k > 0) containers.splice(k, 1);
   }

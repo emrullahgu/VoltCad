@@ -472,6 +472,7 @@ export function hatchDialog(init, o = {}) {
       const bos = [[scale, scaleLbl.textContent, pu], [angle, t('Açı (°)'), pu], [gang, t('Açı (°)'), S.kind === 'gradient'], [ox, t('Orijin X'), pu && om.value === 'xy'], [oy, t('Orijin Y'), pu && om.value === 'xy']]
         .filter(([el, , gor]) => gor && sayi(el.value) == null).map(([, l]) => l);
       if (bos.length) { H.toast?.(t('Değer girilmedi: {alanlar}', { alanlar: bos.join(', ') }), true); return; }
+      if (pu && !(sayi(scale.value) > 0)) { H.toast?.(`${scaleLbl.textContent}: ${t('Sıfırdan büyük bir sayı girin')}`, true); return; } // 0 ve eksi sessizce 1 olmasın
       if (S.kind === 'pattern' && !S.patternObj && !lookup(S.patternName)) { H.toast?.(t('Desen bulunamadı'), true); return; }
       const out = { ...S, pattern: S.kind === 'gradient' ? S.gradient.name : S.kind === 'solid' ? 'SOLID' : S.kind === 'user' ? '_USER' : S.patternName };
       resolve(out); close();

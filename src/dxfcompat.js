@@ -285,6 +285,20 @@ export function writeWithXdata(e, owner, w) {
   return true;
 }
 
+/** Aynı alana en son yazılan üst düzey varlığın tutamacı ('0': ilk varlık) */
+function prevHandle(a, owner) {
+  for (let i = a.length - 1, end = a.length; i >= 0; i--) {
+    if (a[i][0] !== 0) continue;
+    let h = null, own = null, react = false;
+    for (let j = i + 1; j < end && (h == null || own == null); j++) {
+      const [c, v] = a[j];
+      if (c === 102) react = String(v)[0] === '{'; else if (c === 5 && h == null) h = String(v); else if (c === 330 && !react && own == null) own = String(v);
+    }
+    if (h != null && own === String(owner)) return h;
+    end = i;
+  }
+  return '0';
+}
 /** Yay uzunluğu ölçüsü → yerel ARC_DIMENSION (+ *D bloğu, geri kurma işareti) */
 export function writeArcDimension(e, owner, w) {
   if (e.type !== 'DIMENSION' || e._kind !== 'arclen' || !e._native || e._xf || w.inBlockDef) return false;
@@ -296,12 +310,13 @@ export function writeArcDimension(e, owner, w) {
   const ents = primsToEntities(prims).map((x) => ({ ...x, layer: '0', colorIndex: x.colorIndex === 256 ? 0 : x.colorIndex, lineType: '' }));
   if (!ents.length) return false;
   // geri kurma işareti: AutoCAD'in ölçü bloklarındaki tanım noktaları gibi 'Defpoints' katmanında (çizdirilmez)
-  ents.push({ type: 'POINT', layer: 'Defpoints', colorIndex: 0, position: { ...g.c }, _vcx: [[1000, '_restore'], [1000, 'DIMENSION'], [1000, '_space'], [1000, spaceOf(st, doc, e)], ...propsXdataItems(e)] });
+  const mark = [[1000, '_restore'], [1000, 'DIMENSION'], [1000, '_space'], [1000, spaceOf(st, doc, e)], ...propsXdataItems(e)];
+  ents.push({ type: 'POINT', layer: 'Defpoints', colorIndex: 0, position: { ...g.c }, _vcx: mark });
   let name; do name = w.dimName ? w.dimName() : `*D${st.dimNext++}`; while (doc.blocks.has(name));
   w.addBlock(name, ents);
   const style = w.dimStyleFor(e);
-  const o = w.out;
-  w.common('ARC_DIMENSION', e, owner, 'AcDbDimension');
+  const o = w.out, prev = prevHandle(o.a, owner), h = w.common('ARC_DIMENSION', e, owner, 'AcDbDimension');
+  mark.push([1000, '_handle'], [1000, String(h)], [1000, '_prev'], [1000, prev]); // yüklemede grup üyeliği tutamaçla, çizim sırası önceki varlıkla geri kurulur (blok sonradan yazılır)
   o.s(2, name); o.pt(10, g.loc); o.pt(11, dimTextBox(e, { measure: textWidth }) || g.textMid);
   o.i(70, 5 | 32 | (e._txtPt ? 128 : 0)); o.i(71, 5); // R2004–R2013: ARC_DIMENSION dimtype = 5, 32: blok yalnız bu ölçüye ait
   if (e._txtRot) o.f(53, e._txtRot * R2D);
@@ -435,18 +450,25 @@ export function restoreFromDxf(db, doc) {
   }
 
   // (b) yay uzunluğu ölçüleri: *D bloklarındaki işaretlerden
+  let handles = null, recs; // recs: blok adı → ölçü kaydının tutamacı; null: ham metin yok (DWG)
+  const prevOf = new Map(); // ölçü → yazılırken önünde duran varlığın tutamacı
   for (const [bname, b] of [...doc.blocks]) {
     if (!/^\*D/i.test(bname)) continue;
     const mk = (b.entities || []).find((x) => x?.type === 'POINT' && voltcadXdata(x)?.has('_restore'));
     if (!mk || referenced.has(bname)) continue; // okuyucu ölçüyü verdiyse (ileride) tekrar kurulmaz
     const d = voltcadXdata(mk, true);
     if (d.get('_restore') !== 'DIMENSION') continue;
+    if (recs === undefined) recs = arcDimRecords(db?.srcDxf?.text);
+    if (recs && !recs.has(upH(bname))) { doc.blocks.delete(bname); continue; } // taşınmış / silinmiş ölçünün dosyada kalmış eski bloğu: ölçü çoğalmaz
     const e = { type: 'DIMENSION' };
-    for (const [k, v] of d) if (k !== '_restore' && k !== '_space') e[k] = v;
+    for (const [k, v] of d) if (!['_restore', '_space', '_handle', '_prev'].includes(k)) e[k] = v;
     joinJsonProps(e);
     if (e._kind !== 'arclen' || !arcLenGeom(e)) continue;
     e._native = true;
-    const space = d.get('_space');
+    const space = d.get('_space'), h = recs?.get(upH(bname)) || upH(d.get('_handle'));
+    handles ||= new Set(refs.map((r) => upH(r.e.handle)));
+    if (h && !handles.has(h)) { e.handle = h; handles.add(h); } // başka programda çoğaltılmış blok: tutamacı ilk ölçü alır
+    if (d.get('_prev')) prevOf.set(e, upH(d.get('_prev')));
     if (!space || space === MODEL) doc._insert(e);
     else {
       let L = doc.layouts.find((l) => l.name === space);
@@ -479,7 +501,49 @@ export function restoreFromDxf(db, doc) {
   }
   if (blocksChanged) { for (const it of doc.items.values()) if (it.e.type === 'INSERT') rebuild.add(it); }
   for (const it of rebuild) doc._build(it);
+  if (prevOf.size) {
+    doc.order = placeAfter(doc.order, (id) => doc.items.get(id)?.e, prevOf);
+    for (const L of doc.layouts || []) L.entities = placeAfter(L.entities || [], (e) => e, prevOf);
+  }
   return rep;
+}
+/** Ham DXF'teki ARC_DIMENSION kayıtları: Map(blok adı → tutamaç) | null */
+function arcDimRecords(text) {
+  if (typeof text !== 'string') return null;
+  const out = new Map(), T = 'ARC_DIMENSION';
+  for (let i = text.indexOf(T); i >= 0; i = text.indexOf(T, i + T.length)) {
+    if (!/(^|[\r\n])[ \t]*0[ \t]*\r?\n[ \t]*$/.test(text.slice(Math.max(0, i - 24), i))) continue; // kayıt başı değil (CLASS)
+    let p = text.indexOf('\n', i) + 1, name = '', h = '';
+    while (p > 0 && !(name && h)) {
+      const q = text.indexOf('\n', p), z = q < 0 ? -1 : text.indexOf('\n', q + 1);
+      if (z < 0) break;
+      const c = text.slice(p, q).trim(), v = text.slice(q + 1, z).trim();
+      if (c === '0') break;
+      if (c === '2') name ||= upH(v); else if (c === '5') h ||= upH(v);
+      p = z + 1;
+    }
+    if (name) out.set(name, h);
+  }
+  return out;
+}
+const upH = (h) =>String(h ?? '').toUpperCase();
+/** prevOf'taki nesneler kayıttaki yerine (önceki varlığın arkasına) konur; önceki varlık artık yoksa sonda kalır */
+function placeAfter(list, get, prevOf) {
+  const next = new Map(), rest = [], out = [], left = new Set();
+  for (const x of list) {
+    const p = prevOf.get(get(x));
+    if (p == null) { rest.push(x); continue; }
+    left.add(x);
+    if (next.has(p)) next.get(p).push(x); else next.set(p, [x]);
+  }
+  if (!left.size) return list;
+  const follow = (h) => { // art arda duran ölçüler zincir olur
+    const st = [...(next.get(h) || [])].reverse();
+    while (st.length) { const x = st.pop(), g = upH(get(x)?.handle); if (!left.delete(x)) continue; out.push(x); if (g && next.has(g)) st.push(...[...next.get(g)].reverse()); }
+  };
+  follow('0');
+  for (const x of rest) { out.push(x); follow(upH(get(x)?.handle)); }
+  return [...out, ...left];
 }
 
 /** Statik durum bloklarından görünürlük durumlu blok: öznitelik tanımları (ATTDEF) bir kez ve durum dışı tutulur */

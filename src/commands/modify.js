@@ -151,9 +151,11 @@ export function stretchTool(ed) {
   function apply(dx, dy) {
     ids = ids.filter((id) => ed.doc.items.has(id)); // ortak çalışmada bu arada silinmiş olabilir
     if (!ids.length) { ed.finishTool(t('Değişiklik yok')); return; }
-    const n = ids.length, plan = new Map(ids.map((id) => { const e = clone(ed.doc.items.get(id).e); move(e, id, dx, dy); return [id, e]; }));
-    ed.doc.commit(t('Esnet'), ids.map((id) => ({ id, before: clone(ed.doc.items.get(id).e), after: plan.get(id) })));
+    // pencerenin kestiği ama tanım noktası dışarıda kalan nesne (daire, blok, yazı) yerinde kalır: ne kayda ne sayıya girer
+    const ch = ids.map((id) => { const e = ed.doc.items.get(id).e, after = clone(e); move(after, id, dx, dy); return { id, before: clone(e), after }; }).filter((c) => JSON.stringify(c.before) !== JSON.stringify(c.after)), n = ch.length;
+    if (n) ed.doc.commit(t('Esnet'), ch);
     clearSel(ed);
+    if (!n) { ed.finishTool(t('Değişiklik yok')); return; }
     ed.finishTool(t('{length} nesne uzatıldı/taşındı', { length: n }));
   }
   const applyU = (u) => { ed.app.lastDisp = [u[0], u[1]]; apply(...ed.rotU(u)); };

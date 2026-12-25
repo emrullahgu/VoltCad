@@ -69,7 +69,7 @@ export function offsetTool(ed) {
       const kw = matchKeyword(s, PHASE_KW[tt.phase] || [])?.id;
       if (tt.phase === 'dist' || tt.phase === 'dist2') {
         const n = num(s);
-        if (n > 0) { setDist(n); return true; }
+        if (n > 0 && Number.isFinite(n)) { setDist(n); return true; }
         if (tt.phase === 'dist2') return false;
         if (kw === 'through') { setThrough(); return true; }
         if (kw === 'erase') { tt.phase = 'erase'; refresh(); return true; }
