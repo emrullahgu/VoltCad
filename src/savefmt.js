@@ -117,7 +117,7 @@ export function lossLines(rep = {}) {
   if (Object.keys(objs).length) changed.push(t('Yazılamayan çizim verisi: {list}', { list: list(objs) }));
   if (rep.layouts) lost.push(t('Paftalar bu biçimde yazılmaz (yalnız model uzayı): {n}', { n: rep.layouts }));
   if (rep.acis) lost.push(t('AutoCAD bu DXF sürümünde katı verisini başka düzende bekler; 3B katılar açılmayabilir (DXF 2010 ya da daha eskisini seçin): {n}', { n: rep.acis }));
-  if (Object.keys(rep.src || {}).length) lost.push(t('Sürüm değiştiği için yazılmayan kaynak kayıtları: {list}', { list: list(rep.src) }));
+  if (Object.keys(rep.src || {}).length) lost.push(rep.sameVer ? t('Dosya baştan yazıldığı için yazılmayan kaynak kayıtları: {list}', { list: list(rep.src) }) : t('Sürüm değiştiği için yazılmayan kaynak kayıtları: {list}', { list: list(rep.src) }));
   if (rep.images) lost.push(t('Altlık resimler yalnız .vcad dosyasında saklanır: {n}', { n: rep.images }));
   if (Object.keys(rep.converted || {}).length) changed.push(t('Başka nesneye dönüştürülenler: {list}', { list: list(rep.converted) }));
   if (rep.xdict) changed.push(t('Atılan uzantı sözlüğü: {n}', { n: rep.xdict }));

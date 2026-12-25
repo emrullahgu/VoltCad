@@ -151,3 +151,18 @@ test('sürüm değişince yazılmayan kaynak kayıtları raporlanır (boş pafta
   d.loadNative(new CadDocument().toNative(), 'b'); assert.equal(d._tplDxf, null, 'sonraki çizime taşınmaz');
   assert.match(fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /doc\._tplDxf = doc\._srcDxf\?\.text \|\| null;[^\n]*doc\._srcDxf = doc\._srcSnap = null/);
 });
+
+test('DXFPATCH = 0 ya da kullanılamayan yama: aynı sürümde baştan yazılırken düşen kaynak kayıtları sessiz kalmaz', async () => {
+  const d = open(new Uint8Array(fs.readFileSync(new URL('../samples/example_2000.dxf', import.meta.url)))), said = [];
+  const same = open(writeDxf2004(d, { version: 'AC1018' }).replace('AC1015', 'AC1018')); // aynı kaynak, 2004 başlığıyla
+  const mk = (doc) => createSaver({ doc, app: { fileName: 'a.dxf' }, desktop: { saveFile: async () => 'C:/is/b.dxf' }, EXT: registry, h() {}, toast: (m) => said.push(m), getSysvar: (k, x) => x, setSysvar() {}, updateTitle() {}, writeDxf2004 });
+  const a = mk(d), b = mk(same);
+  try {
+    patchOptions.enabled = false;
+    await a.exportCopy('dxf2004'); assert.match(said.at(-1), /Sürüm değiştiği için yazılmayan kaynak kayıtları: .*LAYOUT×1/);
+    await b.exportCopy('dxf2004'); assert.match(said.at(-1), /Dosya baştan yazıldığı için yazılmayan kaynak kayıtları: .*LAYOUT×1/);
+  } finally { patchOptions.enabled = true; }
+  await b.exportCopy('dxf2004'); assert.doesNotMatch(said.at(-1), /kaynak kayıtları/, 'yama: kayıp yok');
+  same._srcDxf.text = same._srcDxf.text.replace(/^BLOCKS$/m, 'BOZUK'); // yama yapılamaz, baştan yazılır
+  await b.exportCopy('dxf2004'); assert.match(said.at(-1), /Dosya baştan yazıldığı için yazılmayan kaynak kayıtları: .*LAYOUT×1/);
+});

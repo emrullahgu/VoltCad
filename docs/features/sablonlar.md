@@ -16,7 +16,7 @@
 - `FILEDIA` = 0: NEW dosyayı komut satırından sorar. Enter varsayılan şablondur, `.` boş çizim.
 - `QNEWTEMPLATE` (salt okunur) varsayılan şablonun adını verir; Seçenekler > Aç ve kaydet'te görünür.
 
-Masaüstünde liste yalnız dosya yolunu tutar ve şablon her seferinde yolundan okunur; ağdaki ortak şablon güncel kalır. Tarayıcıda şablonun bir kopyası o tarayıcıda (IndexedDB) saklanır. Hiçbir şablon dışarı gönderilmez.
+Masaüstünde liste yalnız dosya yolunu tutar ve şablon her seferinde yolundan okunur; ağdaki ortak şablon güncel kalır. Tarayıcıda şablonun bir kopyası o tarayıcıda (IndexedDB) saklanır; depoya yazılamazsa hata verilir ve şablon listeye eklenmez. Hiçbir şablon dışarı gönderilmez.
 
 ## Sınırlar
 - `.dwt` yazılmaz; şablon DXF ya da .vcad olarak kaydedilir. `.dwt` okumanın kapsamı DWG okuma ile aynıdır.

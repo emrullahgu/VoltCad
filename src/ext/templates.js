@@ -35,8 +35,8 @@ async function load(id) {
 }
 /** Baytlardan listeye */
 async function remember({ name, path, data }) {
-  const id = addTemplate(list, { name, path: desktop() ? path || null : null });
-  if (!list.items[0].path) await idb()?.put(DATA(id), data);
+  const old = { ...list }, id = addTemplate(list, { name, path: desktop() ? path || null : null });
+  if (!list.items[0].path) { try { await idb().put(DATA(id), data); } catch (err) { list.items = old.items; throw new Error(t('Dosya kaydedilemedi: {msg}', { msg: err?.message || err })); } } // içeriği saklanamayan şablon listede kalmaz
   persist();
   return id;
 }

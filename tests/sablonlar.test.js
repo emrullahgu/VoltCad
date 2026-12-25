@@ -8,7 +8,7 @@ import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { encodeVcad } from '../src/vcadfile.js';
 import { templateKind, readTemplate, parseList, addTemplate, removeTemplate, blankTemplate } from '../src/templates.js';
-import { registry, setHost, getSysvar, setSysvar } from '../src/ext-api.js';
+import { registry, setHost, getHost, getSysvar, setSysvar } from '../src/ext-api.js';
 import { Editor } from '../src/editor.js';
 import '../src/ext/cmdwrap.js';
 import '../src/ext/filecmds.js';
@@ -98,4 +98,19 @@ test('SAVETEMPLATE: çizimin adı değişmeden kopya yazılır, listeye eklenir,
 test('VCAD şablonunun bulut bağı yeni çizime geçmez (yoksa kayıt, şablonun buluttaki projesinin üzerine yazılırdı)', async () => {
   const o = fixtureDoc().toNative({ app: 'VoltCAD' }); o.docExt = { ...o.docExt, cloud: { server: 'https://ornek.test', projectId: 'p1', folderId: 'f1', baseRev: 3, name: 'Antet' }, sakla: 1 };
   const r = (await readTemplate(encodeVcad(o).data, parse)).native; assert.equal(r.docExt.cloud, undefined); assert.equal(r.docExt.sakla, 1);
+});
+
+test('tarayıcı deposuna yazılamayan şablon listeye girmez; aynı adlı eski kayıt kalır', async () => {
+  const A = world(); delete globalThis.window.desktop;
+  let fail = false; const kv = new Map(), host = getHost();
+  host.tabCore = { idb: () => ({ put: async (k, v) => { if (fail) throw new Error('QuotaExceededError'); kv.set(k, v); }, get: async (k) => kv.get(k), del: async () => {} }) };
+  const T = registry.templates;
+  await T.remember({ name: 'a.dxf', data: DXF }); fail = true;
+  await assert.rejects(T.remember({ name: 'b.dxf', data: DXF }), /Dosya kaydedilemedi: QuotaExceededError/);
+  assert.deepEqual(T.list.items.map((x) => x.name), ['a.dxf']);
+  // SAVETEMPLATE: başarı iletisi verilmez, varsayılan değişmez
+  A.app.fileOps.saver = { exportCopy: async (id, o) => { o.done({ name: o.name }, { data: DXF }); return true; } };
+  A.act.push((f) => { walk(f).find((x) => x.type === 'checkbox').checked = true; btn(f, 'Kaydet').onclick(); });
+  await A.run('SAVETEMPLATE');
+  assert.match(A.said.at(-1)[0], /Dosya kaydedilemedi/); assert.equal(T.list.def, 'mm'); assert.equal(T.list.items.length, 1);
 });
