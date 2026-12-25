@@ -9,8 +9,11 @@
  * SECTIONOBJECT: dönüştürücü adını SECTION yapıyor, kayıtta "0 SECTION" dosyanın bölüm yapısını bozuyordu. */
 const READABLE = new Set(['3DSOLID', 'REGION', 'BODY', 'SURFACE', 'EXTRUDEDSURFACE', 'LOFTEDSURFACE', 'REVOLVEDSURFACE', 'SWEPTSURFACE', 'PLANESURFACE', 'NURBSURFACE',
   'MESH', 'HELIX', 'OLE2FRAME', 'TOLERANCE', 'SHAPE', 'PDFUNDERLAY', 'DGNUNDERLAY', 'DWFUNDERLAY', 'RTEXT', 'ARCALIGNEDTEXT', 'MPOLYGON']);
-/** DWG R2000'e (çatal LibreDWG) gerçekten yazılan ham türler; ötekiler DWG'de yoktur ve yazımdan önce çıkarılır (yazıcıyı da durduruyordu) */
-export const DWG_RAW = new Set(['LIGHT', '3DSOLID', 'REGION', 'BODY', 'SURFACE', 'EXTRUDEDSURFACE', 'LOFTEDSURFACE', 'REVOLVEDSURFACE', 'SWEPTSURFACE', 'PLANESURFACE', 'NURBSURFACE',
+/**
+ * DWG R2000'e (çatal LibreDWG) gerçekten yazılan ham türler; ötekiler DWG'de yoktur ve yazımdan önce çıkarılır (yazıcıyı da durduruyordu).
+ * LIGHT (R2007 sınıfı) yazılmaz: ardındaki varlık bağı okunamıyor, ışıktan sonra eklenen nesne olunca çizim onlarca kez yineleniyordu.
+ */
+export const DWG_RAW = new Set(['3DSOLID', 'REGION', 'BODY', 'SURFACE', 'EXTRUDEDSURFACE', 'LOFTEDSURFACE', 'REVOLVEDSURFACE', 'SWEPTSURFACE', 'PLANESURFACE', 'NURBSURFACE',
   'ACAD_PROXY_ENTITY', 'OLE2FRAME', 'TOLERANCE', 'SHAPE']);
 const EMB = /^\s*Embedded Object\s*$/i;
 const SUB = new Set(['VERTEX', 'SEQEND', 'ATTRIB']);

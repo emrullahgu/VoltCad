@@ -62,3 +62,15 @@ test('ışık (LIGHT) ve bölüm nesnesi (SECTIONOBJECT): R2010+ DXF\'te pafta y
     }
   }
 });
+
+for (const s of SAVERS.filter((x) => x.id === 'dwg2000-js' || (x.id === 'dwg2000-wasm' && env.hasFork))) {
+  test(`DWG R2000 (${s.id}): ışıktan sonra eklenen nesne çizimi yinelemez; ışık kayıp raporunda`, async () => {
+    const d = open(sample('example_2000.dxf')), add = [];
+    for (let k = 1; k < 3; k++) { const x = structuredClone(byH(d, '75E')); transformEntity(x, [1, 0, 0, 1, 1000 * k, 0]); freshIdentity(d, x); add.push(x); }
+    d.addEntities('kopya', [...add, { ...line(77) }]);
+    assert.equal(saveReport(d, { dwg: true }).lost.LIGHT, 3);
+    const n = openB(await quiet(async () => s.save({ env, doc: d })), 'k.dwg'), hs = [...n.items.values()].map((i) => i.e.handle).filter(Boolean);
+    assert.equal(new Set(hs).size, hs.length, 'yinelenen nesne yok');
+    assert.equal([...n.items.values()].filter((i) => i.e.startPoint?.x === 77).length, 1);
+  });
+}

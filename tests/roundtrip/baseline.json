@@ -189,6 +189,7 @@
   "dönüşüm:MULTILEADER→LEADER": 1,
   "indirgeme:MLINE→LWPOLYLINE": 1,
   "metin:r%%v1%%v2%%v%%v%%v 10": 1,
+  "varlık:LIGHT": 1,
   "varlık:VIEWPORT": 2,
   "xdata:ACAD": 1,
   "xdata:ACAD_MATERIAL_MAPPER_2": 1,
