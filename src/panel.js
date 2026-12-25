@@ -199,7 +199,9 @@ function rowLoop(pn, c, In, np) {
  * Eksik girdi yerine 0 / 1 konmuş gibi yargı verilmez: satırda missing (eksik girdi kodları), loopMiss (otomatik kesmenin neden
  * denetlenemediği) dolar; bilinmeyen I ve pct null döner. Eksik cos φ'de cos φ = 1 alt sınırıyla bile sağlanmayan koşul kesin uygunsuzluktur.
  */
-const LOAD_MISS = ['U', 'P', 'load', 'cos'];
+const LOAD_MISS = ['U', 'P', 'load', 'guc', 'cos'];
+/** Çizimdeki sembollerin gücü tam okunamadı (electrical.js syncPanel): P alt sınırdır; P sonradan elle değiştirildiyse geçersizdir */
+const powerGap = (c) => c._gucEksik != null && +c._gucEksik === (+c.P || 0);
 export function computePanel(pn, virtual = []) {
   const rows = [...pn.circuits, ...virtual].map((c) => {
     const three = c.phase === '3F';
@@ -213,6 +215,7 @@ export function computePanel(pn, virtual = []) {
     if (!lvVolt(vdIn.U) || (+pn.U > 0 && !lvVolt(pn.U))) missing.push('U');
     if (!spare && !(+c.P > 0)) missing.push(c.virtual ? 'load' : 'P');
     else if (c.incomplete) missing.push('load');
+    else if (powerGap(c)) missing.push('guc');
     if (!spare && !cosGiven(c.cos)) missing.push('cos');
     const loadUnk = missing.length > 0; // Ib yalnız alt sınır
     // hesaba giren ama kullanılamayan değerler: eksi PE kesiti / reaktans empedansı küçültür

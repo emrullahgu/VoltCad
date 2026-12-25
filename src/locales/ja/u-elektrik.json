@@ -1,0 +1,15 @@
+{
+  "{n} sembolün gücü (GUC) boş ya da okunamıyor": "{n} 個のシンボルの電力 (GUC) が空か読み取れません",
+  "{n} sembol blok ya da ilişkili dizi içinde (EXPLODE ile parçalayın)": "{n} 個のシンボルがブロックまたは自動調整配列の中にあります (EXPLODE で分解してください)",
+  "{field}: okunamayan değer (\"{v}\")": "{field}: 読み取れない値 (\"{v}\")",
+  "Rastgele yük [A]": "ランダム負荷 [A]",
+  "Paralel dizi": "並列ストリング",
+  "{no}: {n} sembol blok ya da ilişkili dizi içinde, gücü P değerine katılmadı (EXPLODE ile parçalayıp yeniden güncelleyin)": "{no}: {n} 個のシンボルがブロックまたは自動調整配列の中にあり、その電力は P に含まれていません (EXPLODE で分解してから再度更新してください)",
+  "{no}: {n} sembolün gücü boş ya da okunamadı; P = {P} kW eksik olabilir": "{no}: {n} 個のシンボルの電力が空か読み取れません。P = {P} kW は不足している可能性があります",
+  "Gücü tam okunamayan devreler": "電力を完全に読み取れない回路",
+  "Devrelere atanmış bütün sembollerin gücü okunuyor.": "回路に割り当てたすべてのシンボルの電力を読み取れます。",
+  "paralel kablo sayısı tam sayı olmalı": "並列ケーブル数は整数でなければなりません",
+  "çizimdeki sembollerin bir bölümünün gücü": "図面内の一部シンボルの電力",
+  "Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin": "分電盤の欄にある負の値、小数、数値以外の値を修正してください",
+  "Geçersiz pano değeri, sonuç denetlenemedi: {liste}": "分電盤の値が無効なため、結果を確認できませんでした: {liste}"
+}

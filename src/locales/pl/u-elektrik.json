@@ -1,0 +1,15 @@
+{
+  "{n} sembolün gücü (GUC) boş ya da okunamıyor": "moc (GUC) {n} symbolu(-i) jest pusta lub nieczytelna",
+  "{n} sembol blok ya da ilişkili dizi içinde (EXPLODE ile parçalayın)": "{n} symbol(e) w bloku lub szyku zespolonym (rozbij poleceniem EXPLODE)",
+  "{field}: okunamayan değer (\"{v}\")": "{field}: nieczytelna wartość (\"{v}\")",
+  "Rastgele yük [A]": "Obciążenie losowe [A]",
+  "Paralel dizi": "Gałęzie równoległe",
+  "{no}: {n} sembol blok ya da ilişkili dizi içinde, gücü P değerine katılmadı (EXPLODE ile parçalayıp yeniden güncelleyin)": "{no}: {n} symbol(e) znajdują się w bloku lub szyku zespolonym; ich mocy nie wliczono do P (rozbij poleceniem EXPLODE i zaktualizuj ponownie)",
+  "{no}: {n} sembolün gücü boş ya da okunamadı; P = {P} kW eksik olabilir": "{no}: moc {n} symbolu(-i) jest pusta lub nieczytelna; P = {P} kW może być zaniżone",
+  "Gücü tam okunamayan devreler": "Obwody, których mocy nie można w pełni odczytać",
+  "Devrelere atanmış bütün sembollerin gücü okunuyor.": "Moc wszystkich symboli przypisanych do obwodów jest czytelna.",
+  "paralel kablo sayısı tam sayı olmalı": "liczba kabli równoległych musi być całkowita",
+  "çizimdeki sembollerin bir bölümünün gücü": "moc części symboli na rysunku",
+  "Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin": "Popraw ujemne, ułamkowe lub nieliczbowe wartości w polach rozdzielnicy",
+  "Geçersiz pano değeri, sonuç denetlenemedi: {liste}": "Nieprawidłowa wartość rozdzielnicy, nie można sprawdzić wyniku: {liste}"
+}

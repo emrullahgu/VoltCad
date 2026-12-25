@@ -1,0 +1,15 @@
+{
+  "{n} sembolün gücü (GUC) boş ya da okunamıyor": "power (GUC) of {n} symbol(s) is empty or unreadable",
+  "{n} sembol blok ya da ilişkili dizi içinde (EXPLODE ile parçalayın)": "{n} symbol(s) inside a block or associative array (use EXPLODE)",
+  "{field}: okunamayan değer (\"{v}\")": "{field}: unreadable value (\"{v}\")",
+  "Rastgele yük [A]": "Random load [A]",
+  "Paralel dizi": "Parallel strings",
+  "{no}: {n} sembol blok ya da ilişkili dizi içinde, gücü P değerine katılmadı (EXPLODE ile parçalayıp yeniden güncelleyin)": "{no}: {n} symbol(s) are inside a block or associative array; their power is not included in P (use EXPLODE, then update again)",
+  "{no}: {n} sembolün gücü boş ya da okunamadı; P = {P} kW eksik olabilir": "{no}: the power of {n} symbol(s) is empty or unreadable; P = {P} kW may be too low",
+  "Gücü tam okunamayan devreler": "Circuits whose power cannot be fully read",
+  "Devrelere atanmış bütün sembollerin gücü okunuyor.": "The power of all symbols assigned to circuits can be read.",
+  "paralel kablo sayısı tam sayı olmalı": "the number of parallel cables must be a whole number",
+  "çizimdeki sembollerin bir bölümünün gücü": "power of some symbols in the drawing",
+  "Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin": "Correct the negative, fractional or non-numeric values in the panel fields",
+  "Geçersiz pano değeri, sonuç denetlenemedi: {liste}": "Invalid panel value, result could not be checked: {liste}"
+}

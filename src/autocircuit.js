@@ -9,12 +9,12 @@
 // Sınırlar ve sembol güçleri kullanıcı girdisidir (proje kabulü); bu modül hiçbir yönetmelik sınırı varsaymaz.
 import { insXY, ocsMatrix, ocsApply } from './ocs.js';
 import {
-  isLoadSymbol, typeKey, getAttr, setAttr, tagPanel, ensureAttdefs, collectCircuits, routePoints, polyLength, circuitKey,
-  circuitOfRoute, newCircuitDefaults, symbolInfo, THREE_PHASE_KEYS, routeLengths, powerText, LINYE_LAYER, LOAD_CATS,
+  isLoadSymbol, typeKey, getAttr, setAttr, tagPanel, ensureAttdefs, collectCircuits, nestedCircuits, routePoints, polyLength, circuitKey,
+  circuitOfRoute, routeLabels, labelKey, newCircuitDefaults, symbolInfo, THREE_PHASE_KEYS, routeLengths, parsePowerW, powerText, LINYE_LAYER, LOAD_CATS,
 } from './electrical.js';
 import { computeProject, cableName, rowIssues } from './panel.js';
 import { panelTopology } from './netgraph.js';
-import { t, fmtNum, numLocale } from './i18n.js';
+import { t, N_, fmtNum, numLocale } from './i18n.js';
 
 export const CAT_LABEL = { aydinlatma: t('Aydınlatma'), priz: t('Priz'), priz3f: t('Trifaze priz') };
 export const DEFAULT_CAT_ORDER = ['aydinlatma', 'priz', 'priz3f'];
@@ -157,6 +157,7 @@ export function circuitNumbers(startNo, count, isUsed = () => false) {
 export function usedNumbers(doc, pn, pano, planIds = new Set()) {
   const hard = new Set(), soft = new Set();
   for (const c of collectCircuits(doc).circuits.values()) if (c.pano === pano && c.ids.some((id) => !planIds.has(id))) hard.add(String(c.devre));
+  for (const c of nestedCircuits(doc).values()) if (c.pano === pano) hard.add(String(c.devre)); // blok / dizi içindeki yükler de devreyi kullanır
   for (const r of pn?.circuits || []) soft.add(String(r.no));
   return { hard, soft };
 }
@@ -171,12 +172,13 @@ export function suggestStartNo(doc, pn, pano) {
 export function routeIndex(doc) {
   const m = new Map();
   const get = (k) => { let r = m.get(k); if (!r) m.set(k, (r = { routes: [], labels: [] })); return r; };
+  const labels = routeLabels(doc);
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
     if (!e) continue;
-    if (e.type === 'LWPOLYLINE') { const k = circuitOfRoute(doc, e); if (k) get(k).routes.push(id); }
+    if (e.type === 'LWPOLYLINE') { const k = circuitOfRoute(doc, e, labels); if (k) get(k).routes.push(id); }
     else if (e._circuitLabel) get(e._circuitLabel).labels.push(id);
-    else if (e.type === 'TEXT' && e.layer === LINYE_LAYER) { const k = String(e.text || '').split(/\s/)[0]; if (/^\S+\/\S+$/.test(k)) get(k).labels.push(id); }
+    else if (e.type === 'TEXT' && e.layer === LINYE_LAYER) { const k = labelKey(e.text); if (k) get(k).labels.push(id); }
   }
   return m;
 }
@@ -435,6 +437,9 @@ export function panelSymbolIds(doc, name) {
   return out;
 }
 
+/** powerGaps satırının açıklaması (T: arayüz t, çıktı tOut) */
+export const powerGapText = (g, T = t) => [g.bad ? T(N_('{n} sembolün gücü (GUC) boş ya da okunamıyor'), { n: g.bad }) : '', g.nested ? T(N_('{n} sembol blok ya da ilişkili dizi içinde (EXPLODE ile parçalayın)'), { n: g.nested }) : ''].filter(Boolean).join('; ');
+
 /** Cetvel satırının uygunsuzlukları: panel.js rowIssues (pano cetveli, rapor ve denetimde ortak ölçütler) */
 export { rowIssues };
 
@@ -443,7 +448,7 @@ export { rowIssues };
  * çizimden hesaplanan değerden farklı olan satırlar (syncPanel ile aynı hesap: P = ΣGUC/1000 kW;
  * L = güzergâh × m/birim × (1 + güzergâh payı/100) + düşey pay — unitM verilmezse L karşılaştırılmaz).
  */
-export function unsyncedCircuits(doc, list, { unitM = null, circuits = collectCircuits(doc).circuits, idx = routeIndex(doc) } = {}) {
+export function unsyncedCircuits(doc, list, { unitM = null, circuits = collectCircuits(doc).circuits, idx = routeIndex(doc), nested = nestedCircuits(doc) } = {}) {
   const out = [];
   const routes = unitM > 0 ? routeLengths(doc) : null;
   for (const [key, c] of circuits) {
@@ -454,7 +459,8 @@ export function unsyncedCircuits(doc, list, { unitM = null, circuits = collectCi
     const base = { key, pano: c.pano, devre: c.devre, ids: circuitObjectIds(key, circuits, idx) };
     if (!row) { out.push({ ...base, missing: true, diffs: [{ field: 'P', drawing: P, panel: null }] }); continue; }
     const diffs = [];
-    if (+row.P !== P) diffs.push({ field: 'P', drawing: P, panel: +row.P || 0 });
+    // gücü tam okunamayan devrede çizim toplamı alt sınırdır: cetvel daha büyükse fark sayılmaz (auditInstallation powerGaps)
+    if (c.badPower || nested.has(key) ? P > (+row.P || 0) : +row.P !== P) diffs.push({ field: 'P', drawing: P, panel: +row.P || 0 });
     const r = routes?.get(key);
     if (r) {
       const L = +((r * unitM) * (1 + (+pn.routeExtra || 0) / 100) + (+pn.vertical || 0)).toFixed(1);
@@ -469,15 +475,15 @@ export function unsyncedCircuits(doc, list, { unitM = null, circuits = collectCi
  * Tesisat denetimi.
  * @param {{list: object[], source?: object}} project pano projesi
  * @param {{unitM?: number}} opt çizim birimi → m (verilirse cetvel boyları da çizimle karşılaştırılır)
- * @returns {{unassigned: {ids, count}, unknownPanels: object[], noRoute: object[], orphanRoutes: object[], unsynced: object[], staleRows: object[], badRows: object[], error: string|null, total: number}}
+ * @returns {{unassigned: {ids, count}, unknownPanels: object[], noRoute: object[], orphanRoutes: object[], unsynced: object[], staleRows: object[], powerGaps: {key, pano, devre, ids, bad: number, nested: number}[], badRows: object[], error: string|null, total: number}}
  */
 export function auditInstallation(doc, project, { unitM = null } = {}) {
   const list = project?.list || [];
   const names = panelTopology(list).names; // pano adları: src/netgraph.js besleme ağacı
   const { circuits, unassigned } = collectCircuits(doc);
-  const idx = routeIndex(doc);
+  const idx = routeIndex(doc), nested = nestedCircuits(doc);
   const count = (ids) => ids.reduce((s, id) => s + symbolCount(doc.items.get(id).e), 0);
-  const out = { unassigned: { ids: unassigned, count: count(unassigned) }, unknownPanels: [], noRoute: [], orphanRoutes: [], unsynced: [], staleRows: [], badRows: [], error: null, total: 0 };
+  const out = { unassigned: { ids: unassigned, count: count(unassigned) }, unknownPanels: [], noRoute: [], orphanRoutes: [], unsynced: [], staleRows: [], powerGaps: [], badRows: [], error: null, total: 0 };
 
   // projede olmayan PANO adları (yük ve pano sembolleri)
   const unk = new Map();
@@ -498,14 +504,23 @@ export function auditInstallation(doc, project, { unitM = null } = {}) {
   // güzergâhı olmayan devreler / sembolü olmayan güzergâhlar
   for (const [key, c] of circuits) if (!idx.get(key)?.routes.length) out.noRoute.push({ key, pano: c.pano, devre: c.devre, ids: c.ids, n: count(c.ids) });
   out.noRoute.sort((a, b) => natural(a.pano, b.pano) || natural(a.devre, b.devre));
-  for (const [key, r] of idx) if (!circuits.has(key)) out.orphanRoutes.push({ key, ids: [...r.routes, ...r.labels], routes: r.routes.length, labels: r.labels.length });
+  for (const [key, r] of idx) if (!circuits.has(key) && !nested.has(key)) out.orphanRoutes.push({ key, ids: [...r.routes, ...r.labels], routes: r.routes.length, labels: r.labels.length });
   out.orphanRoutes.sort((a, b) => natural(a.key, b.key));
 
   // çizimde olup cetvele aktarılmamış / cetveli güncel olmayan devreler
-  out.unsynced = unsyncedCircuits(doc, list, { unitM, circuits, idx });
+  out.unsynced = unsyncedCircuits(doc, list, { unitM, circuits, idx, nested });
+
+  // gücü boş / okunamayan ya da blok / dizi içinde kalan sembolü olan devreler: P yalnız alt sınırdır
+  for (const key of new Set([...circuits.keys(), ...nested.keys()])) {
+    const c = circuits.get(key), q = nested.get(key);
+    if (!c?.badPower && !q) continue;
+    const { pano, devre } = c || q, bad = c?.badPower ? c.ids.filter((id) => parsePowerW(getAttr(doc.items.get(id).e, 'GUC')) == null) : [];
+    out.powerGaps.push({ key, pano, devre, ids: [...bad, ...(q?.ids || [])], bad: c?.badPower || 0, nested: q?.n || 0 });
+  }
+  out.powerGaps.sort((a, b) => natural(a.pano, b.pano) || natural(a.devre, b.devre));
 
   // cetvele çizimden aktarılmış ama çizimde sembolü kalmamış devreler
-  for (const pn of list) for (const r of pn.circuits || []) if (r._autoDesc != null && !circuits.has(circuitKey(pn.name, r.no))) out.staleRows.push({ pano: pn.name, no: String(r.no), desc: r.desc || '', P: +r.P || 0 });
+  for (const pn of list) for (const r of pn.circuits || []) if (r._autoDesc != null && !circuits.has(circuitKey(pn.name, r.no)) && !nested.has(circuitKey(pn.name, r.no))) out.staleRows.push({ pano: pn.name, no: String(r.no), desc: r.desc || '', P: +r.P || 0 });
 
   // cetvelde uygunsuz devreler (computeProject: In ≥ Ib, In ≤ Iz′, %e, Σ%e, otomatik kesme)
   let res = null;
@@ -521,6 +536,6 @@ export function auditInstallation(doc, project, { unitM = null } = {}) {
       }
     }
   }
-  out.total = (unassigned.length ? 1 : 0) + out.unknownPanels.length + out.noRoute.length + out.orphanRoutes.length + out.unsynced.length + out.staleRows.length + out.badRows.length + (out.error ? 1 : 0);
+  out.total = (unassigned.length ? 1 : 0) + out.unknownPanels.length + out.noRoute.length + out.orphanRoutes.length + out.unsynced.length + out.staleRows.length + out.powerGaps.length + out.badRows.length + (out.error ? 1 : 0);
   return out;
 }

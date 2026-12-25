@@ -198,7 +198,8 @@ Satır kuralları `src/rules/panel-rows.js` içindedir.
 | `PNL.FEEDIZ` | error | besleme kablosu Iz′ < ana şalter In (bildirime dayalı) | IEC 60364-4-43 433.1 |
 | `PNL.ICN` | error | Ik3 > Icn | IEC 60364-4-43 434.5.1 |
 | `PNL.MAINSEL`, `PNL.SEL` | info | üst cihazla seçicilik yok (ani açma bantları örtüşüyor) | IEC 60364-5-53 seçicilik; IEC 60898-1 / 60947-2 bantları |
-| `PNL.DATA` | error | eksik ya da geçersiz girdi (sayı olmayan P/L, cos φ aralık dışı, faz ya da kesit yok, eksi değer, uygun In yok): sonuç verilmez | IEC 60364-4-43 433.1 |
+| `PNL.PDATA` | unchecked | hesabın olduğu gibi kullanamadığı pano değeri: ks, ana şalter In, %e sınırları (eksi ya da sayı değil), kök beslemenin paralel kablo sayısı (tam sayı değil) | IEC 60364-4-43 433.1 |
+| `PNL.DATA` | unchecked | eksik ya da geçersiz girdi (sayı olmayan P/L, cos φ aralık dışı, faz ya da kesit yok, eksi değer, tam sayı olmayan paralel kablo sayısı): sonuç verilmez | IEC 60364-4-43 433.1 |
 | `PNL.CABLE` / `PNL.FEEDCABLE` | error | kablo adındaki kesit, PE, paralel sayısı, damar sayısı ya da malzeme hesaptakinden farklı | IEC 60364-5-52 523 |
 | `PNL.DUPNO` | error | aynı devre numarası panoda birden çok | IEC 60364-5-51 514.1 |
 | `PNL.VDUNB` | error | dengeli yükte uygun olan Σ%e, en yüklü fazda sınırı aşıyor | IEC 60364-5-52 525 |

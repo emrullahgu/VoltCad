@@ -1,0 +1,15 @@
+{
+  "{n} sembolün gücü (GUC) boş ya da okunamıyor": "Leistung (GUC) von {n} Symbol(en) ist leer oder nicht lesbar",
+  "{n} sembol blok ya da ilişkili dizi içinde (EXPLODE ile parçalayın)": "{n} Symbol(e) in einem Block oder einer assoziativen Anordnung (mit EXPLODE auflösen)",
+  "{field}: okunamayan değer (\"{v}\")": "{field}: nicht lesbarer Wert (\"{v}\")",
+  "Rastgele yük [A]": "Zufallslast [A]",
+  "Paralel dizi": "Parallele Stränge",
+  "{no}: {n} sembol blok ya da ilişkili dizi içinde, gücü P değerine katılmadı (EXPLODE ile parçalayıp yeniden güncelleyin)": "{no}: {n} Symbol(e) liegen in einem Block oder einer assoziativen Anordnung; ihre Leistung ist nicht in P enthalten (mit EXPLODE auflösen und erneut aktualisieren)",
+  "{no}: {n} sembolün gücü boş ya da okunamadı; P = {P} kW eksik olabilir": "{no}: Die Leistung von {n} Symbol(en) ist leer oder nicht lesbar; P = {P} kW kann zu niedrig sein",
+  "Gücü tam okunamayan devreler": "Stromkreise mit nicht vollständig lesbarer Leistung",
+  "Devrelere atanmış bütün sembollerin gücü okunuyor.": "Die Leistung aller den Stromkreisen zugeordneten Symbole ist lesbar.",
+  "paralel kablo sayısı tam sayı olmalı": "die Anzahl paralleler Kabel muss eine ganze Zahl sein",
+  "çizimdeki sembollerin bir bölümünün gücü": "Leistung einiger Symbole in der Zeichnung",
+  "Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin": "Negative, gebrochene oder nicht numerische Werte in den Verteilerfeldern korrigieren",
+  "Geçersiz pano değeri, sonuç denetlenemedi: {liste}": "Ungültiger Verteilerwert, Ergebnis konnte nicht geprüft werden: {liste}"
+}

@@ -20,6 +20,7 @@ import {
 import { registerFaultPack } from '../rules/faultsim.js';
 import { SEVERITY_TR } from '../rules.js';
 import { lookup as catLookup } from './catalog.js';
+import { labelKey } from '../electrical.js';
 import { t, tn, getLang, getOutLang } from '../i18n.js';
 // src/ext/impact.js tembel yüklenir (kaplama): statik içe aktarma onu bu dosyadan önce çalıştırıp menü / kanca kayıt
 // sırasını değiştirirdi (main.js src/ext/*.js'i alfabetik yükler).
@@ -133,7 +134,7 @@ function nodeOfId(C, id) {
   const k = nodeOfEntity(C.G, id, sheetOf(C.H));
   if (k) return nodeFromGraphKey(C.G, C.M, k);
   const e = C.H.doc?.items?.get(id)?.e;
-  if (e?.type === 'TEXT') { const m = /^(\S+\/\S+)/.exec(e.text || ''); if (m) return resolveFaultNode(C.G, C.M, m[1]); }
+  if (e?.type === 'TEXT') { const k = labelKey(e.text); if (k) return resolveFaultNode(C.G, C.M, k); }
   return null;
 }
 

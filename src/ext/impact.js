@@ -17,6 +17,7 @@ import {
 } from '../netgraph.js';
 import { netFindings } from '../rules/views.js';
 import { SEVERITY_TR } from '../rules.js';
+import { labelKey } from '../electrical.js';
 import { t, tn, tOut, numLocale } from '../i18n.js';
 import { forView } from '../infline.js'; // XLINE / RAY
 // src/ext/rules.js tembel yüklenir (issuesDialog): statik içe aktarma, ESM bağımlılık sırası nedeniyle onu impact.js'ten önce
@@ -108,7 +109,7 @@ function keyOfId(G, id) {
   const k = nodeOfEntity(G, id, curSheet(H));
   if (k) return k;
   const e = H.doc.items.get(id)?.e;
-  if (e?.type === 'TEXT') { const m = /^(\S+\/\S+)/.exec(e.text || ''); if (m) return resolveTarget(G, m[1]); }
+  if (e?.type === 'TEXT') { const k = labelKey(e.text); if (k) return resolveTarget(G, k); }
   return null;
 }
 

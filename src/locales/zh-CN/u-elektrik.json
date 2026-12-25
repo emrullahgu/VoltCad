@@ -1,0 +1,15 @@
+{
+  "{n} sembolün gücü (GUC) boş ya da okunamıyor": "{n} 个符号的功率 (GUC) 为空或无法读取",
+  "{n} sembol blok ya da ilişkili dizi içinde (EXPLODE ile parçalayın)": "{n} 个符号位于块或关联阵列内（请用 EXPLODE 分解）",
+  "{field}: okunamayan değer (\"{v}\")": "{field}：无法读取的值 (\"{v}\")",
+  "Rastgele yük [A]": "随机负荷 [A]",
+  "Paralel dizi": "并联电池串",
+  "{no}: {n} sembol blok ya da ilişkili dizi içinde, gücü P değerine katılmadı (EXPLODE ile parçalayıp yeniden güncelleyin)": "{no}：{n} 个符号位于块或关联阵列内，其功率未计入 P（请用 EXPLODE 分解后重新更新）",
+  "{no}: {n} sembolün gücü boş ya da okunamadı; P = {P} kW eksik olabilir": "{no}：{n} 个符号的功率为空或无法读取；P = {P} kW 可能偏低",
+  "Gücü tam okunamayan devreler": "功率无法完整读取的回路",
+  "Devrelere atanmış bütün sembollerin gücü okunuyor.": "已分配到回路的所有符号的功率均可读取。",
+  "paralel kablo sayısı tam sayı olmalı": "并联电缆数必须为整数",
+  "çizimdeki sembollerin bir bölümünün gücü": "图中部分符号的功率",
+  "Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin": "请更正配电箱字段中的负值、小数或非数字值",
+  "Geçersiz pano değeri, sonuç denetlenemedi: {liste}": "配电箱数值无效，无法校验结果：{liste}"
+}

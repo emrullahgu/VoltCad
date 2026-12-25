@@ -9,7 +9,7 @@ import { balancePhases } from '../panel.js';
 import { unitToMeter } from '../calc.js';
 import {
   CAT_LABEL, DEFAULT_CAT_ORDER, planCat, applyCircuitKinds, loadItems, planCircuits, circuitNumbers, parseCircuitNo, usedNumbers, suggestStartNo,
-  circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, auditInstallation, symbolCount, MAX_CIRCUIT_NO,
+  circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, auditInstallation, powerGapText, symbolCount, MAX_CIRCUIT_NO,
 } from '../autocircuit.js';
 import { polyLength, parsePowerW } from '../electrical.js';
 import { lowerFirst, t, numLocale } from '../i18n.js';
@@ -297,7 +297,7 @@ function resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes = [] }) {
 /** Panoların cetvellerini çizimden günceller (syncPanel) — tek geri alma adımı */
 function syncFromDrawing(H, names) {
   const doc = H.doc, toM = unitToMeter(doc.units);
-  const r = commitWithPanels(H, doc, t('Cetvel çizimden güncellendi: {v}', { v: names.join(', ') }), [], names, (pns) => pns.map((p) => ({ name: p.name, ...syncPanel(p, doc, toM, syncOpt(p)) })));
+  const r = commitWithPanels(H, doc, t('Cetvel çizimden güncellendi: {v}', { v: names.join(', ') }), [], names, (pns) => pns.map((p) => ({ name: p.name, ...syncPanel(p, doc, toM, { ...syncOpt(p), autoPhase: true }) })));
   const msg = r.map((x) => `${x.name}: ${x.added.length ? t('eklenen {v}', { v: x.added.join(', ') }) : ''}${x.added.length && x.changes.length ? '; ' : ''}${x.changes.join('; ')}`).filter((tv) => !/: $/.test(tv));
   H.toast(msg.length ? msg.join(' — ') : t('Cetvel zaten güncel'));
 }
@@ -351,6 +351,9 @@ async function auditDialog() {
       ...section(t('Cetvelde sembolü kalmamış devreler'), A.staleRows.length,
         A.staleRows.map((s) => row(t('{pano}/{no} {desc} — çizimden aktarılmış (P = {P} kW) ancak çizimde sembolü yok', { pano: s.pano, no: s.no, desc: s.desc, P: H.fmt(s.P, 3) }), [], '')),
         t('Çizimden aktarılmış tüm cetvel satırlarının sembolü var.')),
+      ...section(t('Gücü tam okunamayan devreler'), A.powerGaps.length,
+        A.powerGaps.map((g) => row(`${g.key} — ${powerGapText(g)}`, g.ids, t('{key} sembolleri', { key: g.key }))),
+        t('Devrelere atanmış bütün sembollerin gücü okunuyor.')),
       ...section(t('Cetvelde uygunsuz devreler'), A.badRows.length + (A.error ? 1 : 0),
         [...(A.error ? [h('tr', {}, h('td', { colspan: '2', style: 'color:var(--danger);font-family:inherit' }, t('Proje hesaplanamadı: {error}', { error: A.error })))] : []),
           ...A.badRows.map((b) => row(`${b.virtual ? t('{pano} → {v} besleme', { pano: b.pano, v: b.no.slice(1) }) : `${b.pano}/${b.no}`} ${b.desc}: `, b.ids, b.virtual ? t('{v} panosu', { v: b.no.slice(1) }) : t('{pano}/{no} nesneleri', { pano: b.pano, no: b.no }),
