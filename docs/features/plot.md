@@ -53,10 +53,12 @@ sınırı (340 + bayrak 0x10000), kapalı pencere (0x20000) ve pencere çerçeve
 - Alan Ekran, Sınırlar ya da Pencere ise kâğıtta yer kalsa da alanın dışı basılmaz (AutoCAD gibi).
 - Paftada kâğıt alanı varsayılan olarak pencerelerden sonra basılır (AutoCAD ve ekrandaki sıra).
 - Altlık resimler (`IMAGE`, sahte renk haritası) PLOT, önizleme ve proje paketinde de basılır; kendi soluklaştırmaları her zaman geçerlidir.
-- Yazılar PDF'te aranabilir. Helvetica'nın basamadığı karakterler (çizimde ve antette) için sistem yazı tipi kendiliğinden seçilir
-  ve gömülür (`src/ext/plotfont.js`, PUBLISH ile ortak; gerekirse en çok 4 yazı tipi). Arapça harfler birleşik biçimde, Arapça ve
-  İbranice sağdan sola basılır (`src/plot/bidi.js`). Bulunamayan karakterler "?" olur ve uyarı verilir.
-  Kalın Helvetica-Bold ile, italik 12° eğimle basılır (gömülü sistem yazı tipinde yalnız italik).
+- Yazılar PDF'te aranabilir ve kullanılan her karakter gömülüdür: Latin, Türkçe, Kiril, Yunan ve simgeler Liberation Sans alt kümesiyle
+  (`src/plot/basefont.js`; genişlikleri Helvetica ile aynı, büyük harf yüksekliği yazı yüksekliğine eşitlenir). Onda olmayan
+  karakterler (çizimde ve antette) için masaüstünde sistem yazı tipi seçilir (`src/ext/plotfont.js`, PUBLISH ile ortak; gerekirse en çok
+  4 yazı tipi); web'de karakter tuvalde çizilip Type 3 yazı tipi olarak gömülür (`src/plot/canvasfont.js`). Arapça harfler birleşik
+  biçimde, Arapça ve İbranice sağdan sola basılır (`src/plot/bidi.js`). Bulunamayan karakterler "?" olur ve uyarı verilir.
+  Kalın Liberation Sans Bold ile, italik 12° eğimle basılır (gömülü sistem yazı tipinde yalnız italik).
 - SHX stilli yazı ekrandaki gibi tek çizgili, nesnenin çizgi kalınlığıyla basılır; üstünde görünmez, aranabilir yazı bulunur.
 - Tarama çizgileri nesne / katman kalınlığıyla basılır. Kâğıtta 0,05 mm'den sık tarama dolu alan olur; çok büyük taramanın yalnız
   görünen çizgileri üretilir. Genişlikli polyline düz uçlu ve gönyeli köşelidir; blok ölçeği genişliği
@@ -203,9 +205,9 @@ offset, upsideDown, lwScale, colorMode ('color' | 'mono' | 'gray'), plotStyle(p,
   geri okunmaz.
 - Hiç ayarlanmamış sayfa ayarı (yazıcı adı boş ya da modelde `none_device`) okunmaz: VoltCAD'in varsayılanı geçerli kalır.
 - Gölgeli / gizli çizgi / tarama yazdırması yok; ayar saklanır, çizim tel kafes basılır (diyalog uyarır).
-- TrueType stillerinin ailesi PDF'e geçmez: yazı Helvetica ya da kapsayan sistem yazı tipiyle basılır.
-- Kiril, Arapça, Çince… için sistem yazı tipi yalnız masaüstünde bulunur; web'de PDF bu karakterleri "?" basar ve uyarır
-  (önizleme, SVG ve yazdırma etkilenmez). Arapça'da yalnız Unicode sunum biçimleri kullanılır (OpenType kuralları, hareke
+- TrueType stillerinin ailesi PDF'e geçmez: yazı Liberation Sans ya da kapsayan sistem yazı tipiyle basılır.
+- Arapça, Çince… için sistem yazı tipi yalnız masaüstünde okunur; web'de bu karakterler PDF'e ince noktalı resim olarak gömülür
+  (aranır, çok büyütülünce kenarı pürüzlenir). Arapça'da yalnız Unicode sunum biçimleri kullanılır (OpenType kuralları, hareke
   yerleşimi ve kaşida yok); satır yönü soldan sağadır.
 - Üstten bakmayan (3B yönlü) görünüm pencereleri üstten görünüşle çizdirilir. XLINE / RAY basılmaz.
 - `view` alanı (adlandırılmış görünüm) henüz bağlı değil; ekran görünümü kullanılır.

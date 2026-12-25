@@ -1,7 +1,8 @@
 // Basit belge (rapor) PDF düzen motoru: A4 sayfalar, başlık, paragraf (satır kaydırma), sayfa bölünmeli tablo,
 // üst/alt bilgi ve "Sayfa n / N". Ölçüler mm; yazı boyutu pt. Yazı tipleri: Helvetica / Helvetica-Bold / Symbol;
 // bunların basamadığı karakterler (Kiril, Lehçe, Arapça, Çince …) için gömülü yazı tipi.
-import { textOps, buildPdf, deflate, pdfImageRecord } from './pdf.js';
+import { textOps, buildPdf, deflate, pdfImageRecord, basePdfFonts } from './pdf.js';
+import { scanBase } from './plot/basefont.js';
 import { tOut, getOutLang, isRtl } from './i18n.js';
 import { textUnits, wrapUnits, needsFont, PdfFonts } from './pdftext.js';
 import { fitColumns } from './colfit.js';
@@ -234,7 +235,8 @@ export class PdfDoc {
       }));
       const images = [];
       for (const { name, img } of imgs) images.push(await pdfImage(name, img));
-      out.push({ W: this.W * PT, H: this.H * PT, stream, ...(links.length ? { links } : {}), ...(images.length ? { images } : {}), ...(this.ding?.has(i) ? { dingbats: true } : {}) });
+      const baseUse = scanBase(content);
+      out.push({ W: this.W * PT, H: this.H * PT, stream, ...(baseUse ? { baseUse } : {}), ...(links.length ? { links } : {}), ...(images.length ? { images } : {}), ...(this.ding?.has(i) ? { dingbats: true } : {}) });
       rec.push(new Set([...content.matchAll(/\/(FR\d+) /g)].map((m) => m[1])));
     }
     // yazı tipi alt kümeleri bütün sayfalar yazıldıktan sonra kapanır; her sayfa yalnız kullandığını listeler
@@ -259,7 +261,7 @@ export class PdfDoc {
   }
   async build() {
     const { pages, outline } = await this.render();
-    return buildPdf(pages, this.title, outline.length ? { outline } : {});
+    return buildPdf(pages, this.title, { ...(outline.length ? { outline } : {}), base: await basePdfFonts(pages) });
   }
 }
 

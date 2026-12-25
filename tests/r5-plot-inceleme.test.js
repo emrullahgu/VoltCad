@@ -71,7 +71,7 @@ test('Kalın ve italik yazı PDF\'e geçer; çok küçük yazı atlanmaz', async
   const d = mk(text('NORMAL', 10, 10), text('KALIN', 10, 30), text('ITALIK', 10, 50), text('kucuk', 10, 70, { textHeight: 0.2 }));
   const P = [...d.order].map((id) => d.items.get(id).prims[0]); P[1].fb = true; P[2].fi = true;
   const { c, pdf } = await run(d);
-  assert.match(c, /\/F1 [\d.]+ Tf \(NORMAL\)/); assert.match(c, /\/F3 [\d.]+ Tf \(KALIN\)/); assert.match(c, /BT 1 0 0\.2126 1 [\d.]+ [\d.]+ Tm \/F1 [\d.]+ Tf \(ITALIK\)/);
+  assert.match(c, /\/F1 [\d.]+ Tf \(NORMAL\)/); assert.match(c, /\/F3 [\d.]+ Tf \(KALIN\)/); assert.match(c, /BT 1 0 0\.2126 1 [\d.]+ [\d.]+ Tm [\d.]+ Tz \/F1 [\d.]+ Tf \(ITALIK\)/);
   assert.ok(pdf.pages[0].text.includes('kucuk'));
 });
 
@@ -106,7 +106,7 @@ test('Ek açıklamalı yazı her pencerede kâğıtta aynı boyda; ölçeği olm
   L.viewports.push({ ...VP, viewportId: 3, viewportCenter: { x: 50, y: 100 }, width: 60, displayCenter: { x: 0, y: 0 }, viewHeight: 10000 }, { ...VP, viewportId: 4, viewportCenter: { x: 250, y: 100 }, width: 60, displayCenter: { x: 0, y: 0 }, viewHeight: 2000 });
   const { pdf } = await run(d.paperDoc(L), { layout: { viewports: L.viewports, modelDoc: d } }), it = pdf.pages[0].items.filter((x) => x.str === 'NOT');
   assert.deepEqual(it.map((x) => Math.round(x.x)).sort((a, b) => a - b), [50, 150]);
-  for (const x of it) near(x.h, 2.5 / 0.718, 0.02);
+  for (const x of it) near(x.h * (1409 / 2048), 2.5, 0.01); // gömülü Liberation Sans'ın büyük harf yüksekliği
 });
 
 test('PUBLISH satırına adlandırılmış sayfa ayarı: kâğıt ve ölçek ondan; bulunamayan bildirilir; DSD Setup= gidip gelir', async () => {

@@ -16,7 +16,7 @@ import { PdfDoc, textW, wrap } from './pdfdoc.js';
 import { fitColumns } from './colfit.js';
 import { round } from './report-round.js';
 import { localizeForm } from './formtexts.js';
-import { PAPERS, buildPdf } from './pdf.js';
+import { PAPERS, buildPdf, basePdfFonts } from './pdf.js';
 import { collectDevices, effectiveBlockName } from './devtag.js';
 import { listPages, pageDesignation, pageTypeOut } from './projstruct.js';
 import { classInfo, natural, formatRefdes } from './refdes.js';
@@ -791,7 +791,7 @@ export async function bookPdf(book, { base = null, title = tOut('VoltCAD rapor')
     drawn.set(part, pages);
     all.push(...await renderPrims(pages, book));
   }
-  return buildPdf(all, title, { outline: bookOutline(book.parts, drawn), fonts: drawingPages.fonts || [] });
+  return buildPdf(all, title, { outline: bookOutline(book.parts, drawn), fonts: drawingPages.fonts || [], base: await basePdfFonts(all) });
 }
 
 /** Tek raporun PDF'i (kitap olmadan) */

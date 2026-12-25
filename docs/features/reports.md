@@ -199,7 +199,7 @@ yazılımın form, makro ya da biçiminden alınmamıştır. Örnek veri içerme
 
 ## Varsayımlar ve sınırlar
 
-- Latin dışı karakter (Kiril, Yunan, Arapça, CJK) varsa sistem yazı tipi gömülür; hiçbir yazı tipinde bulunmayan karakter `?` basılır ve uyarı verilir. Yalnız Latin metinli belge standart Helvetica kullanır.
+- Latin dışı karakter (Kiril, Yunan, Arapça, CJK) varsa sistem yazı tipi gömülür; hiçbir yazı tipinde bulunmayan karakter `?` basılır ve uyarı verilir. Latin metin gömülü Liberation Sans alt kümesiyle yazılır; yalnız ✓ ✗ işaretleri standart ZapfDingbats'tır (gömülmez).
 - Malzeme listesi fire/bağlantı payı eklemez; kablo miktarı devre boylarının toplamıdır.
 - Malzeme listesinde sembol ile pano devresi arasında birebir eşleme yoktur: `panelMerge: max` bir katalog kimliği için
   çizimdeki sembol sayısı ile pano başvuru sayısının büyüğünü alır (çift sayımı önler; iki tarafta farklı cihazlar aynı
