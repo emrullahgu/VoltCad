@@ -199,7 +199,11 @@ async function sweepAction(ed) {
           h('label', { title: t('Son kesitin başlangıca oranı (açık yolda, doğrusal)') }, t('Son ölçek')), sc),
         h('p', { class: 'muted', style: 'font-size:11px' }, t('Profilin +X ekseni yolun sağına, +Y ekseni yukarıya (dünya +Z; düşey başlangıçta +Y) oturur. Çerçeve döndürmesiz (RMF) taşınır.')),
         h('div', { class: 'row' },
-          h('button', { class: 'btn primary', type: 'button', onclick: () => resolve({ align: al.value, twist: num(tw.value) ?? 0, scale: num(sc.value) ?? 1 }) }, t('Süpür')),
+          h('button', { class: 'btn primary', type: 'button', onclick: () => {
+            const twist = num(tw.value), scale = num(sc.value);
+            if (twist == null || !(scale > 0)) { say(twist == null ? t('SUPUR: burulma açısı sayı olmalı') : t('SUPUR: son ölçek sıfırdan büyük bir sayı olmalı'), true); (twist == null ? tw : sc).focus?.(); return; }
+            resolve({ align: al.value, twist, scale });
+          } }, t('Süpür')),
           h('button', { class: 'btn', type: 'button', onclick: () => close() }, t('İptal'))));
     });
     if (!o) { say(t('SUPUR iptal edildi')); return; }

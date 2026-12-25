@@ -14,6 +14,9 @@ export const THICK_TYPES = new Set(['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'POLY
 
 /** collect3D stats.truncated bildirimi (3B görünüm, dışa aktarma, kesit) ya da '' */
 export const cutNote3D = (stats) => (stats?.truncated ? tn('3B geometri EKSİK: {n} nesnenin blok içeriği açılım sınırında kesildi', stats.truncated) : '');
+/** 3B veride eksik kalan (okunamayan) katıların notu; hepsi okunduysa '' */
+export const skipNote3D = (s) => [s?.solids ? t('{n} 3DSOLID/REGION/BODY atlandı (ACIS verisi okunamıyor)', { n: s.solids }) : '', s?.acisUnsupported ? tn('{n} ACIS yüzü çözülemedi (spline / NURBS)', s.acisUnsupported) : '',
+  s?.badSolids ? tn('{n} katı atlandı: ağ verisi okunamıyor', s.badSolids) : ''].filter(Boolean).join('; ');
 
 const zOf = (p) => (p && Number.isFinite(p.z) ? p.z : 0);
 const setZ = (p, z) => { if (p && typeof p === 'object') p.z = z; };
@@ -245,10 +248,11 @@ export function faceEdges(e) {
 
 const isClosedPoly = (e) => {
   const v = (e.vertices || []).filter((q) => !(q.flag & 16));
-  if (v.length < 3) return false;
+  const arc = v.some((q) => Math.abs(q.bulge || 0) > 1e-9); // iki köşeli yaylı polyline da alan çevirir (DONUT, polyline'a çevrilmiş daire)
+  if (v.length < (arc ? 2 : 3)) return false;
   if (e.flag & 1) return true;
   const a = v[0], b = v[v.length - 1];
-  return Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9 && v.length > 3;
+  return Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9 && v.length > (arc ? 2 : 3);
 };
 
 /** EXTRUDE için uygun profil mi: kapalı LWPOLYLINE / 2B polyline veya daire */

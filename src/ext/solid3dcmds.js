@@ -33,16 +33,17 @@ const report = (ed, r) => { if (r.ok) select(ed, r.ids || []); msg(ed, r.msg, !r
 
 // Seçenekler (Türkçe kısaltma aynı istemdeki başka seçeneğin AutoCAD harfiyle çakışmaz — bkz. src/commands/kw.js)
 export const KW3 = {
-  center: { key: 'Center', tr: 'Merkez' }, cube: { key: 'Cube', tr: 'Küp' }, diameter: { key: 'Diameter', tr: 'Çap' },
+  center: { key: 'Center', tr: 'Merkez' }, cube: { key: 'Cube', tr: 'Küp' }, length: { key: 'Length', tr: 'Uzunluk' }, diameter: { key: 'Diameter', tr: 'Çap' },
   top: { key: 'Top', en: 'Top radius', tr: 'üst Yarıçap', id: 'top' }, sides: { key: 'Sides', tr: 'Kenar sayısı' }, inscribed: { key: 'Inscribed', tr: 'köşeden Geçen' },
   x: { key: 'Xaxis', en: 'Xaxis', tr: 'X', id: 'x' }, y: { key: 'Yaxis', tr: 'Y', id: 'y' }, z: { key: 'Zaxis', tr: 'Z', id: 'z' },
   xy: { key: 'XY', tr: 'XY', id: 'xy' }, yz: { key: 'YZ', tr: 'YZ', id: 'yz' }, zx: { key: 'ZX', tr: 'ZX', id: 'zx' }, p3: { key: '3points', en: '3points', tr: '3 nokta', id: '3p' },
   both: { key: 'Both', en: 'keep Both sides', tr: 'İki taraf', id: 'both' }, copy: { key: 'Copy', tr: 'Kopya' }, displacement: { key: 'Displacement', tr: 'Yer değiştirme' },
+  cont: { key: 'Continue', tr: 'Devam' }, exit: { key: 'eXit', tr: 'Çıkış' },
   yes: { key: 'Yes', tr: 'Evet' }, no: { key: 'No', tr: 'Hayır' }, close: { key: 'Close', tr: 'Kapat' }, undo: { key: 'Undo', tr: 'Geri al' },
 };
 export const KW3_SETS = {
-  BOX: [[KW3.center], [KW3.cube]], CYLINDER: [[KW3.diameter]], CONE: [[KW3.top], [KW3.diameter]], PYRAMID: [[KW3.sides], [KW3.inscribed], [KW3.top]],
-  '3DMOVE': [[KW3.displacement]], '3DROTATE': [[KW3.x, KW3.y, KW3.z], [KW3.copy]], SLICE: [[KW3.xy, KW3.yz, KW3.zx, KW3.p3], [KW3.both]],
+  BOX: [[KW3.center], [KW3.cube, KW3.length]], CYLINDER: [[KW3.diameter]], CONE: [[KW3.top], [KW3.diameter]], PYRAMID: [[KW3.sides], [KW3.inscribed], [KW3.top]],
+  '3DMOVE': [[KW3.displacement]], '3DALIGN': [[KW3.copy], [KW3.cont], [KW3.exit]], '3DROTATE': [[KW3.x, KW3.y, KW3.z], [KW3.copy]], SLICE: [[KW3.xy, KW3.yz, KW3.zx, KW3.p3], [KW3.both]],
   MIRROR3D: [[KW3.xy, KW3.yz, KW3.zx, KW3.p3], [KW3.yes, KW3.no]], '3DPOLY': [[KW3.close, KW3.undo]],
 };
 
@@ -96,6 +97,11 @@ function boxTool(kind, title) {
     return promptTool(ed, {
       start(tl) {
         const height = (a, dx, dy, ctr) => askHeight(ed, tl, title, (h) => make(ctr ? [a[0], a[1], a[2] - h / 2] : a, { dx, dy, dz: h }));
+        // Uzunluk: UCS X boyunca uzunluk, Y boyunca genişlik (eksi değer ters yöne), ardından yükseklik
+        const sizes = (a, ctr) => {
+          const ask = (text, cb) => prompt(ed, tl, text, distOpts(ed, tl, { title, onValue: (v) => { if (!v) msg(ed, t('Taban kenarları sıfır olamaz'), true); else cb(v); return true; } }));
+          ask(t('Uzunluğu belirtin'), (L) => ask(t('Genişliği belirtin'), (W) => { const u = ed.toU(a), w = ctr ? ed.toW([u[0] - L / 2, u[1] - W / 2]) : a; height([w[0], w[1], a[2]], L, W, ctr); }));
+        };
         const second = (a, ctr) => {
           tl.base = () => a;
           tl.preview = (ctx, r, c) => {
@@ -103,7 +109,7 @@ function boxTool(kind, title) {
             linePath(ctx, r, [o, [v[0], o[1]], v, [o[0], v[1]], o].map((q) => ed.toW(q)));
           };
           prompt(ed, tl, ctr ? t('Köşeyi belirtin') : t('Karşı köşeyi belirtin'), {
-            title, keywords: [KW3.cube],
+            title, keywords: [KW3.cube, KW3.length],
             onPoint: (q) => {
               const [u, v] = [ed.toU(a), ed.toU(q)], k = ctr ? 2 : 1, dx = (v[0] - u[0]) * k, dy = (v[1] - u[1]) * k;
               if (!(Math.abs(dx) > 1e-12 && Math.abs(dy) > 1e-12)) { msg(ed, t('Taban kenarları sıfır olamaz'), true); return; }
@@ -111,9 +117,9 @@ function boxTool(kind, title) {
               if (Math.abs(dz) > 1e-12) make(ctr ? [p0[0], p0[1], a[2] - Math.abs(dz)] : p0, { dx, dy, dz: ctr ? 2 * Math.abs(dz) : dz }); // köşe başka kotta: yükseklik bellidir
               else height(p0, dx, dy, ctr);
             },
-            onKeyword: () => prompt(ed, tl, t('Kenar uzunluğunu belirtin'), distOpts(ed, tl, {
+            onKeyword: (k) => (k === 'length' ? sizes(a, ctr) : prompt(ed, tl, t('Kenar uzunluğunu belirtin'), distOpts(ed, tl, {
               title, positive: true, onValue: (L) => { const u = ed.toU(a), w = ctr ? ed.toW([u[0] - L / 2, u[1] - L / 2]) : a; make([w[0], w[1], a[2] - (ctr ? L / 2 : 0)], { dx: L, dy: L, dz: L }); return true; },
-            })),
+            }))),
           });
         };
         prompt(ed, tl, t('İlk köşeyi belirtin'), {
@@ -186,20 +192,22 @@ for (const [kind, names, id, label] of PRIMS) {
 
 // ---------------------------------------------------------------- düzlem istemi (SLICE, MIRROR3D)
 const NORMALS = { xy: [0, 0, 1], yz: [1, 0, 0], zx: [0, 1, 0] };
-/** Düzlem: iki nokta (düşey düzlem), XY/YZ/ZX + nokta ya da 3 nokta. XY/YZ/ZX etkin UCS'tedir. cb({n, c, p}) */
-function askPlane(ed, tl, title, text, cb) {
+/** Düzlem: iki nokta (düşey düzlem; three: ilk nokta 3 noktanın ilkidir), XY/YZ/ZX + nokta ya da 3 nokta. XY/YZ/ZX etkin UCS'tedir. cb({n, c, p}) */
+function askPlane(ed, tl, title, text, cb, { three = false } = {}) {
   const done = (n, p) => { const u = n && unit3(n); if (!u) { msg(ed, t('Düzlem tanımlanamadı (noktalar çakışık ya da doğrusal)'), true); start(); return; } tl.base = () => null; tl.preview = null; cb({ n: u, c: dot3(u, p), p }); };
   const rubber = (p) => { tl.base = () => p; tl.preview = (ctx, r, c) => linePath(ctx, r, [p, c]); };
+  const points = (pts) => {
+    const next = () => prompt(ed, tl, t('Düzlemin {n}. noktasını belirtin (x,y,z)', { n: pts.length + 1 }), { title, onPoint: (p) => { pts.push(P3(p)); rubber(pts.at(-1)); if (pts.length < 3) next(); else done(cross3(sub3(pts[1], pts[0]), sub3(pts[2], pts[0])), pts[0]); } });
+    next();
+  };
   const start = () => {
     tl.base = () => null; tl.preview = null;
     prompt(ed, tl, text, {
       title, keywords: [KW3.xy, KW3.yz, KW3.zx, KW3.p3], default: '3p',
-      onPoint: (p0) => { const a = P3(p0); rubber(a); prompt(ed, tl, t('Düzlemin ikinci noktasını belirtin (düşey düzlem)'), { title, onPoint: (q) => { const b = P3(q); done([-(b[1] - a[1]), b[0] - a[0], 0], a); } }); },
+      onPoint: (p0) => { const a = P3(p0); rubber(a); if (three) { points([a]); return; } prompt(ed, tl, t('Düzlemin ikinci noktasını belirtin (düşey düzlem)'), { title, onPoint: (q) => { const b = P3(q); done([-(b[1] - a[1]), b[0] - a[0], 0], a); } }); },
       onKeyword: (id) => {
         if (NORMALS[id]) { const [x, y] = ed.rotU(NORMALS[id]); prompt(ed, tl, t('Düzlem üzerinde bir nokta belirtin'), { title, defaultText: '0; 0; 0', onPoint: (p) => done([x, y, NORMALS[id][2]], P3(p)), onEnter: () => done([x, y, NORMALS[id][2]], [...(ed.ucs?.o || [0, 0]), 0]) }); return; }
-        const pts = [];
-        const next = () => prompt(ed, tl, t('Düzlemin {n}. noktasını belirtin (x,y,z)', { n: pts.length + 1 }), { title, onPoint: (p) => { pts.push(P3(p)); rubber(pts.at(-1)); if (pts.length < 3) next(); else done(cross3(sub3(pts[1], pts[0]), sub3(pts[2], pts[0])), pts[0]); } });
-        next();
+        points([]);
       },
     });
   };
@@ -266,10 +274,12 @@ registerMenuItem({ label: t('3B katı: Düzlemle böl (SLICE)'), kbd: 'SLICE', r
 export async function loftCommand(doc, ids, { signal = null, delobj = getSysvar('DELOBJ', 3), segments = seg(), kernel = sharedKernel() } = {}) {
   const src = ids.map((id) => [id, doc.items.get(id)?.e]).filter(([, e]) => isSolidProfile(e) || e?.type === 'POINT');
   const sections = [];
+  let skipped = ids.length - src.length;
   for (const [id, e] of src) {
     if (e.type === 'POINT') { sections.push({ id, e, point: [e.position.x, e.position.y], z: +e.position.z || 0 }); continue; }
-    const p = solidProfileOf(e, { segments });
-    if (!p) continue;
+    let p;
+    try { p = solidProfileOf(e, { segments }); } catch (err) { return { ok: false, ids: [], msg: 'LOFT: ' + (err?.message || err) }; }
+    if (!p) { skipped++; continue; }
     if (p.groups.length !== 1 || p.groups[0].length !== 1) return { ok: false, ids: [], msg: t('LOFT: delikli ya da çok parçalı bölge kesit olamaz') };
     sections.push({ id, e, rings: p.groups[0], z: p.z });
   }
@@ -286,7 +296,7 @@ export async function loftCommand(doc, ids, { signal = null, delobj = getSysvar(
   const changes = [{ id, before: null, after: makeSolidEntity(r.mesh, styleProps(first), { op: 'loft', operands: sections.map((s) => s.e.uid) }) }];
   if (delobj) for (const s of sections) changes.push({ id: s.id, before: clone(s.e), after: null });
   doc.commit('LOFT', changes);
-  return { ok: true, ids: [id], msg: t('LOFT: {n} kesitten katı, hacim {v}', { n: sections.length, v: f3(r.volume, 6) }) };
+  return { ok: true, ids: [id], msg: t('LOFT: {n} kesitten katı, hacim {v}', { n: sections.length, v: f3(r.volume, 6) }) + (skipped ? t(', {skipped} uygun olmayan atlandı', { skipped }) : '') };
 }
 registerCommand(['LOFT', 'KESITARASI', 'KESİTARASI'], 'solidLoft');
 registerTool('solidLoft', (ed) => {
@@ -358,7 +368,10 @@ const P3at = (p, z) => [p[0], p[1], p.length > 2 && Number.isFinite(p[2]) ? p[2]
 xfTool('move3d', ['3DMOVE', '3BTASI', '3BTAŞI'], t('3B taşı'), (ed, tl, ids, title) => {
   prompt(ed, tl, t('Baz noktasını belirtin'), {
     title, keywords: [KW3.displacement], default: 'displacement',
-    onPoint: (p) => { const a = P3(p); rubberTo(tl, a); prompt(ed, tl, t('İkinci noktayı belirtin'), { title, onPoint: (q) => finishXf(ed, title, ids, translate3(...sub3(P3at(q, a[2]), a))) }); },
+    onPoint: (p) => { const a = P3(p); rubberTo(tl, a); prompt(ed, tl, t('İkinci noktayı belirtin'), {
+      title, defaultText: t('ilk noktayı yer değiştirme olarak kullan'), onPoint: (q) => finishXf(ed, title, ids, translate3(...sub3(P3at(q, a[2]), a))),
+      onEnter: () => finishXf(ed, title, ids, translate3(...ed.rotU(ed.toU(a)), +p[2] || 0)), // Z yazılmadıysa 0 (ELEV değil): Yer değiştirme seçeneği ve TAŞI ile aynı
+    }); },
     onKeyword: () => prompt(ed, tl, t('Yer değiştirmeyi belirtin'), { title, onPoint: (p) => { const u = ed.toU(p), [dx, dy] = ed.rotU(u); finishXf(ed, title, ids, translate3(dx, dy, p[2] || 0)); } }),
   });
 });
@@ -386,23 +399,49 @@ xfTool('scale3d', ['3DSCALE', '3BOLCEKLE', '3BÖLÇEKLE'], t('3B ölçekle'), (e
     title, onPoint: (p) => { const a = P3(p); rubberTo(tl, a); prompt(ed, tl, t('Ölçek katsayısını belirtin'), { title, inputKind: 'real', positive: true, keywords: [KW3.copy], onKeyword: () => prompt(ed, tl, t('Ölçek katsayısını belirtin'), { title, inputKind: 'real', positive: true, onValue: (s) => { finishXf(ed, title, ids, scale3(a, s), { copy: true }); return true; } }), onValue: (s) => { finishXf(ed, title, ids, scale3(a, s)); return true; } }); },
   });
 });
+/**
+ * 3DALIGN matrisi: kaynak ve hedef düzlemleri (1–3 nokta) çakıştırılır. Verilmeyen yönler AutoCAD'deki gibi etkin UCS'ten gelir:
+ * ikinci nokta yoksa X ve Y UCS eksenleri, üçüncü nokta yoksa Y yönü UCS XY düzlemine koşut. a: UCS açısı (rad)
+ */
+export function planeAlign3(src, dst, a = 0) {
+  const X = [Math.cos(a), Math.sin(a), 0], Y = [-Math.sin(a), Math.cos(a), 0];
+  const full = (P) => { // taban noktasına göre: UTM koordinatında yön yuvarlamada bozulmaz
+    if (P.length < 2) return [[0, 0, 0], X, Y];
+    const x = sub3(P[1], P[0]), y = P[2] ? sub3(P[2], P[0]) : cross3([0, 0, 1], x);
+    return [[0, 0, 0], x, Math.hypot(...y) > 1e-9 * Math.hypot(...x) ? y : Y];
+  };
+  if (src.length < 2 && dst.length < 2) return translate3(...sub3(dst[0], src[0]));
+  const L = align3(full(src), full(dst));
+  return L && mul3(translate3(...dst[0]), mul3(L, translate3(...src[0].map((v) => -v))));
+}
 xfTool('align3d', ['3DALIGN', '3BHIZALA', '3BHİZALA'], t('3B hizala'), (ed, tl, ids, title) => {
+  // AutoCAD sırası: önce kaynağın 1–3 noktası, sonra hedefin 1–3 noktası
   const src = [], dst = [];
-  const run = () => { const M = align3(src, dst); if (!M) { msg(ed, t('3DALIGN: noktalar çakışık ya da doğrusal'), true); ed.finishTool(); return; } finishXf(ed, title, ids, M); };
-  const pair = () => {
-    tl.base = () => null; tl.preview = null;
-    const i = src.length;
-    prompt(ed, tl, t('{n}. kaynak noktayı belirtin (x,y,z)', { n: i + 1 }), {
-      title, ...(i ? { defaultText: t('uygula'), onEnter: run } : {}),
-      onPoint: (p) => { const a = P3(p); rubberTo(tl, a); prompt(ed, tl, t('{n}. hedef noktayı belirtin (x,y,z)', { n: i + 1 }), { title, onPoint: (q) => { src.push(a); dst.push(P3(q)); if (src.length === 3) run(); else pair(); } }); },
+  let copy = false;
+  const plane = (P, text, more, next) => {
+    const i = P.length;
+    if (i === 3) { next(); return; }
+    prompt(ed, tl, text[i], {
+      title, ...(i ? { keywords: [more], default: more === KW3.cont ? 'continue' : 'exit' } : { keywords: P === src && !copy ? [KW3.copy] : [] }),
+      onKeyword: (k) => { if (k === 'copy') { copy = true; plane(P, text, more, next); } else next(); },
+      onPoint: (p) => {
+        const q = i ? P3at(p, P[0][2]) : P3(p), u = i && sub3(q, P[0]), v = i > 1 && sub3(P[1], P[0]);
+        if (i && !(Math.hypot(...(v ? cross3(u, v) : u)) > (v ? 1e-9 * Math.hypot(...u) * Math.hypot(...v) : 0))) { msg(ed, t('3DALIGN: noktalar çakışık ya da doğrusal'), true); return; }
+        P.push(q); if (!i) rubberTo(tl, q);
+        plane(P, text, more, next);
+      },
     });
   };
-  pair();
+  const run = () => { const M = planeAlign3(src, dst, ed.ucs?.a || 0); if (!M) { msg(ed, t('3DALIGN: noktalar çakışık ya da doğrusal'), true); ed.finishTool(); return; } finishXf(ed, title, ids, M, { copy }); };
+  plane(src, [t('Kaynak düzlem: taban noktasını belirtin (x,y,z)'), t('Kaynak düzlem: ikinci noktayı belirtin (X yönü)'), t('Kaynak düzlem: üçüncü noktayı belirtin (Y yönü)')], KW3.cont, () => {
+    rubberTo(tl, src[0]);
+    plane(dst, [t('Hedef düzlem: birinci noktayı belirtin (x,y,z)'), t('Hedef düzlem: ikinci noktayı belirtin (X yönü)'), t('Hedef düzlem: üçüncü noktayı belirtin (Y yönü)')], KW3.exit, run);
+  });
 });
 xfTool('mirror3d', ['MIRROR3D', '3DMIRROR', '3BAYNALA'], t('3B aynala'), (ed, tl, ids, title) => {
   askPlane(ed, tl, title, t('Ayna düzleminin ilk noktasını belirtin'), (pl) => prompt(ed, tl, t('Kaynak nesneler silinsin mi?'), {
     title, keywords: [KW3.yes, KW3.no], inputKind: 'keyword', default: 'no', onKeyword: (k) => finishXf(ed, title, ids, mirror3(pl.p, pl.n), { copy: k === 'no' }),
-  }));
+  }), { three: true });
 });
 
 // ---------------------------------------------------------------- 3DPOLY

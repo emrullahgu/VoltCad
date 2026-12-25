@@ -1,10 +1,11 @@
 // Katı çekirdeği (kernel3d) — 2B nesneden katı profili (halkalar). Saf mantık, DOM yok.
 //   Kapalı LWPOLYLINE / 2B POLYLINE (yaylı), CIRCLE: model3d.profileOf (OCS Z=−1 aynası dahil)
 //   ELLIPSE (tam), REGION (yerel bölge; birden çok dış halka ve delik): halkalar dış + delik gruplarına ayrılır
-// Dönüş: {groups: [[dış, delik…]…] ([x,y] dizileri), z: taban yüksekliği (WCS)} ya da null.
+// Dönüş: {groups: [[dış, delik…]…] ([x,y] dizileri), z: taban yüksekliği (WCS)} ya da null. Kendini kesen polyline'da hata atar.
 import { profileOf, isProfile } from '../model3d.js';
 import { isNativeRegion, regionLoops } from '../region.js';
-import { groupRings, pointInRing } from './rings.js';
+import { groupRings, pointInRing, selfCrosses } from './rings.js';
+import { t } from '../i18n.js';
 
 export { groupRings, pointInRing };
 
@@ -31,13 +32,22 @@ export function flattenBulgeLoop(loop, seg = 64) {
 
 /** Katı profili olabilir mi */
 export const isSolidProfile = (e) => isProfile(e) || isNativeRegion(e) || (e?.type === 'ELLIPSE' && isFullEllipse(e));
-function isFullEllipse(e) { const s = e.startAngle ?? 0, t = e.endAngle ?? TAU; return Math.abs(Math.abs(t - s) - TAU) < 1e-9 || (Math.abs(s) < 1e-12 && Math.abs(t) < 1e-12); }
+function isFullEllipse(e) { const s = e.startAngle ?? 0, q = e.endAngle ?? TAU; return Math.abs(Math.abs(q - s) - TAU) < 1e-9 || (Math.abs(s) < 1e-12 && Math.abs(q) < 1e-12); }
+
+/** Kapalı polyline kendini kesiyor mu. Yaylıda ince bölümle doğrulanır: birbirine yakın iki yayın kirişleri kesişebilir */
+function crossed(e, p, segments) {
+  if (e.type === 'CIRCLE') return false;
+  const V = (e.vertices || []).filter((q) => !(q.flag & 16)), r = p ? p.pts : flattenBulgeLoop(V, segments);
+  if (!r.length || !selfCrosses(r)) return false;
+  return !V.some((v) => v.bulge) || selfCrosses(flattenBulgeLoop(V, 2048));
+}
 
 /** Nesneden profil grupları ve taban Z'si */
 export function solidProfileOf(e, { segments = 64 } = {}) {
   if (!e) return null;
   if (isProfile(e)) {
     const p = profileOf(e, { segments });
+    if (crossed(e, p, segments)) throw new Error(t('Profil kendini kesiyor: kesişen kenarları düzeltin'));
     if (!p) return null;
     return { groups: [[p.pts.map((q) => [q[0], q[1]])]], z: p.z || 0 };
   }
@@ -51,7 +61,7 @@ export function solidProfileOf(e, { segments = 64 } = {}) {
     const c = e.center, M = e.majorAxisEndPoint, k = (e.axisRatio || 1) * (e.extrusionDirection?.z < -0.5 ? -1 : 1);
     const ring = [];
     const n = Math.max(8, Math.ceil(segments / 4) * 4);
-    for (let i = 0; i < n; i++) { const t = (TAU * i) / n; ring.push([c.x + M.x * Math.cos(t) - M.y * k * Math.sin(t), c.y + M.y * Math.cos(t) + M.x * k * Math.sin(t)]); }
+    for (let i = 0; i < n; i++) { const a = (TAU * i) / n; ring.push([c.x + M.x * Math.cos(a) - M.y * k * Math.sin(a), c.y + M.y * Math.cos(a) + M.x * k * Math.sin(a)]); }
     return { groups: [[ring]], z: c.z || 0 };
   }
   return null;

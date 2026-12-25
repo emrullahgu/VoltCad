@@ -17,7 +17,7 @@ import {
   makePlane, zPlane, flipPlane, planeFromLine2D, planeFrom3Points, sanitizeState, SECTION_LAYER,
 } from '../section3d.js';
 import { t, numLocale, parseNum } from '../i18n.js';
-import { cutNote3D } from '../model3d.js'; // Ü7
+import { cutNote3D, skipNote3D } from '../model3d.js'; // Ü7
 
 const num = (s) => { const v = parseNum(s); return Number.isFinite(v) ? v : null; };
 const f3 = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d });
@@ -114,7 +114,7 @@ export async function section2dCommand(doc, plane, { insert = null, hatch = getS
   let W = manifold;
   if (W === undefined) { try { W = await (await import('../kernel3d/manifold-backend.js')).loadManifold(); } catch { W = null; } }
   const res = S.computeSection(doc, pl, { collect3D: V.collect3D, solidWorldMesh: K.solidWorldMesh, isSolid: K.isSolid, manifold: W });
-  if (!res.loops.length) return { ok: false, msg: t('KESIT2B: düzlem hiçbir 3B yüzü kesmiyor (3DFACE, kalınlıklı nesne ya da katı yok mu?)'), ids: [], res };
+  if (!res.loops.length) return { ok: false, msg: t('KESIT2B: düzlem hiçbir 3B yüzü kesmiyor (3DFACE, kalınlıklı nesne ya da katı yok mu?)') + cutTail(res.stats, res.unread), ids: [], res };
   const ents = S.sectionEntities(res, { insert: insert || defaultInsert(doc), hatch });
   if (isAborted(signal)) return cancelled('KESIT2B');
   ensureLayer(doc, SECTION_LAYER, '#ff5050');
@@ -123,11 +123,11 @@ export async function section2dCommand(doc, plane, { insert = null, hatch = getS
   return {
     ok: true, ids, res,
     msg: t('KESIT2B: {n} kesit çizgisi, {nFill} dolu bölge, alan {area}{v}', { n: res.loops.length, nFill, area: f3(res.area, 4), v: nOpen ? t(', {nOpen} açık çizgi (kapalı olmayan yüzey)', { nOpen }) : '' })
-      + `${res.stats.manifold ? t(' — {manifold} katı Manifold ile', { manifold: res.stats.manifold }) : ''} → ${SECTION_LAYER}${cutTail(res.stats)}`,
+      + `${res.stats.manifold ? t(' — {manifold} katı Manifold ile', { manifold: res.stats.manifold }) : ''} → ${SECTION_LAYER}${cutTail(res.stats, res.unread)}`,
   };
 }
 
-const cutTail = (stats) => { const s = cutNote3D(stats); return s ? ` — ${s}` : ''; }; // Ü7
+const cutTail = (stats, unread = stats) => [cutNote3D(stats), skipNote3D(unread)].filter(Boolean).map((s) => ` — ${s}`).join(''); // Ü7
 let hlrClient = null;
 /** FLATSHOT girdi verisi: dünya üçgenleri ve tel parçaları */
 export async function flatshotInput(doc) {
@@ -144,7 +144,7 @@ export async function flatshotInput(doc) {
 export async function flatshotCommand(doc, view, { insert = null, hidden = getSysvar('VCFLATHIDDEN', 1) === 1, featureAngle = getSysvar('VCHLRANGLE', 30), client = null, signal = null } = {}) {
   const H = await import('../hlr.js');
   const input = await flatshotInput(doc);
-  if (input.tris.length < 9 && input.lines.length < 6) return { ok: false, msg: t('FLATSHOT: 3B geometri yok'), ids: [] };
+  if (input.tris.length < 9 && input.lines.length < 6) return { ok: false, msg: t('FLATSHOT: 3B geometri yok') + cutTail(input.stats), ids: [] };
   const cl = client || (hlrClient ||= H.createHlrClient());
   const res = await cl.run({ tris: input.tris, lines: input.lines, dir: view.dir, up: view.up || [0, 0, 1], featureAngle, hidden });
   const ents = H.flatshotEntities(res, { insert: insert || defaultInsert(doc) });
@@ -291,7 +291,7 @@ registerTool('flatshot', (ed) => {
       if ((u === 'G' || u === 'GECERLI') && cur) { o.view = cur; askInsert(); return true; }
       const k = VIEW_KEYS[u];
       if (!k) return false;
-      import('../hlr.js').then((H) => { o.view = H.NAMED_VIEWS[k]; askInsert(); });
+      o.view = k; askInsert(); // hazır görünüşün adı: hemen yazılan yerleştirme noktası beklenen görünüşe gider
       return true;
     },
     onPoint(p) {
@@ -306,7 +306,7 @@ registerTool('flatshot', (ed) => {
     },
     run(ins) {
       o.busy = true;
-      runSolidJob(ed, tt, 'FLATSHOT', (signal) => flatshotCommand(doc, o.view, { insert: ins, signal }), report, { stop: () => { hlrClient?.terminate(); hlrClient = null; } });
+      runSolidJob(ed, tt, 'FLATSHOT', async (signal) => flatshotCommand(doc, typeof o.view === 'string' ? (await import('../hlr.js')).NAMED_VIEWS[o.view] : o.view, { insert: ins, signal }), report, { stop: () => { hlrClient?.terminate(); hlrClient = null; } });
     },
   };
   return tt;

@@ -1,0 +1,22 @@
+{
+  "Uzunluğu belirtin": "長さを指定",
+  "Kaynak düzlem: taban noktasını belirtin (x,y,z)": "元の平面: 基点を指定 (x,y,z)",
+  "Kaynak düzlem: ikinci noktayı belirtin (X yönü)": "元の平面: 2 点目を指定 (X 方向)",
+  "Kaynak düzlem: üçüncü noktayı belirtin (Y yönü)": "元の平面: 3 点目を指定 (Y 方向)",
+  "Hedef düzlem: birinci noktayı belirtin (x,y,z)": "目的の平面: 1 点目を指定 (x,y,z)",
+  "Hedef düzlem: ikinci noktayı belirtin (X yönü)": "目的の平面: 2 点目を指定 (X 方向)",
+  "Hedef düzlem: üçüncü noktayı belirtin (Y yönü)": "目的の平面: 3 点目を指定 (Y 方向)",
+  "DONDUR3B — Eksen olacak çizgiyi ya da polyline'ın düz parçasını seçin": "DONDUR3B — 軸にする線分またはポリラインの直線セグメントを選択",
+  "Profil kendini kesiyor: kesişen kenarları düzeltin": "プロファイルが自己交差しています: 交差しているエッジを修正してください",
+  "SUPUR: burulma açısı sayı olmalı": "SUPUR: ねじれ角度は数値で入力してください",
+  "SUPUR: son ölçek sıfırdan büyük bir sayı olmalı": "SUPUR: 終端の尺度は 0 より大きい数値で入力してください",
+  "DONDUR3B ({n} profil{v}) — Eksen başlangıç noktası [Nesne / X / Y: etkin UCS ekseni] <Nesne>": {
+    "other": "DONDUR3B（プロファイル {n}個{v}）— 軸の始点 [Object / X / Y: 現在の UCS 軸] <Object>"
+  },
+  "{n} ACIS yüzü çözülemedi (spline / NURBS)": {
+    "other": "{n} 個の ACIS 面をデコードできませんでした (スプライン / NURBS)"
+  },
+  "{n} katı atlandı: ağ verisi okunamıyor": {
+    "other": "{n} 個のソリッドをスキップしました: メッシュ データを読み取れません"
+  }
+}

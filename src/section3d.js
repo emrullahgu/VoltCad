@@ -420,7 +420,7 @@ export function computeSection(doc, plane, { collect3D, solidWorldMesh = null, i
   if (!pl) throw new Error(t('Geçersiz kesit düzlemi'));
   const Bs = sectionBasis(pl);
   const loops = [];
-  const stats = { solids: 0, manifold: 0, faces: 0 };
+  const stats = { solids: 0, manifold: 0, faces: 0 }, unread = { badSolids: 0 }; // unread: kesite giremeyen katılar
   const solidIds = new Set();
   if (solidWorldMesh && isSolid) {
     for (const id of doc.order) {
@@ -430,7 +430,7 @@ export function computeSection(doc, plane, { collect3D, solidWorldMesh = null, i
       if (L && (L.off || L.frozen)) { solidIds.add(id); continue; }
       solidIds.add(id);
       let mesh;
-      try { mesh = solidWorldMesh(e); } catch { continue; }
+      try { mesh = solidWorldMesh(e); } catch { unread.badSolids++; continue; }
       stats.solids++;
       const viaM = manifold ? sliceWithManifold(mesh, pl, manifold, Bs) : null;
       if (viaM) { stats.manifold++; for (const L of viaM) L.body = `s${id}`; loops.push(...viaM); continue; }
@@ -443,6 +443,7 @@ export function computeSection(doc, plane, { collect3D, solidWorldMesh = null, i
     const view = Object.create(doc);
     view.order = doc.order.filter((id) => !solidIds.has(id));
     const data = collect3D(view, () => 'k');
+    unread.solids = data.stats?.solids; unread.acisUnsupported = data.stats?.acisUnsupported; unread.badSolids += data.stats?.badSolids || 0;
     const arrs = [...data.faces.values()];
     const total = arrs.reduce((s, a) => s + a.length, 0);
     if (total >= 9) {
@@ -458,7 +459,7 @@ export function computeSection(doc, plane, { collect3D, solidWorldMesh = null, i
   loops.forEach((L, i) => { if (L.fill) fillIdx.push(i); });
   const R = buildRegionsByBody(fillIdx.map((i) => loops[i].pts2), fillIdx.map((i) => loops[i].body));
   const regions = R.regions.map((g) => ({ outer: fillIdx[g.outer], holes: g.holes.map((h) => fillIdx[h]), area: g.area }));
-  return { loops, regions, area: R.area, basis: Bs, plane: pl, stats };
+  return { loops, regions, area: R.area, basis: Bs, plane: pl, stats, unread };
 }
 
 /** Kapak üçgenleri (3B, düzlem üzerinde) — görüntüleyici: [{tri: [[x,y,z]×3…], loop}] */

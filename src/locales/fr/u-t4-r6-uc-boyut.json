@@ -1,0 +1,25 @@
+{
+  "Uzunluğu belirtin": "Spécifiez la longueur",
+  "Kaynak düzlem: taban noktasını belirtin (x,y,z)": "Plan source : spécifiez le point de base (x,y,z)",
+  "Kaynak düzlem: ikinci noktayı belirtin (X yönü)": "Plan source : spécifiez le deuxième point (direction X)",
+  "Kaynak düzlem: üçüncü noktayı belirtin (Y yönü)": "Plan source : spécifiez le troisième point (direction Y)",
+  "Hedef düzlem: birinci noktayı belirtin (x,y,z)": "Plan de destination : spécifiez le premier point (x,y,z)",
+  "Hedef düzlem: ikinci noktayı belirtin (X yönü)": "Plan de destination : spécifiez le deuxième point (direction X)",
+  "Hedef düzlem: üçüncü noktayı belirtin (Y yönü)": "Plan de destination : spécifiez le troisième point (direction Y)",
+  "DONDUR3B — Eksen olacak çizgiyi ya da polyline'ın düz parçasını seçin": "DONDUR3B — Sélectionnez une ligne ou un segment droit de polyligne comme axe",
+  "Profil kendini kesiyor: kesişen kenarları düzeltin": "Le profil se recoupe lui-même : corrigez les arêtes qui se croisent",
+  "SUPUR: burulma açısı sayı olmalı": "SUPUR : l’angle de torsion doit être un nombre",
+  "SUPUR: son ölçek sıfırdan büyük bir sayı olmalı": "SUPUR : l’échelle finale doit être un nombre supérieur à zéro",
+  "DONDUR3B ({n} profil{v}) — Eksen başlangıç noktası [Nesne / X / Y: etkin UCS ekseni] <Nesne>": {
+    "one": "DONDUR3B ({n} profil{v}) — Point de départ de l’axe [Object / X / Y : axe du SCU courant] <Object>",
+    "other": "DONDUR3B ({n} profils{v}) — Point de départ de l’axe [Object / X / Y : axe du SCU courant] <Object>"
+  },
+  "{n} ACIS yüzü çözülemedi (spline / NURBS)": {
+    "one": "{n} face ACIS n’a pas pu être décodée (spline / NURBS)",
+    "other": "{n} faces ACIS n’ont pas pu être décodées (spline / NURBS)"
+  },
+  "{n} katı atlandı: ağ verisi okunamıyor": {
+    "one": "{n} solide ignoré : données de maillage illisibles",
+    "other": "{n} solides ignorés : données de maillage illisibles"
+  }
+}

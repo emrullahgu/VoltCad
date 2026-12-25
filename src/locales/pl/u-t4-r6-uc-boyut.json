@@ -1,0 +1,31 @@
+{
+  "Uzunluğu belirtin": "Określ długość",
+  "Kaynak düzlem: taban noktasını belirtin (x,y,z)": "Płaszczyzna źródłowa: określ punkt bazowy (x,y,z)",
+  "Kaynak düzlem: ikinci noktayı belirtin (X yönü)": "Płaszczyzna źródłowa: określ drugi punkt (kierunek X)",
+  "Kaynak düzlem: üçüncü noktayı belirtin (Y yönü)": "Płaszczyzna źródłowa: określ trzeci punkt (kierunek Y)",
+  "Hedef düzlem: birinci noktayı belirtin (x,y,z)": "Płaszczyzna docelowa: określ pierwszy punkt (x,y,z)",
+  "Hedef düzlem: ikinci noktayı belirtin (X yönü)": "Płaszczyzna docelowa: określ drugi punkt (kierunek X)",
+  "Hedef düzlem: üçüncü noktayı belirtin (Y yönü)": "Płaszczyzna docelowa: określ trzeci punkt (kierunek Y)",
+  "DONDUR3B — Eksen olacak çizgiyi ya da polyline'ın düz parçasını seçin": "DONDUR3B — Wybierz linię lub prosty segment polilinii jako oś",
+  "Profil kendini kesiyor: kesişen kenarları düzeltin": "Profil przecina sam siebie: popraw krzyżujące się krawędzie",
+  "SUPUR: burulma açısı sayı olmalı": "SUPUR: kąt skręcenia musi być liczbą",
+  "SUPUR: son ölçek sıfırdan büyük bir sayı olmalı": "SUPUR: skala końcowa musi być liczbą większą od zera",
+  "DONDUR3B ({n} profil{v}) — Eksen başlangıç noktası [Nesne / X / Y: etkin UCS ekseni] <Nesne>": {
+    "one": "DONDUR3B ({n} profil{v}) — Punkt początkowy osi [Object / X / Y: oś bieżącego LUW] <Object>",
+    "few": "DONDUR3B ({n} profile{v}) — Punkt początkowy osi [Object / X / Y: oś bieżącego LUW] <Object>",
+    "many": "DONDUR3B ({n} profili{v}) — Punkt początkowy osi [Object / X / Y: oś bieżącego LUW] <Object>",
+    "other": "DONDUR3B ({n} profilu{v}) — Punkt początkowy osi [Object / X / Y: oś bieżącego LUW] <Object>"
+  },
+  "{n} ACIS yüzü çözülemedi (spline / NURBS)": {
+    "one": "Nie można zdekodować {n} powierzchni ACIS (splajn / NURBS)",
+    "few": "Nie można zdekodować {n} powierzchni ACIS (splajn / NURBS)",
+    "many": "Nie można zdekodować {n} powierzchni ACIS (splajn / NURBS)",
+    "other": "Nie można zdekodować {n} powierzchni ACIS (splajn / NURBS)"
+  },
+  "{n} katı atlandı: ağ verisi okunamıyor": {
+    "one": "Pominięto {n} bryłę: nie można odczytać danych siatki",
+    "few": "Pominięto {n} bryły: nie można odczytać danych siatki",
+    "many": "Pominięto {n} brył: nie można odczytać danych siatki",
+    "other": "Pominięto {n} bryły: nie można odczytać danych siatki"
+  }
+}

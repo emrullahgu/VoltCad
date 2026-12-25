@@ -1,0 +1,25 @@
+{
+  "Uzunluğu belirtin": "길이를 지정하십시오",
+  "Kaynak düzlem: taban noktasını belirtin (x,y,z)": "원본 평면: 기준점 지정(x,y,z)",
+  "Kaynak düzlem: ikinci noktayı belirtin (X yönü)": "원본 평면: 두 번째 점 지정(X 방향)",
+  "Kaynak düzlem: üçüncü noktayı belirtin (Y yönü)": "원본 평면: 세 번째 점 지정(Y 방향)",
+  "Hedef düzlem: birinci noktayı belirtin (x,y,z)": "대상 평면: 첫 번째 점 지정(x,y,z)",
+  "Hedef düzlem: ikinci noktayı belirtin (X yönü)": "대상 평면: 두 번째 점 지정(X 방향)",
+  "Hedef düzlem: üçüncü noktayı belirtin (Y yönü)": "대상 평면: 세 번째 점 지정(Y 방향)",
+  "DONDUR3B — Eksen olacak çizgiyi ya da polyline'ın düz parçasını seçin": "DONDUR3B — 축으로 사용할 선 또는 폴리선의 직선 세그먼트를 선택하십시오",
+  "Profil kendini kesiyor: kesişen kenarları düzeltin": "프로파일이 자체 교차합니다: 교차하는 모서리를 수정하십시오",
+  "SUPUR: burulma açısı sayı olmalı": "SUPUR: 비틀기 각도는 숫자여야 합니다",
+  "SUPUR: son ölçek sıfırdan büyük bir sayı olmalı": "SUPUR: 끝 축척은 0보다 큰 숫자여야 합니다",
+  "DONDUR3B ({n} profil{v}) — Eksen başlangıç noktası [Nesne / X / Y: etkin UCS ekseni] <Nesne>": {
+    "one": "DONDUR3B (프로파일 {n}개{v}) — 축 시작점 [Object / X / Y: 현재 UCS 축] <Object>",
+    "other": "DONDUR3B (프로파일 {n}개{v}) — 축 시작점 [Object / X / Y: 현재 UCS 축] <Object>"
+  },
+  "{n} ACIS yüzü çözülemedi (spline / NURBS)": {
+    "one": "ACIS 면 {n}개를 디코딩할 수 없습니다(스플라인 / NURBS)",
+    "other": "ACIS 면 {n}개를 디코딩할 수 없습니다(스플라인 / NURBS)"
+  },
+  "{n} katı atlandı: ağ verisi okunamıyor": {
+    "one": "솔리드 {n}개를 건너뜀: 메쉬 데이터를 읽을 수 없음",
+    "other": "솔리드 {n}개를 건너뜀: 메쉬 데이터를 읽을 수 없음"
+  }
+}

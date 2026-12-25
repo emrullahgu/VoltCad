@@ -1,0 +1,25 @@
+{
+  "Uzunluğu belirtin": "Especifique o comprimento",
+  "Kaynak düzlem: taban noktasını belirtin (x,y,z)": "Plano de origem: especifique o ponto base (x,y,z)",
+  "Kaynak düzlem: ikinci noktayı belirtin (X yönü)": "Plano de origem: especifique o segundo ponto (direção X)",
+  "Kaynak düzlem: üçüncü noktayı belirtin (Y yönü)": "Plano de origem: especifique o terceiro ponto (direção Y)",
+  "Hedef düzlem: birinci noktayı belirtin (x,y,z)": "Plano de destino: especifique o primeiro ponto (x,y,z)",
+  "Hedef düzlem: ikinci noktayı belirtin (X yönü)": "Plano de destino: especifique o segundo ponto (direção X)",
+  "Hedef düzlem: üçüncü noktayı belirtin (Y yönü)": "Plano de destino: especifique o terceiro ponto (direção Y)",
+  "DONDUR3B — Eksen olacak çizgiyi ya da polyline'ın düz parçasını seçin": "DONDUR3B — Selecione uma linha ou um segmento reto de polilinha como eixo",
+  "Profil kendini kesiyor: kesişen kenarları düzeltin": "O perfil cruza a si mesmo: corrija as arestas que se cruzam",
+  "SUPUR: burulma açısı sayı olmalı": "SUPUR: o ângulo de torção deve ser um número",
+  "SUPUR: son ölçek sıfırdan büyük bir sayı olmalı": "SUPUR: a escala final deve ser um número maior que zero",
+  "DONDUR3B ({n} profil{v}) — Eksen başlangıç noktası [Nesne / X / Y: etkin UCS ekseni] <Nesne>": {
+    "one": "DONDUR3B ({n} perfil{v}) — Ponto inicial do eixo [Object / X / Y: eixo do UCS atual] <Object>",
+    "other": "DONDUR3B ({n} perfis{v}) — Ponto inicial do eixo [Object / X / Y: eixo do UCS atual] <Object>"
+  },
+  "{n} ACIS yüzü çözülemedi (spline / NURBS)": {
+    "one": "Não foi possível decodificar {n} face ACIS (spline / NURBS)",
+    "other": "Não foi possível decodificar {n} faces ACIS (spline / NURBS)"
+  },
+  "{n} katı atlandı: ağ verisi okunamıyor": {
+    "one": "{n} sólido ignorado: dados da malha ilegíveis",
+    "other": "{n} sólidos ignorados: dados da malha ilegíveis"
+  }
+}

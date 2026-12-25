@@ -91,23 +91,24 @@ registerTool('m3dExtrude', (ed) => {
     run(h) {
       if (!(Math.abs(h) > 1e-9)) { o.p0 = null; ed.app.message(t('EXTRUDE: yükseklik sıfır olamaz'), true); tool.ask(); return; }
       const changes = [], warns = new Set();
-      let nf = 0, nm = 0;
+      let nf = 0, nm = 0, np = 0;
       for (const id of ids) {
         const it = doc.items.get(id);
         if (!it) continue;
         const r = extrudeProfile(it.e, h, o);
         if (r.modified) { changes.push({ id, before: structuredClone(it.e), after: r.modified }); nm++; }
         for (const fc of r.faces) changes.push({ id: newId(), before: null, after: fc });
-        nf += r.faces.length;
+        nf += r.faces.length; if (r.faces.length) np++;
         if (r.warning) warns.add(r.warning);
       }
       if (changes.length) doc.commit(`EXTRUDE ${f(h)}`, changes);
       ed.sel.clear(); ed.selectionChanged();
       const u = ed.unitName();
       const msg = o.mode === 'mesh'
-        ? tn('EXTRUDE: {n} profil → {nf} 3DFACE (yan yüz{caps}), h = {h} {u}', ids.length, { nf, caps: o.caps ? t(' + alt/üst kapak') : '', h: f(h), u })
+        ? tn('EXTRUDE: {n} profil → {nf} 3DFACE (yan yüz{caps}), h = {h} {u}', np, { nf, caps: o.caps ? t(' + alt/üst kapak') : '', h: f(h), u })
         : tn('EXTRUDE: {n} profilin 3B kalınlığı = {h} {u}{caps}', nm, { h: f(h), u, caps: nf ? t(' + {nf} kapak 3DFACE', { nf }) : '' });
-      ed.finishTool(warns.size ? t('{msg} — Uyarı: {warnings}', { msg, warnings: [...warns].join('; ') }) : msg);
+      const full = warns.size ? t('{msg} — Uyarı: {warnings}', { msg, warnings: [...warns].join('; ') }) : msg;
+      if (changes.length) ed.finishTool(full); else { ed.finishTool(); ed.app.message(full, true); }
     },
     preview(ctx, r, c) {
       if (!o.p0) return;

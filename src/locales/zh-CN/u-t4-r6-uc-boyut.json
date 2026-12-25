@@ -1,0 +1,25 @@
+{
+  "Uzunluğu belirtin": "指定长度",
+  "Kaynak düzlem: taban noktasını belirtin (x,y,z)": "源平面：指定基点（x,y,z）",
+  "Kaynak düzlem: ikinci noktayı belirtin (X yönü)": "源平面：指定第二点（X 方向）",
+  "Kaynak düzlem: üçüncü noktayı belirtin (Y yönü)": "源平面：指定第三点（Y 方向）",
+  "Hedef düzlem: birinci noktayı belirtin (x,y,z)": "目标平面：指定第一点（x,y,z）",
+  "Hedef düzlem: ikinci noktayı belirtin (X yönü)": "目标平面：指定第二点（X 方向）",
+  "Hedef düzlem: üçüncü noktayı belirtin (Y yönü)": "目标平面：指定第三点（Y 方向）",
+  "DONDUR3B — Eksen olacak çizgiyi ya da polyline'ın düz parçasını seçin": "DONDUR3B — 选择直线或多段线的直线段作为轴",
+  "Profil kendini kesiyor: kesişen kenarları düzeltin": "轮廓自相交：请修正相交的边",
+  "SUPUR: burulma açısı sayı olmalı": "SUPUR：扭曲角度必须是数字",
+  "SUPUR: son ölçek sıfırdan büyük bir sayı olmalı": "SUPUR：末端比例必须是大于零的数字",
+  "DONDUR3B ({n} profil{v}) — Eksen başlangıç noktası [Nesne / X / Y: etkin UCS ekseni] <Nesne>": {
+    "one": "DONDUR3B（{n} 个轮廓{v}）— 轴起点 [Object / X / Y：当前 UCS 轴] <Object>",
+    "other": "DONDUR3B（{n} 个轮廓{v}）— 轴起点 [Object / X / Y：当前 UCS 轴] <Object>"
+  },
+  "{n} ACIS yüzü çözülemedi (spline / NURBS)": {
+    "one": "{n} 个 ACIS 面无法解码（样条 / NURBS）",
+    "other": "{n} 个 ACIS 面无法解码（样条 / NURBS）"
+  },
+  "{n} katı atlandı: ağ verisi okunamıyor": {
+    "one": "已跳过 {n} 个实体：无法读取网格数据",
+    "other": "已跳过 {n} 个实体：无法读取网格数据"
+  }
+}

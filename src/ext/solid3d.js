@@ -28,6 +28,8 @@ import { t, tn, numLocale, parseNum } from '../i18n.js';
 import { brepState, hasBrep, dropBrep, countBrep } from '../brep/entity.js'; // brep-solid-model
 import { runSolidJob, cancelled, isAborted, checkedResult } from '../solidjob.js';
 import { promptTool, prompt } from '../prompt.js';
+import { pickType } from '../commands/util.js';
+import { ocsSign } from '../model3d.js';
 import { exactProps, measureExact, inertiaSummary } from '../brep/massprop.js'; // brep-solid-model
 import { xf3Mesh } from '../kernel3d/solids.js';
 import { isAcisSolid, isSolidLike, solidOf, acisNote, acisProps } from '../acis/solid.js'; // 3DSOLID / BODY katı işlemlerinde
@@ -37,7 +39,7 @@ const clone = (o) => structuredClone(o);
 const TAU = Math.PI * 2;
 if (!TYPE_TR.VSOLID) TYPE_TR.VSOLID = t('Katı (VSOLID)');
 export const VSOLID_XKEY = '_vsolid';
-const f3 = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d });
+const f3 = (v, d = 3) => (+(+v).toFixed(d) || 0).toLocaleString(numLocale(), { maximumFractionDigits: d });
 const num = (s) => { const v = parseNum(s); return Number.isFinite(v) ? v : null; };
 
 // ---------------------------------------------------------------- sistem değişkenleri
@@ -102,7 +104,7 @@ export const solidView3dProvider = {
     if (e?.type !== VSOLID) return false;
     if (!isSolid(e)) return true;
     let m;
-    try { m = solidWorldMesh(e, api.m && !isIdent(api.m) ? api.m : null, api.zOff || 0); } catch { return true; }
+    try { m = solidWorldMesh(e, api.m && !isIdent(api.m) ? api.m : null, api.zOff || 0); } catch { if (api.stats) api.stats.badSolids = (api.stats.badSolids || 0) + 1; return true; }
     // blok içinde Z ölçeği INSERT'in zScale'idir (e._zs: üst blokların birikmişi), XY ölçeği değil; eksi ise üçgen yönü döner
     const bm = api.m || [1, 0, 0, 1], zk = (e._zs ?? 1) / (Math.sqrt(Math.abs(bm[0] * bm[3] - bm[1] * bm[2])) || 1), z0 = api.zOff || 0;
     if (Math.abs(zk - 1) > 1e-12) m = xf3Mesh(m, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, zk, z0 - zk * z0]);
@@ -462,7 +464,8 @@ export function solidMassProps(doc, ids, { live = null, needOcct = null } = {}) 
       parts.push(title + a.text);
       continue;
     }
-    const i = solidInfo(e);
+    let i;
+    try { i = solidInfo(e); } catch (err) { parts.push(title + t('{type}: özellikler hesaplanamadı — {message}', { type: e.type, message: err?.message || err })); continue; }
     if (!i.closed || !(i.volume > 0 && Number.isFinite(i.volume))) {
       parts.push(title + t('Yüzey alanı: {area}', { area: f3(i.area, 6) }) + '\n'
         + (i.closed ? t('Katı hacmi geçersiz') : t('Katı su geçirmez değil (açık yüzey); işlem yapılamadı')));
@@ -613,27 +616,51 @@ registerTool('solidExtrude', (ed) => {
   return tq;
 }, { needsSel: true });
 
-// DONDUR3B: seçili profiller → eksen başlangıç/bitiş noktası (X / Y: dünya ekseni) → açı (Enter: 360)
+/** Nesneden dönme ekseni: çizgi ya da polyline'ın p'ye en yakın düz parçası; yön p'ye yakın uçtan uzak uca. [p0, p1] | null */
+export function axisOf(e, p, tol = Infinity) {
+  let best = null, bd = Infinity;
+  const add = (a, b) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+    if (!(L > 0)) return;
+    const k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)), d = Math.hypot(a[0] + k * dx - p[0], a[1] + k * dy - p[1]);
+    if (d < bd) { bd = d; best = k <= 0.5 ? [a, b] : [b, a]; }
+  };
+  if (e?.type === 'LINE') add([e.startPoint.x, e.startPoint.y], [e.endPoint.x, e.endPoint.y]);
+  else if (e?.type === 'LWPOLYLINE') {
+    const s = ocsSign(e), V = e.vertices || [], n = V.length;
+    for (let i = 0; i < (e.flag & 1 ? n : n - 1); i++) { const a = V[i], b = V[(i + 1) % n]; if (!a.bulge) add([a.x * s, a.y], [b.x * s, b.y]); }
+  }
+  return bd <= tol ? best : null; // yay parçasına tıklanmışsa eksen yok
+}
+// DONDUR3B: seçili profiller → eksen başlangıç/bitiş noktası (X / Y: etkin UCS ekseni; Nesne: çizgi) → açı (Enter: 360)
 registerTool('solidRevolve', (ed) => {
   const doc = ed.doc;
   const ids = [...ed.sel].filter((id) => isSolidProfile(doc.items.get(id)?.e));
+  const skipped = ed.sel.size - ids.length;
   if (!ids.length) {
     queueMicrotask(() => { ed.finishTool(); ed.app.message(t('DONDUR3B: kapalı polyline, daire, elips ya da bölge (REGION) seçilmedi'), true); });
     return { prompt: 'DONDUR3B' };
   }
-  const o = { p0: null, p1: null, busy: false };
+  const o = { p0: null, p1: null, busy: false, object: false };
+  const askObject = () => { o.object = true; ed.setPrompt(t('DONDUR3B — Eksen olacak çizgiyi ya da polyline\'ın düz parçasını seçin')); };
   const tq = {
-    prompt: tn('DONDUR3B ({n} profil) — Eksen başlangıç noktası [X / Y: dünya ekseni]', ids.length),
+    prompt: tn('DONDUR3B ({n} profil{v}) — Eksen başlangıç noktası [Nesne / X / Y: etkin UCS ekseni] <Nesne>', ids.length, { v: skipped ? t(', {skipped} uygun olmayan atlandı', { skipped }) : '' }),
     base: () => (o.p1 ? null : o.p0),
     onValue(s) {
       if (o.busy) return false;
       const u = s.trim().toLocaleUpperCase('tr-TR');
-      if (!o.p0 && (u === 'X' || u === 'Y')) { o.p0 = [0, 0]; o.p1 = u === 'X' ? [1, 0] : [0, 1]; tq.askAngle(); return true; }
+      if (!o.p0 && (u === 'X' || u === 'Y')) { o.object = false; o.p0 = ed.toW([0, 0]); const d = ed.rotU(u === 'X' ? [1, 0] : [0, 1]); o.p1 = [o.p0[0] + d[0], o.p0[1] + d[1]]; tq.askAngle(); return true; }
+      if (!o.p0 && !o.object && ['N', 'NESNE', 'O', 'OBJECT', '_O', '_OBJECT'].includes(u)) { askObject(); return true; }
       if (o.p1) { const v = num(s); if (v == null) return false; tq.run(v); return true; }
       return false;
     },
     onPoint(p) {
       if (o.busy) return;
+      if (o.object && !o.p1) {
+        const a = axisOf(doc.items.get(pickType(ed, p, ['LINE', 'LWPOLYLINE']))?.e, p, ed.tol(8));
+        if (!a) { ed.app.message(t('Burada uygun nesne yok'), true); return; }
+        [o.p0, o.p1] = a; tq.askAngle(); return;
+      }
       if (!o.p0) { o.p0 = [p[0], p[1]]; ed.setPrompt(t('DONDUR3B — Eksen bitiş noktası')); return; }
       if (!o.p1) {
         if (!(Math.hypot(p[0] - o.p0[0], p[1] - o.p0[1]) > 0)) { ed.app.message(t('DONDUR3B: eksenin iki noktası aynı olamaz'), true); return; }
@@ -641,7 +668,7 @@ registerTool('solidRevolve', (ed) => {
       }
     },
     askAngle() { ed.setPrompt(t('DONDUR3B — Dönme açısı (derece, sağ el kuralı) <360>')); },
-    finish() { if (o.p1 && !o.busy) tq.run(360); else if (!o.busy) ed.finishTool(t('DONDUR3B iptal edildi')); },
+    finish() { if (o.p1 && !o.busy) tq.run(360); else if (!o.p0 && !o.object && !o.busy) askObject(); else if (!o.busy) ed.finishTool(t('DONDUR3B iptal edildi')); },
     run(deg) {
       o.busy = true;
       runSolidJob(ed, tq, 'DONDUR3B', (signal) => revolveCommand(doc, ids, o.p0, o.p1, deg, { signal }), report);

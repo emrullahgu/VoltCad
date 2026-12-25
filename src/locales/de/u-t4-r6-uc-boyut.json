@@ -1,0 +1,25 @@
+{
+  "Uzunluğu belirtin": "Länge angeben",
+  "Kaynak düzlem: taban noktasını belirtin (x,y,z)": "Quellebene: Basispunkt angeben (x,y,z)",
+  "Kaynak düzlem: ikinci noktayı belirtin (X yönü)": "Quellebene: zweiten Punkt angeben (X-Richtung)",
+  "Kaynak düzlem: üçüncü noktayı belirtin (Y yönü)": "Quellebene: dritten Punkt angeben (Y-Richtung)",
+  "Hedef düzlem: birinci noktayı belirtin (x,y,z)": "Zielebene: ersten Punkt angeben (x,y,z)",
+  "Hedef düzlem: ikinci noktayı belirtin (X yönü)": "Zielebene: zweiten Punkt angeben (X-Richtung)",
+  "Hedef düzlem: üçüncü noktayı belirtin (Y yönü)": "Zielebene: dritten Punkt angeben (Y-Richtung)",
+  "DONDUR3B — Eksen olacak çizgiyi ya da polyline'ın düz parçasını seçin": "DONDUR3B – Linie oder gerades Polyliniensegment als Achse wählen",
+  "Profil kendini kesiyor: kesişen kenarları düzeltin": "Das Profil schneidet sich selbst: sich kreuzende Kanten korrigieren",
+  "SUPUR: burulma açısı sayı olmalı": "SUPUR: Der Verdrehungswinkel muss eine Zahl sein",
+  "SUPUR: son ölçek sıfırdan büyük bir sayı olmalı": "SUPUR: Die Endskalierung muss eine Zahl größer als null sein",
+  "DONDUR3B ({n} profil{v}) — Eksen başlangıç noktası [Nesne / X / Y: etkin UCS ekseni] <Nesne>": {
+    "one": "DONDUR3B ({n} Profil{v}) – Startpunkt der Achse [Object / X / Y: Achse des aktuellen BKS] <Object>",
+    "other": "DONDUR3B ({n} Profile{v}) – Startpunkt der Achse [Object / X / Y: Achse des aktuellen BKS] <Object>"
+  },
+  "{n} ACIS yüzü çözülemedi (spline / NURBS)": {
+    "one": "{n} ACIS-Fläche konnte nicht dekodiert werden (Spline / NURBS)",
+    "other": "{n} ACIS-Flächen konnten nicht dekodiert werden (Spline / NURBS)"
+  },
+  "{n} katı atlandı: ağ verisi okunamıyor": {
+    "one": "{n} Volumenkörper übersprungen: Netzdaten nicht lesbar",
+    "other": "{n} Volumenkörper übersprungen: Netzdaten nicht lesbar"
+  }
+}

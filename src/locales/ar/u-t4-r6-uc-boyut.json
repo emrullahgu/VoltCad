@@ -1,0 +1,37 @@
+{
+  "Uzunluğu belirtin": "حدد الطول",
+  "Kaynak düzlem: taban noktasını belirtin (x,y,z)": "المستوى المصدر: حدد نقطة الأساس (x,y,z)",
+  "Kaynak düzlem: ikinci noktayı belirtin (X yönü)": "المستوى المصدر: حدد النقطة الثانية (اتجاه X)",
+  "Kaynak düzlem: üçüncü noktayı belirtin (Y yönü)": "المستوى المصدر: حدد النقطة الثالثة (اتجاه Y)",
+  "Hedef düzlem: birinci noktayı belirtin (x,y,z)": "المستوى الهدف: حدد النقطة الأولى (x,y,z)",
+  "Hedef düzlem: ikinci noktayı belirtin (X yönü)": "المستوى الهدف: حدد النقطة الثانية (اتجاه X)",
+  "Hedef düzlem: üçüncü noktayı belirtin (Y yönü)": "المستوى الهدف: حدد النقطة الثالثة (اتجاه Y)",
+  "DONDUR3B — Eksen olacak çizgiyi ya da polyline'ın düz parçasını seçin": "DONDUR3B — حدد خطًا أو جزءًا مستقيمًا من خط متعدد ليكون المحور",
+  "Profil kendini kesiyor: kesişen kenarları düzeltin": "المقطع يتقاطع مع نفسه: صحّح الحواف المتقاطعة",
+  "SUPUR: burulma açısı sayı olmalı": "SUPUR: يجب أن تكون زاوية الالتواء رقمًا",
+  "SUPUR: son ölçek sıfırdan büyük bir sayı olmalı": "SUPUR: يجب أن يكون مقياس النهاية رقمًا أكبر من صفر",
+  "DONDUR3B ({n} profil{v}) — Eksen başlangıç noktası [Nesne / X / Y: etkin UCS ekseni] <Nesne>": {
+    "zero": "DONDUR3B (لا مقاطع: {n}{v}) — نقطة بداية المحور [Object / X / Y: محور UCS الحالي] <Object>",
+    "one": "DONDUR3B (مقطع واحد: {n}{v}) — نقطة بداية المحور [Object / X / Y: محور UCS الحالي] <Object>",
+    "two": "DONDUR3B (مقطعان: {n}{v}) — نقطة بداية المحور [Object / X / Y: محور UCS الحالي] <Object>",
+    "few": "DONDUR3B ({n} مقاطع{v}) — نقطة بداية المحور [Object / X / Y: محور UCS الحالي] <Object>",
+    "many": "DONDUR3B ({n} مقطعًا{v}) — نقطة بداية المحور [Object / X / Y: محور UCS الحالي] <Object>",
+    "other": "DONDUR3B ({n} مقطع{v}) — نقطة بداية المحور [Object / X / Y: محور UCS الحالي] <Object>"
+  },
+  "{n} ACIS yüzü çözülemedi (spline / NURBS)": {
+    "zero": "عدد أوجه ACIS التي تعذّر فك ترميزها {n} (spline / NURBS)",
+    "one": "تعذّر فك ترميز وجه ACIS واحد ({n}) (spline / NURBS)",
+    "two": "تعذّر فك ترميز وجهين من أوجه ACIS ({n}) (spline / NURBS)",
+    "few": "تعذّر فك ترميز {n} أوجه من أوجه ACIS (spline / NURBS)",
+    "many": "تعذّر فك ترميز {n} وجهًا من أوجه ACIS (spline / NURBS)",
+    "other": "تعذّر فك ترميز {n} وجه من أوجه ACIS (spline / NURBS)"
+  },
+  "{n} katı atlandı: ağ verisi okunamıyor": {
+    "zero": "عدد المجسمات المتخطاة {n}: تعذّرت قراءة بيانات الشبكة",
+    "one": "تم تخطي مجسم واحد ({n}): تعذّرت قراءة بيانات الشبكة",
+    "two": "تم تخطي مجسمين ({n}): تعذّرت قراءة بيانات الشبكة",
+    "few": "تم تخطي {n} مجسمات: تعذّرت قراءة بيانات الشبكة",
+    "many": "تم تخطي {n} مجسمًا: تعذّرت قراءة بيانات الشبكة",
+    "other": "تم تخطي {n} مجسم: تعذّرت قراءة بيانات الشبكة"
+  }
+}

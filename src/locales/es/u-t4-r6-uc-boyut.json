@@ -1,0 +1,25 @@
+{
+  "Uzunluğu belirtin": "Precise la longitud",
+  "Kaynak düzlem: taban noktasını belirtin (x,y,z)": "Plano de origen: precise el punto base (x,y,z)",
+  "Kaynak düzlem: ikinci noktayı belirtin (X yönü)": "Plano de origen: precise el segundo punto (dirección X)",
+  "Kaynak düzlem: üçüncü noktayı belirtin (Y yönü)": "Plano de origen: precise el tercer punto (dirección Y)",
+  "Hedef düzlem: birinci noktayı belirtin (x,y,z)": "Plano de destino: precise el primer punto (x,y,z)",
+  "Hedef düzlem: ikinci noktayı belirtin (X yönü)": "Plano de destino: precise el segundo punto (dirección X)",
+  "Hedef düzlem: üçüncü noktayı belirtin (Y yönü)": "Plano de destino: precise el tercer punto (dirección Y)",
+  "DONDUR3B — Eksen olacak çizgiyi ya da polyline'ın düz parçasını seçin": "DONDUR3B — Designe una línea o un segmento recto de polilínea como eje",
+  "Profil kendini kesiyor: kesişen kenarları düzeltin": "El perfil se corta a sí mismo: corrija las aristas que se cruzan",
+  "SUPUR: burulma açısı sayı olmalı": "SUPUR: el ángulo de torsión debe ser un número",
+  "SUPUR: son ölçek sıfırdan büyük bir sayı olmalı": "SUPUR: la escala final debe ser un número mayor que cero",
+  "DONDUR3B ({n} profil{v}) — Eksen başlangıç noktası [Nesne / X / Y: etkin UCS ekseni] <Nesne>": {
+    "one": "DONDUR3B ({n} perfil{v}) — Punto inicial del eje [Object / X / Y: eje del SCP actual] <Object>",
+    "other": "DONDUR3B ({n} perfiles{v}) — Punto inicial del eje [Object / X / Y: eje del SCP actual] <Object>"
+  },
+  "{n} ACIS yüzü çözülemedi (spline / NURBS)": {
+    "one": "No se pudo decodificar {n} cara ACIS (spline / NURBS)",
+    "other": "No se pudieron decodificar {n} caras ACIS (spline / NURBS)"
+  },
+  "{n} katı atlandı: ağ verisi okunamıyor": {
+    "one": "{n} sólido omitido: no se pueden leer sus datos de malla",
+    "other": "{n} sólidos omitidos: no se pueden leer sus datos de malla"
+  }
+}
