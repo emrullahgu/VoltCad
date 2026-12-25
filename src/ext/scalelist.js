@@ -11,6 +11,8 @@ import { enterRuns } from '../ui/dialogs.js';
 
 /** Yazıda gösterilen sayı: fmtNum hep virgül yazar, burada arayüz dilinin ayırıcısı */
 const showNum = (v) => fmtNum(v).replace(',', decimalSep());
+/** Ekranda ölçek adı: orandan türetilmiş ad (1:33,333) arayüz dilinin ayırıcısıyla. Saklanan ad değişmez (CANNOSCALE ve nesneler adla başvurur) */
+const showName = (s) => { const d = defaultName(s); return s.name === d || s.name === d.replace(/,/g, '.') ? d.replace(/,/g, decimalSep()) : s.name; };
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
 /** Girdi alanı değeri: parseNum'un okuduğu biçim (arayüz dilinin ondalık ayırıcısı, gruplamasız, tam duyarlık) */
 export const fmtInput = (v) => String(v).replace('.', decimalSep());
@@ -56,7 +58,7 @@ export function scaleListDialog(H = getHost()) {
       if (!(paper > 0 && drawing > 0 && Number.isFinite(paper) && Number.isFinite(drawing) && paper < 1e9 && drawing < 1e9)) return null;
       return { paper, drawing, name: nameIn.value.trim().slice(0, 64) || defaultName({ paper, drawing }).replace(/,/g, decimalSep()) };
     };
-    const dupOf = (r, except) => list.findIndex((s, i) => i !== except && s.name.toLocaleUpperCase('tr') === r.name.toLocaleUpperCase('tr'));
+    const dupOf = (r, except) => list.findIndex((s, i) => i !== except && [s.name, showName(s)].some((n) => n.toLocaleUpperCase('tr') === r.name.toLocaleUpperCase('tr')));
     const updForm = () => {
       const r = readForm();
       if (!r) { msg.textContent = t('Kâğıt ve çizim birimi pozitif sayı olmalı (ör. 1 = 50 → 1:50; 2 = 1 → 2:1).'); return; }
@@ -64,11 +66,11 @@ export function scaleListDialog(H = getHost()) {
       msg.textContent = t('{name}: {paper} kâğıt mm = {drawing} çizim mm → {N}{v}', { name: r.name, paper: showNum(r.paper), drawing: showNum(r.drawing), N: formatN(N).replace(',', decimalSep()), v: N < 1 ? t(' (büyütme)') : '' });
     };
     const render = () => {
-      box.replaceChildren(...list.map((s, i) => h('option', { value: String(i), selected: i === sel }, `${s.name}   (${showNum(s.paper)} = ${showNum(s.drawing)})`)));
+      box.replaceChildren(...list.map((s, i) => h('option', { value: String(i), selected: i === sel }, `${showName(s)}   (${showNum(s.paper)} = ${showNum(s.drawing)})`)));
       const s = list[sel];
-      info.textContent = s ? t('Seçili: {name} — {paper} kâğıt birimi = {drawing} çizim birimi · {s}', { name: s.name, paper: showNum(s.paper), drawing: showNum(s.drawing), s: formatN(scaleN(s)).replace(',', decimalSep()) }) : '';
+      info.textContent = s ? t('Seçili: {name} — {paper} kâğıt birimi = {drawing} çizim birimi · {s}', { name: showName(s), paper: showNum(s.paper), drawing: showNum(s.drawing), s: formatN(scaleN(s)).replace(',', decimalSep()) }) : '';
     };
-    const load = () => { const s = list[sel]; if (!s) return; nameIn.value = s.name; paperIn.value = fmtInput(s.paper); drawIn.value = fmtInput(s.drawing); updForm(); };
+    const load = () => { const s = list[sel]; if (!s) return; nameIn.value = showName(s); paperIn.value = fmtInput(s.paper); drawIn.value = fmtInput(s.drawing); updForm(); };
     box.addEventListener('change', () => { sel = +box.value; render(); load(); });
     [nameIn, paperIn, drawIn].forEach((el) => el.addEventListener('input', updForm));
     const add = () => {
@@ -80,6 +82,7 @@ export function scaleListDialog(H = getHost()) {
     const update = () => {
       const r = readForm(); if (!r || !list[sel]) { updForm(); return; }
       if (dupOf(r, sel) >= 0) { msg.textContent = t('"{name}" adlı başka bir ölçek var.', { name: r.name }); return; }
+      if (r.name === showName(list[sel])) r.name = list[sel].name; // ada dokunulmadı
       list[sel] = { ...r, from: list[sel].from }; render(); updForm();
     };
     const del = () => { if (list.length <= 1) { msg.textContent = t('Listede en az bir ölçek kalmalı.'); return; } list.splice(sel, 1); sel = Math.min(sel, list.length - 1); render(); load(); };
@@ -120,13 +123,13 @@ export function scalePicker(H, { N = null, fit = false, onChange = null } = {}) 
   const fill = (curN) => {
     const opts = [];
     if (fit) opts.push(h('option', { value: 'fit' }, t('Kâğıda sığdır')));
-    list.forEach((s, i) => opts.push(h('option', { value: String(i) }, s.name)));
+    list.forEach((s, i) => opts.push(h('option', { value: String(i) }, showName(s))));
     opts.push(h('option', { value: 'custom' }, t('Özel…')));
     sel.replaceChildren(...opts);
     if (curN == null) { sel.value = fit ? 'fit' : '0'; return; }
     const i = list.findIndex((s) => Math.abs(scaleN(s) - curN) <= 1e-6 * Math.max(1, curN));
     if (i >= 0) sel.value = String(i);
-    else { sel.value = 'custom'; custom.value = formatN(curN); }
+    else { sel.value = 'custom'; custom.value = formatN(curN).replace(',', decimalSep()); }
   };
   const sync = () => { const c = sel.value === 'custom'; custom.style.display = c ? '' : 'none'; addBtn.style.display = c ? '' : 'none'; };
   fill(N); sync();
@@ -143,7 +146,7 @@ export function scalePicker(H, { N = null, fit = false, onChange = null } = {}) 
     const rec = addScale(doc, r.entry);
     list.splice(0, list.length, ...scaleListOf(doc));
     fill(scaleN(rec)); sync();
-    say(t('{name} ölçek listesine eklendi', { name: rec.name }));
+    say(t('{name} ölçek listesine eklendi', { name: showName(rec) }));
     onChange?.();
   });
   return { el: h('span', { style: 'display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap' }, sel, custom, addBtn), read, setN: (n) => { fill(n); sync(); } };
