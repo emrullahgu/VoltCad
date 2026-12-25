@@ -267,6 +267,7 @@ const guarded = (fn) => async (...a) => { try { await fn(...a); } catch (e) { re
 /** Aynı anda tek kayıt: ikinci BULUTKAYDET, süren kaydın sürümünü "çakışma" sanmasın */
 let saving = false;
 const exclusive = (fn) => async (...a) => {
+  if (registry.saveBlocked?.()) return; // inceleme modu
   if (saving) { toast(t('Buluta kayıt sürüyor; bitmesini bekleyin.')); return; }
   saving = true;
   try { return await fn(...a); } finally { saving = false; }

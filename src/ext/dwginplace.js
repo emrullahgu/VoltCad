@@ -150,7 +150,7 @@ let saving = false;
  * Aynı anda tek kayıt çalışır. Hata olursa bildirilir ve çizim "kaydedilmemiş" kalır.
  * @returns {Promise<boolean>} true: kayıt işlendi / vazgeçildi; false: çağıran DXF 2004 yazmalı
  */
-export const saveBackDwg = (opts = {}) => holdTabs(runSaveBack(opts), { hard: true }); // Ü5.9: kayıt sürerken sekme değişmez
+export const saveBackDwg = (opts = {}) => registry.saveBlocked?.() ? Promise.resolve(true) : holdTabs(runSaveBack(opts), { hard: true }); // Ü5.9: kayıt sürerken sekme değişmez; inceleme modunda yazılmaz (true: işlendi, DXF yazıcısına düşülmez)
 async function runSaveBack(opts) {
   const H = getHost(); if (!H) return true;
   if (saving) { H.toast(t('Önceki DWG kaydı sürüyor; bitince yeniden kaydedin'), true); return true; }

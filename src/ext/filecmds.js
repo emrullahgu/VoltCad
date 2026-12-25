@@ -151,6 +151,11 @@ registerInit((host) => {
   host.app.saveAsScript = saveAsScript;
   const D = desktop();
   D?.onExternalChange?.(async (ev) => {
+    if (ev?.kind === 'discard-close') { // "Kaydetmeden çık": vazgeçilen çizimin kurtarma kaydı silinir, pencere kapanır (gecikirse ana süreç kapatır)
+      try { await registry.fileTabs?.discardActive(); } catch (err) { console.warn('Kurtarma kaydı silinemedi', err); }
+      await D.call('savesafe', 'closeWindow').catch(() => {});
+      return;
+    }
     if (ev?.kind !== 'save-close') return;
     const dlg = document.getElementById('dlg');
     if (dlg?.open) { msg(t('Açık pencereyi kapatıp yeniden deneyin; çizim kaydedilmedi.'), true); return; }

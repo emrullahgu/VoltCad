@@ -636,6 +636,12 @@ export class Editor {
   rotU(v) { const c = this.ucs; if (!c) return v; const ca = Math.cos(c.a), sa = Math.sin(c.a); return [v[0] * ca - v[1] * sa, v[0] * sa + v[1] * ca]; }
   setUcs(u) { this.ucs = u && (Math.abs(u.a) > 1e-12 || Math.hypot(u.o[0], u.o[1]) > 1e-12) ? u : null; this.r.ucs = this.ucs; this.ucsOf.set(this.doc, this.ucs); this.r.cacheView = null; this.app.onUcs?.(this.ucs); this.r.requestOverlay?.(); this.r.request(); }
 
+  /** Kullanıcının UCS seçimi (UCS komutu). Model UCS'si yalnız .vcad'de saklanır: değişirse o çizim kaydedilmemiş sayılır (açılış ve sekme geçişi setUcs kullanır) */
+  pickUcs(u) {
+    const was = this.ucsPrev = this.ucs; this.setUcs(u);
+    if (!this.app.inLayout && this.app.doc && /\.vcad$/i.test(this.app.fileName || '') && JSON.stringify(was || null) !== JSON.stringify(this.ucs || null)) this.app.doc.dirty = true;
+  }
+
   /** r6: alan değişti (Model ↔ pafta): o alanın kendi UCS'si etkinleşir (AutoCAD) */
   restoreUcs() { this.ucsPrev = null; this.setUcs(this.ucsOf.get(this.doc) || null); }
   /** r6: dosyaya yazılan UCS her zaman model alanınınkidir (paftadayken de) */
@@ -1787,11 +1793,11 @@ const TOOLS = {
       base: () => t.pts[0],
       onValue(s) {
         const v = s.trim();
-        if (/^[DdWw]$/.test(v)) { ed.ucsPrev = ed.ucs; ed.setUcs(null); ed.finishTool(i18n.t('UCS: Dünya')); return true; }
-        if (/^[ÖöPp]$/.test(v)) { const pr = ed.ucsPrev ?? null; ed.ucsPrev = ed.ucs; ed.setUcs(pr); ed.finishTool(i18n.t('UCS: önceki')); return true; }
+        if (/^[DdWw]$/.test(v)) { ed.pickUcs(null); ed.finishTool(i18n.t('UCS: Dünya')); return true; }
+        if (/^[ÖöPp]$/.test(v)) { const pr = ed.ucsPrev ?? null; ed.pickUcs(pr); ed.finishTool(i18n.t('UCS: önceki')); return true; }
         if (/^[Nn]$/.test(v)) { t.obj = true; ed.setPrompt(i18n.t('UCS — Hizalanacak çizgi/polyline kenarı seçin')); return true; }
         let m;
-        if ((m = v.match(/^[Zz]\s*(.*\d.*)$/)) && Number.isFinite(m.deg = uAngleIn(ed, m[1], 'rot'))) { const d = m.deg * Math.PI / 180; const c = ed.ucs || { o: [0, 0], a: 0 }; ed.ucsPrev = ed.ucs; ed.setUcs({ o: c.o, a: c.a + d }); ed.finishTool(unDeg(`UCS: Z ${uR(ed, m.deg)}°`)); return true; }
+        if ((m = v.match(/^[Zz]\s*(.*\d.*)$/)) && Number.isFinite(m.deg = uAngleIn(ed, m[1], 'rot'))) { const d = m.deg * Math.PI / 180; const c = ed.ucs || { o: [0, 0], a: 0 }; ed.pickUcs({ o: c.o, a: c.a + d }); ed.finishTool(unDeg(`UCS: Z ${uR(ed, m.deg)}°`)); return true; }
         return false;
       },
       onPoint(p) {
@@ -1804,16 +1810,16 @@ const TOOLS = {
           else { const M = ocsMatrix(e), v = e.vertices.map((q) => { const [x, y] = ocsApply(M, [q.x, q.y]); return { x, y }; }); let bi = 0, bd = Infinity; for (let i = 0; i + 1 < v.length + ((e.flag & 1) ? 1 : 0); i++) { const a = v[i], b = v[(i + 1) % v.length]; const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy; const u = L ? Math.max(0, Math.min(1, ((p[0] - a.x) * dx + (p[1] - a.y) * dy) / L)) : 0; const d = Math.hypot(a.x + dx * u - p[0], a.y + dy * u - p[1]); if (d < bd) { bd = d; bi = i; } } A = [v[bi].x, v[bi].y]; B = [v[(bi + 1) % v.length].x, v[(bi + 1) % v.length].y]; }
           // seçilen noktaya yakın uç orijin olur
           if (Math.hypot(p[0] - B[0], p[1] - B[1]) < Math.hypot(p[0] - A[0], p[1] - A[1])) [A, B] = [B, A];
-          ed.ucsPrev = ed.ucs; ed.setUcs({ o: A, a: Math.atan2(B[1] - A[1], B[0] - A[0]) });
+          ed.pickUcs({ o: A, a: Math.atan2(B[1] - A[1], B[0] - A[0]) });
           ed.finishTool(i18n.t('UCS: nesneye hizalandı ({deg}°)', { deg: fmt(Math.atan2(B[1] - A[1], B[0] - A[0]) * 180 / Math.PI) })); return;
         }
         if (!t.pts.length) { t.pts.push(p); ed.setPrompt(i18n.t('UCS — X ekseni üzerinde bir nokta (Enter: yalnız orijini taşı)')); return; }
         const o = t.pts[0];
         if (Math.hypot(p[0] - o[0], p[1] - o[1]) < 1e-12) return;
-        ed.ucsPrev = ed.ucs; ed.setUcs({ o, a: Math.atan2(p[1] - o[1], p[0] - o[0]) });
+        ed.pickUcs({ o, a: Math.atan2(p[1] - o[1], p[0] - o[0]) });
         ed.finishTool(i18n.t('UCS: orijin {x},{y}, X açısı {deg}°', { x: uL(ed, o[0]), y: uL(ed, o[1]), deg: fmt(Math.atan2(p[1] - o[1], p[0] - o[0]) * 180 / Math.PI) }));
       },
-      finish() { if (t.pts.length) { const c = ed.ucs || { a: 0 }; ed.ucsPrev = ed.ucs; ed.setUcs({ o: t.pts[0], a: c.a }); ed.finishTool(i18n.t('UCS: orijin taşındı')); } else ed.finishTool(); },
+      finish() { if (t.pts.length) { const c = ed.ucs || { a: 0 }; ed.pickUcs({ o: t.pts[0], a: c.a }); ed.finishTool(i18n.t('UCS: orijin taşındı')); } else ed.finishTool(); },
       preview(ctx, r, c) { if (t.pts.length) linePath(ctx, r, [t.pts[0], c]); },
     };
     return t;

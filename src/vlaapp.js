@@ -18,6 +18,7 @@ import { itemShapes, extIntersectionsAll, onShape } from './snaps.js';
 import { t } from './i18n.js';
 import { vlaMore } from './vlamore.js';
 import { dimMeasure } from './lispdim.js';
+import { pickCurrent } from './props/current.js';
 
 const TRUE = sym(':VLAX-TRUE'), FALSE = sym(':VLAX-FALSE');
 const vb = (v) => (v ? TRUE : FALSE), fail = (m) => { throw new LispError(m); };
@@ -148,7 +149,7 @@ export function installVlaApp(lisp, host, base) {
   };
   const putX = (o, name, v) => {
     const k = kindOf(o), n = name.toUpperCase();
-    if (k === 'DOC' && n === 'ACTIVELAYER') { const l = val(v); if (!(l instanceof VlaObject) || !String(l.id).startsWith('T|LAYER|')) fail(t('dize bekleniyordu: {x}', { x: show(l) })); if (layer(l).frozen) fail(t('Donuk katman geçerli yapılamaz: {name}', { name: layer(l).name })); host.editor.currentLayer = layer(l).name; return null; }
+    if (k === 'DOC' && n === 'ACTIVELAYER') { const l = val(v); if (!(l instanceof VlaObject) || !String(l.id).startsWith('T|LAYER|')) fail(t('dize bekleniyordu: {x}', { x: show(l) })); if (layer(l).frozen) fail(t('Donuk katman geçerli yapılamaz: {name}', { name: layer(l).name })); pickCurrent(host.editor, 'currentLayer', layer(l).name); return null; }
     if (k === 'REC' && rec(o).tbl === 'LAYER') { const f = by(LAYER, n); if (!f?.set) known(name); commitLayer(doc(), host, `VLA ${name}`, layer(o), (L) => f.set(L, v)); return null; }
     return known(name);
   };

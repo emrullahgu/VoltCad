@@ -1,6 +1,7 @@
 // R6 — Geçerli katman ve geçerli renk (CLAYER, CECOLOR): çizimle açılır ve saklanır. DOM yok. Ayrıntı: docs/features/ozellikler.md
 //   editor.currentLayer / currentColor (editor.js erişimcileri) her değişikliği belgeye not eder; dosya yazıcıları buradan okur.
-//   Belge içeriği (toNative, doc.header) değişmez: geçerli katmanı değiştirmek çizimi "değişti" yapmaz, yerinde DWG kaydını bozmaz.
+//   Belge içeriği (toNative, doc.header) değişmez: yerinde DWG kaydı bozulmaz. Erişimci çizimi "değişti" yapmaz (açılış, sekme geçişi,
+//   araçların geçici katmanı); kullanıcının seçimi pickCurrent ya da CLAYER / CECOLOR ile yapılır ve kapanışta sorulur.
 import { fold } from '../layerstates.js';
 import { colorOk } from './common.js';
 
@@ -10,6 +11,12 @@ export function noteCurrent(doc, key, v) {
   let c = live.get(doc);
   if (!c) live.set(doc, (c = {}));
   c[key] = v;
+}
+/** Kullanıcının geçerli katman / renk seçimi (key: 'currentLayer' | 'currentColor'): dosyaya yazıldığı için değişirse çizim kaydedilmemiş sayılır */
+export function pickCurrent(ed, key, v) {
+  const old = ed[key], d = ed.app?.doc || ed.doc;
+  ed[key] = v;
+  if (d && old !== v) d.dirty = true;
 }
 /** Belgedeki katman adı (harf duyarsız, dosyadaki yazımıyla) | null */
 export function layerNamed(doc, name) {

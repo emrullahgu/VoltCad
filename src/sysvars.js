@@ -154,7 +154,7 @@ export class SysvarTable {
     try { e.onChange?.(val); } catch { /* yok say */ }
     if (e.scope === 'registry' && !e.get) this.saveRegistry();
     const now = e.get ? this.get(e.name, c) : val;
-    if (e.marksDirty && source !== 'load' && !same(old, now)) { const d = docOf(c), m = d?._model || d; if (m) m.dirty = true; } // birimler: çizim kaydedilmemiş sayılır
+    if ((e.marksDirty || savedWithDrawing(e)) && source !== 'load' && !same(old, now)) { const d = docOf(c), m = d?._model || d; if (m) m.dirty = true; } // çizimle saklanan değer: çizim kaydedilmemiş sayılır
     if (!silent && !same(old, now)) this.emit({ type: 'change', name: e.name, old, value: now, source });
     return val;
   }
@@ -236,6 +236,9 @@ export class SysvarTable {
   }
 }
 
+/** Değeri .vcad'e / DXF'e yazılan değişken mi (src/ext/actrec.js kayıt kancasıyla aynı ölçüt; belge alanı ya da geçerli katman gibi yazılan yerleşikler ayrıca marksDirty) */
+export const savedWithDrawing = (e) => e.scope === 'drawing' && !e.transient && !!(e.dxf || !e.builtin);
+
 /** Uygulamanın tek sistem değişkeni tablosu */
 export const SYSVARS = new SysvarTable();
 
@@ -266,13 +269,13 @@ const headerVar = (k, type) => ({
 
 export const BUILTIN_SYSVARS = {
   CLAYER: {
-    type: 'string', scope: 'drawing', desc: t('Geçerli katman'),
+    type: 'string', scope: 'drawing', marksDirty: true, desc: t('Geçerli katman'),
     get: (c) => c.editor?.currentLayer,
     set: (v, c) => { const d = docOf(c); if (d && !d.layers?.has(v)) throw new Error(t('katman yok: {name}', { name: v })); if (v.includes('|')) throw new Error(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: v })); if (c.editor) c.editor.currentLayer = v; c.app?.onLayers?.(); },
     normalize: (v) => { const s = String(v ?? ''); if (!s) throw new Error(t('CLAYER: katman adı boş olamaz')); return s; },
   },
   CECOLOR: {
-    type: 'string', scope: 'drawing', desc: t('Yeni nesne rengi (BYLAYER, BYBLOCK ya da ACI 1–255)'),
+    type: 'string', scope: 'drawing', marksDirty: true, desc: t('Yeni nesne rengi (BYLAYER, BYBLOCK ya da ACI 1–255)'),
     get: (c) => { const n = c.editor?.currentColor; if (n == null) return undefined; return n === 256 ? 'BYLAYER' : n === 0 ? 'BYBLOCK' : String(n); },
     set: (v, c) => { if (c.editor) c.editor.currentColor = /bylayer/i.test(v) ? 256 : /byblock/i.test(v) ? 0 : Number(v); },
     normalize: (v) => { const s = String(typeof v === 'bigint' ? Number(v) : v ?? '').trim(); if (/^(bylayer|byblock)$/i.test(s)) return s.toUpperCase(); const n = Number(s); if (!(Number.isInteger(n) && n >= 0 && n <= 256)) throw new Error(t('CECOLOR: BYLAYER, BYBLOCK ya da 1–255')); return String(n); },
@@ -392,8 +395,8 @@ export const BUILTIN_SYSVARS = {
     desc: t('Süreye bağlı sağ tıkta menü için basılı tutma süresi (ms)'),
   },
   INSUNITS: { ...docVar('INSUNITS', t('Çizim birimi (DXF 70: 4 = mm, 6 = m …)')), marksDirty: true },
-  LTSCALE: docVar('LTSCALE', t('Genel çizgi tipi ölçeği')),
-  PSLTSCALE: docVar('PSLTSCALE', t('Pafta pencerelerinde çizgi tipi ölçeği (0/1)')),
+  LTSCALE: { ...docVar('LTSCALE', t('Genel çizgi tipi ölçeği')), marksDirty: true },
+  PSLTSCALE: { ...docVar('PSLTSCALE', t('Pafta pencerelerinde çizgi tipi ölçeği (0/1)')), marksDirty: true },
   DWGNAME: { type: 'string', readOnly: true, desc: t('Çizim dosyasının adı'), get: (c) => c.app?.fileName || 'Çizim.dxf' },
   DWGPREFIX: { type: 'string', readOnly: true, desc: t('Çizimin klasörü (tarayıcıda boş)'), get: () => '' },
   ACADVER: { type: 'string', readOnly: true, desc: t('Uygulama sürümü'), get: () => 'VoltCAD' },
