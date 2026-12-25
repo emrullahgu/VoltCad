@@ -14,7 +14,7 @@ import { t } from './i18n.js';
 import { SELECT_KW, allIds, lastId, groupIds } from './selectobj.js'; // Ü3.2
 import { matchKeyword } from './prompt.js';
 import { parseEntityColor, parseEntityLw, parseEntityLtype, applyValues } from './props/chprop.js';
-import { parseTrans } from './props/common.js';
+import { parseTrans, celFromLw } from './props/common.js';
 import { builtinLtypes, addLtypes, parseLin } from './ltypelib.js';
 import { tableTx } from './tabletx.js';
 import { addArea } from './selection.js'; // Ü3.4
@@ -326,6 +326,18 @@ export class CommandEngine {
           else throw new LispError(t('CHPROP: bilinmeyen özellik "{tok}"', { tok: tk }));
         }
         applyValues(this.doc, ids, vals);
+        return;
+      }
+      case 'COLOR': case 'COLOUR': case 'COL': case 'LWEIGHT': case 'LW': { // betikte pencere açılmaz (AutoCAD: (command "_.COLOR" 1))
+        const lw = n[0] === 'L';
+        let v = await this.next();
+        if (this.isEnd(v)) return;
+        if (!lw && /^_?t(ruecolor)?$/i.test(v)) v = await this.text();
+        v = String(v).replace(/^_/, '');
+        const c = lw ? parseEntityLw(v) : parseEntityColor(Array.isArray(v) ? v.join(',') : v);
+        if (c == null) throw new LispError(lw ? t('Geçersiz kalınlık: {c}', { c: v }) : t('Geçersiz renk: {v}', { v }));
+        if (lw) { this.doc.header = this.doc.header || {}; this.doc.header.CELWEIGHT = celFromLw(c); } else ed.currentColor = c;
+        this.host.app?.onSelection?.();
         return;
       }
       case 'LINETYPE': case 'LTYPE': case 'LT': { // -LINETYPE: Load (yerleşik kitaplık; dosya adı okunur ama kullanılmaz), Create, Set

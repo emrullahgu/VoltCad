@@ -62,6 +62,8 @@ export function propsModel(ents, ctx, type = null) {
 /** Özellik bu nesnede yok mu (get → NaN) */
 const lacks = (def, e, c) => { try { return Number.isNaN(def.get(e, c)); } catch { return true; } };
 
+const same = (def, e, v, c) => { try { return !!def.get && def.get(e, c) === v; } catch { return false; } };
+
 /**
  * Alanı seçime uygular (tek geri alma adımı). type: yalnız bu türdekiler. Kilitli katmandaki nesneler ve özelliği hiç
  * taşımayanlar (get → NaN; ör. ölçek yazılırken dolu tarama) atlanır; özelliği taşıyan bir nesne değeri reddederse hiçbiri değişmez.
@@ -83,6 +85,7 @@ export function applyField(doc, ids, def, v, ctx, type = null) {
   if (absent && !todo.length) return bad;
   const changes = [];
   for (const id of todo) {
+    if (same(def, doc.items.get(id).e, v, c)) continue; // değer zaten aynı: boş geri alma adımı oluşmaz
     const before = structuredClone(doc.items.get(id).e), after = structuredClone(before);
     def.set(after, v, c);
     if (JSON.stringify(before) !== JSON.stringify(after)) changes.push({ id, before, after });

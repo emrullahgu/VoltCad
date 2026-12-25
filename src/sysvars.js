@@ -17,6 +17,7 @@
 import { DOC_VARS, wcmatch } from './ops.js';
 import { t, tn, numLocale } from './i18n.js';
 import { parseAddAng, formatAddAng } from './tracking.js';
+import { fold } from './layerstates.js';
 
 export const SYSVAR_SCOPES = ['session', 'drawing', 'registry'];
 export const SYSVAR_TYPES = ['int', 'real', 'string', 'point'];
@@ -266,7 +267,7 @@ export const BUILTIN_SYSVARS = {
   CLAYER: {
     type: 'string', scope: 'drawing', desc: t('Geçerli katman'),
     get: (c) => c.editor?.currentLayer,
-    set: (v, c) => { const d = docOf(c); if (d && !d.layers?.has(v)) throw new Error(t('katman yok: {name}', { name: v })); if (c.editor) c.editor.currentLayer = v; c.app?.onLayers?.(); },
+    set: (s, c) => { const d = docOf(c), v = !d?.layers || d.layers.has(s) ? s : [...d.layers.keys()].find((k) => fold(k) === fold(s)); if (v == null) throw new Error(t('katman yok: {name}', { name: s })); if (d?.layers?.get(v)?.frozen) throw new Error(t('Donmuş katman geçerli yapılamaz.')); if (c.editor) c.editor.currentLayer = v; c.app?.onLayers?.(); },
     normalize: (v) => { const s = String(v ?? ''); if (!s) throw new Error(t('CLAYER: katman adı boş olamaz')); return s; },
   },
   CECOLOR: {

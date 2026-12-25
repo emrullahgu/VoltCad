@@ -22,7 +22,7 @@ function oddities(c, line, lineType) {
   if (c.numReactors) out.push('reactors');
   if (c.noXdic === undefined ? c.xdic : !c.noXdic) out.push('xdictionary');
   if (c.picture) out.push('preview');
-  if (c.ltflags && !lineType) out.push('linetype');
+  if (c.ltflags && (!lineType || c.ltflags !== 3)) out.push('linetype'); // 1 ByBlock, 2 Continuous: ad açılışta bayraktan konur (hardened.js), kayıt yine sade değildir
   if (c.psflags) out.push('plotstyle');
   if (c.mflags) out.push('material');
   if (c.shadow) out.push('shadow');

@@ -19,7 +19,7 @@ const lwName = (i) => LW_OPTIONS().find(([k]) => k === i)?.[1] || '';
 // ------------------------------------------------------------------ COLOR, CECOLOR
 registerSysvar('CECOLOR', { type: 'string', scope: 'session', default: 'BYLAYER', desc: t('Yeni nesnelerin rengi (ByLayer, ByBlock, 1–255 ya da r,g,b)'),
   normalize: (v) => { const c = parseEntityColor(String(v).replace(/^RGB:/i, '')); if (c == null) throw new Error(t('Geçersiz renk: {v}', { v })); return colorText(c); },
-  get: (c) => { const ed = c?.editor || H()?.editor; return ed ? colorText(ed.currentColor) : undefined; },
+  get: (c) => { const ed = c?.editor || H()?.editor; return !ed ? undefined : typeof ed.currentColor === 'number' ? colorText(ed.currentColor).toUpperCase() : colorText(ed.currentColor); },
   set: (v, c) => { const ed = c?.editor || H()?.editor, x = parseEntityColor(v); if (ed && colorOk(x)) { ed.currentColor = x; ed.app?.onSelection?.(); } } });
 export function setCurrentColor(ed, v) {
   if (!colorOk(v)) return false;

@@ -469,3 +469,80 @@ test('yazılan katman adı desenden önce gelir: KAT.1 yalnız kendisini, E#1 ke
   assert.deepEqual(LS.namesMatching(n, 'KAT*'), ['KAT.1', 'KAT-1']);
   assert.deepEqual(LS.namesMatching(n, 'E.1'), []);
 });
+
+test('nesne seçim istemi: CHPROP / SETBYLAYER / LAYMCH ALL, Last, Previous, pencere; LAYISO ALL ve kilitli katman', () => {
+  const { ed, doc, type, E, L, ids } = mk();
+  ed.run('CHPROP'); type('ALL', 'R', '0,0', '', '_C', '1', ''); // R: seçimden çıkar
+  assert.deepEqual([0, 1, 2, 3].map((i) => E(i).colorIndex), [256, 1, 1, 1]);
+  ed.sel.clear(); ed.run('CHPROP'); type('W', '-5,15', '105,45', '', '_LW', '0.50', '');
+  assert.deepEqual([0, 1, 2, 3].map((i) => E(i).lineweight), [undefined, 11, 11, undefined]);
+  ed.sel.clear(); ed.run('CHPROP'); type('P', '', '_S', '3', '');
+  assert.deepEqual([0, 1, 2, 3].map((i) => E(i).lineTypeScale || 1), [1, 3, 3, 1]);
+  ed.sel.clear(); L('B').locked = true;
+  ed.run('SETBYLAYER'); type('all', '', '', '');
+  assert.deepEqual([1, 2, 3].map((i) => E(i).colorIndex), [1, 256, 256]); assert.equal(E(2).lineweight, 29); // kilitli katman atlanır
+  ed.sel.clear(); ed.run('LAYMCH'); type('L', '', 'N', 'a'); assert.equal(E(3).layer, 'A');
+  ed.sel.clear(); L('C').frozen = true;
+  ed.run('LAYISO'); type('ALL', ''); // kilitli katmandaki seçilir, donuk olan seçilmez
+  assert.deepEqual(['0', 'A', 'B', 'C'].map((n) => L(n).locked), [true, false, true, true]);
+  assert.equal(doc.items.size, ids.length);
+});
+
+test('CLAYER harf duyarsız eşleşir ve donuk katmanı reddeder; CECOLOR BYLAYER / BYBLOCK döndürür', () => {
+  const { ed, L } = mk();
+  setSysvar('CLAYER', 'b'); assert.equal(ed.currentLayer, 'B');
+  L('A').frozen = true;
+  assert.throws(() => setSysvar('CLAYER', 'A'), /Donmuş/); assert.throws(() => setSysvar('CLAYER', 'yok'), /yok/);
+  assert.equal(ed.currentLayer, 'B');
+  ed.currentColor = 256; assert.equal(getSysvar('CECOLOR'), 'BYLAYER');
+  setSysvar('CECOLOR', 'byblock'); assert.equal(getSysvar('CECOLOR'), 'BYBLOCK'); assert.equal(ed.currentColor, 0);
+});
+
+test('betik: COLOR ve LWEIGHT pencere açmadan değeri okur', async () => {
+  const { ed, doc, app } = mk();
+  const eng = new CommandEngine({ doc, editor: ed, app, print() {}, evalLisp() {}, getSelection: async () => null });
+  await eng.run(parseScript('_.COLOR 3\n')); assert.equal(ed.currentColor, 3);
+  await eng.run(parseScript('-COLOR T 1,2,3\n')); assert.equal(ed.currentColor, '#010203');
+  await eng.run(parseScript('COLOR _BYLAYER\n')); assert.equal(ed.currentColor, 256);
+  await eng.run(parseScript('LWEIGHT 0.5\n')); assert.equal(getSysvar('CELWEIGHT'), 50);
+  await assert.rejects(eng.run(parseScript('COLOR 999\n')), /Geçersiz renk/);
+});
+
+test('palet: aynı değeri yazmak geri alma adımı oluşturmaz', () => {
+  const { doc, ids } = mk(), n = doc.undoStack.length, c = ctxOf({ doc });
+  for (const d of defsFor('LINE', doc.items.get(ids[0]).e, c)) if (d.set) assert.equal(applyField(doc, [ids[0]], d, d.get(doc.items.get(ids[0]).e, c), { doc }).n, 0, d.key);
+  assert.equal(doc.undoStack.length, n);
+});
+
+test('yükselme (thickness) ve nesnenin ByBlock / Continuous çizgi tipi açılışta okunur; nesne değişince dosyadan düşmez', async () => {
+  const env = await createEnv(), { SAVERS } = await import('./roundtrip/harness.js');
+  const doc = new CadDocument(), P = (x, y) => ({ x, y, z: 0 }), o = { layer: 'H', colorIndex: 256, thickness: 5 };
+  doc.addLayer('H'); doc.layers.get('H').lt = 'HIDDEN';
+  doc.addEntities('x', [line(0, 'H', { thickness: 5 }), { type: 'CIRCLE', ...o, center: P(0, 0), radius: 4 }, { type: 'ARC', ...o, center: P(0, 0), radius: 4, startAngle: 0, endAngle: 1 }, { type: 'POINT', ...o, position: P(1, 1) },
+    line(1, 'H', { lineType: 'CONTINUOUS' }), line(2, 'H', { lineType: 'BYBLOCK' }), line(3, 'H')]);
+  for (const id of ['dxf2004', 'dwg2000-js', 'dwg2000-wasm']) {
+    const s = SAVERS.find((x) => x.id === id);
+    if (s.available && !s.available(env)) continue;
+    const r = openDocument(env, 't.' + s.ext, await s.save({ env, doc })).doc, es = r.order.map((i) => r.items.get(i).e);
+    assert.deepEqual(es.map((e) => e.thickness || 0), [5, 5, 5, 5, 0, 0, 0], id);
+    assert.deepEqual(es.map((e) => String(e.lineType || '').toUpperCase()), ['', '', '', '', 'CONTINUOUS', 'BYBLOCK', ''], id);
+    r.modifyIds('renk', [...r.order], (e) => { e.colorIndex = 3; }); // kayıt yeniden yazılır
+    const b = openDocument(env, 'u.dxf', new TextEncoder().encode(writeDxf2004(r))).doc;
+    assert.deepEqual(b.order.map((i) => b.items.get(i).e.thickness || 0), [5, 5, 5, 5, 0, 0, 0], id);
+  }
+});
+
+test('DWG: katman saydamlığı ve açıklaması okunur; gerçek renk çatal yazıcıda ByLayer olmaz', async () => {
+  const env = await createEnv(), { SAVERS } = await import('./roundtrip/harness.js');
+  // AutoCAD'in yazdığı örnek dosya
+  const f = openDocument(env, 'a.dwg', new Uint8Array(fs.readFileSync(new URL('../samples/example_2000.dwg', import.meta.url)))).doc;
+  assert.equal(f.layers.get('ADSK_SYSTEM_LIGHTS').desc, 'Special layer for Autodesk lights, do not use');
+  const doc = new CadDocument();
+  doc.addLayer('ŞEFFAF'); Object.assign(doc.layers.get('ŞEFFAF'), { transparency: 50, desc: 'açıklama ğ' }); doc.addLayer('YARI'); doc.layers.get('YARI').transparency = 20;
+  doc.addEntities('x', [line(0, 'ŞEFFAF', { colorIndex: 257, color: 0xff0000 }), line(1, 'YARI')]);
+  for (const s of SAVERS.filter((x) => /^dwg2000/.test(x.id) && (!x.available || x.available(env)))) {
+    const r = openDocument(env, 't.dwg', await s.save({ env, doc })).doc, L = r.layers.get('ŞEFFAF');
+    assert.deepEqual([L.transparency, L.desc, r.layers.get('YARI').transparency, r.layers.get('YARI').desc], [50, 'açıklama ğ', 20, undefined], s.id);
+    assert.deepEqual(r.order.map((i) => r.items.get(i).e.colorIndex), [1, 256], s.id);
+  }
+});

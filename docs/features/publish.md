@@ -39,7 +39,7 @@ Helvetica (PDF standart yazı tipi) Türkçe karakterleri zaten doğru basar (cp
 - Saf modüller DOM kullanmaz; testler kendi ürettiği TrueType yazı tipiyle (`tests/_ttf-fixture.js`) ve PNG/JPEG baytlarıyla çalışır.
 
 ## Sınırlamalar
-- DWG'de katman saydamlığı okunamaz (libredwg-web katman XDATA'sını vermiyor); nesne saydamlığı yalnız ayrıştırıcı geçerli bir alfa baytı verirse kullanılır. DXF'te ikisi de ham dosyadan okunur.
+- DWG'de katman saydamlığı katman kaydının XDATA'sından okunur; nesne saydamlığı yalnız ayrıştırıcı geçerli bir alfa baytı verirse kullanılır. DXF'te ikisi de ham dosyadan okunur.
 - Blok içindeki nesnelerin kendi saydamlığı kullanılmaz: eklemenin (INSERT) ya da içerik katmanının saydamlığı geçerlidir.
 - DXF 2004 kaydı katmanın çizdirme bayrağını (290), katman saydamlığını (`AcCmTransparency`) ve nesne saydamlığını (440) yazar. DWG R2000'de nesne saydamlığı yoktur.
 - Adlandırılmış sayfa ayarı (PAGESETUP, Ü4.2) henüz yok: sayfa ayarı yayın listesinde tutulur.

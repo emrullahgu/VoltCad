@@ -6,7 +6,7 @@
 //   * 290 grubu YAZILMAMIŞ katmanda da plotFlag = 0 verir (290'ın varsayılanı 1'dir; VoltCAD'in kendi DXF'i 290 yazmaz),
 //   * katman saydamlığını (1001 AcCmTransparency / 1071) hiç vermez.
 // DWG girişinde plotFlag doğrudur; nesne saydamlığı libredwg'nin verdiği kadarıyla kullanılır (primAlpha), katman
-// saydamlığı DWG'den okunamaz.
+// saydamlığı ve açıklaması katman kaydının XDATA'sından okunur (applyDwgLayerXdata).
 
 const PACKED = 0x02000000; // DXF 440 / 1071: 0x02000000 | alfa (0..255); 0 = ByLayer, 0x01000000 = ByBlock
 const LF = 10, CR = 13, SP = 32, TAB = 9;
@@ -93,6 +93,32 @@ export function scanDxfPlotProps(u8) {
   flush();
   return { layers, ents };
 }
+
+/** R2000–2004 kaydında uygulama adının 8 bitlik baytları UTF-16 gibi çiftlenmiş gelir ("AcCm…" → "捁浃…") */
+const appOf = (s) => { const v = String(s ?? ''); return (/[^\x00-\xff]/.test(v) ? [...v].map((c) => { const x = c.charCodeAt(0); return String.fromCharCode(x & 255, x >> 8); }).join('') : v).replace(/\0/g, '').toUpperCase(); };
+/**
+ * DWG katman kayıtlarının XDATA'sı (dwg_free öncesi): AcCmTransparency 1071 → saydamlık, AcAecLayerStandard 1000 "" / 1000 → açıklama.
+ * Nesne ve varlık kayıtlarının XDATA alanları LibreDWG'de aynı yerdedir (objid, tio, dwg, num_eed, eed); varlık okuyucusu ikisini de okur.
+ */
+export function applyDwgLayerXdata(lib, ptr, db, T) {
+  const by = new Map((db?.tables?.LAYER?.entries || []).map((L) => [String(L?.name ?? ''), L]));
+  for (let i = 0, n = Number(lib.dwg_get_num_objects(ptr)) || 0; i < n && by.size; i++) {
+    const o = lib.dwg_get_object(ptr, i);
+    if (!o || lib.dwg_object_get_fixedtype(o) !== T.DWG_TYPE_LAYER) continue;
+    const nm = String(lib.dwg_dynapi_entity_data(lib.dwg_object_to_object_tio(o), 'name') ?? ''), L = by.get(nm), x = L && lib.dwg_object_entity_get_xdata(lib.dwg_object_to_object(o));
+    by.delete(nm);
+    for (const a of Array.isArray(x) ? x : []) {
+      const app = appOf(a?.appName), v = Array.isArray(a?.value) ? a.value : [];
+      if (app !== TR_APP && app !== DESC_APP) continue;
+      const tr = app === TR_APP ? alphaToPercent(v.find((p) => p?.code === 1071)?.value) : 0;
+      if (tr) L.transparencyPct = tr;
+      const s = v.filter((p) => p?.code === 1000).map((p) => String(p.value ?? '')); // çatal yazıcı iki uygulamayı tek kayıtta birleştirir
+      const d = (s[1] ?? '').replace(/\\U\+([0-9A-Fa-f]{4})/g, (m, h) => String.fromCharCode(parseInt(h, 16))).trim();
+      if (d && !d.includes('\uFFFD')) L.layerDesc = d; // çözülemeyen kod sayfası: bozuk metin gösterilmez
+    }
+  }
+}
+const TR_APP = 'ACCMTRANSPARENCY', DESC_APP = 'ACAECLAYERSTANDARD';
 
 /** Ayrıştırıcı çıktısındaki (libredwg-web database) katman ve nesneleri DXF'in gerçek 290 / 440 / 1071 değerleriyle düzeltir */
 export function applyDxfPlotProps(db, buffer) {

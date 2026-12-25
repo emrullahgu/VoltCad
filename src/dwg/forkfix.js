@@ -1,6 +1,7 @@
 // Çatal LibreDWG'nin (0.14) R2000 yazımında kaybolan renk / katman alanlarının DWG baytlarında düzeltilmesi — saf mantık.
 // Ölçülen kayıplar (tests/dosya-tablo-alanlari.test.js): LAYER 290 = 0 yok sayılıyor (çizdirilmeyen katman çizdirilir oluyor);
-// kapalı katmanın eksi renk indeksi 256'ya dönüşüyor; ikiz ACI indeksleri (10, 50, … 255) RGB'den aranırken 1, 2, … 7 oluyor.
+// kapalı katmanın eksi renk indeksi 256'ya dönüşüyor; ikiz ACI indeksleri (10, 50, … 255) RGB'den aranırken 1, 2, … 7 oluyor;
+// gerçek renkli (420) nesne en yakın ACI (62) yerine ByLayer oluyor.
 // Yalnız bu alanları farklı olan nesneler Ü2.6 yerinde düzenleyicisiyle (src/dwg/inplace/edit.js) yeniden kodlanır; tanımın ham bitleri
 // birebir üretmediği nesneye dokunulmaz.
 import { InplaceR2000 } from './inplace/edit.js';
@@ -33,7 +34,7 @@ export function fixForkColors(bytes, scan) {
     // R2000 katman bayrakları: 2 kapalı, 16 çizdirilir (src/dwg/r2000.js buildTables)
     edit(r.handle, (o) => { o.flags = (o.flags & ~(2 | 16)) | (c < 0 ? 2 : 0) | (plot ? 16 : 0); o.color = Math.abs(c); });
   }
-  const twin = (e) => { if (ACI_TWIN.has(e.i(62, 256)) && !e.has(420)) edit(e.handle, (o) => { o.color = e.i(62); }); };
+  const twin = (e) => { if (e.has(420) ? e.has(62) : ACI_TWIN.has(e.i(62, 256))) edit(e.handle, (o) => { o.color = e.i(62); }); };
   for (const b of scan.blocks) b.ents.forEach(twin);
   scan.entities.forEach(twin);
   // u2-10a: LibreDWG'nin DXF okuyucusu XRECORD verisindeki 330 ve kapanış "102 }" gruplarını atar (pencere katman geçersiz kılmaları eksik kalır)
