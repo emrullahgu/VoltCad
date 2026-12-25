@@ -11,11 +11,11 @@ import { tripModel, normalizeTccDevice, applySetting, stepsOf, SETTING_KEYS } fr
 import { scanSelectivity } from './envelope.js';
 import { lookupSelectivity } from './tables.js';
 import { fuseFuseI2t } from './fuse.js';
-import { fmtNum, t, tOut } from '../i18n.js';
+import { fmtNum, fmtNumOut, t, tOut } from '../i18n.js';
 
 export const LEVELS = ['tam', 'kısmi', 'yok', 'bilinmiyor'];
 const RANK = { tam: 3, kısmi: 2, yok: 1, bilinmiyor: 0 };
-const fmtA = (I) => (I == null || I === '' || !isFinite(I) ? '—' : I >= 1000 ? `${+(I / 1000).toFixed(2)} kA` : `${Math.round(I)} A`);
+const fmtA = (I, f = fmtNum) => (I == null || I === '' || !isFinite(I) ? '—' : I >= 1000 ? `${f(I / 1000, 2)} kA` : `${Math.round(I)} A`);
 
 const modelOf = (d) => (d && d.tmin && d.tmax && d.dev ? d : tripModel(d));
 
@@ -71,7 +71,7 @@ export function evaluatePair(up, down, o = {}) {
     else if (Ikmax) res.level = Ikmax <= IsT ? 'tam' : 'kısmi';
     else res.level = 'kısmi';
     if (res.overloadOverlap && res.level === 'tam' && scan.first != null && scan.first < fast) { res.level = 'kısmi'; res.reason = 'gecikmeli'; res.fastI = fast; }
-    res.notes.push(t('Üretici tablosu: {value}{source}{date}', { value: row.total ? t('tam seçici (T)') : `Is = ${row.Is_kA} kA`, source: row.source ? ` — ${row.source}` : '', date: row.date ? `, ${row.date}` : '' }));
+    res.notes.push(t('Üretici tablosu: {value}{source}{date}', { value: row.total ? t('tam seçici (T)') : `Is = ${fmtNum(row.Is_kA)} kA`, source: row.source ? ` — ${row.source}` : '', date: row.date ? `, ${row.date}` : '' }));
   } else if (Ikmax && res.level === 'tam' && scan.first == null) res.notes.push(t('Ik maks = {I}\'e kadar bantlar ayrık', { I: fmtA(Ikmax) }));
   // Ik min'de alt cihaz açıyor mu (koruma yeterliliği; ayrıntılı kontrol boyutlandırma motorundadır)
   if (Ikmin) {
@@ -92,11 +92,11 @@ export function evaluatePair(up, down, o = {}) {
 
 /** Sonucun özeti. out: rapora yazılır (belgenin çıktı dili) — varsayılan arayüz dili */
 export function pairText(r, { out = false } = {}) {
-  const T = out ? tOut : t;
+  const T = out ? tOut : t, A = (I) => fmtA(I, out ? fmtNumOut : fmtNum);
   const b = r.basis === 'tablo' ? T(' (üretici tablosu)') : r.basis === 'I²t' ? ' (I²t)' : T(' (eğri)');
-  if (r.level === 'tam') return T('tam seçici{ik}{is}{basis}', { ik: r.Ikmax ? T(' — Ik maks {I}', { I: fmtA(r.Ikmax) }) : '', is: isFinite(r.Is) && r.Is ? `, Is = ${fmtA(r.Is)}` : '', basis: b });
-  if (r.level === 'kısmi') return r.reason === 'gecikmeli' ? T('kısmi seçici: Is = {Is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi (≥ {fast}) ayrık{basis}', { Is: fmtA(r.IsCurve), fast: fmtA(r.fastI), basis: b }) : T('kısmi seçici: Is = {Is}\'e kadar{ik}{basis}', { Is: fmtA(r.Is), ik: r.Ikmax ? T(' (Ik maks {I})', { I: fmtA(r.Ikmax) }) : '', basis: b });
-  if (r.level === 'yok') return T('seçici değil — bantlar {I}\'den itibaren örtüşüyor{basis}', { I: fmtA(r.Is), basis: b });
+  if (r.level === 'tam') return T('tam seçici{ik}{is}{basis}', { ik: r.Ikmax ? T(' — Ik maks {I}', { I: A(r.Ikmax) }) : '', is: isFinite(r.Is) && r.Is ? `, Is = ${A(r.Is)}` : '', basis: b });
+  if (r.level === 'kısmi') return r.reason === 'gecikmeli' ? T('kısmi seçici: Is = {Is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi (≥ {fast}) ayrık{basis}', { Is: A(r.IsCurve), fast: A(r.fastI), basis: b }) : T('kısmi seçici: Is = {Is}\'e kadar{ik}{basis}', { Is: A(r.Is), ik: r.Ikmax ? T(' (Ik maks {I})', { I: A(r.Ikmax) }) : '', basis: b });
+  if (r.level === 'yok') return T('seçici değil — bantlar {I}\'den itibaren örtüşüyor{basis}', { I: A(r.Is), basis: b });
   return r.notes.length ? T('değerlendirilemedi: {note}', { note: r.notes[0] }) : T('değerlendirilemedi');
 }
 

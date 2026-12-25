@@ -1,0 +1,18 @@
+{
+  "{key}: çizimdeki etikette {label}, cetvelde {panel}": "{key}: {label} on the drawing label, {panel} in the schedule",
+  "blok içinde": "inside a block",
+  "kilitli katman": "locked layer",
+  "elle yazılmış": "edited by hand",
+  "Linye etiketi cetveldeki kablodan farklı": "Circuit label differs from the cable in the schedule",
+  "PANO penceresinde \"{button}\" düğmesine basın; blok içindeki, kilitli katmandaki ve elle yazılmış etiketleri siz düzeltin": "Press \"{button}\" in the PANO window; correct labels inside blocks, on locked layers and edited by hand yourself",
+  "Güncellenen linye etiketi: {n}": "Circuit labels updated: {n}",
+  "Güncellenmeyen etiketler: {list}": "Labels not updated: {list}",
+  "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: silip yeniden yerleştirin": "A single-line diagram, schedule, riser diagram or quantity table placed in the drawing still shows the old values: delete it and place it again",
+  "Kablo boyutlandırması": "Cable sizing",
+  "Linye etiketleri güncellendi": "Circuit labels updated",
+  "Etiketleri güncelle": "Update labels",
+  "Linye etiketlerindeki kablolar cetvelle aynı.": "The cables on the circuit labels match the schedule.",
+  "mesnet uygun": "support adequate",
+  "mesnet yetersiz": "support inadequate",
+  "hesaplanan ip = n·Ik3 (n = {n})": "calculated ip = n·Ik3 (n = {n})"
+}

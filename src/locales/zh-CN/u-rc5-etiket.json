@@ -1,0 +1,18 @@
+{
+  "{key}: çizimdeki etikette {label}, cetvelde {panel}": "{key}：图中标签为 {label}，配电箱系统图为 {panel}",
+  "blok içinde": "位于块内",
+  "kilitli katman": "锁定图层",
+  "elle yazılmış": "手动修改",
+  "Linye etiketi cetveldeki kablodan farklı": "回路标签与配电箱系统图中的电缆不一致",
+  "PANO penceresinde \"{button}\" düğmesine basın; blok içindeki, kilitli katmandaki ve elle yazılmış etiketleri siz düzeltin": "在 PANO 窗口中点击\"{button}\"；块内、锁定图层上以及手动修改的标签请自行更正",
+  "Güncellenen linye etiketi: {n}": "已更新的回路标签：{n}",
+  "Güncellenmeyen etiketler: {list}": "未更新的标签：{list}",
+  "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: silip yeniden yerleştirin": "图中已放置的单线图、配电箱系统图、干线图或工程量表仍显示旧值：请删除后重新放置",
+  "Kablo boyutlandırması": "电缆选型",
+  "Linye etiketleri güncellendi": "回路标签已更新",
+  "Etiketleri güncelle": "更新标签",
+  "Linye etiketlerindeki kablolar cetvelle aynı.": "回路标签上的电缆与配电箱系统图一致。",
+  "mesnet uygun": "支撑满足要求",
+  "mesnet yetersiz": "支撑强度不足",
+  "hesaplanan ip = n·Ik3 (n = {n})": "计算 ip = n·Ik3 (n = {n})"
+}

@@ -1,8 +1,9 @@
 // AUTODEVRE (OTODEVRE): seçili priz / armatür sembollerini otomatik devrelere ayırır.
 // TESISATDENETIM: atanmamış semboller, projede olmayan panolar, güzergâhsız devreler ve cetvelde uygunsuz devreler.
 // Saf mantık: src/autocircuit.js — bu dosya yalnız arayüz ve kayıt.
+import { labelText, labelTitle, labelUpdates, labelReport } from '../routelabel.js';
 import { insXY } from '../ocs.js';
-import { registerCommand, registerAction, registerMenuItem, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerXdataField, getHost } from '../ext-api.js';
 import { newId } from '../editor.js';
 import { isLoadSymbol, typeKey, getAttr, panelLocation, symbolInfo, syncPanel, DEFAULT_POWER } from '../electrical.js';
 import { balancePhases } from '../panel.js';
@@ -15,6 +16,9 @@ import { polyLength, parsePowerW } from '../electrical.js';
 import { lowerFirst, t, tn, numLocale } from '../i18n.js';
 import { emptyText } from '../verdict.js';
 import { noLoadSymbol } from '../help/advice.js';
+
+// Etikette programın yazdığı kablo adı DXF/DWG'de de taşınır: elle değiştirilen etiket dönüşte tanınır (src/routelabel.js)
+registerXdataField({ key: '_autoCable', inBlocks: true, get: (e) => (e?.type === 'TEXT' ? e._autoCable : null), set: (e, v) => { if (e.type === 'TEXT') e._autoCable = v; } });
 
 registerCommand(['AUTODEVRE', 'OTODEVRE'], 'autocircuit');
 registerCommand(['TESISATDENETIM', 'TESISATDENETIMI', 'TDENETIM'], 'installaudit');
@@ -303,6 +307,13 @@ function syncFromDrawing(H, names) {
   H.toast(msg.length ? msg.join(' — ') : t('Cetvel zaten güncel'));
 }
 
+/** Programın yazdığı linye etiketlerini cetveldeki kabloya getirir */
+function updateLabels(H) {
+  const doc = H.doc, r = labelUpdates(doc, H.project().list);
+  if (r.changes.length) doc.commit(t('Linye etiketleri güncellendi'), r.changes);
+  H.toast(labelReport(doc, r), !r.changes.length);
+}
+
 function selectIds(H, ids, what) {
   const { editor, renderer } = H, doc = H.doc;
   const live = ids.filter((id) => doc.items.has(id));
@@ -354,6 +365,10 @@ async function auditDialog() {
           ...(A.unsynced.length ? [h('tr', {}, h('td', { colspan: '2', style: 'font-family:inherit' }, h('button', { class: 'btn small', type: 'button', title: t('İlgili panolarda pano cetvelindeki "Çizimden güncelle" ile aynı aktarım (P = ΣGUC, L = güzergâh); geri alınabilir'), onclick: () => { resolve(null); close(); syncFromDrawing(H, [...new Set(A.unsynced.map((u) => u.pano))]); setTimeout(() => guard(auditDialog, 'TESISATDENETIM'), 0); } }, t('Cetvelleri çizimden güncelle'))))] : [])],
         t('Çizimdeki tüm devreler cetvelde ve cetvel P / L değerleri çizimle aynı.'), A.scope.circuits, A.powerGaps.length,
         t('Gücü tam okunamayan devrelerin P değeri çizimle karşılaştırılamadı: {list}', { list: [...A.powerGaps.slice(0, 10).map((g) => g.key), ...(A.powerGaps.length > 10 ? [t('ve {n} devre daha', { n: A.powerGaps.length - 10 })] : [])].join(', ') })),
+      ...section(labelTitle(), A.labels.length,
+        [...A.labels.map((d) => row(labelText(d), d.id == null ? [] : [d.id], t('{key} nesneleri', { key: d.key }))),
+          h('tr', {}, h('td', { colspan: '2', style: 'font-family:inherit' }, h('button', { class: 'btn small', type: 'button', onclick: () => { resolve(null); close(); updateLabels(H); setTimeout(() => guard(auditDialog, 'TESISATDENETIM'), 0); } }, t('Etiketleri güncelle'))))],
+        t('Linye etiketlerindeki kablolar cetvelle aynı.'), A.scope.routes),
       ...section(t('Cetvelde sembolü kalmamış devreler'), A.staleRows.length,
         A.staleRows.map((s) => row(t('{pano}/{no} {desc} — çizimden aktarılmış (P = {P} kW) ancak çizimde sembolü yok', { pano: s.pano, no: s.no, desc: s.desc, P: H.fmt(s.P, 3) }), [], '')),
         t('Çizimden aktarılmış tüm cetvel satırlarının sembolü var.'), A.scope.synced),

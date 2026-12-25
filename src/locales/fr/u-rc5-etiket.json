@@ -1,0 +1,18 @@
+{
+  "{key}: çizimdeki etikette {label}, cetvelde {panel}": "{key} : {label} sur l'étiquette du dessin, {panel} dans la nomenclature",
+  "blok içinde": "dans un bloc",
+  "kilitli katman": "calque verrouillé",
+  "elle yazılmış": "modifiée à la main",
+  "Linye etiketi cetveldeki kablodan farklı": "L'étiquette de circuit diffère du câble de la nomenclature",
+  "PANO penceresinde \"{button}\" düğmesine basın; blok içindeki, kilitli katmandaki ve elle yazılmış etiketleri siz düzeltin": "Appuyez sur \"{button}\" dans la fenêtre PANO ; corrigez vous-même les étiquettes dans des blocs, sur des calques verrouillés ou modifiées à la main",
+  "Güncellenen linye etiketi: {n}": "Étiquettes de circuit mises à jour : {n}",
+  "Güncellenmeyen etiketler: {list}": "Étiquettes non mises à jour : {list}",
+  "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: silip yeniden yerleştirin": "Un schéma unifilaire, une nomenclature, un schéma de colonne ou un métré placé dans le dessin affiche encore les anciennes valeurs : supprimez-le et placez-le à nouveau",
+  "Kablo boyutlandırması": "Dimensionnement des câbles",
+  "Linye etiketleri güncellendi": "Étiquettes de circuit mises à jour",
+  "Etiketleri güncelle": "Mettre à jour les étiquettes",
+  "Linye etiketlerindeki kablolar cetvelle aynı.": "Les câbles des étiquettes de circuit correspondent à la nomenclature.",
+  "mesnet uygun": "support suffisant",
+  "mesnet yetersiz": "support insuffisant",
+  "hesaplanan ip = n·Ik3 (n = {n})": "ip calculé = n·Ik3 (n = {n})"
+}

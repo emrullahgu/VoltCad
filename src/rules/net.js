@@ -1,5 +1,6 @@
 // Kural paketi "net": bağlantı grafiği (src/netgraph.js, NETDENETIM) bulgularını ortak bulgu şemasına taşır — saf mantık.
 // Grafik bulgusu {kind, severity, text, keys, refs} → bulgu {code: 'NET.<KIND>', refs: {uids, panel, circuit, ents}}.
+import { labelDrift, labelText, labelTitle, labelFix } from '../routelabel.js';
 import { splitCircuitKey } from '../netgraph.js';
 import { t } from '../i18n.js';
 import * as i18n from '../i18n.js';
@@ -63,5 +64,11 @@ export default {
       if (!G) return ctx.netError ? { code: 'NET.BUILD', severity: 'error', message: i18n.t('Bağlantı grafiği kurulamadı: {message}', { message: ctx.netError.message }) } : null;
       return G.issues.map((i) => netIssueToFinding(G, i));
     },
+  }, {
+    code: 'NET.LABEL', scope: 'project', severity: 'warning', title: labelTitle(), fix: labelFix(),
+    check: (_, ctx) => (ctx.doc?.order ? labelDrift(ctx.doc, ctx.list()).map((d) => {
+      const e = d.id == null ? null : ctx.doc.items.get(d.id)?.e;
+      return { message: labelText(d), key: `${d.key}|${d.block ?? ''}`, refs: { uids: e?.uid ? [e.uid] : [], panel: d.pano, circuit: d.no, ents: e ? [{ sheet: 'Model', id: d.id, uid: e.uid ?? null }] : [] } };
+    }) : null),
   }],
 };

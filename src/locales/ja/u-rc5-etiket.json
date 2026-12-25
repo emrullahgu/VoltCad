@@ -1,0 +1,18 @@
+{
+  "{key}: çizimdeki etikette {label}, cetvelde {panel}": "{key}：図面のラベルは {label}、分電盤リストは {panel}",
+  "blok içinde": "ブロック内",
+  "kilitli katman": "ロックされた画層",
+  "elle yazılmış": "手動で変更",
+  "Linye etiketi cetveldeki kablodan farklı": "回路ラベルが分電盤リストのケーブルと異なります",
+  "PANO penceresinde \"{button}\" düğmesine basın; blok içindeki, kilitli katmandaki ve elle yazılmış etiketleri siz düzeltin": "PANO ウィンドウで「{button}」を押してください。ブロック内、ロックされた画層上、手動で変更したラベルはご自身で修正してください",
+  "Güncellenen linye etiketi: {n}": "更新した回路ラベル：{n}",
+  "Güncellenmeyen etiketler: {list}": "更新されなかったラベル：{list}",
+  "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: silip yeniden yerleştirin": "図面に配置済みの単線結線図、分電盤リスト、幹線系統図、数量表は古い値のままです。削除して配置し直してください",
+  "Kablo boyutlandırması": "ケーブルサイズ選定",
+  "Linye etiketleri güncellendi": "回路ラベルを更新しました",
+  "Etiketleri güncelle": "ラベルを更新",
+  "Linye etiketlerindeki kablolar cetvelle aynı.": "回路ラベルのケーブルは分電盤リストと一致しています。",
+  "mesnet uygun": "支持物は適合",
+  "mesnet yetersiz": "支持物は強度不足",
+  "hesaplanan ip = n·Ik3 (n = {n})": "計算値 ip = n·Ik3（n = {n}）"
+}
