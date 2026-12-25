@@ -5,7 +5,7 @@ import { entityInfo } from '../modify2.js';
 import { CATEGORIES, defsFor, ctxOf, typeLabel } from './registry.js';
 import { colorText } from './common.js';
 import { unitText } from './ui.js';
-import { unitsOf, isDecimal, isPlainAngle, isFeet, areaText } from '../units.js';
+import { showUnitsOf, isDecimal, isPlainAngle, isFeet, areaText } from '../units.js';
 
 /** Bir seferde listelenecek en çok nesne ve köşe (metin penceresi donmasın); aşan sayı metinde yazılır */
 export const LIST_MAX = 2000, VERTEX_MAX = 2000;
@@ -19,7 +19,7 @@ function valueText(def, v, c, unit, doc) {
   if (def.kind === 'enum' || def.kind === 'lw') return String((def.opts?.(c, null) || []).find(([k]) => k === v)?.[1] ?? v);
   if (typeof v !== 'number') return String(v ?? '');
   if (doc) { // UNITS: fit-inç, kesirli, derece-dakika … çizimin yazımıyla
-    const u = unitsOf(doc);
+    const u = showUnitsOf(doc);
     if (def.unit === 'A' && isFeet(u)) return areaText(doc, v);
     if ((def.unit === 'L' && !isDecimal(u)) || (def.unit === 'deg' && !isPlainAngle(u))) return unitText(def, v, doc);
   }

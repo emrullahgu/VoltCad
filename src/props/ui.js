@@ -2,7 +2,7 @@
 import { ACI } from '../colors.js';
 import { t, fmtNum, parseNum } from '../i18n.js';
 import { parseTrans, colorText } from './common.js';
-import { unitsOf, isDecimal, isPlainAngle, formatLength, formatDirection, formatAngle, parseLength, parseAngle } from '../units.js';
+import { unitsOf, showUnitsOf, isDecimal, isPlainAngle, formatLength, formatDirection, formatAngle, parseLength, parseAngle } from '../units.js';
 
 export const VARIES = () => t('*FARKLI*');
 export const COLOR_OPTS = [[256, 'ByLayer'], [0, 'ByBlock'], [1, t('1 Kırmızı')], [2, t('2 Sarı')], [3, t('3 Yeşil')], [4, t('4 Camgöbeği')], [5, t('5 Mavi')], [6, t('6 Eflatun')], [7, t('7 Beyaz/Siyah')], [8, t('8 Gri')], [9, t('9 Açık gri')]];
@@ -18,7 +18,7 @@ export function numText(v, d = 4) {
 /** Birimli değer metni (UNITS). Ondalık birim/derece dışındaki alanlarda çizimin yazımı */
 export function unitText(def, v, doc) {
   if (!Number.isFinite(v)) return '';
-  const u = unitsOf(doc);
+  const u = showUnitsOf(doc);
   if (def.unit === 'L') return isDecimal(u) ? numText(v, u.luprec) : formatLength(v, u);
   if (def.unit === 'deg') return isPlainAngle(u) ? numText(v, doc?.header?.AUPREC ?? 4) : (def.dir ? formatDirection : formatAngle)(v, u, { bare: true });
   return numText(v);

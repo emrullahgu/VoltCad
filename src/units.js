@@ -247,24 +247,28 @@ export function convertInput(str, u, { kind = 'point', angle = 'dir' } = {}) {
 /** INSUNITS kodu → metre (AutoCAD birim listesi; 0 birimsiz: yok). 21–24 ABD ölçme (survey) birimleridir: 1 fit = 1200/3937 m */
 export const UNIT_METERS = Object.freeze({ 1: 0.0254, 2: 0.3048, 3: 1609.344, 4: 0.001, 5: 0.01, 6: 1, 7: 1000, 8: 2.54e-8, 9: 2.54e-5, 10: 0.9144, 11: 1e-10, 12: 1e-9, 13: 1e-6, 14: 0.1, 15: 10, 16: 100, 17: 1e9, 18: 149597870700, 19: 9460730472580800, 20: 3.0856775814913673e16, 21: 1200 / 3937, 22: 100 / 3937, 23: 3600 / 3937, 24: (1200 / 3937) * 5280 });
 export const UNIT_NAMES = Object.freeze({ 0: '', 1: 'in', 2: 'ft', 3: 'mi', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 8: 'µin', 9: 'mil', 10: 'yd', 11: 'Å', 12: 'nm', 13: 'µm', 14: 'dm', 15: 'dam', 16: 'hm', 17: 'Gm', 18: 'AU', 19: 'ly', 20: 'pc', 21: 'ft (US)', 22: 'in (US)', 23: 'yd (US)', 24: 'mi (US)' });
+/** Etkin alanın birimi (INSUNITS kodu): modelde çizim birimi; paftada kâğıt birimi (mm / inç), INSUNITS yalnız modeli ilgilendirir */
+export const spaceUnits = (doc) => (doc?.isPaper && doc.paperUnits != null ? doc.paperUnits : doc?.units);
+/** Gösterim ayarları: mm paftada fit-inç yazımı kullanılmaz (40 mm, 3'-4" sanılmasın); girdi çözümü unitsOf() ile kalır */
+export const showUnitsOf = (doc) => { const u = unitsOf(doc); return isFeet(u) && doc?.isPaper && spaceUnits(doc) !== 1 ? { ...u, lunits: LUNITS.DEC } : u; };
 /** Uzunluk (birim adı yok) */
-export const lenText = (doc, v) => formatLength(v, unitsOf(doc));
+export const lenText = (doc, v) => formatLength(v, showUnitsOf(doc));
 /** Uzunluk + birim adı; fit-inç yazımı birimi zaten taşır */
 export function lenUnitText(doc, v) {
-  const u = unitsOf(doc), n = isFeet(u) ? '' : UNIT_NAMES[doc?.units] || '';
+  const u = showUnitsOf(doc), n = isFeet(u) ? '' : UNIT_NAMES[spaceUnits(doc)] || '';
   return formatLength(v, u) + (n ? ` ${n}` : '');
 }
 /** Alan + birim. Fit-inçte AutoCAD gibi inç kare ve fit kare. */
 export function areaText(doc, v) {
-  const u = unitsOf(doc);
+  const u = showUnitsOf(doc);
   if (isFeet(u)) { const d = { ...u, lunits: 2 }; return `${formatLength(v, d)} in² (${formatLength(v / 144, d)} ft²)`; }
-  const n = UNIT_NAMES[doc?.units] || '';
+  const n = UNIT_NAMES[spaceUnits(doc)] || '';
   return formatLength(v, u.lunits === LUNITS.FRAC ? { ...u, lunits: 2 } : u) + (n ? ` ${n}²` : '');
 }
 export const dirText = (doc, d) => formatDirection(d, unitsOf(doc));
 export const angText = (doc, d) => formatAngle(d, unitsOf(doc));
 /** X, Y(, Z) */
-export const pointText = (doc, p, sep = ', ') => { const u = unitsOf(doc); return p.map((v) => formatLength(v, u)).join(sep); };
+export const pointText = (doc, p, sep = ', ') => { const u = showUnitsOf(doc); return p.map((v) => formatLength(v, u)).join(sep); };
 
 // Düzenleyici mesajları. Çeviri şablonları "{deg}°" biçimindedir: dereceden başka açı biriminde değer kendi işaretini taşır,
 // unDeg() şablondaki fazla ° işaretini siler (çeviri anahtarları değişmesin diye).
@@ -276,7 +280,7 @@ export const uAngleIn = (ed, s, mode = 'dir') => { const x = convertInput(String
 /** Uzunluk */
 export const uL = (ed, v) => lenText(ed?.doc, v);
 /** Uzunluğun yanına yazılacak birim adı (fit-inç yazımında boş) */
-export const uU = (ed) => (isFeet(unitsOf(ed?.doc)) ? '' : ed?.unitName?.() ?? '');
+export const uU = (ed) => (isFeet(showUnitsOf(ed?.doc)) ? '' : ed?.unitName?.() ?? '');
 /** Uzunluk + birim adı */
 export const uLU = (ed, v) => { const n = uU(ed); return uL(ed, v) + (n ? ` ${n}` : ''); };
 /** Yön (derece girer) — şablonda "°" izler; sonuç unDeg() ile yazılır */

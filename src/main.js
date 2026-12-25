@@ -1,4 +1,4 @@
-import { uL } from './units.js';
+import { uL, UNIT_NAMES } from './units.js';
 import { insXY } from './ocs.js';
 import { CadDocument, transformEntity } from './document.js';
 
@@ -489,6 +489,7 @@ window.addEventListener('keydown', (e) => {
   if (F_KEYS[e.key] && !ctrl && !e.altKey && !e.shiftKey) { e.preventDefault(); toggleAid(F_KEYS[e.key]); return; }
   // Esc: panel/alan odağındayken etkin komut varsa onu da iptal eder (alanın kendi Esc'i komut yokken korunur)
   if (e.key === 'Escape' && typing() && document.activeElement?.id !== 'cmdInput' && (editor.tool || editor.pendingCommand || editor.lispSelect || scriptRunning())) { escapeAll(); return; }
+  if (document.querySelector('dialog[open]')) return; // #dlg dışındaki pencereler (güncelleme, bakım faktörü): Enter düğmenindir, Delete çizimi silmez. Odağa bakılmaz: basılan düğme kapanınca (Denetle) ya da boş yere tıklanınca odak gövdeye düşer
   const cmdEmpty = document.activeElement?.id === 'cmdInput' && !document.activeElement.value;
   if (typing() && !(cmdEmpty && ctrl && ['z', 'y', 'a', 'f'].includes(e.key.toLowerCase()))) return; // Ü3.1: Ctrl+A "Nesneleri seçin" isteminde de
   const ur = undoRedoOf(e); // Ctrl/⌘+Z geri al; Ctrl+Y, Ctrl/⌘+Shift+Z, ⌘Y yinele
@@ -1631,11 +1632,11 @@ function showInfo() {
     const row = (a, b) => tb.append(h('tr', {}, h('td', {}, a), h('td', {}, b)));
     row(t('Dosya'), app.fileName || '-');
     row(t('Sürüm'), app.version || '-');
-    row(t('Birim'), editor.unitName() || t('birimsiz'));
+    row(t('Birim'), UNIT_NAMES[doc.units] || t('birimsiz'));
     row(t('Nesne'), doc.items.size.toLocaleString(numLocale()));
     row(t('Katman'), String(doc.layers.size));
     row(t('Blok tanımı'), String([...doc.blocks.keys()].filter((n) => !n.startsWith('*')).length));
-    if (ext) row(t('Sınırlar'), ((L) => `${L(ext[0])}, ${L(ext[1])} → ${L(ext[2])}, ${L(ext[3])}\n(${L(ext[2] - ext[0])} × ${L(ext[3] - ext[1])})`)((v) => uL(editor, v)));
+    if (ext) row(t('Sınırlar'), ((L) => `${L(ext[0])}, ${L(ext[1])} → ${L(ext[2])}, ${L(ext[3])}\n(${L(ext[2] - ext[0])} × ${L(ext[3] - ext[1])})`)((v) => uL({ doc }, v)));
     row(t('Türler'), Object.entries(types).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}: ${v}`).join(', '));
     f.append(h('h2', {}, t('Çizim bilgileri')), tb, h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: close }, t('Kapat'))));
   });

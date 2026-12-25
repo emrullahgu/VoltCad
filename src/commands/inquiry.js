@@ -8,7 +8,7 @@ import { distanceInfo, bulgePolyInfo, entityAreaInfo, toSquareMeters, AreaTotal 
 import { SYSVARS } from '../sysvars.js';
 import { cmdCtx } from '../cmdvars.js';
 import { msg, ucsA } from './util.js';
-import { uL, uU, uD, unDeg, areaText, unitsOf, isFeet } from '../units.js';
+import { uL, uU, uD, unDeg, areaText, spaceUnits, showUnitsOf, isFeet } from '../units.js';
 import { polyPath } from './polypath.js';
 import { previewPath } from './draw.js';
 
@@ -54,9 +54,9 @@ export function distTool(ed) {
 // ==================== AREA ====================
 /** Alan metni: "12 mm² (0,000012 m²)" */
 function areaStr(ed, A) {
-  if (isFeet(unitsOf(ed.doc))) return areaText(ed.doc, A);
-  const u = ed.unitName(), m2 = toSquareMeters(A, ed.doc.units);
-  return `${uL(ed, A)}${u ? ` ${u}²` : ''}${m2 != null && ed.doc.units !== 6 ? ` (${fmt(m2, 4)} m²)` : ''}`;
+  if (isFeet(showUnitsOf(ed.doc))) return areaText(ed.doc, A);
+  const u = ed.unitName(), su = spaceUnits(ed.doc), m2 = toSquareMeters(A, su);
+  return `${uL(ed, A)}${u ? ` ${u}²` : ''}${m2 != null && su !== 6 ? ` (${fmt(m2, 4)} m²)` : ''}`;
 }
 export function areaTool(ed) {
   const sum = new AreaTotal(); // Ekle / Çıkar toplamı

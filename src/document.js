@@ -25,6 +25,7 @@ import { loadVpItems, syncVpItems, vpPrims } from './layout/vpitems.js';
 import { keepEmptyLayout } from './layout/names.js';
 import { editingFrozen } from './vplayers.js';
 import { t } from './i18n.js';
+import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { OCS_TYPES, isTilted, normalOf, ocsTransform, turnNormal } from './ocs.js';
 import { scaleDv, swapEnds } from './dim/vars.js';
 
@@ -89,6 +90,20 @@ export class SpatialGrid {
   }
 }
 const clone = fastClone; // structuredClone ile aynı sonuç (fastclone.js)
+
+/**
+ * Paftanın kâğıt birimi (INSUNITS kodu: 4 mm / 1 inç). İnç paftada içerik sınırları okunur (tüm nesneler); LIST, özellikler ve fare
+ * iletisi birimi art arda sorar: aynı eşzamanlı işte, belge değişmedikçe sonuç saklanır.
+ */
+let unitMemo = null;
+function paperUnitOf(doc, L, pd) {
+  const key = [pd, doc._pageSetups, doc._pageSetups?.current?.[L.name], L.name, doc.units, L.min?.x, L.min?.y, L.max?.x, L.max?.y, pd.items.size, pd.undoStack.at(-1), pd.redoStack.length];
+  if (unitMemo?.key.every((v, i) => v === key[i])) return unitMemo.unit;
+  if (!unitMemo) queueMicrotask(() => { unitMemo = null; });
+  const unit = layoutPageUnitMm(doc, L.name) === 1 ? 4 : 1;
+  unitMemo = { key, unit };
+  return unit;
+}
 
 export class CadDocument {
   constructor() {
@@ -222,6 +237,7 @@ export class CadDocument {
     pd.header = this.header; // çizim değişkenleri (FILLETRAD, PDMODE…) model ve paftalarda ortaktır
     Object.defineProperty(pd, '_model', { value: this }); // Ü2.10a: dinamik blok adı (src/dxf/effname.js); döngü kopya/JSON'a girmez
     pd.isPaper = true; // anno/annoscale: kâğıt alanında ek açıklama ölçeği uygulanmaz
+    Object.defineProperty(pd, 'paperUnits', { get: () => paperUnitOf(this, layout, pd) }); // kâğıt birimi (INSUNITS kodu: mm / inç) PLOT ile aynı; pd.units modelin birimidir (src/units.js spaceUnits)
     for (const e of layout.entities) pd._insert(e);
     loadVpItems(pd, layout); // r6-pafta: pencereler seçilebilir öğedir (src/layout/vpitems.js)
     pd.reindex();

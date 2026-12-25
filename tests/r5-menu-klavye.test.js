@@ -394,3 +394,27 @@ test('Enter komuta gidince odaktaki (fareyle tıklanmış) düğme ayrıca bası
   const own = src.indexOf('ownsActivation(document.activeElement)) return;'), at = src.indexOf("if (e.key === 'Enter') { e.preventDefault(); editor.enter(); return; }");
   assert.ok(own > 0 && at > own, 'klavyeyle gelinen düğme önce ayrılır, sonra tuşun olağan tıklaması engellenir');
 });
+
+test('menü açıkken Backspace ve Delete çizime geçmez (seçili nesneler silinmez); kutuda yazarken menü kapanır', () => {
+  const w = world(), items = [{ label: 'A', run() {} }];
+  for (const focused of [true, false]) for (const k of ['Backspace', 'Delete']) {
+    w.canvas.focus(); showMenu(0, 0, items, { focus: focused }); assert.ok(press(k).stopped, k); assert.ok(menuOpen()); closeMenus();
+  }
+  const inp = el('input', {}); body.append(inp); inp.focus(); showMenu(0, 0, items, { focus: false });
+  const e = press('Backspace'); assert.ok(!e.stopped && !e.defaultPrevented); assert.ok(!menuOpen());
+});
+
+test('sağdan sola yazım: açık menüde sol ok sonraki, sağ ok önceki menüye geçer (kapalı çubuktaki gibi)', () => {
+  const w = world(); document.documentElement.dir = 'rtl';
+  try {
+    w.bar.focus(); press('ArrowLeft'); assert.equal(document.activeElement.getAttribute('data-menu'), 'edit');
+    press('ArrowRight'); assert.equal(document.activeElement.getAttribute('data-menu'), 'file');
+    press('Enter'); press('ArrowLeft'); assert.equal(w.bar.openId, 'edit'); press('ArrowRight'); assert.equal(w.bar.openId, 'file');
+  } finally { delete document.documentElement.dir; closeMenus(); }
+});
+
+test('#dlg dışındaki pencerede (güncelleme, bakım faktörü) Enter ve Delete çizime gitmez', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const guard = src.indexOf("if (document.querySelector('dialog[open]')) return;"), del = src.indexOf("if (e.key === 'Delete' || e.key === 'Backspace')"), enter = src.indexOf("if (e.key === 'Enter') { e.preventDefault(); editor.enter(); return; }");
+  assert.ok(guard > 0 && del > guard && enter > guard);
+});
