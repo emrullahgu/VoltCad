@@ -713,7 +713,7 @@ function newDrawing(tpl = null, keep = false) {
   if (EXT.fileTabs && !EXT.fileTabs.enterNew(keep)) return false; // Ü5.9: yeni sekme (boş başlangıç belgesi varsa o kullanılır)
   const name = EXT.fileTabs?.newName() ?? t('Yeni çizim.dxf');
   try {
-  if (tpl?.native) { doc.loadNative(tpl.native, name); editor.setUcs(tpl.native.ucs || null); if (tpl.native.panels?.list?.length) setPanelProject(tpl.native.panels); else if (tpl.native.panel) setPanelProject({ list: [tpl.native.panel], cur: 0 }); }
+  if (tpl?.native) { doc.loadNative(tpl.native, name); editor.setUcs(tpl.native.ucs || null); if (EXT.fileTabs?.active?.carried) { /* çizimsiz girilen panolar tek kopyadır: şablonunkiler onları ezmez */ } else if (tpl.native.panels?.list?.length) setPanelProject(tpl.native.panels); else if (tpl.native.panel) setPanelProject({ list: [tpl.native.panel], cur: 0 }); }
   else doc.load(tpl?.db || { layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, name);
   } catch (err) { EXT.fileTabs?.openFailed(); throw err; } // yarım yüklenen şablon sekmesi açık kalmaz
   followUiLang(doc, tpl?.native);

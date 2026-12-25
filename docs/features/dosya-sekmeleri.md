@@ -58,7 +58,7 @@ Değişkenler: `FILETABSTATE` (salt okunur), `FILETABPREVIEW` (0/1), `TABRESTORE
 - Kapanışta "Kaydetme" denen çizim yeniden sorulmaz ve kurtarma kaydı silinir; pencere kapanmazsa ya da çizim değişirse yine sorulur.
 - `.vcad` çiziminde ve hiç kaydedilmemiş yeni çizimde pano projesi değişince çizim kaydedilmemiş sayılır: pano listesi, kaynak / trafo, rapor kapağı ve ek hesap ayarları. Yalnız pencere açmak, etkin panoyu değiştirmek ya da hesap penceresinin kendiliğinden oluşturduğu başlangıç ayarları sayılmaz. Kapatırken ve SAVEALL'da `.vcad` olarak kaydedilir.
 - DXF / DWG çiziminde pano projesi değişince çizim kaydedilmemiş sayılmaz: bu dosyalar projeyi taşıyamaz, kaydetmek bir şey eklemez. Proje en geç 1 saniyede bu bilgisayarda dosyanın yoluyla saklanır ve dosya yeniden açılınca gelir. Bu, sekme başına bir kez söylenir. Saklanamazsa (depo dolu) çizim kaydedilmemiş sayılır ve kapatırken sorulur.
-- "Boş çizim" boş pano projesiyle başlar; önceki oturumun panoları kendi dosyasında ya da kurtarma kaydında kalır. Hiç çizim açılmadan girilen panolar başka yerde durmadığından yeni çizime geçer; çizim kaydedilmemiş sayılır ve bu söylenir. PANO penceresindeki "çizime yerleştir" düğmeleri de açık projeyi yeni çizime taşır.
+- "Boş çizim" boş pano projesiyle başlar; önceki oturumun panoları kendi dosyasında ya da kurtarma kaydında kalır. Hiç çizim açılmadan girilen panolar başka yerde durmadığından yeni çizime geçer; çizim kaydedilmemiş sayılır ve bu söylenir; şablonun kendi panoları bunların yerine geçmez. PANO penceresindeki "çizime yerleştir" düğmeleri de açık projeyi yeni çizime taşır.
 - Bulut kaydı ve IFC içe aktarma, beklerken başka çizime geçildiyse o çizime dokunmadan durur.
 
 ## Yeni durum eklemek

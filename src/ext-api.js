@@ -52,6 +52,12 @@ const EXT_START = new WeakMap(); // nesne → başlangıç içeriği (JSON)
 let projSaves = 0;
 export const projectSaved = () => { projSaves++; };
 export const isExtStart = (o) => !!o && typeof o === 'object' && EXT_START.has(o) && EXT_START.get(o) === JSON.stringify(o);
+/** Pencere açılırken kendiliğinden kaydediyorsa: fn'in doldurduğu, daha önce olmayan ya da hâlâ başlangıçtaki veri başlangıç sayılır. fn kullanıcı değeri yazmaz. */
+export function extOpen(keys, fn) {
+  const at = (k) => host?.project?.()?.ext?.[k], blank = keys.filter((k) => !at(k) || isExtStart(at(k))), r = fn();
+  for (const k of blank) if (at(k)) EXT_START.set(at(k), JSON.stringify(at(k)));
+  return r;
+}
 function noteDefault(o) {
   if (!o || typeof o !== 'object') return;
   const n = projSaves;

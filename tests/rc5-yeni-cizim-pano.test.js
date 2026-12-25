@@ -142,3 +142,48 @@ test('Gerçek PANO penceresini açmak proje imzasını değiştirmez', async () 
     await openDialog(H, panelDialog); assert.equal(projectSig(H.project()), once);
   }
 });
+
+// ---- Bağımsız denetimde bulunanlar
+test('Tarayıcıda önerilen adla indirilen çizimin panoları da sonraki oturumda "Boş çizim"e geçmez', async () => {
+  const s = memStore(), once = await yeni({ over: { store: s } });
+  dev(once); once.doc.dirty = false; once.tabs.saved(); // yol yok, ad hâlâ "Yeni.dxf": veri bu adla saklandı
+  assert.ok(projectFor(s, ['ad:yeni.dxf']));
+  const w = await oturum(s); w.neu(); await sleep(2);
+  assert.equal(w.project.list[0].name, 'P0'); assert.equal(w.doc.dirty, false); assert.ok(!w.said.includes('projcarry'));
+  // önceki sürümün kaydında işaret yoktur ve kapanışta sormazdı: tek kopya sayılır
+  const e = memStore(); e.setItem('voltcad.panels.byfile', JSON.stringify({ owner: 'ad:yeni.dxf', map: {} }));
+  const v = await oturum(e); v.neu(); await sleep(2); assert.equal(v.project.list[0].name, 'ESKI'); assert.equal(v.doc.dirty, true);
+});
+
+test('Pencere açılırken panoya eklenen boş alanlar (pano yerleşimi, boyutlandırma) imzayı değiştirmez; girilen değer değiştirir', async () => {
+  const { panelRating } = await import('../src/cabinet.js');
+  const bos = newPanel(); delete bos.mainRcdType; const once = projectSig({ list: [bos] });
+  const p = structuredClone(bos); p.uid = 'u1'; panelRating(p); p.spd = {}; p.mainRcdType = 'A';
+  assert.equal(projectSig({ list: [p] }), once);
+  p.iec61439.InA = 125; assert.notEqual(projectSig({ list: [p] }), once);
+  p.iec61439.InA = ''; p.spd.type = '2'; assert.notEqual(projectSig({ list: [p] }), once);
+  p.spd = {}; p.limit = ''; assert.notEqual(projectSig({ list: [p] }), once, 'silinen sınır değişikliktir');
+});
+
+test('Açılırken kendiliğinden kaydeden hesap pencereleri yeni çizimi değiştirmez', async () => {
+  for (const m of ['gridconn', 'dcsys', 'pvstrings', 'ugr']) await import(`../src/ext/${m}.js`);
+  for (const k of ['gridconn', 'dcshortcircuit', 'batterysize', 'pvstring', 'ugrtable']) {
+    const H = setup([newPanel()]), once = projectSig(H.project()); let n = 0;
+    H.saveProject = () => { n++; API.projectSaved(); };
+    await openDialog(H, () => { API.registry.actions[k](); }); await sleep(350);
+    assert.ok(n > 0, k); assert.equal(projectSig(H.project()), once, k);
+  }
+});
+
+test('Çizimsiz girilen panolar, kendi panosu olan şablonla da korunur', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), f = /if \(tpl\?\.native\) \{ (doc\.loadNative.*?) \}\r?\n/.exec(src)[1];
+  const run = (carried) => { let p = 'elle'; new Function('doc', 'tpl', 'name', 'editor', 'EXT', 'setPanelProject', f)({ loadNative() {} }, { native: { panels: { list: [1] } } }, '', { setUcs() {} }, { fileTabs: { active: { carried } } }, () => { p = 'şablon'; }); return p; };
+  assert.equal(run('x'), 'elle'); assert.equal(run(null), 'şablon'); assert.equal(run(undefined), 'şablon');
+});
+
+test('DWG yazımının program tuttuğu özeti (son dışa aktarma) proje değişikliği değildir', () => {
+  const p = { list: [newPanel()] }, once = projectSig(p);
+  p.ext = { dwgout: { last: { date: '2026', ok: true } }, dwginplace: { last: { date: '2026', ok: false } } };
+  assert.equal(projectSig(p), once);
+});

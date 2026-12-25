@@ -5,10 +5,12 @@
 import { nameKey } from '../filename.js';
 import { pathKey } from './model.js';
 import { VD_DEFAULTS } from '../panel.js';
+import { RATING_DEFAULTS } from '../cabinet.js';
 import { isExtStart } from '../ext-api.js';
 
 export const PROJECTS_KEY = 'voltcad.panels.byfile';
 export const NO_KEY = '-';
+export const STORE_V = 2; // 2: yeni çizimin projesi dosya adıyla saklanmaz. Önceki sürümler saklardı; onların kaydında v yoktur
 export const MAX_CHARS = 3e6; // bütün kayıtlar için üst sınır: aynı depodaki uygulama ayarlarına yer kalır
 const isDrawing = (n) => /\.(dwg|dxf)$/i.test(String(n || ''));
 
@@ -18,7 +20,7 @@ export function projectKeys({ fileName, filePath, savePath } = {}) {
   return keys.length ? keys : !filePath && isDrawing(fileName) ? ['ad:' + nameKey(fileName)] : [];
 }
 export function readProjects(store) {
-  try { const o = JSON.parse(store.getItem(PROJECTS_KEY) || '{}'); return { owner: typeof o.owner === 'string' ? o.owner : null, map: o.map && typeof o.map === 'object' ? o.map : {} }; } catch { return { owner: null, map: {} }; }
+  try { const o = JSON.parse(store.getItem(PROJECTS_KEY) || '{}'); return { v: o.v || 0, owner: typeof o.owner === 'string' ? o.owner : null, map: o.map && typeof o.map === 'object' ? o.map : {} }; } catch { return { v: 0, owner: null, map: {} }; }
 }
 /** Saklanan proje (yoksa null) */
 export function projectFor(store, keys) {
@@ -34,8 +36,8 @@ export function projectFor(store, keys) {
 export function storeProject(store, keys, project, { blank = '', now = Date.now(), owner = keys[0] || null } = {}) {
   const st = readProjects(store), json = JSON.stringify(project);
   let dirty = false;
-  const moved = st.owner !== owner;
-  st.owner = owner;
+  const moved = st.owner !== owner || st.v !== STORE_V;
+  st.owner = owner; st.v = STORE_V;
   for (const k of keys) {
     const old = Object.hasOwn(st.map, k) ? JSON.stringify(st.map[k].p) : null;
     if (old === json || (old == null && json === blank)) continue;
@@ -53,14 +55,15 @@ function filled(x) {
   if (x && typeof x === 'object') { const e = Object.entries(x).map(([k, v]) => [k, filled(v)]).filter(([, v]) => v !== undefined); return e.length ? Object.fromEntries(e) : undefined; }
   return x === '' || x == null ? undefined : x;
 }
-/** PANO penceresi eski panolara bu alanları açılırken ekler */
-const withDefaults = (p) => (p && typeof p === 'object' ? { ...VD_DEFAULTS, ...p, mainRcdType: p.mainRcdType || 'A' } : p);
+const LOGS = new Set(['dwgout', 'dwginplace']); // yalnız son DWG yazımının özeti: program yazar, kullanıcı verisi değildir
+/** PANO, pano yerleşimi ve boyutlandırma pencereleri panoya bu alanları açılırken ekler; uid iç kimliktir. Boş alanları filled() atar */
+const withDefaults = (p) => (p && typeof p === 'object' ? Object.assign({ ...VD_DEFAULTS, mainRcdType: '', iec61439: null }, p, { mainRcdType: p.mainRcdType || 'A', iec61439: { ...RATING_DEFAULTS, ...p.iec61439 }, uid: null }) : p); // sıra sabit kalsın diye Object.assign
 /** Projenin .vcad'e yazılan içeriğinin imzası. Kendiliğinden oluşan hesap ayarları (ext-api extData) sayılmaz. Etkin pano (cur) görünümdür; kaynak penceresinin açılış değerleri (400 V, c = 1,1) değişiklik değildir */
 export function projectSig(p) {
   if (!p) return 'null';
   const { list, cur, source, ...rest } = p, s = filled(source);
   if (s && +s.Ur === 400) delete s.Ur;
   if (s && +s.c === 1.1) delete s.c;
-  if (rest.ext) rest.ext = Object.fromEntries(Object.entries(rest.ext).filter(([, v]) => !isExtStart(v)));
-  return JSON.stringify([Array.isArray(list) ? list.map(withDefaults) : list, filled(s), filled(rest)]);
+  if (rest.ext) rest.ext = Object.fromEntries(Object.entries(rest.ext).filter(([k, v]) => !LOGS.has(k) && !isExtStart(v)));
+  return JSON.stringify([Array.isArray(list) ? list.map((p) => filled(withDefaults(p)) ?? null) : list, filled(s), filled(rest)]);
 }

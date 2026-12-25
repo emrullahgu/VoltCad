@@ -154,8 +154,8 @@ export function createTabs(o) {
    *  Hiçbir çizime ait değilse ya da bu oturumda değiştirildiyse tek kopyadır: geçer ve değişiklik sayılır. Eski sürüm yeni çizimin projesini
    *  'ad:Yeni çizim.dxf' sahibiyle yazar ve kapanışta sormazdı: o da tek kopyadır */
   function carryStart(keep) {
-    const { owner } = readProjects(store), old = projectKeys({ fileName: o.newDrawingName || 'Yeni çizim.dxf' })[0];
-    if (!keep && owner && owner !== old && untouched()) { H.setProject?.(core.newProject()); return; }
+    const { owner, v } = readProjects(store), old = projectKeys({ fileName: o.newDrawingName || 'Yeni çizim.dxf' })[0];
+    if (!keep && owner && (v || owner !== old) && untouched()) { H.setProject?.(core.newProject()); return; }
     const s = projSigNow();
     if (s === projectSig(core.newProject())) return;
     active.carried = s;
