@@ -1,0 +1,6 @@
+{
+  "Eksenin iki yanındaki parçalar dönerken çakışıyor, ortak hacim iki kez sayılırdı (bölgeyi eksenin tek tarafında bırakın)": "Części po obu stronach osi nakładają się podczas obrotu, więc wspólna objętość zostałaby policzona dwukrotnie (pozostaw region po jednej stronie osi)",
+  "Baz noktası dizinin merkezinde ve öğeler döndürülmüyor: kopyalar üst üste binerdi. Başka bir baz noktası seçin ya da öğeleri döndürün": "Punkt bazowy leży w środku szyku, a elementy nie są obracane: kopie nałożyłyby się na siebie. Wybierz inny punkt bazowy lub obróć elementy",
+  "Yalnız tek taramanın sınırı değiştirilebilir — değişecek taramayı tıklayın": "Można zmienić obwiednię tylko jednego kreskowania naraz — kliknij kreskowanie do zmiany",
+  "Kilitli hücreler değişmedi": "Zablokowane komórki nie zostały zmienione"
+}

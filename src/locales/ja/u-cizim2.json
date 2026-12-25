@@ -1,0 +1,6 @@
+{
+  "Eksenin iki yanındaki parçalar dönerken çakışıyor, ortak hacim iki kez sayılırdı (bölgeyi eksenin tek tarafında bırakın)": "軸の両側の部分が回転時に重なり、共通の体積が二重に数えられます（リージョンを軸の片側に収めてください）",
+  "Baz noktası dizinin merkezinde ve öğeler döndürülmüyor: kopyalar üst üste binerdi. Başka bir baz noktası seçin ya da öğeleri döndürün": "基点が配列の中心にあり、項目を回転しないため、コピーが重なります。別の基点を選ぶか、項目を回転してください",
+  "Yalnız tek taramanın sınırı değiştirilebilir — değişecek taramayı tıklayın": "境界を変更できるハッチングは1つだけです — 変更するハッチングをクリックしてください",
+  "Kilitli hücreler değişmedi": "ロックされたセルは変更されませんでした"
+}

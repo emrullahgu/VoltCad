@@ -1,0 +1,6 @@
+{
+  "Eksenin iki yanındaki parçalar dönerken çakışıyor, ortak hacim iki kez sayılırdı (bölgeyi eksenin tek tarafında bırakın)": "Les parties situées de part et d’autre de l’axe se chevauchent lors de la révolution : le volume commun serait compté deux fois (gardez la région d’un seul côté de l’axe)",
+  "Baz noktası dizinin merkezinde ve öğeler döndürülmüyor: kopyalar üst üste binerdi. Başka bir baz noktası seçin ya da öğeleri döndürün": "Le point de base est au centre du réseau et les éléments ne sont pas pivotés : les copies se superposeraient. Choisissez un autre point de base ou faites pivoter les éléments",
+  "Yalnız tek taramanın sınırı değiştirilebilir — değişecek taramayı tıklayın": "Le contour d’une seule hachure peut être modifié à la fois — cliquez sur la hachure à modifier",
+  "Kilitli hücreler değişmedi": "Les cellules verrouillées n’ont pas été modifiées"
+}

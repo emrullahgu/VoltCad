@@ -1,0 +1,6 @@
+{
+  "Eksenin iki yanındaki parçalar dönerken çakışıyor, ortak hacim iki kez sayılırdı (bölgeyi eksenin tek tarafında bırakın)": "Части по обе стороны от оси перекрываются при вращении, и общий объём был бы учтён дважды (оставьте область по одну сторону от оси)",
+  "Baz noktası dizinin merkezinde ve öğeler döndürülmüyor: kopyalar üst üste binerdi. Başka bir baz noktası seçin ya da öğeleri döndürün": "Базовая точка находится в центре массива, а элементы не поворачиваются: копии наложились бы друг на друга. Выберите другую базовую точку или поверните элементы",
+  "Yalnız tek taramanın sınırı değiştirilebilir — değişecek taramayı tıklayın": "Изменить контур можно только у одной штриховки — щёлкните штриховку, которую нужно изменить",
+  "Kilitli hücreler değişmedi": "Заблокированные ячейки не изменены"
+}

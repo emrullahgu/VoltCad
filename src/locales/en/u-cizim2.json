@@ -1,0 +1,6 @@
+{
+  "Eksenin iki yanındaki parçalar dönerken çakışıyor, ortak hacim iki kez sayılırdı (bölgeyi eksenin tek tarafında bırakın)": "The parts on both sides of the axis overlap when revolved, so the shared volume would be counted twice (keep the region on one side of the axis)",
+  "Baz noktası dizinin merkezinde ve öğeler döndürülmüyor: kopyalar üst üste binerdi. Başka bir baz noktası seçin ya da öğeleri döndürün": "The base point is at the array center and items are not rotated, so the copies would lie on top of each other. Choose another base point or rotate the items",
+  "Yalnız tek taramanın sınırı değiştirilebilir — değişecek taramayı tıklayın": "The boundary of only one hatch can be changed at a time — click the hatch to change",
+  "Kilitli hücreler değişmedi": "Locked cells were not changed"
+}
