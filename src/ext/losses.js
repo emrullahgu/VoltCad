@@ -269,7 +269,7 @@ function resultNodes(A, { update, build }) {
       h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { gs.loads.splice(i, 1); persist(); build(); } }, '×')));
   });
   out.push(h('div', { style: 'overflow:auto' }, h('table', { class: 'count-table', 'data-loss': 'gen', style: 'font-size:11px' },
-    h('thead', {}, h('tr', {}, ...[t('Yük'), 'kW', 'cos φ', 'Motor', 'η', 'Ist/In', t('Kalkış'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...gRows))));
+    h('thead', {}, h('tr', {}, ...[t('Yük'), 'kW', 'cos φ', t('Motor'), 'η', 'Ist/In', t('Kalkış'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...gRows))));
   out.push(h('div', { class: 'row', style: 'gap:6px' },
     h('button', { class: 'btn small', type: 'button', onclick: () => { gs.loads.push({ name: t('Yük'), kW: 10, cos: 0.9, motor: false }); persist(); build(); } }, t('+ Yük')),
     h('button', { class: 'btn small', type: 'button', title: t('Motor devreleri ayrı, diğer devreler pano başına ks ile toplam'), onclick: () => { gs.loads = genLoadsFromPanels(A.list); persist(); build(); } }, t('Panolardan doldur'))));

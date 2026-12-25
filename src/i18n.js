@@ -261,6 +261,12 @@ export function tn(singular, plural, n, params) { return pluralIn(lang, singular
 
 export function setOutLangResolver(fn) { outLangResolver = typeof fn === 'function' ? fn : null; }
 export function setOutLang(code) { outLangFixed = code || null; if (code) ensureLanguage(code); }
+/** fn'i (eşzamanlı) verilen çıktı diliyle çalıştırır: belge için üretilen grafik pencerede arayüz dilinde gösterilirken */
+export function withOutLang(code, fn) {
+  const prev = outLangFixed;
+  outLangFixed = code;
+  try { return fn(); } finally { outLangFixed = prev; }
+}
 /** Belgeye yazılan metinlerin dili: sabitlenmiş > belge ayarı > 'tr' (eski çizimler Türkçe kalır) */
 export function getOutLang() {
   if (outLangFixed) return outLangFixed;

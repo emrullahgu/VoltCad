@@ -245,7 +245,7 @@ export async function netDialog(view = 'modes') {
       const T0 = A.topo.get(M.net.activeMode) || A.topo.values().next().value;
       const pathRows = [...M.nodes.values()].filter((n) => n.kind === 'bus').sort((a, b) => natural(a.name, b.name)).map((n) => {
         const p = feedPath(T0, n.id);
-        return h('tr', {}, td(n.name), td(T0.busSys.get(n.id) || '—'), td(p.length ? p.map((x) => (x.branch ? `${M.branches.get(x.branch).switches.join('+')} → ` : '') + netLabel(M, x.node).replace(/ \(.*\)$/, '')).join(' ') : h('span', { style: 'color:var(--danger)' }, 'enerjisiz')));
+        return h('tr', {}, td(n.name), td(T0.busSys.get(n.id) || '—'), td(p.length ? p.map((x) => (x.branch ? `${M.branches.get(x.branch).switches.join('+')} → ` : '') + netLabel(M, x.node).replace(/ \(.*\)$/, '')).join(' ') : h('span', { style: 'color:var(--danger)' }, t('enerjisiz'))));
       });
       return h('div', { style: 'max-height:62vh;overflow:auto' },
         h('div', { class: 'section-title' }, t('Bulgular — {findings}', { findings: [tn('{n} hata', A.counts.error), tn('{n} uyarı', A.counts.warn), tn('{n} denetlenemedi', A.counts.unchecked), tn('{n} bilgi', A.counts.info)].join(', ') })),

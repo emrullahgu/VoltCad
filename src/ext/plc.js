@@ -344,7 +344,7 @@ async function assignDialog() {
           const reqs = [];
           for (const [c, s] of picks) { const tt = typicalById(s.value); if (tt) reqs.push(requestOf(c, tt)); }
           resolve({ reqs, station: stSel.value || null }); close();
-        } }, 'Ata')));
+        } }, t('Ata'))));
   });
   if (!res?.reqs?.length) return;
   const r = autoAssign(m, res.reqs, { station: res.station });

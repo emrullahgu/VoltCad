@@ -1,0 +1,16 @@
+{
+  "Esas": "기준",
+  "klemens": "단자",
+  "ray": "레일",
+  "kısayol kaldırıldı": "단축키가 제거됨",
+  "Karakteristik": "특성",
+  "Gerilim U [kV]": "전압 U [kV]",
+  "Rp0,2 (N/mm²)": "Rp0.2 (N/mm²)",
+  "Kuvvet: {force}; gerilme: {stress}; mesnet: {support}; frekans: {freq}. ": "힘: {force}; 응력: {stress}; 지지점: {support}; 주파수: {freq}. ",
+  "duvar olmayabilecek katman: {names}": "벽이 아닐 수 있는 도면층: {names}",
+  "kapı kanadı ya da yayı: {names}": "문짝 또는 문 호: {names}",
+  "blok: {names}": "블록: {names}",
+  "elektrik katmanındaki çizgi: {names}": "전기 도면층의 선: {names}",
+  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "경고: 찾은 경계의 일부가 벽이 아닐 수 있습니다({list}). 면적을 확인하고, 잘못되었으면 닫힌 폴리선을 선택하십시오",
+  " (bu klavye yerleşiminde {combo})": " (이 키보드 배열에서는 {combo})"
+}

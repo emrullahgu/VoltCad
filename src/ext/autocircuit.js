@@ -285,7 +285,7 @@ function resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes = [] }) {
     if (plan.some((c) => c.over)) notes.push(t('Tek başına sınırı aşan sembol (ör. dizi ekleme) kendi devresine konuldu.'));
     if (kindFixes.length) notes.push(t('Dolu numarası kullanılan cetvel satırlarının faz türü devreye uyduruldu: {v} — kesit ve korumayı cetvelde gözden geçirin.', { v: kindFixes.map((k) => `${k.no} (${k.from} → ${k.to})`).join(', ') }));
     f.append(h('h2', {}, t('AUTODEVRE — {pano}: {planCount} devre oluşturuldu', { pano: res.pano, planCount: plan.length })),
-      h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Devre'), t('Tür'), t('Sembol'), t('Güç W'), t('Güzergâh m'), 'Faz', t('Kablo'), ''].map((tv) => h('th', {}, tv)))), h('tbody', {}, ...rows)),
+      h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Devre'), t('Tür'), t('Sembol'), t('Güç W'), t('Güzergâh m'), t('Faz'), t('Kablo'), ''].map((tv) => h('th', {}, tv)))), h('tbody', {}, ...rows)),
       ...notes.map((tv) => h('p', { class: 'muted', style: 'margin:0' }, tv)),
       h('p', { class: 'note' }, t('Devreler {pano} cetveline aktarıldı (P = ΣGUC; L = güzergâh × (1 + güzergâh payı) + düşey pay). Kesit ve koruma için cetveli açın; uygunluk için TESISATDENETIM. Geri al (U) tüm işlemi — semboller, güzergâhlar ve cetvel — tek adımda geri alır.', { pano: res.pano })),
       h('div', { class: 'actions' },

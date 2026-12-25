@@ -136,7 +136,7 @@ registry.toolOptions = registry.toolOptions || {};
 export function registerToolOption(toolName, opt) { registry.toolOptions[toolName] = opt; }
 
 // ---------------- İç noktadan sınır halkası bulucu ----------------
-// registerRingFinder((ed, p, kind) => number[]|null)   kind: 'hatch' | 'light' | 'area'
+// registerRingFinder((ed, p, kind) => number[]|null)   kind: 'hatch' | 'light' | 'area'; halkada .warn: gösterilecek kuşku iletisi
 // Kayıtlı değilse editor.js boundary.js/findBoundary'yi (yalnız görünür ekran, boşluksuz) kullanır.
 registry.ringFinder = registry.ringFinder || null;
 export function registerRingFinder(fn) { registry.ringFinder = fn; }

@@ -395,7 +395,7 @@ async function wizardDialog() {
           h('div', { style: 'max-height:40vh;overflow:auto' }, h('table', { class: 'count-table', style: 'font-size:11px' },
             h('thead', {}, h('tr', {}, ...[t('Pano'), t('Devre'), 'Ib A', 'In A', t('Kesit önce'), t('Kesit sonra'), t('Belirleyici'), t('Durum')].map((x) => h('th', {}, x)))),
             h('tbody', {}, ...R.rows.map((r) => h('tr', {}, td(r.pano), td(r.no), td(f2(r.Ib, 1)), td(r.In ?? '—'),
-              td(r.from ? `${r.from.n > 1 ? r.from.n + '×' : ''}${f2(r.from.S, 1)}` : '—'), td(`${r.to.n > 1 ? r.to.n + '×' : ''}${f2(r.to.S, 1)}`), td(governingText(r.governing)), td({ ok: 'uygun', bad: 'YETERSİZ', unchecked: 'denetlenemedi' }[r.status] || r.status)))))));
+              td(r.from ? `${r.from.n > 1 ? r.from.n + '×' : ''}${f2(r.from.S, 1)}` : '—'), td(`${r.to.n > 1 ? r.to.n + '×' : ''}${f2(r.to.S, 1)}`), td(governingText(r.governing)), td({ ok: t('uygun'), bad: t('YETERSİZ'), unchecked: t('denetlenemedi') }[r.status] || r.status)))))));
       },
       report: () => {
         if (!report) {
@@ -462,7 +462,7 @@ async function wizardDialog() {
           idx < WIZ_STEPS.length - 1
             ? h('button', { class: 'btn primary', type: 'button', onclick: () => { step = WIZ_STEPS[idx + 1].key; render(); } }, t('İleri ›'))
             : h('button', { class: 'btn primary', type: 'button', onclick: async () => {
-              const ok = await H.confirm?.('AGTASARIM', mergeMode === 'replace' ? t('Pano projesi ve ağ verisi sihirbazdakiyle DEĞİŞTİRİLECEK (geri alınabilir). Devam edilsin mi?') : t('Sihirbazdaki panolar mevcut projeye eklenecek. Devam edilsin mi?'), 'Uygula') ?? true;
+              const ok = await H.confirm?.('AGTASARIM', mergeMode === 'replace' ? t('Pano projesi ve ağ verisi sihirbazdakiyle DEĞİŞTİRİLECEK (geri alınabilir). Devam edilsin mi?') : t('Sihirbazdaki panolar mevcut projeye eklenecek. Devam edilsin mi?'), t('Uygula')) ?? true;
               if (!ok) return;
               try {
                 st.wizard = W;
@@ -471,7 +471,7 @@ async function wizardDialog() {
                 try { H.renderer?.zoomExtents?.(); } catch { /* yok say */ }
                 resolve(r); close();
               } catch (err) { H.toast(`AGTASARIM: ${err.message}`, true); }
-            } }, 'Uygula')));
+            } }, t('Uygula'))));
     }
     render();
     f.append(body);
