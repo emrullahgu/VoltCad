@@ -249,3 +249,15 @@ test('İngilizce arayüz ve belge: düğme adı çevrilir, Türkçe kalmaz', asy
     assert.match(AC.driftNote(D), /press "Update from drawing"/); assert.doesNotMatch([AC.driftHead(), ...AC.driftLines(D), AC.driftNote(D)].join(' '), /[ğşıİĞŞ]|cetvel/);
   } finally { setLang('tr', { persist: false }); setOutLang(''); }
 });
+test('yalnız yedek devreli pano: çizim cetvelden farklı olsa da olmasa da hiçbir yerde "uygun" yazmaz', async () => {
+  const yedek = () => { const doc = new CadDocument(), pn = boş(), list = [pn]; doc.units = 4; pn.circuits = [{ ...structuredClone(exampleCircuits()[0]), no: '1', desc: 'Yedek', P: '', L: '' }]; return { doc, pn, list }; };
+  for (const farklı of [false, true]) {
+    const p = yedek();
+    if (farklı) add(p.doc, 'yeni', 5, '4', '300');
+    assert.deepEqual(nos(p.doc, p.list), farklı ? ['TP-1/4'] : []);
+    assert.equal(panelStatus(p.pn, computeProject(p.list).get('TP-1')).status, 'spare');
+    const metin = [await pano(p), csv(p), çizim(p), ...await rapor(p)];
+    for (const s of metin) assert.doesNotMatch(s, /Tüm devreler:|Denetim: UYGUN|sağlanmaktadır/);
+    for (const s of metin.slice(1, 3)) { assert.match(s, /yalnız yedek devre/); assert.equal(/Çizimden güncelle/.test(s), farklı); }
+  }
+});
