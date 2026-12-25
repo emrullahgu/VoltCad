@@ -3,7 +3,8 @@
 import { cfgOf, unitMmOf } from './annoscale.js';
 import { UNIT_METERS, spaceUnits } from './units.js';
 
-const OWN = new Set(['E-TEK-HAT', 'E-CETVEL', 'E-KOLON', 'E-METRAJ', 'E-HARMONIK', 'E-HESAP', 'FV-TEKHAT', 'FV-TEKHAT-HAT', 'FV-TEKHAT-YAZI']); // önceki şemalar plan boyutuna sayılmaz: art arda konan şemalar eşit boyda çıkar
+const OWN = new Set(['E-TEK-HAT', 'E-CETVEL', 'E-KOLON', 'E-METRAJ', 'E-HARMONIK', 'E-HESAP', 'FV-TEKHAT', 'FV-TEKHAT-HAT', 'FV-TEKHAT-YAZI',
+  'YK-KORUMA', 'YK-KORUNMAYAN', 'YK-KESIT', 'YK-KESIT-IZ', 'YK-KESIT-TEMAS', 'YK-AG-HATA', 'YK-NOT']); // önceki şemalar plan boyutuna sayılmaz: art arda konan şemalar eşit boyda çıkar
 const PAPER_H = 2.5; // kâğıtta yazı yüksekliği [mm]
 const A0 = [1189, 841], A1 = [800, 550]; // A1: kenar payı düşülmüş
 const SCALES = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
