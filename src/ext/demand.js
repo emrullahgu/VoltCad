@@ -28,7 +28,8 @@ export function normalizeState(st) {
   if (typeof o.profile !== 'string') o.profile = '';
   o.useKs = !!o.useKs; o.report = !!o.report; o.redundant = !!o.redundant;
   for (const k of ['buildingFactor', 'reserve', 'maxLoading', 'n']) if (o[k] === '' || !Number.isFinite(+o[k])) o[k] = DEFAULTS[k]; else o[k] = +o[k];
-  if (!(o.buildingFactor > 0)) o.buildingFactor = 1;
+  for (const k of ['buildingFactor', 'maxLoading', 'n']) if (!(o[k] > 0)) o[k] = DEFAULTS[k]; // βmax = 0 sessizce 1 sayılırdı
+  if (o.reserve < 0) o.reserve = DEFAULTS.reserve;
   if (!Array.isArray(o.userProfiles)) o.userProfiles = [];
   // profil nesneleri aynen korunur (sekmedeki düzenleme başvuruları kopmasın). Doğrulamadan geçmeyenler de SİLİNMEZ:
   // hesapta kullanılmaz (readView süzer), sekmede uyarı ile gösterilir; kullanıcı düzeltip yeniden içe aktarabilir ya da silebilir.
@@ -275,7 +276,7 @@ export function render(el) {
     t('Kurulu {v} kW → talep {v2} kW, {v3} kVA, cos φ {v4}, I = {v5} A ({v6} V){v7}; genel katsayı {v8}.', { v: f(b.installed), v2: f(b.Pd), v3: f(b.Sd), v4: f(b.cos, 3), v5: f(b.I, 1), v6: f(b.U, 0), v7: b.buildingFactor !== 1 ? t(', kök panolar arası eşzamanlılık {v}', { v: f(b.buildingFactor, 3) }) : '', v8: f(b.k, 3) })));
   if (sum.byClass.length) out.push(h('div', { style: 'font-size:11px;opacity:.85' }, t('Kurulu güç sınıflara göre: ') + sum.byClass.map((c) => `${c.label} ${f(c.installed)} kW`).join(' · ')));
   const tg = h('div', { class: 'prop-grid', style: 'grid-template-columns:minmax(110px,45%) 1fr;margin-top:6px' });
-  const numS = (k, l, tip) => { tg.append(h('label', { title: tip }, l), h('input', { type: 'number', step: 'any', 'data-k': k, value: String(st[k]), style: 'width:80px', onchange: (e) => { S()[k] = +e.target.value; rerender(); } })); };
+  const numS = (k, l, tip) => { tg.append(h('label', { title: tip }, l), h('input', { type: 'number', step: 'any', 'data-k': k, value: String(st[k]), style: 'width:80px', onchange: (e) => { S()[k] = e.target.value; rerender(); } })); };
   numS('reserve', t('Trafo yedek payı [%]'), t('Sgerek = S · (1 + yedek) / βmax'));
   numS('maxLoading', t('En büyük yükleme βmax [%]'));
   numS('n', t('Trafo sayısı'));
@@ -343,11 +344,12 @@ export function render(el) {
       live.rules[cls] = r;
       rerender();
     };
+    const setNum = (cls, k, e) => { if (e.target.value === '') render(el); else setRule(cls, { [k]: +e.target.value }); }; // boşaltılan katsayı 0 değildir: eski değer geri gelir
     const ruleCell = (cls, r) => {
       if (!editable) return h('td', {}, r.method === 'constant' ? `k = ${f(r.factor, 3)}` : r.method === 'largestMotor' ? t('en büyük × {v}, diğer × {v2}', { v: f(r.largest, 2), v2: f(r.factor, 2) }) : `${formatSteps(r.steps)}${r.basis ? ` (${r.basis})` : ''}`);
       if (r.method === 'constant' || r.method === 'largestMotor') {
-        return h('td', {}, r.method === 'largestMotor' ? h('input', { type: 'number', step: '0.05', style: 'width:56px', value: String(r.largest), title: t('En büyük motor katsayısı'), onchange: (e) => setRule(cls, { largest: +e.target.value }) }) : '',
-          h('input', { type: 'number', step: '0.05', style: 'width:56px', value: String(r.factor), title: r.method === 'largestMotor' ? t('Diğer motorlar katsayısı') : t('Katsayı'), onchange: (e) => setRule(cls, { factor: +e.target.value }) }));
+        return h('td', {}, r.method === 'largestMotor' ? h('input', { type: 'number', step: '0.05', style: 'width:56px', value: String(r.largest), title: t('En büyük motor katsayısı'), onchange: (e) => setNum(cls, 'largest', e) }) : '',
+          h('input', { type: 'number', step: '0.05', style: 'width:56px', value: String(r.factor), title: r.method === 'largestMotor' ? t('Diğer motorlar katsayısı') : t('Katsayı'), onchange: (e) => setNum(cls, 'factor', e) }));
       }
       return h('td', {}, h('input', { value: formatSteps(r.steps), style: 'width:150px', title: t('sınır:katsayı; … (ör. 8:0,6; *:0,4)'), onchange: (e) => { try { setRule(cls, { steps: parseSteps(e.target.value) }); } catch (err) { H.toast(err.message, true); } } }),
         r.method === 'byLoad' ? h('select', { onchange: (e) => setRule(cls, { basis: e.target.value }) }, ...['kW', 'kVA'].map((x) => h('option', { value: x, selected: r.basis === x }, x))) : '');
