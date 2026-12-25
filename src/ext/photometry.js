@@ -14,10 +14,10 @@ import { linePath } from '../editor.js';
 import { transformEntity } from '../document.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { publishLightResult } from '../ext-api.js'; // d2y/lightviz: sahte renk / izolüks / fotometrik katı
-import { t, tOut, tn, N_, numLocale, getOutLang, parseNum, fmtNumOut } from '../i18n.js';
+import { t, tOut, tn, N_, numLocale, getLang, getOutLang, parseNum, fmtNumOut } from '../i18n.js';
 import { blockText } from '../symtext.js';
 import { axisWarning } from '../light/axischeck.js';
-import { todayIso } from '../i18nout.js';
+import { todayIso, pctUi } from '../i18nout.js';
 
 const LAYER = 'E-AYD-HESAP';
 const KEY = 'photometry';
@@ -107,7 +107,7 @@ function typeInfo(T) {
     h('div', {}, h('b', {}, `${T.id} — ${ph.format}: ${i.lumName || '—'}`), ` (${T.file})`),
     h('div', {}, t('{v} · {n} C düzlemi × {n2} γ açısı · Imax {Imax} cd{v2}{v3}', { v: SYMMETRY_LABELS[ph.sym], n: ph.planes.length, n2: ph.gAngles.length, Imax: fmt(ph.Imax, 0), v2: i.converted ? t(' · {converted} çevrildi', { converted: i.converted }) : '', v3: ph.tilt ? ` · TILT ${i.tilt}` : '' })),
     h('div', {}, ph.absolute ? t('Mutlak fotometri (IES lamba akısı −1): ışık şiddetleri dosyadaki gibi kullanılır.')
-      : t('Lamba akısı Φ = {flux} lm{v}{v2}', { flux: fmt(fl.flux, 0), v: T.fluxScale !== 1 ? t(' (kullanıcı Φ ile ölçek {fluxScale})', { fluxScale: fmt(T.fluxScale, 4) }) : '', v2: ph.format === 'EULUMDAT' ? ` · LORL %${fmt(i.LORL, 1)}` : '' })),
+      : t('Lamba akısı Φ = {flux} lm{v}{v2}', { flux: fmt(fl.flux, 0), v: T.fluxScale !== 1 ? t(' (kullanıcı Φ ile ölçek {fluxScale})', { fluxScale: fmt(T.fluxScale, 4) }) : '', v2: ph.format === 'EULUMDAT' ? ` · LORL ${pctUi(fmt(i.LORL, 1))}` : '' })),
     h('div', {}, t('Dağılımdan armatür akısı ≈ {v} lm{v2}{v3}', { v: fmt((T._flux ??= luminousFlux(ph)), 0), v2: fl.watt ? t(' · güç {watt} W', { watt: fmt(fl.watt, 1) }) : '', v3: T.emitL || T.emitW ? t(' · ışık yayan alan {emitL} × {emitW} m', { emitL: fmt(T.emitL, 3), emitW: fmt(T.emitW, 3) }) : '' })),
   ];
   for (const w of ph.warnings) rows.push(h('div', { class: 'bad' }, '⚠ ' + w));
@@ -413,7 +413,7 @@ function openDialog() {
         name: P.name || tOut('Alan'), date: todayIso(),
         file: last.used.map((u) => u.file).join(', '), lum: last.used.map((u) => `${last.used.length > 1 ? `${u.id}: ` : ''}${u.name || '—'}${last.used.length > 1 ? ` ×${u.n}` : ''}`).join('; '),
         format: [...new Set(last.R.instances.map((i) => i.type.ph.format))].join('/'),
-        phi: single ? single.phi : null, nLum: last.R.instances.length, Hm: hU != null ? last.zMin : null, wp: +P.wp, h: hU, hText: hU != null ? null : `${fmtRange(last.zMin - +P.wp, last.zMax - +P.wp, fmt)}`,
+        phi: single ? single.phi : null, nLum: last.R.instances.length, Hm: hU != null ? last.zMin : null, wp: +P.wp, h: hU, hText: hU != null ? null : fmtRange(last.zMin - +P.wp, last.zMax - +P.wp, getOutLang() === getLang() ? fmt : (v, d) => fmtNumOut(v, d, { group: true })) /* rapora çıktı diliyle yazılır */,
         MF: +P.MF, sx: res.field.sx * toM, sy: res.field.sy * toM, n: res.n, area: res.areaM2, measure: P.measure || 'Eh',
         Emin: res.Emin, Eavg: res.Eavg, Emax: res.Emax, U0: res.U0, g2: res.g2, contours: contours.reduce((s, c) => s + c.lines.length, 0), types: last.used,
       };

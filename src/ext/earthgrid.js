@@ -229,7 +229,7 @@ function openGridDialog(frame) {
       ensureSymbolBlock(doc, ROD_BLOCK);
       if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#00ff00');
       if (!doc.layers.has(NOTE_LAYER)) doc.addLayer(NOTE_LAYER, '#00ff7f');
-      const out = gridEntities(frame, r, { toM, fmt: (v) => fmt(v, 2) });
+      const out = gridEntities(frame, r, { toM });
       doc.addEntities(t('Topraklama ağı: {lines} iletken, {rods} çubuk', { lines: out.lines, rods: out.rods }), out.ents);
       st.report = true;
       persist();

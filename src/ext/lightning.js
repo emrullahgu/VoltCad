@@ -23,6 +23,7 @@ import { calcInputChanged } from './findings.js';
 import { linePath, newId } from '../editor.js';
 import { riskOutcome, fmtE } from '../lightning/risk.js';
 import { t, tnOut, tn, tOut, N_, numLocale, getOutLang, parseNum as parseNumUI } from '../i18n.js';
+import { pctUi } from '../i18nout.js';
 
 const KEY = 'lightning';
 /** Başlangıç değerleri: LPS sınıfı ve çubuk yüksekliği yalnız ÖRNEKTİR (proje girdisi); diğerleri boş başlar */
@@ -275,7 +276,7 @@ function planDialog(ring, rods, auto) {
       if (bad.length > 12) rows.push(h('div', { class: 'muted' }, tn('… ve {n} çift daha', bad.length - 12)));
       const dmax = res.pairs.reduce((m, p) => Math.max(m, p.d), 0) * tm;
       if (dmax > 0) rows.push(h('div', { class: 'muted' }, t('En büyük komşu aralık d = {dmax} m → bu aralık için gereken uç yüksekliği h ≥ p = {p}', { dmax: fmt(dmax, 2), p: isFinite(sphereSag(c.R, dmax)) ? fmt(sphereSag(c.R, dmax), 3) + ' m' : '— (d/2 > R)' })));
-      rows.push(h('div', { style: 'margin-top:6px' }, ...boldIn(h, t('Çatı alanı {roof} m², korunmayan alan {unprotected}', { roof: fmt(res.roofArea * tm * tm, 2), unprotected: '\u0001' }), `${fmt(res.area * tm * tm, 2)} m² (%${fmt(res.ratio * 100, 2)})`), '  ', okSpan(res.protected, t('ÇATI KORUNUYOR'), t('KORUNMAYAN ALAN VAR'))));
+      rows.push(h('div', { style: 'margin-top:6px' }, ...boldIn(h, t('Çatı alanı {roof} m², korunmayan alan {unprotected}', { roof: fmt(res.roofArea * tm * tm, 2), unprotected: '\u0001' }), `${fmt(res.area * tm * tm, 2)} m² (${pctUi(fmt(res.ratio * 100, 2))})`), '  ', okSpan(res.protected, t('ÇATI KORUNUYOR'), t('KORUNMAYAN ALAN VAR'))));
       for (const w of res.warnings) rows.push(h('div', { style: 'color:var(--warn)' }, '⚠ ' + w));
       out.replaceChildren(...rows);
     };

@@ -116,8 +116,8 @@ const PCT = new Map();
 /**
  * Yüzde işareti belge dilindeki yerinde: tr "%12,5", en "12.5%", de / fr / ru "12,5 %". v: biçimlenmiş metin (ya da sayı).
  */
-export function pctOut(v, digits = 2) {
-  const lang = getOutLang(), s = typeof v === 'number' ? (Number.isFinite(v) ? v.toLocaleString(numLocale(lang), { maximumFractionDigits: digits }) : '—') : String(v ?? '');
+export function pctOut(v, digits = 2, lang = getOutLang()) {
+  const s = typeof v === 'number' ? (Number.isFinite(v) ? v.toLocaleString(numLocale(lang), { maximumFractionDigits: digits }) : '—') : String(v ?? '');
   if (!/\d/.test(s)) return s;
   let p = PCT.get(lang);
   if (!p) {
@@ -127,6 +127,9 @@ export function pctOut(v, digits = 2) {
   }
   return p[0] + s + p[1];
 }
+
+/** Arayüzde yüzde: biçimlenmiş sayı → tr "%9,4", en "9.4%" (arayüz dili) */
+export const pctUi = (s) => (getLang() === SOURCE_LANG ? `%${s}` : pctOut(s, 2, getLang()));
 
 /** Bugün, KULLANICININ takvim günü ("2026-05-01"). toISOString() UTC günüdür: Türkiye'de gece 00–03 arası dünü yazar. */
 export const todayIso = (d = new Date()) => `${String(d.getFullYear()).padStart(4, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

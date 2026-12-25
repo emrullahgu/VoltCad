@@ -23,7 +23,7 @@ import { rotate } from '../geometry.js';
 import { transformEntity } from '../document.js';
 import { linePath } from '../editor.js';
 import { t, tn, tc, tOut, parseNum } from '../i18n.js';
-import { todayIso } from '../i18nout.js';
+import { todayIso, pctUi } from '../i18nout.js';
 /** fmtVal arayüz metninde: arayüz dilinin ondalık ayırıcısı (lejant / çizim etiketleri çıktı dilinde kalır) */
 const UI = Object.freeze({ ui: true });
 
@@ -331,7 +331,7 @@ function lvkDialog() {
         if (!T) throw new Error(t('Armatür tipi yok — FOTOMETRİ diyaloğunda fotometri dosyası yükleyin ya da “Dosyadan önizle” ile bir dosya seçin'));
         const ph = T.ph, pairs = parsePairs(st.lvkPairs);
         const title = `${T.id === '(dosya)' ? '' : `${T.id} — `}${ph.info?.lumName || T.file || ''}`;
-        const sub = [ph.format, T.file, ph.format === 'EULUMDAT' && Number.isFinite(ph.info?.LORL) ? `η (LORL) %${fmt(ph.info.LORL, 1)}` : ''].filter(Boolean).join(' · ');
+        const sub = [ph.format, T.file, ph.format === 'EULUMDAT' && Number.isFinite(ph.info?.LORL) ? `η (LORL) ${pctUi(fmt(ph.info.LORL, 1))}` : ''].filter(Boolean).join(' · ');
         if (st.lvkKind === 'cone') {
           const U = unitFactor(ph, { unit: 'cd', type: T });
           const hs = parseLevels(st.coneH); const cd = coneDiagram(ph, { heights: hs.length ? hs : [1, 2, 3, 4, 5], pairs, f: U.f });

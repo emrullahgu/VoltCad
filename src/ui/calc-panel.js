@@ -10,6 +10,7 @@ import { piecesOf } from '../modify.js';
 import { given, posOf, cosGiven, lvVolt, uncheckedText } from '../verdict.js';
 import { isolateLtr } from './bidi.js';
 import { t, tOut, fmtNum, fmtNumOut, numLocale } from '../i18n.js';
+import { pctUi } from '../i18nout.js';
 
 // host kısayolları (çağrı anında çözülür)
 const H = () => getHost();
@@ -99,7 +100,7 @@ export function renderCalc() {
       h('div', {}, `I  = ${fmt(r.I, 2)} A   (P = ${fmt(r.P, 2)} kW)`),
       h('div', {}, `R  = ${fmt(r.R, 4)} Ω   X = ${fmt(r.X, 4)} Ω`),
       h('div', {}, `ΔU = ${fmt(r.dU, 2)} V`),
-      h('div', {}, '%e = ', h('span', { class: ok ? 'ok' : 'bad' }, `${fmt(r.pct, 2)} %  ${ok ? '≤' : '>'} %${fmt(st.limit, 2)}  ${ok ? t('UYGUN') : t('UYGUN DEĞİL')}`)),
+      h('div', {}, '%e = ', h('span', { class: ok ? 'ok' : 'bad' }, `${fmt(r.pct, 2)} %  ${ok ? '≤' : '>'} ${pctUi(fmt(st.limit, 2))}  ${ok ? t('UYGUN') : t('UYGUN DEĞİL')}`)),
       h('div', {}, t('Sınırı sağlayan en küçük kesit: {section}', { section: minS ? fmtNum(minS) + ' mm²' : t('> {max} mm² (paralel kablo gerekir)', { max: SECTIONS.at(-1) }) })));
     calcState.last = { r, ok, minS };
   }
@@ -126,7 +127,7 @@ function renderComp() {
   add(t('Kademe sayısı'), inp('n', { step: '1', min: '1' })); add(t('Kademe deseni'), sel('pat', [['1:1', '1:1:1:…'], ['1:2:2', '1:2:2:…'], ['1:2:4', '1:2:4:4:…']]));
   add(t('Birim adım yuvarlama [kVAr]'), inp('round', { step: '0.5' }));
   add(t('Bara kısa devre gücü Sk [MVA] (boş: trafodan)'), inp('Sk')); add(t('Trafo Sr [kVA] / uk [%]'), h('div', { class: 'row' }, inp('Sr'), inp('uk')));
-  add(t('Reaktör oranı p'), sel('p', [['0', t('Yok (düz kondansatör)')], ['5.67', '%' + fmtNum(5.67)], ['7', '%7'], ['14', '%14']]));
+  add(t('Reaktör oranı p'), sel('p', [['0', t('Yok (düz kondansatör)')], ['5.67', pctUi(fmtNum(5.67))], ['7', pctUi(7)], ['14', pctUi(14)]]));
   add(t('Şebeke Un / kond. anma Ur [V]'), h('div', { class: 'row' }, inp('Un'), inp('Ur')));
   add(t('Reaktif sınır endüktif / kapasitif [%] (EPDK — doğrulayın)'), h('div', { class: 'row' }, inp('ind', { step: '0.5' }), inp('cap', { step: '0.5' })));
   add(t('Ölçülen enerji: aktif kWh / endüktif kVArh / kapasitif kVArh'), h('div', { class: 'row' }, inp('Wa', { placeholder: 'Wa' }), inp('Wri', { placeholder: 'Wri' }), inp('Wrc', { placeholder: 'Wrc' })));
@@ -143,10 +144,10 @@ function renderComp() {
     const out = [
       Qc < 0 ? h('div', {}, t('Mevcut cos φ₁ hedefin üstünde: kompanzasyon gerekmez')) : '',
       h('div', {}, `Q₁ = P·tanφ₁ = ${fmt(Q1, 2)} kVAr   Qc = P·(tanφ₁ − tanφ₂) = `, h('b', {}, `${fmt(Math.max(0, Qc), 2)} kVAr`)),
-      (() => { const ri = tanOf(+st.c2) * 100, lim = +st.ind; return h('div', {}, t('Hedefte endüktif reaktif / aktif oranı = tanφ₂ = '), !limOk(st.ind) ? unkEl([t('Reaktif sınır')]) : h('span', { class: ri <= lim + 1e-9 ? 'ok' : 'bad' }, `%${fmt(ri, 1)} ${ri <= lim + 1e-9 ? '≤' : '>'} %${fmt(lim, 1)}`), !limOk(st.ind) ? '' : '  ' + t('(sınırı sağlayan en düşük cos φ₂ = {cos}; kompanzasyon kademesi ve yük değişimi için pay bırakın)', { cos: fmt(cosForRatio(lim), 3) })); })(),
+      (() => { const ri = tanOf(+st.c2) * 100, lim = +st.ind; return h('div', {}, t('Hedefte endüktif reaktif / aktif oranı = tanφ₂ = '), !limOk(st.ind) ? unkEl([t('Reaktif sınır')]) : h('span', { class: ri <= lim + 1e-9 ? 'ok' : 'bad' }, `${pctUi(fmt(ri, 1))} ${ri <= lim + 1e-9 ? '≤' : '>'} ${pctUi(fmt(lim, 1))}`), !limOk(st.ind) ? '' : '  ' + t('(sınırı sağlayan en düşük cos φ₂ = {cos}; kompanzasyon kademesi ve yük değişimi için pay bırakın)', { cos: fmt(cosForRatio(lim), 3) })); })(),
     ];
     const rc = reactiveCheck({ Wa: st.Wa, Wri: st.Wri, Wrc: st.Wrc, ind: limOk(st.ind) ? +st.ind : null, cap: limOk(st.cap) ? +st.cap : null });
-    if (rc) out.push(h('div', {}, t('Ölçülen oranlar: endüktif '), rc.okInd == null ? unkEl([rc.ri == null ? 'Wri' : t('Reaktif sınır')]) : h('span', { class: rc.okInd ? 'ok' : 'bad' }, `%${fmt(rc.ri, 1)} ${rc.okInd ? '≤' : '>'} %${fmt(rc.ind, 1)}`), '   ' + t('kapasitif') + ' ', rc.okCap == null ? unkEl([rc.rc == null ? 'Wrc' : t('Reaktif sınır')]) : h('span', { class: rc.okCap ? 'ok' : 'bad' }, `%${fmt(rc.rc, 1)} ${rc.okCap ? '≤' : '>'} %${fmt(rc.cap, 1)}`),
+    if (rc) out.push(h('div', {}, t('Ölçülen oranlar: endüktif '), rc.okInd == null ? unkEl([rc.ri == null ? 'Wri' : t('Reaktif sınır')]) : h('span', { class: rc.okInd ? 'ok' : 'bad' }, `${pctUi(fmt(rc.ri, 1))} ${rc.okInd ? '≤' : '>'} ${pctUi(fmt(rc.ind, 1))}`), '   ' + t('kapasitif') + ' ', rc.okCap == null ? unkEl([rc.rc == null ? 'Wrc' : t('Reaktif sınır')]) : h('span', { class: rc.okCap ? 'ok' : 'bad' }, `${pctUi(fmt(rc.rc, 1))} ${rc.okCap ? '≤' : '>'} ${pctUi(fmt(rc.cap, 1))}`),
       rc.okCap === false ? '  — ' + t('aşırı kompanzasyon: düşük yükte kademeleri azaltın / sabit kondansatörü küçültün') : rc.okInd === false ? '  — ' + t('kompanzasyon yetersiz') : ''));
     if (plan) {
       out.push(h('div', {}, t('Kademeler: {steps} = {total} kVAr   (birim {unit} kVAr, {levels} kademe seviyesi, çözünürlük {resolution} kVAr)', { steps: plan.steps.map((q) => fmt(q, 2)).join(' + '), total: fmt(plan.total, 2), unit: fmt(plan.unit, 2), levels: plan.levels, resolution: fmt(plan.resolution, 2) })));
