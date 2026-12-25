@@ -516,6 +516,25 @@ const rowIb = (c) => (c.I == null ? null : Math.max(c.I, c.Imax || 0));
 export const known = (res, v) => (res?.cumUnk ? null : v);
 const f = (v, d = 2) => (given(v) ? (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }) : '—');
 
+const FIT_MIN = 0.5, WRAP_AT = 0.65; // en küçük genişlik çarpanı; bundan çok daralacak hücre yazısı iki satıra bölünür
+/** Yazı eni, güvenli tarafta (Arial / Helvetica harf enleri ÷ 0,716 em büyük harf yüksekliği; harf sınıfına göre üst değer) */
+const chW = (c) => (/[\u1100-\u11ff\u2e80-\ud7af\uf900-\ufaff\uff00-\uff60…—]/.test(c) ? 1.4 : /[WMmw%@]/.test(c) ? 1.32 : /[iıjltfrI.,:;'′|!()[\]\/ -]/.test(c) ? 0.47 : /\p{Lu}/u.test(c) ? 1.09 : 0.79);
+const textW = (s, th) => { let w = 0; for (const c of s) w += chW(c); return w * th; };
+const shorten = (s, th, avail) => {
+  if (textW(s, th) <= avail) return s;
+  const ch = [...s];
+  while (ch.length > 1 && textW(`${ch.join('').trimEnd()}…`, th) > avail) ch.pop();
+  return `${ch.join('').trimEnd()}…`;
+};
+/** Daraltmakla sığmayan hücre yazısı boşluktan iki satıra bölünür (ikinci satır da sığmazsa fit kısaltır) */
+const twoLines = (s, th, avail) => {
+  if (textW(s, th) * WRAP_AT <= avail) return [s];
+  const w = s.trim().split(/\s+/);
+  let k = 1;
+  while (k < w.length && textW(w.slice(0, k + 1).join(' '), th) * WRAP_AT <= avail) k++;
+  return k < w.length ? [w.slice(0, k).join(' '), w.slice(k).join(' ')] : [s];
+};
+
 /**
  * Tek hat şeması + cetvel varlıklarını üretir.
  * @param {number[]} at sol-üst köşe (çizim koordinatı)
@@ -531,8 +550,8 @@ export function panelEntities(doc, pn, at, h, list = null, src = null) {
   const line = (x1, y1, x2, y2, layer = LY, extra = {}) => E.push({ type: 'LINE', layer, colorIndex: 256, startPoint: { x: x1, y: y1, z: 0 }, endPoint: { x: x2, y: y2, z: 0 }, ...extra });
   const text = (s, x, y, th = h, rot = 0, ha = 0, va = 0, layer = LY, color = 256) => E.push({ type: 'TEXT', layer, colorIndex: color, text: String(s), startPoint: { x, y }, endPoint: { x, y }, textHeight: th, rotation: rot, xScale: 1, halign: ha, valign: va });
   const sym = (name, x, y, size, rot = 0) => E.push({ type: 'INSERT', layer: LY, colorIndex: 256, name, insertionPoint: { x, y, z: 0 }, xScale: size, yScale: size, zScale: size, rotation: rot, columnCount: 1, rowCount: 1 });
-  /** son yazıyı ayrılan boya sığdırır (genişlik çarpanı, en az 0,5; ortalama harf eni ≈ 0,6·yükseklik): uzun açıklama komşu sütuna taşmaz */
-  const fit = (avail) => { const e = E[E.length - 1], w = e.text.length * e.textHeight * 0.6; if (w > avail) e.xScale = +Math.max(0.5, avail / w).toFixed(3); };
+  /** son yazıyı ayrılan boya sığdırır: önce genişlik çarpanı (en az FIT_MIN), yetmezse "…" ile kısaltma; komşu sütuna taşmaz (tam metin veride kalır) */
+  const fit = (avail) => { const e = E[E.length - 1]; e.text = shorten(e.text, e.textHeight, avail / FIT_MIN); const w = textW(e.text, e.textHeight); if (w > avail) e.xScale = Math.floor(avail / w * 1000) / 1000; };
 
   const [x0, y0] = at;
   const n = Math.max(1, res.rows.length); // tali pano çıkışları (virtual satırlar) da baraya bağlanır
@@ -584,8 +603,13 @@ export function panelEntities(doc, pn, at, h, list = null, src = null) {
   hline(ty);
   for (const r of rowsData) {
     let cx = tx0;
-    r.forEach((s, k) => { text(String(s ?? ''), cx + h * 0.4, ty - rowH + h * 0.5, h * 0.85, 0, 0, 0, LT); fit((cols[k][1] - 0.6) * h); cx += cols[k][1] * h; });
-    ty -= rowH; hline(ty);
+    const cells = r.map((s, k) => twoLines(String(s ?? ''), h * 0.85, (cols[k][1] - 0.6) * h));
+    const rh = cells.some((c) => c.length > 1) ? rowH + h * 1.3 : rowH; // iki satıra bölünen açıklama
+    cells.forEach((ls, k) => {
+      ls.forEach((s, j) => { text(s, cx + h * 0.4, ty - rh + h * 0.5 + (rh - rowH) * (ls.length > 1 ? 1 - j : 0.5), h * 0.85, 0, 0, 0, LT); fit((cols[k][1] - 0.6) * h); });
+      cx += cols[k][1] * h;
+    });
+    ty -= rh; hline(ty);
   }
   let cx = tx0;
   for (let k = 0; k <= cols.length; k++) { line(cx, top, cx, ty, LT); if (k < cols.length) cx += cols[k][1] * h; }
