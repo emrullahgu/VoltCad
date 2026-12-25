@@ -23,6 +23,7 @@ const FIX = {
   unknownPanelSymbol: t('Pano sembolünün PANO özniteliğini projedeki bir pano adıyla eşleştirin'),
   notInPanel: t('Devreyi pano cetveline ekleyin (OTODEVRE ya da pano düzenleyicisi)'),
   panelOnly: t('Çizime yük sembolü ekleyin ya da cetvel satırını doğrulayın'),
+  powerMismatch: t('Cetveldeki P ile sembollerin GUC değerlerini eşitleyin (PANO: "Çizimden güncelle" ya da sembollerde GUC)'),
   emptyCircuit: t('Devreyi silin ya da yük ekleyin'),
   unsupplied: t('Yükleri bir devreye bağlayın; panoların kaynağa bağlı olduğunu doğrulayın'),
 };

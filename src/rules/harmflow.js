@@ -62,7 +62,7 @@ export function harmflowCtxStudy(ctx) {
   try {
     const project = { list: ctx.list(), source: P.source || null };
     const M = buildNetModel({ project, graph: ctx.doc ? ctx.net() || null : null, net: ctx.doc?.net ?? null });
-    ctx._hflow = runHarmonicStudy({ M, settings: st, lfSettings: P.ext?.loadflow || {}, panelRes: ctx.panels() || null });
+    ctx._hflow = runHarmonicStudy({ M, settings: st, lfSettings: P.ext?.loadflow || {}, panelRes: (ctx.netPanels || ctx.panels)() || null });
   } catch (err) { ctx._hflow = { error: err }; }
   return ctx._hflow;
 }

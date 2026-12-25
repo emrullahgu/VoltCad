@@ -94,7 +94,8 @@ function formView(st, { onChange, labelW = '45%' }) {
     wrap.replaceChildren(
       sec(t('Bara (PCC) ve şebeke')), g1,
       sec(t('Kompanzasyon')), g2,
-      sec(t('Yükler ve harmonik spektrumu')), list, h('div', { class: 'row', style: 'margin-top:6px;gap:6px;flex-wrap:wrap' }, addBtn, csvBtn, csvInput),
+      sec(t('Yükler ve harmonik spektrumu')),
+      h('p', { class: 'note', 'data-hm': 'namehint' }, t('BOYUTLANDIR satırı adıyla devreye bağlar: adı "pano/devre no" biçiminde yazın (ör. ADP/1). Açıklaması bu adla birebir aynı olan tek bir devre varsa o da tanınır.')), list, h('div', { class: 'row', style: 'margin-top:6px;gap:6px;flex-wrap:wrap' }, addBtn, csvBtn, csvInput),
       sec('IEEE 519'), g3,
       sec(t('Trafo (IEEE C57.110) ve kablo (IEC 60364-5-52 Ek E)')), g4,
     );

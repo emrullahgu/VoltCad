@@ -10,7 +10,7 @@ import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerExportItem, registerCommitHook,
   registerHarmonicSource, registerHarmFlowProvider, getHarmonics, extData, getHost, registerDocState,
 } from '../ext-api.js';
-import { buildNetGraph } from '../netgraph.js';
+import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js';
 import { buildNetModel } from '../net/model.js';
 import { modesOf } from '../net/opmodes.js';
 import {
@@ -95,7 +95,7 @@ export function computeHarmFlow(ctx = {}) {
     try { G = buildNetGraph(mdoc && typeof mdoc.items === 'object' ? mdoc : null, project); } catch { G = buildNetGraph(null, project); }
     const M = buildNetModel({ project, graph: G, net: mdoc?.net ?? null });
     let res = null;
-    try { res = computeProject(list, source); } catch { res = null; }
+    try { res = computeProject(withLargerPower(list, powerMismatches(G)), source); } catch { res = null; }
     const lfs = lfRead();
     let lf = false;
     if (st.useLf || st.useLfComp) { try { lf = computeLoadFlow({ list, source, mode })?.L || null; } catch { lf = null; } }
