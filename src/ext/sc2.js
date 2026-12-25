@@ -4,7 +4,7 @@
 // Ağ (kaynaklar, kuplajlar, işletme modları) AGMODELI / ISLETMEMODU ile girilir (src/ext/netmodel.js).
 import {
   registerCommand, registerAction, registerMenuItem, registerNativeHook, registerTab, registerInit, registerExportItem,
-  registerReportSection, registerLispInstaller, registerShortCircuitSource, getHost, onActiveDoc,
+  registerReportSection, registerLispInstaller, registerShortCircuitSource, getHost, drawingName, onActiveDoc,
 } from '../ext-api.js';
 import { currentModel } from './netmodel.js';
 import { analyze } from '../net/opmodes.js';
@@ -75,12 +75,12 @@ registerLispInstaller((lisp) => {
   lisp.def('VC:SC-IP', ([a]) => find(a, 'ipmax'));
 });
 
-const fileBase = (H) => String(H.modelDoc?.name || H.app?.fileName || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
+const fileBase = () => String(drawingName() || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
 async function exportCsv() {
   const H = getHost();
   const { M, R } = computeSc();
   if (!R.buses.length) { H.toast(t('Pano projesinde pano yok — önce pano cetveli oluşturun'), true); return; }
-  await H.saveBlob(`${fileBase(H)}_kisa_devre.csv`, scCsv(M, R), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
+  await H.saveBlob(`${fileBase()}_kisa_devre.csv`, scCsv(M, R), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
 }
 
 // ---------------- biçimleme ----------------
@@ -170,7 +170,7 @@ export async function scDialog(view = 'buses') {
           tabBtn('buses', t('Baralar (zarf)')), tabBtn('circuits', t('Devreler')), tabBtn('modes', t('Mod bazında')), tabBtn('settings', t('Ayarlar ve kaynaklar')), tabBtn('issues', t('Bulgular ({n})', { n: R.issues.length }))),
         view === 'buses' ? busesView(R, mn) : view === 'circuits' ? circuitsView(R, mn) : view === 'modes' ? modesView(M, R) : view === 'settings' ? settingsView(R) : issuesView(R, mn),
         h('div', { class: 'actions', style: 'flex-wrap:wrap' },
-          h('button', { class: 'btn', type: 'button', onclick: () => H.saveBlob(`${fileBase(H)}_kisa_devre.csv`, scCsv(M, R), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, 'CSV'),
+          h('button', { class: 'btn', type: 'button', onclick: () => H.saveBlob(`${fileBase()}_kisa_devre.csv`, scCsv(M, R), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, 'CSV'),
           h('button', { class: 'btn', type: 'button', title: t('Ağ modeli: kaynaklar, kuplajlar, işletme modları'), onclick: () => { end(); getHost().editor.run('netopmodes'); } }, t('İşletme modları…')),
           h('span', { style: 'flex:1' }),
           h('button', { class: 'btn', type: 'button', onclick: end }, dirty ? t('Vazgeç') : t('Kapat')),

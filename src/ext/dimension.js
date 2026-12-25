@@ -5,7 +5,7 @@
 // tipi alanları pano ve devre kayıtlarında (pano projesiyle birlikte saklanır).
 import {
   registerCommand, registerAction, registerMenuItem, registerExportItem, registerReportSection, registerSysvar, registerInit,
-  registerLispInstaller, extData, getHost, getShortCircuit, loadFlowResult, getHarmonics,
+  registerLispInstaller, extData, getHost, drawingName, getShortCircuit, loadFlowResult, getHarmonics,
 } from '../ext-api.js';
 import { registerPack, getPack } from '../rules.js';
 import { setSizingEngine, setPanelNet } from '../panel.js';
@@ -171,11 +171,11 @@ function guard(fn) {
   const H = getHost();
   Promise.resolve().then(fn).catch((err) => { console.error(err); H?.toast?.(t('Boyutlandırma: {message}', { message: err.message }), true); });
 }
-const fileBase = (H) => String(H.modelDoc?.name || H.app?.fileName || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
+const fileBase = () => String(drawingName() || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
 async function exportCsv(R = null) {
   const H = getHost();
   const r = R || runDimension();
-  await H.saveBlob(tOut('{v}_kablo_cetveli.csv', { v: fileBase(H) }), dimensionCsv(r), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
+  await H.saveBlob(tOut('{v}_kablo_cetveli.csv', { v: fileBase() }), dimensionCsv(r), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
 }
 
 // LISP: (vc:boyut-ozet) → özet dizgisi · (vc:boyut-uygula) → değişiklik sayısı

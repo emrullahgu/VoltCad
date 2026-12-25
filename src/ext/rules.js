@@ -9,7 +9,7 @@
 //   YOKSAYSIFIRLA, RULEIGNORERESET         yok sayma listesini temizler
 import {
   registerCommand, registerAction, registerMenuItem, registerInit, registerCommitHook, registerNativeHook, registerXdataField,
-  registerSysvar, getSysvar, setSysvar, extData, getHost, onActiveDoc,
+  registerSysvar, getSysvar, setSysvar, extData, getHost, drawingName, onActiveDoc,
 } from '../ext-api.js';
 import {
   evaluate, createContext, listPacks, getPack, registerPack, unregisterPack, parsePackJson, validatePack, findingsCsv, countFindings,
@@ -341,14 +341,14 @@ export function showMessages() {
   const b = typeof document !== 'undefined' && document.querySelector('.tab[data-tab="x-messages"]');
   if (b) b.click(); else emit();
 }
-const fileBase = (H) => String(H.modelDoc?.name || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
+const fileBase = () => String(drawingName() || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
 /** Bulguları CSV olarak kaydeder (list verilmezse tümü) */
 export function exportCsv(list = null) {
   const H = getHost();
   if (!R.everRun) runCheck();
   const rows = list || R.findings;
-  const text = findingsCsv(rows, { title: tOut('VoltCAD kural denetimi — {name}', { name: fileBase(H) }), date: new Date().toLocaleString(numLocale(getOutLang())) });
-  H.saveBlob(`${fileBase(H)}-mesajlar.csv`, text, 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
+  const text = findingsCsv(rows, { title: tOut('VoltCAD kural denetimi — {name}', { name: fileBase() }), date: new Date().toLocaleString(numLocale(getOutLang())) });
+  H.saveBlob(`${fileBase()}-mesajlar.csv`, text, 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
   return rows.length;
 }
 

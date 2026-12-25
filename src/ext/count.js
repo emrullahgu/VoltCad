@@ -6,7 +6,7 @@
 //   COUNTBOUNDARY, SAYSINIR  kapalı nesne (polyline, daire, tarama…) sınırı kapsamı → palet
 //   COUNTTABLE, SAYTABLO  paletteki ayarlarla çizime canlı sayım tablosu (çizim değişince kendiliğinden güncellenir)
 //   COUNTUPDATE, SAYGUNCELLE  tüm sayım tablolarını zorla yeniden kur · COUNTCLOSE, SAYKAPAT  vurguyu kaldır
-import { registerCommand, registerTool, registerAction, registerMenuItem, registerTab, registerLoadHook, getHost, onActiveDoc } from '../ext-api.js';
+import { registerCommand, registerTool, registerAction, registerMenuItem, registerTab, registerLoadHook, getHost, drawingName, onActiveDoc } from '../ext-api.js';
 import { effectiveBlockName } from '../dxf/effname.js';
 import { countBlocks, countCsv, createCountTable, refreshCountTables, restoreCountTables, scopeText, fmtCount, normalizeOptions } from '../count.js';
 import { voltcadXdata } from '../dxfcompat.js';
@@ -259,7 +259,7 @@ function renderPalette(el) {
     btn(t('Yakınlaş'), t('Vurgulanan satırın örneklerine yakınlaş'), () => { const x = r.rows.find((q) => q.key === S.hl); if (x) zoomPts(x.pts); else H.toast(t('Önce tablodan bir satır seçin'), true); }),
     btn(t('Tablo ekle'), t('Bu ayarlarla çizime canlı sayım tablosu (COUNTTABLE)'), () => ed.run('counttable')),
     btn('CSV', t('Sayımı CSV (Excel) olarak kaydet'), () => {
-      const base = String(H.modelDoc?.name || 'cizim').replace(/\.[^.]+$/, '');
+      const base = String(drawingName() || 'cizim').replace(/\.[^.]+$/, '');
       H.saveBlob(`${base}_sayim.csv`, countCsv(r), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
     }),
     btn(t('Vurguyu kaldır'), 'COUNTCLOSE / SAYKAPAT', () => clearMarks()));

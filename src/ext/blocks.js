@@ -18,7 +18,7 @@
 //   blockprops BLOCKPROPS, BLOKOZELLIK             blok tanımı özellikleri (açıklama, birim, parçalanabilir…)
 // Çekirdek B / BLOCK, I / INSERT, PU / PURGE takma adları editor.js'te kalır (entegrasyon noktası: belge "Entegrasyon").
 import { registerCommand, registerAction, registerMenuItem, registerTab, getSysvar, registerExploder, registerPrimFilter, registerTxHook,
-  registerLoadHook, registerNativeHook, getHost, registerDocState, registry,
+  registerLoadHook, registerNativeHook, getHost, drawingName, registerDocState, registry,
 } from '../ext-api.js';
 import {
   planBlock, planInsert, commitBlocks, makeAttdef, tagError, belowPoint, attdefList, attributedBlocks, userBlocks, reorderAttdefs, updateAttdef,
@@ -649,7 +649,7 @@ async function wblockDialog(ed, st0 = null) {
   const w = wblockNative(all ? md : doc, st);
   if (w.error) { msg(w.error, true); return; }
   if (all && H.project?.()) w.native.panels = H.project(); // pano projesi (.vcad kaydındaki gibi)
-  const base = wblockFileName(st, doc.name);
+  const base = wblockFileName(st, drawingName(doc));
   let path, acis = 0, ver = '';
   try {
     if (st.format === 'vcad') { const pack = encodeVcad(w.native); path = await H.saveBlob(base + '.vcad', pack.data, pack.mime, [{ name: t('VoltCAD projesi'), extensions: ['vcad'] }]); }
@@ -720,7 +720,7 @@ async function auditDialog(ed) {
     ];
     f.append(
       h('h2', {}, t('Çizim denetimi (AUDIT)')),
-      h('p', { class: 'muted' }, t('{name}: {n} sorun, {f} onarılabilir. Onarım tek adımda geri alınır.', { name: doc.name, n: rep.total + labels.length, f: rep.fixable })),
+      h('p', { class: 'muted' }, t('{name}: {n} sorun, {f} onarılabilir. Onarım tek adımda geri alınır.', { name: drawingName(doc), n: rep.total + labels.length, f: rep.fixable })),
       rows.length ? h('div', { style: 'overflow:auto;max-height:52vh' }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...[t('Denetim'), t('Bulgu'), t('Sayı'), t('Eylem')].map((x) => h('th', {}, x)))),
         h('tbody', {}, ...rows.map((c) => h('tr', {}, ...c.map((x, i) => h('td', i === 2 ? { class: 'n' } : {}, x)))))))
