@@ -9,6 +9,7 @@
 
 import { t } from './i18n.js';
 import { decompressLimited } from './inflatesafe.js';
+import { needStorage } from './storageready.js';
 
 export const HISTORY_DB = 'voltcad-history';
 export const HISTORY_DB_VERSION = 1;
@@ -39,7 +40,7 @@ export function idbStore(idb = globalThis.indexedDB, name = HISTORY_DB) {
   let dbp = null;
   const open = () => {
     if (dbp) return dbp;
-    dbp = new Promise((res, rej) => {
+    dbp = needStorage().then(() => new Promise((res, rej) => {
       try {
         if (!idb) throw new Error(t('IndexedDB kullanılamıyor'));
         const r = idb.open(name, HISTORY_DB_VERSION);
@@ -48,7 +49,7 @@ export function idbStore(idb = globalThis.indexedDB, name = HISTORY_DB) {
         r.onerror = () => rej(r.error);
         r.onblocked = () => rej(new Error(t('Geçmiş veritabanı başka bir sekmede kilitli')));
       } catch (e) { rej(e); }
-    });
+    }));
     dbp.catch(() => { dbp = null; });
     return dbp;
   };

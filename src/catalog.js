@@ -10,6 +10,7 @@
 // alır; çizimdeki sembol eklemeleri (INSERT) e.catalogId taşır (.vcad'de doğrudan, DXF'te VOLTCAD XDATA "catid").
 import { fold } from './prices.js';
 import { t, numLocale, tn } from './i18n.js';
+import { needStorage } from './storageready.js';
 import { tData } from './i18n-data.js';
 import { normalizePv, checkPv, pvSummary, pvSortKey, PV_KINDS } from './pv/schema.js'; // d2z/pvstrings
 import { normalizeDc, checkDc, dcSummary, dcSortKey, DC_KINDS } from './dc/schema.js'; // d3a/dcsys
@@ -897,7 +898,7 @@ export function memoryLibrary() {
 export function idbLibrary(idb = globalThis.indexedDB, name = LIBRARY_DB) {
   if (!idb) return memoryLibrary();
   let dbp = null;
-  const open = () => dbp || (dbp = new Promise((res, rej) => {
+  const open = () => dbp || (dbp = needStorage().then(() => new Promise((res, rej) => {
     try {
       const r = idb.open(name, 1);
       r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(LIB_STORE)) r.result.createObjectStore(LIB_STORE); };
@@ -905,7 +906,7 @@ export function idbLibrary(idb = globalThis.indexedDB, name = LIBRARY_DB) {
       r.onerror = () => { dbp = null; rej(r.error); };
       r.onblocked = () => { dbp = null; rej(new Error(t('Katalog veritabanı başka bir sekmede kilitli'))); };
     } catch (e) { dbp = null; rej(e); }
-  }));
+  })));
   const tx = async (mode, fn) => {
     const db = await open();
     return new Promise((res, rej) => {

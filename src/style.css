@@ -81,6 +81,8 @@ button { font: inherit; color: inherit; }
 .toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: var(--overlay); border: 1px solid var(--line); padding: 8px 14px; border-radius: 8px; max-width: calc(100% - 32px); opacity: 0; transition: opacity .2s; pointer-events: none; white-space: pre-wrap; }
 .toast.on { opacity: 1; }
 .toast.err { border-color: var(--danger); color: var(--toast-error); }
+.rec-notice { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 25; display: flex; align-items: center; gap: 12px; max-width: min(760px, calc(100% - 32px)); padding: 8px 14px; background: var(--overlay); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; }
+.rec-notice.off { border-color: var(--danger); }
 
 /* Sağ panel */
 .panel { background: var(--bg2); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }

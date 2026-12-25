@@ -21,6 +21,7 @@ import {
 } from '../ext-api.js';
 import { decideExecOpen, execInTrustedPath, scriptPreview, lispSaves, createSaveGate } from '../lispguard.js';
 import { COMMANDS } from '../editor.js';
+import { needStorage } from '../storageready.js';
 import * as P from '../plugin-host.js';
 import * as SP from '../plugin/sandbox-policy.js';
 import { t, tn, numLocale } from '../i18n.js';
@@ -65,14 +66,14 @@ const DB = {
   db: null,
   open() {
     if (this.db) return Promise.resolve(this.db);
-    return new Promise((res, rej) => {
+    return needStorage().then(() => new Promise((res, rej) => {
       try {
         const r = indexedDB.open('voltcad-plugins', 1);
         r.onupgradeneeded = () => { r.result.createObjectStore('pkg', { keyPath: 'id' }); r.result.createObjectStore('data'); };
         r.onsuccess = () => { this.db = r.result; res(this.db); };
         r.onerror = () => rej(r.error);
       } catch (e) { rej(e); }
-    });
+    }));
   },
   async req(store, mode, fn) {
     const db = await this.open();

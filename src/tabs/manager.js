@@ -21,7 +21,7 @@ export const recGap = (cost) => Math.min(REC_MAX, Math.max(REC_EVERY, 30 * (cost
  * @param {{H: Object, sysvars: Object, docStates: () => Array, held: () => {soft: number, hard: number}, modalOpen?: () => boolean,
  *   commitEdits?: () => void (palette yazılmakta olan alanı bitirir),
  *   ask?: (tab) => Promise<'save'|'discard'|null>, say?: (kind, data?) => void, changed?: () => void, thumb?: () => any,
- *   idb?: () => Object, store?: Storage, newDrawingName?: string, sameHandle?: Function, sid?: string, softWait?: number, now?: () => number}} o
+ *   idb?: () => Object, store?: Storage, newDrawingName?: string, sameHandle?: Function, sid?: string, storageOk?: () => boolean (depo açık mı; değilse kurtarma kaydı yazılmaz), softWait?: number, now?: () => number}} o
  */
 export function createTabs(o) {
   const { H, sysvars, docStates, held } = o;
@@ -263,6 +263,7 @@ export function createTabs(o) {
   const sigOf = (x) => `${x.rev}/${x.doc._dirtyGen ?? 0}`; // olaylar + doğrudan 'dirty = true' atamaları (savedrawing.js)
   async function writeRec(tab) {
     if (!idbOf) return;
+    if (o.storageOk?.() === false) return false;
     const idb = idbOf(), sig = sigOf(tab), i = info(tab), time = now(); // içeriğin anı: metin üretimi saniyeler sürebilir
     recBusy = true; tab.chgT = null; tab.recT = time;
     try {

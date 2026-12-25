@@ -1,0 +1,4 @@
+{
+  "Kurtarma kayıtları açılamadı ve otomatik kurtarma bu oturumda kapalı. Önceki oturumdan kaydedilmemiş çiziminiz varsa silinmedi; programı kapatıp yeniden açınca kurtarılabilir. Bu oturumda çizimlerinizi sık sık kaydedin.": "تعذّر فتح سجلات الاسترداد، والاسترداد التلقائي متوقف في هذه الجلسة. لم تُحذف الرسومات غير المحفوظة من الجلسة السابقة، وقد يمكن استردادها بعد إغلاق البرنامج وإعادة تشغيله. احفظ رسوماتك كثيرًا في هذه الجلسة.",
+  "Kurtarma kayıtlarına henüz ulaşılamıyor, yeniden deneniyor. Kaydedilmemiş çiziminiz varsa birazdan sorulacak.": "لا يمكن الوصول إلى سجلات الاسترداد بعد، وتجري إعادة المحاولة. إذا كان لديك رسم غير محفوظ فسيُطرح عليك السؤال بعد قليل."
+}
