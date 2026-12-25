@@ -229,7 +229,7 @@ export function createTabs(o) {
     let ok = false;
     try { ok = storeProject(store, projectKeys(info(x)), p, { blank: blankProject(), now: now() }); } catch (err) { console.warn('Pano projesi', err); }
     if (ok) { x.projFull = false; return; }
-    if (x.projSafe && x.projSafe === safeJson(p)) return; // aynı içerik .vcad olarak kaydedildi
+    if (x.projSafe && x.projSafe === projectSig(p)) return; // aynı içerik .vcad olarak kaydedildi (etkin pano görünümdür, sayılmaz)
     // depo dolu: pano projesi yalnız bellekte. Kapanışta sorulsun diye çizim kaydedilmemiş sayılır
     if (!x.doc.dirty) { x.doc.dirty = true; core.titleChanged?.(); changed('mark'); }
     if (!x.projFull) { x.projFull = true; say('projfull'); }
@@ -259,7 +259,8 @@ export function createTabs(o) {
     if (edited) { active.rev++; keepProject(); changed('saved'); return; }
     if (active.projDirty && !native && !projectKeys(info(active)).length) { active.doc.dirty = true; core.titleChanged?.(); say('project'); } else { active.projDirty = false; delRec(active); }
     active.projSig = projSigNow();
-    if (native) active.projSafe = safeJson(H.project?.());
+    if (native) active.projSafe = projSigNow();
+    active.projFull = false; // depo hâlâ doluysa her kayıtta yeniden söylenir: DXF kaydından sonra kapanış neden durdu, kullanıcı bilsin
     keepProject(); changed('saved');
   }
 
