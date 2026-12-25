@@ -47,3 +47,18 @@ export function storeProject(store, keys, project, { blank = '', now = Date.now(
     }
   }
 }
+
+/** Boş alanlar atılmış kopya: pencere açılınca oluşan boş ayarlar değişiklik sayılmaz; açıkça yazılan 0 ve false sayılır */
+function filled(x) {
+  if (Array.isArray(x)) return x.length ? x.map((v) => filled(v) ?? null) : undefined;
+  if (x && typeof x === 'object') { const e = Object.entries(x).map(([k, v]) => [k, filled(v)]).filter(([, v]) => v !== undefined); return e.length ? Object.fromEntries(e) : undefined; }
+  return x === '' || x == null ? undefined : x;
+}
+/** Projenin .vcad'e yazılan içeriğinin imzası. Etkin pano (cur) görünümdür; kaynak penceresinin açılış değerleri (400 V, c = 1,1) değişiklik değildir */
+export function projectSig(p) {
+  if (!p) return 'null';
+  const { list, cur, source, ...rest } = p, s = filled(source);
+  if (s && +s.Ur === 400) delete s.Ur;
+  if (s && +s.c === 1.1) delete s.c;
+  return JSON.stringify([list, filled(s), filled(rest)]);
+}
