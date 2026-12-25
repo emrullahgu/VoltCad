@@ -23,7 +23,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 | `PINNUM`, `UCNUM`, `BNNUM` | Eksik (ya da tümü) uç adlarını atar; önce eski → yeni listesi |
 | `DEVICES`, `CIHAZLAR`, `DEVICELIST` | Sağ panel → **Cihazlar**: cihaz başına işlevler (tür, uç adları, adres, mevcut başvuru, "Git"), kapasite kullanımı, bağlanmamış işlevler, kesinti noktası grupları; arama, "yalnız sorunlu", Güncelle / Ayarlar / Denetle / Uç adları düğmeleri. Güncel olmayan işlevler renkli gösterilir |
 
-Araçlar ▾ menüsünde beş komutun karşılığı vardır. Komutla yapılan her güncelleme **tek geri alma adımıdır**; birden çok alanı (model + paftalar) etkileyen değişiklikler her alanın kendi geri alma yığınına bağlı adımlarla yazılır (`src/multicommit.js`, YAPI/DTNUM ile aynı düzen). Eksik uç adı ataması (seçiliyse) ondan önce ayrı bir adımdır. Ayar değişikliği güncelleme adımıyla birlikte geri alınır.
+Elektrik → Şema ve cihaz menüsünde `CIHAZLAR`, `CAPRAZREF`, `CREFGIT`, `KONTAKATA` ve `UCNUM` bulunur; `CROSSREFUPDATE` menüde yoktur: komut satırından ya da **Cihazlar** sekmesindeki **Güncelle** düğmesinden çalışır. Komutla yapılan her güncelleme **tek geri alma adımıdır**; birden çok alanı (model + paftalar) etkileyen değişiklikler her alanın kendi geri alma yığınına bağlı adımlarla yazılır (`src/multicommit.js`, YAPI/DTNUM ile aynı düzen). Eksik uç adı ataması (seçiliyse) ondan önce ayrı bir adımdır. Ayar değişikliği güncelleme adımıyla birlikte geri alınır.
 
 ## Veri modeli
 ### İşlev (function)
@@ -99,7 +99,7 @@ IEC 60947-1 Ek L'deki uç işaretleme **alışkanlığı** esas alınmıştır (
 Bulgu başvuruları sayfa adı + nesne kimliği + UID'dir; Mesajlar paletinde "git" ilgili paftadaki sembolü seçer. Bulgu kimliği kod + UID özetidir (yok sayma listesi kalıcıdır). Canlı kural denetimi (RULELIVE) açıksa bulgular düzenlemeyle güncellenir.
 
 ## Şema sembolleri (`SCHEM_SYMBOLS`)
-VoltCAD'in kendi çizimleridir; IEC 60617 veri tabanındaki genel gösterim **fikrine** uygundur, standardın grafik dosyaları kopyalanmamıştır. 1 birimlik kutuda dikey yerleşim (akım yolu yukarıdan aşağı, uçlar y = ±0,5); ekleme ölçeği sembol boyudur. Her kayıtta `fn` (işlev türü), `cls` (ana işlevlerde varsayılan IEC 81346-2 sınıfı) ve `pins: [{n, x, y, dir}]` (blok koordinatında uç konumu, varsayılan uç adı, çıkış yönü) bulunur; `src/devices.js` `pinWorld(e, uç)` dünya konumunu verir (2c-11 schemnet bunu kullanacaktır).
+VoltCAD'in kendi çizimleridir; IEC 60617 veri tabanındaki genel gösterim **fikrine** uygundur, standardın grafik dosyaları kopyalanmamıştır. 1 birimlik kutuda dikey yerleşim (akım yolu yukarıdan aşağı, uçlar y = ±0,5); ekleme ölçeği sembol boyudur. Her kayıtta `fn` (işlev türü), `cls` (ana işlevlerde varsayılan IEC 81346-2 sınıfı) ve `pins: [{n, x, y, dir}]` (blok koordinatında uç konumu, varsayılan uç adı, çıkış yönü) bulunur; `src/devices.js` `pinWorld(e, uç)` dünya konumunu verir.
 
 | Blok | Sembol | `fn` | Uçlar |
 |---|---|---|---|

@@ -74,7 +74,7 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
 ### Düzenleme neden yapılamaz (iki katman)
 
 1. **Pakette yok.** `src/main.js` eklentileri `import.meta.glob('./ext/*.js', { eager: true })` ile yükler.
-   Görüntüleyici derlemesi bu satırı, dosyayı değiştirmeden, 116 eklentiyi dışlayan olumsuz desenli bir glob'a çevirir
+   Görüntüleyici derlemesi bu satırı, dosyayı değiştirmeden, `VIEWER_EXCLUDED_EXT` listesindeki eklentileri dışlayan olumsuz desenli bir glob'a çevirir
    (yapay zekâ ajanı, hesap / lisans / bulut / güncelleme, elektrik / aydınlatma / güneş hesapları, dizi / ötele / akıllı ölçü gibi çizim araçları, DWG ve
    3B dışa aktarma, otomatik kayıt…). Dışlama ölçütü testlidir (`tests/web-viewer.test.js`):
    - dışlanan modülün kaydettiği her komut inceleme modunda **yasaktır**; izinli (görüntüleme) komut taşıyan modül

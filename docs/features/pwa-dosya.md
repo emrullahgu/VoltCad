@@ -37,7 +37,8 @@ DOSYAPLATFORM komutu o anki tarayıcının matrisini ve seçilen yolları göste
   sorulur ("Üzerine kaydet" / "Farklı kaydet"); tarayıcıda .bak yedeği tutulmaz. Dosya açıldıktan sonra diskte değiştiyse ya da
   silindiyse yeniden sorulur (`diskState`). DWG'den açılan ve yeni çizimlerde ilk kayıtta seçici açılır (`<ad>_rev.dxf`
   önerilir). Sonraki "Kaydet"ler aynı dosyaya diyalogsuz yazar.
-- **"DXF 2004 olarak kaydet…" (Ctrl+Shift+S):** her zaman seçici açar ve yeni dosyayı hatırlar.
+- **"Farklı kaydet…" (Ctrl+Shift+S):** önce dosya biçimini sorar, sonra her zaman seçici açar ve yeni dosyayı hatırlar. Üst çubuktaki
+  "Dışa aktar ▾" düğmesinin "DXF 2004 olarak kaydet…" öğesi biçim sormadan aynı işi yapar.
 - Hatırlanan dosya çizim sekmesine aittir (Ü5.9, `dosya-sekmeleri.md`); başka sekmenin kaydı ona yazmaz.
 - Yazma izni geri alınmışsa (tarayıcı izni) yeniden istenir; verilmezse seçici açılır.
 - Seçici açılamazsa (ör. kullanıcı jesti süresi doldu) indirmeye düşülür. Seçici kapatılırsa hiçbir şey kaydedilmez ve

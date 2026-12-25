@@ -29,8 +29,8 @@ Kaynak: SIMARIS/EPLAN araştırma belgesi §2 S3, S4, S14 ve §5.2 satır 2c-5.
 | `YUKAKISI` | `YÜKAKIŞI`, `YUKAKIS`, `YÜKAKIŞ`, `LOADFLOW`, `POWERFLOW` | Sağ paneldeki "Yük akışı" sekmesini açar ve hesaplar |
 | `YUKAKISICSV` | `YÜKAKIŞICSV`, `LOADFLOWCSV` | Sonuçları CSV (noktalı virgül, ondalık virgül) olarak kaydeder |
 
-Araçlar menüsünde "Yük akışı (faz bazında, fazörsel ΔU) — YUKAKISI", Dışa aktar menüsünde "Yük akışı sonuçları (CSV)…"
-öğesi vardır. LISP: `(vc:loadflow-du)` en büyük yük ΔU'sunu [%], `(vc:loadflow-bus "ADP-A")` bara faz gerilimlerini
+Hesap menüsünde "Yük akışı (faz bazında, fazörsel ΔU)" (şeritte Hesap → Ağ hesapları), Hesap → Sonuç listeleri (CSV / XLSX)
+menüsünde ve üst çubuktaki "Dışa aktar ▾" düğmesinde "Yük akışı sonuçları (CSV)…" öğesi vardır. LISP: `(vc:loadflow-du)` en büyük yük ΔU'sunu [%], `(vc:loadflow-bus "ADP-A")` bara faz gerilimlerini
 `(U1 U2 U3)` [V] döndürür.
 
 ### Sekme

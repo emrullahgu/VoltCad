@@ -12,7 +12,7 @@
 - `COUNTTABLE` / `SAYTABLO`: tablonun sol üst köşesini sorar; paletteki ayar ve kapsamla canlı sayım tablosu ekler.
 - `COUNTUPDATE` / `SAYGUNCELLE`: tüm sayım tablolarını zorla yeniden kurar (normalde gerekmez).
 - `COUNTCLOSE` / `SAYKAPAT`: vurguyu kaldırır. `COUNTLIST` / `SAYLISTE`: paleti açar.
-- "Araçlar ▾" menüsünde: **Blok sayımı — COUNT / SAY**, **Canlı sayım tablosu ekle — COUNTTABLE**.
+- Araçlar → Sayım ve veri menüsünde: **Blok sayımı — COUNT / SAY**, **Canlı sayım tablosu ekle** (`COUNTTABLE`; şeritte Açıklama → Tablo).
 
 ## Sayım paleti (sağ panel → Sayım)
 - **Kapsam**: Tüm çizim · Pencere · Sınır · Seçim. Pencere/sınır kapsamı tuvalde kesikli mavi çizgiyle gösterilir.

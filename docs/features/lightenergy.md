@@ -20,7 +20,7 @@ Saf mantık `src/light/energy.js`, arayüz `src/ext/lightenergy.js`, varsayılan
 | `SURUCUDENETIM` | `SÜRÜCÜDENETİM`, `ANIAKIM`, `INRUSHCHECK` | Aydınlatma devrelerinin bağlı yükünü ve sürücü ani akımını tablo olarak gösterir. Bulgular MESAJLAR paletinde `aydinlatma-enerji` paketinde de listelenir. |
 | `LPD` | `GUCYOGUNLUGU`, `GÜÇYOĞUNLUĞU`, `LPDLIST` | Kaydedilmiş FOTOMETRİ sonuçlarının LPD listesini açar. |
 
-Menü: "Araçlar ▾ → Aydınlatma enerjisi — LENI / LPD / sürücü ani akımı…".
+Menü: Elektrik → Aydınlatma → "Aydınlatma enerjisi — LENI / LPD / sürücü ani akımı…" (şeritte Aydınlatma → Enerji ve rapor).
 
 ## Veri modeli ve kalıcılık
 

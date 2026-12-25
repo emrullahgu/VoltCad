@@ -7,11 +7,11 @@ Dalga 4, birim `inceleme-modu` (4C). Dayandığı birimler: `dokunmatik-kabuk`, 
 | Özellik | Açıklama |
 |---|---|
 | Salt okunur çizim | Mod açıkken yerel hiçbir değişiklik belgeye uygulanmaz. Bu, komutlardan, araç çubuğundan, jestlerden, eklentilerden ve LISP'ten gelen değişiklikler için de geçerlidir. Geri al ve yinele de kapalıdır. Böylece moddan önceki adımlar yanlışlıkla geri alınamaz. |
-| İnceleme çubuğu | Ekranın üstünde ≥ 44 px düğmeler bulunur: **Katman**, **Ölç** (DI), **Alan** (AA), **Sığdır**, pafta seçimi (Model + paftalar), **3B** ve **Çık**. |
+| İnceleme çubuğu | Ekranın üstünde ≥ 44 px düğmeler bulunur: **Katman**, **Ölç** (DI), **Alan** (AA), **Sığdır**, pafta seçimi (Model + paftalar), **3B**, **PDF**, **Yazdır** ve **Çık**. |
 | Katman görünürlüğü | Katman panelinde yalnız şunlar çalışır: göz düğmesi, ada tıklayarak geçerli katmanı seçme, katman arama, **Tümünü aç** ve **İzole et**. Kilit, renk, çift tıkla açılan katman ayarları (ad, renk, çizgi tipi, kalınlık, saydamlık), **+ Yeni** ve eklenti panelleri (katman durumu uygula, filtre yöneticisi) soluk gösterilir ve çalışmaz. Görünürlük değişiklikleri geçicidir: moddan çıkınca girişte var olan katmanların görünürlüğü (kapalı / donuk) eski hâline döner. Başka alanlara ve inceleme sırasında eklenen katmanlara dokunulmaz. |
 | Ölçüm | Mesafe (DI), alan (AA, AN), nokta (ID), LIST, MEASUREGEOM ve MASSPROP komutları kullanılabilir. Nesne yakalama ayarı (OSNAP) da açıktır. |
 | Pafta ve 3B gezinme | Pafta seçimi, 3B görünüm, ViewCube, görsel stil (VSCURRENT), yakınlaştır, uzaklaştır ve büyüteç kullanılabilir. Paftada görünüm penceresine çift dokunmak pencere diyaloğunu (ölçek, merkez, sil) açmaz. |
-| Kaydetme ve yazdırma | Mod açıkken kaydetme ve yazdırma kapalıdır: Ctrl+S, Ctrl+Shift+S, Ctrl+P, **Kaydet** düğmesi, dışa aktarma menüsündeki DXF 2004 / VCAD / DXF R12 kaydı, ölçekli PDF ve çok sayfalı PDF ile LISP / betik `QSAVE`. Böylece geçici katman görünürlüğü dosyaya yazılmaz. SVG ve PNG dışa aktarma (görüneni verir) açıktır. Ortak çalışmada eşten gelen değişiklikleri kaydetmek için moddan çıkın. |
+| Kaydetme ve yazdırma | Mod açıkken kaydetme ve yazdırma kapalıdır: Ctrl+S, Ctrl+Shift+S, Ctrl+P, **Kaydet** düğmesi, dışa aktarma menüsündeki DXF 2004 / VCAD / DXF R12 kaydı, ölçekli PDF ve çok sayfalı PDF ile LISP / betik `QSAVE`. Böylece geçici katman görünürlüğü dosyaya yazılmaz. Dosya menüsündeki SVG, PNG ve **Hızlı yazdır** da kapalıdır; üst çubuktaki **Dışa aktar ▾** düğmesinin aynı öğeleri (görüneni verir) ile inceleme çubuğundaki **PDF** ve **Yazdır** düğmeleri açıktır (aşağıda "Ücretsiz web görüntüleyici ve görünüm çıktısı"). Ortak çalışmada eşten gelen değişiklikleri kaydetmek için moddan çıkın. |
 | Telefonda kendiliğinden | Telefonda dosya açılınca mod kendiliğinden başlar (`VCREVIEWAUTO`). Boş yeni çizim "dosya açma" sayılmaz. |
 | Araç çubuğu | Mod açıkken araç çubuğunda yalnız izinli düğmeler görünür. |
 | Komut paleti | Dokunmatik palet yalnız izinli komutları listeler. İzin listesi bu birimden gelir. |
@@ -37,7 +37,7 @@ Her komut ya **izinli** ya da **yasak** olarak sınıflanmıştır (`src/review/
 
 `tests/review-mode.test.js`, bütün çekirdek komutlarını, eklenti takma adlarını, eylemlerini ve araçlarını sayar. Saymadan önce `setHost` ile başlatma kancalarını çalıştırır; böylece çalışma anında kaydedilen komutlar da (ör. `src/ext/actrec.js`'in her değişken için kaydettiği `sv_<ad>`) sayılır. Sınıflanmamış bir komut bu testi kırar. Yeni komut ekleyen birim onu iki listeden birine yazmalıdır.
 
-Çıktı komutları (PLOT, CSV/PDF raporları) da yasaktır. Bunların çoğu ayarlarını ya da sonucunu çizime yazar. İnceleme modunda pafta görüntülenir ama yazdırılmaz. Yazdırmak için moddan çıkın. Bu sınırın gevşetilmesi ayrı bir karardır.
+Çıktı komutları (PLOT, CSV/PDF raporları) da yasaktır. Bunların çoğu ayarlarını ya da sonucunu çizime yazar. Bunun yerine ayarsız çalışan `REVIEWPDF`, `REVIEWPRINT` ve `REVIEWPUBLISH` kullanılır. Ölçek, kâğıt ya da çizim stili seçerek yazdırmak için moddan çıkın.
 
 ## Nasıl çalışır (üç katman)
 

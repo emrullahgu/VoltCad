@@ -4,9 +4,9 @@ Kod: `src/ext/menus.js` (komutlar, değişkenler, bağlantı), `src/ui/menu/` (t
 
 ## Ne var
 
-- **Menü çubuğu**: Dosya, Düzen, Görünüm, Ekle, Biçim, Araçlar, Çiz, Ölçü, Değiştir, Parametrik, Elektrik, Hesap, Pencere, Yardım. Her satırda komut adı ve varsa kısayol yazar. Fare, ok tuşları, Enter ve Esc ile gezilir. Çubuğun sağındaki klavye düğmesi tuş ipuçlarını açar.
+- **Menü çubuğu**: Dosya, Düzen, Görünüm, Ekle, Biçim, Araçlar, Çiz, Ölçü, Değiştir, Parametrik, Elektrik, Hesap, Pencere, Yardım. Her satırda komut adı ve varsa kısayol yazar. Fare, ok tuşları, Enter ve Esc ile gezilir. Çubuğun sağındaki klavye düğmesi tuş ipuçlarını açar. Menü çubuğu kapalıyken (`MENUBAR` = 0) ve dar ekranlı dokunmatik kabukta üst çubukta **Araçlar ▾** düğmesi görünür; eklenti komutlarının hepsini tek listede verir. Üst çubuktaki **Dışa aktar ▾** düğmesi menü çubuğu açıkken de durur.
 - **Şerit**: Giriş, Ekle, Açıklama, Parametrik, Görünüm, Yönet, Çıktı, Elektrik, Hesap, Aydınlatma, GES. Dar pencerede paneller sağdan başlayarak önce yalnız simgeye, sonra tek düğmeye iner.
-- **Bağlamsal sekmeler**: tarama, yazı, ölçü, kılavuz, polyline, blok, dizi, tablo, resim ve dış referans seçilince; blok düzenleyici açıkken; paftada (görünüm penceresi). Alanlar Özellikler paletiyle aynı tanımı ve aynı yazma yolunu kullanır: tek geri alma adımı, kilitli katman atlanır.
+- **Bağlamsal sekmeler**: tarama, yazı, ölçü, kılavuz, polyline, blok, dizi, tablo, resim, PDF altlığı ve dış referans seçilince; blok düzenleyici açıkken; paftada (görünüm penceresi). Alanlar Özellikler paletiyle aynı tanımı ve aynı yazma yolunu kullanır: tek geri alma adımı, kilitli katman atlanır.
 - **Şerit durumları**: tam, panel düğmeleri, yalnız sekmeler (sekmeye tık şeridi geçici açar), kapalı. Sekmeye çift tık ya da sağdaki ok ile değişir. Sağ tık: sekme ve panelleri göster / gizle.
 - **Uygulama menüsü** (logo): dosya işleri, son dosyalar ve bütün komutlarda arama. Sonuçta komutun menüdeki yeri yazar.
 - **Zengin ipucu**: ad, kısa yardım, komut adı, kısayol.

@@ -37,8 +37,8 @@ Kaynak: diğer araçlar araştırma belgesi §2.1 (harmonik satırları), §2.2.
 | `HARMONIKAG` | `HARMONİKAĞ`, `HARMONIKAĞ`, `HARMONİKAG`, `HARMFLOW`, `HARMONICFLOW` | Sağ paneldeki "Harmonik ağ" sekmesini açar ve hesaplar |
 | `HARMONIKAGCSV` | `HARMONİKAĞCSV`, `HARMFLOWCSV` | Sonuçları CSV (noktalı virgül, ondalık virgül) olarak kaydeder |
 
-Araçlar menüsünde "Ağ harmonik akışı, frekans taraması, filtre — HARMONIKAG", Dışa aktar menüsünde "Ağ harmonik akışı
-sonuçları (CSV)…" öğesi vardır.
+Hesap menüsünde "Ağ harmonik akışı, frekans taraması, filtre" (şeritte Hesap → Ağ hesapları), Hesap → Sonuç listeleri (CSV / XLSX)
+menüsünde ve üst çubuktaki "Dışa aktar ▾" düğmesinde "Ağ harmonik akışı sonuçları (CSV)…" öğesi vardır.
 
 ### Sekme
 

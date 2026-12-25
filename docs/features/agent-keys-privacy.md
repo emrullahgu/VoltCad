@@ -3,7 +3,7 @@
 Yapay zekâ ajanının API anahtarlarını güvenle saklar. Bulut sağlayıcıya gidecek veride kişisel verileri gizler. Göndermeden önce
 KVKK aydınlatma metnini ve gidecek gövdenin tamamını gösterir.
 
-Komut: `AJANGIZLILIK` (diğer adlar: `AJANGİZLİLİK`, `AIPRIVACY`, `AJANANAHTAR`). Menüde "Ajan: anahtarlar ve gizlilik…".
+Komut: `AJANGIZLILIK` (diğer adlar: `AJANGİZLİLİK`, `AIPRIVACY`, `AJANANAHTAR`). Menüde: Araçlar → Yapay zekâ ajanı → "Ajan: anahtarlar ve gizlilik…".
 
 Sağlayıcı ekleme ve model seçimi `AJANSAGLAYICI` komutundadır ([agent-providers](agent-providers.md)). Çıkış kapısı, rıza deposu ve
 denetim kaydı `GIZLILIK` komutundadır ([privacy](privacy.md)).
@@ -174,15 +174,9 @@ agentPrivacy()?.redactor().redactText('...');   // proje kapsamındaki gizleyici
 ## Doğrulanmamış olanlar
 
 - Windows'ta gerçek Electron 45.7 ile kasa denendi (geçici profil): `isAsyncEncryptionAvailable` true, şifreli yazım, diskte düz
-  metin yok, yeni örnekte çözme ve silme çalıştı. Arayüz (AJANGIZLILIK penceresi, rıza ve önizleme diyalogları) elle denenmedi. Ayrıca derlenmiş
-  uygulamada (`dist-electron/main.cjs`) `hub.loadDir(path.join(__dirname, 'ipc'))` çağrısı `dist-electron/ipc/` dizinini arar; bu
-  dizin derlemede oluşmaz. Ü2.8 yalnız `savesafe.cjs` için `electron/main.cjs`'e statik `require` ekledi. `agent`, `occt` ve bu
-  birimin `secrets` modülü için aynı düzeltme gerekir. `electron/main.cjs` bu birimin dosyası olmadığı için (§2.0) dokunulmadı.
-  Düzeltilene dek paketlenmiş uygulamada `secrets` çağrısı `NO_NS` ile başarısız olur. Arayüz bunu ayrı bir uyarıyla gösterir
-  ("anahtar kasası bu derlemede yüklenmedi"), anahtar diske yazılmaz, yalnız oturum belleğinde durur (güvenli yöne düşer).
-  `electron/main.cjs` sahibi için önerilen düzeltme (`agent` `secrets`'ten ÖNCE: `setKeyResolver` aynı modül örneğine bağlanmalı):
-  `for (const [ns, m] of [['agent', require('./ipc/agent.cjs')], ['secrets', require('./ipc/secrets.cjs')]]) if (!hub.namespaces().includes(ns)) hub.use(m, ns + '.cjs');`
-  ve `--verify-release` ya da derlenmiş `dist-electron/main.cjs` üzerinde `secrets` ad alanını arayan bir test.
+  metin yok, yeni örnekte çözme ve silme çalıştı. Arayüz (AJANGIZLILIK penceresi, rıza ve önizleme diyalogları) elle denenmedi.
+- Paketlenmiş uygulamada `ipc/` klasörü yoktur; `secrets`, `agent` ve öteki masaüstü modülleri `electron/main.cjs` içindeki
+  `STATIC_IPC` listesiyle pakete girer (`tests/electron-ipc-bundle.test.js` denetler). Modül yine de yüklenemezse arayüz
+  "anahtar kasası bu derlemede yüklenmedi" uyarısını gösterir; anahtar diske yazılmaz, yalnız oturum belleğinde durur.
 - macOS ve Linux'ta deneme yapılmadı.
 - KVKK metni ve K-A8 varsayılan listesi onay bekliyor.
-- Diğer 10 arayüz dilinin çevirileri sonra yapılacak (yalnız İngilizce eklendi).
