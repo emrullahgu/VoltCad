@@ -124,7 +124,7 @@ function view(focus = null) {
         h('td', {}, h('input', { type: 'number', step: 'any', min: '0', value: String(r.f ?? ''), style: 'width:60px', onchange: (e) => { const v = girilen(e.target, r.f, getHost().toast); if (v != null) { r.f = v; update(); } } })),
         h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { st.profile.splice(i, 1); persist(); build(); } }, '×')))));
       full(h('div', {}, h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, h('th', {}, t('Saat/yıl')), h('th', {}, t('Yük / tepe')), h('th', {}, ''))), tb),
-        h('button', { class: 'btn small', type: 'button', onclick: () => { st.profile.push({ h: 1000, f: 0.5 }); persist(); build(); } }, '+ Basamak')));
+        h('button', { class: 'btn small', type: 'button', onclick: () => { st.profile.push({ h: 1000, f: 0.5 }); persist(); build(); } }, t('+ Basamak'))));
     } else {
       add(t('Yıllık yük faktörü LF'), num(st, 'LF', { min: '0', max: '1', step: '0.05' }), t('Ortalama yük / tepe yük'));
       add(t('k (LLF parametresi)'), num(st, 'k', { min: '0', max: '1', step: '0.05' }), t('LLF = k·LF + (1−k)·LF²; yaygın aralık 0,15…0,3 (kullanıcı parametresi)'));
@@ -181,7 +181,7 @@ function resultNodes(A, { update, build }) {
     out.push(h('div', { style: 'overflow:auto;max-height:36vh' }, h('table', { class: 'count-table', 'data-loss': 'circuits', style: 'font-size:11px' },
       h('thead', {}, h('tr', {}, ...[t('Pano / devre'), 'I A', 'θ °C', t('Kablo W'), t('Cihaz W'), 'P W', 'pv %', t('kWh/yıl')].map((x) => h('th', {}, x)))),
       h('tbody', {}, ...net.circuits.map((c) => h('tr', {},
-        h('td', {}, `${c.panel} / ${c.virtual ? c.no.slice(1) + ' besleme' : c.no + ' ' + c.desc}`), h('td', { style: 'text-align:right' }, fmt(c.I, 1)), h('td', { style: 'text-align:right' }, fmt(c.theta, 0)),
+        h('td', {}, `${c.panel} / ${c.virtual ? c.no.slice(1) + ' ' + t('besleme') : c.no + ' ' + c.desc}`), h('td', { style: 'text-align:right' }, fmt(c.I, 1)), h('td', { style: 'text-align:right' }, fmt(c.theta, 0)),
         h('td', { style: 'text-align:right' }, fmt(c.Pcable, 1)), h('td', { style: 'text-align:right' }, fmt(c.Pdev, 1)), h('td', { style: 'text-align:right' }, h('b', {}, fmt(c.P, 1))),
         h('td', { style: 'text-align:right' }, c.pct == null ? '—' : fmt(c.pct, 2)), h('td', { style: 'text-align:right' }, fmt(c.E, 0))))))));
     out.push(h('div', { class: 'muted', style: 'font-size:11px' }, t('pv %: devre kaybı / devrenin elektriksel gücü. Tali pano besleme satırları üst panoda gösterilir.')));
@@ -214,7 +214,7 @@ function resultNodes(A, { update, build }) {
   if (A.cur) {
     const c = A.cur;
     out.push(h('div', {}, t('Mevcut kaynak trafosu {Sr} kVA: ', { Sr: fmt(c.Sr, 0) }), c.pei != null ? `PEI = ${pctUi(fmt(c.pei * 100, 3))}` : t('PEI için P0 ve Pk gerekli'),
-      c.tier ? h('span', { class: c.tier.ok === false ? 'bad' : c.tier.ok ? 'ok' : '' }, `  ·  kademe: ${tierText(c.tier, fmt)}`) : ''));
+      c.tier ? h('span', { class: c.tier.ok === false ? 'bad' : c.tier.ok ? 'ok' : '' }, '  ·  ' + t('kademe: {v}', { v: tierText(c.tier, fmt) })) : ''));
   }
   // ---- TOC ----
   out.push(title(t('Alternatif trafolar — TOC = fiyat + A·P0 + B·Pk'), 'toc'));
@@ -344,7 +344,7 @@ export function reportSection(D, ctx = {}) {
   const top = net.circuits.slice(0, Math.max(1, Math.round(+st.topN || 15)));
   if (top.length) {
     D.table([{ t: tOut('Pano / devre'), w: 40 }, { t: 'I A', w: 10, align: 'right' }, { t: 'θ °C', w: 9, align: 'right' }, { t: 'P W', w: 13, align: 'right' }, { t: 'pv %', w: 10, align: 'right' }, { t: tOut('kWh/yıl'), w: 18, align: 'right' }],
-      top.map((c) => [`${c.panel} / ${c.virtual ? c.no.slice(1) + ' besleme' : (c.no + ' ' + c.desc).trim()}`, f(c.I, 1), f(c.theta, 0), f(c.P, 1), c.pct == null ? '' : f(c.pct, 2), f(c.E, 0)]), { pt: 7.2 });
+      top.map((c) => [`${c.panel} / ${c.virtual ? c.no.slice(1) + ' ' + tOut('besleme') : (c.no + ' ' + c.desc).trim()}`, f(c.I, 1), f(c.theta, 0), f(c.P, 1), c.pct == null ? '' : f(c.pct, 2), f(c.E, 0)]), { pt: 7.2 });
   }
   if (net.trafo) {
     const tf = net.trafo;

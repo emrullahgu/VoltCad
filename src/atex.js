@@ -314,9 +314,9 @@ export function checkEx(rec, validateSchema = null) {
     const p = ex[k];
     if (!p) continue;
     const dust = k === 'dust';
-    if (!p.epl) errors.push({ path: `/ex/${k}/epl`, msg: 'EPL gerekli (Ga/Gb/Gc ya da Da/Db/Dc)' });
+    if (!p.epl) errors.push({ path: `/ex/${k}/epl`, msg: t('EPL gerekli (Ga/Gb/Gc ya da Da/Db/Dc)') });
     else if (p.epl[0] !== (dust ? 'D' : 'G')) errors.push({ path: `/ex/${k}/epl`, msg: (dust ? t('toz bölümünde {epl} olamaz', { epl: p.epl }) : t('gaz bölümünde {epl} olamaz', { epl: p.epl })) });
-    if (!p.group) errors.push({ path: `/ex/${k}/group`, msg: 'grup gerekli' });
+    if (!p.group) errors.push({ path: `/ex/${k}/group`, msg: t('grup gerekli') });
     else if (dust !== p.group.startsWith('III')) errors.push({ path: `/ex/${k}/group`, msg: (dust ? t('toz bölümünde {group} grubu olamaz', { group: p.group }) : t('gaz bölümünde {group} grubu olamaz', { group: p.group })) });
     if (partTmax(p) == null) (dust ? errors : warnings).push({ path: `/ex/${k}/${dust ? 'tmax_C' : 'tclass'}`, msg: dust ? t('en yüksek yüzey sıcaklığı (T…°C) gerekli') : t('sıcaklık sınıfı yok') });
     if (p.tmax_C != null && !(p.tmax_C > 0 && p.tmax_C < 1000)) errors.push({ path: `/ex/${k}/tmax_C`, msg: t('yüzey sıcaklığı 0…1000 °C aralığında olmalı') });

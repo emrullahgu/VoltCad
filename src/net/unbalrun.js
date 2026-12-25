@@ -83,7 +83,7 @@ export function compLoads({ M, md, lst, lookup = null, panelRes = null, lf = nul
   for (const c of L?.comp || []) {
     if (!(c.Qsw > 0)) continue;
     const name = M.nodes.get(c.bus)?.name || c.bus;
-    out.push({ id: `CAP:${c.bus}`, node: c.bus, conn: '3F', P: 0, Q: -c.Qsw, model: 'Z', Unom: c.Un, fixed: true, meta: { cap: true, name: `${name} kompanzasyon` } });
+    out.push({ id: `CAP:${c.bus}`, node: c.bus, conn: '3F', P: 0, Q: -c.Qsw, model: 'Z', Unom: c.Un, fixed: true, meta: { cap: true, name: t('{name} kompanzasyon', { name }) } });
   }
   return out;
 }

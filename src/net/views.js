@@ -520,7 +520,7 @@ export function modePage(M, mode, o = {}) {
   paperD.text(tOut('Kapalı şalter'), lx + 8, ly, 1.8, { layer: ANTET_LAYER }); paperD.line(lx, ly + 0.8, lx + 6, ly + 0.8, VIEW_COLORS.closed, ANTET_LAYER);
   paperD.text(tOut('Açık şalter'), lx + 8, ly - 3, 1.8, { layer: ANTET_LAYER }); paperD.line(lx, ly - 2.2, lx + 6, ly - 2.2, VIEW_COLORS.open, ANTET_LAYER);
   paperD.text(tOut('Enerjisiz'), lx + 8, ly - 6, 1.8, { layer: ANTET_LAYER }); paperD.line(lx, ly - 5.2, lx + 6, ly - 5.2, VIEW_COLORS.dead, ANTET_LAYER);
-  M.sources.forEach((sid, i) => { const y = ly - 9 - i * 3; paperD.line(lx, y + 0.8, lx + 6, y + 0.8, srcColor.get(sid), ANTET_LAYER); paperD.text(`${M.nodes.get(sid).name} beslemesi`, lx + 8, y, 1.8, { layer: ANTET_LAYER }); });
+  M.sources.forEach((sid, i) => { const y = ly - 9 - i * 3; paperD.line(lx, y + 0.8, lx + 6, y + 0.8, srcColor.get(sid), ANTET_LAYER); paperD.text(tOut('{name} beslemesi', { name: M.nodes.get(sid).name }), lx + 8, y, 1.8, { layer: ANTET_LAYER }); });
 
   for (const e of E) e._vcnet = `pg:${key}`;
   const energized = [...T.energized].filter((k) => M.nodes.get(k)?.kind !== 'source');

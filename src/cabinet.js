@@ -741,7 +741,7 @@ export const FINDING_CODES = {
   'PANO.ISI': { severity: 'error', clause: REFS.temp, fix: t('Daha büyük muhafaza, havalandırma ya da soğutma (PANOISI önerileri)') },
   'PANO.FORM': { severity: 'unchecked', clause: REFS.form, fix: t('İç ayırma biçimini (1…4b) girin') },
   'PANO.IP': { severity: 'warning', clause: `${REFS.ip}; ${REFS.ipMin}`, fix: t('IP kodunu girin/düzeltin (ör. IP54)') },
-  'PANO.IK': { severity: 'unchecked', clause: REFS.ik, fix: 'IK darbe koruma kodunu girin (IK00…IK10)' },
+  'PANO.IK': { severity: 'unchecked', clause: REFS.ik, fix: t('IK darbe koruma kodunu girin (IK00…IK10)') },
   // d3c/cabcheck: cihaz yüksekliğine göre ısıl denetim (kod tanımı src/rules/cabinet.js)
   'PANO.ISI.CIHAZ': { severity: CABCHECK_CODES['PANO.ISI.CIHAZ'].severity, clause: CABCHECK_CODES['PANO.ISI.CIHAZ'].clause, fix: CABCHECK_CODES['PANO.ISI.CIHAZ'].fix },
 };

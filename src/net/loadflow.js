@@ -691,7 +691,7 @@ export function runLoadFlow({ M, mode = null, settings = {}, lookup = null, pane
     const Sk = busSk(base.R, k);
     const rez = Qsw > 0 && Sk ? resonance(Sk, Qsw) : null;
     comps.push({ bus: k, name: M.nodes.get(k)?.name || k, mode: c.mode, cos2: c.cos2, P, Q1, cos1, Qneed, Qsw, installed, plan, Sk, rez, Un, before: inc });
-    if (Qsw > 0) extra.push({ id: `CAP:${k}`, node: k, conn: '3F', P: 0, Q: -Qsw, model: 'Z', Unom: Un, fixed: true, meta: { cap: true, name: `${M.nodes.get(k)?.name || k} kompanzasyon` } });
+    if (Qsw > 0) extra.push({ id: `CAP:${k}`, node: k, conn: '3F', P: 0, Q: -Qsw, model: 'Z', Unom: Un, fixed: true, meta: { cap: true, name: t('{name} kompanzasyon', { name: M.nodes.get(k)?.name || k }) } });
     if (rez?.near?.length) issues.push({ code: 'compResonance', severity: 'warn', text: t('{v1}: {Qsw} kVAr ile paralel rezonans h ≈ {hr} ({near}. harmoniğe yakın; Sk ≈ {Sk} MVA) — filtreli (şoklu) kademe düşünün', { v1: M.nodes.get(k)?.name, Qsw: nf(Qsw, 1), hr: nf(rez.hr, 2), near: rez.near.join(', '), Sk: nf(Sk, 2) }), ids: [k], source: 'net' });
   }
   const fin = extra.length ? solve(extra) : base;

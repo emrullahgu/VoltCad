@@ -248,7 +248,7 @@ function renderIz() {
   const add = (l, el) => g.append(h('label', {}, l), el);
   add(t('Yalıtım'), sel('ins', [['PVC', 'PVC 70 °C (NYM, NYY, H05VV)'], ['XLPE', 'XLPE/EPR 90 °C (N2XH, N2XY)']]));
   add(t('Döşeme'), sel('method', Object.entries(METHODS)));
-  add(t('Yüklü iletken'), sel('loaded', [[2, '2 (1 faz)'], [3, '3 (3 faz)']]));
+  add(t('Yüklü iletken'), sel('loaded', [[2, t('2 (1 faz)')], [3, t('3 (3 faz)')]]));
   add(t('Hava sıcaklığı [°C] (A–F)'), inp('ambient'));
   add(t('Toprak sıcaklığı [°C] (D1, D2)'), inp('ground'));
   add(t('Gruplanan devre'), inp('group', { step: '1' }));

@@ -692,7 +692,7 @@ async function importCoords(name, text) {
   ensureDrawing();
   const r = importPoints(text, res0);
   if (!r.count) { toast(t('Koordinat satırı bulunamadı'), true); return; }
-  doc.addEntities(`Koordinat: ${name}`, r.entities);
+  doc.addEntities(t('Koordinat: {name}', { name }), r.entities);
   renderLayers(); renderer.zoomExtents();
   toast(t('{count} nokta eklendi', { count: r.count }));
 }

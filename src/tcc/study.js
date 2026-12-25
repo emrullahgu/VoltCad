@@ -98,7 +98,7 @@ export function runStudy(st, o = {}) {
     if (d.parametric.model !== 'FUSE' || !m.ok) return;
     const items = d.device.fuseClass === 'gG' ? checkConventional(m, d.device.In) : [];
     items.push(...checkGates(m, gateFor(st.gates, d.device.In)));
-    if (items.length) checks.push({ scope: 'fuse', name: `${d.name} — IEC 60269 kontrolleri`, items });
+    if (items.length) checks.push({ scope: 'fuse', name: t('{name} — IEC 60269 kontrolleri', { name: d.name }), items });
   });
   const chart = tccChartModel(st, models, o.axes);
   return { models, pairs, checks, chart, Ikmax, Ikmin };

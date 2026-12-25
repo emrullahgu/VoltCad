@@ -112,10 +112,10 @@ function deviceCard(st, d, i, onChange) {
     add(t('TMS adımı (röle)'), I.num(d, 'tmsStep', { min: '0', step: '0.001' }), t('Röle kılavuzundaki TMS/TD ayar adımı'));
     add(t('TMS en küçük / en büyük'), h('div', { class: 'row' }, I.num(d, 'tmsMin', { min: '0', placeholder: t('boş: sınırsız') }), I.num(d, 'tmsMax', { min: '0', placeholder: t('boş: sınırsız') })));
     const unit = d.setMode === 'sec' ? t('A sek.') : t('A bir.');
-    stageI1(g, d.ph.I1, unit, I, 'I> (faz, 51)');
+    stageI1(g, d.ph.I1, unit, I, t('I> (faz, 51)'));
     stageDT(g, d.ph.I2, unit, I, t('I>> (faz, 50/51 sabit zaman)'));
     stageDT(g, d.ph.I3, unit, I, t('I>>> (faz, ani/sabit zaman)'));
-    stageI1(g, d.e.I1, unit, I, 'I0> (toprak, 51N)');
+    stageI1(g, d.e.I1, unit, I, t('I0> (toprak, 51N)'));
     stageDT(g, d.e.I2, unit, I, t('I0>> (toprak, sabit zaman)'));
     const { stages, errors } = relayStages(d);
     const info = stages.map((s) => `${s.name} ${fmt(s.Ip, 1)} A`).join(' · ');
@@ -244,7 +244,7 @@ function resultsView(st, coord, onApply) {
         h('td', { title: [c.reason, ...c.warn].filter(Boolean).join('; ') }, badge(c.status),
           c.reason || c.warn.length ? h('div', { class: 'muted', style: 'font-size:10.5px;white-space:normal' }, [c.reason, ...c.warn].filter(Boolean).join('; ')) : null))));
     }
-    out.push(h('div', { style: 'margin-top:8px;font-weight:700;font-size:12px' }, `Koordinasyon (CTI = ${fmtN(coord.cti, 3)} s)`),
+    out.push(h('div', { style: 'margin-top:8px;font-weight:700;font-size:12px' }, t('Koordinasyon (CTI = {v} s)', { v: fmtN(coord.cti, 3) })),
       h('div', { style: 'overflow:auto' }, h('table', { class: 'count-table mp-coord' }, h('thead', {}, h('tr', {}, ...[t('Çift (üst → alt)'), t('Arıza'), t('I alt [A]'), t('I üst [A]'), t('t üst [s]'), t('t alt [s]'), 'Δt [s]', t('Sonuç')].map((t) => h('th', {}, t)))), h('tbody', {}, ...rows))));
     const sug = [];
     for (const p of coord.pairs) {
@@ -345,7 +345,7 @@ function editorView(st, { wide = true } = {}) {
     left.replaceChildren(g,
       h('div', { style: 'margin-top:8px;font-weight:700;font-size:12px' }, t('Cihazlar (kaynaktan yüke sıralı)')),
       devs,
-      h('div', { class: 'row', style: 'flex-wrap:wrap;margin-top:6px;gap:4px' }, addBtn('relay', t('+ Röle')), addBtn('trafo', '+ Trafo'), addBtn('lvcb', '+ AG kesici'), addBtn('fuse', t('+ Sigorta / üretici eğrisi'))),
+      h('div', { class: 'row', style: 'flex-wrap:wrap;margin-top:6px;gap:4px' }, addBtn('relay', t('+ Röle')), addBtn('trafo', t('+ Trafo')), addBtn('lvcb', t('+ AG kesici')), addBtn('fuse', t('+ Sigorta / üretici eğrisi'))),
       h('div', { style: 'margin-top:10px;font-weight:700;font-size:12px' }, t('Arıza akımları (alt cihaz konumunda)')),
       pairsForm(st, coord, onChange));
     refresh();

@@ -426,7 +426,7 @@ function gapStage(M, ids, o, R) {
         const fresh = !work.has(m.id);
         if (!setEndpoint(W(m.id), m.end, target.p)) { if (fresh) work.delete(m.id); failed++; continue; }
         moved++;
-        rec(R, 'gaps', 'snap', { id: m.id, e: getE(M, m.id), x: target.p[0], y: target.p[1], desc: `${Math.hypot(m.p[0] - target.p[0], m.p[1] - target.p[1]).toExponential(2)} birim` });
+        rec(R, 'gaps', 'snap', { id: m.id, e: getE(M, m.id), x: target.p[0], y: target.p[1], desc: t('{v} birim', { v: Math.hypot(m.p[0] - target.p[0], m.p[1] - target.p[1]).toExponential(2) }) });
       }
       if (moved && !failed) rec(R, 'gaps', 'gap', { x: target.p[0], y: target.p[1], type: 'GAP', layer: getE(M, target.id)?.layer, desc: tOut('{n} uç', { n: mem.length }) });
     }

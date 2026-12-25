@@ -819,7 +819,7 @@ export function buildRegions(items, opts = {}) {
     const ext = loopExtent(v);
     const lp = cleanLoop(v, Math.min(S, ext) * 1e-9);
     if (lp.length < 2 || Math.abs(loopArea(lp)) <= ext * ext * 1e-9) { for (const id of ids) rejected.push({ id, why: t('alanı sıfır') }); return; }
-    if (loopSelfIntersects(lp)) { for (const id of ids) rejected.push({ id, why: 'kendini kesiyor' }); return; }
+    if (loopSelfIntersects(lp)) { for (const id of ids) rejected.push({ id, why: t('kendini kesiyor') }); return; }
     regions.push({ loop: loopArea(lp) < 0 ? reverseLoop(lp) : lp, ids, approx });
   };
   for (const { id, e } of items) {

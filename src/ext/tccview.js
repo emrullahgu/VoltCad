@@ -98,7 +98,7 @@ function deviceCard(st, d, i, onChange) {
     h('b', { style: 'flex:0 0 auto;font-size:12px' }, `${i + 1}.`),
     h('input', { value: d.name, 'data-k': 'name', style: 'flex:1;min-width:80px', onchange: (e) => { d.name = e.target.value; onChange(true); } }),
     h('label', { class: 'chk', style: 'margin:0;flex:0 0 auto', title: t('Kilitli cihazın ayarları sürüklenemez ve önerilerde değiştirilmez') },
-      h('input', { type: 'checkbox', checked: d.locked, 'data-lock': d.id, onchange: (e) => { d.locked = e.target.checked; onChange(true); } }), 'kilit'),
+      h('input', { type: 'checkbox', checked: d.locked, 'data-lock': d.id, onchange: (e) => { d.locked = e.target.checked; onChange(true); } }), t('kilitli')),
     small('↑', () => move(-1), { title: t('Yukarı (kaynağa doğru)'), disabled: i === 0, style: 'flex:0 0 auto' }),
     small('↓', () => move(1), { title: t('Aşağı (yüke doğru)'), disabled: i === n - 1, style: 'flex:0 0 auto' }),
     small('JSON', () => H.saveBlob(`${clean(d.name)}.tcc.json`, JSON.stringify(toOpenJson(d), null, 2), 'application/json', [{ name: 'JSON', extensions: ['json'] }]), { title: t('Açık eğri biçimi (voltcad.tcc/1)'), style: 'flex:0 0 auto' }),

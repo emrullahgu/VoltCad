@@ -740,7 +740,7 @@ function managerDialog() {
         h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-top:6px' },
           h('button', { class: 'btn small primary', type: 'button', onclick: () => { resolve(null); close(); playSafe(m); } }, t('Oynat')),
           h('button', { class: 'btn small', type: 'button', onclick: save }, t('Kaydet')),
-          h('button', { class: 'btn small', type: 'button', onclick: () => downloadText(fileBase(m) + '.scr', exportScr(m), 'scr', 'AutoCAD betiği') }, t('.scr indir')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => downloadText(fileBase(m) + '.scr', exportScr(m), 'scr', t('AutoCAD betiği')) }, t('.scr indir')),
           h('button', { class: 'btn small', type: 'button', onclick: () => downloadText(fileBase(m) + '.lsp', exportLsp(m), 'lsp', 'AutoLISP') }, t('.lsp indir')),
           h('button', { class: 'btn small', type: 'button', onclick: () => addToPalette(m) }, t('Palete ekle')),
           h('button', { class: 'btn small', type: 'button', onclick: () => { const c = sanitizeMacro({ ...m, id: undefined, name: uniqueMacroName(m.name, list) }); if (c) { list.push(c); sel = c.id; persistMacros(); render(); } } }, t('Çoğalt')),

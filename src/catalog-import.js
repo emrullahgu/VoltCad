@@ -227,7 +227,7 @@ export function mapRows(rows, o = {}) {
     completeFromText(rec);
     let r;
     try { r = normalizeRecord(rec, { idPrefix: o.idPrefix || 'user', sourceType: o.sourceType || 'import' }); } catch (err) { errors.push({ row: rowNo, msg: err.message }); return; }
-    if (ids.has(r.id)) { let i = 2; while (ids.has(`${r.id}-${i}`)) i++; warnings.push({ row: rowNo, msg: `yinelenen kimlik ${r.id} → ${r.id}-${i}` }); r.id = `${r.id}-${i}`; }
+    if (ids.has(r.id)) { let i = 2; while (ids.has(`${r.id}-${i}`)) i++; warnings.push({ row: rowNo, msg: t('yinelenen kimlik {id} → {yeni}', { id: r.id, yeni: `${r.id}-${i}` }) }); r.id = `${r.id}-${i}`; }
     const v = validateRecord(r);
     if (!v.ok) { errors.push({ row: rowNo, id: r.id, msg: v.errors.map((x) => `${x.path} ${x.msg}`).join('; ') }); return; }
     ids.add(r.id);

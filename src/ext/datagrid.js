@@ -31,7 +31,7 @@ import { t, numLocale, tc } from '../i18n.js';
 import { enterRuns } from '../ui/dialogs.js';
 
 const KEY = 'datagrid';
-const KIND_LABEL = { ...SOURCE_KINDS, report: 'Rapor sorgusu' };
+const KIND_LABEL = { ...SOURCE_KINDS, report: t('Rapor sorgusu') };
 
 /** Proje durumu: {last: {kind, params}, layout: {kaynak anahtarı: {widths, sort}}, profiles: {id: profil}} */
 export function state() {
@@ -200,7 +200,7 @@ export function applyChanges(source, model, H = getHost()) {
     H.modelDoc.commit(label, [], { undo: () => put('before'), redo: () => put('after') });
     return { ok: true, message: t('{n} katalog kaydı güncellendi', { n: records.length }), errors: [] };
   }
-  return { ok: false, message: 'Bu kaynak salt okunurdur', errors: [] };
+  return { ok: false, message: t('Bu kaynak salt okunurdur'), errors: [] };
 }
 
 // ---------------- dosya ----------------
