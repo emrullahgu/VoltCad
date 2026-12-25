@@ -25,7 +25,7 @@ Yapılamayanlar: blok tabanlı (DXF'ten gelen, VoltCAD'in kendi çizmediği) öl
 
 | Komut | Ne yapar |
 |---|---|
-| `CANNOSCALE`, `EKOLCEK`, `EKÖLÇEK`, `ANNOSCALE` | Geçerli ek açıklama ölçeği. Komut satırına ad ya da oran yazılır (`1:50`, `1/20`, `2:1`); Enter ayar diyaloğunu açar. Araçlar menüsünde "Ek açıklama ölçeği". |
+| `CANNOSCALE`, `EKOLCEK`, `EKÖLÇEK`, `ANNOSCALE` | Geçerli ek açıklama ölçeği. Komut satırına ad ya da oran yazılır (`1:50`, `1/20`, `2:1`); Enter ayar diyaloğunu açar. Görünüm menüsünde ve şeritte Açıklama sekmesinde "Ek açıklama ölçeği". |
 | `ANNOTATIVE`, `EKACIKLAMALI`, `EKAÇIKLAMALI`, `ANNO` | Seçili uygun nesneleri ek açıklamalı yapar (`Evet`, varsayılan) ya da kaldırır (`Hayır`). Yapılırken geçerli model boyutu, geçerli ölçekteki kâğıt boyutu sayılır; kaldırılırken model boyutu korunur. |
 | `OBJECTSCALE`, `NESNEOLCEK`, `NESNEÖLÇEK` | Seçili ek açıklamalı nesnelerin ölçek listesi: işaret kutularıyla ekle / çıkar. Her nesnede en az bir ölçek kalır. |
 | `ANNOUPDATE`, `EKGUNCELLE`, `EKGÜNCELLE` | Kâğıt boyutlarını geçerli ölçekte yeniden uygular (seçim varsa seçili nesnelere, yoksa tümüne). |

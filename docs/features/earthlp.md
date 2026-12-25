@@ -18,7 +18,7 @@
 | `YILDIRIMRISK` | `YILDIRIMRİSK`, `YKRISK`, `LPRISK` | IEC 62305-2 risk analizi (geniş pencere); Hesap sekmesinde "Yıldırım risk analizi (IEC 62305-2)" |
 | `YK` | `YILDIRIM`, `LPS` | (mevcut) merkez pencerede risk özeti ve "Risk analizi (YILDIRIMRISK)" düğmesi |
 
-Araçlar menüsü: "Topraklama yöntemi ve UTp(tf) eğrisi…", "Yıldırım risk analizi (IEC 62305-2)…".
+Menüde Elektrik → Topraklama ve yıldırım, şeritte Hesap → Topraklama ve yıldırım: "Topraklama yöntemi ve UTp(tf) eğrisi…", "Yıldırım risk analizi (IEC 62305-2)…".
 
 ## Model ve kalıcılık
 

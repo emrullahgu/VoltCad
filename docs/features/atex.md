@@ -21,7 +21,7 @@
 | `EXISARET` | `EXİŞARET`, `EXMARK` | Seçili INSERT'lere Ex işareti (boş: kaldır); canlı ayrıştırma önizlemesi |
 | `EXTAHMIN` | `EXTAHMİN`, `EXESTIMATE` | Basitleştirilmiş serbest jet yayılım tahmini (bağımsız; EXBOLGE'de bölge satırındaki "Tahmin…" düğmesi sonucu satıra uygular) |
 
-Araçlar menüsü: "Tehlikeli bölgeler (ATEX) — salım kaynakları ve bölge çizimi…", "Ex ekipman listesi ve uygunluk denetimi…", "Seçili bloklara Ex işareti ata…".
+Menüde Elektrik → Tehlikeli bölgeler (ATEX), şeritte Hesap → ATEX: "Tehlikeli bölgeler (ATEX) — salım kaynakları ve bölge çizimi…", "Ex ekipman listesi ve uygunluk denetimi…", "Seçili bloklara Ex işareti ata…".
 
 EXBOLGE'de kaynak ekleme yolları: **+ Nokta kaynak** (nokta seç), **+ Seçili nesnelerden** (daire → nokta, açık polyline / çizgi → çizgi, kapalı polyline → alan), **+ İç noktadan alan** (HPGAPTOL'lu halka bulucu ya da `boundary.js`; yayılım 0 → bölge sınırın kendisi).
 

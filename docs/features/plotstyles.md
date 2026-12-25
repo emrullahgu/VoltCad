@@ -9,7 +9,7 @@ AutoCAD'deki gibi, PDF çıktısında nesnelerin nasıl basılacağını bir **�
 
 | Komut | Ne yapar |
 |---|---|
-| `STYLESMANAGER`, `CTB`, `CIZIMSTILLERI`, `ÇİZİMSTİLLERİ`, `PLOTSTYLETABLES` | Tablo yöneticisini açar. Ayrıca Araçlar menüsünde "Çizim stili tabloları". |
+| `STYLESMANAGER`, `CTB`, `CIZIMSTILLERI`, `ÇİZİMSTİLLERİ`, `PLOTSTYLETABLES` | Tablo yöneticisini açar. Dosya ve Biçim menülerinde, şeritte Çıktı → Çizdir panelinde "Çizim stili tabloları". |
 
 Yöneticide:
 

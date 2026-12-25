@@ -11,7 +11,7 @@
 | `GESSIRA` | `SIRAARALIGI`, `SIRAARALIĞI`, `PVPITCH` | Sıra adımı / GCR / sınır açısı hesap penceresi |
 | `GUNESKONUM` | `GÜNEŞKONUM`, `SUNPOS` | Tarih, saat, yer için güneş yükselti, azimut, deklinasyon, saat açısı, zaman denklemi |
 
-- Hesap sekmesi: "GES yerleşimi, sıra aralığı ve güneş konumu". Araçlar menüsünde üç giriş.
+- Hesap sekmesi: "GES yerleşimi, sıra aralığı ve güneş konumu". Elektrik → Güneş enerjisi (GES) menüsünde ve şeritte GES → Yerleşim panelinde üç giriş.
 - Pencerede **Çizime yerleştir** hesaplayıp işler; **Noktayı göster ve yerleştir** önce evirici/toplama noktalarını (evirici sırasıyla, Enter ile bitir) çizimde aldırır. Aynı kayıt yeniden yerleştirildiğinde önceki çıktısı (aynı `pvLayout` kimliği taşıyan nesneler) silinir; işlem **tek geri alma adımıdır**.
 
 ### Seçim kuralları

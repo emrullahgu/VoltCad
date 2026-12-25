@@ -35,7 +35,8 @@ değerler yük (pano cetveli) satırındadır.
 | `SURUCUYUK` | `SÜRÜCÜYÜK`, `VFDYUK`, `VFDYÜK`, `VFDLOAD` | Sağ panelde "VFD yükleri" sekmesini açar: motor / sürücülü devreler, VFD aç-kapat, giriş cos φ, spektrum, öneriler |
 | `SURUCUYUKCSV` | `SÜRÜCÜYÜKCSV`, `VFDLOADCSV` | VFD listesini CSV (noktalı virgül, ondalık virgül, BOM) olarak kaydeder |
 
-Araçlar menüsünde "Sürücülü motor (VFD) yükleri — SURUCUYUK", Dışa aktar menüsünde "VFD yük listesi (CSV)…" vardır.
+Hesap → Motor ve sürücü menüsünde (şeritte aynı adlı panelde) "Sürücülü motor (VFD) yükleri", Hesap → Sonuç listeleri (CSV / XLSX)
+menüsünde ve üst çubuktaki "Dışa aktar ▾" düğmesinde "VFD yük listesi (CSV)…" vardır.
 LISP: `(vc:vfd-loads)` VFD yük anahtarlarını (`"ADP/1"` …), `(vc:vfd-kw)` toplam VFD gücünü [kW] döndürür.
 Sekmedeki "Motor kalkışı" ve "Harmonik ağ" düğmeleri MOTORKALKIS ve HARMONIKAG'ı açar.
 

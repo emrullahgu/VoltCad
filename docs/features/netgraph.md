@@ -26,10 +26,10 @@ Testler:
 | `ETKIKAPAT`, `ETKİKAPAT`, `IMPACTCLEAR` | Etki vurgusunu kaldırır ve simülasyonu sıfırlar. |
 | `NETDENETIM`, `NETCHECK`, `BAGLANTIDENETIM` | Bağlantı grafiğindeki bulguları listeler. Her bulgunun yanında Seç düğmesi vardır. |
 
-"Araçlar ▾" menüsünde dört öğe bulunur:
+Elektrik → Tek hat ve pano menüsünde dört öğe bulunur:
 - Etki analizi
 - Şalteri aç simülasyonu
-- Şalter ağacı
+- Şalter ağacı / etki listesi
 - Bağlantı denetimi
 
 ### ETKI istemi

@@ -13,7 +13,8 @@ empedansı OG şebekesinin katsayısıyla bulunur: ZQ = cQ·Un²/S"kQ, cQ = 1,10
 | `KISADEVRECSV` | `SCCSV`, `SCLIST` | Kısa devre listesi CSV (`;` ayraçlı, UTF-8 BOM, Excel) |
 
 - Sağ panelde **Kısa devre** sekmesi: bara başına I"k3 max, ip, I"k1 min, I"k3 min (kA) ve hata / uyarılar.
-- "Araçlar ▾" menüsü ve "Dışa aktar ▾ → Kısa devre listesi (CSV)".
+- Hesap menüsü (şeritte Hesap → Ağ hesapları); liste: Hesap → Sonuç listeleri (CSV / XLSX) menüsü ve üst çubuktaki
+  "Dışa aktar ▾" düğmesi → "Kısa devre listesi (CSV)…".
 - Ayarlarda "Elektrik raporuna ekle" işaretlenirse elektrik hesap raporuna "Kısa devre akımları" bölümü eklenir
   (varsayılan kapalı: mevcut rapor çıktısı değişmez).
 - LISP: `(vc:sc-ik3max "ADP")`, `(vc:sc-ik1min "ADP/3")`, `(vc:sc-ik1max …)`, `(vc:sc-ip …)` → kA.
