@@ -1,4 +1,4 @@
-import { uL } from './units.js';
+import { uL, UNIT_NAMES } from './units.js';
 import { insXY } from './ocs.js';
 import { CadDocument, transformEntity } from './document.js';
 
@@ -1626,11 +1626,11 @@ function showInfo() {
     const row = (a, b) => tb.append(h('tr', {}, h('td', {}, a), h('td', {}, b)));
     row(t('Dosya'), app.fileName || '-');
     row(t('Sürüm'), app.version || '-');
-    row(t('Birim'), editor.unitName() || t('birimsiz'));
+    row(t('Birim'), UNIT_NAMES[doc.units] || t('birimsiz'));
     row(t('Nesne'), doc.items.size.toLocaleString(numLocale()));
     row(t('Katman'), String(doc.layers.size));
     row(t('Blok tanımı'), String([...doc.blocks.keys()].filter((n) => !n.startsWith('*')).length));
-    if (ext) row(t('Sınırlar'), ((L) => `${L(ext[0])}, ${L(ext[1])} → ${L(ext[2])}, ${L(ext[3])}\n(${L(ext[2] - ext[0])} × ${L(ext[3] - ext[1])})`)((v) => uL(editor, v)));
+    if (ext) row(t('Sınırlar'), ((L) => `${L(ext[0])}, ${L(ext[1])} → ${L(ext[2])}, ${L(ext[3])}\n(${L(ext[2] - ext[0])} × ${L(ext[3] - ext[1])})`)((v) => uL({ doc }, v)));
     row(t('Türler'), Object.entries(types).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}: ${v}`).join(', '));
     f.append(h('h2', {}, t('Çizim bilgileri')), tb, h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: close }, t('Kapat'))));
   });

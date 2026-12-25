@@ -7,6 +7,7 @@ import { requiredQc, tanOf, stepPlan, resonance, detuned, compInputError, reacti
 import { networkZ, transformerZ, transformerIssue, cableZ, shortCircuit, add as zAdd } from '../sc60909.js';
 import { izCorrected, izMissText, minSectionForIn, IZ_SECTIONS, GROUP_MODES, isBuried, METHODS } from '../ampacity.js';
 import { piecesOf } from '../modify.js';
+import { UNIT_NAMES } from '../units.js';
 import { given, posOf, cosGiven, lvVolt, uncheckedText } from '../verdict.js';
 import { isolateLtr } from './bidi.js';
 import { t, tOut, fmtNum, fmtNumOut, numLocale } from '../i18n.js';
@@ -69,7 +70,7 @@ export function renderCalc() {
     const r = selectionLengthM();
     if (!r) { toast(t('Önce kablo güzergâhını (çizgi/polyline) seçin'), true); return; }
     st.L = +(r.m * (1 + (+st.extra || 0) / 100)).toFixed(2); lIn.value = String(st.L); update();
-    toast(t('{n} nesne, {m} m{extra} (birim: {unit})', { n: r.n, m: fmt(r.m, 2), extra: st.extra ? ' ' + t('+ %{pct} pay', { pct: st.extra }) : '', unit: editor.unitName() || '?' }));
+    toast(t('{n} nesne, {m} m{extra} (birim: {unit})', { n: r.n, m: fmt(r.m, 2), extra: st.extra ? ' ' + t('+ %{pct} pay', { pct: st.extra }) : '', unit: UNIT_NAMES[doc.units] || '?' }));
   } }, t('Seçimden al'));
   const grid = h('div', { class: 'prop-grid' });
   const add = (l, el) => grid.append(h('label', {}, l), el);
