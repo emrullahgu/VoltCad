@@ -18,11 +18,11 @@ import { findWebIfc } from '../ifc/webifc.js';
 import { CUSTOM_PSET, IFC_CLASSES } from '../ifc/psets.js';
 import { computeProject } from '../panel.js';
 import { _internal as IFCIN } from './ifc.js';
-import { t, tn, tOut } from '../i18n.js';
+import { t, tn, tOut, numLocale } from '../i18n.js';
 
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
 const say = (m, bad = false) => { const H = getHost(); if (H?.app?.message) H.app.message(m, bad); else H?.toast?.(m, bad); };
-const fmtN = (v, d = 0) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmtN = (v, d = 0) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const num = (s, d) => { const tl = String(s ?? '').trim().replace(',', '.'); return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(tl) ? +tl : d; };
 
 /**

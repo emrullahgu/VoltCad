@@ -6,7 +6,7 @@
 // yaklaşık olarak hesaplanır (estimateBytes). Kestirim adım nesnesinde önbelleğe alınır (simge özelliği; JSON'a
 // girmez). Toplam bütçeyi aşınca EN ESKİ adımlar atılır; en yeni adım her zaman tutulur (tek başına bütçeden büyük
 // olsa bile). Geri alma / yinele anlamı değişmez: adımlar aynı nesnelerdir, yalnız sayılarına sınır kalkar.
-import { t, tn } from './i18n.js';
+import { t, tn, decimalSep } from './i18n.js';
 import { carryErased } from './oops.js';
 
 export const MB = 1024 * 1024;
@@ -197,13 +197,13 @@ export function setUndoBudget(bytes, ...docs) {
   return true;
 }
 
-/** Türkçe bayt biçimi: "512 B", "12,3 KB", "256 MB", "1,5 GB" */
+/** Bayt biçimi (arayüz dilinin ondalığı): "512 B", "12,3 KB", "256 MB", "1,5 GB" */
 export function formatBytes(n) {
   n = Math.max(0, Number(n) || 0);
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let i = 0;
   while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
-  const s = i === 0 || n >= 100 || Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1).replace('.', ',');
+  const s = i === 0 || n >= 100 || Math.abs(n - Math.round(n)) < 0.05 ? String(Math.round(n)) : n.toFixed(1).replace('.', decimalSep());
   return `${s} ${units[i]}`;
 }
 

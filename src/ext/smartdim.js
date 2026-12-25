@@ -22,7 +22,7 @@ import { t, tn, numLocale, parseNum, tc } from '../i18n.js';
 const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
 /** Seçenek girişi: büyük harf, Türkçe harfler ASCII karşılığına (ç → C, ı/i → I …) */
 const up = (s) => String(s).trim().toLocaleUpperCase('tr-TR').replace(/[İÇŞĞÜÖ]/g, (c) => FOLD[c]);
-const fmt = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d });
+const fmt = (v, d = 3) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d, useGrouping: false });
 const msg = (ed, s, err = false) => ed.app?.message?.(s, err);
 const DLI_KEY = 'voltcad.dimdli';
 

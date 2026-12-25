@@ -9,6 +9,8 @@ import { applyScaleList } from '../anno/scales.js'; // ek açıklamalı nesneler
 import { t, tn, parseNum, decimalSep } from '../i18n.js';
 import { enterRuns } from '../ui/dialogs.js';
 
+/** Yazıda gösterilen sayı: fmtNum hep virgül yazar, burada arayüz dilinin ayırıcısı */
+const showNum = (v) => fmtNum(v).replace(',', decimalSep());
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;
 /** Girdi alanı değeri: parseNum'un okuduğu biçim (arayüz dilinin ondalık ayırıcısı, gruplamasız, tam duyarlık) */
 export const fmtInput = (v) => String(v).replace('.', decimalSep());
@@ -52,19 +54,19 @@ export function scaleListDialog(H = getHost()) {
     const readForm = () => {
       const paper = parseNum(paperIn.value), drawing = parseNum(drawIn.value);
       if (!(paper > 0 && drawing > 0 && Number.isFinite(paper) && Number.isFinite(drawing) && paper < 1e9 && drawing < 1e9)) return null;
-      return { paper, drawing, name: nameIn.value.trim().slice(0, 64) || defaultName({ paper, drawing }) };
+      return { paper, drawing, name: nameIn.value.trim().slice(0, 64) || defaultName({ paper, drawing }).replace(/,/g, decimalSep()) };
     };
     const dupOf = (r, except) => list.findIndex((s, i) => i !== except && s.name.toLocaleUpperCase('tr') === r.name.toLocaleUpperCase('tr'));
     const updForm = () => {
       const r = readForm();
       if (!r) { msg.textContent = t('Kâğıt ve çizim birimi pozitif sayı olmalı (ör. 1 = 50 → 1:50; 2 = 1 → 2:1).'); return; }
       const N = scaleN(r);
-      msg.textContent = t('{name}: {paper} kâğıt mm = {drawing} çizim mm → {N}{v}', { name: r.name, paper: fmtNum(r.paper), drawing: fmtNum(r.drawing), N: formatN(N), v: N < 1 ? t(' (büyütme)') : '' });
+      msg.textContent = t('{name}: {paper} kâğıt mm = {drawing} çizim mm → {N}{v}', { name: r.name, paper: showNum(r.paper), drawing: showNum(r.drawing), N: formatN(N).replace(',', decimalSep()), v: N < 1 ? t(' (büyütme)') : '' });
     };
     const render = () => {
-      box.replaceChildren(...list.map((s, i) => h('option', { value: String(i), selected: i === sel }, `${s.name}   (${fmtNum(s.paper)} = ${fmtNum(s.drawing)})`)));
+      box.replaceChildren(...list.map((s, i) => h('option', { value: String(i), selected: i === sel }, `${s.name}   (${showNum(s.paper)} = ${showNum(s.drawing)})`)));
       const s = list[sel];
-      info.textContent = s ? t('Seçili: {name} — {paper} kâğıt birimi = {drawing} çizim birimi · {s}', { name: s.name, paper: fmtNum(s.paper), drawing: fmtNum(s.drawing), s: formatN(scaleN(s)) }) : '';
+      info.textContent = s ? t('Seçili: {name} — {paper} kâğıt birimi = {drawing} çizim birimi · {s}', { name: s.name, paper: showNum(s.paper), drawing: showNum(s.drawing), s: formatN(scaleN(s)).replace(',', decimalSep()) }) : '';
     };
     const load = () => { const s = list[sel]; if (!s) return; nameIn.value = s.name; paperIn.value = fmtInput(s.paper); drawIn.value = fmtInput(s.drawing); updForm(); };
     box.addEventListener('change', () => { sel = +box.value; render(); load(); });

@@ -24,7 +24,7 @@ import { regionsOfObjects } from '../hatchselect.js';
 import { newId, resolveCommand } from '../editor.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 
-const fmtNum = (v) => v && Math.abs(v) < 1e-6 ? Number(v).toExponential(5) : (+(+v).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6 });
+const fmtNum = (v) => v && Math.abs(v) < 1e-6 ? Number(v).toExponential(5) : (+(+v).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6, useGrouping: false });
 const msg = (ed, s, err = false) => (ed?.app || getHost()?.app)?.message?.(s, err);
 const up = (s) => String(s ?? '').trim().toLocaleUpperCase('tr-TR').replace(/[İÇŞĞÜÖ]/g, (c) => ({ İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' })[c]);
 

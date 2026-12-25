@@ -87,3 +87,14 @@ test('denetimde bulunan açıklamalar: bileşik adlar, günlük sözcükler, ben
   // "Réserve" depo da demektir: gücü girilmişse talepten düşmez
   assert.equal(classify({ desc: 'Réserve', P: 0 }), 'yedek'); assert.equal(classify({ desc: 'Réserve', P: 2 }), 'diger');
 });
+
+test('dil incelemesinden taşınan sözcükler: KAK tipi, mutfak / ısıtma sınıfı ve priz olmayan "prise / outlet"', () => {
+  const lt = (desc) => loadTypeOf({ desc }), c = (desc) => classify({ desc });
+  for (const d of ['Conversor de frequência', 'Convertidor de frecuencia', 'Frequenzumformer', 'محول التردد', 'Adjustable speed drive']) assert.equal(lt(d), 'vfd', d);
+  for (const d of ['Borne de charge', 'Estación de recarga', 'Ponto de recarga', 'Stazione di ricarica', 'Ładowarka samochodowa', 'Электрозаправка', '充电站', 'EV 충전기', 'سيارة كهربائية']) assert.equal(lt(d), 'ev', d);
+  assert.equal(lt('Fotowoltaika'), 'pv');
+  for (const [d, k] of [['Four électrique', 'mutfak'], ['Prise du four', 'mutfak'], ['Four pumps', 'motor'], ['Микроволновка', 'mutfak'], ['Radiator', 'isitma'], ['Chaudière', 'isitma'], ['HLK', 'hvac'], ['Forklift', 'diger']]) assert.equal(c(d), k, d);
+  each('motor', ['Hoist', 'Escalator', 'Jetfan', '昇降機']);
+  each('diger', ["Prise d'eau", 'Toma de agua', 'Gas outlet valve', "Presa d'aria"]);
+  each('priz', ['Prise de courant', 'Toma de corriente', 'Pump outlet']);
+});

@@ -27,7 +27,7 @@ import { lookup as catalogLookup } from './catalog.js';
 import { sheetEntities } from '../netgraph.js';
 import { findBoundary } from '../boundary.js';
 import { calcInputChanged } from './findings.js';
-import { t, tc } from '../i18n.js';
+import { t, tc, numLocale } from '../i18n.js';
 import { girilen } from '../karar.js';
 import { tData } from '../i18n-data.js';
 import SAMPLE_SUBSTANCES from '../../data/atex/ornek-maddeler.json' with { type: 'json' };
@@ -61,7 +61,7 @@ const say = (m, bad = false) => H()?.app?.message?.(m, bad);
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { H()?.saveProject?.(); } catch { /* yok say */ } calcInputChanged(); }, 250); };
 const toMOf = () => { const u = +H()?.unitMm?.(); return u > 0 ? u / 1000 : 0.001; };
 const num = (v) => (v === '' || v == null ? null : Number.isFinite(+String(v).replace(',', '.')) ? +String(v).replace(',', '.') : null);
-const fmt = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 /**
  * ext.atex. create = false: salt okunur (projede yoksa null; pencereyi açıp kapatmak projeyi değiştirmez).

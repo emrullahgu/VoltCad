@@ -14,7 +14,7 @@ import { sysvarListText, isPattern } from '../sysvars.js';
 import { t, tn, numLocale } from '../i18n.js';
 
 const PREF_KEY = 'voltcad.hpgaptol';
-const fmtNum = (v) => (+(+v).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6 });
+const fmtNum = (v) => (+(+v).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6, useGrouping: false });
 
 function loadTol() {
   try { const s = globalThis.localStorage?.getItem(PREF_KEY); if (s != null) return normalizeGapTol(s); } catch { /* yok say */ }

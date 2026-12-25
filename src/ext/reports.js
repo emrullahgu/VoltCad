@@ -20,7 +20,7 @@ import { ensureData } from '../projstruct.js';
 import { layoutPage } from '../plot/layoutpage.js';
 import { plotBookPages } from '../plot/bookfont.js';
 import { lookup as catalogLookup } from './catalog.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, getOutLang } from '../i18n.js';
 import { todayIso } from '../i18nout.js';
 
 const KEY = 'reports';
@@ -336,12 +336,12 @@ export async function importTableFlow(file = null) {
     const sel = h('select', { onchange: (e) => { si = +e.target.value; draw(); } }, ...wb.sheets.map((s, i) => h('option', { value: String(i) }, tn('{name} ({n} satır)', s.rows.length, { name: s.name }))));
     const prev = h('div', {});
     const draw = () => {
-      const { form, table } = tableReport(wb.sheets[si].rows, { title: wb.sheets[si].name.toLocaleUpperCase('tr-TR') });
+      const { form, table } = tableReport(wb.sheets[si].rows, { title: wb.sheets[si].name.toLocaleUpperCase(getOutLang()) });
       prev.replaceChildren(previewTable(H, buildReport(form, { table }), 30));
     };
     const asLayout = () => guard(() => {
       const s = wb.sheets[si];
-      const { form, table } = tableReport(s.rows, { title: s.name.toLocaleUpperCase('tr-TR'), name: s.name });
+      const { form, table } = tableReport(s.rows, { title: s.name.toLocaleUpperCase(getOutLang()), name: s.name });
       form.id = `tablo-${s.name}`.toLocaleLowerCase('tr-TR').replace(/[^a-z0-9]+/g, '-').slice(0, 40);
       const rep = buildReport(form, { table });
       const r = makeLayouts(H, [form], { rep });

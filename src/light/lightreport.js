@@ -211,7 +211,8 @@ export function assembleModel(I = {}) {
   const rulesJ = I.rulesJson || DEFAULT_RULES_JSON;
   const roomCfg = I.rooms && typeof I.rooms === 'object' ? I.rooms : {};
   // yalnız kendi özellikleri: '__proto__' / 'constructor' adlı mahal kalıtılan özellik okumaz
-  const cfgFor = (name) => { const c = Object.prototype.hasOwnProperty.call(roomCfg, name) ? roomCfg[name] : null; return c && typeof c === 'object' ? c : {}; };
+  // hesap yüzeyinin ayarı yüzey UID'siyle ('uid:…') tutulur: adsız yüzeyin adı dile ve sıraya göre değişir; eski ayar adladır
+  const cfgFor = (name, key = null) => { const k = key != null && Object.prototype.hasOwnProperty.call(roomCfg, key) ? key : name, c = Object.prototype.hasOwnProperty.call(roomCfg, k) ? roomCfg[k] : null; return c && typeof c === 'object' ? c : {}; };
   const warnings = [];
   // tipler
   let types = [];
@@ -241,7 +242,7 @@ export function assembleModel(I = {}) {
     return { value: vals.length ? Math.max(...vals) : hit.some((u) => u.below10) ? 10 : null, runs: hit, below10: !vals.length && hit.some((u) => u.below10) };
   };
 
-  const rooms = [];
+  const rooms = [], skipped = []; // skipped: ayarla rapora alınmayan mahaller
   const viz = I.viz && I.viz.field ? I.viz : null;
   const vizUsed = { v: false };
   // Son ızgara (lightviz.last) her "Hesapla"da güncellenir (kaydedilmeyen hesap da); yalnız kayıtlı sonuçla aynı hesapsa
@@ -257,8 +258,8 @@ export function assembleModel(I = {}) {
     };
   };
   const finishRoom = (R) => {
-    const cfg = cfgFor(R.name);
-    if (cfg.skip) return;
+    const cfg = cfgFor(R.name, R.key);
+    if (cfg.skip) { skipped.push({ key: R.key ?? null, name: R.name }); return; }
     const req = requirementOf({ profile: cfg.profile || R.profile || '', Em: cfg.Em ?? R.reqEm, Uo: cfg.Uo ?? R.reqUo, UGRL: cfg.UGRL, Ra: cfg.Ra, Ez: cfg.Ez }, profiles);
     if (req.missingProfile) warnings.push(tOut('{name}: profil "{profile}" kural tablosunda yok', { name: R.name, profile: req.profile }));
     const u = ugrFor(R.name);
@@ -315,7 +316,7 @@ export function assembleModel(I = {}) {
       reqEm: fin(x.reqEm) ? +x.reqEm : null, reqUo: fin(x.reqUo) ? +x.reqUo : null, ok: x.ok == null ? null : !!x.ok, main: x === main, cell: fin(x.su) ? `${fmt(x.su, 2)} × ${fmt(x.sv, 2)}` : '',
     }));
     finishRoom({
-      name, src: 'YÜZEYHESAP', date: str(main.date, 20), area: fin(main.area) ? +main.area : ring.length ? ringAreaFlat(ring) : null, wp: sd?.def?.z ?? null, MF: fin(main.MF) ? +main.MF : null,
+      key: `uid:${k}`, name, src: 'YÜZEYHESAP', date: str(main.date, 20), area: fin(main.area) ? +main.area : ring.length ? ringAreaFlat(ring) : null, wp: sd?.def?.z ?? null, MF: fin(main.MF) ? +main.MF : null,
       nLum: plan?.lums?.length || 0, measure: str(main.measure, 8), grid: fin(main.su) ? tOut('{su} × {sv} m, {n} nokta', { su: fmt(main.su, 2), sv: fmt(main.sv, 2), n: fmt(main.n, 0) }) : '',
       stats: { Em: +main.Em, Emin: +main.Emin, Emax: +main.Emax, Uo: +main.Uo, g2: +main.g2 }, surfaces, plan,
       profile: sd?.def?.p || '', reqEm: fin(main.reqEm) ? +main.reqEm : undefined, reqUo: fin(main.reqUo) ? +main.reqUo : undefined,
@@ -337,7 +338,7 @@ export function assembleModel(I = {}) {
   if (opts.emergency && I.emergency?.results) {
     const E = I.emergency;
     emergency = {
-      rulesLabel: str(E.rules?.surum || E.rulesLabel || '', 80), verified: E.rules?.kullanici_dogruladi === true, nLum: +E.nLum || 0, at: str(E.at, 30),
+      rulesLabel: str(tOut(E.rules?.surum || E.rulesLabel || ''), 80), verified: E.rules?.kullanici_dogruladi === true, nLum: +E.nLum || 0, at: str(E.at, 30),
       lines: (E.lines || []).slice(0, LIMITS.emergency), findings: (E.findings || []).slice(0, LIMITS.emergency).map((f) => ({ severity: f.severity, message: str(f.message, 240), clause: str(f.clause, 40) })),
       glare: (E.results || []).filter((x) => x?.kind === 'glare').slice(0, 50).map((g) => ({ typeId: g.typeId, h: g.h, Imax: g.Imax, limit: g.limit, ok: g.ok ?? null })),
       issues: (E.issues || []).slice(0, 20).map((s) => str(s, 200)),
@@ -361,7 +362,7 @@ export function assembleModel(I = {}) {
     MF: { values: MFs, maint: I.maint?.lines?.length ? { lines: I.maint.lines.slice(0, 20).map((l) => str(l, 300)), tablesLabel: str(I.maint.tablesLabel, 120), verified: !!I.maint.verified } : null },
     grid: { rule: gridRule, default: fin(P0.spacing) ? +P0.spacing : null, wp: fin(P0.wp) ? +P0.wp : null },
     rules: { label: rulesLabel, verified: rulesJ?.dogrulandi === true, profiles: [...profiles.values()] },
-    types, rooms, ugrOther: ugrRuns.filter((u) => !ugrUsed.has(u)), energy, emergency, warnings, options: opts,
+    types, rooms, skipped, ugrOther: ugrRuns.filter((u) => !ugrUsed.has(u)), energy, emergency, warnings, options: opts,
     parts: parts.map((p) => ({ key: str(p.key, 40), label: str(p.label, 80) })),
   };
 }

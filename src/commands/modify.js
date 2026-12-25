@@ -2,7 +2,7 @@
 // MOVE, COPY, STRETCH, BREAK, JOIN, LENGTHEN, ALIGN (PEDIT: pedit.js)
 import { uL, uA, unDeg } from '../units.js';
 import { t, tn } from '../i18n.js';
-import { prompt, promptTool } from '../prompt.js';
+import { prompt, promptTool, fmtNum } from '../prompt.js';
 import { KW } from './kw.js';
 import { gv, sv } from '../cmdvars.js';
 import { stretchPickset } from '../selection.js'; // Ü3.1
@@ -79,7 +79,7 @@ export function transformTool(ed, copy) {
         }
         const d = ed.app.lastDisp || [0, 0];
         prompt(ed, tl, t('Yer değiştirmeyi belirtin'), {
-          title: name, defaultText: d.slice(0, 3).map((v) => fmt(v)).join('; '),
+          title: name, defaultText: d.slice(0, 3).map((v) => fmtNum(v)).join('; '),
           onPoint: (p) => applyU(vecU(p), true), // yazılan "dx,dy" ya da tıklanan noktanın UCS koordinatları yer değiştirmedir (AutoCAD)
           onEnter: () => applyU(d, true),
         });
@@ -160,7 +160,7 @@ export function stretchTool(ed) {
   const base = () => prompt(ed, tl, t('Baz noktasını belirtin'), {
     title, keywords: [KW.displacement], default: 'displacement',
     onPoint: (p) => { tl.pts = [p]; prompt(ed, tl, t('İkinci noktayı belirtin'), { title, defaultText: t('ilk noktayı yer değiştirme olarak kullan'), onPoint: (q) => { const a = ed.toU(p), b = ed.toU(q); applyU([b[0] - a[0], b[1] - a[1]]); }, onEnter: () => applyU(ed.toU(p)) }); },
-    onKeyword: () => { const d = ed.app.lastDisp || [0, 0]; prompt(ed, tl, t('Yer değiştirmeyi belirtin'), { title, defaultText: `${fmt(d[0])}; ${fmt(d[1])}`, onPoint: (p) => applyU(ed.toU(p)), onEnter: () => applyU(d) }); },
+    onKeyword: () => { const d = ed.app.lastDisp || [0, 0]; prompt(ed, tl, t('Yer değiştirmeyi belirtin'), { title, defaultText: `${fmtNum(d[0])}; ${fmtNum(d[1])}`, onPoint: (p) => applyU(ed.toU(p)), onEnter: () => applyU(d) }); },
   });
   function preview(ctx, r, c) {
     if (!tl.pts.length) return;

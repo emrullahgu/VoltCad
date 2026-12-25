@@ -12,7 +12,7 @@ import { arcRulePack } from '../rules/arc.js';
 import { registerPack, getPack } from '../rules.js';
 import { lookup as catLookup } from './catalog.js';
 import { linePath } from '../editor.js';
-import { t, tc, tOut, N_, getLang, getOutLang, numLocale } from '../i18n.js';
+import { t, tc, tOut, N_, getLang, getOutLang, numLocale, decimalSep } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 import PKG from '../../package.json' with { type: 'json' };
 import { toOut, todayIso } from '../i18nout.js';
@@ -100,7 +100,7 @@ registerTool('arclabelplace', (ed) => {
   const tv = {
     W: ed.tol(300),
     size() { return [tv.W, (tv.W * (+st.settings.labelH || 105)) / (+st.settings.labelW || 148)]; },
-    text() { return t('ARKETIKET — {okCount} etiket: ilk etiketin sol alt köşesini seçin (genişlik {v}; yeni genişlik için sayı yazın)', { okCount: ok.length, v: String(+tv.W.toFixed(2)).replace('.', ',') }); },
+    text() { return t('ARKETIKET — {okCount} etiket: ilk etiketin sol alt köşesini seçin (genişlik {v}; yeni genişlik için sayı yazın)', { okCount: ok.length, v: String(+tv.W.toFixed(2)).replace('.', decimalSep()) }); },
     setP() { ed.setPrompt(tv.text()); },
     onValue(s) { const v = +String(s).replace(',', '.'); if (v > 0) { tv.W = v; tv.setP(); return true; } return false; },
     onPoint(p) {

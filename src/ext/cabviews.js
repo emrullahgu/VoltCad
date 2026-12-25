@@ -23,7 +23,7 @@ import { analyzeFor } from './cabinet.js';
 import { lookup as catLookup } from './catalog.js';
 import { makeSolidEntity } from '../kernel3d/api.js';
 import { linePath, newId } from '../editor.js';
-import { t, tOut, tc } from '../i18n.js';
+import { t, tOut, tc, numLocale } from '../i18n.js';
 import { dict } from '../safeobj.js'; // Ü7 O-1
 
 const KEY = 'cabviews';
@@ -73,7 +73,7 @@ function curPanel() {
 }
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
-const fmt = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 function ensureLayers(doc, list) {
   for (const [name, color] of list) if (name && !doc.layers.has(name)) doc.addLayer(name, color || '#ffffff');

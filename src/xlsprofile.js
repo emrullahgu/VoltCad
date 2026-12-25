@@ -59,11 +59,12 @@ export function profileColumns(source, profile) {
   return cols;
 }
 
-/** Hücre değeri → XLSX değeri (sayı sayı, mantıksal mantıksal, seçenek etiketi metin) */
-function cellOut(col, v) {
+/** Hücre değeri → XLSX değeri (sayı sayı, mantıksal mantıksal, seçenek: enumValue ise değer, yoksa etiket) */
+function cellOut(col, v, enumValue = false) {
   if (v == null) return '';
   if (typeof v === 'number') return Number.isFinite(v) ? v : '';
   if (typeof v === 'boolean') return v;
+  if (enumValue && col?.type === 'enum') return typeof v === 'object' ? '' : String(v); // etiket arayüz dilindedir; dosya başka dilde de içe aktarılabilsin
   return formatCell(col, v, { decimalComma: false });
 }
 
@@ -80,7 +81,7 @@ export function exportSheet(source, profile, opt = {}) {
   const cols = profileColumns(source, profile);
   const val = opt.value || ((row, col) => { try { return typeof col.get === 'function' ? col.get(row) : row[col.key]; } catch { return null; } });
   const rows = [cols.map((c) => headerOf(c, profile?.header))];
-  for (const r of source.rows) rows.push(cols.map((c) => { const v = cellOut(c, val(r, c)); const f = opt.formula?.(r, c, cols); return f ? { f: f.f, v: f.v ?? v } : v; }));
+  for (const r of source.rows) rows.push(cols.map((c) => { const v = cellOut(c, val(r, c), !!source.editable); const f = opt.formula?.(r, c, cols); return f ? { f: f.f, v: f.v ?? v } : v; }));
   return { name: profile?.sheet || 'Veri', rows, header: 1, widths: cols.map((c) => Math.max(8, Math.min(60, Math.round((c.width || 100) / 7)))), freeze: true, autoFilter: true };
 }
 
@@ -153,7 +154,7 @@ export function mapHeaders(source, header) {
   const used = new Set();
   const tries = [(c) => c.key, (c) => c.xh, (c) => c.label, (c) => (c.unit ? `${c.label} [${c.unit}]` : null)];
   const map = (header || []).map((h) => {
-    const H = fold(h);
+    const H = fold(/\[(qp:[^\]]+)\]\s*$/.exec(String(h ?? ''))?.[1] ?? h); // "Radius [qp:r]": ayraçtaki sabit anahtar
     if (!H) return null;
     for (const tr of tries) {
       const col = source.columns.find((c) => !used.has(c.key) && tr(c) != null && fold(tr(c)) === H);

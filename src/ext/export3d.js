@@ -4,7 +4,7 @@
 //   STLOUT                            AutoCAD STLOUT: "İkili STL dosyası oluşturulsun mu? [Evet/Hayır] <Evet>"
 // Saf dönüştürme kodu: src/export3d.js (three.js ile birlikte ilk kullanımda yüklenir).
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerExportItem, getHost } from '../ext-api.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, numLocale } from '../i18n.js';
 import { materialsStateOf } from './materials.js';
 
 const PREF_KEY = 'voltcad.export3d';
@@ -29,7 +29,7 @@ function modelSelection(H) {
   return [...ed.sel].filter((id) => H.modelDoc.items.has(id));
 }
 
-const fmtN = (v) => Number(v).toLocaleString('tr-TR');
+const fmtN = (v) => Number(v).toLocaleString(numLocale());
 
 /** Dışa aktarır ve kaydeder; sonuç mesajını döndürür */
 async function runExport(format, o) {

@@ -13,6 +13,7 @@ import { evaluateFormula } from '../formula/deps.js';
 import { FormulaSyntaxError, foldName } from '../formula/lexer.js';
 import { isErr, ERR, errText, numToText } from '../formula/values.js';
 import { getParamValue } from '../params.js';
+import { uiNotation } from '../formula/notation.js';
 import { t, tn } from '../i18n.js';
 
 /** Ek (Excel dışı) işlev tablosu: ızgara katmanına ve FORMUL komutuna verilir */
@@ -103,13 +104,14 @@ export function calcFormula(text, { H = getHost(), locale = 'tr' } = {}) {
 /** FORMUL iletişim kutusu */
 export function openFormulaDialog(H = getHost()) {
   const { h } = H;
+  const nt = uiNotation(); // arayüz dilinin yazımı: ondalığı nokta olan dilde =MAX(2,3) → 3
   return H.openDlg((f, resolve, close) => {
-    const input = h('input', { type: 'text', spellcheck: 'false', placeholder: '=YUVARLA(230*16*0,8/1000;2)', style: 'width:100%;font-family:monospace' });
+    const input = h('input', { type: 'text', spellcheck: 'false', placeholder: nt === 'tr' ? '=YUVARLA(230*16*0,8/1000;2)' : '=ROUND(230*16*0.8/1000,2)', style: 'width:100%;font-family:monospace' });
     const out = h('div', { style: 'min-height:1.6em;font-size:15px;margin:6px 0;font-family:monospace' });
     const search = h('input', { type: 'search', placeholder: t('İşlev ara (TOPLA, SUM, yuvarla…)'), style: 'width:240px' });
     const list = h('div', { style: 'max-height:42vh;overflow:auto;border:1px solid var(--line,#444);margin-top:6px;font-size:12px' });
     const calc = () => {
-      const r = calcFormula(input.value, { H });
+      const r = calcFormula(input.value, { H, locale: nt });
       out.textContent = r.ok ? `= ${r.text}` : input.value.trim() ? t('Hata: {error}', { error: r.error }) + (r.pos != null ? t(' (konum {pos})', { pos: r.pos + 1 }) : '') : '';
       out.style.color = r.ok && !isErr(r.value) ? '' : 'var(--danger)';
       return r;
@@ -124,7 +126,7 @@ export function openFormulaDialog(H = getHost()) {
       const rows = searchFunctions(search.value);
       list.replaceChildren(h('table', { style: 'width:100%;border-collapse:collapse' },
         h('thead', {}, h('tr', {}, ...[t('Türkçe'), t('İngilizce'), t('Bağ. değ.'), t('Not')].map((tl) => h('th', { style: 'text-align:left;padding:2px 6px;position:sticky;top:0;background:var(--panel,#222)' }, tl)))),
-        h('tbody', {}, ...rows.map((d) => h('tr', { style: 'cursor:pointer', title: t('Formüle ekle'), onclick: () => insert(d.tr) },
+        h('tbody', {}, ...rows.map((d) => h('tr', { style: 'cursor:pointer', title: t('Formüle ekle'), onclick: () => insert(nt === 'tr' ? d.tr : d.en) },
           h('td', { style: 'padding:1px 6px' }, d.tr), h('td', { style: 'padding:1px 6px' }, d.en), h('td', { style: 'padding:1px 6px' }, arity(d)),
           h('td', { style: 'padding:1px 6px', class: 'muted' }, d.vc ? `VoltCAD${d.help ? ` — ${d.help}` : ''}` : d.xlfn ? 'Excel 2010+' : ''))))));
     };
@@ -133,7 +135,7 @@ export function openFormulaDialog(H = getHost()) {
     search.oninput = fill;
     f.append(
       h('h2', {}, t('Formül hesaplayıcı')),
-      h('p', { class: 'muted', style: 'margin:0 0 6px;font-size:12px' }, t('Türkçe yazım: ondalık ayırıcı virgül, bağımsız değişken ayırıcı noktalı virgül (=EĞER(3>2;"a";"b")). İşlev adları Türkçe ya da İngilizce yazılabilir (TOPLA = SUM, DÜŞEYARA = DUSEYARA = VLOOKUP). Aynı dil VERITABLO ızgarasında hücre ve hesap sütunu formüllerinde kullanılır.')),
+      h('p', { class: 'muted', style: 'margin:0 0 6px;font-size:12px' }, nt !== 'tr' ? t('Yazım: ondalık ayırıcı nokta, bağımsız değişken ayırıcı virgül (=IF(3>2,"a","b")). İşlev adları İngilizce ya da Türkçe yazılabilir. Aynı yazım VERITABLO ızgarasında hücre ve hesap sütunu formüllerinde kullanılır.') : t('Türkçe yazım: ondalık ayırıcı virgül, bağımsız değişken ayırıcı noktalı virgül (=EĞER(3>2;"a";"b")). İşlev adları Türkçe ya da İngilizce yazılabilir (TOPLA = SUM, DÜŞEYARA = DUSEYARA = VLOOKUP). Aynı dil VERITABLO ızgarasında hücre ve hesap sütunu formüllerinde kullanılır.')),
       input, out,
       h('div', { class: 'row', style: 'gap:6px;align-items:center' }, search, h('span', { class: 'muted', style: 'font-size:12px' }, tn('{n} işlev', functionCatalog().length))),
       list,

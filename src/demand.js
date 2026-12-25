@@ -55,7 +55,7 @@ const fmtOut = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '�
 // Katlanmış metinde (foldDesc) aranır; öbür dillerin sözcükleri loadwords.js'te
 const RX = [
   ['yedek', /\b(yedek|rezerv|spare)\b|^yedek/],
-  ['asansor', /asansor|yuruyen merdiven|lift\b/],
+  ['asansor', /asansor|yuruyen merdiven|(?<!fork)lift\b/],
   ['mutfak', /mutfak|firin|ocak|bulasik|davlumbaz|kuzine|set ustu|mikrodalga/],
   ['hvac', /klima|split|\bvrf\b|\bvrv\b|chiller|fan ?coil|fancoil|iklimlendir|havalandirma|\bhvac\b|isi pompasi|klima santrali|\bkst\b/],
   ['isitma', /isitici|isitma|kombi|termosifon|sofben|boyler|rezistans|radyator|kazan(i|\b)|elektrikli isit/],

@@ -30,7 +30,7 @@ import { t, tn, numLocale, parseNum, tc } from '../i18n.js';
 import { sayi } from '../karar.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
-const fmtNum = (v) => (+(+v).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6 });
+const fmtNum = (v) => (+(+v).toFixed(6)).toLocaleString(numLocale(), { maximumFractionDigits: 6, useGrouping: false });
 const msg = (s, err = false) => getHost()?.app?.message?.(s, err);
 
 // ================================================================ kullanıcı desen kütüphanesi

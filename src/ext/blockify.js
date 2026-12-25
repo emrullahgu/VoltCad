@@ -17,7 +17,7 @@ import { ensureSymbolBlock } from '../symbols.js';
 import { freshIdentity } from '../dxfident.js';
 import { newId } from '../editor.js';
 import { apply } from '../geometry.js';
-import { t } from '../i18n.js';
+import { t, numLocale } from '../i18n.js';
 import { blockText } from '../symtext.js';
 
 /** Eşleşmenin gösterilen adı: VoltCAD sembolü arayüz dilinde, başka blokta kendi etiketi */
@@ -67,7 +67,7 @@ registerNativeHook({
 });
 
 // ---------------- yardımcılar ----------------
-const nf = (v, d = 2) => (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d });
+const nf = (v, d = 2) => (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d });
 function currentOpts(doc) {
   const o = { ...DEFAULTS, ...S.opts, ...(doc?._blockifyOpts || {}) };
   S.opts = o;

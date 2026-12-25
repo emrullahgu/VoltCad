@@ -56,7 +56,7 @@ registerXdataField({
 
 /** Belge kapsamlı sonuçlar (yüzey UID'sine göre); .vcad'de saklanır */
 function results(doc) { doc._lightcalc = doc._lightcalc || { results: [] }; return doc._lightcalc; }
-const RES_KEYS = ['uid', 'name', 'role', 'orient', 'measure', 'n', 'Em', 'Emin', 'Emax', 'Uo', 'g2', 'Lm', 'rho', 'area', 'p', 'pEN', 'su', 'sv', 'nu', 'nv', 'band', 'auto', 'exceeds', 'shifted', 'date', 'MF', 'nLum', 'parent', 'reqEm', 'reqUo', 'ok', 'engine'];
+const RES_KEYS = ['uid', 'name', 'role', 'orient', 'measure', 'n', 'Em', 'Emin', 'Emax', 'Uo', 'g2', 'Lm', 'rho', 'area', 'p', 'pEN', 'su', 'sv', 'nu', 'nv', 'band', 'auto', 'exceeds', 'shifted', 'date', 'MF', 'nLum', 'parent', 'reqEm', 'reqUo', 'ok', 'engine', 'base', 'no'];
 function cleanResult(r) {
   if (!r || typeof r !== 'object') return null;
   const o = {};
@@ -68,6 +68,13 @@ function cleanResult(r) {
  * hâlâ yatay görev alanı olan yüzeye bağlı olmalı. UID'siz sonuç bir yüzeye bağlanamadığından düşer. Silinen yüzeyin
  * sonuçları böylece .vcad'e ve rapora girmez (geri alınan silmede sonuç bellekte durduğu için yeniden görünür).
  */
+/** Yüzey adı belgenin çıktı dilinde. base: kullanıcının verdiği ad; yoksa rol + no ("Task area 1"). Eski kayıtta ikisi de yoktur: saklı ad kalır */
+function outName(r) {
+  if (!r.base && r.no == null) return r.name;
+  const role = r.role === 'surround' || r.role === 'background' ? 'task' : r.role;
+  const own = r.base || `${role === 'task' ? tOut('Görev alanı') : role === 'room' ? tOut('Mahal / çalışma alanı (kenar bandı)') : tOut('Genel hesap yüzeyi')} ${r.no}`;
+  return r.role === 'surround' ? `${own} — ${tOut('yakın çevre')}` : r.role === 'background' ? `${own} — ${tOut('arka plan')}` : own;
+}
 function liveResults(doc) {
   const res = doc?._lightcalc?.results;
   if (!res?.length) return [];
@@ -77,7 +84,7 @@ function liveResults(doc) {
     if (!r || r.uid == null) return false;
     if (r.parent) { const d = live.get(String(r.parent)); return !!d && d.r === 'task' && (d.o || 'h') === 'h'; }
     return live.has(String(r.uid));
-  });
+  }).map((r) => { const name = outName(r); return name === r.name ? r : { ...r, name }; });
 }
 registerNativeHook({
   key: KEY,
@@ -456,7 +463,7 @@ function computeAll(doc, list, MF, { indirect = false } = {}) {
   let nInd = 0;
   for (const [, e] of list) {
     const def = e._calcsurf;
-    const name = def.n || `${ROLES[def.r] || t('Yüzey')} ${rows.length + 1}`;
+    const no = def.n ? null : rows.length + 1, name = def.n || `${ROLES[def.r] || t('Yüzey')} ${no}`;
     try {
       const geom = geomOf(e);
       if (def.o !== 'v' && !geom.loops) throw new Error(t('Yatay / eğik yüzey kapalı polyline olmalı'));
@@ -470,7 +477,7 @@ function computeAll(doc, list, MF, { indirect = false } = {}) {
         try {
           const r = evalSurface(s, scene, { rules });
           if (indirect && addIndirect(doc, s, r, scene)) nInd++;
-          rows.push({ e, s, r, checks: checkStats(r.stats, s.req), parent: k ? e.uid : null, name: s.name || name });
+          rows.push({ e, s, r, checks: checkStats(r.stats, s.req), parent: k ? e.uid : null, name: s.name || name, nameOut: outName({ role: s.role, base: def.n, no, name: s.name || name }), base: def.n || null, no });
         } catch (err) { rows.push({ e, s, err: err.message, name: s.name || name, parent: k ? e.uid : null }); }
       });
     } catch (err) { rows.push({ e, err: err.message, name }); }
@@ -495,7 +502,7 @@ function resultRecord(row, MF, nLum) {
   const st = r.stats, g = r.grid;
   const ok = row.checks.length ? row.checks.every((c) => c.ok) : null;
   return cleanResult({
-    uid: row.parent ? `${row.parent}:${s.role}` : row.e.uid, parent: row.parent || null, name: row.name, role: s.role, orient: s.orient, measure: r.measure,
+    uid: row.parent ? `${row.parent}:${s.role}` : row.e.uid, parent: row.parent || null, name: row.nameOut ?? row.name, base: row.base, no: row.no, role: s.role, orient: s.orient, measure: r.measure,
     n: st.n, Em: st.Em, Emin: st.Emin, Emax: st.Emax, Uo: st.Uo, g2: st.g2, Lm: st.Lm, rho: st.rho, area: r.area,
     p: g.p, pEN: g.pEN, su: g.su, sv: g.sv, nu: g.nu, nv: g.nv, band: g.band, auto: g.auto, exceeds: g.exceeds, shifted: g.shifted,
     date: todayIso(), MF, nLum, reqEm: s.req?.Em ?? null, reqUo: s.req?.Uo ?? null, ok, engine: r.engine || null,
@@ -517,7 +524,7 @@ function resultEntities(rows, toM, P) {
     const st = r.stats;
     const chk = row.checks.length ? ` ${row.checks.every((c) => c.ok) ? tOut('uygun') : tOut('UYGUN DEĞİL')}` : '';
     const dsep = decimalSep(getOutLang());
-    const text = `${clean(row.name)} (${r.measure}): Em ${fmtLux(st.Em)} lx, Emin ${fmtLux(st.Emin)}, Emax ${fmtLux(st.Emax)}, Uo ${st.Uo.toFixed(2).replace('.', dsep)}, g2 ${st.g2.toFixed(2).replace('.', dsep)}${chk}`;
+    const text = `${clean(row.nameOut ?? row.name)} (${r.measure}): Em ${fmtLux(st.Em)} lx, Emin ${fmtLux(st.Emin)}, Emax ${fmtLux(st.Emax)}, Uo ${st.Uo.toFixed(2).replace('.', dsep)}, g2 ${st.g2.toFixed(2).replace('.', dsep)}${chk}`;
     if (s.role === 'surround' || s.role === 'background') {
       if (P.outlines) for (const l of s.loops) {
         const v = [];

@@ -18,8 +18,8 @@
 //     Uc ≥ 1,1·U0 (TN/TT), IT'de ≥ U (hat gerilimi).
 // Madde numaraları standardın baskısına göre değişebilir; "(doğrulanmalı)" ile işaretli olanlar kullanılan baskıda kontrol edilmelidir.
 // Standart metni kopyalanmamıştır; tablolar sayısal değer olarak yeniden yazılmıştır.
-import { lowerFirst, t, numLocale, getLang } from '../i18n.js';
-import { foldDesc, isLightText, loadTypeText, LED_RX } from '../loadwords.js';
+import { lowerFirst, t, numLocale, getLang, decimalSep } from '../i18n.js';
+import { foldDesc, isLightText, loadTypeText, mentionsSocket, LED_RX } from '../loadwords.js';
 
 export const PROT_VERSION = 1;
 
@@ -70,7 +70,7 @@ export const timeColumn = (sys, { itSeparate = false } = {}) => (/^TT/.test(sys 
 export function isFinalCircuit(row, In, { finalLimit = '2017', kind = null } = {}) {
   if (!row || row.virtual) return false;
   if (!(In > 0)) return true;
-  const k = kind || row.kind || '';
+  const k = kind || row.kind || (mentionsSocket(row.desc) ? 'priz' : '');
   const lim = finalLimit === '2005' ? 32 : k === 'priz' ? 63 : 32;
   return In <= lim + 1e-9;
 }
@@ -84,7 +84,7 @@ export function disconnectTime(sys, U0, { final = true, itSeparate = false } = {
   const u = +U0 > 0 ? +U0 : 230;
   if (!final) return { t: DISTRIBUTION_TIMES[col], col, final: false, clause: col === 'TT' ? PROT_CLAUSE.distTT : PROT_CLAUSE.distTN, text: t('dağıtım devresi ya da sınır üstü son devre {col}: {v1} s', { col, v1: DISTRIBUTION_TIMES[col] }) };
   const row = DISCONNECT_TIMES.find((r) => u <= r.maxU0 + 1e-9) || DISCONNECT_TIMES[DISCONNECT_TIMES.length - 1];
-  return { t: row[col], col, final: true, clause: PROT_CLAUSE.table411, text: t('son devre {col}, U0 = {u} V: {v1} s', { col, u, v1: String(row[col]).replace('.', ',') }) };
+  return { t: row[col], col, final: true, clause: PROT_CLAUSE.table411, text: t('son devre {col}, U0 = {u} V: {v1} s', { col, u, v1: String(row[col]).replace('.', decimalSep()) }) };
 }
 
 // ---------------------------------------------------------------- sistem tipi

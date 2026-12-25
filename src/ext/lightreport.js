@@ -15,12 +15,12 @@ import { summaryLine, toFindings, disclaimerOut } from '../light/emergency.js';
 import { _internal as LC } from './lightcalc.js';
 import { docState as emState, analyze as emAnalyze } from './emergency.js';
 import { t, tn, tnOut, tOut } from '../i18n.js';
-import { todayIso } from '../i18nout.js';
+import { todayIso, toOut } from '../i18nout.js';
 
 const KEY = 'lightreport';
 const OPT_DEFAULTS = { typePages: true, roomPages: true, images: true, emergency: true, energy: true, palette: 'viridis', elreport: true };
 
-/** Proje verisi: {meta: {name, location, owner, author, date, ref, note}, rooms: {ad: {profile, Em, Uo, UGRL, Ra, skip}}, options} */
+/** Proje verisi: {meta: {name, location, owner, author, date, ref, note}, rooms: {ad ya da 'uid:' + hesap yüzeyi UID'si: {profile, Em, Uo, UGRL, Ra, skip}}, options} */
 function store() {
   const s = extData(KEY, { meta: {}, rooms: {}, options: {} });
   if (!s.meta || typeof s.meta !== 'object') s.meta = {};
@@ -79,11 +79,11 @@ function emergencyData(doc) {
   if (!last?.results) return null;
   const lines = [];
   for (const r of last.results) { const t = summaryLine(r); if (t) lines.push({ text: t, ok: r.ok ?? null }); }
-  for (const r of last.results.filter((x) => x.kind === 'emphasis')) lines.push({ text: `${r.point?.label || tOut('Vurgu noktası')}: ${(r.checks || []).map((c) => `${c.label} ${fmt(c.value, 2)} (${c.op} ${fmt(c.limit, 1)})`).join(' · ')}`, ok: r.ok ?? null });
+  for (const r of last.results.filter((x) => x.kind === 'emphasis')) lines.push({ text: `${r.point?.labelOut || r.point?.label || tOut('Vurgu noktası')}: ${(r.checks || []).map((c) => `${c.labelOut ?? c.label} ${fmt(c.value, 2)} (${c.op} ${fmt(c.limit, 1)})`).join(' · ')}`, ok: r.ok ?? null });
   for (const r of last.results.filter((x) => x.kind === 'signs')) lines.push({ text: tnOut('Güvenlik işareti kapsamı {label}: {covered}/{n} yol noktası görüş mesafesinde', r.total, { label: r.label || '', covered: r.covered }), ok: r.ok ?? null });
   for (const r of last.results.filter((x) => x.kind === 'duration')) lines.push({ text: tOut('Tip {typeId}: anma süresi {value} dk (gerekli ≥ {required} dk)', { typeId: r.typeId, value: r.value ?? '—', required: r.required }), ok: r.missing ? null : !!r.ok });
   // rapora yazılır: bulgular ve dipnot belgenin çıktı dilinde (son analiz arayüz dilinde üretilmiş olabilir)
-  return { ...last, findings: toFindings(last.results, { out: true }), lines, disclaimer: disclaimerOut() };
+  return { ...last, issues: (last.issues || []).map((x) => toOut(x)), findings: toFindings(last.results, { out: true }), lines, disclaimer: disclaimerOut() };
 }
 /** Bakım faktörü son açılımı (BAKIMFAKTORU; rapora alınması kapalıysa yok) */
 function maintData(ext) { const s = ext.maint; return s?.last && s.report !== false ? s.last : null; }
@@ -107,12 +107,20 @@ export function currentModel(H = getHost(), over = {}) {
   let calcResults = [];
   try { calcResults = LC.liveResults(doc); } catch { calcResults = []; }
   const meta = { name: baseName(H), date: todayIso(), ...S.meta };
-  return assembleModel({
+  const M = assembleModel({
     project: meta, photometry: ext.photometry || {}, viz: vizData(ext), calcResults, surfDefs: surfaceDefs(doc, toM), lums: drawingLums(doc), toM,
     ugr: ext.ugr || null, maint: maintData(ext), rulesJson: ext.lightcalc?.rules || DEFAULT_RULES_JSON,
     emergency: S.options.emergency ? emergencyData(doc) : null, energy: S.options.energy ? lightEnergy(ctx) : null,
     rooms: S.rooms, parts, options: S.options, ...over,
   });
+  if (!over.rooms) keyRooms(S, M);
+  return M;
+}
+/** Adla saklanmış eski ayarı yüzeyin UID anahtarına taşır (dil değişince ad değişir, ayar kalır); aynı adlı FOTOMETRİ mahalinin ayarı da durur */
+function keyRooms(S, M) {
+  const all = [...M.rooms, ...M.skipped], moved = new Set();
+  for (const R of all) if (R.key && !own(S.rooms, R.key) && own(S.rooms, R.name)) { S.rooms[R.key] = Object.assign(Object.create(null), S.rooms[R.name]); moved.add(R.name); }
+  for (const n of moved) if (!all.some((R) => !R.key && R.name === n)) delete S.rooms[n];
 }
 const renderParts = () => (registry.lightReportParts || []).filter((p) => typeof p.render === 'function');
 
@@ -152,15 +160,16 @@ registerAction('lightreport', (ed, app) => {
       const cfgOf = (name) => (own(S.rooms, name) ? S.rooms[name] : (S.rooms[name] = Object.create(null)));
       const prune = (name) => { const c = own(S.rooms, name) ? S.rooms[name] : null; if (c && !Object.keys(c).some((k) => c[k] !== '' && c[k] != null && c[k] !== false)) delete S.rooms[name]; };
       const num = (name, k, w = 52) => h('input', { type: 'number', step: 'any', style: `width:${w}px`, value: (own(S.rooms, name) ? S.rooms[name][k] : null) ?? '', onchange: (e) => { const c = cfgOf(name); if (e.target.value === '') delete c[k]; else c[k] = +e.target.value; prune(name); refresh(); } });
-      const names = [...new Set([...M.rooms.map((R) => R.name), ...Object.keys(S.rooms).filter((n) => S.rooms[n]?.skip === true)])];
+      const labels = new Map([...M.rooms, ...M.skipped].map((R) => [R.key ?? R.name, R.name])); // ayar anahtarı → görünen ad
+      const names = [...new Set([...M.rooms.map((R) => R.key ?? R.name), ...Object.keys(S.rooms).filter((n) => S.rooms[n]?.skip === true && (labels.has(n) || !n.startsWith('uid:')))])];
       const rows = names.map((name) => {
-        const R = M.rooms.find((x) => x.name === name);
+        const R = M.rooms.find((x) => (x.key ?? x.name) === name);
         const c = (own(S.rooms, name) && S.rooms[name]) || {};
         const sel = h('select', { onchange: (e) => { const cc = cfgOf(name); if (e.target.value) cc.profile = e.target.value; else delete cc.profile; prune(name); refresh(); } },
           h('option', { value: '', selected: !c.profile }, R?.req?.profile && !c.profile ? t('(yüzeyden: {profile})', { profile: R.req.profile }) : t('(yok)')),
           ...profiles.map((p) => h('option', { value: p.ref, selected: c.profile === p.ref }, `${p.ref}${p.sample ? t(' (örnek)') : ''}`)));
         return h('tr', {},
-          h('td', {}, name), h('td', {}, R?.src || '—'), h('td', {}, R ? fmt(R.stats?.Em, 0) : '—'), h('td', {}, sel),
+          h('td', {}, labels.get(name) ?? name), h('td', {}, R?.src || '—'), h('td', {}, R ? fmt(R.stats?.Em, 0) : '—'), h('td', {}, sel),
           h('td', {}, num(name, 'Em')), h('td', {}, num(name, 'Uo', 46)), h('td', {}, num(name, 'UGRL', 46)), h('td', {}, num(name, 'Ra', 46)),
           h('td', {}, h('input', { type: 'checkbox', checked: !!c.skip, onchange: (e) => { const cc = cfgOf(name); if (e.target.checked) cc.skip = true; else delete cc.skip; prune(name); refresh(); } })),
           h('td', { class: R?.ok === false ? 'bad' : '' }, R ? mark(R.ok) : '—'));

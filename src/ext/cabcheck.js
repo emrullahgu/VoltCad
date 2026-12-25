@@ -14,12 +14,12 @@ import { routeDuctFill, REFS, CHECK_DEFAULTS } from '../cabinet/checks.js';
 import { cabcheckRulePack } from '../rules/cabinet.js';
 import { analyzeFor, cabinetOf } from './cabinet.js';
 import { computeFor } from './vwire.js';
-import { t, tOut, tc } from '../i18n.js';
+import { t, tOut, tc, numLocale } from '../i18n.js';
 
 let curName = null;
 const panelList = () => getHost()?.project?.()?.list || [];
 const num = (v, d) => (v === '' || v == null || isNaN(+v) ? d : +v);
-const fmt = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 

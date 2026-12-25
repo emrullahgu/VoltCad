@@ -15,7 +15,7 @@ import { resolveInstances, prepareInstance } from '../light/illum.js';
 import { luminairesFromInserts } from '../photometry.js';
 import { symbolInfo } from '../electrical.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
-import { t, tn, tc } from '../i18n.js';
+import { t, tn, tc, numLocale } from '../i18n.js';
 
 const KEY = 'gldf';
 /** Projede saklanan geometri verisinin toplam sınırı (karakter; .vcad ve tarayıcı yerel deposu birlikte düşünülür) */
@@ -263,7 +263,7 @@ registerView3DAddon((viewer) => {
 
 // ------------------------------------------------------------------ arayüz
 
-const fmtN = (v, d = 0) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmtN = (v, d = 0) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 /** Dosya seç (masaüstü: desktop.openFile; tarayıcı: gizli input) → {name, data: Uint8Array} */
 function pickFile(exts, label) {
   const desk = typeof window !== 'undefined' ? window.desktop : null;

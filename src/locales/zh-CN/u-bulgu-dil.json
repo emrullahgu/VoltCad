@@ -1,0 +1,8 @@
+{
+  "Yazım: ondalık ayırıcı nokta, bağımsız değişken ayırıcı virgül (=IF(3>2,\"a\",\"b\")). İşlev adları İngilizce ya da Türkçe yazılabilir. Aynı yazım VERITABLO ızgarasında hücre ve hesap sütunu formüllerinde kullanılır.": "书写格式：小数点为“.”，参数分隔符为逗号 (=IF(3>2,\"a\",\"b\"))。函数名可用英文或土耳其文输入。VERITABLO 表格的单元格公式和计算列公式使用相同格式。",
+  "Beklenmeyen karakter '{ch}' (konum {pos})": "意外的字符 '{ch}'（位置 {pos}）",
+  "Bilinmeyen fonksiyon: {name}": "未知函数：{name}",
+  "Beklenmeyen '{ch}' (konum {pos})": "意外的 '{ch}'（位置 {pos}）",
+  "Fazla simge '{ch}' (konum {pos})": "多余的符号 '{ch}'（位置 {pos}）",
+  "Bozuk ifade": "表达式格式错误"
+}

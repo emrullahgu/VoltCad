@@ -21,7 +21,7 @@ import { CATEGORIES } from '../ifc/model.js';
 import { underlayEntities, underlayLayers, encodeIfcTag, decodeIfcTag, fmtTr } from '../ifc/underlay.js';
 import { roomsFromSummary, areaCheck } from '../ifc/spaces.js';
 import { sampleIfc } from '../ifc/sample.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, numLocale } from '../i18n.js';
 import { girilen } from '../karar.js';
 
 export const LAYER_3D = 'IFC-3B';
@@ -217,7 +217,7 @@ export function removeModel(m, { H = getHost() } = {}) {
 
 // ---------------------------------------------------------------- arayüz
 
-const fmtN = (v, d = 0) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmtN = (v, d = 0) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 function pickFile() {
   const desk = typeof window !== 'undefined' ? window.desktop : null;
   if (desk?.openFile) return desk.openFile([{ name: t('IFC modeli'), extensions: ['ifc'] }]).then((f) => (f ? { name: f.name, data: new Uint8Array(f.data) } : null));
