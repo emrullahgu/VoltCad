@@ -7,7 +7,7 @@ import { makeProject } from './schemnet-fixture.js';
 import { costQuantities, computeCost, normalizeState, costCsv, rowKey } from '../src/boqcost.js';
 import { buildSchemNet } from '../src/schemnet.js';
 import * as C from '../src/cables.js';
-import { examplePanel, computePanel } from '../src/panel.js';
+import { examplePanel, computePanel, computeProject } from '../src/panel.js';
 import { buildReport, parseVform, reportCsv, SOURCES } from '../src/reports.js';
 import { setAttr } from '../src/devices.js';
 import { setLang } from '../src/i18n.js';
@@ -43,6 +43,13 @@ test('MALIYET: çevrilemeyen birim ayrı satır; kayıtlı eşleme ilk satırda 
   assert.deepEqual(qty(X(100, 'm'), X(5, 'metre')).map((r) => [r.key, r.qty, r.unit]), [[KEY, 105, 'm']]);
 });
 
+test('MALIYET: çevrilemeyen birimden sonra gelen m ve km de tek satırda toplanır; boş birim adettir', () => {
+  const rows = qty(X(3, 'adet'), X(1, 'KM'), X(100, ' M '), X(2, '100 m'));
+  assert.deepEqual(rows.map((r) => [r.key, r.qty]), [[KEY, 3], [`${KEY}|m`, 1.3]]);
+  assert.deepEqual(qty(X(1, ' '), X(100, 'm'), X(1, 'km')).map((r) => [r.unit, r.qty]), [['adet', 1], ['m', 1100]]);
+  assert.match(costCsv(computeCost(qty(X(1, 'km'), X(0.4, 'm')), state('km'))), /;Wire;"1,0004";km;.*;"1,0004";km;/);
+});
+
 test('MALIYET: poz birimi çevrilemiyorsa bildirilir', () => {
   const L = computeCost(qty(X(5, 'adet')), state('m')).lines[0];
   assert.equal(L.status, 'warn'); assert.match(L.warnings.join(), /Birim uyumsuz/);
@@ -59,7 +66,7 @@ test('Kablo uzunluğu: çizimde kayıtlı metnin tümü okunur, dile bağlı de�
   for (const lang of ['tr', 'en']) {
     setLang(lang);
     try {
-      for (const [text, want] of [['1,234.5', 1234.5], ['1.234,5', 1234.5], ['1 234,5', 1234.5], ['12,5', 12.5], ['12.5', 12.5], ['12,5 m', 12.5], ['1,2 km', 1200], ['0,125', 0.125], ['7', 7]]) {
+      for (const [text, want] of [['1,234.5', 1234.5], ['1.234,5', 1234.5], ['1 234,5', 1234.5], ["1'234.5", 1234.5], ['12,5 KM', 12500], ['12,5', 12.5], ['12.5', 12.5], ['12,5 m', 12.5], ['1,2 km', 1200], ['0,125', 0.125], ['7', 7]]) {
         const { c, codes } = withLength(text);
         assert.equal(c.length, want, `${lang} ${text}`); assert.ok(!codes.includes('KBL.UZUNLUK'), text);
       }
@@ -68,7 +75,7 @@ test('Kablo uzunluğu: çizimde kayıtlı metnin tümü okunur, dile bağlı de�
 });
 
 test('Kablo uzunluğu: okunamayan / iki anlamlı kayıt kısaltılmaz, bildirilir', () => {
-  for (const text of ['1,234', '1.234', '12.5.3', '10 cm', '-5']) {
+  for (const text of ['1,234', '1.234', '12.5.3', '10 cm', '-5', '12 5', '10 20', '1,234 567', "12'5"]) {
     const { c, row, codes } = withLength(text);
     assert.equal(c.length, null, text); assert.equal(row.length, null, text);
     assert.ok(codes.includes('KBL.UZUNLUK'), text);
@@ -105,4 +112,18 @@ test('Pano cetvelleri formu: kurulu güç PANO ile aynı (motorda elektrik giri�
   assert.ok(Math.abs(sub.raw[i] - r.rows.reduce((s, x) => s + x.Pel, 0)) < 0.01);
   assert.equal(sub.cells[i], '11,48');
   assert.match(reportCsv(rep), /Ara toplam;;;11,48;/);
+});
+
+test('Pano cetvelleri formu: tali pano, yedek ve tek fazlı motorda her panonun ara toplamı PANO kurulu gücüdür', () => {
+  const form = parseVform(fs.readFileSync(new URL('../forms/pano-cetveli.vform', import.meta.url), 'utf8'), { sources: SOURCES }).form;
+  const a = examplePanel(), b = structuredClone(a), c0 = b.circuits[0];
+  b.name = 'ALT'; b.parent = a.name;
+  b.circuits.push({ ...c0, no: 90, kind: 'motor', phase: 'L1', P: 1.5, eta: 0.8 }, { ...c0, no: 91, kind: 'motor', phase: 'L2', P: 0.7, eta: '' }, { ...c0, no: 92, desc: 'Yedek', P: 0, L: 0 });
+  const list = [a, b], res = computeProject(list), rep = buildReport(form, { project: { list } });
+  const i = rep.form.columns.findIndex((c) => c.unit === 'kW'), n = rep.items.filter((x) => x.type === 'row').length;
+  const subs = rep.items.filter((x) => x.type === 'subtotal').map((x) => x.raw[i]).sort((x, y) => x - y);
+  const want = list.map((p) => res.get(p.name).Pk).sort((x, y) => x - y);
+  assert.equal(subs.length, 2);
+  // ara toplam, iki ondalığa yuvarlanmış satırları toplar (docs/features/reports.md)
+  subs.forEach((s, k) => assert.ok(Math.abs(s - want[k]) <= 0.005 * n, `${s} / ${want[k]}`));
 });

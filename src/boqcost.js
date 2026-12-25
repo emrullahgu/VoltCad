@@ -90,10 +90,10 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
   const add = (cat, item, unit, qty, panel, note) => {
     if (!(qty > 0)) return;
     // aynı kalem başka birimle: uzunluklar (m / km / 100 m) satırın birimine çevrilip toplanır; çevrilemeyen birim ayrı satırdır.
-    // İlk birim eski anahtarı korur (kayıtlı eşlemeler), sonraki birimlerin anahtarına birim eklenir.
+    // İlk birim eski anahtarı korur (kayıtlı eşlemeler), sonraki birimlerin anahtarına birim eklenir (bütün uzunluklar: m).
     const base = rowKey(cat, item), joins = (x) => { const u = unitFactor(unit, x.unit); return u.ok && !u.warn; };
     let key = base, r = rows.get(key);
-    if (r && !joins(r)) { key = `${base}|${unitKey(unit)}`; r = rows.get(key); }
+    if (r && !joins(r)) { key = `${base}|${unitFactor(unit, 'm').ok ? 'm' : unitKey(unit)}`; r = rows.get(key); }
     if (!r) rows.set(key, (r = { key, cat, item, unit, qty: 0, byPanel: {} }));
     const k = unitFactor(unit, r.unit).factor;
     if (k !== 1) { qty *= k; fine.add(r); }
@@ -152,7 +152,7 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
       }
     }
   }
-  for (const x of o.extra || []) if (x.item) add(x.cat || 'Ek kalemler', x.item, x.unit || 'adet', +x.qty || 0, x.panel || '', t('elle eklendi'));
+  for (const x of o.extra || []) if (x.item) add(x.cat || 'Ek kalemler', x.item, String(x.unit ?? '').trim() || 'adet', +x.qty || 0, x.panel || '', t('elle eklendi'));
   const ci = (c) => { const i = CATS.indexOf(c); return i < 0 ? CATS.length : i; };
   const out = [...rows.values()].sort((a, b) => ci(a.cat) - ci(b.cat) || a.cat.localeCompare(b.cat, 'tr') || a.item.localeCompare(b.item, 'tr', { numeric: true }));
   for (const r of out) { const d = fine.has(r) ? 6 : 3; r.qty = round(r.qty, d); for (const k of Object.keys(r.byPanel)) r.byPanel[k] = round(r.byPanel[k], d); }
@@ -365,7 +365,7 @@ export function costCsv(cost, { title = tOut('Keşif / maliyet özeti'), notes =
   const R = [[title], [],
     [tOut('Kategori'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Poz No'), tOut('Poz tanımı'), tOut('Fiyat listesi'), tOut('Fire %'), tOut('Miktar (fire dahil)'), tOut('Fiyat birimi'), tOut('Birim fiyat'), tOut('Para birimi'), tOut('Kur'), tOut('Tutar ({cur})', { cur }), tOut('İşçilik ({cur})', { cur }), tOut('Malzeme ({cur})', { cur }), tOut('Durum')]];
   for (const L of cost.lines) {
-    R.push([srcOut(L.cat), itemOut(L), csvNum(L.qty, 3), unitLabelOut(L.unit), L.poz || L.ref?.poz || '', L.pozDesc || '', L.listName || '', L.poz ? csvNum(L.wastePct, 2) : '', L.poz ? csvNum(L.qtyGross, 3) : '',
+    R.push([srcOut(L.cat), itemOut(L), csvNum(L.qty, 6), unitLabelOut(L.unit), L.poz || L.ref?.poz || '', L.pozDesc || '', L.listName || '', L.poz ? csvNum(L.wastePct, 2) : '', L.poz ? csvNum(L.qtyGross, round(L.qty, 3) === L.qty ? 3 : 6) : '',
       L.poz ? unitLabelOut(L.priceUnit) : '', L.unitPrice != null ? csvNum(L.unitPrice, 4) : '', L.currency || '', L.rate != null && L.currency !== cur ? csvNum(L.rate, 6) : '',
       L.status === 'ok' || L.status === 'warn' ? csvNum(L.amount) : L.amountForeign != null ? `(${csvNum(L.amountForeign)} ${L.currency})` : '',
       L.status === 'ok' || L.status === 'warn' ? csvNum(L.labor) : '', L.status === 'ok' || L.status === 'warn' ? csvNum(L.material) : '',

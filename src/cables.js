@@ -44,8 +44,9 @@ export function parseLength(v) {
   if (typeof v === 'number') return v >= 0 && Number.isFinite(v) ? v : NaN;
   const s = String(v ?? '').trim();
   if (!s) return null;
-  const m = /^([^a-zçğıöşü]*(?:\de[+-]?\d+)?)\s*([a-zçğıöşü.]*)$/i.exec(s), num1 = m?.[1].replace(/\s/g, '');
+  const m = /^([^a-zçğıöşü]*(?:\de[+-]?\d+)?)\s*([a-zçğıöşü.]*)$/i.exec(s), raw = m?.[1].trim(), num1 = raw?.replace(/\s/g, '');
   if (!m || /^\+?[1-9]\d{0,2}[.,]\d{3}$/.test(num1)) return NaN;
+  if (/[\s'_]/.test(raw) && !/^\+?\d{1,3}(?:[\s'_]\d{3})+(?:[.,]\d*)?$/.test(raw)) return NaN; // boşluk yalnız binlik ayırıcıdır: "12 5" 125 değildir
   const u = m[2] ? unitFactor(m[2], 'm') : { factor: 1, ok: true };
   const n = parseNum(num1, { lang: 'tr' });
   return u.ok && n >= 0 && Number.isFinite(n) ? +(n * u.factor).toFixed(6) : NaN;
