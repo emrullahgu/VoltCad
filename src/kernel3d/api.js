@@ -18,7 +18,7 @@ import { solidProfileOf, isSolidProfile } from './profile.js';
 import { primitiveProps } from './solids.js';
 import { t } from '../i18n.js';
 import { brepState, stripBrepFields, meshKey } from '../brep/entity.js'; // brep-solid-model
-import { agrees, extrudeProps, revolveProps } from './profprops.js';
+import { agrees, extrudeProps, revolveProps, revolveFault } from './profprops.js';
 import { exactProps, transformProps } from '../brep/massprop.js'; // brep-solid-model
 
 export const VSOLID = 'VSOLID';
@@ -228,6 +228,9 @@ export async function extrudeSolid(e, h, { segments = 64, taper = 0, kernel = sh
 export async function revolveSolid(e, p0, p1, angle = Math.PI * 2, { segments = 48, kernel = sharedKernel(), signal = null } = {}) {
   const pr = solidProfileOf(e, { segments: Math.max(16, segments) });
   if (!pr) throw new Error(t('Profil kapalı polyline, daire, elips ya da bölge (REGION) olmalı'));
+  const fault = revolveFault(e, p0, p1, angle);
+  if (fault === 'cross') throw new Error(t('Profil dönme eksenini kesiyor (eksenin tek tarafında olmalı)'));
+  if (fault) throw new Error(t('Eksenin iki yanındaki parçalar dönerken çakışıyor, ortak hacim iki kez sayılırdı (bölgeyi eksenin tek tarafında bırakın)'));
   const parts = [];
   for (const rings of pr.groups) {
     signal?.throwIfAborted();
