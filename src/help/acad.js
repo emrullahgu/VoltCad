@@ -21,8 +21,8 @@ export const acadNotes = () => [
 
 /** AutoCAD komutu → VoltCAD'deki yol: [AutoCAD, [VoltCAD komutları], açıklama] */
 export const acadCommands = () => [
-  ['ISOLATEOBJECTS, HIDEOBJECTS', ['LAYISO', 'LAYOFF'], t('Nesne yerine katman düzeyinde ayırma ve gizleme')],
-  ['ETRANSMIT', ['PROJEPAKET'], t('Çizim, PDF ve hesap raporlarını tek pakette toplar')],
+  ['ISOLATEOBJECTS, HIDEOBJECTS, UNISOLATEOBJECTS', ['LAYISO', 'LAYOFF', 'LAYUNISO'], t('Nesne yerine katman düzeyinde ayırma ve gizleme')],
+  ['ETRANSMIT, ARCHIVE', ['PROJEPAKET'], t('Çizim, PDF ve hesap raporlarını tek pakette toplar')],
   ['SHEETSET, BATCHPLOT', ['PUBLISH'], t('Birden çok paftayı ve çizimi tek PDF olarak yayınlar')],
   ['DATAEXTRACTION', ['METRAJ'], t('Blok, kablo ve malzeme listesi')],
   ['PRESSPULL', ['KATIEXTRUDE'], t('Kapalı sınırdan katı oluşturur')],
@@ -30,12 +30,26 @@ export const acadCommands = () => [
   ['LAYERP', ['U', 'LAYERSTATE'], t('Geri al ya da kayıtlı katman durumu')],
   ['REFEDIT', ['BEDIT'], t('Blok tanımını blok düzenleyicide değiştirir')],
   ['OOPS', ['U'], t('Silinen nesneleri geri getirir')],
+  ['MREDO', ['REDO'], t('Her çalıştırmada bir adım yineler')],
+  ['DXFOUT', ['SAVEAS'], t('DXF 2004 olarak kaydeder')],
+  ['DXFIN', ['OPEN'], t('DXF dosyasını açar')],
+  ['PDFATTACH', ['PDFIMPORT', 'IMAGEATTACH'], t('PDF çizgiye çevrilir ya da resim altlık olarak eklenir')],
+  ['FILTER', ['QSELECT'], t('Özelliğe göre nesne seçer')],
+  ['LAYOUTWIZARD', ['LAYOUTNEW'], t('Antetli yeni pafta oluşturur')],
   ['SAVEAS (DWG)', ['DWGOUT', 'DWGSAVEBACK'], t('Deneysel DWG yazma')],
 ];
 /** Karşılığı olmayanlar */
 export const ACAD_MISSING = Object.freeze([
   'TOLERANCE', 'DATALINK', 'VPCLIP', 'RENDER', 'SOLIDEDIT', 'ADDSELECTED', 'SPLINEDIT', 'SPELL', 'RENAME', 'VIEW', 'VPORTS', 'TABLESTYLE', 'DIMBREAK', 'DIMSPACE', 'DIMEDIT',
-  'CHSPACE', 'NCOPY', 'COPYTOLAYER', 'TCOUNT', 'HYPERLINK', 'SKETCH', '3DPOLY', 'MIRROR3D', 'ROTATE3D', 'BOX', 'CYLINDER', 'SPHERE', 'LOFT', 'SLICE', 'HELIX']);
+  'CHSPACE', 'NCOPY', 'COPYTOLAYER', 'TCOUNT', 'HYPERLINK', 'SKETCH', 'SETBYLAYER', 'TXT2MTEXT', 'SCALETEXT', 'CENTERMARK', 'CENTERLINE', 'DIMCENTER', 'DIMJOGGED', 'DIMTEDIT', 'MSPACE', 'VPMAX', 'PLAN', '3DPOLY', 'MIRROR3D', 'ROTATE3D', 'BOX', 'CYLINDER', 'SPHERE', 'LOFT', 'SLICE', 'HELIX']);
+
+/** Bilinmeyen komut iletisinin eki: AutoCAD komutunun karşılığı, yoksa olmadığı, tanınmıyorsa yardımın yolu */
+export function unknownAdvice(cmd, known) {
+  const c = String(cmd).toUpperCase(), { rows, missing } = acadPage(known);
+  const r = rows.find(([a]) => a.split(', ').includes(c));
+  if (r) return t('{cmd} yerine {list} kullanın: {desc}.', { cmd: c, list: r[1].join(', '), desc: r[2] });
+  return missing.includes(c) ? t('Bu AutoCAD komutunun VoltCAD\'de karşılığı yoktur.') : '';
+}
 
 /** Sayfada gösterilecekler, çalışan kayıtlara göre: artık aynı adla var olan komut "adı farklı" ya da "yok" listesinde kalmaz */
 export function acadPage(known, rows = acadCommands(), missing = ACAD_MISSING) {

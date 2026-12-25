@@ -15,6 +15,9 @@ registerCommand(['YARDIMARA', 'YARDIMBUL', 'HELPSEARCH'], 'helpsearch');
 registerAction('helpsearch', () => openHelpSearch());
 
 let lastQuery = '';
+let commandFinder = null;
+/** Komut eşleştirici (src/ext/help.js verir; web görüntüleyicide yoktur): sorgu → [{cmd, aliases, text, desc}] */
+export const setCommandFinder = (fn) => { commandFinder = fn; };
 
 /** query verilirse pencere o sorguyla açılır (F1: etkin komut) */
 export function openHelpSearch(query = null) {
@@ -44,11 +47,13 @@ export function openHelpSearch(query = null) {
         return;
       }
       if (my !== seq) return;
-      const guide = findHowtos(q);
+      const cmds = commandFinder?.(q) || [], guide = findHowtos(q);
       if (guide.length) results = results.filter((r) => !/nasil-yapilir\.md$/.test(r.file)); // aynı adımlar yukarıda tam metniyle
-      status.textContent = results.length + guide.length
-        ? tn('{n} sonuç', '{n} sonuç', results.length + guide.length)
+      const total = results.length + guide.length + cmds.length;
+      status.textContent = total
+        ? tn('{n} sonuç', '{n} sonuç', total)
         : t('Sonuç bulunamadı. Daha genel ya da farklı anahtar sözcüklerle yeniden deneyin.');
+      for (const c of cmds) list.append(h('div', { style: 'padding:6px 0;border-bottom:1px solid var(--line, #8884)' }, h('b', {}, [c.cmd, ...c.aliases].join(', ')), [c.text, c.desc].filter(Boolean).map((x) => ` — ${x}`).join('')));
       for (const g of guide) list.append(h('div', { style: 'padding:6px 0;border-bottom:1px solid var(--line, #8884)' }, h('b', {}, g.title), h('ol', { style: 'margin:4px 0;padding-inline-start:20px;font-size:0.9em' }, ...g.steps.map((x) => h('li', {}, x)))));
       for (const r of results) {
         list.append(h('div', { style: 'padding:6px 0;border-bottom:1px solid var(--line, #8884)' },

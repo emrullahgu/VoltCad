@@ -82,7 +82,7 @@ Komutlar: `COMPARE`
 
 ## Yalnız bir katmanla çalış
 
-1. LAYISO yazıp katmandan bir nesne seçin; öteki katmanlar kapanır ya da kilitlenir.
+1. LAYISO yazıp katmandan bir nesne seçin ve Enter'a basın; öteki katmanlar kapanır ya da kilitlenir.
 2. LAYUNISO katmanları eski hâline getirir.
 
 Komutlar: `LAYISO`, `LAYUNISO`

@@ -4,11 +4,11 @@ import { registerCommand, registerAction, registerInit, registry, getHost } from
 import { COMMANDS } from '../editor.js';
 import { shortcutApi } from './palettes.js';
 import { cuiState } from './cui.js';
-import { shortcutRows, aliasRows, filterRows, commandInfo } from '../help/shortcuts.js';
+import { shortcutRows, aliasRows, filterRows, commandInfo, findCommands } from '../help/shortcuts.js';
 import { howtos } from '../help/howto.js';
 import { isTransparentName } from '../cmdline/transparent.js';
-import { openHelpSearch } from './agent-help.js';
-import { acadNotes, acadPage } from '../help/acad.js';
+import { openHelpSearch, setCommandFinder } from './agent-help.js';
+import { acadNotes, acadPage, unknownAdvice } from '../help/acad.js';
 import { t } from '../i18n.js';
 
 registerCommand(['HELP', 'YARDIM', '?'], 'help');
@@ -16,7 +16,10 @@ registerAction('help', () => { openHelp(); });
 registerCommand(['AUTOCADREHBERI', 'ACADGUIDE'], 'acadguide');
 registerAction('acadguide', () => { openHelp('acad'); });
 
-const known = (c) => !!(COMMANDS[c] || registry.commands[c]);
+const HOST_CMDS = new Set(['APPLOAD', 'SCRIPT', 'PDFIMPORT']); // komut tablosunda değil: app.lispCommand (src/main.js) işler
+const known = (c) => !!(COMMANDS[c] || registry.commands[c] || HOST_CMDS.has(c));
+setCommandFinder((q) => findCommands(q, known));
+registry.unknownAdvice = (cmd) => unknownAdvice(cmd, known); // src/ext/cmdline.js
 
 const basics = () => [
   [t('Fare tekeri'), t('Yakınlaştır / uzaklaştır (imleç noktasına)')], [t('Orta tuş sürükle / Boşluk+sürükle'), t('Kaydır')], [t('Orta tuş çift tık, Z'), t('Tümünü göster')],

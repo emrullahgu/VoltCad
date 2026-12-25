@@ -2,8 +2,9 @@
 import { t } from '../i18n.js';
 import { keyRows } from '../options/cui.js';
 import { effectiveAliases } from '../cmdline/pgp.js';
-import { MENUS, SHORT_LABELS } from '../ui/menu/spec.js';
+import { MENUS, SHORT_LABELS, HELP } from '../ui/menu/spec.js';
 import { cmdOf } from '../ui/menu/model.js';
+import { tokenize } from '../agent/tools/help.js';
 
 /** Klavye: yerleşik (src/palettes.js) + değiştirilmiş (CUI) + kullanıcının eklediği kısayollar → [{combo, text}] */
 export function shortcutRows(user, state, itemText) {
@@ -39,6 +40,29 @@ export function commandInfo(tool, tables) {
   if (!all.length) return null;
   const L = commandLabels(), main = all.find((c) => L.has(c)) || all.find((c) => c.length > 2) || all[0];
   return { names: [main, ...all.filter((c) => c !== main)], text: L.has(main) ? t(L.get(main)).replace(/…$/, '') : '' };
+}
+
+/**
+ * Yardım aramasında komutlar: ad ya da kısaltma (LINE, L), yoksa sorgunun bütün köklerini taşıyan menü adı ve açıklama
+ * ("geri al", "cizgi ciz"). Sıra: ad, menü adının tamamı, menü adında geçen, açıklamada geçen → [{cmd, aliases, text, desc}]
+ */
+export function findCommands(q, known, limit = 5) {
+  const L = commandLabels(), al = Object.entries(effectiveAliases());
+  const row = (cmd) => ({ cmd, aliases: al.filter(([, c]) => c === cmd).map(([a]) => a), text: L.has(cmd) ? t(L.get(cmd)).replace(/…$/, '') : '', desc: HELP[cmd] ? t(HELP[cmd]) : '' });
+  const up = String(q ?? '').trim().toUpperCase(), full = effectiveAliases()[up] || up;
+  if (known(full) && (L.has(full) || HELP[full])) return [row(full)];
+  const w = [...new Set(tokenize(q))];
+  if (!w.length) return [];
+  const has = (set, k) => set.has(k) || (k.length >= 3 && [...set].some((x) => x.startsWith(k) && !w.includes(x))); // "çiz" → "çizer"
+  const out = [];
+  for (const cmd of new Set([...L.keys(), ...Object.keys(HELP)])) {
+    if (!known(cmd)) continue;
+    const r = row(cmd), name = new Set(tokenize(r.text)), all = new Set([...name, ...tokenize(r.desc)]);
+    if (!w.every((k) => has(all, k))) continue;
+    const inName = w.filter((k) => has(name, k)).length;
+    out.push({ r, s: (inName === w.length ? 2 : inName ? 1 : 0) + (inName && [...name].every((x) => w.includes(x)) ? 1 : 0) + (r.desc ? 0.5 : 0) }); // eşitlikte açıklamalı (temel) komut önde: COPY, sonra COPYCLIP
+  }
+  return out.sort((a, b) => b.s - a.s).slice(0, limit).map((x) => x.r);
 }
 
 const fold = (s) => String(s ?? '').toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '');

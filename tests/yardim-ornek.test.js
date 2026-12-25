@@ -11,8 +11,8 @@ import { auditInstallation } from '../src/autocircuit.js';
 import { computeProject, panelEntities, rowIssues } from '../src/panel.js';
 import { pageSpec, sheetsForDoc } from '../src/plot/publish.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
-import { shortcutRows, aliasRows, filterRows, commandInfo } from '../src/help/shortcuts.js';
-import { acadCommands, acadPage } from '../src/help/acad.js';
+import { shortcutRows, aliasRows, filterRows, commandInfo, findCommands } from '../src/help/shortcuts.js';
+import { acadCommands, acadPage, unknownAdvice } from '../src/help/acad.js';
 import { howtos, findHowtos, howtoDoc } from '../src/help/howto.js';
 import { fileHead, openAdvice, unsupportedAdvice } from '../src/help/openerror.js';
 import { scanCommands, buildHelpIndex } from '../tools/build-help-index.mjs';
@@ -25,7 +25,7 @@ import { houseSample } from '../src/samples/house.js';
 import { pvSample } from '../src/samples/pvplant.js';
 import { layoutUnitMm } from '../src/plot/pagesetup.js';
 import { migrateVcad, VCAD_VERSION } from '../src/vcad-migrate.js';
-import { isTransparentName } from '../src/cmdline/transparent.js';
+import { isTransparentName, isTransparentInput } from '../src/cmdline/transparent.js';
 import * as W from '../src/ext/welcome.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -243,4 +243,54 @@ test('AutoCAD rehberi: PRESSPULL için önerilen komut gerçekten katı üretir'
   await import('../src/ext/solid3d.js');
   const [, v] = acadCommands().find(([a]) => a === 'PRESSPULL');
   assert.deepEqual(v.map((c) => registry.commands[c]), ['solidExtrude']); // EXTRUDE kalınlık / 3DFACE ağıdır
+});
+test('yardım araması temel komutları bulur: ad, kısaltma, Türkçe iş adı (aksansız da)', () => {
+  const known = (c) => cmds.has(c), first = (q) => findCommands(q, known)[0]?.cmd;
+  for (const [q, c] of [['LINE', 'LINE'], ['l', 'LINE'], ['tr', 'TRIM'], ['çizgi', 'LINE'], ['geri al', 'U'], ['kırp', 'TRIM'], ['kirp', 'TRIM'], ['döndür', 'ROTATE'], ['DONDUR', 'ROTATE'], ['kopyala', 'COPY'], ['daire ciz', 'CIRCLE']]) assert.equal(first(q), c, q);
+  assert.ok(findCommands('LINE', known)[0].aliases.includes('L'));
+  assert.deepEqual(findCommands('zzqqxx', known), []); assert.deepEqual(findCommands('', known), []);
+  assert.deepEqual(findCommands('LINE', () => false), []); // çalışmayan komut önerilmez
+});
+test("'? şeffaf yardımdır; tırnaksız ? ve LISP alıntısı değil", () => {
+  assert.ok(isTransparentInput("'?")); assert.ok(isTransparentInput("'_?")); assert.ok(isTransparentInput("'HELP"));
+  for (const s of ['?', "'", "'(a b)", "'??"]) assert.ok(!isTransparentInput(s), s);
+});
+test('bilinmeyen komut: AutoCAD karşılığı ya da yokluğu söylenir; var olan komutta ek yok', () => {
+  const known = (c) => cmds.has(c);
+  assert.match(unknownAdvice('OOPS', known), /OOPS yerine U kullanın/); assert.match(unknownAdvice('mline', known), /PLINE, OFFSET/);
+  assert.match(unknownAdvice('VPCLIP', known), /karşılığı yoktur/);
+  assert.equal(unknownAdvice('LINE', known), ''); assert.equal(unknownAdvice('ZZZ', known), '');
+  assert.equal(unknownAdvice('MLINE', (c) => known(c) || c === 'MLINE'), '');
+});
+test('nasıl yapılır: çekirdeğin doğrudan işlediği PDFIMPORT düğmesi de görünür', async () => {
+  installDom();
+  const { setHost, registry } = await import('../src/ext-api.js');
+  const { openHelp } = await import('../src/ext/help.js');
+  const h = (tag, a = {}, ...kids) => { const e = new El(tag); for (const [k, v] of Object.entries(a)) if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); e.append(...kids.filter((x) => x != null)); return e; };
+  let f, ran = null; setHost({ h, app: {}, editor: { tool: null, run: (c) => { ran = c; } }, openDlg: (build) => { f = new El('form'); build(f, () => {}, () => {}); return f; } });
+  openHelp('howto');
+  const b = f.querySelectorAll('button').find((x) => x.textContent === 'PDFIMPORT');
+  assert.ok(b); b.click(); assert.equal(ran, 'PDFIMPORT');
+  assert.match(registry.unknownAdvice('OOPS'), /U kullanın/);
+});
+test('komut satırı: OOPS / ML karşılığını, tanınmayan ad F1 yolunu söyler; yazım önerisi sürer', async () => {
+  const { body } = installDom();
+  for (const [tag, id] of [['input', 'cmdInput'], ['form', 'cmdForm']]) { const e = new El(tag); e.id = id; body.append(e); }
+  const { setHost, registry } = await import('../src/ext-api.js');
+  await import('../src/ext/help.js'); await import('../src/ext/cmdline.js');
+  const { Editor } = await import('../src/editor.js');
+  const said = [], say = (m) => said.push(m), doc = new CadDocument();
+  const renderer = { canvas: { addEventListener() {} }, selection: new Set(), view: { s: 1, cx: 0, cy: 0 }, request() {}, requestOverlay() {} };
+  const app = { renderer, doc, message: say, prompt() {}, onTool() {} };
+  const editor = new Editor(app), h = (tag, a = {}, ...kids) => { const e = new El(tag); e.append(...kids.filter((x) => x != null)); return e; };
+  setHost({ h, app, editor, doc, modelDoc: doc, renderer, toast: say, menu: [], openDlg: () => null });
+  const last = (c) => { said.length = 0; editor.run(c); return said.at(-1); };
+  assert.equal(editor.__cmdlineWrapped, true);
+  assert.match(last('OOPS'), /Bilinmeyen komut: "OOPS"\. OOPS yerine U kullanın/);
+  assert.match(last('ML'), /"MLINE"\. MLINE yerine PLINE, OFFSET/);
+  assert.match(last('VPCLIP'), /karşılığı yoktur/);
+  assert.match(last('QWXZKJ'), /F1'e basın/);
+  assert.match(last('CIRLCE'), /Bunu mu demek istediniz: CIRCLE/);
+  const keep = registry.unknownAdvice; delete registry.unknownAdvice; // web görüntüleyici: yardım penceresi yok
+  assert.equal(last('QWXZKJ'), 'Bilinmeyen komut: "QWXZKJ"'); registry.unknownAdvice = keep;
 });

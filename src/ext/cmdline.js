@@ -10,10 +10,11 @@
 // CMDINPUTHISTORYMAX, LOGFILEMODE, LOGFILEPATH (salt okunur), LOGFILENAME (salt okunur).
 // Veri: geçmiş, kullanım sayıları, öğrenilen düzeltmeler ve ayarlar yalnız bu cihazın tarayıcı deposundadır; ağa çıkmaz.
 // Günlük dosyası masaüstünde userData/logs/<çizim>.log, web'de tarayıcı deposu (F2 penceresinden .log olarak kaydedilir).
-import { registerCommand, registerAction, registerSysvar, getSysvar, registerInit, registerLispInstaller, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerSysvar, getSysvar, registerInit, registerLispInstaller, getHost, registry } from '../ext-api.js';
 import { SYSVARS } from '../sysvars.js';
 import { resolveCommand, isKnownCommand } from '../editor.js';
 import { t } from '../i18n.js';
+import { lookupDefault } from '../cmdline/pgp.js';
 import { currentSpec, answersPrompt } from '../selectobj.js'; // Ü3.2
 import { foldTr } from '../touch/palette.js';
 import { currentEntries } from './touchpalette.js';
@@ -389,11 +390,14 @@ function wrapRun(ed) {
     if (key) {
       bump(key);
       if (!typed) { const d = displayOf(key, raw); pushCmd(d); logLine(promptLine(idlePrompt(), '_' + d), 'input'); }
-    } else if (last?.err && S.opts.autocorrect) {
+    } else if (last?.err) {
       const up = String(raw ?? '').trim().toUpperCase();
       const shown = String(app?.aliases?.[up] || up).toUpperCase();
-      if (last.m === t('Bilinmeyen komut: "{cmd}"', { cmd: shown })) {
-        const c = corrections(index(), shown, { options: acMode() & AC.NOSYSVARS ? { ...S.opts, sysvars: false } : S.opts, usage: S.usage, limit: 3 });
+      const said = (cmd) => !!cmd && last.m === t('Bilinmeyen komut: "{cmd}"', { cmd }), full = [shown, lookupDefault(up)].find(said); // ML → MLINE
+      if (full) {
+        const advice = registry.unknownAdvice?.(full);
+        const c = S.opts.autocorrect && !advice ? corrections(index(), shown, { options: acMode() & AC.NOSYSVARS ? { ...S.opts, sysvars: false } : S.opts, usage: S.usage, limit: 3 }) : [];
+        if (!c.length && advice != null) toast(`${last.m}. ${advice || t('Yardım için F1\'e basın.')}`, true); // görüntüleyicide F1 yardımı yok
         if (c.length) toast(t('Bilinmeyen komut: "{cmd}". Bunu mu demek istediniz: {list}?', { cmd: shown, list: c.map((x) => x.text).join(', ') }), true);
       }
     }

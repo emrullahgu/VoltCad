@@ -18,8 +18,8 @@ Programda: `AUTOCADREHBERI` ya da F1 → "AutoCAD'den gelenler".
 
 | AutoCAD | VoltCAD | Not |
 |---|---|---|
-| ISOLATEOBJECTS, HIDEOBJECTS | LAYISO, LAYOFF | Nesne değil katman düzeyinde |
-| ETRANSMIT | PROJEPAKET | Çizim, PDF ve raporlar tek pakette |
+| ISOLATEOBJECTS, HIDEOBJECTS, UNISOLATEOBJECTS | LAYISO, LAYOFF, LAYUNISO | Nesne değil katman düzeyinde |
+| ETRANSMIT, ARCHIVE | PROJEPAKET | Çizim, PDF ve raporlar tek pakette |
 | SHEETSET, BATCHPLOT | PUBLISH | Birden çok pafta ve çizim, tek PDF |
 | DATAEXTRACTION | METRAJ | Blok, kablo ve malzeme listesi |
 | PRESSPULL | KATIEXTRUDE | Kapalı sınırdan katı (`EXTRUDE` kalınlık ya da yüzey ağı verir) |
@@ -27,5 +27,13 @@ Programda: `AUTOCADREHBERI` ya da F1 → "AutoCAD'den gelenler".
 | LAYERP | U, LAYERSTATE | Kayıtlı katman durumu |
 | REFEDIT | BEDIT | Blok düzenleyici |
 | OOPS | U | Geri al |
+| MREDO | REDO | Her çalıştırmada bir adım |
+| DXFOUT | SAVEAS | DXF 2004 olarak kaydet |
+| DXFIN | OPEN | DXF dosyasını aç |
+| PDFATTACH | PDFIMPORT, IMAGEATTACH | Çizgiye çevir ya da resim altlık olarak ekle |
+| FILTER | QSELECT | Özelliğe göre seç |
+| LAYOUTWIZARD | LAYOUTNEW | Antetli yeni pafta |
 
-Karşılığı olmayanlardan sık kullanılanlar: TOLERANCE, DATALINK, VPCLIP, RENDER, SOLIDEDIT, ADDSELECTED, SPLINEDIT, SPELL, RENAME, VIEW, VPORTS, TABLESTYLE, DIMBREAK, DIMSPACE, DIMEDIT, CHSPACE, NCOPY, COPYTOLAYER, TCOUNT, HYPERLINK, SKETCH, 3DPOLY, MIRROR3D, ROTATE3D, BOX, CYLINDER, SPHERE, LOFT, SLICE, HELIX.
+Bu adlardan biri komut satırına yazılırsa "Bilinmeyen komut" iletisi VoltCAD karşılığını da söyler.
+
+Karşılığı olmayanlardan sık kullanılanlar: TOLERANCE, DATALINK, VPCLIP, RENDER, SOLIDEDIT, ADDSELECTED, SPLINEDIT, SPELL, RENAME, VIEW, VPORTS, TABLESTYLE, DIMBREAK, DIMSPACE, DIMEDIT, CHSPACE, NCOPY, COPYTOLAYER, TCOUNT, HYPERLINK, SKETCH, SETBYLAYER, TXT2MTEXT, SCALETEXT, CENTERMARK, CENTERLINE, DIMCENTER, DIMJOGGED, DIMTEDIT, MSPACE, VPMAX, PLAN, 3DPOLY, MIRROR3D, ROTATE3D, BOX, CYLINDER, SPHERE, LOFT, SLICE, HELIX.
