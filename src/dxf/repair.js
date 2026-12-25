@@ -115,7 +115,7 @@ const SHAPE = { LINE: ['AcDbLine', [10, 20, 11, 21]], CIRCLE: ['AcDbCircle', [10
   TEXT: ['AcDbText', [10, 20, 40]], LWPOLYLINE: ['AcDbPolyline', [10, 20]], ELLIPSE: ['AcDbEllipse', [10, 20, 11, 21, 40]], INSERT: ['AcDbBlockReference AcDbMInsertBlock', [2, 10, 20]],
   VIEWPORT: ['AcDbViewport', [10, 20, 40, 41]], MTEXT: ['AcDbMText', [10, 20]], SOLID: ['AcDbTrace', [10, 20]], TRACE: ['AcDbTrace', [10, 20]], '3DFACE': ['AcDbFace', [10, 20]], SPLINE: ['AcDbSpline AcDbHelix', []], HATCH: ['AcDbHatch', [10, 20]] };
 
-const HATCH_COUNTS = new Set([78, 91, 92, 93, 95, 96]); // sınır, köşe, düğüm ve desen çizgisi sayıları; taramanın öteki tam sayıları 0 yazılınca nesne okunur
+const HATCH_COUNTS = new Set([78, 79, 91, 92, 93, 95, 96, 97, 98]); // sınır, köşe, düğüm, kaynak, desen, çizgi parçası ve tohum sayıları; ötekiler (renk, biçem, desen türü) 0 yazılınca nesne okunur
 /**
  * @param {Uint8Array} b metin DXF (satır sonu \n ya da \r\n)
  * @returns {{status: 'clean'|'repaired', bytes: Uint8Array, dropped: number, badNumbers: number, truncated: boolean, resync: number, odd: number}}

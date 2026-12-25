@@ -432,7 +432,7 @@ export function unpackField(o) {
   const n = o.nx * o.ny;
   let raw;
   try { raw = inflateLimited(fromBase64(o.v), Math.min(n * 4, INFLATE_LIMITS.field)); } catch (err) { // bildirilen ızgaradan fazlası açılmaz
-    if (err instanceof InflateLimitError && n * 4 <= INFLATE_LIMITS.field) throw new Error(t('Saklanan hesap alanı boyutu tutarsız'));
+    if (err instanceof InflateLimitError && n * 4 <= INFLATE_LIMITS.field) throw new Error(t('Saklanan hesap alanı boyutu tutarsız'), { cause: err });
     throw err;
   }
   if (raw.length !== n * 4) throw new Error(t('Saklanan hesap alanı boyutu tutarsız'));

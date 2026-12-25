@@ -24,7 +24,7 @@ test('Proje alanları: 1 MB\'lık sıkıştırılmış ağ / hesap alanı / foto
   const big = bomb(600), limit = /\(> \d+ MB\)/;
   assert.throws(() => decodeMesh('vcm1:' + big), limit);
   assert.throws(() => unpackText({ enc: 'deflate', data: bomb(80) }), limit);
-  assert.throws(() => unpackField({ nx: 2, ny: 2, v: bomb(20) }), limit);
+  assert.throws(() => unpackField({ nx: 2, ny: 2, v: bomb(20) }), (e) => /tutarsız/.test(e.message) && e.cause instanceof InflateLimitError); // ızgaranın gerektirdiğinden fazlası açılmadan reddedilir
   assert.equal(decodeU8(bomb(300)), null, 'uzunluğu bildirilmeyen alan da sınırlı');
   assert.deepEqual([...decodeF32(encodeF32([1, 2.5, -3]), 3)], [1, 2.5, -3]);
   const chunk = (type, d) => { const b = Buffer.alloc(12 + d.length); b.writeUInt32BE(d.length, 0); b.write(type, 4, 'latin1'); Buffer.from(d).copy(b, 8); return b; };
