@@ -7,7 +7,7 @@ import { showCalcKind } from '../src/ui/calc-panel.js';
 import { CadDocument } from '../src/document.js';
 import { levelText } from '../src/selectivity.js';
 import { icnStatus } from '../src/rules/panel-level.js';
-import { analyzeCabinet, ratingCheck, panelRating } from '../src/cabinet.js';
+import { analyzeCabinet, ratingCheck, panelRating, summaryLines } from '../src/cabinet.js';
 import { scheduleRow, panelTotals } from '../src/agent/tools/elec-panel.js';
 import { projectShortCircuit } from '../src/sc60909.js';
 import { buildNetModel } from '../src/net/model.js';
@@ -106,6 +106,8 @@ test('yalnız Ze: U0/Ze en büyük kısa devre akımı değildir — uygun kanı
   assert.equal(kab(12).okIcw, null); assert.equal(kab(12).okIpk, null); assert.equal(kab(12).IkA, null); assert.equal(kab(10).okIcw, false);
   const bul = (Icw) => analyzeCabinet({ pn: { ...d.p, iec61439: { Icw } }, res: d.r }).findings.filter((x) => x.code === 'PANO.ICW').map((x) => x.severity);
   assert.deepEqual(bul(12), ['unchecked']); assert.deepEqual(bul(10), ['error']);
+  assert.deepEqual(bul(undefined), ['unchecked']); // dayanım da girilmemiş: bulgu sessizce kaybolmaz
+  assert.ok(summaryLines(analyzeCabinet({ pn: d.p, res: d.r })).some((s) => /KONTROL EDİLEMEDİ/.test(s) && /U0\/Ze/.test(s)));
   // BOYUTLANDIR: ölçüt 2 yalnız alt sınırla uygun olamaz
   const R = boyut([a.p]).rows[0]; assert.equal(R.IkmaxStart, null); assert.notEqual(R.criteria.c2.status, 'ok');
 });
