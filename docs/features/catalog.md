@@ -19,7 +19,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 | `CATSYNC` | `KATALOGESITLE` | Projedeki tüm katalog başvurularını yeniden uygular; değişen alanları ve katalogda bulunmayan kimlikleri bildirir. |
 | `CATCHECK` | `KATALOGDENETLE` | Geçersiz/uyarılı kayıtları ve eksik başvuruları listeler. |
 
-Araçlar menüsünde "Cihaz kataloğu", "Katalog içe aktar" ve "Katalog değerlerini projeye uygula" girdileri vardır.
+`Elektrik → Ürün kataloğu` menüsünde "Cihaz kataloğu", "Katalog içe aktar" ve "Katalog değerlerini projeye uygula" girdileri vardır. "Katalog içe aktar" `Dosya → İçe aktar` menüsünde de bulunur.
 
 ## Katalog sekmesi
 
@@ -117,7 +117,7 @@ Yeni kanca eklenmedi. Kullanılanlar: `registerCommand`, `registerAction`, `regi
 - Jenerik değerlerin bir kısmı **tipiktir** (MCCB Icu/Ics/Ii/kayıp, kablo X, trafo uk/Pk/P0, cihaz gövde ölçüleri) ve kayıtta `source.typical = true` ile işaretlidir. Kesin hesap için üretici verisi içe aktarılmalıdır.
 - Devre `Icn` alanı bilgi amaçlıdır; pano kesme kapasitesi kontrolü mevcut pano alanı (`pn.Icn`) ile yapılır.
 - Aynı devreye cihaz kaydı uygulanırken devrede In elle girilmemişse (0 = otomatik seçim) In yazılmaz; otomatik seçim korunur.
-- `trip.curve_points` yalnız standart noktalarını içerir; tam TCC eğrileri (`voltcad.tcc/1`, §4.5) 2c-7 biriminin işidir ve `trip.tccRef` ile bağlanacaktır.
+- `trip.curve_points` yalnız standart noktalarını içerir; tam TCC eğrileri (`voltcad.tcc/1`, §4.5) `TCC` komutundadır (bkz. [tcc](tcc.md)). TCC penceresindeki "Katalogdan ekle…" cihaz modelini bu kayıttan kurar. `trip.tccRef` alanı şemada ayrılmıştır, henüz kullanılmaz.
 - Seçicilik/back-up sonuçları üretici test verisi olmadan "standart noktalarla tahmin" olarak kalır.
 - ETIM özellik kodu → alan eşlemesi dağıtılmaz (kod listesi sürüme bağlıdır, doğrulanmamış veri yayılmaz). ECLASS içeriği dağıtılmaz; yalnız kod/IRDI başvurusu saklanır.
 - Kapalı üretici veri biçimleri okunmaz/yazılmaz; `.vpart` paketi ve imzalı kütüphane dağıtımı sonraki dalgadadır.

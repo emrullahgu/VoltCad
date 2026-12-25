@@ -20,7 +20,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 | `VMACINSERT`, `MAKROYERLES`, `SEMAMAKROYERLES`, `VMACYERLES` | Kütüphane diyaloğu: arama, makro listesi (jenerik / proje / kullanıcı / dosyadan açılan), varyant, değer seti, parametre değerleri, döndürme (°), ölçek, **cihaz etiketleri** (yer tutucu başına önerilen DT; elle değiştirilebilir), **potansiyel eşleme** (makronun `L1` kesinti noktası hedefte `L2`'ye bağlansın gibi). "Yerleştir…" → nokta sorulur (kesikli önizleme; komut satırına sayı yazmak döndürme açısını değiştirir). Ayrıca "Projeye kopyala", "Projeden sil", ".vmac kaydet", "Dosyadan aç…" |
 | `VMACLIB`, `MAKROKUTUPHANE`, `SEMAMAKROLAR` | Sağ panel → **Makrolar**: kaynaklara göre kütüphane (her makroda "Yerleştir"), yerleştirilmiş örnekler (ad, varyant, atanan DT'ler, alan; "Seç" geçerli alandaki nesneleri seçer) |
 
-Araçlar ▾ menüsünde üç komutun karşılığı vardır. `.vmac` dosyası sürükle-bırak / aç ile proje kütüphanesine eklenir (`registerFileImporter('vmac')`).
+`Elektrik → Şema ve cihaz` menüsünde üç komutun karşılığı vardır. `.vmac` dosyası sürükle-bırak / aç ile proje kütüphanesine eklenir (`registerFileImporter('vmac')`).
 
 **Geri alma:** yerleştirme tek adımdır (nesneler + örnek kaydı; çapraz referans otomatik güncellemesi aynı adımda). Proje kütüphanesine ekleme / silme ayrı, geri alınabilir adımdır. Yerleşen makronun yeni blok tanımları (gömülü bloklar ya da hedefte henüz olmayan VoltCAD sembolleri) geri almada silinmez (POTANSIYEL / sembol eklemeyle aynı davranış; kullanılmıyorsa PURGE temizler).
 

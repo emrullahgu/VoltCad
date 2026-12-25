@@ -10,7 +10,7 @@
 | `IKLIMVERISI` | `İKLİMVERİSİ`, `HAVAVERISI`, `PVWEATHER` | İklim dosyası yükle; özet (yıllık/aylık GHI, DNI, DHI, sıcaklık, rüzgâr, uyarılar); ufuk profili; eğik düzlem (POA) denetimi |
 | `UFUKPROFILI` | `UFUK`, `PVHORIZON` | Aynı pencere (ufuk bölümü) |
 
-- Araçlar menüsü: "İklim verisi ve ufuk profili (EPW, PVGIS TMY, CSV)…". `.epw` dosyası sürükle-bırak / Aç ile de içe aktarılır.
+- Menü: `Elektrik → Güneş enerjisi (GES)` ve `Dosya → İçe aktar` altında "İklim verisi ve ufuk profili (EPW, PVGIS TMY, CSV)…". `.epw` dosyası sürükle-bırak / Aç ile de içe aktarılır.
 - Genel CSV için pencerede **enlem, boylam, saat dilimi, yıl** (zaman sütunu yoksa) ve **zaman etiketi** (aralık başı / ortası / sonu / anlık) seçilir. EPW ve PVGIS dosyaları konumu kendisi taşır.
 - Ufuk: **Ufuk dosyası…** (PVGIS çıktısı ya da CSV), **Elle profil** (`10` ya da `0:5, 90:12, 180:3, 270:8`), **Ufku kaldır**.
 - POA denetimi: eğim, yüzey azimutu (güney = 180°), albedo, gök modeli, IAM modeli, "ufuk yaygını da azaltsın" seçenekleriyle yıllık POA, direkt/yaygın, IAM kaybı ve ufuk kaybı (kWh/m²) anında gösterilir.

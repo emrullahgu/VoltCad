@@ -162,13 +162,14 @@ Dallar arasında karşılıklı empedans ve hat kapasitesi VoltCAD AG modelinde 
 
 - Y-bus yük akışı sabit nokta (örtük Z-bus Gauss) yöntemidir, Newton–Raphson değildir: ağır yüklü / zayıf ağda
   süpürmeyle aynı yakınsama sınırlarına sahiptir (yakınsamazsa `lfNotConverged` bulgusu).
-- Faz iletkenleri arasında karşılıklı empedans yoktur (VoltCAD AG modeli); Carson/Kron, π hat ve dengesiz trafo
-  bağlantı grupları Dalga 3'tedir (araştırma belgesi 2.1).
+- Faz iletkenleri arasında karşılıklı empedans yoktur (VoltCAD AG modeli). Carson/Kron hat empedansı, hat şönt
+  admitansı ve YNyn0, Dyn1, Dyn11 trafo bağlantıları yalnız radyal ağlar için `DENGESIZAKIS` komutundadır
+  (bkz. [unbal1](unbal1.md)). Gözlü ağda dengesiz trafo bağlantı gruplarının π modeli henüz yoktur.
 - Sıfır empedanslı yolla paralellenmiş **farklı EMK'lı ideal** kaynaklarda akım paylaşımı belirsizdir; ilk kaynağın
   gerilimi kullanılır ve `lfIdealParallel` uyarısı verilir.
 - Dışa aktarımda: MATPOWER ve pandapower `runpp` dengeli eşdeğerdir; tek fazlı yüklerin dengesizlik ve nötr etkisi
   yoktur. pandapower `runpp_3ph` nötrü çok noktadan topraklı kabul eder (sıfır bileşen R0 = R + 3·Rn yaklaşığı).
   İdeal kaynaklar OpenDSS'te çok küçük iç empedansla yazılır.
-- Harici motor köprüsü (OpenDSS / pandapower'ı süreç olarak çalıştırıp sonucu geri okumak) Dalga 3'tedir; bu birim
-  yalnız dışa aktarım ve geliştirici doğrulamasını sağlar. PowerFactory DGS biçimi Dalga 3'tedir.
+- Harici motor köprüsü (OpenDSS / pandapower'ı süreç olarak çalıştırıp sonucu geri okumak) henüz yoktur; bu birim
+  yalnız dışa aktarım ve geliştirici doğrulamasını sağlar. PowerFactory DGS biçimi de henüz yoktur.
 - Örnek ve sentetik ağlar KURGUSALDIR; hiçbir üretici / araç kütüphanesi verisi içermez.

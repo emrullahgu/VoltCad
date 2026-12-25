@@ -54,7 +54,7 @@ Sıcak dosyalardaki küçük eklemeler: `src/document.js` (VSOLID dönüşümü 
 - Boolean sonucu ilk işlenenin katman, renk, çizgi tipi ve çizgi kalınlığını alır; işlenenler silinir. Sonuç boşsa (katılar örtüşmüyor) çizim değiştirilmez.
 - Açık veya geçersiz hacimli sonuçta kaynak nesneler korunur. Birden çok profil seçildiğinde yalnız başarılı profillere DELOBJ uygulanır. İptalden sonra sıradaki profil ya da farkın ikinci işlemi başlatılmaz.
 - MASSPROP açık ağda yüzey alanını gösterir. Hacim, merkez ve atalet hesabı kapalı katılara uygulanır. Karma seçimde hacmi hesaplanan katı sayısı yazılır.
-- Menü: **Araçlar ▾** altında "3B katı: …" kalemleri.
+- Menü: katı oluşturma komutları ile KATIBIRLESIM, KATICIKAR ve KATIKESISIM `Çiz → 3B modelleme` altındadır. 3B taşıma, döndürme, ölçek, hizalama, aynalama ve dizi ile SLICE, PRESSPULL, INTERFERE ve CONVTOSOLID `Değiştir → 3B işlemler` altındadır.
 
 Sistem değişkenleri:
 

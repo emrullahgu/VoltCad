@@ -19,7 +19,7 @@ Kod: `src/region.js` (saf geometri, DOM yok), `src/ext/region.js` (komutlar, çi
 | `MASSPROP` | – | `KUTLEOZ` / `KÜTLEÖZ` | Kütle (alan) özellikleri penceresi; `Dosyaya yaz (.mpr)` ve `Kopyala` düğmeleri. |
 | `EXPLODE` | `X` | `PARCALA` | Bölge → her halkası için bir kapalı LWPOLYLINE (yaylar korunur). |
 
-Komutlar seçim ister; seçim yoksa önce nesne seçimi istenir (Enter ile devam). Araçlar menüsünde de bulunurlar.
+Komutlar seçim ister; seçim yoksa önce nesne seçimi istenir (Enter ile devam). Menüdeki yerleri: REGION `Çiz`; UNION, SUBTRACT ve INTERSECT `Değiştir → Bölge (REGION) işlemleri`; EXPLODE `Değiştir` ("Parçala"); MASSPROP `Araçlar → Ölç ve sorgula`.
 
 ### REGION
 - Kaynak türleri: kapalı `LWPOLYLINE`/`POLYLINE` (2B), `CIRCLE`, tam `ELLIPSE`, kapalı `SPLINE`; ayrıca **uç uca

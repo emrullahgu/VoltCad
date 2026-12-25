@@ -2,7 +2,7 @@
 
 **Ne yapar:** Seçili priz ve armatür sembollerini panodan başlayarak otomatik linyelere (devrelere) ayırır. Her sembole PANO / DEVRE / GUC özniteliğini yazar, DEVRE komutuyla aynı biçimde güzergâh ve etiket çizer, sonucu pano cetveline aktarır. TESISATDENETIM, çizim ile cetvel arasındaki tutarsızlıkları ve cetvelde uygun olmayan devreleri listeler.
 
-**Komutlar:** `AUTODEVRE` / `OTODEVRE`, `TESISATDENETIM` / `TESISATDENETIMI` / `TDENETIM`. İkisi de "Araçlar ▾" menüsünde de var; pafta (layout) sekmesinde çalışmaz. Kod: `src/autocircuit.js` (saf mantık), `src/ext/autocircuit.js` (arayüz), testler `tests/autocircuit*.test.js`.
+**Komutlar:** `AUTODEVRE` / `OTODEVRE`, `TESISATDENETIM` / `TESISATDENETIMI` / `TDENETIM`. İkisi de `Elektrik → Tesisat ve linye` menüsünde ve `Elektrik` şeridinin `Tesisat` panelinde de var; pafta (layout) sekmesinde çalışmaz. Kod: `src/autocircuit.js` (saf mantık), `src/ext/autocircuit.js` (arayüz), testler `tests/autocircuit*.test.js`.
 
 ## AUTODEVRE
 - **Diyalog:** pano (proje panoları), başlangıç devre no, kategori başına "en fazla sembol / devre" ve "en fazla güç / devre [W]", sembol türü başına güç [W/adet], numaralama sırası, faz dağıtımı, dik açılı güzergâh, etiket. Pano yeri biliniyorsa canlı önizleme gösterilir.

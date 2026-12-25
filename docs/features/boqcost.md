@@ -21,8 +21,8 @@ AutoCAD'de keşif/maliyet komutu yoktur. Bu yüzden İngilizce adlar kavramsal a
 | `COSTPDF` | `MALIYETPDF`, `KESIFPDF` | Keşif / maliyet belgesi (PDF) |
 | `COSTWORD` | `MALIYETWORD`, `KESIFWORD` | Keşif / maliyet belgesi (Word) |
 
-- "Araçlar ▾" menüsü: **Keşif / maliyet (birim fiyat) — MALIYET**.
-- "Dışa aktar ▾" menüsü: **Keşif / maliyet tablosu (CSV)…**, **(formüllü XLSX)…**, **(PDF)…**, **(Word)…**.
+- `Hesap → Keşif, maliyet ve hak ediş` menüsü: **Keşif / maliyet (birim fiyat)**. `Hesap` şeridinin `Keşif ve rapor` panelinde de vardır (**Maliyet**).
+- `Hesap → Sonuç listeleri (CSV / XLSX)` menüsü ve üst çubuktaki **Dışa aktar ▾** düğmesi: **Keşif / maliyet tablosu (CSV)…**, **(formüllü XLSX)…**, **(PDF)…**, **(Word)…**.
 - METRAJ diyaloğunda yeni bir **Maliyet…** düğmesi vardır.
 
 ## Maliyet sekmesi

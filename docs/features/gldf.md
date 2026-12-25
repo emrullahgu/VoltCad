@@ -16,7 +16,7 @@ Kod:
 | `L3DATTACH` / `L3DEKLE` / `L3DBAGLA` | `.l3d` dosyasını seçilen armatür tipine geometri olarak bağlar. |
 | `GLDFINFO` / `GLDFBILGI` / `GLDFBİLGİ` | GLDF/L3D'li tiplerin veri sayfası; 3B gösterimi aç/kapa; geometri silme; kullanılmayanları temizleme. |
 
-Dosya açma (sürükle-bırak / Aç) ile gelen `.gldf` ve `.l3d` dosyaları da aynı akışa girer (`registerFileImporter`). Araçlar ▾ menüsünde üç öğe vardır.
+Dosya açma (sürükle-bırak / Aç) ile gelen `.gldf` ve `.l3d` dosyaları da aynı akışa girer (`registerFileImporter`). Menüde GLDFIMPORT `Dosya → İçe aktar`, L3DEKLE ve GLDFBILGI `Elektrik → Aydınlatma` altındadır.
 
 **Varyant seçim diyaloğu:** her varyant için ürün numarası, Φ, P, CCT, Ra, acil / sensör / L3D işaretleri, fotometri ve geometri dosyası, acil durum (davranış, BLF, süre–akı), sensör türleri, sürücü (arayüz, bekleme gücü) ve uyarılar gösterilir. Okunabilir fotometrisi olmayan varyant seçilemez. Seçenekler:
 - **Φ olarak GLDF anma ışık akısını kullan:** işaretlenirse tipin kullanıcı Φ'si, fotometrisi tipe alınan **ana ışık yayanın** `RatedLuminousFlux` değeri olur (çoklu ışık yayanlı varyantta toplam akı değil; toplam yalnız bilgi olarak saklanır) (FOTOMETRİ'de akı ölçeği Φ_GLDF / Φ_dosya). Varsayılan kapalıdır: dağılım ve akı fotometri dosyasından alınır. Mutlak fotometride (IES lamba akısı −1) uygulanmaz.
