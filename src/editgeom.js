@@ -313,7 +313,7 @@ const linkPieces = (a, b, link) => (link ? [a?.w || b?.w ? { ...link, w: [a?.w?.
  * @param {{r?:number, d1?:number, d2?:number|((phi:number)=>number), chamfer?:boolean, trim?:boolean, props?:object}} o props: yeni yay/pahın özellikleri
  * @returns {{a?, b?, add?, joined?:boolean, error?:string}} a, b: değişen nesneler (null: aynı); add: yeni yay/pah;
  *   joined: iki nesne tek polyline (a) oldu, ikincisi silinir.
- *   error: 'segments' | 'closed' | 'parallel' | 'lines' | 'fit'
+ *   error: 'segments' | 'closed' | 'parallel' (YUVARLA: aynı doğru üzerinde) | 'lines' | 'fit' (par: ayrı duran paralel doğrular)
  */
 export function cornerEntities(e1, p1, e2, p2, { r = 0, d1 = 0, d2 = 0, chamfer = false, trim = true, props = {} } = {}) {
   let o1 = pickCurve(e1, p1), o2 = pickCurve(e2, p2), swap = false;
@@ -327,7 +327,10 @@ export function cornerEntities(e1, p1, e2, p2, { r = 0, d1 = 0, d2 = 0, chamfer 
   } else if (trim && ((o1.poly && o1.closed) || (o2.poly && o2.closed))) return { error: 'closed' };
   const par = o1.c.k === 'L' && o2.c.k === 'L' && Math.abs(cross(o1.c.u, o2.c.u)) < 1e-9;
   const k = chamfer ? chamferCorner(o1, o2, (phi) => { const b = typeof d2 === 'function' ? d2(phi) : d2; return swap ? [b, d1] : [d1, b]; }) : par ? parallelCorner(o1, o2) : bestCorner(o1, o2, r);
-  if (!k) return { error: par && !(o1.c.inf && o2.c.inf && !chamfer) ? 'parallel' : 'fit' };
+  if (!k) { // ayrı duran paralel doğrular (par): çap bellidir ama yarım dairenin hizalanacağı ortak uç yoktur
+    const apart = par && !chamfer && !(Math.abs(cross(o1.c.u, sub(o2.c.a, o1.c.a))) < 1e-9 * Math.max(1, spanOf(o1.c), spanOf(o2.c)));
+    return apart ? { error: 'fit', par: true } : { error: par ? 'parallel' : 'fit' };
+  }
   const link = chamfer ? (k.sharp ? null : { k: 'L', a: k.T1, b: k.T2 }) : k.sw ? { k: 'A', c: k.c, r: k.r ?? r, a0: angOf(k.c, k.T1), sw: k.sw } : null;
   const z = elevationOf(e1), P3 = (p) => ({ x: p[0], y: p[1], z }); // yeni yay/pah ilk nesnenin yükseltisinde
   const add = !link ? null : link.k === 'L' ? { type: 'LINE', ...props, startPoint: P3(k.T1), endPoint: P3(k.T2) } : pieceToEntity(link, { type: 'ARC', ...props }, z);

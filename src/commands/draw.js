@@ -652,7 +652,8 @@ export function xlineTool(ed) {
     ask(t('Açının köşe noktasını belirtin'), { onPoint: (v) => {
       tl.o = v;
       ask(t('Açının başlangıç noktasını belirtin'), { onPoint: (s) => {
-        const fn = (e) => { const a0 = ang(v, s); return [v, a0 + norm(ang(v, e) - a0) / 2]; };
+        if (!(dist(v, s) > 0)) return; // köşeyle aynı nokta yön vermez
+        const fn = (e) => { if (!(dist(v, e) > 0)) return null; const a0 = ang(v, s); return [v, a0 + norm(ang(v, e) - a0) / 2]; };
         ask(t('Açının bitiş noktasını belirtin'), { onPoint: (e) => add(fn(e)), onEnter: finish }); tl.fn = fn;
       } });
     } });

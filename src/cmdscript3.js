@@ -23,7 +23,7 @@ export function splitChanges(D, id, parts) {
 }
 
 // ------------------------------------------------------------------ KOPAR
-const BREAKABLE = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE'];
+const BREAKABLE = ['LINE', 'ARC', 'CIRCLE', 'LWPOLYLINE', 'POLYLINE2D', 'ELLIPSE', 'SPLINE', 'XLINE', 'RAY']; // ekrandaki KOPAR ile aynı türler
 async function breakCmd(eng, pick) {
   const D = eng.doc, s = await pick(eng, t('Nesne seçin: '), { types: BREAKABLE });
   if (s.id == null) { eng.say(t('Seçilen noktada nesne yok.')); return; }

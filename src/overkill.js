@@ -93,21 +93,25 @@ const META_KEYS = new Set(['handle', 'uid', 'ownerHandle', 'ownerBlockRecordSoft
 const PROP_KEYS = new Set(['layer', 'colorIndex', 'color', '_hex', 'colorName', 'lineType', 'lineTypeScale', 'lineweight', 'thickness',
   'transparency', 'plotStyleName', 'plotStyle', 'plotStyleHandle', 'materialName', 'material', 'materialHandle']);
 
-/** Toleranslı derin eşitlik (sayılar |a−b| ≤ tol; tanımsız = yok) */
-export function deepEqualTol(a, b, tol, top = true) {
+/** Çizim birimiyle ölçülen alanlar: kullanıcının toleransı yalnız bunlara uygulanır. Yön, açı, ölçek, oran, bulge ve kodlarda
+ *  tolerans en çok 1e-6'dır; yoksa 1 birimlik toleransta aynı noktadan geçen dik iki XLINE "çift" sayılıp silinirdi */
+const LENGTH_KEY = /^[xyz]$|^(?!.*factor).*(radius|height|width|elevation|length|thickness)/i, UNITLESS_OBJ = /direction|normal|scale|pixel/i;
+/** Toleranslı derin eşitlik (uzunluklar |a−b| ≤ tol, öteki sayılar en çok 1e-6; tanımsız = yok) */
+export function deepEqualTol(a, b, tol, top = true, key = 'x') {
   if (a === b) return true;
-  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) <= tol;
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) <= (LENGTH_KEY.test(key) ? tol : Math.min(tol, 1e-6));
   if (a == null || b == null) return a == null && b == null;
   if (typeof a !== 'object' || typeof b !== 'object') return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (UNITLESS_OBJ.test(key)) tol = Math.min(tol, 1e-6);
   if (Array.isArray(a)) {
     if (a.length !== b.length) return false;
-    for (let i = 0; i < a.length; i++) if (!deepEqualTol(a[i], b[i], tol, false)) return false;
+    for (let i = 0; i < a.length; i++) if (!deepEqualTol(a[i], b[i], tol, false, key)) return false;
     return true;
   }
   const skip = (k) => META_KEYS.has(k) || (top && PROP_KEYS.has(k));
   const ks = new Set([...Object.keys(a), ...Object.keys(b)]);
-  for (const k of ks) { if (skip(k)) continue; if (!deepEqualTol(a[k], b[k], tol, false)) return false; }
+  for (const k of ks) { if (skip(k)) continue; if (!deepEqualTol(a[k], b[k], tol, false, k)) return false; }
   return true;
 }
 

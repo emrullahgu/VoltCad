@@ -31,7 +31,7 @@ XLINE iki yöne, RAY tek yöne sonsuz uzanır. Saf geometri `src/infline.js`, s�
 | --- | --- |
 | KIRP | XLINE → RAY; iki kesici arası silinirse iki RAY; iki yanı silinirse LINE. RAY → LINE ya da RAY. İkisi de kesici kenar olur; kenar modu Uzat'ta RAY geriye de uzar |
 | UZAT | İkisi de sınır olur. RAY'in başlangıcı geriye doğru sınıra uzar; XLINE uzatılamaz |
-| YUVARLA, PAH | Seçilen taraf kalır: XLINE → RAY, RAY → RAY ya da LINE. Paralel çiftte yarım daire, ucu olan nesneye hizalanır; iki paralel XLINE yuvarlatılamaz. Polyline ile köşe yapılır ama tek polyline'a birleşmez |
+| YUVARLA, PAH | Seçilen taraf kalır: XLINE → RAY, RAY → RAY ya da LINE. Paralel çiftte yarım daire, ucu olan nesneye hizalanır; iki paralel XLINE yuvarlatılamaz ("Çizgiler paralel"). Polyline ile köşe yapılır ama tek polyline'a birleşmez |
 | ÖTELE | Aynı türde paralel kopya; Noktadan geçen seçeneğinde uzaklık doğruya diktir |
 | KOPAR | XLINE → iki RAY; RAY → LINE + RAY |
 

@@ -238,6 +238,15 @@ test('YUVARLA ve PAH komutu XLINE seçer', () => {
   a.doc.undo(); assert.deepEqual(a.all().map((e) => e.type), ['XLINE', 'XLINE']);
 });
 
+test('YUVARLA: köşe olmayan paralel çiftte ileti paralel der; yalnız aynı doğru üzerindekilere "aynı doğru" denir', () => {
+  const say = (a, p, b, q, r = '5') => { const k = rig([a, b]).go('F', 'R', r, p, q); assert.equal(k.doc.undoStack.length, 1); return k.msgs.at(-1); };
+  for (const r of ['0', '5']) assert.equal(say(xline(0, 0, 0), [50, 0], xline(0, 90, 0), [50, 90], r), 'Çizgiler paralel');
+  assert.equal(say(ray(0, 0, 0), [50, 0], ray(-50, 90, 180), [-90, 90]), 'Çizgiler paralel');
+  assert.equal(say(ray(0, 0, 0), [50, 0], line(-200, 90, -100, 90), [-150, 90]), 'Çizgiler paralel');
+  assert.deepEqual(cornerEntities(xline(0, 0, 0), [50, 0], xline(7, 0, 180), [90, 0], { r: 5 }), { error: 'parallel' });
+  assert.equal(say(ray(0, 0, 0), [50, 0], ray(-50, 0, 180), [-90, 0]), 'Çizgiler aynı doğru üzerinde');
+});
+
 test('ÖTELE: tarafa göre aynı türde; Noktadan geçen uzaklık doğruya dik', () => {
   const a = rig([xline(0, 0, 0), ray(0, 100, 90)]).go('O', '5', [900, 0], [0, 3], '');
   const n = a.all().at(-1); assert.equal(n.type, 'XLINE'); np(n.firstPoint, 0, 5); np(n.unitDirection, 1, 0);
@@ -259,6 +268,19 @@ test('KOPAR: XLINE → iki RAY, RAY → LINE + RAY; tek noktadan da kopar', () =
 test('XLINE seçenekleri var olan sonsuz doğruyu seçer: Ötele ve Açı–Başvuru', () => {
   const a = rig([xline(0, 0, 0)]).go('XL', 'O', '8', [700, 0], [0, 5], ''); np(a.all().at(-1).firstPoint, 0, 8);
   const b = rig([ray(0, 0, 0)]).go('XL', 'A', 'R', [700, 0], '90', [20, 0], ''); np(b.all().at(-1).unitDirection, 0, 1);
+});
+
+test('XLINE Açıortay: köşeyle aynı nokta yön vermez, istem sürer; geçerli noktalarla açıortay doğru', () => {
+  const a = rig().go('XL', 'B', [0, 0], [0, 0], [10, 0], [0, 0]); assert.equal(a.all().length, 0);
+  a.go([0, 10], ''); assert.equal(a.all().length, 1); np(a.all()[0].unitDirection, Math.SQRT1_2, Math.SQRT1_2);
+});
+
+test('SVG: çizimde yalnız uzaktaki sonsuz doğru varsa dosya boş çıkmaz; gizli katmandaki doğru kapsamı belirlemez', () => {
+  const { doc } = rig([{ ...xline(9e5, 9e5, 0), layer: 'GIZLI' }, xline(5e5, 4.5e6, 0)]);
+  doc.layers.get('GIZLI').frozen = true;
+  const s = exportSvg(doc);
+  assert.match(s, /viewBox="499950 -4500050 100 100"/); assert.match(s, /<path d="M499950 -4500000L500050 -4500000"/);
+  assert.match(exportSvg(new CadDocument()), /viewBox="0 -100 100 100"/);
 });
 
 test('sınır bulma: iki XLINE ve iki çizginin çevrelediği bölge', () => {

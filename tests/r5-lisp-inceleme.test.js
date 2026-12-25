@@ -69,6 +69,20 @@ test('BREAK ve TRIM ilk parçada nesne adını ve tutamacı korur, U geri getiri
   assert.equal(await w.ev('(cdr (assoc 11 (entget a)))'), '(3.0 0.0 0.0)'); assert.equal(w.ents('LINE').length, 2);
 });
 
+test('BREAK, TRIM ve OFFSET betikte de XLINE / RAY ile çalışır (ekrandaki komutla aynı sonuç)', async () => {
+  const inf = (type) => ({ type, layer: '0', firstPoint: { x: 0, y: 0, z: 0 }, unitDirection: { x: 1, y: 0, z: 0 } });
+  const see = (w) => w.ents().map((e) => [e.type, (e.firstPoint || e.startPoint).x, e.endPoint ? e.endPoint.x : e.unitDirection.x]);
+  const run = async (e, cmd) => { const w = world(); w.add(e); await w.ev('(setq a (entlast))'); await w.ev(`(command ${cmd})`); return w; };
+  const x = await run(inf('XLINE'), `"_.BREAK" (list a '(30 0)) '(60 0)`);
+  assert.deepEqual(see(x), [['RAY', 30, -1], ['RAY', 60, 1]]);
+  await x.ev('(command "_.U")'); assert.deepEqual(see(x), [['XLINE', 0, 1]]);
+  assert.deepEqual(see(await run(inf('RAY'), `"_.BREAK" (list a '(30 0)) '(60 0)`)), [['LINE', 0, 30], ['RAY', 60, 1]]);
+  assert.deepEqual(see(await run(inf('RAY'), `"_.BREAK" (list a '(30 0)) '(30 0)`)), [['LINE', 0, 30], ['RAY', 30, 1]]);
+  assert.deepEqual((await run(inf('XLINE'), `"_.OFFSET" 5 (list a '(30 0)) '(0 9) ""`)).ents().map((e) => e.firstPoint.y), [0, 5]);
+  const w = world(); w.add(inf('XLINE'), line(40, -5, 40, 5)); await w.ev('(setq a (entnext))');
+  await w.ev(`(command "_.TRIM" (entlast) "" (list a '(90 0)) "")`); assert.deepEqual(w.ents().map((e) => e.type), ['RAY', 'LINE']);
+});
+
 test('RECTANG seçenekleri, CIRCLE Ttr ve seçimle sınırlı OVERKILL', async () => {
   const w = world(), area = async (s) => { await w.ev(`(command "_.RECTANG" ${s})`); return Number(await w.ev('(vlax-curve-getarea (entlast))')); };
   assert.ok(Math.abs(await area(`"_F" 2 '(0 0) '(20 10)`) - (200 - (4 - Math.PI) * 4)) < 1e-3);

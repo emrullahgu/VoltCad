@@ -7,13 +7,21 @@ import { gradientPaint, rgbArrToHex } from './hatchpat.js';
 import { plotHatchSegments } from './hatchplot.js';
 import { tilesOf, regionOf, regionCenter } from './layout/region.js';
 import { outputNote } from './drawlimit.js'; // Ü7 O-2: sınırda kesilmiş çizimin çıktısına not basılır
-import { clipInfs } from './infline.js'; // XLINE / RAY
+import { clipInfs, infPrim } from './infline.js'; // XLINE / RAY
 
 // XML 1.0'da geçersiz denetim karakterleri boşluk olur (yoksa SVG hiç açılmaz)
 const esc = (s) => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, ' ').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+/** Çıktı kapsamı. Yalnız sonsuz doğru varsa ilk doğrunun baz noktası çevresi (sabit [0, 100] kutusu, uzaktaki doğruda boş dosya verirdi) */
+export function outputExtents(doc) {
+  const b = doc.extents();
+  if (b) return b;
+  for (const it of doc.items.values()) for (const p of it.inf && doc.isVisible(it) ? it.prims : []) { const g = p.infinite && infPrim(p); if (g) return [g.x - 50, g.y - 50, g.x + 50, g.y + 50]; }
+  return [0, 0, 100, 100];
+}
+
 export function exportSvg(doc, { darkBg = false } = {}) {
-  const ext = doc.extents() || [0, 0, 100, 100];
+  const ext = outputExtents(doc);
   const [x0, y0, x1, y1] = ext;
   const w = x1 - x0 || 1, h = y1 - y0 || 1;
   const sw = Math.max(w, h) / 1500;
@@ -81,7 +89,7 @@ export function renderImage(renderer, { maxPx = 4000, view = null, darkBg = fals
     W = Math.round(g[2] * k); H = Math.round(g[3] * k);
     v = { cx: c[0], cy: c[1], s: view.s * k };
   } else {
-    const ext = (printLayout && renderer.layout?.limits) || doc.extents() || [0, 0, 100, 100];
+    const ext = (printLayout && renderer.layout?.limits) || outputExtents(doc);
     const w = ext[2] - ext[0] || 1, h = ext[3] - ext[1] || 1;
     const k = maxPx / Math.max(w, h);
     W = Math.max(1, Math.round(w * k * 1.04)); H = Math.max(1, Math.round(h * k * 1.04));

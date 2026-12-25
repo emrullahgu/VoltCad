@@ -269,3 +269,15 @@ test('başarım: uzun, örtüşen paralel doğrular (patlatılmış tarama) yakl
   assert.equal(r.counts.contained, 200, 'her açıdaki içerilen doğru silindi');
   assert.equal(r.counts.merged, 4999, '45° zincir tek doğruda birleşti');
 });
+
+test('geniş tolerans yön, açı, ölçek ve orana uygulanmaz: aynı noktadan geçen farklı XLINE, blok ve elips silinmez', () => {
+  const X = (type, deg, x = 0) => ({ type, layer: '0', firstPoint: { x, y: 0, z: 0 }, unitDirection: { x: Math.cos(deg * Math.PI / 180), y: Math.sin(deg * Math.PI / 180), z: 0 } });
+  const I = (o) => ({ type: 'INSERT', layer: '0', name: 'K', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, zScale: 1, rotation: 0, ...o });
+  const T = (o) => ({ type: 'TEXT', layer: '0', text: 'a', textHeight: 2, widthFactor: 1, startPoint: { x: 0, y: 0, z: 0 }, ...o });
+  const E = (axisRatio) => ({ type: 'ELLIPSE', layer: '0', center: { x: 0, y: 0, z: 0 }, majorAxisEndPoint: { x: 50, y: 0, z: 0 }, axisRatio, startAngle: 0, endAngle: 2 * Math.PI });
+  for (const [a, b] of [[X('XLINE', 0), X('XLINE', 90)], [X('RAY', 0), X('RAY', 2)], [I({}), I({ rotation: 0.9 })], [I({}), I({ xScale: 1.5 })], [T({}), T({ widthFactor: 0.8 })], [E(0.2), E(0.9)]]) {
+    assert.deepEqual(run([a, b], { tol: 1 }).del, [], a.type);
+    assert.deepEqual(run([a, structuredClone(a)], { tol: 1 }).del, [1], a.type);
+  }
+  assert.deepEqual(run([X('XLINE', 30), X('XLINE', 30, 0.5)], { tol: 1 }).del, [1]); // uzunluk toleransı baz noktasında sürer
+});

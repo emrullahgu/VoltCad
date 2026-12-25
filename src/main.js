@@ -1390,7 +1390,7 @@ function plotDialog() {
     const go = async () => {
       read();
       const win = winOf();
-      if (!win) return;
+      if (!win) { toast(t('Yazdırılacak alan yok'), true); return; }
       resolve(true); close(); // modal açıkken indirme bağlantısı devre dışı kalır
       busy(true, t('PDF oluşturuluyor…'));
       try {

@@ -90,7 +90,7 @@ function cornerTool(ed, c) {
         closed: t('Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu "kırpMa" ise yalnız yay ya da pah eklenir)'),
         parallel: c.chamfer ? t('Çizgiler paralel') : t('Çizgiler aynı doğru üzerinde'),
         lines: t('Pah yalnız doğru parçalar arasında yapılır'),
-      }[res.error] || c.unfit(shift));
+      }[res.error] || (res.par ? t('Çizgiler paralel') : c.unfit(shift)));
       return;
     }
     const ch = [];
