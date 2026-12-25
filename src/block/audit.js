@@ -95,6 +95,23 @@ export function auditReport(doc) {
 }
 
 /**
+ * Etkin alanın dışındaki (model / öteki paftalar) nesne sorunları: rapor yalnız etkin alanı kapsadığından "sorun yok" denmeden bildirilir.
+ * Ortak blok tanımlarının sorunları ve rep'te zaten bulunan eksik katmanlar sayılmaz.
+ * @param {object} model @param {object} doc etkin belge @param {object} rep doc'un auditReport sonucu
+ * @returns {{name:string, total:number}[]}  name '' → model
+ */
+export function auditElsewhere(model, doc, rep) {
+  const items = (hy) => hy.report.steps.flatMap((s) => s.items);
+  const had = new Set(items(rep.hygiene).filter((x) => x.type === 'LAYER').map((x) => x.name)), out = [];
+  for (const [name, d] of [['', model], ...(model.layouts || []).filter((L) => L._doc || L.entities?.length).map((L) => [L.name, model.paperDoc(L)])]) {
+    if (d === doc) continue;
+    const r = auditReport(d), total = items(r.hygiene).filter((x) => x.id != null || (x.type === 'LAYER' && !had.has(x.name))).length + r.blocks.filter((i) => i.id != null).length;
+    if (total) out.push({ name, total });
+  }
+  return out;
+}
+
+/**
  * Onarım: önce blok yapısı (döngü, taban noktası, eksik öznitelik), sonra nesne düzeyi; TEK geri alma adımı.
  * @returns {{blocks:number, entities:number}|null}
  */
@@ -143,4 +160,6 @@ export function auditText(rep, tr = t) {
   if (!lines.length) lines.push(tr('Sorun bulunamadı ✓'));
   return lines.join('\n');
 }
+/** auditElsewhere sonucu → uyarı metni ('' : öteki alanlarda sorun yok) */
+export const elsewhereText = (l) => (l.length ? t('Öteki alanlarda da sorun var: {alanlar}. O sekmeye geçip DENETLE çalıştırın.', { alanlar: l.map((x) => `${x.name || t('Model')} (${x.total})`).join(', ') }) : '');
 export { userBlocks };

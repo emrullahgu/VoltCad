@@ -26,13 +26,13 @@ export function askedAttdefs(ed, blk, { dialog = false } = {}) {
 /** Öznitelik değerleri penceresi (ATTDIA = 1) → {ETİKET: değer} | null (vazgeçildi) */
 export function attributeDialog(name, defs, values = {}) {
   const H = getHost(), { h } = H;
-  const v = Object.fromEntries(defs.map((d) => [d.tag, values[d.tag] ?? d.value]));
+  const v = Object.fromEntries(defs.map((d) => [d.key, values[d.key] ?? d.value]));
   return Promise.resolve(H.openDlg((f, resolve, close) => {
     f.append(
       h('h2', {}, t('Öznitelik değerleri — {name}', { name })),
       h('div', { style: 'overflow:auto;max-height:60vh' }, ...defs.map((d, i) => h('label', { class: 'row', style: 'gap:6px;align-items:center;margin:3px 0' },
         h('span', { style: 'min-width:14em', title: d.tag }, (d.prompt || d.tag) + (d.modes.verify ? ' ✓' : '')),
-        h('input', { type: 'text', value: v[d.tag], autofocus: i === 0, style: 'width:20em', oninput: (e) => { v[d.tag] = e.target.value; } })))),
+        h('input', { type: 'text', value: v[d.key], autofocus: i === 0, style: 'width:20em', oninput: (e) => { v[d.key] = e.target.value; } })))),
       defs.some((d) => d.modes.verify) ? h('p', { class: 'muted', style: 'font-size:11px' }, t('✓: "Doğrula" kipli öznitelik — değeri kaydetmeden önce denetleyin.')) : '',
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
@@ -46,8 +46,8 @@ export function promptAttributes(ed, tl, title, defs, done, values = {}) {
   const list = [...defs, ...defs.filter((d) => d.modes.verify).map((d) => ({ ...d, again: true }))];
   const step = (i) => {
     if (i >= list.length) { done(out); return; }
-    const d = list[i], def = d.again ? out[d.tag] : values[d.tag] ?? d.value;
-    const set = (v) => { out[d.tag] = v; step(i + 1); };
+    const d = list[i], def = d.again ? out[d.key] : values[d.key] ?? d.value;
+    const set = (v) => { out[d.key] = v; step(i + 1); };
     prompt(ed, tl, d.again ? t('Doğrulayın: {prompt}', { prompt: d.prompt || d.tag }) : d.prompt || d.tag, { title, inputKind: 'string', spaces: true, defaultText: def || undefined, onValue: set, onEnter: () => set(def || '') });
   };
   step(0);

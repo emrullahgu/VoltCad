@@ -14,12 +14,14 @@ import { setColor } from '../props/common.js';
 import { commitBlocks, findBlockName, userBlocks, allocId } from '../block/core.js';
 import { planReplace, matchAttribs, editMatched, replaceText, setText, editableTags, fileBlockName, wholeAsBlock, nestedAt, applyProps, spacesWith } from '../block/refops.js';
 import { wblockNative, wblockDxf, wblockAllDxf, wblockFileName } from '../block/wblock.js';
+import { satSolids } from '../dxf/upgrade.js';
+import { dxfVersion } from '../savefmt.js';
 import { commitAcross } from '../multicommit.js';
 import { stageTables } from '../tabletx.js';
 import { noteErased } from '../oops.js';
 import { isReviewActive } from './review.js';
 import * as C from './contentsrc.js';
-import { modelOf, refresh, beditName, beditSession, _bsave, _discardBedit, openBedit, refsetMembers } from './blocks.js';
+import { modelOf, refresh, beditName, beditSession, _bsave, _discardBedit, openBedit, refsetMembers, wblockVer, wblockMsg } from './blocks.js';
 
 const msg = (ed, s, err = false) => ed.app?.message?.(s, err);
 const YN = [{ key: 'Yes', tr: 'Evet' }, { key: 'No', tr: 'Hayır' }];
@@ -108,7 +110,8 @@ registerTool('blockreplace', (ed) => promptTool(ed, { start(tl) {
       if (p.error) { ed.finishTool(); msg(ed, p.error, true); return; }
       if (p.locked) msg(ed, tn('{n} ekleme kilitli katmanda: değiştirilmedi', p.locked), true);
       if (p.dyn) msg(ed, tn('{n} dinamik blok örneğinin parametresi değiştirilmiş: değiştirilmedi', p.dyn), true);
-      if (!p.n) { ed.finishTool(p.locked || p.dyn ? null : t('"{name}" bloğunun değiştirilecek eklemesi yok', { name: from })); return; }
+      if (p.loop) msg(ed, tn('{n} iç ekleme değiştirilmedi: blok kendisini içerirdi', p.loop), true);
+      if (!p.n) { ed.finishTool(p.locked || p.dyn || p.loop ? null : t('"{name}" bloğunun değiştirilecek eklemesi yok', { name: from })); return; }
       applyReplace(ed, p, t('Blok değiştir: {from} → {to}', { from, to }));
       ed.finishTool(tn('{n} ekleme değiştirildi: {from} → {to}', p.n, { from, to }));
     };
@@ -147,9 +150,10 @@ registerTool('xplode', (ed) => promptTool(ed, { start(tl) {
       for (const e of applyProps(d.parts, o)) { const id = allocId(ed.doc); out.push(id); ch.push({ id, before: null, after: e }); }
     }
     ed.doc.commit(t('Özellikli parçala (XPLODE)'), ch);
-    ed.finishTool(t('{n} nesne parçalandı → {length} nesne', { n: done.length, length: out.length }) + (bad ? '; ' + tn('{n} nesne parçalanamadı', bad) : ''));
+    ed.finishTool(t('{n} nesne parçalandı → {length} nesne', { n: done.length, length: out.length }) + (bad ? '; ' + tn('{n} nesne parçalanamadı', bad) : '') + (locked ? '; ' + tn('{n} nesne kilitli katmanda', locked) : ''));
   };
   const ids = [...ed.sel].filter((id) => layerFree(ed.doc.items.get(id), ed)); // needsSel: seçim komuttan önce ya da Editor.run ile
+  const locked = [...ed.sel].filter((id) => { const it = ed.doc.items.get(id); return it && ed.doc.isLocked?.(it); }).length;
   if (!ids.length) { const n = ed.sel.size; ed.finishTool(); msg(ed, tn('{n} nesne kilitli katmanda', n), true); return; }
   const all = () => ask(t('Parçalama seçeneğini girin'), (o) => finish(ids, () => o));
   if (ids.length === 1) { all(); return; }
@@ -289,9 +293,11 @@ registerTool('-wblock', (ed) => promptTool(ed, { start(tl) {
     if (o.source === 'all' && beditSession()) { msg(ed, t('Blok düzenleyici açık: önce BSAVE ya da BCLOSE yapın (düzenleme kopyaları dosyaya yazılmasın)'), true); return; }
     const w = wblockNative(o.source === 'all' ? md : ed.doc, o);
     if (w.error) { msg(ed, w.error, true); return; }
-    try { if (!(await getHost().saveBlob(file + '.dxf', o.source === 'all' ? wblockAllDxf(md) : wblockDxf(w.native, file + '.dxf'), 'application/dxf', [{ name: 'DXF', extensions: ['dxf'] }]))) return; } catch (err) { msg(ed, t('WBLOCK yazılamadı: {msg}', { msg: err.message }), true); return; }
+    let text;
+    try { text = o.source === 'all' ? wblockAllDxf(md, wblockVer()) : wblockDxf(w.native, file + '.dxf', wblockVer()); if (!(await getHost().saveBlob(file + '.dxf', text, 'application/dxf', [{ name: 'DXF', extensions: ['dxf'] }]))) return; } catch (err) { msg(ed, t('WBLOCK yazılamadı: {msg}', { msg: err.message }), true); return; }
     if (o.source === 'objects') { noteErased(ed.doc, ed.doc.deleteIds(t('WBLOCK: nesneler silindi'), o.ids.filter((id) => ed.doc.items.has(id) && ed.doc.items.get(id).e.type !== 'VIEWPORT'))); refresh(ed); } // AutoCAD: seçilen nesneler çizimden kalkar (OOPS / Geri al)
-    msg(ed, t('WBLOCK: {n} nesne, {b} iç blok, {l} katman yazıldı', { n: w.stats.entities, b: w.stats.blocks, l: w.stats.layers }));
+    const acis = satSolids(text);
+    msg(ed, wblockMsg(w, dxfVersion(text), acis), acis > 0);
   };
   str(ed, tl, title, t('Çıktı dosyasının adını girin'), wblockFileName({ source: 'objects' }, md.name), (f0) => {
     const file = wblockFileName({ source: 'block', name: f0.trim().split(/[\\/]/).pop().replace(/\.(dxf|dwg|vcad)$/i, '') });

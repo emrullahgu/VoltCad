@@ -1,0 +1,12 @@
+{
+  "Eksik ya da geçersiz değer: {alanlar}": "Отсутствует или недопустимо значение: {alanlar}",
+  "Öteki alanlarda da sorun var: {alanlar}. O sekmeye geçip DENETLE çalıştırın.": "В других пространствах тоже есть проблемы: {alanlar}. Перейдите на эту вкладку и выполните там AUDIT.",
+  "Bu alanda sorun bulunamadı": "В этом пространстве проблем не найдено",
+  "ATTSYNC: öznitelik tanımı olan blok yok": "ATTSYNC: ни у одного блока нет описаний атрибутов",
+  "{n} iç ekleme değiştirilmedi: blok kendisini içerirdi": {
+    "one": "{n} вложенная вставка не изменена: блок содержал бы сам себя",
+    "few": "{n} вложенные вставки не изменены: блок содержал бы сам себя",
+    "many": "{n} вложенных вставок не изменено: блок содержал бы сам себя",
+    "other": "{n} вложенной вставки не изменено: блок содержал бы сам себя"
+  }
+}

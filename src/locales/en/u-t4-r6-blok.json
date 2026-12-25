@@ -1,0 +1,10 @@
+{
+  "Eksik ya da geçersiz değer: {alanlar}": "Missing or invalid value: {alanlar}",
+  "Öteki alanlarda da sorun var: {alanlar}. O sekmeye geçip DENETLE çalıştırın.": "Other spaces also have problems: {alanlar}. Switch to that tab and run AUDIT there.",
+  "Bu alanda sorun bulunamadı": "No problems found in this space",
+  "ATTSYNC: öznitelik tanımı olan blok yok": "ATTSYNC: no block has attribute definitions",
+  "{n} iç ekleme değiştirilmedi: blok kendisini içerirdi": {
+    "one": "{n} nested insert not changed: the block would contain itself",
+    "other": "{n} nested inserts not changed: the block would contain itself"
+  }
+}

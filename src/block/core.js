@@ -190,6 +190,8 @@ export function planBlock(doc, o) {
   name = findBlockName(doc, name) ?? name; // "kapi" → var olan "KAPI" (yeniden tanımlama aynı anahtara yazılır)
   const ids = (o.ids || []).filter((id) => doc.items.has(id) && doc.items.get(id).e.type !== 'VIEWPORT'); // pafta penceresi blok içinde olamaz;
   if (!ids.length) return { error: t('Nesne seçilmedi') };
+  // -BLOCK ve betik bu özellikleri sormaz: yeniden tanımlanan bloğunkiler korunur (sessizce varsayılana dönmez)
+  if (o.redefine) for (const k of ['description', 'explodable', 'scaleUniform', 'annotative']) if (o[k] === undefined) o = { ...o, [k]: doc.blocks.get(name)?.[k] };
   const base = Array.isArray(o.base) ? o.base : [0, 0];
   if (!Number.isFinite(base[0]) || !Number.isFinite(base[1])) return { error: t('Geçersiz baz noktası') };
   // kendine başvuru: seçimde bu bloğu (dolaylı) içeren bir ekleme varsa tanım döngüye girer
@@ -264,8 +266,8 @@ export function planInsert(doc, name, o = {}) {
   if (o.cols > 1 || o.rows > 1) Object.assign(insert, { columnCount: o.cols || 1, rowCount: o.rows || 1, columnSpacing: o.colSp || 0, rowSpacing: o.rowSp || 0 }); // MINSERT
   const at = attribsFor(blk, insert);
   if (at.length) {
-    const vals = o.values || {};
-    for (const a of at) { const v = vals[a.tag] ?? vals[U(a.tag)]; if (v != null) a.text = String(v); }
+    const vals = o.values || {}, key = valueKeys();
+    for (const a of at) { const k = key(a.tag), v = vals[k] ?? vals[a.tag] ?? vals[U(a.tag)]; if (v != null) a.text = String(v); }
     insert.attribs = at;
   }
   annotateInsert(doc, insert, blk, factor); // açıklayıcı blok / öznitelik: geçerli ek açıklama ölçeğinde
@@ -332,12 +334,14 @@ export function belowPoint(prev) {
 }
 
 // ---------------------------------------------------------------- BATTMAN
-/** Bloğun öznitelik tanımları (sırasıyla): [{index, tag, prompt, value, modes, def}] */
+/** Ekleme değerlerinin anahtarı: etiket; aynı etiket yinelenirse sıra eklenir (değerler birbirini ezmesin) */
+const valueKeys = () => { const n = new Map(); return (tag) => { const k = U(tag), i = (n.get(k) || 0) + 1; n.set(k, i); return i > 1 ? `${tag}${i}` : tag; }; };
+/** Bloğun öznitelik tanımları (sırasıyla): [{index, tag, key, prompt, value, modes, def}]; key: planInsert values anahtarı */
 export function attdefList(blk) {
-  const out = [];
+  const out = [], key = valueKeys();
   (blk?.entities || []).forEach((e, index) => {
     if (e?.type !== 'ATTDEF') return;
-    out.push({ index, tag: String(e.tag ?? ''), prompt: String(e.prompt ?? ''), value: attValue(e), modes: modesOf(e.flags || 0), def: e });
+    out.push({ index, tag: String(e.tag ?? ''), key: e.flags & 2 ? String(e.tag ?? '') : key(String(e.tag ?? '')), prompt: String(e.prompt ?? ''), value: attValue(e), modes: modesOf(e.flags || 0), def: e });
   });
   return out;
 }
@@ -357,6 +361,8 @@ export function reorderAttdefs(blk, tags) {
   slots.forEach((s, k) => to.set(ents.indexOf(sorted[k]), s));
   return remapVis({ ...blk, entities: out }, to);
 }
+/** Renk numarası; gerçek rengin (color) artığı kalmaz */
+const setAci = (a, ci) => { if (a.colorIndex !== ci) delete a.color; a.colorIndex = ci; };
 /** Bir tanımı değiştirir: patch {tag?, prompt?, value?, modes?, height?, rotation?, layer?, colorIndex?, lockPosition?} */
 export function updateAttdef(blk, tag, patch) {
   const T = U(tag);
@@ -378,7 +384,7 @@ export function updateAttdef(blk, tag, patch) {
     if (Number(patch.height) > 0) tx.textHeight = Number(patch.height);
     if (Number.isFinite(patch.rotation)) tx.rotation = patch.rotation;
     if (patch.layer) a.layer = String(patch.layer);
-    if (Number.isInteger(patch.colorIndex)) a.colorIndex = patch.colorIndex;
+    if (Number.isInteger(patch.colorIndex)) setAci(a, patch.colorIndex);
     if (patch.lockPosition != null) { if (patch.lockPosition) a.lockPosition = true; else delete a.lockPosition; }
     return a;
   });
@@ -419,17 +425,18 @@ export function syncChanges(doc, name, o = {}) {
   for (const [id, it] of doc.items) {
     const e = it.e;
     if (e?.type !== 'INSERT' || e.name !== name || (only && !only.has(id))) continue;
-    const vals = new Map();
+    const vals = new Map(), used = new Set(), seen = new Set(); // vals: etiket → öznitelikler (aynı etiket birden çok olabilir: sırayla eşlenir)
+    const put = (k, a) => { if (vals.has(k)) vals.get(k).push(a); else vals.set(k, [a]); };
     // yeniden adlandırılan etiketin değeri önceliklidir: A kaldırılıp B → A yapılınca yeni A, eski A'nın değerini almaz
     const own = (e.attribs || []).filter((a) => a && a.type !== 'ATTDEF');
-    for (const a of own) { const k = ren.get(U(a.tag)); if (k && !vals.has(k)) vals.set(k, a); }
-    for (const a of own) { const k = U(a.tag); if (!ren.has(k) && !taken.has(k) && !vals.has(k)) vals.set(k, a); }
+    const rest = own.filter((a) => { const k = U(a.tag); if (!ren.has(k) || seen.has(k)) return true; seen.add(k); if (ren.get(k)) put(ren.get(k), a); return false; }); // updateAttdef / removeAttdef etiketin ilkini değiştirir
+    for (const a of rest) { const k = U(a.tag); if (!taken.has(k)) put(k, a); }
     const fresh = attribsFor(blk, e);
     for (const a of fresh) {
-      const old = vals.get(U(a.tag));
-      if (old) { a.text = attValue(old); if (old.handle) a.handle = old.handle; if (old.uid) a.uid = old.uid; }
+      const old = vals.get(U(a.tag))?.shift();
+      if (old) { used.add(old); a.text = attValue(old); if (old.handle) a.handle = old.handle; if (old.uid) a.uid = old.uid; }
     }
-    if (o.keepOrphans) { const tags = new Set(fresh.map((a) => U(a.tag))); for (const a of e.attribs || []) if (a && a.type !== 'ATTDEF' && !tags.has(ren.get(U(a.tag)) || U(a.tag))) fresh.push(clone(a)); }
+    if (o.keepOrphans) for (const a of own) if (!used.has(a)) fresh.push(clone(a));
     const after = { ...clone(e), attribs: fresh };
     if (!fresh.length) delete after.attribs;
     syncAnnoAttribs(after, blk, blk.units ? unitFactor(blk.units, dstUnits(doc.units)) : 1);
@@ -481,7 +488,7 @@ export function editAttribs(e, edits) {
     if (Number(ed.height) > 0) tx.textHeight = Number(ed.height);
     if (Number.isFinite(ed.rotation)) tx.rotation = ed.rotation;
     if (ed.layer) a.layer = String(ed.layer);
-    if (Number.isInteger(ed.colorIndex)) a.colorIndex = ed.colorIndex;
+    if (Number.isInteger(ed.colorIndex)) setAci(a, ed.colorIndex);
     if (ed.invisible != null) a.flags = ed.invisible ? (a.flags | 1) : (a.flags & ~1);
   }
   return after;

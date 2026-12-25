@@ -25,10 +25,11 @@ export function spacesWith(model, test) {
 // ---------------------------------------------------------------- BLOCKREPLACE
 /** Eklemeyi to bloğuna bağlar: konum, ölçek, açı, katman ve MINSERT dizisi kalır; aynı etiketli öznitelik değerini korur */
 export function rebindInsert(blocks, e, to) {
-  const n = clone(e), old = new Map((e.attribs || []).filter(isAtt).map((a) => [U(a.tag), a]));
+  const n = clone(e), old = new Map(); // etiket → öznitelikler; aynı etiket birden çoksa sırayla eşlenir
+  for (const a of (e.attribs || []).filter(isAtt)) old.set(U(a.tag), [...(old.get(U(a.tag)) || []), a]);
   n.name = to; delete n._state; delete n.attribs;
   const at = attribsFor(blocks.get(to), n);
-  for (const a of at) { const o = old.get(U(a.tag)); if (o) { a.text = attVal(o); for (const k of ['handle', 'uid']) if (o[k] != null) a[k] = o[k]; } }
+  for (const a of at) { const o = old.get(U(a.tag))?.shift(); if (o) { a.text = attVal(o); for (const k of ['handle', 'uid']) if (o[k] != null) a[k] = o[k]; } }
   if (at.length) n.attribs = at;
   return n;
 }
@@ -37,7 +38,7 @@ export function rebindInsert(blocks, e, to) {
  * @param {object} model
  * @param {{doc?: object, ids?: any[]}} [o]  ids: yalnız doc'taki bu eklemeler (blok tanımlarının içine dokunulmaz); yoksa model, bütün
  *   paftalar ve öteki blokların içi
- * @returns {{error?: string, per?: Map, blockChanges?: object[], n?: number, locked?: number, dyn?: number}}  dyn: atlanan dinamik blok örneği (*U…)
+ * @returns {{error?: string, per?: Map, blockChanges?: object[], n?: number, locked?: number, dyn?: number, loop?: number}}  dyn: atlanan dinamik blok örneği (*U…); loop: döngü kuracağı için atlanan iç ekleme
  */
 export function planReplace(model, from, to, o = {}) {
   const a = findBlockName(model, from), b = findBlockName(model, to), blocks = model.blocks;
@@ -46,7 +47,7 @@ export function planReplace(model, from, to, o = {}) {
   if (a === b) return { error: t('İki blok aynı: {name}', { name: a }) };
   const hit = (e) => e?.type === 'INSERT' && e.name === a, per = new Map(), blockChanges = [];
   const dynHit = (e) => e?.type === 'INSERT' && String(e.name)[0] === '*' && effectiveBlockName(model, e.name) === a;
-  let n = 0, locked = 0, dyn = 0; // kilitli katmandaki ekleme ve parametresi değişmiş dinamik örnek değişmez, sayıları bildirilir
+  let n = 0, locked = 0, dyn = 0, loop = 0; // kilitli katmandaki ekleme ve parametresi değişmiş dinamik örnek değişmez, sayıları bildirilir
   if (o.ids) {
     const ch = o.ids.filter((id) => hit(o.doc.items.get(id)?.e)).map((id) => { const e = o.doc.items.get(id).e; return { id, before: clone(e), after: rebindInsert(blocks, e, b) }; });
     if (ch.length) per.set(o.doc, ch);
@@ -60,10 +61,10 @@ export function planReplace(model, from, to, o = {}) {
   for (const [name, blk] of blocks) {
     if (name[0] !== '*') for (const e of blk?.entities || []) if (dynHit(e)) dyn++;
     if (!(blk?.entities || []).some(hit)) continue;
-    if (blockContains(blocks, b, name)) continue; // to bloğu bu tanımı içeriyor (ya da kendisi): değiştirilse kendini içerirdi
+    if (blockContains(blocks, b, name)) { loop += blk.entities.filter(hit).length; continue; } // to bloğu bu tanımı içeriyor (ya da kendisi): değiştirilse kendini içerirdi
     blockChanges.push({ name, before: blk, after: { ...blk, entities: blk.entities.map((e) => { if (!hit(e)) return e; n++; return rebindInsert(blocks, e, b); }) } });
   }
-  return { per, blockChanges, n, locked, dyn };
+  return { per, blockChanges, n, locked, dyn, loop };
 }
 
 // ---------------------------------------------------------------- -ATTEDIT / GATTE

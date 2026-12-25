@@ -1,0 +1,12 @@
+{
+  "Eksik ya da geçersiz değer: {alanlar}": "Brakująca lub nieprawidłowa wartość: {alanlar}",
+  "Öteki alanlarda da sorun var: {alanlar}. O sekmeye geçip DENETLE çalıştırın.": "W innych obszarach też są problemy: {alanlar}. Przejdź do tej karty i uruchom tam AUDIT.",
+  "Bu alanda sorun bulunamadı": "Nie znaleziono problemów w tym obszarze",
+  "ATTSYNC: öznitelik tanımı olan blok yok": "ATTSYNC: żaden blok nie ma definicji atrybutów",
+  "{n} iç ekleme değiştirilmedi: blok kendisini içerirdi": {
+    "one": "Nie zmieniono {n} zagnieżdżonego wstawienia: blok zawierałby samego siebie",
+    "few": "Nie zmieniono {n} zagnieżdżonych wstawień: blok zawierałby samego siebie",
+    "many": "Nie zmieniono {n} zagnieżdżonych wstawień: blok zawierałby samego siebie",
+    "other": "Nie zmieniono {n} zagnieżdżonego wstawienia: blok zawierałby samego siebie"
+  }
+}

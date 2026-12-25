@@ -43,7 +43,7 @@ Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTED
 | Komut | İş |
 |---|---|
 | `INSERTFILE` (`DOSYAEKLE`) | DWG / DXF / VCAD dosyasının **tamamını** tek blok olarak ekler. Taban noktası dosyanın `BASE` noktası, birimi dosyanın birimidir; bloğun adı dosya adıdır. Ad çizimde varsa *Yeniden tanımla* / *Çizimdeki tanımı kullan* / *Vazgeç* sorulur. INSERT penceresindeki *Dosyadan ekle…* ve `-INSERT` içindeki `ad=dosya`, `ad=` ya da dosya yolu aynı işi yapar (yol doğrudan okunamazsa dosya penceresi açılır). Tanım ve ekleme tek geri alma adımıdır |
-| `BLOCKREPLACE` (`BLOKDEGISTIR`) | Bir bloğun eklemelerini başka blokla değiştirir: konum, ölçek, açı, katman ve aynı etiketli öznitelik değerleri kalır. *Tümü* modeli, paftaları ve öteki blokların içini kapsar; döngü kuracak iç ekleme atlanır, kilitli katmandaki eklemeler ve parametresi değişmiş dinamik blok örnekleri değişmez, sayıları bildirilir |
+| `BLOCKREPLACE` (`BLOKDEGISTIR`) | Bir bloğun eklemelerini başka blokla değiştirir: konum, ölçek, açı, katman ve aynı etiketli öznitelik değerleri kalır. *Tümü* modeli, paftaları ve öteki blokların içini kapsar; döngü kuracak iç ekleme atlanır ve sayısı bildirilir, kilitli katmandaki eklemeler ve parametresi değişmiş dinamik blok örnekleri değişmez, sayıları bildirilir |
 | `XPLODE` | Parçalarken renk, katman, çizgi tipi verir (birlikte ya da nesne nesne) |
 | `NCOPY` | Bloktaki ya da dış referanstaki (iç içe dahil) tek nesneleri kopyalar; dış referansın `XR\|KATMAN` adı `KATMAN` olarak bağlanır |
 | `-ATTEDIT`, `-WBLOCK` | Komut satırı biçimleri. `-ATTEDIT` tek tek (değer, konum, yükseklik, açı, stil, katman, renk) ya da toplu metin değiştirir; blok, etiket ve değer kalıbı joker alır |
@@ -105,6 +105,7 @@ Eklemeyi seçin (önceden seçiliyse doğrudan açılır). Tabloda her özniteli
 - Eşitleme (ATTSYNC) şöyle çalışır: değerler korunur, yeniden adlandırılan etiketin değeri yeni etikete taşınır (aynı adlı eski etiket kaldırılmışsa onun değeri kullanılmaz). Konum, yükseklik, açı, katman ve kip tanımdan gelir. Tanımı olmayan öznitelik kaldırılır, eksik olan varsayılan değerle eklenir. Sabit öznitelikler eklemeye girmez.
 - Eşitleme modeldeki ve **bütün paftalardaki** eklemeleri kapsar, hangi sekmeden çalıştırılırsa çalıştırılsın (antet blokları çoğunlukla paftadadır). Geri alma etkin sekmede tek adımdır; başka bir sekmede sonradan yapılmış düzenleme varsa o sekmedeki eşitleme orada ayrıca geri alınır.
 - `ATTSYNC` komutu seçili eklemelerin bloklarını eşitler. Seçim yoksa öznitelikli bütün blokları eşitler.
+- Aynı etiket blokta birden çoksa değerler sırayla eşlenir (ATTSYNC, BATTMAN, BLOCKREPLACE). Eşitlenmeyen dinamik blok örneklerinin sayısı bildirilir.
 
 ## BEDIT (blok düzenleyici)
 
@@ -118,12 +119,19 @@ Eklemeyi seçin (önceden seçiliyse doğrudan açılır). Tabloda her özniteli
 
 Sınırlar: dinamik parametreler (esnetme, dizi, eylem) yoktur. Görünürlük durumlu bloklar BEDIT'te açılmaz (DYNBLOCK kullanın). Anonim (`*U`, `*D`…) ve dış başvuru blokları düzenlenmez. Oturum açıkken kaydedilen (ya da çökmeden sonra kurtarılan) `.vcad` açılınca oturum kaldığı yerden sürer (tanımdan gelen kopyalar tanınır; REFSET ile çıkarılanlar vazgeçince çizimde kalmaz). DXF ve DWG'de oturum bilgisi yoktur: açıkken yapılan kayda blok tanımı o anki (BSAVE edilmiş gibi) hâliyle yazılır, çalışma kopyaları çizime karışmaz; oturum ekranda sürer. Başka bir çizim açılınca oturum sona erer. BSAVE / BCLOSE oturumun açıldığı sekmede çalışır.
 
+## Pencerelerdeki sayılar
+
+- Boş ya da geçersiz sayı alanı (baz / ekleme noktası, ölçek, açı, yükseklik, renk) 0 ya da eski değer sayılmaz: pencere onaylanmaz ve alan adı söylenir. Ölçek 0, yükseklik 0 ya da eksi olamaz.
+- BLOCK ve INSERT pencerelerinde, Bloklar paletinde yazılan nokta ve ATTDEF açısı UCS’ye göredir (komut satırı biçimleri gibi).
+- `-BLOCK` ve betikteki `BLOCK` yeniden tanımlamada açıklama, parçalanabilirlik, eşit ölçek ve açıklayıcı işaretini korur; pencere kendi değerlerini yazar.
+
 ## WBLOCK
 
 - **Kaynak**: *Blok* (nesneleri blok çerçevesinde, taban noktası 0,0; ATTDEF'ler korunur, böylece dosya başka çizime blok olarak eklenince öznitelikler gelir), *Nesneler* (seçim; seçilen baz noktası 0,0 olur; *Çizimde koru* ya da *Çizimden sil*; pafta penceresi dosyaya yazılmaz ve paftada kalır), *Tüm çizim*.
 - *Tüm çizim* modeli ve bütün paftaları (pencereleriyle) yazar; gruplar, kısıtlar ve eklenti verisi (ör. MLEADER stilleri) de taşınır, yalnız kullanılmayan tanımlar yazılmaz. Pafta sekmesinden de aynı sonucu verir. BEDIT oturumu açıkken çalışmaz.
 - *Blok* ve *Nesneler*: yeni dosya yalnız gereken tanımları taşır: iç içe bloklar, kullanılan katmanlar (katmanın çizgi tipi dahil), çizgi tipleri ve yazı stilleri. UID ve tutamaçlar atılır, yeni dosyada yeniden verilir.
 - **Biçim**: DXF (`SAVEFORMAT`'taki sürüm, 2004–2018; R12 ya da VCAD seçiliyse 2004; DXF'ten açılan çizimin *Tüm çizim* kaydı kendi sürümünü korur) ya da `.vcad`. Birim, bloğun birimi varsa odur, yoksa çizimin birimi (birimsiz çizim birimsiz kalır).
+- `-WBLOCK` aynı sürüm kuralını kullanır ve yazılan sürümü bildirir.
 - Dosya yalnız bu cihaza kaydedilir, hiçbir veri ağa gönderilmez.
 
 ## PURGE diyaloğu (PURGEDLG)
@@ -144,7 +152,7 @@ Sınırlar: dinamik parametreler (esnetme, dizi, eylem) yoktur. Görünürlük d
   - **Tanımı olmayan öznitelik**: yalnız raporlanır, veri silinmez.
   - **Yinelenen etiket**: yalnız raporlanır.
   - **Geçersiz blok adı**: yalnız raporlanır.
-- Nesne ve öznitelik denetimi etkin alandadır (model ya da açık pafta); blok tanımları her alanda ortaktır.
+- Nesne ve öznitelik denetimi etkin alandadır (model ya da açık pafta); blok tanımları her alanda ortaktır. Öteki alanlarda da sorun varsa alan adı ve sayısıyla bildirilir (KURTAR da bildirir); onarım o sekmede yapılır.
 - Rapor tablosu gösterilir; **Onar** tek geri alma adımıdır.
 
 ## İnceleme modu ve gizlilik

@@ -1,0 +1,9 @@
+{
+  "Eksik ya da geçersiz değer: {alanlar}": "缺少数值或数值无效：{alanlar}",
+  "Öteki alanlarda da sorun var: {alanlar}. O sekmeye geçip DENETLE çalıştırın.": "其他空间也有问题：{alanlar}。请切换到该选项卡并在其中运行 AUDIT。",
+  "Bu alanda sorun bulunamadı": "在此空间中未发现问题",
+  "ATTSYNC: öznitelik tanımı olan blok yok": "ATTSYNC：没有带属性定义的块",
+  "{n} iç ekleme değiştirilmedi: blok kendisini içerirdi": {
+    "other": "{n} 个嵌套插入未更改：块将包含自身"
+  }
+}

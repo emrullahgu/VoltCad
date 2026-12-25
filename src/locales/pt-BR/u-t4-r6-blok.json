@@ -1,0 +1,11 @@
+{
+  "Eksik ya da geçersiz değer: {alanlar}": "Valor ausente ou inválido: {alanlar}",
+  "Öteki alanlarda da sorun var: {alanlar}. O sekmeye geçip DENETLE çalıştırın.": "Outros espaços também têm problemas: {alanlar}. Vá para essa guia e execute AUDIT nela.",
+  "Bu alanda sorun bulunamadı": "Nenhum problema encontrado neste espaço",
+  "ATTSYNC: öznitelik tanımı olan blok yok": "ATTSYNC: nenhum bloco tem definições de atributos",
+  "{n} iç ekleme değiştirilmedi: blok kendisini içerirdi": {
+    "one": "{n} inserção aninhada não alterada: o bloco conteria a si mesmo",
+    "many": "{n} de inserções aninhadas não alteradas: o bloco conteria a si mesmo",
+    "other": "{n} inserções aninhadas não alteradas: o bloco conteria a si mesmo"
+  }
+}

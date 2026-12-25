@@ -1,0 +1,9 @@
+{
+  "Eksik ya da geçersiz değer: {alanlar}": "値が未入力または無効です: {alanlar}",
+  "Öteki alanlarda da sorun var: {alanlar}. O sekmeye geçip DENETLE çalıştırın.": "他の空間にも問題があります: {alanlar}。そのタブに切り替えて AUDIT を実行してください。",
+  "Bu alanda sorun bulunamadı": "この空間に問題は見つかりませんでした",
+  "ATTSYNC: öznitelik tanımı olan blok yok": "ATTSYNC: 属性定義を持つブロックがありません",
+  "{n} iç ekleme değiştirilmedi: blok kendisini içerirdi": {
+    "other": "{n} 個のネストされた挿入は変更されませんでした: ブロックが自身を含むことになります"
+  }
+}

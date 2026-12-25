@@ -4,7 +4,7 @@
 //   - Açılınca denetim onarımı kendiliğinden yapılır (AutoCAD RECOVER gibi) ve sonuç her durumda gösterilir.
 // Yedekten açılan çizim yeni bir belgedir: .bak / .sv$ dosyasının üzerine kaydedilmez.
 import { registerCommand, registerAction, registerLoadHook, registerNativeHook, registerFileImporter, getSysvar, getHost } from '../ext-api.js';
-import { auditReport, auditFix } from '../block/audit.js';
+import { auditReport, auditFix, auditElsewhere, elsewhereText } from '../block/audit.js';
 import { extOf, baseName } from '../filename.js';
 import { guard } from './openguard.js';
 import { notDrawingReason } from '../drawingkind.js';
@@ -77,11 +77,12 @@ async function start(ed) {
 }
 
 /** Sonuç satırları (saf): loss okuma iletileri, rep AUDIT raporu */
-export function recoverLines({ loss, found, fixed, n, layers }) {
+export function recoverLines({ loss, found, fixed, n, layers, others = '' }) {
   const L = loss.length ? [...loss] : [t('Dosya yapısı sağlam: okunamayan kayıt yok.')];
-  L.push(!found ? t('Denetim: çizimde sorun bulunmadı.')
+  if (found || !others) L.push(!found ? t('Denetim: çizimde sorun bulunmadı.')
     : fixed ? tn('Denetim: {n} sorun bulundu, onarılabilenler onarıldı (tek adımda geri alınır).', found, { n: found })
       : tn('Denetim: {n} sorun bulundu; kendiliğinden onarılamıyor. Ayrıntı: DENETLE', found, { n: found }));
+  if (others) L.push(others); // paftalar kendi sekmesinde onarılır
   L.push(t('Açılan içerik: {n} nesne, {layers} katman.', { n, layers }));
   return L;
 }
@@ -95,10 +96,10 @@ export async function run(file = null) {
   guard.take = (l) => { loss.push(...l); };
   try { ok = await openAs(f.name, f.data, f.path || null); } finally { guard.take = null; }
   if (!ok) return null; // neden açılamadığı bildirildi
-  const doc = H.modelDoc || H.doc, found = auditReport(doc).total;
+  const doc = H.modelDoc || H.doc, rep = auditReport(doc), found = rep.total, others = elsewhereText(auditElsewhere(doc, doc, rep));
   const fixed = found ? auditFix(doc, { label: t('Kurtarma onarımı') }) : null;
   H.editor?.render?.(); H.renderer?.request?.();
-  const lines = recoverLines({ loss, found, fixed, n: doc.items.size, layers: doc.layers.size });
+  const lines = recoverLines({ loss, found, fixed, n: doc.items.size, layers: doc.layers.size, others });
   const { h } = H;
   await H.openDlg((form, resolve, close) => {
     form.append(h('h2', {}, loss.length ? t('Kurtarma sonucu: dosya hasarlı') : t('Kurtarma sonucu: dosya sağlam')), h('p', { class: 'muted' }, f.name), ...lines.map((m) => h('p', {}, m)),

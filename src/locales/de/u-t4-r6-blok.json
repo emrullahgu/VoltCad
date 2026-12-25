@@ -1,0 +1,10 @@
+{
+  "Eksik ya da geçersiz değer: {alanlar}": "Fehlender oder ungültiger Wert: {alanlar}",
+  "Öteki alanlarda da sorun var: {alanlar}. O sekmeye geçip DENETLE çalıştırın.": "Auch andere Bereiche haben Probleme: {alanlar}. Wechseln Sie zu dieser Registerkarte und führen Sie dort AUDIT aus.",
+  "Bu alanda sorun bulunamadı": "In diesem Bereich keine Probleme gefunden",
+  "ATTSYNC: öznitelik tanımı olan blok yok": "ATTSYNC: Kein Block hat Attributdefinitionen",
+  "{n} iç ekleme değiştirilmedi: blok kendisini içerirdi": {
+    "one": "{n} verschachtelte Einfügung nicht geändert: Der Block würde sich selbst enthalten",
+    "other": "{n} verschachtelte Einfügungen nicht geändert: Der Block würde sich selbst enthalten"
+  }
+}
