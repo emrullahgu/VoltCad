@@ -95,7 +95,7 @@ export function arrayRectTool(ed) {
     else if (id === 'associative') q.ask(t('İlişkili dizi oluşturulsun mu?'), { inputKind: 'keyword', keywords: [KW.yes, KW.no], default: assoc() ? 'yes' : 'no', onKeyword: (k) => { sv(ed, 'ARRAYASSOCIATIVITY', k === 'yes' ? 1 : 0); options(); } });
     else if (id === 'base') q.ask(t('Baz noktasını belirtin'), { onPoint: (p) => { st.base = p; options(); }, onEnter: options });
     else if (id === 'count') q.count(t('Sütun sayısını girin'), st.cols, (c) => q.count(t('Satır sayısını girin'), st.rows, (r) => { st.cols = c; st.rows = r; options(); }));
-    else if (id === 'spacing') q.ask(colText, { ...distOpts(ed, tl, { title, default: st.colSp, onValue: (c) => { q.spacing(rowText, st.rowSp, 2, null, (r) => { if (c) st.colSp = c; st.rowSp = r; options(); }); return true; } }), keywords: [KW.unitCell],
+    else if (id === 'spacing') q.ask(colText, { ...distOpts(ed, tl, { title, default: st.colSp, onValue: (c) => { if (!c && st.cols > 1) { msg(ed, t('Aralık sıfır olamaz'), true); return true; } q.spacing(rowText, st.rowSp, st.rows, null, (r) => { if (c) st.colSp = c; if (r) st.rowSp = r; options(); }); return true; } }), keywords: [KW.unitCell],
       onKeyword: () => q.ask(t('Birim hücrenin ilk köşesini belirtin'), { onPoint: (a) => { tl.from = a; q.ask(t('Karşı köşeyi belirtin'), { onPoint: (b) => { tl.from = null; const u = ed.toU(a), v = ed.toU(b); if (v[0] !== u[0]) st.colSp = v[0] - u[0]; if (v[1] !== u[1]) st.rowSp = v[1] - u[1]; options(); } }); } }) });
     else if (id === 'columns') q.count(t('Sütun sayısını girin'), st.cols, (n) => q.spacing(colText, st.colSp, n, t('İlk ve son sütun arasındaki toplam mesafeyi belirtin'), (d) => { st.cols = n; st.colSp = d; options(); }));
     else q.rows();
@@ -211,9 +211,11 @@ export function arrayPolarTool(ed) {
   const step = () => (st.n < 2 ? 0 : full() ? st.fill / st.n : st.fill / (st.n - 1));
   let tl;
   const q = common(ed, () => tl, title, st, options);
+  const atCenter = (c) => { const b = base(); return dist(c, b) <= 1e-9 * Math.max(1, Math.hypot(...b), Math.hypot(...c)); };
   /** Öğe matrisleri: merkez etrafında döndürme (öğeleri döndür kapalıysa yalnız taşıma); satırlar merkezden dışa */
   function layout(c = S.c) {
-    const b = base(), d = dist(c, b) || 1, u = [(b[0] - c[0]) / d, (b[1] - c[1]) / d], items = [];
+    const b = base(), d = dist(c, b), a0 = ucsA(ed), items = [];
+    const u = atCenter(c) ? [Math.cos(a0), Math.sin(a0)] : [(b[0] - c[0]) / d, (b[1] - c[1]) / d]; // baz merkezdeyse yön yok: satırlar UCS X boyunca dışa
     for (let j = 0; j < st.rows; j++) for (let i = 0; i < st.n; i++) {
       const R = mul(translate(c[0], c[1]), mul(rotate(step() * D2R * i), translate(-c[0] + u[0] * j * st.rowSp, -c[1] + u[1] * j * st.rowSp)));
       if (st.rot) { items.push({ m: i || j ? R : translate(0, 0) }); continue; }
@@ -241,6 +243,7 @@ export function arrayPolarTool(ed) {
   function create() {
     const L = layout();
     if (L.items.length < 2) { ed.finishTool(); return; }
+    if (!st.rot && st.n > 1 && atCenter(S.c)) { msg(ed, t('Baz noktası dizinin merkezinde ve öğeler döndürülmüyor: kopyalar üst üste binerdi. Başka bir baz noktası seçin ya da öğeleri döndürün'), true); options(); return; }
     const r = createPathArray(doc, ids, L, { newId, label: t('Dairesel dizi {n}', { n: L.items.length }) });
     if (r.error) { msg(ed, r.error, true); options(); return; }
     clearSel(ed);

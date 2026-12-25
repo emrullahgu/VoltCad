@@ -32,9 +32,9 @@ const angOf = (c, p) => Math.atan2(p[1] - c[1], p[0] - c[0]);
 const EPS = 1e-9;
 
 /** Ölçüye taşınan stil alanları (DIMSTYLE karşılıkları) — DIMCONTINUEMODE=1 gibi taban ölçüsünden kopyalanır */
-export const STYLE_KEYS = ['layer', 'colorIndex', 'lineType', 'lineweight', 'styleName', '_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_aprec', '_dsep', '_tick', '_lfac', '_suffix', '_dimGap', '_dv'];
+export const STYLE_KEYS = ['layer', 'colorIndex', 'lineType', 'lineweight', 'styleName', '_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_aprec', '_dsep', '_tick', '_lfac', '_suffix', '_dimGap', '_dv', '_dovr'];
 
-const OPTIONAL = new Set(['_dimExo', '_dimExe', '_dimGap', '_dv']);
+const OPTIONAL = new Set(['_dimExo', '_dimExe', '_dimGap', '_dv', '_dovr']); // _dovr: yoksa ölçü sonraki değişiklikte stilden kurulur, değeri değişirdi
 /** Taban ölçüsünün stil özellikleri; VoltCAD dışı (DWG'den gelen) ölçüde geçerli stil + taban katmanı/rengi */
 export function styleOf(e, cur = {}) {
   if (!e) return { ...cur };

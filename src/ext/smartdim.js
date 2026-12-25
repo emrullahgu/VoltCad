@@ -381,7 +381,7 @@ export function chainTool(ed, mode, opts = {}) {
       const ch = startChain(nativizeDim(ed.doc, e) || e, mode, pick, style); // dosyadan gelen ölçü: DXF 51 ekseni ve taşınmış / döndürülmüş yeriyle
       if (!ch) return false;
       tt.chain = ch; tt.dli = dliFor(ed, style);
-      tt.hist = []; tt.st = 'pick';
+      tt.st = 'pick';
       if (quiet) tt.prompt = pPick(ch); else ed.setPrompt(pPick(ch));
       return true;
     },
@@ -402,7 +402,7 @@ export function chainTool(ed, mode, opts = {}) {
       if (!r) { msg(ed, t('Bu noktayla ölçü oluşmaz (sıfır değer)'), true); return; }
       const ids = addDims(ed, mode === 'baseline' ? t('Taban ölçü') : t('Sürekli ölçü'), [r.ent], tt.made);
       opts.onMade?.(ids);
-      tt.hist.push(tt.chain); tt.chain = r.chain; tt.count++;
+      tt.hist.push({ chain: tt.chain, dli: tt.dli }); tt.chain = r.chain; tt.count++;
       msg(ed, t('Ölçü: {ent}', { ent: valText(r.ent) }));
     },
     onValue(s) {
@@ -412,7 +412,8 @@ export function chainTool(ed, mode, opts = {}) {
         const ids = tt.made.pop();
         if (!ids) { msg(ed, t('Geri alınacak ölçü yok')); return true; }
         undoDims(ed, ids); tt.count = Math.max(0, tt.count - 1);
-        if (tt.hist.length) tt.chain = tt.hist.pop();
+        if (tt.hist.length) ({ chain: tt.chain, dli: tt.dli } = tt.hist.pop()); // taban değiştirilmişse de o ölçünün kendi zincirine dönülür
+        if (tt.st === 'sel') { tt.st = 'pick'; ed.setPrompt(pPick(tt.chain)); }
         msg(ed, t('Son ölçü geri alındı'));
         return true;
       }

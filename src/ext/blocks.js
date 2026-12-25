@@ -23,7 +23,7 @@ import { registerCommand, registerAction, registerMenuItem, registerTab, getSysv
 import {
   planBlock, planInsert, commitBlocks, makeAttdef, tagError, belowPoint, attdefList, attributedBlocks, userBlocks, reorderAttdefs, updateAttdef,
   removeAttdef, insertAttribs, editAttribs, suggestName, blockUsage, explodeGuard, withBlockProps, blockDeps, allocId,
-  findBlockName, blockContains, syncAllChanges, changeCount, trackTag, insertValuesFor, editNum,
+  findBlockName, blockContains, syncAllChanges, syncBlockDefs, changeCount, trackTag, insertValuesFor, editNum,
 } from '../block/core.js';
 import { flagRefs } from '../anno/insert.js'; // açıklayıcı işareti değişen blok
 import { planStart, planSave, planDiscard, workingSet, trackChanges, sessionToNative, sessionFromNative, clearMarks } from '../block/bedit.js';
@@ -491,17 +491,18 @@ async function battmanDialog(ed, startName = null) {
   if (r.sync) { syncBlocks(ed, [name]); return; }
   const changed = draft !== before;
   const per = applyRefs ? syncAllChanges(md, name, { blk: draft, renames }) : new Map();
-  const n = changeCount(per);
+  const defs = applyRefs ? syncBlockDefs(doc, name, { blk: draft, renames }) : { blocks: [], n: 0 }; // başka blokların içindeki eklemeler
+  const n = changeCount(per) + defs.n;
   if (!changed && !n) { msg(t('BATTMAN: değişiklik yok')); return; }
-  commitBlocks(doc, t('Öznitelik yöneticisi: {name}', { name }), changed ? [{ name, before, after: draft }] : [], per.get(doc) || [], { onRestore: onRestore(ed), model: md, linked: per });
+  commitBlocks(doc, t('Öznitelik yöneticisi: {name}', { name }), [...(changed ? [{ name, before, after: draft }] : []), ...defs.blocks], per.get(doc) || [], { onRestore: onRestore(ed), model: md, linked: per });
   refresh(ed);
   msg(t('"{name}" öznitelikleri güncellendi', { name }) + (n ? ' · ' + tn('{n} ekleme eşitlendi', n) : ''));
 }
 function syncBlocks(ed, names) {
   const doc = ed.doc, md = modelOf(ed);
-  const per = syncAllChanges(md, names), n = changeCount(per); // model + bütün paftalar (antet blokları çoğunlukla paftadadır)
+  const per = syncAllChanges(md, names), defs = syncBlockDefs(doc, names), n = changeCount(per) + defs.n; // model + bütün paftalar (antet blokları çoğunlukla paftadadır)
   if (!n) { msg(t('ATTSYNC: eklemeler zaten tanımlarla aynı')); return; }
-  commitBlocks(doc, t('Öznitelikleri eşitle'), [], per.get(doc) || [], { onRestore: onRestore(ed), model: md, linked: per });
+  commitBlocks(doc, t('Öznitelikleri eşitle'), defs.blocks, per.get(doc) || [], { onRestore: onRestore(ed), model: md, linked: per });
   refresh(ed);
   msg(tn('ATTSYNC: {n} ekleme eşitlendi', n));
 }

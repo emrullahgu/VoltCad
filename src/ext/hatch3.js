@@ -15,7 +15,7 @@ import {
 } from '../ext-api.js';
 import { previewSegments, patternDesc } from '../hatchlib.js';
 import { reorderIds, mergeOrder, sameOrder, hatchInsertIndex, TEXT_FRONT_TYPES, idsOfTypes } from '../draworder.js';
-import { boundaryPathOf, ringPath, pathRings, findRegionAt, objectsOnRings, assocUids, builderRing } from '../hatchassoc.js';
+import { boundaryPathOf, ringPath, pathRings, findRegionAt, objectsOnRings, assocUids, builderRing, dropPickedTwice } from '../hatchassoc.js';
 import { pointInRing, selectRingsByStyle } from '../hatchpat.js';
 import { currentHatchSettings, fieldsFor, lookup, userPatterns, editedHatch, takePendingKind } from './hatch2.js';
 import { buildPalette } from '../hatchpalette.js';
@@ -50,8 +50,9 @@ for (const [name, init, desc, normalize] of SV) {
 // ================================================================ canlı önizleme
 /** Seçilen sınırların tarama yolları (çekirdek araçla aynı biçim) */
 export function boundaryPaths(doc, ids, rings) {
-  const paths = [];
-  for (const id of ids) { const e = doc.items.get(id)?.e; const p = e && boundaryPathOf(e); if (p) paths.push(p); }
+  const objs = [];
+  for (const id of ids) { const e = doc.items.get(id)?.e; const path = e && boundaryPathOf(e); if (path) objs.push({ id, path }); }
+  const paths = dropPickedTwice(objs, rings.flatMap((r) => [r.outer || r, ...(r.islands || [])])).map((o) => o.path); // kurucuyla aynı ayıklama: önizleme boş görünmesin
   for (const r of rings) { paths.push(ringPath(r.outer || r)); for (const isl of r.islands || []) paths.push(ringPath(isl)); }
   return paths;
 }

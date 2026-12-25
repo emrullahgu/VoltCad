@@ -17,7 +17,8 @@ import { offsetPline, plineFromEntity } from './offset2d.js';
 import { interiorPoint, ringArea } from './hatchpat.js';
 import { pickRegion } from './gaptol.js';
 import { curveArcs } from './exactbound.js';
-import { textIslands } from './hatchgeom.js';
+import { textIslands, pathVertices } from './hatchgeom.js';
+import { loopArea } from './region.js';
 import { curveOf } from './curves.js';
 import { sourceView, bestFace, sameFace, mapPoint, scatter, joinBox, commonTransform } from './hatchregen.js';
 import { newUid, validUid } from './uid.js';
@@ -97,6 +98,38 @@ export function pathRings(paths) {
   const prims = [];
   tess({ type: 'HATCH', layer: '0', patternName: 'SOLID', solidFill: 1, boundaryPaths: paths || [] }, { m: I, layer: null, color: null, depth: 0 }, prims);
   return prims.find((p) => p.t === 'fill')?.rings || [];
+}
+
+/**
+ * Seçilen nesnelerden, iç noktayla bulunmuş bir bölgenin dış ya da ada halkasıyla aynı sınırı verenleri ayıklar: aynı halka iki
+ * kez yazılırsa çift-tek dolgu birbirini götürür (alan 0 olur). Bölge kalır; adaları ve iç noktası ilişki kaydına girer.
+ * @param {object[]} objs [{id, path}]  @param {number[][]} rings bölge halkaları (bv: yaylı köşeler)
+ */
+export function dropPickedTwice(objs, rings) {
+  const sig = (path, exact) => {
+    const v = pathVertices(path), pts = pathRings([path])[0] || [];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < pts.length; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); y0 = Math.min(y0, pts[i + 1]); y1 = Math.max(y1, pts[i + 1]); }
+    return { pts, b: [x0, y0, x1, y1], A: Math.abs(loopArea(v.map((q) => ({ x: q.x, y: q.y, b: q.bulge || 0 })))), exact };
+  };
+  // kutu ve alan eşitliği yetmez (köşegenle bölünmüş dikdörtgenin iki üçgeni): bölge köşeleri nesnenin kenarı üstünde olmalı
+  const onRing = (p, q, tol) => {
+    for (let i = 0; i < p.length; i += 2) {
+      let near = false;
+      for (let j = 0, k = q.length - 2; j < q.length && !near; k = j, j += 2) {
+        const dx = q[j] - q[k], dy = q[j + 1] - q[k + 1], L = dx * dx + dy * dy, u = L > 0 ? Math.max(0, Math.min(1, ((p[i] - q[k]) * dx + (p[i + 1] - q[k + 1]) * dy) / L)) : 0;
+        near = Math.hypot(p[i] - q[k] - u * dx, p[i + 1] - q[k + 1] - u * dy) <= tol;
+      }
+      if (!near) return false;
+    }
+    return true;
+  };
+  if (!objs.length || !rings.length) return objs;
+  const R = rings.map((r) => sig(ringPath(r), r.bv?.length >= 2));
+  return objs.filter((o) => {
+    const s = sig(o.path, true), S = Math.max(s.b[2] - s.b[0], s.b[3] - s.b[1]);
+    return !R.some((r) => r.b.every((x, i) => Math.abs(x - s.b[i]) <= 2e-3 * S) && Math.abs(r.A - s.A) <= (r.exact ? 1e-6 : 5e-3) * s.A && onRing(r.pts, s.pts, 5e-3 * S));
+  });
 }
 
 // ============================================================ yol boyunca tarama (şerit)
@@ -317,9 +350,12 @@ export function regenHatch(doc, it, ctx = {}) {
   if (a.p) {
     const pe = byUid.get(a.p);
     if (!pe) return lost('yol silindi');
-    const paths = stripPaths(pe.e, a.w, a.j);
+    // a.m: şerit aynalandı. Çizgi/polyline/spline köşe sırasını korur → sol ile sağ yer değiştirir; daire, yay ve elips yine saat yönünün tersine döner
+    const j = a.m && !['CIRCLE', 'ARC', 'ELLIPSE'].includes(pe.e.type) ? (a.j === 'L' ? 'R' : 'L') : a.j;
+    const paths = stripPaths(pe.e, a.w, j);
     if (!paths?.length) return lost(t('şerit kurulamadı'));
     after.boundaryPaths = paths;
+    if (a.m) { after._hassoc = { ...a, j }; delete after._hassoc.m; }
   } else {
     const paths = [];
     for (const u of a.o || []) {

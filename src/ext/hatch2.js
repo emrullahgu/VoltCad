@@ -19,7 +19,7 @@ import {
 } from '../hatchpat.js';
 import {
   boundaryPathOf, isClosedBoundary, ringPath, pathRings, stripPaths, findRegionAt, makeAssoc, regenHatch, assocBeforeCommit, assocAfterCommit,
-  ASSOC_XKEYS, assocXdataPart, assocXdataSet, dropAssoc, pathPline,
+  ASSOC_XKEYS, assocXdataPart, assocXdataSet, dropAssoc, pathPline, dropPickedTwice,
 } from '../hatchassoc.js';
 import { LIBRARY_PATTERNS, LIBRARY_PAT, lintPat, patternDesc } from '../hatchlib.js';
 import { adoptSources, deriveAssoc, hatchSourceFinalizer } from '../hatchsource.js';
@@ -183,7 +183,7 @@ export function buildHatches(ed, { ids = [], rings = [], res, keep = false }) { 
   const doc = ed.doc;
   const S = normalizeRes(res);
   const gapTol = getSysvar('HPGAPTOL', 0) || 0;
-  const objs = [];
+  let objs = [];
   for (const id of ids) { const e = doc.items.get(id)?.e; const bp = e && boundaryPathOf(e); if (bp) objs.push({ id, path: bp }); }
   const regions = rings.map((r) => {
     let islands = [], texts = r.texts || null;
@@ -198,6 +198,7 @@ export function buildHatches(ed, { ids = [], rings = [], res, keep = false }) { 
     }
     return { seed: r.seed || null, outer: r, islands, texts: islands.length ? texts : null };
   });
+  objs = dropPickedTwice(objs, regions.flatMap((r) => [r.outer, ...r.islands]));
   const groups = S.separate ? separateUnits(objs, regions, +S.style || 0) : [{ objs, regs: regions }];
   const out = [];
   for (const g of groups) {

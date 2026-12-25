@@ -755,6 +755,11 @@ export function transformEntity(e, m, opts) {
       }
       if (e._hatchOrigin) tp(e._hatchOrigin, mm); // desen orijini de taramayla taşınır
       if (e.patternScale) e.patternScale *= sc;
+      if (e._hassoc?.p) { // yol şeridi: genişlik de ölçeklenir, aynada yan değişir (m: src/hatchassoc.js regenHatch)
+        const a = e._hassoc = { ...e._hassoc };
+        if (Math.abs(sc - 1) > 1e-12) a.w *= sc;
+        if (mir && (a.j === 'L' || a.j === 'R')) { if (a.m) delete a.m; else a.m = 1; }
+      }
       for (const p of e.seedPoints || []) tp(p, mm);
       break;
     }

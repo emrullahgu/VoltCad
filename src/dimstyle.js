@@ -376,6 +376,22 @@ export function applyCurrentChanges(doc, ids, o = {}) {
   }
   return out;
 }
+/** Gösterilen metni belirleyen özellikler → stil değişkeni */
+const VALUE_PROPS = { _lfac: 'DIMLFAC', _prec: 'DIMDEC', _aprec: 'DIMADEC', _dsep: 'DIMDSEP', _suffix: 'DIMPOST' };
+const sameVal = (a, b) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b)) : a === b);
+/**
+ * Ölçünün üstünde duran ama stilinden de _dovr'undan da gelmeyen değerler (eski dosya, stil güncellenmeden değişmiş) → geçersiz
+ * kılmalar. Yoksa yazı yüksekliği gibi ilgisiz bir değişiklik ölçülen değeri sessizce değiştirirdi.
+ */
+function strayValues(e, st, o) {
+  const p = propsFromStyle({ ...st, ...normalizeOverrides(e._dovr) }, o), out = {};
+  for (const [k, v] of Object.entries(VALUE_PROPS)) {
+    if (e[k] === undefined || sameVal(e[k], p[k])) continue;
+    if (k === '_lfac' && e._dassoc?.r?.some((r) => r?.f != null)) continue; // pencere oranı: src/layout/transdim.js kendisi uygular
+    out[v] = k === '_suffix' ? postOf(e[k]) : e[k];
+  }
+  return out;
+}
 /** Seçili ölçülerde geçersiz kılma (DIMOVERRIDE): vars = {DIMTXT: 5} ya da clear → değişiklikler */
 export function overrideDimsChanges(doc, ids, vars, { clear = false, ...o } = {}) {
   const tbl = styleTable(doc), out = [];
@@ -383,7 +399,7 @@ export function overrideDimsChanges(doc, ids, vars, { clear = false, ...o } = {}
     const e0 = doc.items.get(id)?.e, e = styled(doc, e0);
     if (!e) continue;
     const base = tbl[findName(tbl, e.styleName)] || styleFromDim(e, e.styleName || STANDARD);
-    const ovr = clear ? {} : { ...(e._dovr || {}), ...normalizeOverrides(vars) };
+    const ovr = clear ? {} : { ...(e._dovr || {}), ...strayValues(e, base, o), ...normalizeOverrides(vars) };
     const x = applyStyleToDim(clone(e), base, ovr, o);
     if (!tbl[findName(tbl, e.styleName)]) x.styleName = e.styleName; // tabloda olmayan (eski) stil adı korunur
     out.push({ id, before: clone(e0), after: x });

@@ -1,0 +1,6 @@
+{
+  "Eksenin iki yanındaki parçalar dönerken çakışıyor, ortak hacim iki kez sayılırdı (bölgeyi eksenin tek tarafında bırakın)": "Die Teile beiderseits der Achse überlappen sich beim Rotieren, das gemeinsame Volumen würde doppelt gezählt (die Region auf einer Seite der Achse belassen)",
+  "Baz noktası dizinin merkezinde ve öğeler döndürülmüyor: kopyalar üst üste binerdi. Başka bir baz noktası seçin ya da öğeleri döndürün": "Der Basispunkt liegt im Zentrum der Anordnung und die Elemente werden nicht gedreht: Die Kopien würden übereinanderliegen. Wählen Sie einen anderen Basispunkt oder drehen Sie die Elemente",
+  "Yalnız tek taramanın sınırı değiştirilebilir — değişecek taramayı tıklayın": "Es kann nur die Umgrenzung einer einzigen Schraffur geändert werden — klicken Sie auf die zu ändernde Schraffur",
+  "Kilitli hücreler değişmedi": "Gesperrte Zellen wurden nicht geändert"
+}

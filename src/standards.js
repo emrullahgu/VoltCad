@@ -683,6 +683,8 @@ export function fixProblems(doc, std, items) {
       if (d.DIMDEC !== undefined) set._prec = d.DIMDEC;
       if (d.DIMADEC !== undefined) set._aprec = d.DIMADEC;
       if (d.DIMLFAC !== undefined) set._lfac = d.DIMLFAC;
+      const ovr = Object.fromEntries(['DIMDEC', 'DIMADEC', 'DIMLFAC'].filter((k) => d[k] !== undefined).map((k) => [k, d[k]]));
+      if (Object.keys(ovr).length) set._dovr = ovr; // değer ölçüye özgüdür: stil yeniden uygulanınca geri dönmesin
       for (const id of p.ids || []) nativeEdits.set(id, { ...(nativeEdits.get(id) || {}), ...set });
       fixed.push(p);
     }
@@ -715,7 +717,7 @@ export function fixProblems(doc, std, items) {
       after = clone(e);
       if (o) applyTo(after, o);
       ao.forEach((x, i) => { if (x) applyTo(after.attribs[i], x); });
-      if (ne) Object.assign(after, ne);
+      if (ne) Object.assign(after, ne, ne._dovr ? { _dovr: { ...(e._dovr || {}), ...ne._dovr } } : {});
       if (JSON.stringify(after) !== JSON.stringify(e)) changes.push({ id, before: clone(e), after });
     }
   }

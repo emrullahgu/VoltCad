@@ -1,0 +1,6 @@
+{
+  "Eksenin iki yanındaki parçalar dönerken çakışıyor, ortak hacim iki kez sayılırdı (bölgeyi eksenin tek tarafında bırakın)": "축 양쪽의 부분이 회전할 때 겹쳐 공통 체적이 두 번 계산됩니다(영역을 축의 한쪽에만 두십시오)",
+  "Baz noktası dizinin merkezinde ve öğeler döndürülmüyor: kopyalar üst üste binerdi. Başka bir baz noktası seçin ya da öğeleri döndürün": "기준점이 배열 중심에 있고 항목이 회전되지 않아 사본이 서로 겹칩니다. 다른 기준점을 선택하거나 항목을 회전하십시오",
+  "Yalnız tek taramanın sınırı değiştirilebilir — değişecek taramayı tıklayın": "한 번에 하나의 해치 경계만 변경할 수 있습니다 — 변경할 해치를 클릭하십시오",
+  "Kilitli hücreler değişmedi": "잠긴 셀은 변경되지 않았습니다"
+}
