@@ -489,3 +489,17 @@ test('GEOMWORKER=2 bekleme süresi dolunca zorlamalı "dur": işçi akışı ark
   const other = await viaStream(db, { id: 402, partEnts: 200, wait: true }, (k) => { if (k === 1) stopGeometry(999, true); });
   assert.equal(other.at(-1).to, db.entities.length);
 });
+
+test('GEOMWORKER: boş değer 0 (kapalı) sayılmaz, eski ayar korunur', async () => {
+  await import('../src/ext/perfworker.js');
+  const { setSysvar, getSysvar } = await import('../src/ext-api.js');
+  const was = getSysvar('GEOMWORKER');
+  try {
+    setSysvar('GEOMWORKER', 2);
+    for (const v of ['', '  ', null, undefined]) {
+      assert.throws(() => setSysvar('GEOMWORKER', v), /GEOMWORKER/, JSON.stringify(v));
+      assert.equal(getSysvar('GEOMWORKER'), 2);
+    }
+    assert.equal(setSysvar('GEOMWORKER', '0'), 0); // açıkça yazılan 0 geçerlidir
+  } finally { setSysvar('GEOMWORKER', was); }
+});

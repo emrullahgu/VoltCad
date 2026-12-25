@@ -7,7 +7,7 @@ import { t, tn } from '../i18n.js';
 
 const PREF_KEY = 'voltcad.geomworker';
 const norm = (v) => {
-  const n = Number(String(v ?? '').trim().replace(',', '.'));
+  const s = String(v ?? '').trim(), n = s === '' ? NaN : Number(s.replace(',', '.')); // boş yanıt 0 (kapalı) değildir
   if (!Number.isInteger(n) || n < 0 || n > 2) throw new Error(t('GEOMWORKER 0, 1 ya da 2 olmalıdır (0: kapalı, 1: uyarlamalı, 2: tüm model işçide)'));
   return n;
 };

@@ -293,7 +293,7 @@ export class Renderer {
   *selectionGen(ctx, v, chunk = 4000) {
     let dl = yield;
     const { cx, cy, s, W, H } = v, X = (x) => (x - cx) * s + W / 2, Y = (y) => H / 2 - (y - cy) * s;
-    const doc = this.layout ? this.layout.paperDoc : this.doc, annoView = annoViewOf(doc);
+    const doc = this.layout ? this.layout.paperDoc : this.doc, annoView = annoViewOf(doc), dMode = displayModes(doc);
     const vx0 = -W / 2 / s + cx, vx1 = W / 2 / s + cx, vy0 = -H / 2 / s + cy, vy1 = H / 2 / s + cy;
     const pdz = +doc.header?.PDSIZE || 0;
     const addPl = plAdder(X, Y, +doc.header?.PDMODE || 0, (pdz > 0 ? pdz * s : ((pdz < 0 ? -pdz : 5) / 100) * (this.H || 600)) / 2);
@@ -306,16 +306,16 @@ export class Renderer {
     for (const id of [...this.selection]) {
       if ((++k & 127) === 0 && performance.now() >= dl) dl = yield;
       let it = doc.items.get(id);
-      if (!it || !(it.bbox || it.inf)) continue;
+      if (!it || !(it.bbox || it.inf) || doc._isoHidden?.has(id)) continue;
       if (annoView && it.e._anno) { const v = annoView(it); if (!v || !(v.bbox || it.inf)) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox, inf: it.inf }; }
       const b = it.bbox || NO_BOX;
       const out = b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1;
       if (out && !it.inf) continue;
       const px = Math.max(b[2] - b[0], b[3] - b[1]) * s;
-      for (let p of it.prims) {
+      for (let p of dMode ? displayPrims(it.prims, dMode, it.e.type) : it.prims) {
         const inf = p.infinite;
         if ((out && !inf) || !this.doc.primVisible(p)) continue;
-        if (inf && !(p = clipInf(p, [vx0, vy0, vx1, vy1]))) continue;
+        if (inf && !(p = this.clipInfinite(p, s, 1, [vx0, vy0, vx1, vy1]))) continue;
         if (p.t === 'pl') {
           if ((px < 0.6 && !p.point && !inf) || (p.curve && p.closed && px < 4)) continue;
           addPl(path, p); n++;

@@ -134,3 +134,19 @@ test('resim/maske öncesi basımda ara verilirken başka çizim (dışa aktarım
   while (!g.next(0).done) r.drawTo(other, 64, 40, r.view, { noSelection: true }); // her arada soldurmasız dışa aktarım
   assert.equal(diff(px(c), ref), 0);
 });
+
+test('seçim çizgisi büyük çizimde de tek geçişli çizimle aynı: QTEXTMODE, FILLMODE, gizlenmiş nesne, kesikli XLINE', { skip }, () => {
+  const { r, d, ids } = make();
+  const text = ids[37], solid = ids[211], line = ids[1];
+  const check = (what, sel) => {
+    r.selection.clear(); for (const id of sel) r.selection.add(id);
+    r.request(); done(r);
+    assert.equal(diff(px(r.canvas), reference(r)), 0, what);
+  };
+  d.header.QTEXTMODE = 1; check('QTEXTMODE: yazı kutusu', [text]);
+  d.header.QTEXTMODE = 0; d.header.FILLMODE = 0; check('FILLMODE 0: dolgu kenarı', [solid]);
+  d.header.FILLMODE = 1; d._isoHidden = new Set([line]); check('HIDEOBJECTS: gizli nesne', [line, ids[2]]);
+  d._isoHidden = null;
+  const [x] = d.addEntities('x', [{ type: 'XLINE', layer: 'B', firstPoint: { x: 700, y: 900, z: 0 }, unitDirection: { x: 0.8, y: 0.6, z: 0 } }]);
+  assert.ok(d.items.get(x).inf); check('XLINE', [x]);
+});

@@ -30,7 +30,8 @@ export async function bootApp({ W = 1600, H = 900 } = {}) {
       const r = next(url, ctx);
       if (!url.startsWith('file:') || !/\/src\/.*\.js$/.test(url) || r.source == null) return r;
       const s = typeof r.source === 'string' ? r.source : Buffer.from(r.source).toString('utf8');
-      return s.includes('import.meta.glob(') ? { ...r, source: expandGlob(s, path.dirname(fileURLToPath(url))) } : r;
+      if (!/import\.meta\.(glob\(|env)/.test(s)) return r;
+      return { ...r, source: expandGlob(s, path.dirname(fileURLToPath(url))).replace(/import\.meta\.env/g, '({})') }; // Vite'ın env nesnesi Node'da yoktur
     },
   });
   const { installDom, El } = await import('../../tests/_dom.js');
