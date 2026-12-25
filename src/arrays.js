@@ -40,6 +40,13 @@ export function rectParams({ rows = 1, cols = 1, rowSpacing = 0, colSpacing = 0,
   return { rows: R, cols: C, rowSpacing: rs, colSpacing: cs, angle: a };
 }
 
+/** Döndürülmeyen polar dizide nesnenin baz noktası (AutoCAD): merkez, ilk köşe / başlangıç, ekleme noktası; bilinmeyen türde null */
+export function refPoint(e) {
+  const p = e?.center || (e?.type === 'TEXT' && (e.halign || e.valign) && ![3, 5].includes(e.halign) ? e.endPoint : null) || e?.insertionPoint || e?.startPoint || e?.vertices?.[0] || e?.firstPoint || e?.fitPoints?.[0] || e?.controlPoints?.[0];
+  const ocs = ['CIRCLE', 'ARC', 'INSERT', 'TEXT', 'LWPOLYLINE'].includes(e?.type) && e.extrusionDirection?.z < -0.5;
+  return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? [ocs ? -p.x : p.x, p.y] : null;
+}
+
 /** (r, c) öğesinin (0,0) öğesine göre kayması: R(açı)·(c·sütunAralığı, r·satırAralığı) */
 export function rectOffset(p, r, c) {
   const x = c * p.colSpacing, y = r * p.rowSpacing, ca = Math.cos(p.angle || 0), sa = Math.sin(p.angle || 0);

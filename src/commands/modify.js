@@ -13,6 +13,7 @@ import { freshIdentity } from '../dxfident.js';
 import { transform3Command } from '../xform3d.js';
 import { translate3 } from '../kernel3d/solids.js';
 import { breakEntity } from '../modify.js';
+import { MAX_ARRAY_ENTITIES } from '../arrays.js';
 import { alignMatrix } from '../modify2.js';
 import { dist, breakAt, breakCurve, joinSmart, joinGroups, lengthOf, lengthenArcAngle } from '../cmdgeom.js';
 import { lengthenCurve, lengthenTo, curveLength } from '../editgeom.js'; // Ü3.4
@@ -111,6 +112,7 @@ export function transformTool(ed, copy) {
   function array() {
     prompt(ed, tl, t('Dizideki öğe sayısını girin'), { title: name, inputKind: 'int', onValue: (n) => {
       if (!(n >= 2 && n <= 32767)) { msg(ed, t('Öğe sayısı en az 2 olmalı'), true); return true; }
+      if (n * ids.length > MAX_ARRAY_ENTITIES) { msg(ed, t('Dizi çok büyük'), true); return true; } // kurulmadan denetlenir
       const place = (fit) => { tl.arr = { n, fit }; prompt(ed, tl, t('İkinci noktayı belirtin'), { title: name, keywords: fit ? [] : [KW.fitS], onKeyword: () => place(true), onPoint: (p) => { const m = mats(p); tl.arr = null; apply(m); } }); };
       place(false); return true;
     } });

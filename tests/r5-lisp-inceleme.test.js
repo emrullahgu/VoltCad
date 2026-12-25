@@ -103,11 +103,11 @@ test('betik: yazı isteminde satırın kalanı boşluklarıyla tek yanıttır', 
 test('ilişkili tarama kümesi: sınır taşınınca tarama izler, geri alma ve yeniden açma sonrası da', async () => {
   const w = world(); await w.ev(`(progn (command "_.PLINE" '(0 0) '(50 0) '(50 50) '(0 50) "_C") (setq p (entlast)) (command "_.-HATCH" "_P" "ANSI31" 1 0 "_S" p "" ""))`);
   await import('../src/ext/hatch2.js').catch(() => {});
-  const x = () => w.doc.items.get(w.doc.order.at(-1)).bbox[0];
+  const x = () => [...w.doc.items.values()].find((it) => it.e.type === 'HATCH').bbox[0]; // tarama sınırın arkasındadır (HPDRAWORDER 3)
   const mv = () => w.ev(`(command "_.MOVE" p "" '(0 0) '(100 0))`);
   await mv(); assert.equal(x(), 100); await w.ev('(command "_.U")'); assert.equal(x(), 0); await mv(); assert.equal(x(), 100);
   await w.ev('(progn (command "_.ERASE" (entlast) "") (command "_.U"))'); await mv(); assert.equal(x(), 200, 'silinip geri gelen tarama');
-  w.doc.loadNative(JSON.parse(JSON.stringify(w.doc.toNative())), 'x'); await w.ev('(setq p (entnext))'); await mv(); assert.equal(x(), 300, 'yeniden açılan çizim');
+  w.doc.loadNative(JSON.parse(JSON.stringify(w.doc.toNative())), 'x'); await w.ev(`(setq p (ssname (ssget "X" '((0 . "LWPOLYLINE"))) 0))`); await mv(); assert.equal(x(), 300, 'yeniden açılan çizim');
 });
 
 test('20.000 nesneli çizimde nesne başına entmod çizim boyuyla büyümez', async () => {

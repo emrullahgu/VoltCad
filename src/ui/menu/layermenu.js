@@ -29,13 +29,13 @@ export function layerMenu(ed, name, { review = false } = {}) {
   return [
     { ...cmd(t('Geçerli yap'), 'Set', name), disabled: bad || cur || !!L.frozen },
     '-',
-    L.off ? cmd(t('Aç'), 'ON', name) : cmd(t('Kapat'), 'OFF', name),
+    L.off ? cmd(t('Aç'), 'ON', name) : cmd(t('Kapat'), 'OFF', name, ...(cur ? ['Yes'] : [])), // geçerli katmanda -LAYER onay ister
     { ...(L.frozen ? cmd(t('Çöz'), 'Thaw', name) : cmd(t('Dondur'), 'Freeze', name)), ...(cur && !L.frozen ? { disabled: true } : {}) },
     L.locked ? cmd(t('Kilidi aç'), 'Unlock', name) : cmd(t('Kilitle'), 'LOck', name),
     '-',
     { label: t('Katmandaki nesneleri seç'), disabled: !!ed.ptTool || !!SO.methodOf(ed), run: () => { const a = ids(); if (a.length) SO.applyIds(ed, a); else ed.app.message(t('Bu katmanda seçilebilir nesne yok')); } },
     // geçerli katman kapalı kalırsa yeni çizilen nesne görünmez: gösterilen katman geçerli yapılır
-    cmd(t('Yalnız bu katmanı göster'), 'Thaw', name, 'Set', name, 'OFF', '*', 'ON', name),
+    cmd(t('Yalnız bu katmanı göster'), 'Thaw', name, 'ON', name, 'Set', name, 'OFF', '*', 'No'), // No: geçerli katman açık kalır
     { label: t('Bütün katmanları aç'), disabled: review, run: () => layerCommand(ed, 'ON', '*') },
   ];
 }

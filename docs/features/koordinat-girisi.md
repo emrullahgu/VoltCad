@@ -35,6 +35,9 @@ Nesne isteyen istemlerde (YUVARLA, ÖTELE, KIRP …) sürekli yakalama ve ızgar
 ## Betik ve LISP
 
 - LINE `U`, PLINE yay, CIRCLE `3P`/`2P`/`TTR`, ARC, RECTANG, POLYGON, ROTATE/SCALE `C` ve `R`, DIMLINEAR ve DIMALIGNED seçenekleri betikte de yazılan komutla aynı sonucu verir. Düz kullanım hızlı yoldan çizilir.
+- COPY betikte de Dizi (`A`, ardından Sığdır `F`), Mod ve Geri al seçeneklerini alır; baz noktası isteminde Enter Yer değiştirme'dir. PLINE yayında Açı, Merkez ve Yarıçap kullanılabilir.
+- ZOOM çarpanı (`2`, `2X`, `1/50XP`) ekranda ve betikte aynı anlamdadır: X soneki yoksa tam görünüme göredir.
+- -HATCH betikte de HPDRAWORDER, HPISLANDDETECTION ve HPANG (derece) değişkenlerini kullanır.
 - INSERT, dönme açısından sonra öznitelik değerlerini blok tanımındaki sırayla okur. `""` ya da eksik değer varsayılanı bırakır. Sabit ve önceden ayarlı öznitelikler sorulmaz; `ATTREQ` 0 iken hiçbiri sorulmaz.
 
 ## Sınırlar

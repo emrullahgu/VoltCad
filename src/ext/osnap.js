@@ -246,7 +246,7 @@ function onToolPoint(ed, tt, op, p, e) {
     const ov = st.ov;
     setOv(ed, null);
     if (picked && ov !== 'none' && snap?.k !== ov) {
-      ed.app.message(t('{v} noktası bulunamadı — geçersiz nokta', { v: S.SNAP_NAMES[ov] }), true);
+      ed.app.message(t('Yakalama noktası bulunamadı ({v}) — geçersiz nokta', { v: S.SNAP_NAMES[ov] }), true);
       ed.app.prompt(st.chain ? chainPrompt(tt) : tt.prompt);
       return undefined;
     }

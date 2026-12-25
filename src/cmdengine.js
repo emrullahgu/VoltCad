@@ -261,8 +261,9 @@ export class CommandEngine {
       if (typeof tk === 'bigint' || typeof tk === 'number') { if (num) return scale ? { scale: String(tk) } : { n: angle ? this.angleNum(tk, angle) : Number(tk) }; throw new LispError(t('nokta bekleniyordu: {tok}', { tok: String(tk) })); }
       if (typeof tk !== 'string') { if (tk instanceof Ename || tk instanceof PickSet || tk?.name === undefined) throw new LispError(t('nokta bekleniyordu: {tok}', { tok: show(tk) })); tk = String(tk.name); }
       const u = this.opt(tk);
-      for (const k of kws) { const full = k.toUpperCase(), ab = k.replace(/[^A-ZÇĞİÖŞÜ0-9]/g, ''); if (u === ab || u === full || (!exact && u.length > ab.length && full.startsWith(u))) return { kw: k }; }
-      if (scale && /^\d*\.?\d+(x|xp)?$/i.test(u)) return { scale: u };
+      const kab = (k) => k.replace(/[^A-ZÇĞİÖŞÜ0-9]/g, ''), kw = kws.find((k) => u === kab(k) || u === k.toUpperCase()) ?? (exact ? undefined : kws.find((k) => u.length > kab(k).length && k.toUpperCase().startsWith(u))); // tam kısaltma önce: DR = DRaw order, draW boundary değil
+      if (kw !== undefined) return { kw };
+      if (scale && /^(\d*\.?\d+|\d+\/\d+)(x|xp)?$/i.test(u)) return { scale: u };
       if (num && !/[,<@]/.test(tk)) { const v = angle ? this.angleNum(tk, angle) : this.lengthNum(tk); if (!Number.isNaN(v)) return { n: v }; }
       const m = /^[_.]*[A-Za-zÇĞİÖŞÜçğıöşü]/.test(tk) ? parseModeList(tk) : null;
       if (m != null) { snap = m; continue; }

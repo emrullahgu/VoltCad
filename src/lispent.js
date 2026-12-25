@@ -461,17 +461,24 @@ export function installEntityFns(ip) {
   d('ENTGET', ([en, a]) => getList(en, a == null ? null : asList(a).map(str)));
   d('ENTLAST', () => { let best = null; for (const id of doc().items.keys()) if (best == null || id > best) best = id; return best == null ? null : new Ename(best); });
   // sıradaki nesne: dizin önbelleği (uzun entnext döngüsü karesel olmasın)
-  let idx = { order: null, map: new Map() };
-  const posOf = (id) => {
-    const o = doc().order; let k = idx.order === o ? idx.map.get(id) : undefined;
-    if (k === undefined || o[k] !== id) { idx = { order: o, map: new Map(o.map((x, j) => [x, j])) }; k = idx.map.get(id); }
-    return k ?? -1;
+  // Sıra oluşturulma sırasıdır (kimlik), çizim sırası değil: DRAWORDER ya da sınırın arkasına konan tarama (HPDRAWORDER)
+  // yeni nesneyi entlast'tan başlayan döngünün dışında bırakmaz (AutoCAD: veritabanı sırası)
+  let idx = { order: null, ids: [], map: new Map() };
+  const index = (force = false) => {
+    const o = doc().order;
+    if (force || idx.order !== o || idx.len !== o.length || idx.last !== o.at(-1)) { const ids = [...o].sort((a, b) => a - b); idx = { order: o, len: o.length, last: o.at(-1), ids, map: new Map(ids.map((x, j) => [x, j])) }; }
+    return idx;
+  };
+  const nextId = (id) => {
+    const at = (x) => { const k = x.map.get(id); return k === undefined ? undefined : x.ids[k + 1]; };
+    const n = at(index());
+    return n !== undefined && doc().items.has(n) ? n : at(index(true)); // sona gelindi ya da kayıt silinmiş: dizin tazelenir
   };
   d('ENTNEXT', ([en]) => {
     const o = doc().order;
-    if (en == null) return o.length ? new Ename(o[0]) : null;
+    if (en == null) { if (!o.length) return null; const f = index().ids[0]; return new Ename(doc().items.has(f) ? f : index(true).ids[0]); }
     const r = resolve(en); if (!r) return null;
-    const after = (id) => { const k = posOf(id); return k >= 0 && k + 1 < o.length ? new Ename(o[k + 1]) : null; };
+    const after = (id) => { const n = nextId(id); return n === undefined ? null : new Ename(n); };
     switch (r.kind) {
       case 'item':
         if (r.e.type === 'INSERT' && r.e.attribs?.length) return new Ename(`A|${r.id}|0`);

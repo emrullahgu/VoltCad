@@ -10,12 +10,16 @@ import { offsetEntities, entityDistance } from './offset2d.js';
 import { explodeEntity } from './modify.js';
 import { donut } from './modify2.js';
 import { matchProps, defaultMatchSettings } from './matchprop.js';
-import { reorderIds, mergeOrder, sameOrder } from './draworder.js';
+import { reorderIds, mergeOrder, sameOrder, hatchInsertIndex } from './draworder.js';
+import { assocUids } from './hatchrefs.js';
+import { SYSVARS } from './sysvars.js';
+import { applyValues } from './props/chprop.js';
+import { parseTrans } from './props/common.js';
 import { hatchFields, findPattern } from './hatchpat.js';
 import { boundaryPathOf, findRegionAt, ringPath, builderRing } from './hatchassoc.js';
 import { pickRegion } from './gaptol.js';
 import { regionPolylines } from './boundtools.js';
-import { rectParams, createRectArray } from './arrays.js';
+import { rectParams, createRectArray, refPoint } from './arrays.js';
 import { purgePreview, purgeApply } from './block/purge.js';
 import { createGroup, removeGroups, renameGroup, groupsOf, gkey, ungroupIds } from './groups.js';
 import { renameLayer, layerRenamable } from './laytools.js';
@@ -188,7 +192,8 @@ async function matchprop(eng) {
 
 // ------------------------------------------------------------------ çizim
 async function donutCmd(eng) {
-  const din = await eng.val(t('İç çap: '), { def: eng.getVar('DONUTID') }), dout = await eng.val(t('Dış çap: '), { def: eng.getVar('DONUTOD') });
+  let din = await eng.val(t('İç çap: '), { def: eng.getVar('DONUTID') }), dout = await eng.val(t('Dış çap: '), { def: eng.getVar('DONUTOD') });
+  if (dout > 0 && dout < din) [din, dout] = [dout, din]; // AutoCAD: küçük olan iç çaptır (ekrandaki HALKA gibi)
   if (!(din >= 0 && dout > din && Number.isFinite(dout))) throw new LispError(t('Dış çap iç çaptan büyük olmalı'));
   eng.setVar('DONUTID', din); eng.setVar('DONUTOD', dout); // etkileşimli HALKA ile ortak
   for (;;) { if (await eng.scriptEnd()) return; const r = await eng.ask(t('Halka merkezi: ')); if (r.end) return; eng.add(t('Halka'), [donut(r.p[0], r.p[1], din, dout, eng.props())]); }
@@ -264,7 +269,8 @@ async function dimedit(eng) {
 // ------------------------------------------------------------------ TARAMA / SINIR
 const viewOf = (eng) => eng.doc.extents?.(false) || eng.ed.r?.viewRect?.() || null;
 async function hatch(eng) {
-  const D = eng.doc, ed = eng.ed, S = { name: String(eng.getVar('HPNAME') || 'ANSI31').replace(/^\*/, '').toUpperCase(), scale: Number(eng.getVar('HPSCALE')) || 1, angle: (Number(eng.getVar('HPANG')) || 0) / D2R, space: 1, dbl: false, assoc: true, layer: null, color: null, style: 0, origin: null };
+  const angK = SYSVARS.has('HPANG') ? 1 : D2R; // HPANG derecedir (src/ext/hatch2.js); yalnız LISP tablosunda radyan
+  const D = eng.doc, ed = eng.ed, S = { name: String(eng.getVar('HPNAME') || 'ANSI31').replace(/^\*/, '').toUpperCase(), scale: Number(eng.getVar('HPSCALE')) || 1, angle: (Number(eng.getVar('HPANG')) || 0) / angK, space: 1, dbl: false, assoc: Number(eng.getVar('HPASSOC') ?? 1) !== 0, layer: null, color: null, transp: null, order: Number(eng.getVar('HPDRAWORDER') ?? 3), style: Number(eng.getVar('HPISLANDDETECTION') ?? 1), origin: null };
   const ids = [], rings = [], seeds = [];
   const props = async () => {
     const nm = await eng.str(t('Desen adı <{v}>: ', { v: S.name }), { def: S.name }), u = eng.opt(nm);
@@ -278,7 +284,7 @@ async function hatch(eng) {
   const objects = (list) => { for (const id of list) if (boundaryPathOf(D.items.get(id)?.e)) ids.push(id); else eng.say(t('Nesne kapalı bir sınır değil; atlandı.')); };
   for (;;) {
     if ((ids.length || rings.length) && await eng.scriptEnd()) break;
-    const r = await eng.ask(t('İç nokta ya da seçenek: '), { kws: ['Properties', 'Select objects', 'draw Boundary', 'remove Boundaries', 'Advanced', 'DRaw order', 'Origin', 'ANnotative', 'hatch COlor', 'LAyer', 'Transparency', 'Undo'] });
+    const r = await eng.ask(t('İç nokta ya da seçenek: '), { kws: ['Properties', 'Select objects', 'draW boundary', 'remove Boundaries', 'Advanced', 'DRaw order', 'Origin', 'ANnotative', 'hatch COlor', 'LAyer', 'Transparency', 'Undo'] });
     if (r.end) break;
     if (r.p) { const g = findRegionAt(D, r.p[0], r.p[1], { gapTol: Number(eng.getVar('HPGAPTOL')) || 0, nested: true, view: viewOf(eng) }); if (!g) eng.say(t('Kapalı sınır bulunamadı')); else { rings.push(g); seeds.push([r.p[0], r.p[1]]); } continue; }
     if (r.kw === 'Properties') await props();
@@ -287,7 +293,12 @@ async function hatch(eng) {
     else if (r.kw === 'LAyer') { const v = await eng.str(t('Katman: '), { def: '.' }); if (v !== '.') { S.layer = findKey(D.layers, v); if (!S.layer) throw new LispError(t('katman yok: {name}', { name: v })); } }
     else if (r.kw === 'hatch COlor') { const v = await eng.str(t('Renk: '), { def: '.' }), n = Number(v); if (Number.isInteger(n) && n >= 0 && n <= 256) S.color = n; if (await eng.trailing('', /^[_.]*(N|NONE|T)$/i) == null) { /* arka plan rengi istemi yanıtsız */ } }
     else if (r.kw === 'Advanced') { for (;;) { const a = eng.opt(await eng.str(t('Gelişmiş seçenek [Style/Associativity]: '), { def: '' })); if (!a) break; if (/^A/.test(a)) S.assoc = !/^[_.]*(N|H)/i.test(await eng.str(t('İlişkili olsun mu [Y/N]: '), { def: 'Y' })); else if (/^S/.test(a)) { const v = eng.opt(await eng.str(t('Ada algılama [Ignore/Outer/Normal]: '), { def: 'N' })); S.style = /^I/.test(v) ? 2 : /^O/.test(v) ? 1 : 0; } else throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'HATCH', tok: a })); } }
-    else if (r.kw === 'DRaw order' || r.kw === 'Transparency' || r.kw === 'ANnotative') await eng.str('', { def: '' });
+    else if (r.kw === 'DRaw order') {
+      const v = eng.opt(await eng.str(t('Çizim sırasını girin'), { def: '' })), k = v && [['N', 'DO NOT ASSIGN'], ['B', 'SEND TO BACK'], ['F', 'BRING TO FRONT'], ['H', 'SEND BEHIND BOUNDARY'], ['D', 'BRING IN FRONT OF BOUNDARY']].findIndex(([a, full]) => v === a || v === full);
+      if (k === -1) throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'HATCH', tok: v }));
+      if (v) { S.order = k; eng.setVar('HPDRAWORDER', k); }
+    } else if (r.kw === 'Transparency') { const v = await eng.str(t('Saydamlık: '), { def: '.' }); if (v !== '.' && (S.transp = parseTrans(v)) == null) throw new LispError(t('CHPROP: geçersiz değer "{v}"', { v })); }
+    else if (r.kw === 'ANnotative') { if (YES.test(await eng.str('', { def: 'N' }))) throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'HATCH', tok: r.kw })); }
     else throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'HATCH', tok: r.kw }));
   }
   if (!ids.length && !rings.length) { eng.say(t('Taranacak sınır seçilmedi.')); return; }
@@ -296,8 +307,11 @@ async function hatch(eng) {
   const paths = [...ids.map((id) => boundaryPathOf(D.items.get(id).e)), ...rings.flatMap((g) => [ringPath(g.outer), ...(S.style === 2 ? [] : g.islands.map(ringPath))])];
   const made = EXT.hatchBuilder?.(ed, { paths, ids, rings: rings.map((g, k) => builderRing(g, seeds[k])), res }) || [{ ...eng.props(), ...hatchFields({ paths, kind, pattern: res.patternObj, scale, angle: S.angle, double: S.dbl, style: S.style, origin: S.origin }) }];
   for (const e of made) { if (S.layer) e.layer = S.layer; if (S.color != null) { e.colorIndex = S.color; delete e.color; } }
-  const added = eng.add(t('Tarama {pattern}', { pattern: S.name }), made);
-  if (kind === 'pattern') { eng.setVar('HPNAME', S.name); eng.setVar('HPSCALE', S.scale); eng.setVar('HPANG', S.angle * D2R); }
+  // HPDRAWORDER: ekrandaki -HATCH gibi (varsayılan 3: sınırın arkasına)
+  const uids = new Set(made.flatMap((e) => assocUids(e._hassoc))), at = hatchInsertIndex(D.order, [...ids, ...D.order.filter((id) => uids.has(D.items.get(id)?.e?.uid))], S.order), added = made.map(() => newId());
+  D.commit(t('Tarama {pattern}', { pattern: S.name }), made.map((after, k) => ({ id: added[k], before: null, after, ...(at >= 0 ? { index: at + k } : {}) })));
+  if (S.transp != null) applyValues(D, added, { transp: S.transp });
+  if (kind === 'pattern') { eng.setVar('HPNAME', S.name); eng.setVar('HPSCALE', S.scale); eng.setVar('HPANG', S.angle * angK); }
   return added;
 }
 const patOf = (name) => { try { return EXT.hatchLookup?.(name) || findPattern(name, LIBRARY_PATTERNS); } catch { return null; } };
@@ -322,9 +336,10 @@ async function boundary(eng) {
 // ------------------------------------------------------------------ DİZİ
 async function array(eng) {
   const D = eng.doc, ids = await eng.selection(); if (!ids.length) return;
+  const whole = (v) => { if (!Number.isInteger(v)) throw new LispError(t('Tam sayı gerekli.')); return v; };
   const k = eng.opt(await eng.str(t('Dizi türü [Rectangular/Polar] <R>: '), { def: 'R' }));
   if (/^R/.test(k)) {
-    const rows = Math.round(await eng.val(t('Satır sayısı <1>: '), { def: 1 })), cols = Math.round(await eng.val(t('Sütun sayısı <1>: '), { def: 1 })); let rs = 0, cs = 0;
+    const rows = whole(await eng.val(t('Satır sayısı <1>: '), { def: 1 })), cols = whole(await eng.val(t('Sütun sayısı <1>: '), { def: 1 })); let rs = 0, cs = 0;
     if (rows > 1) { const r = await eng.ask(t('Satır aralığı ya da birim hücre: '), { num: true }); if (r.p) { const q = await eng.point(r.p); cs = q[0] - r.p[0]; rs = q[1] - r.p[1]; } else rs = r.n || 0; }
     if (cols > 1 && !cs) cs = await eng.val(t('Sütun aralığı: '));
     const P = rectParams({ rows, cols, rowSpacing: rs, colSpacing: cs, angle: (Number(eng.getVar('SNAPANG')) || 0) }); if (P.error) throw new LispError(P.error);
@@ -332,13 +347,13 @@ async function array(eng) {
     return;
   }
   if (!/^P/.test(k)) throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'ARRAY', tok: k }));
-  const r = await eng.ask(t('Dizi merkezi: '), { kws: ['Base'] }), c = r.p || (await eng.point(), await eng.point());
-  const n0 = await eng.str(t('Öğe sayısı: '), { def: '' }), fill = await eng.val(t('Doldurma açısı <360>: '), { def: 360, angle: 'rot' }); let n = Math.round(Number(n0)) || 0, step;
-  if (!n) { step = await eng.val(t('Öğeler arası açı: '), { angle: 'size' }); if (!step) throw new LispError(t('Öğe sayısı ya da öğeler arası açı gerekli')); step = Math.abs(step) * (fill < 0 ? -1 : 1); n = Math.floor(Math.abs(fill) / Math.abs(step) + 1e-9) + (Math.abs(fill) >= 360 ? 0 : 1); } else if (fill === 0) step = await eng.val(t('Öğeler arası açı: '), { angle: 'size' }); else step = Math.abs(fill) >= 360 ? fill / n : fill / Math.max(1, n - 1);
+  const r = await eng.ask(t('Dizi merkezi: '), { kws: ['Base'] }), base = r.kw ? await eng.point() : null, c = r.p || await eng.point();
+  const n0 = await eng.str(t('Öğe sayısı: '), { def: '' }), fill = Math.max(-360, Math.min(360, await eng.val(t('Doldurma açısı <360>: '), { def: 360, angle: 'rot' }))); let n = n0.trim() === '' ? 0 : whole(Number(n0)), step;
+  if (n0.trim() === '') { step = await eng.val(t('Öğeler arası açı: '), { angle: 'size' }); if (!step) throw new LispError(t('Öğe sayısı ya da öğeler arası açı gerekli')); step = Math.abs(step) * (fill < 0 ? -1 : 1); n = Math.floor(Math.abs(fill) / Math.abs(step) + 1e-9) + (Math.abs(fill) >= 360 ? 0 : 1); } else if (fill === 0) step = await eng.val(t('Öğeler arası açı: '), { angle: 'size' }); else step = Math.abs(fill) >= 360 ? fill / n : fill / Math.max(1, n - 1);
   if (!(n >= 2) || n * ids.length > 100000) throw new LispError(t('Dizi 2 ile 100000 arasında öğe içermeli'));
   const turn = !/^[_.]*(N|H)/i.test((await eng.trailing(t('Nesneler döndürülsün mü [Y/N] <Y>: '), YN)) || 'Y'), es = ids.map((id) => D.items.get(id)).filter(Boolean);
-  // döndürülmeyen kümede baz nokta: ilk nesnenin kutusunun ortası
-  const b = midBox(es), at = (m) => mul(translate(c[0], c[1]), mul(m, translate(-c[0], -c[1])));
+  // döndürülmeyen dizide baz nokta: verilen, yoksa son seçilen nesnenin kendi noktası (ekrandaki -ARRAY gibi)
+  const b = base || refPoint(es.at(-1)?.e) || midBox(es), at = (m) => mul(translate(c[0], c[1]), mul(m, translate(-c[0], -c[1])));
   const ch = [];
   for (let i = 1; i < n; i++) {
     let m = at(rotate(i * step * D2R));

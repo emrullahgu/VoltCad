@@ -13,7 +13,8 @@ import { layerExtra, isUnreconciled } from './layeropts.js';
 import { registerCommand, registerAction, registerTool, getHost, getSysvar, registry } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
-import { ACI } from '../colors.js';
+import { ACI, setLayerColor } from '../colors.js';
+import { newNameError } from '../layertable.js';
 import { LW_TABLE } from '../geometry.js';
 import { panClTool } from '../cmdline/zoom.js';
 import { evalCal, calText } from '../cmdline/cal.js';
@@ -171,6 +172,9 @@ export function parseLayerColor(s) {
   return n >= 1 && n <= 255 ? ACI[n] : null;
 }
 
+/** Yazılan rengin ACI numarası (ad ya da sayı); #rrggbb için null */
+function layerAci(s) { const c = parseLayerColor(s), v = String(s).trim(); return /^#/.test(v) ? null : /^\d+$/.test(v) ? +v : ACI.indexOf(c); }
+
 /** -LAYER seçenekleri (AutoCAD sırası; Türkçe kısaltmalar AutoCAD harfleriyle çakışmaz) */
 export const LAYER_KW = [
   { key: '?', tr: '?', id: 'list' },
@@ -205,11 +209,47 @@ export function layerClTool(ed) {
   const refresh = () => { doc().dirty = true; ed.app?.onLayers?.(); H()?.renderLayers?.(); ed.r?.request?.(); };
   let z;
   const names = (pat) => [...doc().layers.keys()].filter(layerMatcher(pat));
+  const fold = (s) => s.toLocaleUpperCase('tr').replace(/İ/g, 'I');
+  /** Yazılan ad → kayıtlı ad (büyük/küçük harf ayrımı yok) */
+  const keyOf = (n) => (doc().layers.has(n) ? n : [...doc().layers.keys()].find((k) => fold(k) === fold(n)) ?? null);
+  /** Katman özelliklerini değiştirir; değişen katmanlar tek geri alma adımıdır */
+  const change = (ls, fn) => {
+    const before = ls.map((L) => ({ ...L })), res = fn(ls), after = ls.map((L) => ({ ...L }));
+    const put = (l) => { ls.forEach((L, i) => { for (const k of Object.keys(L)) if (!(k in l[i])) delete L[k]; Object.assign(L, l[i]); }); refresh(); };
+    if (JSON.stringify(before) !== JSON.stringify(after)) doc().commit(t('Katman'), [], { undo: () => put(before), redo: () => put(after) });
+    return res;
+  };
+  /** Yeni katman (varsa kayıtlı ad); geçersiz adda ileti ve null. cur: geçerli de yapılır. Geri alınca üstünde nesne olan katman kalır */
+  const create = (raw, cur = false) => {
+    const d = doc(), had = keyOf(raw), bad = had == null ? newNameError(d, raw) : cur && d.layers.get(had).frozen ? t('Donmuş katman geçerli yapılamaz.') : null;
+    if (bad) { msg(bad, true); return null; }
+    const n = had ?? raw, prev = ed.currentLayer;
+    if (had == null) {
+      const L = d.addLayer(n);
+      d.commit(t('Yeni katman: {name}', { name: n }), [], {
+        undo: () => { if ([...d.items.values()].some((it) => it.e.layer === n)) return; d.layers.delete(n); if (ed.currentLayer === n) ed.currentLayer = d.layers.has(prev) ? prev : '0'; refresh(); },
+        redo: () => { if (!d.layers.has(n)) d.layers.set(n, L); if (cur) ed.currentLayer = n; refresh(); },
+      });
+    }
+    if (cur) ed.currentLayer = n;
+    return n;
+  };
+  /** Kapat: geçerli katman için onay istenir (AutoCAD, varsayılan Hayır); ötekiler sorulmadan kapanır */
+  const turnOff = (ls) => {
+    const off = (l) => change(l, (x) => x.forEach((L) => { L.off = true; }));
+    const cur = ls.filter((L) => L.name === ed.currentLayer && !L.off); off(ls.filter((L) => !cur.includes(L)));
+    if (!cur.length) return false;
+    prompt(ed, z, t('Geçerli katman "{name}" de kapatılsın mı?', { name: ed.currentLayer }), {
+      title: T, inputKind: 'keyword', or: false, default: 'no', keywords: [{ key: 'Yes', tr: 'Evet', id: 'yes' }, { key: 'No', tr: 'Hayır', id: 'no' }],
+      onKeyword: (id) => { if (id === 'yes') { off(cur); refresh(); msg(t('Geçerli katman kapatıldı.')); } main(); return true; },
+    });
+    return true;
+  };
   /** katman adı kalıbı isteyip fn(katmanlar) uygular, sonra ana isteme döner */
-  const ask = (text, fn, def = ed.currentLayer) => prompt(ed, z, text, {
+  const ask = (text, fn, def = ed.currentLayer, run = (ls) => { change(ls, fn); }) => prompt(ed, z, text, {
     title: T, inputKind: 'string', or: false, spaces: true, default: def,
-    onValue: (s) => { const ls = names(s).map((n) => doc().layers.get(n)); if (!ls.length) msg(t('Eşleşen katman yok: {p}', { p: s }), true); else { fn(ls); refresh(); } main(); return true; },
-    onEnter: () => { const L = doc().layers.get(def); if (L) { fn([L]); refresh(); } main(); return true; },
+    onValue: (s) => { const ls = names(s).map((n) => doc().layers.get(n)); if (!ls.length) msg(t('Eşleşen katman yok: {p}', { p: s }), true); else { const more = run(ls); refresh(); if (more) return true; } main(); return true; },
+    onEnter: () => { const ls = def === '*' ? [...doc().layers.values()] : [doc().layers.get(def)].filter(Boolean); if (ls.length) { const more = run(ls); refresh(); if (more) return true; } main(); return true; },
   });
   const main = () => prompt(ed, z, t('Seçenek girin'), {
     title: T + ' — ' + t('Geçerli katman: "{name}"', { name: ed.currentLayer }), keywords: LAYER_KW, inputKind: 'keyword', or: false,
@@ -224,17 +264,17 @@ export function layerClTool(ed) {
       });
       case 'make': return prompt(ed, z, t('Yeni geçerli katmanın adını girin'), {
         title: T, inputKind: 'string', or: false, spaces: true, default: ed.currentLayer,
-        onValue: (s) => { const n = s.trim(); if (n.includes('|')) { msg(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: n }), true); main(); return true; } if (!doc().layers.has(n)) doc().addLayer(n); ed.currentLayer = n; refresh(); main(); return true; },
+        onValue: (s) => { const n = s.trim(); if (n.includes('|')) { msg(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: n }), true); main(); return true; } create(n, true); refresh(); main(); return true; },
         onEnter: () => { main(); return true; },
       });
       case 'set': return prompt(ed, z, t('Geçerli yapılacak katmanın adını girin'), {
         title: T, inputKind: 'string', or: false, spaces: true, default: ed.currentLayer,
-        onValue: (s) => { const n = s.trim(); if (!doc().layers.has(n)) msg(t('"{name}" katmanı bulunamadı.', { name: n }), true); else { if (doc().layers.get(n).frozen) msg(t('Donmuş katman geçerli yapılamaz.'), true); else if (n.includes('|')) msg(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: n }), true); else { ed.currentLayer = n; refresh(); } } main(); return true; },
+        onValue: (s) => { const n = keyOf(s.trim()) ?? s.trim(); if (!doc().layers.has(n)) msg(t('"{name}" katmanı bulunamadı.', { name: n }), true); else { if (doc().layers.get(n).frozen) msg(t('Donmuş katman geçerli yapılamaz.'), true); else if (n.includes('|')) msg(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: n }), true); else { ed.currentLayer = n; refresh(); } } main(); return true; },
         onEnter: () => { main(); return true; },
       });
       case 'new': return prompt(ed, z, t('Yeni katman adlarını girin (virgülle)'), {
         title: T, inputKind: 'string', or: false, spaces: true,
-        onValue: (s) => { for (const n of s.split(',').map((x) => x.trim()).filter(Boolean)) doc().addLayer(n); refresh(); main(); return true; },
+        onValue: (s) => { for (const n of s.split(',').map((x) => x.trim()).filter(Boolean)) create(n); refresh(); main(); return true; },
         onEnter: () => { main(); return true; },
       });
       case 'rename': return prompt(ed, z, t('Yeniden adlandırılacak katmanı girin'), {
@@ -251,14 +291,14 @@ export function layerClTool(ed) {
         onEnter: () => { main(); return true; },
       });
       case 'on': return ask(t('Açılacak katman adlarını girin'), (ls) => ls.forEach((L) => { L.off = false; }));
-      case 'off': return ask(t('Kapatılacak katman adlarını girin'), (ls) => ls.forEach((L) => { L.off = true; if (L.name === ed.currentLayer) msg(t('Geçerli katman kapatıldı.')); }));
+      case 'off': return ask(t('Kapatılacak katman adlarını girin'), null, ed.currentLayer, turnOff);
       case 'freeze': return ask(t('Dondurulacak katman adlarını girin'), (ls) => ls.forEach((L) => { if (L.name === ed.currentLayer) msg(t('Geçerli katman dondurulamaz.'), true); else L.frozen = true; }));
       case 'thaw': return ask(t('Çözülecek katman adlarını girin'), (ls) => ls.forEach((L) => { L.frozen = false; }));
       case 'lock': return ask(t('Kilitlenecek katman adlarını girin'), (ls) => ls.forEach((L) => { L.locked = true; }));
       case 'unlock': return ask(t('Kilidi açılacak katman adlarını girin'), (ls) => ls.forEach((L) => { L.locked = false; }));
       case 'color': return prompt(ed, z, t('Renk girin (1–255, ad ya da #rrggbb)'), {
         title: T, inputKind: 'string', or: false,
-        onValue: (s) => { const c = parseLayerColor(s); if (!c) { msg(t('Geçersiz renk: {v}', { v: s }), true); return true; } ask(t('Renk {c} uygulanacak katman adlarını girin', { c: s.trim() }), (ls) => ls.forEach((L) => { L.color = c; })); return true; },
+        onValue: (s) => { const c = parseLayerColor(s); if (!c) { msg(t('Geçersiz renk: {v}', { v: s }), true); return true; } ask(t('Renk {c} uygulanacak katman adlarını girin', { c: s.trim() }), (ls) => ls.forEach((L) => setLayerColor(L, c, layerAci(s)))); return true; },
         onEnter: () => { main(); return true; },
       });
       case 'ltype': return prompt(ed, z, t('Çizgi tipi adını girin'), {

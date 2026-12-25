@@ -4,19 +4,13 @@ import { prompt, promptTool } from '../prompt.js';
 import { askObjects, distOpts, clearSel, ucsA } from '../commands/util.js';
 import { solidTool } from '../commands/sketch.js';
 import { unionBox } from '../commands/array.js';
-import { rectParams, createRectArray, createPathArray, MAX_ARRAY_ENTITIES } from '../arrays.js';
+import { rectParams, createRectArray, createPathArray, refPoint, MAX_ARRAY_ENTITIES } from '../arrays.js';
 import { mul, rotate, translate } from '../geometry.js';
 import { savePrevious, lastId } from '../selectobj.js';
 import { newId } from '../editor.js';
 import { t, tn } from '../i18n.js';
 
 // ------------------------------------------------------------------ -ARRAY (ayrı kopyalar)
-/** Döndürülmeyen polar dizide nesnenin baz noktası (AutoCAD): merkez, ilk köşe / başlangıç, ekleme noktası; bilinmeyen türde null */
-function refPoint(e) {
-  const p = e?.center || (e?.type === 'TEXT' && (e.halign || e.valign) && ![3, 5].includes(e.halign) ? e.endPoint : null) || e?.insertionPoint || e?.startPoint || e?.vertices?.[0] || e?.firstPoint || e?.fitPoints?.[0] || e?.controlPoints?.[0];
-  const ocs = ['CIRCLE', 'ARC', 'INSERT', 'TEXT', 'LWPOLYLINE'].includes(e?.type) && e.extrusionDirection?.z < -0.5;
-  return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? [ocs ? -p.x : p.x, p.y] : null;
-}
 registerCommand(['-ARRAY', '-AR', '-DIZI'], 'arraycl');
 registerTool('arraycl', (ed) => {
   const title = t('DİZİ'), doc = ed.doc;
