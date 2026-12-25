@@ -22,7 +22,7 @@ import { flattenLoop, sanitizeSurfDef } from '../light/calcsurf.js';
 import { findBoundary } from '../boundary.js';
 import { linePath } from '../editor.js';
 import { _internal as LC } from './lightcalc.js';
-import { t, tn, tOut, N_, numLocale, parseNum, getOutLang, decimalSep } from '../i18n.js';
+import { t, tn, tOut, N_, numLocale, parseNum, getOutLang, decimalSep, fmtNum } from '../i18n.js';
 
 const LAYER = 'E-AYD-ODA';
 const SURF_LAYER = 'E-AYD-HESAP';
@@ -142,7 +142,7 @@ registerRoomProvider((ctx) => collectRooms(ctx?.doc || getHost()?.doc).map((x) =
 
 // sayı girdisi: i18n parseNum (virgül / nokta ondalık)
 /** Ortak alan formu: fields [{k, label, ph, text?}] → değer nesnesi (çoklu düzenlemede boş = değiştirme) */
-function formDialog({ title, fields, def = {}, multi = false, note = '', extra = null }) {
+function formDialog({ title, fields, def = {}, multi = false, note = '', extra = '' }) {
   const H = getHost(), { h } = H;
   const d = { ...def };
   return H.openDlg((f, resolve, close) => {
@@ -150,7 +150,7 @@ function formDialog({ title, fields, def = {}, multi = false, note = '', extra =
     for (const fd of fields) {
       let el;
       if (fd.opts) el = h('select', { onchange: (e) => { d[fd.k] = e.target.value; } }, ...(multi ? [h('option', { value: '', selected: d[fd.k] == null }, t('(değiştirme)'))] : []), ...Object.entries(fd.opts).map(([v, l]) => h('option', { value: v, selected: String(d[fd.k] ?? '') === v }, l)));
-      else el = h('input', { value: d[fd.k] ?? '', placeholder: multi ? t('değiştirme') : fd.ph || '', oninput: (e) => { d[fd.k] = e.target.value; } });
+      else el = h('input', { value: typeof d[fd.k] === 'number' ? fmtNum(d[fd.k], 6) : d[fd.k] ?? '', placeholder: multi ? t('değiştirme') : fd.ph || '', oninput: (e) => { d[fd.k] = e.target.value; } });
       g.append(h('label', {}, fd.label), el);
     }
     const apply = () => {
@@ -165,7 +165,7 @@ function formDialog({ title, fields, def = {}, multi = false, note = '', extra =
       }
       resolve(o); close();
     };
-    f.append(h('h2', {}, title), g, extra, note ? h('p', { class: 'note' }, note) : '',
+    f.append(h('h2', {}, title), g, extra || '', note ? h('p', { class: 'note' }, note) : '',
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
         h('button', { class: 'btn primary', type: 'button', onclick: apply }, t('Uygula'))));
@@ -177,7 +177,7 @@ function patch(cur, p, sanitize) {
   for (const [k, v] of Object.entries(p)) { if (v === undefined) continue; if (v === null || v === '') delete o[k]; else o[k] = v; }
   return sanitize(o);
 }
-const wrText = (wr) => (wr ? Object.entries(wr).map(([i, r]) => `${+i + 1}=${r}`).join('; ') : '');
+const wrText = (wr) => (wr ? Object.entries(wr).map(([i, r]) => `${+i + 1}=${fmtNum(r)}`).join('; ') : '');
 /** "1=0,3; 3=0,8" → {"0": 0.3, "2": 0.8} */
 export function parseWallRho(tt) {
   const out = {};
@@ -193,21 +193,21 @@ export function parseWallRho(tt) {
 
 const ROOM_FIELDS = [
   { k: 'n', label: t('Ad'), ph: t('ör. Ofis 1'), text: true },
-  { k: 'H', label: t('Net yükseklik H [m] (döşeme → tavan)'), ph: String(ROOM_DEFAULTS.H) },
-  { k: 'wp', label: t('Çalışma düzlemi [m] (döşemeden)'), ph: String(ROOM_DEFAULTS.wp) },
+  { k: 'H', label: t('Net yükseklik H [m] (döşeme → tavan)'), ph: fmtNum(ROOM_DEFAULTS.H) },
+  { k: 'wp', label: t('Çalışma düzlemi [m] (döşemeden)'), ph: fmtNum(ROOM_DEFAULTS.wp) },
   { k: 'zf', label: t('Döşeme kotu [m]'), ph: '0' },
   { k: 'su', label: t('Armatür sarkması [m] (tavandan)'), ph: '0' },
-  { k: 'rc', label: t('ρ tavan'), ph: String(DEFAULT_RHO.ceil) },
-  { k: 'rw', label: t('ρ duvar'), ph: String(DEFAULT_RHO.wall) },
-  { k: 'rf', label: t('ρ döşeme'), ph: String(DEFAULT_RHO.floor) },
+  { k: 'rc', label: t('ρ tavan'), ph: fmtNum(DEFAULT_RHO.ceil) },
+  { k: 'rw', label: t('ρ duvar'), ph: fmtNum(DEFAULT_RHO.wall) },
+  { k: 'rf', label: t('ρ döşeme'), ph: fmtNum(DEFAULT_RHO.floor) },
   { k: 'wr', label: t('Duvar başına ρ (ör. 1=0,3; 3=0,8)'), ph: '', text: true },
-  { k: 'mf', label: t('Bakım faktörü MF (proje kabulü)'), ph: String(ROOM_DEFAULTS.MF) },
+  { k: 'mf', label: t('Bakım faktörü MF (proje kabulü)'), ph: fmtNum(ROOM_DEFAULTS.MF) },
   { k: 'ao', label: t('Kapı / pencere bloklarını açıklık say'), opts: { 1: t('evet (blok adından)'), 0: t('hayır') } },
 ];
 async function roomDialog({ title, def = {}, multi = false }) {
   const d = { ...def, wr: wrText(def.wr), ao: def.ao === 0 ? '0' : multi ? def.ao : '1' };
   for (const k of ['H', 'wp', 'zf', 'su', 'rc', 'rw', 'rf', 'mf']) if (d[k] != null) d[k] = String(d[k]).replace('.', decimalSep());
-  const o = await formDialog({ title, fields: ROOM_FIELDS, def: d, multi, note: t('Oda sınırı E-AYD-ODA katmanında kapalı polyline olarak tutulur (TAŞI / KOPYALA / geri al ile birlikte gider). Duvar numarası sınırın çizim (köşe) sırasıdır: 1. köşe → 2. köşe = 1. duvar (numaralar Oda paletinde listelenir). Boş alanlar varsayılanı kullanır: H {H} m, çalışma düzlemi {wp} m, ρ {ceil}/{wall}/{floor} (proje kabulü).', { H: ROOM_DEFAULTS.H, wp: ROOM_DEFAULTS.wp, ceil: DEFAULT_RHO.ceil, wall: DEFAULT_RHO.wall, floor: DEFAULT_RHO.floor }) });
+  const o = await formDialog({ title, fields: ROOM_FIELDS, def: d, multi, note: t('Oda sınırı E-AYD-ODA katmanında kapalı polyline olarak tutulur (TAŞI / KOPYALA / geri al ile birlikte gider). Duvar numarası sınırın çizim (köşe) sırasıdır: 1. köşe → 2. köşe = 1. duvar (numaralar Oda paletinde listelenir). Boş alanlar varsayılanı kullanır: H {H} m, çalışma düzlemi {wp} m, ρ {ceil}/{wall}/{floor} (proje kabulü).', { H: fmtNum(ROOM_DEFAULTS.H), wp: fmtNum(ROOM_DEFAULTS.wp), ceil: fmtNum(DEFAULT_RHO.ceil), wall: fmtNum(DEFAULT_RHO.wall), floor: fmtNum(DEFAULT_RHO.floor) }) });
   if (!o) return null;
   if (o.wr != null) { try { o.wr = parseWallRho(o.wr); } catch (err) { getHost().toast(err.message, true); return null; } if (!Object.keys(o.wr).length) o.wr = null; }
   if (o.ao != null) o.ao = o.ao === '0' ? 0 : null;
@@ -222,11 +222,11 @@ const OP_FIELDS = [
   { k: 'rho', label: t('Yansıtma ρ (cam / kanat)'), ph: '' },
   { k: 'n', label: t('Ad'), ph: t('ör. P1'), text: true },
 ];
-const opNote = () => t('Açıklık duvarın üstünde (tolerans {v} m) çizilmiş doğru / polyline ya da kapı / pencere bloğudur; en yakın oda duvarına bağlanır. Varsayılanlar (proje kabulü): pencere {sill}–{head} m, τ {tau}; kapı 0–{head2} m.', { v: store().params.tol, sill: OPENING_DEFAULTS.window.sill, head: OPENING_DEFAULTS.window.head, tau: OPENING_DEFAULTS.window.tau, head2: OPENING_DEFAULTS.door.head });
+const opNote = () => t('Açıklık duvarın üstünde (tolerans {v} m) çizilmiş doğru / polyline ya da kapı / pencere bloğudur; en yakın oda duvarına bağlanır. Varsayılanlar (proje kabulü): pencere {sill}–{head} m, τ {tau}; kapı 0–{head2} m.', { v: fmtNum(store().params.tol), sill: fmtNum(OPENING_DEFAULTS.window.sill), head: fmtNum(OPENING_DEFAULTS.window.head), tau: fmtNum(OPENING_DEFAULTS.window.tau), head2: fmtNum(OPENING_DEFAULTS.door.head) });
 const OB_FIELDS = [
   { k: 'z', label: t('Alt kot [m] (döşemeden)'), ph: '0' },
-  { k: 'h', label: t('Yükseklik [m]'), ph: '0,75' },
-  { k: 'rho', label: t('Yansıtma ρ'), ph: '0,5' },
+  { k: 'h', label: t('Yükseklik [m]'), ph: fmtNum(0.75) },
+  { k: 'rho', label: t('Yansıtma ρ'), ph: fmtNum(0.5) },
   { k: 'n', label: t('Ad'), ph: t('ör. Dolap'), text: true },
 ];
 
@@ -329,7 +329,7 @@ registerAction('roomopening', async (ed, app) => {
     const attached = new Set();
     for (const r of collectRooms(doc, toMeter())) for (const o of r.room?.openings || []) if (o.src != null) attached.add(o.src);
     const lost = cands.filter(([id, e]) => !attached.has(doc.items.get(id)?.e?.uid ?? e.uid ?? id)).length;
-    app.message(lost ? tn('{n} açıklık tanımlandı — ⚠ {lost} tanesi hiçbir oda duvarına bağlanmadı (tolerans {v} m; oda paletindeki uyarılara bakın)', cands.length, { lost, v: store().params.tol }) : tn('{n} açıklık tanımlandı', cands.length), !!lost);
+    app.message(lost ? tn('{n} açıklık tanımlandı — ⚠ {lost} tanesi hiçbir oda duvarına bağlanmadı (tolerans {v} m; oda paletindeki uyarılara bakın)', cands.length, { lost, v: fmtNum(store().params.tol) }) : tn('{n} açıklık tanımlandı', cands.length), !!lost);
     refreshViews();
     return;
   }
@@ -342,7 +342,7 @@ registerAction('roomopening', async (ed, app) => {
       ed.doc.addEntities(t('Oda açıklığı'), [{ type: 'LWPOLYLINE', layer: LAYER, colorIndex: 4, flag: 0, constantWidth: 0, vertices: [{ x: a[0], y: a[1], bulge: 0 }, { x: b[0], y: b[1], bulge: 0 }], _roomop: sanitizeOpeningDef(cleanDef(p)) }]);
       const k = toMeter();
       const hit = collectRooms(ed.doc, k).some((r) => r.room && r.room.openings.some((o) => o.src != null && o.w > 0 && Math.abs(o.w - Math.hypot(b[0] - a[0], b[1] - a[1]) * k) < 1e-6));
-      app.message(hit ? t('Açıklık eklendi') : t('Açıklık eklendi — ⚠ hiçbir oda duvarına bağlanmadı (tolerans {v} m)', { v: store().params.tol }), !hit);
+      app.message(hit ? t('Açıklık eklendi') : t('Açıklık eklendi — ⚠ hiçbir oda duvarına bağlanmadı (tolerans {v} m)', { v: fmtNum(store().params.tol) }), !hit);
       refreshViews();
     },
   };

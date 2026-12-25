@@ -166,7 +166,7 @@ function hubDialog() {
     f.append(h('h2', {}, t('Yıldırımdan korunma — dış YKS (IEC 62305-3)')),
       h('div', { class: 'prop-grid', style: 'grid-template-columns:220px 1fr' }, h('label', {}, t('LPS sınıfı (proje girdisi)')), clsSelect(st, () => tbl.replaceChildren(classTable(st.cls)))),
       tbl,
-      (() => { const ro = riskOf(st); return ro ? h('div', { 'data-yk': 'risk', style: 'margin-top:4px' }, t('IEC 62305-2 risk analizi: R1 = {R1} — {result}', { R1: fmtE(ro.R1), result: ro.required ? t('önerilen LPS {cls}{selected}', { cls: ro.cls, selected: ro.cls && ro.cls !== st.cls ? t(' (seçili {cls})', { cls: st.cls }) : '' }) : t('YKS gerekmez') })) : null; })(),
+      (() => { const ro = riskOf(st); return ro ? h('div', { 'data-yk': 'risk', style: 'margin-top:4px' }, t('IEC 62305-2 risk analizi: R1 = {R1} — {result}', { R1: fmtE(ro.R1), result: ro.required ? t('önerilen LPS {cls}{selected}', { cls: ro.cls, selected: ro.cls && ro.cls !== st.cls ? t(' (seçili {cls})', { cls: st.cls }) : '' }) : t('YKS gerekmez') })) : ''; })(),
       h('p', { class: 'note' }, t(SRC_NOTE)),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px;margin-top:8px' },
         btn('YKCUBUK', t('Çubuk yerleştir (YKCUBUK)'), t('Planda yakalama çubuğu; yükseklik çatı referans düzleminden')),
