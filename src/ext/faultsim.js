@@ -161,7 +161,11 @@ function runAt(node, { caseIdx = null } = {}) {
   if (node !== FS.node) { FS.I = null; FS.caseIdx = 0; } // elle akım yalnız aynı noktadaki yeniden hesaplar için korunur
   if (caseIdx != null) FS.caseIdx = caseIdx;
   const { R } = compute(node);
-  const c = R.cases[FS.caseIdx]?.first ? R.cases[FS.caseIdx] : R.cases.find((x) => x.first) || R.cases[0];
+  if (!R.cases[FS.caseIdx]?.first) { // bu noktada olamayan durum (tek fazlı devrede Ik3) açılmaz: pencere ile çizimdeki kaplama aynı durumu gösterir
+    const i = R.cases.findIndex((x) => x.first), j = i >= 0 ? i : R.cases.findIndex((x) => x.I);
+    if (j >= 0) FS.caseIdx = j;
+  }
+  const c = R.cases[FS.caseIdx];
   H.app?.message?.(`ARIZASIM ${R.label}: ${R.cases.map((x) => `${x.label}: ${x.I ? fmtA(x.I) : x.reason || '—'}${x.first ? ` → ${selText(x)}` : ''}`).join(' · ')}`);
   if (c?.first) guard(() => showOverlay(c.trips));
   return guard(() => simDialog());

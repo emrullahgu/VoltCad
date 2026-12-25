@@ -134,3 +134,15 @@ test('kural paketi sağlayıcısı: çalışma kurulmadan null, kurulunca tarama
   project.ext.faultsim.rule = false;
   assert.equal(rulePackSource(), null);
 });
+
+test('tek fazlı devrede pencere olanaksız "Ik3" ile değil, kaplamadaki durumla açılır', async () => {
+  const { ed, dialogs, project } = setup();
+  const c1 = project.list.find((p) => p.name === 'TP-1').circuits.find((c) => String(c.no) === '1');
+  c1.phase = 'L1';
+  ed.run('ARIZASIM'); ed.tool.onValue('TP-1/1');
+  await flush(); await flush(); await flush();
+  const R = FS.last.R, c = R.cases[FS.caseIdx];
+  assert.ok(!R.cases[0].first, 'ön koşul: ilk durum (üç fazlı) bu devrede olamaz');
+  assert.ok(c.first, `${c.label} açıldı`);
+  assert.doesNotMatch(text(dialogs.at(-1).items), /Akım yok:/);
+});
