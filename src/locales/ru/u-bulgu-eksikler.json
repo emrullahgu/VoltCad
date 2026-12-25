@@ -1,0 +1,4 @@
+{
+  "Ana şalter tipi: 125 A üstü her zaman kompakt şalterdir (IEC 60947-2); altında MCB (IEC 60898-1) veya MCCB seçilir": "Тип вводного выключателя: свыше 125 А — всегда выключатель в литом корпусе (IEC 60947-2); ниже выберите MCB (IEC 60898-1) или MCCB",
+  "Seçimde boyu ölçülebilen nesne yok; kablo güzergâhı olarak çizgi, polyline, yay ya da daire seçin": "В выборе нет объекта, длину которого можно измерить; выберите отрезок, полилинию, дугу или окружность как трассу кабеля"
+}

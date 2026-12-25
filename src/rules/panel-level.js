@@ -6,6 +6,7 @@ import { wrongCount } from './panel-rows.js';
 import { given, posOf, wrong } from '../verdict.js';
 import { buswayXKnown } from '../net/busway.js';
 import { izMissText } from '../ampacity.js';
+import { isMccbMain } from '../selectivity.js';
 
 /** Beslemenin gerilim düşümü hesaplanabilir mi (boy 0: pano kaynağın yanında — geçerli; boş ya da eksi değil) */
 export const feedDropKnown = (pn) => (pn.feeder?.busway ? buswayXKnown(pn.feeder.busway) : given(pn.feeder?.L) && +pn.feeder.L >= 0 && posOf(pn.feeder?.S) != null && !wrong(pn.x));
@@ -107,7 +108,7 @@ export function zeMismatchText(pn, res, nf, t) {
 /** Ii girilmemiş kompakt şalterler (devre, tali pano çıkışı, ana şalter): hesap 10·In kabul eder; yoksa '' */
 export function iiAssumedText(pn, res, nf, t) {
   const L = (res?.rows || []).filter((r) => r.mccb && r.IiAssumed && r.IiUsed > 0).map((r) => `${r.no} (Ii = ${nf(r.IiUsed, 0)} A)`);
-  if (pn.mainKind === 'MCCB' && res?.main > 0 && !(+pn.mainIi > 0) && !(+pn.mainIix > 0)) L.push(`${t('Ana şalter')} (Ii = ${nf(10 * res.main, 0)} A)`);
+  if (isMccbMain(pn, res?.main) && res?.main > 0 && !(+pn.mainIi > 0) && !(+pn.mainIix > 0)) L.push(`${t('Ana şalter')} (Ii = ${nf(10 * res.main, 0)} A)`);
   return L.length ? t('Kompakt şalterde Ii girilmedi, 10·In kabul edildi: {list}', { list: L.join(', ') }) : '';
 }
 /**

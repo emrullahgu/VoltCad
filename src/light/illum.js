@@ -1,4 +1,5 @@
 import { N_, t } from '../i18n.js';
+import { leadNum } from '../leadnum.js';
 /** Parametreli hata: ileti kimliği (msgId) ve params taşınır — radyozite işçisinden gelen hata ana iş parçacığında yeniden çevrilir */
 const tErr = (msg, params) => Object.assign(new Error(t(msg, params)), { msgId: msg, params });
 // 3B armatür çekirdeği (doğrudan bileşen): armatür başına tam 3B konum ve duruş (x, y, z, C0 dönüşü, eğim, yanal eğim),
@@ -401,12 +402,7 @@ export function attrOf(e, tags) {
   return null;
 }
 /** "2,8", "2.8 m" → 2.8 (sayı yoksa NaN) */
-export function numOf(s) {
-  if (s == null || s === '') return NaN;
-  if (typeof s === 'number') return s;
-  const m = /[-+]?\d+(?:[.,]\d+)?/.exec(String(s));
-  return m ? +m[0].replace(',', '.') : NaN;
-}
+export const numOf = (s) => leadNum(s);
 
 /** Armatür başına geçersiz kılma ( e._illum ): {t: tip, z: m, tilt: °, roll: °, rot: ° C0 ek açısı, k: akı çarpanı} */
 export function sanitizeOverride(o) {

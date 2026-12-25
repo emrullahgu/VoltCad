@@ -29,7 +29,7 @@ sürümlü bir ileti protokolüyle konuşur. Ne yapabilecekleri manifestte isted
 | `TRUSTEDKEYS` (`GUVENILIRANAHTARLAR`) | Güvenilir yayımcı anahtarları (Ed25519 genel anahtarı, base64) |
 | `LISPTRUST` (`LISPGUVEN`) | Güvenilen LISP ve betik dosya özetleri: otomatik yükleme, elle açılan `.lsp` / `.scr` (listele, unut) |
 
-"Araçlar ▾" menüsünde "Eklenti yöneticisi…", sağ panelde "Eklentiler" sekmesi (eklentilerin panelleri) vardır.
+**Araçlar** menüsünde "Eklenti yöneticisi…", sağ panelde "Eklentiler" sekmesi (eklentilerin panelleri) vardır.
 `APPLOAD` eskisi gibi LISP sekmesini açar (değişmedi).
 
 ## Paket biçimi

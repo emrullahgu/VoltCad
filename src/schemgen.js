@@ -38,6 +38,7 @@ import { ensureSymbolBlock, SYMBOLS } from './symbols.js';
 import { newUid, validUid } from './uid.js';
 import { builtinMacros, feederMacro, BUS, BUS_NAMES } from './schemgen-macros.js';
 import { t, tn, tOut } from './i18n.js';
+import { leadNum } from './leadnum.js';
 
 export const SG_VERSION = 1;
 /** Sayfa düzeni (A3 yatay, mm): ızgara dikdörtgeni, antet şeridi, bara yüksekliği, sütun payları */
@@ -69,7 +70,7 @@ export const DEFAULT_RULES = Object.freeze([
 ]);
 
 const str = (v, max = 200) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
-const numOrNull = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
+const numOrNull = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : leadNum(v, { start: true }); return Number.isFinite(n) ? n : null; };
 const fmtNum = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
 const lc = (s) => String(s ?? '').trim().toLocaleLowerCase('tr');
 const clone = (o) => (o === undefined ? undefined : structuredClone(o));

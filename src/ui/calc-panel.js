@@ -45,13 +45,15 @@ export function selectionLengthM(ids = editor.sel) {
   }
   return n ? { m: L * unitToMeter(doc.units), n, skipped } : null;
 }
+/** Ölçülecek nesne yok: hiç seçim yokken "önce seçin", seçim uygun değilken nedeni */
+const noRoute = (ids) => toast([...ids].length ? t('Seçimde boyu ölçülebilen nesne yok; kablo güzergâhı olarak çizgi, polyline, yay ya da daire seçin') : t('Önce kablo güzergâhını (çizgi/polyline) seçin'), true);
 /**
  * Devre güzergâhının boyu. Seçimde ölçülemeyen nesne varsa ve devrede kayıtlı boy varsa onay istenir (ask(ileti) → boolean).
  * @returns {Promise<{m, n, skipped}|null>} null: ölçülecek nesne yok ya da vazgeçildi (eski boy kalır)
  */
 export async function routeLength(ids, old, ask) {
   const r = selectionLengthM(ids);
-  if (!r) { toast(t('Önce kablo güzergâhını (çizgi/polyline) seçin'), true); return null; }
+  if (!r) { noRoute(ids); return null; }
   if (r.skipped && +old > 0 && !(await ask(tn('Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?', r.skipped, { m: fmt(r.m, 1), L: fmt(old, 1) })))) return null;
   return r;
 }
@@ -78,7 +80,7 @@ export function renderCalc() {
   const lIn = inp('L');
   const fromSel = h('button', { class: 'btn small', title: t('Seçili çizgi/polyline/yay uzunluklarının toplamı (çizim birimi → metre)'), onclick: () => {
     const r = selectionLengthM();
-    if (!r) { toast(t('Önce kablo güzergâhını (çizgi/polyline) seçin'), true); return; }
+    if (!r) { noRoute(editor.sel); return; }
     st.L = +(r.m * (1 + (+st.extra || 0) / 100)).toFixed(2); lIn.value = String(st.L); update();
     toast(t('{n} nesne, {m} m{extra} (birim: {unit})', { n: r.n, m: fmt(r.m, 2), extra: st.extra ? ' ' + t('+ %{pct} pay', { pct: st.extra }) : '', unit: UNIT_NAMES[doc.units] || '?' }) + (r.skipped ? ' — ' + tn('{n} nesne ölçülemedi', r.skipped) : ''), !!r.skipped);
   } }, t('Seçimden al'));

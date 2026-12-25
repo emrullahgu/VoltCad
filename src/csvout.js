@@ -4,7 +4,7 @@
 //    ondalığı nokta olanlarda (en, zh, ja, ko, ar) ',' ve '.' — o dildeki Excel dosyayı doğrudan sütunlara açar.
 // 2. Formül koruması: = + - @ (ve tam genişlikli biçimleri), sekme ya da satır başı ile başlayan METİN Excel'de formül
 //    olarak çalışır ("-F2" F2 hücresinin eksisi, "=A1+K1-F2" bir toplam olur). Bu metinlerin başına ' konur; sayılar
-//    ("-12,5", "+3 %") olduğu gibi kalır. İçe aktarma ' işaretini geri alır (csvUnguard).
+//    ("-12,5", "+3 %") ve birimli ölçüler ("-5,2 kW") olduğu gibi kalır. İçe aktarma ' işaretini geri alır (csvUnguard).
 import { decimalSep, getOutLang } from './i18n.js';
 
 export const csvDec = (lang = getOutLang()) => (decimalSep(lang) === ',' ? ',' : '.');
@@ -16,8 +16,10 @@ const NUMERIC = /^\s*[+-]?\s?\d[\d.,\s\u00a0\u202f']*(?:e[+-]?\d+\s*)?[%‰°]?$
 const risky = (s) => RISKY.test(s) && !NUMERIC.test(s.trimEnd());
 // Özgün metin zaten "'=AD(…" ise ona da ' eklenir; yoksa okuyucu özgün kesme işaretini koruma öneki sanıp silerdi
 const bare = (s) => (s[0] === "'" ? s.replace(/^'+/, '') : s);
+// Birimli ölçü ve aralık ("-5,2 kW", "+24 V DC", "-20…+55 °C") formül olamaz: Excel metin gösterir, önündeki ' ise kullanıcıya görünürdü
+const MEASURE = /^[+-]\s?\d+(?:[.,]\d+)?(?:\s?…\s?[+-]?\d+(?:[.,]\d+)?)?(?:\s?(?:[%‰°]|°?[\p{L}Ω]\p{L}*[²³]?(?:\/\p{L}+)?(?: \p{L}+)*))?$/u;
 /** Formül olarak çalışabilecek metnin başına ' koyar */
-export const csvGuard = (s) => (risky(bare(s)) ? "'" + s : s);
+export const csvGuard = (s) => (risky(bare(s)) && !MEASURE.test(s) ? "'" + s : s);
 /** csvGuard'ın tersi (içe aktarma): yalnız kendi koyduğu ' önekini kaldırır */
 export const csvUnguard = (s) => (typeof s === 'string' && s[0] === "'" && risky(bare(s)) ? s.slice(1) : s);
 

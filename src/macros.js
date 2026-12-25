@@ -21,6 +21,7 @@
 // Tescilli makro biçimleri (.ema/.ems/.emp/.emv vb.) okunmaz ve yazılmaz; bu biçim VoltCAD'in kendi JSON tanımıdır.
 import { CadDocument, transformEntity } from './document.js';
 import { t } from './i18n.js';
+import { leadNum } from './leadnum.js';
 import { mul, translate, rotate, apply } from './geometry.js';
 import { SYMBOLS, ensureSymbolBlock } from './symbols.js';
 import { newUid, validUid } from './uid.js';
@@ -85,9 +86,7 @@ export function valueKeysIn(s) { return [...String(s ?? '').matchAll(VAL_RE)].ma
 const num = (v) => {
   if (typeof v === 'number') return v;
   if (typeof v === 'boolean') return v ? 1 : 0;
-  const t = String(v ?? '').trim().replace(/\s+/g, '').replace(',', '.');
-  const m = /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i.exec(t);
-  return m ? parseFloat(m[0]) : NaN;
+  return leadNum(String(v ?? '').replace(/\s+/g, ''), { start: true });
 };
 const truthy = (v) => !(v === false || v == null || v === '' || v === 0 || (typeof v === 'string' && /^(0|hayir|hayır|false|yok|no)$/i.test(v.trim())));
 const OPS = new Set(['var', '==', '!=', '>', '>=', '<', '<=', 'and', 'or', '!', 'in', 'if']);

@@ -7,6 +7,7 @@ import { Editor, fmt, COMMANDS, newId as newEntityId } from './editor.js';
 import { writeDxf } from './dxfwriter.js';
 import { writeDxf2004 } from './dxf2004.js';
 import { exportSvg, renderImage, printCanvas } from './exporters.js';
+import { trackSave, watchSaveFailures } from './savefail.js';
 import { ACI } from './colors.js';
 import { cleanMText } from './geometry.js';
 import { DOWNLOAD_URL } from './config.js';
@@ -280,7 +281,7 @@ $('#fileGroup').append(btnOpen, menu(btnImport, [
   { label: t('DXF 2004 olarak kaydet…'), run: () => saveDxf(true, 'dxf2004') },
   { label: t('VoltCAD projesi (.vcad) — kayıpsız…'), run: () => saveDxf(true, 'vcad') },
   { label: t('DXF R12 (eski yazılımlar için)…'), run: () => saveDxf(true, 'dxfr12') },
-  { label: t('SVG (vektörel)'), run: exportSvgFile },
+  { label: t('SVG (vektörel)'), run: () => exportSvgFile() },
   { label: t('PNG — tüm çizim'), run: () => exportPng(false) },
   { label: t('PNG — mevcut görünüm'), run: () => exportPng(true) },
   { label: t('Ölçekli PDF / yazdır…'), kbd: 'Ctrl+P', run: () => editor.run('PLOT') },
@@ -797,10 +798,11 @@ function downloadRaw(name, data, type) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
+watchSaveFailures(window, (...a) => toast(...a)); // yakalanmayan kayıt hatası (trackSave) söylenir
 async function saveBlob(name, data, type, filters) {
   if (desktop) {
     const bytes = typeof data === 'string' ? data : data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data;
-    const p = await desktop.saveFile({ defaultName: safeFileName(name), data: bytes, filters, backup: getSysvar('ISAVEBAK', 1) !== 0, avoid: EXT.fileTabs?.pathsElsewhere(), ...(doc._damaged && app.filePath ? { keep: app.filePath } : {}) }); // Ü2.8: .bak
+    const p = await trackSave(() => desktop.saveFile({ defaultName: safeFileName(name), data: bytes, filters, backup: getSysvar('ISAVEBAK', 1) !== 0, avoid: EXT.fileTabs?.pathsElsewhere(), ...(doc._damaged && app.filePath ? { keep: app.filePath } : {}) })); // Ü2.8: .bak
     if (p) toast(t('Kaydedildi: {path}', { path: p }));
     return p;
   }
@@ -817,16 +819,18 @@ const saver = createSaver({ get doc() { return doc; }, app, desktop, EXT, h, ope
   hasProject: () => !!EXT.fileTabs?.hasProject?.(),
   saved: (o) => EXT.fileTabs?.saved?.(o) });
 const saveDxf = (saveAs = false, format = null) => EXT.viewerOpen ? Promise.resolve(false) : saver.save({ saveAs, format });
-async function exportSvgFile() {
+const exportSvgFile = () => trackSave(exportSvgRaw);
+async function exportSvgRaw() {
   const svg = exportSvg(doc, { darkBg: renderer.darkBg });
   if (desktop) { const p = await desktop.saveFile({ defaultName: baseName() + '.svg', data: svg, filters: [{ name: 'SVG', extensions: ['svg'] }] }); if (p) toast(t('Kaydedildi: {path}', { path: p })); }
   else download(baseName() + '.svg', svg, 'image/svg+xml');
 }
-async function exportPng(currentView) {
+const exportPng = (currentView) => trackSave(() => exportPngRaw(currentView));
+async function exportPngRaw(currentView) {
   busy(true, t('Görüntü oluşturuluyor…'));
   await new Promise((r) => setTimeout(r, 20));
-  const c = renderImage(renderer, { view: currentView ? renderer.view : null, darkBg: renderer.darkBg });
-  busy(false);
+  let c;
+  try { c = renderImage(renderer, { view: currentView ? renderer.view : null, darkBg: renderer.darkBg }); } finally { busy(false); }
   const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
   if (desktop) { const p = await desktop.saveFile({ defaultName: baseName() + '.png', data: new Uint8Array(await blob.arrayBuffer()), filters: [{ name: 'PNG', extensions: ['png'] }] }); if (p) toast(t('Kaydedildi: {path}', { path: p })); }
   else download(baseName() + '.png', blob);

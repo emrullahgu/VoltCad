@@ -109,7 +109,7 @@ export function parseSpecForm(text, opt = {}) {
 const numTr = (s) => { const v = Number(String(s).replace(',', '.')); return Number.isFinite(v) ? v : null; };
 /**
  * Keşif kalem adından tür ve nitelik ipucu (src/boqcost.js costQuantities kalem adları ile aynı kalıplar).
- * @returns {{type: 'cable'|'mcb'|'rcd'|'main'|'panel'|'symbol'|'linear'|'other', ...}}
+ * @returns {{type: 'cable'|'mcb'|'mccb'|'rcd'|'main'|'panel'|'symbol'|'linear'|'other', ...}}
  */
 export function itemHint(row) {
   const cat = str(row?.cat), item = str(row?.item);
@@ -121,6 +121,8 @@ export function itemHint(row) {
   if (cat === 'Şalt') {
     let m = /\(MCB\)\s*([A-Z])\s*(\d+(?:[.,]\d+)?|\?)\s*A\s*(\d)P/i.exec(item);
     if (m) return { type: 'mcb', curve: m[1].toUpperCase(), In: numTr(m[2]), poles: +m[3] };
+    m = /\(MCCB\)\s*(\d+(?:[.,]\d+)?)\s*A\s*(\d)P/i.exec(item);
+    if (m) return { type: 'mccb', In: numTr(m[1]), poles: +m[2] };
     m = /\(KAK\)\s*(\d+(?:[.,]\d+)?)\s*mA\s*(\w+)\s*tipi\s*(\d)P/i.exec(item);
     if (m) return { type: 'rcd', IdN: numTr(m[1]), rcdType: m[2].toUpperCase(), poles: +m[3], main: /pano girişi/i.test(item) };
     m = /ana şalteri\s*(\d)\s*x\s*(\d+(?:[.,]\d+)?)\s*A/i.exec(item);
@@ -163,7 +165,7 @@ export function catalogLinks(list = [], inserts = [], src = null, lookup = null)
       const In = row?.InUsed ?? (+c.In || null);
       const three = c.phase === '3F';
       const k = rcdOf(c);
-      if (c.catalogId) add(`Şalt|${deviceName(c.curve || 'B', In, three)}`, c.catalogId);
+      if (c.catalogId) add(`Şalt|${deviceName(c.curve || 'B', In, three, c)}`, c.catalogId);
       // KAK kaydı: rcdCatalogId (catalog.js applyDevice RCD/RCBO için yazar); yoksa koruma kaydı yalnız RCBO/RCD ise
       let rid = c.rcdCatalogId || null;
       if (!rid && c.catalogId && typeof lookup === 'function') {
@@ -197,6 +199,9 @@ export function guessCatalog(hint, records = []) {
   }
   if (hint.type === 'mcb' && hint.In) {
     return recs.find((r) => r.kind === 'MCB' && str(r.trip?.params?.curve).toUpperCase() === hint.curve && has(r.electrical?.In, hint.In) && (+r.electrical?.poles || 0) === hint.poles) || null;
+  }
+  if (hint.type === 'mccb' && hint.In) {
+    return recs.find((r) => r.kind === 'MCCB' && has(r.electrical?.In, hint.In) && (+r.electrical?.poles || 0) === hint.poles) || null;
   }
   if (hint.type === 'rcd' && hint.IdN) {
     return recs.find((r) => r.kind === 'RCD' && str(r.electrical?.rcdType).toUpperCase() === hint.rcdType && has(r.electrical?.IdN_mA, hint.IdN) && (+r.electrical?.poles || 0) === hint.poles) || null;

@@ -15,7 +15,7 @@
 import { compareDocs, comparePanels, panelList, statsOf, KINDS } from './compare.js';
 import { computeProject } from './panel.js';
 import { costQuantities, computeCost, normalizeState as normalizeCost } from './boqcost.js';
-import { quantityDiff, pricesFromCost } from './progress/revdiff.js';
+import { quantityDiff, pricesFromCost, mergePrices } from './progress/revdiff.js';
 import { evaluate } from './rules.js';
 import { LINYE_LAYER } from './electrical.js';
 import { TB_LAYER } from './titleblock.js';
@@ -366,9 +366,9 @@ export function revisionImpact(input = {}, opts = {}) {
     let prices = input.prices instanceof Map ? new Map(input.prices) : new Map();
     if (input.cost) {
       // yalnız eski revizyonda olan kalemler (kablo tipi değişti, devre kalktı) de fiyatlanır; yoksa eski tutar eksik kalırdı
-      const inNew = new Set(qN.rows.map((r) => r.key));
-      const cost = computeCost([...qN.rows, ...qO.rows.filter((r) => !inNew.has(r.key))], cs);
-      for (const [k, v] of pricesFromCost(cost)) if (!prices.has(k)) prices.set(k, v);
+      const inNew = new Set(qN.rows.map((r) => r.key + '|' + r.unit));
+      const eski = qO.rows.filter((r) => !inNew.has(r.key + '|' + r.unit)); // aynı kalemin birimi değiştiyse eski birimin fiyatı da gerekir
+      prices = mergePrices(prices, pricesFromCost(computeCost(qN.rows, cs)), pricesFromCost(computeCost(eski, cs)));
     }
     boq = quantityDiff(qO.rows, qN.rows, { prices });
     boq.currency = cs.currency || '';

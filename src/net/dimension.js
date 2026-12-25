@@ -37,7 +37,7 @@ import { voltageDrop, SECTIONS } from '../calc.js';
 import { given, lvVolt } from '../verdict.js';
 import { feedMissText } from '../rules/panel-level.js';
 import { izCorrected, izMissText, insulationOf, hasTable, hotFactor, CMIN } from '../ampacity.js';
-import { computeProject, RATINGS, mainDevice, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
+import { computeProject, RATINGS, mainDevice, mainDeviceLow, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
 import { newTccDevice, normalizeTccDevice, tripModel, tccFromLegacy, tccFromCatalog, deviceLabel } from '../tcc/devices.js';
 import { isMccbRow, rowIi, rowDeviceLow } from '../selectivity.js';
 import { i2tAt, ggConventional } from '../tcc/fuse.js';
@@ -728,7 +728,7 @@ export function selectivitySummary(list, res, sc, rows, opts = {}) {
   for (const p of list) {
     const r = res.get(p.name);
     if (!r?.main) continue;
-    const upDev = tccFromLegacy(mainDevice(p, r.main));
+    const upDev = tccFromLegacy(mainDeviceLow(p, r.main));
     const B = scBus.get(`P:${p.name}`);
     const Ikmax = ikMaxOf(B, r);
     for (const row of r.rows) {

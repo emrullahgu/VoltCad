@@ -15,6 +15,7 @@
 import { pathOf, pointAt } from './modify2.js';
 import { planarGraph, faceCycles } from './boundtools.js';
 import { t, tOut, tnOut, getOutLang, numLocale } from './i18n.js';
+import { leadNum } from './leadnum.js';
 
 export const LPS = Object.freeze({
   I: Object.freeze({ R: 20, w: 5, d: 10, ki: 0.08 }),
@@ -660,8 +661,8 @@ export function makeInsert(name, x, y, s, layer, attrs = {}, rot = 0) {
 }
 const attrText = (a) => (typeof a?.text === 'object' ? a.text?.text : a?.text) ?? '';
 export function getAttrText(e, tag) { const a = (e?.attribs || []).find((x) => String(x.tag).toUpperCase() === tag); return a ? String(attrText(a)) : null; }
-/** "h=2,5 m" → 2.5 */
-export function parseNum(s) { const m = String(s ?? '').match(/-?\d+(?:[.,]\d+)?/); return m ? +m[0].replace(',', '.') : NaN; }
+/** "h=2,5 m" → 2.5, "L=1.250,5 m" → 1250.5 */
+export const parseNum = (s) => leadNum(s);
 /** INSERT ekleme noktası (OCS −Z: x ters) */
 export { insXY as insertXY } from './ocs.js';
 

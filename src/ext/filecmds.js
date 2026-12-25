@@ -157,6 +157,7 @@ registerInit((host) => {
       return;
     }
     if (ev?.kind !== 'save-close') return;
+    host.app.fileOps?.refreshTitle?.(); // ana sürece yanıt: soru burada; yoksa engellenen kapanıştan sonraki denemede işletim sistemi penceresi açılırdı
     const dlg = document.getElementById('dlg');
     if (dlg?.open) { msg(t('Açık pencereyi kapatıp yeniden deneyin; çizim kaydedilmedi.'), true); return; }
     const F = registry.fileTabs; // Ü5.9: bütün sekmeler
