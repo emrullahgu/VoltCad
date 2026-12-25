@@ -26,7 +26,7 @@ import { analyzePvElec, normalizeElec, lpsFromProject } from './elecdesign.js';
 import { EARTHING } from './dcprotect.js';
 import { projectEarthing, evaluateEarthing, verifyFinding, methodLabel, DEFAULT_METHOD } from '../earthing/method.js';
 
-import { t, getLang, numLocale } from '../i18n.js';
+import { lowerFirst, t, getLang, numLocale } from '../i18n.js';
 import { birlesik } from '../karar.js';
 export const EARTH_VERSION = 1;
 
@@ -65,7 +65,7 @@ export const EARTH_DEFAULTS = Object.freeze({
 const EPS = 1e-9;
 const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : +String(v).replace(',', '.'); return Number.isFinite(n) ? n : null; };
 const oneOf = (v, obj, def) => (Object.prototype.hasOwnProperty.call(obj, v) ? v : def);
-export const fmtTR = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+export const fmtTR = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const f = fmtTR;
 
 /** Ayarı kanonik biçime getirir (kopya; bilinmeyen alanlar atılır) */
@@ -155,7 +155,7 @@ export function analyzePvEarthing(design = {}, elecCfg = null, earthCfg = {}, en
     const minS = lightningConductor ? m.lightning : m.bonding;
     if (c.bondS == null) add('FV.TOPRAK.KESIT', null, 'unchecked', t('Bağlama iletkeni kesiti girilmedi ({label}: en az {minS} mm²{v})', { label: m.label, minS: f(minS, 0), v: lightningConductor ? t(', yıldırım akımı taşır') : '' }), EARTH_REFS.size);
     else add('FV.TOPRAK.KESIT', c.bondS >= minS - EPS, 'error',
-      t('Bağlama iletkeni {v} {bondS} mm² {v2} en az {minS} mm²{v3}', { v: m.label.toLocaleLowerCase(getLang()), bondS: f(c.bondS), v2: c.bondS >= minS - EPS ? '≥' : '<', minS: f(minS, 0), v3: lightningConductor ? t(' (YKS bağlantısı: kısmi yıldırım akımı)') : t(' (eşpotansiyel bağlama)') }), EARTH_REFS.size);
+      t('Bağlama iletkeni {v} {bondS} mm² {v2} en az {minS} mm²{v3}', { v: lowerFirst(m.label), bondS: f(c.bondS), v2: c.bondS >= minS - EPS ? '≥' : '<', minS: f(minS, 0), v3: lightningConductor ? t(' (YKS bağlantısı: kısmi yıldırım akımı)') : t(' (eşpotansiyel bağlama)') }), EARTH_REFS.size);
   }
 
   // ---- işlevsel topraklama (dizi kutbu)
@@ -167,7 +167,7 @@ export function analyzePvEarthing(design = {}, elecCfg = null, earthCfg = {}, en
       : c.feAllowed ? t('{v} kutup işlevsel topraklı; trafosuz evirici — üretici kutup topraklamasına izin veriyor (beyanı belgeleyin)', { v: pole[0].toLocaleUpperCase(getLang()) + pole.slice(1) })
         : t('{v} kutup işlevsel topraklı ancak evirici trafosuz: DC ve AC arasında galvanik ayırma gerekir (ya da üretici izni)', { v: pole[0].toLocaleUpperCase(getLang()) + pole.slice(1) }), EARTH_REFS.fe);
     add('FV.TOPRAK.FECIHAZ', c.feDevice !== 'none', 'error', c.feDevice !== 'none'
-      ? t('FE iletkeninde {v} var (toprak arızasında FE yolu kesilir)', { v: FE_DEVICES[c.feDevice].toLocaleLowerCase(getLang()) })
+      ? t('FE iletkeninde {v} var (toprak arızasında FE yolu kesilir)', { v: lowerFirst(FE_DEVICES[c.feDevice]) })
       : t('İşlevsel topraklama iletkeninde toprak arızasını kesen düzen (sigorta / kesici / direnç) yok'), EARTH_REFS.fe);
   } else {
     const st = c.isoMonitor === 'yes' ? true : c.isoMonitor === 'no' ? false : null;

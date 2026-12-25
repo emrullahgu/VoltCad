@@ -8,7 +8,7 @@
 // unk: girdi eksik olduğu için denetim yapılamadı (şiddet 'unchecked'): ne "uygun" ne "uygun değil" sayılır.
 // Sıra önemlidir: rowIssues çıktısındaki sırayla aynıdır.
 // Madde numaraları IEC 60364 serisine göredir (yalnız madde numarası ve kendi ifademiz; standart metni kopyalanmaz).
-import { t as tUI, tOut } from '../i18n.js';
+import { lowerFirst, t as tUI, tOut } from '../i18n.js';
 import { cableConflicts } from '../cabletext.js';
 import { izMissText } from '../ampacity.js';
 import { lvVolt } from '../verdict.js';
@@ -100,7 +100,7 @@ export const ROW_RULES = [
     kind: 'e', code: 'PNL.VD', severity: 'error', get clause() { return t('IEC 60364-5-52 525; İç Tesisler Yönetmeliği gerilim düşümü sınırları'); },
     fix: t('Kesiti büyütün ya da hat boyunu kısaltın'),
     when: (x) => x.lim > 0 && x.row.pct != null && x.row.pct > x.lim + x.EPS,
-    text: (x) => t('%e {v1} > sınır %{v2}{v3} (en az {v4} mm²)', { v1: x.nf(x.row.pct, 2), v2: x.nf(x.lim, 1), v3: x.row.kind && x.KINDS[x.row.kind] ? ` (${x.KINDS[x.row.kind].toLocaleLowerCase(x.lang)})` : '', v4: x.nf(x.row.Se, 1) }),
+    text: (x) => t('%e {v1} > sınır %{v2}{v3} (en az {v4} mm²)', { v1: x.nf(x.row.pct, 2), v2: x.nf(x.lim, 1), v3: x.row.kind && x.KINDS[x.row.kind] ? ` (${lowerFirst(x.KINDS[x.row.kind], x.lang)})` : '', v4: x.nf(x.row.Se, 1) }),
   },
   {
     kind: 'cum', code: 'PNL.VDSUM', severity: 'error', clause: 'IEC 60364-5-52 525',
