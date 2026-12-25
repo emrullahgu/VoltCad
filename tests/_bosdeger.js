@@ -6,6 +6,9 @@ import { CadDocument } from '../src/document.js';
 import { fmt } from '../src/editor.js';
 import * as karar from '../src/karar.js';
 
+const aralik = globalThis.setInterval;
+globalThis.setInterval = (...a) => { const z = aralik(...a); z.unref?.(); return z; }; // pencerelerin yoklama sayaçları test sürecini açık tutmasın
+
 export { h, El };
 export const bekle = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setImmediate(r)); };
 
