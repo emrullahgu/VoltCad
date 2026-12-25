@@ -8,7 +8,7 @@ import { newPanel } from '../src/panel.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
 import { ensureAttdefs, setAttr } from '../src/electrical.js';
 import { auditInstallation, routeEntities, commitCables } from '../src/autocircuit.js';
-import { cableLabels, labelDrift, labelUpdates } from '../src/routelabel.js';
+import { cableLabels, labelDrift, labelUpdates, hasPlacedSchedule } from '../src/routelabel.js';
 import { runPrecheck } from '../src/precheck.js';
 import { createContext, evaluate } from '../src/rules.js';
 import { panelDialog } from '../src/ui/panel-ui.js';
@@ -117,4 +117,42 @@ test('BARAKUVVET özeti: mesnet sonucu çevrilir', () => {
   addCatalog('de', JSON.parse(fs.readFileSync(new URL('../src/locales/de/u-rc5-etiket.json', import.meta.url), 'utf8')));
   setLang('de'); setOutLang('de');
   try { assert.match(summaryText(busbarForces(s)), /\(Stütze ausreichend\)/); assert.match(summaryText(busbarForces({ ...s, Fsupport: 1 })), /\(Stütze nicht ausreichend\)/); } finally { setLang('tr'); setOutLang('tr'); }
+});
+test('Uygula: yinelenen ve boş numaralı satırlar geri alınınca birbirine karışmaz, satır sırası değişmez', () => {
+  const p = kur(), H = { project: () => ({ list: p.list }), saveProject() {} };
+  p.pn.circuits = [devre({ no: '7', desc: 'Mutfak' }), devre({ no: '7', desc: 'Salon', cable: 'NYM 3x4', S: 4 }), devre({ no: '', desc: 'x' }), devre({ no: '', desc: 'y', cable: 'NYM 3x1,5', S: 1.5 }), devre()];
+  const once = structuredClone(p.pn.circuits);
+  commitCables(H, p.doc, 'x', (l) => { for (const i of [1, 2]) Object.assign(l[0].circuits[i], { cable: 'NYM 3x6', S: 6 }); return 1; });
+  const sonra = structuredClone(p.pn.circuits);
+  p.doc.undo(); assert.deepEqual(p.pn.circuits, once); p.doc.redo(); assert.deepEqual(p.pn.circuits, sonra);
+});
+test('Yerleştirilmiş şema blok yapılınca da eskidiği söylenir; sembol bloğu şema sayılmaz', () => {
+  const p = kur(); assert.equal(hasPlacedSchedule(p.doc), false);
+  p.doc.blocks.set('SEMA', { name: 'SEMA', basePoint: { x: 0, y: 0 }, entities: [{ type: 'TEXT', layer: 'E-TEK-HAT', text: 'NYM 3x2,5', startPoint: { x: 0, y: 0 }, endPoint: { x: 0, y: 0 }, textHeight: 1 }] });
+  p.doc.commit('b', [{ id: 'b', before: null, after: { type: 'INSERT', layer: '0', name: 'SEMA', insertionPoint: { x: 0, y: 0, z: 0 }, xScale: 1, yScale: 1, rotation: 0 } }]);
+  assert.equal(hasPlacedSchedule(p.doc), true);
+});
+test('Elle değiştirilen etiket .vcad ve DXF kaydından sonra da elle yazılmış sayılır', async () => {
+  const p = kur({ cable: 'NYM 3x6', S: 6 }); degistir(p.doc, 'l', (e) => { e.text = 'TP-1/3  NYM 3x4'; });
+  const v = new CadDocument(); v.loadNative(JSON.parse(JSON.stringify(p.doc.toNative())), 'a');
+  assert.equal(labelUpdates(v, p.list).changes.length, 0);
+  const { LibreDwg, Dwg_File_Type } = await import('@mlightcad/libredwg-web'), { normalizeLibredwg } = await import('../src/normalize.js'), { writeDxf2004 } = await import('../src/dxf2004.js');
+  await import('../src/ext/dxfcompat.js');
+  const lib = await LibreDwg.create((await import('node:url')).fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
+  const oku = (doc) => {
+    const buf = Buffer.from(writeDxf2004(doc), 'latin1'), ptr = lib.dwg_read_data(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length), Dwg_File_Type.DXF), db = normalizeLibredwg(lib.convert(ptr)); lib.dwg_free(ptr);
+    const d = new CadDocument();
+    d.load({ header: db.header, layers: db.tables.LAYER.entries, ltypes: db.tables.LTYPE.entries, entities: db.entities, blocks: db.tables.BLOCK_RECORD.entries.map((b) => ({ name: b.name, basePoint: b.basePoint, entities: b.entities || [], handle: b.handle })) }, 'a.dxf');
+    return d;
+  };
+  const a = labelUpdates(oku(p.doc), p.list); assert.equal(a.changes.length, 0); assert.equal(a.skipped[0].hand, true);
+  degistir(p.doc, 'l', (e) => { e.text = 'TP-1/3  NYM 3x2,5'; });
+  assert.equal(labelUpdates(oku(p.doc), p.list).changes[0].after.text, 'TP-1/3  NYM 3x6'); // programın etiketi dönüşte de güncellenir
+});
+test('Yinelenen devre numarası: etiket satırlardan birine uyuyorsa fark değildir; uymuyorsa yalnız bildirilir', () => {
+  const p = kur({}, 'TP-1/3  NYM 3x4'); degistir(p.doc, 'l', (e) => { delete e._autoCable; });
+  p.pn.circuits.push(devre({ desc: 'Salon', cable: 'NYM 3x4', S: 4 }));
+  assert.equal(labelDrift(p.doc, p.list).length, 0);
+  p.pn.circuits[1].cable = 'NYM 3x6';
+  const u = labelUpdates(p.doc, p.list); assert.equal(u.changes.length, 0); assert.equal(u.skipped[0].panel, 'NYM 3x2,5 / NYM 3x6');
 });

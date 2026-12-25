@@ -3,7 +3,7 @@
 // Saf mantık: src/autocircuit.js — bu dosya yalnız arayüz ve kayıt.
 import { labelText, labelTitle, labelUpdates, labelReport } from '../routelabel.js';
 import { insXY } from '../ocs.js';
-import { registerCommand, registerAction, registerMenuItem, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerXdataField, getHost } from '../ext-api.js';
 import { newId } from '../editor.js';
 import { isLoadSymbol, typeKey, getAttr, panelLocation, symbolInfo, syncPanel, DEFAULT_POWER } from '../electrical.js';
 import { balancePhases } from '../panel.js';
@@ -16,6 +16,9 @@ import { polyLength, parsePowerW } from '../electrical.js';
 import { lowerFirst, t, tn, numLocale } from '../i18n.js';
 import { emptyText } from '../verdict.js';
 import { noLoadSymbol } from '../help/advice.js';
+
+// Etikette programın yazdığı kablo adı DXF/DWG'de de taşınır: elle değiştirilen etiket dönüşte tanınır (src/routelabel.js)
+registerXdataField({ key: '_autoCable', inBlocks: true, get: (e) => (e?.type === 'TEXT' ? e._autoCable : null), set: (e, v) => { if (e.type === 'TEXT') e._autoCable = v; } });
 
 registerCommand(['AUTODEVRE', 'OTODEVRE'], 'autocircuit');
 registerCommand(['TESISATDENETIM', 'TESISATDENETIMI', 'TDENETIM'], 'installaudit');

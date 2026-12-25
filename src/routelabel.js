@@ -40,8 +40,10 @@ export function cableLabels(doc, list) {
 /** Cetveldeki kablodan farklı etiketler: [{…etiket, pano, no, panel: cetveldeki ad, hand: elle yazılmış}] */
 export function labelDrift(doc, list, labels = cableLabels(doc, list)) {
   const rows = new Map();
-  for (const p of list) for (const c of p.circuits || []) { const k = circuitKey(p.name, c.no); if (!rows.has(k)) rows.set(k, { pano: p.name, no: String(c.no), panel: cableShown(c, tOut) || '' }); }
-  return labels.filter((l) => rows.has(l.key) && differs(l.cable, rows.get(l.key).panel)).map((l) => ({ ...l, ...rows.get(l.key), hand: l.auto == null ? !l.pure : !l.auto }));
+  for (const p of list) for (const c of p.circuits || []) { const k = circuitKey(p.name, c.no), r = rows.get(k) || { pano: p.name, no: String(c.no), cables: [] }; r.cables.push(cableShown(c, tOut) || ''); rows.set(k, r); }
+  // yinelenen numara: etiket satırlardan birine uyuyorsa fark sayılmaz; uymuyorsa hangisinin doğru olduğu bilinmez (dup), yalnız bildirilir
+  for (const r of rows.values()) { r.dup = r.cables.length > 1; r.panel = [...new Set(r.cables.filter(Boolean))].join(' / '); }
+  return labels.filter((l) => rows.get(l.key)?.cables.every((c) => differs(l.cable, c))).map((l) => ({ ...l, ...rows.get(l.key), hand: l.auto == null ? !l.pure : !l.auto }));
 }
 
 /**
@@ -53,7 +55,7 @@ export function labelUpdates(doc, list, { before = null } = {}) {
   const changes = [], skipped = [];
   for (const d of labelDrift(doc, list)) {
     if (old && old.get(d.key)?.includes(flat(d.panel))) continue;
-    if (d.id == null || d.locked || (old && d.auto == null ? !old.get(d.key)?.includes(flat(d.cable)) : d.hand)) { skipped.push(d); continue; }
+    if (d.id == null || d.locked || d.dup || (old && d.auto == null ? !old.get(d.key)?.includes(flat(d.cable)) : d.hand)) { skipped.push(d); continue; }
     const e = doc.items.get(d.id).e;
     changes.push({ id: d.id, before: structuredClone(e), after: { ...structuredClone(e), text: `${d.key}${d.sep}${d.panel}${d.tail}`, _autoCable: d.panel } });
   }
@@ -71,7 +73,8 @@ export const labelFix = (T = t) => T(N_('PANO penceresinde "{button}" düğmesin
 const PLACED = new Set(['E-TEK-HAT', 'E-CETVEL', 'E-KOLON', 'E-METRAJ']);
 /** Çizime (model ya da pafta) yerleştirilmiş tek hat, cetvel, kolon şeması ya da metraj tablosu var mı: bunlar kendiliğinden yenilenmez */
 export function hasPlacedSchedule(doc) {
-  const hit = (e) => e?.type === 'TEXT' && PLACED.has(e.layer);
+  const seen = new Set(); // blok yapılmış şema da sayılır
+  const hit = (e) => { if (e?.type !== 'INSERT') return e?.type === 'TEXT' && PLACED.has(e.layer); if (seen.has(e.name)) return false; seen.add(e.name); return (doc.blocks.get(e.name)?.entities || []).some(hit); };
   return doc.order.some((id) => hit(doc.items.get(id)?.e)) || (doc.layouts || []).some((L) => (L._doc ? [...L._doc.items.values()].some((it) => hit(it.e)) : (L.entities || []).some(hit)));
 }
 /** Uygulamadan sonraki bildirim eki */

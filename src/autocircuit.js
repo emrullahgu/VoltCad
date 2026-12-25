@@ -370,14 +370,17 @@ export function applyCircuitKinds(pn, circuits, addedNos) {
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const byNo = (a, b) => natural(a.no, b.no);
 
+/** Satır + aynı numaranın kaçıncı kez geçtiği: yinelenen ya da boş numaralı satırlar birbirine karışmasın */
+const rowsNth = (rows) => { const n = new Map(); return (rows || []).map((r) => { const no = String(r.no), nth = n.get(no) || 0; n.set(no, nth + 1); return { r, no, nth, key: JSON.stringify([no, nth]) }; }); };
+
 /** AUTODEVRE'nin pano cetvelinde yaptığı değişiklik: eklenen satırlar ve değişen alanlar (önce → sonra) */
 export function panelDiff(before, after) {
-  const b = new Map((before.circuits || []).map((r) => [String(r.no), r]));
+  const b = new Map(rowsNth(before.circuits).map((x) => [x.key, x.r]));
   const added = [], changed = [];
-  for (const r of after.circuits || []) {
-    const o = b.get(String(r.no));
+  for (const { r, no, nth, key } of rowsNth(after.circuits)) {
+    const o = b.get(key);
     if (!o) { added.push(clone(r)); continue; }
-    for (const k of new Set([...Object.keys(o), ...Object.keys(r)])) if (!same(o[k], r[k])) changed.push({ no: String(r.no), field: k, from: clone(o[k]), to: clone(r[k]) });
+    for (const k of new Set([...Object.keys(o), ...Object.keys(r)])) if (!same(o[k], r[k])) changed.push({ no, ...(nth ? { nth } : {}), field: k, from: clone(o[k]), to: clone(r[k]) });
   }
   const fa = before.feeder || {}, fb = after.feeder || {}, feeder = [...new Set([...Object.keys(fa), ...Object.keys(fb)])].filter((k) => !same(fa[k], fb[k])).map((k) => ({ field: k, from: clone(fa[k]), to: clone(fb[k]) }));
   return { name: after.name, added, changed, ...(feeder.length ? { feeder } : {}) };
@@ -388,9 +391,9 @@ export function panelDiff(before, after) {
  */
 export function applyPanelDiff(pn, d, dir) {
   const back = dir === 'undo';
-  const find = (no) => pn.circuits.find((r) => String(r.no) === no);
+  const find = (no, nth = 0) => pn.circuits.filter((r) => String(r.no) === no)[nth];
   for (const c of [...d.changed, ...(d.feeder || [])]) {
-    const r = c.no == null ? (pn.feeder ||= {}) : find(c.no); // no yoksa pano beslemesi (BOYUTLANDIR)
+    const r = c.no == null ? (pn.feeder ||= {}) : find(c.no, c.nth); // no yoksa pano beslemesi (BOYUTLANDIR)
     if (!r) continue;
     const [from, to] = back ? [c.to, c.from] : [c.from, c.to];
     if (!same(r[c.field], from)) continue;
@@ -400,7 +403,7 @@ export function applyPanelDiff(pn, d, dir) {
     for (const a of d.added) { const i = pn.circuits.findIndex((r) => String(r.no) === String(a.no)); if (i >= 0) pn.circuits.splice(i, 1); }
   } else {
     for (const a of d.added) if (!find(String(a.no))) pn.circuits.push(clone(a));
-    pn.circuits.sort(byNo);
+    if (d.added.length) pn.circuits.sort(byNo); // yalnız değer değiştiyse kullanıcının satır sırası korunur
   }
   return pn;
 }
