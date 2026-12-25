@@ -1,7 +1,7 @@
 // OVERKILL (iletişim kutusu + -OVERKILL komut satırı) ve HIJYEN / CLEANUP (tek tık proje hijyeni: önizleme raporu, CSV,
 // tek geri alma adımı). Saf mantık: src/overkill.js, src/hygiene.js (tests/overkill.test.js, tests/hygiene.test.js).
 // Çekirdek kancası: editor.js 'overkill' durumu (OVERKILL / OK / TEMIZLE) 'overkilldlg' eylemine gider.
-import { registerCommand, registerAction, registerTool, registerMenuItem, getHost, extData } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, getHost, drawingName, extData } from '../ext-api.js';
 import { IGNORE_PROPS, OVERKILL_DEFAULTS, normalizeOverkillOptions, overkillSummary, parseOverkillOption, parseYesNo, parseIgnoreList, parseSelectWord } from '../overkill.js';
 import { HYGIENE_DEFAULTS, STEPS, normalizeHygieneOptions, runHygiene, commitHygiene, reportRows, reportTotal, hygieneSummary, hygieneCsv, mmToUnits } from '../hygiene.js';
 import { activeStandard } from './standards.js';
@@ -30,7 +30,7 @@ export const hygienePrefs = () => normalizeHygieneOptions(loadPref(HY_KEY, HYGIE
 // ---------------- Yardımcılar ----------------
 const msg = (s, err = false) => { const H = getHost(); if (H?.app?.message) H.app.message(s, err); else H?.toast?.(s, err); };
 const stamp = () => todayIso();
-const baseName = (doc) => String(doc?.name || 'cizim').replace(/\.[^.]+$/, '');
+const baseName = (doc) => String(drawingName(doc) || 'cizim').replace(/\.[^.]+$/, '');
 const fmtN = (v) => (Number(v) || 0).toLocaleString(numLocale());
 function stdIgnored(doc) { try { return extData('standards', {})?.ignored?.[String(doc?.name || '')] || []; } catch { return []; } }
 function afterCommit(ed, doc) {
@@ -221,7 +221,7 @@ async function hygieneDialog(ed) {
         const ok = o.overkillOpts;
         f.replaceChildren(
           h('h2', {}, t('Proje hijyeni (HIJYEN / CLEANUP)')),
-          h('p', { class: 'muted' }, tn('Çizim: {name} · {size} nesne. Tüm adımlar tek geri alma adımıdır; önce önizleyin.', doc.items.size, { name: doc.name, size: fmtN(doc.items.size) })),
+          h('p', { class: 'muted' }, tn('Çizim: {name} · {size} nesne. Tüm adımlar tek geri alma adımıdır; önce önizleyin.', doc.items.size, { name: drawingName(doc), size: fmtN(doc.items.size) })),
           h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:4px 24px' },
             h('div', {},
               h('b', {}, t(STEPS[0].label)), box(o, 'audit', t('Geçersiz değerleri onar (NaN koordinat, ölçek, yükseklik, renk, katman, tanımsız blok)')),
@@ -247,7 +247,7 @@ async function hygieneDialog(ed) {
           res?.report.locked ? h('p', { class: 'muted' }, `Kilitli katmanlardaki ${fmtN(res.report.locked)} nesneye dokunulmaz.`) : '',
           h('div', { class: 'actions' },
             h('button', { class: 'btn', type: 'button', onclick: preview }, t('Önizle')),
-            h('button', { class: 'btn', type: 'button', disabled: !res, onclick: () => res && H.saveBlob(`${baseName(doc)}_hijyen_${stamp()}.csv`, hygieneCsv(res.report, { drawing: doc.name }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, t('CSV rapor')),
+            h('button', { class: 'btn', type: 'button', disabled: !res, onclick: () => res && H.saveBlob(`${baseName(doc)}_hijyen_${stamp()}.csv`, hygieneCsv(res.report, { drawing: drawingName(doc) }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, t('CSV rapor')),
             h('button', { class: 'btn', type: 'button', onclick: () => { savePref(HY_KEY, o); msg(t('Hijyen ayarları kaydedildi')); } }, t('Ayarları kaydet')),
             h('button', { class: 'btn', type: 'button', onclick: done }, t('Kapat')),
             h('button', { class: 'btn primary', type: 'button', onclick: apply }, res ? t('Uygula ({n})', { n: fmtN(reportTotal(res.report)) }) : t('Önizle ve uygula'))));

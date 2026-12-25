@@ -826,10 +826,10 @@ export function applyDimension(project, R, { panels = null } = {}) {
     if (ch.virtual) { const c = list.find((p) => p.name === ch.child); if (!c) continue; c.feeder = c.feeder || {}; target = c.feeder; three = true; }
     else { target = pn.circuits?.[ch.index]; if (!target || String(target.no) !== String(ch.no)) continue; three = target.phase === '3F'; }
     if (target.sizeLock) continue;
-    const before = { S: num(target.S, null), n: Math.max(1, Math.round(num(target.n, 1))), Spe: pos(target.Spe), cable: target.cable };
+    const before = { S: num(target.S, null), n: Math.max(1, Math.round(num(target.n, 1))), Spe: pos(target.Spe), cable: target.cable }, In = pos(target.In);
     applyTo(target, { to: ch.to }, three);
     if (ch.In != null) target.In = ch.In;
-    done.push({ pano: ch.pano, no: ch.no, from: before, to: { ...ch.to }, cable: target.cable });
+    done.push({ pano: ch.pano, no: ch.no, from: before, to: { ...ch.to }, cable: target.cable, ...(ch.In != null && ch.In !== In ? { In: [In, ch.In] } : {}) }); // In: değişen cihaz [önce, sonra]
   }
   return done;
 }

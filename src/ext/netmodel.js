@@ -4,7 +4,7 @@
 //   AGMODELI, AĞMODELİ, NETMODEL                                    kaynaklar (trafo, jeneratör, KGK…), kuplajlar, sistem tipi, CEP, kutup
 //   TOPRAKLAMADENETIM, SISTEMTIPIDENETIM, EARTHINGCHECK             TN-S CEP / 4 kutup / PEN ve mod başına topoloji bulguları
 // Kalıcılık: doc.net (model belgesi) → .vcad docExt.net (registerNativeHook). Değişiklikler tek geri alma adımıdır.
-import { registerCommand, registerAction, registerMenuItem, registerNativeHook, registerLispInstaller, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerNativeHook, registerLispInstaller, getHost, drawingName } from '../ext-api.js';
 import { buildNetGraph } from '../netgraph.js';
 import { sym } from '../lisp.js';
 import {
@@ -83,7 +83,7 @@ export function commitNet(next, label = t('Ağ modeli')) {
 // ---------------- diyalog ----------------
 const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const SEV = { error: [t('Hata'), 'var(--danger)'], dimfail: [t('Boyutlandırma'), 'var(--danger)'], warn: [t('Uyarı'), 'var(--warn)'], unchecked: [t('Kontrol edilemedi'), 'var(--unchecked)'], info: [t('Bilgi'), 'var(--muted)'] };
-const fileBase = (H) => String(H.modelDoc?.name || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
+const fileBase = () => String(drawingName() || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
 function sized(H, width, build) {
   const dlg = H.$('#dlg');
   const prev = dlg?.style?.width;
@@ -127,7 +127,7 @@ export async function netDialog(view = 'modes') {
         h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px;margin:0 0 8px' }, tabBtn('model', t('Kaynaklar ve sistem')), tabBtn('modes', t('İşletme modları')), tabBtn('check', t('Denetim ({n})', { n: A.counts.error + A.counts.warn }))),
         view === 'model' ? modelView(M) : view === 'modes' ? modesView(M, A) : checkView(M, A),
         h('div', { class: 'actions', style: 'flex-wrap:wrap' },
-          h('button', { class: 'btn', type: 'button', onclick: () => H.saveBlob(`${fileBase(H)}_isletme_modlari.csv`, modesCsv(M, A), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, t('CSV')),
+          h('button', { class: 'btn', type: 'button', onclick: () => H.saveBlob(`${fileBase()}_isletme_modlari.csv`, modesCsv(M, A), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, t('CSV')),
           h('span', { style: 'flex:1' }),
           h('button', { class: 'btn', type: 'button', onclick: end }, dirty ? t('Vazgeç') : t('Kapat')),
           h('button', { class: 'btn primary', type: 'button', disabled: !dirty, onclick: () => { commitNet(draft, t('Ağ modeli / işletme modları')); dirty = false; H.toast(t('Ağ modeli kaydedildi (.vcad ile saklanır)')); render(); } }, t('Kaydet'))));

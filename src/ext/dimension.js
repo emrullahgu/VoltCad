@@ -5,7 +5,7 @@
 // tipi alanları pano ve devre kayıtlarında (pano projesiyle birlikte saklanır).
 import {
   registerCommand, registerAction, registerMenuItem, registerExportItem, registerReportSection, registerSysvar, registerInit,
-  registerLispInstaller, extData, getHost, getShortCircuit, loadFlowResult, getHarmonics,
+  registerLispInstaller, extData, getHost, drawingName, getShortCircuit, loadFlowResult, getHarmonics,
 } from '../ext-api.js';
 import { registerPack, getPack } from '../rules.js';
 import { setSizingEngine, setPanelNet } from '../panel.js';
@@ -172,11 +172,11 @@ function guard(fn) {
   const H = getHost();
   Promise.resolve().then(fn).catch((err) => { console.error(err); H?.toast?.(t('Boyutlandırma: {message}', { message: err.message }), true); });
 }
-const fileBase = (H) => String(H.modelDoc?.name || H.app?.fileName || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
+const fileBase = () => String(drawingName() || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
 async function exportCsv(R = null) {
   const H = getHost();
   const r = R || runDimension();
-  await H.saveBlob(tOut('{v}_kablo_cetveli.csv', { v: fileBase(H) }), dimensionCsv(r), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
+  await H.saveBlob(tOut('{v}_kablo_cetveli.csv', { v: fileBase() }), dimensionCsv(r), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]);
 }
 
 // LISP: (vc:boyut-ozet) → özet dizgisi · (vc:boyut-uygula) → değişiklik sayısı
@@ -188,7 +188,10 @@ registerLispInstaller((lisp) => {
 
 // ---------------- diyalog ----------------
 const nf = (v, d = 2, loc = getLang()) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(loc), { minimumFractionDigits: 0, maximumFractionDigits: d }));
-const cfg = (o, loc) => (o ? `${o.n > 1 ? `${o.n}×` : ''}${nf(o.S, 1, loc)}${o.Spe !== o.S ? `/${nf(o.Spe, 1, loc)}` : ''}` : '—');
+// girilmemiş PE kesiti faz kesitine eşit sayılır (net/dimension.js): ayrıca yazılmaz
+const cfg = (o, loc) => (o ? `${o.n > 1 ? `${o.n}×` : ''}${nf(o.S, 1, loc)}${o.Spe != null && o.Spe !== o.S ? `/${nf(o.Spe, 1, loc)}` : ''}` : '—');
+/** Uygulanan değişiklik: "TP-1/3 2,5→6, In 10→16 A"; yalnız cihaz değiştiyse kesit yazılmaz */
+export const changeText = (d) => { const a = cfg(d.from), b = cfg(d.to), dev = d.In ? `In ${nf(d.In[0])}→${nf(d.In[1])} A` : ''; return `${d.pano}/${d.no} ${dev && a === b ? dev : `${a}→${b}${dev && ', ' + dev}`}`; };
 const ST_COLOR = { ok: 'var(--ok, #2da44e)', bad: 'var(--danger, #d32f2f)', unchecked: 'var(--unchecked)', na: 'var(--muted, #888)' };
 
 async function dialog() {
@@ -272,7 +275,7 @@ async function dialog() {
           if (!R) run();
           if (!R) return;
           const { done, labels } = applyToProject(R), note = done.length && mdoc()?.order ? labelReport(mdoc(), labels) : '';
-          H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map((d) => `${d.pano}/${d.no} ${cfg(d.from)}→${cfg(d.to)}`).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) + (note ? `. ${note}` : '') : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler denetlenemedi') : t('Değişiklik yok — tüm kesitler uygun'));
+          H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map(changeText).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) + (note ? `. ${note}` : '') : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler denetlenemedi') : t('Değişiklik yok — tüm kesitler uygun'));
           resolve(done); close();
         } }, t('Uygula'))));
     isolateLtr(f); // sağdan sola arayüzde "2×185" ve bağıntılar soldan sağa kalır

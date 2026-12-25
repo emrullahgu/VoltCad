@@ -10,7 +10,7 @@
 //   NETDENETIM, NETCHECK      bağlantı grafiği bulguları (döngü, enerjisiz yük, sürücü çakışması, sahipsiz sembol…) —
 //                         kural motoru "net" paketinin bulgu görünümü (kod, öneri, yok say; MESAJLAR ile ortak; src/rules/views.js)
 import { insXY } from '../ocs.js';
-import { registerCommand, registerTool, registerAction, registerMenuItem, registerInit, getHost, onActiveDoc } from '../ext-api.js';
+import { registerCommand, registerTool, registerAction, registerMenuItem, registerInit, getHost, drawingName, onActiveDoc } from '../ext-api.js';
 import {
   buildNetGraph, impact, simulateOpen, breakerOf, breakerList, resolveTarget, nodeOfEntity, nodeLabel, impactCsv,
   loadTotals, energized, issueCounts, SRC,
@@ -248,7 +248,7 @@ function sized(H, width, build) {
   dlg.style.width = width;
   return H.openDlg(build).finally(() => { dlg.style.width = prev; });
 }
-const fileBase = (H) => String(H.modelDoc?.name || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
+const fileBase = () => String(drawingName() || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
 function saveCsv(H, name, text) { H.saveBlob(name, text, 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]); }
 
 // ---------------- etki sonucu ----------------
@@ -294,7 +294,7 @@ async function impactDialog() {
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
         b && b !== SRC ? h('button', { class: 'btn' + (S.open.has(b) ? ' danger' : ''), type: 'button', title: t('Simülasyonda bu şalteri aç / kapat (yalnız kaplama)'), onclick: () => { toggle(b); end(); H.toast(t('{node} {state} (simülasyon)', { node: nodeLabel(G, b), state: S.open.has(b) ? t('açıldı') : t('kapatıldı') })); } }, S.open.has(b) ? t('Şalteri kapat') : t('Şalteri aç')) : '',
         h('button', { class: 'btn', type: 'button', disabled: !liveIds(A.refs).length, onclick: () => { end(); selectRefs(A.refs, t('{label} etkisi', { label })); } }, t('Seç / göster')),
-        h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase(H)}_etki.csv`, impactCsv(G, { title: tOut('Etki analizi: {label}', { label }), summary: R.alreadyOff ? R.total : A, path: R.path, open: [...S.open] })) }, t('CSV')),
+        h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase()}_etki.csv`, impactCsv(G, { title: tOut('Etki analizi: {label}', { label }), summary: R.alreadyOff ? R.total : A, path: R.path, open: [...S.open] })) }, t('CSV')),
         h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(listDialog); } }, t('Şalter listesi')),
         h('span', { style: 'flex:1' }),
         h('button', { class: 'btn', type: 'button', onclick: () => { S.target = null; refresh(); end(); } }, t('Vurguyu kaldır')),
@@ -337,7 +337,7 @@ async function listDialog() {
       h('p', { class: 'note' }, t('Bağlı yük: şalterin altındaki devrelerin kurulu gücü (çizim ΣGUC, sembolü olmayan devrede cetvel P); eşzamanlılık uygulanmaz. Enerjisiz: kaynaktan kapalı şalterler üzerinden erişilemeyen elemanlar (pandapower unsupplied_buses yöntemi).')),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
         h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(issuesDialog); } }, t('Bulgular ({errors}, {warnings})', { errors: tn('{n} hata', cnt.error), warnings: tn('{n} uyarı', cnt.warning) })),
-        sim ? h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase(H)}_salter_simulasyonu.csv`, impactCsv(G, { title: tOut('Şalteri aç simülasyonu — enerjisiz kalanlar'), summary: sim.deenergized, open: [...S.open] })) }, t('Simülasyon CSV')) : '',
+        sim ? h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase()}_salter_simulasyonu.csv`, impactCsv(G, { title: tOut('Şalteri aç simülasyonu — enerjisiz kalanlar'), summary: sim.deenergized, open: [...S.open] })) }, t('Simülasyon CSV')) : '',
         sim ? h('button', { class: 'btn', type: 'button', disabled: !liveIds(sim.deenergized.refs).length, onclick: () => { end(); selectRefs(sim.deenergized.refs, t('enerjisiz kalanlar')); } }, t('Enerjisizleri seç')) : '',
         S.open.size ? h('button', { class: 'btn', type: 'button', onclick: () => { S.open.clear(); refresh(); reopen(); } }, t('Tümünü kapat')) : '',
         h('span', { style: 'flex:1' }),

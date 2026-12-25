@@ -1,6 +1,6 @@
 // Pano ısıl hesabı (IEC TR 60890) + bara sıcaklık artışı (DIN 43671): Hesap sekmesi, PANOISI komutu ve
 // elektrik hesap raporu bölümü. Hesap mantığı src/thermal.js içindedir (DOM'suz, test edilir).
-import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, getHost } from '../ext-api.js';
+import { registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, extData, extPart, getHost } from '../ext-api.js';
 import { thermalAnalysis, calcSteps, advice, busReason, busFinding, fillDefaults, ARRANGEMENTS, BAR_SIZES, REFS, DEFAULTS } from '../thermal.js';
 import { computeProject, computePanel } from '../panel.js';
 import { lookup as catLookup } from './catalog.js'; // d3c/cabcheck: katalog Pv ısıl hesaba otomatik girer
@@ -32,9 +32,10 @@ export function thermalState(name = curName) {
   let pn = list.find((p) => p.name === name) || null;
   if (!pn && list.length) { const cur = getHost().project().cur; pn = list[cur] || list[0]; }
   curName = pn ? pn.name : MANUAL;
-  const st = (s.panels[curName] ||= JSON.parse(JSON.stringify(DEFAULTS)));
+  const blank = !s.panels[curName], st = (s.panels[curName] ||= JSON.parse(JSON.stringify(DEFAULTS)));
   fillDefaults(st);
   if (!pn) st.src = 'manual';
+  if (blank) extPart(st);
   return { pn, st };
 }
 function panelResult(pn) {

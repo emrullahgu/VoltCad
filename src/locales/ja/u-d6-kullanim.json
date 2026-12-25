@@ -1,0 +1,4 @@
+{
+  "Komut sürerken yinelenemez. Önce komutu bitirin.": "コマンドの実行中はやり直しできません。先にコマンドを終了してください。",
+  "Yazı yüksekliği {h} (çizim ölçeğine göre); başka boy için geri alıp TEXTSIZE girin.": "文字高さ {h}（図面の尺度から決定）。別の大きさにするには、元に戻してから TEXTSIZE を設定してください。"
+}

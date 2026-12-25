@@ -2,7 +2,7 @@
 //   INSERTFILE (DWG / DXF / VCAD dosyasının tamamını blok olarak ekle) · BLOCKREPLACE · XPLODE · NCOPY
 //   -ATTEDIT · GATTE · -WBLOCK · REFEDIT (= BEDIT, yerinde) · REFCLOSE · REFSET
 // Saf mantık src/block/refops.js; pencereli komutlar src/ext/blocks.js. Belge: docs/features/blocks.md
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerInit, getHost, registry as EXT } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerInit, getHost, drawingName, registry as EXT } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { askObjects, D2R } from '../commands/util.js';
@@ -293,7 +293,7 @@ registerTool('-wblock', (ed) => promptTool(ed, { start(tl) {
     if (o.source === 'objects') { noteErased(ed.doc, ed.doc.deleteIds(t('WBLOCK: nesneler silindi'), o.ids.filter((id) => ed.doc.items.has(id) && ed.doc.items.get(id).e.type !== 'VIEWPORT'))); refresh(ed); } // AutoCAD: seçilen nesneler çizimden kalkar (OOPS / Geri al)
     msg(ed, t('WBLOCK: {n} nesne, {b} iç blok, {l} katman yazıldı', { n: w.stats.entities, b: w.stats.blocks, l: w.stats.layers }));
   };
-  str(ed, tl, title, t('Çıktı dosyasının adını girin'), wblockFileName({ source: 'objects' }, md.name), (f0) => {
+  str(ed, tl, title, t('Çıktı dosyasının adını girin'), wblockFileName({ source: 'objects' }, drawingName(md)), (f0) => {
     const file = wblockFileName({ source: 'block', name: f0.trim().split(/[\\/]/).pop().replace(/\.(dxf|dwg|vcad)$/i, '') });
     str(ed, tl, title, t('Var olan bloğun adını girin (=: dosya adıyla aynı blok, *: tüm çizim)'), t('yeni çizim tanımla'), (s) => {
       if (s === '*') { write(file, { source: 'all' }); return; }

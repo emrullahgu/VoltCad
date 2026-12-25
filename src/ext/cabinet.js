@@ -6,7 +6,7 @@
 // pano nesnesinde (pn.iec61439); ön görünüş bloğu DXF'e blok olarak yazılır, INSERT'in panosu VOLTCAD XDATA "cabpano".
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerXdataField,
-  extData, getHost,
+  extData, extPart, getHost,
 } from '../ext-api.js';
 import {
   analyzeCabinet, normalizeCabinet, panelRating, frontViewEntities, frontViewSvg, summaryLines, legendRows, bomRows, bomCsv,
@@ -54,10 +54,11 @@ export function cabinetOf(pn, create = true) {
     const hit = Object.entries(s.panels).find(([k, c]) => c?.uid === pn.uid && !live.has(k));
     if (hit) { delete s.panels[hit[0]]; cab = s.panels[pn.name] = hit[1]; }
   }
-  if (!cab) { if (!create) return null; cab = s.panels[pn.name] = {}; }
+  const blank = !cab;
+  if (blank) { if (!create) return null; cab = s.panels[pn.name] = {}; }
   normalizeCabinet(cab);
   cab.uid = ensureUid(pn);
-  return cab;
+  return blank ? extPart(cab) : cab; // pencereyi açmak değişiklik sayılmaz
 }
 function curPanel() {
   const list = panelList();

@@ -6,7 +6,7 @@ import { nameKey } from '../filename.js';
 import { pathKey } from './model.js';
 import { VD_DEFAULTS } from '../panel.js';
 import { RATING_DEFAULTS } from '../cabinet.js';
-import { isExtStart } from '../ext-api.js';
+import { extContent } from '../ext-api.js';
 
 export const PROJECTS_KEY = 'voltcad.panels.byfile';
 export const NO_KEY = '-';
@@ -64,6 +64,6 @@ export function projectSig(p) {
   const { list, cur, source, ...rest } = p, s = filled(source);
   if (s && +s.Ur === 400) delete s.Ur;
   if (s && +s.c === 1.1) delete s.c;
-  if (rest.ext) rest.ext = Object.fromEntries(Object.entries(rest.ext).filter(([k, v]) => !LOGS.has(k) && !isExtStart(v)));
+  if (rest.ext) rest.ext = Object.fromEntries(Object.entries(rest.ext).filter(([k]) => !LOGS.has(k)).map(([k, v]) => [k, extContent(v)]).filter(([, v]) => v !== undefined));
   return JSON.stringify([Array.isArray(list) ? list.map((p) => filled(withDefaults(p)) ?? null) : list, filled(s), filled(rest)]);
 }

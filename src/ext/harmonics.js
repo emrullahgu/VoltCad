@@ -38,6 +38,8 @@ function formView(st, { onChange, labelW = '45%' }) {
   const { h } = getHost();
   const wrap = h('div', { class: 'hm-form' });
   const openSpec = new Set();
+  const loadName = (L, i) => L.name || t('Yük {v}', { v: i + 1 });
+  let cableSel; // kablo denetimi listesi yük adlarını gösterir: ad değişince seçeneği de yenilenir
   const build = () => {
     const grid = () => h('div', { class: 'prop-grid', style: `grid-template-columns:minmax(96px,${labelW}) 1fr;margin-top:6px` });
     const sec = (tl) => h('div', { class: 'section-title', style: 'margin:10px 0 2px' }, tl);
@@ -71,7 +73,7 @@ function formView(st, { onChange, labelW = '45%' }) {
     add(g4, t('PEC-R [pu] (üretici)'), num(st, 'PECR', { min: '0', placeholder: t('boş: hesaplanmaz') }), t('Anma koşulunda sargı girdap akımı kaybı, I²R kaybı bazında pu — trafo üreticisinden'));
     add(g4, t('PLL-R [pu] (üretici)'), num(st, 'PLLR', { min: '0', placeholder: t('boş: 1 + PEC-R') }), t('Anma koşulunda en yüksek kayıp bölgesinin yük kaybı yoğunluğu, pu'));
     const loads = st.loads;
-    add(g4, t('Kablo kontrolü — devre'), sel(st, 'cableOf', [['total', t('Toplam (bara)')], ...loads.map((L, i) => [i, L.name || t('Yük {v}', { v: i + 1 })])]));
+    add(g4, t('Kablo kontrolü — devre'), cableSel = sel(st, 'cableOf', [['total', t('Toplam (bara)')], ...loads.map((L, i) => [i, loadName(L, i)])]));
 
     const list = h('div', { 'data-hm': 'loads' });
     loads.forEach((L, i) => list.append(loadCard(L, i)));
@@ -107,10 +109,10 @@ function formView(st, { onChange, labelW = '45%' }) {
     const rebuildCard = () => card.replaceWith(loadCard(L, i));
     const num = (k, a = {}) => h('input', { type: 'number', step: 'any', value: L[k] === '' || L[k] == null ? '' : String(L[k]), 'data-k': k, ...a,
       oninput: (e) => { L[k] = e.target.value === '' ? '' : +e.target.value; onChange(); } });
-    const name = h('input', { type: 'text', value: L.name || '', 'data-k': 'name', placeholder: t('Yük adı'), oninput: (e) => { L.name = e.target.value; onChange(false); } });
+    const name = h('input', { type: 'text', value: L.name || '', 'data-k': 'name', placeholder: t('Yük adı'), oninput: (e) => { L.name = e.target.value; cableSel.querySelectorAll('option')[i + 1].textContent = loadName(L, i); onChange(false); } });
     const del = h('button', { class: 'btn small', type: 'button', title: t('Yükü sil'), style: 'flex:0 0 auto', onclick: () => {
       st.loads.splice(i, 1);
-      if (st.cableOf !== 'total' && +st.cableOf >= st.loads.length) st.cableOf = 'total';
+      if (st.cableOf !== 'total' && +st.cableOf >= i) st.cableOf = +st.cableOf === i ? 'total' : st.cableOf - 1; // seçim yükü izler, sırasını değil
       build(); onChange();
     } }, '✕');
     const mode = h('select', { 'data-k': 'mode', onchange: (e) => { L.mode = e.target.value; rebuildCard(); onChange(); } },

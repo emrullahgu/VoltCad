@@ -104,7 +104,7 @@ function act(a, g, ed) {
     case 'fit': ed.r.zoomExtents(); return;
     case 'zoomin': ed.r.zoomAt(g.x, g.y, 2); return;
     case 'undo': runButton(ed, 'U'); return;
-    case 'redo': ed.run('REDO'); return;
+    case 'redo': runButton(ed, 'REDO'); return;
     default:
   }
 }

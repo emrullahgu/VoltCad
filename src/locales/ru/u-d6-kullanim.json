@@ -1,0 +1,4 @@
+{
+  "Komut sürerken yinelenemez. Önce komutu bitirin.": "Нельзя повторить действие во время выполнения команды. Сначала завершите команду.",
+  "Yazı yüksekliği {h} (çizim ölçeğine göre); başka boy için geri alıp TEXTSIZE girin.": "Высота текста {h} (по масштабу чертежа); для другого размера отмените и задайте TEXTSIZE."
+}

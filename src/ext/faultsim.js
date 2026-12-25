@@ -9,7 +9,7 @@
 //   ARIZAKAPAT, FAULTCLEAR      arıza kaplamasını kaldırır (ETKIKAPAT ile aynı kaplama)
 // Ayarlar (durumlar, Δt, cihaz atamaları, kural denetimi) proje verisinde saklanır: project.ext.faultsim (.vcad).
 import {
-  registerCommand, registerTool, registerAction, registerMenuItem, registerExportItem, registerInit, extData, getHost, onActiveDoc,
+  registerCommand, registerTool, registerAction, registerMenuItem, registerExportItem, registerInit, extData, getHost, drawingName, onActiveDoc,
 } from '../ext-api.js';
 import { buildNetGraph, nodeOfEntity, resolveTarget, simulateOpen, powerMismatches, withLargerPower } from '../netgraph.js';
 import { buildNetModel, resolveBus, netLabel } from '../net/model.js';
@@ -269,7 +269,7 @@ function sized(H, width, build) {
   if (dlg?.style) dlg.style.width = width;
   return H.openDlg(build).finally(() => { if (dlg?.style) dlg.style.width = prev; });
 }
-const fileBase = (H) => String(H.modelDoc?.name || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
+const fileBase = () => String(drawingName() || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
 function saveCsv(H, name, text) { return H.saveBlob(name, text, 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]); }
 const STATUS_COLOR = (d) => (d.first ? 'var(--ok)' : d.trips ? 'var(--danger)' : 'inherit');
 
@@ -329,7 +329,7 @@ async function simDialog() {
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
         h('button', { class: 'btn', type: 'button', disabled: !c?.timeline?.length, title: t('Olayları sırayla oynat: açmalar çizimde kaplamaya eklenir'), onclick: () => { end(); animate(c); } }, t('Canlandır')),
         h('button', { class: 'btn', type: 'button', disabled: !c?.first, onclick: () => { guard(() => showOverlay(c.trips)); end(); } }, t('Çizimde göster')),
-        h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase(H)}_ariza.csv`, faultCsv(C.M, inOutLang(() => simulateFault(C.M, FS.node, { ...simOptions(C, modeOf(C.M)), I: FS.I })))) }, 'CSV'),
+        h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase()}_ariza.csv`, faultCsv(C.M, inOutLang(() => simulateFault(C.M, FS.node, { ...simOptions(C, modeOf(C.M)), I: FS.I })))) }, 'CSV'),
         h('button', { class: 'btn', type: 'button', onclick: () => { end(); guard(scanDialog); } }, t('Ağı tara')),
         h('label', { title: t('Ağ taraması bulgularını kural denetimine (MESAJLAR) kat') }, h('input', { type: 'checkbox', checked: st.rule, onchange: (e) => saveSettings({ ...settings(), rule: e.target.checked }) }), t(' Kural denetimine kat')),
         h('span', { style: 'flex:1' }),
@@ -356,7 +356,7 @@ const scanOut = (C, S) => (getOutLang() === getLang() ? S : inOutLang(() => scan
 async function exportScan() {
   const H = getHost();
   const { S, C } = runScan();
-  return saveCsv(H, `${fileBase(H)}_ariza_taramasi.csv`, scanCsv(C.M, scanOut(C, S)));
+  return saveCsv(H, `${fileBase()}_ariza_taramasi.csv`, scanCsv(C.M, scanOut(C, S)));
 }
 
 async function scanDialog() {
@@ -380,7 +380,7 @@ async function scanDialog() {
       S.counts.unchecked ? h('p', { style: 'color:var(--unchecked)' }, t('{n} noktada seçicilik kontrol edilemedi (eksik veri ya da çok yönlü besleme); ayrıntı bulgularda.', { n: S.counts.unchecked })) : '',
       h('p', { class: 'note' }, t('Bulgular: {n} (ARIZA.SECICILIK, ARIZA.ACMAYOK, ARIZA.VERI). "Kural denetimine kat" açıksa MESAJLAR paletinde de görünür.', { n: S.findings.length })),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase(H)}_ariza_taramasi.csv`, scanCsv(C.M, scanOut(C, S))) }, 'CSV'),
+        h('button', { class: 'btn', type: 'button', onclick: () => saveCsv(H, `${fileBase()}_ariza_taramasi.csv`, scanCsv(C.M, scanOut(C, S))) }, 'CSV'),
         h('button', { class: 'btn', type: 'button', onclick: () => { end(); H.editor?.run?.('messages'); } }, t('Mesajlar')),
         h('span', { style: 'flex:1' }),
         h('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: end }, t('Kapat'))));

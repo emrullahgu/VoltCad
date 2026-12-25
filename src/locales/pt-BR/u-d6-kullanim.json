@@ -1,0 +1,4 @@
+{
+  "Komut sürerken yinelenemez. Önce komutu bitirin.": "Não é possível refazer enquanto um comando está em execução. Conclua primeiro o comando.",
+  "Yazı yüksekliği {h} (çizim ölçeğine göre); başka boy için geri alıp TEXTSIZE girin.": "Altura do texto {h} (conforme a escala do desenho); para outro tamanho, desfaça e defina TEXTSIZE."
+}
