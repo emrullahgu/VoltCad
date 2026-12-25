@@ -36,6 +36,8 @@ const model = () => H()?.modelDoc || H()?.doc;
 const desk = () => (typeof window !== 'undefined' && window.desktop) || null;
 /** Geri al adımının yazılacağı belge: paftada pafta belgesi (Ctrl+Z orada çalışır) */
 const leadOf = (doc) => { const d = H()?.doc; return d && d !== doc && (doc.layouts || []).some((L) => L._doc === d) ? d : doc; };
+/** Geçerli katman adı değişen bağımlı katmansa yeni adı izler */
+const followCurrent = (rows, fwd) => { const ed = H()?.editor, r = (rows || []).find((q) => q[fwd ? 0 : 1] === ed?.currentLayer); if (r) ed.currentLayer = r[fwd ? 1 : 0]; };
 /** Katman adını izleyen öteki durumlar (pencere katman ayarları, süzgeçler, malzemeler) yeni ada geçer / döner */
 const layerHooks = (doc) => {
   let lts = []; // [pencere, KATMAN, eski, yeni]: pencereye özgü çizgi tipi de yeni ada geçer
@@ -49,7 +51,7 @@ const layerHooks = (doc) => {
     lts.forEach((r) => setLt(r, true));
   };
 };
-const renameLayers = (doc, fwd, res) => { for (const [a, b] of res?.newLayers || []) for (const fn of registry.layerRename || []) { try { fn(doc, fwd ? a : b, fwd ? b : a); } catch (e) { console.warn('Katman adı kancası', e); } } };
+const renameLayers = (doc, fwd, res) => { followCurrent(res?.newLayers, fwd); for (const [a, b] of res?.newLayers || []) for (const fn of registry.layerRename || []) { try { fn(doc, fwd ? a : b, fwd ? b : a); } catch (e) { console.warn('Katman adı kancası', e); } } };
 const xtx = (doc, label, mutate, extra = {}) => xrefTransaction(doc, label, mutate, { onRefresh, lead: leadOf(doc), ...extra });
 const hostPath = () => H()?.app?.savePath || H()?.app?.filePath || null;
 const msg = (tt, err = false) => { const h = H(); if (h?.app?.message) h.app.message(tt, err); else h?.toast?.(tt, err); };
@@ -91,7 +93,7 @@ for (let i = 0; i < CLIP_CHUNKS; i++) {
 registerXdataField({
   key: 'xrefst', label: t('Dış referans durumu'),
   get: (e, doc) => (e?.type === 'INSERT' && doc?.blocks?.get(e.name)?._xref?.status === XREF_STATUS.UNLOADED ? 'U' : ''),
-  set: (e, v, doc) => { if (v === 'U' && e?.name && doc) (doc._xrefUnl = doc._xrefUnl || new Set()).add(e.name); },
+  set: (e, v, doc) => { if (v === 'U' && e?.name && doc) { e._xrefU = 1; (doc._xrefUnl = doc._xrefUnl || new Set()).add(e.name); } },
 });
 
 /** Blok içeriğinin blok koordinatındaki sınırları [x0,y0,x1,y1] (ters kırpmanın dış çerçevesi) */
@@ -135,7 +137,18 @@ registerDxfWriter((e, owner, w) => {
 registerDxfPrepare((doc) => {
   const added = [];
   for (const b of xrefBlocks(doc).values()) for (const [n, p] of Object.entries(b._xref.saved || {})) if (!doc.layers.has(n)) { doc.layers.set(n, { off: false, frozen: false, locked: false, color: '#ffffff', ...p, name: n }); added.push(n); }
-  return () => { for (const n of added) doc.layers.delete(n); };
+  // _xrefU: eklemenin XDATA'sına yazılan "boşaltıldı" durumu. Durum değişince ekleme de değişmiş sayılır; yoksa kaynak yaması
+  // eski XDATA'yı aynen bırakır ve boşaltılan referans yeniden açılışta yüklenirdi (ya da tersi)
+  const marks = [], mark = (e) => {
+    if (e?.type !== 'INSERT') return;
+    const u = doc.blocks.get(e.name)?._xref?.status === XREF_STATUS.UNLOADED;
+    if (u === !!e._xrefU) return;
+    marks.push(e); if (u) e._xrefU = 1; else delete e._xrefU;
+  };
+  for (const it of doc.items.values()) mark(it.e);
+  for (const L of doc.layouts || []) if (L._doc) for (const it of L._doc.items.values()) mark(it.e); else (L.entities || []).forEach(mark);
+  for (const b of doc.blocks.values()) if (!isXrefBlock(b) && !b?._xdep) (b?.entities || []).forEach(mark);
+  return () => { for (const n of added) doc.layers.delete(n); for (const e of marks) if (e._xrefU) delete e._xrefU; else e._xrefU = 1; };
 });
 registerDxfFinalizer((w) => {
   const doc = w.doc, P = w.P;
@@ -417,7 +430,8 @@ async function checkStatus(doc, { quiet = false, only = null } = {}) {
 }
 
 function onRefresh() {
-  const h = H();
+  const h = H(), cur = h?.editor?.currentLayer;
+  if (cur && cur.includes('|') && !model()?.layers.has(cur)) h.editor.currentLayer = '0'; // boşaltılan / ayrılan referansın katmanı geçerli kalmasın
   h?.renderLayers?.();
   h?.renderer?.request?.();
   renderPanel();
@@ -690,6 +704,13 @@ function setType(name, overlay) {
   const doc = model();
   try { xtx(doc, (overlay ? t('XREF türü: {name} → Bindirme', { name }) : t('XREF türü: {name} → Ekli', { name })), () => { setXrefMeta(doc, name, { overlay }); }); } catch (err) { msg(err.message, true); }
 }
+/** Kayıtlı yolu değiştirir. Yeni yol başka dosyayı gösteriyorsa eski yer (found) unutulur: yoksa bulunamayan yeni yol yerine eski dosya sessizce yüklenirdi → aynı dosya mı */
+function setPath(doc, name, path) {
+  const x = doc.blocks.get(name)._xref, pathType = pathTypeOf(path), at = candidatePaths(path, xrefHostPath(doc, name, hostPath()))[0];
+  const same = !!x.found && ((at && samePath(at, x.found)) || (pathType === 'none' && baseName(path).toUpperCase() === baseName(x.found).toUpperCase()));
+  xtx(doc, t('XREF yolu: {name}', { name }), () => { setXrefMeta(doc, name, { path, pathType, file: baseName(path) || x.file, ...(same ? {} : { found: null }) }); });
+  return same;
+}
 async function pathDialog(name) {
   const h = H(), { h: el } = h, doc = model();
   const x = isXrefBlock(doc.blocks.get(name)) ? doc.blocks.get(name)._xref : null;
@@ -710,7 +731,8 @@ async function pathDialog(name) {
   });
   if (!r) return;
   if (r.browse) { await reloadXrefs([name], { browse: true }); return; }
-  try { xtx(doc, t('XREF yolu: {name}', { name }), () => { setXrefMeta(doc, name, { path: r.path, pathType: r.pathType, file: baseName(r.path) || x.file }); }); } catch (err) { msg(err.message, true); }
+  if (!r.path || r.path === x.path) return;
+  try { if (!setPath(doc, name, r.path) && desk()) await reloadXrefs([name]); } catch (err) { msg(err.message, true); }
 }
 function selectRefs(name) {
   const h = H(), ed = h.editor, doc = model();
@@ -940,7 +962,7 @@ registerAction('xrefcmd', async (ed) => {
       const x = model().blocks.get(name)._xref;
       let p; try { p = await ed.ask('string', t('"{name}" eski yol: {path} — Yeni yol:', { name, path: x.path || '—' }), null, { spaces: true }); } catch { return; }
       p = String(p || '').trim(); if (!p) continue;
-      xtx(model(), t('XREF yolu: {name}', { name }), () => { setXrefMeta(model(), name, { path: p, pathType: pathTypeOf(p), file: baseName(p) }); });
+      setPath(model(), name, p);
     }
     await reloadXrefs(n);
     return;
@@ -982,7 +1004,7 @@ registerTool('xclip', (ed) => {
       if (stage === 'new' && mode === 'sel') {
         const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it?.e?.type !== 'INSERT' && !!closedRing(it));
         const ring = id != null && closedRing(doc.items.get(id));
-        if (!ring) { ed.app.message(t('Kapalı polyline / daire bulunamadı'), true); return; }
+        if (!ring) { ed.app.message(t('Polyline ya da daire bulunamadı'), true); return; }
         finishClip(ring); return;
       }
       if (stage === 'opt' || stage === 'newq') return;
@@ -1006,7 +1028,7 @@ registerTool('xclip', (ed) => {
       if (stage === 'new' && !mode) {
         if (k === 'R' || k === 'RECTANGULAR' || k === 'D' || k === 'DIKDORTGEN' || k === 'DİKDÖRTGEN') { mode = 'rect'; ed.setPrompt(t('XCLIP — İlk köşe:')); return true; }
         if (k === 'P' || k === 'POLYGONAL' || k === 'COKGEN' || k === 'ÇOKGEN') { mode = 'poly'; ed.setPrompt(t('XCLIP — İlk nokta:')); return true; }
-        if (k === 'S' || k === 'SELECT' || k === 'SEC' || k === 'SEÇ') { mode = 'sel'; ed.setPrompt(t('XCLIP — Kapalı polyline / daireyi seçin:')); return true; }
+        if (k === 'S' || k === 'SELECT' || k === 'SEC' || k === 'SEÇ') { mode = 'sel'; ed.setPrompt(t('XCLIP — Polyline ya da daireyi seçin:')); return true; }
         if (k === 'I' || k === 'INVERT' || k === 'TERS') { invert = !invert; ed.app.message(invert ? t('Ters mod: sınırın içindeki nesneler gizlenir') : t('Normal mod: sınırın dışındakiler gizlenir')); ed.setPrompt(NEWP()); return true; }
         return false;
       }
@@ -1065,12 +1087,12 @@ registerTool('xclip', (ed) => {
   return tt;
 });
 
-/** Kapalı nesnenin halkası (çizim ilkellerinden) */
+/** Kapalı nesnenin halkası (çizim ilkellerinden); açık polyline'ın uçları birleştirilir (AutoCAD) */
 function closedRing(it) {
   for (const p of it?.prims || []) {
     if (p.t === 'pl' && p.pts.length >= 6) {
       const n = p.pts.length;
-      if (p.closed || (Math.abs(p.pts[0] - p.pts[n - 2]) < 1e-9 && Math.abs(p.pts[1] - p.pts[n - 1]) < 1e-9)) return p.pts.slice();
+      if (p.closed || /POLYLINE/.test(it.e?.type) || (Math.abs(p.pts[0] - p.pts[n - 2]) < 1e-9 && Math.abs(p.pts[1] - p.pts[n - 1]) < 1e-9)) return p.pts.slice();
     }
   }
   return null;

@@ -19,6 +19,7 @@ const cel = (k, spec) => registerSysvar(k, {
 cel('CELTYPE', { type: 'string', desc: t('Yeni nesnelerin çizgi tipi'), normalize: (v) => {
   const s = String(v ?? '').trim().toUpperCase(), d = getHost()?.modelDoc;
   if (!s || (d && ![BYLAYER, BYBLOCK, 'CONTINUOUS'].includes(s) && !d.ltypes.has(s))) throw new Error(t('Çizgi tipi yüklü değil: {lt}', { lt: s }));
+  if (s.includes('|')) throw new Error(t('Dış referansın çizgi tipi geçerli yapılamaz: {lt}', { lt: s }));
   return s;
 } });
 cel('CELTSCALE', { type: 'real', desc: t('Yeni nesnelerin çizgi tipi ölçeği'), normalize: (v) => { const n = toNumber(v); if (!(n > 0 && Number.isFinite(n))) throw new Error(t('CELTSCALE sıfırdan büyük olmalı')); return n; } });

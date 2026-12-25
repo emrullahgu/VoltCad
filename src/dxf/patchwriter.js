@@ -102,6 +102,10 @@ const ownNod = (doc) => { const o = new Set(); for (const [k, fn] of Object.entr
  * Yükleme sonrası (tüm yükleme kancalarından sonra) durum görüntüsü: değişiklik algısı içerik özetiyle (dxfident contentHash).
  */
 export function takeSnapshot(doc) {
+  const undo = []; // yazıcı gibi: geçici kayıtlar (boşaltılmış dış referansın katmanları) kaynağa ait sayılsın
+  try { for (const fn of doc ? EXT.dxfPrepares || [] : []) undo.push(fn(doc)); return snapshotOf(doc); } finally { while (undo.length) undo.pop()?.(); }
+}
+function snapshotOf(doc) {
   const ents = new Map();
   for (const [k, e] of stateKeys(doc)) ents.set(k, contentHash(e));
   const blocks = new Map();
@@ -682,7 +686,11 @@ function patchCore(doc, P, ctx) {
     if (patchLayer(S, si, was, now, pe) || trCh) stats.layersPatched++;
     if (was.lt !== now.lt) { ltNeed.push(now.lt); ltMoved.add(si); }
   }
-  for (const nu of snap.layers.keys()) {
+  // açılışta dış referans olup artık olmayan (ayrılan, bağlanan) adın kaynakta kalan "AD|X" kayıtları da silinir
+  const isX = new Set([...(doc.blocks || [])].filter(([, b]) => b?._xref?.status).map(([k]) => up(k)));
+  const unloaded = new Set([...(doc.blocks || [])].filter(([, b]) => b?._xref?.status === 'unloaded').map(([k]) => up(k))); // saklanan katmanları çizgi tiplerini kullanır: kayıt durur
+  const orphans = (st) => [...(st?.byName.keys() || [])].filter((n) => { const x = n.includes('|') ? n.slice(0, n.indexOf('|')) : ''; return x && ((snap.blocks.get(x)?.flags || 0) & 4) && !isX.has(x); });
+  for (const nu of new Set([...snap.layers.keys(), ...orphans(sLayer)])) {
     if (curLayers.has(nu) || nu === '0' || renamedOld.has(nu)) continue;
     const si = sLayer?.byName.get(nu);
     if (si != null && dropSymbol('LAYER', si, nu)) stats.layersDropped++;
@@ -702,8 +710,8 @@ function patchCore(doc, P, ctx) {
       tabRepl.set(si, fi); stats.tabPatched++;
     }
     const curU = new Set([...(cur?.keys?.() || [])].map(up));
-    for (const nu of was.keys()) {
-      if (curU.has(nu) || protect.has(nu)) continue;
+    for (const nu of new Set([...was.keys(), ...orphans(st)])) {
+      if (curU.has(nu) || protect.has(nu) || (nu.includes('|') && unloaded.has(nu.slice(0, nu.indexOf('|'))))) continue;
       const si = st.byName.get(nu);
       if (si != null && !drop.has(si) && dropSymbol(table, si, nu, table === 'LTYPE' ? ltMoved : null)) stats.tabDropped++;
     }

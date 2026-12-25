@@ -326,7 +326,7 @@ export class CommandEngine {
           const names = async () => String(await this.text()).split(',').map((s) => s.trim()).filter(Boolean);
           const match = (pat) => [...this.doc.layers.values()].filter((L) => pat.some((p) => wc(L.name, p)));
           if (k === 'M' || k === 'MAKE') { const v = await this.text(); this.doc.addLayer(v); ed.currentLayer = v; }
-          else if (k === 'S' || k === 'SET') { const v = await this.text(); if (!this.doc.layers.has(v)) throw new LispError(t('katman yok: {name}', { name: v })); ed.currentLayer = v; }
+          else if (k === 'S' || k === 'SET') { const v = await this.text(); if (!this.doc.layers.has(v)) throw new LispError(t('katman yok: {name}', { name: v })); if (v.includes('|')) throw new LispError(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: v })); ed.currentLayer = v; }
           else if (k === 'N' || k === 'NEW') for (const v of await names()) this.doc.addLayer(v);
           else if (k === 'C' || k === 'COLOR') { const col = colorOf(await this.text()); const ls = match(await names()); for (const L of ls) if (ACI[col]) setLayerColor(L, ACI[col], col); }
           else if (k === 'LT' || k === 'LTYPE') { const lt = (await this.text()).toUpperCase(); for (const L of match(await names())) L.lt = lt; }

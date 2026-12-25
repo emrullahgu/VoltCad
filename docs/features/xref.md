@@ -12,7 +12,7 @@ Kod:
 - `electron/ipc/xrefs.cjs`: masaüstünde dış referans dosyası okuma ve klasörde arama (yalnız okuma).
 - `src/ext/xref.js`: komutlar, palet, iletişim kutuları, dosya okuma, açılışta çözümleme, DXF kancaları.
 
-Testler: `tests/xref.test.js`, `tests/xclip.test.js`, `tests/xref-r5.test.js`, `tests/xref-r5-yama.test.js`, `tests/xref-r5-inceleme.test.js`, `tests/xref-r5-inceleme2.test.js`.
+Testler: `tests/xref.test.js`, `tests/xclip.test.js`, `tests/xref-r5.test.js`, `tests/xref-r5-yama.test.js`, `tests/xref-r5-inceleme.test.js`, `tests/xref-r5-inceleme2.test.js`, `tests/xref-r5-inceleme3.test.js`.
 
 ## Komutlar
 
@@ -75,7 +75,7 @@ Palette her referans için ad, durum, tür (Ekli/Bindirme) ve ekleme sayısı li
 - **Ayır** (XDETACH; onay ister).
 - **Bağla…** (BIND).
 - **Ad…** (XRENAME) ve **Aç** (XOPEN).
-- **Yol…**: kayıtlı yolu ve yol türünü düzenler.
+- **Yol…**: kayıtlı yolu ve yol türünü düzenler. Yeni yol başka bir dosyayı gösteriyorsa o dosya yüklenir (masaüstü); bulunamazsa eski dosya yerine geçmez, durum "Bulunamadı" olur ve çizimdeki içerik kalır.
 - **Gözat…**: başka bir dosya seçip yeniden yükler.
 - **Ekli yap / Bindirme yap**.
 - **Seç**.
@@ -97,7 +97,7 @@ Eksik referans varsa üst çubukta **Eksik dosyaları klasörde ara…** görün
 - Eski XATTACH sürümünün (`app.xattachLegacy`) gömülü `XREF_<dosya>` blokları yalnız `_xref: {file, time}` taşır. Bunlar **sıradan blok** sayılır: içerikleri DXF'e yazılır (70 = 0), palette listelenmez, UNLOAD/DETACH/BIND uygulanmaz. Eski .vcad dosyaları bu yüzden olduğu gibi açılır ve dışa aktarılır.
 - Bağımlı katmanlar `AD|KATMAN`, bağımlı bloklar `AD|BLOK` biçiminde adlandırılır. Katman `0` ve `Defpoints` önek almaz (AutoCAD gibi).
 - İç içe referans (referans dosyasının içindeki XREF) ayrı bir dış referans bloğu olur. Katmanları `ALT|KATMAN` biçimindedir ve üst referansı `parents` alanında tutulur.
-- Çizgi tipleri ve yazı stilleri de `AD|X` olur (`BYLAYER`, `BYBLOCK`, `CONTINUOUS` dışında), böylece aynı adlı farklı tanımlar karışmaz. LTYPE ve STYLE kayıtları DXF'te 16 + 32 bayrağıyla yazılır. Bağımlı çizgi tipi ve stiller özellik listelerinde sunulmaz.
+- Çizgi tipleri ve yazı stilleri de `AD|X` olur (`BYLAYER`, `BYBLOCK`, `CONTINUOUS` dışında), böylece aynı adlı farklı tanımlar karışmaz. LTYPE ve STYLE kayıtları DXF'te 16 + 32 bayrağıyla yazılır. Bağımlı katman, çizgi tipi ve stiller özellik listelerinde sunulmaz; bağımlı katman ve çizgi tipi geçerli yapılamaz (AutoCAD gibi).
 - Aynı adlı ama farklı klasördeki iki iç içe dosya ayrı referans olur; iki referansın ortak iç içe dosyası bir kez yüklenir.
 
 ### Yükleme ve yeniden yükleme
@@ -157,7 +157,7 @@ Birden çok ad (ya da `*`) verilince üst referanslar iç içe olanlardan önce 
 İç içe referans tek başına ayrılamaz; üst referans ayrılmalı ya da bağlanmalıdır (AutoCAD kuralı).
 
 ### BIND (Bağla)
-Referans dosyadan koparılıp çizimin kalıcı parçası olur. Blok adı aynı kalır, `_xref` kalkar. İç içe referanslar önce bağlanır. Boşaltılmış ya da çözülmemiş referans bağlanamaz. "Yeniden yüklenmeli" ya da "Bulunamadı" durumundaki referans, içeriği bellekteyse bağlanabilir.
+Referans dosyadan koparılıp çizimin kalıcı parçası olur. Blok adı aynı kalır, `_xref` kalkar. İç içe referanslar önce bağlanır. Boşaltılmış ya da çözülmemiş referans bağlanamaz. "Yeniden yüklenmeli" ya da "Bulunamadı" durumundaki referans, içeriği bellekteyse bağlanabilir. Bağlanan blok ve çizgi tipleri, çizimde kullanılmasa da DXF'e yazılır.
 
 **Bağlama türleri:**
 - *Bağla (Bind)*: `AD|X` → `AD$0$X`.
@@ -187,7 +187,7 @@ Herhangi bir blok veya dış referans eklemesine uygulanır. Önceden seçim var
 - `N` (yeni sınır): eski sınır varsa önce `Eski sınır silinsin mi? [Evet(E)/Hayır(H)] <Evet>` sorulur. Ardından `[Polyline seç(S)/Çokgen(P)/Dikdörtgen(R)/Ters kırp(I)] <Dikdörtgen>`:
   - `R`: iki köşe.
   - `P`: noktalar girilir, Enter ile bitirilir, `U` son noktayı geri alır.
-  - `S`: kapalı polyline ya da daire seçilir (yaylar noktalara açılır).
+  - `S`: polyline ya da daire seçilir (açık polyline'ın uçları birleştirilir; yaylar noktalara açılır).
   - `I`: ters mod. Sınırın **içi** gizlenir.
 - `Clipdepth` 2B çizimde uygulanmaz.
 

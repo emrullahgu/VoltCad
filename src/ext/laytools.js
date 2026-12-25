@@ -97,6 +97,7 @@ function setCurrent(ed, name) {
   const L = ed.doc.layers.get(name);
   if (!L) return;
   if (L.frozen) { say(ed, t('Donmuş katman geçerli yapılamaz.'), true); return; }
+  if (name.includes('|')) { say(ed, t('Dış referans katmanı geçerli yapılamaz: {name}', { name }), true); return; }
   if (!commitLayerEdits(env(ed), t('Geçerli katman: {name}', { name }), [], name)) { say(ed, t('"{name}" zaten geçerli katman.', { name })); return; }
   say(ed, t('"{name}" artık geçerli katman.', { name }));
 }
