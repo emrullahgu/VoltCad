@@ -16,7 +16,7 @@
 | Komut | İş |
 |---|---|
 | `U`, **Ctrl+Z** | Son işlemi geri alır |
-| `REDO`, **Ctrl+Y**, Ctrl+Shift+Z | Son geri alınanı yineler |
+| `REDO`, **Ctrl+Y**, Ctrl+Shift+Z | Son geri alınanı yineler. Komut sürerken çalışmaz: komut kesilmez, önceki çizim değişmez |
 | `UNDO`, `GERIAL` | Seçenekli geri alma (aşağıda) |
 | `OOPS`, `SILINENIGETIR` | Son SİL'in (betikteki SİL dahil; ya da BLOCK, BLOCKDLG, WBLOCK'un) sildiği nesneleri geri getirir. Aradaki işlemler kalır. Geometrik kısıtları geri getirmez (`src/oops.js`) |
 | `UNDOMEM`, `GERIALBELLEK` | Geri alma bellek bütçesini gösterir / ayarlar (**Düzen** menüsünde de var) |

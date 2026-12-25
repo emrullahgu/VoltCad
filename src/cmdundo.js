@@ -44,5 +44,10 @@ export function undoKey(ed) {
   }
   ed.app.message?.(t('Bu istemde geri alınacak adım yok. Önceki komutları geri almak için önce komutu bitirin.'), true);
 }
-/** Düğme, menü ve dokunmatik komutları: "U" Ctrl+Z ile aynı işi yapar, ötekiler olduğu gibi çalışır */
-export function runButton(ed, cmd) { if (/^(U|undo)$/.test(cmd)) undoKey(ed); else ed.run(cmd); }
+/** Ctrl+Y ve Yinele düğmeleri: komut sürerken önceki çizim yinelenmez ve komut kesilmez (AutoCAD: YİNELE komut isteminde çalışır) */
+export function redoKey(ed) {
+  if (SO.isSelecting(ed) || ed.tool?.onPoint || ed.tool?.onValue || ed.transStack?.length) { ed.app.message?.(t('Komut sürerken yinelenemez. Önce komutu bitirin.'), true); return; }
+  ed.run('redo');
+}
+/** Düğme, menü ve dokunmatik komutları: "U" ve "REDO" Ctrl+Z ve Ctrl+Y ile aynı işi yapar, ötekiler olduğu gibi çalışır */
+export function runButton(ed, cmd) { if (/^(U|undo)$/.test(cmd)) undoKey(ed); else if (/^redo$/i.test(cmd)) redoKey(ed); else ed.run(cmd); }

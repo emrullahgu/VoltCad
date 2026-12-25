@@ -108,3 +108,25 @@ test('PLINE: her alt istemde boş Enter komutu bitirmez, Esc çizilenleri yazar'
     }
   }
 });
+
+test('Yinele komut sürerken önceki çizimi getirmez ve komutu kesmez; boşta yineler (bütün komutların ilk istemi)', () => {
+  const bad = [];
+  for (const [n, path] of states) {
+    if (path.length) continue;
+    const s = at(n, path);
+    if (!s || (s.ed.tool && !s.ed.tool.onPoint && !s.ed.tool.onValue)) continue;
+    const op = { label: 'x', changes: [{ id: 1e9, before: null, after: { type: 'POINT', layer: '0', position: { x: 5, y: 5, z: 0 } } }] };
+    s.doc.redoStack.push(op);
+    runButton(s.ed, 'REDO');
+    if (s.doc.redoStack.at(-1) !== op || !live(s.ed)) bad.push(n);
+    s.ed.cancel(); s.ed.cancel();
+  }
+  assert.deepEqual(bad, []);
+  const R = cizim().go('L', '0,0', '10,0', '', 'U', 'C', '5,5');
+  runButton(R.ed, 'redo');
+  assert.equal(R.all('LINE').length, 0); assert.equal(R.ed.tool?.name, 'circle');
+  R.go('3'); // yeni nesne yineleme yığınını siler
+  assert.deepEqual(R.all().map((e) => e.type), ['CIRCLE']);
+  R.go('U'); runButton(R.ed, 'redo');
+  assert.deepEqual(R.all().map((e) => e.type), ['CIRCLE'], 'boşta yineler');
+});

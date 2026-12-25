@@ -58,7 +58,7 @@ import { followUiLang } from './ext/language.js';
 import { outLangRow } from './ui/outlang-row.js';
 import { isoMenuItems } from './ext/isodraft.js';
 import { formatN } from './scalelist.js';
-import { undoKey } from './cmdundo.js';
+import { undoKey, redoKey } from './cmdundo.js';
 import { isLispLine, giveLispPoint } from './cmdline/lispline.js';
 import { findLayout, layoutNameError, nextLayoutName } from './layout/names.js'; // r6-pafta
 import { addLayout } from './layout/list.js';
@@ -305,7 +305,7 @@ if (EXT.menu.length) {
   $('#fileGroup').append(menu(btnExt, EXT.menu.map((it) => ({ label: it.label, kbd: shownCommand(it.kbd), run: () => { it.run(); canvas.focus(); } }))));
 }
 const btnUndo = tbtn('undo', '', t('Geri al (Ctrl+Z)'), () => undoKey(editor));
-const btnRedo = tbtn('redo', '', t('Yinele (Ctrl+Y)'), () => editor.run('redo'));
+const btnRedo = tbtn('redo', '', t('Yinele (Ctrl+Y)'), () => redoKey(editor));
 $('#editGroup').append(btnUndo, btnRedo);
 
 const toggles = {
@@ -483,7 +483,7 @@ window.addEventListener('keydown', (e) => {
   const cmdEmpty = document.activeElement?.id === 'cmdInput' && !document.activeElement.value;
   if (typing() && !(cmdEmpty && ctrl && ['z', 'y', 'a', 'f'].includes(e.key.toLowerCase()))) return; // Ü3.1: Ctrl+A "Nesneleri seçin" isteminde de
   const ur = undoRedoOf(e); // Ctrl/⌘+Z geri al; Ctrl+Y, Ctrl/⌘+Shift+Z, ⌘Y yinele
-  if (ur) { e.preventDefault(); if (ur === 'redo') editor.run('redo'); else undoKey(editor); return; }
+  if (ur) { e.preventDefault(); if (ur === 'redo') redoKey(editor); else undoKey(editor); return; }
   if (ctrl && e.key.toLowerCase() === 'a') { e.preventDefault(); editor.selectAll(); return; }
   if (ctrl && e.key.toLowerCase() === 'f') { e.preventDefault(); editor.run('FIND'); return; }
   if (e.key === 'Escape') { escapeAll(); return; }
