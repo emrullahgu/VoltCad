@@ -92,6 +92,7 @@ export function openQselect(ed, keep = null) {
   }).then(async (r) => {
     if (r === 'pick') {
       const ids = await ed.askSelection(t('Nesneleri seçin, ardından Enter’a basın (Esc: iptal)'));
+      if (ids === undefined) return null; // yeni komut başladı
       if (ids?.length) setSelection(ed, ids);
       return openQselect(ed, { ...S, scope: 'sel' });
     }

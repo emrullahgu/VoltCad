@@ -38,7 +38,10 @@ export function undoKey(ed) {
   if (picking && SO.dropMethod(ed)) { softRequest(ed.r); return; }
   const tool = ed.tool;
   if (tool?.undoStep && tool.undoStep() !== false) { softRequest(ed.r); return; }
-  if (tool && !tool.onPoint && !tool.onValue) { ed.run('U'); return; } // girdi beklemeyen araç (KAYDIR)
+  if (tool && !tool.onPoint && !tool.onValue) { // girdi beklemeyen araç (KAYDIR)
+    if (ed.transStack?.length) { ed.finishTool(); undoKey(ed); } else ed.run('U'); // şeffaf 'P: biter, dış komutun son adımı alınır
+    return;
+  }
   ed.app.message?.(t('Bu istemde geri alınacak adım yok. Önceki komutları geri almak için önce komutu bitirin.'), true);
 }
 /** Düğme, menü ve dokunmatik komutları: "U" Ctrl+Z ile aynı işi yapar, ötekiler olduğu gibi çalışır */

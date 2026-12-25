@@ -139,7 +139,7 @@ export function boundaryTool(ed) {
       if (/^(G|U|GERI|UNDO)$/.test(v)) { if (!picks.pop()) msg(ed, t('Geri alınacak seçim yok')); tool.refresh(); return true; }
       return false;
     },
-    undoStep: () => tool.onValue('U'), // Ctrl+Z / Geri al düğmesi
+    undoStep: () => gapTolEnter(tool, () => tool.refresh()) || tool.onValue('U'), // Ctrl+Z / Geri al düğmesi
     finish() {
       if (gapTolEnter(tool, () => tool.refresh())) return; // T alt isteminde Enter: değer korunur, BO sürer
       if (!picks.length) { ed.finishTool(); return; }

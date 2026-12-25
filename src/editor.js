@@ -1006,7 +1006,7 @@ export class Editor {
       this.tool = {
         name: 'lispask', picking, prompt, pts: base ? [base] : [], spaces: kind === 'string' && !!spaces, // getstring T: Boşluk metne girer
         base: () => base,
-        onPoint: kind === 'point' ? (p) => done([p[0], p[1], 0]) : null,
+        onPoint: kind === 'point' ? (p) => done([p[0], p[1], p[2] || 0]) : null,
         onValue: (s) => {
           if (kind === 'point') { const p = this.parsePoint(s); if (p) { done([p[0], p[1], p[2] || 0]); return true; } if (allowText) { done(s); return true; } return false; }
           done(s); return true;
@@ -1021,13 +1021,13 @@ export class Editor {
     });
   }
 
-  /** strict (LISP ssget): yeni komut seçimin yerini alırsa iptal hatası atılır, program sürmez; yoksa Esc gibi null döner */
+  /** strict (LISP ssget): yeni komut seçimin yerini alırsa iptal hatası atılır, program sürmez; yoksa undefined döner (Esc: null) — kendi penceresini ya da aracını yeniden açan komut undefined'da açmaz, yeni komutun üstüne binerdi */
   askSelection(prompt, { strict = false } = {}) {
     return new Promise((resolve, reject) => {
       this.cancel(true);
       // Ü3.1: her istem yeni küme kurar (önceki istemin seçimi enter()'da bırakılır); komuttan önce yapılmış seçim PICKFIRST 1 ise ilk isteme girer
       if (!SYSVARS.get('PICKFIRST')) SEL.clearSelection(this);
-      this.lispSelect = { resolve, prompt, replaced: strict ? () => reject(lispCancel()) : () => resolve(null) }; // prompt: şeffaf komuttan dönünce yeniden gösterilir (Ü1.3)
+      this.lispSelect = { resolve, prompt, replaced: strict ? () => reject(lispCancel()) : () => resolve(undefined) }; // prompt: şeffaf komuttan dönünce yeniden gösterilir (Ü1.3)
       SO.begin(this); // Ü3.2
     });
   }
@@ -1194,7 +1194,10 @@ export class Editor {
       // ya da ÇİZGİ'de "E" seçili nesneleri silmemeli). Komut değiştirmek için önce Esc.
       if (/^[a-zA-ZçğıöşüÇĞİÖŞÜ]+$/.test(str)) {
         // girdi beklemeyen edilgen araçta (KAYDIR) yazılan komut çalışır
-        if (!this.tool.onPoint && !this.tool.onValue && COMMANDS[str.toUpperCase()]) { this.run(str); return; }
+        if (!this.tool.onPoint && !this.tool.onValue && COMMANDS[str.toUpperCase()]) {
+          if (this.transStack?.length) { this.finishTool(); this.input(str); return; } // şeffaf KAYDIR biter, girdi dış komutun istemine gider (U yalnız onun son adımını alır)
+          this.run(str); return;
+        }
         if (this.tool.onPoint) { this.app.message(t('Nokta ya da seçenek anahtar sözcüğü gerekli.'), true); return; }
       }
       this.app.message(t('Geçersiz giriş: {input}', { input: str }));

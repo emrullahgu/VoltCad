@@ -72,6 +72,27 @@ test("5: şeffaf 'Z içinde Ctrl+Z dış komutu bölmez; yeni komut dış grubu 
   R.go('U'); assert.equal(R.all('LINE').length, 0);
 });
 
+test("5: şeffaf 'P (KAYDIR) içinde Ctrl+Z ya da yazılan U dış komutu kesmez, önceki çizime dokunmaz", () => {
+  for (const press of [(R) => undoKey(R.ed), (R) => R.go('U')]) {
+    const R = cizim().go('L', '50,50', '60,60', '', 'L', '0,0', '10,0', '20,0', "'P");
+    assert.equal(R.ed.tool.name, 'pan');
+    press(R);
+    assert.equal(R.ed.tool?.name, 'line');
+    assert.deepEqual(xs(R), [[50, 60], [0, 10]]);
+    const Q = cizim().go('L', '50,50', '60,60', '', 'M', 'ALL', "'P");
+    press(Q);
+    assert.equal(Q.ed.pendingCommand, 'move');
+    assert.equal(Q.ed.sel.size, 0);
+    assert.equal(Q.all('LINE').length, 1);
+  }
+});
+
+test('YAKINLAŞTIR Ölçek isteminde boş Enter nokta değil değer ister', () => {
+  const R = cizim().go('Z', '_Scale', '');
+  assert.equal(R.msg, 'Değer gerekli.');
+  assert.equal(R.ed.tool?.name, 'zoom');
+});
+
 test('3: geri alma kapalıyken ÇİZGİ Geri al üst üste parça bırakmaz', () => control('NONE', () => {
   const R = cizim();
   R.go('L', '0,0', '@10,0', '@10,0', 'U', '@20,0'); R.ed.cancel();
@@ -131,7 +152,7 @@ test('9: yarıda kesilen ssget yeni komutun Enterını yutmaz ve LISP programın
   const R = cizim().go('L', '0,0', '10,0', '');
   const p = R.ed.askSelection('Seç:'), q = [];
   R.go('ALL'); R.ed.run('L');
-  assert.equal(await soon(p), null);
+  assert.equal(await soon(p), undefined);
   R.go('0,20', '10,20', '');
   assert.equal(R.ed.tool, null, 'Enter ÇİZGİ komutunu bitirir');
   assert.equal(R.all('LINE').length, 2);
@@ -144,8 +165,38 @@ test("9: şeffaf komuttan başlatılan yeni komut da ssget'i kapatır", async ()
   const R = cizim().go('L', '0,0', '10,0', '');
   const p = R.ed.askSelection('Seç:');
   R.go("'Z"); R.ed.run('L');
-  assert.equal(await soon(p), null);
+  assert.equal(await soon(p), undefined);
   assert.equal(R.ed.lispSelect, null);
+});
+
+test('9: seçimi soran komut (TARAMA S, QSELECT) kesilince yeni komutun üstüne açılmaz; Esc ile sürer', async () => {
+  const start = () => cizim().go('C', '0,0', '10', 'H', '10,0', 'S');
+  const tick = async () => { for (let i = 0; i < 5; i++) await null; };
+  const R = start(); R.ed.run('L'); await tick();
+  assert.equal(R.ed.tool?.name, 'line');
+  const L = start(); L.ed.cancel(true); await tick(); // pafta/sekme değişimi
+  assert.equal(L.ed.tool, null);
+  const Q = start(); Q.ed.cancel(); await tick();
+  assert.equal(Q.ed.tool?.name, 'hatch'); assert.match(Q.prompt, /1 sınır/);
+  const p = Q.ed.askSelection('Seç:'); Q.ed.run('L');
+  assert.equal(await soon(p), undefined);
+  for (const f of ['ext/qselect.js', 'ext/blocks.js']) assert.match(src(f), /ids === undefined\) return/, f);
+});
+
+test('4: boşluk toleransı alt isteminde Ctrl+Z sınırı değil alt istemi bırakır (TARAMA, SINIR)', () => {
+  const R = cizim().go('C', '0,0', '10', 'H', '10,0', 'T');
+  undoKey(R.ed);
+  assert.match(R.prompt, /1 sınır/); assert.ok(!R.ed.tool._askTol);
+  const B = cizim().go('C', '0,0', '10', 'BO', [3, 0], 'T');
+  const n = B.ed.tool._askTol; undoKey(B.ed);
+  assert.ok(n && !B.ed.tool._askTol); assert.match(B.prompt, /1/);
+});
+
+test('12: (getpoint) istemine LISP ile verilen noktanın Z değeri korunur', async () => {
+  const R = cizim(), p = R.lsp('(getpoint "n")');
+  for (let i = 0; i < 50 && !R.ed.tool; i++) await null;
+  assert.equal(giveLispPoint(R.ed, [1, 2, 3]), true);
+  assert.deepEqual((await p).map(Number), [1, 2, 3]);
 });
 
 test('6: UNDO geçersiz sayıyı reddeder, istem açık kalır', async () => {

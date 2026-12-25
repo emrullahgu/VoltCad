@@ -108,7 +108,7 @@ export function zoomTool(ed, { linePath = () => {} } = {}) {
       case 'scale':
         z.mode = 'scale';
         prompt(ed, z, t('Ölçek çarpanı girin (nX veya nXP)'), {
-          title: T, or: false,
+          title: T, or: false, onEnter: () => { ed.app.message?.(t('Değer gerekli.'), true); },
           onText: (s) => { if (scaleText(s)) return true; ed.app.message?.(t('Geçersiz giriş'), true); return true; },
           onPoint: () => { ed.app.message?.(t('Bu istemde nokta kullanılamaz.'), true); },
         });
