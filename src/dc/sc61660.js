@@ -56,9 +56,10 @@ export const SC61660_REF = {
 /** Varsayılan sabitler (standartta tanımlı) */
 export const BATTERY_CONST = { TB_s: 0.03, tau2_s: 0.1, kE: 1.05, kRp: 0.9, kEk: 0.95, kRk: 0.1 };
 export const KAPPA_LIMIT = 1.05;
-/** Ortak dallı sonucun bağımsız zaman alanı çözümüyle karşılaştırıldığı ρ sınırı (üstünde ip %15'e, Ik %10'a kadar düşük çıktı) */
+/** Ortak dallı sonucun bağımsız zaman alanı çözümüyle karşılaştırıldığı ρ sınırı (üstünde sınır durumda Ik √3/2, ip √3/2·3/π katına iner: %14 ve %18 düşük) */
 export const RHO_VERIFIED = 1;
-const NOTE_RC_RHO = N_('Ortak dal direnci doğrultucu AC reaktansına göre büyük (ρ > 1): standart doğrultucu bağıntısı burada akımı düşük verebilir (bağımsız devre çözümüne göre ip %15, Ik %10’a kadar). Kesme kapasitesinde bu payı bırakın ya da Rc = 0 ile denetleyin');
+export const RHO_IK_MIN = Math.sqrt(3) / 2; // R ≫ X: gerçek (3√2/π)·c·UnN/R, standart bağıntı bunun √3/2'si
+const NOTE_RC_RHO = N_('Ortak dal direnci doğrultucu AC reaktansına göre büyük (ρ > 1): standart doğrultucu bağıntısı burada akımı düşük verebilir (bağımsız devre çözümüne göre ip %18, Ik %14’e kadar). Kesme kapasitesinde bu payı bırakın ya da Rc = 0 ile denetleyin');
 const NOTE_RC_CUSTOM = N_('Ortak dal direnci Rc ve elle girilen kaynak: kaynağın dal direnci bilinmediğinden UnDC gerilimli eşdeğer kullanıldı; akım gerçekten düşük çıkabilir. Kesme kapasitesi seçiminde bu kaynağın akımını Rc dahil girin ve Rc = 0 ile de denetleyin');
 const NOTE_RC_MULTI = N_('Birden çok kaynak ortak dal direnci Rc üzerinden besliyor: toplam akım bara gerilimi denklemiyle bulundu; IEC 61660-1 ortak dal düzeltme çarpanlarıyla doğrulanmadı. Kesme kapasitesi sınıra yakınsa Rc = 0 ile de denetleyin');
 
@@ -353,7 +354,7 @@ function commonBranch(ok, Rc, Un) {
   let lo = 0, hi = Rc * ok.reduce((s, x) => s + x.Ik, 0);
   for (let k = 0; k < 60; k++) { const V = (lo + hi) / 2; if (ok.reduce((s, x) => s + atVoltage(x, V, 'Ik', Un).i, 0) * Rc > V) lo = V; else hi = V; }
   const K = ok.map((x) => atVoltage(x, lo, 'Ik', Un)), Ik = K.map((x) => x.i);
-  const rho = ok.map((x, j) => (x.kind === 'rectifier' && Ik[j] > 0 ? withR(x, K[j].Rx).rho : 0));
+  const rho = ok.map((x, j) => (x.kind !== 'rectifier' ? 0 : Ik[j] > 0 ? withR(x, K[j].Rx).rho : Infinity)); // katkısı 0 bulunan doğrultucu da doğrulanmamış bölgededir
   // tepe: her kaynağın tp anındaki toplam akımla sabit nokta yinelemesi (sönümlü)
   let V = ok.map(() => 0), cor = null;
   for (let k = 0; k < 60; k++) {
@@ -386,13 +387,16 @@ export function combine(parts, opt = {}) {
   else if (custom) notes.push(t(NOTE_RC_CUSTOM));
   if (Rc > 0 && ok.length > 1) notes.push(t(NOTE_RC_MULTI));
   const cor = Rc > 0 ? commonBranch(ok, Rc, Un) : ok.map((x) => ({ ...x, ipCor: x.ip, IkCor: x.Ik }));
-  if (Rc > 0 && cor.some((x) => x.rhoCor > RHO_VERIFIED)) notes.push(t(NOTE_RC_RHO));
+  const rhoBig = Rc > 0 && cor.some((x) => x.rhoCor > RHO_VERIFIED);
+  if (rhoBig) notes.push(t(NOTE_RC_RHO));
   const sigmaP = Rc > 0 ? cor.reduce((s, x) => s + x.ipCor, 0) / sumP : 1, sigmaK = Rc > 0 && sumK > 0 ? cor.reduce((s, x) => s + x.IkCor, 0) / sumK : 1;
   const curve = (t) => cor.reduce((s, x) => s + approxCurrent({ ip: x.ipCor, tp: x.tp, tau1: x.tau1, tau2: x.tau2, Ik: x.IkCor }, t), 0);
   const Ik = cor.reduce((s, x) => s + x.IkCor, 0);
+  // kabullerin izin verdiği en büyük Ik (Rc = 0 toplamını aşamaz): bununla Ik arasındaki kesme kapasitesi doğrulanmış sayılmaz
+  const IkMax = custom ? sumK : rhoBig ? Math.min(sumK, Ik / RHO_IK_MIN) : Ik;
   if (cor.length === 1) {
     const x = cor[0];
-    const r = { ok: true, single: true, ip: x.ipCor, tp: x.tp, Ik, tau1: x.tau1, tau2: x.tau2, sigmaP, sigmaK, parts: cor, curve, warnings, notes };
+    const r = { ok: true, single: true, ip: x.ipCor, tp: x.tp, Ik, IkMax, tau1: x.tau1, tau2: x.tau2, sigmaP, sigmaK, parts: cor, curve, warnings, notes };
     return withJoule(r, opt);
   }
   // tepe: tüm kaynak tp'lerinin ve sonrasının taranması
@@ -416,7 +420,7 @@ export function combine(parts, opt = {}) {
       tau2 = (lo + hi) / 2 - tp;
     }
   }
-  return withJoule({ ok: true, single: false, ip, tp, Ik, tau1, tau2, sigmaP, sigmaK, parts: cor, curve, warnings, notes }, opt);
+  return withJoule({ ok: true, single: false, ip, tp, Ik, IkMax, tau1, tau2, sigmaP, sigmaK, parts: cor, curve, warnings, notes }, opt);
 }
 
 /** Joule integrali ∫i²dt (0…Tk) ve ısıl eşdeğer akım Ith = √(∫i²dt / Tk) — sayısal (Simpson) */

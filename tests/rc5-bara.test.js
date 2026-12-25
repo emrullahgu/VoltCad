@@ -244,3 +244,20 @@ test('seçicilik: Is, Ik büyüyünce ya da bilinmeyince yükselmez (D100 / D40)
   // gecikmeli örtüşmesi olmayan çiftte Is üst cihazın ani açma sınırıdır: C63 → 5·63 = 315 A
   assert.equal(selectivity({ kind: 'MCB', curve: 'C', In: 63 }, { kind: 'MCB', curve: 'B', In: 16 }, 6000).Is, 315);
 });
+test('DC ortak dal: ρ > 1 payı içinde kalan kesme kapasitesi doğrulanmış sayılmaz', () => {
+  // Dirençli sınır (R ≫ X): gerçek Ik = (3√2/π)·1,1·400/R; standart bağıntı √3/2 katı. R = 100 Ω: 5,942 A / 5,146 A
+  const lim = dcShortCircuit({ sources: [REC], UnDC_V: 220, Rc_ohm: 100 }).total;
+  near(lim.Ik, 5.146, 0.002); near(lim.IkMax, 5.942, 0.002);
+  const run = (sources, Rc, Icu) => { const s = defaultState(); s.arc.on = false; s.sc.sources = sources; Object.assign(s.sc, { Rc_ohm: Rc, Icu_kA: Icu }); return runShortCircuit(s); };
+  const rec = { ...newSource('rectifier'), Sr_kVA: 250, Pk_W: 3250, uk_pct: 4 };
+  const T = run([rec], 0.1, 100).sc.total;
+  assert.ok(T.IkMax > T.Ik * 1.1);
+  const mid = run([rec], 0.1, (T.Ik + T.IkMax) / 2000).issues;
+  assert.ok(mid.some((i) => i.code === 'DC.SC.ICU' && i.severity === 'warning' && /KONTROL EDİLEMEDİ/.test(i.text)));
+  assert.ok(!mid.some((i) => /Ik uygun/.test(i.text)), 'doğrulanmamış Ik için "uygun" yazılmaz');
+  assert.ok(!run([rec], 0.1, (T.IkMax * 1.01) / 1000).issues.some((i) => i.code === 'DC.SC.ICU'));
+  assert.ok(run([rec], 0.1, (T.Ik * 0.99) / 1000).issues.some((i) => i.code === 'DC.SC.ICU' && i.severity === 'error'));
+  // bara gerilimini besleyemediği bulunan doğrultucu: katkısı 0, ama uyarı yazılır (150 V köprü, 220 V akü, Rc = 0,9 Ω)
+  const Z = dcShortCircuit({ sources: [BATT, { ...REC, UnN_V: 150 }], UnDC_V: 220, Rc_ohm: 0.9 }).total;
+  assert.equal(Z.parts[1].IkCor, 0); assert.ok(Z.notes.some((n) => /ρ > 1/.test(n)));
+});
