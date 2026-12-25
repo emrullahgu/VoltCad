@@ -90,4 +90,12 @@ test('main.js: rapor penceresi satırı ve yeni çizim bağlı', async () => {
   const src = (await import('node:fs')).readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(src, /inp\('date'\), \.\.\.outLangRow\(h, doc\)/);
   assert.match(src, /followUiLang\(doc, tpl\?\.native\)/);
+  assert.match(src, /let doc = new CadDocument\(\);[^\n]*\nfollowUiLang\(doc\);/, 'açılıştaki boş çizim');
+});
+test('boş çizime dosya açılınca kayıtlı ayarı olmayan çizim yine Türkçe çıktı verir', () => {
+  ui('en');
+  const src = new CadDocument(), saved = JSON.parse(JSON.stringify(src.toNative()));
+  const a = new CadDocument(); L.followUiLang(a); a.loadNative(saved, 'a.vcad'); assert.equal(a.i18nOut, 'tr');
+  const b = new CadDocument(); L.followUiLang(b); b.load({ layers: [], blocks: [], entities: [], header: {} }, 'b.dxf'); assert.equal(b.i18nOut, undefined);
+  ui('tr');
 });

@@ -178,6 +178,7 @@ const ICON = {
 
 // ---------- Uygulama ----------
 let doc = new CadDocument(); // Ü5.9: etkin sekmenin belgesi (docs/features/dosya-sekmeleri.md)
+followUiLang(doc); // açılıştaki boş çizim de yenidir; dosya açılınca yükleme kancası sıfırlar
 const docSubs = new Set();
 /** Belgenin olayları yalnız etkinken abonelere gider; arka plandaki sekme değişirse sekme çubuğu bilgilenir */
 function watchDoc(d) { d.on((k) => { if (d === doc) for (const f of [...docSubs]) f(k, undefined, d); else EXT.fileTabs?.background?.(d, k); }); return d; }
@@ -232,7 +233,7 @@ setHost({
   onActiveDoc: onDoc,
   // Ü5.9: sekme değişimi (src/ext/filetabs.js). swap yalnız başvuruları değiştirir; görünüm / seçim / proje src/tabs/state.js'te
   tabCore: {
-    newDoc: () => { const d = watchDoc(new CadDocument()); saver.watch(d); return d; },
+    newDoc: () => { const d = watchDoc(new CadDocument()); followUiLang(d); saver.watch(d); return d; },
     swap: (d) => { doc = d; app.doc = d; renderer.doc = d; },
     notifySwitch: () => { for (const f of [...docSubs]) { try { f('load', { switch: true }, doc); } catch (err) { console.warn('Sekme değişimi dinleyicisi', err); } } },
     newProject: () => ({ list: [newPanel()], cur: 0 }), plotState: () => plotState,
