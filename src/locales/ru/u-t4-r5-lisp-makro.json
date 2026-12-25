@@ -2,5 +2,7 @@
   "Yayın bitiş noktası: ": "Конечная точка дуги: ",
   "Kiriş yönü: ": "Направление хорды: ",
   "entmod: nesne türü değiştirilemez ({a} → {b})": "entmod: тип объекта изменить нельзя ({a} → {b})",
-  "entmake: POLYLINE için en az 2 köşe gerekli": "entmake: для POLYLINE требуется не менее 2 вершин"
+  "entmake: POLYLINE için en az 2 köşe gerekli": "entmake: для POLYLINE требуется не менее 2 вершин",
+  "eğiklik açısı -85° ile 85° arasında olmalı": "угол наклона должен быть от -85° до 85°",
+  "geçersiz {code} grubu değeri: {v}": "недопустимое значение группы {code}: {v}"
 }

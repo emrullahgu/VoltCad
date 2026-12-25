@@ -1,0 +1,4 @@
+{
+  "eğiklik açısı -85° ile 85° arasında olmalı": "oblique angle must be between -85° and 85°",
+  "geçersiz {code} grubu değeri: {v}": "invalid value for group {code}: {v}"
+}

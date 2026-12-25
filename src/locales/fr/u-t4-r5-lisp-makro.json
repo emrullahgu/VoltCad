@@ -2,5 +2,7 @@
   "Yayın bitiş noktası: ": "Point d’arrivée de l’arc: ",
   "Kiriş yönü: ": "Direction de la corde: ",
   "entmod: nesne türü değiştirilemez ({a} → {b})": "entmod: le type d’objet ne peut pas être modifié ({a} → {b})",
-  "entmake: POLYLINE için en az 2 köşe gerekli": "entmake: POLYLINE requiert au moins 2 sommets"
+  "entmake: POLYLINE için en az 2 köşe gerekli": "entmake: POLYLINE requiert au moins 2 sommets",
+  "eğiklik açısı -85° ile 85° arasında olmalı": "l'angle d'inclinaison doit être compris entre -85° et 85°",
+  "geçersiz {code} grubu değeri: {v}": "valeur non valide pour le groupe {code} : {v}"
 }

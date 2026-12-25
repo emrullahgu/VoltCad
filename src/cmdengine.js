@@ -404,9 +404,10 @@ export class CommandEngine {
         ed.osnap = !/^(NONE|OFF|0)$/i.test(String(tk ?? ''));
         return;
       }
-      case 'ORTHO': { const tk = await this.next(); ed.ortho = parseOnOff(tk) === true; if (ed.ortho) ed.polar = false; return; } // Ü1.8: Ortho açılınca Polar kapanır
+      case 'ORTHO': { const tk = await this.next(); if (this.isEnd(tk) || tk === PAUSE) return; const v = parseOnOff(tk); if (v == null) throw new LispError(`${n}: ${show(tk, true)}`); ed.ortho = v; if (ed.ortho) ed.polar = false; return; } // Ü1.8: Ortho açılınca Polar kapanır
       case 'SNAP': case 'GRID': { // Ü1.8: betikte tek belirteçli biçim (SNAP 10 / SNAP ON / GRID OFF / GRID 2X)
-        const tk = await this.next(), o = parseSnapGridOpt(tk, n), on = n === 'SNAP' ? 'SNAPMODE' : 'GRIDMODE', un = n === 'SNAP' ? 'SNAPUNIT' : 'GRIDUNIT';
+        const tk = await this.next(); if (this.isEnd(tk) || tk === PAUSE) return; // Enter: değişmez
+        const o = parseSnapGridOpt(tk, n), on = n === 'SNAP' ? 'SNAPMODE' : 'GRIDMODE', un = n === 'SNAP' ? 'SNAPUNIT' : 'GRIDUNIT';
         const c = { editor: ed, app: this.host.app, doc: this.doc };
         if (o.kind === 'on' || o.kind === 'off') SYSVARS.set(on, o.kind === 'on' ? 1 : 0, { ctx: c, source: 'script' });
         else if (o.kind === 'spacing') { const su = SYSVARS.get('SNAPUNIT', c) || [10, 10]; SYSVARS.set(un, o.times != null ? [su[0] * o.times, su[1] * o.times] : [o.value, o.value], { ctx: c, source: 'script' }); SYSVARS.set(on, 1, { ctx: c, source: 'script' }); }

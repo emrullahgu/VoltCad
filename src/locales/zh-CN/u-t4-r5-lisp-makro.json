@@ -2,5 +2,7 @@
   "Yayın bitiş noktası: ": "圆弧的端点: ",
   "Kiriş yönü: ": "弦的方向: ",
   "entmod: nesne türü değiştirilemez ({a} → {b})": "entmod: 无法更改对象类型 ({a} → {b})",
-  "entmake: POLYLINE için en az 2 köşe gerekli": "entmake: POLYLINE 至少需要 2 个顶点"
+  "entmake: POLYLINE için en az 2 köşe gerekli": "entmake: POLYLINE 至少需要 2 个顶点",
+  "eğiklik açısı -85° ile 85° arasında olmalı": "倾斜角度必须介于 -85° 和 85° 之间",
+  "geçersiz {code} grubu değeri: {v}": "组 {code} 的值无效：{v}"
 }

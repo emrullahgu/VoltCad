@@ -2,5 +2,7 @@
   "Yayın bitiş noktası: ": "Punkt końcowy łuku: ",
   "Kiriş yönü: ": "Kierunek cięciwy: ",
   "entmod: nesne türü değiştirilemez ({a} → {b})": "entmod: nie można zmienić typu obiektu ({a} → {b})",
-  "entmake: POLYLINE için en az 2 köşe gerekli": "entmake: POLYLINE wymaga co najmniej 2 wierzchołków"
+  "entmake: POLYLINE için en az 2 köşe gerekli": "entmake: POLYLINE wymaga co najmniej 2 wierzchołków",
+  "eğiklik açısı -85° ile 85° arasında olmalı": "kąt pochylenia musi mieścić się w zakresie od -85° do 85°",
+  "geçersiz {code} grubu değeri: {v}": "nieprawidłowa wartość grupy {code}: {v}"
 }

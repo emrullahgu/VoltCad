@@ -37,6 +37,8 @@ export function findKey(map, name) { if (map.has(name)) return name; const n = u
 
 const lwOut = (v) => (v == null || v === 29 || v === -1 ? -1 : v === 30 || v === -2 ? -2 : v === 31 || v === -3 ? -3 : v >= 0 && v < LW_TABLE.length ? LW_TABLE[v] : v);
 const lwIn = (w) => { const m = { '-1': 29, '-2': 30, '-3': 31 }[w]; if (m != null) return m; const k = LW_TABLE.indexOf(w); return k >= 0 ? k : 29; };
+/** Çizgi kalınlığı grubu (370): -1, -2, -3 ya da standart kalınlık; başkası ByLayer sayılmaz, reddedilir */
+const lwOk = (w) => { if (![-1, -2, -3].includes(w) && !LW_TABLE.includes(w)) throw new LispError(t('geçersiz çizgi kalınlığı: {v}', { v: w })); };
 
 function textCodes(tx, valignCode) {
   const o = [p3(10, tx.startPoint), c(40, tx.textHeight || 2.5), c(1, String(tx.text ?? '')), c(50, turn(tx.rotation || 0)), c(41, tx.xScale || 1), c(51, tx.obliqueAngle || 0), c(7, tx.styleName || 'Standard'), i(71, tx.generationFlag || 0), i(72, tx.halign), p3(11, tx.halign || tx.valign ? tx.endPoint || tx.startPoint : { x: 0, y: 0 }), p3(210, tx.extrusionDirection || Z)];
@@ -71,6 +73,7 @@ function putXdata(e, group) {
       if (code >= 1010 && code <= 1013) { const q = toPoint(v); q.forEach((x, k) => add.push([code + 10 * k, String(x)])); continue; }
       const val = Array.isArray(v) ? v[0] : v;
       if (code === 1000 && String(val).length > 255) throw new LispError(t('XDATA dizesi en çok 255 karakter'));
+      if (code >= 1060) { const n = toNum(val), lim = code === 1071 ? 2147483648 : 32768; if (!(Number.isInteger(n) && n >= -lim && n < lim)) throw new LispError(t('geçersiz {code} grubu değeri: {v}', { code, v: show(val) })); } // 1070: 16 bit, 1071: 32 bit tam sayı
       add.push([code, typeof val === 'string' ? val : String(toNum(val))]);
     }
   }
@@ -96,7 +99,7 @@ export function entToList(id, e, o = {}) {
   if (e.isVisible === false) out.push(i(60, 1));
   if (SUB[e.type]) out.push(c(100, SUB[e.type]));
   if (e.thickness && !/POLYLINE/.test(e.type)) out.push(c(39, e.thickness));
-  const ext = () => out.push(p3(210, e.extrusionDirection || Z));
+  const ext = () => { const n = e.extrusionDirection; out.push(p3(210, n && (n.x || n.y || n.z) ? n : Z)); }; // dosyadan 0,0,0 gelen normal Z'dir
   switch (e.type) {
     case 'LINE': out.push(p3(10, e.startPoint), p3(11, e.endPoint)); ext(); break;
     case 'CIRCLE': out.push(p3(10, e.center), c(40, e.radius)); ext(); break;
@@ -132,8 +135,8 @@ export function entToList(id, e, o = {}) {
     case 'VERTEX': out.push(c(100, 'AcDbVertex'), c(100, 'AcDb3dPolylineVertex'), p3(10, e), c(40, 0), c(41, 0), c(42, 0), i(70, 32)); break;
     case 'ELLIPSE': out.push(p3(10, e.center), p3(11, e.majorAxisEndPoint)); ext(); out.push(c(40, e.axisRatio), c(41, e.startAngle), c(42, e.endAngle)); break;
     case 'SPLINE': {
-      const cp = e.controlPoints || [], fp = e.fitPoints || [], kn = e.knots || [];
-      out.push(i(70, 8 | (e.flag || 0)), i(71, e.degree || 3), i(72, kn.length), i(73, cp.length), i(74, fp.length), ...kn.map((x) => c(40, x)), ...cp.map((q) => p3(10, q)), ...fp.map((q) => p3(11, q))); break;
+      const cp = e.controlPoints || [], fp = e.fitPoints || [], kn = e.knots || [], ws = e.weights?.length === cp.length && e.weights.some((x) => x !== 1) ? e.weights : []; // ağırlıklar (41): (entmake (entget …)) kopyası eğriyi değiştirmesin
+      out.push(i(70, 8 | (e.flag || 0) | (ws.length ? 4 : 0)), i(71, e.degree || 3), i(72, kn.length), i(73, cp.length), i(74, fp.length), ...kn.map((x) => c(40, x)), ...ws.map((x) => c(41, x)), ...cp.map((q) => p3(10, q)), ...fp.map((q) => p3(11, q))); break;
     }
     case 'SOLID': case 'TRACE': case '3DFACE': [e.corner1, e.corner2, e.corner3, e.corner4 || e.corner3].forEach((q, k) => out.push(p3(10 + k, q))); if (e.type === '3DFACE') out.push(i(70, e.flag)); else ext(); break;
     case 'RAY': case 'XLINE': out.push(p3(10, e.firstPoint || e.basePoint || e.position), p3(11, e.unitDirection || e.direction)); break;
@@ -187,8 +190,9 @@ export function listToEnt(list, base = null, { layer = '0' } = {}) {
   put(e, 'layer', S(8));
   const aci = N(62), rgb = N(420);
   if (rgb !== undefined && !(base && aci !== undefined && aci !== nearestAci('#' + ((base.color ?? 0) & 0xffffff).toString(16).padStart(6, '0')) && base.colorIndex > 256)) { e.colorIndex = 257; e.color = rgb & 0xffffff; delete e._hex; }
-  else if (aci !== undefined) { if (!(aci >= 0 && aci <= 256)) throw new LispError(t('geçersiz renk: {v}', { v: aci })); e.colorIndex = aci; delete e.color; delete e._hex; }
-  put(e, 'lineType', S(6)); put(e, 'lineTypeScale', N(48)); if (N(370) !== undefined) e.lineweight = lwIn(N(370));
+  else if (aci !== undefined) { if (!(aci >= 0 && aci <= 256 && Number.isInteger(aci))) throw new LispError(t('geçersiz renk: {v}', { v: aci })); e.colorIndex = aci; delete e.color; delete e._hex; }
+  put(e, 'lineType', S(6)); put(e, 'lineTypeScale', N(48)); if (N(370) !== undefined && !(base && N(370) === lwOut(base.lineweight))) { lwOk(N(370)); e.lineweight = lwIn(N(370)); }
+  if (e.lineTypeScale !== base?.lineTypeScale && !(e.lineTypeScale > 0)) throw new LispError(t('ölçek sıfırdan büyük olmalı'));
   if (N(60) !== undefined) e.isVisible = N(60) !== 1;
   if (N(39) !== undefined && (N(39) || base?.thickness)) e.thickness = N(39);
   const nz = (code) => { const v = P(code); if (v && (base?.extrusionDirection || v.z !== 1 || v.x || v.y)) e.extrusionDirection = v; };
@@ -285,6 +289,15 @@ export function listToEnt(list, base = null, { layer = '0' } = {}) {
   }
   if ((type === 'ARC' || type === 'CIRCLE') && !(e.radius > 0) && e.radius !== base?.radius) throw new LispError(t('yarıçap sıfırdan büyük olmalı'));
   { const h = attBody(e).textHeight; if (/^(TEXT|MTEXT|ATTRIB|ATTDEF)$/.test(type) && !(h > 0) && h !== (base ? attBody(base).textHeight : undefined)) throw new LispError(t('yazı yüksekliği sıfırdan büyük olmalı')); }
+  /** Değişen alan aralık dışındaysa kayıt reddedilir; dosyadan gelen aykırı değer başka düzenlemeyi engellemez */
+  const within = (code, k, max, o = e, b = base) => { if (o[k] !== undefined && o[k] !== b?.[k] && !(Number.isInteger(o[k]) && o[k] >= (code === 71 ? 1 : 0) && o[k] <= max)) throw new LispError(t('geçersiz {code} grubu değeri: {v}', { code, v: o[k] })); };
+  if (/^(TEXT|ATTRIB|ATTDEF)$/.test(type)) {
+    const o = attBody(e), b = base && attBody(base); within(72, 'halign', 5, o, b); within(type === 'TEXT' ? 73 : 74, 'valign', 3, o, b);
+    if (o.xScale !== b?.xScale && !(o.xScale > 0) && o.xScale !== undefined) throw new LispError(t('ölçek sıfırdan büyük olmalı'));
+  }
+  if (type === 'MTEXT') within(71, 'attachmentPoint', 9);
+  const zero = (q) => !!q && !(Math.hypot(q.x, q.y, q.z || 0) > 0); if (type === 'ELLIPSE' && zero(e.majorAxisEndPoint) && !zero(base?.majorAxisEndPoint)) throw new LispError(t('değer sıfırdan büyük olmalı'));
+  { const neg = (o) => o?.constantWidth < 0 || !!o?.vertices?.some((q) => q.startWidth < 0 || q.endWidth < 0); if (/^(LWPOLYLINE|POLYLINE2D)$/.test(type) && neg(e) && !neg(base)) throw new LispError(t('değer negatif olamaz')); }
   if (type === 'INSERT') for (const k of ['xScale', 'yScale', 'zScale']) if (e[k] === 0 && base?.[k] !== 0) throw new LispError(t('ölçek sıfır olamaz'));
   if (type === 'ELLIPSE' && e.axisRatio !== base?.axisRatio && !(e.axisRatio > 0 && e.axisRatio <= 1 + 1e-9)) throw new LispError(t('elips eksen oranı 0 ile 1 arasında olmalı'));
   if (!base && (type === 'ARC' || type === 'CIRCLE')) e.extrusionDirection ??= { ...Z };
@@ -365,6 +378,7 @@ const layerRec = (L) => {
   return out;
 };
 const styleRec = (s) => [c(0, 'STYLE'), c(2, s.name), i(70, (s.shape ? 1 : 0) | (s.vertical ? 4 : 0)), c(40, s.fixedHeight || 0), c(41, s.widthFactor || 1), c(50, s.obliqueAngle || 0), i(71, s.generation || 0), c(42, s.lastHeight || 2.5), c(3, s.font || ''), c(4, s.bigFont || '')];
+export const MAX_OBLIQUE = 85 * Math.PI / 180 + 1e-9;
 const DEF_STYLE = { name: 'Standard', font: DEFAULT_STYLE_FONT, widthFactor: 1, fixedHeight: 0, obliqueAngle: 0, lastHeight: 2.5 };
 
 /** Tablo → [{key, rec()}]; tanınmayan tabloda null */
@@ -553,6 +567,9 @@ export function installEntityFns(ip) {
       if (r && up(name) !== up(r.key)) throw new LispError(t('entmod: katman yeniden adlandırılamaz; -RENAME kullanın'));
       const lt6 = get(6) === undefined ? null : str(get(6)); if (lt6 != null && !/^continuous$/i.test(lt6) && !D.ltypes.has(up(lt6))) throw new LispError(t('çizgi tipi yüklü değil: {name}', { name: lt6 })); // katman yaratılmadan önce
       const [aci, rgb, fl, lw, plot] = [62, 420, 70, 370, 290].map((code) => (get(code) === undefined ? undefined : toNum(get(code)))); // hatalı değer: katman yaratılmadan hata
+      const L0 = key && D.layers.get(key);
+      if (aci !== undefined && !(Number.isInteger(aci) && Math.abs(aci) >= 1 && Math.abs(aci) <= 255) && !(L0 && Math.abs(aci) === aciOfLayer(L0))) throw new LispError(t('geçersiz renk: {v}', { v: aci }));
+      if (lw !== undefined && !(L0 && lw === (L0.lw ?? -3))) lwOk(lw);
       if (fl & 1 && key && key === host.editor?.currentLayer && !D.layers.get(key).frozen) throw new LispError(t('Geçerli katman dondurulamaz.'));
       const L = key ? D.layers.get(key) : newLayer(D, host, name);
       commitLayer(D, host, 'LISP LAYER', L, (x) => {
@@ -572,6 +589,7 @@ export function installEntityFns(ip) {
       noTables();
       if (r && up(name) !== up(r.key)) throw new LispError(t('entmod: {type} nesnesinin {code} grubu değiştirilemez', { type: tbl, code: 2 })); // yeni ad ikinci bir stil oluşturmasın
       const k = up(name), old = D.textStyles.get(k), n = (code, v) => (get(code) === undefined ? v : toNum(get(code))), s = (code, v) => (get(code) === undefined ? v : str(get(code)));
+      if (get(41) !== undefined && !(n(41) > 0)) throw new LispError(t('değer sıfırdan büyük olmalı')); if (Math.abs(n(50, 0)) > MAX_OBLIQUE && n(50) !== old?.obliqueAngle) throw new LispError(t('eğiklik açısı -85° ile 85° arasında olmalı'));
       const st = { ...(old || { ...DEF_STYLE, bigFont: '', generation: 0, shape: false, vertical: false }), name: old?.name || name, font: s(3, old?.font || DEFAULT_STYLE_FONT), bigFont: s(4, old?.bigFont || ''), fixedHeight: n(40, old?.fixedHeight || 0), widthFactor: n(41, old?.widthFactor || 1) || 1, obliqueAngle: n(50, old?.obliqueAngle || 0), generation: n(71, old?.generation || 0) & 6, lastHeight: n(42, old?.lastHeight || 2.5) || 2.5 };
       if (get(70) !== undefined) st.vertical = !!(n(70, 0) & 4);
       if (st.fixedHeight < 0) throw new LispError(t('değer negatif olamaz')); if (!(st.widthFactor > 0)) throw new LispError(t('değer sıfırdan büyük olmalı'));

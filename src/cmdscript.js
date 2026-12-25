@@ -10,7 +10,7 @@ import { layerEdits, commitLayerEdits } from './laytools.js';
 import { planInsert, planBlock, attdefList, blockNameError } from './block/core.js';
 import { SYSVARS } from './sysvars.js';
 import { LISP_VARS } from './lispvars.js';
-import { findKey, newLayer } from './lispent.js';
+import { findKey, newLayer, MAX_OBLIQUE } from './lispent.js';
 import { t } from './i18n.js';
 import { applyValues } from './props/chprop.js';
 import { parseTrans } from './props/common.js';
@@ -40,8 +40,8 @@ export function colorOf(v) {
   if (m && [m[1], m[2], m[3]].every((x) => +x <= 255)) { const rgb = (+m[1] << 16) | (+m[2] << 8) | +m[3]; return { aci: nearestAci('#' + rgb.toString(16).padStart(6, '0')), rgb }; }
   throw new LispError(t('geçersiz renk: {v}', { v }));
 }
-async function askColor(eng) {
-  const a = await eng.str(t('Renk: '));
+async function askColor(eng, keep = false) { // keep: Enter → null (değişmez)
+  const a = await eng.str(t('Renk: ')); if (keep && a.trim() === '') return null;
   return /^[_.]*T(RUECOLOR)?$/i.test(a) ? colorOf(await eng.str(t('Renk: '))) : colorOf(a);
 }
 /** {aci, rgb?} → 0–256 | '#rrggbb' */
@@ -65,8 +65,8 @@ function ltypeOf(doc, v) {
   if (!doc.ltypes.has(u)) throw new LispError(t('çizgi tipi yüklü değil: {name}', { name: v }));
   return u;
 }
-/** mm ya da "Default" → katman kalınlığı (1/100 mm, varsayılan null) */
-const layerLw = (s) => { if (/^[_.]*(D|DEFAULT|VARSAYILAN)$/i.test(s)) return null; const n = String(s).trim() === '' ? NaN : Number(String(s).replace(',', '.')); if (!(n >= 0)) throw new LispError(t('sayı bekleniyordu: "{tok}"', { tok: s })); return Math.round(n * 100); };
+/** mm ya da "Default" → çizgi kalınlığı (1/100 mm, varsayılan null); ara değer en yakın standart kalınlığa yuvarlanır (ekrandaki -LAYER gibi) */
+const layerLw = (s) => { if (/^[_.]*(D|DEFAULT|VARSAYILAN)$/i.test(s)) return null; const n = String(s).trim() === '' ? NaN : Number(String(s).replace(',', '.')); if (!(n >= 0)) throw new LispError(t('sayı bekleniyordu: "{tok}"', { tok: s })); if (n > 2.11 + 1e-9) throw new LispError(t('geçersiz çizgi kalınlığı: {v}', { v: s })); return LW_TABLE.reduce((a, b) => (Math.abs(b - n * 100) < Math.abs(a - n * 100) ? b : a)); };
 
 async function line(eng) {
   const pts = [], ids = [], D = eng.doc;
@@ -121,7 +121,7 @@ async function pline(eng) {
     if (r.end) break;
     if (r.p) { seg(r.p, arc ? tangent(r.p) : 0); continue; }
     if (r.kw === 'Close' || r.kw === 'Kapat' || r.kw === 'CLose') { closed = true; const a = v.at(-1); a.w = w; if (arc) a.bulge = tangent(P(v[0])); break; }
-    else if (r.kw === 'Width' || r.kw === 'Halfwidth') { const k = r.kw === 'Width' ? 1 : 2, a = await eng.val(t('Başlangıç genişliği: '), { base: last, def: w[0] / k }), b = await eng.val(t('Bitiş genişliği: '), { base: last, def: a }); w = [a * k, b * k]; }
+    else if (r.kw === 'Width' || r.kw === 'Halfwidth') { const k = r.kw === 'Width' ? 1 : 2, a = await eng.val(t('Başlangıç genişliği: '), { base: last, def: w[0] / k }), b = await eng.val(t('Bitiş genişliği: '), { base: last, def: a }); if (!(a >= 0 && b >= 0)) throw new LispError(t('değer negatif olamaz')); w = [a * k, b * k]; }
     else if (r.kw === 'Undo') { if (v.length > 1) { v.pop(); v.at(-1).bulge = 0; dir = v.length > 1 ? ang(P(v.at(-2)), P(v.at(-1))) + 2 * Math.atan(v.at(-2).bulge) : null; } }
     else if (r.kw === 'Length') { const d = await eng.val(t('Uzunluk: '), { base: last }), a = dir ?? 0; seg([last[0] + d * Math.cos(a), last[1] + d * Math.sin(a)]); }
     else if (r.kw === 'Arc') arc = true; else if (r.kw === 'Line') arc = false;
@@ -152,7 +152,7 @@ async function arcCmd(eng) {
     if (Math.abs(Math.sin((b - a) / 2)) < 1e-9) flat();
     return eng.add(t('Yay'), [{ type: 'ARC', ...eng.props(), center: { x: c[0], y: c[1], z: 0 }, radius: r, startAngle: a, endAngle: b, extrusionDirection: { ...Z } }]);
   };
-  const angle = async (base, mode = 'rot') => { const q = await eng.ask(t('Açı: '), { base, num: true, angle: mode }); return q.p ? ang(base, q.p) : (q.n || 0) * D2R; };
+  const angle = async (base, mode = 'rot') => { const q = await eng.ask(t('Açı: '), { base, num: true, angle: mode }); if (q.end) throw new LispError(t('sayı bekleniyordu: "{tok}"', { tok: '' })); return q.p ? ang(base, q.p) : q.n * D2R; };
   const fromCenter = async (c, s) => {
     const a = ang(c, s), rad = dist(c, s), r = await eng.ask(t('Bitiş noktası: '), { base: c, kws: ['Angle', 'chord Length'] });
     if (r.kw === 'Angle') { const x = await angle(c); if (x >= 0) put(c, rad, a, a + x); else put(c, rad, a + x, a); }
@@ -302,12 +302,12 @@ async function chprop(eng) {
     if (await eng.scriptEnd()) break;
     const raw = await eng.str(t('Özellik: '), { def: '' }), k = eng.opt(raw); if (k === '') break;
     if (k === 'LA' || k === 'LAYER') { const v = (await eng.str(t('Katman: '))).trim(); if (v) vals.layer = makeLayer(eng, v); } // Enter: değişmez
-    else if (k === 'C' || k === 'COLOR') vals.color = colorVal(await askColor(eng));
-    else if (k === 'LT' || k === 'LTYPE') vals.ltype = ltypeOf(D, await eng.str(t('Çizgi tipi: ')));
-    else if (k === 'S' || k === 'LTSCALE') { const v = await eng.val(t('Ölçek: ')); vals.ltscale = need(v > 0 ? v : null, v); }
+    else if (k === 'C' || k === 'COLOR') { const v = await askColor(eng, true); if (v) vals.color = colorVal(v); }
+    else if (k === 'LT' || k === 'LTYPE') { const v = (await eng.str(t('Çizgi tipi: '))).trim(); if (v) vals.ltype = ltypeOf(D, v); }
+    else if (k === 'S' || k === 'LTSCALE') { const v = await eng.val(t('Ölçek: '), { def: null }); if (v != null) vals.ltscale = need(v > 0 ? v : null, v); }
     else if (k === 'LW' || k === 'LWEIGHT') { const s = eng.opt(await eng.str(t('Çizgi kalınlığı: '))); if (s === '') continue; const v = s === 'BYLAYER' ? 29 : s === 'BYBLOCK' ? 30 : s === 'DEFAULT' ? 31 : LW_TABLE.indexOf(layerLw(s)); if (v < 0) throw new LispError(t('geçersiz çizgi kalınlığı: {v}', { v: s })); vals.lweight = v; }
-    else if (k === 'T' || k === 'THICKNESS') vals.thickness = await eng.val(t('Kalınlık: '));
-    else if (k === 'TR' || k === 'TRANSPARENCY') { const v = await eng.str(t('Saydamlık: ')); vals.transp = need(parseTrans(v), v); }
+    else if (k === 'T' || k === 'THICKNESS') { const v = await eng.val(t('Kalınlık: '), { def: null }); if (v != null) vals.thickness = v; }
+    else if (k === 'TR' || k === 'TRANSPARENCY') { const v = (await eng.str(t('Saydamlık: '))).trim(); if (v) vals.transp = need(parseTrans(v), v); }
     else throw new LispError(t('CHPROP: bilinmeyen özellik "{tok}"', { tok: raw }));
   }
   if (Object.keys(vals).length) applyValues(D, ids, vals);
@@ -318,8 +318,10 @@ const LAYER_OPTS = [['M', 'MAKE'], ['S', 'SET'], ['N', 'NEW'], ['C', 'COLOR'], [
 async function layer(eng) {
   const D = eng.doc, ed = eng.ed, refresh = () => { eng.host.app?.onLayers?.(); eng.host.app?.renderer?.request?.(); };
   const names = async () => { const s = (await eng.str(t('Katman adları <geçerli>: '), { def: '' })).trim(); return s === '' ? [ed.currentLayer] : s.split(',').map((x) => x.trim()).filter(Boolean); };
+  /** Eşleşen katmanlar; hiçbiri yoksa bildirilir (ekrandaki -LAYER gibi), sessizce geçilmez */
+  const matching = (pat) => { const ls = [...D.layers.values()].filter((L) => pat.some((p) => wc(L.name, p))); if (!ls.length) eng.say(t('Eşleşen katman yok: {p}', { p: pat.join(',') })); return ls; };
   const set = async (label, props) => {
-    const pat = await names(), hit = (L) => pat.some((p) => wc(L.name, p));
+    const pat = await names(), hit = (L) => pat.some((p) => wc(L.name, p)); if (!matching(pat).length) return;
     if (props.frozen && hit({ name: ed.currentLayer })) { if (pat.some((p) => !/[*?]/.test(p))) eng.say(t('Geçerli katman dondurulamaz.')); }
     // geçerli katman kapatılırken onay istenir (varsayılan Hayır); yalnız başka katmanlar sorulmadan kapanır
     const keep = props.off && hit({ name: ed.currentLayer }) && !/^[_.]*[YE]/i.test(await eng.str(t('Geçerli katman "{name}" de kapatılsın mı? [Yes/No] <N>: ', { name: ed.currentLayer }), { def: 'N' }));
@@ -327,7 +329,7 @@ async function layer(eng) {
   };
   /** Renk, tip, kalınlık, çizdirme: katman kaydında tek geri alma adımı */
   const patch = async (label, fn) => {
-    const pat = await names(), ls = [...D.layers.values()].filter((L) => pat.some((p) => wc(L.name, p))), before = ls.map((L) => ({ ...L }));
+    const ls = matching(await names()), before = ls.map((L) => ({ ...L }));
     for (const L of ls) fn(L);
     const after = ls.map((L) => ({ ...L })), put = (l) => { ls.forEach((L, k) => { for (const q of Object.keys(L)) if (!(q in l[k])) delete L[q]; Object.assign(L, l[k]); }); refresh(); };
     if (JSON.stringify(before) !== JSON.stringify(after)) D.commit(label, [], { undo: () => put(before), redo: () => put(after) });
@@ -344,7 +346,7 @@ async function layer(eng) {
     else if (k === 'L' || k === 'LT' || k === 'LTYPE') { const lt = ltypeOf(D, await eng.str(t('Çizgi tipi: '), { def: 'Continuous' })); await patch(t('Çizgi tipi'), (L) => { L.lt = lt; }); }
     else if (k === 'LW' || k === 'LWEIGHT') { const w = layerLw(await eng.str(t('Çizgi kalınlığı: '), { def: 'D' })); await patch(t('Çizgi kalınlığı'), (L) => { L.lw = w; }); }
     else if (k === 'P' || k === 'PLOT') { const off = /^[_.]*N/i.test(await eng.str(t('Çizdir [Plot/No plot]: '), { def: 'P' })); await patch(t('Katman çizdirme'), (L) => { if (off) L.plot = false; else delete L.plot; }); }
-    else if (k === 'TR' || k === 'TRANSPARENCY') { const v = await eng.val(t('Saydamlık: '), { def: 0 }); await patch(t('Saydamlık'), (L) => { if (v > 0) L.transparency = Math.min(90, v); else delete L.transparency; }); }
+    else if (k === 'TR' || k === 'TRANSPARENCY') { const v = await eng.val(t('Saydamlık: '), { def: 0 }); if (!(v >= 0 && v <= 90)) throw new LispError(t('Değer 0 ile 90 arasında olmalı.')); await patch(t('Saydamlık'), (L) => { if (v > 0) L.transparency = v; else delete L.transparency; }); }
     else if (k === 'D' || k === 'DESCRIPTION') { const v = await eng.str(t('Açıklama: '), { def: '' }); await patch(t('Açıklama'), (L) => { if (v) L.desc = v; else delete L.desc; }); }
     else if (k === '?') await names();
     else if (k === 'ON') await set(t('Katman aç'), { off: false });
@@ -400,10 +402,11 @@ async function block(eng) {
 async function style(eng) {
   const D = eng.doc, name = await eng.str(t('Yazı stili: '), { def: String(eng.getVar('TEXTSTYLE') || 'Standard') }), old = styleOf(eng, name), k = name.toUpperCase();
   const font = await eng.str(t('Yazı tipi dosyası: '), { def: old?.font || DEFAULT_STYLE_FONT }), h = await eng.val(t('Yükseklik: '), { def: old?.fixedHeight || 0 }), w = await eng.val(t('Genişlik çarpanı: '), { def: old?.widthFactor || 1 }), ob = await eng.val(t('Eğiklik açısı: '), { def: (old?.obliqueAngle || 0) / D2R, angle: 'size' });
+  if (!(h >= 0)) throw new LispError(t('değer negatif olamaz')); if (!(w > 0)) throw new LispError(t('değer sıfırdan büyük olmalı')); if (Math.abs(ob * D2R) > MAX_OBLIQUE) throw new LispError(t('eğiklik açısı -85° ile 85° arasında olmalı'));
   const yes = /^[_.]*(Y|YES|E|EVET|N|NO|H|HAYIR)$/i, back = await eng.trailing(t('Ters [Y/N] <N>: '), yes), upd = await eng.trailing(t('Baş aşağı [Y/N] <N>: '), yes), isY = (s) => /^[_.]*[YE]/i.test(s || '');
   let vert = false; if (/\.shx(,|$)|^[^.]+$/i.test(font)) vert = isY(await eng.trailing(t('Dikey [Y/N] <N>: '), yes));
   const [f, big = ''] = font.split(',').map((s) => s.trim());
-  const st = { ...(old || {}), name: old?.name || name, font: /\.\w+$/.test(f) ? f : `${f}.shx`, bigFont: big, fixedHeight: Math.max(0, h), widthFactor: w || 1, obliqueAngle: ob * D2R, lastHeight: old?.lastHeight || h || 2.5, generation: (isY(back) ? 2 : 0) | (isY(upd) ? 4 : 0), shape: false, vertical: vert };
+  const st = { ...(old || {}), name: old?.name || name, font: /\.\w+$/.test(f) ? f : `${f}.shx`, bigFont: big, fixedHeight: h, widthFactor: w, obliqueAngle: ob * D2R, lastHeight: old?.lastHeight || h || 2.5, generation: (isY(back) ? 2 : 0) | (isY(upd) ? 4 : 0), shape: false, vertical: vert };
   const put = (v) => { if (v) D.textStyles.set(k, v); else D.textStyles.delete(k); D.rebuildAll?.(); };
   put(st); D.commit(t('Yazı stili'), [], { undo: () => put(old), redo: () => put(st) }); eng.setVar('TEXTSTYLE', st.name);
 }
