@@ -145,4 +145,9 @@ test('sürüm değişince yazılmayan kaynak kayıtları raporlanır (adlı gör
   const sv = createSaver({ doc: d, app, desktop: { saveFile: async () => 'C:/is/b.dxf' }, EXT: registry, h() {}, toast: (m) => said.push(m), getSysvar: (k, x) => x, setSysvar() {}, updateTitle() {}, writeDxf2004 });
   await sv.exportCopy('dxf2018'); assert.match(said.at(-1), /yazılmayan kaynak kayıtları: .*VIEW×1/);
   await sv.exportCopy('dxf2004'); assert.doesNotMatch(said.at(-1), /kaynak kayıtları/);
+  // DXF 2000 şablonundan yeni çizim: yama kapalıdır (her sürümde baştan yazılır), kayıp yine bildirilir
+  d._tplDxf = d._srcDxf.text; d._srcDxf = d._srcSnap = null;
+  for (const f of ['dxf2004', 'dxf2018']) { await sv.exportCopy(f); assert.match(said.at(-1), /yazılmayan kaynak kayıtları: .*VIEW×1/, f); }
+  d.loadNative(new CadDocument().toNative(), 'b'); assert.equal(d._tplDxf, null, 'sonraki çizime taşınmaz');
+  assert.match(fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /doc\._tplDxf = doc\._srcDxf\?\.text \|\| null;[^\n]*doc\._srcDxf = doc\._srcSnap = null/);
 });

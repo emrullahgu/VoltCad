@@ -17,7 +17,7 @@ export const FORMATS = Object.freeze([
   { id: 'dxfr12', ext: 'dxf', code: 1, def: true, kw: { key: 'R12', id: 'dxfr12', alias: ['12', 'DXFR12', 'R12DXF'] } },
   { id: 'vcad', ext: 'vcad', def: true, kw: { key: 'Vcad', id: 'vcad' } },
   { id: 'dwgsrc', ext: 'dwg', kw: { key: 'Original', tr: 'Özgün', id: 'dwgsrc', alias: ['DWGSAVEBACK'] } },
-  { id: 'dwg2000', ext: 'dwg', code: 12, kw: { key: '2000', id: 'dwg2000', alias: ['DWG', 'DWG2000', 'R2000', '2000DWG'] } },
+  { id: 'dwg2000', ext: 'dwg', code: 12, kw: { key: 'DWG2000', id: 'dwg2000', alias: ['2000', 'DWG', 'R2000', '2000DWG'] } },
 ]);
 export const formatOf = (id) => FORMATS.find((f) => f.id === id) || null;
 

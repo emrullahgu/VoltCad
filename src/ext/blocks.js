@@ -33,8 +33,8 @@ import { blockPreviewSvg, UNIT_NAMES } from '../palettes.js';
 import { rebuildBlockRefs } from '../arrays.js';
 import { tess, newTessPass, I, translate, apply } from '../geometry.js';
 import { encodeVcad } from '../vcadfile.js';
-import { dxfVerOf, dxfIdOf, idOfSaveFormat, formatLabel, lossLines } from '../savefmt.js';
-import { satSolids } from '../dxf/upgrade.js';
+import { dxfVerOf, dxfVersion, idOfSaveFormat, formatLabel, lossLines } from '../savefmt.js';
+import { satSolids, srcDxfVersion } from '../dxf/upgrade.js';
 import { t, tn, numLocale, parseNum } from '../i18n.js';
 import { setPlacer, pushRecentBlock } from './contentsrc.js';
 import { renderBlocksPalette } from './blockspalette.js';
@@ -641,12 +641,14 @@ async function wblockDialog(ed, st0 = null) {
   const H = getHost(), { h } = H, doc = ed.doc;
   const names = userBlocks(doc);
   const st = st0 || { source: ed.sel.size ? 'objects' : names.length ? 'block' : 'all', name: names[0] || '', ids: [...ed.sel], base: [0, 0], format: 'dxf', objects: 'retain' };
+  const dxfLabel = () => formatLabel('dxf2004', (st.source === 'all' && srcDxfVersion(modelOf(ed))) || wblockVer()) + ' (.dxf)'; // DXF'ten açılan çizimin tamamı kendi sürümüyle yazılır (wblockAllDxf)
   const r = await withDlg(null, (f, resolve, close) => {
-    const radio = (val, label, dis = false) => h('label', { class: 'chk' }, h('input', { type: 'radio', name: 'vcwsrc', disabled: dis, checked: st.source === val, onchange: () => { st.source = val; } }), ' ', label);
+    const dxfOpt = h('option', { value: 'dxf', selected: st.format === 'dxf' }, dxfLabel()), source = (v) => { st.source = v; dxfOpt.textContent = dxfLabel(); };
+    const radio = (val, label, dis = false) => h('label', { class: 'chk' }, h('input', { type: 'radio', name: 'vcwsrc', disabled: dis, checked: st.source === val, onchange: () => { source(val); } }), ' ', label);
     f.append(
       h('h2', {}, t('Dosyaya yaz (WBLOCK)')),
       h('fieldset', {}, h('legend', {}, t('Kaynak')),
-        radio('block', t('Blok'), !names.length), h('select', { disabled: !names.length, onchange: (e) => { st.name = e.target.value; st.source = 'block'; } }, ...names.map((n) => h('option', { value: n, selected: n === st.name }, n))),
+        radio('block', t('Blok'), !names.length), h('select', { disabled: !names.length, onchange: (e) => { st.name = e.target.value; source('block'); } }, ...names.map((n) => h('option', { value: n, selected: n === st.name }, n))),
         radio('objects', tn('Nesneler ({n} seçili)', st.ids.length)), radio('all', t('Tüm çizim (model + paftalar; yalnız kullanılan tanımlar)'))),
       h('fieldset', {}, h('legend', {}, t('Nesneler için')),
         row(t('Baz noktası'), h('span', {}, `${fmt(st.base[0])}, ${fmt(st.base[1])}`), h('button', { class: 'btn small', type: 'button', onclick: () => { resolve({ pick: 'base' }); close(); } }, t('Seç ⌖'))),
@@ -654,7 +656,7 @@ async function wblockDialog(ed, st0 = null) {
         h('label', { class: 'chk' }, h('input', { type: 'radio', name: 'vcwobj', checked: st.objects === 'retain', onchange: () => { st.objects = 'retain'; } }), ' ', t('Çizimde koru')),
         h('label', { class: 'chk' }, h('input', { type: 'radio', name: 'vcwobj', checked: st.objects === 'delete', onchange: () => { st.objects = 'delete'; } }), ' ', t('Çizimden sil'))),
       row(t('Biçim'), h('select', { onchange: (e) => { st.format = e.target.value; } },
-        h('option', { value: 'dxf', selected: st.format === 'dxf' }, formatLabel(dxfIdOf(wblockVer())) + ' (.dxf)'), h('option', { value: 'vcad', selected: st.format === 'vcad' }, t('VoltCAD projesi (.vcad)')))),
+        dxfOpt, h('option', { value: 'vcad', selected: st.format === 'vcad' }, t('VoltCAD projesi (.vcad)')))),
       h('p', { class: 'muted', style: 'font-size:12px' }, t('Dosya yalnız bu cihaza kaydedilir; hiçbir veri ağa gönderilmez.')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
@@ -669,14 +671,14 @@ async function wblockDialog(ed, st0 = null) {
   if (w.error) { msg(w.error, true); return; }
   if (all && H.project?.()) w.native.panels = H.project(); // pano projesi (.vcad kaydındaki gibi)
   const base = wblockFileName(st, doc.name);
-  let path, acis = 0;
+  let path, acis = 0, ver = '';
   try {
     if (st.format === 'vcad') { const pack = encodeVcad(w.native); path = await H.saveBlob(base + '.vcad', pack.data, pack.mime, [{ name: t('VoltCAD projesi'), extensions: ['vcad'] }]); }
-    else { const text = all ? wblockAllDxf(md, wblockVer()) : wblockDxf(w.native, base + '.dxf', wblockVer()); acis = satSolids(text); path = await H.saveBlob(base + '.dxf', text, 'application/dxf', [{ name: 'DXF', extensions: ['dxf'] }]); }
+    else { const text = all ? wblockAllDxf(md, wblockVer()) : wblockDxf(w.native, base + '.dxf', wblockVer()); acis = satSolids(text); ver = dxfVersion(text); path = await H.saveBlob(base + '.dxf', text, 'application/dxf', [{ name: 'DXF', extensions: ['dxf'] }]); }
   } catch (err) { msg(t('WBLOCK yazılamadı: {msg}', { msg: err.message }), true); return; }
   if (!path) return;
   if (st.source === 'objects' && st.objects === 'delete') { doc.deleteIds(t('WBLOCK: nesneler silindi'), st.ids.filter((id) => doc.items.has(id))); refresh(ed); }
-  msg(t('WBLOCK: {n} nesne, {b} iç blok, {l} katman yazıldı', { n: w.stats.entities, b: w.stats.blocks, l: w.stats.layers }) + (w.stats.layouts ? ' · ' + tn('{n} pafta', w.stats.layouts) : '') + lossLines({ acis }).lost.map((x) => ' · ' + x).join(''), acis > 0);
+  msg(t('WBLOCK: {n} nesne, {b} iç blok, {l} katman yazıldı', { n: w.stats.entities, b: w.stats.blocks, l: w.stats.layers }) + (w.stats.layouts ? ' · ' + tn('{n} pafta', w.stats.layouts) : '') + (ver ? ' · ' + formatLabel('dxf2004', ver) : '') + lossLines({ acis }).lost.map((x) => ' · ' + x).join(''), acis > 0);
 }
 
 // ---------------- PURGE diyaloğu ----------------

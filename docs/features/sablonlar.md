@@ -10,7 +10,7 @@
 | TEMPLATES | `ŞABLONLAR` | Listeyi yönetir: ekle, varsayılan yap, listeden kaldır (dosya silinmez) |
 
 - Şablon olabilen dosyalar: `.dwt`, `.dxf`, `.vcad`, `.dwg`. Tür uzantıdan değil içerikten anlaşılır.
-- Şablondan açılan çizim "Yeni çizim" adını alır ve şablon dosyasına bağlanmaz: ilk kayıtta ad sorulur, biçim `SAVEFORMAT`'tır, şablonun üzerine yazılmaz; çizim kendi belge kimliğini alır, `.vcad` şablonunun VoltCAD Bulut bağı taşınmaz. Katmanlar, stiller, bloklar, paftalar, birimler ve nesneler gelir.
+- Şablondan açılan çizim "Yeni çizim" adını alır ve şablon dosyasına bağlanmaz: ilk kayıtta ad sorulur, biçim `SAVEFORMAT`'tır, şablonun üzerine yazılmaz; çizim kendi belge kimliğini alır, `.vcad` şablonunun VoltCAD Bulut bağı taşınmaz. Katmanlar, stiller, bloklar, paftalar, birimler ve nesneler gelir; geçerli katman 0'dır. Şablonda olup seçilen biçimde yazılamayan kayıtlar (adlı görünüm, boş pafta…) DXF şablonunda kayıtta bildirilir.
 - `.dwt` dosyası Aç ile ya da sürükleyip bırakarak açılırsa yeni çizim oluşturulur.
 - Varsayılan şablon okunamazsa (silinmiş, ağ yok) uyarı verilir ve şablon penceresi açılır; sessizce boş çizim açılmaz.
 - `FILEDIA` = 0: NEW dosyayı komut satırından sorar. Enter varsayılan şablondur, `.` boş çizim.

@@ -268,3 +268,13 @@ test('PROJEPAKET penceresi: tercih saklanır; kaydetme iptalinde başarı iletis
     if (old) Object.defineProperty(globalThis, 'localStorage', old); else delete globalThis.localStorage;
   }
 });
+
+test('proje paketi: DXF başlığı gerçekten yazılan sürümü söyler (2018 DXF kaynağı kendi sürümünde kalır)', async () => {
+  await import('../src/ext/projpack.js');
+  const { open } = await import('./raster-fixture.js'), { writeDxf2004 } = await import('../src/dxf2004.js');
+  const d = new CadDocument(); d.addEntities('x', [{ type: 'LINE', layer: '0', startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 1, y: 0, z: 0 } }]);
+  const part = registry.packParts.find((p) => p.key === 'dxf');
+  assert.equal((await part.build({ base: 'a', doc: d }))[0].title, 'Çizim (DXF 2004)');
+  const [f] = await part.build({ base: 'a', doc: open(writeDxf2004(d, { version: 'AC1032' })) });
+  assert.equal(f.title, 'Çizim (DXF 2018)'); assert.ok(f.data.slice(0, 200).includes('AC1032'));
+});
