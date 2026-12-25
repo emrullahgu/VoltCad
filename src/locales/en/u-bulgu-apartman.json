@@ -1,0 +1,6 @@
+{
+  "Şema ve pano görünüşü öğeleri malzeme sayılmadı: {list}. Başka satırda bulunmayan malzemeyi elle ekleyin.": "Diagram and panel view items were not counted as material: {list}. Add by hand any material that is not in another row.",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.": "Panel name updated on {n} drawing objects (symbols, routes, labels). Single-line diagrams, schedules and riser diagrams placed earlier keep the old name; place them again.",
+  "Pano adı: {from} → {to}": "Panel name: {from} → {to}",
+  "Çizimde \"{name}\" panosuna bağlı {n} sembol kaldı: silin ya da DEVRE ile başka panoya atayın (TESISATDENETIM listeler)": "{n} symbols assigned to panel \"{name}\" remain in the drawing: delete them or assign them to another panel with DEVRE (listed by TESISATDENETIM)"
+}

@@ -1,0 +1,6 @@
+{
+  "Şema ve pano görünüşü öğeleri malzeme sayılmadı: {list}. Başka satırda bulunmayan malzemeyi elle ekleyin.": "Элементы схем и видов щита не учтены как материал: {list}. Материал, которого нет в другой строке, добавьте вручную.",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.": "Имя щита обновлено в объектах чертежа: {n} (символы, трассы, подписи). Ранее вставленные однолинейные схемы, таблицы и схемы стояков сохраняют старое имя; вставьте их заново.",
+  "Pano adı: {from} → {to}": "Имя щита: {from} → {to}",
+  "Çizimde \"{name}\" panosuna bağlı {n} sembol kaldı: silin ya da DEVRE ile başka panoya atayın (TESISATDENETIM listeler)": "На чертеже остались символы, назначенные щиту \"{name}\": {n}. Удалите их или назначьте другому щиту командой DEVRE (список даёт TESISATDENETIM)"
+}

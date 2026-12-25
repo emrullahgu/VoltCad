@@ -1,5 +1,5 @@
 {
   "KOLON ŞEMASI — Sol üst köşeyi seçin": "СХЕМА СТОЯКОВ — Укажите левый верхний угол",
-  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet. Bu cihazlar pano cetvelinden sayılır.": "Символы однолинейной схемы не учтены как материал: {n}. Эти аппараты учитываются по таблице щита.",
+  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet ({list}). Bu cihazlar pano cetvelinden sayılır; şemada olup cetvelde bulunmayanı elle ekleyin.": "Символы однолинейной схемы не учтены как материал: {n} ({list}). Эти аппараты учитываются по таблице щита; то, что есть на схеме, но отсутствует в таблице, добавьте вручную.",
   "DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.": "ВНИМАНИЕ: не удалось определить, относятся ли символы на слое однолинейной схемы ({n}) к схеме, построенной программой; они учтены в спецификации. Проверьте двойной учёт со строками щита."
 }

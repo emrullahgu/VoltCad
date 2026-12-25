@@ -1,0 +1,6 @@
+{
+  "Şema ve pano görünüşü öğeleri malzeme sayılmadı: {list}. Başka satırda bulunmayan malzemeyi elle ekleyin.": "图纸和配电箱视图中的元素未计为材料：{list}。其他行中没有的材料请手动添加。",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.": "已在图中 {n} 个对象上更新配电箱名称（符号、路径、标签）。之前放置的单线图、回路表和竖向干线图仍显示旧名称，请重新放置。",
+  "Pano adı: {from} → {to}": "配电箱名称：{from} → {to}",
+  "Çizimde \"{name}\" panosuna bağlı {n} sembol kaldı: silin ya da DEVRE ile başka panoya atayın (TESISATDENETIM listeler)": "图中仍有 {n} 个属于配电箱 \"{name}\" 的符号：请删除，或用 DEVRE 分配到其他配电箱（TESISATDENETIM 会列出）"
+}

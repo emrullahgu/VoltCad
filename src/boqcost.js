@@ -9,9 +9,8 @@
 // → miktar (IfcPhysicalQuantity) × birim değer (IfcCostValue). Yalnız fikir alınmıştır; kod kopyalanmamıştır.
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
-import { collectInstances, blockLabel, insertCount } from './count.js';
-import { diagramClassifier } from './diagsym.js';
-import { normCable, parallelCount, lineName, diagramNotes } from './boq.js';
+import { collectInstances, blockLabel } from './count.js';
+import { normCable, parallelCount, lineName, diagramFilter, diagramNotes } from './boq.js';
 import { isMccbRow } from './selectivity.js';
 
 export const deviceName = (curve, In, three, row) => (isMccbRow({ ...row, InUsed: In }) ? `Kompakt şalter (MCCB) ${In} A ${three ? '3P' : '1P'}` : `Otomatik sigorta (MCB) ${curve}${In ?? '?'} A ${three ? '3P' : '1P'}`);
@@ -128,8 +127,7 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     const names = new Set(list.map((p) => p.name));
     const dyn = new Map(DYNAMIC_SYMBOLS.map((d) => [d.name, d]));
     let inst = [];
-    const kindOf = diagramClassifier(doc, list), diag = { n: 0, unsure: 0 };
-    const skip = (e, box) => { const k = kindOf(e, box); if (k === 'diagram') diag.n += insertCount(e); else if (k && list.length) diag.unsure += insertCount(e); return k === 'diagram'; };
+    const { diag, skip } = diagramFilter(doc, list);
     try { inst = collectInstances(doc, { nested: !!o.nested, states: true, attrs: ['PANO'], duplicates: false, exploded: false, skip }).instances; } catch (err) { issues.push(t('Blok sayımı yapılamadı: {msg}', { msg: err.message })); }
     for (const x of inst) {
       const d = dyn.get(x.name);

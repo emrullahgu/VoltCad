@@ -23,7 +23,7 @@ import { projectBoq, boqEntities } from './boq.js';
 import { electricalReport } from './elreport.js';
 import { layoutFrame, TB_NAME, scaleText, autoScaleAttrib } from './titleblock.js';
 import { isLoadSymbol, typeKey, ensureAttdefs, setAttr, tagPanel, getAttr, parsePowerW, powerText, collectCircuits, routePoints, polyLength, syncPanel, panelLocation, symbolInfo, DEFAULT_POWER, LINYE_LAYER, circuitKey, newCircuitDefaults, circuitOfRoute, panelNames, routeLabels, labelKey } from './electrical.js';
-import { commitWithPanels, routeEntities, scheduleDrift, driftFor, driftNote } from './autocircuit.js';
+import { commitWithPanels, leftCircuitChanges, routeEntities, scheduleDrift, driftFor, driftNote } from './autocircuit.js';
 // seçicilik, IEC 60909, kompanzasyon ve Iz hesap arayüzleri: src/ui/panel-ui.js ve src/ui/calc-panel.js
 import { newPanel, computePanel, computeProject, panelEntities, riserEntities } from './panel.js';
 import { Lisp, show as lispShow } from './lisp.js';
@@ -1520,6 +1520,7 @@ app.circuitAssign = async () => {
     for (const after of routeEntities(key, rp, { label: res.label, cable: row?.cable, textHeight: app.textHeight || oldH || noteHeight(editor, doc) })) ch.push({ id: newEntityId(), before: null, after });
     toast(t('Linye {key}: {polyLength} m güzergâh', { key, polyLength: fmt(polyLength(rp) * unitToMeter(doc.units), 1) }));
   }
+  ch.push(...leftCircuitChanges(doc, ids, key, { newId: newEntityId, ortho: res.ortho, textHeight: noteHeight(editor, doc), keepHeight: !app.textHeight, rowOf: (p, n) => panelByName(p)?.circuits.find((c) => String(c.no) === String(n)), panels: panelProject.list.map((p) => p.name) }));
   // çizim + pano cetveli (eski panolar dahil) tek geri alma adımında
   const pn = panelByName(res.pano);
   const names = [...new Set([res.pano, ...ents.map((e) => getAttr(e, 'PANO') || '')])].filter((n) => panelByName(n));

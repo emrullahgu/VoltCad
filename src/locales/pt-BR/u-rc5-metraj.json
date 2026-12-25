@@ -1,5 +1,5 @@
 {
   "KOLON ŞEMASI — Sol üst köşeyi seçin": "DIAGRAMA DE PRUMADA — Selecione o canto superior esquerdo",
-  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet. Bu cihazlar pano cetvelinden sayılır.": "Símbolos do diagrama unifilar não contados como material: {n}. Esses dispositivos são contados pelo quadro de cargas.",
+  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet ({list}). Bu cihazlar pano cetvelinden sayılır; şemada olup cetvelde bulunmayanı elle ekleyin.": "Símbolos do diagrama unifilar não contados como material: {n} ({list}). Esses dispositivos são contados pelo quadro de cargas; adicione à mão os que estão no diagrama e não no quadro.",
   "DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.": "ATENÇÃO: não foi possível determinar se {n} símbolos na camada do unifilar pertencem a um diagrama desenhado pelo programa; eles entraram no levantamento. Verifique a contagem dupla com as linhas do quadro."
 }

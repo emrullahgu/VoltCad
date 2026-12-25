@@ -84,6 +84,8 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
   - İç içe bloklar ayara bağlıdır. Varsayılan kapalıdır; METRAJ gibi yalnız üst düzey eklemeler sayılır.
   - Dinamik VoltCAD sembollerinde durum satır adına girer (`Priz — Çift`).
   - Pano: bloğun `PANO` özniteliğidir (AUTODEVRE/DEVRE atar). Boşsa `(pano dışı)`. Projede tanımlı olmayan pano adı uyarı verir.
+  - FV tek hat şeması (`FV-TEKHAT`), antet ve pano ön görünüşü (`VC_PANO_…`) malzeme sayılmaz (METRAJ ile ortak kural, `src/boq.js` `diagramFilter`). Sayılmayan şema sembolleri notta adları ve adetleriyle yazılır.
+  - `PANO` özniteliği projedeki bir panoyu gösteren pano sembolü "Dağıtım panosu" satırındadır, ayrıca sayılmaz.
 - **Kanal / boru**:
   - Kural eşleşen katmanlardaki model uzayı üst düzey LINE, ARC, LWPOLYLINE ve 2B POLYLINE nesnelerinin uzunluğu alınır (`qprops.js` `entLength`; yay ve şişkin kenarlar dahil). Uzunluk çizim biriminden metreye çevrilir (`calc.js` `unitToMeter`).
   - Varsayılan kurallar: `^E[-_].*(KANAL|TAVA|TRAY)` → "Kablo kanalı / tava", `^E[-_].*(BORU|SPIRAL|CONDUIT|PIPE)` → "Boru". Kalem adı `etiket — katman` olur.

@@ -304,7 +304,11 @@ function resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes = [] }) {
 function syncFromDrawing(H, names) {
   const doc = H.doc, toM = unitToMeter(doc.units);
   const r = commitWithPanels(H, doc, t('Cetvel çizimden güncellendi: {v}', { v: names.join(', ') }), [], names, (pns) => pns.map((p) => ({ name: p.name, ...syncPanel(p, doc, toM, { ...syncOpt(p), autoPhase: true }) })));
+  // PANO penceresindeki "Çizimden güncelle" ile aynı: programın yazdığı etiketler de cetveldeki kabloya gelir
+  const lu = labelUpdates(doc, H.project().list.filter((p) => names.includes(p.name)));
+  if (lu.changes.length) doc.commit(t('Linye etiketleri güncellendi'), lu.changes);
   const msg = r.map((x) => `${x.name}: ${x.added.length ? t('eklenen {v}', { v: x.added.join(', ') }) : ''}${x.added.length && x.changes.length ? '; ' : ''}${x.changes.join('; ')}`).filter((tv) => !/: $/.test(tv));
+  if (lu.changes.length || lu.skipped.length) msg.push(labelReport(doc, lu));
   H.toast(msg.length ? msg.join(' — ') : t('Cetvel zaten güncel'));
 }
 

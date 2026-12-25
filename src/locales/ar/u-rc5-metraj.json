@@ -1,5 +1,5 @@
 {
   "KOLON ŞEMASI — Sol üst köşeyi seçin": "مخطط الصاعد — حدد الزاوية العلوية اليسرى",
-  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet. Bu cihazlar pano cetvelinden sayılır.": "لم تُحتسب رموز المخطط أحادي الخط كمواد: {n}. تُحتسب هذه الأجهزة من جدول اللوحة.",
+  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet ({list}). Bu cihazlar pano cetvelinden sayılır; şemada olup cetvelde bulunmayanı elle ekleyin.": "لم تُحتسب رموز المخطط أحادي الخط كمواد: {n} ({list}). تُحتسب هذه الأجهزة من جدول اللوحة؛ أضف يدويًا ما يوجد في المخطط ولا يوجد في الجدول.",
   "DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.": "تحذير: تعذر تحديد ما إذا كانت رموز طبقة المخطط أحادي الخط ({n}) تابعة لمخطط رسمه البرنامج؛ وقد أُدرجت في حصر الكميات. تحقق من عدم الاحتساب المزدوج مع صفوف اللوحة."
 }

@@ -6,7 +6,12 @@
 // sembol gerçek malzemedir ve sayılır.
 // İşaretsiz eski çizim: üreticinin yerleşim izi aranır (E-TEK-HAT katmanı, iki ucu bağlı MCB / KAK ve yanında üreticinin tam
 // yerine, tam boyda yazılmış etiket). Emin olunamayan sembol sayılır ve 'unsure' döner; metraj notu bunu bildirir.
+// Programın öbür şema ve pafta öğeleri de malzeme değildir: FV tek hattı, pano ön görünüşü ('drawn'), antet ('sheet') ve
+// "Dağıtım panosu" satırında sayılan pano sembolü ('panel').
 // Cetvelinde devre bulunmayan projede (ör. panosuz açılan DXF) cihazlar başka yerden sayılamaz: şema sembolleri de sayılır.
+
+import { effectiveBlockName } from './dxf/effname.js';
+import { getAttr } from './electrical.js';
 
 export const DIAG_LAYER = 'E-TEK-HAT';
 const OLD_NAMES = new Set(['VC_MCB', 'VC_KAK']);
@@ -22,12 +27,18 @@ export function markDiagram(ents) { for (const e of ents) if (e.type === 'INSERT
 const dist = (p, x, y) => (p ? Math.hypot((+p.x || 0) - x, (+p.y || 0) - y) : Infinity);
 
 /**
- * Sınıflandırıcı: (e, kap) → 'diagram' (sayılmaz) | 'unsure' (sayılır, notla bildirilir) | '' (sıradan sembol).
+ * Sınıflandırıcı: (e, kap) → 'diagram' | 'drawn' (sayılmaz, notla bildirilir) | 'sheet' | 'panel' (sayılmaz) | 'unsure' (sayılır, notla bildirilir) | '' (sıradan sembol).
  * kap: sembolün içinde durduğu blok tanımının nesneleri; verilmezse model alanı.
  * list: pano listesi; cetvelde devre yoksa hiçbir sembol 'diagram' olmaz.
  */
 export function diagramClassifier(doc, list) {
-  const sched = hasSchedule(list);
+  const sched = hasSchedule(list), names = new Set((list || []).map((p) => p?.name));
+  const other = (e) => {
+    const name = effectiveBlockName(doc, e.name);
+    if (e.layer === 'FV-TEKHAT' || /^VC_PANO_/.test(name)) return 'drawn'; // pv/sld.js SLD_LAYERS.sym, cabinet.js BLOCK_PREFIX
+    if (name === 'VC_ANTET') return 'sheet'; // titleblock.js
+    return (name === 'VC_TALI_PANO' || name === 'VC_ANA_PANO') && names.has(getAttr(e, 'PANO')) ? 'panel' : '';
+  };
   const cache = new Map();
   const layerOf = (ents, layer) => {
     const k = ents || doc;
@@ -46,8 +57,7 @@ export function diagramClassifier(doc, list) {
     }
     return m.get(layer);
   };
-  return (e, ents = null) => {
-    if (e?.type !== 'INSERT') return '';
+  const diagram = (e, ents) => {
     const layer = e.layer || '0';
     if (!e._sema && !(OLD_NAMES.has(e.name) && layer === DIAG_LAYER)) return '';
     const s = Math.abs(e.yScale ?? 1), r = e.rotation || 0, x = +e.insertionPoint?.x || 0, y = +e.insertionPoint?.y || 0;
@@ -65,4 +75,5 @@ export function diagramClassifier(doc, list) {
       && (near(q.startPoint, u, v) || near(q.endPoint, u, v))));
     return sig ? 'diagram' : 'unsure';
   };
+  return (e, ents = null) => (e?.type !== 'INSERT' ? '' : diagram(e, ents) || other(e));
 }

@@ -325,6 +325,27 @@ export function autoCircuitChanges(doc, circuits, { pano, start, newId, ortho = 
 }
 
 /**
+ * DEVRE ile başka devreye (keep) geçen sembollerin eski devreleri: eski güzergâh ve etiket silinir, kalan sembol varsa ilk güzergâhın başından
+ * yeniden çizilir (AUTODEVRE ile aynı kural). Yapılmazsa kopyalanan dairenin güzergâhı kaynak devrenin boyuna eklenmiş kalır.
+ */
+export function leftCircuitChanges(doc, ids, keep, { newId, ortho = true, textHeight = 1, keepHeight = true, rowOf = () => null, panels = [] }) {
+  const moved = new Set(ids), idx = routeIndex(doc, panels), out = [];
+  for (const [key, c] of collectCircuits(doc).circuits) {
+    const r = idx.get(key);
+    if (key === keep || !r?.routes.length || !c.ids.some((id) => moved.has(id))) continue;
+    const first = r.routes.map((id) => doc.items.get(id).e).find((e) => e.vertices?.length);
+    const rem = c.ids.map((id, i) => ({ id, pt: c.pts[i] })).filter((x) => !moved.has(x.id));
+    for (const id of new Set([...r.routes, ...r.labels])) out.push({ id, before: clone(doc.items.get(id).e), after: null });
+    if (!rem.length || !first) continue;
+    const st = ocsApply(ocsMatrix(first), [first.vertices[0].x, first.vertices[0].y]);
+    const cable = rowOf(c.pano, c.devre)?.cable || newCircuitDefaults(new Set(rem.map((x) => typeKey(doc.items.get(x.id).e).cat))).cable;
+    const oldH = keepHeight ? r.labels.map((id) => +doc.items.get(id).e.textHeight).find((v) => v > 0) : 0; // yenilenen etiket boyunu korur
+    for (const after of routeEntities(key, circuitRoute(st, rem, ortho), { label: !!r.labels.length, cable, textHeight: oldH || textHeight })) out.push({ id: newId(), before: null, after });
+  }
+  return out;
+}
+
+/**
  * Yalnız verilen (yeni) tek fazlı devreleri, mevcut devrelerin faz yüklerini sabit tutarak büyükten küçüğe
  * en az yüklü faza dağıtır (panel.js balancePhases ile aynı kural; eşitlikte L1 < L2 < L3).
  */
@@ -553,7 +574,7 @@ export const driftNote = (drift) => (drift.length ? tOut('cetvel çizimle uyumlu
  * Tesisat denetimi.
  * @param {{list: object[], source?: object}} project pano projesi
  * @param {{unitM?: number}} opt çizim birimi → m (verilirse cetvel boyları da çizimle karşılaştırılır)
- * @returns {{unassigned: {ids, count}, unknownPanels: object[], noRoute: object[], orphanRoutes: object[], unsynced: object[], staleRows: object[], drift: object[], powerGaps: {key, pano, devre, ids, bad: number, nested: number}[], badRows: object[], error: string|null, total: number}}
+ * @returns {{unassigned: {ids, count}, unknownPanels: object[], noRoute: object[], orphanRoutes: object[], unsynced: object[], labels: object[], staleRows: object[], drift: object[], powerGaps: {key, pano, devre, ids, bad: number, nested: number}[], badRows: object[], error: string|null, total: number}}
  */
 export function auditInstallation(doc, project, { unitM = null } = {}) {
   const list = project?.list || [];

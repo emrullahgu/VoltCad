@@ -1,5 +1,5 @@
 {
   "KOLON ŞEMASI — Sol üst köşeyi seçin": "간선 계통도 — 왼쪽 위 모서리를 지정하십시오",
-  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet. Bu cihazlar pano cetvelinden sayılır.": "단선 결선도의 기호는 자재로 집계하지 않았습니다: {n}개. 이 기기는 분전반 표에서 집계됩니다.",
+  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet ({list}). Bu cihazlar pano cetvelinden sayılır; şemada olup cetvelde bulunmayanı elle ekleyin.": "단선 결선도의 기호는 자재로 집계하지 않았습니다: {n}개({list}). 이 기기는 분전반 표에서 집계됩니다. 결선도에만 있고 표에 없는 기기는 직접 추가하십시오.",
   "DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.": "경고: 단선 결선도 도면층의 기호 {n}개가 프로그램이 그린 결선도에 속하는지 판별할 수 없어 물량 산출에 포함했습니다. 분전반 행과의 중복 집계를 확인하십시오."
 }

@@ -511,7 +511,8 @@ export function panelLosses(pn, res, st, thetaBar = 65, opts = {}) {
     }
   }
   // ana şalter / besleme / bara: faz başına Σ devre akımı (aritmetik toplam, güvenli taraf) · ks (pano eşzamanlılık katsayısı)
-  const ks = st.useKs === false ? 1 : (num(pn.ks, 1) > 0 ? Math.min(1, num(pn.ks, 1)) : 1);
+  // talep profili seçiliyse etkin katsayı (PANO, YUKAKISI ve KAYIPRAPOR ile aynı)
+  const ks = st.useKs === false ? 1 : res.demand ? Math.max(0, num(res.demand.k, 1)) : (num(pn.ks, 1) > 0 ? Math.min(1, num(pn.ks, 1)) : 1);
   const IL = PH.map((k) => phase[k] * ks);
   const IN = neutralCurrent(...IL);
   const Imax = Math.max(...IL);

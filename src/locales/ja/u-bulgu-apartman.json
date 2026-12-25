@@ -1,0 +1,6 @@
+{
+  "Şema ve pano görünüşü öğeleri malzeme sayılmadı: {list}. Başka satırda bulunmayan malzemeyi elle ekleyin.": "図面および盤外観図の要素は材料として集計していません: {list}。ほかの行にない材料は手動で追加してください。",
+  "Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.": "図面内の {n} 個のオブジェクトで盤名を更新しました（シンボル、経路、ラベル）。以前に配置した単線結線図、回路表、幹線系統図は古い名前のままです。配置し直してください。",
+  "Pano adı: {from} → {to}": "盤名: {from} → {to}",
+  "Çizimde \"{name}\" panosuna bağlı {n} sembol kaldı: silin ya da DEVRE ile başka panoya atayın (TESISATDENETIM listeler)": "図面に盤 \"{name}\" に割り当てられたシンボルが {n} 個残っています。削除するか、DEVRE で別の盤に割り当ててください（TESISATDENETIM で一覧表示）"
+}

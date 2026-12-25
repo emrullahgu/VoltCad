@@ -103,7 +103,7 @@ function view() {
     if (pn && st.src !== 'manual') {
       sec(t('Kayıp hesabı parametreleri'));
       add(t('Devre yükleme katsayısı (RDF)'), num(st, 'rdf', { min: '0', max: '1', step: '0.05' }), t('Çıkış devrelerinin eşzamanlı sürekli yüklenme oranı: I = RDF·Ib (1: tüm devreler Ib ile — güvenli taraf)'));
-      full(chk(st, 'useKs', t('Ana şalter / bara / besleme akımına pano eşzamanlılık katsayısı ks = {v} uygula', { v: fmt(+pn.ks || 1, 2) })));
+      full(chk(st, 'useKs', t('Ana şalter / bara / besleme akımına pano eşzamanlılık katsayısı ks = {v} uygula', { v: fmt(panelResult(pn)?.demand?.k ?? (+pn.ks || 1), 2) })));
       add(t('Ana şalter kutup sayısı'), sel(st, 'mainPoles', [[3, t('3 kutup')], [4, t('4 kutup (nötr kutbu akım taşır)')]]));
       add(t('Pano içi iletken boyu / devre [m]'), num(st, 'Lw', { min: '0' }), t('Her devrenin pano içindeki iletken uzunluğu (0: dahil etme)'));
       add(t('Besleme iletkeni pano içi boyu [m]'), num(st, 'LwFeed', { min: '0' }));

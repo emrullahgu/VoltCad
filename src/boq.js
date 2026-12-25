@@ -2,7 +2,7 @@
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { isMccbRow } from './selectivity.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
-import { insertCount } from './count.js';
+import { insertCount, blockLabel } from './count.js';
 import { effectiveBlockName } from './dxf/effname.js';
 import { registry as EXT } from './ext-api.js';
 import { cableConflicts, stripParallel } from './cabletext.js';
@@ -33,9 +33,24 @@ function perCable(c) {
 }
 const normCable = (s) => String(s || '').trim().replace(/\s+/g, ' ').replace(/[xX×]/g, 'x').replace(/(\d)\.(\d)/g, '$1,$2') || '(tanımsız)';
 
-/** Şema sembolü notları (METRAJ ve MALIYET ortak). T: tOut / t; {n, unsure}: sayılmayan ve emin olunamayan adet */
-export const diagramNotes = ({ n, unsure }, T = tOut) => [
-  ...(n ? [T(N_('Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet. Bu cihazlar pano cetvelinden sayılır.'), { n })] : []),
+/**
+ * Şema ve pafta öğelerinin süzgeci (METRAJ ve MALIYET ortak; kural src/diagsym.js): skip(e, kap) doğruysa sembol sayılmaz.
+ * diag: {n, sld} cetvelden sayılan tek hat sembolleri, drawn: öbür şema öğeleri, unsure: sayılan ama emin olunamayan adet
+ */
+export function diagramFilter(doc, list) {
+  const kindOf = diagramClassifier(doc, list), diag = { n: 0, unsure: 0, sld: new Map(), drawn: new Map() };
+  const skip = (e, box = null) => {
+    const k = kindOf(e, box), n = insertCount(e), add = (m) => { const b = effectiveBlockName(doc, e.name); m.set(b, (m.get(b) || 0) + n); };
+    if (k === 'diagram') { diag.n += n; add(diag.sld); } else if (k === 'drawn') add(diag.drawn); else if (k === 'unsure' && list.length) diag.unsure += n;
+    return !!k && k !== 'unsure';
+  };
+  return { diag, skip };
+}
+const symList = (m, T) => [...m].map(([k, n]) => `${n} × ${T(blockLabel(k))}`).join(', ');
+/** Şema sembolü notları (METRAJ ve MALIYET ortak). T: tOut / t; diag: diagramFilter */
+export const diagramNotes = ({ n, unsure, sld, drawn }, T = tOut) => [
+  ...(n ? [T(N_('Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet ({list}). Bu cihazlar pano cetvelinden sayılır; şemada olup cetvelde bulunmayanı elle ekleyin.'), { n, list: symList(sld, T) })] : []),
+  ...(drawn.size ? [T(N_('Şema ve pano görünüşü öğeleri malzeme sayılmadı: {list}. Başka satırda bulunmayan malzemeyi elle ekleyin.'), { list: symList(drawn, T) })] : []),
   ...(unsure ? [T(N_('DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.'), { n: unsure })] : []),
 ];
 
@@ -73,20 +88,18 @@ export function projectBoq(list, doc = null, src = null) {
   for (const [k, v] of [...rcd].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
   if (list.length) rows.push({ grp: tOut('Pano'), item: tOut('Dağıtım panosu'), qty: list.length, unit: tOut('adet'), note: list.map((p) => p.name).join(', ') });
   // eklenti metraj bölümleri (registerBoqSection); kendi saydıkları bloklar genel sembol sayımına girmez
-  const skip = new Set(), extNotes = [], diag = { n: 0, unsure: 0 };
+  const skip = new Set(), extNotes = [], D = doc && diagramFilter(doc, list);
   if (doc) for (const fn of EXT.boqSections || []) { try { const r = fn(doc); if (!r) continue; rows.push(...(r.rows || [])); extNotes.push(...(r.notes || [])); for (const n of r.skipBlocks || []) skip.add(n); } catch { /* eklenti hatası metrajı engellemez */ } }
   if (doc) {
     const lbl = new Map([...SYMBOLS, ...DYNAMIC_SYMBOLS].map((s) => [s.name, srcOut(s.label)]));
-    const sym = new Map(), kindOf = diagramClassifier(doc, list);
+    const sym = new Map();
     for (const id of doc.order) {
       const e = doc.items.get(id)?.e;
       if (!e || e.type !== 'INSERT') continue;
       const bn = effectiveBlockName(doc, e.name); // Ü2.10a: dinamik blok örneği kaynak adıyla
       if (bn.startsWith('*') || skip.has(bn)) continue;
       const n = insertCount(e); // MINSERT: sütun × satır (count.js ortak kuralı)
-      const dk = kindOf(e);
-      if (dk === 'diagram') { diag.n += n; continue; }
-      if (dk && list.length) diag.unsure += n;
+      if (D.skip(e)) continue;
       const dyn = DYNAMIC_SYMBOLS.find((d) => d.name === e.name);
       const name = dyn ? srcOut(`${dyn.label.replace(' (dinamik)', '')} — ${e._state || dyn.states[0][0]}`) : lbl.get(bn) || bn;
       add(sym, name, n);
@@ -106,7 +119,7 @@ export function projectBoq(list, doc = null, src = null) {
     ...(noLen.length ? [tOut('DİKKAT: boyu girilmemiş hatlar metraja girmedi: {list}.', { list: noLen.join(', ') })] : []),
     tOut('Kablo boyları pano cetvelindeki L değerlerinden (güzergâhtan alınmışsa güzergâh payı dahil; paralel kablolu hatlarda n·L) toplanmıştır; pano içi bağlantı payı eklenmemiştir.'),
     tOut('Her işaretli devre için ayrı KAK kabul edilmiştir (1F: 2P, 3F: 4P); anma kaçak akımı ve tipi (AC/A/F/B) cetveldeki değerdir. Ana şalter tipi (MCB/MCCB/yük ayırıcı) projede ayrıca belirtilmelidir.'),
-    ...diagramNotes(diag),
+    ...(D ? diagramNotes(D.diag) : []),
     ...extNotes,
   ];
   return { rows, notes };

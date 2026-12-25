@@ -6,6 +6,7 @@ import { registerCommand, registerAction, registerMenuItem, registerCalc, regist
 import { networkLosses, fillDefaults, lossCsv, DEFAULTS, REFS, HOURS_YEAR, transformerEfficiency } from '../losses.js';
 import { selectTransformer, compareAlternatives, capitalization, parseTierCsv, tierCheck, pei, sizeGenerator, SAMPLE_TIER_CSV, START_METHODS, REFS as SREFS } from '../net/sources.js';
 import { computeProject, kindOf } from '../panel.js';
+import { classify } from '../demand.js';
 import { t, tnOut, tn, tc, tOut, N_, numLocale, getOutLang } from '../i18n.js';
 import { girilen } from '../karar.js';
 import { toOut, pctOut, pctUi } from '../i18nout.js';
@@ -79,15 +80,17 @@ export function computeAll(ctx = {}) {
 }
 
 /** Panolardan jeneratör yük listesi (adlar projeye kaydedilir ve rapora yazılır → çıktı dili): motor devreleri ayrı, diğerleri pano başına toplam (talep katsayısıyla) */
-export function genLoadsFromPanels(list) {
+export function genLoadsFromPanels(list, res = null) {
   const out = [];
   for (const pn of list) {
-    let other = 0, cosW = 0;
+    let other = 0, cosW = 0, dem = 0;
+    const dm = res?.get?.(pn.name)?.demand || null, fOf = new Map((dm?.classes || []).map((c) => [c.cls, c.f])); // talep profili: her devre kendi sınıfının katsayısıyla
     for (const c of pn.circuits || []) {
       if (kindOf(c) === 'motor') out.push({ name: `${pn.name}/${c.no} ${c.desc || ''}`.trim(), kW: +c.P || 0, cos: +c.cos || '', eta: +c.eta || '', motor: true, kst: +c.kst || '', start: 'DOL' });
-      else { other += +c.P || 0; cosW += (+c.P || 0) * (+c.cos || 1); }
+      else { const P = +c.P || 0; other += P; cosW += P * (+c.cos || 1); if (dm) dem += P * (fOf.get(classify(c, { panelClass: pn.demand?.cls })) ?? 1) * (dm.ks ?? 1); }
     }
-    if (other > 0) out.push({ name: tOut('{name} diğer yükler (ks = {ks})', { name: pn.name, ks: pn.ks ?? 1 }), kW: +(other * (+pn.ks > 0 ? +pn.ks : 1)).toFixed(3), cos: +(cosW / other).toFixed(3), motor: false });
+    const ks = dm && other > 0 ? +(dem / other).toFixed(3) : +pn.ks > 0 ? +pn.ks : 1;
+    if (other > 0) out.push({ name: tOut('{name} diğer yükler (ks = {ks})', { name: pn.name, ks }), kW: +(dm ? dem : other * ks).toFixed(3), cos: +(cosW / other).toFixed(3), motor: false });
   }
   return out;
 }
@@ -272,7 +275,7 @@ function resultNodes(A, { update, build }) {
     h('thead', {}, h('tr', {}, ...[t('Yük'), 'kW', 'cos φ', t('Motor'), 'η', 'Ist/In', t('Kalkış'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...gRows))));
   out.push(h('div', { class: 'row', style: 'gap:6px' },
     h('button', { class: 'btn small', type: 'button', onclick: () => { gs.loads.push({ name: t('Yük'), kW: 10, cos: 0.9, motor: false }); persist(); build(); } }, t('+ Yük')),
-    h('button', { class: 'btn small', type: 'button', title: t('Motor devreleri ayrı, diğer devreler pano başına ks ile toplam'), onclick: () => { gs.loads = genLoadsFromPanels(A.list); persist(); build(); } }, t('Panolardan doldur'))));
+    h('button', { class: 'btn small', type: 'button', title: t('Motor devreleri ayrı, diğer devreler pano başına ks ile toplam'), onclick: () => { gs.loads = genLoadsFromPanels(A.list, A.res); persist(); build(); } }, t('Panolardan doldur'))));
   const G = A.gen;
   if (G && !G.ok) out.push(...G.errors.map((e) => h('div', { class: 'bad' }, e)));
   else if (G) {

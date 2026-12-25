@@ -1,5 +1,5 @@
 {
   "KOLON ŞEMASI — Sol üst köşeyi seçin": "SCHEMAT PIONÓW — Wskaż lewy górny narożnik",
-  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet. Bu cihazlar pano cetvelinden sayılır.": "Symbole na schemacie jednokreskowym nie zostały policzone jako materiał: {n}. Te aparaty są liczone z zestawienia rozdzielnicy.",
+  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet ({list}). Bu cihazlar pano cetvelinden sayılır; şemada olup cetvelde bulunmayanı elle ekleyin.": "Symbole na schemacie jednokreskowym nie zostały policzone jako materiał: {n} ({list}). Te aparaty są liczone z zestawienia rozdzielnicy; te, które są na schemacie, a nie ma ich w zestawieniu, dodaj ręcznie.",
   "DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.": "UWAGA: nie udało się ustalić, czy symbole na warstwie schematu jednokreskowego ({n}) należą do schematu narysowanego przez program; ujęto je w przedmiarze. Sprawdź podwójne liczenie z wierszami rozdzielnicy."
 }
