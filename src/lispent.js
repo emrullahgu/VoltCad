@@ -8,6 +8,7 @@ import {
 } from './lisp.js';
 import { cleanMText, LW_TABLE } from './geometry.js';
 import { ACI, nearestAci, setLayerColor } from './colors.js';
+import { DEFAULT_STYLE_FONT } from './textltype.js';
 import { SYSVARS, sysvarToLisp } from './sysvars.js';
 import { t } from './i18n.js';
 import { lastId } from './selectobj.js';
@@ -361,7 +362,7 @@ const layerRec = (L) => {
   return out;
 };
 const styleRec = (s) => [c(0, 'STYLE'), c(2, s.name), i(70, (s.shape ? 1 : 0) | (s.vertical ? 4 : 0)), c(40, s.fixedHeight || 0), c(41, s.widthFactor || 1), c(50, s.obliqueAngle || 0), i(71, s.generation || 0), c(42, s.lastHeight || 2.5), c(3, s.font || ''), c(4, s.bigFont || '')];
-const DEF_STYLE = { name: 'Standard', font: 'txt.shx', widthFactor: 1, fixedHeight: 0, obliqueAngle: 0, lastHeight: 2.5 };
+const DEF_STYLE = { name: 'Standard', font: DEFAULT_STYLE_FONT, widthFactor: 1, fixedHeight: 0, obliqueAngle: 0, lastHeight: 2.5 };
 
 /** Tablo → [{key, rec()}]; tanınmayan tabloda null */
 export function tableRecords(doc, tbl, host) {
@@ -556,7 +557,7 @@ export function installEntityFns(ip) {
     if (tbl === 'STYLE') {
       noTables();
       const k = up(name), old = D.textStyles.get(k), n = (code, v) => (get(code) === undefined ? v : toNum(get(code))), s = (code, v) => (get(code) === undefined ? v : str(get(code)));
-      const st = { ...(old || { ...DEF_STYLE, bigFont: '', generation: 0, shape: false, vertical: false }), name: old?.name || name, font: s(3, old?.font || 'txt.shx'), bigFont: s(4, old?.bigFont || ''), fixedHeight: n(40, old?.fixedHeight || 0), widthFactor: n(41, old?.widthFactor || 1) || 1, obliqueAngle: n(50, old?.obliqueAngle || 0) };
+      const st = { ...(old || { ...DEF_STYLE, bigFont: '', generation: 0, shape: false, vertical: false }), name: old?.name || name, font: s(3, old?.font || DEFAULT_STYLE_FONT), bigFont: s(4, old?.bigFont || ''), fixedHeight: n(40, old?.fixedHeight || 0), widthFactor: n(41, old?.widthFactor || 1) || 1, obliqueAngle: n(50, old?.obliqueAngle || 0) };
       const set = (v) => { if (v) D.textStyles.set(k, v); else D.textStyles.delete(k); };
       set(st); D.commit('LISP STYLE', [], { undo: () => set(old), redo: () => set(st) });
       return true;

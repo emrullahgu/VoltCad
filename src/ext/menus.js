@@ -7,6 +7,7 @@
 //   PALET_<AD>: her palet için bir komut (ör. PALET_LOADFLOW)
 // Değişkenler: MENUBAR, TOOLTIPS, TOOLTIPDELAY, RIBBONCONTEXTSELECT, RIBBONCONTEXTSELLIM; salt okunur RIBBONSTATE.
 import { registerCommand, registerAction, registerSysvar, registerInit, getSysvar, setSysvar, registry, getHost, onActiveDoc } from '../ext-api.js';
+import { shownCommand } from '../cmdnames.js';
 import { t, tn } from '../i18n.js';
 import { resolveCommand, isKnownCommand } from '../editor.js';
 import { isTransparentName, runTransparent } from '../cmdline/transparent.js';
@@ -217,7 +218,7 @@ export function searchMenu(q) {
   const m = menuModel();
   return searchEntries(currentEntries(), q, { limit: 30 }).map(({ entry }) => {
     const pub = m.publicName(resolveCommand(entry.primary)); // menüdeki kısa etiket ve AutoCAD adı; menüde olmayan komut kendi adıyla
-    return { label: pub ? m.label(pub) : entry.label || entry.primary, cmd: pub || entry.primary, path: m.pathOf(entry.primary), run: () => { runEntry(entry); toCanvas(false); } };
+    return { label: pub ? m.label(pub) : entry.label || entry.primary, cmd: shownCommand(pub || entry.primary), path: m.pathOf(entry.primary), run: () => { runEntry(entry); toCanvas(false); } };
   });
 }
 

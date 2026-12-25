@@ -52,7 +52,8 @@ test('Çizgi tipine gömülü Kiril yazı için de yazı tipi istenir; çizilmey
   assert.deepEqual([...jobChars([{ doc: d, opts: O }])].sort(), [...'ГАЗ'].sort());
   assert.equal(jobChars([{ doc: d, opts: O }]).drawn.size, 0);
   assert.match(pageToSvg(await plotPage(d, O)), />ГАЗ</);
-  let miss = ''; await plotPdf(d, { ...O, onMissing: (m) => { miss = m; } }); assert.equal(miss.length, 3, 'yazı tipi yoksa uyarılır');
+  let miss = ''; const r = await plotPdf(d, { ...O, onMissing: (m) => { miss = m; } });
+  assert.equal(miss, '', 'sistem yazı tipi yoksa Liberation gömülür'); assert.ok((await readPdf(r.bytes)).pages[0].text.includes('ГАЗ'));
   assert.equal(jobChars([{ doc: d, opts: { ...O, skipLayer: (l) => l === 'BORU' } }]).size, 0);
 });
 

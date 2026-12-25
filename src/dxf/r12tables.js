@@ -1,5 +1,7 @@
 // DXF R12 sembol tabloları (dosya uyumu): kullanılan çizgi tipleri, yazı stilleri ve $LTSCALE. Öncesinde R12 kaydı yalnız CONTINUOUS ve
 // STANDARD yazıyordu: kesik / eksen çizgileri düz çizgi, bütün yazılar tek stil olarak açılıyordu. Saf modül (src/dxfwriter.js kullanır).
+import { DEFAULT_STYLE_FONT } from '../textltype.js';
+
 const key = (s) => String(s ?? '').trim().toUpperCase();
 const fmt = (v) => String(+Number(v).toPrecision(6));
 
@@ -46,7 +48,7 @@ export function r12TableRecords(T, doc) {
   const std = doc.textStyles?.get('STANDARD');
   const S = [[0, 'TABLE'], [2, 'STYLE'], [70, T.styles.size + 1]];
   for (const [name, s] of [['STANDARD', std], ...[...T.styles.values()].map((x) => [x.name, x])])
-    S.push([0, 'STYLE'], [2, name], [70, s?.vertical ? 4 : 0], [40, s?.fixedHeight || 0], [41, s?.widthFactor || 1], [50, (s?.obliqueAngle || 0) * 180 / Math.PI], [71, s?.generation || 0], [42, s?.lastHeight || 2.5], [3, s?.font || 'txt'], [4, s?.bigFont || '']);
+    S.push([0, 'STYLE'], [2, name], [70, s?.vertical ? 4 : 0], [40, s?.fixedHeight || 0], [41, s?.widthFactor || 1], [50, (s?.obliqueAngle || 0) * 180 / Math.PI], [71, s?.generation || 0], [42, s?.lastHeight || 2.5], [3, s?.font || DEFAULT_STYLE_FONT], [4, s?.bigFont || '']);
   S.push([0, 'ENDTAB']);
   return { ltype: L, style: S };
 }

@@ -5,6 +5,7 @@ import { LispError } from './lisp.js';
 import { translate, rotate, mul, scale, LW_TABLE } from './geometry.js';
 import { ensureSymbolBlock, SYMBOLS } from './symbols.js';
 import { ACI, nearestAci, setLayerColor } from './colors.js';
+import { DEFAULT_STYLE_FONT } from './textltype.js';
 import { layerEdits, commitLayerEdits } from './laytools.js';
 import { planInsert, planBlock, attdefList, blockNameError } from './block/core.js';
 import { SYSVARS } from './sysvars.js';
@@ -366,7 +367,7 @@ async function block(eng) {
 
 async function style(eng) {
   const D = eng.doc, name = await eng.str(t('Yazı stili: '), { def: String(eng.getVar('TEXTSTYLE') || 'Standard') }), old = styleOf(eng, name), k = name.toUpperCase();
-  const font = await eng.str(t('Yazı tipi dosyası: '), { def: old?.font || 'txt.shx' }), h = await eng.val(t('Yükseklik: '), { def: old?.fixedHeight || 0 }), w = await eng.val(t('Genişlik çarpanı: '), { def: old?.widthFactor || 1 }), ob = await eng.val(t('Eğiklik açısı: '), { def: (old?.obliqueAngle || 0) / D2R, angle: 'size' });
+  const font = await eng.str(t('Yazı tipi dosyası: '), { def: old?.font || DEFAULT_STYLE_FONT }), h = await eng.val(t('Yükseklik: '), { def: old?.fixedHeight || 0 }), w = await eng.val(t('Genişlik çarpanı: '), { def: old?.widthFactor || 1 }), ob = await eng.val(t('Eğiklik açısı: '), { def: (old?.obliqueAngle || 0) / D2R, angle: 'size' });
   const yes = /^[_.]*(Y|YES|E|EVET|N|NO|H|HAYIR)$/i, back = await eng.trailing(t('Ters [Y/N] <N>: '), yes), upd = await eng.trailing(t('Baş aşağı [Y/N] <N>: '), yes), isY = (s) => /^[_.]*[YE]/i.test(s || '');
   let vert = false; if (/\.shx(,|$)|^[^.]+$/i.test(font)) vert = isY(await eng.trailing(t('Dikey [Y/N] <N>: '), yes));
   const [f, big = ''] = font.split(',').map((s) => s.trim());

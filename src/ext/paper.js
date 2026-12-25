@@ -12,7 +12,7 @@ import { initVpLayers, setEditingViewport } from '../vplayers.js';
 import { ensureUid, newUid } from '../uid.js';
 import { linePath } from '../editor.js';
 import { askObjects } from '../commands/util.js';
-import { vpBox, setVpBox, vpMap, vpLocked, vpOff, vpScaleN, setVpScaleN, setVpTwist, vpModelCenter, setVpModelCenter, fitVp, splitBox, clipCandidate, clipItem, itemRing, flatRing, transformVp, norm360 } from '../layout/vp.js';
+import { vpBox, setVpBox, vpMap, vpLocked, vpOff, vpScaleN, setVpScaleN, setVpTwist, vpModelCenter, setVpModelCenter, fitVp, splitBox, clipCandidate, clipItem, itemRing, ringEncloses, transformVp, norm360 } from '../layout/vp.js';
 import { isVp, vpIdOf, editVps } from '../layout/vpitems.js';
 import { msModelView, msPaperView, msSeen } from '../layout/vpdraw.js';
 import { enterMspace, leaveMspace, clickOutside, vpMax, vpMin, commitMspaceView, adoptMspace, lastVpOf } from '../layout/mspace.js';
@@ -76,7 +76,7 @@ function addVps(pd, boxes) {
 /** Sınırın kutusu (kâğıt); alan kaplamıyorsa ileti verir, null. Nesne belgede yoksa yeni çizilen çokgendir */
 function clipBox(pd, clip) {
   const it = [...pd.items.values()].find((q) => q.e === clip), b = it ? it.bbox : polyBox(clip), ring = it ? itemRing(it) : clip.vertices.flatMap((v) => [v.x, v.y]);
-  if (b && b[2] - b[0] > 1e-6 && b[3] - b[1] > 1e-6 && !(ring && flatRing(ring))) return b;
+  if (b && b[2] - b[0] > 1e-6 && b[3] - b[1] > 1e-6 && (!ring || ringEncloses(ring))) return b;
   say(t('Pencere boyutu sıfırdan büyük olmalı'), true);
   return null;
 }

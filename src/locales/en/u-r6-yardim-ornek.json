@@ -117,7 +117,7 @@
   "\"Seçimden al\" uzunluğu doldurur. Gücü ve gerilimi girince düşüm ve uygun en küçük kesit görünür.": "\"Take from selection\" fills in the length. Enter power and voltage to see the drop and the smallest suitable cross-section.",
   "Metraj ve hesap raporu": "Quantity takeoff and calculation report",
   "METRAJ kablo boylarını, şalt malzemesini ve sembol adetlerini listeler; CSV olarak kaydedilir ya da çizime konur.": "METRAJ lists cable lengths, switchgear and symbol counts; save it as CSV or place it in the drawing.",
-  "RAPOR bütün panoların hesap raporunu PDF olarak yazar.": "RAPOR writes the calculation report of all panels as a PDF.",
+  "RAPOR bütün panoların hesap raporunu PDF olarak yazar.": "REPORT writes the calculation report of all panels as a PDF.",
   "Ölçekli PDF ya da yazıcı çıktısı": "PDF or printer output to scale",
   "Ctrl+P ile yazdırma penceresini açın; kâğıdı, yazdırma alanını ve ölçeği seçin.": "Open the plot window with Ctrl+P; choose the paper, the plot area and the scale.",
   "Önizlemeyi denetleyin, sonra yazdırın. PDF vektöreldir.": "Check the preview, then plot. The PDF is vector-based.",

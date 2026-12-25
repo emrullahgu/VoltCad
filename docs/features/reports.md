@@ -200,7 +200,7 @@ yazılımın form, makro ya da biçiminden alınmamıştır. Örnek veri içerme
 ## Varsayımlar ve sınırlar
 - Malzeme listesinde cihaz bir kez sayılır (aynı DT'li NO + NC buton, ışıklı buton, iki bobinli röle). Şemadaki klemens, fiş ve kablo (`options.terminals` / `options.cables`: false kapatır) ile PLC kartları (`options.plc`) eklenir. Uzunluğu girilmemiş kablo adetle ve "uzunluk yok" notuyla yazılır. SEMAURET koruma cihazı, cetvel satırındaki katalog kaydıyla aynı cihazdır: `panelMerge` ne olursa olsun bir kez sayılır.
 
-- Latin dışı karakter (Kiril, Yunan, Arapça, CJK) varsa sistem yazı tipi gömülür; hiçbir yazı tipinde bulunmayan karakter `?` basılır ve uyarı verilir. Yalnız Latin metinli belge standart Helvetica kullanır.
+- Latin dışı karakter (Kiril, Yunan, Arapça, CJK) varsa sistem yazı tipi gömülür; hiçbir yazı tipinde bulunmayan karakter `?` basılır ve uyarı verilir. Latin metin gömülü Liberation Sans alt kümesiyle yazılır; yalnız ✓ ✗ işaretleri standart ZapfDingbats'tır (gömülmez).
 - Malzeme listesi fire/bağlantı payı eklemez; kablo miktarı devre boylarının toplamıdır.
 - Malzeme listesinde sembol ile pano devresi arasında birebir eşleme yoktur: `panelMerge: max` bir katalog kimliği için
   çizimdeki sembol sayısı ile pano başvuru sayısının büyüğünü alır (çift sayımı önler; iki tarafta farklı cihazlar aynı

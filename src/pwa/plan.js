@@ -35,6 +35,7 @@ export const LAZY_RULES = Object.freeze([
   { group: 'dwg', test: /^dwgwriter\.worker\.m?js$/ },
   { group: 'pdf', test: /^pdf(\.worker)?(\.min)?\.m?js$/ },          // pdf.js (PDF içe aktarma)
   { group: 'pdf', test: /^(openjpeg|jbig2|qcms_bg)\.wasm$/ },          // pdf.js resim çözücüleri (web görüntüleyici: pdfwasm/)
+  { group: 'pdf', test: /^LiberationSans-[^/]*\.ttf$/ },               // PDF çıktısına gömülen temel yazı tipi (src/plot/basefont.js)
   { group: 'wasm', test: /\.wasm$/ },                                 // diğer WebAssembly ikilileri
 ]);
 

@@ -25,7 +25,9 @@ Plan: `docs/arastirma/2026-12-21-urunlesme-plani.md` §3.5 ve §8.1 Ü4.6.
 Liste, seçenekler ve PDF bilgileri proje verisinde (`.vcad`) saklanır. Liste ve PDF bilgileri çizimin kimliğiyle (yol, belge UID'si) birlikte tutulur: başka çizim açılınca sıfırdan başlar, aynı çizimde sonradan eklenen paftalar listeye girer. Çıktı seçenekleri son kullanılan değerlerdir. Komut inceleme modunda yasaktır (plot ile aynı sınıf).
 
 ## Unicode yazı tipi gömme
-Helvetica (PDF standart yazı tipi) Türkçe karakterleri zaten doğru basar (cp1254 + `/Differences`: Ğ, İ, Ş, ğ, ı, ş). Kiril, Yunanca (Symbol'de olmayanlar), Arapça, Çince gibi karakterler Helvetica'da yoktur; eskiden "?" basılıyordu. Şimdi:
+> Aşağıda "Helvetica" ve "Symbol", bu kodlamalarla yazılan temel yazı tipidir; ikisi de Liberation Sans alt kümesi olarak gömülür (bkz. plot.md "Yazılar").
+
+Helvetica kodlaması Türkçe karakterleri zaten doğru basar (cp1254 + `/Differences`: Ğ, İ, Ş, ğ, ı, ş). Kiril, Yunanca (Symbol'de olmayanlar), Arapça, Çince gibi karakterler Helvetica'da yoktur; eskiden "?" basılıyordu. Şimdi:
 
 - **Kip.** "Gerektiğinde göm" (varsayılan): yalnız Helvetica / Symbol'ün basamadığı karakter içeren yazılar gömülü yazı tipiyle yazılır; Latin ve Türkçe yazılar değişmez (dosya küçük kalır). "Bütün yazıları gömülü yazı tipiyle yaz": bütün çizim yazıları gömülü yazı tipiyle (genişlikler yazı tipinin kendi ölçüleri). "Gömme": eski davranış.
 - **Yazı tipi kaynağı.** Masaüstünde sistem yazı tipleri listelenir (Windows `Fonts`, macOS `/Library/Fonts` …, Linux `/usr/share/fonts` …); geniş kapsamlı olanlar önde (Arial Unicode, Noto Sans, DejaVu Sans, Segoe UI, Arial…). "Otomatik", çizimdeki Latin dışı karakterlerin tümünü kapsayan ilk gömülebilir yazı tipini (yoksa en çoğunu kapsayanı) seçer; listeden seçilen yazı tipi bu cihazda hatırlanır ve "Otomatik" seçilince unutulur. Web sürümünde "Yazı tipi dosyası…" ile bir `.ttf` / `.ttc` seçilir. Oluşturucu dosyayı yol ile değil, ana sürecin verdiği kimlikle ister; yalnız yazı tipi klasörleri taranır.

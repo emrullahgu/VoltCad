@@ -12,6 +12,7 @@ import { layoutTemplateDoc } from '../src/layout/template.js';
 import { copyLayout } from '../src/content.js';
 import { ovrOf, isVpFrozen, setVpOverride, setVpFrozen } from '../src/vplayers.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
+import { ringEncloses } from '../src/layout/vp.js';
 
 function world() {
   const doc = new CadDocument(); doc.units = 4;
@@ -74,6 +75,30 @@ test('MVIEW Çokgen ve Nesne: alanı olmayan sınırdan pencere açılmaz', () =
     ed.run('mview'); type(ed, 'O'); ed.tool.spec.onSelection([id]);
     assert.equal(L.viewports.length, 0, 'nesne ' + JSON.stringify(P)); assert.equal(pd.order.length, 1); assert.match(msgs.at(-1), /^!/);
   }
+});
+
+test('kendi üstünden geri dönen sınır (A-B-C-B) alan kapatmaz: MVIEW ve VPCLIP reddeder, sekiz biçimli sınır geçerlidir', () => {
+  const back = [
+    [[10, 10], [60, 10], [60, 80], [60, 10]], // A-B-C-B
+    [[10, 10], [60, 10], [60, 80], [60, 40], [60, 10], [30, 10]], // aynı yol, başka köşelerle geri dönüş
+    [[10, 10], [60, 60], [110, 10], [60, 60]], // eğik
+    [[50, 50], [90, 50], [50, 50], [50, 90], [50, 50], [10, 20]], // yıldız
+  ];
+  for (const P of back) {
+    assert.ok(!ringEncloses(P.flat()), JSON.stringify(P));
+    const { ed, pd, L, msgs } = world();
+    ed.run('mview'); type(ed, 'P'); for (const [x, y] of P) pt(ed, x, y); type(ed, 'C');
+    assert.equal(L.viewports.length, 0); assert.match(msgs.at(-1), /^!/);
+    const [id] = pd.addEntities('d', [{ type: 'LWPOLYLINE', layer: '0', flag: 1, vertices: P.map(([x, y]) => ({ x, y, bulge: 0 })) }]);
+    ed.run('mview'); type(ed, 'O'); ed.tool.spec.onSelection([id]);
+    assert.equal(L.viewports.length, 0); assert.match(msgs.at(-1), /^!/);
+    const w = withOverride(), vp = w.L.viewports[0], was = [vp.width, vp.height], n = w.pd.order.length;
+    w.ed.run('vpclip'); type(w.ed, 'P'); for (const [x, y] of P) pt(w.ed, x, y); type(w.ed, 'C');
+    assert.ok(!vp.clipUid && !w.ed.tool); assert.deepEqual([vp.width, vp.height], was); assert.equal(w.pd.order.length, n); assert.match(w.msgs.at(-1), /^!/);
+  }
+  assert.ok(ringEncloses([0, 0, 10, 10, 10, 0, 0, 10]), 'sekiz: işaretli alan 0, alan var');
+  assert.ok(ringEncloses([0, 0, 10, 0, 10, 10, 10, 0, 10, -5, 0, -5]), 'çıkıntısı geri dönen gerçek alan');
+  assert.ok(ringEncloses([0, 0, 10, 0, 10, 0.001, 0, 0.001]), 'ince ama gerçek');
 });
 
 test('MVIEW: kendini kesen ya da yaylı sınır geçerlidir', () => {

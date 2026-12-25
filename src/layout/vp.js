@@ -222,6 +222,25 @@ export function flatRing(r, tol = 1e-6) {
   for (let i = 2; i < r.length; i += 2) if (Math.abs((r[i] - r[0]) * dy - (r[i + 1] - r[1]) * dx) > tol) return false;
   return true;
 }
+/**
+ * Halka alan kapatıyor mu (çift–tek kuralı; pencere kırpması da bu kuralla çizilir). Kendi üstünden geri dönen halka
+ * (A-B-C-B) tek doğru üzerinde olmasa da alan kapatmaz. Köşe yükseklikleri arasındaki her bantta üç yatay kesite bakılır:
+ * alan yoksa bütün kesişimler ikişer ikişer çakışır.
+ */
+export function ringEncloses(r, tol = 1e-6) {
+  if (!(r?.length >= 6) || flatRing(r, tol)) return false;
+  const Y = [...new Set(r.filter((_, i) => i % 2))].sort((a, b) => a - b);
+  for (let k = 1; k < Y.length; k++) {
+    if (Y[k] - Y[k - 1] < 1e-9) continue;
+    for (const q of [0.31, 0.5, 0.83]) {
+      const y = Y[k - 1] + (Y[k] - Y[k - 1]) * q, X = [];
+      for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if ((r[i + 1] > y) !== (r[j + 1] > y)) X.push(((r[j] - r[i]) * (y - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]);
+      X.sort((a, b) => a - b);
+      for (let i = 1; i < X.length; i += 2) if (X[i] - X[i - 1] > tol) return true;
+    }
+  }
+  return false;
+}
 export function pointInRing(r, x, y) {
   let c = false;
   for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if ((r[i + 1] > y) !== (r[j + 1] > y) && x < ((r[j] - r[i]) * (y - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) c = !c;

@@ -4,7 +4,7 @@ import { registerCommand, registerAction, registerMenuItem, registerSysvar, regi
 import { currentTextStyle, findTextStyle, textStyleFinalize } from '../text/curstyle.js';
 import { styleUsage } from '../text/styleuse.js';
 import { sysvarTool } from './gaptol.js';
-import { fontFor, DEFAULT_FONT, withFont } from '../textltype.js';
+import { fontFor, DEFAULT_FONT, DEFAULT_STYLE_FONT, withFont } from '../textltype.js';
 import { t } from '../i18n.js';
 import { shxEnabled, resolveShx, mappedTtf, BUILTIN_KEY } from '../shx/registry.js'; // Ü2.9
 
@@ -56,7 +56,7 @@ registerAction('textstyle', async () => {
   const H = getHost(), md = H.modelDoc, { h } = H;
   const snap = () => new Map([...md.textStyles].map(([k, v]) => [k, { ...v }]));
   const before = snap();
-  if (!before.has('STANDARD')) before.set('STANDARD', { name: 'Standard', font: 'txt', bigFont: '', widthFactor: 1, obliqueAngle: 0, fixedHeight: 0, lastHeight: 2.5, generation: 0, shape: false, vertical: false });
+  if (!before.has('STANDARD')) before.set('STANDARD', { name: 'Standard', font: DEFAULT_STYLE_FONT, bigFont: '', widthFactor: 1, obliqueAngle: 0, fixedHeight: 0, lastHeight: 2.5, generation: 0, shape: false, vertical: false });
   const rows = [], used = styleUsage(md), curKey = currentTextStyle(md).toUpperCase();
   const num = (v, step = 'any') => h('input', { type: 'number', step, value: String(+(+v).toFixed(6)), style: 'width:72px' });
   const addRow = (st, isNew = false) => {

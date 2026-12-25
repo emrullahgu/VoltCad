@@ -4,6 +4,7 @@ import { registry as EXT } from '../ext-api.js';
 import { t } from '../i18n.js';
 import { parseTTF, EmbeddedFont } from '../ttf.js';
 import { jobChars, missingOf, pickFonts, imageFromDataUrl } from '../plot/publish.js';
+import { fallbackFonts } from '../plot/basefont.js';
 import { SvgFont } from '../plot/svgfont.js';
 
 const desk = () => (typeof window !== 'undefined' && window.desktop ? window.desktop : null);
@@ -61,7 +62,9 @@ export async function autoPlotFont(pages, { svg = false } = {}) {
   let list = [];
   try { list = await autoFonts(needed); } catch (err) { console.warn('Çizdirme yazı tipi', err); }
   if (svg) return { fonts: [new SvgFont(list.map((x) => x.font))], missing: '' };
-  return { fonts: list.length ? embedAll(list) : null, missing: missingOf(list.map((x) => x.font), needed).filter((ch) => !needed.drawn?.has(ch)).join('') };
+  // sistem yazı tiplerinde olmayanlar (web'de hepsi): gömülü Liberation, sonra tuval; yalnız SHX glifiyle basılanlar aranabilirlik içindir
+  const more = await fallbackFonts(missingOf(list.map((x) => x.font), needed)), fonts = [...(list.length ? embedAll(list) : []), ...more.fonts];
+  return { fonts: fonts.length ? fonts : null, missing: more.missing.filter((ch) => !needed.drawn?.has(ch)).join('') };
 }
 EXT.autoPlotFont = autoPlotFont;
 

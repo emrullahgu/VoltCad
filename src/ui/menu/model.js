@@ -1,6 +1,7 @@
 // Ü5.4 — Menü / şerit çözümleyicisi (saf; DOM yok): tanımları (spec.js) kayıtlı komutlarla birleştirir.
 import { menuText as t } from './ctx.js';
 import { MENUS, RIBBON, CONTEXT, SHORT_LABELS, HELP, SHORTCUTS, COMMAND_MODULES } from './spec.js';
+import { shownCommand } from '../../cmdnames.js';
 import { PALETTES, buildCatalog, groupCatalog } from '../dock/palettes.js';
 
 /** Komut adı: şerit öğesindeki '!' (büyük düğme) işareti atılır */
@@ -56,7 +57,7 @@ export function createModel(o) {
   const tip = (c) => {
     const name = short(c), long = cleanLabel(longs.get(key(c)) || '').replace(/…$/, '');
     const h = helps.has(key(c)) ? t(helps.get(key(c))) : [long, label(c).replace(/…$/, '')].find((x) => x && x !== name && x !== c) || '';
-    return { name, cmd: c, help: h, key: shortcut(c) };
+    return { name, cmd: shownCommand(c), help: h, key: shortcut(c) };
   };
   const pathOf = (c) => (paths.get(key(c)) || []).map((x) => t(x)).join(' → ');
   /** Menüde yeri olmayan kayıtlı öğeler (sonradan eklenen eklentiler): Araçlar → Diğer */
@@ -73,7 +74,7 @@ export function createModel(o) {
       if (c) {
         if (!exists(c)) continue; // dışlanmış eklenti (ör. ayrı derleme): öğe görünmez
         const k = shortcut(c), ck = checked(c);
-        out.push({ id: 'm:' + c, label: Array.isArray(it) ? t(it[1]) : label(c), kbd: k ? `${c}  ${k}` : c, run: () => run(c), ...(ck === undefined ? {} : { checked: ck }), ...(disabled(c) ? { disabled: true } : {}) });
+        out.push({ id: 'm:' + c, label: Array.isArray(it) ? t(it[1]) : label(c), kbd: k ? `${shownCommand(c)}  ${k}` : shownCommand(c), run: () => run(c), ...(ck === undefined ? {} : { checked: ck }), ...(disabled(c) ? { disabled: true } : {}) });
         continue;
       }
       const sub = it.dynamic ? dynamic[it.dynamic]?.() || [] : menuItems(it.items, { run, dynamic, checked, disabled });
@@ -137,7 +138,7 @@ export const PALETTE_IDS = Object.freeze([...Object.keys(PALETTES).filter((k) =>
 export function paletteMenu(tabs, { run, isOpen = null }) {
   const cat = buildCatalog(tabs.filter((x) => x.id !== 'x-modules'));
   return groupCatalog([...cat.values()].filter((p) => p.group)).map((g) => ({
-    label: g.label, items: g.items.map((p) => { const c = p.id === 'cmd' ? 'COMMANDLINE' : paletteCommand(p.id); return { id: 'm:' + c, label: p.label, kbd: p.cmd || '', run: () => run(c), ...(isOpen ? { checked: !!isOpen(p.id) } : {}) }; }),
+    label: g.label, items: g.items.map((p) => { const c = p.id === 'cmd' ? 'COMMANDLINE' : paletteCommand(p.id); return { id: 'm:' + c, label: p.label, kbd: shownCommand(p.cmd || ''), run: () => run(c), ...(isOpen ? { checked: !!isOpen(p.id) } : {}) }; }),
   }));
 }
 

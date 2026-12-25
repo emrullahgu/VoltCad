@@ -58,8 +58,9 @@ test('Gerçek sistem yazı tipleriyle: Türkçe, Kiril, Arapça, Çince basılı
 test('Yazı tipi yokken önizleme / SVG yine Unicode metin taşır; PDF eksik karakterleri bildirir', async () => {
   resetAutoFont();
   const d = mk(text('Ж中', 10, 10)); let miss = '';
-  await plotPdf(d, { ...O, onMissing: (m) => { miss = m; } });
-  assert.deepEqual([...miss].sort(), ['Ж', '中'].sort());
+  const r = await plotPdf(d, { ...O, onMissing: (m) => { miss = m; } });
+  assert.equal(miss, '中'); // Kiril: Liberation gömülür
+  assert.ok((await readPdf(r.bytes)).pages[0].text.includes('Ж'));
   assert.match(pageToSvg(await plotPage(d, O)), />Ж中</);
 });
 

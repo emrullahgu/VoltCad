@@ -6,6 +6,7 @@
 import { BitWriter, crc16, modularShort, modularChar, modularCharU, encodeTv } from './bits.js';
 import { writeHeaderVars, HEADER_R2000 } from './r2000header.js';
 import { Enc, SPECS, T, CLASS_DEFS, DIMSTYLE_FIELDS, entityCommon, entityHandles, objectCommon } from './r2000spec.js';
+import { DEFAULT_STYLE_FONT } from '../textltype.js';
 import { scanDxf, hdrVal, hdrPt, Rec } from './dxfscan.js';
 import { N_, interpolate } from '../i18n.js';
 
@@ -289,7 +290,7 @@ class Ctx {
       const o = this.tableEntry(r, 'STYLE_CONTROL', r ? r.s(2, '') : 'Standard');
       o.vertical = (flags & 4) ? 1 : 0; o.shapeFile = (flags & 1) ? 1 : 0;
       o.fixedHeight = r ? r.n(40) : 0; o.widthFactor = r ? r.n(41, 1) : 1; o.oblique = (r ? r.n(50) : 0) * D2R;
-      o.generation = r ? r.i(71) : 0; o.lastHeight = r ? r.n(42, 2.5) : 2.5; o.font = r ? r.s(3, '') : 'txt'; o.bigFont = r ? r.s(4, '') : '';
+      o.generation = r ? r.i(71) : 0; o.lastHeight = r ? r.n(42, 2.5) : 2.5; o.font = r ? r.s(3, '') : DEFAULT_STYLE_FONT; o.bigFont = r ? r.s(4, '') : '';
       this.add('STYLE', S.h, o); this.ctl.STYLE_CONTROL.entries.push(S.h);
       void key;
     }
