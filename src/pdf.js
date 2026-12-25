@@ -470,7 +470,7 @@ async function pageContent(doc, o) {
   const note = outputNote([doc, o.layout?.modelDoc]);
   if (note) ops.push(`0.8 0 0 rg BT ${n((mg[0] + 4) * PT)} ${n((PH - mg[3] - 7) * PT)} Td ${textBody(note, 4 * PT * 0.718, 4 * PT).body} ET 0 0 0 rg`);
   if (o.upsideDown) ops.push('Q');
-  for (const im of images) if (im.filter !== 'DCT') { const z = await deflate(im.data); im.data = z.data; im.filter = z.filter; } // u2-2-ole-onizleme
+  for (const im of images) if (im.filter !== 'DCT') for (const r of [im, im.alpha]) if (r) { const z = await deflate(r.data); r.data = z.data; r.filter = z.filter; } // u2-2-ole-onizleme
   if (imgReq.length) { // Ü4.6: görüntü çözümleme (src → {w, h, rgb|rgba|jpeg}); aynı kaynak bir kez gömülür
     const bySrc = new Map();
     for (const r of imgReq) {
