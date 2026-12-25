@@ -1,0 +1,17 @@
+{
+  "{name} ölçeği {n} nesneye eklendi": "Scale {name} added; objects: {n}",
+  "{name} ölçeği {n} nesneden çıkarıldı": "Scale {name} removed; objects: {n}",
+  "Seçili nesneler {name} ölçeğini zaten destekliyor": "The selected objects already support scale {name}",
+  "{name} ölçeği çıkarılamadı: nesnelerde yok ya da tek ölçekleri bu": "Scale {name} could not be removed: the objects do not have it or it is their only scale",
+  "NESNEÖLÇEK — seçenek girin [Ekle/Sil/?] <Ekle>:": "OBJECTSCALE — enter an option [Add/Delete/?] <Add>:",
+  "NESNEÖLÇEK — eklenecek ölçeğin adını girin veya [?] <{v}>:": "OBJECTSCALE — enter the name of the scale to add or [?] <{v}>:",
+  "NESNEÖLÇEK — silinecek ölçeğin adını girin veya [?] <{v}>:": "OBJECTSCALE — enter the name of the scale to delete or [?] <{v}>:",
+  "Çizimin ölçekleri: {v}": "Scales in the drawing: {v}",
+  "Seçili nesnelerin ölçekleri: {v}": "Scales of the selected objects: {v}",
+  "Geçerli ek açıklama ölçeğinin değeri (kâğıt / çizim; 1:50 → 0,02)": "Value of the current annotation scale (paper / drawing; 1:50 → 0.02)",
+  "Kâğıt yazı yüksekliği (mm) <{h}>:": "Paper text height (mm) <{h}>:",
+  "Kâğıt yükseklikleri sıfırdan büyük olmalı": "Paper heights must be greater than zero",
+  "{n} nesne atlandı: ek açıklamalı yapılamaz": "objects skipped because they cannot be annotative: {n}",
+  "{n} nesnede tek ölçek olduğu için kaldı": "objects that kept it because it is their only scale: {n}",
+  "ek açıklama verisi taşınamayan ölçü / MLEADER: {n} (yalnız .vcad saklar)": "dimensions / MLEADERs whose annotative data cannot be carried: {n} (kept only in .vcad)"
+}

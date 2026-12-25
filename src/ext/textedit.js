@@ -22,6 +22,7 @@ import { mtextPlain, editMTextPlain } from '../text/mtext.js';
 import { askMtextCorner, newMtextOpts, mtextFields } from '../text/mtextopts.js';
 import { dispatchPoint, dispatchValue, dispatchEnter } from '../prompt.js';
 import { nativizeDim, dimChanges } from '../dim/nativize.js';
+import { newTextPaper, keepTextPaper } from '../annoscale.js'; // VCANNONEW: yükseklik kâğıt mm
 
 const R2D = 180 / Math.PI;
 const DIM_TYPES = new Set(['DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION']);
@@ -200,6 +201,8 @@ const lastText = new WeakMap(); // belgenin geri alma yığını (dosya yükleni
 registerTool('dtext', (ed) => {
   const H = getHost();
   const st = { phase: 'start', just: lastJust, height: ed.defaultTextHeight(), deg: lastDeg ?? 0, style: 'Standard', fixed: 0, wf: 1, obl: 0, p: null, p2: null, session: null, box: null, raf: 0 };
+  const pa = newTextPaper(ed.doc); // ek açıklamalı yazı: sorulan ve girilen yükseklik kâğıt mm
+  if (pa && !ed.defaultTextHeight.fromSource) st.height = pa.h * pa.k; // ADDSELECTED kaynağın yüksekliğini verir
   const uDeg = () => (ed.ucs?.a || 0) * R2D; // açılar (st.deg, yazılan ve önerilen) UCS X eksenine göredir
   const setPrompt = (s) => { tool.prompt = s; ed.app.prompt(s); };
   const promptStart = () => setPrompt(needsTwoPoints(st.just)
@@ -218,7 +221,7 @@ registerTool('dtext', (ed) => {
     if (st.just !== 'A' && !st.fixed) { promptHeight(); return; }
     if (st.p2) startLines(); else promptRot();
   };
-  const promptHeight = () => { st.phase = 'height'; setPrompt(t('Yükseklik <{h}>:', { h: isDecimal(unitsOf(ed.doc)) ? +st.height.toPrecision(6) : uL(ed, st.height) })); };
+  const promptHeight = () => { st.phase = 'height'; setPrompt(pa ? t('Kâğıt yazı yüksekliği (mm) <{h}>:', { h: +(st.height / pa.k).toPrecision(6) }) : t('Yükseklik <{h}>:', { h: isDecimal(unitsOf(ed.doc)) ? +st.height.toPrecision(6) : uL(ed, st.height) })); };
   const promptRot = () => { st.phase = 'rot'; setPrompt(t('Yazı açısı <{a}>:', { a: isPlainAngle(unitsOf(ed.doc)) ? +st.deg.toFixed(4) : unDeg(uD(ed, st.deg)) })); };
   const place = () => {
     if (!st.box || !st.session) return;
@@ -235,8 +238,8 @@ registerTool('dtext', (ed) => {
     if (st.raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(st.raf);
     st.raf = 0;
     if (st.box) { const v = st.box.value; st.box.close(); st.box = null; if (v && v.trim() && st.session) commit(v); }
-    if (st.session) { if (st.just !== 'A' && !st.fixed) ed.app.textHeight = st.height; lastJust = st.just; lastDeg = +norm180(st.session.rotation * R2D - uDeg()).toFixed(6); }
-    if (st.session?.lines.length) lastText.set(ed.doc.undoStack || ed.doc, { ...st, p: [...st.session.point], p2: st.session.p2 && [...st.session.p2], session: null, box: null, raf: 0, world: st.deg + uDeg() });
+    if (st.session) { if (st.just !== 'A' && !st.fixed) { if (pa) keepTextPaper(ed.doc, st.height / pa.k); else ed.app.textHeight = st.height; } lastJust = st.just; lastDeg = +norm180(st.session.rotation * R2D - uDeg()).toFixed(6); }
+    if (st.session?.lines.length) lastText.set(ed.doc.undoStack || ed.doc, { ...st, p: [...st.session.point], p2: st.session.p2 && [...st.session.p2], session: null, box: null, raf: 0, world: st.deg + uDeg(), paper: pa && st.just !== 'A' && !st.fixed ? st.height / pa.k : 0 });
   };
   const end = () => { close(); st.phase = 'done'; ed.finishTool(st.session?.lines.length ? t('{n} satır yazı eklendi', { n: st.session.lines.length }) : undefined); };
   const startLines = () => {
@@ -280,7 +283,7 @@ registerTool('dtext', (ed) => {
       if (st.phase === 'height') {
         const n = Number(v.replace(',', '.'));
         if (!(n > 0)) { ed.app.message(t('Yükseklik pozitif bir sayı olmalı'), true); return true; }
-        st.height = n; if (st.p2) startLines(); else promptRot(); return true;
+        st.height = pa ? n * pa.k : n; if (st.p2) startLines(); else promptRot(); return true;
       }
       if (st.phase === 'rot') {
         const p = Number(v.replace(',', '.')), n = isPlainAngle(unitsOf(ed.doc)) && Number.isFinite(p) ? p : uAngleIn(ed, v);
@@ -313,7 +316,7 @@ registerTool('dtext', (ed) => {
       if (st.phase === 'rot') { startLines(); return; }
       if (st.phase === 'just' || st.phase === 'style') { st.phase = 'start'; promptStart(); return; }
       const last = st.phase === 'start' && lastText.get(ed.doc.undoStack || ed.doc);
-      if (last) { Object.assign(st, last, { p: [...last.p], p2: last.p2 && [...last.p2], deg: last.world - uDeg() }); startLines(); return; } // AutoCAD: son yazının altına, aynı ayarlarla
+      if (last) { Object.assign(st, last, { p: [...last.p], p2: last.p2 && [...last.p2], deg: last.world - uDeg(), height: pa && last.paper ? last.paper * pa.k : last.height }); startLines(); return; } // AutoCAD: son yazının altına, aynı ayarlarla
       end();
     },
     cancel() { close(); },
@@ -333,6 +336,8 @@ registerTool('dtext', (ed) => {
 registerTool('mtextnew', (ed) => {
   const H = getHost();
   const st = { c1: null, busy: false, opt: newMtextOpts() };
+  const dh = ed.defaultTextHeight(), pa0 = newTextPaper(ed.doc);
+  st.opt.h0 = pa0 && !ed.defaultTextHeight.fromSource ? pa0.h * pa0.k : dh; // ek açıklamalı yazı: son kâğıt yüksekliğinin model boyu
   const tool = {
     name: 'mtextnew',
     styleName: currentTextStyle(ed.doc), // ADDSELECTED kaynağın stilini yazar
@@ -360,12 +365,12 @@ registerTool('mtextnew', (ed) => {
     },
   };
   async function create(x, y, width) {
-    const style = tool.styleName, h0 = ed.doc.textStyles?.get(style.toUpperCase())?.fixedHeight || ed.defaultTextHeight();
+    const pa = newTextPaper(ed.doc), style = tool.styleName, h0 = ed.doc.textStyles?.get(style.toUpperCase())?.fixedHeight || st.opt.h0 || ed.defaultTextHeight();
     const res = await openMTextEditor({ src: '', height: st.opt.height || h0, screen: screenOf(H, x, y), pxPerUnit: H.renderer?.view?.s || 4, ...editorOptions(ed.doc, style), fields: quickFields(), title: t('Yeni çok satırlı yazı') });
     if (res && mtextPlain(res.text).trim()) {
       const e = { type: 'MTEXT', ...ed.newEntityProps(), insertionPoint: { x, y, z: 0 }, textHeight: res.height, rectWidth: width, attachmentPoint: 1, text: res.text, rotation: (ed.ucs?.a || 0), styleName: style, lineSpacing: 1 };
       applyMTextResult(e, res); evalFields(H, ed.doc, e, true);
-      ed.app.textHeight = res.height;
+      if (pa) keepTextPaper(ed.doc, res.height / pa.k); else ed.app.textHeight = res.height;
       Object.assign(e, mtextFields(st.opt)); // karşı köşe istemindeki seçenekler
       ed.doc.addEntities(t('Çok satırlı yazı'), [e]);
     }

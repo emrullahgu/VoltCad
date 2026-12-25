@@ -1,0 +1,17 @@
+{
+  "{name} ölçeği {n} nesneye eklendi": "Масштаб {name} добавлен; объектов: {n}",
+  "{name} ölçeği {n} nesneden çıkarıldı": "Масштаб {name} удалён; объектов: {n}",
+  "Seçili nesneler {name} ölçeğini zaten destekliyor": "Выбранные объекты уже поддерживают масштаб {name}",
+  "{name} ölçeği çıkarılamadı: nesnelerde yok ya da tek ölçekleri bu": "Не удалось удалить масштаб {name}: у объектов его нет или это их единственный масштаб",
+  "NESNEÖLÇEK — seçenek girin [Ekle/Sil/?] <Ekle>:": "OBJECTSCALE — задайте параметр [Добавить (A)/Удалить (D)/?] <Добавить>:",
+  "NESNEÖLÇEK — eklenecek ölçeğin adını girin veya [?] <{v}>:": "OBJECTSCALE — введите имя добавляемого масштаба или [?] <{v}>:",
+  "NESNEÖLÇEK — silinecek ölçeğin adını girin veya [?] <{v}>:": "OBJECTSCALE — введите имя удаляемого масштаба или [?] <{v}>:",
+  "Çizimin ölçekleri: {v}": "Масштабы чертежа: {v}",
+  "Seçili nesnelerin ölçekleri: {v}": "Масштабы выбранных объектов: {v}",
+  "Geçerli ek açıklama ölçeğinin değeri (kâğıt / çizim; 1:50 → 0,02)": "Значение текущего масштаба аннотаций (лист / чертёж; 1:50 → 0,02)",
+  "Kâğıt yazı yüksekliği (mm) <{h}>:": "Высота текста на бумаге (мм) <{h}>:",
+  "Kâğıt yükseklikleri sıfırdan büyük olmalı": "Высота на бумаге должна быть больше нуля",
+  "{n} nesne atlandı: ek açıklamalı yapılamaz": "пропущено объектов, которые не могут быть аннотативными: {n}",
+  "{n} nesnede tek ölçek olduğu için kaldı": "объектов, где он сохранён как единственный масштаб: {n}",
+  "ek açıklama verisi taşınamayan ölçü / MLEADER: {n} (yalnız .vcad saklar)": "размеры / MLEADER, аннотативные данные которых нельзя перенести: {n} (сохраняются только в .vcad)"
+}

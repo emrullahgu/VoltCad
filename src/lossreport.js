@@ -5,6 +5,8 @@
 //    sözlükleri ve XDATA. Tahmin, src/dxf2004.js + src/dxfpass.js yazım kurallarının aynısıdır (testlerle eşlenir).
 import { canNativize } from './mleader.js';
 import { contextsKept, contextsLost } from './dxf/annoctx.js';
+import { isAnno, annoKind } from './annoscale.js';
+import { nativeKept as dimReadsBack } from './dimassoc.js';
 import { tess, I } from './geometry.js';
 import { registry as EXT } from './ext-api.js';
 import { passOptions, rawHasData, passUnmodified, dynInsertKept, isForeignPass, rawBodyOf, mleaderBodyOf, dwgDropped } from './dxfpass.js';
@@ -89,6 +91,7 @@ function dynLoss(doc, { pass, dwg, patch }) {
  * proxyBlock: özel nesneler grafiklerinin bloğu olarak yazılır. acds: R2013+ kaynağa yamada ACDSDATA'da kalan SAB'ler (doc._acdsSab).
  * dyn: hareketli verisi yazılamayan dinamik blok sayısı, dynInst: bağlı örnekler,
  * tblLost: DWG'den okunamadığı için yazılamayan katman / blok / pafta eklenti verisi (sözlük girdisi ya da XDATA).
+ * anno: ek açıklama verisi dosyadan geri okunamayan ölçü / MLEADER sayısı (docs/features/annoscale.md; .vcad'de kalır), yoksa alan yok.
  * keep: kaynak yamasında aynen yazılacak nesneler (Set; src/dxf/patchwriter.js patchUnchanged) — korunmuş sayılır.
  */
 export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = true, keep = null, proxyBlock = false, dwg = false, patch = false, acds = null } = {}) {
@@ -96,6 +99,7 @@ export function saveReport(doc, { pass = passOptions.enabled, mleaderNative = tr
   for (const e of allEntities(doc)) {
     const t = e.type, p = e._pass;
     if (!t || t === 'VIEWPORT' || e._src) continue; // altlık resim .vcad ile saklanır (DXF'e gömülemez — ayrı uyarı)
+    if (isAnno(e) && (annoKind(e) === 'dim' ? dwg || !dimReadsBack(e) : annoKind(e) === 'mleader' && (dwg || !mleaderNative))) r.anno = (r.anno || 0) + 1; // blok ölçüsü / LEADER + MTEXT olarak geri okunur
     if (!keep?.has(e) && !patch) for (const a of [...(Array.isArray(e.attribs) ? e.attribs : []), ...(/^POLYLINE[23]D$/.test(t) ? e.vertices || [] : []), e._seq]) { // özniteliğin, köşenin ve SEQEND'in kendi sözlüğü / XDATA'sı (dxfpass.js writePassAttrib)
       if (a?._pass?.objs && (!pass || isForeignPass(a, doc) || !passUnmodified(a))) r.xdict++;
       if (a?._pass?.xd?.length && !pass) r.xdata++;
@@ -163,5 +167,5 @@ export const loudObjs = (o) => Object.fromEntries(Object.entries(o || {}).filter
 const sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
 /** Raporda kullanıcıya gösterilecek bir şey var mı */
 export const openHasIssues = (r) => r?.total > 0;
-export const saveHasIssues = (r) => !!r && (sum(r.lost) + sum(r.converted) + r.xdict + r.xdata + (r.dyn || 0) + (r.tblLost || 0) + sum(loudObjs(r.objs))) > 0;
+export const saveHasIssues = (r) => !!r && (sum(r.lost) + sum(r.converted) + r.xdict + r.xdata + (r.dyn || 0) + (r.tblLost || 0) + (r.anno || 0) + sum(loudObjs(r.objs))) > 0;
 export const totalOf = sum;

@@ -1,0 +1,17 @@
+{
+  "{name} ölçeği {n} nesneye eklendi": "已添加比例 {name};对象数:{n}",
+  "{name} ölçeği {n} nesneden çıkarıldı": "已删除比例 {name};对象数:{n}",
+  "Seçili nesneler {name} ölçeğini zaten destekliyor": "所选对象已支持比例 {name}",
+  "{name} ölçeği çıkarılamadı: nesnelerde yok ya da tek ölçekleri bu": "无法删除比例 {name}:对象没有该比例,或它是唯一的比例",
+  "NESNEÖLÇEK — seçenek girin [Ekle/Sil/?] <Ekle>:": "OBJECTSCALE — 输入选项 [添加(A)/删除(D)/?] <添加>:",
+  "NESNEÖLÇEK — eklenecek ölçeğin adını girin veya [?] <{v}>:": "OBJECTSCALE — 输入要添加的比例名称或 [?] <{v}>:",
+  "NESNEÖLÇEK — silinecek ölçeğin adını girin veya [?] <{v}>:": "OBJECTSCALE — 输入要删除的比例名称或 [?] <{v}>:",
+  "Çizimin ölçekleri: {v}": "图形中的比例:{v}",
+  "Seçili nesnelerin ölçekleri: {v}": "所选对象的比例:{v}",
+  "Geçerli ek açıklama ölçeğinin değeri (kâğıt / çizim; 1:50 → 0,02)": "当前注释比例的值(图纸 / 图形;1:50 → 0.02)",
+  "Kâğıt yazı yüksekliği (mm) <{h}>:": "图纸文字高度 (mm) <{h}>:",
+  "Kâğıt yükseklikleri sıfırdan büyük olmalı": "图纸高度必须大于零",
+  "{n} nesne atlandı: ek açıklamalı yapılamaz": "因无法设为注释性而跳过的对象:{n}",
+  "{n} nesnede tek ölçek olduğu için kaldı": "因是唯一比例而保留的对象:{n}",
+  "ek açıklama verisi taşınamayan ölçü / MLEADER: {n} (yalnız .vcad saklar)": "无法传递注释性数据的标注 / MLEADER:{n}(仅保存在 .vcad 中)"
+}

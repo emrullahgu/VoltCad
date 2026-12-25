@@ -24,6 +24,7 @@ import { t } from './i18n.js';
 import { kindX, readX, writeX, isAttPaper } from './anno/kinds.js'; // ATTDEF, blok, tarama
 import { shiftToRep, addRep, sanitizeOff } from './anno/reps.js'; // ölçek başına konum
 import { scaleDv } from './dim/vars.js';
+import { asciiJson } from './dxf/asciijson.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const okN = (v) => Number.isFinite(v) && v > 0;
@@ -199,8 +200,10 @@ export const curK = (doc) => kOfN(doc, curN(doc));
 export function nameOfN(doc, N) {
   const s = findByN(scaleListOf(doc), N);
   if (s) return s.name;
-  const r = resolveScale([], N >= 1 ? `1:${+N.toPrecision(6)}` : `${+(1 / N).toPrecision(6)}:1`);
-  return r ? r.name : String(N);
+  // 6 basamak yetmiyorsa (3:5 → 1:1,66667) 9 basamak: ad yeniden çözülünce aynı N çıkmalı, yoksa nesne kendi ölçeğini desteklemez görünürdü
+  const f = (v) => { const a = +v.toPrecision(6); return String(Math.abs(a / v - 1) <= 5e-7 ? a : +v.toPrecision(9)).replace('.', ','); };
+  const nm = N >= 1 ? `1:${f(N)}` : `${f(1 / N)}:1`;
+  return resolveScale([], nm) ? nm : String(N);
 }
 
 // ============================================================ nesne işlemleri
@@ -249,13 +252,19 @@ export function annotateNew(doc, e, { paperGiven = false } = {}) {
   }
   return makeAnnoFromPaper(doc, e, paper);
 }
+/** Yeni yazılar ek açıklamalıysa (VCANNONEW, model alanı) {k, h: kâğıt yazı yüksekliği}; değilse null (DTEXT / MTEXT istemleri) */
+export function newTextPaper(doc) { const c = doc && !doc.isPaper ? cfgOf(doc) : null; return c?.newAnno ? { k: curK(doc), h: c.textH } : null; }
+/** Son kullanılan kâğıt yazı yüksekliğini saklar */
+export function keepTextPaper(doc, h) { if (okN(h)) cfgRef(doc).textH = +h.toPrecision(10); }
 /** Ek açıklamayı kaldırır (model boyutu korunur) */
 export function clearAnno(e) { if (e && '_anno' in e) { delete e._anno; return true; } return false; }
 /** Kâğıt boyutlarını k katsayısıyla model boyutuna uygular */
 export function applyK(e, k, blocks = null) {
   if (!isAnno(e) || !okN(k)) return e;
+  const want = scaleSizes(e._anno.paper, k);
+  if (Math.abs(e._anno.k / k - 1) < 1e-12 && annoKind(e) !== 'mleader' && sameSizes(readSizes(e), want)) return e; // zaten bu ölçekte: kayan nokta gürültüsü geri alma adımı doğurmasın
   if (e._anno.off) shiftToRep(e, k);
-  writeSizes(e, scaleSizes(e._anno.paper, k), blocks);
+  writeSizes(e, want, blocks);
   e._anno.k = k;
   return e;
 }
@@ -360,6 +369,7 @@ export function reconcileChanges(doc, changes) {
     if (!e || !e._anno) continue;
     if (!annoKind(e) || typeof e._anno !== 'object') { delete e._anno; n++; continue; }
     const a = e._anno;
+    if (a.att && !Object.keys(readSizes(e) || {}).length) { delete e._anno; n++; continue; } // ek açıklamalı özniteliklerin hepsi kaldırıldı
     if (!Array.isArray(a.scales) || !a.scales.length) a.scales = [cfgOf(doc).cur];
     if (!a.paper || typeof a.paper !== 'object') { a.paper = scaleSizes(readSizes(e), 1 / k); a.k = k; n++; continue; }
     // geçerli ölçeği desteklemeyen nesne kendi ölçeğinde kalır (Ü2.10b: AutoCAD'den gelen, başka ölçekte kurulu yazı taşınınca / kopyalanınca
@@ -504,7 +514,6 @@ export function markImportedAnnotative(doc, appNamesOf) {
 // 240 karakteri aşan kayıt "n|parça" biçiminde en çok 12 alana bölünür (ANNO_XKEYS). JSON yalnız ASCII'dir.
 export const ANNO_XKEYS = ['_anno', '_anno1', '_anno2', '_anno3', '_anno4', '_anno5', '_anno6', '_anno7', '_anno8', '_anno9', '_anno10', '_anno11'];
 const CH = 240;
-const asciiJson = (o) => JSON.stringify(o).replace(/[\u007f-￿]/g, (ch) => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0'));
 const round = (v) => +(+v).toPrecision(10);
 /** Ad "1:N" / "K:1" gibi ayrıştırılabiliyorsa ve listede başka anlama gelmiyorsa false (eşleme gerekmez) */
 const customName = (doc, nm) => { const r = resolveScale([], nm); return !(r && near(scaleN(r), nOfName(doc, nm))); };
@@ -581,7 +590,8 @@ export function finishDxfLoad(doc) {
   for (const it of doc.items.values()) {
     const a = it.e._anno;
     if (!a) continue;
-    if (!annoKind(it.e)) { delete it.e._anno; continue; }
+    // tür değişmişse (DWG R2000: ölçü blok eklemesi olarak okunur) kâğıt boyutları bu nesneye ait değildir: ölçek NaN olurdu
+    if (!annoKind(it.e) || (Object.keys(a.paper || {}).length && !(mainKey(readSizes(it.e) || {}) in a.paper))) { delete it.e._anno; continue; }
     // DWG R2000 yazıcısı blok kaydına XDATA koyamaz: açıklayıcı işareti eklemeden geri kurulur (yoksa yeni ekleme kâğıt boyunda gelirdi)
     if (dwg && it.e.type === 'INSERT' && !a.att && a.paper && 's' in a.paper) { const b = doc.blocks.get(it.e.name); if (b) b.annotative = true; }
     if (a._c) { const r = votes.get(a._c) || { v: 0, n: a._n }; r.v++; votes.set(a._c, r); }

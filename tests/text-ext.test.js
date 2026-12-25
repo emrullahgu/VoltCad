@@ -398,3 +398,46 @@ test('alanlı yazı düzenlenince alan kaybolmaz: düzenleyici şablonu gösteri
   assert.equal(e._fld, 'Toplam: %<HESAP:2+3>%');
   assert.match(e.text, /^Toplam: 5/);
 });
+
+test('VCANNONEW: DTEXT ve MTEXT yüksekliği kâğıt mm sayılır; satır aralığı ve sütun genişliği yazılan boydadır', async () => {
+  await import('../src/ext/annoscale.js');
+  const A = await import('../src/annoscale.js');
+  const { doc, ed, app } = setup();
+  app.textHeight = 7; ed.defaultTextHeight = () => app.textHeight;
+  A.setCannoscale(doc, '1:50'); A.cfgRef(doc).newAnno = 1;
+  ed.run('DTEXT');
+  const tool = ed.tool;
+  tool.onValue('L'); tool.onPoint([0, 0]);
+  assert.match(tool.prompt, /[Kk]âğıt.*<2.5>/);
+  tool.onValue('5'); tool.finish(); await tick();
+  const inp = overlay('vc-dt');
+  for (const v of ['bir', 'iki', '']) { inp.value = v; inp.fire('keydown', { key: 'Enter' }); }
+  const T = [...doc.items.values()].map((it) => it.e);
+  assert.deepEqual(T.map((e) => [e.textHeight, e._anno.paper.h]), [[250, 5], [250, 5]]);
+  assert.ok(Math.abs(T[0].startPoint.y - T[1].startPoint.y - 250 * 5 / 3) < 1e-6, 'satır aralığı 5/3 × yükseklik');
+  assert.equal(A.cfgOf(doc).textH, 5); assert.equal(app.textHeight, 7, 'model yazı yüksekliği bozulmaz');
+  ed.run('MTEXT');
+  ed.tool.onPoint([0, 1000]); ed.tool.onPoint([2000, 0]); await tick();
+  const box = overlay('vc-mte'), ta = box.querySelector('textarea');
+  ta.value = 'not'; ta.fire('input'); box.find('button', 'Tamam').fire('click'); await tick();
+  const m = [...doc.items.values()].at(-1).e;
+  assert.deepEqual([m.type, m.textHeight, m.rectWidth, m._anno.paper], ['MTEXT', 250, 2000, { h: 5, w: 40 }]);
+});
+
+test('VCANNONEW: ADDSELECTED kaynağın yüksekliğini önerir; ölçek değişince DTEXT son yazının altına aynı kâğıt boyunda devam eder', async () => {
+  await import('../src/ext/annoscale.js');
+  const A = await import('../src/annoscale.js');
+  const { doc, ed, app } = setup();
+  app.textHeight = 7; ed.defaultTextHeight = Object.assign(() => 300, { fromSource: true });
+  A.setCannoscale(doc, '1:50'); A.cfgRef(doc).newAnno = 1;
+  const type = async (...v) => { const inp = overlay('vc-dt'); for (const x of [...v, '']) { inp.value = x; inp.fire('keydown', { key: 'Enter' }); } await tick(); };
+  const last = () => [...doc.items.values()].at(-1).e;
+  ed.run('DTEXT'); ed.tool.onValue('L'); ed.tool.onPoint([0, 0]);
+  assert.match(ed.tool.prompt, /<6>/);
+  ed.tool.finish(); ed.tool.finish(); await tick(); await type('bir');
+  assert.equal(last().textHeight, 300);
+  ed.defaultTextHeight = () => 7;
+  A.setCannoscale(doc, '1:100');
+  ed.run('DTEXT'); ed.tool.finish(); await tick(); await type('iki');
+  assert.equal(last().textHeight, 600); assert.equal(last()._anno.paper.h, 6);
+});

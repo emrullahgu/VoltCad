@@ -1,0 +1,17 @@
+{
+  "{name} ölçeği {n} nesneye eklendi": "تمت إضافة المقياس {name}؛ عدد الكائنات: {n}",
+  "{name} ölçeği {n} nesneden çıkarıldı": "تمت إزالة المقياس {name}؛ عدد الكائنات: {n}",
+  "Seçili nesneler {name} ölçeğini zaten destekliyor": "الكائنات المحددة تدعم المقياس {name} بالفعل",
+  "{name} ölçeği çıkarılamadı: nesnelerde yok ya da tek ölçekleri bu": "تعذرت إزالة المقياس {name}: الكائنات لا تحتوي عليه أو أنه مقياسها الوحيد",
+  "NESNEÖLÇEK — seçenek girin [Ekle/Sil/?] <Ekle>:": "OBJECTSCALE — أدخل خيارًا [إضافة (A)/حذف (D)/?] <إضافة>:",
+  "NESNEÖLÇEK — eklenecek ölçeğin adını girin veya [?] <{v}>:": "OBJECTSCALE — أدخل اسم المقياس المراد إضافته أو [?] <{v}>:",
+  "NESNEÖLÇEK — silinecek ölçeğin adını girin veya [?] <{v}>:": "OBJECTSCALE — أدخل اسم المقياس المراد حذفه أو [?] <{v}>:",
+  "Çizimin ölçekleri: {v}": "مقاييس الرسم: {v}",
+  "Seçili nesnelerin ölçekleri: {v}": "مقاييس الكائنات المحددة: {v}",
+  "Geçerli ek açıklama ölçeğinin değeri (kâğıt / çizim; 1:50 → 0,02)": "قيمة مقياس التعليق التوضيحي الحالي (الورق / الرسم؛ 1:50 → 0.02)",
+  "Kâğıt yazı yüksekliği (mm) <{h}>:": "ارتفاع النص على الورق (مم) <{h}>:",
+  "Kâğıt yükseklikleri sıfırdan büyük olmalı": "يجب أن تكون الارتفاعات على الورق أكبر من صفر",
+  "{n} nesne atlandı: ek açıklamalı yapılamaz": "كائنات تم تخطيها لأنه لا يمكن جعلها توضيحية: {n}",
+  "{n} nesnede tek ölçek olduğu için kaldı": "كائنات احتفظت به لأنه مقياسها الوحيد: {n}",
+  "ek açıklama verisi taşınamayan ölçü / MLEADER: {n} (yalnız .vcad saklar)": "أبعاد / MLEADER لا يمكن نقل بياناتها التوضيحية: {n} (تُحفظ في ‎.vcad فقط)"
+}

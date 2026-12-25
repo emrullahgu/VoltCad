@@ -18,9 +18,11 @@ export function cannoOut(doc) {
   if (!(N > 0)) return null;
   const kept = !!nat && near(nat.cannoN ?? NaN, N); // ölçek yüklemedekiyle aynı: kaynağın kaydı (yoksa yokluğu) korunur
   if (kept && !nat.canno) return null;
+  const own = scaleListOf(doc), has = (nm) => own.some((s) => up(s.name) === up(nm)); // geçerli ölçek SCALELISTEDIT ile yeniden adlandırıldı: yeni ad yazılır
+  const renamed = !!nat?.canno && up(cfgOf(doc).cur) !== up(nat.canno) && !has(nat.canno) && has(cfgOf(doc).cur);
   const list = [...(nat?.scales || []), ...scaleListOf(doc)].filter((s) => s.paper > 0 && s.drawing > 0);
   const old = nat?.canno && list.find((s) => up(s.name) === up(nat.canno));
-  if (nat?.canno && (kept || near(old ? scaleN(old) : nOfName(doc, nat.canno), N))) return { ...(old || resolveScale([], nat.canno)), name: nat.canno, same: true };
+  if (nat?.canno && !renamed && (kept || near(old ? scaleN(old) : nOfName(doc, nat.canno), N))) return { ...(old || resolveScale([], nat.canno)), name: nat.canno, same: true };
   const name = cfgOf(doc).cur, r = list.find((s) => up(s.name) === up(name)) || resolveScale(scaleListOf(doc), name);
   if (r && near(scaleN(r), N)) return { name: r.name, paper: r.paper, drawing: r.drawing, same: false };
   const eq = list.find((s) => near(scaleN(s), N)); // ad kaynakta başka orana ait: eş orandaki kayıt

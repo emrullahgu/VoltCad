@@ -1,0 +1,17 @@
+{
+  "{name} ölçeği {n} nesneye eklendi": "Escala {name} adicionada; objetos: {n}",
+  "{name} ölçeği {n} nesneden çıkarıldı": "Escala {name} removida; objetos: {n}",
+  "Seçili nesneler {name} ölçeğini zaten destekliyor": "Os objetos selecionados já aceitam a escala {name}",
+  "{name} ölçeği çıkarılamadı: nesnelerde yok ya da tek ölçekleri bu": "Não foi possível remover a escala {name}: os objetos não a possuem ou ela é a única escala deles",
+  "NESNEÖLÇEK — seçenek girin [Ekle/Sil/?] <Ekle>:": "OBJECTSCALE — informe uma opção [Adicionar (A)/Excluir (D)/?] <Adicionar>:",
+  "NESNEÖLÇEK — eklenecek ölçeğin adını girin veya [?] <{v}>:": "OBJECTSCALE — informe o nome da escala a adicionar ou [?] <{v}>:",
+  "NESNEÖLÇEK — silinecek ölçeğin adını girin veya [?] <{v}>:": "OBJECTSCALE — informe o nome da escala a excluir ou [?] <{v}>:",
+  "Çizimin ölçekleri: {v}": "Escalas do desenho: {v}",
+  "Seçili nesnelerin ölçekleri: {v}": "Escalas dos objetos selecionados: {v}",
+  "Geçerli ek açıklama ölçeğinin değeri (kâğıt / çizim; 1:50 → 0,02)": "Valor da escala de anotação atual (papel / desenho; 1:50 → 0,02)",
+  "Kâğıt yazı yüksekliği (mm) <{h}>:": "Altura do texto no papel (mm) <{h}>:",
+  "Kâğıt yükseklikleri sıfırdan büyük olmalı": "As alturas no papel devem ser maiores que zero",
+  "{n} nesne atlandı: ek açıklamalı yapılamaz": "objetos ignorados porque não podem ser anotativos: {n}",
+  "{n} nesnede tek ölçek olduğu için kaldı": "objetos que a mantiveram por ser sua única escala: {n}",
+  "ek açıklama verisi taşınamayan ölçü / MLEADER: {n} (yalnız .vcad saklar)": "cotas / MLEADER cujos dados anotativos não podem ser transferidos: {n} (mantidos somente no .vcad)"
+}

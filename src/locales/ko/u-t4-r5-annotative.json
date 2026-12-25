@@ -1,0 +1,17 @@
+{
+  "{name} ölçeği {n} nesneye eklendi": "축척 {name} 추가됨, 객체: {n}",
+  "{name} ölçeği {n} nesneden çıkarıldı": "축척 {name} 제거됨, 객체: {n}",
+  "Seçili nesneler {name} ölçeğini zaten destekliyor": "선택한 객체가 이미 축척 {name}을(를) 지원합니다",
+  "{name} ölçeği çıkarılamadı: nesnelerde yok ya da tek ölçekleri bu": "축척 {name}을(를) 제거할 수 없습니다: 객체에 없거나 유일한 축척입니다",
+  "NESNEÖLÇEK — seçenek girin [Ekle/Sil/?] <Ekle>:": "OBJECTSCALE — 옵션 입력 [추가(A)/삭제(D)/?] <추가>:",
+  "NESNEÖLÇEK — eklenecek ölçeğin adını girin veya [?] <{v}>:": "OBJECTSCALE — 추가할 축척 이름 입력 또는 [?] <{v}>:",
+  "NESNEÖLÇEK — silinecek ölçeğin adını girin veya [?] <{v}>:": "OBJECTSCALE — 삭제할 축척 이름 입력 또는 [?] <{v}>:",
+  "Çizimin ölçekleri: {v}": "도면의 축척: {v}",
+  "Seçili nesnelerin ölçekleri: {v}": "선택한 객체의 축척: {v}",
+  "Geçerli ek açıklama ölçeğinin değeri (kâğıt / çizim; 1:50 → 0,02)": "현재 주석 축척의 값 (용지 / 도면; 1:50 → 0.02)",
+  "Kâğıt yazı yüksekliği (mm) <{h}>:": "용지 문자 높이 (mm) <{h}>:",
+  "Kâğıt yükseklikleri sıfırdan büyük olmalı": "용지 높이는 0보다 커야 합니다",
+  "{n} nesne atlandı: ek açıklamalı yapılamaz": "주석으로 만들 수 없어 건너뛴 객체: {n}",
+  "{n} nesnede tek ölçek olduğu için kaldı": "유일한 축척이라 유지된 객체: {n}",
+  "ek açıklama verisi taşınamayan ölçü / MLEADER: {n} (yalnız .vcad saklar)": "주석 데이터를 옮길 수 없는 치수 / MLEADER: {n} (.vcad에만 저장)"
+}

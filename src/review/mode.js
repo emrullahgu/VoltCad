@@ -139,7 +139,7 @@ export const REVIEW_DENY = Object.freeze([
   'aggorunum', 'agbelge',
   // annoscale.js
   'scaleListEdit', 'sv_annoautoscale', 'sv_annoallvisible', 'sv_vcannonew', 'sv_selectionannodisplay', 'cannoscale', 'annotative',
-  'objectscale', 'annoupdate', 'annoreset',
+  'objectscale', 'objectscalecl', 'objscaleadd', 'objscalerem', 'annoupdate', 'annoreset',
   // annot.js
   'sv_dimassoc', 'sv_mleaderdxf', 'sv_notemleader', 'sv_cmleaderstyle', 'dimreassoc', 'dimdisassoc', 'dimassoclist',
   'mleader', 'devrebalon', 'mleaderedit', 'mleaderstyle',

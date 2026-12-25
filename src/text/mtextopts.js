@@ -10,7 +10,7 @@ const KW = [
 export const ATTACH = Object.freeze({ TL: 1, TC: 2, TR: 3, ML: 4, MC: 5, MR: 6, BL: 7, BC: 8, BR: 9 });
 const EXACT = [{ key: 'At least', tr: 'eN az', id: 1 }, { key: 'Exactly', tr: 'Tam', id: 2 }];
 
-/** o: {height, attach, spacing, spacingStyle, rotation (rad), style} — yalnız seçilen alanlar dolar */
+/** o: {height, h0 (önerilen yükseklik; nesneye yazılmaz), attach, spacing, spacingStyle, rotation (rad), style} — yalnız seçilen alanlar dolar */
 export const newMtextOpts = () => ({});
 /** Seçeneklerin MTEXT nesnesine yazılan alanları */
 export function mtextFields(o) {
@@ -37,7 +37,7 @@ export function askMtextCorner(ed, tl, title, c1, o, done) {
   const U = (p) => (ed.ucs ? ed.toU(p) : p), W = (p) => (ed.ucs ? ed.toW(p) : p); // kutu UCS eksenlerindedir
   const main = () => ask(t('Karşı köşeyi belirtin'), { keywords: KW, onKeyword: (id) => sub[id](), onPoint: (p) => { const b = mtextBox(U(c1), U(p), o.attach), [x, y] = W([b.x, b.y]); done({ ...b, x, y }); } });
   const sub = {
-    height: () => ask(t('Yüksekliği belirtin'), distOpts(ed, tl, { title, positive: true, default: o.height || ed.defaultTextHeight(), onValue: (h) => { o.height = h; main(); } })),
+    height: () => ask(t('Yüksekliği belirtin'), distOpts(ed, tl, { title, positive: true, default: o.height || o.h0 || ed.defaultTextHeight(), onValue: (h) => { o.height = h; main(); } })),
     just: () => ask(t('Yaslamayı girin [TL/TC/TR/ML/MC/MR/BL/BC/BR]'), { inputKind: 'string', defaultText: Object.keys(ATTACH).find((k) => ATTACH[k] === (o.attach || 1)), onEnter: () => { main(); return true; },
       onValue: (v) => { const a = ATTACH[v.toUpperCase()]; if (a) { o.attach = a; main(); } else { say(t('Geçersiz yaslama: {v}', { v })); sub.just(); } return true; } }),
     line: () => ask(t('Satır aralığı türünü girin'), { inputKind: 'keyword', keywords: EXACT, defaultText: kwLabel(EXACT[(o.spacingStyle || 1) - 1]), onEnter: () => { factor(); return true; }, onKeyword: (id) => { o.spacingStyle = id; factor(); } }),
@@ -53,7 +53,7 @@ export function askMtextCorner(ed, tl, title, c1, o, done) {
   // AutoCAD: 1x tek aralık çarpanı; sayı çizim birimi cinsinden satır aralığıdır
   function factor() {
     ask(t('Satır aralığı çarpanını ya da uzaklığını girin'), { inputKind: 'string', defaultText: `${o.spacing || 1}x`, onEnter: () => { main(); return true; }, onValue: (v) => {
-      const m = /^(\d*[.,]?\d+)(x?)$/i.exec(v), n = m ? Number(m[1].replace(',', '.')) : 0, f = m?.[2] ? n : n / ((5 / 3) * (o.height || ed.defaultTextHeight()));
+      const m = /^(\d*[.,]?\d+)(x?)$/i.exec(v), n = m ? Number(m[1].replace(',', '.')) : 0, f = m?.[2] ? n : n / ((5 / 3) * (o.height || o.h0 || ed.defaultTextHeight()));
       if (!(f >= 0.25 && f <= 4)) { say(t('Satır aralığı 0,25x ile 4x arasında olmalı')); factor(); return true; }
       o.spacing = +f.toFixed(6); main(); return true;
     } });

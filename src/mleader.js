@@ -17,6 +17,7 @@ import { mlText, mlTextBox, attachDrop, sideOf, foreignInsert, fromRaw, toRaw, r
 import { ARROWS, arrowKey, arrowParts } from './dim/vars.js';
 import { hasFormatting } from './text/mtext.js';
 import { dimRefHandle } from './dim/dxfref.js';
+import { asciiJson } from './dxf/asciijson.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const P3 = (x, y) => ({ x, y, z: 0 });
@@ -505,7 +506,6 @@ export function contentEntity(e, base = { layer: e.layer || '0', colorIndex: e.c
 // atar (dxfcompat.js xdataPairs). 240 karakteri aşan kayıt "n|parça" biçiminde en çok 4 alana bölünür (ML_XKEYS).
 export const ML_XKEYS = ['_ml', '_ml1', '_ml2', '_ml3'];
 const ML_CH = 240;
-const asciiJson = (o) => JSON.stringify(o).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
 const mlRest = (e) => { const { ins, ...rest } = e._ml; void ins; return rest; };
 const mlShort = (rest) => asciiJson({ v: 1, style: rest.style, kind: rest.kind, block: rest.block, bs: rest.bs });
 /** _ml'nin kalıcı kısmı tek dizgi olarak (ins türetilir, saklanmaz); 240'ı aşarsa kısaltılmış kayıt */

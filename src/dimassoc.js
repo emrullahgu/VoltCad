@@ -15,6 +15,7 @@ import { validUid } from './uid.js';
 import { replacedPairs } from './replaced.js';
 import { entityShapes, extIntersections } from './snaps.js';
 import { t, tc } from './i18n.js';
+import { asciiJson } from './dxf/asciijson.js';
 
 const clone = (o) => (o == null ? o : structuredClone(o));
 const TAU = Math.PI * 2;
@@ -600,8 +601,7 @@ export function assocSummary(e) {
 export const DASSOC_XKEYS = ['_dassoc0', '_dassoc1', '_dassoc2', '_dassoc3', '_dassoc4', '_dassoc5', '_dassoc6', '_dassoc7'];
 const NATIVE_KEYS = ['_dimTxt', '_dimAsz', '_dimExo', '_dimExe', '_prec', '_dsep', '_lfac', '_suffix', '_tick', '_aprec', '_dimGap', '_dv', '_obl', '_txtRot', '_insp', '_brk', '_jog', '_ordA'];
 const CH = 240;
-/** JSON.stringify, ASCII dışı karakterler \uXXXX kaçışıyla (JSON.parse aynen çözer) */
-export const asciiJson = (o) => JSON.stringify(o).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+export { asciiJson };
 function xdataJson(e, withNative = true) {
   const a = e._dassoc;
   const o = { v: 1, r: a.r };
@@ -622,6 +622,8 @@ export function dassocXdataPart(e, k) {
   if (n > DASSOC_XKEYS.length || k >= n) return undefined;
   return `${n}|${s.slice(k * CH, (k + 1) * CH)}`;
 }
+/** Bu ölçü DXF'ten yeniden yerel ölçü olarak okunur mu (ilişki verisiyle birlikte ölçü özellikleri de yazılıyor) */
+export const nativeKept = (e) => dassocXdataPart(e, 0) !== undefined && dimKind(e) !== 'arclen' && xdataJson(e).length <= CH * DASSOC_XKEYS.length;
 /** XDATA'dan geri okuma; tamamlanınca _dassoc atanır, doğrusal ölçü yerel ölçüye çevrilir */
 export function dassocXdataSet(e, k, v) {
   const m = /^(\d+)\|([\s\S]*)$/.exec(String(v || ''));

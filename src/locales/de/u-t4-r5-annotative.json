@@ -1,0 +1,17 @@
+{
+  "{name} ölçeği {n} nesneye eklendi": "Maßstab {name} hinzugefügt; Objekte: {n}",
+  "{name} ölçeği {n} nesneden çıkarıldı": "Maßstab {name} entfernt; Objekte: {n}",
+  "Seçili nesneler {name} ölçeğini zaten destekliyor": "Die gewählten Objekte unterstützen den Maßstab {name} bereits",
+  "{name} ölçeği çıkarılamadı: nesnelerde yok ya da tek ölçekleri bu": "Maßstab {name} konnte nicht entfernt werden: Die Objekte haben ihn nicht oder es ist ihr einziger Maßstab",
+  "NESNEÖLÇEK — seçenek girin [Ekle/Sil/?] <Ekle>:": "OBJECTSCALE — Option eingeben [Hinzufügen (A)/Löschen (D)/?] <Hinzufügen>:",
+  "NESNEÖLÇEK — eklenecek ölçeğin adını girin veya [?] <{v}>:": "OBJECTSCALE — Namen des hinzuzufügenden Maßstabs eingeben oder [?] <{v}>:",
+  "NESNEÖLÇEK — silinecek ölçeğin adını girin veya [?] <{v}>:": "OBJECTSCALE — Namen des zu löschenden Maßstabs eingeben oder [?] <{v}>:",
+  "Çizimin ölçekleri: {v}": "Maßstäbe der Zeichnung: {v}",
+  "Seçili nesnelerin ölçekleri: {v}": "Maßstäbe der gewählten Objekte: {v}",
+  "Geçerli ek açıklama ölçeğinin değeri (kâğıt / çizim; 1:50 → 0,02)": "Wert des aktuellen Beschriftungsmaßstabs (Papier / Zeichnung; 1:50 → 0,02)",
+  "Kâğıt yazı yüksekliği (mm) <{h}>:": "Texthöhe auf Papier (mm) <{h}>:",
+  "Kâğıt yükseklikleri sıfırdan büyük olmalı": "Papierhöhen müssen größer als null sein",
+  "{n} nesne atlandı: ek açıklamalı yapılamaz": "übersprungene Objekte, die nicht zu Beschriftungsobjekten gemacht werden können: {n}",
+  "{n} nesnede tek ölçek olduğu için kaldı": "Objekte, bei denen er als einziger Maßstab erhalten blieb: {n}",
+  "ek açıklama verisi taşınamayan ölçü / MLEADER: {n} (yalnız .vcad saklar)": "Bemaßungen / MLEADER, deren Beschriftungsdaten nicht übernommen werden können: {n} (nur in .vcad erhalten)"
+}

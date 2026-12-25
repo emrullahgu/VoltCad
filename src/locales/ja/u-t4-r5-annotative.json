@@ -1,0 +1,17 @@
+{
+  "{name} ölçeği {n} nesneye eklendi": "尺度 {name} を追加しました(オブジェクト数: {n})",
+  "{name} ölçeği {n} nesneden çıkarıldı": "尺度 {name} を削除しました(オブジェクト数: {n})",
+  "Seçili nesneler {name} ölçeğini zaten destekliyor": "選択したオブジェクトは既に尺度 {name} をサポートしています",
+  "{name} ölçeği çıkarılamadı: nesnelerde yok ya da tek ölçekleri bu": "尺度 {name} を削除できません: オブジェクトにないか、唯一の尺度です",
+  "NESNEÖLÇEK — seçenek girin [Ekle/Sil/?] <Ekle>:": "OBJECTSCALE — オプションを入力 [追加(A)/削除(D)/?] <追加>:",
+  "NESNEÖLÇEK — eklenecek ölçeğin adını girin veya [?] <{v}>:": "OBJECTSCALE — 追加する尺度の名前を入力 または [?] <{v}>:",
+  "NESNEÖLÇEK — silinecek ölçeğin adını girin veya [?] <{v}>:": "OBJECTSCALE — 削除する尺度の名前を入力 または [?] <{v}>:",
+  "Çizimin ölçekleri: {v}": "図面の尺度: {v}",
+  "Seçili nesnelerin ölçekleri: {v}": "選択したオブジェクトの尺度: {v}",
+  "Geçerli ek açıklama ölçeğinin değeri (kâğıt / çizim; 1:50 → 0,02)": "現在の注釈尺度の値 (用紙 / 図面; 1:50 → 0.02)",
+  "Kâğıt yazı yüksekliği (mm) <{h}>:": "用紙上の文字高さ (mm) <{h}>:",
+  "Kâğıt yükseklikleri sıfırdan büyük olmalı": "用紙上の高さは 0 より大きくなければなりません",
+  "{n} nesne atlandı: ek açıklamalı yapılamaz": "異尺度対応にできないためスキップしたオブジェクト: {n}",
+  "{n} nesnede tek ölçek olduğu için kaldı": "唯一の尺度のため残したオブジェクト: {n}",
+  "ek açıklama verisi taşınamayan ölçü / MLEADER: {n} (yalnız .vcad saklar)": "異尺度対応データを引き継げない寸法 / MLEADER: {n} (.vcad にのみ保存)"
+}

@@ -39,6 +39,7 @@ function during(ed, key, { live, tool }, value) {
     if (ed[key] === fn && !ed.transStack?.some((f) => f.tool === tool())) { if (own) ed[key] = prev; else delete ed[key]; }
     return prev.apply(ed, a);
   };
+  fn.fromSource = true; // değer kaynak nesnenindir (textedit.js: kâğıt yüksekliği varsayılanı onu ezmez)
   ed[key] = fn;
 }
 

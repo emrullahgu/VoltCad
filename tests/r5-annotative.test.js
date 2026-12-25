@@ -13,7 +13,9 @@ import { parseSource } from '../src/dxf/sourcedoc.js';
 import { registry } from '../src/ext-api.js';
 import * as A from '../src/annoscale.js';
 import { noteRepMove, resetReps, addRep } from '../src/anno/reps.js';
+import { buildMLeader, ensureBalloonBlock, BUILTIN_STYLES } from '../src/mleader.js';
 import { applyScaleList } from '../src/anno/scales.js';
+import { scaleListOf } from '../src/scalelist.js';
 import { annoIns, flagRefs } from '../src/anno/insert.js';
 import { otherReps, selAnnoDisplay } from '../src/anno/seldisplay.js';
 import { planBlock, planInsert, syncChanges, makeAttdef, attText, commitBlocks } from '../src/block/core.js';
@@ -355,4 +357,82 @@ test('DWG kaydı: açıklayıcı blok işareti eklemeden geri kurulur, yeni ekle
   const d = docWith([]); d.blocks.set('S', { name: 'S', basePoint: P(0, 0), entities: [line()], annotative: true }); d.addEntities('i', [planInsert(d, 'S', { pt: [5, 5] }).insert]);
   const b = writeDwgFromDxf(writeDxf2004(d, DWG_DXF_OPTS), { lib, backend: 'js', dwgType: Dwg_File_Type.DWG }).bytes, r = open(b, 'a.dwg');
   assert.equal(r.blocks.get('S').annotative, true); near(planInsert(r, 'S', { pt: [0, 0] }).insert.xScale, 100);
+});
+
+test('Ölçek listesi: geçerli ölçek yeniden adlandırılınca CANNOSCALE yeni adı alır, dosyaya o ad yazılır; geri alınır', () => {
+  const d = docWith([text(0, 0)]), id = first(d, 'TEXT').id;
+  X.setAnnotative(d, [id], true); A.setCannoscale(d, '1:50');
+  applyScaleList(d, scaleListOf(d).map((s) => (s.name === '1:50' ? { ...s, name: 'Detay' } : s)), [['1:50', 'Detay']]);
+  assert.equal(A.cfgOf(d).cur, 'Detay'); near(A.curN(d), 50); near(first(d, 'TEXT').e.textHeight, 125);
+  assert.equal(cannoIn(writeDxf2004(d)), 'Detay'); assert.equal(A.cfgOf(open(writeDxf2004(d))).cur, 'Detay');
+  d.undo(); assert.equal(A.cfgOf(d).cur, '1:50'); d.redo(); assert.equal(A.cfgOf(d).cur, 'Detay');
+  // değeri de değişirse geçerli ölçek eski oranında kalır
+  applyScaleList(d, scaleListOf(d).map((s) => (s.name === 'Detay' ? { ...s, name: 'Ayrıntı', drawing: 60 } : s)), [['Detay', 'Ayrıntı']]);
+  assert.equal(A.cfgOf(d).cur, '1:50'); near(A.curN(d), 50);
+});
+
+test('XDATA: ^ ve \\U+ içeren ölçek adı DXF kaçışı sayılıp ek açıklama verisini bozmaz', () => {
+  for (const nm of ['^Jx', 'x\\U+0130b', 'c\\P "q"']) {
+    const d = docWith([text(0, 0)]); d._scaleList = [...scaleListOf(d), { name: nm, paper: 1, drawing: 75 }];
+    X.setAnnotative(d, [first(d, 'TEXT').id], true); A.setCannoscale(d, nm);
+    const x = A.ANNO_XKEYS.map((_, k) => A.annoXdataPart(first(d, 'TEXT').e, k, d)).filter(Boolean).join('');
+    assert.ok(!/\^|\\U\+/.test(x), x);
+    const d2 = open(writeDxf2004(d));
+    assert.deepEqual(first(d2, 'TEXT').e._anno?.scales, ['1:100', nm]); near(first(d2, 'TEXT').e._anno.paper.h, 2.5);
+  }
+});
+
+test('AIOBJECTSCALEADD / AIOBJECTSCALEREMOVE diyalogsuz geçerli ölçeği ekler / çıkarır; -OBJECTSCALE istemleri; CANNOSCALEVALUE', () => {
+  const d = docWith([text(0, 0)]), id = first(d, 'TEXT').id, sc = () => first(d, 'TEXT').e._anno.scales;
+  X.setAnnotative(d, [id], true); A.setCannoscale(d, '1:50', { auto: 0 });
+  const prompts = [], E = { doc: d, sel: new Set([id]), app: { message() {} }, setPrompt: (p) => prompts.push(p), finishTool() { E.done = true; } };
+  const run = (c) => { const n = registry.commands[c]; return registry.actions[n] ? registry.actions[n](E) : registry.tools[n](E); };
+  run('AIOBJECTSCALEADD'); assert.deepEqual(sc(), ['1:100', '1:50']);
+  run('AIOBJECTSCALEREMOVE'); assert.deepEqual(sc(), ['1:100']);
+  let T = run('-OBJECTSCALE'); assert.match(prompts.at(-1), /\[Ekle\/Sil\/\?\] <Ekle>:$/);
+  T.finish(); assert.match(prompts.at(-1), /eklenecek/); assert.equal(T.onValue('abc'), true); assert.ok(!E.done);
+  T.onValue('1/20'); assert.ok(E.done); assert.deepEqual(sc(), ['1:100', '1:20']);
+  T = run('-OBJECTSCALE'); T.onValue('Sil'); T.onValue('1:100'); assert.deepEqual(sc(), ['1:20']);
+  T = run('-OBJECTSCALE'); T.onValue('D'); T.onValue('1:20'); assert.deepEqual(sc(), ['1:20'], 'son ölçek kalır');
+  d.undo(); assert.deepEqual(sc(), ['1:100', '1:20']);
+  assert.equal(registry.sysvars.CANNOSCALEVALUE.readOnly, true);
+});
+
+test('DWG (R2000) kaydında blok eklemesine dönüşen ölçü ek açıklamalı ekleme sayılmaz: ölçek değişince büyümez', () => {
+  const dim = { type: 'DIMENSION', _native: true, layer: '0', dimensionType: 1, subDefinitionPoint1: P(0, 0), subDefinitionPoint2: P(5000, 0), definitionPoint: P(5000, 800), text: '', _dimTxt: 250, _dimAsz: 250, _prec: 0 };
+  const d = docWith([dim]); X.setAnnotative(d, [first(d, 'DIMENSION').id], true);
+  const b = writeDwgFromDxf(writeDxf2004(d, DWG_DXF_OPTS), { lib, backend: 'js', dwgType: Dwg_File_Type.DWG }).bytes, r = open(b, 'a.dwg');
+  const e = () => [...r.items.values()][0].e;
+  assert.equal(e()._anno, undefined);
+  A.setCannoscale(r, '1:50'); A.setCannoscale(r, '1:100');
+  if (e().type === 'INSERT') assert.equal(e().xScale, 1);
+});
+
+test('Ölçek listesi: kaynağı DXF olan çizimde yeniden adlandırılan geçerli ölçek dosyaya yeni adıyla yazılır', () => {
+  const src = open(fs.readFileSync(fileURLToPath(new URL('../samples/example_2000.dxf', import.meta.url))));
+  const cur = A.cfgOf(src).cur, l = scaleListOf(src);
+  assert.ok(l.some((s) => s.name === cur), cur);
+  applyScaleList(src, l.map((s) => (s.name === cur ? { ...s, name: 'Detay' } : s)), l.map((s) => [s.name, s.name === cur ? 'Detay' : s.name]));
+  const txt = writeDxf2004(src);
+  assert.equal(cannoIn(txt), 'Detay'); near(A.curN(open(txt)), A.curN(src));
+});
+
+test('Ölçek listesi: ayarında 1:N kaydı olmayan çizimde geçerli ölçeğin değeri değişince ölçek nesnelerle birlikte eski değerinde kalır', () => {
+  const d = new CadDocument(); const [id] = d.addEntities('x', [text(0, 0)]); X.setAnnotative(d, [id], true);
+  assert.equal(d.annoscale.n, undefined);
+  const l = scaleListOf(d).map((s) => (s.name === '1:100' ? { ...s, drawing: 120 } : s));
+  applyScaleList(d, l, l.map((s) => [s.name, s.name]));
+  near(A.curN(d), 100);
+  d.modifyIds('taşı', [id], (e) => { e.startPoint.x += 1; }); near(first(d, 'TEXT').e.textHeight, 250);
+});
+
+test('XDATA: ^ içeren ölçü soneki ve balon özniteliği DXF kaçışı sayılıp ölçünün / MLEADER\'ın ek açıklama verisini düşürmez', () => {
+  const d = docWith([{ ...line(), endPoint: P(5000, 0) }]), u = first(d, 'LINE').e.uid; ensureBalloonBlock(d);
+  const st = Object.values(BUILTIN_STYLES).find((s) => s.kind === 'block');
+  const dim = { type: 'DIMENSION', _native: true, layer: '0', dimensionType: 1, subDefinitionPoint1: P(0, 0), subDefinitionPoint2: P(5000, 0), definitionPoint: P(5000, 800), text: '', _dimTxt: 250, _dimAsz: 250, _prec: 0, _suffix: 'x^J', _dassoc: { v: 1, r: [{ u, s: 'e', i: 0 }, { u, s: 'e', i: 1 }] } };
+  const ml = buildMLeader({ landing: [1000, 1000], leaders: [[[0, 0]]], style: st, attrs: { NO: 'A^J\\U+0041' }, h0: 250, props: { layer: '0' }, blocks: d.blocks });
+  X.setAnnotative(d, d.addEntities('x', [dim, ml]), true);
+  const r = open(writeDxf2004(d)), D = first(r, 'DIMENSION').e, M = first(r, 'MULTILEADER').e;
+  assert.equal(D._suffix, 'x^J'); near(D._anno.paper.txt, 2.5);
+  assert.equal(M._ml.attrs.NO, 'A^J\\U+0041'); near(M._anno.paper.h, 2.5);
 });
