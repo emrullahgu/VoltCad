@@ -162,8 +162,9 @@ Dallar arasında karşılıklı empedans ve hat kapasitesi VoltCAD AG modelinde 
 
 - Y-bus yük akışı sabit nokta (örtük Z-bus Gauss) yöntemidir, Newton–Raphson değildir: ağır yüklü / zayıf ağda
   süpürmeyle aynı yakınsama sınırlarına sahiptir (yakınsamazsa `lfNotConverged` bulgusu).
-- Faz iletkenleri arasında karşılıklı empedans yoktur (VoltCAD AG modeli); Carson/Kron, π hat ve dengesiz trafo
-  bağlantı grupları Dalga 3'tedir (araştırma belgesi 2.1).
+- Faz iletkenleri arasında karşılıklı empedans yoktur (VoltCAD AG modeli). Carson/Kron hat empedansı ile YNyn ve Dyn
+  trafo bağlantıları, radyal ağlar için `DENGESIZAKIS` komutundadır (bkz. [unbal1](unbal1.md)); bağlantı grubu π modeli
+  henüz yoktur.
 - Sıfır empedanslı yolla paralellenmiş **farklı EMK'lı ideal** kaynaklarda akım paylaşımı belirsizdir; ilk kaynağın
   gerilimi kullanılır ve `lfIdealParallel` uyarısı verilir.
 - Dışa aktarımda: MATPOWER ve pandapower `runpp` dengeli eşdeğerdir; tek fazlı yüklerin dengesizlik ve nötr etkisi

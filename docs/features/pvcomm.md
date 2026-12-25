@@ -15,7 +15,7 @@ Bulgular **"pvcomm" kural paketiyle** (`src/rules/pvcomm.js`) BULGULAR / MESAJLA
 | `GESTOPRAK` | `FVTOPRAK`, `PVEARTH` | Topraklama ve eşpotansiyel bağlama penceresi (STRING tasarımı başına ayar + denetim sonucu) |
 | `GESTEST` | `FVTEST`, `GESDEVREYEALMA`, `PVCOMM` | Devreye alma penceresi: künye, ölçüm koşulu, tolerans, yalıtım tablosu, string ölçüm tablosu, Kategori 1 listesi; "Boş / Dolu form PDF", "Boş / Dolu form XLSX", "Şablonları RAPORLAR'a ekle" |
 
-Araçlar menüsü: "FV topraklama ve eşpotansiyel bağlama…", "FV devreye alma testleri (IEC 62446-1)…". **GESDC** penceresinde de "Topraklama (GESTOPRAK)" ve "Devreye alma testleri (GESTEST)" düğmeleri vardır (`src/ext/pvelec.js`). Önce **STRING** ile tasarım kurulmalıdır; dizi topraklaması, AC sistemi (TN / TT / IT) ve AG / OG bağlantı **GESDC**'den okunur.
+`Elektrik → Güneş enerjisi (GES)` menüsü: "FV topraklama ve eşpotansiyel bağlama…", "FV devreye alma testleri (IEC 62446-1)…". **GESDC** penceresinde de "Topraklama (GESTOPRAK)" ve "Devreye alma testleri (GESTEST)" düğmeleri vardır (`src/ext/pvelec.js`). Önce **STRING** ile tasarım kurulmalıdır; dizi topraklaması, AC sistemi (TN / TT / IT) ve AG / OG bağlantı **GESDC**'den okunur.
 
 ## Model ve kalıcılık
 - **Girdi:** STRING tasarımı (`project.ext.pvstrings.designs[i]`), GESDC ayarı (`project.ext.pvelec.items[tasarım]`; salt okunur), proje topraklama yöntemi (`project.ext.earthing`, TOPRAKYONTEM), YKS durumu (GESDC / BOYUTLANDIR / YILDIRIM — `lpsFromProject`).

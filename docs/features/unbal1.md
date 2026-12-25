@@ -32,8 +32,8 @@ Aşama 2 (Newton-Raphson, gözlü ağ, π hat bağlantı grupları, OLTC/regüla
 | `DENGESIZAKIS` | `DENGESİZAKIŞ`, `DENGESIZAKIM`, `UNBALFLOW`, `UNBALANCEDFLOW` | Sağ paneldeki "Dengesiz akış" sekmesini açar ve hesaplar (etüt ayarlarını projede oluşturur) |
 | `DENGESIZAKISCSV` | `DENGESİZAKIŞCSV`, `UNBALFLOWCSV` | Sonuçları CSV (noktalı virgül, ondalık virgül) olarak kaydeder |
 
-Araçlar menüsünde "Dengesiz 3 faz yük akışı (faz gerilimi, nötr akımı, VUF) — DENGESIZAKIS", Dışa aktar menüsünde
-"Dengesiz akış sonuçları (CSV)…" öğesi vardır. LISP: `(vc:unbal-vuf "ADP")` → VUF [%], `(vc:unbal-bus "ADP")` →
+`Hesap` menüsünde "Dengesiz 3 faz yük akışı (faz gerilimi, nötr akımı, VUF)" öğesi vardır.
+"Dengesiz akış sonuçları (CSV)…" `Hesap → Sonuç listeleri (CSV / XLSX)` menüsünde ve üst çubuktaki **Dışa aktar ▾** düğmesindedir. LISP: `(vc:unbal-vuf "ADP")` → VUF [%], `(vc:unbal-bus "ADP")` →
 `(Ua Ub Uc)` [V], `(vc:unbal-in "B:ADP/→TP-1")` → dal nötr akımı [A].
 
 ### Sekme

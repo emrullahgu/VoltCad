@@ -15,7 +15,7 @@ Araştırma dayanağı: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.3 "plcp
 | `PLCALARM`, `ALARMLISTE`, `PLCALARMLIST` | Kural tablosundan alarm listesi; öncelik dağılımı, kuralsız etiketler, uyarılar; XLSX / CSV kaydı; kural tablosu (JSON) düzenlenip projeye kaydedilebilir |
 | `PLCMIMIC`, `PLCMIMIK`, `SCADAMIMIK` | Etiket adlarıyla sade mimik SVG'si (isteğe bağlı akış JSON'u ile) |
 
-Menü (Araçlar ▾) dört öğe içerir. Bütün değişiklikler tek geri alma adımıdır (journal `cmd`: `PLCSAYFA`, `PLCSAYFAKILIT`, `PLCGERIOKU`, `PLCALARM`).
+`Elektrik → PLC` menüsünde PLCSAYFA, PLCGERIOKU, PLCALARM ve PLCMIMIK için birer öğe vardır. Bütün değişiklikler tek geri alma adımıdır (journal `cmd`: `PLCSAYFA`, `PLCSAYFAKILIT`, `PLCGERIOKU`, `PLCALARM`).
 
 ## 1. Kart / kanal sayfaları (`src/plc/pages.js`)
 

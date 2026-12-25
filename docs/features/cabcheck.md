@@ -11,7 +11,7 @@ Kaynak plan: `docs/arastirma/2026-12-02-dalga-3-plani.md` §2.3 "cabcheck"; `doc
 |---|---|---|
 | `PANODENETIM` | `PANODENETİM`, `CABINETCHECK`, `PDENETIM` | Pano seçimi; plaka ofseti, kapı boşluğu, kapı cihazı boşluğu, kanal doluluk sınırı; kapı cihazları tablosu (ekle / sil); 2,5B çakışma listesi, kanal doluluğu tablosu (yerleşim tahmini + tel güzergâhı), cihaz yüksekliğine göre ısıl tablo ve ısı yoğunluğu haritası |
 
-Araçlar menüsünde "Pano denetimi (2,5B çakışma, kanal doluluğu, cihaz ısıl)" vardır. `PANOISI` (src/ext/thermal.js) da katalog Pv değerlerini artık kendiliğinden kullanır (kayıp tablosunda kaynak "katalog …" görünür; elle girilen değer önceliklidir).
+`Elektrik → Pano imalatı` menüsünde "Pano denetimi (2,5B çakışma, kanal doluluğu, cihaz ısıl)" vardır; `Elektrik` şeridinin `Pano imalatı` panelinde de bulunur. `PANOISI` (src/ext/thermal.js) da katalog Pv değerlerini artık kendiliğinden kullanır (kayıp tablosunda kaynak "katalog …" görünür; elle girilen değer önceliklidir).
 
 ## Bulgular
 | Kod | Şiddet | Paket | Ne zaman |

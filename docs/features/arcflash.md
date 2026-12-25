@@ -20,7 +20,7 @@ ayrıca ve açıkça etiketlenerek sunulur.
 | `ARKCSV` | `ARCFLASHCSV` | Sonuç tablosu CSV (`;` ayraçlı, UTF-8 BOM) |
 
 - Sağ panelde **Ark** sekmesi: bara başına en kötü durum (E cal/cm², AFB mm, T ms) ve uyarılar.
-- "Araçlar ▾" menüsü (ARKPARLAMA) ve "Dışa aktar ▾" (CSV, etiket PDF).
+- Menü: `Hesap → Koruma ve seçicilik` (ARKPARLAMA). CSV ve etiket PDF'i `Hesap → Sonuç listeleri (CSV / XLSX)` menüsünde ve üst çubuktaki **Dışa aktar ▾** düğmesindedir.
 - "Elektrik hesap raporuna ekle" işaretlenirse elektrik hesap raporuna "Ark parlaması (IEEE 1584-2018)" bölümü eklenir.
 - Kural paketi **arc** (MESAJLAR / kural denetimi): `ARC.IEEE`, `ARC.THRESH`, `ARC.DGUV`, `ARC.IAC` kuralları.
 - LISP: `(vc:arc-e "ADP")` → en kötü durum olay enerjisi [cal/cm²], `(vc:arc-afb "ADP")` → AFB [mm]. Etiketle aynı denetim uygulanır: model aralığı dışı sonuç, açma süresi eksik mod / durum ya da Ibf'si belirsiz (sonsuz kaynak) mod varsa `nil` döner.

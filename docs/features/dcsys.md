@@ -54,8 +54,8 @@ yeni kanca açılmadı.
 
 LISP: `(vc:dcsc-ip)`, `(vc:dcsc-ik)` → A · `(vc:dcark-e)` → J/cm² · `(vc:aku-ah)` → Ah · `(vc:aku-hava)` → m³/h.
 
-Menü: "DC kısa devre (IEC 61660-1) ve DC ark", "Akü boyutlandırma, KGK özerkliği, akü odası havalandırması";
-dışa aktarma menüsü: "DC kısa devre eğrisi (CSV)".
+Menü (`Hesap → DC ve akü`): "DC kısa devre (IEC 61660-1) ve DC ark", "Akü boyutlandırma, KGK özerkliği, akü odası
+havalandırması". "DC kısa devre eğrisi (CSV)…" `Hesap → Sonuç listeleri (CSV / XLSX)` menüsünde ve üst çubuktaki **Dışa aktar ▾** düğmesindedir.
 
 ## Veri modeli ve kalıcılık
 
