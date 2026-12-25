@@ -260,7 +260,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const zMiss = (row.missing || []).filter((k) => k === 'x' || k === 'Spe'); // empedans girdisi geçersiz: ölçüt 2–4 denetlenemez
   let In = row.virtual ? (pos(row.In) ?? pos(row.InUsed)) : (userIn ?? (miss.length ? null : nextRating(Ib)));
   let inChanged = false;
-  if (st.sizeDevice && In != null && In < Ib - 1e-9 && userIn) { In = nextRating(Ib); inChanged = true; }
+  if (st.sizeDevice && In != null && In < Ib - 1e-9 && userIn && nextRating(Ib)) { In = nextRating(Ib); inChanged = true; }
   const devRow = { ...row, InUsed: In, tcc: target.tcc ?? row.tcc, catalogId: target.catalogId ?? row.catalogId, i2t: target.i2t ?? row.i2t, devKind: target.devKind ?? row.devKind, Ii: target.Ii ?? row.Ii };
   const dev = deviceOf(devRow, { catalog: opts.catalog, In });
   const model = modelOf(dev);
@@ -530,7 +530,7 @@ export function candidateList(st, { minTot = 0 } = {}) {
  * @returns {object} satır sonucu {pano, no, index, virtual, child, desc, Ib, In, device, sys, locked, mode, from, to, changed, criteria, governing, ok, notes}
  */
 export function dimensionRow(args) {
-  const X = rowContext(args);
+  let X = rowContext(args);
   const { row, target, st } = X;
   const nCur = Math.max(1, Math.round(num(target.n, 1)));
   const Scur = num(row.S, num(target.S, 1.5)) || 1.5;
@@ -544,6 +544,8 @@ export function dimensionRow(args) {
   // eksik yükle kesit seçilmez; hat boyu ya da gruplama katsayısı bilinmiyorken kesit küçültülmez
   const unkInput = X.miss.length > 0 || (!st.onlyIncrease && (X.noL || X.zMiss.length > 0 || X.harmMiss.length > 0 || X.harmFree.length > 0 || !!izProbe.izUnk));
   const evalOnly = locked || izProbe.manual || args.checkOnly || unkInput;
+  // yalnız denetlenen satırda büyütülmüş In projeye yazılmaz: yargı girilen In ile verilir
+  if (evalOnly && X.inChanged) X = rowContext({ ...args, st: { ...st, sizeDevice: false } });
   if (unkInput && !args.checkOnly) notes.push(t('Eksik girdi nedeniyle kesit değiştirilmedi — yalnız denetlendi'));
   if (izProbe.manual) notes.push(t('Iz tablosu kullanılmıyor ({why}) — yalnız denetlendi', { why: izProbe.why }));
   if (locked) notes.push(t('Kesit kilitli (kullanıcı) — yalnız denetlendi'));
@@ -611,6 +613,8 @@ export function dimensionRow(args) {
       }
     }
   }
+  // cetvel / çizim farkı varken Ib > In kalıyorsa kesit yetersiz cihaza göre küçültülmez
+  if (diff && chosen.c1.deviceBad && chosen.S * chosen.n < Scur * nCur - 1e-9) { chosen = cur; mode = 'kept'; }
   if (chosen.c1.deviceBad) notes.push(t('Ib = {Ib} A > In = {In} A — koruma cihazını büyütün{v1}', { Ib: nf(X.Ib, 1), In: X.In, v1: st.sizeDevice ? '' : t(' (ayarlarda "cihazı da boyutlandır")') }));
   if (chosen.c3.status === 'bad' && X.model?.model === 'MCB-60898' && X.row.curve && X.row.curve !== 'B') notes.push(t('Otomatik kesme için daha düşük ani açma eğrisi (ör. B) ya da KAK düşünün'));
   const to = { S: chosen.S, n: chosen.n, Spe: chosen.Spe, SN: chosen.SN };
@@ -693,7 +697,7 @@ export function dimensionProject(project, opts = {}) {
   for (const p of work) {
     (p.circuits || []).forEach((c, i) => orig.set(keyOf(p.name, i), { S: num(c.S, 1.5), n: Math.max(1, Math.round(num(c.n, 1))), Spe: pos(c.Spe) ?? num(c.S, 1.5), SN: pos(c.SN) ?? num(c.S, 1.5), cable: c.cable, In: num(c.In, 0) }));
   }
-  const origFeeder = new Map(work.map((p) => [p.name, { S: num(p.feeder?.S, 1), n: Math.max(1, Math.round(num(p.feeder?.n, 1))), Spe: pos(p.feeder?.Spe) ?? num(p.feeder?.S, 1), SN: pos(p.feeder?.SN) ?? num(p.feeder?.S, 1), cable: p.feeder?.cable }]));
+  const origFeeder = new Map(work.map((p) => [p.name, { S: num(p.feeder?.S, 1), n: Math.max(1, Math.round(num(p.feeder?.n, 1))), Spe: pos(p.feeder?.Spe) ?? num(p.feeder?.S, 1), SN: pos(p.feeder?.SN) ?? num(p.feeder?.S, 1), cable: p.feeder?.cable, In: num(p.feeder?.In, 0) }]));
   let rows = [], iterations = 0, converged = false, res = null, sc = null;
   for (let it = 0; it < st.maxIter; it++) {
     iterations = it + 1;
@@ -715,7 +719,7 @@ export function dimensionProject(project, opts = {}) {
         catch (err) { issues.push({ code: 'row', severity: 'error', text: `${p.name}/${row.no}: ${err.message}` }); return; }
         rows.push(out);
         if (out.changed) { applyTo(target, out, out.three); changes++; }
-        if (out.inChanged && !row.virtual) { target.In = out.In; changes++; }
+        if (out.inChanged) { target.In = out.In; changes++; }
       });
     }
     if (!changes) { converged = true; break; }
@@ -733,6 +737,7 @@ export function dimensionProject(project, opts = {}) {
       r.from = { S: o.S, n: o.n, Spe: o.Spe, SN: o.SN };
       const t = r.to;
       const ch = !r.evalOnly && (t.S !== o.S || t.n !== o.n || t.Spe !== o.Spe || t.SN !== o.SN);
+      r.inChanged = !r.evalOnly && o.In > 0 && r.In != null && r.In !== o.In; // son yinelemede cihaz artık değişmez: özgün değerle karşılaştırılır
       r.changed = ch || r.inChanged;
       if (!ch) r.cable = o.cable ?? r.cable;
       if (r.changed) changes.push({ pano: r.pano, no: r.no, index: r.index, virtual: r.virtual, child: r.child, from: { ...o }, to: { ...t }, cable: r.cable, In: r.inChanged ? r.In : null, governing: r.governing });
@@ -802,7 +807,7 @@ export function applyDimension(project, R, { panels = null } = {}) {
     if (target.sizeLock) continue;
     const before = { S: num(target.S, null), n: Math.max(1, Math.round(num(target.n, 1))), Spe: pos(target.Spe), cable: target.cable };
     applyTo(target, { to: ch.to }, three);
-    if (ch.In != null && !ch.virtual) target.In = ch.In;
+    if (ch.In != null) target.In = ch.In;
     done.push({ pano: ch.pano, no: ch.no, from: before, to: { ...ch.to }, cable: target.cable });
   }
   return done;

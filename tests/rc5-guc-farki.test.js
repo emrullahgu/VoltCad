@@ -17,7 +17,7 @@ import { CadDocument } from '../src/document.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
 import { ensureAttdefs, setAttr } from '../src/electrical.js';
 import { buildNetGraph, powerMismatches, withLargerPower } from '../src/netgraph.js';
-import { evaluate, getPack } from '../src/rules.js';
+import { evaluate, getPack, createContext } from '../src/rules.js';
 import netPack from '../src/rules/net.js';
 import { decodeVcad } from '../src/vcadfile.js';
 import { SAMPLE_PATH } from '../src/sampleproject.js';
@@ -118,6 +118,40 @@ test('yük akışı farkı yazar; en düşük yük durumunda küçük güç kull
   const yuk = (k) => A.cases[k].net.loads.find((l) => !l.meta.gen).P;
   assert.ok(Math.abs(yuk('maxgen') - 2) < 1e-9); assert.ok(Math.abs(yuk('normal') - 20) < 1e-9);
   assert.ok(A.issues.some((i) => /TP-1\/1/.test(i.text) && /20 kW/.test(i.text)));
+});
+
+test('cihazı da boyutlandır: tabloda "uygun" gösterilen yeni In Uygula ile devreye ve tali pano beslemesine yazılır', () => {
+  const H = ac([pano('ADP', [devre('1', { P: 5 })]), pano('TP-1', [devre('1', { In: 16 })], { parent: 'ADP', ks: 1, Ze: '', Ik3: '', feeder: { cable: 'NYY 5x16', L: 20, S: 16, mat: 'Cu', In: 20 } })], [['ADP', '1', 5000], ['TP-1', '1', 2000]]);
+  const R = runDimension({ sizeDevice: true });
+  for (const k of ['TP-1/1', 'ADP/→TP-1']) { assert.equal(satir(R, k).In, 40); assert.equal(satir(R, k).criteria.c1.status, 'ok', k); }
+  applyDimension(H.project(), R);
+  const [, tp] = H.project().list;
+  assert.equal(+tp.circuits[0].In, 40); assert.equal(+tp.feeder.In, 40);
+  assert.ok(!computeProject(H.project().list).get('TP-1').rows[0].warnIn);
+});
+
+test('cihazı da boyutlandır: kilitli satırda ve DENETLE\'de girilen In ile yargılanır', () => {
+  const H = ac([pano('TP-1', [devre('1', { In: 16, sizeLock: true })])], [['TP-1', '1', 2000]]);
+  const r = satir(runDimension({ sizeDevice: true }), 'TP-1/1');
+  assert.equal(r.In, 16); assert.equal(r.criteria.c1.status, 'bad');
+  delete H.project().list[0].circuits[0].sizeLock;
+  H.project().ext = { dimension: { dim: { sizeDevice: true } } };
+  const f = evaluate({ project: H.project(), doc: H.modelDoc }, { packList: [getPack('dimension')] }).findings;
+  assert.ok(f.some((x) => x.code === 'DIM.C1' && x.refs.circuit === '1'));
+});
+
+test('güç farkı varken şalter küçük kalıyorsa kesit o şaltere göre küçültülmez', () => {
+  ac([pano('TP-1', [devre('1', { In: 16 })])], [['TP-1', '1', 2000]]);
+  const r = satir(runDimension({ onlyIncrease: false }), 'TP-1/1');
+  assert.equal(r.criteria.c1.status, 'bad'); assert.equal(r.to.S, 16); assert.equal(r.changed, false);
+});
+
+test('DENETLE ağ hesaplarında pano sonuçları pencerelerdeki gibi büyük güçle; fark yoksa aynı nesne', () => {
+  const list = [pano('TP-1', [devre('1', { P: 2 })])];
+  const c = createContext({ project: { list }, doc: cizim([['TP-1', '1', 20000]]) });
+  assert.equal(c.panels().get('TP-1').Pk, 2); assert.equal(c.netPanels().get('TP-1').Pk, 20);
+  const e = createContext({ project: { list }, doc: cizim([['TP-1', '1', 2000]]) });
+  assert.equal(e.netPanels(), e.panels());
 });
 
 // ---------------------------------------------------------------- HARMONIK adı devreyle eşleşmiyor

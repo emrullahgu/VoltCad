@@ -117,7 +117,7 @@ export function dgCtxFindings(ctx) {
     const M = buildNetModel({ project, graph: G || buildNetGraph(null, project), net: ctx.doc?.net ?? null });
     if (!dgSources(M).length) return ctx._dgF;
     let res = null;
-    try { res = ctx.panels(); } catch { res = null; }
+    try { res = (ctx.netPanels || ctx.panels)(); } catch { res = null; }
     const A = assessDg({ M, settings: P.ext[KEY], lfSettings: P.ext?.loadflow || {}, scSettings: ctx.doc?.sc2 || null, panelRes: res });
     ctx._dgF = dgFindings(A);
   } catch (err) {
