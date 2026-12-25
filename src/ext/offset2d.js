@@ -11,6 +11,7 @@ import { offsetEntities, entityDistance, plineFromEntity, plineSide, OFFSET_TYPE
 import { t, tn } from '../i18n.js';
 import { prompt, matchKeyword } from '../prompt.js';
 import { offsetSettings, gv, sv } from '../cmdvars.js';
+import { curveOf, curveSide } from '../curves.js';
 
 // Ayarlar ve OFFSETDIST / OFFSETGAPTYPE sistem değişkenleri: src/cmdvars.js
 export { offsetSettings };
@@ -160,10 +161,10 @@ export function offsetTool(ed) {
   }
 
   /**
-   * Öteleme sonucu: {ents, d} ya da null. Polyline'da sonuç yalnız tarafa bağlıdır; önizlemede fare her
+   * Öteleme sonucu: {ents, d} ya da null. Polyline, elips ve spline'da sonuç yalnız tarafa bağlıdır; önizlemede fare her
    * kıpırdadığında yeniden hesaplamamak için (kaynak, taraf, mesafe, OFFSETGAPTYPE) anahtarıyla saklanır.
    */
-  let cache = null;
+  let cache = null, curve = null;
   function compute(e, p) {
     // Noktadan geçen + Çoklu: her geçiş noktası ilk seçilen nesneye göre (mesafe ondan ölçülür)
     const base = S.through ? ed.doc.items.get(tt.src)?.e || e : e;
@@ -172,8 +173,11 @@ export function offsetTool(ed) {
     let key = null;
     if (base.type === 'LWPOLYLINE' || base.type === 'POLYLINE2D') {
       key = `${plineSide(plineFromEntity(base), p[0], p[1]).side}|${d}|${S.gapType}`;
-      if (cache && cache.e === base && cache.key === key) return cache.res;
+    } else if (base.type === 'ELLIPSE' || base.type === 'SPLINE') {
+      if (curve?.e !== base) curve = { e: base, C: curveOf(base) };
+      if (curve.C) key = `${curveSide(curve.C, p[0], p[1])}|${d}`;
     }
+    if (key && cache && cache.e === base && cache.key === key) return cache.res;
     const ents = offsetEntities(base, d, p[0], p[1], { gapType: S.gapType });
     const res = ents.length ? { ents, d } : null;
     if (key) cache = { e: base, key, res };

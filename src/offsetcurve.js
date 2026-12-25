@@ -3,7 +3,7 @@
 //
 // Öteleme uzaklığı eğrilik yarıçapını aşınca ham öteleme eğrisi geri döner ve kendini keser; geri dönen kısımda noktaların
 // kaynağa uzaklığı d'den küçüktür. O kısımlar atılır, kalan parçalar kesişme noktalarında birleşir (köşeli tek spline).
-import { nearestParam, offsetCurve } from './curves.js';
+import { samplesOf, offsetCurve } from './curves.js';
 import { beziersOf, splineOf } from './joincurves.js';
 
 /** @returns {object[]} öteleme sonucu (boş: bu uzaklıkta öteleme yok); kaynağın düzleminde kalır (z yitmez) */
@@ -17,18 +17,30 @@ function offsetFlat(e, C, d, sx, sy) {
   if (!raw) return [];
   const Q = raw.fitPoints, n = C.closed ? Q.length : Q.length - 1, o = Q[0];
   // kaba eleme: kaynağın örnek kirişlerine uzaklık (o'ya göre yerel koordinat; büyük koordinatta duyarlık)
-  const N = 400, P = Array.from({ length: N + 1 }, (_, i) => { const p = C.ev(C.t0 + ((C.t1 - C.t0) * i) / N); return [p[0] - o.x, p[1] - o.y]; });
-  let sag = 0;
-  for (let i = 1; i < N; i++) sag = Math.max(sag, Math.hypot(P[i - 1][0] - 2 * P[i][0] + P[i + 1][0], P[i - 1][1] - 2 * P[i][1] + P[i + 1][1]) / 4);
+  const N = samplesOf(C), P = Array.from({ length: N + 1 }, (_, i) => { const p = C.ev(C.t0 + ((C.t1 - C.t0) * i) / N); return [p[0] - o.x, p[1] - o.y]; });
+  const bow = P.map((p, i) => (i && i < N ? Math.hypot(P[i - 1][0] - 2 * p[0] + P[i + 1][0], P[i - 1][1] - 2 * p[1] + P[i + 1][1]) / 4 : 0)), sag = bow.reduce((a, b) => Math.max(a, b), 0);
+  const chord2 = (x, y, i) => { const [a, b] = P[i], dx = P[i + 1][0] - a, dy = P[i + 1][1] - b, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / L)) : 0; return (a + dx * t - x) ** 2 + (b + dy * t - y) ** 2; };
   const far = (q) => {
     const x = q.x - o.x, y = q.y - o.y; let m = Infinity;
-    for (let i = 0; i < N; i++) { const [a, b] = P[i], dx = P[i + 1][0] - a, dy = P[i + 1][1] - b, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / L)) : 0; m = Math.min(m, (a + dx * t - x) ** 2 + (b + dy * t - y) ** 2); }
+    for (let i = 0; i < N; i++) m = Math.min(m, chord2(x, y, i));
     return Math.sqrt(m);
   };
   const bad = Q.map((q) => far(q) < d - sag - 1e-7 * d);
   if (!bad.some(Boolean)) return [raw];
   // kesin denetim: işaretlenen aralıklar kenarlarından büyütülür
-  const cnt = Q.length, ok = (q) => nearestParam(C, q.x, q.y).d >= d * (1 - 1e-6);
+  const cnt = Q.length, lim = d * (1 - 1e-6), dt = (C.t1 - C.t0) / N;
+  /** q kaynağa d'den yakın değil mi: kirişten kesin karar verilemeyen parçalarda eğrinin kendisine bakılır (önizleme her fare hareketinde çalışır) */
+  const ok = (q) => {
+    const x = q.x - o.x, y = q.y - o.y, near = [];
+    for (let i = 0; i < N; i++) { const s = Math.max(bow[i], bow[i + 1]) + 1e-9 * d, m = chord2(x, y, i); if (s < lim && m < (lim - s) ** 2) return false; if (m < (lim + s) ** 2) near.push(i); }
+    const f = (t) => { const p = C.ev(t); return Math.hypot(p[0] - q.x, p[1] - q.y); };
+    for (const i of near) {
+      let a = C.t0 + dt * i, b = a + dt;
+      for (let k = 0; k < 30; k++) { const m1 = a + (b - a) * 0.382, m2 = a + (b - a) * 0.618; if (f(m1) < f(m2)) b = m2; else a = m1; }
+      if (f((a + b) / 2) < lim) return false;
+    }
+    return true;
+  };
   const next = (i, s) => (C.closed ? (i + s + cnt) % cnt : i + s);
   for (const s of [1, -1]) for (let i = 0; i < cnt; i++) { if (!bad[i]) continue; for (let j = next(i, s); Q[j] && !bad[j] && !ok(Q[j]); j = next(j, s)) bad[j] = true; }
   // sınır noktası: ötelenmiş eğri üzerinde geçerliliğin bittiği yer
@@ -39,7 +51,7 @@ function offsetFlat(e, C, d, sx, sy) {
   // düğümlü kapalı eğride parametre dikişte sarılır (ev() uçlarda sıkıştırır: dikişten önceki aralık hiç aranmazdı)
   const wrap = (t) => (C.closed && !C.periodic ? (t < C.t0 ? t + (C.t1 - C.t0) : t > C.t1 ? t - (C.t1 - C.t0) : t) : t);
   const at = (u) => { const t = wrap(u), p = C.ev(t), m = normal(t); return { x: p[0] + m[0] * d * side, y: p[1] + m[1] * d * side, z: 0 }; };
-  const edge = (good, s) => { let a = C.t0 + step * good, b = a + step * s; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; if (ok(at(m))) a = m; else b = m; } return at(a); };
+  const edge = (good, s) => { let a = C.t0 + step * good, b = a + step * s; for (let k = 0; k < 26; k++) { const m = (a + b) / 2; if (ok(at(m))) a = m; else b = m; } return at(a); };
   const runs = [], start = C.closed ? bad.indexOf(true) : 0;
   for (let k = 0; k < cnt; k++) {
     const i = (start + k) % cnt;

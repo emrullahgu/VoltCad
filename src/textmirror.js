@@ -14,7 +14,7 @@ const upright = (a) => { const w = wrap(a); return w > -Math.PI / 2 + 1e-9 && w 
  * @returns {{rot: number, flipU: boolean}} flipU: yazı ekseni yansıyanın tersine döndü (sol ↔ sağ); değilse dikey yön ters döndü
  */
 export function readableMirror(refl, r0) {
-  return upright(refl) === upright(r0) ? { rot: refl, flipU: false } : { rot: refl + Math.PI, flipU: true };
+  return upright(refl) === upright(r0) ? { rot: refl, flipU: false } : { rot: refl > 0 ? refl - Math.PI : refl + Math.PI, flipU: true };
 }
 
 const nonZero = (p) => p && (p.x !== 0 || p.y !== 0);

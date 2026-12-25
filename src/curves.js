@@ -43,7 +43,7 @@ export function nurbsOf(e) {
 function evalNurbs(N, t) {
   const { deg, ctrl, knots, w } = N, n = ctrl.length;
   t = Math.max(knots[deg], Math.min(knots[n], t));
-  let k = deg; while (k < n - 1 && t >= knots[k + 1]) k++;
+  let k = deg, hi = n - 1; while (k < hi) { const m = (k + hi + 1) >> 1; if (t >= knots[m]) k = m; else hi = m - 1; } // düğüm aralığı (ikili arama: çok noktalı eğri)
   const d = [];
   for (let j = 0; j <= deg; j++) { const p = ctrl[k - deg + j], ww = w[k - deg + j]; d.push([p.x * ww, p.y * ww, ww]); }
   for (let r = 1; r <= deg; r++) for (let j = deg; j >= r; j--) {
@@ -104,16 +104,19 @@ export function curveOf(e) {
     if (!N) return null;
     const t0 = N.knots[N.deg], t1 = N.knots[N.ctrl.length];
     const closed = (e.flag & 1) === 1;
+    let spans = 0; for (let i = N.deg; i < N.ctrl.length; i++) if (N.knots[i + 1] > N.knots[i]) spans++;
     return {
-      t0, t1, ev: (t) => evalNurbs(N, t), closed, periodic: false,
+      spans, t0, t1, ev: (t) => evalNurbs(N, t), closed, periodic: false,
       make: (ta, tb) => { const S = subNurbs(N, ta, tb); const out = { ...e, handle: undefined, flag: 8 | ((S.w.some((w) => Math.abs(w - 1) > 1e-12)) ? 4 : 0), degree: S.deg, knots: S.knots, controlPoints: S.ctrl, weights: S.w, fitPoints: [], numberOfFitPoints: 0 }; return out; },
     };
   }
   return null;
 }
 
+/** Eğriyi kaçırmadan taramak için örnek sayısı: çok parçalı spline'da parça başına en az 8 */
+export const samplesOf = (C, min = 400) => Math.max(min, Math.min(8000, 8 * (C.spans || 0)));
 /** Eğri üzerinde (x,y)'ye en yakın parametre */
-export function nearestParam(C, x, y, n = 400) {
+export function nearestParam(C, x, y, n = samplesOf(C)) {
   const at = (i) => C.t0 + ((C.t1 - C.t0) * i) / n, f = (t) => { const p = C.ev(t); return Math.hypot(p[0] - x, p[1] - y); };
   const D = Array.from({ length: n + 1 }, (_, i) => f(at(i)));
   // en iyi üç yerel en küçük altın oranla iyileştirilir: eğrinin kendini kestiği yerde örnek uzaklığı yanlış kolu seçtirebilir
@@ -153,14 +156,23 @@ export function intersectCurveSegs(C, segs, n = 512) {
   return out;
 }
 
+/** (x,y) eğrinin hangi yanında: 1 | -1 */
+export function curveSide(C, x, y) {
+  const h = (C.t1 - C.t0) * 1e-6, { t } = nearestParam(C, x, y), p = C.ev(t);
+  const a = C.ev(C.periodic ? t - h : Math.max(C.t0, t - h)), b = C.ev(C.periodic ? t + h : Math.min(C.t1, t + h));
+  return (y - p[1]) * (b[0] - a[0]) - (x - p[0]) * (b[1] - a[1]) >= 0 ? 1 : -1;
+}
+
 /** Öteleme: d mesafesinde (sx,sy) tarafına, fit noktalı SPLINE */
 export function offsetCurve(e, C, d, sx, sy) {
-  const n = Math.max(48, Math.min(400, Math.round((C.t1 - C.t0) / TAU * 96) || 96));
+  // spline'da parça başına 16 örnek: çok noktalı eğride öteleme uzaklığı bozulmaz
+  let n = Math.max(48, Math.min(400, Math.round((C.t1 - C.t0) / TAU * 96) || 96), Math.min(4000, 16 * (C.spans || 0)));
   const h = (C.t1 - C.t0) * 1e-6;
   const nrm = (t) => { const a = C.ev(C.periodic ? t - h : Math.max(C.t0, t - h)), b = C.ev(C.periodic ? t + h : Math.min(C.t1, t + h)); const tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1; return [-ty / L, tx / L]; };
-  const { t: tn } = nearestParam(C, sx, sy);
-  const p0 = C.ev(tn), n0 = nrm(tn);
-  const side = (sx - p0[0]) * n0[0] + (sy - p0[1]) * n0[1] >= 0 ? 1 : -1;
+  // keskin kıvrım: iki örnek arasında teğet çok dönüyorsa sıklaşır
+  const turn = () => { let m = 1, a = nrm(C.t0); for (let i = 1; i <= n; i++) { const b = nrm(C.t0 + ((C.t1 - C.t0) * i) / n); m = Math.min(m, a[0] * b[0] + a[1] * b[1]); a = b; } return m; };
+  for (let k = 0; k < 2 && n <= 4000 && turn() < Math.cos(0.2); k++) n *= 2;
+  const side = curveSide(C, sx, sy);
   const fp = [];
   const cnt = C.closed ? n : n + 1;
   for (let i = 0; i < cnt; i++) { const t = C.t0 + ((C.t1 - C.t0) * i) / n, p = C.ev(t), q = nrm(t); fp.push({ x: p[0] + q[0] * d * side, y: p[1] + q[1] * d * side, z: 0 }); }
