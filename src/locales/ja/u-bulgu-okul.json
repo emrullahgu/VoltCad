@@ -1,0 +1,15 @@
+{
+  "DİKKAT: {note}. Kablo, şalt ve pano miktarları cetveldeki eski değerlerdir.": "警告: {note}。ケーブル、開閉器、盤の数量はリストの古い値です。",
+  "Plandaki pano sembolleri ayrıca sayılmadı: {n} adet. Bu panolar \"Dağıtım panosu\" satırındadır.": "平面図の盤シンボルは別に数えていません: {n} 個。これらの盤は「分電盤」の行に含まれています。",
+  "SAHNE çalışmasının armatürleri değişti; bölge eski armatür gücüyle ({P} W) hesaplandı: SAHNEHESAP çalıştırıp LENI penceresinde \"{button}\" düğmesine basın": "SAHNEスタディの照明器具が変更されました。ゾーンは古い器具電力 ({P} W) で計算されています。SAHNEHESAP を実行し、LENI ウィンドウで「{button}」を押してください",
+  "Keşif {yeni}, onaylı hak edişler {eski} biriminde: tutarlar birbirine karışır. MALIYET para birimini {eski} yapın ya da dönemlerin onayını kaldırın.": "見積は {yeni}、承認済みの出来高は {eski} です。金額が混在します。MALIYET の通貨を {eski} にするか、期間の承認を解除してください。",
+  "{n} eklemede dolu öznitelik kalktı: yeni blokta aynı etiket yok (geri almak için U)": {
+    "other": "{n} 個のブロック参照で値のある属性が削除されました: 新しいブロックに同じタグがありません (U で元に戻す)"
+  },
+  "ARMYERLES: odada {n} başka armatür duruyor; metraj ve devre gücü ikisini de sayar. Eskileri gerekmiyorsa silin.": {
+    "other": "ARMYERLES: 部屋に他の照明器具が {n} 台残っています。数量集計と回路電力は両方を数えます。不要なら古い器具を削除してください。"
+  },
+  "ARMYERLES: kaldırılan {n} armatür devreye atanmıştı; yenilerini AUTODEVRE ile atayın ve pano cetvelini çizimden güncelleyin.": {
+    "other": "ARMYERLES: 削除した照明器具のうち {n} 台は回路に割り当てられていました。新しい器具を AUTODEVRE で割り当て、盤のリストを図面から更新してください。"
+  }
+}

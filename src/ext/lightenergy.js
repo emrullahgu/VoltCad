@@ -16,7 +16,7 @@ import {
   normDriver, driverKey, parseDriversJson, normInrushCfg, parsePulseTable, maxDriversPerMcb, circuitInrush, circuitLoads,
   electricalFindings, lpdFindings, fmtTr,
 } from '../light/energy.js';
-import { stateOf as sceneState, lumKind } from './scenes.js';
+import { stateOf as sceneState, lumKind, recheckAll } from './scenes.js';
 import { controlGroupOf, sanitizeLgrp } from '../light/scenes.js';
 import { typesFromLibrary } from '../light/phfile.js';
 import { resolveInstances, lampSetFlux } from '../light/illum.js';
@@ -243,10 +243,22 @@ function resolveZone(z, doc) {
   const sched = z.schedule.map((e) => ({ scene: (s.scenes || []).find((x) => x.id === e.scene || x.name === e.scene), h: e.h })).filter((e) => e.scene);
   return { ...z, schedule: sched, missingScenes };
 }
+/** SAHNE'den alınan bölgenin grup güçleri çizimdeki armatürlerle aynı mı (elle değiştirilen Pn'ye bakılmaz); farklıysa uyarı metni */
+function studyDrift(z, fresh, doc) {
+  const s = z.study && (sceneState(doc).studies || []).find((x) => x.id === z.study), f = fresh.get(z.study);
+  if (!s || !f) return '';
+  const key = (g) => JSON.stringify((g || []).map((x) => [x.id, x.n, x.P == null ? null : +(+x.P).toFixed(3), x.unknown || 0]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
+  if (!s.stale?.counts?.added && key(z.groups) === key(f.groups)) return '';
+  return t('SAHNE çalışmasının armatürleri değişti; bölge eski armatür gücüyle ({P} W) hesaplandı: SAHNEHESAP çalıştırıp LENI penceresinde "{button}" düğmesine basın', { P: fmtTr((z.groups || []).reduce((q, g) => q + (+g.P || 0), 0), 0), button: t('SAHNE çalışmalarından bölge üret') });
+}
 /** Projedeki bölgelerin LENI sonucu */
 export function computeLeni(doc = mdoc(), S = store()) {
   const zones = S.zones.map((z) => resolveZone(z, doc));
   const r = leni(zones, { table: table(S) });
+  const hasStudy = doc && S.zones.some((z) => z.study);
+  if (hasStudy) recheckAll(doc);
+  const fresh = new Map(hasStudy ? zonesFromStudies(doc).map((z) => [z.study, z]) : []);
+  S.zones.forEach((z, i) => { const w = studyDrift(z, fresh, doc); if (w && r.zones[i]) { r.zones[i].issues.push(w); r.issues.push(`${z.name}: ${w}`); } });
   zones.forEach((z, i) => { if (z._issue) { r.zones[i].issues.push(z._issue); r.issues.push(`${z.name}: ${z._issue}`); } });
   return r;
 }

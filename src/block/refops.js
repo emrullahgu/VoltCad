@@ -32,12 +32,15 @@ export function rebindInsert(blocks, e, to) {
   if (at.length) n.attribs = at;
   return n;
 }
+/** Yeni blokta karşılığı olmayan (kalkacak) dolu öznitelik sayısı */
+const lostVals = (e, n) => (e.attribs || []).filter((a) => isAtt(a) && attVal(a).trim() && !(n.attribs || []).some((x) => U(x.tag) === U(a.tag))).length;
 /**
  * from bloğunun eklemelerini to ile değiştirme planı (belge değişmez).
  * @param {object} model
  * @param {{doc?: object, ids?: any[]}} [o]  ids: yalnız doc'taki bu eklemeler (blok tanımlarının içine dokunulmaz); yoksa model, bütün
  *   paftalar ve öteki blokların içi
- * @returns {{error?: string, per?: Map, blockChanges?: object[], n?: number, locked?: number, dyn?: number}}  dyn: atlanan dinamik blok örneği (*U…)
+ * @returns {{error?: string, per?: Map, blockChanges?: object[], n?: number, locked?: number, dyn?: number}}  dyn: atlanan dinamik blok örneği (*U…);
+ *   lost: öznitelik değeri yeni blokta karşılığı olmadığından kaybolan ekleme sayısı
  */
 export function planReplace(model, from, to, o = {}) {
   const a = findBlockName(model, from), b = findBlockName(model, to), blocks = model.blocks;
@@ -46,24 +49,26 @@ export function planReplace(model, from, to, o = {}) {
   if (a === b) return { error: t('İki blok aynı: {name}', { name: a }) };
   const hit = (e) => e?.type === 'INSERT' && e.name === a, per = new Map(), blockChanges = [];
   const dynHit = (e) => e?.type === 'INSERT' && String(e.name)[0] === '*' && effectiveBlockName(model, e.name) === a;
+  let lost = 0;
+  const bind = (e) => { const r = rebindInsert(blocks, e, b); if (lostVals(e, r)) lost++; return r; };
   let n = 0, locked = 0, dyn = 0; // kilitli katmandaki ekleme ve parametresi değişmiş dinamik örnek değişmez, sayıları bildirilir
   if (o.ids) {
-    const ch = o.ids.filter((id) => hit(o.doc.items.get(id)?.e)).map((id) => { const e = o.doc.items.get(id).e; return { id, before: clone(e), after: rebindInsert(blocks, e, b) }; });
+    const ch = o.ids.filter((id) => hit(o.doc.items.get(id)?.e)).map((id) => { const e = o.doc.items.get(id).e; return { id, before: clone(e), after: bind(e) }; });
     if (ch.length) per.set(o.doc, ch);
-    return { per, blockChanges, n: ch.length };
+    return { per, blockChanges, n: ch.length, lost };
   }
   for (const d of spacesWith(model, (e) => hit(e) || dynHit(e))) {
     const ch = [];
-    for (const [id, it] of d.items) if (dynHit(it.e)) dyn++; else if (hit(it.e)) { if (d.isLocked?.(it)) locked++; else ch.push({ id, before: clone(it.e), after: rebindInsert(blocks, it.e, b) }); }
+    for (const [id, it] of d.items) if (dynHit(it.e)) dyn++; else if (hit(it.e)) { if (d.isLocked?.(it)) locked++; else ch.push({ id, before: clone(it.e), after: bind(it.e) }); }
     if (ch.length) { per.set(d, ch); n += ch.length; }
   }
   for (const [name, blk] of blocks) {
     if (name[0] !== '*') for (const e of blk?.entities || []) if (dynHit(e)) dyn++;
     if (!(blk?.entities || []).some(hit)) continue;
     if (blockContains(blocks, b, name)) continue; // to bloğu bu tanımı içeriyor (ya da kendisi): değiştirilse kendini içerirdi
-    blockChanges.push({ name, before: blk, after: { ...blk, entities: blk.entities.map((e) => { if (!hit(e)) return e; n++; return rebindInsert(blocks, e, b); }) } });
+    blockChanges.push({ name, before: blk, after: { ...blk, entities: blk.entities.map((e) => { if (!hit(e)) return e; n++; return bind(e); }) } });
   }
-  return { per, blockChanges, n, locked, dyn };
+  return { per, blockChanges, n, locked, dyn, lost };
 }
 
 // ---------------------------------------------------------------- -ATTEDIT / GATTE

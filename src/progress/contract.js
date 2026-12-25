@@ -133,6 +133,16 @@ export function freezeContract(cost, o = {}) {
   return { contract: c, skipped };
 }
 
+/** Kalemin dönemlerdeki ölçümlerini yeni poz birimine çevirir (tutarlar ve onaylı tutarlar değişmez) */
+function convertMeasures(periods, id, k) {
+  for (const p of periods) {
+    if (p.cum?.[id] != null) p.cum[id] = round(p.cum[id] * k, 6);
+    for (const L of p.lines || []) if (L.itemId === id) { L.value = round((+L.value || 0) * k, 6); if (L.expr) L.expr = `(${L.expr})*${String(k).replace('.', ',')}`; }
+    const s = p.snap?.items?.[id];
+    if (s) { s.cum = round(s.cum * k, 3); s.prev = round(s.prev * k, 3); }
+  }
+}
+
 /**
  * Yeniden dondurma: yeni keşifteki kalemler eskileriyle anahtar (yoksa poz) üzerinden eşlenir ve ESKİ kimlikleri alır;
  * böylece dönemlerdeki ölçümler kaybolmaz. Elle eklenen kalemler korunur. Yeni keşifte olmayan, ölçümü bulunan eski
@@ -140,22 +150,36 @@ export function freezeContract(cost, o = {}) {
  * @param {object} oldC eski sözleşme
  * @param {object} newC freezeContract().contract
  * @param {Set<string>} measured ölçüm kaydı olan kalem kimlikleri
+ * @param {object[]} periods dönemler: poz birimi değişen kalemin (m → 100 m) ölçümleri yeni birime YERİNDE çevrilir
  */
-export function mergeContract(oldC, newC, measured = new Set()) {
+export function mergeContract(oldC, newC, measured = new Set(), periods = []) {
   const out = normalizeContract({ ...newC, items: [] });
-  const used = new Set();
-  const byKey = new Map(), byPoz = new Map();
-  for (const it of oldC?.items || []) { if (it.key && !byKey.has(it.key)) byKey.set(it.key, it); if (it.poz && !byPoz.has(pozKey(it.poz))) byPoz.set(pozKey(it.poz), it); }
+  const used = new Set(), prevOf = new Map(), olds = oldC?.items || [];
+  // ölçümün anlamı poz birimindedir: birimi değişen kalem ancak ölçümü çevrilebiliyorsa eski kimliği alır
+  const link = (n, o) => {
+    const u = unitFactor(o.unit, n.unit);
+    if (!u.ok) return;
+    prevOf.set(n, o); used.add(o.id);
+    if (u.factor !== 1) convertMeasures(periods, o.id, u.factor);
+  };
+  // önce bütün anahtarlar, sonra poz: aynı pozlu başka bir kalem anahtarı duran kalemin ölçümlerini almasın.
+  // Elle eklenen kalem yalnız anahtarıyla eşlenir (poz ortaksa ikisi de sözleşmede kalır).
+  for (const it of newC.items || []) { const o = it.key && olds.find((x) => x.key === it.key && !used.has(x.id)); if (o) link(it, o); }
+  const keys = new Set((newC.items || []).map((x) => x.key));
   for (const it of newC.items || []) {
-    const prev = (it.key && byKey.get(it.key)) || (it.poz && byPoz.get(pozKey(it.poz))) || null;
-    const n = normalizeItem({ ...it });
-    if (prev && !used.has(prev.id)) { n.id = prev.id; used.add(prev.id); }
+    if (prevOf.has(it) || !it.poz) continue;
+    const o = olds.find((x) => !used.has(x.id) && x.src !== 'manual' && !(x.key && keys.has(x.key)) && x.poz && pozKey(x.poz) === pozKey(it.poz));
+    if (o) link(it, o);
+  }
+  for (const it of newC.items || []) {
+    const n = normalizeItem({ ...it }), o = prevOf.get(it);
+    if (o) n.id = o.id;
     out.items.push(n);
   }
   for (const it of oldC?.items || []) {
     if (used.has(it.id)) continue;
     if (it.src === 'manual') out.items.push(normalizeItem(it));
-    else if (measured.has(it.id)) out.items.push(normalizeItem({ ...it, qty: 0, note: t('{note}yeni keşifte yok', { note: it.note ? it.note + '; ' : '' }) }));
+    else if (measured.has(it.id)) out.items.push(normalizeItem({ ...it, ...(keys.has(it.key) ? { key: '' } : {}), qty: 0, note: t('{note}yeni keşifte yok', { note: it.note ? it.note + '; ' : '' }) }));
   }
   out.items.forEach((it, i) => { it.no = String(i + 1); });
   return out;

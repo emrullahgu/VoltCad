@@ -11,7 +11,7 @@ import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
 import { collectInstances, blockLabel, insertCount } from './count.js';
 import { diagramClassifier } from './diagsym.js';
-import { normCable, parallelCount, lineName, diagramNotes } from './boq.js';
+import { normCable, parallelCount, lineName, diagramNotes, lineNotes, driftNotes, panelSymbols } from './boq.js';
 import { isMccbRow } from './selectivity.js';
 
 export const deviceName = (curve, In, three, row) => (isMccbRow({ ...row, InUsed: In }) ? `Kompakt şalter (MCCB) ${In} A ${three ? '3P' : '1P'}` : `Otomatik sigorta (MCB) ${curve}${In ?? '?'} A ${three ? '3P' : '1P'}`);
@@ -123,13 +123,14 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     if (mainRcdLabel(pn)) add('Şalt', `Kaçak akım rölesi (KAK) ${+pn.mainRcd} mA ${pn.mainRcdType || 'A'} tipi 4P (pano girişi)`, 'adet', 1, pn.name);
     add('Pano', 'Dağıtım panosu', 'adet', 1, pn.name);
   }
+  notes.push(...driftNotes(list, doc, t), ...lineNotes(list, t)); notesOut.push(...driftNotes(list, doc), ...lineNotes(list));
   if (doc) {
     // semboller / bloklar — sayım modeli (src/count.js): MINSERT sütun×satır, isteğe bağlı iç içe bloklar, PANO özniteliği
     const names = new Set(list.map((p) => p.name));
     const dyn = new Map(DYNAMIC_SYMBOLS.map((d) => [d.name, d]));
     let inst = [];
-    const kindOf = diagramClassifier(doc, list), diag = { n: 0, unsure: 0 };
-    const skip = (e, box) => { const k = kindOf(e, box); if (k === 'diagram') diag.n += insertCount(e); else if (k && list.length) diag.unsure += insertCount(e); return k === 'diagram'; };
+    const kindOf = diagramClassifier(doc, list), diag = { n: 0, unsure: 0, panel: 0 }, isPanel = panelSymbols(list);
+    const skip = (e, box) => { if (isPanel(e)) { diag.panel++; return true; } const k = kindOf(e, box); if (k === 'diagram') diag.n += insertCount(e); else if (k && list.length) diag.unsure += insertCount(e); return k === 'diagram'; };
     try { inst = collectInstances(doc, { nested: !!o.nested, states: true, attrs: ['PANO'], duplicates: false, exploded: false, skip }).instances; } catch (err) { issues.push(t('Blok sayımı yapılamadı: {msg}', { msg: err.message })); }
     for (const x of inst) {
       const d = dyn.get(x.name);

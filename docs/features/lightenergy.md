@@ -95,7 +95,7 @@ Bölgeye sahne programı ("Sahne adı=saat; …") girilirse LENI basit yöntem y
 - W_L = FC · Σ_s h_s · Σ_g P_g · p(k_s,g) / 1000
 - p(k) = p0 + (1 − p0)·k (k > 0), p(0) = 0
 
-k_s,g, sahnedeki grup karartma düzeyidir (`levelOf`, ışık akısı oranı). p0, sürücünün akıdan bağımsız güç payıdır. Varsayılan 0,1 bir proje kabulüdür; ürün verisinden girilmelidir. Kapalı saatler parazitik bekleme süresine girer: ty − Σh. Programlı bölgede FO ve FD uygulanmaz, çünkü program doluluğu ve gün ışığını zaten temsil eder. Bağlı SAHNE çalışması silinirse basit yönteme düşülür ve uyarı verilir.
+k_s,g, sahnedeki grup karartma düzeyidir (`levelOf`, ışık akısı oranı). p0, sürücünün akıdan bağımsız güç payıdır. Varsayılan 0,1 bir proje kabulüdür; ürün verisinden girilmelidir. Kapalı saatler parazitik bekleme süresine girer: ty − Σh. Programlı bölgede FO ve FD uygulanmaz, çünkü program doluluğu ve gün ışığını zaten temsil eder. Bağlı SAHNE çalışması silinirse basit yönteme düşülür ve uyarı verilir. Çalışmanın armatürleri bölge kaydından sonra değişmişse sonuç ve rapor, eski güçle hesaplandığını uyarı olarak yazar.
 
 ### Elektrik bağı: devre bağlı yükü
 

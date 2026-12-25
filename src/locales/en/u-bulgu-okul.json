@@ -1,0 +1,18 @@
+{
+  "DİKKAT: {note}. Kablo, şalt ve pano miktarları cetveldeki eski değerlerdir.": "WARNING: {note}. Cable, switchgear and panel quantities are the old values from the schedule.",
+  "Plandaki pano sembolleri ayrıca sayılmadı: {n} adet. Bu panolar \"Dağıtım panosu\" satırındadır.": "Panel symbols on the plan were not counted separately: {n}. These panels are in the \"Distribution board\" row.",
+  "SAHNE çalışmasının armatürleri değişti; bölge eski armatür gücüyle ({P} W) hesaplandı: SAHNEHESAP çalıştırıp LENI penceresinde \"{button}\" düğmesine basın": "The luminaires of the SAHNE study have changed; the zone was calculated with the old luminaire power ({P} W): run SAHNEHESAP, then press \"{button}\" in the LENI window",
+  "Keşif {yeni}, onaylı hak edişler {eski} biriminde: tutarlar birbirine karışır. MALIYET para birimini {eski} yapın ya da dönemlerin onayını kaldırın.": "The estimate is in {yeni} but the approved progress payments are in {eski}: the amounts would be mixed. Set the MALIYET currency to {eski} or remove the approval of the periods.",
+  "{n} eklemede dolu öznitelik kalktı: yeni blokta aynı etiket yok (geri almak için U)": {
+    "one": "{n} insert lost a filled attribute: the new block has no such tag (U to undo)",
+    "other": "{n} inserts lost filled attributes: the new block has no such tag (U to undo)"
+  },
+  "ARMYERLES: odada {n} başka armatür duruyor; metraj ve devre gücü ikisini de sayar. Eskileri gerekmiyorsa silin.": {
+    "one": "ARMYERLES: {n} other luminaire remains in the room; the take-off and the circuit power count both. Delete the old one if it is not needed.",
+    "other": "ARMYERLES: {n} other luminaires remain in the room; the take-off and the circuit power count both. Delete the old ones if they are not needed."
+  },
+  "ARMYERLES: kaldırılan {n} armatür devreye atanmıştı; yenilerini AUTODEVRE ile atayın ve pano cetvelini çizimden güncelleyin.": {
+    "one": "ARMYERLES: {n} removed luminaire was assigned to a circuit; assign the new ones with AUTODEVRE and update the panel schedule from the drawing.",
+    "other": "ARMYERLES: {n} removed luminaires were assigned to circuits; assign the new ones with AUTODEVRE and update the panel schedule from the drawing."
+  }
+}

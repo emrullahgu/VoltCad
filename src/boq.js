@@ -12,6 +12,9 @@ import { srcOut } from './i18nout.js';
 import { round } from './report-round.js';
 import { textUnits } from './pdftext.js';
 import { diagramClassifier } from './diagsym.js';
+import { scheduleDrift, driftNote } from './autocircuit.js';
+import { unitToMeter } from './calc.js';
+import { getAttr } from './electrical.js';
 
 /** Dinamik sembollerin metraj adları (ad — durum): adlar Türkçe saklanır, belgeye bu anahtarlarla çevrilir (srcOut) */
 export const DYN_ITEMS = [
@@ -33,11 +36,42 @@ function perCable(c) {
 }
 const normCable = (s) => String(s || '').trim().replace(/\s+/g, ' ').replace(/[xX×]/g, 'x').replace(/(\d)\.(\d)/g, '$1,$2') || '(tanımsız)';
 
-/** Şema sembolü notları (METRAJ ve MALIYET ortak). T: tOut / t; {n, unsure}: sayılmayan ve emin olunamayan adet */
-export const diagramNotes = ({ n, unsure }, T = tOut) => [
+/** Şema sembolü notları (METRAJ ve MALIYET ortak). T: tOut / t; {n, unsure, panel}: sayılmayan, emin olunamayan ve cetveldeki panoya ait adet */
+export const diagramNotes = ({ n, unsure, panel = 0 }, T = tOut) => [
   ...(n ? [T(N_('Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet. Bu cihazlar pano cetvelinden sayılır.'), { n })] : []),
   ...(unsure ? [T(N_('DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.'), { n: unsure })] : []),
+  ...(panel ? [T(N_('Plandaki pano sembolleri ayrıca sayılmadı: {n} adet. Bu panolar "Dağıtım panosu" satırındadır.'), { n: panel })] : []),
 ];
+
+const PANEL_SYMS = new Set(['VC_TALI_PANO', 'VC_ANA_PANO']);
+/** Plandaki pano sembolü cetveldeki panonun kendisi mi (PANO adı listede)? Pano "Dağıtım panosu" satırında sayılır; aynı adın ikinci sembolü ayrıca sayılır */
+export function panelSymbols(list) {
+  const left = new Set(list.map((p) => String(p.name)));
+  return (e) => PANEL_SYMS.has(e?.name) && insertCount(e) === 1 && left.delete(getAttr(e, 'PANO') ?? '');
+}
+
+/** Çizimden aktarılmamış değişiklik (silinen / başka panoya geçen devre, değişen boy): kablo ve şalt adetleri cetvelden geldiği için eskidir */
+export function driftNotes(list, doc, T = tOut) {
+  const d = doc && list.length ? scheduleDrift(doc, list, { unitM: unitToMeter(doc.units ?? 4) }) : [];
+  return d.length ? [T(N_('DİKKAT: {note}. Kablo, şalt ve pano miktarları cetveldeki eski değerlerdir.'), { note: driftNote(d, T) })] : [];
+}
+
+/** Eksik sayılan ya da adı kesitiyle uyuşmayan hatlar (METRAJ ve MALIYET ortak); T: çıktı tOut, ekran t */
+export function lineNotes(list, T = tOut) {
+  const diff = [], noLen = [];
+  for (const pn of list) {
+    for (const c of pn.circuits || []) {
+      if (!c.busway && cableConflicts(c).length) diff.push(`${pn.name}/${c.no}`);
+      if (+c.P > 0 && !(+c.L > 0)) noLen.push(`${pn.name}/${c.no}`);
+    }
+    if (pn.feeder && !pn.feeder.busway && cableConflicts(pn.feeder).length) diff.push(T(N_('{no} beslemesi'), { no: pn.name }));
+    if (lineName(pn.feeder) && !(+pn.feeder.L > 0)) noLen.push(T(N_('{no} beslemesi'), { no: pn.name }));
+  }
+  return [
+    ...(diff.length ? [T(N_('DİKKAT: kablo adı hesap kesitiyle uyuşmayan hatlar: {list}. Metraj addaki kabloyu sayar.'), { list: diff.join(', ') })] : []),
+    ...(noLen.length ? [T(N_('DİKKAT: boyu girilmemiş hatlar metraja girmedi: {list}.'), { list: noLen.join(', ') })] : []),
+  ];
+}
 
 /**
  * @param {object[]} list pano listesi
@@ -73,7 +107,7 @@ export function projectBoq(list, doc = null, src = null) {
   for (const [k, v] of [...rcd].sort(sortTr)) rows.push({ grp: tOut('Şalt'), item: k, qty: v, unit: tOut('adet') });
   if (list.length) rows.push({ grp: tOut('Pano'), item: tOut('Dağıtım panosu'), qty: list.length, unit: tOut('adet'), note: list.map((p) => p.name).join(', ') });
   // eklenti metraj bölümleri (registerBoqSection); kendi saydıkları bloklar genel sembol sayımına girmez
-  const skip = new Set(), extNotes = [], diag = { n: 0, unsure: 0 };
+  const skip = new Set(), extNotes = [], diag = { n: 0, unsure: 0, panel: 0 }, isPanel = panelSymbols(list);
   if (doc) for (const fn of EXT.boqSections || []) { try { const r = fn(doc); if (!r) continue; rows.push(...(r.rows || [])); extNotes.push(...(r.notes || [])); for (const n of r.skipBlocks || []) skip.add(n); } catch { /* eklenti hatası metrajı engellemez */ } }
   if (doc) {
     const lbl = new Map([...SYMBOLS, ...DYNAMIC_SYMBOLS].map((s) => [s.name, srcOut(s.label)]));
@@ -83,6 +117,7 @@ export function projectBoq(list, doc = null, src = null) {
       if (!e || e.type !== 'INSERT') continue;
       const bn = effectiveBlockName(doc, e.name); // Ü2.10a: dinamik blok örneği kaynak adıyla
       if (bn.startsWith('*') || skip.has(bn)) continue;
+      if (isPanel(e)) { diag.panel++; continue; }
       const n = insertCount(e); // MINSERT: sütun × satır (count.js ortak kuralı)
       const dk = kindOf(e);
       if (dk === 'diagram') { diag.n += n; continue; }
@@ -93,17 +128,8 @@ export function projectBoq(list, doc = null, src = null) {
     }
     for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: tOut('Semboller / bloklar'), item: k, qty: v, unit: tOut('adet') });
   }
-  const diff = [], noLen = [];
-  for (const pn of list) {
-    for (const c of pn.circuits) {
-      if (!c.busway && cableConflicts(c).length) diff.push(`${pn.name}/${c.no}`);
-      if (+c.P > 0 && !(+c.L > 0)) noLen.push(`${pn.name}/${c.no}`);
-    }
-    if (pn.feeder && !pn.feeder.busway && cableConflicts(pn.feeder).length) diff.push(tOut('{no} beslemesi', { no: pn.name }));
-  }
   const notes = [
-    ...(diff.length ? [tOut('DİKKAT: kablo adı hesap kesitiyle uyuşmayan hatlar: {list}. Metraj addaki kabloyu sayar.', { list: diff.join(', ') })] : []),
-    ...(noLen.length ? [tOut('DİKKAT: boyu girilmemiş hatlar metraja girmedi: {list}.', { list: noLen.join(', ') })] : []),
+    ...driftNotes(list, doc), ...lineNotes(list),
     tOut('Kablo boyları pano cetvelindeki L değerlerinden (güzergâhtan alınmışsa güzergâh payı dahil; paralel kablolu hatlarda n·L) toplanmıştır; pano içi bağlantı payı eklenmemiştir.'),
     tOut('Her işaretli devre için ayrı KAK kabul edilmiştir (1F: 2P, 3F: 4P); anma kaçak akımı ve tipi (AC/A/F/B) cetveldeki değerdir. Ana şalter tipi (MCB/MCCB/yük ayırıcı) projede ayrıca belirtilmelidir.'),
     ...diagramNotes(diag),

@@ -22,6 +22,7 @@ import * as EMX from './emergency.js';
 import { reportContext, state as reportsState } from './reports.js';
 import { typesFromLibrary } from '../light/phfile.js';
 import { buildRoom, cleanRingInfo, walls, ringCentroid } from '../light/room.js';
+import { getAttr, symbolInfo } from '../electrical.js';
 import { textSpot, textBox } from '../light/textspot.js';
 import { autoLayout, sampleGeneralType, layoutSummary, AUTO_DEFAULTS, SAMPLE_LABEL } from '../light/autolayout.js';
 import { placeEmergency, placementSummary, project, routeFrame, REASONS } from '../light/emerg-auto.js';
@@ -228,10 +229,16 @@ export function cmdLayout(ed, ids, o = {}) {
       return { id, e, room, res, a: al.a, world: res.points.map(al.back) };
     } catch (err) { return { id, e, room, err: err.message }; }
   });
-  let placed = 0, removed = 0;
+  let placed = 0, removed = 0, others = 0, unwired = 0; // others: odada kalan başka armatürler; unwired: devre ataması silinen eski armatürler
   if (o.place) {
     const changes = [];
     const ok = rows.filter((r) => r.res);
+    for (const [, e] of modelEnts(doc)) {
+      if (e.type !== 'INSERT' || e.name === 'VC_ACIL_AYD' || symbolInfo(e.name)?.cat !== 'aydinlatma' || e[FLAG] === 'e') continue;
+      const [x, y] = insXY(e);
+      if (!ok.some((r) => insideRingFlat(x * toM, y * toM, r.room.ring))) continue;
+      if (!P.replace || e[FLAG] !== 'g') others += Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1); else if (getAttr(e, 'PANO') && getAttr(e, 'DEVRE')) unwired++;
+    }
     if (P.replace) {
       for (const [id, e] of modelEnts(doc)) {
         if (e[FLAG] !== 'g' || e.type !== 'INSERT') continue;
@@ -261,7 +268,7 @@ export function cmdLayout(ed, ids, o = {}) {
     if (changes.length) doc.commit(t('Otomatik armatür yerleşimi ({placed})', { placed }), changes);
   }
   st.last.layout = { at: new Date().toISOString(), rows: rows.map((r) => ({ name: r.room.name, err: r.err || '', summary: r.res ? layoutSummary(r.res, fmt) : '', res: r.res ? { ...r.res, points: undefined } : null })) };
-  return { rows, placed, removed, type };
+  return { rows, placed, removed, others, unwired, type };
 }
 function insideRingFlat(x, y, r) {
   let c = false;
@@ -521,6 +528,8 @@ async function layoutDialog(ed, ids) {
       try {
         const r = cmdLayout(ed, ids, { place: true });
         say(ed, tn('ARMYERLES: {n} armatür yerleştirildi{removed} — {rooms}', r.placed, { removed: r.removed ? tn(', {n} eski otomatik armatür kaldırıldı', r.removed) : '', rooms: r.rows.filter((x) => x.res).map((x) => `${x.room.name}: Em ${fmt(x.res.verify.Em, 0)} lx, U0 ${fmt(x.res.verify.U0)}`).join(' | ') }));
+        if (r.others) H.toast?.(tn('ARMYERLES: odada {n} başka armatür duruyor; metraj ve devre gücü ikisini de sayar. Eskileri gerekmiyorsa silin.', r.others), true);
+        if (r.unwired) H.toast?.(tn('ARMYERLES: kaldırılan {n} armatür devreye atanmıştı; yenilerini AUTODEVRE ile atayın ve pano cetvelini çizimden güncelleyin.', r.unwired), true);
         H.renderLayers?.();
         resolve(r); close();
       } catch (err) { out.replaceChildren(h('div', { class: 'bad' }, err.message)); }

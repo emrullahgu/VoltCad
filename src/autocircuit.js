@@ -547,7 +547,7 @@ export function driftLines(drift, T = t, { brief = false } = {}) {
 /** Listenin başlığı: genel sonucun yerine yazılır */
 export const driftHead = (T = t) => T(N_('Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. PANO penceresinde bu panoları açıp "{button}" düğmesine basın:'), { button: T(N_('Çizimden güncelle')) });
 /** Tek satırlık not (CSV ve çizilen cetvel; çıktı dili); fark yoksa '' */
-export const driftNote = (drift) => (drift.length ? tOut('cetvel çizimle uyumlu değil ({list}); PANO penceresinde "{button}" düğmesine basın', { list: driftLines(drift, tOut, { brief: true }).join('; '), button: tOut('Çizimden güncelle') }) : '');
+export const driftNote = (drift, T = tOut) => (drift.length ? T(N_('cetvel çizimle uyumlu değil ({list}); PANO penceresinde "{button}" düğmesine basın'), { list: driftLines(drift, T, { brief: true }).join('; '), button: T(N_('Çizimden güncelle')) }) : '');
 
 /**
  * Tesisat denetimi.
