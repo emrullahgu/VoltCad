@@ -19,6 +19,7 @@ import { blockDeps } from './core.js';
 import { purgeScan } from '../hygiene.js';
 import { dimStyleNames } from './purge.js';
 import { stylesOf } from '../table/transfer.js';
+import { cellTextStyles } from '../table/names.js';
 import { newUid } from '../uid.js';
 import { registry } from '../ext-api.js';
 import { annoExt, rescaleK, unitRatio } from '../anno/transfer.js'; // ek açıklama ölçekleri
@@ -109,8 +110,11 @@ export function wblockNative(doc, o) {
     const tx = e.text && typeof e.text === 'object' ? e.text : e;
     if (TEXTY.has(e.type) && tx.styleName) styleNames.add(U(tx.styleName));
     for (const a of e.attribs || []) visit(a);
+    if (e._tbl) for (const s of cellTextStyles(e)) styleNames.add(U(s));
   };
   for (const e of all) visit(e);
+  const tbl = stylesOf(doc, all), names = Object.keys(tbl); // r5/tablo
+  for (const S of Object.values(tbl)) for (const k of ['title', 'header', 'data']) if (S?.[k]?.st) styleNames.add(U(S[k].st)); // boş başlık hücresinin stili de gider (pano gibi)
   const layers = [];
   for (const n of layerNames) {
     const L = doc.layers.get(n);
@@ -128,7 +132,6 @@ export function wblockNative(doc, o) {
     format: 'voltcad', version: VCAD_VERSION, units, ltscale: doc.ltscale || 1, header: { INSUNITS: units, ...Object.fromEntries(UNIT_VARS.filter((k) => doc.header?.[k] != null).map((k) => [k, doc.header[k]])) }, layers, ltypes, textStyles, psltscale: doc.psltscale === 0 ? 0 : 1,
     blocks, entities: ents, constraints: [], idMap: [], layouts: [], app: 'VoltCAD', saved: new Date().toISOString(), ...(ext ? { docExt: ext } : {}),
   };
-  const tbl = stylesOf(doc, all), names = Object.keys(tbl); // r5/tablo
   if (names.length) native.docExt = { tablestyles: { cur: names[0], tbl } };
   return { native, stats: { entities: ents.length, blocks: blocks.length, layers: layers.length, layouts: 0 } };
 }

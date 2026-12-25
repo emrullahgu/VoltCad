@@ -134,10 +134,12 @@ registerTool('tabledit', (ed) => pickTable(ed, 'tabledit', t('TABLEDIT — Bir t
 registerTool('tableexport', (ed) => pickTable(ed, 'tableexport', t('TABLEEXPORT — Bir tablo seçin:'), async (H, id) => { const e = toTable(ed.doc, ed.doc.items.get(id).e); if (e) await exportTable(H, e._tbl); else unknown(H, ed.doc.items.get(id).e); }));
 /** Seçili çizgi / yazı blokları (eski TABLO blokları, DWG tabloları) → düzenlenebilir tablo */
 registerAction('tableconvert', (ed) => {
-  const doc = ed.doc, ids = [...ed.sel].filter((id) => { const it = doc.items.get(id); return it?.e.type === 'INSERT' && !isTable(it.e) && !doc.isLocked?.(it) && !doc.blocks.get(it.e.name)?._countTable && toTable(doc, it.e); });
+  const doc = ed.doc, left = [...ed.sel].map((id) => doc.items.get(id)).filter((it) => it && !isTable(it.e)), locked = left.filter((it) => doc.isLocked?.(it)).length, ids = [...ed.sel].filter((id) => { const it = doc.items.get(id); return it?.e.type === 'INSERT' && !isTable(it.e) && !doc.isLocked?.(it) && !doc.blocks.get(it.e.name)?._countTable && toTable(doc, it.e); });
+  if (!ids.length && locked && locked === left.length) { ed.app.message(tn('{n} nesne kilitli katmanda, atlandı', locked), true); return; }
   if (!ids.length) { ed.app.message(t('Seçimde tabloya çevrilebilecek blok yok (yalnız yatay ve düşey çizgili ızgaralar tanınır)'), true); return; }
   doc.modifyIds(t('Tabloya çevir'), ids, (e) => { const x = toTable(doc, e); if (x) Object.assign(e, { _table: true, _tbl: x._tbl, insertionPoint: x.insertionPoint }); });
-  ed.app.message(tn('{n} blok tabloya çevrildi', ids.length)); ed.selectionChanged();
+  const other = left.length - locked - ids.length;
+  ed.app.message([tn('{n} blok tabloya çevrildi', ids.length), locked && tn('{n} nesne kilitli katmanda, atlandı', locked), other && tn('{n} nesne tabloya çevrilemedi', other)].filter(Boolean).join(' · '), !!(locked || other)); ed.selectionChanged();
 }, { needsSel: true });
 
 registerAction('tablestyle', async (ed) => {

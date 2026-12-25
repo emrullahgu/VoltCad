@@ -19,6 +19,7 @@ import { jsonSafe, unitFactor, unitUnconverted } from '../palettes.js';
 import { estimateBytes } from '../undomem.js';
 import { customScales, adoptNames, rescaleK, unitRatio } from '../anno/transfer.js'; // ek açıklama ölçekleri
 import { stylesOf, cleanTables, cleanStyles, missingStyles, bakeScale, installStyles, redrawOnPaste, redrawPasted } from '../table/transfer.js'; // r5/tablo
+import { renameInTable, cellTextStyles } from '../table/names.js';
 
 export const CLIP_MIME = 'application/x-voltcad-clip';
 export const CLIP_PREFIX = 'VOLTCAD-CLIP/1 ';
@@ -79,6 +80,7 @@ export function buildClip(doc, ids, { base = null, name = doc.name } = {}) {
       if (L && !layers.has(o.layer)) { layers.set(o.layer, L); addLtype(L.lt); }
       addLtype(o.lineType); addStyle(o.styleName); addStyle(o.textStyle); if (isObj(o.text)) addStyle(o.text.styleName);
     });
+    if (e._tbl) cellTextStyles(e).forEach(addStyle);
     eachBlockRef(e, (n) => {
       const b = blocks.has(n) ? null : doc.blocks.get(n);
       if (!b) return;
@@ -270,6 +272,7 @@ export function planPaste(doc, clip) {
   const fix = (e) => {
     eachLayered(e, (o) => { o.layer = typeof o.layer === 'string' && o.layer ? mapLayer(o.layer) : '0'; });
     eachBlockRef(e, mapBlock);
+    if (e._tbl) renameInTable(e, { block: (n) => { const r = mapBlock(n); return r === n ? undefined : r; } }); // hücredeki blok hedefteki aynı adlı başka blokla karışmaz
     adoptNames(doc, e, clip.annoN);
   };
   const uidMap = new Map(), olds = src.entities.map((e) => reidentify(doc, e, uidMap));

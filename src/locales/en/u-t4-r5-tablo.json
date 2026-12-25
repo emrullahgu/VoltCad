@@ -1,0 +1,10 @@
+{
+  "{n} nesne tabloya çevrilemedi": {
+    "one": "{n} object could not be converted to a table",
+    "other": "{n} objects could not be converted to tables"
+  },
+  "{n} bloklu hücre yapıştırılmadı: bloğu bu çizimde yok": {
+    "one": "{n} block cell was not pasted: its block is not in this drawing",
+    "other": "{n} block cells were not pasted: their blocks are not in this drawing"
+  }
+}

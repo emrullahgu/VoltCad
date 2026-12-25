@@ -7,6 +7,7 @@ import { nameOk } from '../ops.js';
 import { commitAcross } from '../multicommit.js';
 import { t, N_ } from '../i18n.js';
 import { blockNameError, nameKey, userBlocks, blockUsage } from './core.js';
+import { renameInTable, renameInTableStyles } from '../table/names.js';
 
 const up = (s) => String(s ?? '').toUpperCase();
 /** RENAME'in türleri; map: belge tablosu */
@@ -70,10 +71,10 @@ function nameView(doc, kind) {
 function patcher(kind, map) {
   const key = kind === 'blocks' ? (s) => s : up, val = kind === 'ltypes' ? up : (s) => s;
   const put = (o, k, dry) => { if (!o || typeof o[k] !== 'string') return false; const to = map.get(key(o[k])); if (to === undefined) return false; if (!dry) o[k] = val(to); return true; };
-  if (kind === 'blocks') return (e, dry) => { let c = false; if ('name' in e && e.type !== 'IMAGE') c = put(e, 'name', dry); if (e._ml) { c = put(e._ml.ins, 'name', dry) || c; c = put(e._ml, 'block', dry) || c; } return c; };
+  if (kind === 'blocks') return (e, dry) => { let c = false; if ('name' in e && e.type !== 'IMAGE') c = put(e, 'name', dry); if (e._ml) { c = put(e._ml.ins, 'name', dry) || c; c = put(e._ml, 'block', dry) || c; } if (e._tbl) c = renameInTable(e, { block: (n) => map.get(n) }, dry) || c; return c; };
   if (kind === 'ltypes') return (e, dry) => { let c = put(e, 'lineType', dry); for (const a of e.attribs || []) c = put(a, 'lineType', dry) || c; return c; };
   const text = (e, dry) => { let c = DIM_STYLED.has(e.type) ? false : put(e, 'styleName', dry); c = put(e, 'textStyle', dry) || c; if (e.text && typeof e.text === 'object') c = put(e.text, 'styleName', dry) || c; return c; };
-  return (e, dry) => { let c = text(e, dry); for (const a of e.attribs || []) c = text(a, dry) || c; return c; };
+  return (e, dry) => { let c = text(e, dry); for (const a of e.attribs || []) c = text(a, dry) || c; if (e._tbl) c = renameInTable(e, { style: (n) => map.get(up(n)) }, dry) || c; return c; };
 }
 const touched = (list, fix) => { let any = false; const out = (list || []).map((e) => { if (!e || !fix(e, true)) return e; any = true; const c = structuredClone(e); fix(c); return c; }); return any ? out : null; };
 
@@ -137,6 +138,7 @@ export function renameBatch({ model, active = model, onSide = () => {}, refresh 
     for (const s of [...Object.values(model._dimStyles?.tbl || {}), model._dimStyles?.ovr]) for (const k of kind === 'blocks' ? DIM_BLK : ['DIMTXSTY']) put(s, k);
     if (kind === 'blocks') for (const s of Object.values(model._mlStyles || {})) put(s, 'block'); // çoklu kılavuz stilinin içerik bloğu
     if (kind === 'textStyles') for (const d of model.ltypes.values()) for (const x of d?.elems || []) put(x, 'style');
+    if (kind === 'textStyles') for (const s of [model.tableStyles?.tbl, model._tblSrc]) renameInTableStyles(s, (n) => ren.get(up(n)));
   };
   // tablo: kayıt nesnesi (tutamacıyla) ve sırası aynı kalır; srcNames: dosyadaki kayıt yerinde adlandırılsın (dxf/patchwriter.js)
   const run = (fwd) => {
@@ -154,8 +156,10 @@ export function renameBatch({ model, active = model, onSide = () => {}, refresh 
     for (const s of steps) onSide(fwd, s.old, s.name);
   };
   const redraw = () => { for (const d of new Set([model, active, ...(model.layouts || []).map((L) => L._doc).filter(Boolean)])) d.rebuildAll(); refresh(); };
+  // geri al / yinelede tablo çizimi, hücresindeki blok daha eski adındayken kurulmuş olabilir: atılır, redraw yeniden kurar
+  const stalePics = (side) => { if (kind === 'blocks') for (const ch of per.values()) for (const c of ch) if (c[side]._tbl && model.blocks.get(c[side].name)?._tkey) model.blocks.delete(c[side].name); };
   run(true);
-  commitAcross(active, per, label || t('Yeniden adlandır: {from} → {to}', { from: steps[0].old, to: steps[0].name }), { undo: () => { run(false); redraw(); }, redo: () => { run(true); redraw(); } });
+  commitAcross(active, per, label || t('Yeniden adlandır: {from} → {to}', { from: steps[0].old, to: steps[0].name }), { undo: () => { run(false); stalePics('before'); redraw(); }, redo: () => { run(true); stalePics('after'); redraw(); } });
   redraw();
   model.dirty = true; active.dirty = true;
   return { error, done: steps.length, n };

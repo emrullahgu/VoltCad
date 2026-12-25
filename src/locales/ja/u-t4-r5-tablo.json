@@ -1,0 +1,8 @@
+{
+  "{n} nesne tabloya çevrilemedi": {
+    "other": "オブジェクト {n} 個を表に変換できませんでした"
+  },
+  "{n} bloklu hücre yapıştırılmadı: bloğu bu çizimde yok": {
+    "other": "ブロックを含むセル {n} 個を貼り付けませんでした: ブロックがこの図面にありません"
+  }
+}

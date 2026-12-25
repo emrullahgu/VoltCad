@@ -1,0 +1,10 @@
+{
+  "{n} nesne tabloya çevrilemedi": {
+    "one": "{n} Objekt konnte nicht in eine Tabelle umgewandelt werden",
+    "other": "{n} Objekte konnten nicht in Tabellen umgewandelt werden"
+  },
+  "{n} bloklu hücre yapıştırılmadı: bloğu bu çizimde yok": {
+    "one": "{n} Blockzelle nicht eingefügt: Der Block ist in dieser Zeichnung nicht vorhanden",
+    "other": "{n} Blockzellen nicht eingefügt: Die Blöcke sind in dieser Zeichnung nicht vorhanden"
+  }
+}

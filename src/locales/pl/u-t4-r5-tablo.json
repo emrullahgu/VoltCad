@@ -1,0 +1,14 @@
+{
+  "{n} nesne tabloya çevrilemedi": {
+    "one": "Nie udało się przekształcić {n} obiektu w tabelę",
+    "few": "Nie udało się przekształcić {n} obiektów w tabele",
+    "many": "Nie udało się przekształcić {n} obiektów w tabele",
+    "other": "Nie udało się przekształcić {n} obiektu w tabelę"
+  },
+  "{n} bloklu hücre yapıştırılmadı: bloğu bu çizimde yok": {
+    "one": "Nie wklejono {n} komórki z blokiem: bloku nie ma w tym rysunku",
+    "few": "Nie wklejono {n} komórek z blokami: bloków nie ma w tym rysunku",
+    "many": "Nie wklejono {n} komórek z blokami: bloków nie ma w tym rysunku",
+    "other": "Nie wklejono {n} komórki z blokiem: bloku nie ma w tym rysunku"
+  }
+}

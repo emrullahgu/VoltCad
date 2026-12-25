@@ -1,0 +1,12 @@
+{
+  "{n} nesne tabloya çevrilemedi": {
+    "one": "No se pudo convertir {n} objeto en tabla",
+    "many": "No se pudieron convertir {n} objetos en tablas",
+    "other": "No se pudieron convertir {n} objetos en tablas"
+  },
+  "{n} bloklu hücre yapıştırılmadı: bloğu bu çizimde yok": {
+    "one": "No se pegó {n} celda con bloque: el bloque no existe en este dibujo",
+    "many": "No se pegaron {n} celdas con bloque: los bloques no existen en este dibujo",
+    "other": "No se pegaron {n} celdas con bloque: los bloques no existen en este dibujo"
+  }
+}

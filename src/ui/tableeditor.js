@@ -5,7 +5,9 @@ import { isMod } from '../platform.js';
 import * as M from '../table/model.js';
 import { styleFor, growRows, fitRows, fitCols } from '../table/geom.js';
 
+const sizeOk = (v) => +v > 0 && +v < 1e12; // sanitizeTable sınırı; geçersiz ya da silinen kutu eski değerine döner
 let clip = null; // son kopyalanan hücreler (metni panodakiyle aynıysa formül ve biçimle yapıştırılır)
+const shown = (x) => (x?.blk ? `[${x.blk.name}]` : M.cellPlain(x)); // ızgarada ve dışarıya kopyada görünen metin
 const PAGE = 200; // aynı anda çizilen satır
 const ACI = { 1: '#ff0000', 2: '#ffff00', 3: '#00ff00', 4: '#00ffff', 5: '#0000ff', 6: '#ff00ff', 7: '#ffffff', 8: '#808080', 9: '#c0c0c0' };
 const css = (c, def) => (typeof c === 'string' ? c : ACI[c] || (c === 0 || c === 256 ? def : '#b0b0b0'));
@@ -73,7 +75,7 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
     };
     const cellTd = (r, c, X, st) => {
       const m = M.mergeRoot(T, r, c), lastRow = Math.min(M.nRows(T), (page + 1) * PAGE), x = M.cellAt(T, m.r, m.c), q = M.cellFormat(T, st, m.r, m.c);
-      const td = h('td', { ...(m.cs > 1 ? { colspan: m.cs } : {}), ...(m.rs > 1 ? { rowspan: Math.min(m.rs, lastRow - r) } : {}) }, x?.blk ? `[${x.blk.name}]` : M.cellPlain(x));
+      const td = h('td', { ...(m.cs > 1 ? { colspan: m.cs } : {}), ...(m.rs > 1 ? { rowspan: Math.min(m.rs, lastRow - r) } : {}) }, shown(x));
       const w = (s, e) => { const b = M.edgeStyle(T, st, ...(s === 'b' ? [m.r + m.rs - 1, m.c] : s === 'r' ? [m.r, m.c + m.cs - 1] : [m.r, m.c]), s); return b.v ? `border-${e}:${b.w > 35 ? 2 : 1}px solid ${css(b.c, 'var(--fg)')}` : ''; };
       td.style.cssText = [`text-align:${['left', 'center', 'right'][(q.al - 1) % 3]}`, `vertical-align:${['top', 'middle', 'bottom'][Math.floor((q.al - 1) / 3)]}`, q.bg ? `background:${css(q.bg, 'transparent')};color:#000` : '', q.c && css(q.c) ? `color:${css(q.c)}` : '', w('t', 'top'), w('b', 'bottom'), w('l', 'left'), w('r', 'right')].filter(Boolean).join(';');
       if (r >= X.r1 && r <= X.r2 && c >= X.c1 && c <= X.c2) td.classList.add('sel');
@@ -130,7 +132,7 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
       );
       const pages = Math.ceil(M.nRows(T) / PAGE);
       size.replaceChildren(
-        grp(h('label', {}, t('Satır yüksekliği'), numBox(t('Satır yüksekliği'), fmt(T.rows[X.r1]), (v) => { if (+v > 0) act((z) => { for (let r = X.r1; r <= X.r2; r++) z.rows[r] = +v; }); })), h('label', {}, t('Sütun genişliği'), numBox(t('Sütun genişliği'), fmt(T.cols[X.c1]), (v) => { if (+v > 0) act((z) => { for (let c = X.c1; c <= X.c2; c++) z.cols[c] = +v; }); }))),
+        grp(h('label', {}, t('Satır yüksekliği'), numBox(t('Satır yüksekliği'), fmt(T.rows[X.r1]), (v) => { if (sizeOk(v)) act((z) => { for (let r = X.r1; r <= X.r2; r++) z.rows[r] = +v; }); else render(); })), h('label', {}, t('Sütun genişliği'), numBox(t('Sütun genişliği'), fmt(T.cols[X.c1]), (v) => { if (sizeOk(v)) act((z) => { for (let c = X.c1; c <= X.c2; c++) z.cols[c] = +v; }); else render(); }))),
         grp(btn(t('Sütunu sığdır'), t('Seçili sütunları metne göre ayarla'), () => act((z) => { fitCols(doc, z, S(), X.c1, X.c2); })), btn(t('Satırı sığdır'), t('Seçili satırları en küçük yüksekliğe getir'), () => act((z) => { fitRows(doc, z, S(), X.r1, X.r2); })),
           btn(t('Eşit satır'), t('Seçili satırların yüksekliğini eşitle'), () => act((z) => { const a = z.rows.slice(X.r1, X.r2 + 1).reduce((p, v) => p + v, 0) / n; for (let r = X.r1; r <= X.r2; r++) z.rows[r] = a; }), n < 2), btn(t('Eşit sütun'), t('Seçili sütunların genişliğini eşitle'), () => act((z) => { const a = z.cols.slice(X.c1, X.c2 + 1).reduce((p, v) => p + v, 0) / k; for (let c = X.c1; c <= X.c2; c++) z.cols[c] = a; }), k < 2)),
         grp(h('label', {}, t('Tablo stili'), pick(t('Tablo stili'), [...new Set([...tableStyles, T.style])].map((s) => [s, s]), (v) => act((z) => { z.style = v; delete z.k; delete z.hm; delete z.vm; }), T.style))),
@@ -166,17 +168,19 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
       }
     });
     sink.addEventListener('input', () => { const v = sink.value; sink.value = ''; if (v) start(v); });
-    const copy = (e, cut = false) => { const X = range(), rows = []; M.holdMerges(T, () => { for (let r = X.r1; r <= X.r2; r++) { const o = []; for (let c = X.c1; c <= X.c2; c++) { const s = M.covered(T, r, c) ? '' : M.cellPlain(M.cellAt(T, r, c)); o.push(M.clipCell(s)); } rows.push(o.join('\t')); } }); const s = rows.join('\r\n'); clip = { s, ...M.copyCells(T, X, cut) }; e.clipboardData.setData('text/plain', s); e.preventDefault(); e.stopPropagation(); };
+    const copy = (e, cut = false) => { const X = range(), rows = []; M.holdMerges(T, () => { for (let r = X.r1; r <= X.r2; r++) { const o = []; for (let c = X.c1; c <= X.c2; c++) { const s = M.covered(T, r, c) ? '' : shown(M.cellAt(T, r, c)); o.push(M.clipCell(s)); } rows.push(o.join('\t')); } }); const s = rows.join('\r\n'); clip = { s, from: new WeakRef(doc.blocks), ...M.copyCells(T, X, cut) }; e.clipboardData.setData('text/plain', s); e.preventDefault(); e.stopPropagation(); };
     sink.addEventListener('copy', (e) => copy(e));
     sink.addEventListener('cut', (e) => { copy(e, true); act((z) => { each(z, range(), (Q) => M.clearCells(z, Q)); }); focus(); });
     sink.addEventListener('paste', (e) => {
       e.preventDefault(); e.stopPropagation();
       const s = e.clipboardData?.getData('text/plain') || '', txt = M.parseGrid(s, '\t'), X = range(), own = clip && s && clip.s.replace(/\r/g, '') === s.replace(/\r/g, '') ? clip : null, grid = own ? own.cells.map((q, i) => q.map((_, j) => txt[i]?.[j] ?? '')) : txt; // kendi kopyamızda sondaki boş satırlar da yapışır
       if (!grid.length) return;
-      let res = null;
-      if (grid.length === 1 && grid[0].length === 1) act((z) => { each(z, X, (Q) => { if (own) M.pasteCells(z, Q, own); else M.eachCell(z, Q, (r, c) => M.setText(z, r, c, grid[0][0])); }); });
-      else act((z) => { res = M.pasteGrid(z, X.r1, X.c1, grid); if (own) M.pasteCells(z, res, own); });
+      let res = null, lost = 0;
+      const has = (n) => doc.blocks.has(n) && (n[0] !== '*' || own.from.deref() === doc.blocks); // adsız blok başka çizimde başka bloktur
+      if (grid.length === 1 && grid[0].length === 1) act((z) => { each(z, X, (Q) => { if (own) lost += M.pasteCells(z, Q, own, has); else M.eachCell(z, Q, (r, c) => M.setText(z, r, c, grid[0][0])); }); });
+      else act((z) => { if (own) own.cells.forEach((q, i) => q.forEach((x, j) => { if (x?.blk && !has(x.blk.name)) grid[i][j] = undefined; })); res = M.pasteGrid(z, X.r1, X.c1, grid); if (own) lost = M.pasteCells(z, res, own, has); });
       if (res) { axis = null; A = { r: res.r1, c: res.c1 }; B = { r: res.r2, c: res.c2 }; render(); say(tn('{n} satır yapıştırıldı', grid.length) + (res.skipped ? ' · ' + tn('{n} değer yazılamadı (birleşik ya da kilitli hücre, tablo sınırı)', res.skipped) : ''), !!res.skipped); }
+      if (lost) say(tn('{n} bloklu hücre yapıştırılmadı: bloğu bu çizimde yok', lost), true);
       focus();
     });
     const cellOf = (e) => { const d = e.target.closest?.('td'); return d ? [+d.dataset.r, +d.dataset.c] : null; };

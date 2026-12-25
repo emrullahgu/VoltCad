@@ -1,6 +1,6 @@
 # Tablolar (TABLE, TABLEDIT, TABLESTYLE, TABLEEXPORT)
 
-Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancaları) · `src/ext/table.js` (komutlar) · `src/ui/tableeditor.js`, `src/ui/tablestyle.js` (pencereler). Testler: `tests/tablo-model.test.js`, `tests/tablo-dxf.test.js`, `tests/tablo-ui.test.js`, `tests/tablo-inceleme.test.js`, `tests/tablo-inceleme2.test.js`, `tests/tablo-inceleme3.test.js`.
+Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancaları) · `src/ext/table.js` (komutlar) · `src/ui/tableeditor.js`, `src/ui/tablestyle.js` (pencereler). Testler: `tests/tablo-model.test.js`, `tests/tablo-dxf.test.js`, `tests/tablo-ui.test.js`, `tests/tablo-inceleme.test.js`, `tests/tablo-inceleme2.test.js`, `tests/tablo-inceleme3.test.js`, `tests/tablo-inceleme4.test.js`.
 
 ## Komutlar
 
@@ -10,7 +10,7 @@ Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancalar�
 | `TABLEDIT` | `TABLODUZENLE` | Tablo düzenleyicisini açar. Tabloya çift tık aynı işi yapar ve tıklanan hücreyi seçer |
 | `TABLESTYLE` | `TS`, `TABLOSTILI` | Tablo stilleri: yeni, ad değiştir, sil, geçerli yap; veri, sütun başlığı ve başlık hücrelerinin yazısı, rengi, hizası, kenarlıkları |
 | `TABLEEXPORT` | `TABLOAKTAR` | Hücrelerin görünen değerlerini CSV olarak kaydeder (UTF-8; ondalık virgüllü tabloda ayırıcı `;`, yoksa `,`) |
-| `TABLOCEVIR` | — | Seçili ızgara bloklarını (eski `TABLO_n`, DWG tabloları) düzenlenebilir tabloya çevirir |
+| `TABLOCEVIR` | — | Seçili ızgara bloklarını (eski `TABLO_n`, DWG tabloları) düzenlenebilir tabloya çevirir; kilitli katmanda olduğu ya da tanınmadığı için atlananları bildirir |
 | `CTABLESTYLE` | `CT` | Geçerli tablo stili |
 
 ## Düzenleyici
@@ -19,9 +19,9 @@ Kod: `src/table/` (saf model, geometri, DXF, çizgilerden kurma, belge kancalar�
 - Yazmaya başlamak hücreyi değiştirir, F2 düzenler, Enter alta, Sekme sağa geçer (son hücrede yeni satır), Alt+Enter hücrede satır açar.
 - Satır / sütun ekleme ve silme, birleştirme (tümü, satır satır, sütun sütun) ve çözme, hizalama, yazı stili, yükseklik, 90° dönüş, yazı ve zemin rengi, kenarlık (kalınlık, renk), kilit, aşağı / sağa doldurma.
 - Excel ile iki yönlü kopyala / yapıştır (sekmeyle ayrılmış; tırnaklı ve çok satırlı hücreler). Gerekirse satır ve sütun eklenir. Birleşik ya da kilitli hücreye düşen değerler yazılmaz ve sayısı bildirilir.
-- Düzenleyicide kopyalanan hücreler formül ve biçimiyle yapışır (başvurular kayar, kesilende kaymaz; kenarlık taşınmaz). Dışarıya görünen değerler gider.
+- Düzenleyicide kopyalanan hücreler formül ve biçimiyle yapışır (başvurular kayar, kesilende kaymaz; kenarlık taşınmaz). Dışarıya görünen değerler, bloklu hücrede `[blok adı]` gider. Bloğu hedef çizimde bulunmayan hücre yapıştırılmaz ve sayısı bildirilir.
 - Sayılar: ondalık ayırıcı tablodaki kesin yazımlardan bulunur (`2,5`, `1.250,00`); buna göre `1.250` virgüllü tabloda 1250'dir. Tabloda yalnız `1.250` gibi iki anlamlı sayılar varsa ayırıcı ondalık sayılır (1,25).
-- Formül: `=SUM(A1:A5)`, `AVERAGE`, `COUNT`, `MAX`, `MIN` (Türkçe `TOPLA`, `ORTALAMA`… da olur), dört işlem, `^`, ayraç. Başvurular (`A1`, `A1:B5`, `B:B`) satır / sütun eklenince ve silinince kayar. Hatalı ya da döngülü formül `####` gösterir. `=` ile başlayan düz metin `'=` diye yazılır.
+- Formül: `=SUM(A1:A5)`, `AVERAGE`, `COUNT`, `MAX`, `MIN` (Türkçe `TOPLA`, `ORTALAMA`… da olur), dört işlem, `^`, ayraç. Başvurular (`A1`, `A1:B5`, `B:B`) satır / sütun eklenince ve silinince kayar. Hatalı ya da döngülü formül `####` gösterir. AutoCAD'deki gibi `SUM`, `AVERAGE` ve `COUNT` boş hücreyi atlar; dört işlemde kullanılan boş hücre ve tabloda olmayan başvuru 0 sayılmaz, `####` verir. `=` ile başlayan düz metin `'=` diye yazılır.
 - Boşluk yalnız binlik ayırıcı sayılır (`1 250,5`); `3 4` sayı değildir. Kilitli hücre içeren aralık birleştirilmez.
 - Seçili aralıkta Σ sonucu seçimin altındaki ilk boş satıra yazar; dolu hücrenin üstüne yazmaz.
 - Pencerenin kendi geri al / yinele'si vardır. **Tamam** bütün değişikliği tek geri alma adımı olarak uygular. Kaydedilmemiş değişiklikte ilk Esc uyarır.
@@ -34,7 +34,7 @@ Tutamaçlar: sütun çizgisi komşu sütunla paylaşarak, son çizgi bütün sü
 
 ## Saklama
 
-Tablo, `_tbl` modelini taşıyan bir INSERT'tir; çizimi `*U…` bloğunda tutulur. Blok adı içerikten türer, içerik değişince yenisi kurulur ve kullanılmayan silinir. `.vcad` modeli ve stilleri aynen saklar.
+Tablo, `_tbl` modelini taşıyan bir INSERT'tir; çizimi `*U…` bloğunda tutulur. `RENAME` ile adı değişen blok ve yazı stili hücrelerde ve tablo stillerinde de değişir (`src/table/names.js`); boş hücreye verilen yazı stili de kullanılıyor sayılır (PURGE, pano, WBLOCK). Blok adı içerikten türer, içerik değişince yenisi kurulur ve kullanılmayan silinir. `.vcad` modeli ve stilleri aynen saklar.
 
 ## DXF
 

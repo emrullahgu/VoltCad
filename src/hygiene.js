@@ -23,6 +23,7 @@ import { checkStandards, fixProblems, commitFix, getDimStyleTable } from './stan
 import { combineOps, isGroupOpen } from './undomem.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ, csvDec } from './csvout.js';
+import { cellTextStyles } from './table/names.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -557,6 +558,7 @@ export function purgeScan(M, { keepLayers = [], keepStyles = [] } = {}) {
     if (e._mlr?.tstyle) usedSt.add(U(e._mlr.tstyle)); // r5: MLEADER yazı stili
     if (e.styleName && (e.type === 'DIMENSION' || e.type === 'LEADER' || e.type === 'MULTILEADER' || e.type === 'MLEADER')) usedSt.add(U(e.styleName));
     for (const a of e.attribs || []) visit(a);
+    if (e._tbl) for (const s of cellTextStyles(e)) usedSt.add(U(s)); // r5/tablo
     const refs = [e.name];
     refs.push(...mlBlockRefs(e)); // r5: MLEADER içerik ve ok bloğu, LEADER oku
     for (const rn of refs) if (rn && typeof rn === 'string') {

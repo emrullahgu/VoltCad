@@ -136,12 +136,14 @@ export function evaluateNode(node, ctx, arrayCtx = false) {
     }
     case 'un': {
       const v = sv(evaluateNode(node.a, ctx, arrayCtx));
+      if (v == null && ctx.blankError) return ERR.VALUE;
       if (node.op === '+') return v; // tekli artı işlem yapmaz (Excel: =+"5" metin kalır)
       const f = (x) => { if (isErr(x)) return x; const n = toNum(x); return isErr(n) ? n : -n; };
       return isArr(v) ? mapArr(v, f) : f(v);
     }
     case 'pct': {
       const v = sv(evaluateNode(node.a, ctx, arrayCtx));
+      if (v == null && ctx.blankError) return ERR.VALUE;
       const f = (x) => { if (isErr(x)) return x; const n = toNum(x); return isErr(n) ? n : n / 100; };
       return isArr(v) ? mapArr(v, f) : f(v);
     }
@@ -149,6 +151,7 @@ export function evaluateNode(node, ctx, arrayCtx = false) {
       const a = sv(evaluateNode(node.a, ctx, arrayCtx));
       const b = sv(evaluateNode(node.b, ctx, arrayCtx));
       if (isArr(a) || isArr(b)) return elementwise(a, b, (x, y) => binScalar(node.op, x, y, locale));
+      if (ctx.blankError && (a == null || b == null) && '+-*/^'.includes(node.op)) return ERR.VALUE;
       return binScalar(node.op, a, b, locale);
     }
     case 'fn': {
@@ -183,7 +186,7 @@ export function evaluateNode(node, ctx, arrayCtx = false) {
 export function evaluate(ast, ctx) {
   let v = evaluateNode(ast, ctx);
   if (isArr(v)) v = implicitScalar(v, ctx.pos);
-  if (v == null) return 0;
+  if (v == null) return ctx.blankError ? ERR.VALUE : 0; // blankError: çizim tablosunda boş hücre 0 sayılmaz (src/table/model.js)
   if (typeof v === 'number' && Object.is(v, -0)) return 0;
   return v;
 }

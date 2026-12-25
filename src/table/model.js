@@ -233,7 +233,7 @@ function recalcNow(T) {
   const memo = new Map(), nc = nCols(T), nr = nRows(T), sep = decimalSep(T);
   let n = 0, depth = 0;
   const read = (r, c) => {
-    if (r < 0 || c < 0 || r >= nr || c >= nc) return null;
+    if (r < 0 || c < 0 || r >= nr || c >= nc) return FAIL; // tabloda olmayan hücre
     const x = cellAt(T, r, c);
     if (!x || (covered(T, r, c))) return null;
     const k = r * MAX_COLS * 4 + c;
@@ -282,9 +282,10 @@ function evalOne(f, get, at, bounds) {
     if (v === FAIL || isErr(v)) throw new CellError('hücre');
     return v;
   };
+  // AutoCAD: SUM / AVERAGE / COUNT boş hücreyi atlar, işlemdeki boş hücre hata verir (0 sayılmaz)
   for (const locale of localesOf(f)) {
     try {
-      const v = evaluateFormula(f, { locale, getCell, pos: { sheet: 0, r: at.r, c: at.c }, bounds: () => bounds });
+      const v = evaluateFormula(f, { locale, getCell, pos: { sheet: 0, r: at.r, c: at.c }, bounds: () => bounds, blankError: true });
       if (isErr(v)) return FAIL;
       if (v && typeof v === 'object') return FAIL;
       return v;
@@ -534,6 +535,7 @@ export function pasteGrid(T, r0, c0, grid, { grow = true } = {}) {
   const r2 = Math.min(nr, nRows(T)) - 1, c2 = Math.min(nc, nCols(T)) - 1;
   holdMerges(T, () => { for (let r = r0; r <= r2; r++) for (let c = c0; c <= c2; c++) {
     const s = grid[r - r0][c - c0];
+    if (s === undefined) continue; // çağıran bu hücreyi atlıyor
     if (covered(T, r, c) || cellAt(T, r, c)?.lk) { if (s) skipped++; continue; }
     setText(T, r, c, s);
   } });
@@ -546,19 +548,22 @@ function copyNow(T, R, cut) {
   for (let r = R.r1; r <= R.r2; r++) cells.push(Array.from({ length: R.c2 - R.c1 + 1 }, (_, k) => { const x = covered(T, r, R.c1 + k) ? null : cellAt(T, r, R.c1 + k); return x && clone({ ...(x.t != null ? { t: x.t } : {}), ...(x.f ? { f: x.f } : {}), ...(x.blk ? { blk: x.blk } : {}), ...fmtOf(x) }); }));
   return { r: R.r1, c: R.c1, cells, cut };
 }
-/** copyCells sonucunu X aralığına yazar (küçükse yinelenir). Birleşimin altı ve kilitli hücre atlanır; kenarlık taşınmaz. */
-export function pasteCells(T, X, clip) {
+/** copyCells sonucunu X aralığına yazar (küçükse yinelenir). Birleşimin altı ve kilitli hücre atlanır; kenarlık taşınmaz. hasBlock(ad): hücredeki blok bu çizimde var mı; olmayanın hücresine dokunulmaz. Böyle atlanan hücre sayısı döner. */
+export function pasteCells(T, X, clip, hasBlock = () => true) {
+  let lost = 0;
   const h = clip.cells.length, w = clip.cells[0]?.length || 0;
-  if (!h || !w) return;
+  if (!h || !w) return 0;
   holdMerges(T, () => { for (let r = X.r1; r <= X.r2; r++) for (let c = X.c1; c <= X.c2; c++) {
     const old = cellAt(T, r, c), i = (r - X.r1) % h, j = (c - X.c1) % w, src = clip.cells[i][j];
     if (covered(T, r, c) || old?.lk) continue;
+    if (src?.blk && !hasBlock(src.blk.name)) { lost++; continue; }
     const x = clone(src) || {};
     delete x.b; if (old?.b) x.b = old.b; if (old?.ms) x.ms = old.ms;
     if (x.f && !clip.cut) x.f = moveRefs(x.f, r - (clip.r + i), c - (clip.c + j));
     T.cells[r][c] = x;
     tidy(T, r, c);
   } });
+  return lost;
 }
 /** Aşağı / sağa doldur: ilk satır (sütun) seçimin kalanına; formül başvuruları kayar */
 export function fillRange(T, R, dir = 'down') {
@@ -569,10 +574,11 @@ export function fillRange(T, R, dir = 'down') {
     const src = cellAt(T, r - dr, c - dc);
     if (cellAt(T, r, c)?.lk) return;
     if (src?.f) { setText(T, r, c, moveRefs(src.f, dr, dc)); return; }
-    if (!src?.t) { setText(T, r, c, ''); return; }
-    const x = put(T, r, c); // metin içi biçim (MTEXT kodları) da taşınır
-    for (const k of ['f', 'fd', 'blk']) delete x[k];
-    x.t = src.t;
+    const x = put(T, r, c); // metin içi biçim (MTEXT kodları) ve blok da taşınır
+    for (const k of ['t', 'f', 'fd', 'blk']) delete x[k];
+    if (src?.t) x.t = src.t;
+    if (src?.blk) x.blk = clone(src.blk);
+    tidy(T, r, c);
   });
 }
 /** Kopyalanan formülün göreli başvuruları (dolar işaretli olanlar sabit) */

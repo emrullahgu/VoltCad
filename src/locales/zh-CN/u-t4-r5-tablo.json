@@ -1,0 +1,8 @@
+{
+  "{n} nesne tabloya çevrilemedi": {
+    "other": "{n} 个对象无法转换为表格"
+  },
+  "{n} bloklu hücre yapıştırılmadı: bloğu bu çizimde yok": {
+    "other": "{n} 个含块的单元格未粘贴：此图形中没有相应的块"
+  }
+}

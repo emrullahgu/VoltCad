@@ -330,6 +330,6 @@ export function evaluateFormula(text, opt = {}) {
   return evaluate(ast, {
     locale: opt.locale || 'tr', pos: opt.pos || { sheet: 0, r: 0, c: 0 }, functions: opt.functions || null,
     getCell: opt.getCell || (() => null), bounds: opt.bounds || null, sheetIndex: opt.sheetIndex || ((n) => (n == null ? 0 : -1)),
-    resolveProp: opt.resolveProp || null, host: opt.host || null,
+    resolveProp: opt.resolveProp || null, host: opt.host || null, blankError: !!opt.blankError,
   });
 }

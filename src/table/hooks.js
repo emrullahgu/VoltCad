@@ -7,6 +7,7 @@ import { isTable, normalizeTableStyle, styleTable, nCols, nRows, sanitizeTable, 
 import { healTable, refreshTable, pruneTableBlocks, tableMatrix, invert, tableWidth, tableHeight, growRows, styleFor, tableEntities, neededHeight, restyledTables, resyncTables, tableInsert } from './geom.js';
 import { loadTables, mergeXdataStyles, writeTable, tableXdata, tableFromXdata } from './dxf.js';
 import { tableFromEntities } from './recon.js';
+import { contentHash } from '../dxfident.js';
 
 const PREVIEW = '*U99999999';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -35,6 +36,7 @@ registerTxHook({
       if (mirrored(a) && !(c.before && mirrored(c.before))) unmirror(a);
       if (doc.blocks.has(a.name) && a.name !== PREVIEW && (!c.before || (same(c.before._tbl, a._tbl) && c.before.name === a.name))) continue;
       if (doc.blocks.has(a.name) && a.name !== PREVIEW && c.before && same(c.before._tbl, a._tbl)) continue; // yalnız blok adı değişti (ör. yeniden adlandırma)
+      if (a._tsrc && doc.blocks.has(a.name) && a.name === a._tsrc.name && a._tsrc.key === contentHash({ t: a._tbl })) continue; // kaynaktaki tablo, yalnız hücrelerindeki blok / yazı stili yeniden adlandırıldı (names.js)
       refreshTable(doc, a);
     }
   },
@@ -102,6 +104,10 @@ export function applyTableStyles(doc, next, label, ren = new Map()) {
   // stilin yazı yüksekliği / boşluğu elle değişti: tablo yeni ölçüleri aynen kullanır (yerleştirme ölçeği k kalkar)
   const dims = (s) => s && [s.hm, s.vm, s.title.h, s.header.h, s.data.h], sized = new Set([...changed].filter((n) => old.tbl[n] && next.tbl[n] && !same(dims(old.tbl[n]), dims(next.tbl[n]))).map(up));
   for (const [a, b] of ren) if (!same(dims(old.tbl[a]), dims(next.tbl[b]))) sized.add(up(a));
+  // blok içindeki tabloların stil adı da değişir (yoksa blok düzenlenince Standard'a dönerlerdi)
+  const inBlocks = (map) => { if (map.size) for (const b of main.blocks.values()) for (const e of b.entities || []) if (isTable(e)) { const to = map.get(up(e._tbl.style)); if (to) e._tbl.style = to; } };
+  const fwd = new Map([...ren].map(([a, b]) => [up(a), b])), rev = new Map([...ren].map(([a, b]) => [up(b), a]));
+  inBlocks(fwd);
   const jobs = [];
   for (const d of docs) {
     const L = [];
@@ -125,7 +131,7 @@ export function applyTableStyles(doc, next, label, ren = new Map()) {
   };
   const other = jobs.filter(([d]) => d !== doc), put = (side) => { main.dirty = true; for (const [d, L] of other) { d._applyChanges(L.map(swap(d, side)).filter(Boolean), side); d.emit('change'); } };
   put('after');
-  doc.commit(label, jobs.find(([d]) => d === doc)?.[1] || [], { undo: () => { main.tableStyles = structuredClone(old); put('before'); resyncTables(main); }, redo: () => { main.tableStyles = structuredClone(next); put('after'); resyncTables(main); } });
+  doc.commit(label, jobs.find(([d]) => d === doc)?.[1] || [], { undo: () => { main.tableStyles = structuredClone(old); inBlocks(rev); put('before'); resyncTables(main); }, redo: () => { main.tableStyles = structuredClone(next); inBlocks(fwd); put('after'); resyncTables(main); } });
   return true;
 }
 export { restyledTables, tableInsert };

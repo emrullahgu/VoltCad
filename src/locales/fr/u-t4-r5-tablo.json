@@ -1,0 +1,12 @@
+{
+  "{n} nesne tabloya çevrilemedi": {
+    "one": "{n} objet n'a pas pu être converti en tableau",
+    "many": "{n} objets n'ont pas pu être convertis en tableaux",
+    "other": "{n} objets n'ont pas pu être convertis en tableaux"
+  },
+  "{n} bloklu hücre yapıştırılmadı: bloğu bu çizimde yok": {
+    "one": "{n} cellule de bloc non collée : son bloc n'existe pas dans ce dessin",
+    "many": "{n} cellules de bloc non collées : leurs blocs n'existent pas dans ce dessin",
+    "other": "{n} cellules de bloc non collées : leurs blocs n'existent pas dans ce dessin"
+  }
+}
