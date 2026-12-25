@@ -48,7 +48,7 @@ Değişkenler: `FILETABSTATE` (salt okunur), `FILETABPREVIEW` (0/1), `TABRESTORE
 
 - Geçiş eşzamanlı tek bloktur: süren komut kendi çizimi etkinken iptal edilir, durum saklanır, belge değişir, durum geri yüklenir.
 - Süren kayıt beklenir (`holdTabs(söz, {hard: true})`). Bitmeyen işlem varken ya da kalıcı pencere açıkken geçilmez.
-- Kurtarma kaydı: değişen her çizim ayrı kayda yazılır (etkin çizim en çok dakikada bir). Kaydedince ve kapatınca silinir.
+- Kurtarma kaydı: değişen her çizim ayrı kayda yazılır (değişiklikten yaklaşık 3 sn sonra, en az 15 sn arayla; ayrıntı: [masaustu](masaustu.md)). Kaydedince ve kapatınca silinir.
   Açılışta yalnız sahipsiz kayıtlar tek pencerede listelenir; başka açık pencerenin kayıtları listelenmez.
 - Yeniden yükleme (REVERT, diskte değişen dosya) kaydedilmemiş değişiklik varsa sorar.
 - SAVEALL ve kapatırken kaydetme, arka plandayken diskte değişen dosyanın üzerine yazmaz; o çizim ve sorusu görünür kalır.

@@ -26,7 +26,7 @@ Tarayıcıda, Windows'ta, macOS'ta ve Linux'ta çalışan, elektrik projelerine 
 | PUBLISH | Tüm paftalar tek, çok sayfalı vektörel PDF (her pafta uygun ISO kâğıtta) |
 | Elektrik | 36 tesisat / tek hat sembolü (priz, anahtar, armatür, pano, zayıf akım, topraklama, MCB, KAK, kontaktör, trafo, AT, kondansatör, SPD) — kategoriye göre otomatik `E-…` katmanı; blok metrajı (CSV/Excel); gerilim düşümü (1F/3F, R+X, paralel kablo, seçili güzergâhtan uzunluk, en küçük uygun kesit, sonucu çizime not) |
 | Akıcılık | Uzamsal indeks, statik katman önbelleği, kaydırma/yakınlaştırmada bitmap dönüşümü, küçük nesnelerde ayrıntı seviyesi (100.000 nesne tam çizim ≈ 50 ms) |
-| Güvence | 15 sn'de bir otomatik kurtarma kaydı (IndexedDB), açılışta kurtarma önerisi |
+| Güvence | Otomatik kurtarma kaydı (IndexedDB): değişiklikten yaklaşık 3 sn sonra, çalışma sürerken 15 sn'de bir (yazması 0,5 sn'yi aşan çok büyük çizimlerde en çok 60 sn'de bir); açılışta kurtarma önerisi |
 | Ölçüm | Mesafe (ΔX, ΔY, açı), alan/çevre (nokta ile veya seçili kapalı polyline/daire), m² dönüşümü |
 | Yakalama | Uç, orta, merkez, çeyrek, kesişim, ekleme noktası; OSNAP (F3), ızgara (F7), ORTHO (F8), **POLAR izleme (F10, artım 5–90°)**, **dinamik giriş (F12)**, **OTRACK nesne izleme (F11)**; **UCS** (orijin + X yönü, Z<açı>, nesneye hizala, önceki, dünya; `*x,y` ile dünya koordinatı; ORTHO/POLAR/ızgara/dikdörtgen UCS'ye hizalı, .vcad'de saklanır) |
 | Görüntü | Çizgi tipleri (DASHED, HIDDEN, CENTER… dosyadaki tanımlar + LTSCALE), çizgi kalınlıkları (LWT), blok tanımı olmayan ölçülerin doğrudan çizimi |

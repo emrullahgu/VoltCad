@@ -28,6 +28,7 @@ export function watchDirty(doc, onFlip) {
   const w = { gen: 0, loads: 0 };
   let v = !!doc.dirty;
   Object.defineProperty(doc, 'dirty', { configurable: true, enumerable: true, get: () => v, set(x) { if (x) w.gen++; if (!!x !== v) { v = !!x; onFlip(); } } });
+  Object.defineProperty(doc, '_dirtyGen', { configurable: true, get: () => w.gen }); // olay yayımlamayan değişiklikler: kurtarma kaydı (src/tabs/manager.js)
   doc.on?.((k) => { if (k === 'load') w.loads++; });
   return w;
 }

@@ -33,7 +33,7 @@ Açık bütün çizimler 2 saniyede bir denetlenir. Arka plandaki dosya değişi
 
 ## Çökme ve kapanma
 
-- Kaydedilmemiş çizimlerin kurtarma kaydı 60 saniyede bir yazılır (15 sn aralıklı denetim) ve diske işlenir. Süreç öldürülür ya da elektrik kesilirse sonraki açılışta sunulur.
+- Kaydedilmemiş çizimin kurtarma kaydı ilk değişiklikten yaklaşık 3 sn sonra, çalışma sürdükçe en az 15 sn arayla yazılır ve diske işlenir (`src/tabs/manager.js`). Aralık ölçülen yazma süresine uyar: sürenin 30 katı, en çok 60 sn. Ölçülen: 50.000 nesnede yaklaşık 85 ms, 200.000 nesnede yaklaşık 350 ms; ikisinde de aralık 15 sn kalır. Süreç öldürülür ya da elektrik kesilirse sonraki açılışta sunulur.
 - Program kapanırken ya da çöktükten hemen sonra yeniden açılırsa önceki süreç profil dosyalarını birkaç saniye tutabilir. Depo açılana dek en çok 10 sn beklenir (`src/storageready.js`); kurtarma kayıtları okunamazsa söylenir. Okunamayan katalog kütüphanesinin üzerine yazılmaz.
 - Çöken ya da öldürülen süreç tek örnek kilidini hemen bırakmazsa yeni açılış kapanmaz; kilit bırakılana dek en çok 45 sn beklenir (bu sürede pencere görünmez) ve dosya açılır (`electron/instance.cjs`).
 - Arayüz süreci çökerse (ör. bellek yetmedi) boş pencere yerine *Yeniden başlat* sorulur.
@@ -56,7 +56,7 @@ Açılışta ağ isteği yoktur; denetim yalnız kullanıcı isteyince yapılır
 ## Sınırlar
 
 - Eşlenmiş sürücü ile ağ yolunun aynı dosya olduğu, dosya izleme ya da kilit açıkken ve dosya adı aynıysa anlaşılır. Dosya numarası vermeyen bazı ağ depolarında iki ayrı dosya sayılır.
-- Kurtarma kaydı en çok yaklaşık 75 saniye eskidir; aradaki değişiklikler kaybolur.
+- Son kurtarma kaydından sonraki değişiklikler kaybolur: en çok yaklaşık 15–20 sn, yazması 0,5 sn'yi aşan çok büyük çizimlerde 60 sn'ye kadar. Aynı anda birden çok çizim değişiyorsa sırayla yazılır.
 - Windows atlama listesi yalnız kurulu sürümde çalışır; taşınabilir sürüm dosya türü kaydetmez.
 - Kurulum betiği derlenerek denendi; kurup kaldırarak ve AutoCAD yüklü bir bilgisayarda denenmedi.
 - Yazdırma belgesi gerçek Electron'da PDF'e basılarak denendi; Windows yazdırma penceresi ve gerçek yazıcı elle denenmelidir.

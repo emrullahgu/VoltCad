@@ -12,7 +12,10 @@ import { stringifyIdle } from '../bigjson.js';
 import { projectKeys, projectFor, storeProject, readProjects } from './projects.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-export const REC_EVERY = 60000;
+// Kurtarma kaydı: değişiklikten REC_SETTLE sonra, iki kayıt arasında en az REC_EVERY. Yazması uzun süren çizimde aralık sürenin
+// 30 katıdır (en çok REC_MAX). Ölçüm (Electron 45): 50.000 nesne ≈ 85 ms, 200.000 nesne ≈ 350 ms. Kirli etkin çizim REC_MAX'ta bir her durumda yazılır.
+export const REC_SETTLE = 2000, REC_EVERY = 15000, REC_MAX = 60000;
+export const recGap = (cost) => Math.min(REC_MAX, Math.max(REC_EVERY, 30 * (cost || 0)));
 
 /**
  * @param {{H: Object, sysvars: Object, docStates: () => Array, held: () => {soft: number, hard: number}, modalOpen?: () => boolean,
@@ -26,7 +29,7 @@ export function createTabs(o) {
   const now = o.now || Date.now, say = o.say || (() => {}), changed = o.changed || (() => {}), modalOpen = o.modalOpen || (() => false);
   const store = o.store || null, idbOf = o.idb || null, sid = o.sid || newId(), softWait = o.softWait ?? 1500;
   let seq = 0, entering = null, reloadKey = '', closing = false, memTold = null, recFailed = false, recBusy = false;
-  const mk = (doc) => ({ id: ++seq, doc, state: null, modules: null, thumb: null, rev: 0, recRev: -1, recT: 0, rec: false, closed: false });
+  const mk = (doc) => ({ id: ++seq, doc, state: null, modules: null, thumb: null, rev: 0, recRev: '', recT: 0, recCost: 0, chgT: null, rec: false, closed: false });
   const tabs = [mk(H.modelDoc)];
   let active = tabs[0];
   let startProject = null; // ana modül bu sırada hâlâ kuruluyor (proje sonra tanımlanır): açılıştaki proje bir sonraki görevde okunur
@@ -68,7 +71,7 @@ export function createTabs(o) {
     try { from.thumb = o.thumb?.() ?? null; } catch { from.thumb = null; }
     keepProject();
     from.projSig ??= listSig(); // açılışın hemen ardından geçildi (onDoc'taki ertelenmiş okuma bu sekmeye bakamaz): .vcad pano değişikliği yine izlenir
-    if (from.doc.dirty) from.rev++; // olay yayımlamayan değişiklikler de (pafta, ölçek listesi…) kurtarma kaydına girsin
+    if (from.doc.dirty) { from.rev++; from.recT = 0; } // arka plana geçen çizim aralık beklemeden yazılır; olay yayımlamayan değişiklikler de (pafta, ölçek listesi…) kurtarma kaydına girsin
     from.modules = saveModules(docStates(), from.doc);
     from.state = captureState(H, sysvars);
     active = target;
@@ -257,20 +260,20 @@ export function createTabs(o) {
     const s = tab.state, p = s.project;
     return tab.doc.toNative({ panel: p?.list?.[p.cur || 0], panels: p, ucs: (s.modelUcs === undefined ? s.ucs : s.modelUcs) || null, view: packView(tab.doc, s.layout ? savedModelView(tab.doc) : s.view), current: vcadCurrent(s.editor), app: 'VoltCAD', saved: new Date(now()).toISOString() });
   }
+  const sigOf = (x) => `${x.rev}/${x.doc._dirtyGen ?? 0}`; // olaylar + doğrudan 'dirty = true' atamaları (savedrawing.js)
   async function writeRec(tab) {
     if (!idbOf) return;
-    const idb = idbOf(), rev = tab.rev, i = info(tab), time = now(); // içeriğin anı: metin üretimi saniyeler sürebilir
-    recBusy = true;
+    const idb = idbOf(), sig = sigOf(tab), i = info(tab), time = now(); // içeriğin anı: metin üretimi saniyeler sürebilir
+    recBusy = true; tab.chgT = null; tab.recT = time;
     try {
       const vcad = await stringifyIdle(snapshot(tab)); // görüntü eşzamanlı alınır (sekme değişse de doğru çizim), metin dilim dilim üretilir (büyük çizim donmaz)
-      tab.recT = now();
       await idb.put(recKey(sid, tab.id), { name: i.name, path: i.path, time, vcad });
-      tab.recRev = rev; tab.rec = true;
+      tab.recRev = sig; tab.rec = true; tab.recCost = now() - time;
       recFailed = false;
       if (tab.closed || !tab.doc.dirty) await delRec(tab);
-      return tab.rec && tab.rev === rev;
+      return tab.rec && sigOf(tab) === sig;
     } catch (err) {
-      tab.recRev = -1;
+      tab.recRev = '';
       console.warn('Kurtarma kaydı yazılamadı', err);
       if (!recFailed) { recFailed = true; say('recfail'); }
       return false;
@@ -278,18 +281,25 @@ export function createTabs(o) {
   }
   async function delRec(tab) {
     if (!tab.rec || !idbOf) return;
-    tab.rec = false; tab.recRev = -1; tab.recT = 0;
+    tab.rec = false; tab.recRev = ''; tab.recT = 0; tab.chgT = null;
     try { await idbOf().del(recKey(sid, tab.id)); } catch { /* yok say */ }
   }
-  /** Zamanlayıcı: en çok bir çizim yazar (büyük çizimlerde arayüz takılmasın) */
-  function tick() {
-    keepProject();
-    for (const x of tabs) if (!x.doc.dirty) delRec(x);
+  /** Zamanlayıcı: en çok bir çizim yazar (büyük çizimlerde arayüz takılmasın). settle: son yazımdan sonraki ilk değişiklik en az bu kadar eski olmalı */
+  function recTick(settle = REC_SETTLE) {
+    for (const x of tabs) if (!x.doc.dirty) { delRec(x); x.chgT = null; }
     if (recBusy || entering) return;
-    const due = tabs.filter((x) => unsaved(x) && (x.doc.items.size || x.projDirty) && (x === active ? now() - x.recT >= REC_EVERY : x.rev !== x.recRev || !x.rec)); // etkin çizimde rev'e bakılmaz: her değişiklik olay yayımlamaz
+    const at = now();
+    const due = tabs.filter((x) => {
+      if (!unsaved(x) || !(x.doc.items.size || x.projDirty)) return false;
+      if (x === active && x.rec && at - x.recT >= REC_MAX) return true; // her değişiklik iz bırakmaz
+      if (x.rec && sigOf(x) === x.recRev) return false;
+      x.chgT ??= at;
+      return at - x.chgT >= settle && (!x.recT || at - x.recT >= recGap(x.recCost));
+    });
     const x = due.sort((a, b) => a.recT - b.recT)[0];
     if (x) return writeRec(x);
   }
+  function tick() { keepProject(); return recTick(0); }
 
   /** İşletim sistemi oturumu kapanıyor: kaydedilmemiş bütün çizimlerin kurtarma kaydı hemen yazılır */
   async function flush() { for (const x of [...tabs]) if (unsaved(x) && (x.doc.items.size || x.projDirty)) await writeRec(x); }
@@ -339,7 +349,7 @@ export function createTabs(o) {
     openElsewhere: (p) => { const k = pathKey(p); return !!k && tabs.some((x) => x !== active && [info(x).filePath, info(x).savePath].some((q) => pathKey(q) === k)); }, paint: () => changed('mark'), handleElsewhere,
     /** Öbür sekmelerin dosyaları: ana süreç, kayıt penceresinde bunlardan biri seçilirse yazmaz */
     pathsElsewhere: () => [...new Set(tabs.filter((x) => x !== active).flatMap((x) => [info(x).filePath, info(x).savePath]).filter(Boolean))],
-    saveTab, projectChanged, saved, background, onDoc, tick, flush, writeRec, keepProject, handleOf, activateHandle, byPath,
+    saveTab, projectChanged, saved, background, onDoc, tick, recTick, flush, writeRec, keepProject, handleOf, activateHandle, byPath,
     _doSwitch: doSwitch,
   };
 }

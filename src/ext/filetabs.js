@@ -368,7 +368,9 @@ if (HAS_DOM) {
       if (ev?.kind === 'flush') M.flush().catch((err) => console.warn('Kurtarma kaydı', err));
       else if (ev?.kind === 'opening') toast(t('{name} okunuyor…', { name: String(ev.path).split(/[\\/]/).pop() }));
     });
-    setInterval(() => { try { M.tick(); } catch (err) { console.warn('Kurtarma kaydı', err); } }, 15000);
+    const every = (ms, fn) => setInterval(() => { try { fn(); } catch (err) { console.warn('Kurtarma kaydı', err); } }, ms);
+    every(1000, () => M.recTick()); // kurtarma kaydı: ne zaman yazılacağına src/tabs/manager.js karar verir
+    every(15000, () => M.keepProject());
     paint();
   });
 }
