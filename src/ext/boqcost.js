@@ -369,6 +369,7 @@ function render(el) {
 
   el.replaceChildren(h('div', { class: 'muted', style: 'font-weight:700;margin-bottom:4px' }, t('Keşif / maliyet (canlı)')), sum, tools, viewSel, dl, tableBox,
     ...q.issues.map((tv) => h('p', { class: 'note', style: 'color:var(--danger)' }, tv)),
+    ...q.notes.map((tv) => h('p', { class: 'note' }, tv)),
     lists, settings, extra, ...COST_NOTES.map((n) => h('p', { class: 'note' }, t(n))));
   el.scrollTop = keepScroll;
 }

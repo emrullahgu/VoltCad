@@ -30,6 +30,7 @@ import { planStart, planSave, planDiscard, workingSet, trackChanges, sessionToNa
 import { wblockNative, wblockDxf, wblockAllDxf, wblockFileName } from '../block/wblock.js';
 import { insertFile } from './blockedit.js';
 import { purgePreview, purgeApply, PURGE_KINDS } from '../block/purge.js';
+import { labelDrift, labelText, labelTitle } from '../routelabel.js';
 import { auditReport, auditFix, ISSUE_LABELS } from '../block/audit.js';
 import { blockPreviewSvg, UNIT_NAMES } from '../palettes.js';
 import { rebuildBlockRefs } from '../arrays.js';
@@ -710,15 +711,16 @@ async function purgeDialog(ed) {
 // ---------------- AUDIT ----------------
 async function auditDialog(ed) {
   const H = getHost(), { h } = H, doc = ed.doc;
-  const rep = auditReport(doc);
+  const rep = auditReport(doc), labels = doc === H.modelDoc ? labelDrift(doc, H.project?.()?.list || []) : [];
   const r = await withDlg('wide', (f, resolve, close) => {
     const rows = [
       ...rep.rows.map((x) => [x.label, x.fixLabel, String(x.count), t('onarılır')]),
       ...rep.blocks.map((i) => [t(ISSUE_LABELS[i.code]), i.desc, '1', i.fixable ? t('onarılır') : t('yalnız rapor')]),
+      ...labels.map((d) => [labelTitle(), labelText(d), '1', t('yalnız rapor')]),
     ];
     f.append(
       h('h2', {}, t('Çizim denetimi (AUDIT)')),
-      h('p', { class: 'muted' }, t('{name}: {n} sorun, {f} onarılabilir. Onarım tek adımda geri alınır.', { name: doc.name, n: rep.total, f: rep.fixable })),
+      h('p', { class: 'muted' }, t('{name}: {n} sorun, {f} onarılabilir. Onarım tek adımda geri alınır.', { name: doc.name, n: rep.total + labels.length, f: rep.fixable })),
       rows.length ? h('div', { style: 'overflow:auto;max-height:52vh' }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...[t('Denetim'), t('Bulgu'), t('Sayı'), t('Eylem')].map((x) => h('th', {}, x)))),
         h('tbody', {}, ...rows.map((c) => h('tr', {}, ...c.map((x, i) => h('td', i === 2 ? { class: 'n' } : {}, x)))))))

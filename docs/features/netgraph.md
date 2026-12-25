@@ -157,6 +157,7 @@ Kodlar kopyalanmadı; yöntemler JavaScript'te yeniden yazıldı.
 **Devrenin bağlı gücü**
 - Çizimde sembolü varsa: `P = Σ(GUC × adet) / 1000` [kW]. Adet = sütun × satır; `electrical.js` `collectCircuits` ile aynıdır.
 - Sembolü yoksa pano cetvelindeki `P` [kW] kullanılır.
+- İkisi de var ve farklıysa büyük olan kullanılır, `powerMismatch` bulgusu iki değeri de yazar.
 
 **Etkilenen toplam**
 - Formül: `ΣP = Σ devre P + Σ(devresiz yük W)/1000`.
@@ -188,6 +189,7 @@ Kodlar kopyalanmadı; yöntemler JavaScript'te yeniden yazıldı.
 | `orphanRoute` | uyarı | Güzergâhın devresinin ne sembolü ne cetvel satırı var. |
 | `emptyCircuit` | uyarı | Cetvelde `P = 0` ve çizimde sembol yok. |
 | `unknownPanelSymbol` | uyarı | Pano sembolündeki ad projede tanımlı değil. |
+| `powerMismatch` | uyarı | Cetveldeki P ile çizimdeki ΣGUC farklı; hesaplar büyük güçle yapılır. |
 | `panelOnly` | bilgi | Devre yalnız cetvelde var, çizimde sembolü yok. |
 | `floatingRoute` | bilgi | Hiçbir pano ya da devreye bağlı olmayan güzergâh parçası. |
 

@@ -13,6 +13,14 @@ Mimari tasarım ve elektrik projelerinde odalar çoğu zaman tam kapalı çizilm
 - `Boşluk toleransı (HPGAPTOL) girin <x>:` alt isteminde **Enter** (boş girdi) AutoCAD `<varsayılan>` kuralıyla değeri korur ve iç nokta istemine döner; HATCH/BO bitmez (komutu bitirmek için ikinci Enter). Eklenti API'si: `registerToolOption` işleyicisinin `onEnter` alanı.
 - Aynı HPGAPTOL değeri **iç noktadan alan** (`areapick`) ve **aydınlatma yerleşimi** (`light`, oda içine tıklama) için de kullanılır.
 
+## Oda sınırı: duvar olmayan çizgiler (AYDINLATMA, ODA, AN, EXBOLGE)
+Oda içine tıklanan komutlarda (`AYDINLATMA`, `ODA`, iç noktadan alan `AN`, EXBOLGE "iç noktadan alan") programın duvar olmadığını bildiği nesneler sınır sayılmaz. Kod: `src/roomboundary.js`, test: `tests/rc5-oda-siniri.test.js`. **HATCH ve BOUNDARY değişmedi**: AutoCAD gibi görünür her çizgiyi sınır sayarlar.
+
+- **Dışlananlar:** linye, kablo, güzergâh ve kumanda hattı, elektrik sembolü, armatür, hesap yüzeyi, oda engeli, kablo tavası, yazı, tablo, antet, resim ve programın açtığı elektrik katmanları (`E-LINYE`, `E-AYDINLATMA`, `E-PRIZ`, `E-PANO`, `E-AYD-…`, `FV-…`, `VC-TEL`, `YK-…` …; dış referansta `ad|katman`). `E-AYD-ODA` (oda modeli) sınır olarak kalır.
+- **Kapı bloğu:** kanat ve yay duvar değildir; yerine menteşeden kilit ucuna eşik çizgisi konur. Oda kanadın süpürdüğü alanı kaybetmez, komşu odaya da açılmaz. Kapı, ODAACIKLIK işaretinden ya da blok adından tanınır. Eşik kurulamazsa (kanat yönü belirsiz, eşik duvara varmıyor) kapı çizildiği gibi kullanılır ve uyarı verilir. Kapısız açıklıkta HPGAPTOL kuralları geçerlidir.
+- **Uyarı:** bulunan sınır kapı kanadından, odadan küçük bir bloktan (mobilya, vitrifiye), adı elektrik / mobilya / ölçü / kapı diyen bir katmandan ya da yalnız elektrik katmanındaki çizgilerle kapanıyorsa ileti satırında ve AYDINLATMA penceresinde yazar. Blok olmayan ya da bütün plan bloğunun (dış referans) içindeki kapının kanadı ve yayı sınırsa, bir de odanın kendisi elektrik katmanında çizilip dışındaki çerçeve bulunduysa aynı uyarı çıkar. Alanı denetleyin; yanlışsa kapalı polyline seçin.
+- UGR, acil aydınlatma, ARMYERLES ve hesap yüzeyi komutları iç nokta değil seçili kapalı polyline / ODA kullanır; bu kural onları etkilemez.
+
 ## Yöntem (kenar grafı)
 ezdxf `edgeminer.py` / `edgesmith.py` (Manfred Moitzi, **MIT**) fikrinden JavaScript'te yeniden yazıldı; kod kopyalanmadı. edgeminer gevşek kenarları uç noktalarından tolerans içinde eşleyip kapalı halkaları arar. VoltCAD'de aynı fikir mevcut düzlemsel graf çözücüsüne (`src/boundtools.js`) uyarlanır:
 

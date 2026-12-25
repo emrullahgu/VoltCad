@@ -279,10 +279,11 @@ function infReach(doc, full, rect, tol) {
  * @param {{gapTol?:number, islands?:boolean, nested?:boolean, maxSegs?:number, mode?:'region'|'ring'|'hatch'}} opts
  *   'region': BOUNDARY · 'ring': ışık/alan (yalnız dış halka) · 'hatch': tarama (dış halka + adalar). ring ve hatch açıklıklı
  *   bir odada dıştaki çerçeveyi döndürmez (acceptRegion). nested: ada içindeki adalar da döner.
+ *   collect: parça toplayıcı (oda aramasında süzülmüş — src/roomboundary.js).
  * @returns {{outer, islands, area, bridges, rect, expanded:boolean}|{tooMany:true}|null}
  *   Halkaların .bv alanı kesin (bulge'lı) köşelerdir; area bu köşelerden, yaylar dahil tam hesaplanır.
  */
-export function pickRegion(doc, px, py, view, { gapTol = 0, islands = true, nested = false, maxSegs = 120000, mode = 'region' } = {}) {
+export function pickRegion(doc, px, py, view, { gapTol = 0, islands = true, nested = false, maxSegs = 120000, mode = 'region', collect = collectBoundary } = {}) {
   const tol = gapTol > 0 ? gapTol : 0;
   const ext = doc.extents?.(false);
   let full = validRect(ext) ? grow(ext, tol) : null;
@@ -293,7 +294,7 @@ export function pickRegion(doc, px, py, view, { gapTol = 0, islands = true, nest
   const minEps = Math.hypot(rect[2] - rect[0], rect[3] - rect[1]) * 1e-9; // yerel aramada da görünümün birleştirme toleransı
   const guard = mode === 'ring' || mode === 'hatch';
   const solve = (R, cap = maxSegs) => {
-    const raw = collectBoundary(doc, R, cap);
+    const raw = collect(doc, R, cap);
     if (!raw) return { tooMany: true };
     const segs = splitExact(raw, minEps);
     // halka kipinde adalar yalnız doğrulama için hesaplanır, sonuçta yer almaz (ışık/alan tek dış halka bekler)
@@ -314,11 +315,11 @@ export function pickRegion(doc, px, py, view, { gapTol = 0, islands = true, nest
   };
   // kalabalık görünüm: önce noktanın çevresi
   let first = null;
-  if (collectBoundary(doc, rect, Math.min(LOCAL_FROM, maxSegs))) first = rect;
+  if (collect(doc, rect, Math.min(LOCAL_FROM, maxSegs))) first = rect;
   else {
     let s = Math.max(rect[2] - rect[0], rect[3] - rect[1]) / 64;
     // çok sık çizimde (kesişen on binlerce uzun çizgi) kesişim sayısı karesel büyür: başlangıç karesi seyrekleşene dek küçülür
-    for (let k = 0; k < 8 && !collectBoundary(doc, [px - s, py - s, px + s, py + s], LOCAL_START); k++) s /= 4;
+    for (let k = 0; k < 8 && !collect(doc, [px - s, py - s, px + s, py + s], LOCAL_START); k++) s /= 4;
     rect = [px - s, py - s, px + s, py + s];
   }
   const outside = (reg) => { const bb = bboxOf([reg.outer]); return !covers(base, bb); };

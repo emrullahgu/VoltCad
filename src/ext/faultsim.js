@@ -11,7 +11,7 @@
 import {
   registerCommand, registerTool, registerAction, registerMenuItem, registerExportItem, registerInit, extData, getHost, onActiveDoc,
 } from '../ext-api.js';
-import { buildNetGraph, nodeOfEntity, resolveTarget, simulateOpen } from '../netgraph.js';
+import { buildNetGraph, nodeOfEntity, resolveTarget, simulateOpen, powerMismatches, withLargerPower } from '../netgraph.js';
 import { buildNetModel, resolveBus, netLabel } from '../net/model.js';
 import { modesOf, NORMAL_MODE } from '../net/opmodes.js';
 import {
@@ -103,7 +103,8 @@ function modeOf(M, id = FS.modeId) {
 function simOptions(C, mode) {
   const ext = C.project?.ext || {};
   return {
-    mode, project: C.project, settings: settings(), sc: mdoc()?.sc2, catalog: lookup,
+    // çizimdeki güç cetveldekinden büyükse otomatik cihaz akımları da büyük güçle
+    mode, project: C.project && { ...C.project, list: withLargerPower(C.project.list, powerMismatches(C.G)) }, settings: settings(), sc: mdoc()?.sc2, catalog: lookup,
     tcc: Array.isArray(ext.tcc?.devices) ? ext.tcc.devices : [], table: Array.isArray(ext.tcc?.table) ? ext.tcc.table : [],
   };
 }

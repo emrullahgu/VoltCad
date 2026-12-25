@@ -12,7 +12,7 @@ import {
   registerCommitHook, registerGridConnSource, extData, extOpen, getHost, registerDocState,
 } from '../ext-api.js';
 import { findingId, registerPack, getPack } from '../rules.js';
-import { buildNetGraph } from '../netgraph.js';
+import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js';
 import { buildNetModel } from '../net/model.js';
 import { modesOf } from '../net/opmodes.js';
 import { normalizeLfSettings } from '../net/loadflow.js';
@@ -82,7 +82,7 @@ export function computeGridConn(ctx = {}) {
   try { G = buildNetGraph(doc && typeof doc.items === 'object' ? doc : null, project); } catch { G = buildNetGraph(null, project); }
   const M = buildNetModel({ project, graph: G, net: doc?.net ?? null });
   let res = null;
-  try { res = list.length ? computeProject(list, P.source) : null; } catch { res = null; }
+  try { res = list.length ? computeProject(withLargerPower(list, powerMismatches(G)), P.source) : null; } catch { res = null; }
   const A = assessDg({ M, settings: st, lfSettings: lf, scSettings: sc, lookup: cableLookup, panelRes: res });
   const val = { A, M, res };
   if (key) memo = { key, val };
@@ -117,7 +117,7 @@ export function dgCtxFindings(ctx) {
     const M = buildNetModel({ project, graph: G || buildNetGraph(null, project), net: ctx.doc?.net ?? null });
     if (!dgSources(M).length) return ctx._dgF;
     let res = null;
-    try { res = ctx.panels(); } catch { res = null; }
+    try { res = (ctx.netPanels || ctx.panels)(); } catch { res = null; }
     const A = assessDg({ M, settings: P.ext[KEY], lfSettings: P.ext?.loadflow || {}, scSettings: ctx.doc?.sc2 || null, panelRes: res });
     ctx._dgF = dgFindings(A);
   } catch (err) {

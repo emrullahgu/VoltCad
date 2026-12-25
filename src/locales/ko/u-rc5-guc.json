@@ -1,0 +1,11 @@
+{
+  "{circuit}: cetvelde {panel} kW, çizimde {drawing} kW": "{circuit}: 결선표 {panel} kW, 도면 {drawing} kW",
+  "Cetveldeki güç çizimdekinden farklı ({list}) — büyük olan güçle hesaplandı; cetveli ya da çizimi düzeltin": "결선표의 전력이 도면과 다릅니다({list}) — 더 큰 전력으로 계산했습니다. 결선표나 도면을 수정하십시오",
+  "Cetveldeki P ile sembollerin GUC değerlerini eşitleyin (PANO: \"Çizimden güncelle\" ya da sembollerde GUC)": "결선표의 P와 기호의 GUC 값을 일치시키십시오(PANO: \"도면에서 업데이트\" 또는 기호의 GUC)",
+  "{text} (en düşük yükte küçük olan güç alındı)": "{text} (최소 부하에서는 더 작은 전력을 사용)",
+  "HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi3 = %{thd3} ile Ö1 sağlanmaz — denetlenemedi. Satırın adını \"pano/devre no\" biçiminde yazın (ör. {example})": "HARMONIK 행을 어떤 회로에도 연결할 수 없습니다({list}). 이 회로의 행이라면 THDi3 = {thd3}%에서 기준 1을 충족하지 않습니다 — 확인되지 않음. 행 이름을 \"분전반/회로 번호\" 형식으로 입력하십시오(예: {example})",
+  "HARMONIK satırı hiçbir devreye bağlanamadı: {list} — satırın adını \"pano/devre no\" biçiminde yazın (ör. {example})": "어떤 회로에도 연결되지 않은 HARMONIK 행: {list} — 행 이름을 \"분전반/회로 번호\" 형식으로 입력하십시오(예: {example})",
+  "HARMONIK penceresinde satırın adını düzeltin": "HARMONIK 창에서 행 이름을 수정하십시오",
+  "BOYUTLANDIR satırı adıyla devreye bağlar: adı \"pano/devre no\" biçiminde yazın (ör. ADP/1). Açıklaması bu adla birebir aynı olan tek bir devre varsa o da tanınır.": "BOYUTLANDIR는 이름으로 행을 회로에 연결합니다. 이름을 \"분전반/회로 번호\" 형식으로 입력하십시오(예: ADP/1). 설명이 이 이름과 정확히 같은 회로가 하나뿐이면 그 회로도 인식됩니다.",
+  "üst sınır (kaynak verisi yok)": "상한값(전원 데이터 없음)"
+}

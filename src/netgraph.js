@@ -394,7 +394,7 @@ export function buildNetGraph(doc, project = null, opt = {}) {
       if (sp && (!pa || pa === sp.pano) && (!de || de === sp.devre)) { ck = net.circuit; how = 'net'; }
     }
     const t = typeKey(e), n = symCount(e);
-    const node = { key: `L:${validUid(e.uid) ? e.uid : `${ld.ref.sheet}#${ld.ref.id ?? 'i' + ld.ref.idx}`}`, kind: 'load', label: t.label, cat: t.cat, n, W: gucW(e) * n, gucMissing: getAttr(e, 'GUC') == null || getAttr(e, 'GUC') === '', pt: ld.pt, sheet: ld.ref.sheet, net: net?.id ?? null, inferred: how === 'net', uid: validUid(e.uid) ? e.uid : null };
+    const node = { key: `L:${validUid(e.uid) ? e.uid : `${ld.ref.sheet}#${ld.ref.id ?? 'i' + ld.ref.idx}`}`, kind: 'load', label: t.label, cat: t.cat, n, W: gucW(e) * n, gucBad: parsePowerW(getAttr(e, 'GUC')) == null, gucMissing: getAttr(e, 'GUC') == null || getAttr(e, 'GUC') === '', pt: ld.pt, sheet: ld.ref.sheet, net: net?.id ?? null, inferred: how === 'net', uid: validUid(e.uid) ? e.uid : null };
     if (G.nodes.has(node.key)) node.key += `#${ld.ref.sheet}#${ld.ref.id ?? ld.ref.idx}`;
     add(node); addRef(node, ld.ref);
     if (!ck) { (pa ? noCircuit : orphan).push(node); return; }
@@ -443,6 +443,15 @@ export function buildNetGraph(doc, project = null, opt = {}) {
     n.loads = cnt(ls);
     n.kWDrawing = ls.length ? ls.reduce((s2, x) => s2 + x.W, 0) / 1000 : null;
     n.kW = n.kWDrawing ?? n.kWRow ?? 0;
+    // cetvel ile çizim farklıysa büyük güç hesaba girer: küçük değerle hiçbir hesap olduğundan elverişli çıkmasın
+    if (n.row && n.kWDrawing != null && +n.kWDrawing.toFixed(3) !== n.kWRow) {
+      const gap = ls.some((x) => x.gucBad); // gücü okunamayan sembol: çizim toplamı alt sınırdır
+      n.kW = Math.max(n.kWDrawing, n.kWRow);
+      if (!((gap || n.row._gucIz != null) && n.kWRow > n.kWDrawing)) {
+        n.powerMismatch = { panel: n.kWRow, drawing: n.kWDrawing, gap };
+        issue('powerMismatch', 'warning', powerMismatchText([{ ck: n.ck, ...n.powerMismatch }]), [n.key], refsOf(ls));
+      }
+    }
     if (n.missingRow && ls.length && !n.noPanel) issue('notInPanel', 'warning', t('{circuit} devresi çizimde var ({n} sembol) ama {panel} cetvelinde satırı yok — şalter bilgisi eksik', { circuit: n.ck, n: n.loads, panel: n.pano }), [n.key], refsOf(ls));
     if (n.row && !ls.length) {
       if (+n.row.P > 0) issue('panelOnly', 'info', t('{circuit} yalnız cetvelde (P = {p} kW); çizimde yük sembolü yok', { circuit: n.ck + (n.desc ? ' ' + n.desc : ''), p: nf(n.row.P, 3) }), [n.key]);
@@ -459,6 +468,37 @@ export function buildNetGraph(doc, project = null, opt = {}) {
   const sev = { error: 0, warning: 1, info: 2 };
   G.issues.sort((a, b) => sev[a.severity] - sev[b.severity]);
   return G;
+}
+
+// ---------------------------------------------------------------- cetvel / çizim güç farkı
+/** Cetvel P'si çizimdeki ΣGUC'tan farklı devreler: [{ck, pano, devre, panel, drawing, gap}] (kW) */
+export const powerMismatches = (G) => [...G.nodes.values()].filter((n) => n.powerMismatch).map((n) => ({ ck: n.ck, pano: n.pano, devre: n.devre, ...n.powerMismatch }));
+/** Farkın iki değerini de yazan ileti */
+export function powerMismatchText(list, { max = 6 } = {}) {
+  const items = list.slice(0, max).map((m) => t('{circuit}: cetvelde {panel} kW, çizimde {drawing} kW', { circuit: m.ck, panel: nf(m.panel, 3), drawing: nf(m.drawing, 3) }));
+  if (list.length > max) items.push(`+${list.length - max}`);
+  return t('Cetveldeki güç çizimdekinden farklı ({list}) — büyük olan güçle hesaplandı; cetveli ya da çizimi düzeltin', { list: items.join('; ') });
+}
+/**
+ * Hesap için pano listesi: çizimdeki gücü cetveldekinden büyük olan devrelerde P = çizim gücü. Yükseltilecek devre yoksa listenin
+ * kendisi döner (sonuçlar birebir aynı kalır); varsa yalnız ilgili panolar kopyalanır, girdi değişmez.
+ */
+export function withLargerPower(list, mismatches = []) {
+  const up = mismatches.filter((m) => m.drawing > m.panel);
+  if (!up.length || !Array.isArray(list)) return list;
+  return list.map((pn) => {
+    const mine = up.filter((m) => m.pano === pn?.name);
+    if (!mine.length) return pn;
+    const circuits = pn.circuits.slice();
+    for (const m of mine) {
+      const i = circuits.findIndex((c) => String(c?.no ?? '') === m.devre), c = circuits[i];
+      if (!c || !(m.drawing > (+c.P || 0))) continue;
+      // gücü tam okunamayan devre işareti (panel.js powerGap) yeni güçle de geçerli kalır
+      const gap = m.gap || (c._gucEksik != null && +c._gucEksik === (+c.P || 0));
+      circuits[i] = { ...c, P: m.drawing, ...(gap ? { _gucEksik: m.drawing } : {}) };
+    }
+    return { ...pn, circuits };
+  });
 }
 
 // ---------------------------------------------------------------- sorgular
@@ -511,7 +551,7 @@ export function breakerOf(G, key) {
 /**
  * Düğüm kümesinin özeti.
  * @returns {{loads, n, W, kW, circuits, panels, breakers, sheets, refs, routes}}
- *  kW: etkilenen devrelerin bağlı (kurulu) gücü — devrenin çizimde sembolü varsa ΣGUC, yoksa cetvel P
+ *  kW: etkilenen devrelerin bağlı (kurulu) gücü — devrenin çizimde sembolü varsa ΣGUC, yoksa cetvel P; ikisi farklıysa büyüğü
  */
 export function summarize(G, keys) {
   const set = keys instanceof Set ? keys : new Set(keys);

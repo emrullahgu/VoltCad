@@ -203,7 +203,7 @@ function zoneDialog(ed) {
           const pts = [];
           for (let i = 0; i < ring.length; i += 2) pts.push([ring[i], ring[i + 1]]);
           addSource({ kind: 'area', pts, zones: [{ zone: '2', r_m: 0 }] });
-          say(t('Alan kaynağı eklendi ({ptsCount} köşe)', { ptsCount: pts.length }));
+          say(t('Alan kaynağı eklendi ({ptsCount} köşe)', { ptsCount: pts.length }) + (ring.warn ? ' — ' + ring.warn : ''));
         }, { picking: true });
       } }, t('+ İç noktadan alan')),
       h('button', { class: 'btn small', type: 'button', 'data-ex': 'draw', onclick: () => {
@@ -407,7 +407,7 @@ function markDialog(ed) {
           calcInputChanged();
           say(t('{idsCount} bloğa Ex işareti {v}', { idsCount: ids.length, v: v ? t('atandı') : t('kaldırıldı') }));
           resolve(true); close();
-        } }, 'Uygula'),
+        } }, t('Uygula')),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(false); close(); } }, t('İptal'))));
   });
 }

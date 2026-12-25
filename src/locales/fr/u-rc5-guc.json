@@ -1,0 +1,11 @@
+{
+  "{circuit}: cetvelde {panel} kW, çizimde {drawing} kW": "{circuit} : {panel} kW dans la nomenclature, {drawing} kW dans le dessin",
+  "Cetveldeki güç çizimdekinden farklı ({list}) — büyük olan güçle hesaplandı; cetveli ya da çizimi düzeltin": "La puissance de la nomenclature diffère de celle du dessin ({list}) — calcul effectué avec la plus grande puissance ; corrigez la nomenclature ou le dessin",
+  "Cetveldeki P ile sembollerin GUC değerlerini eşitleyin (PANO: \"Çizimden güncelle\" ya da sembollerde GUC)": "Faites correspondre P de la nomenclature et les valeurs GUC des symboles (PANO : \"Mettre à jour depuis le dessin\" ou GUC sur les symboles)",
+  "{text} (en düşük yükte küçük olan güç alındı)": "{text} (à charge minimale, la plus petite puissance a été utilisée)",
+  "HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi3 = %{thd3} ile Ö1 sağlanmaz — denetlenemedi. Satırın adını \"pano/devre no\" biçiminde yazın (ör. {example})": "Une ligne HARMONIK n’a pu être affectée à aucun circuit ({list}) ; si elle concerne ce circuit, le critère 1 n’est pas satisfait avec THDi3 = {thd3} % — non vérifié. Saisissez le nom de la ligne sous la forme \"tableau/n° de circuit\" (ex. {example})",
+  "HARMONIK satırı hiçbir devreye bağlanamadı: {list} — satırın adını \"pano/devre no\" biçiminde yazın (ör. {example})": "Ligne HARMONIK affectée à aucun circuit : {list} — saisissez le nom de la ligne sous la forme \"tableau/n° de circuit\" (ex. {example})",
+  "HARMONIK penceresinde satırın adını düzeltin": "Corrigez le nom de la ligne dans la fenêtre HARMONIK",
+  "BOYUTLANDIR satırı adıyla devreye bağlar: adı \"pano/devre no\" biçiminde yazın (ör. ADP/1). Açıklaması bu adla birebir aynı olan tek bir devre varsa o da tanınır.": "BOYUTLANDIR affecte la ligne à un circuit par son nom : saisissez-le sous la forme \"tableau/n° de circuit\" (ex. ADP/1). Si un seul circuit a une description identique à ce nom, il est aussi reconnu.",
+  "üst sınır (kaynak verisi yok)": "limite supérieure (données de source absentes)"
+}

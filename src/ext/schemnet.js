@@ -20,7 +20,7 @@ import {
   POT_TYPES, POT_TYPE_KEYS, COLORS, normColor,
 } from '../schemnet.js';
 import { collectStrips, terminalRows, stripSummary, planTerminalNumbers, terminalAttrChanges, TERMINAL_KINDS, GENDER_TR } from '../terminals.js';
-import { collectCables, cableUsage, autoAssign, wireCableChanges, ensureCableBlock, cableDefEntity, coresText } from '../cables.js';
+import { collectCables, cableUsage, autoAssign, wireCableChanges, ensureCableBlock, cableDefEntity, coresText, lengthInput } from '../cables.js';
 import { planWireNumbers, wireNumberChanges, normalizeOptions, SCHEMES, WNO_LAYER, defaultHeight } from '../wirenum.js';
 import { schemModel, schemRows, SCHEMNET_PACK, setCatalogLookup } from '../schemrules.js';
 import { setAttr, pinChanges, symbolSize } from '../devices.js';
@@ -214,7 +214,7 @@ export function assignCable(o, H = getHost()) {
   const cur = o.cable ? (M.idx.resolve(o.cable.uid) || M.idx.resolve(o.cable.full) || M.idx.resolve(o.cable.dt) || o.cable) : null;
   let cable = cur, ref;
   if (!cable) {
-    const spec = o.spec || {};
+    const spec = { ...o.spec, length: lengthInput(o.spec?.length) };
     if (!String(spec.dt || '').trim()) throw new Error(t('Kablo DT\'si gerekli (ör. -W1)'));
     ensureCableBlock(H.doc);
     const xs = ws.map((w) => wireMid(w.pts));
@@ -445,6 +445,7 @@ async function cableDialog() {
         h('button', { class: 'btn', type: 'button', disabled: !ws.some((w) => w.data?.cable), onclick: () => { resolve({ act: 'remove' }); close(); } }, t('Atamayı kaldır')),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
         h('button', { class: 'btn primary', type: 'button', disabled: !ws.length, onclick: () => {
+          if (target.value === 'new') { try { lengthInput(len.value); } catch (err) { H.toast(err.message, true); len.focus?.(); return; } }
           resolve(target.value === 'new' ? { act: 'assign', spec: { dt: dt.value.trim(), type: type.value.trim(), partId: part.value.trim(), length: len.value.trim(), cores: cores.value.trim(), shield: shield.checked } } : { act: 'assign', cable: M.cables[+target.value] });
           close();
         } }, t('Ata'))));

@@ -211,7 +211,7 @@ const app = {
   plotDialog: () => plotDialog(),
   panelDialog: () => panelDialog(),
   boqDialog: () => boqDialog(),
-  placePanel: (p) => placePanel(p),
+  placePanel: (p, mode) => placePanel(p, mode),
   setPlotWindow: (w) => { plotState.window = w; plotState.area = 'window'; },
   selBox: () => selBox(),
   symbolSize: null,
@@ -1063,7 +1063,7 @@ app.lightDialog = (ring) => {
       toast(t('{n} armatür yerleştirildi — Ē ≈ {Eavg} lx', { n: res.n, Eavg: fmt(res.Eavg, 0) }));
       resolve(true); close();
     };
-    f.append(h('h2', {}, t('Aydınlatma hesabı (lümen yöntemi)')), g, out,
+    f.append(h('h2', {}, t('Aydınlatma hesabı (lümen yöntemi)')), ring.warn ? h('p', { class: 'bad' }, ring.warn) : '', g, out,
       h('p', { class: 'note' }, t('UF; armatürün fotometrik verisi, oda indeksi (k) ve tavan/duvar/zemin yansıtmalarına göre üretici UF tablosundan alınmalıdır. Hedef değerler tipiktir; TS EN 12464-1 ve proje şartnamesiyle doğrulayın. Yöntem ortalama aydınlık düzeyi verir; düzgünlük ve kamaşma (UGR) için fotometrik hesap (ör. DIALux/Relux) gerekir.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')), h('button', { class: 'btn primary', type: 'button', onclick: place }, t('Armatürleri yerleştir'))));
     upd();
@@ -1594,17 +1594,15 @@ async function pickRoute(i) {
   editor.sel.clear(); editor.selectionChanged();
   panelDialog();
 }
-function placePanel(p) {
+function placePanel(p, mode = null) {
   const hgt = app.textHeight || editor.defaultTextHeight();
-  if (app.panelPlaceMode === 'boq') {
-    app.panelPlaceMode = null;
+  if (mode === 'boq') {
     let ents;
     try { ents = boqEntities(doc, projectBoq(panelProject.list, doc, panelProject.source), p, hgt); } catch (err) { toast(err.message, true); return; }
     doc.addEntities(t('Metraj tablosu'), ents); renderLayers(); toast(t('Metraj tablosu: {length} nesne', { length: ents.length })); renderer.zoomExtents();
     return;
   }
-  if (app.panelPlaceMode === 'riser') {
-    app.panelPlaceMode = null;
+  if (mode === 'riser') {
     let out;
     try { out = riserEntities(doc, panelProject.list, p, hgt, panelProject.source); } catch (err) { toast(err.message, true); return; }
     doc.addEntities(t('Kolon şeması'), out.entities);

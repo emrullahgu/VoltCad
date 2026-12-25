@@ -272,7 +272,7 @@ async function impactDialog() {
     const end = () => { resolve(null); close(); };
     const td = (v, n = false) => h('td', n ? { class: 'n' } : {}, v);
     const circRows = A.circuits.map((c) => h('tr', { title: t('Devrenin nesnelerini seç'), onclick: () => { end(); selectRefs([...c.refs, ...c.children.flatMap((k) => G.nodes.get(k)?.refs || [])], c.ck); } },
-      td(c.ck), td(c.desc || ''), td(String(c.loads || 0), true), td(nf(c.kW, 3), true), td(c.kWDrawing != null ? t('çizim ΣGUC') : t('cetvel P')), td(c.missingRow ? t('cetvelde yok') : '')));
+      td(c.ck), td(c.desc || ''), td(String(c.loads || 0), true), td(nf(c.kW, 3), true), td(c.kWDrawing != null && c.kW === c.kWDrawing ? t('çizim ΣGUC') : t('cetvel P')), td(c.missingRow ? t('cetvelde yok') : '')));
     const ph = R.path.map((k) => nodeLabel(G, k)).join(' → ');
     f.append(
       h('h2', {}, t('Etki analizi — {label}', { label })),

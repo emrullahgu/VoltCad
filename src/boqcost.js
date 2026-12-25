@@ -9,14 +9,15 @@
 // → miktar (IfcPhysicalQuantity) × birim değer (IfcCostValue). Yalnız fikir alınmıştır; kod kopyalanmamıştır.
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
-import { collectInstances, blockLabel } from './count.js';
-import { normCable, parallelCount, lineName } from './boq.js';
+import { collectInstances, blockLabel, insertCount } from './count.js';
+import { diagramClassifier } from './diagsym.js';
+import { normCable, parallelCount, lineName, diagramNotes } from './boq.js';
 import { isMccbRow } from './selectivity.js';
 
 export const deviceName = (curve, In, three, row) => (isMccbRow({ ...row, InUsed: In }) ? `Kompakt şalter (MCCB) ${In} A ${three ? '3P' : '1P'}` : `Otomatik sigorta (MCB) ${curve}${In ?? '?'} A ${three ? '3P' : '1P'}`);
 import { entLength } from './qprops.js';
 import { unitToMeter } from './calc.js';
-import { fold, unitFactor, unitLabel, unitLabelOut, currencyCode, toCsv, csvNum } from './prices.js';
+import { fold, unitFactor, unitKey, unitLabel, unitLabelOut, currencyCode, toCsv, csvNum } from './prices.js';
 import { t, tOut, N_ } from './i18n.js';
 import { srcOut, itemOut, pctOut } from './i18nout.js';
 import { round } from './report-round.js';
@@ -66,7 +67,7 @@ export function normalizeState(st) {
 
 // ---------------------------------------------------------------- miktarlar
 
-/** Kalem anahtarı (eşleme kaydı bu anahtarla tutulur; METRAJ kalem adına bağlıdır) */
+/** Kalem anahtarı (eşleme kaydı bu anahtarla tutulur; METRAJ kalem adına bağlıdır). Çevrilemeyen ikinci birimde sonuna birim eklenir. */
 export const rowKey = (cat, item) => `${cat}|${item}`;
 
 function compileRules(rules, issues) {
@@ -83,18 +84,20 @@ function compileRules(rules, issues) {
  * @param {CadDocument|null} doc
  * @param {object|null} src kaynak (trafo) verisi
  * @param {{nested?:boolean, linear?:boolean, linearRules?:object[], extra?:object[]}} o
- * @returns {{rows: {key, cat, item, unit, qty, byPanel: Object<string, number>, note?}[], issues: string[]}}
+ * @returns {{rows: {key, cat, item, unit, qty, byPanel: Object<string, number>, note?}[], issues: string[], notes: string[]}} notes: bilgi (şema sembolleri)
  */
 export function costQuantities(list = [], doc = null, src = null, o = {}) {
-  const rows = new Map(), issues = [];
+  const rows = new Map(), issues = [], notes = [], fine = new Set(); // fine: birimi çevrilen satırlar (km'de 3 ondalık metreyi yutar)
   const add = (cat, item, unit, qty, panel, note) => {
     if (!(qty > 0)) return;
-    let key = rowKey(cat, item), r = rows.get(key);
-    if (r && unitLabel(r.unit) !== unitLabel(unit)) { // metre ile adet toplanmaz: birimi farklı aynı adlı kalem ayrı satırdır
-      const uf = unitFactor(unit, r.unit);
-      if (uf.ok && !uf.warn) qty *= uf.factor; else { key += `|${unitLabel(unit)}`; r = rows.get(key); }
-    }
+    // aynı kalem başka birimle: uzunluklar (m / km / 100 m) satırın birimine çevrilip toplanır; çevrilemeyen birim ayrı satırdır.
+    // İlk birim eski anahtarı korur (kayıtlı eşlemeler), sonraki birimlerin anahtarına birim eklenir (bütün uzunluklar: m).
+    const base = rowKey(cat, item), joins = (x) => { const u = unitFactor(unit, x.unit); return u.ok && !u.warn; };
+    let key = base, r = rows.get(key);
+    if (r && !joins(r)) { key = `${base}|${unitFactor(unit, 'm').ok ? 'm' : unitKey(unit)}`; r = rows.get(key); }
     if (!r) rows.set(key, (r = { key, cat, item, unit, qty: 0, byPanel: {} }));
+    const k = unitFactor(unit, r.unit).factor;
+    if (k !== 1) { qty *= k; fine.add(r); }
     r.qty += qty;
     const p = panel || UNASSIGNED;
     r.byPanel[p] = (r.byPanel[p] || 0) + qty;
@@ -125,7 +128,9 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     const names = new Set(list.map((p) => p.name));
     const dyn = new Map(DYNAMIC_SYMBOLS.map((d) => [d.name, d]));
     let inst = [];
-    try { inst = collectInstances(doc, { nested: !!o.nested, states: true, attrs: ['PANO'], duplicates: false, exploded: false }).instances; } catch (err) { issues.push(t('Blok sayımı yapılamadı: {msg}', { msg: err.message })); }
+    const kindOf = diagramClassifier(doc, list), diag = { n: 0, unsure: 0 };
+    const skip = (e, box) => { const k = kindOf(e, box); if (k === 'diagram') diag.n += insertCount(e); else if (k && list.length) diag.unsure += insertCount(e); return k === 'diagram'; };
+    try { inst = collectInstances(doc, { nested: !!o.nested, states: true, attrs: ['PANO'], duplicates: false, exploded: false, skip }).instances; } catch (err) { issues.push(t('Blok sayımı yapılamadı: {msg}', { msg: err.message })); }
     for (const x of inst) {
       const d = dyn.get(x.name);
       const item = d ? `${blockLabel(x.name)} — ${x.state || d.states[0][0]}` : blockLabel(x.name);
@@ -133,6 +138,7 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
       add('Semboller / bloklar', item, 'adet', x.w, pano, null);
       if (pano && !names.has(pano) && !issues.some((s) => s.includes(`"${pano}"`))) issues.push(t('Sembollerde PANO özniteliği "{pano}" projede tanımlı değil (ayrı sütunda gösterilir)', { pano }));
     }
+    notes.push(...diagramNotes(diag, t));
     // kanal / boru: kural eşleşen katmanlardaki doğrusal nesnelerin boyu (model uzayı, üst düzey)
     if (o.linear !== false) {
       const rules = compileRules(o.linearRules || DEFAULT_LINEAR_RULES, issues);
@@ -150,11 +156,11 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
       }
     }
   }
-  for (const x of o.extra || []) if (x.item) add(x.cat || 'Ek kalemler', x.item, x.unit || 'adet', +x.qty || 0, x.panel || '', t('elle eklendi'));
+  for (const x of o.extra || []) if (x.item) add(x.cat || 'Ek kalemler', x.item, String(x.unit ?? '').trim() || 'adet', +x.qty || 0, x.panel || '', t('elle eklendi'));
   const ci = (c) => { const i = CATS.indexOf(c); return i < 0 ? CATS.length : i; };
   const out = [...rows.values()].sort((a, b) => ci(a.cat) - ci(b.cat) || a.cat.localeCompare(b.cat, 'tr') || a.item.localeCompare(b.item, 'tr', { numeric: true }));
-  for (const r of out) { r.qty = round(r.qty, 3); for (const k of Object.keys(r.byPanel)) r.byPanel[k] = round(r.byPanel[k], 3); }
-  return { rows: out, issues };
+  for (const r of out) { const d = fine.has(r) ? 6 : 3; r.qty = round(r.qty, d); for (const k of Object.keys(r.byPanel)) r.byPanel[k] = round(r.byPanel[k], d); }
+  return { rows: out, issues, notes };
 }
 
 // ---------------------------------------------------------------- eşleştirme
@@ -363,7 +369,7 @@ export function costCsv(cost, { title = tOut('Keşif / maliyet özeti'), notes =
   const R = [[title], [],
     [tOut('Kategori'), tOut('Kalem'), tOut('Miktar'), tOut('Birim'), tOut('Poz No'), tOut('Poz tanımı'), tOut('Fiyat listesi'), tOut('Fire %'), tOut('Miktar (fire dahil)'), tOut('Fiyat birimi'), tOut('Birim fiyat'), tOut('Para birimi'), tOut('Kur'), tOut('Tutar ({cur})', { cur }), tOut('İşçilik ({cur})', { cur }), tOut('Malzeme ({cur})', { cur }), tOut('Durum')]];
   for (const L of cost.lines) {
-    R.push([srcOut(L.cat), itemOut(L), csvNum(L.qty, 3), unitLabelOut(L.unit), L.poz || L.ref?.poz || '', L.pozDesc || '', L.listName || '', L.poz ? csvNum(L.wastePct, 2) : '', L.poz ? csvNum(L.qtyGross, 3) : '',
+    R.push([srcOut(L.cat), itemOut(L), csvNum(L.qty, 6), unitLabelOut(L.unit), L.poz || L.ref?.poz || '', L.pozDesc || '', L.listName || '', L.poz ? csvNum(L.wastePct, 2) : '', L.poz ? csvNum(L.qtyGross, round(L.qty, 3) === L.qty ? 3 : 6) : '',
       L.poz ? unitLabelOut(L.priceUnit) : '', L.unitPrice != null ? csvNum(L.unitPrice, 4) : '', L.currency || '', L.rate != null && L.currency !== cur ? csvNum(L.rate, 6) : '',
       L.status === 'ok' || L.status === 'warn' ? csvNum(L.amount) : L.amountForeign != null ? `(${csvNum(L.amountForeign)} ${L.currency})` : '',
       L.status === 'ok' || L.status === 'warn' ? csvNum(L.labor) : '', L.status === 'ok' || L.status === 'warn' ? csvNum(L.material) : '',

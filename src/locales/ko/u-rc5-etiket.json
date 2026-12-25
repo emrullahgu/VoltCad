@@ -1,0 +1,18 @@
+{
+  "{key}: çizimdeki etikette {label}, cetvelde {panel}": "{key}: 도면 레이블은 {label}, 분전반 결선표는 {panel}",
+  "blok içinde": "블록 내부",
+  "kilitli katman": "잠긴 도면층",
+  "elle yazılmış": "수동으로 수정됨",
+  "Linye etiketi cetveldeki kablodan farklı": "회로 레이블이 분전반 결선표의 케이블과 다름",
+  "PANO penceresinde \"{button}\" düğmesine basın; blok içindeki, kilitli katmandaki ve elle yazılmış etiketleri siz düzeltin": "PANO 창에서 \"{button}\"을(를) 누르십시오. 블록 내부, 잠긴 도면층, 수동으로 수정된 레이블은 직접 수정하십시오",
+  "Güncellenen linye etiketi: {n}": "업데이트된 회로 레이블: {n}",
+  "Güncellenmeyen etiketler: {list}": "업데이트되지 않은 레이블: {list}",
+  "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: silip yeniden yerleştirin": "도면에 배치된 단선결선도, 분전반 결선표, 간선 계통도 또는 물량표는 이전 값을 표시합니다. 삭제한 후 다시 배치하십시오",
+  "Kablo boyutlandırması": "케이블 굵기 선정",
+  "Linye etiketleri güncellendi": "회로 레이블이 업데이트됨",
+  "Etiketleri güncelle": "레이블 업데이트",
+  "Linye etiketlerindeki kablolar cetvelle aynı.": "회로 레이블의 케이블이 분전반 결선표와 일치합니다.",
+  "mesnet uygun": "지지물 적합",
+  "mesnet yetersiz": "지지물 강도 부족",
+  "hesaplanan ip = n·Ik3 (n = {n})": "계산된 ip = n·Ik3 (n = {n})"
+}

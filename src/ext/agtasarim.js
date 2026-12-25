@@ -14,7 +14,7 @@ import {
   getApi, loadFlowResult, getShortCircuit,
 } from '../ext-api.js';
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
-import { buildNetGraph } from '../netgraph.js';
+import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js';
 import { buildNetModel, normalizeNet, EARTHING } from '../net/model.js';
 import { analyze, modesOf } from '../net/opmodes.js';
 import { VIEW_KINDS, VIEW_KEYS, PAGE_MARK_RE, pageKey, pageKeyLegacy } from '../net/views.js';
@@ -209,11 +209,12 @@ export function currentDocBundle() {
   const H = getHost();
   const P = H.project();
   const M = currentNetModel();
+  const list = withLargerPower(P.list, powerMismatches(M.G)); // cetvel / çizim güç farkında büyük güç
   let sc = null;
   try { sc = getShortCircuit() || null; } catch { sc = null; }
   let panelRes = null;
-  try { panelRes = computeProject(P.list, P.source); } catch { panelRes = null; }
-  const resolver = deviceResolver(P, { catalog, overrides: P.ext?.faultsim?.devices || null });
+  try { panelRes = computeProject(list, P.source); } catch { panelRes = null; }
+  const resolver = deviceResolver({ ...P, list }, { catalog, overrides: P.ext?.faultsim?.devices || null });
   let pairs = null;
   // seçicilik çiftleri projenin OLDUĞU GİBİ hâlinden (BOYUTLANDIR çalışma kopyası değil): cihaz anma akımları pano cetveliyle aynı
   try { pairs = panelRes ? selectivitySummary(P.list, panelRes, sc, [], { catalog }) : null; } catch { pairs = null; }
@@ -394,7 +395,7 @@ async function wizardDialog() {
           h('div', { style: 'max-height:40vh;overflow:auto' }, h('table', { class: 'count-table', style: 'font-size:11px' },
             h('thead', {}, h('tr', {}, ...[t('Pano'), t('Devre'), 'Ib A', 'In A', t('Kesit önce'), t('Kesit sonra'), t('Belirleyici'), t('Durum')].map((x) => h('th', {}, x)))),
             h('tbody', {}, ...R.rows.map((r) => h('tr', {}, td(r.pano), td(r.no), td(f2(r.Ib, 1)), td(r.In ?? '—'),
-              td(r.from ? `${r.from.n > 1 ? r.from.n + '×' : ''}${f2(r.from.S, 1)}` : '—'), td(`${r.to.n > 1 ? r.to.n + '×' : ''}${f2(r.to.S, 1)}`), td(governingText(r.governing)), td({ ok: 'uygun', bad: 'YETERSİZ', unchecked: 'kontrol edilemedi' }[r.status] || r.status)))))));
+              td(r.from ? `${r.from.n > 1 ? r.from.n + '×' : ''}${f2(r.from.S, 1)}` : '—'), td(`${r.to.n > 1 ? r.to.n + '×' : ''}${f2(r.to.S, 1)}`), td(governingText(r.governing)), td({ ok: t('uygun'), bad: t('YETERSİZ'), unchecked: t('kontrol edilemedi') }[r.status] || r.status)))))));
       },
       report: () => {
         if (!report) {
@@ -461,7 +462,7 @@ async function wizardDialog() {
           idx < WIZ_STEPS.length - 1
             ? h('button', { class: 'btn primary', type: 'button', onclick: () => { step = WIZ_STEPS[idx + 1].key; render(); } }, t('İleri ›'))
             : h('button', { class: 'btn primary', type: 'button', onclick: async () => {
-              const ok = await H.confirm?.('AGTASARIM', mergeMode === 'replace' ? t('Pano projesi ve ağ verisi sihirbazdakiyle DEĞİŞTİRİLECEK (geri alınabilir). Devam edilsin mi?') : t('Sihirbazdaki panolar mevcut projeye eklenecek. Devam edilsin mi?'), 'Uygula') ?? true;
+              const ok = await H.confirm?.('AGTASARIM', mergeMode === 'replace' ? t('Pano projesi ve ağ verisi sihirbazdakiyle DEĞİŞTİRİLECEK (geri alınabilir). Devam edilsin mi?') : t('Sihirbazdaki panolar mevcut projeye eklenecek. Devam edilsin mi?'), t('Uygula')) ?? true;
               if (!ok) return;
               try {
                 st.wizard = W;
@@ -470,7 +471,7 @@ async function wizardDialog() {
                 try { H.renderer?.zoomExtents?.(); } catch { /* yok say */ }
                 resolve(r); close();
               } catch (err) { H.toast(`AGTASARIM: ${err.message}`, true); }
-            } }, 'Uygula')));
+            } }, t('Uygula'))));
     }
     render();
     f.append(body);

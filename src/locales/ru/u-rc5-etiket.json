@@ -1,0 +1,18 @@
+{
+  "{key}: çizimdeki etikette {label}, cetvelde {panel}": "{key}: {label} на метке чертежа, {panel} в таблице щита",
+  "blok içinde": "внутри блока",
+  "kilitli katman": "заблокированный слой",
+  "elle yazılmış": "изменена вручную",
+  "Linye etiketi cetveldeki kablodan farklı": "Метка группы отличается от кабеля в таблице щита",
+  "PANO penceresinde \"{button}\" düğmesine basın; blok içindeki, kilitli katmandaki ve elle yazılmış etiketleri siz düzeltin": "Нажмите \"{button}\" в окне PANO; метки внутри блоков, на заблокированных слоях и изменённые вручную исправьте сами",
+  "Güncellenen linye etiketi: {n}": "Обновлено меток групп: {n}",
+  "Güncellenmeyen etiketler: {list}": "Необновлённые метки: {list}",
+  "Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ya da metraj eski değerleri gösterir: silip yeniden yerleştirin": "Размещённые на чертеже однолинейная схема, таблица щита, схема стояка или ведомость объёмов показывают старые значения: удалите их и разместите заново",
+  "Kablo boyutlandırması": "Выбор сечения кабелей",
+  "Linye etiketleri güncellendi": "Метки групп обновлены",
+  "Etiketleri güncelle": "Обновить метки",
+  "Linye etiketlerindeki kablolar cetvelle aynı.": "Кабели на метках групп совпадают с таблицей щита.",
+  "mesnet uygun": "опора достаточна",
+  "mesnet yetersiz": "опора недостаточна",
+  "hesaplanan ip = n·Ik3 (n = {n})": "расчётный ip = n·Ik3 (n = {n})"
+}

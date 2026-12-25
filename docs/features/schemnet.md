@@ -82,7 +82,8 @@ kopyalanmadı). Potansiyel / sinyal ayrımı EPLAN'ın genel kavramıdır (araş
 ### Kablo (`src/cables.js`)
 
 - Kablo tanımı = `VC_KABLO` sembolü ya da `KABLOTIP` öznitelikli `INSERT`. Öznitelikler: `DT` (-W1), `KABLOTIP`, `KATALOG`
-  (katalog kimliği; `src/catalog.js` kablo kaydı tip ve kesit sağlar), `UZUNLUK` (m), `KAYNAK` / `HEDEF` (elle; boşsa bağlı
+  (katalog kimliği; `src/catalog.js` kablo kaydı tip ve kesit sağlar), `UZUNLUK` (m; metnin tümü okunur, `1,234` gibi iki anlamlı
+  ya da geçersiz yazım pencerede reddedilir, çizimde kayıtlıysa listeye katılmaz ve `KBL.UZUNLUK` ile bildirilir), `KAYNAK` / `HEDEF` (elle; boşsa bağlı
   uçlardan), `EKRAN` (1), `DAMARLAR` (elle damar listesi).
 - Kablo kimliği `INSERT`'in kalıcı UID'sidir; tel → damar ataması telin `_wire.cable` (UID; çözülemezse DT) ve `_wire.core`
   alanlarıdır. Araştırma belgesi §4.4'teki `Cable.calcRef` (hesap kablosu bağı) bu birimde yoktur (bkz. sınırlar).
@@ -163,6 +164,7 @@ Kural paketi `schemnet` (MESAJLAR; bulgu şeması `src/rules.js`, kaynak `schem`
 | `KLM.SEVIYE` | uyarı | SEVIYE / KTUR geçersiz |
 | `KLM.PETUR` | uyarı | KTUR=PE klemens PE potansiyelinde değil; ya da PE potansiyelinde KTUR=L / N / SIGORTALI / AYIRMALI (PEN'de N kabul edilir; genel klemens bildirilmez) |
 | `KBL.TIPYOK` | uyarı | Damarlar belirlenemedi |
+| `KBL.UZUNLUK` | uyarı | `UZUNLUK` okunamadı ya da iki anlamlı; uzunluk toplama katılmadı |
 | `KBL.KABLOYOK` | hata | Tel tanımı olmayan kabloya atanmış |
 | `KBL.DAMARYOK` | hata | Kabloda olmayan damar |
 | `KBL.DAMARCIFT` | hata | Bir damar birden çok sinyalde |

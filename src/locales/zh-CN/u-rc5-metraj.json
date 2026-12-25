@@ -1,0 +1,5 @@
+{
+  "KOLON ŞEMASI — Sol üst köşeyi seçin": "竖向干线图 — 请选择左上角",
+  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet. Bu cihazlar pano cetvelinden sayılır.": "单线图中的符号未计为材料：{n} 个。这些设备按配电箱表统计。",
+  "DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.": "警告：无法确定单线图图层上的 {n} 个符号是否属于程序绘制的单线图；已计入工程量统计。请检查是否与配电箱行重复计数。"
+}

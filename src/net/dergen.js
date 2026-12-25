@@ -29,6 +29,7 @@
 import * as X from './cmatrix.js';
 import { buildLfNetwork, solveLoadFlow, summarize, normalizeLfSettings, pickMode, LF_SOLVERS, cableImpedance, X_DEFAULT } from './loadflow.js';
 import { topology } from './opmodes.js';
+import { powerMismatchText } from '../netgraph.js';
 import { incomerSwitches, resolveBus, natural, SOURCE_KINDS } from './model.js';
 import { solveMode, normalizeSc } from './shortcircuit.js';
 import { converterSource } from '../sc60909.js';
@@ -209,12 +210,14 @@ export function runCase(M, mode, kase, { st = normalizeDg({}), lf = normalizeLfS
   const Tp = T || topology(M, mode);
   const B = buildLfNetwork(M, Tp, lf, { lookup, panelRes });
   const dgIds = new Set(dgSources(M).map((n) => n.id));
-  const loadPct = (kase === 'ref' || kase === 'maxgen' ? st.minLoad : st.maxLoad) / 100;
+  const lowCase = kase === 'ref' || kase === 'maxgen';
+  const loadPct = (lowCase ? st.minLoad : st.maxLoad) / 100;
   const net = {
     nodes: B.net.nodes,
     sources: B.net.sources.filter((s) => !dgIds.has(s.id)),
     branches: B.net.branches.map((b) => b),
-    loads: B.net.loads.map((l) => ({ ...l, P: l.P * loadPct, Q: l.Q * loadPct })),
+    // en düşük yük durumunda cetvel / çizim farkının KÜÇÜK gücü elverişsizdir (gerilim yükselmesi, ters güç)
+    loads: B.net.loads.map((l) => { const q = lowCase && l.meta?.low != null ? loadPct * l.meta.low : loadPct; return { ...l, P: l.P * q, Q: l.Q * q }; }),
   };
   const zc = { theta: lf.thetaVd, rMode: lf.rMode, lookup };
   const inj = new Map();
@@ -416,6 +419,8 @@ export function assessDg({ M, settings = {}, lfSettings = {}, scSettings = null,
   A.sc = shortCircuitStudy(M, base, st, A, { scSettings, panelRes, byName, issue });
 
   // ---- bulgular (hesap)
+  const differ = [...M.nodes.values()].filter((n) => n.powerMismatch).map((n) => ({ ck: n.name, ...n.powerMismatch }));
+  if (differ.length) issue('GEN.INPUT', t('{text} (en düşük yükte küçük olan güç alındı)', { text: powerMismatchText(differ) }), [], { severity: 'warning' });
   for (const c of Object.values(A.cases)) for (const i of c.issues || []) if (i.code === 'lfSingular') issue('GEN.LF', i.text, i.ids);
   const cab = Object.values(A.cases).find((c) => c.unknown?.length);
   A.unknown = cab ? cab.unknown.map((u) => u.label) : [];

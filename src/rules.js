@@ -25,7 +25,7 @@
 //   id = kod + başvuruların kararlı özeti → aynı sorun yeniden değerlendirmede aynı kimliği alır (yok sayma listesi bununla tutulur).
 
 import { computeProject } from './panel.js';
-import { buildNetGraph, sheetEntities, panelTopology } from './netgraph.js';
+import { buildNetGraph, sheetEntities, panelTopology, powerMismatches, withLargerPower } from './netgraph.js';
 import { getAttr, circuitKey } from './electrical.js';
 import { validUid } from './uid.js';
 import { BUILTIN_PACKS } from './rules/index.js';
@@ -368,6 +368,12 @@ export function createContext(input = {}) {
       } catch { ctx._panels = null; }
     }
     return ctx._panels;
+  };
+  /** Ağ hesapları için pano sonuçları: cetvel / çizim güç farkında büyük güçle (pencerelerle aynı); fark yoksa ctx.panels() */
+  ctx.netPanels = () => {
+    const G = ctx.doc ? ctx.net() : null, list = ctx.list(), up = G?.nodes ? withLargerPower(list, powerMismatches(G)) : list;
+    if (up === list) return ctx.panels();
+    try { return computeProject(up, ctx.project?.source || null); } catch { return ctx.panels(); }
   };
   /** Bağlantı grafiği (çizim yoksa yalnız proje) */
   ctx.net = () => {

@@ -264,7 +264,7 @@ registerAction('room', async (ed, app) => {
     return;
   }
   const closed = items.filter(([, e]) => isClosedPoly(e) && !e._calcsurf && !e._roomob);
-  const create = async (list) => {
+  const create = async (list, warn = '') => {
     const p = await roomDialog({ title: t('Oda{v}', { v: list.length > 1 ? ` (${list.length})` : '' }), def: {} });
     if (!p) return;
     const def = cleanDef(p);
@@ -272,12 +272,12 @@ registerAction('room', async (ed, app) => {
     const ids = doc.addEntities(t('Oda ({n})', { n: list.length }), list.map((verts) => ({ type: 'LWPOLYLINE', layer: LAYER, colorIndex: 256, flag: 1, constantWidth: 0, vertices: verts.map((q) => ({ x: q.x, y: q.y, bulge: q.b || 0 })), _room: sanitizeRoomDef(def) })));
     getHost().renderLayers?.();
     const R = collectRooms(doc, toMeter(), { only: new Set(ids) });
-    const w = R.flatMap((r) => r.warnings);
+    const w = [...(warn ? [warn] : []), ...R.flatMap((r) => r.warnings)];
     app.message(tn('{n} oda {LAYER} katmanına eklendi{v}{v1}', ids.length, { LAYER, v: R[0]?.room ? ` — ${describeRoom(R[0].room)}` : '', v1: w.length ? ` · ⚠ ${w[0]}` : '' }), !!w.length);
     refreshViews();
   };
   if (closed.length) { await create(closed.map(([, e]) => vertsOf(e))); return; }
-  pending = { title: 'ODA', mode: 'ring', onRing: (v) => create([v]) };
+  pending = { title: 'ODA', mode: 'ring', onRing: (v, warn) => create([v], warn) };
   ed.run('room_pick');
 });
 registerMenuItem({ label: t('Oda modeli (sınır, yükseklik, ρ, açıklık, engel)…'), kbd: 'ODA', run: () => getHost().editor.run('room') });
@@ -305,7 +305,7 @@ registerTool('room_pick', (ed) => {
       if (!ring || ring.length < 6) { ed.app.message(t('Kapalı oda sınırı bulunamadı (duvarlarda açıklık varsa HPGAPTOL ile boşluk toleransı verin ya da kapalı polyline çizin)'), true); return; }
       const verts = [];
       for (let i = 0; i + 1 < ring.length; i += 2) verts.push({ x: ring[i], y: ring[i + 1], b: 0 });
-      pending = null; ed.finishTool(); P.onRing(verts);
+      pending = null; ed.finishTool(); P.onRing(verts, ring.warn);
     },
     finish() { pending = null; ed.finishTool(t('İptal edildi')); },
     preview(ctx, r, c) { if (pending?.mode === 'line' && tt.pts.length) linePath(ctx, r, [tt.pts[0], c]); },

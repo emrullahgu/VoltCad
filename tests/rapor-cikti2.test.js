@@ -59,7 +59,7 @@ test('şablon metinleri: her yerleşik şablon metni listede ve İngilizce karş
   const all = [...forms().map((p) => JSON.parse(fs.readFileSync(path.join(root, 'forms', p), 'utf8'))), WIRELIST_FORM].filter((f) => f.columns);
   for (const f of all) {
     const s = [f.title, f.name, f.groupBy?.label, f.totals?.label, ...(f.notes || []), ...Object.values(f.header || {}), ...Object.values(f.footer || {}), ...f.columns.map((c) => c.header), ...(f.frame?.titleBlock || []).map((c) => c.label)];
-    for (const x of s) if (typeof x === 'string' && /\p{L}{3}/u.test(strip(x)) && !/^(EN|IEC) [\d /IEC-]+$/.test(strip(x)) && !/^(cos φ|String|MPPT|Test V|R min MΩ)$/.test(strip(x).trim())) assert.ok(FORM_TEXTS.has(x), `${f.id}: "${x}" src/formtexts.js'te yok`);
+    for (const x of s) if (typeof x === 'string' && /\p{L}{3}/u.test(strip(x)) && !/^(EN|IEC) [\d /IEC-]+$/.test(strip(x)) && !/^(cos φ|Pel|String|MPPT|Test V|R min MΩ)$/.test(strip(x).trim())) assert.ok(FORM_TEXTS.has(x), `${f.id}: "${x}" src/formtexts.js'te yok`);
   }
   await inEn(() => {
     const f = form('pano-cetveli.vform'); f.columns[1].header = 'Benim başlığım';

@@ -1,0 +1,11 @@
+{
+  "{circuit}: cetvelde {panel} kW, çizimde {drawing} kW": "{circuit}：系统表 {panel} kW，图形 {drawing} kW",
+  "Cetveldeki güç çizimdekinden farklı ({list}) — büyük olan güçle hesaplandı; cetveli ya da çizimi düzeltin": "系统表中的功率与图形不同（{list}）— 已按较大功率计算；请修正系统表或图形",
+  "Cetveldeki P ile sembollerin GUC değerlerini eşitleyin (PANO: \"Çizimden güncelle\" ya da sembollerde GUC)": "使系统表中的 P 与符号的 GUC 值一致（PANO：“从图形更新”，或符号的 GUC）",
+  "{text} (en düşük yükte küçük olan güç alındı)": "{text}（最小负载时采用较小功率）",
+  "HARMONIK satırı hiçbir devreye bağlanamadı ({list}); bu devreye aitse THDi3 = %{thd3} ile Ö1 sağlanmaz — denetlenemedi. Satırın adını \"pano/devre no\" biçiminde yazın (ör. {example})": "HARMONIK 行无法对应到任何回路（{list}）；如果它属于此回路，则在 THDi3 = {thd3}% 时不满足准则 1 — 无法校核。请按“配电箱/回路号”的形式填写行名称（例如 {example}）",
+  "HARMONIK satırı hiçbir devreye bağlanamadı: {list} — satırın adını \"pano/devre no\" biçiminde yazın (ör. {example})": "未对应到任何回路的 HARMONIK 行：{list} — 请按“配电箱/回路号”的形式填写行名称（例如 {example}）",
+  "HARMONIK penceresinde satırın adını düzeltin": "在 HARMONIK 窗口中更正行名称",
+  "BOYUTLANDIR satırı adıyla devreye bağlar: adı \"pano/devre no\" biçiminde yazın (ör. ADP/1). Açıklaması bu adla birebir aynı olan tek bir devre varsa o da tanınır.": "BOYUTLANDIR 按名称将行对应到回路：请按“配电箱/回路号”的形式填写名称（例如 ADP/1）。如果恰好只有一个回路的说明与该名称完全相同，也会被识别。",
+  "üst sınır (kaynak verisi yok)": "上限值（无电源数据）"
+}

@@ -9,7 +9,7 @@ import {
   registerCommand, registerAction, registerMenuItem, registerTab, registerReportSection, registerLossLoadSource, registerLoadFlowProvider,
   registerLispInstaller, registerExportItem, registerCommitHook, extData, getHost, registerDocState,
 } from '../ext-api.js';
-import { buildNetGraph } from '../netgraph.js';
+import { buildNetGraph, powerMismatches, withLargerPower } from '../netgraph.js';
 import { buildNetModel, resolveBus } from '../net/model.js';
 import { modesOf } from '../net/opmodes.js';
 import { runLoadFlow, normalizeLfSettings, lossAdapter, loadFlowCsv, LOAD_MODELS, VD_REFS, REFS, LF_DEFAULTS } from '../net/loadflow.js';
@@ -93,7 +93,7 @@ export function computeLoadFlow(ctx = {}) {
   try { G = buildNetGraph(mdoc && typeof mdoc.items === 'object' ? mdoc : null, project); } catch { G = buildNetGraph(null, project); }
   const M = buildNetModel({ project, graph: G, net: mdoc?.net ?? null });
   let res = null;
-  try { res = computeProject(list, source); } catch { res = null; }
+  try { res = computeProject(withLargerPower(list, powerMismatches(G)), source); } catch { res = null; }
   const L = runLoadFlow({ M, mode, settings: st, lookup: cableLookup, panelRes: res });
   const val = { L, M, res, list };
   if (key) memo = { key, val };

@@ -1,0 +1,16 @@
+{
+  "Esas": "Grundlage",
+  "klemens": "Klemme",
+  "ray": "Schiene",
+  "kısayol kaldırıldı": "Tastenkürzel entfernt",
+  "Karakteristik": "Kennlinie",
+  "Gerilim U [kV]": "Spannung U [kV]",
+  "Rp0,2 (N/mm²)": "Rp0,2 (N/mm²)",
+  "Kuvvet: {force}; gerilme: {stress}; mesnet: {support}; frekans: {freq}. ": "Kraft: {force}; Spannung: {stress}; Stützpunkt: {support}; Frequenz: {freq}. ",
+  "duvar olmayabilecek katman: {names}": "Layer, der möglicherweise keine Wand ist: {names}",
+  "kapı kanadı ya da yayı: {names}": "Türblatt oder Türbogen: {names}",
+  "blok: {names}": "Block: {names}",
+  "elektrik katmanındaki çizgi: {names}": "Linie auf einem Elektro-Layer: {names}",
+  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "Warnung: Ein Teil der gefundenen Grenze ist möglicherweise keine Wand ({list}). Prüfen Sie die Fläche; ist sie falsch, wählen Sie eine geschlossene Polylinie",
+  " (bu klavye yerleşiminde {combo})": " ({combo} bei diesem Tastaturlayout)"
+}

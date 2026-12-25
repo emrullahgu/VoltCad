@@ -1,4 +1,5 @@
 // Pano hesap cetveli ve tek hat şeması üretimi
+import { markDiagram } from './diagsym.js';
 import { voltageDrop, minSection } from './calc.js';
 import { izCorrected, insulationOf, minSectionForIn, loopCheck, hotFactor, METHODS, hasTable, isBuried, CMIN, groupModesOut } from './ampacity.js';
 import { selectivity, band, MAG, isMccbRow, isMccbMain, rowIi, rowDevice, rowDeviceLow, rowDeviceText } from './selectivity.js';
@@ -14,6 +15,7 @@ import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './
 import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL } from './rules/panel-level.js';
 import { t, tOut, N_, numLocale, getOutLang, getLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
+import { kindFromText, isSpareText } from './loadwords.js';
 
 // Tercih edilen anma akımları (A) — IEC 60898-1 / IEC 60947-2 yaygın değerler
 export const RATINGS = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600];
@@ -38,14 +40,10 @@ export const ETA_DEFAULT = 0.85; // motor verimi girilmemişse kabul (güvenli t
 export const KST_DEFAULT = 7; // motor kalkış akımı oranı Ist/In (doğrudan yol verme) girilmemişse kabul
 export const RCD_TYPES = ['AC', 'A', 'F', 'B'];
 
-/** Devre türü: c.kind; yoksa açıklamadan tahmin */
+/** Devre türü: c.kind; yoksa açıklamadan tahmin (13 dil, loadwords.js) */
 export function kindOf(c) {
   if (c.kind && KINDS[c.kind]) return c.kind;
-  const d = String(c.desc || '').toLocaleLowerCase('tr');
-  if (/aydınlat|aydinlat|armatür|armatur|lamba|spot|projektör|ışık|isik|led/.test(d)) return 'aydinlatma';
-  if (/motor|pompa|fan|kompresör|kompresor|asansör|asansor|vantilatör|aspiratör/.test(d)) return 'motor';
-  if (/priz/.test(d)) return 'priz';
-  return 'diger';
+  return kindFromText(c.desc) || 'diger';
 }
 const numOr = (v, d) => (v === '' || v == null || isNaN(+v) ? d : +v);
 /** Satırın devre (%e) ve kaynaktan toplam (Σ%e) sınırları */
@@ -145,7 +143,7 @@ export function setPanelNet(fn) { const prev = panelNetFn; panelNetFn = typeof f
 export function panelNet() { try { return panelNetFn?.() || null; } catch { return null; } }
 
 /** Yedek devre (yük beklenmez): c.spare ya da açıklaması yalnız "Yedek", "Yedek 3", "Yedek devre" olan yüksüz satır */
-export const isSpare = (c) => !c.virtual && !(+c.P > 0) && (c.spare === true || /^\s*(yedek|spare)(\s+(devre|circuit))?(\s*\d+)?\s*$/i.test(String(c.desc || '')));
+export const isSpare = (c) => !c.virtual && !(+c.P > 0) && (c.spare === true || /^\s*(yedek|spare)(\s+(devre|circuit))?(\s*\d+)?\s*$/i.test(String(c.desc || '')) || isSpareText(c.desc));
 
 /** Ani açma üst sınırı bilinen eğriler (Z ≤ 5·In, B gibi alınır). K eğrisinin üst sınırı üreticiye bağlıdır: B sayılmaz, denetlenmez */
 const LOOP_CURVE = { B: 1, C: 1, D: 1, Z: 1 };
@@ -649,7 +647,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
   sum.push(panelStatusLine(pn, res, drift) + (sysText(res) ? `   ${tOut('Şebeke')}: ${sysText(res)}` : ''));
   const iiNote = iiAssumedText(pn, res, f, tOut); if (iiNote) sum.push(iiNote);
   sum.forEach((s, i) => text(s, tx0, ty - h * 2 - i * h * 1.7, h * 0.9, 0, 0, 0, LT));
-  return { entities: E, res };
+  return { entities: markDiagram(E), res };
 }
 
 export function panelCsv(pn, list = null, src = null, { drift = '' } = {}) {

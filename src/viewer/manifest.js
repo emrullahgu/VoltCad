@@ -98,6 +98,7 @@ export const EXCLUDED_SAFE_HOOKS = Object.freeze({
   'agtasarim.js': ['xdataFields'],
   'atex.js': ['xdataFields'],
   'blockify.js': ['nativeHooks'],
+  'autocircuit.js': ['xdataFields'], // etiketteki kablo adını programın yazdığını söyleyen gizli işaret
   'cabinet.js': ['xdataFields'],
   'cabviews.js': ['xdataFields', 'view3dProviders'], // 3B pano önizlemesi yalnız .vcad proje panolarından
   'catalog.js': ['xdataFields'],

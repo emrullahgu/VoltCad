@@ -66,7 +66,7 @@ Menü çubuğunda **Elektrik → Güneş enerjisi (GES)** altında "GES / BESS b
 
 | Durum | Üretim | Yük | Amaç |
 |---|---|---|---|
-| `ref` | yok | en düşük (minLoad %) | gerilim yükselmesinin referansı |
+| `ref` | yok | en düşük (minLoad %; cetvel ile çizimdeki güç farklıysa küçüğü) | gerilim yükselmesinin referansı |
 | `maxgen` | FV tam güç, BESS seçilen kipte | en düşük | gerilim yükselmesi, ters güç, ihracat |
 | `normal` | yok | en yüksek (maxLoad %) | dal güç yönünün karşılaştırması |
 | `charge` (yalnız depolama varsa) | FV yok, BESS şarjda | en yüksek | gerilim düşümü, trafo yüklenmesi |

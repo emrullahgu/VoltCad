@@ -63,6 +63,7 @@ AutoCAD'de keşif/maliyet komutu yoktur. Bu yüzden İngilizce adlar kavramsal a
 
 ## Miktarlar (`costQuantities`)
 METRAJ (`src/boq.js`, `projectBoq`) ile aynı kalem adları ve kurallar kullanılır. Ek olarak her kalemin pano dağılımı (`byPanel`) tutulur. Testte METRAJ toplamlarıyla birebir karşılaştırılır.
+Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk satırın birimine çevrilip toplanır; çevrilemeyen birim ayrı satırda kalır ve ayrı eşlenir.
 - **Kablolar**:
   - Devre kablosu: cetveldeki `L` değeri devrenin panosuna yazılır.
   - Pano besleme kablosu: beslenen panoya yazılır.
@@ -76,6 +77,10 @@ METRAJ (`src/boq.js`, `projectBoq`) ile aynı kalem adları ve kurallar kullanı
   - Sayım `src/count.js` `collectInstances` ile yapılır (Dalga 1 COUNT modeli).
   - MINSERT `sütun × satır` sayılır.
   - Anonim bloklar ve sayım tabloları sayılmaz.
+  - Pano penceresinden çizime yerleştirilen tek hat şemasının sigorta ve KAK sembolleri sayılmaz: bu cihazlar pano cetvelinden sayılır. METRAJ ve Maliyet sekmesi sayılmayan sembol adedini notta yazar (`src/diagsym.js`).
+  - Şema sembolü `_sema` işaretini taşır; işaret `.vcad` ve DXF'te saklanır, kopyalanan şemada da kalır. Şemadan tek başına plana kopyalanan sembol çizgiye bağlı olmadığından malzeme sayılır.
+  - İşaretsiz eski çizimde şema katmanından (`E-TEK-HAT`), bağlı çizgilerden ve etiketin tam yerinden tanınır. Emin olunamayan sembol sayılır ve notla bildirilir.
+  - Hiçbir panoda devre yoksa (ör. pano verisi olmayan DXF) şema sembolleri sayılır ve notla bildirilir: cihazlar başka satırda yoktur.
   - İç içe bloklar ayara bağlıdır. Varsayılan kapalıdır; METRAJ gibi yalnız üst düzey eklemeler sayılır.
   - Dinamik VoltCAD sembollerinde durum satır adına girer (`Priz — Çift`).
   - Pano: bloğun `PANO` özniteliğidir (AUTODEVRE/DEVRE atar). Boşsa `(pano dışı)`. Projede tanımlı olmayan pano adı uyarı verir.

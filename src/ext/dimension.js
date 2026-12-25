@@ -9,7 +9,7 @@ import {
 } from '../ext-api.js';
 import { registerPack, getPack } from '../rules.js';
 import { setSizingEngine, setPanelNet } from '../panel.js';
-import { buildNetGraph } from '../netgraph.js';
+import { buildNetGraph, powerMismatches } from '../netgraph.js';
 import { buildNetModel } from '../net/model.js';
 import { analyze, modesOf } from '../net/opmodes.js';
 import { scAnalyze, normalizeSc } from '../net/shortcircuit.js';
@@ -19,6 +19,8 @@ import {
 } from '../net/dimension.js';
 import { protectionPack, normalizeProtSettings, PROT_CLAUSE, SYSTEMS, SPD_TYPES, UW_KV, DISCONNECT_TIMES } from '../net/protection.js';
 import * as CAT from './catalog.js';
+import { commitCables } from '../autocircuit.js';
+import { labelReport } from '../routelabel.js';
 import { reportFinding } from '../rules/calcfind.js';
 import { t, tOut, getLang, getOutLang, numLocale, tcOut } from '../i18n.js';
 import { toOut } from '../i18nout.js';
@@ -83,28 +85,43 @@ function ibProvider() {
   return (pn, row) => map.get(`B:${pn.name}/${row.no}`) ?? null;
 }
 /**
- * Harmonik profillerinden devre THDi3 [%]: anahtar "circuit:<pano>/<devre>" ya da etiket "<pano>/<devre>" (birden çoksa en büyüğü).
+ * Harmonik profillerinden devre THDi3 [%]: anahtar "circuit:<pano>/<devre>" ya da etiket "<pano>/<devre>" (birden çoksa en büyüğü);
+ * etiket yalnız tek bir devrenin açıklamasıyla birebir aynıysa o devre.
  * thd.missing(pn, row): bu devreyi ilgilendirebilecek eksik satırların adları — adı başka bir devreyi göstermeyen her eksik satır.
+ * thd.unassigned: tam girilmiş ama hiçbir devreye bağlanamayan, harmonikli HARMONIK satırları (saf doğrusal satır sayılmaz).
  */
 function thdProvider() {
   let prof = [];
   try { prof = getHarmonics() || []; } catch { prof = []; }
   if (!prof.length) return null;
-  const mine = (x, k) => x.key === `circuit:${k}` || x.label === k;
+  const named = (x, k) => x.key === `circuit:${k}` || x.label === k;
+  const list = project()?.list || [];
+  const known = list.flatMap((p) => [...(p.circuits || []).map((c) => `${p.name}/${c.no}`), ...(p.parent ? [`${p.parent}/→${p.name}`] : [])]);
+  const byDesc = new Map(); // açıklama → devre; aynı açıklama birden çok devredeyse null
+  for (const p of list) for (const c of p.circuits || []) { const d = String(c.desc || '').trim(); if (d) byDesc.set(d, byDesc.has(d) ? null : `${p.name}/${c.no}`); }
+  const isLoad = (x) => /^load:/.test(String(x.key)); // HARMONIK penceresinin satırı
+  const via = new Map(prof.filter((x) => isLoad(x) && !known.some((k) => named(x, k))).map((x) => [x, byDesc.get(String(x.label || '').trim()) ?? null]));
+  const mine = (x, k) => named(x, k) || via.get(x) === k;
   const thd = (pn, row) => {
     const v = prof.filter((x) => mine(x, `${pn.name}/${row.no}`) && Number.isFinite(x.THDi3n)).map((x) => x.THDi3n);
     return v.length ? Math.max(...v) : null;
   };
   const gaps = prof.filter((x) => x.incomplete);
-  const known = gaps.length ? (project()?.list || []).flatMap((p) => [...(p.circuits || []).map((c) => `${p.name}/${c.no}`), ...(p.parent ? [`${p.parent}/→${p.name}`] : [])]) : [];
   thd.missing = (pn, row) => gaps.filter((x) => mine(x, `${pn.name}/${row.no}`) || !known.some((k) => mine(x, k))).map((x) => x.label);
+  thd.unassigned = [...via].filter(([x, k]) => k == null && !x.incomplete && (x.THDi > 0 || x.THDi3n > 0)).map(([x]) => ({ label: String(x.label || '').trim() || '—', THDi: x.THDi, THDi3n: x.THDi3n }));
   return thd;
+}
+/** Cetvel ile çizimdeki gücü farklı devreler */
+function powerProvider() {
+  const d = mdoc();
+  if (!d || typeof d.items !== 'object') return [];
+  try { return powerMismatches(buildNetGraph(d, project())); } catch { return []; }
 }
 function providers(st = dimState()) {
   let hasSc = false;
   try { hasSc = !!getShortCircuit(); } catch { hasSc = false; }
   const sc = hasSc ? (proj) => { try { return scProvider(proj); } catch { return null; } } : null;
-  return { settings: st.dim, net: mdoc()?.net ?? null, sc, ib: ibProvider(), thd: thdProvider(), catalog: (id) => { try { return CAT.lookup(id); } catch { return null; } } };
+  return { settings: st.dim, net: mdoc()?.net ?? null, sc, ib: ibProvider(), thd: thdProvider(), power: powerProvider(), catalog: (id) => { try { return CAT.lookup(id); } catch { return null; } } };
 }
 
 /** Geçerli projede boyutlandırma (uygulamadan) */
@@ -138,6 +155,11 @@ try { if (!getPack(PROT_PACK.id)) registerPack(PROT_PACK); } catch (err) { conso
 try { if (!getPack(DIM_PACK.id)) registerPack(DIM_PACK); } catch (err) { console.warn('Boyutlandırma kural paketi', err); }
 registerInit(() => syncPacks());
 
+/** Sonucu projeye uygular: cetvel, tali pano beslemesi ve linye etiketleri tek geri alma adımında */
+function applyToProject(R) {
+  return commitCables({ project, saveProject: () => getHost()?.saveProject?.() }, mdoc(), t('Kablo boyutlandırması'), (list) => applyDimension({ list }, R));
+}
+
 // ---------------- komutlar ----------------
 registerCommand(['BOYUTLANDIR', 'KABLOBOYUTLANDIR', 'OTOBOYUT', 'AUTOSIZE', 'CABLESIZING'], 'dimdialog');
 registerCommand(['BOYUTLANDIRCSV', 'KABLOCETVELI', 'SIZINGCSV'], 'dimcsv');
@@ -160,7 +182,7 @@ async function exportCsv(R = null) {
 registerLispInstaller((lisp) => {
   if (typeof lisp?.def !== 'function') return;
   lisp.def('VC:BOYUT-OZET', () => summaryText(runDimension()));
-  lisp.def('VC:BOYUT-UYGULA', () => { const R = runDimension(); const n = applyDimension(project(), R).length; if (n) getHost()?.saveProject?.(); return n; });
+  lisp.def('VC:BOYUT-UYGULA', () => { return applyToProject(runDimension()).done.length; });
 });
 
 // ---------------- diyalog ----------------
@@ -247,9 +269,8 @@ async function dialog() {
           saveState({ dim: D, prot: PR });
           if (!R) run();
           if (!R) return;
-          const done = applyDimension(P, R);
-          H.saveProject?.();
-          H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map((d) => `${d.pano}/${d.no} ${cfg(d.from)}→${cfg(d.to)}`).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler denetlenemedi') : t('Değişiklik yok — tüm kesitler uygun'));
+          const { done, labels } = applyToProject(R), note = done.length && mdoc()?.order ? labelReport(mdoc(), labels) : '';
+          H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map((d) => `${d.pano}/${d.no} ${cfg(d.from)}→${cfg(d.to)}`).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) + (note ? `. ${note}` : '') : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler denetlenemedi') : t('Değişiklik yok — tüm kesitler uygun'));
           resolve(done); close();
         } }, t('Uygula'))));
     isolateLtr(f); // sağdan sola arayüzde "2×185" ve bağıntılar soldan sağa kalır
@@ -277,7 +298,7 @@ registerReportSection((D, ctx = {}) => {
     ['PE / N', tOut('{pe}; {n}; harmonik: {annexE} ({annexE2})', { pe: DIM_CLAUSE.pe, n: DIM_CLAUSE.n, annexE: DIM_CLAUSE.annexE, annexE2: st.dim.annexE })],
     [tOut('Sonuç'), toOut(summaryText(R))],
   ], 8.2, 38);
-  for (const i of R.issues) if (i.code === 'zeMismatch') D.para(tOut('Not: {n}', { n: toOut(i.text) }), 8, { color: '0.45 0.3 0.1' });
+  for (const i of R.issues) if (['zeMismatch', 'powerMismatch', 'harmUnassigned'].includes(i.code)) D.para(tOut('Not: {n}', { n: toOut(i.text) }), 8, { color: '0.45 0.3 0.1' });
   const ol = getOutLang();
   const f = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(ol), { maximumFractionDigits: d }));
   D.table([{ t: tOut('Pano/devre'), w: 15 }, { t: 'Ib A', w: 7, align: 'right' }, { t: 'In A', w: 7, align: 'right' }, { t: 'Iz A', w: 8, align: 'right' }, { t: 'kθ·kg', w: 8, align: 'right' }, { t: tOut('Kesit'), w: 13 }, { t: '%e', w: 7, align: 'right' }, { t: tOut('Ik1min kA'), w: 9, align: 'right' }, { t: tOut('Ö1'), w: 6 }, { t: tOut('Ö2'), w: 6 }, { t: tOut('Ö3'), w: 6 }, { t: tOut('Ö4'), w: 6 }, { t: tOut('Belirleyici'), w: 14 }],

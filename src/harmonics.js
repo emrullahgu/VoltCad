@@ -55,6 +55,9 @@ export function ieee519Voltage(UnV) {
   return IEEE519_VOLTAGE.find((r) => U <= r.maxV) || null;
 }
 
+/** Gerilim sınıfı etiketi: "1,0" istenen dilin sayı biçiminde (varsayılan arayüz dili) */
+export const voltLabel = (row, code = undefined) => row.label.replace('1,0', (1).toLocaleString(numLocale(code), { minimumFractionDigits: 1 }));
+
 /** Tablo 2 — akım bozulma sınırları, 120 V – 69 kV (% IL). Harmonik aralıkları: 2≤h<11, 11≤h<17, 17≤h<23, 23≤h<35, 35≤h≤50 */
 export const IEEE519_BANDS = [[2, 11], [11, 17], [17, 23], [23, 35], [35, 51]];
 export const IEEE519_CURRENT = [
@@ -563,7 +566,7 @@ export function spectrumSvg(r, { theme = 'dark', width = 640, height = 260 } = {
   }
   for (const x of bars) {
     const x0 = r2(X(x.h) - bw / 2), y0 = r2(Y(0)), yt = r2(Y(x.pctI1)), hgt = y0 - yt, rr = Math.min(2, bw / 2, hgt);
-    const tip = `h = ${x.h} (${fmtTR(x.h * r.f, 0)} Hz): Ih = ${fmtTR(x.I, 2)} A, %${fmtTR(x.pctI1, 2)} I1, %${fmtTR(x.pctIL, 2)} IL${x.lim != null ? (x.okI ? tOut(', IEEE 519 sınırı %{lim} IL', { lim: fmtTR(x.lim, 2) }) : tOut(', IEEE 519 sınırı %{lim} IL — AŞILDI', { lim: fmtTR(x.lim, 2) })) : ''}`;
+    const tip = `h = ${x.h} (${fmtTR(x.h * r.f, 0)} Hz): Ih = ${fmtTR(x.I, 2)} A, ${pctOut(fmtTR(x.pctI1, 2))} I1, ${pctOut(fmtTR(x.pctIL, 2))} IL${x.lim != null ? (x.okI ? tOut(', IEEE 519 sınırı %{lim} IL', { lim: fmtTR(x.lim, 2) }) : tOut(', IEEE 519 sınırı %{lim} IL — AŞILDI', { lim: fmtTR(x.lim, 2) })) : ''}`;
     o.push(`<path d="M${x0},${y0}V${r2(yt + rr)}Q${x0},${yt} ${r2(x0 + rr)},${yt}H${r2(x0 + bw - rr)}Q${r2(x0 + bw)},${yt} ${r2(x0 + bw)},${r2(yt + rr)}V${y0}Z" fill="${T.series}"><title>${esc(tip)}</title></path>`);
   }
   for (const l of lims) {
@@ -628,7 +631,7 @@ export function impedanceSvg(r, { theme = 'dark', width = 640, height = 260 } = 
   if (r.cap) o.push(`<path d="${path(0)}" fill="none" stroke="${T.series}" stroke-width="2" stroke-linejoin="round"/>`);
   for (const x of r.rows) {
     if (!(x.I > 0)) continue;
-    o.push(`<circle cx="${r2(X(x.h))}" cy="${r2(Y(Number.isFinite(x.Z) ? x.Z : top))}" r="4" fill="${T.series}" stroke="${theme === 'light' ? '#ffffff' : '#1b1f26'}" stroke-width="2"><title>${esc(`h = ${x.h}: |Z| = ${fmtTR(x.Z, 5)} Ω, |Zs| = ${fmtTR(x.Zs, 5)} Ω, Vh = %${fmtTR(x.pctV, 2)}`)}</title></circle>`);
+    o.push(`<circle cx="${r2(X(x.h))}" cy="${r2(Y(Number.isFinite(x.Z) ? x.Z : top))}" r="4" fill="${T.series}" stroke="${theme === 'light' ? '#ffffff' : '#1b1f26'}" stroke-width="2"><title>${esc(`h = ${x.h}: |Z| = ${fmtTR(x.Z, 5)} Ω, |Zs| = ${fmtTR(x.Zs, 5)} Ω, Vh = ${pctOut(fmtTR(x.pctV, 2))}`)}</title></circle>`);
   }
   if (r.res && r.res.hr <= H_MAX) {
     const x = r2(X(r.res.hr));
@@ -834,7 +837,7 @@ export function harmonicsReport(D, st, ctx = {}) {
     line(ie.indIok ? tOut('Bireysel akım harmonikleri: tümü sınır içinde — UYGUN') : tOut('Bireysel akım harmonikleri: {list}. harmonik(ler) sınırı aşıyor — UYGUN DEĞİL', { list: ie.badI.join(', ') }), ie.indIok);
   } else D.para(tOut('IEEE 519 akım sınırları uygulanmadı (gerilim 120 V – 69 kV aralığı dışında).'), 8.5, { color: RC.warn });
   if (ie.vlim) {
-    line(`THDv = √ΣVh²/U1 = ${f(r.THDv, 2)} % ${ie.thdvOk ? '≤' : '>'} ${f(ie.vlim.thd, 1)} % (${tOut('IEEE 519 Tablo 1')}, ${ie.vlim.label}) — ${ie.thdvOk ? tOut('UYGUN') : tOut('UYGUN DEĞİL')}`, ie.thdvOk);
+    line(`THDv = √ΣVh²/U1 = ${f(r.THDv, 2)} % ${ie.thdvOk ? '≤' : '>'} ${f(ie.vlim.thd, 1)} % (${tOut('IEEE 519 Tablo 1')}, ${voltLabel(ie.vlim, getOutLang())}) — ${ie.thdvOk ? tOut('UYGUN') : tOut('UYGUN DEĞİL')}`, ie.thdvOk);
     line(ie.indVok ? tOut('Bireysel gerilim harmonikleri (≤ %{lim}): UYGUN', { lim: f(ie.vlim.ind, 1) }) : tOut('Bireysel gerilim harmonikleri (≤ %{lim}): {list}. harmonik(ler) — UYGUN DEĞİL', { lim: f(ie.vlim.ind, 1), list: ie.badV.join(', ') }), ie.indVok);
   }
   if (r.Un <= 1000) D.para(tOut('Bilgi: EN 50160 AG şebeke gerilim karakteristiği THDv ≤ %8 (bir haftanın 10 dakikalık ortalamalarının %95\'i) — ölçümle değerlendirilir; hesaplanan THDv = %{thdv}.', { thdv: f(r.THDv, 2) }), 8, { color: RC.note });

@@ -1,0 +1,16 @@
+{
+  "Esas": "基準",
+  "klemens": "端子",
+  "ray": "レール",
+  "kısayol kaldırıldı": "ショートカットを削除しました",
+  "Karakteristik": "特性",
+  "Gerilim U [kV]": "電圧 U [kV]",
+  "Rp0,2 (N/mm²)": "Rp0.2 (N/mm²)",
+  "Kuvvet: {force}; gerilme: {stress}; mesnet: {support}; frekans: {freq}. ": "力: {force}、応力: {stress}、支持点: {support}、振動数: {freq}。",
+  "duvar olmayabilecek katman: {names}": "壁ではない可能性のある画層: {names}",
+  "kapı kanadı ya da yayı: {names}": "ドアの扉または円弧: {names}",
+  "blok: {names}": "ブロック: {names}",
+  "elektrik katmanındaki çizgi: {names}": "電気画層上の線: {names}",
+  "Uyarı: bulunan sınırın bir bölümü duvar olmayabilir ({list}). Alanı denetleyin; yanlışsa kapalı polyline seçin": "警告: 見つかった境界の一部は壁ではない可能性があります（{list}）。面積を確認し、誤っている場合は閉じたポリラインを選択してください",
+  " (bu klavye yerleşiminde {combo})": " (このキーボード配列では {combo})"
+}

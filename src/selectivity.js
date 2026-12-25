@@ -13,7 +13,7 @@
 import { inkOn } from './chartink.js';
 import { evaluatePair } from './tcc/coord.js';
 import { tccFromLegacy } from './tcc/devices.js';
-import { t, tOut, N_ } from './i18n.js';
+import { t, tOut, N_, fmtNum, fmtNumOut } from './i18n.js';
 
 export const MAG = { B: [3, 5], C: [5, 10], D: [10, 20] };
 
@@ -53,14 +53,14 @@ export function band(dev) {
   return { lo, hi, magLo: m1 * In, magHi: m2 * In, thLo: 1.13 * In, thHi: 1.45 * In };
 }
 
-/** Gecikmeli bölgede bantların örtüşmeye başladığı akım (TCC taraması, evaluatePair) ya da null; panoda aynı çift çok yinelendiğinden önbellekli */
+/** Bantların alt cihazın gecikmeli bölgesinde örtüşmesi (TCC taraması, evaluatePair): {level, first} ya da null; panoda aynı çift çok yinelendiğinden önbellekli */
 const DELAY_CACHE = new Map();
 function delayedOverlap(up, down, Ik) {
-  const key = [up.curve, up.In, down.curve, down.In, Ik].join('|');
+  const key = [up, down].flatMap((d) => [d.kind, d.curve, d.In, d.Ii]).concat(Ik).join('|');
   if (!DELAY_CACHE.has(key)) {
     if (DELAY_CACHE.size > 500) DELAY_CACHE.clear();
     const r = evaluatePair(tccFromLegacy(up), tccFromLegacy(down), { Ikmax: Ik });
-    DELAY_CACHE.set(key, r.overloadOverlap ? r.Is : null);
+    DELAY_CACHE.set(key, r.overloadOverlap ? { level: r.level, first: r.Is } : null);
   }
   return DELAY_CACHE.get(key);
 }
@@ -70,7 +70,7 @@ function delayedOverlap(up, down, Ik) {
  * - Aşırı yük bölgesi: alt cihazın en geç açma akımı (1,45·In_alt) ≤ üst cihazın açmama akımı (1,13·In_üst) → bantlar ayrık
  * - Kısa devre bölgesi (akım seçiciliği): Is = üst cihazın en düşük ani açma akımı; alt cihazın ani açma bölgesinin üst sınırı Is'in altında olmalı.
  *   Alt cihaz noktasındaki en büyük kısa devre akımı Ik ≤ Is ise tam seçicilik (standart noktalarla), değilse kısmi seçicilik (Is'e kadar).
- * - Gecikmeli bölge: iki MCB'de sonuç TCC taramasıyla da doğrulanır; bantlar örtüşüyorsa Is = ilk örtüşme akımı, tam yerine kısmi (reason 'gecikmeli').
+ * - Gecikmeli bölge: sonuç TCC taramasıyla da doğrulanır; bantlar örtüşüyorsa Is = first = ilk örtüşme akımı, düzey taramanınkidir (kısmi / yok).
  * @param {number|null} Ik  alt cihazın bulunduğu noktadaki en büyük kısa devre akımı (A)
  */
 export function selectivity(up, down, Ik = null, opts = null) {
@@ -87,15 +87,12 @@ export function selectivity(up, down, Ik = null, opts = null) {
   if (!magOk) level = 'yok';
   else if (Ik != null && Ik > 0) level = Ik <= Is ? 'tam' : 'kısmi';
   else level = 'kısmi?';
-  // aşırı yük bantları örtüşüyorsa kısa devre bölgesi ne olursa olsun tam seçicilik yoktur
-  if (!overload && level === 'tam') { level = 'kısmi'; reason = 'aşırı yük'; }
-  // Uç noktalar yetmez: iki MCB'de Is'e kadarki gecikmeli bölge programın zaman–akım taramasıyla da ayrık olmalı.
-  // Ik > Is ya da Ik bilinmiyorken de Is ilk örtüşme akımına iner (yoksa Ik büyüyünce seçicilik sınırı yükselirdi)
-  if (level !== 'yok' && overload && up.kind === 'MCB' && down.kind === 'MCB') {
-    const first = delayedOverlap(up, down, level === 'tam' ? Ik : Is);
-    if (first != null) { Is = first; if (level === 'tam') { level = 'kısmi'; reason = 'gecikmeli'; } }
-  }
-  return { overload, Is, magOk, level, reason, downMagHi: D.magHi, upMagLo: U.magLo, Ik };
+  // Uç noktalar yetmez: Is'e kadarki gecikmeli bölge zaman–akım taramasıyla da ayrık olmalı. Örtüşüyorsa ilk örtüşme akımından sonra
+  // seçicilik güvencesi yoktur; sonuç BOYUTLANDIR ve TCC penceresiyle aynıdır (Ik ani açma bölgesindeyse ya da bilinmiyorsa "yok")
+  const q = level === 'yok' ? null : delayedOverlap(up, down, Ik > 0 ? Ik : null);
+  if (q) { Is = q.first; level = q.level; reason = level === 'kısmi' ? 'gecikmeli' : 'bantlar'; }
+  else if (!overload && level === 'tam') { level = 'kısmi'; reason = 'aşırı yük'; } // Ik alt cihazın alma akımına ulaşmıyor: tarama yapılamaz
+  return { overload, Is, magOk, level, reason, ...(q ? { first: q.first } : {}), downMagHi: D.magHi, upMagLo: U.magLo, Ik };
 }
 
 // tr: çeviri işlevi (t = arayüz, tOut = belge çıktı dili); anahtarlar N_ ile işaretli (çıkarıcı toplar)
@@ -107,7 +104,7 @@ const levelTextIn = (s, tr) => (s.tcc ? (tr === t || typeof s.textFor !== 'funct
     : s.ikLow ? tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ze değerinden Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) })
     : tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) }),
   'kısmi?': tr(N_('Is = {is} A\'e kadar seçici (Ik bilinmiyor)'), { is: Math.round(s.Is) }),
-  yok: tr(N_('seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A'), { down: Math.round(s.downMagHi), up: Math.round(s.upMagLo) }),
+  yok: s.first ? tr(N_('seçici değil — bantlar {is}\'den itibaren örtüşüyor ({src})'), { is: `${Math.round(s.Is)} A`, src: tr(N_('zaman–akım bantları')) }) : tr(N_('seçici değil — alt cihazın ani açma üst sınırı {down} A ≥ üst cihazın ani açma alt sınırı {up} A'), { down: Math.round(s.downMagHi), up: Math.round(s.upMagLo) }),
 }[s.level]);
 /** Seçicilik metni (arayüz dili). Rapora/belgeye yazılan metin için levelTextOut. */
 export const levelText = (s) => levelTextIn(s, t);
@@ -126,8 +123,7 @@ export function tccSelectivity(up, down, Ik = null, opts = {}) {
   const r = evaluatePair(u, d, { Ikmax: Ik, Ikmin: opts.Ikmin, table: opts.table, dt: opts.dt });
   const level = r.level === 'kısmi' && r.reason !== 'gecikmeli' && !(Ik > 0) ? 'kısmi?' : r.level === 'bilinmiyor' ? 'yok' : r.level;
   const Is = r.Is == null ? Infinity : r.Is;
-  const fa = (I) => (!isFinite(I) ? '∞' : I >= 1000 ? `${+(I / 1000).toFixed(2)} kA` : `${Math.round(I)} A`);
-  const textFor = (tr) => (r.level === 'bilinmiyor' ? tr(N_('değerlendirilemedi: {note}'), { note: r.notes[0] || tr(N_('cihaz verisi eksik')) })
+  const textFor = (tr, fa = (I) => (!isFinite(I) ? '∞' : I >= 1000 ? `${(tr === tOut ? fmtNumOut : fmtNum)(I / 1000, 2)} kA` : `${Math.round(I)} A`)) => (r.level === 'bilinmiyor' ? tr(N_('değerlendirilemedi: {note}'), { note: r.notes[0] || tr(N_('cihaz verisi eksik')) })
     : level === 'kısmi?' ? tr(N_('Is = {is}\'e kadar seçici (Ik bilinmiyor)'), { is: fa(Is) }) : levelTextTcc(r, fa, tr));
   const text = textFor(t);
   return { tcc: true, overload: !r.overloadOverlap, Is, magOk: r.level !== 'yok', level, reason: r.reason || null, downMagHi: null, upMagLo: null, Ik, basis: r.basis, notes: r.notes, warnings: r.warnings, text, detail: r, textFor };

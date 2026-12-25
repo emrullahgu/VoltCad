@@ -57,6 +57,13 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - Sembol güçleri DEVRE ve AUTODEVRE pencerelerine aynı okumayla gelir; GUC en çok iki ondalıkla yazılır.
 - DEVRE ataması ile pano cetveli tek geri alma adımıdır. Sembolün eski panosu da güncellenir.
 
+## Linye etiketindeki kablo
+
+- BOYUTLANDIR **Uygula**, programın yazdığı linye etiketlerini (`TP-1/3  NYM 3x6`) cetvelle aynı geri alma adımında yeni kabloya getirir.
+- Etiket başka bir yolla cetvelden ayrılırsa PANO, TESISATDENETIM, DENETLE, KURALDENETIM (`NET.LABEL`) ve ONKONTROL devreyi iki kabloyla birlikte yazar. PANO **Çizimden güncelle** ya da TESISATDENETIM **Etiketleri güncelle** düğmesi etiketi cetvele getirir.
+- Elle değiştirilen, kilitli katmandaki ve blok içindeki etiketlere dokunulmaz; adlarıyla bildirilir. Yalnız yazım farkı (`2,5` / `2.5`) fark sayılmaz. Bu işaret DXF'te de saklanır. Eski sürümle yapılmış çizimin etiketinde yalnız kablo adı yazıyorsa program yazmış sayılır.
+- Çizime yerleştirilmiş tek hat şeması, cetvel, kolon şeması ve metraj tablosu yenilenmez; Uygula bunu söyler: silip yeniden yerleştirin.
+
 ## Metraj
 
 - Üst panodaki tali pano çıkış şalterleri sayılır. 125 A üstü cihaz "Kompakt şalter (MCCB)" olarak yazılır.
