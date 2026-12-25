@@ -84,10 +84,10 @@ function compileRules(rules, issues) {
  * @param {CadDocument|null} doc
  * @param {object|null} src kaynak (trafo) verisi
  * @param {{nested?:boolean, linear?:boolean, linearRules?:object[], extra?:object[]}} o
- * @returns {{rows: {key, cat, item, unit, qty, byPanel: Object<string, number>, note?}[], issues: string[], notes: string[]}} notes: bilgi (şema sembolleri)
+ * @returns {{rows: {key, cat, item, unit, qty, byPanel: Object<string, number>, note?}[], issues: string[], notes: string[], notesOut: string[]}} notes: bilgi (şema sembolleri; notesOut: belge dilinde)
  */
 export function costQuantities(list = [], doc = null, src = null, o = {}) {
-  const rows = new Map(), issues = [], notes = [], fine = new Set(); // fine: birimi çevrilen satırlar (km'de 3 ondalık metreyi yutar)
+  const rows = new Map(), issues = [], notes = [], notesOut = [], fine = new Set(); // fine: birimi çevrilen satırlar (km'de 3 ondalık metreyi yutar)
   const add = (cat, item, unit, qty, panel, note) => {
     if (!(qty > 0)) return;
     // aynı kalem başka birimle: uzunluklar (m / km / 100 m) satırın birimine çevrilip toplanır; çevrilemeyen birim ayrı satırdır.
@@ -138,7 +138,7 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
       add('Semboller / bloklar', item, 'adet', x.w, pano, null);
       if (pano && !names.has(pano) && !issues.some((s) => s.includes(`"${pano}"`))) issues.push(t('Sembollerde PANO özniteliği "{pano}" projede tanımlı değil (ayrı sütunda gösterilir)', { pano }));
     }
-    notes.push(...diagramNotes(diag, t));
+    notes.push(...diagramNotes(diag, t)); notesOut.push(...diagramNotes(diag));
     // kanal / boru: kural eşleşen katmanlardaki doğrusal nesnelerin boyu (model uzayı, üst düzey)
     if (o.linear !== false) {
       const rules = compileRules(o.linearRules || DEFAULT_LINEAR_RULES, issues);
@@ -160,7 +160,7 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
   const ci = (c) => { const i = CATS.indexOf(c); return i < 0 ? CATS.length : i; };
   const out = [...rows.values()].sort((a, b) => ci(a.cat) - ci(b.cat) || a.cat.localeCompare(b.cat, 'tr') || a.item.localeCompare(b.item, 'tr', { numeric: true }));
   for (const r of out) { const d = fine.has(r) ? 6 : 3; r.qty = round(r.qty, d); for (const k of Object.keys(r.byPanel)) r.byPanel[k] = round(r.byPanel[k], d); }
-  return { rows: out, issues, notes };
+  return { rows: out, issues, notes, notesOut };
 }
 
 // ---------------------------------------------------------------- eşleştirme
@@ -296,8 +296,9 @@ export function rateOf(st, cur) {
  *   KDV = round₂(Σ T × KDV%/100) (seçenek), genel toplam = Σ T + KDV
  * @param {object[]} rows costQuantities().rows
  * @param {object} st durum (normalizeState)
+ * @param {object|null} q costQuantities() sonucu: notları (şema sembolleri) çıktılara taşınır
  */
-export function computeCost(rows, st) {
+export function computeCost(rows, st, q = null) {
   const lines = [], cats = new Map(), panels = new Map(), unconverted = {};
   let subtotal = 0, waste = 0, labor = 0, nMapped = 0, nUnmapped = 0, nSkipped = 0, nProblem = 0;
   for (const r of rows) {
@@ -358,6 +359,7 @@ export function computeCost(rows, st) {
     lines, byCat, byPanel, currency: st.currency, subtotal, waste: round(waste, 2), labor: round(labor, 2), material: round(subtotal - labor, 2),
     vatOn: !!st.vatOn, vatPct, vat, total: round(subtotal + vat, 2), unconverted,
     counts: { rows: rows.length, mapped: nMapped, unmapped: nUnmapped, skipped: nSkipped, problems: nProblem },
+    notes: q?.notesOut || [],
   };
 }
 
@@ -387,7 +389,8 @@ export function costCsv(cost, { title = tOut('Keşif / maliyet özeti'), notes =
   if (cost.vatOn) R.push([`${tOut('KDV')} ${pctOut(csvNum(cost.vatPct))}`, '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.vat)]);
   R.push([tOut('Genel toplam'), '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.total)]);
   for (const [c, v] of Object.entries(cost.unconverted)) R.push([tOut('Kuru girilmeyen ({cur})', { cur: c }), '', '', '', '', '', '', '', '', '', '', '', '', `${csvNum(v)} ${c}`]);
-  if (notes.length) { R.push([]); for (const n of notes) R.push([tOut('Not'), tOut(n)]); }
+  const all = [...(cost.notes || []), ...notes.map((n) => tOut(n))];
+  if (all.length) { R.push([]); for (const n of all) R.push([tOut('Not'), n]); }
   return toCsv(R);
 }
 

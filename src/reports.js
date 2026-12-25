@@ -21,8 +21,9 @@ import { PAPERS, buildPdf, basePdfFonts } from './pdf.js';
 import { listPages, pageDesignation, pageTypeOut } from './projstruct.js';
 import { classInfo, natural, formatRefdes } from './refdes.js';
 import { rowDeviceText } from './selectivity.js';
-import { computeProject, computePanel, KINDS as PANEL_KINDS, rcdLabel } from './panel.js';
+import { computeProject, computePanel, mainRcdLabel, KINDS as PANEL_KINDS, rcdLabel } from './panel.js';
 import { parallelCount } from './boq.js';
+import { diagramClassifier } from './diagsym.js';
 import { KINDS as CAT_KINDS } from './catalog.js';
 import { writeXlsx, toCsv } from './xlsx.js';
 import { SYMBOLS } from './symbols.js';
@@ -264,7 +265,7 @@ function deviceRows(ctx) {
       page: pageNo, sheet: d.page && d.page.index >= 0 ? d.page.name : '', cell, address: pageNo ? `/${pageNo}${cell ? '.' + cell : ''}` : '',
       catalogId, parts, description: rec?.description || '', maker: rec?.commercial?.maker || '', orderNo: rec?.commercial?.orderNo || '',
       kind: rec?.kind || '', kindLabel: rec ? toOut(CAT_KINDS[rec.kind]) || rec.kind : '', locked: d.locked, space: d.space === 'model' ? tOut('Model') : d.space,
-      valid: d.valid, uid: d.e.uid || '', cap: str(getTag(d.e, 'KONTAKLAR')).trim(), cable: isCableDef(d.e), sgKey: parseMarker(d.e._sg)?.key || '',
+      valid: d.valid, uid: d.e.uid || '', cap: str(getTag(d.e, 'KONTAKLAR')).trim(), cable: isCableDef(d.e), sgKey: parseMarker(d.e._sg)?.key || '', src: d, // src: bomRows (tek hat şeması ayrımı)
     };
   });
 }
@@ -299,6 +300,16 @@ function bomRows(ctx, form) {
   const rowOf = new Map();
   for (const pn of ctx.project?.list || []) for (const [k, x] of panelCircuits(pn)) if (!rowOf.has(k)) rowOf.set(k, x.raw);
   const fromSchedule = (d) => { const c = d.sgKey && rowOf.get(d.sgKey); return (c && (d.block === 'VC_KORUMA_TETIK' ? c.catalogId : d.block === 'VC_KAK_TETIK' ? c.rcdCatalogId : '')) || ''; };
+  // Programın tek hat şemasındaki sembol pano cetvelindeki cihazın gösterimidir (src/diagsym.js): ayrıca sayılmaz. Katalog kaydı girilmemiş
+  // pano cihazı kaybolmasın diye aynı kalem adıyla cetvelden yazılır (aşağıda, shown)
+  const classifiers = new Map(), shown = new Set(), schem = new Set();
+  const inDiagram = (d) => {
+    if (!form?.options?.panels) return false;
+    const doc = d.src.doc;
+    if (!classifiers.has(doc)) classifiers.set(doc, diagramClassifier(doc, ctx.project?.list));
+    return classifiers.get(doc)(d.src.e) === 'diagram';
+  };
+  const noCat = (d) => ({ catalogId: '', description: tOut('{block} (katalog kaydı yok)', { block: symbolLabel(d) }), maker: '', orderNo: '', kind: '', kindLabel: d.clsName, unit: tOut('adet'), origin: tOut('sembol') });
   const seenRow = new Set(); // satırın cihazı bir kez cetvelden sayılır; kopyalanmış devrenin cihazı ayrı parçadır
   for (const d of deviceRows(ctx)) {
     if (d.cable && bomProvider) continue; // kablo tanımı: metrajı sağlayıcıdan gelir
@@ -309,7 +320,8 @@ function bomRows(ctx, form) {
       add('c:' + linked, recBase(catOf(ctx, linked), linked), first && form?.options?.panels ? 0 : 1, d.full || d.dt, first ? 'sym' : 'more'); // ilkinin adedi cetvel satırından (aşağıda)
     }
     else if (d.catalogId) for (const id of [d.catalogId, ...d.parts]) add('c:' + id, recBase(catOf(ctx, id), id), 1, d.full || d.dt);
-    else if (form?.options?.uncataloged !== false) add(`b:${d.block}|${d.cap}`, { catalogId: '', description: tOut('{block} (katalog kaydı yok)', { block: symbolLabel(d) }), maker: '', orderNo: '', kind: '', kindLabel: d.clsName, unit: tOut('adet'), origin: tOut('sembol') }, 1, d.full || d.dt);
+    else if (inDiagram(d)) shown.add(d);
+    else if (form?.options?.uncataloged !== false) { if (d.sgKey) schem.add(`${d.sgKey}|${d.block}`); add(`b:${d.block}|${d.cap}`, noCat(d), 1, d.full || d.dt); }
   }
   if (bomProvider && ctx.doc) {
     let extra = [];
@@ -320,7 +332,22 @@ function bomRows(ctx, form) {
     }
   }
   if (form?.options?.panels) {
+    // şemada çizilen türlerin (VC_MCB, VC_KAK) katalog kaydı olmayan pano cihazları; 'more': plandaki gerçek sembollere eklenir
+    const base = new Map([...shown].map((d) => [d.block, d]));
+    const open = (block, tag) => { const d = base.get(block); if (d && form.options.uncataloged !== false) add(`b:${block}|${d.cap}`, { ...noCat(d), origin: tOut('VoltCAD pano cetveli') }, 1, tag, 'more'); };
     for (const pn of ctx.project?.list || []) {
+      if (!pn.mainCatalogId) open('VC_MCB', tOut('{name} ana şalter', { name: pn.name }));
+      if (mainRcdLabel(pn)) open('VC_KAK', tOut('{name} ana KAK {mA} mA', { name: pn.name, mA: +pn.mainRcd }));
+      if (pn.parent && ctx.project.list.some((p) => p.name === pn.parent)) {
+        const tag = tOut('{name} → {child} besleme şalteri', { name: pn.parent, child: pn.name });
+        if (pn.feeder?.catalogId) add('c:' + pn.feeder.catalogId, recBase(catOf(ctx, pn.feeder.catalogId), pn.feeder.catalogId), 1, tag, 'pan'); else open('VC_MCB', tag);
+      }
+      const keys = new Map([...panelCircuits(pn)].map(([k, x]) => [x.raw, k]));
+      for (const c of pn.circuits || []) {
+        const key = keys.get(c), drawn = (b) => key && schem.has(`${key}|${b}`); // SEMAURET sembolü aynı cihazı zaten yazdıysa bir daha yazılmaz
+        if (!c.catalogId && !drawn('VC_KORUMA_TETIK')) open('VC_MCB', `${pn.name}/${c.no}`);
+        if (c.rcd && !c.rcdCatalogId && catOf(ctx, c.catalogId)?.kind !== 'RCBO' && !drawn('VC_KAK_TETIK')) open('VC_KAK', `${pn.name}/${c.no}`);
+      }
       if (pn.mainCatalogId) add('c:' + pn.mainCatalogId, recBase(catOf(ctx, pn.mainCatalogId), pn.mainCatalogId), 1, tOut('{name} ana şalter', { name: pn.name }), 'pan');
       if (pn.feeder?.cableCatalogId) add('m:' + pn.feeder.cableCatalogId, recBase(catOf(ctx, pn.feeder.cableCatalogId), pn.feeder.cableCatalogId, 'm'), num(pn.feeder.L, 0) * parallelCount(pn.feeder), tOut('{name} besleme', { name: pn.name }), 'pan');
       for (const c of pn.circuits || []) {

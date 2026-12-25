@@ -51,7 +51,7 @@ export function compute() {
   const st = costState();
   const P = H?.project?.() || { list: [] };
   const q = costQuantities(P.list || [], H?.modelDoc || null, P.source || null, { nested: st.nested, linear: st.linear, linearRules: st.linearRules, extra: st.extra });
-  const cost = computeCost(q.rows, st);
+  const cost = computeCost(q.rows, st, q);
   UI.last = { q, cost, st };
   return UI.last;
 }
@@ -381,6 +381,6 @@ registerReportSection((D, ctx = {}) => {
   if (!st?.report) return;
   normalizeState(st);
   const q = costQuantities(ctx.list || H.project().list || [], H.modelDoc || null, ctx.src ?? H.project().source ?? null, { nested: st.nested, linear: st.linear, linearRules: st.linearRules, extra: st.extra });
-  const cost = computeCost(q.rows, st);
+  const cost = computeCost(q.rows, st, q);
   costSection(D, cost, st);
 });

@@ -39,16 +39,17 @@ function costTables(D, cost) {
     cost.byCat.map((c) => [srcOut(c.cat), m(c.amount), m(c.labor), m(c.waste)]), { pt: 7.5 });
   if (cost.byPanel.length > 1 || (cost.byPanel.length && cost.byPanel[0].panel !== UNASSIGNED)) D.table([{ t: tOut('Pano'), w: 60 }, { t: tOut('Tutar'), w: 40, align: 'right' }], cost.byPanel.map((p) => [panelOut(p.panel), m(p.amount)]), { pt: 7.5 });
 }
-const notes = (D) => { for (const n of COST_NOTES) D.para(tOut(n), 7.8, { color: '0.3 0.3 0.35', gap: 0.4 }); };
+const noteList = (cost) => [...(cost.notes || []), ...COST_NOTES.map((n) => tOut(n))];
+const notes = (D, cost) => { for (const n of noteList(cost)) D.para(n, 7.8, { color: '0.3 0.3 0.35', gap: 0.4 }); };
 
 /** Elektrik hesap raporu bölümü */
 export function costSection(D, cost, st) {
   D.heading(tOut('Keşif ve maliyet özeti'), 2);
-  if (!cost.counts.mapped) { D.para(tOut('Fiyat listesi pozlarıyla eşlenmiş metraj kalemi yok; maliyet hesaplanmadı.'), 9); return; }
+  if (!cost.counts.mapped) { D.para(tOut('Fiyat listesi pozlarıyla eşlenmiş metraj kalemi yok; maliyet hesaplanmadı.'), 9); for (const n of cost.notes || []) D.para(n, 7.8); return; }
   D.kv(metaRows(cost, st), 8.5, 40);
   costTables(D, cost);
   D.kv(summaryRows(cost), 9, 50);
-  notes(D);
+  notes(D, cost);
 }
 
 /**
@@ -77,7 +78,7 @@ export async function costDocument(cost, st, o = {}) {
       open.map((L) => [srcOut(L.cat), itemOut(L), `${num(L.qty, 0, 3)} ${unitLabelOut(L.unit)}`, statusOut(L)]), { pt: 7.5 });
   }
   D.heading(tOut('Kabuller ve sınırlar'), 2);
-  notes(D);
+  notes(D, cost);
   return D.build();
 }
 
@@ -106,7 +107,7 @@ export function costSheets(cost, st, o = {}) {
   if (cost.vatOn) { line(tOut('KDV %'), { v: cost.vatPct, s: ST.qty }); line(tOut('KDV'), { f: `ROUND(M${rSub}*M${rSub + 1}/100,2)`, v: cost.vat, s: ST.moneyB }); }
   line(tOut('Genel toplam'), { f: cost.vatOn ? `M${rSub}+M${rSub + 2}` : `M${rSub}`, v: cost.total, s: ST.totalMoney });
   for (const [k, v] of Object.entries(cost.unconverted)) line(tOut('Kuru girilmeyen ({currency})', { currency: k }), null, [`${tOut('{v} — toplama katılmadı', { v: money(v, k) })}`]);
-  rows.push([], ...COST_NOTES.map((n) => [{ v: `${tOut('Not')}: ${tOut(n)}`, s: ST.note }]));
+  rows.push([], ...noteList(cost).map((n) => [{ v: `${tOut('Not')}: ${n}`, s: ST.note }]));
   const sheets = [{ name, rows, widths: [18, 46, 11, 8, 15, 40, 8, 9, 9, 13, 9, 11, 16, 9, 15, 15, 40, 16], freeze: first - 1, landscape: true }];
   // özet: kategori (keşif sayfasındaki satır aralığının toplamı) ve pano dağılımı
   const S = [[{ v: tOut('Kategori toplamları'), s: ST.title }], [tOut('Kategori'), tOut('Tutar ({cur})', { cur }), tOut('İşçilik ({cur})', { cur }), tOut('Malzeme ({cur})', { cur }), tOut('Fire payı ({cur})', { cur })].map(h)];
