@@ -7,6 +7,7 @@ import { CadDocument } from '../src/document.js';
 import { Editor } from '../src/editor.js';
 import { setCurrentPageSetup, layoutDefault } from '../src/plot/pagesetup.js';
 import { lenUnitText, areaText } from '../src/units.js';
+import { budget } from './_env.js';
 
 const EXT = new URL('../src/ext/', import.meta.url);
 for (const f of fs.readdirSync(EXT).filter((x) => x.endsWith('.js')).sort()) await import(new URL(f, EXT));
@@ -73,4 +74,18 @@ test('modelde ve etkin pencerenin içinde ölçüm değişmez', () => {
   const ms = mk({ units: 6 }); ms.paper(); ms.app.inLayout = false; // MSPACE: pafta açık, düzenlenen belge model (src/layout/mspace.js enterMspace)
   assert.match(ms.go(...DIST), /^Mesafe: 50 m {2}\|/);
   const c = mk({ units: 5 }); assert.equal(c.go(...AREA), 'Alan: 1.600 cm² (0,16 m²)  |  Çevre: 160 cm');
+});
+
+test('kalabalık inç paftada birim her satırda yeniden hesaplanmaz; ayar ya da içerik değişince hemen güncellenir', () => {
+  const m = mk({ units: 1, max: p(17, 11) }), pd = m.paper();
+  pd.addEntities('çok', Array.from({ length: 20000 }, (_, i) => ({ type: 'LINE', layer: '0', startPoint: p(i % 17, 0), endPoint: p(1, 1) })));
+  const t0 = performance.now();
+  for (let i = 0; i < 3000; i++) lenUnitText(pd, 50);
+  assert.ok(performance.now() - t0 < budget(500), `${performance.now() - t0} ms`); // önce: her çağrıda bütün nesneler okunurdu
+  assert.equal(lenUnitText(pd, 50), '50 in');
+  const k = mk({ units: 1, max: p(17, 11) }), qd = k.paper(); assert.equal(lenUnitText(qd, 50), '50 in');
+  qd.addEntities('mm içerik', [{ type: 'LINE', layer: '0', startPoint: p(0, 0), endPoint: p(400, 280) }]);
+  assert.equal(lenUnitText(qd, 50), '50 mm'); // sınırlar güncellenmemiş mm paftası (PLOT ile aynı)
+  qd.undo(); assert.equal(lenUnitText(qd, 50), '50 in');
+  setCurrentPageSetup(k.doc, 'Kat', layoutDefault({ units: 'mm' })); assert.equal(lenUnitText(qd, 50), '50 mm');
 });
