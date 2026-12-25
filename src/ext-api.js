@@ -94,6 +94,9 @@ export function registerLayerPanel(p) { registry.layerPanel.push(p); }
 //   registerLayerRename((doc, oldName, newName) => void)
 //       Katman yeniden adlandırılınca (Katmanlar sekmesi katman diyaloğu) çağrılır; eklentiler kendi katman adı başvurularını günceller
 registry.layerRename = [];
+registry.layoutRename = [];
+//   registerLayoutRename((doc, oldName, newName) => void)      pafta yeniden adlandırıldı (geri al / yinele dahil; src/layout/list.js)
+export function registerLayoutRename(fn) { registry.layoutRename.push(fn); }
 export function registerLayerRename(fn) { registry.layerRename.push(fn); }
 // Ek kancalar (genel):
 //   registerInit((host) => void)              uygulama hazır olduğunda bir kez (setHost sonrası): dinleyici, kaplama kurulumu

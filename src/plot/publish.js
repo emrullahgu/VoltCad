@@ -124,8 +124,8 @@ export function pageSpec(sheet, doc, o = {}) {
   if (sheet.layout == null) { // Model: kayıtlı sayfa ayarı; yoksa kapsam, çerçeveli
     const ps = namedSetup(doc, s.named) || (opt.pageSetups ? storedPageSetup(doc, null) : null);
     if (ps) {
-      const P = pdfOptions(doc, overrideSetup(ps, over), { unitMm: unitMmOf(doc), title: o.title });
-      return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.styleMissing ? { styleMissing: ps.styleTable } : {}) };
+      const P = pdfOptions(doc, overrideSetup(ps, over), { unitMm: unitMmOf(doc), title: { ...o.titleInfo, ...o.title }, viewRect: o.viewRect });
+      return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.note ? { note: P.note, view: ps.view } : {}), ...(P.styleMissing ? { styleMissing: ps.styleTable } : {}) };
     }
     const win = doc.extents?.(true) || [0, 0, 1, 1];
     const w = win[2] - win[0], hh = win[3] - win[1];
@@ -134,8 +134,8 @@ export function pageSpec(sheet, doc, o = {}) {
   }
   const L = (doc.layouts || []).find((x) => String(x.name) === String(sheet.layout));
   if (!L) return null;
-  const P = layoutPage(doc, L, { over, usePageSetup: opt.pageSetups, named: s.named, base: { mono: s.mono, lineMm: s.lineMm, useLw: s.useLw } });
-  return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.styleMissing ? { styleMissing: P.setup.styleTable } : {}) };
+  const P = layoutPage(doc, L, { over, usePageSetup: opt.pageSetups, named: s.named, viewRect: o.viewRect, base: { mono: s.mono, lineMm: s.lineMm, useLw: s.useLw } });
+  return { doc: P.doc, opts: { ...common, ...P.opts, transparency: opt.transparency }, ...setupMissing, ...(P.note ? { note: P.note, view: P.setup.view } : {}), ...(P.styleMissing ? { styleMissing: P.setup.styleTable } : {}) };
 }
 
 // ---------------------------------------------------------------- kayıtlı liste ↔ çizim
@@ -260,18 +260,19 @@ export async function pickFonts(list, needed, load) {
 const safeFile = (s) => String(s || 'sayfa').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '').trim().slice(0, 100) || 'sayfa';
 
 /**
- * Yayın işi. entries = [{sheet, doc, group}] (yalnız include olanlar sırayla). o: {options, font, resolveImage, meta, title}
- * @returns {{pages: object[], outline: object[], meta: object, files: string[], skipped: string[]}}
+ * Yayın işi. entries = [{sheet, doc, group, viewRect?: "Ekran" alanı (sayfa ekrandaysa), titleInfo?: {date, drawing} antette boş kalanlar}] (yalnız include olanlar sırayla). o: {options, font, resolveImage, meta, title}
+ * @returns {{pages: object[], outline: object[], meta: object, files: string[], skipped: string[], notes: {label, note, view}[]}} notes: kullanılamayan çizim alanları (plotWindow)
  */
 export function publishJob(entries, o = {}) {
   const opt = normalizeOptions(o.options);
-  const pages = [], outline = [], files = [], skipped = [], styles = new Set(), setups = new Set();
+  const pages = [], outline = [], files = [], skipped = [], notes = [], styles = new Set(), setups = new Set();
   const groups = new Map();
   const used = new Set();
   for (const en of entries) {
     if (!en?.sheet?.include) continue;
-    const spec = en.doc ? pageSpec(en.sheet, en.doc, { ...o, group: en.group }) : null;
+    const spec = en.doc ? pageSpec(en.sheet, en.doc, { ...o, group: en.group, viewRect: en.viewRect || null, titleInfo: en.titleInfo || null }) : null;
     if (!spec) { skipped.push(en.sheet.label); continue; }
+    if (spec.note) notes.push({ label: en.sheet.label, note: spec.note, view: spec.view });
     if (spec.styleMissing) styles.add(spec.styleMissing);
     if (spec.setupMissing) setups.add(spec.setupMissing);
     const idx = pages.length;
@@ -285,7 +286,7 @@ export function publishJob(entries, o = {}) {
     groups.get(g).children.push({ title: en.sheet.layout == null ? 'Model' : en.sheet.layout, page: idx });
   }
   const meta = { creator: 'VoltCAD PUBLISH', created: o.now instanceof Date ? o.now : new Date(), ...(o.meta || {}) };
-  return { pages, outline: opt.bookmarks ? outline : [], meta, files, skipped, stylesMissing: [...styles], setupsMissing: [...setups] };
+  return { pages, outline: opt.bookmarks ? outline : [], meta, files, skipped, stylesMissing: [...styles], setupsMissing: [...setups], notes };
 }
 
 // ---------------------------------------------------------------- DSD (AutoCAD yayın listesi)

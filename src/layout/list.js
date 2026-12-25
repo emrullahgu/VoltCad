@@ -8,6 +8,7 @@ import { copyName, findLayout, layoutNameError, renumber } from './names.js';
 import { t } from '../i18n.js';
 import { emptyData } from '../projstruct.js';
 import { docPageSetups } from '../plot/pagesetup.js';
+import { registry as EXT } from '../ext-api.js';
 
 // SAYFA ve PAGESETUP geri alırken tabloyu değiştirebilir. Her adımda güncel tabloyu bul.
 const tables = (doc) => ({ pages: doc?._pageSetups?.current, sheets: doc?.vcRefdes?.sheets });
@@ -65,7 +66,7 @@ export function renameLayout(doc, L, name, { lead = doc, refresh } = {}) {
   if (to === from) return false;
   const err = layoutNameError(to, doc.layouts, L);
   if (err) throw new Error(err);
-  const set = (b) => { const n = free(doc, L, b); if (n === L.name) return; putKeys(doc, n, takeKeys(doc, L.name)); L.name = n; };
+  const set = (b) => { const n = free(doc, L, b); if (n === L.name) return; const o = L.name; putKeys(doc, n, takeKeys(doc, o)); L.name = n; for (const fn of EXT.layoutRename || []) { try { fn(doc, o, n); } catch (e) { console.warn('Pafta adı kancası', e); } } };
   tx(doc, lead, t('Pafta adı: {name}', { name: to }), () => set(to), () => set(from), refresh);
   return true;
 }

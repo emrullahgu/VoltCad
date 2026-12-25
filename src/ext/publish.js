@@ -5,9 +5,10 @@
 // başına kâğıt / yön / ölçek, sıra, tek çok sayfalı PDF ya da sayfa başına ayrı PDF (ZIP), PDF katmanları (OCG),
 // saydamlık, IMAGE çıktısı, Unicode yazı tipi gömme, yer imleri ve PDF üst bilgisi. DSD (yayın listesi) içe/dışa aktarma.
 // Ağ erişimi yok: her şey bu cihazda üretilir; sistem yazı tipi yalnız okunur (electron/ipc/fonts.cjs).
-import { registerCommand, registerAction, registerExportItem, getHost, extData, registry as EXT } from '../ext-api.js';
+import { registerCommand, registerAction, registerExportItem, getHost, extData, registerLayoutRename, registry as EXT } from '../ext-api.js';
 import { t, tc } from '../i18n.js';
 import { fileLoss, noticeLoss } from './openguard.js';
+import { liveViewRect, plotDate, plotNotes } from './plot.js';
 import { plotPdfMulti } from '../pdf.js';
 import { systemFonts, readSystemFont, fontFromBytes, autoFonts, embedAll, resolveImage, resetAutoFont, FONT_PREF } from './plotfont.js'; // r5-plot: yazı tipi seçimi PLOT ile ortak
 import { docPageSetups, isModelSetup } from '../plot/pagesetup.js';
@@ -16,7 +17,7 @@ import { contentLoadSteps, loadQuiet } from '../quietload.js';
 import { fnv1a, xrefBlocks } from '../xref.js';
 import {
   sheetsForDoc, moveSheet, publishJob, toDsd, parseDsd, parseDsdOptions, normalizeSetup, normalizeOptions, serializeList,
-  docIdentity, restoreForDoc, webFileKey, fileOfKey, uniqueGroups, jobChars, missingOf, PAPER_KEYS, DEFAULT_SETUP,
+  docIdentity, sameIdentity, restoreForDoc, webFileKey, fileOfKey, uniqueGroups, jobChars, missingOf, PAPER_KEYS, DEFAULT_SETUP,
 } from '../plot/publish.js';
 import { zipSync } from 'three/examples/jsm/libs/fflate.module.js';
 
@@ -40,6 +41,16 @@ function state() {
   const st = extData('publish', { list: [], options: {}, meta: {}, setup: {} });
   return st;
 }
+/** Yeniden adlandırılan paftanın satırı (dahil, ayar, sıra) korunur; o adla kalmış silinmiş pafta satırı düşer */
+registerLayoutRename((doc, from, to) => {
+  const host = H(), st = host?.project?.()?.ext?.publish;
+  if (!st || doc !== host.modelDoc || !Array.isArray(st.list)) return;
+  const name = host.app?.fileName || doc.name || 'Drawing1', base = baseOf(name);
+  if (!sameIdentity(st.doc, docIdentity(doc, { path: curPath(), name }))) return;
+  const own = (s, n) => s.src !== 'file' && s.layout === n;
+  st.list = st.list.filter((s) => !own(s, to)).map((s) => (own(s, from) ? { ...s, layout: to, label: s.label === `${base}-${from}` ? `${base}-${to}` : s.label } : s));
+  if (Array.isArray(st.known)) st.known = [...new Set(st.known.map((n) => (String(n) === from ? to : n)))];
+});
 const curPath = () => H()?.app?.savePath || H()?.app?.filePath || null;
 async function pickFile(accept, filters) {
   const dk = desk();
@@ -112,7 +123,7 @@ async function docForFile(file, { fresh = false } = {}) {
 
 /**
  * Listeyi yayınlar. Dönüş: {pages, skipped, file, font: gömülen yazı tipi adı | null, missing: "?" basılan karakterler,
- * xrefs: ek çizimlerde bulunamayan dış referanslar ["çizim: ad"], stale: diskten yeniden okunamayan çizimler}
+ * notes: kullanılamayan çizim alanı uyarıları, xrefs: ek çizimlerde bulunamayan dış referanslar ["çizim: ad"], stale: diskten yeniden okunamayan çizimler}
  */
 export async function runPublish(list, { options = {}, meta = {}, global = {}, title } = {}) {
   const host = H();
@@ -126,7 +137,8 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
   const groups = uniqueGroups(inc.map(keyOf));
   const entries = inc.map((s) => {
     const setup = normalizeSetup({ ...s.setup, mono: global.mono ?? DEFAULT_SETUP.mono, useLw: global.useLw ?? DEFAULT_SETUP.useLw, lineMm: global.lineMm ?? DEFAULT_SETUP.lineMm });
-    return { sheet: { ...s, setup }, doc: s.src === 'file' ? loaded.get(s.file)?.doc || null : host.modelDoc, group: groups.get(keyOf(s)) };
+    return { sheet: { ...s, setup }, doc: s.src === 'file' ? loaded.get(s.file)?.doc || null : host.modelDoc, group: groups.get(keyOf(s)),
+      viewRect: s.src === 'file' ? null : liveViewRect(host, s.layout), titleInfo: { ...plotDate(), drawing: baseOf(s.src === 'file' ? s.file : curName) } }; // PLOT ile aynı ekran alanı ve antet
   });
   const job = publishJob(entries, { options: opt, resolveImage, meta: { title: title || baseOf(curName), ...meta } });
   if (!job.pages.length) throw new Error(t('Hiçbir sayfa çizdirilemedi (paftalar bulunamadı)'));
@@ -167,7 +179,7 @@ export async function runPublish(list, { options = {}, meta = {}, global = {}, t
     if (d?.stale) stale.push(baseOf(k));
     if (d?.loss?.length) loss.push(...d.loss);
   }
-  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded ? chosen.map((x) => x.label).join(', ') : null, missing: missing.join(''), xrefs, stale, stylesMissing: job.stylesMissing, setupsMissing: job.setupsMissing, loss };
+  return { pages: job.pages.length, skipped: job.skipped, file, font: embedded ? chosen.map((x) => x.label).join(', ') : null, missing: missing.join(''), xrefs, stale, stylesMissing: job.stylesMissing, setupsMissing: job.setupsMissing, notes: job.notes.flatMap((n) => plotNotes(n, n).map((m) => `${n.label}: ${m}`)), loss };
 
 }
 
@@ -333,6 +345,7 @@ async function openPublish() {
             if (r.missing) host.toast(t('Yazı tipinde bulunmayan karakterler "?" basıldı: {list}. Bu karakterleri içeren bir yazı tipi seçin.', { list: [...r.missing].slice(0, 20).join(' ') + ([...r.missing].length > 20 ? ' …' : '') }), true);
             if (r.xrefs.length) host.toast(t('Bulunamayan dış referanslar içeriksiz basıldı: {list}', { list: r.xrefs.join(', ') }), true);
             for (const n of r.stylesMissing) host.toast(t('⚠ "{n}" çizim stili tablosu yüklü değil — renkli yazdırılır.', { n }), true);
+            for (const m of r.notes) host.toast(m, true);
             if (r.setupsMissing.length) host.toast(t('Çizimde bulunmayan sayfa ayarı yerine paftanın kendi ayarı kullanıldı: {list}', { list: r.setupsMissing.join(', ') }), true);
             if (r.stale.length) host.toast(t('Diskten yeniden okunamadı, eklendiği andaki hâli basıldı: {list}', { list: r.stale.join(', ') }), true);
             resolve(r); close();

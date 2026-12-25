@@ -111,14 +111,21 @@ export function plotContext(H = getHost(), layoutName = undefined) {
       if (L && typeof doc.paperDoc === 'function') { const pd = doc.paperDoc(L); layout = { name: L.name, limits: layoutLimitsOf(L, pd), paperDoc: pd, viewports: L.viewports || [] }; }
     }
   }
-  const viewRect = !name && !cur ? r?.viewRect?.() : !name ? null : cur && cur.name === name ? r?.viewRect?.() : null;
+  const viewRect = liveViewRect(H, name);
   return {
     doc, layout, layoutName: layout?.name || null, modelDoc: doc, viewRect,
     unitMm: H?.unitMm ? H.unitMm() : unitToMeter(doc?.units) * 1000,
     layouts: (doc?.layouts || []).map((l) => l.name),
-    title: { date: new Date().toLocaleDateString(numLocale(getOutLang())) },
+    title: plotDate(),
   };
 }
+/** Ekrandaki alanın görünür dikdörtgeni; name (null → model) ekranda değilse null */
+export function liveViewRect(H, name) {
+  const cur = H?.app?.inLayout && H.renderer?.layout ? H.renderer.layout.name : null;
+  return cur === (name || null) ? H?.renderer?.viewRect?.() || null : null;
+}
+/** Antet tarihi (çıktı dilinde); PUBLISH de kullanır */
+export const plotDate = () => ({ date: new Date().toLocaleDateString(numLocale(getOutLang())) });
 
 const styleTableNames = () => {
   const seen = new Set();
