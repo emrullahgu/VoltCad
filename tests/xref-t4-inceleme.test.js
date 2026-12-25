@@ -153,7 +153,8 @@ test('.vcad başka klasöre kaydedilince dosyadaki göreli yol yeni klasöre gö
     vcadPack: () => ({ data: JSON.stringify(q.doc.toNative()), mime: 'x', zip: false, media: 0 }) };
   let ext = 'dxf'; const sv = createSaver(d); q.app.fileName = 'ana.dxf';
   await sv.exportCopy('dxf2004'); assert.equal(pathIn(wrote.at(-1)), '..\\..\\M\\plan.dxf'); assert.equal(q.doc.blocks.get('PLAN')._xref.path, '..\\M\\plan.dxf', 'açık çizim değişmez');
-  ext = 'vcad'; assert.equal(await sv.save({ saveAs: true, format: 'vcad', quiet: true }), true, q.msgs.at(-1));
+  ext = 'vcad'; await sv.exportCopy('vcad');
+  assert.equal(JSON.parse(wrote.at(-1)).blocks.find((b) => b.name === 'PLAN')._xref.path, '..\\..\\M\\plan.dxf', '.vcad kopyası'); assert.equal(q.doc.blocks.get('PLAN')._xref.path, '..\\M\\plan.dxf', 'açık çizim değişmez'); assert.equal(await sv.save({ saveAs: true, format: 'vcad', quiet: true }), true, q.msgs.at(-1));
   assert.equal(JSON.parse(wrote.at(-1)).blocks.find((b) => b.name === 'PLAN')._xref.path, '..\\..\\M\\plan.dxf');
 });
 
@@ -173,4 +174,12 @@ test('boş çizimde ve boş seçimde dış referans komutları: hata yok, iletid
     try { await q.go(...c); } finally { process.off('unhandledRejection', on); }
     assert.deepEqual(bad, [], c.join(' ')); assert.ok(!q.msgs.some((m) => /null|undefined|NaN/.test(String(m))), c.join(' ') + ': ' + q.msgs.join(' | '));
   }
+});
+
+test('Ayır onayı: sıradan blokların içinden silinecek eklemeler de söylenir', async () => {
+  const q = await attached(), asked = []; q.host({ confirm: async (_t, text) => { asked.push(text); return true; } });
+  q.doc.blocks.set('KUTU', { name: 'KUTU', basePoint: { x: 0, y: 0, z: 0 }, entities: [INS('PLAN'), L(0, 0, 1, 1, '0')] });
+  await q.go('XDETACH', 'PLAN'); assert.match(asked[0], /1 \(\+1 blok içinde\) ekleme/); assert.equal(q.doc.blocks.get('KUTU').entities.length, 1);
+  q.doc.undo(); assert.equal(q.doc.blocks.get('KUTU').entities.length, 2); q.doc.blocks.delete('KUTU');
+  await q.go('XDETACH', 'PLAN'); assert.match(asked[1], /: 1 ekleme/);
 });

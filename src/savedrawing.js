@@ -331,11 +331,11 @@ export function createSaver(d) {
       const m = build(id);
       const r = await put(m, { key: null, name }); // key yok: Kaydet'in tutamağı değişmez
       if (!r) return false;
-      const back = desktop && r.path && dxfVerOf(id) && EXT.copyPathHook?.(doc, r.path); // göreli dış referans yolları kopyanın klasörüne göre; açık çizim değişmez
+      const back = desktop && r.path && (dxfVerOf(id) || (id === 'vcad' && D() === doc)) && EXT.copyPathHook?.(doc, r.path); // göreli dış referans yolları kopyanın klasörüne göre; açık çizim değişmez
       if (back) {
         let data;
         EXT.quietLoss = true;
-        try { data = d.writeDxf2004(doc, { version: dxfVerOf(id) }); } finally { EXT.quietLoss = false; back(); }
+        try { data = id === 'vcad' ? build(id).data : d.writeDxf2004(doc, { version: dxfVerOf(id) }); } finally { EXT.quietLoss = false; back(); }
         m.data = data;
         await desktop.saveFile({ path: r.path, data, backup: false });
       }

@@ -666,7 +666,8 @@ function unloadXrefs(names) {
 async function detachXrefs(names) {
   const h = H(), doc = model();
   if (!names.length) return;
-  const cnt = names.reduce((s, n) => s + referencesOf(doc, n).count, 0);
+  const refs = names.map((n) => referencesOf(doc, n)), size = new Set(refs.flatMap((r) => [...r.blocks]).filter((k) => { const b = doc.blocks.get(k); return b && !isXrefBlock(b) && !b._xdep; })).size;
+  const cnt = refs.reduce((s, r) => s + r.count, 0) + (size ? t(' (+{size} blok içinde)', { size }) : ''); // sıradan blokların içindeki eklemeler de silinir
   if (!(await h.confirm(t('Dış referansı ayır (DETACH)'), t('{names} çizimden kaldırılacak: {cnt} ekleme, bağımlı katman ve bloklar silinir. Geri al ile döndürülebilir.', { names: names.join(', '), cnt }), t('Ayır')))) return;
   const papers = [];
   try {
