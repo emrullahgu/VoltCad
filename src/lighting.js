@@ -109,12 +109,16 @@ export function gridLayout(ring, [x0, y0, x1, y1], N) {
     }
     return n;
   };
-  const maxN = Math.max(4, N * 3 + 4);
+  const maxN = Math.max(4, N * 3 + 4), fill = L > 0 && W > 0 ? polyArea(ring) / (L * W) : 0; // fill: odanın dış ölçülerini doldurma oranı
   const score = (n, nx, ny) => { const r = Math.max((L / nx) / (W / ny), (W / ny) / (L / nx)); return n + (r > 1.67 ? 1000 : 0) + (r - 1) * 0.1; };
+  // içerideki nokta ≤ alan / göz alanı + kenarların geçtiği göz sayısı: bu sınırla N'ye ulaşamayacak satır sayıları sayılmadan geçilir
+  let Dx = 0, Dy = 0;
+  for (let i = 0, p = ring.length - 2; i < ring.length; p = i, i += 2) { Dx += Math.abs(ring[i] - ring[p]); Dy += Math.abs(ring[i + 1] - ring[p + 1]); }
+  const slack = ring.length * 1.5 + 2; // köşe başına 3
   const search = (limit) => {
     let best = null, bestScore = Infinity, bound = Infinity;
     const tryNx = (nx) => {
-      const lo = Math.ceil(N / nx), hi = Math.min(maxN, Math.floor(limit / nx));
+      const lo = Math.max(Math.ceil(N / nx), Math.floor((N - (Dx * nx) / L - slack) / (nx * fill + Dy / W))), hi = Math.min(maxN, Math.floor(limit / nx));
       if (lo > hi) return null;
       // alt sınır: en az N nokta ve [lo, hi] içindeki en iyi aralık oranı; eldeki en iyiyi geçemeyecek sütun sayısı atlanır
       const low = score(N, nx, Math.min(hi, Math.max(lo, (nx * W) / L)));
@@ -126,8 +130,9 @@ export function gridLayout(ring, [x0, y0, x1, y1], N) {
       return null;
     };
     // önce kareye yakın aralıklı bir aday: iyi bir üst sınır, uç oranların sayılmasını önler (sonucu değiştirmez)
-    const near = Math.min(maxN, Math.max(1, Math.round(Math.sqrt((N * L) / W) || 1)));
-    for (const nx of [near, Math.min(maxN, near + 1)]) bound = Math.min(bound, tryNx(nx)?.s ?? Infinity);
+    // (L, U biçimli odada ızgaranın yalnız fill kadarı içeridedir: sütun sayısı ona göre de denenir)
+    const near = (k) => Math.min(maxN, Math.max(1, Math.round(Math.sqrt((N * k * L) / W) || 1))), full = near(1), part = near(1 / fill);
+    for (const nx of new Set([full, Math.min(maxN, full + 1), part, Math.min(maxN, part + 1), Math.min(maxN, Math.ceil(part * 1.1))])) bound = Math.min(bound, tryNx(nx)?.s ?? Infinity);
     for (let nx = 1; nx <= maxN; nx++) {
       const r = tryNx(nx);
       if (r && r.s < bestScore) { bestScore = r.s; best = [nx, r.ny]; }
@@ -136,7 +141,6 @@ export function gridLayout(ring, [x0, y0, x1, y1], N) {
   };
   // dış ölçülerinin küçük bölümünü dolduran odada (eğik ya da ince L biçimli koridor) nx·ny ≈ N aranması sonuç vermez:
   // eşit aralığa yakın ızgara, içeride N nokta kalana kadar sıklaştırılır
-  const fill = L > 0 && W > 0 ? polyArea(ring) / (L * W) : 0;
   // (az armatürde tam arama hızlıdır; önce o denenir)
   let best = fill > 0.18 || N <= 200 ? search(maxN * 2) : null;
   if (!best && fill > 1e-4) {

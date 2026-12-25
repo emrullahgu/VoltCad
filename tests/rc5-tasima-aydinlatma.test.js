@@ -51,6 +51,13 @@ test('AYDINLATMA: Φ yazılırken donmaz; olanaksız adet sonuç yerine uyarı v
   assert.equal(r.errors.length, 1); assert.equal(r.N, null); assert.deepEqual(r.points, []);
 });
 
+test('L, U ve artı biçimli koridorda da Φ yazılırken donmaz', () => {
+  const L = [0, 0, 30, 0, 30, 3, 3, 3, 3, 30, 0, 30], U = [0, 0, 40, 0, 40, 30, 37, 30, 37, 3, 3, 3, 3, 30, 0, 30], plus = [17, 0, 23, 0, 23, 17, 40, 17, 40, 23, 23, 23, 23, 40, 17, 40, 17, 23, 0, 23, 0, 17, 17, 17];
+  const t0 = performance.now();
+  for (const ring of [L, U, plus]) for (const N of [2000, 5000]) assert.ok(gridLayout(ring, box(ring), N).points.length >= N);
+  assert.ok(performance.now() - t0 < budget(3000), `${performance.now() - t0} ms`); // önce: L koridorda N = 5000 için 13 s
+});
+
 test('dış ölçüsünün küçük bölümünü dolduran eğik koridorda armatür sayısı 0 çıkmaz', () => {
   for (const ring of [[0, 0, 60, 60, 59, 61, -1, 1], [0, 0, 100, 0, 100, 1, 1, 1, 1, 100, 0, 100]]) {
     const r = lumenCalc({ ...O, ring, phi: 3000 });
