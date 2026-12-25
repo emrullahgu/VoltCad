@@ -2,7 +2,7 @@
 
 DXF 2004 (AC1018) kaydında VoltCAD'e özgü veriyi taşır ve dosya LibreDWG ile yeniden açılırken geri yükler. Mantık `src/dxfcompat.js`, kayıt `src/ext/dxfcompat.js`. Yazım ve okuma için yalnız `registerDxfWriter`, `registerDxfFinalizer` ve `registerLoadHook` kancaları kullanılır. Gidiş-dönüş için çekirdekte iki küçük düzeltme yapıldı: yay uzunluğu ölçüsünün aynalanması (`document.js`) ve LibreDWG'nin yinelenen ATTRIB'lerinin atılması (`normalize.js`).
 
-**Komutlar:** `XDLIST` / `XVERI`: seçili nesnelerin VOLTCAD XDATA'sı, DXF 2004'te nasıl yazılacağı ve kaynak dosyadaki diğer XDATA adları. `DXFUYUM` / `DXFCOMPAT` (Araçlar menüsünde de var): çizim geneli sayım ve son açılan dosyada geri yüklenenler.
+**Komutlar:** `XDLIST` / `XVERI`: seçili nesnelerin VOLTCAD XDATA'sı, DXF 2004'te nasıl yazılacağı ve kaynak dosyadaki diğer XDATA adları. `DXFUYUM` / `DXFCOMPAT` (**Araçlar → Bakım ve tanılama** menüsünde de var): çizim geneli sayım ve son açılan dosyada geri yüklenenler.
 
 ## (a) XDATA (`1001 VOLTCAD`)
 - Alanlar: `_circuit` (linye güzergâhı ↔ devre), `_circuitLabel` (devre etiketi), `_autoScale` (antet otomatik ölçeği), `_state` (dinamik blok durumu; INSERT'te dinamik blok adı `block` ile birlikte yazılır).

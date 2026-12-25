@@ -34,8 +34,8 @@ kopyalanmamıştır; formüller yeniden yazılmış, yalnız madde ve standart n
 | `FLICKER` | `FLIKER`, `KIRPISMA`, `KIRPIŞMA` | "Flicker" sekmesini açar ve hesaplar |
 | `FLICKERCSV` | `KIRPISMACSV`, `KIRPIŞMACSV` | Flicker sonucunu CSV olarak kaydeder |
 
-Araçlar menüsünde "Dinamik motor kalkışı (hızlanma, zaman serisi) — DINAMIKKALKIS" ve "Gerilim dalgalanması / flicker
-(Pst, Plt) — FLICKER", Dışa aktar menüsünde iki CSV öğesi vardır. LISP: `(vc:motordyn-time "ADP/1")` hızlanma süresi [s],
+**Hesap → Motor ve sürücü** menüsünde "Dinamik motor kalkışı (hızlanma, zaman serisi)" ve "Gerilim dalgalanması / flicker
+(Pst, Plt)", **Hesap → Sonuç listeleri (CSV / XLSX)** menüsünde iki CSV öğesi vardır. LISP: `(vc:motordyn-time "ADP/1")` hızlanma süresi [s],
 `(vc:flicker-pst)` ve `(vc:flicker-plt)` toplam Pst / Plt.
 
 ### Dinamik kalkış sekmesi

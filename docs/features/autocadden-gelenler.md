@@ -21,6 +21,7 @@ Programda: `AUTOCADREHBERI` ya da F1 → "AutoCAD'den gelenler".
 | ETRANSMIT | PROJEPAKET | Çizim, PDF ve raporlar tek pakette |
 | SHEETSET, BATCHPLOT | PUBLISH | Birden çok pafta ve çizim, tek PDF |
 | MLINE | PLINE, OFFSET | İki yana ötele |
-| LAYERP | U, LAYERSTATE | Kayıtlı katman durumu |
 
-Karşılığı olmayanlardan sık kullanılanlar: TOLERANCE, DATALINK, VPCLIP, RENDER, SOLIDEDIT, SPELL, RENAME, VPORTS, DIMBREAK, DIMSPACE, DIMEDIT, CHSPACE, NCOPY, COPYTOLAYER, HYPERLINK, HELIX.
+Karşılığı olmayanlardan sık kullanılanlar: TOLERANCE, DATALINK, RENDER, SOLIDEDIT, HYPERLINK, HELIX. Render sahnesi `RSAHNE` komutuyla hazırlanır.
+
+Ölçü düzenleme komutları (DIMEDIT, DIMSPACE, DIMBREAK) AutoCAD'deki adlarıyla çalışır ([dimedit](dimedit.md)).

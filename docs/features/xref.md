@@ -36,7 +36,7 @@ Testler: `tests/xref.test.js`, `tests/xclip.test.js`, `tests/xref-r5.test.js`, `
 - `XRENAME` blok adını, bütün eklemeleri (model, paftalar, bloklar) ve bağımlı sembolleri birlikte değiştirir; dosya yolu değişmez. Pencere katman ayarları da yeni ada geçer. İç içe referansın adı değiştirilemez (üst dosyadan gelir).
 - Dış referans eklemesi `EXPLODE` ile patlatılamaz (AutoCAD gibi); önce bağlanır.
 - `XOPEN` ile açılan dosya değiştirilip bu çizime dönülünce (masaüstü) yalnız o dosya denetlenir ve değiştiyse uyarı verilir.
-- "Araçlar ▾" menüsünde **Dış referanslar — XREF paleti** ve **Dış referans kırp — XCLIP** bulunur.
+- **Ekle** menüsünde dış referans komutları (`XREF` paleti, `XATTACH`, `XCLIP`, `XBIND`, `XOPEN`) bulunur.
 
 ### XATTACH iletişim kutusu
 - **Ad**: varsayılan olarak dosya adıdır (uzantısız). Geçersiz karakterler `_` olur. Ad çakışırsa `_2`, `_3`… eklenir.

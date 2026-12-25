@@ -15,7 +15,7 @@ Dalga 2d birimi L2 (araştırma belgesi `docs/arastirma/2026-11-30-dialux-relux-
 | **YUZEYHESAP** | YÜZEYHESAP, HESAPYUZEYHESAPLA, CALCSURFRUN | Yüzeyleri hesaplar, sonuç tablosunu gösterir, çizime ve rapora yazar |
 | **AYDKURAL** | EN12464, EN12464KURAL, LIGHTRULES | EN 12464-1 kural tablosunu (JSON) gösterir, doğrular ve projeye kaydeder |
 
-Hepsi Araçlar menüsünde de vardır. Paftada çalışmazlar.
+Hepsi **Elektrik → Aydınlatma** menüsünde de vardır. Paftada çalışmazlar.
 
 ### HESAPYUZEY
 - **Seçimde kapalı polyline varsa** her biri için yüzey oluşturulur. Yüzey yatay ya da eğik olabilir.

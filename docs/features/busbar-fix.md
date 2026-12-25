@@ -20,5 +20,5 @@ değişmedi (BARAKUVVET, BARAKANALI, YANGINDAYANIM).
 
 ## Sınırlar
 
-- Üst pano cetvelindeki tali pano besleme satırının ΔU'su (computePanel) hâlâ kablo verisiyle hesaplanır (busbar.md "Sınırlar").
+- Üst pano cetvelindeki tali pano besleme satırının ΔU'su (`computePanel`) da bara kanalının R′20 / X′ değerleriyle hesaplanır (busbar.md). X′ bilinmiyorsa ΔU yalnız alt sınırdır.
 - Kısaltılmış benzetim yalnız yarı statik bölgede (fc/f ≥ 10) uygulanır; rezonansa yakın durumlarda tam Tk süresi çözülür.

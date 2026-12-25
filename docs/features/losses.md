@@ -26,7 +26,7 @@ Kaynak: SIMARIS/EPLAN araştırma belgesi §2 S6 ve S17, §5.2 satır 2c-9.
 | `TRAFOTOC` | `TOCKARSILASTIR`, `XFMRTOC` | Aynı pencere, TOC karşılaştırması bölümünde |
 | `JENSEC` | `JENERATORSEC`, `GENSIZE` | Aynı pencere, jeneratör bölümünde |
 
-Araçlar menüsünde "Kayıp raporu, trafo/jeneratör seçimi, TOC…" öğesi ve Hesap sekmesinde "Kayıplar, trafo/jeneratör seçimi, TOC" hesap türü vardır.
+**Hesap** menüsünde "Kayıp raporu, trafo/jeneratör seçimi, TOC…" öğesi ve Hesap sekmesinde "Kayıplar, trafo/jeneratör seçimi, TOC" hesap türü vardır.
 "Elektrik hesap raporuna ekle" işaretlenirse rapora (3A. Ek hesaplar) bölüm eklenir.
 
 ## Saklama

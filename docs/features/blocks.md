@@ -149,7 +149,7 @@ Sınırlar: dinamik parametreler (esnetme, dizi, eylem) yoktur. Görünürlük d
 
 ## İnceleme modu ve gizlilik
 
-Bütün komutlar inceleme modunda **yasaktır** (`src/review/mode.js REVIEW_DENY`), çünkü belgeyi değiştirirler; WBLOCK ise dış dosya yazar. Hiçbir komut ağa veri göndermez. Son kullanılan blok adları yalnız bu cihazda tutulur.
+`BCOUNT` yalnız sayar, inceleme modunda da çalışır. Öteki komutlar inceleme modunda **yasaktır** (`src/review/mode.js REVIEW_DENY`), çünkü belgeyi değiştirirler; WBLOCK ise dış dosya yazar. Hiçbir komut ağa veri göndermez. Son kullanılan blok adları yalnız bu cihazda tutulur.
 
 ## Entegrasyon (başka oturumların dosyaları)
 

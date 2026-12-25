@@ -6,7 +6,7 @@ AutoCAD'deki SCALELISTEDIT gibi, her çizimin kendi ölçek listesi vardır. Lis
 
 | Komut | Ne yapar |
 |---|---|
-| `SCALELISTEDIT`, `OLCEKLISTESI`, `ÖLÇEKLİSTESİ`, `OLCEKLER` | Ölçek listesini düzenler: ekle, güncelle, sil, yukarı/aşağı taşı, varsayılanlara dön. Ayrıca Araçlar menüsünde "Ölçek listesi". |
+| `SCALELISTEDIT`, `OLCEKLISTESI`, `ÖLÇEKLİSTESİ`, `OLCEKLER` | Ölçek listesini düzenler: ekle, güncelle, sil, yukarı/aşağı taşı, varsayılanlara dön. Ayrıca **Görünüm** ve **Biçim** menülerinde "Ölçek listesi". |
 | `VPSCALE` / `VPS` (pafta sekmesinde) | Pencerenin içine tıklayınca açılan diyalogda ölçek listeden ya da "Özel…" ile seçilir. |
 | `PLOT` (ölçekli PDF) | "Ölçek" seçicisinde "Kâğıda sığdır", listedeki ölçekler ve "Özel…" bulunur. |
 
