@@ -113,7 +113,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     const T = S0.T, mo = (v) => f(v * 1000, 3);
     D.kv([
       [tOut('Kaynak'), tOut('S"kQ = {skq}; trafo {sr} kVA, ukr %{uk}, PkrT {pk} kW, {un} V; cmax = {c}', { skq: +src?.SkQ > 0 ? f(src.SkQ, 0) + ' MVA' : tOut('sonsuz kabul'), sr: f(src.Sr, 0), uk: f(src.uk, 2), pk: f(src.Pk, 2), un: f(S0.Un, 0), c: f(S0.c, 2) })],
-      [tOut('Şebeke'), S0.ZQ.Z ? `ZQ = c·Un²/S"kQ = ${mo(S0.ZQ.Z)} mΩ, XQ = ${f(0.995, 3)}·ZQ = ${mo(S0.ZQ.X)} mΩ, RQ = ${f(0.1, 1)}·XQ = ${mo(S0.ZQ.R)} mΩ` : 'ZQ = 0'],
+      [tOut('Şebeke'), S0.ZQ.Z ? `ZQ = cQ·Un²/S"kQ = ${mo(S0.ZQ.Z)} mΩ, XQ = ${f(0.995, 3)}·ZQ = ${mo(S0.ZQ.X)} mΩ, RQ = ${f(0.1, 1)}·XQ = ${mo(S0.ZQ.R)} mΩ (cQ = ${f(1.1, 2)})` : 'ZQ = 0'],
       [tOut('Trafo'), `ZT = ukr·UrT²/SrT = ${mo(T.ZT)} mΩ, RT = PkrT·UrT²/SrT² = ${mo(T.RT)} mΩ, XT = ${mo(T.XT)} mΩ, KT = ${f(0.95)}·cmax/(1+${f(0.6, 1)}·xT) = ${f(T.KT, 4)}`],
       [tOut('Trafo AG barası'), `I"k3 = ${f(S0.bus.Ik3 / 1000, 2)} kA, κ = ${f(S0.bus.kappa, 3)}, ip = ${f(S0.bus.ip / 1000, 2)} kA`],
     ], 8.5, 34);

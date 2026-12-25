@@ -17,6 +17,8 @@ export const cplx = (R = 0, X = 0) => ({ R, X });
 export const add = (a, b) => ({ R: a.R + b.R, X: a.X + b.X });
 export const mag = (z) => Math.hypot(z.R, z.X);
 
+/** OG şebekesinin en büyük gerilim katsayısı cQ (IEC 60909-0 Tablo 1, > 1 kV): AG tarafındaki c'den (1,05 / 1,10) bağımsızdır */
+export const CQ_MV = 1.1;
 export function networkZ({ SkQ, Un = 400, c = 1.1 }) {
   if (!(+SkQ > 0)) return cplx(0, 0); // sonsuz şebeke
   const Z = (c * Un * Un) / (+SkQ * 1e6);
@@ -102,7 +104,7 @@ export function feederBuswayZ(f, { loop = false, c = 1.2 } = {}) {
 export function projectShortCircuit(src, list) {
   if (!src || !(+src.Sr > 0) || !(+src.uk > 0) || transformerIssue(src)) return null;
   const c = +src.c || 1.1, Un = +src.Ur || 400;
-  const ZQ = networkZ({ SkQ: src.SkQ, Un, c });
+  const ZQ = networkZ({ SkQ: src.SkQ, Un, c: CQ_MV });
   const T = transformerZ({ Sr: src.Sr, uk: src.uk, Pk: src.Pk, Ur: Un, cmax: c });
   const Z0 = add(ZQ, T);
   const byName = new Map(list.map((p) => [p.name, p]));
