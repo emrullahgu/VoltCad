@@ -451,6 +451,10 @@ export { rowIssues };
  */
 export function unsyncedCircuits(doc, list, { unitM = null, circuits = collectCircuits(doc).circuits, idx = routeIndex(doc, list.map((p) => p.name)), nested = nestedCircuits(doc), routes = unitM > 0 ? routeLengths(doc, list.map((p) => p.name)) : null } = {}) {
   const out = [];
+  const diffL = (pn, row, key) => {
+    const r = routes?.get(key), L = r ? +((r * unitM) * (1 + (+pn.routeExtra || 0) / 100) + (+pn.vertical || 0)).toFixed(1) : null;
+    return L != null && +row.L !== L ? [{ field: 'L', drawing: L, panel: +row.L || 0 }] : [];
+  };
   for (const [key, c] of circuits) {
     const pn = list.find((p) => p.name === c.pano);
     if (!pn) continue; // projede olmayan pano ayrıca raporlanır
@@ -461,12 +465,14 @@ export function unsyncedCircuits(doc, list, { unitM = null, circuits = collectCi
     const diffs = [];
     // gücü tam okunamayan devrede çizim toplamı alt sınırdır: cetvel daha büyükse fark sayılmaz (auditInstallation powerGaps)
     if (c.badPower || nested.has(key) ? P > (+row.P || 0) : +row.P !== P) diffs.push({ field: 'P', drawing: P, panel: +row.P || 0 });
-    const r = routes?.get(key);
-    if (r) {
-      const L = +((r * unitM) * (1 + (+pn.routeExtra || 0) / 100) + (+pn.vertical || 0)).toFixed(1);
-      if (+row.L !== L) diffs.push({ field: 'L', drawing: L, panel: +row.L || 0 });
-    }
+    diffs.push(...diffL(pn, row, key));
     if (diffs.length) out.push({ ...base, missing: false, diffs });
+  }
+  // sembollerinin hepsi blok / dizi içinde olan devre: gücü powerGaps'te, güzergâh boyu burada
+  for (const [key, q] of nested) {
+    const pn = circuits.has(key) ? null : list.find((p) => p.name === q.pano), row = pn?.circuits?.find((r) => String(r.no) === String(q.devre));
+    const diffs = row ? diffL(pn, row, key) : [];
+    if (diffs.length) out.push({ key, pano: q.pano, devre: q.devre, ids: [...q.ids, ...circuitObjectIds(key, circuits, idx)], missing: false, diffs });
   }
   return out.sort((a, b) => natural(a.pano, b.pano) || natural(a.devre, b.devre));
 }
@@ -494,7 +500,7 @@ export function scheduleDrift(doc, list = [], { unitM = null, snap = drawingCirc
     const { pano, devre } = c || q, pn = list.find((p) => p.name === pano);
     if (!pn) continue;
     const row = (pn.circuits || []).find((r) => String(r.no) === String(devre));
-    if (row && row._gucIz === powerGapTrace(key, c, q?.n || 0)) continue; // eksik cetvele işlenmiş: satır kendisi denetlenemez ya da P onaylı
+    if (row && row._gucIz === powerGapTrace(key, c, q)) continue; // eksik cetvele işlenmiş: satır kendisi denetlenemez ya da P onaylı
     out.set(key, { pano, no: String(devre), diffs: [], ...out.get(key), ...(row ? {} : { missing: true }), gap: { bad: c?.badPower || 0, nested: q?.n || 0 } });
   }
   for (const s of staleRowsOf(list, circuits, nested)) out.set(circuitKey(s.pano, s.no), { pano: s.pano, no: s.no, diffs: [], stale: true });

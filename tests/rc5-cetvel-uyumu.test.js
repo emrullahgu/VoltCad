@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { setup, openDialog, registry, change } from './_diyalog.js';
+import { setup, openDialog, openTab, registry, change } from './_diyalog.js';
 import { CadDocument } from '../src/document.js';
 import { ensureSymbolBlock } from '../src/symbols.js';
 import { ensureAttdefs, setAttr, syncPanel, routePoints } from '../src/electrical.js';
@@ -22,6 +22,8 @@ import { LibreDwg, Dwg_File_Type } from '@mlightcad/libredwg-web';
 import { fileURLToPath } from 'node:url';
 import { normalizeLibredwg } from '../src/normalize.js';
 import '../src/ext/autocircuit.js';
+import '../src/ext/rules.js';
+import '../src/ext/messages.js';
 import '../src/ext/dxfcompat.js';
 import '../src/ext/dxfpass.js';
 
@@ -151,6 +153,32 @@ test('gücü okunamayan devrede elle onaylanan P uyarı vermez; eksik değişinc
   sync(p.doc, p.list); p.pn.circuits[1].P = 1.2; p.pn.circuits[1]._gucEksik = -1; assert.deepEqual(drift(p.doc, p.list), []);
   // onaydan sonra gücü boş bir sembol daha
   add(p.doc, 'z', 3, '1', ''); assert.deepEqual(nos(p.doc, p.list), ['TP-1/1']); assert.match(await pano(p), /uyumlu değil/);
+});
+
+test('bütün sembolleri dizide olan, P değeri onaylı devre: içteki güç ya da güzergâh değişince uyarır', async () => {
+  const p = kur(), r = p.pn.circuits[0]; createRectArray(p.doc, ['1a', '1b'], { rows: 1, cols: 3, rowSpacing: 1, colSpacing: 2000, angle: 0 }, { assoc: true });
+  const onay = () => { sync(p.doc, p.list); r.P = 1.8; r._gucEksik = -1; assert.deepEqual(drift(p.doc, p.list), []); };
+  onay(); assert.match(await pano(p), /Tüm devreler:/); assert.equal(calc(p).status, 'pass');
+  sync(p.doc, p.list); assert.deepEqual([r.P, r._gucEksik], [1.8, undefined], 'onay sonraki aktarımda sürer');
+  // güzergâh uzadı: uyarır, "Çizimden güncelle" boyu yazar ve onayı bozmaz
+  edit(p.doc, '1r', (e) => { e.vertices[1].x = 14000; }); assert.deepEqual(drift(p.doc, p.list).map((d) => d.diffs), [[{ field: 'L', drawing: 14, panel: 10 }]]);
+  assert.doesNotMatch(await pano(p), /Tüm devreler:/); assert.equal(AC.auditInstallation(p.doc, { list: p.list }, { unitM: 0.001 }).unsynced[0].key, 'TP-1/1');
+  sync(p.doc, p.list); assert.deepEqual([r.L, r.P, r._gucEksik], [14, 1.8, undefined]); assert.deepEqual(drift(p.doc, p.list), []);
+  // dizi kaynağındaki GUC değişti
+  const iç = [...p.doc.blocks.values()].flatMap((b) => b.entities || []).filter((e) => e.type === 'INSERT' && e.name === 'VC_PRIZ_TOPRAKLI'); assert.equal(iç.length, 2);
+  for (const v of ['3000', '']) {
+    setAttr(p.doc, iç[0], 'GUC', v); assert.deepEqual(nos(p.doc, p.list), ['TP-1/1'], v || 'boş');
+    assert.doesNotMatch(await pano(p), /Tüm devreler:/); assert.equal(calc(p).status, 'warn');
+    sync(p.doc, p.list); assert.equal(r._gucEksik, 1.8, 'eski onay geçmez'); onay();
+  }
+});
+
+test('MESAJLAR: bulgu yokken cetvel eskiyse "tüm kurallar sağlanıyor" yazmaz', async () => {
+  const p = kur(), { R } = await import('../src/ext/rules.js');
+  Object.assign(R, { findings: [], errors: [], empty: false, everRun: true });
+  const çiz = async () => { setup(p.list, p.doc); return (await openTab('messages')).textContent; };
+  assert.match(await çiz(), /tüm etkin kurallar sağlanıyor/);
+  DEĞİŞİM['güç değişti'][0](p); const s = await çiz(); assert.doesNotMatch(s, /tüm etkin kurallar sağlanıyor/); assert.match(s, /Cetvel çizimle uyumlu değil.*TP-1: 2 \(/);
 });
 
 test('besleme ağacı: tali ve üst panodaki fark bu panoyu da etkiler, bağımsız pano etkilenmez', async () => {
