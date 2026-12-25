@@ -215,7 +215,7 @@ test('pafta birimi: güncellenmemiş sınırlı (12 × 9) A3 mm pafta inç çizi
   assert.deepEqual(page(420, 297, 'mm'), ['A3', true, null, 1]); // kayıtlı ayar: ölçeği ayarın kendisi verir
   assert.deepEqual(page(420, 297), ['A3', true, 1, 1]);
   assert.equal(page(17, 11, 'in')[3], 25.4);
-  assert.deepEqual(page(17, 11), ['A2', true, 1, 25.4]); // 431,8 × 279,4 mm
+  assert.deepEqual(page(17, 11), ['ANSI_B', true, 1, 25.4]); // 431,8 × 279,4 mm: katalogdaki kâğıt (A2 değil)
 });
 test('desteklenmeyen uzantı: .bak / .sv$ / .dwt içeriğine göre yeni uzantı söylenir', () => {
   const adv = (name, s) => unsupportedAdvice(name, fileHead(new TextEncoder().encode(s).buffer));

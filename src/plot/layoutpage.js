@@ -3,9 +3,9 @@
 //
 // Paftanın sayfa ayarı (PAGESETUP) kayıtlıysa AutoCAD gibi o kullanılır (PLOT ile aynı sonuç: pdfOptions). Yoksa kâğıt, pafta
 // sınırlarından seçilir. Kâğıt alanı kâğıt birimindedir (mm / inç); INSUNITS yalnız modeli ilgilendirir.
-import { pdfOptions, layoutLimitsOf } from './plotcalc.js';
+import { pdfOptions, layoutLimitsOf, layoutLimitsIn } from './plotcalc.js';
 import { docPageSetups, normalizePageSetup, layoutUnitMm } from './pagesetup.js';
-import { smallestIsoFor, paperById } from './papers.js';
+import { sheetForSize, paperById } from './papers.js';
 
 /** Sekmenin KAYITLI sayfa ayarı (layoutName null → Model); yoksa null */
 export function storedPageSetup(doc, layoutName) {
@@ -26,8 +26,7 @@ export function namedSetup(doc, name) {
 export function layoutPageUnitMm(doc, name) {
   const u = layoutUnitMm(doc, name), L = u === 1 || docPageSetups(doc).current[name] ? null : (doc?.layouts || []).find((x) => x.name === name); // içerik yalnız inçten mm'ye çevirebilir
   if (!L || typeof doc.paperDoc !== 'function') return u;
-  const pd = L._doc || doc.paperDoc({ ...L, entities: structuredClone(L.entities || []), viewports: structuredClone(L.viewports || []) }); // açılmamış pafta: geçici kopya, belge değişmez
-  return layoutUnitMm(doc, name, layoutLimitsOf(L, pd));
+  return layoutUnitMm(doc, name, layoutLimitsIn(doc, L));
 }
 
 /** Sayfa listesindeki seçimler (kâğıt / yön / ölçek 'auto' değilse) kayıtlı ayarın yerine geçer */
@@ -39,11 +38,10 @@ export function overrideSetup(s, { paper = 'auto', orient = 'auto', scale = 'aut
   return normalizePageSetup(o);
 }
 
-/** İçeriğe (mm) göre kâğıt: en küçük A; A0'a sığmıyorsa içerik boyutunda özel kâğıt (küçültülmez) */
+/** İçeriğe (mm) göre kâğıt (papers.js sheetForSize); paperSize: pdf.js A serisi dışındaki kâğıtların ölçüsünü bilmez */
 function autoPaper(w, h) {
-  const p = smallestIsoFor(w, h), a = paperById(p.id);
-  if (p.id !== 'A0' || (a.h >= Math.max(w, h) - 0.5 && a.w >= Math.min(w, h) - 0.5)) return { paper: p.id, landscape: p.landscape };
-  return { paper: 'CUSTOM', paperSize: [Math.max(10, Math.min(w, h)), Math.max(w, h)], landscape: p.landscape };
+  const { paper, custom, landscape } = sheetForSize(w, h), p = custom ? { w: custom[0], h: custom[1] } : paperById(paper);
+  return { paper, landscape, paperSize: [p.w, p.h] };
 }
 
 /**
