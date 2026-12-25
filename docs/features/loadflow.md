@@ -41,8 +41,8 @@ menüsünde ve üst çubuktaki "Dışa aktar ▾" düğmesinde "Yük akışı so
   (ks), "KAYIPRAPOR akımlarını yük akışından al", "Elektrik hesap raporuna ekle". Kaynak başına Uop ve kademe ayrı girilebilir.
 - **Kompanzasyon (bara)**: bara, kip (otomatik: hedef cos φ2; sabit: Qc kVAr), kurulu güç (boş: gereken güç yuvarlanır),
   kademe sayısı ve deseni (1:1, 1:2:2, 1:2:4).
-- **Sonuç**: yakınsama, toplamlar, bulgular; kaynaklar; bara gerilimleri (faz-nötr, ∠°, ΔU max, Σ%e panel.js, VUF); yükler
-  (faz, model, U, ΔU fazör, ΔU yaklaşık, Σ%e panel.js, sınır); dallar (I1/I2/I3, IN, P, Q, kayıp, ΔU fazör / yaklaşık);
+- **Sonuç**: yakınsama, toplamlar, bulgular; kaynaklar; bara gerilimleri (faz-nötr, ∠°, ΔU max, Σ%e PANO, VUF); yükler
+  (faz, model, U, ΔU fazör, ΔU yaklaşık, Σ%e PANO, sınır); dallar (I1/I2/I3, IN, P, Q, kayıp, ΔU fazör / yaklaşık);
   kompanzasyon etkisi (cos φ önce/sonra, Imax önce → sonra, h_r).
 
 ## Saklama
@@ -127,7 +127,7 @@ toplamdır (KCL tam).
   (trafo iç düşümü dahil), `nominal` anma gerilimi.
 - **Yaklaşık (aynı akımla)**: her dalda calc.js biçimi 3F √3·I·(R cos φ + X sin φ)/U, 1F 2·I·(R cos φ + X sin φ)/U0;
   aynı R(θ), X ve yük akışı akımıyla. Yüke kadar dallar boyunca toplanır. Fark doğrusallaştırma ve dengesizlikten gelir.
-- **Σ%e panel.js**: pano cetvelindeki değer (k = 56 m/(Ω·mm²), ks dahil, x′ pano alanı). Fark ayrıca iletken sıcaklığı ve
+- **Σ%e PANO**: pano cetvelindeki değer (k = 56 m/(Ω·mm²), ks dahil, x′ pano alanı). Fark ayrıca iletken sıcaklığı ve
   modelden gelir.
 - Σ%e sınırı (`rowLimits`) fazörsel ΔU ile karşılaştırılır; aşım `vdLimit` uyarısıdır.
 

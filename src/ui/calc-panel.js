@@ -111,7 +111,7 @@ export function renderCalc() {
       h('div', {}, `I  = ${fmt(r.I, 2)} A   (P = ${fmt(r.P, 2)} kW)`),
       h('div', {}, `R  = ${fmt(r.R, 4)} Ω   X = ${fmt(r.X, 4)} Ω`),
       h('div', {}, `ΔU = ${fmt(r.dU, 2)} V`),
-      h('div', {}, '%e = ', h('span', { class: ok ? 'ok' : 'bad' }, `${fmt(r.pct, 2)} %  ${ok ? '≤' : '>'} ${pctUi(fmt(st.limit, 2))}  ${ok ? t('UYGUN') : t('UYGUN DEĞİL')}`)),
+      h('div', {}, '%e = ', h('span', { class: ok ? 'ok' : 'bad' }, `${fmt(r.pct, 2)}  ${ok ? '≤' : '>'} ${pctUi(fmt(st.limit, 2))}  ${ok ? t('UYGUN') : t('UYGUN DEĞİL')}`)),
       h('div', {}, t('Sınırı sağlayan en küçük kesit: {section}', { section: minS ? fmtNum(minS) + ' mm²' : t('> {max} mm² (paralel kablo gerekir)', { max: SECTIONS.at(-1) }) })));
     calcState.last = { r, ok, minS };
   }

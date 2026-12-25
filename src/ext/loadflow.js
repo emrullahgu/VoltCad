@@ -240,13 +240,13 @@ function resultNodes(L, M, { h, f }) {
   // baralar
   const buses = [...S.nodes.values()].filter((n) => M.nodes.get(n.id)?.kind === 'bus');
   out.push(title(t('Bara gerilimleri (faz-nötr)')));
-  out.push(tbl([t('Bara'), 'U1 V ∠°', 'U2 V ∠°', 'U3 V ∠°', 'ΔU max %', 'Σ%e panel.js', 'VUF %'], buses.map((n) => n.energized
+  out.push(tbl([t('Bara'), 'U1 V ∠°', 'U2 V ∠°', 'U3 V ∠°', 'ΔU max %', 'Σ%e PANO', 'VUF %'], buses.map((n) => n.energized
     ? h('tr', { 'data-bus': n.id }, td(n.name, false), ...[0, 1, 2].map((i) => td(`${f(n.mag[i], 1)} ∠${f(n.ang[i], 1)}`)), td(f(Math.max(...n.dU), 2)), td(f(n.dUpanel, 2)), td(f(n.vuf, 2)))
     : h('tr', {}, td(n.name, false), h('td', { colspan: 6, class: 'muted' }, t('enerjisiz'))))));
   // yükler
   const loads = [...S.loads.values()].filter((l) => !l.meta?.cap).sort((a, b) => (b.dU ?? -1) - (a.dU ?? -1));
   out.push(title(t('Yükler — gerilim ve ΔU (fazörsel / yaklaşık)')));
-  out.push(tbl([t('Devre'), t('Faz'), t('Model'), 'U V', t('ΔU fazör %'), t('ΔU yaklaşık %'), 'Σ%e panel.js', t('Sınır %'), 'I A'], loads.map((l) => {
+  out.push(tbl([t('Devre'), t('Faz'), t('Model'), 'U V', t('ΔU fazör %'), t('ΔU yaklaşık %'), 'Σ%e PANO', t('Sınır %'), 'I A'], loads.map((l) => {
     const m = l.meta || {};
     if (!l.energized) return h('tr', {}, td(`${m.name || l.id}`, false), td(l.conn, false), h('td', { colspan: 7, class: 'muted' }, t('enerjisiz')));
     const over = m.limT != null && l.dU > m.limT + 1e-9;
@@ -303,7 +303,7 @@ export function lfReport(D, L, M, { top = 25 } = {}) {
   const loads = [...S.loads.values()].filter((l) => l.energized && !l.meta?.cap).sort((a, b) => b.dU - a.dU).slice(0, top);
   if (loads.length) {
     D.para(tnOut('En büyük gerilim düşümlü {n} yük (fazörsel ΔU ile yaklaşık formül karşılaştırması):', loads.length), 8.5);
-    D.table([{ t: tOut('Devre'), w: 30 }, { t: tOut('Faz'), w: 8 }, { t: 'U V', w: 11, align: 'right' }, { t: tOut('ΔU fazör %'), w: 13, align: 'right' }, { t: tOut('ΔU yaklaşık %'), w: 13, align: 'right' }, { t: 'Σ%e panel.js', w: 13, align: 'right' }, { t: tOut('Sınır %'), w: 12, align: 'right' }],
+    D.table([{ t: tOut('Devre'), w: 30 }, { t: tOut('Faz'), w: 8 }, { t: 'U V', w: 11, align: 'right' }, { t: tOut('ΔU fazör %'), w: 13, align: 'right' }, { t: tOut('ΔU yaklaşık %'), w: 13, align: 'right' }, { t: 'Σ%e PANO', w: 13, align: 'right' }, { t: tOut('Sınır %'), w: 12, align: 'right' }],
       loads.map((l) => [`${l.meta?.name || l.id}${l.meta?.desc ? ' ' + l.meta.desc : ''}`, l.conn, f(l.Umin, 1), (l.missing?.length ? '≥ ' : '') + f(l.dU, 2), f(l.dUapprox, 2), f(l.dUpanel, 2), f(l.meta?.limT, 1)]), { pt: 7.2 });
   }
   const nb = [...S.branches.values()].filter((b) => !b.deenergized && b.kind !== 'circuit' && b.kind !== 'incomer' || b.In > 1);

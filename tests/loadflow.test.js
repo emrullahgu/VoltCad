@@ -258,7 +258,7 @@ test('model: kurgusal bina normal modda yakınsar; ΔU fazör ~ panel.js Σ%e; k
   // tek fazlı yükler nötr akımı üretir
   const f = L.S.branches.get('B:ADP-A/→TP-1');
   assert.ok(f.In > 1);
-  assert.ok(loadFlowCsv(L).includes('Baralar') && loadFlowCsv(L).includes('Σ%e panel.js'));
+  assert.ok(loadFlowCsv(L).includes('Baralar') && loadFlowCsv(L).includes('Σ%e PANO'));
 });
 
 test('model: kademe +%2,5 ve Uop gerilimi yükseltir; θ büyüyünce ΔU artar', () => {
