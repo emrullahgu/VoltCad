@@ -18,8 +18,9 @@ PoC raporu `docs/arastirma/2026-12-21-dwg-poc.md`.
 |---|---|---|
 | `DWGSAVEBACK` | `DWGYERINDE`, `DWGGERIKAYDET` | Çizimi özgün DWG sürümüyle yerinde kaydeder; yapılamazsa nedenini gösterir ve yedek yazıcıyı önerir |
 
-- Menü: **Dışa aktar ▾ → DWG — özgün sürümle kaydet (yerinde)…**
-- `Ctrl+S` / Farklı kaydet: yalnız `DWGCTRLS = 1` iken bu yolu kullanır (kullanıcı kapsamı, varsayılan `0`; bağlantı noktası aşağıda, §Bağlantı).
+- Menü: **Dosya → Dışa aktar → DWG: özgün sürümle kaydet (yerinde)…** (üst çubuktaki **Dışa aktar ▾** listesinde de vardır)
+- `Ctrl+S`: yalnız `DWGCTRLS = 1` iken bu yolu kullanır (kullanıcı kapsamı, varsayılan `0`; ayrıntı aşağıda, §Kaydet bağlantısı).
+  **Farklı kaydet** listesindeki "DWG (özgün sürüm)" bu ayardan bağımsızdır; çizim yerinde kaydedilebilen bir DWG'den açıldıysa sunulur.
   Varsayılan, çıktılar AutoCAD / ODA'da denetlenene kadar kapalı kalır. `0` iken pencere açılmaz, mevcut DXF kaydı sürer.
 - Sistem değişkeni `DWGINPLACE` (kullanıcı kapsamı, varsayılan `1`): `0` yerinde kaydı kapatır, her zaman yedek yazıcı kullanılır
   (`DWGSAVEBACK` yedek seçenekler penceresini açar).
@@ -121,18 +122,12 @@ R2010+ ekleme/silmenin ayrıntıları:
   sayısı × nesne sayısı ile büyümez).
 - Nesne haritası (AcDb:Handles) yeniden üretilir; eklenen kayıtlar nesne bölümünün sonuna yazılır.
 
-## Bağlantı (komut satırı oturumu için)
+## Kaydet bağlantısı
 
-`main.js` bu birimde değiştirilmedi (paralel oturum kuralı). `Ctrl+S` / Farklı kaydet'in DWG'den açılan çizimde yerinde
-kayda gitmesi için `src/main.js` `saveDxf()` başına tek satır eklenmelidir:
-
-```js
-if (format !== 'r12' && await runSaveHandlers({ saveAs, format })) return; // Ü2.6: DWG yerinde kayıt (src/ext/dwginplace.js)
-```
-
-(`runSaveHandlers` `src/ext-api.js`'ten içe aktarılır.) İşleyici yalnız `DWGCTRLS = 1` iken, DWG'den açılmış ve adı `.dwg` olan çizimde devreye
-girer; kullanıcı yedek seçeneklerde "DXF 2004" seçerse `false` döner ve mevcut DXF kaydı sürer. Bu satır eklenene kadar yol
-`DWGSAVEBACK` komutu ve Dışa aktar menüsüyle kullanılır.
+`Ctrl+S` önce kayıt işleyicilerini çağırır (`src/savedrawing.js` → `runSaveHandlers`, `src/ext-api.js`). Bu birimin işleyicisi yalnız
+`DWGCTRLS = 1` iken, DWG'den açılmış ve adı `.dwg` olan çizimde devreye girer; kullanıcı yedek seçeneklerde "DXF 2004" seçerse `false`
+döner ve DXF kaydı sürer. Farklı kaydet'te "DWG (özgün sürüm)" seçilince aynı yerinde kayıt doğrudan çalışır; `DWGCTRLS = 1` ise
+listede bu biçim seçili gelir.
 
 ## Sınırlar
 
