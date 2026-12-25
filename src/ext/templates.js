@@ -15,13 +15,16 @@ const desktop = () => (typeof window !== 'undefined' && window.desktop?.openFile
 const store = (() => { try { return globalThis.localStorage || null; } catch { return null; } })();
 const msg = (m, err = false) => (H()?.toast || H()?.app?.message)?.(m, err);
 let list = parseList(store?.getItem?.(LIST_KEY));
-const persist = () => { try { store?.setItem?.(LIST_KEY, JSON.stringify(list)); } catch (err) { console.warn('Şablon listesi', err); } };
+let unsaved = false; // yazılamayan liste bellekte kalır
+const persist = () => { try { store?.setItem?.(LIST_KEY, JSON.stringify(list)); unsaved = false; } catch (err) { unsaved = true; console.warn('Şablon listesi', err); } };
+/** Başka tarayıcı sekmesi listeyi değiştirmiş olabilir: her okuma ve değişiklikten önce (yoksa onun eklediği silinir, aynı kimlik iki şablona verilirdi) */
+const refresh = () => { try { const s = unsaved ? null : store?.getItem?.(LIST_KEY); if (s) list = parseList(s); } catch { /* depo kapalı */ } };
 const DATA = (id) => 'template:' + id;
 const idb = () => H()?.tabCore?.idb?.();
 
 const blankLabel = (id) => (id === 'inch' ? t('Boş çizim (inç)') : t('Boş çizim (metrik, mm)'));
 const labelOf = (id) => (BLANKS[id] ? blankLabel(id) : list.items.find((x) => x.id === id)?.name || blankLabel('mm'));
-registerSysvar('QNEWTEMPLATE', { type: 'string', readOnly: true, desc: t('QNEW ve yeni sekme düğmesinin varsayılan şablonu (ŞABLONLAR komutuyla seçilir)'), get: () => labelOf(list.def) });
+registerSysvar('QNEWTEMPLATE', { type: 'string', readOnly: true, desc: t('QNEW ve yeni sekme düğmesinin varsayılan şablonu (ŞABLONLAR komutuyla seçilir)'), get: () => { refresh(); return labelOf(list.def); } });
 
 /** Listedeki şablonun içeriği | hata */
 async function load(id) {
@@ -35,6 +38,7 @@ async function load(id) {
 }
 /** Baytlardan listeye */
 async function remember({ name, path, data }) {
+  refresh();
   const old = { ...list }, id = addTemplate(list, { name, path: desktop() ? path || null : null });
   if (!list.items[0].path) { try { await idb().put(DATA(id), data); } catch (err) { list.items = old.items; throw new Error(t('Dosya kaydedilemedi: {msg}', { msg: err?.message || err })); } } // içeriği saklanamayan şablon listede kalmaz
   persist();
@@ -76,8 +80,8 @@ function templateDialog({ manage = false, select = list.def } = {}) {
   return openDlg((f, resolve, close) => {
     const sel = h('select', { autofocus: true, size: '9', style: 'width:100%', 'aria-label': t('Şablonlar') });
     const info = h('p', { class: 'muted', 'aria-live': 'polite', style: 'word-break:break-all' });
-    const del = h('button', { class: 'btn', type: 'button', onclick: () => { const id = sel.value; removeTemplate(list, id); idb()?.del(DATA(id)); persist(); fill(list.def); } }, t('Listeden kaldır'));
-    const def = h('button', { class: 'btn', type: 'button', onclick: () => { list.def = sel.value; persist(); fill(sel.value); } }, t('Varsayılan yap'));
+    const del = h('button', { class: 'btn', type: 'button', onclick: () => { const id = sel.value; refresh(); removeTemplate(list, id); idb()?.del(DATA(id)); persist(); fill(list.def); } }, t('Listeden kaldır'));
+    const def = h('button', { class: 'btn', type: 'button', onclick: () => { refresh(); if (BLANKS[sel.value] || list.items.some((x) => x.id === sel.value)) list.def = sel.value; persist(); fill(list.def); } }, t('Varsayılan yap'));
     const add = h('button', { class: 'btn', type: 'button', onclick: async () => { const id = await addFile(); if (id) fill(id); sel.focus?.(); } }, t('Dosyadan ekle…'));
     const sync = () => {
       const x = list.items.find((i) => i.id === sel.value);
@@ -115,6 +119,7 @@ async function commandLine(ed) {
 registry.templates = {
   /** NEW (ask) / QNEW. Kaydedilmemiş değişiklik sorusu çağırandadır (src/ext/cmdwrap.js) */
   async start(ed, ask) {
+    refresh();
     if (!ask) { if (!(await createFrom(list.def)) && !BLANKS[list.def]) await registry.templates.start(ed, true); return; } // okunamayan varsayılan sessizce boş çizime dönmez
     if (Number(getSysvar('FILEDIA', 1)) === 0) { await commandLine(ed); return; }
     const id = await templateDialog();
@@ -129,7 +134,7 @@ registry.templates = {
 };
 
 registerCommand(['TEMPLATES', 'SABLONLAR', 'ŞABLONLAR'], 'templates');
-registerAction('templates', () => { templateDialog({ manage: true }); });
+registerAction('templates', () => { refresh(); templateDialog({ manage: true }); });
 
 registerCommand(['SAVETEMPLATE', 'SABLONKAYDET', 'ŞABLONKAYDET'], 'savetemplate');
 registerAction('savetemplate', () => { saveTemplate().catch((err) => { console.error(err); msg(String(err?.message || err), true); }); });
@@ -151,11 +156,12 @@ async function saveTemplate() {
   });
   if (!v) return;
   let saved = null;
-  await sv.exportCopy(v.fmt, { name: v.name + (v.fmt === 'vcad' ? '.vcad' : '.dxf'), empty: true, done: (r, m) => { saved = { name: r.name, path: r.path || null, data: m.data }; } });
+  await sv.exportCopy(v.fmt, { name: v.name + (v.fmt === 'vcad' ? '.vcad' : '.dxf'), empty: true, done: (r, m) => { saved = { name: r.name, path: r.path || null, data: m.data, lost: m.lost || [], changed: m.changed || [] }; } });
   if (!saved) return;
   const id = await remember(saved);
   if (v.def) { list.def = id; persist(); }
-  msg(v.def ? t('{name} şablon listesine eklendi ve varsayılan yapıldı.', { name: saved.name }) : t('{name} şablon listesine eklendi.', { name: saved.name }));
+  const loss = [...saved.lost, ...saved.changed].join('; '); // ileti kutusu tektir: kayıt sonucundaki kayıplar bu iletiyle silinmesin
+  msg((v.def ? t('{name} şablon listesine eklendi ve varsayılan yapıldı.', { name: saved.name }) : t('{name} şablon listesine eklendi.', { name: saved.name })) + (loss ? ` ${loss}.` : ''), saved.lost.length > 0);
 }
 registerMenuItem({ label: t('Şablon olarak kaydet… — SAVETEMPLATE'), kbd: 'SAVETEMPLATE', run: () => H().editor.run('SAVETEMPLATE') });
 registerMenuItem({ label: t('Çizim şablonları… — TEMPLATES'), kbd: 'TEMPLATES', run: () => H().editor.run('TEMPLATES') });

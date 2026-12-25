@@ -717,7 +717,7 @@ function newDrawing(tpl = null) {
   else doc.load(tpl?.db || { layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, name);
   } catch (err) { EXT.fileTabs?.openFailed(); throw err; } // yarım yüklenen şablon sekmesi açık kalmaz
   followUiLang(doc, tpl?.native);
-  if (tpl) { doc._dwgSrc = doc._dwgInplace = null; doc.uid = newUid(); doc._tplDxf = doc._srcDxf?.text || null; doc.dirty = false; if (doc._srcDxf?.acadver < 'AC1018') doc._srcDxf = doc._srcSnap = null; } // şablonun yerine kaydedilmez, kimliğini paylaşmaz; DXF 2000 şablonu yeni çizimi 2000 sürümünde tutmaz
+  if (tpl) { doc._dwgSrc = doc._dwgInplace = null; doc.uid = newUid(); doc._tplDxf = doc._srcDxf?.text || null; doc.dirty = false; if (doc._srcDxf?.acadver < 'AC1018') doc._srcDxf = doc._srcSnap = null; EXT.restartTime?.(doc); } // şablonun yerine kaydedilmez, kimliğini paylaşmaz; DXF 2000 şablonu yeni çizimi 2000 sürümünde tutmaz
   adoptCurrent(editor, doc, tpl?.native ? tpl.native.current ?? doc._srcHdr : tpl ? doc.header : null);
   saver.markNew(); // adı kullanıcı vermedi: ilk kayıtta sorulur (sekmelerde "Yeni çizim (2)" de)
   app.fileName = name; app.filePath = null; app.savePath = null;

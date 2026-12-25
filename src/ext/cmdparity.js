@@ -1,6 +1,6 @@
 // Komut denetimiyle eklenen AutoCAD komutları: SKETCH, BREAKLINE, TCIRCLE, ARCTEXT, TCOUNT, ISOLATEOBJECTS, HIDEOBJECTS,
 // UNISOLATEOBJECTS, TIME, STATUS, REGENAUTO, PTYPE ve bunların sistem değişkenleri. Belge: docs/features/komut-denetimi.md
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerCommitHook, getHost } from '../ext-api.js';
+import { registry, registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerCommitHook, getHost } from '../ext-api.js';
 import { SYSVARS } from '../sysvars.js';
 import { t, tn } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
@@ -128,6 +128,16 @@ registerNativeHook({
   load: (doc, d) => { if (!doc) return; reset(doc); if (!d) return; const n = (v) => (Number.isFinite(v) && v >= 0 ? v : null), now = Date.now(); times.set(doc, { created: n(d.created) ?? now, known: n(d.created) != null, updated: n(d.updated), acc: n(d.edit) ?? 0, since: now, on: true, tAcc: 0, tSince: now }); },
 });
 registerLoadHook((db, doc) => reset(doc, db?.times, !db?.times && !db?.entities?.length && Object.keys(db?.header || {}).every((k) => k === 'INSUNITS'))); // main.js newDrawing
+/** Şablondan yeni çizim (src/main.js newDrawing): oluşturma tarihi ve düzenleme süresi şablonunki değildir; DXF başlığına da yenisi yazılır */
+registry.restartTime = (doc, now = Date.now()) => {
+  reset(doc, null, true);
+  const q = times.get(doc), local = julian(now), utc = now / 86400000 + 2440588;
+  q.created = q.since = q.tSince = now;
+  const td = { TDCREATE: local, TDUCREATE: utc, TDUPDATE: local, TDUUPDATE: utc, TDINDWG: 0, TDUSRTIMER: 0 };
+  if (doc._srcHdr) for (const k of ['TDCREATE', 'TDUCREATE', 'TDINDWG', 'TDUSRTIMER']) doc._srcHdr[k] = td[k]; // src/dxf/headerkeep.js
+  const s = doc._srcDxf?.text, end = s ? s.indexOf('ENDSEC') : -1; // kaynak yaması başlığı aynen yazar
+  if (end > 0) doc._srcDxf.text = s.slice(0, end).replace(/(\$(TDU?CREATE|TDU?UPDATE|TDINDWG|TDUSRTIMER)[ \t]*\r?\n[ \t]*40[ \t]*\r?\n)[^\r\n]*/g, (m, a, k) => a + td[k].toFixed(10)) + s.slice(end);
+};
 registerCommitHook(({ doc }) => { timeOf(doc._model || doc).updated = Date.now(); }); // pafta belgesinin süresi çizimindir
 const span = (ms) => { const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), p = (n) => String(n).padStart(2, '0'); return `${d ? tn('{n} gün', d) + ' ' : ''}${p(Math.floor(s / 3600) % 24)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`; };
 const when = (ms) => { const d = new Date(ms), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
