@@ -255,6 +255,7 @@ registerTool('-attedit', (ed) => promptTool(ed, { start(tl) {
 registerCommand(['GATTE', 'TOPLUOZN', 'TOPLUÖZN'], 'gatte');
 registerTool('gatte', (ed) => promptTool(ed, { start(tl) {
   const title = 'GATTE', md = modelOf(ed);
+  const src = (n) => { const k = effectiveBlockName(md, n); return k === n || editableTags(md.blocks.get(k)).length ? k : n; }; // kaynak tanım çizimde yoksa örneğin (*U…) kendi tanımı
   const go = (name) => {
     const tags = editableTags(md.blocks.get(name));
     if (!tags.length) { ed.finishTool(); msg(ed, t('Bu blokta öznitelik tanımı yok: {name}', { name }), true); return; }
@@ -263,7 +264,7 @@ registerTool('gatte', (ed) => promptTool(ed, { start(tl) {
       if (!T) { msg(ed, t('Etiket bulunamadı: {tag}', { tag: s }), true); return; }
       str(ed, tl, title, t('Yeni öznitelik değerini girin'), '', (v) => {
         const run = (hits) => ed.finishTool(tn('{n} eklemenin özniteliği güncellendi', commitEdit(ed, editMatched(hits, setText(v)), t('Toplu öznitelik: {tag}', { tag: T }))));
-        const is = (e) => e?.type === 'INSERT' && effectiveBlockName(md, e.name) === name, mine = (x) => is(x.doc.items.get(x.id).e) && x.tag.toUpperCase() === T.toUpperCase(); // dinamik örnek (*U…) kaynak bloğun eklemesidir
+        const is = (e) => e?.type === 'INSERT' && src(e.name) === name, mine = (x) => is(x.doc.items.get(x.id).e) && x.tag.toUpperCase() === T.toUpperCase(); // dinamik örnek (*U…) kaynak bloğun eklemesidir
         const locked = [], pick = (docs, ids) => matchAttribs(docs, ids ? { ids } : { locked }).filter(mine);
         const all = pick([ed.doc, ...spacesWith(md, is).filter((d) => d !== ed.doc)]);
         lockedNote(ed, locked.filter(mine));
@@ -273,10 +274,10 @@ registerTool('gatte', (ed) => promptTool(ed, { start(tl) {
     if (tags.length === 1) tag(tags[0]); else str(ed, tl, title, t('Etiketi girin ({tags})', { tags: tags.join(', ') }), tags[0], tag);
   };
   const pre = [...ed.sel].map((id) => ed.doc.items.get(id)?.e).find((e) => e?.type === 'INSERT' && e.attribs?.length);
-  if (pre) { go(effectiveBlockName(md, pre.name)); return; }
+  if (pre) { go(src(pre.name)); return; }
   const BN = [{ key: 'Block', tr: 'Blok adı', en: 'Block name' }];
   prompt(ed, tl, t('Öznitelikli bloğu seçin'), { title, keywords: BN, onKeyword: () => str(ed, tl, title, t('Blok adını girin'), null, (s) => { const n = findBlockName(md, s.trim()); if (n == null) { msg(ed, t('Blok yok: {name}', { name: s }), true); return; } go(n); }),
-    onPoint: (p) => { const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e?.type === 'INSERT' && !!it.e.attribs?.length); if (id == null) { msg(ed, t('Bu noktada uygun blok eklemesi yok')); return; } go(effectiveBlockName(md, ed.doc.items.get(id).e.name)); } });
+    onPoint: (p) => { const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => it.e?.type === 'INSERT' && !!it.e.attribs?.length); if (id == null) { msg(ed, t('Bu noktada uygun blok eklemesi yok')); return; } go(src(ed.doc.items.get(id).e.name)); } });
 } }));
 
 // ---------------------------------------------------------------- -WBLOCK

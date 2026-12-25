@@ -114,3 +114,24 @@ test('DWG sayfa ayarı XDATA\'sı: yabancı dosyada boş; VoltCAD kaydının met
   for (const v of [[], [s('')], [s('_pagesetup'), s('{"f":')]]) { const p = pageFromRecord({ pairs, x: px(x(v)) }); assert.deepEqual([p.lineMm, p.fitPad, p.frame], [0.18, 0, false]); }
   assert.equal(pageFromRecord({ pairs, x: px(null) }).lineMm, 0.25, 'AutoCAD dosyası');
 });
+
+function gatte({ src, srcAtt = true, pick = false }) {
+  const doc = new CadDocument(), mk = (name, att = true) => ({ name, basePoint: { x: 0, y: 0, z: 0 }, entities: [line(0, 0, 10, 0), ...(att ? [makeAttdef({ tag: 'NO', value: 'v', pt: [0, 1] })] : [])] });
+  for (const n of ['*U5', '*U6', '*U7']) doc.blocks.set(n, mk(n));
+  if (src) doc.blocks.set('A', mk('A', srcAtt));
+  doc._x2 = { eff: { '*U5': 'A', '*U6': 'A' }, dyn: ['A'], bh: {} };
+  const ids = ['*U5', '*U5', '*U6', '*U7'].map((n, i) => doc.addEntities('x', [{ ...planInsert(doc, n, { pt: [i * 50, 0] }).insert, name: n }])[0]);
+  const X = editor(doc); setHost({ editor: X.ed, get doc() { return X.ed.doc; }, modelDoc: doc, app: X.app, toast() {}, renderer: X.app.renderer }); SYSVARS.ctx = { editor: X.ed, app: X.app, doc };
+  if (!pick) X.ed.sel.add(ids[0]);
+  X.ed.run('GATTE'); if (pick) X.ed.tool.point ? X.ed.tool.point([5, 0]) : X.ed.input('5,0');
+  X.ed.input('yeni'); X.ed.input('');
+  return ids.map((id) => { const a = doc.items.get(id).e.attribs[0]; return a.text?.text ?? a.text; }).join(' ');
+}
+test('GATTE: *U örneğinde kaynak blok çizimde yoksa (ya da özniteliksizse) örneğin kendi tanımıyla çalışır', () => {
+  try {
+    assert.equal(gatte({ src: false }), 'yeni yeni v v');
+    assert.equal(gatte({ src: false, pick: true }), 'yeni yeni v v');
+    assert.equal(gatte({ src: true, srcAtt: false }), 'yeni yeni v v');
+    assert.equal(gatte({ src: true }), 'yeni yeni yeni v', 'kaynak varken bütün örnekler');
+  } finally { setHost(null); }
+});
