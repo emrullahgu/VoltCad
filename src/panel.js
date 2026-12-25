@@ -1,4 +1,5 @@
 // Pano hesap cetveli ve tek hat şeması üretimi
+import { markDiagram } from './diagsym.js';
 import { voltageDrop, minSection } from './calc.js';
 import { izCorrected, insulationOf, minSectionForIn, loopCheck, hotFactor, METHODS, hasTable, isBuried, CMIN, groupModesOut } from './ampacity.js';
 import { selectivity, band, isMccbRow, rowIi, rowDevice, rowDeviceLow, rowDeviceText } from './selectivity.js';
@@ -636,7 +637,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
   ];
   sum.push(panelStatusLine(pn, res, drift) + (sysText(res) ? `   ${tOut('Şebeke')}: ${sysText(res)}` : ''));
   sum.forEach((s, i) => text(s, tx0, ty - h * 2 - i * h * 1.7, h * 0.9, 0, 0, 0, LT));
-  return { entities: E, res };
+  return { entities: markDiagram(E), res };
 }
 
 export function panelCsv(pn, list = null, src = null, { drift = '' } = {}) {

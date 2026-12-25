@@ -9,6 +9,8 @@ for (const fn of dxfWriters) registerDxfWriter(fn);
 registerDxfFinalizer(dxfFinalize);
 // tablo kökenli INSERT + *U bloğu: işaret DXF gidiş-dönüşünde de kalır (Bul/Değiştir tablo hücresi sayar)
 registerXdataField({ key: '_table', label: t('Tablo işareti'), get: (e) => (e._table === true && e.type === 'INSERT') || e.type === 'ACAD_TABLE' ? '1' : '', set: (e, v) => { if (e.type === 'INSERT' && v === '1') e._table = true; } });
+// programın çizdiği tek hat şemasının sembolü (src/diagsym.js): yeniden açılan çizimde de malzeme sayılmaz
+registerXdataField({ key: '_sema', label: t('Tek hat şeması'), get: (e) => (e.type === 'INSERT' && e._sema ? '1' : ''), set: (e, v) => { if (e.type === 'INSERT' && v === '1') e._sema = '1'; } });
 for (const f of splineFields) registerXdataField({ ...f, label: t('Spline ağırlıkları') });
 
 let lastRestore = null;

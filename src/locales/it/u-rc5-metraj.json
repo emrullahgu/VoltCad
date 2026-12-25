@@ -1,0 +1,5 @@
+{
+  "KOLON ŞEMASI — Sol üst köşeyi seçin": "SCHEMA DELLE MONTANTI — Selezionare l'angolo superiore sinistro",
+  "Tek hat şemasındaki semboller malzeme sayılmadı: {n} adet. Bu cihazlar pano cetvelinden sayılır.": "Simboli dello schema unifilare non conteggiati come materiale: {n}. Questi dispositivi sono conteggiati dalla tabella del quadro.",
+  "DİKKAT: tek hat katmanındaki {n} sembolün programın şemasına ait olup olmadığı anlaşılamadı; metraja sayıldı. Pano satırlarıyla çift sayımı denetleyin.": "ATTENZIONE: non è stato possibile stabilire se {n} simboli sul layer unifilare appartengano a uno schema disegnato dal programma; sono stati inclusi nel computo. Verificare il doppio conteggio con le righe del quadro."
+}
