@@ -15,7 +15,7 @@ import { t, tc, tOut, tn, fmtNum, numLocale, lowerFirst } from '../i18n.js';
 import { CMIN } from '../ampacity.js';
 import { isolateLtr } from './bidi.js';
 import { transformerIssue } from '../sc60909.js';
-import { todayIso } from '../i18nout.js';
+import { todayIso, pctUi } from '../i18nout.js';
 
 /**
  * Bağlam (main.js): {project (get), current (get/set), save(), setProject(p), projectResult(pn), descendants(name),
@@ -227,7 +227,7 @@ export function panelDialog() {
       sumBox.replaceChildren(
         dup.length ? h('div', { class: 'bad' }, t('Aynı adlı birden çok pano: {list}. Panolara tekil ad verin.', { list: dup.join(', ') })) : '',
         h('div', {}, t('Kurulu güç {Pk} kW × {demand} = talep {Pt} kW   cos φ(ort) {cos}   Talep akımı {It} A   En yüklü faz {Imax} A   → Ana şalter ≥ 3x{main} A', { Pk: fmt(r.Pk, 2), demand: r.demand ? t('talep katsayısı {k} ({profileName} — TALEP)', { k: fmt(r.demand.k, 3), profileName: r.demand.profileName }) : `ks ${fmt(r.ks, 2)}`, Pt: fmt(r.Pt, 2), cos: fmt(r.cos, 3), It: fmt(r.It, 1), Imax: fmt(r.Imax, 1), main: r.main ?? '?' })),
-        h('div', {}, t('Faz yükleri: L1 {L1} · L2 {L2} · L3 {L3} kW   Dengesizlik ', { L1: fmt(r.phases.L1, 2), L2: fmt(r.phases.L2, 2), L3: fmt(r.phases.L3, 2) }), h('span', { class: r.unbalance <= 20 ? 'ok' : 'bad' }, `%${fmt(r.unbalance, 1)}`)),
+        h('div', {}, t('Faz yükleri: L1 {L1} · L2 {L2} · L3 {L3} kW   Dengesizlik ', { L1: fmt(r.phases.L1, 2), L2: fmt(r.phases.L2, 2), L3: fmt(r.phases.L3, 2) }), h('span', { class: r.unbalance <= 20 ? 'ok' : 'bad' }, pctUi(fmt(r.unbalance, 1)))),
         h('div', {}, t('Besleme {cable} L={L} m: %e = ', { cable: pn.feeder.cable, L: fmt(pn.feeder.L, 1) }), h('span', { class: r.cumUnk ? '' : r.feed.pct <= (given(pn.limit) ? +pn.limit : VD_DEFAULTS.limit) ? 'ok' : 'bad', style: r.cumUnk ? UNK : '' }, (r.cumUnk ? '?' : fmt(r.feed.pct, 2)) + (!r.cumUnk && r.feed.pctMax > r.feed.pct + 0.005 ? t(' (en yüklü fazda {v})', { v: fmt(r.feed.pctMax, 2) }) : '')), t('   (sınır %{limit})   Iz\' = ', { limit: fmt(given(pn.limit) ? pn.limit : VD_DEFAULTS.limit, 1) }),
           r.feedAmp?.IzC == null ? t('— (elle doğrulayın)') : h('span', { class: r.feedAmp.okIz ? 'ok' : r.feedAmp.okIz === false ? 'bad' : '', style: r.feedAmp.okIz == null ? UNK : '' }, `${fmt(r.feedAmp.IzC, 1)} A ${r.feedAmp.okIz ? '≥' : r.feedAmp.okIz === false ? '<' : '?'} ${r.main ?? '?'} A`)),
         (() => { const v = r.rows.filter((x) => x.virtual); return v.length ? h('div', {}, t('Tali pano çıkışları: '), ...v.flatMap((x) => [rowStatus(pn, x)].map((st) => h('span', { class: st === 'bad' ? 'bad' : st === 'ok' ? 'ok' : '', title: rowStatusText(st), style: `margin-right:10px;${st === 'unchecked' ? UNK : ''}` }, `${x.no.slice(1)} ${fmt(x.P, 2)} kW, I=${x.I == null ? '—' : fmt(Math.max(x.I, x.Imax || 0), 1)} A, ${x.curve}${x.InUsed} A, ${x.cable}, %e ${x.pct == null ? '—' : fmt(x.pct, 2)}${x.IzC != null ? `, Iz′ ${fmt(x.IzC, 1)} A` : ''}`)))) : ''; })(),

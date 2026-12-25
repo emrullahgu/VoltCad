@@ -100,13 +100,16 @@ export function breakWord(word, maxU, firstU = maxU, k = 1) {
 const hasWide = (s) => { for (const ch of s) if (isWide(ch.codePointAt(0))) return true; return false; };
 /** Bölünmez boşluk (fr / ru / pl binlik ayırıcısı, "12,5 %"): sayı satır sonunda ikiye ayrılmaz; ancak satıra hiç sığmıyorsa oradan bölünür */
 const unglue = (w, lim, k) => { if (!/[\u00a0\u202f]/.test(w)) return [w]; const x = w.replace(/\u202f/g, '\u00a0'); return textUnits(x) * k <= lim ? [x] : x.split(/\u00a0+/).filter(Boolean); };
+// Arapça paragrafta satır "400 | V" ya da ayraçlı kısa bağıntının ortasından bölünmesin: bölünen parça ayrı satırda ters yönde okunur
+const glueRtl = (s) => s.replace(/[([][^()[\]]{1,48}[)\]]/g, (g) => (hasRtl(g) ? g : g.replace(/ /g, '\u00a0'))).replace(/(\d) (?=[A-Za-zΩµμ°%][A-Za-zΩ°²³]{0,3}(?![\p{L}\p{N}]))/gu, '$1\u00a0');
 /** Satır kaydırma (em × 1000 biriminde maxU). Satıra sığmayan sözcük bölünür; CJK metni karakterler arasından kırılır. */
 export function wrapUnits(s, maxU, k = 1) {
   const out = [];
   const lim = Math.max(maxU, 1);
   for (const para of String(s ?? '').split('\n')) {
     let line = '', lw = 0;
-    for (const word of para.trimEnd().split(/[^\S\u00a0\u202f]+/).flatMap((x) => unglue(x, lim, k))) { // sondaki boşluk boş satır üretmesin
+    const from = out.length, rtl = hasRtl(para);
+    for (const word of (rtl ? glueRtl(para) : para).trimEnd().split(/[^\S\u00a0\u202f]+/).flatMap((x) => unglue(x, lim, k))) { // sondaki boşluk boş satır üretmesin
       const ww = textUnits(word) * k, sp = line ? HW[0] * k : 0;
       if (lw + sp + ww <= lim) { line = line ? line + ' ' + word : word; lw += sp + ww; continue; }
       if (ww <= lim && !hasWide(word)) { if (line) out.push(line); line = word; lw = ww; continue; }
@@ -118,6 +121,7 @@ export function wrapUnits(s, maxU, k = 1) {
       line = parts[parts.length - 1]; lw = textUnits(line) * k;
     }
     out.push(line);
+    if (rtl) for (let i = from; i < out.length; i++) out[i] = out[i].replace(/\u00a0/g, ' ');
   }
   return out;
 }
@@ -162,6 +166,46 @@ export function shapeArabic(s) {
 const RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/;
 export const hasRtl = (s) => RTL.test(s);
 const MIRROR = { '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{', '<': '>', '>': '<', '«': '»', '»': '«', '≤': '≥', '≥': '≤', '‹': '›', '›': '‹' };
+// Sağdan sola metnin içindeki Latin parça (sayı + birim, bağıntı, kablo adı) tek birimdir: "400 V (3-ph) / 230 V" bölünmez, içi soldan
+// sağa okunur (UAX #9 yalıtımı; arayüzdeki karşılığı src/ui/bidi.js). Eşi parçanın dışında kalan ayraç, çoklu boşluk, uçtaki
+// noktalama ve uçtaki karşılaştırma / işlem imi parçaya girmez: temel yöndedir, aynalanır.
+const isR = (x) => RTL.test(x) && !/^\p{Nd}/u.test(x);
+const EDGE = /^[\s:;,.…=<>≤≥≈≠|•]$/, OPER = /^[-–—+−±×·*/→←~]$/;
+/** Sağdan sola satırdaki soldan sağa parçalar: [başlangıç, bitiş) dizin çiftleri */
+export function ltrRuns(units) {
+  const out = [], n = units.length, has = (i) => /[\p{L}\p{N}]/u.test(units[i]);
+  const put = (a, b) => {
+    const from = a;
+    for (;;) { // "-5", "±10": boşluktan sonra gelen ve sayıya bitişik işaret sayınındır
+      const x = units[a];
+      if (a >= b || !(EDGE.test(x) || (OPER.test(x) && (/^\s$/.test(units[a + 1] ?? ' ') || (a > 0 && a === from && isR(units[a - 1])))))) break;
+      a++;
+    }
+    while (b > a && (EDGE.test(units[b - 1]) || (OPER.test(units[b - 1]) && /^\s$/.test(units[b - 2] ?? '')))) b--;
+    for (let i = a; i < b; i++) if (has(i)) { out.push([a, b]); return; }
+  };
+  for (let i = 0; i < n; i++) {
+    if (isR(units[i])) continue;
+    let j = i; while (j < n && !isR(units[j])) j++;
+    const cut = new Set(), st = [];
+    for (let k = i; k < j; k++) {
+      if (/^[([{]$/.test(units[k])) st.push(k); else if (/^[)\]}]$/.test(units[k])) { if (st.length) st.pop(); else cut.add(k); } else if (units[k] === ' ' && (units[k + 1] === ' ' || units[k - 1] === ' ')) cut.add(k);
+    }
+    for (const k of st) cut.add(k);
+    let a = i;
+    for (let k = i; k <= j; k++) if (k === j || cut.has(k)) { put(a, k); a = k + 1; }
+    i = j - 1;
+  }
+  return out;
+}
+const unitsOf = (s) => { const u = []; for (const ch of s) { if (u.length && charWidth(ch) === 0) u[u.length - 1] += ch; else u.push(ch); } return u; }; // birleşen işaretler taban harfiyle birlikte taşınır
+/** Soldan sağa parçaları yön yalıtım denetimleriyle (LRI … PDI) sarar: sıralamayı tarayıcının yaptığı görüntü yolu için */
+export function isolateRuns(s) {
+  if (!hasRtl(s)) return s;
+  const u = unitsOf(s);
+  for (const [a, b] of ltrRuns(u)) { u[a] = '\u2066' + u[a]; u[b - 1] += '\u2069'; }
+  return u.join('');
+}
 /**
  * Mantıksal sıradaki tek satır → görsel sıra (soldan sağa çizilecek). rtl: satırın temel yönü (verilmezse ilk güçlü harf).
  * Sağdan sola harf yoksa metin aynen döner.
@@ -169,29 +213,35 @@ const MIRROR = { '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{', '<'
 export function visualOrder(s, rtl = null) {
   s = String(s);
   if (!hasRtl(s)) return s;
-  const units = []; // birleşen işaretler taban harfiyle birlikte taşınır
-  for (const ch of s) { if (units.length && charWidth(ch) === 0) units[units.length - 1] += ch; else units.push(ch); }
+  const units = unitsOf(s);
   const T = units.map((x) => (/^[\p{Nd}¹²³⁰-₉]/u.test(x) ? 'N' : RTL.test(x) ? 'R' : /^\p{L}/u.test(x) ? 'L' : 'O'));
   const n = T.length;
   const base = (rtl ?? (T.find((x) => x === 'R' || x === 'L') === 'R')) ? 1 : 0;
+  if (base) {
+    let out = '', at = n;
+    const flip = (a, b) => { for (let i = b - 1; i >= a; i--) out += MIRROR[units[i]] || units[i]; };
+    for (const [a, b] of ltrRuns(units).reverse()) { flip(b, at); out += units.slice(a, b).join(''); at = a; }
+    flip(0, at);
+    return out;
+  }
   // W4–W5: sayı arasındaki tek ayırıcı ve sayıya bitişik birim işaretleri sayıya katılır
   for (let i = 1; i < n - 1; i++) if (T[i] === 'O' && T[i - 1] === 'N' && T[i + 1] === 'N' && /^[.,:/+\- ]$/.test(units[i])) T[i] = 'N';
   for (let i = 0; i < n; i++) if (T[i] === 'O' && /^[%‰°€$£¥+\-−±#]$/.test(units[i]) && (T[i - 1] === 'N' || T[i + 1] === 'N')) T[i] = 'N';
   // W7: önündeki güçlü harf soldan sağa ise sayı da öyledir
-  let strong = base ? 'R' : 'L';
+  let strong = 'L';
   for (let i = 0; i < n; i++) { if (T[i] === 'L' || T[i] === 'R') strong = T[i]; else if (T[i] === 'N' && strong === 'L') T[i] = 'L'; }
   // N1–N2: yönsüzler iki yanı aynı yönse o yöne, değilse temel yöne
   const dirOf = (x) => (x === 'L' ? 'L' : 'R');
   for (let i = 0; i < n; i++) {
     if (T[i] !== 'O') continue;
     let j = i; while (j < n && T[j] === 'O') j++;
-    const a = i ? dirOf(T[i - 1]) : base ? 'R' : 'L', b = j < n ? dirOf(T[j]) : base ? 'R' : 'L';
-    const d = a === b ? a : base ? 'R' : 'L';
+    const a = i ? dirOf(T[i - 1]) : 'L', b = j < n ? dirOf(T[j]) : 'L';
+    const d = a === b ? a : 'L';
     for (let k = i; k < j; k++) T[k] = d === 'L' ? 'L' : 'O';
     if (d === 'R') for (let k = i; k < j; k++) T[k] = 'R';
     i = j - 1;
   }
-  const lv = T.map((x) => (x === 'R' ? 1 : x === 'N' ? 2 : base ? 2 : 0));
+  const lv = T.map((x) => (x === 'R' ? 1 : x === 'N' ? 2 : 0));
   const u = units.map((x, i) => (lv[i] % 2 && MIRROR[x] ? MIRROR[x] : x));
   const idx = [...units.keys()];
   for (let l = Math.max(...lv); l >= 1; l--) {

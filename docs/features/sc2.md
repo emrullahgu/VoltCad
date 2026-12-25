@@ -62,7 +62,7 @@ Sonuçlar bara ve devre (cihaz yeri) başınadır:
 - **Kablo sonunda**: I"k3 min, I"k2 min (3 fazlı devrede), I"k1 min, Zloop — otomatik kesme ve kablo koruması için.
 - Zarf: en büyük akımlar etkin modların en büyüğü, en küçük akımlar en küçüğü; **belirleyici mod** saklanır
   (`envelope`, `src/net/opmodes.js`). Bir modda kaynak sonsuzsa (S"kQ yok, trafosuz şebeke) o yerde en büyük akımlar
-  **∞** gösterilir (değer null, belirleyici mod o mod); başka modların sonlu değeri en kötü durumu temsil etmez.
+  **kaynak verisi yok** yazılır ve denetim yapılmaz (değer null, belirleyici mod o mod); başka modların sonlu değeri en kötü durumu temsil etmez.
 - Mod bazında kaynak katkıları: Ij = |Zki·I"k / Zkaynak| (motorlar toplu; evirici sınır akımıyla).
 
 ## Bağıntılar (IEC 60909-0:2016 madde numaralarıyla)

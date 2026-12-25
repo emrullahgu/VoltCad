@@ -10,22 +10,39 @@ registerCommand(['CIKTIDILI', 'ÇIKTIDİLİ', 'OUTPUTLANG', 'OUTLANG'], 'languag
 registerAction('language', () => openLanguageDialog());
 registerMenuItem({ label: 'Dil / Language', cmd: 'DIL', run: () => openLanguageDialog() });
 
-/** Belgenin açıkça seçilmiş çıktı dili (yoksa null → 'tr'). Eski ve yeni çizimler varsayılan olarak Türkçe çıktı üretir;
- *  arayüz dili değişince çıktı dili kendiliğinden DEĞİŞMEZ (DIL diyaloğunda belge başına seçilir). */
+/** Belgenin çıktı dili (yoksa null → 'tr'). Kayıtlı ayarı olmayan mevcut çizim Türkçe çıktı üretir; YENİ çizim arayüz dilini alır
+ *  (followUiLang). Arayüz dili sonradan değişince çıktı dili kendiliğinden DEĞİŞMEZ (DIL ya da rapor penceresinde seçilir). */
 export function docOutLang(doc) { return doc?.i18nOut || null; }
 
 registerNativeHook({
   key: 'i18n',
-  // 'tr' (varsayılan) yazılmaz: mevcut .vcad çıktısı birebir aynı kalır
-  save: (doc) => { const out = doc?.i18nOut; return out && out !== SOURCE_LANG ? { out } : undefined; },
+  // 'tr' (varsayılan) yazılmaz: mevcut .vcad çıktısı birebir aynı kalır. Yabancı arayüzde açıkça seçilen 'tr' yazılır: çizim
+  // şablon olarak kullanılınca seçim arayüz diline dönmesin
+  save: (doc) => { const out = doc?.i18nOut; return out && (out !== SOURCE_LANG || doc.i18nOutPicked) ? { out } : undefined; },
   load: (doc, data) => {
     doc.i18nOut = (data && typeof data.out === 'string' && data.out) || SOURCE_LANG;
+    doc.i18nOutPicked = data?.out === SOURCE_LANG;
     if (doc.i18nOut !== SOURCE_LANG) ensureLanguage(doc.i18nOut);
   },
 });
 
+/** Yeni çizim: şablonda (.vcad) kayıtlı seçim yoksa çıktı dili arayüz dilidir. Türkçe arayüzde hiçbir şey değişmez */
+export function followUiLang(doc, native = null) {
+  const ui = getLang();
+  if (!doc || ui === SOURCE_LANG || native?.docExt?.i18n?.out) return;
+  doc.i18nOut = ui;
+  ensureLanguage(ui);
+}
+/** Kullanıcının seçtiği çıktı dilini belgeye yazar (DIL ve rapor penceresi) */
+export async function setDocOutLang(doc, code) {
+  doc.i18nOut = code;
+  doc.i18nOutPicked = code === SOURCE_LANG && getLang() !== SOURCE_LANG;
+  markDirty(doc);
+  await ensureLanguage(code);
+}
+
 // DWG/DXF açma ve yeni çizim aynı belge nesnesini yeniden kullanır: önceki .vcad'in ayarı taşınmasın
-registerLoadHook((db, doc) => { if (doc) delete doc.i18nOut; });
+registerLoadHook((db, doc) => { if (doc) { delete doc.i18nOut; delete doc.i18nOutPicked; } });
 
 registerInit((host) => {
   // Model belgesinin ayarı geçerlidir (pafta belgeleri de modelin çıktı dilini kullanır)
@@ -92,9 +109,7 @@ export async function openLanguageDialog() {
   if (!res) return;
   const plan = languageChangePlan({ res, cur, curOut, wasDirty: !!doc?.dirty || !!registry.fileTabs?.anyDirty(), hasDoc: !!doc });
   if (plan.outChanged) {
-    await ensureLanguage(res.out);
-    doc.i18nOut = res.out;
-    markDirty(doc);
+    await setDocOutLang(doc, res.out);
     H.toast(t('Çıktı dili: {lang}', { lang: langs.find((l) => l.code === res.out)?.name || res.out }));
   }
   if (plan.uiChanged) {

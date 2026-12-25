@@ -6,7 +6,7 @@ import { networkLosses, fillDefaults, lossCsv, DEFAULTS, REFS, HOURS_YEAR, trans
 import { selectTransformer, compareAlternatives, capitalization, parseTierCsv, tierCheck, pei, sizeGenerator, SAMPLE_TIER_CSV, START_METHODS, REFS as SREFS } from '../net/sources.js';
 import { computeProject, kindOf } from '../panel.js';
 import { t, tnOut, tn, tc, tOut, N_, numLocale, getOutLang } from '../i18n.js';
-import { toOut, pctOut } from '../i18nout.js';
+import { toOut, pctOut, pctUi } from '../i18nout.js';
 
 const KEY = 'losses';
 let fallback = null;
@@ -162,7 +162,7 @@ function resultNodes(A, { update, build }) {
   out.push(h('div', {}, ...Object.entries(net.byKind).map(([k, v]) => h('span', { style: 'margin-right:12px' }, `${KIND[k] ? t(KIND[k]) : k}: ${fmt(v, 1)} W`))));
   if (net.trafo) {
     const tf = net.trafo;
-    out.push(h('div', {}, t('Trafo {Sr} kVA: S = {S} kVA, β = %{beta}, P0 = {P0} kW, Pk·β² = {Pload} kW, η = %{eta}{betaOpt}; E0 = {E0} kWh, Eyük = {Ek} kWh', { Sr: fmt(tf.Sr, 0), S: fmt(tf.S, 1), beta: fmt(tf.beta * 100, 1), P0: fmt(tf.P0, 3), Pload: fmt(tf.Pload, 3), eta: fmt(tf.eta * 100, 2), betaOpt: tf.betaOpt != null ? `, βopt = √(P0/Pk) = %${fmt(tf.betaOpt * 100, 0)}` : '', E0: fmt(tf.E0, 0), Ek: fmt(tf.Ek, 0) })));
+    out.push(h('div', {}, t('Trafo {Sr} kVA: S = {S} kVA, β = %{beta}, P0 = {P0} kW, Pk·β² = {Pload} kW, η = %{eta}{betaOpt}; E0 = {E0} kWh, Eyük = {Ek} kWh', { Sr: fmt(tf.Sr, 0), S: fmt(tf.S, 1), beta: fmt(tf.beta * 100, 1), P0: fmt(tf.P0, 3), Pload: fmt(tf.Pload, 3), eta: fmt(tf.eta * 100, 2), betaOpt: tf.betaOpt != null ? `, βopt = √(P0/Pk) = ${pctUi(fmt(tf.betaOpt * 100, 0))}` : '', E0: fmt(tf.E0, 0), Ek: fmt(tf.Ek, 0) })));
   }
   for (const w of net.warnings) out.push(h('div', { style: WARN }, '⚠ ' + w));
   const csvBtn = h('button', { class: 'btn small', type: 'button', onclick: async () => { const name = (H.app?.fileName || 'proje').replace(/\.[^.]+$/, ''); await H.saveBlob(`${name}_kayiplar.csv`, lossCsv(net), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]); } }, t('Kayıp listesi CSV'));
@@ -205,7 +205,7 @@ function resultNodes(A, { update, build }) {
   }
   if (A.cur) {
     const c = A.cur;
-    out.push(h('div', {}, t('Mevcut kaynak trafosu {Sr} kVA: ', { Sr: fmt(c.Sr, 0) }), c.pei != null ? `PEI = %${fmt(c.pei * 100, 3)}` : t('PEI için P0 ve Pk gerekli'),
+    out.push(h('div', {}, t('Mevcut kaynak trafosu {Sr} kVA: ', { Sr: fmt(c.Sr, 0) }), c.pei != null ? `PEI = ${pctUi(fmt(c.pei * 100, 3))}` : t('PEI için P0 ve Pk gerekli'),
       c.tier ? h('span', { class: c.tier.ok === false ? 'bad' : c.tier.ok ? 'ok' : '' }, `  ·  kademe: ${tierText(c.tier, fmt)}`) : ''));
   }
   // ---- TOC ----
@@ -282,7 +282,7 @@ function tierText(tr, fmt, out = false) {
   const parts = [];
   if (tr.okP0 != null) parts.push(`P0 ≤ ${fmt(tr.lim.P0max, 0)} W ${tr.okP0 ? '✓' : '✗'}`);
   if (tr.okPk != null) parts.push(`Pk ≤ ${fmt(tr.lim.Pkmax, 0)} W ${tr.okPk ? '✓' : '✗'}`);
-  if (tr.okPei != null) parts.push(`PEI ≥ ${out ? pctOut(fmt(tr.lim.PEImin, 3)) : `%${fmt(tr.lim.PEImin, 3)}`} ${tr.okPei ? '✓' : '✗'}`);
+  if (tr.okPei != null) parts.push(`PEI ≥ ${out ? pctOut(fmt(tr.lim.PEImin, 3)) : pctUi(fmt(tr.lim.PEImin, 3))} ${tr.okPei ? '✓' : '✗'}`);
   const interp = tr.interp ? (out ? tOut(' (ara değer)') : t(' (ara değer)')) : '';
   const list = parts.join(', ') || (out ? tOut('sınır yok') : t('sınır yok'));
   return `${tr.lim.label || ''}${interp}: ${list}`;

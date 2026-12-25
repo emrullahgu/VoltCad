@@ -52,6 +52,8 @@ import { onGeometryMessage, failGeometry, adoptWorkerGeometry, geomWorkerEnabled
 // eklentiler: yalnız kayıt yapar (bkz. ext-api.js)
 import.meta.glob('./ext/*.js', { eager: true });
 import { scalePicker } from './ext/scalelist.js';
+import { followUiLang } from './ext/language.js';
+import { outLangRow } from './ui/outlang-row.js';
 import { isoMenuItems } from './ext/isodraft.js';
 import { formatN } from './scalelist.js';
 import { undoKey } from './cmdundo.js';
@@ -76,7 +78,7 @@ import { shownCommand } from './cmdnames.js';
 import { createDropQueue } from './dropqueue.js';
 import { symText, blockText, stateText } from './symtext.js';
 import { needStorage, storageState } from './storageready.js';
-import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum, fmtNumOut, unpackMessage } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
+import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, ensureLanguage, parseNum, fmtNumOut, unpackMessage } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
 import { csvRow, csvCellQ } from './csvout.js';
 import { srcOut, todayIso } from './i18nout.js';
 applyDom(document.documentElement); // <head><title> da çevrilir
@@ -177,6 +179,7 @@ const ICON = {
 
 // ---------- Uygulama ----------
 let doc = new CadDocument(); // Ü5.9: etkin sekmenin belgesi (docs/features/dosya-sekmeleri.md)
+followUiLang(doc); // açılıştaki boş çizim de yenidir; dosya açılınca yükleme kancası sıfırlar
 const docSubs = new Set();
 /** Belgenin olayları yalnız etkinken abonelere gider; arka plandaki sekme değişirse sekme çubuğu bilgilenir */
 function watchDoc(d) { d.on((k) => { if (d === doc) for (const f of [...docSubs]) f(k, undefined, d); else EXT.fileTabs?.background?.(d, k); }); return d; }
@@ -231,7 +234,7 @@ setHost({
   onActiveDoc: onDoc,
   // Ü5.9: sekme değişimi (src/ext/filetabs.js). swap yalnız başvuruları değiştirir; görünüm / seçim / proje src/tabs/state.js'te
   tabCore: {
-    newDoc: () => { const d = watchDoc(new CadDocument()); saver.watch(d); return d; },
+    newDoc: () => { const d = watchDoc(new CadDocument()); followUiLang(d); saver.watch(d); return d; },
     swap: (d) => { doc = d; app.doc = d; renderer.doc = d; },
     notifySwitch: () => { for (const f of [...docSubs]) { try { f('load', { switch: true }, doc); } catch (err) { console.warn('Sekme değişimi dinleyicisi', err); } } },
     newProject: () => ({ list: [newPanel()], cur: 0 }), plotState: () => plotState,
@@ -723,6 +726,7 @@ function newDrawing(tpl = null) {
   if (tpl?.native) { doc.loadNative(tpl.native, name); editor.setUcs(tpl.native.ucs || null); if (tpl.native.panels?.list?.length) setPanelProject(tpl.native.panels); else if (tpl.native.panel) setPanelProject({ list: [tpl.native.panel], cur: 0 }); }
   else doc.load(tpl?.db || { layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, name);
   } catch (err) { EXT.fileTabs?.openFailed(); throw err; } // yarım yüklenen şablon sekmesi açık kalmaz
+  followUiLang(doc, tpl?.native);
   if (tpl) { doc._dwgSrc = doc._dwgInplace = null; doc.uid = newUid(); doc._tplDxf = doc._srcDxf?.text || null; doc.dirty = false; if (doc._srcDxf?.acadver < 'AC1018') doc._srcDxf = doc._srcSnap = null; } // şablonun yerine kaydedilmez, kimliğini paylaşmaz; DXF 2000 şablonu yeni çizimi 2000 sürümünde tutmaz
   adoptCurrent(editor, doc, tpl?.native ? tpl.native.current ?? doc._srcHdr : tpl ? doc.header : null);
   saver.markNew(); // adı kullanıcı vermedi: ilk kayıtta sorulur (sekmelerde "Yeni çizim (2)" de)
@@ -1530,6 +1534,7 @@ app.reportDialog = () => openDlg((f, resolve, close) => {
   const go = async (word = false) => {
     try {
       const W = word ? await import('./docx.js') : null;
+      await ensureLanguage(getOutLang()); // rapor dili pencerede yeni seçilmiş olabilir
       const bytes = await electricalReport(panelProject.list, meta, panelProject.source, { Doc: W?.DocxDoc });
       resolve(true); close();
       const file = t('{project}_hesap_raporu.pdf', { project: (meta.project || 'proje').replace(/[\\/:*?"<>|]+/g, '_') });
@@ -1540,7 +1545,7 @@ app.reportDialog = () => openDlg((f, resolve, close) => {
   };
   f.append(h('h2', {}, t('Elektrik hesap raporu (PDF)')),
     h('p', { class: 'muted' }, tn('{n} pano: {names}. Rapor; genel kabuller, proje özeti, her pano için cetvel ve her devre için Ib, In, Iz′, %e, Zs bağıntılarının sayısal açılımını ve uygunsuzluk listesini içerir.', panelProject.list.length, { names: panelProject.list.map((p) => p.name).join(', ') })),
-    h('div', { class: 'prop-grid' }, h('label', {}, t('Proje adı')), inp('project', t('örn. Yılmaz Konutu')), h('label', {}, t('Yer / ada-parsel')), inp('location'), h('label', {}, t('Yapı sahibi')), inp('owner'), h('label', {}, t('Hazırlayan')), inp('author', t('Ad Soyad, Elk. Müh., EMO sicil')), h('label', {}, t('Tarih')), inp('date')),
+    h('div', { class: 'prop-grid' }, h('label', {}, t('Proje adı')), inp('project', t('örn. Yılmaz Konutu')), h('label', {}, t('Yer / ada-parsel')), inp('location'), h('label', {}, t('Yapı sahibi')), inp('owner'), h('label', {}, t('Hazırlayan')), inp('author', t('Ad Soyad, Elk. Müh., EMO sicil')), h('label', {}, t('Tarih')), inp('date'), ...outLangRow(h, doc)),
     note,
     h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn', type: 'button', onclick: () => go(true) }, t('Word oluştur')), h('button', { class: 'btn primary', type: 'button', onclick: () => go(false) }, t('PDF oluştur'))));
 });

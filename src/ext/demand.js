@@ -16,6 +16,7 @@ import {
   transformerForDemand, summaryCsv, classify, parseSteps, formatSteps, PROFILE_FORMAT, REFS,
 } from '../demand.js';
 import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { pctUi } from '../i18nout.js';
 import { tData, tName } from '../i18n-data.js';
 
 const KEY = 'demand';
@@ -282,7 +283,7 @@ export function render(el) {
   numS('n', t('Trafo sayısı'));
   out.push(tg);
   if (trafo?.ok) out.push(h('div', { 'data-demand': 'trafo', style: `font-size:12px;font-weight:600;${trafo.Sr ? '' : WARN}` },
-    t('Trafo önerisi: Sgerek = {v} kVA × (1 + {v2}) / {v3} = {v4} kVA → {v5}{v6}{v7}', { v: f(trafo.load, 1), v2: f(trafo.reserve, 2), v3: f(trafo.bmax, 2), v4: f(trafo.SperUnit * trafo.nEff, 1), v5: trafo.n > 1 ? trafo.n + ' × ' : '', v6: trafo.Sr ? f(trafo.Sr, 0) + ' kVA' : t('uygun anma yok'), v7: trafo.beta != null ? ` (β = %${f(trafo.beta * 100, 0)})` : '' })),
+    t('Trafo önerisi: Sgerek = {v} kVA × (1 + {v2}) / {v3} = {v4} kVA → {v5}{v6}{v7}', { v: f(trafo.load, 1), v2: f(trafo.reserve, 2), v3: f(trafo.bmax, 2), v4: f(trafo.SperUnit * trafo.nEff, 1), v5: trafo.n > 1 ? trafo.n + ' × ' : '', v6: trafo.Sr ? f(trafo.Sr, 0) + ' kVA' : t('uygun anma yok'), v7: trafo.beta != null ? ` (β = ${pctUi(f(trafo.beta * 100, 0))})` : '' })),
   ...(trafo.warnings || []).map((w) => h('div', { style: `${WARN};font-size:11px` }, w)));
   out.push(h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin:6px 0' },
     h('button', { class: 'btn small', type: 'button', 'data-act': 'sendTrafo', onclick: () => { sendToTransformerSelection(); render(el); } }, t('KAYIPRAPOR trafo seçimine aktar')),
