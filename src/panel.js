@@ -312,13 +312,13 @@ export function computeProject(list, src = null) {
   const srcLoop = scMap?.source?.loop || null;
   const zeOf = (pn, depth = 0) => {
     if (zeMemo.has(pn.name)) return zeMemo.get(pn.name);
-    let z = null, derived = false, metal = false, from = pn.Ze !== '' && pn.Ze != null && !isNaN(+pn.Ze) ? 'elle' : null;
+    let z = null, derived = false, metal = false, bound = false, from = pn.Ze !== '' && pn.Ze != null && !isNaN(+pn.Ze) ? 'elle' : null;
     const f0 = pn.feeder || {}, fOk = zInputs(f0, pn.x); // boyu / kesiti eksik beslemede türetilen Ze yalnız alt sınırdır: kullanılmaz
     if (from) z = posOf(pn.Ze); // 0 ya da eksi döngü empedansı olamaz: denetim yapılmaz, sessizce türetilmez
     else {
       const par = pn.parent && byName.get(pn.parent);
       const up = par && depth < 50 ? zeOf(par, depth + 1) : null, zp = up?.z ?? null;
-      if (zp != null) metal = !!up.metal;
+      if (zp != null) { metal = !!up.metal; bound = !!up.bound; }
       const f = pn.feeder || {};
       const bwLoop = feederBuswayZ(f, { loop: true }); // d3b/busbar-fix: bara kanalı beslemesi faz-PE döngüsü
       if (!fOk) z = null;
@@ -326,10 +326,13 @@ export function computeProject(list, src = null) {
       else if (zp != null) {
         z = zp + zMag(cableLoopZ({ L: f.L, S: f.S, Spe: f.Spe, mat: f.mat, x: numOr(pn.x, 0.08), n: f.n })); derived = true; from = 'üst pano';
       } else if (!par && srcLoop) {
-        z = zMag(zAdd(srcLoop, bwLoop || cableLoopZ({ L: f.L, S: f.S, Spe: f.Spe, mat: f.mat, x: numOr(pn.x, 0.08), n: f.n }))); derived = true; metal = true; from = 'IEC 60909';
+        const zf = bwLoop || cableLoopZ({ L: f.L, S: f.S, Spe: f.Spe, mat: f.mat, x: numOr(pn.x, 0.08), n: f.n });
+        // PkrT girilmemişse trafonun R / X payı bilinmez (yalnız |ZT|): büyüklükler toplanır, |Z1 + Z2| ≤ |Z1| + |Z2| üst sınırı kesmede güvenli taraftır
+        bound = posOf(src?.Pk) == null;
+        z = bound ? zMag(srcLoop) + zMag(zf) : zMag(zAdd(srcLoop, zf)); derived = true; metal = true; from = 'IEC 60909';
       }
     }
-    const r = { z, derived, from, metal };
+    const r = { z, derived, from, metal, bound };
     zeMemo.set(pn.name, r);
     return r;
   };
@@ -352,7 +355,7 @@ export function computeProject(list, src = null) {
     if (ik3Auto) eff.Ik3 = +(sc.Ik3 / 1000).toFixed(3);
     const res = computePanel(eff, virtual);
     res.rootFeed = !(pn.parent && byName.has(pn.parent)); // beslemesi üst panoda satır olarak denetlenmiyor
-    res.Ze = ze.z; res.zeDerived = ze.derived; res.zeFrom = ze.from; res.zeMetal = ze.metal; res.sys = earth.sys; res.sysAssumed = !!earth.assumed; res.sc = sc; res.supply = eff.supply;
+    res.Ze = ze.z; res.zeDerived = ze.derived; res.zeFrom = ze.from; res.zeMetal = ze.metal; res.zeBound = ze.derived && ze.bound; res.sys = earth.sys; res.sysAssumed = !!earth.assumed; res.sc = sc; res.supply = eff.supply;
     res.Ik1min = ze.z > 0 ? (CMIN * (+pn.U1 || 230)) / ze.z : null; res.ik3Auto = !!ik3Auto; res.Ik3 = +eff.Ik3 || null;
     busy.delete(pn.name);
     memo.set(pn.name, res);
@@ -492,11 +495,18 @@ export function sizeCircuits(pn, onlyIncrease = true) {
 }
 export { METHODS };
 
+/** Tali pano çıkışlarının faz yükleri (kW): balancePhases / balanceNewPhases'in base değeri. res: computeProject sonucu (yoksa 0) */
+export function feederPhases(res) {
+  const base = { L1: 0, L2: 0, L3: 0 };
+  for (const x of res?.rows || []) if (x.virtual) for (const k of ['L1', 'L2', 'L3']) base[k] += (+x.Pel || 0) * (x.ph ? x.ph[k] || 0 : 1 / 3);
+  return base;
+}
+
 /**
  * Tek fazlı devreleri en az yüklü faza dağıtır (büyükten küçüğe). Dengesizlik azalmıyorsa hiçbir devrenin fazı değişmez.
  * @param {{L1, L2, L3}} base devre satırı olmayan yükler (tali panolar), kW
  */
-export function balancePhases(pn, base = {}) {
+export function balancePhases(pn, base = {}) { // base: feederPhases(sonuç)
   const load = { L1: +base.L1 || 0, L2: +base.L2 || 0, L3: +base.L3 || 0 };
   const pel = (c) => electricalP(c).Pel; // motorda P mil gücüdür
   for (const c of pn.circuits) if (c.phase === '3F') { const p = pel(c) / 3; load.L1 += p; load.L2 += p; load.L3 += p; }
@@ -575,7 +585,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
   // bara
   line(busX0, busY, busX1, busY, LY, { lineweight: 13 });
   line(busX0, busY - h * 0.35, busX1, busY - h * 0.35);
-  const busTxt = `L1-L2-L3-N-PE  ${pn.U}/${pn.U1} V  50 Hz`;
+  const busTxt = `L1-L2-L3-N-PE  ${given(pn.U) ? pn.U : '?'}/${given(pn.U1) ? pn.U1 : '?'} V  50 Hz`;
   // az çıkışlı panoda yazı besleme hattına sığmaz: hattın sağına konur
   text(busTxt, busX0 + busTxt.length * h * 0.65 > feedX ? feedX + h : busX0, busY + h * 0.6, h * 0.9);
   // devreler: tüm devreler ortak alt hizada biter
@@ -589,7 +599,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
     else { line(x, y, x, y - rcdH); y -= rcdH; }
     sym('VC_MCB', x, y - sz / 2, sz); y -= sz;
     line(x, y, x, yEnd);
-    const lbl = [`${c.curve || 'B'}${c.InUsed ?? '?'} A`, cableShown(c, tOut), `L=${f(c.L, 1)} m  %e=${f(c.pct)}`, `${f(c.P)} kW  ${c.phase}`, c.desc];
+    const lbl = [`${c.curve || 'B'}${c.InUsed ?? '?'} A`, cableShown(c, tOut), `L=${f(c.L, 1)} m  %e=${f(c.pct)}`, `${f(c.P)} kW  ${c.phase || '?'}`, c.desc ?? ''];
     lbl.forEach((s, k) => { text(s, x - h * 0.6 - k * h * 1.4, y - h * 0.8, h * 0.85, Math.PI / 2, 2, 0); fit(y - h * 0.8 - yEnd); });
     text(c.no, x, yEnd - h * 0.6, h, 0, 1, 3);
   });

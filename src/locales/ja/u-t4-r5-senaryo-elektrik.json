@@ -1,0 +1,6 @@
+{
+  "PkrT girilmedi: RT = 0 alındı, en büyük kısa devre akımları güvenli taraftadır; Ze, empedans büyüklükleri toplanarak (üst sınır) bulundu": "PkrT が未入力: RT = 0 と仮定しました。最大短絡電流は安全側です。Ze はインピーダンスの大きさを加算して求めました（上限値）",
+  "{name}: Pk girilmedi, trafo direnci RT = 0 alındı — en küçük kısa devre akımları olduğundan büyük çıkar": "{name}: Pk が未入力のため変圧器抵抗 RT = 0 と仮定しました — 最小短絡電流は実際より大きくなります",
+  "Akımı ya da boyu bilinmeyen hatların kaybı hesaba katılmadı: {list}": "電流または長さが不明な線路の損失は含まれていません: {list}",
+  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "P0、Pk または価格が未入力: 比較に含まれていません"
+}

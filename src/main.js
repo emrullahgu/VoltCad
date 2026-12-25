@@ -1618,7 +1618,7 @@ function placePanel(p) {
   const { entities, res } = pe;
   doc.addEntities(t('{name} tek hat şeması', { name: panelData.name }), entities);
   renderLayers();
-  toast(t('{name}: {length} nesne eklendi — talep {Pt} kW, ana şalter 3x{main} A', { name: panelData.name, length: entities.length, Pt: fmt(res.Pt, 2), main: res.main }));
+  toast(t('{name}: {length} nesne eklendi — talep {Pt} kW, ana şalter 3x{main} A', { name: panelData.name, length: entities.length, Pt: fmt(res.Pt, 2), main: res.main ?? '?' }));
   renderer.zoomExtents();
 }
 

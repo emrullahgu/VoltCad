@@ -12,6 +12,7 @@ import { panelLevelIssues, icnStatus, loopRules } from './rules/panel-level.js';
 import { given } from './verdict.js';
 import { cableConflictText, inOutLang } from './rules/panel-rows.js';
 import { sectionFailed } from './rules/calcfind.js';
+import { NO_PK } from './sc60909.js';
 import { driftHead, driftLines } from './autocircuit.js';
 import { tOut, tnOut, numLocale, getOutLang, lowerFirst } from './i18n.js';
 import { pctOut, toOut, dateOut } from './i18nout.js';
@@ -119,6 +120,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     ], 8.5, 34);
     D.table([{ t: tOut('Pano'), w: 14 }, { t: 'Rk mΩ', w: 10, align: 'right' }, { t: 'Xk mΩ', w: 10, align: 'right' }, { t: 'I"k3 kA', w: 10, align: 'right' }, { t: 'κ', w: 8, align: 'right' }, { t: 'ip kA', w: 10, align: 'right' }, { t: 'Icn kA', w: 9, align: 'right' }, { t: tOut('Kullanılan Ik3'), w: 16 }],
       order.map(({ p }) => { const r = res.get(p.name), sc = r.sc; return { cells: [p.name, mo(sc.R), mo(sc.X), f(sc.Ik3 / 1000, 2), f(sc.kappa, 3), f(sc.ip / 1000, 2), f(p.Icn, 1), r.ik3Auto ? 'IEC 60909' : tOut('elle {ik} kA', { ik: f(p.Ik3, 2) })], colors: { 6: icnColor(p, r) } }; }), { pt: 7.5 });
+    if (!(+src?.Pk > 0)) D.para(tOut(NO_PK), 8, { color: UNK });
     D.para(tOut('Uzak-jeneratör kısa devresi, en büyük akım; kablo dirençleri 20 °C; motor katkısı dikkate alınmamıştır.'), 8, { color: '0.3 0.3 0.35' });
   }
 
@@ -179,7 +181,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       if (c.motor) lines.push(tOut('Kalkış: Ist = {kst} · {ib} = {ist} A; {dev} ani açmama sınırı {notrip} A {op} 1,2·Ist = {ist12} A', { kst: f(c.motor.kst, 1) + (c.motor.kstAssumed ? ' ' + tOut('(kabul)') : ''), ib: f(c.I, 2), ist: f(c.motor.Ist, 0), dev: `${c.curve || 'B'}${c.InUsed}`, notrip: f(c.motor.noTrip, 0), op: c.motor.ok ? '≥' : '<', ist12: f(1.2 * c.motor.Ist, 0) }));
       if (c.Imax > c.I * 1.0001) lines.push(tOut('En yüklü fazın akımı {i} A (tek fazlı yüklerin dağılımıyla); koruma bununla seçilir', { i: f(c.Imax, 2) }));
       lines.push(`In = ${c.InUsed ?? '?'} A (${c.curve || 'B'}) ${c.I == null ? `— ${tOut('KONTROL EDİLEMEDİ')}` : `${c.warnIn ? '<' : '≥'} Ib`}`);
-      if (c.IzC != null) lines.push(c.izManual ? tOut('Iz′ = {izc} A (elle) {op} In', { izc: f(c.IzC, 1), op: c.okIz === false ? '<' : '≥' }) : tOut('Iz′ = {iz} · {kt} · {kg} = {izc} A {op} In  [{ins}, {method}, {n} yüklü iletken]', { iz: f(c.Iz, 1), kt: f(c.kt, 2), kg: f(c.kg, 2), izc: f(c.IzC, 1), op: c.okIz === false ? '<' : c.okIz == null ? '?' : '≥', ins: c.ins, method: c.method, n: three ? 3 : 2 }));
+      if (c.IzC != null) lines.push(c.izManual ? tOut('Iz′ = {izc} A (elle) {op} In', { izc: f(c.IzC, 1), op: c.okIz === false ? '<' : c.okIz == null ? '?' : '≥' }) : tOut('Iz′ = {iz} · {kt} · {kg} = {izc} A {op} In  [{ins}, {method}, {n} yüklü iletken]', { iz: f(c.Iz, 1), kt: f(c.kt, 2), kg: f(c.kg, 2), izc: f(c.IzC, 1), op: c.okIz === false ? '<' : c.okIz == null ? '?' : '≥', ins: c.ins, method: c.method, n: three ? 3 : 2 }));
       if (c.pct != null) lines.push(`R = ${c.busway ? `R′20 · ${f(c.L, 1)}` : `${f(c.L, 1)} / (${k} · ${np > 1 ? `${np} · ` : ''}${f(c.S, 1)})`} = ${f(vd.R, 4)} Ω, X = ${f(vd.X, 4)} Ω → %e = 100 · ${three ? '√3' : '2'} · ${f(c.I, 2)} · (${f(vd.R, 4)}·${f(cos, 2)} + ${f(vd.X, 4)}·${f(sin, 2)}) / ${f(U, 0)} = ${f(c.pct, 3)} ${c.pct <= c.lim + 1e-9 ? '≤' : '>'} ${pctOut(f(c.lim, 1))} (${c.virtual ? tOut('besleme') : lowOut(KINDS_SRC[c.kind] ? tOut(KINDS_SRC[c.kind]) : '')})  (Σ%e = ${f(c.cum, 3)}${c.limT != null && c.cum != null ? ` ${c.cum <= c.limT + 1e-9 ? '≤' : '>'} ${pctOut(f(c.limT, 1))}` : ''})`);
       if (c.sel) lines.push(tOut('Seçicilik (ana şalter ile): {sel}', { sel: levelText(c.sel) }) + (c.sel.overload ? '' : '; ' + tOut('aşırı yük bantları örtüşüyor')));
       if (c.loop?.tt) lines.push(`TT: RA·IΔn = ${f(c.loop.Ra, 1)} Ω × ${f(c.loop.IdN / 1000, 3)} A = ${f(c.loop.V, 1)} V ${c.loop.ok ? '≤' : '>'} 50 V (IEC 60364-4-41 411.5.3)`);

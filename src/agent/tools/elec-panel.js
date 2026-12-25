@@ -10,7 +10,7 @@
 // (girilen Ik3, IEC 60909 kaynak zincirinden I"k3 ve Ze'den U0/Ze'nin büyüğü) karşılaştırılır. Pano gövdesinin anma kısa devre dayanımı (IEC 61439 Icw / Icc)
 // üretici tasarım doğrulamasıdır; VoltCAD bunu hesaplamaz, yalnız hatırlatır.
 import { icnStatus, loopMissText } from '../../rules/panel-level.js';
-import { known, computeProject, computePanel, rowIssues, rowStatus, sizeCircuits, balancePhases, panelIk, KINDS_SRC } from '../../panel.js';
+import { known, computeProject, computePanel, rowIssues, rowStatus, sizeCircuits, balancePhases, feederPhases, panelIk, KINDS_SRC } from '../../panel.js';
 import { ELEC_SOURCE, ELEC_MAX_BYTES, ELEC_BUDGET, elecMeta, srcs, rd, checkInput, fitElec } from './elec-size.js';
 import { t } from '../../i18n.js';
 
@@ -59,7 +59,7 @@ export function scheduleRow(pn, r) {
 }
 
 /** Öneriler: projenin KOPYASINDA sizeCircuits / balancePhases (proje değişmez) */
-export function panelSuggestions(pn, kinds = []) {
+export function panelSuggestions(pn, kinds = [], res = null) { // res: computeProject sonucu (tali pano yükleri)
   const out = {};
   if (kinds.includes('size')) {
     const c = structuredClone(pn);
@@ -69,8 +69,8 @@ export function panelSuggestions(pn, kinds = []) {
   if (kinds.includes('balance')) {
     const c = structuredClone(pn);
     const before = new Map(c.circuits.map((r) => [String(r.no), r.phase]));
-    balancePhases(c);
-    const after = computePanel(c);
+    balancePhases(c, feederPhases(res));
+    const after = computePanel(c, (res?.rows || []).filter((r) => r.virtual));
     out.balance = {
       changes: c.circuits.filter((r) => before.get(String(r.no)) !== r.phase).map((r) => ({ no: String(r.no), from: before.get(String(r.no)), to: r.phase })),
       unbalance_after_pct: rd(after.unbalance, 1),
@@ -121,7 +121,7 @@ export function panelSchedule(project, input = {}) {
   if (input.only_issues) rows = rows.filter((x) => x.issues?.length || x.verdict === 'unchecked');
   const offset = Math.max(0, Math.floor(input.offset ?? 0));
   const head = { panel: totals, kinds: Object.fromEntries(Object.entries(KINDS_SRC).map(([k, v]) => [k, t(v)])), total_rows: rows.length, offset };
-  if (Array.isArray(input.suggest) && input.suggest.length) head.suggestions = panelSuggestions(pn, input.suggest);
+  if (Array.isArray(input.suggest) && input.suggest.length) head.suggestions = panelSuggestions(pn, input.suggest, r);
   if (head.suggestions?.size?.length) engine.push('src/panel.js sizeCircuits (d2w/dimension motoru bağlıysa o)');
   if (head.suggestions?.balance) engine.push('src/panel.js balancePhases');
   if (head.suggestions) assumptions.push(t('Öneriler projenin kopyasında hesaplandı; pano cetveli değişmedi (PANO komutuyla uygulanır)'));

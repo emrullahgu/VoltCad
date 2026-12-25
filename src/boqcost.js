@@ -10,7 +10,7 @@
 import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
 import { DYNAMIC_SYMBOLS } from './symbols.js';
 import { collectInstances, blockLabel } from './count.js';
-import { normCable, parallelCount, lineName, isMccbSize } from './boq.js';
+import { normCable, parallelCount, lineName, isMccbSize, noLengthLines } from './boq.js';
 
 export const deviceName = (curve, In, three) => (isMccbSize(In) ? `Kompakt şalter (MCCB) ${In} A ${three ? '3P' : '1P'}` : `Otomatik sigorta (MCB) ${curve}${In ?? '?'} A ${three ? '3P' : '1P'}`);
 import { entLength } from './qprops.js';
@@ -82,7 +82,7 @@ function compileRules(rules, issues) {
  * @param {CadDocument|null} doc
  * @param {object|null} src kaynak (trafo) verisi
  * @param {{nested?:boolean, linear?:boolean, linearRules?:object[], extra?:object[]}} o
- * @returns {{rows: {key, cat, item, unit, qty, byPanel: Object<string, number>, note?}[], issues: string[]}}
+ * @returns {{rows: {key, cat, item, unit, qty, byPanel: Object<string, number>, note?}[], issues: string[], noLen: string[]}} noLen: boyu girilmediği için miktara katılmayan hatlar
  */
 export function costQuantities(list = [], doc = null, src = null, o = {}) {
   const rows = new Map(), issues = [];
@@ -116,6 +116,8 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     if (mainRcdLabel(pn)) add('Şalt', `Kaçak akım rölesi (KAK) ${+pn.mainRcd} mA ${pn.mainRcdType || 'A'} tipi 4P (pano girişi)`, 'adet', 1, pn.name);
     add('Pano', 'Dağıtım panosu', 'adet', 1, pn.name);
   }
+  const noLen = noLengthLines(list);
+  if (noLen.length) issues.push(t('DİKKAT: boyu girilmemiş hatlar metraja girmedi: {list}.', { list: noLen.join(', ') }));
   if (doc) {
     // semboller / bloklar — sayım modeli (src/count.js): MINSERT sütun×satır, isteğe bağlı iç içe bloklar, PANO özniteliği
     const names = new Set(list.map((p) => p.name));
@@ -150,7 +152,7 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
   const ci = (c) => { const i = CATS.indexOf(c); return i < 0 ? CATS.length : i; };
   const out = [...rows.values()].sort((a, b) => ci(a.cat) - ci(b.cat) || a.cat.localeCompare(b.cat, 'tr') || a.item.localeCompare(b.item, 'tr', { numeric: true }));
   for (const r of out) { r.qty = round(r.qty, 3); for (const k of Object.keys(r.byPanel)) r.byPanel[k] = round(r.byPanel[k], 3); }
-  return { rows: out, issues };
+  return { rows: out, issues, noLen };
 }
 
 // ---------------------------------------------------------------- eşleştirme
@@ -353,6 +355,9 @@ export function computeCost(rows, st) {
 
 export const STATUS_TEXT = { ok: '', warn: N_('birim uyumsuz'), unmapped: N_('eşlenmedi'), missing: N_('poz bulunamadı'), noprice: N_('fiyat yok'), norate: N_('kur yok'), skip: N_('hariç') };
 
+/** Belgeye yazılan eksik miktar notu (cost.noLen: costQuantities); yoksa '' */
+export const noLenNote = (cost) => (cost.noLen?.length ? tOut('DİKKAT: boyu girilmemiş hatlar metraja girmedi: {list}.', { list: cost.noLen.join(', ') }) : '');
+
 /** Maliyet CSV'si (Excel; ; ayraçlı, UTF-8 BOM, ondalık virgül) */
 export function costCsv(cost, { title = tOut('Keşif / maliyet özeti'), notes = [] } = {}) {
   const cur = cost.currency;
@@ -377,6 +382,7 @@ export function costCsv(cost, { title = tOut('Keşif / maliyet özeti'), notes =
   if (cost.vatOn) R.push([`${tOut('KDV')} ${pctOut(csvNum(cost.vatPct))}`, '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.vat)]);
   R.push([tOut('Genel toplam'), '', '', '', '', '', '', '', '', '', '', '', '', csvNum(cost.total)]);
   for (const [c, v] of Object.entries(cost.unconverted)) R.push([tOut('Kuru girilmeyen ({cur})', { cur: c }), '', '', '', '', '', '', '', '', '', '', '', '', `${csvNum(v)} ${c}`]);
+  if (noLenNote(cost)) R.push([], [tOut('Not'), noLenNote(cost)]);
   if (notes.length) { R.push([]); for (const n of notes) R.push([tOut('Not'), tOut(n)]); }
   return toCsv(R);
 }

@@ -1,0 +1,6 @@
+{
+  "PkrT girilmedi: RT = 0 alındı, en büyük kısa devre akımları güvenli taraftadır; Ze, empedans büyüklükleri toplanarak (üst sınır) bulundu": "لم تُدخَل PkrT: افتُرض RT = 0، وتيارات القصر العظمى في الجانب الآمن؛ وحُسبت Ze بجمع مقادير الممانعات (حد أعلى)",
+  "{name}: Pk girilmedi, trafo direnci RT = 0 alındı — en küçük kısa devre akımları olduğundan büyük çıkar": "{name}: لم تُدخَل Pk، وافتُرضت مقاومة المحوّل RT = 0 — تظهر تيارات القصر الصغرى أكبر من حقيقتها",
+  "Akımı ya da boyu bilinmeyen hatların kaybı hesaba katılmadı: {list}": "لم تُحتسب مفاقيد الخطوط ذات التيار أو الطول غير المعروف: {list}",
+  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "لم تُدخَل P0 أو Pk أو السعر: لم يُدرج في المقارنة"
+}

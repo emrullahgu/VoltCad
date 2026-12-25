@@ -5,7 +5,7 @@ import { insXY } from '../ocs.js';
 import { registerCommand, registerAction, registerMenuItem, getHost } from '../ext-api.js';
 import { newId } from '../editor.js';
 import { isLoadSymbol, typeKey, getAttr, panelLocation, symbolInfo, syncPanel, DEFAULT_POWER } from '../electrical.js';
-import { balancePhases } from '../panel.js';
+import { balancePhases, computeProject, feederPhases } from '../panel.js';
 import { unitToMeter } from '../calc.js';
 import {
   CAT_LABEL, DEFAULT_CAT_ORDER, planCat, applyCircuitKinds, loadItems, planCircuits, circuitNumbers, parseCircuitNo, usedNumbers, suggestStartNo,
@@ -48,6 +48,9 @@ const curPanel = (proj) => proj.list[Math.max(0, Math.min(proj.cur || 0, proj.li
 const numText = (v) => { const W = parsePowerW(v); return W == null ? '' : String(W); };
 /** syncPanel seçenekleri (pano cetvelindeki güzergâh payı / düşey pay) */
 const syncOpt = (p) => ({ extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, panels: getHost().project().list.map((q) => q.name) });
+
+/** Tali panoların faz yükü (pano penceresindeki "Fazları dengele" ile aynı); proje hesaplanamıyorsa 0 */
+const childLoads = (proj, pn) => { try { return feederPhases(computeProject(proj.list, proj.source || null).get(pn.name)); } catch { return {}; } };
 
 // ---------------- AUTODEVRE ----------------
 async function autoCircuit() {
@@ -108,8 +111,8 @@ async function autoCircuit() {
       if (p === pn) { addedNos = r.added; fixes = applyCircuitKinds(p, plan, r.added); }
     }
     // "yalnız yeni devreler": cetvele yeni eklenen satırlar (dolu numara güncellendiyse o satırın fazına dokunulmaz)
-    if (pn && res.phase === 'new') balanceNewPhases(pn, addedNos);
-    else if (pn && res.phase === 'all') balancePhases(pn);
+    if (pn && res.phase === 'new') balanceNewPhases(pn, addedNos, childLoads(proj, pn));
+    else if (pn && res.phase === 'all') balancePhases(pn, childLoads(proj, pn));
     return fixes;
   });
   H.renderLayers();
@@ -285,7 +288,7 @@ function resultDialog(H, { res, plan, out, pn, toM, skipped, kindFixes = [] }) {
     if (plan.some((c) => c.over)) notes.push(t('Tek başına sınırı aşan sembol (ör. dizi ekleme) kendi devresine konuldu.'));
     if (kindFixes.length) notes.push(t('Dolu numarası kullanılan cetvel satırlarının faz türü devreye uyduruldu: {v} — kesit ve korumayı cetvelde gözden geçirin.', { v: kindFixes.map((k) => `${k.no} (${k.from} → ${k.to})`).join(', ') }));
     f.append(h('h2', {}, t('AUTODEVRE — {pano}: {planCount} devre oluşturuldu', { pano: res.pano, planCount: plan.length })),
-      h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Devre'), t('Tür'), t('Sembol'), t('Güç W'), t('Güzergâh m'), 'Faz', t('Kablo'), ''].map((tv) => h('th', {}, tv)))), h('tbody', {}, ...rows)),
+      h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Devre'), t('Tür'), t('Sembol'), t('Güç W'), t('Güzergâh m'), t('Faz'), t('Kablo'), ''].map((tv) => h('th', {}, tv)))), h('tbody', {}, ...rows)),
       ...notes.map((tv) => h('p', { class: 'muted', style: 'margin:0' }, tv)),
       h('p', { class: 'note' }, t('Devreler {pano} cetveline aktarıldı (P = ΣGUC; L = güzergâh × (1 + güzergâh payı) + düşey pay). Kesit ve koruma için cetveli açın; uygunluk için TESISATDENETIM. Geri al (U) tüm işlemi — semboller, güzergâhlar ve cetvel — tek adımda geri alır.', { pano: res.pano })),
       h('div', { class: 'actions' },

@@ -107,8 +107,9 @@ export function tierCheck({ Sr, P0, Pk }, tiers) {
   const okPk = lim.Pkmax == null || !isFinite(pk) ? null : pk <= lim.Pkmax + 1e-9;
   const pe = pei({ Sr, P0, Pk });
   const okPei = lim.PEImin == null || pe == null ? null : pe * 100 >= lim.PEImin - 1e-9;
-  const checks = [okP0, okPk, okPei].filter((v) => v != null);
-  return { ok: checks.length ? checks.every(Boolean) : null, okP0, okPk, okPei, lim, interp, pei: pe };
+  // sınırı olan ama değeri girilmeyen kayıp denetlenememiştir: "uygun" denmez
+  const checks = [[lim.P0max, okP0], [lim.Pkmax, okPk], [lim.PEImin, okPei]].filter(([l]) => l != null).map(([, v]) => v);
+  return { ok: checks.some((v) => v === false) ? false : checks.length && checks.every(Boolean) ? true : null, okP0, okPk, okPei, lim, interp, pei: pe };
 }
 
 // ---------------- Kapitalizasyon ve TOC ----------------
@@ -148,6 +149,8 @@ export function compareAlternatives(alts, p = {}) {
   const rows = (alts || []).map((a, idx) => {
     const Sr = pos(a.Sr), P0 = Math.max(0, num(a.P0, 0)), Pk = Math.max(0, num(a.Pk, 0)), price = Math.max(0, num(a.price, 0));
     if (!Sr) return { idx, name: a.name || t('Seçenek {v1}', { v1: idx + 1 }), ok: false, error: t('Sr girilmeli') };
+    // boş kayıp ya da fiyat 0 sayılsaydı eksik verili trafo en ucuz çıkardı
+    if (![a.P0, a.Pk, a.price].every((v) => num(v, -1) >= 0)) return { idx, name: a.name || t('Seçenek {v1}', { v1: idx + 1 }), ok: false, error: t('P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı') };
     const beta = Sload ? Sload / Sr : Math.max(0, num(p.beta, 1));
     const cap = capitalization({ ...p, beta });
     const T = toc({ price, P0, Pk }, cap);
@@ -197,6 +200,7 @@ export function selectTransformer(p) {
     if (!okAlts.length) warnings.push(t('Alternatiflerin hiçbiri gereken birim gücü karşılamıyor — teknik seçim gösterildi'));
     else {
       const cmp = compareAlternatives(okAlts, { ...(p.cap || {}), Sload: (load * kd) / n, tiers: p.tiers });
+      for (const r of cmp.rows) if (!r.ok) warnings.push(`${r.name}: ${r.error}`);
       if (cmp.best) { out.criterion = 'toc'; out.best = cmp.best; out.compare = cmp; out.Sr = cmp.best.Sr; out.beta = cmp.best.beta; }
     }
   }

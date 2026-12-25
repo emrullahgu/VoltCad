@@ -15,7 +15,8 @@ import { evaluatePair } from './tcc/coord.js';
 import { tccFromLegacy } from './tcc/devices.js';
 import { t, tOut, N_ } from './i18n.js';
 
-export const MAG = { B: [3, 5], C: [5, 10], D: [10, 20] };
+// K ve Z IEC 60898-1'de tanımlı değildir: tipik kabul, data/tcc/tolerance-presets.json ile aynı (B sayılsalardı K çıkışı yanlışlıkla "tam seçici" olurdu)
+export const MAG = { B: [3, 5], C: [5, 10], D: [10, 20], K: [8, 14], Z: [2, 3] };
 
 /**
  * Cihaz: {kind:'MCB', curve:'B'|'C'|'D', In} veya {kind:'MCCB', In, Ii}

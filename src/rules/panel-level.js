@@ -51,6 +51,7 @@ export function panelDataProblem(pn, root = true, demand = false) {
   if (!demand) chk(pn.ks, 'ks', (v) => posOf(v) == null);
   chk(pn.mainIn, 'In', wrong);
   for (const [k, n] of [['limitLight', '%e (1)'], ['limitSocket', '%e (2)'], ['limitMotor', '%e (3)'], ['limit', '%e'], ['limitTotal', 'Σ%e']]) chk(pn[k], n, wrong);
+  if (root && +pn.limit === 0) chk(pn.limit, '%e', () => true); // 0: besleme düşümü hiç denetlenmezdi (panelLevelIssues lim > 0)
   if (root) chk(f.n, 'n', wrongCount); // tali panonun beslemesi üst panonun "→" satırında denetlenir
   return out.join('; ');
 }

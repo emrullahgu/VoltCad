@@ -1,0 +1,6 @@
+{
+  "PkrT girilmedi: RT = 0 alındı, en büyük kısa devre akımları güvenli taraftadır; Ze, empedans büyüklükleri toplanarak (üst sınır) bulundu": "PkrT no introducido: se supone RT = 0, las corrientes de cortocircuito máximas quedan del lado seguro; Ze se obtuvo sumando los módulos de las impedancias (límite superior)",
+  "{name}: Pk girilmedi, trafo direnci RT = 0 alındı — en küçük kısa devre akımları olduğundan büyük çıkar": "{name}: Pk no introducido, se supone resistencia del transformador RT = 0 — las corrientes de cortocircuito mínimas resultan demasiado altas",
+  "Akımı ya da boyu bilinmeyen hatların kaybı hesaba katılmadı: {list}": "No se incluyen las pérdidas de las líneas con corriente o longitud desconocida: {list}",
+  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "P0, Pk o precio no introducido: no se incluye en la comparación"
+}

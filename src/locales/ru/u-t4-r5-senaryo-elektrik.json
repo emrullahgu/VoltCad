@@ -1,0 +1,6 @@
+{
+  "PkrT girilmedi: RT = 0 alındı, en büyük kısa devre akımları güvenli taraftadır; Ze, empedans büyüklükleri toplanarak (üst sınır) bulundu": "PkrT не введено: принято RT = 0, наибольшие токи короткого замыкания получены с запасом; Ze найдено сложением модулей сопротивлений (верхняя граница)",
+  "{name}: Pk girilmedi, trafo direnci RT = 0 alındı — en küçük kısa devre akımları olduğundan büyük çıkar": "{name}: Pk не введено, принято сопротивление трансформатора RT = 0 — наименьшие токи короткого замыкания завышены",
+  "Akımı ya da boyu bilinmeyen hatların kaybı hesaba katılmadı: {list}": "Потери линий с неизвестным током или длиной не учтены: {list}",
+  "P0, Pk ya da fiyat girilmedi: karşılaştırmaya katılmadı": "P0, Pk или цена не введены: не участвует в сравнении"
+}

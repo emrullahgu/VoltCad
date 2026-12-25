@@ -13,9 +13,14 @@
 //   1 alınması en küçük arıza akımı için güvenli taraftır). Trafo KT düzeltmesi en küçük akım hesabında uygulanmaz.
 //   I"k1min = cmin·U0 / |Zloop| (cmin = 0,90). Besleme kablosu döngüsü: 1,2·L/(k·S) + 1,2·L/(k·S_PE) + j·2·x′·L (iletken ~70 °C).
 
+import { N_ } from './i18n.js';
+
 export const cplx = (R = 0, X = 0) => ({ R, X });
 export const add = (a, b) => ({ R: a.R + b.R, X: a.X + b.X });
 export const mag = (z) => Math.hypot(z.R, z.X);
+
+/** PkrT girilmemiş kaynak notu (pencere: t, rapor: tOut) */
+export const NO_PK = N_('PkrT girilmedi: RT = 0 alındı, en büyük kısa devre akımları güvenli taraftadır; Ze, empedans büyüklükleri toplanarak (üst sınır) bulundu');
 
 export function networkZ({ SkQ, Un = 400, c = 1.1 }) {
   if (!(+SkQ > 0)) return cplx(0, 0); // sonsuz şebeke
@@ -112,7 +117,7 @@ export function projectShortCircuit(src, list) {
     const par = pn.parent && byName.get(pn.parent);
     const base = par && depth < 50 ? zOf(par, depth + 1) : Z0;
     const f = pn.feeder || {};
-    const Z = add(base, feederBuswayZ(f) || cableZ({ L: f.L, S: f.S, mat: f.mat, x: pn.x ?? 0.08, n: f.n })); // d3b/busbar-fix: bara kanalı beslemesi
+    const Z = add(base, feederBuswayZ(f) || cableZ({ L: f.L, S: f.S, mat: f.mat, x: numOr(pn.x, 0.08), n: f.n })); // boş x′ 0 değil varsayılandır (panel.js ile aynı) · d3b/busbar-fix: bara kanalı beslemesi
     out.set(pn.name, { Z, sc: shortCircuit(Z, { Un, c }) });
     return Z;
   };

@@ -12,7 +12,7 @@ import {
   isLoadSymbol, typeKey, getAttr, setAttr, tagPanel, ensureAttdefs, collectCircuits, nestedCircuits, routePoints, polyLength, circuitKey,
   circuitOfRoute, routeLabels, labelKey, panelNames, newCircuitDefaults, symbolInfo, THREE_PHASE_KEYS, routeLengths, parsePowerW, powerText, powerGapTrace, LINYE_LAYER, LOAD_CATS,
 } from './electrical.js';
-import { computeProject, cableName, rowIssues, rowStatus, isBadIssue, panelStatus } from './panel.js';
+import { computeProject, electricalP, cableName, rowIssues, rowStatus, isBadIssue, panelStatus } from './panel.js';
 import { loopMissText } from './rules/panel-level.js';
 import { panelTopology } from './netgraph.js';
 import { t, tOut, N_, fmtNum, fmtNumOut, numLocale } from './i18n.js';
@@ -323,12 +323,13 @@ export function autoCircuitChanges(doc, circuits, { pano, start, newId, ortho = 
 /**
  * Yalnız verilen (yeni) tek fazlı devreleri, mevcut devrelerin faz yüklerini sabit tutarak büyükten küçüğe
  * en az yüklü faza dağıtır (panel.js balancePhases ile aynı kural; eşitlikte L1 < L2 < L3).
+ * base: tali panoların faz yükü (panel.js feederPhases)
  */
-export function balanceNewPhases(pn, nos) {
+export function balanceNewPhases(pn, nos, base = {}) {
   const isNew = new Set(nos.map(String));
-  const load = { L1: 0, L2: 0, L3: 0 };
+  const load = { L1: +base.L1 || 0, L2: +base.L2 || 0, L3: +base.L3 || 0 };
   for (const c of pn.circuits) {
-    const P = +c.P || 0;
+    const P = electricalP(c).Pel; // motorda P mil gücüdür
     if (c.phase === '3F') { load.L1 += P / 3; load.L2 += P / 3; load.L3 += P / 3; continue; }
     if (isNew.has(String(c.no))) continue;
     if (load[c.phase] !== undefined) load[c.phase] += P;

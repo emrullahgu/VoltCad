@@ -469,6 +469,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
     sources.push({ id: s, name: n.name, kind: n.srcKind, earthing: n.earthing, max: mx, min: mn });
   }
   const issues = [];
+  for (const s of sources) if (/trafo$/.test(s.kind) && s.min?.type === 'v' && !pos(M.nodes.get(s.id)?.params?.Pk)) issues.push({ code: 'noPk', severity: 'unchecked', text: t('{name}: Pk girilmedi, trafo direnci RT = 0 alındı — en küçük kısa devre akımları olduğundan büyük çıkar', { name: s.name }), ids: [s.id], source: 'sc' });
   const seen = new Set();
   for (const r of perMode.values()) for (const i of r.issues) { const k = i.code + '|' + i.text; if (seen.has(k)) continue; seen.add(k); issues.push(i); }
   for (const b of buses) if (b.energizedIn.length && b.Ik1min == null && b.atMin && isTN(b.atMin.sys) && !b.infinite) issues.push({ code: 'noIk1', severity: 'warn', text: t('{name}: faz-toprak (Ik1) hesaplanamadı — {v1}', { name: b.name, v1: b.atMin.ik1Reason || t('sıfır bileşen yolu yok') }), ids: [b.id], source: 'sc' });

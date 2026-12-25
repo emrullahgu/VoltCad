@@ -269,6 +269,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
     return conductorTemp({ I, Iz, thetaAmb: ambientOf(pn, row), thetaMax: THETA_MAX[ins] ?? 70 });
   };
   let assumedTheta = 0;
+  const lost = []; // akımı ya da boyu bilinmeyen hatlar: kaybı 0 sayılır, uyarıda adı yazılır
 
   for (const pn of list) {
     const res = resMap?.get?.(pn.name);
@@ -289,6 +290,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       if (t.assumed) assumedTheta++;
       const cab = cableLoss({ currents, S: +row.S || 0, L: +row.L || 0, mat: row.mat || 'Cu', theta: t.theta, nPar });
       const no = String(row.no);
+      if (!row.spare && ((ov == null && row.I == null) || (!(+row.L > 0) && !(row.virtual && num(row.L, -1) === 0)))) lost.push(row.virtual ? no.slice(1) : `${pn.name}/${no}`);
       const label = row.virtual ? tOut('{panel} → {child} besleme', { panel: pn.name, child: no.slice(1) }) : `${pn.name} / ${no} ${row.desc || ''}`.trim();
       const key = `c:${pn.name}:${no}`;
       let Pc = 0, Pd = 0;
@@ -325,6 +327,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       const Iz = +res.feedAmp?.IzC > 0 ? +res.feedAmp.IzC : null;
       const t = tempFor(pn, { cable: f.cable, method: f.method || pn.method }, Imax, Iz);
       if (t.assumed) assumedTheta++;
+      if ((res.rows || []).length && !(num(f.L, -1) >= 0)) lost.push(pn.name);
       const cab = cableLoss({ currents: [...IL, IN], S: +f.S || 0, L: +f.L || 0, mat: f.mat || 'Cu', theta: t.theta, nPar });
       if (cab.P > 0) {
         push({ key: `f:${pn.name}`, panel: pn.name, kind: 'feeder', label: tOut('{panel} besleme kablosu {cable} {L} m (kaynaktan)', { panel: pn.name, cable: `${nPar > 1 ? nPar + '×' : ''}${f.cable || ''}`, L: f.L }), I: Imax, S: +f.S, L: +f.L, nPar, theta: t.theta, thetaAssumed: t.assumed, R: cab.Rph, P: cab.P });
@@ -347,6 +350,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
     pTot.pct = pTot.Pload > 0 ? (pTot.total / pTot.Pload) * 100 : null;
     panels.push(pTot);
   }
+  if (lost.length) warnings.push(t('Akımı ya da boyu bilinmeyen hatların kaybı hesaba katılmadı: {list}', { list: lost.join(', ') }));
   if (assumedTheta) warnings.push(t('{n} iletkende Iz′ bilinmediği için işletme sıcaklığı θmax alındı (güvenli taraf)', { n: assumedTheta }));
 
   // ---- trafo ----

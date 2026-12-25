@@ -264,7 +264,9 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   const B = scBus?.get(busId) || null;
   const scIk = (q) => (B && pos(B[q]) ? +B[q] : null);
   const IkmaxStart = Math.max(scIk('Ik3max') ?? 0, scIk('Ik1max') ?? 0, scIk('Ik2max') ?? 0) || pos(res.Ik) || pos(panelIk(pn, res.Ze)) || null;
-  const Ik1minBus = scIk('Ik1min') ?? (pos(res.Ze) ? (CMIN * U0) / res.Ze : null);
+  const IkZe = pos(res.Ze) ? (CMIN * U0) / res.Ze : null;
+  // PkrT girilmemişse kısa devre hesabı RT = 0 alır ve en küçük akımı büyük verir: panonun üst sınır Ze'si de sayılır
+  const Ik1minBus = res.zeBound && scIk('Ik1min') != null && IkZe != null ? Math.min(scIk('Ik1min'), IkZe) : scIk('Ik1min') ?? IkZe;
   const ikFrom = B ? t('kısa devre hesabı (işletme modları zarfı)') : pos(res.Ze) ? t('pano Ze') : 'yok';
   const Zb = Ik1minBus ? (CMIN * U0) / Ik1minBus : null;
   // kesme süresi

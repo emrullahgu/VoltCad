@@ -18,6 +18,9 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - Elle girilen ana şalter devre akımından küçükse hata (`PNL.MAIN`), en büyük çıkış korumasından küçükse uyarı (`PNL.MAINCB`) verilir. İkinci durumda öneri değişmez: o devre tam yüklenince önce ana şalter açabilir.
 - Besleme kablosunun akım taşıma denetimi (In ≤ Iz′) önerilen ya da girilen ana şalter değeriyle yapılır.
 - Açma eğrisi seçilmemişse ana şalter ve besleme koruması pencerede, hesapta ve raporda **C**, son devre **B** alınır.
+- K ve Z eğrilerinin ani açma katları IEC 60898-1'de tanımlı değildir; seçicilik ve kalkış için tipik K 8–14·In, Z 2–3·In kullanılır (zaman–akım penceresiyle aynı).
+- Trafo yük kaybı PkrT girilmemişse kök panonun Ze değeri |Zkaynak| + |Zbesleme| toplamıdır (üst sınır); PkrT girilince karmaşık toplam kullanılır.
+- Boyu girilmemiş devre ve besleme hatları metraj, maliyet ve kayıp sonuçlarında adıyla yazılır; miktarları 0 sayılmış gibi geçilmez.
 - Pano gerilimi boşsa talep akımı, ana şalter ve gerilim düşümü hesaplanmaz; "denetlenemedi" yazılır.
 
 ## Boş alanlar ve pencere yenileme

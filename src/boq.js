@@ -1,5 +1,6 @@
 // Metraj / keşif özeti: pano projesinden kablolar ve koruma elemanları + çizimdeki sembol adetleri
-import { computeProject, rcdOf, mainRcdLabel } from './panel.js';
+import { computeProject, rcdOf, mainRcdLabel, isSpare } from './panel.js';
+import { given } from './verdict.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { insertCount } from './count.js';
 import { effectiveBlockName } from './dxf/effname.js';
@@ -32,6 +33,12 @@ function perCable(c) {
 /** 125 A üstü IEC 60898-1 kapsamı dışıdır: kompakt şalter */
 export const isMccbSize = (In) => +In > 125;
 const normCable = (s) => String(s || '').trim().replace(/\s+/g, ' ').replace(/[xX×]/g, 'x').replace(/(\d)\.(\d)/g, '$1,$2') || '(tanımsız)';
+
+/** Boyu girilmediği için metraja 0 m giren hatlar (devreler ve besleme hatları; yazılmış 0 m besleme bilinen değerdir) */
+export const noLengthLines = (list) => list.flatMap((pn) => [
+  ...(lineName(pn.feeder) && !(given(pn.feeder.L) && +pn.feeder.L >= 0) ? [tOut('{no} beslemesi', { no: pn.name })] : []),
+  ...(pn.circuits || []).filter((c) => !(+c.L > 0) && !isSpare(c)).map((c) => `${pn.name}/${c.no}`),
+]);
 
 /**
  * @param {object[]} list pano listesi
@@ -84,11 +91,10 @@ export function projectBoq(list, doc = null, src = null) {
     }
     for (const [k, v] of [...sym].sort(sortTr)) rows.push({ grp: tOut('Semboller / bloklar'), item: k, qty: v, unit: tOut('adet') });
   }
-  const diff = [], noLen = [];
+  const diff = [], noLen = noLengthLines(list);
   for (const pn of list) {
     for (const c of pn.circuits) {
       if (!c.busway && cableConflicts(c).length) diff.push(`${pn.name}/${c.no}`);
-      if (+c.P > 0 && !(+c.L > 0)) noLen.push(`${pn.name}/${c.no}`);
     }
     if (pn.feeder && !pn.feeder.busway && cableConflicts(pn.feeder).length) diff.push(tOut('{no} beslemesi', { no: pn.name }));
   }
