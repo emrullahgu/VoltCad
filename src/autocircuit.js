@@ -10,7 +10,7 @@
 import { insXY, ocsMatrix, ocsApply } from './ocs.js';
 import {
   isLoadSymbol, typeKey, getAttr, setAttr, tagPanel, ensureAttdefs, collectCircuits, nestedCircuits, routePoints, polyLength, circuitKey,
-  circuitOfRoute, newCircuitDefaults, symbolInfo, THREE_PHASE_KEYS, routeLengths, parsePowerW, powerText, LINYE_LAYER, LOAD_CATS,
+  circuitOfRoute, routeLabels, labelKey, newCircuitDefaults, symbolInfo, THREE_PHASE_KEYS, routeLengths, parsePowerW, powerText, LINYE_LAYER, LOAD_CATS,
 } from './electrical.js';
 import { computeProject, cableName, rowIssues } from './panel.js';
 import { panelTopology } from './netgraph.js';
@@ -172,12 +172,13 @@ export function suggestStartNo(doc, pn, pano) {
 export function routeIndex(doc) {
   const m = new Map();
   const get = (k) => { let r = m.get(k); if (!r) m.set(k, (r = { routes: [], labels: [] })); return r; };
+  const labels = routeLabels(doc);
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
     if (!e) continue;
-    if (e.type === 'LWPOLYLINE') { const k = circuitOfRoute(doc, e); if (k) get(k).routes.push(id); }
+    if (e.type === 'LWPOLYLINE') { const k = circuitOfRoute(doc, e, labels); if (k) get(k).routes.push(id); }
     else if (e._circuitLabel) get(e._circuitLabel).labels.push(id);
-    else if (e.type === 'TEXT' && e.layer === LINYE_LAYER) { const k = String(e.text || '').split(/\s/)[0]; if (/^\S+\/\S+$/.test(k)) get(k).labels.push(id); }
+    else if (e.type === 'TEXT' && e.layer === LINYE_LAYER) { const k = labelKey(e.text); if (k) get(k).labels.push(id); }
   }
   return m;
 }

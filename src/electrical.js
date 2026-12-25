@@ -202,38 +202,56 @@ export function routePoints(start, pts, ortho = true) {
 }
 export const polyLength = (pts) => { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; };
 
-/** Çizimdeki linye güzergâh uzunlukları (çizim birimi): 'PANO/DEVRE' → uzunluk */
+/**
+ * Etiket yazısındaki 'PANO/DEVRE' anahtarı ya da null. Etiketi yazan kod (autocircuit.js routeEntities) kablo adını iki
+ * boşlukla ayırır; pano adında boşluk olabilir ("Zemin Kat/3  NYM 3x2,5").
+ */
+export function labelKey(text) {
+  const s = String(text ?? '').trim(), head = s.split(/\s{2,}/)[0];
+  if (head !== s && /\/\S+$/.test(head) && !head.startsWith('/')) return head;
+  return (/^(\S+\/\S+)/.exec(s) || /^(\S.*?\/\S+)$/.exec(s))?.[1] ?? null;
+}
+/** Devre etiketleri: çok güzergâhlı taramada bir kez toplanır, circuitOfRoute'a verilir (yoksa her güzergâh bütün çizimi tarar) */
+export function routeLabels(doc) {
+  const out = [];
+  for (const id of doc.order) {
+    const e = doc.items.get(id)?.e;
+    if (e?.type !== 'TEXT' || e.layer !== LINYE_LAYER) continue;
+    const key = labelKey(e.text), p = e.halign || e.valign ? e.endPoint : e.startPoint;
+    if (!key || !p) continue;
+    const [x, y] = ocsApply(ocsMatrix(e), [p.x, p.y]);
+    out.push({ key, x, y, h: e.textHeight || 1 });
+  }
+  return out;
+}
+
 /**
  * DWG/DXF'ten okunan çizimde _circuit bilgisi yoktur: E-LINYE katmanındaki polyline, üzerindeki
  * 'PANO/DEVRE' etiket yazısıyla (yazı yüksekliğinin 1,5 katı mesafe içinde) yeniden ilişkilendirilir.
  */
-export function circuitOfRoute(doc, e) {
+export function circuitOfRoute(doc, e, labels = null) {
   if (e._circuit) return e._circuit;
   if (e.layer !== LINYE_LAYER) return null;
   const M = ocsMatrix(e), v = M ? (e.vertices || []).map((q) => { const [x, y] = ocsApply(M, [q.x, q.y]); return { x, y }; }) : e.vertices || [];
   let best = null, bd = Infinity;
-  for (const id of doc.order) {
-    const t = doc.items.get(id)?.e;
-    if (!t || t.type !== 'TEXT' || t.layer !== LINYE_LAYER) continue;
-    const m = /^(\S+\/\S+)/.exec(t.text || '');
-    if (!m) continue;
-    const p0 = t.halign || t.valign ? t.endPoint : t.startPoint, q0 = ocsApply(ocsMatrix(t), [p0.x, p0.y]), p = { x: q0[0], y: q0[1] };
+  for (const p of labels || routeLabels(doc)) {
     for (let i = 1; i < v.length; i++) {
       const ax = v[i - 1].x, ay = v[i - 1].y, dx = v[i].x - ax, dy = v[i].y - ay, L = dx * dx + dy * dy;
       const u = L ? Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.y - ay) * dy) / L)) : 0;
       const d = Math.hypot(ax + dx * u - p.x, ay + dy * u - p.y);
-      if (d < bd) { bd = d; best = { key: m[1], h: t.textHeight || 1 }; }
+      if (d < bd) { bd = d; best = p; }
     }
   }
   return best && bd <= best.h * 1.5 ? best.key : null;
 }
 
+/** Çizimdeki linye güzergâh uzunlukları (çizim birimi): 'PANO/DEVRE' → uzunluk */
 export function routeLengths(doc) {
-  const m = new Map();
+  const m = new Map(), labels = routeLabels(doc);
   for (const id of doc.order) {
     const e = doc.items.get(id)?.e;
     if (!e || e.type !== 'LWPOLYLINE') continue;
-    const key = circuitOfRoute(doc, e);
+    const key = circuitOfRoute(doc, e, labels);
     if (!key) continue;
     m.set(key, (m.get(key) || 0) + polyLen(e)); // yay parçaları (bulge) gerçek uzunluğuyla
   }

@@ -402,7 +402,7 @@ export function restoreFromDxf(db, doc) {
     if (typeof lbl === 'string') {
       // başka CAD'de yazı değiştirildiyse eski ilişki uygulanmaz (etiket devre anahtarıyla başlamalı)
       const t = typeof e.text === 'string' ? e.text : null;
-      if (t == null || t.split(/\s/)[0] === lbl) { e._circuitLabel = lbl; rep.fields++; }
+      if (t == null || t === lbl || (t.startsWith(lbl) && /\s/.test(t[lbl.length]))) { e._circuitLabel = lbl; rep.fields++; }
     }
     const state = d.get('_state'), block = d.get('block');
     if (typeof state !== 'string') continue;

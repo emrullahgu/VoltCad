@@ -17,7 +17,7 @@
 //    (açık anahtar kenarı keser; BSD-3-Clause, © pandapower geliştiricileri) — kaynaktan açık şalterleri geçmeden
 //    erişilemeyen her düğüm enerjisizdir; `elements_on_path` karşılığı upstreamPath.
 import { insXY, ocsMatrix, ocsApply } from './ocs.js';
-import { symbolInfo, isLoadSymbol, getAttr, typeKey, parsePowerW, circuitKey, LINYE_LAYER } from './electrical.js';
+import { symbolInfo, isLoadSymbol, getAttr, typeKey, parsePowerW, circuitKey, labelKey, LINYE_LAYER } from './electrical.js';
 import { validUid } from './uid.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
@@ -257,8 +257,8 @@ export function buildNetGraph(doc, project = null, opt = {}) {
   for (const it of ents) {
     const e = it.e, r = { id: it.id, idx: it.idx, sheet: it.sheet, uid: e.uid };
     if (e.type === 'TEXT' && e.layer === LINYE_LAYER) {
-      const m = /^(\S+\/\S+)/.exec(e.text || ''); const p = e.halign || e.valign ? e.endPoint : e.startPoint;
-      if (m && p) { const [px, py] = ocsApply(ocsMatrix(e), [p.x, p.y]); let a = labels.get(it.sheet); if (!a) labels.set(it.sheet, (a = [])); a.push({ key: m[1], x: px, y: py, h: +e.textHeight || 1 }); }
+      const key = labelKey(e.text), p = e.halign || e.valign ? e.endPoint : e.startPoint;
+      if (key && p) { const [px, py] = ocsApply(ocsMatrix(e), [p.x, p.y]); let a = labels.get(it.sheet); if (!a) labels.set(it.sheet, (a = [])); a.push({ key, x: px, y: py, h: +e.textHeight || 1 }); }
       continue;
     }
     if (isRoute(e)) { const pts = routePts(e); if (pts && pts.length >= 2) { routes.push({ e, ref: r, pts, tag: e._circuit || null }); for (const p of pts) grow(p[0], p[1]); } continue; }
