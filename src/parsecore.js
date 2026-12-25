@@ -136,6 +136,10 @@ export function parseErrorInfo(err) {
   return { fresh: false, text: s };
 }
 
+/** DWG'de pencerenin açık / kapalı durumu yalnız 90 bayrağındadır (0x20000). LibreDWG'nin verdiği 68 yalnız ilk paftada 1'dir: öteki paftaların pencereleri kapalı sanılıp boş çiziliyordu */
+function dwgViewportState(db) {
+  for (const list of [db.entities, ...(db.tables?.BLOCK_RECORD?.entries || []).map((b) => b.entities)]) for (const e of list || []) if (e?.type === 'VIEWPORT') e.status = (e.statusBitFlags | 0) & 0x20000 ? 0 : 1;
+}
 /** Alt kayıtlar, uzay kapları ve ayrıca sayılan türler (proxy: unreadProxies) */
 const PART_ENT = /^(BLOCK|ENDBLK|SEQEND|ATTRIB|VERTEX.*|VIEWPORT|ACAD_PROXY_ENTITY|OLEFRAME|REPEAT|ENDREP|JUMP|)$/;
 /** DWG'deki varlıklardan çizime ulaşmayanlar: {TÜR: adet} */
@@ -240,6 +244,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   if (isDxf) applyDxfPlotProps(db, buffer, tinfo.label); // Ü4.6: libredwg DXF girişinde çizdirme bayrağı ve alfa baytı güvenilmez
   if (text) { try { readDxfEdgeWeights(text, db); } catch { /* ağırlıklar okunamadı */ } }
   normalizeLibredwg(db); // LWPOLYLINE kapalı bayrağı: DWG 512 -> DXF 1
+  if (!isDxf) dwgViewportState(db);
   // DXF: ham metinden (libredwg-web LAYOUT'un çizdirme alanlarını ve tablo XDATA'sını vermez). DWG: 70/280/281 karşılıkları yalnız R2007+
   let tprops = null;
   if (text) { try { tprops = scanDxfTableProps(text); } catch { tprops = null; } }

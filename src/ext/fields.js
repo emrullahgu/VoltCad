@@ -10,10 +10,10 @@
 // Yazıya alan kodu doğrudan da yazılabilir (TEXT, MTEXT, öznitelik): "Tarih: %<TARIH>%" girildiğinde alana dönüşür.
 import { eachChange } from '../undomem.js';
 import { textFromStyle } from '../text/curstyle.js';
-import { registerCommand, registerAction, registerTool, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerInit, registerPlotHook, registerSavePathHook, getHost, extData, registerDocState } from '../ext-api.js';
+import { registerCommand, registerAction, registerTool, registerMenuItem, registerDxfWriter, registerDxfFinalizer, registerLoadHook, registerInit, registerPlotHook, registerSavePathHook, registerTxHook, getHost, extData, registerDocState } from '../ext-api.js';
 import {
   fieldEnv, updateAllFields, restoreFieldsFromDxf, fieldDxfWriter, fieldDxfFinalizer, holdersOf, hasFields, syncHolder, applyTemplate,
-  evaluateTemplate, contextFor, spaceOfDoc, fieldResolver, takenFids, makeFid, isFieldTemplate, splitFields, buildFieldCode, numberFormatString,
+  evaluateTemplate, contextFor, spaceOfDoc, fieldResolver, followCopiedTargets, takenFids, makeFid, isFieldTemplate, splitFields, buildFieldCode, numberFormatString,
   propsForEntity, holderText, usesFileFields, FIELD_CATALOG, DATE_FORMATS, FILE_FORMATS, CASE_FORMATS, OBJECT_PROPS, EVAL_BITS, DEFAULT_FIELDEVAL, hasAcadForm, fieldKind, BAD,
 } from '../fields.js';
 import { tess, I, textWidth } from '../geometry.js';
@@ -184,6 +184,8 @@ function currentContext(doc, event = 'manual') {
   const H = getHost(), md = H.modelDoc;
   return contextFor(md, spaceOfDoc(md, doc), fieldEnv.base(), { event, resolve: fieldResolver(md) });
 }
+
+registerTxHook({ before: (doc, changes) => followCopiedTargets(doc._model || doc, changes) }); // oda + alan etiketi birlikte kopyalanınca
 
 /** Nesneye kalıcı alan kimliği verir (geri al/yinele kayıtlarına da işlenir: geri alınan değişiklik kimliği silmesin) */
 function ensureFid(doc, id) {

@@ -1,0 +1,5 @@
+{
+  "Ek açıklama ölçekleri yazılmaz, nesneler şimdiki boyuyla kalır: {n} nesne": "Масштабы аннотаций не записываются, объекты сохраняют текущий размер; объектов: {n}",
+  "Tablolar çizgi ve yazıdan oluşan bloğa dönüşür, formülleri yazılmaz: {n}": "Таблицы превращаются в блоки из линий и текста, формулы не записываются: {n}",
+  "Alanlar düz yazıya dönüşür, artık güncellenmez: {n} nesne": "Поля превращаются в обычный текст и больше не обновляются; объектов: {n}"
+}
