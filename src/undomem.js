@@ -7,6 +7,7 @@
 // girmez). Toplam bütçeyi aşınca EN ESKİ adımlar atılır; en yeni adım her zaman tutulur (tek başına bütçeden büyük
 // olsa bile). Geri alma / yinele anlamı değişmez: adımlar aynı nesnelerdir, yalnız sayılarına sınır kalkar.
 import { t, tn } from './i18n.js';
+import { carryErased } from './oops.js';
 
 export const MB = 1024 * 1024;
 export const UNDOMEM_DEFAULT_MB = 256;
@@ -221,7 +222,7 @@ export function combineOps(doc, ops, label = null) {
   const names = [];
   for (const o of list) if (o.label && !names.includes(o.label)) names.push(o.label);
   const lbl = label || `Grup: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` (+${names.length - 3})` : ''}`;
-  return {
+  return carryErased(list, {
     label: lbl, changes: [], ops: list,
     hooks: {
       bytes,
@@ -229,7 +230,7 @@ export function combineOps(doc, ops, label = null) {
       undo: () => { for (let i = list.length - 1; i >= 0; i--) { const o = list[i]; doc._applyChanges([...o.changes].reverse(), 'before'); o.hooks?.undo?.(); } },
       redo: () => { for (const o of list) { doc._applyChanges(o.changes, 'after'); o.hooks?.redo?.(); } },
     },
-  };
+  });
 }
 
 /**
@@ -282,7 +283,7 @@ export function mergeSince(doc, stack, top) {
   if (ops.slice(0, -1).some((o) => o[MARK])) return null;
   const names = [...new Set(ops.map((o) => o.label).filter(Boolean))];
   const label = names.length > 3 ? `${names.slice(0, 3).join(', ')} …` : names.join(', ');
-  const op = ops.some((o) => o.hooks) ? combineOps(doc, ops, label) : { label, changes: ops.flatMap((o) => o.changes), hooks: null };
+  const op = ops.some((o) => o.hooks) ? combineOps(doc, ops, label) : carryErased(ops, { label, changes: ops.flatMap((o) => o.changes), hooks: null });
   if (ops.at(-1)[MARK]) op[MARK] = true;
   // toplam önbelleği yerinde güncellenir: çok parçalı komutlardan oluşan uzun betikte yığın her komutta baştan toplanmasın
   const c = totals.get(doc), n = st.length, valid = c && c.stack === st && c.len === n && c.top === st[n - 1];

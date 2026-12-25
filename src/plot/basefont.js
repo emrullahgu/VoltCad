@@ -1,6 +1,6 @@
 // PDF temel yazı tipleri (F1 düz, F3 kalın, F2 simge): Helvetica / Symbol görüntüleyicinin yedeğine bırakılmaz, kullanılan karakterler
 // Liberation Sans alt kümesi olarak gömülür (bazı görüntüleyicilerin yedeğinde "İ" yok). İçerik akışının kodlaması değişmez: cp1254 baytları
-// ve Symbol kodları. Liberation Sans 1.07.4, genişlikleri Helvetica ile aynı; lisans GPLv2 + belgeye gömme istisnası (public/legal/LICENSE_LIBERATION.txt).
+// ve Symbol kodları. Liberation Sans 2.1.5, genişlikleri Helvetica ile aynı; lisans SIL OFL 1.1, belgeye gömülebilir (public/legal/LICENSE_LIBERATION.txt).
 import { parseTTF, EmbeddedFont } from '../ttf.js';
 import { canvasFonts } from './canvasfont.js';
 
@@ -13,9 +13,11 @@ async function bytesOf(url) {
   return new Uint8Array(await r.arrayBuffer());
 }
 let loading = null;
+/** Liberation 2'de U+2011 (bölünmez tire) yoktur: tire glifi basılır, kopyalanan metin U+2011 kalır */
+const parse = (b) => { const f = parseTTF(b); if (!f.gid(0x2011)) f.cmap.set(0x2011, f.gid(0x2010) || f.gid('-')); return f; };
 /** {regular, bold} ya da null (dosya okunamadı: çıktı eskisi gibi gömülmemiş Helvetica ile yazılır, sonraki çıktıda yeniden denenir) */
 export function baseFonts() {
-  loading ||= Promise.all([bytesOf(URLS.regular), bytesOf(URLS.bold)]).then(([a, b]) => ({ regular: parseTTF(a), bold: parseTTF(b) }))
+  loading ||= Promise.all([bytesOf(URLS.regular), bytesOf(URLS.bold)]).then(([a, b]) => ({ regular: parse(a), bold: parse(b) }))
     .catch((err) => { console.warn('PDF temel yazı tipi okunamadı', err); loading = null; return null; });
   return loading;
 }
@@ -52,8 +54,7 @@ export async function baseFontParts(pages, enc, deflate) {
   for (const [res, font, map] of [['F1', lib.regular, latin], ['F2', lib.regular, sym], ['F3', lib.bold, latin]]) {
     const codes = [...merge(pages, res, map.keys())].filter((c) => map.has(c)).sort((a, b) => a - b);
     if (!codes.length) continue;
-    // Liberation'da ϕ yoktur: φ glifi basılır, kopyalanan metin ϕ kalır
-    const glyph = (c) => (font.gid(map.get(c)) ? map.get(c) : map.get(c) === 'ϕ' ? 'φ' : '?');
+    const glyph = (c) => (font.gid(map.get(c)) ? map.get(c) : '?');
     const E = new EmbeddedFont(font, res);
     E.encode(codes.map(glyph).join(''));
     const p = await E.pdfParts(deflate), k = 1000 / font.unitsPerEm, first = codes[0], last = codes.at(-1), has = new Set(codes);

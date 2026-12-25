@@ -174,7 +174,7 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
       const s = e.clipboardData?.getData('text/plain') || '', txt = M.parseGrid(s, '\t'), X = range(), own = clip && s && clip.s.replace(/\r/g, '') === s.replace(/\r/g, '') ? clip : null, grid = own ? own.cells.map((q, i) => q.map((_, j) => txt[i]?.[j] ?? '')) : txt; // kendi kopyamızda sondaki boş satırlar da yapışır
       if (!grid.length) return;
       let res = null;
-      if (grid.length === 1 && grid[0].length === 1) act((z) => { if (own) M.pasteCells(z, X, own); else M.eachCell(z, X, (r, c) => M.setText(z, r, c, grid[0][0])); });
+      if (grid.length === 1 && grid[0].length === 1) act((z) => { each(z, X, (Q) => { if (own) M.pasteCells(z, Q, own); else M.eachCell(z, Q, (r, c) => M.setText(z, r, c, grid[0][0])); }); });
       else act((z) => { res = M.pasteGrid(z, X.r1, X.c1, grid); if (own) M.pasteCells(z, res, own); });
       if (res) { axis = null; A = { r: res.r1, c: res.c1 }; B = { r: res.r2, c: res.c2 }; render(); say(tn('{n} satır yapıştırıldı', grid.length) + (res.skipped ? ' · ' + tn('{n} değer yazılamadı (birleşik ya da kilitli hücre, tablo sınırı)', res.skipped) : ''), !!res.skipped); }
       focus();

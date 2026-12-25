@@ -59,9 +59,9 @@ export function thirdPartyNotices(root, cfg = {}) {
     rule,
     ...pkgs.map((p) => `${p.name} ${p.version} — ${p.license}\n  ${p.url}`),
     ...vendored(root),
-    'Liberation Sans 1.07.4 — GPL-2.0 with the font embedding exception\n  https://github.com/liberationfonts',
+    'Liberation Sans 2.1.5 — OFL-1.1\n  https://github.com/liberationfonts',
     '',
     ...pkgs.flatMap((p) => [rule, `${p.name} ${p.version} — ${p.license}`, rule, p.text || (/^GPL-3/.test(p.license) ? 'License text: see LICENSE.txt (GPL-3.0).' : `License: ${p.license}. ${p.url}`), '']),
-    rule, 'Liberation Sans 1.07.4', rule, fs.readFileSync(path.join(root, 'public/legal/LICENSE_LIBERATION.txt'), 'utf8').trim(),
+    rule, 'Liberation Sans 2.1.5', rule, fs.readFileSync(path.join(root, 'public/legal/LICENSE_LIBERATION.txt'), 'utf8').trim(),
   ].join('\n');
 }

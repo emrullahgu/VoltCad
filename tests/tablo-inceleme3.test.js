@@ -44,6 +44,18 @@ test('sütun başlığından seçim: birleşik başlık bütün tabloyu seçtirm
   assert.deepEqual([cellAt(T, 0, 0).ms, cellAt(T, 3, 0).ms, cellPlain(cellAt(T, 3, 0))], [[1, 3], [1, 3], 'ARA']);
 });
 
+test('sütun seçiliyken tek hücre yapıştırma: sütunu aşan birleşik satırın metni kalır', async () => {
+  const { doc, H } = env(), T0 = newTable({ rows: 6, cols: 3 }); setText(T0, 0, 0, 'BAŞLIK'); setText(T0, 3, 0, 'ARA'); setText(T0, 1, 1, 'Y'); mergeCells(T0, { r1: 3, c1: 0, r2: 3, c2: 2 });
+  const id = add(doc, T0), p = editTable(H, id, [1, -14]), sink = () => dlg.querySelector('.sink'); await tick();
+  const paste = (s) => sink().fire('paste', { clipboardData: { getData: () => s } });
+  head('A'); paste('X');
+  td(1, 1).fire('pointerdown', { button: 0 }); assert.equal(ref(), 'B2'); let s = ''; sink().fire('copy', { clipboardData: { setData: (_, v) => { s = v; } } }); assert.equal(s, 'Y');
+  head('C'); paste(s);
+  btn('Tamam').click(); assert.equal(await p, true);
+  const T = doc.items.get(id).e._tbl;
+  assert.deepEqual(T.cells.map((r, i) => [0, 1, 2].map((c) => cellPlain(cellAt(T, i, c)))), [['BAŞLIK', '', ''], ['X', 'Y', 'Y'], ['X', '', 'Y'], ['ARA', '', ''], ['X', '', 'Y'], ['X', '', 'Y']]);
+});
+
 test('başlıktan seçim parçaları: aşan birleşim dışarıda, içerideki kalır', () => {
   const T = newTable({ rows: 5, cols: 3, nt: 1, nh: 1 }); mergeCells(T, { r1: 1, c1: 0, r2: 1, c2: 2 }); mergeCells(T, { r1: 3, c1: 1, r2: 4, c2: 1 });
   assert.deepEqual(lineParts(T, { r1: 0, r2: 4, c1: 1, c2: 1 }, 'c'), [{ r1: 0, r2: 0, c1: 1, c2: 1 }, { r1: 2, r2: 4, c1: 1, c2: 1 }]);

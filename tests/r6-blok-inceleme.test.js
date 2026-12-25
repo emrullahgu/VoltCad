@@ -7,7 +7,7 @@ installDom();
 const every = globalThis.setInterval;
 globalThis.setInterval = (...x) => { const id = every(...x); id.unref?.(); return id; };
 const { CadDocument } = await import('../src/document.js');
-for (const m of ['dimstyle', 'actrec', 'xref', 'vcad2', 'blockcmds', 'attdefcli', 'xrefdlg']) await import(`../src/ext/${m}.js`);
+for (const m of ['dimstyle', 'actrec', 'xref', 'vcad2', 'blockcmds', 'attdefcli', 'xrefdlg', 'editcmds']) await import(`../src/ext/${m}.js`);
 const { renameMany } = await import('../src/ext/blockcmds.js');
 const { _startBedit, _bsave, _discardBedit, beditSession, refsetMembers } = await import('../src/ext/blocks.js');
 const { purgePreview } = await import('../src/block/purge.js');
@@ -119,6 +119,7 @@ test('-WBLOCK: blok, nesneler (çizimden kalkar, geri alınır); kayıttan vazge
   r = rig([], [line(5, 5, 6, 6), line(0, 0, 1, 1)]);
   r.go('-WBLOCK', 'x', '', [5, 5], 'ALL', ''); await tick(); assert.equal(r.files.length, 1); assert.equal(r.doc.items.size, 0);
   r.doc.undo(); assert.equal(r.doc.items.size, 2);
+  r.doc.redo(); r.go('OOPS'); assert.deepEqual(r.doc.order, r.ids, 'OOPS nesneleri eski sırasıyla geri getirir');
   r = rig([], [line(5, 5, 6, 6)]); (await import('../src/ext-api.js')).getHost().saveBlob = async () => null;
   r.go('-WBLOCK', 'x', '', [5, 5], 'ALL', ''); await tick(); assert.equal(r.doc.items.size, 1);
 });

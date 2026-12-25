@@ -15,6 +15,13 @@ export function noteErased(doc, op) {
   LAST.set(doc, gone.map((c) => ({ id: c.id, e: structuredClone(c.before), index: c.index, layers: new Map(layered(c.before).map((o) => [o.layer, doc.layers.get(o.layer)])) })));
 }
 
+/** Adımlar tek adımda birleşince (UNDO grubu, LISP, çok parçalı komut: undomem.js) silme kaydı birleşik adıma geçer: geri alınınca ilk silmeden önceki kayıt geçerli olur */
+export function carryErased(ops, op) {
+  const first = ops.find((o) => STEP.has(o));
+  if (first) STEP.set(op, { was: STEP.get(first).was });
+  return op;
+}
+
 /** run() nesneleri siler; gerçekten silinenler (kilitli katmandakiler kalır) anımsanır. Değişikliği dönmeyen işlemler (-BLOCK, betik) için */
 export function erasing(doc, ids, run) {
   const list = [...new Set(ids)].map((id) => ({ id, before: doc.items.get(id)?.e })).filter((x) => x.before), at = new Map(doc.order.map((id, i) => [id, i]));

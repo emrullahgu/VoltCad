@@ -116,6 +116,8 @@ test('OOPS: son SİL ve -BLOCK nesneleri, aradaki işlemler korunarak geri gelir
   c.go('OOPS'); assert.match(c.msg, /yok/); c.go('U'); assert.deepEqual(c.all().map((e) => e.type), ['CIRCLE']);
   c.go('-B', 'A1', '5,5', 'L', '', 'OOPS'); assert.equal(c.all('CIRCLE').length, 1); assert.ok(c.doc.blocks.has('A1'));
   const d = cizim(); await d.script('LINE 0,0 1,0 \nERASE L \nOOPS\n'); assert.equal(d.all('LINE').length, 1);
+  await d.script('CIRCLE 5,5 1\n-BLOCK A2 0,0 L \n'); assert.ok(d.doc.blocks.has('A2')); assert.equal(d.all('CIRCLE').length, 0);
+  await d.script('OOPS\n'); assert.equal(d.all('CIRCLE').length, 1, 'betikteki -BLOCK');
 });
 
 test('-MTEXT Tam satır aralığı DXF grup 73 = 2 yazılır', () => {

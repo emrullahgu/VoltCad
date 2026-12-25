@@ -294,7 +294,7 @@ export class CommandEngine {
   get vars() { return this.host.lisp?.sysvars || (this._vars ||= new Map()); }
   getVar(n) { if (SYSVARS.has(n)) return SYSVARS.get(n, this.varCtx()); if (this.vars.has(n)) return this.vars.get(n); const x = LISP_VARS[n]; return x?.get && this.host.lisp ? x.get(this.varCtx()) : x?.init; }
   setVar(n, v) { if (SYSVARS.has(n)) { try { SYSVARS.set(n, typeof v === 'bigint' ? Number(v) : v, { ctx: this.varCtx(), source: 'script' }); } catch { /* salt okunur */ } } else if (LISP_VARS[n]?.set && this.host.lisp) LISP_VARS[n].set(v, this.varCtx()); else this.vars.set(n, v); }
-  commitBlockPlan(plan, label) { commitBlocks(this.doc, label, [{ name: plan.name, before: plan.before, after: plan.def }], plan.changes); }
+  commitBlockPlan(plan, label) { erasing(this.doc, plan.changes.filter((c) => !c.after).map((c) => c.id), () => commitBlocks(this.doc, label, [{ name: plan.name, before: plan.before, after: plan.def }], plan.changes)); } // OOPS
 
   /**
    * Seçim istemi: etkileşimli istemle aynı seçenekler (src/selectobj.js) — W, C, BOX, F, WP, CP, G, ALL, L, P, A, R, U, SI…
