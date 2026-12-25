@@ -12,6 +12,7 @@
 // Renk: ACI sayısı (0 ByBlock, 256 ByLayer) ya da '#rrggbb'. Çizgi kalınlığı w: DXF 370 değeri (mm × 100; −1 ByLayer, −2 ByBlock, −3 varsayılan).
 import { evaluateFormula } from '../formula/deps.js';
 import { isErr } from '../formula/values.js';
+import { csvGuard, csvUnguard, csvGuardData, csvUnguardData } from '../csvout.js';
 import { mtextPlain, plainToMText } from '../text/mtext.js';
 
 export const MAX_ROWS = 5000, MAX_COLS = 256, MAX_CELLS = 50000;
@@ -501,7 +502,8 @@ export function parseGrid(text, delim = null) {
   if (cur || row.length) { row.push(cur); out.push(row); }
   while (out.length && out.at(-1).every((x) => !x.trim())) out.pop();
   const n = Math.max(0, ...out.map((r) => r.length));
-  return out.map((r) => [...r, ...new Array(n - r.length).fill('')]);
+  const un = d === '\t' ? csvUnguardData : csvUnguard; // koruma öneki (') tabloya yazılmaz
+  return out.map((r) => [...r.map(un), ...new Array(n - r.length).fill('')]);
 }
 /** Açılan tırnağın kapanıp ardından ayırıcı / satır sonu geliyor mu (6" boru gibi metin tırnaklı sayılmaz) */
 function closes(s, i, d) {
@@ -515,9 +517,11 @@ function guessDelim(s) {
 }
 /** Tablo → satırlar (görünen değerler; birleşik hücrenin örtülen alanı boş) */
 export function toGrid(T) { return holdMerges(T, () => T.rows.map((_, r) => T.cols.map((__, c) => (covered(T, r, c) ? '' : cellPlain(cellAt(T, r, c)))))); }
+/** Panoya kopyalanan hücre metni (TSV): tırnak ve dar formül koruması (parseGrid geri alır) */
+export const clipCell = (v) => { const s = csvGuardData(v); return /[\t\n"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 /** CSV (TABLEEXPORT): hücrelerin görünen değerleri */
 export function toCsv(T, delim = ';') {
-  const q = (s) => (s.includes(delim) || /["\r\n]/.test(s) || /^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  const q = (v) => { const s = csvGuard(v); return s.includes(delim) || /["\r\n]/.test(s) || /^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   return toGrid(T).map((r) => r.map(q).join(delim)).join('\r\n') + '\r\n';
 }
 /** Izgarayı (yapıştırma) hücrelere yazar; gerekirse satır / sütun ekler. Yazılan aralık döner. */

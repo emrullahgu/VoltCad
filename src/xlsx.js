@@ -11,7 +11,7 @@
 import { zipSync, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { readXlsx, unzipXlsx } from './catalog-import.js';
 import { t, tOut, isRtl, getOutLang } from './i18n.js';
-import { csvCell, csvSep, csvUnguard } from './csvout.js';
+import { csvCell, csvSep, csvUnguard, csvGuard, csvGuardData } from './csvout.js';
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -199,16 +199,14 @@ export function readWorkbook(bytes, o = {}) {
 
 const cellOut = (v, sep, dec, guard) => {
   if (v != null && typeof v === 'object' && 'v' in v) v = v.v;
-  if (guard) return csvCell(v, sep, dec);
-  const s = isNum(v) ? String(v).replace('.', dec) : String(v ?? '');
-  return s.includes(sep) || /["\r\n]|^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  return csvCell(v, sep, dec, guard);
 };
 /**
  * Satırlar → CSV metni. Ayırıcı ve ondalık çıktı dilinden (csvout.js); sep verilirse ';' ile virgül, ötekilerle nokta.
- * guard: formül koruması — yalnız makine okuyacak dosyalarda (SCADA) kapatılır. bom: UTF-8 BOM (Excel Türkçe karakterleri tanısın).
+ * guard: formül koruması; 'data' — başka programın okuyacağı değişim dosyasında (SCADA) dar kural (csvGuardData). bom: UTF-8 BOM (Excel Türkçe karakterleri tanısın).
  */
 export function toCsv(rows, { sep = csvSep(), dec = sep === ';' ? ',' : '.', bom = true, eol = '\r\n', guard = true } = {}) {
-  return (bom ? '﻿' : '') + (rows || []).map((r) => (r || []).map((v) => cellOut(v, sep, dec, guard)).join(sep)).join(eol);
+  return (bom ? '﻿' : '') + (rows || []).map((r) => (r || []).map((v) => cellOut(v, sep, dec, guard === 'data' ? csvGuardData : csvGuard)).join(sep)).join(eol);
 }
 
 /** CSV metni → satırlar (tırnaklı alanlar, kaçışlı tırnak, CRLF). sep verilmezse ilk satırdan ; , ya da sekme seçilir */
