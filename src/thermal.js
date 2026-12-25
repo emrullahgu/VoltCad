@@ -557,6 +557,7 @@ export function thermalAnalysis(pn, res, st, opts = {}) {
     const airT = busAirT(r, st.bus.pos);
     const Ichk = st.bus.check === 'load' ? losses.Imax : (losses.main || losses.Imax);
     bus = busbarCheck({ ...st.bus, I: Ichk, Ta: airT });
+    if (bus.ok && bus.pass && missingLoss(r)) bus.pass = null; // kayıp eksik: çevre havası (θa) ve yük akımı yalnız alt sınır — uygun denemez
     if (bus.ok) { bus.Iload = losses.Imax; bus.thetaLoad = thetaBar; bus.checkMode = st.bus.check === 'load' ? 'load' : 'In'; }
   }
   const warnings = r?.ok ? [...r.warnings] : [];
@@ -637,6 +638,8 @@ export function calcSteps(r) {
   return S;
 }
 
+/** Kayıp toplamı eksikse nedeni (belge dili), değilse '' */
+export const missingLoss = (r) => (r.missingRows ? tnOut('{n} ek kayıp satırında güç ya da adet girilmedi: kayıp yalnız alt sınır', r.missingRows) : r.missing ? tnOut('{n} devrenin akımı bilinmiyor: kayıp yalnız alt sınır', r.missing) : '');
 /** Sonuç özeti ve öneriler (metin) */
 export function advice(r) {
   if (!r?.ok) return [];
@@ -648,7 +651,7 @@ export function advice(r) {
     return out;
   }
   if (r.okDev == null) {
-    out.push(`${tOut('KONTROL EDİLEMEDİ')} — ${r.missingRows ? tnOut('{n} ek kayıp satırında güç ya da adet girilmedi: kayıp yalnız alt sınır', r.missingRows) : r.missing ? tnOut('{n} devrenin akımı bilinmiyor: kayıp yalnız alt sınır', r.missing) : r.P > 0 ? tOut('cihaz sıcaklık sınırı girilmedi') : tOut('güç kaybı 0 W (pano boş ya da kayıp verisi yok)')}`);
+    out.push(`${tOut('KONTROL EDİLEMEDİ')} — ${missingLoss(r) || (r.P > 0 ? tOut('cihaz sıcaklık sınırı girilmedi') : tOut('güç kaybı 0 W (pano boş ya da kayıp verisi yok)'))}`);
     return out;
   }
   out.push(tOut('Cihaz seviyesinde ({level}) iç hava {t} °C > {lim} °C — UYGUN DEĞİL', { level: lv, t: fmtN(r.Tdev, 1), lim: fmtN(r.Tlim, 1) }));
