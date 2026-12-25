@@ -360,7 +360,7 @@ export function computeProject(list, src = null) {
     // beslemenin kesiti ya da empedans girdisi geçersizse zincirden gelen Ik3 küçük kalabilir: kullanılmaz (boy eksikse Ik3 büyük çıkar, güvenli taraf)
     const ik3Auto = !(+pn.Ik3 > 0) && sc && ikChainOk(pn);
     const eff = { ...pn };
-    if (ze.derived) eff.Ze = ze.z; else if (ze.net != null) eff.Ze = ze.net;
+    if (ze.derived) eff.Ze = ze.z; else if (ze.net != null) { eff.Ze = ze.net; eff.ZeIk = ze.z; } // ZeIk: en büyük akım denetimleri (kesme kapasitesi, seçicilik) girilen küçük değerle
     const earth = sysOf(pn.name);
     eff.sys = earth.sys; eff.zeMetal = ze.metal;
     eff.supply = supplyOf(pn);
@@ -368,7 +368,7 @@ export function computeProject(list, src = null) {
     const res = computePanel(eff, virtual);
     res.rootFeed = !(pn.parent && byName.has(pn.parent)); // beslemesi üst panoda satır olarak denetlenmiyor
     res.Ze = ze.z; res.zeNet = ze.net; res.zeDerived = ze.derived; res.zeFrom = ze.from; res.zeBad = ze.bad; res.zeMetal = ze.metal; res.sys = earth.sys; res.sysAssumed = !!earth.assumed; res.sc = sc; res.supply = eff.supply;
-    res.Ik1min = ze.z > 0 ? (CMIN * (+pn.U1 || 230)) / ze.z : null; res.ik3Auto = !!ik3Auto; res.Ik3 = +eff.Ik3 || null;
+    res.Ik1min = ze.z > 0 ? (CMIN * (+pn.U1 || 230)) / (ze.net ?? ze.z) : null; res.ik3Auto = !!ik3Auto; res.Ik3 = +eff.Ik3 || null;
     busy.delete(pn.name);
     memo.set(pn.name, res);
     return res;
@@ -443,7 +443,7 @@ function selAt(up, dn, Ik, low) {
 }
 /** Her devre için ana şaltere göre seçicilik */
 function applySelectivity(pn, res) {
-  const Ze = pn.Ze === '' || pn.Ze == null ? null : +pn.Ze;
+  const Z = pn.ZeIk ?? pn.Ze, Ze = Z === '' || Z == null ? null : +Z;
   res.IkLow = panelIkLow(pn, Ze);
   if (!res.main) return;
   const up = mainDevice(pn, res.main);

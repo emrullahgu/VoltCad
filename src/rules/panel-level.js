@@ -100,14 +100,6 @@ export function loopRules(systems, t, cmin) {
   return out.join(' ');
 }
 
-/**
- * @param {object} pn pano
- * @param {object} res computeProject sonucu
- * @param {(v: number, d?: number) => string} nf sayı biçimi
- * @param {Function} t çeviri (arayüz: t, rapor: tOut)
- * @param {(c: object) => string} conflictText kablo uyuşmazlığı metni
- * @returns {{code: string, text: string}[]}
- */
 /** Panoya girilen Ze, ağdan hesaplanan değerden küçük (computeProject res.zeNet): otomatik kesmede büyük olan kullanıldı. BOYUTLANDIR ile aynı ileti; yoksa '' */
 export function zeMismatchText(pn, res, nf, t) {
   return res?.zeNet == null ? '' : t('{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı', { pano: pn.name, a: nf(res.zeNet), b: nf(res.Ze), c: nf(res.zeNet) });
@@ -118,6 +110,14 @@ export function iiAssumedText(pn, res, nf, t) {
   if (pn.mainKind === 'MCCB' && res?.main > 0 && !(+pn.mainIi > 0) && !(+pn.mainIix > 0)) L.push(`${t('Ana şalter')} (Ii = ${nf(10 * res.main, 0)} A)`);
   return L.length ? t('Kompakt şalterde Ii girilmedi, 10·In kabul edildi: {list}', { list: L.join(', ') }) : '';
 }
+/**
+ * @param {object} pn pano
+ * @param {object} res computeProject sonucu
+ * @param {(v: number, d?: number) => string} nf sayı biçimi
+ * @param {Function} t çeviri (arayüz: t, rapor: tOut)
+ * @param {(c: object) => string} conflictText kablo uyuşmazlığı metni
+ * @returns {{code: string, text: string}[]}
+ */
 export function panelLevelIssues(pn, res, nf, t, conflictText) {
   const out = [], f = pn.feeder || {};
   const Id = Math.max(res.It || 0, res.Imax || 0), Ineed = Math.max(Id, res.IbMax?.I || 0);

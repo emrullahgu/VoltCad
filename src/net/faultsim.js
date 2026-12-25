@@ -328,6 +328,7 @@ function panelZe(ctx, n, r) {
   const typedUp = (p, d = 0) => { const q = ctx.panelOf(p); return !!q && (ctx.resolver.panels.get(p)?.zeFrom === 'elle' || (d < 50 && !!q.parent && typedUp(q.parent, d + 1))); };
   if (!typedUp(name)) return null;
   const bus = ctx.sol.min.buses.get(`P:${name}`), V = CMIN * (pos(pn.U1) || 230), Ibus = pos(bus?.Ik1);
+  if (bus?.sys === 'IT') return null; // Ze ikinci arıza döngüsüdür, tek arızanın akımı ondan bulunmaz
   const Znet = Ibus ? V / Ibus : bus?.infinite ? 0 : null, In = pos(r.Ik1);
   if (Znet == null || !(In || (r.infinite && n.kind === 'bus'))) return null;
   const nf = (v) => v.toLocaleString(nloc(), { maximumFractionDigits: 4 }), Zb = Math.max(Znet, res.Ze);

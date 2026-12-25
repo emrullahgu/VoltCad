@@ -23,7 +23,7 @@ function wrap(run) {
 export const isolateText = (s) => (RTL.test(s) ? s.replace(LTR_RUN, wrap) : s);
 
 /** İpucu (title) metni: yön özniteliği alamaz, her satır kendi yalıtımını taşır */
-export const isolateTitle = (s) => String(s).split('\n').map((l) => (RTL.test(l) ? isolateText(l) : /[\p{L}\p{N}]/u.test(l) ? LRI + l + PDI : l)).join('\n');
+export const isolateTitle = (s) => String(s).split('\n').map((l) => (l.includes(LRI) ? l : RTL.test(l) ? isolateText(l) : /[\p{L}\p{N}]/u.test(l) ? LRI + l + PDI : l)).join('\n');
 
 /** Öğedeki metin düğümleri (yalnız sayfa sağdan solaysa) */
 export function isolateLtr(root, rtl = typeof document !== 'undefined' && document.documentElement?.dir === 'rtl') {
