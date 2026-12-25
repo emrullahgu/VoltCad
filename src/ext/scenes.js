@@ -29,6 +29,7 @@ import { linePath } from '../editor.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { ensureUid, validUid } from '../uid.js';
 import { t, tn, tOut, N_, numLocale, parseNum, getOutLang, fmtNumOut } from '../i18n.js';
+import { girilen, sayi } from '../karar.js';
 import { pctOut } from '../i18nout.js';
 
 const KEY = 'scenes';
@@ -623,7 +624,7 @@ function studyPanel(H, doc, st, study, rerender) {
       num.value = String(pct(kk)); range.value = String(pct(kk)); arc.textContent = String(fractionToArc(kk));
       touchDoc(doc); showResult();
     };
-    num = h('input', { type: 'number', min: '0', max: '100', step: '1', style: 'width:56px', value: String(pct(k)), oninput: (e) => set(e.target.value) });
+    num = h('input', { type: 'number', min: '0', max: '100', step: '1', style: 'width:56px', value: String(pct(k)), oninput: (e) => { if (sayi(e.target.value) != null) set(e.target.value); }, onchange: (e) => girilen(e.target, scene ? pct(levelOf(scene, g.id)) : 100, getHost().toast) });
     range = h('input', { type: 'range', min: '0', max: '100', step: '1', value: String(pct(k)), oninput: (e) => set(e.target.value) });
     const lineSel = h('select', { onchange: (e) => { if (e.target.value) st.dali.groupLine[g.id] = e.target.value; else delete st.dali.groupLine[g.id]; rerender(); } },
       h('option', { value: '', selected: !st.dali.groupLine[g.id] }, '—'),
@@ -702,7 +703,7 @@ function daliPanel(H, doc, st, rerender) {
         D.lines.push(normalizeLine({ id: `D${n}`, name: tOut('DALI hattı {n}', { n }), psuMA: 250, lenM: 0, mm2: 1.5 }, D.lines.length)); rerender();
       } }, t('+ DALI hattı')),
       h('label', {}, t(' Akım rezervi % ')),
-      h('input', { type: 'number', min: '0', max: '90', style: 'width:50px', value: String(D.reservePct), onchange: (e) => { D.reservePct = Math.max(0, Math.min(90, +e.target.value || 0)); rerender(); } }),
+      h('input', { type: 'number', min: '0', max: '90', style: 'width:50px', value: String(D.reservePct), onchange: (e) => { const v = girilen(e.target, D.reservePct, getHost().toast); if (v != null) { D.reservePct = Math.max(0, Math.min(90, v)); rerender(); } } }),
       h('button', { class: 'btn small', type: 'button', onclick: () => { ui.daliOut = daliCheck(doc); showFindings(ui.daliOut); } }, t('DALI denetle'))),
     outBox,
     h('div', { class: 'muted' }, t('Bulgular kural motorunda da ("dali" paketi) çalışır: KURALDENETIM / MESAJLAR.')));

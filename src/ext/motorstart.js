@@ -18,6 +18,7 @@ import { startMethodOf, setStartMethod } from '../net/vfdload.js'; // d3c/vfdloa
 import { runMotorStart, normalizeMsSettings, motorStartCsv, MS_METHODS, MS_DEFAULTS, MS_RULES, CODE_LETTERS, REFS } from '../net/motorstart.js';
 import { computeLoadFlow, cableLookup } from './loadflow.js';
 import { t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { girilen } from '../karar.js';
 import { toOut } from '../i18nout.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
@@ -199,7 +200,7 @@ export function render(el) {
   // ---- sıralı kalkış ----
   const seq = st.sequence;
   const stepRows = seq.steps.map((s, i) => h('tr', {},
-    td(h('input', { type: 'number', step: 'any', value: String(s.t), style: 'width:52px', onchange: (e) => { s.t = Math.max(0, +e.target.value || 0); rerender(); } })),
+    td(h('input', { type: 'number', step: 'any', value: String(s.t), style: 'width:52px', onchange: (e) => { const v = girilen(e.target, s.t, H.toast); if (v != null) { s.t = Math.max(0, v); rerender(); } } })),
     h('td', {}, ...rows.map(({ key }) => h('label', { class: 'chk', style: 'margin-right:6px' }, h('input', { type: 'checkbox', checked: s.motors.includes(key), onchange: (e) => { if (e.target.checked) s.motors.push(key); else s.motors.splice(s.motors.indexOf(key), 1); rerender(); } }), key))),
     h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: () => { seq.steps.splice(i, 1); rerender(); } }, t('Sil')))));
   const kids = [

@@ -28,6 +28,7 @@ import { sheetEntities } from '../netgraph.js';
 import { findBoundary } from '../boundary.js';
 import { calcInputChanged } from './findings.js';
 import { t, tc } from '../i18n.js';
+import { girilen } from '../karar.js';
 import { tData } from '../i18n-data.js';
 import SAMPLE_SUBSTANCES from '../../data/atex/ornek-maddeler.json' with { type: 'json' };
 import { todayIso, dateOut } from '../i18nout.js';
@@ -235,7 +236,7 @@ function sourceCard(s0, rebuild) {
   const zoneRows = sortedZones(s0).map((z) => {
     const idx = s0.zones.indexOf(z);
     const zSel = h('select', { 'data-ex': `${sid}-z${idx}`, onchange: (e) => ch((s) => { s.zones[idx].zone = e.target.value; }, true) }, ...ZONE_KEYS.map((k) => h('option', { value: k, selected: z.zone === k }, ZONES[k].label)));
-    const rIn = h('input', { type: 'number', step: 'any', min: 0, style: 'width:6em', 'data-ex': `${sid}-r${idx}`, value: z.r_m, onchange: (e) => ch((s) => { const v = num(e.target.value); s.zones[idx].r_m = v != null && v >= 0 ? v : 0; delete s.zones[idx].est; }, true) });
+    const rIn = h('input', { type: 'number', step: 'any', min: 0, style: 'width:6em', 'data-ex': `${sid}-r${idx}`, value: z.r_m, onchange: (e) => { const v = girilen(e.target, z.r_m, getHost().toast); if (v != null) ch((s) => { s.zones[idx].r_m = Math.max(0, v); delete s.zones[idx].est; }, true); } });
     const est = z.est ? h('label', { class: 'chk', title: z.est.method || '' }, h('input', { type: 'checkbox', 'data-ex': `${sid}-v${idx}`, checked: !!z.est.verified, onchange: (e) => ch((s) => { s.zones[idx].est.verified = e.target.checked; s.zones[idx].est.verifiedAt = e.target.checked ? todayIso() : null; }, true) }),
       z.est.verified ? t('tahmin doğrulandı') : h('span', { class: 'bad' }, t('tahmin — doğrulanmalı'))) : null;
     return h('div', { class: 'row', style: 'gap:6px;align-items:center;margin-top:2px' }, zSel, h('span', {}, t('yayılım r [m]')), rIn, est,
