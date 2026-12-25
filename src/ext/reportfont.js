@@ -4,7 +4,7 @@
 // Bilerek yazı tipi dağıtılmaz. Belge: docs/features/reports.md § Yazı tipleri
 import { registerInit, getHost } from '../ext-api.js';
 import { t } from '../i18n.js';
-import { setPdfFontProvider, setPdfTextRasterizer, setPdfMissingListener } from '../pdftext.js';
+import { setPdfFontProvider, setPdfTextRasterizer, setPdfMissingListener, isolateRuns } from '../pdftext.js';
 import { chooseFonts } from '../reportfonts.js';
 
 let lastFonts = []; // son seçilen yazı tipleri (yeniden okunmasın; bellekte en çok 4)
@@ -19,7 +19,8 @@ async function provide(needed, { lang }) {
 }
 
 /** Metni tuvalde çizer → {w, h, rgba, base} (px: piksel / em) */
-export function rasterizeText({ text, bold, color, rtl, px }) {
+export function rasterizeText({ text: raw, bold, color, rtl, px }) {
+  const text = rtl ? isolateRuns(raw) : raw; // Arapça satırda "400 V (3-ph)" bölünmesin
   const make = (w, h) => { if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h); const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const font = `${bold ? '700 ' : ''}${px}px Arial, "Liberation Sans", "Segoe UI", "Noto Sans", "Microsoft YaHei", "Yu Gothic", "Malgun Gothic", "Noto Sans CJK SC", sans-serif`;
   let ctx = make(1, 1).getContext('2d');
