@@ -37,6 +37,8 @@
     "many": "تعذّر فحص {n} بُعد: لا يحتوي المعيار على تعريف لنمط الأبعاد",
     "other": "تعذّر فحص {n} بُعد: لا يحتوي المعيار على تعريف لنمط الأبعاد"
   },
+  "Pano ve hesap verileri DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "لا تُكتب بيانات اللوحات والحسابات في ملف DXF / DWG؛ تُحفظ على هذا الحاسوب فقط وتعود عند فتح هذا الملف مجددًا. إذا كنت ستنقل الملف أو تشاركه، فاحفظ الرسم بصيغة ‎.vcad.",
+  "Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.": "نُقلت إلى الرسم الجديد بيانات اللوحات التي أُدخلت دون رسم مفتوح. للاحتفاظ بها احفظ الرسم بصيغة ‎.vcad.",
   "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "تعذّر حفظ مشروع اللوحات على هذا الجهاز (مساحة التخزين ممتلئة). احفظ الرسم بصيغة ‎.vcad حتى لا يضيع.",
   "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "اللوحة \"{name}\" غير موجودة في المشروع؛ تعذّرت كتابة القسم المطلوب لها",
   "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "تحتوي اللوحة على دوائر احتياطية فقط: لم تُفحص أي دائرة",

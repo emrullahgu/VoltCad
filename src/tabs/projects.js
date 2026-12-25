@@ -4,8 +4,11 @@
 // açılırsa ona kalıyordu. Sekmelerle birlikte her çizimin projesi yoluna (yol yoksa adına) göre bu cihazda tutulur.
 import { nameKey } from '../filename.js';
 import { pathKey } from './model.js';
+import { VD_DEFAULTS } from '../panel.js';
+import { isExtStart } from '../ext-api.js';
 
 export const PROJECTS_KEY = 'voltcad.panels.byfile';
+export const NO_KEY = '-';
 export const MAX_CHARS = 3e6; // bütün kayıtlar için üst sınır: aynı depodaki uygulama ayarlarına yer kalır
 const isDrawing = (n) => /\.(dwg|dxf)$/i.test(String(n || ''));
 
@@ -26,9 +29,10 @@ export function projectFor(store, keys) {
 /**
  * Projeyi saklar ve "voltcad.panels" kaydının sahibini yazar. blank: boş proje JSON'u — hiç kaydı olmayan çizim için yazılmaz.
  * Başka çizimin kaydı hiçbir zaman silinmez (tek kopyadır). Yer yoksa yazılmaz → false: çağıran kullanıcıyı uyarır. Yazıldıysa / gerek yoksa true
+ * owner: anahtarı olmayan çizimde (.vcad, yeni çizim) NO_KEY verilir; null, proje hiçbir çizimin değil demektir (başlangıç ekranı)
  */
-export function storeProject(store, keys, project, { blank = '', now = Date.now() } = {}) {
-  const st = readProjects(store), json = JSON.stringify(project), owner = keys[0] || null;
+export function storeProject(store, keys, project, { blank = '', now = Date.now(), owner = keys[0] || null } = {}) {
+  const st = readProjects(store), json = JSON.stringify(project);
   let dirty = false;
   const moved = st.owner !== owner;
   st.owner = owner;
@@ -49,11 +53,14 @@ function filled(x) {
   if (x && typeof x === 'object') { const e = Object.entries(x).map(([k, v]) => [k, filled(v)]).filter(([, v]) => v !== undefined); return e.length ? Object.fromEntries(e) : undefined; }
   return x === '' || x == null ? undefined : x;
 }
-/** Projenin .vcad'e yazılan içeriğinin imzası. Etkin pano (cur) görünümdür; kaynak penceresinin açılış değerleri (400 V, c = 1,1) değişiklik değildir */
+/** PANO penceresi eski panolara bu alanları açılırken ekler */
+const withDefaults = (p) => (p && typeof p === 'object' ? { ...VD_DEFAULTS, ...p, mainRcdType: p.mainRcdType || 'A' } : p);
+/** Projenin .vcad'e yazılan içeriğinin imzası. Kendiliğinden oluşan hesap ayarları (ext-api extData) sayılmaz. Etkin pano (cur) görünümdür; kaynak penceresinin açılış değerleri (400 V, c = 1,1) değişiklik değildir */
 export function projectSig(p) {
   if (!p) return 'null';
   const { list, cur, source, ...rest } = p, s = filled(source);
   if (s && +s.Ur === 400) delete s.Ur;
   if (s && +s.c === 1.1) delete s.c;
-  return JSON.stringify([list, filled(s), filled(rest)]);
+  if (rest.ext) rest.ext = Object.fromEntries(Object.entries(rest.ext).filter(([, v]) => !isExtStart(v)));
+  return JSON.stringify([Array.isArray(list) ? list.map(withDefaults) : list, filled(s), filled(rest)]);
 }
