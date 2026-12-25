@@ -11,7 +11,7 @@ import { phaseDrops } from './feedvd.js';
 import { normBuswayRef, buswayDrop, buswayXKnown } from './net/busway.js';
 import { earthingResolver } from './net/protection.js';
 import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './verdict.js';
-import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, PANEL_LEVEL } from './rules/panel-level.js';
+import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL } from './rules/panel-level.js';
 import { t, tOut, N_, numLocale, getOutLang, getLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
 
@@ -322,10 +322,10 @@ export function computeProject(list, src = null) {
     if (zeMemo.has(pn.name)) return zeMemo.get(pn.name);
     let z = null, derived = false, metal = false, from = pn.Ze !== '' && pn.Ze != null && !isNaN(+pn.Ze) ? 'elle' : null;
     const f0 = pn.feeder || {}, fOk = zInputs(f0, pn.x); // boyu / kesiti eksik beslemede türetilen Ze yalnız alt sınırdır: kullanılmaz
-    if (from) z = posOf(pn.Ze); // 0 ya da eksi döngü empedansı olamaz: denetim yapılmaz, sessizce türetilmez
-    else {
+    const typed = from ? posOf(pn.Ze) : null; // 0 ya da eksi döngü empedansı olamaz: denetim yapılmaz, sessizce türetilmez
+    if (!from || typed != null) {
       const par = pn.parent && byName.get(pn.parent);
-      const up = par && depth < 50 ? zeOf(par, depth + 1) : null, zp = up?.z ?? null;
+      const up = par && depth < 50 ? zeOf(par, depth + 1) : null, zp = up?.net ?? up?.z ?? null;
       if (zp != null) metal = !!up.metal;
       const f = pn.feeder || {};
       const bwLoop = feederBuswayZ(f, { loop: true }); // d3b/busbar-fix: bara kanalı beslemesi faz-PE döngüsü
@@ -337,7 +337,14 @@ export function computeProject(list, src = null) {
         z = zMag(zAdd(srcLoop, bwLoop || cableLoopZ({ L: f.L, S: f.S, Spe: f.Spe, mat: f.mat, x: numOr(pn.x, 0.08), n: f.n, c: hotOf(f) }))); derived = true; metal = true; from = 'IEC 60909';
       }
     }
-    const r = { z, derived, from, metal, bad: from === 'elle' ? z == null : !!(pn.parent && byName.has(pn.parent) && !(depth >= 50) && zeOf(byName.get(pn.parent), depth + 1).bad) };
+    // girilen Ze, ağdan hesaplanandan belirgin küçükse otomatik kesmede büyük olan kullanılır ve uyuşmazlık söylenir (BOYUTLANDIR ile aynı kural);
+    // IT'de Ze ikinci arıza döngüsüdür, ağ değeriyle karşılaştırılmaz
+    let net = null;
+    if (typed != null) {
+      if (z != null && z - typed > 0.05 * z && sysOf(pn.name).sys !== 'IT') net = z; else metal = false;
+      z = typed; derived = false; from = 'elle';
+    }
+    const r = { z, net, derived, from, metal, bad: from === 'elle' ? z == null : !!(pn.parent && byName.has(pn.parent) && !(depth >= 50) && zeOf(byName.get(pn.parent), depth + 1).bad) };
     zeMemo.set(pn.name, r);
     return r;
   };
@@ -353,14 +360,14 @@ export function computeProject(list, src = null) {
     // beslemenin kesiti ya da empedans girdisi geçersizse zincirden gelen Ik3 küçük kalabilir: kullanılmaz (boy eksikse Ik3 büyük çıkar, güvenli taraf)
     const ik3Auto = !(+pn.Ik3 > 0) && sc && ikChainOk(pn);
     const eff = { ...pn };
-    if (ze.derived) eff.Ze = ze.z;
+    if (ze.derived) eff.Ze = ze.z; else if (ze.net != null) eff.Ze = ze.net;
     const earth = sysOf(pn.name);
     eff.sys = earth.sys; eff.zeMetal = ze.metal;
     eff.supply = supplyOf(pn);
     if (ik3Auto) eff.Ik3 = +(sc.Ik3 / 1000).toFixed(3);
     const res = computePanel(eff, virtual);
     res.rootFeed = !(pn.parent && byName.has(pn.parent)); // beslemesi üst panoda satır olarak denetlenmiyor
-    res.Ze = ze.z; res.zeDerived = ze.derived; res.zeFrom = ze.from; res.zeBad = ze.bad; res.zeMetal = ze.metal; res.sys = earth.sys; res.sysAssumed = !!earth.assumed; res.sc = sc; res.supply = eff.supply;
+    res.Ze = ze.z; res.zeNet = ze.net; res.zeDerived = ze.derived; res.zeFrom = ze.from; res.zeBad = ze.bad; res.zeMetal = ze.metal; res.sys = earth.sys; res.sysAssumed = !!earth.assumed; res.sc = sc; res.supply = eff.supply;
     res.Ik1min = ze.z > 0 ? (CMIN * (+pn.U1 || 230)) / ze.z : null; res.ik3Auto = !!ik3Auto; res.Ik3 = +eff.Ik3 || null;
     busy.delete(pn.name);
     memo.set(pn.name, res);
@@ -638,6 +645,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
     tOut('Besleme: {cable}, L={l} m, %e={pct} (talep gücü ile)', { cable: cableShown(pn.feeder, tOut), l: f(pn.feeder.L, 1), pct: f(known(res, res.feed.pct)) }) + (res.cumFeed != null ? tOut(', kaynaktan Σ%e={cum}', { cum: f(known(res, res.cumFeed)) }) + (pn.parent ? tOut(' (üst pano {name})', { name: pn.parent }) : '') : ''),
   ];
   sum.push(panelStatusLine(pn, res, drift) + (sysText(res) ? `   ${tOut('Şebeke')}: ${sysText(res)}` : ''));
+  const iiNote = iiAssumedText(pn, res, f, tOut); if (iiNote) sum.push(iiNote);
   sum.forEach((s, i) => text(s, tx0, ty - h * 2 - i * h * 1.7, h * 0.9, 0, 0, 0, LT));
   return { entities: E, res };
 }
@@ -645,9 +653,12 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
 export function panelCsv(pn, list = null, src = null, { drift = '' } = {}) {
   const res = list ? computeProject(list, src).get(pn.name) : computePanel(pn);
   const head = [tOut('No'), tOut('Açıklama'), tOut('Tür'), tOut('Faz'), 'P (kW)', 'η', 'Pel (kW)', 'cos φ', 'I (A)', tOut('Koruma'), tOut('KAK'), tOut('Kablo'), tOut('Kesit (mm²)'), 'L (m)', '%e', tOut('%e sınırı'), "Iz' (A)", 'In ≤ Iz\'', 'Zs (Ω)', tOut('Otomatik kesme'), tOut('Σ%e kaynaktan'), tOut('Σ%e sınırı'), tOut('Sonuç'), tOut('Notlar')];
-  const rows = res.rows.map((c) => [c.no, c.desc, c.virtual ? tOut('tali pano') : KINDS_SRC[c.kind] ? tOut(KINDS_SRC[c.kind]) : '', c.phase, f(c.P), c.eta ? f(c.eta, 3) + (c.etaAssumed ? tOut(' (kabul)') : '') : '', f(c.Pel), f(c.cos), f(rowIb(c), 1), c.mccb ? rowDeviceText(c) : `${c.curve || 'B'}${c.InUsed ?? ''}`, rcdLabel(c), cableShown(c, tOut), f(c.S), f(c.L, 1), f(c.pct), f(c.lim, 1), c.IzC == null ? (c.needIz ? tOut('ELLE GİRİLMELİ') : '') : f(c.IzC, 1), c.okIz == null ? (c.spare ? '' : verdictTextOut(null)) : c.okIz ? tOut('UYGUN') : tOut('YETERSİZ'), c.loop?.Zs != null ? f(c.loop.Zs, 3) : '', c.loopMiss ? verdictTextOut(null) : c.loop ? (c.loop.tt ? `${c.loop.ok ? tOut('UYGUN (KAK)') : tOut('YETERSİZ')} (TT)` : c.loop.ok ? (c.mccb ? tOut('UYGUN (MCCB)') : tOut('UYGUN (MCB)')) : c.loop.viaRcd ? tOut('UYGUN (KAK)') : tOut('YETERSİZ')) : '', c.cum == null ? '' : f(c.cum), c.limT == null ? '' : f(c.limT, 1), rowStatusText(rowStatus(pn, c), tOut), rowWhy(pn, c)]);
+  // cetvel çizimle uyumsuzsa sağlanan koşul da denetlenmiş sayılmaz; yedek devrede sonuç yazılmaz
+  const yes = (c, s) => (drift ? verdictTextOut(null) : c.spare ? '—' : s);
+  const rows = res.rows.map((c) => [c.no, c.desc, c.virtual ? tOut('tali pano') : KINDS_SRC[c.kind] ? tOut(KINDS_SRC[c.kind]) : '', c.phase, f(c.P), c.eta ? f(c.eta, 3) + (c.etaAssumed ? tOut(' (kabul)') : '') : '', f(c.Pel), f(c.cos), f(rowIb(c), 1), c.mccb ? rowDeviceText(c) : `${c.curve || 'B'}${c.InUsed ?? ''}`, rcdLabel(c), cableShown(c, tOut), f(c.S), f(c.L, 1), f(c.pct), f(c.lim, 1), c.IzC == null ? (c.needIz ? tOut('ELLE GİRİLMELİ') : '') : f(c.IzC, 1), c.okIz == null ? (c.spare ? '' : verdictTextOut(null)) : c.okIz ? yes(c, tOut('UYGUN')) : tOut('YETERSİZ'), c.loop?.Zs != null ? f(c.loop.Zs, 3) : '', c.loopMiss ? verdictTextOut(null) : c.loop ? (c.loop.tt ? c.loop.ok ? yes(c, `${tOut('UYGUN (KAK)')} (TT)`) : `${tOut('YETERSİZ')} (TT)` : c.loop.ok ? yes(c, c.mccb ? tOut('UYGUN (MCCB)') : tOut('UYGUN (MCB)')) : c.loop.viaRcd ? yes(c, tOut('UYGUN (KAK)')) : tOut('YETERSİZ')) : '', c.cum == null ? '' : f(c.cum), c.limT == null ? '' : f(c.limT, 1), rowStatusText(drift && rowStatus(pn, c) === 'ok' ? 'unchecked' : rowStatus(pn, c), tOut), rowWhy(pn, c)]);
   rows.push([]);
   rows.push([panelStatusLine(pn, res, drift)]);
+  for (const s of [iiAssumedText(pn, res, f, tOut), zeMismatchText(pn, res, (v) => f(v, 4), tOut)]) if (s) rows.push([s]);
   if (sysText(res)) rows.push([tOut('Şebeke'), sysText(res)]);
   rows.push([tOut('Üst pano'), pn.parent || '—'], [tOut('Kaynaktan Σ%e (pano girişi)'), res.cumFeed == null ? '' : f(known(res, res.cumFeed))], [tOut('Kurulu güç (kW)'), f(res.Pk)], [tOut('Eşzamanlılık'), res.demand ? tOut('{k} (talep profili: {profile})', { k: f(res.demand.k, 3), profile: res.demand.profileName }) : f(res.ks)], [tOut('Talep gücü (kW)'), f(res.Pt)], [tOut('Talep akımı (A)'), f(res.It, 1)], [tOut('Ana şalter (A)'), res.main ?? ''],
     ['L1 / L2 / L3 (kW)', `${f(res.phases.L1)} / ${f(res.phases.L2)} / ${f(res.phases.L3)}`], [tOut('Dengesizlik (%)'), f(res.unbalance, 1)],
@@ -722,7 +733,7 @@ export function rowIssues(pn, row) {
 /** Uygunsuzluk (denetim yapıldı, sağlanmadı) */
 export const isBadIssue = (i) => !i.warn && !i.unk;
 /**
- * Satırın genel sonucu: 'bad' (uygun değil) | 'unchecked' (en az bir denetim yapılamadı) | 'ok' | 'na' (yüksüz yedek devre).
+ * Satırın genel sonucu: 'bad' (uygun değil) | 'unchecked' (en az bir denetim yapılamadı) | 'ok' | 'na' (yüksüz yedek devre: hat boyu girilmiş olsa da denetlenen yük yoktur, "uygun" denmez).
  * @param {object} row computePanel / computeProject satırı
  */
 export function rowStatus(pn, row, issues = rowIssues(pn, row)) {
@@ -730,7 +741,7 @@ export function rowStatus(pn, row, issues = rowIssues(pn, row)) {
   if (issues.some((i) => i.unk)) return 'unchecked';
   if (row.spare && !(+row.L > 0)) return 'na';
   if (row.loopMiss || row.cumMiss || row.okIz == null || (!row.spare && (row.I == null || row.pct == null))) return 'unchecked';
-  return 'ok';
+  return row.spare ? 'na' : 'ok';
 }
 /**
  * Panonun genel sonucu (çizim, CSV ve pano penceresi ortak). status: 'bad' | 'unchecked' | 'ok' | 'empty' (devre yok) | 'spare' (yalnız yüksüz yedek devre: hat boyu girilmiş olsa da denetlenen yük yok).

@@ -34,6 +34,7 @@ export const PANEL_LEVEL = {
   'PNL.FEEDCABLE': { severity: 'error', clause: 'IEC 60364-5-52 523' },
   'PNL.ICNMOT': { severity: 'warning', clause: 'IEC 60909-0 (6.10)' },
   'PNL.FEEDVD': { severity: 'error', clause: 'IEC 60364-5-52 525' },
+  'PNL.ZENET': { severity: 'warning', clause: 'IEC 60364-4-41 411.4.4' },
   'PNL.LOADUNK': { severity: 'unchecked', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
   'PNL.LOOPUNK': { severity: 'unchecked', clause: 'IEC 60364-4-41 411.3.2' },
   'PNL.ICNUNK': { severity: 'unchecked', clause: 'IEC 60364-4-43 434.5.1' },
@@ -107,6 +108,16 @@ export function loopRules(systems, t, cmin) {
  * @param {(c: object) => string} conflictText kablo uyuşmazlığı metni
  * @returns {{code: string, text: string}[]}
  */
+/** Panoya girilen Ze, ağdan hesaplanan değerden küçük (computeProject res.zeNet): otomatik kesmede büyük olan kullanıldı. BOYUTLANDIR ile aynı ileti; yoksa '' */
+export function zeMismatchText(pn, res, nf, t) {
+  return res?.zeNet == null ? '' : t('{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı', { pano: pn.name, a: nf(res.zeNet), b: nf(res.Ze), c: nf(res.zeNet) });
+}
+/** Ii girilmemiş kompakt şalterler (devre, tali pano çıkışı, ana şalter): hesap 10·In kabul eder; yoksa '' */
+export function iiAssumedText(pn, res, nf, t) {
+  const L = (res?.rows || []).filter((r) => r.mccb && r.IiAssumed && r.IiUsed > 0).map((r) => `${r.no} (Ii = ${nf(r.IiUsed, 0)} A)`);
+  if (pn.mainKind === 'MCCB' && res?.main > 0 && !(+pn.mainIi > 0) && !(+pn.mainIix > 0)) L.push(`${t('Ana şalter')} (Ii = ${nf(10 * res.main, 0)} A)`);
+  return L.length ? t('Kompakt şalterde Ii girilmedi, 10·In kabul edildi: {list}', { list: L.join(', ') }) : '';
+}
 export function panelLevelIssues(pn, res, nf, t, conflictText) {
   const out = [], f = pn.feeder || {};
   const Id = Math.max(res.It || 0, res.Imax || 0), Ineed = Math.max(Id, res.IbMax?.I || 0);
@@ -116,6 +127,8 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   if (Id > 0 && !res.main) out.push({ code: 'PNL.NOMAIN', text: t('Ana şalter seçilemedi: talep akımı {I} A için uygun anma akımı yok', { I: nf(Ineed, 0) }) });
   if (res.warnMain) out.push({ code: 'PNL.MAIN', text: res.warnMainBy === 'circuit' ? mainCircuitText(res, nf, t) : t('Ana şalter {main} A < talep akımı {I} A (en yüklü faz)', { main: res.main, I: nf(Id, 1) }) });
   if (res.warnMainCb) out.push({ code: 'PNL.MAINCB', text: mainCbText(res, t) });
+  const ze = zeMismatchText(pn, res, (v) => nf(v, 4), t);
+  if (ze) out.push({ code: 'PNL.ZENET', text: ze });
   const icn = icnStatus(pn, res);
   if (res.IkMotor > 0 && icn.ok && +pn.Icn < res.Ik3 + res.IkMotor) out.push({ code: 'PNL.ICNMOT', text: t('Kesme kapasitesi motor katkısıyla aşılabilir: Ik3 {ik} kA + motorlar en çok {mot} kA > Icn {icn} kA; KISADEVRE ile hesaplayın', { ik: nf(res.Ik3, 2), mot: nf(res.IkMotor, 2), icn: nf(+pn.Icn, 1) }) });
   const rows = res.rows || [], add = (code, text) => out.push({ code, text });

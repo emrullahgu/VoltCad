@@ -1,0 +1,5 @@
+{
+  "Kompakt şalterde Ii girilmedi, 10·In kabul edildi: {list}": "配線用遮断器の Ii が未入力のため 10·In と仮定: {list}",
+  "Kompakt şalterin Ii ayarı girilmedi: 10·In = {ii} A kabul edildi": "配線用遮断器の Ii 設定が未入力: 10·In = {ii} A と仮定",
+  "Panodaki Ze değerini ölçümle doğrulayın ya da alanı boşaltın (ağdan hesaplanır)": "盤の Ze を測定で確認するか、欄を空にしてください（系統から計算されます）"
+}

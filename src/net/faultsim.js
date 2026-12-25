@@ -35,6 +35,7 @@ import { solveMode, normalizeSc } from './shortcircuit.js';
 import { netLabel } from './model.js';
 import { panelTopology } from '../netgraph.js';
 import { computeProject, mainDevice } from '../panel.js';
+import { CMIN } from '../ampacity.js';
 import { tripModel, normalizeTccDevice, tccFromLegacy, tccFromCatalog, deviceLabel } from '../tcc/devices.js';
 import { evaluatePair, pairText } from '../tcc/coord.js';
 import { deviceOf } from './dimension.js';
@@ -193,10 +194,11 @@ export function deviceResolver(project, { catalog = null, overrides = null, tcc 
     }
     return { dev: null, source: t('yok'), note: t('cihaz atanmamış (kaynak giriş / kuplaj şalteri)') };
   };
-  return (id) => {
+  const get = (id) => {
     if (!cache.has(id)) { let r; try { r = resolve(id); } catch (err) { r = { dev: null, source: t('yok'), note: String(err?.message || err) }; } cache.set(id, r); }
     return cache.get(id);
   };
+  return Object.assign(get, { panels: res }); // panels: pano sonuçları (girilen Ze: faultCurrent)
 }
 
 // ---------------------------------------------------------------- hazırlık
@@ -311,10 +313,32 @@ export function prepareFaultSim(M, o = {}) {
     if (!models.has(k)) { let m = null; try { m = tripModel(dev); } catch { m = null; } models.set(k, m); }
     return models.get(k);
   };
-  return { M, mode, T, sol, scError, settings, resolver, modelOf, table: Array.isArray(o.table) ? o.table : [], dt: o.dt != null ? +o.dt || 0 : settings.dt, energizeCache: new Map() };
+  const panels = new Map((o.project?.list || []).map((p) => [p?.name, p]));
+  return { M, mode, T, sol, scError, settings, resolver, panelOf: (name) => panels.get(name) || null, modelOf, table: Array.isArray(o.table) ? o.table : [], dt: o.dt != null ? +o.dt || 0 : settings.dt, energizeCache: new Map() };
 }
 
-/** Düğümdeki arıza akımı (kısa devre çözümünden) */
+/**
+ * Ik1 min için panoya girilen Ze (BOYUTLANDIR kuralı: ağ döngüsü ile girilen değerin büyüğü geçerlidir). Girilen değer (ya da girilen
+ * üst pano değerinden türeyen tali pano Ze'si) büyükse arıza akımı aradaki farkla küçülür; küçükse ağ değeri kalır, uyuşmazlık not edilir.
+ * @returns {{I, r, note}|null} null: girilen değer yok, ağ sonucu olduğu gibi kullanılır
+ */
+function panelZe(ctx, n, r) {
+  const name = n.kind === 'load' ? n.pano : n.panel, res = name ? ctx.resolver?.panels?.get(name) : null, pn = res && ctx.panelOf(name);
+  if (!pn || !pos(res.Ze)) return null;
+  const typedUp = (p, d = 0) => { const q = ctx.panelOf(p); return !!q && (ctx.resolver.panels.get(p)?.zeFrom === 'elle' || (d < 50 && !!q.parent && typedUp(q.parent, d + 1))); };
+  if (!typedUp(name)) return null;
+  const bus = ctx.sol.min.buses.get(`P:${name}`), V = CMIN * (pos(pn.U1) || 230), Ibus = pos(bus?.Ik1);
+  const Znet = Ibus ? V / Ibus : bus?.infinite ? 0 : null, In = pos(r.Ik1);
+  if (Znet == null || !(In || (r.infinite && n.kind === 'bus'))) return null;
+  const nf = (v) => v.toLocaleString(nloc(), { maximumFractionDigits: 4 }), Zb = Math.max(Znet, res.Ze);
+  const note = Znet && res.zeFrom === 'elle' && Math.abs(Znet - res.Ze) > 0.05 * Zb && (!bus.noSource || Znet > res.Ze)
+    ? t('{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı', { pano: name, a: nf(Znet), b: nf(res.Ze), c: nf(Zb) }) : null;
+  if (res.Ze <= Znet) return note ? { I: In, r, note } : null;
+  // girilen Ze kaynağı da içerir: kaynak verisi eksik olsa da akım yalnız üst sınır değildir
+  return { I: V / ((In ? V / In : 0) + res.Ze - Znet), r: { ...r, noSource: false }, note };
+}
+
+/** Düğümdeki arıza akımı (kısa devre çözümünden; Ik1 min'de panoya girilen Ze de hesaba katılır) */
 export function faultCurrent(ctx, node, kase) {
   const C = FAULT_CASES[kase];
   const n = ctx.M.nodes.get(node);
@@ -323,8 +347,10 @@ export function faultCurrent(ctx, node, kase) {
   if (!where) return { I: null, reason: t('kaynak düğümünde arıza simüle edilmez') };
   const r = ctx.sol[C.kase][where].get(node);
   if (!r) return { I: null, reason: t('düğüm bu modda enerjisiz ya da kısa devre sonucu yok') };
-  if (r.infinite) return { I: null, reason: t('sonsuz kaynak (S"kQ girilmemiş) — akım sonsuz kabul edildi') };
   const I = pos(r[C.q]);
+  const z = kase === 'Ik1min' ? panelZe(ctx, n, r) : null;
+  if (z) return { I: z.I, r: z.r, note: z.note };
+  if (r.infinite) return { I: null, reason: t('sonsuz kaynak (S"kQ girilmemiş) — akım sonsuz kabul edildi') };
   if (!I) {
     if (C.q === 'Ik3' && n.kind === 'load' && n.phases !== 3) return { I: null, reason: t('tek fazlı devre: üç faz arızası yok'), skip: true };
     return { I: null, reason: C.q === 'Ik1' ? r.ik1Reason || t('faz-toprak akımı hesaplanamadı') : t('akım hesaplanamadı') };
@@ -364,7 +390,7 @@ export function simulateCase(ctx, node, kase, o = {}) {
   if (!n) { out.reason = t('düğüm modelde yok'); return out; }
   if (!T.energized.has(node)) { out.reason = t('düğüm bu işletme modunda enerjisiz'); return out; }
   if (kase === 'elle') { out.I = pos(o.I); if (!out.I) out.reason = t('elle akım girilmedi'); }
-  else { const fc = faultCurrent(ctx, node, kase); out.I = fc.I; out.reason = fc.reason || null; out.skip = !!fc.skip; out.cableMissing = [...(fc.r?.noSource ? [t('kaynak verisi yok')] : []), ...(fc.r?.missing || [])]; }
+  else { const fc = faultCurrent(ctx, node, kase); out.I = fc.I; out.reason = fc.reason || null; out.skip = !!fc.skip; if (fc.note) out.notes.push(fc.note); out.cableMissing = [...(fc.r?.noSource ? [t('kaynak verisi yok')] : []), ...(fc.r?.missing || [])]; }
   const { switches } = pathSwitches(M, T, node);
   const I = out.I;
   // cihazlar
