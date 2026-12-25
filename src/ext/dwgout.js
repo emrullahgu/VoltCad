@@ -92,4 +92,4 @@ async function dwgOut() {
 
 registerCommand(['DWGOUT', 'DWGKAYDET', 'DWGYAZ', 'SAVEASDWG'], 'dwgout');
 registerAction('dwgout', () => { runDwgOut(); });
-registerExportItem({ label: 'DWG (deneysel) olarak kaydet — R2000…', kbd: 'DWGOUT', run: () => { runDwgOut(); } });
+registerExportItem({ label: t('DWG (deneysel) olarak kaydet — R2000…'), kbd: 'DWGOUT', run: () => { runDwgOut(); } });

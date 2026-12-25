@@ -375,7 +375,7 @@ export function devicesFromPanel(pn, res, { lookup = () => null, settings = {}, 
     const count = pos(x.modules);
     const g = rec || (count ? dinDev(count) : { w: pos(x.W) ?? 35, h: pos(x.H) ?? DIN_H, d: pos(x.D) ?? DIN_D, modules: null, mount: x.mount === 'plate' ? 'plate' : 'rail', src: 'elle' });
     const qty = Math.max(1, Math.min(200, Math.round(num(x.qty, 1))));
-    for (let q = 0; q < qty; q++) add({ key: `e:${i}:${q}`, tag: x.tag ? `${x.tag}${qty > 1 ? '.' + (q + 1) : ''}` : `${freeTag(`-K${i + 1}`)}${qty > 1 ? '.' + (q + 1) : ''}`, label: x.name || 'Ek cihaz', group: `E:${i}`, kind: 'OTHER', In: 0, poles: 0, catalogId: x.catalogId || null, ...stripRec(g) });
+    for (let q = 0; q < qty; q++) add({ key: `e:${i}:${q}`, tag: x.tag ? `${x.tag}${qty > 1 ? '.' + (q + 1) : ''}` : `${freeTag(`-K${i + 1}`)}${qty > 1 ? '.' + (q + 1) : ''}`, label: x.name || tOut('Ek cihaz'), group: `E:${i}`, kind: 'OTHER', In: 0, poles: 0, catalogId: x.catalogId || null, ...stripRec(g) });
   });
   return out;
 }
@@ -741,7 +741,7 @@ export const FINDING_CODES = {
   'PANO.ISI': { severity: 'error', clause: REFS.temp, fix: t('Daha büyük muhafaza, havalandırma ya da soğutma (PANOISI önerileri)') },
   'PANO.FORM': { severity: 'unchecked', clause: REFS.form, fix: t('İç ayırma biçimini (1…4b) girin') },
   'PANO.IP': { severity: 'warning', clause: `${REFS.ip}; ${REFS.ipMin}`, fix: t('IP kodunu girin/düzeltin (ör. IP54)') },
-  'PANO.IK': { severity: 'unchecked', clause: REFS.ik, fix: 'IK darbe koruma kodunu girin (IK00…IK10)' },
+  'PANO.IK': { severity: 'unchecked', clause: REFS.ik, fix: t('IK darbe koruma kodunu girin (IK00…IK10)') },
   // d3c/cabcheck: cihaz yüksekliğine göre ısıl denetim (kod tanımı src/rules/cabinet.js)
   'PANO.ISI.CIHAZ': { severity: CABCHECK_CODES['PANO.ISI.CIHAZ'].severity, clause: CABCHECK_CODES['PANO.ISI.CIHAZ'].clause, fix: CABCHECK_CODES['PANO.ISI.CIHAZ'].fix },
 };

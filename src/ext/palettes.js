@@ -248,7 +248,7 @@ function startBlock(it) {
   if (r.conflict) host.toast(t('Çizimde farklı içerikli "{name}" bloğu var; çizimdeki tanım kullanılıyor', { name: r.name }), true);
   const f = P.unitFactor(it.block.units, annoBlock(ed.doc, ed.doc.blocks.get(r.name)) ? 4 : ed.doc.units);
   placing = { name: r.name, label: it.label, scale: it.scale * f, rotation: it.rotation, layer: it.layer, unitF: f,
-    unitNote: f !== 1 ? ` · birim ${P.UNIT_NAMES[it.block.units]}→${P.UNIT_NAMES[ed.doc.units]} ×${fmt(f, 6)}`
+    unitNote: f !== 1 ? t(' · birim {v}→{v2} ×{f}', { v: P.UNIT_NAMES[it.block.units], v2: P.UNIT_NAMES[ed.doc.units], f: fmt(f, 6) })
       : P.unitUnconverted(it.block.units, ed.doc.units) ? t(' · birim {v}→{v2} çevrilemedi, ölçek ×1', { v: P.UNIT_NAMES[it.block.units] ?? it.block.units, v2: P.UNIT_NAMES[ed.doc.units] ?? ed.doc.units }) : '' };
   ed.run('palblock');
   return true;
@@ -281,7 +281,7 @@ registerTool('palblock', (ed) => {
     onPoint(p) {
       const e = tt.ent(p);
       if (!ed.doc.layers.has(e.layer)) { ed.doc.addLayer(e.layer); ed.app.onLayers?.(); }
-      ed.doc.addEntities(`Palet: ${spec.label}`, [e]);
+      ed.doc.addEntities(t('Palet: {name}', { name: spec.label }), [e]);
     },
     finish() { ed.finishTool(); },
     preview(ctx, r, c) { previewEntity(ctx, r, ed, tt.ent(c)); },
@@ -582,7 +582,7 @@ async function renamePalette() {
 function duplicatePalette() {
   const st = S().store, pal = activePalette(); if (!pal) return;
   if (st.palettes.length >= P.LIMITS.palettes) { H().toast(t('En çok {palettes} palet', { palettes: P.LIMITS.palettes }), true); return; }
-  const merged = P.mergePalettes(st, [{ ...structuredClone(pal), name: pal.name + ' kopya' }], 'merge');
+  const merged = P.mergePalettes(st, [{ ...structuredClone(pal), name: t('{name} (kopya)', { name: pal.name }) }], 'merge');
   st.palettes = merged.palettes; st.active = merged.palettes.at(-1).id;
   persist(); rerender();
 }
@@ -744,7 +744,7 @@ function itemDialog(pal, item, isNew) {
           t('• Sayı / koordinat tek başına (0,0 · @100<90 · 250): etkin komuta girdi olarak gönderilir.'),
           t('• KOMUT arg arg … (.scr betiği): boşluk = Enter, iki boşluk = boş Enter, \\ = kullanıcıdan nokta/değer iste, "çift tırnak" = boşluklu metin.'),
           t('• (lisp ifadesi): AutoLISP; birden çok satıra yayılabilir.'),
-          '• ^C^C_KOMUT;arg;; : AutoCAD CUI makrosu (; = Enter, \\ = duraklama).',
+          t('• ^C^C_KOMUT;arg;; : AutoCAD CUI makrosu (; = Enter, \\ = duraklama).'),
           t('• ; ile başlayan satır açıklamadır. Esc makronun kalanını iptal eder.'),
         ].join('\n'))));
       const own = propFields(d, doc);

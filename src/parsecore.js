@@ -42,7 +42,7 @@ import { convertHardened, readFile } from './dwg/hardened.js'; // Ü7
 import { completeDxf } from './dxf/completedxf.js'; // dosya uyumu
 import { splitPaper } from './dxf/paperspace.js';
 import { readerBytes } from './dxf/codepage.js'; // dosya uyumu
-import { takeDimBlocks, putDimBlocks, MIN_DIMS } from './dxf/dimblocks.js'; // çok ölçülü dosya
+import { takeDimBlocks, putDimBlocks, MIN_DIMS, MIN_LOOKUPS } from './dxf/dimblocks.js'; // çok ölçülü / çok bloklu dosya
 import { stripTypes, missingPlain } from './dxf/stripunknown.js'; // dosya uyumu
 import { pickHeader } from './dxf/headerkeep.js'; // dosya uyumu
 import { fixOldPolylines } from './dxf/r12poly.js'; // dosya uyumu
@@ -151,7 +151,7 @@ export function unreadEntities(nat, out) {
  * libredwg örneği (lib) ile DWG/DXF tamponunu ayrıştırır ve işçinin ana tarafa gönderdiği `db` nesnesini döndürür.
  * consts: { Dwg_File_Type, Dwg_Object_Type } (libredwg-web dışa aktarımları).
  */
-export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry = false, minDims = MIN_DIMS } = {}) {
+export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry = false, minDims = MIN_DIMS, minLookups = MIN_LOOKUPS } = {}) {
 
   const { Dwg_File_Type, Dwg_Object_Type } = consts;
   const given = buffer, raw0 = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), not = notDrawingReason(raw0); // r6: içerik uzantıyı geçersiz kılar
@@ -189,7 +189,8 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   if (text) { try { raw = readerBytes(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), tinfo); } catch { /* özgün baytlarla okunur */ } }
   if (rawT) { try { raw = stripTypes(raw instanceof Uint8Array ? raw : new Uint8Array(raw), retry ? rawT.raw : rawT.unk, rawT.emb); } catch { /* özgün baytlarla okunur */ } } // LibreDWG tanımadığı türde bölümün kalanını atıyor
   if (isDxf) { try { const u = raw instanceof Uint8Array ? raw : new Uint8Array(raw); inFile = dxfRecords(u); raw = readerCopy(u, inFile); } catch { /* sayılamadı */ } } // r6: çıkarılan türler sayılmaz (geçiş verisinde korunur)
-  if (inFile?.dims >= minDims) { try { const r = takeDimBlocks(raw instanceof Uint8Array ? raw : new Uint8Array(raw), minDims); raw = r.bytes; dimNames = r.names; } catch { /* özgün baytlarla okunur */ } } // hız: ölçü bloğu adla baştan aranmasın
+  const manyDims = inFile?.dims >= minDims, manyIns = inFile?.inserts * inFile?.defs >= minLookups;
+  if (manyDims || manyIns) { try { const r = takeDimBlocks(raw instanceof Uint8Array ? raw : new Uint8Array(raw), manyDims && !manyIns ? minDims : 1, { dims: manyDims, inserts: manyIns }); raw = r.bytes; dimNames = r.names; } catch { /* özgün baytlarla okunur */ } } // hız: ölçü bloğu adla baştan aranmasın
   const lines = isDxf ? shortenLines(dxfForLibredwg(raw)) : null;
   const forLib = isDxf ? lines.buffer : buffer;
   let { ptr, error: readError } = readFile(lib, forLib, isDxf ? Dwg_File_Type.DXF : Dwg_File_Type.DWG, isDxf);
@@ -216,7 +217,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     applyExtra(db, ext, pass?.extSeq);
     fixOldPolylines(db, pass?.old, pass?.ents); // R12: 3B çizgi ve ağlar
     if (pass) { delete pass.ext; delete pass.extSeq; delete pass.old; } // varlıklara işlendi; ana tarafa ikinci kez gönderilmez
-    try { fixMLeaderTexts(db, lib, ptr, Dwg_Object_Type, { version: isDxf ? String(srcDxf?.acadver || db.header?.ACADVER || '') : dwgVer, codepage: lib.dwg_get_codepage(ptr) }); } catch { /* MLEADER yazısı dönüştürücünün verdiği gibi kalır */ } // r5
+    try { fixMLeaderTexts(db, lib, ptr, Dwg_Object_Type, { version: isDxf ? String(srcDxf?.acadver || db.header?.ACADVER || '') : dwgVer, codepage: isDxf && tinfo.ver >= 'AC1021' ? 'UTF-8' : lib.dwg_get_codepage(ptr), dxf: isDxf }); } catch { /* MLEADER yazısı dönüştürücünün verdiği gibi kalır */ } // r5
     try { fixMLeaderColors(db, lib, ptr, Dwg_Object_Type); } catch { /* MLEADER renkleri Bloktan kalır */ } // r5
     if (!isDxf) { try { cel = dwgCurrentProps(lib, ptr, db); } catch { cel = null; } }
     if (!isDxf) unreadProxies = countUnreadProxies(lib, ptr); // Ü2.7
@@ -228,7 +229,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   if (!isDxf && !db.tables?.LAYER?.entries?.length && !db.entities?.length) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
   const cut = rawT ? missingPlain(db, rawT.plain) : 0; if (cut) console.warn('DXF: okunamayan nesne', cut); // okuma yarıda kaldı: ham türlerin hepsi çıkarılarak bir kez daha denenir
   const noLay = rawT && (db.objects?.LAYOUT?.length || 0) < rawT.lay; // OBJECTS yarıda kaldı: paftalar yiter, içerikleri model uzayına düşerdi
-  if ((cut || noLay) && !retry && rawT.raw.length > rawT.unk.length) return parseDrawing(lib, consts, name, given, { viewer, retry: true, minDims });
+  if ((cut || noLay) && !retry && rawT.raw.length > rawT.unk.length) return parseDrawing(lib, consts, name, given, { viewer, retry: true, minDims, minLookups });
   // Ü2.10b: SAB'si varlık kaydında olmayan ACIS varlığı (R2013+): veri deposu bölümünden
   if (nat) { // dosya uyumu: DWG'nin DXF'e geçmeyen OBJECTS kayıtları kayıp raporunda sayılır
     nat.lostObj = dwgLostObjects(nat.objTypes, { kept: new Set(Object.keys(x2?.objs || {})), own: !!uidTableFromLibredwg(db.objects) });

@@ -334,7 +334,7 @@ async function assignDialog() {
       picks.set(c, sel2);
       return h('tr', {}, h('td', {}, c.device), h('td', { class: 'muted' }, linked.has(c.device) ? t('zaten bağlı noktası var') : ''), h('td', {}, sel2));
     });
-    f.append(h('h2', {}, `PLCATA — ${cands.length} cihaz`),
+    f.append(h('h2', {}, 'PLCATA — ' + tn('{n} cihaz', cands.length)),
       h('p', { class: 'muted' }, t('Her cihaz için tipik seçin; sinyaller uygun türdeki kartın ilk boş kanalına atanır (aynı sembol varsa atlanır). Sembol deseni: '), m.settings.nameTpl),
       h('div', { class: 'row', style: 'gap:6px;align-items:center' }, t('İstasyon'), stSel),
       h('div', { style: 'max-height:50vh;overflow:auto' }, h('table', { class: 'grid', style: 'width:100%;font-size:12px' }, h('tr', {}, h('th', {}, t('Cihaz')), h('th', {}, ''), h('th', {}, t('Tipik'))), ...rows)),

@@ -205,6 +205,9 @@ Kullanılmayan katman, blok, yazı stili ve çizgi tipi tanımları silinir. Kul
   - nesne listesi: adım, düzeltme, tür, katman, ad, UID, X, Y, açıklama
 - **Durum satırı:** Uygulamadan sonra kısa bir özet gösterilir.
 
+### Baş aşağı devre numaraları (isteğe bağlı)
+Eski sürümler, döndürülmüş ya da aynalanmış tesisat sembolünün devre numarasını baş aşağı yazabiliyordu. "Baş aşağı devre numaralarını okunur yap" seçilirse yazı aynı yerde 180° çevrilir. Seçenek **kapalıdır**; önizleme raporunda sayısı görünür ve tek adımda geri alınır. Kilitli katmandaki, gizli, elle hizalanmış ya da eğik düzlemdeki yazıya dokunulmaz. Blok içindeki semboller ele alınmaz.
+
 ## Varsayılanlar
 
 | Ayar | Değer |
@@ -215,6 +218,7 @@ Kullanılmayan katman, blok, yazı stili ve çizgi tipi tanımları silinir. Kul
 | Örtüşen | açık |
 | Uç uca | kapalı (AutoCAD ile aynı) |
 | Blok içi | kapalı |
+| Baş aşağı devre numarası | kapalı |
 | Boşluk toleransı | 0,01 mm |
 | Kopuk polyline birleştirme | açık |
 | LINE ve ARC birleştirme | kapalı |

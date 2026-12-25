@@ -109,7 +109,7 @@ export function overkillTool(ed) {
         main: t('-OVERKILL — Seçenek [Bitti(D)/Yoksay(I)/tOlerans(O)/Polyline(P)/kısmi örTüşme(T)/uç uca(E)/ilişkisellik(A)/Bloklar(B)] <Bitti>: (tol {tol}{v})', { tol: o.tol, v: o.ignore.length ? t(', yok say: {list}', { list: o.ignore.join(',') }) : '' }),
         ignore: t('Yok sayılacak özellikler [Hiçbiri(N)/Tümü(A)/Renk(C)/kAtman(LA)/çizgi tipi(L)/LTS/LW/kalınlık(T)/saydamlık(TR)/çizim stili(PL)/malzeme(M)] (virgülle; * tümü, - hiçbiri) <{v}>:', { v: o.ignore.join(',') || t('hiçbiri') }),
         assoc: t('İlişkisel nesneleri koru [Evet(E)/Hayır(H)] <Evet>: (VoltCAD\'de bu seçeneğin etkisi yok)'),
-        tol: `Tolerans <${o.tol}>:`,
+        tol: t('Tolerans <{tol}>:', { tol: o.tol }),
         plines: t('Polyline parçalarını iyileştir [Evet(E)/Hayır(H)] <{plines}>:', { plines: yn(o.plines) }),
         widths: t('Polyline parça genişliklerini yok say [Evet(E)/Hayır(H)] <{ignoreWidths}>:', { ignoreWidths: yn(o.ignoreWidths) }),
         noBreak: t('Polyline\'ları bölme [Evet(E)/Hayır(H)] <{noBreak}>:', { noBreak: yn(o.noBreak) }),
@@ -176,7 +176,7 @@ function hygieneQuick(ed) {
   const o = hygienePrefs();
   const ctx = hygieneCtx(ed, doc, o);
   const res = runHygiene(doc, o, ctx);
-  const r = commitHygiene(doc, res, { ...ctx, label: 'Proje hijyeni', onRestore: restoreHook(ed, doc) });
+  const r = commitHygiene(doc, res, { ...ctx, label: t('Proje hijyeni'), onRestore: restoreHook(ed, doc) });
   afterCommit(ed, doc);
   msg(r ? t('Proje hijyeni: {report} — tek adımda geri alınır (U)', { report: hygieneSummary(res.report) }) : t('Proje hijyeni: temizlenecek bir şey bulunamadı'));
 }
@@ -204,7 +204,7 @@ async function hygieneDialog(ed) {
         if (!res) return;
         savePref(HY_KEY, o);
         const ctx = hygieneCtx(ed, doc, o);
-        const r = commitHygiene(doc, res, { ...ctx, label: 'Proje hijyeni', onRestore: restoreHook(ed, doc) });
+        const r = commitHygiene(doc, res, { ...ctx, label: t('Proje hijyeni'), onRestore: restoreHook(ed, doc) });
         afterCommit(ed, doc);
         msg(r ? tn('Proje hijyeni uygulandı: {report} düzeltme — tek adımda geri alınır (U / Ctrl+Z)', reportTotal(res.report), { report: reportTotal(res.report) }) : t('Proje hijyeni: değişiklik yok'));
         done();
@@ -226,6 +226,7 @@ async function hygieneDialog(ed) {
             h('div', {},
               h('b', {}, t(STEPS[0].label)), box(o, 'audit', t('Geçersiz değerleri onar (NaN koordinat, ölçek, yükseklik, renk, katman, tanımsız blok)')),
               box(o, 'emptyBlockRefs', t('Boş bloklara yapılan eklemeleri sil')),
+              box(o, 'uprightAttrs', t('Baş aşağı devre numaralarını okunur yap'), t('Eski sürümler, döndürülmüş sembolün devre numarasını baş aşağı yazabiliyordu. Yazı aynı yerde çevrilir.')),
               h('b', { style: 'display:block;margin-top:8px' }, t(STEPS[1].label)), box(o, 'degenerate', t('Sıfır uzunluklu / bozuk geometriyi sil')), box(o, 'emptyText', t('Boş yazıları sil')),
               h('b', { style: 'display:block;margin-top:8px' }, t(STEPS[2].label)), box(o, 'overkill', t('OVERKILL çalıştır')),
               h('div', { style: 'margin-left:20px' },
@@ -244,7 +245,7 @@ async function hygieneDialog(ed) {
               hasStd ? box(o, 'standards', t('Bağlı CAD standardına göre katmanları düzelt (CHECKSTANDARDS önerileri)')) : h('p', { class: 'muted' }, t('Bağlı standart yok (STANDARDS).')))),
           h('h3', { style: 'margin:10px 0 4px' }, t('Önizleme raporu')),
           table,
-          res?.report.locked ? h('p', { class: 'muted' }, `Kilitli katmanlardaki ${fmtN(res.report.locked)} nesneye dokunulmaz.`) : '',
+          res?.report.locked ? h('p', { class: 'muted' }, t('Kilitli katmanlardaki {n} nesneye dokunulmaz.', { n: fmtN(res.report.locked) })) : '',
           h('div', { class: 'actions' },
             h('button', { class: 'btn', type: 'button', onclick: preview }, t('Önizle')),
             h('button', { class: 'btn', type: 'button', disabled: !res, onclick: () => res && H.saveBlob(`${baseName(doc)}_hijyen_${stamp()}.csv`, hygieneCsv(res.report, { drawing: drawingName(doc) }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, t('CSV rapor')),

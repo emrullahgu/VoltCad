@@ -159,7 +159,7 @@ async function pagesDialog() {
     f.append(h('h2', {}, t('PLC kart / kanal sayfaları (PLCSAYFA)')),
       h('p', { class: 'muted' }, t('Her G/Ç kartı A3 sayfalara bölünür (sayfa başına kanal sayısı kadar sütun); her kanal bir .vmac kanal makrosuyla çizilir: kart ucu, adres, saha cihazı, sembol, açıklama ve cihaz. Tek geri alma adımıdır; elle değiştirilen ya da kilitli (PLCSAYFAKILIT) sayfalar korunur.')),
       h('div', { class: 'prop-grid' }, h('label', {}, t('Kartlar')), list, h('label', {}, t('Sayfa başına kanal')), perPage, h('label', {}, t('Pafta öneki / ilk no')), h('span', {}, prefix, ' ', startPage),
-        h('label', {}, t('Açıklama')), desc, ...['DI', 'DO', 'AI', 'AO'].flatMap((k) => [h('label', {}, `${k} makrosu`), macSel[k]])),
+        h('label', {}, t('Açıklama')), desc, ...['DI', 'DO', 'AI', 'AO'].flatMap((k) => [h('label', {}, t('{k} makrosu', { k })), macSel[k]])),
       h('label', { class: 'row', style: 'gap:6px' }, force, t('Elle değiştirilmiş (kilitsiz) sayfaları da yenile')), info,
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
@@ -302,7 +302,7 @@ async function alarmDialog() {
     let cur = null;
     const draw = () => {
       let rules = null;
-      try { rules = normalizeAlarmRules(JSON.parse(ta.value)); err.textContent = `${rules.length} kural`; } catch (e) { err.textContent = t('Kural tablosu okunamadı: {message}', { message: e.message }); rules = defaultAlarmRules(); }
+      try { rules = normalizeAlarmRules(JSON.parse(ta.value)); err.textContent = tn('{n} kural', rules.length); } catch (e) { err.textContent = t('Kural tablosu okunamadı: {message}', { message: e.message }); rules = defaultAlarmRules(); }
       cur = { rules, ...buildAlarms(modelOf(md), { rules, devices: deviceIndex(md) }) };
       const ps = prioritySummary(cur.alarms);
       out.replaceChildren(h('p', {}, `${cur.alarms.length} alarm · ${Object.entries(ps).map(([k, v]) => `${k} ${v}`).join(' · ')}${cur.unmatched.length ? tn(' · kuralsız {n} etiket', cur.unmatched.length) : ''}`),

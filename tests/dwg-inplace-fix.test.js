@@ -237,6 +237,17 @@ async function app0(bytes = R2018, { path = 'C:/x/a.dwg', choose = () => null, p
 const readBack = async (bytes) => { const d = new CadDocument(); d.load(await parse(bytes), 'b.dwg'); return d; };
 const linesAt = (doc, x) => [...doc.items.values()].filter((it) => it.e.type === 'LINE' && it.e.startPoint.x === x).length;
 
+test('TEXTSIZE değişince var olan DWG üzerine kayıtta yazılır; ikinci kayıtta yeniden yazılmaz', async () => {
+  const { bindTextSize } = await import('../src/props/current.js');
+  const A = await app0(R2018); A.app.doc = A.doc; bindTextSize(A.app);
+  A.doc._dwgSrc.textSize = 2.5; A.app.textHeight = 180; during.calls = 0;
+  assert.equal(await A.ui.saveBackDwg(), true);
+  assert.equal(A.dialogs.length, 0, JSON.stringify(A.dialogs)); assert.equal(during.calls, 1);
+  assert.equal((await parse(A.saves[0].data)).srcHeader.TEXTSIZE, 180);
+  assert.equal(A.doc._dwgSrc.textSize, 180);
+  await A.ui.saveBackDwg(); assert.equal(during.calls, 1, 'dosyada zaten var');
+});
+
 test('2: kayıt sürerken yapılan düzenleme "kaydedildi" sayılmaz ve sonraki kayıtta yazılır', async () => {
   const A = await app0(); const [a] = A.doc.addEntities('x', [LINE(1001)]);
   during.fn = () => { A.doc.addEntities('x', [LINE(2002)]); A.doc.modifyIds('x', [a], (e) => { e.endPoint = { x: 7, y: 7, z: 0 }; }); };

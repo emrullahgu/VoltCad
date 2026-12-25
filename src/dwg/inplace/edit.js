@@ -120,7 +120,7 @@ export class InplaceR2000 {
     this.doc = doc || parseR2000(bytes);
     if (!this.doc.handseed) throw new Error(N_('Yerinde düzenleme şimdilik yalnız R2000 (AC1015) başlığıyla sınanmıştır'));
     this.replace = new Map(); this.add = []; this.remove = new Set();
-    this.handseed = this.doc.handseed.value;
+    this.handseed = this.doc.handseed.value; this.textSize = null; // null: başlıktaki TEXTSIZE aynen
     this.log = [];
     this._addIdx = new Map(); this._journal = []; this._depth = 0;
   }
@@ -325,7 +325,7 @@ export class InplaceR2000 {
   }
   save() {
     const t0 = Date.now();
-    const res = writeR2000(this.doc, { replace: this.replace, add: this.add, remove: this.remove, handseed: this.handseed !== this.doc.handseed.value ? this.handseed : undefined });
+    const res = writeR2000(this.doc, { replace: this.replace, add: this.add, remove: this.remove, handseed: this.handseed !== this.doc.handseed.value ? this.handseed : undefined, textSize: this.textSize ?? undefined });
     return { ...res, ms: Date.now() - t0 };
   }
 }

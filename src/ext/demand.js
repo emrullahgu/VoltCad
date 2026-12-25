@@ -158,7 +158,7 @@ export function copyProfile(id) {
   let nid = `${src.id}-kopya`, k = 2;
   while (allProfiles(st).some((p) => p.id === nid)) nid = `${src.id}-kopya${k++}`;
   const { builtin, ...rest } = src; void builtin;
-  const p = JSON.parse(JSON.stringify({ ...rest, id: nid, name: `${src.name} (kopya)`, status: 'kullanici', verify: true }));
+  const p = JSON.parse(JSON.stringify({ ...rest, id: nid, name: t('{name} (kopya)', { name: src.name }), status: 'kullanici', verify: true }));
   st.userProfiles.push(p);
   persist();
   return p;

@@ -194,7 +194,7 @@ export function validateSchema(v, s, path = '', out = []) {
   if ('const' in s && v !== s.const) out.push({ path: path || '/', msg: t('değer {v} olmalı', { v: JSON.stringify(s.const) }) });
   if (typeof v === 'string') {
     if (s.pattern && !re(s.pattern).test(v)) out.push({ path, msg: t('biçim uymuyor ({pattern})', { pattern: s.pattern }) });
-    if (s.minLength != null && v.length < s.minLength) out.push({ path, msg: `en az ${s.minLength} karakter` });
+    if (s.minLength != null && v.length < s.minLength) out.push({ path, msg: t('en az {n} karakter', { n: s.minLength }) });
     if (s.maxLength != null && v.length > s.maxLength) out.push({ path, msg: t('en çok {n} karakter', { n: s.maxLength }) });
   }
   if (typeof v === 'number') {

@@ -23,6 +23,7 @@ import { ensureSymbolBlock } from '../symbols.js';
 import { linePath } from '../editor.js';
 import { t, tOut, tn, tnOut, N_, fmtNum, fmtNumOut, parseNum, numLocale, getOutLang } from '../i18n.js';
 import { tData } from '../i18n-data.js';
+import { planTextHeight } from '../schemsize.js';
 
 const KEY = 'pvelec';
 let fallback = null;
@@ -228,7 +229,7 @@ registerAction('pvsld', () => {
 registerTool('pvsldplace', (ed) => {
   const H = getHost();
   const tt = {
-    s: ed.tol?.(40) || 10,
+    s: ((ed.app?.textHeight || planTextHeight(ed.doc)) / 0.16) || ed.tol?.(40) || 10, // şemanın yazısı sembol boyunun 0,16'sı (pv/sld.js)
     text() { return t('GESSLD — şemanın sol üst köşesini seçin (sembol boyu {v}; yeni boy için sayı yazın)', { v: fmtNum(tt.s, 2) }); },
     setP() { ed.setPrompt?.(tt.text()); },
     onValue(v) { const n = parseNum(String(v)); if (n > 0) { tt.s = n; tt.setP(); return true; } return false; },

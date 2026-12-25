@@ -24,6 +24,7 @@ import { linePath, newId } from '../editor.js';
 import { riskOutcome, fmtE } from '../lightning/risk.js';
 import { t, tnOut, tn, tOut, N_, numLocale, getOutLang, parseNum as parseNumUI, tc } from '../i18n.js';
 import { pctUi } from '../i18nout.js';
+import { noteHeight } from '../schemsize.js';
 
 const KEY = 'lightning';
 /** Başlangıç değerleri: LPS sınıfı ve çubuk yüksekliği yalnız ÖRNEKTİR (proje girdisi); diğerleri boş başlar */
@@ -197,7 +198,7 @@ export const parseH = (s) => {
 registerTool('lps_rodplace', (ed) => {
   const st = state();
   const prompt = () => t('YKÇUBUK — Çubuk noktası tıklayın; yükseklik h = {hRod} m (değiştirmek için 3 / 2.5 / H=2,5 yazın), LPS {cls} — Enter: bitir', { hRod: fmtN(+st.hRod, 2), cls: st.cls });
-  let n = 0;
+  let n = 0, auto = 0; // boy araç başına bir kez bulunur: her çubukta bütün çizim taranmaz
   const tool = {
     prompt: prompt(),
     onValue(s) {
@@ -208,7 +209,7 @@ registerTool('lps_rodplace', (ed) => {
     onPoint(p) {
       const hM = +st.hRod;
       if (!(hM > 0)) { ed.app.message(t('Çubuk yüksekliği > 0 olmalı'), true); return; }
-      const doc = ed.doc, s = ed.defaultTextHeight() * 2;
+      const doc = ed.doc, s = (ed.app.textHeight || (auto ||= noteHeight(ed))) * 2;
       ensureLpsBlock(doc, ROD_BLOCK); ensureLayers(doc, [LAYERS.rod]);
       doc.addEntities(t('Yakalama çubuğu'), [makeInsert(ROD_BLOCK, p[0], p[1], s, LAYERS.rod, { YK_H: `h=${fmtN(hM, 2)} m` })]);
       getHost().renderLayers?.();
@@ -553,7 +554,7 @@ function downDialog(ring0, start) {
     };
     const place = () => {
       calc();
-      const s = H.editor.defaultTextHeight() * 2;
+      const s = noteHeight(H.editor, doc) * 2;
       ensureLpsBlock(doc, DOWN_BLOCK); ensureLayers(doc, [LAYERS.down]);
       const Hb = num(st.Hb);
       const ents = plan.pos.pts.map((p, i) => makeInsert(DOWN_BLOCK, p.x, p.y, s, LAYERS.down, Hb > 0 ? { YK_NO: tOut('İ{n}', { n: i + 1 }), YK_L: `L=${fmtN(Hb, 2)} m` } : { YK_NO: tOut('İ{n}', { n: i + 1 }) }));

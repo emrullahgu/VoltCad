@@ -548,7 +548,7 @@ export async function installPackage(name, data) {
     if (RT.has(v.manifest.id) && !(await confirmQ(t('Eklentiyi güncelle'), t('{id} zaten kurulu. {version} sürümüyle değiştirilsin mi?', { id: v.manifest.id, version: v.manifest.version }), t('Güncelle')))) return false;
     try { await DB.put({ id: v.manifest.id, manifest: pkg.manifest, code: pkg.code, fileName: String(name || '').slice(0, 120), installedAt: Date.now() }); } catch (err) { toast(t('Eklenti saklanamadı: {message}', { message: err.message }), true); return false; }
   }
-  toast(`${v.manifest.name} ${v.manifest.version} kuruldu`);
+  toast(t('{name} {version} kuruldu', { name: v.manifest.name, version: v.manifest.version }));
   if (v.warnings.length) console.warn('Eklenti manifest uyarıları:', v.warnings);
   await refresh();
   const ie = RT.get(v.manifest.id);
@@ -657,7 +657,7 @@ async function securityDialog() {
       D && rootPath ? h('div', { class: 'row' }, btn(t('Eklenti klasörünü ekle'), () => { ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + rootPath.replace(/[\\/]$/, '') + '\\...'; }, 'btn small')) : h('p', { class: 'note' }, t('Tarayıcıda eklentiler bir klasörden değil, tarayıcı deposundan yüklenir: güvenilir konum yoktur; güven ancak imza (güvenilir anahtar) ya da onayla verilir.')),
       h('p', { class: 'muted' }, tn('Güvenilir anahtarlar: {n} · güvenilen LISP dosyaları: {n2}', keys.length, { n2: lt.length })),
       h('div', { class: 'actions', style: 'flex-wrap:wrap' },
-        btn('Anahtarlar…', go(() => keysDialog())),
+        btn(t('Anahtarlar…'), go(() => keysDialog())),
         btn(t('LISP güveni…'), go(() => lispTrustDialog())),
         btn(t('Vazgeç'), () => { resolve(null); close(); }),
         btn(t('Uygula'), go(async () => { await applyTrustedPaths(ta.value.split(/\r?\n|;/).map((x) => x.trim()).filter(Boolean).join(';')); if (+sel.value !== SEC.secureload) await applySecureload(+sel.value); }), 'btn primary')));

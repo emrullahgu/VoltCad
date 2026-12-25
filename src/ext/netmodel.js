@@ -164,7 +164,7 @@ export async function netDialog(view = 'modes') {
         td(sel(c.dir, [['none', t('iki yönlü')], ['a2b', t('yönlü (A → B)')]], (v) => edit((D) => { D.couplings[i].dir = v; }))),
         td(sel(c.poles, polesOpts, (v) => edit((D) => { D.couplings[i].poles = v ? +v : null; }))),
         td(sel(c.normal, [['open', t('normalde açık')], ['closed', t('normalde kapalı')]], (v) => edit((D) => { D.couplings[i].normal = v; }))),
-        td(h('label', {}, h('input', { type: 'checkbox', checked: c.locked, onchange: (e) => edit((D) => { D.couplings[i].locked = e.target.checked; }) }), ' kilitli')),
+        td(h('label', {}, h('input', { type: 'checkbox', checked: c.locked, onchange: (e) => edit((D) => { D.couplings[i].locked = e.target.checked; }) }), ' ' + t('kilitli'))),
         td(h('button', { class: 'btn small danger', type: 'button', onclick: () => edit((D) => { D.couplings.splice(i, 1); }) }, t('Sil')))));
       const swRows = switchList(M).filter((s) => s.role !== 'coupling' && !(s.role === 'incomer' && M.branches.get(s.branch)?.source !== M.defaultSource)).map((s) => h('tr', {},
         td(s.label), td(s.role),

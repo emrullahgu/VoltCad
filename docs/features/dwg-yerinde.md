@@ -46,6 +46,7 @@ PoC raporu `docs/arastirma/2026-12-21-dwg-poc.md`.
 | Model uzayındaki LINE'ın uç noktaları | evet | Diğer özellikler (katman, renk…) değişmemiş olmalı |
 | Model uzayına yeni LINE | evet | Var olan katman; renk ByLayer / ByBlock / ACI; çizgi tipi, kalınlık, ölçek ByLayer; XDATA ve VoltCAD verisi (tel no, kablo, oda…) yok; var olan varlıkların üstünde |
 | Model uzayındaki basit varlığın silinmesi | evet | LINE, POINT, CIRCLE, ARC, LWPOLYLINE, ELLIPSE, SPLINE, RAY, XLINE, SOLID, TRACE, 3DFACE, TEXT, MTEXT; tepkisi / uzantı sözlüğü olmayan; sahip bloğunda çizim sırası tablosu olmayan |
+| `TEXTSIZE` (varsayılan yazı yüksekliği) | evet | Başlıktaki alan değiştirilir, öteki başlık değişkenleri aynen kalır; yazılan değer LibreDWG ile geri okunup denetlenir |
 | Başka her şey | hayır | Diğer türlerde değişiklik, yeni (LINE dışı) varlık, XDATA ya da VoltCAD verisi (tel no, kesit, kablo, oda, çapraz başvuru…) değişikliği, katman/blok/pafta/stil/başlık değişikliği, çizim sırası değişikliği |
 
 DWG'den gelen bir çizginin kopyası (COPY, OFFSET, TRIM, EXPLODE…) ya da kayıttan sonra geri alınan silinmiş çizgi **yeni LINE** sayılır.

@@ -565,7 +565,7 @@ export function evaluate(input = {}, opts = {}) {
   const targetsOf = (scope) => {
     if (!targetCache.has(scope)) {
       let list = [];
-      try { list = COLLECTORS[scope] ? COLLECTORS[scope](ctx) : []; } catch (err) { ctx.errors.push({ pack: null, rule: null, message: `${scope} hedefleri: ${err.message}` }); }
+      try { list = COLLECTORS[scope] ? COLLECTORS[scope](ctx) : []; } catch (err) { ctx.errors.push({ pack: null, rule: null, message: t('{scope} hedefleri: {message}', { scope, message: err.message }) }); }
       targetCache.set(scope, list);
     }
     return targetCache.get(scope);

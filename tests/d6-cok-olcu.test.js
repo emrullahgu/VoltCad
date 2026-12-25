@@ -52,3 +52,31 @@ test('belirsiz ad ve tutamaç okuyucuya bırakılır; az ölçülü dosya hiç d
   putDimBlocks(db, t.names);
   assert.equal(db.entities[0].name, '*D1'); assert.equal(db.entities[1].name, undefined); assert.equal(db.tables.BLOCK_RECORD.entries[0].entities[0].name, '*D6');
 });
+
+// ---- Çok bloklu dosyada eklemeler ----
+const bloklu = (B, N) => { // her üçüncü ekleme öznitelikli; bloklar iç içe
+  const doc = new CadDocument(), ln = { type: 'LINE', layer: '0', colorIndex: 256, startPoint: { x: 0, y: 0, z: 0 }, endPoint: { x: 1, y: 1, z: 0 } };
+  const ins = (i, k) => ({ type: 'INSERT', layer: '0', colorIndex: 256, name: 'BLK' + k, insertionPoint: { x: i, y: 0, z: 0 }, xScale: 1, yScale: 2, zScale: 1, rotation: 0.5, columnCount: i % 7 ? 1 : 2, rowCount: 1, columnSpacing: i % 7 ? 0 : 5,
+    ...(i % 3 ? {} : { attribs: [{ type: 'ATTRIB', layer: '0', colorIndex: 256, tag: 'NO', text: 'a' + i, startPoint: { x: i, y: 1, z: 0 }, textHeight: 1 }] }) });
+  for (let i = 0; i < B; i++) doc.blocks.set('BLK' + i, { name: 'BLK' + i, basePoint: { x: 0, y: 0, z: 0 }, entities: i % 5 ? [ln] : [ln, ins(0, i + 1)] });
+  doc.addEntities('i', Array.from({ length: N }, (_, i) => ins(i, (i * 7919) % B)));
+  return enc(writeDxf2004(doc));
+};
+
+test('çok bloklu dosyada ekleme adı çıkarılır, sonuç aynıdır (öznitelik, çoklu ekleme, iç içe blok)', async () => {
+  const lib = await LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)));
+  const u = bloklu(41, 120), t = takeDimBlocks(u, 1, { inserts: true });
+  assert.ok(t.names.size >= 120 + 8, `${t.names.size}`); assert.ok(!/AcDbM?(Insert|BlockReference|InsertBlock)\s+(66\s+1\s+)?2\s+BLK/.test(dec(t.bytes)));
+  const oku = (minLookups) => { const r = parseDrawing(lib, { Dwg_File_Type, Dwg_Object_Type }, 'x.dxf', u.slice().buffer, { minLookups }); return JSON.stringify([r.entities, r.blocks, r.damage], (k, v) => (k === 'xdata' ? undefined : v)); };
+  const a = oku(Infinity); assert.equal(oku(1), a); assert.equal(JSON.parse(a)[0].filter((e, i) => e.name === 'BLK' + ((i * 7919) % 41)).length, 120);
+});
+
+test('32 bitten uzun tutamaç kırpılınca kısa olanla karışmaz; ASCII dışı ve kaçışlı blok adı okuyucuda kalır', () => {
+  const ek = (h, n) => [[0, 'INSERT'], [5, h], [2, n], [10, '1']];
+  const u = enc(rec([0, 'SECTION'], [2, 'TABLES'], ...['A', 'B', 'C', 'ÇÖP', 'X\\U+0131'].flatMap((n) => [[0, 'BLOCK_RECORD'], [5, 'A'], [2, n]]), [0, 'ENDSEC'], [0, 'SECTION'], [2, 'ENTITIES'],
+    ...ek('1', 'A'), ...ek('100000001', 'B'), ...ek('2', 'B'), ...ek('3', 'ÇÖP'), ...ek('4', 'X\\U+0131'), ...ek('5', 'c'), [0, 'ENDSEC'], [0, 'EOF']));
+  const t = takeDimBlocks(u, 1, { inserts: true });
+  assert.deepEqual([...t.names], [['2', 'B']]); assert.equal(takeDimBlocks(u, 1).names, null, 'istenmedikçe eklemeye dokunulmaz');
+  const db = { entities: [{ type: 'INSERT', handle: '2', name: '' }, { type: 'INSERT', handle: '2', name: 'A' }], tables: {} };
+  putDimBlocks(db, t.names); assert.deepEqual(db.entities.map((e) => e.name), ['B', 'A']);
+});
