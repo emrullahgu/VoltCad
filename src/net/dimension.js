@@ -353,13 +353,18 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
   else {
     const IzTxt = iz.manual ? t('{Iz0} A (elle girilen toplam)', { Iz0: nf(iz.Iz0, 1) }) : `${n > 1 ? `${n} × ` : ''}${nf(iz.Iz0, 1)} × ${nf(iz.kt, 2)} × ${nf(iz.kg, 2)}${iz.ksoil && iz.ksoil !== 1 ? ` × ${nf(iz.ksoil, 2)}` : ''} = ${nf(iz.IzTot, 1)} A`;
     const okA = X.In != null && X.Ib <= X.In + 1e-9;
-    const okB = X.In != null && X.In <= iz.IzTot + 1e-9;
-    c1.lines.push(`Ib = ${nf(X.Ib, 1)} A ${okA ? '≤' : '>'} In = ${X.In ?? '?'} A ${okB ? '≤' : '>'} Iz = n·Iz0·kθ·kg${iz.ksoil && iz.ksoil !== 1 ? '·kρ' : ''} = ${IzTxt}${!iz.manual && n > 1 ? t(' (gruplama {group} devre)', { group: iz.group }) : ''}`);
+    // Ek E: harmonik nötr akımı kablonun gerçek kapasitesini düşürür; In ve 1,45 koşulu da bu kapasiteyle (faz akımı cinsinden) denetlenir
+    const kH = X.annex && !X.annex.outOfTable ? Math.min(1, X.Ib / X.annex.Isize) : 1, red = kH < 1 - 1e-9;
+    const IzH = red ? iz.IzTot * kH : iz.IzTot, IzN = red ? 'Iz,h' : 'Iz';
+    if (red) c1.IzH = IzH;
+    const okB = X.In != null && X.In <= IzH + 1e-9;
+    c1.lines.push(`Ib = ${nf(X.Ib, 1)} A ${okA ? '≤' : '>'} In = ${X.In ?? '?'} A ${red ? '; ' : okB ? '≤ ' : '> '}Iz = n·Iz0·kθ·kg${iz.ksoil && iz.ksoil !== 1 ? '·kρ' : ''} = ${IzTxt}${!iz.manual && n > 1 ? t(' (gruplama {group} devre)', { group: iz.group }) : ''}`);
+    if (red) c1.lines.push(t('Ek E ile düzeltilmiş kapasite Iz,h = {k} × {Iz} = {IzH} A {v} In = {In} A', { k: nf(kH, 3), Iz: nf(iz.IzTot, 1), IzH: nf(IzH, 1), v: okB ? '≥' : '<', In: X.In ?? '?' }));
     c1.deviceBad = !okA;
     let okC = true;
     if (X.i2?.I2 != null) {
-      okC = X.i2.I2 <= 1.45 * iz.IzTot * (1 + 1e-9);
-      c1.lines.push(`${X.i2.text} = ${nf(X.i2.I2, 1)} A ${okC ? '≤' : '>'} 1,45·Iz = ${nf(1.45 * iz.IzTot, 1)} A (${X.i2.basis})`);
+      okC = X.i2.I2 <= 1.45 * IzH * (1 + 1e-9);
+      c1.lines.push(`${X.i2.text} = ${nf(X.i2.I2, 1)} A ${okC ? '≤' : '>'} 1,45·${IzN} = ${nf(1.45 * IzH, 1)} A (${X.i2.basis})`);
     } else if (X.i2?.basis === 'aM') { okC = false; c1.lines.push(X.i2.text); }
     let okD = true;
     if (X.annex) {

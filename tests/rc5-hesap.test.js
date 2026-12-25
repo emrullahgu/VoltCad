@@ -9,6 +9,7 @@ import { levelText } from '../src/selectivity.js';
 import { icnStatus } from '../src/rules/panel-level.js';
 import { analyzeCabinet, ratingCheck, panelRating } from '../src/cabinet.js';
 import { scheduleRow, panelTotals } from '../src/agent/tools/elec-panel.js';
+import { annexE2024 } from '../src/harmonics.js';
 import { dimensionProject } from '../src/net/dimension.js';
 import { shortCircuitCalc } from '../src/agent/tools/elec-sc.js';
 
@@ -104,4 +105,16 @@ test('yalnız Ze: U0/Ze en büyük kısa devre akımı değildir — uygun kanı
   assert.deepEqual(bul(12), ['unchecked']); assert.deepEqual(bul(10), ['error']);
   // BOYUTLANDIR: ölçüt 2 yalnız alt sınırla uygun olamaz
   const R = boyut([a.p]).rows[0]; assert.equal(R.IkmaxStart, null); assert.notEqual(R.criteria.c2.status, 'ok');
+});
+
+test('BOYUTLANDIR, 3. harmonik: In ve 1,45 koşulu Ek E ile düzeltilmiş kapasiteyle (faz ve nötr esası, iki tablo)', () => {
+  // Ib = 33 A, In = 40 A, NYY 6 mm² (C, 30 °C): Iz = 41 A
+  const kos = (thd3, annexE, S) => { const p = pano({}, [devre({ P: 22.863, S, cable: `NYY 5x${S}`, In: 40, L: 5, thd3, sizeLock: true })]); return boyut([p], { annexE }).rows[0].criteria.c1; };
+  for (const [e, thd, k] of [['2009', 20, 0.86], ['2009', 33, 0.86], ['2009', 40, 0.86 / 1.2]]) {
+    const c = kos(thd, e, 6);
+    yakin(c.IzH, 41 * k, 1e-3); assert.equal(c.status, 'bad', `${e} %${thd}`); // eskiden yalnız Ib / k ≤ Iz → uygun (%20, %33)
+    assert.equal(kos(thd, e, 16).status, 'ok');
+  }
+  for (const thd of [20, 33, 40]) { const c = kos(thd, '2024', 6), a = annexE2024(33, 0.33 * thd); yakin(c.IzH, 41 * a.kEq, 1e-3); assert.equal(c.status, 41 * a.kEq < 40 ? 'bad' : 'ok'); }
+  for (const thd of [0, 15]) { const c = kos(thd, '2009', 6); assert.equal(c.IzH, undefined); assert.equal(c.status, 'ok'); }
 });
