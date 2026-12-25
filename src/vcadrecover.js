@@ -12,6 +12,7 @@ import { isUnsafeKey } from './safeobj.js';
 import { t } from './i18n.js';
 import { migrateVcad } from './vcad-migrate.js';
 import { checkDrawingLimits } from './drawinglimits.js';
+import { repairLists } from './entgeom.js';
 
 /**
  * Sonu okunamayan JSON'dan geçerli en uzun baş kısım. Kesme noktaları yalnız kök alanların ve kök dizilerin (katman, blok, nesne,
@@ -122,6 +123,7 @@ function dropBroken(o, { record, named, entity }) {
   for (const k of ['layouts', 'ltypes', 'textStyles']) keep(o, k, record);
   for (const b of Array.isArray(o.blocks) ? o.blocks : []) keep(b, 'entities', entity);
   for (const [i, l] of (Array.isArray(o.layouts) ? o.layouts : []).entries()) { if (typeof l.name !== 'string') { l.name = 'Layout' + (i + 1); n++; } keep(l, 'entities', entity); keep(l, 'viewports', record); }
+  for (const l of Array.isArray(o.layouts) ? o.layouts : []) { l.entities ??= []; l.viewports ??= []; } // yarım dosyada son paftanın pencere listesi yoktur: pafta sekmeleri kurulamıyordu
   keep(o, 'constraints', (c) => record(c?.a) && (!c.b || record(c.b)));
   keep(o, 'groups', named);
   return n;
@@ -141,7 +143,7 @@ export function readProject(buffer) {
   if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
   const record = (v) => v && typeof v === 'object' && !Array.isArray(v);
   const named = (v) => record(v) && typeof v.name === 'string';
-  const entity = (e) => record(e) && typeof e.type === 'string' && e.type.length > 0;
+  const entity = (e) => record(e) && typeof e.type === 'string' && e.type.length > 0 && !(e.type in {});
   const list = (a, valid) => a == null || (Array.isArray(a) && a.every(valid));
   const space = (v) => named(v) && list(v.entities, entity);
   const had = countOf(o), broken = dropBroken(o, { record, named, entity }); // tek bozuk kayıt yüzünden bütün proje reddedilmez
@@ -153,6 +155,9 @@ export function readProject(buffer) {
     || !list(o.idMap, Number.isSafeInteger);
   if (bad) throw new Error(t('Proje yapısı bozuk. Nesne, katman ya da tanım listesi okunamadı.'));
   if (broken) { pack.damage ||= { kind: 'vcad', kept: countOf(o) }; pack.damage.broken = broken; }
+  let hollow = 0; // koordinatı boş (null) nesne 0'da çizilirdi: bildirilir, DENETLE bulur
+  for (const own of [o, ...(o.blocks || []), ...(o.layouts || [])]) for (const e of own.entities || []) if (repairLists(e)) hollow++;
+  if (hollow) { pack.damage ||= { kind: 'vcad', kept: countOf(o) }; pack.damage.hollow = hollow; }
   checkDrawingLimits(o);
   // Sürüm denetimi ve göç de sekme değiştirilmeden yapılır. Eski sürüm bilgisi açılış iletisi için saklanır.
   const info = {};

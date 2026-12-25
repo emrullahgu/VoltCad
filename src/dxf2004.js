@@ -42,7 +42,11 @@ import { writeNormal, writePolyline, writeSpline, writeMTextFill, writeEdges, ha
 
 const R2D = 180 / Math.PI;
 const enc = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, (c) => '\\U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'));
+let badNums = 0;
+/** Son kayıtta sayı olmayan (NaN / sonsuz) değer yerine 0 yazıldı mı: kayıt penceresi söyler (src/savedrawing.js) */
+export const wroteBadNumbers = () => badNums > 0;
 const num = (v) => {
+  if (typeof v === 'number' && !Number.isFinite(v)) { badNums++; return '0.0'; }
   const n = Number(v) || 0;
   if (Number.isInteger(n)) return Number.isSafeInteger(n) ? n + '.0' : n.toFixed(1);
   const s = String(n);
@@ -88,7 +92,7 @@ const DIM_CLASSES = [['ARC_DIMENSION', 'AcDbArcDimension'], ['LARGE_RADIAL_DIMEN
  */
 export function writeDxf2004(doc, opts = {}) {
   if (EXT.writeView && !opts._view) return EXT.writeView(doc, () => writeDxf2004(doc, { ...opts, _view: true })); // açık BEDIT oturumu (src/ext/blocks.js)
-  const undo = [];
+  const undo = []; badNums = 0;
   try {
     for (const fn of EXT.dxfPrepares || []) undo.push(fn(doc));
     return writeDxf(doc, opts);

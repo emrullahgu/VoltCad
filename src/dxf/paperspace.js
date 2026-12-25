@@ -23,6 +23,23 @@ export function mviewOf(r) {
     ...(nums[0] ? { twistAngle: nums[0] * R2D } : {}), ...(frozen.length ? { frozenLayers: frozen } : {}) };
 }
 
+/**
+ * LAYOUT kaydı olmayan ama içi dolu *Paper_SpaceN blokları: paftası kurulmazsa çerçeve ve antet model uzayına düşüyor, pencereler siliniyordu.
+ * @returns {boolean} pafta kaydı kayıp (adı ve sayfa ayarı okunamadı): çizim hasarlı sayılır
+ */
+export function lostLayouts(db) {
+  const had = db.layouts.some((l) => !/^model$/i.test(l.name || '')), known = new Set(db.layouts.map((l) => l.br)), names = new Set(db.layouts.map((l) => String(l.name).toUpperCase()));
+  let lost = false, n = 1;
+  for (const b of db.blocks || []) {
+    const m = /^\*paper_space(\d*)$/i.exec(b?.name || '');
+    if (!m || !b.handle || known.has(b.handle) || !(db.entities || []).some((e) => e?.ownerBlockRecordSoftId === b.handle)) continue;
+    while (names.has('LAYOUT' + n)) n++;
+    names.add('LAYOUT' + n); db.layouts.push({ name: 'Layout' + n, br: b.handle, tab: db.layouts.length || 1 });
+    if (m[1] || had) lost = true;
+  }
+  return lost;
+}
+
 /** Kâğıt uzayı nesnelerini (isInPaperSpace) *Paper_Space bloğuna geçirir; o bloğun paftası yoksa kurar. db: ana tarafa giden veri */
 export function splitPaper(db) {
   const blk = (re) => (db.blocks || []).find((b) => re.test(b?.name || '')), ps = blk(/^\*paper_space$/i), ms = blk(/^\*model_space$/i);

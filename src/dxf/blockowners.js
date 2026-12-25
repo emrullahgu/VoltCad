@@ -11,20 +11,27 @@ const hex = (v) => { const n = parseInt(v, 16); return n > 0 ? n.toString(16).to
 
 /** Tarama sırasında (NeedCollector) blokları ve sahipsiz üyelerini izler */
 export class BlockOwners {
-  constructor() { this.recs = []; this.handles = new Set(); this.blocks = []; this.cur = null; this.top = 0xff; this.stray = false; }
+  constructor() { this.recs = []; this.handles = new Set(); this.blocks = []; this.cur = null; this.top = 0xff; this.stray = false; this.good = 0; this.lost = new Map(); }
   record(r) { const h = hex(r.find((p) => p[0] === 5)?.[1]); this.recs.push({ key: nameKey(r.find((p, i) => i && p[0] === 2)?.[1] ?? ''), h }); if (h) this.handles.add(h); }
   block(name, r) { this.blocks.push((this.cur = { name, miss: false, h: hex(r.find((p) => p[0] === 5)?.[1]) })); this.entity(r); }
   seen(h) { this.top = Math.max(this.top, parseInt(h, 16) || 0); }
   /** Tutamaç bir BLOCK_RECORD'un mu */
   knows(h) { return this.handles.has(hex(h)); }
   entity(r) {
-    if ((this.cur ? this.cur.miss : this.stray) || SUB.has(r[0][1].toUpperCase())) return;
+    if (SUB.has(r[0][1].toUpperCase())) return;
     let grp = false;
     for (let i = 1; i < r.length && r[i][0] !== 100; i++) {
       if (r[i][0] === 102) grp = r[i][1].trim().startsWith('{');
-      else if (r[i][0] === 330 && !grp) { if (this.knows(r[i][1])) return; if (!this.cur) this.stray = true; break; }
+      else if (r[i][0] === 330 && !grp) { if (this.knows(r[i][1])) { this.good++; return; } const h = hex(r[i][1]); if (h) this.lost.set(h, (this.lost.get(h) || 0) + 1); if (!this.cur) this.stray = true; break; }
     }
     if (this.cur) this.cur.miss = true;
+  }
+  /** Sahibi dosyada hiç tanımlı olmayan nesne sayısı (yerine konur ama bildirilir). Tablo yoksa ya da çoğu sahip boşsa hasar değil, dışa aktarıcının yazımıdır */
+  orphans(text) {
+    if (!this.lost.size || !this.recs.length) return 0;
+    for (const m of text.matchAll(/(?:^|\n)[ \t]*(?:5|105)[ \t]*\r?\n[ \t]*([0-9A-Fa-f]{1,16})(?=\s)/g)) this.lost.delete(hex(m[1]));
+    let n = 0; for (const k of this.lost.values()) n += k;
+    return n <= this.good ? n : 0;
   }
   /** top: dosyadaki en büyük tutamaç → {own: BLOCK sırası → sahip, defs: BLOCK sırası → tutamaç, recs: kayıt sırası → tutamaç, add: [[ad, tutamaç]], next, stray: ENTITIES'te boşa giden sahip var} ya da null */
   finish(top) {

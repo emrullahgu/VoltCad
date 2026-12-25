@@ -709,7 +709,7 @@ async function purgeDialog(ed) {
 // ---------------- AUDIT ----------------
 async function auditDialog(ed) {
   const H = getHost(), { h } = H, doc = ed.doc;
-  const rep = auditReport(doc);
+  const rep = auditReport(doc, modelOf(ed));
   const r = await withDlg('wide', (f, resolve, close) => {
     const rows = [
       ...rep.rows.map((x) => [x.label, x.fixLabel, String(x.count), t('onarılır')]),
@@ -717,7 +717,7 @@ async function auditDialog(ed) {
     ];
     f.append(
       h('h2', {}, t('Çizim denetimi (AUDIT)')),
-      h('p', { class: 'muted' }, t('{name}: {n} sorun, {f} onarılabilir. Onarım tek adımda geri alınır.', { name: doc.name, n: rep.total, f: rep.fixable })),
+      h('p', { class: 'muted' }, t('{name}: {n} sorun, {f} onarılabilir. Onarım tek adımda geri alınır.', { name: modelOf(ed).name, n: rep.total, f: rep.fixable })),
       rows.length ? h('div', { style: 'overflow:auto;max-height:52vh' }, h('table', { class: 'count-table' },
         h('thead', {}, h('tr', {}, ...[t('Denetim'), t('Bulgu'), t('Sayı'), t('Eylem')].map((x) => h('th', {}, x)))),
         h('tbody', {}, ...rows.map((c) => h('tr', {}, ...c.map((x, i) => h('td', i === 2 ? { class: 'n' } : {}, x)))))))

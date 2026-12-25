@@ -13,6 +13,7 @@ import { runHygiene, commitHygiene, reportRows } from '../hygiene.js';
 import { blockNameOk } from '../ops.js';
 import { attdefList, syncChanges, commitBlocks, userBlocks, dropEntities } from './core.js';
 import { combineOps, isGroupOpen } from '../undomem.js';
+import { commitAcross } from '../multicommit.js';
 import { t, N_ } from '../i18n.js';
 
 const U = (s) => String(s ?? '').trim().toUpperCase();
@@ -67,7 +68,12 @@ export function blockAudit(doc) {
       seen.add(T);
     }
   }
-  const defsOf = new Map();
+  issues.push(...insertIssues(doc));
+  return { issues };
+}
+/** Eklemelerin öznitelik denetimi (tek alan: model ya da pafta) */
+function insertIssues(doc) {
+  const issues = [], defsOf = new Map();
   for (const [id, it] of doc.items) {
     const e = it.e;
     if (e?.type !== 'INSERT' || !doc.blocks.has(e.name)) continue;
@@ -79,17 +85,25 @@ export function blockAudit(doc) {
     const orphan = [...have].filter((tg) => !d.all.has(tg));
     if (orphan.length) issues.push({ code: 'orphanAttrib', block: e.name, id, desc: t('"{name}" eklemesinde tanımsız: {tags}', { name: e.name, tags: orphan.join(', ') }), fixable: false });
   }
-  return { issues };
+  return issues;
 }
 
+/** Denetlenen alan dışındaki öteki alanlar: model + içeriği olan paftalar */
+const otherSpaces = (model, doc) => [model, ...(model.layouts || []).filter((L) => L._doc || L.entities?.length).map((L) => model.paperDoc(L))].filter((d) => d !== doc);
+const ITEMS_ONLY = Object.freeze({ ...AUDIT_OPTS, itemsOnly: true });
+
 /**
- * Tam denetim raporu: nesne düzeyi (hygiene) + blok yapısı.
+ * Tam denetim raporu: nesne düzeyi (hygiene) + blok yapısı; model ve bütün paftalar (etkin sekme hangisi olursa olsun aynı sonuç).
  * @returns {{hygiene:object, rows:object[], blocks:object[], total:number, fixable:number}}
  */
-export function auditReport(doc) {
+export function auditReport(doc, model = doc) {
   const hy = runHygiene(doc, AUDIT_OPTS, {});
   const rows = reportRows(hy.report);
   const { issues } = blockAudit(doc);
+  for (const d of otherSpaces(model, doc)) {
+    for (const r of reportRows(runHygiene(d, ITEMS_ONLY, {}).report)) { const x = rows.find((y) => y.fix === r.fix); if (x) x.count += r.count; else rows.push(r); }
+    issues.push(...insertIssues(d));
+  }
   const hyN = rows.reduce((s, r) => s + r.count, 0);
   return { hygiene: hy, rows, blocks: issues, total: hyN + issues.length, fixable: hyN + issues.filter((i) => i.fixable).length };
 }
@@ -127,12 +141,27 @@ export function auditFix(doc, o = {}) {
     const top = st[st.length - 1];
     if (commitHygiene(doc, hy, { label, onRestore: o.onRestore }) && st[st.length - 1] !== top) ops.push(st[st.length - 1]);
   }
+  // öteki alanlar (paftalar, pafta sekmesindeyken model): kendi yığınlarına yazılır, etkin belgedeki adımla birlikte geri alınır
+  const others = otherSpaces(o.model || doc, doc), per = new Map();
+  let far = 0, farSync = 0;
+  for (const d of others) {
+    const sync = new Map(), miss = new Map();
+    for (const i of insertIssues(d)) if (i.code === 'missingAttrib') { if (!miss.has(i.block)) miss.set(i.block, []); miss.get(i.block).push(i.id); }
+    for (const [n, ids] of miss) for (const c of syncChanges(d, n, { ids, keepOrphans: true })) sync.set(c.id, c.after);
+    const view = Object.create(d, { items: { value: new Map([...d.items].map(([id, it]) => [id, { id, e: sync.get(id) || it.e }])) } });
+    const r = runHygiene(view, ITEMS_ONLY, {}), list = [];
+    for (const id of new Set([...sync.keys(), ...r.model.touched])) list.push({ id, before: structuredClone(d.items.get(id).e), after: r.model.items.get(id)?.e ?? null });
+    if (list.length) per.set(d, list);
+    far += reportRows(r.report).reduce((s, x) => s + x.count, 0); farSync += sync.size;
+  }
+  if (others.length && ops.length) for (const d of others) d.rebuildAll?.(); // ortak blok tanımları değişmiş olabilir
+  if (per.size) { commitAcross(doc, per, label, { undo: () => o.onRestore?.('undo'), redo: () => o.onRestore?.('redo') }); ops.push(st[st.length - 1]); }
   if (!ops.length) return null;
   if (ops.length > 1 && !isGroupOpen(doc) && ops.every((op, i) => st[st.length - ops.length + i] === op)) {
     st.splice(st.length - ops.length, ops.length);
     st.push(combineOps(doc, ops, label));
   }
-  return { blocks: fixedBlocks + changes.length, entities: ent };
+  return { blocks: fixedBlocks + changes.length + farSync, entities: ent + far };
 }
 
 /** Rapor metni (komut satırı / metin penceresi / CSV yerine düz liste) */

@@ -23,6 +23,7 @@ import { checkStandards, fixProblems, commitFix, getDimStyleTable } from './stan
 import { combineOps, isGroupOpen } from './undomem.js';
 import { t, tOut, N_, numLocale, getOutLang } from './i18n.js';
 import { csvRow, csvCellQ, csvDec } from './csvout.js';
+import { missingPoint } from './entgeom.js';
 
 const TAU = Math.PI * 2;
 const clone = (o) => structuredClone(o);
@@ -125,7 +126,7 @@ function rec(R, step, fix, info = {}) {
 }
 function anyPoint(e) {
   for (const k of ['startPoint', 'center', 'insertionPoint', 'position', 'definitionPoint', 'corner1', 'firstPoint']) { const p = e[k]; if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) return [p.x, p.y]; }
-  const v = e.vertices?.find((q) => Number.isFinite(q.x) && Number.isFinite(q.y));
+  const v = e.vertices?.find?.((q) => Number.isFinite(q?.x) && Number.isFinite(q?.y));
   return v ? [v.x, v.y] : null;
 }
 const fixLabel = (fix, tr) => (FIX_LABELS[fix] ? tr(FIX_LABELS[fix]) : fix);
@@ -157,6 +158,7 @@ const PT_SKIP = new Set(['vertices', 'attribs', 'xdata']);
 /** Nesnede sonlu olmayan nokta koordinatı var mı (köşeler ayrı denetlenir) */
 function hasBadPoint(o, depth = 0) {
   if (!o || typeof o !== 'object' || depth > 8 || ArrayBuffer.isView(o)) return false;
+  if ('x' in o && 'y' in o && (o.x === null || o.y === null)) return true; // .vcad'e yazılan NaN null olur
   if (('x' in o || 'y' in o) && typeof (o.x ?? o.y) === 'number') {
     for (const k of ['x', 'y', 'z']) if (o[k] !== undefined && typeof o[k] === 'number' && !Number.isFinite(o[k])) return true;
   }
@@ -182,9 +184,10 @@ export function auditEntity(e0, ctx = {}) {
   if (!e0 || typeof e0 !== 'object') return { e: null, fixes: ['nan'], desc: [tOut('geçersiz nesne')] };
   let e = e0;
   const w = () => { if (e === e0) e = clone(e0); return e; };
-  if (hasBadPoint(e0)) return { e: null, fixes: ['nan'], desc: ['sonlu olmayan koordinat'] };
-  for (const k of SCALAR_DELETE[e0.type] || []) if (typeof e0[k] !== 'number' || !Number.isFinite(e0[k])) return { e: null, fixes: ['nan'], desc: [tOut('geçersiz {k}', { k })] };
-  if (e0.type === 'INSERT' && ctx.blocks && e0.name && !hasBlockCI(ctx.blocks, e0.name)) return { e: null, fixes: ['missingBlock'], desc: [tOut('blok "{name}" tanımlı değil', { name: e0.name })] };
+  if (hasBadPoint(e0)) return { e: null, fixes: ['nan'], desc: [tOut('sonlu olmayan koordinat')] };
+  const noPt = missingPoint(e0); if (noPt) return { e: null, fixes: ['nan'], desc: [tOut('geçersiz {k}', { k: noPt })] };
+  for (const k of (Object.hasOwn(SCALAR_DELETE, e0.type) && SCALAR_DELETE[e0.type]) || []) if (typeof e0[k] !== 'number' || !Number.isFinite(e0[k])) return { e: null, fixes: ['nan'], desc: [tOut('geçersiz {k}', { k })] };
+  if (e0.type === 'INSERT' && ctx.blocks && !(e0.name && hasBlockCI(ctx.blocks, e0.name))) return { e: null, fixes: ['missingBlock'], desc: [tOut('blok "{name}" tanımlı değil', { name: e0.name ?? '' })] };
   // köşeler
   if (Array.isArray(e0.vertices)) {
     const badV = (q) => { const v = q?.vertex || q; return !v || !Number.isFinite(v.x) || !Number.isFinite(v.y) || (v.z !== undefined && !Number.isFinite(v.z)); }; // MLINE köşesi {vertex, …}
@@ -239,6 +242,7 @@ function auditStage(M, o, R) {
     }
     if (r.e !== it.e) { setE(M, id, r.e); for (const f of new Set(r.fixes)) rec(R, 'audit', f, { id, e: it.e, desc: r.desc.join('; ') }); }
   }
+  if (o.itemsOnly) return; // öteki alanlar (pafta): blok ve katman tabloları modelle ortaktır, bir kez denetlenir
   // blok tanımları (görünürlük durumlu bloklarda dizin bozulmasın diye silme yapılmaz, yalnız değer düzeltilir)
   for (const [name, b] of [...blocks]) {
     if (/^\*(model|paper)_space/i.test(name) || isXrefBlock(b) || !Array.isArray(b.entities)) continue;

@@ -40,7 +40,7 @@ import { x2FromLibredwg } from './dxf/x2scan.js'; // u2-10a
 import { sortBlocks, fixViewportIds, fixViewportTwist } from './dxf/x2model.js'; // u2-10a
 import { convertHardened, readFile } from './dwg/hardened.js'; // Ü7
 import { completeDxf } from './dxf/completedxf.js'; // dosya uyumu
-import { splitPaper } from './dxf/paperspace.js';
+import { splitPaper, lostLayouts } from './dxf/paperspace.js';
 import { readerBytes } from './dxf/codepage.js'; // dosya uyumu
 import { stripTypes, missingPlain } from './dxf/stripunknown.js'; // dosya uyumu
 import { pickHeader } from './dxf/headerkeep.js'; // dosya uyumu
@@ -105,7 +105,7 @@ export function damageReport(d, readError, isDxf) {
   const uncertain = d.status === 'failed' || d.status === 'unreliable';
   if (d.status !== 'repaired' && d.status !== 'unrepaired' && !uncertain && !d.part && !critical) return null;
   return { dropped: (Array.isArray(d.dropped) ? d.dropped.length : d.dropped) || 0, unknown: !!d.mapLost, truncated: !!d.truncated, badNumbers: d.badNumbers || 0,
-    headerLost: !!d.headerLost, classObjs: d.classObjs || 0, orphans: d.orphans || 0, critical: critical || !!d.part || uncertain, kind: isDxf ? 'dxf' : 'dwg' };
+    headerLost: !!d.headerLost, classObjs: d.classObjs || 0, orphans: d.orphans || 0, ...(d.owners ? { owners: d.owners } : {}), critical: critical || !!d.part || uncertain, kind: isDxf ? 'dxf' : 'dwg' };
 }
 
 /** DWG başlığındaki komut değişkenleri; convert() bazılarını (PELLIPSE) aktarmadığından doğrudan okunur */
@@ -170,6 +170,8 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     try { buffer = completeDxf(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), pass.need, tinfo.label, tinfo.ver); } catch { /* özgün baytlarla okunur */ }
     delete pass.need;
   }
+  if (pass?.lostOwners) Object.assign(damage, { status: 'repaired', owners: pass.lostOwners });
+  if (pass) delete pass.lostOwners;
   const rawT = pass?.rawT;
   if (rawT) delete pass.rawT;
   const srcDxf = text && !viewer ? sourceDxf(text) : null; // u2-3-dxf-yama: kaynak belge (kayıtta değişmeyen her şey aynen yazılır)
@@ -315,6 +317,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
     out.dwgSource = dwgSource; // Ü2.6: src/ext/dwginplace.js yükleme kancası saklar
     if (dwgSource.bytes) { try { stampRaw(dwgSource.bytes, [out.entities, ...out.blocks.map((b) => b.entities)]); } catch { /* kap çözülemedi: yerinde kayıt da aynı nedenle reddedilir */ } }
   }
+  const noLayout = lostLayouts(out); // LAYOUT kaydı kayıp pafta
   if (isDxf) splitPaper(out); // R12: kâğıt uzayı nesneleri (67) paftaya
   if (isDxf) fixViewportIds([out.entities, ...out.blocks.map((b) => b.entities)], out.x2?.vps); // u2-10a
   fixViewportTwist([out.entities, ...out.blocks.map((b) => b.entities)], out.x2);
@@ -330,6 +333,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   if (damaged) (out.warnings ||= []).push({ code: 'badArray', n: damaged });
   if (isDxf && (damage.truncated || dxfTruncated(buffer))) (out.warnings ||= []).push({ code: 'truncated' }); // yarım dosya: src/ext/openguard.js
   if (isDxf && (lost > 0 || damage.odd)) Object.assign(damage, { status: 'repaired', dropped: damage.dropped + Math.max(0, lost), part: !(damage.dropped + Math.max(0, lost)) }); // yapı sağlam görünüyor ama okuyucu kayıt atladı / atlamış olabilir
+  if (noLayout) Object.assign(damage, { status: damage.status === 'clean' ? 'repaired' : damage.status, part: true });
   if (tinfo.bad) (out.warnings ||= []).push({ code: 'badChars' });
   const rep = damageReport(damage, readError, isDxf);
   // Hiçbir şey okunamadıysa boş çizim açılmaz: kullanıcı çizimin gerçekten boş olduğunu sanabilirdi (sağlam çizimde en az "0" katmanı vardır)

@@ -98,7 +98,7 @@ export async function run(file = null) {
   const doc = H.modelDoc || H.doc, found = auditReport(doc).total;
   const fixed = found ? auditFix(doc, { label: t('Kurtarma onarımı') }) : null;
   H.editor?.render?.(); H.renderer?.request?.();
-  const lines = recoverLines({ loss, found, fixed, n: doc.items.size, layers: doc.layers.size });
+  const lines = recoverLines({ loss, found, fixed, n: doc.items.size + (doc.layouts || []).reduce((s, L) => s + (L._doc ? L._doc.order.length : L.entities?.length || 0), 0), layers: doc.layers.size });
   const { h } = H;
   await H.openDlg((form, resolve, close) => {
     form.append(h('h2', {}, loss.length ? t('Kurtarma sonucu: dosya hasarlı') : t('Kurtarma sonucu: dosya sağlam')), h('p', { class: 'muted' }, f.name), ...lines.map((m) => h('p', {}, m)),

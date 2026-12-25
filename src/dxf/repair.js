@@ -115,6 +115,11 @@ const SHAPE = { LINE: ['AcDbLine', [10, 20, 11, 21]], CIRCLE: ['AcDbCircle', [10
   TEXT: ['AcDbText', [10, 20, 40]], LWPOLYLINE: ['AcDbPolyline', [10, 20]], ELLIPSE: ['AcDbEllipse', [10, 20, 11, 21, 40]], INSERT: ['AcDbBlockReference AcDbMInsertBlock', [2, 10, 20]],
   VIEWPORT: ['AcDbViewport', [10, 20, 40, 41]], MTEXT: ['AcDbMText', [10, 20]], SOLID: ['AcDbTrace', [10, 20]], TRACE: ['AcDbTrace', [10, 20]], '3DFACE': ['AcDbFace', [10, 20]], SPLINE: ['AcDbSpline AcDbHelix', []], HATCH: ['AcDbHatch', [10, 20]] };
 
+/** Konum grupları (10–59) bir kez yazılan türler: ikinci kez görülürse arada silinen baytlar iki nesneyi birleştirmiştir */
+const ONCE = new Set(['LINE', 'CIRCLE', 'ARC', 'POINT', 'ELLIPSE', 'SOLID', 'TRACE', '3DFACE']);
+/** Satır içinde boşlukla ezilmiş bölge (sayı, kod ya da tutamaç bu kadar boşlukla yazılmaz): satır sonları da gitmiş, kayıtlar birleşmiştir */
+const padded = (b, s, e) => { if (e - s > 64) for (let run = 0; s < e; s++) if (b[s] !== SP) run = 0; else if (++run > 39) return true; return false; };
+const freeText = (c, sec) => c === 1 || c === 3 || (c === 4 && sec !== 'TABLES') || (c >= 300 && c < 320) || c >= 999;
 const HATCH_COUNTS = new Set([78, 79, 91, 92, 93, 95, 96, 97, 98]); // sınır, köşe, düğüm, kaynak, desen, çizgi parçası ve tohum sayıları; ötekiler (renk, biçem, desen türü) 0 yazılınca nesne okunur
 /**
  * @param {Uint8Array} b metin DXF (satır sonu \n ya da \r\n)
@@ -193,6 +198,7 @@ export function repairDxfText(b) {
       at = recAt = to; continue;
     }
     at = ln;
+    if (padded(b, s1, e1) || (!freeText(code, sec) && padded(b, s2, e2))) odd++;
     // Açıklama satırı her yerde geçerlidir; LibreDWG bölüm içinde görünce o bölümün kalanını okumaz. Çıkarılır, hasar sayılmaz
     if (code === 999 && sec) { cut(s1, at); edits--; continue; }
     if (code === 0) {
@@ -209,6 +215,7 @@ export function repairDxfText(b) {
       else if (name === 'BLOCK' && sec === 'BLOCKS') { closeTo(s1, 'BLOCK'); block = true; } else if (name === 'ENDBLK' && sec === 'BLOCKS') { if (poly) closeTo(s1, 'SEQEND'); block = false; }
       else if (name === 'POLYLINE') { if (poly) closeTo(s1, 'SEQEND'); poly = true; } else if (name === 'SEQEND') poly = false; else if (poly && name !== 'VERTEX') closeTo(s1, 'SEQEND');
       if (name !== 'SECTION' && name !== 'ENDSEC' && (!sec || sec === 'HEADER' || (sec === 'CLASSES' && name !== 'CLASS'))) odd++; // bölüm başı silinmiş: kayıtlar yanlış bölümde
+      if (sec === 'BLOCKS' && !block && !wantSec && name !== 'ENDBLK') odd++; // blok dışında nesne: ENTITIES başlığı ya da BLOCK kaydı silinmiş
       if (!wantSec && ((sec === 'TABLES' && !TABLES.has(name)) || ((sec === 'ENTITIES' || sec === 'BLOCKS') && !ENTS.has(name) && !classes.has(name) && nearName(name)))) odd++;
       recParts = parts.length; recKeep = keep; rec = name; recAt = s1; recBad = false; named = !(sec === 'TABLES' && NAMED.has(name)); strange = (sec === 'ENTITIES' || sec === 'BLOCKS') && !ENTS.has(name) && !classes.has(name);
       if (sec === 'ENTITIES' || sec === 'BLOCKS') { shape = Object.hasOwn(SHAPE, name) ? SHAPE[name] : null; if (shape) { got.clear(); alien = false; app = false; } }
@@ -218,11 +225,13 @@ export function repairDxfText(b) {
     if (code === 176 && last === 70 && rec === 'VISUALSTYLE') stuck = true;
     last = code;
     if (code >= 1000) app = true; else if (code === 5 && !app && sec !== 'OBJECTS' && sec !== 'HEADER') own++;
+    else if (code === 2 && sec === 'TABLES' && named && NAMED.has(rec) && !app) odd++; // ikinci ad: iki tablo kaydı birleşmiş
     else if (code === 2 && !named) { named = true; if (rec === 'LAYER') layerRec = true; }
     if (shape && !app) { // XDATA'dan önce
       if (code >= 1000) app = true;
       else if (code === 5 && got.has(5)) alien = true;
       else if (code === 100) { const f = badMark(b, s2, e2), m = f ? String.fromCharCode(...f) : markText(b, s2, e2); if (m !== 'AcDbEntity' && !shape[0].split(' ').includes(m)) alien = true; }
+      else if (code >= 10 && code < 60 && got.has(code) && ONCE.has(rec)) alien = true;
       got.add(code);
     }
     if (wantSec) { if (code === 2) sec = nameOf(b, s2, e2) || '?'; if (!SECTIONS.has(sec)) odd++; wantSec = false; }

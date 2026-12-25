@@ -14,6 +14,7 @@ import { docPathOf, samePath } from './checkout.js';
 import { lastPatchReport, patchActive } from './dxf/patchwriter.js';
 import { satSolids, srcDxfVersion, patchKeeps, sourceDrops } from './dxf/upgrade.js';
 import { allEntities } from './lossreport.js';
+import { wroteBadNumbers } from './dxf2004.js';
 import { abortable } from './ui/dialogs.js';
 import { FORMATS, formatOf, formatLabel, idOfSaveFormat, defaultName, dxfVersion, dxfVerOf, dxfIdOf, acName, r12Report, countImages, lossLines, typedPath } from './savefmt.js';
 
@@ -119,8 +120,8 @@ export function createSaver(d) {
     EXT.quietLoss = true; // kayıp satırı ayrı ileti olarak değil, kayıt sonucuyla birlikte gösterilir (src/ext/lossreport.js)
     let data;
     try { data = d.writeDxf2004(doc, { version: dxfVerOf(id) }); } finally { EXT.quietLoss = false; }
-    const ver = dxfVersion(data), acis = satSolids(data), from = patchActive(doc) ? (patchKeeps(doc, dxfVerOf(id)) ? '' : doc._srcDxf.text) : doc._tplDxf, src = from ? sourceDrops(from, data) : {}; // _tplDxf: yamasız DXF 2000 şablonu
-    return { id, data, mime: DXF_MIME, ext: f.ext, label: formatLabel(id, ver), ver, patched: patchActive(doc) && patchKeeps(doc, dxfVerOf(id)) && lastPatchReport?.mode === 'patch' && lastPatchReport.version === ver, ...lossLines({ ...(EXT.lastLoss?.() || {}), images: countImages(doc), acis, src }) };
+    const badNums = wroteBadNumbers(), ver = dxfVersion(data), acis = satSolids(data), from = patchActive(doc) ? (patchKeeps(doc, dxfVerOf(id)) ? '' : doc._srcDxf.text) : doc._tplDxf, src = from ? sourceDrops(from, data) : {}; // _tplDxf: yamasız DXF 2000 şablonu
+    return { id, data, mime: DXF_MIME, ext: f.ext, label: formatLabel(id, ver), ver, patched: patchActive(doc) && patchKeeps(doc, dxfVerOf(id)) && lastPatchReport?.mode === 'patch' && lastPatchReport.version === ver, ...lossLines({ ...(EXT.lastLoss?.() || {}), images: countImages(doc), acis, src, badNums }) };
   }
   const filtersOf = (m) => [{ name: m.id === 'vcad' ? t('VoltCAD projesi') : m.id === 'dxfr12' ? 'DXF (AutoCAD R12)' : `DXF (AutoCAD ${acName(m.ver) || '2004'})`, extensions: [m.ext] }];
 

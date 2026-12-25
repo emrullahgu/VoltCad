@@ -35,6 +35,7 @@ export function damageMessages(d, side = false) {
     if (d.crc?.length) L.push(t('Proje dosyasının içeriği bozulmuş (sağlama tutmuyor: {names}); çizimde yanlış veri olabilir.', { names: d.crc.slice(0, 3).join(', ') }));
     if (d.missing) L.push(tn('Projede {n} gömülü dosya eksik. Resimler ya da katı cisimler eksik görünebilir.', d.missing, { n: d.missing }));
     if (d.broken) L.push(tn('Dosya bozuk: {n} kayıt okunamadı ve atlandı (nesne, katman ya da başka bir tanım olabilir).', d.broken, { n: d.broken }));
+    if (d.hollow) L.push(tn('Dosya bozuk: {n} nesnenin geometrisi eksik ya da boş okundu. Özgün dosyanın üzerine kaydetmek yerine farklı adla kaydedin.', d.hollow, { n: d.hollow }));
     if (d.chars) L.push(t('Dosyada çözülemeyen karakterler var. Bazı yazılar ya da adlar yanlış olabilir.'));
     if (d.mapping) L.push(t('Nesne kimlikleri tutarsız. Gruplar ya da kısıtlamalar eksik olabilir.'));
   } else {
@@ -44,6 +45,7 @@ export function damageMessages(d, side = false) {
     if (d.badNumbers) L.push(tn('{n} nesnede okunamayan sayı var; yerine 0 yazıldı, geometrisini denetleyin.', d.badNumbers, { n: d.badNumbers }));
     if (d.headerLost) L.push(t('Çizim ayarları (birim, ölçek, geçerli katman) okunamadı; varsayılanlar kullanıldı.'));
     if (d.orphans) L.push(tn('{n} nesne bağlı olduğu bloğu bulunamadığı için gösterilemiyor.', d.orphans, { n: d.orphans }));
+    if (d.owners) L.push(tn('{n} nesnenin bağlı olduğu blok dosyada tanımlı değil; dosyada bulunduğu yere kondu. Yerini denetleyin.', d.owners, { n: d.owners }));
     if (d.critical || d.classObjs) L.push(t('Dosyanın bir bölümü okunamadı; çizim eksik olabilir.'));
   }
   if (!side) L.push(t('Özgün dosya korunuyor: Kaydet yeni bir ad sorar. Varsa .bak yedeğini KURTAR komutuyla açıp karşılaştırın.'));
