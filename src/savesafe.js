@@ -67,7 +67,7 @@ export function parseSeen(raw) {
 }
 
 /** Kurtarılan çizimin açılış adı: "pano.dwg" → "pano_kurtarilan.vcad" (IndexedDB kurtarmasıyla aynı kural) */
-export function recoveredName(name) {
+export function recoveredName(name, ext = 'vcad') {
   const base = String(name || '').replace(/^.*[\\/]/, '').replace(/\.(dwg|dxf|vcad|sv\$)$/i, '') || 'kurtarilan';
-  return base + '_kurtarilan.vcad';
+  return `${base.replace(/(_kurtar[ıi]lan)+$/i, '')}_kurtarilan.${ext}`; // yeniden kurtarılan çizimde ek yinelenmez
 }

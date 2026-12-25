@@ -236,7 +236,13 @@ function createWindow() {
   } catch { /* sınama penceresi */ }
   const savePlace = winstate.track(win, { fs, dir: dataDir, screen });
   win.on('page-title-updated', (e) => e.preventDefault()); // başlığı 'set-state' verir; sayfanın web başlığı ("Online DWG / DXF…") görev çubuğunda görünmez
-  win.loadURL('app://local/index.html');
+  let failed = 0; // sayfa yüklenemediyse (dosya geçici olarak kilitli, güvenlik yazılımı tarıyor) boş pencere kalmaz: yeniden denenir
+  win.webContents.on('did-fail-load', (_e, code, desc, _url, isMain) => {
+    if (isMain === false || code === -3 || !hasWin()) return; // -3: yeni gezinme öncekini kesti
+    console.error('[pencere] sayfa yüklenemedi:', code, desc);
+    if (failed++ < 3) setTimeout(() => { if (hasWin()) win.loadURL('app://local/index.html')?.catch?.(() => {}); }, 1000);
+  });
+  win.loadURL('app://local/index.html')?.catch?.(() => {}); // hata yukarıda ele alınır
   // yeniden yükleme / gezinme: yeni sayfa abone olana kadar dosyalar bekletilir ('renderer-ready' IPC'si aşağıda)
   win.webContents.on('did-start-loading', () => { rendererReady = false; });
   require('./crashguard.cjs').guardWindow({ win, dialog, t, // r6: pencere çöktü / yanıt vermiyor
@@ -331,7 +337,9 @@ if (profileGate.action === 'fail') {
 else if (PLATFORM !== 'win32') app.quit(); // macOS / Linux: ölü sürecin kilidi kendiliğinden geçersizdir
 else instance.waitForLock({ background: true, request: askLock, fs, dir: app.getPath('userData'), token: ackToken }).then((r) => { if (r === 'locked') run(); else app.quit(); }); // önceki süreç çöktüyse kilidi bırakması beklenir
 function run() {
-  if (process.versions.electron) process.on('uncaughtException', createErrorSink({ fs, dir: () => app.getPath('userData'), show: (o) => (hasWin() ? dialog.showMessageBox(win, o) : dialog.showMessageBox(o)) }));
+  let started = false; // pencere açılmadan düşen hata: süreç penceresiz ve sessiz kalmasın — hata.log'a yazılır, gösterilir, program kapanır
+  const onError = createErrorSink({ fs, dir: () => app.getPath('userData'), show: (o) => (hasWin() ? dialog.showMessageBox(win, o) : Promise.resolve(dialog.showMessageBox(o)).finally(() => { if (!started) app.quit(); })) });
+  if (process.versions.electron) process.on('uncaughtException', onError);
   // eski / işaretsiz profil: yeni ana sürümle ilk kullanımdan önce IndexedDB + Local Storage yedeği
   try { profileGuard.runBackup(fs, profileGate); } catch (err) { console.error('Profil yedeği alınamadı', err); }
   app.on('second-instance', (_e, argv, workingDirectory, data) => {
@@ -365,7 +373,9 @@ function run() {
     protocol.handle('app', (req) => {
       const full = plat.resolveAppPath(DIST, req.url, PLATFORM);
       if (!full) return new Response('Forbidden', { status: 403 });
-      return net.fetch(pathToFileURL(full).toString()).then(async (res) => {
+      // var olan dosya bir an okunamazsa (güvenlik yazılımı tarıyor) sayfa boş kalmasın: üç kez daha denenir
+      const read = (left) => net.fetch(pathToFileURL(full).toString()).catch((err) => { if (!left || !fs.existsSync(full)) throw err; return new Promise((r) => setTimeout(r, 250)).then(() => read(left - 1)); });
+      return read(3).then(async (res) => {
         if (full.toLowerCase().endsWith('.wasm')) return new Response(await res.arrayBuffer(), { headers: { 'content-type': 'application/wasm' } });
         // Electron başlık politikası: <meta> CSP ile aynı (electron/ipc/egress.cjs CSP_POLICY)
         if (full.toLowerCase().endsWith('.html')) return new Response(await res.arrayBuffer(), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': egressIpc.CSP_POLICY } });
@@ -388,7 +398,8 @@ function run() {
     const early = openQueue.splice(0), own = PLATFORM === 'darwin' && early.length ? [] : fileArgs(process.argv, process.cwd());
     for (const p of [...own, ...early]) if (!openQueue.some((q) => keyOf(q) === keyOf(p))) openQueue.push(p);
     createWindow();
-  });
+    started = true;
+  }).catch((err) => { console.error('Açılış başarısız', err); onError(err); });
   app.on('before-quit', () => { quitting = true; });
   app.on('window-all-closed', () => { if (plat.quitOnAllClosed(PLATFORM)) app.quit(); });
   app.on('will-quit', () => { watcher.stop(); releaseAllLocks(); });

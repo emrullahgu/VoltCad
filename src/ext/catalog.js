@@ -428,7 +428,7 @@ function checkDialog() {
   H.openDlg((f, resolve, close) => {
     f.append(h('h2', {}, t('Katalog denetimi')),
       h('p', {}, t('{v} kayıt; {v2} hatalı, {v3} uyarılı; {length} başvuru katalogda yok.', { v: S.store.size(), v2: r.bad.filter((b) => b.errors.length).length, v3: r.bad.filter((b) => !b.errors.length).length, length: r.missing.length })),
-      r.missing.length ? h('div', { class: 'bad' }, t('Eksik kimlikler: {v}', { v: r.missing.join(', ') })) : null,
+      r.missing.length ? h('div', { class: 'bad' }, t('Eksik kimlikler: {v}', { v: r.missing.join(', ') })) : '',
       ...r.bad.slice(0, 40).map((b) => h('div', { style: 'font-size:11px' }, h('b', {}, `${b.id} [${LAYER_LABEL[b.layer]}] `),
         ...b.errors.map((e) => h('span', { class: 'bad' }, `${e.path} ${e.msg}; `)), ...b.warnings.map((w) => h('span', { class: 'muted' }, `${w.path} ${w.msg}; `)))),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat'))));
@@ -518,7 +518,7 @@ function renderTab(el) {
     detailBox.replaceChildren(
       h('div', { class: 'section-title' }, recordText(rec)),
       h('div', { class: 'prop-grid' }, ...kv),
-      !v.ok || v.warnings.length ? h('div', { style: 'font-size:11px' }, ...v.errors.map((e) => h('div', { class: 'bad' }, `${e.path} ${e.msg}`)), ...v.warnings.map((w) => h('div', { class: 'muted' }, `${w.path} ${w.msg}`))) : null,
+      !v.ok || v.warnings.length ? h('div', { style: 'font-size:11px' }, ...v.errors.map((e) => h('div', { class: 'bad' }, `${e.path} ${e.msg}`)), ...v.warnings.map((w) => h('div', { class: 'muted' }, `${w.path} ${w.msg}`))) : '',
       actions, projRows);
   }
 

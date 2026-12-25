@@ -532,8 +532,8 @@ async function attIn(H = getHost()) {
     const review = () => { resolve(true); close(); setTimeout(() => openDataGrid({ kind: res.source.kind, params: { ...res.source.params, uids: undefined }, onlySel: false, pending: d.edits, note: `${file.name}: ${diffSummary(d)}` }), 0); };
     f.append(h2(H, t('Öznitelikleri içe aktar (ATTIN) — {file}', { file: file.name })),
       h('p', {}, diffSummary(d)),
-      d.unknownKeys.length ? h('p', { class: 'muted' }, t('Belgede bulunmayan satırlar: {list}', { list: d.unknownKeys.slice(0, 6).map((x) => `${x.row} (${x.key})`).join(', ') + (d.unknownKeys.length > 6 ? '…' : '') })) : null,
-      errs.length ? h('ul', { class: 'err', style: 'font-size:12px' }, ...errs) : null,
+      d.unknownKeys.length ? h('p', { class: 'muted' }, t('Belgede bulunmayan satırlar: {list}', { list: d.unknownKeys.slice(0, 6).map((x) => `${x.row} (${x.key})`).join(', ') + (d.unknownKeys.length > 6 ? '…' : '') })) : '',
+      errs.length ? h('ul', { class: 'err', style: 'font-size:12px' }, ...errs) : '',
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         h('button', { class: 'btn', type: 'button', onclick: review, disabled: d.edits.length ? undefined : true }, t('Izgarada incele')),

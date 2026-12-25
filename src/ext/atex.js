@@ -389,16 +389,16 @@ function markDialog(ed) {
       if (!v) { prev.replaceChildren(h('div', { class: 'muted' }, t('Boş bırakılırsa atanmış işaret kaldırılır (blok özniteliği / katalog verisi kullanılır).'))); return; }
       const p = parseExMarking(v);
       prev.replaceChildren(
-        p.gas ? h('div', {}, t('Gaz: {part}{epl}', { part: partText(p.gas), epl: p.gas.eplFrom && p.gas.eplFrom !== 'işaret' ? t(' (EPL {eplFrom} üzerinden)', { eplFrom: p.gas.eplFrom }) : '' })) : null,
-        p.dust ? h('div', {}, t('Toz: {part}', { part: partText(p.dust, true) })) : null,
-        p.ta ? h('div', {}, `Ta: ${p.ta[0]} … ${p.ta[1]} °C`) : null,
-        p.cert ? h('div', {}, t('Sertifika: {cert}', { cert: p.cert })) : null,
+        p.gas ? h('div', {}, t('Gaz: {part}{epl}', { part: partText(p.gas), epl: p.gas.eplFrom && p.gas.eplFrom !== 'işaret' ? t(' (EPL {eplFrom} üzerinden)', { eplFrom: p.gas.eplFrom }) : '' })) : '',
+        p.dust ? h('div', {}, t('Toz: {part}', { part: partText(p.dust, true) })) : '',
+        p.ta ? h('div', {}, `Ta: ${p.ta[0]} … ${p.ta[1]} °C`) : '',
+        p.cert ? h('div', {}, t('Sertifika: {cert}', { cert: p.cert })) : '',
         ...p.errors.map((x) => h('div', { class: 'bad' }, x)), ...p.warnings.map((x) => h('div', { style: 'color:var(--warn)' }, '⚠ ' + x)));
     };
     show();
     const nonEq = ids.filter((id) => !isEquipment(ed.doc.items.get(id).e)).length;
     f.append(h('h2', {}, t('Ex işareti — {idsCount} blok', { idsCount: ids.length })), inp, prev,
-      nonEq ? h('p', { class: 'note' }, t('{nonEq} blok VoltCAD sembolü değil; Ex işareti atanınca bölge denetimine girer.', { nonEq })) : null,
+      nonEq ? h('p', { class: 'note' }, t('{nonEq} blok VoltCAD sembolü değil; Ex işareti atanınca bölge denetimine girer.', { nonEq })) : '',
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', 'data-ex': 'mark-apply', onclick: () => {
           const v = inp.value.trim();

@@ -82,7 +82,7 @@ async function overkillDialog(ed) {
       h('div', { style: 'margin-left:20px' }, box('ignoreWidths', t('Polyline parça genişliklerini yok say')), box('noBreak', t('Polyline\'ları bölme (polyline\'lar değişmez)'))),
       box('overlap', t('Kısmen örtüşen eş doğrultulu nesneleri birleştir')),
       box('endToEnd', t('Uç uca eklenmiş eş doğrultulu nesneleri birleştir')),
-      inPaper ? null : box('blocks', t('Blok tanımlarının içini de temizle (blokları değiştirir)'), t('Varsayılan kapalı: blok tanımlarına dokunulmaz')),
+      inPaper ? '' : box('blocks', t('Blok tanımlarının içini de temizle (blokları değiştirir)'), t('Varsayılan kapalı: blok tanımlarına dokunulmaz')),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(false); close(); } }, t('Vazgeç')),
         h('button', { class: 'btn primary', type: 'button', onclick: go }, t('Tamam'))));
@@ -244,7 +244,7 @@ async function hygieneDialog(ed) {
               hasStd ? box(o, 'standards', t('Bağlı CAD standardına göre katmanları düzelt (CHECKSTANDARDS önerileri)')) : h('p', { class: 'muted' }, t('Bağlı standart yok (STANDARDS).')))),
           h('h3', { style: 'margin:10px 0 4px' }, t('Önizleme raporu')),
           table,
-          res?.report.locked ? h('p', { class: 'muted' }, `Kilitli katmanlardaki ${fmtN(res.report.locked)} nesneye dokunulmaz.`) : null,
+          res?.report.locked ? h('p', { class: 'muted' }, `Kilitli katmanlardaki ${fmtN(res.report.locked)} nesneye dokunulmaz.`) : '',
           h('div', { class: 'actions' },
             h('button', { class: 'btn', type: 'button', onclick: preview }, t('Önizle')),
             h('button', { class: 'btn', type: 'button', disabled: !res, onclick: () => res && H.saveBlob(`${baseName(doc)}_hijyen_${stamp()}.csv`, hygieneCsv(res.report, { drawing: doc.name }), 'text/csv', [{ name: 'CSV (Excel)', extensions: ['csv'] }]) }, t('CSV rapor')),

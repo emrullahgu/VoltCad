@@ -45,7 +45,7 @@ function askOverwrite(name, changed) {
     f.append(h('h2', {}, changed ? t('Dosya diskte değişmiş') : t('Açılan dosyanın üzerine kaydet')),
       h('p', {}, changed ? t('{name} siz açtıktan sonra başka bir program ya da kullanıcı tarafından değiştirilmiş. Üzerine kaydederseniz o değişiklikler kaybolur.', { name })
         : t('{name} dosyasının üzerine yazılsın mı? Bu çizim için bir kez sorulur; tarayıcı ayrıca yazma izni isteyebilir.', { name })),
-      changed ? null : h('p', { class: 'muted' }, t('Tarayıcıda yedek (.bak) tutulmaz. Özgün dosyayı korumak için "Farklı kaydet" seçin.')),
+      changed ? '' : h('p', { class: 'muted' }, t('Tarayıcıda yedek (.bak) tutulmaz. Özgün dosyayı korumak için "Farklı kaydet" seçin.')),
       h('div', { class: 'actions' }, b(null, t('Vazgeç')), b('as', t('Farklı kaydet…'), changed ? ' primary' : ''), b('over', t('Üzerine kaydet'), changed ? ' danger' : ' primary')));
   });
 }

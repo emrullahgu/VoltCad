@@ -153,11 +153,11 @@ export async function buildSample({ seed = true } = {}) {
       for (const [k, v] of Object.entries(attrs)) EL.setAttr(doc, e, k, v);
       // devre no her zaman yatay okunur ve odanın içinde kalır (programda öznitelik tutamacıyla taşınabilen yazı)
       const a = e.attribs.find((q) => q.tag === 'DEVRE');
-      if (a) { const [dx, dy] = at || { 0: [165, 90], 90: [-250, 160], '-90': [165, 75], 180: [165, -210] }[rot]; a.startPoint = { x: x + dx, y: y + dy }; a.endPoint = { ...a.startPoint }; a.rotation = 0; }
+      if (a) { const [dx, dy] = at || { 0: [165, 90], 90: [-250, 160], '-90': [165, 75], 180: [165, -210] }[rot]; a.startPoint = { x: x + dx, y: y + dy }; a.endPoint = { ...a.startPoint }; a.rotation = a.halign = a.valign = 0; }
     }
     return e;
   };
-  add('Pano', [symbol('VC_ANA_PANO', ...PAN, 0, { PANO }), text('E-PANO', PANO, PAN[0] + 210, PAN[1] - 50, 110)]);
+  add('Pano', [symbol('VC_ANA_PANO', ...PAN, 0, { PANO, DEVRE: '', GUC: '' }), text('E-PANO', PANO, PAN[0] + 210, PAN[1] - 50, 110)]);
   add('Armatür ve prizler', CIRCUITS.flatMap((c) => c.loads.map(([s, x, y, r, g, at]) => symbol(s, x, y, r, { PANO, DEVRE: c.no, GUC: EL.powerText(g) }, at))));
   add('Anahtarlar', SWITCHES.map(([s, x, y, r]) => symbol(s, x, y, r)));
   add('Kumanda hatları', SWITCHES.flatMap(([, x, y, , to]) => to.map(([a, b]) => ({ type: 'LINE', ...by('E-AYD-KUMANDA'), lineTypeScale: 0.25, startPoint: P(x, y), endPoint: P(a, b) }))));
@@ -228,6 +228,7 @@ export async function buildSample({ seed = true } = {}) {
 
   for (const L of doc.layouts) doc.paperDoc(L);
   const json = doc.toNative({ panel: pn, panels: project, ucs: null, app: 'VoltCAD', saved: SAVED });
+  if (json.docExt?.time) Object.assign(json.docExt.time, { created: Date.parse(SAVED), updated: Date.parse(SAVED), edit: 0 }); // TIME kaydı saate bağlı kalmasın: aynı kaynak → aynı baytlar
   const packed = encodeVcad(json).data;
   return { doc, project, json, bytes: typeof packed === 'string' ? new TextEncoder().encode(packed) : packed, bbox: b };
 }

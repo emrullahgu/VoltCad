@@ -134,6 +134,16 @@ export function parseErrorInfo(err) {
   return { fresh: false, text: s };
 }
 
+/** Alt kayıtlar, uzay kapları ve ayrıca sayılan türler (proxy: unreadProxies) */
+const PART_ENT = /^(BLOCK|ENDBLK|SEQEND|ATTRIB|VERTEX.*|VIEWPORT|ACAD_PROXY_ENTITY|OLEFRAME|REPEAT|ENDREP|JUMP|)$/;
+/** DWG'deki varlıklardan çizime ulaşmayanlar: {TÜR: adet} */
+export function unreadEntities(nat, out) {
+  const seen = new Set(Object.keys(nat.ents || {})), key = (h) => String(h ?? '').replace(/^0+/, '').toUpperCase(), r = {};
+  for (const list of [out.entities, ...out.blocks.map((b) => b.entities)]) for (const e of list || []) if (e?.handle != null) seen.add(key(e.handle));
+  for (const [h, t] of nat.entTypes || []) if (h && !PART_ENT.test(t) && !seen.has(h)) r[t] = (r[t] || 0) + 1;
+  return r;
+}
+
 /**
  * libredwg örneği (lib) ile DWG/DXF tamponunu ayrıştırır ve işçinin ana tarafa gönderdiği `db` nesnesini döndürür.
  * consts: { Dwg_File_Type, Dwg_Object_Type } (libredwg-web dışa aktarımları).
@@ -298,6 +308,7 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   if (isDxf && pass) fixDxfProxies(out, pass); // Ü2.7
   if (!isDxf) { try { attachGraphicProxies(out, db.classes); } catch { /* grafik okunamadı */ } }
   if (unreadProxies) out.unreadProxies = unreadProxies;
+  if (nat) { nat.lostEnt = unreadEntities(nat, out); delete nat.entTypes; } // kayıp raporu: DWG'de olup çizime hiç gelmeyen varlıklar
   if (dwgSource) {
     out.dwgSource = dwgSource; // Ü2.6: src/ext/dwginplace.js yükleme kancası saklar
     if (dwgSource.bytes) { try { stampRaw(dwgSource.bytes, [out.entities, ...out.blocks.map((b) => b.entities)]); } catch { /* kap çözülemedi: yerinde kayıt da aynı nedenle reddedilir */ } }

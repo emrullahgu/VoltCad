@@ -269,7 +269,7 @@ function nodeDialog(pre, node) {
     const del = () => { mutateData(t('Yapı: {code} sil', { code: pre + node.code }), (w) => { removeNode(w, pre, node.code, true); }); resolve(true); close(); };
     f.append(h('h2', {}, `${ASPECT_NAMES[pre]} (${pre})`),
       h('div', { class: 'prop-grid' }, h('label', {}, t('Kod')), code, h('label', {}, t('Açıklama')), desc), msg,
-      node ? h('p', { class: 'muted' }, t('Kodu değiştirirseniz alt düğümler, sayfa kayıtları ve cihaz öznitelikleri (ISLEV / KONUM) de güncellenir. Silmek yalnız yapı listesinden çıkarır.')) : null,
+      node ? h('p', { class: 'muted' }, t('Kodu değiştirirseniz alt düğümler, sayfa kayıtları ve cihaz öznitelikleri (ISLEV / KONUM) de güncellenir. Silmek yalnız yapı listesinden çıkarır.')) : '',
       h('div', { class: 'actions' },
         node && node.declared ? h('button', { class: 'btn', type: 'button', onclick: del }, t('Sil')) : null,
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
@@ -347,7 +347,7 @@ async function sheetDialog() {
       h('label', { class: 'row', style: 'gap:6px' }, useGrid, t('Izgara kullan')),
       h('div', { class: 'row', style: 'gap:8px;align-items:center;flex-wrap:wrap' }, t('Sütun (1…n)'), cols, t('Satır (A…)'), rows, t('Kenar payı'), margin),
       h('div', { class: 'row', style: 'gap:6px;align-items:center' }, t('Izgara alanı'), area),
-      L ? h('label', { class: 'row', style: 'gap:6px' }, draw, t('Kenar etiketlerini paftaya çiz ({layer} katmanı yeniden kurulur)', { layer: GRID_LAYER })) : null,
+      L ? h('label', { class: 'row', style: 'gap:6px' }, draw, t('Kenar etiketlerini paftaya çiz ({layer} katmanı yeniden kurulur)', { layer: GRID_LAYER })) : '',
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Tamam'))));
   });
   if (!res) return;

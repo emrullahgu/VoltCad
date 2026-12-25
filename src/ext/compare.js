@@ -258,7 +258,7 @@ async function compareDialog() {
       h('p', { class: 'muted' }, t('Geçerli çizimin model alanı başka bir DWG/DXF/.vcad dosyası ya da bu çizimin adlandırılmış bir sürümüyle karşılaştırılır. Eşleme sırası: UID → tutamaç → içerik özeti → geometri / konum. Çizim değişmez; "Al" ile tek tek ya da toplu alınır (U ile geri alınır).')),
       h('label', { class: 'chk' }, srcFile, t('Dosya (DWG / DXF / .vcad) — tamam deyince seçilir')),
       h('label', { class: 'chk' }, srcVer, versions.length ? t('Adlandırılmış sürüm') : t('Adlandırılmış sürüm (bu çizimin kayıtlı sürümü yok — SURUM)')),
-      versions.length ? sel : null,
+      versions.length ? sel : '',
       h('label', {}, t('Yön'), dir),
       h('div', { class: 'row' }, h('label', {}, t('Tolerans (0 = otomatik)'), tol)),
       h('label', { class: 'chk', title: t('Kimliği eşleşmeyen nesneleri aynı şekil (taşınmış) ya da yakın konum ile eşle') }, prox, t('Geometrik yakınlıkla eşle (taşındı / değişti)')),
@@ -473,7 +473,7 @@ function renderPalette(el) {
     el.append(
       h('p', { class: 'muted' }, t('Geçerli çizimi başka bir DWG/DXF/.vcad dosyası ya da adlandırılmış sürümüyle karşılaştırın. Farklar renkli kaplamayla gösterilir; her fark tek tıkla karşı çizimden alınabilir.')),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, btn(t('Karşılaştır…'), 'KARSILASTIR / DWGCOMPARE', () => h0.editor.run('COMPARE'), 'btn small primary')),
-      S.saved?.last ? h('p', { class: 'muted' }, t('Son karşılaştırma: {source} ({time}) — {summary}', { source: S.saved.last.source || '—', time: S.saved.last.t ? new Date(S.saved.last.t).toLocaleString(numLocale()) : '', summary: S.saved.last.summary || '' })) : null);
+      S.saved?.last ? h('p', { class: 'muted' }, t('Son karşılaştırma: {source} ({time}) — {summary}', { source: S.saved.last.source || '—', time: S.saved.last.t ? new Date(S.saved.last.t).toLocaleString(numLocale()) : '', summary: S.saved.last.summary || '' })) : '');
     return;
   }
   const s = res.stats;

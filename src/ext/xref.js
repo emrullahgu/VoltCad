@@ -563,7 +563,7 @@ function attachDialog(doc, f, { existing, srcUnits, k, overlay = null }) {
       close();
     };
     form.append(el('h2', {}, t('Dış referans ekle — {name}', { name: f.name })),
-      existing ? el('p', { class: 'muted' }, t('Bu dosya zaten "{existing}" olarak bağlı: yeni ekleme aynı referansı kullanır (yeniden yüklemek için XREF paleti).', { existing })) : null,
+      existing ? el('p', { class: 'muted' }, t('Bu dosya zaten "{existing}" olarak bağlı: yeni ekleme aynı referansı kullanır (yeniden yüklemek için XREF paleti).', { existing })) : '',
       el('div', { class: 'prop-grid' },
         el('label', {}, t('Ad')), name,
         el('label', {}, t('Yol türü')), pt,

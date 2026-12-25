@@ -132,11 +132,12 @@ export function pdfOptions(doc, setup, ctx = {}) {
   return { doc: drawDoc, opts, layout: lay, win, area, note, unitMm, styleMissing: !!st.missing };
 }
 
-/** Çıktı dosyası adı: <çizim>_<kâğıt>_<ölçek>.<uzantı> (dosya sisteminde güvenli) */
-export function outputName(base, setup, ext = 'pdf') {
+/** Çıktı dosyası adı: <çizim>[_<pafta>]_<kâğıt>_<ölçek>.<uzantı> (dosya sisteminde güvenli); pafta adı yoksa aynı çizimin paftaları birbirinin üzerine yazılırdı */
+export function outputName(base, setup, ext = 'pdf', layout = '') {
   const safe = (s) => String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim().slice(0, 80);
   const sc = setup.scale === 'fit' ? 'sigdir' : (setup.scale >= 1 ? `1-${+(+setup.scale).toPrecision(6)}` : `${+(1 / setup.scale).toPrecision(6)}-1`);
-  return `${safe(base) || 'cizim'}_${safe(setup.paper)}_${sc}.${ext}`;
+  const lay = safe(layout);
+  return `${safe(base) || 'cizim'}${lay && lay !== safe(base) ? `_${lay}` : ''}_${safe(setup.paper)}_${sc}.${ext}`;
 }
 
 /** Pafta içeriğinin kapsamı: kâğıt alanı nesneleri ∪ görünüm pencereleri (yoksa null) */
