@@ -48,6 +48,12 @@ function saveState(next) {
   syncPacks();
 }
 
+/** Ayar değişmediyse yazmaz: yalnız Hesapla'ya basmak kayıt sorusu doğurmaz */
+function saveIfChanged(next) {
+  const key = (s) => JSON.stringify([serializeDimSettings(s.dim) || {}, normalizeProtSettings(s.prot)]);
+  if (key(next) !== key(dimState())) saveState(next);
+}
+
 // ---------------- sağlayıcılar ----------------
 const mdoc = () => getHost()?.modelDoc || getHost()?.doc || null;
 /** Çalışma projesi için kısa devre (işletme modları zarfı): kesit değişince yeniden kurulur */
@@ -201,7 +207,9 @@ async function dialog() {
   if (!P?.list?.length) throw new Error(t('Pano projesi yok — önce pano cetveli oluşturun'));
   const st = dimState();
   let R = null;
-  await H.openDlg((f, resolve, close) => {
+  const dlg = H.$?.('#dlg');
+  dlg?.classList?.add('wide'); // 13 sütunlu cetvel ve seçicilik çiftleri dar pencerede kaydırmanın dışında kalıyordu
+  try { await H.openDlg((f, resolve, close) => {
     const D = { ...st.dim }, PR = { ...st.prot };
     const sel = (opts, cur, on) => { const s = h('select', { onchange: () => on(s.value) }); for (const [v, l] of opts) s.append(h('option', { value: v, selected: String(cur) === String(v) }, l)); return s; };
     const chk = (obj, k, label, title = '') => { const c = h('input', { type: 'checkbox', checked: !!obj[k], onchange: () => { obj[k] = c.checked; } }); return h('label', { title, style: 'display:inline-flex;gap:4px;align-items:center;margin-right:10px' }, c, label); };
@@ -267,7 +275,7 @@ async function dialog() {
         h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Pano'), t('Sistem'), 'RA Ω', 'IMD', t('Ana KAK S'), 'SPD', 'Up kV', 'Uc V', t('Bağlantı m')].map((tl) => h('th', {}, tl)))), h('tbody', {}, ...protRows()))),
       info, out,
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { saveState({ dim: D, prot: PR }); run(); } }, t('Hesapla')),
+        h('button', { class: 'btn', type: 'button', onclick: () => { saveIfChanged({ dim: D, prot: PR }); run(); } }, t('Hesapla')),
         h('button', { class: 'btn', type: 'button', onclick: () => { if (!R) run(); if (R) guard(() => exportCsv(R)); } }, 'CSV'),
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Kapat')),
         h('button', { class: 'btn primary', type: 'button', onclick: () => {
@@ -279,7 +287,7 @@ async function dialog() {
           resolve(done); close();
         } }, t('Uygula'))));
     isolateLtr(f); // sağdan sola arayüzde "2×185" ve bağıntılar soldan sağa kalır
-  });
+  }); } finally { dlg?.classList?.remove('wide'); }
 }
 function targetOf(P, r) {
   const pn = P.list.find((p) => p.name === r.pano);
