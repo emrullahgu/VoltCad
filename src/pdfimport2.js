@@ -16,7 +16,7 @@ import { tameAngle } from './angle.js'; // Ü7
 import { unitToMeter } from './calc.js';
 import { LW_TABLE } from './geometry.js';
 import { ACI } from './colors.js';
-import { tOut } from './i18n.js';
+import { t, tOut } from './i18n.js';
 import { meet, relate, boxOf, clipStroke, clipFill } from './pdfclip.js'; // r6
 
 const TAU = Math.PI * 2;
@@ -67,16 +67,16 @@ export function optionsToFilter(o) {
 }
 
 /** "1-3, 5, 8-" / "*" / "tümü" biçimli sayfa aralığı → artan, tekrarsız sayfa numaraları (1..n) */
-export function parsePageRange(s, n, limit = Infinity) {
+export function parsePageRange(s, n, limit = Infinity, strict = false) { // strict: aralıkta sayfa yoksa [] (yoksa 1. sayfa)
   if (Array.isArray(s)) return [...new Set(s.map((v) => v | 0).filter((v) => v >= 1 && v <= n))].sort((a, b) => a - b);
   if (typeof s === 'number') return [Math.min(Math.max(1, s | 0), n)];
   const str = String(s ?? '').trim().toLowerCase();
   if (!str) return [1];
   if (str === '*' || str === 'all' || str === 'tümü' || str === 'tumu' || str === 'hepsi') return Array.from({ length: Math.min(n, limit + 1) }, (_, i) => i + 1);
   const out = new Set();
-  for (const part of str.split(/[,;\s]+/).filter(Boolean)) {
-    const m = part.match(/^(\d*)\s*-\s*(\d*)$/);
-    if (m) {
+  for (const part of pageParts(str)) {
+    const m = part.match(/^(\d*)-(\d*)$/);
+    if (m && part !== '-') {
       let a = m[1] ? +m[1] : 1, b = m[2] ? +m[2] : n;
       if (a > b) [a, b] = [b, a];
       for (let i = Math.max(1, a); i <= Math.min(n, b) && out.size <= limit; i++) out.add(i);
@@ -84,7 +84,16 @@ export function parsePageRange(s, n, limit = Infinity) {
     if (out.size > limit) break;
   }
   const arr = [...out].sort((a, b) => a - b);
-  return arr.length ? arr : [1];
+  return arr.length || strict ? arr : [1];
+}
+const pageParts = (s) => s.replace(/\s*[-–—]\s*/g, '-').split(/[,;\s]+/).filter(Boolean); // "1 - 2" tek parçadır
+/** Sayfa alanı denetimi (PDFATTACH, PDFIMPORT, görüntüleyici): boş alan, PDF'te olmayan ya da anlaşılmayan parça → ileti | null */
+export function pageError(s, n) {
+  const str = String(s ?? '').trim().toLowerCase();
+  if (!str) return t('Sayfa numarası girin (ör. 1-3 ya da *)');
+  if (['*', 'all', 'tümü', 'tumu', 'hepsi'].includes(str)) return null;
+  const parts = pageParts(str), bad = parts.filter((p) => { const m = p !== '-' && /^(\d*)(-?)(\d*)$/.exec(p); return !m || [m[1] || 1, m[2] ? m[3] || n : 1].some((v) => +v < 1 || +v > n); });
+  return bad.length || !parts.length ? t('Bu aralıkta sayfa yok: {pages}', { pages: bad.join(', ') || str }) : null;
 }
 
 /** AutoCAD katman adında yasak karakterler: < > / \ " : ; ? * | = ` ve virgül */
@@ -687,7 +696,7 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
   };
 
   const ents = [];
-  const stats = { lines: 0, arcs: 0, circles: 0, ellipses: 0, polylines: 0, hatches: 0, texts: 0, skipped: 0, clipped: 0 };
+  const stats = { lines: 0, arcs: 0, circles: 0, ellipses: 0, polylines: 0, hatches: 0, texts: 0, skipped: 0, clipped: 0, images: 0 };
   const total = pdf.numPages;
   const list = o.pages != null ? parsePageRange(o.pages, total) : [Math.min(Math.max(1, o.page || 1), total)];
   let offX = 0;
@@ -856,6 +865,9 @@ export async function importPdfDoc(pdf, o = {}, pdfjs) {
           tm = mulM(tm, [1, 0, 0, 1, adv, 0]);
           break;
         }
+        case OPS.paintImageXObject: case OPS.paintInlineImageXObject: case OPS.paintInlineImageXObjectGroup: case OPS.paintImageXObjectRepeat: case OPS.paintImageMaskXObject: case OPS.paintImageMaskXObjectGroup: case OPS.paintImageMaskXObjectRepeat:
+          if (!skipped(curOc())) stats.images++; // görüntü nesneye çevrilmez; sonuç iletisinde söylenir
+          break;
         case OPS.clip: case OPS.eoClip: pendClip = true; break;
         case OPS.constructPath: {
           const op = args[0], isClip = pendClip;

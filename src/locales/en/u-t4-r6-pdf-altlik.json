@@ -1,0 +1,30 @@
+{
+  "{n} PDF altlığı kırpıldı": {
+    "one": "{n} PDF underlay clipped",
+    "other": "{n} PDF underlays clipped"
+  },
+  "Kırpılacak resmin ya da PDF altlığının çerçevesine tıklayın:": "Click the frame of the image or PDF underlay to clip:",
+  "Dosya başvurulu resim ya da PDF altlığı bulunamadı (gömülü altlık kırpılmaz)": "No file-referenced image or PDF underlay found (an embedded underlay cannot be clipped)",
+  "{n} resim / PDF altlığı gösterilemiyor ({names}) — Dış referanslar paletinden (XREF) dosyayı gösterin{net}": {
+    "one": "{n} image / PDF underlay cannot be shown ({names}) — locate the file in the External References palette (XREF){net}",
+    "other": "{n} images / PDF underlays cannot be shown ({names}) — locate the files in the External References palette (XREF){net}"
+  },
+  "PDF yolu: {name}": "PDF path: {name}",
+  "PDF yolu — {name}": "PDF path — {name}",
+  "PDF altlığını ayır": "Detach PDF underlay",
+  "Sayfa numarası girin (ör. 1-3 ya da *)": "Enter a page number (e.g. 1-3 or *)",
+  "Sayfa okunamadı: {pages}": "Could not read page: {pages}",
+  "nesne sınırı aşıldı, PDF eksik alındı": "object limit reached, the PDF was only partly imported",
+  "{n} görüntü alınmadı": {
+    "one": "{n} image was not imported",
+    "other": "{n} images were not imported"
+  },
+  "Katman seçimi yalnız {name} altlıklarına uygulandı; {n} altlık başka PDF'i gösteriyor": {
+    "one": "Layer selection applied only to {name} underlays; {n} underlay refers to another PDF",
+    "other": "Layer selection applied only to {name} underlays; {n} underlays refer to another PDF"
+  },
+  "Bir seferde yalnız bir altlık seçin ({n} seçili)": {
+    "one": "Select only one underlay at a time ({n} selected)",
+    "other": "Select only one underlay at a time ({n} selected)"
+  }
+}

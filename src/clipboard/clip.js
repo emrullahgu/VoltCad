@@ -146,7 +146,7 @@ export function decodeClip(text, mem = null) {
     layers: arr(o.layers).filter((L) => isObj(L) && nameOk(L.name)).map((L) => ({ ...L, color: /^#[0-9a-f]{6}$/i.test(L.color) ? L.color : '#ffffff' })),
     ltypes: arr(o.ltypes).filter((x) => isObj(x) && nameOk(x.key) && isObj(x.def) && Array.isArray(x.def.pattern)),
     textStyles: arr(o.textStyles).filter((s) => isObj(s) && nameOk(s.name)), ...(isObj(o.tableStyles) ? { tableStyles: cleanStyles(o.tableStyles) } : {}),
-    ...(arr(o.annoN).length ? { annoN: arr(o.annoN).slice(0, 1000) } : {}),
+    ...(arr(o.annoN).length ? { annoN: arr(o.annoN).slice(0, 1000) } : {}), ...(isObj(o.files) ? { files: o.files } : {}), // r6: göreli resim / PDF yollarının bulunduğu dosyalar (raster/edit.js relinkClip)
     groups: whole ? arr(o.groups).filter((g) => isObj(g) && Array.isArray(g.i) && g.i.every((k) => Number.isInteger(k) && k >= 0 && k < entities.length)).map((g) => ({ desc: String(g.desc || ''), selectable: g.selectable !== false, i: [...new Set(g.i)] })) : [],
   };
 }

@@ -5,7 +5,7 @@
 //   sinir()   değer ya da sınır bilinmiyorsa null
 //   birlesik() biri uygun değilse false; değilse biri bile denetlenemediyse (ya da hiç denetim yoksa) null; hepsi uygunsa true
 
-import { N_, t, tOut } from './i18n.js';
+import { N_, t, tOut, parseNum } from './i18n.js';
 
 /** Girilmiş sonlu sayı; boş / null / undefined / mantıksal / sayı olmayan metin → null (ondalık virgül kabul edilir) */
 export function sayi(v) {
@@ -29,6 +29,9 @@ export function girilen(el, eski, uyar) {
   uyar?.(t('Alan boş bırakılamaz: değer girin (0 yazılabilir). Eski değer korundu.'), true);
   return null;
 }
+
+/** girilen() ile aynı, düz metin alanı için: sayı arayüz dilinin binlik / ondalık ayırıcısıyla okunur (en "1,000" = 1000) */
+export function girilenMetin(el, eski, uyar) { const n = parseNum(el.value); return Number.isFinite(n) ? n : girilen(el, eski, uyar); }
 
 /** Sınır karşılaştırması → true | false | null (değer ya da sınır bilinmiyor). op: '≤' | '≥' */
 export function sinir(value, op, limit, tol = 1e-9) {

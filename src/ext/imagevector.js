@@ -6,23 +6,24 @@ import { renderPart, fitK } from '../raster/pdfrender.js';
 import { canvasPixels } from '../raster/store.js';
 import { rasterState } from '../raster/state.js';
 import { vectorize } from '../raster/vectorize.js';
-import { t, tn, parseNum } from '../i18n.js';
+import { girilenMetin } from '../karar.js';
+import { t, tn } from '../i18n.js';
 
 const MAX_LINES = 50000;
 const inRing = (r, x, y) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < ((r[j][0] - r[i][0]) * (y - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
-/** Resim çizgileri → nesneler. k: çözümlenen görüntü pikseli / resim pikseli */
-export function linesToEntities(e, lines, k, props = {}) {
+/** Resim çizgileri → nesneler. k, ky: çözümlenen görüntü pikseli / resim pikseli (dosyanın en–boyu kayıttakinden farklı olabilir; çizimde kutuya esnetilir) */
+export function linesToEntities(e, lines, k, props = {}, ky = k) {
   return lines.map((p) => {
-    const w = p.map(([x, y]) => pixelToWorld(e, (x + 0.5) / k - 0.5, (y + 0.5) / k - 0.5));
+    const w = p.map(([x, y]) => pixelToWorld(e, (x + 0.5) / k - 0.5, (y + 0.5) / ky - 0.5));
     if (w.length === 2) return { type: 'LINE', ...props, startPoint: { x: w[0][0], y: w[0][1], z: 0 }, endPoint: { x: w[1][0], y: w[1][1], z: 0 } };
     const a = p[0], z = p[p.length - 1], shut = p.length > 3 && Math.hypot(a[0] - z[0], a[1] - z[1]) < 1e-6;
     return { type: 'LWPOLYLINE', ...props, flag: shut ? 1 : 0, vertices: (shut ? w.slice(0, -1) : w).map(([x, y]) => ({ x, y, bulge: 0 })) };
   });
 }
 /** Kırpılmış resimde yalnız görünen bölge */
-export function clipMask(e, k) {
+export function clipMask(e, k, ky = k) {
   const r = clipOn(e) ? clipPixels(e) : null, inv = clipInverted(e);
-  return r ? (x, y) => inRing(r, (x + 0.5) / k - 0.5, (y + 0.5) / k - 0.5) !== inv : null;
+  return r ? (x, y) => inRing(r, (x + 0.5) / k - 0.5, (y + 0.5) / ky - 0.5) !== inv : null;
 }
 async function pixelsOf(e, blocks) {
   if (e._src) return canvasPixels(e._src);
@@ -34,8 +35,9 @@ async function pixelsOf(e, blocks) {
 }
 async function run() {
   const H = getHost(), ed = H.editor, doc = ed.doc, m = H.modelDoc || H.doc, { h: el } = H, say = (s, err) => (H.app?.message ? H.app.message(s, err) : H.toast?.(s, err));
-  const id = [...ed.sel].find((i) => { const e = doc.items.get(i)?.e; return isRaster(e) || (e?.type === 'IMAGE' && e._src); }), e = doc.items.get(id)?.e;
+  const ids = [...ed.sel].filter((i) => { const e = doc.items.get(i)?.e; return isRaster(e) || (e?.type === 'IMAGE' && e._src); }), id = ids[0], e = doc.items.get(id)?.e;
   if (!e) { say(t('Önce bir resim ya da altlık seçin (çerçevesine tıklayın)'), true); return; }
+  if (ids.length > 1) { say(tn('Bir seferde yalnız bir altlık seçin ({n} seçili)', ids.length), true); return; }
   const o = await H.openDlg((form, resolve, close) => {
     const th = el('input', { value: '', placeholder: t('otomatik') }), tol = el('input', { value: '1' }), min = el('input', { value: '12' });
     form.append(el('h2', {}, t('Resimden çizgi çıkar')),
@@ -44,8 +46,10 @@ async function run() {
       el('div', { class: 'actions' },
         el('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         el('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => {
-          const n = (x, d) => { const v = parseNum(String(x.value).trim()); return Number.isFinite(v) && v >= 0 ? v : d; };
-          resolve({ threshold: th.value.trim() ? Math.min(255, n(th, 127)) : undefined, tol: n(tol, 1), minLen: n(min, 12) }); close();
+          const auto = !th.value.trim(), vh = auto ? 0 : girilenMetin(th, '', say); if (vh == null) return; // boş eşik: otomatik
+          const vt = girilenMetin(tol, 1, say); if (vt == null) return;
+          const vm = girilenMetin(min, 12, say); if (vm == null) return;
+          resolve({ threshold: auto ? undefined : Math.min(255, Math.max(0, vh)), tol: Math.max(0, vt), minLen: Math.max(0, vm) }); close();
         } }, t('Tamam'))));
   });
   if (!o) return;
@@ -53,11 +57,11 @@ async function run() {
   await new Promise((r) => { setTimeout(r, 30); }); // ileti görünsün
   const img = await pixelsOf(e, m.blocks).catch(() => null);
   if (!img) { say(t('Resim dosyası yüklenmemiş; Dış referanslar paletinden (XREF) gösterin'), true); return; }
-  const k = img.w / e.imageSize.x, r = vectorize(img, { ...o, mask: clipMask(e, k) });
+  const k = img.w / e.imageSize.x, ky = img.h / e.imageSize.y, r = vectorize(img, { ...o, mask: clipMask(e, k, ky) });
   if (doc !== ed.doc || !doc.items.has(id)) return;
   if (!r?.lines.length) { say(t('Çizgi bulunamadı; eşiği değiştirip yeniden deneyin'), true); return; }
   if (r.lines.length > MAX_LINES) { say(t('Çok fazla çizgi çıktı ({n}); resmi kırpın ya da en kısa çizgi değerini büyütün', { n: r.lines.length }), true); return; }
-  doc.addEntities(t('Resimden çizgi çıkar'), linesToEntities(e, r.lines, k, ed.newEntityProps?.() || { layer: '0', colorIndex: 256 }));
+  doc.addEntities(t('Resimden çizgi çıkar'), linesToEntities(e, r.lines, k, ed.newEntityProps?.() || { layer: '0', colorIndex: 256 }, ky));
   say(tn('{n} çizgi çıkarıldı (eşik {th})', r.lines.length, { th: r.threshold }));
 }
 registerCommand(['RESIMCIZGI', 'IMAGEVECTORIZE'], 'imagevector');

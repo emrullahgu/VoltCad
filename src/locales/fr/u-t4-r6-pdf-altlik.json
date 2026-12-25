@@ -1,0 +1,30 @@
+{
+  "{n} PDF altlığı kırpıldı": {
+    "one": "{n} calque sous-jacent PDF délimité",
+    "other": "{n} calques sous-jacents PDF délimités"
+  },
+  "Kırpılacak resmin ya da PDF altlığının çerçevesine tıklayın:": "Cliquez sur le cadre de l'image ou du calque sous-jacent PDF à délimiter :",
+  "Dosya başvurulu resim ya da PDF altlığı bulunamadı (gömülü altlık kırpılmaz)": "Aucune image référencée ni aucun calque sous-jacent PDF trouvé (un fond incorporé ne peut pas être délimité)",
+  "{n} resim / PDF altlığı gösterilemiyor ({names}) — Dış referanslar paletinden (XREF) dosyayı gösterin{net}": {
+    "one": "{n} image / calque sous-jacent PDF ne peut pas être affiché ({names}) — indiquez le fichier dans la palette Références externes (XREF){net}",
+    "other": "{n} images / calques sous-jacents PDF ne peuvent pas être affichés ({names}) — indiquez les fichiers dans la palette Références externes (XREF){net}"
+  },
+  "PDF yolu: {name}": "Chemin du PDF : {name}",
+  "PDF yolu — {name}": "Chemin du PDF — {name}",
+  "PDF altlığını ayır": "Détacher le calque sous-jacent PDF",
+  "Sayfa numarası girin (ör. 1-3 ya da *)": "Saisissez un numéro de page (p. ex. 1-3 ou *)",
+  "Sayfa okunamadı: {pages}": "Page illisible : {pages}",
+  "nesne sınırı aşıldı, PDF eksik alındı": "limite d'objets atteinte, le PDF n'a été importé qu'en partie",
+  "{n} görüntü alınmadı": {
+    "one": "{n} image non importée",
+    "other": "{n} images non importées"
+  },
+  "Katman seçimi yalnız {name} altlıklarına uygulandı; {n} altlık başka PDF'i gösteriyor": {
+    "one": "Sélection de calques appliquée uniquement aux fonds de {name} ; {n} fond renvoie à un autre PDF",
+    "other": "Sélection de calques appliquée uniquement aux fonds de {name} ; {n} fonds renvoient à un autre PDF"
+  },
+  "Bir seferde yalnız bir altlık seçin ({n} seçili)": {
+    "one": "Sélectionnez un seul fond à la fois ({n} sélectionné)",
+    "other": "Sélectionnez un seul fond à la fois ({n} sélectionnés)"
+  }
+}

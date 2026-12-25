@@ -7,7 +7,7 @@
 //   durumu oluşmaz ve işlem günlüğü (src/ext/journal.js, IndexedDB) çizim verisini görmez.
 import { registry, getHost } from '../ext-api.js';
 import { loadPdfjs } from '../pdfimport.js';
-import { openPdf, closePdf, inspectPdf, importPdfDoc, applyPdfImport, filterToOptions, DEFAULT_FILTER, parsePageRange } from '../pdfimport2.js';
+import { openPdf, closePdf, inspectPdf, importPdfDoc, applyPdfImport, filterToOptions, DEFAULT_FILTER, parsePageRange, pageError } from '../pdfimport2.js';
 import { rasterPages, rasterBudget, RASTER_LAYER } from './pdfraster.js';
 import { setPdfScale } from './pdfscale.js';
 import { t, tn } from '../i18n.js';
@@ -44,7 +44,7 @@ function askPages(H, name, info) {
   const { h } = H;
   return H.openDlg((f, resolve, close) => {
     const pages = h('input', { value: '1', autofocus: true, title: t('Örn. 1, 1-3, 2,5, * (tümü). Birden çok sayfa yan yana yerleştirilir.') });
-    const ok = () => { resolve(pages.value.trim() || '1'); close(); };
+    const ok = () => { const bad = pageError(pages.value, info.pages); if (bad) { H.toast?.(bad, true); return; } resolve(pages.value.trim()); close(); };
     f.addEventListener('submit', (e) => { e.preventDefault(); ok(); });
     f.append(h('h2', {}, t('PDF aç — {name}', { name })),
       h('label', {}, t('Sayfa(lar) (1–{pages})', { pages: info.pages }), pages),

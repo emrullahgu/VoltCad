@@ -1,0 +1,30 @@
+{
+  "{n} PDF altlığı kırpıldı": {
+    "one": "{n} PDF-Unterlage zugeschnitten",
+    "other": "{n} PDF-Unterlagen zugeschnitten"
+  },
+  "Kırpılacak resmin ya da PDF altlığının çerçevesine tıklayın:": "Rahmen des zuzuschneidenden Bildes oder der PDF-Unterlage anklicken:",
+  "Dosya başvurulu resim ya da PDF altlığı bulunamadı (gömülü altlık kırpılmaz)": "Kein Bild mit Dateiverweis und keine PDF-Unterlage gefunden (eine eingebettete Unterlage kann nicht zugeschnitten werden)",
+  "{n} resim / PDF altlığı gösterilemiyor ({names}) — Dış referanslar paletinden (XREF) dosyayı gösterin{net}": {
+    "one": "{n} Bild / PDF-Unterlage kann nicht angezeigt werden ({names}) — Datei in der Palette Externe Referenzen (XREF) angeben{net}",
+    "other": "{n} Bilder / PDF-Unterlagen können nicht angezeigt werden ({names}) — Dateien in der Palette Externe Referenzen (XREF) angeben{net}"
+  },
+  "PDF yolu: {name}": "PDF-Pfad: {name}",
+  "PDF yolu — {name}": "PDF-Pfad — {name}",
+  "PDF altlığını ayır": "PDF-Unterlage lösen",
+  "Sayfa numarası girin (ör. 1-3 ya da *)": "Seitenzahl eingeben (z. B. 1-3 oder *)",
+  "Sayfa okunamadı: {pages}": "Seite konnte nicht gelesen werden: {pages}",
+  "nesne sınırı aşıldı, PDF eksik alındı": "Objektgrenze erreicht, das PDF wurde nur teilweise importiert",
+  "{n} görüntü alınmadı": {
+    "one": "{n} Bild wurde nicht importiert",
+    "other": "{n} Bilder wurden nicht importiert"
+  },
+  "Katman seçimi yalnız {name} altlıklarına uygulandı; {n} altlık başka PDF'i gösteriyor": {
+    "one": "Layerauswahl nur auf Unterlagen von {name} angewendet; {n} Unterlage verweist auf ein anderes PDF",
+    "other": "Layerauswahl nur auf Unterlagen von {name} angewendet; {n} Unterlagen verweisen auf ein anderes PDF"
+  },
+  "Bir seferde yalnız bir altlık seçin ({n} seçili)": {
+    "one": "Nur eine Unterlage auf einmal wählen ({n} gewählt)",
+    "other": "Nur eine Unterlage auf einmal wählen ({n} gewählt)"
+  }
+}

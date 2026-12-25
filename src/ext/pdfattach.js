@@ -13,11 +13,12 @@ import { runPdfImport } from './pdfimport2.js';
 import { makePdfUnderlay, isPdfUnderlay, freePdfKey, underKey, layOf, pageOf, PT_IN } from '../raster/pdfunder.js';
 import { openUnderlayPdf, pageInfo, renderPart, fitK } from '../raster/pdfrender.js';
 import { recIndex, underShapes, underPoints } from '../raster/pdfsnap.js';
-import { closePdf, parsePageRange } from '../pdfimport2.js';
+import { closePdf, parsePageRange, pageError } from '../pdfimport2.js';
 import { fileOf, isRaster, clipOn, clipInverted, clipPixels, imgU, imgV, imgOrigin } from '../raster/image.js';
 import { rebuildImages } from '../raster/store.js';
 import { rasterState } from '../raster/state.js';
 import { unitToMeter } from '../calc.js';
+import { girilen, girilenMetin, sayi } from '../karar.js';
 import { t, tn, parseNum } from '../i18n.js';
 
 const H = () => getHost();
@@ -27,10 +28,11 @@ const desk = () => typeof window !== 'undefined' && !!window.desktop?.call;
 const PREF = 'voltcad.pdfaltlik';
 const pref = () => { try { return JSON.parse(globalThis.localStorage?.getItem(PREF)) || {}; } catch { return {}; } };
 const setPref = (v) => { try { globalThis.localStorage?.setItem(PREF, JSON.stringify(v)); } catch { /* yok say */ } };
-const num = (s, d) => { const v = parseNum(String(s ?? '').trim()); return Number.isFinite(v) ? v : d; };
 const fmt = (v) => +(+v).toPrecision(6);
 /** 1:N ölçekli PDF için çizim birimi / PDF inçi */
 export const unitsPerInch = (units, N = 1) => (0.0254 * N) / unitToMeter(units);
+/** Etkin alanın birimi: paftada kâğıt birimi mm'dir (model metre olsa da) */
+const spaceUnits = () => (H()?.editor?.doc?.isPaper ? 4 : model()?.units);
 
 // ---------------------------------------------------------------- PDFFRAME
 
@@ -39,7 +41,7 @@ registerLoadHook((_db, doc) => { doc._pdfFrame = undefined; applyFrame(doc); });
 registerNativeHook({ key: 'pdfframe', save: (doc) => (doc?._pdfFrame === 0 || doc?._pdfFrame === 2 ? doc._pdfFrame : undefined), load: (doc, v) => { doc._pdfFrame = v; delete doc._pdfDefs; applyFrame(doc); } });
 registerSysvar('PDFFRAME', {
   init: 1, type: 'int', scope: 'drawing', values: [0, 1, 2], desc: t('PDF altlığı çerçevesi: 0 yok, 1 ekranda ve çıktıda, 2 yalnız ekranda'),
-  normalize: (v) => { const n = Math.round(Number(v)); if (!(n >= 0 && n <= 2)) throw new Error(t('PDFFRAME 0, 1 ya da 2 olmalı')); return n; },
+  normalize: (v) => { const n = Math.round(sayi(v) ?? NaN); if (!(n >= 0 && n <= 2)) throw new Error(t('PDFFRAME 0, 1 ya da 2 olmalı')); return n; },
   get: () => model()?._pdfFrame ?? 1,
   set: (v) => { const doc = model(); if (!doc) return; doc._pdfFrame = v; applyFrame(doc); rebuildImages(doc); doc.dirty = true; H()?.renderer?.request?.(); },
 });
@@ -49,7 +51,7 @@ registerSysvar('PDFFRAME', {
 let snapOn = pref().osnap !== 0;
 registerSysvar('PDFOSNAP', {
   init: 1, type: 'int', values: [0, 1], desc: t('PDF altlığındaki çizgilere nesne yakalama: 0 kapalı, 1 açık'),
-  normalize: (v) => { const n = Math.round(Number(v)); if (n !== 0 && n !== 1) throw new Error(t('PDFOSNAP 0 ya da 1 olmalı')); return n; },
+  normalize: (v) => { const n = Math.round(sayi(v) ?? NaN); if (n !== 0 && n !== 1) throw new Error(t('PDFOSNAP 0 ya da 1 olmalı')); return n; },
   get: () => (snapOn ? 1 : 0), set: (v) => { snapOn = v !== 0; setPref({ ...pref(), osnap: snapOn ? 1 : 0 }); },
 });
 /** Düzenleyici kancası (src/editor.js findSnap / snapShapes) */
@@ -69,32 +71,32 @@ export function layoutPages(pages, scale, rot = 0) {
   return pages.map((p) => { const q = { ...p, x: x * c, y: x * s }; x += (p.wpt / PT_IN) * scale * (1 + GAP); return q; });
 }
 let pending = null;
-async function readPages(bytes, list) {
-  const pdf = await openUnderlayPdf(bytes);
-  try {
-    const out = [];
-    for (const n of list(pdf.numPages)) { const s = await pageInfo(pdf, n); if (s) out.push({ page: n, wpt: s.w, hpt: s.h }); }
-    return { pages: out, total: pdf.numPages };
-  } finally { await closePdf(pdf); }
+/** Seçilen sayfaların boyları; bozuk sayfa ötekileri engellemez: {pages, bad: [no]} */
+async function readPages(pdf, list) {
+  const pages = [], bad = [];
+  for (const n of list) { const s = await pageInfo(pdf, n).catch(() => null); if (s?.w > 0 && s.h > 0) pages.push({ page: n, wpt: s.w, hpt: s.h }); else bad.push(n); }
+  return { pages, bad };
 }
+const badPages = (bad) => t('Sayfa okunamadı: {pages}', { pages: bad.join(', ') });
 export async function attachPdf(f = null) {
   const h = H();
   if (!f) { h.app?.ensureDrawing?.(); f = await pickImage(null, 'pdf'); }
   const doc = model();
   if (!f || !doc) return;
   if (!f.bytes) { msg(f.why === 'big' ? t('PDF çok büyük (en çok 64 MB): {name}', { name: f.name }) : t('PDF okunamadı: {name}', { name: f.name }), true); return; }
-  const { h: el } = h, units = doc.units;
-  let pdf = null, r = null;
+  const { h: el } = h, units = spaceUnits();
+  let pdf = null, r = null, got = null;
   try {
     pdf = await openUnderlayPdf(f.bytes);
     r = await attachDialog(h, el, f, pdf, units);
+    if (r) got = await readPages(pdf, parsePageRange(r.pages, pdf.numPages, Infinity, true));
   } catch (err) {
     msg(err?.name === 'PasswordException' ? t('PDF parola korumalı; altlık olarak eklenemez: {name}', { name: f.name }) : t('PDF okunamadı: {name}', { name: f.name }), true);
   } finally { if (pdf) await closePdf(pdf); }
-  if (!r || doc !== model()) return;
-  const { pages } = await readPages(f.bytes, (n) => parsePageRange(r.pages, n));
-  if (!pages.length) { msg(t('Bu aralıkta sayfa yok: {pages}', { pages: r.pages }), true); return; }
-  pending = { path: storedPath(f, r.type), scale: unitsPerInch(units, r.N), rotation: (r.rotation * Math.PI) / 180, pages, mono: r.mono, bg: r.bg, fade: r.fade };
+  if (!got || doc !== model()) return;
+  const { pages, bad } = got;
+  if (!pages.length) { msg(badPages(bad), true); return; }
+  pending = { path: storedPath(f, r.type), scale: unitsPerInch(units, r.N), rotation: (r.rotation * Math.PI) / 180, pages, mono: r.mono, bg: r.bg, fade: r.fade, bad };
   h.editor.run('pdfplace');
 }
 function attachDialog(h, el, f, pdf, units) {
@@ -108,10 +110,11 @@ function attachDialog(h, el, f, pdf, units) {
     const size = el('div', { class: 'ro' }, '—'), view = el('div', { class: 'pdf-onizleme', style: 'text-align:center;min-height:120px' });
     let seq = 0;
     const show = async (thumb) => {
-      const my = ++seq, p = parsePageRange(pages.value, pdf.numPages)[0], s = await pageInfo(pdf, p).catch(() => null);
-      if (my !== seq || !s) return;
-      const k = unitsPerInch(units, Math.max(num(N.value, 1), 1e-9)) / PT_IN;
-      size.textContent = `${fmt(s.w * k)} × ${fmt(s.h * k)}`;
+      const my = ++seq, p = parsePageRange(pages.value, pdf.numPages, Infinity, true)[0], s = p ? await pageInfo(pdf, p).catch(() => null) : null, n = parseNum(N.value);
+      if (my !== seq) return;
+      const k = unitsPerInch(units, n) / PT_IN;
+      size.textContent = s && n > 0 ? `${fmt(s.w * k)} × ${fmt(s.h * k)}` : '—';
+      if (!s) { view.replaceChildren(); return; }
       if (!thumb) return;
       try { const c = await renderPart(pdf, { page: p }, fitK(s.w, s.h, 3, 60000)); if (my !== seq) return; c.style && (c.style.cssText = 'max-width:100%;max-height:180px;background:#fff;border:1px solid var(--border)'); view.replaceChildren(c); } catch { /* önizleme isteğe bağlı */ }
     };
@@ -125,7 +128,12 @@ function attachDialog(h, el, f, pdf, units) {
       el('div', { class: 'actions' },
         el('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         el('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => {
-          const v = { pages: pages.value, N: num(N.value, 0), rotation: num(rot.value, 0), type: pt.value, mono: mono.checked, bg: bg.checked, fade: Math.min(80, Math.max(0, Math.round(num(fade.value, 0)))) };
+          const bad = pageError(pages.value, pdf.numPages);
+          if (bad) { msg(bad, true); return; }
+          const nN = girilenMetin(N, last.N || 1, msg); if (nN == null) return;
+          const nR = girilenMetin(rot, 0, msg); if (nR == null) return;
+          const nF = girilen(fade, last.fade ?? 0, msg); if (nF == null) return;
+          const v = { pages: pages.value, N: nN, rotation: nR, type: pt.value, mono: mono.checked, bg: bg.checked, fade: Math.min(80, Math.max(0, Math.round(nF))) };
           if (!(v.N > 0)) { msg(t('Ölçek sıfırdan büyük olmalı'), true); return; }
           setPref({ ...pref(), N: v.N, mono: v.mono, bg: v.bg, fade: v.fade }); resolve(v); close();
         } }, t('Tamam'))));
@@ -149,7 +157,7 @@ registerTool('pdfplace', (ed) => {
   pending = null;
   if (!q) return { prompt: t('Eklenecek PDF yok'), onPoint() { ed.finishTool(); }, finish() { ed.finishTool(); } };
   const lay = layoutPages(q.pages, q.scale, q.rotation);
-  const put = (p) => { const ids = insertUnderlays(ed, q, p); ed.finishTool(ids.length ? tn('PDF altlığı eklendi: {name}, {n} sayfa', ids.length, { name: fileOf(q.path) }) : t('PDF altlığı eklenemedi')); };
+  const put = (p) => { const ids = insertUnderlays(ed, q, p); ed.finishTool(ids.length ? tn('PDF altlığı eklendi: {name}, {n} sayfa', ids.length, { name: fileOf(q.path) }) + (q.bad?.length ? ' — ' + badPages(q.bad) : '') : t('PDF altlığı eklenemedi')); };
   return {
     prompt: t('PDF altlığı — sol alt köşeyi belirtin (Enter: 0,0):'),
     onPoint: put, finish() { put([0, 0]); },
@@ -171,14 +179,18 @@ async function adjust() {
   const r = await h.openDlg((form, resolve, close) => {
     const n = (v, a, b) => el('input', { type: 'number', min: String(a), max: String(b), step: '1', value: String(v) }), c = n(e.contrast ?? 100, 20, 100), f = n(e.fade ?? 0, 0, 80);
     const mono = el('input', { type: 'checkbox' }), bg = el('input', { type: 'checkbox' }); mono.checked = !!e._und?.mono; bg.checked = !!e._und?.bg;
-    const lim = (x, a, b, d) => Math.min(b, Math.max(a, Math.round(num(x.value, d))));
+    const c0 = c.value, f0 = f.value, lim = (x, a, b) => Math.min(b, Math.max(a, Math.round(x)));
     form.append(el('h2', {}, tn('PDF altlığı ayarı — {n} altlık', ids.length)),
       el('div', { class: 'prop-grid' }, el('label', {}, t('Karşıtlık (20–100, varsayılan 100)')), c, el('label', {}, t('Soldurma (0–80)')), f),
       el('label', { class: 'chk' }, bg, t('Renkleri zemine uydur (koyu zeminde siyah çizgi beyaz görünür)')), el('label', { class: 'chk' }, mono, t('Tek renk (gri tonlu)')),
       el('div', { class: 'actions' },
         el('button', { class: 'btn', type: 'button', onclick: () => { c.value = '100'; f.value = '0'; mono.checked = false; bg.checked = true; } }, t('Sıfırla')),
         el('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
-        el('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve({ c: lim(c, 20, 100, 100), f: lim(f, 0, 80, 0), mono: mono.checked, bg: bg.checked }); close(); } }, t('Tamam'))));
+        el('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => {
+          const vc = girilen(c, c0, msg); if (vc == null) return;
+          const vf = girilen(f, f0, msg); if (vf == null) return;
+          resolve({ c: lim(vc, 20, 100), f: lim(vf, 0, 80), mono: mono.checked, bg: bg.checked }); close();
+        } }, t('Tamam'))));
   });
   if (!r) return;
   doc.modifyIds('PDFADJUST', ids.filter((id) => doc.items.has(id)), (x) => { x.contrast = r.c; x.fade = r.f; x._und = { ...x._und, mono: r.mono ? 1 : 0, bg: r.bg ? 1 : 0 }; });
@@ -204,8 +216,9 @@ async function layersDialog() {
         el('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(box.map((c) => c.checked)); close(); } }, t('Tamam'))));
   });
   if (!r) return;
-  const lay = layerDiff(rec.layers, r);
-  doc.modifyIds('PDFLAYERS', ids.filter((id) => doc.items.get(id)?.e._idef?.path === e._idef.path), (x) => { x._und = { ...x._und, lay }; });
+  const lay = layerDiff(rec.layers, r), same = ids.filter((id) => doc.items.get(id)?.e._idef?.path === e._idef.path);
+  doc.modifyIds('PDFLAYERS', same, (x) => { x._und = { ...x._und, lay }; });
+  if (same.length < ids.length) msg(tn('Katman seçimi yalnız {name} altlıklarına uygulandı; {n} altlık başka PDF\'i gösteriyor', ids.length - same.length, { name: fileOf(e._idef.path) }), true);
   h.renderer?.request?.();
 }
 
@@ -223,11 +236,14 @@ export function importPreset(e, units) {
 async function importUnder() {
   const ids = needPdf(), h = H(), m = model();
   if (!ids.length) return;
-  const e = h.editor.doc.items.get(ids[0]).e, rec = rasterState(m.blocks).files.get(underKey(e)), pre = importPreset(e, m.units);
+  if (ids.length > 1) { msg(tn('Bir seferde yalnız bir altlık seçin ({n} seçili)', ids.length), true); return; }
+  const target = h.editor.doc, e = target.items.get(ids[0]).e, rec = rasterState(m.blocks).files.get(underKey(e)), units = spaceUnits(), pre = importPreset(e, units);
   if (rec?.st !== 'ok' || !rec.with) { msg(t('PDF dosyası yüklenmemiş; Dış referanslar paletinden (XREF) gösterin'), true); return; }
   if (!pre) { msg(t('Altlık aynalanmış ya da en ve boyda farklı ölçeklenmiş; çizgiye çevrilemez'), true); return; }
-  const data = await rec.with((pdf) => pdf.getData());
-  await runPdfImport(fileOf(e._idef.path), data, {}, { ...pre, target: h.editor.doc });
+  const data = await rec.with((pdf) => pdf.getData()).catch(() => null);
+  if (!data) { msg(t('PDF okunamadı: {name}', { name: fileOf(e._idef.path) }), true); return; }
+  if (m !== model()) return; // okunurken başka çizime geçildi
+  await runPdfImport(fileOf(e._idef.path), data, {}, { ...pre, units, target });
 }
 
 // ---------------------------------------------------------------- iki noktayla ölçekleme

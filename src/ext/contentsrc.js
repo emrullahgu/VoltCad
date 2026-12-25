@@ -6,6 +6,7 @@
 import { getHost, registry } from '../ext-api.js';
 import { CadDocument } from '../document.js';
 import { contentLoadSteps, loadQuiet } from '../quietload.js';
+import { anchorPaths } from '../raster/edit.js';
 import { fileLoss, noticeLoss } from './openguard.js';
 import { decodeVcad, vcadInput } from '../vcadfile.js';
 import { importDimStyles } from '../dimstyle.js';
@@ -106,6 +107,7 @@ export async function openData(name, data, path = null, whole = false) {
   let src;
   try {
     const doc = await parse(name, data, whole), id = path || `mem:${name}`;
+    anchorPaths(doc, path); // r6
     if (whole) return { id, name, path: null, doc };
     src = { id, name, path, doc };
     open.delete(id);

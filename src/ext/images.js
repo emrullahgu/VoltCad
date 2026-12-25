@@ -9,12 +9,13 @@ import {
   registerCommand, registerTool, registerAction, registerMenuItem, registerLoadHook, registerNativeHook, registerInit, registerSysvar,
   registerSavePathHook, registerPdfImageResolver, getHost, registerDocState,
 } from '../ext-api.js';
-import { isRaster, isImageRef, clipPatch, clipPixels, adjustOf, makeImage, freeDefKey, fileOf, IMG_CLIP } from '../raster/image.js';
+import { isRaster, isImageRef, clipPatch, hasClip, adjustOf, makeImage, freeDefKey, fileOf, IMG_CLIP } from '../raster/image.js';
 import { createImageLoader, imageList, sniffImage, resolveRasterPdf, rebuildImages, MAX_FILE } from '../raster/store.js';
 import { rasterState, BLOBS } from '../raster/state.js';
-import { setDefPath, detachDef, rewritePaths } from '../raster/edit.js';
+import { setDefPath, detachDef, rewritePaths, historyPaths } from '../raster/edit.js';
 import { pathKind, IMAGE_EXT, uncAllowed } from '../raster/paths.js';
-import { makeStoredPath } from '../xref.js';
+import { makeStoredPath, isAbsPath, joinPath, dirName } from '../xref.js';
+import { girilen, sayi } from '../karar.js';
 import { t, tn, N_ } from '../i18n.js';
 
 const H = () => getHost();
@@ -67,7 +68,8 @@ registerInit(() => {
       if (st.notify && bad.length) {
         const names = bad.slice(0, 3).map((r) => fileOf(r.path) || r.key).join(', ') + (bad.length > 3 ? '…' : '');
         const net = bad.some((r) => r.st === 'blocked') ? t('; ağ yolundakiler güvenlik için okunmadı') : '';
-        msg(tn('{n} resim gösterilemiyor ({names}) — Dış referanslar paletinden (XREF) dosyayı gösterin{net}', bad.length, { names, net }), true);
+        msg(bad.some((r) => r.pdf) ? tn('{n} resim / PDF altlığı gösterilemiyor ({names}) — Dış referanslar paletinden (XREF) dosyayı gösterin{net}', bad.length, { names, net })
+          : tn('{n} resim gösterilemiyor ({names}) — Dış referanslar paletinden (XREF) dosyayı gösterin{net}', bad.length, { names, net }), true);
       }
       const cut = st.notify ? imageList(doc).filter((r) => r.st === 'ok' && r.cut) : [];
       if (cut.length) setTimeout(() => msg(tn('{n} resim dosyasının sonu eksik ya da bozuk ({names}): resmin bir bölümü boş görünür. Dosyayı kaynağından yeniden kopyalayın.', cut.length, { n: cut.length, names: cut.slice(0, 3).map((r) => fileOf(r.path) || r.key).join(', ') }), true), bad.length ? 6000 : 0); // r6
@@ -89,7 +91,7 @@ registerDocState({
 
 registerSysvar('IMAGEFRAME', {
   init: 1, type: 'int', scope: 'drawing', values: [0, 1, 2], desc: t('Resim çerçevesi: 0 yok, 1 ekranda ve çıktıda, 2 yalnız ekranda'),
-  normalize: (v) => { const n = Math.round(Number(v)); if (!(n >= 0 && n <= 2)) throw new Error(t('IMAGEFRAME 0, 1 ya da 2 olmalı')); return n; },
+  normalize: (v) => { const n = Math.round(sayi(v) ?? NaN); if (!(n >= 0 && n <= 2)) throw new Error(t('IMAGEFRAME 0, 1 ya da 2 olmalı')); return n; },
   get: () => model()?._raster?.vars?.frame ?? 1,
   set: (v) => {
     const doc = model();
@@ -114,6 +116,7 @@ export async function pickImage(name = null, kind = 'image') {
   const d = desk();
   if (d) { const r = await d.call('images', 'pick', { name, kind }); return r ? { ...r, name: fileOf(r.path) } : null; }
   const f = await pickWeb(false, kind);
+  if (f?.[0]?.size > MAX_FILE) return { path: f[0].name, name: f[0].name, why: 'big' };
   return f?.[0] ? { path: f[0].name, name: f[0].name, bytes: new Uint8Array(await f[0].arrayBuffer()) } : null;
 }
 function pickWeb(multiple, kind = 'any') {
@@ -121,7 +124,7 @@ function pickWeb(multiple, kind = 'any') {
   return new Promise((res) => {
     const i = document.createElement('input');
     i.type = 'file'; i.multiple = multiple; i.accept = [...(kind === 'pdf' ? [] : IMAGE_EXT), ...(kind === 'image' ? [] : ['pdf'])].map((x) => '.' + x).join(',');
-    i.onchange = () => res([...i.files].filter((f) => f.size <= MAX_FILE));
+    i.onchange = () => res([...i.files].filter((f) => !multiple || f.size <= MAX_FILE));
     i.addEventListener('cancel', () => res(null));
     i.click();
   });
@@ -130,7 +133,7 @@ function pickWeb(multiple, kind = 'any') {
 export async function browseImage(rec) {
   const doc = model(), f = await pickImage(rec.path, rec.pdf ? 'pdf' : 'image');
   if (!doc || !f || doc !== model()) return false; // dosya seçilirken başka çizime geçildi
-  if (!f.bytes) { msg(t('Resim okunamadı: {name}', { name: f.name }), true); return false; }
+  if (!f.bytes) { msg(rec.pdf ? t('PDF okunamadı: {name}', { name: f.name }) : t('Resim okunamadı: {name}', { name: f.name }), true); return false; }
   if (!desk()) { web.set(fileOf(rec.path).toLowerCase(), f.bytes); await loader?.reload(doc.blocks, [rec.path]); changed(); return true; }
   const hp = hostPath(), rel = makeStoredPath(f.path, hp, 'relative');
   const type = pathKind(rec.path) !== 'rel' ? 'full' : /[\\/]/.test(rec.path) ? 'relative' : rel === fileOf(f.path) ? 'none' : 'full'; // yalnız ad: dosya çizimin yanında olmalı
@@ -139,7 +142,7 @@ export async function browseImage(rec) {
 export async function changePath(rec, path) {
   const doc = model();
   if (!doc) return false;
-  const n = path && path !== rec.path ? setDefPath(doc, H()?.doc, rec, path, t('Resim yolu: {name}', { name: fileOf(path) })) : 0;
+  const n = path && path !== rec.path ? setDefPath(doc, H()?.doc, rec, path, rec.pdf ? t('PDF yolu: {name}', { name: fileOf(path) }) : t('Resim yolu: {name}', { name: fileOf(path) })) : 0;
   await loader?.reload(doc.blocks, [n ? path : rec.path]);
   changed();
   return n > 0;
@@ -157,7 +160,7 @@ export async function pathDialogImage(rec) {
     const pt = el('select', {}, ...[['', t('(değiştirme)')], ['full', t('Tam yol')], ['relative', t('Göreli yol')], ['none', t('Yalnız dosya adı')]]
       .map(([v, l]) => el('option', { value: v, disabled: !!v && v !== 'none' && (!rec.found || (v === 'relative' && !hp)) }, l)));
     pt.onchange = () => { if (pt.value) txt.value = pt.value === 'none' ? fileOf(txt.value) : makeStoredPath(rec.found, hp, pt.value); show(); };
-    form.append(el('h2', {}, t('Resim yolu — {name}', { name: rec.key || fileOf(rec.path) })),
+    form.append(el('h2', {}, rec.pdf ? t('PDF yolu — {name}', { name: fileOf(rec.path) }) : t('Resim yolu — {name}', { name: rec.key || fileOf(rec.path) })),
       el('div', { class: 'prop-grid' }, el('label', {}, t('Bulunduğu yol')), el('div', { class: 'ro' }, rec.found || '—'), el('label', {}, t('Yol türü')), pt, el('label', {}, t('Kayıtlı yol')), txt), note,
       el('div', { class: 'actions' },
         el('button', { class: 'btn', type: 'button', onclick: () => { resolve({ browse: true }); close(); } }, t('Gözat…')),
@@ -191,9 +194,9 @@ export async function searchFolder() {
   msg(t('Resimler: {ok} bulundu, {left} eksik', { ok: bad.length - left, left }), left > 0);
 }
 export async function detachImage(rec) {
-  const h = H(), doc = model();
-  if (!(await h.confirm(t('Resmi ayır'), t('{name}: {count} örnek silinecek.', { name: rec.key || fileOf(rec.path), count: rec.count }), t('Ayır')))) return false;
-  const n = detachDef(doc, h.doc, rec, t('Resmi ayır'));
+  const h = H(), doc = model(), ttl = rec.pdf ? t('PDF altlığını ayır') : t('Resmi ayır');
+  if (!(await h.confirm(ttl, t('{name}: {count} örnek silinecek.', { name: rec.key || fileOf(rec.path), count: rec.count }), t('Ayır')))) return false;
+  const n = detachDef(doc, h.doc, rec, ttl);
   changed();
   return n > 0;
 }
@@ -206,19 +209,22 @@ export function selectImages(rec) {
 }
 /** Farklı kaydet: başka klasöre kaydedilen çizimde göreli yollar yeni klasöre göre tazelenir. Dönüş: eski → yeni yol */
 export function relinkPaths(doc, path) {
-  const map = new Map(), st = rasterState(doc.blocks), norm = (s) => s.replace(/^\.[\\/]/, '').replace(/\//g, '\\');
-  for (const r of imageList(doc)) {
-    if (!r.found || r.st !== 'ok' || pathKind(r.path) !== 'rel') continue;
-    const np = makeStoredPath(r.found, path, 'relative');
+  const map = new Map(), at = new Map(), st = rasterState(doc.blocks), norm = (s) => s.replace(/^\.[\\/]/, '').replace(/\//g, '\\');
+  const from = H()?.app?.filePath; // kancadan sonra yenilenir: önceki kayıt yeri
+  const list = imageList(doc).filter((r) => r.xref !== true), have = new Set(list.map((r) => r.path)); // dış referansın içindeki yol o dosyaya göredir
+  for (const p of historyPaths(doc)) if (!have.has(p)) list.push([...st.files.values()].find((q) => q.path === p) || { path: p, st: 'want' }); // silinmiş ama geri alınabilir
+  for (const r of list) {
+    if (map.has(r.path) || (r.st !== 'ok' && r.st !== 'want') || pathKind(r.path) !== 'rel') continue;
+    const file = r.found || (r.st === 'want' && isAbsPath(from) ? joinPath(dirName(from), r.path) : null); // henüz aranmadı: kayıtlı yer
+    const np = file && makeStoredPath(file, path, 'relative');
     if (!np || norm(np) === norm(r.path)) continue;
-    map.set(r.path, np);
-    for (const [k, f] of [...st.files]) { // PDF'te sayfa başına bir kayıt
-      if (f.path !== r.path) continue;
-      const nk = np + k.slice(r.path.length);
-      if (!st.files.has(nk)) { st.files.delete(k); f.path = np; st.files.set(nk, f); }
-    }
+    map.set(r.path, np); at.set(r.path, file);
   }
-  if (map.size) rewritePaths(doc, map);
+  if (!map.size) return map;
+  const files = [...st.files], put = (k, f) => { const p = f.path; f.path = map.get(p); f.found ||= at.get(p); st.files.set(f.path + k.slice(p.length), f); };
+  st.files = new Map(files.filter(([, f]) => !map.has(f.path))); // tek geçiş: bir yolun yenisi başka bir yolun eskisi olabilir (.\a.pdf → ..\a.pdf → ..\..\a.pdf)
+  for (const [k, f] of files) if (map.has(f.path)) put(k, f); // PDF'te sayfa başına bir kayıt
+  rewritePaths(doc, map);
   return map;
 }
 registerSavePathHook((path) => { const doc = model(); return !!doc && !!path && !!desk() && relinkPaths(doc, path).size > 0; });
@@ -313,37 +319,39 @@ registerTool('imageclip', (ed) => {
   const doc = ed.doc, poly = [];
   let ids = [...ed.sel].filter((id) => isRaster(doc.items.get(id)?.e) && doc.items.get(id).e.uPixel);
   let stage = ids.length ? 'opt' : 'pick', mode = null, invert = false, a = null;
-  const OPT = t('IMAGECLIP [Aç(ON)/Kapat(OFF)/Sil(D)/Yeni sınır(N)] <Yeni sınır>:');
-  const NEWP = () => t('IMAGECLIP {v}[Çokgen(P)/Dikdörtgen(R)/Ters kırp(I)] <Dikdörtgen>:', { v: invert ? t('(Ters: içi gizlenir) ') : '' });
-  const set = (fn, done) => { doc.modifyIds('IMAGECLIP', ids, fn); ed.finishTool(done); };
+  const isPdf = () => ids.length > 0 && ids.every((id) => doc.items.get(id)?.e.type === 'PDFUNDERLAY'), nm = (s) => (isPdf() ? s.replace('IMAGECLIP', 'PDFCLIP') : s); // r6: aynı araç PDFCLIP
+  const OPT = () => nm(t('IMAGECLIP [Aç(ON)/Kapat(OFF)/Sil(D)/Yeni sınır(N)] <Yeni sınır>:'));
+  const NEWP = () => nm(t('IMAGECLIP {v}[Çokgen(P)/Dikdörtgen(R)/Ters kırp(I)] <Dikdörtgen>:', { v: invert ? t('(Ters: içi gizlenir) ') : '' }));
+  const set = (fn, done) => { doc.modifyIds(nm('IMAGECLIP'), ids, fn); ed.finishTool(done); };
   const apply = (pts) => {
     const patches = new Map(ids.map((id) => [id, clipPatch(doc.items.get(id).e, pts, { invert })]).filter(([, p]) => p));
     if (!patches.size) { ed.app.message(t('Kırpma sınırı geçersiz'), true); return; }
-    doc.modifyIds('IMAGECLIP', [...patches.keys()], (e, id) => { Object.assign(e, patches.get(id)); });
-    ed.finishTool(tn('{n} resim kırpıldı', patches.size));
+    doc.modifyIds(nm('IMAGECLIP'), [...patches.keys()], (e, id) => { Object.assign(e, patches.get(id)); });
+    ed.finishTool(isPdf() ? tn('{n} PDF altlığı kırpıldı', patches.size) : tn('{n} resim kırpıldı', patches.size));
   };
+  const askNext = () => ed.setPrompt(nm(poly.length ? tn('IMAGECLIP — sonraki nokta ({n} nokta; Enter: bitir, U: geri):', poly.length) : t('IMAGECLIP — ilk nokta:')));
   const isOne = (k, ...w) => w.includes(k);
   return {
     picking: () => stage === 'pick',
-    prompt: stage === 'pick' ? t('IMAGECLIP — kırpılacak resmin çerçevesine tıklayın:') : OPT,
+    prompt: stage === 'pick' ? t('Kırpılacak resmin ya da PDF altlığının çerçevesine tıklayın:') : OPT(),
     base: () => (mode === 'rect' ? a : poly[poly.length - 1] || null),
     onPoint(p) {
       if (stage === 'pick') {
         const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => isRaster(it?.e) && !!it.e.uPixel);
-        if (id == null) { ed.app.message(t('Dosya başvurulu resim bulunamadı (gömülü altlık kırpılmaz)'), true); return; }
-        ids = [id]; stage = 'opt'; ed.setPrompt(OPT);
+        if (id == null) { ed.app.message(t('Dosya başvurulu resim ya da PDF altlığı bulunamadı (gömülü altlık kırpılmaz)'), true); return; }
+        ids = [id]; stage = 'opt'; ed.setPrompt(OPT());
       } else if (mode === 'rect') {
-        if (a) apply([a, p]); else { a = p; ed.setPrompt(t('IMAGECLIP — karşı köşe:')); }
+        if (a) apply([a, p]); else { a = p; ed.setPrompt(nm(t('IMAGECLIP — karşı köşe:'))); }
       } else if (mode === 'poly') {
-        poly.push(p); ed.setPrompt(tn('IMAGECLIP — sonraki nokta ({n} nokta; Enter: bitir, U: geri):', poly.length));
+        poly.push(p); askNext();
       }
     },
     onValue(s) {
       const k = s.trim().toUpperCase();
       if (stage === 'opt') {
         if (isOne(k, 'ON', 'AÇ', 'AC')) {
-          if (!ids.some((id) => clipPixels(doc.items.get(id).e))) ed.finishTool(t('Kırpma sınırı yok'));
-          else set((e) => { e.clipping = 1; e.flags = (e.flags ?? 3) | IMG_CLIP; }, t('Kırpma açık'));
+          if (!ids.some((id) => hasClip(doc.items.get(id).e))) ed.finishTool(t('Kırpma sınırı yok'));
+          else set((e) => { if (hasClip(e)) { e.clipping = 1; e.flags = (e.flags ?? 3) | IMG_CLIP; } }, t('Kırpma açık'));
           return true;
         }
         if (isOne(k, 'OFF', 'KAPAT')) { set((e) => { e.clipping = 0; }, t('Kırpma kapalı (sınır saklanır)')); return true; }
@@ -355,17 +363,17 @@ registerTool('imageclip', (ed) => {
         return false;
       }
       if (stage === 'new' && !mode) {
-        if (isOne(k, 'R', 'RECTANGULAR', 'DIKDORTGEN', 'DİKDÖRTGEN')) { mode = 'rect'; ed.setPrompt(t('IMAGECLIP — ilk köşe:')); return true; }
-        if (isOne(k, 'P', 'POLYGONAL', 'COKGEN', 'ÇOKGEN')) { mode = 'poly'; ed.setPrompt(t('IMAGECLIP — ilk nokta:')); return true; }
+        if (isOne(k, 'R', 'RECTANGULAR', 'DIKDORTGEN', 'DİKDÖRTGEN')) { mode = 'rect'; ed.setPrompt(nm(t('IMAGECLIP — ilk köşe:'))); return true; }
+        if (isOne(k, 'P', 'POLYGONAL', 'COKGEN', 'ÇOKGEN')) { mode = 'poly'; askNext(); return true; }
         if (isOne(k, 'I', 'INVERT', 'TERS')) { invert = !invert; ed.setPrompt(NEWP()); return true; }
         return false;
       }
-      if (mode === 'poly' && isOne(k, 'U', 'GERI', 'GERİ')) { poly.pop(); return true; }
+      if (mode === 'poly' && isOne(k, 'U', 'GERI', 'GERİ')) { poly.pop(); askNext(); return true; }
       return false;
     },
     finish() {
       if (stage === 'opt') { stage = 'new'; ed.setPrompt(NEWP()); return; }
-      if (stage === 'new' && !mode) { mode = 'rect'; ed.setPrompt(t('IMAGECLIP — ilk köşe:')); return; }
+      if (stage === 'new' && !mode) { mode = 'rect'; ed.setPrompt(nm(t('IMAGECLIP — ilk köşe:'))); return; }
       if (mode === 'poly') { if (poly.length < 3) ed.app.message(t('Çokgen sınır en az 3 nokta ister'), true); else apply(poly); return; }
       ed.finishTool();
     },
@@ -394,7 +402,11 @@ async function adjust() {
       el('div', { class: 'actions' },
         el('button', { class: 'btn', type: 'button', onclick: () => { b.value = '50'; k.value = '50'; f.value = '0'; } }, t('Sıfırla')),
         el('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
-        el('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => { resolve(adjustOf({ brightness: b.value, contrast: k.value, fade: f.value })); close(); } }, t('Tamam'))));
+        el('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => {
+          const v = [];
+          for (const [x, d] of [[b, c.b], [k, c.c], [f, c.f]]) { const q = girilen(x, d, msg); if (q == null) return; v.push(q); }
+          resolve(adjustOf({ brightness: v[0], contrast: v[1], fade: v[2] })); close();
+        } }, t('Tamam'))));
   });
   if (!r) return;
   doc.modifyIds('IMAGEADJUST', ids.filter((id) => doc.items.has(id)), (e) => { e.brightness = r.b; e.contrast = r.c; e.fade = r.f; });

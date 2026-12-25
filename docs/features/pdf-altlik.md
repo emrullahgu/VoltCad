@@ -8,7 +8,7 @@ PDF sayfası çizimin altına **dosya başvurusu** olarak konur (AutoCAD `PDFATT
 
 | Komut | Takma adlar | İşlev |
 |---|---|---|
-| `PDFATTACH` | `-PDFATTACH`, `PDFALTLIK` | Dosya → sayfalar (`1-3`, `2,5`, `*`), 1:N ölçek, dönme, soldurma, yol türü → sol alt köşe. Birden çok sayfa yan yana yerleşir |
+| `PDFATTACH` | `-PDFATTACH`, `PDFALTLIK` | Dosya → sayfalar (`1-3`, `2,5`, `*`), 1:N ölçek, dönme, soldurma, yol türü → sol alt köşe. Birden çok sayfa yan yana yerleşir. PDF'te olmayan sayfa ya da boş alan varsa ileti verilir, pencere kapanmaz. Bozuk sayfa atlanır ve numarası söylenir. Paftada boyut kâğıt mm'sidir (model metre olsa da) |
 | `IMAGEATTACH` | `IMAGE`, `RESIM` | Resim ya da PDF seçilir; PDF seçilirse aynı pencere açılır |
 | `PDFCLIP` | `PDFKIRP` | Kırpma: aç, kapat, sil, dikdörtgen, çokgen, ters |
 | `PDFADJUST` | `PDFAYAR` | Karşıtlık (20–100), soldurma (0–80), tek renk, zemine uydurma |
@@ -18,6 +18,8 @@ PDF sayfası çizimin altına **dosya başvurusu** olarak konur (AutoCAD `PDFATT
 | `RESIMCIZGI` | `IMAGEVECTORIZE` | Taranmış resmin koyu çizgilerinin orta hattını çizgi / polyline yapar |
 | `PDFFRAME` | – | Sistem değişkeni: 0 çerçeve yok, 1 ekranda ve çıktıda, 2 yalnız ekranda |
 | `PDFOSNAP` | – | Sistem değişkeni (kullanıcı ayarı): altlıktaki çizgilere nesne yakalama; 0 kapalı, 1 açık (varsayılan) |
+
+`PDFALTLIKAL` ve `RESIMCIZGI` bir seferde bir altlıkla çalışır. Başka klasördeki çizime yapıştırılan ya da tasarım merkezinden alınan resim ve altlığın yolu aynı dosyayı göstermeyi sürdürür (yapıştırmada, dosya kaynak çizimde bulunmuşsa). Çizim DXF ya da .vcad olarak başka klasöre kaydedilince göreli yollar dosyada da yenilenir.
 
 Altlık çerçevesine tıklanarak seçilir. Özellikler paletinde sayfa, boyut, karşıtlık, soldurma, tek renk ve zemine uydurma vardır. Dış referanslar paletinde (`XREF`) PDF'ler sayfasıyla listelenir; yol değişince aynı PDF'in bütün sayfaları değişir.
 
@@ -53,10 +55,12 @@ Eşikleme (Otsu) → inceltme (Zhang–Suen) → iskelet izleme → sadeleştirm
 - DWG'deki gerçek PDF altlığı okunur; bu, LibreDWG ile üretilen DWG'de sınandı, AutoCAD'in yazdığı dosyada denenmedi. DGN ve DWF altlığı yoktur.
 - Yazı tanıma (OCR) ve SHX çizgilerini yazıya çevirme yoktur.
 - `PDFFRAME` DXF'e yazılmaz. Aynı adlı PDF katmanları birlikte açılıp kapanır.
+- `-PDFATTACH` komut satırından sormaz, aynı pencereyi açar; betikte (SCRIPT) kullanılamaz.
+- Normali `0,0,-1` olan (başka programda aynalanmış) altlık gösterilmez; DXF kaydında aynen korunur.
 - Aynalanmış ya da en ve boyu farklı ölçeklenmiş altlık çizgiye çevrilemez.
 - Web sürümünde PDF **Gözat…** ile seçilir ve yalnız o oturumda gösterilir.
 
 ## Mimari
 
 `src/raster/pdfunder.js` (model, DXF) · `src/dwg/nativepdf.js` (DWG okuma) · `src/raster/pdfdwg.js` (R2000 çerçevesi) · `src/raster/pdfxref.js` (dış referanstaki altlık) · `src/raster/pdfsnap.js` (yakalama) · `src/raster/pdfrender.js` (çizim, parçalar) · `src/raster/vectorize.js` (resimden çizgi) · `src/pdfclip.js` (içe aktarmada kırpma) · `src/ext/pdfattach.js`, `src/ext/imagevector.js` (komutlar).
-Testler: `tests/r6-pdf-denetim.test.js`, `tests/r6-pdf-denetim2.test.js`, `tests/r6-pdf-altlik.test.js`, `tests/r6-pdf-dwg.test.js`, `tests/r6-pdf-yakalama.test.js`, `tests/r6-pdf-kirpma.test.js`, `tests/r6-resim-cizgi.test.js`.
+Testler: `tests/r6-pdf-denetim.test.js`, `tests/r6-pdf-denetim2.test.js`, `tests/r6-pdf-denetim3.test.js`, `tests/r6-pdf-denetim4.test.js`, `tests/r6-pdf-altlik.test.js`, `tests/r6-pdf-dwg.test.js`, `tests/r6-pdf-yakalama.test.js`, `tests/r6-pdf-kirpma.test.js`, `tests/r6-resim-cizgi.test.js`.

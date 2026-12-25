@@ -1,0 +1,30 @@
+{
+  "{n} PDF altlığı kırpıldı": {
+    "one": "{n} calco subyacente PDF delimitado",
+    "other": "{n} calcos subyacentes PDF delimitados"
+  },
+  "Kırpılacak resmin ya da PDF altlığının çerçevesine tıklayın:": "Haga clic en el marco de la imagen o del calco subyacente PDF que desea delimitar:",
+  "Dosya başvurulu resim ya da PDF altlığı bulunamadı (gömülü altlık kırpılmaz)": "No se encontró ninguna imagen referenciada ni calco subyacente PDF (un calco incrustado no se puede delimitar)",
+  "{n} resim / PDF altlığı gösterilemiyor ({names}) — Dış referanslar paletinden (XREF) dosyayı gösterin{net}": {
+    "one": "No se puede mostrar {n} imagen / calco subyacente PDF ({names}) — indique el archivo en la paleta Referencias externas (XREF){net}",
+    "other": "No se pueden mostrar {n} imágenes / calcos subyacentes PDF ({names}) — indique los archivos en la paleta Referencias externas (XREF){net}"
+  },
+  "PDF yolu: {name}": "Ruta del PDF: {name}",
+  "PDF yolu — {name}": "Ruta del PDF — {name}",
+  "PDF altlığını ayır": "Desenlazar calco subyacente PDF",
+  "Sayfa numarası girin (ör. 1-3 ya da *)": "Introduzca un número de página (p. ej. 1-3 o *)",
+  "Sayfa okunamadı: {pages}": "No se pudo leer la página: {pages}",
+  "nesne sınırı aşıldı, PDF eksik alındı": "límite de objetos alcanzado, el PDF se importó solo en parte",
+  "{n} görüntü alınmadı": {
+    "one": "{n} imagen no importada",
+    "other": "{n} imágenes no importadas"
+  },
+  "Katman seçimi yalnız {name} altlıklarına uygulandı; {n} altlık başka PDF'i gösteriyor": {
+    "one": "Selección de capas aplicada solo a los calcos de {name}; {n} calco hace referencia a otro PDF",
+    "other": "Selección de capas aplicada solo a los calcos de {name}; {n} calcos hacen referencia a otro PDF"
+  },
+  "Bir seferde yalnız bir altlık seçin ({n} seçili)": {
+    "one": "Seleccione solo un calco a la vez ({n} seleccionado)",
+    "other": "Seleccione solo un calco a la vez ({n} seleccionados)"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "{n} PDF altlığı kırpıldı": {
+    "one": "{n} sottoposto PDF ritagliato",
+    "other": "{n} sottoposti PDF ritagliati"
+  },
+  "Kırpılacak resmin ya da PDF altlığının çerçevesine tıklayın:": "Fare clic sulla cornice dell'immagine o del sottoposto PDF da ritagliare:",
+  "Dosya başvurulu resim ya da PDF altlığı bulunamadı (gömülü altlık kırpılmaz)": "Nessuna immagine con riferimento a file né sottoposto PDF trovato (un sottoposto incorporato non può essere ritagliato)",
+  "{n} resim / PDF altlığı gösterilemiyor ({names}) — Dış referanslar paletinden (XREF) dosyayı gösterin{net}": {
+    "one": "Impossibile mostrare {n} immagine / sottoposto PDF ({names}) — indicare il file nella tavolozza Riferimenti esterni (XREF){net}",
+    "other": "Impossibile mostrare {n} immagini / sottoposti PDF ({names}) — indicare i file nella tavolozza Riferimenti esterni (XREF){net}"
+  },
+  "PDF yolu: {name}": "Percorso PDF: {name}",
+  "PDF yolu — {name}": "Percorso PDF — {name}",
+  "PDF altlığını ayır": "Distacca sottoposto PDF",
+  "Sayfa numarası girin (ör. 1-3 ya da *)": "Immettere un numero di pagina (es. 1-3 o *)",
+  "Sayfa okunamadı: {pages}": "Impossibile leggere la pagina: {pages}",
+  "nesne sınırı aşıldı, PDF eksik alındı": "limite di oggetti raggiunto, il PDF è stato importato solo in parte",
+  "{n} görüntü alınmadı": {
+    "one": "{n} immagine non importata",
+    "other": "{n} immagini non importate"
+  },
+  "Katman seçimi yalnız {name} altlıklarına uygulandı; {n} altlık başka PDF'i gösteriyor": {
+    "one": "Selezione layer applicata solo ai sottoposti di {name}; {n} sottoposto fa riferimento a un altro PDF",
+    "other": "Selezione layer applicata solo ai sottoposti di {name}; {n} sottoposti fanno riferimento a un altro PDF"
+  },
+  "Bir seferde yalnız bir altlık seçin ({n} seçili)": {
+    "one": "Selezionare un solo sottoposto alla volta ({n} selezionato)",
+    "other": "Selezionare un solo sottoposto alla volta ({n} selezionati)"
+  }
+}

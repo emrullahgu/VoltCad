@@ -1,0 +1,40 @@
+{
+  "{n} PDF altlığı kırpıldı": {
+    "one": "Przycięto {n} podkład PDF",
+    "few": "Przycięto {n} podkłady PDF",
+    "many": "Przycięto {n} podkładów PDF",
+    "other": "Przycięto {n} podkładu PDF"
+  },
+  "Kırpılacak resmin ya da PDF altlığının çerçevesine tıklayın:": "Kliknij ramkę obrazu lub podkładu PDF do przycięcia:",
+  "Dosya başvurulu resim ya da PDF altlığı bulunamadı (gömülü altlık kırpılmaz)": "Nie znaleziono obrazu z odwołaniem do pliku ani podkładu PDF (osadzonego podkładu nie można przyciąć)",
+  "{n} resim / PDF altlığı gösterilemiyor ({names}) — Dış referanslar paletinden (XREF) dosyayı gösterin{net}": {
+    "one": "Nie można wyświetlić {n} obrazu / podkładu PDF ({names}) — wskaż plik w palecie Odnośniki zewnętrzne (XREF){net}",
+    "few": "Nie można wyświetlić {n} obrazów / podkładów PDF ({names}) — wskaż pliki w palecie Odnośniki zewnętrzne (XREF){net}",
+    "many": "Nie można wyświetlić {n} obrazów / podkładów PDF ({names}) — wskaż pliki w palecie Odnośniki zewnętrzne (XREF){net}",
+    "other": "Nie można wyświetlić {n} obrazów / podkładów PDF ({names}) — wskaż pliki w palecie Odnośniki zewnętrzne (XREF){net}"
+  },
+  "PDF yolu: {name}": "Ścieżka PDF: {name}",
+  "PDF yolu — {name}": "Ścieżka PDF — {name}",
+  "PDF altlığını ayır": "Odłącz podkład PDF",
+  "Sayfa numarası girin (ör. 1-3 ya da *)": "Podaj numer strony (np. 1-3 lub *)",
+  "Sayfa okunamadı: {pages}": "Nie można odczytać strony: {pages}",
+  "nesne sınırı aşıldı, PDF eksik alındı": "osiągnięto limit obiektów, PDF zaimportowano tylko częściowo",
+  "{n} görüntü alınmadı": {
+    "one": "nie zaimportowano {n} obrazu",
+    "few": "nie zaimportowano {n} obrazów",
+    "many": "nie zaimportowano {n} obrazów",
+    "other": "nie zaimportowano {n} obrazów"
+  },
+  "Katman seçimi yalnız {name} altlıklarına uygulandı; {n} altlık başka PDF'i gösteriyor": {
+    "one": "Wybór warstw zastosowano tylko do podkładów {name}; {n} podkład wskazuje inny PDF",
+    "few": "Wybór warstw zastosowano tylko do podkładów {name}; {n} podkłady wskazują inny PDF",
+    "many": "Wybór warstw zastosowano tylko do podkładów {name}; {n} podkładów wskazuje inny PDF",
+    "other": "Wybór warstw zastosowano tylko do podkładów {name}; {n} podkładu wskazuje inny PDF"
+  },
+  "Bir seferde yalnız bir altlık seçin ({n} seçili)": {
+    "one": "Wybierz tylko jeden podkład naraz (wybrano: {n})",
+    "few": "Wybierz tylko jeden podkład naraz (wybrano: {n})",
+    "many": "Wybierz tylko jeden podkład naraz (wybrano: {n})",
+    "other": "Wybierz tylko jeden podkład naraz (wybrano: {n})"
+  }
+}

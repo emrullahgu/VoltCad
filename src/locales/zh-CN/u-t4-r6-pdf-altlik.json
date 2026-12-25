@@ -1,0 +1,25 @@
+{
+  "{n} PDF altlığı kırpıldı": {
+    "other": "已剪裁 {n} 个 PDF 参考底图"
+  },
+  "Kırpılacak resmin ya da PDF altlığının çerçevesine tıklayın:": "单击要剪裁的图像或 PDF 参考底图的边框：",
+  "Dosya başvurulu resim ya da PDF altlığı bulunamadı (gömülü altlık kırpılmaz)": "未找到文件引用的图像或 PDF 参考底图（嵌入的底图无法剪裁）",
+  "{n} resim / PDF altlığı gösterilemiyor ({names}) — Dış referanslar paletinden (XREF) dosyayı gösterin{net}": {
+    "other": "无法显示 {n} 个图像 / PDF 参考底图（{names}）— 请在外部参照选项板 (XREF) 中指定文件{net}"
+  },
+  "PDF yolu: {name}": "PDF 路径：{name}",
+  "PDF yolu — {name}": "PDF 路径 — {name}",
+  "PDF altlığını ayır": "拆离 PDF 参考底图",
+  "Sayfa numarası girin (ör. 1-3 ya da *)": "请输入页码（例如 1-3 或 *）",
+  "Sayfa okunamadı: {pages}": "无法读取页面：{pages}",
+  "nesne sınırı aşıldı, PDF eksik alındı": "已达到对象上限，PDF 仅部分导入",
+  "{n} görüntü alınmadı": {
+    "other": "{n} 个图像未导入"
+  },
+  "Katman seçimi yalnız {name} altlıklarına uygulandı; {n} altlık başka PDF'i gösteriyor": {
+    "other": "图层选择仅应用于 {name} 的参考底图；{n} 个参考底图引用其他 PDF"
+  },
+  "Bir seferde yalnız bir altlık seçin ({n} seçili)": {
+    "other": "一次只能选择一个参考底图（已选择 {n} 个）"
+  }
+}

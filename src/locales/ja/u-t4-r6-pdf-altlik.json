@@ -1,0 +1,25 @@
+{
+  "{n} PDF altlığı kırpıldı": {
+    "other": "{n} 個の PDF アンダーレイをクリップしました"
+  },
+  "Kırpılacak resmin ya da PDF altlığının çerçevesine tıklayın:": "クリップする画像または PDF アンダーレイの枠をクリックしてください:",
+  "Dosya başvurulu resim ya da PDF altlığı bulunamadı (gömülü altlık kırpılmaz)": "ファイル参照の画像または PDF アンダーレイが見つかりません（埋め込みアンダーレイはクリップできません）",
+  "{n} resim / PDF altlığı gösterilemiyor ({names}) — Dış referanslar paletinden (XREF) dosyayı gösterin{net}": {
+    "other": "{n} 個の画像 / PDF アンダーレイを表示できません ({names}) — 外部参照パレット (XREF) でファイルを指定してください{net}"
+  },
+  "PDF yolu: {name}": "PDF のパス: {name}",
+  "PDF yolu — {name}": "PDF のパス — {name}",
+  "PDF altlığını ayır": "PDF アンダーレイをアタッチ解除",
+  "Sayfa numarası girin (ör. 1-3 ya da *)": "ページ番号を入力してください（例: 1-3 または *）",
+  "Sayfa okunamadı: {pages}": "ページを読み取れませんでした: {pages}",
+  "nesne sınırı aşıldı, PDF eksik alındı": "オブジェクト数の上限に達したため、PDF は一部のみ読み込まれました",
+  "{n} görüntü alınmadı": {
+    "other": "{n} 個の画像は読み込まれませんでした"
+  },
+  "Katman seçimi yalnız {name} altlıklarına uygulandı; {n} altlık başka PDF'i gösteriyor": {
+    "other": "画層の選択は {name} のアンダーレイにのみ適用されました。{n} 個のアンダーレイは別の PDF を参照しています"
+  },
+  "Bir seferde yalnız bir altlık seçin ({n} seçili)": {
+    "other": "アンダーレイは一度に 1 つだけ選択してください（{n} 個選択中）"
+  }
+}

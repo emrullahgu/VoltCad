@@ -1,0 +1,30 @@
+{
+  "{n} PDF altlığı kırpıldı": {
+    "one": "{n} subjacência PDF recortada",
+    "other": "{n} subjacências PDF recortadas"
+  },
+  "Kırpılacak resmin ya da PDF altlığının çerçevesine tıklayın:": "Clique na moldura da imagem ou da subjacência PDF a recortar:",
+  "Dosya başvurulu resim ya da PDF altlığı bulunamadı (gömülü altlık kırpılmaz)": "Nenhuma imagem referenciada ou subjacência PDF encontrada (uma subjacência incorporada não pode ser recortada)",
+  "{n} resim / PDF altlığı gösterilemiyor ({names}) — Dış referanslar paletinden (XREF) dosyayı gösterin{net}": {
+    "one": "{n} imagem / subjacência PDF não pode ser exibida ({names}) — indique o arquivo na paleta Referências externas (XREF){net}",
+    "other": "{n} imagens / subjacências PDF não podem ser exibidas ({names}) — indique os arquivos na paleta Referências externas (XREF){net}"
+  },
+  "PDF yolu: {name}": "Caminho do PDF: {name}",
+  "PDF yolu — {name}": "Caminho do PDF — {name}",
+  "PDF altlığını ayır": "Desanexar subjacência PDF",
+  "Sayfa numarası girin (ör. 1-3 ya da *)": "Digite um número de página (ex.: 1-3 ou *)",
+  "Sayfa okunamadı: {pages}": "Não foi possível ler a página: {pages}",
+  "nesne sınırı aşıldı, PDF eksik alındı": "limite de objetos atingido, o PDF foi importado apenas em parte",
+  "{n} görüntü alınmadı": {
+    "one": "{n} imagem não importada",
+    "other": "{n} imagens não importadas"
+  },
+  "Katman seçimi yalnız {name} altlıklarına uygulandı; {n} altlık başka PDF'i gösteriyor": {
+    "one": "Seleção de camadas aplicada somente às subjacências de {name}; {n} subjacência aponta para outro PDF",
+    "other": "Seleção de camadas aplicada somente às subjacências de {name}; {n} subjacências apontam para outro PDF"
+  },
+  "Bir seferde yalnız bir altlık seçin ({n} seçili)": {
+    "one": "Selecione apenas uma subjacência por vez ({n} selecionada)",
+    "other": "Selecione apenas uma subjacência por vez ({n} selecionadas)"
+  }
+}
