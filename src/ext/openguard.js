@@ -34,6 +34,7 @@ export function damageMessages(d, side = false) {
     if (d.truncated) L.push(tn('Proje dosyası yarım ya da bozuk: baştan {n} nesne kurtarıldı, dosyanın geri kalanı okunamadı.', d.kept, { n: d.kept }));
     if (d.crc?.length) L.push(t('Proje dosyasının içeriği bozulmuş (sağlama tutmuyor: {names}); çizimde yanlış veri olabilir.', { names: d.crc.slice(0, 3).join(', ') }));
     if (d.missing) L.push(tn('Projede {n} gömülü dosya eksik. Resimler ya da katı cisimler eksik görünebilir.', d.missing, { n: d.missing }));
+    if (d.broken) L.push(tn('Dosya bozuk: {n} kayıt okunamadı ve atlandı (nesne, katman ya da başka bir tanım olabilir).', d.broken, { n: d.broken }));
     if (d.chars) L.push(t('Dosyada çözülemeyen karakterler var. Bazı yazılar ya da adlar yanlış olabilir.'));
     if (d.mapping) L.push(t('Nesne kimlikleri tutarsız. Gruplar ya da kısıtlamalar eksik olabilir.'));
   } else {

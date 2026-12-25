@@ -13,7 +13,7 @@ Yarım kopyalanmış, bozulmuş ya da kasıtlı bozuk dosyalar için ilkeler:
 | DWG 2000, 2004, 2010, 2013, 2018 | Sağlama toplamı (CRC) tutmayan kayıtlar ayıklanır, kalanlar açılır. Nesne haritası kayıpsa sağlam kayıtlar taranarak bulunur. DWG 2000'de dosya başı ya da bölüm konumları bozuk / kaymışsa bölümler nöbetçi baytlarından bulunur, bulunamayan ayar bölümü yerine boş bölüm konur (`src/dwg/repair.js`). |
 | DWG R13, R14 | Onarılmaz; bozuk kayıtlar sayılır ve bildirilir. |
 | DXF (metin, ikili) | Yarım son nesne atılır, açık kalan blok ve bölümler kapatılır, araya giren çöp satırlar geçilir, okunamayan sayı yerine 0 yazılır (`src/dxf/repair.js`). |
-| .vcad | Yarım JSON ya da zip baştan okunabildiği yere kadar açılır. CRC hatası, eksik gömülü dosya, çözülemeyen karakter ve tutarsız nesne kimlikleri bildirilir. Sekme değiştirilmeden önce proje dizileri ve sürümü denetlenir (`src/vcadrecover.js`). |
+| .vcad | Yarım JSON ya da zip baştan okunabildiği yere kadar açılır. CRC hatası, eksik gömülü dosya, çözülemeyen karakter ve tutarsız nesne kimlikleri bildirilir. Listelerdeki tek tük bozuk kayıt atlanır ve sayısı bildirilir. Sekme değiştirilmeden önce proje dizileri ve sürümü denetlenir (`src/vcadrecover.js`). |
 
 DXF'te sağlama toplamı olmadığından ayrıca **eksiksizlik denetimi** vardır (`src/dxf/complete.js`): dosyadaki nesne, katman ve blok
 kayıtları sayılır, okunanlarla karşılaştırılır. Sayı tutmazsa ya da nesne adı, tutamaç, alt sınıf adı, blok adı, kod sayfası bozuksa
