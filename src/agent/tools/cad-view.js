@@ -54,7 +54,8 @@ export function viewScope(doc, sessionToken = '') {
   return sessionToken ? `session:${sessionToken}` : '';
 }
 
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// XML 1.0'da geçersiz denetim karakterleri boşluk olur (yoksa SVG hiç açılmaz)
+const esc = (s) => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, ' ').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** Beyaz ve çok açık renkler beyaz zeminde siyaha çevrilir */
 function ink(c) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(c || ''));

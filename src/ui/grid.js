@@ -18,6 +18,7 @@
 
 import { isMod, isModClick } from '../platform.js';
 import { t, numLocale } from '../i18n.js';
+import { csvGuardData, csvUnguardData } from '../csvout.js';
 
 const collator = typeof Intl !== 'undefined' ? new Intl.Collator('tr', { numeric: true, sensitivity: 'base' }) : null;
 const lower = (s) => String(s ?? '').toLocaleLowerCase('tr-TR');
@@ -181,7 +182,7 @@ export function parseTsv(text) {
       while (j < n && s[j] !== '\t' && s[j] !== '\n' && s[j] !== '\r') j++;
       cell = s.slice(i, j); i = j;
     }
-    row.push(cell);
+    row.push(csvUnguardData(cell));
     if (i >= n) { endRow(); break; }
     const ch = s[i];
     if (ch === '\t') { i++; if (i === n) { row.push(''); endRow(); break; } continue; }
@@ -196,7 +197,7 @@ export function parseTsv(text) {
 /** Satırlar → Excel TSV (sekme / satır sonu / tırnak içeren hücreler tırnaklanır; satırlar CRLF ile ayrılır) */
 export function toTsv(rows) {
   const q = (v) => {
-    const s = v == null ? '' : String(v);
+    const s = v == null ? '' : typeof v === 'number' ? String(v) : csvGuardData(String(v)); // dışarı istek / komut içeren formül etkisizleşir
     return /[\t\r\n"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return (rows || []).map((r) => (r || []).map(q).join('\t')).join('\r\n');

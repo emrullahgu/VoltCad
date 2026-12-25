@@ -101,6 +101,7 @@ function levelTextTcc(r, fa, tr) {
   return tr(N_('seçici değil — bantlar {is}\'den itibaren örtüşüyor ({src})'), { is: fa(r.Is), src });
 }
 
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** TCC grafiği (SVG, log-log): cihazlar = [{dev, label, color}], Ik dikey çizgisi isteğe bağlı */
 export function tccSvg(items, { w = 620, h = 420, Ik = null, dark = false } = {}) {
   const I0 = 1, I1 = 100000, T0 = 0.001, T1 = 10000;
@@ -117,20 +118,20 @@ export function tccSvg(items, { w = 620, h = 420, Ik = null, dark = false } = {}
   parts.push(`<text x="12" y="${(mt + h - mb) / 2}" font-size="11" text-anchor="middle" fill="${fg}" transform="rotate(-90 12 ${(mt + h - mb) / 2})">${t('Süre [s]')}</text>`);
   const clip = (pts) => pts.map(([I, t]) => [Math.min(I1, Math.max(I0, I)), Math.min(T1, Math.max(T0, t))]);
   for (const it of items) {
-    const b = band(it.dev);
+    const b = band(it.dev), color = esc(it.color);
     if (b.mccb) {
-      parts.push(`<rect x="${X(b.magLo)}" y="${Y(1)}" width="${X(b.magHi) - X(b.magLo)}" height="${Y(T0) - Y(1)}" fill="${it.color}" fill-opacity="0.18"/>`);
-      parts.push(`<line x1="${X(b.magLo)}" y1="${Y(1)}" x2="${X(b.magLo)}" y2="${Y(T0)}" stroke="${it.color}" stroke-dasharray="4 3" stroke-width="1.4"/><line x1="${X(b.magHi)}" y1="${Y(1)}" x2="${X(b.magHi)}" y2="${Y(T0)}" stroke="${it.color}" stroke-width="1.8"/>`);
-      for (const [I, dash] of [[b.thLo, true], [b.thHi, false]]) parts.push(`<line x1="${X(I)}" y1="${Y(b.tc * 1.6)}" x2="${X(I)}" y2="${Y(b.tc / 1.6)}" stroke="${it.color}" stroke-width="2"${dash ? ' stroke-dasharray="3 2"' : ''}/>`);
-      parts.push(`<text x="${X(b.thHi) + 4}" y="${Y(b.tc) + 4}" font-size="11" fill="${inkOn(it.color, bg)}" font-weight="600">${t('{label} (ısıl eğri: üretici)', { label: it.label })}</text>`);
+      parts.push(`<rect x="${X(b.magLo)}" y="${Y(1)}" width="${X(b.magHi) - X(b.magLo)}" height="${Y(T0) - Y(1)}" fill="${color}" fill-opacity="0.18"/>`);
+      parts.push(`<line x1="${X(b.magLo)}" y1="${Y(1)}" x2="${X(b.magLo)}" y2="${Y(T0)}" stroke="${color}" stroke-dasharray="4 3" stroke-width="1.4"/><line x1="${X(b.magHi)}" y1="${Y(1)}" x2="${X(b.magHi)}" y2="${Y(T0)}" stroke="${color}" stroke-width="1.8"/>`);
+      for (const [I, dash] of [[b.thLo, true], [b.thHi, false]]) parts.push(`<line x1="${X(I)}" y1="${Y(b.tc * 1.6)}" x2="${X(I)}" y2="${Y(b.tc / 1.6)}" stroke="${color}" stroke-width="2"${dash ? ' stroke-dasharray="3 2"' : ''}/>`);
+      parts.push(`<text x="${X(b.thHi) + 4}" y="${Y(b.tc) + 4}" font-size="11" fill="${esc(inkOn(it.color, bg))}" font-weight="600">${esc(t('{label} (ısıl eğri: üretici)', { label: it.label }))}</text>`);
       continue;
     }
     const lo = clip(b.lo), hi = clip(b.hi);
     const poly = [...lo, ...hi.slice().reverse()].map(([I, t]) => `${X(I).toFixed(1)},${Y(t).toFixed(1)}`).join(' ');
-    parts.push(`<polygon points="${poly}" fill="${it.color}" fill-opacity="0.18" stroke="none"/>`);
-    parts.push(`<polyline points="${lo.map(([I, t]) => `${X(I).toFixed(1)},${Y(t).toFixed(1)}`).join(' ')}" fill="none" stroke="${it.color}" stroke-width="1.4" stroke-dasharray="4 3"/>`);
-    parts.push(`<polyline points="${hi.map(([I, t]) => `${X(I).toFixed(1)},${Y(t).toFixed(1)}`).join(' ')}" fill="none" stroke="${it.color}" stroke-width="1.8"/>`);
-    parts.push(`<text x="${X(b.thHi) + 4}" y="${Y(3000) + 4}" font-size="11" fill="${inkOn(it.color, bg)}" font-weight="600">${it.label}</text>`);
+    parts.push(`<polygon points="${poly}" fill="${color}" fill-opacity="0.18" stroke="none"/>`);
+    parts.push(`<polyline points="${lo.map(([I, t]) => `${X(I).toFixed(1)},${Y(t).toFixed(1)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="1.4" stroke-dasharray="4 3"/>`);
+    parts.push(`<polyline points="${hi.map(([I, t]) => `${X(I).toFixed(1)},${Y(t).toFixed(1)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="1.8"/>`);
+    parts.push(`<text x="${X(b.thHi) + 4}" y="${Y(3000) + 4}" font-size="11" fill="${esc(inkOn(it.color, bg))}" font-weight="600">${esc(it.label)}</text>`);
   }
   if (Ik) parts.push(`<line x1="${X(Ik)}" y1="${mt}" x2="${X(Ik)}" y2="${h - mb}" stroke="#d29922" stroke-width="1.5" stroke-dasharray="6 3"/><text x="${X(Ik) + 4}" y="${mt + 12}" font-size="10" fill="${inkOn('#d29922', bg)}">Ik ${Ik >= 1000 ? (Ik / 1000).toFixed(2) + ' kA' : Math.round(Ik) + ' A'}</text>`);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="system-ui, sans-serif">${parts.join('')}</svg>`;

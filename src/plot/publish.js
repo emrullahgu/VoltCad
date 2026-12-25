@@ -19,7 +19,7 @@ import { pdfOptions } from './plotcalc.js';
 import { shxEnabled, layoutShx } from '../shx/registry.js';
 import { layoutPage, storedPageSetup, overrideSetup, namedSetup } from './layoutpage.js';
 import { samePath, isAbsPath, joinPath, dirName } from '../xref.js';
-import { unzlibSync } from 'three/examples/jsm/libs/fflate.module.js';
+import { unzlibLimited } from '../inflatesafe.js';
 
 export const PAPER_KEYS = ['auto', 'A4', 'A3', 'A2', 'A1', 'A0'];
 export const DEFAULT_SETUP = Object.freeze({ paper: 'auto', orient: 'auto', scale: 'auto', mono: true, lineMm: 0.18, useLw: true });
@@ -440,7 +440,7 @@ export function decodePng(b) {
   let tot = 0; for (const d of idat) tot += d.length;
   const z = new Uint8Array(tot); let q = 0; for (const d of idat) { z.set(d, q); q += d.length; }
   let raw;
-  try { raw = unzlibSync(z); } catch { return null; }
+  try { raw = unzlibLimited(z, (w * ch + 1) * h + 65536); } catch { return null; }
   const stride = w * ch;
   if (raw.length < (stride + 1) * h) return null;
   const px = new Uint8Array(stride * h);

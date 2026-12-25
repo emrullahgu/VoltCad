@@ -166,7 +166,7 @@ export function openTableEditor(H, doc, src, { at = null, onExport = null, textS
       }
     });
     sink.addEventListener('input', () => { const v = sink.value; sink.value = ''; if (v) start(v); });
-    const copy = (e, cut = false) => { const X = range(), rows = []; M.holdMerges(T, () => { for (let r = X.r1; r <= X.r2; r++) { const o = []; for (let c = X.c1; c <= X.c2; c++) { const s = M.covered(T, r, c) ? '' : M.cellPlain(M.cellAt(T, r, c)); o.push(/[\t\n"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s); } rows.push(o.join('\t')); } }); const s = rows.join('\r\n'); clip = { s, ...M.copyCells(T, X, cut) }; e.clipboardData.setData('text/plain', s); e.preventDefault(); e.stopPropagation(); };
+    const copy = (e, cut = false) => { const X = range(), rows = []; M.holdMerges(T, () => { for (let r = X.r1; r <= X.r2; r++) { const o = []; for (let c = X.c1; c <= X.c2; c++) { const s = M.covered(T, r, c) ? '' : M.cellPlain(M.cellAt(T, r, c)); o.push(M.clipCell(s)); } rows.push(o.join('\t')); } }); const s = rows.join('\r\n'); clip = { s, ...M.copyCells(T, X, cut) }; e.clipboardData.setData('text/plain', s); e.preventDefault(); e.stopPropagation(); };
     sink.addEventListener('copy', (e) => copy(e));
     sink.addEventListener('cut', (e) => { copy(e, true); act((z) => { each(z, range(), (Q) => M.clearCells(z, Q)); }); focus(); });
     sink.addEventListener('paste', (e) => {

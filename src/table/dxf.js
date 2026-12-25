@@ -5,7 +5,8 @@
 // Yazma: değişmeyen kaynak tablo kaynak yamasında aynen kalır (src/dxf/patchwriter.js); yalnız yeri / dönüklüğü / katmanı değişen
 //   tablo kendi kaydıyla yazılır; içeriği düzenlenen ya da yeni tablo INSERT + anonim blok olur, modeli VOLTCAD XDATA'sında kalır
 //   (sıkıştırılmış, ≤ 255 baytlık parçalar) ve VoltCAD'de yeniden tablo olarak açılır. Kayıp raporu bunu "dönüştürülen" sayar.
-import { deflateSync, inflateSync, strToU8, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
+import { deflateSync, strToU8, strFromU8 } from 'three/examples/jsm/libs/fflate.module.js';
+import { inflateLimited, INFLATE_LIMITS } from '../inflatesafe.js';
 import { sanitizeTable, normalizeTableStyle, styleTable, tableStyleOf, isTable, covered } from './model.js';
 import { cellRect, blockBox } from './geom.js';
 import { attribsFor } from '../palettes.js';
@@ -278,7 +279,7 @@ export function tableFromXdata(e, d, doc) {
   let s = m[3];
   if (+m[1] > MAX_CHUNKS) { d = new Map(d); for (const be of doc.blocks.get(e.name)?.entities || []) { const x = voltcadXdata(be); for (const [k, v] of x || []) if (k.startsWith(XKEY) && !d.has(k)) d.set(k, v); } }
   for (let i = 1; i < +m[1]; i++) { const x = d.get(`${XKEY}${i}`); if (typeof x !== 'string') return false; s += x; }
-  let o; try { o = JSON.parse(strFromU8(inflateSync(unb64(s)))); } catch { return false; }
+  let o; try { o = JSON.parse(strFromU8(inflateLimited(unb64(s), INFLATE_LIMITS.table))); } catch { return false; }
   const T = sanitizeTable(o?.T);
   if (!T || (o.g && blockSig(doc.blocks.get(e.name)) !== o.g)) return false;
   e._table = true; e._tbl = T;

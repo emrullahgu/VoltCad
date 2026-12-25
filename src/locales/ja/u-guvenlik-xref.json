@@ -1,0 +1,6 @@
+{
+  "Dış referansın çizgi tipi geçerli yapılamaz: {lt}": "外部参照の線種は現在の線種にできません: {lt}",
+  "XCLIP — Polyline ya da daireyi seçin:": "XCLIP — ポリラインまたは円を選択:",
+  "Polyline ya da daire bulunamadı": "ポリラインまたは円が見つかりません",
+  "Sıkıştırılmış veri açılınca çok büyük (> {max} MB)": "圧縮データの展開後のサイズが大きすぎます (> {max} MB)"
+}

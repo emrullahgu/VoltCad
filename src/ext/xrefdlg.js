@@ -59,12 +59,13 @@ async function xbindDialog() {
 async function xbindCmd(ed) {
   const all = listDependents(model());
   if (!all.length) { msg(t('Bağlanacak bağımlı sembol yok (yüklü dış referans bulunmuyor)'), true); return; }
-  let k, n;
+  let k, n, kind;
   try {
     k = String(await ed.ask('string', t('-XBIND Tür [Blok(B)/Katman(LA)/Çizgi tipi(LT)/Yazı stili(S)] <Blok>:')) || 'B').trim().toUpperCase();
+    kind = /^(LA|KATMAN)/.test(k) ? 'layers' : /^(LT|LINET|CIZGI|ÇİZGİ|ÇIZGI)/.test(k) ? 'ltypes' : /^(S|YAZI)/.test(k) ? 'styles' : /^B/.test(k) ? 'blocks' : null;
+    if (!kind) { msg(t('Geçersiz seçenek: {o}', { o: k }), true); return; }
     n = String(await ed.ask('string', t('Bağımlı ad(lar) (AD|X; * joker, virgülle birden çok):'), null, { spaces: true }) || '').trim();
   } catch { return; }
-  const kind = /^(LA|KATMAN)/.test(k) ? 'layers' : /^(LT|CIZGI|ÇİZGİ)/.test(k) ? 'ltypes' : /^(S|YAZI)/.test(k) ? 'styles' : 'blocks';
   const pats = n.split(',').map((q) => q.trim()).filter(Boolean).map((q) => new RegExp('^' + q.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i'));
   const hit = all.filter((x) => x.kind === kind && pats.some((re) => re.test(x.name)));
   if (!hit.length) { msg(t('Eşleşen bağımlı sembol yok: {n}', { n }), true); return; }

@@ -41,7 +41,7 @@ export const CSP_CONNECT = Object.freeze([
   'https://registry.npmjs.org', 'https://cdn.jsdelivr.net', 'https://unpkg.com',
 ]);
 /** Tam CSP ilkesi (index.html <meta> içeriği ve Electron app:// başlığı) */
-export const CSP_POLICY = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src " + CSP_CONNECT.join(' ') + "; object-src 'none'; base-uri 'self'";
+export const CSP_POLICY = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src " + CSP_CONNECT.join(' ') + "; object-src 'none'; base-uri 'self'; form-action 'self'";
 
 // ---------------------------------------------------------------- köken / desen
 const DEFAULT_PORT = { 'https:': '443', 'http:': '80', 'wss:': '443', 'ws:': '80' };

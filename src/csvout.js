@@ -11,21 +11,38 @@ export const csvDec = (lang = getOutLang()) => (decimalSep(lang) === ',' ? ',' :
 export const csvSep = (lang = getOutLang()) => (csvDec(lang) === ',' ? ';' : ',');
 
 const RISKY = /^[\s\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2060-\u2069\u061c]*[=+\-@\uff1d\uff0b\uff0d\uff20]|^[\t\r\n]/;
-const NUMERIC = /^\s*[+-]?\s?\d[\d.,\s\u00a0\u202f']*(e[+-]?\d+)?\s*[%‰°]?\s*$|^\s*[+-]?[.,]\d+\s*$|^\s*[-+]+\s*$/i;
+// Sondaki boşluk önce atılır; art arda gelen \s* parçaları "-5" + binlerce boşluk + "x" metninde küp süreye çıkıyordu
+const NUMERIC = /^\s*[+-]?\s?\d[\d.,\s\u00a0\u202f']*(?:e[+-]?\d+\s*)?[%‰°]?$|^\s*[+-]?[.,]\d+$|^\s*[-+]+$/i;
+const risky = (s) => RISKY.test(s) && !NUMERIC.test(s.trimEnd());
+// Özgün metin zaten "'=AD(…" ise ona da ' eklenir; yoksa okuyucu özgün kesme işaretini koruma öneki sanıp silerdi
+const bare = (s) => (s[0] === "'" ? s.replace(/^'+/, '') : s);
 /** Formül olarak çalışabilecek metnin başına ' koyar */
-export const csvGuard = (s) => (RISKY.test(s) && !NUMERIC.test(s) ? "'" + s : s);
-/** csvGuard'ın tersi (içe aktarma) */
-export const csvUnguard = (s) => (typeof s === 'string' && s[0] === "'" && RISKY.test(s.slice(1)) && !NUMERIC.test(s.slice(1)) ? s.slice(1) : s);
+export const csvGuard = (s) => (risky(bare(s)) ? "'" + s : s);
+/** csvGuard'ın tersi (içe aktarma): yalnız kendi koyduğu ' önekini kaldırır */
+export const csvUnguard = (s) => (typeof s === 'string' && s[0] === "'" && risky(bare(s)) ? s.slice(1) : s);
+
+// ---- dar koruma: pano (TSV), ATTOUT metni ve SCADA etiket CSV'si. Bunları okuyan program (AutoCAD, SCADA, Word) ' işaretini
+// silmez, çizime / etikete yazar; bu yüzden "=A1+K1-F2", "-M1 Pompa (yedek)" aynen kalır. Yalnız dışarı istek yapabilen ya da
+// komut çalıştırabilen biçim etkisizleşir: ada bitişik işlev "AD(", tırnaklı bağımsız değişken, ağ işlevi, DDE, dış başvuru.
+const TIGHT = /(?:^|[^\p{L}\p{N}_.])[\p{L}_][\p{L}_.]*(?:[(\uff08]|\s+[(\uff08][^()\uff08\uff09"]*")/u;
+const NETFN = /(?:^|[^\p{L}\p{N}_])(?:WEBSERVICE|HYPERLINK|IMAGE|IMPORT(?:XML|DATA|HTML|FEED|RANGE)|WEBH[İIı]ZMET[İIı]|KÖPRÜ|WEBDIENST|SERVICEWEB|LIEN_HYPERTEXTE|SERVICIOWEB|HIPERV[IÍ]NCULO|SERVIZIO\.WEB|COLLEG\.IPERTESTUALE|SERVIÇOWEB|HIPERLIGAÇÃO|HIPERŁĄCZE|ВЕБСЛУЖБА|ГИПЕРССЫЛКА)\s*[(\uff08]/iu;
+const REF = /!\s*[$#'"\p{L}]|'\s*#|:\/\//u;
+const dde = (s) => { const i = s.indexOf('|'); return i >= 0 && s.indexOf('!', i) > 0; };
+const dataRisky = (s) => risky(s) && (dde(s) || REF.test(s) || TIGHT.test(s) || NETFN.test(s));
+/** csvGuard'ın dar hali (değişim dosyaları ve pano) */
+export const csvGuardData = (s) => (dataRisky(bare(s)) ? "'" + s : s);
+/** csvGuardData'nın tersi */
+export const csvUnguardData = (s) => (typeof s === 'string' && s[0] === "'" && dataRisky(bare(s)) ? s.slice(1) : s);
 
 /** Hücre metni: number tipi çıktı dilinin ondalığıyla (gruplamasız), metin formül korumalı */
-export function csvValue(v, dec = csvDec()) {
+export function csvValue(v, dec = csvDec(), guard = csvGuard) {
   if (v == null) return '';
   if (typeof v === 'number') return Number.isFinite(v) ? String(v).replace('.', dec) : '';
-  return csvGuard(String(v));
+  return guard(String(v));
 }
 /** Hücre: yalnız gerektiğinde tırnaklı */
-export function csvCell(v, sep = csvSep(), dec = csvDec()) {
-  const s = csvValue(v, dec);
+export function csvCell(v, sep = csvSep(), dec = csvDec(), guard = csvGuard) {
+  const s = csvValue(v, dec, guard);
   return s.includes(sep) || /["\r\n;]|^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 /** Hücre: her zaman tırnaklı */

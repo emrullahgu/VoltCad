@@ -45,6 +45,8 @@ function lockWebContents(wc, opts = {}) {
     wc.on('will-redirect', (e, url) => block(e, typeof url === 'string' ? url : e && e.url));
     wc.on('will-attach-webview', (e) => { try { e.preventDefault(); } catch { /* yok say */ } });
   }
+  // WebRTC CSP'den ve webRequest süzgecinden geçmez; uygulama kullanmaz: doğrudan UDP (STUN, yerel IP) kapalı
+  if (typeof wc.setWebRTCIPHandlingPolicy === 'function') { try { wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp'); } catch { /* yok say */ } }
   if (typeof wc.setWindowOpenHandler === 'function') {
     wc.setWindowOpenHandler((d) => { ext(d && d.url); return { action: 'deny' }; });
   }
@@ -151,7 +153,18 @@ function installPermissionHandlers(ses) {
   return n > 0;
 }
 
+/**
+ * Yazım denetimi kapalı: Chromium, Windows / Linux'ta Hunspell sözlüğünü Google CDN'inden kendiliğinden indirir (çıkış
+ * kapısından ve rızadan geçmeyen istek). Pencerelerde webPreferences.spellcheck:false ile birlikte.
+ */
+function disableSpellcheck(ses) {
+  if (!ses || typeof ses.setSpellCheckerEnabled !== 'function') return false;
+  ses.setSpellCheckerEnabled(false);
+  return true;
+}
+
 module.exports = {
+  disableSpellcheck,
   APP_ORIGIN, isAppUrl, isExternalUrl, lockWebContents, installAppGuards, isTrustedSender, guardIpc, SENDER_ERROR,
   PRINT_MAX_BYTES, printPayload, printHtml, statePatch, ALLOWED_PERMISSIONS, permissionAllowed, installPermissionHandlers,
 };

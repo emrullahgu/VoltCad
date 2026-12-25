@@ -18,6 +18,7 @@ import DEFAULTS_JSON from '../rules/en15193-defaults.json' with { type: 'json' }
 import LPD_JSON from '../rules/lpd-limits.json' with { type: 'json' };
 import { fcLinear } from './maintenance.js';
 import { levelOf } from './scenes.js';
+import { isUnsafeKey } from '../safeobj.js';
 import { numLocale, t } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 
@@ -42,7 +43,7 @@ export { nf as fmtTr };
 function deepMerge(a, b) {
   if (!isObj(a) || !isObj(b)) return b === undefined ? a : b;
   const out = { ...a };
-  for (const [k, v] of Object.entries(b)) out[k] = isObj(v) && isObj(a[k]) ? deepMerge(a[k], v) : v;
+  for (const [k, v] of Object.entries(b)) if (!isUnsafeKey(k)) out[k] = isObj(v) && isObj(a[k]) ? deepMerge(a[k], v) : v;
   return out;
 }
 
