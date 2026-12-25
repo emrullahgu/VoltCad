@@ -1330,7 +1330,7 @@
   "Projeye panoyu ekleyin ya da sembollerin PANO özniteliğini düzeltin": "Добавьте щит в проект или исправьте атрибут PANO у УГО",
   "Devreyi cetvele ekleyin ya da güzergâhı silin": "Добавьте группу в таблицу или удалите трассу",
   "Pano sembolünün PANO özniteliğini projedeki bir pano adıyla eşleştirin": "Согласуйте атрибут PANO УГО щита с именем щита в проекте",
-  "Devreyi pano cetveline ekleyin (OTODEVRE ya da pano düzenleyicisi)": "Добавьте группу в таблицу щита (OTODEVRE или редактор щитов)",
+  "Devreyi pano cetveline ekleyin (AUTODEVRE ya da pano düzenleyicisi)": "Добавьте группу в таблицу щита (AUTODEVRE или редактор щитов)",
   "Çizime yük sembolü ekleyin ya da cetvel satırını doğrulayın": "Добавьте на чертёж УГО нагрузки или проверьте строку таблицы",
   "Devreyi silin ya da yük ekleyin": "Удалите группу или добавьте нагрузку",
   "Yükleri bir devreye bağlayın; panoların kaynağa bağlı olduğunu doğrulayın": "Подключите нагрузки к группе; убедитесь, что щиты подключены к источнику",

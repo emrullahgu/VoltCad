@@ -29,7 +29,7 @@
   "güç kaybı 0 W (pano boş ya da kayıp verisi yok)": "pérdida de potencia de 0 W (cuadro vacío o sin datos de pérdidas)",
   "{n} satır kontrol edilemedi": {
     "one": "{n} fila no se pudo comprobar",
-    "other": "{n} filas no se pudo comprobar"
+    "other": "{n} filas no se pudieron comprobar"
   },
   "{n} devrenin akımı bilinmiyor: kayıp yalnız alt sınır": {
     "one": "se desconoce la corriente de {n} circuito: la pérdida es solo un límite inferior",
@@ -37,6 +37,6 @@
   },
   "{n} madde çalıştırılamadı: kontrol edilemedi.": {
     "one": "{n} punto no se pudo ejecutar: no se pudo comprobar.",
-    "other": "{n} puntos no se pudieron ejecutar: no se pudo comprobar."
+    "other": "{n} puntos no se pudieron ejecutar: no se pudieron comprobar."
   }
 }

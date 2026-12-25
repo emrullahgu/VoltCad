@@ -1330,7 +1330,7 @@
   "Projeye panoyu ekleyin ya da sembollerin PANO özniteliğini düzeltin": "将配电箱添加到项目或修正符号的 PANO 属性",
   "Devreyi cetvele ekleyin ya da güzergâhı silin": "将回路添加到系统图或删除路径",
   "Pano sembolünün PANO özniteliğini projedeki bir pano adıyla eşleştirin": "使配电箱符号的 PANO 属性与项目中的配电箱名称一致",
-  "Devreyi pano cetveline ekleyin (OTODEVRE ya da pano düzenleyicisi)": "将回路添加到配电箱系统图（OTODEVRE 或配电箱编辑器）",
+  "Devreyi pano cetveline ekleyin (AUTODEVRE ya da pano düzenleyicisi)": "将回路添加到配电箱系统图（AUTODEVRE 或配电箱编辑器）",
   "Çizime yük sembolü ekleyin ya da cetvel satırını doğrulayın": "在图形中添加负荷符号或核实系统图行",
   "Devreyi silin ya da yük ekleyin": "删除回路或添加负荷",
   "Yükleri bir devreye bağlayın; panoların kaynağa bağlı olduğunu doğrulayın": "将负荷连接到回路；核实配电箱已连接到电源",

@@ -3316,7 +3316,7 @@
   "Kısa devre akımı yalnız üst sınırdır ({list}): gerçek akım daha küçük, açma süreleri burada görünenden uzun olabilir": "A corrente de curto-circuito é apenas um limite superior ({list}): a corrente real é menor, os tempos de atuação podem ser maiores que os indicados aqui",
   "Seçiciliği kontrol edilemeyen düğüm": "Nós cuja seletividade não pôde ser verificada",
   "seçicilik kontrol edilemedi": "não foi possível verificar a seletividade",
-  "En çok {I} — seçicilik ve temizleme KONTROL EDİLEMEDİ; eksik veri: {list}": "No máximo {I} — NÃO VERIFICÁVEL a seletividade e a eliminação da falta; dados ausentes: {list}",
+  "En çok {I} — seçicilik ve temizleme KONTROL EDİLEMEDİ; eksik veri: {list}": "No máximo {I} — NÃO FOI POSSÍVEL VERIFICAR a seletividade e a eliminação da falta; dados ausentes: {list}",
   "{n} noktada seçicilik kontrol edilemedi (eksik veri ya da çok yönlü besleme); ayrıntı bulgularda.": "Não foi possível verificar a seletividade em {n} pontos (dados ausentes ou alimentação por vários lados); consulte os resultados para obter detalhes.",
   "kablo verisi eksik ({list}): arıza akımı yalnız üst sınır": "dados do cabo ausentes ({list}): a corrente de falta é apenas um limite superior",
   "IEC TR 61641: iç ark denetimi kontrol edilemedi — {why}": "IEC TR 61641: não foi possível realizar a verificação de arco interno — {why}",

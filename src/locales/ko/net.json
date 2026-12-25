@@ -1330,7 +1330,7 @@
   "Projeye panoyu ekleyin ya da sembollerin PANO özniteliğini düzeltin": "분전반을 프로젝트에 추가하거나 심벌의 PANO 속성을 수정하십시오",
   "Devreyi cetvele ekleyin ya da güzergâhı silin": "회로를 결선표에 추가하거나 경로를 삭제하십시오",
   "Pano sembolünün PANO özniteliğini projedeki bir pano adıyla eşleştirin": "분전반 심벌의 PANO 속성을 프로젝트의 분전반 이름과 일치시키십시오",
-  "Devreyi pano cetveline ekleyin (OTODEVRE ya da pano düzenleyicisi)": "회로를 분전반 결선표에 추가하십시오(OTODEVRE 또는 분전반 편집기)",
+  "Devreyi pano cetveline ekleyin (AUTODEVRE ya da pano düzenleyicisi)": "회로를 분전반 결선표에 추가하십시오(AUTODEVRE 또는 분전반 편집기)",
   "Çizime yük sembolü ekleyin ya da cetvel satırını doğrulayın": "도면에 부하 심벌을 추가하거나 결선표 행을 확인하십시오",
   "Devreyi silin ya da yük ekleyin": "회로를 삭제하거나 부하를 추가하십시오",
   "Yükleri bir devreye bağlayın; panoların kaynağa bağlı olduğunu doğrulayın": "부하를 회로에 연결하고 분전반이 전원에 연결되어 있는지 확인하십시오",

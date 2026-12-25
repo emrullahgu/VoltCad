@@ -1330,7 +1330,7 @@
   "Projeye panoyu ekleyin ya da sembollerin PANO özniteliğini düzeltin": "プロジェクトに分電盤を追加するか、シンボルのPANO属性を修正してください",
   "Devreyi cetvele ekleyin ya da güzergâhı silin": "回路をリストに追加するか、経路を削除してください",
   "Pano sembolünün PANO özniteliğini projedeki bir pano adıyla eşleştirin": "分電盤シンボルのPANO属性をプロジェクト内の分電盤名と一致させてください",
-  "Devreyi pano cetveline ekleyin (OTODEVRE ya da pano düzenleyicisi)": "回路を分電盤リストに追加してください（OTODEVREまたは分電盤エディター）",
+  "Devreyi pano cetveline ekleyin (AUTODEVRE ya da pano düzenleyicisi)": "回路を分電盤リストに追加してください（AUTODEVREまたは分電盤エディター）",
   "Çizime yük sembolü ekleyin ya da cetvel satırını doğrulayın": "図面に負荷シンボルを追加するか、リストの行を確認してください",
   "Devreyi silin ya da yük ekleyin": "回路を削除するか、負荷を追加してください",
   "Yükleri bir devreye bağlayın; panoların kaynağa bağlı olduğunu doğrulayın": "負荷を回路に接続し、分電盤が電源に接続されていることを確認してください",

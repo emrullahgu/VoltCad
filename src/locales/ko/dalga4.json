@@ -3073,7 +3073,7 @@
   "Bu aralıkta sayfa yok: {pages}": "이 범위에 페이지가 없습니다: {pages}",
   "LINETYPE seçeneği [Create/Load/Set/?]: ": "LINETYPE 옵션 [Create/Load/Set/?]: ",
   "Desen: ": "패턴: ",
-  "AutoCAD'de RECOVER ile onarıp DXF olarak kaydedin ve DXF dosyasını açın; yanında .bak varsa KURTAR komutuyla açın.": "AutoCAD에서 RECOVER로 복구한 후 DXF로 저장하고 DXF 파일을 여십시오; 같은 폴더에 .bak 파일이 있으면 RECOVER(RECOVER) 명령으로 여십시오.",
+  "AutoCAD'de RECOVER ile onarıp DXF olarak kaydedin ve DXF dosyasını açın; yanında .bak varsa KURTAR komutuyla açın.": "AutoCAD에서 RECOVER로 복구한 후 DXF로 저장하고 DXF 파일을 여십시오; 같은 폴더에 .bak 파일이 있으면 RECOVER 명령으로 여십시오.",
   "kT {min} ile {max} arasında olmalı": "kT는 {min}와 {max} 사이여야 합니다",
   "kesici açma süresi eksi olamaz": "차단기 개방 시간은 음수일 수 없습니다",
   "{name}: DGUV-I 203-077 değerlendirmesi kontrol edilemedi — {why}": "{name}: DGUV-I 203-077 평가를 확인할 수 없습니다 — {why}",

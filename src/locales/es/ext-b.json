@@ -1169,7 +1169,7 @@
     "one": "BOUNDARY (BO) [detección de islas: {v}] — Haga clic en un punto interior ({n} región) · I=Detección de islas U=Deshacer T=Tolerancia de huecos ({v2}) · Intro: crear",
     "other": "BOUNDARY (BO) [detección de islas: {v}] — Haga clic en un punto interior ({n} regiones) · I=Detección de islas U=Deshacer T=Tolerancia de huecos ({v2}) · Intro: crear"
   },
-  "AÇIK": "ABIERTO",
+  "AÇIK": "ACTIVADA",
   "KAPALI": "DESACTIVADA",
   "Ekranda çok fazla nesne var — bölgeye yakınlaştırıp tekrar deneyin": "Hay demasiados objetos en pantalla — haga zoom en la región y vuelva a intentarlo",
   "Kapalı sınır bulunamadı (bölge kapalı olmalı{v})": "No se ha encontrado ningún contorno cerrado (la región debe estar cerrada{v})",
@@ -1881,7 +1881,7 @@
     "one": " — no se han encontrado los objetos de contorno de {reFail} sombreado (queda no asociativo)",
     "other": " — no se han encontrado los objetos de contorno de {reFail} sombreados (quedan no asociativos)"
   },
-  "Orta": "Centro",
+  "Orta": "Media",
   "Sol": "Izquierda",
   "Sağ": "Derecha",
   "Şerit genişliği <{width}>:": "Anchura de la franja <{width}>:",

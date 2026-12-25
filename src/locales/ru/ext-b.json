@@ -317,7 +317,7 @@
   "Not: {n}": "Примечание: {n}",
   "Boyutlandırma {pano}/{no}: {v} sağlanmıyor": "Подбор {pano}/{no}: не выполнено {v}",
   "Seçicilik özeti (TCC bantları; kesin değerlendirme üretici tablosuyla):": "Сводка селективности (полосы TCC; окончательная оценка — по таблицам изготовителя):",
-  "Üst": "Сверху",
+  "Üst": "Верх",
   "Alt": "Низ",
   "DWG yazma desteği deneme aşamasındadır. Yalnız AutoCAD R2000 (AC1015) biçimi yazılır; gerçek renkler en yakın ACI rengiyle yazılır (yedek JS yazıcıda ölçüler patlatılmış blok olur); gradyan tarama, MATERIAL/MLEADERSTYLE gibi yeni nesneler ve VIEW/UCS kayıtları korunmaz. Her kayıttan sonra dosya aynı LibreDWG motoruyla yeniden okunup karşılaştırılır. AutoCAD/ODA ile açılabilirlik doğrulanmamıştır. Varsayılan ve önerilen değişim biçimi DXF 2004'tür; önemli çizimleri ayrıca DXF 2004 olarak saklayın.": "Поддержка записи DWG экспериментальная. Записывается только формат AutoCAD R2000 (AC1015); истинные цвета записываются как ближайший цвет ACI (в резервном JS-модуле записи размеры становятся расчленёнными блоками); градиентные штриховки, более новые объекты, такие как MATERIAL/MLEADERSTYLE, и записи VIEW/UCS не сохраняются. После каждого сохранения файл считывается обратно тем же движком LibreDWG и сравнивается. Открытие в AutoCAD/ODA не проверялось. Формат обмена по умолчанию и рекомендуемый — DXF 2004; важные чертежи также храните в DXF 2004.",
   "DENEYSEL: {text}": "ЭКСПЕРИМЕНТАЛЬНО: {text}",

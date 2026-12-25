@@ -1330,7 +1330,7 @@
   "Projeye panoyu ekleyin ya da sembollerin PANO özniteliğini düzeltin": "Add the panel to the project or correct the symbols' PANO attribute",
   "Devreyi cetvele ekleyin ya da güzergâhı silin": "Add the circuit to the schedule or delete the route",
   "Pano sembolünün PANO özniteliğini projedeki bir pano adıyla eşleştirin": "Match the PANO attribute of the panel symbol with a panel name in the project",
-  "Devreyi pano cetveline ekleyin (OTODEVRE ya da pano düzenleyicisi)": "Add the circuit to the panel schedule (OTODEVRE or the panel editor)",
+  "Devreyi pano cetveline ekleyin (AUTODEVRE ya da pano düzenleyicisi)": "Add the circuit to the panel schedule (AUTODEVRE or the panel editor)",
   "Çizime yük sembolü ekleyin ya da cetvel satırını doğrulayın": "Add a load symbol to the drawing or verify the schedule row",
   "Devreyi silin ya da yük ekleyin": "Delete the circuit or add a load",
   "Yükleri bir devreye bağlayın; panoların kaynağa bağlı olduğunu doğrulayın": "Connect the loads to a circuit; verify that the panels are connected to the source",

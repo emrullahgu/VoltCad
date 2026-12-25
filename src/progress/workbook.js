@@ -19,7 +19,7 @@ import { evalQtyExpr, qtyExprSyntax } from './periods.js';
 import { DED_BASES } from './icmal.js';
 import { PROGRESS_NOTES } from './model.js';
 import { DIFF_STATUS } from './revdiff.js';
-import { tOut, fmtNumOut } from '../i18n.js';
+import { tOut, tcOut, fmtNumOut } from '../i18n.js';
 import { toOut, srcOut, dateOut, itemOut, todayIso } from '../i18nout.js';
 
 const money = (v) => ({ v: +v || 0, s: ST.money });
@@ -172,7 +172,7 @@ export function progressSheets(st, res, o = {}) {
     // icmal
     {
       const rows = [hdr(tOut('{no} No\'lu hak ediş — icmal', { no: p.no })), ...metaRows, [tOut('Dönem'), `${p.start ? dateOut(p.start) + ' – ' : ''}${dateOut(p.date)}`], [],
-        [tOut('Kalem'), tOut('Kümülatif ({cur})', { cur }), tOut('Önceki ({cur})', { cur }), tOut('Bu dönem ({cur})', { cur }), tOut('Oran %'), tOut('Taban')].map(head)];
+        [tOut('Kalem'), tOut('Kümülatif ({cur})', { cur }), tOut('Önceki ({cur})', { cur }), tOut('Bu dönem ({cur})', { cur }), tOut('Oran %'), tcOut('tutar', 'Taban')].map(head)];
       const at = {};
       const row = (label, B, Cc, D, extra = []) => { const r = rows.length; rows.push([label, B, Cc, D, ...extra]); return r; };
       // A

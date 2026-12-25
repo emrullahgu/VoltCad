@@ -1330,7 +1330,7 @@
   "Projeye panoyu ekleyin ya da sembollerin PANO özniteliğini düzeltin": "Verteiler zum Projekt hinzufügen oder PANO-Attribut der Symbole korrigieren",
   "Devreyi cetvele ekleyin ya da güzergâhı silin": "Stromkreis zur Liste hinzufügen oder Trasse löschen",
   "Pano sembolünün PANO özniteliğini projedeki bir pano adıyla eşleştirin": "PANO-Attribut des Verteilersymbols mit einem Verteilernamen im Projekt abgleichen",
-  "Devreyi pano cetveline ekleyin (OTODEVRE ya da pano düzenleyicisi)": "Stromkreis zur Stromkreisliste hinzufügen (OTODEVRE oder Verteilereditor)",
+  "Devreyi pano cetveline ekleyin (AUTODEVRE ya da pano düzenleyicisi)": "Stromkreis zur Stromkreisliste hinzufügen (AUTODEVRE oder Verteilereditor)",
   "Çizime yük sembolü ekleyin ya da cetvel satırını doğrulayın": "Lastsymbol zur Zeichnung hinzufügen oder Listenzeile prüfen",
   "Devreyi silin ya da yük ekleyin": "Stromkreis löschen oder Last hinzufügen",
   "Yükleri bir devreye bağlayın; panoların kaynağa bağlı olduğunu doğrulayın": "Lasten mit einem Stromkreis verbinden; prüfen, ob die Verteiler mit der Quelle verbunden sind",

@@ -1330,7 +1330,7 @@
   "Projeye panoyu ekleyin ya da sembollerin PANO özniteliğini düzeltin": "Adicione o quadro ao projeto ou corrija o atributo PANO dos símbolos",
   "Devreyi cetvele ekleyin ya da güzergâhı silin": "Adicione o circuito ao quadro de cargas ou exclua a rota",
   "Pano sembolünün PANO özniteliğini projedeki bir pano adıyla eşleştirin": "Faça o atributo PANO do símbolo de quadro corresponder a um nome de quadro do projeto",
-  "Devreyi pano cetveline ekleyin (OTODEVRE ya da pano düzenleyicisi)": "Adicione o circuito ao quadro de cargas (OTODEVRE ou editor de quadros)",
+  "Devreyi pano cetveline ekleyin (AUTODEVRE ya da pano düzenleyicisi)": "Adicione o circuito ao quadro de cargas (AUTODEVRE ou editor de quadros)",
   "Çizime yük sembolü ekleyin ya da cetvel satırını doğrulayın": "Adicione um símbolo de carga ao desenho ou verifique a linha do quadro de cargas",
   "Devreyi silin ya da yük ekleyin": "Exclua o circuito ou adicione uma carga",
   "Yükleri bir devreye bağlayın; panoların kaynağa bağlı olduğunu doğrulayın": "Conecte as cargas a um circuito; verifique se os quadros estão conectados à fonte",

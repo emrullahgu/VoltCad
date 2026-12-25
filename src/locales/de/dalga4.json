@@ -3221,7 +3221,7 @@
   "Kısa devre akımı yalnız üst sınırdır ({list}): gerçek akım daha küçük, açma süreleri burada görünenden uzun olabilir": "Der Kurzschlussstrom ist nur eine Obergrenze ({list}): Der tatsächliche Strom kann kleiner sein, die Auslösezeiten können länger sein als hier angegeben",
   "Seçiciliği kontrol edilemeyen düğüm": "Knoten mit nicht prüfbarer Selektivität",
   "seçicilik kontrol edilemedi": "Selektivität konnte nicht geprüft werden",
-  "En çok {I} — seçicilik ve temizleme KONTROL EDİLEMEDİ; eksik veri: {list}": "Höchstens {I} — Selektivität und Fehlerabschaltung KONNTEN NICHT PRÜFBAR WERDEN; fehlende Daten: {list}",
+  "En çok {I} — seçicilik ve temizleme KONTROL EDİLEMEDİ; eksik veri: {list}": "Höchstens {I} — Selektivität und Fehlerabschaltung KONNTEN NICHT GEPRÜFT WERDEN; fehlende Daten: {list}",
   "{n} noktada seçicilik kontrol edilemedi (eksik veri ya da çok yönlü besleme); ayrıntı bulgularda.": "An {n} Stellen konnte die Selektivität nicht geprüft werden (fehlende Daten oder mehrseitige Einspeisung); Details siehe Befunde.",
   "kablo verisi eksik ({list}): arıza akımı yalnız üst sınır": "Kabeldaten fehlen ({list}): Der Fehlerstrom ist nur eine Obergrenze",
   "IEC TR 61641: iç ark denetimi kontrol edilemedi — {why}": "IEC TR 61641: Störlichtbogenprüfung konnte nicht durchgeführt werden — {why}",

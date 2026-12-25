@@ -289,7 +289,7 @@ function tierText(tr, fmt, out = false) {
   return `${tr.lim.label || ''}${interp}: ${list}`;
 }
 
-const NOTE = N_('Kayıplar tepe yükte hesaplanır ve yıllık enerjiye kayıp yük faktörüyle (LLF) çevrilir. Kablo: Σ I²·R(θ)·L, {resistance}; işletme sıcaklığı θ = θa + (θmax − θa)(I/Iz′)² ({insulation}). Cihaz: Σ Ppol·(I/In)² — ≤ 125 A {mcbLoss} üst sınırları, üstünde tipik değerler (kabul). Trafo: P0 + Pk·(S/Sr)² ({trafo}). {llf}. Yük akımları devre Ib değerleridir; yük akışı modülü kayıt olunca onun akımları kullanılır. Harmonik ek kayıpları ve deri etkisi (kablolarda) ihmal edilmiştir. PEI ve TOC: {pei}. Kademe tabloları kullanıcı verisidir; örnek tablo kurgusaldır.');
+const NOTE = N_('Kayıplar tepe yükte hesaplanır ve yıllık enerjiye kayıp yük faktörüyle (LLF) çevrilir. Kablo: Σ I²·R(θ)·L, {resistance}; işletme sıcaklığı θ = θa + (θmax − θa)(I/Iz′)² ({insulation}). Cihaz: Σ Ppol·(I/In)² — ≤ 125 A {mcbLoss} üst sınırları, üstünde tipik değerler (kabul). Trafo: P0 + Pk·(S/Sr)² ({trafo}). {llf}. Yük akımları devre Ib değerleridir; YUKAKISI ayarlarında "KAYIPRAPOR akımlarını yük akışından al" seçiliyse yük akışı akımları kullanılır. Harmonik ek kayıpları ve deri etkisi (kablolarda) ihmal edilmiştir. PEI ve TOC: {pei}. Kademe tabloları kullanıcı verisidir; örnek tablo kurgusaldır.');
 /** NOTE yer tutucuları (standart başvuruları) */
 const noteParams = () => ({ resistance: REFS.resistance, insulation: REFS.insulation, mcbLoss: REFS.mcbLoss, trafo: REFS.trafo, llf: REFS.llf, pei: SREFS.pei });
 

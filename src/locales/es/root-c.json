@@ -379,7 +379,7 @@
   },
   "Değişiklik yok (ya da taban sürüm seçilmedi).": "No hay cambios (o no se ha seleccionado ninguna versión base).",
   "Revizyon geçmişi": "Historial de revisiones",
-  "Değişiklik listesi model alanı karşılaştırmasından (KARŞILAŞTIR) üretilir; paftalar, kısıtlamalar ve gruplar karşılaştırılmaz.": "La lista de cambios se genera a partir de la comparación del espacio modelo (COMPARE / COMPARE); no se comparan las hojas, las restricciones ni los grupos.",
+  "Değişiklik listesi model alanı karşılaştırmasından (KARŞILAŞTIR) üretilir; paftalar, kısıtlamalar ve gruplar karşılaştırılmaz.": "La lista de cambios se genera a partir de la comparación del espacio modelo (COMPARE); no se comparan las hojas, las restricciones ni los grupos.",
   "Hata": "Error",
   "Boyut yetersiz": "Subdimensionado",
   "Uyarı": "Advertencia",

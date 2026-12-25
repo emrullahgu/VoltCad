@@ -267,7 +267,7 @@
   "Not: {n}": "注記: {n}",
   "Boyutlandırma {pano}/{no}: {v} sağlanmıyor": "サイジング {pano}/{no}: {v} を満たしていません",
   "Seçicilik özeti (TCC bantları; kesin değerlendirme üretici tablosuyla):": "保護協調の概要（TCC 帯域。最終評価はメーカーの表で行ってください）:",
-  "Üst": "上面",
+  "Üst": "上",
   "Alt": "下",
   "DWG yazma desteği deneme aşamasındadır. Yalnız AutoCAD R2000 (AC1015) biçimi yazılır; gerçek renkler en yakın ACI rengiyle yazılır (yedek JS yazıcıda ölçüler patlatılmış blok olur); gradyan tarama, MATERIAL/MLEADERSTYLE gibi yeni nesneler ve VIEW/UCS kayıtları korunmaz. Her kayıttan sonra dosya aynı LibreDWG motoruyla yeniden okunup karşılaştırılır. AutoCAD/ODA ile açılabilirlik doğrulanmamıştır. Varsayılan ve önerilen değişim biçimi DXF 2004'tür; önemli çizimleri ayrıca DXF 2004 olarak saklayın.": "DWG 書き込みは試験的な機能です。AutoCAD R2000（AC1015）形式のみ書き込まれます。トゥルー カラーは最も近い ACI 色として書き込まれます（フォールバックの JS ライターでは寸法は分解されたブロックになります）。グラデーション ハッチング、MATERIAL/MLEADERSTYLE などの新しいオブジェクト、VIEW/UCS レコードは保持されません。保存のたびに同じ LibreDWG エンジンでファイルを読み戻して比較します。AutoCAD/ODA で開けることは検証されていません。既定かつ推奨の交換形式は DXF 2004 です。重要な図面は DXF 2004 でも保存しておいてください。",
   "DENEYSEL: {text}": "試験的: {text}",

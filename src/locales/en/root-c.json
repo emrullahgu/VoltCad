@@ -379,7 +379,7 @@
   },
   "Değişiklik yok (ya da taban sürüm seçilmedi).": "No changes (or no base version selected).",
   "Revizyon geçmişi": "Revision history",
-  "Değişiklik listesi model alanı karşılaştırmasından (KARŞILAŞTIR) üretilir; paftalar, kısıtlamalar ve gruplar karşılaştırılmaz.": "The change list is generated from the model space comparison (COMPARE / COMPARE); sheets, constraints and groups are not compared.",
+  "Değişiklik listesi model alanı karşılaştırmasından (KARŞILAŞTIR) üretilir; paftalar, kısıtlamalar ve gruplar karşılaştırılmaz.": "The change list is generated from the model space comparison (COMPARE); sheets, constraints and groups are not compared.",
   "Hata": "Error",
   "Boyut yetersiz": "Undersized",
   "Uyarı": "Warning",

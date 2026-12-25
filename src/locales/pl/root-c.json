@@ -397,7 +397,7 @@
   },
   "Değişiklik yok (ya da taban sürüm seçilmedi).": "Brak zmian (lub nie wybrano wersji bazowej).",
   "Revizyon geçmişi": "Historia rewizji",
-  "Değişiklik listesi model alanı karşılaştırmasından (KARŞILAŞTIR) üretilir; paftalar, kısıtlamalar ve gruplar karşılaştırılmaz.": "Lista zmian jest generowana z porównania obszaru modelu (COMPARE / COMPARE); arkusze, więzy i grupy nie są porównywane.",
+  "Değişiklik listesi model alanı karşılaştırmasından (KARŞILAŞTIR) üretilir; paftalar, kısıtlamalar ve gruplar karşılaştırılmaz.": "Lista zmian jest generowana z porównania obszaru modelu (COMPARE); arkusze, więzy i grupy nie są porównywane.",
   "Hata": "Błąd",
   "Boyut yetersiz": "Niedowymiarowany",
   "Uyarı": "Ostrzeżenie",

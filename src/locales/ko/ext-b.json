@@ -297,7 +297,7 @@
   "Not: {n}": "비고: {n}",
   "Boyutlandırma {pano}/{no}: {v} sağlanmıyor": "선정 {pano}/{no}: {v} 미충족",
   "Seçicilik özeti (TCC bantları; kesin değerlendirme üretici tablosuyla):": "선택차단 요약(TCC 대역; 최종 평가는 제조사 표 기준):",
-  "Üst": "평면도",
+  "Üst": "위",
   "Alt": "아래",
   "DWG yazma desteği deneme aşamasındadır. Yalnız AutoCAD R2000 (AC1015) biçimi yazılır; gerçek renkler en yakın ACI rengiyle yazılır (yedek JS yazıcıda ölçüler patlatılmış blok olur); gradyan tarama, MATERIAL/MLEADERSTYLE gibi yeni nesneler ve VIEW/UCS kayıtları korunmaz. Her kayıttan sonra dosya aynı LibreDWG motoruyla yeniden okunup karşılaştırılır. AutoCAD/ODA ile açılabilirlik doğrulanmamıştır. Varsayılan ve önerilen değişim biçimi DXF 2004'tür; önemli çizimleri ayrıca DXF 2004 olarak saklayın.": "DWG 쓰기 지원은 실험적 기능입니다. AutoCAD R2000(AC1015) 형식만 기록됩니다. 트루 컬러는 가장 가까운 ACI 색상으로 기록되며(대체 JS 작성기에서는 치수가 분해된 블록이 됨), 그라데이션 해치, MATERIAL/MLEADERSTYLE 같은 최신 객체 및 VIEW/UCS 레코드는 보존되지 않습니다. 저장할 때마다 동일한 LibreDWG 엔진으로 파일을 다시 읽어 비교합니다. AutoCAD/ODA에서 열기는 검증되지 않았습니다. 기본 및 권장 교환 형식은 DXF 2004이며, 중요한 도면은 DXF 2004로도 보관하십시오.",
   "DENEYSEL: {text}": "실험적: {text}",

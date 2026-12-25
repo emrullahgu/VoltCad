@@ -297,7 +297,7 @@
   "Not: {n}": "注释：{n}",
   "Boyutlandırma {pano}/{no}: {v} sağlanmıyor": "选型 {pano}/{no}：不满足 {v}",
   "Seçicilik özeti (TCC bantları; kesin değerlendirme üretici tablosuyla):": "选择性汇总（TCC 曲线带；最终评估以制造商表格为准）：",
-  "Üst": "俯视",
+  "Üst": "顶部",
   "Alt": "底部",
   "DWG yazma desteği deneme aşamasındadır. Yalnız AutoCAD R2000 (AC1015) biçimi yazılır; gerçek renkler en yakın ACI rengiyle yazılır (yedek JS yazıcıda ölçüler patlatılmış blok olur); gradyan tarama, MATERIAL/MLEADERSTYLE gibi yeni nesneler ve VIEW/UCS kayıtları korunmaz. Her kayıttan sonra dosya aynı LibreDWG motoruyla yeniden okunup karşılaştırılır. AutoCAD/ODA ile açılabilirlik doğrulanmamıştır. Varsayılan ve önerilen değişim biçimi DXF 2004'tür; önemli çizimleri ayrıca DXF 2004 olarak saklayın.": "DWG 写入支持处于试验阶段。仅写入 AutoCAD R2000 (AC1015) 格式；真彩色按最接近的 ACI 颜色写入（在备用 JS 写入器中标注会变为分解后的块）；渐变填充、MATERIAL/MLEADERSTYLE 等较新对象以及 VIEW/UCS 记录不会保留。每次保存后都会用同一 LibreDWG 引擎重新读取文件并进行比较。尚未验证能否在 AutoCAD/ODA 中打开。默认和推荐的交换格式为 DXF 2004；重要图形请另外保存为 DXF 2004。",
   "DENEYSEL: {text}": "试验性：{text}",
