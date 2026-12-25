@@ -1,4 +1,6 @@
 {
+  "kaynak / trafo verisi ya da geçerli pano Ze girilmedi": "не введены данные источника / трансформатора или допустимое Ze щита",
+  "{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı": "{pano}: Zb = {a} Ω из расчёта КЗ и введённое Ze щита = {b} Ω не совпадают — для автоматического отключения принято большее значение {c} Ω",
   "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "Σ%e от источника не проверено: сечение питающей линии не задано",
   "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "Σ%e от источника не проверено: длина и сечение питающей линии не заданы",
   "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "Σ%e от источника не проверено: неверное реактивное сопротивление x′",

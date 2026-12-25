@@ -310,6 +310,7 @@ export function createSaver(d) {
    * @returns {Promise<boolean>} true: çizimin tamamı yazıldı
    */
   function save({ saveAs = false, format = null, path = null, name = null, quiet = false } = {}) {
+    if (EXT.saveBlocked?.()) return Promise.resolve(false); // inceleme modu (src/ext/review.js)
     return once(async () => {
       const doc = D();
       if (!app.fileName && !doc.items.size && !doc.dirty) { toast(t('Kaydedilecek çizim yok'), true); return false; }
@@ -324,6 +325,7 @@ export function createSaver(d) {
 
   /** Dosyayı başka biçimde yaz; açık çizimin adı, yolu ve kayıt durumu değişmez (EXPORT) */
   function exportCopy(id, { name = nameFor(id), empty = false, done = null } = {}) { // name / empty / done(yazılan, içerik): şablon kaydı (src/ext/templates.js)
+    if (EXT.saveBlocked?.()) return Promise.resolve(false);
     return once(async () => {
       if (!empty && allEntities(D()).next().done) { toast(t('Kaydedilecek çizim yok'), true); return false; } // yalnız paftası dolu çizim de yazılır
       if (id === 'dwg2000') { EXT.actions.dwgout(); return true; }

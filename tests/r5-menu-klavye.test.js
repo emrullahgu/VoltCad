@@ -418,3 +418,19 @@ test('#dlg dışındaki pencerede (güncelleme, bakım faktörü) Enter ve Delet
   const guard = src.indexOf("if (document.querySelector('dialog[open]')) return;"), del = src.indexOf("if (e.key === 'Delete' || e.key === 'Backspace')"), enter = src.indexOf("if (e.key === 'Enter') { e.preventDefault(); editor.enter(); return; }");
   assert.ok(guard > 0 && del > guard && enter > guard);
 });
+
+test('üst çubuk açılır listesi: pencereye sığar, çubuk taşanı kesse de görünür', async () => {
+  const P = focus.topMenuPlace, btn = { left: 480, right: 590, bottom: 38 };
+  assert.deepEqual(P({ btn, width: 320, vw: 1884, vh: 1101 }), { left: 480, top: 42, maxHeight: 1051 });
+  assert.equal(P({ btn, width: 320, vw: 700, vh: 600 }).left, 372, 'sağdan taşmaz');
+  assert.equal(P({ btn, width: 320, vw: 1884, vh: 1101, rtl: true }).left, 270, 'sağdan sola: sağ kenar hizalı');
+  assert.equal(P({ btn, width: 320, vw: 300, vh: 60 }).left, 8);
+  const css = (await import('node:fs')).readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+  if (/\.topbar \{[^}]*overflow-x: auto/.test(css)) assert.match(css, /\.topbar \.menu-list \{[^}]*position: fixed/);
+  // gerçek açılış: liste düğmenin altına yerleşir; açık listeyken Delete çizimi silmez (main.js)
+  world(); const b = el('button', {}, 'Dışa aktar'), list = el('div', { class: 'menu-list' }, el('button', {}, 'PNG')), top = el('div', { class: 'topbar' }, el('div', { class: 'menu' }, b, list));
+  b.getBoundingClientRect = () => btn; list.offsetWidth = 320; body.append(top); focus.installTopMenus(top); b.focus(); press('ArrowDown');
+  assert.equal(list.style.top, '42px'); assert.equal(list.style.left, '480px');
+  const main = (await import('node:fs')).readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /'Delete' \|\| e\.key === 'Backspace'\) \{ if \([^)]*\)?[^{]*\.topbar \.menu\.open/);
+});

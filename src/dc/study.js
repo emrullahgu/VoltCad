@@ -172,11 +172,13 @@ export function runShortCircuit(st, { lookup = () => null } = {}) {
   const add = (code, severity, text, data = {}) => issues.push({ code, severity, text, data });
   for (const e of sc.errors) add('DC.SC.INPUT', 'error', e);
   for (const w of sc.warnings) add('DC.SC.APPROX', 'info', w);
+  for (const w of sc.total.notes || []) add('DC.SC.RC', 'warning', w); // Rc kabulleri: pencerede ve raporda
   let arc = null;
   const T = sc.total;
   const Icu = numOr(S.sc.Icu_kA);
   if (T?.ok && Icu > 0) {
     if (T.Ik / 1000 > Icu) add('DC.SC.ICU', 'error', t('Yarı kalıcı kısa devre akımı Ik = {Ik} kA > koruma cihazı DC kesme kapasitesi {Icu} kA', { Ik: (T.Ik / 1000).toFixed(2), Icu }), { Ik: T.Ik, Icu });
+    else if (T.IkMax / 1000 > Icu) add('DC.SC.ICU', 'warning', t('Kesme kapasitesi KONTROL EDİLEMEDİ: Ik = {Ik} kA ≤ {Icu} kA, ancak ortak dal direnci kabulleriyle gerçek Ik {IkMax} kA\'ya kadar çıkabilir (ip = {ip} kA)', { Ik: (T.Ik / 1000).toFixed(2), Icu, IkMax: (T.IkMax / 1000).toFixed(2), ip: (T.ip / 1000).toFixed(2) }), { Ik: T.Ik, IkMax: T.IkMax, Icu });
     else if (T.ip / 1000 > Icu) add('DC.SC.IP', 'warning', t('Tepe akım ip = {ip} kA, kesme kapasitesi {Icu} kA\'yı aşıyor (Ik uygun) — cihazın DC tepe dayanımını üretici verisiyle denetleyin', { ip: (T.ip / 1000).toFixed(2), Icu }), { ip: T.ip, Icu });
   }
   if (S.arc.on) {

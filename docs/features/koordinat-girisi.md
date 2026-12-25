@@ -28,6 +28,10 @@ Bozuk yazım (`1.5.2,3` gibi) nokta üretmez; uyarı verilir ve istem sürer.
 
 `C`, `3P`, sonra her noktada `TAN` ve nesneye tık: üç doğru, yay ya da daireye teğet daire çizilir. Birden çok çözüm varsa tıklanan yerlere en yakın olan seçilir. `2P` de iki `TAN` ile çalışır.
 
+## Üç noktadan daire ve yay
+
+DAİRE `3P`, betikteki YAY ve PLINE `S` çemberi ilk noktaya göre hesaplar; harita koordinatlarında (≈ 500 000, 4 300 000 m) da seçilen noktalar çemberin üzerindedir. Noktalar koordinatın yuvarlama payı içinde doğrusalsa daire çizilmez.
+
 ## Nesne seçerken yakalama
 
 Nesne isteyen istemlerde (YUVARLA, ÖTELE, KIRP …) sürekli yakalama ve ızgara tıklanan yeri kaydırmaz. Tek seferlik yakalama (`END`, `MID` …) yazılırsa uygulanır.

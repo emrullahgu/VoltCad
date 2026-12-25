@@ -90,7 +90,7 @@ bulgusu üretilir. Kaynak: katsayı tabloları, MIT lisanslı `arcflash` Python 
 ### Çalışma (bara × işletme modu)
 
 - Kısa devre: `getShortCircuit()` (KISADEVRE, IEC 60909-0) → her etkin işletme modunda bara başına I"k3 max ve min
-  (Ibf olarak simetrik üç faz akım). "Ibf min durumu da" kapalıysa yalnız max. Sonsuz kaynakta (S"kQ yok) hesap yapılmaz
+  (Ibf olarak simetrik üç faz akım). "Ibf min durumu da" kapalıysa yalnız max. Sonsuz kaynakta (S"kQ yok; besleme kablosunun sonundaki baralar dahil) hesap yapılmaz
   (`ARC.INF`); bara o modda enerjili ama Ibf belirsiz olduğundan en kötü durum bilinemez — diğer modlar hesaplansa da
   etiket üretilmez ve LISP değeri `nil` olur. Bara bir modda hiç beslenmiyorsa (I"k3 = 0) bu belirsizlik sayılmaz. Kısa devre sonucu yoksa baraya elle Ibf ve Un girilebilir (ya da "Elle bara ekle").
 - Bara gerilimi: ağ modelindeki Un (elle değiştirilebilir); Voc = Un.

@@ -31,6 +31,8 @@
     "many": "проверить нельзя {n} размеров: в стандарте нет определения размерного стиля",
     "other": "проверить нельзя {n} размера: в стандарте нет определения размерного стиля"
   },
+  "Pano ve hesap verileri DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "Данные щитов и расчётов не записываются в файл DXF / DWG; они хранятся только на этом компьютере и появляются при повторном открытии этого файла. Если файл нужно переместить или передать, сохраните чертёж как .vcad.",
+  "Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.": "Данные щитов, введённые без открытого чертежа, перенесены в новый чертёж. Чтобы сохранить их, сохраните чертёж как .vcad.",
   "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "Не удалось сохранить проект щитов на этом устройстве (хранилище заполнено). Сохраните чертёж как .vcad, чтобы не потерять его.",
   "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "Щита «{name}» нет в проекте; запрошенный для него раздел не записан",
   "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "В щите только резервные цепи: ни одна цепь не проверена",
@@ -48,5 +50,6 @@
     "few": "Не удалось измерить {n} выбранных объекта; измеренная длина {m} м, сохранённая длина {L} м. Всё равно заменить?",
     "many": "Не удалось измерить {n} выбранных объектов; измеренная длина {m} м, сохранённая длина {L} м. Всё равно заменить?",
     "other": "Не удалось измерить {n} выбранных объектов; измеренная длина {m} м, сохранённая длина {L} м. Всё равно заменить?"
-  }
+  },
+  "{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.": "{name}: таблица спектра пуста. Введите значения Ih/I1; если нагрузка не создаёт гармоник, введите 0 для h = 3."
 }

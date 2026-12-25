@@ -337,7 +337,7 @@ export function computeProject(list, src = null) {
         z = zMag(zAdd(srcLoop, bwLoop || cableLoopZ({ L: f.L, S: f.S, Spe: f.Spe, mat: f.mat, x: numOr(pn.x, 0.08), n: f.n, c: hotOf(f) }))); derived = true; metal = true; from = 'IEC 60909';
       }
     }
-    const r = { z, derived, from, metal };
+    const r = { z, derived, from, metal, bad: from === 'elle' ? z == null : !!(pn.parent && byName.has(pn.parent) && !(depth >= 50) && zeOf(byName.get(pn.parent), depth + 1).bad) };
     zeMemo.set(pn.name, r);
     return r;
   };
@@ -360,7 +360,7 @@ export function computeProject(list, src = null) {
     if (ik3Auto) eff.Ik3 = +(sc.Ik3 / 1000).toFixed(3);
     const res = computePanel(eff, virtual);
     res.rootFeed = !(pn.parent && byName.has(pn.parent)); // beslemesi üst panoda satır olarak denetlenmiyor
-    res.Ze = ze.z; res.zeDerived = ze.derived; res.zeFrom = ze.from; res.zeMetal = ze.metal; res.sys = earth.sys; res.sysAssumed = !!earth.assumed; res.sc = sc; res.supply = eff.supply;
+    res.Ze = ze.z; res.zeDerived = ze.derived; res.zeFrom = ze.from; res.zeBad = ze.bad; res.zeMetal = ze.metal; res.sys = earth.sys; res.sysAssumed = !!earth.assumed; res.sc = sc; res.supply = eff.supply;
     res.Ik1min = ze.z > 0 ? (CMIN * (+pn.U1 || 230)) / ze.z : null; res.ik3Auto = !!ik3Auto; res.Ik3 = +eff.Ik3 || null;
     busy.delete(pn.name);
     memo.set(pn.name, res);
@@ -733,7 +733,7 @@ export function rowStatus(pn, row, issues = rowIssues(pn, row)) {
   return 'ok';
 }
 /**
- * Panonun genel sonucu (çizim, CSV ve pano penceresi ortak). status: 'bad' | 'unchecked' | 'ok' | 'empty' (devre yok) | 'spare' (yalnız yüksüz yedek devre: denetlenen devre yok).
+ * Panonun genel sonucu (çizim, CSV ve pano penceresi ortak). status: 'bad' | 'unchecked' | 'ok' | 'empty' (devre yok) | 'spare' (yalnız yüksüz yedek devre: hat boyu girilmiş olsa da denetlenen yük yok).
  * "ok" yalnız her satır denetimi ve pano düzeyi denetimi yapılıp sağlandıysa döner.
  * @returns {{status, bad: string[], unk: string[], level: {code, text, bad: boolean}[]}} bad / unk: devre numaraları
  */
@@ -746,7 +746,7 @@ export function panelStatus(pn, res, out = false) {
   if (icnStatus(pn, res).ok === false) level.push({ code: 'PNL.ICN', bad: true, text: icnBadText(pn, res, n, T) });
   if (res.feedAmp?.okIz === false && res.rootFeed !== false) level.push({ code: 'PNL.FEEDIZ', bad: true, text: T(N_('Besleme kablosu Iz′ {iz} A < ana şalter {main} A'), { iz: n(res.feedAmp.IzC, 1), main: res.main }) });
   const bad = pick('bad'), unk = pick('unchecked');
-  const status = !st.length ? 'empty' : bad.length || level.some((q) => q.bad) ? 'bad' : unk.length || level.length ? 'unchecked' : st.every((x) => x[1] === 'na') ? 'spare' : 'ok';
+  const status = !st.length ? 'empty' : bad.length || level.some((q) => q.bad) ? 'bad' : unk.length || level.length ? 'unchecked' : res.rows.every((r) => r.spare) ? 'spare' : 'ok';
   return { status, bad, unk, level };
 }
 /** Çizim ve CSV için tek satırlık sonuç (çıktı dili); drift: cetvelin çizimle uyumsuzluk notu, doluysa sonuç "uygun" olamaz */

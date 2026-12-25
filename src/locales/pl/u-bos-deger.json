@@ -31,6 +31,8 @@
     "many": "nie można sprawdzić {n} wymiarów: standard nie definiuje stylu wymiarowania",
     "other": "nie można sprawdzić {n} wymiaru: standard nie definiuje stylu wymiarowania"
   },
+  "Pano ve hesap verileri DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "Dane rozdzielnic i obliczeń nie są zapisywane w pliku DXF / DWG; są przechowywane tylko na tym komputerze i wracają po ponownym otwarciu tego pliku. Jeśli plik ma być przeniesiony lub udostępniony, zapisz rysunek jako .vcad.",
+  "Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.": "Dane rozdzielnic wprowadzone bez otwartego rysunku przeniesiono do nowego rysunku. Aby je zachować, zapisz rysunek jako .vcad.",
   "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "Nie udało się zapisać projektu rozdzielnic na tym urządzeniu (pamięć pełna). Zapisz rysunek jako .vcad, aby go nie utracić.",
   "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "Rozdzielnicy „{name}” nie ma w projekcie; nie można było zapisać żądanej dla niej sekcji",
   "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "Rozdzielnica zawiera tylko obwody rezerwowe: nie sprawdzono żadnego obwodu",
@@ -48,5 +50,6 @@
     "few": "Nie udało się zmierzyć {n} zaznaczonych obiektów; zmierzona długość {m} m, zapisana długość {L} m. Zastąpić mimo to?",
     "many": "Nie udało się zmierzyć {n} zaznaczonych obiektów; zmierzona długość {m} m, zapisana długość {L} m. Zastąpić mimo to?",
     "other": "Nie udało się zmierzyć {n} zaznaczonych obiektów; zmierzona długość {m} m, zapisana długość {L} m. Zastąpić mimo to?"
-  }
+  },
+  "{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.": "{name}: tabela widma jest pusta. Wprowadź wartości Ih/I1; jeśli odbiornik nie wytwarza harmonicznych, wpisz 0 dla h = 3."
 }

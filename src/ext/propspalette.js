@@ -9,6 +9,7 @@ import { unitsOf, areaText, UNIT_NAMES } from '../units.js';
 import { colorText, colorOk, currentVar, parseTrans, transOk, lwFromCel, celFromLw, LW_OPTIONS, BYLAYER, BYBLOCK, CURRENT_DEFAULTS } from '../props/common.js';
 import '../props/annotprops.js'; // R6: çoklu kılavuz, kılavuz, çoklu çizgi, maske alanları
 import { celFinalize, currentHeaderVars } from '../props/dxfcel.js';
+import { pickCurrent } from '../props/current.js';
 import { SYSVARS, toNumber } from '../sysvars.js';
 import { LW_TABLE } from '../geometry.js';
 
@@ -118,8 +119,8 @@ function emptyPanel(H, redraw) {
   } }));
   const sv = (k) => (v) => { SYSVARS.set(k, v, { ctx: { doc: model, editor: ed, app }, source: 'setvar' }); model.dirty = true; };
   const general = [
-    ctl({ key: 'c-color', label: t('Renk'), kind: 'color', valid: colorOk }, ed.currentColor, (v) => { ed.currentColor = v; }),
-    ctl({ key: 'c-layer', label: t('Katman'), kind: 'layer' }, ed.currentLayer, (v) => { if (doc.layers.get(v)?.frozen) throw new Error(t('Donmuş katman geçerli yapılamaz.')); ed.currentLayer = v; H.renderLayers?.(); }),
+    ctl({ key: 'c-color', label: t('Renk'), kind: 'color', valid: colorOk }, ed.currentColor, (v) => { pickCurrent(ed, 'currentColor', v); }),
+    ctl({ key: 'c-layer', label: t('Katman'), kind: 'layer' }, ed.currentLayer, (v) => { if (doc.layers.get(v)?.frozen) throw new Error(t('Donmuş katman geçerli yapılamaz.')); pickCurrent(ed, 'currentLayer', v); H.renderLayers?.(); }),
     ctl({ key: 'c-ltype', label: t('Çizgi tipi'), kind: 'ltype' }, String(currentVar(model, 'CELTYPE')).toUpperCase(), sv('CELTYPE')),
     ctl({ key: 'c-ltscale', label: t('Çizgi tipi ölçeği'), kind: 'num', valid: (v) => v > 0 }, +currentVar(model, 'CELTSCALE'), sv('CELTSCALE')),
     ctl({ key: 'c-lw', label: t('Çizgi kalınlığı'), kind: 'lw', opts: LW_OPTIONS }, lwFromCel(+currentVar(model, 'CELWEIGHT')), (v) => sv('CELWEIGHT')(celFromLw(v))),

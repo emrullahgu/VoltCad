@@ -133,11 +133,15 @@ test('toplam akım (§3): bağımsız süperpozisyonla tepe ±%0,5, Ik = ΣIk, �
   // tek kaynak: kaynak değerleri aynen
   const S = combine([r], {});
   assert.ok(S.single); assert.equal(S.ip, r.ip); assert.equal(S.Ik, r.Ik);
-  // ortak dal: σ Norton eşdeğeri
+  // ortak dal: bara gerilimi V = Rc·Ik, iki kaynak kendi yasasıyla. Elle (Rc = 2 mΩ, Ik = 22 855 A → V = 45,71 V):
+  //   akü   IkB = (0,95·231 − 45,71)/0,050 = 3474,8 A
+  //   doğr. V/I direnç gibi seri: I²·(XN² + a²) + (4/3)·a·V·I + (4/9)·V² = A², a = RN + ⅔·RDBr = 0,006 Ω, A = (3√2/π)·1,1·400/√3 = 343,07 V
+  //         I = 19 381 A: 109 681 + 7087 + 929 = 117 697 = 343,07² ; toplam 3474,8 + 19 381 = 22 855 A
+  // (eski Norton σk = 1/(1 + 0,002·24 465/220) = 0,818 → 20 012 A; bağımsız zaman alanı çözümü 22 653 A, bkz. tests/rc5-bara.test.js)
   const C = combine([b, r], { UnDC_V: 220, Rc_ohm: 0.002 });
-  near(C.sigmaP, 1 / (1 + 0.002 * (b.ip + r.ip) / 220), 'σp', 1e-12);
-  near(C.sigmaK, 1 / (1 + 0.002 * (b.Ik + r.Ik) / 220), 'σk', 1e-12);
-  near(C.Ik, C.sigmaK * (b.Ik + r.Ik), 'σ·ΣIk', 1e-12);
+  near(C.Ik, 22855, 'Ik (ortak dal)', 1e-3);
+  near(C.parts[0].IkCor, 3474.8, 'IkB (ortak dal)', 1e-3); near(C.parts[1].IkCor, 19381, 'IkD (ortak dal)', 1e-3);
+  near(C.sigmaK, C.Ik / (b.Ik + r.Ik), 'σk azalma oranı', 1e-12);
   assert.ok(C.ip < T.ip);
   assert.equal(sampleCurve(T, null, 10).length, 11);
 });

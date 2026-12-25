@@ -358,7 +358,7 @@ async function drawOrder(eng) {
   eng.host.app?.renderer?.request?.();
 }
 async function ucs(eng) {
-  const ed = eng.ed, set = (u) => { ed.ucsPrev = ed.ucs; ed.setUcs(u); }, cur = ed.ucs || { o: [0, 0], a: 0 };
+  const ed = eng.ed, set = (u) => { ed.pickUcs(u); }, cur = ed.ucs || { o: [0, 0], a: 0 };
   const r = await eng.ask(t('UCS başlangıcı ya da [World/Previous/Origin/OBject/Z/3point] <World>: '), { kws: ['World', 'Previous', 'New', 'Origin', 'OBject', 'Entity', 'Z', 'X', 'Y', '3point', 'View', 'Named', 'Face', 'ZAxis'] });
   if (r.end || r.kw === 'World') return set(null);
   if (r.kw === 'Previous') return set(ed.ucsPrev ?? null);

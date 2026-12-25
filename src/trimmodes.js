@@ -150,11 +150,14 @@ export function collectEdges(doc, { ids = null, exclude = null, bbox = null, ext
 }
 
 // ---------------- Kesişimler ----------------
+/** Kenarın ucundaki pay, kenar boyunun oranı: 1e-9; harita koordinatındaki kısa kenarda koordinatın yuvarlama payının altına inmez (köşeye gelen kesişim kaçmasın) */
+const endPad = (p, len) => Math.max(1e-9, (32 * Number.EPSILON * Math.max(Math.abs(p[0]), Math.abs(p[1]))) / len);
 function onArc(E, p) {
   if (Math.abs(E.sw) >= TAU - 1e-12) return true;
   const th = Math.atan2(p[1] - E.c[1], p[0] - E.c[0]);
   const rel = E.sw >= 0 ? norm(th - E.a0) : norm(E.a0 - th);
-  return rel <= Math.abs(E.sw) + A_TOL || rel >= TAU - A_TOL;
+  const tol = Math.max(A_TOL, endPad(E.c, E.r));
+  return rel <= Math.abs(E.sw) + tol || rel >= TAU - tol;
 }
 
 /** P + s·D doğrusu ile (c, r) çemberi → s listesi */
@@ -190,7 +193,8 @@ export function lineEdgeHits(P, D, E) {
     if (Math.abs(den) <= 1e-12 * Math.hypot(D[0], D[1]) * Math.hypot(ex, ey)) return []; // paralel / çakışık
     const wx = E.a[0] - P[0], wy = E.a[1] - P[1];
     const v = cross(wx, wy, D[0], D[1]) / den;
-    if (v < E.lo - 1e-9 || v > E.hi + 1e-9) return [];
+    const pad = endPad(E.a, Math.hypot(ex, ey));
+    if (v < E.lo - pad || v > E.hi + pad) return [];
     return [cross(wx, wy, ex, ey) / den];
   }
   if (E.k === 'C') {
@@ -216,8 +220,8 @@ export function circleEdgeAngles(c, r, E) {
     const g = (q) => (q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2 - r * r;
     pts = curveRoots(E.C.ev, E.ts, E.pts, g).map((t) => E.C.ev(t));
   } else if (E.k === 'L') {
-    const D = [E.b[0] - E.a[0], E.b[1] - E.a[1]];
-    pts = lineCircle(E.a, D, c, r).filter((v) => v >= E.lo - 1e-9 && v <= E.hi + 1e-9).map((v) => [E.a[0] + v * D[0], E.a[1] + v * D[1]]);
+    const D = [E.b[0] - E.a[0], E.b[1] - E.a[1]], pad = endPad(E.a, Math.hypot(D[0], D[1]));
+    pts = lineCircle(E.a, D, c, r).filter((v) => v >= E.lo - pad && v <= E.hi + pad).map((v) => [E.a[0] + v * D[0], E.a[1] + v * D[1]]);
   } else pts = circleCircle(c, r, E.c, E.r).filter((p) => onArc(E, p));
   return pts.map((p) => Math.atan2(p[1] - c[1], p[0] - c[0]));
 }
@@ -253,9 +257,10 @@ const boxHit = (a, b, pad = 0) => !(a[2] < b[0] - pad || a[0] > b[2] + pad || a[
  */
 function refineCurveCurve(A, t, B, u, scale) {
   const hA = 1e-7 * (A.t1 - A.t0 || 1), hB = 1e-7 * (B.t1 - B.t0 || 1), tol = 1e-9 * Math.max(1, scale);
+  const stop = Math.min(tol * 1e-3, Math.max(1e-9, 8 * Number.EPSILON * scale)); // harita koordinatında mikrometrede durmaz, yuvarlama payına iner
   for (let k = 0; k < 12; k++) {
     const p = A.ev(t), q = B.ev(u), Fx = p[0] - q[0], Fy = p[1] - q[1];
-    if (Math.hypot(Fx, Fy) <= tol * 1e-3) break;
+    if (Math.hypot(Fx, Fy) <= stop) break;
     const a1 = A.ev(t + hA), a0 = A.ev(t - hA), b1 = B.ev(u + hB), b0 = B.ev(u - hB);
     const Ax = (a1[0] - a0[0]) / (2 * hA), Ay = (a1[1] - a0[1]) / (2 * hA), Bx = (b1[0] - b0[0]) / (2 * hB), By = (b1[1] - b0[1]) / (2 * hB);
     const det = -Ax * By + Ay * Bx; // [A' , −B'] matrisinin determinantı
@@ -284,10 +289,10 @@ function curveTargetHits(C, edges, t0 = C.t0, t1 = C.t1, n = 512) {
         const p = [E.a[0] + E.lo * ex, E.a[1] + E.lo * ey], q = [E.a[0] + E.hi * ex, E.a[1] + E.hi * ey];
         if (!boxHit([Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])], T.bb, pad)) continue;
       }
-      const f = (q) => ex * (q[1] - E.a[1]) - ey * (q[0] - E.a[0]);
+      const f = (q) => ex * (q[1] - E.a[1]) - ey * (q[0] - E.a[0]), end = endPad(E.a, Math.sqrt(L2));
       for (const t of curveRoots(C.ev, T.ts, T.pts, f)) {
         const q = C.ev(t), v = ((q[0] - E.a[0]) * ex + (q[1] - E.a[1]) * ey) / L2;
-        if (v >= E.lo - 1e-9 && v <= E.hi + 1e-9) out.push(t);
+        if (v >= E.lo - end && v <= E.hi + end) out.push(t);
       }
     } else if (E.k === 'A') {
       if (!boxHit([E.c[0] - E.r, E.c[1] - E.r, E.c[0] + E.r, E.c[1] + E.r], T.bb, pad)) continue;
@@ -458,13 +463,21 @@ export function trimMulti(e, picks, edges, { deleteIsolated = true, self = delet
 export const trimAt = (e, x, y, edges, o) => trimMulti(e, [[x, y]], edges, o);
 
 // ---------------- Uzatma ----------------
-/** A→B doğrultusunda B'den itibaren ilk sınır noktası */
+/** B, kenarın taşıyıcısı (doğru, çember, eğri) üzerinde mi (koordinatın yuvarlama payı ile) */
+function onEdge(E, B, eps) {
+  if (E.k === 'C') return nearestParam(E.C, B[0], B[1]).d <= eps;
+  if (E.k === 'A') return Math.abs(Math.hypot(B[0] - E.c[0], B[1] - E.c[1]) - E.r) <= eps;
+  const ex = E.b[0] - E.a[0], ey = E.b[1] - E.a[1];
+  return Math.abs(cross(ex, ey, B[0] - E.a[0], B[1] - E.a[1])) <= eps * Math.hypot(ex, ey);
+}
+/** A→B doğrultusunda B'den itibaren ilk sınır noktası. B'nin zaten üzerinde olduğu sınır sayılmaz; harita koordinatında birkaç mm ötedeki sınır sayılır */
 function rayExtend(A, B, edges) {
   const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy);
   if (L < 1e-12) return null;
-  const D = [dx / L, dy / L], tol = 1e-9 * Math.max(1, L, Math.abs(B[0]), Math.abs(B[1]));
+  const D = [dx / L, dy / L], mag = Math.max(Math.abs(B[0]), Math.abs(B[1])), tol = 1e-9 * Math.max(1, L);
+  const eps = 16 * Number.EPSILON * mag, min = Math.max(tol, 4 * eps), far = Math.max(tol, 1e-9 * mag);
   let best = Infinity;
-  for (const E of edges) for (const s of lineEdgeHits(B, D, E)) if (s > tol && s < best) best = s;
+  for (const E of edges) for (const s of lineEdgeHits(B, D, E)) if (s > min && s < best && (s > far || !onEdge(E, B, eps))) best = s;
   return isFinite(best) ? [B[0] + D[0] * best, B[1] + D[1] * best] : null;
 }
 

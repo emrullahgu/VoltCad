@@ -19,7 +19,7 @@
 import { PdfDoc, textW } from '../pdfdoc.js';
 import { polarData, DEFAULT_PAIRS, CURVE_STYLES } from './photometry-plot.js';
 import { makeScale, rangeOf, rasterRGBA, legendTicks, legendBands, fmtVal, niceStep, colorAt } from './falsecolor.js';
-import { lampSetFlux, lampSetScale } from './illum.js';
+import { lampSetFlux, lampSetScale, lampSetWarnings } from './illum.js';
 import { typesFromLibrary } from './phfile.js';
 import { luminousFlux } from '../photometry.js';
 import { DEFAULT_RULES_JSON } from './calcsurf.js';
@@ -161,7 +161,7 @@ export function typeRecord(T) {
     lampFlux, lumFlux, watt, efficacy: watt && lumFlux ? lumFlux / watt : null, LOR: fin(i.LORL) ? +i.LORL : null,
     cct: str(set?.color || '', 20), ra, Imax: fin(ph?.Imax) ? +ph.Imax * k : null, sym: ph?.sym ?? null,
     emitL: fin(T.emitL) ? +T.emitL : null, emitW: fin(T.emitW) ? +T.emitW : null, absolute: !!ph?.absolute, fluxScale: T.fluxScale ?? 1,
-    warnings: (ph?.warnings || []).slice(0, 4).map((w) => str(w, 160)), _T: T,
+    warnings: lampSetWarnings(ph, T.lampSet).slice(0, 4).map((w) => str(w, 160)), _T: T,
   };
 }
 

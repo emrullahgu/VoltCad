@@ -57,10 +57,13 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
   Standarttaki k12 eğrisi bu integralin grafiğidir; eğri okunmaz.
 - Eğilme gerilmesi: **σm = Vσ·Vr·β·Fm·l/(8·Z)** (madde 5.4.3, eş. 6). Plan belgesindeki formülde `l` eksikti: düzgün yayılı yükte basit
   kiriş momenti M = F·l/8 olduğundan l zorunludur.
-- Alt iletken: σs = Vσs·Vrs·Fs·ls/(c·Zs); c = 16 (plastik göçme, iki ucu ankastre) ya da 12 (elastik, güvenli taraf).
+- Alt iletken: σs = Vσs·Vrs·Fs·ls/(c·Zs); c = 16 (plastik göçme, iki ucu ankastre) ya da 12 (elastik; yalnız gerilme için güvenli taraf).
 - Denetim: σtot = σm + σs ≤ q·Rp0,2 ve σs ≤ Rp0,2 (eş. 8–10). q = Zplastik/Zelastik: dikdörtgen 1,5; dolu daire 16/(3π) ≈ 1,70;
   boru 16·D·(D³ − d³)/(3π·(D⁴ − d⁴)).
 - Mesnet kuvveti: Fd = VF·Vr·α·Fm (madde 5.4.4, eş. 11).
+- Sonuç: sağlanmayan denetim varsa "uygun değil"; "Isıl kontrol: yap" seçiliyken Ith (ya da Ik / Icw), Tk, θb veya θe boşsa, ya da yazılan mesnet
+  dayanımı geçersizse "kontrol edilemedi" (pencere, rapor ve `BARA.VERI` bulgusu). Mesnet dayanımı boşsa mesnet denetimi istenmemiş
+  sayılır; sonuç satırında "mesnet denetlenmedi" yazılır.
 - Doğal frekans: fc = (γ/l²)·√(E·J/m′) (madde 5.4.5, eş. 12).
 - Isıl dayanım (madde 6, adyabatik): Sthr(Tkr) = (1/√Tkr)·√[(κ20·c·ρ/α20)·ln((1 + α20(θe − 20))/(1 + α20(θb − 20)))];
   Sth = Ith/S ≤ Sthr·√(Tkr/Tk). Ith yoksa Ik3 ve κ'dan Ith = Ik·√(m + n), n = 1 (IEC 60909-0 Bölüm 14 m bağıntısı).
@@ -74,11 +77,14 @@ Standart metni ve tabloları gömülmez; bağıntılar yeniden türetilmiştir, 
   Tablo 3 ile uyumludur; frekans denklemlerinin (tan λ = tanh λ, cos λ·cosh λ = 1) bağımsız sayısal kökleriyle test edilir.
 - **α**: düzgün yayılı yükte statik mesnet tepkileri (basit 0,5/0,5; ankastre–basit 0,625/0,375; iki açıklık 0,375/1,25; üç açıklık 0,4/1,1).
 - **β**: "elastik" esasta en büyük elastik moment/(F·l/8) — basit 1; ankastre–basit 1; iki ucu ankastre 8/12; iki açıklık 1; ≥ 3 açıklık 0,8
-  (güvenli taraf, **varsayılan**). "Plastik" esasta plastik göçme momenti/(F·l/8) — basit 1; iki ucu ankastre 0,5; ankastre–basit ve sürekli
+  (eğilme gerilmesi için güvenli taraf, **varsayılan**). "Plastik" esasta plastik göçme momenti/(F·l/8) — basit 1; iki ucu ankastre 0,5; ankastre–basit ve sürekli
   kiriş 0,73 (ideal plastik mafsal çözümü 8/11,657 = 0,686 verir; standart Tablo 3 bu durumlar için 0,73 kullandığından güvenli taraf
   olarak 0,73 alınır).
 - **Vσ, Vr, VF**: "Basit" yöntemde en büyük değerler: Vσ·Vr = 1 (üç fazlı tekrar kapama varsa Vr = 1,8); VF·Vr plastik sınırla:
-  σtot ≥ 0,8·R′p0,2 → 1; 0,8·R′p0,2 > σtot ≥ 0,8·R′p0,2/2,7 → 0,8·R′p0,2/σtot; daha küçük → 2,7.
+  σF ≥ 0,8·R′p0,2 → 1; 0,8·R′p0,2 > σF ≥ 0,8·R′p0,2/2,7 → 0,8·R′p0,2/σF; daha küçük → 2,7.
+  σF, seçili esastan bağımsız olarak **plastik** β ile (β elle girilmişse o değerle) ve alt iletkende 16 böleniyle bulunan ayrı gerilmedir:
+  elastik esasın büyük gerilmesi sınırı, dolayısıyla mesnet kuvvetini küçültürdü (güvensiz taraf, en çok %27). Seçili esas yalnız eğilme
+  gerilmesi denetimini etkiler. Örnek (fs, 60×10, l = 0,6 m, a = 0,1 m, ip = 52 kA, R′p0,2 = 290): σF = 145,9 N/mm², VF·Vr = 1,59, Fd = 2648 N.
   "Doğal frekans" yönteminde tek serbestlik dereceli kiriş modeli ẍ + 2ζωc·ẋ + ωc²·x = ωc²·g(t) RK4 ile çözülür; g(t) üç fazlı orta iletkende
   i2·(i3 − i1)/((√3/2)·κ²), iki fazlıda i²/κ² (akımlar sönümlü DC bileşenli, τ κ'dan). En kötü faz açısı taranır; VF = en büyük |x|
   (arıza süresince ve kesildikten sonraki serbest titreşim genliği). Vσ = min(1, VF), VF·Vr = min(VF·Vr, plastik sınır). Bu bir

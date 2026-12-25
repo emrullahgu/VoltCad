@@ -11,7 +11,7 @@ Elektrik hesaplarındaki her denetim üç sonuçtan birini verir (`src/verdict.j
 - Boş alan 0 sayılmaz (`given`, `posOf`). Eksik değer yerine konan sınır değerle bile sağlanmayan koşul kesin "uygun değil"dir (`judge`).
 - Genel sonuç yalnız gerekli her denetim yapılıp sağlandıysa "uygun"dur (`overall`). Hiç devresi olmayan panonun sonucu yoktur.
 - Kural motorunda bu durum `unchecked` şiddetiyle, satır kurallarında `unk: true` ile taşınır. Pano penceresi, çizimdeki cetvel, CSV ve
-  PDF aynı `rowStatus` / `panelStatus` sonucunu kullanır.
+  PDF aynı `rowStatus` / `panelStatus` sonucunu kullanır. Cetvel çizimle uyumlu değilse PDF ve Word devre satırı da "Uygun" yerine "Kontrol edilemedi" yazar.
 - Güvenli tarafta olan varsayılanlar (ör. x′ = 0,08 Ω/km, motor η = 0,85) kullanılır ve kabul olarak yazılır.
 
 ## Panoda denetlenemeyen durumlar

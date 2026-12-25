@@ -151,7 +151,7 @@ function busbarView() {
     add(t('Bağlantı parçası aralığı ls (m)'), numIn('ls', t('Boş: l')));
     add(t('Bağlantı (alt iletkenler)'), sel('stiff', [['none', t('Bağımsız (güvenli taraf)')], ['full', t('Rijit (bileşik kesit)')]]));
     add(t('Mesnet türü'), sel('support', Object.entries(SUPPORTS).map(([k, s]) => [k, s.label])));
-    add(t('β / σs esası'), sel('basis', [['elastic', t('Elastik (güvenli taraf)')], ['plastic', t('Plastik göçme')]]));
+    add(t('β / σs esası'), sel('basis', [['elastic', t('Elastik (yalnız eğilme gerilmesi için güvenli taraf)')], ['plastic', t('Plastik göçme')]]));
     sec(t('Malzeme ve elle katsayılar (boş: varsayılan)'));
     add('Rp0,2 (N/mm²)', numIn('Rp02'));
     add(t('R′p0,2 üst (N/mm²)'), numIn('Rp02max'));
@@ -196,7 +196,7 @@ function busbarResultNodes(r, notes = []) {
   if (!r.ok) { out.push(h('div', { style: BADC }, t('Hesap yapılamadı: {errors}', { errors: r.errors.join('; ') }))); return out; }
   out.push(h('table', { class: 'count-table', 'data-bb': 'steps' }, h('tr', {}, h('th', {}, t('Büyüklük')), h('th', {}, t('Bağıntı')), h('th', {}, t('Değer'))),
     ...r.steps.map((x) => h('tr', {}, h('td', {}, x.sym), h('td', { style: 'font-size:11px' }, x.formula), h('td', { class: 'n' }, `${fmt(x.v, x.dg)}${x.unit ? ' ' + x.unit : ''}`)))));
-  out.push(h('div', { style: `font-weight:700;margin-top:4px;${r.pass ? OKC : BADC}`, 'data-bb': 'verdict' }, (r.pass ? t('UYGUN — {summary}', { summary: summaryText(r) }) : t('UYGUN DEĞİL — {summary}', { summary: summaryText(r) }))));
+  out.push(h('div', { style: `font-weight:700;margin-top:4px;${r.pass ? OKC : r.pass === false ? BADC : 'color:var(--unchecked)'}`, 'data-bb': 'verdict' }, (r.pass == null ? `${uncheckedText(r.missing)} · ${summaryText(r)}` : r.pass ? t('UYGUN — {summary}', { summary: summaryText(r) }) : t('UYGUN DEĞİL — {summary}', { summary: summaryText(r) }))));
   for (const w of r.warnings) out.push(h('div', { style: `${WARN};font-size:11px` }, t('Uyarı: {warning}', { warning: w })));
   return out;
 }
@@ -393,8 +393,10 @@ export function reportSection(D, ctx = {}) {
     for (const n of notes) D.para(toOut(n), 7.8, { color: '0.3 0.3 0.35', gap: 0.3 });
     if (!r.ok) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.join('; ') }), 9, { color: BAD }); ctx.issues?.push(tOut('Bara kuvvet hesabı ({name}): girdiler eksik', { name })); continue; }
     D.table([{ t: tOut('Büyüklük'), w: 16 }, { t: tOut('Bağıntı / kaynak'), w: 62 }, { t: tOut('Değer'), w: 22, align: 'right' }], r.steps.map((x) => [x.sym, x.formula, `${f(x.v, x.dg)}${x.unit ? ' ' + x.unit : ''}`]), { pt: 7.2, zebra: false });
-    D.para(r.pass ? tOut('UYGUN — {summary}', { summary: summaryText(r) }) : tOut('UYGUN DEĞİL — {summary}', { summary: summaryText(r) }), 8.6, { bold: true, color: r.pass ? OK : BAD, gap: 0.6 });
-    if (!r.pass) ctx.issues?.push(tOut('Bara ({name}): {summary}', { name, summary: summaryText(r) }));
+    const summary = summaryText(r, tOut), unk = r.pass == null ? uncheckedText(r.missing.map((x) => toOut(x)), tOut) : '';
+    D.para(unk ? `${unk} · ${summary}` : r.pass ? tOut('UYGUN — {summary}', { summary }) : tOut('UYGUN DEĞİL — {summary}', { summary }), 8.6, { bold: true, color: unk ? WARNP : r.pass ? OK : BAD, gap: 0.6 });
+    if (unk) reportFinding(ctx, { code: 'BARA.VERI', severity: 'unchecked', message: tOut('Bara ({name}): {summary}', { name, summary: unk }), clause: '', fix: null });
+    else if (!r.pass) ctx.issues?.push(tOut('Bara ({name}): {summary}', { name, summary }));
     for (const w of r.warnings) D.para(tOut('Uyarı: {warning}', { warning: toOut(w) }), 7.6, { color: WARNP, gap: 0.3 });
   }
   const bs = normalizeBuswayStore(p.ext?.[BUSWAY_KEY]);

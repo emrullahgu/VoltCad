@@ -56,7 +56,11 @@ Değişkenler: `FILETABSTATE` (salt okunur), `FILETABPREVIEW` (0/1), `TABRESTORE
 - Palette ya da şeritte yazılmakta olan değer geçişten önce kendi çizimine işlenir; kapatırken komut iptal edilir, sonra sorulur.
 - Bir soru açıkken gelen dosya, pencere kapanana dek bekler; sorunun ait olduğu çizim değişmez.
 - Kapanışta "Kaydetme" denen çizim yeniden sorulmaz ve kurtarma kaydı silinir; pencere kapanmazsa ya da çizim değişirse yine sorulur.
-- `.vcad` çiziminde pano projesi değişince çizim kaydedilmemiş sayılır: pano listesi, kaynak / trafo, rapor kapağı ve ek hesap ayarları. Yalnız pencere açmak ya da etkin panoyu değiştirmek sayılmaz. Kapatırken ve SAVEALL'da `.vcad` olarak kaydedilir.
+- Yalnız ekrandaki çizim kaydedilmemişse soru işletim sistemi penceresinde sorulur. Orada "Kaydetmeden çık" (macOS: "Kaydetmeden kapat") da o çizimin kurtarma kaydını siler; yeni açılışta sunulmaz. İptal, çökme ve birden çok kaydedilmemiş çizimde yanıtsız kalan soru kayıtlara dokunmaz.
+- `.vcad` çiziminde ve hiç kaydedilmemiş yeni çizimde pano projesi değişince çizim kaydedilmemiş sayılır: pano listesi, kaynak / trafo, rapor kapağı ve ek hesap ayarları. Yalnız pencere açmak, etkin panoyu değiştirmek ya da hesap penceresinin kendiliğinden oluşturduğu başlangıç ayarları sayılmaz. Kapatırken ve SAVEALL'da `.vcad` olarak kaydedilir.
+- Çizim açmadan girilen panolar başka yerde saklanmaz. Bunların ardından bir dosya açılırsa panolar önce yeni bir çizim sekmesine alınır, dosya ayrı sekmede açılır.
+- DXF / DWG çiziminde pano projesi değişince çizim kaydedilmemiş sayılmaz: bu dosyalar projeyi taşıyamaz, kaydetmek bir şey eklemez. Proje en geç 1 saniyede bu bilgisayarda dosyanın yoluyla saklanır ve dosya yeniden açılınca gelir. Bu, sekme başına bir kez söylenir. Saklanamazsa (depo dolu) çizim kaydedilmemiş sayılır ve kapatırken sorulur.
+- "Boş çizim" boş pano projesiyle başlar; önceki oturumun panoları kendi dosyasında ya da kurtarma kaydında kalır. Hiç çizim açılmadan girilen panolar başka yerde durmadığından yeni çizime geçer; çizim kaydedilmemiş sayılır ve bu söylenir; şablonun kendi panoları bunların yerine geçmez. PANO penceresindeki "çizime yerleştir" düğmeleri de açık projeyi yeni çizime taşır.
 - Bulut kaydı ve IFC içe aktarma, beklerken başka çizime geçildiyse o çizime dokunmadan durur.
 
 ## Yeni durum eklemek

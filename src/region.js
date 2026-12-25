@@ -44,11 +44,17 @@ function boxOfLoops(loopsList) {
   }
   return x0 === Infinity ? null : [x0, y0, x1, y1];
 }
-/** Ölçeğe bağlı toleranslar (S: çizim boyutu) — offset2d.js mkSeg/intersectSegs ile aynı alan adları */
-function tolOf(S) {
+/**
+ * Ölçeğe bağlı toleranslar (S: çizim boyutu) — offset2d.js mkSeg/intersectSegs ile aynı alan adları.
+ * M: en büyük mutlak koordinat. Köşeler M·ε adımıyla yuvarlanmıştır; harita koordinatındaki küçük bölgede toleranslar bu payın
+ * altına inmez (yoksa ortak kenarlar eşleşmez ve sonuç kaybolur).
+ */
+function tolOf(S, M = 0) {
   S = Math.max(S, 1e-12);
-  return { S, pos: S * 1e-9, same: S * 1e-8, join: S * 1e-8, dist: S * 1e-8, on: S * 1e-7 };
+  const Q = Math.max(S, ROUND * M);
+  return { S, pos: Q * 1e-9, same: Q * 1e-8, join: Q * 1e-8, dist: Q * 1e-8, on: Q * 1e-7 };
 }
+const ROUND = 4e9 * Number.EPSILON; // pos ≥ 4·ε·M
 
 // ---------------------------------------------------------------- halka yardımcıları
 /** Ardışık çakışık köşeleri temizler (kapalı halka; son = ilk köşe de) */
@@ -318,10 +324,27 @@ function pieceDirs(P, nodes) {
  * @returns {Array<Array<{x,y,b}>>} sonuç halkaları (dış CCW, delik CW)
  */
 export function combineLoops(A0, B0, op, info) {
+  const out = combineRaw(A0, B0, op, info);
+  if (info?.check && !areaHolds(A0, B0, op, out)) info.bad = true;
+  return out;
+}
+
+const netArea = (loops) => Math.abs(loops.reduce((s, lp) => s + loopArea(lp), 0));
+/** Sonucun alan denetimi, tamamlayıcı işlemle: |A∪B| + |A∩B| = |A| + |B| ve |A−B| + |A∩B| = |A| */
+function areaHolds(A, B, op, out) {
+  const box = boxOfLoops([A, B]);
+  if (!box) return true;
+  const E = tolOf(Math.max(box[2] - box[0], box[3] - box[1]), Math.max(...box.map(Math.abs)));
+  const a = netArea(A), b = netArea(B), rest = netArea(combineRaw(A, B, op === OPS.INTERSECT ? OPS.UNION : OPS.INTERSECT));
+  const len = [...A, ...B].reduce((s, lp) => s + loopLength(lp), 0);
+  return Math.abs(netArea(out) + rest - (op === OPS.SUBTRACT ? a : a + b)) <= 1e-6 * (a + b) + 2 * E.on * len;
+}
+
+function combineRaw(A0, B0, op, info) {
   if (op === OPS.XOR) return combineLoops(combineLoops(A0, B0, OPS.SUBTRACT, info), combineLoops(B0, A0, OPS.SUBTRACT, info), OPS.UNION, info);
   const box = boxOfLoops([A0, B0]);
   if (!box) return [];
-  const E = tolOf(Math.max(box[2] - box[0], box[3] - box[1]));
+  const E = tolOf(Math.max(box[2] - box[0], box[3] - box[1]), Math.max(...box.map(Math.abs)));
   // yerel orijin: büyük mutlak koordinatlarda (UTM) çarpım sadeleşme hatasını önler
   const ox = box[0], oy = box[1];
   // halkalar kendi boyutlarına göre temizlenir (büyük bölgedeki küçük delik çizim toleransıyla çökmesin)
@@ -486,7 +509,8 @@ export function simplifyLoop(loop0, E) {
 }
 
 /** Birden çok bölgenin birleşimi */
-// info (isteğe bağlı): { tiny } — çizim toleransından küçük olduğu için bozulmuş olabilecek halka sayısı (combineLoops)
+// info (isteğe bağlı): { tiny } — çizim toleransından küçük olduğu için bozulmuş olabilecek halka sayısı (combineLoops);
+//   check: true verilirse her adımın alanı denetlenir, tutmazsa bad: true olur (sonuç kullanılmaz)
 export function unionAll(list, info) {
   let acc = null;
   for (const loops of list) acc = acc ? combineLoops(acc, loops, OPS.UNION, info) : normalizeLoops(loops);

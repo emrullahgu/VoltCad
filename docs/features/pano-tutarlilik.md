@@ -39,6 +39,8 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - Aynı adlı iki pano varsa proje hesabı, metraj ve rapor yapılmaz; hangi adın yinelendiği yazılır. Kural denetimi diğer panoları denetler.
 - Sayı olmayan güç ya da uzunluk, 0–1 dışında cos φ, seçilmemiş faz, girilmemiş kesit, eksi değer ve uygun anma akımı bulunmayan akım "Uygun" sayılmaz (`PNL.DATA`). Hat boyu 0 ise gerilim düşümü ve otomatik kesme denetlenmedi uyarısı verilir (`PNL.LEN`). Paralel kablo sayısı tam sayı olmalıdır.
 - Hesabın olduğu gibi kullanamadığı pano değerleri (ks, ana şalter In, %e sınırları, kök beslemenin kablo sayısı) `PNL.PDATA` ile adıyla yazılır; pano "Uygun" sayılmaz. Boş alan varsayılan demektir.
+- Yalnız yedek devresi olan pano (P = 0, açıklama "Yedek"), hat boyu girilmiş olsa da "tümü sağlanıyor" sonucunu almaz: pencere, CSV ve rapor denetimin yapılmadığını yazar; TESISATDENETIM bu satırları denetlenen satır saymaz.
+- BOYUTLANDIR otomatik kesmede panonun Ze değerinden küçük bir empedans kullanmaz; kaynak verisi de Ze de yoksa "denetlenemedi" yazar (ayrıntı: [dimension](dimension.md)).
 
 ## Çizimden aktarım (DEVRE ve "Çizimden güncelle")
 

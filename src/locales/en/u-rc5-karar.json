@@ -1,4 +1,6 @@
 {
+  "kaynak / trafo verisi ya da geçerli pano Ze girilmedi": "no source / transformer data or valid panel Ze entered",
+  "{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı": "{pano}: Zb = {a} Ω from the short-circuit calculation and the entered panel Ze = {b} Ω do not agree — the larger value, {c} Ω, was used for automatic disconnection",
   "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "Σ%e from source not checked: feeder cross-section not entered",
   "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "Σ%e from source not checked: feeder length and cross-section not entered",
   "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "Σ%e from source not checked: reactance x′ invalid",

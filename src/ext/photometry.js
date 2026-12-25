@@ -6,7 +6,7 @@
 import { flatToWorld } from '../geometry.js';
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerCalc, registerReportSection, registerXdataField, getHost, extData, mfAssist } from '../ext-api.js';
 import { gridField, isolines, niceLevels, parseLevels, photometryEntities, luminairesFromInserts, luminousFlux, ringArea, SYMMETRY_LABELS, fmtLux } from '../photometry.js';
-import { prepareInstance, prepareScene, contribution, measureSpec, evalGrid, gridStats, resolveInstances, lampSets, lampSetFlux, lampSetScale, sanitizeOverride, MEASURE_LABELS } from '../light/illum.js';
+import { prepareInstance, prepareScene, contribution, measureSpec, evalGrid, gridStats, resolveInstances, lampSets, lampSetFlux, lampSetScale, lampSetWarnings, sanitizeOverride, MEASURE_LABELS } from '../light/illum.js';
 import { parsePhotometryEx, addFile, pruneFiles, typesFromLibrary } from '../light/phfile.js';
 import { symbolInfo } from '../electrical.js';
 import { bulgePts, rotate } from '../geometry.js';
@@ -110,7 +110,7 @@ export function typeInfo(T) {
       : t('Lamba akısı Φ = {flux} lm{v}{v2}', { flux: fmt(fl.flux, 0), v: T.fluxScale !== 1 ? t(' (kullanıcı Φ ile ölçek {fluxScale})', { fluxScale: fmt(T.fluxScale, 4) }) : '', v2: ph.format === 'EULUMDAT' ? ` · LORL ${pctUi(fmt(i.LORL, 1))}` : '' })),
     h('div', {}, t('Dağılımdan armatür akısı ≈ {v} lm{v2}{v3}', { v: fmt((T._flux ??= luminousFlux(ph)) * k, 0), v2: fl.watt ? t(' · güç {watt} W', { watt: fmt(fl.watt, 1) }) : '', v3: T.emitL || T.emitW ? t(' · ışık yayan alan {emitL} × {emitW} m', { emitL: fmt(T.emitL, 3), emitW: fmt(T.emitW, 3) }) : '' })),
   ];
-  for (const w of ph.warnings) rows.push(h('div', { class: 'bad' }, '⚠ ' + w));
+  for (const w of lampSetWarnings(ph, T.lampSet)) rows.push(h('div', { class: 'bad' }, '⚠ ' + w));
   if (ph.sym !== 'rot' && T.emitW > 1.5 * T.emitL && !(+T.c0)) rows.push(h('div', { class: 'bad' }, '⚠ ' + t('Armatür boyu C90–C270 doğrultusunda. Çizim sembolünün uzun kenarı yerel X ekseninde ise (ör. Lineer sembolü) tip tablosunda C0 ofsetine 90 girin; yoksa dağılım 90° dönük hesaplanır.')));
   return h('div', { class: 'result', style: 'margin:4px 0' }, ...rows);
 }

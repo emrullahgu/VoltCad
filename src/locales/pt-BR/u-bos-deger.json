@@ -25,6 +25,8 @@
     "one": "{n} cota não pôde ser verificada: a norma não define estilo de cota",
     "other": "{n} cotas não puderam ser verificadas: a norma não define estilo de cota"
   },
+  "Pano ve hesap verileri DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "Os dados de quadros e de cálculo não são gravados no arquivo DXF / DWG; ficam apenas neste computador e voltam ao reabrir este arquivo. Se for mover ou compartilhar o arquivo, salve o desenho como .vcad.",
+  "Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.": "Os dados de quadros inseridos sem nenhum desenho aberto foram levados para o novo desenho. Salve o desenho como .vcad para mantê-los.",
   "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "Não foi possível guardar o projeto de quadros neste dispositivo (armazenamento cheio). Salve o desenho como .vcad para não perdê-lo.",
   "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "O quadro \"{name}\" não está no projeto; a seção solicitada para ele não pôde ser escrita",
   "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "O quadro tem apenas circuitos reserva: nenhum circuito foi verificado",
@@ -38,5 +40,6 @@
   "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
     "one": "Não foi possível medir {n} objeto selecionado; comprimento medido {m} m, comprimento salvo {L} m. Substituir mesmo assim?",
     "other": "Não foi possível medir {n} objetos selecionados; comprimento medido {m} m, comprimento salvo {L} m. Substituir mesmo assim?"
-  }
+  },
+  "{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.": "{name}: a tabela do espectro está vazia. Insira os valores Ih/I1; se a carga não produzir harmônicos, insira 0 para h = 3."
 }

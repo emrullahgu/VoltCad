@@ -360,13 +360,13 @@ export function moveArcEnd(e, end, p) {
   const c = e.center, r = e.radius, a0 = e.startAngle, sw = norm(e.endAngle - a0);
   const at = (a) => [c.x + r * Math.cos(a), c.y + r * Math.sin(a)];
   const S = end ? at(a0) : p, E = end ? p : at(a0 + sw), Mid = at(a0 + sw / 2);
-  // çevrel çember (S, Mid, E)
+  // çevrel çember (S, Mid, E), S'ye göre (harita koordinatının karesi basamak yitirir)
   const ax = S[0], ay = S[1], bx = Mid[0], by = Mid[1], cx = E[0], cy = E[1];
-  const d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+  const mx = bx - ax, my = by - ay, ex = cx - ax, ey = cy - ay;
+  const d = 2 * (mx * ey - my * ex);
   if (!Number.isFinite(d) || Math.abs(d) < 1e-300) return false;
-  const a2 = ax * ax + ay * ay, b2 = bx * bx + by * by, c2 = cx * cx + cy * cy;
-  const ux = (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d, uy = (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d;
-  const nr = Math.hypot(ax - ux, ay - uy);
+  const b2 = mx * mx + my * my, c2 = ex * ex + ey * ey, vx = (ey * b2 - my * c2) / d, vy = (mx * c2 - ex * b2) / d;
+  const ux = ax + vx, uy = ay + vy, nr = Math.hypot(vx, vy);
   if (!Number.isFinite(nr) || nr <= 0) return false;
   const s = norm(Math.atan2(ay - uy, ax - ux)), m = norm(Math.atan2(by - uy, bx - ux) - s), en = norm(Math.atan2(cy - uy, cx - ux) - s);
   if (!(m > 0 && m < en)) return false; // orta nokta S→E saat yönü tersi yolunda değil: yön ters dönerdi

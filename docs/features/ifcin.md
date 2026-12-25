@@ -147,7 +147,7 @@ Kullanılan öznitelikler IFC2X3'te aynı konumdadır.
   - `IfcArbitraryClosedProfileDef`, `IfcArbitraryProfileDefWithVoids`, `IfcDerivedProfileDef`, `IfcCompositeProfileDef`.
 - **Eğriler.**
   - `IfcPolyline`.
-  - `IfcIndexedPolyCurve`: `IfcLineIndex` ve `IfcArcIndex`; yay üç noktadan geçen çemberdir.
+  - `IfcIndexedPolyCurve`: `IfcLineIndex` ve `IfcArcIndex`; yay üç noktadan geçen çemberdir (ilk noktaya göre hesaplanır; harita koordinatında da duyarlıdır).
   - `IfcCompositeCurve` (SameSense).
   - `IfcTrimmedCurve`: IfcLine / IfcCircle / IfcEllipse temeli; kartezyen ya da parametre kırpması.
   - `IfcCircle`, `IfcEllipse`. Çember ve yaylar tam çember başına 24 parçayla çokgenleştirilir.

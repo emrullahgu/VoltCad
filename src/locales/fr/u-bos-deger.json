@@ -25,6 +25,8 @@
     "one": "{n} cote n'a pas pu être vérifiée : la norme ne définit aucun style de cote",
     "other": "{n} cotes n'ont pas pu être vérifiées : la norme ne définit aucun style de cote"
   },
+  "Pano ve hesap verileri DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "Les données de tableaux et de calcul ne sont pas écrites dans le fichier DXF / DWG ; elles sont conservées uniquement sur cet ordinateur et reviennent à la réouverture de ce fichier. Si vous devez déplacer ou partager le fichier, enregistrez le dessin en .vcad.",
+  "Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.": "Les données de tableaux saisies sans dessin ouvert ont été reprises dans le nouveau dessin. Enregistrez le dessin en .vcad pour les conserver.",
   "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "Le projet de tableaux n'a pas pu être conservé sur cet appareil (stockage plein). Enregistrez le dessin en .vcad pour ne pas le perdre.",
   "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "Le tableau « {name} » n'est pas dans le projet ; la section demandée pour lui n'a pas pu être écrite",
   "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "Le tableau ne contient que des circuits de réserve : aucun circuit n'a été vérifié",
@@ -38,5 +40,6 @@
   "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
     "one": "{n} objet sélectionné n'a pas pu être mesuré ; longueur mesurée {m} m, longueur enregistrée {L} m. La remplacer quand même ?",
     "other": "{n} objets sélectionnés n'ont pas pu être mesurés ; longueur mesurée {m} m, longueur enregistrée {L} m. La remplacer quand même ?"
-  }
+  },
+  "{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.": "{name} : le tableau du spectre est vide. Saisissez les valeurs Ih/I1 ; si la charge ne produit pas d’harmoniques, saisissez 0 pour h = 3."
 }

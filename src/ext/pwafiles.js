@@ -280,6 +280,7 @@ async function shareDrawing() {
   if (!host) return;
   if (DESKTOP) { host.toast(t('Masaüstü sürümünde dosyayı kaydedip işletim sisteminden paylaşın.')); return; }
   if (!caps?.canShareFiles) { host.toast(t('Bu tarayıcı dosya paylaşmayı desteklemiyor; "Kaydet" ile indirebilirsiniz.'), true); return; }
+  if (registry.saveBlocked?.()) return; // inceleme modu
   const doc = host.modelDoc;
   if (!doc?.items?.size) { host.toast(t('Paylaşılacak çizim yok'), true); return; }
   const { writeDxf2004 } = await import('../dxf2004.js');

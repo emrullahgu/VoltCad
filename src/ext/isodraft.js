@@ -1,5 +1,5 @@
 // r6 — İzometrik çizim: ISODRAFT, ISOPLANE (F5 / Ctrl+E) ve SNAPSTYL, SNAPISOPAIR, SNAPANG, SNAPBASE. Matematik: src/draftframe.js.
-// Değerler çizim sekmesine aittir (src/tabs/state.js); dosyaya yazılmaz.
+// Değerler çizim sekmesine aittir (src/tabs/state.js); dosyaya yazılmaz (builtin: ORTHOMODE / SNAPMODE gibi), değişince kayıt sorulmaz.
 import { registerCommand, registerAction, getHost } from '../ext-api.js';
 import { SYSVARS } from '../sysvars.js';
 import { nextIsoPair, isIso } from '../draftframe.js';
@@ -12,7 +12,7 @@ registerCommand(['ISOPLANE', 'IZODUZLEM'], 'isoplanecmd');
 registerAction('isoplanecmd', (ed) => isoplaneCmd(ed));
 
 const changed = (c) => { const ed = c.editor; ed.refreshCursor?.(); c.app?.onDraftingChange?.(); if (ed.r) { ed.r._full = true; ed.r.request?.(); } };
-const def = (name, spec, get, set) => SYSVARS.define(name, { scope: 'drawing', ...spec, get: (c) => (c.editor ? get(c.editor) : undefined), set: (v, c) => { if (c.editor) { set(c.editor, v); changed(c); } } });
+const def = (name, spec, get, set) => SYSVARS.define(name, { scope: 'drawing', builtin: true, ...spec, get: (c) => (c.editor ? get(c.editor) : undefined), set: (v, c) => { if (c.editor) { set(c.editor, v); changed(c); } } });
 def('SNAPSTYL', { type: 'int', values: [0, 1], default: 0, desc: t('Yakalama stili (0 dikdörtgen, 1 izometrik)') }, (ed) => (isIso(ed) ? 1 : 0), (ed, v) => { ed.snapStyl = v; if (v) ed.snapType = 0; });
 def('SNAPISOPAIR', { type: 'int', values: [0, 1, 2], default: 0, desc: t('Etkin izometrik düzlem (0 sol, 1 üst, 2 sağ)') }, (ed) => ed.isoPair | 0, (ed, v) => { ed.isoPair = v; });
 def('SNAPANG', { type: 'real', default: 0, desc: t('Izgara, yakalama, Ortho ve artı imlecinin UCS’ye göre dönüşü (derece)') }, (ed) => +(((ed.snapAng || 0) * 180) / Math.PI).toFixed(9), (ed, v) => { ed.snapAng = (((+v % 360) + 360) % 360) * (Math.PI / 180); });

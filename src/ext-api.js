@@ -42,8 +42,27 @@ export function extData(key, init = {}) {
   const p = host?.project?.();
   if (!p) return init;
   p.ext = p.ext || {};
-  if (!p.ext[key]) p.ext[key] = init;
+  if (!p.ext[key]) { p.ext[key] = init; noteDefault(init); }
   return p.ext[key];
+}
+// Kendiliğinden oluşan başlangıç verisi değişiklik sayılmaz (src/tabs/projects.js projectSig). Pencereler eksik alanları nesneyi oluşturdukları
+// işin içinde doldurur: o işin sonundaki içerik de başlangıçtır. Kullanıcının değerini o anda yazan yollar projeyi en geç 0,3 sn'de kaydeder; kayıt geldiyse
+// o içerik başlangıç sayılmaz (yanlışlıkla sormak, soru sormadan veri kaybetmekten iyidir).
+const EXT_START = new WeakMap(); // nesne → başlangıç içeriği (JSON)
+let projSaves = 0;
+export const projectSaved = () => { projSaves++; };
+export const isExtStart = (o) => !!o && typeof o === 'object' && EXT_START.has(o) && EXT_START.get(o) === JSON.stringify(o);
+/** Pencere açılırken kendiliğinden kaydediyorsa: fn'in doldurduğu, daha önce olmayan ya da hâlâ başlangıçtaki veri başlangıç sayılır. fn kullanıcı değeri yazmaz. */
+export function extOpen(keys, fn) {
+  const at = (k) => host?.project?.()?.ext?.[k], blank = keys.filter((k) => !at(k) || isExtStart(at(k))), r = fn();
+  for (const k of blank) if (at(k)) EXT_START.set(at(k), JSON.stringify(at(k)));
+  return r;
+}
+function noteDefault(o) {
+  if (!o || typeof o !== 'object') return;
+  const n = projSaves;
+  EXT_START.set(o, JSON.stringify(o));
+  queueMicrotask(() => { const s = JSON.stringify(o); setTimeout(() => { if (n === projSaves) EXT_START.set(o, s); }, 1000)?.unref?.(); });
 }
 
 // Ek kayıt türü (.vcad v2 / kalıcı UID):
@@ -266,6 +285,7 @@ registry.boqSections = registry.boqSections || [];
 export function registerBoqSection(fn) { registry.boqSections.push(fn); }
 //   registerHarmonicSource((doc) => [{key, label, I1?, Irms?, THDi, THDi3n?, TDD?, IN?, K?, lossFactor?, spectrum?}])
 //       harmonik (THDi) sonuçlarını sonraki modüllere (N kesiti, kayıplar, VFD yükü) açar; çıkış fonksiyonu döndürür
+//       {key, label, THDi: null, incomplete: true}: girdisi eksik satır — ilgili olabilecek denetim "uygun" sayılmamalı
 //   getHarmonics(doc?) → tüm kaynakların profilleri ({source} alanı eklenir; hatalı kaynak yok sayılır)
 //   getHarmonicThdi(key = 'bus', doc?) → ilk eşleşen profilin THDi'si [%] ya da null
 registry.harmonicSources = registry.harmonicSources || [];
@@ -277,7 +297,7 @@ export function registerHarmonicSource(fn, name = 'harmonics') {
 export function getHarmonics(doc = host?.doc) {
   const out = [];
   for (const { fn, name } of registry.harmonicSources) {
-    try { for (const p of fn(doc) || []) if (p && Number.isFinite(p.THDi)) out.push({ source: name, ...p }); } catch (err) { console.warn('Harmonik kaynağı', err); }
+    try { for (const p of fn(doc) || []) if (p && (Number.isFinite(p.THDi) || p.incomplete)) out.push({ source: name, ...p }); } catch (err) { console.warn('Harmonik kaynağı', err); }
   }
   return out;
 }

@@ -484,7 +484,7 @@ window.addEventListener('keydown', (e) => {
   if (ctrl && e.key.toLowerCase() === 'a') { e.preventDefault(); editor.selectAll(); return; }
   if (ctrl && e.key.toLowerCase() === 'f') { e.preventDefault(); editor.run('FIND'); return; }
   if (e.key === 'Escape') { escapeAll(); return; }
-  if (e.key === 'Delete' || e.key === 'Backspace') { if (editor.sel.size && !isSelecting(editor)) editor.run('erase'); e.preventDefault(); return; }
+  if (e.key === 'Delete' || e.key === 'Backspace') { if (editor.sel.size && !isSelecting(editor) && !document.querySelector('.topbar .menu.open')) editor.run('erase'); e.preventDefault(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && ownsActivation(document.activeElement)) return; // klavyeyle gelinen düğme
   if (e.key === 'Enter') { e.preventDefault(); editor.enter(); return; } // fareyle tıklanmış düğme (OSNAP, Geri al) ayrıca basılmasın
   if (e.key === ' ') { e.preventDefault(); if (!app.spaceDown) { app.spaceDown = true; spaceUsedForPan = false; $('#canvasWrap').classList.add('panning'); } return; }
@@ -578,6 +578,7 @@ async function loadBuffer(name, buffer, path = null) {
     busy(true, t('Çizim hazırlanıyor…'));
     await new Promise((r) => setTimeout(r, 16));
     await adoptWorkerGeometry(res, (m) => worker?.postMessage(m)); // d2/perfworker: işçide hazırlanan geometri (GEOMWORKER=0 ya da hata: ana iş parçacığı)
+    if (EXT.fileTabs?.startTyped()) newDrawing(); // çizimsiz girilen panolar kendi sekmesine
     await EXT.fileTabs?.enter({ name, path }); // buradan yüklemenin sonuna kadar bekleme yok: araya başka sekme giremez
     editor.cancel(true);
     editor.sel.clear();
@@ -709,12 +710,12 @@ $('#fileInput').addEventListener('change', async (e) => { const fs = [...e.targe
 $('#emptyOpen').onclick = $('#emptyOpen2').onclick = () => openDialog();
 $('#emptyNew').onclick = () => (EXT.templates ? editor.run('QNEW') : newDrawing()); // varsayılan şablon (src/ext/templates.js)
 
-/** tpl: şablon içeriği {db} | {native} (src/templates.js); yoksa boş metrik çizim. Çizim şablon dosyasına bağlanmaz. @returns {boolean} */
-function newDrawing(tpl = null) {
-  if (EXT.fileTabs && !EXT.fileTabs.enterNew()) return false; // Ü5.9: yeni sekme (boş başlangıç belgesi varsa o kullanılır)
+/** tpl: şablon içeriği {db} | {native} (src/templates.js); yoksa boş metrik çizim. Çizim şablon dosyasına bağlanmaz. keep: açık pano projesi yeni çizime geçer. @returns {boolean} */
+function newDrawing(tpl = null, keep = false) {
+  if (EXT.fileTabs && !EXT.fileTabs.enterNew(keep)) return false; // Ü5.9: yeni sekme (boş başlangıç belgesi varsa o kullanılır)
   const name = EXT.fileTabs?.newName() ?? t('Yeni çizim.dxf');
   try {
-  if (tpl?.native) { doc.loadNative(tpl.native, name); editor.setUcs(tpl.native.ucs || null); if (tpl.native.panels?.list?.length) setPanelProject(tpl.native.panels); else if (tpl.native.panel) setPanelProject({ list: [tpl.native.panel], cur: 0 }); }
+  if (tpl?.native) { doc.loadNative(tpl.native, name); editor.setUcs(tpl.native.ucs || null); if (EXT.fileTabs?.active?.carried) { /* çizimsiz girilen panolar tek kopyadır: şablonunkiler onları ezmez */ } else if (tpl.native.panels?.list?.length) setPanelProject(tpl.native.panels); else if (tpl.native.panel) setPanelProject({ list: [tpl.native.panel], cur: 0 }); }
   else doc.load(tpl?.db || { layers: [{ name: '0', colorIndex: 7 }], blocks: [], entities: [], header: { INSUNITS: 4 } }, name);
   } catch (err) { EXT.fileTabs?.openFailed(); throw err; } // yarım yüklenen şablon sekmesi açık kalmaz
   followUiLang(doc, tpl?.native);
@@ -931,6 +932,7 @@ async function openVcad(name, buffer, path = null) {
     const o = pack.obj;
     if (o?.format !== 'voltcad') throw new Error(t('VoltCAD proje dosyası değil'));
     const fromVer = pack.fromVer;
+    if (EXT.fileTabs?.startTyped()) newDrawing(); // çizimsiz girilen panolar kendi sekmesine
     await EXT.fileTabs?.enter({ name, path });
     editor.cancel(true); editor.sel.clear();
     doc.loadNative(o, name, { migrated: true });
@@ -1414,7 +1416,7 @@ initPanelUI({
   get project() { return panelProject; },
   get current() { return panelData; }, set current(v) { panelData = v; },
   save: () => savePanel(), setProject: (p) => setPanelProject(p), projectResult: (pn) => projectResult(pn), descendants: (n) => panelDescendants(n),
-  pickRoute: (i) => pickRoute(i), newDrawing: () => newDrawing(), confirm: (...a) => confirmDialog(...a), saveBlob: (...a) => saveBlob(...a), renderLayers: () => renderLayers(),
+  pickRoute: (i) => pickRoute(i), newDrawing: () => newDrawing(null, true), confirm: (...a) => confirmDialog(...a), saveBlob: (...a) => saveBlob(...a), renderLayers: () => renderLayers(),
 });
 // ---------- Elektrik tesisat: devre (linye) atama ----------
 const symPower = (() => { try { return JSON.parse(localStorage.getItem('voltcad.symPower')) || {}; } catch { return {}; } })();

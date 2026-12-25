@@ -1,4 +1,6 @@
 {
+  "kaynak / trafo verisi ya da geçerli pano Ze girilmedi": "전원 / 변압기 데이터 또는 유효한 분전반 Ze가 입력되지 않음",
+  "{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı": "{pano}: 단락 계산의 Zb = {a} Ω과 입력된 분전반 Ze = {b} Ω이 일치하지 않음 — 자동 차단에는 더 큰 값 {c} Ω을 사용함",
   "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "전원부터의 Σ%e 검증 불가: 간선 단면적 미입력",
   "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "전원부터의 Σ%e 검증 불가: 간선 길이 및 단면적 미입력",
   "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "전원부터의 Σ%e 검증 불가: 리액턴스 x′가 유효하지 않음",

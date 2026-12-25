@@ -168,6 +168,8 @@ async function readForRenderer(p) { return fileio.readFileFor((await sameOpenFil
 
 let asking = false; // Ü5.9: soru oluşturucuya bırakıldı ve henüz yanıt / durum gelmedi
 let quitting = false, closeAsQuit = false; // Ü2.5: "kaydet ve kapat" uygulamadan çıkışla başladıysa çıkış sürdürülür
+let discarding = null; // "Kaydetmeden çık" seçildi: oluşturucu o çizimin kurtarma kaydını siler; bu sürede kapanış yeniden sorulmaz (süre dolunca ya da çökmede sıfırlanır)
+function endDiscard() { for (const x of discarding || []) clearTimeout(x); discarding = null; }
 function closeWindow() { if (closeAsQuit) app.quit(); else if (hasWin()) win.close(); return true; }
 let rendererReady = false;
 let appReady = false;
@@ -274,12 +276,18 @@ function createWindow() {
   win.on('close', (e) => {
     savePlace();
     hang.probe();
-    if (!state.dirty) return;
+    if (!state.dirty || discarding) return;
     const quit = quitting; quitting = false;
     // Ü5.9: birden çok (ya da arka planda) kaydedilmemiş çizim: her biri için uygulama sorar. Oluşturucu yanıt vermezse ikinci denemede aşağıdaki pencere açılır
     if (state.ask && !asking) { asking = true; e.preventDefault(); closeAsQuit = quit; sendFileEvent({ kind: 'save-close', ask: true }); return; }
     const r = dialog.showMessageBoxSync(win, plat.closePrompt(PLATFORM));
-    if (r === 1) { quitting = quit; return; } // kaydetmeden
+    if (r === 1 && (state.ask || !rendererReady)) { quitting = quit; return; } // kaydetmeden; birden çok çizim yanıtsız kaldıysa kurtarma kayıtları durur
+    if (r === 1) { // yalnız ekrandaki çizim kaydedilmemiş: önce kurtarma kaydı silinir, 'savesafe' closeWindow kapatır; yanıt gelmezse 3 sn sonra yine kapanır
+      e.preventDefault(); closeAsQuit = quit;
+      discarding = [setTimeout(closeWindow, 3000), setTimeout(endDiscard, 10000)];
+      sendFileEvent({ kind: 'discard-close' });
+      return;
+    }
     e.preventDefault();
     // Ü2.5: önce kaydet — oluşturucu kaydı bitirince 'savesafe' ad alanından closeWindow çağırır (vazgeçerse pencere açık kalır)
     closeAsQuit = r === 0 && quit;
@@ -290,7 +298,7 @@ function createWindow() {
   const self = win;
   win.on('closed', () => {
     if (win !== self) return;
-    watcher.stop(); releaseAllLocks();
+    watcher.stop(); releaseAllLocks(); endDiscard();
     win = null; hang = null; restarting = false; rendererReady = false; asking = false; state = { dirty: false, ask: false, title: 'VoltCad 2026' };
   });
 }
@@ -298,7 +306,7 @@ function createWindow() {
 /** Arayüz süreci çöktü (bellek bitti, sürücü hatası): boş pencere yerine soru; yeniden açılınca kurtarma kayıtları sunulur */
 async function rendererGone(d) {
   if (!hasWin() || d?.reason === 'clean-exit') return;
-  hang?.wake();
+  hang?.wake(); endDiscard();
   console.error('[pencere] oluşturucu süreci sonlandı:', d && d.reason, d && d.exitCode);
   rendererReady = false; asking = false; state = { ...state, dirty: false, ask: false };
   watcher.stop(); releaseAllLocks();

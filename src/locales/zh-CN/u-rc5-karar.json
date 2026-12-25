@@ -1,4 +1,6 @@
 {
+  "kaynak / trafo verisi ya da geçerli pano Ze girilmedi": "未输入电源 / 变压器数据或有效的配电箱 Ze",
+  "{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı": "{pano}：短路计算得出的 Zb = {a} Ω 与输入的配电箱 Ze = {b} Ω 不一致 — 自动切断采用较大值 {c} Ω",
   "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "无法校验从电源起算的 Σ%e: 未输入馈线截面积",
   "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "无法校验从电源起算的 Σ%e: 未输入馈线长度和截面积",
   "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "无法校验从电源起算的 Σ%e: 电抗 x′ 无效",

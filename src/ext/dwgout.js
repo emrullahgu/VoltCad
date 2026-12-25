@@ -2,7 +2,7 @@
 // Akış: DXF 2004 (writeDxf2004, değişmeden) → işçi (src/dwgwriter.worker.js) → DWG + öz denetim raporu → kullanıcı onayıyla kayıt.
 // "Deneysel" uyarısı her seferinde gösterilir; varsayılan kayıt biçimi DXF 2004 kalır (Ctrl+S davranışı değişmez).
 // Saf mantık: src/dwg/*.js (tests/dwgwrite*.test.js). Ayrıntı: docs/features/dwgwrite.md
-import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, extData, getHost, holdTabs } from '../ext-api.js';
+import { registerCommand, registerAction, registerExportItem, registerSysvar, getSysvar, extData, getHost, holdTabs, registry } from '../ext-api.js';
 import { abortable } from '../ui/dialogs.js';
 import { writeDxf2004 } from '../dxf2004.js';
 import { checkText } from '../dwg/selfcheck.js';
@@ -56,7 +56,7 @@ function reportView(h, res) {
 }
 
 /** Kopya yazar; sürerken sekme değişmez (Ü5.9: ad ve içerik aynı çizimin) */
-export const runDwgOut = () => holdTabs(dwgOut(), { hard: true });
+export const runDwgOut = () => registry.saveBlocked?.() ? Promise.resolve() : holdTabs(dwgOut(), { hard: true });
 async function dwgOut() {
   const H = getHost(); if (!H) return;
   const { h } = H;

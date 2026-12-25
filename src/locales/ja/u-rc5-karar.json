@@ -1,4 +1,6 @@
 {
+  "kaynak / trafo verisi ya da geçerli pano Ze girilmedi": "電源／変圧器データまたは有効な分電盤Zeが未入力です",
+  "{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı": "{pano}: 短絡計算による Zb = {a} Ω と入力された分電盤 Ze = {b} Ω が一致しません — 自動遮断には大きい方の {c} Ω を使用しました",
   "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "電源からのΣ%eを検証できませんでした: 幹線の断面積が未入力です",
   "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "電源からのΣ%eを検証できませんでした: 幹線長と断面積が未入力です",
   "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "電源からのΣ%eを検証できませんでした: リアクタンス x′ が無効です",

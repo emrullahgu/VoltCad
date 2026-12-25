@@ -42,7 +42,12 @@
 
 ### DIN 43671 bara kontrolü
 - Tablo akımı Itab: tek bara, AC ≤ 60 Hz, 35 °C ortam, 65 °C bara sıcaklığı (Δθ = 30 K), dik (kenar üstü) yerleşim; çıplak ve boyalı sütunları.
-- Paralel bara katsayısı kn: 2 bara 1,7; 3 bara 2,35; 4 bara 2,9 (aralık = bara kalınlığı; çoklu bara sütunlarından türetilmiş **yaklaşık** oran). Yatık yerleşim kd = 0,85 (**kabul**).
+- Paralel bara katsayısı kn: 2 bara 1,7; 3 bara 2,35; 4 bara 2,9 (aralık = bara kalınlığı; **yaklaşık** oran, fiziksel üst sınırı aşamaz). Bu katsayı yalnız gösterilen Iizin ve sıcaklık tahmininde kullanılır; **yargı vermez**. Yatık yerleşim kd = 0,85 (**kabul**).
+- **Birden çok bara, üretici akımı girilmemiş — üç sonuçlu yargı** (pencere, rapor, pano denetimi `PANO.ISI` aynı sonucu gösterir):
+  - **Uygun:** I ≤ tek baranın akımı (Itab·kd·k2). Paketin dış yüzeyi tek baranınkinden küçük olamaz; deri/yakınlık etkisi ve akım paylaşımı kaybı eşit paylaşımın n katını aşmadıkça paket en az tek bara kadar akım taşır.
+  - **Uygun değil:** I > ideal ısı dengesi üst sınırı = Itab·k2·min(n; √(n·Qn/Q1)). Qn/Q1: dış zarftan taşınım + ışınım ve aralıklardan (kısa düşey kanal) taşınımın tek baranınkine oranı; akım paylaşımı kusursuz, ek AC kaybı yok sayılır. 3 × 100×5 boyalı, 35/65 °C: 2863 A.
+  - **Kontrol edilemedi:** arası. Üreticinin n baralı **toplam** akımı (35 °C ortam, 65 °C bara) "Tablo akımı elle" alanına girilince yargı o değerle verilir.
+  - DIN 43671'in çok baralı sütunları programda yoktur (lisanslı metinle doğrulanmadı).
 - Ortam / izin verilen sıcaklık düzeltmesi: **k2 = ((θmax − θa)/30)^(1/1,7)**; **Iizin = Itab·kn·kd·k2**.
 - Sıcaklık tahmini: **Δθ = 30·(I/(Itab·kn·kd))^1,7**, θbara = θa + Δθ. Üs 1,7, doğal taşınım (h ∝ Δθ^0,25), ışınım ve direncin sıcaklıkla artışının birleşik etkisinin basitleştirilmiş eşdeğeridir (standardın düzeltme eğrisine yakın sonuç verir, birebir değildir).
 - θa: baranın bulunduğu seviyedeki pano içi hava sıcaklığı (IEC TR 60890 sonucundan).

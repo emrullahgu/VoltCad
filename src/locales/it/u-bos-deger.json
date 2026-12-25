@@ -25,6 +25,8 @@
     "one": "{n} quota non verificabile: lo standard non definisce uno stile di quota",
     "other": "{n} quote non verificabili: lo standard non definisce uno stile di quota"
   },
+  "Pano ve hesap verileri DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "I dati dei quadri e dei calcoli non vengono scritti nel file DXF / DWG; restano solo su questo computer e ricompaiono riaprendo questo file. Se il file va spostato o condiviso, salvare il disegno come .vcad.",
+  "Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.": "I dati dei quadri inseriti senza alcun disegno aperto sono stati trasferiti nel nuovo disegno. Salvare il disegno come .vcad per conservarli.",
   "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "Impossibile conservare il progetto dei quadri su questo dispositivo (memoria piena). Salvare il disegno come .vcad per non perderlo.",
   "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "Il quadro \"{name}\" non è nel progetto; la sezione richiesta non è stata scritta",
   "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "Il quadro contiene solo circuiti di riserva: nessun circuito è stato verificato",
@@ -38,5 +40,6 @@
   "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
     "one": "{n} oggetto selezionato non è misurabile; lunghezza misurata {m} m, lunghezza salvata {L} m. Sostituirla comunque?",
     "other": "{n} oggetti selezionati non sono misurabili; lunghezza misurata {m} m, lunghezza salvata {L} m. Sostituirla comunque?"
-  }
+  },
+  "{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.": "{name}: la tabella dello spettro è vuota. Inserire i valori Ih/I1; se il carico non produce armoniche, inserire 0 per h = 3."
 }

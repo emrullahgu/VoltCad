@@ -7,7 +7,7 @@
 // Kalıcılık: tasarımlar pano projesinin eklenti verisinde (extData('pvstrings') → .vcad "panels" ve tarayıcı deposu);
 // tasarımın kullandığı modül / evirici kaydı hem tasarıma kopyalanır (çevrimdışı denetim) hem proje kataloğuna gömülür.
 import {
-  registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, registerFileImporter, extData, getHost,
+  registerCommand, registerAction, registerMenuItem, registerCalc, registerReportSection, registerFileImporter, extData, extOpen, getHost,
 } from '../ext-api.js';
 import { S as CAT, commitImport, syncProjectLayer } from './catalog.js';
 import { readPanOnd } from '../pv/import-panond.js';
@@ -153,6 +153,7 @@ const SEV_MARK = { ok: '✓', info: 'ℹ', unchecked: '?', warning: '⚠', error
 function view(onClose = null) {
   const H = getHost(), { h, fmt } = H;
   const wrap = h('div', { 'data-pv': 'root' });
+  extOpen([KEY, 'catalog'], currentDesign);
   const build = () => {
     const s = pvStore();
     const d = currentDesign();

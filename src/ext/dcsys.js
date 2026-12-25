@@ -7,7 +7,7 @@
 // Kalıcılık: proje eklenti verisi project.ext.dcsys (.vcad ve tarayıcı proje kaydı). Çizim nesnesi üretmez; DXF'e yazılmaz.
 // Elektrik hesap raporuna registerReportSection ile bölüm ekler (reports.js / elreport.js düzenlenmez).
 import {
-  registerCommand, registerAction, registerMenuItem, registerExportItem, registerReportSection, registerLispInstaller, extData, getHost,
+  registerCommand, registerAction, registerMenuItem, registerExportItem, registerReportSection, registerLispInstaller, extData, extOpen, getHost,
 } from '../ext-api.js';
 import { S as CAT, syncProjectLayer } from './catalog.js';
 import { normalizeState, defaultState, newSource, runShortCircuit, runBattery, applyCatalogRecord, parseDischargeTable, SOURCE_KINDS, IBF_BASIS } from '../dc/study.js';
@@ -182,8 +182,7 @@ const svgCurve = (h, T) => { const s = curveSvg(T); return s ? h('div', { style:
 
 export function openScDialog() {
   const H = getHost();
-  const st = dcState();
-  st.usedSc = true;
+  const st = extOpen([KEY], () => Object.assign(dcState(), { usedSc: true }));
   return H.openDlg((form, resolve, close) => {
     const body = H.h('div', { style: 'max-height:70vh;overflow:auto;padding-right:6px', 'data-dc': 'sc' });
     const render = () => {
@@ -281,8 +280,7 @@ function battResultNodes(K, R) {
 
 export function openBatteryDialog() {
   const H = getHost();
-  const st = dcState();
-  st.usedBatt = true;
+  const st = extOpen([KEY], () => Object.assign(dcState(), { usedBatt: true }));
   return H.openDlg((form, resolve, close) => {
     const body = H.h('div', { style: 'max-height:70vh;overflow:auto;padding-right:6px', 'data-dc': 'batt' });
     const render = () => {

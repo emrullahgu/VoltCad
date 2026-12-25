@@ -1,4 +1,6 @@
 {
+  "kaynak / trafo verisi ya da geçerli pano Ze girilmedi": "nie podano danych źródła / transformatora ani prawidłowego Ze rozdzielnicy",
+  "{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı": "{pano}: Zb = {a} Ω z obliczeń zwarciowych i wprowadzone Ze rozdzielnicy = {b} Ω są niezgodne — dla samoczynnego wyłączenia przyjęto większą wartość {c} Ω",
   "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "Nie sprawdzono Σ%e od źródła: nie podano przekroju linii zasilającej",
   "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "Nie sprawdzono Σ%e od źródła: nie podano długości i przekroju linii zasilającej",
   "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "Nie sprawdzono Σ%e od źródła: nieprawidłowa reaktancja x′",

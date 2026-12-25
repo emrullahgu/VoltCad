@@ -25,6 +25,8 @@
     "one": "{n} cota no se pudo verificar: la norma no define ningún estilo de cota",
     "other": "{n} cotas no se pudieron verificar: la norma no define ningún estilo de cota"
   },
+  "Pano ve hesap verileri DXF / DWG dosyasına yazılmaz; yalnız bu bilgisayarda saklanır ve bu dosyayı yeniden açınca gelir. Dosyayı taşıyacak ya da paylaşacaksanız çizimi .vcad olarak kaydedin.": "Los datos de cuadros y cálculos no se escriben en el archivo DXF / DWG; se guardan solo en este equipo y vuelven al abrir de nuevo este archivo. Si va a mover o compartir el archivo, guarde el dibujo como .vcad.",
+  "Çizim açılmadan girilmiş pano verileri yeni çizime aktarıldı. Saklamak için çizimi .vcad olarak kaydedin.": "Los datos de cuadros introducidos sin ningún dibujo abierto se han pasado al dibujo nuevo. Guarde el dibujo como .vcad para conservarlos.",
   "Pano projesi bu cihazda saklanamadı (depolama dolu). Kaybolmaması için çizimi .vcad olarak kaydedin.": "No se pudo guardar el proyecto de cuadros en este dispositivo (almacenamiento lleno). Guarde el dibujo como .vcad para no perderlo.",
   "\"{name}\" panosu projede yok; bu ad için istenen bölüm yazılamadı": "El cuadro «{name}» no está en el proyecto; no se pudo escribir la sección solicitada para él",
   "Panoda yalnız yedek devre var: devre denetimi yapılmadı": "El cuadro solo tiene circuitos de reserva: no se comprobó ningún circuito",
@@ -38,5 +40,6 @@
   "Seçimdeki {n} nesne ölçülemedi; bulunan boy {m} m, kayıtlı boy {L} m. Yine de değiştirilsin mi?": {
     "one": "No se pudo medir {n} objeto seleccionado; longitud medida {m} m, longitud guardada {L} m. ¿Reemplazarla de todos modos?",
     "other": "No se pudieron medir {n} objetos seleccionados; longitud medida {m} m, longitud guardada {L} m. ¿Reemplazarla de todos modos?"
-  }
+  },
+  "{name}: spektrum tablosu boş. Ih/I1 değerlerini girin; yük harmonik üretmiyorsa h = 3 için 0 yazın.": "{name}: la tabla del espectro está vacía. Introduzca los valores Ih/I1; si la carga no produce armónicos, introduzca 0 para h = 3."
 }

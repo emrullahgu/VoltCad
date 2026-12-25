@@ -138,7 +138,7 @@ function formView(st, { onChange, labelW = '45%' }) {
         const v = L.pct?.[hh];
         g.append(h('label', { style: 'display:flex;align-items:center;gap:2px;font-size:11px' }, h('span', { style: `width:16px;text-align:right;${hh % 2 ? '' : 'color:var(--muted)'}` }, String(hh)),
           h('input', { type: 'number', step: 'any', min: '0', 'data-h': String(hh), style: 'padding:2px 3px;font-size:11px', value: v === '' || v == null ? '' : String(v),
-            oninput: (e) => { L.pct = L.pct || {}; if (e.target.value === '' || +e.target.value === 0) delete L.pct[hh]; else L.pct[hh] = +e.target.value; setSumm(); onChange(); } })));
+            oninput: (e) => { L.pct = L.pct || {}; if (e.target.value === '') delete L.pct[hh]; else L.pct[hh] = +e.target.value; setSumm(); onChange(); } })));
       }
       setSumm();
       const det = h('details', { open: openSpec.has(i) || !cnt(), ontoggle: (e) => { if (e.target.open) openSpec.add(i); else openSpec.delete(i); } }, summ, g);

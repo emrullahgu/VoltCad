@@ -9,11 +9,13 @@ import { DEFAULT_STYLE_FONT } from './textltype.js';
 import { layerEdits, commitLayerEdits } from './laytools.js';
 import { planInsert, planBlock, attdefList, blockNameError } from './block/core.js';
 import { SYSVARS } from './sysvars.js';
+import { circum } from './cmdgeom.js';
 import { LISP_VARS } from './lispvars.js';
 import { findKey, newLayer } from './lispent.js';
 import { t } from './i18n.js';
 import { applyValues } from './props/chprop.js';
 import { parseTrans } from './props/common.js';
+import { pickCurrent } from './props/current.js';
 import { RESERVED, builtinLtypes, addLtypes, parseLin } from './ltypelib.js';
 import { tableTx } from './tabletx.js';
 import { SCRIPT_CMDS2, pick } from './cmdscript2.js';
@@ -50,13 +52,6 @@ const applyColor = (e, col) => { delete e._hex; if (col.rgb != null) { e.colorIn
 export function wc(name, pat) {
   const re = new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.') + '$', 'is');
   return re.test(name);
-}
-function circum(a, b, c) {
-  const d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
-  if (Math.abs(d) < 1e-12) return null;
-  const a2 = a[0] ** 2 + a[1] ** 2, b2 = b[0] ** 2 + b[1] ** 2, c2 = c[0] ** 2 + c[1] ** 2;
-  const ux = (a2 * (b[1] - c[1]) + b2 * (c[1] - a[1]) + c2 * (a[1] - b[1])) / d, uy = (a2 * (c[0] - b[0]) + b2 * (a[0] - c[0]) + c2 * (b[0] - a[0])) / d;
-  return [ux, uy, Math.hypot(a[0] - ux, a[1] - uy)];
 }
 /** Çizgi tipi yüklü mü (ByLayer / ByBlock / Continuous her zaman) → kayıtlı ad */
 function ltypeOf(doc, v) {
@@ -306,8 +301,8 @@ async function layer(eng) {
     if (await eng.scriptEnd()) break;
     const raw = await eng.str(t('LAYER seçeneği [Make/Set/New/ON/OFF/Color/Ltype/LWeight/Plot/Freeze/Thaw/LOck/Unlock]: '), { def: '' }), k0 = eng.opt(raw), k = k0 && (LAYER_OPTS.find(([ab, full]) => full.startsWith(k0) && k0.startsWith(ab))?.[1] || k0);
     if (k === '') break;
-    if (k === 'M' || k === 'MAKE') { const n = make(await eng.str(t('Katman: '), { def: ed.currentLayer })); if (D.layers.has(n)) ed.currentLayer = n; } // yaratma geri çevrildiyse (reaktör) geçerli katman değişmez
-    else if (k === 'S' || k === 'SET') { const v = await eng.str(t('Katman: '), { def: ed.currentLayer }), key = findKey(D.layers, v); if (!key) throw new LispError(t('katman yok: {name}', { name: v })); if (D.layers.get(key).frozen) throw new LispError(t('Donuk katman geçerli yapılamaz: {name}', { name: key })); if (key.includes('|')) throw new LispError(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: key })); ed.currentLayer = key; }
+    if (k === 'M' || k === 'MAKE') { const n = make(await eng.str(t('Katman: '), { def: ed.currentLayer })); if (D.layers.has(n)) pickCurrent(ed, 'currentLayer', n); } // yaratma geri çevrildiyse (reaktör) geçerli katman değişmez
+    else if (k === 'S' || k === 'SET') { const v = await eng.str(t('Katman: '), { def: ed.currentLayer }), key = findKey(D.layers, v); if (!key) throw new LispError(t('katman yok: {name}', { name: v })); if (D.layers.get(key).frozen) throw new LispError(t('Donuk katman geçerli yapılamaz: {name}', { name: key })); if (key.includes('|')) throw new LispError(t('Dış referans katmanı geçerli yapılamaz: {name}', { name: key })); pickCurrent(ed, 'currentLayer', key); }
     else if (k === 'N' || k === 'NEW') for (const v of await names()) make(v);
     else if (k === 'C' || k === 'COLOR') { const col = await askColor(eng); if (!(col.aci >= 1 && col.aci <= 255)) throw new LispError(t('geçersiz renk: {v}', { v: col.aci })); await patch(t('Katman rengi'), (L) => setLayerColor(L, col.rgb != null ? '#' + col.rgb.toString(16).padStart(6, '0') : ACI[col.aci], col.rgb != null ? undefined : col.aci)); }
     else if (k === 'L' || k === 'LT' || k === 'LTYPE') { const lt = ltypeOf(D, await eng.str(t('Çizgi tipi: '), { def: 'Continuous' })); await patch(t('Çizgi tipi'), (L) => { L.lt = lt; }); }
@@ -449,7 +444,7 @@ export const SCRIPT_CMDS = {
   MOVE: moveCopy, M: moveCopy, COPY: moveCopy, CO: moveCopy, CP: moveCopy, ROTATE: rotateScale, RO: rotateScale, SCALE: rotateScale, SC: rotateScale, MIRROR: mirror, MI: mirror,
   CHPROP: chprop, CHANGE: chprop, CH: chprop, LAYER: layer, LA: layer, INSERT: insert, I: insert, DDINSERT: insert, BLOCK: block, B: block, STYLE: style, ST: style, LINETYPE: linetype, LT: linetype, LTYPE: linetype, ZOOM: zoom, Z: zoom, SETVAR: setvar,
   SELECT: async (eng) => { await eng.selection(); },
-  COLOR: async (eng) => { eng.ed.currentColor = colorVal(await askColor(eng)); }, COLOUR: async (eng) => { eng.ed.currentColor = colorVal(await askColor(eng)); },
+  COLOR: async (eng) => { pickCurrent(eng.ed, 'currentColor', colorVal(await askColor(eng))); }, COLOUR: async (eng) => { pickCurrent(eng.ed, 'currentColor', colorVal(await askColor(eng))); },
   DELAY: async (eng) => { await eng.delay(await eng.val(t('Bekleme süresi (ms): '), { def: 0 })); },
   RSCRIPT: async (eng) => { await eng.restartScript(); }, RESUME: async (eng) => { await eng.resumeScript(); },
 };

@@ -364,7 +364,7 @@ export function simulateCase(ctx, node, kase, o = {}) {
   if (!n) { out.reason = t('düğüm modelde yok'); return out; }
   if (!T.energized.has(node)) { out.reason = t('düğüm bu işletme modunda enerjisiz'); return out; }
   if (kase === 'elle') { out.I = pos(o.I); if (!out.I) out.reason = t('elle akım girilmedi'); }
-  else { const fc = faultCurrent(ctx, node, kase); out.I = fc.I; out.reason = fc.reason || null; out.skip = !!fc.skip; out.cableMissing = fc.r?.missing || []; }
+  else { const fc = faultCurrent(ctx, node, kase); out.I = fc.I; out.reason = fc.reason || null; out.skip = !!fc.skip; out.cableMissing = [...(fc.r?.noSource ? [t('kaynak verisi yok')] : []), ...(fc.r?.missing || [])]; }
   const { switches } = pathSwitches(M, T, node);
   const I = out.I;
   // cihazlar
