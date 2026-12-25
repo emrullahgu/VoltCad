@@ -12,7 +12,7 @@ import { ltypeTextsFor } from './textltype.js';
 import { registry as EXT } from './ext-api.js';
 import { gradientPaint, pdfShading } from './hatchpat.js';
 import { plotHatchSegments } from './hatchplot.js';
-import { formatN } from './scalelist.js';
+import { formatN, fitScaleText } from './scalelist.js';
 import { t, tOut } from './i18n.js';
 import { baseFonts, baseFontParts, scanBase } from './plot/basefont.js';
 import { outputNote } from './drawlimit.js'; // Ü7 O-2
@@ -134,7 +134,7 @@ async function pageContent(doc, o) {
   let k; // kâğıt mm / çizim birimi (pencere içinde yeniden atanır)
   if (o.scaleN) k = unitMm / o.scaleN;
   else k = Math.min((ax1 - ax0) / w, (ay1 - ay0) / h) * (1 - Math.max(0, Math.min(0.5, o.fitPad ?? (o.layout ? 0 : 0.04)))); // varsayılan %4 kenar payı
-  const scaleText = o.scaleN ? formatN(o.scaleN) : `~1:${Math.round(unitMm / k)}`;
+  const scaleText = o.scaleN ? formatN(o.scaleN) : fitScaleText(unitMm / k);
   const off = Array.isArray(o.offset) ? [+o.offset[0] || 0, +o.offset[1] || 0] : [0, 0];
   const cxw = (x0 + x1) / 2, cyw = (y0 + y1) / 2;
   // center false: pencerenin sol-alt köşesi yazdırılabilir alanın köşesine (+ kaydırma) gelir (AutoCAD plot offset)

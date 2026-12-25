@@ -165,7 +165,7 @@ export async function runPlot(setup, ctx, H = getHost(), { copies = 1, toFile = 
     say(t('Yazdırılıyor…'));
     if (s.device === 'pdf' || (toFile && s.device !== 'svg')) {
       const { bytes, scaleText } = await plotPdf(P.doc, { ...P.opts, ocg: s.pdfLayers });
-      if (!(await savePlotFile(H, outputName(base, s, 'pdf'), new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }], file))) return cancelled();
+      if (!(await savePlotFile(H, outputName(base, s, 'pdf', ctx.layoutName), new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }], file))) return cancelled();
       say(t('PDF hazır: {paper} {scaleText}', { paper: paperById(s.paper, s.custom)?.label || s.paper, scaleText }));
       return true;
     }
@@ -173,7 +173,7 @@ export async function runPlot(setup, ctx, H = getHost(), { copies = 1, toFile = 
     const wmm = (pg.W * 25.4) / 72, hmm = (pg.H * 25.4) / 72;
     const svg = pageToSvg(pg, { widthMm: wmm, heightMm: hmm, onSkipped: imgSkipped });
     if (s.device === 'svg') {
-      if (!(await savePlotFile(H, outputName(base, s, 'svg'), new Blob([svg], { type: 'image/svg+xml' }), 'image/svg+xml', [{ name: 'SVG', extensions: ['svg'] }], file))) return cancelled();
+      if (!(await savePlotFile(H, outputName(base, s, 'svg', ctx.layoutName), new Blob([svg], { type: 'image/svg+xml' }), 'image/svg+xml', [{ name: 'SVG', extensions: ['svg'] }], file))) return cancelled();
       say(t('SVG hazır: {scaleText}', { scaleText: pg.scaleText }));
       return true;
     }
@@ -475,10 +475,12 @@ async function previewDlg(H, setup, ctx, wait) {
   if (wait) await tick(); // kapanan diyaloğun 'close' olayı yeni diyaloğu çözmesin
   const { h } = H;
   const [Wmm, Hmm] = orientedSize(paperById(s.paper, s.custom) || paperById('A3'), s.landscape);
+  const dlg = document.getElementById('dlg');
+  dlg?.classList.add('wide'); // dar pencerede sayfanın yalnız sol yanı görünüyor, Sığdır görünmeyen genişliğe göre hesaplıyordu
   const res = await H.openDlg((f, resolve, close) => {
     let z = 0; // 0 = sığdır
     const img = h('img', { src: url, alt: t('Yazdırma önizlemesi'), style: 'display:block;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.45);margin:auto' });
-    const pane = h('div', { style: 'width:min(86vw,1100px);height:min(72vh,800px);overflow:auto;background:#5a5f66;padding:16px;box-sizing:border-box' }, img);
+    const pane = h('div', { style: 'width:100%;height:min(72vh,800px);overflow:auto;background:#5a5f66;padding:16px;box-sizing:border-box' }, img);
     const zl = h('span', { class: 'muted' });
     const apply = () => {
       if (!z) { const k = Math.min((pane.clientWidth - 40) / Wmm, (pane.clientHeight - 40) / Hmm) || 1; img.style.width = `${Wmm * k}px`; img.style.height = `${Hmm * k}px`; zl.textContent = t('Sığdır'); }
@@ -490,7 +492,7 @@ async function previewDlg(H, setup, ctx, wait) {
       pane,
       h('div', { class: 'actions' }, b(t('Kapat'), () => { resolve('close'); close(); }, 'btn'), b(t('Yazdır'), () => { resolve('plot'); close(); }, 'btn primary')));
     setTimeout(apply, 0);
-  });
+  }).finally(() => dlg?.classList.remove('wide'));
   setTimeout(() => URL.revokeObjectURL(url), 30000);
   if (res === 'plot') await runPlot(s, c, H);
   return res;
@@ -558,7 +560,7 @@ registerTool('-plot', (ed) => {
   let devices = [{ id: 'pdf' }, { id: 'svg' }, { id: 'system' }];
   deviceList().then((l) => { devices = l; }).catch(() => {});
   const cctx = () => ({ layoutName: ctx.layoutName, layouts: ctx.layouts, devices, styleTables: styleTableNames(), pageSetups: namedPageSetups(doc), unitMm: ctx.unitMm,
-    defaultFile: (s) => outputName(s.title.drawing || baseName(H), s, s.device === 'svg' ? 'svg' : 'pdf') });
+    defaultFile: (s) => outputName(s.title.drawing || baseName(H), s, s.device === 'svg' ? 'svg' : 'pdf', ctx.layoutName) });
   const title = '-PLOT';
   const ask = (tool) => {
     i = nextStep(steps, state, i + 1);

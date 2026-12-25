@@ -1382,7 +1382,7 @@ function plotDialog() {
         const lay = st.area === 'layout' && renderer.layout;
         const { bytes, scaleText } = await plotPdf(lay ? renderer.layout.paperDoc : doc, { layout: lay ? { viewports: renderer.layout.viewports, modelDoc: doc } : null, margin: lay ? 0 : undefined, noFrame: !!lay, window: win, paper: st.paper, landscape: st.landscape, scaleN: st.scale === 'fit' ? null : st.scale, mono: st.mono, lineMm: st.lineMm, useLw: st.useLw,
           title: lay ? null : { project: st.project, drawing: st.drawing, author: st.author, date: new Date().toLocaleDateString(numLocale(getOutLang())) } });
-        const name = `${st.drawing || baseName()}_${st.paper}_${st.scale === 'fit' ? 'sigdir' : formatN(st.scale, '-')}.pdf`;
+        const name = `${st.drawing || baseName()}${lay ? `_${renderer.layout.name}` : ''}_${st.paper}_${st.scale === 'fit' ? 'sigdir' : formatN(st.scale, '-')}.pdf`;
         await saveBlob(name, new Blob([bytes], { type: 'application/pdf' }), 'application/pdf', [{ name: 'PDF', extensions: ['pdf'] }]);
         toast(t('PDF hazır: {paper} {scaleText}', { paper: st.paper, scaleText }));
       } catch (err) { console.error(err); toast(t('PDF oluşturulamadı: {msg}', { msg: err.message }), true); } finally { busy(false); }
