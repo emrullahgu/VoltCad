@@ -105,7 +105,10 @@ test('pencere katman geri alması katman nesnesi değişse de çalışır', () =
 test('açılamayan pafta tam yazımda boş işaretçi bırakmaz; bozuk sayı (1e999) sayfa ayarına yazılmaz', () => {
   const P = recsOf(FX.txt), lo = P.find((r) => typ(r) === 'LAYOUT' && r.some((p) => p[0] === 1 && p[1] === 'P1'));
   lo.find((p) => p[0] === 72)[1] = '1e999';
-  const doc = openDxf(textOf(P.flat()));
+  const mk = lo.find((p) => p[0] === 100 && p[1] === 'AcDbPlotSettings'), again = openDxf(textOf(P.flat())); // okunamayan sayı 0 yazılarak açılır: pafta yitmez
+  assert.deepEqual(again.layouts.map((l) => l.name), openDxf(FX.txt).layouts.map((l) => l.name)); assert.ok(!/1e999|Infinity|NaN/.test(full(again)));
+  mk[1] = '?'; // paftayı alt sınıf adı düşürür
+  const doc = openDxf(textOf(P.flat())); mk[1] = 'AcDbPlotSettings';
   assert.deepEqual(doc.layouts.map((l) => [l.name, l.entities.length]), [['Layout1', 2]], 'ön koşul: P1 paftası okunamadı; kâğıt nesneleri yitmez, varsayılan paftaya alınır (src/dxf/paperspace.js)');
   const t = full(doc); audit(t);
   lo.find((p) => p[0] === 72)[1] = '1'; lo.find((p) => p[0] === 148)[1] = '1e999';

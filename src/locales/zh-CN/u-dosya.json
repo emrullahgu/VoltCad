@@ -1,0 +1,5 @@
+{
+  "DWG sürümü tanınmıyor: çizim daha yeni bir programla kaydedilmiş ya da dosyanın başı bozulmuş olabilir. Çizimi AutoCAD 2018 ya da daha eski bir biçimde kaydettirip yeniden açın.": "无法识别 DWG 版本：图形可能由更新的程序保存，或者文件开头已损坏。请让对方将图形保存为 AutoCAD 2018 或更早的格式，然后重新打开。",
+  "Dosyada okunabilen çizim verisi bulunamadı (dosya bozuk ya da DWG / DXF değil). Varsa .bak yedeğini KURTAR komutuyla açın.": "文件中未找到可读取的图形数据（文件已损坏，或不是 DWG / DXF 文件）。如果有 .bak 备份，请使用 RECOVER 命令打开。",
+  "Kurtarılacak çizimin yolu (pencere için ~):": "要修复的图形路径（输入 ~ 打开对话框）:"
+}

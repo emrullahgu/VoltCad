@@ -9,7 +9,8 @@ import { writeDxf2004 } from '../src/dxf2004.js';
 import { writeDxf } from '../src/dxfwriter.js';
 import { encodeVcad } from '../src/vcadfile.js';
 import { createSaver } from '../src/savedrawing.js';
-import { defaultName, typedPath, normSaveFormat, acName, dxfVersion, dwgPrefix, r12Report, lossLines } from '../src/savefmt.js';
+import { FORMATS, defaultName, typedPath, normSaveFormat, acName, dxfVersion, dwgPrefix, r12Report, lossLines } from '../src/savefmt.js';
+import { matchKeyword, keywordConflicts } from '../src/prompt.js';
 import { CommandEngine } from '../src/cmdengine.js';
 import { fileURLToPath } from 'node:url';
 import { LibreDwg, Dwg_File_Type, Dwg_Object_Type } from '@mlightcad/libredwg-web';
@@ -234,7 +235,7 @@ test('FILEDIA = 0: SAVEAS komut satırından biçim ve yol; var olan dosyada sor
   const A = withEditor({ fileName: 'a.vcad', filePath: 'C:/is/a.vcad', disk: { 'C:/is/var.dxf': 'ESKI' } });
   A.draw();
   A.ed.run('SAVEAS');
-  assert.match(A.prompts.at(-1), /Dosya biçimini girin.*\[2018\/2013\/2010\/2007\/2004\/R12\/Vcad\/2000\]/);
+  assert.match(A.prompts.at(-1), /Dosya biçimini girin.*\[2018\/2013\/2010\/2007\/2004\/R12\/Vcad\/DWG2000\]/);
   await A.type('2004'); assert.match(A.prompts.at(-1), /<a\.dxf>/);
   await A.type('var.dwg'); // uzantı biçime çevrilir
   assert.match(A.prompts.at(-1), /var\.dxf zaten var/);
@@ -385,4 +386,11 @@ test('r6: hasarlı belge işareti yükleme kancasıyla konur, sağlam dosyada ve
   assert.match(A.dialogs.at(-1), /dosya hasarlı.*1 kayıt okunamadı/s); assert.equal(r.found > 0, true);
   assert.equal(A.doc.dirty, true); assert.equal(A.dialogs.length, 1, 'ayrı "eksik okundu" penceresi açılmaz');
   assert.equal(await run({ name: 'a.bak', data: new TextEncoder().encode('<html>'), path: null }), null); assert.match(A.last(), /tanınan bir çizim değil/);
+});
+
+test('-SAVEAS seçenekleri: DXF yıllarının yanında DWG R2000 adıyla ayrılır; "2000", "DWG" ve "R2000" yine onu seçer', () => {
+  const kws = FORMATS.map((f) => f.kw);
+  assert.equal(kws.find((k) => k.id === 'dwg2000').key, 'DWG2000'); assert.deepEqual(keywordConflicts(kws), []);
+  for (const s of ['2000', 'DWG', 'dwg2000', 'R2000', '_DWG2000']) assert.equal(matchKeyword(s, kws)?.id, 'dwg2000', s);
+  for (const [s, id] of [['2018', 'dxf2018'], ['DXF', 'dxf2004'], ['DXF2010', 'dxf2010'], ['R12', 'dxfr12'], ['V', 'vcad'], ['Özgün', 'dwgsrc']]) assert.equal(matchKeyword(s, kws)?.id, id, s);
 });

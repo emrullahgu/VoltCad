@@ -3,11 +3,17 @@
 // (src/dxfpass.js) ham olarak zaten saklandığından LibreDWG'ye verilen kopyadan çıkarılır; kaynak metin olduğu gibi kalır.
 // Saf modül, işçide çalışır; bayt düzeyindedir (kod sayfası önemsiz).
 
-/** LibreDWG'nin okuyup geçebildiği ham türler; bunların dışındaki ham türler kopyadan çıkarılır */
+/** LibreDWG'nin okuyup geçebildiği ham türler; bunların dışındaki ham türler kopyadan çıkarılır.
+ * ACAD_PROXY_ENTITY ve LIGHT de çıkarılır: R2010+ grup kodlu (161), R2018 (71 / 97) proxy ve ışık LibreDWG'de OBJECTS bölümünü okunmaz yapıyor, bütün
+ * paftalar yitip içerikleri model uzayına düşüyordu; varlık ham gövdesinden kurulur.
+ * SECTIONOBJECT: dönüştürücü adını SECTION yapıyor, kayıtta "0 SECTION" dosyanın bölüm yapısını bozuyordu. */
 const READABLE = new Set(['3DSOLID', 'REGION', 'BODY', 'SURFACE', 'EXTRUDEDSURFACE', 'LOFTEDSURFACE', 'REVOLVEDSURFACE', 'SWEPTSURFACE', 'PLANESURFACE', 'NURBSURFACE',
-  'ACAD_PROXY_ENTITY', 'MESH', 'HELIX', 'LIGHT', 'OLE2FRAME', 'TOLERANCE', 'SHAPE', 'SECTIONOBJECT', 'PDFUNDERLAY', 'DGNUNDERLAY', 'DWFUNDERLAY', 'RTEXT', 'ARCALIGNEDTEXT', 'MPOLYGON']);
-/** DWG R2000'e (çatal LibreDWG) gerçekten yazılan ham türler; ötekiler DWG'de yoktur ve yazımdan önce çıkarılır (yazıcıyı da durduruyordu) */
-export const DWG_RAW = new Set(['LIGHT', '3DSOLID', 'REGION', 'BODY', 'SURFACE', 'EXTRUDEDSURFACE', 'LOFTEDSURFACE', 'REVOLVEDSURFACE', 'SWEPTSURFACE', 'PLANESURFACE', 'NURBSURFACE',
+  'MESH', 'HELIX', 'OLE2FRAME', 'TOLERANCE', 'SHAPE', 'PDFUNDERLAY', 'DGNUNDERLAY', 'DWFUNDERLAY', 'RTEXT', 'ARCALIGNEDTEXT', 'MPOLYGON']);
+/**
+ * DWG R2000'e (çatal LibreDWG) gerçekten yazılan ham türler; ötekiler DWG'de yoktur ve yazımdan önce çıkarılır (yazıcıyı da durduruyordu).
+ * LIGHT (R2007 sınıfı) yazılmaz: ardındaki varlık bağı okunamıyor, ışıktan sonra eklenen nesne olunca çizim onlarca kez yineleniyordu.
+ */
+export const DWG_RAW = new Set(['3DSOLID', 'REGION', 'BODY', 'SURFACE', 'EXTRUDEDSURFACE', 'LOFTEDSURFACE', 'REVOLVEDSURFACE', 'SWEPTSURFACE', 'PLANESURFACE', 'NURBSURFACE',
   'ACAD_PROXY_ENTITY', 'OLE2FRAME', 'TOLERANCE', 'SHAPE']);
 const EMB = /^\s*Embedded Object\s*$/i;
 const SUB = new Set(['VERTEX', 'SEQEND', 'ATTRIB']);

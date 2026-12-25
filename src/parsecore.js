@@ -46,7 +46,7 @@ import { stripTypes, missingPlain } from './dxf/stripunknown.js'; // dosya uyumu
 import { pickHeader } from './dxf/headerkeep.js'; // dosya uyumu
 import { fixOldPolylines } from './dxf/r12poly.js'; // dosya uyumu
 import { applyExtra, dwgExtra } from './dxf/entextra.js'; // dosya uyumu: dönüştürücünün vermediği varlık alanları
-import { dxfForLibredwg } from './dxf/utf8in.js';
+import { dxfForLibredwg, dropBom } from './dxf/utf8in.js';
 import { fillTables } from './dxf/tablefill.js';
 import { shortenLines, restoreLines } from './dxf/longlines.js';
 import { repairDwg } from './dwg/repair.js'; // r6: bozuk kayıtlar LibreDWG'ye verilmeden ayıklanır
@@ -155,10 +155,11 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   if (not) throw new Error(not);
   const isDxf = drawingKind(raw0, name) === 'dxf', wrongExt = isDxf !== /\.dxf$/i.test(name);
   if (isDxf) buffer = fixLoneCr(buffer); // tek CR (eski Mac) satır sonları → LF; \r\n ve \n aynen
+  if (isDxf) buffer = dropBom(buffer);
   // r6 bozuk-dosya: sağlam dosyada baytlar aynen; bozuksa onarılmış KOPYA okunur ve db.damage ile bildirilir (docs/features/bozuk-dosya.md)
-  const origSize = buffer.byteLength, damage = (isDxf ? repairDxf : repairDwg)(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
+  const origSize = buffer.byteLength, bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), damage = (isDxf ? repairDxf : repairDwg)(bytes);
   if (damage.status === 'encrypted') throw new Error(N_('Çizim parolayla korunuyor. Parolayı AutoCAD içinde kaldırıp yeniden kaydedin, sonra açın.'));
-  if (damage.status === 'repaired' || damage.binary || (isDxf && damage.bytes.byteLength !== origSize)) { const u = damage.bytes; buffer = u.byteOffset || u.byteLength !== u.buffer.byteLength ? u.slice().buffer : u.buffer; }
+  if (damage.status === 'repaired' || damage.binary || (isDxf && damage.bytes !== bytes)) { const u = damage.bytes; buffer = u.byteOffset || u.byteLength !== u.buffer.byteLength ? u.slice().buffer : u.buffer; }
   const userInts = isDxf ? dxfUserInts(buffer) : null; // d2x/actrec: $USERI1…5 (LibreDWG DXF okuyucusu aktarmıyor)
   let text = null;
   const tinfo = {};
@@ -218,7 +219,8 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   // Yarım inmiş DWG'de LibreDWG hata vermeden boş belge döndürür. Her DWG'de en az '0' katmanı vardır: hiç katman ve nesne yoksa dosya okunamamıştır.
   if (!isDxf && !db.tables?.LAYER?.entries?.length && !db.entities?.length) throw new Error(N_('Dosya okunamadı (desteklenmeyen sürüm veya bozuk dosya).'));
   const cut = rawT ? missingPlain(db, rawT.plain) : 0; if (cut) console.warn('DXF: okunamayan nesne', cut); // okuma yarıda kaldı: ham türlerin hepsi çıkarılarak bir kez daha denenir
-  if (cut && !retry && rawT.raw.length > rawT.unk.length) return parseDrawing(lib, consts, name, given, { viewer, retry: true });
+  const noLay = rawT && (db.objects?.LAYOUT?.length || 0) < rawT.lay; // OBJECTS yarıda kaldı: paftalar yiter, içerikleri model uzayına düşerdi
+  if ((cut || noLay) && !retry && rawT.raw.length > rawT.unk.length) return parseDrawing(lib, consts, name, given, { viewer, retry: true });
   // Ü2.10b: SAB'si varlık kaydında olmayan ACIS varlığı (R2013+): veri deposu bölümünden
   if (nat) { // dosya uyumu: DWG'nin DXF'e geçmeyen OBJECTS kayıtları kayıp raporunda sayılır
     nat.lostObj = dwgLostObjects(nat.objTypes, { kept: new Set(Object.keys(x2?.objs || {})), own: !!uidTableFromLibredwg(db.objects) });
@@ -328,7 +330,10 @@ export function parseDrawing(lib, consts, name, buffer, { viewer = false, retry 
   if (damaged) (out.warnings ||= []).push({ code: 'badArray', n: damaged });
   if (isDxf && (damage.truncated || dxfTruncated(buffer))) (out.warnings ||= []).push({ code: 'truncated' }); // yarım dosya: src/ext/openguard.js
   if (isDxf && (lost > 0 || damage.odd)) Object.assign(damage, { status: 'repaired', dropped: damage.dropped + Math.max(0, lost), part: !(damage.dropped + Math.max(0, lost)) }); // yapı sağlam görünüyor ama okuyucu kayıt atladı / atlamış olabilir
+  if (tinfo.bad) (out.warnings ||= []).push({ code: 'badChars' });
   const rep = damageReport(damage, readError, isDxf);
+  // Hiçbir şey okunamadıysa boş çizim açılmaz: kullanıcı çizimin gerçekten boş olduğunu sanabilirdi (sağlam çizimde en az "0" katmanı vardır)
+  if (rep && !out.layers?.length && ![out, ...out.blocks, ...out.layouts].some((x) => x.entities?.length)) throw new Error(N_('Dosyada okunabilen çizim verisi bulunamadı (dosya bozuk ya da DWG / DXF değil). Varsa .bak yedeğini KURTAR komutuyla açın.'));
   if (rep) out.damage = rep; // src/ext/openguard.js: bildirim + özgün dosyanın üzerine kaydetme koruması
   return out;
 }

@@ -43,7 +43,7 @@ Masaüstünde aynı dosyaya yazmadan önce diskteki içerik denetlenir: dosya a�
 | NEW, QNEW | `YENİ`, `HIZLIYENİ` | NEW şablon sorar, QNEW varsayılan şablonu sormadan kullanır: [sablonlar](sablonlar.md) |
 | SAVETEMPLATE | `ŞABLONKAYDET` | Çizimi şablon olarak kaydeder |
 | QUIT, EXIT | `ÇIKIŞ` | Pencereyi kapatır (kaydedilmemiş her çizim için sorar) |
-| -SAVEAS, -OPEN | `-FARKLIKAYDET`, `-DOSYAAÇ` | Komut satırı biçimi; `FILEDIA` = 0 iken SAVEAS ve OPEN bunları çalıştırır. `~` pencereyi açar |
+| -SAVEAS, -OPEN | `-FARKLIKAYDET`, `-DOSYAAÇ` | Komut satırı biçimi; `FILEDIA` = 0 iken SAVEAS ve OPEN bunları çalıştırır. `~` pencereyi açar. DWG R2000 seçeneği `DWG2000` adıyla listelenir (`2000` ve `DWG` de geçerlidir); DXF 2000 yazılmaz |
 | RECENTFILES | `SONDOSYALAR` | Son dosyalar; listeden çıkarma ve temizleme |
 
 LISP / betik: `(command "SAVEAS" "2004" "C:/is/pano.dxf")`. Biçim `2018`, `2013`, `2010`, `2007`, `2004`, `R12` ya da `VCAD`; yazma izni sorulur. Betikten QSAVE bilgi pencerelerini atlar, ama açılan DXF'in sürümü ya da içeriği değişecekse yine sorar.

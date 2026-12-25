@@ -103,3 +103,15 @@ test('UTF-8 projede tek bozuk bayt öteki Türkçe harfleri bozmaz ve bildirilir
   const ansi = Uint8Array.from(JSON.stringify({ format: 'voltcad', version: 2, layers: [{ name: 'x\xDEx' }], entities: [] }), (c) => c.charCodeAt(0));
   assert.equal(readProject(ansi).obj.layers[0].name, 'xŞx');
 });
+
+test('listede tek bozuk kayıt projeyi açılamaz yapmaz: atlanır, sayılır, kimlikler kaymaz', () => {
+  const o = JSON.parse(json);
+  o.entities[3] = null; o.entities[7] = { layer: '0' }; o.layers.push({ color: '#fff' }); o.blocks = [{ name: 'B', entities: [null, { type: 'LINE' }] }, null]; o.layouts = [{ entities: [], viewports: [null] }];
+  o.groups = [{ name: 'G', ids: [o.idMap[10]] }];
+  const r = readProject(strToU8(JSON.stringify(o)));
+  assert.equal(r.obj.entities.length, 48); assert.equal(r.damage.broken, 7); assert.equal(r.damage.mapping, undefined);
+  assert.match(damageMessages(r.damage).join(' '), /7 kayıt okunamadı/);
+  const d = new CadDocument(); d.loadNative(r.obj, 'k.vcad', { migrated: true });
+  assert.equal(d.items.size, 48); assert.equal(d.items.get([...d.groups.values()][0].ids[0]).e.vertices[0].x, 10);
+  assert.throws(() => readProject(strToU8(JSON.stringify({ ...o, entities: {} }))), /Proje yapısı bozuk/);
+});

@@ -31,13 +31,13 @@ export function attachSource(doc, src) {
 
 registerLoadHook((db, doc) => {
   const src = db?.srcDxf || null;
-  doc._srcDxf = null; doc._srcSnap = null; doc._srcReject = src?.reject || null;
+  doc._srcDxf = null; doc._srcSnap = null; doc._srcReject = src?.reject || null; doc._tplDxf = null; // _tplDxf: DXF şablonunun metni (src/main.js newDrawing)
   if (!src?.text) return;
   // durum görüntüsü tüm yükleme kancalarından (ör. ham varlık kurma, katı yeniden kurma) ve yeniden dizinlemeden sonra: 'load' olayı
   const off = doc.on((kind) => { if (kind !== 'load') return; off(); try { attachSource(doc, src); } catch (err) { console.warn('DXF kaynak belgesi', err); doc._srcDxf = null; doc._srcSnap = null; } });
 });
 // .vcad açılışı: önceki DXF'in kaynağı kalmasın (kaynak metin .vcad'e yazılmaz)
-registerNativeHook({ key: 'dxfpatch', save: () => undefined, load: (doc) => { doc._srcDxf = null; doc._srcSnap = null; doc._srcReject = null; } });
+registerNativeHook({ key: 'dxfpatch', save: () => undefined, load: (doc) => { doc._srcDxf = null; doc._srcSnap = null; doc._srcReject = null; doc._tplDxf = null; } });
 
 const REASONS = () => ({
   parse: t('kaynak dosya yeniden okunamadı'), version: t('kaynak sürüm R2000 öncesi'), layouts: t('paftalar eklendi, silindi ya da yeniden adlandırıldı'),

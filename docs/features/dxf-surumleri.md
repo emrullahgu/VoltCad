@@ -31,5 +31,5 @@ Her sürüm LibreDWG ile yeniden okunur; ayrıca okuyucudan bağımsız bir dene
 - Yeni sürümlere özgü nesneler (ör. çok sütunlu MTEXT'in yeni alanları) üretilmez; içerik 2004 kapsamındadır.
 - Sürüm değiştiren kayıt dosyayı baştan yazar; [dxfpass](dxfpass.md) sınırları geçerlidir. Kaynakta olup yazılamayan kayıtlar (adlı görünüm, UCS, boş pafta, tablo stili, ilişkili ölçü verisi…) kayıttan önce türü ve sayısıyla bildirilir. Bu yolda başka programdan gelen MLEADER, LEADER + MTEXT; tablo (ACAD_TABLE) ise görünümü aynı kalan blok olur.
 - LibreDWG, yazıda düz metin olarak geçen `\U+00C7` gibi dizileri de karaktere çevirir (okuma sınırı).
-- Proje paketi ve paylaşma `SAVEFORMAT`'a bakmaz: yeni çizim DXF 2004, DXF'ten açılan çizim kendi sürümüyle yazılır. WBLOCK `SAVEFORMAT` sürümünü kullanır.
+- Proje paketi ve paylaşma `SAVEFORMAT`'a bakmaz: yeni çizim DXF 2004, DXF'ten açılan çizim kendi sürümüyle yazılır. WBLOCK `SAVEFORMAT` sürümünü kullanır; DXF'ten açılan çizimde "Tüm çizim" kaynağın sürümüyle yazılır. Yazılan sürümü WBLOCK iletisi ve proje paketinin dosya başlığı söyler.
 - İkili DXF yazılmaz.

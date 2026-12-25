@@ -94,4 +94,4 @@ Resim, proxy, dinamik blok, sıra tablosu, pencere katmanı, sayfa düzeni ve a�
 - VoltCAD'de sıfırdan ek açıklamalı yapılan nesneye AutoCAD bağlam verisi yazılmaz. Kayıt düzeni gerçek dosyayla doğrulanamadı ve hatalı kayıt AutoCAD'in dosyayı açmasını engelleyebilir. VoltCAD verisi XDATA'da kalır.
 - VoltCAD'de değiştirilen CANNOSCALE DXF'in `CANNOSCALE` değişkenine yazılır; DWG çıktısına yazılmaz.
 - DWG'nin uzantı sözlükleri okunmaz: DWG'den DXF'e geçişte bağlam verisi taşınmaz.
-- Işık (LIGHT) DWG'den okunmaz, ACAD_TABLE DWG'den bloğa dönüşür.
+- Işık (LIGHT) DWG'den okunur ve DXF'e yazılır; R2000 DWG'ye yazılmaz (kayıp raporunda sayılır), ACAD_TABLE DWG'den bloğa dönüşür.

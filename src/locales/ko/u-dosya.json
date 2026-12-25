@@ -1,0 +1,5 @@
+{
+  "DWG sürümü tanınmıyor: çizim daha yeni bir programla kaydedilmiş ya da dosyanın başı bozulmuş olabilir. Çizimi AutoCAD 2018 ya da daha eski bir biçimde kaydettirip yeniden açın.": "DWG 버전을 인식할 수 없습니다. 더 최신 프로그램에서 저장된 도면이거나 파일의 시작 부분이 손상되었을 수 있습니다. 도면을 AutoCAD 2018 이하 형식으로 저장하도록 요청한 후 다시 여십시오.",
+  "Dosyada okunabilen çizim verisi bulunamadı (dosya bozuk ya da DWG / DXF değil). Varsa .bak yedeğini KURTAR komutuyla açın.": "파일에서 읽을 수 있는 도면 데이터를 찾지 못했습니다(파일이 손상되었거나 DWG / DXF 파일이 아님). .bak 백업이 있으면 RECOVER 명령으로 여십시오.",
+  "Kurtarılacak çizimin yolu (pencere için ~):": "복구할 도면의 경로(대화상자는 ~):"
+}

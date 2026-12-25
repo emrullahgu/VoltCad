@@ -172,6 +172,8 @@ Ayrıca aynı DXF'in LibreDWG DXF okuması ile DWG okuması varlık varlık (geo
   `62` yazılır), gradyan tarama (desen/dolgu olarak kalır), MATERIAL / MLEADERSTYLE / MLINESTYLE nesneleri, VIEW/UCS
   tablo kayıtları, ilişkisellik, dinamik bloklar, ACAD_TABLE ve native MLEADER (DWGOUT, DXF 2004'ü `mleaderNative: false` ile üretir: MLEADER,
   `MLEADERDXF` değerinden bağımsız olarak LEADER + MTEXT olur; tablo zaten patlatılır), ACIS katıları (VSOLID çokyüzlü ağ olarak gider).
+- Işık (LIGHT) R2000 DWG'ye yazılmaz ve kayıp raporunda sayılır: LibreDWG ışığı boş (adsız, konumsuz) yazıyor, ardındaki nesneleri de
+  okunmaz kılıyordu.
 - JS yazıcıda ölçüler düzenlenebilir DIMENSION olarak değil, `*D` blok eklemesi olarak yazılır (çatal LibreDWG yolunda
   DIMENSION olarak kalır; yay uzunluğu ölçüsü blok eklemesi olur).
 - Çatal yolda öz denetim aynı okuyucuya (libredwg-web) dayanır; okuyucunun göremediği kayıplar bu denetimde görünmez.

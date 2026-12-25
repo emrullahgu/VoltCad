@@ -186,5 +186,5 @@ test('DWG R2000: karşılığı olmayan ham tür yazımdan çıkarılır, kalan 
   assert.match(notes, /AEC_WALL ×1/);
   const lost = saveReport(d, { dwg: true }).lost;
   assert.equal(lost.AEC_WALL, 1);
-  assert.equal(lost.LIGHT, undefined);
+  assert.equal(lost.LIGHT, 1); // R2000'e boş ışık (adı, konumu, şiddeti yok) yazılıyordu: artık yazılmaz ve raporda sayılır
 });

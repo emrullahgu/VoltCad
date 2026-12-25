@@ -12,6 +12,13 @@ function readSeq(u, i) {
   return (n === 3 && cp < 0x800) || (n === 4 && (cp < 0x10000 || cp > 0x10ffff)) || (cp >= 0xd800 && cp < 0xe000) ? null : { cp, n };
 }
 
+/** İçerik UTF-8 mi: ASCII dışı baytların çoğu geçerli dizi. Tek tük bozuk bayt (ortasından kesilmiş harf) bütün yazıları yanlış çözdürmesin */
+export function isUtf8(u) {
+  let good = 0, bad = 0;
+  for (let i = 0; i < u.length; i++) { if (u[i] < 0x80) continue; const s = readSeq(u, i); if (s) { good++; i += s.n - 1; } else bad++; }
+  return good > bad;
+}
+
 /** UTF-8 baytları → \U+XXXX kaçışlı baytlar. ASCII dışı karakter yoksa aynı dizi döner */
 export function utf8ToEscapes(u) {
   let extra = 0, any = false;
@@ -32,6 +39,19 @@ export function utf8ToEscapes(u) {
   }
   return o;
 }
+
+/**
+ * Başındaki UTF-8 imzası (BOM; Not Defteri'nde kaydedilmiş dosya) atılmış DXF. İmza içeriğin UTF-8 olduğunu söyler: R2007 öncesinde metin $DWGCODEPAGE ile
+ * çözüleceğinden \U+XXXX yazılır. LibreDWG imzalı ilk satırı tanımayıp hiçbir nesneyi okumuyordu. İmza yoksa aynı tampon.
+ */
+export function dropBom(buffer) {
+  const u = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  if (u[0] !== 0xef || u[1] !== 0xbb || u[2] !== 0xbf) return buffer;
+  const b = u.subarray(3), o = dxfVersionOf(b) >= 'AC1021' ? b : utf8ToEscapes(b);
+  return o.slice();
+}
+const headText = (u, n) => { let s = ''; for (let i = 0; i < n && i < u.length; i++) s += String.fromCharCode(u[i]); return s; };
+const dxfVersionOf = (u) => /\$ACADVER\s*\r?\n\s*1\s*\r?\n\s*(AC\d{4})/.exec(headText(u, 8192))?.[1] || '';
 
 /** DXF tamponu LibreDWG için: sürüm AC1021 ve sonrasıysa (UTF-8) kaçışlı kopya, değilse aynı tampon */
 export function dxfForLibredwg(buffer) {

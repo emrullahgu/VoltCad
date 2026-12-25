@@ -3,7 +3,7 @@
 //   dwgExtra(lib, ptr)     aynı ek alanlar LibreDWG belleğinden (DWG; dwg_free'den ÖNCE)
 //   applyExtra(db, map)    ek alanları varlıklara işler ve dönüştürücünün bilinen yanlışlarını düzeltir
 // Ek alanlar: th kalınlık (39) · el kot (SOLID, 2B POLYLINE, HATCH) · dv ATTDEF öntanımlı değeri (1) · sf SPLINE bayrakları (70)
-//   mh MTEXT tanımlı yükseklik (46) · ma çok satırlı öznitelik (2 ATTRIB, 4 ATTDEF) · mc sütun türü (1 sabit, 2 dinamik) · bg dolgu rengi (63 / 421) · bh tarama yollarının sınır nesnesi tutamaçları (330) · ca çoklu kılavuzda 42 yok · v köşe kayıtları [{h, xd?, xdict?}] · se SEQEND kaydı · ps kâğıt uzayında · mv R12 pencere görünümü
+//   mh MTEXT tanımlı yükseklik (46) · ma çok satırlı öznitelik (2 ATTRIB, 4 ATTDEF) · mc sütun türü (1 sabit, 2 dinamik) · bg dolgu rengi (63 / 421) · oc yazının kendi rengi [62, 420] · bh tarama yollarının sınır nesnesi tutamaçları (330) · ca çoklu kılavuzda 42 yok · v köşe kayıtları [{h, xd?, xdict?}] · se SEQEND kaydı · ps kâğıt uzayında · mv R12 pencere görünümü
 import { normHandle } from '../dxfident.js';
 import { inPaper, mviewOf } from './paperspace.js';
 
@@ -60,6 +60,9 @@ export function scanExtra(t, r, paper = false) {
   else if (t === 'MTEXT') { // 101: R2018+ gömülü nesne (sütunlar; kendi 46'sı sütun yüksekliğidir)
     const k = r.findIndex((p) => p[0] === 101), h = num(first(k < 0 ? r : r.slice(0, k), 46)), c = mtextFill(r), mc = k < 0 ? 0 : num(first(r.slice(k), 71));
     if (mc) put('mc', mc);
+    // dolgu rengi 420 ile yazılmışsa dönüştürücü onu yazının kendi rengi sanar: varlığın kendi 62 / 420'si ayrıca alınır
+    const m = r.findIndex((p) => p[0] === 100 && String(p[1]).trim() === 'AcDbMText'), own = m > 0 ? r.slice(0, m) : null;
+    if (own && first(r.slice(m), 420) != null) { const q = parseInt(first(own, 420), 10), i = parseInt(first(own, 62), 10); put('oc', [Number.isFinite(i) ? i : 256, Number.isFinite(q) ? q & 0xffffff : null]); }
     if (h) put('mh', h); if (c != null) put('bg', c); }
   else if (t === 'MULTILEADER' || t === 'MLEADER') { const i = r.findIndex((p) => p[0] === 301 && String(p[1]).trim() === '}'); if (i > 0 && !(num(first(r.slice(i), 42)) > 0)) put('ca', 1); }
   return any ? x : null;
@@ -154,12 +157,13 @@ export function applyExtra(db, map, seq = null) {
     if (!isObj(e) || done.has(e)) return;
     done.add(e);
     if (Array.isArray(e.attribs)) e.attribs.forEach(one);
+    const x = bySeq?.get(e) || map?.[normHandle(e.handle)] || {};
+    if (e.type === 'MTEXT' && x.oc) { e.colorIndex = x.oc[0]; if (x.oc[1] == null) delete e.color; else e.color = x.oc[1]; }
     // dönüştürücü color'ı yalnız gerçek renkte (420) verir; yanındaki 62 (en yakın ACI, 0 ya da hiç yok = 256) geçersizdir
     if (e.color != null && e.color >= 0) e.colorIndex = 257;
     // HATCH kenarları (yön, elips oranı): normalize.js normalizeHatchEdges — iki yerde çevrilirse oran iki kez çarpılır
     // çoklu kılavuzun ok boyu genel ölçekten (45) önceki değerdir; yazı ve kırılma boyları ölçekli gelir: 1:50 kılavuzda ok 50 kat küçük kalıyordu
     // (nesnede ok boyu (42) yoksa gelen değer bağlam verisinin ölçekli 140'ıdır: x.ca)
-    const x = bySeq?.get(e) || map?.[normHandle(e.handle)] || {};
     if (x.ps) e.isInPaperSpace = true; // src/dxf/paperspace.js
     if (x.mv && !(e.viewHeight > 0)) Object.assign(e, x.mv);
     if ((e.type === 'MULTILEADER' || e.type === 'MLEADER') && !x.ca && e.contentScale > 0 && e.contentScale !== 1 && e.arrowheadSize > 0) e.arrowheadSize *= e.contentScale;

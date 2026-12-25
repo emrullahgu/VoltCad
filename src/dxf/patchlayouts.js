@@ -40,6 +40,12 @@ export function patchLayouts(doc, c) {
   const names = snap.layNames || [], src = sourceNames(doc, names), ls = doc.layouts || [];
   const was = new Set(names);
   for (const L of ls) { const n = up(L.name); if (!src.has(L) && n !== 'MODEL' && !was.has(n) && sLay.get(n)?.br) src.set(L, n); } // belgede gösterilmeyen boş kaynak paftasının adı: o pafta dolar
+  // bütün paftalar silinip yenileri kondu (şablondan pafta alma): etkin (*Paper_Space) paftanın yerine geçecek kaynak paftası kalmadıysa ilk
+  // yeni pafta onun kaydını alır (adı, içeriği, sayfa ayarı yenilenir); yoksa dosya baştan yazılırdı
+  if (ls.length && !src.has(ls[0]) && !src.size) {
+    const shown = names.filter((n) => brName.get(sLay.get(n)?.br) === '*PAPER_SPACE');
+    if (shown.length && ![...sLay].some(([n, l]) => n !== 'MODEL' && !was.has(n) && l.br && sBlkByBr.has(l.br))) src.set(ls[0], shown[0]);
+  }
   const same = ls.length === names.length && ls.every((L, i) => src.get(L) === names[i] && up(L.name) === names[i]);
   if (same) return null;
   const res = { ren: new Map(), added: new Set(), moved: new Set(), names: new Map() };
