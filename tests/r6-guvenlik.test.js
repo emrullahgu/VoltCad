@@ -232,3 +232,14 @@ test('XLSX içe aktarma: koruma önekli hücre birden çok sütunlu eşleme anah
   assert.equal(d.matched, 2);
   assert.deepEqual(d.edits.map((e) => [e.key, e.value]), [[2, 'z']]);
 });
+
+// ---------------------------------------------------------------- üçüncü bağımsız inceleme (r6)
+test('Değişim dosyaları: ad ile ayraç arasında boşluk olan ağ işlevi de etkisizleşir, cihaz açıklaması değişmez', async () => {
+  const { csvSafeData } = await import('../src/csvsafe.js');
+  for (const s of ['=WEBSERVICE (A1)', '=HYPERLINK (A1;B1)', '=_xlfn.WEBSERVICE (A1)', '=1+(webservice  (A1))', '=IMPORTXML (A1;B1)', '=WEBHİZMETİ (A1)', '=KÖPRÜ (A1)', '=SERVIZIO.WEB (A1)']) {
+    assert.equal(csvSafeData(s), "'" + s, s);
+    assert.equal(csvUnguard(csvSafeData(s)), s);
+  }
+  for (const s of ['-B1 RTD (Pt100)', '-M1 Pompa (S7)', '+Besleme (A1)', 'KÖPRÜ (A1)', '-T1 Doğrultma köprüsü (B6)']) assert.equal(csvSafeData(s), s, s);
+  const t0 = Date.now(); csvSafeData('=WEBSERVICE' + ' '.repeat(3e5)); csvSafeData('=' + 'WEBSERVICE '.repeat(3e4)); assert.ok(Date.now() - t0 < 2000);
+});

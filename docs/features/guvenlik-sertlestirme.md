@@ -124,7 +124,9 @@ etiket listeleri için XLSX çıktısını kullanın (metin hücresi yazar). Vol
 `-` / `+` ile başlayıp `ad (` içeren açıklama (ör. `-M1 Pompa (yedek)`) da kural kapsamındadır: `'` dosyada görünür.
 **Değişim dosyaları.** ATTOUT metni ve SCADA etiket CSV'si AutoCAD'e / SCADA'ya verilir; o programlar `'` önekini silmez, çizime yazar.
 Bu ikisinde dar kural (`csvSafeData`) geçerlidir: `=A1-M1 Pompa (yedek)` aynen yazılır; `AD(…` (parantez ada bitişik), `AD ("…"`,
-DDE ve dış başvuru yine korunur. Bilinen sınır: bu iki dosyada `=AD (B1)` (boşluklu, tırnaksız) korunmaz.
+DDE ve dış başvuru yine korunur. Dışarı istek yapan işlevler (`WEBSERVICE`, `HYPERLINK`, `IMAGE`, `IMPORT…` ve bilinen yerel
+adları, ör. `WEBHİZMETİ`, `KÖPRÜ`) araya boşluk konsa da korunur. Bilinen sınır: bu iki dosyada listede olmayan bir işlevin
+`=AD (B1)` (boşluklu, tırnaksız) biçimi korunmaz.
 
 Doğrulanmadı: Electron ayarları (yazım denetimi, WebRTC, CSP başlığı) yalnız sahte nesnelerle ve kaynak denetimiyle
 sınandı; paketli uygulamada ağ trafiği ölçülmedi. Koruma öneki Excel ve LibreOffice'te elle denenmedi.
