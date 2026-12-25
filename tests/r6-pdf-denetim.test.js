@@ -47,7 +47,7 @@ test('başka çizimden gelen altlığın tutamacı / adı bu çizimin tanımıyl
 });
 
 test('ayırma: başka tanımlar ve ham taşınan altlığın tanımı dosyada kalır', () => {
-  const tilt = [[10, 0], [20, 0], [30, 0], [41, 1], [42, 1], [43, 1], [50, 0], [210, 0], [220, 0], [230, -1], [280, 2], [281, 100], [282, 0]];
+  const tilt = [[10, 0], [20, 0], [30, 0], [41, 1], [42, 1], [43, 1], [50, 0], [210, 0], [220, 1], [230, 0], [280, 2], [281, 100], [282, 0]];
   const d = X.open(underlayDxf({ body: tilt, body2: tilt }));
   d._raster = { vars: null, unused: [], removed: ['FFF'] }; // başka bir resim ayrılmış
   for (const patch of [true, false]) assert.deepEqual(paths(writeDxf2004(d, { patch })), [P0, P0]);

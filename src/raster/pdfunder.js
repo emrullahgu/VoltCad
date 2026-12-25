@@ -98,7 +98,8 @@ export function underlayFromRaw(raw, defs, xd = []) {
   }
   const d = defs.find((q) => q.h0 === def);
   if (!d || ![v[10], v[20]].every(Number.isFinite) || Object.values(v).some((n) => !Number.isFinite(n)) || clip.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))) return null;
-  if ((v[230] != null && Math.abs(v[230] - 1) > 1e-9) || Math.abs(v[210] || 0) > 1e-9 || Math.abs(v[220] || 0) > 1e-9) return null;
+  const mir = v[230] != null && Math.abs(v[230] + 1) <= 1e-9 ? -1 : 1; // normal 0,0,-1: aynalanmış altlık; nesne koordinatında x ters
+  if ((mir > 0 && v[230] != null && Math.abs(v[230] - 1) > 1e-9) || Math.abs(v[210] || 0) > 1e-9 || Math.abs(v[220] || 0) > 1e-9) return null;
   const sx = v[41] ?? 1, sy = v[42] ?? 1, a = (v[50] || 0) / R2D, fl = v[280] ?? 2;
   if (!sx || !sy) return null;
   // sayfa boyu henüz bilinmiyor: kırpma kutusu ya da A4 (PDF okununca fitPage düzeltir)
@@ -106,8 +107,8 @@ export function underlayFromRaw(raw, defs, xd = []) {
   const lay = [];
   for (let i = 0, on = false; i < xd.length; i++) { if (xd[i][0] === 1001) on = up(xd[i][1]) === APP; else if (on && xd[i][0] === 1000) lay.push(decU(xd[i][1])); }
   const g = {
-    position: { x: v[10], y: v[20], z: v[30] || 0 },
-    uPixel: { x: (sx / PT_IN) * Math.cos(a), y: (sx / PT_IN) * Math.sin(a), z: 0 }, vPixel: { x: (-sy / PT_IN) * Math.sin(a), y: (sy / PT_IN) * Math.cos(a), z: 0 }, imageSize: { x: W, y: H },
+    position: { x: mir * v[10], y: v[20], z: mir * (v[30] || 0) || 0 },
+    uPixel: { x: (mir * sx / PT_IN) * Math.cos(a), y: (sx / PT_IN) * Math.sin(a), z: 0 }, vPixel: { x: (mir * -sy / PT_IN) * Math.sin(a), y: (sy / PT_IN) * Math.cos(a), z: 0 }, imageSize: { x: W, y: H },
     flags: (fl & 2 ? IMG_SHOW | IMG_SHOW_ROTATED : 0) | (fl & 1 ? IMG_CLIP : 0), clipping: fl & 1 && clip.length > 1 ? 1 : 0, clipMode: fl & 16 ? 1 : 0, contrast: v[281] ?? 100, fade: v[282] ?? 0,
     clippingBoundaryType: clip.length > 2 ? 2 : 1, countBoundaryPoints: clip.length || 2,
     clippingBoundaryPath: clip.length > 1 ? clip.map((p) => ({ x: p.x * PT_IN - 0.5, y: H - p.y * PT_IN - 0.5 })) : fullPath(W, H),
@@ -141,10 +142,11 @@ export function adoptPdfUnderlays(doc, ents) {
 
 /** AcDbUnderlayReference gövdesi (340 hariç): [[kod, sayı | metin]] */
 export function underlayGroups(e) {
-  const o = imgOrigin(e), u = imgU(e), v = imgV(e), a = Math.atan2(u.y, u.x), sx = Math.hypot(u.x, u.y) * PT_IN, det = u.x * v.y - u.y * v.x;
-  const sy = Math.hypot(v.x, v.y) * PT_IN * (det < 0 ? -1 : 1), U = e._und || {}, ring = hasClip(e) ? clipPixels(e) : null, H = e.imageSize.y;
+  // aynalanmış altlık normal 0,0,-1 ile yazılır (ölçekler artı kalır): nesne koordinatında x ve z ters
+  const o = imgOrigin(e), u = imgU(e), v = imgV(e), mir = u.x * v.y - u.y * v.x < 0 ? -1 : 1, a = Math.atan2(u.y, mir * u.x), sx = Math.hypot(u.x, u.y) * PT_IN;
+  const sy = Math.hypot(v.x, v.y) * PT_IN, U = e._und || {}, ring = hasClip(e) ? clipPixels(e) : null, H = e.imageSize.y;
   const fl = (ring && clipOn(e) ? 1 : 0) | (e.flags == null || e.flags & IMG_SHOW ? 2 : 0) | (U.mono ? 4 : 0) | (U.bg ? 8 : 0) | (ring && e.clipMode ? 16 : 0) | (U.hi || 0);
-  const out = [[10, o.x], [20, o.y], [30, o.z || 0], [41, sx], [42, sy], [43, U.sz3 ?? sx], [50, ((a * R2D) % 360 + 360) % 360], [210, 0], [220, 0], [230, 1],
+  const out = [[10, mir * o.x], [20, o.y], [30, mir * (o.z || 0) || 0], [41, sx], [42, sy], [43, U.sz3 ?? sx], [50, ((a * R2D) % 360 + 360) % 360], [210, 0], [220, 0], [230, mir],
     [280, String(fl)], [281, String(Math.round(e.contrast ?? 100))], [282, String(Math.round(e.fade ?? 0))]];
   if (ring) {
     let pts = ring.map(([x, y]) => [(x + 0.5) / PT_IN, (H - y - 0.5) / PT_IN]);

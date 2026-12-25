@@ -158,9 +158,11 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
       const done = (rec) => { if (!rec.pdf) return; const n = left.get(rec.path) - 1; left.set(rec.path, n); if (!n) reads.delete(rec.path); };
       const one = async (rec) => {
         const c = imageCandidates(rec.path, { host, dirs: [...xrefDirs(blocks, rec.path), ...sup] });
+        if (rec.found && !c.paths.includes(rec.found)) c.paths.unshift(rec.found); // yüklenirken farklı kaydedildi: yol yeni klasöre göre, dosya bulunduğu yerde
         let res = null, got = null;
         try { got = await readFor(rec, { paths: c.paths, host, name: rec.path }); } catch (err) { got = { why: 'bad' }; console.warn('Resim okunamadı', err?.message || err); }
         if (got?.bytes) {
+          if (got.path) for (const q of todo) if (q.path === rec.path) q.found = got.path; // sayfa çizilirken de bilinsin (relinkPaths)
           const b = got.bytes instanceof Uint8Array ? got.bytes : new Uint8Array(got.bytes);
           if (b.length > MAX_FILE || total + (seen.has(rec.path) ? 0 : b.length) > MAX_TOTAL) res = { st: 'big' };
           else {
@@ -190,7 +192,7 @@ export function createImageLoader({ io, docOf, hostOf, dirs = () => [], onSettle
       const st = rasterState(blocks);
       dropPdfs((k) => k.startsWith(`${docId(blocks)}|`)); // değişmiş PDF yeniden okunsun
       const known = new Set();
-      for (const r of st.files.values()) if (!paths || paths.includes(r.path)) { r.st = 'want'; known.add(r.path); }
+      for (const r of st.files.values()) if (!paths || paths.includes(r.path)) { r.st = 'want'; r.found = null; known.add(r.path); }
       for (const p of paths || []) if (!known.has(p) && !/\.pdf$/i.test(p)) st.files.set(p, { path: p, st: 'want' });
       return kick(blocks);
     },

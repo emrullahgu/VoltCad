@@ -8,7 +8,7 @@
 // Saf içe aktarma motoru: src/pdfimport2.js (testler: tests/pdfimport2.test.js). Değişken değerleri tarayıcıda saklanır.
 import { registerCommand, registerAction, registerSysvar, getSysvar, setSysvar, registerFileImporter, getHost } from '../ext-api.js';
 import { loadPdfjs } from '../pdfimport.js';
-import { openPdf, closePdf, inspectPdf, importPdfDoc, applyPdfImport, filterToOptions, optionsToFilter, DEFAULT_FILTER, FILTER_MAX, LAYER_MODES } from '../pdfimport2.js';
+import { openPdf, closePdf, inspectPdf, importPdfDoc, applyPdfImport, parsePageRange, filterToOptions, optionsToFilter, DEFAULT_FILTER, FILTER_MAX, LAYER_MODES } from '../pdfimport2.js';
 import { t, tn, parseNum } from '../i18n.js';
 
 const PREF = 'voltcad.pdfimport';
@@ -73,6 +73,7 @@ function optionsDialog(H, name, info, pre = null) {
       ? h('fieldset', { style: 'max-height:140px;overflow:auto' }, h('legend', {}, t('Alınacak PDF katmanları')), ...ocgBoxes.map((x) => x[1]))
       : null;
     const ok = () => {
+      if (!parsePageRange(pages.value, info.pages, true).length) { H.toast(t('Bu aralıkta sayfa yok: {pages}', { pages: pages.value }), true); return; }
       const opts = {
         pages: pages.value.trim() || '1', scale: num(sc.value, 1) > 0 ? num(sc.value, 1) : 1,
         origin: { x: num(ox.value, 0), y: num(oy.value, 0) }, rotation: num(rot.value, 0),
@@ -115,7 +116,7 @@ export async function runPdfImport(name, buffer, ctx = {}, pre = null) {
     ctx.ensureDrawing?.();
     const doc = H.modelDoc || H.doc;
     ctx.busy?.(true, t('PDF çözümleniyor…'));
-    const r = await importPdfDoc(pdf, { ...opts, clipBox: pre?.clipBox, ocgShow: pre?.layHide?.filter((n) => n[0] === '+').map((n) => n.slice(1)), units: doc.units, ltscale: doc.ltscale }, lib);
+    const r = await importPdfDoc(pdf, { ...opts, clipBox: pre?.clipBox, ocgShow: pre?.layHide?.filter((n) => n[0] === '+').map((n) => n.slice(1)), units: pre?.units ?? doc.units, ltscale: doc.ltscale }, lib);
     if (!r.entities.length) { H.toast(t('PDF sayfasında vektörel çizim bulunamadı (taranmış PDF olabilir)'), true); return; }
     applyPdfImport(doc, r);
     (pre?.target || doc).addEntities(t('PDF içe aktar: {name}', { name }), r.entities);

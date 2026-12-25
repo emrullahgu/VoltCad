@@ -75,5 +75,12 @@
   "{n} çizgi çıkarıldı (eşik {th})": { "one": "{n} line traced (threshold {th})", "other": "{n} lines traced (threshold {th})" },
   "PDF altlığındaki çizgilere nesne yakalama: 0 kapalı, 1 açık": "Object snap to geometry in PDF underlays: 0 off, 1 on",
   "PDFOSNAP 0 ya da 1 olmalı": "PDFOSNAP must be 0 or 1",
-  "Bu aralıkta sayfa yok: {pages}": "No pages in this range: {pages}"
+  "Bu aralıkta sayfa yok: {pages}": "No pages in this range: {pages}",
+  "{n} PDF altlığı kırpıldı": {"one": "{n} PDF underlay clipped", "other": "{n} PDF underlays clipped"},
+  "Kırpılacak resmin ya da PDF altlığının çerçevesine tıklayın:": "Click the frame of the image or PDF underlay to clip:",
+  "Dosya başvurulu resim ya da PDF altlığı bulunamadı (gömülü altlık kırpılmaz)": "No file-referenced image or PDF underlay found (an embedded underlay cannot be clipped)",
+  "{n} resim / PDF altlığı gösterilemiyor ({names}) — Dış referanslar paletinden (XREF) dosyayı gösterin{net}": {"one": "{n} image / PDF underlay cannot be shown ({names}) — locate the file in the External References palette (XREF){net}", "other": "{n} images / PDF underlays cannot be shown ({names}) — locate the files in the External References palette (XREF){net}"},
+  "PDF yolu: {name}": "PDF path: {name}",
+  "PDF yolu — {name}": "PDF path — {name}",
+  "PDF altlığını ayır": "Detach PDF underlay"
 }

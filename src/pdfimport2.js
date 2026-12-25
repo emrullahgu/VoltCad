@@ -67,23 +67,23 @@ export function optionsToFilter(o) {
 }
 
 /** "1-3, 5, 8-" / "*" / "tümü" biçimli sayfa aralığı → artan, tekrarsız sayfa numaraları (1..n) */
-export function parsePageRange(s, n) {
+export function parsePageRange(s, n, strict = false) { // strict: aralıkta sayfa yoksa [] (yoksa 1. sayfa)
   if (Array.isArray(s)) return [...new Set(s.map((v) => v | 0).filter((v) => v >= 1 && v <= n))].sort((a, b) => a - b);
   if (typeof s === 'number') return [Math.min(Math.max(1, s | 0), n)];
   const str = String(s ?? '').trim().toLowerCase();
   if (!str) return [1];
   if (str === '*' || str === 'all' || str === 'tümü' || str === 'tumu' || str === 'hepsi') return Array.from({ length: n }, (_, i) => i + 1);
   const out = new Set();
-  for (const part of str.split(/[,;\s]+/).filter(Boolean)) {
+  for (const part of str.replace(/\s*[-–—]\s*/g, '-').split(/[,;\s]+/).filter(Boolean)) {
     const m = part.match(/^(\d*)\s*-\s*(\d*)$/);
-    if (m) {
+    if (m && part !== '-') {
       let a = m[1] ? +m[1] : 1, b = m[2] ? +m[2] : n;
       if (a > b) [a, b] = [b, a];
       for (let i = Math.max(1, a); i <= Math.min(n, b); i++) out.add(i);
     } else if (/^\d+$/.test(part)) { const v = +part; if (v >= 1 && v <= n) out.add(v); }
   }
   const arr = [...out].sort((a, b) => a - b);
-  return arr.length ? arr : [1];
+  return arr.length || strict ? arr : [1];
 }
 
 /** AutoCAD katman adında yasak karakterler: < > / \ " : ; ? * | = ` ve virgül */

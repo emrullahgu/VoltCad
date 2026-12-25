@@ -31,6 +31,8 @@ const num = (s, d) => { const v = parseNum(String(s ?? '').trim()); return Numbe
 const fmt = (v) => +(+v).toPrecision(6);
 /** 1:N ölçekli PDF için çizim birimi / PDF inçi */
 export const unitsPerInch = (units, N = 1) => (0.0254 * N) / unitToMeter(units);
+/** Etkin alanın birimi: paftada kâğıt birimi mm'dir (model metre olsa da) */
+const spaceUnits = () => (H()?.editor?.doc?.isPaper ? 4 : model()?.units);
 
 // ---------------------------------------------------------------- PDFFRAME
 
@@ -83,7 +85,7 @@ export async function attachPdf(f = null) {
   const doc = model();
   if (!f || !doc) return;
   if (!f.bytes) { msg(f.why === 'big' ? t('PDF çok büyük (en çok 64 MB): {name}', { name: f.name }) : t('PDF okunamadı: {name}', { name: f.name }), true); return; }
-  const { h: el } = h, units = doc.units;
+  const { h: el } = h, units = spaceUnits();
   let pdf = null, r = null;
   try {
     pdf = await openUnderlayPdf(f.bytes);
@@ -92,7 +94,7 @@ export async function attachPdf(f = null) {
     msg(err?.name === 'PasswordException' ? t('PDF parola korumalı; altlık olarak eklenemez: {name}', { name: f.name }) : t('PDF okunamadı: {name}', { name: f.name }), true);
   } finally { if (pdf) await closePdf(pdf); }
   if (!r || doc !== model()) return;
-  const { pages } = await readPages(f.bytes, (n) => parsePageRange(r.pages, n));
+  const { pages } = await readPages(f.bytes, (n) => parsePageRange(r.pages, n, true));
   if (!pages.length) { msg(t('Bu aralıkta sayfa yok: {pages}', { pages: r.pages }), true); return; }
   pending = { path: storedPath(f, r.type), scale: unitsPerInch(units, r.N), rotation: (r.rotation * Math.PI) / 180, pages, mono: r.mono, bg: r.bg, fade: r.fade };
   h.editor.run('pdfplace');
@@ -126,6 +128,7 @@ function attachDialog(h, el, f, pdf, units) {
         el('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         el('button', { class: 'btn primary', type: 'button', autofocus: true, onclick: () => {
           const v = { pages: pages.value, N: num(N.value, 0), rotation: num(rot.value, 0), type: pt.value, mono: mono.checked, bg: bg.checked, fade: Math.min(80, Math.max(0, Math.round(num(fade.value, 0)))) };
+          if (!parsePageRange(v.pages, pdf.numPages, true).length) { msg(t('Bu aralıkta sayfa yok: {pages}', { pages: v.pages }), true); return; }
           if (!(v.N > 0)) { msg(t('Ölçek sıfırdan büyük olmalı'), true); return; }
           setPref({ ...pref(), N: v.N, mono: v.mono, bg: v.bg, fade: v.fade }); resolve(v); close();
         } }, t('Tamam'))));
@@ -223,11 +226,11 @@ export function importPreset(e, units) {
 async function importUnder() {
   const ids = needPdf(), h = H(), m = model();
   if (!ids.length) return;
-  const e = h.editor.doc.items.get(ids[0]).e, rec = rasterState(m.blocks).files.get(underKey(e)), pre = importPreset(e, m.units);
+  const e = h.editor.doc.items.get(ids[0]).e, rec = rasterState(m.blocks).files.get(underKey(e)), units = spaceUnits(), pre = importPreset(e, units);
   if (rec?.st !== 'ok' || !rec.with) { msg(t('PDF dosyası yüklenmemiş; Dış referanslar paletinden (XREF) gösterin'), true); return; }
   if (!pre) { msg(t('Altlık aynalanmış ya da en ve boyda farklı ölçeklenmiş; çizgiye çevrilemez'), true); return; }
   const data = await rec.with((pdf) => pdf.getData());
-  await runPdfImport(fileOf(e._idef.path), data, {}, { ...pre, target: h.editor.doc });
+  await runPdfImport(fileOf(e._idef.path), data, {}, { ...pre, units, target: h.editor.doc });
 }
 
 // ---------------------------------------------------------------- iki noktayla ölçekleme
