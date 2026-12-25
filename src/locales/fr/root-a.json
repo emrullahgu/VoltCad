@@ -164,7 +164,7 @@
   "{zone}: ekipmanın en yüksek yüzey sıcaklığı yok; izin verilen {lim} °C ({parts})": "{zone} : l’équipement n’a pas de température de surface maximale ; admissible {lim} °C ({parts})",
   "{zone}: Tmax {tmax} °C > izin verilen {lim} °C ({parts})": "{zone} : Tmax {tmax} °C > admissible {lim} °C ({parts})",
   "{zone}: toz tabakası {mm} mm > 5 mm — ⅔·TCL / T5mm − 75 K kuralı yetmez; yüzey sıcaklığı sınırı laboratuvar verisiyle belirlenmeli": "{zone} : couche de poussière {mm} mm > 5 mm — la règle ⅔·TCL / T5mm − 75 K ne suffit pas ; la limite de température de surface doit être déterminée par des essais en laboratoire",
-  "{zone}: madde verisi eksik ({list}) — {what}denetimi yapılamadı": "{zone} : données de substance manquantes ({list}) — contrôle {what}non effectué",
+  "{zone}: madde verisi eksik ({list}) — {what}denetimi yapılamadı": "{zone} : données de substance manquantes ({list}) — contrôle {what}impossible",
   "sıcaklık": "température",
   "Proje ortam sıcaklığı {lo} … {hi} °C, ekipman Ta {ta0} … {ta1} °C": "Température ambiante du projet {lo} … {hi} °C, Ta de l’équipement {ta0} … {ta1} °C",
   "(işaretsiz: varsayılan)": "(non marquée : valeur par défaut)",

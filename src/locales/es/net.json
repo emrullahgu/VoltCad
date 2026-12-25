@@ -525,7 +525,7 @@
   "Profil nesne değil": "El perfil no es un objeto",
   "format \"{LIMITS_FORMAT}\" olmalı": "el formato debe ser \"{LIMITS_FORMAT}\"",
   "source (kaynak ve tarih) zorunlu": "se requiere la fuente (procedencia y fecha)",
-  "current: {bands, classes: [{lim (bant sayısı kadar), tdd}]}": "corriente: {bands, classes: [{lim (one per band), tdd}]}",
+  "current: {bands, classes: [{lim (bant sayısı kadar), tdd}]}": "current: {bands, classes: [{lim (un valor por banda), tdd}]}",
   "levels.{k} nesne olmalı": "levels.{k} debe ser un objeto",
   "levels.{k}.values nesne olmalı": "levels.{k}.values debe ser un objeto",
   "levels.{k}.rules dizi olmalı": "levels.{k}.rules debe ser una matriz",

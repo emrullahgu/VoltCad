@@ -53,3 +53,37 @@ test('içerik özeti = karma (hash) değeri, içeriğin özeti değil', () => {
   const summary = /summary|résumé|resumen|riepilogo|zusammenfassung|podsumowanie|сводка|要約|요약|ملخص/i;
   for (const l of LANGS12) for (const g of Object.values(cats[l].groups)) if (g['İçerik özeti']) assert.doesNotMatch(g['İçerik özeti'], summary, l);
 });
+
+const forms = (v) => (typeof v === 'string' ? [v] : Object.values(v));
+const fr = Object.entries(cats.fr.merged).flatMap(([k, v]) => forms(v).map((s) => [k, s]));
+
+test('kontrol edilemeyen / yapılamadı: "bakılmadı" değil "yapılamıyor" denir (12 dil)', () => {
+  const cannot = /konnte|prüfbar|could not|no se ha|vérifiable|impossib|verificabil|puderam|possível|można|удалось|невозможн|无法|できな|できません|못한|불가|تعذ|تعذّر/i;
+  for (const l of LANGS12) for (const k of ['Kontrol edilemeyen devreler (eksik veri)', ', kontrol edilemeyen: {list}']) assert.match(cats[l].merged[k], cannot, `${l}: ${k}`);
+  assert.match(cats.fr.merged[fr.find(([k]) => k.startsWith('{zone}: madde verisi eksik'))[0]], /impossible/);
+});
+
+test('Fransızca: tek terim — kvar, HTA, SPF, CC/CA, kWc, ko/Mo/Go, Maj/Entrée, extension', () => {
+  const B = String.raw`(?<![\p{L}\d_{/-])`, E = String.raw`(?![\p{L}\d_}-])`;
+  for (const w of ['kVArh?', 'Ko', 'MT', 'IEPF', 'LPS', '[kM]?Wp', 'rpm', 'CEI', 'DC', 'écrivain', 'plugins?', 'Shift', '[0-9]+ [MG]B']) {
+    assert.deepEqual(fr.filter(([, s]) => new RegExp((w.includes('[MG]') ? '' : B) + w + E, 'u').test(s.replace(/voltcad-plugin/g, ''))).map(([k, s]) => `${k} → ${s}`), [], w);
+  }
+  // KAK tipi AC bir tip adıdır, "CA" yapılmaz
+  assert.match(cats.fr.merged['AC tipi yalnız sinüs biçimli kaçak akımı algılar'], /type AC/);
+});
+
+test('yanlış anlam: 3B tutamaç = kavrama noktası, sürücü çakışması ≠ aygıt sürücüsü, JSON anahtarı çevrilmez', () => {
+  for (const l of LANGS12) {
+    const m = cats[l].merged;
+    assert.doesNotMatch(m['3B tutamaçla taşı'], /identifi|handle|дескриптор|句柄|ハンドル|핸들/i, l);
+    assert.match(m['current: {bands, classes: [{lim (bant sayısı kadar), tdd}]}'], /^current: \{bands, classes: \[\{lim \(/, l);
+    if (l !== 'en') assert.doesNotMatch(m['current: {bands, classes: [{lim (bant sayısı kadar), tdd}]}'], /one per band/, l);
+    for (const k of Object.keys(m)) if (k.startsWith('NETDENETIM bulguları')) assert.doesNotMatch(m[k], /pilotes|sterownik|драйвер|드라이버/, l);
+  }
+});
+
+test('istemde yazılması istenen harf klavyede var ve ayrıştırıcı kabul eder', () => {
+  const src = read('src/ext/annot.js');
+  assert.match(src, /\[İIL\]/); assert.match(src, /\[YC\]/);
+  for (const l of LANGS12) for (const [k, v] of Object.entries(cats[l].merged)) if (k.includes('Ok ucu noktası · İ=')) assert.match(v, /· L=.*· C=/, l);
+});

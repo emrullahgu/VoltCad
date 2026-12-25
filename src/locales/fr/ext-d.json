@@ -301,8 +301,8 @@
     "other": "{n} cartes · {n2} conflits · {v} adresses manuelles"
   },
   "{n} nesne · {n2} iç blok · {n3} katman · {v} KB · birim: {v2}": {
-    "one": "{n} objet · {n2} blocs imbriqués · {n3} calques · {v} Ko · unités : {v2}",
-    "other": "{n} objets · {n2} blocs imbriqués · {n3} calques · {v} Ko · unités : {v2}"
+    "one": "{n} objet · {n2} blocs imbriqués · {n3} calques · {v} ko · unités : {v2}",
+    "other": "{n} objets · {n2} blocs imbriqués · {n3} calques · {v} ko · unités : {v2}"
   },
   "{n} nesne → {v} {unit}": {
     "one": "{n} objet → {v} {unit}",
@@ -510,7 +510,7 @@
   "Adlandırılmış sürüm (SÜRÜM) ile güncel çizim": "Version nommée (SNAPSHOT) / dessin courant",
   "Adres": "Adresse",
   "Adres aralığı": "Plage d’adresses",
-  "Adres sütunu boşsa şablonun otomatik adresi kullanılır (gri). Sembol adları IEC 61131-3 tanımlayıcı kuralına uymalı (kırmızı: uymuyor). Değişiklikler \"Kaydet\" ile tek geri alma adımı olarak yazılır.": "Si la colonne d’adresse est vide, l’adresse automatique du modèle est utilisée (gris). Les noms de symboles doivent respecter les règles d’identificateur de la CEI 61131-3 (rouge : non conforme). Les modifications sont écrites avec « Enregistrer » en une seule étape d’annulation.",
+  "Adres sütunu boşsa şablonun otomatik adresi kullanılır (gri). Sembol adları IEC 61131-3 tanımlayıcı kuralına uymalı (kırmızı: uymuyor). Değişiklikler \"Kaydet\" ile tek geri alma adımı olarak yazılır.": "Si la colonne d’adresse est vide, l’adresse automatique du modèle est utilisée (gris). Les noms de symboles doivent respecter les règles d’identificateur de l’IEC 61131-3 (rouge : non conforme). Les modifications sont écrites avec « Enregistrer » en une seule étape d’annulation.",
   "Adres şablonu": "Modèle d’adresse",
   "Ağ: {method} {url}": "Réseau : {method} {url}",
   "Ağırlık a": "Pondération a",
@@ -831,7 +831,7 @@
   "Dosya okunamadı: {message}": "Impossible de lire le fichier : {message}",
   "Dosya seç…": "Choisir un fichier…",
   "Dosya verildi: {name}": "Fichier fourni : {name}",
-  "Dosya: {name} ({v} KB). Konumu siz seçersiniz.": "Fichier : {name} ({v} Ko). Vous choisissez l’emplacement.",
+  "Dosya: {name} ({v} KB). Konumu siz seçersiniz.": "Fichier : {name} ({v} ko). Vous choisissez l’emplacement.",
   "dosyadan ({id}), C ve γ'da çift doğrusal enterpolasyon{v}": "depuis le fichier ({id}), interpolation bilinéaire en C et γ{v}",
   "Dosyaya yaz (.mpr)": "Écrire dans un fichier (.mpr)",
   "döndür": "rotation",
@@ -1996,7 +1996,7 @@
   "Test listesi ve ölçütler kendi sözlerimizle özetlenmiştir; uygulanacak yöntem {COMM_REF}. Yalıtım direnci sınırları ve sapma toleransı proje girdisidir; dağıtılan değerler doğrulanmamış başlangıç değeridir.": "La liste d’essais et les critères sont résumés avec nos propres mots ; méthode à appliquer : {COMM_REF}. Les limites de résistance d’isolement et la tolérance d’écart sont des données du projet ; les valeurs livrées sont des valeurs de départ non vérifiées.",
   "tf arıza süresi [s]": "Durée du défaut tf [s]",
   "Tıklayın: komutu / sembolü / bloğu başlatır ya da katman-renk ön ayarını uygular. Sembol ve blokları tuvale sürükleyip bırakabilirsiniz (nesne yakalama etkin). Makrolarda Esc kalan adımları iptal eder.": "Cliquer : lance la commande / le symbole / le bloc ou applique le préréglage calque-couleur. Les symboles et blocs peuvent être glissés-déposés sur le canevas (accrochage aux objets actif). Dans les macros, Échap annule les étapes restantes.",
-  "tıklayıp tuşlara basın (ör. Ctrl+Shift+X)": "cliquez et appuyez sur les touches (p. ex. Ctrl+Shift+X)",
+  "tıklayıp tuşlara basın (ör. Ctrl+Shift+X)": "cliquez et appuyez sur les touches (p. ex. Ctrl+Maj+X)",
   "Tip": "Type",
   "Tip {type}": "Type {type}",
   "Tipik": "Typique",

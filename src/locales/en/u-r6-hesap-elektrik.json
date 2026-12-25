@@ -26,7 +26,7 @@
   "{zone}: kişi sayısı nz girilmedi, tek bölge olduğundan nz = nt = {nt} alındı": "{zone}: number of persons nz not entered; as there is a single zone, nz = nt = {nt} is used",
   "{zone}: kişi sayısı nz girilmedi ya da geçersiz (boş bölge için 0 yazın)": "{zone}: number of persons nz not entered or invalid (enter 0 for an empty zone)",
   "Bölgelerdeki kişi toplamı ({sum}) nt = {nt} değerinden küçük: risk eksik hesaplanır, kabul edilebilirlik denetlenemez": "The total number of persons in the zones ({sum}) is less than nt = {nt}: the risk is underestimated and its acceptability cannot be checked",
-  ", kontrol edilemeyen: {list}": ", not checked: {list}",
+  ", kontrol edilemeyen: {list}": ", could not be checked: {list}",
   "Girdi eksik ({list}) — denetlenemedi": "Missing input ({list}) — could not be checked",
   "tali pano yükü": "sub-distribution board load",
   "Gömülü gruplama katsayısı (B.52.18/19) girilmedi: kg = 1 ile Iz yalnız üst sınırdır — denetlenemedi": "Buried grouping factor (B.52.18/19) not entered: with kg = 1, Iz is only an upper limit — could not be checked",

@@ -13,7 +13,7 @@
     "one": "{n} octet",
     "other": "{n} octets"
   },
-  "{v} KB": "{v} Ko",
+  "{v} KB": "{v} ko",
   "Veri gönderme izni": "Autorisation d’envoi de données",
   "\"{target}\" makinenizin dışına veri göndermek istiyor.": "« {target} » souhaite envoyer des données hors de cet ordinateur.",
   "Amaç": "Finalité",

@@ -20,7 +20,7 @@
   " — asıl dosya: {path}": " — fichier d’origine : {path}",
   "Kurtarılamadı: {msg}": "Impossible de récupérer : {msg}",
   "{n} B": "{n} o",
-  "{n} KB": "{n} Ko",
+  "{n} KB": "{n} ko",
   "{n} MB": "{n} Mo",
   "{desc}\n\nÇizim AutoCAD'de açık. Üzerine yazmak onun çalışmasını bozabilir. Farklı bir adla kaydedin ya da önce çizimi AutoCAD'de kapatın.": "{desc}\n\nLe dessin est ouvert dans AutoCAD. L’écraser peut compromettre le travail en cours. Enregistrez-le sous un autre nom ou fermez d’abord le dessin dans AutoCAD.",
   ".bak yedeği alınamadı ({error}): {bak} — çizim yine de kaydedildi.": "Impossible de créer la sauvegarde .bak ({error}) : {bak} — le dessin a tout de même été enregistré."

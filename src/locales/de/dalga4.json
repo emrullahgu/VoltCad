@@ -2904,7 +2904,7 @@
   "{zone}: kişi sayısı nz girilmedi, tek bölge olduğundan nz = nt = {nt} alındı": "{zone}: Personenzahl nz nicht eingegeben, bei nur einer Zone wurde nz = nt = {nt} angesetzt",
   "{zone}: kişi sayısı nz girilmedi ya da geçersiz (boş bölge için 0 yazın)": "{zone}: Personenzahl nz nicht eingegeben oder ungültig (für eine leere Zone 0 eingeben)",
   "Bölgelerdeki kişi toplamı ({sum}) nt = {nt} değerinden küçük: risk eksik hesaplanır, kabul edilebilirlik denetlenemez": "Gesamtzahl der Personen in den Zonen ({sum}) kleiner als nt = {nt}: Das Risiko wird unterschätzt, seine Zulässigkeit kann nicht geprüft werden",
-  ", kontrol edilemeyen: {list}": ", nicht geprüft: {list}",
+  ", kontrol edilemeyen: {list}": ", nicht prüfbar: {list}",
   "Girdi eksik ({list}) — denetlenemedi": "Eingaben fehlen ({list}) — nicht prüfbar",
   "tali pano yükü": "Last des Unterverteilers",
   "Gömülü gruplama katsayısı (B.52.18/19) girilmedi: kg = 1 ile Iz yalnız üst sınırdır — denetlenemedi": "Häufungsfaktor für Erdverlegung (B.52.18/19) nicht eingegeben: Bei kg = 1 ist Iz nur die Obergrenze — nicht prüfbar",

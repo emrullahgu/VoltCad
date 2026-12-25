@@ -2492,7 +2492,7 @@
     "other": " — {n} solidi ACIS / oggetti mesh ignorati perché spostabili solo nel piano XY: usare prima CONVTOSOLID"
   },
   "Malzeme dokuları aktarılmadı. Renk ve yüzey özellikleri yazıldı.": "Texture dei materiali omesse. Colori e proprietà delle superfici esportati.",
-  "3B tutamaçla taşı": "Sposta con handle 3D",
+  "3B tutamaçla taşı": "Sposta con grip 3D",
   "{axis} ekseninde taşı (Esc: iptal)": "Sposta lungo l'asse {axis} (Esc: Annulla)",
   " Atanmış render malzemeleri yüzlerde çizim renginin yerine geçer.": " I materiali di rendering assegnati sostituiscono i colori del disegno sulle facce.",
   "{n} blok parçalanamadı: içindeki ACIS katısı ağa çevrilemiyor ya da blok çok büyük; olduğu gibi bırakıldı": {
@@ -2994,7 +2994,7 @@
   "{zone}: kişi sayısı nz girilmedi, tek bölge olduğundan nz = nt = {nt} alındı": "{zone}: numero di persone nz non inserito, essendoci una sola regione si assume nz = nt = {nt}",
   "{zone}: kişi sayısı nz girilmedi ya da geçersiz (boş bölge için 0 yazın)": "{zone}: numero di persone nz non inserito o non valido (inserire 0 per una regione vuota)",
   "Bölgelerdeki kişi toplamı ({sum}) nt = {nt} değerinden küçük: risk eksik hesaplanır, kabul edilebilirlik denetlenemez": "Il numero totale di persone nelle regioni ({sum}) è inferiore a nt = {nt}: il rischio è sottostimato e non è possibile verificarne l'accettabilità",
-  ", kontrol edilemeyen: {list}": ", non verificati: {list}",
+  ", kontrol edilemeyen: {list}": ", non verificabili: {list}",
   "Girdi eksik ({list}) — denetlenemedi": "Dati mancanti ({list}) — verifica impossibile",
   "tali pano yükü": "carico del quadro secondario",
   "Gömülü gruplama katsayısı (B.52.18/19) girilmedi: kg = 1 ile Iz yalnız üst sınırdır — denetlenemedi": "Fattore di raggruppamento in posa interrata (B.52.18/19) non inserito: con kg = 1, Iz è solo un limite superiore — verifica impossibile",

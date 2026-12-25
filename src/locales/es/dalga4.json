@@ -1940,7 +1940,7 @@
   "Referans üçgeni": "Triángulo de referencia",
   "Dolu referans üçgeni": "Triángulo de referencia relleno",
   "İntegral": "Integral",
-  "{name} ({sname}) — Ok ucu noktası · İ=iniş önce · Y=içerik önce · N=nokta sayısı · T=kılavuz türü · ST=stil": "{name} ({sname}) — Punto de la punta de flecha · İ=conexión primero · Y=contenido primero · N=número de puntos · T=tipo de directriz · ST=estilo",
+  "{name} ({sname}) — Ok ucu noktası · İ=iniş önce · Y=içerik önce · N=nokta sayısı · T=kılavuz türü · ST=stil": "{name} ({sname}) — Punto de la punta de flecha · L=conexión primero · C=contenido primero · N=número de puntos · T=tipo de directriz · ST=estilo",
   "Kılavuzdaki en çok nokta sayısı (0: sınırsız) <{n}>:": "Número máximo de puntos de la directriz (0: sin límite) <{n}>:",
   "Kılavuz türü [Düz(D)/Eğri(E)/Yok(Y)] <{v}>:": "Tipo de directriz [Recta(D)/Spline(E)/Ninguna(Y)] <{v}>:",
   "{name} — İniş (kırılma) noktası · O=ok ucu önce": "{name} — Punto de conexión (quiebro) · O=punta de flecha primero",
@@ -2492,7 +2492,7 @@
     "other": " — Se omitieron {n} sólidos ACIS / objetos de malla porque solo se pueden desplazar en el plano XY: utilice primero CONVTOSOLID"
   },
   "Malzeme dokuları aktarılmadı. Renk ve yüzey özellikleri yazıldı.": "Se omitieron las texturas de los materiales. Se exportaron los colores y las propiedades de superficie.",
-  "3B tutamaçla taşı": "Desplazar con el identificador 3D",
+  "3B tutamaçla taşı": "Desplazar con el pinzamiento 3D",
   "{axis} ekseninde taşı (Esc: iptal)": "Desplazar a lo largo del eje {axis} (Esc: cancelar)",
   " Atanmış render malzemeleri yüzlerde çizim renginin yerine geçer.": " Los materiales de renderización asignados sustituyen al color de dibujo de las caras.",
   "{n} blok parçalanamadı: içindeki ACIS katısı ağa çevrilemiyor ya da blok çok büyük; olduğu gibi bırakıldı": {
@@ -2994,7 +2994,7 @@
   "{zone}: kişi sayısı nz girilmedi, tek bölge olduğundan nz = nt = {nt} alındı": "{zone}: no se introdujo el número de personas nz; al haber una sola zona, se tomó nz = nt = {nt}",
   "{zone}: kişi sayısı nz girilmedi ya da geçersiz (boş bölge için 0 yazın)": "{zone}: número de personas nz sin especificar o no válido (introduzca 0 para una zona vacía)",
   "Bölgelerdeki kişi toplamı ({sum}) nt = {nt} değerinden küçük: risk eksik hesaplanır, kabul edilebilirlik denetlenemez": "El total de personas en las zonas ({sum}) es inferior a nt = {nt}: se subestima el riesgo y no se puede verificar si es aceptable",
-  ", kontrol edilemeyen: {list}": ", sin verificar: {list}",
+  ", kontrol edilemeyen: {list}": ", no se ha podido verificar: {list}",
   "Girdi eksik ({list}) — denetlenemedi": "Faltan datos ({list}) — no se pudo verificar",
   "tali pano yükü": "carga del cuadro eléctrico secundario",
   "Gömülü gruplama katsayısı (B.52.18/19) girilmedi: kg = 1 ile Iz yalnız üst sınırdır — denetlenemedi": "Factor de agrupación para cables enterrados (B.52.18/19) sin especificar: con kg = 1, Iz es solo un límite superior — no se pudo verificar",

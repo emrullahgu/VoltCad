@@ -299,7 +299,7 @@
   "Seçicilik özeti (TCC bantları; kesin değerlendirme üretici tablosuyla):": "Synthèse de sélectivité (bandes TCC ; évaluation définitive avec les tableaux du fabricant) :",
   "Üst": "Dessus",
   "Alt": "Bas",
-  "DWG yazma desteği deneme aşamasındadır. Yalnız AutoCAD R2000 (AC1015) biçimi yazılır; gerçek renkler en yakın ACI rengiyle yazılır (yedek JS yazıcıda ölçüler patlatılmış blok olur); gradyan tarama, MATERIAL/MLEADERSTYLE gibi yeni nesneler ve VIEW/UCS kayıtları korunmaz. Her kayıttan sonra dosya aynı LibreDWG motoruyla yeniden okunup karşılaştırılır. AutoCAD/ODA ile açılabilirlik doğrulanmamıştır. Varsayılan ve önerilen değişim biçimi DXF 2004'tür; önemli çizimleri ayrıca DXF 2004 olarak saklayın.": "La prise en charge de l’écriture DWG est expérimentale. Seul le format AutoCAD R2000 (AC1015) est écrit ; les couleurs vraies sont écrites avec la couleur ACI la plus proche (dans l’écrivain JS de secours, les cotes deviennent des blocs décomposés) ; les hachures dégradées, les objets récents tels que MATERIAL/MLEADERSTYLE et les enregistrements VIEW/UCS ne sont pas conservés. Après chaque enregistrement, le fichier est relu avec le même moteur LibreDWG et comparé. L’ouverture dans AutoCAD/ODA n’a pas été vérifiée. Le format d’échange par défaut et recommandé est DXF 2004 ; conservez aussi les dessins importants au format DXF 2004.",
+  "DWG yazma desteği deneme aşamasındadır. Yalnız AutoCAD R2000 (AC1015) biçimi yazılır; gerçek renkler en yakın ACI rengiyle yazılır (yedek JS yazıcıda ölçüler patlatılmış blok olur); gradyan tarama, MATERIAL/MLEADERSTYLE gibi yeni nesneler ve VIEW/UCS kayıtları korunmaz. Her kayıttan sonra dosya aynı LibreDWG motoruyla yeniden okunup karşılaştırılır. AutoCAD/ODA ile açılabilirlik doğrulanmamıştır. Varsayılan ve önerilen değişim biçimi DXF 2004'tür; önemli çizimleri ayrıca DXF 2004 olarak saklayın.": "La prise en charge de l’écriture DWG est expérimentale. Seul le format AutoCAD R2000 (AC1015) est écrit ; les couleurs vraies sont écrites avec la couleur ACI la plus proche (dans le module d’écriture JS de secours, les cotes deviennent des blocs décomposés) ; les hachures dégradées, les objets récents tels que MATERIAL/MLEADERSTYLE et les enregistrements VIEW/UCS ne sont pas conservés. Après chaque enregistrement, le fichier est relu avec le même moteur LibreDWG et comparé. L’ouverture dans AutoCAD/ODA n’a pas été vérifiée. Le format d’échange par défaut et recommandé est DXF 2004 ; conservez aussi les dessins importants au format DXF 2004.",
   "DENEYSEL: {text}": "EXPÉRIMENTAL : {text}",
   "Deneysel DWG yazıcısı: 0 otomatik (çatal LibreDWG WASM varsa o, yoksa yerleşik JS R2000), 1 yalnız yerleşik JS, 2 yalnız çatal WASM": "Écrivain DWG expérimental : 0 automatique (LibreDWG WASM dérivé si disponible, sinon JS R2000 intégré), 1 JS intégré uniquement, 2 WASM dérivé uniquement",
   "DWG arka plan işlemi hatası": "Erreur du processus DWG",
@@ -316,7 +316,7 @@
   "Öz denetim geçti": "Autocontrôle réussi",
   "Öz denetim başarısız — dosya yeniden okunamadı": "Échec de l’autocontrôle — le fichier n’a pas pu être relu",
   "Öz denetim farklar buldu": "L’autocontrôle a trouvé des différences",
-  " — {version}, {kb} KB, yazıcı: {writer}, {ms} ms": " — {version}, {kb} Ko, écrivain : {writer}, {ms} ms",
+  " — {version}, {kb} KB, yazıcı: {writer}, {ms} ms": " — {version}, {kb} ko, module d’écriture : {writer}, {ms} ms",
   "{writerVersion} WASM (çatal)": "{writerVersion} WASM (dérivé)",
   "yerleşik JS R2000": "JS R2000 intégré",
   "Katman {layers}/{layersExp} · Blok {blocks}/{blocksExp} · Korunan nesne kimliği (handle) {kept}/{handlesExp}": "Calques {layers}/{layersExp} · Blocs {blocks}/{blocksExp} · Handles conservés {kept}/{handlesExp}",
@@ -1135,7 +1135,7 @@
   "Bağ. değ.": "Args",
   "Formüle ekle": "Insérer dans la formule",
   "Formül hesaplayıcı": "Calculateur de formules",
-  "Türkçe yazım: ondalık ayırıcı virgül, bağımsız değişken ayırıcı noktalı virgül (=EĞER(3>2;\"a\";\"b\")). İşlev adları Türkçe ya da İngilizce yazılabilir (TOPLA = SUM, DÜŞEYARA = DUSEYARA = VLOOKUP). Aynı dil VERITABLO ızgarasında hücre ve hesap sütunu formüllerinde kullanılır.": "Notation turque : séparateur décimal virgule, séparateur d’arguments point-virgule (=EĞER(3>2;\"a\";\"b\")). Les noms de fonctions peuvent être écrits en turc ou en anglais (TOPLA = SUM, DÜŞEYARA = DUSEYARA = VLOOKUP). Le même langage est utilisé pour les formules de cellules et de colonnes calculées dans la grille VERITABLO.",
+  "Türkçe yazım: ondalık ayırıcı virgül, bağımsız değişken ayırıcı noktalı virgül (=EĞER(3>2;\"a\";\"b\")). İşlev adları Türkçe ya da İngilizce yazılabilir (TOPLA = SUM, DÜŞEYARA = DUSEYARA = VLOOKUP). Aynı dil VERITABLO ızgarasında hücre ve hesap sütunu formüllerinde kullanılır.": "Notation turque : séparateur décimal virgule, séparateur d’arguments point-virgule (=IF(3>2;\"a\";\"b\")). Les noms de fonctions peuvent être écrits en turc ou en anglais (TOPLA = SUM, DÜŞEYARA = DUSEYARA = VLOOKUP). Le même langage est utilisé pour les formules de cellules et de colonnes calculées dans la grille VERITABLO.",
   "{n} işlev": {
     "one": "{n} fonction",
     "other": "{n} fonctions"
@@ -1302,7 +1302,7 @@
     "one": "Copier les propriétés : {applied} objet mis à jour",
     "other": "Copier les propriétés : {applied} objets mis à jour"
   },
-  "Projedeki armatür geometrisi sınırı aşılıyor ({total} kB > {MAX_GEO_CHARS} kB) — kullanılmayan geometrileri silin": "La limite de géométrie des luminaires du projet est dépassée ({total} Ko > {MAX_GEO_CHARS} Ko) — supprimez les géométries inutilisées",
+  "Projedeki armatür geometrisi sınırı aşılıyor ({total} kB > {MAX_GEO_CHARS} kB) — kullanılmayan geometrileri silin": "La limite de géométrie des luminaires du projet est dépassée ({total} ko > {MAX_GEO_CHARS} ko) — supprimez les géométries inutilisées",
   "{tag}: fotometri dosyası yok — eklenmedi": "{tag} : aucun fichier photométrique — non ajouté",
   "{tag}: geometri eklenmedi — {message}": "{tag} : géométrie non ajoutée — {message}",
   "Armatür tipi yok: {typeId}": "Type de luminaire inexistant : {typeId}",
@@ -1349,8 +1349,8 @@
   },
   " 3B görünümde armatür geometrisini göster": " Afficher la géométrie des luminaires dans la vue 3D",
   "Projede {n} geometri, {v} kB (sınır {MAX_GEO_CHARS} kB)": {
-    "one": "{n} géométrie dans le projet, {v} Ko (limite {MAX_GEO_CHARS} Ko)",
-    "other": "{n} géométries dans le projet, {v} Ko (limite {MAX_GEO_CHARS} Ko)"
+    "one": "{n} géométrie dans le projet, {v} ko (limite {MAX_GEO_CHARS} ko)",
+    "other": "{n} géométries dans le projet, {v} ko (limite {MAX_GEO_CHARS} ko)"
   },
   "GLDF / L3D kaynaklı armatür tipi yok — GLDFIMPORT ile ekleyin.": "Aucun type de luminaire issu de GLDF / L3D — ajoutez-en avec GLDFIMPORT.",
   " · sınıf {safetyClass}": " · classe {safetyClass}",
@@ -1501,7 +1501,7 @@
   "Grup seçimi {v} (PICKSTYLE={v2})": "Sélection de groupe {v} (PICKSTYLE={v2})",
   "Hızlı özellikler {v} (QPROPS)": "Propriétés rapides {v} (QPROPS)",
   "GRUP": "GROUPE",
-  "Grup seçimi — üyeye tıklayınca tüm grup seçilir (PICKSTYLE, Ctrl+Shift+A)": "Sélection de groupe — un clic sur un membre sélectionne tout le groupe (PICKSTYLE, Ctrl+Shift+A)",
+  "Grup seçimi — üyeye tıklayınca tüm grup seçilir (PICKSTYLE, Ctrl+Shift+A)": "Sélection de groupe — un clic sur un membre sélectionne tout le groupe (PICKSTYLE, Ctrl+Maj+A)",
   "H.ÖZ": "PR",
   "Hızlı özellikler paneli (QPROPS)": "Panneau des propriétés rapides (QPROPS)",
   "Köşe {n}": "Sommet {n}",
@@ -1554,7 +1554,7 @@
     "one": "Groupe « {name} » créé — {n} objet{v}",
     "other": "Groupe « {name} » créé — {n} objets{v}"
   },
-  " (grup seçimi kapalı: PICKSTYLE / Ctrl+Shift+A)": " (la sélection de groupe est désactivée : PICKSTYLE / Ctrl+Shift+A)",
+  " (grup seçimi kapalı: PICKSTYLE / Ctrl+Shift+A)": " (la sélection de groupe est désactivée : PICKSTYLE / Ctrl+Maj+A)",
   "Çizimde grup yok": "Le dessin ne contient aucun groupe",
   "{n} grup çözüldü — nesneler yerinde kaldı (Ctrl+Z: geri al)": {
     "one": "{n} groupe dissocié — les objets restent en place (Ctrl+Z : annuler)",
@@ -1574,7 +1574,7 @@
   "Grubu çöz: {name}": "Dissocier le groupe : {name}",
   "Çöz": "Dissocier",
   "Gruplar": "Groupes",
-  "Grup seçimi (PICKSTYLE) {v} — Ctrl+Shift+A ile değiştirilir. Çöz ve yeniden adlandırma Ctrl+Z ile geri alınabilir.": "Sélection de groupe (PICKSTYLE) {v} — se bascule avec Ctrl+Shift+A. La dissociation et le renommage peuvent être annulés avec Ctrl+Z.",
+  "Grup seçimi (PICKSTYLE) {v} — Ctrl+Shift+A ile değiştirilir. Çöz ve yeniden adlandırma Ctrl+Z ile geri alınabilir.": "Sélection de groupe (PICKSTYLE) {v} — se bascule avec Ctrl+Maj+A. La dissociation et le renommage peuvent être annulés avec Ctrl+Z.",
   "Harmonik ağ CSV: {message}": "CSV du réseau harmonique : {message}",
   "Ağ harmonik akışı, frekans taraması, filtre — HARMONIKAG": "Répartition harmonique du réseau, balayage en fréquence, filtre — HARMONIKAG",
   "Ağ harmonik akışı sonuçları (CSV)…": "Résultats de la répartition harmonique du réseau (CSV)…",
@@ -1683,8 +1683,8 @@
   "Frekans taraması: {message}": "Balayage en fréquence : {message}",
   "Filtre araması için bara ve harmonik kaynağı gerekli": "La recherche de filtre nécessite un jeu de barres et une source harmonique",
   "Filtre araması ({busName}): en iyi hn = {hn}, Qeff = {Qeff} kVAr → THDv %{THDv} (görev sınırları uygun; {n} aday)": {
-    "one": "Recherche de filtre ({busName}) : meilleur hn = {hn}, Qeff = {Qeff} kVAr → THDv {THDv} % (contraintes respectées ; {n} candidat)",
-    "other": "Recherche de filtre ({busName}) : meilleur hn = {hn}, Qeff = {Qeff} kVAr → THDv {THDv} % (contraintes respectées ; {n} candidats)"
+    "one": "Recherche de filtre ({busName}) : meilleur hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv} % (contraintes respectées ; {n} candidat)",
+    "other": "Recherche de filtre ({busName}) : meilleur hn = {hn}, Qeff = {Qeff} kvar → THDv {THDv} % (contraintes respectées ; {n} candidats)"
   },
   "Filtre araması ({busName}): görev sınırlarını sağlayan aday yok ({n} aday)": {
     "one": "Recherche de filtre ({busName}) : aucun candidat ne respecte les contraintes ({n} candidat)",
@@ -1706,7 +1706,7 @@
   "R/X (kullanıcı girdisi)": "R/X (entrée utilisateur)",
   "boş: 0 (sönümsüz)": "vide : 0 (non amorti)",
   "R = (R/X)·X1, frekansla sabit kabul. Boş: R = 0 — rezonans tepesi sönümsüz (en kötü durum)": "R = (R/X)·X1, supposée constante avec la fréquence. Vide : R = 0 — pic de résonance non amorti (cas le plus défavorable)",
-  "Devredeki Qc [kVAr]": "Qc en service [kVAr]",
+  "Devredeki Qc [kVAr]": "Qc en service [kvar]",
   "boş: kondansatör yok": "vide : pas de condensateur",
   "Devredeki kademelerin Un'de verdiği toplam reaktif güç (filtreli kademede reaktörlü kolun verdiği güç)": "Puissance réactive totale des gradins en service à Un (pour un gradin avec self anti-harmonique, puissance de la branche avec self)",
   "Reaktör oranı p [%]": "Taux de self p [%]",

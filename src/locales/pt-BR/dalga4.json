@@ -2492,7 +2492,7 @@
     "other": " — {n} sólidos ACIS / objetos de malha só podem ser movidos no plano XY e foram ignorados: use CONVTOSOLID primeiro"
   },
   "Malzeme dokuları aktarılmadı. Renk ve yüzey özellikleri yazıldı.": "As texturas dos materiais foram omitidas. As cores e as propriedades das superfícies foram exportadas.",
-  "3B tutamaçla taşı": "Mover com Handle 3D",
+  "3B tutamaçla taşı": "Mover com alça 3D",
   "{axis} ekseninde taşı (Esc: iptal)": "Mover ao longo do eixo {axis} (Esc: cancelar)",
   " Atanmış render malzemeleri yüzlerde çizim renginin yerine geçer.": " Os materiais de renderização atribuídos substituem as cores do desenho nas faces.",
   "{n} blok parçalanamadı: içindeki ACIS katısı ağa çevrilemiyor ya da blok çok büyük; olduğu gibi bırakıldı": {
@@ -2994,7 +2994,7 @@
   "{zone}: kişi sayısı nz girilmedi, tek bölge olduğundan nz = nt = {nt} alındı": "{zone}: número de pessoas nz não informado, como há uma única região, adotou-se nz = nt = {nt}",
   "{zone}: kişi sayısı nz girilmedi ya da geçersiz (boş bölge için 0 yazın)": "{zone}: número de pessoas nz não informado ou inválido (insira 0 para uma região vazia)",
   "Bölgelerdeki kişi toplamı ({sum}) nt = {nt} değerinden küçük: risk eksik hesaplanır, kabul edilebilirlik denetlenemez": "O total de pessoas nas regiões ({sum}) é inferior a nt = {nt}: o risco é subestimado, não é possível verificar se é aceitável",
-  ", kontrol edilemeyen: {list}": ", sem verificação: {list}",
+  ", kontrol edilemeyen: {list}": ", não foi possível verificar: {list}",
   "Girdi eksik ({list}) — denetlenemedi": "Dados ausentes ({list}) — não foi possível verificar",
   "tali pano yükü": "carga do quadro de distribuição secundário",
   "Gömülü gruplama katsayısı (B.52.18/19) girilmedi: kg = 1 ile Iz yalnız üst sınırdır — denetlenemedi": "Fator de agrupamento de circuitos enterrados (B.52.18/19) não informado: com kg = 1, Iz é apenas um limite superior — não foi possível verificar",

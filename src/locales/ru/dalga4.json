@@ -2566,7 +2566,7 @@
     "other": " — {n} тела ACIS / объекта сети можно перемещать только в плоскости XY, объекты пропущены: сначала выполните CONVTOSOLID"
   },
   "Malzeme dokuları aktarılmadı. Renk ve yüzey özellikleri yazıldı.": "Текстуры материалов не экспортированы. Цвета и свойства поверхностей экспортированы.",
-  "3B tutamaçla taşı": "Переместить с помощью 3D-дескриптора",
+  "3B tutamaçla taşı": "Переместить с помощью 3D-ручки",
   "{axis} ekseninde taşı (Esc: iptal)": "Переместить вдоль оси {axis} (Esc: отмена)",
   " Atanmış render malzemeleri yüzlerde çizim renginin yerine geçer.": " Назначенные материалы визуализации заменяют цвета чертежа на гранях.",
   "{n} blok parçalanamadı: içindeki ACIS katısı ağa çevrilemiyor ya da blok çok büyük; olduğu gibi bırakıldı": {
