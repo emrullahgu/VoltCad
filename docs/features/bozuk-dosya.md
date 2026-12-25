@@ -55,7 +55,8 @@ Kap hiç çözülemediği halde bir şeyler okunabildiyse ya da katı cisim veri
 ## KURTAR (RECOVER)
 
 Dosya seçtirir, onararak açar, denetim onarımını (AUDIT) çalıştırır ve sonucu gösterir. Tür içerikten anlaşılır: `.bak`, `.sv$` ve
-yanlış uzantılı çizimler de açılır. Yedekten açılan çizim yeni belgedir; yedeğin üzerine kaydedilmez.
+yanlış uzantılı çizimler de açılır. İçerik tanınmazsa (dosyanın başı bozuk) uzantıya göre onarılır. `FILEDIA` = 0 iken yol komut satırından
+sorulur. Yedekten açılan çizim yeni belgedir; yedeğin üzerine kaydedilmez.
 
 ## Uzun süren açılış
 

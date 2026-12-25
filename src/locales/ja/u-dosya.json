@@ -1,4 +1,5 @@
 {
   "DWG sürümü tanınmıyor: çizim daha yeni bir programla kaydedilmiş ya da dosyanın başı bozulmuş olabilir. Çizimi AutoCAD 2018 ya da daha eski bir biçimde kaydettirip yeniden açın.": "DWG のバージョンを認識できません。より新しいプログラムで保存された図面か、ファイルの先頭が破損している可能性があります。AutoCAD 2018 以前の形式で保存し直してもらい、もう一度開いてください。",
-  "Dosyada okunabilen çizim verisi bulunamadı (dosya bozuk ya da DWG / DXF değil). Varsa .bak yedeğini KURTAR komutuyla açın.": "ファイルに読み取り可能な図面データが見つかりませんでした（破損しているか、DWG / DXF ファイルではありません）。.bak バックアップがある場合は RECOVER コマンドで開いてください。"
+  "Dosyada okunabilen çizim verisi bulunamadı (dosya bozuk ya da DWG / DXF değil). Varsa .bak yedeğini KURTAR komutuyla açın.": "ファイルに読み取り可能な図面データが見つかりませんでした（破損しているか、DWG / DXF ファイルではありません）。.bak バックアップがある場合は RECOVER コマンドで開いてください。",
+  "Kurtarılacak çizimin yolu (pencere için ~):": "修復する図面のパス（~ でダイアログ）:"
 }

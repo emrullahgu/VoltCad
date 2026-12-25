@@ -1,4 +1,5 @@
 {
   "DWG sürümü tanınmıyor: çizim daha yeni bir programla kaydedilmiş ya da dosyanın başı bozulmuş olabilir. Çizimi AutoCAD 2018 ya da daha eski bir biçimde kaydettirip yeniden açın.": "Die DWG-Version wird nicht erkannt: Die Zeichnung wurde möglicherweise mit einem neueren Programm gespeichert, oder der Dateianfang ist beschädigt. Lassen Sie die Zeichnung im Format AutoCAD 2018 oder älter speichern und öffnen Sie sie erneut.",
-  "Dosyada okunabilen çizim verisi bulunamadı (dosya bozuk ya da DWG / DXF değil). Varsa .bak yedeğini KURTAR komutuyla açın.": "In der Datei wurden keine lesbaren Zeichnungsdaten gefunden (sie ist beschädigt oder keine DWG-/DXF-Datei). Falls eine .bak-Sicherung vorhanden ist, öffnen Sie sie mit dem Befehl RECOVER."
+  "Dosyada okunabilen çizim verisi bulunamadı (dosya bozuk ya da DWG / DXF değil). Varsa .bak yedeğini KURTAR komutuyla açın.": "In der Datei wurden keine lesbaren Zeichnungsdaten gefunden (sie ist beschädigt oder keine DWG-/DXF-Datei). Falls eine .bak-Sicherung vorhanden ist, öffnen Sie sie mit dem Befehl RECOVER.",
+  "Kurtarılacak çizimin yolu (pencere için ~):": "Pfad der wiederherzustellenden Zeichnung (~ für Dialogfenster):"
 }
