@@ -7,7 +7,7 @@ import { cizim } from './_senaryo.js';
 import { setup, openDialog } from './_diyalog.js';
 import { getHost, setHost } from '../src/ext-api.js';
 import { panelDialog, boqDialog } from '../src/ui/panel-ui.js';
-import { examplePanel, panelEntities, riserEntities } from '../src/panel.js';
+import { examplePanel, newPanel, panelEntities, riserEntities } from '../src/panel.js';
 import { projectBoq } from '../src/boq.js';
 import { costQuantities } from '../src/boqcost.js';
 import { CadDocument } from '../src/document.js';
@@ -102,6 +102,42 @@ test('işaretsiz eski şema tanınır; emin olunamayan sembol sayılır ve bildi
   doc.addEntities('x', [mcb(-900, 0, 10), ln(5, 30), ln(-5, -30)]);
   assert.deepEqual(both(list, doc), { [MCB]: 1 });
   assert.ok(projectBoq(list, doc).notes.some((q) => q.startsWith('DİKKAT: tek hat katmanındaki 1 ')));
+});
+
+test('pano verisi olmayan çizimde (panosuz DXF) şemanın cihazları metrajdan düşmez', () => {
+  for (const old of [false, true]) {
+    const { doc, n } = sema();
+    if (old) unmark(doc);
+    for (const list of [[], [newPanel()]]) {
+      const a = both(list, doc);
+      assert.equal(a[MCB] + a[KAK], n);
+      assert.ok(!projectBoq(list, doc).notes.some((q) => q.includes('malzeme sayılmadı')));
+      assert.equal(projectBoq(list, doc).notes.some((q) => q.startsWith('DİKKAT: tek hat katmanındaki')), !!list.length);
+    }
+  }
+});
+
+test('eski çizim: kullanıcının aynı yazı oranıyla çizdiği tek hat sayılır; aynalanmış şema tanınır', () => {
+  const { doc, list, ids } = sema(); unmark(doc);
+  const ln = (y1, y2) => ({ type: 'LINE', layer: 'E-TEK-HAT', colorIndex: 256, startPoint: { x: -900, y: y1, z: 0 }, endPoint: { x: -900, y: y2, z: 0 } });
+  doc.addEntities('x', [mcb(-900, 0, 12.5), ln(6.25, 30), ln(-6.25, -30),
+    { type: 'TEXT', layer: 'E-TEK-HAT', colorIndex: 256, text: 'C16', startPoint: { x: -892, y: 1 }, endPoint: { x: -892, y: 1 }, textHeight: 2.5, rotation: 0 }]);
+  assert.deepEqual(both(list, doc), { [MCB]: 1 });
+  doc.transformIds('ayna', ids, [-1, 0, 0, 1, -5000, 0], true);
+  doc.transformIds('çevir', ids, [0, 1, -1, 0, 0, 9000], true);
+  assert.deepEqual(both(list, doc), { [MCB]: 1 });
+});
+
+test('birden çok pano, taşıma, silme, geri al / yinele', () => {
+  const doc = new CadDocument(), p2 = pano(); p2.name = 'TP-2'; p2.mainRcd = 300;
+  const list = [pano(), p2], ids = [];
+  list.forEach((p, i) => ids.push(doc.addEntities('şema', panelEntities(doc, p, [i * 900, 0], 2.5, list, null).entities)));
+  doc.addEntities('x', [mcb(-50, 0, 7.5)]);
+  const ok = () => assert.deepEqual(both(list, doc), { [MCB]: 1 });
+  ok();
+  doc.transformIds('taşı', ids[0], [1, 0, 0, 1, 33, -4000]); ok();
+  doc.undo(); ok(); doc.redo(); ok();
+  doc.deleteIds('sil', ids[1]); ok(); doc.undo(); ok(); doc.redo(); ok();
 });
 
 test('işaret .vcad (JSON) ve DXF gidiş-dönüşünde kalır', async () => {

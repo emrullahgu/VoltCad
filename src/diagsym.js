@@ -4,13 +4,17 @@
 // İşaret: INSERT'in _sema alanı (.vcad'de nesneyle, DXF'te VOLTCAD XDATA'sında; kayıt src/ext/dxfcompat.js). Kopyalar da taşır.
 // İşaretli sembol, bir ucu kendi katmanındaki bir çizgiye bağlı kaldıkça şema sayılır: şemadan tek başına plana kopyalanan
 // sembol gerçek malzemedir ve sayılır.
-// İşaretsiz eski çizim: üreticinin yerleşim izi aranır (E-TEK-HAT katmanı, iki ucu bağlı MCB / KAK, yazı yüksekliği ile
-// sembol boyu arasındaki sabit oran). Emin olunamayan sembol sayılır ve 'unsure' döner; metraj notu bunu bildirir.
+// İşaretsiz eski çizim: üreticinin yerleşim izi aranır (E-TEK-HAT katmanı, iki ucu bağlı MCB / KAK ve yanında üreticinin tam
+// yerine, tam boyda yazılmış etiket). Emin olunamayan sembol sayılır ve 'unsure' döner; metraj notu bunu bildirir.
+// Cetvelinde devre bulunmayan projede (ör. panosuz açılan DXF) cihazlar başka yerden sayılamaz: şema sembolleri de sayılır.
 
-export const DIAG_LAYER = 'E-TEK-HAT', SCHED_LAYER = 'E-CETVEL';
+export const DIAG_LAYER = 'E-TEK-HAT';
 const OLD_NAMES = new Set(['VC_MCB', 'VC_KAK']);
-/** yazı yüksekliği / sembol boyu oranları (sz = 5h; yazılar 0,75h 0,85h 0,9h ve h) */
-const RATIOS = [0.15, 0.17, 0.18, 0.2];
+/** Etiketin sembol merkezine göre yeri ve yüksekliği, sembol boyu (5h) cinsinden: [|x|, |y|, yükseklik] (src/panel.js panelEntities; ilk sürümden beri aynı) */
+const LABELS = { VC_MCB: [[0.12, 0.66, 0.17], [0.3, 0, 0.2]], VC_KAK: [[0.34, 0, 0.15], [0.3, 1.2, 0.2]] };
+
+/** Şemadaki cihazlar cetvelden sayılabiliyor mu */
+const hasSchedule = (list) => (list || []).some((p) => p?.circuits?.length);
 
 /** Üretilen şemanın eklemelerini işaretler (yerinde) */
 export function markDiagram(ents) { for (const e of ents) if (e.type === 'INSERT') e._sema = '1'; return ents; }
@@ -20,8 +24,10 @@ const dist = (p, x, y) => (p ? Math.hypot((+p.x || 0) - x, (+p.y || 0) - y) : In
 /**
  * Sınıflandırıcı: (e, kap) → 'diagram' (sayılmaz) | 'unsure' (sayılır, notla bildirilir) | '' (sıradan sembol).
  * kap: sembolün içinde durduğu blok tanımının nesneleri; verilmezse model alanı.
+ * list: pano listesi; cetvelde devre yoksa hiçbir sembol 'diagram' olmaz.
  */
-export function diagramClassifier(doc) {
+export function diagramClassifier(doc, list) {
+  const sched = hasSchedule(list);
   const cache = new Map();
   const layerOf = (ents, layer) => {
     const k = ents || doc;
@@ -43,16 +49,20 @@ export function diagramClassifier(doc) {
   return (e, ents = null) => {
     if (e?.type !== 'INSERT') return '';
     const layer = e.layer || '0';
-    if (!e._sema && !(OLD_NAMES.has(e.name) && layer === DIAG_LAYER && doc.layers?.has?.(SCHED_LAYER))) return '';
+    if (!e._sema && !(OLD_NAMES.has(e.name) && layer === DIAG_LAYER)) return '';
     const s = Math.abs(e.yScale ?? 1), r = e.rotation || 0, x = +e.insertionPoint?.x || 0, y = +e.insertionPoint?.y || 0;
     if (!(s > 0)) return '';
     const L = layerOf(ents, layer), dx = -Math.sin(r) * s / 2, dy = Math.cos(r) * s / 2; // uçlar: blokta (0, ±0,5)
     const at = (k) => L.ends.some((p) => dist(p, x + k * dx, y + k * dy) <= s * 0.02);
     const a = at(1), b = at(-1);
-    if (e._sema) return a || b ? 'diagram' : '';
+    if (e._sema) return !a && !b ? '' : sched ? 'diagram' : 'unsure';
     if (!a && !b) return '';
-    const sig = a && b && L.texts.some((q) => RATIOS.some((k) => Math.abs((+q.textHeight || 0) / s - k) < 0.002)
-      && Math.min(dist(q.startPoint, x, y), dist(q.endPoint, x, y)) <= s * 1.3);
+    const near = (p, u, v) => { // etiketin sembol eksenindeki yeri (aynalanmış şemada işaret değişir, yazı okunur kalsın diye satır boyu kadar kayar)
+      const X = ((+p?.x || 0) - x) / s, Y = ((+p?.y || 0) - y) / s, c = Math.cos(r), k = Math.sin(r), tol = (e.xScale ?? 1) * (e.yScale ?? 1) < 0 ? 0.2 : 0.02;
+      return Math.abs(Math.abs(X * c + Y * k) - u) < tol && Math.abs(Math.abs(Y * c - X * k) - v) < tol;
+    };
+    const sig = sched && a && b && L.texts.some((q) => LABELS[e.name].some(([u, v, h]) => Math.abs((+q.textHeight || 0) / s - h) < 0.002
+      && (near(q.startPoint, u, v) || near(q.endPoint, u, v))));
     return sig ? 'diagram' : 'unsure';
   };
 }

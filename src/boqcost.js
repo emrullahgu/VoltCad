@@ -128,7 +128,7 @@ export function costQuantities(list = [], doc = null, src = null, o = {}) {
     const names = new Set(list.map((p) => p.name));
     const dyn = new Map(DYNAMIC_SYMBOLS.map((d) => [d.name, d]));
     let inst = [];
-    const kindOf = diagramClassifier(doc), diag = { n: 0, unsure: 0 };
+    const kindOf = diagramClassifier(doc, list), diag = { n: 0, unsure: 0 };
     const skip = (e, box) => { const k = kindOf(e, box); if (k === 'diagram') diag.n += insertCount(e); else if (k && list.length) diag.unsure += insertCount(e); return k === 'diagram'; };
     try { inst = collectInstances(doc, { nested: !!o.nested, states: true, attrs: ['PANO'], duplicates: false, exploded: false, skip }).instances; } catch (err) { issues.push(t('Blok sayımı yapılamadı: {msg}', { msg: err.message })); }
     for (const x of inst) {

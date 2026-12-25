@@ -79,7 +79,8 @@ Aynı kalem farklı birimlerle girilmişse uzunluklar (`m`, `km`, `100 m`) ilk s
   - Anonim bloklar ve sayım tabloları sayılmaz.
   - Pano penceresinden çizime yerleştirilen tek hat şemasının sigorta ve KAK sembolleri sayılmaz: bu cihazlar pano cetvelinden sayılır. METRAJ ve Maliyet sekmesi sayılmayan sembol adedini notta yazar (`src/diagsym.js`).
   - Şema sembolü `_sema` işaretini taşır; işaret `.vcad` ve DXF'te saklanır, kopyalanan şemada da kalır. Şemadan tek başına plana kopyalanan sembol çizgiye bağlı olmadığından malzeme sayılır.
-  - İşaretsiz eski çizimde şema katmanından (`E-TEK-HAT`), bağlı çizgilerden ve yazı oranından tanınır. Emin olunamayan sembol sayılır ve notla bildirilir.
+  - İşaretsiz eski çizimde şema katmanından (`E-TEK-HAT`), bağlı çizgilerden ve etiketin tam yerinden tanınır. Emin olunamayan sembol sayılır ve notla bildirilir.
+  - Hiçbir panoda devre yoksa (ör. pano verisi olmayan DXF) şema sembolleri sayılır ve notla bildirilir: cihazlar başka satırda yoktur.
   - İç içe bloklar ayara bağlıdır. Varsayılan kapalıdır; METRAJ gibi yalnız üst düzey eklemeler sayılır.
   - Dinamik VoltCAD sembollerinde durum satır adına girer (`Priz — Çift`).
   - Pano: bloğun `PANO` özniteliğidir (AUTODEVRE/DEVRE atar). Boşsa `(pano dışı)`. Projede tanımlı olmayan pano adı uyarı verir.

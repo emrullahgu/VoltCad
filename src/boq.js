@@ -77,7 +77,7 @@ export function projectBoq(list, doc = null, src = null) {
   if (doc) for (const fn of EXT.boqSections || []) { try { const r = fn(doc); if (!r) continue; rows.push(...(r.rows || [])); extNotes.push(...(r.notes || [])); for (const n of r.skipBlocks || []) skip.add(n); } catch { /* eklenti hatası metrajı engellemez */ } }
   if (doc) {
     const lbl = new Map([...SYMBOLS, ...DYNAMIC_SYMBOLS].map((s) => [s.name, srcOut(s.label)]));
-    const sym = new Map(), kindOf = diagramClassifier(doc);
+    const sym = new Map(), kindOf = diagramClassifier(doc, list);
     for (const id of doc.order) {
       const e = doc.items.get(id)?.e;
       if (!e || e.type !== 'INSERT') continue;
