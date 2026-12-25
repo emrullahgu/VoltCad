@@ -171,7 +171,9 @@ function onKey(e) {
       stop(); if (!e.repeat) activate(level, btns[i]); return; // menüyü açan Enter basılı kalınca ilk öğe çalışmasın
     case 'Home': case 'End': if (i < 0) return; stop(); (e.key === 'Home' ? btns[0] : btns.at(-1)).focus(); return;
     case 'Tab': stop(); if (i >= 0) leaveMenu(true); return;
-    case 'Backspace': if (hints) { stop(); hints.back(); } return;
+    case 'Backspace': case 'Delete': // menü açıkken seçili nesneler silinmez (main.js); kutuda yazarken menü kapanır, tuş kutunundur
+      if (i < 0 && /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) { closeMenus(); return; }
+      stop(); if (e.key === 'Backspace') hints?.back(); return;
     default:
       if (e.key.length !== 1 || !noCtrl(e)) return;
       if (hints) { stop(); if (e.repeat) return; const b = hints.pick(e.key, e.code); if (b) { b.focus(); activate(level, b); } return; }
