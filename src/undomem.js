@@ -143,7 +143,7 @@ export function enforceBudget(doc) {
   const st = doc?.undoStack;
   if (!Array.isArray(st) || !st.length) return 0;
   const g = groups.get(doc);
-  const cap = undoSettings.control === 'NONE' ? 0 : undoSettings.control === 'ONE' && !held.has(doc) ? 1 : Infinity;
+  const cap = undoSettings.control === 'NONE' ? 0 : undoSettings.control === 'ONE' && !held.has(doc) && g?.stack !== st ? 1 : Infinity; // açık grup da tek adımdır: kapanınca uygulanır (LISP, UNDO BE…E)
   let k = Math.max(0, st.length - cap);
   let dropped = 0;
   if (cap > 0) {
@@ -256,8 +256,7 @@ export function undoEnd(doc) {
   const st = doc.undoStack;
   const start = Math.max(0, Math.min(g.start, st.length));
   const n = st.length - start;
-  if (n <= 0) return null;
-  if (n === 1) return st[start];
+  if (n < 2) { enforceBudget(doc); return n > 0 ? st.at(-1) : null; }
   const ops = st.splice(start, n);
   const parts = [];
   let cur = [];

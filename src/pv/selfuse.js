@@ -6,8 +6,9 @@
 // Batarya, talep yönetimi ve tarifeler bu birimde yoktur. Örnek profiller KURGUSALDIR (gerçek ölçüm değildir).
 import { parseTimeStamp, parseClock, slashDayFirst } from './weather.js';
 
-import { t, fmtNum, tc } from '../i18n.js';
+import { t, fmtNum, tc, brokenDigits } from '../i18n.js';
 const numv = (v) => { if (v === '' || v == null) return null; if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (brokenDigits(String(v))) return null;
   let s = String(v).trim().replace(/[\s\u00a0\u202f]/g, '');
   // iki ayraç birlikteyse sonda olan ondalıktır ("1.234,5" / "1,234.5"); aynı ayraç birden çoksa binliktir
   const c = s.lastIndexOf(','), p = s.lastIndexOf('.');

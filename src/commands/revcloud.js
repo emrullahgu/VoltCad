@@ -109,10 +109,11 @@ export function revcloudTool(ed) {
   const target = () => { const it = ed.doc.items.get(S.obj); if (!it) return null; const e = structuredClone(it.e); normalizeOcs(e); return e; };
   const make = (pts, closed, reverse = false) => {
     const vertices = cloudFromPath(pts, { arc: arcLen(), closed, reverse, calligraphy: calligraphy() });
-    return vertices && { type: 'LWPOLYLINE', ...ed.markupLayer(), flag: closed ? 1 : 0, constantWidth: 0, vertices };
+    return vertices && { type: 'LWPOLYLINE', layer: ed.app.markupLayer || 'REVİZYON', colorIndex: 256, isVisible: true, flag: closed ? 1 : 0, constantWidth: 0, vertices };
   };
   const done = (e, del = null) => {
     if (!e) { msg(ed, t('Bulut oluşturulamadı: alan ya da yay uzunluğu uygun değil'), true); return false; }
+    ed.markupLayer(); // katman nesneyle açılır; önizleme çizimi değiştirmez
     const ch = [{ id: newId(), before: null, after: e }];
     if (del != null) ch.push({ id: del, before: structuredClone(ed.doc.items.get(del).e), after: null });
     ed.doc.commit(t('Revizyon bulutu'), ch);
@@ -171,7 +172,7 @@ export function revcloudTool(ed) {
     ask(t('Sonraki noktayı belirtin'), {
       keywords: S.pts.length > 1 ? [KW.undo] : [],
       onPoint: (p) => { if (dist(p, S.pts.at(-1)) > 0) S.pts.push(p); way(); },
-      onKeyword: () => { S.pts.pop(); way(); },
+      onKeyword: () => { S.pts.pop(); ed.lastPoint = S.pts.at(-1); way(); },
       onEnter: () => {
         const e = target(), l = e ? spliceCloud(e, S.pts) : [];
         if (!l.length) { msg(ed, t('Yeni sınırın iki ucu polyline’ın farklı köşelerine gelmeli'), true); return; }
@@ -197,7 +198,7 @@ export function revcloudTool(ed) {
     ask(t('Sonraki noktayı belirtin'), {
       keywords: S.pts.length > 1 ? [KW.undo] : [],
       onPoint: (p) => { if (dist(p, S.pts.at(-1)) > 0) S.pts.push(p); next(); },
-      onKeyword: () => { S.pts.pop(); next(); },
+      onKeyword: () => { S.pts.pop(); ed.lastPoint = S.pts.at(-1); next(); },
       onEnter: () => { if (S.pts.length < 3) { msg(ed, t('En az 3 nokta gerekli'), true); return; } done(make(S.pts, true)); },
     });
   }
