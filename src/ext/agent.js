@@ -16,6 +16,7 @@ import {
   agentToolRegistry, agentPrivacy, agentProviders, registry, setSysvar, getSysvar, onActiveDoc,
 } from '../ext-api.js';
 import { t, tn, getLang, langInfo, fmtNum, numLocale } from '../i18n.js';
+import { sayi } from '../karar.js';
 import { createProposalStore } from '../agent/proposals.js';
 import { summarizeDrawing, makeDocView } from '../agent/context.js';
 import { buildSystemPrompt, buildContextText } from '../agent/prompt-tr.js';
@@ -410,6 +411,8 @@ function settingsDialog() {
           if (pr.errors.length) { err.textContent = pr.errors.join(' · '); return; }
           const cur = normCurrency(costCur.value);
           if (!cur) { err.textContent = t('Para birimi üç harfli ISO kodu (TRY, USD, EUR…) ya da ₺ $ € £ olmalı'); return; }
+          const bos = [[runTok, t('İstek başına token bütçesi')], [sesTok, t('Oturum token sınırı')], [turns, t('Tur sınırı')], [costAmt, t('Oturum harcama sınırı')]].find(([el]) => sayi(el.value) == null);
+          if (bos) { err.textContent = t('{alan}: değer girin (boş bırakılan sınır "sınırsız" sayılmaz)', { alan: bos[1] }); return; }
           const amt = Number(costAmt.value) || 0;
           saveUiSettings({ pricing: pr.items, maxRunTokens: Number(runTok.value) || 0, maxSessionTokens: Number(sesTok.value) || 0, maxTurns: Number(turns.value) || DEFAULT_SETTINGS.maxTurns, maxCost: { amount: amt, currency: cur } });
           if (amt > 0 && !pr.items.some((r) => r.currency === cur)) toast(t('Harcama sınırının para birimi ({cur}) ücret tablosunda yok; bu sınır işlemez.', { cur }), true);
