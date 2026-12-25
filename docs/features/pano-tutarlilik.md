@@ -50,6 +50,10 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - BOYUTLANDIR otomatik kesmede panonun Ze değerinden küçük bir empedans kullanmaz; kaynak verisi de Ze de yoksa "denetlenemedi" yazar (ayrıntı: [dimension](dimension.md)).
 - Panoya girilen Ze ağdan hesaplanan değerden %5'ten fazla küçükse PANO da otomatik kesmede hesaplanan (büyük) değeri kullanır ve uyuşmazlığı yazar (`PNL.ZENET`). Tali panolar kullanılan değerden türetilir. IT sistemde karşılaştırma yapılmaz. ARIZASIM Ik1 min'de aynı kuralı uygular. Kesme kapasitesi ve seçicilik ise en büyük akımla, yani girilen küçük Ze ile (U0/Ze) denetlenir. Panonun Ik1 min değeri (rapor, TCC) büyük empedanstan bulunur.
 
+- **Tıbbi mekân:** Program IEC 60364-7-710 kurallarını (tıbbi IT sistemi, KAK seçimi, ek eş potansiyel kuşaklama, güvenlik beslemesi, aktarma süresi) denetlemez. Bu mekânlardaki devrelere "Uygun" yazılmaz; `PNL.MED` nedenini yazar. Mekân, pano penceresindeki **Tıbbi mekân** alanından (grup 0, 1, 2) ya da pano adı ve devre açıklamasından ("Ameliyathane", "Röntgen", "Operating room"…) tanınır. Yanlış tanınan panoda **tıbbi değil** seçin. Alan pano içindir: farklı gruptaki odaları ayrı panolara bölün. Grup 2 seçili IT panosunda priz devresi için KAK istenmez.
+- **IT bölümü:** TN ya da TT panodan beslenen IT panosu ayırma trafosu gerektirir; bu trafo modelde yoktur. Ze üst panodan türetilmez (panoya girin) ve Σ%e "denetlenemedi" olur. Yalıtım izleme cihazı IT bölümünün başladığı panoda aranır.
+- **Birden çok kaynak:** Ağ modelinde panoyu besleyebilen jeneratör, KGK, depolama ya da ikinci trafo varsa PANO, aşırı akımla kesmeyi "denetlenemedi" yazar: hesap yalnız proje kaynağıyladır, jeneratörde kısa devre akımı daha küçüktür. BOYUTLANDIR bütün işletme modlarını denetler. KAK ile sağlanan kesme ve şebekeye paralel çalışan FV bu kuralın dışındadır.
+
 ## Çizimden aktarım (DEVRE ve "Çizimden güncelle")
 
 - GUC metni: `300`, `1,2 kW`, `2000 W`, `1.200` (1200 W). Boş ya da okunamayan güç 0 sayılmaz: P küçültülmez (bilinen toplam daha büyükse ona çıkar), devre "kontrol edilemedi" olur. Bütün güçler girilip ya da o semboller kaldırılıp yeniden aktarılınca kalkar. P cetvelde elle yazılınca da kalkar (aynı değer yeniden yazılabilir) ve sonraki aktarımlarda geri gelmez; devrenin sembolleri ya da güçleri değişirse yeniden denetlenemez olur. Elle yazılan P çizimdeki bilinen toplamdan küçükse geçerli sayılmaz.
@@ -67,6 +71,7 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 
 - Pano adı değişince çizimdeki semboller, linye güzergâhları ve etiketleri, ağ modelindeki bara / şalter başvuruları ve hesap ayarları da değişir; çizim ya da ağ değiştiyse tek geri alma adımıdır. Daha önce yerleştirilen tek hat, cetvel ve kolon şeması yenilenmez.
 - Silinen panonun tali panoları üst panoya bağlanır; silinen panoda tanımlı topraklama sistemini, kök silindiyse boş olan besleme şeklini alır. Çizimde kalan semboller bildirilir.
+- Pencerede silinen devrenin ağ modeli ve hesap ayarları (şalter durumu, faz bağlantısı, kalkış sırası, TCC / ark kaydı) da silinir; aynı numarayı alan yeni devreye geçmez. HARMONIK satırının adı kullanıcınındır, değişmez.
 
 ## Linye etiketindeki kablo
 

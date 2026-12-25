@@ -13,6 +13,7 @@ import { cableConflicts } from '../cabletext.js';
 import { izMissText, typicalCurve, MAGNETIC, CMIN } from '../ampacity.js';
 import { lvVolt } from '../verdict.js';
 import { rowDeviceText } from '../selectivity.js';
+import { medicalOf } from '../medical.js';
 
 /** Çevirmen: arayüz dili; inOutLang içinde belgenin çıktı dili (çevrilen maddeler bu yüzden get ile okunur) */
 let t = tUI;
@@ -153,7 +154,7 @@ export const ROW_RULES = [
   {
     kind: 'rcd', code: 'PNL.RCD', severity: 'error', clause: 'IEC 60364-4-41 411.3.3',
     fix: t('Priz devresine ≤ 30 mA kaçak akım koruma (KAK) ekleyin'),
-    when: (x) => !x.row.virtual && x.kindOf(x.row) === 'priz' && !x.rcdOf(x.row),
+    when: (x) => !x.row.virtual && x.kindOf(x.row) === 'priz' && !x.rcdOf(x.row) && !(String(x.pn.med) === '2' && x.row.sys === 'IT'), // tıbbi IT'de KAK istenmez (PNL.MED "denetlenemedi" yazar)
     text: () => t('Priz devresinde ≤ 30 mA KAK yok (IEC 60364-4-41 411.3.3 ek koruma)'),
   },
   {
@@ -197,6 +198,13 @@ export const ROW_RULES = [
     fix: t('Devrenin eksik ya da geçersiz girdisini düzeltin'),
     when: (x) => x.row.izMiss?.length > 0,
     text: (x) => t('Iz′ düzeltme girdisi eksik ya da geçersiz: {list} — denetlenemedi', { list: izMissText(x.row.izMiss, t) }),
+  },
+  {
+    // programda 710 kuralı yok: öbür denetimler sağlansa da tıbbi mekân devresi "uygun" olamaz
+    kind: 'med', code: 'PNL.MED', severity: 'unchecked', unk: true, clause: 'IEC 60364-7-710',
+    fix: t('Tıbbi mekân kurallarını elle doğrulayın; mekân tıbbi değilse pano penceresinde "Tıbbi mekân" alanından belirtin'),
+    when: (x) => !!medicalOf(x.pn, x.row),
+    text: (x) => { const g = medicalOf(x.pn, x.row).group; return t('Tıbbi mekân ({grup}): IEC 60364-7-710 kuralları (tıbbi IT sistemi, KAK seçimi, ek eş potansiyel kuşaklama, güvenlik beslemesi ve aktarma süresi) programda denetlenmiyor, elle doğrulayın', { grup: g ? t('grup {n}', { n: g }) : t('grubu seçilmedi') }); },
   },
 ];
 

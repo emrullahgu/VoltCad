@@ -12,7 +12,7 @@ import { rowRuleHits, inOutLang, cableConflictText } from './rules/panel-rows.js
 import { withSection, setSection, cableShown } from './cabletext.js';
 import { phaseDrops } from './feedvd.js';
 import { normBuswayRef, buswayDrop, buswayXKnown } from './net/busway.js';
-import { earthingResolver } from './net/protection.js';
+import { earthingResolver, altSourcePanels } from './net/protection.js';
 import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './verdict.js';
 import { feedDropMiss, icnStatus, icnBadText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL } from './rules/panel-level.js';
 import { t, tOut, N_, numLocale, getOutLang, getLang, tcOut } from './i18n.js';
@@ -153,7 +153,7 @@ const hotOf = (f) => hotFactor(f?.ins || insulationOf(f?.cable));
 const zInputs = (f, x) => (f?.busway ? buswayXKnown(f.busway) : given(f?.L) && +f.L >= 0 && posOf(f?.S) != null && !wrong(f?.Spe) && !wrong(x));
 
 /**
- * Otomatik kesme denetimi. Dönüş {loop, miss}: miss, denetimin neden yapılamadığı ('L' | 'Ze' | 'RA' | 'In' | 'II' | 'S' | 'U' | 'TTZ' | 'ITKAK') ya da null.
+ * Otomatik kesme denetimi. Dönüş {loop, miss}: miss, denetimin neden yapılamadığı ('L' | 'Ze' | 'RA' | 'In' | 'II' | 'S' | 'U' | 'TTZ' | 'ITKAK' | 'SRC') ya da null.
  * Eksik hat boyuyla (L = 0 alt sınırı) bile sağlanmıyorsa sonuç kesindir ve loop döner.
  */
 function rowLoop(pn, c, In, np) {
@@ -194,6 +194,7 @@ function rowLoop(pn, c, In, np) {
   if (loop.okAny && bw?.R > 0 && !buswayXKnown(c.busway)) return { loop: null, miss: 'bwX' };
   if (loop.okAny && ttLow) return { loop: null, miss: 'TTZ' };
   if (!loop.okAny && sys === 'IT' && own) return { loop: null, miss: 'ITKAK' };
+  if (loop.ok && !loop.okRcd && pn.altSrc) return { loop: null, miss: 'SRC' }; // jeneratör / KGK beslemesinde Ik1 daha küçüktür: aşırı akımla kesme kanıtlanmış sayılmaz
   return { loop, miss: null };
 }
 
@@ -315,6 +316,9 @@ export function computeProject(list, src = null) {
   //  - kök panoda: kaynak/trafo tanımlıysa IEC 60909 faz-PE döngüsü (Dyn, Z(0)T = Z(1)T) + besleme kablosu döngüsü
   const zeMemo = new Map();
   const sysOf = earthingResolver({ list }, panelNet());
+  const altSrc = altSourcePanels(list, panelNet());
+  // IT bölümü TN / TT panodan ancak ayırma trafosuyla beslenir: Ze ve Σ%e bu trafonun üzerinden türetilemez
+  const sepOf = (pn) => { const par = pn.parent && byName.get(pn.parent); return !!par && (sysOf(pn.name).sys === 'IT') !== (sysOf(par.name).sys === 'IT'); };
   const srcLoop = scMap?.source?.loop || null;
   const zeOf = (pn, depth = 0) => {
     if (zeMemo.has(pn.name)) return zeMemo.get(pn.name);
@@ -323,7 +327,7 @@ export function computeProject(list, src = null) {
     const typed = from ? posOf(pn.Ze) : null; // 0 ya da eksi döngü empedansı olamaz: denetim yapılmaz, sessizce türetilmez
     if (!from || typed != null) {
       const par = pn.parent && byName.get(pn.parent);
-      const up = par && depth < 50 ? zeOf(par, depth + 1) : null, zp = up?.net ?? up?.z ?? null;
+      const up = par && depth < 50 && !sepOf(pn) ? zeOf(par, depth + 1) : null, zp = up?.net ?? up?.z ?? null;
       if (zp != null) metal = !!up.metal;
       const f = pn.feeder || {};
       const bwLoop = feederBuswayZ(f, { loop: true }); // d3b/busbar-fix: bara kanalı beslemesi faz-PE döngüsü
@@ -360,7 +364,7 @@ export function computeProject(list, src = null) {
     const eff = { ...pn };
     if (ze.derived) eff.Ze = ze.z; else if (ze.net != null) { eff.Ze = ze.net; eff.ZeIk = ze.z; } // ZeIk: en büyük akım denetimleri (kesme kapasitesi, seçicilik) girilen küçük değerle
     const earth = sysOf(pn.name);
-    eff.sys = earth.sys; eff.zeMetal = ze.metal;
+    eff.sys = earth.sys; eff.zeMetal = ze.metal; eff.altSrc = altSrc.has(pn.name);
     eff.supply = supplyOf(pn);
     if (ik3Auto) eff.Ik3 = +(sc.Ik3 / 1000).toFixed(3);
     const res = computePanel(eff, virtual);
@@ -384,7 +388,7 @@ export function computeProject(list, src = null) {
     r.cumFeedMax = Math.max(r.cumFeed, ...Object.values(r.cumPh));
     // besleme boyu ya da yükü eksikse Σ%e yalnız alt sınırdır: aşıyorsa kesin uygunsuz, aşmıyorsa denetlenemedi
     const upUnk = par ? memo.get(par.name)?.cumUnk : null;
-    r.cumUnk = upUnk || (r.incomplete.length ? 'load' : feedDropMiss(pn));
+    r.cumUnk = upUnk || (r.incomplete.length ? 'load' : feedDropMiss(pn)) || (sepOf(pn) ? 'sep' : null);
     for (const row of r.rows) {
       const pct = row.pct ?? 0, sum = r.cumFeed + pct;
       const max = Math.max(sum, (r.cumPh[row.phase] ?? r.cumFeedMax) + pct); // faz dengesizliğiyle

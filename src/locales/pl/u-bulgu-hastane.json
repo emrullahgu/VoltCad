@@ -1,0 +1,12 @@
+{
+  "Tıbbi mekân": "Pomieszczenie medyczne",
+  "tıbbi değil": "niemedyczne",
+  "grup {n}": "grupa {n}",
+  "grubu seçilmedi": "nie wybrano grupy",
+  "Tıbbi mekân ({grup}): IEC 60364-7-710 kuralları (tıbbi IT sistemi, KAK seçimi, ek eş potansiyel kuşaklama, güvenlik beslemesi ve aktarma süresi) programda denetlenmiyor, elle doğrulayın": "Pomieszczenie medyczne ({grup}): program nie sprawdza wymagań IEC 60364-7-710 (medyczny układ IT, dobór RCD, dodatkowe połączenia wyrównawcze, zasilanie bezpieczeństwa i czas przełączania); sprawdź je ręcznie",
+  "Tıbbi mekân kurallarını elle doğrulayın; mekân tıbbi değilse pano penceresinde \"Tıbbi mekân\" alanından belirtin": "Sprawdź ręcznie wymagania dla pomieszczeń medycznych; jeśli pomieszczenie nie jest medyczne, zaznacz to w polu \"Pomieszczenie medyczne\" w oknie rozdzielnicy",
+  "IEC 60364-7-710 kuralları programda denetlenmez: tıbbi mekândaki devrelere \"uygun\" yazılmaz. Otomatik: pano adı ve devre açıklamasından": "Program nie sprawdza wymagań IEC 60364-7-710: obwody w pomieszczeniach medycznych nigdy nie są oznaczane jako zgodne. Automatycznie: z nazwy rozdzielnicy i opisu obwodu",
+  "ağ modelinde başka kaynak (jeneratör, KGK, trafo) da besliyor, kesme yalnız proje kaynağıyla hesaplandı — BOYUTLANDIR ile denetleyin": "rozdzielnicę zasila też inne źródło z modelu sieci (generator, UPS, transformator), a wyłączenie obliczono tylko dla źródła projektu — sprawdź poleceniem BOYUTLANDIR",
+  "Kaynaktan Σ%e denetlenemedi: IT sistemi besleyen ayırma trafosunun gerilim düşümü modelde yok": "Nie można sprawdzić Σ%e od źródła: w modelu brak spadku napięcia transformatora separacyjnego zasilającego układ IT",
+  "Yük listesi panolardan doldurulduktan sonra pano yükleri değişti: jeneratör gücü eski yüke göre hesaplandı — \"{button}\" ile yenileyin": "Obciążenia rozdzielnic zmieniły się po wypełnieniu listy: moc generatora obliczono dla starych obciążeń — odśwież przyciskiem \"{button}\""
+}

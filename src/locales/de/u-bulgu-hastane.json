@@ -1,0 +1,12 @@
+{
+  "Tıbbi mekân": "Medizinischer Bereich",
+  "tıbbi değil": "nicht medizinisch",
+  "grup {n}": "Gruppe {n}",
+  "grubu seçilmedi": "Gruppe nicht gewählt",
+  "Tıbbi mekân ({grup}): IEC 60364-7-710 kuralları (tıbbi IT sistemi, KAK seçimi, ek eş potansiyel kuşaklama, güvenlik beslemesi ve aktarma süresi) programda denetlenmiyor, elle doğrulayın": "Medizinischer Bereich ({grup}): Die Regeln der IEC 60364-7-710 (medizinisches IT-System, RCD-Auswahl, zusätzlicher Schutzpotentialausgleich, Sicherheitsstromversorgung und Umschaltzeit) werden vom Programm nicht geprüft; bitte von Hand nachweisen",
+  "Tıbbi mekân kurallarını elle doğrulayın; mekân tıbbi değilse pano penceresinde \"Tıbbi mekân\" alanından belirtin": "Regeln für medizinische Bereiche von Hand nachweisen; ist der Bereich nicht medizinisch, dies im Verteilerfenster im Feld \"Medizinischer Bereich\" angeben",
+  "IEC 60364-7-710 kuralları programda denetlenmez: tıbbi mekândaki devrelere \"uygun\" yazılmaz. Otomatik: pano adı ve devre açıklamasından": "Das Programm prüft die Regeln der IEC 60364-7-710 nicht: Stromkreise in medizinischen Bereichen werden nie als konform ausgewiesen. Automatisch: aus Verteilername und Stromkreisbeschreibung",
+  "ağ modelinde başka kaynak (jeneratör, KGK, trafo) da besliyor, kesme yalnız proje kaynağıyla hesaplandı — BOYUTLANDIR ile denetleyin": "im Netzmodell speist auch eine weitere Quelle (Generator, USV, Transformator), die Abschaltung wurde nur mit der Projektquelle berechnet — mit BOYUTLANDIR prüfen",
+  "Kaynaktan Σ%e denetlenemedi: IT sistemi besleyen ayırma trafosunun gerilim düşümü modelde yok": "Σ%e ab Einspeisung nicht prüfbar: Der Spannungsfall des Trenntransformators, der das IT-System speist, ist nicht im Modell",
+  "Yük listesi panolardan doldurulduktan sonra pano yükleri değişti: jeneratör gücü eski yüke göre hesaplandı — \"{button}\" ile yenileyin": "Nach dem Füllen der Lastliste aus den Verteilern haben sich die Verteilerlasten geändert: Die Generatorleistung beruht auf den alten Lasten — mit \"{button}\" aktualisieren"
+}

@@ -1,0 +1,12 @@
+{
+  "Tıbbi mekân": "医疗场所",
+  "tıbbi değil": "非医疗",
+  "grup {n}": "{n} 类",
+  "grubu seçilmedi": "未选择类别",
+  "Tıbbi mekân ({grup}): IEC 60364-7-710 kuralları (tıbbi IT sistemi, KAK seçimi, ek eş potansiyel kuşaklama, güvenlik beslemesi ve aktarma süresi) programda denetlenmiyor, elle doğrulayın": "医疗场所 ({grup}): 程序不校验 IEC 60364-7-710 的规则 (医用 IT 系统、RCD 选择、辅助等电位联结、安全电源及切换时间)，请人工核实",
+  "Tıbbi mekân kurallarını elle doğrulayın; mekân tıbbi değilse pano penceresinde \"Tıbbi mekân\" alanından belirtin": "请人工核实医疗场所的规则；如果不是医疗场所，请在配电箱窗口的“医疗场所”栏中注明",
+  "IEC 60364-7-710 kuralları programda denetlenmez: tıbbi mekândaki devrelere \"uygun\" yazılmaz. Otomatik: pano adı ve devre açıklamasından": "程序不校验 IEC 60364-7-710 的规则: 医疗场所的回路不会显示为“合格”。自动: 根据配电箱名称和回路说明判断",
+  "ağ modelinde başka kaynak (jeneratör, KGK, trafo) da besliyor, kesme yalnız proje kaynağıyla hesaplandı — BOYUTLANDIR ile denetleyin": "网络模型中还有其他电源 (发电机、UPS、变压器) 为该配电箱供电，而切断仅按项目电源计算 — 请用 BOYUTLANDIR 校验",
+  "Kaynaktan Σ%e denetlenemedi: IT sistemi besleyen ayırma trafosunun gerilim düşümü modelde yok": "无法校验从电源起算的 Σ%e: 模型中没有为 IT 系统供电的隔离变压器的电压降",
+  "Yük listesi panolardan doldurulduktan sonra pano yükleri değişti: jeneratör gücü eski yüke göre hesaplandı — \"{button}\" ile yenileyin": "从配电箱填充负荷列表后，配电箱负荷已更改: 发电机容量按旧负荷计算 — 请用“{button}”刷新"
+}

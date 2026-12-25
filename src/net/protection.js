@@ -120,6 +120,21 @@ export function earthingResolver(project, net = null) {
   return (name) => of(name);
 }
 
+/**
+ * Proje kaynağından (şebeke / trafo) başka kaynağın da besleyebildiği panolar: ek kaynağın barası, ona kuplajla bağlı baralar ve bunların tali
+ * panoları. FV sayılmaz (şebekeye paralel çalışır; şebekenin kısa devre akımını azaltmaz). net: doc.net (ham ya da normalize)
+ */
+export function altSourcePanels(list, net = null) {
+  const out = new Set(), low = (s) => String(s ?? '').trim().replace(/^[PN]:/, '').toLocaleLowerCase('tr-TR');
+  const q = (Array.isArray(net?.sources) ? net.sources : []).filter((s) => s?.bus && s.kind !== 'pv').map((s) => low(s.bus));
+  const seen = new Set(q), go = (k) => { if (k && !seen.has(k)) { seen.add(k); q.push(k); } };
+  for (let i = 0; i < q.length; i++) {
+    for (const p of list) { if (low(p?.name) === q[i]) out.add(p.name); if (p?.parent && low(p.parent) === q[i]) go(low(p.name)); }
+    for (const c of Array.isArray(net?.couplings) ? net.couplings : []) { if (low(c?.a) === q[i]) go(low(c.b)); else if (low(c?.b) === q[i] && c.dir !== 'a2b') go(low(c.a)); }
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- KAK tipi
 export const RCD_RANK = { AC: 0, A: 1, F: 2, B: 3 };
 export const LOAD_TYPES = {
@@ -223,8 +238,8 @@ export function protectionCheck(project, { net = null, settings = null } = {}) {
     }
     // TN-C
     if (S.sys === 'TN-C' && mr) add('PROT.TNC_RCD', 'error', t('{name}: TN-C bölümünde KAK kullanılamaz (PEN iletkeni ayrılmadan) — ana KAK {IdN} mA', { name: pn.name, IdN: mr.IdN }), PROT_CLAUSE.tnRcd, { panel: pn.name }, t('KAK\'tan önce PEN\'i N ve PE olarak ayırın (TN-C-S)'), 'main');
-    // IT: yalıtım izleme
-    if (S.sys === 'IT' && isRoot && !pn.imd) add('PROT.IT_IMD', 'error', t('{name}: IT sistemde yalıtım izleme cihazı (IMD) tanımlı değil', { name: pn.name }), PROT_CLAUSE.itImd, { panel: pn.name }, t('Pano alanında "Yalıtım izleme" işaretleyin / IMD ekleyin'));
+    // IT: yalıtım izleme — IT bölümünün başladığı panoda (kök ya da ayırma trafosuyla TN / TT panodan beslenen)
+    if (S.sys === 'IT' && (isRoot || sysOf(pn.parent).sys !== 'IT') && !pn.imd) add('PROT.IT_IMD', 'error', t('{name}: IT sistemde yalıtım izleme cihazı (IMD) tanımlı değil', { name: pn.name }), PROT_CLAUSE.itImd, { panel: pn.name }, t('Pano alanında "Yalıtım izleme" işaretleyin / IMD ekleyin'));
     // SPD
     const spd = spdOf(pn);
     if (isRoot) {
