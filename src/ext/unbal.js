@@ -17,7 +17,7 @@ import { runUnbalanced } from '../net/unbalrun.js';
 import { normalizeUbSettings, unbalCsv, UB_DEFAULTS, UB_RULES, UB_REFS, XF_CONNS } from '../net/unbal.js';
 import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { commitNet } from './netmodel.js';
-import { t, tOut, tnOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tOut, tnOut, numLocale, getOutLang, tc } from '../i18n.js';
 import { toOut } from '../i18nout.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
@@ -229,7 +229,7 @@ function resultNodes(U, M, { h, f }) {
     td(b.name, false), td(b.kind === 'xf' ? t('trafo {conn}', { conn: b.meta?.conn || '' }) : b.meta?.lineType || b.kind, false), td(b.mag.map((x) => f(x, 1)).join(' / ')), td(f(b.In, 1)), td(f(b.Ires, 1)), td(f(b.P, 2)), td(f(b.loss.P, 0))))));
   const loads = [...S.loads.values()].filter((l) => !l.fixed);
   out.push(title(t('Yükler')));
-  out.push(tbl([t('Yük'), t('Bağlantı'), t('U en düşük V'), 'pu', 'P kW', 'IN A'], loads.map((l) => (l.energized
+  out.push(tbl([t('Yük'), tc('sargı', 'Bağlantı'), t('U en düşük V'), 'pu', 'P kW', 'IN A'], loads.map((l) => (l.energized
     ? h('tr', { 'data-load': l.id }, td(`${l.meta?.name || l.id}${l.meta?.desc ? ' ' + l.meta.desc : ''}`, false), td(`${l.conn} ${l.wiring}`, false), td(f(l.Umin, 1)), td(f(l.puMin, 3)), td(f(l.P, 2)), td(f(l.In, 1)))
     : h('tr', {}, td(l.meta?.name || l.id, false), h('td', { colspan: 5, class: 'muted' }, l.skipped ? t('faz yok — çözüme katılmadı') : t('enerjisiz')))))));
   return out;
@@ -245,7 +245,7 @@ function editNodes(M, { h, rerender }) {
   if (loads.length) {
     out.push(title(t('Yük faz bağlantısı (boş: pano cetvelindeki faz)')));
     out.push(h('div', { style: 'overflow:auto;max-height:24vh' }, h('table', { class: 'count-table', style: 'font-size:11px' },
-      h('thead', {}, h('tr', {}, h('th', {}, t('Devre')), h('th', {}, t('Cetvel')), h('th', {}, t('Bağlantı')), h('th', {}, t('3F sargı')))),
+      h('thead', {}, h('tr', {}, h('th', {}, t('Devre')), h('th', {}, t('Cetvel')), h('th', {}, tc('sargı', 'Bağlantı')), h('th', {}, t('3F sargı')))),
       h('tbody', {}, ...loads.map((n) => {
         const ov = N.loadConn[n.id] || {};
         const sel = (k, opts) => h('select', { onchange: (e) => { setLoadConn(n.id, { [k]: e.target.value || null }).then(rerender); } }, ...opts.map(([v, l]) => h('option', { value: v, selected: String(ov[k] ?? '') === v }, l)));

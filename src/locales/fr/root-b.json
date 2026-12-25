@@ -359,7 +359,7 @@
   "Yıldırımdan korunma (IEC 62305-3)": "Protection contre la foudre (IEC 62305-3)",
   "Yakalama çubuğu, h = {h} m": "Pointe captrice, h = {h} m",
   "Yakalama çubuğu (yükseklik tanımsız)": "Pointe captrice (hauteur non définie)",
-  "adet": "u",
+  "adet": "pcs",
   "Yakalama iletkeni ({layer} katmanı)": "Conducteur de capture (calque {layer})",
   "{n} nesne": {
     "one": "{n} objet",

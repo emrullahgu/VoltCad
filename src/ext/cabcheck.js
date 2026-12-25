@@ -147,7 +147,7 @@ async function openDialog() {
             res.append(tt);
             if (A.heat) {
               const ht = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:4px' });
-              ht.append(h('tr', {}, ...[t('Sıra'), t('Tür'), 'Σ P W', t('Alan dm²'), 'W/dm²'].map((tv) => h('th', {}, tv))));
+              ht.append(h('tr', {}, ...[tc('pano', 'Sıra'), t('Tür'), 'Σ P W', t('Alan dm²'), 'W/dm²'].map((tv) => h('th', {}, tv))));
               for (const r of A.heat.rows) ht.append(h('tr', {}, h('td', {}, String(r.rail + 1)), h('td', {}, r.kind === 'plate' ? 'plaka' : r.role === 'X' ? 'klemens' : 'ray'), h('td', { style: 'text-align:right' }, fmt(r.P, 1)), h('td', { style: 'text-align:right' }, fmt(r.area, 2)), h('td', { style: 'text-align:right' }, fmt(r.density, 2))));
               res.append(h('div', { style: 'margin-top:6px' }, t('Isı yoğunluğu (cihaz kayıpları; dağıtılmamış iletken/bara/elle kayıp {unassigned} W)', { unassigned: fmt(A.heat.unassigned, 1) })), ht);
             }

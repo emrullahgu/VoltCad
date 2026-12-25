@@ -955,7 +955,7 @@
   " — bağlı standart yok (STANDARDS)": " — aucune norme associée (STANDARDS)",
   "Katman çevir — standart katmanlara eşle (LAYTRANS)": "Convertir les calques — mettre en correspondance avec les calques normalisés (LAYTRANS)",
   "Katman çevirisi için katman tanımlı bir standart bağlayın (STANDARDS)": "Associez une norme contenant des définitions de calques pour la conversion des calques (STANDARDS)",
-  "standart": "norme",
+  "standart": "normalisé",
   "Çevrilecek katman seçilmedi": "Aucun calque sélectionné à convertir",
   "Katman çevir (LAYTRANS)": "Convertir les calques (LAYTRANS)",
   "Standart: {name}. Standart dışı katmanlar seçilen standart katmana çevrilir: hedef çizimde varsa nesneler (bloklar ve paftalar dahil) taşınır ve kaynak silinir, yoksa katman yeniden adlandırılıp standart renk / çizgi tipi / kalınlık uygulanır. Tek adımda geri alınır.": "Norme : {name}. Les calques non normalisés sont convertis vers le calque normalisé sélectionné : si la cible existe dans le dessin, les objets (y compris dans les blocs et présentations) y sont déplacés et la source est supprimée ; sinon le calque est renommé et la couleur / le type de ligne / l’épaisseur normalisés sont appliqués. Annulable en une seule étape.",

@@ -1720,7 +1720,7 @@
     "other": "PLCSAYFA : {n} pages"
   },
   "POA {H_poa} kWh/m²·yıl (GHI {H_ghi}; oran {v}) · direkt {H_poa_direct} · yaygın+zemin {H_poa_diffuse}": "POA {H_poa} kWh/m²·an (GHI {H_ghi} ; rapport {v}) · direct {H_poa_direct} · diffus+sol {H_poa_diffuse}",
-  "Poz": "N° de prix",
+  "Poz": "Code article",
   "Poz / tanım": "N° de prix / désignation",
   "Poz ya da tanım girin": "Saisissez un n° de prix ou une désignation",
   "Prizler": "Prises de courant",

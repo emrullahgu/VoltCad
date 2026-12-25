@@ -18,7 +18,7 @@
 import { transformerIssue } from '../sc60909.js';
 import * as X from './cmatrix.js';
 import { lineFromSpec, phaseIdx, scaleMat, seqMatrix } from './linecalc.js';
-import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang, decimalSep, tcOut } from '../i18n.js';
 import * as i18n from '../i18n.js';
 import { csvRow } from '../csvout.js';
 import { toOut } from '../i18nout.js';
@@ -560,7 +560,7 @@ export function unbalCsv(U) {
   rows.push([tOut('Dal'), tOut('Tür'), tOut('Fazlar'), 'Ia A', 'Ib A', 'Ic A', 'IN A', '|Ia+Ib+Ic| A', 'P kW', 'Q kVAr', tOut('Kayıp kW')]);
   for (const b of S.branches.values()) rows.push([b.name, b.kind, b.phases || '', fx(b.mag[0], 2), fx(b.mag[1], 2), fx(b.mag[2], 2), fx(b.In, 2), fx(b.Ires, 2), fx(b.P, 3), fx(b.Q, 3), fx(b.loss.P / 1e3, 4)]);
   rows.push([]);
-  rows.push([tOut('Yük'), tOut('Bağlantı'), tOut('Model'), tOut('U en düşük V'), 'U pu', 'P kW', 'Q kVAr', 'IN A']);
+  rows.push([tOut('Yük'), tcOut('sargı', 'Bağlantı'), tOut('Model'), tOut('U en düşük V'), 'U pu', 'P kW', 'Q kVAr', 'IN A']);
   for (const l of S.loads.values()) rows.push([l.meta?.name || l.id, `${l.conn}${l.wiring ? ' ' + l.wiring : ''}`, l.model || '', fx(l.Umin, 1), fx(l.puMin, 4), fx(l.P, 3), fx(l.Q, 3), fx(l.In, 2)]);
   rows.push([]);
   const t = S.totals;

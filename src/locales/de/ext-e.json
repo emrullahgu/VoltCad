@@ -203,7 +203,7 @@
   "İşletme modları…": "Betriebsfälle…",
   "Kısa devre ayarları kaydedildi (.vcad ile saklanır)": "Kurzschlusseinstellungen gespeichert (werden mit der .vcad gespeichert)",
   "hiçbir modda enerjili değil": "in keinem Betriebsfall unter Spannung",
-  "Sistem": "Netz",
+  "Sistem": "System",
   "Belirleyici mod (max / min)": "Maßgebender Betriebsfall (max. / min.)",
   "Akımlar kA. En büyük: cmax, 20 °C, S\"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S\"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım ∞); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).": "Ströme in kA. Maximum: cmax, 20 °C, S\"kQmax, KT/KG, Motor- und Wechselrichterbeitrag; Minimum: cmin, {thetaE} °C, S\"kQmin, ohne KT (konsistent mit der bestehenden Berechnung; da KT bei einem typischen Transformator > 1 ist, ergibt sich der Minimalstrom ~1 % höher). Hüllkurve: ungünstigster Fall der aktiven Betriebsfälle (bei unendlichem Netz ist der Maximalstrom ∞); der Zellen-Tooltip zeigt den maßgebenden Betriebsfall. ip: aus R/X in einem einseitig gespeisten Netz, Verfahren {method} in vermaschten Netzen / Netzen mit mehreren Quellen ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).",
   "Devre": "Stromkreis",

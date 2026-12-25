@@ -183,7 +183,7 @@ export async function netDialog(view = 'modes') {
           h('tr', {}, td(t('Proje kaynağı S"kQ min (MVA) · RQ/XQ')), td(numIn(draft.grid.params.SkQmin ?? null, (v) => edit((D) => { D.grid.params.SkQmin = v; })), ' ', numIn(draft.grid.params.RX ?? null, (v) => edit((D) => { D.grid.params.RX = v; })), h('span', { class: 'muted', style: 'font-size:11px' }, t(' (S"kQ max, Sr, uk, Pk pano projesinin kaynak bilgisinden)')))),
           h('tr', {}, td(t('Merkezi topraklama noktası (CEP) barası')), td(sel(draft.cep.bus, busOpts, (v) => edit((D) => { D.cep.bus = v; })), ' ', txtIn(draft.cep.note, (v) => edit((D) => { D.cep.note = v; }), '220px'))))),
         h('div', { class: 'section-title' }, t('Ek kaynaklar')),
-        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Kimlik / ad'), t('Tür'), t('Rol'), t('Bara'), t('Sistem'), t('Yıldız noktası'), t('Parametreler (katalogsuz)'), t('Giriş şalteri'), ''].map((x) => th(x)))), h('tbody', {}, ...srcRows)),
+        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, ...[t('Kimlik / ad'), t('Tür'), t('Rol'), t('Bara'), tc('topraklama', 'Sistem'), t('Yıldız noktası'), t('Parametreler (katalogsuz)'), t('Giriş şalteri'), ''].map((x) => th(x)))), h('tbody', {}, ...srcRows)),
         h('div', { class: 'actions', style: 'justify-content:flex-start;gap:6px' },
           ...[['mvtrafo', 'TR', t('+ Trafo')], ['gen', 'G', t('+ Jeneratör')], ['ups', 'UPS', t('+ KGK')], ['pv', 'PV', t('+ FV')], ['storage', 'BAT', t('+ Depolama')]].map(([k, p, l]) =>
             h('button', { class: 'btn small', type: 'button', onclick: () => edit((D) => { const id = newId(D, p); D.sources.push({ id, kind: k, name: id, bus: buses[0] || '', params: { ...SOURCE_DEFAULTS[k] }, sw: {} }); }) }, l))),
@@ -251,7 +251,7 @@ export async function netDialog(view = 'modes') {
         h('div', { class: 'section-title' }, t('Bulgular — {findings}', { findings: [tn('{n} hata', A.counts.error), tn('{n} uyarı', A.counts.warn), tn('{n} denetlenemedi', A.counts.unchecked), tn('{n} bilgi', A.counts.info)].join(', ') })),
         A.issues.length ? h('table', { class: 'count-table' }, h('tbody', {}, ...rows)) : h('p', { class: 'muted' }, pathRows.length ? t('Bulgu yok.') : t('Ağ modeli boş: denetim yapılmadı.')),
         h('div', { class: 'section-title' }, t('Besleme yolları ve bara sistem tipi — {name}', { name: T0.mode.name })),
-        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, th(t('Bara')), th(t('Sistem')), th(t('Besleme yolu (şalter → düğüm)')))), h('tbody', {}, ...pathRows)),
+        h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, th(t('Bara')), th(tc('topraklama', 'Sistem')), th(t('Besleme yolu (şalter → düğüm)')))), h('tbody', {}, ...pathRows)),
         h('p', { class: 'note' }, t('Kurallar: çok kaynaklı TN-S / TN-C-S sistemde tek merkezi topraklama noktası (IEC 60364-4-44 444.4.6; Ed.3.0: 444.4.7), kaynak giriş ve kuplaj şalterleri 4 kutup (444.4.7; Ed.3.0: 444.4.8), PEN ayrıldıktan sonra yeniden birleştirilemez (IEC 60364-5-54 543.4). Denetlenemedi: kutup sayısı ya da yıldız noktası bilgisi girilmemiş.')));
     }
 

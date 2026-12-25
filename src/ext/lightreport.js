@@ -14,7 +14,7 @@ import { unpackField, PALETTE_LABELS } from '../light/falsecolor.js';
 import { summaryLine, toFindings, disclaimerOut } from '../light/emergency.js';
 import { _internal as LC } from './lightcalc.js';
 import { docState as emState, analyze as emAnalyze } from './emergency.js';
-import { t, tn, tnOut, tOut } from '../i18n.js';
+import { t, tn, tnOut, tOut, tc } from '../i18n.js';
 import { todayIso } from '../i18nout.js';
 
 const KEY = 'lightreport';
@@ -143,7 +143,7 @@ registerAction('lightreport', (ed, app) => {
     const opt = (k, label) => h('label', { style: 'margin-right:10px' }, h('input', { type: 'checkbox', checked: !!O[k], onchange: (e) => { O[k] = e.target.checked; refresh(); } }), ' ' + label);
     const pal = h('select', { onchange: (e) => { O.palette = e.target.value; } }, ...Object.entries(PALETTE_LABELS).map(([k, lbl]) => h('option', { value: k, selected: O.palette === k }, lbl)));
     const opts = h('div', {}, opt('typePages', t('Armatür veri sayfaları')), opt('roomPages', t('Mahal sayfaları')), opt('images', t('Sahte renk görüntüsü')), opt('emergency', t('Acil aydınlatma')),
-      opt('energy', t('Enerji')), opt('elreport', t('Elektrik raporuna özet')), h('span', {}, ' ' + t('Palet') + ' '), pal);
+      opt('energy', t('Enerji')), opt('elreport', t('Elektrik raporuna özet')), h('span', {}, ' ' + tc('renk', 'Palet') + ' '), pal);
     const roomsBox = h('div', {});
     const msg = h('div', { class: 'result' });
     let M = null;
@@ -166,7 +166,7 @@ registerAction('lightreport', (ed, app) => {
           h('td', { class: R?.ok === false ? 'bad' : '' }, R ? mark(R.ok) : '—'));
       });
       roomsBox.replaceChildren(h('h3', {}, t('Mahaller ve gereksinimler')),
-        rows.length ? h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...[t('Mahal'), t('Kaynak'), 'Em lx', t('Profil'), 'Em ≥', 'Uo ≥', 'UGR ≤', 'Ra ≥', t('Alma'), ''].map((x) => h('th', {}, x))), ...rows)
+        rows.length ? h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, ...[tc('aydınlatma', 'Mahal'), t('Kaynak'), 'Em lx', t('Profil'), 'Em ≥', 'Uo ≥', 'UGR ≤', 'Ra ≥', t('Alma'), ''].map((x) => h('th', {}, x))), ...rows)
           : h('div', { class: 'muted' }, t('Henüz sonuç yok — FOTOMETRİ ("Çizime yaz ve rapora kaydet") ya da YUZEYHESAP ile hesap yapın.')),
         h('div', { class: 'muted' }, t('Boş alanlar profilden (AYDKURAL kural tablosu; UGRL / Ra alanları profile eklenebilir) ya da görev alanı tanımından alınır. UGR değeri aynı adlı UGRNOKTA sonucundan gelir.')));
       msg.replaceChildren(h('div', {}, t('{types} · {rooms} · {ok} ✓ / {bad} ✗{emergency} · motor: {engineLabel}', { types: tn('{n} armatür tipi', M.types.length), rooms: tn('{n} mahal', M.rooms.length), ok: M.rooms.filter((R) => R.ok === true).length, bad: M.rooms.filter((R) => R.ok === false).length, emergency: M.emergency ? t(' · acil denetimi var') : '', engineLabel: M.engineLabel })),
@@ -201,7 +201,7 @@ registerReportSection((D, ctx = {}) => {
 
 registerReportSource('aydinlatma_uygunluk', {
   label: t('Aydınlatma uygunluk tablosu (AYDRAPOR)'),
-  fields: [['room', t('Mahal')], ['source', t('Kaynak')], ['area', t('Alan m²')], ['Em', 'Em lx'], ['Emin', 'Emin lx'], ['Uo', 'Uo'], ['g2', 'g2'], ['UGR', 'UGR'], ['Ra', 'Ra'], ['LPD', 'LPD W/m²'],
+  fields: [['room', tc('aydınlatma', 'Mahal')], ['source', t('Kaynak')], ['area', t('Alan m²')], ['Em', 'Em lx'], ['Emin', 'Emin lx'], ['Uo', 'Uo'], ['g2', 'g2'], ['UGR', 'UGR'], ['Ra', 'Ra'], ['LPD', 'LPD W/m²'],
     ['profile', t('Profil')], ['EmCheck', t('Em denetimi')], ['UoCheck', t('Uo denetimi')], ['UGRCheck', t('UGR denetimi')], ['RaCheck', t('Ra denetimi')], ['result', t('Sonuç')], ['resultText', t('Sonuç (metin)')]].map(([key, label]) => ({ key, label })),
   rows: () => complianceRows(currentModel()),
 });

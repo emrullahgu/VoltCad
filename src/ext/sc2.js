@@ -184,7 +184,7 @@ export async function scDialog(view = 'buses') {
       });
       return h('div', {},
         h('div', { style: 'max-height:56vh;overflow:auto' }, h('table', { class: 'count-table' },
-          h('thead', {}, h('tr', {}, th(t('Bara')), th(t('Sistem')), th('I"k3 max'), th('ip'), th('κ'), th('Ib'), th('Ith'), th('I"k2 max'), th('I"k1 max'), th('I"k3 min'), th('I"k2 min'), th('I"k1 min'), th(t('Belirleyici mod (max / min)')))),
+          h('thead', {}, h('tr', {}, th(t('Bara')), th(tc('topraklama', 'Sistem')), th('I"k3 max'), th('ip'), th('κ'), th('Ib'), th('Ith'), th('I"k2 max'), th('I"k1 max'), th('I"k3 min'), th('I"k2 min'), th('I"k1 min'), th(t('Belirleyici mod (max / min)')))),
           h('tbody', {}, ...rows))),
         h('p', { class: 'note' }, t('Akımlar kA. En büyük: cmax, 20 °C, S"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım —); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X\'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).', { thetaE: thetaText(draft, (v) => nf(v, 0)), method: draft.method, ip: SC_CLAUSE.ip, Tk: nf(draft.Tk, 2), ith: SC_CLAUSE.ith })));
     }
@@ -250,7 +250,7 @@ export async function scDialog(view = 'buses') {
           field(t('Elektrik raporuna ekle'), h('input', { type: 'checkbox', checked: D.report, onchange: (e) => set('report')(e.target.checked) }), t('elektrik hesap raporu "Ek hesaplar" bölümü')))),
         h('div', { class: 'section-title' }, t('Kaynak başına kısa devre verileri')),
         h('table', { class: 'count-table' },
-          h('thead', {}, h('tr', {}, th(t('Kaynak')), th(t('Tür')), th(t('Sistem')), th(t('Bağlantı grubu')), th('Z0/Z1'), th('x(0) %'), th(t('Ik1 sınırı ×Ir')), th(t('Eşdeğer (en büyük)')))),
+          h('thead', {}, h('tr', {}, th(tc('elektrik', 'Kaynak')), th(t('Tür')), th(tc('topraklama', 'Sistem')), th(t('Bağlantı grubu')), th('Z0/Z1'), th('x(0) %'), th(t('Ik1 sınırı ×Ir')), th(t('Eşdeğer (en büyük)')))),
           h('tbody', {}, ...srcRows)),
         h('p', { class: 'note' }, t('Sr, uk, Pk, S"kQ max/min, x"d, cos φ, Ik sınırı ağ modelinde (AGMODELI) girilir. Z0/Z1, x(0) ve bağlantı grubu oranları TİPİK değerlerdir (standart değeri değil) — üretici verisi girilmelidir. Boş bırakılan alan varsayılanı kullanır.')),
         h('div', { class: 'actions', style: 'justify-content:flex-start' }, h('button', { class: 'btn small', type: 'button', onclick: () => edit((x) => { Object.assign(x, SC_DEFAULTS); x.sources = {}; }) }, t('Varsayılanlara dön'))));

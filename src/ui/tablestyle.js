@@ -1,5 +1,5 @@
 // Tablo stili yöneticisi (TABLESTYLE). Pencere stillerin kopyası üzerinde çalışır; Tamam tek geri alma adımıdır (src/table/hooks.js applyTableStyles).
-import { t } from '../i18n.js';
+import { t, tc } from '../i18n.js';
 import { defaultTableStyle, normalizeTableStyle, STYLE_BORDERS, newTable, setText, edgeStyle, cellFormat, nRows, nCols, covered, cellPlain, cellAt } from '../table/model.js';
 import { cellRect, tableWidth, tableHeight } from '../table/geom.js';
 import { alignNames, colorSelect, option, LWS, lwLabel } from './tableeditor.js';
@@ -45,7 +45,7 @@ export function openTableStyles(H, src, { textStyles = ['Standard'], used = new 
     const num = (label, v, run) => { const i = h('input', { type: 'number', step: 'any', min: '0', value: fmt(v) }); i.onchange = () => { if (i.value !== '' && +i.value >= 0) run(+i.value); else draw(); }; return h('label', {}, label, i); };
     const pick = (label, opts, cur, run) => { const s = h('select', {}, ...opts.map(([v, l]) => option(h, v, l, cur))); s.onchange = () => run(s.value); return h('label', {}, label, s); };
     const check = (label, v, run) => { const i = h('input', { type: 'checkbox', ...(v ? { checked: true } : {}) }); i.onchange = () => run(i.checked); return h('label', { class: 'chk' }, i, label); };
-    const BN = { top: t('Üst'), inH: t('Yatay iç'), bottom: t('Alt'), left: t('Sol'), inV: t('Dikey iç'), right: t('Sağ') };
+    const BN = { top: t('Üst'), inH: t('Yatay iç'), bottom: t('Alt'), left: tc('hizalama', 'Sol'), inV: t('Dikey iç'), right: tc('hizalama', 'Sağ') };
     function draw() {
       list.replaceChildren(...Object.keys(D.tbl).sort((a, b) => a.localeCompare(b)).map((n) => option(h, n, (n === D.cur ? '• ' : '') + n, sel)));
       name.value = sel;

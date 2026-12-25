@@ -46,7 +46,7 @@ import { evaluatePair, pairText } from '../tcc/coord.js';
 import { annexE2009, annexE2024 } from '../harmonics.js';
 import { disconnectTime, isFinalCircuit, earthingResolver, PROT_CLAUSE } from './protection.js';
 import { withSection, stripParallel } from '../cabletext.js';
-import { lowerFirst, t, tOut, numLocale, getOutLang } from '../i18n.js';
+import { lowerFirst, t, tOut, numLocale, getOutLang, tcOut } from '../i18n.js';
 import * as i18n from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
 // Çevirmen seçimi: işlev içinde `const i18n = out ? I18N_OUT : I18N_UI` — çıkarıcı `i18n.t('…')` anahtarlarını toplar,
@@ -803,7 +803,7 @@ const ibFromOut = (r) => (r.ibSrc === 'lf' ? tOut('yük akışı') : r.ibSrc ===
 
 /** Kablo hesap cetveli CSV (Ib, In, Iz, k1, k2, ΔU, Ikmin, I²t, belirleyici ölçüt) */
 export function dimensionCsv(R) {
-  const head = [tOut('Pano'), tOut('Devre'), tOut('Açıklama'), tOut('Sistem'), 'Ib (A)', tOut('Ib kaynağı'), 'In (A)', tOut('Cihaz'), tOut('Kesit önce'), tOut('Kesit sonra'), 'PE (mm²)', 'N (mm²)', tOut('Kablo'), 'Iz (A)', 'kθ', 'kg', '%e', 'Σ%e', tOut('Ik maks (kA)'), 'Ik1 min (kA)', 'I²t (A²s)', 'k²S² (A²s)', tOut('Kesme süresi (s)'), tOut('İzin (s)'), 'Ö1', 'Ö2', 'Ö3', 'Ö4', tOut('Belirleyici ölçüt'), tOut('Notlar')];
+  const head = [tOut('Pano'), tOut('Devre'), tOut('Açıklama'), tcOut('topraklama', 'Sistem'), 'Ib (A)', tOut('Ib kaynağı'), 'In (A)', tOut('Cihaz'), tOut('Kesit önce'), tOut('Kesit sonra'), 'PE (mm²)', 'N (mm²)', tOut('Kablo'), 'Iz (A)', 'kθ', 'kg', '%e', 'Σ%e', tOut('Ik maks (kA)'), 'Ik1 min (kA)', 'I²t (A²s)', 'k²S² (A²s)', tOut('Kesme süresi (s)'), tOut('İzin (s)'), 'Ö1', 'Ö2', 'Ö3', 'Ö4', tOut('Belirleyici ölçüt'), tOut('Notlar')];
   const f = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
   const cfg = (o) => (o ? `${o.n > 1 ? `${o.n}×` : ''}${f(o.S, 1)}` : '');
   const lines = R.rows.map((r) => {

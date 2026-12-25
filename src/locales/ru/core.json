@@ -1110,7 +1110,7 @@
   "Açma süresi t [s]": "Время отключения t [с]",
   "İletken / yalıtım": "Проводник / изоляция",
   "Seçilen kesit S [mm²]": "Выбранное сечение S [мм²]",
-  "standart": "стандартное",
+  "standart": "стандартный",
   "{S} mm² için izin verilen: ": "Допустимо для {S} мм²: ",
   "Adyabatik bağıntı t ≤ 5 s için geçerlidir. k değerleri IEC 60364-4-43 (faz iletkenleri) içindir; koruma iletkenleri için IEC 60364-5-54 tablolarındaki k değerleri kullanılmalıdır. t, koruma cihazının akım-zaman eğrisinden okunmalıdır.": "Адиабатическая формула справедлива при t ≤ 5 с. Значения k приведены для фазных проводников по IEC 60364-4-43; для защитных проводников используйте значения k из таблиц IEC 60364-5-54. t следует определять по время-токовой характеристике защитного аппарата.",
   "ΔU={dU} V  %e={pct} (sınır %{limit}) {verdict}": "ΔU={dU} В  %e={pct} (предел {limit} %) {verdict}",

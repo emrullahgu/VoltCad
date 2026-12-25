@@ -19,7 +19,7 @@ import { unitToMeter } from './calc.js';
 import { layoutPageUnitMm } from './plot/layoutpage.js';
 import { scaleN, DEFAULT_SCALES } from './scalelist.js';
 import { validUid } from './uid.js';
-import { tOut, tnOut, N_, fmtNumOut } from './i18n.js';
+import { tOut, tnOut, N_, fmtNumOut, tcOut } from './i18n.js';
 import { nothingToCheck, emptyText } from './verdict.js';
 import { csvRow } from './csvout.js';
 import { toOut } from './i18nout.js';
@@ -195,7 +195,7 @@ export const CHECKS = [
         const has = (tag) => (a.e.attribs || []).some((x) => String(x.tag).toUpperCase() === tag);
         const miss = ctx.profile.titleRequired.filter((tag) => has(tag) || a.e.name === TB_NAME ? !val(tag) : true);
         const rec = ctx.profile.titleRecommended.filter((tag) => (has(tag) || a.e.name === TB_NAME) && !val(tag));
-        const where = a.sheet === 'Model' ? tOut('Model') : tOut('Pafta "{s}"', { s: a.sheet });
+        const where = a.sheet === 'Model' ? tcOut('sekme', 'Model') : tOut('Pafta "{s}"', { s: a.sheet });
         if (miss.length) out.push({ severity: 'error', key: 'req', message: tOut('{where}: antette zorunlu alan boş: {list}', { where, list: miss.map(tbLabel).join(', ') }), refs: { ents: [ref(a.sheet, a)] }, data: { tags: miss } });
         if (rec.length) out.push({ severity: 'warning', key: 'rec', message: tOut('{where}: antette önerilen alan boş: {list}', { where, list: rec.map(tbLabel).join(', ') }), refs: { ents: [ref(a.sheet, a)] }, data: { tags: rec } });
       }

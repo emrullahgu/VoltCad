@@ -10,7 +10,7 @@ import { piecesOf } from '../modify.js';
 import { UNIT_NAMES } from '../units.js';
 import { given, posOf, cosGiven, lvVolt, uncheckedText } from '../verdict.js';
 import { isolateLtr } from './bidi.js';
-import { t, tn, tOut, fmtNum, fmtNumOut, numLocale } from '../i18n.js';
+import { t, tn, tOut, fmtNum, fmtNumOut, numLocale, tc } from '../i18n.js';
 import { pctUi } from '../i18nout.js';
 
 // host kısayolları (çağrı anında çözülür)
@@ -291,7 +291,7 @@ function renderThermal() {
     const { k, kMin, Smin, Imax, ok } = thermalCheck({ Ika: +st.I, t: +st.t, key: st.kKey, S: +st.S });
     const std = SECTIONS.find((s) => s >= Smin - 1e-9);
     show(res,
-      h('div', {}, `S_min = I·√t / k = ${fmt(st.I * 1000, 0)}·√${fmt(st.t, 3)} / ${kMin} = ${fmt(Smin, 2)} mm²${ok == null ? ` (${t('kaba değer')})` : ''}  → ${t('standart')} ${std ?? '>300'} mm²`),
+      h('div', {}, `S_min = I·√t / k = ${fmt(st.I * 1000, 0)}·√${fmt(st.t, 3)} / ${kMin} = ${fmt(Smin, 2)} mm²${ok == null ? ` (${t('kaba değer')})` : ''}  → ${tc('kesit', 'standart')} ${std ?? '>300'} mm²`),
       ok == null ? h('div', {}, unkEl([t('t < 0,1 s: koruma cihazının üretici I²t verisi gerekir (IEC 60364-4-43 434.5.2)')])) : h('div', {}, t('{S} mm² için izin verilen: ', { S: fmt(st.S, 1) }), h('span', { class: ok ? 'ok' : 'bad' }, `${fmt(Imax, 2)} kA (${fmt(st.t, 3)} s, k = ${k})`), '  ' + (ok ? t('UYGUN') : t('UYGUN DEĞİL'))));
   }
   upd();

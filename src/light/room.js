@@ -30,7 +30,7 @@ import { horizontalSurface, surfaceFromLoops3D, DEFAULT_RULES } from './calcsurf
 import { interreflect, fluxBins, fluxSplit } from './glare.js';
 import { lampSets } from './illum.js';
 import { lumenCalc } from '../lighting.js';
-import { decimalSep, N_, t } from '../i18n.js';
+import { decimalSep, N_, t, tc } from '../i18n.js';
 /** Parametreli hata: ileti kimliği (msgId) ve params taşınır — radyozite işçisinden gelen hata ana iş parçacığında yeniden çevrilir */
 const tErr = (msg, params) => Object.assign(new Error(t(msg, params)), { msgId: msg, params });
 
@@ -40,7 +40,7 @@ const EPS = 1e-9;
 export const DEFAULT_RHO = Object.freeze({ ceil: 0.7, wall: 0.5, floor: 0.2 });
 /** Varsayılan oda değerleri (proje kabulü) */
 export const ROOM_DEFAULTS = Object.freeze({ H: 3, wp: 0.85, zF: 0, susp: 0, MF: 0.8 });
-export const OPENING_KINDS = Object.freeze({ window: t('Pencere'), door: t('Kapı'), opening: t('Boşluk (açık geçiş)') });
+export const OPENING_KINDS = Object.freeze({ window: tc('bina', 'Pencere'), door: t('Kapı'), opening: t('Boşluk (açık geçiş)') });
 /** Açıklık türü varsayılanları (proje kabulü): denizlik / lento [m], ışık geçirgenliği τ, yansıtma ρ (camın / kapı kanadının) */
 export const OPENING_DEFAULTS = Object.freeze({
   window: Object.freeze({ sill: 0.9, head: 2.1, tau: 0.7, rho: 0.1 }),

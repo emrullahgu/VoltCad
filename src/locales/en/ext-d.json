@@ -1721,7 +1721,7 @@
     "other": "PLCSAYFA: {n} sheets"
   },
   "POA {H_poa} kWh/m²·yıl (GHI {H_ghi}; oran {v}) · direkt {H_poa_direct} · yaygın+zemin {H_poa_diffuse}": "POA {H_poa} kWh/m²·year (GHI {H_ghi}; ratio {v}) · direct {H_poa_direct} · diffuse+ground {H_poa_diffuse}",
-  "Poz": "Item no.",
+  "Poz": "Item code",
   "Poz / tanım": "Item no. / description",
   "Poz ya da tanım girin": "Enter an item no. or description",
   "Prizler": "Sockets",

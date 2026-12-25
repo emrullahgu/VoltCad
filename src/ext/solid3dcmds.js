@@ -18,7 +18,7 @@ import { primitive, primitiveProps, xf3Mesh, xf3Props, translate3, rotate3, mirr
 import { transform3Command } from '../xform3d.js';
 import { hasBrep, dropBrep } from '../brep/entity.js';
 import { isSolidLike, solidOf, acisNote } from '../acis/solid.js';
-import { t, tn, numLocale } from '../i18n.js';
+import { t, tn, numLocale, tc } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
 const D2R = Math.PI / 180;
@@ -174,7 +174,7 @@ function roundTool(kind, title) {
 }
 const PRIMS = [
   ['box', ['BOX', 'KUTU'], 'solidBox', t('Kutu')], ['wedge', ['WEDGE', 'WE', 'KAMA'], 'solidWedge', t('Kama')],
-  ['cylinder', ['CYLINDER', 'CYL', 'SILINDIR', 'SİLİNDİR'], 'solidCylinder', t('Silindir')], ['cone', ['CONE', 'KONI', 'KONİ'], 'solidCone', t('Koni')],
+  ['cylinder', ['CYLINDER', 'CYL', 'SILINDIR', 'SİLİNDİR'], 'solidCylinder', tc('3B', 'Silindir')], ['cone', ['CONE', 'KONI', 'KONİ'], 'solidCone', t('Koni')],
   ['sphere', ['SPHERE', 'KURE', 'KÜRE'], 'solidSphere', t('Küre')], ['torus', ['TORUS', 'TOR', 'SIMIT', 'SİMİT'], 'solidTorus', t('Simit')],
   ['pyramid', ['PYRAMID', 'PYR', 'PIRAMIT', 'PİRAMİT'], 'solidPyramid', t('Piramit')],
 ];

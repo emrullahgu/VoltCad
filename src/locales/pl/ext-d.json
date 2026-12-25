@@ -1898,7 +1898,7 @@
     "other": "PLCSAYFA: {n} arkusza"
   },
   "POA {H_poa} kWh/m²·yıl (GHI {H_ghi}; oran {v}) · direkt {H_poa_direct} · yaygın+zemin {H_poa_diffuse}": "POA {H_poa} kWh/m²·rok (GHI {H_ghi}; stosunek {v}) · bezpośrednie {H_poa_direct} · rozproszone+od gruntu {H_poa_diffuse}",
-  "Poz": "Nr pozycji",
+  "Poz": "Kod pozycji",
   "Poz / tanım": "Nr pozycji / opis",
   "Poz ya da tanım girin": "Wprowadź nr pozycji lub opis",
   "Prizler": "Gniazda wtyczkowe",
@@ -2033,7 +2033,7 @@
   "sınırlar": "limity",
   "Sınırları proje / lisanslı metin için doğruladım": "Zweryfikowałem limity dla projektu / licencjonowanego tekstu",
   "sınırsız": "bez ograniczeń",
-  "Sıra": "Nr",
+  "Sıra": "Lp.",
   "Sıra adımı": "Rozstaw rzędów",
   "Sıra adımı (önden öne) [m]": "Rozstaw rzędów (od przodu do przodu) [m]",
   "Sıra adımı [m]": "Rozstaw rzędów [m]",

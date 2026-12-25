@@ -126,7 +126,7 @@ function falseColorDialog(res) {
     const sel = (k, opts) => h('select', { onchange: (e) => { st[k] = e.target.value; upd(); } }, ...opts.map(([v, l]) => h('option', { value: v, selected: String(st[k]) === String(v) }, l)));
     const inp = (k, a = {}) => h('input', { value: String(st[k] ?? ''), style: 'width:110px', ...a, oninput: (e) => { st[k] = e.target.value; upd(); } });
     const chk = (k) => h('input', { type: 'checkbox', checked: !!st[k], onchange: (e) => { st[k] = e.target.checked; upd(); } });
-    add(t('Palet'), sel('palette', Object.keys(PALETTES).map((k) => [k, PALETTE_LABELS[k] || k])));
+    add(tc('renk', 'Palet'), sel('palette', Object.keys(PALETTES).map((k) => [k, PALETTE_LABELS[k] || k])));
     add(t('Ölçek'), sel('mode', [['linear', t('Doğrusal')], ['log', t('Logaritmik')]]));
     add(t('Kademe sayısı (0: sürekli)'), inp('steps', { type: 'number', min: '0', max: '40', step: '1' }));
     add(t('Ölçek alt / üst [lx] (boş: otomatik)'), h('span', {}, inp('min', { placeholder: t('otomatik') }), ' … ', inp('max', { placeholder: t('otomatik') })));

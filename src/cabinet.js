@@ -964,7 +964,7 @@ export function frontViewEntities(A, { k = 1, th = 5, title = null } = {}) {
   text(sub, 0, enc.H + th * 1.4, th * 0.8, LAYERS.legend);
   // lejant tablosu
   const lx = enc.W + 40 + th * 4, rh = th * 1.6;
-  const cols = [[0, tOut('Poz'), 12], [12, 'DT', 32], [44, tOut('Açıklama'), 110], [154, tOut('Modül'), 18], [172, tOut('Adet'), 16]];
+  const cols = [[0, tcOut('pano', 'Poz'), 12], [12, 'DT', 32], [44, tOut('Açıklama'), 110], [154, tcOut('pano', 'Modül'), 18], [172, tOut('Adet'), 16]];
   const tw = 188;
   let ly = enc.H;
   text(tOut('LEJANT'), lx, ly + th * 0.6, th, LAYERS.legend);

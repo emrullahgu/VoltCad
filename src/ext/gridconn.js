@@ -23,7 +23,7 @@ import {
 } from '../net/dergen.js';
 import { DEFAULT_REGS, parseRegsJson, DURUM_TR, REG_KINDS } from '../net/dgregs.js';
 import { cableLookup } from './loadflow.js';
-import { t, tn, tOut, numLocale, getOutLang } from '../i18n.js';
+import { t, tn, tOut, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
 import { tData, tName } from '../i18n-data.js';
 import { pctOut, toOut, pctUi } from '../i18nout.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
@@ -280,7 +280,7 @@ export function render(el) {
     h('div', { class: 'muted', style: 'font-size:11px' }, DG_REFS.disclaimer),
     title(t('Ayarlar')), g,
     title(t('Üretim kaynakları (AGMODELI ile eklenir)')),
-    srcRows.length ? tbl(['', t('Kaynak'), 'Sr kVA', 'P kW', 'cos φ', 'Q', t('Bağlantı'), 'k (Ik/Ir)', 'BESS', t('Pşarj kW'), t('Kablo L / S')], srcRows) : h('div', { class: 'muted' }, t('Ağ modelinde FV evirici ya da depolama kaynağı yok — AGMODELI ile "FV evirici" / "Depolama (evirici)" kaynağı ekleyin.')),
+    srcRows.length ? tbl(['', tc('elektrik', 'Kaynak'), 'Sr kVA', 'P kW', 'cos φ', 'Q', t('Bağlantı'), 'k (Ik/Ir)', 'BESS', t('Pşarj kW'), t('Kablo L / S')], srcRows) : h('div', { class: 'muted' }, t('Ağ modelinde FV evirici ya da depolama kaynağı yok — AGMODELI ile "FV evirici" / "Depolama (evirici)" kaynağı ekleyin.')),
     title(t('Kural kümesi — {name}', { name: tName(regsSet.name) })),
     h('div', { class: 'muted', style: 'font-size:11px' }, t('{v}durum: {v2}. Değerler EDAŞ bağlantı görüşü ve yürürlükteki mevzuatla doğrulanmalıdır.', { v: regsSet.date ? t('Tarih {date}; ', { date: regsSet.date }) : '', v2: DURUM_TR[regsSet.status] || regsSet.status })),
     tbl(['', t('Kimlik'), t('Denetim'), t('Değer'), t('Birim'), t('Durum'), t('Dayanak')], regRows),
@@ -351,11 +351,11 @@ export function dgReport(D, A) {
     [tOut('Temel işletme modu'), A.mode?.name || tOut('normal')],
     [tOut('Durumlar'), tOut('{ref}; {maxgen}; {normal}{v} (en düşük yük %{minLoad}, en yüksek %{maxLoad})', { ref: CASES.ref, maxgen: CASES.maxgen, normal: CASES.normal, v: A.cases.charge ? `; ${CASES.charge}` : '', minLoad: f(st.minLoad, 0), maxLoad: f(st.maxLoad, 0) })],
     [tOut('Üretim'), tOut('ΣSr {Sr} kVA; Pmax {Pmax} kW (FV {pv} kW, BESS {storage} kW)', { Sr: f(A.totals.Sr, 1), Pmax: f(A.totals.Pmax, 1), pv: f(A.totals.pv, 1), storage: f(A.totals.storage, 1) })],
-    [tOut('Bağlantı noktası'), A.pcc ? `${A.pcc.name} (${A.pcc.level}) — ΔU ${pctOut(f(A.pcc.rise, 3))}${A.pcc.approx != null ? tOut(', yaklaşık %{approx}', { approx: f(A.pcc.approx, 3) }) : ''}` : '—'],
+    [tcOut('şebeke', 'Bağlantı noktası'), A.pcc ? `${A.pcc.name} (${A.pcc.level}) — ΔU ${pctOut(f(A.pcc.rise, 3))}${A.pcc.approx != null ? tOut(', yaklaşık %{approx}', { approx: f(A.pcc.approx, 3) }) : ''}` : '—'],
     [tOut('Şebekeye verilen'), A.export ? `${f(A.export.P, 1)} kW${A.export.limit != null ? tOut(' (sınır {limit} kW)', { limit: f(A.export.limit, 1) }) : ''}` : '—'],
     [tOut('Kural kümesi'), `${A.regs.name}${A.regs.date ? ` (${A.regs.date})` : ''} — ${DURUM_TR[A.regs.status] || A.regs.status}`],
   ], 8.5, 40);
-  D.table([{ t: tOut('Kaynak'), w: 22 }, { t: tOut('Tür'), w: 16 }, { t: tOut('Bara'), w: 16 }, { t: 'Sr kVA', w: 11, align: 'right' }, { t: 'P kW', w: 11, align: 'right' }, { t: 'cos φ', w: 9, align: 'right' }, { t: 'Ik A (k·Ir)', w: 15, align: 'right' }],
+  D.table([{ t: tcOut('elektrik', 'Kaynak'), w: 22 }, { t: tOut('Tür'), w: 16 }, { t: tOut('Bara'), w: 16 }, { t: 'Sr kVA', w: 11, align: 'right' }, { t: 'P kW', w: 11, align: 'right' }, { t: 'cos φ', w: 9, align: 'right' }, { t: 'Ik A (k·Ir)', w: 15, align: 'right' }],
     A.dg.map((d) => [d.name, toOut(d.kindLabel) || d.kind, d.busName || '—', f(d.Sr, 1), f(d.Pmax, 1), f(d.pf, 2), `${f(d.Ilim, 0)} (${f(d.k, 2)})`]), { pt: 7.5 });
   D.table([{ t: tOut('Bara'), w: 30 }, { t: 'U ref %', w: 14, align: 'right' }, { t: tOut('U üretim %'), w: 14, align: 'right' }, { t: 'ΔU %', w: 12, align: 'right' }, { t: tOut('U normal %'), w: 14, align: 'right' }, { t: tOut('U şarj %'), w: 14, align: 'right' }],
     A.buses.map((b) => [b.name, f(b.Uref, 2), f(b.Ugen, 2), f(b.rise, 3), f(b.Unormal, 2), f(b.Ucharge, 2)]), { pt: 7.5 });

@@ -1,0 +1,32 @@
+{
+  "sekme\u0004Model": "Modelo",
+  "3B\u0004Silindir": "Cilindro",
+  "sargı\u0004Bağlantı": "Ligação",
+  "şebeke\u0004Bağlantı noktası": "Ponto de conexão",
+  "aydınlatma\u0004Adımlar: {steps}": "Passos: {steps}",
+  "sayı\u0004Damar": "Veias",
+  "tel ucu\u0004Kaynak": "Origem",
+  "tel ucu\u0004Hedef": "Destino",
+  "elektrik\u0004Kaynak": "Fonte",
+  "aydınlatma\u0004Mahal": "Ambiente",
+  "vektör\u0004Normal": "Normal",
+  "pano\u0004Poz": "Item",
+  "pano\u0004Sıra": "Fileira",
+  "sayı\u0004adet": "quantidade",
+  "kesit\u0004standart": "normalizada",
+  "topraklama\u0004Sistem": "Esquema",
+  "pano\u0004Modül": "Módulos",
+  "pano\u0004modül": "módulos",
+  "bina\u0004Pencere": "Janela",
+  "koruma\u0004Arıza": "Falta",
+  "renk\u0004Palet": "Paleta",
+  "akü\u0004Bölüm": "Seção",
+  "işaret\u0004Aydınlatma": "Iluminação",
+  "tel ucu\u0004çıplak": "nu",
+  "hizalama\u0004Sağ": "Direita",
+  "hizalama\u0004Sol": "Esquerda",
+  "{n} damar": {
+    "one": "{n} veia",
+    "other": "{n} veias"
+  }
+}

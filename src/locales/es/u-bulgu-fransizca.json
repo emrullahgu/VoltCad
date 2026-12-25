@@ -1,0 +1,32 @@
+{
+  "sekme\u0004Model": "Modelo",
+  "3B\u0004Silindir": "Cilindro",
+  "sargı\u0004Bağlantı": "Conexión",
+  "şebeke\u0004Bağlantı noktası": "Punto de conexión",
+  "aydınlatma\u0004Adımlar: {steps}": "Pasos: {steps}",
+  "sayı\u0004Damar": "Conductores",
+  "tel ucu\u0004Kaynak": "Origen",
+  "tel ucu\u0004Hedef": "Destino",
+  "elektrik\u0004Kaynak": "Fuente",
+  "aydınlatma\u0004Mahal": "Local",
+  "vektör\u0004Normal": "Normal",
+  "pano\u0004Poz": "Pos.",
+  "pano\u0004Sıra": "Fila",
+  "sayı\u0004adet": "número",
+  "kesit\u0004standart": "normalizada",
+  "topraklama\u0004Sistem": "Esquema",
+  "pano\u0004Modül": "Módulos",
+  "pano\u0004modül": "módulos",
+  "bina\u0004Pencere": "Ventana",
+  "koruma\u0004Arıza": "Defecto",
+  "renk\u0004Palet": "Paleta",
+  "akü\u0004Bölüm": "Sección",
+  "işaret\u0004Aydınlatma": "Iluminación",
+  "tel ucu\u0004çıplak": "desnudo",
+  "hizalama\u0004Sağ": "Derecha",
+  "hizalama\u0004Sol": "Izquierda",
+  "{n} damar": {
+    "one": "{n} conductor",
+    "other": "{n} conductores"
+  }
+}

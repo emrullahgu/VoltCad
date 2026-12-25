@@ -123,7 +123,7 @@ function pt(key, label, at, { put = null, ro = false, z = true, ...rest } = {}) 
 // d dünya kaymasıdır; aynalı / eğik düzlemi transformEntity kendisi çözer
 const moves = { put: (e, w, d) => transformEntity(e, translate(d[0], d[1])) };
 const vec = (key, label, at) => ['x', 'y', 'z'].map((k) => ({ key: key + k.toUpperCase(), cat: 'geometry', label: `${label} ${k.toUpperCase()}`, kind: 'num', q: false, get: (e) => { const v = at(e); return v ? v[k] ?? 0 : k === 'z' ? 1 : 0; } }));
-const normal = vec('n', t('Normal'), (e) => e.extrusionDirection);
+const normal = vec('n', tc('vektör', 'Normal'), (e) => e.extrusionDirection);
 
 const areaCache = new WeakMap();
 export function areaOf(e, c) {
@@ -236,7 +236,7 @@ const corners = (e) => ['corner1', 'corner2', 'corner3', 'corner4'].map((k) => e
 const SOLID2 = [nav(t('Köşe'), (e) => corners(e).length), ...pt('vertex', t('Köşe'), (e, c) => pick(corners(e), c), { single: true, q: false })];
 
 // ------------------------------------------------------------------ yazı
-const JUST = [['0,0', t('Sol')], ['1,0', t('Merkez')], ['2,0', t('Sağ')], ['3,0', t('Hizalı')], ['4,0', tc('özellik', 'Orta')], ['5,0', tc('özellik', 'Sığdır')],
+const JUST = [['0,0', tc('hizalama', 'Sol')], ['1,0', t('Merkez')], ['2,0', tc('hizalama', 'Sağ')], ['3,0', t('Hizalı')], ['4,0', tc('özellik', 'Orta')], ['5,0', tc('özellik', 'Sığdır')],
   ['0,3', t('Üst sol')], ['1,3', t('Üst orta')], ['2,3', t('Üst sağ')], ['0,2', t('Orta sol')], ['1,2', t('Orta merkez')], ['2,2', t('Orta sağ')], ['0,1', t('Alt sol')], ['1,1', t('Alt orta')], ['2,1', t('Alt sağ')]];
 const justKey = (e) => `${e.halign || 0},${e.valign || 0}`;
 /** Yazının çizildiği nokta: hizalı yazıda hizalama noktası, sola dayalıda başlangıç noktası */

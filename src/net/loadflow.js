@@ -34,7 +34,7 @@ import { RHO20, ALPHA20 } from '../losses.js';
 import { buswayImpedance } from './busway.js'; // d3b/busbar
 
 const { C } = X;
-import { t, tOut, numLocale, getOutLang, decimalSep } from '../i18n.js';
+import { t, tOut, numLocale, getOutLang, decimalSep, tcOut } from '../i18n.js';
 import { csvRow } from '../csvout.js';
 import { toOut } from '../i18nout.js';
 const SQ3 = Math.sqrt(3);
@@ -811,7 +811,7 @@ export function loadFlowCsv(L) {
   rows.push([tOut('Dallar'), 'I1 A', 'I2 A', 'I3 A', 'IN A', 'P kW', 'Q kVAr', tOut('Pkayıp W'), tOut('ΔU fazör max %'), tOut('ΔU yaklaşık %'), 'R Ω', 'X Ω']);
   for (const b of S.branches.values()) rows.push([b.name, fx(b.mag[0], 2), fx(b.mag[1], 2), fx(b.mag[2], 2), fx(b.In, 2), fx(b.P, 3), fx(b.Q, 3), fx(b.loss.P, 1), fx(Math.max(...b.dU), 3), fx(b.dUapprox, 3), fx(b.Z?.re, 5), fx(b.Z?.im, 5)]);
   rows.push([]);
-  rows.push([tOut('Yükler'), tOut('Bağlantı'), tOut('Model'), tOut('U V (en düşük)'), 'P kW', 'Q kVAr', 'cos φ', 'I max A', tOut('ΔU fazör %'), tOut('ΔU yaklaşık (aynı akım) %'), 'Σ%e PANO', tOut('Σ%e sınırı'), tOut('Sonuç')]);
+  rows.push([tOut('Yükler'), tcOut('sargı', 'Bağlantı'), tOut('Model'), tOut('U V (en düşük)'), 'P kW', 'Q kVAr', 'cos φ', 'I max A', tOut('ΔU fazör %'), tOut('ΔU yaklaşık (aynı akım) %'), 'Σ%e PANO', tOut('Σ%e sınırı'), tOut('Sonuç')]);
   for (const l of S.loads.values()) {
     const m = l.meta || {};
     if (!l.energized) { rows.push([m.name || l.id, l.conn, '', tOut('enerjisiz')]); continue; }

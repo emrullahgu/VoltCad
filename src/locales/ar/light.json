@@ -679,7 +679,7 @@
   "Polar eğri çizilemedi: {message}": "تعذّر رسم المنحنى القطبي: {message}",
   "3. Mahaller": "3. الغرف",
   "3. Mahaller — sonuç ve uygunluk özeti": "3. الغرف — ملخص النتائج والمطابقة",
-  "Mahal": "الغرفة",
+  "Mahal": "فراغ",
   "Alan m²": "المساحة m²",
   "Profil": "ملف التعريف",
   "✓ uygun · ✗ uygun değil · – denetlenmedi (gereksinim tanımlı değil ya da değer hesaplanmadı). Ayrıntı ve gerekli değerler mahal sayfalarındadır.": "✓ مطابق · ✗ غير مطابق · – لم يُفحص (لا يوجد متطلب معرّف أو لم تُحسب القيمة). التفاصيل والقيم المطلوبة في صفحات الغرف.",

@@ -130,7 +130,7 @@ export function deviceRows(M, { resolver = null } = {}) {
   for (const sid of M.sources) {
     const n = M.nodes.get(sid), p = n.params || {};
     const buses = (M.adj.get(sid) || []).map((b) => nodeName(M, M.branches.get(b).b)).join(', ');
-    rows.push({ category: tOut('Kaynak'), id: sid, label: n.name, bus: buses, feeds: buses, role: n.role === 'backup' ? tOut('yedek') : tOut('asıl'), poles: '', normal: '', locked: '', type: SOURCE_KINDS[n.srcKind] || n.srcKind, In: nf(p.Sr ? (p.Sr * 1000) / (Math.sqrt(3) * (p.Ur ?? p.Un ?? 400)) : null, 1), data: n.project ? tOut('proje kaynağı') : tOut('ağ modeli (AGMODELI)'), note: `${n.earthing}${p.Sr ? ` · Sr ${nf(p.Sr, 0)} kVA` : ''}` });
+    rows.push({ category: tcOut('elektrik', 'Kaynak'), id: sid, label: n.name, bus: buses, feeds: buses, role: n.role === 'backup' ? tOut('yedek') : tOut('asıl'), poles: '', normal: '', locked: '', type: SOURCE_KINDS[n.srcKind] || n.srcKind, In: nf(p.Sr ? (p.Sr * 1000) / (Math.sqrt(3) * (p.Ur ?? p.Un ?? 400)) : null, 1), data: n.project ? tOut('proje kaynağı') : tOut('ağ modeli (AGMODELI)'), note: `${n.earthing}${p.Sr ? ` · Sr ${nf(p.Sr, 0)} kVA` : ''}` });
   }
   const sws = [...M.switches.values()].sort((a, b) => CAT_ORDER.indexOf(CAT[a.role]) - CAT_ORDER.indexOf(CAT[b.role]) || natural(a.id, b.id));
   for (const sw of sws) {

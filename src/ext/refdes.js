@@ -375,7 +375,7 @@ async function sheetDialog() {
     for (const e of gridEntities(r, g)) ch.push({ id: newId(), before: null, after: e });
     per.set(pd, ch);
   }
-  mutateData(t('SAYFA {name}', { name: L ? L.name : t('Model') }), (w) => { setSheet(w, name, patch); return per; }, 'SAYFA');
+  mutateData(t('SAYFA {name}', { name: L ? L.name : tc('sekme', 'Model') }), (w) => { setSheet(w, name, patch); return per; }, 'SAYFA');
   H.renderLayers?.();
   H.toast(t('Sayfa {page} kaydedildi', { page: pageDesignation(sheetMeta(data(), name, idx), { style: data().style }) }));
 }
@@ -533,9 +533,9 @@ async function checkDialog() {
     const here = list.filter((x) => x.doc === H.doc);
     H.editor.sel.clear(); for (const x of here) H.editor.sel.add(x.id); H.editor.selectionChanged();
     const other = list.length - here.length;
-    H.toast(tn('{n} sembol seçildi', here.length) + (other ? tn(' · {n} tanesi başka alanda ({where})', other, { where: [...new Set(list.filter((x) => x.doc !== H.doc).map((x) => (x.space === 'model' ? t('Model') : x.space)))].join(', ') }) : ''));
+    H.toast(tn('{n} sembol seçildi', here.length) + (other ? tn(' · {n} tanesi başka alanda ({where})', other, { where: [...new Set(list.filter((x) => x.doc !== H.doc).map((x) => (x.space === 'model' ? tc('sekme', 'Model') : x.space)))].join(', ') }) : ''));
   };
-  const where = (x) => `${x.space === 'model' ? t('Model') : x.space}${x.page ? ' · ' + t('s.{no}', { no: x.page.no }) + (x.cell ? ` ${x.cell.col}${x.cell.rowLabel}` : '') : ''}`;
+  const where = (x) => `${x.space === 'model' ? tc('sekme', 'Model') : x.space}${x.page ? ' · ' + t('s.{no}', { no: x.page.no }) + (x.cell ? ` ${x.cell.col}${x.cell.rowLabel}` : '') : ''}`;
   const go = await H.openDlg((f, resolve, close) => {
     const list = h('div', { style: 'max-height:55vh;overflow:auto' });
     const sec = (title, rows) => { if (!rows.length) return; list.append(h('h3', {}, title)); for (const x of rows) list.append(x); };

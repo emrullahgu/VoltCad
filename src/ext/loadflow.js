@@ -16,7 +16,7 @@ import { runLoadFlow, normalizeLfSettings, lossAdapter, loadFlowCsv, LOAD_MODELS
 import { computeProject, KINDS } from '../panel.js';
 import { cableFromRecord } from '../catalog.js';
 import * as CAT from './catalog.js';
-import { t, tnOut, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { t, tnOut, tn, tOut, N_, numLocale, getOutLang, tc } from '../i18n.js';
 import { toOut } from '../i18nout.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
 
@@ -212,7 +212,7 @@ export function render(el) {
       h('button', { class: 'btn small', type: 'button', onclick: () => exportCsv().catch((e) => H.toast(e.message, true)) }, t('CSV')),
       h('button', { class: 'btn small', type: 'button', onclick: () => { Object.assign(st, normalizeLfSettings({ ...LF_DEFAULTS, comp: [] })); rerender(); } }, t('Varsayılanlar'))),
     title(t('Ayarlar')), g,
-    srcRows.length ? h('table', { class: 'count-table', style: 'font-size:11px;margin-top:4px' }, h('thead', {}, h('tr', {}, h('th', {}, t('Kaynak')), h('th', {}, 'Uop %'), h('th', {}, t('Kademe %')))), h('tbody', {}, ...srcRows)) : null,
+    srcRows.length ? h('table', { class: 'count-table', style: 'font-size:11px;margin-top:4px' }, h('thead', {}, h('tr', {}, h('th', {}, tc('elektrik', 'Kaynak')), h('th', {}, 'Uop %'), h('th', {}, t('Kademe %')))), h('tbody', {}, ...srcRows)) : null,
     title(t('Kompanzasyon (bara)')),
     compRows.length ? h('table', { class: 'count-table', style: 'font-size:11px' }, h('thead', {}, h('tr', {}, ...['', t('Bara'), t('Kip'), 'cos φ2 / Qc', t('Kurulu kVAr'), t('Kademe'), ''].map((x) => h('th', {}, x)))), h('tbody', {}, ...compRows)) : h('div', { class: 'muted' }, t('Kompanzasyon tanımlı değil.')),
     h('div', { class: 'row' }, addComp),
@@ -236,7 +236,7 @@ function resultNodes(L, M, { h, f }) {
   for (const i of L.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : i.severity === 'unchecked' ? '?' : 'ℹ'} ${i.text}`));
   // kaynaklar
   out.push(title(t('Kaynaklar')));
-  out.push(tbl([t('Kaynak'), 'S kVA', 'cos φ', 'I1 / I2 / I3 A', 'IN A', t('Yüklenme %')], [...S.sources.values()].map((s) => h('tr', {}, td(s.name, false), td(f(s.kVA, 1)), td(f(s.cos, 3)), td(s.mag.map((x) => f(x, 1)).join(' / ')), td(f(s.In, 1)), td(f(s.loading, 0))))));
+  out.push(tbl([tc('elektrik', 'Kaynak'), 'S kVA', 'cos φ', 'I1 / I2 / I3 A', 'IN A', t('Yüklenme %')], [...S.sources.values()].map((s) => h('tr', {}, td(s.name, false), td(f(s.kVA, 1)), td(f(s.cos, 3)), td(s.mag.map((x) => f(x, 1)).join(' / ')), td(f(s.In, 1)), td(f(s.loading, 0))))));
   // baralar
   const buses = [...S.nodes.values()].filter((n) => M.nodes.get(n.id)?.kind === 'bus');
   out.push(title(t('Bara gerilimleri (faz-nötr)')));

@@ -31,7 +31,7 @@ import { bulgePts } from '../geometry.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
 import { DYNAMIC_SYMBOLS } from '../symbols.js';
 import { validUid } from '../uid.js';
-import { t, tn, tOut } from '../i18n.js';
+import { t, tn, tOut, tc } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 import { kararImi, sayi } from '../karar.js';
 
@@ -566,7 +566,7 @@ registerAction('em_signs', (ed) => guard(ed, async () => {
   if (!ids.length) { cmdSigns(ed, []); return; }
   const v = await formDialog(t('Güvenlik işaretleri (EN 1838 5)'), [
     { key: 'h', label: t('İşaret (piktogram) yüksekliği h [m]'), value: P.signH },
-    { key: 'illum', label: t('Aydınlatma'), value: P.signIllum, type: 'select', options: [['ic', t('İçten aydınlatmalı (Z = {z_ic})', { z_ic: S.z_ic })], ['dis', t('Dıştan aydınlatmalı (Z = {z_dis})', { z_dis: S.z_dis })]] },
+    { key: 'illum', label: tc('işaret', 'Aydınlatma'), value: P.signIllum, type: 'select', options: [['ic', t('İçten aydınlatmalı (Z = {z_ic})', { z_ic: S.z_ic })], ['dis', t('Dıştan aydınlatmalı (Z = {z_dis})', { z_dis: S.z_dis })]] },
   ], t('Görüş mesafesi d = Z · h; seçili bloklar işaret olarak etiketlenir ve her kaçış yolu merkez hattının işaretlerce görülüp görülmediği denetlenir (duvar katmanları: {wallLayers}). {NOTE}', { wallLayers: P.wallLayers, NOTE }));
   if (v) {
     cmdSigns(ed, ids, v);

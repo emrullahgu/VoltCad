@@ -30,7 +30,7 @@
   "yakınsadı": "convergido",
   "YAKINSAMADI": "NO HA CONVERGIDO",
   "AGTASARIM raporu": "Informe AGTASARIM",
-  "Bölüm": "Apartado",
+  "Bölüm": "Sección",
   "Sonuç": "Resultado",
   "\"{id}\" kaynak kimliği ağ modelinde zaten var — \"{id2}\" olarak eklendi": "El ID de fuente \"{id}\" ya existe en el modelo de red — añadida como \"{id2}\"",
   "Şebeke {k} mevcut projede {v1} — korunur (sihirbaz raporu {v2} ile hesaplandı)": "La red {k} del proyecto existente es {v1} — se mantiene (el informe del asistente se calculó con {v2})",

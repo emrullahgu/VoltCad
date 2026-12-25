@@ -373,7 +373,7 @@ async function attdefDialog(ed) {
         h('fieldset', {}, h('legend', {}, t('Ekleme noktası')),
           chk('below', t('Önceki özniteliğin altına hizala'), '', !last), h('p', { class: 'muted', style: 'font-size:11px;margin:2px 0' }, t('Kapalıysa nokta ekranda istenir.'))),
         h('fieldset', {}, h('legend', {}, t('Yazı')),
-          row(t('Hizalama'), h('select', { onchange: (e) => { st.halign = +e.target.value; } }, ...[[0, t('Sol')], [1, tc('hizalama', 'Orta')], [2, t('Sağ')], [4, t('Ortala')]].map(([v, l]) => h('option', { value: v, selected: st.halign === v }, l)))),
+          row(t('Hizalama'), h('select', { onchange: (e) => { st.halign = +e.target.value; } }, ...[[0, tc('hizalama', 'Sol')], [1, tc('hizalama', 'Orta')], [2, tc('hizalama', 'Sağ')], [4, t('Ortala')]].map(([v, l]) => h('option', { value: v, selected: st.halign === v }, l)))),
           row(t('Yazı stili'), h('select', { onchange: (e) => { st.styleName = e.target.value; } }, h('option', { value: '' }, '—'), ...styles.map((s) => h('option', { value: s, selected: s === st.styleName }, s)))),
           row(t('Yükseklik'), h('input', { type: 'text', value: editNum(st.height), style: 'width:7em', oninput: (e) => { st.height = num(e.target.value, st.height); } })),
           row(t('Açı (°)'), h('input', { type: 'text', value: editNum(st.rotDeg), style: 'width:7em', oninput: (e) => { st.rotDeg = num(e.target.value, 0); } })))),

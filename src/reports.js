@@ -29,7 +29,7 @@ import { SYMBOLS } from './symbols.js';
 import { parseMarker } from './schemgen.js';
 import { isCableDef } from './cables.js';
 import { panelCircuits } from './cabinet/schemdev.js';
-import { t, tc, tOut, N_, numLocale, getOutLang, isRtl } from './i18n.js';
+import { t, tc, tOut, N_, numLocale, getOutLang, isRtl, tcOut } from './i18n.js';
 import { toOut, dateOut, pctOut } from './i18nout.js';
 
 export const VFORM_SCHEMA = 'voltcad.vform/1';
@@ -263,7 +263,7 @@ function deviceRows(ctx) {
       structure: d.structKey, cls: d.letters, clsName: ci?.project ? ci.ad || '' : ci?.ad ? tOut(ci.ad) : '', block: effectiveBlockName(d.e) || d.e.name || '',
       page: pageNo, sheet: d.page && d.page.index >= 0 ? d.page.name : '', cell, address: pageNo ? `/${pageNo}${cell ? '.' + cell : ''}` : '',
       catalogId, parts, description: rec?.description || '', maker: rec?.commercial?.maker || '', orderNo: rec?.commercial?.orderNo || '',
-      kind: rec?.kind || '', kindLabel: rec ? toOut(CAT_KINDS[rec.kind]) || rec.kind : '', locked: d.locked, space: d.space === 'model' ? tOut('Model') : d.space,
+      kind: rec?.kind || '', kindLabel: rec ? toOut(CAT_KINDS[rec.kind]) || rec.kind : '', locked: d.locked, space: d.space === 'model' ? tcOut('sekme', 'Model') : d.space,
       valid: d.valid, uid: d.e.uid || '', cap: str(getTag(d.e, 'KONTAKLAR')).trim(), cable: isCableDef(d.e), sgKey: parseMarker(d.e._sg)?.key || '',
     };
   });
@@ -429,18 +429,18 @@ export const SOURCES = {
   cables: {
     label: t('Kablo listesi (yer tutucu)'), rows: () => [], placeholder: true,
     note: t('Bu liste şema ağı modülü yüklenince çizimden dolar.'),
-    fields: [['dt', t('Kablo')], ['type', t('Tip')], ['from', t('Kaynak')], ['to', t('Hedef')], ['length', t('Uzunluk (m)')], ['cores', t('Damar')]],
+    fields: [['dt', t('Kablo')], ['type', t('Tip')], ['from', tc('tel ucu', 'Kaynak')], ['to', tc('tel ucu', 'Hedef')], ['length', t('Uzunluk (m)')], ['cores', tc('sayı', 'Damar')]],
   },
   // d2z/schemnet: tel listesi ve kablo damar planı (src/ext/schemnet.js registerReportSource ile dolar)
   wires: {
     label: t('Tel listesi (yer tutucu)'), rows: () => [], placeholder: true,
     note: t('Bu liste şema ağı modülü yüklenince çizimden dolar.'),
-    fields: [['no', t('Tel no')], ['from', t('Kaynak')], ['to', t('Hedef')], ['potential', t('Potansiyel')], ['color', t('Renk')], ['cs', t('Kesit')], ['cable', t('Kablo')], ['core', t('Damar')], ['page', t('Sayfa')]],
+    fields: [['no', t('Tel no')], ['from', tc('tel ucu', 'Kaynak')], ['to', tc('tel ucu', 'Hedef')], ['potential', t('Potansiyel')], ['color', t('Renk')], ['cs', t('Kesit')], ['cable', t('Kablo')], ['core', t('Damar')], ['page', t('Sayfa')]],
   },
   cablecores: {
     label: t('Kablo damar planı (yer tutucu)'), rows: () => [], placeholder: true,
     note: t('Bu liste şema ağı modülü yüklenince çizimden dolar.'),
-    fields: [['cable', t('Kablo')], ['core', t('Damar')], ['color', t('Renk')], ['roleLabel', t('İşlev')], ['potential', t('Potansiyel')], ['wire', t('Tel no')], ['from', t('Kaynak')], ['to', t('Hedef')]],
+    fields: [['cable', t('Kablo')], ['core', t('Damar')], ['color', t('Renk')], ['roleLabel', t('İşlev')], ['potential', t('Potansiyel')], ['wire', t('Tel no')], ['from', tc('tel ucu', 'Kaynak')], ['to', tc('tel ucu', 'Hedef')]],
   },
 };
 for (const s of Object.values(SOURCES)) s.fields = s.fields.map(([key, label]) => ({ key, label }));

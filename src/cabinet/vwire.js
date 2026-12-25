@@ -18,7 +18,7 @@
 //     md. 13.2.4 önerisi), yüksük (DIN 46228-1/-4; iki tel aynı uçta → ikiz yüksük), uç tipi (yüksük / çıplak / pabuç).
 // Standart metni gömülmez; yalnız madde numaraları ve kendi sözlerimizle açıklamalar. Örnek veriler jeneriktir.
 import { ductGeometry, terminalPosition, pinSide, plateOrigin } from '../cabinet.js';
-import { t, tn, tOut, N_, numLocale } from '../i18n.js';
+import { t, tn, tOut, N_, numLocale, tc, tcOut } from '../i18n.js';
 
 export const VWIRE_SCHEMA = 'voltcad.vwire/1';
 export const LAYER = 'E-PANO-TEL';
@@ -327,7 +327,7 @@ export function ferruleFor(cs, { conductor = 'esnek', lugFrom = 25, twin = false
   const S = num(cs, 1.5);
   const cnt = Number.isFinite(+n) && +n > 0 ? Math.floor(+n) : twin ? 2 : 1;
   if (S >= num(lugFrom, 25) - EPS) return { end: tOut('pabuç'), ferrule: '', strip: null, note: tOut('Sıkıştırmalı kablo pabucu (cıvatalı bağlantı)') };
-  if (conductor === 'tek') return { end: tOut('çıplak'), ferrule: '', strip: S <= 2.5 ? 10 : 12, note: tOut('Tek telli iletken: yüksüksüz') };
+  if (conductor === 'tek') return { end: tcOut('tel ucu', 'çıplak'), ferrule: '', strip: S <= 2.5 ? 10 : 12, note: tOut('Tek telli iletken: yüksüksüz') };
   if (cnt > 2) {
     return { end: tOut('uygun değil ({cnt} tel)', { cnt }), ferrule: '', strip: null, over: true, n: cnt, note: tOut('Bir uca {cnt} tel: ikiz yüksük en çok iki tel alır — ara klemens / köprü / dağıtım bloğu gerekir', { cnt }) };
   }
@@ -574,7 +574,7 @@ export function routeAll(M, conns, settings = {}) {
 // ---------------------------------------------------------------- tel listesi (rapor kaynağı "wirelist")
 
 export const WIRELIST_FIELDS = [
-  ['panel', t('Pano')], ['no', t('Tel no')], ['from', t('Kaynak')], ['to', t('Hedef')], ['length', t('Boy (mm)')], ['cs', t('Kesit (mm²)')], ['color', t('Renk')],
+  ['panel', t('Pano')], ['no', t('Tel no')], ['from', tc('tel ucu', 'Kaynak')], ['to', tc('tel ucu', 'Hedef')], ['length', t('Boy (mm)')], ['cs', t('Kesit (mm²)')], ['color', t('Renk')],
   ['colorName', t('Renk adı')], ['endFrom', t('Uç tipi (kaynak)')], ['ferruleFrom', t('Yüksük (kaynak)')], ['stripFrom', t('Soyma (kaynak) mm')],
   ['endTo', t('Uç tipi (hedef)')], ['ferruleTo', t('Yüksük (hedef)')], ['stripTo', t('Soyma (hedef) mm')], ['route', t('Güzergâh')], ['potential', t('Potansiyel')],
   ['bends', t('Kıvrım')], ['note', t('Not')],

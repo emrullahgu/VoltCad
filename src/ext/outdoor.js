@@ -19,7 +19,7 @@ import { _internal as LC } from './lightcalc.js';
 import { uncheckedOf } from '../light/outdoor.js';
 import { kararImi } from '../karar.js';
 import { linePath } from '../editor.js';
-import { t, tOut, N_, numLocale, getLang, getOutLang, tn } from '../i18n.js';
+import { t, tOut, N_, numLocale, getLang, getOutLang, tn, tc, tcOut } from '../i18n.js';
 import { tData, tName } from '../i18n-data.js';
 import { pctOut, todayIso } from '../i18nout.js';
 
@@ -188,7 +188,7 @@ export function cmdObtrusive(ed, lines, over = {}) {
   const z0 = numOr(P.z0, 1), z1 = numOr(P.z1, 2.5);
   if (!(z1 > z0)) throw new Error(t('Pencere üst kotu alt kotundan büyük olmalı'));
   const { scene, R, toM, ignNote } = sceneOf(doc, 1);
-  const windows = (lines || []).map(([a, b], i) => ({ p0: [a[0] * toM, a[1] * toM], p1: [b[0] * toM, b[1] * toM], z0, z1, face: P.face || 'auto', name: `${P.name || tOut('Pencere')} ${i + 1}` }))
+  const windows = (lines || []).map(([a, b], i) => ({ p0: [a[0] * toM, a[1] * toM], p1: [b[0] * toM, b[1] * toM], z0, z1, face: P.face || 'auto', name: `${P.name || tcOut('bina', 'Pencere')} ${i + 1}` }))
     .filter((w) => Math.hypot(w.p1[0] - w.p0[0], w.p1[1] - w.p0[1]) > 1e-6);
   const rules = obtrusiveRulesNow();
   const res = computeObtrusive(scene, { windows, zone: P.zone, period: P.period, rules, spacing: numOr(P.spacing, 0.5) });
@@ -371,7 +371,7 @@ function openObtrusiveDialog(ed, lines) {
         out.replaceChildren(
           h('div', {}, t('{nLum} armatür (MF = 1); bölge {code} — {name}, {v}', { nLum: r.nLum, code: z.code, name: tData(z.name), v: PERIODS[z.period] })),
           h('table', { class: 'tbl', style: 'font-size:12px' },
-            h('tr', {}, ...[t('Pencere'), t('Ev maks lx'), t('Ev ort lx'), t('I maks cd'), t('Armatür')].map((tt) => h('th', {}, tt))),
+            h('tr', {}, ...[tc('bina', 'Pencere'), t('Ev maks lx'), t('Ev ort lx'), t('I maks cd'), t('Armatür')].map((tt) => h('th', {}, tt))),
             ...r.res.windows.map((w) => h('tr', {}, h('td', {}, w.name), h('td', {}, fx(w.EvMax, 2)), h('td', {}, fx(w.EvAvg, 2)), h('td', {}, fx(w.Imax, 0)), h('td', {}, w.Ilum?.name || w.Ilum?.typeId || '—')))),
           h('div', {}, t('ULR %{v} (yukarı {up} / toplam {total} lm)', { v: fx(r.res.ulr.ULR * 100, 2), up: fx(r.res.ulr.up, 0), total: fx(r.res.ulr.total, 0) })),
           ...r.res.checks.map((c) => h('div', { class: c.ok === false ? 'bad' : 'muted' }, `${c.label}: ${c.value == null ? '—' : fx(c.key === 'ULR' ? c.value * 100 : c.value, 2)}${c.key === 'ULR' ? ' %' : ''} ≤ ${c.limit == null ? t('sınır yok') : fx(c.key === 'ULR' ? c.limit * 100 : c.limit, 2)} ${kararImi(c.ok)}`)),

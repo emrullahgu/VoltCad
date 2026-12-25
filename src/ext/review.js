@@ -354,7 +354,7 @@ export function refreshLayouts() {
   const doc = modelDoc();
   const ls = Array.isArray(doc?.layouts) ? doc.layouts : [];
   const cur = H?.app?.inLayout ? Number(H.app.layoutIndex ?? -1) : -1;
-  const opts = [{ v: -1, label: t('Model') }, ...ls.map((L, i) => ({ v: i, label: String(L?.name ?? i + 1) }))];
+  const opts = [{ v: -1, label: tc('sekme', 'Model') }, ...ls.map((L, i) => ({ v: i, label: String(L?.name ?? i + 1) }))];
   layoutSel.replaceChildren(...opts.map(({ v, label }) => { const o = document.createElement('option'); o.value = String(v); o.textContent = label; o.selected = v === cur; return o; }));
   layoutSel.hidden = !ls.length;
 }

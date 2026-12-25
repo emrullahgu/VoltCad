@@ -26,7 +26,7 @@ import {
 import { analyzeFor, cabinetOf } from './cabinet.js';
 import { insertMatrix } from '../devices.js';
 import { lookup as catLookup } from './catalog.js';
-import { t, tn, tOut, numLocale } from '../i18n.js';
+import { t, tn, tOut, numLocale, tc } from '../i18n.js';
 import { dict, own } from '../safeobj.js'; // Ü7 O-1
 
 const KEY = 'vwire';
@@ -269,7 +269,7 @@ async function openDialog() {
             res.append(ul);
           }
           const tb = h('table', { class: 'tbl', style: 'font-size:11px;margin-top:6px' });
-          tb.append(h('tr', {}, ...[t('Tel no'), t('Kaynak'), t('Hedef'), t('Boy mm'), t('Kesit'), t('Renk'), t('Uç (K / H)'), t('Güzergâh')].map((tt) => h('th', {}, tt))));
+          tb.append(h('tr', {}, ...[t('Tel no'), tc('tel ucu', 'Kaynak'), tc('tel ucu', 'Hedef'), t('Boy mm'), t('Kesit'), t('Renk'), t('Uç (K / H)'), t('Güzergâh')].map((tt) => h('th', {}, tt))));
           for (const w of R.wires.slice(0, 300)) {
             tb.append(h('tr', {}, h('td', {}, w.no || ''), h('td', {}, w.from.ref), h('td', {}, w.to.ref), h('td', { style: 'text-align:right' }, fmt(w.length, 1)),
               h('td', {}, fmt(w.cs, 2)), h('td', { title: colorName(w.color) }, w.color), h('td', {}, `${w.from.ferrule.end} / ${w.to.ferrule.end}`),
