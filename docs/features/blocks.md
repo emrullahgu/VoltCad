@@ -2,7 +2,7 @@
 
 Blok tanımlama ve kullanma işlerinin tamamı tek bir eklentide toplanır: blok tanımlama diyaloğu, önizlemeli ekleme diyaloğu ve "Bloklar" paleti, öznitelik tanımı, öznitelik düzenleme ve yönetimi, blok düzenleyici (yerinde düzenleyip tanıma geri kaydetme), bloğu ya da seçimi yeni dosyaya yazma, kullanılmayanları önizleyerek temizleme ve çizim denetimi. Her belge değişikliği **tek geri alma adımıdır**.
 
-Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTEDIT), `src/block/bedit.js`, `src/block/wblock.js`, `src/block/purge.js`, `src/block/audit.js` (saf mantık, DOM yok); `src/ext/blocks.js` (komutlar, diyaloglar, palet). Testler: `tests/block-core.test.js`, `tests/block-tools.test.js`, `tests/block-ext.test.js`, `tests/block-ext2.test.js`, `tests/r6-blok.test.js`, `tests/r6-blok-dosya.test.js`, `tests/r6-blok-komut.test.js`, `tests/r6-blok-inceleme.test.js`. Yerleştirme aracı `src/block/inserttool.js`, yeniden adlandırma `src/block/rename.js`.
+Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTEDIT), `src/block/bedit.js`, `src/block/wblock.js`, `src/block/purge.js`, `src/block/audit.js` (saf mantık, DOM yok); `src/ext/blocks.js` (komutlar, diyaloglar, palet). Testler: `tests/block-core.test.js`, `tests/block-tools.test.js`, `tests/block-ext.test.js`, `tests/block-ext2.test.js`, `tests/r6-blok.test.js`, `tests/r6-blok-dosya.test.js`, `tests/r6-blok-komut.test.js`, `tests/r6-blok-inceleme.test.js`, `tests/r6-blok-inceleme2.test.js`, `tests/r6-blok-inceleme3.test.js`. Yerleştirme aracı `src/block/inserttool.js`, yeniden adlandırma `src/block/rename.js`.
 
 ## Komutlar
 
@@ -42,11 +42,11 @@ Kod: `src/block/core.js` (BLOCK planı, INSERT, ATTDEF, BATTMAN, ATTSYNC, EATTED
 | Komut | İş |
 |---|---|
 | `INSERTFILE` (`DOSYAEKLE`) | DWG / DXF / VCAD dosyasının **tamamını** tek blok olarak ekler. Taban noktası dosyanın `BASE` noktası, birimi dosyanın birimidir; bloğun adı dosya adıdır. Ad çizimde varsa *Yeniden tanımla* / *Çizimdeki tanımı kullan* / *Vazgeç* sorulur. INSERT penceresindeki *Dosyadan ekle…* ve `-INSERT` içindeki `ad=dosya`, `ad=` ya da dosya yolu aynı işi yapar (yol doğrudan okunamazsa dosya penceresi açılır). Tanım ve ekleme tek geri alma adımıdır |
-| `BLOCKREPLACE` (`BLOKDEGISTIR`) | Bir bloğun eklemelerini başka blokla değiştirir: konum, ölçek, açı, katman ve aynı etiketli öznitelik değerleri kalır. *Tümü* modeli, paftaları ve öteki blokların içini kapsar; döngü kuracak iç ekleme atlanır, kilitli katmandaki eklemeler değişmez ve sayısı bildirilir |
+| `BLOCKREPLACE` (`BLOKDEGISTIR`) | Bir bloğun eklemelerini başka blokla değiştirir: konum, ölçek, açı, katman ve aynı etiketli öznitelik değerleri kalır. *Tümü* modeli, paftaları ve öteki blokların içini kapsar; döngü kuracak iç ekleme atlanır, kilitli katmandaki eklemeler ve parametresi değişmiş dinamik blok örnekleri değişmez, sayıları bildirilir |
 | `XPLODE` | Parçalarken renk, katman, çizgi tipi verir (birlikte ya da nesne nesne) |
 | `NCOPY` | Bloktaki ya da dış referanstaki (iç içe dahil) tek nesneleri kopyalar; dış referansın `XR\|KATMAN` adı `KATMAN` olarak bağlanır |
 | `-ATTDEF`, `-ATTEDIT`, `-WBLOCK` | Komut satırı biçimleri. `-ATTEDIT` tek tek (değer, konum, yükseklik, açı, stil, katman, renk) ya da toplu metin değiştirir; blok, etiket ve değer kalıbı joker alır |
-| `GATTE` | Bir bloğun bütün eklemelerinde bir etikete aynı değeri yazar |
+| `GATTE` | Bir bloğun bütün eklemelerinde bir etikete aynı değeri yazar. `GATTE` ve `-ATTEDIT` parametresi değişmiş dinamik blok örneklerini kaynak bloğun adıyla bulur; kilitli katmandakiler atlanır ve sayısı bildirilir |
 | `REFEDIT` / `REFCLOSE` | BEDIT'i seçilen eklemede yerinde açar / kaydederek ya da vazgeçerek kapatır |
 | `REFSET` | Var olan çizim nesnelerini açık bloğa katar ya da bloktan çıkarır. Vazgeçilirse katılan nesneler çizimde, çıkarılanlar tanımda kalır |
 

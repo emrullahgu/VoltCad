@@ -906,7 +906,8 @@ export class Editor {
       if (SYSVARS.has(up)) { this.sysvarPrompt(up); return; }
       app.message(t('Bilinmeyen komut: "{cmd}"', { cmd: up }), true); return;
     }
-    this.tool = factory(this);
+    this.tool = factory(this) || null;
+    if (!this.tool) return; // komut istemsiz bitti (ör. REFEDIT önceden seçili blokla) ya da koşulu yok (REFSET oturumsuz)
     this.tool.name = name;
     if (this.tool.autoRun) { this.tool.autoRun(); if (!this.tool) return; } // önceden seçili nesnelerle istemsiz biten komut (JOIN, AREA)
     app.prompt(this.tool.prompt, activeSpec(this.tool));

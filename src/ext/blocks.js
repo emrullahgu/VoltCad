@@ -325,7 +325,8 @@ function placeOne(ed, st, pt, stage = null) {
     const ch = p.entities.map((e) => ({ id: allocId(doc), before: null, after: structuredClone(e) }));
     stage.commit(doc, label, ch); ids = ch.map((c) => c.id);
   } else ids = doc.addEntities(label, p.entities);
-  ed.sel.clear(); for (const id of ids) ed.sel.add(id); ed.selectionChanged?.();
+  // -INSERT / MINSERT ve betik: eklenen blok seçili kalmaz (AutoCAD); kalsaydı sıradaki komut seçim istemini atlayıp ona uygulanırdı
+  ed.sel.clear(); if (st.askAtts !== 'cl') for (const id of ids) ed.sel.add(id); ed.selectionChanged?.();
   if (p.unitNote) msg(p.unitNote);
   return true;
 }

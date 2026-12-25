@@ -6,6 +6,7 @@ import { explodeEntity } from '../modify.js';
 import { nameOk, wcmatch } from '../ops.js';
 import { tess, newTessPass, I } from '../geometry.js';
 import { attText, attdefList, blockContains, findBlockName, builtDocs } from './core.js';
+import { effectiveBlockName } from '../dxf/effname.js';
 import { t } from '../i18n.js';
 
 const clone = (o) => structuredClone(o);
@@ -36,7 +37,7 @@ export function rebindInsert(blocks, e, to) {
  * @param {object} model
  * @param {{doc?: object, ids?: any[]}} [o]  ids: yalnız doc'taki bu eklemeler (blok tanımlarının içine dokunulmaz); yoksa model, bütün
  *   paftalar ve öteki blokların içi
- * @returns {{error?: string, per?: Map, blockChanges?: object[], n?: number, locked?: number}}
+ * @returns {{error?: string, per?: Map, blockChanges?: object[], n?: number, locked?: number, dyn?: number}}
  */
 export function planReplace(model, from, to, o = {}) {
   const a = findBlockName(model, from), b = findBlockName(model, to), blocks = model.blocks;
@@ -44,7 +45,7 @@ export function planReplace(model, from, to, o = {}) {
   if (b == null) return { error: t('Blok yok: {name}', { name: to }) };
   if (a === b) return { error: t('İki blok aynı: {name}', { name: a }) };
   const hit = (e) => e?.type === 'INSERT' && e.name === a, per = new Map(), blockChanges = [];
-  let n = 0, locked = 0; // kilitli katmandaki ekleme değişmez
+  let n = 0, locked = 0, dyn = 0; // kilitli katmandaki ekleme ve dinamik örnek (*U…) değişmez, sayısı bildirilir
   if (o.ids) {
     const ch = o.ids.filter((id) => hit(o.doc.items.get(id)?.e)).map((id) => { const e = o.doc.items.get(id).e; return { id, before: clone(e), after: rebindInsert(blocks, e, b) }; });
     if (ch.length) per.set(o.doc, ch);
@@ -52,7 +53,7 @@ export function planReplace(model, from, to, o = {}) {
   }
   for (const d of spacesWith(model, hit)) {
     const ch = [];
-    for (const [id, it] of d.items) if (hit(it.e)) { if (d.isLocked?.(it)) locked++; else ch.push({ id, before: clone(it.e), after: rebindInsert(blocks, it.e, b) }); }
+    for (const [id, it] of d.items) if (it.e?.type === 'INSERT' && it.e.name[0] === '*' && effectiveBlockName(model, it.e.name) === a) dyn++; else if (hit(it.e)) { if (d.isLocked?.(it)) locked++; else ch.push({ id, before: clone(it.e), after: rebindInsert(blocks, it.e, b) }); }
     if (ch.length) { per.set(d, ch); n += ch.length; }
   }
   for (const [name, blk] of blocks) {
@@ -60,22 +61,23 @@ export function planReplace(model, from, to, o = {}) {
     if (blockContains(blocks, b, name)) continue; // to bloğu bu tanımı içeriyor (ya da kendisi): değiştirilse kendini içerirdi
     blockChanges.push({ name, before: blk, after: { ...blk, entities: blk.entities.map((e) => { if (!hit(e)) return e; n++; return rebindInsert(blocks, e, b); }) } });
   }
-  return { per, blockChanges, n, locked };
+  return { per, blockChanges, n, locked, dyn };
 }
 
 // ---------------------------------------------------------------- -ATTEDIT / GATTE
 /**
  * Koşullara uyan öznitelikler: [{doc, id, i, tag, value}]
  * @param {object[]} docs
- * @param {{ids?: any[], block?: string, tag?: string, value?: string}} f  kalıplar joker kabul eder; ids: yalnız docs[0]'daki eklemeler
+ * @param {{ids?: any[], block?: string, tag?: string, value?: string, locked?: object[]}} f  kalıplar joker kabul eder; ids: yalnız docs[0]'daki eklemeler
  */
 export function matchAttribs(docs, f = {}) {
   const out = [], ok = (s, p) => !p || p === '*' || String(p).split(',').some((x) => wcmatch(s, x.trim()));
   docs.forEach((doc, k) => {
     for (const id of k === 0 && f.ids ? f.ids : doc.order) {
       const it = doc.items.get(id), e = it?.e;
-      if (e?.type !== 'INSERT' || !e.attribs || doc.isLocked?.(it) || !ok(e.name, f.block)) continue;
-      e.attribs.forEach((a, i) => { if (isAtt(a) && !(a.flags & 2) && ok(String(a.tag ?? ''), f.tag) && (f.value === '\\' ? attVal(a) === '' : ok(attVal(a), f.value))) out.push({ doc, id, i, tag: String(a.tag ?? ''), value: attVal(a) }); });
+      if (e?.type !== 'INSERT' || !e.attribs || !(ok(e.name, f.block) || ok(effectiveBlockName(doc, e.name), f.block))) continue; // dinamik örnek (*U…) kaynak bloğun adıyla da bulunur
+      const to = doc.isLocked?.(it) ? f.locked : out; // kilitli katmandakiler değişmez; istenirse f.locked'da bildirilir
+      if (to) e.attribs.forEach((a, i) => { if (isAtt(a) && !(a.flags & 2) && ok(String(a.tag ?? ''), f.tag) && (f.value === '\\' ? attVal(a) === '' : ok(attVal(a), f.value))) to.push({ doc, id, i, tag: String(a.tag ?? ''), value: attVal(a) }); });
     }
   });
   return out;

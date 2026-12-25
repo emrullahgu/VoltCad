@@ -120,9 +120,9 @@ function setVar(ed, name, v, label) {
 registerCommand(['BASE', 'TABANNOKTASI'], 'base');
 registerTool('base', (ed) => {
   if (ed.doc !== modelOf(ed)) { msg(ed, t('BASE yalnız model alanının taban noktasını ayarlar: Model sekmesine geçin'), true); return null; }
-  const cur = gv(ed, 'INSBASE');
-  const set = (p) => { setVar(ed, 'INSBASE', [p[0], p[1], p[2] || 0], t('Taban noktası')); ed.finishTool(t('Taban noktası: {x}; {y}', { x: +p[0].toFixed(4), y: +p[1].toFixed(4) })); };
-  return promptTool(ed, { start: (tl) => prompt(ed, tl, t('Taban noktasını girin'), { title: 'BASE', defaultText: cur.map((v) => +v.toFixed(4)).join(','), onPoint: set, onEnter: () => ed.finishTool() }) });
+  const w = gv(ed, 'INSBASE'), show = (p) => ed.toU(p).map((v) => +v.toFixed(4) + 0), cur = [...show(w), +(w[2] || 0).toFixed(4)]; // saklanan nokta dünya, gösterilen ve yazılan nokta UCS koordinatıdır
+  const set = (p) => { setVar(ed, 'INSBASE', [p[0], p[1], p[2] || 0], t('Taban noktası')); const [x, y] = show(p); ed.finishTool(t('Taban noktası: {x}; {y}', { x, y })); };
+  return promptTool(ed, { start: (tl) => prompt(ed, tl, t('Taban noktasını girin'), { title: 'BASE', defaultText: cur.join(','), onPoint: set, onEnter: () => ed.finishTool() }) });
 });
 registerCommand(['ATTDISP', 'OZNGORUNUM', 'ÖZNGÖRÜNÜM'], 'attdisp');
 registerTool('attdisp', (ed) => {

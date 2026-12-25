@@ -54,7 +54,7 @@ export function userBlocks(doc) {
 }
 
 /** Ad karşılaştırma anahtarı: büyük/küçük harf duyarsız (AutoCAD); Türkçe ı / İ, I / i ile karıştırılmaz ("KAPI" ≠ "kapı") */
-const nameKey = (s) => String(s ?? '').replace(/ı/g, '\uE001').replace(/İ/g, '\uE002').toUpperCase();
+export const nameKey = (s) => String(s ?? '').replace(/ı/g, '\uE001').replace(/İ/g, '\uE002').toUpperCase();
 /** Çizimdeki blok adı (birebir, yoksa büyük/küçük harf duyarsız eşleşen) ya da null */
 export function findBlockName(doc, name) {
   const n = String(name ?? '');
