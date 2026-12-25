@@ -1,6 +1,6 @@
 // Pano hesap cetveli ve tek hat şeması üretimi
 import { voltageDrop, minSection } from './calc.js';
-import { izCorrected, insulationOf, minSectionForIn, loopCheck, METHODS, hasTable, isBuried, CMIN, groupModesOut } from './ampacity.js';
+import { izCorrected, insulationOf, minSectionForIn, loopCheck, hotFactor, METHODS, hasTable, isBuried, CMIN, groupModesOut } from './ampacity.js';
 import { selectivity, MAG } from './selectivity.js';
 import { projectShortCircuit, cableLoopZ, add as zAdd, mag as zMag, feederBuswayZ } from './sc60909.js';
 import { ensureSymbolBlock } from './symbols.js';
@@ -149,6 +149,8 @@ export const isSpare = (c) => !c.virtual && !(+c.P > 0) && (c.spare === true || 
 
 /** Ani açma üst sınırı bilinen eğriler (Z ≤ 5·In, B gibi alınır). K eğrisinin üst sınırı üreticiye bağlıdır: B sayılmaz, denetlenmez */
 const LOOP_CURVE = { B: 1, C: 1, D: 1, Z: 1 };
+/** Satırın / beslemenin yalıtımı ve sıcak iletken payı (döngü empedansı) */
+const hotOf = (f) => hotFactor(f?.ins || insulationOf(f?.cable));
 /** Besleme / devre kablosunun kesit, boy, PE ve reaktans girdisi empedans hesabına uygun mu */
 const zInputs = (f, x) => (f?.busway ? buswayXKnown(f.busway) : given(f?.L) && +f.L >= 0 && posOf(f?.S) != null && !wrong(f?.Spe) && !wrong(x));
 
@@ -186,7 +188,7 @@ function rowLoop(pn, c, In, np) {
   const ttLow = sys === 'TT' && (!!pn.zeMetal || Ze < (posOf(pn.Ra) ?? 0));
   const base = { Ze: Ze + (ttLow ? posOf(pn.Ra) ?? 0 : 0), curve: c.curve || 'B', In, U0, rcd, Ulim };
   const loop = bw?.R > 0 && L ? loopCheck({ ...base, L, S: (2.4 * L) / bw.R, k: 1, x: (bw.X * 500) / L })
-    : loopCheck({ ...base, L: L ?? 0, S: (posOf(c.S) ?? 1.5) * np, Spe: +c.Spe ? +c.Spe * np : undefined, k: (c.mat || 'Cu') === 'Al' ? 35 : 56, x: numOr(c.x ?? pn.x, 0.08), n: np });
+    : loopCheck({ ...base, L: L ?? 0, S: (posOf(c.S) ?? 1.5) * np, Spe: +c.Spe ? +c.Spe * np : undefined, k: (c.mat || 'Cu') === 'Al' ? 35 : 56, x: numOr(c.x ?? pn.x, 0.08), n: np, c: hotOf(c) });
   loop.sys = sys;
   if (loop.okAny && L == null) return { loop: null, miss: 'L' };
   if (loop.okAny && bw?.R > 0 && !buswayXKnown(c.busway)) return { loop: null, miss: 'bwX' };
@@ -305,7 +307,7 @@ export function computeProject(list, src = null) {
   // besleme şekli (sayaç / trafo) kaynağa bağlı: kök panonun değeri tali panolara geçer
   const supplyOf = (pn, depth = 0) => { const par = pn.parent && byName.get(pn.parent); return par && depth < 50 ? supplyOf(par, depth + 1) : pn.supply || ''; };
   // etkin Ze: girilmişse o; değilse
-  //  - tali panoda: üst panonun Ze'si + besleme kablosunun faz-PE döngü direnci (c=1,2; PE kesiti feeder.Spe ya da faz kesiti)
+  //  - tali panoda: üst panonun Ze'si + besleme kablosunun faz-PE döngü direnci (c: hotOf; PE kesiti feeder.Spe ya da faz kesiti)
   //  - kök panoda: kaynak/trafo tanımlıysa IEC 60909 faz-PE döngüsü (Dyn, Z(0)T = Z(1)T) + besleme kablosu döngüsü
   const zeMemo = new Map();
   const sysOf = earthingResolver({ list }, panelNet());
@@ -324,9 +326,9 @@ export function computeProject(list, src = null) {
       if (!fOk) z = null;
       else if (zp != null && bwLoop) { z = zp + zMag(bwLoop); derived = true; from = 'üst pano'; }
       else if (zp != null) {
-        z = zp + zMag(cableLoopZ({ L: f.L, S: f.S, Spe: f.Spe, mat: f.mat, x: numOr(pn.x, 0.08), n: f.n })); derived = true; from = 'üst pano';
+        z = zp + zMag(cableLoopZ({ L: f.L, S: f.S, Spe: f.Spe, mat: f.mat, x: numOr(pn.x, 0.08), n: f.n, c: hotOf(f) })); derived = true; from = 'üst pano';
       } else if (!par && srcLoop) {
-        z = zMag(zAdd(srcLoop, bwLoop || cableLoopZ({ L: f.L, S: f.S, Spe: f.Spe, mat: f.mat, x: numOr(pn.x, 0.08), n: f.n }))); derived = true; metal = true; from = 'IEC 60909';
+        z = zMag(zAdd(srcLoop, bwLoop || cableLoopZ({ L: f.L, S: f.S, Spe: f.Spe, mat: f.mat, x: numOr(pn.x, 0.08), n: f.n, c: hotOf(f) }))); derived = true; metal = true; from = 'IEC 60909';
       }
     }
     const r = { z, derived, from, metal };
@@ -339,7 +341,7 @@ export function computeProject(list, src = null) {
     if (busy.has(pn.name)) throw new Error(t('Pano besleme döngüsü: {name}', { name: pn.name }));
     busy.add(pn.name);
     const kids = topo.kids(pn);
-    const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: tOut('{name} besleme', { name: c.name }), phase: '3F', ...(r.incomplete.length ? { incomplete: true } : {}), P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, mat: c.feeder.mat || 'Cu', x: c.x, ...(c.feeder.Spe ? { Spe: c.feeder.Spe } : {}), ph: r.Pk > 0 ? Object.fromEntries(Object.entries(r.phases).map(([k, v]) => [k, v / r.Pk])) : null, phS: r.Sk > 0 ? Object.fromEntries(Object.entries(r.phS).map(([k, v]) => [k, v / r.Sk])) : null, Imax: Math.max(r.It, r.Imax), curve: c.feeder.curve || MAIN_CURVE, In: +c.feeder.In || r.main || 0, rcd: false, virtual: true, ...(c.feeder.busway ? { busway: c.feeder.busway } : {}), method: c.feeder.method, Iz: c.feeder.Iz, ...(+c.feeder.n > 1 ? { n: Math.round(+c.feeder.n) } : {}) }; });
+    const virtual = kids.map((c) => { const r = calc(c); return { no: '→' + c.name, desc: tOut('{name} besleme', { name: c.name }), phase: '3F', ...(r.incomplete.length ? { incomplete: true } : {}), P: +r.Pt.toFixed(3), cos: +r.cos.toFixed(3), L: c.feeder.L, S: c.feeder.S, cable: c.feeder.cable, ...(c.feeder.ins ? { ins: c.feeder.ins } : {}), mat: c.feeder.mat || 'Cu', x: c.x, ...(c.feeder.Spe ? { Spe: c.feeder.Spe } : {}), ph: r.Pk > 0 ? Object.fromEntries(Object.entries(r.phases).map(([k, v]) => [k, v / r.Pk])) : null, phS: r.Sk > 0 ? Object.fromEntries(Object.entries(r.phS).map(([k, v]) => [k, v / r.Sk])) : null, Imax: Math.max(r.It, r.Imax), curve: c.feeder.curve || MAIN_CURVE, In: +c.feeder.In || r.main || 0, rcd: false, virtual: true, ...(c.feeder.busway ? { busway: c.feeder.busway } : {}), method: c.feeder.method, Iz: c.feeder.Iz, ...(+c.feeder.n > 1 ? { n: Math.round(+c.feeder.n) } : {}) }; });
     const ze = zeOf(pn);
     const sc = scMap?.get(pn.name)?.sc || null;
     // beslemenin kesiti ya da empedans girdisi geçersizse zincirden gelen Ik3 küçük kalabilir: kullanılmaz (boy eksikse Ik3 büyük çıkar, güvenli taraf)

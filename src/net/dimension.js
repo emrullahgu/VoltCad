@@ -17,7 +17,7 @@
 //       KAK seçeneği: TN-S / TN-C-S'de Zs·IΔn ≤ U0 (411.4.5), TT'de RA·IΔn ≤ 50 V (411.5.3). IT: ikinci arıza 2·Ia·Zs ≤ U (N yok)
 //       ya da ≤ U0 (N dağıtılmış) (411.6.4; Zs pano Ze alanından).
 //       Ik1 min (aday kesitle): Ik1 = cmin·U0 / (Zb + Zkablo), Zb = cmin·U0 / Ik1min,bara (kısa devre sonucu ya da pano Ze'si),
-//       Zkablo = √(Rk² + Xk²), Rk = c·L/(k·n·S) + c·L/(k·n·S_PE) (c = 1,2: ~70 °C kabulü, panel.js loopCheck ile aynı),
+//       Zkablo = √(Rk² + Xk²), Rk = c·L/(k·n·S) + c·L/(k·n·S_PE) (c = 1,2 PVC ~70 °C / 1,28 XLPE 90 °C: ampacity.js hotFactor, panel.js loopCheck ile aynı),
 //       Xk = 2·x·L/n (faz + PE döngüsü; x pano alanı Ω/km, varsayılan 0,08). Zb ile Zkablo'nun açıları bilinmediğinden
 //       büyüklükleri aritmetik toplanır (|Zb| + |Zkablo| ≥ |Zb + Zkablo| → Ik1 min düşük kalır, güvenli taraf).
 //   Ölçüt 4 — gerilim düşümü: devre %e ≤ devre türü sınırı ve kaynaktan Σ%e ≤ toplam sınır (panel.js rowLimits; normProfile
@@ -35,7 +35,7 @@
 import { voltageDrop, SECTIONS } from '../calc.js';
 import { given, lvVolt } from '../verdict.js';
 import { feedMissText } from '../rules/panel-level.js';
-import { izCorrected, izMissText, insulationOf, hasTable, CMIN } from '../ampacity.js';
+import { izCorrected, izMissText, insulationOf, hasTable, hotFactor, CMIN } from '../ampacity.js';
 import { computeProject, RATINGS, mainDevice, panelIk, rcdOf, SUPPLY } from '../panel.js';
 import { newTccDevice, normalizeTccDevice, tripModel, tccFromLegacy, tccFromCatalog, deviceLabel } from '../tcc/devices.js';
 import { i2tAt, ggConventional } from '../tcc/fuse.js';
@@ -299,7 +299,7 @@ function rowContext({ pn, res, row, target, scBus, st, sys, opts, list }) {
   return {
     pn, res, row, target, devRow, three, loaded: three ? 3 : 2, U, U0, Ib, Ivd, ibFrom: ibExt != null ? t('yük akışı') : t('pano cetveli'), ibSrc: ibExt != null ? 'lf' : 'panel', In, inChanged, userIn, dev, model, i2,
     mat, ins, k, kpe, peBasis, L: num(row.L, 0), noL: !(num(row.L, 0) > 0) && !row.busway && !row.spare, miss, zMiss, noU0: !lvVolt(pn.U1), noCurve: row.curve !== undefined && !MCB_CURVES.includes(row.curve), noIdn: row.loopMiss === 'IDN' || (row.missing || []).includes('IDN'), spare: !!row.spare, cumUnk: res.cumUnk || null, scMissing: B && scIk('Ik1min') != null ? B.missing || [] : [], metalLoop: !!B || !!res.zeMetal || num(res.Ze, 0) < num(pn.Ra, 0), cos: num(row.cos, 1) || 1, x: num(row.x ?? pn.x, 0.08),
-    IkmaxStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, annex, lim, limT, cumBase, st, list,
+    loopC: Math.max(st.loopC, ins === 'XLPE' ? hotFactor(ins) : 0), IkmaxStart, Ik1minBus, Zb, ikFrom, sys, final, tA, Ia, rcd, thd3, annex, lim, limT, cumBase, st, list,
     ltStart: IkmaxStart && model?.ok ? { ...letThrough(model, devRow, IkmaxStart, { fallback: st.i2tFallback }), Ik: IkmaxStart } : null,
   };
 }
@@ -314,7 +314,7 @@ export function loopImpedance({ L = 0, S, Spe = S, n = 1, mat = 'Cu', loopC = 1.
 }
 function ik1End(X, S, n, Spe) {
   if (!X.Zb) return null;
-  const { Rc, Xc, Zc } = loopImpedance({ L: X.L, S, Spe, n, mat: X.mat, loopC: X.st.loopC, x: X.x });
+  const { Rc, Xc, Zc } = loopImpedance({ L: X.L, S, Spe, n, mat: X.mat, loopC: X.loopC, x: X.x });
   return { Ik: (CMIN * X.U0) / (X.Zb + Zc), Zs: X.Zb + Zc, Rc, Xc, Zc };
 }
 
@@ -408,7 +408,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     const Ze = pos(X.pn.Ze);
     if (Ze == null) hot(c3, t('IT ikinci arıza: pano Ze (açık iletken bölümler arası döngü) girilmemiş — denetlenemedi'));
     else {
-      const Zs = Ze + loopImpedance({ L: X.L, S, Spe: pe, n, mat: X.mat, loopC: X.st.loopC, x: X.x }).Zc;
+      const Zs = Ze + loopImpedance({ L: X.L, S, Spe: pe, n, mat: X.mat, loopC: X.loopC, x: X.x }).Zc;
       const Ux = X.pn.itNeutral ? X.U0 : X.U0 * Math.sqrt(3);
       const ok = X.Ia != null && isFinite(X.Ia) && 2 * X.Ia * Zs <= Ux + 1e-9;
       c3.status = ok ? 'ok' : 'bad';
@@ -425,7 +425,7 @@ export function evaluateCandidate(X, S, n = 1, { Spe = null, SN = null } = {}) {
     const t = X.model?.ok ? X.model.tmax(end.Ik) : Infinity;
     c3.t = t;
     const okO = X.Ia != null && isFinite(X.Ia) && end.Ik >= X.Ia * (1 - 1e-9) && (X.model?.model === 'MCB-60898' || t <= X.tA.t + 1e-9);
-    c3.lines.push(`Ik1 min = cmin·U0/(Zb + Zkablo) = ${nf(CMIN, 2)} × ${nf(X.U0, 0)} / (${nf(X.Zb, 4)} + ${nf(end.Zc, 4)}) = ${nf(end.Ik, 0)} A; Zkablo = √(R² + X²), R = ${nf(X.st.loopC, 2)}·L/(k·n)·(1/S + 1/SPE) = ${nf(end.Rc, 4)} Ω, X = 2·x·L/n = ${nf(end.Xc, 4)} Ω`);
+    c3.lines.push(`Ik1 min = cmin·U0/(Zb + Zkablo) = ${nf(CMIN, 2)} × ${nf(X.U0, 0)} / (${nf(X.Zb, 4)} + ${nf(end.Zc, 4)}) = ${nf(end.Ik, 0)} A; Zkablo = √(R² + X²), R = ${nf(X.loopC, 2)}·L/(k·n)·(1/S + 1/SPE) = ${nf(end.Rc, 4)} Ω, X = 2·x·L/n = ${nf(end.Xc, 4)} Ω`);
     const mcb = X.model?.model === 'MCB-60898';
     c3.lines.push(i18n.t('Ia({t} s) = {v1}{v2}: Ik1 min {v3} Ia{v4} ({v5}); eşdeğeri Zs·Ia = {v6} V {v7} cmin·U0 = {v8} V', { t: nf(X.tA.t, 2), v1: X.Ia == null ? '—' : isFinite(X.Ia) ? `${nf(X.Ia, 0)} A` : '∞', v2: mcb ? i18n.t(' (MCB ani açma üst sınırı, IEC 60898-1)') : '', v3: okO ? '≥' : '<', v4: mcb ? '' : i18n.t(', açma süresi {v1} {v2} {t} s', { v1: tS(t), v2: t <= X.tA.t + 1e-9 ? '≤' : '>', t: nf(X.tA.t, 2) }), v5: sys === 'TT' ? PROT_CLAUSE.ttOcpd : PROT_CLAUSE.tnOcpd, v6: nf(end.Zs * (isFinite(X.Ia) ? X.Ia : 0), 0), v7: okO ? '≤' : '>', v8: nf(CMIN * X.U0, 0) }));
     if (okO && sys === 'TT' && X.metalLoop) { c3.status = 'unchecked'; hot(c3, i18n.t('TT: döngü empedansı kaynak verisinden türetildi, topraklayıcı dirençlerini içermez — Ze ölçülmeden denetlenemez')); }

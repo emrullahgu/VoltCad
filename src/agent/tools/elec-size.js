@@ -237,7 +237,7 @@ export function cableSize(input) {
   if (kind === 'motor' && c.eta === '') assumptions.push(t('Motor verimi η = {eta} alındı', { eta: ETA_DEFAULT }));
   if (!(+input.P_kW > 0) && +input.I_A > 0) assumptions.push(t('Güç akımdan hesaplandı (P = {P} kW)', { P: rd(c.P, 3) }));
   if (input.curve == null) assumptions.push(t('MCB eğrisi B alındı'));
-  assumptions.push(t('İletken direnci k = 56 (Cu) / 35 (Al) m/(Ω·mm²); otomatik kesmede c = 1,2 sıcak iletken payı; PE kesiti faz kesitine eşit'));
+  assumptions.push(t('İletken direnci k = 56 (Cu) / 35 (Al) m/(Ω·mm²); otomatik kesmede sıcak iletken payı c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE, 90 °C); PE kesiti faz kesitine eşit'));
   const engine = ['src/panel.js computePanel', 'src/ampacity.js izCorrected / minSectionForIn / loopCheck', 'src/calc.js voltageDrop / minSection'];
   const sources = srcs('iz', 'izCorr', 'overload', 'vd', 'vdIec');
 

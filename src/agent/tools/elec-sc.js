@@ -33,7 +33,7 @@ const CABLE = {
     S_mm2: { type: 'number', enum: IZ_SECTIONS },
     S_pe_mm2: { type: 'number', enum: IZ_SECTIONS, description: 'PE kesiti (verilmezse faz kesiti)' },
     material: { type: 'string', enum: ['Cu', 'Al'] },
-    insulation: { type: 'string', enum: ['PVC', 'XLPE'], description: 'Isıl denetim için (varsayılan PVC)' },
+    insulation: { type: 'string', enum: ['PVC', 'XLPE'], description: 'Isıl denetim ve döngü direnci için (varsayılan PVC)' },
     parallel: { type: 'integer', minimum: 1, maximum: 12 },
     x_ohm_km: { type: 'number', minimum: 0, maximum: 2, description: 'Reaktans [Ω/km] (varsayılan 0,08)' },
     Icn_kA: { type: 'number', exclusiveMinimum: 0, maximum: 200, description: 'Bu kablonun sonundaki baradaki koruma elemanının kesme kapasitesi [kA]' },
@@ -77,7 +77,7 @@ export function shortCircuitCalc(project, input = {}) {
   const mode = input.mode || (input.cables?.length ? 'chain' : 'project');
   if (input.t_s != null) { sources.push(...srcs('thermal')); engine.push('src/calc.js thermalMinSection / K_THERMAL'); }
   assumptions.push(t('Uzak-jeneratör kısa devresi; motor katkısı ve evirici kaynaklar dahil değil'));
-  assumptions.push(t('Dyn trafo, Z(0)T = Z(1)T (en küçük faz-PE akımı için güvenli taraf); kablo dirençleri en büyük akımda 20 °C, döngüde c = 1,2 sıcak iletken'));
+  assumptions.push(t('Dyn trafo, Z(0)T = Z(1)T (en küçük faz-PE akımı için güvenli taraf); kablo dirençleri en büyük akımda 20 °C, döngüde sıcak iletken payı c = 1,2 (PVC, ~70 °C) / 1,28 (XLPE, 90 °C)'));
   let list, src;
   if (mode === 'chain') {
     if (!input.source) throw new Error(t('chain kipinde source (trafo) gerekli'));
@@ -86,8 +86,7 @@ export function shortCircuitCalc(project, input = {}) {
     const U = src.Ur;
     list = (input.cables || []).map((c, i) => ({
       name: c.label || `N${i + 1}`, ...(i ? { parent: input.cables[i - 1].label || `N${i}` } : {}), U, U1: U / Math.sqrt(3), ks: 1, x: c.x_ohm_km ?? 0.08,
-      feeder: { cable: '', L: c.L_m, S: c.S_mm2, Spe: c.S_pe_mm2 || '', mat: c.material || 'Cu', n: c.parallel || 1 }, circuits: [], Ze: '', Ik3: '', Icn: c.Icn_kA || '',
-      _ins: c.insulation || 'PVC',
+      feeder: { cable: '', ins: c.insulation || 'PVC', L: c.L_m, S: c.S_mm2, Spe: c.S_pe_mm2 || '', mat: c.material || 'Cu', n: c.parallel || 1 }, circuits: [], Ze: '', Ik3: '', Icn: c.Icn_kA || '',
     }));
     const names = list.map((p) => p.name);
     if (new Set(names).size !== names.length) throw new Error(t('Kablo etiketleri benzersiz olmalı'));
@@ -121,7 +120,7 @@ export function shortCircuitCalc(project, input = {}) {
       const up = pn.parent ? res.get(pn.parent)?.sc?.Ik3 : scs?.bus?.Ik3;
       const f = pn.feeder || {};
       if (up > 0 && +f.S > 0) {
-        const ins = pn._ins || insulationOf(f.cable);
+        const ins = f.ins || insulationOf(f.cable);
         const th = thermal(up, input.t_s, +f.S, +f.n, f.mat, ins);
         extra.thermal = { Ik_upstream_kA: rd(up / 1000, 3), ...th };
         if (!th.ok) warnings.push(t('{name}: besleme kablosu {S} mm² ısıl dayanımı yetersiz (en az {Smin} mm², t = {t} s)', { name: pn.name, S: +f.S, Smin: th.S_min_mm2, t: input.t_s }));

@@ -83,7 +83,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     'R = L / (k · S)  [Ω],  X = x′ · L / 1000  [Ω]',
     tOut('%e = 100 · c · Ib · (R·cosφ + X·sinφ) / U,  c = √3 (3 faz, U hat gerilimi), c = 2 (1 faz, U = U0)'),
     tOut('Koşul: Ib ≤ In ≤ Iz′,  Iz′ = Iz · kθ · kg  (IEC 60898 / 60947-2 cihazlarında I2 ≤ 1,45·Iz kendiliğinden sağlanır)'),
-    tOut('Zs = Ze + √(R² + X²),  R = 1,2 · L/(k·S) + 1,2 · L/(k·S_PE),  X = 2 · x′ · L/1000   (1,2: iletkenin ~70 °C işletme sıcaklığındaki direnç kabulü)'),
+    tOut('Zs = Ze + √(R² + X²),  R = c · L/(k·S) + c · L/(k·S_PE),  X = 2 · x′ · L/1000   (c: iletkenin işletme sıcaklığındaki direnç kabulü; PVC ~70 °C: 1,2, XLPE/EPR 90 °C: 1,28)'),
     tOut('Σ%e (kaynaktan) = üst panonun Σ%e değeri + besleme %e + devre %e'),
     tOut('Besleme %e dengeli yük içindir; Σ%e sınırı ayrıca en yüklü fazda, nötr akımının düşümüyle birlikte denetlenir'),
     tOut('n paralel kabloda R ve X, n ile bölünür; Iz′ n ile çarpılır'),
@@ -187,7 +187,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
         zs: f(c.loop.Zs, 3), mag: MAGNETIC[c.curve || 'B'] || 5, In: c.InUsed, ia: f(c.loop.Ia, 0), zsia: f(c.loop.Zs * c.loop.Ia, 1), op: c.loop.ok ? '≤' : '>', u0: f(c.loop.Ulim, 0),
         rcd: c.loop.viaRcd ? ' → ' + tOut('KAK {rcd} ile: Zs·IΔn = {v} V ≤ U0 (TN-S, 411.4.5)', { rcd: rcdLabel(c), v: f(c.loop.Zs * (+c.rcdIdn || 30) / 1000, 2) }) : '',
         ik: f(c.loop.Ikmin, 0), lmax: f(c.loop.Lmax, 0),
-      }));
+      }) + (c.loop.c > 1.2 ? `  (c = ${f(c.loop.c, 2)})` : ''));
       for (const { message: w } of rowFindings(p, c).filter((x) => x.warn || x.unk)) lines.push(tOut('Uyarı: {w}', { w }));
       D.para((c.virtual ? tOut('{panel} beslemesi', { panel: c.no.slice(1) }) : tOut('Devre {no}', { no: c.no })) + ` — ${c.desc || ''}`, 8, { bold: true, gap: 0.2 });
       for (const t of lines) D.para(t, 7.8, { indent: 4, gap: 0.1 });
