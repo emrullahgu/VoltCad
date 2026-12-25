@@ -61,10 +61,10 @@
   "Kurulum onayı bekleniyor…": "インストールの確認を待っています…",
   "Kurulum onayı bekleniyor": "インストールの確認を待っています",
   "İndirme ya da kurulum sürüyor; bitmesini bekleyin.": "ダウンロードまたはインストールの実行中です。終了するまでお待ちください。",
-  "Çizim EKSİK gösteriliyor: {n} blok başvurusu açılım sınırını aştı ({names}).": {
+  "Çizim EKSİK gösteriliyor: {n} blok referansı açılım sınırını aştı ({names}).": {
     "other": "図面の表示は不完全です: {n} 個のブロック参照が展開の上限を超えました（{names}）。"
   },
-  "EKSİK ÇIKTI: {n} blok başvurusu sınırda kesildi": "不完全な出力: {n} 個のブロック参照が上限で打ち切られました",
+  "EKSİK ÇIKTI: {n} blok referansı sınırda kesildi": "不完全な出力: {n} 個のブロック参照が上限で打ち切られました",
   "Çizdirme, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.": "印刷、画像、3D の出力も不完全になります。オブジェクト データは失われません。図面を保存すると、ブロックはそのまま書き込まれます。",
   "{n} nesne seçildi": {
     "other": "{n} 個のオブジェクトを選択しました"

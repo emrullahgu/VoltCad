@@ -130,7 +130,7 @@ export function createIfcClient({ worker = 'auto', WorkerImpl = null, slice = 16
       w = null;
       const list = [...pending.values()];
       pending.clear();
-      for (const p of list) p.reject(new Error(trMsg(N_('IFC işçisi durdu; dosya yeniden yüklenmeli'))));
+      for (const p of list) p.reject(new Error(trMsg(N_('IFC arka plan işlemi durdu; dosya yeniden yüklenmeli'))));
     };
   }
   function send(msg, transfer = [], onProgress = null) {

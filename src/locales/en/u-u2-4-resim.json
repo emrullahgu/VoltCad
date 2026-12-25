@@ -29,9 +29,12 @@
   "IMAGECLIP [Aç(ON)/Kapat(OFF)/Sil(D)/Yeni sınır(N)] <Yeni sınır>:": "IMAGECLIP [ON/OFF/Delete(D)/New boundary(N)] <New boundary>:",
   "IMAGECLIP {v}[Çokgen(P)/Dikdörtgen(R)/Ters kırp(I)] <Dikdörtgen>:": "IMAGECLIP {v}[Polygonal(P)/Rectangular(R)/Invert clip(I)] <Rectangular>:",
   "Kırpma sınırı geçersiz": "Invalid clipping boundary",
-  "{n} resim kırpıldı": { "one": "{n} image clipped", "other": "{n} images clipped" },
+  "{n} resim kırpıldı": {
+    "one": "{n} image clipped",
+    "other": "{n} images clipped"
+  },
   "IMAGECLIP — kırpılacak resmin çerçevesine tıklayın:": "IMAGECLIP — click the frame of the image to clip:",
-  "Dosya başvurulu resim bulunamadı (gömülü altlık kırpılmaz)": "No file-referenced image found (embedded underlays cannot be clipped)",
+  "Dosya referanslı resim bulunamadı (gömülü altlık kırpılmaz)": "No file-referenced image found (embedded underlays cannot be clipped)",
   "IMAGECLIP — karşı köşe:": "IMAGECLIP — opposite corner:",
   "IMAGECLIP — sonraki nokta ({n} nokta; Enter: bitir, U: geri):": {
     "one": "IMAGECLIP — next point ({n} point; Enter: finish, U: undo):",
@@ -39,12 +42,15 @@
   },
   "IMAGECLIP — ilk köşe:": "IMAGECLIP — first corner:",
   "IMAGECLIP — ilk nokta:": "IMAGECLIP — first point:",
-  "Önce dosya başvurulu bir resim seçin (IMAGEADJUST)": "Select a file-referenced image first (IMAGEADJUST)",
-  "Resim ayarı — {n} resim": { "one": "Image adjust — {n} image", "other": "Image adjust — {n} images" },
+  "Önce dosya referanslı bir resim seçin (IMAGEADJUST)": "Select a file-referenced image first (IMAGEADJUST)",
+  "Resim ayarı — {n} resim": {
+    "one": "Image adjust — {n} image",
+    "other": "Image adjust — {n} images"
+  },
   "Parlaklık (0–100, varsayılan 50)": "Brightness (0–100, default 50)",
   "Karşıtlık (0–100, varsayılan 50)": "Contrast (0–100, default 50)",
   "Soldurma (0–100, varsayılan 0)": "Fade (0–100, default 0)",
-  "Çizimde dosya başvurulu resim yok": "The drawing has no file-referenced images",
+  "Çizimde dosya referanslı resim yok": "The drawing has no file-referenced images",
   "Resim ekle — dosya başvurusu (DXF/DWG'ye yazılır)…": "Attach image — file reference (written to DXF/DWG)…",
   "Resmi kırp — IMAGECLIP": "Clip image — IMAGECLIP",
   "Resim ayarı — parlaklık, karşıtlık, soldurma": "Image adjust — brightness, contrast, fade",

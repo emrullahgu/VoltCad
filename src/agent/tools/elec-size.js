@@ -59,7 +59,7 @@ export function rationaleText(head, meta) {
   if (meta.varsayimlar.length) parts.push(t('Varsayımlar: {list}', { list: meta.varsayimlar.join('; ') }));
   if (meta.uyarilar.length) parts.push(t('Uyarılar: {list}', { list: meta.uyarilar.join('; ') }));
   if (meta.kaynak_madde.length) parts.push(t('Kaynak: {list}', { list: meta.kaynak_madde.join('; ') }));
-  if (meta.motor.length) parts.push(t('Motor: {list}', { list: meta.motor.join(', ') }));
+  if (meta.motor.length) parts.push(t('Hesap motoru: {list}', { list: meta.motor.join(', ') }));
   parts.push(meta.not);
   const s = parts.filter(Boolean).join('\n');
   return s.length > 2000 ? s.slice(0, 1999) + '…' : s;

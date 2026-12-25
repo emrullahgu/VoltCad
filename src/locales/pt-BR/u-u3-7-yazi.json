@@ -51,7 +51,7 @@
   "Sütun aralığı": "Espaço entre colunas",
   "Yazı satırı": "Linha de texto",
   "Tek satırlı yazı": "Texto de linha única",
-  "Çok çizgili not": "Chamada múltipla",
+  "Çoklu kılavuz": "Chamada múltipla",
   "Aranacak metin": "Texto a localizar",
   "Yeni metin": "Substituir por",
   "Büyük/küçük harf": "Diferenciar maiúsculas",
@@ -69,7 +69,7 @@
   "İşaretli eşleşmeleri değiştir": "Substituir correspondências marcadas",
   "İşaretlileri değiştir": "Substituir marcados",
   "Nesne kilitli katmanda; düzenlenemez": "O objeto está em uma camada bloqueada; não pode ser editado",
-  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "Modo de revisão: os textos não podem ser editados (INCELE para sair)",
+  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "Modo de revisão: os textos não podem ser editados (REVIEW para sair)",
   "{n} eşleşme kilitli katmanda, değiştirilmedi": {
     "one": "{n} correspondência está em uma camada bloqueada e não foi substituída",
     "many": "{n} correspondências estão em camadas bloqueadas e não foram substituídas",

@@ -42,7 +42,7 @@
   "Başvuru nesnesi seçilmedi": "Nie wybrano obiektu odniesienia",
   "Yazıları öne al": "Przenieś teksty na wierzch",
   "Taramaları arkaya gönder": "Przenieś kreskowania na spód",
-  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Göstergeler (G) / Hepsi (H)] <Hepsi>:": "TEKSTY NA WIERZCH — [Tekst (T) / Wymiary (D) / Linie odniesienia (L) / Wszystko (A)] <Wszystko>:",
+  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Kılavuzlar (G) / Hepsi (H)] <Hepsi>:": "TEKSTY NA WIERZCH — [Tekst (T) / Wymiary (D) / Linie odniesienia (L) / Wszystko (A)] <Wszystko>:",
   "{n} nesne öne alındı": {
     "one": "Przeniesiono na wierzch {n} obiekt",
     "few": "Przeniesiono na wierzch {n} obiekty",

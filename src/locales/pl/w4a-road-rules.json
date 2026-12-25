@@ -51,7 +51,7 @@
   "Hesaplanan sınıf numarası {n} aralık dışı; {lo}…{hi} aralığına kırpıldı": "Obliczony numer klasy {n} jest poza zakresem; ograniczono go do zakresu {lo}…{hi}",
   "Profil verisi bir JSON nesnesi olmalı": "Dane profilu muszą być obiektem JSON",
   "Yinelenen satır kimliği: {id}": "Zduplikowany identyfikator wiersza: {id}",
-  "{key} ≥ 0 tamsayı olmalı": "{key} musi być liczbą całkowitą ≥ 0",
+  "{key} ≥ 0 tam sayı olmalı": "{key} musi być liczbą całkowitą ≥ 0",
   "Bilinmeyen kavşak yöntemi: {m}": "Nieznana metoda dla skrzyżowań: {m}",
   "TEDAŞ profili doğrulanmamış": "Profil TEDAŞ niezweryfikowany",
   "Çizelge 2 satırı bulunamadı: {id}": "Nie znaleziono wiersza tabeli 2: {id}",
@@ -61,7 +61,7 @@
   "Kavşak kuralı doğrulanmamış": "Reguła dla skrzyżowań niezweryfikowana",
   "Bilinmeyen seçim yöntemi: {m}": "Nieznana metoda wyboru: {m}",
   "{key} boş olmayan metin olmalı": "{key} musi być niepustym tekstem",
-  "{key} tamsayı olmalı": "{key} musi być liczbą całkowitą",
-  "{key} {lo}…{hi} aralığında tamsayı olmalı": "{key} musi być liczbą całkowitą z zakresu {lo}…{hi}",
+  "{key} tam sayı olmalı": "{key} musi być liczbą całkowitą",
+  "{key} {lo}…{hi} aralığında tam sayı olmalı": "{key} musi być liczbą całkowitą z zakresu {lo}…{hi}",
   "{a} {b} değerinden büyük olamaz": "{a} nie może być większe niż {b}"
 }

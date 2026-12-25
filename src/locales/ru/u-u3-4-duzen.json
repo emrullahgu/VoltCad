@@ -93,7 +93,7 @@
     "other": "Соединено {n} полилинии → полилиний: {k}"
   },
   "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "Выберите исходный объект или сразу несколько соединяемых объектов",
-  "{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
+  "{n} dış referans parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
     "one": "{n} внешнюю ссылку нельзя расчленить (сначала внедрите её как блок: XREF «Внедрить»)",
     "few": "{n} внешние ссылки нельзя расчленить (сначала внедрите их как блоки: XREF «Внедрить»)",
     "many": "{n} внешних ссылок нельзя расчленить (сначала внедрите их как блоки: XREF «Внедрить»)",

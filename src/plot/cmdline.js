@@ -75,7 +75,7 @@ export function plotSteps() {
       apply: (s, r) => { if (r.type === 'enter') return ok(); if (r.type !== 'keyword') return bad(); s.setup.units = r.id === 'inches' ? 'in' : 'mm'; return ok(); } },
     { key: 'orient', when: (s) => s.detailed, spec: (s) => ({ text: t('Çizim yönü'), keywords: [{ key: 'Portrait', tr: 'Dikey' }, { key: 'Landscape', tr: 'Yatay' }], default: s.setup.landscape ? 'landscape' : 'portrait', inputKind: 'keyword' }),
       apply: (s, r) => { if (r.type === 'enter') return ok(); if (r.type !== 'keyword') return bad(); s.setup.landscape = r.id === 'landscape'; return ok(); } },
-    { key: 'upside', when: (s) => s.detailed, spec: (s) => ({ text: t('Ters çevrilmiş yazdır?'), keywords: YN, default: s.setup.upsideDown ? 'yes' : 'no', inputKind: 'keyword' }),
+    { key: 'upside', when: (s) => s.detailed, spec: (s) => ({ text: t('Ters çevrilerek yazdırılsın mı?'), keywords: YN, default: s.setup.upsideDown ? 'yes' : 'no', inputKind: 'keyword' }),
       apply: (s, r) => { const v = yn(r, s.setup.upsideDown); if (v == null) return bad(); s.setup.upsideDown = v; return ok(); } },
     { key: 'area', when: (s) => s.detailed, spec: (s) => ({ text: t('Yazdırma alanı'), keywords: areaKw(s), default: s.setup.area, inputKind: 'keyword' }),
       apply: (s, r) => { if (r.type === 'enter') return ok(); if (r.type !== 'keyword') return bad(); s.setup.area = r.id; return ok(); } },
@@ -105,7 +105,7 @@ export function plotSteps() {
         if (!m) return { error: t('Kaydırma "x,y" biçiminde olmalı (mm) ya da Ortala.') };
         s.setup.center = false; s.setup.offset = [+m[1], +m[2]]; return ok();
       } },
-    { key: 'styles', when: (s) => s.detailed, spec: (s) => ({ text: t('Çizim stilleriyle yazdır?'), keywords: YN, default: s.setup.plotStyles ? 'yes' : 'no', inputKind: 'keyword' }),
+    { key: 'styles', when: (s) => s.detailed, spec: (s) => ({ text: t('Çizim stilleriyle yazdırılsın mı?'), keywords: YN, default: s.setup.plotStyles ? 'yes' : 'no', inputKind: 'keyword' }),
       apply: (s, r) => { const v = yn(r, s.setup.plotStyles); if (v == null) return bad(); s.setup.plotStyles = v; return ok(); } },
     { key: 'styleTable', when: (s) => s.detailed && s.setup.plotStyles, spec: (s) => ({ text: t('Çizim stili tablosu adını girin ya da [?] (. = yok)'), defaultText: s.setup.styleTable || '.', inputKind: 'string', spaces: true }),
       apply: (s, r, c) => {
@@ -118,11 +118,11 @@ export function plotSteps() {
         if (!hit) return { error: t('"{v}" çizim stili tablosu yok.', { v }) };
         s.setup.styleTable = hit; return ok();
       } },
-    { key: 'lw', when: (s) => s.detailed, spec: (s) => ({ text: t('Çizgi kalınlıklarıyla yazdır?'), keywords: YN, default: s.setup.plotLw ? 'yes' : 'no', inputKind: 'keyword' }),
+    { key: 'lw', when: (s) => s.detailed, spec: (s) => ({ text: t('Çizgi kalınlıklarıyla yazdırılsın mı?'), keywords: YN, default: s.setup.plotLw ? 'yes' : 'no', inputKind: 'keyword' }),
       apply: (s, r) => { const v = yn(r, s.setup.plotLw); if (v == null) return bad(); s.setup.plotLw = v; return ok(); } },
     { key: 'shade', when: (s) => s.detailed && isModel(s), spec: (s) => ({ text: t('Gölgeli yazdırma ayarı'), keywords: [{ key: 'As displayed', tr: 'Ekrandaki gibi' }, { key: 'Wireframe', tr: 'Tel kafes' }, { key: 'Hidden', tr: 'Gizli çizgi' }, { key: 'Rendered', tr: 'Render' }], default: s.setup.shade.toLowerCase(), inputKind: 'keyword' }),
       apply: (s, r) => { if (r.type === 'enter') return ok(); if (r.type !== 'keyword') return bad(); s.setup.shade = { asdisplayed: 'asDisplayed', wireframe: 'wireframe', hidden: 'hidden', rendered: 'rendered' }[r.id] || 'asDisplayed'; return ok(); } },
-    { key: 'lwScale', when: (s) => s.detailed && !isModel(s), spec: (s) => ({ text: t('Çizgi kalınlıklarını ölçekle?'), keywords: YN, default: s.setup.lwScale ? 'yes' : 'no', inputKind: 'keyword' }),
+    { key: 'lwScale', when: (s) => s.detailed && !isModel(s), spec: (s) => ({ text: t('Çizgi kalınlıkları ölçeklensin mi?'), keywords: YN, default: s.setup.lwScale ? 'yes' : 'no', inputKind: 'keyword' }),
       apply: (s, r) => { const v = yn(r, s.setup.lwScale); if (v == null) return bad(); s.setup.lwScale = v; return ok(); } },
     { key: 'psFirst', when: (s) => s.detailed && !isModel(s), spec: (s) => ({ text: t('Önce kâğıt alanı yazdırılsın mı?'), keywords: YN, default: s.setup.paperspaceLast ? 'no' : 'yes', inputKind: 'keyword' }),
       apply: (s, r) => { const v = yn(r, !s.setup.paperspaceLast); if (v == null) return bad(); s.setup.paperspaceLast = !v; return ok(); } },

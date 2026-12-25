@@ -16,7 +16,7 @@
   "Kullanıcı onaylamadı: {permission}": "O usuário não aprovou: {permission}",
   "yanıt vermiyor": "não está respondendo",
   "Ağ isteği engellendi: {method} {url} ({reason})": "Solicitação de rede bloqueada: {method} {url} ({reason})",
-  "Yanıt vermiyor: nabız {s} sn kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "Não está respondendo: sem heartbeat por {s} s, plug-in interrompido (possível loop infinito ou travamento)",
+  "Yanıt vermiyor: yaşam sinyali {s} s kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "Não está respondendo: sem heartbeat por {s} s, plug-in interrompido (possível loop infinito ou travamento)",
   "{name} yanıt vermiyor, durduruldu ({s} sn)": "{name} não está respondendo e foi interrompido ({s} s)",
   "Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)": "O acesso à rede está desativado para este plug-in (Gerenciador de plug-ins → Rede)",
   "Amaç: {purpose}": "Finalidade: {purpose}",

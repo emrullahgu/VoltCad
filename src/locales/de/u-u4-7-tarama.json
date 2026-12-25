@@ -36,7 +36,7 @@
   "Başvuru nesnesi seçilmedi": "Kein Bezugsobjekt gewählt",
   "Yazıları öne al": "Texte nach vorne bringen",
   "Taramaları arkaya gönder": "Schraffuren nach hinten stellen",
-  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Göstergeler (G) / Hepsi (H)] <Hepsi>:": "TEXTE NACH VORNE – [Text (T) / Bemaßungen (D) / Führungslinien (L) / Alle (A)] <Alle>:",
+  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Kılavuzlar (G) / Hepsi (H)] <Hepsi>:": "TEXTE NACH VORNE – [Text (T) / Bemaßungen (D) / Führungslinien (L) / Alle (A)] <Alle>:",
   "{n} nesne öne alındı": {
     "one": "{n} Objekt nach vorne gebracht",
     "other": "{n} Objekte nach vorne gebracht"

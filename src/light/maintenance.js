@@ -259,7 +259,7 @@ export function llmfAt(lp, hours, { basis = 50 } = {}) {
   const a = P[i - 1], b = P[i];
   const rate = Math.log(b.f / a.f) / (b.h - a.h); // ≤ 0
   const v = a.f * Math.exp(rate * (hours - a.h));
-  if (hours > P[P.length - 1].h + 1e-9) warn.push(t('LLMF: {h} h, veri sayfası aralığının ({last} h) dışında — üstel dışdeğer', { h: Math.round(hours), last: P[P.length - 1].h }));
+  if (hours > P[P.length - 1].h + 1e-9) warn.push(t('LLMF: {h} h, veri sayfası aralığının ({last} h) dışında — üstel dış değerleme', { h: Math.round(hours), last: P[P.length - 1].h }));
   return { v: Math.min(1, v), warn, basis: used };
 }
 
@@ -277,7 +277,7 @@ export function lsfAt(lp, hours, { spot = false } = {}) {
   }
   if (!lp.cz) { warn.push(t('LED ani arıza (Cz) verisi yok — LSF = 1 kabul edildi')); return { v: 1, warn }; }
   const v = 1 - (lp.cz.z / 100) * (hours / lp.cz.h);
-  if (hours > lp.cz.h + 1e-9) warn.push(t('LSF: {h} h, C{z} verisinin ({czh} h) dışında — doğrusal dışdeğer', { h: Math.round(hours), z: lp.cz.z, czh: lp.cz.h }));
+  if (hours > lp.cz.h + 1e-9) warn.push(t('LSF: {h} h, C{z} verisinin ({czh} h) dışında — doğrusal dış değerleme', { h: Math.round(hours), z: lp.cz.z, czh: lp.cz.h }));
   return { v: Math.max(0.01, Math.min(1, v)), warn };
 }
 

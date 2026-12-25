@@ -48,7 +48,7 @@ registerAction('bvhtest', async () => {
       if ((h ? h.tri : -1) !== r.tri[i]) bad++;
     }
     await C.drop('__bvhtest');
-    H.toast(t('BVH ({v}): {triangles} üçgen, {nodes} düğüm, kurulum {v2} ms; 2000 ışın {v3} ms; kaba kuvvet farkı {bad}/200', { v: C.mode === 'worker' ? t('işçi') : t('satır içi'), triangles: b.stats.triangles, nodes: b.stats.nodes, v2: (t1 - t0).toFixed(0), v3: (t2 - t1).toFixed(0), bad }));
+    H.toast(t('BVH ({v}): {triangles} üçgen, {nodes} düğüm, kurulum {v2} ms; 2000 ışın {v3} ms; kaba kuvvet farkı {bad}/200', { v: C.mode === 'worker' ? t('arka plan işlemi') : t('satır içi'), triangles: b.stats.triangles, nodes: b.stats.nodes, v2: (t1 - t0).toFixed(0), v3: (t2 - t1).toFixed(0), bad }));
   } catch (err) {
     H.toast(t('BVH sınaması başarısız: {message}', { message: err?.message || err }));
   }

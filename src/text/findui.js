@@ -6,7 +6,7 @@ import { t, tn } from '../i18n.js';
 import { findInDoc, buildReplacePatch, applyTextPatch, KINDS } from './findreplace.js';
 import { clampBox, ensureCss } from './editorui.js';
 
-const KIND_LABEL = () => ({ TEXT: t('Tek satırlı yazı'), MTEXT: t('Çok satırlı yazı'), ATTRIB: t('Öznitelik'), DIM: t('Ölçü metni'), MLEADER: t('Çok çizgili not'), TABLE: t('Tablo') });
+const KIND_LABEL = () => ({ TEXT: t('Tek satırlı yazı'), MTEXT: t('Çok satırlı yazı'), ATTRIB: t('Öznitelik'), DIM: t('Ölçü metni'), MLEADER: t('Çoklu kılavuz'), TABLE: t('Tablo') });
 const PREFS_KEY = 'vc.find.opts';
 
 function h(tag, attrs = {}, ...kids) {

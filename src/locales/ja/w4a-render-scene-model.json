@@ -21,7 +21,7 @@
   "Görünüme uygula": "ビューに適用",
   "Kamerayı sil": "カメラを削除",
   "Render sahnesi (RSAHNE)": "レンダー シーン（RSAHNE）",
-  "Görselleştirme — fotometrik hesap değildir. Hesap değerleri FOTOMETRİ / radyozite sonuçlarından gelir.": "視覚化 — 測光計算ではありません。計算値は FOTOMETRİ / ラジオシティの結果から取得されます。",
+  "Görselleştirme — fotometrik hesap değildir. Hesap değerleri FOTOMETRİ / radyozite sonuçlarından gelir.": "視覚化 — 測光計算ではありません。計算値は PHOTOMETRY / ラジオシティの結果から取得されます。",
   "Pozlama": "露出",
   "Diyafram (f/N)": "絞り（f/N）",
   "Enstantane (s)": "シャッター速度（s）",
@@ -86,5 +86,5 @@
   "Çizim birimi geçersiz": "無効な図面単位",
   "Kamera konumu ile hedefi aynı": "カメラ位置とターゲットが同じです",
   "Render kamerası okunamadı": "レンダー カメラを読み取れませんでした",
-  "{field}: 1–{max} arası tamsayı olmalı": "{field}: 1～{max} の整数である必要があります"
+  "{field}: 1–{max} arası tam sayı olmalı": "{field}: 1～{max} の整数である必要があります"
 }

@@ -73,7 +73,7 @@
     "other": "{n} Polylinien verbunden → {k} Polylinien"
   },
   "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "Quellobjekt oder mehrere gleichzeitig zu verbindende Objekte wählen",
-  "{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
+  "{n} dış referans parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
     "one": "{n} externe Referenz kann nicht aufgelöst werden (wandeln Sie sie zuerst mit XREF Binden in einen Block um)",
     "other": "{n} externe Referenzen können nicht aufgelöst werden (wandeln Sie sie zuerst mit XREF Binden in Blöcke um)"
   },

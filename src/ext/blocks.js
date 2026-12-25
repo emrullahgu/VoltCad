@@ -680,7 +680,7 @@ async function purgeDialog(ed) {
           h('summary', {}, h('label', { class: 'chk', style: 'display:inline-flex' }, h('input', { type: 'checkbox', disabled: !list.length, checked: list.length > 0 && sel[key].size === list.length, onchange: (e) => { sel[key] = new Set(e.target.checked ? list : []); render(); } }), ' ', `${t(label)} (${list.length})`)),
           h('div', { style: 'margin-left:22px;columns:3 14em' }, ...list.map((n) => h('label', { class: 'chk', style: 'display:flex' }, h('input', { type: 'checkbox', checked: sel[key].has(n), onchange: (e) => { if (e.target.checked) sel[key].add(n); else sel[key].delete(n); render(); } }), ' ', n))));
       };
-      const reasonTxt = { zero: t('0 katmanı'), defpoints: 'DEFPOINTS', current: t('geçerli katman'), xref: t('dış başvuru'), used: '' };
+      const reasonTxt = { zero: t('0 katmanı'), defpoints: 'DEFPOINTS', current: t('geçerli katman'), xref: t('dış referans'), used: '' };
       f.replaceChildren(
         h('h2', {}, t('Kullanılmayanları temizle (PURGE)')),
         h('p', { class: 'muted' }, tn('{n} temizlenebilir tanım bulundu. İç içe kullanılmayanlar dahildir; işlem tek adımda geri alınır.', total)),

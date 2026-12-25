@@ -21,7 +21,7 @@
   "Görünüme uygula": "Applica alla vista",
   "Kamerayı sil": "Elimina telecamera",
   "Render sahnesi (RSAHNE)": "Scena di rendering (RSAHNE)",
-  "Görselleştirme — fotometrik hesap değildir. Hesap değerleri FOTOMETRİ / radyozite sonuçlarından gelir.": "Visualizzazione — non è un calcolo fotometrico. I valori calcolati provengono dai risultati di FOTOMETRİ / radiosity.",
+  "Görselleştirme — fotometrik hesap değildir. Hesap değerleri FOTOMETRİ / radyozite sonuçlarından gelir.": "Visualizzazione — non è un calcolo fotometrico. I valori calcolati provengono dai risultati di PHOTOMETRY / radiosity.",
   "Pozlama": "Esposizione",
   "Diyafram (f/N)": "Diaframma (f/N)",
   "Enstantane (s)": "Tempo di posa (s)",
@@ -86,5 +86,5 @@
   "Çizim birimi geçersiz": "Unità del disegno non valida",
   "Kamera konumu ile hedefi aynı": "La posizione e il target della telecamera coincidono",
   "Render kamerası okunamadı": "Impossibile leggere la telecamera di rendering",
-  "{field}: 1–{max} arası tamsayı olmalı": "{field}: deve essere un intero da 1 a {max}"
+  "{field}: 1–{max} arası tam sayı olmalı": "{field}: deve essere un intero da 1 a {max}"
 }

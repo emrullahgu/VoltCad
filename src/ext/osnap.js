@@ -521,7 +521,7 @@ function setOsnapOn(H, v) { setAid(H, 'osnap', v); }
 
 // AutoCAD DSETTINGS › Nesne Yakalama sekmesindeki iki sütun
 const OSNAP_COLS = [['end', 'mid', 'center', 'gcen', 'node', 'quad', 'int', 'ext'], ['ins', 'per', 'tan', 'nea', 'app', 'par']];
-const DS_TABS = [['snap', t('Yakalama ve Izgara')], ['polar', t('Kutupsal İzleme')], ['osnap', t('Nesne Yakalama')], ['dyn', t('Dinamik Giriş')], ['autosnap', t('AutoSnap')]];
+const DS_TABS = [['snap', t('Yakalama ve Izgara')], ['polar', t('Polar izleme')], ['osnap', t('Nesne Yakalama')], ['dyn', t('Dinamik Giriş')], ['autosnap', t('AutoSnap')]];
 
 /** DSETTINGS penceresi (AutoCAD sekmeleri) — tab: açılacak sekme (yoksa son kullanılan) */
 function openSettings(tab) {
@@ -545,7 +545,7 @@ function openSettings(tab) {
     const [stIso, stIsoRow] = radio('vc-snaptype', ed.snapType !== 1 && ed.snapStyl === 1, t('İzometrik yakalama (düzlem: F5; yalnız Y aralığı)'), 'SNAPSTYL 1');
     const [stPolar, stPolarRow] = radio('vc-snaptype', ed.snapType === 1, t('Polar yakalama (PolarSnap)'), 'SNAPTYPE 1');
     // --- Kutupsal izleme (Ü1.8: POLARANG listesi/yazma, POLARADDANG, POLARMODE)
-    const [polarOn, polarRow] = cb(AIDS.polar.get(H), t('Kutupsal izleme açık (F10)'));
+    const [polarOn, polarRow] = cb(AIDS.polar.get(H), t('Polar izleme açık (F10)'));
     const inc = ed.polarInc || 90;
     const incSel = h('input', { type: 'text', inputmode: 'decimal', size: '6', list: 'vc-polar-incs', value: String(inc).replace('.', ','), title: 'POLARANG' });
     const incList = h('datalist', { id: 'vc-polar-incs' }, ...POLAR_INCS.map((v) => h('option', { value: String(v).replace('.', ',') })));
@@ -608,7 +608,7 @@ function openSettings(tab) {
         h('div', { class: 'vc-osn-two' },
           h('fieldset', {}, h('legend', {}, t('Nesne yakalama izleme ayarları')), otOrthoRow, otPolarRow, shAcqRow),
           h('fieldset', {}, h('legend', {}, t('Polar açı ölçümü')), amAbsRow, amRelRow)),
-        h('p', { class: 'muted' }, t('Kutupsal izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).', { n: MAX_ADDANG }))),
+        h('p', { class: 'muted' }, t('Polar izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).', { n: MAX_ADDANG }))),
       osnap: h('div', {}, h('div', { class: 'vc-osn-two' }, osRow, otRow), grid,
         h('div', { class: 'actions vc-osn-sel' },
           h('button', { class: 'btn', type: 'button', onclick: () => setAll(() => true) }, t('Tümünü seç')),

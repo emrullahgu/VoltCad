@@ -51,7 +51,7 @@
   "Hesaplanan sınıf numarası {n} aralık dışı; {lo}…{hi} aralığına kırpıldı": "計算されたクラス番号 {n} が範囲外です。{lo}…{hi} の範囲に切り詰めました",
   "Profil verisi bir JSON nesnesi olmalı": "プロファイル データは JSON オブジェクトである必要があります",
   "Yinelenen satır kimliği: {id}": "重複した行 ID: {id}",
-  "{key} ≥ 0 tamsayı olmalı": "{key} は ≥ 0 の整数である必要があります",
+  "{key} ≥ 0 tam sayı olmalı": "{key} は ≥ 0 の整数である必要があります",
   "Bilinmeyen kavşak yöntemi: {m}": "不明な交差点手法: {m}",
   "TEDAŞ profili doğrulanmamış": "TEDAŞ プロファイルが検証されていません",
   "Çizelge 2 satırı bulunamadı: {id}": "表 2 の行が見つかりません: {id}",
@@ -61,7 +61,7 @@
   "Kavşak kuralı doğrulanmamış": "交差点ルールが検証されていません",
   "Bilinmeyen seçim yöntemi: {m}": "不明な選択手法: {m}",
   "{key} boş olmayan metin olmalı": "{key} は空でない文字列である必要があります",
-  "{key} tamsayı olmalı": "{key} は整数である必要があります",
-  "{key} {lo}…{hi} aralığında tamsayı olmalı": "{key} は {lo}…{hi} の範囲の整数である必要があります",
+  "{key} tam sayı olmalı": "{key} は整数である必要があります",
+  "{key} {lo}…{hi} aralığında tam sayı olmalı": "{key} は {lo}…{hi} の範囲の整数である必要があります",
   "{a} {b} değerinden büyük olamaz": "{a} は {b} より大きくできません"
 }

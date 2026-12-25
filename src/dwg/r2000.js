@@ -32,7 +32,7 @@ export const DWG_MSG_TEMPLATES = [
   N_('Tabloda olmayan katmanlar eklendi: {list}'),
   N_('$DIMSTYLE düzeltildi: {value}'),
   N_('LibreDWG yazma uyarı kodu {code} ({names}; kritik değil)'),
-  N_('Çatal WASM yazamadı ({err}); yerleşik JS yazıcıya geçildi'),
+  N_('LibreDWG bileşeni yazamadı ({err}); yerleşik yazıcıya geçildi'),
   N_('Yazılan DWG LibreDWG ile yeniden okunamadı (hata kodu {code})'),
   N_('LibreDWG okuma uyarı kodu {code} (kritik değil)'),
   N_('Okunan sürüm beklenmedik: {version}'),

@@ -368,7 +368,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       betaOpt: optimalLoading({ P0: tl.P0, Pk }), cost: isFinite(price) ? (E0 + Ek) * price : null, src: pos(opts.transformerKVA) ? 'loadflow' : 'Ib' };
     if (!(P0 > 0)) warnings.push(t('Trafo boşta kaybı P0 girilmedi — yalnız yük kayıpları hesaplandı'));
     if (!(Pk > 0)) warnings.push(t('Trafo yük kaybı Pk (kaynak tanımı) girilmedi'));
-    if (tl.beta > 1 + 1e-9) warnings.push(t('Trafo yüklenmesi β = {pct} % > %100', { pct: fmtU(tl.beta * 100, 0) }));
+    if (tl.beta > 1 + 1e-9) warnings.push(t('Trafo yüklenmesi β = %{pct} > %100', { pct: fmtU(tl.beta * 100, 0) }));
   }
 
   const lineW = items.reduce((s, i) => s + i.P, 0);
@@ -395,7 +395,7 @@ export function lossCsv(r) {
   const head = [tcOut('kayıt', 'Anahtar'), tOut('Pano'), tOut('Tür'), tOut('Kalem'), 'I (A)', 'In (A)', 'S (mm²)', 'L (m)', 'θ (°C)', tOut('P tepe (W)'), tOut('E (kWh/yıl)'), tOut('Maliyet ({currency}/yıl)', { currency: r.currency })];
   const KIND = { cable: tOut('kablo'), device: tOut('cihaz'), feeder: tOut('besleme'), main: tOut('ana şalter'), bus: tOut('bara') };
   const rows = r.items.map((i) => [i.key, i.panel, KIND[i.kind] || i.kind, i.label, fmt(i.I, 2), i.In ?? '', i.S ?? '', i.L ?? '', i.theta != null ? fmt(i.theta, 1) : '', fmt(i.P, 2), fmt(i.E, 1), i.cost == null ? '' : fmt(i.cost, 2)]);
-  if (r.trafo) rows.push(['trafo', '', tOut('trafo'), tOut('Trafo {sr} kVA, β = {pct} %', { sr: fmt(r.trafo.Sr, 0), pct: fmt(r.trafo.beta * 100, 1) }), '', '', '', '', '', fmt(r.trafo.P * 1000, 1), fmt(r.trafo.E, 1), r.trafo.cost == null ? '' : fmt(r.trafo.cost, 2)]);
+  if (r.trafo) rows.push(['trafo', '', tOut('trafo'), tOut('Trafo {sr} kVA, β = %{pct}', { sr: fmt(r.trafo.Sr, 0), pct: fmt(r.trafo.beta * 100, 1) }), '', '', '', '', '', fmt(r.trafo.P * 1000, 1), fmt(r.trafo.E, 1), r.trafo.cost == null ? '' : fmt(r.trafo.cost, 2)]);
   rows.push([], ['', '', '', tOut('Toplam'), '', '', '', '', '', fmt(r.totalW, 1), fmt(r.E, 1), r.cost == null ? '' : fmt(r.cost, 2)]);
   rows.push(['', '', '', tOut('LF = {lf}, LLF = {llf}{k}, T = {T} h; akım kaynağı: {src}', { lf: fmt(r.lf.LF, 3), llf: fmt(r.lf.LLF, 3), k: r.lf.k != null ? ` (k = ${fmt(r.lf.k, 2)})` : ' ' + tOut('(yük profili)'), T: fmt(r.lf.T, 0), src: r.currentSrc === 'loadflow' ? tOut('yük akışı') : tOut('devre Ib') })]);
   return '﻿' + [head, ...rows].map((x) => csvRow(x, csvCellQ)).join('\r\n');

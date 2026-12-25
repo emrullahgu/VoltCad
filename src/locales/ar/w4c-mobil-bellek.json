@@ -26,7 +26,7 @@
   "Cihaz belleği": "ذاكرة الجهاز",
   "bilinmiyor (tarayıcı bildirmiyor)": "غير معروفة (لا يُبلغ عنها المتصفح)",
   "Bütçe": "الميزانية",
-  "Ayrıştırıcı işçisi": "عامل المحلّل (Worker)",
+  "Arka plan ayrıştırıcısı": "عامل المحلّل (Worker)",
   "ayrıştırma sonrası sonlandırma: {n}": "الإنهاء بعد التحليل: {n}",
   "Son dosya": "آخر ملف",
   "tahmin": "تقدير",
@@ -43,6 +43,6 @@
   "Ölçüm satırı panoya kopyalandı": "تم نسخ سطر القياس إلى الحافظة",
   "Pano kullanılamadı; metni seçip kopyalayın": "الحافظة غير متاحة؛ حدّد النص وانسخه",
   "Ölçüm satırını kopyala": "نسخ سطر القياس",
-  "{mb} (ana iş parçacığı payı; WASM işçisi hariç)": "{mb} (حصة السلسلة الرئيسية؛ باستثناء عامل WASM)",
+  "{mb} (ana işlem payı; arka plan ayrıştırıcısı hariç)": "{mb} (حصة السلسلة الرئيسية؛ باستثناء عامل WASM)",
   "Ayrıştırma süresi": "مدة التحليل"
 }

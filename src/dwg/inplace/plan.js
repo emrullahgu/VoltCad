@@ -197,7 +197,7 @@ export function planInplace(doc, snap) {
   const R = (tpl, p) => { if (reasons.length < 20) reasons.push(p ? interpolate(tpl, p) : tpl); };
   if (!snap || snap.v !== PLAN_VERSION) { R(N_('çizim DWG\'den açılmadı ya da açılış görüntüsü yok')); return { ok: false, ops, reasons, newItems }; }
   let rest = null; try { rest = docRestSig(doc); } catch { /* imza alınamadı: değişmiş say */ }
-  if (rest !== snap.rest) R(N_('katman, blok, pafta, stil ya da başlık değişikliği var (yerinde kayıt yalnız model uzayı varlıklarını kapsar)'));
+  if (rest !== snap.rest) R(N_('katman, blok, pafta, stil ya da başlık değişikliği var (yerinde kayıt yalnız model alanı varlıklarını kapsar)'));
   if (snap.ambiguous) R(N_('çizimde nesne kimliği (handle) olmayan ya da aynı kimlikli varlıklar var; DWG nesneleriyle güvenle eşlenemiyor'));
   const seen = new Set(); const now = []; // now: var olan varlıkların geçerli sırası
   let unsupported = 0, moved = false;

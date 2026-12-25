@@ -535,7 +535,7 @@ export function reportSection(D, ctx = {}) {
     D.table([{ t: tOut('Raf.Yuva'), w: 16 }, { t: tOut('Tür'), w: 12 }, { t: tOut('Kanal'), w: 12, align: 'right' }, { t: tOut('Sinyal'), w: 16 }, { t: tOut('Adres aralığı'), w: 60 }, { t: 'DT', w: 18 }],
       cards.map((c) => [`R${c.rack}.S${c.slot}`, c.kind, CARD_KINDS[c.kind].io ? String(c.channels) : '', c.sigType, cardRange(c, alloc), c.dt]), { pt: 7.2 });
     const k = cap[s.uid] || {};
-    D.para(Object.entries(k).map(([kind, v]) => tOut('{kind}: {used}/{total} kullanılıyor, yedek {v} %', { kind, used: v.used, total: v.total, v: fmt1(v.total ? ((v.total - v.used) / v.total) * 100 : 0) })).join(' · ') || tOut('G/Ç kartı yok'), 8);
+    D.para(Object.entries(k).map(([kind, v]) => tOut('{kind}: {used}/{total} kullanılıyor, yedek %{v}', { kind, used: v.used, total: v.total, v: fmt1(v.total ? ((v.total - v.used) / v.total) * 100 : 0) })).join(' · ') || tOut('G/Ç kartı yok'), 8);
   }
   if (alloc.conflicts.length) ctx.issues?.push(tnOut('PLC: {n} adres aralığı çakışması', alloc.conflicts.length));
 }

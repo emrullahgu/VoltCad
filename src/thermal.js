@@ -179,7 +179,7 @@ export function enclosureK(Ae, { vent = false, inlet = 0 } = {}) {
   if (!(Ae > 0)) return { k: NaN, src: '', warn: tOut('Ae sıfır') };
   if (Ae <= AE_SMALL) {
     const k = K_SMALL.k0 * Math.pow(Ae / K_SMALL.A0, -K_SMALL.n);
-    return { k, src: tOut('Ae ≤ 1,25 m² eğrisi'), warn: Ae < K_SMALL.A0 ? tOut('Ae = {ae} m² eğri aralığının (≥ 0,08 m²) altında — dış değer', { ae: fmtN(Ae, 3) }) : null };
+    return { k, src: tOut('Ae ≤ 1,25 m² eğrisi'), warn: Ae < K_SMALL.A0 ? tOut('Ae = {ae} m² eğri aralığının (≥ 0,08 m²) altında — dış değerleme', { ae: fmtN(Ae, 3) }) : null };
   }
   if (vent) {
     const k = interp2(VENT_IN, VENT_AE, K_VENT, inlet, Ae);

@@ -161,12 +161,12 @@ function validateWizard(s, errors) {
     if (!FAMILIES[fam]) { errors.push(t('Geçersiz sınıf ailesi: {key}', { key: at })); continue; }
     if (!isObj(w)) { errors.push(t('Eksik alan: {key}', { key: at })); continue; }
     if (!isNum(w.taban)) errors.push(t('Eksik alan: {key}', { key: `${at}.taban` }));
-    else if (!Number.isInteger(w.taban)) errors.push(t('{key} tamsayı olmalı', { key: `${at}.taban` }));
+    else if (!Number.isInteger(w.taban)) errors.push(t('{key} tam sayı olmalı', { key: `${at}.taban` }));
     const F = FAMILIES[fam];
     let rangeOk = true;
     for (const k of ['en_kucuk', 'en_buyuk']) {
       if (w[k] == null) continue;
-      if (!Number.isInteger(w[k]) || w[k] < F.min || w[k] > F.max) { rangeOk = false; errors.push(t('{key} {lo}…{hi} aralığında tamsayı olmalı', { key: `${at}.${k}`, lo: F.min, hi: F.max })); }
+      if (!Number.isInteger(w[k]) || w[k] < F.min || w[k] > F.max) { rangeOk = false; errors.push(t('{key} {lo}…{hi} aralığında tam sayı olmalı', { key: `${at}.${k}`, lo: F.min, hi: F.max })); }
     }
     if (rangeOk && w.en_kucuk != null && w.en_buyuk != null && w.en_kucuk > w.en_buyuk) errors.push(t('{a} {b} değerinden büyük olamaz', { a: `${at}.en_kucuk`, b: `${at}.en_buyuk` }));
     if (w.yuvarlama != null && !['asagi', 'yukari', 'en_yakin'].includes(w.yuvarlama)) errors.push(t('{key} “asagi”, “yukari” ya da “en_yakin” olmalı', { key: `${at}.yuvarlama` }));
@@ -372,7 +372,7 @@ export function validateTedasProfile(json) {
   if (k != null) {
     if (!isObj(k)) errors.push(t('Eksik alan: {key}', { key: 'kavsak' }));
     else {
-      if (k.kademe_farki != null && !(Number.isInteger(k.kademe_farki) && k.kademe_farki >= 0)) errors.push(t('{key} ≥ 0 tamsayı olmalı', { key: 'kavsak.kademe_farki' }));
+      if (k.kademe_farki != null && !(Number.isInteger(k.kademe_farki) && k.kademe_farki >= 0)) errors.push(t('{key} ≥ 0 tam sayı olmalı', { key: 'kavsak.kademe_farki' }));
       if (k.yontem != null && k.yontem !== 'en_yuksek_giris') errors.push(t('Bilinmeyen kavşak yöntemi: {m}', { m: String(k.yontem) }));
       if (k.esdeger != null && !isObj(k.esdeger)) errors.push(t('Eksik alan: {key}', { key: 'kavsak.esdeger' }));
       else for (const [from, to] of Object.entries(k.esdeger || {})) {

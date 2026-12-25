@@ -33,7 +33,7 @@
   "Başvuru nesnesi seçilmedi": "참조 객체가 선택되지 않았습니다",
   "Yazıları öne al": "문자를 맨 앞으로 가져오기",
   "Taramaları arkaya gönder": "해치를 맨 뒤로 보내기",
-  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Göstergeler (G) / Hepsi (H)] <Hepsi>:": "TEXTTOFRONT — [문자(T) / 치수(D) / 지시선(L) / 전체(A)] <전체>:",
+  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Kılavuzlar (G) / Hepsi (H)] <Hepsi>:": "TEXTTOFRONT — [문자(T) / 치수(D) / 지시선(L) / 전체(A)] <전체>:",
   "{n} nesne öne alındı": {
     "other": "객체 {n}개를 맨 앞으로 가져옴"
   },

@@ -216,7 +216,7 @@ function resultNodes(U, M, { h, f }) {
   out.push(title(t('Sonuç — {name}', { name: U.mode?.name || t('normal') })));
   out.push(h('div', {}, S.converged ? t('Yakınsadı: {iterations} iterasyon', { iterations: S.iterations }) : h('span', { class: 'bad' }, t('Yakınsamadı')),
     t('  ·  Pyük = {Pload} kW, Qyük = {Qload} kVAr  ·  kaynak P = {Psrc} kW  ·  kayıp {Ploss} kW', { Pload: f(tt.Pload, 2), Qload: f(tt.Qload, 2), Psrc: f(tt.Psrc, 2), Ploss: f(tt.Ploss, 3) }),
-    U.compare ? t('  ·  mevcut yük akışıyla en büyük fark {maxDiffPu} %', { maxDiffPu: f(U.compare.maxDiffPu * 100, 4) }) : ''));
+    U.compare ? t('  ·  mevcut yük akışıyla en büyük fark %{maxDiffPu}', { maxDiffPu: f(U.compare.maxDiffPu * 100, 4) }) : ''));
   for (const i of U.issues) out.push(h('div', { style: `color:${SEVC[i.severity] || 'inherit'};font-size:11px` }, `${i.severity === 'error' ? '✖' : i.severity === 'warn' ? '⚠' : i.severity === 'unchecked' ? '?' : 'ℹ'} ${i.text}`));
   const buses = [...S.nodes.values()].filter((n) => M.nodes.get(n.id)?.kind !== 'load');
   out.push(title(t('Düğüm gerilimleri (faz-nötr)')));

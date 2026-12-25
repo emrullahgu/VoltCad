@@ -366,9 +366,9 @@ export function buildNetGraph(doc, project = null, opt = {}) {
     const refs = [...net.routes, ...net.loads];
     if (cks.length > 1) {
       net.conflict = true;
-      issue('driverConflict', 'error', t('Sürücü çakışması: aynı linye netinde {n} farklı devre — {list} (güzergâh ya da sembol öznitelikleri birbirine bağlı)', { n: cks.length, list: cks.join(', ') }), cks.map((k) => `C:${k}`), refs);
+      issue('driverConflict', 'error', t('Sürücü çakışması: aynı linye ağında {n} farklı devre — {list} (güzergâh ya da sembol öznitelikleri birbirine bağlı)', { n: cks.length, list: cks.join(', ') }), cks.map((k) => `C:${k}`), refs);
     }
-    if (pks.length > 1) { net.conflict = true; issue('panelShort', 'error', t('Aynı linye neti iki panoya bağlı: {list} (pano baraları birbirine bağlanıyor)', { list: pks.join(', ') }), pks.map((p) => `P:${p}`), refs); }
+    if (pks.length > 1) { net.conflict = true; issue('panelShort', 'error', t('Aynı linye ağı iki panoya bağlı: {list} (pano baraları birbirine bağlanıyor)', { list: pks.join(', ') }), pks.map((p) => `P:${p}`), refs); }
     if (net.circuit && net.panel) {
       const sp = splitCircuitKey(net.circuit, topo.names);
       if (sp && sp.pano !== net.panel) issue('panelMismatch', 'warning', t('{circuit} güzergâhı {panel} panosundan başlıyor (devre {owner} panosuna ait)', { circuit: net.circuit, panel: net.panel, owner: sp.pano }), [`C:${net.circuit}`, `P:${net.panel}`], refs);

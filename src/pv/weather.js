@@ -46,10 +46,10 @@ function finish(w) {
   const gone = (a, i) => !a || !Number.isFinite(a[i]);
   let noRad = 0;
   for (let i = 0; i < w.n; i++) if (gone(w.ghi, i) && gone(w.dni, i) && gone(w.dhi, i)) noRad++;
-  if (noRad) w.warnings.push(t('{n} adımda hiçbir ışınım değeri yok ({pct} %) — bu adımlarda üretim hesaplanamaz', { n: noRad, pct: ((100 * noRad) / w.n).toFixed(1) }));
+  if (noRad) w.warnings.push(t('{n} adımda hiçbir ışınım değeri yok (%{pct}) — bu adımlarda üretim hesaplanamaz', { n: noRad, pct: ((100 * noRad) / w.n).toFixed(1) }));
   let noT = 0;
   for (let i = 0; i < w.n; i++) if (gone(w.tAir, i)) noT++;
-  if (noT) w.warnings.push(t('{n} adımda hava sıcaklığı yok ({pct} %)', { n: noT, pct: ((100 * noT) / w.n).toFixed(1) }));
+  if (noT) w.warnings.push(t('{n} adımda hava sıcaklığı yok (%{pct})', { n: noT, pct: ((100 * noT) / w.n).toFixed(1) }));
   if (miss.ghi === w.n && (miss.dni === w.n || miss.dhi === w.n)) throw new Error(t('Işınım sütunu bulunamadı (GHI ya da DNI+DHI gerekli)'));
   return w;
 }

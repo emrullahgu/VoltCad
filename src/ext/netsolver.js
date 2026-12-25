@@ -133,7 +133,7 @@ export async function solverDialog() {
     const run = h('button', { class: 'btn small', type: 'button' }, t('Ölç (100 / 1 000 / 10 000 bara)'));
     run.onclick = async () => {
       run.disabled = true;
-      out.textContent = t('Ölçülüyor ({where})…', { where: sharedSolver().mode === 'worker' ? t('arka plan işçisi') : t('ana iş parçacığı') });
+      out.textContent = t('Ölçülüyor ({where})…', { where: sharedSolver().mode === 'worker' ? t('arka plan işlemi') : t('ana işlem') });
       try {
         const rows = await sharedSolver().run('bench', { sizes: [100, 1000, 10000], lfMax: 2000 });
         const head = t('bara    göz   dolgu  ayrıştırma ms  çözüm ms  süpürme ms  Y-bus ms  iter');

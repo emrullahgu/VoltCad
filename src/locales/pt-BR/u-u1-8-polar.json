@@ -46,7 +46,7 @@
   "F7 yalnız ızgarayı gösterir; imleci ızgaraya ya da polar adımlarına F9 yakalaması kenetler. Izgara aralığı 0 ise yakalama aralığı kullanılır.": "F7 apenas exibe a grade; o snap F9 trava o cursor na grade ou nos incrementos polares. Se o espaçamento da grade for 0, será usado o espaçamento do snap.",
   "Nesne yakalama izleme ayarları": "Configurações de rastreamento de snap ao objeto",
   "Polar açı ölçümü": "Medição do ângulo polar",
-  "Kutupsal izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "Ativar o rastreamento polar desativa o modo orto (F8); enquanto Shift estiver pressionado, o modo orto é invertido temporariamente. Os ângulos adicionais não são incrementos: somente o próprio ângulo é rastreado (até {n}).",
+  "Polar izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "Ativar o rastreamento polar desativa o modo orto (F8); enquanto Shift estiver pressionado, o modo orto é invertido temporariamente. Os ângulos adicionais não são incrementos: somente o próprio ângulo é rastreado (até {n}).",
   "Izgara görüntüsü (F7) — sağ tık: ayarlar": "Exibição da grade (F7) — botão direito: configurações",
   "Yakalama (F9): ızgara ya da PolarSnap — sağ tık: tür ve ayarlar": "Snap (F9): grade ou PolarSnap — botão direito: tipo e configurações",
   "Polar izleme (F10) — sağ tık: artım açısı ve izleme ayarları": "Rastreamento polar (F10) — botão direito: ângulo de incremento e configurações de rastreamento",

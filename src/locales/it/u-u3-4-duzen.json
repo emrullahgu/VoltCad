@@ -83,7 +83,7 @@
     "other": "{n} polilinee unite → {k} polilinee"
   },
   "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "Selezionare l'oggetto di origine o più oggetti da unire insieme",
-  "{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
+  "{n} dış referans parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
     "one": "{n} riferimento esterno non può essere esploso (convertirlo prima in blocco con XREF Unisci)",
     "many": "{n} riferimenti esterni non possono essere esplosi (convertirli prima in blocchi con XREF Unisci)",
     "other": "{n} riferimenti esterni non possono essere esplosi (convertirli prima in blocchi con XREF Unisci)"

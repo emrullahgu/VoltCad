@@ -139,7 +139,7 @@
   "Görselleştirme — ρ değerleri yaklaşıktır, ölçülmüş değildir. Fotometrik hesap (radyozite, oda) ρ değerini ODA tanımından alır.": "可視化用 — ρ の値は近似値であり、実測値ではありません。測光計算（ラジオシティ、部屋）では ρ を ODA の部屋定義から取得します。",
   "Atama": "割り当て",
   "Seçili nesnelere ata": "選択したオブジェクトに割り当て",
-  "Seçimden kaldır": "選択したオブジェクトから解除",
+  "Seçili nesnelerden kaldır": "選択したオブジェクトから解除",
   "Seçili blokların tanımına ata": "選択したブロックの定義に割り当て",
   "Katman kuralı ekle / güncelle": "画層ルールを追加／更新",
   "Proje varsayılanı yap": "プロジェクトの既定にする",

@@ -51,7 +51,7 @@
   "Sütun aralığı": "Промежуток между столбцами",
   "Yazı satırı": "Строка текста",
   "Tek satırlı yazı": "Однострочный текст",
-  "Çok çizgili not": "Мультивыноска",
+  "Çoklu kılavuz": "Мультивыноска",
   "Aranacak metin": "Искомый текст",
   "Yeni metin": "Заменить на",
   "Büyük/küçük harf": "С учётом регистра",
@@ -69,7 +69,7 @@
   "İşaretli eşleşmeleri değiştir": "Заменить отмеченные совпадения",
   "İşaretlileri değiştir": "Заменить отмеченные",
   "Nesne kilitli katmanda; düzenlenemez": "Объект на заблокированном слое; редактирование невозможно",
-  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "Режим рецензирования: текст нельзя редактировать (INCELE — выход)",
+  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "Режим рецензирования: текст нельзя редактировать (REVIEW — выход)",
   "{n} eşleşme kilitli katmanda, değiştirilmedi": {
     "one": "{n} совпадение на заблокированном слое, не заменено",
     "few": "{n} совпадения на заблокированных слоях, не заменены",

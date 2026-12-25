@@ -302,7 +302,7 @@ function resultNodes(A, { h, f, title, tbl, td }) {
   if (p) {
     out.push(title(t('Bağlantı noktası gerilim yükselmesi')));
     out.push(h('div', { style: 'font-size:11px' }, `${p.name} (${p.level}): ΔU = ${pctUi(f(p.rise, 3))}`
-      + (p.lv ? t('  ·  AG fazörsel %{rise} (U {Uref} → {Ugen} %)', { rise: f(p.lv.rise, 3), Uref: f(p.lv.Uref, 2), Ugen: f(p.lv.Ugen, 2) }) : '')
+      + (p.lv ? t('  ·  AG fazörsel %{rise} (U %{Uref} → %{Ugen})', { rise: f(p.lv.rise, 3), Uref: f(p.lv.Uref, 2), Ugen: f(p.lv.Ugen, 2) }) : '')
       + (p.approx != null ? t('  ·  yaklaşık (R·P + X·Q)/U² %{approx}', { approx: f(p.approx, 3) }) : '')
       + (p.mv ? t('  ·  OG (S"kQ {v} {Sk} MVA) %{rise}', { v: p.mv.skMin ? 'min' : 'max', Sk: f(p.mv.Sk, 0), rise: f(p.mv.rise, 3) }) : '')));
   }

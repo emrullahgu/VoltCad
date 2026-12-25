@@ -21,7 +21,7 @@ const M = (x = {}) => { const r = P.validateManifest({ ...BASE, ...x }); assert.
 // ---------------------------------------------------------------- sahte Worker (bu birimin yardımcısı)
 /**
  * Worker küresel nesnesini vm bağlamında taklit eder. İleti teslimi vm zaman aşımıyla yapılır: eklenti kodu senkron
- * sonsuz döngüye girerse teslim zaman aşımına uğrar ve "işçi" meşgul sayılır — gerçek Worker'da olduğu gibi bundan
+ * sonsuz döngüye girerse teslim zaman aşımına uğrar ve "arka plan işlemi" meşgul sayılır — gerçek Worker'da olduğu gibi bundan
  * sonraki hiçbir ileti (nabız dâhil) işlenmez.
  * Süre yalnız sahte ortamın bekçisidir (ürün sınırı değil): dolu makinede kodun yüklenmesi bile 100 ms aşabildiğinden 2 sn.
  */
@@ -163,7 +163,7 @@ test('nabız durdurma uyarısı: Worker sonlandırılır, durum "yanıt vermiyor
   assert.equal(terminated, true);
   assert.equal(e.worker, null);
   assert.equal(e.status, X.__test.STATUS.unresponsive);
-  assert.match(e.error, /nabız 15 sn kesildi/);
+  assert.match(e.error, /yaşam sinyali 15 s kesildi/);
   assert.deepEqual(toasts.at(-1), ['Kum yanıt vermiyor, durduruldu (15 sn)', true]);
   assert.match(e.log.at(-1), /HATA: Yanıt vermiyor/);
 });

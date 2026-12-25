@@ -11,7 +11,7 @@
   "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}: リアクタ、拡張ディクショナリ、またはサブ図形を持つオブジェクトの削除は、このバージョンでは使用できません",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "コンテナーの読み込み／書き込みが可能。ヘッダー フィールドは R2000 の分岐に準拠、編集は未テスト",
   "Değiştir/ekle/sil; değişmeyen nesneler bayt bayt aynı": "変更／追加／削除。変更されないオブジェクトはバイト単位で同一",
-  "Kap okunur/yazılır; nesne düzenleyicisi (R2004 nesne başlığı) yazılmadı, örnek dosya yok": "コンテナーの読み込み／書き込みが可能。オブジェクト エディター（R2004 オブジェクト ヘッダー）は未実装、サンプル ファイルなし",
+  "Kap okunur/yazılır; yerinde nesne düzenleme (R2004) bu sürümde desteklenmez": "コンテナの読み書きは可能ですが、オブジェクトのその場編集（R2004）はこのバージョンでは未対応です",
   "R2007 kabı (Reed-Solomon) desteklenmiyor": "R2007 コンテナー（Reed-Solomon）はサポートされていません",
   "Desteklenmeyen DWG sürümü: {version}": "サポートされていない DWG バージョンです: {version}",
   "Bu kap okuyucusu yalnız R13–R2000 (AC1012–AC1015) DWG dosyalarını açar": "このコンテナー リーダーで開けるのは R13–R2000（AC1012–AC1015）の DWG ファイルのみです",
@@ -32,7 +32,7 @@
   "{h}: LINE verisi birebir yeniden kodlanamıyor; düzenleme reddedildi": "{h}: LINE データを正確に再エンコードできません。編集を拒否しました",
   "{h} varlığının sahibi olan blok kaydı bulunamadı": "図形 {h} を所有するブロック レコードが見つかりません",
   "{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı": "{h} はブロック レコード（BLOCK_HEADER）ではありません。追加できませんでした",
-  "Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi": "アクティブなペーパー空間をヘッダーから特定できませんでした。ペーパー空間への追加を拒否しました",
+  "Etkin kâğıt alanı başlıktan belirlenemedi; kâğıt alanına ekleme reddedildi": "アクティブなペーパー空間をヘッダーから特定できませんでした。ペーパー空間への追加を拒否しました",
   "{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi": "図形 {h} はブロック レコード {b} に属していません（所有者は {o}）。削除を拒否しました",
   "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu sürümde yok": "{h}: 所有ブロックに表示順序テーブル（ACAD_SORTENTS）があります。削除はこのバージョンでは使用できません"
 }

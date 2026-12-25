@@ -51,7 +51,7 @@
   "Hesaplanan sınıf numarası {n} aralık dışı; {lo}…{hi} aralığına kırpıldı": "Il numero di classe calcolato {n} è fuori intervallo; limitato all'intervallo {lo}…{hi}",
   "Profil verisi bir JSON nesnesi olmalı": "I dati del profilo devono essere un oggetto JSON",
   "Yinelenen satır kimliği: {id}": "ID di riga duplicato: {id}",
-  "{key} ≥ 0 tamsayı olmalı": "{key} deve essere un intero ≥ 0",
+  "{key} ≥ 0 tam sayı olmalı": "{key} deve essere un intero ≥ 0",
   "Bilinmeyen kavşak yöntemi: {m}": "Metodo per le intersezioni sconosciuto: {m}",
   "TEDAŞ profili doğrulanmamış": "Profilo TEDAŞ non verificato",
   "Çizelge 2 satırı bulunamadı: {id}": "Riga della Tabella 2 non trovata: {id}",
@@ -61,7 +61,7 @@
   "Kavşak kuralı doğrulanmamış": "Regola per le intersezioni non verificata",
   "Bilinmeyen seçim yöntemi: {m}": "Metodo di selezione sconosciuto: {m}",
   "{key} boş olmayan metin olmalı": "{key} deve essere un testo non vuoto",
-  "{key} tamsayı olmalı": "{key} deve essere un intero",
-  "{key} {lo}…{hi} aralığında tamsayı olmalı": "{key} deve essere un intero nell'intervallo {lo}…{hi}",
+  "{key} tam sayı olmalı": "{key} deve essere un intero",
+  "{key} {lo}…{hi} aralığında tam sayı olmalı": "{key} deve essere un intero nell'intervallo {lo}…{hi}",
   "{a} {b} değerinden büyük olamaz": "{a} non può essere maggiore di {b}"
 }

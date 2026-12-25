@@ -48,7 +48,7 @@
   "Başvuru nesnesi seçilmedi": "لم يُحدَّد كائن مرجعي",
   "Yazıları öne al": "إحضار النصوص إلى الأمام",
   "Taramaları arkaya gönder": "إرسال التهشيرات إلى الخلف",
-  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Göstergeler (G) / Hepsi (H)] <Hepsi>:": "TEXTTOFRONT — [النص (T) / الأبعاد (D) / خطوط الإشارة (L) / الكل (A)] <الكل>:",
+  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Kılavuzlar (G) / Hepsi (H)] <Hepsi>:": "TEXTTOFRONT — [النص (T) / الأبعاد (D) / خطوط الإشارة (L) / الكل (A)] <الكل>:",
   "{n} nesne öne alındı": {
     "zero": "تم إحضار {n} كائن إلى الأمام",
     "one": "تم إحضار كائن واحد ({n}) إلى الأمام",

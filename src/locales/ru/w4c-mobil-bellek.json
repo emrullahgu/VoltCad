@@ -26,7 +26,7 @@
   "Cihaz belleği": "Память устройства",
   "bilinmiyor (tarayıcı bildirmiyor)": "неизвестно (браузер не сообщает)",
   "Bütçe": "Бюджет",
-  "Ayrıştırıcı işçisi": "Рабочий поток синтаксического анализатора",
+  "Arka plan ayrıştırıcısı": "Рабочий поток синтаксического анализатора",
   "ayrıştırma sonrası sonlandırma: {n}": "завершение после анализа: {n}",
   "Son dosya": "Последний файл",
   "tahmin": "оценка",
@@ -43,6 +43,6 @@
   "Ölçüm satırı panoya kopyalandı": "Строка измерений скопирована в буфер обмена",
   "Pano kullanılamadı; metni seçip kopyalayın": "Буфер обмена недоступен; выделите текст и скопируйте его",
   "Ölçüm satırını kopyala": "Копировать строку измерений",
-  "{mb} (ana iş parçacığı payı; WASM işçisi hariç)": "{mb} (доля основного потока; без рабочего потока WASM)",
+  "{mb} (ana işlem payı; arka plan ayrıştırıcısı hariç)": "{mb} (доля основного потока; без рабочего потока WASM)",
   "Ayrıştırma süresi": "Время анализа"
 }

@@ -26,7 +26,7 @@
   "Cihaz belleği": "设备内存",
   "bilinmiyor (tarayıcı bildirmiyor)": "未知（浏览器未报告）",
   "Bütçe": "预算",
-  "Ayrıştırıcı işçisi": "解析器 Worker",
+  "Arka plan ayrıştırıcısı": "解析器 Worker",
   "ayrıştırma sonrası sonlandırma: {n}": "解析后终止：{n}",
   "Son dosya": "上一个文件",
   "tahmin": "估计",
@@ -43,6 +43,6 @@
   "Ölçüm satırı panoya kopyalandı": "测量行已复制到剪贴板",
   "Pano kullanılamadı; metni seçip kopyalayın": "剪贴板不可用；请选择文本并复制",
   "Ölçüm satırını kopyala": "复制测量行",
-  "{mb} (ana iş parçacığı payı; WASM işçisi hariç)": "{mb}（主线程部分；不含 WASM Worker）",
+  "{mb} (ana işlem payı; arka plan ayrıştırıcısı hariç)": "{mb}（主线程部分；不含 WASM Worker）",
   "Ayrıştırma süresi": "解析时间"
 }

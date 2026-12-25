@@ -56,8 +56,8 @@
   "Geri / ileri süpürme (varsayılan)": "後退／前進スイープ（既定）",
   "Ölç (100 / 1 000 / 10 000 bara)": "ベンチマーク（100／1,000／10,000母線）",
   "Ölçülüyor ({where})…": "ベンチマーク中（{where}）…",
-  "arka plan işçisi": "バックグラウンド ワーカー",
-  "ana iş parçacığı": "メイン スレッド",
+  "arka plan işlemi": "バックグラウンド ワーカー",
+  "ana işlem": "メイン スレッド",
   "bara    göz   dolgu  ayrıştırma ms  çözüm ms  süpürme ms  Y-bus ms  iter": "母線    メッシュ 充填   分解 ms        求解 ms   スイープ ms  Y-bus ms  反復",
   "Sentetik (KURGUSAL) radyal ve gözlü ağlar; süreler bu makineye özgüdür.": "合成（架空）の放射状およびメッシュ ネットワークです。所要時間はこのマシン固有の値です。",
   "Ölçüm hatası: {message}": "ベンチマーク エラー: {message}",
@@ -93,7 +93,7 @@
   "Kaynak": "ソース",
   "Profil": "プロファイル",
   "Alma": "除外",
-  "Henüz sonuç yok — FOTOMETRİ (\"Çizime yaz ve rapora kaydet\") ya da YUZEYHESAP ile hesap yapın.": "まだ結果がありません — FOTOMETRİ（「図面に書き込んでレポートに保存」）またはYUZEYHESAPで計算してください。",
+  "Henüz sonuç yok — FOTOMETRİ (\"Çizime yaz ve rapora kaydet\") ya da YUZEYHESAP ile hesap yapın.": "まだ結果がありません — PHOTOMETRY（「図面に書き込んでレポートに保存」）またはYUZEYHESAPで計算してください。",
   "Boş alanlar profilden (AYDKURAL kural tablosu; UGRL / Ra alanları profile eklenebilir) ya da görev alanı tanımından alınır. UGR değeri aynı adlı UGRNOKTA sonucundan gelir.": "空欄はプロファイル（AYDKURALルール表。UGRL／Ra欄はプロファイルに追加可能）または作業領域の定義から取得されます。UGR値は同じ名前のUGRNOKTAの結果から取得されます。",
   " · acil denetimi var": " · 非常用照明チェックあり",
   "Aydınlatma raporu oluşturuldu": "照明レポートを作成しました",
@@ -874,7 +874,7 @@
   "Yapan": "実施者",
   "Not / arıza": "注記／故障",
   "Test kaydı eklendi: {date} {kind}": "試験記録を追加しました: {date} {kind}",
-  "Yalnız doğrudan bileşen hesaplanır (yansımalar yok) — sonuç gerçek aydınlık düzeyinin altında kalır; engel/gölge dikkate alınmaz. Izgara: EN 12464-1 p = 0,2·5^log10(d) üst sınırı, hücre en/boy ≤ 2, hesap noktaları hücre merkezleri; mahal yüzeyinde duvar dibi kenar bandı (0,5 m) çıkarılır. Yakın çevre (0,5 m) ve arka plan (3 m) bantları görev alanından yaylı dış öteleme ile türetilir ve mahal sınırıyla kırpılır. Gereksinim tablosu ikincil kaynaklara dayanır ve kullanıcı tarafından yürürlükteki TS EN 12464-1 ile doğrulanmalıdır; etkinlik profilleri yalnız kurgusal örnektir. Armatür tipi / yüksekliği / eğimi FOTOMETRİ komutunun armatür tipleri ve ARMATURTIPI değerlerinden alınır. Armatür olarak yalnız VoltCAD aydınlatma sembolleri, FOTOMETRİ blok eşlemesindeki bloklar ve ARMATURTIPI / tip özniteliği taşıyan eklemeler sayılır.": "直接成分のみを計算します（相互反射なし）— 結果は実際の照度より低くなります。障害物／影は考慮しません。グリッド: EN 12464-1の上限 p = 0.2·5^log10(d)、セルの縦横比 ≤ 2、計算点はセルの中心。室の面では壁沿いの周辺帯（0.5 m）を除外します。周囲領域（0.5 m）と背景領域（3 m）の帯は、作業領域から円弧オフセットで生成し、室の境界でクリップします。要求事項表は二次資料に基づいており、ユーザーが現行のTS EN 12464-1で検証する必要があります。活動プロファイルは架空の例にすぎません。照明器具のタイプ／高さ／傾きは、測光（FOTOMETRİ）の照明器具タイプとARMATURTIPIの値から取得します。照明器具として数えられるのは、VoltCADの照明シンボル、測光のブロック対応付けにあるブロック、ARMATURTIPI／タイプ属性を持つ挿入オブジェクトのみです。",
+  "Yalnız doğrudan bileşen hesaplanır (yansımalar yok) — sonuç gerçek aydınlık düzeyinin altında kalır; engel/gölge dikkate alınmaz. Izgara: EN 12464-1 p = 0,2·5^log10(d) üst sınırı, hücre en/boy ≤ 2, hesap noktaları hücre merkezleri; mahal yüzeyinde duvar dibi kenar bandı (0,5 m) çıkarılır. Yakın çevre (0,5 m) ve arka plan (3 m) bantları görev alanından yaylı dış öteleme ile türetilir ve mahal sınırıyla kırpılır. Gereksinim tablosu ikincil kaynaklara dayanır ve kullanıcı tarafından yürürlükteki TS EN 12464-1 ile doğrulanmalıdır; etkinlik profilleri yalnız kurgusal örnektir. Armatür tipi / yüksekliği / eğimi FOTOMETRİ komutunun armatür tipleri ve ARMATURTIPI değerlerinden alınır. Armatür olarak yalnız VoltCAD aydınlatma sembolleri, FOTOMETRİ blok eşlemesindeki bloklar ve ARMATURTIPI / tip özniteliği taşıyan eklemeler sayılır.": "直接成分のみを計算します（相互反射なし）— 結果は実際の照度より低くなります。障害物／影は考慮しません。グリッド: EN 12464-1の上限 p = 0.2·5^log10(d)、セルの縦横比 ≤ 2、計算点はセルの中心。室の面では壁沿いの周辺帯（0.5 m）を除外します。周囲領域（0.5 m）と背景領域（3 m）の帯は、作業領域から円弧オフセットで生成し、室の境界でクリップします。要求事項表は二次資料に基づいており、ユーザーが現行のTS EN 12464-1で検証する必要があります。活動プロファイルは架空の例にすぎません。照明器具のタイプ／高さ／傾きは、測光（PHOTOMETRY）の照明器具タイプとARMATURTIPIの値から取得します。照明器具として数えられるのは、VoltCADの照明シンボル、測光のブロック対応付けにあるブロック、ARMATURTIPI／タイプ属性を持つ挿入オブジェクトのみです。",
   "Hesap yüzeyi": "計算面",
   "değiştirme": "変更しない",
   "ör. Çalışma düzlemi": "例: 作業面",
@@ -926,9 +926,9 @@
   "Görev alanı{n}": "作業領域{n}",
   "Görev alanı + yakın çevre + arka plan (EN 12464-1)…": "作業領域 + 周囲領域 + 背景領域（EN 12464-1）…",
   "Çizim birimi tanımsız": "図面単位が未定義です",
-  "Armatür tipi yok — FOTOMETRİ komutunda fotometri dosyası (.ldt / .ies) yükleyin": "照明器具タイプがありません — FOTOMETRİコマンドで測光ファイル（.ldt／.ies）を読み込んでください",
+  "Armatür tipi yok — FOTOMETRİ komutunda fotometri dosyası (.ldt / .ies) yükleyin": "照明器具タイプがありません — PHOTOMETRYコマンドで測光ファイル（.ldt／.ies）を読み込んでください",
   "{n} blok ekleme armatür sayılmadı ({blocks}{more}) — armatürse FOTOMETRİ blok eşlemesinde tip atayın ya da ARMATURTIPI kullanın": {
-    "other": "{n}個のブロック挿入は照明器具として数えられていません（{blocks}{more}）— 照明器具の場合は、FOTOMETRİのブロック対応付けでタイプを割り当てるか、ARMATURTIPIを使用してください"
+    "other": "{n}個のブロック挿入は照明器具として数えられていません（{blocks}{more}）— 照明器具の場合は、PHOTOMETRYのブロック対応付けでタイプを割り当てるか、ARMATURTIPIを使用してください"
   },
   "Çizimde armatür (aydınlatma sembolü / bloğu) yok{note}": "図面に照明器具（照明シンボル／ブロック）がありません{note}",
   "Armatür çözülemedi": "照明器具を解決できませんでした",
@@ -989,7 +989,7 @@
   "Sürücü": "ドライブ",
   "Eşik A": "しきい値 A",
   "Oran": "比率",
-  "LPD sonucu yok — FOTOMETRİ ile bir alan hesaplayın": "LPDの結果がありません — FOTOMETRİで領域を計算してください",
+  "LPD sonucu yok — FOTOMETRİ ile bir alan hesaplayın": "LPDの結果がありません — PHOTOMETRYで領域を計算してください",
   "Aydınlatma güç yoğunluğu (LPD)": "照明電力密度（LPD）",
   "LPD = ΣP / A; normalize LPD = ΣP / (A · Ē/100). Sınır profili: {profile}.": "LPD = ΣP / A、正規化LPD = ΣP / (A · Ē/100)。上限プロファイル: {profile}。",
   "seçili değil (VoltCAD sınır değeri dağıtmaz)": "未選択（VoltCADは上限値を同梱していません）",
@@ -1016,10 +1016,10 @@
   "SAHNE çalışması yok": "SAHNEスタディがありません",
   "SAHNE çalışmalarından bölge üret": "SAHNEスタディからゾーンを作成",
   "{n} bölge FOTOMETRİ sonuçlarından eklendi": {
-    "other": "FOTOMETRİの結果から{n}件のゾーンを追加しました"
+    "other": "PHOTOMETRYの結果から{n}件のゾーンを追加しました"
   },
-  "FOTOMETRİ sonucu yok": "FOTOMETRİの結果がありません",
-  "FOTOMETRİ sonuçlarından bölge üret": "FOTOMETRİの結果からゾーンを作成",
+  "FOTOMETRİ sonucu yok": "PHOTOMETRYの結果がありません",
+  "FOTOMETRİ sonuçlarından bölge üret": "PHOTOMETRYの結果からゾーンを作成",
   "dosya": "ファイル",
   "gerekli": "必須",
   "Armatür tipleri — güç ve sürücü": "照明器具タイプ — 電力とドライバー",
@@ -1027,7 +1027,7 @@
   "Dosya gücü W": "ファイルの電力 W",
   "Güç W (kullanıcı)": "電力 W（ユーザー）",
   "Sürücü/armatür": "ドライバー／照明器具",
-  "Armatür tipi yok — FOTOMETRİ ile fotometri dosyası yükleyin.": "照明器具タイプがありません — FOTOMETRİで測光ファイルを読み込んでください。",
+  "Armatür tipi yok — FOTOMETRİ ile fotometri dosyası yükleyin.": "照明器具タイプがありません — PHOTOMETRYで測光ファイルを読み込んでください。",
   "Armatür başına farklı sürücü için SURUCU özniteliği (\"ID\" ya da \"ID*2\") kullanılabilir; tip atamasından önce gelir.": "照明器具ごとに異なるドライバーを使う場合は、SURUCU属性（\"ID\" または \"ID*2\"）を使用してください。タイプの割り当てより優先されます。",
   "LED sürücüleri (kullanıcı verisi) ve ani akım ayarları": "LEDドライバー（ユーザー データ）と突入電流の設定",
   "Kimlik": "ID",
@@ -1106,7 +1106,7 @@
   "Risk analizi (YILDIRIMRISK)": "リスク分析（YILDIRIMRISK）",
   "IEC 62305-2: R1 ve gerekli LPS sınıfı": "IEC 62305-2: R1と必要なLPSクラス",
   "Elektrik hesap raporuna ekle (3A. Ek hesaplar)": "電気計算レポートに追加（3A. 追加計算）",
-  "YKÇUBUK — Çubuk noktası tıklayın; yükseklik h = {hRod} m (değiştirmek için 3 / 2.5 / H=2,5 yazın), LPS {cls} — Enter: bitir": "YKÇUBUK — 突針の点をクリック。高さ h = {hRod} m（変更するには 3 / 2.5 / H=2,5 と入力）、LPS {cls} — Enter: 終了",
+  "YKÇUBUK — Çubuk noktası tıklayın; yükseklik h = {hRod} m (değiştirmek için 3 / 2.5 / H=2,5 yazın), LPS {cls} — Enter: bitir": "LPSROD — 突針の点をクリック。高さ h = {hRod} m（変更するには 3 / 2.5 / H=2,5 と入力）、LPS {cls} — Enter: 終了",
   "Çubuk yüksekliği > 0 olmalı": "突針の高さは > 0 である必要があります",
   "Yakalama çubuğu": "受雷突針",
   "{n} yakalama çubuğu yerleştirildi ({rod})": {
@@ -1126,7 +1126,7 @@
   "Her çubuğun referans düzleminde koruduğu daire r = √(2Rh − h²) (h ≥ R ise r = R); korunmayan alan = çatı − dairelerin birleşimi (kesin, Green teoremi). ": "各突針は基準面上で r = √(2Rh − h²) の円を保護します（h ≥ R の場合 r = R）。保護されない領域 = 屋根 − 円の和集合（厳密、グリーンの定理）。 ",
   "Komşu uç çiftlerinde (Gabriel komşuluğu; kare düzende köşegenler dahil) sehim p = R − √(R² − (d/2)²) ≤ min(h1, h2) aranır. Tüm uçlar aynı düz çatı referans düzlemi üzerinde kabul edilir; çatı üstü yapılar, çatı kenarından yan darbeler ve farklı kotlar ayrıca (kesit) değerlendirilmelidir.": "隣接する突針の組（ガブリエル近傍。正方配置では対角線を含む）について、たわみ p = R − √(R² − (d/2)²) ≤ min(h1, h2) をチェックします。すべての突針は同じ平らな屋根基準面上に立っていると仮定します。屋上構造物、屋根端部での側撃、異なるレベルは別途（断面で）評価する必要があります。",
   "Çizime işle": "図面に書き込み",
-  "YKUÇ — Kesitte ucun taban noktasını tıklayın; uç boyu {hRod} m (değiştirmek için 3 / 2.5 / H=2,5 yazın) — Enter: bitir": "YKUÇ — 断面上で受雷部の基点をクリック。長さ {hRod} m（変更するには 3 / 2.5 / H=2,5 と入力）— Enter: 終了",
+  "YKUÇ — Kesitte ucun taban noktasını tıklayın; uç boyu {hRod} m (değiştirmek için 3 / 2.5 / H=2,5 yazın) — Enter: bitir": "LPSTIP — 断面上で受雷部の基点をクリック。長さ {hRod} m（変更するには 3 / 2.5 / H=2,5 と入力）— Enter: 終了",
   "Uç boyu > 0 olmalı": "受雷部の長さは > 0 である必要があります",
   "{n} kesit yakalama ucu çizildi ({rod})": {
     "other": "断面の受雷部を{n}本作図しました（{rod}）"
@@ -1155,8 +1155,8 @@
   "Çatı kenarı çevre iletkeni sayılsın (ör. doğal bileşen olarak metal parapet örtüsü; boyut koşulları ayrıca sağlanmalı)": "屋根の端部を外周導体として扱う（例: 自然構成部材としての金属製パラペット笠木。寸法要件は別途満たす必要があります）",
   "Bu çatıdaki önceki ağ denetimi çıktılarını sil": "この屋根の以前のメッシュ チェック出力を削除",
   "Ağ yöntemi koşulu burada: her göz w × w içine sığmalı (Tablo 2) ve çatının tamamı gözlerle örtülmeli. Kenar iletkenleri çatı kenarına olabildiğince yakın döşenmelidir (DEHN kılavuzu). ": "ここでのメッシュ法の条件: 各メッシュは w × w に収まり（表2）、屋根全体がメッシュで覆われている必要があります。端部の導体は屋根の端部にできるだけ近づけて布設してください（DEHNガイド）。 ",
-  "Eğimli çatıda göz boyutu plan izdüşümünde değil eğim yüzeyinde ölçülmelidir — bu denetim plan izdüşümünü kullanır. Çatı üstü yapılar ve iletkenlerin yere/ inişlere en az iki yoldan bağlanması ayrıca kontrol edilmelidir.": "勾配屋根では、メッシュ サイズは平面投影ではなく傾斜面上で測定する必要があります — このチェックは平面投影を使用します。屋上構造物と、導体が少なくとも2経路で大地／引下げ導線に接続されていることは別途チェックする必要があります。",
-  "YKİNİŞ — Yapı çevresini (kapalı polyline) başlangıç köşesine yakın tıklayın": "YKİNİŞ — 開始コーナーの近くで構造物の外周（閉じたポリライン）をクリック",
+  "Eğimli çatıda göz boyutu plan izdüşümünde değil eğim yüzeyinde ölçülmelidir — bu denetim plan izdüşümünü kullanır. Çatı üstü yapılar ve iletkenlerin yere / inişlere en az iki yoldan bağlanması ayrıca kontrol edilmelidir.": "勾配屋根では、メッシュ サイズは平面投影ではなく傾斜面上で測定する必要があります — このチェックは平面投影を使用します。屋上構造物と、導体が少なくとも2経路で大地／引下げ導線に接続されていることは別途チェックする必要があります。",
+  "YKİNİŞ — Yapı çevresini (kapalı polyline) başlangıç köşesine yakın tıklayın": "LPSDOWN — 開始コーナーの近くで構造物の外周（閉じたポリライン）をクリック",
   "Kapalı polyline bulunamadı — çevre çizgisine tıklayın": "閉じたポリラインが見つかりません — 外周線をクリックしてください",
   "Çevre P = {P} m · tipik aralık d = {d} m (Tablo 4, LPS {cls})": "外周 P = {P} m · 標準間隔 d = {d} m（表4、LPS {cls}）",
   "Gerekli iniş sayısı n = max(2, ⌈P/d⌉) = max(2, ⌈{raw}⌉) = ": "必要な引下げ導線の本数 n = max(2, ⌈P/d⌉) = max(2, ⌈{raw}⌉) = ",
@@ -1253,7 +1253,7 @@
   "Metraj kalemi": "数量品目",
   "Kabuller: tüm uçlar düz çatı referans düzleminde; yükseklikler bu düzlemden. ": "前提: すべての受雷部は平らな屋根基準面上にあり、高さはこの面から測定します。 ",
   "Saklanan hesap sonucu okunamadı: {message}": "保存された計算結果を読み込めませんでした: {message}",
-  "Önce FOTOMETRİ ile bir aydınlık düzeyi ızgarası hesaplayın (“Hesapla”) — görselleştirme son sonucu kullanır": "先にFOTOMETRİで照度グリッドを計算してください（「計算」）— 可視化には最新の結果が使用されます",
+  "Önce FOTOMETRİ ile bir aydınlık düzeyi ızgarası hesaplayın (“Hesapla”) — görselleştirme son sonucu kullanır": "先にPHOTOMETRYで照度グリッドを計算してください（「計算」）— 可視化には最新の結果が使用されます",
   "Sahte renk (aydınlık düzeyi) — 2B / 3B + lejant…": "疑似カラー（照度）— 2D／3D + 凡例…",
   "Doğrusal": "線形",
   "Logaritmik": "対数",
@@ -1279,7 +1279,7 @@
   "Yazılacak 2B nesne yok (2B çıktı: Yok, lejant kapalı)": "書き込む2Dオブジェクトがありません（2D出力: なし、凡例: オフ）",
   "Sahte renk: {name}": "疑似カラー: {name}",
   "Sahte renk — aydınlık düzeyi dağılımı": "疑似カラー — 照度分布",
-  "Renkler son FOTOMETRİ ızgarasından (hesap noktası değerleri) üretilir; SOLID hücreleri hücre merkezli ızgara hücreleridir, aynı renkli komşu hücreler birleştirilir (sürekli ölçekte 64 renk kademesi). Raster resim değerleri düğümler arasında çift doğrusal enterpole eder ve DXF’e yazılmaz. 3B gösterim (çalışma düzlemi, duvarlar) 3B görünüm açıkken güncellenir; duvarlar yalnız doğrudan bileşen ve içe bakan yüzey normaliyle hesaplanır.": "色は最新のFOTOMETRİグリッド（計算点の値）から生成されます。SOLIDセルはセル中心のグリッド セルで、同じ色の隣接セルは統合されます（連続スケールでは64段階の色）。ラスター イメージはノード間で値を双線形補間し、DXFには書き込まれません。3D表示（作業面、壁）は3Dビューが開いている間に更新されます。壁は直接成分のみと内向きの面法線で計算されます。",
+  "Renkler son FOTOMETRİ ızgarasından (hesap noktası değerleri) üretilir; SOLID hücreleri hücre merkezli ızgara hücreleridir, aynı renkli komşu hücreler birleştirilir (sürekli ölçekte 64 renk kademesi). Raster resim değerleri düğümler arasında çift doğrusal enterpole eder ve DXF’e yazılmaz. 3B gösterim (çalışma düzlemi, duvarlar) 3B görünüm açıkken güncellenir; duvarlar yalnız doğrudan bileşen ve içe bakan yüzey normaliyle hesaplanır.": "色は最新のPHOTOMETRYグリッド（計算点の値）から生成されます。SOLIDセルはセル中心のグリッド セルで、同じ色の隣接セルは統合されます（連続スケールでは64段階の色）。ラスター イメージはノード間で値を双線形補間し、DXFには書き込まれません。3D表示（作業面、壁）は3Dビューが開いている間に更新されます。壁は直接成分のみと内向きの面法線で計算されます。",
   "3B gösterim güncellendi (3B görünüm açıksa)": "3D表示を更新しました（3Dビューが開いている場合）",
   "3B’yi güncelle": "3Dを更新",
   "Çizime yaz": "図面に書き込み",
@@ -1316,7 +1316,7 @@
   "C düzlem çiftleri": "C面の組",
   "Koni yükseklikleri [m]": "コーンの高さ [m]",
   "Çizimdeki boyut [m] (yarıçap / genişlik)": "図面上のサイズ [m]（半径／幅）",
-  "Armatür tipi yok — FOTOMETRİ diyaloğunda fotometri dosyası yükleyin ya da “Dosyadan önizle” ile bir dosya seçin": "照明器具タイプがありません — FOTOMETRİダイアログで測光ファイルを読み込むか、「ファイルからプレビュー」でファイルを選択してください",
+  "Armatür tipi yok — FOTOMETRİ diyaloğunda fotometri dosyası yükleyin ya da “Dosyadan önizle” ile bir dosya seçin": "照明器具タイプがありません — PHOTOMETRYダイアログで測光ファイルを読み込むか、「ファイルからプレビュー」でファイルを選択してください",
   "Okunamayan C düzlemi girdisi yok sayıldı: {ignored}{fallback}": "読み取れないC面の入力を無視しました: {ignored}{fallback}",
   " — varsayılan çiftler ({pairs}) kullanılıyor": " — 既定の組（{pairs}）を使用します",
   "Koni diyagramı yalnız SVG olarak kaydedilir": "コーン ダイアグラムはSVGとしてのみ保存できます",
@@ -1328,7 +1328,7 @@
   "LVK — diyagramın yerini seçin (polar: merkez, kartezyen: sol alt köşe; Enter: iptal)": "LVK — ダイアグラムの位置を指定（極座標: 中心、直交座標: 左下コーナー。Enter: キャンセル）",
   "Önce LVK komutuyla bir diyagram hazırlayın": "先にLVKコマンドでダイアグラムを作成してください",
   "LVK yerleştirme iptal edildi": "LVKの配置をキャンセルしました",
-  "Armatür sahnesi kurulamadı (fotometri tipleri projede yok?) — FOTOMETRİ ile yeniden hesaplayın": "照明器具シーンを構築できませんでした（プロジェクトに測光タイプがありませんか?）— FOTOMETRİで再計算してください",
+  "Armatür sahnesi kurulamadı (fotometri tipleri projede yok?) — FOTOMETRİ ile yeniden hesaplayın": "照明器具シーンを構築できませんでした（プロジェクトに測光タイプがありませんか?）— PHOTOMETRYで再計算してください",
   "Fotometrik katı (3B) aç / kapat": "測光立体（3D）のオン／オフ",
   ", n−1 yedekli": "、n−1冗長",
   "Kablolar": "ケーブル",
@@ -1535,7 +1535,7 @@
   "Dinamik motor kalkışı (hızlanma)": "電動機の動的始動（加速）",
   "J·dω/dt = Tm(s, U) − TL(ω), RK4 (dt = {dt} s); ağ her adımda yük akışıyla çözülür": "J·dω/dt = Tm(s, U) − TL(ω)、RK4（dt = {dt} s）。ネットワークは各ステップで潮流計算により解かれます",
   "Hızlanma süresi": "加速時間",
-  "{pct} % ns hızına ulaşma anı": "nsの{pct} %に達するまでの時間",
+  "%{pct} ns hızına ulaşma anı": "nsの{pct} %に達するまでの時間",
   "Süre s": "時間 s",
   "Uç çökme %": "端子 電圧低下 %",
   "Kaynaklar: {refs}.": "出典: {refs}。",
@@ -1692,7 +1692,7 @@
   "{n} uyarı": {
     "other": "警告 {n}件"
   },
-  "Grafik: {counts} (bağlantı toleransı {tol} birim). Sürücü önceliği: kaynak > trafo > pano barası > devre; aynı nette iki farklı devre \"sürücü çakışması\"dır (KiCad CONNECTION_GRAPH yöntemi). Bulgular kural motorunun \"net\" paketiyle aynıdır (MESAJLAR / KURALDENETIM).": "グラフ: {counts}（接続許容差 {tol} 単位）。ドライバーの優先順位: 電源 > 変圧器 > 分電盤の母線 > 回路。同じネット上の2つの異なる回路は「ドライバーの競合」です（KiCad CONNECTION_GRAPH方式）。指摘事項はルール エンジンの「net」パックと同じです（MESAJLAR／KURALDENETIM）。",
+  "Grafik: {counts} (bağlantı toleransı {tol} birim). Sürücü önceliği: kaynak > trafo > pano barası > devre; aynı ağda iki farklı devre \"sürücü çakışması\"dır (KiCad CONNECTION_GRAPH yöntemi). Bulgular kural motorunun \"net\" paketiyle aynıdır (MESAJLAR / KURALDENETIM).": "グラフ: {counts}（接続許容差 {tol} 単位）。ドライバーの優先順位: 電源 > 変圧器 > 分電盤の母線 > 回路。同じネット上の2つの異なる回路は「ドライバーの競合」です（KiCad CONNECTION_GRAPH方式）。指摘事項はルール エンジンの「net」パックと同じです（MESAJLAR／KURALDENETIM）。",
   "{n} pano": {
     "other": "分電盤{n}台"
   },
@@ -1702,7 +1702,7 @@
   "{n} yük sembolü": {
     "other": "負荷シンボル{n}個"
   },
-  "{n} linye neti": {
+  "{n} linye ağı": {
     "other": "分岐回路ネット{n}件"
   },
   ", {n} katman": {

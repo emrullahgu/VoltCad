@@ -46,7 +46,7 @@
   "F7 yalnız ızgarayı gösterir; imleci ızgaraya ya da polar adımlarına F9 yakalaması kenetler. Izgara aralığı 0 ise yakalama aralığı kullanılır.": "F7 はグリッドを表示するだけです。カーソルをグリッドまたは極の増分に固定するのは F9 のスナップです。グリッド間隔が 0 の場合は、スナップ間隔が使用されます。",
   "Nesne yakalama izleme ayarları": "オブジェクト スナップ トラッキングの設定",
   "Polar açı ölçümü": "極角度の計測方法",
-  "Kutupsal izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "極トラッキングをオンにすると直交モード（F8）はオフになります。Shift を押している間は直交モードが一時的に反転します。追加角度は増分ではなく、その角度自体のみがトラッキングされます（最大 {n} 個）。",
+  "Polar izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "極トラッキングをオンにすると直交モード（F8）はオフになります。Shift を押している間は直交モードが一時的に反転します。追加角度は増分ではなく、その角度自体のみがトラッキングされます（最大 {n} 個）。",
   "Izgara görüntüsü (F7) — sağ tık: ayarlar": "グリッド表示(F7) — 右クリック: 設定",
   "Yakalama (F9): ızgara ya da PolarSnap — sağ tık: tür ve ayarlar": "スナップ(F9): グリッドまたは PolarSnap — 右クリック: タイプと設定",
   "Polar izleme (F10) — sağ tık: artım açısı ve izleme ayarları": "極トラッキング(F10) — 右クリック: 増分角度とトラッキング設定",

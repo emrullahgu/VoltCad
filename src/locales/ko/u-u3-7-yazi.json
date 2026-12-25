@@ -51,7 +51,7 @@
   "Sütun aralığı": "열 간격",
   "Yazı satırı": "문자 행",
   "Tek satırlı yazı": "단일 행 문자",
-  "Çok çizgili not": "다중 지시선",
+  "Çoklu kılavuz": "다중 지시선",
   "Aranacak metin": "찾을 문자",
   "Yeni metin": "바꿀 문자",
   "Büyük/küçük harf": "대/소문자 구분",
@@ -69,7 +69,7 @@
   "İşaretli eşleşmeleri değiştir": "선택한 일치 항목 바꾸기",
   "İşaretlileri değiştir": "선택 항목 바꾸기",
   "Nesne kilitli katmanda; düzenlenemez": "객체가 잠긴 도면층에 있어 편집할 수 없습니다",
-  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "검토 모드: 문자를 편집할 수 없습니다(종료하려면 INCELE)",
+  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "검토 모드: 문자를 편집할 수 없습니다(종료하려면 REVIEW)",
   "{n} eşleşme kilitli katmanda, değiştirilmedi": {
     "other": "일치 항목 {n}개가 잠긴 도면층에 있어 바꾸지 않았습니다"
   },

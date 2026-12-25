@@ -454,7 +454,7 @@ export function hatchToBack(doc) {
 }
 registerCommand(['TEXTTOFRONT', 'METNIONE', 'METNİÖNE', 'YAZIONE'], 'texttofront');
 registerTool('texttofront', (ed) => ({
-  prompt: t('YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Göstergeler (G) / Hepsi (H)] <Hepsi>:'),
+  prompt: t('YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Kılavuzlar (G) / Hepsi (H)] <Hepsi>:'),
   onValue(s) { const k = TF_KEYS[up(s)]; if (!k) { msg(ed, t('Geçersiz seçenek: {s}', { s }), true); return true; } this.run(k); return true; },
   finish() { this.run('A'); },
   run(k) { const n = textToFront(ed.doc, k); ed.finishTool(n ? tn('{n} nesne öne alındı', n) : t('Öne alınacak nesne yok')); },

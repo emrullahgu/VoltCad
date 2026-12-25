@@ -84,7 +84,7 @@ export const MENUS = Object.freeze([
   ] },
   { id: 'param', label: N_('Parametrik'), items: [
     L(N_('Geometrik kısıtlamalar'), [['GCO', N_('Çakışık (uç)')], ['GCCOLLINEAR', N_('Eşdoğrusal')], ['GCON', N_('Eşmerkezli')], ['GF', N_('Sabit')], ['GPA', N_('Paralel')], ['GPE', N_('Dik')], ['GH', N_('Yatay')], ['GV', N_('Düşey')], ['GCTANGENT', N_('Teğet')], ['GCSYMMETRIC', N_('Simetrik')], ['GE', N_('Eşit')], ['GCMIDPOINT', N_('Orta nokta')], ['GCPOINTONOBJECT', N_('Nesne üzerinde nokta')]]),
-    ['AUTOCONSTRAIN', N_('Otomatik kısıtla')], ['CSHOW', N_('Kısıt simgelerini göster / gizle')], '-',
+    ['AUTOCONSTRAIN', N_('Otomatik kısıtla')], ['CSHOW', N_('Kısıtlama simgelerini göster / gizle')], '-',
     L(N_('Boyutsal kısıtlamalar'), [['DCLEN', N_('Uzunluk (boyutsal)')], ['DCHORIZONTAL', N_('Yatay uzaklık (boyutsal)')], ['DCVERTICAL', N_('Düşey uzaklık (boyutsal)')], ['DCALIGNED', N_('Hizalı uzaklık (boyutsal)')], ['DCRAD', N_('Yarıçap (boyutsal)')], ['DCDIAMETER', N_('Çap (boyutsal)')], ['DCANGULAR', N_('Açı (boyutsal)')]]), '-',
     ['DELCON', N_('Kısıtlama sil')], 'PARAMETERS', 'KISITDURUM', ['DYNBLOCK', N_('Dinamik blok oluştur')],
   ] },

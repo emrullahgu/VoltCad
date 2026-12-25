@@ -106,12 +106,12 @@
   "{n} öğe seçildi.": {
     "other": "已选定 {n} 个项目。"
   },
-  "SELECTSIMILAR ölçütleri: 1 renk, 2 katman, 4 çizgi tipi, 8 çizgi tipi ölçeği, 16 çizgi kalınlığı, 32 çizdirme stili, 64 nesne stili, 128 ad": "SELECTSIMILAR 条件：1 颜色，2 图层，4 线型，8 线型比例，16 线宽，32 打印样式，64 对象样式，128 名称",
+  "SELECTSIMILAR ölçütleri: 1 renk, 2 katman, 4 çizgi tipi, 8 çizgi tipi ölçeği, 16 çizgi kalınlığı, 32 çizim stili, 64 nesne stili, 128 ad": "SELECTSIMILAR 条件：1 颜色，2 图层，4 线型，8 线型比例，16 线宽，32 打印样式，64 对象样式，128 名称",
   "Benzerini seç — ayarlar": "选择类似对象 — 设置",
   "Aynı türdeki nesneler şu özellikleri de eşleşiyorsa benzer sayılır:": "如果以下特性也匹配，则相同类型的对象被视为类似：",
   "{name} katmanı silinemez.": "无法删除图层 {name}。",
   "Dış referansa bağlı katman silinemez: {name}": "无法删除依赖外部参照的图层：{name}",
-  "Çizdirme stili": "打印样式",
+  "Çizim stili": "打印样式",
   "Polyline: genişlik ve çizgi tipi üretimi": "多段线：宽度和线型生成",
   "Görünüm penceresi: ölçek, kilit, gölgeleme": "视口：比例、锁定、着色",
   "Tablo: tablo stili": "表格：表格样式",

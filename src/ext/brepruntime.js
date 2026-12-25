@@ -114,7 +114,7 @@ async function openDialog() {
       [t('Boyut'), info.cached ? t('{size} MB', { size: mb(info.bytes) }) : t('indirme {size} MB, yedek kaynaklarda en çok {max} MB (açılınca {installed} MB)', { size: mb(sum.downloadBytes), max: mb(sum.maxDownloadBytes), installed: mb(sum.installedBytes) })],
       [t('Saklama yeri'), storeName(info.storeKind)],
       [t('Ortam desteği'), caps.ok ? t('uygun (SIMD, kuyruk çağrısı, WASM istisnaları)') : t('eksik: {missing}', { missing: caps.missing.map(missingName).join(', ') })],
-      [t('Çekirdek'), st.state === 'ready' ? t('yüklü ({mode}, {ms} ms)', { mode: st.mode === 'worker' ? t('işçi') : t('ana iş parçacığı'), ms: st.loadMs }) : t('yüklü değil')],
+      [t('Çekirdek'), st.state === 'ready' ? t('yüklü ({mode}, {ms} ms)', { mode: st.mode === 'worker' ? t('arka plan işlemi') : t('ana işlem'), ms: st.loadMs }) : t('yüklü değil')],
       [t('Lisans'), OCCT_LICENSE],
     ];
     body.replaceChildren(
@@ -149,7 +149,7 @@ async function openDialog() {
       const st = await rt.ensure({ interactive: false });
       const vol = await rt.withScope(async (s) => s.call('getVolume', await s.call('makeBox', 20, 20, 20)));
       out.style.display = '';
-      out.textContent = t('Hazır: {mode}, yükleme {ms} ms. Deneme kutusu 20×20×20 hacmi: {v}', { mode: st.mode === 'worker' ? t('işçi') : t('ana iş parçacığı'), ms: st.loadMs, v: Math.round(vol * 1e6) / 1e6 });
+      out.textContent = t('Hazır: {mode}, yükleme {ms} ms. Deneme kutusu 20×20×20 hacmi: {v}', { mode: st.mode === 'worker' ? t('arka plan işlemi') : t('ana işlem'), ms: st.loadMs, v: Math.round(vol * 1e6) / 1e6 });
     } catch (err) { H().toast(errText(err), true); }
     render();
   }

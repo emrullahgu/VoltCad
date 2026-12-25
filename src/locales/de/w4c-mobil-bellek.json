@@ -26,7 +26,7 @@
   "Cihaz belleği": "Gerätespeicher",
   "bilinmiyor (tarayıcı bildirmiyor)": "unbekannt (vom Browser nicht gemeldet)",
   "Bütçe": "Budget",
-  "Ayrıştırıcı işçisi": "Parser-Worker",
+  "Arka plan ayrıştırıcısı": "Parser-Worker",
   "ayrıştırma sonrası sonlandırma: {n}": "nach dem Parsen beendet: {n}",
   "Son dosya": "Letzte Datei",
   "tahmin": "Schätzung",
@@ -43,6 +43,6 @@
   "Ölçüm satırı panoya kopyalandı": "Messzeile in die Zwischenablage kopiert",
   "Pano kullanılamadı; metni seçip kopyalayın": "Zwischenablage nicht verfügbar; markieren und kopieren Sie den Text",
   "Ölçüm satırını kopyala": "Messzeile kopieren",
-  "{mb} (ana iş parçacığı payı; WASM işçisi hariç)": "{mb} (Anteil des Hauptthreads; ohne WASM-Worker)",
+  "{mb} (ana işlem payı; arka plan ayrıştırıcısı hariç)": "{mb} (Anteil des Hauptthreads; ohne WASM-Worker)",
   "Ayrıştırma süresi": "Parsing-Dauer"
 }

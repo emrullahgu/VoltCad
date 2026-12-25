@@ -301,7 +301,7 @@ export async function applyStoreyChoice(m, r, H = getHost()) {
 /** Dosya baytlarından içe aktarma akışı */
 export async function importBytes(name, bytes, { reuse = null, H = getHost() } = {}) {
   const t0 = Date.now(), doc = docOf(H);
-  H?.toast?.(t('{name} yükleniyor (işçide)…', { name }));
+  H?.toast?.(t('{name} yükleniyor (arka planda)…', { name }));
   let lastPct = -1;
   const m = await loadIfc(name, bytes, { reuse, H, onProgress: (p) => { const pct = Math.round((p.frac || 0) * 100); if (pct >= lastPct + 25) { lastPct = pct; H?.toast?.(`IFC ${p.phase === 'parse' ? 'okunuyor' : 'geometri'}: %${pct}`); } } });
   const c = m.summary.counts;
@@ -344,7 +344,7 @@ function managerDialog(H = getHost()) {
           h('div', {}, t('Kesiti alınan katlar: {imp}', { imp: imp || '—' })),
           h('div', { class: 'row' }, chk('show3d', t('3B referans')), chk('rooms', t('Mahaller oda olarak'))),
           rows.length ? h('details', {}, h('summary', {}, t('Mahal alanları ({n}) — IfcQuantityArea karşılaştırması', { n: rows.length })),
-            h('table', { class: 'grid' }, h('tr', {}, h('th', {}, t('Mahal')), h('th', {}, t('Ayak izi m²')), h('th', {}, t('IFC miktarı m²')), h('th', {}, t('Fark'))),
+            h('table', { class: 'grid' }, h('tr', {}, h('th', {}, t('Mahal')), h('th', {}, t('Taban alanı m²')), h('th', {}, t('IFC miktarı m²')), h('th', {}, t('Fark'))),
               ...rows.map((r) => h('tr', {}, h('td', {}, r.name || r.gid), h('td', {}, fmtTr(r.area, 2)), h('td', {}, r.qArea == null ? '—' : fmtTr(r.qArea, 2)), h('td', {}, r.dev == null ? '—' : `%${fmtTr(r.dev * 100, 2)}`))))) : null,
           h('div', { class: 'actions' },
             h('button', { class: 'btn small', type: 'button', disabled: !live, onclick: async () => { close(); resolve(null); try { await applyStoreyChoice(m, await storeyDialog(m, H), H); } catch (err) { say(err.message, true); } } }, t('Kat kesiti…')),

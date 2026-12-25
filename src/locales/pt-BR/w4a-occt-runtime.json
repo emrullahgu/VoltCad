@@ -53,7 +53,7 @@
   "B-rep modülünün imzası doğrulanamadı; dosya kullanılmadı.": "Não foi possível verificar a assinatura do módulo B-rep; o arquivo não foi utilizado.",
   "Bu ortam B-rep modülünün gerektirdiği WebAssembly özelliklerini desteklemiyor ({missing}). Katı işlemleri ağ (mesh) çekirdeğiyle sürüyor.": "Este ambiente não oferece suporte aos recursos de WebAssembly exigidos pelo módulo B-rep ({missing}). As operações com sólidos continuam com o kernel de malha (mesh).",
   "B-rep modülü başlatılamadı ({detail}). Katı işlemleri ağ (mesh) çekirdeğiyle sürüyor.": "Não foi possível iniciar o módulo B-rep ({detail}). As operações com sólidos continuam com o kernel de malha (mesh).",
-  "B-rep işçisi durdu; işlemler ana iş parçacığında sürüyor.": "O worker B-rep parou; as operações continuam na thread principal.",
+  "B-rep arka plan işlemi durdu; işlemler ana işlemde sürüyor.": "O worker B-rep parou; as operações continuam na thread principal.",
   "B-rep işlemi durduruldu.": "Operação B-rep interrompida.",
   "B-rep işlemi zaman aşımına uğradı ({ms} ms).": "O tempo limite da operação B-rep foi excedido ({ms} ms).",
   "Bilinmeyen B-rep işlemi: {method}": "Operação B-rep desconhecida: {method}",

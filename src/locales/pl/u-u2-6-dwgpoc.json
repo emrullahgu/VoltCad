@@ -11,7 +11,7 @@
   "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}: usuwanie obiektów z reaktorami, słownikiem rozszerzeń lub elementami podrzędnymi nie jest dostępne w tej wersji",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "Kontener jest odczytywany/zapisywany; pola nagłówka według gałęzi R2000, edycja nieprzetestowana",
   "Değiştir/ekle/sil; değişmeyen nesneler bayt bayt aynı": "Zmiana/dodawanie/usuwanie; niezmienione obiekty pozostają identyczne bajt w bajt",
-  "Kap okunur/yazılır; nesne düzenleyicisi (R2004 nesne başlığı) yazılmadı, örnek dosya yok": "Kontener jest odczytywany/zapisywany; brak jeszcze edytora obiektów (nagłówek obiektu R2004), brak pliku przykładowego",
+  "Kap okunur/yazılır; yerinde nesne düzenleme (R2004) bu sürümde desteklenmez": "Kontener jest odczytywany/zapisywany; edycja obiektów w miejscu (R2004) nie jest obsługiwana w tej wersji",
   "R2007 kabı (Reed-Solomon) desteklenmiyor": "Kontener R2007 (Reed-Solomon) nie jest obsługiwany",
   "Desteklenmeyen DWG sürümü: {version}": "Nieobsługiwana wersja DWG: {version}",
   "Bu kap okuyucusu yalnız R13–R2000 (AC1012–AC1015) DWG dosyalarını açar": "Ten czytnik kontenera otwiera tylko pliki DWG R13–R2000 (AC1012–AC1015)",
@@ -32,7 +32,7 @@
   "{h}: LINE verisi birebir yeniden kodlanamıyor; düzenleme reddedildi": "{h}: nie można dokładnie ponownie zakodować danych LINE; odmówiono edycji",
   "{h} varlığının sahibi olan blok kaydı bulunamadı": "Nie znaleziono rekordu bloku będącego właścicielem elementu {h}",
   "{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı": "{h} nie jest rekordem bloku (BLOCK_HEADER); nic nie dodano",
-  "Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi": "Nie udało się ustalić aktywnego obszaru papieru na podstawie nagłówka; odmówiono dodania do obszaru papieru",
+  "Etkin kâğıt alanı başlıktan belirlenemedi; kâğıt alanına ekleme reddedildi": "Nie udało się ustalić aktywnego obszaru papieru na podstawie nagłówka; odmówiono dodania do obszaru papieru",
   "{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi": "Element {h} nie należy do rekordu bloku {b} (jego właściciel to {o}); odmówiono usunięcia",
   "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu sürümde yok": "{h}: blok właściciela zawiera tabelę kolejności rysowania (ACAD_SORTENTS); usuwanie nie jest dostępne w tej wersji"
 }

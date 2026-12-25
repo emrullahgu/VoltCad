@@ -510,7 +510,7 @@ export const CODES = {
   PECOLOR: { code: 'SCHEM.PERENK', severity: 'error', title: t('Yeşil-sarı renk kuralı: PE yalnız yeşil-sarı, yeşil-sarı yalnız PE'), fix: t('Tel rengini ya da potansiyeli düzeltin (TELOZELLIK)'), fixCmd: 'TELOZELLIK', clause: t('IEC 60445 Madde 6.2 (koruma iletkeni yeşil-sarı); IEC 60204-1 Madde 13.2.2') },
   NCOLOR: { code: 'SCHEM.NRENK', severity: 'warning', title: t('Nötr iletkeni mavi değil'), fix: t('N potansiyelindeki telin rengini mavi (BU) yapın'), fixCmd: 'TELOZELLIK', clause: t('IEC 60445 Madde 6.2 (nötr mavi); IEC 60204-1 Madde 13.2.3') },
   SAMENAME: { code: 'SCHEM.AYNIAD', severity: 'info', title: t('Aynı adlı potansiyel birbirine bağlı olmayan parçalarda'), fix: t('Parçaları kesinti noktasıyla birleştirin ya da adları ayırın') },
-  NOGEOM: { code: 'SCHEM.UCGEOMETRI', severity: 'unchecked', title: t('İşlev sembolünün uç geometrisi bilinmiyor (bağlantısı denetlenmedi)'), fix: t('VoltCAD şema sembolü kullanın (Semboller → sema)') },
+  NOGEOM: { code: 'SCHEM.UCGEOMETRI', severity: 'unchecked', title: t('İşlev sembolünün uç geometrisi bilinmiyor (bağlantısı denetlenmedi)'), fix: t('VoltCAD şema sembolü kullanın (Semboller → Şema)') },
 };
 const ref = (fnOrNode) => {
   if (fnOrNode?.t === 'pin') return { sheet: fnOrNode.fn.sheet, id: fnOrNode.fn.id, uid: fnOrNode.fn.uid || null };

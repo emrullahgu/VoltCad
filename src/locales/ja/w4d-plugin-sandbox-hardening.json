@@ -16,7 +16,7 @@
   "Kullanıcı onaylamadı: {permission}": "ユーザーが承認しませんでした: {permission}",
   "yanıt vermiyor": "応答なし",
   "Ağ isteği engellendi: {method} {url} ({reason})": "ネットワーク要求をブロックしました: {method} {url}（{reason}）",
-  "Yanıt vermiyor: nabız {s} sn kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "応答なし: {s} 秒間ハートビートがないため、プラグインを停止しました（無限ループまたはハングの可能性があります）",
+  "Yanıt vermiyor: yaşam sinyali {s} s kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "応答なし: {s} 秒間ハートビートがないため、プラグインを停止しました（無限ループまたはハングの可能性があります）",
   "{name} yanıt vermiyor, durduruldu ({s} sn)": "{name} が応答しないため停止しました（{s} 秒）",
   "Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)": "このプラグインのネットワーク アクセスはオフです（プラグイン マネージャー → ネットワーク）",
   "Amaç: {purpose}": "目的: {purpose}",

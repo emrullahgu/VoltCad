@@ -145,7 +145,7 @@ export function simulateSeries(series, params, opts = {}) {
     push(i, K, ta);
   }
   const warns = [];
-  if (Dt > p.tauW / 2 + 1e-9) warns.push(t('Zaman adımı Dt = {Dt} min, τw/2 = {v1} min\'den büyük — doğruluk düşer (IEC 60076-7 Ek C)', { Dt, v1: p.tauW / 2 }));
+  if (Dt > p.tauW / 2 + 1e-9) warns.push(t('Zaman adımı Dt = {Dt} dk, τw/2 = {v1} dk\'den büyük — doğruluk düşer (IEC 60076-7 Ek C)', { Dt, v1: p.tauW / 2 }));
   return { ok: true, errors: [], warnings: warns, rows, L, Dt, paper, params: p, state: st };
 }
 

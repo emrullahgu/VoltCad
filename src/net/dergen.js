@@ -652,7 +652,7 @@ export function dgCsv(A) {
   rows.push([]);
   const p = A.pcc;
   if (p) {
-    rows.push([tOut('Bağlantı noktası'), p.name, p.level, tOut('ΔU (seçilen) % {rise}', { rise: fx(p.rise, 3) }), tOut('AG fazörsel % {rise}', { rise: fx(p.lv?.rise, 3) }), tOut('yaklaşık % {approx}', { approx: fx(p.approx, 3) }), tOut('OG yaklaşık % {rise}', { rise: fx(p.mv?.rise, 3) }), `ΔP ${fx(p.dP, 2)} kW`, `ΔQ ${fx(p.dQ, 2)} kVAr`]);
+    rows.push([tOut('Bağlantı noktası'), p.name, p.level, tOut('ΔU (seçilen) %{rise}', { rise: fx(p.rise, 3) }), tOut('AG fazörsel %{rise}', { rise: fx(p.lv?.rise, 3) }), tOut('yaklaşık %{approx}', { approx: fx(p.approx, 3) }), tOut('OG yaklaşık %{rise}', { rise: fx(p.mv?.rise, 3) }), `ΔP ${fx(p.dP, 2)} kW`, `ΔQ ${fx(p.dQ, 2)} kVAr`]);
     rows.push([]);
   }
   rows.push([tOut('Baralar'), 'U ref %', tOut('U üretim %'), tOut('ΔU yükselme %'), tOut('U normal (min) %'), tOut('U şarj (min) %'), 'R Ω', 'X Ω']);

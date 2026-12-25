@@ -27,7 +27,7 @@ export function toDss(V, { solve = true, header = [] } = {}) {
   const nNode = (bus) => (srcBus.has(bus) ? 0 : 4);
   const live = new Set(V.buses.filter((b) => b.energized).map((b) => b.key));
   L.push('! ' + tOut('VoltCAD ağ dışa aktarımı — OpenDSS betiği (vcnet sürüm {v})', { v: V.version }));
-  L.push('! ' + tOut('Ad: {name}{mode} ·{buses} bara, {lines} dal, {loads} yük', { name: oneLine(V.title || V.name), mode: V.mode ? tOut(' · İşletme modu: {mode}', { mode: oneLine(V.mode) }) : '', buses: V.buses.length, lines: V.lines.length, loads: V.loads.length }));
+  L.push('! ' + tOut('Ad: {name}{mode} · {buses} bara, {lines} dal, {loads} yük', { name: oneLine(V.title || V.name), mode: V.mode ? tOut(' · İşletme modu: {mode}', { mode: oneLine(V.mode) }) : '', buses: V.buses.length, lines: V.lines.length, loads: V.loads.length }));
   L.push('! ' + tOut('Birimler: kV, Ω (dal toplamı; length=1 units=none), kW, kVAr. 4 iletkenli (L1 L2 L3 N) dengesiz model.'));
   L.push('! ' + tOut('Veriler proje kullanıcısınındır; VoltCAD örnekleri KURGUSALDIR.'));
   for (const h of header) L.push('! ' + oneLine(h));

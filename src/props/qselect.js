@@ -65,7 +65,7 @@ export function qselect(doc, sel, o, ctx) {
 
 // ------------------------------------------------------------------ SELECTSIMILAR
 /** SELECTSIMILARMODE bitleri (AutoCAD); 0 = yalnız nesne türü, varsayılan 130 = katman + ad */
-export const SIMILAR_BITS = [[1, t('Renk')], [2, t('Katman')], [4, t('Çizgi tipi')], [8, t('Çizgi tipi ölçeği')], [16, t('Çizgi kalınlığı')], [32, t('Çizdirme stili')], [64, t('Nesne stili')], [128, t('Ad')]];
+export const SIMILAR_BITS = [[1, t('Renk')], [2, t('Katman')], [4, t('Çizgi tipi')], [8, t('Çizgi tipi ölçeği')], [16, t('Çizgi kalınlığı')], [32, t('Çizim stili')], [64, t('Nesne stili')], [128, t('Ad')]];
 export const SIMILAR_DEFAULT = 130;
 
 const TYPE_ALIAS = { POLYLINE2D: 'LWPOLYLINE', MLEADER: 'MULTILEADER' };

@@ -465,7 +465,7 @@ ipcMain.on('renderer-ready', (e) => {
 async function openChosen(p) { const f = await readForRenderer(p); trust(f.path); recentDoc(p); return f; }
 ipcMain.handle('open-file', async (_e, filters, opts) => {
   const multi = opts?.multi === true; // Ü5.9: her dosya kendi sekmesinde açılır
-  const r = await dialog.showOpenDialog(win, { title: t('Dosya aç'), defaultPath: await startDir(), properties: multi ? ['openFile', 'multiSelections'] : ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: t('Tüm dosyalar'), extensions: ['*'] }] : [{ name: t('CAD çizimleri'), extensions: ['dwg', 'dxf', 'dwt'] }, { name: t('VoltCAD projesi'), extensions: ['vcad'] }, { name: t('PDF / LISP / Script / Koordinat / Resim'), extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'] }, { name: t('Tüm dosyalar'), extensions: ['*'] }] });
+  const r = await dialog.showOpenDialog(win, { title: t('Dosya aç'), defaultPath: await startDir(), properties: multi ? ['openFile', 'multiSelections'] : ['openFile'], filters: Array.isArray(filters) && filters.length ? [...filters, { name: t('Tüm dosyalar'), extensions: ['*'] }] : [{ name: t('CAD çizimleri'), extensions: ['dwg', 'dxf', 'dwt'] }, { name: t('VoltCAD projesi'), extensions: ['vcad'] }, { name: t('PDF / LISP / Betik / Koordinat / Resim'), extensions: ['pdf', 'lsp', 'scr', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp'] }, { name: t('Tüm dosyalar'), extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
   if (multi) return Promise.all(r.filePaths.map((p) => openChosen(p).catch((e) => ({ error: String(e.message || e), name: path.basename(p) }))));
   return openChosen(r.filePaths[0]);

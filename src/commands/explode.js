@@ -44,7 +44,7 @@ export function explodeCommand(ed, ids, { burst = false } = {}) {
     solid: (n) => tn('{n} blok parçalanamadı: içindeki ACIS katısı ağa çevrilemiyor ya da blok çok büyük; olduğu gibi bırakıldı', n),
     tilted: (n) => tn('{n} blok eğik düzlemde (normali Z ekseni değil); parçalanamaz', n),
     locked: (n) => tn('{n} blok "parçalanabilir" değil (blok tanımında kapalı)', n),
-    xref: (n) => tn('{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)', n),
+    xref: (n) => tn('{n} dış referans parçalanamaz (önce XREF Bağla ile bloğa çevirin)', n),
     empty: (n) => tn('{n} blok boş', n),
     missing: (n) => tn('{n} blok tanımı çizimde yok', n),
     layer: (n) => tn('{n} nesne kilitli katmanda', n),

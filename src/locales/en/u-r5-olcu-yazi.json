@@ -253,14 +253,12 @@
   "Sütun türü": "Column type",
   "Sütunsuz": "No columns",
   "Durağan": "Static",
-  "Devingen": "Dynamic",
   "Sütun genişliği (0: yazı kutusu genişliği)": "Column width (0: width of the text box)",
   "Tam orta": "Middle center",
   "Yazı yaslaması": "Text justification",
   "Satır aralığı çarpanı (0,25–4)": "Line spacing factor (0.25–4)",
   "Satır aralığı türü": "Line spacing type",
   "En az": "At least",
-  "Tam": "Exactly",
   "Harf düzeni (seçim; seçim yoksa bütün metin)": "Letter case (selection; whole text if nothing is selected)",
   "Cümle biçimi": "Sentence case",
   "Tersine çevir": "Toggle case",
@@ -315,5 +313,7 @@
   "0 inç yazılır, 0 fit yazılmaz": "Suppress 0 feet, show 0 inches",
   "Yazı araçları": "Text tools",
   "Yazıları birleştir": "Combine text",
-  "{n} MLEADER bu biçimde düzenlenemediği için güncellenmedi": "{n} MLEADERs were not updated because they cannot be edited in this form"
+  "{n} MLEADER bu biçimde düzenlenemediği için güncellenmedi": "{n} MLEADERs were not updated because they cannot be edited in this form",
+  "sütun\u0004Dinamik": "Dynamic",
+  "satır aralığı\u0004Tam": "Exactly"
 }

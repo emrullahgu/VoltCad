@@ -83,7 +83,7 @@
     "other": "{n} polylignes jointes → {k} polyligne(s)"
   },
   "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "Sélectionnez l’objet source ou plusieurs objets à joindre ensemble",
-  "{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
+  "{n} dış referans parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
     "one": "{n} référence externe ne peut pas être décomposée (convertissez-la d’abord en bloc avec XREF Lier)",
     "many": "{n} références externes ne peuvent pas être décomposées (convertissez-les d’abord en blocs avec XREF Lier)",
     "other": "{n} références externes ne peuvent pas être décomposées (convertissez-les d’abord en blocs avec XREF Lier)"

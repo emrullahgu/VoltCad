@@ -112,7 +112,7 @@ export function circuitPlanCore(doc, project, input, selection = []) {
   const nos = circuitNumbers(startNo, plan.length, (no) => used.hard.has(no) || (skipUsed && used.soft.has(no)));
   plan.forEach((c, i) => { c.no = nos[i]; });
   for (const c of plan) if (c.over) warnings.push(t('Devre {no}: tek sembol (dizi ekleme) sınırı aşıyor; kendi devresine kondu', { no: c.no }));
-  assumptions.push(ortho ? t('Dik açılı güzergâh, dünya eksenlerine paralel (KKS açısı kullanılmadı)') : t('Doğrudan (kuş uçuşu) güzergâh'));
+  assumptions.push(ortho ? t('Dik açılı güzergâh, dünya eksenlerine paralel (UCS açısı kullanılmadı)') : t('Doğrudan (kuş uçuşu) güzergâh'));
   return { plan, items, missing, start, startFrom, nos, pn, ortho, assumptions, warnings, power };
 }
 

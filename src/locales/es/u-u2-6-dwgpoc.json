@@ -11,7 +11,7 @@
   "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}: la supresión de objetos con reactores, diccionario de extensión o subentidades no está disponible en esta versión",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "El contenedor se lee/escribe; los campos de cabecera siguen la rama R2000, la edición no se ha probado",
   "Değiştir/ekle/sil; değişmeyen nesneler bayt bayt aynı": "Modificar/añadir/suprimir; los objetos sin cambios permanecen idénticos byte a byte",
-  "Kap okunur/yazılır; nesne düzenleyicisi (R2004 nesne başlığı) yazılmadı, örnek dosya yok": "El contenedor se lee/escribe; aún no hay editor de objetos (cabecera de objeto R2004) ni archivo de ejemplo",
+  "Kap okunur/yazılır; yerinde nesne düzenleme (R2004) bu sürümde desteklenmez": "El contenedor se lee/escribe; la edición de objetos in situ (R2004) no se admite en esta versión",
   "R2007 kabı (Reed-Solomon) desteklenmiyor": "El contenedor R2007 (Reed-Solomon) no es compatible",
   "Desteklenmeyen DWG sürümü: {version}": "Versión de DWG no compatible: {version}",
   "Bu kap okuyucusu yalnız R13–R2000 (AC1012–AC1015) DWG dosyalarını açar": "Este lector de contenedores solo abre archivos DWG R13–R2000 (AC1012–AC1015)",
@@ -32,7 +32,7 @@
   "{h}: LINE verisi birebir yeniden kodlanamıyor; düzenleme reddedildi": "{h}: los datos de la LINE no se pueden volver a codificar exactamente; se ha rechazado la edición",
   "{h} varlığının sahibi olan blok kaydı bulunamadı": "No se ha encontrado el registro de bloque propietario de la entidad {h}",
   "{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı": "{h} no es un registro de bloque (BLOCK_HEADER); no se ha añadido nada",
-  "Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi": "No se ha podido determinar el espacio papel activo a partir de la cabecera; se ha rechazado la adición al espacio papel",
+  "Etkin kâğıt alanı başlıktan belirlenemedi; kâğıt alanına ekleme reddedildi": "No se ha podido determinar el espacio papel activo a partir de la cabecera; se ha rechazado la adición al espacio papel",
   "{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi": "La entidad {h} no pertenece al registro de bloque {b} (su propietario es {o}); se ha rechazado la supresión",
   "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu sürümde yok": "{h}: su bloque propietario tiene una tabla de orden de dibujo (ACAD_SORTENTS); la supresión no está disponible en esta versión"
 }

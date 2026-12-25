@@ -51,7 +51,7 @@
   "Hesaplanan sınıf numarası {n} aralık dışı; {lo}…{hi} aralığına kırpıldı": "Die berechnete Klassennummer {n} liegt außerhalb des Bereichs; auf {lo}…{hi} begrenzt",
   "Profil verisi bir JSON nesnesi olmalı": "Die Profildaten müssen ein JSON-Objekt sein",
   "Yinelenen satır kimliği: {id}": "Doppelte Zeilen-ID: {id}",
-  "{key} ≥ 0 tamsayı olmalı": "{key} muss eine ganze Zahl ≥ 0 sein",
+  "{key} ≥ 0 tam sayı olmalı": "{key} muss eine ganze Zahl ≥ 0 sein",
   "Bilinmeyen kavşak yöntemi: {m}": "Unbekanntes Knotenpunktverfahren: {m}",
   "TEDAŞ profili doğrulanmamış": "TEDAŞ-Profil nicht verifiziert",
   "Çizelge 2 satırı bulunamadı: {id}": "Zeile aus Tabelle 2 nicht gefunden: {id}",
@@ -61,7 +61,7 @@
   "Kavşak kuralı doğrulanmamış": "Knotenpunktregel nicht verifiziert",
   "Bilinmeyen seçim yöntemi: {m}": "Unbekanntes Auswahlverfahren: {m}",
   "{key} boş olmayan metin olmalı": "{key} muss eine nicht leere Zeichenkette sein",
-  "{key} tamsayı olmalı": "{key} muss eine ganze Zahl sein",
-  "{key} {lo}…{hi} aralığında tamsayı olmalı": "{key} muss eine ganze Zahl im Bereich {lo}…{hi} sein",
+  "{key} tam sayı olmalı": "{key} muss eine ganze Zahl sein",
+  "{key} {lo}…{hi} aralığında tam sayı olmalı": "{key} muss eine ganze Zahl im Bereich {lo}…{hi} sein",
   "{a} {b} değerinden büyük olamaz": "{a} darf nicht größer als {b} sein"
 }

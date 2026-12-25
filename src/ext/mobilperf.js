@@ -231,9 +231,9 @@ async function showBudget() {
     row(t('Platform'), dev.platform + (dev.mobile ? ' · ' + t('telefon/tablet') : '')),
     row(t('Cihaz belleği'), dev.deviceMemoryGB != null ? dev.deviceMemoryGB + ' GiB' : t('bilinmiyor (tarayıcı bildirmiyor)')),
     row(t('Bütçe'), mb(b.budgetMB) + ' · ' + sourceLabel(b.source)),
-    row(t('JS yığın sınırı (Chromium)'), b.heapCapMB != null ? t('{mb} (ana iş parçacığı payı; WASM işçisi hariç)', { mb: mb(b.heapCapMB) }) : null),
+    row(t('JS yığın sınırı (Chromium)'), b.heapCapMB != null ? t('{mb} (ana işlem payı; arka plan ayrıştırıcısı hariç)', { mb: mb(b.heapCapMB) }) : null),
     row('MOBILBELLEK', p + ' · ' + prefText),
-    row(t('Ayrıştırıcı işçisi'), (alive ? t('çalışıyor') : t('kapalı')) + ' · ' + t('ayrıştırma sonrası sonlandırma: {n}', { n: state.reclaimed })),
+    row(t('Arka plan ayrıştırıcısı'), (alive ? t('çalışıyor') : t('kapalı')) + ' · ' + t('ayrıştırma sonrası sonlandırma: {n}', { n: state.reclaimed })),
   ];
   if (D) {
     rows.push(

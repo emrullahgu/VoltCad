@@ -33,7 +33,7 @@
   "Başvuru nesnesi seçilmedi": "参照オブジェクトが選択されていません",
   "Yazıları öne al": "文字を前面に移動",
   "Taramaları arkaya gönder": "ハッチングを背面に移動",
-  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Göstergeler (G) / Hepsi (H)] <Hepsi>:": "TEXTTOFRONT — [文字 (T) / 寸法 (D) / 引出線 (L) / すべて (A)] <すべて>:",
+  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Kılavuzlar (G) / Hepsi (H)] <Hepsi>:": "TEXTTOFRONT — [文字 (T) / 寸法 (D) / 引出線 (L) / すべて (A)] <すべて>:",
   "{n} nesne öne alındı": {
     "other": "{n} 個のオブジェクトを前面に移動しました"
   },

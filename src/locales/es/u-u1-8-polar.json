@@ -46,7 +46,7 @@
   "F7 yalnız ızgarayı gösterir; imleci ızgaraya ya da polar adımlarına F9 yakalaması kenetler. Izgara aralığı 0 ise yakalama aralığı kullanılır.": "F7 solo muestra la rejilla; la resolución F9 fija el cursor a la rejilla o a los incrementos polares. Si el intervalo de rejilla es 0, se usa el intervalo de resolución.",
   "Nesne yakalama izleme ayarları": "Parámetros de rastreo de referencia a objetos",
   "Polar açı ölçümü": "Medición de ángulo polar",
-  "Kutupsal izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "Al activar el rastreo polar se desactiva el modo Orto (F8); mientras se mantiene pulsada la tecla Mayús, el modo Orto se invierte temporalmente. Los ángulos adicionales no son incrementos: solo se rastrea el propio ángulo (hasta {n}).",
+  "Polar izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "Al activar el rastreo polar se desactiva el modo Orto (F8); mientras se mantiene pulsada la tecla Mayús, el modo Orto se invierte temporalmente. Los ángulos adicionales no son incrementos: solo se rastrea el propio ángulo (hasta {n}).",
   "Izgara görüntüsü (F7) — sağ tık: ayarlar": "Visualización de la rejilla (F7) — clic derecho: parámetros",
   "Yakalama (F9): ızgara ya da PolarSnap — sağ tık: tür ve ayarlar": "Resolución (F9): rejilla o PolarSnap — clic derecho: tipo y parámetros",
   "Polar izleme (F10) — sağ tık: artım açısı ve izleme ayarları": "Rastreo polar (F10) — clic derecho: ángulo de incremento y parámetros de rastreo",

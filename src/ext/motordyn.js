@@ -406,7 +406,7 @@ export function mdReport(Dd, D) {
   Dd.kv([
     [tOut('İşletme modu'), D.mode?.name || tOut('normal')],
     [tOut('Yöntem'), tOut('J·dω/dt = Tm(s, U) − TL(ω), RK4 (dt = {dt} s); ağ her adımda yük akışıyla çözülür', { dt: rf(st.dt, 4) })],
-    [tOut('Hızlanma süresi'), tOut('{pct} % ns hızına ulaşma anı', { pct: rf(st.endFrac * 100, 0) })],
+    [tOut('Hızlanma süresi'), tOut('%{pct} ns hızına ulaşma anı', { pct: rf(st.endFrac * 100, 0) })],
   ], 8.5, 40);
   if (D.results.length) Dd.table([{ t: 'Motor', w: 30 }, { t: tOut('Yöntem'), w: 18 }, { t: 'J kg·m²', w: 10, align: 'right' }, { t: tOut('Süre s'), w: 10, align: 'right' }, { t: tOut('Uç çökme %'), w: 11, align: 'right' }, { t: 'U min %', w: 10, align: 'right' }, { t: tOut('Durum'), w: 11 }],
     D.results.map((r) => [r.name, toOut(r.methodLabel), rf(r.mdl.J, 3), rf(r.sim.tAcc, 2), rf(r.dip0, 2), rf(r.sim.Umin, 2), mdResultOut(r)]), { pt: 7.3 });

@@ -51,7 +51,7 @@
   "Hesaplanan sınıf numarası {n} aralık dışı; {lo}…{hi} aralığına kırpıldı": "Calculated class number {n} is out of range; clamped to {lo}…{hi}",
   "Profil verisi bir JSON nesnesi olmalı": "Profile data must be a JSON object",
   "Yinelenen satır kimliği: {id}": "Duplicate row id: {id}",
-  "{key} ≥ 0 tamsayı olmalı": "{key} must be an integer ≥ 0",
+  "{key} ≥ 0 tam sayı olmalı": "{key} must be an integer ≥ 0",
   "Bilinmeyen kavşak yöntemi: {m}": "Unknown junction method: {m}",
   "TEDAŞ profili doğrulanmamış": "TEDAŞ profile not verified",
   "Çizelge 2 satırı bulunamadı: {id}": "Table 2 row not found: {id}",
@@ -61,7 +61,7 @@
   "Kavşak kuralı doğrulanmamış": "Junction rule not verified",
   "Bilinmeyen seçim yöntemi: {m}": "Unknown selection method: {m}",
   "{key} boş olmayan metin olmalı": "{key} must be a non-empty string",
-  "{key} tamsayı olmalı": "{key} must be an integer",
-  "{key} {lo}…{hi} aralığında tamsayı olmalı": "{key} must be an integer in the range {lo}…{hi}",
+  "{key} tam sayı olmalı": "{key} must be an integer",
+  "{key} {lo}…{hi} aralığında tam sayı olmalı": "{key} must be an integer in the range {lo}…{hi}",
   "{a} {b} değerinden büyük olamaz": "{a} cannot be greater than {b}"
 }

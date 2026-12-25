@@ -261,7 +261,7 @@ function stop(e, status = STATUS.stopped) {
 function unresponsive(e, info) {
   const s = Math.round((info?.silentMs || 0) / 1000);
   stop(e, STATUS.unresponsive);
-  e.error = t('Yanıt vermiyor: nabız {s} sn kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)', { s });
+  e.error = t('Yanıt vermiyor: yaşam sinyali {s} s kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)', { s });
   logLine(e, 'HATA: ' + e.error);
   toast(t('{name} yanıt vermiyor, durduruldu ({s} sn)', { name: e.manifest?.name || e.id, s }), true);
   renderTab();

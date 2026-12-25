@@ -42,7 +42,7 @@
   "Başvuru nesnesi seçilmedi": "Опорный объект не выбран",
   "Yazıları öne al": "Тексты на передний план",
   "Taramaları arkaya gönder": "Штриховки на задний план",
-  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Göstergeler (G) / Hepsi (H)] <Hepsi>:": "ТЕКСТЫ НА ПЕРЕДНИЙ ПЛАН — [Текст (T) / Размеры (D) / Выноски (L) / Все (A)] <Все>:",
+  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Kılavuzlar (G) / Hepsi (H)] <Hepsi>:": "ТЕКСТЫ НА ПЕРЕДНИЙ ПЛАН — [Текст (T) / Размеры (D) / Выноски (L) / Все (A)] <Все>:",
   "{n} nesne öne alındı": {
     "one": "{n} объект перемещён на передний план",
     "few": "{n} объекта перемещены на передний план",

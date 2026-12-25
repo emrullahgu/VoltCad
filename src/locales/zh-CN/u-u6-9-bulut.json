@@ -51,7 +51,7 @@
   "Bulut depo adresi: {url}": "云存储地址：{url}",
   "Bulut depo ayarları": "云存储设置",
   "Bulut depo hatası: {message}": "云存储错误：{message}",
-  "Bulut depo için hesabınızla giriş yapın. (Geliştirme: BULUTBELIRTEC komutuyla belirteç girilebilir.)": "请使用您的帐户登录以使用云存储。（开发：可使用 CLOUDTOKEN 命令输入令牌。）",
+  "Bulut depo için hesabınızla giriş yapın.": "请使用您的帐户登录以使用云存储。",
   "Bulut depo…": "云存储…",
   "Bulut kasası kilitlendi; anahtarlar bellekten silindi.": "云保险库已锁定；密钥已从内存中删除。",
   "Bulut kasası kilitli.": "云保险库已锁定。",

@@ -121,7 +121,7 @@ function cableResultView(h, s) {
   const tr = (a, b) => h('tr', {}, h('td', {}, a), h('td', { style: 'text-align:right' }, b));
   const tt = h('table', { class: 'count-table', style: 'font-size:11px', 'data-og': 'res' }, h('tbody', {},
     tr(t('Sürekli akım I (IEC 60287)'), h('b', {}, `${fmt(r.I, 0)} A`)),
-    tr(t('R′ (d.a., {v} °C)', { v: r.thetaMax }), `${fmt(r.Rdc * 1e6, 2)} µΩ/m`), tr('ys / yp', `${fmt(r.ys, 4)} / ${fmt(r.yp, 4)}`), tr(t('R (a.a.)'), `${fmt(r.R * 1e6, 2)} µΩ/m`),
+    tr(t('R′ (DC, {v} °C)', { v: r.thetaMax }), `${fmt(r.Rdc * 1e6, 2)} µΩ/m`), tr('ys / yp', `${fmt(r.ys, 4)} / ${fmt(r.yp, 4)}`), tr(t('R (AC)'), `${fmt(r.R * 1e6, 2)} µΩ/m`),
     tr(t('Wd (dielektrik)'), `${fmt(r.WdCalc, 3)} W/m${r.wdIncluded ? '' : t(' (ihmal — U0 eşiği altında)')}`),
     tr(t('Wc (iletken)'), `${fmt(r.Wc, 2)} W/m`), tr('λ1 = λ1′ + λ1″', `${fmt(r.lambda1, 4)} (${fmt(r.lambda1p, 4)} + ${fmt(r.lambda1pp, 4)})`), tr(t('λ2 (zırh)'), fmt(r.lambda2, 4)),
     tr('T1 / T2 / T3', `${fmt(r.T1, 3)} / ${fmt(r.T2, 3)} / ${fmt(r.T3, 3)} K·m/W`), tr(`T4 (${t4MethodText(r, t)})`, `${fmt(r.T4, 3)} K·m/W${r.T4parts?.T4a != null ? ` = ${fmt(r.T4parts.T4a, 3)} + ${fmt(r.T4parts.T4b, 3)} + ${fmt(r.T4parts.T4c, 3)}` : ''}`),
@@ -226,7 +226,7 @@ function txEditor(h, st, rebuild) {
       tr(t('Ortalama göreli yaşlanma V (ref. {paper} °C)', { paper: refTemp(r.paper) }), fmt(r.Vavg, 3), r.Vavg > 1 ? 'bad' : 'ok'),
       tr(t('Günlük ömür kaybı'), t('{v} h (anma: 24 h)', { v: fmt(r.Lh, 2) })),
       ...r.checks.map((c) => tr(t('Sınır: {label}', { label: c.label }), c.limit == null ? t('sınır yok') : `${fmt(c.value, 2)} / ${fmt(c.limit, 2)} ${c.ok ? '✓' : '✗'}`, c.ok === false ? 'bad' : '')),
-      tr(t('Çözüm'), t('Dt = {Dt} min, {days} gün tekrar{v}', { Dt: fmt(r.Dt, 2), days: r.days, v: r.converged ? '' : t(' (yakınsamadı)') })))),
+      tr(t('Çözüm'), t('Dt = {Dt} dk, {days} gün tekrar{v}', { Dt: fmt(r.Dt, 2), days: r.days, v: r.converged ? '' : t(' (yakınsamadı)') })))),
     ...r.warnings.map((w) => h('div', { class: 'note' }, t('Uyarı: {v}', { v: w }))));
   };
   const g = h('div', { class: 'prop-grid' });
@@ -313,7 +313,7 @@ function calcView() {
     ...rows, tx ? h('div', {}, tx) : '');
   return box;
 }
-registerCalc({ key: 'thermeq', label: t('OG kablo ampasitesi (IEC 60287) ve trafo ısıl yaşlanma (IEC 60076-7)'), render: calcView });
+registerCalc({ key: 'thermeq', label: t('OG kablo akım taşıma kapasitesi (IEC 60287) ve trafo ısıl yaşlanma (IEC 60076-7)'), render: calcView });
 
 // ---------------------------------------------------------------- elektrik hesap raporu
 registerReportSection((D, ctx = {}) => {

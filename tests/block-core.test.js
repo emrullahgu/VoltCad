@@ -216,7 +216,7 @@ test('Blok adı büyük/küçük harf duyarsız: KAPI = kapi; Türkçe ı ayrı'
   const p = planBlock(d, { name: 'kapi', base: [0, 0], ids, redefine: true });
   assert.deepEqual([p.name, p.def.name, p.insert.name, p.before], ['KAPI', 'KAPI', 'KAPI', d.blocks.get('KAPI')]);
   d.blocks.set('XR', { name: 'XR', entities: [], _xref: { path: 'a.dwg' } });
-  assert.match(planBlock(d, { name: 'xr', base: [0, 0], ids, redefine: true }).error, /dış başvuru/);
+  assert.match(planBlock(d, { name: 'xr', base: [0, 0], ids, redefine: true }).error, /dış referans/);
 });
 
 test('ATTSYNC: kaldırılan etiketin değeri yeniden adlandırılana geçmez', () => {

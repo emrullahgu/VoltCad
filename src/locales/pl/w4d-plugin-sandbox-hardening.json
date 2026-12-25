@@ -16,7 +16,7 @@
   "Kullanıcı onaylamadı: {permission}": "Użytkownik nie wyraził zgody: {permission}",
   "yanıt vermiyor": "nie odpowiada",
   "Ağ isteği engellendi: {method} {url} ({reason})": "Zablokowano żądanie sieciowe: {method} {url} ({reason})",
-  "Yanıt vermiyor: nabız {s} sn kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "Nie odpowiada: brak sygnału kontrolnego przez {s} s, wtyczka została zatrzymana (możliwa nieskończona pętla lub zawieszenie)",
+  "Yanıt vermiyor: yaşam sinyali {s} s kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "Nie odpowiada: brak sygnału kontrolnego przez {s} s, wtyczka została zatrzymana (możliwa nieskończona pętla lub zawieszenie)",
   "{name} yanıt vermiyor, durduruldu ({s} sn)": "{name} nie odpowiada – zatrzymano ({s} s)",
   "Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)": "Dostęp do sieci dla tej wtyczki jest wyłączony (Menedżer wtyczek → Sieć)",
   "Amaç: {purpose}": "Cel: {purpose}",

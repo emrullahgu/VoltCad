@@ -53,7 +53,7 @@
   "B-rep modülünün imzası doğrulanamadı; dosya kullanılmadı.": "تعذّر التحقق من توقيع وحدة B-rep؛ لم يُستخدم الملف.",
   "Bu ortam B-rep modülünün gerektirdiği WebAssembly özelliklerini desteklemiyor ({missing}). Katı işlemleri ağ (mesh) çekirdeğiyle sürüyor.": "لا تدعم هذه البيئة ميزات WebAssembly التي تتطلبها وحدة B-rep ({missing}). تستمر العمليات الصلبة باستخدام نواة الشبكة المضلّعة (mesh).",
   "B-rep modülü başlatılamadı ({detail}). Katı işlemleri ağ (mesh) çekirdeğiyle sürüyor.": "تعذّر بدء تشغيل وحدة B-rep ({detail}). تستمر العمليات الصلبة باستخدام نواة الشبكة المضلّعة (mesh).",
-  "B-rep işçisi durdu; işlemler ana iş parçacığında sürüyor.": "توقف عامل B-rep؛ تستمر العمليات على المسار الرئيسي.",
+  "B-rep arka plan işlemi durdu; işlemler ana işlemde sürüyor.": "توقف عامل B-rep؛ تستمر العمليات على المسار الرئيسي.",
   "B-rep işlemi durduruldu.": "تم إيقاف عملية B-rep.",
   "B-rep işlemi zaman aşımına uğradı ({ms} ms).": "انتهت مهلة عملية B-rep ({ms} ms).",
   "Bilinmeyen B-rep işlemi: {method}": "عملية B-rep غير معروفة: {method}",

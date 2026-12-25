@@ -29,7 +29,7 @@ const MESSAGES = {
   SIGNATURE: N_('B-rep modülünün imzası doğrulanamadı; dosya kullanılmadı.'),
   UNSUPPORTED: N_('Bu ortam B-rep modülünün gerektirdiği WebAssembly özelliklerini desteklemiyor ({missing}). Katı işlemleri ağ (mesh) çekirdeğiyle sürüyor.'),
   LOAD_FAILED: N_('B-rep modülü başlatılamadı ({detail}). Katı işlemleri ağ (mesh) çekirdeğiyle sürüyor.'),
-  WORKER_CRASH: N_('B-rep işçisi durdu; işlemler ana iş parçacığında sürüyor.'),
+  WORKER_CRASH: N_('B-rep arka plan işlemi durdu; işlemler ana işlemde sürüyor.'),
   TERMINATED: N_('B-rep işlemi durduruldu.'),
   STALE_HANDLE: N_('B-rep çekirdeği yeniden başlatıldı; önceki şekil kimlikleri geçersiz. İşlem kayıtlı B-rep/STEP verisinden yeniden kurulmalı.'),
   TIMEOUT: N_('B-rep işlemi zaman aşımına uğradı ({ms} ms).'),

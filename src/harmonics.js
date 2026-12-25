@@ -828,7 +828,7 @@ export function harmonicsReport(D, st, ctx = {}) {
   } else D.para(tOut('IEEE 519 akım sınırları uygulanmadı (gerilim 120 V – 69 kV aralığı dışında).'), 8.5, { color: RC.warn });
   if (ie.vlim) {
     line(`THDv = √ΣVh²/U1 = ${f(r.THDv, 2)} % ${ie.thdvOk ? '≤' : '>'} ${f(ie.vlim.thd, 1)} % (${tOut('IEEE 519 Tablo 1')}, ${ie.vlim.label}) — ${ie.thdvOk ? tOut('UYGUN') : tOut('UYGUN DEĞİL')}`, ie.thdvOk);
-    line(ie.indVok ? tOut('Bireysel gerilim harmonikleri (≤ {lim} %): UYGUN', { lim: f(ie.vlim.ind, 1) }) : tOut('Bireysel gerilim harmonikleri (≤ {lim} %): {list}. harmonik(ler) — UYGUN DEĞİL', { lim: f(ie.vlim.ind, 1), list: ie.badV.join(', ') }), ie.indVok);
+    line(ie.indVok ? tOut('Bireysel gerilim harmonikleri (≤ %{lim}): UYGUN', { lim: f(ie.vlim.ind, 1) }) : tOut('Bireysel gerilim harmonikleri (≤ %{lim}): {list}. harmonik(ler) — UYGUN DEĞİL', { lim: f(ie.vlim.ind, 1), list: ie.badV.join(', ') }), ie.indVok);
   }
   if (r.Un <= 1000) D.para(tOut('Bilgi: EN 50160 AG şebeke gerilim karakteristiği THDv ≤ %8 (bir haftanın 10 dakikalık ortalamalarının %95\'i) — ölçümle değerlendirilir; hesaplanan THDv = %{thdv}.', { thdv: f(r.THDv, 2) }), 8, { color: RC.note });
   D.para('Vh = Ih·|Z(h)|, Z(h) = Zs·Zb/(Zs + Zb), Zs = R1 + j·h·X1, Zb = j·(h·XL − Xc/h); Vh % = Vh / (Un/√3).', 8, { color: RC.note });

@@ -53,7 +53,7 @@
   "B-rep modülünün imzası doğrulanamadı; dosya kullanılmadı.": "B-rep モジュールの署名を検証できませんでした。ファイルは使用されませんでした。",
   "Bu ortam B-rep modülünün gerektirdiği WebAssembly özelliklerini desteklemiyor ({missing}). Katı işlemleri ağ (mesh) çekirdeğiyle sürüyor.": "この環境は B-rep モジュールに必要な WebAssembly 機能をサポートしていません（{missing}）。ソリッド操作はメッシュ カーネルで続行されます。",
   "B-rep modülü başlatılamadı ({detail}). Katı işlemleri ağ (mesh) çekirdeğiyle sürüyor.": "B-rep モジュールを起動できませんでした（{detail}）。ソリッド操作はメッシュ カーネルで続行されます。",
-  "B-rep işçisi durdu; işlemler ana iş parçacığında sürüyor.": "B-rep ワーカーが停止しました。操作はメイン スレッドで続行されます。",
+  "B-rep arka plan işlemi durdu; işlemler ana işlemde sürüyor.": "B-rep ワーカーが停止しました。操作はメイン スレッドで続行されます。",
   "B-rep işlemi durduruldu.": "B-rep 操作を停止しました。",
   "B-rep işlemi zaman aşımına uğradı ({ms} ms).": "B-rep 操作がタイムアウトしました（{ms} ms）。",
   "Bilinmeyen B-rep işlemi: {method}": "不明な B-rep 操作: {method}",

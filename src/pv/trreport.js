@@ -82,7 +82,7 @@ export function trReportModel(input = {}) {
     [tOut('DC en yüksek gerilim'), `${f(v.Vdc_max_V, 0)} V`], ['MPPT', tOut('{nMppt} adet, {Vmppt_min_V} – {Vmppt_max_V} V', { nMppt: v.nMppt, Vmppt_min_V: f(v.Vmppt_min_V, 0), Vmppt_max_V: f(v.Vmppt_max_V, 0) })],
     [tOut('MPPT akım sınırları'), tOut('{v} A işletme · {v2} A kısa devre', { v: v.Imax_mppt_A != null ? [].concat(v.Imax_mppt_A).join('/') : '—', v2: v.Isc_max_mppt_A != null ? [].concat(v.Isc_max_mppt_A).join('/') : '—' })],
     ['AC', `${v.phases === 1 ? tOut('1 faz') : tOut('3 faz')}${v.Vac_V ? ` ${f(v.Vac_V, 0)} V` : ''}${ac.Iac != null ? `, Ib ${f(ac.Iac, 1)} A` : ''}`],
-    [tOut('Verim'), v.eta_euro_pct || v.eta_max_pct ? tOut('Avrupa {eta_euro_pct} % / en yüksek {eta_max_pct} %', { eta_euro_pct: f(v.eta_euro_pct, 1), eta_max_pct: f(v.eta_max_pct, 1) }) : '—'],
+    [tOut('Verim'), v.eta_euro_pct || v.eta_max_pct ? tOut('Avrupa %{eta_euro_pct} / en yüksek %{eta_max_pct}', { eta_euro_pct: f(v.eta_euro_pct, 1), eta_max_pct: f(v.eta_max_pct, 1) }) : '—'],
   ]));
   sec('string', tOut('4. String hesabı'),
     para(tOut('Voc(T) = Voc,STC·[1 + βVoc/100·(T − 25)]; Voc,maks = Ns·Voc(T_hücre,min) ≤ min(U_DC,maks evirici, U_sistem modül); Ns·Vmp(T_hücre,maks) ≥ U_MPPT,min; ISC MAX = K_I·ISC STC (K_I ≥ 1,25); Np·ISC MAX ≤ I_SC,maks,MPPT (IEC 62548-1:2023 — madde numaraları doğrulanmalı).'), { pt: 8.5 }),

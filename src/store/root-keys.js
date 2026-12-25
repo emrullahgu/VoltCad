@@ -62,7 +62,7 @@ export function lifetimeWarning(kind, expires, { now = Date.now(), policy = ROOT
   const max = policy.maxLifetimeDays[kind];
   const exp = parseRfc3339(expires);
   if (!max || exp === null || exp - now <= max * DAY_MS) return null;
-  return { code: 'W_LIFETIME', message: kind === 'catalog' ? t('Katalogun süresi {days} günden uzun', { days: max }) : t('Timestamp süresi {days} günden uzun', { days: max }) };
+  return { code: 'W_LIFETIME', message: kind === 'catalog' ? t('Katalogun süresi {days} günden uzun', { days: max }) : t('Zaman damgası süresi {days} günden uzun', { days: max }) };
 }
 
 /** Sabitlenmiş köklerden en yüksek sürümlü olanı (yoksa null) */
@@ -100,10 +100,10 @@ export async function selectTrustAnchor({ pinned = pinnedRoot(), imported = null
   const anchorDigest = rootDigest(anchor);
   if (stored?.root) {
     const s = await check(stored.root, t('Saklanan kök'), []);
-    if (!s) warnings.push({ code: 'W_STORED_INVALID', message: t('Saklanan kök geçersiz; çapa kullanıldı') });
-    else if (stored.anchorDigest !== anchorDigest) warnings.push({ code: 'W_STORED_OTHER_ANCHOR', message: t('Saklanan kök başka bir çapadan türemiş; çapa kullanıldı') });
+    if (!s) warnings.push({ code: 'W_STORED_INVALID', message: t('Saklanan kök geçersiz; güven çapası kullanıldı') });
+    else if (stored.anchorDigest !== anchorDigest) warnings.push({ code: 'W_STORED_OTHER_ANCHOR', message: t('Saklanan kök başka bir güven çapasından türemiş; güven çapası kullanıldı') });
     else if (s.version > anchor.version) return { ok: true, root: s, source: 'stored', anchorDigest, errors: [], warnings };
-    else if (s.version === anchor.version && rootDigest(s) !== anchorDigest) warnings.push({ code: 'W_STORED_FORK', message: t('Saklanan kök, aynı sürümdeki çapadan farklı; çapa kullanıldı') });
+    else if (s.version === anchor.version && rootDigest(s) !== anchorDigest) warnings.push({ code: 'W_STORED_FORK', message: t('Saklanan kök, aynı sürümdeki güven çapasından farklı; güven çapası kullanıldı') });
   }
   return { ok: true, root: anchor, source, anchorDigest, errors: [], warnings };
 }

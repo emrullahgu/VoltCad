@@ -20,7 +20,7 @@ export const MATCH_PROPS = [
   { key: 'lineweight', label: t('Çizgi kalınlığı (lineweight)'), short: t('Çizgi kalınlığı'), group: 'basic' },
   { key: 'transparency', label: t('Saydamlık'), short: t('Saydamlık'), group: 'basic' },
   { key: 'thickness', label: t('Kalınlık (thickness — 3B yükseklik)'), short: t('Kalınlık'), group: 'basic' },
-  { key: 'plotstyle', label: t('Çizdirme stili'), short: t('Çizdirme stili'), group: 'basic' },
+  { key: 'plotstyle', label: t('Çizim stili'), short: t('Çizim stili'), group: 'basic' },
   { key: 'dim', label: t('Ölçü: ölçü stili ve ölçü özellikleri'), short: t('Ölçü'), group: 'special' },
   { key: 'text', label: t('Yazı: yükseklik ve yazı stili'), short: t('Yazı'), group: 'special' },
   { key: 'hatch', label: t('Tarama: desen, ölçek, açı'), short: t('Tarama'), group: 'special' },

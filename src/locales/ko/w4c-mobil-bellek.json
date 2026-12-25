@@ -26,7 +26,7 @@
   "Cihaz belleği": "장치 메모리",
   "bilinmiyor (tarayıcı bildirmiyor)": "알 수 없음(브라우저에서 보고하지 않음)",
   "Bütçe": "예산",
-  "Ayrıştırıcı işçisi": "파서 워커",
+  "Arka plan ayrıştırıcısı": "파서 워커",
   "ayrıştırma sonrası sonlandırma: {n}": "구문 분석 후 종료: {n}",
   "Son dosya": "마지막 파일",
   "tahmin": "추정",
@@ -43,6 +43,6 @@
   "Ölçüm satırı panoya kopyalandı": "측정 행이 클립보드에 복사되었습니다",
   "Pano kullanılamadı; metni seçip kopyalayın": "클립보드를 사용할 수 없습니다. 텍스트를 선택하여 복사하십시오",
   "Ölçüm satırını kopyala": "측정 행 복사",
-  "{mb} (ana iş parçacığı payı; WASM işçisi hariç)": "{mb}(메인 스레드 몫, WASM 워커 제외)",
+  "{mb} (ana işlem payı; arka plan ayrıştırıcısı hariç)": "{mb}(메인 스레드 몫, WASM 워커 제외)",
   "Ayrıştırma süresi": "구문 분석 시간"
 }

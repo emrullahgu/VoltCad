@@ -169,7 +169,7 @@ export function splineditTool(ed) {
       },
     });
   }
-  const addVertex = () => ask(t('Spline üzerinde bir nokta belirtin'), { onEnter: vertex, onPoint: (p) => { if (alive()) change(t('SPLINEDIT Denetim noktası ekle'), (e) => addCv(e, p[0], p[1]), () => { if (alive()) addVertex(); }); } });
+  const addVertex = () => ask(t('Spline üzerinde bir nokta belirtin'), { onEnter: vertex, onPoint: (p) => { if (alive()) change(t('SPLINEDIT Kontrol noktası ekle'), (e) => addCv(e, p[0], p[1]), () => { if (alive()) addVertex(); }); } });
   function elevate() {
     const d = E().controlPoints?.length ? E().degree || 3 : 3;
     ask(t('Yeni mertebeyi girin (derece + 1)'), { inputKind: 'int', default: d + 1, onValue: (v) => {

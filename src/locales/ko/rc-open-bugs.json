@@ -1,5 +1,5 @@
 {
-  "{n} döngüsel blok başvurusu: {list} — kendine dönen ekleme atlandı, döngüdeki bloklar birer kez çizildi": {
+  "{n} döngüsel blok referansı: {list} — kendine dönen ekleme atlandı, döngüdeki bloklar birer kez çizildi": {
     "one": "순환 블록 참조 {n}개: {list} — 자기 자신을 참조하는 삽입은 건너뛰었으며, 순환에 포함된 블록은 한 번씩만 그려졌습니다",
     "other": "순환 블록 참조 {n}개: {list} — 자기 자신을 참조하는 삽입은 건너뛰었으며, 순환에 포함된 블록은 한 번씩만 그려졌습니다"
   }

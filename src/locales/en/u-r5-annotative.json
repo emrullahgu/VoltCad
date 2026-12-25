@@ -1,7 +1,7 @@
 {
   "Seçili ek açıklamalı nesnenin öteki ölçek temsilleri soluk gösterilir (1) / gösterilmez (0)": "Other scale representations of the selected annotative object are shown dimmed (1) / not shown (0)",
   "EKAÇIKLAMALI — seçili yazı / ölçü / MLEADER / blok / tarama [Evet/Hayır] <Evet>:": "ANNOTATIVE — selected text / dimension / MLEADER / block / hatch [Yes/No] <Yes>:",
-  "Seçimde ek açıklamalı yapılabilecek nesne yok (yazı, VoltCAD ölçüsü, yerel MLEADER, desenli tarama, açıklayıcı ya da öznitelikli blok)": "Nothing in the selection can be made annotative (text, VoltCAD dimension, native MLEADER, pattern hatch, annotative block or block with attributes)",
+  "Seçimde ek açıklamalı yapılabilecek nesne yok (yazı, VoltCAD ölçüsü, yerel MLEADER, desenli tarama, ek açıklamalı ya da öznitelikli blok)": "Nothing in the selection can be made annotative (text, VoltCAD dimension, native MLEADER, pattern hatch, annotative block or block with attributes)",
   "Ek açıklama konumlarını sıfırla": "Reset annotation positions",
   "{n} nesnenin bütün ölçek temsilleri geçerli konuma getirildi": "All scale representations of {n} objects moved to the current position",
   "Seçimde ölçek başına ayrı konumu olan nesne yok": "No object in the selection has separate positions per scale",

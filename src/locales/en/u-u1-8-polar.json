@@ -46,7 +46,7 @@
   "F7 yalnız ızgarayı gösterir; imleci ızgaraya ya da polar adımlarına F9 yakalaması kenetler. Izgara aralığı 0 ise yakalama aralığı kullanılır.": "F7 only displays the grid; F9 snap locks the cursor to the grid or to polar increments. If the grid spacing is 0, the snap spacing is used.",
   "Nesne yakalama izleme ayarları": "Object snap tracking settings",
   "Polar açı ölçümü": "Polar angle measurement",
-  "Kutupsal izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "Turning polar tracking on turns ortho mode (F8) off; while Shift is held, ortho mode is temporarily reversed. Additional angles are not increments: only the angle itself is tracked (up to {n}).",
+  "Polar izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "Turning polar tracking on turns ortho mode (F8) off; while Shift is held, ortho mode is temporarily reversed. Additional angles are not increments: only the angle itself is tracked (up to {n}).",
   "Izgara görüntüsü (F7) — sağ tık: ayarlar": "Grid display (F7) — right-click: settings",
   "Yakalama (F9): ızgara ya da PolarSnap — sağ tık: tür ve ayarlar": "Snap (F9): grid or PolarSnap — right-click: type and settings",
   "Polar izleme (F10) — sağ tık: artım açısı ve izleme ayarları": "Polar tracking (F10) — right-click: increment angle and tracking settings",

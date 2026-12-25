@@ -1,5 +1,5 @@
 {
-  "Dosya başvurusu (DXF ve DWG'ye yazılır)": "File reference (written to DXF and DWG)",
+  "Dosya referansı (DXF ve DWG'ye yazılır)": "File reference (written to DXF and DWG)",
   "Çizime göm (yalnız .vcad saklar)": "Embed in drawing (kept only in .vcad)",
   "Resim .vcad dosyasının içinde saklanır; DXF ve DWG kaydında yer almaz.": "The image is stored inside the .vcad file; it is not included when saving to DXF or DWG.",
   "PDF altlığı çerçevesi: 0 yok, 1 ekranda ve çıktıda, 2 yalnız ekranda": "PDF underlay frame: 0 off, 1 displayed and plotted, 2 displayed only",
@@ -72,7 +72,10 @@
   "Resim dosyası yüklenmemiş; Dış referanslar paletinden (XREF) gösterin": "The image file is not loaded; locate it in the External References palette (XREF)",
   "Çizgi bulunamadı; eşiği değiştirip yeniden deneyin": "No lines found; change the threshold and try again",
   "Çok fazla çizgi çıktı ({n}); resmi kırpın ya da en kısa çizgi değerini büyütün": "Too many lines were produced ({n}); clip the image or increase the shortest line value",
-  "{n} çizgi çıkarıldı (eşik {th})": { "one": "{n} line traced (threshold {th})", "other": "{n} lines traced (threshold {th})" },
+  "{n} çizgi çıkarıldı (eşik {th})": {
+    "one": "{n} line traced (threshold {th})",
+    "other": "{n} lines traced (threshold {th})"
+  },
   "PDF altlığındaki çizgilere nesne yakalama: 0 kapalı, 1 açık": "Object snap to geometry in PDF underlays: 0 off, 1 on",
   "PDFOSNAP 0 ya da 1 olmalı": "PDFOSNAP must be 0 or 1",
   "Bu aralıkta sayfa yok: {pages}": "No pages in this range: {pages}"

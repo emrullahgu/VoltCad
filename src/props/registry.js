@@ -70,7 +70,7 @@ const GENERAL = [
   { key: 'layer', cat: 'general', label: t('Katman'), kind: 'layer', get: (e) => e.layer || '0', set: (e, v) => { e.layer = v; }, valid: (v, e, c) => !!v && (!c.doc || c.doc.layers.has(v)) },
   { key: 'ltype', cat: 'general', label: t('Çizgi tipi'), kind: 'ltype', get: (e) => (e.lineType || 'BYLAYER').toUpperCase(), set: (e, v) => { e.lineType = v; } },
   { key: 'ltscale', cat: 'general', label: t('Çizgi tipi ölçeği'), kind: 'num', get: (e) => e.lineTypeScale || 1, set: (e, v) => { e.lineTypeScale = v; }, valid: pos },
-  { key: 'plotstyle', cat: 'general', label: t('Çizdirme stili'), kind: 'text', get: (e) => e.plotStyleName || 'ByColor', q: false },
+  { key: 'plotstyle', cat: 'general', label: t('Çizim stili'), kind: 'text', get: (e) => e.plotStyleName || 'ByColor', q: false },
   { key: 'lweight', cat: 'general', label: t('Çizgi kalınlığı'), kind: 'lw', get: lwIndex, set: (e, v) => { e.lineweight = v; }, opts: LW_OPTIONS },
   { key: 'transp', cat: 'general', label: t('Saydamlık'), kind: 'transp', get: transValue, set: setTrans, valid: transOk },
 ];

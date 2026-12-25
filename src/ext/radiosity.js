@@ -406,7 +406,7 @@ registerAction('radiosity', (ed, app) => {
           m.set(String(room.id), sol);
         }
         bar.value = '1';
-        status.textContent = tn('{n} oda çözüldü ({mode}). Sonuçlar projeye (.vcad) kaydedilir; YUZEYHESAP\'ta “Dolaylı bileşen” ile hesap yüzeylerine eklenir.', list.length, { mode: getSolver().mode === 'worker' ? t('arka plan işçisi') : t('ana iş parçacığı') });
+        status.textContent = tn('{n} oda çözüldü ({mode}). Sonuçlar projeye (.vcad) kaydedilir; YUZEYHESAP\'ta “Dolaylı bileşen” ile hesap yüzeylerine eklenir.', list.length, { mode: getSolver().mode === 'worker' ? t('arka plan işlemi') : t('ana işlem') });
         doc.dirty = true;
         save();
       } catch (err) {

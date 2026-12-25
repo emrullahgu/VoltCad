@@ -51,7 +51,7 @@
   "Hesaplanan sınıf numarası {n} aralık dışı; {lo}…{hi} aralığına kırpıldı": "Рассчитанный номер класса {n} вне диапазона; ограничен диапазоном {lo}…{hi}",
   "Profil verisi bir JSON nesnesi olmalı": "Данные профиля должны быть объектом JSON",
   "Yinelenen satır kimliği: {id}": "Повторяющийся идентификатор строки: {id}",
-  "{key} ≥ 0 tamsayı olmalı": "{key} должно быть целым числом ≥ 0",
+  "{key} ≥ 0 tam sayı olmalı": "{key} должно быть целым числом ≥ 0",
   "Bilinmeyen kavşak yöntemi: {m}": "Неизвестный метод для пересечений: {m}",
   "TEDAŞ profili doğrulanmamış": "Профиль TEDAŞ не проверен",
   "Çizelge 2 satırı bulunamadı: {id}": "Строка таблицы 2 не найдена: {id}",
@@ -61,7 +61,7 @@
   "Kavşak kuralı doğrulanmamış": "Правило для пересечений не проверено",
   "Bilinmeyen seçim yöntemi: {m}": "Неизвестный метод выбора: {m}",
   "{key} boş olmayan metin olmalı": "{key} должно быть непустой строкой",
-  "{key} tamsayı olmalı": "{key} должно быть целым числом",
-  "{key} {lo}…{hi} aralığında tamsayı olmalı": "{key} должно быть целым числом в диапазоне {lo}…{hi}",
+  "{key} tam sayı olmalı": "{key} должно быть целым числом",
+  "{key} {lo}…{hi} aralığında tam sayı olmalı": "{key} должно быть целым числом в диапазоне {lo}…{hi}",
   "{a} {b} değerinden büyük olamaz": "{a} не может быть больше {b}"
 }

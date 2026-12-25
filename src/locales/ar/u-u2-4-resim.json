@@ -42,7 +42,7 @@
     "other": "قُصّت {n} صورة"
   },
   "IMAGECLIP — kırpılacak resmin çerçevesine tıklayın:": "IMAGECLIP — انقر إطار الصورة المراد قصّها:",
-  "Dosya başvurulu resim bulunamadı (gömülü altlık kırpılmaz)": "لم يُعثر على صورة مرجعها ملف (لا يمكن قص الطبقات المرجعية السفلية المضمّنة)",
+  "Dosya referanslı resim bulunamadı (gömülü altlık kırpılmaz)": "لم يُعثر على صورة مرجعها ملف (لا يمكن قص الطبقات المرجعية السفلية المضمّنة)",
   "IMAGECLIP — karşı köşe:": "IMAGECLIP — الزاوية المقابلة:",
   "IMAGECLIP — sonraki nokta ({n} nokta; Enter: bitir, U: geri):": {
     "zero": "IMAGECLIP — النقطة التالية ({n} نقطة؛ Enter: إنهاء، U: تراجع):",
@@ -54,7 +54,7 @@
   },
   "IMAGECLIP — ilk köşe:": "IMAGECLIP — الزاوية الأولى:",
   "IMAGECLIP — ilk nokta:": "IMAGECLIP — النقطة الأولى:",
-  "Önce dosya başvurulu bir resim seçin (IMAGEADJUST)": "حدِّد أولًا صورة مرجعها ملف (IMAGEADJUST)",
+  "Önce dosya referanslı bir resim seçin (IMAGEADJUST)": "حدِّد أولًا صورة مرجعها ملف (IMAGEADJUST)",
   "Resim ayarı — {n} resim": {
     "zero": "ضبط الصورة — {n} صورة",
     "one": "ضبط الصورة — صورة واحدة ({n})",
@@ -66,7 +66,7 @@
   "Parlaklık (0–100, varsayılan 50)": "السطوع (0–100، الافتراضي 50)",
   "Karşıtlık (0–100, varsayılan 50)": "التباين (0–100، الافتراضي 50)",
   "Soldurma (0–100, varsayılan 0)": "البهتان (0–100، الافتراضي 0)",
-  "Çizimde dosya başvurulu resim yok": "لا توجد في الرسم صور مرجعها ملف",
+  "Çizimde dosya referanslı resim yok": "لا توجد في الرسم صور مرجعها ملف",
   "Resim ekle — dosya başvurusu (DXF/DWG'ye yazılır)…": "إرفاق صورة — مرجع إلى ملف (يُكتب في DXF/DWG)…",
   "Resmi kırp — IMAGECLIP": "قص الصورة — IMAGECLIP",
   "Resim ayarı — parlaklık, karşıtlık, soldurma": "ضبط الصورة — السطوع والتباين والبهتان",

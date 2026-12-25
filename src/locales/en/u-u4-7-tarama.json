@@ -37,7 +37,7 @@
   "Başvuru nesnesi seçilmedi": "No reference object selected",
   "Yazıları öne al": "Bring text to front",
   "Taramaları arkaya gönder": "Send hatches to back",
-  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Göstergeler (G) / Hepsi (H)] <Hepsi>:": "TEXTTOFRONT — [Text (T) / Dimensions (D) / Leaders (L) / All (A)] <All>:",
+  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Kılavuzlar (G) / Hepsi (H)] <Hepsi>:": "TEXTTOFRONT — [Text (T) / Dimensions (D) / Leaders (L) / All (A)] <All>:",
   "{n} nesne öne alındı": {
     "one": "{n} object brought to front",
     "other": "{n} objects brought to front"

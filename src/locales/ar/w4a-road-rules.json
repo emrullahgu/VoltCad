@@ -51,7 +51,7 @@
   "Hesaplanan sınıf numarası {n} aralık dışı; {lo}…{hi} aralığına kırpıldı": "رقم الفئة المحسوب {n} خارج النطاق؛ تم حصره ضمن {lo}…{hi}",
   "Profil verisi bir JSON nesnesi olmalı": "يجب أن تكون بيانات الملف التعريفي كائن JSON",
   "Yinelenen satır kimliği: {id}": "معرّف صف مكرر: {id}",
-  "{key} ≥ 0 tamsayı olmalı": "يجب أن تكون {key} عددًا صحيحًا ≥ 0",
+  "{key} ≥ 0 tam sayı olmalı": "يجب أن تكون {key} عددًا صحيحًا ≥ 0",
   "Bilinmeyen kavşak yöntemi: {m}": "طريقة تقاطع غير معروفة: {m}",
   "TEDAŞ profili doğrulanmamış": "الملف التعريفي TEDAŞ غير متحقَّق منه",
   "Çizelge 2 satırı bulunamadı: {id}": "لم يُعثر على صف الجدول 2: {id}",
@@ -61,7 +61,7 @@
   "Kavşak kuralı doğrulanmamış": "قاعدة التقاطع غير متحقَّق منها",
   "Bilinmeyen seçim yöntemi: {m}": "طريقة اختيار غير معروفة: {m}",
   "{key} boş olmayan metin olmalı": "يجب أن تكون {key} نصًا غير فارغ",
-  "{key} tamsayı olmalı": "يجب أن تكون {key} عددًا صحيحًا",
-  "{key} {lo}…{hi} aralığında tamsayı olmalı": "يجب أن تكون {key} عددًا صحيحًا ضمن النطاق {lo}…{hi}",
+  "{key} tam sayı olmalı": "يجب أن تكون {key} عددًا صحيحًا",
+  "{key} {lo}…{hi} aralığında tam sayı olmalı": "يجب أن تكون {key} عددًا صحيحًا ضمن النطاق {lo}…{hi}",
   "{a} {b} değerinden büyük olamaz": "لا يمكن أن تكون {a} أكبر من {b}"
 }

@@ -39,7 +39,7 @@
   "Başvuru nesnesi seçilmedi": "Nenhum objeto de referência selecionado",
   "Yazıları öne al": "Trazer textos para a frente",
   "Taramaları arkaya gönder": "Enviar hachuras para trás",
-  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Göstergeler (G) / Hepsi (H)] <Hepsi>:": "TRAZER TEXTOS PARA A FRENTE — [Texto (T) / Cotas (D) / Linhas de chamada (L) / Todos (A)] <Todos>:",
+  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Kılavuzlar (G) / Hepsi (H)] <Hepsi>:": "TRAZER TEXTOS PARA A FRENTE — [Texto (T) / Cotas (D) / Linhas de chamada (L) / Todos (A)] <Todos>:",
   "{n} nesne öne alındı": {
     "one": "{n} objeto trazido para a frente",
     "many": "{n} objetos trazidos para a frente",

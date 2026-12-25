@@ -139,7 +139,7 @@
   "Görselleştirme — ρ değerleri yaklaşıktır, ölçülmüş değildir. Fotometrik hesap (radyozite, oda) ρ değerini ODA tanımından alır.": "可视化 — ρ 值为近似值，并非实测值。光度计算（辐射度法、房间）从 ODA 房间定义中获取 ρ 值。",
   "Atama": "指定",
   "Seçili nesnelere ata": "指定给选定对象",
-  "Seçimden kaldır": "从选定对象中删除",
+  "Seçili nesnelerden kaldır": "从所选对象中移除",
   "Seçili blokların tanımına ata": "指定给选定块的定义",
   "Katman kuralı ekle / güncelle": "添加 / 更新图层规则",
   "Proje varsayılanı yap": "设为项目默认值",

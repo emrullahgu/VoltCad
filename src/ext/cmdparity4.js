@@ -93,7 +93,7 @@ for (const [from, to] of [['RECTANGLE', 'RECTANG'], ['DDVIEW', 'VIEW'], ['DDINSE
 const compat = (n, type, init, values, desc) => { if (!SYSVARS.has(n)) SYSVARS.define(n, { type, scope: 'session', init, default: init, ...(values ? { values } : {}), desc: t('{desc} — LISP / betik uyumluluğu için saklanır, davranışı değiştirmez', { desc }) }); };
 export const VALUE_ONLY = ['PLINETYPE', 'SPLFRAME', 'SORTENTS', 'UCSFOLLOW', 'TEXTEVAL', 'ISAVEPERCENT', 'WHIPARC', 'ACADLSPASDOC', 'COORDS', 'AUDITCTL', 'DWGCHECK', 'XLOADCTL', 'DEMANDLOAD', 'RASTERPREVIEW', 'TREEDEPTH', 'INDEXCTL'];
 compat('PLINETYPE', 'int', 2, [0, 1, 2], t('Polyline biçimi (her zaman hafif polyline)'));
-compat('SPLFRAME', 'int', 0, [0, 1], t('Spline denetim çokgeni gösterimi'));
+compat('SPLFRAME', 'int', 0, [0, 1], t('Spline kontrol çokgeni gösterimi'));
 compat('SORTENTS', 'int', 127, null, t('Çizim sırası kullanımı'));
 compat('UCSFOLLOW', 'int', 0, [0, 1], t('UCS değişince plan görünümü'));
 compat('TEXTEVAL', 'int', 0, [0, 1], t('Yazı isteminde LISP değerlendirme'));
@@ -103,7 +103,7 @@ compat('ACADLSPASDOC', 'int', 0, [0, 1], t('acad.lsp her çizimde yüklensin'));
 compat('COORDS', 'int', 1, [0, 1, 2, 3], t('Koordinat göstergesi'));
 compat('AUDITCTL', 'int', 0, [0, 1], t('AUDIT rapor dosyası'));
 compat('DWGCHECK', 'int', 1, null, t('Açılışta dosya denetimi'));
-compat('XLOADCTL', 'int', 2, [0, 1, 2], t('Dış başvuru isteğe bağlı yükleme'));
+compat('XLOADCTL', 'int', 2, [0, 1, 2], t('Dış referans isteğe bağlı yükleme'));
 compat('DEMANDLOAD', 'int', 3, [0, 1, 2, 3], t('Eklenti isteğe bağlı yükleme'));
 compat('RASTERPREVIEW', 'int', 1, [0, 1], t('Dosya önizleme resmi'));
 compat('TREEDEPTH', 'int', 3020, null, t('Uzamsal dizin derinliği'));

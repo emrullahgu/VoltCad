@@ -132,7 +132,7 @@ export function panelSchedule(project, input = {}) {
 /** deps: {getProject: () => {list, source}} */
 export function createElecPanelTool(deps = {}) {
   return {
-    name: 'elec_panel_schedule', title: t('Pano çizelgesi'), kind: 'read', source: ELEC_SOURCE, maxResultBytes: ELEC_MAX_BYTES, timeoutMs: 20000,
+    name: 'elec_panel_schedule', title: t('Pano cetveli'), kind: 'read', source: ELEC_SOURCE, maxResultBytes: ELEC_MAX_BYTES, timeoutMs: 20000,
     description: 'VoltCAD pano projesinin hesap cetvelini döndürür. panel verilmezse tüm panoların toplamları (kurulu/talep gücü, akım, ana şalter, faz dengesizliği, besleme %e, kaynaktan Σ%e, Ze, kısa devre, kesme kapasitesi denetimi, uygunsuz satır sayısı). panel verilirse o panonun devre satırları: Ib, In, eğri, KAK, kablo, kesit, boy, %e ve sınırı, Σ%e, Iz′, Zs ve otomatik kesme, uygunsuzluklar (issues). suggest ile kesit büyütme (size) ve faz dengeleme (balance) önerileri pano kopyasında hesaplanır; proje değişmez. Sayılar PANO cetveliyle aynıdır; kendin hesaplama.',
     input_schema: PANEL_SCHEMA,
     run: async (input) => panelSchedule(deps.getProject?.() || null, checkInput(PANEL_SCHEMA, input)),

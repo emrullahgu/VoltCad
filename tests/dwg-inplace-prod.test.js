@@ -151,7 +151,7 @@ test('reddetme: desteklenmeyen sürüm, doğrulayıcı yok, desteklenmeyen silme
   // hep-ya-hiç: ikinci işlem başarısızsa ilki de uygulanmaz
   assert.throws(() => buildInplace(R2018, [{ op: 'add', type: 'LINE', p1: { x: 0, y: 0 }, p2: { x: 1, y: 1 }, layer: 0x10 }, { op: 'delete', h: ins }]));
   // kâğıt uzayına ekleme reddedilir ($PAPER_SPACE R2007+'ta çözülmüyor)
-  assert.throws(() => s.addLine({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }, { block: 0x55, layer: 0x10 }), /Kâğıt uzayına/);
+  assert.throws(() => s.addLine({ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 0 }, { block: 0x55, layer: 0x10 }), /Kâğıt alanına/);
 });
 
 test('doğrulama hasarı yakalar: bozuk kayıt kap denetiminden, yanlış beklenti LibreDWG denetiminden geçmez', async () => {

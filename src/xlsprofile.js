@@ -27,7 +27,7 @@ export const BUILTIN_PROFILES = [
   { id: 'devreler', name: t('Pano devreleri'), source: 'circuits', params: {}, columns: null, sheet: 'Devreler', header: 'xh' },
   { id: 'katalog', name: t('Katalog kayıtları (proje / kullanıcı)'), source: 'catalog', params: {}, columns: null, sheet: 'Katalog', header: 'xh' },
   { id: 'yazilar', name: t('Yazılar (TEXT)'), source: 'entities', params: { type: 'TEXT' }, columns: null, sheet: 'Yazılar', header: 'xh' },
-  { id: 'bloklar', name: t('Blok başvuruları (INSERT)'), source: 'entities', params: { type: 'INSERT' }, columns: null, sheet: 'Bloklar', header: 'xh' },
+  { id: 'bloklar', name: t('Blok referansları (INSERT)'), source: 'entities', params: { type: 'INSERT' }, columns: null, sheet: 'Bloklar', header: 'xh' },
 ].map((p) => ({ schema: PROFILE_SCHEMA, ...p, builtin: true }));
 
 const fold = (s) => String(s ?? '').trim().toLocaleUpperCase('tr-TR').replace(/\s+/g, ' ');

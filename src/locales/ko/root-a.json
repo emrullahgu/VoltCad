@@ -310,7 +310,7 @@
   "IEC 60865-1:2011 madde 5.4.4 (mesnet kuvvetleri; eş. 11)": "IEC 60865-1:2011 5.4.4항(지지점 하중; 식 11)",
   "IEC 60865-1:2011 madde 5.4.5 (doğal frekans; eş. 12) ve Tablo 3 (mesnet türleri)": "IEC 60865-1:2011 5.4.5항(고유 진동수; 식 12) 및 표 3(지지 형식)",
   "IEC 60865-1:2011 madde 6 (ısıl etki, adyabatik ısınma)": "IEC 60865-1:2011 6항(열적 영향, 단열 온도 상승)",
-  "IEC 60865-2 (hesap örnekleri) — yayımlanmış örnek gömülmez; testte bağımsız doğrulama (Biot–Savart zaman alanı, kiriş frekans denklemleri)": "IEC 60865-2(계산 예) — 공개된 예제는 내장하지 않음; 테스트에서 독립 검증(Biot–Savart 시간 영역, 보 진동수 방정식)",
+  "IEC 60865-2 (hesap örnekleri) — yayımlanmış örnek gömülmez; bağımsız sayısal doğrulama (Biot–Savart zaman alanı, kiriş frekans denklemleri)": "IEC 60865-2(계산 예) — 공개된 예제는 내장하지 않음; 독립 검증(Biot–Savart 시간 영역, 보 진동수 방정식)",
   "Bakır (yarı sert, tipik)": "구리(반경질, 일반값)",
   "Alüminyum (tipik)": "알루미늄(일반값)",
   "Tek açıklık, iki ucu basit mesnetli": "단경간, 양단 단순 지지",

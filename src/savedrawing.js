@@ -176,7 +176,7 @@ export function createSaver(d) {
   const FORMAT_HELP = () => ({
     ...Object.fromEntries(FORMATS.filter((f) => dxfVerOf(f.id) > 'AC1018').map((f) => [f.id, t('AutoCAD {ver} ve sonrası için; yazılar UTF-8 saklanır. Bu sürümden açılan çizimde tanınmayan veriler korunur. AutoCAD\'de açılması henüz denetlenmedi.', { ver: acName(dxfVerOf(f.id)) })])),
     dxf2004: t('AutoCAD ve diğer CAD programlarıyla değişim için önerilir. DXF 2000 ya da 2004\'ten açılan çizimde özgün sürüm ve tanınmayan veriler korunur.'),
-    dxfr12: t('Yalnız eski yazılımlar için. Yalnız model uzayı yazılır; yazı, tarama, ölçü ve eğri gibi nesneler çizgi ve basit yazıya dönüştürülür.'),
+    dxfr12: t('Yalnız eski yazılımlar için. Yalnız model alanı yazılır; yazı, tarama, ölçü ve eğri gibi nesneler çizgi ve basit yazıya dönüştürülür.'),
     vcad: t('VoltCAD\'in kendi biçimi: kayıpsız. Pano projesi, altlık resim ve kısıtlar da saklanır. AutoCAD açmaz.'),
     dwgsrc: t('Açılan DWG\'nin özgün sürümüyle yazar; değişmeyen nesneler bayt bayt korunur. AutoCAD\'de açılması henüz denetlenmedi.'),
     dwg2000: t('Deneysel dönüşüm: R2000 DWG kopyası yazar ve öz denetim raporu gösterir. Çizim kaydedilmiş sayılmaz; AutoCAD\'de açılması henüz denetlenmedi.'),

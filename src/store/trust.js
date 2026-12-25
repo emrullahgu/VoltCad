@@ -66,11 +66,11 @@ let noblePromise = null;
 export async function nobleVerify(message, signature, publicKey) {
   noblePromise ||= import('@noble/ed25519');
   let ed;
-  try { ed = await noblePromise; } catch (err) { noblePromise = null; throw Object.assign(new Error(t('noble Ed25519 yüklenemedi')), { unsupported: true, cause: err }); }
+  try { ed = await noblePromise; } catch (err) { noblePromise = null; throw Object.assign(new Error(t('Ed25519 imza doğrulama modülü yüklenemedi')), { unsupported: true, cause: err }); }
   try { return await ed.verifyAsync(signature, message, publicKey, { zip215: false }); }
   catch (err) {
     // SHA-512 için crypto.subtle gerekir; yoksa bu doğrulayıcı da kullanılamaz
-    if (/crypto\.subtle/.test(err?.message || '')) throw Object.assign(new Error(t('noble Ed25519 için SHA-512 yok')), { unsupported: true });
+    if (/crypto\.subtle/.test(err?.message || '')) throw Object.assign(new Error(t('Ed25519 imza doğrulaması için SHA-512 yok')), { unsupported: true });
     return false; // bozuk nokta / biçim: imza geçersiz
   }
 }
@@ -133,7 +133,7 @@ export function rootSigningMessage(root) {
   return ROOT_SIGNING_PREFIX + canonicalJson(unsigned(root));
 }
 export function timestampSigningMessage(ts) {
-  if (!isObj(ts)) throw new TypeError(t('Timestamp bir JSON nesnesi olmalı'));
+  if (!isObj(ts)) throw new TypeError(t('Zaman damgası bir JSON nesnesi olmalı'));
   return TIMESTAMP_SIGNING_PREFIX + canonicalJson(unsigned(ts));
 }
 /** Kökün parmak izi (imza iletisinin SHA-256'sı; kullanıcıya gösterim ve sabitleme için) */
@@ -220,7 +220,7 @@ export function validateRoot(root) {
 export function validateTimestamp(ts) {
   const c = makeChecker();
   const { E } = c;
-  if (!isObj(ts)) return { ok: false, errors: [issue('E_TYPE', '$', t('Timestamp bir JSON nesnesi olmalı'))], warnings: [] };
+  if (!isObj(ts)) return { ok: false, errors: [issue('E_TYPE', '$', t('Zaman damgası bir JSON nesnesi olmalı'))], warnings: [] };
   for (const x of checkIJson(ts)) c.errors.push(x);
   if (c.errors.length) return { ok: false, errors: c.errors, warnings: c.warnings };
   c.unknown(ts, TRUST_FIELDS.timestamp, '$');
@@ -339,12 +339,12 @@ export async function verifyTimestamp(tsInput, { root, state = {}, now = Date.no
   const errors = [];
   const r = await checkThreshold(timestampSigningMessage(ts), ts.signatures, root.roles.timestamp, rv.keys, verifiers);
   if (!r.ok) {
-    errors.push(r.unverifiable.length && !r.count ? unverifiableError('$.signatures') : thresholdError('E_THRESHOLD', '$.signatures', t('Timestamp'), r));
+    errors.push(r.unverifiable.length && !r.count ? unverifiableError('$.signatures') : thresholdError('E_THRESHOLD', '$.signatures', t('Zaman damgası'), r));
     return { ok: false, errors, warnings: v.warnings, timestamp: null };
   }
-  if (posInt(state.timestampVersion) && ts.version < state.timestampVersion) errors.push(issue('E_ROLLBACK', '$.version', t('Timestamp sürümü geri sarıyor (güvenilen {have}, gelen {got})', { have: state.timestampVersion, got: ts.version })));
+  if (posInt(state.timestampVersion) && ts.version < state.timestampVersion) errors.push(issue('E_ROLLBACK', '$.version', t('Zaman damgası sürümü geri sarıyor (güvenilen {have}, gelen {got})', { have: state.timestampVersion, got: ts.version })));
   if (posInt(state.catalogVersion) && ts.catalog.catalogVersion < state.catalogVersion) errors.push(issue('E_ROLLBACK', '$.catalog.catalogVersion', t('Katalog sürümü geri sarıyor (güvenilen {have}, gelen {got})', { have: state.catalogVersion, got: ts.catalog.catalogVersion })));
-  if (isExpired(ts.expires, now)) errors.push(issue('E_EXPIRED', '$.expires', t('Timestamp süresi geçmiş ({expires})', { expires: ts.expires })));
+  if (isExpired(ts.expires, now)) errors.push(issue('E_EXPIRED', '$.expires', t('Zaman damgası süresi geçmiş ({expires})', { expires: ts.expires })));
   return { ok: errors.length === 0, errors, warnings: v.warnings, timestamp: errors.length ? null : ts };
 }
 

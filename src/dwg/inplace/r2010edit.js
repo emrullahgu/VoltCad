@@ -131,7 +131,7 @@ export class InplaceR2010 {
   /** Model uzayı blok kaydı (ada göre, tek olmalı) */
   modelSpace() {
     const ms = this.index().blocks.filter((h) => (this._parsed.get(h) || this._parseBlock(h)).name.toUpperCase() === '*MODEL_SPACE');
-    if (ms.length !== 1) throw new Error(N_('Model uzayı blok kaydı belirlenemedi'));
+    if (ms.length !== 1) throw new Error(N_('Model alanı blok kaydı belirlenemedi'));
     return ms[0];
   }
   /** Varlığın sahibi olan blok kaydının tutamacı: sahiplik listesinde onu taşıyan tek blok kaydı */
@@ -217,8 +217,8 @@ export class InplaceR2010 {
     const blk = block || ms;
     const bh = this.index().blocks.includes(blk) ? this._parsed.get(blk) || this._parseBlock(blk) : null; // sahiplik listesi bekleyebilir: yalnız ad / bayrak okunur
     if (!bh) throw new Error(msg(N_('{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı'), { h: hex(blk) }));
-    if (blk !== ms && /^\*PAPER_SPACE/i.test(bh.name)) throw new Error(N_('Kâğıt uzayına ekleme bu sürümde yok'));
-    if (bh.isXref || bh.overlaid) throw new Error(N_('Dış başvuru bloğuna ekleme yapılamaz'));
+    if (blk !== ms && /^\*PAPER_SPACE/i.test(bh.name)) throw new Error(N_('Kâğıt alanına ekleme bu sürümde yok'));
+    if (bh.isXref || bh.overlaid) throw new Error(N_('Dış referans bloğuna ekleme yapılamaz'));
     let lay = layer;
     if (!lay) {
       const last = this.block(blk).entities.at(-1)?.abs;

@@ -271,7 +271,7 @@ $('#fileGroup').append(btnOpen, menu(btnImport, [
   { label: t('Resim / PDF altlığı ekle…'), kbd: 'IMAGE', run: () => editor.run('IMAGE') },
   { label: t('Koordinat dosyası (CSV / TXT)…'), run: () => importDialog('.csv,.txt', [{ name: t('Koordinat'), extensions: ['csv', 'txt'] }]) },
   { label: t('LISP / DCL yükle (.lsp, .dcl)…'), kbd: 'APPLOAD', run: () => importDialog('.lsp,.dcl', [{ name: 'AutoLISP / DCL', extensions: ['lsp', 'dcl'] }]) },
-  { label: t('Script çalıştır (.scr)…'), kbd: 'SCRIPT', run: () => importDialog('.scr', [{ name: t('AutoCAD script'), extensions: ['scr'] }]) },
+  { label: t('Betik çalıştır (.scr)…'), kbd: 'SCRIPT', run: () => importDialog('.scr', [{ name: t('AutoCAD betiği'), extensions: ['scr'] }]) },
 ]), btnSave, menu(btnExport, [
   { label: t('Farklı kaydet (biçim seç)…'), kbd: 'Ctrl+Shift+S', run: () => saveDxf(true) },
   { label: t('DXF 2018 olarak kaydet…'), run: () => saveDxf(true, 'dxf2018') },
@@ -594,8 +594,8 @@ async function loadBuffer(name, buffer, path = null) {
     const cyc = (res.db.warnings || []).filter((w) => w?.code === 'blockCycle'); // src/parsecore.js blockCycles
     if (cyc.length) {
       const list = cyc.slice(0, 3).map((w) => w.blocks.slice(0, 6).join(' → ') + (w.blocks.length > 6 ? ' → …' : '') + ' → ' + w.blocks[0]).join('; ');
-      console.warn('Döngüsel blok başvurusu', cyc);
-      toast(tn('{n} döngüsel blok başvurusu: {list} — kendine dönen ekleme atlandı, döngüdeki bloklar birer kez çizildi', cyc.length, { n: cyc.length, list }), true); // src/geometry.js inBlockChain
+      console.warn('Döngüsel blok referansı', cyc);
+      toast(tn('{n} döngüsel blok referansı: {list} — kendine dönen ekleme atlandı, döngüdeki bloklar birer kez çizildi', cyc.length, { n: cyc.length, list }), true); // src/geometry.js inBlockChain
     }
   } catch (err) {
     console.error(err);
@@ -1517,7 +1517,7 @@ app.circuitAssign = async () => {
     (pns) => pns.map((p) => [p, syncPanel(p, doc, unitToMeter(doc.units), { extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, autoPhase: true, panels: panelProject.list.map((q) => q.name) })]));
   if (pn) {
     const r = synced.find(([p]) => p === pn)[1];
-    toast(t('{key}: {n} sembol atandı{added}{changes}', { key, n: ids.length, added: r.added.length ? t(' — cetvele {list} nolu devre eklendi', { list: r.added.join(', ') }) : '', changes: r.changes.length ? ` — ${r.changes.join('; ')}` : '' }));
+    toast(t('{key}: {n} sembol atandı{added}{changes}', { key, n: ids.length, added: r.added.length ? t(' — cetvele {list} numaralı devre eklendi', { list: r.added.join(', ') }) : '', changes: r.changes.length ? ` — ${r.changes.join('; ')}` : '' }));
   }
   renderLayers();
 };
@@ -1954,7 +1954,7 @@ app.lispCommand = (name) => {
   const n = name.toUpperCase();
   if (n === 'RESUME' || n === 'RSCRIPT') { ensureDrawing(); holdTabs(scriptRun(n, () => (n === 'RESUME' ? cmdEngine.resumeScript() : cmdEngine.restartScript()))); return true; }
   if (n === 'APPLOAD' || n === 'VLIDE' || n === 'LISP') { showTab('lisp'); return true; }
-  if (n === 'SCRIPT' || n === 'SCR') { importDialog('.scr', [{ name: t('AutoCAD script'), extensions: ['scr'] }]); return true; }
+  if (n === 'SCRIPT' || n === 'SCR') { importDialog('.scr', [{ name: t('AutoCAD betiği'), extensions: ['scr'] }]); return true; }
   if (n === 'PUBLISH') { publishLayouts(); return true; }
   if (n === 'PDFIMPORT') { importDialog('.pdf', [{ name: 'PDF', extensions: ['pdf'] }]); return true; }
   if (!lisp.commandFn(n)) return false;
@@ -2129,7 +2129,7 @@ async function renderLisp() {
   box.replaceChildren(
     h('div', { class: 'row', style: 'flex-wrap:wrap' },
       h('button', { class: 'btn small', onclick: () => importDialog('.lsp', [{ name: 'AutoLISP', extensions: ['lsp'] }]) }, t('LISP yükle…')),
-      h('button', { class: 'btn small', onclick: () => importDialog('.scr', [{ name: t('Script'), extensions: ['scr'] }]) }, t('Script çalıştır…')),
+      h('button', { class: 'btn small', onclick: () => importDialog('.scr', [{ name: t('Betik'), extensions: ['scr'] }]) }, t('Betik çalıştır…')),
       h('button', { class: 'btn small', onclick: () => loadLispFile(SAMPLE_LISP_NAME, SAMPLE_LISP, true) }, t('Örnek elektrik LISP'))),
     h('div', { class: 'section-title' }, t('Tanımlı komutlar')),
     h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' }, ...(cmds.length ? cmds.map((c) => h('button', { class: 'btn small', onclick: () => { runLispCmd(c.slice(2)); canvas.focus(); } }, c.slice(2))) : [h('span', { class: 'muted' }, t('Henüz yok — (defun c:AD () ...) ile tanımlayın'))])),

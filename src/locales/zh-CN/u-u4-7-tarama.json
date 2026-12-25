@@ -33,7 +33,7 @@
   "Başvuru nesnesi seçilmedi": "未选择参照对象",
   "Yazıları öne al": "文字前置",
   "Taramaları arkaya gönder": "图案填充后置",
-  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Göstergeler (G) / Hepsi (H)] <Hepsi>:": "TEXTTOFRONT — [文字 (T) / 标注 (D) / 引线 (L) / 全部 (A)] <全部>：",
+  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Kılavuzlar (G) / Hepsi (H)] <Hepsi>:": "TEXTTOFRONT — [文字 (T) / 标注 (D) / 引线 (L) / 全部 (A)] <全部>：",
   "{n} nesne öne alındı": {
     "other": "已将 {n} 个对象前置"
   },

@@ -101,7 +101,7 @@ test('yedek oranı ve atanmamış kanallar', () => {
   f = P.plcFindings(m);
   const sp = only(f, 'PLC.SPARE');
   assert.equal(sp.length, 1);
-  assert.match(sp[0].message, /A1 DI: yedek 12,5 % \(1\/8\) < hedef 20 %/);
+  assert.match(sp[0].message, /A1 DI: yedek %12,5 \(1\/8\) < hedef %20/);
   m.settings.spareMin = 0;
   assert.equal(only(P.plcFindings(m), 'PLC.SPARE').length, 0, 'hedef 0: denetim kapalı');
   const free = only(f, 'PLC.FREE');

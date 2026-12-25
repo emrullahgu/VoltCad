@@ -161,7 +161,7 @@ function methodDialog() {
           h('button', { class: 'btn small', type: 'button', 'data-em': 'apply', onclick: applyPts }, t('Noktaları kaydet')),
           h('button', { class: 'btn small', type: 'button', onclick: reset }, t('Dağıtılan veriye dön'))),
         msg,
-        h('label', { class: 'chk', style: 'margin-top:6px' }, ver, t('Eğriyi ve kaynağı lisanslı standart / Resmî Gazete metniyle karşılaştırdım (kullanici_dogruladi){v}', { v: prof.dogrulama_tarihi ? ` — ${prof.dogrulama_tarihi}` : '' })),
+        h('label', { class: 'chk', style: 'margin-top:6px' }, ver, t('Eğriyi ve kaynağı lisanslı standart / Resmî Gazete metniyle karşılaştırdım{v}', { v: prof.dogrulama_tarihi ? ` — ${prof.dogrulama_tarihi}` : '' })),
         prof.kullanici_dogruladi ? h('div', { class: 'ok' }, t('Doğrulandı')) : h('div', { class: 'bad' }, t('DOĞRULANMADI — bu eğriyle yapılan hesaplarda TOPRAK.VERI bulgusu üretilir')),
         ...prof.errors.map((e) => h('div', { style: 'color:var(--warn)' }, '⚠ ' + e)),
         h('div', { style: 'margin-top:6px;font-weight:700;font-size:12px' }, t('Önizleme (log-log enterpolasyon)')), preview);
@@ -169,7 +169,7 @@ function methodDialog() {
     };
     build();
     f.append(h('h2', {}, t('Topraklama yöntemi — izin verilen dokunma gerilimi UTp(tf)')), body,
-      h('p', { class: 'note' }, t('Yöntem seçimi projede tek yerdedir; TOPRAKAG (IEEE 80 ağı) ve ileride FV topraklama denetimleri bu profili kullanır. EN 50522 ile TR Topraklamalar Yönetmeliği eğrileri aynı değildir. Elle girilen UTp her zaman eğriden önce gelir. Standart ve yönetmelik metni kopyalanmamıştır.')),
+      h('p', { class: 'note' }, t('Yöntem seçimi projede tek yerdedir; TOPRAKAG (IEEE 80 ağı) ve GESTOPRAK (FV topraklaması) bu profili kullanır. EN 50522 ile TR Topraklamalar Yönetmeliği eğrileri aynı değildir. Elle girilen UTp her zaman eğriden önce gelir. Standart ve yönetmelik metni kopyalanmamıştır.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));
   });
 }

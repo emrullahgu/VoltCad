@@ -46,7 +46,7 @@
   "F7 yalnız ızgarayı gösterir; imleci ızgaraya ya da polar adımlarına F9 yakalaması kenetler. Izgara aralığı 0 ise yakalama aralığı kullanılır.": "F7 zeigt nur das Raster an; der Fang mit F9 rastet den Cursor am Raster oder an polaren Inkrementen ein. Ist der Rasterabstand 0, wird der Fangabstand verwendet.",
   "Nesne yakalama izleme ayarları": "Einstellungen für Objektfangspur",
   "Polar açı ölçümü": "Polare Winkelmessung",
-  "Kutupsal izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "Beim Einschalten der Polarspur wird der Ortho-Modus (F8) ausgeschaltet; bei gedrückter Shift-Taste wird der Ortho-Modus vorübergehend umgekehrt. Zusätzliche Winkel sind keine Inkremente: Nur der Winkel selbst wird verfolgt (bis zu {n}).",
+  "Polar izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "Beim Einschalten der Polarspur wird der Ortho-Modus (F8) ausgeschaltet; bei gedrückter Shift-Taste wird der Ortho-Modus vorübergehend umgekehrt. Zusätzliche Winkel sind keine Inkremente: Nur der Winkel selbst wird verfolgt (bis zu {n}).",
   "Izgara görüntüsü (F7) — sağ tık: ayarlar": "Rasteranzeige (F7) – Rechtsklick: Einstellungen",
   "Yakalama (F9): ızgara ya da PolarSnap — sağ tık: tür ve ayarlar": "Fang (F9): Raster oder PolarSnap – Rechtsklick: Typ und Einstellungen",
   "Polar izleme (F10) — sağ tık: artım açısı ve izleme ayarları": "Polarspur (F10) – Rechtsklick: Inkrementwinkel und Spureinstellungen",

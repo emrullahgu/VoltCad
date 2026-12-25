@@ -51,7 +51,7 @@
   "Bulut depo adresi: {url}": "클라우드 저장소 주소: {url}",
   "Bulut depo ayarları": "클라우드 저장소 설정",
   "Bulut depo hatası: {message}": "클라우드 저장소 오류: {message}",
-  "Bulut depo için hesabınızla giriş yapın. (Geliştirme: BULUTBELIRTEC komutuyla belirteç girilebilir.)": "클라우드 저장소를 사용하려면 계정으로 로그인하십시오. (개발: CLOUDTOKEN 명령으로 토큰을 입력할 수 있습니다.)",
+  "Bulut depo için hesabınızla giriş yapın.": "클라우드 저장소를 사용하려면 계정으로 로그인하십시오.",
   "Bulut depo…": "클라우드 저장소…",
   "Bulut kasası kilitlendi; anahtarlar bellekten silindi.": "클라우드 보관소가 잠겼으며 키가 메모리에서 제거되었습니다.",
   "Bulut kasası kilitli.": "클라우드 보관소가 잠겨 있습니다.",

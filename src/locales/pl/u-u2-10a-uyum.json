@@ -11,11 +11,11 @@
     "many": "nie można było zapisać {n} elementów danych aplikacji warstw, bloków lub arkuszy",
     "other": "nie można było zapisać {n} elementu danych aplikacji warstw, bloków lub arkuszy"
   },
-  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCad'de o DXF ile çalışın.": {
-    "one": "Nie można zapisać parametrów i operacji {n} bloku dynamicznego: blok wygląda tak samo, ale w AutoCAD staje się statyczny. Aby zachować bloki dynamiczne, zapisz rysunek w AutoCAD jako DXF i pracuj w VoltCad na tym pliku DXF.",
-    "few": "Nie można zapisać parametrów i operacji {n} bloków dynamicznych: bloki wyglądają tak samo, ale w AutoCAD stają się statyczne. Aby zachować bloki dynamiczne, zapisz rysunek w AutoCAD jako DXF i pracuj w VoltCad na tym pliku DXF.",
-    "many": "Nie można zapisać parametrów i operacji {n} bloków dynamicznych: bloki wyglądają tak samo, ale w AutoCAD stają się statyczne. Aby zachować bloki dynamiczne, zapisz rysunek w AutoCAD jako DXF i pracuj w VoltCad na tym pliku DXF.",
-    "other": "Nie można zapisać parametrów i operacji {n} bloku dynamicznego: bloki wyglądają tak samo, ale w AutoCAD stają się statyczne. Aby zachować bloki dynamiczne, zapisz rysunek w AutoCAD jako DXF i pracuj w VoltCad na tym pliku DXF."
+  "{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD'de statik olur. Dinamik blokları korumak için çizimi AutoCAD'de DXF olarak kaydedip VoltCAD'de o DXF ile çalışın.": {
+    "one": "Nie można zapisać parametrów i operacji {n} bloku dynamicznego: blok wygląda tak samo, ale w AutoCAD staje się statyczny. Aby zachować bloki dynamiczne, zapisz rysunek w AutoCAD jako DXF i pracuj w VoltCAD na tym pliku DXF.",
+    "few": "Nie można zapisać parametrów i operacji {n} bloków dynamicznych: bloki wyglądają tak samo, ale w AutoCAD stają się statyczne. Aby zachować bloki dynamiczne, zapisz rysunek w AutoCAD jako DXF i pracuj w VoltCAD na tym pliku DXF.",
+    "many": "Nie można zapisać parametrów i operacji {n} bloków dynamicznych: bloki wyglądają tak samo, ale w AutoCAD stają się statyczne. Aby zachować bloki dynamiczne, zapisz rysunek w AutoCAD jako DXF i pracuj w VoltCAD na tym pliku DXF.",
+    "other": "Nie można zapisać parametrów i operacji {n} bloku dynamicznego: bloki wyglądają tak samo, ale w AutoCAD stają się statyczne. Aby zachować bloki dynamiczne, zapisz rysunek w AutoCAD jako DXF i pracuj w VoltCAD na tym pliku DXF."
   },
   "{n} katman, blok ya da pafta eklenti verisi DWG'den okunamadığı için yazılamaz.": {
     "one": "Nie można zapisać {n} elementu danych aplikacji warstwy, bloku lub arkusza, ponieważ nie udało się go odczytać z pliku DWG.",

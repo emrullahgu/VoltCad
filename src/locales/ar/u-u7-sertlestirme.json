@@ -61,7 +61,7 @@
   "Kurulum onayı bekleniyor…": "بانتظار تأكيد التثبيت…",
   "Kurulum onayı bekleniyor": "بانتظار تأكيد التثبيت",
   "İndirme ya da kurulum sürüyor; bitmesini bekleyin.": "التنزيل أو التثبيت جارٍ؛ انتظر حتى ينتهي.",
-  "Çizim EKSİK gösteriliyor: {n} blok başvurusu açılım sınırını aştı ({names}).": {
+  "Çizim EKSİK gösteriliyor: {n} blok referansı açılım sınırını aştı ({names}).": {
     "zero": "الرسم معروض بشكل ناقص: تم تجاوز حد التوسيع في {n} مرجع من مراجع الكتل ({names}).",
     "one": "الرسم معروض بشكل ناقص: تم تجاوز حد التوسيع في مرجع واحد ({n}) من مراجع الكتل ({names}).",
     "two": "الرسم معروض بشكل ناقص: تم تجاوز حد التوسيع في مرجعين ({n}) من مراجع الكتل ({names}).",
@@ -69,7 +69,7 @@
     "many": "الرسم معروض بشكل ناقص: تم تجاوز حد التوسيع في {n} مرجعًا من مراجع الكتل ({names}).",
     "other": "الرسم معروض بشكل ناقص: تم تجاوز حد التوسيع في {n} مرجع من مراجع الكتل ({names})."
   },
-  "EKSİK ÇIKTI: {n} blok başvurusu sınırda kesildi": "مخرجات ناقصة: قُطع {n} مرجع كتلة عند حد التوسيع",
+  "EKSİK ÇIKTI: {n} blok referansı sınırda kesildi": "مخرجات ناقصة: قُطع {n} مرجع كتلة عند حد التوسيع",
   "Çizdirme, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.": "ستكون الطباعة والصور والمخرجات ثلاثية الأبعاد ناقصة أيضًا. لا تُفقد بيانات الكائنات: تُكتب الكتل كما هي عند حفظ الرسم.",
   "{n} nesne seçildi": {
     "zero": "تم تحديد {n} كائن",

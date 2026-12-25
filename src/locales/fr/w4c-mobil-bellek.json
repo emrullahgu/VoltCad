@@ -26,7 +26,7 @@
   "Cihaz belleği": "Mémoire de l’appareil",
   "bilinmiyor (tarayıcı bildirmiyor)": "inconnue (non communiquée par le navigateur)",
   "Bütçe": "Budget",
-  "Ayrıştırıcı işçisi": "Worker d’analyse",
+  "Arka plan ayrıştırıcısı": "Worker d’analyse",
   "ayrıştırma sonrası sonlandırma: {n}": "arrêt après l’analyse : {n}",
   "Son dosya": "Dernier fichier",
   "tahmin": "estimation",
@@ -43,6 +43,6 @@
   "Ölçüm satırı panoya kopyalandı": "Ligne de mesure copiée dans le presse-papiers",
   "Pano kullanılamadı; metni seçip kopyalayın": "Presse-papiers indisponible ; sélectionnez le texte et copiez-le",
   "Ölçüm satırını kopyala": "Copier la ligne de mesure",
-  "{mb} (ana iş parçacığı payı; WASM işçisi hariç)": "{mb} (part du thread principal ; worker WASM exclu)",
+  "{mb} (ana işlem payı; arka plan ayrıştırıcısı hariç)": "{mb} (part du thread principal ; worker WASM exclu)",
   "Ayrıştırma süresi": "Durée d’analyse"
 }

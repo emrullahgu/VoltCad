@@ -544,7 +544,7 @@ registerAction('em_highrisk', (ed) => guard(ed, async () => {
     { key: 'Etask', label: t('Görevin gerekli bakımlı aydınlık düzeyi E_görev [lx]'), value: P.Etask },
     { key: 'wp', label: t('Görev düzlemi yüksekliği [m]'), value: P.wp },
     { key: 'name', label: t('Ad (isteğe bağlı)'), value: '' },
-  ], t('Gerekli: max({oran_gorev} % · E_görev; {min_lx} lx), {v} ≥ {uo_min} (tanım doğrulanmadı), tepki {tepki_s} s. {NOTE}', { oran_gorev: R.oran_gorev * 100, min_lx: R.min_lx, v: R.uo_tanim === 'ort' ? t('U0 = Emin/Ē') : 'Emin/Emax', uo_min: R.uo_min, tepki_s: R.tepki_s, NOTE }));
+  ], t('Gerekli: max(%{oran_gorev} · E_görev; {min_lx} lx), {v} ≥ {uo_min} (tanım doğrulanmadı), tepki {tepki_s} s. {NOTE}', { oran_gorev: R.oran_gorev * 100, min_lx: R.min_lx, v: R.uo_tanim === 'ort' ? t('U0 = Emin/Ē') : 'Emin/Emax', uo_min: R.uo_min, tepki_s: R.tepki_s, NOTE }));
   if (v) cmdArea(ed, ids, 'highrisk', v);
 }), { needsSel: true });
 

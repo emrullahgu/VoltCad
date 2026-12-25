@@ -139,7 +139,7 @@
   "Görselleştirme — ρ değerleri yaklaşıktır, ölçülmüş değildir. Fotometrik hesap (radyozite, oda) ρ değerini ODA tanımından alır.": "Визуализация — значения ρ приблизительные, не измеренные. Фотометрический расчёт (метод излучательности, помещение) берёт ρ из определения помещения ODA.",
   "Atama": "Назначение",
   "Seçili nesnelere ata": "Назначить выбранным объектам",
-  "Seçimden kaldır": "Удалить у выбранных",
+  "Seçili nesnelerden kaldır": "Убрать с выбранных объектов",
   "Seçili blokların tanımına ata": "Назначить определениям выбранных блоков",
   "Katman kuralı ekle / güncelle": "Добавить / обновить правило слоя",
   "Proje varsayılanı yap": "Сделать по умолчанию для проекта",

@@ -11,7 +11,7 @@
   "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}: удаление объектов с реакторами, словарём расширений или вложенными примитивами в этой версии недоступно",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "Контейнер читается/записывается; поля заголовка — по ветви R2000, редактирование не проверено",
   "Değiştir/ekle/sil; değişmeyen nesneler bayt bayt aynı": "Изменение/добавление/удаление; неизмененные объекты остаются побайтно идентичными",
-  "Kap okunur/yazılır; nesne düzenleyicisi (R2004 nesne başlığı) yazılmadı, örnek dosya yok": "Контейнер читается/записывается; редактор объектов (заголовок объекта R2004) еще не реализован, образца файла нет",
+  "Kap okunur/yazılır; yerinde nesne düzenleme (R2004) bu sürümde desteklenmez": "Контейнер читается и записывается; правка объектов на месте (R2004) в этой версии не поддерживается",
   "R2007 kabı (Reed-Solomon) desteklenmiyor": "Контейнер R2007 (Reed-Solomon) не поддерживается",
   "Desteklenmeyen DWG sürümü: {version}": "Неподдерживаемая версия DWG: {version}",
   "Bu kap okuyucusu yalnız R13–R2000 (AC1012–AC1015) DWG dosyalarını açar": "Этот модуль чтения контейнера открывает только файлы DWG R13–R2000 (AC1012–AC1015)",
@@ -32,7 +32,7 @@
   "{h}: LINE verisi birebir yeniden kodlanamıyor; düzenleme reddedildi": "{h}: данные LINE невозможно точно перекодировать; редактирование отклонено",
   "{h} varlığının sahibi olan blok kaydı bulunamadı": "Запись блока, которой принадлежит примитив {h}, не найдена",
   "{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı": "{h} не является записью блока (BLOCK_HEADER); добавление не выполнено",
-  "Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi": "Не удалось определить активное пространство листа по заголовку; добавление в пространство листа отклонено",
+  "Etkin kâğıt alanı başlıktan belirlenemedi; kâğıt alanına ekleme reddedildi": "Не удалось определить активное пространство листа по заголовку; добавление в пространство листа отклонено",
   "{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi": "Примитив {h} не принадлежит записи блока {b} (владелец — {o}); удаление отклонено",
   "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu sürümde yok": "{h}: в блоке-владельце есть таблица порядка прорисовки (ACAD_SORTENTS); удаление в этой версии недоступно"
 }

@@ -364,7 +364,7 @@ async function termDialog() {
     const td = (tt) => h('td', { style: 'padding:1px 6px' }, tt == null ? '' : String(tt));
     const draw = () => {
       const s = strips[+pick.value];
-      if (!s) { box.replaceChildren(h('p', { class: 'muted' }, t('Çizimde klemens yok. Semboller → sema → "Klemens" yerleştirin; DT (-X1) ve numara (BN) verin.'))); return; }
+      if (!s) { box.replaceChildren(h('p', { class: 'muted' }, t('Çizimde klemens yok. Semboller → Şema → "Klemens" yerleştirin; DT (-X1) ve numara (BN) verin.'))); return; }
       box.replaceChildren(h('table', { style: 'width:100%;border-collapse:collapse;font-size:12px' },
         h('tr', {}, ...[t('No'), t('Sv.'), t('Tür'), t('Köprü'), t('İç'), t('Dış'), t('Kablo'), t('Damar'), t('Potansiyel'), t('Adres')].map((x) => h('th', { style: 'text-align:left;padding:1px 6px' }, x))),
         ...terminalRows([s]).map((r) => h('tr', {}, td(r.no), td(r.level), td(r.kind), td(r.bridge), td(r.inner), td(r.outer), td(r.cable), td(r.core), td(r.potential), td(r.address)))));

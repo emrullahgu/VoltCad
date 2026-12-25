@@ -61,13 +61,13 @@
   "Kurulum onayı bekleniyor…": "Ожидание подтверждения установки…",
   "Kurulum onayı bekleniyor": "Ожидание подтверждения установки",
   "İndirme ya da kurulum sürüyor; bitmesini bekleyin.": "Выполняется загрузка или установка; дождитесь завершения.",
-  "Çizim EKSİK gösteriliyor: {n} blok başvurusu açılım sınırını aştı ({names}).": {
+  "Çizim EKSİK gösteriliyor: {n} blok referansı açılım sınırını aştı ({names}).": {
     "one": "Чертёж показан НЕ ПОЛНОСТЬЮ: {n} вхождение блока превысило предел развёртывания ({names}).",
     "few": "Чертёж показан НЕ ПОЛНОСТЬЮ: {n} вхождения блоков превысили предел развёртывания ({names}).",
     "many": "Чертёж показан НЕ ПОЛНОСТЬЮ: {n} вхождений блоков превысили предел развёртывания ({names}).",
     "other": "Чертёж показан НЕ ПОЛНОСТЬЮ: {n} вхождения блоков превысили предел развёртывания ({names})."
   },
-  "EKSİK ÇIKTI: {n} blok başvurusu sınırda kesildi": "НЕПОЛНЫЙ ВЫВОД: вхождений блоков, обрезанных по пределу развёртывания: {n}",
+  "EKSİK ÇIKTI: {n} blok referansı sınırda kesildi": "НЕПОЛНЫЙ ВЫВОД: вхождений блоков, обрезанных по пределу развёртывания: {n}",
   "Çizdirme, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.": "Печать, изображения и 3D-вывод также будут неполными. Данные объектов не теряются: при сохранении чертежа блоки записываются без изменений.",
   "{n} nesne seçildi": {
     "one": "Выбран {n} объект",

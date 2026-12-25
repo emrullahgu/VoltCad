@@ -26,7 +26,7 @@
   "Cihaz belleği": "Device memory",
   "bilinmiyor (tarayıcı bildirmiyor)": "unknown (not reported by the browser)",
   "Bütçe": "Budget",
-  "Ayrıştırıcı işçisi": "Parser worker",
+  "Arka plan ayrıştırıcısı": "Parser worker",
   "ayrıştırma sonrası sonlandırma: {n}": "terminated after parsing: {n}",
   "Son dosya": "Last file",
   "tahmin": "estimate",
@@ -43,6 +43,6 @@
   "Ölçüm satırı panoya kopyalandı": "Measurement row copied to the clipboard",
   "Pano kullanılamadı; metni seçip kopyalayın": "Clipboard unavailable; select the text and copy it",
   "Ölçüm satırını kopyala": "Copy measurement row",
-  "{mb} (ana iş parçacığı payı; WASM işçisi hariç)": "{mb} (main-thread share; WASM worker excluded)",
+  "{mb} (ana işlem payı; arka plan ayrıştırıcısı hariç)": "{mb} (main-thread share; WASM worker excluded)",
   "Ayrıştırma süresi": "Parsing time"
 }

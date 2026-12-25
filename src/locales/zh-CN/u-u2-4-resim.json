@@ -32,21 +32,21 @@
     "other": "已剪裁 {n} 个图像"
   },
   "IMAGECLIP — kırpılacak resmin çerçevesine tıklayın:": "IMAGECLIP — 单击要剪裁的图像的边框：",
-  "Dosya başvurulu resim bulunamadı (gömülü altlık kırpılmaz)": "未找到文件参照图像（嵌入的底图无法剪裁）",
+  "Dosya referanslı resim bulunamadı (gömülü altlık kırpılmaz)": "未找到文件参照图像（嵌入的底图无法剪裁）",
   "IMAGECLIP — karşı köşe:": "IMAGECLIP — 对角点：",
   "IMAGECLIP — sonraki nokta ({n} nokta; Enter: bitir, U: geri):": {
     "other": "IMAGECLIP — 下一点（{n} 个点；Enter：结束，U：放弃）："
   },
   "IMAGECLIP — ilk köşe:": "IMAGECLIP — 第一个角点：",
   "IMAGECLIP — ilk nokta:": "IMAGECLIP — 第一点：",
-  "Önce dosya başvurulu bir resim seçin (IMAGEADJUST)": "请先选择文件参照图像 (IMAGEADJUST)",
+  "Önce dosya referanslı bir resim seçin (IMAGEADJUST)": "请先选择文件参照图像 (IMAGEADJUST)",
   "Resim ayarı — {n} resim": {
     "other": "图像调整 — {n} 个图像"
   },
   "Parlaklık (0–100, varsayılan 50)": "亮度（0–100，默认 50）",
   "Karşıtlık (0–100, varsayılan 50)": "对比度（0–100，默认 50）",
   "Soldurma (0–100, varsayılan 0)": "淡入度（0–100，默认 0）",
-  "Çizimde dosya başvurulu resim yok": "图形中没有文件参照图像",
+  "Çizimde dosya referanslı resim yok": "图形中没有文件参照图像",
   "Resim ekle — dosya başvurusu (DXF/DWG'ye yazılır)…": "附着图像 — 文件参照（写入 DXF/DWG）…",
   "Resmi kırp — IMAGECLIP": "剪裁图像 — IMAGECLIP",
   "Resim ayarı — parlaklık, karşıtlık, soldurma": "图像调整 — 亮度、对比度、淡入度",

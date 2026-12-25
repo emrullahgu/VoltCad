@@ -800,7 +800,7 @@ export function plcFindings(m, o = {}) {
       for (const [kind, k] of Object.entries(cap[s.uid] || {})) {
         if (!k.total) continue;
         const ratio = ((k.total - k.used) / k.total) * 100;
-        if (ratio + 1e-9 < goal) F(CODES.SPARE, t('{name} {kind}: yedek {ratio} % ({free}/{total}) < hedef {goal} %', { name: s.name, kind, ratio: (Math.round(ratio * 10) / 10).toLocaleString(numLocale()), free: k.total - k.used, total: k.total, goal }), `${s.uid}|${kind}`, { data: { ratio, goal } });
+        if (ratio + 1e-9 < goal) F(CODES.SPARE, t('{name} {kind}: yedek %{ratio} ({free}/{total}) < hedef %{goal}', { name: s.name, kind, ratio: (Math.round(ratio * 10) / 10).toLocaleString(numLocale()), free: k.total - k.used, total: k.total, goal }), `${s.uid}|${kind}`, { data: { ratio, goal } });
       }
     }
   }

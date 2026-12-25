@@ -267,7 +267,7 @@ export class InplaceR2000 {
     const ms = this.modelSpace(), ps = this.paperSpace();
     const entmode = block === ms ? 2 : block === ps ? 1 : 0;
     if (entmode === 0 && !ps && /^\*PAPER_SPACE/.test(String(this.open(block).o.name).toUpperCase())) {
-      throw new Error(N_('Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi'));
+      throw new Error(N_('Etkin kâğıt alanı başlıktan belirlenemedi; kâğıt alanına ekleme reddedildi'));
     }
     const bh = this.open(block);
     const last = bh.o.lastEnt | 0;

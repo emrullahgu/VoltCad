@@ -39,7 +39,7 @@
   "Başvuru nesnesi seçilmedi": "No se ha designado ningún objeto de referencia",
   "Yazıları öne al": "Traer textos delante",
   "Taramaları arkaya gönder": "Enviar sombreados detrás",
-  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Göstergeler (G) / Hepsi (H)] <Hepsi>:": "TEXTTOFRONT — [Texto (T) / Cotas (D) / Directrices (L) / Todo (A)] <Todo>:",
+  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Kılavuzlar (G) / Hepsi (H)] <Hepsi>:": "TEXTTOFRONT — [Texto (T) / Cotas (D) / Directrices (L) / Todo (A)] <Todo>:",
   "{n} nesne öne alındı": {
     "one": "{n} objeto traído delante",
     "many": "{n} objetos traídos delante",

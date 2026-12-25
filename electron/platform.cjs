@@ -111,7 +111,7 @@ function menuTemplate(platform = process.platform, { appName = 'VoltCad 2026', i
       label: tc('menü', 'Düzen'), role: 'editMenu', submenu: [
         { role: 'undo', label: t('Geri al') }, { role: 'redo', label: t('Yinele') }, { type: 'separator' },
         { role: 'cut', label: t('Kes') }, { role: 'copy', label: t('Kopyala') }, { role: 'paste', label: t('Yapıştır') },
-        { role: 'pasteAndMatchStyle', label: t('Yapıştır ve biçemi eşle') }, { role: 'delete', label: t('Sil') }, { role: 'selectAll', label: t('Tümünü seç') },
+        { role: 'pasteAndMatchStyle', label: t('Yapıştır ve stili eşle') }, { role: 'delete', label: t('Sil') }, { role: 'selectAll', label: t('Tümünü seç') },
       ],
     },
     { label: t('Görünüm'), submenu: view },

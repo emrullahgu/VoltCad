@@ -40,7 +40,7 @@
   "geçersiz çizgi kalınlığı: {v}": "invalid lineweight: {v}",
   "Kalınlık: ": "Thickness: ",
   "Katman adları <geçerli>: ": "Layer names <current>: ",
-  "Geçerli katman \"{name}\" de kapatılsın mı? [Yes/No] <N>: ": "Also turn off the current layer \"{name}\"? [Yes/No] <N>: ",
+  "Geçerli katman \"{name}\" de kapatılsın mı? [Evet(Y)/Hayır(N)] <N>: ": "Also turn off the current layer \"{name}\"? [Yes/No] <N>: ",
   "geçersiz katman adı: {name}": "invalid layer name: {name}",
   "LAYER seçeneği [Make/Set/New/ON/OFF/Color/Ltype/LWeight/Plot/Freeze/Thaw/LOck/Unlock]: ": "LAYER option [Make/Set/New/ON/OFF/Color/Ltype/LWeight/Plot/Freeze/Thaw/LOck/Unlock]: ",
   "Çizdir [Plot/No plot]: ": "Plotting [Plot/No plot]: ",
@@ -238,7 +238,7 @@
   "Askıdaki betiği sürdür": "Resume suspended script",
   "dize bekleniyordu: {x}": "string expected: {x}",
   "Alignment: 0..14 bekleniyordu": "Alignment: 0..14 expected",
-  "PaperSpace desteklenmiyor (LISP model uzayında çalışır)": "PaperSpace is not supported (LISP works in model space)",
+  "PaperSpace desteklenmiyor (LISP model alanında çalışır)": "PaperSpace is not supported (LISP works in model space)",
   "Anahtar bulunamadı: {name}": "Key not found: {name}",
   "Yöntem yalnız çizimdeki nesnelerde kullanılabilir": "This method can only be used on objects in the drawing",
   "Nesnenin sınır kutusu yok": "The object has no bounding box",
@@ -276,7 +276,7 @@
   "işlev bu değer için tanımsız: {x}": "function undefined for argument: {x}",
   "ölçek sıfır olamaz": "the scale cannot be zero",
   "elips eksen oranı 0 ile 1 arasında olmalı": "the ellipse axis ratio must be between 0 and 1",
-  "LISP yalnız model uzayına yazar": "LISP writes to model space only",
+  "LISP yalnız model alanına yazar": "LISP writes to model space only",
   "ölçü stili yok: {name}": "dimension style not found: {name}",
   "entmod: {type} nesnesinin {code} grubu değiştirilemez": "entmod: group {code} of {type} cannot be changed"
 }

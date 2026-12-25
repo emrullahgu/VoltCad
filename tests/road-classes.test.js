@@ -364,7 +364,7 @@ test('sihirbaz doğrulama: en_kucuk/en_buyuk/taban tamsayı ve aralıkta olmalı
   v = bad((a) => { a.M.en_kucuk = 5; a.M.en_buyuk = 3; });
   assert.ok(v.errors.some((e) => /M\.en_kucuk.*M\.en_buyuk/.test(e)), v.errors.join('\n'));
   v = bad((a) => { a.P.taban = 6.5; });
-  assert.ok(v.errors.some((e) => /P\.taban/.test(e) && /tamsayı/.test(e)), v.errors.join('\n'));
+  assert.ok(v.errors.some((e) => /P\.taban/.test(e) && /tam sayı/.test(e)), v.errors.join('\n'));
   assert.deepEqual(validateClassRules(filledRules()).errors, []);
 });
 

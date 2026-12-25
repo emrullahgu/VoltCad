@@ -36,7 +36,7 @@
     "other": "{n} imágenes delimitadas"
   },
   "IMAGECLIP — kırpılacak resmin çerçevesine tıklayın:": "IMAGECLIP — haga clic en el marco de la imagen que desea delimitar:",
-  "Dosya başvurulu resim bulunamadı (gömülü altlık kırpılmaz)": "No se ha encontrado ninguna imagen con referencia a archivo (los calcos subyacentes incrustados no se delimitan)",
+  "Dosya referanslı resim bulunamadı (gömülü altlık kırpılmaz)": "No se ha encontrado ninguna imagen con referencia a archivo (los calcos subyacentes incrustados no se delimitan)",
   "IMAGECLIP — karşı köşe:": "IMAGECLIP — esquina opuesta:",
   "IMAGECLIP — sonraki nokta ({n} nokta; Enter: bitir, U: geri):": {
     "one": "IMAGECLIP — punto siguiente ({n} punto; Intro: terminar, U: deshacer):",
@@ -45,7 +45,7 @@
   },
   "IMAGECLIP — ilk köşe:": "IMAGECLIP — primera esquina:",
   "IMAGECLIP — ilk nokta:": "IMAGECLIP — primer punto:",
-  "Önce dosya başvurulu bir resim seçin (IMAGEADJUST)": "Designe primero una imagen con referencia a archivo (IMAGEADJUST)",
+  "Önce dosya referanslı bir resim seçin (IMAGEADJUST)": "Designe primero una imagen con referencia a archivo (IMAGEADJUST)",
   "Resim ayarı — {n} resim": {
     "one": "Ajuste de imagen — {n} imagen",
     "many": "Ajuste de imagen — {n} imágenes",
@@ -54,7 +54,7 @@
   "Parlaklık (0–100, varsayılan 50)": "Brillo (0–100, por defecto 50)",
   "Karşıtlık (0–100, varsayılan 50)": "Contraste (0–100, por defecto 50)",
   "Soldurma (0–100, varsayılan 0)": "Difuminado (0–100, por defecto 0)",
-  "Çizimde dosya başvurulu resim yok": "El dibujo no contiene imágenes con referencia a archivo",
+  "Çizimde dosya referanslı resim yok": "El dibujo no contiene imágenes con referencia a archivo",
   "Resim ekle — dosya başvurusu (DXF/DWG'ye yazılır)…": "Enlazar imagen — referencia a archivo (se escribe en DXF/DWG)…",
   "Resmi kırp — IMAGECLIP": "Delimitar imagen — IMAGECLIP",
   "Resim ayarı — parlaklık, karşıtlık, soldurma": "Ajuste de imagen — brillo, contraste, difuminado",

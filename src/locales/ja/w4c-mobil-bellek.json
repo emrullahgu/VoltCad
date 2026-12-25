@@ -26,7 +26,7 @@
   "Cihaz belleği": "デバイスのメモリ",
   "bilinmiyor (tarayıcı bildirmiyor)": "不明（ブラウザーが報告しません）",
   "Bütçe": "予算",
-  "Ayrıştırıcı işçisi": "パーサー ワーカー",
+  "Arka plan ayrıştırıcısı": "パーサー ワーカー",
   "ayrıştırma sonrası sonlandırma: {n}": "解析後に終了: {n}",
   "Son dosya": "最後のファイル",
   "tahmin": "推定",
@@ -43,6 +43,6 @@
   "Ölçüm satırı panoya kopyalandı": "測定行をクリップボードにコピーしました",
   "Pano kullanılamadı; metni seçip kopyalayın": "クリップボードを使用できません。テキストを選択してコピーしてください",
   "Ölçüm satırını kopyala": "測定行をコピー",
-  "{mb} (ana iş parçacığı payı; WASM işçisi hariç)": "{mb}（メイン スレッド分、WASM ワーカーを除く）",
+  "{mb} (ana işlem payı; arka plan ayrıştırıcısı hariç)": "{mb}（メイン スレッド分、WASM ワーカーを除く）",
   "Ayrıştırma süresi": "解析時間"
 }

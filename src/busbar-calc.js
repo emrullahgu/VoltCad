@@ -42,7 +42,7 @@ export const REFS = {
   support: t('IEC 60865-1:2011 madde 5.4.4 (mesnet kuvvetleri; eş. 11)'),
   freq: t('IEC 60865-1:2011 madde 5.4.5 (doğal frekans; eş. 12) ve Tablo 3 (mesnet türleri)'),
   thermal: t('IEC 60865-1:2011 madde 6 (ısıl etki, adyabatik ısınma)'),
-  example: t('IEC 60865-2 (hesap örnekleri) — yayımlanmış örnek gömülmez; testte bağımsız doğrulama (Biot–Savart zaman alanı, kiriş frekans denklemleri)'),
+  example: t('IEC 60865-2 (hesap örnekleri) — yayımlanmış örnek gömülmez; bağımsız sayısal doğrulama (Biot–Savart zaman alanı, kiriş frekans denklemleri)'),
   cabinet: 'IEC 61439-1:2011 md. 5.3.3 / 5.3.4 (Ipk / Icw) — src/cabinet.js ratingCheck (salt okuma)',
 };
 

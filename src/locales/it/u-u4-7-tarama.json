@@ -39,7 +39,7 @@
   "Başvuru nesnesi seçilmedi": "Nessun oggetto di riferimento selezionato",
   "Yazıları öne al": "Porta testi in primo piano",
   "Taramaları arkaya gönder": "Porta tratteggi in fondo",
-  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Göstergeler (G) / Hepsi (H)] <Hepsi>:": "PORTA TESTI IN PRIMO PIANO — [Testo (T) / Quote (D) / Direttrici (L) / Tutti (A)] <Tutti>:",
+  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Kılavuzlar (G) / Hepsi (H)] <Hepsi>:": "PORTA TESTI IN PRIMO PIANO — [Testo (T) / Quote (D) / Direttrici (L) / Tutti (A)] <Tutti>:",
   "{n} nesne öne alındı": {
     "one": "{n} oggetto portato in primo piano",
     "many": "{n} oggetti portati in primo piano",

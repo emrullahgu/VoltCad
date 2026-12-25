@@ -39,7 +39,7 @@
   "Başvuru nesnesi seçilmedi": "Aucun objet de référence sélectionné",
   "Yazıları öne al": "Mettre les textes au premier plan",
   "Taramaları arkaya gönder": "Mettre les hachures à l’arrière-plan",
-  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Göstergeler (G) / Hepsi (H)] <Hepsi>:": "TEXTTOFRONT — [Texte (T) / Cotes (D) / Lignes de repère (L) / Tout (A)] <Tout> :",
+  "YAZILARI ÖNE AL — [Metin (M) / Ölçüler (OL) / Kılavuzlar (G) / Hepsi (H)] <Hepsi>:": "TEXTTOFRONT — [Texte (T) / Cotes (D) / Lignes de repère (L) / Tout (A)] <Tout> :",
   "{n} nesne öne alındı": {
     "one": "{n} objet mis au premier plan",
     "many": "{n} objets mis au premier plan",

@@ -190,7 +190,7 @@ export function auditEntity(e0, ctx = {}) {
     const badV = (q) => { const v = q?.vertex || q; return !v || !Number.isFinite(v.x) || !Number.isFinite(v.y) || (v.z !== undefined && !Number.isFinite(v.z)); }; // MLINE köşesi {vertex, …}
     const nBad = e0.vertices.filter(badV).length;
     if (nBad) { w().vertices = e.vertices.filter((v) => !badV(v)); fixes.push('nanVert'); desc.push(tOut('{n} geçersiz köşe', { n: nBad })); }
-    if (e.vertices.some((v) => v.bulge !== undefined && !Number.isFinite(v.bulge))) { w().vertices = e.vertices.map((v) => (Number.isFinite(v.bulge) || v.bulge === undefined ? v : { ...v, bulge: 0 })); fixes.push('badValue'); desc.push(tOut('geçersiz bulge → 0')); }
+    if (e.vertices.some((v) => v.bulge !== undefined && !Number.isFinite(v.bulge))) { w().vertices = e.vertices.map((v) => (Number.isFinite(v.bulge) || v.bulge === undefined ? v : { ...v, bulge: 0 })); fixes.push('badValue'); desc.push(tOut('geçersiz yay eğriliği (bulge) → 0')); }
     if ((e.type === 'LWPOLYLINE' || e.type === 'POLYLINE2D' || e.type === 'POLYLINE3D') && e.vertices.length < 2) return { e: null, fixes: ['nan'], desc: [tOut('2\'den az geçerli köşe')] };
   }
   // katman

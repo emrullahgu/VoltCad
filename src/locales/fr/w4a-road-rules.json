@@ -51,7 +51,7 @@
   "Hesaplanan sınıf numarası {n} aralık dışı; {lo}…{hi} aralığına kırpıldı": "Le numéro de classe calculé {n} est hors plage ; ramené à la plage {lo}…{hi}",
   "Profil verisi bir JSON nesnesi olmalı": "Les données de profil doivent être un objet JSON",
   "Yinelenen satır kimliği: {id}": "Identifiant de ligne en double : {id}",
-  "{key} ≥ 0 tamsayı olmalı": "{key} doit être un entier ≥ 0",
+  "{key} ≥ 0 tam sayı olmalı": "{key} doit être un entier ≥ 0",
   "Bilinmeyen kavşak yöntemi: {m}": "Méthode d’intersection inconnue : {m}",
   "TEDAŞ profili doğrulanmamış": "Profil TEDAŞ non vérifié",
   "Çizelge 2 satırı bulunamadı: {id}": "Ligne du tableau 2 introuvable : {id}",
@@ -61,7 +61,7 @@
   "Kavşak kuralı doğrulanmamış": "Règle d’intersection non vérifiée",
   "Bilinmeyen seçim yöntemi: {m}": "Méthode de sélection inconnue : {m}",
   "{key} boş olmayan metin olmalı": "{key} doit être une chaîne non vide",
-  "{key} tamsayı olmalı": "{key} doit être un entier",
-  "{key} {lo}…{hi} aralığında tamsayı olmalı": "{key} doit être un entier compris dans la plage {lo}…{hi}",
+  "{key} tam sayı olmalı": "{key} doit être un entier",
+  "{key} {lo}…{hi} aralığında tam sayı olmalı": "{key} doit être un entier compris dans la plage {lo}…{hi}",
   "{a} {b} değerinden büyük olamaz": "{a} ne peut pas être supérieur à {b}"
 }

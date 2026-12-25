@@ -46,7 +46,7 @@
   "F7 yalnız ızgarayı gösterir; imleci ızgaraya ya da polar adımlarına F9 yakalaması kenetler. Izgara aralığı 0 ise yakalama aralığı kullanılır.": "F7은 그리드를 표시하기만 합니다. 커서를 그리드 또는 극좌표 증분에 고정하는 것은 F9 스냅입니다. 그리드 간격이 0이면 스냅 간격이 사용됩니다.",
   "Nesne yakalama izleme ayarları": "객체 스냅 추적 설정",
   "Polar açı ölçümü": "극좌표 각도 측정",
-  "Kutupsal izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "극좌표 추적을 켜면 직교 모드(F8)가 꺼집니다. Shift 키를 누르고 있는 동안에는 직교 모드가 일시적으로 반전됩니다. 추가 각도는 증분이 아니며 해당 각도만 추적됩니다(최대 {n}개).",
+  "Polar izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "극좌표 추적을 켜면 직교 모드(F8)가 꺼집니다. Shift 키를 누르고 있는 동안에는 직교 모드가 일시적으로 반전됩니다. 추가 각도는 증분이 아니며 해당 각도만 추적됩니다(최대 {n}개).",
   "Izgara görüntüsü (F7) — sağ tık: ayarlar": "그리드 표시(F7) — 마우스 오른쪽 클릭: 설정",
   "Yakalama (F9): ızgara ya da PolarSnap — sağ tık: tür ve ayarlar": "스냅(F9): 그리드 또는 PolarSnap — 마우스 오른쪽 클릭: 유형 및 설정",
   "Polar izleme (F10) — sağ tık: artım açısı ve izleme ayarları": "극좌표 추적(F10) — 마우스 오른쪽 클릭: 증분 각도 및 추적 설정",

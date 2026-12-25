@@ -207,7 +207,7 @@ export function longitudinalUniformity(line) {
  */
 export function computeLuminance(road, types, table, opts = {}) {
   const { MF = 1, typeId, outOfRange = 'zero', direction = 1, observer = {}, carriageways } = opts;
-  if (!fin(MF) || MF <= 0 || MF > 1) fail(N_('Bakım katsayısı 0 ile 1 arasında olmalı'));
+  if (!fin(MF) || MF <= 0 || MF > 1) fail(N_('Bakım faktörü 0 ile 1 arasında olmalı'));
   if (!OUT_OF_RANGE.includes(outOfRange)) fail(N_('Geçersiz tablo dışı kuralı: {v}'), { v: String(outOfRange) });
   const tb = validateTable(table, { allowSubsetAxes: true });
   const layout = road?.luminaires ? road : layoutRoad(road);
@@ -256,7 +256,7 @@ export function computeLuminance(road, types, table, opts = {}) {
 
   if (!tb.dogrulandi) warnings.push(msg(N_('r-tablosu değerleri kullanıcı tarafından doğrulanmadı')));
   if (edition === 'prEN2026') warnings.push(msg(N_('prEN 13201-3:2026 henüz taslaktır: ızgara ve gözlemci kuralları 2015 baskısıyla aynı alındı (doğrulanmalı)')));
-  if (MF === 1 && opts.MF == null) warnings.push(msg(N_('Bakım katsayısı verilmedi, MF = 1 alındı')));
+  if (MF === 1 && opts.MF == null) warnings.push(msg(N_('Bakım faktörü verilmedi, MF = 1 alındı')));
   warnings.push(msg(N_('Kuru yol, yalnız doğrudan bileşen. Sonuç tasarım yardımıdır; TEDAŞ onayı ya da kabul ölçümü yerine geçmez')));
 
   return {

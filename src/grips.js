@@ -361,7 +361,7 @@ const O = {
   addfit: () => ({ id: 'addfit', label: t('Uydurma noktası ekle'), prompt: t('Yeni uydurma noktasını belirtin') }),
   remfit: () => ({ id: 'remfit', label: t('Uydurma noktasını sil'), now: true }),
   refine: () => ({ id: 'refine', label: t('Köşeyi böl (biçim korunur)'), now: true }),
-  showcv: () => ({ id: 'showcv', label: t('Denetim noktalarını göster'), now: true, view: 'cv' }),
+  showcv: () => ({ id: 'showcv', label: t('Kontrol noktalarını göster'), now: true, view: 'cv' }),
   showfit: () => ({ id: 'showfit', label: t('Uydurma noktalarını göster'), now: true, view: 'fit' }),
   remcv: () => ({ id: 'remcv', label: t('Köşe sil'), now: true }),
 };
@@ -383,7 +383,7 @@ export function gripOptions(e, k) {
   if (e.type === 'ARC' && k === 'amid') return [O.stretch(), O.radius()];
   if (e.type === 'SPLINE' && k[0] === 'f') return [O.stretch(), O.addfit(), off(O.remfit(), e.fitPoints.length <= (fitTwin(e) ? 3 : 2), t('En az 2 uydurma noktası kalmalı')), ...(hasCv(e) ? [O.showcv()] : [])];
   if (e.type === 'SPLINE' && k[0] === 'c') {
-    return [O.stretch(), ...(cvTwin(e) ? [] : [O.refine(), off(O.remcv(), !canRemoveCv(e), t('Bu derece için denetim noktası sayısı en azda'))]), ...(e.fitPoints?.length >= 2 ? [O.showfit()] : [])];
+    return [O.stretch(), ...(cvTwin(e) ? [] : [O.refine(), off(O.remcv(), !canRemoveCv(e), t('Bu derece için kontrol noktası sayısı en azda'))]), ...(e.fitPoints?.length >= 2 ? [O.showfit()] : [])];
   }
   return only;
 }

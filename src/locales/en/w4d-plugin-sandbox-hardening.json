@@ -16,7 +16,7 @@
   "Kullanıcı onaylamadı: {permission}": "The user did not approve: {permission}",
   "yanıt vermiyor": "not responding",
   "Ağ isteği engellendi: {method} {url} ({reason})": "Network request blocked: {method} {url} ({reason})",
-  "Yanıt vermiyor: nabız {s} sn kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "Not responding: no heartbeat for {s} s, plug-in stopped (possible infinite loop or hang)",
+  "Yanıt vermiyor: yaşam sinyali {s} s kesildi, eklenti durduruldu (sonsuz döngü ya da kilitlenme olabilir)": "Not responding: no heartbeat for {s} s, plug-in stopped (possible infinite loop or hang)",
   "{name} yanıt vermiyor, durduruldu ({s} sn)": "{name} is not responding and was stopped ({s} s)",
   "Bu eklentinin ağ erişimi kapalı (Eklenti yöneticisi → Ağ)": "Network access is turned off for this plug-in (Plug-in manager → Network)",
   "Amaç: {purpose}": "Purpose: {purpose}",

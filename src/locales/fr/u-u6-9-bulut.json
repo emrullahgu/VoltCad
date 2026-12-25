@@ -51,7 +51,7 @@
   "Bulut depo adresi: {url}": "Adresse du stockage cloud : {url}",
   "Bulut depo ayarları": "Paramètres du stockage cloud",
   "Bulut depo hatası: {message}": "Erreur du stockage cloud : {message}",
-  "Bulut depo için hesabınızla giriş yapın. (Geliştirme: BULUTBELIRTEC komutuyla belirteç girilebilir.)": "Connectez-vous à votre compte pour utiliser le stockage cloud. (Développement : un jeton peut être saisi avec la commande CLOUDTOKEN.)",
+  "Bulut depo için hesabınızla giriş yapın.": "Connectez-vous à votre compte pour utiliser le stockage cloud.",
   "Bulut depo…": "Stockage cloud…",
   "Bulut kasası kilitlendi; anahtarlar bellekten silindi.": "Coffre cloud verrouillé ; clés effacées de la mémoire.",
   "Bulut kasası kilitli.": "Le coffre cloud est verrouillé.",

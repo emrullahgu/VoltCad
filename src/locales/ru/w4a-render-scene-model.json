@@ -21,7 +21,7 @@
   "Görünüme uygula": "Применить к виду",
   "Kamerayı sil": "Удалить камеру",
   "Render sahnesi (RSAHNE)": "Сцена визуализации (RSAHNE)",
-  "Görselleştirme — fotometrik hesap değildir. Hesap değerleri FOTOMETRİ / radyozite sonuçlarından gelir.": "Визуализация — не является фотометрическим расчётом. Расчётные значения берутся из результатов FOTOMETRİ / метода излучательности (radiosity).",
+  "Görselleştirme — fotometrik hesap değildir. Hesap değerleri FOTOMETRİ / radyozite sonuçlarından gelir.": "Визуализация — не является фотометрическим расчётом. Расчётные значения берутся из результатов PHOTOMETRY / метода излучательности (radiosity).",
   "Pozlama": "Экспозиция",
   "Diyafram (f/N)": "Диафрагма (f/N)",
   "Enstantane (s)": "Выдержка (с)",
@@ -86,5 +86,5 @@
   "Çizim birimi geçersiz": "Недопустимая единица чертежа",
   "Kamera konumu ile hedefi aynı": "Положение камеры совпадает с целью",
   "Render kamerası okunamadı": "Не удалось прочитать камеру визуализации",
-  "{field}: 1–{max} arası tamsayı olmalı": "{field}: должно быть целым числом от 1 до {max}"
+  "{field}: 1–{max} arası tam sayı olmalı": "{field}: должно быть целым числом от 1 до {max}"
 }

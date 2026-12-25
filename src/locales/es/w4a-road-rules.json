@@ -51,7 +51,7 @@
   "Hesaplanan sınıf numarası {n} aralık dışı; {lo}…{hi} aralığına kırpıldı": "El número de clase calculado {n} está fuera de rango; se ha limitado al rango {lo}…{hi}",
   "Profil verisi bir JSON nesnesi olmalı": "Los datos del perfil deben ser un objeto JSON",
   "Yinelenen satır kimliği: {id}": "ID de fila duplicado: {id}",
-  "{key} ≥ 0 tamsayı olmalı": "{key} debe ser un número entero ≥ 0",
+  "{key} ≥ 0 tam sayı olmalı": "{key} debe ser un número entero ≥ 0",
   "Bilinmeyen kavşak yöntemi: {m}": "Método de intersección desconocido: {m}",
   "TEDAŞ profili doğrulanmamış": "Perfil TEDAŞ no verificado",
   "Çizelge 2 satırı bulunamadı: {id}": "No se ha encontrado la fila de la Tabla 2: {id}",
@@ -61,7 +61,7 @@
   "Kavşak kuralı doğrulanmamış": "Regla de intersección no verificada",
   "Bilinmeyen seçim yöntemi: {m}": "Método de selección desconocido: {m}",
   "{key} boş olmayan metin olmalı": "{key} debe ser una cadena no vacía",
-  "{key} tamsayı olmalı": "{key} debe ser un número entero",
-  "{key} {lo}…{hi} aralığında tamsayı olmalı": "{key} debe ser un número entero en el rango {lo}…{hi}",
+  "{key} tam sayı olmalı": "{key} debe ser un número entero",
+  "{key} {lo}…{hi} aralığında tam sayı olmalı": "{key} debe ser un número entero en el rango {lo}…{hi}",
   "{a} {b} değerinden büyük olamaz": "{a} no puede ser mayor que {b}"
 }

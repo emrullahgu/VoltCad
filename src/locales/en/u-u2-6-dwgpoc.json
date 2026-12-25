@@ -11,7 +11,7 @@
   "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}: deleting objects with reactors, an extension dictionary or sub-entities is not available in this version",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "Container is read/written; header fields follow the R2000 branch, editing not tested",
   "Değiştir/ekle/sil; değişmeyen nesneler bayt bayt aynı": "Modify/add/delete; unchanged objects stay byte-identical",
-  "Kap okunur/yazılır; nesne düzenleyicisi (R2004 nesne başlığı) yazılmadı, örnek dosya yok": "Container is read/written; no object editor (R2004 object header) yet, no sample file",
+  "Kap okunur/yazılır; yerinde nesne düzenleme (R2004) bu sürümde desteklenmez": "The container is read/written; in-place object editing (R2004) is not supported in this version",
   "R2007 kabı (Reed-Solomon) desteklenmiyor": "The R2007 container (Reed-Solomon) is not supported",
   "Desteklenmeyen DWG sürümü: {version}": "Unsupported DWG version: {version}",
   "Bu kap okuyucusu yalnız R13–R2000 (AC1012–AC1015) DWG dosyalarını açar": "This container reader only opens R13–R2000 (AC1012–AC1015) DWG files",
@@ -32,7 +32,7 @@
   "{h}: LINE verisi birebir yeniden kodlanamıyor; düzenleme reddedildi": "{h}: LINE data cannot be re-encoded exactly; edit refused",
   "{h} varlığının sahibi olan blok kaydı bulunamadı": "The block record that owns entity {h} was not found",
   "{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı": "{h} is not a block record (BLOCK_HEADER); nothing was added",
-  "Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi": "The active paper space could not be determined from the header; adding to paper space was refused",
+  "Etkin kâğıt alanı başlıktan belirlenemedi; kâğıt alanına ekleme reddedildi": "The active paper space could not be determined from the header; adding to paper space was refused",
   "{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi": "Entity {h} does not belong to block record {b} (its owner is {o}); delete refused",
   "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu sürümde yok": "{h}: its owner block has a draw order table (ACAD_SORTENTS); deleting is not available in this version"
 }

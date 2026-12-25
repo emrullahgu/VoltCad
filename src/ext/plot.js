@@ -270,7 +270,7 @@ export function plotDialog(H = getHost(), { mode = 'plot', setup = null, ctx = n
     const style = sel(tables.map((n) => [n, n || t('Yok (renkli)')]), s.styleTable);
     const plotStyles = chk(s.plotStyles, t('Çizim stilleriyle yazdır'));
     // --- gölgeleme
-    const shade = sel([['asDisplayed', t('Görüntülendiği gibi')], ['wireframe', t('Tel kafes')], ['hidden', t('Gizli çizgi')], ['rendered', t('Tarama / gölgeli')]], s.shade);
+    const shade = sel([['asDisplayed', t('Görüntülendiği gibi')], ['wireframe', t('Tel kafes')], ['hidden', t('Gizli çizgi')], ['rendered', t('Kaplamalı / gölgeli')]], s.shade);
     const quality = sel(QUALITY.map((q) => [q, { draft: t('Taslak'), preview: t('Önizleme'), normal: t('Normal'), presentation: t('Sunum'), maximum: t('En yüksek'), custom: t('Özel') }[q]]), s.quality);
     const dpi = numIn(s.dpi, 70, '1');
     // --- seçenekler

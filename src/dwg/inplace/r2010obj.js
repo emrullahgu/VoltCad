@@ -251,7 +251,7 @@ export function parseBlockHeader2010(b, at, version, typeOf) {
 /** Sahiplik listesini değiştir (ekle/çıkar) → yeni kayıt. Veri: yalnız BL sayısı yeniden yazılır; tutamaçlar: değişmeyenler ham */
 export function rewriteBlockOwned2010(b, bh, { add = [], remove = new Set() } = {}) {
   const p = bh.p;
-  if (bh.isXref || bh.overlaid) throw err(N_('Dış başvuru bloğunda sahiplik listesi yok'));
+  if (bh.isXref || bh.overlaid) throw err(N_('Dış referans bloğunda sahiplik listesi yok'));
   const kept = bh.entities.filter((e) => !remove.has(e.abs));
   if (kept.length + remove.size !== bh.entities.length && remove.size) {
     const miss = [...remove].filter((h) => !bh.entities.some((e) => e.abs === h));

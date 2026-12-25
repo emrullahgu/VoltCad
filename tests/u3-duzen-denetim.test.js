@@ -90,7 +90,7 @@ test('KOPYALA: bütün kopyalar geri alınınca Enter bitirir, kaynağın üstü
 });
 
 test('EXPLODE: dış başvuru parçalanmaz; eğik iç içe blokta yazı varken daire kesin elips kalır', () => {
-  let r = rig([ins('K')], { K: [line(0, 0, 1, 1)] }); r.doc.blocks.get('K').flags = 4; r.sel(...r.ids).go('X').idle(); assert.equal(r.last().type, 'INSERT'); assert.match(r.msg, /dış başvuru/);
+  let r = rig([ins('K')], { K: [line(0, 0, 1, 1)] }); r.doc.blocks.get('K').flags = 4; r.sel(...r.ids).go('X').idle(); assert.equal(r.last().type, 'INSERT'); assert.match(r.msg, /dış referans/);
   r = rig([ins('A', { xScale: 2 })], { A: [ins('B', { rotation: 0.5 })], B: [circle(0, 0, 1), { type: 'TEXT', ...B, text: 'x', startPoint: { x: 0, y: 0, z: 0 }, textHeight: 1 }] });
   r.sel(...r.ids).go('X').idle(); assert.deepEqual(r.all().map((e) => e.type), ['ELLIPSE', 'TEXT']); near(r.last('ELLIPSE').axisRatio, 0.5);
 });

@@ -32,21 +32,21 @@
     "other": "이미지 {n}개를 잘랐습니다"
   },
   "IMAGECLIP — kırpılacak resmin çerçevesine tıklayın:": "IMAGECLIP — 자를 이미지의 프레임을 클릭하십시오:",
-  "Dosya başvurulu resim bulunamadı (gömülü altlık kırpılmaz)": "파일로 참조된 이미지를 찾을 수 없습니다(포함된 언더레이는 자를 수 없습니다)",
+  "Dosya referanslı resim bulunamadı (gömülü altlık kırpılmaz)": "파일로 참조된 이미지를 찾을 수 없습니다(포함된 언더레이는 자를 수 없습니다)",
   "IMAGECLIP — karşı köşe:": "IMAGECLIP — 반대 구석:",
   "IMAGECLIP — sonraki nokta ({n} nokta; Enter: bitir, U: geri):": {
     "other": "IMAGECLIP — 다음 점(점 {n}개, Enter: 종료, U: 명령 취소):"
   },
   "IMAGECLIP — ilk köşe:": "IMAGECLIP — 첫 번째 구석:",
   "IMAGECLIP — ilk nokta:": "IMAGECLIP — 첫 번째 점:",
-  "Önce dosya başvurulu bir resim seçin (IMAGEADJUST)": "먼저 파일로 참조된 이미지를 선택하십시오(IMAGEADJUST)",
+  "Önce dosya referanslı bir resim seçin (IMAGEADJUST)": "먼저 파일로 참조된 이미지를 선택하십시오(IMAGEADJUST)",
   "Resim ayarı — {n} resim": {
     "other": "이미지 조정 — 이미지 {n}개"
   },
   "Parlaklık (0–100, varsayılan 50)": "밝기(0–100, 기본값 50)",
   "Karşıtlık (0–100, varsayılan 50)": "대비(0–100, 기본값 50)",
   "Soldurma (0–100, varsayılan 0)": "페이드(0–100, 기본값 0)",
-  "Çizimde dosya başvurulu resim yok": "도면에 파일로 참조된 이미지가 없습니다",
+  "Çizimde dosya referanslı resim yok": "도면에 파일로 참조된 이미지가 없습니다",
   "Resim ekle — dosya başvurusu (DXF/DWG'ye yazılır)…": "이미지 부착 — 파일 참조(DXF/DWG에 기록됨)…",
   "Resmi kırp — IMAGECLIP": "이미지 자르기 — IMAGECLIP",
   "Resim ayarı — parlaklık, karşıtlık, soldurma": "이미지 조정 — 밝기, 대비, 페이드",

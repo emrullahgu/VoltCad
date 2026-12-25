@@ -113,7 +113,7 @@
     "other": "ضُمّ {n} خط متعدد → خطوط متعددة: {k}"
   },
   "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "حدِّد الكائن المصدر أو عدة كائنات لضمّها معًا",
-  "{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
+  "{n} dış referans parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
     "zero": "لا يمكن تفكيك {n} مرجع خارجي (حوّلها أولًا إلى كتل باستخدام «ربط» في XREF)",
     "one": "لا يمكن تفكيك مرجع خارجي واحد ({n}) (حوّله أولًا إلى كتلة باستخدام «ربط» في XREF)",
     "two": "لا يمكن تفكيك مرجعين خارجيين ({n}) (حوّلهما أولًا إلى كتلتين باستخدام «ربط» في XREF)",

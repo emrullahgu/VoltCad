@@ -46,7 +46,7 @@
   "F7 yalnız ızgarayı gösterir; imleci ızgaraya ya da polar adımlarına F9 yakalaması kenetler. Izgara aralığı 0 ise yakalama aralığı kullanılır.": "F7 только отображает сетку; к узлам сетки или полярным шагам курсор фиксирует шаговая привязка F9. Если шаг сетки равен 0, используется шаг привязки.",
   "Nesne yakalama izleme ayarları": "Параметры объектного отслеживания",
   "Polar açı ölçümü": "Отсчет полярных углов",
-  "Kutupsal izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "При включении полярного отслеживания режим «Орто» (F8) отключается; при нажатой клавише Shift режим «Орто» временно меняется на противоположный. Дополнительные углы не являются шагом: отслеживается только сам угол (не более {n}).",
+  "Polar izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "При включении полярного отслеживания режим «Орто» (F8) отключается; при нажатой клавише Shift режим «Орто» временно меняется на противоположный. Дополнительные углы не являются шагом: отслеживается только сам угол (не более {n}).",
   "Izgara görüntüsü (F7) — sağ tık: ayarlar": "Отображение сетки (F7) — правый щелчок: параметры",
   "Yakalama (F9): ızgara ya da PolarSnap — sağ tık: tür ve ayarlar": "Шаговая привязка (F9): сетка или PolarSnap — правый щелчок: тип и параметры",
   "Polar izleme (F10) — sağ tık: artım açısı ve izleme ayarları": "Полярное отслеживание (F10) — правый щелчок: шаг угла и параметры отслеживания",

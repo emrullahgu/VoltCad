@@ -11,7 +11,7 @@
   "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}: Das Löschen von Objekten mit Reaktoren, Erweiterungswörterbuch oder Unterobjekten ist in dieser Version nicht verfügbar",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "Container wird gelesen/geschrieben; Header-Felder folgen dem R2000-Zweig, Bearbeitung nicht getestet",
   "Değiştir/ekle/sil; değişmeyen nesneler bayt bayt aynı": "Ändern/Hinzufügen/Löschen; unveränderte Objekte bleiben byteidentisch",
-  "Kap okunur/yazılır; nesne düzenleyicisi (R2004 nesne başlığı) yazılmadı, örnek dosya yok": "Container wird gelesen/geschrieben; noch kein Objekteditor (R2004-Objekt-Header), keine Beispieldatei",
+  "Kap okunur/yazılır; yerinde nesne düzenleme (R2004) bu sürümde desteklenmez": "Der Container wird gelesen/geschrieben; die direkte Objektbearbeitung (R2004) wird in dieser Version nicht unterstützt",
   "R2007 kabı (Reed-Solomon) desteklenmiyor": "Der R2007-Container (Reed-Solomon) wird nicht unterstützt",
   "Desteklenmeyen DWG sürümü: {version}": "Nicht unterstützte DWG-Version: {version}",
   "Bu kap okuyucusu yalnız R13–R2000 (AC1012–AC1015) DWG dosyalarını açar": "Dieser Container-Leser öffnet nur DWG-Dateien der Versionen R13–R2000 (AC1012–AC1015)",
@@ -32,7 +32,7 @@
   "{h}: LINE verisi birebir yeniden kodlanamıyor; düzenleme reddedildi": "{h}: LINE-Daten können nicht exakt neu kodiert werden; Bearbeitung abgelehnt",
   "{h} varlığının sahibi olan blok kaydı bulunamadı": "Der Blockdatensatz, dem das Objekt {h} gehört, wurde nicht gefunden",
   "{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı": "{h} ist kein Blockdatensatz (BLOCK_HEADER); es wurde nichts hinzugefügt",
-  "Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi": "Der aktive Papierbereich konnte nicht aus dem Header ermittelt werden; Hinzufügen zum Papierbereich abgelehnt",
+  "Etkin kâğıt alanı başlıktan belirlenemedi; kâğıt alanına ekleme reddedildi": "Der aktive Papierbereich konnte nicht aus dem Header ermittelt werden; Hinzufügen zum Papierbereich abgelehnt",
   "{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi": "Objekt {h} gehört nicht zum Blockdatensatz {b} (Eigentümer: {o}); Löschen abgelehnt",
   "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu sürümde yok": "{h}: Der Eigentümerblock hat eine Zeichenreihenfolgetabelle (ACAD_SORTENTS); Löschen ist in dieser Version nicht verfügbar"
 }

@@ -291,7 +291,7 @@ async function layer(eng) {
     const pat = await names(), hit = (L) => pat.some((p) => wc(L.name, p));
     if (props.frozen && hit({ name: ed.currentLayer })) { if (pat.some((p) => !/[*?]/.test(p))) eng.say(t('Geçerli katman dondurulamaz.')); }
     // geçerli katman kapatılırken onay istenir (varsayılan Hayır); yalnız başka katmanlar sorulmadan kapanır
-    const keep = props.off && hit({ name: ed.currentLayer }) && !/^[_.]*[YE]/i.test(await eng.str(t('Geçerli katman "{name}" de kapatılsın mı? [Yes/No] <N>: ', { name: ed.currentLayer }), { def: 'N' }));
+    const keep = props.off && hit({ name: ed.currentLayer }) && !/^[_.]*[YE]/i.test(await eng.str(t('Geçerli katman "{name}" de kapatılsın mı? [Evet(Y)/Hayır(N)] <N>: ', { name: ed.currentLayer }), { def: 'N' }));
     commitLayerEdits({ doc: D, ed, refresh }, label, layerEdits(D, (L) => (hit(L) && !((props.frozen || keep) && L.name === ed.currentLayer) ? props : null)));
   };
   /** Renk, tip, kalınlık, çizdirme: katman kaydında tek geri alma adımı */

@@ -51,7 +51,7 @@
   "Bulut depo adresi: {url}": "Endereço do armazenamento em nuvem: {url}",
   "Bulut depo ayarları": "Configurações do armazenamento em nuvem",
   "Bulut depo hatası: {message}": "Erro no armazenamento em nuvem: {message}",
-  "Bulut depo için hesabınızla giriş yapın. (Geliştirme: BULUTBELIRTEC komutuyla belirteç girilebilir.)": "Entre com sua conta para usar o armazenamento em nuvem. (Desenvolvimento: é possível inserir um token com o comando CLOUDTOKEN.)",
+  "Bulut depo için hesabınızla giriş yapın.": "Entre com sua conta para usar o armazenamento em nuvem.",
   "Bulut depo…": "Armazenamento em nuvem…",
   "Bulut kasası kilitlendi; anahtarlar bellekten silindi.": "Cofre na nuvem bloqueado; as chaves foram removidas da memória.",
   "Bulut kasası kilitli.": "O cofre na nuvem está bloqueado.",

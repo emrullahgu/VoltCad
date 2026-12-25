@@ -63,14 +63,14 @@ function getWorker() {
   if (worker) return worker;
   worker = new Worker(new URL('../dwgwriter.worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = (ev) => { const p = pending.get(ev.data?.id); if (!p) return; pending.delete(ev.data.id); if (ev.data.ok === false) p.reject(new Error(trMsg(ev.data.error))); else p.resolve(ev.data); };
-  worker.onerror = (ev) => { for (const p of pending.values()) p.reject(new Error(ev.message || t('DWG işçisi hatası'))); pending.clear(); worker = null; };
+  worker.onerror = (ev) => { for (const p of pending.values()) p.reject(new Error(ev.message || t('DWG arka plan işlemi hatası'))); pending.clear(); worker = null; };
   return worker;
 }
 /** İşçi çağrısı; süre dolarsa işçi sonlandırılır (takılan yazım arayüzü "kaydediliyor" durumunda bırakmasın) */
 function call(msg, timeoutMs) {
   return new Promise((resolve, reject) => {
     const id = ++seq;
-    const timer = setTimeout(() => { if (!pending.has(id)) return; const w = worker; worker = null; try { w?.terminate?.(); } catch { /* yok */ } for (const p of [...pending.values()]) p.reject(new Error(t('DWG işçisi süresi içinde yanıt vermedi'))); pending.clear(); }, timeoutMs);
+    const timer = setTimeout(() => { if (!pending.has(id)) return; const w = worker; worker = null; try { w?.terminate?.(); } catch { /* yok */ } for (const p of [...pending.values()]) p.reject(new Error(t('DWG arka plan işlemi süresi içinde yanıt vermedi'))); pending.clear(); }, timeoutMs);
     timer.unref?.();
     const done = (fn) => (v) => { clearTimeout(timer); fn(v); };
     pending.set(id, { resolve: done(resolve), reject: done(reject) });
@@ -177,7 +177,7 @@ async function saveBack(H, { saveAs = false, allowDxf = false } = {}) {
   }
   if ((getSysvar('DWGINPLACE', 1) | 0) === 0) return fallback(H, t('Yerinde DWG kaydı kapalı'), [t('DWGINPLACE = 0: özgün sürümle yerinde kayıt kapatılmış.')], { allowDxf });
   const src = doc._dwgSrc;
-  const refuse = (p) => fallback(H, t('Bu değişiklikler yerinde kaydedilemiyor'), [t('Yerinde kayıt şimdilik yalnız şunları destekler: LINE uç noktası değişikliği, sade LINE ekleme, basit varlık silme (model uzayında).'), ...p.reasons.map(trMsg)], { allowDxf });
+  const refuse = (p) => fallback(H, t('Bu değişiklikler yerinde kaydedilemiyor'), [t('Yerinde kayıt şimdilik yalnız şunları destekler: LINE uç noktası değişikliği, sade LINE ekleme, basit varlık silme (model alanında).'), ...p.reasons.map(trMsg)], { allowDxf });
   let plan = planOf(doc);
   if (!plan.ok) return refuse(plan);
   if (!st.tested) {

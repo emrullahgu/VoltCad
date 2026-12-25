@@ -62,7 +62,7 @@ export function yieldReportModel(res, self = null, o = {}) {
   wfRows.push({ cells: [tOut('Şebekeye verilen'), '', f(res.waterfall[0].kWh - A.E_grid, 0), f(res.waterfall[0].kWh > 0 ? 100 * (1 - A.E_grid / res.waterfall[0].kWh) : 0, 2), f(A.E_grid, 0)], bold: true });
   const groups = waterfallGroups(res.waterfall);
   const lossRows = [
-    [tOut('Kirlenme'), Array.isArray(Lo.soiling_pct) ? tOut('aylık: {v} %', { v: Lo.soiling_pct.map((x) => f(x, 1)).join(' / ') }) : `${pctOut(f(Lo.soiling_pct, 2))}`],
+    [tOut('Kirlenme'), Array.isArray(Lo.soiling_pct) ? tOut('aylık: %{v}', { v: Lo.soiling_pct.map((x) => f(x, 1)).join(' / ') }) : `${pctOut(f(Lo.soiling_pct, 2))}`],
     [tOut('Modül kalitesi'), `${pctOut(f(Lo.quality_pct, 2))}`], ['LID', `${pctOut(f(Lo.lid_pct, 2))}`], [tOut('Yaşlanma'), tOut('%{degradation_pct_yr}/yıl (yıl {year})', { degradation_pct_yr: f(Lo.degradation_pct_yr, 2), year: Lo.year || 1 })],
     [tOut('Uyumsuzluk'), `${pctOut(f(Lo.mismatch_pct, 2))}`], [tOut('Diğer DC'), `${pctOut(f(Lo.otherDc_pct, 2))}`],
     [tOut('DC kablo (STC)'), `${pctOut(f(Lo.dcWiring_pct, 2))}${Lo.dcWiringSource ? ` (${Lo.dcWiringSource})` : ''}`], [tOut('AC kablo (anma)'), `${pctOut(f(Lo.acWiring_pct, 2))}${Lo.acWiringSource ? ` (${Lo.acWiringSource})` : ''}`],

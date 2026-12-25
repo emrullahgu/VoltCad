@@ -87,7 +87,7 @@ function showReport() {
       totalOf(s.objs) ? h('p', {}, t('Çizim tam yeniden yazılırsa kaybolan çizim verisi: {list}', { list: list(s.objs, 40) })) : '',
       s.xdict ? h('p', {}, tn('{n} nesnenin uzantı sözlüğü atılır (nesne değişti).', s.xdict, { n: s.xdict })) : '',
       s.xdata ? h('p', {}, tn('{n} nesnenin XDATA\'sı yazılmaz (DXFPASS = 0).', s.xdata, { n: s.xdata })) : '',
-      s.dyn ? h('p', {}, tn('{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD\'de statik olur. Dinamik blokları korumak için çizimi AutoCAD\'de DXF olarak kaydedip VoltCad\'de o DXF ile çalışın.', s.dyn, { n: s.dyn })) : '',
+      s.dyn ? h('p', {}, tn('{n} dinamik bloğun parametreleri ve eylemleri yazılamaz: blok aynı görünür, ama AutoCAD\'de statik olur. Dinamik blokları korumak için çizimi AutoCAD\'de DXF olarak kaydedip VoltCAD\'de o DXF ile çalışın.', s.dyn, { n: s.dyn })) : '',
       s.tblLost ? h('p', {}, tn('{n} katman, blok ya da pafta eklenti verisi DWG\'den okunamadığı için yazılamaz.', s.tblLost, { n: s.tblLost })) : '',
       h('p', { class: 'muted' }, t('OLE nesneleri (gömülü Excel/Word) içerikleri çizilemediği için çerçeve ve etiketle gösterilir; veri DXF kaydında aynen korunur. DWG (R2000) kaydında OLE, proxy ve ACIS nesneleri korunmayabilir — AutoCAD\'e DXF ile dönmek daha güvenlidir.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(true); close(); } }, t('Kapat'))));

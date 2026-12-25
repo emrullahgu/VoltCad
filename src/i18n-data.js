@@ -96,7 +96,7 @@ const EXACT = new Set([
   N_('EN 50522 — izin verilen dokunma gerilimi UTp(tf)'),
   N_('EN 50522:2010 (TS EN 50522 karşılığı) — sürüm kullanıcı tarafından doğrulanmalı'),
   N_('EN 50522:2010 Ek B (izin verilen dokunma gerilimi eğrisi ve hesaplanmış değerler tablosu) — madde/tablo numarası lisanslı metinden doğrulanmalı'),
-  N_('Noktalar arıza süresi tf [s] ile izin verilen dokunma gerilimi UTp [V] çiftleridir; aralarda log-log doğrusal enterpolasyon yapılır. Değerler yaygın yayımlanmış sayısal değerlerdir ve VoltCAD ekibince lisanslı metinle karşılaştırılmamıştır: projede kullanmadan önce standardın lisanslı kopyasından doğrulayın ve \'kullanici_dogruladi\' bayrağını (TOPRAKYONTEM penceresinden) işaretleyin. Doğrulanmamış eğri kullanıldığında TOPRAK.VERI bulgusu üretilir.'),
+  N_('Noktalar arıza süresi tf [s] ile izin verilen dokunma gerilimi UTp [V] çiftleridir; aralarda log-log doğrusal enterpolasyon yapılır. Değerler yaygın yayımlanmış sayısal değerlerdir ve VoltCAD ekibince lisanslı metinle karşılaştırılmamıştır: projede kullanmadan önce standardın lisanslı kopyasından doğrulayın ve doğrulama kutusunu (TOPRAKYONTEM penceresinde) işaretleyin. Doğrulanmamış eğri kullanıldığında TOPRAK.VERI bulgusu üretilir.'),
   N_('TR Elektrik Tesislerinde Topraklamalar Yönetmeliği — izin verilen dokunma gerilimi UTp(tf)'),
   N_('Elektrik Tesislerinde Topraklamalar Yönetmeliği (Resmî Gazete 21.08.2001, sayı 24500) ve değişiklikleri — yürürlükteki metin kullanıcı tarafından doğrulanmalı'),
   N_('Yönetmelik eki \'izin verilen dokunma gerilimi – arıza süresi\' eğrisi (HD 637 S1 kökenli; EN 50522 eğrisiyle aynı DEĞİLDİR) — ek/şekil numarası doğrulanmalı'),

@@ -381,7 +381,7 @@ export function createDock(o) {
       { label: t('Taşı (ok tuşları)'), disabled: !!f.zone || pid != null, run: () => keyMode(sid, 'move') },
       { label: t('Boyutlandır (ok tuşları)'), disabled: !!f.zone || pid != null, run: () => keyMode(sid, 'size') },
       '-',
-      { label: t('Yapıştırmaya izin ver'), checked: can, run: () => { pids.forEach((p) => M.setDockable(L, p, !can)); commit(); } },
+      { label: t('Kenetlemeye izin ver'), checked: can, run: () => { pids.forEach((p) => M.setDockable(L, p, !can)); commit(); } },
       { label: t('Otomatik gizle'), checked: s.mode === 'auto', run: () => setMode(sid, s.mode === 'auto' ? 'pin' : 'auto') },
       { label: t('Küçült'), checked: s.mode === 'min', run: () => setMode(sid, s.mode === 'min' ? 'pin' : 'min') },
       { label: t('Saydamlık…'), run: () => transparency(pid ? [pid] : [...s.tabs], one) },

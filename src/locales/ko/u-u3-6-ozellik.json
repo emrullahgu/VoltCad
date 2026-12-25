@@ -106,12 +106,12 @@
   "{n} öğe seçildi.": {
     "other": "항목 {n}개가 선택되었습니다."
   },
-  "SELECTSIMILAR ölçütleri: 1 renk, 2 katman, 4 çizgi tipi, 8 çizgi tipi ölçeği, 16 çizgi kalınlığı, 32 çizdirme stili, 64 nesne stili, 128 ad": "SELECTSIMILAR 기준: 1 색상, 2 도면층, 4 선종류, 8 선종류 축척, 16 선가중치, 32 플롯 스타일, 64 객체 스타일, 128 이름",
+  "SELECTSIMILAR ölçütleri: 1 renk, 2 katman, 4 çizgi tipi, 8 çizgi tipi ölçeği, 16 çizgi kalınlığı, 32 çizim stili, 64 nesne stili, 128 ad": "SELECTSIMILAR 기준: 1 색상, 2 도면층, 4 선종류, 8 선종류 축척, 16 선가중치, 32 플롯 스타일, 64 객체 스타일, 128 이름",
   "Benzerini seç — ayarlar": "유사 항목 선택 — 설정",
   "Aynı türdeki nesneler şu özellikleri de eşleşiyorsa benzer sayılır:": "같은 유형의 객체 중 다음 특성도 일치하면 유사한 것으로 간주합니다:",
   "{name} katmanı silinemez.": "{name} 도면층은 삭제할 수 없습니다.",
   "Dış referansa bağlı katman silinemez: {name}": "외부 참조 종속 도면층은 삭제할 수 없습니다: {name}",
-  "Çizdirme stili": "플롯 스타일",
+  "Çizim stili": "플롯 스타일",
   "Polyline: genişlik ve çizgi tipi üretimi": "폴리선: 폭 및 선종류 생성",
   "Görünüm penceresi: ölçek, kilit, gölgeleme": "뷰포트: 축척, 잠금, 음영",
   "Tablo: tablo stili": "표: 표 스타일",

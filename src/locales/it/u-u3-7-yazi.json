@@ -51,7 +51,7 @@
   "Sütun aralığı": "Spazio tra colonne",
   "Yazı satırı": "Riga di testo",
   "Tek satırlı yazı": "Testo a riga singola",
-  "Çok çizgili not": "Multidirettrice",
+  "Çoklu kılavuz": "Multidirettrice",
   "Aranacak metin": "Testo da trovare",
   "Yeni metin": "Sostituisci con",
   "Büyük/küçük harf": "Maiuscole/minuscole",
@@ -69,7 +69,7 @@
   "İşaretli eşleşmeleri değiştir": "Sostituisci le corrispondenze selezionate",
   "İşaretlileri değiştir": "Sostituisci selezionati",
   "Nesne kilitli katmanda; düzenlenemez": "L'oggetto è su un layer bloccato e non può essere modificato",
-  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "Modalità revisione: i testi non possono essere modificati (INCELE per uscire)",
+  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "Modalità revisione: i testi non possono essere modificati (REVIEW per uscire)",
   "{n} eşleşme kilitli katmanda, değiştirilmedi": {
     "one": "{n} corrispondenza è su un layer bloccato e non è stata sostituita",
     "many": "{n} corrispondenze sono su layer bloccati e non sono state sostituite",

@@ -127,7 +127,7 @@ export function installVlaApp(lisp, host, base) {
   const DOCP = {
     Name: () => doc().name || 'Adsız.dwg', FullName: () => host.app?.fileName || '', Path: () => '', Application: () => X('APP'), ModelSpace: () => X('MS'), Layers: () => X('LAYERS'), Blocks: () => X('BLOCKS'), Linetypes: () => X('LINETYPES'), TextStyles: () => X('TEXTSTYLES'), Layouts: () => X('LAYOUTS'),
     ActiveLayer: () => O(`T|LAYER|${findKey(doc().layers, host.editor?.currentLayer || '0') ?? '0'}`), ActiveSpace: () => 1n, ActiveLayout: () => O('T|LAYOUT|Model'), Utility: () => X('UTIL'), ActiveSelectionSet: () => X('SS'), Saved: () => vb(!doc().dirty), ReadOnly: () => FALSE,
-    PaperSpace: () => fail(t('PaperSpace desteklenmiyor (LISP model uzayında çalışır)')),
+    PaperSpace: () => fail(t('PaperSpace desteklenmiyor (LISP model alanında çalışır)')),
   };
   const APPP = { Name: () => appName, Caption: () => appName, Version: () => String(SYSVARS.has('ACADVER') ? SYSVARS.get('ACADVER') : ''), ActiveDocument: () => X('DOC'), Visible: () => TRUE, Path: () => '' };
   const BLK = { Name: (o) => nameOf(o), Count: (o) => BigInt(items(o).length), Origin: (o) => { const p = doc().blocks.get(nameOf(o))?.basePoint; return point3Variant([p?.x || 0, p?.y || 0, p?.z || 0]); }, IsLayout: (o) => vb(kindOf(o) === 'MS'), IsXRef: (o) => { const b = doc().blocks.get(nameOf(o)); return vb(b?.xref || b?._xref); }, IsDynamicBlock: (o) => vb(doc().blocks.get(nameOf(o))?._vis) };

@@ -492,7 +492,7 @@ function renderPalette(el) {
     const st = roomStats(room);
     return h('div', { class: 'card', style: 'margin:4px 0;padding:4px;border-bottom:1px solid #8884' },
       h('div', {}, h('b', {}, room.name), ` — A ${fmt(st.A, 2)} m², P ${fmt(st.P, 2)} m, H ${fmt(room.H, 2)} m, wp ${fmt(room.wp, 2)} m`),
-      h('div', { class: 'muted' }, t('k {v} · ρ {ceil}/{wall}/{floor} (ρ̄ duvar {rhoWallEff}) · {n} açıklık (pencere {windowArea} m², oran {glazingRatio} %) · {n2} engel', { v: st.k != null ? fmt(st.k, 2) : '—', ceil: fmt(room.rho.ceil, 2), wall: fmt(room.rho.wall, 2), floor: fmt(room.rho.floor, 2), rhoWallEff: fmt(st.rhoWallEff, 2), n: room.openings.length, windowArea: fmt(st.windowArea, 2), glazingRatio: fmt(st.glazingRatio * 100, 1), n2: room.obstacles.length })),
+      h('div', { class: 'muted' }, t('k {v} · ρ {ceil}/{wall}/{floor} (ρ̄ duvar {rhoWallEff}) · {n} açıklık (pencere {windowArea} m², oran %{glazingRatio}) · {n2} engel', { v: st.k != null ? fmt(st.k, 2) : '—', ceil: fmt(room.rho.ceil, 2), wall: fmt(room.rho.wall, 2), floor: fmt(room.rho.floor, 2), rhoWallEff: fmt(st.rhoWallEff, 2), n: room.openings.length, windowArea: fmt(st.windowArea, 2), glazingRatio: fmt(st.glazingRatio * 100, 1), n2: room.obstacles.length })),
       h('div', { class: 'muted' }, t('Duvarlar (çizim sırası): {list}', { list: walls(room).sort((a, b) => a.no - b.no).map((w) => `${w.no}: ${fmt(w.L, 2)} m, ρ ${fmt(w.rho, 2)}`).join(' · ') })),
       ...warnings.slice(0, 3).map((w) => h('div', { class: 'bad' }, `⚠ ${w}`)),
       h('div', {}, btn(t('Seç / düzenle'), () => { selectRoom(id); ed?.run('room'); }), btn(t('Yüzeyler'), () => { selectRoom(id); ed?.run('roomsurf'); }), btn('k / UF', () => { selectRoom(id); ed?.run('roomuf'); })));

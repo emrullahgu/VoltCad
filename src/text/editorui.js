@@ -172,13 +172,13 @@ export function openMTextEditor(opts = {}) {
     const mask = h('input', { type: 'checkbox', style: 'width:auto', checked: !!opts.mask, title: t('Yazının arkasındaki çizimi örter') });
     const colH = h('input', { type: 'number', min: '0', step: 'any', value: String(opts.columns?.height || 0), title: t('Sütun yüksekliği (0: yalnız sütun sonu ile geçilir)') });
     const opt = (list, v) => list.map(([k, l]) => h('option', { value: String(k), selected: String(k) === String(v) }, l));
-    const colT = h('select', { title: t('Sütun türü') }, opt([[0, t('Sütunsuz')], [1, t('Durağan')], [2, t('Devingen')]], opts.columns ? opts.columns.type || 1 : 0));
+    const colT = h('select', { title: t('Sütun türü') }, opt([[0, t('Sütunsuz')], [1, t('Durağan')], [2, tc('sütun', 'Dinamik')]], opts.columns ? opts.columns.type || 1 : 0));
     const colW = h('input', { type: 'number', min: '0', step: 'any', value: String(opts.columns?.width || 0), title: t('Sütun genişliği (0: yazı kutusu genişliği)') });
     const styleSel = h('select', { title: t('Yazı stili') }, opt((opts.styles?.length ? opts.styles : [opts.style || 'Standard']).map((n) => [n, n]), opts.style || 'Standard'));
     const AP = [[1, t('Üst sol')], [2, t('Üst orta')], [3, t('Üst sağ')], [4, t('Orta sol')], [5, t('Tam orta')], [6, t('Orta sağ')], [7, t('Alt sol')], [8, t('Alt orta')], [9, t('Alt sağ')]];
     const apSel = h('select', { title: t('Yazı yaslaması') }, opt(AP, opts.attachmentPoint || 1));
     const ls = h('input', { type: 'number', min: '0.25', max: '4', step: 'any', value: String(opts.lineSpacing || 1), title: t('Satır aralığı çarpanı (0,25–4)') });
-    const lsT = h('select', { title: t('Satır aralığı türü') }, opt([[1, t('En az')], [2, t('Tam')]], opts.lineSpacingStyle === 2 ? 2 : 1));
+    const lsT = h('select', { title: t('Satır aralığı türü') }, opt([[1, t('En az')], [2, tc('satır aralığı', 'Tam')]], opts.lineSpacingStyle === 2 ? 2 : 1));
     colT.value = String(opts.columns ? opts.columns.type || 1 : 0); styleSel.value = opts.style || 'Standard'; apSel.value = String(opts.attachmentPoint || 1); lsT.value = opts.lineSpacingStyle === 2 ? '2' : '1';
     const caseSel = h('select', { title: t('Harf düzeni (seçim; seçim yoksa bütün metin)') }, opt([['', 'Aa'], ['upper', t('BÜYÜK HARF')], ['lower', t('küçük harf')], ['title', t('Başlık Biçimi')], ['sentence', t('Cümle biçimi')], ['toggle', t('Tersine çevir')]], ''));
     caseSel.addEventListener('change', () => { const [a, b] = lastSel, m = caseSel.value; caseSel.value = ''; if (!m) return; buf.setPlain(ta.value); buf.changeCase(a, b, m, numLocale()); ta.value = buf.plain(); ta.focus(); ta.setSelectionRange(a, b); refresh(); });

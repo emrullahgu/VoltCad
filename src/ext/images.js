@@ -246,7 +246,7 @@ async function attach(given = null) {
   if (!byRef && !embed) { msg(t('Resim okunamadı: {name}', { name: f.name }), true); return; }
   const r = await h.openDlg((form, resolve, close) => {
     const pt = pathTypeSelect(el), note = el('p', { class: 'muted' });
-    const keep = el('select', {}, el('option', { value: 'ref', disabled: !byRef }, t('Dosya başvurusu (DXF ve DWG\'ye yazılır)')), el('option', { value: 'embed', disabled: !embed }, t('Çizime göm (yalnız .vcad saklar)')));
+    const keep = el('select', {}, el('option', { value: 'ref', disabled: !byRef }, t('Dosya referansı (DXF ve DWG\'ye yazılır)')), el('option', { value: 'embed', disabled: !embed }, t('Çizime göm (yalnız .vcad saklar)')));
     if ((!desk() || !byRef) && embed) keep.value = 'embed'; // web: başvurulan dosya sonraki açılışta yeniden seçilmek zorunda
     const show = () => {
       pt.disabled = keep.value === 'embed' || !desk();
@@ -330,7 +330,7 @@ registerTool('imageclip', (ed) => {
     onPoint(p) {
       if (stage === 'pick') {
         const id = ed.hitTest(p[0], p[1], ed.tol(8), (it) => isRaster(it?.e) && !!it.e.uPixel);
-        if (id == null) { ed.app.message(t('Dosya başvurulu resim bulunamadı (gömülü altlık kırpılmaz)'), true); return; }
+        if (id == null) { ed.app.message(t('Dosya referanslı resim bulunamadı (gömülü altlık kırpılmaz)'), true); return; }
         ids = [id]; stage = 'opt'; ed.setPrompt(OPT);
       } else if (mode === 'rect') {
         if (a) apply([a, p]); else { a = p; ed.setPrompt(t('IMAGECLIP — karşı köşe:')); }
@@ -385,7 +385,7 @@ async function adjust() {
   let ids = [...ed.sel].filter((id) => isRaster(doc.items.get(id)?.e));
   const pdfOnly = ids.every((id) => doc.items.get(id).e.type === 'PDFUNDERLAY');
   if (!pdfOnly) ids = ids.filter((id) => isImageRef(doc.items.get(id).e));
-  if (!ids.length) { msg(t('Önce dosya başvurulu bir resim seçin (IMAGEADJUST)'), true); return; }
+  if (!ids.length) { msg(t('Önce dosya referanslı bir resim seçin (IMAGEADJUST)'), true); return; }
   if (pdfOnly) { ed.run('PDFADJUST'); return; } // r6
   const c = adjustOf(doc.items.get(ids[0]).e);
   const r = await h.openDlg((form, resolve, close) => {
@@ -411,7 +411,7 @@ registerAction('imageattachref', () => attach());
 registerAction('imagelist', () => {
   const doc = model();
   H()?.editor?.run?.('XREF');
-  if (doc && !imageList(doc).length) msg(t('Çizimde dosya başvurulu resim yok'));
+  if (doc && !imageList(doc).length) msg(t('Çizimde dosya referanslı resim yok'));
 });
 registerMenuItem({ label: t('Resmi kırp — IMAGECLIP'), kbd: 'ICL', run: () => H().editor.run('IMAGECLIP') });
 registerMenuItem({ label: t('Resim ayarı — parlaklık, karşıtlık, soldurma'), kbd: 'IAD', run: () => adjust() });

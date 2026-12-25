@@ -11,7 +11,7 @@
   "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}: l'eliminazione di oggetti con reattori, un dizionario di estensione o sottoentità non è disponibile in questa versione",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "Il contenitore viene letto/scritto; i campi dell'intestazione seguono il ramo R2000, modifica non testata",
   "Değiştir/ekle/sil; değişmeyen nesneler bayt bayt aynı": "Modifica/aggiunta/eliminazione; gli oggetti non modificati restano identici byte per byte",
-  "Kap okunur/yazılır; nesne düzenleyicisi (R2004 nesne başlığı) yazılmadı, örnek dosya yok": "Il contenitore viene letto/scritto; l'editor degli oggetti (intestazione oggetto R2004) non è ancora stato scritto, nessun file di esempio",
+  "Kap okunur/yazılır; yerinde nesne düzenleme (R2004) bu sürümde desteklenmez": "Il contenitore viene letto/scritto; la modifica degli oggetti sul posto (R2004) non è supportata in questa versione",
   "R2007 kabı (Reed-Solomon) desteklenmiyor": "Il contenitore R2007 (Reed-Solomon) non è supportato",
   "Desteklenmeyen DWG sürümü: {version}": "Versione DWG non supportata: {version}",
   "Bu kap okuyucusu yalnız R13–R2000 (AC1012–AC1015) DWG dosyalarını açar": "Questo lettore di contenitori apre solo file DWG R13–R2000 (AC1012–AC1015)",
@@ -32,7 +32,7 @@
   "{h}: LINE verisi birebir yeniden kodlanamıyor; düzenleme reddedildi": "{h}: i dati della LINE non possono essere ricodificati esattamente; modifica rifiutata",
   "{h} varlığının sahibi olan blok kaydı bulunamadı": "Il record di blocco proprietario dell'entità {h} non è stato trovato",
   "{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı": "{h} non è un record di blocco (BLOCK_HEADER); non è stato aggiunto nulla",
-  "Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi": "Impossibile determinare lo spazio carta attivo dall'intestazione; aggiunta allo spazio carta rifiutata",
+  "Etkin kâğıt alanı başlıktan belirlenemedi; kâğıt alanına ekleme reddedildi": "Impossibile determinare lo spazio carta attivo dall'intestazione; aggiunta allo spazio carta rifiutata",
   "{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi": "L'entità {h} non appartiene al record di blocco {b} (il proprietario è {o}); eliminazione rifiutata",
   "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu sürümde yok": "{h}: il blocco proprietario ha una tabella dell'ordine di visualizzazione (ACAD_SORTENTS); l'eliminazione non è disponibile in questa versione"
 }

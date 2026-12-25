@@ -215,7 +215,7 @@ registerTool('annotative', (ed) => {
       const cap = ids.filter((id) => annoCapable(doc, doc.items.get(id)?.e)).length;
       const n = setAnnotative(doc, ids, on);
       say(n ? t('{n} nesne {v}', { n, v: on ? t('ek açıklamalı yapıldı (ölçek {v}, geçerli boyut kâğıt boyutu sayıldı)', { v: cfgOf(doc).cur }) : t('ek açıklamasız yapıldı (model boyutu korundu)') })
-        : cap ? t('Değişecek nesne yok') : t('Seçimde ek açıklamalı yapılabilecek nesne yok (yazı, VoltCAD ölçüsü, yerel MLEADER, desenli tarama, açıklayıcı ya da öznitelikli blok)'), !n && !cap);
+        : cap ? t('Değişecek nesne yok') : t('Seçimde ek açıklamalı yapılabilecek nesne yok (yazı, VoltCAD ölçüsü, yerel MLEADER, desenli tarama, ek açıklamalı ya da öznitelikli blok)'), !n && !cap);
       refresh();
     },
     onValue(s) {

@@ -28,7 +28,7 @@ export const CALC_CODES = {
   // ---- harmonik (IEEE 519-2022, IEEE C57.110)
   'HARM.TDD': { severity: 'error', title: t('TDD sınırı aşılıyor'), clause: t('IEEE 519-2022 5.2, Tablo 2 (TDD, Isc/IL sınıfı)'), fix: t('Filtre (pasif/aktif), çok darbeli sürücü ya da daha yüksek Isc/IL ile TDD\'yi düşürün') },
   'HARM.IH': { severity: 'error', title: t('Bireysel akım harmoniği sınırı aşılıyor'), clause: t('IEEE 519-2022 5.2, Tablo 2 (bireysel harmonik akımları)'), fix: t('İlgili mertebeye ayarlı filtre ya da daha düşük bozulmalı sürücü seçin') },
-  'HARM.THDV': { severity: 'error', title: t('THDv sınırı aşılıyor'), clause: t('IEEE 519-2022 5.1, Tablo 1 (THD gerilim)'), fix: t('Kaynak empedansını düşürün (Sk büyüt) ya da harmonik akımlarını azaltın') },
+  'HARM.THDV': { severity: 'error', title: t('THDv sınırı aşılıyor'), clause: t('IEEE 519-2022 5.1, Tablo 1 (THD gerilim)'), fix: t('Kaynak empedansını düşürün (Sk değerini büyütün) ya da harmonik akımlarını azaltın') },
   'HARM.VH': { severity: 'error', title: t('Bireysel gerilim harmoniği sınırı aşılıyor'), clause: t('IEEE 519-2022 5.1, Tablo 1 (bireysel gerilim harmoniği)'), fix: t('Rezonansı kaydırın (reaktörlü kademe) ya da harmonik akımını azaltın') },
   'HARM.RES': { severity: 'warning', title: t('Paralel rezonans akım bulunan harmoniğe yakın'), clause: t('h_r = √(Xc/(X1 + XL)); ±%10 yakınlık proje kabulü'), fix: t('Reaktörlü (filtreli) kompanzasyon kullanın ya da kademe gücünü değiştirin') },
   'HARM.TRAFO': { severity: 'error', title: t('Trafo harmonik yük azaltma sınırı aşılıyor'), clause: 'IEEE C57.110 (Imax = √(PLL-R/(1 + FHL·PEC-R)))', fix: t('Daha büyük ya da K-faktörlü trafo seçin; harmonik akımlarını azaltın') },

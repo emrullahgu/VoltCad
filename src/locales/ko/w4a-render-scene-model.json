@@ -21,7 +21,7 @@
   "Görünüme uygula": "뷰에 적용",
   "Kamerayı sil": "카메라 삭제",
   "Render sahnesi (RSAHNE)": "렌더 장면(RSAHNE)",
-  "Görselleştirme — fotometrik hesap değildir. Hesap değerleri FOTOMETRİ / radyozite sonuçlarından gelir.": "시각화 — 측광 계산이 아닙니다. 계산값은 FOTOMETRİ / 래디오시티 결과에서 가져옵니다.",
+  "Görselleştirme — fotometrik hesap değildir. Hesap değerleri FOTOMETRİ / radyozite sonuçlarından gelir.": "시각화 — 측광 계산이 아닙니다. 계산값은 PHOTOMETRY / 래디오시티 결과에서 가져옵니다.",
   "Pozlama": "노출",
   "Diyafram (f/N)": "조리개(f/N)",
   "Enstantane (s)": "셔터(s)",
@@ -86,5 +86,5 @@
   "Çizim birimi geçersiz": "도면 단위가 잘못되었습니다",
   "Kamera konumu ile hedefi aynı": "카메라 위치와 대상이 같습니다",
   "Render kamerası okunamadı": "렌더 카메라를 읽을 수 없습니다",
-  "{field}: 1–{max} arası tamsayı olmalı": "{field}: 1–{max} 사이의 정수여야 합니다"
+  "{field}: 1–{max} arası tam sayı olmalı": "{field}: 1–{max} 사이의 정수여야 합니다"
 }

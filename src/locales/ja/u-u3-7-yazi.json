@@ -51,7 +51,7 @@
   "Sütun aralığı": "段の間隔",
   "Yazı satırı": "文字行",
   "Tek satırlı yazı": "1 行文字",
-  "Çok çizgili not": "マルチ引出線",
+  "Çoklu kılavuz": "マルチ引出線",
   "Aranacak metin": "検索する文字列",
   "Yeni metin": "置換後の文字列",
   "Büyük/küçük harf": "大文字と小文字を区別",
@@ -69,7 +69,7 @@
   "İşaretli eşleşmeleri değiştir": "チェックした一致項目を置換",
   "İşaretlileri değiştir": "チェックしたものを置換",
   "Nesne kilitli katmanda; düzenlenemez": "オブジェクトがロックされた画層上にあるため、編集できません",
-  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "レビュー モード: 文字は編集できません（終了するには INCELE）",
+  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "レビュー モード: 文字は編集できません（終了するには REVIEW）",
   "{n} eşleşme kilitli katmanda, değiştirilmedi": {
     "other": "{n} 件の一致項目はロックされた画層上にあるため、置換されませんでした"
   },

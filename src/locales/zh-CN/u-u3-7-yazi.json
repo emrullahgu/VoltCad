@@ -51,7 +51,7 @@
   "Sütun aralığı": "栏间距",
   "Yazı satırı": "文字行",
   "Tek satırlı yazı": "单行文字",
-  "Çok çizgili not": "多重引线",
+  "Çoklu kılavuz": "多重引线",
   "Aranacak metin": "查找内容",
   "Yeni metin": "替换为",
   "Büyük/küçük harf": "区分大小写",
@@ -69,7 +69,7 @@
   "İşaretli eşleşmeleri değiştir": "替换勾选的匹配项",
   "İşaretlileri değiştir": "替换勾选项",
   "Nesne kilitli katmanda; düzenlenemez": "对象位于锁定图层上，无法编辑",
-  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "审阅模式：无法编辑文字（使用 INCELE 退出）",
+  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "审阅模式：无法编辑文字（使用 REVIEW 退出）",
   "{n} eşleşme kilitli katmanda, değiştirilmedi": {
     "other": "{n} 个匹配项位于锁定图层上，未替换"
   },

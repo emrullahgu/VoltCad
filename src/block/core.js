@@ -74,7 +74,7 @@ export function blockNameError(doc, name, { redefine = false } = {}) {
   if (isSystemBlock(n)) return t('"*" ile başlayan adlar sistem bloklarına ayrılmıştır');
   if (!nameOk(n)) return t('Geçersiz blok adı (< > / \\ " : ; ? * | = , ` yasak)');
   const old = findBlockName(doc, n);
-  if (old != null && isXref(doc.blocks.get(old))) return t('"{name}" bir dış başvuru; blok olarak tanımlanamaz', { name: old });
+  if (old != null && isXref(doc.blocks.get(old))) return t('"{name}" bir dış referans; blok olarak tanımlanamaz', { name: old });
   if (!redefine && old != null) return t('"{name}" adında blok zaten var', { name: old });
   return null;
 }

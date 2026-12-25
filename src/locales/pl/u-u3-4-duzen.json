@@ -93,7 +93,7 @@
     "other": "Połączono {n} polilinii → polilinie: {k}"
   },
   "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "Wybierz obiekt źródłowy lub wiele obiektów do jednoczesnego połączenia",
-  "{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
+  "{n} dış referans parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
     "one": "Nie można rozbić {n} odnośnika zewnętrznego (najpierw zamień go na blok za pomocą XREF Powiąż)",
     "few": "Nie można rozbić {n} odnośników zewnętrznych (najpierw zamień je na bloki za pomocą XREF Powiąż)",
     "many": "Nie można rozbić {n} odnośników zewnętrznych (najpierw zamień je na bloki za pomocą XREF Powiąż)",

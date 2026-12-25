@@ -61,13 +61,13 @@
   "Kurulum onayı bekleniyor…": "Oczekiwanie na potwierdzenie instalacji…",
   "Kurulum onayı bekleniyor": "Oczekiwanie na potwierdzenie instalacji",
   "İndirme ya da kurulum sürüyor; bitmesini bekleyin.": "Trwa pobieranie lub instalacja; poczekaj na zakończenie.",
-  "Çizim EKSİK gösteriliyor: {n} blok başvurusu açılım sınırını aştı ({names}).": {
+  "Çizim EKSİK gösteriliyor: {n} blok referansı açılım sınırını aştı ({names}).": {
     "one": "Rysunek jest wyświetlany NIEKOMPLETNIE: {n} odwołanie do bloku przekroczyło limit rozwinięcia ({names}).",
     "few": "Rysunek jest wyświetlany NIEKOMPLETNIE: {n} odwołania do bloków przekroczyły limit rozwinięcia ({names}).",
     "many": "Rysunek jest wyświetlany NIEKOMPLETNIE: {n} odwołań do bloków przekroczyło limit rozwinięcia ({names}).",
     "other": "Rysunek jest wyświetlany NIEKOMPLETNIE: {n} odwołania do bloku przekroczyło limit rozwinięcia ({names})."
   },
-  "EKSİK ÇIKTI: {n} blok başvurusu sınırda kesildi": "WYDRUK NIEKOMPLETNY: odwołania do bloków obcięte na limicie rozwinięcia: {n}",
+  "EKSİK ÇIKTI: {n} blok referansı sınırda kesildi": "WYDRUK NIEKOMPLETNY: odwołania do bloków obcięte na limicie rozwinięcia: {n}",
   "Çizdirme, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.": "Wydruki, obrazy i dane wyjściowe 3D również będą niekompletne. Dane obiektów nie zostaną utracone: przy zapisie rysunku bloki są zapisywane bez zmian.",
   "{n} nesne seçildi": {
     "one": "Wybrano {n} obiekt",

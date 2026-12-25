@@ -373,7 +373,7 @@ function openObtrusiveDialog(ed, lines) {
           h('table', { class: 'tbl', style: 'font-size:12px' },
             h('tr', {}, ...[t('Pencere'), t('Ev maks lx'), t('Ev ort lx'), t('I maks cd'), t('Armatür')].map((tt) => h('th', {}, tt))),
             ...r.res.windows.map((w) => h('tr', {}, h('td', {}, w.name), h('td', {}, fx(w.EvMax, 2)), h('td', {}, fx(w.EvAvg, 2)), h('td', {}, fx(w.Imax, 0)), h('td', {}, w.Ilum?.name || w.Ilum?.typeId || '—')))),
-          h('div', {}, t('ULR {v} % (yukarı {up} / toplam {total} lm)', { v: fx(r.res.ulr.ULR * 100, 2), up: fx(r.res.ulr.up, 0), total: fx(r.res.ulr.total, 0) })),
+          h('div', {}, t('ULR %{v} (yukarı {up} / toplam {total} lm)', { v: fx(r.res.ulr.ULR * 100, 2), up: fx(r.res.ulr.up, 0), total: fx(r.res.ulr.total, 0) })),
           ...r.res.checks.map((c) => h('div', { class: c.ok === false ? 'bad' : 'muted' }, `${c.label}: ${c.value == null ? '—' : fx(c.key === 'ULR' ? c.value * 100 : c.value, 2)}${c.key === 'ULR' ? ' %' : ''} ≤ ${c.limit == null ? t('sınır yok') : fx(c.key === 'ULR' ? c.limit * 100 : c.limit, 2)} ${kararImi(c.ok)}`)),
           ...r.warnings.slice(0, 6).map((w) => h('div', { class: 'bad' }, '⚠ ' + w)));
         return true;

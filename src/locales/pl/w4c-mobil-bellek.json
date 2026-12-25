@@ -26,7 +26,7 @@
   "Cihaz belleği": "Pamięć urządzenia",
   "bilinmiyor (tarayıcı bildirmiyor)": "nieznana (przeglądarka jej nie podaje)",
   "Bütçe": "Budżet",
-  "Ayrıştırıcı işçisi": "Proces roboczy parsera",
+  "Arka plan ayrıştırıcısı": "Proces roboczy parsera",
   "ayrıştırma sonrası sonlandırma: {n}": "zakończenie po parsowaniu: {n}",
   "Son dosya": "Ostatni plik",
   "tahmin": "szacunek",
@@ -43,6 +43,6 @@
   "Ölçüm satırı panoya kopyalandı": "Skopiowano wiersz pomiaru do schowka",
   "Pano kullanılamadı; metni seçip kopyalayın": "Schowek jest niedostępny; zaznacz tekst i skopiuj go",
   "Ölçüm satırını kopyala": "Kopiuj wiersz pomiaru",
-  "{mb} (ana iş parçacığı payı; WASM işçisi hariç)": "{mb} (udział wątku głównego; bez procesu roboczego WASM)",
+  "{mb} (ana işlem payı; arka plan ayrıştırıcısı hariç)": "{mb} (udział wątku głównego; bez procesu roboczego WASM)",
   "Ayrıştırma süresi": "Czas parsowania"
 }

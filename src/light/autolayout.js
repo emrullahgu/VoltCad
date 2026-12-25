@@ -165,7 +165,7 @@ export function autoLayout(room, o = {}) {
   // UF: verilmişse sabit; değilse yerleşime göre yinelemeli yaklaşık (room.js utilisationFactor)
   const ufUser = num(o.UF, 0) > 0;
   let UF = ufUser ? +o.UF : null;
-  const ufSrc = UF ? t('kullanıcı') : t('yaklaşık (room.js utilisationFactor)');
+  const ufSrc = UF ? t('kullanıcı') : t('yaklaşık (eşdeğer kutu modeli)');
   let lumen = null, grid = null;
   const layoutFor = (uf) => {
     if (!(uf > 0)) throw new Error(t('UF sıfır: armatür ışığı çalışma düzlemine ulaşmıyor'));

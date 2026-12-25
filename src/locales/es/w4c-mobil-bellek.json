@@ -26,7 +26,7 @@
   "Cihaz belleği": "Memoria del dispositivo",
   "bilinmiyor (tarayıcı bildirmiyor)": "desconocida (el navegador no la indica)",
   "Bütçe": "Presupuesto",
-  "Ayrıştırıcı işçisi": "Worker del analizador",
+  "Arka plan ayrıştırıcısı": "Worker del analizador",
   "ayrıştırma sonrası sonlandırma: {n}": "finalizado tras el análisis: {n}",
   "Son dosya": "Último archivo",
   "tahmin": "estimación",
@@ -43,6 +43,6 @@
   "Ölçüm satırı panoya kopyalandı": "Línea de medición copiada al portapapeles",
   "Pano kullanılamadı; metni seçip kopyalayın": "El portapapeles no está disponible; seleccione el texto y cópielo",
   "Ölçüm satırını kopyala": "Copiar la línea de medición",
-  "{mb} (ana iş parçacığı payı; WASM işçisi hariç)": "{mb} (parte del hilo principal; sin incluir el worker de WASM)",
+  "{mb} (ana işlem payı; arka plan ayrıştırıcısı hariç)": "{mb} (parte del hilo principal; sin incluir el worker de WASM)",
   "Ayrıştırma süresi": "Tiempo de análisis"
 }

@@ -51,7 +51,7 @@
   "Sütun aralığı": "Spaltenabstand",
   "Yazı satırı": "Textzeile",
   "Tek satırlı yazı": "Einzeiliger Text",
-  "Çok çizgili not": "Multi-Führungslinie",
+  "Çoklu kılavuz": "Multi-Führungslinie",
   "Aranacak metin": "Suchtext",
   "Yeni metin": "Ersetzen durch",
   "Büyük/küçük harf": "Groß-/Kleinschreibung",
@@ -69,7 +69,7 @@
   "İşaretli eşleşmeleri değiştir": "Markierte Treffer ersetzen",
   "İşaretlileri değiştir": "Markierte ersetzen",
   "Nesne kilitli katmanda; düzenlenemez": "Das Objekt liegt auf einem gesperrten Layer und kann nicht bearbeitet werden",
-  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "Prüfmodus: Texte können nicht bearbeitet werden (Beenden mit INCELE)",
+  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "Prüfmodus: Texte können nicht bearbeitet werden (Beenden mit REVIEW)",
   "{n} eşleşme kilitli katmanda, değiştirilmedi": {
     "one": "{n} Treffer liegt auf einem gesperrten Layer und wurde nicht ersetzt",
     "other": "{n} Treffer liegen auf gesperrten Layern und wurden nicht ersetzt"

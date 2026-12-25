@@ -310,7 +310,7 @@
   "IEC 60865-1:2011 madde 5.4.4 (mesnet kuvvetleri; eş. 11)": "IEC 60865-1:2011 第 5.4.4 条（支撑件受力；式 11）",
   "IEC 60865-1:2011 madde 5.4.5 (doğal frekans; eş. 12) ve Tablo 3 (mesnet türleri)": "IEC 60865-1:2011 第 5.4.5 条（固有频率；式 12）及表 3（支撑类型）",
   "IEC 60865-1:2011 madde 6 (ısıl etki, adyabatik ısınma)": "IEC 60865-1:2011 第 6 条（热效应，绝热温升）",
-  "IEC 60865-2 (hesap örnekleri) — yayımlanmış örnek gömülmez; testte bağımsız doğrulama (Biot–Savart zaman alanı, kiriş frekans denklemleri)": "IEC 60865-2（计算示例）— 未嵌入已发布示例；在测试中独立验证（Biot–Savart 时域、梁频率方程）",
+  "IEC 60865-2 (hesap örnekleri) — yayımlanmış örnek gömülmez; bağımsız sayısal doğrulama (Biot–Savart zaman alanı, kiriş frekans denklemleri)": "IEC 60865-2（计算示例）— 未嵌入已发布示例；独立验证（Biot–Savart 时域、梁频率方程）",
   "Bakır (yarı sert, tipik)": "铜（半硬，典型值）",
   "Alüminyum (tipik)": "铝（典型值）",
   "Tek açıklık, iki ucu basit mesnetli": "单跨，两端简支",

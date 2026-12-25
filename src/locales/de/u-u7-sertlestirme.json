@@ -61,11 +61,11 @@
   "Kurulum onayı bekleniyor…": "Warten auf Installationsbestätigung…",
   "Kurulum onayı bekleniyor": "Warten auf Installationsbestätigung",
   "İndirme ya da kurulum sürüyor; bitmesini bekleyin.": "Ein Download oder eine Installation läuft; warten Sie, bis der Vorgang abgeschlossen ist.",
-  "Çizim EKSİK gösteriliyor: {n} blok başvurusu açılım sınırını aştı ({names}).": {
+  "Çizim EKSİK gösteriliyor: {n} blok referansı açılım sınırını aştı ({names}).": {
     "one": "Die Zeichnung wird UNVOLLSTÄNDIG angezeigt: {n} Blockreferenz hat das Auflösungslimit überschritten ({names}).",
     "other": "Die Zeichnung wird UNVOLLSTÄNDIG angezeigt: {n} Blockreferenzen haben das Auflösungslimit überschritten ({names})."
   },
-  "EKSİK ÇIKTI: {n} blok başvurusu sınırda kesildi": "UNVOLLSTÄNDIGE AUSGABE: {n} Blockreferenz(en) am Auflösungslimit abgeschnitten",
+  "EKSİK ÇIKTI: {n} blok referansı sınırda kesildi": "UNVOLLSTÄNDIGE AUSGABE: {n} Blockreferenz(en) am Auflösungslimit abgeschnitten",
   "Çizdirme, resim ve 3B çıktıları da eksik olur. Nesne verisi eksilmez: çizim kaydedildiğinde bloklar aynen yazılır.": "Auch Plots, Bilder und 3D-Ausgaben sind unvollständig. Es gehen keine Objektdaten verloren: Beim Speichern der Zeichnung werden die Blöcke unverändert geschrieben.",
   "{n} nesne seçildi": {
     "one": "{n} Objekt ausgewählt",

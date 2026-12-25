@@ -15,15 +15,42 @@
   "Pah yalnız doğru parçalar arasında yapılır": "Only straight segments can be chamfered",
   "Çizgi, yay, daire, elips, spline veya polyline seçin": "Select a line, arc, circle, ellipse, spline or polyline",
   "Nesneler kesişmiyor": "The objects do not intersect",
-  "{n} blok parçalanamayacak kadar büyük (çok fazla nesne oluşurdu); olduğu gibi bırakıldı": { "one": "{n} block is too large to explode (it would create too many objects); left unchanged", "other": "{n} blocks are too large to explode (they would create too many objects); left unchanged" },
-  "{n} blok \"parçalanabilir\" değil (blok tanımında kapalı)": { "one": "{n} block is not explodable (turned off in the block definition)", "other": "{n} blocks are not explodable (turned off in the block definition)" },
-  "{n} blok boş": { "one": "{n} block is empty", "other": "{n} blocks are empty" },
-  "{n} blok tanımı çizimde yok": { "one": "{n} block definition is missing from the drawing", "other": "{n} block definitions are missing from the drawing" },
-  "{n} nesne kilitli katmanda": { "one": "{n} object is on a locked layer", "other": "{n} objects are on a locked layer" },
-  "{n} nesne parçalanabilir türde değil": { "one": "{n} object cannot be exploded", "other": "{n} objects cannot be exploded" },
-  "{n} nesne blok değil": { "one": "{n} object is not a block", "other": "{n} objects are not blocks" },
-  "{n} polyline genişlik bilgisini yitirdi (Geri al ile döner)": { "one": "{n} polyline lost its width information (Undo restores it)", "other": "{n} polylines lost their width information (Undo restores it)" },
-  "{n} bloğun öznitelikleri etikete döndü (değerler yazı olarak kalsın diye BURST kullanın)": { "one": "The attributes of {n} block reverted to tags (use BURST to keep the values as text)", "other": "The attributes of {n} blocks reverted to tags (use BURST to keep the values as text)" },
+  "{n} blok parçalanamayacak kadar büyük (çok fazla nesne oluşurdu); olduğu gibi bırakıldı": {
+    "one": "{n} block is too large to explode (it would create too many objects); left unchanged",
+    "other": "{n} blocks are too large to explode (they would create too many objects); left unchanged"
+  },
+  "{n} blok \"parçalanabilir\" değil (blok tanımında kapalı)": {
+    "one": "{n} block is not explodable (turned off in the block definition)",
+    "other": "{n} blocks are not explodable (turned off in the block definition)"
+  },
+  "{n} blok boş": {
+    "one": "{n} block is empty",
+    "other": "{n} blocks are empty"
+  },
+  "{n} blok tanımı çizimde yok": {
+    "one": "{n} block definition is missing from the drawing",
+    "other": "{n} block definitions are missing from the drawing"
+  },
+  "{n} nesne kilitli katmanda": {
+    "one": "{n} object is on a locked layer",
+    "other": "{n} objects are on a locked layer"
+  },
+  "{n} nesne parçalanabilir türde değil": {
+    "one": "{n} object cannot be exploded",
+    "other": "{n} objects cannot be exploded"
+  },
+  "{n} nesne blok değil": {
+    "one": "{n} object is not a block",
+    "other": "{n} objects are not blocks"
+  },
+  "{n} polyline genişlik bilgisini yitirdi (Geri al ile döner)": {
+    "one": "{n} polyline lost its width information (Undo restores it)",
+    "other": "{n} polylines lost their width information (Undo restores it)"
+  },
+  "{n} bloğun öznitelikleri etikete döndü (değerler yazı olarak kalsın diye BURST kullanın)": {
+    "one": "The attributes of {n} block reverted to tags (use BURST to keep the values as text)",
+    "other": "The attributes of {n} blocks reverted to tags (use BURST to keep the values as text)"
+  },
   "NOKTADAN KOPAR": "BREAKATPOINT",
   "Tam elips ve kapalı spline tek noktadan koparılamaz": "A full ellipse or closed spline cannot be broken at a single point",
   "Kopma noktasını belirtin": "Specify break point",
@@ -41,8 +68,14 @@
   "Tolerans mesafesini girin": "Enter fuzz distance",
   "Köşe birleştirme türünü girin": "Enter a vertex join type",
   "Bu toleransla birleşen polyline yok": "No polylines join within this fuzz distance",
-  "{n} polyline birleştirildi → {k} polyline": { "one": "{n} polyline joined → {k} polylines", "other": "{n} polylines joined → {k} polylines" },
+  "{n} polyline birleştirildi → {k} polyline": {
+    "one": "{n} polyline joined → {k} polylines",
+    "other": "{n} polylines joined → {k} polylines"
+  },
   "Kaynak nesneyi ya da birlikte birleştirilecek nesneleri seçin": "Select source object or multiple objects to join at once",
-  "{n} dış başvuru parçalanamaz (önce XREF Bağla ile bloğa çevirin)": { "one": "{n} external reference cannot be exploded (bind it with XREF Bind first)", "other": "{n} external references cannot be exploded (bind them with XREF Bind first)" },
+  "{n} dış referans parçalanamaz (önce XREF Bağla ile bloğa çevirin)": {
+    "one": "{n} external reference cannot be exploded (bind it with XREF Bind first)",
+    "other": "{n} external references cannot be exploded (bind them with XREF Bind first)"
+  },
   "Spline ağırlıkları": "Spline weights"
 }

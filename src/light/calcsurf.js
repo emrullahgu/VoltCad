@@ -456,7 +456,7 @@ export const SURF_MEASURES = { auto: t('otomatik (yatay: Eh, düşey/eğik: yüz
 export function surfaceStats(values, { rho = null } = {}) {
   let mn = Infinity, mx = -Infinity, sum = 0, n = 0;
   for (const E of values) { if (!Number.isFinite(E)) continue; n++; sum += E; if (E < mn) mn = E; if (E > mx) mx = E; }
-  if (!n) throw new Error(t('Istatistik için değer yok'));
+  if (!n) throw new Error(t('İstatistik için değer yok'));
   const Em = sum / n;
   const out = { n, Em, Emin: mn, Emax: mx, Uo: Em > 0 ? mn / Em : 0, g2: mx > 0 ? mn / mx : 0 };
   if (Number.isFinite(rho) && rho != null && rho >= 0) { out.rho = rho; out.Lm = (rho * Em) / Math.PI; out.Lmin = (rho * mn) / Math.PI; out.Lmax = (rho * mx) / Math.PI; }

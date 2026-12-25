@@ -1,6 +1,6 @@
 {
-  "Bakım katsayısı 0 ile 1 arasında olmalı": "维护系数必须在 0 到 1 之间",
-  "Bakım katsayısı verilmedi, MF = 1 alındı": "未给出维护系数，取 MF = 1",
+  "Bakım faktörü 0 ile 1 arasında olmalı": "维护系数必须在 0 到 1 之间",
+  "Bakım faktörü verilmedi, MF = 1 alındı": "未给出维护系数，取 MF = 1",
   "Gözlemci yönü +1 ya da −1 olmalı": "观察者方向必须为 +1 或 −1",
   "Gözlemci yönü dizisinin öğe sayısı ({n}) taşıt yolu sayısına ({m}) eşit olmalı": "观察者方向数组的元素数（{n}）必须等于车行道数（{m}）",
   "Gözlemci yüksekliği ve uzaklığı pozitif olmalı": "观察者高度和距离必须为正",

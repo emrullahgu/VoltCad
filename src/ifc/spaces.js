@@ -41,9 +41,9 @@ export function spaceRoomInput(sp, { apertures = [], dx = 0, dy = 0, tol = 0.4, 
   const ring = shift(sp.ring, dx, dy);
   const H = spaceHeight(sp);
   const zf = Number.isFinite(+sp.zmin) ? +sp.zmin : 0;
-  if (sp.holes?.length) warnings.push(t('{name}: ayak izindeki {n} delik oda modelinde yok sayıldı', { name: sp.name || sp.gid, n: sp.holes.length }));
+  if (sp.holes?.length) warnings.push(t('{name}: taban konturundaki {n} delik oda modelinde yok sayıldı', { name: sp.name || sp.gid, n: sp.holes.length }));
   let clean;
-  try { clean = cleanRingInfo(ring).ring; } catch (err) { return { input: null, warnings: [t('{name}: ayak izi geçersiz ({err})', { name: sp.name || sp.gid, err: err.message })] }; }
+  try { clean = cleanRingInfo(ring).ring; } catch (err) { return { input: null, warnings: [t('{name}: taban konturu geçersiz ({err})', { name: sp.name || sp.gid, err: err.message })] }; }
   const openings = [];
   for (const a of apertures) {
     if (!a?.hull || a.hull.length < 4) continue;

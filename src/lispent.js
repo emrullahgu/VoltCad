@@ -421,7 +421,7 @@ export function installEntityFns(ip) {
   /** Tablo başvuruları: katman adı var olan kayda bağlanır (AutoCAD harf ayırmaz), yüklü olmayan çizgi tipi / yazı stili reddedilir; kâğıt uzayına yazılmaz */
   const checked = (l, base = null, o = {}) => {
     const e = listToEnt(l, base, o), D = doc(), tx = attBody(e), bx = base ? attBody(base) : {};
-    for (const x of asList(l)) if (x instanceof Cons && ((Number(x.car) === 67 && Number(x.cdr) === 1) || (Number(x.car) === 410 && up(String(x.cdr)) !== 'MODEL'))) throw new LispError(t('LISP yalnız model uzayına yazar'));
+    for (const x of asList(l)) if (x instanceof Cons && ((Number(x.car) === 67 && Number(x.cdr) === 1) || (Number(x.car) === 410 && up(String(x.cdr)) !== 'MODEL'))) throw new LispError(t('LISP yalnız model alanına yazar'));
     if (e.layer !== base?.layer) { const k = findKey(D.layers, e.layer); if (k != null) e.layer = k; else if (!e.layer || /[<>/\\":;?*|,=`]/.test(e.layer)) throw new LispError(t('geçersiz katman adı: {name}', { name: e.layer })); }
     if (e.lineType && e.lineType !== base?.lineType) { const u = up(e.lineType); if (!/^(BYLAYER|BYBLOCK|CONTINUOUS)$/.test(u) && !D.ltypes.has(u)) throw new LispError(t('çizgi tipi yüklü değil: {name}', { name: e.lineType })); e.lineType = u === 'BYLAYER' ? '' : u; }
     if (tx.styleName && tx.styleName !== bx.styleName && /TEXT|ATTRIB|ATTDEF/.test(e.type) && up(tx.styleName) !== 'STANDARD') { const st = D.textStyles.get(up(tx.styleName)); if (!st) throw new LispError(t('yazı stili yok: {name}', { name: tx.styleName })); tx.styleName = st.name || tx.styleName; }

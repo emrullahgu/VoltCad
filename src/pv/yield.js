@@ -199,7 +199,7 @@ export function runYield(w, system, cfg = {}, opt = {}) {
     diffuse: L.shading.diffuse !== false,
   } : null;
   const shDiff = SH && SH.diffuse ? rowDiffuseLoss(SH.L, tilt, SH.pitch) : 0;
-  if (SH) notes.push(t('Sıra gölgesi: masa derinliği {L} m, adım {pitch} m (GCR {v}), gölgelenebilen sıra oranı {v2} %, gök yaygını engeli {v3} %{v4}', { L: fmtNum(SH.L, 3), pitch: fmtNum(SH.pitch, 3), v: fmtNum(SH.L / SH.pitch, 2), v2: fmtNum(SH.frac * 100, 0), v3: fmtNum(shDiff * 100, 1), v4: SH.bypass ? t(', baypas blokları {nb}', { nb: SH.nb }) : '' }));
+  if (SH) notes.push(t('Sıra gölgesi: masa derinliği {L} m, adım {pitch} m (GCR {v}), gölgelenebilen sıra oranı %{v2}, gök yaygını engeli %{v3}{v4}', { L: fmtNum(SH.L, 3), pitch: fmtNum(SH.pitch, 3), v: fmtNum(SH.L / SH.pitch, 2), v2: fmtNum(SH.frac * 100, 0), v3: fmtNum(shDiff * 100, 1), v4: SH.bypass ? t(', baypas blokları {nb}', { nb: SH.nb }) : '' }));
 
   // ---- güneş ve bileşenler
   const sun = opt.sun || solarPositions(w);

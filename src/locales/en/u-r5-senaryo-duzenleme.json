@@ -30,7 +30,7 @@
   "Yeni ağırlığı girin (geçerli: {w})": "Enter new weight (current: {w})",
   "SPLINEDIT Ağırlık": "SPLINEDIT Weight",
   "Spline üzerinde bir nokta belirtin": "Specify a point on the spline",
-  "SPLINEDIT Denetim noktası ekle": "SPLINEDIT Add control point",
+  "SPLINEDIT Kontrol noktası ekle": "SPLINEDIT Add control point",
   "Yeni mertebeyi girin (derece + 1)": "Enter new order (degree + 1)",
   "Mertebe {a} ile 26 arasında olmalı": "Order must be between {a} and 26",
   "SPLINEDIT Derece yükselt": "SPLINEDIT Elevate order",

@@ -11,7 +11,7 @@
   "{h}: tepkileyicisi, uzantı sözlüğü ya da alt varlığı olan nesnelerin silinmesi bu sürümde yok": "{h}: حذف الكائنات التي لها مفاعلات (reactors) أو قاموس امتداد أو كيانات فرعية غير متاح في هذا الإصدار",
   "Kap okunur/yazılır; başlık alanları R2000 dalına göre, düzenleme sınanmadı": "تتم قراءة الحاوية/كتابتها؛ حقول الترويسة تتبع فرع R2000، ولم يُختبر التحرير",
   "Değiştir/ekle/sil; değişmeyen nesneler bayt bayt aynı": "تعديل/إضافة/حذف؛ تبقى الكائنات غير المعدّلة مطابقة بايتاً ببايت",
-  "Kap okunur/yazılır; nesne düzenleyicisi (R2004 nesne başlığı) yazılmadı, örnek dosya yok": "تتم قراءة الحاوية/كتابتها؛ لم يُكتب محرّر الكائنات (ترويسة كائنات R2004) بعد، ولا يوجد ملف نموذجي",
+  "Kap okunur/yazılır; yerinde nesne düzenleme (R2004) bu sürümde desteklenmez": "تُقرأ الحاوية وتُكتب؛ لا يُدعم تحرير الكائنات في مكانها (R2004) في هذا الإصدار",
   "R2007 kabı (Reed-Solomon) desteklenmiyor": "حاوية R2007 (Reed-Solomon) غير مدعومة",
   "Desteklenmeyen DWG sürümü: {version}": "إصدار DWG غير مدعوم: {version}",
   "Bu kap okuyucusu yalnız R13–R2000 (AC1012–AC1015) DWG dosyalarını açar": "قارئ الحاوية هذا يفتح ملفات DWG من R13–R2000 (AC1012–AC1015) فقط",
@@ -32,7 +32,7 @@
   "{h}: LINE verisi birebir yeniden kodlanamıyor; düzenleme reddedildi": "{h}: يتعذّر إعادة ترميز بيانات LINE بدقة؛ تم رفض التعديل",
   "{h} varlığının sahibi olan blok kaydı bulunamadı": "لم يتم العثور على سجل الكتلة المالك للكيان {h}",
   "{h} bir blok kaydı (BLOCK_HEADER) değil; ekleme yapılamadı": "{h} ليس سجل كتلة (BLOCK_HEADER)؛ لم تتم أي إضافة",
-  "Etkin kâğıt uzayı başlıktan belirlenemedi; kâğıt uzayına ekleme reddedildi": "تعذّر تحديد فضاء الورق النشط من الترويسة؛ تم رفض الإضافة إلى فضاء الورق",
+  "Etkin kâğıt alanı başlıktan belirlenemedi; kâğıt alanına ekleme reddedildi": "تعذّر تحديد فضاء الورق النشط من الترويسة؛ تم رفض الإضافة إلى فضاء الورق",
   "{h} varlığı {b} blok kaydına ait değil (sahibi {o}); silme reddedildi": "الكيان {h} لا ينتمي إلى سجل الكتلة {b} (مالكه {o})؛ تم رفض الحذف",
   "{h}: sahip bloğunda çizim sırası tablosu (ACAD_SORTENTS) var; silme bu sürümde yok": "{h}: تحتوي الكتلة المالكة له على جدول ترتيب الرسم (ACAD_SORTENTS)؛ الحذف غير متاح في هذا الإصدار"
 }

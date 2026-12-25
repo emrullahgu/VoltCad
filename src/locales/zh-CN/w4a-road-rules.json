@@ -51,7 +51,7 @@
   "Hesaplanan sınıf numarası {n} aralık dışı; {lo}…{hi} aralığına kırpıldı": "计算的等级编号 {n} 超出范围；已限制到 {lo}…{hi}",
   "Profil verisi bir JSON nesnesi olmalı": "配置文件数据必须是 JSON 对象",
   "Yinelenen satır kimliği: {id}": "重复的行 ID：{id}",
-  "{key} ≥ 0 tamsayı olmalı": "{key} 必须是 ≥ 0 的整数",
+  "{key} ≥ 0 tam sayı olmalı": "{key} 必须是 ≥ 0 的整数",
   "Bilinmeyen kavşak yöntemi: {m}": "未知的交叉口方法：{m}",
   "TEDAŞ profili doğrulanmamış": "TEDAŞ 配置文件未经验证",
   "Çizelge 2 satırı bulunamadı: {id}": "未找到表 2 的行：{id}",
@@ -61,7 +61,7 @@
   "Kavşak kuralı doğrulanmamış": "交叉口规则未经验证",
   "Bilinmeyen seçim yöntemi: {m}": "未知的选择方法：{m}",
   "{key} boş olmayan metin olmalı": "{key} 必须是非空字符串",
-  "{key} tamsayı olmalı": "{key} 必须是整数",
-  "{key} {lo}…{hi} aralığında tamsayı olmalı": "{key} 必须是 {lo}…{hi} 范围内的整数",
+  "{key} tam sayı olmalı": "{key} 必须是整数",
+  "{key} {lo}…{hi} aralığında tam sayı olmalı": "{key} 必须是 {lo}…{hi} 范围内的整数",
   "{a} {b} değerinden büyük olamaz": "{a} 不能大于 {b}"
 }

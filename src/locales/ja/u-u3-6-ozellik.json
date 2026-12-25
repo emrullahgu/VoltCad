@@ -106,12 +106,12 @@
   "{n} öğe seçildi.": {
     "other": "{n} 個の項目を選択しました。"
   },
-  "SELECTSIMILAR ölçütleri: 1 renk, 2 katman, 4 çizgi tipi, 8 çizgi tipi ölçeği, 16 çizgi kalınlığı, 32 çizdirme stili, 64 nesne stili, 128 ad": "SELECTSIMILAR の条件: 1 色、2 画層、4 線種、8 線種尺度、16 線の太さ、32 印刷スタイル、64 オブジェクト スタイル、128 名前",
+  "SELECTSIMILAR ölçütleri: 1 renk, 2 katman, 4 çizgi tipi, 8 çizgi tipi ölçeği, 16 çizgi kalınlığı, 32 çizim stili, 64 nesne stili, 128 ad": "SELECTSIMILAR の条件: 1 色、2 画層、4 線種、8 線種尺度、16 線の太さ、32 印刷スタイル、64 オブジェクト スタイル、128 名前",
   "Benzerini seç — ayarlar": "類似オブジェクトを選択 — 設定",
   "Aynı türdeki nesneler şu özellikleri de eşleşiyorsa benzer sayılır:": "同じ種類のオブジェクトは、次のプロパティも一致する場合に類似とみなされます:",
   "{name} katmanı silinemez.": "画層 {name} は削除できません。",
   "Dış referansa bağlı katman silinemez: {name}": "外部参照に依存する画層は削除できません: {name}",
-  "Çizdirme stili": "印刷スタイル",
+  "Çizim stili": "印刷スタイル",
   "Polyline: genişlik ve çizgi tipi üretimi": "ポリライン: 幅と線種生成モード",
   "Görünüm penceresi: ölçek, kilit, gölgeleme": "ビューポート: 尺度、ロック、シェーディング",
   "Tablo: tablo stili": "表: 表スタイル",

@@ -231,7 +231,7 @@ export async function sceneDialog() {
       // Boş / geçersiz alan önceki değeri korur; aralık dışı değer reddedilir (sessizce 1'e kırpılmaz)
       const outIn = (i, d, max, label) => {
         const v = numIn(i, d);
-        if (!(Number.isInteger(v) && v >= 1 && v <= max)) { bad.push(t('{field}: 1–{max} arası tamsayı olmalı', { field: label, max })); return d; }
+        if (!(Number.isInteger(v) && v >= 1 && v <= max)) { bad.push(t('{field}: 1–{max} arası tam sayı olmalı', { field: label, max })); return d; }
         return v;
       };
       const bad = [];

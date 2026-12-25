@@ -51,7 +51,7 @@
   "Sütun aralığı": "Odstęp między kolumnami",
   "Yazı satırı": "Wiersz tekstu",
   "Tek satırlı yazı": "Tekst jednowierszowy",
-  "Çok çizgili not": "Wielolinia odniesienia",
+  "Çoklu kılavuz": "Wielolinia odniesienia",
   "Aranacak metin": "Szukany tekst",
   "Yeni metin": "Zamień na",
   "Büyük/küçük harf": "Wielkość liter",
@@ -69,7 +69,7 @@
   "İşaretli eşleşmeleri değiştir": "Zamień zaznaczone dopasowania",
   "İşaretlileri değiştir": "Zamień zaznaczone",
   "Nesne kilitli katmanda; düzenlenemez": "Obiekt znajduje się na zamkniętej warstwie; nie można go edytować",
-  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "Tryb przeglądu: tekstów nie można edytować (INCELE, aby wyjść)",
+  "İnceleme modu: yazılar düzenlenemez (çıkmak için INCELE)": "Tryb przeglądu: tekstów nie można edytować (REVIEW, aby wyjść)",
   "{n} eşleşme kilitli katmanda, değiştirilmedi": {
     "one": "{n} dopasowanie na zamkniętej warstwie, nie zmieniono",
     "few": "{n} dopasowania na zamkniętych warstwach, nie zmieniono",

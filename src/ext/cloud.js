@@ -152,7 +152,7 @@ const ROLE = () => ({ owner: t('Sahip'), admin: t('Yönetici'), editor: t('Düze
 /** Hata iletisi (kullanıcıya sade dil) */
 export function errorText(e) {
   const c = e?.code, st = e?.status;
-  if (c === 'NO_TOKEN') return t('Bulut depo için hesabınızla giriş yapın. (Geliştirme: BULUTBELIRTEC komutuyla belirteç girilebilir.)');
+  if (c === 'NO_TOKEN') return t('Bulut depo için hesabınızla giriş yapın.');
   if (c === 'TOKEN_SERVICE') return t('Bulut izni alınamadı: {reason}', { reason: e.message });
   if (c === 'NO_CONSENT' || c === 'CANCELLED') return t('Gönderim iptal edildi; buluta bir şey gönderilmedi.');
   if (c === 'NO_GATE') return t('Gizlilik çıkış kapısı kurulmamış; bulut depo kullanılamıyor.');

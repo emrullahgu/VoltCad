@@ -46,7 +46,7 @@
   "F7 yalnız ızgarayı gösterir; imleci ızgaraya ya da polar adımlarına F9 yakalaması kenetler. Izgara aralığı 0 ise yakalama aralığı kullanılır.": "F7 يعرض الشبكة فقط؛ أما التقاط F9 فيثبِّت المؤشر على الشبكة أو على الزيادات القطبية. إذا كان تباعد الشبكة 0، يُستخدم تباعد الالتقاط.",
   "Nesne yakalama izleme ayarları": "إعدادات تتبع التقاط الكائنات",
   "Polar açı ölçümü": "قياس الزاوية القطبية",
-  "Kutupsal izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "يؤدي تفعيل التتبع القطبي إلى تعطيل الوضع المتعامد (F8)؛ وأثناء الضغط على Shift تنعكس حالة الوضع المتعامد مؤقتاً. الزوايا الإضافية ليست زيادات: تُتتبَّع الزاوية نفسها فقط (حتى {n}).",
+  "Polar izleme açılınca dik mod (F8) kapanır; Shift basılıyken dik mod geçici olarak tersine döner. Ek açılar artım katı değildir, yalnız kendileri izlenir (en çok {n}).": "يؤدي تفعيل التتبع القطبي إلى تعطيل الوضع المتعامد (F8)؛ وأثناء الضغط على Shift تنعكس حالة الوضع المتعامد مؤقتاً. الزوايا الإضافية ليست زيادات: تُتتبَّع الزاوية نفسها فقط (حتى {n}).",
   "Izgara görüntüsü (F7) — sağ tık: ayarlar": "عرض الشبكة (F7) — النقر بالزر الأيمن: الإعدادات",
   "Yakalama (F9): ızgara ya da PolarSnap — sağ tık: tür ve ayarlar": "الالتقاط (F9): شبكة أو PolarSnap — النقر بالزر الأيمن: النوع والإعدادات",
   "Polar izleme (F10) — sağ tık: artım açısı ve izleme ayarları": "التتبع القطبي (F10) — النقر بالزر الأيمن: زاوية الزيادة وإعدادات التتبع",

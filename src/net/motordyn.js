@@ -551,7 +551,7 @@ export function simulateStart({ mdl, TL, method = 'DOL', opts = {}, provider }) 
     wn = Math.min(Math.max(0, wn), mdl.ws * (1 - S_MIN));
     if (tAcc == null && wn >= wEnd && w < wEnd) {
       tAcc = t + (dt * (wEnd - w)) / ((wn - w) || 1e-12);
-      events.push({ t: tAcc, kind: 'end', text: i18n.t('{v1} % ns hızına ulaşıldı', { v1: nf(nEnd * 100, 0) }) });
+      events.push({ t: tAcc, kind: 'end', text: i18n.t('%{v1} ns hızına ulaşıldı', { v1: nf(nEnd * 100, 0) }) });
       tStop = tAcc + st.tAfter;
     }
     w = wn; t += dt;
@@ -709,7 +709,7 @@ export function runDynamicStart({ M, mode = null, lfSettings = {}, msSettings = 
     const nm = m.name;
     if (sim.status === 'notConverged') issue('mdNotConverged', 'error', t('{nm}: dinamik kalkışta yük akışı yakınsamadı — gerilim çökmesi ya da veri hatası', { nm }), [m.id], { key: m.key });
     else if (sim.status === 'noStart') issue('mdNoStart', 'error', t('{nm}: kalkış momenti yük momentinden küçük — motor dönmeye başlamıyor', { nm }), [m.id], { key: m.key });
-    else if (sim.status === 'stall') issue('mdStall', 'error', t('{nm}: hızlanma {n} d/dk\'da durdu (motor momenti ≤ yük momenti) — {v1} % ns\'ye ulaşılamadı', { nm, n: nf(sim.last?.n, 0), v1: nf(endSpeed(dyn.endFrac ?? st.endFrac, mdl.sN, md.method) * 100, 0) }), [m.id], { key: m.key });
+    else if (sim.status === 'stall') issue('mdStall', 'error', t('{nm}: hızlanma {n} d/dk\'da durdu (motor momenti ≤ yük momenti) — %{v1} ns\'ye ulaşılamadı', { nm, n: nf(sim.last?.n, 0), v1: nf(endSpeed(dyn.endFrac ?? st.endFrac, mdl.sN, md.method) * 100, 0) }), [m.id], { key: m.key });
     else if (sim.status === 'timeout') issue('mdTimeout', 'warn', t('{nm}: {tMax} s içinde kalkış tamamlanmadı', { nm, tMax: nf(st.tMax, 0) }), [m.id], { key: m.key });
     if (r.ok === null) issue('cableMissing', 'unchecked', t('{nm}: kalkışın tamamlanması ve hızlanma süresi kontrol edilemedi — eksik veri: {list}', { nm, list: missing.join(', ') }), [m.id], { key: m.key });
     if (sim.tAcc != null && r.tlrMax != null && sim.tAcc >= r.tlrMax) issue('mdThermal', 'warn', t('{nm}: hızlanma süresi {tAcc} s ≥ izin verilen kilitli rotor süresi {tlrMax} s (üretici verisi)', { nm, tAcc: nf(sim.tAcc, 2), tlrMax: nf(r.tlrMax, 1) }), [m.id], { key: m.key });
@@ -752,7 +752,7 @@ export function mdStatusOut(k) {
 export const mdResultOut = (r) => (r.ok === null ? tOut('kontrol edilemedi') : mdStatusOut(r.sim.status));
 /** Sonuç CSV (noktalı virgül, ondalık virgül); her motor için özet + zaman serisi (seyreltilmiş) */
 export function motorDynCsv(D, { points = 500 } = {}) {
-  const rows = [[tOut('VoltCAD dinamik motor kalkışı'), D.mode?.name || '', `dt = ${D.settings.dt} s`, tOut('son hız = {v1} % ns', { v1: D.settings.endFrac * 100 })], []];
+  const rows = [[tOut('VoltCAD dinamik motor kalkışı'), D.mode?.name || '', `dt = ${D.settings.dt} s`, tOut('son hız = %{v1} ns', { v1: D.settings.endFrac * 100 })], []];
   rows.push([tOut('Motor'), tcOut('kayıt', 'Anahtar'), tOut('Yöntem'), tOut('Model'), 'J kg·m²', 'Tn N·m', tOut('ns d/dk'), tOut('Hızlanma s'), tOut('Durum'), tOut('Uç çökme t=0 %'), tOut('Uç U min %'), 'I tepe A']);
   for (const r of D.results) rows.push([r.name, r.key, toOut(r.methodLabel), r.mdl.kind, fx(r.mdl.J, 4), fx(r.mdl.Tn, 2), fx(r.mdl.ns, 0), fx(r.sim.tAcc, 3), mdResultOut(r), fx(r.dip0, 2), fx(r.sim.Umin, 2), fx(r.sim.peak?.I, 1)]);
   for (const r of D.results) {
