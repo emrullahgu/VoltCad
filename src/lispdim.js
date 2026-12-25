@@ -2,12 +2,12 @@
 // Uzunluk çizim biriminde, açı radyandır; DIMLFAC uygulanmaz (AutoCAD'deki gibi ham değer).
 import { dimGeometry } from './geometry.js';
 import { ordLocal } from './dim/draw.js';
-import { dimInfo, dimValue } from './smartdim.js';
+import { rawMeasure } from './dim/measure.js';
 
 const TAU = 2 * Math.PI, turn = (a) => ((a % TAU) + TAU) % TAU;
 
 export function dimMeasure(e) {
-  if (!e._native) return Number(e.measurement) || (dimInfo(e)?.kind === 'ord' ? dimValue(e) : 0); // koordinat ölçüsünde DXF 42 yazılmayabilir
+  if (!e._native) return rawMeasure(e); // ölçeklenmiş dosya ölçüsü de güncel değerini verir
   const c = e.centerPoint, p = e.arcPoint, q = e.firstPoint, at = (o) => Math.atan2(o.y - c.y, o.x - c.x), r = (o) => Math.hypot(o.x - c.x, o.y - c.y);
   switch (e._kind) {
     case 'rad': return e.radius ?? r(p);
