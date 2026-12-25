@@ -50,5 +50,10 @@
   "Armatür boyu C90–C270 doğrultusunda. Çizim sembolünün uzun kenarı yerel X ekseninde ise (ör. Lineer sembolü) tip tablosunda C0 ofsetine 90 girin; yoksa dağılım 90° dönük hesaplanır.": "The luminaire length lies along C90–C270. If the long side of the drawing symbol is on its local X axis (e.g. the Linear symbol), enter 90 as the C0 offset in the type table; otherwise the distribution is calculated rotated by 90°.",
   "{n} armatürde (tip {types}) ışık yayan alanın boyu sembolün uzun kenarına dik: dağılım 90° dönük olabilir — FOTOMETRİ tip tablosunda C0 ofsetini (90°) denetleyin": "In {n} luminaires (type {types}) the length of the luminous area is perpendicular to the long side of the symbol: the distribution may be rotated by 90° — check the C0 offset (90°) in the type table of the FOTOMETRİ command",
   "tip / genel": "type / general",
-  "ortam + {basis}": "ambient + {basis}"
+  "ortam + {basis}": "ambient + {basis}",
+  "Gereken armatür sayısı {n} — çok fazla: armatür akısını, UF değerini ve çizim birimini denetleyin": "Required number of luminaires {n} — too many: check the luminaire flux, the UF value and the drawing unit",
+  "Değerlerdeki \"{sep}\" binlik ayraç sayıldı (ör. {v} → {n})": "\"{sep}\" in the values was read as a thousands separator (e.g. {v} → {n})",
+  "Tüm değerlerde ayraçtan sonra üç hane var (ör. {v}): ondalık sayıldı — binlik ayraçsa dosyayı binlik ayraçsız kaydedin": "All values have three digits after the separator (e.g. {v}): read as decimals — if it is a thousands separator, save the file without thousands separators",
+  "10  ya da  0:5, 90:12, 180:3, 270:8": "10  or  0:5, 90:12, 180:3, 270:8",
+  "Fotometri: {name}": "Photometry: {name}"
 }

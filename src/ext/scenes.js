@@ -106,6 +106,8 @@ function fpOf(e, blocks) {
   walk(e.name);
   return `${own}|${hashStr(out.join(';'))}`;
 }
+/** Çalışmadaki armatür sayısı (dizi / blok eklemesinin içindekiler tek tek) */
+const lumCount = (s) => (s.lums || []).reduce((n, l) => n + (l.n ?? 1), 0);
 /** Model çizimindeki üst düzey armatür eklemeleri: [{id, e, uid}] */
 function topLums(doc) {
   const out = [];
@@ -371,7 +373,7 @@ function startStudy(ids, ring) {
   try {
     const s = createStudy(doc, ids, ring);
     const msg = s.perGroup
-      ? t('Sahne çalışması "{name}": {n} armatür, {n2} kontrol grubu — Sahneler sekmesinde sahne düzeylerini ayarlayın', { name: s.name, n: s.lums.length, n2: s.groups.length })
+      ? t('Sahne çalışması "{name}": {n} armatür, {n2} kontrol grubu — Sahneler sekmesinde sahne düzeylerini ayarlayın', { name: s.name, n: lumCount(s), n2: s.groups.length })
       : t('Sahne çalışması "{name}" kuruldu ama hesaplanamadı: {v}', { name: s.name, v: s.issues[0] || '' });
     H.app.message(msg, !s.perGroup);
   } catch (err) { H.app.message(`SAHNE: ${err.message}`, true); }
@@ -576,7 +578,7 @@ export function renderTab(el) {
       } }, t('Bayatları yeniden hesapla ({nStale})', { nStale }))));
   const list = h('div', {}, ...st.studies.map((s) => h('div', { class: 'row' },
     h('button', { class: `btn small${s === study ? ' primary' : ''}`, type: 'button', style: 'flex:1 1 auto;text-align:left', onclick: () => { st.active = s.id; rerender(); } },
-      t('{name} — {n} armatür, {n2} grup, {n3} sahne', { name: s.name, n: s.lums.length, n2: s.groups.length, n3: s.scenes.length }), badge(h, s)))));
+      t('{name} — {n} armatür, {n2} grup, {n3} sahne', { name: s.name, n: lumCount(s), n2: s.groups.length, n3: s.scenes.length }), badge(h, s)))));
   el.replaceChildren(head, list, study ? studyPanel(H, doc, st, study, rerender) : h('div', { class: 'muted' }, t('Henüz sahne çalışması yok.')), daliPanel(H, doc, st, rerender),
     h('p', { class: 'note' }, t(ASSUME)));
 }

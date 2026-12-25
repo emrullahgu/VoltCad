@@ -569,6 +569,14 @@ const chkText = (c, out = false) => {
   const T = out ? tOut : t, F = out ? fmtO : fmt;
   return T('{label} {value} (sınır {op} {limit})', { label: out ? c.labelOut ?? c.label : c.label, value: F(c.value, c.key === 'oran' ? 1 : 2), op: c.op, limit: F(c.limit, c.key === 'uo' ? 2 : c.key === 'oran' ? 0 : 1) });
 };
+/** Adsız nesnenin kendiliğinden etiketi ("Kaçış yolu #130") tür adıyla başlar; iletide tür adı yinelenmesin → "#130" */
+function shortLabel(r) {
+  const l = r?.label || '';
+  const kinds = { route: [t('Kaçış yolu'), tOut('Kaçış yolu')], antipanic: [t('Anti-panik alanı'), tOut('Anti-panik alanı')], highrisk: [t('Yüksek riskli görev alanı'), tOut('Yüksek riskli görev alanı')] }[r?.kind] || [];
+  const k = kinds.find((x) => l.startsWith(`${x} #`));
+  return k ? l.slice(k.length + 1) : l;
+}
+
 /**
  * Denetim sonuçlarını ham bulgulara çevirir: {code, severity, message, clause, refs: {uids}, key, data}
  * @param {object[]} results evalRoute / antiPanic / highRisk / emphasisCheck / glareCheck / signs / durations sonuçları
@@ -584,7 +592,7 @@ export function toFindings(results, { out: outLang = false } = {}) {
   });
   for (const r of results || []) {
     if (!r) continue;
-    const name = r.label ? `"${r.label}"` : '';
+    const sl = shortLabel(r), name = !sl ? '' : sl !== r.label ? sl : `"${sl}"`;
     if (r.kind === 'route') {
       for (const c of r.checks) if (!c.ok) push(`EM.KACIS.${c.key.toUpperCase()}`, 'error', T('Kaçış yolu {name}: {c}{v}', { name, c: ck(c), v: r.wide ? T(' — {nStrips} şeride bölündü', { nStrips: r.nStrips }) : '' }), r, c);
     } else if (r.kind === 'antipanic') {
@@ -617,9 +625,9 @@ export function toFindings(results, { out: outLang = false } = {}) {
 export function summaryLine(r) {
   const ok = (b) => (b ? '✓' : '✗');
   switch (r?.kind) {
-    case 'route': return tOut('Kaçış yolu {label} (w {width} m, L {length} m{v}): merkez Emin {Emin} lx {v2} · bant Emin {bandMin} lx {v3} · Emax/Emin {ratio} {v4}', { label: r.label || '', width: fmtO(r.width, 2), length: fmtO(r.length, 1), v: r.wide ? tOut(', {nStrips} şerit', { nStrips: r.nStrips }) : '', Emin: fmtO(r.Emin), v2: ok(r.checks[0].ok), bandMin: fmtO(r.bandMin), v3: ok(r.checks[1].ok), ratio: fmtO(r.ratio, 1), v4: ok(r.checks[2].ok) });
-    case 'antipanic': return r.unchecked ? tOut('Anti-panik {label}: çekirdek alan yok', { label: r.label || '' }) : tOut('Anti-panik {label} ({area} m²): Emin {Emin} lx {v} · Emax/Emin {ratio} {v2}', { label: r.label || '', area: fmtO(r.area, 1), Emin: fmtO(r.Emin), v: ok(r.checks[0].ok), ratio: fmtO(r.ratio, 1), v2: ok(r.checks[1].ok) });
-    case 'highrisk': return tOut('Yüksek risk {label} ({area} m²): {v} {v2} / {Ereq} lx {v3} · {v4} {v5} {v6}', { label: r.label || '', area: fmtO(r.area, 1), v: r.crit === 'ort' ? 'Ē' : 'Emin', v2: fmtO(r.crit === 'ort' ? r.Eavg : r.Emin), Ereq: fmtO(r.Ereq, 1), v3: ok(r.checks[0].ok), v4: r.checks[1].labelOut ?? r.checks[1].label, v5: fmtO(r.checks[1].value), v6: ok(r.checks[1].ok) });
+    case 'route': return tOut('Kaçış yolu {label} (w {width} m, L {length} m{v}): merkez Emin {Emin} lx {v2} · bant Emin {bandMin} lx {v3} · Emax/Emin {ratio} {v4}', { label: shortLabel(r), width: fmtO(r.width, 2), length: fmtO(r.length, 1), v: r.wide ? tOut(', {nStrips} şerit', { nStrips: r.nStrips }) : '', Emin: fmtO(r.Emin), v2: ok(r.checks[0].ok), bandMin: fmtO(r.bandMin), v3: ok(r.checks[1].ok), ratio: fmtO(r.ratio, 1), v4: ok(r.checks[2].ok) });
+    case 'antipanic': return r.unchecked ? tOut('Anti-panik {label}: çekirdek alan yok', { label: shortLabel(r) }) : tOut('Anti-panik {label} ({area} m²): Emin {Emin} lx {v} · Emax/Emin {ratio} {v2}', { label: shortLabel(r), area: fmtO(r.area, 1), Emin: fmtO(r.Emin), v: ok(r.checks[0].ok), ratio: fmtO(r.ratio, 1), v2: ok(r.checks[1].ok) });
+    case 'highrisk': return tOut('Yüksek risk {label} ({area} m²): {v} {v2} / {Ereq} lx {v3} · {v4} {v5} {v6}', { label: shortLabel(r), area: fmtO(r.area, 1), v: r.crit === 'ort' ? 'Ē' : 'Emin', v2: fmtO(r.crit === 'ort' ? r.Eavg : r.Emin), Ereq: fmtO(r.Ereq, 1), v3: ok(r.checks[0].ok), v4: r.checks[1].labelOut ?? r.checks[1].label, v5: fmtO(r.checks[1].value), v6: ok(r.checks[1].ok) });
     default: return '';
   }
 }

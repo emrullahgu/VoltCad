@@ -346,7 +346,7 @@ function openDlg(focus = null) {
     const E0 = res.waterfall[0].kWh || 1;
     const wfTable = h('table', { class: 'tbl', style: 'font-size:11px;width:100%', 'data-pvy': 'waterfall' },
       h('tr', {}, h('th', {}, t('Kalem')), h('th', {}, t('Kayıp kWh')), h('th', {}, '%'), h('th', {}, ''), h('th', {}, t('Sonra kWh'))),
-      ...wf.map((x) => h('tr', {}, h('td', {}, x.label), h('td', { style: 'text-align:right' }, x.start ? '' : f(x.loss, 0)), h('td', { style: 'text-align:right' }, x.start ? '' : f(x.pct, 2)),
+      ...wf.map((x) => h('tr', {}, h('td', {}, t(x.label)), h('td', { style: 'text-align:right' }, x.start ? '' : f(x.loss, 0)), h('td', { style: 'text-align:right' }, x.start ? '' : f(x.pct, 2)),
         h('td', { style: 'width:30%' }, h('div', { style: `height:8px;background:${x.start ? '#7aa7d8' : x.loss >= 0 ? '#d65c4d' : '#4cae66'};width:${Math.min(100, (100 * Math.abs(x.start ? x.kWh : x.loss)) / E0 * (x.start ? 1 : 4)).toFixed(1)}%` })),
         h('td', { style: 'text-align:right' }, f(x.kWh, 0)))),
       h('tr', {}, h('td', {}, h('b', {}, t('Şebekeye verilen'))), h('td', { style: 'text-align:right' }, f(E0 - A.E_grid, 0)), h('td', { style: 'text-align:right' }, f(100 * (1 - A.E_grid / E0), 2)), h('td', {}), h('td', { style: 'text-align:right' }, h('b', {}, f(A.E_grid, 0)))));

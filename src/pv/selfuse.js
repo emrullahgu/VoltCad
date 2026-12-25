@@ -4,7 +4,7 @@
 //   Öz tüketim oranı = Σ E_öz / Σ E_üretim ; öz yeterlilik (otarşi) = Σ E_öz / Σ E_tüketim
 //   İhracat sınırı (kW) verilirse sınır üstü ihracat kısılır (curtailment).
 // Batarya, talep yönetimi ve tarifeler bu birimde yoktur. Örnek profiller KURGUSALDIR (gerçek ölçüm değildir).
-import { parseTimeStamp, parseClock, slashDayFirst } from './weather.js';
+import { parseTimeStamp, parseClock, slashDayFirst, splitCsvLine } from './weather.js';
 
 import { t, fmtNum } from '../i18n.js';
 const numv = (v) => { if (v === '' || v == null) return null; if (typeof v === 'number') return Number.isFinite(v) ? v : null;
@@ -16,6 +16,26 @@ const numv = (v) => { if (v === '' || v == null) return null; if (typeof v === '
   else s = s.replace(',', '.');
   const n = +s; return s !== '' && Number.isFinite(n) ? n : null; };
 const DAY_MS = 86400000, H_MS = 3600000;
+const TH_ONE = /^[-+]?[1-9]\d{0,2}([.,])\d{3}$/;
+/**
+ * "1.234" 1,234 mü 1234 mü — hücre hücre değil SÜTUN düzeyinde karar verilir (yanlışı 1000 kat hatadır).
+ * Kesin kanıt: aynı sütunda "1.234,5" ya da "1.234.567". Güçlü kanıt: ayraçlı değerlerin hepsi binlik düzeninde (ayraçtan sonra
+ * üç hane, 0 ile başlamayan) ve 1000'in altındakiler ayraçsız tamsayı ("987", "1.234"). Yalnız "0" kanıt değildir.
+ * @returns {{sep: '.'|','|null, sample: string, ambiguous: boolean}}
+ */
+function thousandsOf(cells) {
+  let sep = null, one = null, same = true, ints = 0, sample = '';
+  for (const c of cells) {
+    const s = String(c ?? '').trim();
+    const g = /^[-+]?\d{1,3}(?:([.,])\d{3})(?:\1\d{3})*(?!\1)[.,]\d+$/.exec(s) || /^[-+]?\d{1,3}([.,])\d{3}(?:\1\d{3})+$/.exec(s);
+    if (g) { sep ??= g[1]; continue; }
+    const m = TH_ONE.exec(s);
+    if (m) { sample ||= s; one ??= m[1]; if (one !== m[1]) same = false; } else if (/[.,]/.test(s)) same = false; else if (/^\d{1,3}$/.test(s)) { if (+s) ints++; } else if (/^\d{4,}$/.test(s)) same = false;
+  }
+  if (!one) return { sep: null, sample, ambiguous: false };
+  if (sep) return { sep: one === sep ? sep : null, sample, ambiguous: false };
+  return { sep: same && ints ? one : null, sample, ambiguous: same && !ints };
+}
 
 /** Ayraç tahmini (`;` sekme `,`). Tek sütun + ondalık virgül ("0,55") ayraç sanılmaz. */
 export function detectSep(lines) {
@@ -63,7 +83,7 @@ export function parseLoadCsv(text, opts = {}) {
   const raw = String(text || '').replace(/^﻿/, '').split(/\r\n|\r|\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   if (!raw.length) throw new Error(t('Yük profili dosyası boş'));
   const sep = detectSep(raw);
-  const rows = raw.map((l) => (sep ? l.split(sep) : [l]).map((c) => c.trim().replace(/^"|"$/g, '')));
+  const rows = raw.map((l) => (sep ? splitCsvLine(l, sep) : [l.trim().replace(/^"|"$/g, '')]));
   let header = null;
   if (rows[0].some((c) => c && numv(c) == null && !/^\d{1,4}[-./]\d/.test(c))) header = rows.shift();
   if (!rows.length) throw new Error(t('Yük profilinde veri satırı yok'));
@@ -91,9 +111,11 @@ export function parseLoadCsv(text, opts = {}) {
   const hText = header && vCol != null ? header[vCol] : '';
   let unit = opts.unit || (/kwh/i.test(hText) ? 'kWh' : /\bwh\b/i.test(hText) ? 'Wh' : /\bkw\b|\(kw\)|\[kw\]/i.test(hText) ? 'kW' : /\bw\b|\(w\)|\[w\]|watt/i.test(hText) ? 'W' : 'kWh');
   if (!opts.unit && !/kwh|wh|kw|\bw\b|watt/i.test(hText)) warnings.push(t('Birim belirtilmemiş: değerler adım başına kWh kabul edildi'));
-  const vals = [];
+  const vals = [], th = thousandsOf(rows.map((r) => r[vCol]));
+  if (th.sep) warnings.push(t('Değerlerdeki "{sep}" binlik ayraç sayıldı (ör. {v} → {n})', { sep: th.sep, v: th.sample, n: th.sample.split(th.sep).join('') }));
+  else if (th.ambiguous) warnings.push(t('Tüm değerlerde ayraçtan sonra üç hane var (ör. {v}): ondalık sayıldı — binlik ayraçsa dosyayı binlik ayraçsız kaydedin', { v: th.sample }));
   for (const r of rows) {
-    const v = numv(r[vCol]);
+    const v = numv(th.sep && TH_ONE.test(String(r[vCol] ?? '').trim()) ? r[vCol].split(th.sep).join('') : r[vCol]);
     vals.push(v == null ? NaN : v);
   }
   const bad = vals.filter((v) => !Number.isFinite(v)).length;

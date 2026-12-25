@@ -260,7 +260,7 @@ registerAction('pvtrreport', () => {
   return H.openDlg((f, resolve, close) => {
     const msg = h('div', { 'data-pve': 'msg' });
     const g = h('div', { class: 'prop-grid' });
-    for (const [k, l] of META_FIELDS) g.append(h('label', {}, l), h('input', { value: st.meta[k] || '', 'data-k': k, onchange: (e) => { st.meta[k] = e.target.value.trim(); persist(); } }));
+    for (const [k, l] of META_FIELDS) g.append(h('label', {}, tUi(l)), h('input', { value: st.meta[k] || '', 'data-k': k, onchange: (e) => { st.meta[k] = e.target.value.trim(); persist(); } }));
     const r = elecResult(d);
     let model = null;
     try { model = trReportModel({ res: r, meta: st.meta, checklist: st.checklist }); } catch (err) { msg.replaceChildren(h('div', { class: 'bad' }, err.message)); }

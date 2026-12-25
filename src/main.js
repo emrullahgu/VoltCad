@@ -920,7 +920,7 @@ app.lightDialog = (ring) => {
     const inp = (k, a = {}) => h('input', { type: 'number', step: 'any', value: String(st[k]), ...a, oninput: (e) => { st[k] = +e.target.value; upd(); } });
     const preset = h('select', { onchange: (e) => { const v = +e.target.value; if (v) { st.E = v; eIn.value = String(v); } upd(); } }, ...LUX_PRESETS.map(([l, v]) => h('option', { value: String(v), selected: v === st.E }, v ? `${l} — ${v} lx` : l)));
     const eIn = inp('E');
-    const symSel = h('select', { onchange: (e) => { st.sym = e.target.value; } }, ...['VC_ARMATUR_PANEL', 'VC_ARMATUR_LINEER', 'VC_SPOT', 'VC_PROJEKTOR'].map((n) => h('option', { value: n, selected: n === st.sym }, SYMBOLS.find((s) => s.name === n)?.label || n)));
+    const symSel = h('select', { onchange: (e) => { st.sym = e.target.value; } }, ...['VC_ARMATUR_PANEL', 'VC_ARMATUR_LINEER', 'VC_SPOT', 'VC_PROJEKTOR'].map((n) => h('option', { value: n, selected: n === st.sym }, t(SYMBOLS.find((s) => s.name === n)?.label || n))));
     const g = h('div', { class: 'prop-grid' });
     const add = (l, el) => g.append(h('label', {}, l), el);
     add(t('Mahal türü'), preset); add(t('Hedef Ē [lx]'), eIn);
@@ -932,7 +932,7 @@ app.lightDialog = (ring) => {
     function upd() {
       try { localStorage.setItem('voltcad.light', JSON.stringify(st)); } catch { /* yok say */ }
       res = lumenCalc({ ring, toM, ...st });
-      if (res.bad) { out.replaceChildren(h('div', { class: 'bad' }, res.bad === 'hm' ? t('Armatür çalışma düzleminin üzerinde değil: H − çalışma düzlemi − sarkma > 0 olmalı') : t('Hedef Ē, Φ, UF ve MF sıfırdan büyük olmalı'))); return; }
+      if (res.bad) { out.replaceChildren(h('div', { class: 'bad' }, res.bad === 'hm' ? t('Armatür çalışma düzleminin üzerinde değil: H − çalışma düzlemi − sarkma > 0 olmalı') : res.bad === 'çok' ? t('Gereken armatür sayısı {n} — çok fazla: armatür akısını, UF değerini ve çizim birimini denetleyin', { n: fmt(res.N, 0) }) : t('Hedef Ē, Φ, UF ve MF sıfırdan büyük olmalı'))); return; }
       out.replaceChildren(
         h('div', {}, t('A = {A} m²   ({Lm} × {Wm} m dış ölçü)   hm = {hm} m   k = {k}', { A: fmt(res.A, 2), Lm: fmt(res.Lm, 2), Wm: fmt(res.Wm, 2), hm: fmt(res.hm, 2), k: fmt(res.k, 2) })),
         h('div', {}, `N = E·A/(Φ·UF·MF) = ${fmt(res.Nreq, 2)} → `, h('b', {}, t('{N} armatür', { N: res.N })), t('   yerleşim {nx}×{ny} → {n} adet', { nx: res.nx, ny: res.ny, n: res.n })),

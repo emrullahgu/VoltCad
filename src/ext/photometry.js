@@ -207,7 +207,7 @@ function lumKind(e, blocks) {
   return hasLumSymbol(blocks, e.name) ? 'container' : 'leaf';
 }
 const lumsOf = (ents, blocks, c0 = 0) => luminairesFromInserts(ents, c0, { blocks, classify: (e) => lumKind(e, blocks) });
-const blockLabel = (n) => symbolInfo(n)?.label || n;
+const blockLabel = (n) => { const l = symbolInfo(n)?.label; return l ? t(l) : n; };
 /** "LED panel armatür ×4, ARM60 ×2" */
 function lumBreakdown(lums) {
   const by = new Map();
@@ -403,7 +403,7 @@ function openDialog() {
       const ents = photometryEntities(res, { layer: LAYER, textHeight: th, values: !!P.values, contours, summary, summaryAt: [x0, y1 + th * 0.8] });
       if (last.ua) { const m = rotate(last.ua); for (const e of ents) transformEntity(e, m); }
       if (!doc.layers.has(LAYER)) doc.addLayer(LAYER, '#ffaa00');
-      doc.addEntities(`Fotometri: ${clean(P.name)}`, ents);
+      doc.addEntities(t('Fotometri: {name}', { name: clean(P.name) }), ents);
       H.renderLayers();
       const single = last.used.length === 1 ? last.used[0] : null;
       const hU = Math.abs(last.zMax - last.zMin) < 1e-9 ? last.zMin - +P.wp : null;
