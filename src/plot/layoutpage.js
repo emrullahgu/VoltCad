@@ -4,7 +4,7 @@
 // Paftanın sayfa ayarı (PAGESETUP) kayıtlıysa AutoCAD gibi o kullanılır (PLOT ile aynı sonuç: pdfOptions). Yoksa kâğıt, pafta
 // sınırlarından seçilir. Kâğıt alanı kâğıt birimindedir (mm / inç); INSUNITS yalnız modeli ilgilendirir.
 import { pdfOptions, layoutLimitsOf, layoutLimitsIn } from './plotcalc.js';
-import { docPageSetups, normalizePageSetup, layoutUnitMm } from './pagesetup.js';
+import { docPageSetups, normalizePageSetup, layoutUnitMm, resolvePaperUnits } from './pagesetup.js';
 import { sheetForSize, paperById } from './papers.js';
 
 /** Sekmenin KAYITLI sayfa ayarı (layoutName null → Model); yoksa null */

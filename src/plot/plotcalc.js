@@ -6,7 +6,8 @@
 //   pdfOptions(doc, setup, ctx)        pdf.js plotPdf / plotPage seçenekleri
 //   plotStyleFor(name)                 yerleşik / kayıtlı çizim stili tablosu → {colorMode, plotStyle}
 import { paperById, orientedSize } from './papers.js';
-import { paperUnitMm } from './pagesetup.js';
+import { isPlotLayer } from './noplot.js';
+import { paperUnitMm, resolvePaperUnits } from './pagesetup.js';
 import { registry as EXT } from '../ext-api.js';
 import { builtinTables, makeStyler } from '../plotstyle/model.js';
 
@@ -113,6 +114,7 @@ export function pdfOptions(doc, setup, ctx = {}) {
   // paftadayken her alan (Tümü / Ekran / Pencere / Sınırlar) kâğıt alanında ölçülür ve pencereler birlikte çizilir (AutoCAD)
   const inLay = !!ctx.layout;
   const isLay = inLay && setup.area === 'layout';
+  if (inLay) setup = resolvePaperUnits(ctx.modelDoc || doc, ctx.layout.name, setup);
   const drawDoc = inLay ? ctx.layout.paperDoc : doc;
   const { win, area, note } = plotWindow(drawDoc, setup, ctx);
   const unitMm = inLay ? paperUnitMm(setup) : ctx.unitMm || 1; // pafta: sayfa ayarının kâğıt birimi (INSUNITS model içindir)
