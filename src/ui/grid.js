@@ -846,7 +846,7 @@ export function createGrid(host, model, opt = {}) {
     if (model.isReadOnly(vr, c)) { setStatus(t('Salt okunur hücre'), true); return; }
     const col = model.columns[c];
     scrollTo(vr, c);
-    let el;
+    let el, seek = null;
     const fxText = initial == null ? opt.editText?.(vr, c) ?? null : null;
     const fx = initial != null ? String(initial).startsWith('=') : fxText != null;
     if (col.type === 'enum' && !fx) {
@@ -855,6 +855,14 @@ export function createGrid(host, model, opt = {}) {
       const opts = optionsOf(col);
       if (col.nullable) opts.unshift({ value: '', label: '' });
       for (const o of opts) { const op = mk('option'); op.value = String(o.value ?? ''); op.textContent = o.label; if (o.value === cur) op.selected = true; el.append(op); }
+      // yazılan harf(ler) seçeneği seçer; açılışta basılan tuş da sayılır (yutulursa Enter eski değeri yazardı)
+      let typed = '', at = 0;
+      seek = (ch) => {
+        const now = Date.now(); typed = now - at < 1000 ? typed + ch : ch; at = now;
+        const by = (f) => opts.findIndex((o) => lower(o[f]).startsWith(lower(typed))), i = by('label') < 0 ? by('value') : by('label');
+        if (i >= 0) { el.value = String(opts[i].value ?? ''); setStatus(''); } else setStatus(parseCell(col, typed).error || '', true);
+      };
+      if (initial != null) for (const ch of String(initial)) seek(ch);
     } else if (col.type === 'bool' && !fx) {
       el = mk('input', 'vg-edit', { type: 'checkbox' });
       el.checked = !!model.value(vr, c);
@@ -868,6 +876,7 @@ export function createGrid(host, model, opt = {}) {
     editor = { el, key: model.keyAt(vr), c, kind: fx ? 'text' : col.type };
     el.addEventListener('keydown', (e) => {
       e.stopPropagation();
+      if (seek && e.key.length === 1 && e.key !== ' ' && !isMod(e) && !e.altKey) { e.preventDefault(); seek(e.key); return; }
       if (e.key === 'Enter') { e.preventDefault(); closeEditor(true, e.shiftKey ? -1 : 1, 0); }
       else if (e.key === 'Tab') { e.preventDefault(); closeEditor(true, 0, e.shiftKey ? -1 : 1); }
       else if (e.key === 'Escape') { e.preventDefault(); closeEditor(false); setStatus(''); }
