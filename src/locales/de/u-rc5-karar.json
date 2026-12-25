@@ -1,4 +1,6 @@
 {
+  "kaynak / trafo verisi ya da geçerli pano Ze girilmedi": "keine Quellen-/Transformatordaten und kein gültiges Verteiler-Ze eingegeben",
+  "{pano}: kısa devre hesabından Zb = {a} Ω, panoya girilen Ze = {b} Ω uyuşmuyor — otomatik kesmede büyük olan {c} Ω kullanıldı": "{pano}: Zb = {a} Ω aus der Kurzschlussberechnung und das eingegebene Verteiler-Ze = {b} Ω stimmen nicht überein — für die automatische Abschaltung wurde der größere Wert {c} Ω verwendet",
   "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "Σ%e ab Einspeisung nicht geprüft: Querschnitt der Zuleitung nicht eingegeben",
   "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "Σ%e ab Einspeisung nicht geprüft: Länge und Querschnitt der Zuleitung nicht eingegeben",
   "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "Σ%e ab Einspeisung nicht geprüft: Reaktanz x′ ungültig",
