@@ -87,7 +87,7 @@
   accent-color: var(--primary);
 }
 :root[data-theme="light"] ::placeholder { color: #5a6879; opacity: 1; }
-/* Seçili satırda soluk yazı ve durum renkleri de okunur kalır (satır içi stille --sel alanlar dahil) */
-.lp-row.sel, .cg-i.sel, .lp-tree button[aria-pressed="true"], .layer.current, tr[aria-selected="true"], .vg-c.s, [style*="var(--sel"] { --muted: var(--muted-sel); --danger: var(--danger-sel); --warn: var(--warn-sel); --dimfail: var(--dimfail-sel); --unchecked: var(--unchecked-sel); }
+/* Seçili satırda ve değiştirilmiş tablo hücresinde soluk yazı ve durum renkleri de okunur kalır (satır içi stille --sel alanlar dahil) */
+.lp-row.sel, .cg-i.sel, .lp-tree button[aria-pressed="true"], .layer.current, tr[aria-selected="true"], .vg-c.s, .vg-c.ed, [style*="var(--sel"] { --muted: var(--muted-sel); --danger: var(--danger-sel); --warn: var(--warn-sel); --dimfail: var(--dimfail-sel); --unchecked: var(--unchecked-sel); }
 /* Tuval üstündeki yazılar tuval zemininden bağımsız okunur */
 .busy > span { padding: 2px 10px; border-radius: 6px; background: var(--overlay); }

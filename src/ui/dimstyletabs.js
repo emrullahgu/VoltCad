@@ -128,7 +128,7 @@ export function dimStyleTabs(h, { onSet, parseNum, styles = [], blocks = [] }) {
       h('div', { style: 'height:300px;overflow:auto;padding-right:6px' }, ...tabs.map(([key]) => pages[key]))),
     show(st, over = {}) {
       cur = st; ov = over;
-      for (const k of Object.keys(F)) { F[k].put(st[k]); for (const x of rows[k]) x.style.opacity = idle(k, st) ? '.5' : ''; F[k].el.style.outline = k in ov ? '2px solid #e8a33c' : ''; }
+      for (const k of Object.keys(F)) { F[k].put(st[k]); for (const x of rows[k]) x.style.opacity = idle(k, st) ? 'max(.5, var(--dim-min))' : ''; F[k].el.style.outline = k in ov ? '2px solid #e8a33c' : ''; }
     },
   };
 }

@@ -543,6 +543,8 @@ export function createDock(o) {
     if (v) put(v); else Object.assign(L, old);
     commit();
   }
+  /** PALETTEOPAQUE: tüm saydamlıkları kapat / aç; palet başına değerler korunur */
+  function setOpaque(v) { L.alphaOff = !!v; commit(); }
   /** Tema değişti: görünen paletler (grafik renkleri) yeniden çizilir; dar çekmecede de. İçine yazılan palete dokunulmaz (tema başka pencerede değişmiş olabilir) */
   function repaint() {
     const act = document.activeElement, typing = /^(INPUT|TEXTAREA)$/.test(act?.tagName || '');
@@ -598,7 +600,7 @@ export function createDock(o) {
 
   return {
     fit, dismiss, get on() { return on; }, get layout() { return L; }, get hidden() { return hideAll; },
-    open, close, toggle, isOpen, toggleSide, setClean, setHideAll, reset, apply, transparency, repaint, onCmdLine, rtl,
+    open, close, toggle, isOpen, toggleSide, setClean, setHideAll, reset, apply, transparency, setOpaque, repaint, onCmdLine, rtl,
     togglePin(pid) { const r = M.togglePin(L, pid); commit(); return r; },
     setGroup(id, op) { if (op === !L.closedGroups.includes(id)) return; L.closedGroups = op ? L.closedGroups.filter((g) => g !== id) : [...L.closedGroups, id]; save(); },
     /** Nesne seçilince Özellikler öne gelir; yalnız sabit yığında Katmanlar / Modüller öndeyken (çalışılan modülü kapatmaz) */

@@ -97,6 +97,9 @@ ro('ADCSTATE', t('Tasarım Merkezi paleti görünür mü (0/1)'), () => st('x-dc
 ro('BLOCKSTATE', t('Bloklar paleti görünür mü (0/1)'), () => st('x-blocks'));
 ro('QCSTATE', t('Hızlı hesap paleti görünür mü (0/1)'), () => st('x-quickcalc'));
 
+// AutoCAD PALETTEOPAQUE: 1 bütün palet saydamlıklarını kapatır; palet başına değerler korunur. Palet düzeniyle saklanır
+registerSysvar('PALETTEOPAQUE', { type: 'int', scope: 'registry', values: [0, 1], default: 0, desc: t('Palet saydamlığı (0 kullanılır, 1 kapalı)'), get: () => (D ? (D.layout.alphaOff ? 1 : 0) : undefined), set: (v) => D?.setOpaque(!!v) });
+
 // ---------------------------------------------------------------- bağlantı
 /** Kısayol eylemi. Etkin komutu iptal etmez (AutoCAD'de de şeffaftır) */
 function runShortcut(a) {
