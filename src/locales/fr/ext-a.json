@@ -237,7 +237,7 @@
   "CANNOSCALE — yeni ek açıklama ölçeği (ad ya da oran, ör. 1:50) <{v}> [Enter: diyalog]:": "CANNOSCALE — nouvelle échelle d’annotation (nom ou rapport, p. ex. 1:50) <{v}> [Entrée : boîte de dialogue] :",
   "Ek açıklamalı yap": "Rendre annotatif",
   "Ek açıklamayı kaldır": "Retirer l’annotatif",
-  "EKAÇIKLAMALI — seçili yazı / ölçü / MLEADER [Evet/Hayır] <Evet>:": "ANNOTATIVE — textes / cotes / MLEADER sélectionnés [Yes/No] <Yes> :",
+  "EKAÇIKLAMALI — seçili yazı / ölçü / MLEADER [Evet/Hayır] <Evet>:": "ANNOTATIVE — textes / cotes / MLEADER sélectionnés [Yes(Y)/No(N)] <Yes> :",
   "Pafta (kâğıt) alanında ek açıklama ölçeği kullanılmaz — model sekmesine geçin": "L’échelle d’annotation n’est pas utilisée dans l’espace papier — passez à l’onglet Objet",
   "{n} nesne {v}": "{n} objets {v}",
   "ek açıklamalı yapıldı (ölçek {v}, geçerli boyut kâğıt boyutu sayıldı)": "rendus annotatifs (échelle {v}, taille actuelle prise comme taille papier)",

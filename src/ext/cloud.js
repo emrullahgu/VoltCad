@@ -25,7 +25,7 @@ import { createCloudClient } from '../cloud/client.js';
 import { createCloudSession, openShareLink } from '../cloud/session.js';
 import { parseShareLink, sizeParts } from '../cloud/format.js';
 import { planSave, planSync, conflictCopyName, normalizeLink, projectNameFromFile } from '../cloud/sync.js';
-import { t, numLocale } from '../i18n.js';
+import { t, tc, numLocale } from '../i18n.js';
 
 const TARGET = 'voltcad-cloud';
 const CFG_KEY = 'voltcad.cloud.cfg';
@@ -509,7 +509,7 @@ async function cloudOpenLink() {
     const { h } = H();
     const inp = h('input', { type: 'text', autofocus: true, placeholder: 'https://…/s/…#v1.…', style: 'width:100%;font-family:monospace;font-size:11px' });
     const pw = h('input', { type: 'password', autocomplete: 'off', placeholder: t('(parolalı bağlantıysa)') });
-    f.append(h('h2', {}, t('Paylaşım bağlantısını aç')), h('label', {}, t('Bağlantı'), inp), h('label', {}, t('Parola'), pw),
+    f.append(h('h2', {}, t('Paylaşım bağlantısını aç')), h('label', {}, tc('paylaşım', 'Bağlantı'), inp), h('label', {}, t('Parola'), pw),
       h('p', { class: 'muted' }, t('Proje bu cihazda çözülür; hesap gerekmez.')),
       h('div', { class: 'actions' }, label(btn(h, '', () => { resolve(null); close(); }), t('Vazgeç')), label(btn(h, '', () => { resolve({ link: inp.value, password: pw.value }); close(); }, { primary: true }), t('Aç'))));
   });

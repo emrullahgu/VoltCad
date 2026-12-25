@@ -7,7 +7,7 @@
   "İnceleme modunda bu komut kullanılamaz: {cmd}": "To polecenie jest niedostępne w trybie przeglądu: {cmd}",
   "Komut çalıştırılamadı: {msg}": "Nie udało się wykonać polecenia: {msg}",
   "Seçenek çipleri ve komut paleti düğmesi: 0 otomatik (dokunmatik arayüzde), 1 her zaman, 2 hiçbir zaman": "Etykiety opcji i przycisk palety poleceń: 0 automatycznie (w interfejsie dotykowym), 1 zawsze, 2 nigdy",
-  "Komut ya da açıklama yazın (ör. daire, ÇİZGİ, olcu)": "Wpisz polecenie lub opis (np. daire, ÇİZGİ, olcu)",
+  "Komut ya da açıklama yazın (ör. daire, ÇİZGİ, olcu)": "Wpisz polecenie lub opis (np. CIRCLE, LINE, DIM)",
   "Kapat (Esc)": "Zamknij (Esc)",
   "Eşleşen komut yok": "Brak pasujących poleceń",
   "{n} komut": { "one": "{n} polecenie", "few": "{n} polecenia", "many": "{n} poleceń", "other": "{n} polecenia" },

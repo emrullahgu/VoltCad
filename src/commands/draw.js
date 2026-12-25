@@ -1,7 +1,7 @@
 // Ü1.10 — Çizim komutları (AutoCAD istem sırası ve seçenekleri). Tablo: docs/features/komut-esligi.md
 // LINE, PLINE, CIRCLE, ARC, ELLIPSE, RECTANG, POLYGON, SPLINE, XLINE, RAY, POINT, DIVIDE, MEASURE
 import { ocsMatrix, ocsApply } from '../ocs.js';
-import { t } from '../i18n.js';
+import { t, tc } from '../i18n.js';
 import { uL, uU } from '../units.js';
 import { prompt, promptTool } from '../prompt.js';
 import { isIso, isoCircle } from '../draftframe.js';
@@ -552,7 +552,7 @@ export function splineTool(ed) {
   let tl;
   const isCV = () => gv(ed, 'SPLMETHOD') === 1;
   const show = () => msg(ed, isCV() ? t('Geçerli ayarlar: Yöntem=CV  Derece={d}', { d: gv(ed, 'SPLDEGREE') })
-    : t('Geçerli ayarlar: Yöntem=Uydurma  Düğümler={k}', { k: [t('Kiriş'), t('Merkezcil'), t('Eşit')][gv(ed, 'SPLKNOTS')] }));
+    : t('Geçerli ayarlar: Yöntem=Uydurma  Düğümler={k}', { k: [tc('spline', 'Kiriş'), t('Merkezcil'), t('Eşit')][gv(ed, 'SPLKNOTS')] }));
   const ask = (text, opts) => prompt(ed, tl, text, { title, ...opts });
   function shape(pts, closed) {
     if (isCV()) return { ...cvSpline(pts, gv(ed, 'SPLDEGREE'), closed), fitPoints: [], numberOfFitPoints: 0 };

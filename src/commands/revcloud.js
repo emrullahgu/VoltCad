@@ -1,6 +1,6 @@
 // REVCLOUD (dikdörtgen, çokgen, serbest, nesne; yay uzunluğu, stil) ve DONUT — AutoCAD istem sırasıyla.
 // Geometri (cloudFromPath) saftır; araçlar src/prompt.js istem API'sini kullanır. Belge: docs/features/komut-denetimi.md
-import { t } from '../i18n.js';
+import { t, tc } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { linePath, previewEntity, newId, fmt } from '../editor.js';
 import { SYSVARS } from '../sysvars.js';
@@ -249,7 +249,7 @@ export function donutTool(ed) {
   } }));
   const place = () => {
     center = true;
-    ask(t('Halkanın merkezini belirtin'), { defaultText: t('çıkış'), onEnter: () => ed.finishTool(), onPoint: (p) => { ed.doc.addEntities(t('Halka'), [donut(p[0], p[1], din, dout, ed.newEntityProps())]); } });
+    ask(t('Halkanın merkezini belirtin'), { defaultText: tc('komut', 'çıkış'), onEnter: () => ed.finishTool(), onPoint: (p) => { ed.doc.addEntities(t('Halka'), [donut(p[0], p[1], din, dout, ed.newEntityProps())]); } });
   };
   return promptTool(ed, {
     start(tt) { tl = tt; inner(); },

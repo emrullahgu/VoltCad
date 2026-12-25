@@ -19,7 +19,7 @@ import { LW_TABLE } from '../geometry.js';
 import { isReviewActive } from './review.js';
 import { showMenu } from './ctxmenu.js';
 import { isMod } from '../platform.js';
-import { t, tn, fmtNum } from '../i18n.js';
+import { t, tn, tc, fmtNum } from '../i18n.js';
 
 const KEY = 'voltcad.layerpalette';
 const ROW = 24, DRAG = 'application/x-voltcad-layers';
@@ -201,7 +201,7 @@ function cell(L, c) {
   const text = (txt, title, fn, pre = null) => h('button', { class: 'lp-c', type: 'button', tabindex: '-1', 'data-lprole': 'edit', 'data-cell': c.key, title, onclick: (e) => { e.stopPropagation(); if (!ro()) fn(e.currentTarget); } }, pre, txt);
   switch (c.key) {
     case 'status': return name === H().editor.currentLayer ? h('span', { class: 'lp-c ic lp-cur', title: t('Geçerli katman'), html: ICON.cur })
-      : h('span', { class: 'lp-c ic', title: counts.get(name) ? t('Kullanılıyor') : t('Boş') }, h('i', { class: 'lp-dot' + (counts.get(name) ? ' used' : '') }));
+      : h('span', { class: 'lp-c ic', title: counts.get(name) ? tc('katman', 'Kullanılıyor') : tc('katman', 'Boş') }, h('i', { class: 'lp-dot' + (counts.get(name) ? ' used' : '') }));
     case 'name': {
       if (edit?.name === name) return nameInput(name, (v) => { edit = null; if (v == null || v === name || !rename(name, v)) redraw(); ui.list.focus(); });
       return h('span', { class: 'lp-c lp-n', title: name }, h('span', {}, name));
@@ -321,7 +321,7 @@ function rowMenu(x, y, focus = false) {
   if (!list.length) return;
   const L = doc.layers.get(focusName) || doc.layers.get(one), single = list.length === 1;
   const p = (label, patch) => ({ label, run: () => setProps(list, patch, label) });
-  const vis = [L.off ? p(t('Aç'), { off: false }) : p(t('Kapat'), { off: true }), L.frozen ? p(t('Çöz'), { frozen: false }) : p(t('Dondur'), { frozen: true })];
+  const vis = [L.off ? p(tc('katman', 'Aç'), { off: false }) : p(tc('katman', 'Kapat'), { off: true }), L.frozen ? p(tc('katman', 'Çöz'), { frozen: false }) : p(t('Dondur'), { frozen: true })];
   const groups = filtersOf(doc).filter((f) => f.type === 'group');
   const items = isReviewActive() ? [{ label: t('Geçerli yap'), run: () => setCurrent(focusName) }, '-', ...vis, '-', { label: t('Tümünü seç'), run: selectAll }] : [
     { label: t('Geçerli yap'), kbd: 'Alt+C', disabled: !single, run: () => setCurrent(one) },

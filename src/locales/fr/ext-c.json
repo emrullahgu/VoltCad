@@ -1636,7 +1636,7 @@
   "Alt cihaz konumunda en büyük 3 faz kısa devre akımı (alt cihazın gerilim seviyesinde)": "Courant de court-circuit triphasé maximal à l’emplacement de l’appareil aval (au niveau de tension de l’appareil aval)",
   "Ik min [A] ve türü": "Ik min [A] et type",
   "Alt cihaz konumunda faz-toprak arıza akımı (toprak kademeleri için)": "Courant de défaut phase-terre à l’emplacement de l’appareil aval (pour les seuils de défaut à la terre)",
-  "değerlendirilemedi": "non évalué",
+  "değerlendirilemedi": "évaluation impossible",
   "açmaz": "pas de déclenchement",
   "Arıza akımı girilmedi": "Courant de défaut non saisi",
   "Çift (üst → alt)": "Paire (amont → aval)",

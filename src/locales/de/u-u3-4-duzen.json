@@ -10,7 +10,7 @@
   "Süreklilik = {v}": "Kontinuität = {v}",
   "Yumuşak": "Glatt",
   "İki ayrı nesne seçin": "Wählen Sie zwei verschiedene Objekte",
-  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "Zwischen einer geschlossenen Polylinie und einem separaten Objekt kann keine Ecke gebildet werden (im Stutzmodus „No trim“ wird nur der Bogen oder die Fase hinzugefügt)",
+  "Kapalı polyline ile ayrı bir nesne arasında köşe yapılamaz (Kırpma modu \"kırpMa\" ise yalnız yay ya da pah eklenir)": "Zwischen einer geschlossenen Polylinie und einem separaten Objekt kann keine Ecke gebildet werden (im Stutzmodus „Nicht stutzen“ wird nur der Bogen oder die Fase hinzugefügt)",
   "Çizgiler aynı doğru üzerinde": "Die Linien sind kollinear",
   "Pah yalnız doğru parçalar arasında yapılır": "Nur gerade Segmente können gefast werden",
   "Çizgi, yay, daire, elips, spline veya polyline seçin": "Wählen Sie eine Linie, einen Bogen, einen Kreis, eine Ellipse, einen Spline oder eine Polylinie",

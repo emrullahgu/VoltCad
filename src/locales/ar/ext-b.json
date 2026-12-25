@@ -1074,7 +1074,7 @@
   "3DEXPORT başarısız: ": "فشل 3DEXPORT: ",
   "-3DEXPORT — Biçim [GLB/GLTF/STL/STLA/OBJ/3MF] <{format}>": "-3DEXPORT — التنسيق [GLB/GLTF/STL/STLA/OBJ/3MF] <{format}>",
   "Geçersiz biçim: ": "تنسيق غير صالح: ",
-  "STLOUT — İkili STL dosyası oluşturulsun mu? [Evet/Hayır] <Evet>": "STLOUT — هل تريد إنشاء ملف STL ثنائي؟ [Yes/No] <Yes>",
+  "STLOUT — İkili STL dosyası oluşturulsun mu? [Evet/Hayır] <Evet>": "STLOUT — هل تريد إنشاء ملف STL ثنائي؟ [Yes(Y)/No(N)] <Yes>",
   "STLOUT başarısız: ": "فشل STLOUT: ",
   "3B dışa aktar — glTF / STL / OBJ / 3MF (3DEXPORT)…": "تصدير ثلاثي الأبعاد — glTF / STL / OBJ / 3MF (3DEXPORT)…",
   "3B model — glTF / GLB…": "نموذج ثلاثي الأبعاد — glTF / GLB…",
@@ -1106,7 +1106,7 @@
   "Akım yok: {reason}": "لا تيار: {reason}",
   "{I} — hiçbir koruma kesin açmıyor": "{I} — لا يفصل أي جهاز حماية بشكل مؤكد",
   "{I} — ilk açan: {v}; ARIZA TEMİZLENMİYOR ({feeds}. besleme yolunda açan koruma yok)": "{I} — أول من يفصل: {v}؛ لم يُزَل العطل (لا توجد حماية فاصلة على مسار التغذية {feeds})",
-  "{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}": "{I} — أول من يفصل: {v}، يُزال العطل على الأكثر بواسطة {v2}؛ {v3}",
+  "{I} — ilk açan: {v}, temizleme en geç {v2}; {v3}": "{I} — أول من يفصل: {v}، يُزال العطل خلال {v2} على الأكثر؛ {v3}",
   "SEÇİCİ (yalnız en yakın koruma açıyor)": "انتقائي (يفصل جهاز الحماية الأقرب فقط)",
   "seçicilik BELİRSİZ — {feeds} besleme yolu, {n} cihaz açar": "الانتقائية غير مؤكدة — مسارات التغذية: {feeds}، الأجهزة الفاصلة: {n}",
   "SEÇİCİ DEĞİL — {n} cihaz açabilir": {

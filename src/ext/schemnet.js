@@ -31,7 +31,7 @@ import { setBomProvider } from '../reports.js';
 import { newUid } from '../uid.js';
 import { newId } from '../editor.js';
 import { lookup as catalogLookup } from './catalog.js';
-import { t, tn, tOut, parseNum } from '../i18n.js';
+import { t, tn, tOut, parseNum, tc } from '../i18n.js';
 import { sayi } from '../karar.js';
 
 // ---------------------------------------------------------------- kalıcılık, kurallar, raporlar (DOM'suz)
@@ -381,7 +381,7 @@ async function termDialog() {
     const opt = (v) => (v.trim() === '' ? undefined : v.trim() === '-' ? '' : v.trim());
     f.append(h('h2', {}, t('Klemens dizileri (KLEMENS)')),
       h('p', { class: 'muted' }, t('{n} dizi · {n2} klemens · seçili {n3}', { n: strips.length, n2: strips.reduce((s, x) => s + x.terminals.length, 0), n3: selFns.length })),
-      h('div', { class: 'row', style: 'gap:6px;align-items:center' }, t('Dizi'), pick), box,
+      h('div', { class: 'row', style: 'gap:6px;align-items:center' }, tc('klemens', 'Dizi'), pick), box,
       h('div', { class: 'row', style: 'gap:6px;align-items:center;margin-top:6px' }, t('Numarala: başlangıç'), start, h('label', { class: 'row', style: 'gap:4px' }, missing, t('yalnız boşlar')),
         h('button', { class: 'btn', type: 'button', disabled: !strips.length, onclick: () => { if (sayi(start.value) == null) { H.toast(t('Başlangıç numarasını girin (0 yazılabilir)'), true); return; } resolve({ act: 'num', strip: +pick.value, start: +start.value, mode: missing.checked ? 'missing' : 'all' }); close(); } }, t('Diziyi numarala'))),
       h('h3', {}, t('Seçili klemenslere uygula ({n})', { n: selFns.length })),

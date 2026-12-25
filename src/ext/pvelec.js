@@ -13,7 +13,7 @@ import { pvStore } from './pvstrings.js';
 import { analyzePvElec, normalizeElec, elecWorst, elecVerdict, lpsFromProject, ELEC_DEFAULTS, ELEC_VERSION } from '../pv/elecdesign.js';
 import { INSTALLS, INSTALL_LABEL, GROUP_MODES, SECTIONS, cableLabel } from '../pv/dccable.js';
 import { EARTHING, FUSE_FACTORS } from '../pv/dcprotect.js';
-import { t as tUi, tOut as tOutDoc } from '../i18n.js'; // takma ad: yerel t değişkenleriyle çakışmasın
+import { t as tUi, tOut as tOutDoc, tcOut } from '../i18n.js'; // takma ad: yerel t değişkenleriyle çakışmasın
 import { toOut, pctOut, pctUi } from '../i18nout.js';
 import { UP_MARGIN, NEAR_LIMIT_M, UW_KV } from '../pv/spd.js';
 import { buildPvSld, SLD_LAYERS, SLD_LAYER_COLORS } from '../pv/sld.js';
@@ -308,7 +308,7 @@ export function reportSection(D, ctx = {}) {
     D.heading(tOut('FV DC kablo ve koruma — {name}', { name: d.name || d.id }), 2);
     if (r.errors?.length) { D.para(tOut('Hesap yapılamadı: {errors}', { errors: r.errors.join('; ') }), 9, { color: BAD }); ctx.issues?.push(tOut('FV DC ({name}): girdiler eksik', { name: d.name || d.id })); continue; }
     D.kv([
-      [tOut('Dizi'), tnOut('{earthing}; {n} evirici; {p} kWp', r.totals.nInv, { earthing: EARTHING[r.cfg.earthing] && tOutDoc(EARTHING[r.cfg.earthing]), p: r.totals.Pdc_W == null ? '—' : f(r.totals.Pdc_W / 1000) })],
+      [tcOut('FV', 'Dizi'), tnOut('{earthing}; {n} evirici; {p} kWp', r.totals.nInv, { earthing: EARTHING[r.cfg.earthing] && tOutDoc(EARTHING[r.cfg.earthing]), p: r.totals.Pdc_W == null ? '—' : f(r.totals.Pdc_W / 1000) })],
       [tOut('DC kablo kaybı'), `${f(r.totals.loss_W, 0)} W (${pctOut(f(r.totals.loss_pct))})`],
       [tOut('AC çıkışı'), `${r.ac.label}, In ${f(r.ac.In, 0)} A, ΔU ${pctOut(f(r.ac.vd))}`],
     ], 8.5, 34);

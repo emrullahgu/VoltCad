@@ -1425,7 +1425,7 @@
   "// core-2": "core — editor.js 명령 프롬프트, main.js 대화상자/패널, calc-panel.js, grid.js, panel-ui.js",
   "//": "i18n 그룹 w4b-render-photolights: 광도계 조명기구 → 렌더링 조명 (IES/LDT, L3D), LM-63-2019 IES 파일 작성기",
   "Seçili ek açıklamalı nesnenin öteki ölçek temsilleri soluk gösterilir (1) / gösterilmez (0)": "선택한 주석 객체의 다른 축척 표현을 흐리게 표시 (1) / 숨기기 (0)",
-  "EKAÇIKLAMALI — seçili yazı / ölçü / MLEADER / blok / tarama [Evet/Hayır] <Evet>:": "ANNOTATIVE — 선택한 문자 / 치수 / MLEADER / 블록 / 해치 [예/아니오] <예>:",
+  "EKAÇIKLAMALI — seçili yazı / ölçü / MLEADER / blok / tarama [Evet/Hayır] <Evet>:": "ANNOTATIVE — 선택한 문자 / 치수 / MLEADER / 블록 / 해치 [예(Y)/아니오(N)] <예>:",
   "Seçimde ek açıklamalı yapılabilecek nesne yok (yazı, VoltCAD ölçüsü, yerel MLEADER, desenli tarama, ek açıklamalı ya da öznitelikli blok)": "선택 항목에 주석 객체로 변환할 수 있는 객체가 없습니다 (문자, VoltCAD 치수, 기본 MLEADER, 패턴 해치, 주석 블록 또는 속성이 있는 블록)",
   "Ek açıklama konumlarını sıfırla": "주석 위치 재설정",
   "{n} nesnenin bütün ölçek temsilleri geçerli konuma getirildi": "객체 {n}개의 모든 축척 표현을 현재 위치로 이동했습니다",

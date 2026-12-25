@@ -16,5 +16,5 @@
   "Dosya bozuk ya da aşırı karmaşık: {v} elemanın geometrisi kısaltıldı": {
     "other": "文件已损坏或过于复杂：{v} 个图元的几何图形已被截短"
   },
-  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "模式匹配耗时过长 — 未评估该规范"
+  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "模式匹配耗时过长 — 无法评估该规范"
 }

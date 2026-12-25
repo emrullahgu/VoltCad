@@ -2,7 +2,7 @@
 // UNISOLATEOBJECTS, TIME, STATUS, REGENAUTO, PTYPE ve bunların sistem değişkenleri. Belge: docs/features/komut-denetimi.md
 import { registerCommand, registerAction, registerTool, registerMenuItem, registerNativeHook, registerLoadHook, registerCommitHook, getHost } from '../ext-api.js';
 import { SYSVARS } from '../sysvars.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, tc } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { fmt } from '../editor.js';
 import { gv, sv } from '../cmdvars.js';
@@ -167,7 +167,7 @@ export function statusText(ed) {
   const ext = d.extents?.(), V = ed.r.view, W = (ed.r.W || 0) / 2 / V.s, H = (ed.r.H || 0) / 2 / V.s;
   const rows = [
     [t('Dosya'), g('DWGNAME') || t('Adsız çizim')], [t('Nesne sayısı'), d.order.length], [t('Gizlenen nesne'), d._isoHidden?.size || 0],
-    [t('Model uzamı'), ext ? `${f([ext[0], ext[1]])}  —  ${f([ext[2], ext[3]])}` : t('çizim boş')], [t('Ekran'), `${f([V.cx - W, V.cy - H])}  —  ${f([V.cx + W, V.cy + H])}`],
+    [t('Model uzamı'), ext ? `${f([ext[0], ext[1]])}  —  ${f([ext[2], ext[3]])}` : t('çizim boş')], [tc('görüntü', 'Ekran'), `${f([V.cx - W, V.cy - H])}  —  ${f([V.cx + W, V.cy + H])}`],
     [t('Yakalama aralığı'), f(g('SNAPUNIT'))], [t('Izgara aralığı'), f(g('GRIDUNIT'))], [t('Geçerli katman'), f(g('CLAYER'))], [t('Geçerli renk'), f(g('CECOLOR'))],
     [t('Geçerli çizgi tipi'), f(g('CELTYPE'))], [t('Geçerli çizgi kalınlığı'), f(g('CELWEIGHT'))],
     [t('Yardımcılar'), `${t('ızgara')} ${onoff(g('GRIDMODE'))}, ${t('yakalama')} ${onoff(g('SNAPMODE'))}, ortho ${onoff(ed.ortho)}, polar ${onoff(ed.polar)}, osnap ${onoff(ed.osnap)}`],

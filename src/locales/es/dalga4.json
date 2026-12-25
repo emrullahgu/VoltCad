@@ -1535,7 +1535,7 @@
   "// core-2": "core — solicitudes de comando de editor.js, cuadros de diálogo y paneles de main.js, calc-panel.js, grid.js, panel-ui.js",
   "//": "Grupo i18n w4b-render-photolights: luminaria fotométrica → luz de renderización (IES/LDT, L3D), generador de archivos IES según LM-63-2019",
   "Seçili ek açıklamalı nesnenin öteki ölçek temsilleri soluk gösterilir (1) / gösterilmez (0)": "Las demás representaciones de escala del objeto anotativo seleccionado se muestran atenuadas (1) / se ocultan (0)",
-  "EKAÇIKLAMALI — seçili yazı / ölçü / MLEADER / blok / tarama [Evet/Hayır] <Evet>:": "ANOTATIVO — texto / cota / MLEADER / bloque / sombreado seleccionado [Sí/No] <Sí>:",
+  "EKAÇIKLAMALI — seçili yazı / ölçü / MLEADER / blok / tarama [Evet/Hayır] <Evet>:": "ANOTATIVO — texto / cota / MLEADER / bloque / sombreado seleccionado [Sí(Y)/No(N)] <Sí>:",
   "Seçimde ek açıklamalı yapılabilecek nesne yok (yazı, VoltCAD ölçüsü, yerel MLEADER, desenli tarama, ek açıklamalı ya da öznitelikli blok)": "Ningún objeto seleccionado puede convertirse en anotativo (texto, cota de VoltCAD, MLEADER nativo, sombreado con patrón, bloque anotativo o con atributos)",
   "Ek açıklama konumlarını sıfırla": "Restablecer posiciones de anotación",
   "{n} nesnenin bütün ölçek temsilleri geçerli konuma getirildi": "Se han trasladado a la posición actual todas las representaciones de escala de {n} objetos",

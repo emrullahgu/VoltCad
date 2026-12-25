@@ -19,5 +19,5 @@
     "one": "The file is corrupt or too complex: the geometry of {v} element was shortened",
     "other": "The file is corrupt or too complex: the geometry of {v} elements was shortened"
   },
-  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "pattern matching took too long — specification not evaluated"
+  "desen eşlemesi çok uzun sürdü — belirtim değerlendirilemedi": "pattern matching took too long — specification could not be evaluated"
 }

@@ -1724,7 +1724,7 @@
   "Alt cihaz konumunda en büyük 3 faz kısa devre akımı (alt cihazın gerilim seviyesinde)": "أقصى تيار قِصَر ثلاثي الطور في موضع الجهاز الأدنى (عند مستوى جهد الجهاز الأدنى)",
   "Ik min [A] ve türü": "Ik الأدنى [A] ونوعه",
   "Alt cihaz konumunda faz-toprak arıza akımı (toprak kademeleri için)": "تيار عطل طور-أرض في موضع الجهاز الأدنى (لمراحل العطل الأرضي)",
-  "değerlendirilemedi": "لم يُقيَّم",
+  "değerlendirilemedi": "تعذّر التقييم",
   "açmaz": "لا فصل",
   "Arıza akımı girilmedi": "لم يُدخَل تيار العطل",
   "Çift (üst → alt)": "الزوج (الأعلى → الأدنى)",

@@ -7,7 +7,7 @@
   "İnceleme modunda bu komut kullanılamaz: {cmd}": "Este comando não está disponível no modo de revisão: {cmd}",
   "Komut çalıştırılamadı: {msg}": "Não foi possível executar o comando: {msg}",
   "Seçenek çipleri ve komut paleti düğmesi: 0 otomatik (dokunmatik arayüzde), 1 her zaman, 2 hiçbir zaman": "Chips de opções e botão da paleta de comandos: 0 automático (na interface de toque), 1 sempre, 2 nunca",
-  "Komut ya da açıklama yazın (ör. daire, ÇİZGİ, olcu)": "Digite um comando ou uma descrição (ex.: daire, ÇİZGİ, olcu)",
+  "Komut ya da açıklama yazın (ör. daire, ÇİZGİ, olcu)": "Digite um comando ou uma descrição (ex.: CIRCLE, LINE, DIM)",
   "Kapat (Esc)": "Fechar (Esc)",
   "Eşleşen komut yok": "Nenhum comando correspondente",
   "{n} komut": { "one": "{n} comando", "many": "{n} comandos", "other": "{n} comandos" },

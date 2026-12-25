@@ -26,7 +26,7 @@ import { computeProject, KINDS } from '../panel.js';
 import { computeLoadFlow, lfRead, cableLookup } from './loadflow.js';
 import { sharedSolver } from '../net/solver.js';
 import { calcInputChanged } from './findings.js';
-import { t, tn, tOut } from '../i18n.js';
+import { t, tn, tc, tOut } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 import { toOut } from '../i18nout.js';
 import { sectionFailed, sectionErrors } from '../rules/calcfind.js';
@@ -254,7 +254,7 @@ export function render(el) {
   ge.append(h('div', { style: 'grid-column:1/-1' }, chk(em, 'on', t('IEC TR 61000-3-6 aşama 2 emisyon tahsisini denetle (PCC)'))));
   ge.append(h('label', { title: t('Tesisin anlaşma gücü') }, 'Si [MVA]'), numIn(em, 'Si'), h('label', { title: t('Sistemin (OG barası) toplam besleme kapasitesi') }, 'St [MVA]'), numIn(em, 'St'),
     h('label', { title: t('Üst şebekeden aktarım katsayısı (1: ihtiyatlı)') }, 'T_hUS'), numIn(em, 'T'),
-    h('label', {}, t('Seviye')), selIn(em, 'level', [['', t('Un\'den')], ['MV', t('OG')], ['HV', t('YG')]]),
+    h('label', {}, tc('gerilim', 'Seviye')), selIn(em, 'level', [['', t('Un\'den')], ['MV', t('OG')], ['HV', t('YG')]]),
     h('label', {}, t('Üst şebeke')), selIn(em, 'usLevel', [['', t('Oto (OG → YG)')], ['HV', t('YG')], ['MV', t('OG')], ['none', t('Yok say')]]));
 
   const kids = [

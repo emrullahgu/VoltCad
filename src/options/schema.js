@@ -27,7 +27,7 @@ export const OPTION_TABS = [
     [t('Yazı tipleri'), [text('FONTALT', t('Bulunamayan SHX yerine kullanılacak yazı tipi')), link(t('Eksik yazı tipleri…'), 'MISSINGFONTS'), link(t('SHX yazı tipi yükle…'), 'SHXLOAD')]],
     [t('Destek dosyaları'), [link(t('Güvenilir yollar…'), 'TRUSTEDPATHS'), link(t('Eklentiler…'), 'PLUGINS'), link(t('Çizim stili tabloları (CTB/STB)…'), 'STYLESMANAGER'), link(t('Komut takma adları (PGP)…'), 'ALIASEDIT')]],
   ] },
-  { id: 'display', label: t('Görünüm'), groups: [
+  { id: 'display', label: tc('ekran', 'Görünüm'), groups: [
     [t('Pencere öğeleri'), [sel('COLORTHEME', t('Renk teması'), [[0, tc('tema', 'Koyu')], [1, tc('tema', 'Açık')]]), sel('VCLIGHTBG', t('Çizim alanı zemini'), [[0, tc('tema', 'Koyu')], [1, tc('tema', 'Beyaz')]]), range('VCUIFONT', t('Arayüz yazı boyutu (%)'), 80, 150, { step: 5 }), num('VCCMDFONT', t('Komut satırı yazı boyutu (piksel; 0: varsayılan)')), num('CLIPROMPTLINES', t('Komut satırında gösterilen geçmiş satırı'))]],
     [t('Renkler'), [col('VCMODELBG', t('Model alanı arka planı')), col('VCPAPERBG', t('Pafta kâğıdı')), col('VCLAYOUTBG', t('Pafta çevresi')), col('VCCURSORCOLOR', t('Artı imleç')), col('VCGRIDCOLOR', t('Izgara'))]],
     [t('Artı imleç boyu'), [range('CURSORSIZE', t('Ekranın yüzdesi'), 1, 100), chk('CURSORTYPE', t('Artı yerine işletim sistemi oku'))]],

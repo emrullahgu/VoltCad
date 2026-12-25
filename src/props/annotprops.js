@@ -46,7 +46,7 @@ const moved = (e, k) => { const p = e.insertionPoint, m = e._xf; if (!p) return 
 registerEntityProps('TOLERANCE', [
   { key: 'contents', cat: 'text', label: t('İçerik'), kind: 'text', get: tolText },
   { key: 'dimstyle', cat: 'misc', label: t('Ölçü stili'), kind: 'text', get: (e) => e.styleName || 'Standard' },
-  ...[0, 1].map((k) => ({ key: 'pos' + 'XY'[k], cat: 'geometry', label: `${t('Konum')} ${'XY'[k]}`, kind: 'num', unit: 'L', get: (e, c) => (e.insertionPoint ? c.toU([moved(e, 0), moved(e, 1)])[k] : NaN) })),
+  ...[0, 1].map((k) => ({ key: 'pos' + 'XY'[k], cat: 'geometry', label: `${tc('özellik', 'Konum')} ${'XY'[k]}`, kind: 'num', unit: 'L', get: (e, c) => (e.insertionPoint ? c.toU([moved(e, 0), moved(e, 1)])[k] : NaN) })),
 ]);
 
 // ---- 3B katı (VSOLID): yalnız tek seçimde hesaplanır (ağdan ya da kesin B-rep önbelleğinden)

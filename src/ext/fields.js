@@ -252,7 +252,7 @@ function fieldSettings() {
     const ok = () => { fieldPrefs.mask = upd(); fieldEnv.mask = fieldPrefs.mask; fieldPrefs.display = disp.checked ? 1 : 0; fieldPrefs.syntax = acad.checked ? 'acad' : 'vc'; savePrefs(); H.renderer.request(); resolve(true); close(); };
     f.append(h('h2', {}, t('Alan ayarları (FIELDEVAL / FIELDDISPLAY)')),
       h('div', { class: 'section-title' }, t('Alanlar otomatik güncellensin')), ...boxes.map((b) => b[2]), val,
-      h('div', { class: 'section-title' }, t('Görünüm')), h('label', { class: 'chk' }, disp, t('Alanları gri arka planla göster (FIELDDISPLAY; çıktıya basılmaz)')),
+      h('div', { class: 'section-title' }, tc('ekran', 'Görünüm')), h('label', { class: 'chk' }, disp, t('Alanları gri arka planla göster (FIELDDISPLAY; çıktıya basılmaz)')),
       h('label', { class: 'chk' }, acad, t('Yeni alan kodlarını AutoCAD sözdiziminde üret (\\AcVar …)')),
       h('p', { class: 'muted' }, t('Kayıt ve çizdirme tarihi alanları yalnız kendi olaylarında yenilenir. Kapalı olaylarda alan son değerini korur; UPDATEFIELD her zaman günceller.')),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')), h('button', { class: 'btn primary', type: 'button', onclick: ok }, t('Tamam'))));
@@ -456,7 +456,7 @@ function fieldDialog(ed) {
       }
       const c = currentContext(ed.doc, 'create');
       let ok = true;
-      ed.doc.modifyIds(tgt.kind === 'text' ? t('Alan') : t('Alan ({tagSel})', { tagSel: ui.tagSel }), [tgt.id], (e) => { const hh = holderOfTarget(e); if (hh) ok = applyTemplate(hh, s, c, { mtext }); });
+      ed.doc.modifyIds(tgt.kind === 'text' ? tc('veri', 'Alan') : t('Alan ({tagSel})', { tagSel: ui.tagSel }), [tgt.id], (e) => { const hh = holderOfTarget(e); if (hh) ok = applyTemplate(hh, s, c, { mtext }); });
       reset(); done(true);
       msg(ok ? t('Alan uygulandı') : t('Şablonda alan yok — düz metin olarak kaydedildi'));
     };
@@ -520,7 +520,7 @@ registerTool('fieldplace', (ed) => {
   };
   return {
     prompt: t('ALAN — yazının konumunu seçin:'),
-    onPoint(p) { ed.doc.addEntities(t('Alan'), [make(p)]); ui.pending = null; ed.finishTool(t('Alan eklendi')); },
+    onPoint(p) { ed.doc.addEntities(tc('veri', 'Alan'), [make(p)]); ui.pending = null; ed.finishTool(t('Alan eklendi')); },
     preview(ctx, r, c) { try { previewEntity(ctx, r, ed, make(c)); } catch { /* yok say */ } },
   };
 });

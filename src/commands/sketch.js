@@ -1,5 +1,5 @@
 // SKETCH (serbest çizim) ve SOLID (2B dolu dörtgen / üçgen) — AutoCAD istem sırasıyla. Belge: docs/features/komut-denetimi.md
-import { t, tn } from '../i18n.js';
+import { t, tn, tc } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { linePath, previewEntity, fmt } from '../editor.js';
 import { gv, sv } from '../cmdvars.js';
@@ -65,7 +65,7 @@ export function solidTool(ed) {
   const ent = (p, q) => ({ type: 'SOLID', ...ed.newEntityProps(), corner1: XY(a), corner2: XY(b), corner3: XY(p), corner4: XY(q) });
   const third = () => { c = null; ask(t('Üçüncü noktayı belirtin'), { onPoint: (p) => { c = p; fourth(); }, onEnter: () => ed.finishTool() }); };
   const fourth = () => ask(t('Dördüncü noktayı belirtin'), {
-    defaultText: t('çıkış'),
+    defaultText: tc('komut', 'çıkış'),
     onPoint: (p) => { ed.doc.addEntities(t('Dolu alan'), [ent(c, p)]); a = c; b = p; third(); },
     onEnter: () => { ed.doc.addEntities(t('Dolu alan'), [ent(c, c)]); ed.finishTool(); },
   });

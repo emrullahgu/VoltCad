@@ -319,7 +319,7 @@ export function reportSources(getData) {
   const out = {
     fv_kunye: {
       label: t('FV devreye alma künyesi'),
-      fields: [['bolum', t('Bölüm')], ['alan', t('Alan')], ['deger', t('Değer')]],
+      fields: [['bolum', t('Bölüm')], ['alan', tc('veri', 'Alan')], ['deger', t('Değer')]],
       rows: (ctx) => {
         const x = data(ctx); if (!x?.model?.design || x.model.errors?.length) return [];
         const { model: m, blank } = x;

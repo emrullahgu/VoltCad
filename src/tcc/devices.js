@@ -56,7 +56,7 @@ export function newTccDevice(model = 'MCB-60898', o = {}) {
   const In = num(o.In, m === 'MCB-60898' ? 16 : m === 'TM-60947' ? 160 : m === 'ETU-LSIG' ? 400 : m === 'FUSE' ? 63 : 100);
   return normalizeTccDevice({
     id: o.id || newId(),
-    name: o.name || (m === 'MCB-60898' ? `${o.curve || 'C'}${In}` : m === 'FUSE' ? `${o.fuseClass || 'gG'} ${In} A` : `${m === 'ETU-LSIG' ? 'ETU' : m === 'TM-60947' ? 'TM' : t('Eğri')} ${In} A`),
+    name: o.name || (m === 'MCB-60898' ? `${o.curve || 'C'}${In}` : m === 'FUSE' ? `${o.fuseClass || 'gG'} ${In} A` : `${m === 'ETU-LSIG' ? 'ETU' : m === 'TM-60947' ? 'TM' : tc('açma', 'Eğri')} ${In} A`),
     color: o.color ?? null,
     locked: !!o.locked,
     device: { catalogId: o.catalogId || null, type: MODELS[m].type, In, curve: o.curve || 'C', fuseClass: o.fuseClass || 'gG', settings: { ...defaultSettings(m), ...(o.settings || {}) } },

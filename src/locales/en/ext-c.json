@@ -1636,7 +1636,7 @@
   "Alt cihaz konumunda en büyük 3 faz kısa devre akımı (alt cihazın gerilim seviyesinde)": "Maximum three-phase short-circuit current at the downstream device location (at the downstream device voltage level)",
   "Ik min [A] ve türü": "Ik min [A] and type",
   "Alt cihaz konumunda faz-toprak arıza akımı (toprak kademeleri için)": "Phase-to-earth fault current at the downstream device location (for earth-fault stages)",
-  "değerlendirilemedi": "not evaluated",
+  "değerlendirilemedi": "could not be assessed",
   "açmaz": "no trip",
   "Arıza akımı girilmedi": "Fault current not entered",
   "Çift (üst → alt)": "Pair (upstream → downstream)",

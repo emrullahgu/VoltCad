@@ -1636,7 +1636,7 @@
   "Alt cihaz konumunda en büyük 3 faz kısa devre akımı (alt cihazın gerilim seviyesinde)": "下级电器位置的最大三相短路电流（按下级电器的电压等级）",
   "Ik min [A] ve türü": "Ik min [A] 及类型",
   "Alt cihaz konumunda faz-toprak arıza akımı (toprak kademeleri için)": "下级电器位置的单相接地故障电流（用于接地保护段）",
-  "değerlendirilemedi": "未评估",
+  "değerlendirilemedi": "无法评估",
   "açmaz": "不脱扣",
   "Arıza akımı girilmedi": "未输入故障电流",
   "Çift (üst → alt)": "配对（上级 → 下级）",

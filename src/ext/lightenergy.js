@@ -402,7 +402,7 @@ export function openLeniDialog() {
         h('table', { class: 'tbl', style: 'font-size:11px' },
           h('tr', {}, ...[t('Ad'), 'A m²', 'Pn W', t('Bina tipi'), 'tD h', 'tN h', t('Doluluk kontrolü'), 'FA', t('Gün ışığı'), 'FD,S', 'A_D m²', 'FC', 'MF', t('FC elle'), t('Parazitik'), 'Ppc W', 'Pem W', t('Sahne programı'), ''].map((x) => h('th', {}, x))), ...rows),
         h('div', { class: 'row' },
-          h('button', { class: 'btn small', type: 'button', onclick: () => { if (S.zones.length >= LIMITS.zones) return; S.zones.push(normZone({ name: t('Bölge {n}', { n: S.zones.length + 1 }), profile: 'buro', control: 'elle', daylight: 'yok', fc: 'yok', parasitic: 'yok' }, S.zones.length)); save(); renderZones(); } }, t('Bölge ekle')),
+          h('button', { class: 'btn small', type: 'button', onclick: () => { if (S.zones.length >= LIMITS.zones) return; S.zones.push(normZone({ name: tc('aydınlatma', 'Bölge {n}', { n: S.zones.length + 1 }), profile: 'buro', control: 'elle', daylight: 'yok', fc: 'yok', parasitic: 'yok' }, S.zones.length)); save(); renderZones(); } }, t('Bölge ekle')),
           h('button', { class: 'btn small', type: 'button', onclick: () => { const n = addStudyZones(doc, S); H.toast?.(n ? tn('{n} bölge SAHNE çalışmalarından eklendi / güncellendi', n) : t('SAHNE çalışması yok'), !n); renderZones(); } }, t('SAHNE çalışmalarından bölge üret')),
           h('button', { class: 'btn small', type: 'button', onclick: () => { const n = addResultZones(S); H.toast?.(n ? tn('{n} bölge FOTOMETRİ sonuçlarından eklendi', n) : t('FOTOMETRİ sonucu yok'), !n); renderZones(); } }, t('FOTOMETRİ sonuçlarından bölge üret'))));
     };

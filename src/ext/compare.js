@@ -10,7 +10,7 @@
 // .vcad: belge kapsamlı "compare" verisi (ayarlar, son karşılaştırma özeti, eklenen bulutların UID'leri).
 // DOM'a yalnız çalışma anında (getHost() hazırken) dokunulur.
 import { CAD_SANS } from '../fontstack.js';
-import { t, numLocale } from '../i18n.js';
+import { t, numLocale, tc } from '../i18n.js';
 import {
   registerCommand, registerAction, registerTool, registerMenuItem, registerTab, registerInit, registerSysvar, registerNativeHook,
   registerCommitHook, getSysvar, setSysvar, registry, getHost, onActiveDoc, registerDocState,
@@ -259,7 +259,7 @@ async function compareDialog() {
       h('label', { class: 'chk' }, srcFile, t('Dosya (DWG / DXF / .vcad) — tamam deyince seçilir')),
       h('label', { class: 'chk' }, srcVer, versions.length ? t('Adlandırılmış sürüm') : t('Adlandırılmış sürüm (bu çizimin kayıtlı sürümü yok — SURUM)')),
       versions.length ? sel : '',
-      h('label', {}, t('Yön'), dir),
+      h('label', {}, tc('doğrultu', 'Yön'), dir),
       h('div', { class: 'row' }, h('label', {}, t('Tolerans (0 = otomatik)'), tol)),
       h('label', { class: 'chk', title: t('Kimliği eşleşmeyen nesneleri aynı şekil (taşınmış) ya da yakın konum ile eşle') }, prox, t('Geometrik yakınlıkla eşle (taşındı / değişti)')),
       h('label', { class: 'chk', title: t('DWG/DXF tutamaçlarıyla eşle (aynı kökten gelen dosyalar)') }, hand, t('Tutamaçla (handle) eşle')),
@@ -488,7 +488,7 @@ function renderPalette(el) {
     h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' },
       btn('◀', t('Önceki fark'), () => step(-1)), btn('▶', t('Sonraki fark'), () => step(1)),
       btn(t('Yenile'), t('Yeniden karşılaştır'), () => runCompare()),
-      btn(t('Bulut'), t('Görünen farkların kümelerine revizyon bulutu ekle (COMPAREREVCLOUD)'), () => addClouds()),
+      btn(tc('karşılaştırma', 'Bulut'), t('Görünen farkların kümelerine revizyon bulutu ekle (COMPAREREVCLOUD)'), () => addClouds()),
       btn(t('Tümünü al'), t('Süzgeçteki tüm farkları karşı çizimden al (tek geri alma adımı)'), () => acceptAllVisible()),
       btn('CSV', t('CSV raporu'), () => exportCsv()), btn('PDF', t('PDF raporu'), () => exportPdf()),
       btn(t('Kapat'), t('Karşılaştırmayı kapat (COMPARECLOSE)'), () => closeCompare())),

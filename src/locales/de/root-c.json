@@ -1,6 +1,6 @@
 {
   "Özel": "Benutzerdefiniert",
-  "Tipik": "Typisch",
+  "Tipik": "Typical",
   "Adet": "Anz.",
   "İhtiyaç": "Bedarf",
   "Yedekli (+%{spare})": "Mit Reserve (+{spare} %)",
@@ -583,7 +583,7 @@
   "Doğrusal / hizalı ölçü": "Lineare / ausgerichtete Bemaßung",
   "Çap ölçüsü (R: yarıçap)": "Durchmesserbemaßung (R: Radius)",
   "Yarıçap ölçüsü (D: çap, L: yay boyu, A: açı)": "Radiusbemaßung (D: Durchmesser, L: Bogenlänge, A: Winkel)",
-  "Düğüm": "Punkt",
+  "Düğüm": "Knoten",
   "En yakın": "Nächster",
   "Görünür kesişim": "Angenommener Schnittpunkt",
   "Uzantı": "Verlängerung",
@@ -802,7 +802,7 @@
     "other": "{n} Variablen"
   },
   "Genel": "Allgemein",
-  "Nötr": "Neutral",
+  "Nötr": "Neutralleiter",
   "Koruma (PE)": "Schutzleiter (PE)",
   "Sigortalı": "Mit Sicherung",
   "Ayırmalı": "Trennklemme",

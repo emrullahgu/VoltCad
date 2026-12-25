@@ -33,7 +33,7 @@ import { validUid } from './uid.js';
 import { panelDiff } from './autocircuit.js';
 import { parseStyles } from './textltype.js';
 import { migrateVcad } from './vcad-migrate.js';
-import { t, tOut, numLocale, getOutLang, tn, tnOut, tc } from './i18n.js';
+import { t, tOut, numLocale, getOutLang, tn, tnOut, tc, tcOut } from './i18n.js';
 import { csvCell, csvSep } from './csvout.js';
 
 export const COMPARE_VERSION = 1;
@@ -756,7 +756,7 @@ export function compareCsv(res, { sep = csvSep(), meta = {} } = {}) {
   P('# ' + tOut('VoltCAD çizim karşılaştırma raporu'));
   if (meta.a) P('# ' + tOut('Geçerli çizim (A)'), meta.a);
   if (meta.b) P('# ' + tOut('Karşı çizim (B)'), meta.b);
-  P('# ' + tOut('Yön'), res.reverse ? tOut('B yeni, A eski') : tOut('B eski, A yeni'));
+  P('# ' + tcOut('doğrultu', 'Yön'), res.reverse ? tOut('B yeni, A eski') : tOut('B eski, A yeni'));
   P('# ' + tOut('Tolerans'), numOut(res.tol));
   P('# ' + tOut('Özet'), summaryText(res, O));
   P(tOut('Bölüm'), tOut('No'), tOut('Değişiklik'), tOut('Eşleme'), tOut('Nesne'), tOut('Katman'), 'UID (A)', tOut('Tutamaç (A)'), 'UID (B)', tOut('Tutamaç (B)'), 'X', 'Y', tOut('Ayrıntı'));

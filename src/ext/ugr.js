@@ -15,7 +15,7 @@ import { symbolInfo } from '../electrical.js';
 import { bulgePts } from '../geometry.js';
 import { linePath } from '../editor.js';
 import { ARRAY_BLOCK_RE } from '../arrays.js';
-import { t, tn, tOut, N_, numLocale, getOutLang } from '../i18n.js';
+import { t, tn, tOut, N_, numLocale, getOutLang, tc, tcOut } from '../i18n.js';
 import { todayIso } from '../i18nout.js';
 
 const LAYER = 'E-AYD-HESAP';
@@ -203,7 +203,7 @@ function openPointDialog() {
         out.replaceChildren(
           h('div', {}, t('{nLum} armatür ({used}); tavan {zC} m; göz {v} m', { nLum: last.nLum, used: last.used.join(', '), zC: fmt(last.room.zC, 2), v: fmt(+P.eyeH, 2) })),
           last.bg ? h('div', { class: 'muted' }, t('Kutu oda {x1} × {y1} × {zC} m: doğrudan akı zemin/duvar/tavan {v} lm; E_ind,duvar {Eind} lx → Lb {Lb} cd/m² (yaklaşık)', { x1: fmt(last.room.x1 - last.room.x0, 2), y1: fmt(last.room.y1 - last.room.y0, 2), zC: fmt(last.room.zC, 2), v: last.bg.split.flux.map((v) => fmt(v, 0)).join(' / '), Eind: fmt(last.bg.Eind, 1), Lb: fmt(last.bg.Lb, 1) })) : '',
-          h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, h('th', {}, '#'), h('th', {}, t('UGR maks.')), h('th', {}, t('Yön')), h('th', {}, 'Lb cd/m²'), h('th', {}, t('Lb kaynağı')), h('th', {}, t('Yönlere göre'))), ...rows),
+          h('table', { class: 'tbl', style: 'font-size:12px' }, h('tr', {}, h('th', {}, '#'), h('th', {}, t('UGR maks.')), h('th', {}, tc('doğrultu', 'Yön')), h('th', {}, 'Lb cd/m²'), h('th', {}, t('Lb kaynağı')), h('th', {}, t('Yönlere göre'))), ...rows),
           ...last.warnings.slice(0, 6).map((w) => h('div', { class: 'bad' }, '⚠ ' + w)));
         return true;
       } catch (err) { last = null; out.replaceChildren(h('div', { class: 'bad' }, err.message)); return false; }
@@ -326,7 +326,7 @@ registerReportSection((D, ctx) => {
   if (S.runs.length) {
     const rows = [];
     for (const r of S.runs) r.eyes.forEach((E, i) => rows.push([i ? '' : r.name, i ? '' : (r.used || '—'), String(i + 1), E.UGR == null ? '<10' : fmtUgr(E.UGR), `${f(E.az, 0)}°`, f(E.Lb, 1), E.LbSrc ? tOut(E.LbSrc) : '—', i ? '' : `${f(r.eyeH, 2)} m; ${r.sweep}; ρ ${r.rho.map((x) => f(x, 2)).join('/')}`]));
-    D.table([{ t: tOut('Ad'), w: 12 }, { t: tOut('Armatür'), w: 14 }, { t: tOut('Nokta'), w: 6, align: 'right' }, { t: tOut('UGR maks'), w: 8, align: 'right' }, { t: tOut('Yön'), w: 6, align: 'right' }, { t: 'Lb cd/m²', w: 8, align: 'right' }, { t: tOut('Lb kaynağı'), w: 16 }, { t: tOut('Göz / tarama / ρ'), w: 30 }], rows, { pt: 7.5 });
+    D.table([{ t: tOut('Ad'), w: 12 }, { t: tOut('Armatür'), w: 14 }, { t: tOut('Nokta'), w: 6, align: 'right' }, { t: tOut('UGR maks'), w: 8, align: 'right' }, { t: tcOut('doğrultu', 'Yön'), w: 6, align: 'right' }, { t: 'Lb cd/m²', w: 8, align: 'right' }, { t: tOut('Lb kaynağı'), w: 16 }, { t: tOut('Göz / tarama / ρ'), w: 30 }], rows, { pt: 7.5 });
   }
   for (const tt of S.tables) {
     D.para(tOut('UGR tablosu — {typeId}: {name} ({file}); 1000 lm normalize, bu tip için düzeltme {v}{correction} (Φ {actual} lm){v1}', { typeId: tt.typeId, name: tt.name, file: tt.file, v: tt.correction >= 0 ? '+' : '', correction: f(tt.correction, 2), actual: f(tt.actual, 0), v1: tt.Lmax65 != null ? tOut('; γ ≥ 65° en büyük parıltı {Lmax65} cd/m²{v}', { Lmax65: f(tt.Lmax65, 0), v: tt.limit ? tOut(' (sınır {limit}: {v})', { limit: f(tt.limit, 0), v: tt.over ? tOut('aşılıyor') : 'uygun' }) : '' }) : '' }), 9);

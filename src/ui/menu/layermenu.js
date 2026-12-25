@@ -1,5 +1,5 @@
 // Ü5.4 — Katmanlar paletinde satıra sağ tık menüsü. İşler -LAYER komutuyla yapılır: geçmişe girer, makroya kaydedilir.
-import { t } from '../../i18n.js';
+import { t, tc } from '../../i18n.js';
 import * as SO from '../../selectobj.js';
 import { runTransparent } from '../../cmdline/transparent.js';
 
@@ -29,8 +29,8 @@ export function layerMenu(ed, name, { review = false } = {}) {
   return [
     { ...cmd(t('Geçerli yap'), 'Set', name), disabled: bad || cur || !!L.frozen },
     '-',
-    L.off ? cmd(t('Aç'), 'ON', name) : cmd(t('Kapat'), 'OFF', name),
-    { ...(L.frozen ? cmd(t('Çöz'), 'Thaw', name) : cmd(t('Dondur'), 'Freeze', name)), ...(cur && !L.frozen ? { disabled: true } : {}) },
+    L.off ? cmd(tc('katman', 'Aç'), 'ON', name) : cmd(tc('katman', 'Kapat'), 'OFF', name),
+    { ...(L.frozen ? cmd(tc('katman', 'Çöz'), 'Thaw', name) : cmd(t('Dondur'), 'Freeze', name)), ...(cur && !L.frozen ? { disabled: true } : {}) },
     L.locked ? cmd(t('Kilidi aç'), 'Unlock', name) : cmd(t('Kilitle'), 'LOck', name),
     '-',
     { label: t('Katmandaki nesneleri seç'), disabled: !!ed.ptTool || !!SO.methodOf(ed), run: () => { const a = ids(); if (a.length) SO.applyIds(ed, a); else ed.app.message(t('Bu katmanda seçilebilir nesne yok')); } },
