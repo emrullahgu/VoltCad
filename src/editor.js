@@ -1012,7 +1012,7 @@ export class Editor {
           done(s); return true;
         },
         finish: () => done(kind === 'string' ? '' : null),
-        cancel: () => { reject(Object.assign(new Error('*İptal*'), { lispCancel: true })); },
+        cancel: () => { reject(lispCancel()); },
         preview: base ? (ctx, r, c) => linePath(ctx, r, [base, c]) : null,
       };
       this.app.prompt(prompt);
@@ -1021,12 +1021,13 @@ export class Editor {
     });
   }
 
-  askSelection(prompt) {
-    return new Promise((resolve) => {
+  /** strict (LISP ssget): yeni komut seçimin yerini alırsa iptal hatası atılır, program sürmez; yoksa Esc gibi null döner */
+  askSelection(prompt, { strict = false } = {}) {
+    return new Promise((resolve, reject) => {
       this.cancel(true);
       // Ü3.1: her istem yeni küme kurar (önceki istemin seçimi enter()'da bırakılır); komuttan önce yapılmış seçim PICKFIRST 1 ise ilk isteme girer
       if (!SYSVARS.get('PICKFIRST')) SEL.clearSelection(this);
-      this.lispSelect = { resolve, prompt }; // prompt: şeffaf komuttan dönünce yeniden gösterilir (Ü1.3)
+      this.lispSelect = { resolve, prompt, replaced: strict ? () => reject(lispCancel()) : () => resolve(null) }; // prompt: şeffaf komuttan dönünce yeniden gösterilir (Ü1.3)
       SO.begin(this); // Ü3.2
     });
   }
@@ -1107,8 +1108,9 @@ export class Editor {
     this.hoverCycle = null;
     if (!this._transRun) this._selCmd = false;
     SO.abort(this);
-    if (this.lispSelect && !silent) { const r = this.lispSelect.resolve; this.lispSelect = null; r(null); }
-    if (this.tool) { this.tool.cancel?.(); this.tool = null; this.app.onTool?.(null); if (!this._transRun) endCommandUndo(this); }
+    if (this.lispSelect) { const l = this.lispSelect; this.lispSelect = null; if (silent) l.replaced(); else l.resolve(null); } // askıda kalırsa yeni komutun Enter'ını yutardı
+    if (this.tool) { this.tool.cancel?.(); this.tool = null; this.app.onTool?.(null); }
+    if (!this._transRun) endCommandUndo(this); // şeffaf komut yığını boşaltıldıysa araç zaten null'dur; dış komutun grubu yine kapanır
     this.clearHoverTimer(); this._hoverSnap = null;
     this.snapCycle = null;
     this.inputLock = null; // Ü1.5: açı geçersiz kılma / DYN kilitleri
@@ -1929,6 +1931,8 @@ function constraintTool(ed, type) {
   };
   return t;
 }
+
+const lispCancel = () => Object.assign(new Error('*İptal*'), { lispCancel: true });
 
 function symbolTool(ed, name) {
   const sym = SYMBOLS.find((s) => s.name === name) || DYNAMIC_SYMBOLS.find((s) => s.name === name);

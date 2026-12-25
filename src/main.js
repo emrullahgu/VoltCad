@@ -1926,7 +1926,7 @@ const lispHost = {
   alert: (s) => confirmDialog('LISP', s, t('Tamam')),
   getPoint: (prompt, base, ig, allowText, picking) => editor.ask('point', prompt.replace(/^\n+/, ''), base, { picking, allowText: allowText || !!ig?.kw?.length }),
   getString: (prompt, spaces) => editor.ask('string', prompt.replace(/^\n+/, ''), null, { spaces }),
-  getSelection: (prompt) => editor.askSelection(prompt.replace(/^\n+/, '')),
+  getSelection: (prompt) => editor.askSelection(prompt.replace(/^\n+/, ''), { strict: true }),
   get lastPoint() { return editor.lastPoint; }, set lastPoint(v) { editor.lastPoint = v; }, // LASTPOINT: komut satırı, LISP ve betik ortak
   get prevSelection() { return previousIds(editor); }, set prevSelection(v) { savePrevious(editor, v); }, // Ü3.2: komutlarla ortak "Önceki" küme
   breathe: true, // uzun LISP döngüsünde Esc işlenir
