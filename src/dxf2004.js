@@ -230,6 +230,7 @@ export function writeDxf2004(doc, opts = {}) {
     const lw = lwCode(e.lineweight);
     if (lw !== -1) out.i(370, lw);
     if (e.lineTypeScale && e.lineTypeScale !== 1) out.f(48, e.lineTypeScale);
+    if (e.isVisible === false) out.i(60, 1); // görünmez nesne (LISP 60, vla-put-Visible)
     const tr = entityTrCode(e);
     if (tr != null) out.i(440, tr); // saydamlık (R2004+)
     if (sub) out.raw(100, sub);
@@ -245,6 +246,7 @@ export function writeDxf2004(doc, opts = {}) {
     if (t.xScale && t.xScale !== 1) out.f(41, t.xScale);
     if (t.obliqueAngle) out.f(51, t.obliqueAngle * R2D);
     out.s(7, styles.name(t.styleName));
+    if (t.generationFlag & 6) out.i(71, t.generationFlag & 6); // ters / baş aşağı yazı
     if (t.halign) out.i(72, t.halign);
     if (t.halign || t.valign) { const p = t.endPoint && (t.endPoint.x || t.endPoint.y) ? t.endPoint : t.startPoint; out.pt(11, p); }
   };
@@ -411,7 +413,7 @@ export function writeDxf2004(doc, opts = {}) {
       case 'LWPOLYLINE': case 'POLYLINE2D': {
         const v = (e.vertices || []).filter((q) => !(q.flag & 16));
         common('LWPOLYLINE', e, owner, 'AcDbPolyline');
-        out.i(90, v.length); out.i(70, (e.flag & 1) ? 1 : 0);
+        out.i(90, v.length); out.i(70, e.flag & 129); // 128: çizgi tipi köşelerde kesintisiz (PLINEGEN)
         const W = polyWidths(e, v);
         if (W.constant) out.f(43, W.constant);
         if (e.elevation) out.f(38, e.elevation);

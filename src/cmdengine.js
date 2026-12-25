@@ -4,7 +4,7 @@ import { SCRIPT_CMDS, setNamed } from './cmdscript.js';
 import { closestSnap } from './lispsnap.js';
 import { LISP_VARS } from './lispvars.js';
 import { commitBlocks } from './block/core.js';
-import { runUndoTokens, combineOps, isGroupOpen, hasMark } from './undomem.js';
+import { runUndoTokens, combineOps, openGroup, markedFrom } from './undomem.js';
 import { parseModeList } from './snaps.js';
 import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
@@ -343,7 +343,7 @@ export class CommandEngine {
       if (single && got) break;
     }
     const out = [...ids].filter((id) => this.doc.items.has(id));
-    this.host.prevSelection = out;
+    if (out.length) this.host.prevSelection = out; // boş seçim Previous kümesini silmez
     if (areas.size) out.areas = areas;
     return out;
   }
@@ -362,9 +362,9 @@ export class CommandEngine {
 
   /** Bir komutun bütün değişiklikleri tek geri alma adımıdır (AutoCAD: U son komutu geri alır); açık UNDO grubu ve işaretler korunur */
   async oneStep(fn) {
-    const D = this.doc, st = D?.undoStack, n = st?.length || 0, top = st?.[n - 1];
+    const D = this.doc, st = D?.undoStack, n = st?.length || 0, top = st?.[n - 1], g = D && openGroup(D);
     try { return await fn(); } finally {
-      if (st && this.doc === D && D.undoStack === st && st.length > n + 1 && st[n - 1] === top && !isGroupOpen(D) && !hasMark(D)) { const ops = st.splice(n); st.push(combineOps(D, ops, ops[0].label)); }
+      if (st && this.doc === D && D.undoStack === st && st.length > n + 1 && st[n - 1] === top && openGroup(D) === g && !markedFrom(D, n)) { const ops = st.splice(n); st.push(combineOps(D, ops, ops[0].label)); }
     }
   }
 

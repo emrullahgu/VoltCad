@@ -18,7 +18,8 @@ import {
 import { COMMANDS } from '../editor.js';
 import { PickSet, Ename, PAUSE, LispError, T as LISP_T } from '../lisp.js';
 import { parseScript } from '../cmdengine.js';
-import { isSelecting, inSubPrompt, lastId, byCreation } from '../selectobj.js'; // Ü3.2
+import { isSelecting, inSubPrompt, lastId, allIds, pointInput, byCreation } from '../selectobj.js'; // Ü3.2
+import { activeSpec, matchKeyword } from '../prompt.js';
 import { setPickWindow } from '../selection.js';
 import { polySelect } from '../selectgeom.js';
 import {
@@ -311,7 +312,7 @@ function pickEntity(ed, id, at = null) {
   let p = at && [Number(at[0]), Number(at[1]), 0];
   if (!p) { let C = null; try { C = curveFor(it.e); } catch { /* eğri değil */ } p = C && Number.isFinite(C.t0) && Number.isFinite(C.t1) ? [...C.point((C.t0 + C.t1) / 2)] : it.bbox ? [(it.bbox[0] + it.bbox[2]) / 2, (it.bbox[1] + it.bbox[3]) / 2, 0] : [0, 0, 0]; }
   const own = Object.prototype.hasOwnProperty.call(ed, 'hitTest'), prev = ed.hitTest;
-  ed.hitTest = () => id;
+  ed.hitTest = (x, y, tol, ok) => (id != null && (typeof ok !== 'function' || ok(it)) ? id : null); // aracın tür süzgeci adıyla verilen nesnede de geçerli
   try { ed.tool.onPoint(p); } finally { if (own) ed.hitTest = prev; else delete ed.hitTest; }
 }
 
@@ -325,21 +326,26 @@ function feed(ed, tv) {
   if (Array.isArray(tv)) {
     const p = [Number(tv[0]), Number(tv[1]), Number(tv[2] ?? 0)];
     if (ed.tool?.onPoint && !isSelecting(ed)) ed.tool.onPoint(p);
+    else if (inSubPrompt(ed)) pointInput(ed, p); // pencere köşesi, çit / çokgen noktası
     else if (isSelecting(ed)) { const id = ed.hitTest?.(p[0], p[1], ed.tol?.(8) ?? 1); if (id != null) addSel(ed, [id]); }
     return;
   }
   if (tv instanceof PickSet) { if (tv.ids.length === 1 && ed.tool?.onPoint && !isSelecting(ed)) pickEntity(ed, tv.ids[0]); else addSel(ed, tv.ids); return; }
   const s = String(tv);
   if (isSelecting(ed)) {
-    const u = s.toUpperCase();
-    if (u === 'ALL' || u === 'TÜMÜ') addSel(ed, ed.doc.order);
+    if (inSubPrompt(ed)) { ed.input(s); return; }
+    const u = s.toUpperCase().replace(/^[_.]+/, '');
+    if (u === 'ALL' || u === 'TÜMÜ') addSel(ed, allIds(ed.doc));
     else if (u === 'L' || u === 'LAST') { const id = lastId(ed.doc); if (id != null) addSel(ed, [id]); }
-    else { const m = s.replace(/^\*/, '').match(/^(-?[\d.]+),(-?[\d.]+)/); if (m) feed(ed, [+m[1], +m[2], 0]); }
+    else { const m = s.replace(/^\*/, '').match(/^(-?[\d.]+),(-?[\d.]+)/); if (m) feed(ed, [+m[1], +m[2], 0]); else ed.input(s); } // W, C, F, P, R … ve aracın kendi seçenekleri
     return;
   }
   // "*x,y": kayıtta tıklanan nokta → doğrudan onPoint (aracın metin girdisi yorumunu atlar; dünya koordinatı)
   const m = /^\*(-?[\d.]+(?:e-?\d+)?),(-?[\d.]+(?:e-?\d+)?)(?:,(-?[\d.]+(?:e-?\d+)?))?$/i.exec(s);
   if (m && ed.tool?.onPoint) { ed.tool.onPoint([+m[1], +m[2], +(m[3] || 0)]); return; }
+  // tek nesne isteminde "_L" (Last): son nesneye tıklanmış sayılır (PEDIT L, AREA O L)
+  const sp = /^[_.]*(L|LAST)$/i.test(s) && ed.tool?.onPoint ? activeSpec(ed.tool) : null;
+  if (sp?.inputKind === 'pick' && !matchKeyword(s, sp.keywords)) { const id = lastId(ed.doc); if (id != null) { pickEntity(ed, id); return; } }
   ed.input(s);
 }
 

@@ -493,7 +493,7 @@ export class Lisp {
     d('EXIT', () => { throw new Exit(); }); d('QUIT', () => { throw new Exit(); });
     d('GC', () => null); d('MEM', () => null); d('TEXTSCR', () => null); d('GRAPHSCR', () => null); d('REDRAW', () => { this.host?.app?.renderer?.request?.(); return null; });
     d('VER', () => 'VoltCAD LISP 1.0');
-    d('LOAD', async ([name, ...fail], ip) => { const code = await this.host.loadSource?.(str(name)); if (code == null && fail.length) { const f = fail[0], fn = f instanceof Closure || typeof f === 'function' || (f instanceof Sym && f !== T); return fn ? ip.apply(f, []) : f; } if (code == null) throw new LispError(t('yüklenemedi: {name}', { name })); return ip.evalString(code); });
+    d('LOAD', async ([name, ...fail], ip) => { const code = await this.host.loadSource?.(str(name)); if (code == null && fail.length) { const f = fail[0], v = f instanceof Sym && f !== T ? ip.lookup(f) : f, fn = v instanceof Closure || typeof v === 'function'; return fn ? ip.apply(f, []) : f; } if (code == null) throw new LispError(t('yüklenemedi: {name}', { name })); return ip.evalString(code); });
     // etkileşim
     installInputFns(this);
     // çizim ve nesne erişimi

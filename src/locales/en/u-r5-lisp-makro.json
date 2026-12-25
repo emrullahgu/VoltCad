@@ -202,6 +202,8 @@
   "entmake: nesne türü (0) yok": "entmake: object type (0) is missing",
   "entmake: {type} için {code} grubu gerekli": "entmake: group {code} is required for {type}",
   "entmake: LWPOLYLINE için en az 2 köşe gerekli": "entmake: LWPOLYLINE needs at least 2 vertices",
+  "entmod: nesne türü değiştirilemez ({a} → {b})": "entmod: the entity type cannot be changed ({a} → {b})",
+  "entmake: POLYLINE için en az 2 köşe gerekli": "entmake: POLYLINE needs at least 2 vertices",
   "ssget: hatalı süzgeç listesi": "ssget: bad filter list",
   "Korumalı LISP: tablo kaydı oluşturulamaz": "Protected LISP: a table record cannot be created",
   "{fn}: hatalı bağımsız değişken tipi: liste bekleniyordu: {x}": "{fn}: bad argument type: list expected: {x}",

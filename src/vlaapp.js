@@ -35,7 +35,11 @@ const nz = (k) => ({ get: (e) => e[k] ?? 0, set: (e, v) => { e[k] = num(v); } })
 
 // ---------------------------------------------------------------- ek nesne özellikleri (PROPS ile aynı biçim)
 let extended = false;
+/** Eklemenin konumu / dönüşü ActiveX ile değişince öznitelikleri de birlikte gider (AutoCAD; entmod yalnız eklemeyi değiştirir) */
+const withAttribs = (P, m) => ({ ...P, set: (e, v, c) => { const a = e.type === 'INSERT' && e.attribs?.length ? clone({ p: e.insertionPoint, r: e.rotation || 0 }) : null; P.set(e, v, c); if (a) for (const at of e.attribs) transformEntity(at, m(a, e)); } });
 function extendProps() { if (extended) return; extended = true; Object.assign(PROPS, {
+  InsertionPoint: withAttribs(PROPS.InsertionPoint, (a, e) => translate(e.insertionPoint.x - a.p.x, e.insertionPoint.y - a.p.y)),
+  Rotation: withAttribs(PROPS.Rotation, (a, e) => mul(translate(a.p.x, a.p.y), mul(rotate(e.rotation - a.r), translate(-a.p.x, -a.p.y)))),
   Visible: { types: null, get: (e) => vb(e.isVisible !== false), set: (e, v) => { e.isVisible = on(v); } },
   LinetypeScale: { types: null, get: (e) => e.lineTypeScale ?? 1, set: (e, v) => { e.lineTypeScale = num(v); } },
   Name: { types: ['INSERT'], get: (e) => e.name },

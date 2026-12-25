@@ -203,10 +203,14 @@ export function isGroupOpen(doc) {
   return !!g;
 }
 
+/** Açık grup nesnesi (yoksa null) ve [from…] adımlarında işaret var mı: komut motoru bir komutun adımlarını birleştirirken */
+export const openGroup = (doc) => (isGroupOpen(doc) ? groups.get(doc) : null);
+export const markedFrom = (doc, from) => doc.undoStack.slice(from).some((op) => op[MARK]);
+
 /** UNDO BEgin: sonraki commit'ler End'e kadar tek geri alma adımı olur. Açık grup varsa önce kapatılır (AutoCAD gibi). */
-export function undoBegin(doc, label = null) {
+export function undoBegin(doc, label = null, auto = false) { // auto: uygulamanın açtığı grup (c:KOMUT tek adım) — UNDO <sayı> bunu kapatmaz
   if (isGroupOpen(doc)) undoEnd(doc);
-  groups.set(doc, { stack: doc.undoStack, start: doc.undoStack.length, label });
+  groups.set(doc, { stack: doc.undoStack, start: doc.undoStack.length, label, auto });
   return true;
 }
 
@@ -294,9 +298,9 @@ export function undoBack(doc) {
   return { count: labels.length, labels, mark };
 }
 
-/** UNDO <sayı>: n adım geri alır (açık grup önce kapatılır). Dönüş: geri alınan adım etiketleri. */
+/** UNDO <sayı>: n adım geri alır (kullanıcının açık grubu önce kapatılır; c:KOMUT'un kendi grubunda adımlar tek tek geri alınır). Dönüş: geri alınan adım etiketleri. */
 export function undoNumber(doc, n) {
-  if (isGroupOpen(doc)) undoEnd(doc);
+  if (isGroupOpen(doc) && !groups.get(doc).auto) undoEnd(doc);
   const k = Math.max(1, Math.floor(Number(n) || 1));
   const labels = [];
   for (let i = 0; i < k; i++) { const l = doc.undo(); if (l == null) break; labels.push(l); }

@@ -179,6 +179,7 @@ export function listToEnt(list, base = null, { layer = '0' } = {}) {
   const S = (code) => { const v = get(code); return v === undefined ? undefined : v == null ? '' : str(v); };
   let type = base ? base.type : up(S(0) ?? '');
   if (!base && !type) throw new LispError(t('entmake: nesne türü (0) yok'));
+  if (base && S(0) && ![base.type, dxfType(base), base.type === 'POLYLINE2D' ? 'POLYLINE' : ''].includes(up(S(0)))) throw new LispError(t('entmod: nesne türü değiştirilemez ({a} → {b})', { a: dxfType(base), b: S(0) }));
   const e = base ? structuredClone(base) : { type, colorIndex: 256, layer, isVisible: true };
   const put = (o, k, v) => { if (v !== undefined) o[k] = v; };
   put(e, 'layer', S(8));
@@ -331,7 +332,7 @@ export function compileFilter(filter) {
       if (pats && vals.length) return alt(vals);
       const one = (a) => {
         if (typeof v === 'string') { const m = typeof a === 'string' && (STR_CODES.has(code) ? wcmatch(a, v, true) : a === v); return ['!=', '/=', '<>'].includes(op) ? !m : m; }
-        if (Array.isArray(v)) { const q = asList(a); return Array.isArray(a) && v.every((n, j) => q[j] == null || rel(ops[Math.min(j, ops.length - 1)], toNum(q[j]), toNum(n))); }
+        if (Array.isArray(v)) { const isN = (n) => typeof n === 'number' || typeof n === 'bigint'; return Array.isArray(a) && v.every((n, j) => a[j] == null || (isN(n) && isN(a[j]) && rel(ops[Math.min(j, ops.length - 1)], Number(a[j]), Number(n)))); }
         if (typeof v === 'bigint' || typeof v === 'number') return (typeof a === 'bigint' || typeof a === 'number') && rel(ops[0], Number(a), Number(v));
         return v instanceof Ename ? a instanceof Ename && a.id === v.id : false;
       };
@@ -435,7 +436,7 @@ export function installEntityFns(ip) {
     if (k === 'B') { const n = id.slice(2), B = D.blocks.get(n); return B ? { kind: 'block', name: n, B } : null; }
     if (k === 'E') { const B = D.blocks.get(a), e = B?.entities?.[Number(b)]; return e ? { kind: 'blockent', name: a, B, k: Number(b), e } : null; }
     if (k === 'D') return ip.dictNode?.(en) ?? null; // sözlük / XRECORD: src/lispdict.js
-    if (k === 'T') { const r = tableRecords(D, a, hosts)?.find((x) => x.key === b); return r ? { kind: 'table', tbl: a, key: b, rec: r.rec } : null; }
+    if (k === 'T') { const s = id.indexOf('|', 2), tbl = id.slice(2, s), key = id.slice(s + 1), r = tableRecords(D, tbl, hosts)?.find((x) => x.key === key); return r ? { kind: 'table', tbl, key, rec: r.rec } : null; } // ad '|' içerebilir (XREF|KATMAN)
     return null;
   };
   const getList = ip.entList = (en, ap = null) => {
@@ -453,10 +454,13 @@ export function installEntityFns(ip) {
   d('ENTGET', ([en, a]) => getList(en, a == null ? null : asList(a).map(str)));
   d('ENTLAST', () => { let best = null; for (const id of doc().items.keys()) if (best == null || id > best) best = id; return best == null ? null : new Ename(best); });
   // sıradaki nesne: dizin önbelleği (uzun entnext döngüsü karesel olmasın)
-  let idx = { order: null, map: new Map() };
+  let idx = { order: null, map: new Map() }, near0 = 0;
   const posOf = (id) => {
     const o = doc().order; let k = idx.order === o ? idx.map.get(id) : undefined;
+    if (k !== undefined && o[k] === id) return (near0 = k);
+    for (let j = Math.max(0, near0 - 8), e = Math.min(o.length, near0 + 9); j < e; j++) if (o[j] === id) return (near0 = j); // gezerken silme / ekleme: sıra dizisi her adımda yenilenir, nesne son bulunan yerin yanındadır
     if (k === undefined || o[k] !== id) { idx = { order: o, map: new Map(o.map((x, j) => [x, j])) }; k = idx.map.get(id); }
+    if (k !== undefined) near0 = k;
     return k ?? -1;
   };
   d('ENTNEXT', ([en]) => {
@@ -477,7 +481,7 @@ export function installEntityFns(ip) {
       default: return null;
     }
   });
-  const erased = new Map(); // id → son hâli (entdel ikinci çağrıda geri getirir)
+  const erased = new Map(); // id → {e: son hâli, doc} (entdel ikinci çağrıda geri getirir)
   // AutoCAD kuralı: geçersiz ya da kilitli katmandaki kayıt hata fırlatmaz; nil döner, ERRNO ayarlanır (neden yazdırılır). Korumalı ajan yorumlayıcısında hata açıkça görünür
   const soft = (n, code, f) => d(n, (a) => { try { return f(a); } catch (err) { if (host.noTableWrites || !(err instanceof LispError) || err.lispCancel || err.hard) throw err; errno(code); host.print?.(`\n${n.toLowerCase()}: ${err.message.replace(/^ent(mod|make|del): /, '')}`); return null; } });
   const list = (l, n) => { if (!Array.isArray(l)) throw Object.assign(new LispError(t('{fn}: hatalı bağımsız değişken tipi: liste bekleniyordu: {x}', { fn: n, x: show(l) })), { hard: true }); return l; };
@@ -485,9 +489,9 @@ export function installEntityFns(ip) {
     if (!(en instanceof Ename)) throw Object.assign(new LispError(t('hatalı nesne adı: {x}', { x: show(en) })), { hard: true });
     const r = resolve(en);
     if (r?.kind === 'dict') return r.del() ? en : null;
-    if (r?.kind === 'item') { locked(r.it); erased.set(r.id, structuredClone(r.e)); doc().deleteIds('LISP entdel', [r.id]); return en; }
+    if (r?.kind === 'item') { locked(r.it); erased.set(r.id, { e: structuredClone(r.e), doc: doc() }); doc().deleteIds('LISP entdel', [r.id]); return en; }
     if (r) throw new LispError(t('entdel: yalnız ana nesneler silinebilir'));
-    const e = erased.get(en.id); if (!e) return null;
+    const { e, doc: from } = erased.get(en.id) || {}; if (!e || from !== doc()) return null; // başka çizimde silinen nesne buraya geri gelmez
     erased.delete(en.id); doc().commit('LISP entdel', [{ id: en.id, before: null, after: e }]);
     return en;
   });
@@ -581,6 +585,7 @@ export function installEntityFns(ip) {
     }
     if (type === 'SEQEND') {
       const s = seq; seq = null; if (!s) throw new LispError(t('entmake: SEQEND beklenmiyordu'));
+      if (s.vertices && s.vertices.length < 2) throw new LispError(t('entmake: POLYLINE için en az 2 köşe gerekli')); // köşesiz çoklu çizgi çizime girmez
       return { en: finish(s), value: l };
     }
     if (type === 'VERTEX') {
@@ -607,7 +612,7 @@ export function installEntityFns(ip) {
   };
   soft('ENTMAKE', 78, ([l]) => (l == null ? ((blk = null), (seq = null)) : make(list(l, 'entmake')).value)); // (entmake) yarım kalan kaydı bırakır
   soft('ENTMAKEX', 78, ([l]) => make(list(l, 'entmakex')).en);
-  d('HANDENT', ([h]) => { const H = up(str(h)); for (const it of doc().items.values()) if (up(it.e.handle) === H) return new Ename(it.id); return null; });
+  d('HANDENT', ([h]) => { const H = up(str(h)); if (!H) return null; for (const it of doc().items.values()) { const x = it.e.handle; if (x != null && (x === H || (String(x).length === H.length && up(x) === H))) return new Ename(it.id); } return null; });
   d('REGAPP', ([n]) => { const s = str(n); for (const a of hosts.appids()) if (up(a) === up(s)) return null; apps.add(s); return s; });
   ip.handleOf = (it) => { if (!it.e.handle) it.e.handle = nextHandle(doc()); return String(it.e.handle); };
 
@@ -691,7 +696,7 @@ export function installEntityFns(ip) {
       ids = ids.filter((id) => { const it = D.items.get(id); return it && f({ e: it.e, list: entToList(id, it.e, { layout }) }); });
     }
     if (one && ids.length > 1) ids = ids.slice(0, 1);
-    if (mode !== 'I') host.prevSelection = ids;
+    if (mode !== 'I' && ids.length) host.prevSelection = ids; // boş sonuç Previous kümesini silmez
     return ids.length ? new PickSet(ids) : null;
   });
   const set = (s) => { if (!(s instanceof PickSet)) throw new LispError(t('hatalı bağımsız değişken tipi: seçim kümesi bekleniyordu: {x}', { x: show(s) })); return s; };
