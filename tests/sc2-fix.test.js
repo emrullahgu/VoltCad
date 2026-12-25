@@ -108,7 +108,7 @@ test('KT notu: tipik trafoda KT > 1, en küçük durumda K = 1 akımı büyütü
   assert.ok(!/KT uygulanmaz \(güvenli taraf/.test(src));
 });
 
-test('zarf: sonsuz şebekeli mod + jeneratörlü mod → en büyük akımlar ∞ (null), belirleyici mod sonsuz mod', () => {
+test('zarf: sonsuz şebekeli mod + jeneratörlü mod → en büyük akımlar "kaynak verisi yok" (null), belirleyici mod sonsuz mod', () => {
   const project = { list: [pnl('ADP', null, { L: 0, S: 16, mat: 'Cu' }, [{ no: '1', desc: 'D1', kind: 'priz', phase: '3F', P: 3, cos: 0.9, L: 25, S: 4, cable: 'NYY 4', curve: 'B', In: 16 }])], source: {} };
   const net = {
     system: 'TN-S',
@@ -132,5 +132,5 @@ test('zarf: sonsuz şebekeli mod + jeneratörlü mod → en büyük akımlar ∞
   const c = R.circuits.find((x) => x.name === 'ADP/1');
   assert.ok(c.atBreaker.infinite); assert.equal(c.atBreaker.Ik3max, null);
   const csv = scCsv(M, R);
-  assert.ok(csv.includes('"∞"'));
+  assert.ok(csv.includes('kaynak verisi yok')); assert.ok(!csv.includes('∞'));
 });

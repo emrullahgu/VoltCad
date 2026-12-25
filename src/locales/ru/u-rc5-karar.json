@@ -1,0 +1,48 @@
+{
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "Σ%e от источника не проверено: сечение питающей линии не задано",
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "Σ%e от источника не проверено: длина и сечение питающей линии не заданы",
+  "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "Σ%e от источника не проверено: неверное реактивное сопротивление x′",
+  "Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi": "Питающий кабель {cable}: данные для коррекции Iz′ отсутствуют или неверны ({list}), допустимый длительный ток не проверен",
+  "Boş bırakılırsa {v} kullanılır": "Если поле пустое, используется {v}",
+  "Boş alanlarda varsayılan değer kullanıldı: {list}": "Для пустых полей использовано значение по умолчанию: {list}",
+  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: автоматическое отключение для цепей без УЗО ({list}) не проверено — добавьте УЗО в цепь или введите измеренное значение Ze",
+  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "Сечения не изменены — цепи, сечение которых не удалось проверить или осталось недостаточным: {list}",
+  "Akımlar kA. En büyük: cmax, 20 °C, S\"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S\"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım —); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).": "Токи в кА. Максимальный: cmax, 20 °C, S\"kQmax, KT/KG, подпитка от двигателей и инверторов; минимальный: cmin, {thetaE} °C, S\"kQmin, без KT (для согласованности с существующим расчётом; так как у типового трансформатора KT > 1, минимальный ток получается примерно на 1 % больше). Огибающая: наихудший из активных режимов работы (в режиме с бесконечной мощностью сети максимальный ток равен —); подсказка ячейки показывает определяющий режим. ip: по R/X в сети с одним источником питания, в замкнутых / многоисточниковых сетях — метод {method} ({ip}). Ith: Tk = {Tk} с, n = 1 ({ith}).",
+  "kaynak verisi yok": "нет данных источника",
+  "{name}: kaynak verisi yok": "{name}: нет данных источника",
+  "{name}: kaynak verisi yok — kısa devre akımı kontrol edilemedi; kablo sonundaki akımlar kaynak empedansı olmadan hesaplandı (gerçek değer daha küçüktür)": "{name}: нет данных источника — ток короткого замыкания не проверен; токи в конце кабеля рассчитаны без сопротивления источника (фактические значения меньше)",
+  "Çizim ve pano projesi boş: denetlenecek bir şey yok": "Чертёж и проект щитов пусты: проверять нечего",
+  "Ağ modeli boş: denetim yapılmadı.": "Модель сети пуста: проверка не выполнялась.",
+  "Bulgu yok; ancak bazı kurallar çalıştırılamadı: sonuç eksik.": "Замечаний нет, но некоторые правила не удалось выполнить: результат неполный.",
+  "Denetim yapılmadı: panoda devre cihazı yok": "Не проверено: в щите нет аппаратов цепей",
+  "Denetlenecek öğe yok": "Проверять нечего",
+  "Kontrol edilemeyen devreler (eksik veri)": "Непроверенные цепи (нет данных)",
+  "Otomatik kesme denetlenemedi: {list}": "Автоматическое отключение не проверено: {list}",
+  "Uygunsuzluk bulunmadı; bir bölümü kontrol edilemedi (aşağıda)": "Несоответствий не найдено; часть не удалось проверить (ниже)",
+  "denetim yapılmadı (panoda karşılaştırılacak cihaz yok)": "не проверено (в щите нет аппаратов для сравнения)",
+  "denetlenecek bağlantı yok": "нет соединений для проверки",
+  "{panel}/{no}: kontrol edilemedi (eksik veri)": "{panel}/{no}: не проверено (нет данных)",
+  "Çizimde etiketli cihaz sembolü yok: denetlenecek bir şey yok.": "На чертеже нет обозначенных символов устройств: проверять нечего.",
+  "Çizimde yük sembolü, pano projesinde devre yok: denetim yapılmadı.": "На чертеже нет символов нагрузок, а в проекте щитов нет цепей: проверка не выполнялась.",
+  "Pano ısıl hesabı ({name}): {v}": "Тепловой расчёт щита ({name}): {v}",
+  "cihaz sıcaklık sınırı girilmedi": "не задан предел температуры аппаратов",
+  "güç kaybı 0 W (pano boş ya da kayıp verisi yok)": "потери мощности 0 Вт (щит пуст или нет данных о потерях)",
+  "{n} satır kontrol edilemedi": {
+    "one": "не проверена {n} строка",
+    "few": "не проверены {n} строки",
+    "many": "не проверено {n} строк",
+    "other": "не проверено {n} строки"
+  },
+  "{n} devrenin akımı bilinmiyor: kayıp yalnız alt sınır": {
+    "one": "неизвестен ток {n} цепи: потери — лишь нижняя граница",
+    "few": "неизвестен ток {n} цепей: потери — лишь нижняя граница",
+    "many": "неизвестен ток {n} цепей: потери — лишь нижняя граница",
+    "other": "неизвестен ток {n} цепи: потери — лишь нижняя граница"
+  },
+  "{n} madde çalıştırılamadı: kontrol edilemedi.": {
+    "one": "Не удалось выполнить {n} пункт: не проверено.",
+    "few": "Не удалось выполнить {n} пункта: не проверено.",
+    "many": "Не удалось выполнить {n} пунктов: не проверено.",
+    "other": "Не удалось выполнить {n} пункта: не проверено."
+  }
+}

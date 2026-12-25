@@ -12,7 +12,8 @@ import {
   isLoadSymbol, typeKey, getAttr, setAttr, tagPanel, ensureAttdefs, collectCircuits, nestedCircuits, routePoints, polyLength, circuitKey,
   circuitOfRoute, routeLabels, labelKey, panelNames, newCircuitDefaults, symbolInfo, THREE_PHASE_KEYS, routeLengths, parsePowerW, powerText, LINYE_LAYER, LOAD_CATS,
 } from './electrical.js';
-import { computeProject, cableName, rowIssues } from './panel.js';
+import { computeProject, cableName, rowIssues, rowStatus, isBadIssue, panelStatus } from './panel.js';
+import { loopMissText } from './rules/panel-level.js';
 import { panelTopology } from './netgraph.js';
 import { t, N_, fmtNum, numLocale } from './i18n.js';
 
@@ -483,7 +484,7 @@ export function auditInstallation(doc, project, { unitM = null } = {}) {
   const { circuits, unassigned } = collectCircuits(doc);
   const idx = routeIndex(doc, names), nested = nestedCircuits(doc);
   const count = (ids) => ids.reduce((s, id) => s + symbolCount(doc.items.get(id).e), 0);
-  const out = { unassigned: { ids: unassigned, count: count(unassigned) }, unknownPanels: [], noRoute: [], orphanRoutes: [], unsynced: [], staleRows: [], powerGaps: [], badRows: [], error: null, total: 0 };
+  const out = { unassigned: { ids: unassigned, count: count(unassigned) }, unknownPanels: [], noRoute: [], orphanRoutes: [], unsynced: [], staleRows: [], powerGaps: [], badRows: [], uncheckedRows: [], error: null, total: 0, scope: null };
 
   // projede olmayan PANO adları (yük ve pano sembolleri)
   const unk = new Map();
@@ -530,12 +531,21 @@ export function auditInstallation(doc, project, { unitM = null } = {}) {
       const r = res.get(pn.name);
       for (const row of r?.rows || []) {
         const issues = rowIssues(pn, row);
-        if (!issues.some((i) => !i.warn)) continue; // denetlenemeyen (unk) koşul da listelenir; metni nedenini söyler
+        const st = rowStatus(pn, row, issues);
+        if (st !== 'bad' && st !== 'unchecked') continue;
         const key = row.virtual ? null : circuitKey(pn.name, row.no);
-        out.badRows.push({ pano: pn.name, no: String(row.no), desc: row.desc || '', virtual: !!row.virtual, issues, key, ids: row.virtual ? panelSymbolIds(doc, String(row.no).slice(1)) : circuitObjectIds(key, circuits, idx) });
+        // eksik veri uygunsuzluk değildir ama "sorun yok" da denmez: ayrı listelenir
+        const list = st === 'bad' ? issues.filter((i) => isBadIssue(i) || i.unk) : [...issues.filter((i) => i.unk), ...(row.loopMiss && row.loopMiss !== 'L' ? [{ kind: 'loop', unk: true, text: t('Otomatik kesme denetlenemedi: {list}', { list: loopMissText(row.loopMiss, t) }) }] : [])];
+        (st === 'bad' ? out.badRows : out.uncheckedRows).push({ pano: pn.name, no: String(row.no), desc: row.desc || '', virtual: !!row.virtual, issues: list, key, ids: row.virtual ? panelSymbolIds(doc, String(row.no).slice(1)) : circuitObjectIds(key, circuits, idx) });
       }
+      // pano düzeyi (kesme kapasitesi, besleme kablosu …); satırlarda zaten söylenen otomatik kesme yinelenmez
+      if (r?.rows?.length) for (const q of panelStatus(pn, r).level) if (q.code !== 'PNL.LOOPUNK') (q.bad ? out.badRows : out.uncheckedRows).push({ pano: pn.name, no: '', desc: '', virtual: false, issues: [{ kind: q.code, ...(q.bad ? {} : { unk: true }), text: q.text }], key: null, ids: [] });
     }
   }
+  // her bölümün denetlediği öğe sayısı: 0 ise o bölüm için "tümü uygun" denmez
+  const keys = new Set([...circuits.keys(), ...nested.keys()]);
+  out.scope = { loads: unassigned.length + keys.size, panos: keys.size + unassigned.length + out.unknownPanels.length, circuits: keys.size, routes: idx.size, synced: list.reduce((n, p) => n + (p.circuits || []).filter((r) => r._autoDesc != null).length, 0), rows: res ? [...res.values()].reduce((n, r) => n + (r?.rows?.length || 0), 0) : 0 };
+  out.empty = !Object.values(out.scope).some((n) => n > 0) && !out.error;
   out.total = (unassigned.length ? 1 : 0) + out.unknownPanels.length + out.noRoute.length + out.orphanRoutes.length + out.unsynced.length + out.staleRows.length + out.powerGaps.length + out.badRows.length + (out.error ? 1 : 0);
   return out;
 }

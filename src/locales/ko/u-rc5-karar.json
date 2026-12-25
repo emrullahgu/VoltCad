@@ -1,0 +1,42 @@
+{
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "전원부터의 Σ%e 검증 불가: 간선 단면적 미입력",
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "전원부터의 Σ%e 검증 불가: 간선 길이 및 단면적 미입력",
+  "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "전원부터의 Σ%e 검증 불가: 리액턴스 x′가 유효하지 않음",
+  "Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi": "간선 케이블 {cable}: Iz′ 보정 입력값 누락 또는 오류({list}), 허용전류 검증 불가",
+  "Boş bırakılırsa {v} kullanılır": "비워 두면 {v}이(가) 사용됩니다",
+  "Boş alanlarda varsayılan değer kullanıldı: {list}": "빈 필드에 기본값을 사용했습니다: {list}",
+  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: RCD가 없는 회로({list})의 자동 차단 검증 불가 — 회로에 RCD를 추가하거나 측정한 Ze 값을 입력하십시오",
+  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "단면적이 변경되지 않음 — 단면적을 검증할 수 없거나 여전히 부족한 회로: {list}",
+  "Akımlar kA. En büyük: cmax, 20 °C, S\"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S\"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım —); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).": "전류 단위 kA. 최대: cmax, 20 °C, S\"kQmax, KT/KG, 전동기 및 인버터 기여분. 최소: cmin, {thetaE} °C, S\"kQmin, KT 없음(기존 계산과 일관됨. 일반적인 변압기는 KT > 1이므로 최소 전류가 약 1 % 높게 산출됨). 포락선: 활성 운전 모드 중 최악의 경우(무한대 계통에서는 최대 전류가 —). 셀 도구 설명에 지배 모드가 표시됩니다. ip: 단일 급전 계통에서는 R/X로부터, 망형 / 다중 전원 계통에서는 방법 {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).",
+  "kaynak verisi yok": "전원 데이터 없음",
+  "{name}: kaynak verisi yok": "{name}: 전원 데이터 없음",
+  "{name}: kaynak verisi yok — kısa devre akımı kontrol edilemedi; kablo sonundaki akımlar kaynak empedansı olmadan hesaplandı (gerçek değer daha küçüktür)": "{name}: 전원 데이터 없음 — 단락전류를 검증할 수 없습니다. 케이블 말단 전류는 전원 임피던스 없이 계산되었습니다(실제 값은 더 작음)",
+  "Çizim ve pano projesi boş: denetlenecek bir şey yok": "도면과 분전반 프로젝트가 비어 있습니다: 검사할 항목이 없습니다",
+  "Ağ modeli boş: denetim yapılmadı.": "네트워크 모델이 비어 있습니다: 검사하지 않았습니다.",
+  "Bulgu yok; ancak bazı kurallar çalıştırılamadı: sonuç eksik.": "발견 사항은 없지만 일부 규칙을 실행할 수 없었습니다: 결과가 불완전합니다.",
+  "Denetim yapılmadı: panoda devre cihazı yok": "검사 안 됨: 분전반에 회로 기기가 없습니다",
+  "Denetlenecek öğe yok": "검사할 항목 없음",
+  "Kontrol edilemeyen devreler (eksik veri)": "검사하지 못한 회로(데이터 누락)",
+  "Otomatik kesme denetlenemedi: {list}": "자동 차단을 검사할 수 없습니다: {list}",
+  "Uygunsuzluk bulunmadı; bir bölümü kontrol edilemedi (aşağıda)": "부적합 사항은 없지만 일부는 검사하지 못했습니다(아래)",
+  "denetim yapılmadı (panoda karşılaştırılacak cihaz yok)": "검사 안 됨(분전반에 비교할 기기 없음)",
+  "denetlenecek bağlantı yok": "검사할 연결 없음",
+  "{panel}/{no}: kontrol edilemedi (eksik veri)": "{panel}/{no}: 검사할 수 없음(데이터 누락)",
+  "Çizimde etiketli cihaz sembolü yok: denetlenecek bir şey yok.": "도면에 태그가 지정된 기기 기호가 없습니다: 검사할 항목이 없습니다.",
+  "Çizimde yük sembolü, pano projesinde devre yok: denetim yapılmadı.": "도면에 부하 기호가 없고 분전반 프로젝트에 회로가 없습니다: 검사하지 않았습니다.",
+  "Pano ısıl hesabı ({name}): {v}": "분전반 열 계산({name}): {v}",
+  "cihaz sıcaklık sınırı girilmedi": "기기 온도 한계가 입력되지 않음",
+  "güç kaybı 0 W (pano boş ya da kayıp verisi yok)": "전력 손실 0 W(분전반이 비어 있거나 손실 데이터 없음)",
+  "{n} satır kontrol edilemedi": {
+    "one": "{n}개 행을 검사할 수 없음",
+    "other": "{n}개 행을 검사할 수 없음"
+  },
+  "{n} devrenin akımı bilinmiyor: kayıp yalnız alt sınır": {
+    "one": "{n}개 회로의 전류를 알 수 없음: 손실은 하한값일 뿐입니다",
+    "other": "{n}개 회로의 전류를 알 수 없음: 손실은 하한값일 뿐입니다"
+  },
+  "{n} madde çalıştırılamadı: kontrol edilemedi.": {
+    "one": "{n}개 항목을 실행할 수 없음: 검사 안 됨.",
+    "other": "{n}개 항목을 실행할 수 없음: 검사 안 됨."
+  }
+}

@@ -541,7 +541,7 @@ async function checkDialog() {
     sec(t('Geçersiz ({n})', { n: r.invalid.length }), r.invalid.map((x) => h('div', { class: 'row', style: 'gap:6px' }, h('span', {}, x.text), h('span', { class: 'muted' }, where(x.dev)), h('button', { class: 'btn', type: 'button', onclick: () => sel([x.dev]) }, t('Seç')))));
     sec(t('Sınıf uyuşmazlığı ({n})', { n: r.mismatch.length }), r.mismatch.map((x) => h('div', { class: 'row', style: 'gap:6px' }, h('span', {}, t('{dt}: sembol sınıfı {cls}', { dt: x.dev.dt, cls: x.expected })), h('span', { class: 'muted' }, where(x.dev)), h('button', { class: 'btn', type: 'button', onclick: () => sel([x.dev]) }, t('Seç')))));
     if (r.missing.length) list.append(h('h3', {}, t('Etiketsiz cihaz ({n})', { n: r.missing.length })), h('button', { class: 'btn', type: 'button', onclick: () => sel(r.missing) }, t('Bu alandakileri seç')));
-    if (!r.duplicates.length && !r.invalid.length && !r.mismatch.length && !r.missing.length) list.append(h('p', {}, tn('{n} cihaz denetlendi: sorun yok.', devs.length)));
+    if (!r.duplicates.length && !r.invalid.length && !r.mismatch.length && !r.missing.length) list.append(h('p', {}, devs.length ? tn('{n} cihaz denetlendi: sorun yok.', devs.length) : t('Çizimde etiketli cihaz sembolü yok: denetlenecek bir şey yok.')));
     const pc = pageConflicts(md, d);
     if (pc.length) sec(t('Aynı sayfa tanımı ({n})', { n: pc.length }), pc.map((c) => h('div', {}, `${c.key}: ${c.names.join(', ')}`)));
     f.append(h('h2', {}, t('Cihaz etiketi denetimi (DTDENETIM)')), h('p', { class: 'muted' }, tn('{n} cihaz · {ok} tekil etiket', devs.length, { ok: r.ok })), list,

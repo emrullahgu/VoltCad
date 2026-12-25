@@ -288,7 +288,8 @@ export function iec60890(p) {
   const level = ['0.5', '0.75', '1.0'].includes(String(p.level)) ? String(p.level) : '1.0';
   const m = levelFactor(level, c, large);
   const Tdev = Ta + m * dt05;
-  const okDev = isFinite(Tlim) ? Tdev <= Tlim + 1e-9 : null;
+  // P = 0 W: pano boş ya da kayıp verisi yok — iç hava = ortam çıkar, bu bir "uygun" sonucu değildir
+  const okDev = !isFinite(Tlim) ? null : Tdev > Tlim + 1e-9 ? false : P > 0 && !(p.missing > 0) ? true : null;
   // ---- kullanıma göre öneri (ters çözüm) ----
   const dTallow = Tlim - Ta;
   let Pallow = null, lambda = null, fanM3h = null, AeReq = null;
@@ -309,7 +310,7 @@ export function iec60890(p) {
   return {
     ok: true, errors, warnings, dims, surf, Ae, AeCalc: surf.Ae, large, vent, inlet, outlet, parts, x, k, kCurve: kr.k, kSrc: kMan ? 'elle' : kr.src, d,
     f, g, c, cCurve: cr.c, cSrc: cMan ? 'elle' : cr.src, type: num(p.type, surf.type) || surf.type, P, Ta, Tlim, dt05, dt075, dt10, T05, T075, T10,
-    level, m, Tdev, okDev, dTallow, Pallow, lambda, fanM3h, AeReq, Itot,
+    level, m, Tdev, okDev, missing: p.missing || 0, dTallow, Pallow, lambda, fanM3h, AeReq, Itot,
   };
 }
 
@@ -537,7 +538,9 @@ export function thermalAnalysis(pn, res, st, opts = {}) {
   for (let it = 0; it < 30; it++) {
     losses = usePanel ? panelLosses(pn, res, st, thetaBar, opts) : null;
     const P = usePanel ? losses.total : Math.max(0, num(st.Pmanual, 0));
-    r = iec60890({ ...st, P, Itot: usePanel ? losses.main || losses.Imax : 0, Pfixed: usePanel ? losses.fixed : 0 });
+    // akımı hesaplanamayan devrenin kaybı 0 sayılmıştır: toplam yalnız alt sınırdır
+    const missing = usePanel ? (res.rows || []).filter((c) => !c.spare && c.I == null && !losses.rows.some((x) => x.key === `c:${c.no}` && (x.off || x.Pman != null))).length : 0;
+    r = iec60890({ ...st, P, missing, Itot: usePanel ? losses.main || losses.Imax : 0, Pfixed: usePanel ? losses.fixed : 0 });
     if (!r.ok || !busOn) break;
     const airT = busAirT(r, st.bus.pos);
     bus = busbarCheck({ ...st.bus, I: losses.Imax, Ta: airT });
@@ -599,7 +602,7 @@ export function deviceAmbient(r, devices, { H, Tlim } = {}) {
     const dt = airRiseAt(r, z);
     const T = r.Ta + dt;
     const lim = num(d.Tlim, num(Tlim, r.Tlim));
-    return { key: d.key, tag: d.tag || '', label: d.label || '', zTop: num(d.zTop, null), z: Math.round(z * 1000) / 1000, dt, T, Tlim: lim, ok: isFinite(lim) ? T <= lim + 1e-9 : null };
+    return { key: d.key, tag: d.tag || '', label: d.label || '', zTop: num(d.zTop, null), z: Math.round(z * 1000) / 1000, dt, T, Tlim: lim, ok: !isFinite(lim) ? null : T > lim + 1e-9 ? false : r.P === 0 || r.missing > 0 ? null : true };
   });
 }
 
@@ -638,6 +641,10 @@ export function advice(r) {
   if (r.okDev) {
     out.push(tOut('Cihaz seviyesinde ({level}) iç hava {t} °C ≤ {lim} °C — UYGUN', { level: lv, t: fmtN(r.Tdev, 1), lim: fmtN(r.Tlim, 1) }));
     if (r.Pallow != null) out.push(tOut('Pasif soğutmayla bu seviyede izin verilen en büyük kayıp ≈ {p} W (yedek: {spare} W)', { p: fmtN(r.Pallow, 0), spare: fmtN(r.Pallow - r.P, 0) }));
+    return out;
+  }
+  if (r.okDev == null) {
+    out.push(`${tOut('KONTROL EDİLEMEDİ')} — ${r.missing ? tnOut('{n} devrenin akımı bilinmiyor: kayıp yalnız alt sınır', r.missing) : r.P > 0 ? tOut('cihaz sıcaklık sınırı girilmedi') : tOut('güç kaybı 0 W (pano boş ya da kayıp verisi yok)')}`);
     return out;
   }
   out.push(tOut('Cihaz seviyesinde ({level}) iç hava {t} °C > {lim} °C — UYGUN DEĞİL', { level: lv, t: fmtN(r.Tdev, 1), lim: fmtN(r.Tlim, 1) }));

@@ -328,7 +328,7 @@ function recordsPreview(h, recs, n = 8) {
 }
 function issuesList(h, errors, warnings, n = 12) {
   const items = [...errors.map((e) => ['bad', e]), ...warnings.map((w) => ['muted', w])];
-  if (!items.length) return null;
+  if (!items.length) return ''; // append() null'ı "null" yazar
   return h('details', { open: errors.length > 0 }, h('summary', {}, t('Hatalar ve uyarılar ({itemsCount})', { itemsCount: items.length })),
     ...items.slice(0, n).map(([cls, x]) => h('div', { class: cls, style: 'font-size:11px' }, `${x.row != null ? t('satır {row}', { row: x.row }) : x.where || ''}${x.id ? ` [${x.id}]` : ''}: ${x.msg}`)),
     items.length > n ? h('div', { class: 'muted' }, t('… {v} daha', { v: items.length - n })) : null);

@@ -1,0 +1,42 @@
+{
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi": "Σ%e ab Einspeisung nicht geprüft: Querschnitt der Zuleitung nicht eingegeben",
+  "Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi": "Σ%e ab Einspeisung nicht geprüft: Länge und Querschnitt der Zuleitung nicht eingegeben",
+  "Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz": "Σ%e ab Einspeisung nicht geprüft: Reaktanz x′ ungültig",
+  "Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi": "Zuleitung {cable}: Angabe zur Korrektur von Iz′ fehlt oder ist ungültig ({list}), Strombelastbarkeit nicht geprüft",
+  "Boş bırakılırsa {v} kullanılır": "Bei leerem Feld wird {v} verwendet",
+  "Boş alanlarda varsayılan değer kullanıldı: {list}": "Für leere Felder wurde der Standardwert verwendet: {list}",
+  "TT: KAK olmayan devrelerde ({list}) otomatik kesme denetlenemedi — devreye KAK ekleyin ya da ölçülen Ze değerini girin": "TT: automatische Abschaltung für Stromkreise ohne RCD ({list}) nicht geprüft — RCD ergänzen oder gemessenes Ze eingeben",
+  "Kesit değiştirilmedi — kesiti denetlenemeyen ya da yetersiz kalan devreler: {list}": "Querschnitte nicht geändert — Stromkreise, deren Querschnitt nicht geprüft werden konnte oder weiterhin nicht ausreicht: {list}",
+  "Akımlar kA. En büyük: cmax, 20 °C, S\"kQmax, KT/KG, motor ve evirici katkısı; en küçük: cmin, {thetaE} °C, S\"kQmin, KT yok (mevcut hesapla tutarlılık; tipik trafoda KT > 1 olduğundan en küçük akım ~%1 büyük çıkar). Zarf: etkin işletme modlarının en kötüsü (sonsuz şebekeli modda en büyük akım —); hücrenin ipucu belirleyici modu gösterir. ip: tek beslemeli ağda R/X'ten, gözlü / çok kaynaklıda yöntem {method} ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).": "Ströme in kA. Maximum: cmax, 20 °C, S\"kQmax, KT/KG, Motor- und Wechselrichterbeitrag; Minimum: cmin, {thetaE} °C, S\"kQmin, ohne KT (konsistent mit der bestehenden Berechnung; da KT bei einem typischen Transformator > 1 ist, ergibt sich der Minimalstrom ~1 % höher). Hüllkurve: ungünstigster Fall der aktiven Betriebsfälle (bei unendlichem Netz ist der Maximalstrom —); der Zellen-Tooltip zeigt den maßgebenden Betriebsfall. ip: aus R/X in einem einseitig gespeisten Netz, Verfahren {method} in vermaschten Netzen / Netzen mit mehreren Quellen ({ip}). Ith: Tk = {Tk} s, n = 1 ({ith}).",
+  "kaynak verisi yok": "keine Quellendaten",
+  "{name}: kaynak verisi yok": "{name}: keine Quellendaten",
+  "{name}: kaynak verisi yok — kısa devre akımı kontrol edilemedi; kablo sonundaki akımlar kaynak empedansı olmadan hesaplandı (gerçek değer daha küçüktür)": "{name}: keine Quellendaten — Kurzschlussstrom nicht prüfbar; Ströme am Kabelende wurden ohne Quellenimpedanz berechnet (tatsächliche Werte sind kleiner)",
+  "Çizim ve pano projesi boş: denetlenecek bir şey yok": "Zeichnung und Verteilerprojekt sind leer: es gibt nichts zu prüfen",
+  "Ağ modeli boş: denetim yapılmadı.": "Das Netzmodell ist leer: keine Prüfung durchgeführt.",
+  "Bulgu yok; ancak bazı kurallar çalıştırılamadı: sonuç eksik.": "Keine Befunde, aber einige Regeln konnten nicht ausgeführt werden: Ergebnis unvollständig.",
+  "Denetim yapılmadı: panoda devre cihazı yok": "Nicht geprüft: der Verteiler enthält keine Stromkreisgeräte",
+  "Denetlenecek öğe yok": "Nichts zu prüfen",
+  "Kontrol edilemeyen devreler (eksik veri)": "Nicht prüfbare Stromkreise (fehlende Daten)",
+  "Otomatik kesme denetlenemedi: {list}": "Automatische Abschaltung nicht prüfbar: {list}",
+  "Uygunsuzluk bulunmadı; bir bölümü kontrol edilemedi (aşağıda)": "Keine Abweichung gefunden; ein Teil war nicht prüfbar (unten)",
+  "denetim yapılmadı (panoda karşılaştırılacak cihaz yok)": "nicht geprüft (keine Geräte zum Vergleichen im Verteiler)",
+  "denetlenecek bağlantı yok": "keine Verbindungen zu prüfen",
+  "{panel}/{no}: kontrol edilemedi (eksik veri)": "{panel}/{no}: nicht prüfbar (fehlende Daten)",
+  "Çizimde etiketli cihaz sembolü yok: denetlenecek bir şey yok.": "Die Zeichnung enthält keine gekennzeichneten Gerätesymbole: es gibt nichts zu prüfen.",
+  "Çizimde yük sembolü, pano projesinde devre yok: denetim yapılmadı.": "Keine Verbrauchersymbole in der Zeichnung und keine Stromkreise im Verteilerprojekt: keine Prüfung durchgeführt.",
+  "Pano ısıl hesabı ({name}): {v}": "Thermische Berechnung des Verteilers ({name}): {v}",
+  "cihaz sıcaklık sınırı girilmedi": "Temperaturgrenze der Geräte nicht eingegeben",
+  "güç kaybı 0 W (pano boş ya da kayıp verisi yok)": "Verlustleistung 0 W (Verteiler leer oder keine Verlustdaten)",
+  "{n} satır kontrol edilemedi": {
+    "one": "{n} Zeile nicht prüfbar",
+    "other": "{n} Zeilen nicht prüfbar"
+  },
+  "{n} devrenin akımı bilinmiyor: kayıp yalnız alt sınır": {
+    "one": "Strom von {n} Stromkreis unbekannt: Verlust ist nur eine Untergrenze",
+    "other": "Strom von {n} Stromkreisen unbekannt: Verlust ist nur eine Untergrenze"
+  },
+  "{n} madde çalıştırılamadı: kontrol edilemedi.": {
+    "one": "{n} Punkt konnte nicht ausgeführt werden: nicht geprüft.",
+    "other": "{n} Punkte konnten nicht ausgeführt werden: nicht geprüft."
+  }
+}

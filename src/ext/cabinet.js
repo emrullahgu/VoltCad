@@ -221,7 +221,7 @@ function resultNodes(A, { cab, rebuild, onPlace }) {
   for (const tv of summaryLines(A)) out.push(h('div', {}, tv));
   const R = A.rating;
   if (R.form) out.push(h('div', {}, R.formText));
-  out.push(h('div', { style: 'margin-top:6px;font-weight:700' }, A.findings.length ? t('Denetim ({length})', { length: A.findings.length }) : t('Denetim: sorun bulunmadı')));
+  out.push(h('div', { style: 'margin-top:6px;font-weight:700' }, A.findings.length ? t('Denetim ({length})', { length: A.findings.length }) : A.pack?.placed.length > 1 ? t('Denetim: sorun bulunmadı') : t('Denetim yapılmadı: panoda devre cihazı yok')));
   for (const f of A.findings) out.push(h('div', { style: SEV_STYLE[f.severity] || '', title: f.clause, 'data-code': f.code }, `${sevText(f.severity)} · ${f.code}: ${f.message}`));
   const sc = A.schem ? schemConsistency({ md: H.modelDoc, pn: A.pn || curPanel(), schem: A.schem, A }) : [];
   if (A.schem) out.push(h('div', { style: 'margin-top:6px;font-weight:700', 'data-cab': 'schem' }, sc.length ? t('Şemayla tutarlılık ({n})', { n: sc.length }) : t('Şemayla tutarlılık: sorun bulunmadı')));

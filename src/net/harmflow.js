@@ -578,9 +578,11 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
   const H = hnet.hmax, orders = R.orders;
   // Empedansı bilinmeyen dal (0 Ω alınır): tek kaynaklı, şöntsüz ağda yalnız aşağısındaki baralar etkilenir; kondansatör,
   // sönüm ya da ikinci kaynak varsa akım paylaşımı ve rezonans bütün ağda değişir. Etkilenen yerde "uygun" denemez (null).
-  const allMiss = [...new Set(hnet.nodes.flatMap((n) => (n.on && n.missing) || []))];
+  // Kaynak empedansı da böyledir: 0 Ω kaynakta gerilim bozulması ≈ 0 çıkar, bu yüzden aşım yoksa hiçbir bara uygun sayılmaz.
+  const srcMiss = hnet.shunts.filter((s) => s.kind === 'source' && s.ground).map((s) => t('{name}: kaynak verisi yok', { name: s.name }));
+  const allMiss = [...new Set([...srcMiss, ...hnet.nodes.flatMap((n) => (n.on && n.missing) || [])])];
   const coupled = hnet.shunts.some((s) => s.kind !== 'source') || hnet.shunts.length > 1;
-  const missOf = (nd) => (coupled ? allMiss : nd?.missing || []);
+  const missOf = (nd) => (coupled ? allMiss : [...srcMiss, ...(nd?.missing || [])]);
   const lower = (pass, unk) => (pass == null ? null : judge(pass, unk));
   const P = prepareHarm(hnet);
   const pccNode = hnet.shunts.find((s) => s.id === hnet.pcc)?.node ?? null;
@@ -650,7 +652,7 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
     if (sh.id !== hnet.pcc) continue;
     const nd = hnet.nodes.find((n) => n.id === sh.node);
     const Un = nd?.Un ?? 400;
-    const Z1 = R.Zpcc1;
+    const Z1 = sh.ground ? null : R.Zpcc1; // sayısal empedans tabanından Sk / Isc türetilmez
     const Isc = Z1 > 0 ? Un / (SQ3 * Z1) : null;
     const ILlf = hnet.ILsrc?.[sh.node] ?? null;
     const IL = st.IL ?? ILlf ?? I1;
@@ -663,7 +665,7 @@ export function evaluateHarm(hnet, R, st = normalizeHfSettings(), { limits = nul
     const applies = ieee ? currentApplies(ieee, Un) : false;
     const cls = applies ? currentClass(ieee, ratio) : null;
     const pccMiss = missOf(nd), pccUnk = pccMiss.length > 0;
-    const rows = orders.map((h) => { const lim = cls ? currentLimit(ieee, cls, h) : null; const p = IL > 0 ? ((kd * Ih[h]) / IL) * 100 : null; return { h, I: Ih[h], Id: kd * Ih[h], pctIL: p, lim, ok: lim == null || p == null ? true : judge(p <= lim + 1e-9, pccUnk) }; });
+    const rows = orders.map((h) => { const lim = cls ? currentLimit(ieee, cls, h) : null; const p = IL > 0 ? ((kd * Ih[h]) / IL) * 100 : null; return { h, I: Ih[h], Id: kd * Ih[h], pctIL: p, lim, ok: sh.ground ? null : lim == null || p == null ? true : judge(p <= lim + 1e-9, pccUnk) }; });
     const TDD = IL > 0 ? ((kd * Math.sqrt(s2)) / IL) * 100 : null;
     pcc = { ...row, missing: pccMiss, Un, Z1, Isc, Sk: Isc ? (SQ3 * Un * Isc) / 1e6 : null, IL, ILsrc, kd, ratio, cls, TDD, tddOk: cls && TDD != null ? judge(TDD <= cls.tdd + 1e-9, pccUnk) : null, rows, badI: rows.filter((r) => r.ok === false).map((r) => r.h), Zh: R.Zsrc[sh.id] || [] };
     if (pcc.tddOk === false) issue('tdd', 'error', `PCC (${sh.name}): TDD %${nf(TDD, 2)} > %${nf(cls.tdd, 1)} (IEEE 519, Isc/IL = ${nf(ratio, 0)})`, [sh.node], { TDD, lim: cls.tdd });

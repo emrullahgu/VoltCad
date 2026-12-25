@@ -11,7 +11,7 @@ import { phaseDrops } from './feedvd.js';
 import { normBuswayRef, buswayDrop, buswayXKnown } from './net/busway.js';
 import { earthingResolver } from './net/protection.js';
 import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './verdict.js';
-import { feedDropKnown, icnStatus, panelLevelIssues, loopMissText, PANEL_LEVEL } from './rules/panel-level.js';
+import { feedDropMiss, icnStatus, panelLevelIssues, loopMissText, PANEL_LEVEL } from './rules/panel-level.js';
 import { t, tOut, N_, numLocale, getOutLang, getLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
 
@@ -32,6 +32,7 @@ export const SUPPLY = {
   sayac: { label: t(SUPPLY_SRC.sayac), aydinlatma: 1.5, priz: 1.5, motor: 3, diger: 3 },
   trafo: { label: t(SUPPLY_SRC.trafo), aydinlatma: 6.5, priz: 6.5, motor: 8, diger: 8 },
 };
+export const X_DEFAULT = 0.08; // hat reaktansı x′ boşken kullanılan değer (Ω/km)
 export const VD_DEFAULTS = { limitLight: 1.5, limitSocket: 1.5, limitMotor: 3, limit: 3 };
 export const ETA_DEFAULT = 0.85; // motor verimi girilmemişse kabul (güvenli taraf: akımı büyütür)
 export const KST_DEFAULT = 7; // motor kalkış akımı oranı Ist/In (doğrudan yol verme) girilmemişse kabul
@@ -261,12 +262,14 @@ export function computePanel(pn, virtual = []) {
   // en yüklü faz akımı (talep uygulanmış, faz gerilimi): fazın kendi görünür gücüyle — ortalama cosφ, düşük cosφ'li fazı az gösterir
   const sv = Object.values(phS), kS = S ? Pt / cos / S : 0;
   const Imax = noU ? null : Pt ? (Math.max(...sv) * kS * 1000) / pn.U1 : 0;
-  const feed = dropOf(pn.feeder, { phase: 3, U: pn.U, P: Pt, cosphi: cos, L: +pn.feeder.L || 0, mat: pn.feeder.mat || 'Cu', x: numOr(pn.x, 0.08), parallel: Math.max(1, Math.round(+pn.feeder.n || 1)) }, +pn.feeder.S || 1);
+  const feed = dropOf(pn.feeder, { phase: 3, U: pn.U, P: Pt, cosphi: cos, L: +pn.feeder.L || 0, mat: pn.feeder.mat || 'Cu', x: numOr(pn.x, X_DEFAULT), parallel: Math.max(1, Math.round(+pn.feeder.n || 1)) }, +pn.feeder.S || 1);
   // en yüklü fazdaki düşüm (dengesiz yük + nötr akımı); feed.pct dengeli yük değeridir
   const pcts = Pk > 0 && It > 0 ? phaseDrops({ I: sv.map((v) => (3 * It * v) / S), cos: sv.map((v, i) => (v ? vals[i] / v : 1)), R: feed.R, X: feed.X, U0: pn.U / Math.sqrt(3) }) : [0, 0, 0];
   feed.ph = { L1: pcts[0], L2: pcts[1], L3: pcts[2] };
   feed.pctMax = Math.max(feed.pct, ...pcts);
   if (noU) feed.pct = feed.pctMax = NaN;
+  // kesit girilmemiş: 1 mm² varsayımıyla düşüm uydurulmaz (alt sınır 0; Σ%e "denetlenemedi" — cumUnk)
+  else if (!pn.feeder?.busway && posOf(pn.feeder?.S) == null) { feed.pct = feed.pctMax = 0; feed.ph = { L1: 0, L2: 0, L3: 0 }; }
   // ks tek devrenin kendi akımını azaltmaz: ana şalter, herhangi bir fazdaki en büyük tek devre akımından küçük seçilmez
   let big = null, bigCb = null;
   for (const r of rows) {
@@ -368,7 +371,7 @@ export function computeProject(list, src = null) {
     r.cumFeedMax = Math.max(r.cumFeed, ...Object.values(r.cumPh));
     // besleme boyu ya da yükü eksikse Σ%e yalnız alt sınırdır: aşıyorsa kesin uygunsuz, aşmıyorsa denetlenemedi
     const upUnk = par ? memo.get(par.name)?.cumUnk : null;
-    r.cumUnk = upUnk || (r.incomplete.length ? 'load' : !feedDropKnown(pn) ? 'feedL' : null);
+    r.cumUnk = upUnk || (r.incomplete.length ? 'load' : feedDropMiss(pn));
     for (const row of r.rows) {
       const pct = row.pct ?? 0, sum = r.cumFeed + pct;
       const max = Math.max(sum, (r.cumPh[row.phase] ?? r.cumFeedMax) + pct); // faz dengesizliğiyle
@@ -516,6 +519,25 @@ const rowIb = (c) => (c.I == null ? null : Math.max(c.I, c.Imax || 0));
 export const known = (res, v) => (res?.cumUnk ? null : v);
 const f = (v, d = 2) => (given(v) ? (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }) : '—');
 
+const FIT_MIN = 0.5, WRAP_AT = 0.65; // en küçük genişlik çarpanı; bundan çok daralacak hücre yazısı iki satıra bölünür
+/** Yazı eni, güvenli tarafta (Arial / Helvetica harf enleri ÷ 0,716 em büyük harf yüksekliği; harf sınıfına göre üst değer) */
+const chW = (c) => (/[\u1100-\u11ff\u2e80-\ud7af\uf900-\ufaff\uff00-\uff60…—]/.test(c) ? 1.4 : /[WMmw%@]/.test(c) ? 1.32 : /[iıjltfrI.,:;'′|!()[\]\/ -]/.test(c) ? 0.47 : /\p{Lu}/u.test(c) ? 1.09 : 0.79);
+const textW = (s, th) => { let w = 0; for (const c of s) w += chW(c); return w * th; };
+const shorten = (s, th, avail) => {
+  if (textW(s, th) <= avail) return s;
+  const ch = [...s];
+  while (ch.length > 1 && textW(`${ch.join('').trimEnd()}…`, th) > avail) ch.pop();
+  return `${ch.join('').trimEnd()}…`;
+};
+/** Daraltmakla sığmayan hücre yazısı boşluktan iki satıra bölünür (ikinci satır da sığmazsa fit kısaltır) */
+const twoLines = (s, th, avail) => {
+  if (textW(s, th) * WRAP_AT <= avail) return [s];
+  const w = s.trim().split(/\s+/);
+  let k = 1;
+  while (k < w.length && textW(w.slice(0, k + 1).join(' '), th) * WRAP_AT <= avail) k++;
+  return k < w.length ? [w.slice(0, k).join(' '), w.slice(k).join(' ')] : [s];
+};
+
 /**
  * Tek hat şeması + cetvel varlıklarını üretir.
  * @param {number[]} at sol-üst köşe (çizim koordinatı)
@@ -531,8 +553,8 @@ export function panelEntities(doc, pn, at, h, list = null, src = null) {
   const line = (x1, y1, x2, y2, layer = LY, extra = {}) => E.push({ type: 'LINE', layer, colorIndex: 256, startPoint: { x: x1, y: y1, z: 0 }, endPoint: { x: x2, y: y2, z: 0 }, ...extra });
   const text = (s, x, y, th = h, rot = 0, ha = 0, va = 0, layer = LY, color = 256) => E.push({ type: 'TEXT', layer, colorIndex: color, text: String(s), startPoint: { x, y }, endPoint: { x, y }, textHeight: th, rotation: rot, xScale: 1, halign: ha, valign: va });
   const sym = (name, x, y, size, rot = 0) => E.push({ type: 'INSERT', layer: LY, colorIndex: 256, name, insertionPoint: { x, y, z: 0 }, xScale: size, yScale: size, zScale: size, rotation: rot, columnCount: 1, rowCount: 1 });
-  /** son yazıyı ayrılan boya sığdırır (genişlik çarpanı, en az 0,5; ortalama harf eni ≈ 0,6·yükseklik): uzun açıklama komşu sütuna taşmaz */
-  const fit = (avail) => { const e = E[E.length - 1], w = e.text.length * e.textHeight * 0.6; if (w > avail) e.xScale = +Math.max(0.5, avail / w).toFixed(3); };
+  /** son yazıyı ayrılan boya sığdırır: önce genişlik çarpanı (en az FIT_MIN), yetmezse "…" ile kısaltma; komşu sütuna taşmaz (tam metin veride kalır) */
+  const fit = (avail) => { const e = E[E.length - 1]; e.text = shorten(e.text, e.textHeight, avail / FIT_MIN); const w = textW(e.text, e.textHeight); if (w > avail) e.xScale = Math.floor(avail / w * 1000) / 1000; };
 
   const [x0, y0] = at;
   const n = Math.max(1, res.rows.length); // tali pano çıkışları (virtual satırlar) da baraya bağlanır
@@ -584,8 +606,13 @@ export function panelEntities(doc, pn, at, h, list = null, src = null) {
   hline(ty);
   for (const r of rowsData) {
     let cx = tx0;
-    r.forEach((s, k) => { text(String(s ?? ''), cx + h * 0.4, ty - rowH + h * 0.5, h * 0.85, 0, 0, 0, LT); fit((cols[k][1] - 0.6) * h); cx += cols[k][1] * h; });
-    ty -= rowH; hline(ty);
+    const cells = r.map((s, k) => twoLines(String(s ?? ''), h * 0.85, (cols[k][1] - 0.6) * h));
+    const rh = cells.some((c) => c.length > 1) ? rowH + h * 1.3 : rowH; // iki satıra bölünen açıklama
+    cells.forEach((ls, k) => {
+      ls.forEach((s, j) => { text(s, cx + h * 0.4, ty - rh + h * 0.5 + (rh - rowH) * (ls.length > 1 ? 1 - j : 0.5), h * 0.85, 0, 0, 0, LT); fit((cols[k][1] - 0.6) * h); });
+      cx += cols[k][1] * h;
+    });
+    ty -= rh; hline(ty);
   }
   let cx = tx0;
   for (let k = 0; k <= cols.length; k++) { line(cx, top, cx, ty, LT); if (k < cols.length) cx += cols[k][1] * h; }

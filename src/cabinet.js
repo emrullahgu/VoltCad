@@ -8,7 +8,7 @@
 // y yukarı. Standart metni gömülmez; yalnız bağıntılar, madde/tablo numaraları ve kendi sözlerimizle açıklamalar verilir.
 // Dağıtılan jenerik ölçüler "tipik" diye işaretlidir ve hiçbir üreticinin verisi değildir — gerçek ölçüler kullanıcı
 // tarafından katalog içe aktarmayla (src/catalog-import.js) girilir.
-import { thermalAnalysis, fillDefaults as thermalDefaults } from './thermal.js';
+import { advice, thermalAnalysis, fillDefaults as thermalDefaults } from './thermal.js';
 // d3c/cabcheck: 2,5B çakışma, ısıl entegrasyon girdileri ve bulgu kodları (bu iki modül cabinet.js'i içe aktarmaz)
 import { modelFromAnalysis, collisions25d, deviceHeights, extraLossRows, heatDensity } from './cabinet/checks.js';
 import { CABCHECK_CODES } from './rules/cabinet.js';
@@ -829,6 +829,7 @@ export function analyzeCabinet({ pn, res, cab: cab0 = {}, lookup = () => null, e
     else if (!R.IK.ok) findings.push(F('PANO.IK', t('Geçersiz IK kodu "{code}" (IK00…IK10)', { code: R.IK.code }), { severity: 'error' }));
   }
   if (thermal?.ok && thermal.r?.okDev === false) findings.push(F('PANO.ISI', t('IEC TR 60890: cihaz seviyesinde iç hava {tdev} °C > {tlim} °C (P = {p} W, Ae = {ae} m²)', { tdev: fmtN(thermal.r.Tdev, 1), tlim: fmtN(thermal.r.Tlim, 1), p: fmtN(thermal.r.P, 0), ae: fmtN(thermal.r.Ae, 2) })));
+  else if (thermal?.ok && thermal.r?.okDev == null && pack.placed.length) findings.push(F('PANO.ISI', advice(thermal.r)[0], { severity: 'unchecked' }));
   else if (thermal && !thermal.ok && pn && res) findings.push(F('PANO.ISI', t('Isıl hesap yapılamadı: {err}', { err: (thermal.errors || []).join('; ') }), { severity: 'unchecked' }));
   const hot = (thermal?.devices || []).filter((d) => d.ok === false);
   if (hot.length) findings.push(F('PANO.ISI.CIHAZ', tn('{n} cihazın üst kenarı yüksekliğinde iç hava sınırı aşıyor: {list} > {tlim} °C', hot.length, { list: hot.slice(0, 6).map((d) => `${d.tag} ${fmtN(d.T, 1)} °C (${fmtN(d.zTop, 0)} mm)`).join(', ') + (hot.length > 6 ? '…' : ''), tlim: fmtN(hot[0].Tlim, 1) }), { extra: { keys: hot.map((d) => d.key) } }));

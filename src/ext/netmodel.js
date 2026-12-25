@@ -249,7 +249,7 @@ export async function netDialog(view = 'modes') {
       });
       return h('div', { style: 'max-height:62vh;overflow:auto' },
         h('div', { class: 'section-title' }, t('Bulgular — {findings}', { findings: [tn('{n} hata', A.counts.error), tn('{n} uyarı', A.counts.warn), tn('{n} denetlenemedi', A.counts.unchecked), tn('{n} bilgi', A.counts.info)].join(', ') })),
-        A.issues.length ? h('table', { class: 'count-table' }, h('tbody', {}, ...rows)) : h('p', { class: 'muted' }, t('Bulgu yok.')),
+        A.issues.length ? h('table', { class: 'count-table' }, h('tbody', {}, ...rows)) : h('p', { class: 'muted' }, pathRows.length ? t('Bulgu yok.') : t('Ağ modeli boş: denetim yapılmadı.')),
         h('div', { class: 'section-title' }, t('Besleme yolları ve bara sistem tipi — {name}', { name: T0.mode.name })),
         h('table', { class: 'count-table' }, h('thead', {}, h('tr', {}, th(t('Bara')), th(t('Sistem')), th(t('Besleme yolu (şalter → düğüm)')))), h('tbody', {}, ...pathRows)),
         h('p', { class: 'note' }, t('Kurallar: çok kaynaklı TN-S / TN-C-S sistemde tek merkezi topraklama noktası (IEC 60364-4-44 444.4.6; Ed.3.0: 444.4.7), kaynak giriş ve kuplaj şalterleri 4 kutup (444.4.7; Ed.3.0: 444.4.8), PEN ayrıldıktan sonra yeniden birleştirilemez (IEC 60364-5-54 543.4). Denetlenemedi: kutup sayısı ya da yıldız noktası bilgisi girilmemiş.')));

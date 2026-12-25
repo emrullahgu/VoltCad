@@ -167,16 +167,16 @@ export function settingsRows(M, { resolver = null, circuits = true } = {}) {
 /** Kısa devre listesi (düz) satırları — scAnalyze sonucundan */
 export function scRows(R) {
   const mn = (id) => (id == null ? '' : R.modes?.find((m) => m.id === id)?.name || id);
-  const kAi = (inf, v) => (inf && v == null ? '∞' : kA(v));
+  const noSrc = (inf, v) => (inf && v == null ? tOut('kaynak verisi yok') : kA(v));
   const rows = [];
   for (const b of R?.buses || []) {
     if (!b.energizedIn?.length) { rows.push({ node: b.name, kind: tOut('bara'), bus: b.name, note: tOut('hiçbir modda enerjili değil') }); continue; }
-    rows.push({ node: b.name, kind: tOut('bara'), bus: b.name, Ik3max: kAi(b.infinite, b.Ik3max), ipmax: kAi(b.infinite, b.ipmax), Ik2max: kAi(b.infinite, b.Ik2max), Ik1max: kA(b.Ik1max), Ik3min: kA(b.Ik3min), Ik1min: kA(b.Ik1min), modeMax: mn(b.Ik3maxMode), modeMin: mn(b.Ik1minMode ?? b.Ik3minMode), note: b.infinite ? tOut('sonsuz şebeke (S"kQ yok): en büyük akımlar ∞') : b.atMin?.ik1Reason || '' });
+    rows.push({ node: b.name, kind: tOut('bara'), bus: b.name, Ik3max: noSrc(b.infinite, b.Ik3max), ipmax: kA(b.ipmax), Ik2max: kA(b.Ik2max), Ik1max: kA(b.Ik1max), Ik3min: kA(b.Ik3min), Ik1min: kA(b.Ik1min), modeMax: mn(b.Ik3maxMode), modeMin: mn(b.Ik1minMode ?? b.Ik3minMode), note: b.infinite ? `${tOut('kaynak verisi yok')} — ${tOut('kontrol edilemedi')}` : b.atMin?.ik1Reason || '' });
   }
   for (const c of R?.circuits || []) {
     const name = `${c.name}${c.desc ? ' ' + c.desc : ''}`;
     if (!c.energizedIn?.length) { rows.push({ node: name, kind: tOut('devre ucu'), bus: c.pano, note: tOut('enerjisiz') }); continue; }
-    rows.push({ node: name, kind: tOut('devre ucu'), bus: c.pano, Ik3max: kAi(c.infinite, c.Ik3max), ipmax: kAi(c.infinite, c.ipmax), Ik2max: kAi(c.infinite, c.Ik2max), Ik1max: kA(c.Ik1max), Ik3min: kA(c.Ik3min), Ik1min: kA(c.Ik1min), modeMax: mn(c.Ik3maxMode), modeMin: mn(c.Ik1minMode ?? c.Ik3minMode), note: c.phases !== 3 ? tOut('tek fazlı devre') : '' });
+    rows.push({ node: name, kind: tOut('devre ucu'), bus: c.pano, Ik3max: noSrc(c.infinite, c.Ik3max), ipmax: kA(c.ipmax), Ik2max: kA(c.Ik2max), Ik1max: kA(c.Ik1max), Ik3min: kA(c.Ik3min), Ik1min: kA(c.Ik1min), modeMax: mn(c.Ik3maxMode), modeMin: mn(c.Ik1minMode ?? c.Ik3minMode), note: c.phases !== 3 ? tOut('tek fazlı devre') : '' });
   }
   return rows;
 }

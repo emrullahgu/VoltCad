@@ -58,6 +58,8 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
   D.newPage();
   D.heading(tOut('1. Genel kabuller ve bağıntılar'));
   const p0 = list[0] || {};
+  /** %e sınırı; boş bırakılmışsa kullanılan varsayılan "(kabul)" ile */
+  const vdLim = (p, k) => f(numOr(p[k], VD_DEFAULTS[k]), 1) + (given(p[k]) ? '' : ` (${tOut('kabul')})`);
   D.kv([
     [tOut('Şebeke'), tOut('{sys} sistemi, {U} V (3F) / {U1} V (1F), 50 Hz', { sys: [...new Set(list.map((p) => { const r = res.get(p.name); return `${r.sys}${r.sysAssumed ? ` (${tOut('kabul')})` : ''}`; }))].join(', '), U: f(p0.U, 0), U1: f(p0.U1, 0) })],
     [tOut('İletkenlik k'), `Cu ${K.Cu}, Al ${K.Al} m/(Ω·mm²)`],
@@ -67,7 +69,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       const tot = +p.limitTotal > 0 ? tOut('; kaynaktan Σ %{lim}', { lim: f(p.limitTotal, 1) })
         : sup ? tOut('; kaynaktan Σ: {supply} (aydınlatma/priz %{light}, motor/diğer %{motor})', { supply: lowOut(tOut(SUPPLY_SRC[res.get(p.name).supply])), light: f(sup.aydinlatma, 1), motor: f(sup.motor, 1) })
           : tOut('; kaynaktan Σ: denetlenmedi (besleme şekli seçilmedi)');
-      return tOut('{panel}: aydınlatma %{light}, priz %{socket}, motor %{motor}, diğer %{other}', { panel: p.name, light: f(numOr(p.limitLight, VD_DEFAULTS.limitLight), 1), socket: f(numOr(p.limitSocket, VD_DEFAULTS.limitSocket), 1), motor: f(numOr(p.limitMotor, VD_DEFAULTS.limitMotor), 1), other: f(numOr(p.limit, VD_DEFAULTS.limit), 1) }) + tot;
+      return tOut('{panel}: aydınlatma %{light}, priz %{socket}, motor %{motor}, diğer %{other}', { panel: p.name, light: vdLim(p, 'limitLight'), socket: vdLim(p, 'limitSocket'), motor: vdLim(p, 'limitMotor'), other: vdLim(p, 'limit') }) + tot;
     }).join('; ')],
     [tOut('Akım taşıma kapasitesi'), tOut('IEC 60364-5-52 Tablo B.52.2–B.52.5 (A1, B1, B2, C, D1, D2) ve B.52.10 / B.52.12 (E, F); PVC 70 °C, XLPE 90 °C, bakır iletken; hava 30 °C, toprak 20 °C ve 2,5 K·m/W referans; sıcaklık düzeltmesi B.52.14 (hava) / B.52.15 (toprak), gruplama B.52.17; gömülü gruplama (B.52.18/19) ve toprak ısıl direnci (B.52.16) katsayıları elle. Al iletken ve 60 °C kauçuk (H05RN/H07RN) kablolarda Iz elle girilir ("elle" olarak belirtilmiştir).')],
     [tOut('Motor devreleri'), tOut('P mil gücüdür: Pel = P/η (η girilmemişse 0,85 kabul). Kalkış: Ist = kst·Ib (kst girilmemişse 7); MCB ani açmama sınırı (B 3·In, C 5·In, D 10·In) ≥ 1,2·Ist aranır. Aşırı yük koruması termik röle / motor koruma şalteri ile sağlanmalıdır.')],
@@ -131,7 +133,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
       + (r.mainSel ? '; ' + tOut('{up} ile {sel}', { up: toOut(r.mainSelUp), sel: levelText(r.mainSel) }) : '');
     const zeText = r.Ze != null
       ? `${f(r.Ze, 3)} Ω` + (r.zeDerived ? ` (${r.zeFrom === 'IEC 60909' ? tOut('IEC 60909 faz-PE döngüsünden türetildi') : tOut('üst panodan türetildi')})` : '') + (r.Ik1min ? `, I"k1min = ${f(r.Ik1min / 1000, 3)} kA` : '')
-      : tOut('girilmedi — otomatik kesme kontrolü yapılmadı');
+      : r.sys === 'TT' && !r.rows.some((c) => c.loopMiss === 'Ze') ? tOut('girilmedi') : tOut('girilmedi — otomatik kesme kontrolü yapılmadı');
     const ikText = r.Ik3 > 0 ? f(r.Ik3, 2) + ' kA' + (r.ik3Auto ? ' (IEC 60909)' : '') : tOut('girilmedi');
     const icn = icnStatus(p, r).ok;
     const icnOk = ' — ' + (icn ? tOut('uygun') : icn === false ? tOut('UYGUN DEĞİL') : tOut('KONTROL EDİLEMEDİ'));
@@ -222,7 +224,8 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
   if (empty.length) D.para(tOut('Devre girilmediği için denetlenmeyen panolar: {list}.', { list: empty.join(', ') }), 9.5, { bold: true, color: UNK });
   const noLen = order.flatMap(({ p }) => (res.get(p.name)?.rows || []).filter((c) => +c.P > 0 && !(+c.L > 0)).map((c) => `${p.name}/${c.no}`));
   if (noLen.length) D.para(tOut('Hat boyu girilmediği için gerilim düşümü ve otomatik kesme denetimi yapılmayan devreler: {list}.', { list: noLen.join(', ') }), 8.5, { color: '0.45 0.35 0.1' });
-  const noZe = list.filter((p) => res.get(p.name)?.Ze == null).map((p) => p.name);
+  // TT'de kesme RA ile denetlenir: Ze yalnız KAK'sız devre varsa eksiktir
+  const noZe = list.filter((p) => { const r = res.get(p.name); return r?.Ze == null && (r?.sys !== 'TT' || r.rows.some((c) => c.loopMiss === 'Ze')); }).map((p) => p.name);
   if (noZe.length) D.para(tOut('Ze girilmediği için otomatik kesme kontrolü yapılmayan panolar: {list}.', { list: noZe.join(', ') }), 8.5, { color: '0.45 0.35 0.1' });
   D.para(tOut('Seçicilik değerlendirmesi IEC 60898-1 / 60947-2 standart açma noktalarıyla yapılmıştır (akım seçiciliği: Is = üst cihazın en düşük ani açma akımı). Kısmi seçicilik durumunda Is üzerindeki akımlar için üretici seçicilik tabloları esas alınmalıdır.'), 8.5, { color: '0.3 0.3 0.35' });
   return D.build();

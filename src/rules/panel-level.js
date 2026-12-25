@@ -5,9 +5,25 @@ import { cableConflicts } from '../cabletext.js';
 import { wrongCount } from './panel-rows.js';
 import { given, posOf, wrong } from '../verdict.js';
 import { buswayXKnown } from '../net/busway.js';
+import { izMissText } from '../ampacity.js';
 
 /** Beslemenin gerilim düşümü hesaplanabilir mi (boy 0: pano kaynağın yanında — geçerli; boş ya da eksi değil) */
 export const feedDropKnown = (pn) => (pn.feeder?.busway ? buswayXKnown(pn.feeder.busway) : given(pn.feeder?.L) && +pn.feeder.L >= 0 && posOf(pn.feeder?.S) != null && !wrong(pn.x));
+
+/** Beslemenin düşümünü bilinmez kılan girdi: 'feedL' | 'feedS' | 'feedLS' | 'feedX' | 'feedBW' ya da null */
+export function feedDropMiss(pn) {
+  if (feedDropKnown(pn)) return null;
+  const f = pn.feeder || {};
+  if (f.busway) return 'feedBW';
+  const L = !(given(f.L) && +f.L >= 0), S = posOf(f.S) == null;
+  return L && S ? 'feedLS' : L ? 'feedL' : S ? 'feedS' : 'feedX';
+}
+export const feedMissText = (miss, t) => ({
+  feedBW: () => t('Kaynaktan Σ%e denetlenemedi: besleme bara kanalının X′ değeri girilmedi'),
+  feedS: () => t('Kaynaktan Σ%e denetlenemedi: besleme hattının kesiti girilmedi'),
+  feedLS: () => t('Kaynaktan Σ%e denetlenemedi: besleme hattının boyu ve kesiti girilmedi'),
+  feedX: () => t('Kaynaktan Σ%e denetlenemedi: reaktans x′ geçersiz'),
+}[miss] || (() => t('Kaynaktan Σ%e denetlenemedi: besleme hattının boyu girilmedi')))();
 
 export const PANEL_LEVEL = {
   'PNL.PDATA': { severity: 'unchecked', clause: 'IEC 60364-4-43 433.1' },
@@ -106,11 +122,15 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   if (!root) return out;
   if (rows.length) {
     if (!(+pn.limitTotal > 0) && !['sayac', 'trafo'].includes(res.supply ?? pn.supply)) add('PNL.SUMUNK', t('Kaynaktan Σ%e sınırı denetlenmedi: besleme şekli seçilmedi'));
-    else if (!feedDropKnown(pn)) add('PNL.SUMUNK', f.busway ? t('Kaynaktan Σ%e denetlenemedi: besleme bara kanalının X′ değeri girilmedi') : t('Kaynaktan Σ%e denetlenemedi: besleme hattının boyu girilmedi'));
+    else if (!feedDropKnown(pn)) add('PNL.SUMUNK', feedMissText(feedDropMiss(pn), t));
   }
   if (!f.busway && cableConflicts(f).length) out.push({ code: 'PNL.FEEDCABLE', text: t('Kablo adı "{ad}" hesapla uyuşmuyor: {fark}', { ad: f.cable, fark: conflictText(f) }) });
   if (res.main && res.feedAmp?.needIz) out.push({ code: 'PNL.FEEDUNK', text: t('Besleme kablosu {cable}: Iz′ bilinmiyor, akım taşıma denetlenmedi', { cable: f.cable || '—' }) });
-  if (res.main && !res.feedAmp?.needIz && (res.feedAmp?.kgMissing || res.feedAmp?.kgOut || res.feedAmp?.izMiss?.length) && res.feedAmp.okIz !== false) out.push({ code: 'PNL.FEEDUNK', text: t('Besleme kablosu {cable}: gruplama katsayısı bilinmiyor, akım taşıma denetlenemedi', { cable: f.cable || '—' }) });
+  const amp = res.feedAmp || {}, kgUnk = amp.kgMissing || amp.kgOut;
+  if (res.main && !amp.needIz && (kgUnk || amp.izMiss?.length) && amp.okIz !== false) {
+    out.push({ code: 'PNL.FEEDUNK', text: !amp.izMiss?.length ? t('Besleme kablosu {cable}: gruplama katsayısı bilinmiyor, akım taşıma denetlenemedi', { cable: f.cable || '—' })
+      : t('Besleme kablosu {cable}: Iz′ düzeltme girdisi eksik ya da geçersiz ({list}), akım taşıma denetlenemedi', { cable: f.cable || '—', list: izMissText(kgUnk ? [...amp.izMiss, 'kg'] : amp.izMiss, t) }) });
+  }
   const lim = given(pn.limit) ? +pn.limit : 3; // boş: rowLimits ile aynı varsayılan (panel.js VD_DEFAULTS.limit)
   if (lim > 0 && res.feed?.pct > lim + 1e-9) out.push({ code: 'PNL.FEEDVD', text: t('Besleme gerilim düşümü %{pct} > sınır %{lim}', { pct: nf(res.feed.pct, 2), lim: nf(lim, 1) }) });
   return out;
