@@ -120,6 +120,8 @@ export function middle(doc, ids) {
 }
 export function array3Command(doc, ids, Ms) {
   if (!Ms.length) return { ok: false, ids: [], msg: t('3DARRAY: tek elemanlı dizi — değişiklik yok') };
+  const o = middle(doc, ids), tol = 1e-9 * Math.max(1, ...o.map(Math.abs)); // birim matris: kopya kaynağın tam üstüne gelir
+  if (Ms.some((M) => M.every((v, i) => Math.abs(v - (i % 5 ? 0 : 1)) <= tol))) return { ok: false, ids: [], msg: t('3DARRAY: nesnelerin ortası eksende ve nesneler döndürülmüyor: kopyalar üst üste binerdi') };
   if (Ms.length * ids.length > MAX_COPIES) return { ok: false, ids: [], msg: t('3DARRAY: {n} kopya sınırı aşılıyor', { n: MAX_COPIES }) };
   const r = transformMany3Command(doc, '3DARRAY', ids, Ms);
   return { ...r, msg: (r.ok ? tn('{title}: {n} nesne kopyalandı', r.n, { title: '3DARRAY' }) : t('{title}: değişiklik yok', { title: '3DARRAY' })) + r.note };

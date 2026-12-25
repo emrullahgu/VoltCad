@@ -96,7 +96,11 @@ export function arrayRectTool(ed) {
     else if (id === 'base') q.ask(t('Baz noktasını belirtin'), { onPoint: (p) => { st.base = p; options(); }, onEnter: options });
     else if (id === 'count') q.count(t('Sütun sayısını girin'), st.cols, (c) => q.count(t('Satır sayısını girin'), st.rows, (r) => { st.cols = c; st.rows = r; options(); }));
     else if (id === 'spacing') q.ask(colText, { ...distOpts(ed, tl, { title, default: st.colSp, onValue: (c) => { if (!c && st.cols > 1) { msg(ed, t('Aralık sıfır olamaz'), true); return true; } q.spacing(rowText, st.rowSp, st.rows, null, (r) => { if (c) st.colSp = c; if (r) st.rowSp = r; options(); }); return true; } }), keywords: [KW.unitCell],
-      onKeyword: () => q.ask(t('Birim hücrenin ilk köşesini belirtin'), { onPoint: (a) => { tl.from = a; q.ask(t('Karşı köşeyi belirtin'), { onPoint: (b) => { tl.from = null; const u = ed.toU(a), v = ed.toU(b); if (v[0] !== u[0]) st.colSp = v[0] - u[0]; if (v[1] !== u[1]) st.rowSp = v[1] - u[1]; options(); } }); } }) });
+      onKeyword: () => q.ask(t('Birim hücrenin ilk köşesini belirtin'), { onPoint: (a) => { tl.from = a; q.ask(t('Karşı köşeyi belirtin'), { onPoint: (b) => {
+        const u = ed.toU(a), v = ed.toU(b), [c, r] = [0, 1].map((k) => (Math.abs(v[k] - u[k]) <= 1e-12 * Math.max(Math.abs(u[k]), Math.abs(v[k])) ? 0 : v[k] - u[k]));
+        if ((!c && st.cols > 1) || (!r && st.rows > 1)) { msg(ed, t('Aralık sıfır olamaz'), true); return; } // eski aralık sessizce kalmasın
+        tl.from = null; if (c) st.colSp = c; if (r) st.rowSp = r; options();
+      } }); } }) });
     else if (id === 'columns') q.count(t('Sütun sayısını girin'), st.cols, (n) => q.spacing(colText, st.colSp, n, t('İlk ve son sütun arasındaki toplam mesafeyi belirtin'), (d) => { st.cols = n; st.colSp = d; options(); }));
     else q.rows();
   }
