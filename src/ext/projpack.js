@@ -13,6 +13,8 @@ import { layoutPage } from '../plot/layoutpage.js';
 import { toOut, dateOut, todayIso } from '../i18nout.js';
 import { bindDrawingFont } from '../plot/bookfont.js';
 import { electricalReport } from '../elreport.js';
+import { scheduleDrift } from '../autocircuit.js';
+import { unitToMeter } from '../calc.js';
 import { projectBoq, boqCsv } from '../boq.js';
 import { costCsv, COST_NOTES } from '../boqcost.js';
 import { costDocument, costXlsx } from '../costreport.js';
@@ -68,7 +70,7 @@ registerPackPart({
   build: async (ctx) => {
     const P = ctx.project;
     const meta = { ...(P.meta || {}), project: ctx.meta.project, location: ctx.meta.location, owner: ctx.meta.owner, author: ctx.meta.author, date: ctx.meta.date };
-    return [{ name: `${ctx.base}_hesap_raporu.pdf`, data: await electricalReport(P.list, meta, P.source), mime: 'application/pdf', title: tOut('Elektrik hesap raporu') }];
+    return [{ name: `${ctx.base}_hesap_raporu.pdf`, data: await electricalReport(P.list, meta, P.source, { drift: ctx.doc ? scheduleDrift(ctx.doc, P.list, { unitM: unitToMeter(ctx.doc.units) }) : [] }), mime: 'application/pdf', title: tOut('Elektrik hesap raporu') }];
   },
 });
 registerPackPart({

@@ -307,6 +307,8 @@ function markPowerGap(row, W, iz) {
   row._gucIz = iz;
   return ok;
 }
+/** Devredeki eksiğin izi (row._gucIz); c: collectCircuits kaydı (yoksa yük yalnız blok içindedir), inBlk: blok içindeki adet */
+export const powerGapTrace = (key, c, inBlk) => JSON.stringify(c ? [key, c.badPower, inBlk, c.W, [...c.keys].sort(), [...c.types.values()].reduce((s, n) => s + n, 0)] : [key, 0, inBlk]);
 const clearPowerGap = (row) => { delete row._gucEksik; delete row._gucIz; };
 
 /**
@@ -337,7 +339,7 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
     const summary = [...c.types].map(([k, n]) => `${n} ${lowerFirst(k)}`).join(', ');
     const P = +(c.W / 1000).toFixed(3);
     const key = circuitKey(pn.name, c.devre), inBlk = nested.get(key)?.n || 0, gap = c.badPower || inBlk;
-    const known = gap ? markPowerGap(row, P, JSON.stringify([key, c.badPower, inBlk, c.W, [...c.keys].sort(), [...c.types.values()].reduce((s, n) => s + n, 0)])) : false;
+    const known = gap ? markPowerGap(row, P, powerGapTrace(key, c, inBlk)) : false;
     if (!gap) clearPowerGap(row);
     const Pn = gap ? Math.max(+row.P || 0, P) : P; // eksikte bilinen toplam alt sınırdır
     if (+row.P !== Pn) { changes.push(`${row.no}: P ${num(row.P)} → ${num(Pn)} kW`); row.P = Pn; }
@@ -355,7 +357,7 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
   for (const [k, q] of nested) {
     if (q.pano !== pn.name || circuits.has(k)) continue;
     const row = pn.circuits.find((x) => String(x.no) === String(q.devre));
-    if (!row || !markPowerGap(row, 0, JSON.stringify([k, 0, q.n]))) changes.push(nestedText(q.devre, q.n));
+    if (!row || !markPowerGap(row, 0, powerGapTrace(k, null, q.n))) changes.push(nestedText(q.devre, q.n));
   }
   // eksiğin nedeni olan semboller silinmiş ya da başka devreye taşınmış
   for (const r of pn.circuits) { const k = circuitKey(pn.name, r.no); if (!circuits.has(k) && !nested.has(k)) clearPowerGap(r); }

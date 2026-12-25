@@ -327,9 +327,9 @@ async function auditDialog() {
   return sized(H, 'min(900px, 97vw)', (f, resolve, close) => {
     const pick = (ids, what) => h('button', { class: 'btn small', type: 'button', disabled: !ids.length, title: ids.length ? t('İlgili nesneleri seç ve göster') : t('Çizimde ilgili nesne yok'), onclick: () => { resolve(null); close(); selectIds(H, ids, what); } }, ids.length ? t('Seç ({idsCount})', { idsCount: ids.length }) : t('çizimde yok'));
     const row = (text, ids, what, extra = null) => h('tr', {}, h('td', { style: 'white-space:normal;color:var(--fg);font-family:inherit' }, text, extra), h('td', { style: 'width:1%;white-space:nowrap' }, pick(ids, what)));
-    const section = (title, n, rows, okText, scope, unk = 0) => [
+    const section = (title, n, rows, okText, scope, unk = 0, unkText = t('Uygunsuzluk bulunmadı; bir bölümü kontrol edilemedi (aşağıda)')) => [
       h('div', { class: 'section-title', style: 'display:flex;gap:8px' }, h('span', {}, title), h('span', { style: `color:${n ? 'var(--danger)' : unk ? 'var(--unchecked)' : scope ? 'var(--ok)' : 'var(--muted)'}` }, n ? `${n}` : unk ? '?' : scope ? '✓' : '—')),
-      n ? h('table', { class: 'count-table' }, h('tbody', {}, ...rows)) : h('div', { class: 'muted', style: 'font-size:12px' }, unk ? t('Uygunsuzluk bulunmadı; bir bölümü kontrol edilemedi (aşağıda)') : scope ? okText : t('Denetlenecek öğe yok')),
+      n ? h('table', { class: 'count-table' }, h('tbody', {}, ...rows)) : h('div', { class: 'muted', style: 'font-size:12px' }, unk ? unkText : scope ? okText : t('Denetlenecek öğe yok')),
     ];
     const circ = (b, color) => row(`${b.virtual ? t('{pano} → {v} besleme', { pano: b.pano, v: b.no.slice(1) }) : b.no ? `${b.pano}/${b.no}` : b.pano}${b.desc ? ` ${b.desc}` : ''}: `, b.ids, b.virtual ? t('{v} panosu', { v: b.no.slice(1) }) : t('{pano}/{no} nesneleri', { pano: b.pano, no: b.no }),
       h('span', { style: `color:${color}` }, b.issues.length ? b.issues.map((i) => i.text).join('; ') : t('kontrol edilemedi')));
@@ -352,7 +352,8 @@ async function auditDialog() {
       ...section(t('Cetvele aktarılmamış / cetveli güncel olmayan devreler'), A.unsynced.length,
         [...A.unsynced.map((u) => row(`${u.key} — ${u.missing ? t('cetvelde satırı yok (çizimde P = {v} kW)', { v: H.fmt(u.diffs[0].drawing, 3) }) : t('cetvel güncel değil: {v}', { v: u.diffs.map((d) => (d.field === 'P' ? t('P cetvelde {panel} kW, çizimde {drawing} kW', { panel: H.fmt(d.panel, 3), drawing: H.fmt(d.drawing, 3) }) : t('L cetvelde {panel} m, çizimde {drawing} m', { panel: H.fmt(d.panel, 1), drawing: H.fmt(d.drawing, 1) }))).join('; ') })}`, u.ids, t('{key} nesneleri', { key: u.key }))),
           ...(A.unsynced.length ? [h('tr', {}, h('td', { colspan: '2', style: 'font-family:inherit' }, h('button', { class: 'btn small', type: 'button', title: t('İlgili panolarda pano cetvelindeki "Çizimden güncelle" ile aynı aktarım (P = ΣGUC, L = güzergâh); geri alınabilir'), onclick: () => { resolve(null); close(); syncFromDrawing(H, [...new Set(A.unsynced.map((u) => u.pano))]); setTimeout(() => guard(auditDialog, 'TESISATDENETIM'), 0); } }, t('Cetvelleri çizimden güncelle'))))] : [])],
-        t('Çizimdeki tüm devreler cetvelde ve cetvel P / L değerleri çizimle aynı.'), A.scope.circuits),
+        t('Çizimdeki tüm devreler cetvelde ve cetvel P / L değerleri çizimle aynı.'), A.scope.circuits, A.powerGaps.length,
+        t('Gücü tam okunamayan devrelerin P değeri çizimle karşılaştırılamadı: {list}', { list: [...A.powerGaps.slice(0, 10).map((g) => g.key), ...(A.powerGaps.length > 10 ? [t('ve {n} devre daha', { n: A.powerGaps.length - 10 })] : [])].join(', ') })),
       ...section(t('Cetvelde sembolü kalmamış devreler'), A.staleRows.length,
         A.staleRows.map((s) => row(t('{pano}/{no} {desc} — çizimden aktarılmış (P = {P} kW) ancak çizimde sembolü yok', { pano: s.pano, no: s.no, desc: s.desc, P: H.fmt(s.P, 3) }), [], '')),
         t('Çizimden aktarılmış tüm cetvel satırlarının sembolü var.'), A.scope.synced),
@@ -362,7 +363,8 @@ async function auditDialog() {
       ...section(t('Cetvelde uygunsuz devreler'), A.badRows.length + (A.error ? 1 : 0),
         [...(A.error ? [h('tr', {}, h('td', { colspan: '2', style: 'color:var(--danger);font-family:inherit' }, t('Proje hesaplanamadı: {error}', { error: A.error })))] : []),
           ...A.badRows.map((b) => circ(b, 'var(--danger)'))],
-        t('Tüm cetvel satırlarında Ib ≤ In ≤ Iz′, %e sınırı ve (Ze girilmişse) otomatik kesme koşulu sağlanıyor.'), A.scope.rows, A.uncheckedRows.length),
+        t('Tüm cetvel satırlarında Ib ≤ In ≤ Iz′, %e sınırı ve (Ze girilmişse) otomatik kesme koşulu sağlanıyor.'), A.scope.rows, A.uncheckedRows.length || A.drift.length,
+        A.drift.length ? t('Uygunsuzluk bulunmadı; ancak cetvel çizimle uyumlu değil, sonuç çizimdeki tesisat için geçerli değil') : undefined),
       ...(A.uncheckedRows.length ? [h('div', { class: 'section-title', style: 'display:flex;gap:8px', 'data-audit': 'unchecked' }, h('span', {}, t('Kontrol edilemeyen devreler (eksik veri)')), h('span', { style: 'color:var(--unchecked)' }, `${A.uncheckedRows.length}`)),
         h('table', { class: 'count-table' }, h('tbody', {}, ...A.uncheckedRows.map((b) => circ(b, 'var(--unchecked)'))))] : []),
     ];

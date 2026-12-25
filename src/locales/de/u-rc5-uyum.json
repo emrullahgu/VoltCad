@@ -1,0 +1,12 @@
+{
+  "çizimde sembolü yok; gerekmiyorsa cetvelden silin": "kein Symbol in der Zeichnung; Zeile löschen, falls nicht benötigt",
+  "ve {n} devre daha": "und {n} weitere Stromkreise",
+  "ve {n} pano daha": "und {n} weitere Verteiler",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. PANO penceresinde bu panoları açıp \"{button}\" düğmesine basın:": "Der Verteilerplan stimmt nicht mit der Zeichnung überein, das Gesamtergebnis konnte nicht geprüft werden. Öffnen Sie diese Verteiler im Fenster PANO und klicken Sie auf \"{button}\":",
+  "cetvel çizimle uyumlu değil ({list}); PANO penceresinde \"{button}\" düğmesine basın": "Verteilerplan stimmt nicht mit der Zeichnung überein ({list}); im Fenster PANO auf \"{button}\" klicken",
+  "Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}": "Der Verteilerplan stimmt nicht mit der Zeichnung überein, die Berechnungen konnten nicht geprüft werden — {list}",
+  "PANO penceresinde bu panoyu açıp \"{button}\" düğmesine basın": "Öffnen Sie diesen Verteiler im Fenster PANO und klicken Sie auf \"{button}\"",
+  "Gücü tam okunamayan devrelerin P değeri çizimle karşılaştırılamadı: {list}": "Der P-Wert von Stromkreisen mit nicht vollständig lesbarer Leistung konnte nicht mit der Zeichnung verglichen werden: {list}",
+  "Uygunsuzluk bulunmadı; ancak cetvel çizimle uyumlu değil, sonuç çizimdeki tesisat için geçerli değil": "Keine Abweichung gefunden; der Verteilerplan stimmt jedoch nicht mit der Zeichnung überein, das Ergebnis gilt nicht für die gezeichnete Installation",
+  "Kesit değiştirilmedi — cetvel çizimle uyumlu değil, önce \"{button}\" düğmesine basın": "Querschnitte nicht geändert — der Verteilerplan stimmt nicht mit der Zeichnung überein, klicken Sie zuerst auf \"{button}\""
+}

@@ -1,0 +1,12 @@
+{
+  "çizimde sembolü yok; gerekmiyorsa cetvelden silin": "brak symbolu na rysunku; usuń wiersz, jeśli jest zbędny",
+  "ve {n} devre daha": "i jeszcze {n} obwodów",
+  "ve {n} pano daha": "i jeszcze {n} rozdzielnic",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. PANO penceresinde bu panoları açıp \"{button}\" düğmesine basın:": "Zestawienie nie zgadza się z rysunkiem, nie można było sprawdzić wyniku ogólnego. Otwórz te rozdzielnice w oknie PANO i naciśnij \"{button}\":",
+  "cetvel çizimle uyumlu değil ({list}); PANO penceresinde \"{button}\" düğmesine basın": "zestawienie nie zgadza się z rysunkiem ({list}); naciśnij \"{button}\" w oknie PANO",
+  "Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}": "Zestawienie nie zgadza się z rysunkiem, nie można było sprawdzić obliczeń — {list}",
+  "PANO penceresinde bu panoyu açıp \"{button}\" düğmesine basın": "Otwórz tę rozdzielnicę w oknie PANO i naciśnij \"{button}\"",
+  "Gücü tam okunamayan devrelerin P değeri çizimle karşılaştırılamadı: {list}": "Nie można było porównać z rysunkiem wartości P obwodów, których mocy nie można w pełni odczytać: {list}",
+  "Uygunsuzluk bulunmadı; ancak cetvel çizimle uyumlu değil, sonuç çizimdeki tesisat için geçerli değil": "Nie znaleziono niezgodności; zestawienie nie zgadza się jednak z rysunkiem, wynik nie jest ważny dla narysowanej instalacji",
+  "Kesit değiştirilmedi — cetvel çizimle uyumlu değil, önce \"{button}\" düğmesine basın": "Przekrojów nie zmieniono — zestawienie nie zgadza się z rysunkiem, najpierw naciśnij \"{button}\""
+}

@@ -1,0 +1,12 @@
+{
+  "çizimde sembolü yok; gerekmiyorsa cetvelden silin": "図面にシンボルがありません。不要な場合は行を削除してください",
+  "ve {n} devre daha": "他 {n} 回路",
+  "ve {n} pano daha": "他 {n} 分電盤",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. PANO penceresinde bu panoları açıp \"{button}\" düğmesine basın:": "リストが図面と一致しないため、総合結果を確認できませんでした。PANO ウィンドウで次の分電盤を開き、「{button}」を押してください:",
+  "cetvel çizimle uyumlu değil ({list}); PANO penceresinde \"{button}\" düğmesine basın": "リストが図面と一致しません（{list}）。PANO ウィンドウで「{button}」を押してください",
+  "Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}": "リストが図面と一致しないため、計算を確認できませんでした — {list}",
+  "PANO penceresinde bu panoyu açıp \"{button}\" düğmesine basın": "PANO ウィンドウでこの分電盤を開き、「{button}」を押してください",
+  "Gücü tam okunamayan devrelerin P değeri çizimle karşılaştırılamadı: {list}": "電力を完全に読み取れない回路の P 値は図面と比較できませんでした: {list}",
+  "Uygunsuzluk bulunmadı; ancak cetvel çizimle uyumlu değil, sonuç çizimdeki tesisat için geçerli değil": "不適合は見つかりませんでしたが、リストが図面と一致しないため、結果は図面の設備には有効ではありません",
+  "Kesit değiştirilmedi — cetvel çizimle uyumlu değil, önce \"{button}\" düğmesine basın": "断面積は変更されていません — リストが図面と一致しません。先に「{button}」を押してください"
+}

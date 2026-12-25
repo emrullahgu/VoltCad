@@ -1,0 +1,12 @@
+{
+  "çizimde sembolü yok; gerekmiyorsa cetvelden silin": "sem símbolo no desenho; exclua a linha se não for necessária",
+  "ve {n} devre daha": "e mais {n} circuitos",
+  "ve {n} pano daha": "e mais {n} quadros",
+  "Cetvel çizimle uyumlu değil, genel sonuç kontrol edilemedi. PANO penceresinde bu panoları açıp \"{button}\" düğmesine basın:": "O quadro de cargas não corresponde ao desenho; não foi possível verificar o resultado geral. Abra estes quadros na janela PANO e pressione \"{button}\":",
+  "cetvel çizimle uyumlu değil ({list}); PANO penceresinde \"{button}\" düğmesine basın": "o quadro de cargas não corresponde ao desenho ({list}); pressione \"{button}\" na janela PANO",
+  "Cetvel çizimle uyumlu değil, hesaplar kontrol edilemedi — {list}": "O quadro de cargas não corresponde ao desenho; não foi possível verificar os cálculos — {list}",
+  "PANO penceresinde bu panoyu açıp \"{button}\" düğmesine basın": "Abra este quadro na janela PANO e pressione \"{button}\"",
+  "Gücü tam okunamayan devrelerin P değeri çizimle karşılaştırılamadı: {list}": "Não foi possível comparar com o desenho o valor P dos circuitos cuja potência não pode ser lida por completo: {list}",
+  "Uygunsuzluk bulunmadı; ancak cetvel çizimle uyumlu değil, sonuç çizimdeki tesisat için geçerli değil": "Nenhuma não conformidade encontrada; porém o quadro de cargas não corresponde ao desenho e o resultado não é válido para a instalação desenhada",
+  "Kesit değiştirilmedi — cetvel çizimle uyumlu değil, önce \"{button}\" düğmesine basın": "Seções não alteradas — o quadro de cargas não corresponde ao desenho; pressione primeiro \"{button}\""
+}
