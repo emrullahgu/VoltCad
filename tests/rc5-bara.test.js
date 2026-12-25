@@ -212,3 +212,24 @@ test('DC ortak dal: kesme kapasitesi hatası artık yakalanır; kabuller uyarı 
   const C = dcShortCircuit({ sources: [cus], UnDC_V: 220, Rc_ohm: 0.05 }).total;
   near(C.ip, 1375, 1e-5); near(C.Ik, 97.78, 1e-4);
 });
+
+// ------------------------------------------------------------------ 4. MCB seçiciliği
+test('seçicilik: D100 / D40, Ik = 900 A — gecikmeli bantlar örtüşür, "tam" denmez', () => {
+  // Elle, 255 A: D100 2,55·In'de en erken 1 s; D40 üst sınırı (102 A, 120 s) → (800 A, 0,1 s) doğrusu: 120·2,5^−3,44 = 5,1 s > 1 s
+  const s = selectivity({ kind: 'MCB', curve: 'D', In: 100 }, { kind: 'MCB', curve: 'D', In: 40 }, 900);
+  assert.equal(s.level, 'kısmi'); assert.equal(s.reason, 'gecikmeli');
+  near(s.Is, 186, 0.01);
+  assert.match(levelText(s), /gecikmeli bölgesinde bantlar örtüşüyor/);
+  assert.equal(selectivity({ kind: 'MCB', curve: 'C', In: 63 }, { kind: 'MCB', curve: 'B', In: 16 }, 250).level, 'tam');
+});
+test('seçicilik: iki MCB için "tam" hiçbir yerde TCC taramasının gecikmeli örtüşmesiyle çelişmez', () => {
+  let tam = 0, dusen = 0;
+  for (const uc of 'BCD') for (const dc of 'BCD') for (const u of [16, 25, 40, 63, 100]) for (const d of [6, 10, 16, 25, 40]) {
+    if (d >= u) continue;
+    const Ik = { B: 3, C: 5, D: 10 }[uc] * u * 0.8, U = { kind: 'MCB', curve: uc, In: u }, D = { kind: 'MCB', curve: dc, In: d };
+    const s = selectivity(U, D, Ik);
+    if (s.level === 'tam') { tam++; assert.equal(evaluatePair(tccFromLegacy(U), tccFromLegacy(D), { Ikmax: Ik }).overloadOverlap, false, `${uc}${u}/${dc}${d}`); }
+    if (s.reason === 'gecikmeli') dusen++;
+  }
+  assert.ok(tam > 20 && dusen > 5, `${tam} tam, ${dusen} kısmi`);
+});

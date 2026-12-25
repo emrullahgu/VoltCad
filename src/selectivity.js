@@ -51,11 +51,24 @@ export function band(dev) {
   return { lo, hi, magLo: m1 * In, magHi: m2 * In, thLo: 1.13 * In, thHi: 1.45 * In };
 }
 
+/** Gecikmeli bölgede bantların örtüşmeye başladığı akım (TCC taraması, evaluatePair) ya da null; panoda aynı çift çok yinelendiğinden önbellekli */
+const DELAY_CACHE = new Map();
+function delayedOverlap(up, down, Ik) {
+  const key = [up.curve, up.In, down.curve, down.In, Ik].join('|');
+  if (!DELAY_CACHE.has(key)) {
+    if (DELAY_CACHE.size > 500) DELAY_CACHE.clear();
+    const r = evaluatePair(tccFromLegacy(up), tccFromLegacy(down), { Ikmax: Ik });
+    DELAY_CACHE.set(key, r.overloadOverlap ? r.Is : null);
+  }
+  return DELAY_CACHE.get(key);
+}
+
 /**
  * Üst (up) ve alt (down) cihaz arası seçicilik.
  * - Aşırı yük bölgesi: alt cihazın en geç açma akımı (1,45·In_alt) ≤ üst cihazın açmama akımı (1,13·In_üst) → bantlar ayrık
  * - Kısa devre bölgesi (akım seçiciliği): Is = üst cihazın en düşük ani açma akımı; alt cihazın ani açma bölgesinin üst sınırı Is'in altında olmalı.
  *   Alt cihaz noktasındaki en büyük kısa devre akımı Ik ≤ Is ise tam seçicilik (standart noktalarla), değilse kısmi seçicilik (Is'e kadar).
+ * - Gecikmeli bölge: iki MCB'de tam sonucu TCC taramasıyla da doğrulanır; bantlar örtüşüyorsa kısmi (reason 'gecikmeli', Is = ilk örtüşme akımı).
  * @param {number|null} Ik  alt cihazın bulunduğu noktadaki en büyük kısa devre akımı (A)
  */
 export function selectivity(up, down, Ik = null, opts = null) {
@@ -66,7 +79,7 @@ export function selectivity(up, down, Ik = null, opts = null) {
   }
   const U = band(up), D = band(down);
   const overload = D.thHi <= U.thLo + 1e-9;
-  const Is = U.magLo;
+  let Is = U.magLo;
   const magOk = D.magHi < Is; // alt cihaz Is'ten önce kesin olarak ani açar
   let level, reason = null;
   if (!magOk) level = 'yok';
@@ -74,6 +87,11 @@ export function selectivity(up, down, Ik = null, opts = null) {
   else level = 'kısmi?';
   // aşırı yük bantları örtüşüyorsa kısa devre bölgesi ne olursa olsun tam seçicilik yoktur
   if (!overload && level === 'tam') { level = 'kısmi'; reason = 'aşırı yük'; }
+  // "tam" yalnız uç noktalara bakar; iki MCB'de aradaki gecikmeli bölge programın zaman–akım taramasıyla da ayrık olmalı
+  if (level === 'tam' && up.kind === 'MCB' && down.kind === 'MCB') {
+    const first = delayedOverlap(up, down, Ik);
+    if (first != null) { level = 'kısmi'; reason = 'gecikmeli'; Is = first; }
+  }
   return { overload, Is, magOk, level, reason, downMagHi: D.magHi, upMagLo: U.magLo, Ik };
 }
 
@@ -82,6 +100,7 @@ const levelTextIn = (s, tr) => (s.tcc ? (tr === t || typeof s.textFor !== 'funct
   tam: tr(N_('tam seçici (Ik ≤ Is = {is} A)'), { is: Math.round(s.Is) }),
   kısmi: s.reason === 'aşırı yük'
     ? tr(N_('kısmi seçici: aşırı yük bölgesinde bantlar örtüşüyor (alt cihaz 1,45·In > üst cihaz 1,13·In); kısa devrede Is = {is} A\'e kadar seçici'), { is: Math.round(s.Is) })
+    : s.reason === 'gecikmeli' ? tr(N_('kısmi seçici: Is = {is} — alt cihazın gecikmeli bölgesinde bantlar örtüşüyor, ani açma bölgesi ayrık ({src})'), { is: `${Math.round(s.Is)} A`, src: tr(N_('zaman–akım bantları')) })
     : s.ikLow ? tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ze değerinden Ik ≥ {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) })
     : tr(N_('kısmi seçici: Is = {is} A\'e kadar (Ik = {ik} A) — üretici seçicilik tablosuyla doğrulayın'), { is: Math.round(s.Is), ik: Math.round(s.Ik) }),
   'kısmi?': tr(N_('Is = {is} A\'e kadar seçici (Ik bilinmiyor)'), { is: Math.round(s.Is) }),
