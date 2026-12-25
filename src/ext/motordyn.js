@@ -398,7 +398,7 @@ registerReportSection((Dd, ctx = {}) => {
   }
 });
 
-const rf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const rf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 /** Rapor bölümü: dinamik kalkış (PdfDoc) — test edilebilir */
 export function mdReport(Dd, D) {
   const st = D.settings;

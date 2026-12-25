@@ -263,7 +263,7 @@ registerView3DAddon((viewer) => {
 
 // ------------------------------------------------------------------ arayüz
 
-const fmtN = (v, d = 0) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmtN = (v, d = 0) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
 /** Dosya seç (masaüstü: desktop.openFile; tarayıcı: gizli input) → {name, data: Uint8Array} */
 function pickFile(exts, label) {
   const desk = typeof window !== 'undefined' ? window.desktop : null;

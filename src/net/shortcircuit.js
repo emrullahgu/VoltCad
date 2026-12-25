@@ -479,7 +479,7 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
 }
 
 // ---------------------------------------------------------------- CSV
-const nf = (v, d = 3) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
+const nf = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
 const kA = (v) => nf(v == null ? null : v / 1000, 3);
 const kAi = (inf, v) => (inf && v == null ? '∞' : kA(v)); // sonsuz kaynak: en büyük akım verilmez
 const SEV_TR = () => ({ error: tOut('Hata'), warn: tOut('Uyarı'), unchecked: tOut('Denetlenemedi'), info: tOut('Bilgi') });

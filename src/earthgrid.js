@@ -34,9 +34,9 @@ export const EQ = { Cs: '27', step50: '29', step70: '30', touch50: '32', touch70
 
 const num = (v) => (v === '' || v == null ? NaN : +v);
 /** Türkçe sayı biçimi (virgül) */
-export const fmtN = (v, d = 3) => (v == null || !isFinite(v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+export const fmtN = (v, d = 3) => (v == null || v === '' || !isFinite(v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 /** Çizime yazılan sayılar: belgenin çıktı dili */
-const fmtNOut = (v, d = 3) => (v == null || !isFinite(v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
+const fmtNOut = (v, d = 3) => (v == null || v === '' || !isFinite(v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 
 /** Yüzey tabakası düzeltme katsayısı (Denk. 27). hs ≤ 0: yüzey tabakası yok → 1 */
 export function surfaceCs(rho, rhoS, hs) {

@@ -252,7 +252,7 @@ export function reactiveCsv(A) {
  */
 export async function buildReactivePdf(A, meta = {}) {
   const cur = meta.currency || 'TL';
-  const nf = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : fmtNumOut(+v, d, { group: true }));
+  const nf = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : fmtNumOut(+v, d, { group: true }));
   const money = (v) => (v == null ? '—' : `${(+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur}`);
   const D = new PdfDoc({ title: tOut('Reaktif enerji ceza analizi'), header: (tOut('VoltCAD — Reaktif enerji ceza analizi') + (meta.project ? ' — ' + meta.project : '')).slice(0, 120), footer: tOut('Tahmini hesaptır; fatura ve yürürlükteki tarife esas alınır.') });
   const T = A.totals;

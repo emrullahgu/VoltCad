@@ -214,7 +214,7 @@ export function removeModel(m, { H = getHost() } = {}) {
 
 // ---------------------------------------------------------------- arayüz
 
-const fmtN = (v, d = 0) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmtN = (v, d = 0) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
 function pickFile() {
   const desk = typeof window !== 'undefined' ? window.desktop : null;
   if (desk?.openFile) return desk.openFile([{ name: t('IFC modeli'), extensions: ['ifc'] }]).then((f) => (f ? { name: f.name, data: new Uint8Array(f.data) } : null));

@@ -24,7 +24,7 @@ import { forView } from '../infline.js'; // XLINE / RAY
 
 const FOLD = { İ: 'I', Ç: 'C', Ş: 'S', Ğ: 'G', Ü: 'U', Ö: 'O' };
 const up = (s) => String(s).trim().toLocaleUpperCase('tr-TR').replace(/[İÇŞĞÜÖ]/g, (c) => FOLD[c]);
-const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const kw = (v) => `${nf(v, 3)} kW`;
 
 /** Oturum durumu: grafik önbelleği, açık şalterler, etki hedefi (proje / çizim değişmez) */

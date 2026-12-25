@@ -370,7 +370,7 @@ const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1', WARNP = '0.55 0.4 0.05';
 export function reportSection(D, ctx = {}) {
   const p = project();
   if (!p) return;
-  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  const f = ctx.f || ((v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const list = ctx.list || panelList();
   const P = ctx.res || panelsResult();
   const st = p.ext?.[BUSBAR_KEY]?.panels || {};

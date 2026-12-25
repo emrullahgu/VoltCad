@@ -366,11 +366,11 @@ function openDialog() {
           h('div', {}, t('Montaj Z = {zMin} m · çalışma düzlemi {v} m · MF = {v2} · ölçü {v3}', { zMin: fmtRange(last.zMin, last.zMax, fmt), v: fmt(+P.wp, 3), v2: fmt(+P.MF, 3), v3: MEASURE_LABELS[P.measure] || m.label })),
           h('div', {}, 'Emin = ', h('b', {}, `${fmt(r.Emin, 1)} lx`), '   Eort = ', h('b', {}, `${fmt(r.Eavg, 1)} lx`), '   Emax = ', h('b', {}, `${fmt(r.Emax, 1)} lx`)),
           h('div', {}, 'U0 = Emin / Eort = ', h('b', {}, fmt(r.U0, 3)), '   g2 = Emin / Emax = ', h('b', {}, fmt(r.g2, 3))),
-          last.below ? h('div', { class: 'bad' }, t('⚠ {below} armatür çalışma düzleminde ya da altında', { below: last.below })) : null,
+          last.below ? h('div', { class: 'bad' }, t('⚠ {below} armatür çalışma düzleminde ya da altında', { below: last.below })) : '',
           last.skipped ? h('div', { class: 'bad' }, t('⚠ {skipped} armatür hesaba katılmadı: {v}', { skipped: last.skipped, v: last.R.issues.slice(0, 3).join('; ') }))
-            : last.R.issues.length ? h('div', { class: 'bad' }, `⚠ ${last.R.issues.slice(0, 3).join('; ')}${last.R.issues.length > 3 ? ` (+${last.R.issues.length - 3})` : ''}`) : null,
-          last.axis ? h('div', { class: 'bad' }, `⚠ ${last.axis}`) : null,
-          last.skipped && last.R.stale ? h('div', { class: 'bad' }, t('⚠ {stale} armatürün ARMATURTIPI ile atanmış tipi tanımlı değil — yedek tiple hesaplandı', { stale: last.R.stale })) : null,
+            : last.R.issues.length ? h('div', { class: 'bad' }, `⚠ ${last.R.issues.slice(0, 3).join('; ')}${last.R.issues.length > 3 ? ` (+${last.R.issues.length - 3})` : ''}`) : '',
+          last.axis ? h('div', { class: 'bad' }, `⚠ ${last.axis}`) : '',
+          last.skipped && last.R.stale ? h('div', { class: 'bad' }, t('⚠ {stale} armatürün ARMATURTIPI ile atanmış tipi tanımlı değil — yedek tiple hesaplandı', { stale: last.R.stale })) : '',
           h('div', { class: 'muted' }, t('E = MF · Σ k·I(C,γ)·f(ölçü) / d²  — 3B nokta kaynak, yalnız doğrudan bileşen')));
         return true;
       } catch (err) { last = null; out.replaceChildren(h('div', { class: 'bad' }, err.message)); return false; }
@@ -578,7 +578,7 @@ registerCalc({ key: 'photometry', label: t('Noktasal aydınlık düzeyi (fotomet
 registerReportSection((D, ctx) => {
   const runs = store().runs;
   if (!runs.length) return;
-  const f = ctx?.f || ((v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  const f = ctx?.f || ((v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   D.heading(tOut('Fotometrik hesap — noktasal aydınlık düzeyi (doğrudan bileşen)'), 2);
   D.para(tOut('Bağıntı: E = MF · Σ k_i · I_i(C_i, γ_i) · cos ε_i / d_i²  (nokta kaynak; ters kare ve kosinüs kanunları, 3B armatür konumu ve duruşu). Yatay çalışma düzleminde eğimsiz armatürde E = I · cos³γ / h². I(C, γ): armatürün EULUMDAT / IES LM-63 ışık dağılımından C ve γ açılarında çift doğrusal enterpolasyonla, simetri açılımıyla; k: akı ölçeği, lamba seti ve TILT çarpanı; h: armatür ışık merkezi ile çalışma düzlemi arası düşey mesafe. Ez, Esz, Ehs ölçülerinde silindirik / yarı silindirik / yarı küresel bağıntılar kullanılır (bkz. illum.md). Eort: ızgara noktalarının aritmetik ortalaması, U0 = Emin / Eort (TS EN 12464-1 tanımı). Izgara noktaları hücre merkezleridir.'), 9);
   D.table([{ t: tOut('Alan'), w: 14 }, { t: tOut('Armatür (dosya)'), w: 24 }, { t: tOut('Adet'), w: 6, align: 'right' }, { t: 'Φ lm', w: 8, align: 'right' }, { t: 'h m', w: 7, align: 'right' }, { t: 'MF', w: 6, align: 'right' },

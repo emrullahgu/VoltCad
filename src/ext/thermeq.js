@@ -26,9 +26,9 @@ import { tData } from '../i18n-data.js';
 const KEY = 'thermeq';
 let fallback = null;
 const clone = (o) => JSON.parse(JSON.stringify(o));
-const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 // rapor (çıktı dili)
-const fmtOut = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
+const fmtOut = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 
 export const SAMPLE_CABLES = SAMPLES.cables;
 
@@ -310,7 +310,7 @@ function calcView() {
     h('div', { class: 'row', style: 'gap:6px' },
       h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('OGKABLO') }, t('OG kablo (OGKABLO)…')),
       h('button', { class: 'btn small', type: 'button', onclick: () => H.editor.run('TRAFOYASLANMA') }, t('Trafo yaşlanma (TRAFOYASLANMA)…'))),
-    ...rows, tx ? h('div', {}, tx) : null);
+    ...rows, tx ? h('div', {}, tx) : '');
   return box;
 }
 registerCalc({ key: 'thermeq', label: t('OG kablo ampasitesi (IEC 60287) ve trafo ısıl yaşlanma (IEC 60076-7)'), render: calcView });

@@ -90,8 +90,8 @@ const num = (v) => {
   const m = /^\s*([-+−]?\d+(?:[.,]\d+)?)/.exec(String(v));
   return m ? +m[1].replace(',', '.').replace('−', '-') : null;
 };
-const fmt = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
-const fmtOut = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const fmtOut = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 export const zoneKey = (z) => { const k = String(z ?? '').trim().replace(/^(bölge|bolge|zone|z)\s*/i, ''); return ZONE_KEYS.includes(k) ? k : null; };
 export const isGasZone = (z) => ZONES[zoneKey(z)]?.atm === 'G';
 export const isDustZone = (z) => ZONES[zoneKey(z)]?.atm === 'D';

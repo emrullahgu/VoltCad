@@ -595,8 +595,8 @@ function studyPanel(H, doc, st, study, rerender) {
       h('div', {}, tn('Sahne "{name}" · {v} · {n} nokta', s.n, { name: scene.name, v: MEASURE_LABELS[study.params?.measure] || study.params?.measure || 'Eh' })),
       h('div', {}, 'Emin = ', h('b', {}, `${fmt(s.Emin, 1)} lx`), t('   Eort = '), h('b', {}, `${fmt(s.Eavg, 1)} lx`), '   Emax = ', h('b', {}, `${fmt(s.Emax, 1)} lx`)),
       h('div', {}, 'U0 = ', h('b', {}, fmt(s.U0, 3)), '   g2 = ', h('b', {}, fmt(s.g2, 3))),
-      study.stale?.stale ? h('div', { class: 'bad' }, t('⚠ BAYAT: {stale} — gösterilen değerler eski çizime aittir', { stale: staleText(study.stale) })) : null,
-      study.issues?.length ? h('div', { class: 'bad' }, `⚠ ${study.issues.slice(0, 3).join('; ')}`) : null);
+      study.stale?.stale ? h('div', { class: 'bad' }, t('⚠ BAYAT: {stale} — gösterilen değerler eski çizime aittir', { stale: staleText(study.stale) })) : '',
+      study.issues?.length ? h('div', { class: 'bad' }, `⚠ ${study.issues.slice(0, 3).join('; ')}`) : '');
   };
   // sahne seçimi
   const chips = h('div', { class: 'row', style: 'flex-wrap:wrap' },
@@ -715,7 +715,7 @@ registerReportSection((D, ctx) => {
   const studies = (st?.studies || []).filter((s) => s.perGroup);
   if (!studies.length) return;
   try { recheckAll(doc); } catch (err) { console.warn('Sahne bayatlık denetimi', err); } // rapor güncel bayatlık durumunu yazsın
-  const f = ctx?.f || ((v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  const f = ctx?.f || ((v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   D.heading(tOut('Işık sahneleri ve kontrol grupları (doğrudan bileşen)'), 2);
   D.para(tOut('Sahne aydınlık düzeyi, her kontrol grubunun %100 düzeydeki ızgara sonucunun karartma düzeyiyle doğrusal toplamıdır: E = Σ k_g · E_g (doğrudan bileşen ışık akısına göre doğrusaldır). Varsayılan kontrol grubu armatürün elektrik devresidir. Eort: ızgara noktalarının aritmetik ortalaması, U0 = Emin / Eort. "Bayat": hesaptan sonra armatür taşınmış / silinmiş / eklenmiş ya da tipler değişmiştir.'), 9);
   const rows = [];

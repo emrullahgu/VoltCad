@@ -11,7 +11,7 @@ import { t, tOut, numLocale, getOutLang } from '../i18n.js';
 import { csvRow } from '../csvout.js';
 
 const num = (v) => (v === '' || v == null || !Number.isFinite(+v) ? null : +v);
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
 
 /** VFD atamasının kaynağı (okunur) */
 export const VFD_FROM = { start: t('Kalkış yöntemi VFD'), loadType: t('Koruma yük türü: frekans çevirici') };

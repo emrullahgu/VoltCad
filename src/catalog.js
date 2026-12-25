@@ -623,7 +623,7 @@ export function functionQuery(entries, req = {}, { strict = true } = {}) {
 
 // ---------------------------------------------------------------- özet / görüntü
 
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 /** In listesini kısa yazar: [6,10,…,63] → "6–63 A (10 değer)" */
 export function rangeText(list, unit = 'A') {
   if (!list?.length) return '';

@@ -17,7 +17,7 @@ export const EARTHLP_CODES = {
 
 /** YKS sınıf gücü (I en güçlü) */
 const CLASS_RANK = { 'I+': 0, metal: 0, I: 1, II: 2, III: 3, IV: 4 };
-const fmt = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const clone = (o) => { try { return structuredClone(o); } catch { return JSON.parse(JSON.stringify(o)); } };
 
 /** Ham bulgular (proje) */

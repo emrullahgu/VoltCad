@@ -343,7 +343,7 @@ registerReportSection((D, ctx = {}) => {
 
 /** Rapor bölümü (PdfDoc) — test edilebilir */
 export function dgReport(D, A) {
-  const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+  const f = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
   const st = A.settings;
   D.heading(tOut('Bağlantı Görüşü Ön Değerlendirmesi (GES / BESS)'), 2);
   D.para(DG_REFS.disclaimer, 8, { color: '0.55 0.1 0.1' });

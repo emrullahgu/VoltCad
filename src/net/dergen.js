@@ -82,7 +82,7 @@ const SQ3 = Math.sqrt(3);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
 const clamp = (v, a, b, d) => { const n = num(v); return n == null ? d : Math.min(b, Math.max(a, n)); };
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const EPS_P = 0.01; // kW — ters güç algılama eşiği
 
 // ---------------------------------------------------------------- ayarlar (project.ext.gridconn)
@@ -639,7 +639,7 @@ function finish(A, regs, addIssue) {
 }
 
 // ---------------------------------------------------------------- CSV
-const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
+const fx = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 const SEV_TR = () => ({ error: tOut('Hata'), warning: tOut('Uyarı'), unchecked: tOut('Denetlenmedi'), info: tOut('Bilgi') });
 /** Sonuç CSV (noktalı virgül, ondalık virgül; UTF-8 BOM) */
 export function dgCsv(A) {

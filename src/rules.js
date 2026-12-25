@@ -72,7 +72,7 @@ export function hash36(s) {
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return h.toString(36).padStart(7, '0');
 }
-const nfTr = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '?' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nfTr = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '?' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 /** Sayı okuma ('1,5' → 1.5); sayı değilse NaN */
 export function toNum(v) {
   if (typeof v === 'number') return v;

@@ -25,7 +25,7 @@ import { toOut } from '../i18nout.js';
 import { judge, overall } from '../verdict.js';
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 export const FLK_VERSION = 1;
 export const TP_DEFAULT = 600; // s — Pst gözlem süresi (10 dk)
@@ -229,7 +229,7 @@ export function runFlicker({ rows = [], settings = {}, missing = [] } = {}) {
   return { settings: st, rows: out, total, tchk, plan, missing: gaps, ok, issues };
 }
 
-const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
+const fx = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 /** Flicker sonucu CSV */
 export function flickerCsv(R) {
   const L = R.settings.limits;

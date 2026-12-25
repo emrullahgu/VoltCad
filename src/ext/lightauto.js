@@ -558,14 +558,14 @@ async function emergDialog(ed) {
       const R = r.res;
       out.replaceChildren(h('div', {}, placementSummary(R, r.inputs.routes)),
         ...R.spacing.map((s) => h('div', { class: 'muted' }, t('{label} (w {width} m): S {S} m, uç Se {Se} m{weak}', { label: s.label || t('yol'), width: fmt(s.width), S: s.S ? fmt(s.S) : '—', Se: s.Se != null ? fmt(s.Se) : '—', weak: s.weak ? t(' — armatür yetersiz') : '' }))),
-        R.Sa ? h('div', { class: 'muted' }, t('Anti-panik ızgarası Sa {Sa} m', { Sa: fmt(R.Sa) })) : null,
-        r.inputs.doors.length ? h('div', { class: 'muted' }, tn('{n} oda kapısı çıkış noktası olarak eklendi', r.inputs.doors.length)) : null,
+        R.Sa ? h('div', { class: 'muted' }, t('Anti-panik ızgarası Sa {Sa} m', { Sa: fmt(R.Sa) })) : '',
+        r.inputs.doors.length ? h('div', { class: 'muted' }, tn('{n} oda kapısı çıkış noktası olarak eklendi', r.inputs.doors.length)) : '',
         ...R.findings.slice(0, 12).map((x) => h('div', { class: 'bad' }, `✗ ${x.message}`)),
         ...(R.unchecked || []).slice(0, 12).map((x) => h('div', { class: 'muted' }, `? ${x.message}`)),
         ...R.log.map((t) => h('div', { class: 'muted' }, `⚠ ${t}`)),
-        r.check?.findings?.some((x) => x.severity === 'unchecked') ? h('div', { class: 'muted' }, tn('ACILDENETIM: {n} denetim kontrol edilemedi', r.check.findings.filter((x) => x.severity === 'unchecked').length)) : null,
-        r.check?.error ? h('div', { class: 'bad' }, r.check.error) : null,
-        r.check && !r.check.error ? h('div', { class: r.check.findings?.some((x) => x.severity === 'error') ? 'bad' : r.check.findings?.some((x) => x.severity === 'unchecked') ? '' : 'ok' }, tn('ACILDENETIM: {n} hata/uyarı', r.check.findings?.filter((x) => x.severity === 'error' || x.severity === 'warning').length ?? 0)) : null);
+        r.check?.findings?.some((x) => x.severity === 'unchecked') ? h('div', { class: 'muted' }, tn('ACILDENETIM: {n} denetim kontrol edilemedi', r.check.findings.filter((x) => x.severity === 'unchecked').length)) : '',
+        r.check?.error ? h('div', { class: 'bad' }, r.check.error) : '',
+        r.check && !r.check.error ? h('div', { class: r.check.findings?.some((x) => x.severity === 'error') ? 'bad' : r.check.findings?.some((x) => x.severity === 'unchecked') ? '' : 'ok' }, tn('ACILDENETIM: {n} hata/uyarı', r.check.findings?.filter((x) => x.severity === 'error' || x.severity === 'warning').length ?? 0)) : '');
     };
     const run = (place) => { try { const r = cmdEmergency(ed, { place }); show(r); if (place) { say(ed, `ACILYERLES: ${placementSummary(r.res, r.inputs.routes)}`); H.renderLayers?.(); } return r; } catch (err) { out.replaceChildren(h('div', { class: 'bad' }, err.message)); return null; } };
     f.append(h('h2', {}, t('Otomatik acil armatür yerleşimi (EN 1838)')),
@@ -600,7 +600,7 @@ async function docDialog(ed) {
       out.replaceChildren(
         h('div', {}, t('Gerekli özerklik: {min} dk (belirleyen: {src}{unverified})', { min: d.req.min, src: d.req.governing.src, unverified: d.req.governing.verified ? '' : t(', doğrulanmadı') })),
         h('div', {}, [tn('{n} acil armatür', d.instances.length), tn('{n} planlı test', d.plan ? d.plan.length : 0), tn('{n} kayıt', d.records.length)].join(' · ')),
-        d.battery ? h('div', {}, t('Merkezi akü: ΣP {P} W → C ≈ {Ah} Ah ({U} V)', { P: fmt(d.battery.P, 1), Ah: fmt(d.battery.Ah, 1), U: d.battery.U })) : null);
+        d.battery ? h('div', {}, t('Merkezi akü: ΣP {P} W → C ≈ {Ah} Ah ({U} V)', { P: fmt(d.battery.P, 1), Ah: fmt(d.battery.Ah, 1), U: d.battery.U })) : '');
     };
     const loadJson = (kind) => {
       const i = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json' });

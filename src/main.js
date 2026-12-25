@@ -31,6 +31,7 @@ import { CommandEngine, parseScript } from './cmdengine.js';
 import { importPdf, importPoints, loadPdfjs } from './pdfimport.js';
 import { SAMPLE_LISP, SAMPLE_LISP_NAME } from './lisp-samples.js';
 import { HATCH_PATTERNS } from './editor.js';
+import { installStaleGuard } from './ui/stale.js';
 import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { stringifyIdle, recordBytes } from './bigjson.js'; // otomatik kayıt çizimi dondurmaz
@@ -95,7 +96,8 @@ function h(tag, attrs = {}, ...kids) {
   for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
   return el;
 }
-const { openDlg, confirmDialog } = createDialogs(h, () => $('#dlg'));
+const { openDlg, confirmDialog } = createDialogs(h, () => $('#dlg'), (err) => toast(t('Pencere açılamadı: {msg}', { msg: err.message }), true));
+installStaleGuard(h);
 
 // ---------- İkonlar (sabit SVG) ----------
 const I = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;

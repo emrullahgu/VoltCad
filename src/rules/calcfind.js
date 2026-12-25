@@ -16,7 +16,7 @@ const I18N_UI = i18n;
 const I18N_OUT = { ...i18n, t: i18n.tOut, tn: i18n.tnOut, tc: i18n.tcOut };
 
 /** Rapor sayı biçimi (çıktı dili, en çok d ondalık) — rapor bölümleri ctx.f vermezse kullanılan biçimle aynı */
-export const fmtF = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
+export const fmtF = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 /** Harmonik raporunun öntanımlı biçimi (src/harmonics.js fmtTR ile aynı: ∞ desteği) */
 export const fmtH = (v, d = 2) => (v === Infinity ? '∞' : v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 

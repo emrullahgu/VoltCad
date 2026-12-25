@@ -9,10 +9,10 @@ import { pctOut, dateOut } from '../i18nout.js';
 const AY = [N_('Oca'), N_('Şub'), N_('Mar'), N_('Nis'), N_('May'), N_('Haz'), N_('Tem'), N_('Ağu'), N_('Eyl'), N_('Eki'), N_('Kas'), N_('Ara')];
 const ayOut = (m) => tOut(AY[m - 1]);
 export const MONTHS_TR = AY;
-const fmtTR = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { minimumFractionDigits: d, maximumFractionDigits: d }));
+const fmtTR = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { minimumFractionDigits: d, maximumFractionDigits: d }));
 export { fmtTR };
 /** Rapor (çıktı dili) sayı biçimi */
-const f = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: d, maximumFractionDigits: d }));
+const f = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: d, maximumFractionDigits: d }));
 const MODEL_LABEL = {
   temp: { faiman: N_('Faiman (IEC 61853-2 biçimi)'), pvsyst: N_('PVsyst Uc/Uv ısıl dengesi'), sapm: 'SAPM (Sandia)', noct: N_('NOCT basit') },
   dc: { pvwatts: N_('PVWatts DC (doğrusal + γ)'), desoto: N_('Tek diyot De Soto (5 parametre)') },

@@ -12,7 +12,7 @@ import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
 import { todayIso } from '../i18nout.js';
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
-const f = (v, d = 1) => (fin(v) ? (+v).toFixed(d).replace('.', decimalSep(getOutLang())) : '—');
+const f = (v, d = 1) => (v != null && v !== '' && fin(v) ? (+v).toFixed(d).replace('.', decimalSep(getOutLang())) : '—');
 /** Basit kelime kaydırma (çizim yazısı; karakter genişliği ≈ 0,6·yükseklik) */
 export function wrapChars(s, maxChars) {
   const out = [];

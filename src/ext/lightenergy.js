@@ -333,7 +333,7 @@ registerAction('inrushcheck', () => {
           h('td', {}, x.key), h('td', {}, String(x.n)), h('td', {}, fmtTr(x.P, 1) + (x.unknownP ? ` (+${x.unknownP}?)` : '')), h('td', {}, x.declared == null ? '—' : fmtTr(x.declared, 1)),
           h('td', {}, x.mcb ? `${x.mcb.curve}${fmtTr(x.mcb.In, 1)}` : '?'), h('td', {}, Object.entries(x.drivers).map(([k, v]) => `${v}×${k}`).join(', ') || '—'),
           h('td', {}, fmtTr(x.r.Ipk, 1)), h('td', {}, fmtTr(x.r.Itrip, 1)), h('td', {}, x.r.ratio == null ? '—' : `%${fmtTr(100 * x.r.ratio, 0)}`), h('td', {}, (STATUS_TR[x.r.status] ? t(STATUS_TR[x.r.status]) : x.r.status))))),
-      sum.devresiz ? h('div', { class: 'muted' }, tn('{n} armatür devresiz.', sum.devresiz)) : null,
+      sum.devresiz ? h('div', { class: 'muted' }, tn('{n} armatür devresiz.', sum.devresiz)) : '',
       ...sum.findings.slice(0, 40).map((x) => h('div', { class: x.severity === 'error' ? 'bad' : 'muted' }, `• ${x.message}`)),
       h('p', { class: 'note' }, t(ASSUME)),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { resolve(sum); close(); } }, t('Kapat'))));

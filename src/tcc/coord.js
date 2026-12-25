@@ -15,7 +15,7 @@ import { fmtNum, t, tOut } from '../i18n.js';
 
 export const LEVELS = ['tam', 'kısmi', 'yok', 'bilinmiyor'];
 const RANK = { tam: 3, kısmi: 2, yok: 1, bilinmiyor: 0 };
-const fmtA = (I) => (I == null || !isFinite(I) ? '—' : I >= 1000 ? `${+(I / 1000).toFixed(2)} kA` : `${Math.round(I)} A`);
+const fmtA = (I) => (I == null || I === '' || !isFinite(I) ? '—' : I >= 1000 ? `${+(I / 1000).toFixed(2)} kA` : `${Math.round(I)} A`);
 
 const modelOf = (d) => (d && d.tmin && d.tmax && d.dev ? d : tripModel(d));
 

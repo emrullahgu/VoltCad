@@ -30,7 +30,7 @@ export const HF_ASSUMPTIONS = [
 // ---------------------------------------------------------------- CSV
 /** Çalışma sonucu CSV (; ayırıcı, ondalık virgül) */
 export function harmflowCsv(S) {
-  const n = (v, d = 4) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
+  const n = (v, d = 4) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
   const L = [];
   L.push(csvRow(tOut('Bölüm;Kimlik;Ad;Un V;THDv %;En büyük Vh h;En büyük Vh %;IEEE THD sınırı %;Durum').split(';')));
   for (const b of S.buses) L.push(csvRow([tOut('Bara'), b.id, b.name, n(b.Un, 0), n(b.THDv), b.worst?.h ?? '', n(b.worst?.pct), n(b.lim?.thd, 1), okText(busOk(b))]));

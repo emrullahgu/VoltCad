@@ -563,7 +563,7 @@ registerBoqSection((doc) => pvBoq(doc));
 // ---------------- elektrik hesap raporu ----------------
 export function reportSection(D, ctx = {}) {
   const layouts = ctx.layouts || getHost()?.project?.()?.ext?.[KEY]?.layouts || [];
-  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  const f = ctx.f || ((v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   for (const L of layouts) {
     if (!L?.report || !L.last) continue;
     const S = L.last, P = L.prm;

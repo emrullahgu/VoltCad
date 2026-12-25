@@ -67,7 +67,7 @@ const COLOR_TR = { BK: N_('siyah'), BN: N_('kahverengi'), RD: N_('kırmızı'), 
 const EPS = 1e-6;
 const num = (v, d = NaN) => (v === '' || v == null || isNaN(+v) ? d : +v);
 const r1 = (v) => Math.round(v * 10) / 10;
-const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 /** Ayarları doğrular ve tamamlar (bilinmeyen alanlar atılır) */
 export function normalizeSettings(o = {}) {

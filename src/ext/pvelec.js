@@ -300,7 +300,7 @@ export function reportSection(D, ctx = {}) {
   const P = getHost()?.project?.();
   const designs = ctx.designs || P?.ext?.pvstrings?.designs || [];
   const items = ctx.items || P?.ext?.[KEY]?.items || {};
-  const f = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
+  const f = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
   for (const d of designs) {
     const c = items[d?.id];
     if (!c?.report) continue;

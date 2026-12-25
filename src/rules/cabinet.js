@@ -26,7 +26,7 @@ export const CABCHECK_CODES = {
   },
 };
 
-const fmt = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 /**
  * Tel güzergâhı doluluk satırlarından (src/cabinet/checks.js routeDuctFill) bulgular.

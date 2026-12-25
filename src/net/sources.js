@@ -41,7 +41,7 @@ export const START_METHODS = {
 
 const num = (v, d = NaN) => (v === '' || v == null || isNaN(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return isFinite(x) && x > 0 ? x : null; };
-const fmt = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const fmt = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 // ---------------- PEI ve verim ----------------
 /** PEI = 1 − 2·(P0 + Pc0)/(Sr·√((P0 + Pc0)/Pk)); P0, Pc0, Pk [kW], Sr [kVA]. Döner: oran (0…1) */
