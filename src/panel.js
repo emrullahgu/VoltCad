@@ -15,7 +15,7 @@ import { phaseDrops } from './feedvd.js';
 import { normBuswayRef, buswayDrop, buswayXKnown } from './net/busway.js';
 import { earthingResolver, disconnectTime, isFinalCircuit } from './net/protection.js';
 import { given, posOf, cosGiven, wrong, lvVolt, judge, verdictTextOut } from './verdict.js';
-import { feedDropMiss, icnStatus, icnBadText, icnDevText, ownDevText, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL } from './rules/panel-level.js';
+import { feedDropMiss, icnStatus, icnBadText, icnDevText, ownDevText, recordNote, panelLevelIssues, loopMissText, iiAssumedText, zeMismatchText, PANEL_LEVEL } from './rules/panel-level.js';
 import { t, tOut, N_, numLocale, getOutLang, getLang } from './i18n.js';
 import { csvRow, csvCellQ } from './csvout.js';
 import { kindFromText, isSpareText } from './loadwords.js';
@@ -673,7 +673,7 @@ export function panelEntities(doc, pn, at, h, list = null, src = null, { drift =
     tOut('Besleme: {cable}, L={l} m, %e={pct} (talep gücü ile)', { cable: cableShown(pn.feeder, tOut), l: f(pn.feeder.L, 1), pct: f(known(res, res.feed.pct)) }) + (res.cumFeed != null ? tOut(', kaynaktan Σ%e={cum}', { cum: f(known(res, res.cumFeed)) }) + (pn.parent ? tOut(' (üst pano {name})', { name: pn.parent }) : '') : ''),
   ];
   sum.push(panelStatusLine(pn, res, drift) + (sysText(res) ? `   ${tOut('Şebeke')}: ${sysText(res)}` : ''));
-  const iiNote = iiAssumedText(pn, res, f, tOut); if (iiNote) sum.push(iiNote);
+  for (const s of [recordNote(res, tOut), iiAssumedText(pn, res, f, tOut)]) if (s) sum.push(s);
   sum.forEach((s, i) => text(s, tx0, ty - h * 2 - i * h * 1.7, h * 0.9, 0, 0, 0, LT));
   return { entities: markDiagram(E), res };
 }
@@ -688,7 +688,7 @@ export function panelCsv(pn, list = null, src = null, { drift = '' } = {}) {
   const rows = res.rows.map((c) => [c.no, c.desc, c.virtual ? tOut('tali pano') : KINDS_SRC[c.kind] ? tOut(KINDS_SRC[c.kind]) : '', c.phase, f(c.P), c.eta ? f(c.eta, 3) + (c.etaAssumed ? tOut(' (kabul)') : '') : '', f(c.Pel), f(c.cos), f(rowIb(c), 1), c.mccb ? rowDeviceText(c) : `${c.curve || 'B'}${c.InUsed ?? ''}`, rcdLabel(c), cableShown(c, tOut), f(c.S), f(c.L, 1), f(c.pct), f(c.lim, 1), c.IzC == null ? (c.needIz ? tOut('ELLE GİRİLMELİ') : '') : f(c.IzC, 1), c.okIz == null ? (c.spare ? '' : verdictTextOut(null)) : c.okIz ? yes(c, tOut('UYGUN')) : tOut('YETERSİZ'), c.loop?.Zs != null ? f(c.loop.Zs, 3) : '', c.loopMiss ? verdictTextOut(null) : c.loop ? (c.loop.tt ? c.loop.ok ? yes(c, `${tOut('UYGUN (KAK)')} (TT)`) : `${tOut('YETERSİZ')} (TT)` : c.loop.ok ? yes(c, c.mccb ? tOut('UYGUN (MCCB)') : tOut('UYGUN (MCB)')) : c.loop.viaRcd ? yes(c, tOut('UYGUN (KAK)')) : tOut('YETERSİZ')) : '', c.cum == null ? '' : f(c.cum), c.limT == null ? '' : f(c.limT, 1), rowStatusText(drift && rowStatus(pn, c) === 'ok' ? 'unchecked' : rowStatus(pn, c), tOut), rowWhy(pn, c)]);
   rows.push([]);
   rows.push([panelStatusLine(pn, res, drift)]);
-  for (const s of [ownDevText(res, f, tOut), iiAssumedText(pn, res, f, tOut), zeMismatchText(pn, res, (v) => f(v, 4), tOut)]) if (s) rows.push([s]);
+  for (const s of [ownDevText(res, f, tOut), recordNote(res, tOut), iiAssumedText(pn, res, f, tOut), zeMismatchText(pn, res, (v) => f(v, 4), tOut)]) if (s) rows.push([s]);
   if (sysText(res)) rows.push([tOut('Şebeke'), sysText(res)]);
   rows.push([tOut('Üst pano'), pn.parent || '—'], [tOut('Kaynaktan Σ%e (pano girişi)'), res.cumFeed == null ? '' : f(known(res, res.cumFeed))], [tOut('Kurulu güç (kW)'), f(res.Pk)], [tOut('Eşzamanlılık'), res.demand ? tOut('{k} (talep profili: {profile})', { k: f(res.demand.k, 3), profile: res.demand.profileName }) : f(res.ks)], [tOut('Talep gücü (kW)'), f(res.Pt)], [tOut('Talep akımı (A)'), f(res.It, 1)], [tOut('Ana şalter (A)'), res.main ?? ''],
     ['L1 / L2 / L3 (kW)', `${f(res.phases.L1)} / ${f(res.phases.L2)} / ${f(res.phases.L3)}`], [tOut('Dengesizlik (%)'), f(res.unbalance, 1)],

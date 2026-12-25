@@ -35,11 +35,11 @@
 // Ik1 min'in en küçüğü); yük akımı sağlayıcısı (ib) modların en büyük akımını verebilir.
 import { voltageDrop, SECTIONS } from '../calc.js';
 import { given, lvVolt } from '../verdict.js';
-import { feedMissText, loopMissText } from '../rules/panel-level.js';
+import { feedMissText, loopMissText, recordIssueText } from '../rules/panel-level.js';
 import { izCorrected, izMissText, insulationOf, hasTable, hotFactor, CMIN, MAGNETIC, typicalCurve } from '../ampacity.js';
 import { computeProject, RATINGS, mainSelDevice, feederRow, panelIk, panelIkLow, rcdOf, SUPPLY } from '../panel.js';
 import { newTccDevice, normalizeTccDevice, tripModel, tripIa, iaFor, assumedIi, tccFromLegacy, deviceLabel } from '../tcc/devices.js';
-import { isMccbRow, rowIi, rowDeviceSel, rowSelDevice, rowOwnDevice, selectivity, levelText, levelTextOut } from '../selectivity.js';
+import { isMccbRow, rowIi, rowDeviceSel, rowSelDevice, rowOwnDevice, rowRecordState, mainRecordState, selectivity, levelText, levelTextOut } from '../selectivity.js';
 import { i2tAt, ggConventional } from '../tcc/fuse.js';
 import { kValue } from '../tcc/overlays.js';
 import { powerMismatchText, withLargerPower } from '../netgraph.js';
@@ -530,7 +530,8 @@ export function dimensionRow(args) {
   const Scur = num(row.S, num(target.S, 1.5)) || 1.5;
   const SpeCur = pos(target.Spe) ?? Scur;
   const from = { S: Scur, n: nCur, Spe: SpeCur, SN: pos(target.SN) ?? Scur };
-  const notes = X.zeNote ? [X.zeNote] : [];
+  const notes = X.zeNote ? [X.zeNote] : [], kayit = X.devRow.tcc ? null : rowRecordState(X.devRow, args.opts?.catalog, X.In);
+  if (kayit && kayit.state !== 'ok') notes.push(recordIssueText(kayit.state, kayit.id, t));
   const diff = args.opts?.differ?.get(`${X.pn.name}/${row.no}`) || null;
   if (diff) notes.push(powerMismatchText(diff));
   const locked = !!target.sizeLock;
@@ -723,6 +724,10 @@ export function dimensionProject(project, opts = {}) {
 
   function finish() {
     for (const text of new Set(rows.map((r) => r.zeNote).filter(Boolean))) issues.push({ code: 'zeMismatch', severity: 'warn', text });
+    for (const p of res ? work.filter((x) => scope.has(x.name)) : []) { // ana şalterin satırı yok: projede bir kez
+      const q = mainRecordState(p, res.get(p.name)?.main, opts.catalog);
+      if (q && q.state !== 'ok') issues.push({ code: 'record', severity: 'warn', text: recordIssueText(q.state, `${p.name} ${lowerFirst(t('Ana şalter'))} (${q.id})`, t) });
+    }
     // özgün değerlere göre değişiklikler
     const changes = [];
     for (const r of rows) {

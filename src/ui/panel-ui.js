@@ -13,7 +13,7 @@ import { applyCableText, setSection, withSection } from '../cabletext.js';
 import { rowDataProblem } from '../rules/panel-rows.js';
 import { given } from '../verdict.js';
 import { renamePanelData, dropPanelData } from '../panelkeys.js';
-import { icnStatus, icnWhy, icnBadText, icnDevText, ownDevText, ownLoopText, loopMissText, loopRules, mainCircuitText, mainCbText, iiAssumedText, zeMismatchText } from '../rules/panel-level.js';
+import { icnStatus, icnWhy, icnBadText, icnDevText, ownDevText, recordNote, ownLoopText, loopMissText, loopRules, mainCircuitText, mainCbText, iiAssumedText, zeMismatchText } from '../rules/panel-level.js';
 import { t, tc, tOut, tn, fmtNum, numLocale, lowerFirst } from '../i18n.js';
 import { CMIN } from '../ampacity.js';
 import { isolateLtr } from './bidi.js';
@@ -290,6 +290,7 @@ export function panelDialog({ focusPick = false } = {}) {
             unk.length || ps.level.length ? h('div', { style: UNK }, t('Kontrol edilemeyen ya da sağlanmayan koşullar:'), ...lst(unk, (i) => i.unk), ...ps.level.map((q) => h('div', { class: q.bad ? 'bad' : '', style: 'padding-left:10px' }, q.text))) : '',
             ps.status === 'empty' ? h('div', { style: UNK }, t('Panoda devre yok: denetim yapılmadı')) : ps.status === 'spare' ? h('div', { style: UNK }, t('Panoda yalnız yedek devre var: devre denetimi yapılmadı')) : ps.status !== 'ok' || dr.length ? '' : h('div', { class: 'ok' }, t('Tüm devreler: In ≥ Ib, In ≤ Iz′, devre türüne göre %e ve Σ%e sınırı, KAK ek koruma') + t(', otomatik kesme') + ` [${sysText(r, t)}]` + (r.rows.some((x) => x.motor) ? t(', motor kalkışı') : '') + t(' sağlanıyor')),
             ownDevText(r, fmt, t) ? h('div', { 'data-dev': 'kayit' }, ownDevText(r, fmt, t)) : '',
+            recordNote(r, t) ? h('div', { style: 'color:var(--warn)', 'data-kayit': 'yok' }, recordNote(r, t)) : '',
             iiAssumedText(pn, r, fmt, t) ? h('div', { style: 'color:var(--warn)', 'data-ii': 'kabul' }, iiAssumedText(pn, r, fmt, t)) : '',
             warn.length ? h('div', { style: 'color:var(--warn)' }, t('Uyarılar:'), ...lst(warn, (i) => i.warn && !i.unk)) : '');
         })());

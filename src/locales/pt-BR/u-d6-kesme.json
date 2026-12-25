@@ -6,5 +6,8 @@
   "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In alındı (üretici belgelerindeki en yüksek değer), üretici verisiyle doğrulayın": "A curva {curve} não é definida na IEC 60898-1: como limite superior de disparo instantâneo foi adotado {m}·In (maior valor nos documentos dos fabricantes), confirme com os dados do fabricante",
   "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14,4·In, Z: 3,6·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: limite superior de disparo instantâneo do disjuntor (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14,4·In, Z: 3,6·In, valores típicos do fabricante); acima de 125 A, disjuntor em caixa moldada, 1,2·Ii (IEC 60947-2, tolerância de 20%; 10·In se Ii não for informado).",
   "K (tipik 8…14,4)": "K (típico 8…14,4)",
-  "Z (tipik 2…3,6)": "Z (típico 2…3,6)"
+  "Z (tipik 2…3,6)": "Z (típico 2…3,6)",
+  "Katalog kaydı bu katalogda yok (başka bilgisayarda eklenmiş olabilir), alanlardaki değerler kullanıldı: {list}": "Registro ausente neste catálogo (pode ter sido adicionado em outro computador), foram usados os valores dos campos: {list}",
+  "Katalog kaydı kullanılmadı, cihazın türü ya da eğrisi kayıtla uyuşmuyor; alanlardaki değerler geçerli: {list}": "Registro do catálogo não usado, o tipo ou a curva do dispositivo não corresponde ao registro; valem os valores dos campos: {list}",
+  "Cihazı katalogdan yeniden seçin ya da kaydı kataloğa içe aktarın": "Selecione o dispositivo novamente no catálogo ou importe o registro para o catálogo"
 }

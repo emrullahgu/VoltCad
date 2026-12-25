@@ -6,5 +6,8 @@
   "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In alındı (üretici belgelerindeki en yüksek değer), üretici verisiyle doğrulayın": "{curve} 곡선은 IEC 60898-1에 정의되어 있지 않습니다: 순시 트립 상한값을 {m}·In으로 적용했습니다(제조사 문서의 최댓값). 제조사 데이터로 확인하십시오",
   "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14,4·In, Z: 3,6·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: 회로 차단기의 순시 트립 상한값 (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14.4·In, Z: 3.6·In, 제조사 대표값), 125 A 초과는 배선용 차단기, 1.2·Ii (IEC 60947-2, 허용오차 20%, Ii 미입력 시 10·In).",
   "K (tipik 8…14,4)": "K (일반적으로 8…14.4)",
-  "Z (tipik 2…3,6)": "Z (일반적으로 2…3.6)"
+  "Z (tipik 2…3,6)": "Z (일반적으로 2…3.6)",
+  "Katalog kaydı bu katalogda yok (başka bilgisayarda eklenmiş olabilir), alanlardaki değerler kullanıldı: {list}": "이 카탈로그에 기록이 없음(다른 컴퓨터에서 추가되었을 수 있음), 입력란의 값을 사용: {list}",
+  "Katalog kaydı kullanılmadı, cihazın türü ya da eğrisi kayıtla uyuşmuyor; alanlardaki değerler geçerli: {list}": "카탈로그 기록을 사용하지 않음, 기기 종류 또는 곡선이 기록과 일치하지 않아 입력란의 값을 적용: {list}",
+  "Cihazı katalogdan yeniden seçin ya da kaydı kataloğa içe aktarın": "카탈로그에서 기기를 다시 선택하거나 기록을 카탈로그로 가져오십시오"
 }

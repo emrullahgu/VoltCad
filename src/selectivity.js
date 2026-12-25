@@ -63,10 +63,10 @@ export function recordDevice(rec, { In, Ii = null, curve = '', kind = '' } = {})
 }
 /**
  * Ana şalterin girilen Ii ayarı (A); yoksa null. rec: ana şalterin katalog kaydı — kayıt Ii vermiyorsa, eski sürümün kayıtla birlikte
- * yazdığı mainIix = 10 (ve mainIi = 10·In) girilmiş ayar değil kabuldür. Eski sürüm Ii'yi yalnız Ii_x alanından okurdu: kayıtta Ii varsa o geçerlidir.
+ * yazdığı mainIix = 10 (ve mainIi = 10·In) girilmiş ayar değil kabuldür; kayıt katalogda yoksa da öyle (kaydın Ii verip vermediği bilinemez). Eski sürüm Ii'yi yalnız Ii_x alanından okurdu: kayıtta Ii varsa o geçerlidir.
  */
-export function mainIiOf(pn, In, rec = null) {
-  const made = !!rec && !(+rec.trip?.params?.Ii_x > 0) && +pn.mainIix === 10, k = made ? recordIiX(rec) : +pn.mainIix, x = k > 0 ? k * In : null;
+export function mainIiOf(pn, In, rec = catalogRecord(pn.mainCatalogId)) {
+  const made = (!!rec || !!pn.mainCatalogId) && !(+rec?.trip?.params?.Ii_x > 0) && +pn.mainIix === 10, k = made ? recordIiX(rec) : +pn.mainIix, x = k > 0 ? k * In : null;
   return +pn.mainIi > 0 && +pn.mainIi >= +(In || 0) /* In'den küçükse A yerine kat yazılmıştır: rowIi gibi girilmemiş sayılır */ && !(made && Math.abs(+pn.mainIi - 10 * In) < 1e-6) ? +pn.mainIi : x;
 }
 /** Ana şalterin katalog kaydından cihazı (yoksa ya da pano alanlarıyla çelişiyorsa null) */
@@ -78,8 +78,8 @@ export function mainOwnDevice(pn, In, catalog = null) {
 export function rowOwnDevice(r, catalog = null, In = rowIn(r)) {
   if (!(In > 0)) return null;
   if (r?.tcc && typeof r.tcc === 'object') { const d = normalizeTccDevice(r.tcc); d.device.In = d.device.In || In; return d; }
-  const mccb = isMccbSize(In) || String(r?.devKind || '').toUpperCase() === 'MCCB';
-  return recordDevice(catalogRecord(r?.catalogId, catalog), { In, Ii: rowIi({ ...r, InUsed: In }), curve: r?.curve, kind: mccb ? 'MCCB' : '' });
+  const dk = String(r?.devKind || '').toUpperCase(), kind = isMccbSize(In) ? 'MCCB' : dk === 'MCB' || dk === 'MCCB' ? dk : '';
+  return recordDevice(catalogRecord(r?.catalogId, catalog), { In, Ii: rowIi({ ...r, InUsed: In }), curve: r?.curve, kind });
 }
 const recState = (id, catalog, fits) => {
   if (!id || !(typeof catalog === 'function' || catalogFn)) return null; // katalog bağlı değilse kaydın olup olmadığı söylenemez

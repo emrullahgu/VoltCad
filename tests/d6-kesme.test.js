@@ -137,3 +137,39 @@ test('K ve Z: otomatik kesmede üretici belgelerindeki en yüksek üst sınır (
   // üst cihaz: K40 en erken 8 · 40 = 320 A (değişmedi)
   near(SEL.band({ kind: 'MCB', curve: 'K', In: 40 }).magLo, 320, 0.01);
 });
+
+test('kullanılmayan katalog kaydı: tür / eğri değişmiş ya da bu katalogda yok; cihaz başına bir kez söylenir', async () => {
+  const off = SEL.setDeviceCatalog(lookup);
+  try {
+    const say = (s, re) => (String(s).match(re) || []).length;
+    const ana = pano({ Ze: 0.2, mainCatalogId: 'yok-ana' }, row({ catalogId: 'b16', curve: 'C' }), row({ no: '2', catalogId: 'yok-2' }), row({ no: '3', catalogId: 'b16' }));
+    const tali = pano({ name: 'TP', parent: 'ADP' }, row({})); Object.assign(tali.feeder, { In: 100, devKind: 'MCB', curve: 'C', catalogId: 'tm' });
+    const { res, D } = both([ana, tali]), r = res.get('ADP');
+    assert.deepEqual(r.rows.map((x) => x.recIssue?.state ?? null), ['changed', 'missing', null, 'changed']);
+    assert.equal(r.mainRecIssue.state, 'missing');
+    const csv = panelCsv(ana, [ana, tali], null);
+    for (const [id, n] of [['yok-ana', 1], ['yok-2', 1], ['b16', 1], ['tm', 1]]) assert.equal(say(csv, new RegExp(`\\(${id}\\)`, 'g')), n, id);
+    assert.match(csv, /bu katalogda yok.*2 \(yok-2\).*Ana şalter \(yok-ana\)/); assert.match(csv, /türü ya da eğrisi kayıtla uyuşmuyor.*1 \(b16\).*→TP \(tm\)/);
+    // BOYUTLANDIR: devre ve çıkış kendi satır notunda, ana şalter proje iletisinde; birer kez
+    const notes = D.rows.filter((x) => x.pano === 'ADP').map((x) => x.notes.filter((s) => /Katalog kaydı/.test(s)));
+    assert.deepEqual(notes.map((x) => x.length), [1, 1, 0, 1]); assert.match(notes[0][0], /uyuşmuyor.*b16/); assert.match(notes[1][0], /bu katalogda yok.*yok-2/);
+    assert.deepEqual(D.issues.filter((i) => i.code === 'record').map((i) => i.text.includes('yok-ana')), [true]);
+    // PANO penceresi ve rapor
+    const w = await pencere(ana); assert.equal(say(w.text, /yok-2/g), 1); assert.equal(say(w.text, /yok-ana/g), 1);
+    const rp = await rapor([ana]); if (rp) assert.match(rp, /yok-2/);
+    // bilgi iletisidir: denetimleri yapılmış panoyu "uygun değil" yapmaz
+    assert.ok(!panelStatus(ana, r).level.some((x) => x.code === 'PNL.RECORD'));
+  } finally { off(); }
+  // katalog bağlı değilse (ör. sunucu tarafı hesap) kaydın yokluğu söylenemez
+  const p = pano({ Ze: 0.2 }, row({ catalogId: 'yok-2' })); assert.equal(computeProject([p]).get('ADP').rows[0].recIssue, undefined);
+});
+
+test('kaydı bulunamayan ana şalterde eski sürümün yazdığı 10·In girilmiş ayar sayılmaz', () => bound(() => {
+  // Elle: 250 A kompakt şalter; girilmemiş Ii'de üst cihazın en erken açması 5·In (C alt sınırı) = 1250 A < Ik 1800 A → kısmi; 10·In sayılırsa 0,8 · 2500 = 2000 A → "tam"
+  const p = pano({ mainIn: 250, mainKind: 'MCCB', mainCatalogId: 'yok-ana', mainIix: 10, mainIi: 2500, Ik3: 1.8 }, row({}));
+  assert.equal(SEL.mainIiOf(p, 250), null);
+  const r = computeProject([p]).get('ADP'); assert.notEqual(r.rows[0].sel.level, 'tam');
+  assert.match(panelCsv(p, [p], null), /10·In kabul edildi.*Ana şalter \(Ii = 2500 A\)/);
+  // kullanıcının yazdığı ayar (mainIix silinir) ve 10'dan farklı kat girilmiş ayardır
+  assert.equal(SEL.mainIiOf({ ...p, mainIix: undefined }, 250), 2500); assert.equal(SEL.mainIiOf({ ...p, mainIix: 7, mainIi: 1750 }, 250), 1750);
+}));

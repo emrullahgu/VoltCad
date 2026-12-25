@@ -6,5 +6,8 @@
   "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In alındı (üretici belgelerindeki en yüksek değer), üretici verisiyle doğrulayın": "Curve {curve} is not defined in IEC 60898-1: upper instantaneous trip limit taken as {m}·In (highest value in manufacturers’ documents), confirm with manufacturer data",
   "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14,4·In, Z: 3,6·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: upper limit of instantaneous tripping of the circuit breaker (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14.4·In, Z: 3.6·In, typical manufacturer values); above 125 A moulded-case circuit breaker, 1.2·Ii (IEC 60947-2, 20% tolerance; 10·In if Ii is not entered).",
   "K (tipik 8…14,4)": "K (typical 8…14.4)",
-  "Z (tipik 2…3,6)": "Z (typical 2…3.6)"
+  "Z (tipik 2…3,6)": "Z (typical 2…3.6)",
+  "Katalog kaydı bu katalogda yok (başka bilgisayarda eklenmiş olabilir), alanlardaki değerler kullanıldı: {list}": "Catalogue record not in this catalogue (it may have been added on another computer), values in the fields were used: {list}",
+  "Katalog kaydı kullanılmadı, cihazın türü ya da eğrisi kayıtla uyuşmuyor; alanlardaki değerler geçerli: {list}": "Catalogue record not used, the device type or curve does not match the record; the values in the fields apply: {list}",
+  "Cihazı katalogdan yeniden seçin ya da kaydı kataloğa içe aktarın": "Select the device from the catalogue again or import the record into the catalogue"
 }

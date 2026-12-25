@@ -38,6 +38,7 @@ export const PANEL_LEVEL = {
   'PNL.ICNMOT': { severity: 'warning', clause: 'IEC 60909-0 (6.10)' },
   'PNL.FEEDVD': { severity: 'error', clause: 'IEC 60364-5-52 525' },
   'PNL.ZENET': { severity: 'warning', clause: 'IEC 60364-4-41 411.4.4' },
+  'PNL.RECORD': { severity: 'warning', clause: '' },
   'PNL.LOADUNK': { severity: 'unchecked', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
   'PNL.LOOPUNK': { severity: 'unchecked', clause: 'IEC 60364-4-41 411.3.2' },
   'PNL.ICNUNK': { severity: 'unchecked', clause: 'IEC 60364-4-43 434.5.1' },
@@ -122,6 +123,14 @@ export function ownDevText(res, nf, t) {
 /** Kendi kaydı olan satırın döngü sonucu (pano penceresi ipucu ve rapor) */
 export const ownLoopText = (r, nf, t) => t('Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I"k1min = {ik} A, en büyük hat boyu {lmax} m', {
   zs: nf(r.loop.Zs, 3), dev: selDeviceText(r.ownDev, t === tOut), ia: nf(r.loop.Ia, 0), zsia: nf(r.loop.Zs * r.loop.Ia, 1), op: r.loop.ok ? '≤' : '>', u0: nf(r.loop.Ulim, 0), ik: nf(r.loop.Ikmin, 0), lmax: nf(r.loop.Lmax, 0) });
+/** Kullanılmayan katalog kaydının nedeni: 'missing' (kayıt bu bilgisayardaki katalogda yok) | 'changed' (kayıt uygulandıktan sonra tür ya da eğri değişmiş) */
+export const recordIssueText = (state, list, t) => (state === 'missing' ? t('Katalog kaydı bu katalogda yok (başka bilgisayarda eklenmiş olabilir), alanlardaki değerler kullanıldı: {list}', { list })
+  : t('Katalog kaydı kullanılmadı, cihazın türü ya da eğrisi kayıtla uyuşmuyor; alanlardaki değerler geçerli: {list}', { list }));
+/** Panodaki kullanılmayan kayıtlar (devre, tali pano çıkışı, ana şalter), her cihaz bir kez; yoksa '' */
+export function recordNote(res, t) {
+  const all = [...(res?.rows || []).filter((r) => r.recIssue).map((r) => [String(r.no), r.recIssue]), ...(res?.mainRecIssue ? [[t('Ana şalter'), res.mainRecIssue]] : [])];
+  return ['missing', 'changed'].map((s) => [s, all.filter((x) => x[1].state === s).map(([n, q]) => `${n} (${q.id})`)]).filter((x) => x[1].length).map(([s, L]) => recordIssueText(s, L.join(', '), t)).join('. ');
+}
 /** Ii girilmemiş kompakt şalterler (devre, tali pano çıkışı, ana şalter): hesap 10·In kabul eder; yoksa '' */
 export function iiAssumedText(pn, res, nf, t) {
   const L = (res?.rows || []).filter((r) => (r.mccb || r.ownDev) && r.IiAssumed && r.IiUsed > 0).map((r) => `${r.no} (Ii = ${nf(r.IiUsed, 0)} A)`);
@@ -151,6 +160,8 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   if (res.warnMainCb) out.push({ code: 'PNL.MAINCB', text: mainCbText(res, t) });
   const ze = zeMismatchText(pn, res, (v) => nf(v, 4), t);
   if (ze) out.push({ code: 'PNL.ZENET', text: ze });
+  const kayit = recordNote(res, t);
+  if (kayit) out.push({ code: 'PNL.RECORD', text: kayit });
   const icn = icnStatus(pn, res);
   if (res.IkMotor > 0 && icn.ok && icn.icn < res.Ik3 + res.IkMotor) out.push({ code: 'PNL.ICNMOT', text: t('Kesme kapasitesi motor katkısıyla aşılabilir: Ik3 {ik} kA + motorlar en çok {mot} kA > Icn {icn} kA; KISADEVRE ile hesaplayın', { ik: nf(res.Ik3, 2), mot: nf(res.IkMotor, 2), icn: nf(icn.icn, 1) }) });
   const rows = res.rows || [], add = (code, text) => out.push({ code, text });

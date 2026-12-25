@@ -6,5 +6,8 @@
   "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In alındı (üretici belgelerindeki en yüksek değer), üretici verisiyle doğrulayın": "المنحنى {curve} غير معرّف في IEC 60898-1: أُخذ الحد الأعلى للفصل اللحظي {m}·In (أعلى قيمة في وثائق الشركات المصنعة)، أكّده ببيانات الشركة المصنعة",
   "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14,4·In, Z: 3,6·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: الحد الأعلى للفصل اللحظي لقاطع الدارة (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1؛ K: 14.4·In, Z: 3.6·In، قيم نموذجية للشركة المصنعة)؛ فوق 125 A قاطع دارة بغلاف مقولب، 1.2·Ii (IEC 60947-2، تفاوت 20%؛ 10·In إذا لم يُدخل Ii).",
   "K (tipik 8…14,4)": "K (نموذجيًا 8…14.4)",
-  "Z (tipik 2…3,6)": "Z (نموذجيًا 2…3.6)"
+  "Z (tipik 2…3,6)": "Z (نموذجيًا 2…3.6)",
+  "Katalog kaydı bu katalogda yok (başka bilgisayarda eklenmiş olabilir), alanlardaki değerler kullanıldı: {list}": "السجل غير موجود في هذا الكتالوج (ربما أُضيف على حاسوب آخر)، استُخدمت القيم الموجودة في الحقول: {list}",
+  "Katalog kaydı kullanılmadı, cihazın türü ya da eğrisi kayıtla uyuşmuyor; alanlardaki değerler geçerli: {list}": "لم يُستخدم سجل الكتالوج، نوع الجهاز أو منحناه لا يطابق السجل؛ تسري القيم الموجودة في الحقول: {list}",
+  "Cihazı katalogdan yeniden seçin ya da kaydı kataloğa içe aktarın": "اختر الجهاز من الكتالوج مجددًا أو استورد السجل إلى الكتالوج"
 }

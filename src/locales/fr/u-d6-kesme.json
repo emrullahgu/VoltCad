@@ -6,5 +6,8 @@
   "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In alındı (üretici belgelerindeki en yüksek değer), üretici verisiyle doğrulayın": "La courbe {curve} n’est pas définie dans l’IEC 60898-1 : limite supérieure de déclenchement instantané prise à {m}·In (valeur la plus élevée des documents des fabricants), à confirmer avec les données du fabricant",
   "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14,4·In, Z: 3,6·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: limite supérieure du déclenchement instantané du disjoncteur (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 ; K: 14,4·In, Z: 3,6·In, valeurs typiques du fabricant) ; au-delà de 125 A, disjoncteur boîtier moulé, 1,2·Ii (IEC 60947-2, tolérance 20 % ; 10·In si Ii n’est pas saisi).",
   "K (tipik 8…14,4)": "K (typique 8…14,4)",
-  "Z (tipik 2…3,6)": "Z (typique 2…3,6)"
+  "Z (tipik 2…3,6)": "Z (typique 2…3,6)",
+  "Katalog kaydı bu katalogda yok (başka bilgisayarda eklenmiş olabilir), alanlardaki değerler kullanıldı: {list}": "Fiche absente de ce catalogue (peut-être ajoutée sur un autre ordinateur), valeurs des champs utilisées : {list}",
+  "Katalog kaydı kullanılmadı, cihazın türü ya da eğrisi kayıtla uyuşmuyor; alanlardaki değerler geçerli: {list}": "Fiche du catalogue non utilisée, le type ou la courbe de l’appareil ne correspond pas à la fiche ; les valeurs des champs s’appliquent : {list}",
+  "Cihazı katalogdan yeniden seçin ya da kaydı kataloğa içe aktarın": "Sélectionnez de nouveau l’appareil dans le catalogue ou importez la fiche dans le catalogue"
 }
