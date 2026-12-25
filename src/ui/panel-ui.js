@@ -316,8 +316,10 @@ export function panelDialog({ focusPick = false } = {}) {
       if (!nv || C.project.list.some((p) => p !== pn && p.name === nv)) { toast(t('Pano adı boş veya kullanımda'), true); e.target.value = pn.name; return; }
       const q = renamePanel({ project: () => C.project, doc: H().modelDoc, pn, to: nv, save: () => C.save() });
       e.target.value = pn.name; refresh();
+      const sema = q.schem ? t('SEMAURET ile şemayı yeniden üretin (kilitli sayfada elle düzeltin)') : '';
       if (q.nested) toast(t('Çizimde {n} sembol eski pano adıyla kaldı; DEVRE komutuyla yeniden atayın', { n: q.nested }), true);
-      else if (q.changed) toast(t('Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.', { n: q.changed }));
+      else if (q.changed) toast(t('Pano adı çizimde {n} nesnede güncellendi (sembol, güzergâh, etiket). Daha önce yerleştirilen tek hat, cetvel ve kolon şeması eski adı taşır; yeniden yerleştirin.', { n: q.changed }) + (sema ? ` ${sema}.` : ''));
+      else if (sema) toast(sema);
     } });
     let zeIn, ik3In;
     const projBar = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:8px;margin-bottom:6px' },

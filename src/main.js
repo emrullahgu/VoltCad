@@ -1520,7 +1520,9 @@ app.circuitAssign = async () => {
     for (const after of routeEntities(key, rp, { label: res.label, cable: row?.cable, textHeight: app.textHeight || oldH || noteHeight(editor, doc) })) ch.push({ id: newEntityId(), before: null, after });
     toast(t('Linye {key}: {polyLength} m güzergâh', { key, polyLength: fmt(polyLength(rp) * unitToMeter(doc.units), 1) }));
   }
-  ch.push(...leftCircuitChanges(doc, ids, key, { newId: newEntityId, ortho: res.ortho, textHeight: noteHeight(editor, doc), keepHeight: !app.textHeight, rowOf: (p, n) => panelByName(p)?.circuits.find((c) => String(c.no) === String(n)), panels: panelProject.list.map((p) => p.name) }));
+  const left = leftCircuitChanges(doc, ids, key, { newId: newEntityId, ortho: res.ortho, textHeight: noteHeight(editor, doc), keepHeight: !app.textHeight, rowOf: (p, n) => panelByName(p)?.circuits.find((c) => String(c.no) === String(n)), panels: panelProject.list.map((p) => p.name) });
+  ch.push(...left);
+  const redrawn = left.filter((c) => c.after?._circuit).map((c) => c.after._circuit), redrawnNote = redrawn.length ? t('Sembolü azalan devrelerin güzergâhı yeniden çizildi: {v}.', { v: redrawn.join(', ') }) : '';
   // çizim + pano cetveli (eski panolar dahil) tek geri alma adımında
   const pn = panelByName(res.pano);
   const names = [...new Set([res.pano, ...ents.map((e) => getAttr(e, 'PANO') || '')])].filter((n) => panelByName(n));
@@ -1528,8 +1530,8 @@ app.circuitAssign = async () => {
     (pns) => pns.map((p) => [p, syncPanel(p, doc, unitToMeter(doc.units), { extraPct: +p.routeExtra || 0, vertical: +p.vertical || 0, autoPhase: true, panels: panelProject.list.map((q) => q.name) })]));
   if (pn) {
     const r = synced.find(([p]) => p === pn)[1];
-    toast(t('{key}: {n} sembol atandı{added}{changes}', { key, n: ids.length, added: r.added.length ? t(' — cetvele {list} numaralı devre eklendi', { list: r.added.join(', ') }) : '', changes: r.changes.length ? ` — ${r.changes.join('; ')}` : '' }));
-  }
+    toast(t('{key}: {n} sembol atandı{added}{changes}', { key, n: ids.length, added: r.added.length ? t(' — cetvele {list} numaralı devre eklendi', { list: r.added.join(', ') }) : '', changes: r.changes.length ? ` — ${r.changes.join('; ')}` : '' }) + (redrawnNote ? `. ${redrawnNote}` : ''));
+  } else if (redrawnNote) toast(redrawnNote);
   renderLayers();
 };
 

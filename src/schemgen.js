@@ -119,12 +119,12 @@ export function normalizeRules(rules) {
   return out;
 }
 /** Sayfada çizilen devre değerleri (kayıt: circuits[].v; cetvel sonradan değişince karşılaştırılır — src/cabinet/schemdev.js) */
-export const DRAWN = ['BASLIK', 'P', 'IN', 'KABLO', 'KUTUP'];
-/** Çıktı dilinden bağımsız karşılaştırma değerleri; KUTUP: faz ve kaçak akım düzeni (yerleşik besleme makrosu) */
-export const drawnValues = (c) => ({ BASLIK: str([c.no, c.name].filter(Boolean).join(' ')), P: String(c.pKw ?? ''), IN: String(c.inA || ''), KABLO: c.cable || '', KUTUP: [c.phase || '3F', c.rcbo ? 'RCBO' : c.rcd ? 'KAK' : ''].filter(Boolean).join(' ') });
+export const DRAWN = ['BASLIK', 'P', 'IN', 'KABLO', 'KUTUP', 'PANO'];
+/** Çıktı dilinden bağımsız karşılaştırma değerleri; KUTUP: faz ve kaçak akım düzeni (yerleşik besleme makrosu); PANO: başlıkta yazan pano adı */
+export const drawnValues = (c) => ({ BASLIK: str([c.no, c.name].filter(Boolean).join(' ')), P: String(c.pKw ?? ''), IN: String(c.inA || ''), KABLO: c.cable || '', KUTUP: [c.phase || '3F', c.rcbo ? 'RCBO' : c.rcd ? 'KAK' : ''].filter(Boolean).join(' '), PANO: str(c.panel, 60) });
 function drawnRecord(c, it) {
   const src = JSON.stringify(it.macro), all = drawnValues(c);
-  return Object.fromEntries(DRAWN.filter((k) => (k === 'KUTUP' ? it.source === 'builtin' && it.start === 'feeder' : src.includes(`{$${k}}`))).map((k) => [k, all[k]]));
+  return Object.fromEntries(DRAWN.filter((k) => (k === 'KUTUP' ? it.source === 'builtin' && it.start === 'feeder' : src.includes(`{$${k === 'PANO' ? 'BASLIK' : k}}`))).map((k) => [k, all[k]]));
 }
 /** Kalıcı durum (doc.vcSchemgen) doğrulama */
 export function normalizeState(o) {

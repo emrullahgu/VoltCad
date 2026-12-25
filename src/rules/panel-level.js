@@ -46,7 +46,7 @@ export const PANEL_LEVEL = {
 /**
  * Hesabın sessizce varsayılanla (ks = 1, otomatik ana şalter, besleme şeklinin sınırı, yuvarlanmış kablo sayısı) değiştirdiği
  * geçersiz pano değerleri: "ks = -0,5; n = 2,6" ya da ''. Boş alan varsayılan demektir. U, Ze, x′, Ik3, sıcaklık, gruplama ve
- * besleme L / S kendi "kontrol edilemedi" kurallarında yazılır.
+ * besleme L / S kendi "kontrol edilemedi" kurallarında yazılır. demand: talep profili etkin ve ks ek çarpan değil (ks kullanılmaz).
  */
 export function panelDataProblem(pn, root = true, demand = false) {
   const f = pn.feeder || {}, out = [];
@@ -128,7 +128,7 @@ export function panelLevelIssues(pn, res, nf, t, conflictText) {
   const out = [], f = pn.feeder || {};
   const Id = Math.max(res.It || 0, res.Imax || 0), Ineed = Math.max(Id, res.IbMax?.I || 0);
   const root = !pn.parent || res.rootFeed !== false;
-  const veri = panelDataProblem(pn, root, !!res.demand);
+  const veri = panelDataProblem(pn, root, !!res.demand && !res.demand.useKs);
   if (veri) out.push({ code: 'PNL.PDATA', text: t('Geçersiz pano değeri, sonuç denetlenemedi: {liste}', { liste: veri }) });
   if (Id > 0 && !res.main) out.push({ code: 'PNL.NOMAIN', text: t('Ana şalter seçilemedi: talep akımı {I} A için uygun anma akımı yok', { I: nf(Ineed, 0) }) });
   if (res.warnMain) out.push({ code: 'PNL.MAIN', text: res.warnMainBy === 'circuit' ? mainCircuitText(res, nf, t) : t('Ana şalter {main} A < talep akımı {I} A (en yüklü faz)', { main: res.main, I: nf(Id, 1) }) });

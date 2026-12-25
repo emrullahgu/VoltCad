@@ -19,20 +19,28 @@ export function renamePanelData(project, from, to) {
   }
   const pn = project?.list?.find((p) => p.name === from || p.name === to), nos = new Set((pn?.circuits || []).map((c) => String(c.no)));
   const id = idRenamer(from, to, (project?.list || []).map((p) => p.name), nos);
-  for (const x of Object.values(project?.ext || {})) walk(x, id, EXT_FIELDS, from, to);
+  for (const x of Object.values(project?.ext || {})) {
+    const m = x?.panels;
+    if (!m || typeof m !== 'object' || Array.isArray(m)) { walk(x, id, EXT_FIELDS, from, to); continue; }
+    // panels: anahtarı adın kendisidir ve yukarıda taşındı; "D1A/1" adı "D1A" panosunun 1. devresi sanılıp yeniden çevrilmez
+    for (const v of Object.values(m)) walk(v, id, EXT_FIELDS, from, to);
+    const rest = { ...x }; delete rest.panels; walk(rest, id, EXT_FIELDS, from, to);
+    for (const k of Object.keys(x)) if (k !== 'panels' && !Object.hasOwn(rest, k)) delete x[k];
+    for (const k of Object.keys(rest)) put(x, k, rest[k]);
+  }
 }
 /** Pano silindi: ayarları da silinir (yoksa raporda sahipsiz kalır) */
 export function dropPanelData(project, name) { for (const m of stores(project)) if (own(m, name) !== undefined) delete m[name]; }
 
 /**
  * Panoyu siler; tali panoları üst panosuna bağlanır. Onlar, silinen panoda tanımlı topraklama sistemini (pano alanı ya da ağdaki bara kaydı) ve
- * kök silindiyse boş olan besleme şeklini alır: yoksa TT tesis TN sayılır, Σ%e sınırı denetlenmez.
+ * kök silindiyse besleme şeklini alır: yoksa TT tesis TN sayılır, Σ%e sınırı değişir (tali panonun kendi besleme alanı pencerede kapalıdır, hesapta kullanılmaz).
  */
 export function deletePanel(project, pn, net = null) {
   const busSys = (n) => net?.buses?.find((b) => b?.name === n)?.sys || '', sys = pn.sys || busSys(pn.name);
   for (const p of project.list) if (p !== pn && p.parent === pn.name) {
-    p.parent = pn.parent || '';
-    if (!p.parent && !p.supply && pn.supply) p.supply = pn.supply;
+    p.parent = project.list.some((x) => x !== pn && x.name === pn.parent) ? pn.parent : '';
+    if (!p.parent && pn.supply) p.supply = pn.supply;
     if (sys && !p.sys && !busSys(p.name)) p.sys = sys;
   }
   dropPanelData(project, pn.name);
@@ -107,16 +115,47 @@ export function renamePanelChanges(doc, from, to, names = []) {
 }
 
 /**
+ * SEMAURET (src/schemgen.js) kayıtlarındaki pano adını yerinde değiştirir: sayfa nesnelerinin _sg işareti, sayfa kaydının devreleri ve grubu,
+ * yol verme seçimleri. Sayfadaki yazılar eski kalır (PANO.SEMAESKI bildirir, SEMAURET yeniler). dry: yalnız sayar. @returns {number} değişen kayıt
+ */
+export function renameSchem(doc, from, to, names, dry = false) {
+  const all = new Set(names); let n = 0;
+  const key = (k) => { if (typeof k !== 'string' || splitCircuitKey(k, all)?.pano !== from) return k; n++; return to + k.slice(from.length); };
+  for (const L of doc.layouts || []) {
+    const pd = typeof doc.paperDoc === 'function' ? doc.paperDoc(L) : L._doc;
+    for (const { e } of pd?.items?.values() || []) {
+      const i = typeof e?._sg === 'string' ? e._sg.indexOf(':') + 1 : 0;
+      if (i) { const v = e._sg.slice(0, i) + key(e._sg.slice(i)); if (!dry) e._sg = v; }
+    }
+  }
+  const st = doc.vcSchemgen;
+  for (const p of st?.pages || []) {
+    if (p.group === from) { n++; if (!dry) p.group = to; }
+    for (const c of p.circuits || []) {
+      const v = key(c.key);
+      if (v === c.key || dry) continue;
+      c.key = v;
+      if (c.v?.BASLIK != null && c.v.PANO == null) c.v.PANO = from; // eski kayıt: sayfada yazan ad
+    }
+  }
+  const ov = st?.settings?.overrides;
+  for (const k of Object.keys(ov || {})) { const v = key(k); if (v !== k && !dry) { const x = ov[k]; delete ov[k]; put(ov, v, x); } }
+  return n;
+}
+
+/**
  * Panoyu her yerde yeniden adlandırır: proje (tali panoların üst panosu, hesap ayarları), ağ modeli ve çizim. Çizim ya da ağ değişiyorsa tek
  * geri alma adımıdır (geri al pano adını da döndürür). project: güncel proje (işlev — geri almada yeniden okunur).
- * @returns {{changed: number, nested: number}} değişen çizim nesnesi; blok / dizi içinde eski adla kalan sembol
+ * @returns {{changed: number, nested: number, schem: number}} değişen çizim nesnesi; blok / dizi içinde eski adla kalan sembol; SEMAURET kaydı
  */
 export function renamePanel({ project, doc, pn, to, save = () => {} }) {
   const from = pn.name, names = project().list.map((p) => p.name);
   const changes = renamePanelChanges(doc, from, to, names), net0 = doc.net ?? null, net1 = renameNet(net0, from, to, names);
+  const schem = renameSchem(doc, from, to, names, true);
   const apply = (a, b, net) => {
     const P = project(), p = P?.list?.find((x) => x === pn) || P?.list?.find((x) => x.name === a);
     if (p?.name === a && !P.list.some((x) => x !== p && x.name === b)) {
+      if (schem) renameSchem(doc, a, b, P.list.map((x) => x.name));
       for (const x of P.list) if (x.parent === a) x.parent = b;
       renamePanelData(P, a, b);
       p.name = b;
@@ -125,6 +164,6 @@ export function renamePanel({ project, doc, pn, to, save = () => {} }) {
     }
   };
   apply(from, to, net1);
-  if (changes.length || net0 !== net1) doc.commit(t('Pano adı: {from} → {to}', { from, to }), changes, { undo: () => apply(to, from, net0), redo: () => apply(from, to, net1) });
-  return { changed: changes.length, nested: [...nestedCircuits(doc).values()].filter((q) => q.pano === from).reduce((s, q) => s + q.n, 0) };
+  if (changes.length || net0 !== net1 || schem) doc.commit(t('Pano adı: {from} → {to}', { from, to }), changes, { undo: () => apply(to, from, net0), redo: () => apply(from, to, net1) });
+  return { changed: changes.length, nested: [...nestedCircuits(doc).values()].filter((q) => q.pano === from).reduce((s, q) => s + q.n, 0), schem };
 }

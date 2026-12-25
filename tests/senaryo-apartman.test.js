@@ -25,6 +25,8 @@ import { buildNetModel, normalizeNet } from '../src/net/model.js';
 import { runLoadFlow } from '../src/net/loadflow.js';
 import { dimensionProject, applyDimension } from '../src/net/dimension.js';
 import { electricalReport } from '../src/elreport.js';
+import { generate, scanGenerated, circuitsFromPanels } from '../src/schemgen.js';
+import { schemForPanel, schemConsistency } from '../src/cabinet/schemdev.js';
 
 const near = (a, b, rel, msg = '') => assert.ok(Math.abs(a - b) <= Math.max(1e-9, Math.abs(b) * rel), `${msg} ${a} ≈ ${b}`);
 const c = (no, desc, kind, phase, P, cos, L, cable, S, x = {}) => ({ no, desc, kind, phase, P, cos, L, cable, S, curve: 'B', In: 0, rcd: kind !== 'motor', rcdIdn: 30, rcdType: 'A', ...x });
@@ -241,4 +243,58 @@ test('kolon ikiye ayrılır, kat ve kök pano silinir: toplamlar tutar, tali pan
   deletePanel(P, ad(P, 'ADP'), doc.net);
   const r = computeProject(P.list).get('DUKKAN'); assert.equal(r.sys, 'TT'); assert.equal(lim, 1.5); assert.equal(r.rows[0].limT, lim);
   doc.net = null;
+});
+
+test('pano adı: "D1" değişince "D1/2" panosunun güzergâhı ve etiketi taşınmaz', () => {
+  kur({ cur: 0, ext: {}, source: null, list: [pano('ADP', '', 'NYY 5x10', 10, 5, []), pano('D1', 'ADP', 'NYY 5x10', 10, 5, []), pano('D1/2', 'ADP', 'NYY 5x10', 10, 5, [])] });
+  daireler(['D1', 'D1/2']); const et = etiketler('D1/2'), sat = satir('D1/2'); assert.equal(et.length, 3);
+  renamePanel({ project: () => P, doc, pn: ad(P, 'D1'), to: 'YENI' });
+  assert.deepEqual(etiketler('D1/2'), et); assert.deepEqual(satir('D1/2'), sat); assert.equal(etiketler('YENI').length, 3);
+  assert.equal(ents().filter((e) => e._circuit?.startsWith('D1/2/')).length, 3); tutarli('D1/2');
+});
+
+test('pano adı eski ad + "/" + devre no olunca ("D1A" → "D1A/1") panonun kendi ayarları kaybolmaz', () => {
+  kur(apartman()); P.ext = { thermal: { panels: { D1A: { W: 600 }, D1B: { W: 500 } } }, arcflash: { buses: { 'P:D1A': { gap: 32 }, 'C:D1A/1': { gap: 25 } } } }; const once = structuredClone(P);
+  renamePanel({ project: () => P, doc, pn: ad(P, 'D1A'), to: 'D1A/1' });
+  assert.deepEqual(P.ext, { thermal: { panels: { 'D1A/1': { W: 600 }, D1B: { W: 500 } } }, arcflash: { buses: { 'P:D1A/1': { gap: 32 }, 'C:D1A/1/1': { gap: 25 } } } });
+  renamePanel({ project: () => P, doc, pn: ad(P, 'D1A/1'), to: 'D1A' }); assert.deepEqual(P, once);
+});
+
+test('pano adı: SEMAURET sayfaları ve yol verme seçimi yeni ada bağlanır; yeniden üretimde cihaz ve sayfa ikilenmez', () => {
+  kur(apartman()); const uret = () => generate(doc, { circuits: circuitsFromPanels(P.list, { overrides: doc.vcSchemgen?.settings.overrides }), settings: { overrides: doc.vcSchemgen?.settings.overrides || { 'ORTAK/2': { start: 'yd' } } }, panels: P.list.map((p) => p.name) });
+  uret(); const sayfa = scanGenerated(doc).length, cihaz = (n) => [...(schemForPanel(doc, ad(P, n), P.list)?.tags || [])].sort(), tag = cihaz('ORTAK'), st = structuredClone(doc.vcSchemgen); assert.ok(tag.length > 10);
+  renamePanel({ project: () => P, doc, pn: ad(P, 'ORTAK'), to: 'ORTAK-ALAN' });
+  assert.deepEqual(cihaz('ORTAK-ALAN'), tag); assert.deepEqual(doc.vcSchemgen.settings.overrides, { 'ORTAK-ALAN/2': { start: 'yd' } });
+  assert.ok(scanGenerated(doc).every((p) => !p.locked), 'sayfa elle değişmiş sayılmaz');
+  assert.ok(schemConsistency({ md: doc, pn: ad(P, 'ORTAK-ALAN'), schem: schemForPanel(doc, ad(P, 'ORTAK-ALAN'), P.list) }).some((f) => f.code === 'PANO.SEMAESKI'), 'eski adı yazan sayfa bildirilir');
+  W.go('U'); assert.deepEqual(doc.vcSchemgen, st); assert.deepEqual(cihaz('ORTAK'), tag); W.go('REDO'); assert.deepEqual(cihaz('ORTAK-ALAN'), tag);
+  assert.deepEqual(uret().kept, []); assert.equal(scanGenerated(doc).length, sayfa); assert.deepEqual(cihaz('ORTAK-ALAN'), tag, 'cihaz tanımları korunur');
+});
+
+test('ana pano silinince tali panolar geçerli besleme şeklini alır: kullanılmayan eski alan Σ%e sınırını gevşetmez', () => {
+  for (const [kok, tali, lim] of [['sayac', 'trafo', 1.5], ['trafo', 'sayac', 6.5]]) {
+    const p = apartman(); ad(p, 'ADP').supply = kok; ad(p, 'DUKKAN').supply = tali; // tali panoda alan pencerede kapalıdır, hesap kökünkini kullanır
+    assert.equal(computeProject(p.list).get('DUKKAN').rows[0].limT, lim);
+    deletePanel(p, ad(p, 'ADP')); assert.equal(computeProject(p.list).get('DUKKAN').rows[0].limT, lim);
+  }
+});
+
+test('DEVRE: kopya ayrılınca kaynak devrenin elle çizilmiş güzergâhı olduğu gibi kalır', () => {
+  kur(apartman(() => [])); const s = ins('VC_SPOT', 0, 0, 'E-AYDINLATMA'), at = (x) => ({ ...structuredClone(s), insertionPoint: { x, y: 0, z: 0 } }), yol = (x) => ({ type: 'LWPOLYLINE', layer: 'E-LINYE', flag: 0, _circuit: 'D1A/1', vertices: [[x - 400, 0], [x - 400, 300], [x, 300], [x, 0]].map(([a, b]) => ({ x: a, y: b, bulge: 0 })) });
+  const yazi = (x) => ({ type: 'TEXT', layer: 'E-LINYE', _circuitLabel: 'D1A/1', text: 'D1A/1  NYM 3x1,5', startPoint: { x: x - 200, y: 310, z: 0 }, textHeight: 10 });
+  const sym = [at(0), at(2000)]; for (const e of sym) for (const [k, v] of [['PANO', 'D1A'], ['DEVRE', '1'], ['GUC', '100']]) setAttr(doc, e, k, v);
+  const id = doc.addEntities('x', [sym[0], yol(0), yazi(0), sym[1], yol(2000), yazi(2000)]);
+  const ch = leftCircuitChanges(doc, [id[3]], 'D1B/1', { newId: newItemId });
+  assert.deepEqual(ch.map((c) => [c.id, c.after]), [[id[4], null], [id[5], null]]);
+});
+
+test('ks talep profiline ek çarpanken geçersiz ya da 0 girilirse sonuç "uygun" olmaz; boş alan ve kullanılmayan ks sonucu etkilemez', () => {
+  const hal = (ks, useKs) => { const p = apartman(), d = ad(p, 'D1A'); d.ks = ks; setPanelDemand(makePanelDemandHook(hookOptions({ profile: 'tr-ic-tesisler', useKs }, p.list))); const r = computeProject(p.list).get('D1A'); setPanelDemand(null); near(r.Pt, (useKs && +ks > 0 ? +ks : 1) * 7.1, 1e-9); return panelStatus(d, r).status; };
+  for (const ks of [0, '0', 'abc', -1]) { assert.equal(hal(ks, true), 'unchecked', `ks = ${ks}`); assert.equal(hal(ks, false), 'ok', `ks = ${ks}, kullanılmıyor`); }
+  for (const ks of ['', null, 1, 0.5]) assert.equal(hal(ks, true), 'ok', `ks = ${ks}`);
+});
+
+test('üst pano kaydı projede bulunmayan kök silinince tali panolar kök olur ve besleme şeklini alır', () => {
+  const p = apartman(); Object.assign(ad(p, 'ADP'), { parent: 'YOK', supply: 'trafo' });
+  deletePanel(p, ad(p, 'ADP')); assert.deepEqual([ad(p, 'DUKKAN').parent, ad(p, 'DUKKAN').supply], ['', 'trafo']);
 });

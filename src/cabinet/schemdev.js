@@ -159,7 +159,7 @@ const decDot = (v) => (typeof v === 'string' ? v.replace(/(\d),(?=\d)/g, '$1.') 
  * (DXF / DWG'den açılmış, eski dosya) yalnız çizimde aynı biçimde geçen başlık ve güç denetlenir.
  */
 function staleValues(c, d) {
-  const txt = circuitValues(c), now = drawnValues(c);
+  const txt = { ...circuitValues(c), PANO: c.panel }, now = drawnValues(c);
   if (d.v) {
     const diff = Object.keys(d.v).filter((k) => decDot(d.v[k]) !== decDot(now[k]));
     if (!diff.length) return [];

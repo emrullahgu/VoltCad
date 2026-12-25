@@ -324,9 +324,26 @@ export function autoCircuitChanges(doc, circuits, { pano, start, newId, ortho = 
   return { changes, routes, emptied: emptied.sort(natural), redrawn: redrawn.sort(natural), oldPanos: [...oldPanos].sort(natural) };
 }
 
+/** Güzergâhın noktaya uzaklığı (çizim birimi; yaylar kiriş sayılır) */
+function distToRoute(e, [x, y]) {
+  const M = ocsMatrix(e), v = (e.vertices || []).map((q) => ocsApply(M, [q.x, q.y]));
+  let d = v.length ? Math.hypot(v[0][0] - x, v[0][1] - y) : Infinity;
+  for (let i = 1; i < v.length; i++) {
+    const [ax, ay] = v[i - 1], dx = v[i][0] - ax, dy = v[i][1] - ay, L = dx * dx + dy * dy, u = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)) : 0;
+    d = Math.min(d, Math.hypot(ax + dx * u - x, ay + dy * u - y));
+  }
+  return d;
+}
+const onRoute = (e, p) => distToRoute(e, p) <= 1e-6 * Math.max(1, Math.abs(p[0]), Math.abs(p[1]));
+function nearestRoute(doc, routes, e) {
+  const q = (e.halign || e.valign ? e.endPoint : e.startPoint) || e.startPoint, p = ocsApply(ocsMatrix(e), [q?.x || 0, q?.y || 0]);
+  return routes.reduce((b, id) => { const d = distToRoute(doc.items.get(id).e, p); return d < b.d ? { id, d } : b; }, { id: null, d: Infinity }).id;
+}
+
 /**
  * DEVRE ile başka devreye (keep) geçen sembollerin eski devreleri: eski güzergâh ve etiket silinir, kalan sembol varsa ilk güzergâhın başından
  * yeniden çizilir (AUTODEVRE ile aynı kural). Yapılmazsa kopyalanan dairenin güzergâhı kaynak devrenin boyuna eklenmiş kalır.
+ * Kalan sembollerin hepsine, taşınan sembole uğramayan güzergâhla ulaşılıyorsa (kopyalanan daire) o güzergâhlar olduğu gibi kalır: elle çizilen yol bozulmaz.
  */
 export function leftCircuitChanges(doc, ids, keep, { newId, ortho = true, textHeight = 1, keepHeight = true, rowOf = () => null, panels = [] }) {
   const moved = new Set(ids), idx = routeIndex(doc, panels), out = [];
@@ -335,8 +352,12 @@ export function leftCircuitChanges(doc, ids, keep, { newId, ortho = true, textHe
     if (key === keep || !r?.routes.length || !c.ids.some((id) => moved.has(id))) continue;
     const first = r.routes.map((id) => doc.items.get(id).e).find((e) => e.vertices?.length);
     const rem = c.ids.map((id, i) => ({ id, pt: c.pts[i] })).filter((x) => !moved.has(x.id));
-    for (const id of new Set([...r.routes, ...r.labels])) out.push({ id, before: clone(doc.items.get(id).e), after: null });
-    if (!rem.length || !first) continue;
+    const own = rem.length ? r.routes.filter((id) => !c.ids.some((s, i) => moved.has(s) && onRoute(doc.items.get(id).e, c.pts[i]))) : [];
+    const kept = own.length < r.routes.length && rem.every((x) => own.some((id) => onRoute(doc.items.get(id).e, x.pt))) ? new Set(own) : new Set();
+    // etiket en yakın güzergâhınındır; kalan yolun tek etiketi silinmez
+    if (kept.size) for (const id of r.labels) if (kept.has(nearestRoute(doc, r.routes, doc.items.get(id).e))) kept.add(id);
+    for (const id of new Set([...r.routes, ...r.labels])) if (!kept.has(id)) out.push({ id, before: clone(doc.items.get(id).e), after: null });
+    if (!rem.length || !first || kept.size) continue;
     const st = ocsApply(ocsMatrix(first), [first.vertices[0].x, first.vertices[0].y]);
     const cable = rowOf(c.pano, c.devre)?.cable || newCircuitDefaults(new Set(rem.map((x) => typeKey(doc.items.get(x.id).e).cat))).cable;
     const oldH = keepHeight ? r.labels.map((id) => +doc.items.get(id).e.textHeight).find((v) => v > 0) : 0; // yenilenen etiket boyunu korur

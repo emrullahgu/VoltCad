@@ -82,10 +82,10 @@ export function panelTopology(list = []) {
 }
 
 // ---------------------------------------------------------------- yardımcılar
-/** 'PANO/DEVRE' anahtarını ayırır; pano adında '/' olabilir: bilinen pano adıyla eşleşen ayrım tercih edilir */
+/** 'PANO/DEVRE' anahtarını ayırır; pano adında '/' olabilir: bilinen pano adlarından en uzun eşleşen seçilir ("D1" ile "D1/2") */
 export function splitCircuitKey(key, names = null) {
   const s = String(key ?? '');
-  if (names) for (let i = s.indexOf('/'); i > 0; i = s.indexOf('/', i + 1)) { const p = s.slice(0, i); if (names.has(p) && i < s.length - 1) return { pano: p, devre: s.slice(i + 1) }; }
+  if (names) for (let i = s.lastIndexOf('/'); i > 0; i = s.lastIndexOf('/', i - 1)) { const p = s.slice(0, i); if (names.has(p) && i < s.length - 1) return { pano: p, devre: s.slice(i + 1) }; }
   const i = s.lastIndexOf('/');
   return i > 0 && i < s.length - 1 ? { pano: s.slice(0, i), devre: s.slice(i + 1) } : null;
 }
