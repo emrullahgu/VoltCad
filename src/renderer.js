@@ -384,7 +384,7 @@ export class Renderer {
       if (annoView && it.e._anno) { const v = annoView(it); if (!v || !(v.bbox || it.inf)) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox, inf: it.inf }; }
       const b = it.bbox || NO_BOX;
       const out = b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1;
-      if (out && !it.inf) continue;
+      if ((out && !it.inf) || opts.noPlot?.has(it.e.layer)) continue; // yazdırılmayan katmandaki blok başvurusu içindekilerle birlikte (pdf.js)
       const isSel = sel?.has(id);
       this._entAlpha = it.e.transparencyType === 3 ? Math.max(0.1, ((it.e.transparency ?? 255) & 255) / 255) : null;
       // çok küçük varlıklar tek nokta olarak

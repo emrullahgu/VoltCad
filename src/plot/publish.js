@@ -102,10 +102,7 @@ export function layoutWindow(L, pd) {
   return b || [0, 0, 420, 297];
 }
 
-const isNoPlot = (doc) => (layer) => {
-  if (String(layer).toUpperCase() === 'DEFPOINTS') return true;
-  return doc?.layers?.get(layer)?.plot === false;
-};
+const isNoPlot = (doc) => (layer) => !isPlotLayer(layer, doc?.layers?.get(layer));
 const unitMmOf = (doc) => unitToMeter(doc?.units ?? 4) * 1000;
 
 /**
@@ -120,7 +117,7 @@ export function pageSpec(sheet, doc, o = {}) {
     ocg: opt.ocg, ocgGroup: o.group ?? '', transparency: opt.transparency, images: opt.images,
     font: opt.fontMode !== 'off' ? o.font || null : null, fontMode: opt.fontMode,
     resolveImage: o.resolveImage || null,
-    skipLayer: opt.skipNoPlot ? isNoPlot(doc) : null,
+    skipLayer: opt.skipNoPlot ? isNoPlot(doc) : null, plotHidden: !opt.skipNoPlot,
   };
   const setupMissing = s.named && !namedSetup(doc, s.named) ? { setupMissing: s.named } : {};
   const over = { paper: s.paper, orient: s.orient, scale: s.scale };
@@ -202,7 +199,7 @@ export function jobChars(pages) {
     if (!doc?.items || seen.has(doc)) return;
     seen.add(doc);
     const lt = new Set([...(doc.ltypes || [])].filter(([, d]) => d?.elems?.some((e) => e.flag & 2 && needsUnicodeFont(e.text))).map(([k]) => k)); // çizgi tipine gömülü yazı (ör. ГАЗ)
-    for (const it of doc.items.values()) for (const p of it.prims || []) {
+    for (const it of doc.items.values()) if (!skip?.(it.e?.layer)) for (const p of it.prims || []) {
       if (lt.size && p.t === 'pl') { const k = p.lt ?? doc.layers?.get(p.layer)?.lt; if (lt.has(k) && !skip?.(p.layer) && (!doc.primVisible || doc.primVisible(p))) { for (const e of doc.ltypes.get(k).elems) if (e.flag & 2) add(e.text); lt.delete(k); } continue; }
       if (p.t !== 'text' || !needsUnicodeFont(p.str) || skip?.(p.layer) || (doc.primVisible && !doc.primVisible(p))) continue;
       const to = p.sx && shxEnabled() && !layoutShx(p.sx, p.bx, p.str).missing ? shx : real;
@@ -210,7 +207,7 @@ export function jobChars(pages) {
     }
   };
   const add = (s) => { if (needsUnicodeFont(s)) for (const ch of String(s)) if (needsUnicodeFont(ch) && !/\s/.test(ch)) { out.add(ch); real.add(ch); } };
-  for (const pg of pages || []) { if (pg.opts?.title) for (const v of [...Object.values(pg.opts.title), ...titleLabels()]) add(v); add(outputNote([pg.doc, pg.opts?.layout?.modelDoc])); visit(pg.doc, pg.opts?.skipLayer); visit(pg.opts?.layout?.modelDoc, pg.opts?.skipLayer); }
+  for (const pg of pages || []) { if (pg.opts?.title) for (const v of [...Object.values(pg.opts.title), ...titleLabels()]) add(v); add(outputNote([pg.doc, pg.opts?.layout?.modelDoc])); for (const d of [pg.doc, pg.opts?.layout?.modelDoc]) visit(d, pg.opts?.skipLayer || (pg.opts?.plotHidden ? null : isNoPlot(d))); }
   out.drawn = new Set([...shx].filter((ch) => !real.has(ch)));
   return out;
 }

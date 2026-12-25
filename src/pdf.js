@@ -19,6 +19,7 @@ import { outputNote } from './drawlimit.js'; // Ü7 O-2
 import { annoViewOf, viewportN, unitMmOf } from './annoscale.js'; // anno/annoscale
 import { pdfImageOf, grayOf as oleGray } from './ole/pdfimage.js'; // u2-2-ole-onizleme: OLE önizleme resimleri ve gerçek renkler
 import { makeStyler, pdfFillPattern, isObjColor } from './plotstyle/model.js'; // Ü4.4 çizim stili tablosu (CTB/STB)
+import { isPlotLayer } from './plot/noplot.js';
 import { clipInf } from './infline.js'; // XLINE / RAY
 
 export const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
@@ -61,7 +62,7 @@ const n5 = (v) => (Math.abs(v) < 5e-6 ? '0' : (+v.toFixed(5)).toString().replace
 /** Ü4.1 / u4-plot: SVG çevirici (src/plot/svg.js) metin kodlamasını geri çözmek için */
 export const PDF_ENC = Object.freeze({ TR, W1252, SYM, DING });
 /** Ü4.1: katman yazdırılır mı — "Yazdırma" bayrağı kapalı (L.plot === false) ya da Defpoints katmanı ÇİZİLMEZ (AutoCAD gibi) */
-export const isPlotLayer = (name, L) => !(L?.plot === false || /^defpoints$/i.test(String(name ?? '')));
+export { isPlotLayer };
 /** Ü4.1: gri tonlama (grayscale) — algısal parlaklık (Rec. 601) */
 export function grayOf(hex) {
   const [r, g, b] = hexToRgb(hex);
@@ -113,7 +114,7 @@ export function primAlpha(e, layer) {
  * @param {boolean} [o.upsideDown] sayfayı 180° döndür
  * @param {number} [o.lwScale] çizgi kalınlığı çarpanı (scale lineweights)
  * @param {'color'|'mono'|'gray'} [o.colorMode] renk kipi (o.mono = 'mono')
- * @param {boolean} [o.plotHidden] true: NoPlot/Defpoints katmanları da çizilir (yalnız tanı amaçlı)
+ * @param {boolean} [o.plotHidden] true: NoPlot/Defpoints katmanları da çizilir (PUBLISH "Çizdirilmeyen katmanları atla" kapalıyken)
  * @param {number} [o.unitMm] 1 çizim biriminin mm karşılığı (verilmezse doc.units). Paftada kâğıt birimi: 1 ya da 25,4 (INSUNITS'ten bağımsız)
  * @param {boolean} [o.paperLast] pafta: kâğıt alanı nesneleri pencerelerden SONRA çizilir
  * @param {object|null} [o.plotStyle] Ü4.4 çizim stili tablosu (src/plotstyle/model.js makeTable kaydı ya da makeStyler sonucu).
@@ -305,19 +306,20 @@ async function pageContent(doc, o) {
     if (mode & 64) s.push(`${n(x - r / 2)} ${n(y - r / 2)} m ${n(x + r / 2)} ${n(y - r / 2)} l ${n(x + r / 2)} ${n(y + r / 2)} l ${n(x - r / 2)} ${n(y + r / 2)} l h`);
   };
   const drawDoc = (D, annoView = annoViewOf(D)) => { // anno/annoscale: ANNOALLVISIBLE / pencere ölçeği (görüntü dönüşümü)
-  const noPlot = new Set(), dMode = displayModes(D);
+  const noPlot = new Set(), dMode = displayModes(D), offPlot = (n) => noPlot.size > 0 && noPlot.has(n);
   if (!o.plotHidden) for (const [name, L] of D.layers || []) if (!isPlotLayer(name, L)) noPlot.add(name);
   for (const id of D.order) {
     let it = D.items.get(id);
     if (!(it?.bbox || it?.inf) || D._isoHidden?.has(id)) continue; // HIDEOBJECTS: gizli nesne çizdirilmez
     if (annoView && it.e?._anno) { const v = annoView(it); if (!(v?.bbox || (v && it.inf))) continue; if (v !== it) it = { id, e: it.e, prims: v.prims, bbox: v.bbox, inf: it.inf }; }
+    if (offPlot(it.e?.layer) || (it.e && o.skipLayer?.(it.e.layer, D))) continue; // blok başvurusunun (ölçü, tablo…) kendi katmanı yazdırılmıyorsa içindekiler de (AutoCAD)
     const shown = it.bbox && inWin(it.bbox);
     if (!shown && !it.inf) continue;
     for (let p of dMode ? displayPrims(it.prims, dMode, it.e?.type) : it.prims) {
       const inf = p.infinite;
       if (inf ? !(p = clipInf(p, winBox, dashUnits(p))) : !shown) continue;
       if (!D.primVisible(p) || p.oleFrame || p.noplot) continue; // u2-2-ole-onizleme: OLE çerçevesi çizdirilmez (AutoCAD OLEFRAME=2)
-      if (noPlot.size && noPlot.has(p.layer)) continue; // Ü4.1: NoPlot / Defpoints
+      if (offPlot(p.layer)) continue; // Ü4.1: NoPlot / Defpoints
       if (o.skipLayer?.(p.layer, D)) continue; // Ü4.6: yayınlama süzgeci (ör. çizdirilmeyen katmanlar)
       sty = styleHook ? styleHook(p, { doc: D, layer: D.layers.get(p.layer) || null }) || null : null;
       st = PS ? PS.resolve({ hex: p.color || (D.layers.get(p.cl ?? p.layer)?.color || '#ffffff'), aci: aciHint(D, it.e, p), layer: p.layer, styleName: p.plotStyle ?? it.e?.plotStyle }) : null;
