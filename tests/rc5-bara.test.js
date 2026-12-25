@@ -109,3 +109,106 @@ test('mesnet kuvveti: elastik ve plastik esas aynı kuvveti verir; kuvvet eski s
   // elle girilen β mesnet sınırında da geçerlidir
   near(busbarForces({ ...FS, beta: 0.9 }).betaF, 0.9, 1e-12);
 });
+
+// ------------------------------------------------------------------ 3. DC ortak dal
+/**
+ * Bağımsız zaman alanı çözümü: 6 diyotlu köprü (faz başına R + L, DC dalı R + L), akü (E ve R 100 ms ile ip → Ik değerine iner),
+ * ortak Rc. Geri Euler, düğüm denklemleri; diyot iletim durumu her adımda yinelenir. En kötü faz açısı taranır.
+ */
+function circuit({ bats = [], recs = [], Rc, T = 0.5, dt = 1e-4, N = 3 }) {
+  const w = 100 * Math.PI, n = 1 + 5 * recs.length, on = 2e3, off = 1e-5;
+  const solve = (A, b) => {
+    for (let i = 0; i < n; i++) {
+      let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
+      [A[i], A[p]] = [A[p], A[i]]; [b[i], b[p]] = [b[p], b[i]];
+      for (let r = i + 1; r < n; r++) { const m = A[r][i] / A[i][i]; if (m) { for (let c = i; c < n; c++) A[r][c] -= m * A[i][c]; b[r] -= m * b[i]; } }
+    }
+    for (let i = n - 1; i >= 0; i--) { for (let c = i + 1; c < n; c++) b[i] -= A[i][c] * b[c]; b[i] /= A[i][i]; }
+    return b;
+  };
+  let ip = 0, Ik = 0;
+  for (let q = 0; q < N; q++) {
+    const phi = (q * Math.PI) / 3 / N, S = recs.map(() => ({ i: [0, 0, 0], id: 0, u: [0, 0, 0], l: [0, 0, 0] })), ib = bats.map(() => 0);
+    const steps = Math.round(T / dt), last = Math.round(0.02 / dt);
+    let acc = 0;
+    for (let s = 1; s <= steps; s++) {
+      const t = s * dt, x = 1 - Math.exp(-t / 0.1);
+      const Eb = (B) => 1.05 * B.UnB_V * (1 - 0.05 * x), Rb = (B) => (0.9 + 0.1 * x) * B.RB_ohm + B.RBL_ohm + B.LBBr_H / dt;
+      const e = (D, k) => (Math.SQRT2 * D.c * D.UnN_V / Math.sqrt(3)) * Math.sin(w * t + phi - (k * 2 * Math.PI) / 3);
+      const La = (D) => D.XN_ohm / w / dt, Rd = (D) => D.RDBr_ohm + 1e-7 + D.LDBr_H / dt;
+      let v;
+      for (let it = 0; it < 25; it++) {
+        const A = Array.from({ length: n }, () => new Float64Array(n)), b = new Float64Array(n);
+        const g2 = (i, j, g) => { A[i][i] += g; A[j][j] += g; A[i][j] -= g; A[j][i] -= g; };
+        A[0][0] += 1 / Rc;
+        bats.forEach((B, k) => { A[0][0] += 1 / Rb(B); b[0] += (Eb(B) + (B.LBBr_H / dt) * ib[k]) / Rb(B); });
+        recs.forEach((D, k) => {
+          const o = 1 + 5 * k, g = 1 / (D.RN_ohm + La(D));
+          for (let f = 0; f < 3; f++) { g2(o + f, o + 4, g); const J = g * (e(D, f) + La(D) * S[k].i[f]); b[o + f] += J; b[o + 4] -= J; g2(o + f, o + 3, S[k].u[f] ? on : off); A[o + f][o + f] += S[k].l[f] ? on : off; }
+          A[o + 4][o + 4] += 1e-6; g2(o + 3, 0, 1 / Rd(D)); const J = ((D.LDBr_H / dt) * S[k].id) / Rd(D); b[o + 3] -= J; b[0] += J;
+        });
+        v = solve(A, b);
+        let ch = false;
+        S.forEach((z, k) => { const o = 1 + 5 * k; for (let f = 0; f < 3; f++) { const u = +(v[o + f] > v[o + 3]), l = +(v[o + f] < 0); if (u !== z.u[f] || l !== z.l[f]) { z.u[f] = u; z.l[f] = l; ch = true; } } });
+        if (!ch) break;
+      }
+      bats.forEach((B, k) => { ib[k] = (Eb(B) + (B.LBBr_H / dt) * ib[k] - v[0]) / Rb(B); });
+      recs.forEach((D, k) => { const o = 1 + 5 * k, z = S[k]; for (let f = 0; f < 3; f++) z.i[f] = (e(D, f) + La(D) * z.i[f] + v[o + 4] - v[o + f]) / (D.RN_ohm + La(D)); z.id = (v[o + 3] - v[0] + (D.LDBr_H / dt) * z.id) / Rd(D); });
+      const i = v[0] / Rc; ip = Math.max(ip, i); if (s > steps - last) acc += i;
+    }
+    Ik = Math.max(Ik, acc / last);
+  }
+  return { ip, Ik };
+}
+const REC = { kind: 'rectifier', UnN_V: 400, c: 1.1, RN_ohm: 0.04, XN_ohm: 0.4, RDBr_ohm: 0, LDBr_H: 0 };
+const BATT = { kind: 'battery', UnB_V: 220, RB_ohm: 0.0644, RBL_ohm: 0.005, LBBr_H: 20e-6 };
+const trafo = (S, uk, RD, LD) => { const Z = (uk / 100) * 400 ** 2 / S, R = 0.018 * 400 ** 2 / S; return { ...REC, RN_ohm: R, XN_ohm: Math.sqrt(Z * Z - R * R), RDBr_ohm: RD, LDBr_H: LD }; };
+
+test('DC ortak dal: tek kaynakta Rc kaynağın dalına seri girer (614,9 A değil 828,7 A)', () => {
+  // Elle: ZN = √(0,04² + 0,4²) = 0,4020 Ω; Ik(Rc = 0) = (3√2/π)·1,1·400/(√3·0,4020) = 853,4 A
+  // R = 0,1 Ω seri: λ = √[(1 + 0,1²)/(1 + ((0,04 + ⅔·0,1)/0,4)²)] = √(1,01/1,0711) = 0,9710 → Ik = 828,7 A
+  const T = dcShortCircuit({ sources: [REC], UnDC_V: 220, Rc_ohm: 0.1 }).total;
+  near(T.Ik, 828.7, 0.0005); near(T.ip, 1255.7, 0.0005);
+  const own = dcShortCircuit({ sources: [{ ...REC, RDBr_ohm: 0.1 }], UnDC_V: 220 }).total;
+  near(T.Ik, own.Ik, 1e-12); near(T.ip, own.ip, 1e-12); near(T.joule, own.joule, 1e-9);
+  // akü: Ik = 0,95·231/(0,0694 + 0,02) = 2454,7 A; ip = 231/(0,9·0,0644 + 0,005 + 0,02) = 2784,5 A
+  const B = dcShortCircuit({ sources: [BATT], UnDC_V: 220, Rc_ohm: 0.02 }).total;
+  near(B.Ik, 2454.7, 1e-4); near(B.ip, 2784.5, 1e-4);
+});
+test('DC ortak dal: sonuç bağımsız zaman alanı devre çözümünün belirgin altında değil', () => {
+  const T0 = circuit({ recs: [REC], Rc: 0.1 });
+  near(T0.Ik, 828.7, 0.005, 'devre çözümü elle hesapla doğrulanır');
+  const cases = [
+    [[BATT, trafo(25e3, 6, 0.02, 0.002)], [0.005, 0.02]], [[BATT, trafo(100e3, 6, 0, 0)], [0.01, 0.05]],
+    [[BATT, trafo(250e3, 4, 0.005, 2e-4)], [0.005, 0.02]], [[trafo(100e3, 6, 0.01, 2e-4), trafo(250e3, 4, 0.002, 0)], [0.005]],
+    [[BATT, { ...BATT, RB_ohm: 0.02, LBBr_H: 5e-5 }], [0.02]], [[trafo(250e3, 4, 0.005, 2e-4)], [0.005, 0.02]],
+  ];
+  for (const [src, Rcs] of cases) for (const Rc of Rcs) {
+    const T = dcShortCircuit({ sources: src, UnDC_V: 220, Rc_ohm: Rc }).total;
+    const c = circuit({ bats: src.filter((x) => x.kind === 'battery'), recs: src.filter((x) => x.kind === 'rectifier'), Rc });
+    const tag = `${src.map((x) => x.kind[0] + (x.RB_ohm ?? x.XN_ohm.toFixed(3))).join('+')} Rc=${Rc}`;
+    assert.ok(T.Ik >= 0.97 * c.Ik, `${tag}: Ik ${T.Ik.toFixed(0)} < devre ${c.Ik.toFixed(0)}`);
+    assert.ok(T.ip >= 0.97 * c.ip, `${tag}: ip ${T.ip.toFixed(0)} < devre ${c.ip.toFixed(0)}`);
+    const T00 = dcShortCircuit({ sources: src, UnDC_V: 220 }).total;
+    assert.ok(T.Ik < T00.Ik && T.ip < T00.ip, `${tag}: Rc akımı büyütemez`);
+  }
+});
+test('DC ortak dal: kesme kapasitesi hatası artık yakalanır; kabuller uyarı olarak yazılır', () => {
+  const st = defaultState();
+  st.arc.on = false;
+  st.sc.sources = [{ ...newSource('rectifier'), Sr_kVA: 250, Pk_W: 3250, uk_pct: 4 }];
+  Object.assign(st.sc, { Rc_ohm: 0.02, Icu_kA: 6 }); // eskiden 5,34 kA → hata yok; seri dirençle ≈ 7,98 kA
+  const r = runShortCircuit(st);
+  near(r.sc.total.Ik, 7980, 0.005);
+  assert.ok(r.issues.some((i) => i.code === 'DC.SC.ICU' && i.severity === 'error'));
+  const rc = (sources, Rc) => { const s = defaultState(); s.arc.on = false; s.sc.sources = sources; s.sc.Rc_ohm = Rc; return runShortCircuit(s).issues.filter((i) => i.code === 'DC.SC.RC'); };
+  const bat = newSource('battery'), rec = newSource('rectifier'), cus = { ...newSource('custom'), ip_A: 2000, Ik_A: 100, tp_s: 0.001, tau1_s: 0.0003, tau2_s: 0.005 };
+  assert.equal(rc([bat, rec], 0).length, 0);
+  assert.deepEqual(rc([bat], 0.01).map((i) => i.severity), []);
+  assert.ok(rc([bat, rec], 0.01).some((i) => i.severity === 'warning' && /Birden çok kaynak/.test(i.text)));
+  assert.ok(rc([rec], 1).some((i) => /ρ > 1/.test(i.text)), 'direnç baskın bölge');
+  assert.ok(rc([cus], 0.05).some((i) => /elle girilen kaynak/.test(i.text)));
+  // elle girilen kaynakta Norton: 2000/(1 + 0,05·2000/220) = 1375 A; Ik: 100/(1 + 0,05·100/220) = 97,78 A
+  const C = dcShortCircuit({ sources: [cus], UnDC_V: 220, Rc_ohm: 0.05 }).total;
+  near(C.ip, 1375, 1e-5); near(C.Ik, 97.78, 1e-4);
+});

@@ -172,6 +172,7 @@ export function runShortCircuit(st, { lookup = () => null } = {}) {
   const add = (code, severity, text, data = {}) => issues.push({ code, severity, text, data });
   for (const e of sc.errors) add('DC.SC.INPUT', 'error', e);
   for (const w of sc.warnings) add('DC.SC.APPROX', 'info', w);
+  for (const w of sc.total.notes || []) add('DC.SC.RC', 'warning', w); // Rc kabulleri: pencerede ve raporda
   let arc = null;
   const T = sc.total;
   const Icu = numOr(S.sc.Icu_kA);

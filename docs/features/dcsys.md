@@ -4,7 +4,7 @@ Santral, trafo merkezi ve endüstriyel tesislerin DC yardımcı sistemleri (110 
 (UPS) akülerinin tasarımı için dört hesap:
 
 - **DC kısa devre akımları** — IEC 61660-1: kurşun-asit akü ve üç fazlı köprü doğrultucu katkıları (ip, tp, Ik, τ1, τ2),
-  standart yaklaşım işlevi ve toplam akım (σ düzeltme çarpanları), Joule integrali / ısıl eşdeğer akım,
+  standart yaklaşım işlevi ve toplam akım (ortak dal direnciyle), Joule integrali / ısıl eşdeğer akım,
 - **DC ark parlaması** — Doan yöntemi (Iarc = 0,5·Ibf, *muhafazakâr yaklaşım* etiketiyle) ve isteğe bağlı
   Stokes–Oppenlander yinelemeli ark gerilimi modeli,
 - **akü boyutlandırma** — IEEE Std 485 (kurşun-asit) ve IEEE Std 1115 (Ni-Cd) görev çevrimi (duty cycle) yöntemi;
@@ -159,13 +159,20 @@ Kısmi akımlar zaman işlevleri olarak toplanır; toplam eğrinin tepe değeri 
 Ik = Σ Ik,cor. Toplam için τ1, [0, tp]'de en küçük kareler uydurmasıyla; τ2, eğrinin Ik + (ip − Ik)/e değerine indiği
 andan bulunur. Tek kaynakta kaynağın kendi değerleri aynen alınır.
 
-Kaynaklar ortak bir daldan (direnç Rc) arıza yerini besliyorsa **σ düzeltme çarpanları** her kaynağı UnDC gerilimli,
-Rp = UnDC/ip ve Rk = UnDC/Ik iç dirençli Norton eşdeğeri sayarak kurulur:
+Kaynaklar ortak bir daldan (direnç Rc) arıza yerini besliyorsa toplam akım **devre denklemiyle** bulunur. Bara gerilimi V = Rc·Σi'dir ve
+her kaynak bu gerilimi kendi dalına eklenmiş Rx = V/i direnci olarak görür:
 
-```
-σp = 1 / (1 + Rc · Σip / UnDC)      σk = 1 / (1 + Rc · ΣIk / UnDC)
-ip,cor = σp · ip,j                   Ik,cor = σk · Ik,j
-```
+- **Tek kaynak:** Rx = Rc; Rc kaynağın dalına (RBL / RDBr) seri eklenmiş gibi hesaplanır.
+- **Birden çok kaynak:** Ik için bütün kaynaklarda aynı V (ΣIk,j(V) = V/Rc); ip için her kaynağın kendi tp anındaki toplam akımla bulunan V.
+  V'yi besleyemeyen kaynağın katkısı 0'dır.
+- **Elle girilen kaynak:** dal direnci bilinmez; UnDC gerilimli Norton eşdeğeri i·(1 − V/UnDC) kullanılır. Akımı reaktansla sınırlı bir
+  kaynakta sonuç düşük çıkabilir; pencerede ve raporda uyarı verilir (`DC.SC.RC`).
+
+σp = Σip,cor/Σip ve σk = Ik,cor/ΣIk yalnız azalma oranı olarak gösterilir. Eski sürümdeki σ = 1/(1 + Rc·ΣI/UnDC) doğrultucuyu omik
+kaynak sayıyor, akımı güvensiz tarafta düşük veriyordu (400 V köprü, ZN = 0,402 Ω, Rc = 0,1 Ω: 614,9 A yerine 828,7 A).
+Yöntem, bağımsız zaman alanı devre çözümüyle (diyotlu köprü + akü) karşılaştırıldı: ρ ≤ 1 iken ip ve Ik en çok %3 düşük; ortak dal direnci
+AC reaktansını aşınca (ρ > 1) ip %15'e, Ik %10'a kadar düşük kalabilir ve uyarı verilir. IEC 61660-1'in ortak dal çarpanlarıyla
+doğrulanmadı; birden çok kaynakta bu da uyarı olarak yazılır.
 
 Ortak dalın endüktansı ihmal edilir; tek kaynaklı durumda kablo kaynağın kendi dalına (RBL/LBBr, RDBr/LDBr) yazılmalıdır.
 
@@ -293,7 +300,7 @@ kullanılır ve "standart tablosundan doğrulayın" uyarısı verilir. n ve Crt 
   κD < 1,05 için tpD ≈ 3·τ1D ile kestirilir; şekilden okunan değerler girilince doğrudan kullanılır.
 - Kondansatör ve DC motor katkıları hesaplanmaz (elle kaynak olarak girilir). Ağ topolojisi (DC dağıtım ağacı) yoktur:
   tek arıza yeri, isteğe bağlı tek ortak dal.
-- σ çarpanları Norton eşdeğeriyle kurulur; ortak dal endüktansı ihmal edilir.
+- Ortak dal direnci bara gerilimi denklemiyle hesaba katılır (elle girilen kaynakta Norton eşdeğeri); ortak dal endüktansı ihmal edilir.
 - DC ark: Doan açık hava içindir (muhafaza çarpanı isteğe bağlı); Stokes–Oppenlander muhafaza katsayıları doğrulanacak
   varsayılandır. Ark süresi kullanıcı girdisidir (TCC bağlantısı yoktur).
 - Akü: sıcaklık çarpanı tipik katsayıyla kestirilir (−5 °C altında uyarı verilir, üretici Tt değeri girilmelidir); IEEE 485/1115 tabloları ve üretici Kt verisi kullanıcı tarafından
