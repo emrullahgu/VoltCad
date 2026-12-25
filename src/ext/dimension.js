@@ -268,7 +268,7 @@ registerReportSection((D, ctx = {}) => {
     [tOut('Sonuç'), toOut(summaryText(R))],
   ], 8.2, 38);
   const ol = getOutLang();
-  const f = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(ol), { maximumFractionDigits: d }));
+  const f = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(ol), { maximumFractionDigits: d }));
   D.table([{ t: tOut('Pano/devre'), w: 15 }, { t: 'Ib A', w: 7, align: 'right' }, { t: 'In A', w: 7, align: 'right' }, { t: 'Iz A', w: 8, align: 'right' }, { t: 'kθ·kg', w: 8, align: 'right' }, { t: tOut('Kesit'), w: 13 }, { t: '%e', w: 7, align: 'right' }, { t: tOut('Ik1min kA'), w: 9, align: 'right' }, { t: tOut('Ö1'), w: 6 }, { t: tOut('Ö2'), w: 6 }, { t: tOut('Ö3'), w: 6 }, { t: tOut('Ö4'), w: 6 }, { t: tOut('Belirleyici'), w: 14 }],
     R.rows.map((r) => {
       const c = r.criteria, iz = c.c1.iz;

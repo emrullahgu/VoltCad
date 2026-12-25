@@ -61,7 +61,9 @@ import { infDist, itemMiss, forView } from './infline.js'; // XLINE / RAY
 import { zoomTool, parseZoomInput, ZOOM_KEYWORDS } from './cmdline/zoom.js'; // Ü1.3: ZOOM seçenekleri, gerçek zamanlı
 export { parseZoomInput, ZOOM_KEYWORDS };
 
-const fmt = (v, d = 3) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+/** Sayı biçimi. Boş ('' / null) ya da sayı olmayan değer 0 ya da hata değil '—' olur: alanlar boş bırakılabilir */
+const fmt = (x, d = 3) => { const v = x == null || x === '' ? NaN : +x; return Number.isNaN(v) ? '—' : fmtOf(v, d); };
+const fmtOf = (v, d) => (Math.abs(v) >= 1e6 ? v.toExponential(4) : (+v.toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
 // İstem değeri: eski +s.replace(',', '.') yalnız tek ayırıcılı sayıyı kabul ediyordu. İki ayırıcılı ya da iç boşluklu
 // girdi ('2.000,300', '1,000,000', '1.000,5') sayı sayılmaz (NaN) → Editor.input() onu nokta girişi olarak işler.
 const parseVal = (s) => { const v = String(s ?? '').trim(); return /[.,;][^]*[.,;]|\s/.test(v) ? NaN : parseNum(v); };

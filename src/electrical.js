@@ -8,7 +8,7 @@ import { insXY, planAngle, ocsMatrix, ocsApply } from './ocs.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { polyLength as polyLen } from './gripedit.js';
 import { withSection } from './cabletext.js';
-import { t } from './i18n.js';
+import { lowerFirst, fmtNum, t } from './i18n.js';
 import { mul, translate, rotate, scale, apply } from './geometry.js';
 
 export const ATTR_TAGS = ['PANO', 'DEVRE', 'GUC'];
@@ -225,6 +225,7 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
   const { circuits } = collectCircuits(doc);
   const routes = routeLengths(doc);
   const changes = [], added = [];
+  const num = (v) => fmtNum(v) || '—'; // arayüz dilinde ondalık ayırıcı
   for (const c of circuits.values()) {
     if (c.pano !== pn.name) continue;
     let row = pn.circuits.find((x) => String(x.no) === String(c.devre));
@@ -234,16 +235,16 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
       else if (autoPhase) row.phase = lightestPhase(pn);
       pn.circuits.push(row); added.push(row.no);
     }
-    const summary = [...c.types].map(([k, n]) => `${n} ${k.toLowerCase()}`).join(', ');
+    const summary = [...c.types].map(([k, n]) => `${n} ${lowerFirst(k)}`).join(', ');
     const P = +(c.W / 1000).toFixed(3);
     if (c.badPower) changes.push(t('{no}: {n} sembolün gücü okunamadı, P değiştirilmedi', { no: row.no, n: c.badPower }));
-    else if (+row.P !== P) { changes.push(`${row.no}: P ${row.P} → ${P} kW`); row.P = P; }
+    else if (+row.P !== P) { changes.push(`${row.no}: P ${num(row.P)} → ${num(P)} kW`); row.P = P; }
     if (!row.desc || row.desc === row._autoDesc) { row.desc = summary; }
     row._autoDesc = summary;
     const r = routes.get(circuitKey(pn.name, c.devre));
     if (r) {
       const L = +((r * unitM) * (1 + extraPct / 100) + vertical).toFixed(1);
-      if (+row.L !== L) { changes.push(`${row.no}: L ${row.L} → ${L} m`); row.L = L; }
+      if (+row.L !== L) { changes.push(`${row.no}: L ${num(row.L)} → ${num(L)} m`); row.L = L; }
     }
   }
   // sembolü kalmamış (silinmiş, geri alınmış, başka devreye taşınmış) satırlar: silinmez, bildirilir

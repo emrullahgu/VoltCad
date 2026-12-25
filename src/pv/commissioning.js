@@ -79,10 +79,10 @@ export const COMM_DEFAULTS = Object.freeze({
 const EPS = 1e-9;
 const numv = (v) => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : +String(v).trim().replace(',', '.'); return Number.isFinite(n) ? n : null; };
 const str = (v, n = 300) => (v == null ? '' : String(v).trim().slice(0, n));
-export const fmtTR = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+export const fmtTR = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const f = fmtTR;
 /** Rapor (çıktı dili) sayısı */
-const fOut = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
+const fOut = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 const sgn = (v, d = 1) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${f(Math.abs(v), d)}`);
 
 /** Yalıtım tablosunu doğrular: satırlar uMax'a göre artan, son satır üst sınırsız */

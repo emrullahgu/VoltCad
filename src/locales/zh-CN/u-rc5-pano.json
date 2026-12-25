@@ -1,0 +1,19 @@
+{
+  "I = Pel/(√3·U·cosφ) (3F) veya Pel/(U·cosφ) (1F); motorda P mil gücüdür, Pel = P/η (η boşsa 0,85). Koruma \"oto\": I değerinden büyük ilk standart anma akımı (In ≥ Ib). Motor kalkışı: MCB ani açmama sınırı (B 3·In, C 5·In, D 10·In) ≥ 1,2·kst·Ib; aşırı yük koruması termik röle / motor koruma şalteri ile yapılmalıdır. Iz′: IEC 60364-5-52 Tablo B.52.2–B.52.5 (A1, B1, B2, C, D1, D2) ve B.52.10 / B.52.12 (E, F), PVC (NYM, NYY, H05VV/H07V) / XLPE (N2X…), bakır, 1F 2 / 3F 3 yüklü iletken; × kθ (B.52.14 hava, B.52.15 toprak) × kg (B.52.17; gömülüde elle) × kρ (gömülü, elle). Al iletken ve 60 °C kauçuk (H05RN/H07RN) kablolarda \"Iz elle\" zorunludur. %e sınırı devre türüne göre; Σ%e sınırı besleme şekline göre (veya elle).": "I = Pel/(√3·U·cosφ)（三相）或 Pel/(U·cosφ)（单相）；电动机中 P 为轴功率，Pel = P/η（η 留空时取 0.85）。保护电器“自动”：取大于 I 的首个标准额定电流（In ≥ Ib）。电动机起动：MCB 瞬时脱扣不动作限值（B 型 3·In、C 型 5·In、D 型 10·In）≥ 1.2·kst·Ib；过载保护必须由热继电器/电动机保护断路器实现。Iz′：依据 IEC 60364-5-52 表 B.52.2–B.52.5（A1、B1、B2、C、D1、D2）及 B.52.10 / B.52.12（E、F），PVC（NYM、NYY、H05VV/H07V）/ XLPE（N2X…），铜芯，单相 2 根/三相 3 根载流导体；× kθ（B.52.14 空气，B.52.15 土壤）× kg（B.52.17；直埋时手动输入）× kρ（直埋，手动输入）。铝导体及 60 °C 橡套电缆（H05RN/H07RN）必须使用“手动 Iz”。%e 限值按回路类型确定；Σ%e 限值按供电方式确定（或手动输入）。",
+  "Priz devrelerinde ≤ 30 mA KAK aranır (411.3.3). Kesme kapasitesi: Ik3 ≤ Icn. Seçicilik: IEC 60898-1 / 60947-2 standart açma noktalarıyla (✓ tam, ~ kısmi — aşırı yük bantları örtüşürse en fazla kısmi —, ✗ yok; tıklayınca zaman–akım grafiği). Çok panolu projede tali pano talebi (kendi ks’si uygulanmış) üst panoya 3F çıkış olarak eklenir ve üst panonun ks’si bu toplamın üzerine yeniden uygulanır — eşzamanlılık yalnız bir kez uygulanacaksa üst pano ks=1 girilmelidir. Veriler .vcad dosyasında saklanır.": "插座回路要求配置 ≤ 30 mA 的 RCD（411.3.3）。分断能力：Ik3 ≤ Icn。选择性：依据 IEC 60898-1 / 60947-2 标准脱扣特性点（✓ 完全，~ 部分 — 若过载保护带重叠则至多为部分选择性 —，✗ 无；点击查看时间-电流特性曲线）。在多配电箱项目中，分配电箱的计算负荷（已应用其自身需用系数 ks）作为三相出线回路计入上级配电箱，随后上级配电箱的 ks 会再次作用于该总和 — 若仅需应用一次同时系数，请将上级配电箱设为 ks=1。数据保存在 .vcad 文件中。",
+  "TN: IEC 60364-4-41 411.4.4, Zs · Ia ≤ U0. Sağlanmayan devrede KAK varsa TN-S bölümünde Zs · IΔn ≤ U0 ile (411.4.5) değerlendirilir.": "TN: IEC 60364-4-41 411.4.4, Zs · Ia ≤ U0. 若回路不满足此条件且装有剩余电流保护器, 则按 Zs · IΔn ≤ U0 校核 TN-S 部分 (411.4.5).",
+  "TT: KAK ile RA·IΔn ≤ 50 V (411.5.3), KAK yoksa Zs·Ia ≤ U0.": "TT: 装有剩余电流保护器时 RA·IΔn ≤ 50 V (411.5.3), 未装时 Zs·Ia ≤ U0.",
+  "IT: ikinci arızada 2·Ia·Zs ≤ U, nötr dağıtılıyorsa U0 (411.6.4).": "IT: 发生第二次故障时 2·Ia·Zs ≤ U, 配出中性线时以 U0 代替 U (411.6.4).",
+  "Ia: devre kesici ani açma eşiği (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 üst sınır).": "Ia: 断路器瞬时脱扣阈值 (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 上限).",
+  "Kök panoda Ze girilmemişse kaynak/trafo verisinden IEC 60909 faz-PE döngüsü ile türetilir (Dyn trafo, Z(0)T = Z(1)T kabulü); I\"k1min = cmin·U0/Ze, cmin = {cmin}.": "若总配电箱未输入 Ze, 则根据电源/变压器数据按 IEC 60909 相线-PE 回路计算 (Dyn 变压器, 假定 Z(0)T = Z(1)T); I\"k1min = cmin·U0/Ze, cmin = {cmin}.",
+  "açma\u0004Eğri": "脱扣曲线",
+  "Pencere açılamadı: {msg}": "无法打开窗口：{msg}",
+  "Trafo gücü Sr ya da uk girilmedi: kısa devre akımı kontrol edilemedi": "未输入变压器容量 Sr 或 uk：无法校验短路电流",
+  "Ana şalteri en büyük çıkış korumasına eşit ya da daha büyük seçin": "请选择额定电流不小于最大出线保护电器的总开关",
+  "Fazlar daha iyi dengelenemiyor: hiçbir devrenin fazı değiştirilmedi": "三相无法进一步平衡：未更改任何回路的相别",
+  "Hesap yenilenemedi, önceki sonuçlar gizlendi: {msg}": "计算无法刷新，已隐藏先前结果：{msg}",
+  "Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})": "总开关 {main} A < 最大回路电流 {I} A（回路 {no}）",
+  "Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir": "总开关 {main} A 小于最大出线保护电器（{In} A，回路 {no}）：总开关可能先脱扣",
+  "TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, \"Koruma\" bölümü, RA alanı)": "TT：未输入接地极电阻 RA（BOYUTLANDIR 命令，“保护”部分，RA 字段）",
+  "Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi": "未输入配电箱电压：无法校验需用电流、总开关和电压降"
+}

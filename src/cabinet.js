@@ -92,9 +92,9 @@ export const DEFAULTS = {
 const EPS = 1e-6;
 const num = (v, d = NaN) => (v === '' || v == null || isNaN(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return isFinite(x) && x > 0 ? x : null; };
-export const fmtN = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+export const fmtN = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 /** Çizime / ürün listesine / lejanta yazılan sayı (belgenin çıktı dili) */
-export const fmtNOut = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
+export const fmtNOut = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 const r2 = (v) => Math.round(v * 100) / 100;
 
 // ---------------------------------------------------------------- jenerik katalog paketi (data/catalog/generic/pano.json)

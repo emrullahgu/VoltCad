@@ -304,7 +304,7 @@ registerReportSection((D, ctx = {}) => {
 
 /** Rapor bölümü (PdfDoc) — test edilebilir */
 export function ubReport(D, U, M) {
-  const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+  const f = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
   const S = U.S, tt = S.totals;
   D.heading(tOut('Dengesiz 3 faz yük akışı (abc) — faz gerilimleri, nötr akımı, gerilim dengesizliği'), 2);
   D.kv([

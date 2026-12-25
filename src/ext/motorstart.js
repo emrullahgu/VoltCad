@@ -270,7 +270,7 @@ registerReportSection((D, ctx = {}) => {
 
 /** Rapor bölümü (PdfDoc) — test edilebilir */
 export function msReport(D, R) {
-  const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+  const f = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
   const st = R.settings;
   D.heading(tOut('Motor kalkışı (statik) ve gerilim çökmesi'), 2);
   D.kv([

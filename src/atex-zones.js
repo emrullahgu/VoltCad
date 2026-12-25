@@ -174,7 +174,7 @@ export function sourceAnchor(src) {
   return [pts.reduce((a, p) => a + +p[0], 0) / n, pts.reduce((a, p) => a + +p[1], 0) / n];
 }
 
-const fmtTr = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
+const fmtTr = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 
 /**
  * Kaynağın çizim nesneleri: her bölge için EX-BOLGE-n katmanında kapalı sınır (LWPOLYLINE) + tarama (HATCH, kendi deseni,

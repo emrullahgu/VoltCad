@@ -248,7 +248,7 @@ function kindLabel(kind, plan) {
 // belgeye yazılır: çıktı dilinde, çağrı anında
 const MODE_TR = () => ({ maintained: tOut('Sürekli'), 'non-maintained': tOut('Sürekli olmayan') });
 const SUPPLY_TR = () => ({ self: tOut('Kendinden akülü'), central: tOut('Merkezi akü') });
-const r2 = (v, d = 2) => (Number.isFinite(+v) ? +(+v).toFixed(d) : '');
+const r2 = (v, d = 2) => (v != null && v !== '' && Number.isFinite(+v) ? +(+v).toFixed(d) : '');
 /**
  * Acil armatür listesi satırları. inst: illum.js örnekleri (type.em: emergency.js emergencyData), reasons: Map(uid → gerekçe)
  * @returns {{no, tag, uid, type, typeName, mode, supply, emFlux, duration, x, y, z, reason, sample}[]}

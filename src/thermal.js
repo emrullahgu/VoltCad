@@ -23,7 +23,7 @@
 // DIN 43671:1975 (bakır baralar, sürekli akım): tablo akımı 35 °C ortam, 65 °C bara (Δθ = 30 K),
 // AC ≤ 60 Hz, dik (kenar üstü) yerleşim. Ortam / izin verilen bara sıcaklığı düzeltmesi bu modülde
 // Δθ ∝ I^1,7 yaklaşıklığıyla yapılır (bkz. busbarCheck).
-import { tOut, tnOut, numLocale, getOutLang } from './i18n.js';
+import { lowerFirst, tOut, tnOut, numLocale, getOutLang } from './i18n.js';
 
 // ---------------- Sabitler ----------------
 export const AE_SMALL = 1.25; // m² — küçük/büyük pano sınırı (yöntem eğrileri bu sınırda ayrılır)
@@ -610,7 +610,7 @@ export function calcSteps(r) {
   const G = (t) => S.push({ group: t });
   const R = (sym, formula, v, unit = '', dg = 3) => S.push({ sym, formula, v, unit, dg });
   G(tOut('Etkin soğutma yüzeyi'));
-  for (const f of r.surf.faces) R(`A0·b (${f.label.toLocaleLowerCase(getOutLang())})`, `${fmtN(f.A0, 3)} m² · ${fmtN(f.b, 1)}${f.covered ? tOut(' (kapalı)') : ''}`, f.Ae, 'm²', 3);
+  for (const f of r.surf.faces) R(`A0·b (${lowerFirst(f.label, getOutLang())})`, `${fmtN(f.A0, 3)} m² · ${fmtN(f.b, 1)}${f.covered ? tOut(' (kapalı)') : ''}`, f.Ae, 'm²', 3);
   R('Ae', r.Ae === r.AeCalc ? tOut('Σ A0·b (taban yüzeyi sayılmaz)') : tOut('elle girildi'), r.Ae, 'm²', 3);
   R('Ab', tOut('G·D (taban alanı)'), r.surf.Ab, 'm²', 3);
   G(tOut('Katsayılar ({size}, {vent})', { size: r.large ? 'Ae > 1,25 m²' : 'Ae ≤ 1,25 m²', vent: r.vent ? tOut('havalandırmalı, giriş {inlet} cm²', { inlet: fmtN(r.inlet, 0) }) : tOut('havalandırmasız') }));

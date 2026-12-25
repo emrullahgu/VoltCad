@@ -10,6 +10,7 @@ export const feedDropKnown = (pn) => (pn.feeder?.busway ? buswayXKnown(pn.feeder
 
 export const PANEL_LEVEL = {
   'PNL.MAIN': { severity: 'error', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
+  'PNL.MAINCB': { severity: 'warning', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
   'PNL.NOMAIN': { severity: 'error', clause: 'IEC 60364-4-43 433.1 (Ib ≤ In)' },
   'PNL.FEEDUNK': { severity: 'unchecked', clause: 'IEC 60364-5-52 523' },
   'PNL.FEEDCABLE': { severity: 'error', clause: 'IEC 60364-5-52 523' },
@@ -37,10 +38,25 @@ export function icnStatus(pn, res) {
 export const icnWhy = (why, t) => (why === 'Ik3' ? t('Kesme kapasitesi denetlenemedi: Ik3 bilinmiyor') : why === 'Icn' ? t('Kesme kapasitesi denetlenemedi: Icn girilmedi') : t('Kesme kapasitesi denetlenemedi: Ik3 ya da Icn 200 kA üstünde — değer A değil kA girilmeli'));
 /** Otomatik kesmenin denetlenemediği nedenler (panel.js loopMiss; hat boyu "len" satır kuralında) */
 export const loopMissText = (miss, t) => ({
-  Ze: () => t('Ze bilinmiyor'), RA: () => t('TT: topraklayıcı direnci RA girilmedi'), In: () => t('koruma anma akımı bilinmiyor'), L: () => t('hat boyu girilmedi'), S: () => t('kesit girilmedi'), U: () => t('pano gerilimi geçersiz'),
+  Ze: () => t('Ze bilinmiyor'), RA: () => t('TT: topraklayıcı direnci RA girilmedi (BOYUTLANDIR komutu, "Koruma" bölümü, RA alanı)'), In: () => t('koruma anma akımı bilinmiyor'), L: () => t('hat boyu girilmedi'), S: () => t('kesit girilmedi'), U: () => t('pano gerilimi geçersiz'),
   bwX: () => t('bara kanalı X′ değeri girilmedi'),
   TTZ: () => t('TT: KAK yok ve döngü empedansı ölçülmedi (türetilen Ze topraklayıcı dirençlerini içermez)'), IDN: () => t('KAK IΔn (mA) girilmedi ya da geçersiz'), CURVE: () => t('açma eğrisinin ani açma üst sınırı bilinmiyor (yalnız B, C, D, Z)'), Z: () => t('reaktans x′ ya da PE kesiti geçersiz'), ITKAK: () => t('IT: ikinci arızada KAK ile kesme elle doğrulanmalı'),
 }[miss] || (() => ''))();
+
+/** Ana şalter tek bir devrenin akımından küçük (talep akımından değil) */
+export const mainCircuitText = (res, nf, t) => t('Ana şalter {main} A < en büyük devre akımı {I} A (devre {no})', { main: res.main, I: nf(res.IbMax.I, 1), no: res.IbMax.no });
+/** Ana şalter en büyük çıkış korumasından küçük: o devre tam yüklenince önce ana şalter açar */
+export const mainCbText = (res, t) => t('Ana şalter {main} A, en büyük çıkış korumasından ({In} A, devre {no}) küçük: önce ana şalter açabilir', { main: res.main, In: res.warnMainCb.In, no: res.warnMainCb.no });
+/** Kullanılan topraklama sistemlerinin otomatik kesme kuralları (rapor ve pano penceresi) */
+export function loopRules(systems, t, cmin) {
+  const out = [], has = (re) => systems.some((s) => re.test(s || 'TN-S'));
+  if (has(/^TN/)) out.push(t('TN: IEC 60364-4-41 411.4.4, Zs · Ia ≤ U0. Sağlanmayan devrede KAK varsa TN-S bölümünde Zs · IΔn ≤ U0 ile (411.4.5) değerlendirilir.'));
+  if (has(/^TT/)) out.push(t('TT: KAK ile RA·IΔn ≤ 50 V (411.5.3), KAK yoksa Zs·Ia ≤ U0.'));
+  if (has(/^IT/)) out.push(t('IT: ikinci arızada 2·Ia·Zs ≤ U, nötr dağıtılıyorsa U0 (411.6.4).'));
+  out.push(t('Ia: devre kesici ani açma eşiği (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 üst sınır).'));
+  if (has(/^(TN|IT)/)) out.push(t('Kök panoda Ze girilmemişse kaynak/trafo verisinden IEC 60909 faz-PE döngüsü ile türetilir (Dyn trafo, Z(0)T = Z(1)T kabulü); I"k1min = cmin·U0/Ze, cmin = {cmin}.', { cmin }));
+  return out.join(' ');
+}
 
 /**
  * @param {object} pn pano
@@ -52,15 +68,17 @@ export const loopMissText = (miss, t) => ({
  */
 export function panelLevelIssues(pn, res, nf, t, conflictText) {
   const out = [], f = pn.feeder || {};
-  const Id = Math.max(res.It || 0, res.Imax || 0);
+  const Id = Math.max(res.It || 0, res.Imax || 0), Ineed = Math.max(Id, res.IbMax?.I || 0);
   const root = !pn.parent || res.rootFeed !== false;
-  if (Id > 0 && !res.main) out.push({ code: 'PNL.NOMAIN', text: t('Ana şalter seçilemedi: talep akımı {I} A için uygun anma akımı yok', { I: nf(Id, 0) }) });
-  if (res.warnMain) out.push({ code: 'PNL.MAIN', text: t('Ana şalter {main} A < talep akımı {I} A (en yüklü faz)', { main: res.main, I: nf(Id, 1) }) });
+  if (Id > 0 && !res.main) out.push({ code: 'PNL.NOMAIN', text: t('Ana şalter seçilemedi: talep akımı {I} A için uygun anma akımı yok', { I: nf(Ineed, 0) }) });
+  if (res.warnMain) out.push({ code: 'PNL.MAIN', text: res.warnMainBy === 'circuit' ? mainCircuitText(res, nf, t) : t('Ana şalter {main} A < talep akımı {I} A (en yüklü faz)', { main: res.main, I: nf(Id, 1) }) });
+  if (res.warnMainCb) out.push({ code: 'PNL.MAINCB', text: mainCbText(res, t) });
   const icn = icnStatus(pn, res);
   if (res.IkMotor > 0 && icn.ok && +pn.Icn < res.Ik3 + res.IkMotor) out.push({ code: 'PNL.ICNMOT', text: t('Kesme kapasitesi motor katkısıyla aşılabilir: Ik3 {ik} kA + motorlar en çok {mot} kA > Icn {icn} kA; KISADEVRE ile hesaplayın', { ik: nf(res.Ik3, 2), mot: nf(res.IkMotor, 2), icn: nf(+pn.Icn, 1) }) });
   const rows = res.rows || [], add = (code, text) => out.push({ code, text });
   if (rows.length) {
     if (res.incomplete?.length) add('PNL.LOADUNK', t('Yükü eksik devreler: {list} — talep gücü, ana şalter ve gerilim düşümü denetlenemedi', { list: res.incomplete.join(', ') }));
+    else if (res.noU) add('PNL.LOADUNK', t('Pano gerilimi girilmedi: talep akımı, ana şalter ve gerilim düşümü denetlenemedi'));
     const by = new Map();
     for (const r of rows) if (r.loopMiss && r.loopMiss !== 'L') by.set(r.loopMiss, [...(by.get(r.loopMiss) || []), String(r.no)]);
     if (by.size) add('PNL.LOOPUNK', t('Otomatik kesme denetlenemedi: {list}', { list: [...by].map(([k, nos]) => `${loopMissText(k, t)}${nos.length < rows.length ? ` (${nos.join(', ')})` : ''}`).join('; ') }));

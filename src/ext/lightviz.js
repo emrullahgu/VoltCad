@@ -234,7 +234,7 @@ function isoluxDialog(res) {
           : autoLevels(s, { withAvg: !!st.isoAuto, ratio: num(st.isoRatio, 0.6) });
         out.replaceChildren(h('div', {}, `Emin ${fmtVal(s.Emin, UI)} · Eort ${fmtVal(s.Eavg, UI)} · Emax ${fmtVal(s.Emax, UI)} lx`),
           h('div', {}, levels.length ? t('Düzeyler: {levels} lx', { levels: levels.map((l) => `${fmtVal(l.level, UI)}${l.kind === 'avg' ? ' (Ē)' : l.kind === 'uni' ? ` (${fmtVal(num(st.isoRatio, 0.6), UI)}·Ē)` : ''}`).join(', ') }) : t('Aralıkta düzey yok (Emin = Emax?)')),
-          res.scene ? null : h('div', { class: 'muted' }, t('Armatür sahnesi yeniden kurulamadı — eğriler hesap ızgarasından çizilir.')));
+          res.scene ? '' : h('div', { class: 'muted' }, t('Armatür sahnesi yeniden kurulamadı — eğriler hesap ızgarasından çizilir.')));
       } catch (err) { levels = []; out.replaceChildren(h('div', { class: 'bad' }, err.message)); }
     }
     const write = () => {

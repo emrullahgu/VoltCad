@@ -285,7 +285,7 @@ registerReportSection((D, ctx = {}) => {
 
 /** Rapor bölümü (PdfDoc) — test edilebilir */
 export function lfReport(D, L, M, { top = 25 } = {}) {
-  const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+  const f = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
   const S = L.S, tot = L.totals, st = L.settings;
   D.heading(tOut('Yük akışı (faz bazında) ve fazörsel gerilim düşümü'), 2);
   D.kv([

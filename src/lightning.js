@@ -42,7 +42,7 @@ export const DOWN_BLOCK = 'VC_YK_INIS';
 const TAU = Math.PI * 2;
 const num = (v) => (v === '' || v == null ? NaN : +String(v).replace(',', '.'));
 /** Türkçe sayı biçimi */
-export const fmtN = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
+export const fmtN = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 
 // ---------------- Tablo değerleri ve temel bağıntılar ----------------
 /** LPS sınıfı değerleri (Tablo 2, Tablo 4, Tablo 10) ya da null */

@@ -319,7 +319,7 @@ const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1', WARNC = '0.55 0.4 0.05';
 export function reportSection(D, ctx = {}) {
   const raw = getHost()?.project?.()?.ext?.[KEY];
   if (!raw?.report) return;
-  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  const f = ctx.f || ((v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const A = computeAll({ list: ctx.list, res: ctx.res, source: ctx.src !== undefined ? ctx.src : undefined, st: raw });
   const { net, st } = A;
   const cur = net.currency || 'TL';

@@ -82,9 +82,9 @@ const num = (v) => (v === '' || v == null || !isFinite(+v) ? null : +v);
 const pos = (v) => (num(v) > 0 ? +v : null);
 const fin = (v) => typeof v === 'number' && isFinite(v);
 const EPS = 1e-9;
-const nfx = (v, d = 3) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(nloc(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nfx = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(nloc(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 /** CSV'ye yazılan sayı: çıktı dili */
-const nfxOut = (v, d = 3) => (v == null || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
+const nfxOut = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
 // Çevirmen seçimi: aşağıdaki işlevler `const i18n = out ? I18N_OUT : I18N_UI` ile yerel `i18n` tanımlar; çıkarıcı `i18n.t('…')`
 // çağrılarını anahtar olarak toplar, çalışma anında arayüz (t) ya da çıktı dili (tOut) seçilir.
 const I18N_UI = i18n;
@@ -107,7 +107,7 @@ export function devStatusText(code, p = {}, out = false) {
   }
 }
 const setSt = (d, code, p) => { d.st = code; d.stP = p; d.status = devStatusText(code, p); };
-export const fmtA = (I) => (I == null || !isFinite(I) ? '—' : I >= 1000 ? `${(+(I / 1000).toFixed(2)).toLocaleString(nloc())} kA` : `${Math.round(I).toLocaleString(nloc())} A`);
+export const fmtA = (I) => (I == null || I === '' || !isFinite(I) ? '—' : I >= 1000 ? `${(+(I / 1000).toFixed(2)).toLocaleString(nloc())} kA` : `${Math.round(I).toLocaleString(nloc())} A`);
 export const fmtT = (s) => (s == null ? '—' : !isFinite(s) ? t('açmaz') : s < 1 ? `${Math.round(s * 1000).toLocaleString(nloc())} ms` : `${(+s.toPrecision(3)).toLocaleString(nloc())} s`);
 
 // ---------------------------------------------------------------- ayarlar (project.ext.faultsim)

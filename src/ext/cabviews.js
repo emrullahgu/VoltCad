@@ -73,7 +73,7 @@ function curPanel() {
 }
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
-const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
 
 function ensureLayers(doc, list) {
   for (const [name, color] of list) if (name && !doc.layers.has(name)) doc.addLayer(name, color || '#ffffff');

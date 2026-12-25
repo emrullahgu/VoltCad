@@ -36,7 +36,7 @@ const { C } = X;
 const SQ3 = Math.sqrt(3);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v) => { const x = num(v); return x != null && x > 0 ? x : null; };
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const S_MIN = 1e-6;
 const ETA_DRIVE = 0.97; // frekans çevirici verimi (kabul)
 
@@ -735,7 +735,7 @@ export function decimate(samples, n = 400) {
   for (const k of Object.keys(samples)) out[k] = ids.map((i) => samples[k][i]);
   return out;
 }
-const fx = (v, d = 3) => (v == null || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
+const fx = (v, d = 3) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
 export const MD_STATUS = { ok: t('tamamlandı'), stall: t('DURDU'), noStart: t('DÖNMÜYOR'), timeout: t('ZAMAN AŞIMI'), notConverged: t('YAKINSAMADI') };
 /** MD_STATUS — CSV / PDF'e yazılan biçim (çıktı dili) */
 export function mdStatusOut(k) {

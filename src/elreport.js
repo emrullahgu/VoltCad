@@ -8,16 +8,16 @@ import { levelTextOut as levelText } from './selectivity.js';
 import { registry as EXT } from './ext-api.js';
 import { rowFindings, rowReportFinding, panelReportFinding, reportFinding, issueFindings, findingLine, protectionErrors } from './rules/report.js';
 import { cableShown } from './cabletext.js';
-import { panelLevelIssues, icnStatus } from './rules/panel-level.js';
+import { panelLevelIssues, icnStatus, loopRules } from './rules/panel-level.js';
 import { given } from './verdict.js';
 import { cableConflictText, inOutLang } from './rules/panel-rows.js';
 import { sectionFailed } from './rules/calcfind.js';
-import { tOut, tnOut, numLocale, getOutLang } from './i18n.js';
+import { tOut, tnOut, numLocale, getOutLang, lowerFirst } from './i18n.js';
 import { pctOut, toOut, dateOut } from './i18nout.js';
 
 // PDF raporu: tüm metinler belgenin çıktı dilinde (tOut), sayılar çıktı dilinin yerel biçiminde
 const f = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
-const lowOut = (s) => s.toLocaleLowerCase(numLocale(getOutLang()));
+const lowOut = (s) => lowerFirst(s, getOutLang());
 const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1', UNK = '0.6 0.45 0.05';
 /** Üç sonuçlu yargının metni ve rengi (true: uygun, false: uygun değil, null: denetlenemedi) */
 const icnColor = (p, r) => { const { ok } = icnStatus(p, r); return ok ? OK : ok === false ? BAD : UNK; };
@@ -71,7 +71,7 @@ export async function electricalReport(list, meta = {}, src = null, { Doc = PdfD
     }).join('; ')],
     [tOut('Akım taşıma kapasitesi'), tOut('IEC 60364-5-52 Tablo B.52.2–B.52.5 (A1, B1, B2, C, D1, D2) ve B.52.10 / B.52.12 (E, F); PVC 70 °C, XLPE 90 °C, bakır iletken; hava 30 °C, toprak 20 °C ve 2,5 K·m/W referans; sıcaklık düzeltmesi B.52.14 (hava) / B.52.15 (toprak), gruplama B.52.17; gömülü gruplama (B.52.18/19) ve toprak ısıl direnci (B.52.16) katsayıları elle. Al iletken ve 60 °C kauçuk (H05RN/H07RN) kablolarda Iz elle girilir ("elle" olarak belirtilmiştir).')],
     [tOut('Motor devreleri'), tOut('P mil gücüdür: Pel = P/η (η girilmemişse 0,85 kabul). Kalkış: Ist = kst·Ib (kst girilmemişse 7); MCB ani açmama sınırı (B 3·In, C 5·In, D 10·In) ≥ 1,2·Ist aranır. Aşırı yük koruması termik röle / motor koruma şalteri ile sağlanmalıdır.')],
-    [tOut('Otomatik kesme'), tOut('TN: IEC 60364-4-41 411.4.4, Zs · Ia ≤ U0. Ia: devre kesici ani açma eşiği (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 üst sınır). Sağlanmayan devrede KAK varsa TN-S bölümünde Zs · IΔn ≤ U0 ile (411.4.5) değerlendirilir. Kök panoda Ze girilmemişse kaynak/trafo verisinden IEC 60909 faz-PE döngüsü ile türetilir (Dyn trafo, Z(0)T = Z(1)T kabulü); I"k1min = cmin·U0/Ze, cmin = {cmin}. TT: KAK ile RA·IΔn ≤ 50 V (411.5.3), KAK yoksa Zs·Ia ≤ U0. IT: ikinci arızada 2·Ia·Zs ≤ U, nötr dağıtılıyorsa U0 (411.6.4).', { cmin: f(CMIN, 2) })],
+    [tOut('Otomatik kesme'), loopRules(list.map((p) => res.get(p.name).sys), tOut, f(CMIN, 2))],
     [tOut('Ek koruma (KAK)'), tOut('Priz son devrelerinde ≤ 30 mA KAK (IEC 60364-4-41 411.3.3); konutlarda aydınlatma son devrelerinde de (HD 60364-4-41:2017 411.3.4). KAK tipi (AC/A/F/B) yük türüne göre seçilmelidir (elektronik sürücülü yüklerde en az A; frekans çevirici beslemelerinde F veya B).')],
   ], 9, 48);
   D.para(tOut('Bağıntılar:'), 9.5, { bold: true });

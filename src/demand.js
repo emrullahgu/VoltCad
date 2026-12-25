@@ -46,9 +46,9 @@ export const METHODS = methodsIn(t);
 export const methodsOut = () => methodsIn(tOut);
 const isClass = (c) => typeof c === 'string' && Object.prototype.hasOwnProperty.call(LOAD_CLASSES, c);
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
-const fmt = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const fmt = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 /** fmt'in çıktı dili karşılığı (CSV'ye yazılan açılım metni) */
-const fmtOut = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const fmtOut = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 // ---------------- Sınıflandırma ----------------
 const RX = [
@@ -418,7 +418,7 @@ export function transformerForDemand(summary, o = {}) {
 
 /** Yük özeti CSV (Excel uyumlu ; ayraç, UTF-8 BOM) */
 export function summaryCsv(sum) {
-  const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
+  const f = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d, useGrouping: false }));
   const rows = [[tOut('Pano'), tOut('Üst pano'), tOut('Kurulu (kendi) kW'), tOut('Kurulu (alt ağaç) kW'), 'Pk kW', tOut('Yöntem'), tOut('Profil'), 'k', tOut('Talep kW'), tOut('Talep kVA'), 'cos φ', tOut('Talep akımı A'), tOut('Ana şalter A')]];
   for (const p of sum.panels) rows.push([`${'· '.repeat(p.depth)}${p.name}`, p.parent || tOut('kaynak'), f(p.installedOwn), f(p.installed), f(p.Pk), p.method === 'profil' ? tOut('talep profili') : 'ks', p.profileName, f(p.k, 3), f(p.Pt), f(p.S), f(p.cos, 3), f(p.I, 1), p.main ?? '']);
   rows.push([]);

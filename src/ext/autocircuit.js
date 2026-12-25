@@ -12,7 +12,7 @@ import {
   circuitRoute, autoCircuitChanges, balanceNewPhases, commitWithPanels, auditInstallation, symbolCount, MAX_CIRCUIT_NO,
 } from '../autocircuit.js';
 import { polyLength, parsePowerW } from '../electrical.js';
-import { t, numLocale } from '../i18n.js';
+import { lowerFirst, t, numLocale } from '../i18n.js';
 import { noLoadSymbol } from '../help/advice.js';
 
 registerCommand(['AUTODEVRE', 'OTODEVRE'], 'autocircuit');
@@ -176,7 +176,7 @@ function setupDialog(H, doc, ids, proj) {
           pw.set(tv.key, inp);
         }
         const src = inp.dataset.src;
-        powGrid.append(h('label', { title: tv.key }, `${tv.label} × ${tv.n} (${catName(tv.pcat).toLowerCase()})${src ? ` — ${src}` : ''}`), inp);
+        powGrid.append(h('label', { title: tv.key }, `${tv.label} × ${tv.n} (${lowerFirst(catName(tv.pcat))})${src ? ` — ${src}` : ''}`), inp);
       }
       for (const c of allCats) {
         const n = effIds().reduce((s, id) => { const e = doc.items.get(id).e; return s + (planCat(e) === c ? symbolCount(e) : 0); }, 0);

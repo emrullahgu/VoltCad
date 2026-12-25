@@ -60,7 +60,7 @@ const say = (m, bad = false) => H()?.app?.message?.(m, bad);
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { H()?.saveProject?.(); } catch { /* yok say */ } calcInputChanged(); }, 250); };
 const toMOf = () => { const u = +H()?.unitMm?.(); return u > 0 ? u / 1000 : 0.001; };
 const num = (v) => (v === '' || v == null ? null : Number.isFinite(+String(v).replace(',', '.')) ? +String(v).replace(',', '.') : null);
-const fmt = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString('tr-TR', { maximumFractionDigits: d }));
 
 /**
  * ext.atex. create = false: salt okunur (projede yoksa null; pencereyi açıp kapatmak projeyi değiştirmez).

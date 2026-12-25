@@ -84,7 +84,7 @@ async function exportCsv() {
 }
 
 // ---------------- biçimleme ----------------
-const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const kA = (v, d = 2) => (v == null ? '—' : nf(v / 1000, d));
 const kAi = (inf, v, d = 2) => (inf && v == null ? '∞' : kA(v, d)); // sonsuz kaynaklı modda en büyük akım verilmez
 const SEV = { error: [t('Hata'), 'var(--danger)'], warn: [t('Uyarı'), 'var(--warn)'], unchecked: [t('Denetlenemedi'), 'var(--unchecked)'], info: [t('Bilgi'), 'var(--muted)'] };
@@ -275,7 +275,7 @@ registerReportSection((D, ctx = {}) => {
   if (!S.report || !H?.project) return;
   const { R } = computeSc(S);
   if (!R.buses.length) return;
-  const f = (v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v / 1000).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
+  const f = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v / 1000).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
   const mn = (id) => R.modes.find((m) => m.id === id)?.name || '';
   D.heading(tOut('Kısa devre akımları — IEC 60909-0:2016 (çok kaynaklı, işletme modları)'), 2);
   D.kv([

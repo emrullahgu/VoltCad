@@ -446,7 +446,7 @@ registerMenuItem({ label: t('EN 12464-2 / CIE 150 kural tablosu (JSON)…'), kbd
 
 // ---------------------------------------------------------------- rapor
 
-const fr = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
+const fr = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d }));
 /** Karar, kayıttaki denetim satırlarından yeniden kurulur (eski kayıtlarda denetlenmemiş Ra ile "uygun" yazılmış olabilir) */
 const verdict = (r) => {
   const cs = Array.isArray(r.checks) ? r.checks : [];

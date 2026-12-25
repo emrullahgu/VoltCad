@@ -490,7 +490,7 @@ function meshDialog(ring, condIds, auto) {
       g,
       checkbox(false, t('Çatı kenarı çevre iletkeni sayılsın (ör. doğal bileşen olarak metal parapet örtüsü; boyut koşulları ayrıca sağlanmalı)'), (v) => { edgeAsCond = v; calc(); }, { 'data-yk': 'edgeAsCond' }),
       out,
-      notOnLayer.length ? checkbox(true, tn('{n} iletkeni {cond} katmanına taşı (metraj bu katmandan toplanır)', notOnLayer.length, { cond: LAYERS.cond }), (v) => { moveLayer = v; }) : null,
+      notOnLayer.length ? checkbox(true, tn('{n} iletkeni {cond} katmanına taşı (metraj bu katmandan toplanır)', notOnLayer.length, { cond: LAYERS.cond }), (v) => { moveLayer = v; }) : '',
       checkbox(true, t('Bu çatıdaki önceki ağ denetimi çıktılarını sil'), (v) => { delOld = v; }),
       h('p', { class: 'note' }, t('Ağ yöntemi koşulu burada: her göz w × w içine sığmalı (Tablo 2) ve çatının tamamı gözlerle örtülmeli. Kenar iletkenleri çatı kenarına olabildiğince yakın döşenmelidir (DEHN kılavuzu). ')
         + t('Eğimli çatıda göz boyutu plan izdüşümünde değil eğim yüzeyinde ölçülmelidir — bu denetim plan izdüşümünü kullanır. Çatı üstü yapılar ve iletkenlerin yere/ inişlere en az iki yoldan bağlanması ayrıca kontrol edilmelidir.')),
@@ -732,7 +732,7 @@ registerReportSection((D, ctx = {}) => {
   const H = getHost();
   const st = H?.project?.()?.ext?.[KEY];
   if (!st?.report) return;
-  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  const f = ctx.f || ((v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const c = lpsClass(st.cls) || LPS.III;
   D.heading(tOut('Yıldırımdan korunma — dış YKS (IEC 62305-3:2010)'), 2);
   D.kv([

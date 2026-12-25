@@ -254,7 +254,7 @@ const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1', WARNC = '0.55 0.4 0.05';
 registerReportSection((D, ctx = {}) => {
   const st = getHost()?.project?.()?.ext?.[KEY];
   if (!st?.report) return;
-  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  const f = ctx.f || ((v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const r = egCalc(st);
   D.heading(tOut('Topraklama ağı — IEEE Std 80-2013 adım ve dokunma gerilimleri'), 2);
   if (!r.ok) {

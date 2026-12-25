@@ -250,7 +250,7 @@ const OK = '0.05 0.5 0.2', BAD = '0.78 0.1 0.1', WARNC = '0.55 0.4 0.05';
 export function reportSection(D, ctx = {}) {
   const s = getHost()?.project?.()?.ext?.[KEY];
   if (!s?.panels) return;
-  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  const f = ctx.f || ((v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const list = ctx.list || panelList();
   const entries = Object.entries(s.panels).filter(([, st]) => st?.report);
   for (const [name, st0] of entries) {

@@ -287,10 +287,19 @@ export function decimalSep(code = lang) {
  * tr "1.234,5", en "1,234.5" (= fmt). tr'de gruplu "1.234" geri okununca 1.234 olur (bkz. parseNum) — girdiye yazmayın.
  */
 export function fmtNum(v, digits = 3, { lang: code = lang, group = false } = {}) {
+  if (v == null || v === '') return ''; // boş alan 0 değildir
   const n = Number(v);
   if (!Number.isFinite(n)) return String(v);
   if (Math.abs(n) >= 1e6) return n.toExponential(4);
   return (+n.toFixed(digits)).toLocaleString(numLocale(code), { maximumFractionDigits: digits, useGrouping: group });
+}
+/**
+ * Cümle içinde geçen ad: yalnız ilk harf küçülür ("Etanj priz (IP44)" → "etanj priz (IP44)"); kısaltma (LED, AG) ve
+ * Almanca ad olduğu gibi kalır. Çevrilmiş metnin tümüne toLowerCase uygulamayın.
+ */
+export function lowerFirst(s, code = lang) {
+  const x = String(s ?? '');
+  return /^de/.test(code) || !/^\p{Lu}\p{Ll}/u.test(x) ? x : x.charAt(0).toLocaleLowerCase(numLocale(code)) + x.slice(1);
 }
 /** Çıktı dilinde sayı (rapor/çizim metni) */
 export function fmtNumOut(v, digits = 3, { group = false } = {}) {

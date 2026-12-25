@@ -66,9 +66,9 @@ export function computeSc(st = null) { return runShortCircuit(st || dcRead(), { 
 export function computeBattery(st = null) { return runBattery(st || dcRead(), { lookup }); }
 
 // ---------------- biçim yardımcıları ----------------
-const f = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const f = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 /** Rapor (PDF) çıktısı: belge çıktı diline göre biçim */
-const fo = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const fo = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const SEVC = { error: 'var(--danger)', warning: 'var(--warn)', info: 'var(--muted)' };
 const SEVM = { error: '✖', warning: '⚠', info: 'ℹ' };
 

@@ -86,7 +86,7 @@ export const VMAX = { sigma: 1, rClose: 1.8, F: 2.7 };
 
 const num = (v, d = null) => (v === '' || v == null || !Number.isFinite(+v) ? d : +v);
 const pos = (v, d = null) => { const x = num(v, null); return x != null && x > 0 ? x : d; };
-const fmt = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const fmt = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 // ---------------------------------------------------------------- etkin aralık (dikdörtgen kesit)
 

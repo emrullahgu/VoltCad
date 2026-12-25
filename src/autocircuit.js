@@ -40,7 +40,7 @@ export function circuitCable(row, cat) {
 }
 const EPS = 1e-9;
 const clone = (o) => structuredClone(o);
-const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '?' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '?' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const natural = (a, b) => String(a).localeCompare(String(b), 'tr', { numeric: true });
 
 /** İki nokta arası güzergâh uzaklığı (routePoints ile aynı ölçü) */

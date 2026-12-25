@@ -46,7 +46,7 @@ export function allocId(doc) {
  * Düzenlenebilir sayı metni: binlik ayırıcısız, dilin ondalık ayırıcısıyla ("12500,5"). Binlikli metin ("12.500")
  * düzenlenip geri okunduğunda parseNum tek noktayı ondalık sayar ve 12600 yerine 12,6 çıkardı.
  */
-export const editNum = (v, d = 4) => (Number.isFinite(+v) ? String(+(+v).toFixed(d)).replace('.', decimalSep()) : '');
+export const editNum = (v, d = 4) => (v != null && v !== '' && Number.isFinite(+v) ? String(+(+v).toFixed(d)).replace('.', decimalSep()) : '');
 
 // ---------------------------------------------------------------- blok tablosu
 /** Kullanıcıya gösterilecek bloklar (sistem / dış başvuru blokları ve görünürlük durumundan türetilenler hariç), ada göre sıralı */

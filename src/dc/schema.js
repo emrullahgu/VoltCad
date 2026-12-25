@@ -119,7 +119,7 @@ export function checkDc(rec, validateSchema) {
   return { errors, warnings };
 }
 
-const nf = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const nf = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 /** Katalog listesi / önizleme için kısa özet */
 export function dcSummary(rec) {

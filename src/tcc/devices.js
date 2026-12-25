@@ -20,7 +20,7 @@
 import P from '../../data/tcc/tolerance-presets.json' with { type: 'json' };
 import { curveFn, minOf, logspace, sampleFn, longest } from './envelope.js';
 import { pointsModel } from './fuse.js';
-import { decimalSep, getOutLang, t, tOut } from '../i18n.js';
+import { decimalSep, getOutLang, t, tc, tOut, tcOut } from '../i18n.js';
 
 export const PRESETS = P;
 export const TCC_SCHEMA = 'voltcad.tcc/1';
@@ -309,7 +309,7 @@ export function deviceLabel(d, { out = false } = {}) {
   if (m === 'TM-60947') return `TM In ${In} A, Ir ${f(s.Ir)}, Ii ${f(s.Ii)}`;
   if (m === 'ETU-LSIG') return `ETU In ${In} A — L ${f(s.Ir)}/${f(s.tr)} s, S ${f(s.Isd)}/${f(s.tsd)} s${s.i2tS ? ' I²t' : ''}, I ${f(s.Ii)}${s.Ig != null ? `, G ${f(s.Ig)}/${f(s.tg)} s` : ''}`;
   if (m === 'FUSE') return `${d.device.fuseClass} ${In} A`;
-  return In ? T('Eğri {In} A', { In }) : T('Eğri');
+  return In ? T('Eğri {In} A', { In }) : (out ? tcOut : tc)('açma', 'Eğri');
 }
 
 /**

@@ -16,7 +16,7 @@ import { drawChartPdf, PALETTE } from '../mvprot.js';
 import { computeProject, mainDevice } from '../panel.js';
 import { S as CAT } from './catalog.js';
 import { linePath } from '../editor.js';
-import { t, tn, tOut, N_, fmtNum, parseNum, getOutLang } from '../i18n.js';
+import { t, tc, tn, tOut, N_, fmtNum, parseNum, getOutLang } from '../i18n.js';
 import { recordText } from '../catalog.js';
 import { tData } from '../i18n-data.js';
 
@@ -36,7 +36,7 @@ const isDark = () => globalThis.document?.documentElement?.dataset?.theme !== 'l
 const clean = (s) => String(s || '').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'tcc';
 const fv = (v, d = 3) => (v == null || v === '' || !isFinite(+v) ? '' : String(+(+v).toFixed(d)));
 // out: çıktı (PDF / rapor) dilinde biçimle
-const fA = (I, out = false) => (I == null || !isFinite(I) ? '—' : I >= 1000 ? `${fmtNum(I / 1000, 2, out ? { lang: getOutLang() } : {})} kA` : `${Math.round(I)} A`);
+const fA = (I, out = false) => (I == null || I === '' || !isFinite(I) ? '—' : I >= 1000 ? `${fmtNum(I / 1000, 2, out ? { lang: getOutLang() } : {})} kA` : `${Math.round(I)} A`);
 const pickFile = (accept) => new Promise((res) => { const i = getHost().h('input', { type: 'file', accept }); i.onchange = () => res(i.files[0] || null); i.click(); });
 async function readText(accept = '.csv,.txt,.tsv') { const f = await pickFile(accept); return f ? { name: f.name, text: await f.text() } : null; }
 const OKS = 'color:var(--ok)', BADS = 'color:var(--danger,#cf222e)', WARNS = 'color:var(--warn)';
@@ -106,7 +106,7 @@ function deviceCard(st, d, i, onChange) {
   const m = d.parametric.model, dis = d.locked;
   g.append(h('label', {}, t('Model')), h('span', { class: 'muted', style: 'font-size:11.5px' }, MODELS[m].label + (d.device.catalogId ? t(' · katalog: {id}', { id: d.device.catalogId }) : '')));
   g.append(h('label', {}, 'In [A]'), I.num(d.device, 'In', { min: '0', disabled: dis }));
-  if (m === 'MCB-60898') g.append(h('label', {}, t('Eğri')), I.sel(d.device, 'curve', [['B', 'B (3…5·In)'], ['C', 'C (5…10·In)'], ['D', 'D (10…20·In)'], ['K', t('K (tipik 8…14)')], ['Z', t('Z (tipik 2…3)')]], { disabled: dis }));
+  if (m === 'MCB-60898') g.append(h('label', {}, tc('açma', 'Eğri')), I.sel(d.device, 'curve', [['B', 'B (3…5·In)'], ['C', 'C (5…10·In)'], ['D', 'D (10…20·In)'], ['K', t('K (tipik 8…14)')], ['Z', t('Z (tipik 2…3)')]], { disabled: dis }));
   if (m === 'TM-60947') { g.append(...settingRow(d, 'Ir', onChange), ...settingRow(d, 'Ii', onChange)); }
   if (m === 'ETU-LSIG') {
     g.append(...settingRow(d, 'Ir', onChange), ...settingRow(d, 'tr', onChange), ...settingRow(d, 'Isd', onChange, { offable: true }), ...settingRow(d, 'tsd', onChange));

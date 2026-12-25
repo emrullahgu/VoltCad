@@ -22,7 +22,7 @@ import {
   idbLibrary, memoryLibrary, makePackage, rangeText, poleLossOf,
 } from '../catalog.js';
 import { readCatalogFile, readXlsx, mapRows, guessMapping, catalogCsv, TARGET_FIELDS } from '../catalog-import.js';
-import { t, numLocale, tOut } from '../i18n.js';
+import { t, tc, numLocale, tOut } from '../i18n.js';
 import { tData } from '../i18n-data.js';
 
 const KEY = 'catalog';
@@ -168,7 +168,7 @@ registerReportSection((D, ctx = {}) => {
 });
 
 // ---------------- yardımcılar ----------------
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+(+v).toFixed(d)).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 /** out: true → belgenin çıktı dili (rapor) */
 export function sourceText(r, out = false) {
   const s = r.source || {};
@@ -477,7 +477,7 @@ function renderTab(el) {
     add(t('Sınıf'), [rec.classification?.etim && `ETIM ${rec.classification.etim}${rec.classification.etimVersion ? ` (${rec.classification.etimVersion})` : ''}`, rec.classification?.eclass && `ECLASS ${rec.classification.eclass}`].filter(Boolean).join(' · '));
     if (el2.In) add('In', rangeText(el2.In));
     if (el2.poles) add(t('Kutup'), el2.poles);
-    if (rec.trip?.params?.curve) add(t('Eğri'), rec.trip.params.curve);
+    if (rec.trip?.params?.curve) add(tc('açma', 'Eğri'), rec.trip.params.curve);
     if (el2.Icn_kA != null) add('Icn', `${nf(el2.Icn_kA, 1)} kA`);
     if (el2.Icu_kA != null) add('Icu / Ics', `${nf(el2.Icu_kA, 1)} / ${nf(el2.Ics_kA, 1)} kA`);
     if (el2.IdN_mA) add('IΔn', `${rangeText(el2.IdN_mA, 'mA')}${el2.rcdType ? t(' tip {rcdType}', { rcdType: el2.rcdType }) : ''}`);

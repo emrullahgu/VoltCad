@@ -295,7 +295,7 @@ const resultColsOut = () => [tOut('Bara'), tOut('Mod'), tOut('Durum'), 'Un [V]',
 /** @param {{out?: boolean}} o out: dosyaya yazılacak (çıktı dili) — varsayılan arayüz dili */
 export function resultRows(R, { out = false } = {}) {
   const ds = out ? decimalSep(getOutLang()) : decimalSep();
-  const f = (v, d = 2) => (v == null || !fin(v) ? '' : (+v).toFixed(d).replace('.', ds));
+  const f = (v, d = 2) => (v == null || v === '' || !fin(v) ? '' : (+v).toFixed(d).replace('.', ds));
   return R.rows.map((r) => [r.bus, r.modeName, r.kase, f(r.Un_V, 0), `${r.missing?.length ? '≤ ' : ''}${f(r.Ibf_kA, 3)}`, f(r.Iarc_kA, 3), r.which === 'reduced' ? (out ? tOut('azaltılmış') : t('azaltılmış')) : r.which === 'full' ? (out ? tOut('tam') : t('tam')) : '', f(r.T_ms, 1), r.Tsource, f(r.E_J, 2), f(r.E_cal, 2), f(r.AFB_mm, 0), r.inRange ? (out ? tOut('evet') : t('evet')) : (out ? tOut('hayır') : t('hayır'))]);
 }
 /** CSV (; ayraçlı, UTF-8 BOM) */

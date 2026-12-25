@@ -27,7 +27,7 @@ export function normalizeState(st) {
   for (const [k, v] of Object.entries(DEFAULTS)) if (!(k in o) || o[k] == null) o[k] = Array.isArray(v) ? [] : v;
   if (typeof o.profile !== 'string') o.profile = '';
   o.useKs = !!o.useKs; o.report = !!o.report; o.redundant = !!o.redundant;
-  for (const k of ['buildingFactor', 'reserve', 'maxLoading', 'n']) if (!Number.isFinite(+o[k])) o[k] = DEFAULTS[k]; else o[k] = +o[k];
+  for (const k of ['buildingFactor', 'reserve', 'maxLoading', 'n']) if (o[k] === '' || !Number.isFinite(+o[k])) o[k] = DEFAULTS[k]; else o[k] = +o[k];
   if (!(o.buildingFactor > 0)) o.buildingFactor = 1;
   if (!Array.isArray(o.userProfiles)) o.userProfiles = [];
   // profil nesneleri aynen korunur (sekmedeki düzenleme başvuruları kopmasın). Doğrulamadan geçmeyenler de SİLİNMEZ:
@@ -377,7 +377,7 @@ export function render(el) {
 export function reportSection(D, ctx = {}) {
   const raw = getHost()?.project?.()?.ext?.[KEY];
   if (!raw?.report) return;
-  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  const f = ctx.f || ((v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const A = computeDemand({ list: ctx.list, res: ctx.res, source: ctx.src !== undefined ? ctx.src : undefined, st: readView(raw) });
   const { sum, trafo } = A;
   D.heading(tOut('Talep katsayıları ve yük özeti'), 2);

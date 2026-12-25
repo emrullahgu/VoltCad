@@ -165,7 +165,7 @@ function formDialog({ title, fields, def = {}, multi = false, note = '', extra =
       }
       resolve(o); close();
     };
-    f.append(h('h2', {}, title), g, extra, note ? h('p', { class: 'note' }, note) : null,
+    f.append(h('h2', {}, title), g, extra, note ? h('p', { class: 'note' }, note) : '',
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('Vazgeç')),
         h('button', { class: 'btn primary', type: 'button', onclick: apply }, t('Uygula'))));
@@ -546,7 +546,7 @@ registerReportSection((D, ctx) => {
   let list = [];
   try { list = collectRooms(doc, toMeter()).filter((r) => r.room); } catch { return; }
   if (!list.length) return;
-  const f = ctx?.f || ((v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  const f = ctx?.f || ((v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   D.heading(tOut('Oda modelleri (aydınlatma)'), 2);
   D.table([{ t: tOut('Oda'), w: 20 }, { t: 'A m²', w: 9, align: 'right' }, { t: 'H m', w: 7, align: 'right' }, { t: 'wp m', w: 7, align: 'right' }, { t: 'k', w: 7, align: 'right' },
     { t: tOut('ρ tavan/duvar/döşeme'), w: 18 }, { t: tOut('Açıklık'), w: 9, align: 'right' }, { t: tOut('Pencere m²'), w: 11, align: 'right' }, { t: tOut('Engel'), w: 8, align: 'right' }],

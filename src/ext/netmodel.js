@@ -12,6 +12,7 @@ import {
   sourceEquivalent, modelSummary, natural,
 } from '../net/model.js';
 import { analyze, suggestModes, modeMatrix, modesCsv, switchState, MODE_KINDS, NORMAL_MODE, feedPath } from '../net/opmodes.js';
+import { keepFocus } from '../ui/keepfocus.js';
 import { t, tn, numLocale } from '../i18n.js';
 
 // ---------------- kalıcılık ----------------
@@ -80,7 +81,7 @@ export function commitNet(next, label = t('Ağ modeli')) {
 }
 
 // ---------------- diyalog ----------------
-const nf = (v, d = 2) => (v == null || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 const SEV = { error: [t('Hata'), 'var(--danger)'], dimfail: [t('Boyutlandırma'), 'var(--danger)'], warn: [t('Uyarı'), 'var(--warn)'], unchecked: [t('Denetlenemedi'), 'var(--unchecked)'], info: [t('Bilgi'), 'var(--muted)'] };
 const fileBase = (H) => String(H.modelDoc?.name || 'cizim').replace(/\.[^.]+$/, '') || 'cizim';
 function sized(H, width, build) {
@@ -114,7 +115,9 @@ export async function netDialog(view = 'modes') {
     const th = (...k) => h('th', {}, ...k);
     const tabBtn = (k, l) => h('button', { class: 'btn small' + (view === k ? ' primary' : ''), type: 'button', onclick: () => { view = k; render(); } }, l);
 
-    function render() {
+    const keep = keepFocus(body);
+    const render = () => keep(draw);
+    function draw() {
       const M = model();
       const A = analyze(M);
       const S = modelSummary(M);

@@ -309,7 +309,7 @@ function riskDialog() {
       h('div', { style: 'max-height:42vh;overflow:auto;padding-right:6px' }, riskForm(rs, upd)),
       res,
       h('label', { class: 'chk' }, rep, t('Elektrik hesap raporuna ekle (3A. Ek hesaplar)')),
-      rs.input.sample ? h('p', { class: 'note', 'data-lr': 'sample', style: 'color:var(--warn)' }, SAMPLE_NOTE) : null,
+      rs.input.sample ? h('p', { class: 'note', 'data-lr': 'sample', style: 'color:var(--warn)' }, SAMPLE_NOTE) : '',
       h('p', { class: 'note' }, NOTE),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => { rs.input = sampleInput(); if (getHost()?.project?.()?.ext?.[LKEY]?.risk === rs) persist(); resolve(null); close(); setTimeout(() => riskDialog(), 0); } }, t('Örnek veriye dön')),
@@ -350,7 +350,7 @@ const OKC = '0.05 0.5 0.2', BADC = '0.78 0.1 0.1', WARNC = '0.55 0.4 0.05';
 registerReportSection((D, ctx = {}) => {
   const rs = getHost()?.project?.()?.ext?.[LKEY]?.risk;
   if (!rs?.report || !rs.input) return;
-  const f = ctx.f || ((v, d = 2) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
+  const f = ctx.f || ((v, d = 2) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { maximumFractionDigits: d })));
   const E = (v) => fmtE(v, 2, true);
   D.heading(tOut('Yıldırım risk analizi — IEC 62305-2:2010 (insan hayatı kaybı R1)'), 2);
   let sel;

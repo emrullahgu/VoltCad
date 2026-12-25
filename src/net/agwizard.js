@@ -67,7 +67,7 @@ const pos = (v, d = null) => (num(v) > 0 ? +v : d);
 const str = (v, max = 80) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
 const nameOk = (s) => /^[^\s/:>]{1,40}$/.test(s);
-const nf = (v, d = 2) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const nf = (v, d = 2) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(getOutLang()), { minimumFractionDigits: 0, maximumFractionDigits: d }));
 
 // ---------------------------------------------------------------- normalleştirme
 function normCircuit(c, i) {
@@ -108,7 +108,8 @@ export function normalizeWizard(raw) {
   const kind = WIZ_SOURCE_KINDS[s.kind] ? s.kind : D.source.kind;
   const source = {
     kind, SkQmax: kind === 'trafo' ? null : pos(s.SkQmax, kind === 'grid' ? null : D.source.SkQmax), SkQmin: kind === 'trafo' ? null : pos(s.SkQmin, null),
-    RX: Math.max(0, num(s.RX, D.source.RX)), Sr: kind === 'grid' ? null : pos(s.Sr, D.source.Sr), uk: kind === 'grid' ? null : pos(s.uk, D.source.uk),
+    RX: Math.max(0, num(s.RX, D.source.RX)), // trafo verisi: boşaltılan alan (null) boş kalır, hiç yazılmamış (undefined) varsayılanla dolar
+    Sr: kind === 'grid' || s.Sr === null ? null : pos(s.Sr, D.source.Sr), uk: kind === 'grid' || s.uk === null ? null : pos(s.uk, D.source.uk),
     Pk: kind === 'grid' ? null : pos(s.Pk, null), Ur: pos(s.Ur, D.source.Ur), earthing: EARTHING.includes(s.earthing) ? s.earthing : D.source.earthing,
   };
   if (source.SkQmin != null && source.SkQmax != null && source.SkQmin > source.SkQmax) source.SkQmin = source.SkQmax;
@@ -173,6 +174,7 @@ export function buildWizardProject(raw, { upTo = 'report' } = {}) {
   if (step >= 1) dupCheck(W.main);
   if (step >= 2) for (const f of W.feeders) dupCheck(f);
   if (s.kind === 'grid' && s.SkQmax == null) issue('noSkQ', 'warn', t('AG bağlantı noktası: S"kQ max girilmedi — kısa devre hesabı sonsuz güçlü şebeke kabul eder (I"k üst sınır); dağıtım şirketinin bildirdiği değeri girin'));
+  if (s.kind !== 'grid' && !(s.Sr > 0 && s.uk > 0)) issue('noTrafo', 'warn', t('Trafo gücü Sr ya da uk girilmedi: kısa devre akımı kontrol edilemedi'));
   const list = [mkPanel(W.main, null, step >= 1)];
   const names = new Set([W.main.name]);
   if (step >= 2) {
@@ -231,7 +233,7 @@ export function nextCircuitNo(circuits = []) {
 export function setSourceKind(W, kind) {
   const prev = W.source?.kind;
   W.source = { ...(W.source || {}), kind };
-  if (kind !== prev && (kind === 'grid' || prev === 'grid')) { W.source.SkQmax = null; W.source.SkQmin = null; }
+  if (kind !== prev && (kind === 'grid' || prev === 'grid')) { W.source.SkQmax = null; W.source.SkQmin = null; delete W.source.Sr; delete W.source.uk; }
   return W;
 }
 

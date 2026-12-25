@@ -94,7 +94,7 @@ function modelEnts(doc) {
 
 const SOURCE_LABELS = { object: () => t('nesne ataması'), block: () => t('blok ataması'), layer: () => t('katman kuralı'), default: () => t('proje varsayılanı'), fallback: () => t('yerleşik varsayılan') };
 const matLabel = (m) => (m ? (m.builtin ? t(m.name) : m.name) || m.id : '?');
-const f2 = (v) => (Number.isFinite(+v) ? (+v).toFixed(2) : '—');
+const f2 = (v) => (v != null && v !== '' && Number.isFinite(+v) ? (+v).toFixed(2) : '—');
 
 // ---------------- diyalog ----------------
 export async function materialsDialog() {

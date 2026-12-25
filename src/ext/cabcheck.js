@@ -19,7 +19,7 @@ import { t, tOut } from '../i18n.js';
 let curName = null;
 const panelList = () => getHost()?.project?.()?.list || [];
 const num = (v, d) => (v === '' || v == null || isNaN(+v) ? d : +v);
-const fmt = (v, d = 1) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
+const fmt = (v, d = 1) => (v == null || v === '' || !isFinite(v) ? '—' : (+v).toLocaleString('tr-TR', { maximumFractionDigits: d }));
 let saveTimer = null;
 const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { getHost()?.saveProject?.(); } catch { /* yok say */ } }, 250); };
 

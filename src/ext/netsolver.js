@@ -21,7 +21,7 @@ import { t, tn, numLocale } from '../i18n.js';
 import '../net/lfybus.js'; // LF_SOLVERS.ybus kaydı
 
 const KEY = 'netsolver';
-const nf = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const nf = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 
 // ---------------- Z-bus arka ucu ----------------
 export const ZBUS_MODES = { 0: t('Yerleşik LDLᵀ (pivotsuz)'), 1: t('Seyrek LU (kısmi pivotlu)'), 2: t('Otomatik (LDLᵀ; çözülemezse LU)') };

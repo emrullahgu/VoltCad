@@ -42,7 +42,7 @@ import { commitAcross } from '../multicommit.js';
 import { newId } from '../editor.js';
 import { S as CAT, loadGeneric, applyToProject, syncProjectLayer } from './catalog.js';
 import { updateFieldsNow } from './fields.js';
-import { t, tn, numLocale } from '../i18n.js';
+import { t, tc, tn, numLocale } from '../i18n.js';
 import { recordText } from '../catalog.js';
 import { todayIso } from '../i18nout.js';
 
@@ -241,7 +241,7 @@ async function devSelectDialog() {
       h('p', { class: 'muted' }, sel.req ? t('Gereksinim seçili şema cihazından alındı: {label}.', { label: sel.label }) : t('{reason}. Gereksinimi elle girin ya da bir pano devresi seçin.', { reason: sel.reason })),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }, h('label', {}, t('Rol'), roleSel), circSel),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' },
-        fld('In', 'In [A]'), fld('Ib', 'Ib [A]'), fld('Ik_kA', 'Ik [kA]'), fld('poles', t('Kutup'), { title: t('3 ya da 1/2') }), fld('curve', t('Eğri')), fld('Ue', 'Ue [V]')),
+        fld('In', 'In [A]'), fld('Ib', 'Ib [A]'), fld('Ik_kA', 'Ik [kA]'), fld('poles', t('Kutup'), { title: t('3 ya da 1/2') }), fld('curve', tc('açma', 'Eğri')), fld('Ue', 'Ue [V]')),
       h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' },
         fld('Uc', t('Bobin Uc [V]')), h('label', {}, t('Uc türü'), ucType), fld('NO', t('Yrd. NO')), fld('NC', t('Yrd. NC')), fld('IdN', 'IΔn [mA]'), fld('rcdType', t('KAK tipi')),
         h('button', { class: 'btn', type: 'button', onclick: draw }, t('Süz')), h('label', { class: 'chk' }, rej, t('Elenenleri göster'))),

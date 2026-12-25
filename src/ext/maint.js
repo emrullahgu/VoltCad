@@ -11,7 +11,7 @@ import { t, tn, tOut } from '../i18n.js';
 import { todayIso, dateOut } from '../i18nout.js';
 
 const KEY = 'maint';
-const f3 = (v, d = 3) => (Number.isFinite(+v) ? (+v).toFixed(d).replace('.', ',') : '—');
+const f3 = (v, d = 3) => (v != null && v !== '' && Number.isFinite(+v) ? (+v).toFixed(d).replace('.', ',') : '—');
 
 /** Proje verisi: {tables: kullanıcı tablosu | null, input, last, report} */
 function store() {

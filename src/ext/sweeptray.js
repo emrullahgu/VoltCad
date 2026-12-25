@@ -31,7 +31,7 @@ registerTray3dPack();
 export { TRAY3D_PACK };
 
 const clone = (o) => structuredClone(o);
-const f1 = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
+const f1 = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : (+v).toLocaleString(numLocale(), { maximumFractionDigits: d }));
 const num = (s) => { const v = parseNum(s); return Number.isFinite(v) ? v : null; };
 const mmPerUnit = (H = getHost()) => { const u = +H?.unitMm?.(); return u > 0 ? u : 1; };
 const docOf = (H = getHost()) => H?.modelDoc || H?.doc;

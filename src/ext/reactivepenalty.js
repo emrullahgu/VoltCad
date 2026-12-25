@@ -73,7 +73,7 @@ function openDialog() {
   if (!h0?.openDlg) return null;
   const { h } = h0;
   const st = reactiveStore();
-  const nf = (v, d = 1) => (v == null || !Number.isFinite(+v) ? '—' : fmtNum(+v, d, { group: true }));
+  const nf = (v, d = 1) => (v == null || v === '' || !Number.isFinite(+v) ? '—' : fmtNum(+v, d, { group: true }));
   const money = (v) => (v == null ? '—' : `${(+v).toLocaleString(numLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${st.meta.currency || 'TL'}`);
   return h0.openDlg((f, resolve, close) => {
     let ready = false;

@@ -270,7 +270,7 @@ export function agingChartSvg(res, { w = 560, h = 220, dark = false } = {}) {
 /** CSV (; ayraçlı, Türkçe ondalık) — saatlik özet */
 export function agingCsv(res) {
   if (!res?.ok) return '';
-  const f = (v, d = 2) => (v == null || !isFinite(v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
+  const f = (v, d = 2) => (v == null || v === '' || !isFinite(v) ? '' : (+v).toFixed(d).replace('.', decimalSep(getOutLang())));
   const lines = [csvRow(tOut('Saat;K (p.u.);θa (°C);θo (°C);θh en yüksek (°C);V ortalama').split(';'))];
   for (const r of res.hourly) lines.push(csvRow([`${String(r.h).padStart(2, '0')}:00`, f(r.K, 3), f(r.thetaA, 1), f(r.thetaO, 1), f(r.thetaH, 1), f(r.V, 4)]));
   lines.push(csvRow([tOut('Günlük ömür kaybı (h);{v1}', { v1: '' }).replace(/;$/, ''), f(res.Lh, 3)]));
