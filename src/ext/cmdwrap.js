@@ -13,7 +13,7 @@ import { layerExtra, isUnreconciled } from './layeropts.js';
 import { registerCommand, registerAction, registerTool, getHost, getSysvar, registry } from '../ext-api.js';
 import { t, tn } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
-import { ACI } from '../colors.js';
+import { ACI, setLayerColor } from '../colors.js';
 import { LW_TABLE } from '../geometry.js';
 import { panClTool } from '../cmdline/zoom.js';
 import { evalCal, calText } from '../cmdline/cal.js';
@@ -205,11 +205,23 @@ export function layerClTool(ed) {
   const refresh = () => { doc().dirty = true; ed.app?.onLayers?.(); H()?.renderLayers?.(); ed.r?.request?.(); };
   let z;
   const names = (pat) => [...doc().layers.keys()].filter(layerMatcher(pat));
+  /** fn(katmanlar) uygulanır; değişen katman alanları tek geri alma adımıdır (palet ve betikteki -LAYER gibi) */
+  const apply = (fn, ls) => {
+    const D = doc(), snap = () => ls.map((L) => ({ ...L })), a = snap(); fn(ls); const b = snap(); refresh();
+    const diff = ls.flatMap((L, i) => Object.keys({ ...a[i], ...b[i] }).filter((k) => JSON.stringify(a[i][k]) !== JSON.stringify(b[i][k])).map((k) => [L, k, a[i], b[i]]));
+    const put = (n) => { for (const x of diff) { const [L, k] = x, s = x[n]; if (k in s) L[k] = s[k]; else delete L[k]; } refresh(); };
+    if (diff.length) D.commit(T, [], { undo: () => put(2), redo: () => put(3) });
+  };
   /** katman adı kalıbı isteyip fn(katmanlar) uygular, sonra ana isteme döner */
   const ask = (text, fn, def = ed.currentLayer) => prompt(ed, z, text, {
     title: T, inputKind: 'string', or: false, spaces: true, default: def,
-    onValue: (s) => { const ls = names(s).map((n) => doc().layers.get(n)); if (!ls.length) msg(t('Eşleşen katman yok: {p}', { p: s }), true); else { fn(ls); refresh(); } main(); return true; },
-    onEnter: () => { const L = doc().layers.get(def); if (L) { fn([L]); refresh(); } main(); return true; },
+    onValue: (s) => {
+      const ls = names(s).map((n) => doc().layers.get(n)), none = s.split(',').map((x) => x.trim()).filter((x) => x && !names(x).length); // listenin eşleşmeyen parçaları da bildirilir
+      if (none.length || !ls.length) msg(t('Eşleşen katman yok: {p}', { p: none.join(', ') || s }), true);
+      if (ls.length) apply(fn, ls);
+      main(); return true;
+    },
+    onEnter: () => { const ls = def === '*' ? [...doc().layers.values()] : [doc().layers.get(def)].filter(Boolean); if (ls.length) apply(fn, ls); main(); return true; },
   });
   const main = () => prompt(ed, z, t('Seçenek girin'), {
     title: T + ' — ' + t('Geçerli katman: "{name}"', { name: ed.currentLayer }), keywords: LAYER_KW, inputKind: 'keyword', or: false,
@@ -258,7 +270,7 @@ export function layerClTool(ed) {
       case 'unlock': return ask(t('Kilidi açılacak katman adlarını girin'), (ls) => ls.forEach((L) => { L.locked = false; }));
       case 'color': return prompt(ed, z, t('Renk girin (1–255, ad ya da #rrggbb)'), {
         title: T, inputKind: 'string', or: false,
-        onValue: (s) => { const c = parseLayerColor(s); if (!c) { msg(t('Geçersiz renk: {v}', { v: s }), true); return true; } ask(t('Renk {c} uygulanacak katman adlarını girin', { c: s.trim() }), (ls) => ls.forEach((L) => { L.color = c; })); return true; },
+        onValue: (s) => { const c = parseLayerColor(s); if (!c) { msg(t('Geçersiz renk: {v}', { v: s }), true); return true; } ask(t('Renk {c} uygulanacak katman adlarını girin', { c: s.trim() }), (ls) => ls.forEach((L) => { setLayerColor(L, c, /^\d+$/.test(s.trim()) ? +s : null); })); return true; },
         onEnter: () => { main(); return true; },
       });
       case 'ltype': return prompt(ed, z, t('Çizgi tipi adını girin'), {

@@ -31,7 +31,7 @@ Değerler DXF ve DWG başlığından okunur, DXF, DWG ve .vcad'e yazılır. WBLO
 - Mimari ve mühendislik biçiminde 1 birim = 1 inçtir; işaretsiz sayı inç sayılır.
 - Komut satırında Boşluk girdiyi gönderdiğinden tam sayı ile kesir arasına tire yazılır.
 - `°`, `d`, `g`, `r` ve kerteriz yazımı her AUNITS değerinde geçer. Kerteriz mutlak yöndür: ANGBASE ve ANGDIR uygulanmaz.
-- Ondalık birim ve varsayılan açı ayarında girdi hiç değiştirilmez; sayı okuma kuralları eskisi gibidir.
+- Ondalık birim ve varsayılan açı ayarında sayı okuma kuralları eskisi gibidir; uzunluk istemlerinde kesir de (`1/2`, `1-3/4`) geçer.
 - Yön isteyen açılara ANGBASE ve ANGDIR, dönüş isteyenlere yalnız ANGDIR, açı büyüklüklerine yalnız birim uygulanır.
 
 Birimler durum çubuğu koordinatlarında, dinamik girdide, izleme ipucunda, DIST, ID, AREA, LIST, MEASUREGEOM iletilerinde, Özellikler ve Hızlı Özellikler paletinde geçerlidir.
@@ -52,7 +52,7 @@ INSUNITS blok ve dış referans eklemede ölçek çarpanını verir. Bilinen bü
 
 - Ölçü yazısında kesir düz yazılır (`1/2`); yığılmış kesir (DIMFRAC) yazılmaz. DIMZIN yalnız dosyadan gelen ölçünün yazısı yenilenirken uygulanır; yeni ölçüde 0 fit ve 0 inç atlanır. Kaynak dosyadaki değerler korunur. Yığılmış kesirli eski ölçü ölçeklenince kesri düz yazıya döner.
 - İkincil birim (DIMALT) yazılmaz.
-- Katman açıklaması DXF ve DWG'de 255 baytla sınırlıdır (ş, ğ gibi karakterler 7 bayt sayılır); uzun metnin sonu kesilir. .vcad'de 255 karakter tam saklanır. R2007 ve sonrası DWG'de okunamayan açıklama kayıp raporunda sayılır.
+- Katman açıklaması DXF ve DWG'de 255 baytla sınırlıdır (ş, ğ gibi karakterler 7 bayt sayılır); uzun metnin sonu kesilir. .vcad'de 255 karakter tam saklanır. Komut satırında 255 karakterden uzun açıklama reddedilir. R2007 ve sonrası DWG'de okunamayan açıklama kayıp raporunda sayılır.
 - Silindirik ve küresel koordinatta (`@10<45<30`) yatay düzlemden ölçülen ikinci açıya ANGBASE ve ANGDIR uygulanmaz.
 - Ölçek isteminde yalnız düz sayı ve kesir geçer; fit/inç işaretli değer reddedilir.
 - Betik ve LISP'teki `-LAYER` komutunda stAte, MATerial ve rEconcile yoktur; hata verir. Komut satırında yazın.

@@ -39,7 +39,8 @@ export function layerExtra(id, { ed, z, T, doc, ask, main }) {
   const str = (text, onValue, o = {}) => prompt(ed, z, text, { title: T, inputKind: 'string', or: false, spaces: true, onEnter: () => { main(); return true; }, ...o, onValue: (s) => { onValue(String(s).trim()); return true; } });
   if (id === 'description') {
     return str(t('Katman açıklamasını girin (silmek için nokta)'), (s) => {
-      const d = s === '.' ? '' : s.slice(0, 255);
+      if (s.length > 255) { msg(t('En çok {n} karakter olmalı', { n: 255 }), true); layerExtra(id, { ed, z, T, doc, ask, main }); return; } // sessizce kesilmez
+      const d = s === '.' ? '' : s;
       ask(t('Açıklamanın uygulanacağı katman adlarını girin'), (ls) => ls.forEach((L) => { if (d) L.desc = d; else delete L.desc; }));
     });
   }
@@ -80,7 +81,7 @@ export function layerExtra(id, { ed, z, T, doc, ask, main }) {
       onKeyword: (k) => {
         const act = (fn) => (s) => { try { if (s) fn(s); } catch (e) { msg(e.message, true); } };
         if (k === 'list') { show(); again(); return; }
-        if (k === 'save') str(t('Kaydedilecek durumun adı'), (s) => { act(() => { saveCurrent(s, { overwrite: true }); msg(t('Katman durumu kaydedildi: {raw}', { raw: s })); })(s); again(); });
+        if (k === 'save') str(t('Kaydedilecek durumun adı'), (s) => { act(() => { const old = getState(D, s); saveCurrent(s, { overwrite: true }); msg(old ? t('Katman durumu güncellendi: {raw}', { raw: s }) : t('Katman durumu kaydedildi: {raw}', { raw: s })); })(s); again(); });
         else if (k === 'restore') str(t('Geri yüklenecek durumun adı'), (s) => { act(() => restoreNamed(s))(s); again(); });
         else if (k === 'del') str(t('Silinecek durumun adı'), (s) => { need(s, () => { deleteState(D, s); msg(t('Silindi: {raw}', { raw: s })); }); again(); });
         else str(t('Yeniden adlandırılacak durumun adı'), (s) => {

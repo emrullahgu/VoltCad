@@ -421,3 +421,36 @@ test('UNITS iletişim kutusu: yazılmayan 0 yönü gösterim duyarlığına yuva
   r.ed.run('UNITS'); g('base').value = '90'; g('base').fire('change'); g('base').value = 'x'; g('base').fire('change'); g('ok').attrs.onclick(); near(base(), Math.PI / 2, 1e-12);
   r.ed.run('UNITS'); g('base').value = 'x'; g('base').fire('change'); g('baseval').value = ''; g('baseval').fire('input'); g('ok').attrs.onclick(); near(base(), Math.PI / 2, 1e-12); assert.match(g('err').textContent, /Geçersiz açı/);
 });
+test('359,5° tam sayıya yuvarlanınca 360 değil 0 yazılır; 320° 0 haneli radyanda 6r kalır', () => {
+  assert.equal(formatDirection(359.5, U({ auprec: 0 })), '0°'); assert.equal(formatDirection(359.5, U({ aunits: 1, auprec: 0 })), '0d');
+  assert.equal(formatDirection(359.4, U({ auprec: 0 })), '359°'); assert.equal(formatDirection(320, U({ aunits: 3, auprec: 0 })), '6r');
+});
+test("kesirli ve bilimsel birimde de ölçek 1' → 1 sayılmaz", () => {
+  for (const LUNITS of [1, 5]) { const r = rig({ LUNITS }, [line()]); r.ed.sel.add(r.ids[0]); r.ed.run('SCALE'); r.go('0,0', "2'"); assert.ok(r.ed.tool, 'istem sürer'); near(r.doc.items.get(r.ids[0]).e.endPoint.x, 10); r.go('2'); near(r.last().endPoint.x, 20); }
+});
+test('ondalık birimde kesir ÖTELE, ELEV ve DIMDLI isteminde de okunur (DAİRE gibi)', () => {
+  const r = rig({}, [line()]); r.ed.run('OFFSET'); r.go('1-1/8'); near(gv({ doc: r.doc, app: r.app }, 'OFFSETDIST'), 1.125); r.ed.cancel();
+  r.ed.run('DIMDLI'); r.go('1/2'); assert.match(r.msgs.at(-1), /DIMDLI = 0,5/); r.ed.run('DIMDLI'); r.go('0');
+  r.ed.run('ELEV'); r.go('1/2', '0'); assert.match(r.msgs.at(-1), /yükseklik 0,5/); r.ed.run('ELEV'); r.go('0', '0');
+  const q = rig(); q.ed.run('DIM'); q.go('0,0', '5,0', 'T', '3/4', '0,1'); assert.equal(q.last().text, '3/4', 'metin istemi çevrilmez');
+});
+test('mimari birimde kullanıcı adı ve DTEXT stil adı metindir', () => {
+  const r = rig(ARCH); r.ed.run('-GUNLUK'); r.go('U', '1/2'); assert.equal(r.msgs.at(-1), 'Kullanıcı: 1/2');
+  r.ed.run('TEXT'); r.go('S', '1/2'); assert.equal(r.msgs.at(-1), 'Yazı stili yok: 1/2');
+});
+test('-LAYER: Uzlaştır <*> Enter, eşleşmeyen adlar, uzun açıklama, durum güncelleme iletisi', () => {
+  const r = rig(), { doc } = r; doc.addLayer('A1'); SYSVARS.set('LAYEREVAL', 2, { ctx: { doc, app: r.app } }); doc.addLayer('Y1'); doc.addLayer('Y2');
+  r.ed.run('-LAYER'); r.go('_E', ''); assert.equal(r.msgs.at(-1), '2 katman uzlaştırıldı'); assert.ok(!isUnreconciled(doc, 'Y1') && !isUnreconciled(doc, 'Y2'));
+  r.msgs.length = 0; r.go('_OFF', 'A1,YOK'); assert.equal(doc.layers.get('A1').off, true); assert.deepEqual(r.msgs, ['Eşleşen katman yok: YOK']);
+  r.go('_D', 'x'.repeat(256)); assert.match(r.msgs.at(-1), /255/); r.go('kısa', 'A1'); assert.equal(doc.layers.get('A1').desc, 'kısa');
+  r.go('_A', '_S', 'D1'); assert.match(r.msgs.at(-1), /kaydedildi/); r.go('_S', 'D1'); assert.match(r.msgs.at(-1), /güncellendi/);
+});
+test('-LAYER değişiklikleri geri alınır; ikiz renk indeksi (10) korunur', () => {
+  const r = rig({}, [line()]), { doc } = r; doc.addLayer('A1', '#00ff00'); const L = doc.layers.get('A1'), n = doc.undoStack.length;
+  r.ed.run('-LAYER'); r.go('_C', '10', 'A1', '_D', 'not', 'A1', '_LO', 'A1', '');
+  assert.equal(L.aci, 10); assert.equal(L.color, '#ff0000'); assert.equal(doc.undoStack.length, n + 1, 'komut tek adımdır');
+  assert.equal(open(writeDxf2004(doc)).layers.get('A1').aci, 10, 'kaydedip açınca 1 olmaz');
+  doc.undo(); assert.ok(!L.locked); assert.equal(L.desc, undefined); assert.equal(L.color, '#00ff00'); assert.equal(L.aci, undefined);
+  assert.equal(doc.items.size, 1, 'çizgi yerinde'); doc.redo(); assert.equal(L.aci, 10);
+  r.ed.run('-LAYER'); r.go('_LO', 'A1', '_LO', 'A1', ''); assert.equal(doc.undoStack.length, n + 1, 'değişiklik yoksa adım yok');
+});

@@ -35,7 +35,7 @@ import { boxHits, inFill } from './selectgeom.js';
 import * as VPS from './vpsnap.js'; // r6: paftada görünüm penceresinden modele yakalama
 import * as TR from './tracking.js'; // Ü1.8: polar / OTRACK / PolarSnap / ızgara yakalaması
 import { prompt as askPrompt, promptTool, activeSpec, specOptions } from './prompt.js'; // Ü1.2: yapılandırılmış istem
-import { parseCoord, coordPoint, coordNum } from './cmdline/coord.js';
+import { parseCoord, coordPoint, coordNum, fractionNum } from './cmdline/coord.js';
 import { parseAngleOverride, lockPoint, dynFlags, dynShowsLenAng } from './cmdline/dyn.js'; // Ü1.5: açı geçersiz kılma, DYN alan kilidi
 import { KW } from './commands/kw.js'; // Ü1.10: komutlar
 import { gv as cv } from './cmdvars.js'; // Ü1.10: FILLETRAD, OFFSETDIST, PDMODE…
@@ -55,7 +55,7 @@ import { drawCursor } from './options/cursor.js'; // Ü5.5: CURSORSIZE, PICKBOX
 import { wheelFactor } from './options/sysvars.js'; // Ü5.5: ZOOMFACTOR, ZOOMWHEEL
 import { erasing, noteErased } from './oops.js';
 import { softRequest } from './render/surface.js'; // yalnız seçim/kaplama değişti
-import { unitsOf, convertInput, isDecimal, isFeet, areaText, uL, uU, uD, uA, uR, uAngleIn, unDeg, UNIT_NAMES } from './units.js'; // UNITS
+import { unitsOf, convertInput, plainNumber, isDecimal, isFeet, areaText, uL, uU, uD, uA, uR, uAngleIn, unDeg, UNIT_NAMES } from './units.js'; // UNITS
 import * as SEL from './selection.js'; // Ü3.1: AutoCAD seçim modeli (PICKADD, tık-tık pencere, önizleme, döngü, PICKFIRST)
 import { infDist, itemMiss, forView } from './infline.js'; // XLINE / RAY
 import { zoomTool, parseZoomInput, ZOOM_KEYWORDS } from './cmdline/zoom.js'; // Ü1.3: ZOOM seçenekleri, gerçek zamanlı
@@ -1212,13 +1212,14 @@ export class Editor {
 
   /** UNITS: yazılan nokta (1'6",2' · @10<45d30' · 5<N45dE) iç birime; çözülemezse girdinin kendisi */
   unitPoint(str) { return !this.app ? str : convertInput(str, unitsOf(this.doc)) ?? str; }
-  /** Girdiyi kendi çözen araçların (spec'siz ya da mesafe istemli, ör. ÖTELE) sayı istemi: fit/inç ve kesir sayıya çevrilir; ondalık birimde girdi değişmez.
+  /** Girdiyi kendi çözen araçların (spec'siz ya da mesafe istemli, ör. ÖTELE) sayı istemi: fit/inç ve kesir sayıya çevrilir; ondalık birimde yalnız uzunluk isteminde kesir (1/2) çevrilir.
    *  tool.textInput: istem metin bekliyor (ölçü yazısı 3/4", devre no 1/2), çevrilmez · tool.lengthInput: nokta almayan uzunluk istemi. Dönüş null: bozuk fit-inç yazımı (1'1'); harf içeren (P1/3, d1/2) girdiyi araç çözer */
   legacyLength(str) {
     const sp = activeSpec(this.tool);
     if ((sp && sp.inputKind !== 'distance') || (!this.tool.onPoint && !this.tool.lengthInput) || this.tool.spaces || this.tool.textInput || this.tool.name === 'lispask' || !/['"/]/.test(str)) return str;
     const u = unitsOf(this.doc);
-    return isDecimal(u) || /[,;<]/.test(str) ? str : convertInput(str, u, { kind: 'distance' }) ?? (/\p{L}/u.test(str) ? str : null);
+    if (isDecimal(u)) { const f = sp || this.tool.lengthInput ? fractionNum(str) : null; return f == null ? str : plainNumber(f); }
+    return /[,;<]/.test(str) ? str : convertInput(str, u, { kind: 'distance' }) ?? (/\p{L}/u.test(str) ? str : null);
   }
   parsePoint(str) {
     str = this.unitPoint(str);

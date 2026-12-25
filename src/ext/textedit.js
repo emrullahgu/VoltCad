@@ -255,6 +255,7 @@ registerTool('dtext', (ed) => {
   const tool = {
     name: 'dtext',
     prompt: '',
+    get textInput() { return st.phase === 'style'; }, // stil adı 1/2 sayıya çevrilmez (editor.legacyLength)
     base: () => (st.phase === 'height' || st.phase === 'rot' ? st.p : st.phase === 'p2' ? st.p : null),
     onValue(s) {
       const v = String(s).trim(), up = v.toLocaleUpperCase('tr');

@@ -445,7 +445,7 @@ function versionTool(ed) {
 function journalTool(ed) {
   const MAIN = () => t('-GUNLUK ({state}, kullanıcı: {user}) — [Aç(ON)/Kapat(OFF)/Kullanıcı(U)/Dışa aktar(E)/Temizle(C)]:', { state: journal.enabled ? tc('etkin', 'açık') : tc('etkin', 'kapalı'), user: journal.user });
   const tool = {
-    step: 'main', prompt: MAIN(),
+    step: 'main', prompt: MAIN(), textInput: true, // kullanıcı adı 1/2 sayıya çevrilmez (editor.legacyLength)
     onPoint() { /* nokta beklenmiyor */ },
     onValue(s) {
       const v = up(s), raw = String(s ?? '').trim();
