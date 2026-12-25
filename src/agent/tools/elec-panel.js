@@ -40,7 +40,7 @@ export function panelTotals(pn, r) {
     phases_kW: { L1: rd(r.phases.L1, 3), L2: rd(r.phases.L2, 3), L3: rd(r.phases.L3, 3) }, unbalance_pct: rd(r.unbalance, 1),
     feeder: { cable: pn.feeder?.cable || '', L_m: rd(pn.feeder?.L === '' ? null : pn.feeder?.L, 2), vd_pct: rd(known(r, r.feed?.pct), 3) }, cum_vd_pct: rd(known(r, r.cumFeed), 3),
     Ze_ohm: rd(r.Ze, 4), Ze_from: r.zeFrom || (pn.Ze !== '' && pn.Ze != null ? 'elle' : null), Ik1min_A: rd(r.Ik1min, 0),
-    Ik3_kA: r.sc ? rd(r.sc.Ik3 / 1000, 2) : (+pn.Ik3 > 0 ? +pn.Ik3 : null), ip_kA: r.sc ? rd(r.sc.ip / 1000, 2) : null,
+    Ik3_kA: r.IkNet ? rd(r.IkNet, 2) : r.sc ? rd(r.sc.Ik3 / 1000, 2) : (+pn.Ik3 > 0 ? +pn.Ik3 : null), ip_kA: r.IkNet ? rd(r.ipNet, 2) : r.sc ? rd(r.sc.ip / 1000, 2) : null,
     Ik_max_A: rd(Ik, 0), ...(Ik == null && r.IkLow > 0 ? { Ik_low_A: rd(r.IkLow, 0) } : {}), Icn_kA: Icn, icn_ok: icnOk,
   };
 }

@@ -1,0 +1,13 @@
+{
+  " (Ik3 ağ kısa devre hesabından, KISADEVRE)": " (Ik3 من حساب قصر الدائرة للشبكة، KISADEVRE)",
+  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi": "{bus}: ملصق الوميض القوسي في الرسم يذكر {was} cal/cm²؛ لا توجد للقضيب نتيجة صالحة الآن — تعذر فحص الملصق",
+  "{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: ملصق الوميض القوسي في الرسم قديم — يذكر {was} cal/cm² والنتيجة الحالية {now} cal/cm². احذف الملصق وضعه من جديد بالأمر ARKETIKET",
+  "{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı": "{lbl} = {v1} kA: الفصل {v2} < 0.1 s — لا توجد بيانات للطاقة المارة (I²t)؛ يجب التحقق من قيمة مجرى القضبان Icw²·tcw = {icw} A²s ببيانات الشركة المصنعة",
+  "ağ {ik} kA": "الشبكة {ik} kA",
+  "Ağ modelinde {n} ek kaynak var: trafo kaybı yalnız proje trafosunu içerir, öbür kaynakların payı ve kayıpları toplamda yoktur": "يحتوي نموذج الشبكة على مصادر إضافية عددها {n}: تشمل خسائر المحول محول المشروع فقط، ولا يتضمن المجموع حصة المصادر الأخرى وخسائرها",
+  "Ark parlaması etiketi": "ملصق الوميض القوسي",
+  "Çizimdeki ark etiketi hesap sonucuna uymuyor": "ملصق الوميض القوسي في الرسم لا يطابق نتيجة الحساب",
+  "Etiketi silip ARKETIKET ile yeniden yerleştirin": "احذف الملصق وضعه من جديد بالأمر ARKETIKET",
+  "Ik değerleri eski: {panel} panosunda şimdi Ik maks {max}, Ik min {min}. TCC penceresinde \"Ik al\" ile yenileyin; seçicilik ve kablo sonuçları eski akımla bulundu": "قيم Ik قديمة: في اللوحة {panel} الآن Ik الأقصى {max} وIk الأدنى {min}. حدّثها بزر «أخذ Ik» في نافذة TCC؛ نتائج الانتقائية والكابلات محسوبة بالتيار القديم",
+  "Tablo yalnız proje trafosunun zinciridir. Ağ modelinde başka kaynaklar da var: kesme kapasitesi ve seçicilik, bütün işletme modlarının en büyük akımıyla (\"ağ\" değeri, KISADEVRE) denetlenmiştir.": "يغطي الجدول سلسلة محول المشروع فقط. يحتوي نموذج الشبكة على مصادر أخرى أيضًا: تم فحص سعة القطع والانتقائية بأكبر تيار في جميع أوضاع التشغيل (قيمة «الشبكة»، KISADEVRE)."
+}

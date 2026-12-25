@@ -30,7 +30,7 @@ import {
 import { buswaySeqZ } from './busway.js'; // d3b/busbar
 import { SparseY, zSolve, UnionFind, cabs, cadd, csub, cdiv, cinv, cmul, cpar } from './sczbus.js';
 import { topology, modesOf, envelope, modeKindOut } from './opmodes.js';
-import { natural, sourceKindOut } from './model.js';
+import { natural, sourceKindOut, buildNetModel } from './model.js';
 import { t, tOut, numLocale, getOutLang, tcOut } from '../i18n.js';
 import { csvRow, csvCellQ } from '../csvout.js';
 import { toOut } from '../i18nout.js';
@@ -484,6 +484,17 @@ export function scAnalyze(M, { modes = null, settings = null, topo = null } = {}
   issues.sort((a, b) => (sev[a.severity] ?? 9) - (sev[b.severity] ?? 9));
   const counts = issues.reduce((m, i) => { m[i.severity] = (m[i.severity] || 0) + 1; return m; }, { error: 0, warn: 0, info: 0 });
   return { settings: S, modes: ms, perMode, buses, circuits, sources, issues, counts };
+}
+
+/**
+ * Pano cetveli için ağ zarfı (panel.js setPanelSc). Ağda proje trafosundan başka kaynak ya da kuplaj yoksa null: zincir hesabı yeterlidir.
+ * Motor katkısı alınmaz; pano cetveli onu ayrıca üst sınırla bildirir (IkMotor).
+ * @returns {Map<string, {Ik3max, ipmax, Ik1min, unk: boolean}>|null}
+ */
+export function panelNetSc(list, source, net, sc = null) {
+  if (!net?.sources?.length && !net?.couplings?.length) return null;
+  const R = scAnalyze(buildNetModel({ project: { list, source }, net }), { settings: { ...normalizeSc(sc), motors: 'off' } });
+  return new Map(R.buses.filter((b) => b.id.startsWith('P:')).map((b) => [b.id.slice(2), { Ik3max: b.Ik3max, ipmax: b.ipmax, Ik1min: b.Ik1min, unk: !!(b.infinite || b.noSource || b.mvOnly) }]));
 }
 
 // ---------------------------------------------------------------- CSV

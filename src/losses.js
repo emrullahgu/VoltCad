@@ -18,6 +18,8 @@
 import { t, tOut, numLocale, getOutLang, tcOut } from './i18n.js';
 import { rowDeviceText } from './selectivity.js';
 import { csvRow, csvCellQ } from './csvout.js';
+import { feederBuswayZ } from './sc60909.js';
+import { parseCableText } from './cabletext.js';
 
 // ---------------- İletken sabitleri ----------------
 export const RHO20 = { Cu: 0.017241, Al: 0.028264 }; // Ω·mm²/m (IEC 60028 / IEC 60889 tavlı değerler)
@@ -112,6 +114,18 @@ export function cableLoss(p) {
   const Rph = conductorR(S * nPar, theta, p.mat || 'Cu', pos(p.kac) ?? 1) * L; // Ω (paralel iletkenler birleşik)
   return { P: currents.reduce((s, I) => s + (I || 0) * (I || 0) * Rph, 0), Rph, theta, currents };
 }
+
+/**
+ * Devre / besleme hattı kaybı [W]: kabloda cableLoss; bara kanalında (busway) tipin R′20'si — satırdaki eski kablo kesiti kullanılmaz.
+ * Eşit dağılmış yükte akım hat boyunca doğrusal azalır: ∫I² = I²·L/3.
+ */
+function lineLoss(f, p) {
+  const z = feederBuswayZ(f);
+  if (!z) return cableLoss(p);
+  const Rph = z.R * (1 + (ALPHA20[f.busway.mat] ?? ALPHA20.Al) * (num(p.theta, 70) - 20)) * (f.busway.dist === 'uniform' ? 1 / 3 : 1);
+  return { P: p.currents.reduce((s, I) => s + (I || 0) * (I || 0) * Rph, 0), Rph, theta: p.theta, currents: p.currents };
+}
+const lineText = (f, nPar) => (feederBuswayZ(f) ? f.busway.name || f.busway.type || '' : `${nPar > 1 && !(parseCableText(f.cable)?.n > 1) ? nPar + '×' : ''}${f.cable || ''}`);
 
 /**
  * Bara kaybı [W]: Σ I²·R'(θ)·L, bara kesiti S = genişlik × kalınlık × faz başına bara sayısı.
@@ -288,13 +302,13 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       const Iz = +row.IzC > 0 ? +row.IzC : null;
       const t = tempFor(pn, row, IL3 ? Math.max(...IL3) : Ib, Iz);
       if (t.assumed) assumedTheta++;
-      const cab = cableLoss({ currents, S: +row.S || 0, L: +row.L || 0, mat: row.mat || 'Cu', theta: t.theta, nPar });
+      const cab = lineLoss(row, { currents, S: +row.S || 0, L: +row.L || 0, mat: row.mat || 'Cu', theta: t.theta, nPar });
       const no = String(row.no);
       const label = row.virtual ? tOut('{panel} → {child} besleme', { panel: pn.name, child: no.slice(1) }) : `${pn.name} / ${no} ${row.desc || ''}`.trim();
       const key = `c:${pn.name}:${no}`;
       let Pc = 0, Pd = 0;
       if (cab.P > 0) {
-        push({ key: key + ':k', panel: pn.name, kind: 'cable', label: tOut('{label} — kablo {cable} {L} m', { label, cable: `${nPar > 1 ? nPar + '×' : ''}${row.cable || ''}`, L: row.L }), I: Ib, S: +row.S, L: +row.L, nPar, theta: t.theta, thetaAssumed: t.assumed, R: cab.Rph, P: cab.P });
+        push({ key: key + ':k', panel: pn.name, kind: 'cable', label: tOut('{label} — kablo {cable} {L} m', { label, cable: lineText(row, nPar), L: row.L }), I: Ib, S: feederBuswayZ(row) ? '' : +row.S, L: +row.L, nPar, theta: t.theta, thetaAssumed: t.assumed, R: cab.Rph, P: cab.P });
         Pc = cab.P;
       }
       const In = +row.InUsed || 0;
@@ -326,9 +340,9 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       const Iz = +res.feedAmp?.IzC > 0 ? +res.feedAmp.IzC : null;
       const t = tempFor(pn, { cable: f.cable, method: f.method || pn.method }, Imax, Iz);
       if (t.assumed) assumedTheta++;
-      const cab = cableLoss({ currents: [...IL, IN], S: +f.S || 0, L: +f.L || 0, mat: f.mat || 'Cu', theta: t.theta, nPar });
+      const cab = lineLoss(f, { currents: [...IL, IN], S: +f.S || 0, L: +f.L || 0, mat: f.mat || 'Cu', theta: t.theta, nPar });
       if (cab.P > 0) {
-        push({ key: `f:${pn.name}`, panel: pn.name, kind: 'feeder', label: tOut('{panel} besleme kablosu {cable} {L} m (kaynaktan)', { panel: pn.name, cable: `${nPar > 1 ? nPar + '×' : ''}${f.cable || ''}`, L: f.L }), I: Imax, S: +f.S, L: +f.L, nPar, theta: t.theta, thetaAssumed: t.assumed, R: cab.Rph, P: cab.P });
+        push({ key: `f:${pn.name}`, panel: pn.name, kind: 'feeder', label: tOut('{panel} besleme kablosu {cable} {L} m (kaynaktan)', { panel: pn.name, cable: lineText(f, nPar), L: f.L }), I: Imax, S: feederBuswayZ(f) ? '' : +f.S, L: +f.L, nPar, theta: t.theta, thetaAssumed: t.assumed, R: cab.Rph, P: cab.P });
         pTot.feeder = cab.P;
       }
     }
@@ -368,6 +382,7 @@ export function networkLosses(list, resMap, st = {}, opts = {}) {
       betaOpt: optimalLoading({ P0: tl.P0, Pk }), cost: isFinite(price) ? (E0 + Ek) * price : null, src: pos(opts.transformerKVA) ? 'loadflow' : 'Ib' };
     if (!(P0 > 0)) warnings.push(t('Trafo boşta kaybı P0 girilmedi — yalnız yük kayıpları hesaplandı'));
     if (!(Pk > 0)) warnings.push(t('Trafo yük kaybı Pk (kaynak tanımı) girilmedi'));
+    if (opts.extraSources > 0) warnings.push(t('Ağ modelinde {n} ek kaynak var: trafo kaybı yalnız proje trafosunu içerir, öbür kaynakların payı ve kayıpları toplamda yoktur', { n: opts.extraSources }));
     if (tl.beta > 1 + 1e-9) warnings.push(t('Trafo yüklenmesi β = %{pct} > %100', { pct: fmtU(tl.beta * 100, 0) }));
   }
 

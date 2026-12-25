@@ -1,0 +1,13 @@
+{
+  " (Ik3 ağ kısa devre hesabından, KISADEVRE)": " (Ik3 из расчёта КЗ сети, KISADEVRE)",
+  "{bus}: çizimdeki ark etiketi {was} cal/cm² yazıyor; baranın şimdi geçerli sonucu yok — etiket denetlenemedi": "{bus}: на этикетке дугового разряда на чертеже указано {was} кал/см²; для шины сейчас нет действительного результата — этикетка не проверена",
+  "{bus}: çizimdeki ark etiketi eski — {was} cal/cm² yazıyor, şimdiki sonuç {now} cal/cm². Etiketi silip ARKETIKET ile yeniden yerleştirin": "{bus}: этикетка дугового разряда на чертеже устарела — указано {was} кал/см², текущий результат {now} кал/см². Удалите этикетку и разместите её заново командой ARKETIKET",
+  "{lbl} = {v1} kA: açma {v2} < 0,1 s — geçirilen enerji (I²t) verisi yok; bara kanalının Icw²·tcw = {icw} A²s değeri üretici verisiyle doğrulanmalı": "{lbl} = {v1} кА: отключение за {v2} < 0,1 с — нет данных о пропускаемой энергии (I²t); значение Icw²·tcw = {icw} А²с шинопровода следует проверить по данным изготовителя",
+  "ağ {ik} kA": "сеть {ik} кА",
+  "Ağ modelinde {n} ek kaynak var: trafo kaybı yalnız proje trafosunu içerir, öbür kaynakların payı ve kayıpları toplamda yoktur": "В модели сети дополнительных источников: {n}. Потери учитывают только проектный трансформатор; доля и потери других источников в сумму не входят",
+  "Ark parlaması etiketi": "Этикетка дугового разряда",
+  "Çizimdeki ark etiketi hesap sonucuna uymuyor": "Этикетка дугового разряда на чертеже не соответствует результату расчёта",
+  "Etiketi silip ARKETIKET ile yeniden yerleştirin": "Удалите этикетку и разместите её заново командой ARKETIKET",
+  "Ik değerleri eski: {panel} panosunda şimdi Ik maks {max}, Ik min {min}. TCC penceresinde \"Ik al\" ile yenileyin; seçicilik ve kablo sonuçları eski akımla bulundu": "Значения Ik устарели: в щите {panel} сейчас Ik макс {max}, Ik мин {min}. Обновите кнопкой «Взять Ik» в окне TCC; результаты селективности и кабелей получены для старого тока",
+  "Tablo yalnız proje trafosunun zinciridir. Ağ modelinde başka kaynaklar da var: kesme kapasitesi ve seçicilik, bütün işletme modlarının en büyük akımıyla (\"ağ\" değeri, KISADEVRE) denetlenmiştir.": "Таблица охватывает только цепь проектного трансформатора. В модели сети есть и другие источники: отключающая способность и селективность проверены по наибольшему току всех режимов работы (значение «сеть», KISADEVRE)."
+}

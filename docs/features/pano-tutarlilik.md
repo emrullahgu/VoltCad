@@ -69,3 +69,8 @@ Kod: `src/panel.js`, `src/cabletext.js` (kablo adı), `src/feedvd.js` (dengesiz 
 - Pano cetvelindeki Zs·Ia ≤ U0 ölçütü cmin kullanmaz; boyutlandırma cmin·U0 kullanır ve daha sıkıdır.
 - Ze, üst panonun Ze değeri ile kablo döngü empedansının büyüklükleri toplanarak bulunur (güvenli taraf).
 - %e hesabı 20 °C iletkenlik (Cu 56, Al 35) ile yapılır; işletme sıcaklığında düşüm daha büyüktür. YUKAKISI sıcak iletkenle çözdüğü için senaryolarda 1,1–1,25 kat değer verir; sınıra yakın hatta onu esas alın.
+
+## Pano adı değişince
+
+- Ağ modeli (kaynak ve kuplaj barası, şalter, mod, hat, CEP) ile yük akışı, motor kalkışı, harmonik, ark, koruma ve boyutlandırma ayarlarındaki başvurular yeni ada çevrilir (`src/panelkeys.js`). Hak ediş ve keşif kayıtları değişmez.
+- Çizimdeki semboller, güzergâh etiketleri ve üretilmiş şema sayfaları değişmez; semboller için uyarı çıkar.

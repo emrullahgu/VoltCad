@@ -394,7 +394,7 @@ async function wizardDialog() {
           h('div', { style: 'max-height:40vh;overflow:auto' }, h('table', { class: 'count-table', style: 'font-size:11px' },
             h('thead', {}, h('tr', {}, ...[t('Pano'), t('Devre'), 'Ib A', 'In A', t('Kesit önce'), t('Kesit sonra'), t('Belirleyici'), t('Durum')].map((x) => h('th', {}, x)))),
             h('tbody', {}, ...R.rows.map((r) => h('tr', {}, td(r.pano), td(r.no), td(f2(r.Ib, 1)), td(r.In ?? '—'),
-              td(r.from ? `${r.from.n > 1 ? r.from.n + '×' : ''}${f2(r.from.S, 1)}` : '—'), td(`${r.to.n > 1 ? r.to.n + '×' : ''}${f2(r.to.S, 1)}`), td(governingText(r.governing)), td({ ok: 'uygun', bad: 'YETERSİZ', unchecked: 'kontrol edilemedi' }[r.status] || r.status)))))));
+              td(r.from && !r.busway ? `${r.from.n > 1 ? r.from.n + '×' : ''}${f2(r.from.S, 1)}` : '—'), td(r.busway ? '—' : `${r.to.n > 1 ? r.to.n + '×' : ''}${f2(r.to.S, 1)}`), td(governingText(r.governing)), td({ ok: 'uygun', bad: 'YETERSİZ', unchecked: 'kontrol edilemedi' }[r.status] || r.status)))))));
       },
       report: () => {
         if (!report) {

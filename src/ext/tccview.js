@@ -212,6 +212,18 @@ function catalogPicker(st, onChange) {
     h('div', { class: 'row', style: 'gap:4px;margin-top:4px' }, q), res, h('div', { class: 'row', style: 'gap:4px;margin-top:4px' }, inSel, small(t('Ekle (sona)'), add, { style: 'flex:0 0 auto' })));
 }
 
+/** "Ik al" ile kopyalanan akımlar panoda sonradan değiştiyse (kesit, boy, ikinci trafo…) uyarı metni; güncelse '' (T: t ya da tOut) */
+export function ikDriftText(st, T = t) {
+  if (st?.Ik?.from !== 'pano') return '';
+  const P = getHost()?.project?.(), panel = st.Ik.panel, out = T === tOut;
+  let res = null;
+  try { res = computeProject(P?.list || [], P?.source || null).get(panel) || null; } catch { return ''; } // pano hesabının kendi hatası ayrıca bildirilir
+  const ik = ikFromPanelResult(res), far = (a, b) => Math.abs((+a || 0) - (+b || 0)) > Math.max(1, 0.01 * (+b || 0));
+  if (!far(st.Ik.max, ik.Ikmax) && !far(st.Ik.min, ik.Ikmin)) return '';
+  return T(N_('Ik değerleri eski: {panel} panosunda şimdi Ik maks {max}, Ik min {min}. TCC penceresinde "Ik al" ile yenileyin; seçicilik ve kablo sonuçları eski akımla bulundu'), { panel, max: fA(ik.Ikmax, out), min: fA(ik.Ikmin, out) });
+}
+const driftDiv = (h, st) => { const w = ikDriftText(st); return w ? h('div', { 'data-ik': 'eski', style: 'color:var(--warn);font-size:12px;margin-top:6px' }, '⚠ ' + w) : ''; };
+
 function panelPicker(st, onChange) {
   const H = getHost(), { h } = H;
   const P = H.project?.();
@@ -253,7 +265,7 @@ function badge(status) { const [tt, s] = STATUS[status] || STATUS.unchecked; ret
 
 function resultsView(st, R, onChange) {
   const H = getHost(), { h } = H;
-  const out = [];
+  const out = [driftDiv(h, st)];
   if (R.pairs.length) {
     const rows = R.pairs.map((p) => h('tr', { 'data-pair': `${p.up.id}>${p.down.id}` },
       h('td', { style: 'white-space:normal;font-weight:600' }, `${p.up.name} → ${p.down.name}${p.auto ? '' : t(' (seçilmiş)')}`),
@@ -518,7 +530,7 @@ function renderCalc() {
     svgBox.innerHTML = tccChartSvg(R.chart, { w: W, h: HH, dark: isDark() });
     const el = svgBox.firstElementChild;
     if (el) { el.removeAttribute('height'); el.setAttribute('width', '100%'); el.style.height = 'auto'; }
-    body.push(h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, t('{n} cihaz, {overlays} kaplama, Ik maks {Ikmax}, Ik min {Ikmin}', { n: st.devices.length, overlays: st.overlays.length, Ikmax: fA(R.Ikmax), Ikmin: fA(R.Ikmin) })), svgBox,
+    body.push(h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, t('{n} cihaz, {overlays} kaplama, Ik maks {Ikmax}, Ik min {Ikmin}', { n: st.devices.length, overlays: st.overlays.length, Ikmax: fA(R.Ikmax), Ikmin: fA(R.Ikmin) })), driftDiv(h, st), svgBox,
       ...R.pairs.map((p) => h('div', { style: 'font-size:12px' }, h('b', { style: LEVEL_STYLE[p.res.level] }, `${p.up.name} → ${p.down.name}: `), p.text)));
   } else body.push(h('div', { class: 'muted', style: 'font-size:12px;margin-top:6px' }, t('Çalışma yok — TCC penceresinde cihaz ekleyin.')));
   box.append(h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px' },
@@ -540,6 +552,8 @@ registerReportSection((D, ctx = {}) => {
   const R = runStudy(st, { suggest: false });
   D.heading(tOut('Zaman–akım eğrileri ve seçicilik (TCC)'), 2);
   D.kv([[tOut('Ik maks / Ik min'), `${fA(R.Ikmax, true)} / ${fA(R.Ikmin, true)}${st.Ik.from === 'pano' ? tOut(' (pano {panel})', { panel: st.Ik.panel }) : ''}`], [tOut('Ölçüt'), tOut('t_en geç(alt) + Δt < t_en erken(üst); < 80 ms çakışmada üretici tablosu esas')]], 8.5, 34);
+  const eski = ikDriftText(st, tOut);
+  if (eski) { D.para(eski, 8, { color: WARNC }); ctx.issues?.push(`TCC: ${eski}`); }
   D.table([{ t: tOut('Cihaz'), w: 26 }, { t: tOut('Model / ayarlar'), w: 50 }, { t: tOut('Veri kaynağı'), w: 24 }], st.devices.map((d) => [d.name + (d.locked ? tOut(' (kilitli)') : ''), deviceLabel(d, { out: true }), `${d.source.type}${d.source.ref ? ': ' + d.source.ref : ''}`]), { pt: 7.2 });
   drawChartPdf(D, { ...R.chart, legend: R.chart.legend.map((l) => ({ ...l, label: l.label.replace(/🔒/g, tOut('(kilitli)')) })) }, { h: 100 });
   if (R.pairs.length) {

@@ -8,11 +8,11 @@ import {
   registerLispInstaller, extData, getHost, getShortCircuit, loadFlowResult, getHarmonics,
 } from '../ext-api.js';
 import { registerPack, getPack } from '../rules.js';
-import { setSizingEngine, setPanelNet } from '../panel.js';
+import { setSizingEngine, setPanelNet, setPanelSc } from '../panel.js';
 import { buildNetGraph } from '../netgraph.js';
 import { buildNetModel } from '../net/model.js';
 import { analyze, modesOf } from '../net/opmodes.js';
-import { scAnalyze, normalizeSc } from '../net/shortcircuit.js';
+import { scAnalyze, normalizeSc, panelNetSc } from '../net/shortcircuit.js';
 import {
   dimensionProject, applyDimension, sizePanelCircuits, dimensionCsv, dimensionPack, normalizeDimSettings, serializeDimSettings,
   summaryText, statusText, governingText, CRITERIA, DIM_CLAUSE, NORM_PROFILES, DIM_DEFAULTS,
@@ -118,6 +118,16 @@ export function runDimension(over = {}) {
 
 // ---------------- pano cetveli düğmesinin devri ----------------
 setPanelNet(() => mdoc()?.net ?? null); // pano denetimleri topraklama sistemini (TN / TT / IT) ağdan okur
+let scMemo = null;
+setPanelSc((list, src) => { // yalnız geçerli projenin panoları: başka bir pano listesi (örnek, asistan taslağı) çizimin ağına bağlanmaz
+  const d = mdoc(), net = d?.net;
+  if (!net?.sources?.length && !net?.couplings?.length) return null;
+  const own = new Set((project()?.list || []).map((p) => p.name));
+  if (own.size !== list.length || list.some((p) => !own.has(p.name))) return null;
+  const key = JSON.stringify([list, src, net, d.sc2 ?? null]);
+  if (scMemo?.key !== key) scMemo = { key, map: panelNetSc(list, src, net, d.sc2) };
+  return scMemo.map;
+});
 setSizingEngine((pn, onlyIncrease) => {
   const st = dimState();
   if (!st.dim.engine) return null; // eski yol
@@ -198,7 +208,7 @@ async function dialog() {
         return h('tr', { title: r.notes.join('\n') },
           h('td', {}, lock), h('td', {}, r.pano), h('td', {}, r.no), h('td', { style: 'max-width:140px;overflow:hidden;text-overflow:ellipsis' }, r.desc),
           h('td', { style: 'text-align:right' }, nf(r.Ib, 1)), h('td', { style: 'text-align:right' }, r.In ?? '—'),
-          h('td', { style: 'white-space:nowrap' }, cfg(r.from)), h('td', { style: `white-space:nowrap;${r.changed ? 'font-weight:bold' : ''}` }, cfg(r.to)),
+          h('td', { style: 'white-space:nowrap' }, r.busway ? '—' : cfg(r.from)), h('td', { style: `white-space:nowrap;${r.changed ? 'font-weight:bold' : ''}` }, r.busway ? '—' : cfg(r.to)),
           ...st4, h('td', {}, governingText(r.governing)));
       });
       const sel2 = R.selectivity.length ? h('details', {}, h('summary', {}, t('Seçicilik özeti (TCC): {v}', { v: ['tam', 'kısmi', 'yok', 'bilinmiyor'].map((l) => `${({ tam: t('tam'), kısmi: t('kısmi'), yok: t('yok'), bilinmiyor: t('bilinmiyor') })[l]} ${R.selectivity.filter((s) => s.level === l).length}`).join(', ') })),
@@ -290,7 +300,7 @@ registerReportSection((D, ctx = {}) => {
   // bağıntıların sayısal açılımı (değişen ya da yetersiz satırlar)
   const det = R.rows.filter((r) => r.changed || !r.ok);
   for (const r of det) {
-    D.para(`${r.pano}/${r.no}${r.desc ? ' — ' + r.desc : ''}: ${cfg(r.from, ol)} → ${cfg(r.to, ol)} mm², ${r.device}, ${r.sys.sys}${r.sys.assumed ? ` ${tOut('(kabul)')}` : ''}`, 8, { bold: true, gap: 0.6 });
+    D.para(`${r.pano}/${r.no}${r.desc ? ' — ' + r.desc : ''}: ${r.busway ? r.cable : `${cfg(r.from, ol)} → ${cfg(r.to, ol)} mm²`}, ${r.device}, ${r.sys.sys}${r.sys.assumed ? ` ${tOut('(kabul)')}` : ''}`, 8, { bold: true, gap: 0.6 });
     for (const k of ['c1', 'c2', 'c3', 'c4']) for (const l of r.criteria[k].lines) D.para(`${toOut(CRITERIA[k])} [${toOut(statusText(r.criteria[k].status))}]: ${toOut(l)}`, 7.2, { indent: 4, gap: 0.3 });
     for (const n of r.notes) D.para(tOut('Not: {n}', { n: toOut(n) }), 7.2, { indent: 4, gap: 0.3, color: '0.45 0.3 0.1' });
     if (!r.ok) ctx.issues?.push?.(tOut('Boyutlandırma {pano}/{no}: {v} sağlanmıyor', { pano: r.pano, no: r.no, v: ['c1', 'c2', 'c3', 'c4'].filter((k) => r.criteria[k].status === 'bad').map((k) => toOut(CRITERIA[k])).join(', ') }));

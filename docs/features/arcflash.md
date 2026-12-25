@@ -161,3 +161,8 @@ kaydının `internalArc` alanından (bara ayarında `enclosureId`) okunur.
   TCC biriminin kabulleri geçerlidir.
 - Tablo 8/10 tipik değerleri yalnız başlangıç değeridir; gerçek ekipman ölçüleri girilmelidir.
 - Yaklaşma sınırları (NFPA 70E tabloları) telifli olduğu için dağıtılmaz; kullanıcı girer.
+
+## Eskiyen etiketler
+
+- ARKETIKET ile yerleştirilen etiket, barasını ve enerjisini taşır (.vcad ve DXF). Sonuç değişince MESAJLAR, Ark sekmesi ve rapor bunu `ARC.LABEL` ile bildirir: enerji arttıysa hata, azaldıysa uyarı, geçerli sonuç yoksa denetlenemedi.
+- Bu işaret olmadan önce yerleştirilmiş etiketler denetlenemez; yeniden yerleştirilmelidir.

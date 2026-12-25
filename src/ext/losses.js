@@ -48,7 +48,7 @@ export function computeAll(ctx = {}) {
   let res = ctx.res || null;
   if (!res) { try { res = computeProject(list, source); } catch { res = new Map(); } }
   const lsrc = lossLoadSource({ list, res, source });
-  const net = networkLosses(list, res, st, { source, currentOf: lsrc?.currentOf, transformerKVA: lsrc?.transformerKVA, busbars: busbarsFromThermal(P) });
+  const net = networkLosses(list, res, st, { source, currentOf: lsrc?.currentOf, transformerKVA: lsrc?.transformerKVA, busbars: busbarsFromThermal(P), extraSources: ((getHost()?.modelDoc || getHost()?.doc)?.net?.sources || []).filter((s) => s.role !== 'backup').length });
   // currentLabel → rapor (çıktı dili), currentLabelUi → diyalog (arayüz dili); not (lsrc.note) bir ileti kimliğidir
   if (lsrc?.label) { net.currentLabel = lsrc.label + (lsrc.note ? tOut(lsrc.note) : ''); net.currentLabelUi = lsrc.label + (lsrc.note ? t(lsrc.note) : ''); }
   const tiers = parseTierCsv(st.tiers || '');
