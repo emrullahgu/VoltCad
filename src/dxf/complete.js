@@ -31,7 +31,7 @@ export function coreType(t) {
 const STYLES = ['STYLE', 'DIMSTYLE', 'LTYPE'];
 /** Metin DXF'teki kayıtlar: {ents: nesne sayısı (ENTITIES + BLOCKS), plain: bunların PLAIN olanları, layers: katman adı sayısı, blocks: blok sayısı, defs: uzay blokları dışındaki farklı blok adı, visual: VISUALSTYLE kayıtlarının [baş, son) yerleri, codepageAt: eksik $DWGCODEPAGE'in ekleneceği yer (0: gerekmez), styles: {STYLE, DIMSTYLE, LTYPE}, layouts} */
 export function dxfRecords(b) {
-  let ents = 0, plain = 0, dims = 0, blocks = 0, layouts = 0, style = null, sec = '', vs0 = -1, verAt = 0, cp = false, ver = false, def = false, prev = false, want = false, layer = false, at = 0;
+  let ents = 0, plain = 0, dims = 0, inserts = 0, blocks = 0, layouts = 0, style = null, sec = '', vs0 = -1, verAt = 0, cp = false, ver = false, def = false, prev = false, want = false, layer = false, at = 0;
   const visual = [], layers = new Set(), defs = new Set(), names = Object.fromEntries(STYLES.map((k) => [k, new Set()])), n = b.length;
   const str = (s, e) => { while (s < e && b[s] <= 32) s++; while (e > s && b[e - 1] <= 32) e--; let r = ''; if (e - s < 256) for (; s < e; s++) r += String.fromCharCode(b[s]); return r; };
   const line = () => { const s = at; let e = b.indexOf(10, at); if (e < 0) e = n; at = e + 1; return [s, e]; };
@@ -50,14 +50,14 @@ export function dxfRecords(b) {
       if (v === 'ENDSEC') sec = ''; else if (v === 'EOF') break;
       else if (sec === 'OBJECTS' && v === 'LAYOUT') layouts++;
       else if (sec === 'BLOCKS' && v === 'BLOCK') { blocks++; def = true; }
-      else if ((sec === 'ENTITIES' || sec === 'BLOCKS') && CORE.has(v)) { ents++; if (PLAIN.has(v)) plain++; else if (v === 'DIMENSION') dims++; }
+      else if ((sec === 'ENTITIES' || sec === 'BLOCKS') && CORE.has(v)) { ents++; if (PLAIN.has(v)) plain++; else if (v === 'DIMENSION') dims++; if (v === 'INSERT') inserts++; }
     } else if (b[c0] === 50) {
       if (prev) { sec = str(vs, ve); prev = false; } else if (layer) { layers.add(str(vs, ve).toUpperCase()); layer = false; }
       else if (def) { const nm = str(vs, ve).toUpperCase(); if (nm && !SPACE.test(nm)) defs.add(nm); def = false; }
       else if (style) { const nm = str(vs, ve).toUpperCase(); if (nm) style.add(nm); style = null; }
     }
   }
-  return { codepageAt: cp ? 0 : verAt, ents, plain, dims, layers: layers.size, blocks, defs: defs.size, layouts, visual, styles: Object.fromEntries(STYLES.map((k) => [k, names[k].size])) };
+  return { codepageAt: cp ? 0 : verAt, ents, plain, dims, inserts, layers: layers.size, blocks, defs: defs.size, layouts, visual, styles: Object.fromEntries(STYLES.map((k) => [k, names[k].size])) };
 }
 
 /**
