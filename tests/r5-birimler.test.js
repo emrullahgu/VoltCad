@@ -265,7 +265,7 @@ test('LIST: ölçek katsayısı ve alan fit-inç uzunluğu gibi yazılmaz', () =
   assert.match(s, /alan 314,1593 in² \(2,1817 ft²\)/); assert.match(s, /ölçek 2 × 1 /); assert.match(s, /çevre 6'-0"/); assert.match(s, /alan 288 in² \(2 ft²\)/);
 });
 test('ÖTELE ve DTEXT fit-inç mesafe / yükseklik okur; DTEXT açısı çizimin açı birimindedir', () => {
-  const r = rig(ARCH, [line()]); r.ed.run('OFFSET'); r.go("1'6"); assert.match(r.ed.tool.prompt, /18/);
+  const r = rig(ARCH, [line()]); r.ed.run('OFFSET'); r.go("1'6"); assert.match(r.ed.tool.prompt, /1'-6"/);
   const q = rig({ ...ARCH, AUNITS: 1, ANGBASE: Math.PI / 2 }); q.ed.run('TEXT'); q.go('0,0', "1'6"); assert.match(q.ed.tool.prompt, /270d0'/);
 });
 test('dinamik giriş: yön metni yeniden yazılınca aynı noktayı verir; boşluklu kesir bozulmaz', () => {
@@ -357,4 +357,67 @@ test('arka plandaki sekmenin kurtarma kaydı ve WBLOCK çizim birimlerini taşı
   const d = new CadDocument(); d.loadNative(JSON.parse(JSON.stringify(bg.toNative())), 'a.vcad'); check(d, 'sekme ');
   const w = new CadDocument(); w.loadNative(JSON.parse(JSON.stringify(wblockNative(bg, { source: 'objects', ids: [...bg.items.keys()] }).native)), 'w.vcad'); check(w, 'wblock ');
   check(open(writeDxf2004(w)), 'wblock dxf ');
+});
+
+// ---------------------------------------------------------------- üçüncü inceleme düzeltmeleri
+test("ELEV, DIMDLI ve ZOOM yüksekliği fit-inç okur; 1' sessizce 1 olmaz", () => {
+  const r = rig(ARCH);
+  r.ed.run('ELEV'); r.go("1'1'"); assert.match(r.msgs.at(-1), /Geçersiz giriş/); r.go("1'", '1/2'); assert.match(r.msgs.at(-1), /1'-0".*1\/2"/);
+  r.ed.run('ELEV'); assert.match(r.ed.tool.prompt, /<1'-0">/); r.go('0', '0');
+  r.ed.run('DIMDLI'); r.go("1'"); assert.match(r.msgs.at(-1), /DIMDLI = 1'-0"/); r.ed.run('DIMDLI'); r.go('0');
+  r.ed.run('ZOOM'); r.go('C', '0,0'); assert.match(r.ed.tool.prompt, /5'-0"/); r.go("10'"); assert.equal(r.ed.tool, null); near(r.ed.r.view.s, 600 / 120);
+  const q = rig(); q.ed.run('ZOOM'); q.go('C', '0,0', '2,5'); near(q.ed.r.view.s, 240, 1e-9);
+});
+test('mimari birimde ölçü yazısı ve devre no metindir, sayıya çevrilmez', () => {
+  const r = rig(ARCH); r.ed.run('DIM'); r.go('0,0', "5',0", 'T', '3/4"', "0,1'"); assert.equal(r.last().text, '3/4"');
+  const q = rig(ARCH); q.ed.run('DEVREBALON'); q.go('0,0', "1',1'", '', '1/2', '3/4'); assert.deepEqual(q.last()._ml.attrs, { DEVRE: '1/2', KESIT: '3/4' });
+});
+test("ölçek 1' → 1 sayılmaz; YUVARLA, ÖTELE ve ANGBASE değeri çizimin birimiyle yazar", () => {
+  const r = rig(ARCH, [line()]); r.ed.sel.add(r.ids[0]); r.ed.run('SCALE'); r.go('0,0', "1'"); assert.ok(r.ed.tool, 'istem sürer'); r.go('1/2'); near(r.doc.items.get(r.ids[0]).e.endPoint.x, 5);
+  r.ed.run('FILLET'); r.go('R', '1/2"'); assert.match(r.ed.tool.prompt, /R=1\/2"/);
+  const q = rig(); q.ed.run('ANGBASE'); q.go('45'); assert.equal(q.msgs.at(-1), 'ANGBASE = 45');
+  q.ed.run('SETVAR'); q.go('ANGBASE'); assert.match(q.ed.tool.prompt, /<45>/, 'gösterilen değer yazılınca aynı kalır'); q.go('45'); near(gv({ doc: q.doc, app: q.app }, 'ANGBASE'), Math.PI / 4, 1e-12);
+});
+test('0 haneli radyanda 320° sıfır yazılmaz; ondalık kipte distof kesri okur', async () => {
+  assert.equal(formatDirection(320, U({ aunits: 3, auprec: 0 })), '6r'); assert.equal(formatDirection(359.9999, U({ aunits: 3, auprec: 2 })), '0r');
+  const ev = async (s) => show(await new Lisp({ doc: rig().doc, print() {} }).evalString(s));
+  assert.equal(await ev('(distof "1/2")'), '0.5'); assert.equal(await ev('(distof "6-1/2")'), '6.5'); assert.equal(await ev('(distof "2.5")'), '2.5');
+});
+
+// ---------------------------------------------------------------- dördüncü inceleme düzeltmeleri
+test('mimari birimde ad ve öznitelik değeri sayıya çevrilmez, harfli girdiyi araç çözer', async () => {
+  const r = rig(ARCH); r.ed.run('ARIZASIM'); assert.ok(r.ed.tool, 'araç açık');
+  for (const s of ['1/3', 'P1/3']) { r.go(s); assert.match(r.msgs.at(-1), new RegExp(`"${s}" bulunamadı`)); }
+  getHost().project = () => null; r.ed.cancel?.(); r.ed.run('IMPACT'); r.go('1/3'); assert.match(r.msgs.at(-1), /1\/3/);
+  const q = rig(ARCH); q.ed.run('-DIMSTYLE'); q.go('S', '3/4'); assert.ok(!Object.keys(q.doc._dimStyles?.tbl || {}).includes('0.75')); assert.doesNotMatch(q.msgs.join('|'), /0[.,]75/);
+  const { registry } = await import('../src/ext-api.js');
+  const m = rig(ARCH); // metre isteyen çubuk yüksekliği: 1' 12 m olmaz
+  const tool = registry.tools.lps_rodplace(m.ed); m.ed.tool = tool; const p0 = tool.prompt; m.go("1'"); assert.match(m.msgs.at(-1), /Geçersiz giriş/); assert.equal(tool.prompt, p0);
+});
+test('kılavuz blok özniteliği 1/2 metindir', async () => {
+  const { setSysvar } = await import('../src/ext-api.js'), { styleTable, normalizeStyle } = await import('../src/mleader.js');
+  const r = rig(ARCH);
+  r.doc.blocks.set('ETK', { name: 'ETK', basePoint: { x: 0, y: 0, z: 0 }, entities: [{ type: 'ATTDEF', layer: '0', tag: 'KOD', prompt: 'KOD', text: '', startPoint: { x: 0, y: 0, z: 0 }, textHeight: 1 }] });
+  styleTable(r.doc).ETKS = normalizeStyle({ kind: 'block', block: 'ETK', h: 5 }, 'ETKS');
+  setSysvar('CMLEADERSTYLE', 'ETKS');
+  try { r.ed.run('MLEADER'); r.go('0,0', "1',1'", ''); assert.equal(r.ed.tool.phase, 'att'); r.go('1/2'); assert.equal(r.last()._ml.attrs.KOD, '1/2'); } finally { setSysvar('CMLEADERSTYLE', 'Standard'); }
+});
+test("uzunluk isteyen istemler fit-inç okur: COPYM dizi aralığı, -ARRAY açısı, -HATCH çizgi aralığı", () => {
+  const r = rig(ARCH, [line()]); r.ed.sel.add(r.ids[0]); r.ed.run('COPYM'); r.go('0,0', 'A', '1', '2', "1'6"); near(r.last().startPoint.x, 18);
+  const q = rig({ AUNITS: 2 }, [line()]); q.ed.sel.add(q.ids[0]); q.ed.run('-ARRAY'); q.go('P', '0,0', '2', '100', 'Y'); // 100 grad = 90°
+  near(q.last().endPoint.x, 0, 1e-9); near(q.last().endPoint.y, 10, 1e-9);
+  const w = rig(ARCH); w.ed.run('-HATCH'); w.go('P', 'U', '0', "1'"); assert.match(w.ed.tool.prompt, /çift yönlü/); w.go('N'); w.go('P', 'U', ''); assert.match(w.ed.tool.prompt, /<1'-0">/);
+});
+test('betikte kesir ondalık birimde de okunur (komut satırı gibi)', async () => {
+  near((await script({}, ['CIRCLE', '0,0', '1/2'])).last().radius, 0.5); near((await script({}, ['CIRCLE', '0,0', '1-3/4'])).last().radius, 1.75);
+  await assert.rejects(script(ARCH, ['ZOOM', 'C', '0,0', "1'1'"]), /geçersiz ölçek/); // eskiden sessizce geçerli yükseklik kalırdı
+});
+test('UNITS iletişim kutusu: yazılmayan 0 yönü gösterim duyarlığına yuvarlanmaz', () => {
+  const A = (45.4321 * Math.PI) / 180, r = rig({ ANGBASE: A, AUPREC: 0 }); let form = null;
+  const host = getHost(); host.h = h; host.openDlg = (fn) => { form = h('form'); fn(form, () => {}, () => {}); };
+  const g = (k) => byU(form, k), base = () => gv({ doc: r.doc, app: r.app }, 'ANGBASE');
+  r.ed.run('UNITS'); assert.equal(g('baseval').value, '45°'); g('ok').attrs.onclick(); assert.equal(base(), A);
+  r.ed.run('UNITS'); g('aunits').value = '3'; g('aunits').fire('change'); g('ok').attrs.onclick(); near(base(), A, 1e-9);
+  r.ed.run('UNITS'); g('base').value = '90'; g('base').fire('change'); g('base').value = 'x'; g('base').fire('change'); g('ok').attrs.onclick(); near(base(), Math.PI / 2, 1e-12);
+  r.ed.run('UNITS'); g('base').value = 'x'; g('base').fire('change'); g('baseval').value = ''; g('baseval').fire('input'); g('ok').attrs.onclick(); near(base(), Math.PI / 2, 1e-12); assert.match(g('err').textContent, /Geçersiz açı/);
 });

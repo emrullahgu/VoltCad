@@ -28,7 +28,7 @@ registerSysvar('HPGAPTOL', {
 });
 
 /** Kullanıcıya gösterilecek değer metni */
-export const sysvarText = (name) => { const s = registry.sysvars[name]; if (!s) return '?'; const v = s.value; return s.type === 'string' ? `"${v}"` : Array.isArray(v) ? v.map(fmtNum).join('; ') : fmtNum(v); };
+export const sysvarText = (name) => { const s = registry.sysvars[name]; if (!s) return '?'; const v = s.value; return s.format && v != null ? s.format(v) : s.type === 'string' ? `"${v}"` : Array.isArray(v) ? v.map(fmtNum).join('; ') : fmtNum(v); };
 
 // ---------------- SETVAR / değişken adı komutu ----------------
 registerCommand(['SETVAR', 'SISDEG', 'SISTEMDEGISKENI'], 'setvar');

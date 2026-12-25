@@ -333,7 +333,7 @@ async function array(eng) {
   }
   if (!/^P/.test(k)) throw new LispError(t('{name}: betikte desteklenmeyen seçenek "{tok}"', { name: 'ARRAY', tok: k }));
   const r = await eng.ask(t('Dizi merkezi: '), { kws: ['Base'] }), c = r.p || (await eng.point(), await eng.point());
-  const n0 = await eng.str(t('Öğe sayısı: '), { def: '' }), fill = await eng.val(t('Doldurma açısı <360>: '), { def: 360, angle: 'rot' }); let n = Math.round(Number(n0)) || 0, step;
+  const n0 = await eng.str(t('Öğe sayısı: '), { def: '' }), fill = await eng.val(t('Doldurma açısı <360>: '), { def: 360, angle: 'size' }); let n = Math.round(Number(n0)) || 0, step;
   if (!n) { step = await eng.val(t('Öğeler arası açı: '), { angle: 'size' }); if (!step) throw new LispError(t('Öğe sayısı ya da öğeler arası açı gerekli')); step = Math.abs(step) * (fill < 0 ? -1 : 1); n = Math.floor(Math.abs(fill) / Math.abs(step) + 1e-9) + (Math.abs(fill) >= 360 ? 0 : 1); } else if (fill === 0) step = await eng.val(t('Öğeler arası açı: '), { angle: 'size' }); else step = Math.abs(fill) >= 360 ? fill / n : fill / Math.max(1, n - 1);
   if (!(n >= 2) || n * ids.length > 100000) throw new LispError(t('Dizi 2 ile 100000 arasında öğe içermeli'));
   const turn = !/^[_.]*(N|H)/i.test((await eng.trailing(t('Nesneler döndürülsün mü [Y/N] <Y>: '), YN)) || 'Y'), es = ids.map((id) => D.items.get(id)).filter(Boolean);

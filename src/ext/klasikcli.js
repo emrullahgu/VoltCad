@@ -39,13 +39,13 @@ registerTool('arraycl', (ed) => {
     const tooMany = (n) => { if (n * ids.length <= MAX_ARRAY_ENTITIES) return false; ed.app.message(t('Dizi çok büyük'), true); return true; }; // öğeler kurulmadan denetlenir
     const center = () => ask(t('Dizinin merkez noktasını belirtin'), { keywords: [{ key: 'Base', tr: 'Baz noktası', id: 'base' }], onKeyword: () => ask(t('Baz noktasını belirtin'), { onPoint: (p) => { base = p; center(); } }), onPoint: items });
     const items = (c) => { tl.from = c; ask(t('Dizideki öğe sayısını girin'), { inputKind: 'int', positive: true, onEnter: () => { fill(c, null); return true; }, onValue: (n) => { if (n < 2) { ed.app.message(t('Tek öğeli dizi, yapılacak bir şey yok'), true); items(c); } else if (tooMany(n)) items(c); else fill(c, n); return true; } }); }; // Enter: sayı yerine aralarındaki açı
-    const fill = (c, n) => ask(t('Doldurulacak açıyı belirtin (+: saat yönünün tersi, -: saat yönü)'), { inputKind: 'real', default: 360, onValue: (deg) => {
+    const fill = (c, n) => ask(t('Doldurulacak açıyı belirtin (+: saat yönünün tersi, -: saat yönü)'), { inputKind: 'angle', angle: 'size', default: 360, onValue: (deg) => {
       const f = Math.max(-360, Math.min(360, deg));
       if (!deg && n == null) { ed.app.message(t('Açı sıfır olamaz'), true); fill(c, n); } else if (!deg || n == null) between(c, n, f); else turn(c, n, (f * Math.PI) / 180 / (Math.abs(f) === 360 ? n : n - 1));
       return true;
     } });
     // öğe sayısı verilmedi: doldurulan açıya sığdığı kadar; doldurma açısı 0: sayı × aralarındaki açı (AutoCAD)
-    const between = (c, n, f) => ask(t('Öğeler arasındaki açıyı belirtin'), { inputKind: 'real', onValue: (a) => {
+    const between = (c, n, f) => ask(t('Öğeler arasındaki açıyı belirtin'), { inputKind: 'angle', angle: 'size', onValue: (a) => {
       const k = n ?? (Math.abs(f) === 360 ? Math.floor(360 / Math.abs(a) + 1e-9) : Math.floor(Math.abs(f / a) + 1e-9) + 1);
       if (!a || !Number.isFinite(k)) { ed.app.message(t('Açı sıfır olamaz'), true); between(c, n, f); } else if (k < 2) { ed.app.message(t('Tek öğeli dizi, yapılacak bir şey yok'), true); between(c, n, f); } else if (tooMany(k)) between(c, n, f); else turn(c, k, ((n == null ? Math.abs(a) * Math.sign(f) : a) * Math.PI) / 180);
       return true;

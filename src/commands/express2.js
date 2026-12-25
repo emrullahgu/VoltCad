@@ -58,7 +58,7 @@ export function copymTool(ed) {
   /** Dizi: satır × sütun, UCS eksenlerinde; kaynak nesne dizinin ilk öğesidir */
   const grid = () => {
     const count = (text, go) => ask(text, { inputKind: 'int', default: 1, onValue: (n) => { if (!(n >= 1 && n <= MAX_COPIES)) msg(ed, t('Sayı 1 ile {n} arasında olmalı', { n: MAX_COPIES }), true); else go(n); return true; } });
-    const gap = (n, text, go) => (n < 2 ? go(0) : ask(text, { inputKind: 'real', onValue: (v) => { if (!v) msg(ed, t('Aralık sıfır olamaz'), true); else go(v); return true; } }));
+    const gap = (n, text, go) => (n < 2 ? go(0) : ask(text, { inputKind: 'distance', onValue: (v) => { if (!v) msg(ed, t('Aralık sıfır olamaz'), true); else go(v); return true; } }));
     count(t('Satır sayısını girin'), (R) => count(t('Sütun sayısını girin'), (C) => {
       if (R * C < 2) { msg(ed, t('Tek öğeli dizi oluşturulamaz'), true); next(); return; }
       if (tooMany(R * C - 1)) { next(); return; }

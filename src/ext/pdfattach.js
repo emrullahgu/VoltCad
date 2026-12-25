@@ -251,7 +251,7 @@ registerTool('underscale', (ed) => {
   const first = () => { a = null; toolPrompt(ed, tl, t('Uzunluğu bilinen ölçünün ilk noktasını belirtin'), { title: ttl, onPoint(p) { a = p; second(); } }); };
   const second = () => { b = null; toolPrompt(ed, tl, t('İkinci noktayı belirtin'), { title: ttl, onPoint(p) { if (!(Math.hypot(p[0] - a[0], p[1] - a[1]) > 0)) { ed.app.message(t('İki nokta aynı olamaz'), true); return; } b = p; ask(); } }); };
   const ask = () => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); toolPrompt(ed, tl, t('Gerçek uzunluğu girin (şimdi {d})', { d: fmt(d) }), {
-    title: ttl, inputKind: 'real', positive: true, keywords: KW,
+    title: ttl, inputKind: 'distance', positive: true, keywords: KW,
     onKeyword() { align = !align; ed.app.message(align ? t('Ölçü doğrusu yatay ya da düşeye oturtulacak') : t('Dönüklük korunacak')); ask(); },
     onValue(v) {
       const c = calibration(a, b, v, align);

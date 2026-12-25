@@ -44,7 +44,8 @@ registerTool('hatchcl', (ed) => {
       onEnter: () => { done(); return true; },
     });
   }
-  const num = (text, def, next, positive) => ask(text, { inputKind: 'real', default: def, positive, onValue: (v) => { next(v); return true; }, onEnter: () => { next(def); return true; } });
+  const SIZE = { inputKind: 'angle', angle: 'size' }, LEN = { inputKind: 'distance' }; // UNITS: betikteki -HATCH ile aynı okunur
+  const num = (text, def, next, positive, kind = { inputKind: 'real' }) => ask(text, { ...kind, default: def, positive, onValue: (v) => { next(v); return true; }, onEnter: () => { next(def); return true; } });
   const yn = (text, cur, next) => ask(text, { inputKind: 'keyword', keywords: YN, default: cur ? 'yes' : 'no', onKeyword: (id) => next(id === 'yes'), onEnter: () => { next(cur); return true; } });
   const pickKw = (text, list, cur, next) => ask(text, { inputKind: 'keyword', keywords: list, defaultText: kwLabel(list.find((k) => k.id === cur) || list[0]), onKeyword: next, onEnter: () => { next(cur); return true; } });
   const opt = {
@@ -55,7 +56,7 @@ registerTool('hatchcl', (ed) => {
         const key = [v, v.toLocaleUpperCase('tr-TR'), up].find((k) => lookup(k));
         if (!key) { say(t('Bilinmeyen tarama deseni: {v}', { v }), true); opt.props(); return true; }
         S = { ...S, kind: 'pattern', patternName: lookup(key).name || key };
-        num(t('Desen ölçeğini belirtin'), S.scale, (k) => { S.scale = k; num(t('Desen açısını belirtin'), S.angle, (a) => { S.angle = a; main(); }); }, true);
+        num(t('Desen ölçeğini belirtin'), S.scale, (k) => { S.scale = k; num(t('Desen açısını belirtin'), S.angle, (a) => { S.angle = a; main(); }, false, SIZE); }, true);
         return true;
       };
       ask(t('Desen adını girin'), { inputKind: 'string', defaultText: name(), keywords: [{ key: 'Solid', tr: 'Dolu', id: 'solid' }, { key: 'User defined', tr: 'Kullanıcı tanımlı', id: 'user' }],
@@ -74,10 +75,10 @@ registerTool('hatchcl', (ed) => {
       island: () => pickKw(t('Ada algılama biçimini girin'), STYLE, S.style, (v) => { S.style = v; opt.adv(); }),
       assoc: () => yn(t('İlişkili tarama oluşturulsun mu?'), S.assoc, (v) => { S.assoc = v; opt.adv(); }),
       sep: () => yn(t('Her sınır için ayrı tarama oluşturulsun mu?'), S.separate, (v) => { S.separate = v; opt.adv(); }),
-      gap: () => num(t('Sınır boşluk toleransını belirtin'), getSysvar('HPGAPTOL', 0) || 0, (v) => { setv('HPGAPTOL', v); opt.adv(); }),
+      gap: () => num(t('Sınır boşluk toleransını belirtin'), getSysvar('HPGAPTOL', 0) || 0, (v) => { setv('HPGAPTOL', v); opt.adv(); }, false, LEN),
     }[id]()) }),
   };
-  const user = () => num(t('Çizgi açısını belirtin'), S.angle, (a) => num(t('Çizgi aralığını belirtin'), S.spacing || 1, (d) => yn(t('Alan çift yönlü taransın mı?'), S.double, (x) => { S = { ...S, kind: 'user', angle: a, scale: d, spacing: d, double: x }; main(); }), true));
+  const user = () => num(t('Çizgi açısını belirtin'), S.angle, (a) => num(t('Çizgi aralığını belirtin'), S.spacing || 1, (d) => yn(t('Alan çift yönlü taransın mı?'), S.double, (x) => { S = { ...S, kind: 'user', angle: a, scale: d, spacing: d, double: x }; main(); }), true, LEN), false, SIZE);
   function done() {
     if (!s.ids.length && !s.rings.length) { ed.finishTool(); return; }
     const res = { ...S, pattern: name(), ...(s.origin ? { originMode: 'xy', origin: s.origin } : {}) };

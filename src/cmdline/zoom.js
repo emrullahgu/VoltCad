@@ -8,6 +8,7 @@
 //   Önceki: görünüm yığını (Model ve her pafta ayrı, en çok 10; tekerlek ve kaydırma da kaydedilir).
 import { t } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
+import { unitsOf, isDecimal, convertInput, uL } from '../units.js';
 import { regionOf, regionCenter, centerView, screenQuad, quadView } from '../layout/region.js'; // r6-pafta
 
 /** Eski düz anahtar sözcükler (geri uyum: parseZoomInput) */
@@ -123,8 +124,9 @@ export function zoomTool(ed, { linePath = () => {} } = {}) {
     const c = z.pts[0];
     const h = regionOf(r)[3] / r.view.s;
     prompt(ed, z, t('Büyütme ya da yükseklik girin'), {
-      title: T, default: +h.toPrecision(6),
-      onText: (s) => {
+      title: T, default: +h.toPrecision(6), ...(isDecimal(unitsOf(ed.doc)) ? null : { defaultText: uL(ed, h) }),
+      onText: (s0) => {
+        const s = convertInput(s0, unitsOf(ed.doc), { kind: 'distance' }) ?? s0; // 10'6" (UNITS)
         // yükseklik isteminde nokta beklenmez: "2,5" virgüllü ondalıktır (x,y değil)
         const o = parseZoomInput(s) || parseZoomInput(String(s).trim().replace(',', '.'));
         if (!o?.scale) { ed.app.message?.(t('Geçersiz giriş'), true); return true; }

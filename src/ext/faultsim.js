@@ -226,7 +226,7 @@ export function animate(c, { step = 900 } = {}) {
 // ---------------- komut satırı aracı ----------------
 function pickTool(ed) {
   const tt = {
-    picking: true,
+    picking: true, textInput: true, // pano / devre adı (1/3) sayıya çevrilmez
     prompt: t('ARIZASIM — Arıza noktası: pano, devre ya da yük sembolü seçin veya ad yazın (TP-1, TP-1/3) [Tara(T)/Kapat(K)]:'),
     onPoint(p) {
       const C = context();

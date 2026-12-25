@@ -120,7 +120,7 @@ export function insertTool(ed, st0, o) {
     if (!st.askArray) { atts(); return; }
     phase = 'array';
     const count = (text, then) => prompt(ed, tool, text, { title, inputKind: 'int', positive: true, default: 1, onValue: (v) => { if (v > 32767) msg(ed, t('En çok {n} olabilir', { n: 32767 }), true); else then(v); } });
-    const gap = (text, then, cell = null) => prompt(ed, tool, text, { title, inputKind: 'real', points: !!cell, onValue: then, ...(cell ? { onPoint: cell } : {}) });
+    const gap = (text, then, cell = null) => prompt(ed, tool, text, { title, inputKind: 'distance', points: !!cell, onValue: then, ...(cell ? { onPoint: cell } : {}) });
     const cols = () => (st.cols > 1 ? gap(t('Sütunlar arası uzaklık (|||)'), (v) => { st.colSp = v; atts(); }) : atts());
     count(t('Satır sayısı (---)'), (r) => {
       st.rows = r;

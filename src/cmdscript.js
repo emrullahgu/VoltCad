@@ -419,7 +419,7 @@ async function zoom(eng) {
   switch (r.kw) {
     case 'Window': { const a = await eng.point(); return win(a, await eng.point(a)); }
     case 'Previous': { const v = ed.viewStack?.pop(); if (v && R) { Object.assign(R.view, v); R.request?.(); } return undefined; }
-    case 'Center': { const c = await eng.point(), s = await eng.str(t('Büyütme ya da yükseklik: '), { def: '' }); const z = size(); return center(c, s === '' ? z.h : /x$/i.test(s) ? z.h / parseFloat(s) : Number(s) || z.h); }
+    case 'Center': { const c = await eng.point(), s = await eng.str(t('Büyütme ya da yükseklik: '), { def: '' }); const z = size(), h = s === '' ? z.h : /xp?$/i.test(s) ? z.h / eng.lengthNum(s.replace(/xp?$/i, '')) : eng.lengthNum(s); if (!(h > 0 && Number.isFinite(h))) throw new LispError(t('ZOOM: geçersiz ölçek "{tok}"', { tok: s })); return center(c, h); }
     case 'Scale': return factor(await eng.str(t('Ölçek: ')));
     case 'Object': { const ids = await eng.selection(), b = [Infinity, Infinity, -Infinity, -Infinity]; for (const id of ids) { const q = eng.doc.items.get(id)?.bbox; if (q) { b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[2]); b[3] = Math.max(b[3], q[3]); } } if (b[0] < Infinity) { pushView(ed); R?.zoomBox?.(b); } return undefined; }
     default: pushView(ed); R?.zoomExtents?.(); return undefined;

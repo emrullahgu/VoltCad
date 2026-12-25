@@ -134,7 +134,7 @@ export function formatDirection(d, u, o = {}) {
   if (!Number.isFinite(d)) return String(d);
   if (u.aunits === AUNITS.SURV) return surveyor(d, u.auprec, o.sym);
   let v = toUserAngle(d, u);
-  if (angleUnitText(v, u, o) === angleUnitText(360, u, o)) v = 0;
+  if (angleUnitText(360 - v, u, o) === angleUnitText(0, u, o)) v = 0; // 360 ile karşılaştırılmaz: 0 haneli radyanda 320° de 360° gibi 6r yazılır
   return angleUnitText(v, u, o);
 }
 /** Açı büyüklüğü (dönüş miktarı, merkez açı…): yalnız birim; işaret korunur. Yön birimi DMS yazılır. */

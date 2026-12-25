@@ -345,6 +345,7 @@ export function dimStyleCl(ed) {
   };
   const tv = {
     st: 'main', picked: [],
+    get textInput() { return tv.st === 'save' || tv.st === 'restore'; }, // stil adı sayıya çevrilmez
     onValue(raw) {
       const s = String(raw).trim(), v = up(s);
       if (tv.st === 'main') {
@@ -438,6 +439,7 @@ export function dimOverrideTool(ed) {
   const tv = {
     picking: () => tv.st === 'pick',
     st: 'var', key: null, clear: false, picked: [...pre],
+    get textInput() { return tv.st === 'val' && ['str', 'sep', 'blk', 'sty', 'color'].includes(DS_VARS[tv.key].kind); },
     prompt: t('DIMOVERRIDE — Değişken adı (örn. DIMTXT) veya [Temizle(C)] (Enter: {what})', { what: pre.length ? t('{n} seçili ölçüye uygula', { n: pre.length }) : t('ölçü seç') }),
     onValue(raw) {
       const s = String(raw).trim(), v = up(s);

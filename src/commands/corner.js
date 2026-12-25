@@ -5,7 +5,7 @@ import { t } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { KW } from './kw.js';
 import { gv, sv } from '../cmdvars.js';
-import { previewEntity, fmt, newId } from '../editor.js';
+import { previewEntity, newId } from '../editor.js';
 import { cornerPolyline } from '../modify.js';
 import { cornerEntities, sharpenArcs, CORNER_TYPES } from '../editgeom.js';
 import { D2R, msg, clearSel, showSel, distOpts, nonNeg, markOp, undoLast, pickType } from './util.js';
@@ -123,8 +123,8 @@ export function filletTool(ed) {
   return cornerTool(ed, {
     chamfer: false, types: CORNER_TYPES,
     kwFirst: [KW.undo, KW.polyline, KW.radius, KW.trim, KW.multiple], kwSecond: [KW.radius],
-    title: (tl) => (tl.multiple ? t('YUVARLA (R={r}, çoklu)', { r: fmt(R()) }) : t('YUVARLA (R={r})', { r: fmt(R()) })),
-    show: () => msg(ed, trim() ? t('Geçerli ayarlar: Mod = KIRP, Yarıçap = {r}', { r: fmt(R()) }) : t('Geçerli ayarlar: Mod = KIRPMA, Yarıçap = {r}', { r: fmt(R()) })),
+    title: (tl) => (tl.multiple ? t('YUVARLA (R={r}, çoklu)', { r: uL(ed, R()) }) : t('YUVARLA (R={r})', { r: uL(ed, R()) })),
+    show: () => msg(ed, trim() ? t('Geçerli ayarlar: Mod = KIRP, Yarıçap = {r}', { r: uL(ed, R()) }) : t('Geçerli ayarlar: Mod = KIRPMA, Yarıçap = {r}', { r: uL(ed, R()) })),
     // eski "R5" kısayolu sürer
     legacy: (s, back) => { const m = s.match(/^[Rr]\s*([\d.,]+)$/), v = m ? parseVal(m[1]) : NaN; if (!(v >= 0)) return false; sv(ed, 'FILLETRAD', v); back(); return true; },
     onOption: (id, back, tl) => prompt(ed, tl, t('Yuvarlatma yarıçapını belirtin'), distOpts(ed, tl, { title: t('YUVARLA'), default: R(), onValue: nonNeg(ed, (v) => { sv(ed, 'FILLETRAD', v); back(); }) })),

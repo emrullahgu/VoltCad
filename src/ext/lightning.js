@@ -199,7 +199,7 @@ registerTool('lps_rodplace', (ed) => {
   const prompt = () => t('YKÇUBUK — Çubuk noktası tıklayın; yükseklik h = {hRod} m (değiştirmek için 3 / 2.5 / H=2,5 yazın), LPS {cls} — Enter: bitir', { hRod: fmtN(+st.hRod, 2), cls: st.cls });
   let n = 0;
   const tool = {
-    prompt: prompt(),
+    prompt: prompt(), textInput: true, // yükseklik metredir, çizim birimi (fit-inç) değil
     onValue(s) {
       const v = parseH(s);
       if (!(v > 0)) return false;
@@ -322,7 +322,7 @@ registerTool('lps_secrodplace', (ed) => {
   const prompt = () => t('YKUÇ — Kesitte ucun taban noktasını tıklayın; uç boyu {hRod} m (değiştirmek için 3 / 2.5 / H=2,5 yazın) — Enter: bitir', { hRod: fmtN(+st.hRod, 2) });
   let n = 0;
   return {
-    prompt: prompt(),
+    prompt: prompt(), textInput: true, // metre
     onValue(s) { const v = parseH(s); if (!(v > 0)) return false; st.hRod = v; persist(); ed.setPrompt(prompt()); return true; },
     onPoint(p) {
       const tm = toM(), hM = +st.hRod;

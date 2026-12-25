@@ -10,6 +10,7 @@ import {
 } from '../model3d.js';
 import { SYSVARS } from '../sysvars.js';
 import { t, tn, parseNum, numLocale } from '../i18n.js';
+import { uL, uU } from '../units.js';
 
 /** Geçerli yükseklik / kalınlık (AutoCAD ELEVATION / THICKNESS sistem değişkenleri karşılığı; oturum boyunca) */
 const cur = { elevation: 0, thickness: 0 };
@@ -35,17 +36,17 @@ registerMenuItem({ label: t('3B: Görsel stil (VSCURRENT)'), kbd: 'VS', run: () 
 // ELEV: varsayılan yükseklik, ardından varsayılan kalınlık (Enter: mevcut değeri koru)
 registerTool('m3dElev', (ed) => {
   const tool = {
-    step: 0,
-    prompt: t('ELEV — Yeni varsayılan yükseklik (Z) <{elevation}> (Enter: koru)', { elevation: f(cur.elevation) }),
+    step: 0, lengthInput: true, // 1'6", 1/2 (UNITS)
+    prompt: t('ELEV — Yeni varsayılan yükseklik (Z) <{elevation}> (Enter: koru)', { elevation: uL(ed, cur.elevation) }),
     onValue(s) {
       const v = num(s);
       if (v == null) return false;
       if (tool.step === 0) { cur.elevation = v; tool.next(); } else { cur.thickness = v; tool.done(); }
       return true;
     },
-    next() { tool.step = 1; ed.setPrompt(t('ELEV — Yeni varsayılan 3B kalınlık (Z yönünde yükseltme) <{thickness}> (Enter: koru)', { thickness: f(cur.thickness) })); },
+    next() { tool.step = 1; ed.setPrompt(t('ELEV — Yeni varsayılan 3B kalınlık (Z yönünde yükseltme) <{thickness}> (Enter: koru)', { thickness: uL(ed, cur.thickness) })); },
     done() {
-      ed.finishTool(t('Geçerli yükseklik {elevation}, 3B kalınlık {thickness} {unit} — yeni çizilen nesnelere uygulanır', { elevation: f(cur.elevation), thickness: f(cur.thickness), unit: ed.unitName() }));
+      ed.finishTool(t('Geçerli yükseklik {elevation}, 3B kalınlık {thickness} {unit} — yeni çizilen nesnelere uygulanır', { elevation: uL(ed, cur.elevation), thickness: uL(ed, cur.thickness), unit: uU(ed) }));
       refreshProps();
     },
     finish() { if (tool.step === 0) tool.next(); else tool.done(); },

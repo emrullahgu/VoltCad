@@ -11,7 +11,7 @@ import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
 import { registry as EXT } from './ext-api.js';
 import { t, tn } from './i18n.js';
-import { parseCoord, coordPoint } from './cmdline/coord.js';
+import { parseCoord, coordPoint, fractionNum } from './cmdline/coord.js';
 import { unitsOf, convertInput, plainNumber } from './units.js'; // UNITS
 import { SELECT_KW, allIds, lastId, groupIds } from './selectobj.js'; // Ü3.2
 import { matchKeyword } from './prompt.js';
@@ -221,7 +221,7 @@ export class CommandEngine {
   /** Yazılan açı → iç derece: mode 'dir' yön, 'rot' dönüş, 'size' büyüklük (AUNITS, ANGBASE, ANGDIR); LISP sayısı da yazılmış sayılır (AutoCAD) */
   angleNum(tk, mode) { const v = convertInput(typeof tk === 'string' ? tk : plainNumber(Number(tk)), unitsOf(this.doc), { kind: 'angle', angle: mode }); return v ? Number(String(v).trim().replace(',', '.')) : NaN; }
   /** Yazılan sayı / uzunluk (fit-inç, kesir: LUNITS) */
-  lengthNum(s) { const v = String(s).trim() === '' ? NaN : Number(String(s).trim().replace(',', '.')); if (!Number.isNaN(v)) return v; const c = convertInput(String(s), unitsOf(this.doc), { kind: 'distance' }); return c == null || !String(c).trim() ? NaN : Number(c); }
+  lengthNum(s) { const fr = fractionNum(s); if (fr != null) return fr; const v = String(s).trim() === '' ? NaN : Number(String(s).trim().replace(',', '.')); if (!Number.isNaN(v)) return v; const c = convertInput(String(s), unitsOf(this.doc), { kind: 'distance' }); return c == null || !String(c).trim() ? NaN : Number(c); }
   /** Sayı ya da (base varsa) baz noktaya uzaklık; Enter → def. angle: açı istemi (angleNum kipi), sonuç derece */
   async val(prompt = t('Değer: '), { base = null, def, angle = null } = {}) {
     const tk = await this.raw(prompt);

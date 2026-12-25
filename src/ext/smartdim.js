@@ -5,6 +5,7 @@
 //   DBA / DCO  son (veya seçilen) doğrusal/hizalı/açısal/koordinat ölçüden zincir; S taban ölçüsü seç · U geri al
 //   QDIM  seçili geometri → C sürekli · S kademeli · B taban · O koordinat · R yarıçap · D çap · P referans noktası
 //   DIMDLI  taban çizgisi aralığı (0: otomatik = 1,5 × ölçü yazı yüksekliği)
+import { uL } from '../units.js';
 import { dv } from '../dim/vars.js';
 import { registerCommand, registerTool, registerMenuItem, getHost } from '../ext-api.js';
 import { linePath, previewEntity, drawLabel } from '../editor.js';
@@ -276,6 +277,7 @@ export function smartDimTool(ed) {
         default: break;
       }
     },
+    get textInput() { return !!tt.askText || tt.st === 'layer'; }, // yazı 3/4" sayıya çevrilmez (editor.legacyLength)
     onValue(s) {
       if (tt.askText) { textValue(ed, tt, s); return true; }
       if (tt.st === 'layer') {
@@ -485,12 +487,13 @@ export function dimDliTool(ed) {
   const cur = getDli(ed);
   const auto = dliOf(0, ed.dimProps?.()._dimTxt);
   return {
-    prompt: t('DIMDLI — Taban çizgisi aralığı <{v}> (0: otomatik, 1,5 × yazı yüksekliği)', { v: cur > 0 ? fmt(cur) : t('otomatik = {auto}', { auto: fmt(auto) }) }),
+    prompt: t('DIMDLI — Taban çizgisi aralığı <{v}> (0: otomatik, 1,5 × yazı yüksekliği)', { v: cur > 0 ? uL(ed, cur) : t('otomatik = {auto}', { auto: uL(ed, auto) }) }),
+    lengthInput: true,
     onValue(s) {
       const v = String(s).trim() === '' ? 0 : parseNum(s);
       if (!(v >= 0) || !Number.isFinite(v)) return false;
       setDli(ed, v);
-      ed.finishTool(v > 0 ? `DIMDLI = ${fmt(v)}` : t('DIMDLI otomatik (şu an {auto})', { auto: fmt(auto) }));
+      ed.finishTool(v > 0 ? `DIMDLI = ${uL(ed, v)}` : t('DIMDLI otomatik (şu an {auto})', { auto: uL(ed, auto) }));
       return true;
     },
     finish() { ed.finishTool(); },

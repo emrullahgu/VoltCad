@@ -99,6 +99,9 @@ registerAction('units', (ed) => {
     const bs = h('select', { 'data-u': 'base' }, ...DIRS.map(([d, l]) => opt(d, `${l} (${d}°)`, deg)), h('option', { value: 'x', selected: !known }, t('Diğer')));
     const plain = () => ({ ...cfg, angbase: 0, angdir: 0 });
     const bx = h('input', { type: 'text', 'data-u': 'baseval', value: formatDirection(deg, plain()), disabled: known, 'aria-label': t('0 açısının yönü') });
+    // yazılı açı duyarlığa yuvarlanmıştır (AUPREC 0: 45,5 → 46°): kutuya yazılmadıkça tam değer (exact) korunur
+    let exact = deg;
+    const baseDeg = () => (bs.value !== 'x' ? +bs.value : exact ?? parseAngle(bx.value, plain()));
     const refresh = () => {
       const lens = [0, 1, 2, 3, 4, 5, 6, 7, 8];
       lp.replaceChildren(...lens.map((p) => opt(p, precText(cfg, p), cfg.luprec))); lp.value = String(cfg.luprec);
@@ -106,7 +109,7 @@ registerAction('units', (ed) => {
       sample.textContent = sampleOutput(cfg).join('\n');
     };
     const readBase = () => {
-      const d = bs.value === 'x' ? parseAngle(bx.value, plain()) : +bs.value, ok = Number.isFinite(d);
+      const d = baseDeg(), ok = Number.isFinite(d);
       err.textContent = ok ? '' : t('Geçersiz açı: {v}', { v: bx.value });
       if (ok) cfg.angbase = d === deg ? cfg.angbase0 : d * D2R;
       return ok;
@@ -114,12 +117,12 @@ registerAction('units', (ed) => {
     cfg.angbase0 = cfg.angbase;
     lt.addEventListener('change', () => { cfg.lunits = +lt.value; refresh(); });
     lp.addEventListener('change', () => { cfg.luprec = +lp.value; refresh(); });
-    at.addEventListener('change', () => { const d = bs.value === 'x' ? parseAngle(bx.value, plain()) : +bs.value; cfg.aunits = +at.value; if (Number.isFinite(d)) bx.value = formatDirection(d, plain()); refresh(); });
+    at.addEventListener('change', () => { const d = baseDeg(); cfg.aunits = +at.value; if (Number.isFinite(d)) { bx.value = formatDirection(d, plain()); exact = d; } refresh(); });
     ap.addEventListener('change', () => { cfg.auprec = +ap.value; refresh(); });
     cw.addEventListener('change', () => { cfg.angdir = cw.checked ? 1 : 0; refresh(); });
     ins.addEventListener('change', () => { cfg.insunits = +ins.value; });
-    bs.addEventListener('change', () => { bx.disabled = bs.value !== 'x'; if (bs.value !== 'x') bx.value = formatDirection(+bs.value, plain()); readBase(); refresh(); });
-    bx.addEventListener('input', () => { if (readBase()) refresh(); });
+    bs.addEventListener('change', () => { if (bs.value !== 'x') exact = +bs.value; bx.disabled = bs.value !== 'x'; if (bs.value !== 'x') bx.value = formatDirection(+bs.value, plain()); readBase(); refresh(); });
+    bx.addEventListener('input', () => { exact = null; if (readBase()) refresh(); });
     const ok = () => { if (!readBase()) return; const { angbase0, ...c } = cfg; applyUnits(ed, c); resolve(true); close(); };
     refresh();
     f.append(h('h2', {}, t('Çizim birimleri')),

@@ -53,8 +53,10 @@ INSUNITS blok ve dış referans eklemede ölçek çarpanını verir. Bilinen bü
 - Ölçü yazısında kesir düz yazılır (`1/2`); yığılmış kesir (DIMFRAC) yazılmaz. DIMZIN yalnız dosyadan gelen ölçünün yazısı yenilenirken uygulanır; yeni ölçüde 0 fit ve 0 inç atlanır. Kaynak dosyadaki değerler korunur. Yığılmış kesirli eski ölçü ölçeklenince kesri düz yazıya döner.
 - İkincil birim (DIMALT) yazılmaz.
 - Katman açıklaması DXF ve DWG'de 255 baytla sınırlıdır (ş, ğ gibi karakterler 7 bayt sayılır); uzun metnin sonu kesilir. .vcad'de 255 karakter tam saklanır. R2007 ve sonrası DWG'de okunamayan açıklama kayıp raporunda sayılır.
-- Silindirik ve küresel koordinat (`@10<45<30`) desteklenmez.
-- Ölçek isteminde yalnız düz sayı geçer.
+- Silindirik ve küresel koordinatta (`@10<45<30`) yatay düzlemden ölçülen ikinci açıya ANGBASE ve ANGDIR uygulanmaz.
+- Ölçek isteminde yalnız düz sayı ve kesir geçer; fit/inç işaretli değer reddedilir.
+- Betik ve LISP'teki `-LAYER` komutunda stAte, MATerial ve rEconcile yoktur; hata verir. Komut satırında yazın.
+- Eski 3B komutların (EXTRUDE, KATIEXTRUDE, KESITDUZLEM) iletileri yüksekliği ondalık yazar; girdi birimlidir.
 - Mühendislik hesabı kutuları (gerilim düşümü, aydınlatma vb.) kendi birimlerini kullanır; bu ayarlardan etkilenmez.
 
 Kod: `src/units.js` (saf mantık), `src/ext/units.js` (komutlar), `src/cmdvars.js` (değişkenler). Test: `tests/r5-birimler.test.js`.

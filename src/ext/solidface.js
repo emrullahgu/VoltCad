@@ -71,7 +71,7 @@ registerTool('solidPresspull', (ed) => {
     if (f.error) { msg(ed, f.error, true); return; }
     tl.onFace = null;
     prompt(ed, tl, t('Yüz {a} alanlı. Mesafeyi belirtin (+ dışa, − içe)', { a: f3(f.area, 3) }), {
-      title, inputKind: 'real',
+      title, inputKind: 'distance',
       onValue: (h) => { if (!h) { msg(ed, t('Yükseklik sıfır olamaz'), true); return true; } runSolidJob(ed, tl, title, (signal) => presspullCommand(ed.doc, f, h, { signal }), report); return true; },
       onEnter: () => ed.finishTool(),
     });

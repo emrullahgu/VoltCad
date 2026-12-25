@@ -256,7 +256,7 @@ paperTool('mvsetup', (ed, z) => {
       target((vp, q) => {
         z.base = z.preview = undefined;
         if (id === 'h') { shift(vp, 0, a[1] - q[1]); main(); } else if (id === 'v') { shift(vp, a[0] - q[0], 0); main(); }
-        else prompt(ed, z, t('Baz noktasından uzaklık'), { title, inputKind: 'real', onValue: (d) => { prompt(ed, z, t('Baz noktasından açı (derece)'), { title, inputKind: 'real', default: 0, onValue: (g) => { const w = (g * Math.PI) / 180; shift(vp, a[0] + d * Math.cos(w) - q[0], a[1] + d * Math.sin(w) - q[1]); main(); return true; } }); return true; } });
+        else prompt(ed, z, t('Baz noktasından uzaklık'), { title, inputKind: 'distance', onValue: (d) => { prompt(ed, z, t('Baz noktasından açı (derece)'), { title, inputKind: 'real', default: 0, onValue: (g) => { const w = (g * Math.PI) / 180; shift(vp, a[0] + d * Math.cos(w) - q[0], a[1] + d * Math.sin(w) - q[1]); main(); return true; } }); return true; } });
       });
     } });
     return true;
