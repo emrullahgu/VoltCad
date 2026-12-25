@@ -1,0 +1,10 @@
+{
+  "Modelde: {d}": "Im Modell: {d}",
+  "Modelde alan: {A}   çevre: {P}": "Fläche im Modell: {A}   Umfang: {P}",
+  "Alanı olmayan nesne: {n} (katılmadı)": "Objekte ohne Fläche: {n} (nicht berücksichtigt)",
+  "Orta tuş çift tık, ZE": "Doppelklick mit der mittleren Taste, ZE",
+  "Yakınlaştırma seçenekleri: pencere, önceki, ölçek…": "Zoomoptionen: Fenster, Vorher, Skalierfaktor…",
+  "Çizimdeki yazılarda ara": "Texte in der Zeichnung suchen",
+  "Paftaya ya da modele geç": "Zu einem Layout oder zum Modell wechseln",
+  "Geçersiz sayfa: {v} (1–{pages})": "Ungültige Seite: {v} (1–{pages})"
+}

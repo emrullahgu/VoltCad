@@ -250,15 +250,15 @@ export const UNIT_NAMES = Object.freeze({ 0: '', 1: 'in', 2: 'ft', 3: 'mi', 4: '
 /** Uzunluk (birim adı yok) */
 export const lenText = (doc, v) => formatLength(v, unitsOf(doc));
 /** Uzunluk + birim adı; fit-inç yazımı birimi zaten taşır */
-export function lenUnitText(doc, v) {
-  const u = unitsOf(doc), n = isFeet(u) ? '' : UNIT_NAMES[doc?.units] || '';
+export function lenUnitText(doc, v, code = doc?.units) {
+  const u = unitsOf(doc), n = isFeet(u) ? '' : UNIT_NAMES[code] || '';
   return formatLength(v, u) + (n ? ` ${n}` : '');
 }
-/** Alan + birim. Fit-inçte AutoCAD gibi inç kare ve fit kare. */
-export function areaText(doc, v) {
+/** Alan + birim. Fit-inçte AutoCAD gibi inç kare ve fit kare. code: paftada kâğıt birimi (src/spaceunits.js) */
+export function areaText(doc, v, code = doc?.units) {
   const u = unitsOf(doc);
   if (isFeet(u)) { const d = { ...u, lunits: 2 }; return `${formatLength(v, d)} in² (${formatLength(v / 144, d)} ft²)`; }
-  const n = UNIT_NAMES[doc?.units] || '';
+  const n = UNIT_NAMES[code] || '';
   return formatLength(v, u.lunits === LUNITS.FRAC ? { ...u, lunits: 2 } : u) + (n ? ` ${n}²` : '');
 }
 export const dirText = (doc, d) => formatDirection(d, unitsOf(doc));

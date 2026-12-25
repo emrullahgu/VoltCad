@@ -70,7 +70,7 @@ export function optionsToFilter(o) {
 export function parsePageRange(s, n, limit = Infinity) {
   if (Array.isArray(s)) return [...new Set(s.map((v) => v | 0).filter((v) => v >= 1 && v <= n))].sort((a, b) => a - b);
   if (typeof s === 'number') return [Math.min(Math.max(1, s | 0), n)];
-  const str = String(s ?? '').trim().toLowerCase();
+  const str = String(s ?? '').trim().toLowerCase().replace(/ *- */g, '-'); // '1 - 3' = 1-3 (boşluk ayırıcıdır: tek '-' tüm sayfalar olurdu)
   if (!str) return [1];
   if (str === '*' || str === 'all' || str === 'tümü' || str === 'tumu' || str === 'hepsi') return Array.from({ length: Math.min(n, limit + 1) }, (_, i) => i + 1);
   const out = new Set();

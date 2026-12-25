@@ -1,0 +1,10 @@
+{
+  "Modelde: {d}": "في النموذج: {d}",
+  "Modelde alan: {A}   çevre: {P}": "المساحة في النموذج: {A}   المحيط: {P}",
+  "Alanı olmayan nesne: {n} (katılmadı)": "كائنات بلا مساحة: {n} (غير مشمولة)",
+  "Orta tuş çift tık, ZE": "نقر مزدوج بالزر الأوسط، ZE",
+  "Yakınlaştırma seçenekleri: pencere, önceki, ölçek…": "خيارات التكبير: نافذة، السابق، المقياس…",
+  "Çizimdeki yazılarda ara": "البحث في نصوص الرسم",
+  "Paftaya ya da modele geç": "الانتقال إلى تخطيط أو إلى النموذج",
+  "Geçersiz sayfa: {v} (1–{pages})": "صفحة غير صالحة: {v} (1–{pages})"
+}

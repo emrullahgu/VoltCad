@@ -1,0 +1,10 @@
+{
+  "Modelde: {d}": "Dans le modèle : {d}",
+  "Modelde alan: {A}   çevre: {P}": "Aire dans le modèle : {A}   périmètre : {P}",
+  "Alanı olmayan nesne: {n} (katılmadı)": "Objets sans aire : {n} (non inclus)",
+  "Orta tuş çift tık, ZE": "Double-clic du bouton central, ZE",
+  "Yakınlaştırma seçenekleri: pencere, önceki, ölçek…": "Options de zoom : fenêtre, précédent, échelle…",
+  "Çizimdeki yazılarda ara": "Rechercher dans les textes du dessin",
+  "Paftaya ya da modele geç": "Passer à une présentation ou au modèle",
+  "Geçersiz sayfa: {v} (1–{pages})": "Page non valide : {v} (1–{pages})"
+}

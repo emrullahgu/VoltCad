@@ -52,7 +52,8 @@ export function helpRows() {
   return [
     [t('Fare tekeri'), t('Yakınlaştır / uzaklaştır (imleç noktasına)')],
     [t('Orta tuş sürükle / Boşluk+sürükle'), t('Kaydır')],
-    [t('Orta tuş çift tık, Z'), t('Tümünü göster'), 'zoomext'],
+    [t('Orta tuş çift tık, ZE'), t('Tümünü göster'), 'zoomext'],
+    ['Z', t('Yakınlaştırma seçenekleri: pencere, önceki, ölçek…'), 'zoom'],
     ['P', t('Kaydır'), 'pan'],
     ['DI', t('Mesafe ölç (DI)'), 'dist'],
     ['AA', t('Alan / çevre (AA)'), 'area'],
@@ -60,6 +61,8 @@ export function helpRows() {
     ['F3', t('Ölçümde nesne yakalamayı aç / kapat')],
     [t('Ölçek'), t('PDF açıkken: çizimi 1:N ölçeğine getirir; ölçümler gerçek uzunluğu verir')],
     [t('Katman'), t('Göz simgesi katmanı gösterir / gizler; Tümünü aç hepsini gösterir')],
+    ['FIND', t('Çizimdeki yazılarda ara')],
+    ['LAYOUT, MODEL', t('Paftaya ya da modele geç')],
     ['REVIEWPDF', t('Tarayıcının yazdırma penceresini aç'), 'reviewpdf'],
     ['REVIEWPRINT', t('Model görünümünü veya açık paftayı yazdır'), 'reviewprint'],
     ['REVIEWPUBLISH', t('Bütün paftaları yazdır'), 'reviewpublish'],

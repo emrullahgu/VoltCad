@@ -2,6 +2,7 @@
 // Saf mantık: src/grips.js, src/griptool.js (tutamaçlar, Ü3.3), src/qprops.js, src/groups.js. Bu dosya kayıt yapar; DOM'a yalnız çalışma anında
 // (getHost() hazır olunca) dokunur.
 import { unitsOf, isDecimal, isPlainAngle, isFeet, areaText, lenUnitText } from '../units.js';
+import { spaceUnits } from '../spaceunits.js';
 import { unitText, parseUnit } from '../props/ui.js';
 import { expandClip } from '../layout/vpitems.js';
 import { registry, registerCommand, registerAction, registerMenuItem, registerDxfFinalizer, registerLoadHook, registerSysvar, getHost, onActiveDoc } from '../ext-api.js';
@@ -272,7 +273,7 @@ function qpPlace(H, ids, keep = false) {
 const R = (v, d = 6) => String(+(+v).toFixed(d));
 function unitTxt(H, f, v) {
   const u = H.editor.unitName(), F = (x, d = 3) => H.fmt(x, d), doc = H.editor.doc, U = unitsOf(doc);
-  if ((f.unit === 'L' && !isDecimal(U)) || (f.unit === 'deg' && !isPlainAngle(U))) return f.unit === 'L' ? lenUnitText(doc, v) : unitText(f, v, doc);
+  if ((f.unit === 'L' && !isDecimal(U)) || (f.unit === 'deg' && !isPlainAngle(U))) return f.unit === 'L' ? lenUnitText(doc, v, spaceUnits(doc)) : unitText(f, v, doc);
   if (f.unit === 'A' && isFeet(U)) return areaText(doc, v);
   if (f.unit === 'deg') return `${F(v, 4)}°`;
   if (f.unit === 'A') return `${F(v)} ${u ? u + '²' : ''}${u === 'mm' ? ` (${F(v / 1e6, 4)} m²)` : u === 'cm' ? ` (${F(v / 1e4, 4)} m²)` : ''}`;

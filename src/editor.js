@@ -44,6 +44,7 @@ import * as RC from './commands/revcloud.js';
 import * as C2 from './commands/modify.js';
 import { explodeCommand } from './commands/explode.js';
 import * as C3 from './commands/inquiry.js';
+import { spaceUnits } from './spaceunits.js';
 import * as CD from './commands/dims.js';
 import { peditTool } from './commands/pedit.js';
 import { lookupDefault, parseCommandWord, hasPrefix, pgpState } from './cmdline/pgp.js'; // Ü1.3: acad.pgp, önekler
@@ -241,7 +242,7 @@ export class Editor {
   onToolPrompt(tool, spec) { SO.onPrompt(this, tool, spec); }
   /** Etkin doküman: modelde model, paftada kâğıt alanı */
   get doc() { return this.app.inLayout && this.r.layout?.paperDoc ? this.r.layout.paperDoc : this.app.doc; }
-  unitName() { return UNIT_NAMES[this.doc.units] ?? ''; }
+  unitName() { return UNIT_NAMES[spaceUnits(this.doc)] ?? ''; } // paftada kâğıt birimi (mm / inç)
   tol(px = 7) { return px / this.r.view.s; }
 
   // ---------------- Olaylar ----------------

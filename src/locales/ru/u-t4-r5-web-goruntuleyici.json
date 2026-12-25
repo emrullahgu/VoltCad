@@ -1,0 +1,10 @@
+{
+  "Modelde: {d}": "В модели: {d}",
+  "Modelde alan: {A}   çevre: {P}": "Площадь в модели: {A}   периметр: {P}",
+  "Alanı olmayan nesne: {n} (katılmadı)": "Объекты без площади: {n} (не учтены)",
+  "Orta tuş çift tık, ZE": "Двойной щелчок средней кнопкой, ZE",
+  "Yakınlaştırma seçenekleri: pencere, önceki, ölçek…": "Параметры зумирования: рамка, предыдущий, масштаб…",
+  "Çizimdeki yazılarda ara": "Поиск по текстам чертежа",
+  "Paftaya ya da modele geç": "Перейти на лист или в модель",
+  "Geçersiz sayfa: {v} (1–{pages})": "Недопустимая страница: {v} (1–{pages})"
+}

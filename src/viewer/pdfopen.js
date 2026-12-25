@@ -39,15 +39,25 @@ export function loadPdfResult(doc, r, name) {
   setPdfScale(doc, 1); // kâğıt ölçüsü; gerçek ölçek: pdfscale.js
 }
 
+/** Yazılan sayfaların hepsi dosyada var mı (boş: 1. sayfa). parsePageRange geçersizi atlar, hiç kalmazsa 1. sayfayı verirdi. */
+export function validPages(s, n) {
+  const v = String(s ?? '').trim().toLowerCase();
+  if (!v || ['*', 'all', 'tümü', 'tumu', 'hepsi'].includes(v)) return true;
+  const parts = v.replace(/\s*-\s*/g, '-').split(/[,;\s]+/).filter(Boolean);
+  return parts.length > 0 && parts.every((p) => /^(\d+(-\d*)?|-\d+)$/.test(p) && p.split('-').every((x) => x === '' || (+x >= 1 && +x <= n)));
+}
+const badPages = (v, n) => t('Geçersiz sayfa: {v} (1–{pages})', { v, pages: n });
+
 /** Çok sayfalı PDF'te sayfa sorusu → sayfa aralığı | null (vazgeçildi). */
 function askPages(H, name, info) {
   const { h } = H;
   return H.openDlg((f, resolve, close) => {
     const pages = h('input', { value: '1', autofocus: true, title: t('Örn. 1, 1-3, 2,5, * (tümü). Birden çok sayfa yan yana yerleştirilir.') });
-    const ok = () => { resolve(pages.value.trim() || '1'); close(); };
+    const err = h('p', { class: 'muted', role: 'alert' });
+    const ok = () => { if (!validPages(pages.value, info.pages)) { err.textContent = badPages(pages.value.trim(), info.pages); return; } resolve(pages.value.trim() || '1'); close(); };
     f.addEventListener('submit', (e) => { e.preventDefault(); ok(); });
     f.append(h('h2', {}, t('PDF aç — {name}', { name })),
-      h('label', {}, t('Sayfa(lar) (1–{pages})', { pages: info.pages }), pages),
+      h('label', {}, t('Sayfa(lar) (1–{pages})', { pages: info.pages }), pages), err,
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { resolve(null); close(); } }, t('İptal')),
         h('button', { class: 'btn primary', type: 'submit' }, t('Aç'))));
   });
@@ -90,6 +100,7 @@ export function createPdfOpener({ hostFn = getHost, engine = ENGINE, ask = askPa
         ctx.busy?.(false);
         pages = await ask(H, name, info);
         if (!pages) return false;
+        if (!validPages(pages, info.pages)) { H.toast?.(badPages(pages, info.pages), true); return false; }
         ctx.busy?.(true, t('PDF çözümleniyor…'));
       }
       const budget = rasterBudget();

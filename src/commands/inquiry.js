@@ -2,18 +2,23 @@
 import { t } from '../i18n.js';
 import { prompt, promptTool } from '../prompt.js';
 import { KW } from './kw.js';
-import { linePath, drawLabel, lenLabel, fmt } from '../editor.js';
+import { linePath, drawLabel, lenLabel } from '../editor.js';
 import { bulgePts } from '../geometry.js';
-import { distanceInfo, bulgePolyInfo, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
+import { distanceInfo, bulgePolyInfo, entityAreaInfo, AreaTotal } from '../measuregeom.js';
 import { SYSVARS } from '../sysvars.js';
 import { cmdCtx } from '../cmdvars.js';
 import { msg, ucsA } from './util.js';
 import { uL, uU, uD, unDeg, areaText, unitsOf, isFeet } from '../units.js';
+import { squareMeters, modelDistText, modelAreaText } from '../spaceunits.js';
 import { polyPath } from './polypath.js';
 import { previewPath } from './draw.js';
 
+const nl = (s) => (s ? '\n' + s : '');
 /** Köşeler (yaylar parçalanmış) → [[x,y]…] */
 const flat = (v, closed) => { const p = bulgePts(v, closed), o = []; for (let i = 0; i < p.length; i += 2) o.push([p[i], p[i + 1]]); return o; };
+
+/** Nesnenin çizilen noktaları (pencere içinde mi denetimi) */
+const itemPts = (it) => (it?.prims || []).flatMap((p) => (p.t === 'pl' ? [p.pts] : p.t === 'fill' ? p.rings : [])).flatMap((r) => { const o = []; for (let i = 0; i < r.length; i += 2) o.push([r[i], r[i + 1]]); return o; });
 
 // ==================== DIST ====================
 export function distTool(ed) {
@@ -24,7 +29,7 @@ export function distTool(ed) {
     onPoint: (p) => {
       const i = distanceInfo(a, p, ucsA(ed));
       ed.app.lastDistance = i.d;
-      const lbl = unDeg(t('Mesafe: {d} {u}\nΔX: {dx}  ΔY: {dy}\nAçı: {deg}°', { d: uL(ed, i.d), u: u(), dx: uL(ed, i.dx), dy: uL(ed, i.dy), deg: uD(ed, i.angle) }));
+      const lbl = unDeg(t('Mesafe: {d} {u}\nΔX: {dx}  ΔY: {dy}\nAçı: {deg}°', { d: uL(ed, i.d), u: u(), dx: uL(ed, i.dx), dy: uL(ed, i.dy), deg: uD(ed, i.angle) })) + nl(modelDistText(ed, [a, p], i.d));
       ed.measure = { pts: [a, p], label: lbl, at: p };
       ed.finishTool(lbl.replace(/\n/g, '  |  '));
     },
@@ -37,10 +42,10 @@ export function distTool(ed) {
   function total(closed) {
     const v = E.S.v;
     if (v.length < 2) { ed.finishTool(); return; }
-    const d = bulgePolyInfo(v, closed).perimeter, lbl = t('Mesafe = {d} {u}', { d: uL(ed, d), u: u() });
+    const d = bulgePolyInfo(v, closed).perimeter, lbl = t('Mesafe = {d} {u}', { d: uL(ed, d), u: u() }) + nl(modelDistText(ed, flat(v, closed), d));
     ed.app.lastDistance = d;
     ed.measure = { pts: flat(v, closed), closed, label: lbl, at: [v.at(-1).x, v.at(-1).y] };
-    ed.finishTool(lbl);
+    ed.finishTool(lbl.replace(/\n/g, '  |  '));
   }
   return promptTool(ed, {
     base: () => (E ? E.base() : a),
@@ -55,8 +60,8 @@ export function distTool(ed) {
 /** Alan metni: "12 mm² (0,000012 m²)" */
 function areaStr(ed, A) {
   if (isFeet(unitsOf(ed.doc))) return areaText(ed.doc, A);
-  const u = ed.unitName(), m2 = toSquareMeters(A, ed.doc.units);
-  return `${uL(ed, A)}${u ? ` ${u}²` : ''}${m2 != null && ed.doc.units !== 6 ? ` (${fmt(m2, 4)} m²)` : ''}`;
+  const u = ed.unitName(), m2 = squareMeters(ed.doc, A);
+  return `${uL(ed, A)}${u ? ` ${u}²` : ''}${m2 ? ` (${m2})` : ''}`;
 }
 export function areaTool(ed) {
   const sum = new AreaTotal(); // Ekle / Çıkar toplamı
@@ -64,10 +69,12 @@ export function areaTool(ed) {
   const title = () => (sign ? t('ALAN ({k}, toplam {v})', { k: sign > 0 ? t('EKLE') : t('ÇIKAR'), v: areaStr(ed, sum.total) }) : t('ALAN'));
   const remember = (A, P) => { ed.app.lastArea = A; ed.app.lastPerimeter = P; };
   /** Sonuç: tek ölçümde komut biter; Ekle/Çıkar'da toplam gösterilir ve sürer. true: bitti */
-  function report(A, P, open, geom) {
+  function report(A, P, open, geom, pts = geom?.pts) {
     remember(A, P);
     const u = uU(ed);
     const l = [t('Alan: {A}', { A: areaStr(ed, A) }), open ? t('Uzunluk: {P} {u}', { P: uL(ed, P), u }) : t('Çevre: {P} {u}', { P: uL(ed, P), u })];
+    const inVp = pts?.length && modelAreaText(ed, pts, A, P);
+    if (inVp) l.push(inVp);
     if (sign) { sum.add(A, P, sign); l.push(t('Toplam alan: {A}', { A: areaStr(ed, sum.total) })); }
     if (geom) ed.measure = { ...geom, label: l.join('\n') };
     if (sign) { msg(ed, l.join('  |  ')); return false; }
@@ -97,7 +104,7 @@ export function areaTool(ed) {
       const id = ed.hitTest(p[0], p[1], ed.tol(8));
       const r = id != null && entityAreaInfo(ed.doc.items.get(id).e, ed.doc.blocks);
       if (!r) { msg(ed, t('Seçilen nesnenin alanı yok'), true); return; }
-      if (!report(r.area, r.perimeter, !r.closed, null)) object();
+      if (!report(r.area, r.perimeter, !r.closed, null, itemPts(ed.doc.items.get(id)))) object();
     } });
   }
   return promptTool(ed, {
@@ -105,8 +112,8 @@ export function areaTool(ed) {
     start(tt) {
       tl = tt;
       // önceden seçili nesneler: toplam alan doğrudan hesaplanır
-      const L = [...(ed.sel || [])].map((id) => entityAreaInfo(ed.doc.items.get(id)?.e, ed.doc.blocks)).filter(Boolean);
-      if (L.length) { const A = L.reduce((s, x) => s + x.area, 0), P = L.reduce((s, x) => s + x.perimeter, 0); remember(A, P); tl.pre = t('{n} nesne — Alan: {A} | Çevre: {P} {u}', { n: L.length, A: areaStr(ed, A), P: uL(ed, P), u: uU(ed) }); }
+      const its = [], L = [...(ed.sel || [])].map((id) => { const it = ed.doc.items.get(id), r = entityAreaInfo(it?.e, ed.doc.blocks); if (r) its.push(it); return r; }).filter(Boolean);
+      if (L.length) { const A = L.reduce((s, x) => s + x.area, 0), P = L.reduce((s, x) => s + x.perimeter, 0); remember(A, P); tl.pre = t('{n} nesne — Alan: {A} | Çevre: {P} {u}', { n: L.length, A: areaStr(ed, A), P: uL(ed, P), u: uU(ed) }); const m = modelAreaText(ed, its.flatMap(itemPts), A, P); if (m) tl.pre += '  |  ' + m; if (ed.sel.size > L.length) tl.pre += '  |  ' + t('Alanı olmayan nesne: {n} (katılmadı)', { n: ed.sel.size - L.length }); }
       first();
     },
     autoRun() { if (tl.pre) ed.finishTool(tl.pre); },

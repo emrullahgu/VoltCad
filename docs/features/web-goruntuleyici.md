@@ -19,6 +19,12 @@ modudur ([review-mode](review-mode.md)).
 - **PDF ölçeği:** PDF açıkken inceleme çubuğundaki *Ölçek* düğmesi. Paftada yazan N girilir ya da son *Ölç* sonucunun gerçek
   uzunluğu yazılır; ölçümler bundan sonra gerçek boyutu (mm) verir. `50`, `1:50` ve `1/50` geçerlidir. `1.250` gibi ondalık mı
   binlik mi belli olmayan sayı reddedilir (`1250` ya da `1,25` yazın); yalnız metre biriminde 1,250 kabul edilir.
+- **Paftada ölçüm:** DIST, AREA ve MEASUREGEOM kâğıt birimini (mm; sayfa ayarı ya da sınırları inç olan paftada inç) verir. Ölçülen
+  noktaların hepsi aynı açık pencerenin içindeyse modeldeki gerçek değer de yazılır ("Modelde: …"). Plan olmayan (3B) pencerede
+  model değeri verilmez. Hesap: `src/spaceunits.js`.
+- Komut satırında AutoCAD alışkanlığı: `PLOT` / `PRINT` yazdırır, `PUBLISH` bütün paftaları yazdırır, `FIND` (Ctrl+F) Bul
+  panelini, `HELP` / `?` yardımı açar, `LAYOUT` ada göre paftaya, `MODEL` modele geçer, `REGEN` görünümü yeniler.
+- Çok sayfalı PDF'te dosyada olmayan ya da anlamsız sayfa numarası reddedilir.
 - Parolalı PDF'te parola sorulur. Parola saklanmaz.
 - Üst çubukta *Gizlilik* (KVKK aydınlatma), *Hakkında / Lisans* (sürüm, GPL-3, kaynak kodu) ve *VoltCAD Pro satın al*
   bağlantısı. *?* düğmesi yalnız görüntüleyicide çalışan işlemleri listeler; dar ekranda gizlilik ve lisans oradan açılır.
@@ -96,7 +102,7 @@ Ortam değişkenleri (derleme anında; gizli bilgi değildir):
    Pakette kalan yeni birimler (açma / görünüm / çıktı için gerekli): `plot.js` (pafta sayfa ayarı ve yazdırılmayan katman
    bilgisi), `plotstyles.js` (CTB renkleri), `dimstyle.js`, `blocks.js` (iç içe blok koruması), `shxfonts.js`, `tesslimit.js`
    (eksik çizim uyarısı), `cmdline.js`, `cmdwrap.js`, `draftaids.js`, `statusbar.js`, `ctxmenu.js`. Bunlardaki düzenleme
-   komutları çalışma anında reddedilir. `PUBLISH` yerine `REVIEWPUBLISH` kullanılır (yayın listesi projeye yazılır).
+   komutları çalışma anında reddedilir. `PUBLISH` burada `REVIEWPUBLISH` çalıştırır (yayın listesi projeye yazılırdı).
 2. **Çalışma anında kilitli.** Pakette kalan çekirdek düzenleyici (`src/editor.js`) ve görüntülemeye gereken
    eklentilerdeki düzenleme komutları kilitli inceleme moduyla engellenir: komut süzgeci (yasak ya da sınıflanmamış
    komut çalışmaz, "Ücretsiz görüntüleyicide bu komut yok" iletisi), belge düzeyinde commit / geri al / yinele

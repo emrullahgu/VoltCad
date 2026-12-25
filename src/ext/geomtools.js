@@ -15,6 +15,7 @@ import { gapTolOption, gapTolEnter } from './gaptol.js';
 import '../raster/register.js'; // Ü2.4: IMAGE + IMAGEDEF okuma / DXF yazımı (docs/features/resimler.md)
 import { makeWipeout } from '../wipeout.js';
 import { distanceInfo, pathLength, polygonInfo, radiusInfo, arcAngle, angleAtVertex, angleBetweenLines, lineSegmentAt, polySegmentAt, entityAreaInfo, toSquareMeters, AreaTotal } from '../measuregeom.js';
+import { squareMeters, modelDistText, modelAreaText } from '../spaceunits.js';
 import { MATCH_PROPS, defaultMatchSettings, matchProps, settingsSummary } from '../matchprop.js';
 import { colorValue, colorText, lwIndex, LW_OPTIONS, transValue } from '../props/common.js';
 import { prompt } from '../prompt.js';
@@ -62,8 +63,8 @@ const centroid = (pts) => [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.r
 export function areaText(ed, A) {
   if (isFeet(unitsOf(ed.doc))) return unitArea(ed.doc, A);
   const u = ed.unitName?.() || '';
-  const m2 = toSquareMeters(A, ed.doc.units);
-  return `${fmt(A)}${u ? ' ' + u + '²' : ''}${m2 != null && ed.doc.units !== 6 ? ` = ${fmt(m2, Math.abs(m2) < 1 ? 6 : 3)} m²` : ''}`;
+  const m2 = squareMeters(ed.doc, A, Math.abs(toSquareMeters(A, ed.doc.units)) < 1 ? 6 : 3);
+  return `${fmt(A)}${u ? ' ' + u + '²' : ''}${m2 ? ` = ${m2}` : ''}`;
 }
 const lenText = uLU;
 /** Etkin UCS: X ekseni açısı (rad) ve dünya → UCS nokta dönüşümü (UCS yoksa dünya) */
@@ -345,11 +346,11 @@ export function measureGeomTool(ed) {
       if (tool.pts.length < 2) { tool.refresh(); return; }
       if (tool.multi) {
         const L = pathLength(tool.pts), di = distanceInfo(tool.pts[tool.pts.length - 2], p, ucsRot(ed));
-        tool.show([tn('Toplam uzunluk: {value} ({v} parça)', tool.pts.length - 1, { value: lenText(ed, L), v: tool.pts.length - 1 }), unDeg(t('Son parça: {value}  ∠{angle}°', { value: lenText(ed, di.d), angle: uD(ed, di.angle) }))], { pts: [...tool.pts], at: p });
+        tool.show([tn('Toplam uzunluk: {value} ({v} parça)', tool.pts.length - 1, { value: lenText(ed, L), v: tool.pts.length - 1 }), unDeg(t('Son parça: {value}  ∠{angle}°', { value: lenText(ed, di.d), angle: uD(ed, di.angle) })), modelDistText(ed, tool.pts, L)].filter(Boolean), { pts: [...tool.pts], at: p });
         tool.refresh(); return;
       }
       const a = tool.pts[0], di = distanceInfo(a, p, ucsRot(ed));
-      tool.show([t('Mesafe: {value}', { value: lenText(ed, di.d) }), unDeg(t('XY düzlemindeki açı{ucs}: {angle}°', { ucs: ucsTag(ed), angle: uD(ed, di.angle) })), `ΔX: ${uL(ed, di.dx)}  ΔY: ${uL(ed, di.dy)}`], { pts: [a, p], at: p });
+      tool.show([t('Mesafe: {value}', { value: lenText(ed, di.d) }), unDeg(t('XY düzlemindeki açı{ucs}: {angle}°', { ucs: ucsTag(ed), angle: uD(ed, di.angle) })), `ΔX: ${uL(ed, di.dx)}  ΔY: ${uL(ed, di.dy)}`, modelDistText(ed, [a, p], di.d)].filter(Boolean), { pts: [a, p], at: p });
       tool.pts = []; tool.refresh();
     },
 
@@ -409,6 +410,8 @@ export function measureGeomTool(ed) {
     areaResult(A, P, label, ring, closed = true, islands = []) {
       // açık nesne (yay, açık polyline/spline): alan uçları birleştiren kirişle; boy kirişi içermez (AutoCAD "Length")
       const lines = [`${label}`, t('Alan: {value}', { value: areaText(ed, A) }), closed ? t('Çevre: {value}', { value: lenText(ed, P) }) : t('Uzunluk (kiriş hariç): {value}', { value: lenText(ed, P) })];
+      const inVp = modelAreaText(ed, ptsOf(ring), A, P);
+      if (inVp) lines.push(inVp);
       if (tool.areaMode) {
         total.add(A, P, tool.areaMode, label);
         tool.areaRings.push({ ring, islands, sign: tool.areaMode });

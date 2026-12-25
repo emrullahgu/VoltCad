@@ -13,6 +13,7 @@ import { renderImage, printCanvas } from '../exporters.js';
 import { unitToMeter } from '../calc.js';
 import { t } from '../i18n.js';
 import { safeFileName } from '../filename.js';
+import { layoutPageUnitMm } from '../plot/layoutpage.js';
 
 /**
  * Alana uyan en küçük ISO kâğıdı (A4…A0) ve yön. w, h: mm.
@@ -40,15 +41,15 @@ const PLOT_DEFAULTS = Object.freeze({ mono: true, lineMm: 0.18, useLw: true });
  * 420×297 pafta da A3'tür. plotPdf kâğıt katsayısını unitMm / scaleN diye hesapladığı için 1:1 → scaleN = unitMm.
  * İnç kâğıt (inç / fit çizimde 100'den küçük sınırlar, ör. 17×11; 100 mm'den küçük pafta yoktur) 25,4 ile çevrilir.
  * @param {{inLayout?: boolean, layout?: {limits?: number[], viewports?: any[]}|null, viewRect?: number[]|null,
- *          extents?: number[]|null, unitMm?: number, modelDoc?: any}} o
+ *          extents?: number[]|null, unitMm?: number, modelDoc?: any, paperMm?: number|null}} o
  */
-export function viewPdfJob({ inLayout = false, layout = null, viewRect = null, extents = null, unitMm = 1, modelDoc = null } = {}) {
+export function viewPdfJob({ inLayout = false, layout = null, viewRect = null, extents = null, unitMm = 1, modelDoc = null, paperMm: known = null } = {}) {
   const ok = (r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite) && r[2] > r[0] && r[3] > r[1];
   if (inLayout && layout && ok(layout.limits)) {
     const win = layout.limits;
     const rw = win[2] - win[0], rh = win[3] - win[1];
     const imperial = Math.abs(unitMm - 25.4) < 1e-6 || Math.abs(unitMm - 304.8) < 1e-6;
-    const paperMm = imperial && Math.max(rw, rh) < 100 ? 25.4 : 1; // pafta birimi → mm
+    const paperMm = known || (imperial && Math.max(rw, rh) < 100 ? 25.4 : 1); // pafta birimi → mm (known: PLOT ile aynı kural, sayfa ayarı dâhil)
     const w = rw * paperMm, h = rh * paperMm;
     const pf = paperFor(w, h);
     const [PW, PH] = PAPERS[pf.paper];
@@ -79,6 +80,7 @@ async function viewPdf() {
     viewRect: typeof r.viewRect === 'function' ? r.viewRect() : null,
     extents: typeof doc.extents === 'function' ? doc.extents() : null,
     unitMm: unitToMeter(src.units) * 1000, modelDoc: doc,
+    paperMm: inLayout ? layoutPageUnitMm(doc, r.layout.name) : null,
   });
   if (!job) { H.toast?.(t('PDF\'e aktarılacak çizim yok'), true); return; }
   try {

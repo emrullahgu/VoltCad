@@ -20,6 +20,7 @@ import { warmGroup } from '../ext/pwa.js';
 import { VIEWER_CONFIG } from './config.js';
 import { canOpenInViewer, createViewerOpen } from './open.js';
 import { printViewer } from './print.js';
+import { installViewerCommands } from './commands.js';
 import { installPdfOpen } from './pdfopen.js';
 import { isPdfDoc, openPdfScale } from './pdfscale.js';
 import { openPrivacy, openAbout, openHelp } from './dialogs.js';
@@ -126,7 +127,7 @@ function buildChrome() {
   // seçilen dosya yine onFileInput / filterFilePlatform ile denetlenir
   if (['android', 'ios'].includes(platform())) document.getElementById('fileInput')?.removeAttribute('accept');
   const input = document.getElementById('cmdInput');
-  if (input) input.placeholder = 'Z, ZE, P, DI, AA, LIST, REVIEWPRINT…';
+  if (input) input.placeholder = 'Z, ZE, P, DI, AA, LIST, FIND, PLOT…';
 }
 
 /** İnceleme çubuğuna "Ölçek" düğmesi (yalnız PDF açıkken): kâğıt mm'si yerine gerçek uzunluk ölçülür. */
@@ -262,6 +263,7 @@ registerInit((H) => {
   for (const [alias, id] of Object.entries(registry.commands)) if (disabled.has(id)) delete registry.commands[alias];
   lockReview(true);
   journal.enabled = false; // işlem günlüğü (IndexedDB) görüntüleyicide gereksiz: açılan dosya adları da yazılmaz
+  installViewerCommands(H);
   installPdfOpen();
   filterFilePlatform(registry.filePlatform);
   if (registry.filePlatform) registry.filePlatform.save = async () => null;

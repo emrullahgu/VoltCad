@@ -1,0 +1,10 @@
+{
+  "Modelde: {d}": "モデルでの長さ: {d}",
+  "Modelde alan: {A}   çevre: {P}": "モデルでの面積: {A}   周長: {P}",
+  "Alanı olmayan nesne: {n} (katılmadı)": "面積のないオブジェクト: {n}(計算に含まれません)",
+  "Orta tuş çift tık, ZE": "中ボタンのダブルクリック、ZE",
+  "Yakınlaştırma seçenekleri: pencere, önceki, ölçek…": "ズームのオプション: 窓、前画面、倍率…",
+  "Çizimdeki yazılarda ara": "図面内の文字を検索",
+  "Paftaya ya da modele geç": "レイアウトまたはモデルに切り替え",
+  "Geçersiz sayfa: {v} (1–{pages})": "無効なページ: {v} (1–{pages})"
+}

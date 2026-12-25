@@ -1,0 +1,10 @@
+{
+  "Modelde: {d}": "In model: {d}",
+  "Modelde alan: {A}   çevre: {P}": "Area in model: {A}   perimeter: {P}",
+  "Alanı olmayan nesne: {n} (katılmadı)": "Objects without an area: {n} (not included)",
+  "Orta tuş çift tık, ZE": "Middle-button double-click, ZE",
+  "Yakınlaştırma seçenekleri: pencere, önceki, ölçek…": "Zoom options: window, previous, scale…",
+  "Çizimdeki yazılarda ara": "Search the text in the drawing",
+  "Paftaya ya da modele geç": "Switch to a layout or to the model",
+  "Geçersiz sayfa: {v} (1–{pages})": "Invalid page: {v} (1–{pages})"
+}

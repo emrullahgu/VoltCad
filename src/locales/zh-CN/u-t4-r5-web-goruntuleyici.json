@@ -1,0 +1,10 @@
+{
+  "Modelde: {d}": "模型中:{d}",
+  "Modelde alan: {A}   çevre: {P}": "模型中的面积:{A}   周长:{P}",
+  "Alanı olmayan nesne: {n} (katılmadı)": "没有面积的对象:{n}(未计入)",
+  "Orta tuş çift tık, ZE": "双击鼠标中键,ZE",
+  "Yakınlaştırma seçenekleri: pencere, önceki, ölçek…": "缩放选项:窗口、上一个、比例…",
+  "Çizimdeki yazılarda ara": "搜索图形中的文字",
+  "Paftaya ya da modele geç": "切换到布局或模型",
+  "Geçersiz sayfa: {v} (1–{pages})": "无效页码:{v}(1–{pages})"
+}

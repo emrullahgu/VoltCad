@@ -1,4 +1,4 @@
-import { uL } from './units.js';
+import { uL, UNIT_NAMES } from './units.js';
 import { insXY } from './ocs.js';
 import { CadDocument, transformEntity } from './document.js';
 
@@ -1625,7 +1625,7 @@ function showInfo() {
     const row = (a, b) => tb.append(h('tr', {}, h('td', {}, a), h('td', {}, b)));
     row(t('Dosya'), app.fileName || '-');
     row(t('Sürüm'), app.version || '-');
-    row(t('Birim'), editor.unitName() || t('birimsiz'));
+    row(t('Birim'), UNIT_NAMES[doc.units] || t('birimsiz'));
     row(t('Nesne'), doc.items.size.toLocaleString(numLocale()));
     row(t('Katman'), String(doc.layers.size));
     row(t('Blok tanımı'), String([...doc.blocks.keys()].filter((n) => !n.startsWith('*')).length));

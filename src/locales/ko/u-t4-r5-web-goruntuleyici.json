@@ -1,0 +1,10 @@
+{
+  "Modelde: {d}": "모형에서: {d}",
+  "Modelde alan: {A}   çevre: {P}": "모형에서의 면적: {A}   둘레: {P}",
+  "Alanı olmayan nesne: {n} (katılmadı)": "면적이 없는 객체: {n} (포함되지 않음)",
+  "Orta tuş çift tık, ZE": "가운데 버튼 두 번 클릭, ZE",
+  "Yakınlaştırma seçenekleri: pencere, önceki, ölçek…": "줌 옵션: 윈도우, 이전, 축척…",
+  "Çizimdeki yazılarda ara": "도면의 문자 검색",
+  "Paftaya ya da modele geç": "배치 또는 모형으로 전환",
+  "Geçersiz sayfa: {v} (1–{pages})": "잘못된 페이지: {v} (1–{pages})"
+}

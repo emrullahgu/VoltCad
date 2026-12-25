@@ -6,6 +6,7 @@ import { propsModel, applyField } from '../props/model.js';
 import { editorCtx } from '../props/registry.js';
 import { fieldControl, numText, unitText, VARIES } from '../props/ui.js';
 import { unitsOf, areaText, UNIT_NAMES } from '../units.js';
+import { spaceUnits } from '../spaceunits.js';
 import { colorText, colorOk, currentVar, parseTrans, transOk, lwFromCel, celFromLw, LW_OPTIONS, BYLAYER, BYBLOCK, CURRENT_DEFAULTS } from '../props/common.js';
 import '../props/annotprops.js'; // R6: çoklu kılavuz, kılavuz, çoklu çizgi, maske alanları
 import { celFinalize, currentHeaderVars } from '../props/dxfcel.js';
@@ -58,7 +59,7 @@ function roText(H, def, f) {
   if (def.kind === 'enum' || def.kind === 'lw') return (def.opts?.(null, null) || []).find(([k]) => k === v)?.[1] ?? String(v);
   if (typeof v !== 'number') return String(v ?? '');
   if (def.unit === 'V') { const u = H.editor.unitName(); return numText(v) + (u ? ` ${u}³` : ''); }
-  return def.unit === 'A' ? areaText(H.editor.doc, v) : unitText(def, v, H.editor.doc);
+  return def.unit === 'A' ? areaText(H.editor.doc, v, spaceUnits(H.editor.doc)) : unitText(def, v, H.editor.doc);
 }
 const labelOf = (def) => (def.unit === 'deg' && unitsOf(getHost()?.editor?.doc).aunits === 0 ? `${def.label} (°)` : def.label);
 
@@ -130,7 +131,7 @@ function emptyPanel(H, redraw) {
   const v = r.view, c = ed.ucs ? ed.toU([v.cx, v.cy]) : [v.cx, v.cy];
   const view = [ro(t('Merkez X'), numText(c[0])), ro(t('Merkez Y'), numText(c[1])), ro(t('Yükseklik'), numText(r.H / v.s)), ro(t('Genişlik'), numText(r.W / v.s))];
   const units = UNITS.some(([k]) => k === doc.units) ? UNITS : [...UNITS, [doc.units, UNIT_NAMES[doc.units] || String(doc.units)]];
-  const unit = h('select', { 'data-key': 'c-unit', 'aria-label': t('Birim'), onchange: () => { model.units = doc.units = units[unit.selectedIndex][0]; model.dirty = true; H.toast(t('Ölçüm birimi: {unit}', { unit: ed.unitName() })); redraw(); } },
+  const unit = h('select', { 'data-key': 'c-unit', 'aria-label': t('Birim'), onchange: () => { model.units = doc.units = units[unit.selectedIndex][0]; model.dirty = true; H.toast(t('Ölçüm birimi: {unit}', { unit: UNIT_NAMES[doc.units] ?? '' })); redraw(); } },
     ...units.map(([k, l]) => h('option', { selected: doc.units === k }, l)));
   const drawing = [ro(t('Dosya'), app.fileName || '—'), ro(t('Nesne'), H.fmt(doc.items.size, 0)), row(h, t('Birim'), unit)];
   const size = sizeText(doc, H.fmt);

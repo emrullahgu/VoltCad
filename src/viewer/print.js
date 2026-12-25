@@ -15,7 +15,7 @@ export function printViewer(host, all = false, budget = rasterBudget(), waited =
   const { renderer, modelDoc: doc, app } = host;
   const layouts = all ? doc.layouts : [renderer.layout];
   if (!layouts.length || (!all && !renderer.layout && !doc.items.size)) {
-    host.toast(t('Yazdırılacak çizim yok'), true);
+    host.toast(all && doc.items.size ? t('Çizimde pafta yok') : t('Yazdırılacak çizim yok'), true);
     return false;
   }
   // Yazdırma sırasında bütün sayfaların çözülmüş görüntüleri bellekte tutulabilir.
