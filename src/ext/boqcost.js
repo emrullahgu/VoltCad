@@ -10,6 +10,7 @@ import { registerCommand, registerAction, registerMenuItem, registerTab, registe
 import { defaultState, normalizeState, costQuantities, computeCost, autoMatch, resolvePrice, costCsv, CATS, UNASSIGNED, STATUS_TEXT, COST_NOTES, DEFAULT_LINEAR_RULES } from '../boqcost.js';
 import { parsePriceList, priceListCsv, decodeBytes, TEMPLATE_CSV, EXAMPLE_CSV, currencyCode, unitLabel, newListId } from '../prices.js';
 import { t, getLang, numLocale, tOut, N_ } from '../i18n.js';
+import { girilen } from '../karar.js';
 import { tData, matchesShown } from '../i18n-data.js';
 import { itemText, unitText } from '../symtext.js';
 import { dateOut, todayIso } from '../i18nout.js';
@@ -331,7 +332,7 @@ function render(el) {
       h('label', {}, t('Para birimi')), h('input', { value: cur, title: t('Toplamların para birimi (ISO 4217: TRY, EUR, USD…)'), onchange: (e) => set(() => { st.currency = currencyCode(e.target.value, cur); }) }),
       h('label', {}, t('KDV')), h('div', { class: 'row', style: 'gap:4px;align-items:center' },
         h('input', { type: 'checkbox', checked: !!st.vatOn, onchange: (e) => set(() => { st.vatOn = e.target.checked; }) }),
-        h('input', { type: 'number', min: '0', max: '100', step: 'any', value: st.vatPct, style: 'width:70px', title: t('KDV oranı % (proje tarihindeki yürürlükteki oran)'), onchange: (e) => set(() => { st.vatPct = Math.min(100, Math.max(0, +e.target.value || 0)); }) }), '%'),
+        h('input', { type: 'number', min: '0', max: '100', step: 'any', value: st.vatPct, style: 'width:70px', title: t('KDV oranı % (proje tarihindeki yürürlükteki oran)'), onchange: (e) => { const v = girilen(e.target, st.vatPct, H.toast); if (v != null) set(() => { st.vatPct = Math.min(100, Math.max(0, v)); }); } }), '%'),
       ...[...new Set(curs)].flatMap((k) => [h('label', {}, `1 ${k} =`), h('div', { class: 'row', style: 'gap:4px;align-items:center' },
         h('input', { type: 'number', min: '0', step: 'any', value: st.rates[k] ?? '', placeholder: t('kur'), style: 'width:100px', onchange: (e) => set(() => { st.rates[k] = e.target.value === '' ? '' : Math.max(0, +e.target.value); }) }), cur)]),
       h('div', { style: 'grid-column:1/-1;font-weight:700;font-size:12px;margin-top:4px' }, t('Kategori varsayılan fire %')),
