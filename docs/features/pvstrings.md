@@ -11,7 +11,7 @@
 | `PVIMPORT` | `PANOND`, `FVKATALOGAL` | `.PAN` (modül) / `.OND` (evirici) dosyasını kataloğa aktarır (kullanıcı kütüphanesi ya da proje) |
 
 - `.PAN` / `.OND` dosyası **Aç** ya da sürükle-bırak ile açıldığında da içe aktarma penceresi gelir (`registerFileImporter`).
-- Araçlar menüsü: "FV string boyutlandırma…", "FV modül / evirici içe aktar (PAN, OND)…".
+- **Elektrik → Güneş enerjisi (GES)** menüsü: "FV string boyutlandırma…", "FV modül / evirici içe aktar (PAN, OND)…" (ikincisi **Dosya → İçe aktar** altında da vardır).
 
 ## Veri modeli (`data/pv/schema.json`, `src/pv/schema.js`)
 Katalog kaydı biçimi değişmez (`src/catalog.js`, `voltcad.catalog/1`); FV verisi kaydın yeni **`pv`** alt nesnesindedir. Birimler alan adındadır. `data/pv/schema.json`, `PV_SCHEMA`'nın dosya kopyasıdır (test eşitliği denetler); `$defs.module` ve `$defs.inverter` iki türün şemasıdır.

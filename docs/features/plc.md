@@ -2,7 +2,7 @@
 
 **Dosyalar:** `src/plc.js` (model, adres şablonları, adres dağıtımı, ayrıştırma, atama listesi, otomatik atama, bulgular, dışa aktarma, kart genel bakış çizimi, belgeye yazım), `src/plcsize.js` (ön proje G/Ç sayımı, kart boyutlandırma, çizimden sayım), `src/rules/plc.js` (kural paketi `plc`), `src/plcdxf.js` (DXF `VOLTCAD_PLC` XRECORD'u), `src/ext/plc.js` (komutlar, pencereler, kalıcılık kayıtları, rapor bölümü). Veri: `data/plc-addr/*.json` (dört genel adres şablonu), `data/io-typicals.json` (örnek G/Ç tipikleri). Ortak dosyada tek değişiklik: `src/parser.worker.js` XRECORD'u okuyan bir içe aktarma ve bir alan (`plc:`). Testler: `tests/plc.test.js`, `tests/plc-rules.test.js`, `tests/plcsize.test.js`, `tests/plc-ext.test.js`.
 
-Araştırma dayanağı: `docs/arastirma/2026-12-01-diger-araclar-entegrasyonu.md` §5 ve §8.1 satır 2e-13. Bağımlılık: 2c-3 (`src/refdes.js`, `src/devtag.js` — cihaz tanımı), 2c-10 (`src/devices.js` — işlevler). Klemens ve damar alanları 2c-11 (`wirenum`, klemens planı) gelince doldurulacaktır; şimdilik elle girilebilir ya da boş kalır.
+Araştırma dayanağı: `docs/arastirma/2026-12-01-diger-araclar-entegrasyonu.md` §5 ve §8.1 satır 2e-13. Bağımlılık: 2c-3 (`src/refdes.js`, `src/devtag.js` — cihaz tanımı), 2c-10 (`src/devices.js` — işlevler). Klemens ve damar alanları elle girilir ya da boş kalır; tel numarası ve klemens planından (2c-11) kendiliğinden doldurulmaz.
 
 > **Markalar.** Komut, menü ve şablon adlarında hiçbir PLC üreticisinin ya da yazılımının adı kullanılmaz. Şablonlar nötr adlıdır ("bayt-bit", "boyut önekli IEC", "sözcük-kanal", "raf.yuva.kanal") ve hiçbir üreticinin resmî adres tablosu değildir. VoltCAD hiçbir PLC programlama aracının arayüzünü çağırmaz, onların dosya biçimlerini taklit etmez.
 
@@ -27,7 +27,7 @@ Araştırma dayanağı: `docs/arastirma/2026-12-01-diger-araclar-entegrasyonu.md
 | `PLCDISA`, `PLCDIŞA`, `PLCEXPORT` | Biçim seçilir: etiket CSV, XLSX, PLCopen XML (tc6_0201), IEC 61131-10 XML (taslak), SCADA CSV |
 | `IOSAYIM`, `IOCOUNT`, `GCSAYIM` | Tipik × adet tablosu (adetler çizimden önerilir), yedek %, kart kanal sayıları; sonuç tablosu ve kurulu modelle karşılaştırma. "CSV kaydet" ya da "Kartları modele ekle" (yeni istasyon: PS + CPU + hesaplanan kartlar) |
 
-Araçlar ▾ menüsünde altı öğe vardır. Model değişiklikleri pencerelerde çalışma kopyası üzerinde yapılır; **Kaydet** tek geri alma adımı açar (journal `cmd`: komut adı). Elektrik hesap raporunun "Ek hesaplar" bölümüne istasyon başına kart tablosu ve kullanım özeti eklenir.
+**Elektrik → PLC** menüsünde de bulunurlar. Model değişiklikleri pencerelerde çalışma kopyası üzerinde yapılır; **Kaydet** tek geri alma adımı açar (journal `cmd`: komut adı). Elektrik hesap raporunun "Ek hesaplar" bölümüne istasyon başına kart tablosu ve kullanım özeti eklenir.
 
 ## Veri modeli
 Model belgesinde `doc.vcPlc` (yoksa model boştur):
@@ -132,7 +132,7 @@ gerçek yedek_k = (kurulu_k − ihtiyaç_k) / kurulu_k
 - 32 bitlik analog kanal (`DINT`, `REAL`) için şablonda `analog.chBits: 32` gereklidir; yerleşik şablonlar 16 bittir.
 - DIO kartının her kanalı tek yönlüdür; giriş ve çıkış alanının ikisi de kanal sayısı kadar yer kaplar.
 - 24 V DC bütçesi, L+/M beslemesi ve DO ortak (common) grupları bu birimde denetlenmez (E22 güç bütçesi işiyle birlikte yapılacaktır); `chCurrent` / `groupCurrent` girilirse yalnız akım sınırı denetlenir.
-- Klemens ve damar alanları 2c-11 gelene kadar elle girilir; kablo listesiyle eşitleme yoktur.
+- Klemens ve damar alanları elle girilir; kablo listesiyle eşitleme yoktur.
 - Kart / kanal şema sayfaları (PLCSAYFA), XLSX'ten UID ile geri okuma ve fark (PLCGERIOKU), alarm listesi (PLCALARM) ve SCADA mimik SVG'si (PLCMIMIK) Dalga 3C'de eklendi: `docs/features/plcpages.md` (atama listesi XLSX'inin son sütunu "Kimlik" bunun içindir). AutomationML, OPC UA NodeSet, GSDML/ESI okuma Dalga 4 işleridir; genel bakış çizimi düz nesnelerden oluşur, modelle canlı bağlı değildir (yeniden çizilmelidir).
 - IEC 61131-10 profili taslaktır; PLCopen tc6_0201 profili çoğu araçla daha uyumludur. İki çıktı da yalnız değişken listesidir (POU, görev, donanım yapılandırması yazılmaz).
 - Standart metni kopyalanmamıştır: yalnız madde numarası ve söz dizimi kuralları kendi ifademizle uygulanmıştır.

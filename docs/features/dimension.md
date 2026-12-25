@@ -6,7 +6,7 @@ Hesap DOM'suzdur: `src/net/dimension.js` (motor), `src/net/protection.js` (Tablo
 
 ## Komutlar ve kullanım
 
-- **BOYUTLANDIR** (KABLOBOYUTLANDIR, OTOBOYUT, AUTOSIZE, CABLESIZING; Araçlar menüsü → "Kablo ve koruma boyutlandırması…"): ayar ve sonuç penceresi.
+- **BOYUTLANDIR** (KABLOBOYUTLANDIR, OTOBOYUT, AUTOSIZE, CABLESIZING; **Hesap** ve **Elektrik → Tek hat ve pano** menüsü → "Kablo ve koruma boyutlandırması"): ayar ve sonuç penceresi.
   - **Kapsam:** tüm ağ / seçili pano / pano ve alt ağı.
   - **Sınır profili** (`normProfile`): `TR-ETTY` (pano alanlarındaki devre türü ve kaynaktan Σ%e sınırları — İç Tesisler Yönetmeliği değerleri, varsayılan) ya da `IEC` (IEC 60364-5-52 Ek G toplam sınırları). Fransız (NF C 15-100) tabloları kopyalanmadığından ayrı profil yoktur.
   - **PE:** faz kesitine eşit (çok damarlı kablo, varsayılan) / Tablo 54.2 + adyabatik / mevcut değeri koru. **Ek E:** 2009 tablosu ya da AMD1:2024.
@@ -14,7 +14,7 @@ Hesap DOM'suzdur: `src/net/dimension.js` (motor), `src/net/protection.js` (Tablo
   - Kutular: yalnız büyüt (varsayılan), cihazı da boyutlandır (In < Ib ise In = sonraki anma akımı), indirilmiş N (524.2.3), ayrı PE (k Tablo A.54.1), I²t verisi yoksa Ik²·t kabulü, pano düğmesi bu motoru kullansın, Mesajlar'a bulgu, elektrik raporuna ekle.
   - **Koruma** bölümü (pano başına): sistem tipi (boş: üst pano / ağ / kaynaktan), TT topraklayıcı direnci RA [Ω], IT yalıtım izleme (IMD), ana KAK S tipi, SPD tipi / Up [kV] / Uc [V] / bağlantı iletkeni toplam boyu [m]; proje geneli: yapıda yıldırımlık (LPS), kaynak girişinde SPD zorunlu, Uw kategorisi.
   - **Hesapla** sonucu uygulamadan gösterir: satır başına Ib, In, önce / sonra kesit (`n×S/S_PE`), Ö1…Ö4 durumu (hücrenin üstüne gelince bağıntının sayısal açılımı), belirleyici ölçüt, **kilit** kutusu (kesit kilidi `sizeLock`), TCC seçicilik özeti. **Uygula** değişiklikleri pano cetveline yazar (kesit, `n`, `Spe`, `SN`, kablo adı; "cihazı da boyutlandır" seçiliyse `In`). **CSV** kablo hesap cetvelini kaydeder.
-- **BOYUTLANDIRCSV** (KABLOCETVELI, SIZINGCSV; Dışa aktar menüsü): kablo hesap cetveli — Ib, Ib kaynağı, In, cihaz, kesit önce/sonra, PE, N, Iz, kθ, kg, %e, Σ%e, Ik maks, Ik1 min, I²t, k²S², kesme süresi ve izin verilen süre, dört ölçüt durumu, belirleyici ölçüt, notlar (`;` ayraçlı, UTF-8 BOM).
+- **BOYUTLANDIRCSV** (KABLOCETVELI, SIZINGCSV; **Hesap → Sonuç listeleri (CSV / XLSX)** menüsü): kablo hesap cetveli — Ib, Ib kaynağı, In, cihaz, kesit önce/sonra, PE, N, Iz, kθ, kg, %e, Σ%e, Ik maks, Ik1 min, I²t, k²S², kesme süresi ve izin verilen süre, dört ölçüt durumu, belirleyici ölçüt, notlar (`;` ayraçlı, UTF-8 BOM).
 - **VCBOYUTMOTOR** (sistem değişkeni, 0/1): 1 iken pano düzenleyicisindeki "Kesitleri boyutlandır" düğmesi (`panel.js sizeCircuits`) bu motoru kullanır (seçili pano kapsamı, kayıtlı ayarlar); 0 iken eski yol (Iz + %e) aynen çalışır. Motor hata verirse eski yola düşülür.
 - **Elektrik hesap raporu:** "Elektrik raporuna ekle" işaretliyse "Ek hesaplar" bölümünde kabuller ve bağıntılar, cetvel (Ib, In, Iz, kθ·kg, kesit, %e, Ik1 min, Ö1…Ö4, belirleyici), değişen ya da yetersiz satırların bağıntı açılımları ve seçicilik özeti; yetersiz satırlar "Sonuç" listesine yazılır.
 - **Kural paketleri:** `protection` (PROT.*) her zaman; `dimension` (DIM.C1…C4, mevcut kesitlerle denetim) "Mesajlar'a bulgu" açıkken. Bulgular pano / devre başvurusu taşır, Mesajlar paletinde tıklanınca ilgili devreye gidilir.

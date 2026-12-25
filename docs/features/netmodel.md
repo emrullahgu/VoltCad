@@ -25,7 +25,7 @@ Testler:
 | `AGMODELI`, `AĞMODELİ`, `AGMODEL`, `NETMODEL` | Diyalog **Kaynaklar ve sistem** görünümüyle açılır. |
 | `TOPRAKLAMADENETIM`, `SISTEMTIPIDENETIM`, `EARTHINGCHECK` | Diyalog **Denetim** görünümüyle açılır. |
 
-"Araçlar ▾" menüsünde iki öğe bulunur: *İşletme modları* ve *Ağ modeli*.
+**Elektrik → Tek hat ve pano** menüsünde iki öğe bulunur: *İşletme modları* ve *Ağ modeli*.
 
 ### Diyalog
 Üç görünümü vardır; üstteki düğmelerle geçilir. Düzenlemeler önce bir taslağa yazılır. **Kaydet**, taslağı `doc.net` içine **tek geri alma adımı** olarak yazar (`U` / `REDO` ile geri alınır). **CSV**, matrisi, mod özetini ve bulguları Excel'e (`;` ayraçlı, UTF-8 BOM) aktarır.
@@ -179,7 +179,7 @@ const T = A.topo.get(M.net.activeMode) ?? topology(M);
 feedPath(T, 'C:TP-1/2');                           // [{node, branch}] kaynaktan yüke
 envelope(runModes(M), (T) => T.kWOn, 'max');       // {value, mode}
 ```
-Bulgu şeması araştırma belgesi §4.3 ile uyumludur: `{code, severity: 'error'|'warn'|'info'|'unchecked', ids, mode?, text, source: 'net'}`. Kural motoru (2c-1) geldiğinde `ids` alanı `uid` alanına eşlenir.
+Bulgu şeması araştırma belgesi §4.3 ile uyumludur: `{code, severity: 'error'|'warn'|'info'|'unchecked', ids, mode?, text, source: 'net'}`. Bu bulgular **Denetim** görünümünde ve CSV'de verilir; kural motoruna (Mesajlar paleti) aktarılmaz.
 
 ## Varsayımlar ve sınırlar
 - Model yalnız **topolojiktir**: yük akışı (2c-5), kısa devre (2c-6) ve koruma / Ig denetimi (2c-8) bu birimde yapılmaz. Topraklama arıza koruması (G) ayarının CEP konumuna göre denetimi 2c-8'e bırakıldı.

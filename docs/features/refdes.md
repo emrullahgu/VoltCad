@@ -20,7 +20,7 @@ Araştırma dayanağı: `docs/arastirma/2026-11-30-simaris-eplan-entegrasyonu.md
 | `DEVICETAG`, `DTATA`, `CIHAZKODU` | Seçili sembollere DT, işlev ve konum yazar; sınıf harfini elle belirler; numaralamada kilitler. Tam tanımı, ızgara adresini ve çakışmayı anında gösterir. Çoklu seçimde DT değişmez, farklı değerli alanlar boş bırakılırsa korunur |
 | `DEVICETAGCHECK`, `DTDENETIM` | Çakışan tam tanımlar, geçersiz etiketler, sınıf uyuşmazlıkları, etiketsiz cihazlar ve aynı sayfa tanımı. "Seç" düğmeleri geçerli alandaki sembolleri seçer; çakışanlar / etiketsizler doğrudan DTNUM'a aktarılır |
 
-Tüm değişiklikler (yapı verisi, sayfa kaydı, öznitelikler, ızgara çizimi) **tek geri alma adımıdır**. Birden çok alanı (model + paftalar) etkileyen numaralama ve yapı kodu yeniden adlandırmada her alanın değişikliği o alanın kendi geri alma yığınına ve işlem günlüğüne yazılır (`src/multicommit.js`); komutun verildiği alanda Ctrl+Z öteki alanlardaki bağlı adımları da geri alır — ancak yalnız o alanda adım hâlâ en üstteyse. Sonradan o alanda yapılmış bir düzenleme varsa (ör. TAŞI) ona dokunulmaz; o alanın etiketleri kendi sekmesinde ayrıca geri alınabilir. Araçlar ▾ menüsünde beş komutun karşılığı vardır.
+Tüm değişiklikler (yapı verisi, sayfa kaydı, öznitelikler, ızgara çizimi) **tek geri alma adımıdır**. Birden çok alanı (model + paftalar) etkileyen numaralama ve yapı kodu yeniden adlandırmada her alanın değişikliği o alanın kendi geri alma yığınına ve işlem günlüğüne yazılır (`src/multicommit.js`); komutun verildiği alanda Ctrl+Z öteki alanlardaki bağlı adımları da geri alır — ancak yalnız o alanda adım hâlâ en üstteyse. Sonradan o alanda yapılmış bir düzenleme varsa (ör. TAŞI) ona dokunulmaz; o alanın etiketleri kendi sekmesinde ayrıca geri alınabilir. **Elektrik → Şema ve cihaz** menüsünde beş komutun karşılığı vardır.
 
 ## Veri modeli
 ```text
@@ -72,7 +72,7 @@ doc.vcRefdes = {
 ## Kalıcılık
 - **.vcad:** `docExt.refdes` (`registerNativeHook`); yüklemede `normalizeData` bozuk kayıtları ayıklar. Cihaz öznitelikleri ve `_dtLock` / `_dtClass` nesneyle birlikte saklanır. Verisi olmayan dosya açılınca önceki projenin yapısı taşınmaz.
 - **DXF 2004:** kök nesne sözlüğünde `VOLTCAD_REFDES` → XRECORD: `90` biçim sürümü (1), ardışık `300` grupları JSON parçaları (parça başına en çok 240 karakter). JSON **yalnız ASCII**'dir (ASCII dışı karakterler `\uXXXX`), böylece DXF kod sayfasından bağımsızdır. Öznitelikler ATTRIB olarak, kilit ve sınıf VOLTCAD XDATA alanları (`dtLock`, `dtClass`) olarak yazılır. DWG/DXF açılışında `parser.worker.js` XRECORD'u okur, yükleme kancası veriyi belgeye koyar.
-- Sayfa kayıtları pafta adıyla eşlenir; pafta silinir ya da başka adla gelirse kayıt "paftası olmayan sayfa kaydı" olarak listelenir ve YAPI'dan temizlenebilir.
+- Sayfa kayıtları pafta adıyla eşlenir. `LAYOUT` ile adı değiştirilen paftanın kaydı yeni ada taşınır, silinen paftanın kaydı da onunla gider. Pafta dosyadan başka adla gelirse kayıt "paftası olmayan sayfa kaydı" olarak listelenir ve YAPI'dan temizlenebilir.
 
 ## Varsayımlar
 - Pano = konum (`+`), devre işlevi = işlev (`=`) eşlemesi önerilir (araştırma §4.1); ETTY pano / devre adları değiştirilmez, otomatik eşleme sonraki birimlere (2c-10 cihaz modeli) bırakılmıştır.
@@ -82,6 +82,6 @@ doc.vcRefdes = {
 ## Sınırlamalar
 - Bu birim sözdizimini ve tekliği denetler; kodların anlamını (hangi cihaza hangi alt sınıf) kullanıcı belirler. İki harfli alt sınıf tablosu eksiktir.
 - Dönmüş görünüm pencereleri ve pafta içinde döndürülmüş ızgara desteklenmez. Sayfa içi çapraz başvuru metni (bobin ↔ kontak) 2c-10 `crossref` biriminin işidir; burada yalnız adres hesaplanır.
-- Pafta yeniden adlandırma komutu olmadığından sayfa kaydı adla izlenir (UID ile değil).
+- Sayfa kaydı pafta adıyla izlenir (UID ile değil): pafta başka bir programda yeniden adlandırılırsa kayıt eşleşmez.
 - Bağlantı noktası (`:`) ayrıştırılır ve biçimlendirilir ama cihaz özniteliklerinde saklanmaz.
 - DXF'teki yapı verisi yalnız VoltCAD tarafından okunur; başka CAD programları öznitelikleri (DT, ISLEV, KONUM) görür, yapı ağacını görmez.

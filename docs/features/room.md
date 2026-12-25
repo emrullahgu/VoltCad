@@ -84,7 +84,7 @@ Room { id, name, ring (CCW, m), zF, H, wp, susp, MF, rho {ceil, wall, floor}, wa
   değeri verir; `kBox` sınır kutusundan hesaplanan bilgi değeridir. Armatür çalışma düzleminin üzerinde değilse ya da
   Φ, UF, MF, Ē sıfırsa ya da tek odada 20 000'den çok armatür gerekiyorsa `lumenCalc` `errors` döndürür ve diyalog sonuç yerine uyarı gösterir.
 - **Etkin duvar yansıtması**: `ρ̄_duvar = Σ ρ_i·A_i / Σ A_i` (net duvar parçaları kendi ρ'larıyla, açıklıklar kendi ρ'larıyla).
-- **UF yaklaşığı** (`utilisationFactor`, radyozite L9 gelene kadar):
+- **UF yaklaşığı** (`utilisationFactor`; hızlı sonuç verir, ayrıntılı çözüm için [RADYOZITE](radiosity.md)):
   1. Doğrudan akı paylaşımı: fotometrinin 5°×5° akı kutuları; aşağı akının çalışma düzlemi kotunda oda izine düşen kısmı
      → çalışma düzlemi, yukarı akı → tavan, kalan → duvarlar (`glare.js fluxSplit`).
   2. Aynı alan ve çevreli eşdeğer dikdörtgen kutu (`P² < 16A` ise aynı alanlı kare), yükseklik `H − wp`; üç yüzeyli

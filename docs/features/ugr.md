@@ -16,7 +16,7 @@ Armatür tipleri FOTOMETRİ kitaplığından (`extData('photometry')`, bkz. `ill
 
 ## Komutlar
 
-- `UGRNOKTA` / `UGRPOINT` / `UGRN` (Araçlar ▾ "UGR noktası"): armatürleri seçin. İsterseniz odayı veren kapalı polyline'ı da seçime ekleyin. Komut çalışınca gözlemci noktalarını tıklayın; Enter ile diyalog açılır. Diyalogda şunlar girilir:
+- `UGRNOKTA` / `UGRPOINT` / `UGRN` (**Elektrik → Aydınlatma** menüsünde "UGR noktası"): armatürleri seçin. İsterseniz odayı veren kapalı polyline'ı da seçime ekleyin. Komut çalışınca gözlemci noktalarını tıklayın; Enter ile diyalog açılır. Diyalogda şunlar girilir:
   - Göz yüksekliği [m]: oturan gözlemci için 1,2, ayakta duran için 1,7 yaygın kabuldür (proje kabulü).
   - Bakış açısı başlangıç / bitiş / adım [°]. Varsayılan 0–360° / 15°, yani 24 yön. Açı dünya +X ekseninden saat yönünün tersine ölçülür. 360°'lik tam turda bitiş değeri tekrar hesaplanmaz. Bitiş başlangıçtan küçük ya da eşitse aralık 0° üzerinden sarılır (örn. 270 → 90, kuzey üzerinden 270°…450° olarak taranır). Tarama en çok 720 yöndür; daha fazlası gerekiyorsa (örn. 0,1° adım) hesap yapılmaz, hata verilir — kısmi tarama en büyük değeri kaçırabileceğinden kesilmiş sonuç döndürülmez.
   - Lb kaynağı: "Otomatik" (önce `registerUgrBackground` kaynakları, yoksa kutu oda yaklaşımı), "E_ind [lx]" ya da "Lb [cd/m²]" (kullanıcı değeri).
@@ -133,7 +133,7 @@ Ekranlı iş yerleri için armatür ortalama parıltı sınırı γ ≥ 65°'te 
 
 ## Kabuller ve sınırlamalar
 
-- **Lb yaklaşıktır.** Lb kutu oda ve üç yüzey yaklaşımıyla bulunur; engel, mobilya, pencere ve gün ışığı yoktur. UGRNOKTA'da çokgen oda yalnız doğrudan akı paylaşımında çokgen olarak kullanılır. Biçim çarpanları çevreleyen dikdörtgenden hesaplanır. Radyozite (L9) `registerUgrBackground` ile bağlanınca bu sınır kalkar.
+- **Lb yaklaşıktır.** Lb kutu oda ve üç yüzey yaklaşımıyla bulunur; engel, mobilya, pencere ve gün ışığı yoktur. UGRNOKTA'da çokgen oda yalnız doğrudan akı paylaşımında çokgen olarak kullanılır. Biçim çarpanları çevreleyen dikdörtgenden hesaplanır. Odanın geçerli bir `RADYOZITE` çözümü varsa ve Lb kaynağı "Otomatik" ise dolaylı aydınlık düzeyi o çözümden alınır, bu yaklaşım kullanılmaz.
 - **Yalnız doğrudan görünürlük.** Armatürün göze görünürlüğü engellerle denetlenmez.
 - **Görüş çizgisi yataydır.** Eğik bakış ve göz düzleminin altındaki kaynaklar (Iwata indeksi) desteklenmez.
 - **Parıltı ortalamadır.** Ortalama parıltı I/A_p ile bulunur; ışık yayan yüzeyde düzgün dağılım varsayılır. Yüksek parıltılı noktasal LED'lerde gerçek parıltı daha yüksektir.

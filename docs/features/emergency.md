@@ -54,11 +54,13 @@ Tip başına kayıt `{emFlux, blf, durationMin, mode, supply, responseS}` alanla
 Φ_anma  = Φ_dağılım · lamba seti ölçeği · kullanıcı akı ölçeği     (Φ_dağılım = ∫∫ I sin γ dγ dC)
 k_acil  = Φ_acil / Φ_anma      (Φ_acil verilmişse)
         = BLF                  (yalnız BLF verilmişse)
-        = tipin kendi verisi   (LuminaireType.emergency — ileride GLDF içe aktarımı doldurur)
+        = tipin kendi verisi   (LuminaireType.emergency; şimdilik yalnız örnek tipte dolu)
         = 1                    (veri yok → EM.AKI "denetlenmedi" bulgusu)
 ```
 
 Acil hesapta tipin akı çarpanı k_acil ile çarpılır. Özgün tip nesnesi değişmez.
+
+GLDF'den gelen acil akı ve BLF tip kaydında saklanır, ama bu denetime henüz aktarılmaz. Bu değerleri `ACILTIP` ile girin.
 
 ## Hesap ve formüller
 
@@ -129,5 +131,5 @@ Değerler EN 1838:2013'ün yaygın olarak yayımlanmış sınırlarıdır. EN 18
 - Kamaşma sınırı yalnız düz yollar için tanımlıdır.
 - Tepki süreleri (5 s / 60 s, yüksek riskte 0,5 s) armatür verisi olarak saklanır, hesapla denetlenmez.
 - İşaretlerde renk luminansı (≥ 2 cd/m²), Lmax/Lmin ≤ 10 ve kontrast 5:1–15:1 tabloda bulunur. Fotometrik işaret verisi olmadığı için hesaplanmaz.
-- Otomatik yerleşim (ACILYERLESTIR), akü boyutlandırma (EN 50171) ve EN 50172 test çizelgesi bu birimin kapsamında değildir.
+- Otomatik yerleşim (`ACILYERLES`), merkezi akü boyutlandırma (EN 50171) ve EN 50172 test çizelgesi (`ACILBELGE`) ayrı komutlardadır: [lightauto](lightauto.md).
 - Örnek tip kurgusaldır. Üretici verisi (LDT/IES/GLDF) kullanıcı tarafından içe aktarılır; VoltCAD dağıtmaz.
