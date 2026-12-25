@@ -11,6 +11,7 @@ import { normalizeOcs } from './document.js';
 import { LW_TABLE } from './geometry.js';
 import { nearestAci, rgbIntToHex } from './colors.js';
 import { installVlaApp } from './vlaapp.js';
+import { turn } from './lispfmt.js';
 import { t } from './i18n.js';
 
 const TAU = Math.PI * 2;
@@ -599,7 +600,7 @@ export const PROPS = {
   // MTEXT'te yön, varsa x ekseni yön vektöründen (DXF 11) okunur (geometry.js çizimiyle aynı); yazarken ikisi birlikte güncellenir
   Rotation: {
     types: ['TEXT', 'MTEXT', 'INSERT'],
-    get: (e) => (e.type === 'MTEXT' && hasDir(e) ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0),
+    get: (e) => turn(e.type === 'MTEXT' && hasDir(e) ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0),
     set: (e, v) => { const r = numArg(v); e.rotation = r; if (e.type === 'MTEXT' && hasDir(e)) e.direction = { x: Math.cos(r), y: Math.sin(r), z: e.direction.z ?? 0 }; },
   },
   Closed: {

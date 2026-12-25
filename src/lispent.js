@@ -16,6 +16,7 @@ import { commitBlocks } from './block/core.js';
 import { nextHandle } from './dxfident.js';
 import { LISP_VARS } from './lispvars.js';
 import { dimMeasure } from './lispdim.js';
+import { turn } from './lispfmt.js';
 import { hatchFields, hatchSettingsOf } from './hatchpat.js';
 import { LIBRARY_PATTERNS } from './hatchlib.js';
 
@@ -37,7 +38,7 @@ const lwOut = (v) => (v == null || v === 29 || v === -1 ? -1 : v === 30 || v ===
 const lwIn = (w) => { const m = { '-1': 29, '-2': 30, '-3': 31 }[w]; if (m != null) return m; const k = LW_TABLE.indexOf(w); return k >= 0 ? k : 29; };
 
 function textCodes(tx, valignCode) {
-  const o = [p3(10, tx.startPoint), c(40, tx.textHeight || 2.5), c(1, String(tx.text ?? '')), c(50, tx.rotation || 0), c(41, tx.xScale || 1), c(51, tx.obliqueAngle || 0), c(7, tx.styleName || 'Standard'), i(71, tx.generationFlag || 0), i(72, tx.halign), p3(11, tx.halign || tx.valign ? tx.endPoint || tx.startPoint : { x: 0, y: 0 }), p3(210, tx.extrusionDirection || Z)];
+  const o = [p3(10, tx.startPoint), c(40, tx.textHeight || 2.5), c(1, String(tx.text ?? '')), c(50, turn(tx.rotation || 0)), c(41, tx.xScale || 1), c(51, tx.obliqueAngle || 0), c(7, tx.styleName || 'Standard'), i(71, tx.generationFlag || 0), i(72, tx.halign), p3(11, tx.halign || tx.valign ? tx.endPoint || tx.startPoint : { x: 0, y: 0 }), p3(210, tx.extrusionDirection || Z)];
   return valignCode ? [...o, i(valignCode, tx.valign)] : o;
 }
 /** Uygulama adı kalıbı: tam ad, "ÖNEK*" ya da "*" (genel wcmatch kalıbı değil: korumalı yorumlayıcıda maliyeti sınırsız olurdu) */
@@ -98,7 +99,7 @@ export function entToList(id, e, o = {}) {
   switch (e.type) {
     case 'LINE': out.push(p3(10, e.startPoint), p3(11, e.endPoint)); ext(); break;
     case 'CIRCLE': out.push(p3(10, e.center), c(40, e.radius)); ext(); break;
-    case 'ARC': out.push(p3(10, e.center), c(40, e.radius)); ext(); out.push(c(100, 'AcDbArc'), c(50, e.startAngle), c(51, e.endAngle)); break;
+    case 'ARC': out.push(p3(10, e.center), c(40, e.radius)); ext(); out.push(c(100, 'AcDbArc'), c(50, turn(e.startAngle)), c(51, turn(e.endAngle))); break;
     case 'POINT': out.push(p3(10, e.position)); ext(); out.push(c(50, 0)); break;
     case 'TEXT': out.push(...textCodes(e, 0), c(100, 'AcDbText'), i(73, e.valign)); break;
     case 'ATTRIB': case 'ATTDEF': {
@@ -112,12 +113,12 @@ export function entToList(id, e, o = {}) {
       out.push(p3(10, e.insertionPoint), c(40, e.textHeight || 2.5), c(41, e.rectWidth || 0), i(71, e.attachmentPoint || 1), i(72, e.drawingDirection || 5));
       for (; k + 250 < s.length; k += 250) out.push(c(3, s.slice(k, k + 250)));
       out.push(c(1, s.slice(k)), c(7, e.styleName || 'Standard')); ext();
-      out.push(p3(11, e.direction || { x: Math.cos(e.rotation || 0), y: Math.sin(e.rotation || 0) }), c(50, e.direction && (e.direction.x || e.direction.y) ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0), i(73, 1), c(44, e.lineSpacing || 1));
+      out.push(p3(11, e.direction || { x: Math.cos(e.rotation || 0), y: Math.sin(e.rotation || 0) }), c(50, turn(e.direction && (e.direction.x || e.direction.y) ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0)), i(73, 1), c(44, e.lineSpacing || 1));
       break;
     }
     case 'INSERT':
       if (e.attribs?.length) out.push(i(66, 1));
-      out.push(c(2, e.name), p3(10, e.insertionPoint), c(41, e.xScale ?? 1), c(42, e.yScale ?? 1), c(43, e.zScale ?? 1), c(50, e.rotation || 0), i(70, e.columnCount || 0), i(71, e.rowCount || 0), c(44, e.columnSpacing || 0), c(45, e.rowSpacing || 0)); ext(); break;
+      out.push(c(2, e.name), p3(10, e.insertionPoint), c(41, e.xScale ?? 1), c(42, e.yScale ?? 1), c(43, e.zScale ?? 1), c(50, turn(e.rotation || 0)), i(70, e.columnCount || 0), i(71, e.rowCount || 0), c(44, e.columnSpacing || 0), c(45, e.rowSpacing || 0)); ext(); break;
     case 'LWPOLYLINE': case 'POLYLINE2D': {
       const v = (e.vertices || []).filter((q) => !(q.flag & 16)), w = e.constantWidth || 0, varies = v.some((q) => q.startWidth || q.endWidth);
       out.push(i(90, v.length), i(70, e.flag & 129));
@@ -211,9 +212,9 @@ export function listToEnt(list, base = null, { layer = '0' } = {}) {
       need(10); need(1);
       put(e, 'insertionPoint', P(10)); put(e, 'textHeight', N(40)); put(e, 'rectWidth', N(41)); put(e, 'attachmentPoint', N(71)); put(e, 'styleName', S(7)); put(e, 'lineSpacing', N(44));
       if (S(1) !== undefined) e.text = items.filter((x) => Number(car(x)) === 3).map((x) => str(val(x))).join('') + S(1);
-      const d0 = base && (base.direction && (base.direction.x || base.direction.y) ? Math.atan2(base.direction.y, base.direction.x) : base.rotation || 0);
+      const d0 = base && turn(base.direction && (base.direction.x || base.direction.y) ? Math.atan2(base.direction.y, base.direction.x) : base.rotation || 0);
       const dir = P(11), rot = N(50); // hangisi değiştiyse o geçerli
-      if (rot !== undefined && (!base || Math.abs(rot - d0) > 1e-12 || !dir)) { e.rotation = rot; delete e.direction; } else if (dir) { e.rotation = Math.atan2(dir.y, dir.x); if (base?.direction) e.direction = dir; }
+      if (rot !== undefined && (!base || Math.abs(turn(rot) - d0) > 1e-12 || !dir)) { e.rotation = rot; delete e.direction; } else if (dir) { e.rotation = Math.atan2(dir.y, dir.x); if (base?.direction) e.direction = dir; }
       if (!base) { e.textHeight ??= 2.5; e.rectWidth ??= 0; e.attachmentPoint ??= 1; e.rotation ??= 0; e.styleName ??= 'Standard'; }
       break;
     }

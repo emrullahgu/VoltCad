@@ -342,7 +342,7 @@ export class Lisp {
       return n.slice(1).reduce((s, v) => { if (op === '/' && v === 0) err(t('sıfıra bölme')); return op === '+' ? s + v : op === '-' ? s - v : op === '*' ? s * v : s / v; }, n[0]);
     };
     const err = (m) => { throw new LispError(m); };
-    d('+', (a) => wide(arith('+', a, 0n))); d('-', (a) => wide(arith('-', a, 0n))); d('*', (a) => wide(arith('*', a, 1n))); d('/', (a) => wide(arith('/', a, 0n)));
+    d('+', (a) => wide(arith('+', a, 0n))); d('-', (a) => wide(arith('-', a, 0n))); d('*', (a) => wide(arith('*', a, 0n))); d('/', (a) => wide(arith('/', a, 0n)));
     d('1+', ([a]) => (typeof a === 'bigint' ? wide(a + 1n) : num(a) + 1)); d('1-', ([a]) => (typeof a === 'bigint' ? wide(a - 1n) : num(a) - 1));
     d('REM', (a) => (!a.length ? 0n : a.slice(1).some((v) => num(v) === 0) ? err(t('sıfıra bölme')) : a.every((v) => typeof v === 'bigint') ? a.slice(1).reduce((s, v) => s % v, a[0]) : a.slice(1).reduce((s, v) => s % num(v), num(a[0]))));
     d('ABS', ([a]) => (typeof a === 'bigint' ? (a < 0n ? -a : a) : Math.abs(num(a))));

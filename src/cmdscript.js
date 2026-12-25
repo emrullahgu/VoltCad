@@ -83,6 +83,28 @@ async function pline(eng) {
   const v = [{ ...v2(r0.p), w }], P = (q) => [q.x, q.y];
   const seg = (p, bulge = 0) => { const a = v.at(-1); a.bulge = bulge; a.w = w; const chord = ang(P(a), p); dir = chord + 2 * Math.atan(bulge); v.push({ ...v2(p), w: [w[1], w[1]] }); if (w[0] !== w[1]) w = [w[1], w[1]]; };
   const tangent = (p) => { const a = P(v.at(-1)); if (dist(a, p) < 1e-12) return 0; const h = (ang(a, p) - (dir ?? 0)), b = Math.tan(Math.atan2(Math.sin(h), Math.cos(h)) / 2); if (Math.abs(b) > 1e9) throw new LispError(t('yay açısı sıfır ya da tam tur olamaz')); return b; };
+  const TAU = 2 * Math.PI, sweep = (x) => { if (!Number.isFinite(x) || Math.abs(x) < 1e-9 || Math.abs(x) >= TAU - 1e-9) throw new LispError(t('yay açısı sıfır ya da tam tur olamaz')); return Math.tan(x / 4); };
+  const askAng = async (base, msg = t('Açı: ')) => { const q = await eng.ask(msg, { base, num: true }); if (q.end) throw new LispError(t('sayı bekleniyordu: "{tok}"', { tok: '' })); return q.p ? ang(base, q.p) : q.n * D2R; };
+  /** Merkez c çevresinde x açısı (+ saat yönü tersine) kadar yay */
+  const around = (last, c, x) => { const b = sweep(x), a = ang(c, last) + x, rad = dist(c, last); if (!(rad > 1e-12)) throw new LispError(t('yarıçap sıfırdan büyük olmalı')); seg([c[0] + rad * Math.cos(a), c[1] + rad * Math.sin(a)], b); };
+  /** Yarıçap ve içerdiği açı: yön kirişin açısıdır */
+  const byRadius = async (last, rad, x) => { if (!(rad > 0)) throw new LispError(t('yarıçap sıfırdan büyük olmalı')); const b = sweep(x), a = await askAng(last, t('Kiriş yönü: ')), l = 2 * rad * Math.sin(Math.abs(x) / 2); seg([last[0] + l * Math.cos(a), last[1] + l * Math.sin(a)], b); };
+  /** PLINE yay seçenekleri Angle / CEnter / Radius: AutoCAD istem sırası */
+  const arcOpt = async (kw, last) => {
+    if (kw === 'Angle') {
+      const x = await askAng(last), q = await eng.ask(t('Yayın bitiş noktası: '), { base: last, kws: ['CEnter', 'Radius'] });
+      if (q.p) seg(q.p, sweep(x)); else if (q.kw === 'CEnter') around(last, await eng.point(last), x); else if (q.kw) await byRadius(last, await eng.val(t('Yarıçap: '), { base: last }), x);
+    } else if (kw === 'CEnter') {
+      const c = await eng.point(last, t('Merkez: ')), q = await eng.ask(t('Yayın bitiş noktası: '), { base: c, kws: ['Angle', 'Length'] });
+      if (q.p) { const x = (ang(c, q.p) - ang(c, last) + 2 * TAU) % TAU; around(last, c, x); } // bitiş saat yönü tersine
+      else if (q.kw === 'Angle') around(last, c, await askAng(c));
+      else if (q.kw) { const l = await eng.val(t('Uzunluk: '), { base: last }), k = Math.abs(l) / (2 * dist(c, last)); if (!(k <= 1 + 1e-9)) throw new LispError(t('yarıçap kirişten kısa')); const x = 2 * Math.asin(Math.min(1, k)); around(last, c, l < 0 ? TAU - x : x); }
+    } else {
+      const rad = await eng.val(t('Yarıçap: '), { base: last }), q = await eng.ask(t('Yayın bitiş noktası: '), { base: last, kws: ['Angle'] });
+      if (q.p) { const k = dist(last, q.p) / (2 * Math.abs(rad)); if (!(k <= 1 + 1e-9)) throw new LispError(t('yarıçap kirişten kısa')); const x = 2 * Math.asin(Math.min(1, k)); seg(q.p, sweep(rad < 0 ? TAU - x : x)); }
+      else if (q.kw) await byRadius(last, rad, await askAng(last));
+    }
+  };
   for (;;) {
     if (await eng.scriptEnd()) break;
     const last = P(v.at(-1));
@@ -91,12 +113,12 @@ async function pline(eng) {
     if (r.p) { seg(r.p, arc ? tangent(r.p) : 0); continue; }
     if (r.kw === 'Close' || r.kw === 'Kapat' || r.kw === 'CLose') { closed = true; const a = v.at(-1); a.w = w; if (arc) a.bulge = tangent(P(v[0])); break; }
     else if (r.kw === 'Width' || r.kw === 'Halfwidth') { const k = r.kw === 'Width' ? 1 : 2, a = await eng.val(t('Başlangıç genişliği: '), { base: last, def: w[0] / k }), b = await eng.val(t('Bitiş genişliği: '), { base: last, def: a }); w = [a * k, b * k]; }
-    else if (r.kw === 'Undo') { if (v.length > 1) { v.pop(); v.at(-1).bulge = 0; dir = v.length > 1 ? ang(P(v.at(-2)), P(v.at(-1))) : null; } }
+    else if (r.kw === 'Undo') { if (v.length > 1) { v.pop(); v.at(-1).bulge = 0; dir = v.length > 1 ? ang(P(v.at(-2)), P(v.at(-1))) + 2 * Math.atan(v.at(-2).bulge) : null; } }
     else if (r.kw === 'Length') { const d = await eng.val(t('Uzunluk: '), { base: last }), a = dir ?? 0; seg([last[0] + d * Math.cos(a), last[1] + d * Math.sin(a)]); }
     else if (r.kw === 'Arc') arc = true; else if (r.kw === 'Line') arc = false;
     else if (r.kw === 'Second') { const m = await eng.point(last), e = await eng.point(m), cc = circum(last, m, e); if (!cc) { seg(e); continue; } const ccw = (m[0] - last[0]) * (e[1] - last[1]) - (m[1] - last[1]) * (e[0] - last[0]) > 0; let sw = Math.atan2(e[1] - cc[1], e[0] - cc[0]) - Math.atan2(last[1] - cc[1], last[0] - cc[0]); if (ccw) { while (sw <= 0) sw += 2 * Math.PI; } else while (sw >= 0) sw -= 2 * Math.PI; seg(e, Math.tan(sw / 4)); }
     else if (r.kw === 'Direction') { const q = await eng.point(last); dir = ang(last, q); const e = await eng.point(last); seg(e, tangent(e)); }
-    else throw new LispError(t('PLINE yay seçeneği betikte desteklenmiyor: {tok}', { tok: r.kw }));
+    else await arcOpt(r.kw, last);
   }
   if (v.length < 2) return;
   const w0 = v[0].w[0], same = v.slice(0, closed ? undefined : -1).every((q) => q.w[0] === w0 && q.w[1] === w0);
@@ -175,6 +197,7 @@ async function text(eng) {
   const st = styleOf(eng, style), size = Number(eng.getVar('TEXTSIZE')) || eng.ed.defaultTextHeight();
   const h = st?.fixedHeight > 0 ? st.fixedHeight : ha === 3 ? size : await eng.val(t('Yükseklik: '), { base: p, def: size });
   if (!(h > 0)) throw new LispError(t('yazı yüksekliği sıfırdan büyük olmalı'));
+  if (!(st?.fixedHeight > 0) && ha !== 3) eng.setVar('TEXTSIZE', h); // son yükseklik sonraki yazının varsayılanıdır (ekrandaki TEXT gibi)
   let rot = p2 ? ang(p, p2) : 0;
   if (!p2) { const r = await eng.ask(t('Açı: '), { base: p, num: true }); rot = r.p ? ang(p, r.p) : (r.n || 0) * D2R; }
   let at = p, first = true;
@@ -195,7 +218,7 @@ async function mtext(eng) {
     if (r.end) return;
     if (r.p) { w = Math.abs(r.p[0] - p[0]); const col = (at - 1) % 3, row = Math.floor((at - 1) / 3), x = [Math.min(p[0], r.p[0]), (p[0] + r.p[0]) / 2, Math.max(p[0], r.p[0])][col], y = [Math.max(p[1], r.p[1]), (p[1] + r.p[1]) / 2, Math.min(p[1], r.p[1])][row]; ins = [x, y]; }
     else if (r.kw === 'Width') w = await eng.val(t('Genişlik: '), { base: p, def: 0 });
-    else if (r.kw === 'Height') h = await eng.val(t('Yükseklik: '), { base: p, def: h });
+    else if (r.kw === 'Height') { h = await eng.val(t('Yükseklik: '), { base: p, def: h }); if (!(h > 0)) throw new LispError(t('yazı yüksekliği sıfırdan büyük olmalı')); eng.setVar('TEXTSIZE', h); }
     else if (r.kw === 'Rotation') { const q = await eng.ask(t('Açı: '), { base: p, num: true }); rot = q.p ? ang(p, q.p) : (q.n || 0) * D2R; }
     else if (r.kw === 'Justify') { const k = ['TL', 'TC', 'TR', 'ML', 'MC', 'MR', 'BL', 'BC', 'BR'].indexOf(eng.opt(await eng.str(t('Yaslama: ')))); if (k >= 0) at = k + 1; }
     else if (r.kw === 'Style') { const s = await eng.str(t('Yazı stili: ')); style = styleOf(eng, s)?.name || style; }

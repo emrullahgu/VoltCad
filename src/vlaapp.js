@@ -15,6 +15,7 @@ import { aciOfLayer, commitLayer, newLayer, findKey, up } from './lispent.js';
 import { parseScript } from './cmdengine.js';
 import { undoBegin, undoEnd } from './undomem.js';
 import { itemShapes, extIntersectionsAll, onShape } from './snaps.js';
+import { turn } from './lispfmt.js';
 import { t } from './i18n.js';
 import { vlaMore } from './vlamore.js';
 import { dimMeasure } from './lispdim.js';
@@ -63,7 +64,7 @@ function extendProps() { if (extended) return; extended = true; Object.assign(PR
   Elevation: { types: ['LWPOLYLINE', 'POLYLINE2D'], ...nz('elevation') },
   Thickness: { types: ['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'TEXT', 'POINT'], ...nz('thickness') },
   Diameter: { types: ['CIRCLE'], get: (e) => e.radius * 2, set: (e, v) => { const d = num(v); if (!(d > 0)) fail(t('Radius: pozitif olmalı')); e.radius = d / 2; } },
-  StartAngle: { types: ['ARC'], ...nz('startAngle') }, EndAngle: { types: ['ARC'], ...nz('endAngle') },
+  StartAngle: { types: ['ARC'], ...nz('startAngle'), get: (e) => turn(e.startAngle || 0) }, EndAngle: { types: ['ARC'], ...nz('endAngle'), get: (e) => turn(e.endAngle || 0) },
   TotalAngle: { types: ['ARC'], get: (e) => { const s = (e.endAngle - e.startAngle) % (2 * Math.PI); return s <= 0 ? s + 2 * Math.PI : s; } },
   Angle: { types: ['LINE'], get: (e) => { const a = Math.atan2(e.endPoint.y - e.startPoint.y, e.endPoint.x - e.startPoint.x); return a < 0 ? a + 2 * Math.PI : a; } },
   Delta: { types: ['LINE'], get: (e) => point3Variant([e.endPoint.x - e.startPoint.x, e.endPoint.y - e.startPoint.y, (e.endPoint.z || 0) - (e.startPoint.z || 0)]) },

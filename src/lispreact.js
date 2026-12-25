@@ -32,7 +32,7 @@ export function installReactors(lisp, host) {
 
   const emit = (ev, params, id = null, undo = false) => {
     if (flushing || !wants(ev)) return;
-    if (queue.length < MAX_QUEUE) queue.push({ ev, params, id, undo });
+    if (queue.length < MAX_QUEUE) queue.push({ ev, params, id, undo, to: [...all].filter((r) => r.on && r.react.some((x) => x.ev === ev)) }); // alıcılar olay anında bellidir: rutin sonra vlr-remove çağırsa da teslim edilir
     if (!timer) timer = setTimeout(() => { timer = null; if (!lisp.running) flush(); }, 0);
   };
   /** Kuyruktaki olayları sırayla teslim eder */
@@ -42,8 +42,8 @@ export function installReactors(lisp, host) {
     try {
       while (queue.length) {
         const q = queue; queue = [];
-        for (const e of q) for (const r of [...all]) {
-          if (!r.on) continue;
+        for (const e of q) for (const r of e.to) {
+          if (r.stopped) continue; // geri çağrı içinde kaldırıldı (tek seferlik reaktör)
           let owner = null;
           if (r.type === 'VLR-OBJECT-REACTOR') { owner = r.owners.find((o) => o.id === e.id); if (!owner) continue; }
           for (const x of r.react) {
@@ -122,8 +122,9 @@ export function installReactors(lisp, host) {
   for (const evs of Object.values(REACTOR_EVENTS)) for (const e of evs) lisp.globals.set(sym(':VLR-' + e), sym(':VLR-' + e));
   for (const type of ['VLR-MOUSE-REACTOR', 'VLR-DWG-REACTOR', 'VLR-DOCMANAGER-REACTOR', 'VLR-DEEPCLONE-REACTOR', 'VLR-INSERT-REACTOR', 'VLR-LINKER-REACTOR', 'VLR-TOOLBAR-REACTOR', 'VLR-UNDO-REACTOR', 'VLR-WBLOCK-REACTOR', 'VLR-WINDOW-REACTOR', 'VLR-XREF-REACTOR', 'VLR-DXF-REACTOR']) d(type, () => fail(t('{type} VoltCAD\'de desteklenmiyor', { type: type.toLowerCase() })));
   const key = (x) => { const n = x instanceof Sym ? x.name.replace(/^:/, '') : ''; return ALIAS[n] || n; };
-  d('VLR-ADD', ([r]) => { arg(r).on = true; return r; }); d('VLR-REMOVE', ([r]) => { const was = arg(r).on; r.on = false; return was ? r : null; }); d('VLR-ADDED-P', ([r]) => (arg(r).on ? T : null));
-  d('VLR-REMOVE-ALL', ([k]) => { const out = []; for (const r of all) if (r.on && (k == null || r.type === key(k))) { r.on = false; out.push(r); } return listOf(out); });
+  const off = (r) => { r.on = false; r.stopped = flushing; };
+  d('VLR-ADD', ([r]) => { arg(r).on = true; r.stopped = false; return r; }); d('VLR-REMOVE', ([r]) => { const was = arg(r).on; off(r); return was ? r : null; }); d('VLR-ADDED-P', ([r]) => (arg(r).on ? T : null));
+  d('VLR-REMOVE-ALL', ([k]) => { const out = []; for (const r of all) if (r.on && (k == null || r.type === key(k))) { off(r); out.push(r); } return listOf(out); });
   d('VLR-REACTORS', (ks) => { const m = new Map(); for (const r of all) if (r.on && (!ks.length || ks.some((k) => key(k) === r.type))) m.set(r.type, [...(m.get(r.type) || []), r]); return listOf([...m].map(([k, l]) => [sym(':' + k), ...l])); });
   d('VLR-DATA', ([r]) => arg(r).data); d('VLR-DATA-SET', ([r, v]) => { arg(r).data = v ?? null; return v; });
   d('VLR-TYPE', ([r]) => sym(':' + arg(r).type)); d('VLR-TYPES', () => Object.keys(REACTOR_EVENTS).map((k) => sym(':' + k)));
