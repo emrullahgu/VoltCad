@@ -109,14 +109,14 @@ test('TCC penceresi: kabul edilen Ii aynı değer yazılarak onaylanır', async 
   assert.equal(D().parametric.assumedIi, undefined); assert.equal(D().device.settings.Ii, 10); assert.doesNotMatch(deviceLabel(D()), /kabul/);
 });
 
-test('K eğrisi: PANO ve BOYUTLANDIR aynı sınırla denetler; değer tipik üretici değeri diye adlandırılır', () => {
-  // Elle: K16 → Ia = 14 · 16 = 224 A; L = 20 m, 4x16 Cu: Zs ≈ Ze + 0,06 Ω. Ze = 0,3 → Zs·Ia ≈ 80 V ≤ 230 V uygun; Ze = 1,2 → ≈ 280 V > 230 V uygun değil
+test('K eğrisi: PANO ve BOYUTLANDIR aynı sınırla denetler; değerin dayanağı yazılır', () => {
+  // Elle: K16 → Ia = 14,4 · 16 = 230,4 A; L = 20 m, 4x16 Cu: Zs ≈ Ze + 0,06 Ω. Ze = 0,3 → Zs·Ia ≈ 83 V ≤ 230 V uygun; Ze = 1,2 → ≈ 290 V > 230 V uygun değil
   const at = (Ze, curve = 'K') => { const p = pano({ mainIn: 63, Ze, supply: 'TN-S' }, row({ curve })); return { p, r: computeProject([p]).get('ADP') }; };
   const a = at(0.3), l = a.r.rows[0].loop;
-  assert.equal(l.Ia, 224); assert.equal(l.ok, true); assert.ok(l.Zs * 224 < 230);
-  const b = at(1.2).r.rows[0].loop; assert.ok(b.Zs * 224 > 230); assert.equal(b.ok, false);
+  assert.ok(Math.abs(l.Ia - 230.4) < 1e-9); assert.equal(l.ok, true); assert.ok(l.Zs * 230.4 < 230);
+  const b = at(1.2).r.rows[0].loop; assert.ok(b.Zs * 230.4 > 230); assert.equal(b.ok, false);
   const why = rowIssues(a.p, a.r.rows[0]).map((x) => x.text).join('\n');
-  assert.match(why, /K eğrisi IEC 60898-1'de tanımlı değil.*14·In tipik üretici değeri/);
+  assert.match(why, /K eğrisi IEC 60898-1'de tanımlı değil.*14,4·In alındı/);
   assert.notEqual(rowStatus(a.p, at(1.2).r.rows[0]), 'ok');
   // tanınmayan eğri B sayılmaz
   assert.equal(at(0.3, 'Q').r.rows[0].loop?.ok ?? null, null);
@@ -137,8 +137,8 @@ test('sınıra yakın: Zs·Ia, U0 ile cmin·U0 arasındaysa iki pencere öbür y
   assert.doesNotMatch(c3(mk(0.5)).lines.join('\n'), /PANO yöntemi/); assert.doesNotMatch(c3(mk(3)).lines.join('\n'), /PANO yöntemi/);
 });
 
-test('ani açma aralıkları tek kaynaktan: B 3–5, C 5–10, D 10–20, K 8–14, Z 2–3', () => {
-  const hand = { B: [3, 5], C: [5, 10], D: [10, 20], K: [8, 14], Z: [2, 3] };
+test('ani açma aralıkları tek kaynaktan: B 3–5, C 5–10, D 10–20, K 8–14,4, Z 2–3,6', () => {
+  const hand = { B: [3, 5], C: [5, 10], D: [10, 20], K: [8, 14.4], Z: [2, 3.6] };
   assert.deepEqual({ ...SEL.MAG }, hand); assert.deepEqual({ ...MCB_MAG }, hand);
   for (const [k, [lo, hi]] of Object.entries(hand)) {
     assert.equal(MAGNETIC[k], hi); assert.equal(INST_LOW[k], lo);

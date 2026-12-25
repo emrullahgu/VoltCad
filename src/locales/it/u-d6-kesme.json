@@ -2,5 +2,9 @@
   " (katalog kaydı: {dev})": " (scheda del catalogo: {dev})",
   "cihaz kaydında geçerli açma eğrisi yok": "la scheda del dispositivo non contiene una curva di intervento valida",
   "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "Scheda del dispositivo (catalogo / TCC) usata per l’interruzione automatica: {list}",
-  "Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ω, {dev} (scheda del dispositivo) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, lunghezza massima {lmax} m"
+  "Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ω, {dev} (scheda del dispositivo) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, lunghezza massima {lmax} m",
+  "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In alındı (üretici belgelerindeki en yüksek değer), üretici verisiyle doğrulayın": "La curva {curve} non è definita nella IEC 60898-1: come limite superiore di intervento istantaneo è stato assunto {m}·In (valore più alto nei documenti dei costruttori), confermare con i dati del costruttore",
+  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14,4·In, Z: 3,6·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: limite superiore di intervento istantaneo dell'interruttore automatico (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14,4·In, Z: 3,6·In, valori tipici del costruttore); oltre 125 A interruttore scatolato, 1,2·Ii (IEC 60947-2, tolleranza 20%; 10·In se Ii non è inserita).",
+  "K (tipik 8…14,4)": "K (tipico 8…14,4)",
+  "Z (tipik 2…3,6)": "Z (tipico 2…3,6)"
 }

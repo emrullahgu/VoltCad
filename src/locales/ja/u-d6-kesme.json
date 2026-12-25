@@ -2,5 +2,9 @@
   " (katalog kaydı: {dev})": "（カタログの記録: {dev}）",
   "cihaz kaydında geçerli açma eğrisi yok": "機器の記録に有効な引外し曲線がありません",
   "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "自動遮断に機器の記録（カタログ / TCC）を使用: {list}",
-  "Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ω、{dev} (機器の記録) Ia = {ia} A、Zs·Ia = {zsia} V {op} {u0} V、I\"k1min = {ik} A、最大線路長 {lmax} m"
+  "Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ω、{dev} (機器の記録) Ia = {ia} A、Zs·Ia = {zsia} V {op} {u0} V、I\"k1min = {ik} A、最大線路長 {lmax} m",
+  "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In alındı (üretici belgelerindeki en yüksek değer), üretici verisiyle doğrulayın": "{curve} 特性は IEC 60898-1 で定義されていません: 瞬時引外し上限値は {m}·In としました（メーカー資料中の最大値）。メーカーデータで確認してください",
+  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14,4·In, Z: 3,6·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: 遮断器の瞬時引外し上限値 (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14.4·In, Z: 3.6·In, メーカーの代表値)。125 A 超はモールドケース遮断器、1.2·Ii（IEC 60947-2、許容差 20%。Ii 未入力時は 10·In）。",
+  "K (tipik 8…14,4)": "K（代表値 8…14.4）",
+  "Z (tipik 2…3,6)": "Z（代表値 2…3.6）"
 }

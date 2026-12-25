@@ -2,5 +2,9 @@
   " (katalog kaydı: {dev})": " (카탈로그 기록: {dev})",
   "cihaz kaydında geçerli açma eğrisi yok": "기기 기록에 유효한 트립 곡선이 없음",
   "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "자동 차단에 기기 기록(카탈로그 / TCC)을 사용: {list}",
-  "Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ω, {dev} (기기 기록) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, 최대 선로 길이 {lmax} m"
+  "Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ω, {dev} (기기 기록) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, 최대 선로 길이 {lmax} m",
+  "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In alındı (üretici belgelerindeki en yüksek değer), üretici verisiyle doğrulayın": "{curve} 곡선은 IEC 60898-1에 정의되어 있지 않습니다: 순시 트립 상한값을 {m}·In으로 적용했습니다(제조사 문서의 최댓값). 제조사 데이터로 확인하십시오",
+  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14,4·In, Z: 3,6·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: 회로 차단기의 순시 트립 상한값 (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14.4·In, Z: 3.6·In, 제조사 대표값), 125 A 초과는 배선용 차단기, 1.2·Ii (IEC 60947-2, 허용오차 20%, Ii 미입력 시 10·In).",
+  "K (tipik 8…14,4)": "K (일반적으로 8…14.4)",
+  "Z (tipik 2…3,6)": "Z (일반적으로 2…3.6)"
 }

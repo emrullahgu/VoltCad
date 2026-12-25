@@ -238,7 +238,7 @@ test('Hesap sekmesi: eksik girdide yeşil yok, adıyla "kontrol edilemedi"; tam 
 });
 
 test('geçersiz yazılmış ikincil girdi (x′, PE, IΔn, eğri, gerilim, düzeltme katsayısı) "uygun" vermez', () => {
-  // K eğrisi artık 14·In (tipik üretici değeri) ile denetlenir ve uyarı verir: tests/d6-katalog.test.js
+  // K eğrisi artık 14,4·In (üretici belgelerindeki en yüksek değer) ile denetlenir ve uyarı verir: tests/d6-katalog.test.js
   for (const o of [{ x: -1 }, { x: 'abc' }, { Spe: -2.5 }, { curve: 'Q' }, { curve: '' }]) assert.notEqual(satir(dv(o)).st, 'ok', JSON.stringify(o));
   for (const o of [{ x: -1 }, { U1: 1e6 }, { U1: '' }, { ambient: '' }, { ambient: 'abc' }, { group: '' }, { group: -1 }]) assert.notEqual(satir(dv(), o).st, 'ok', JSON.stringify(o));
   for (const rcdIdn of ['', -30]) assert.equal(satir(dv({ rcdIdn }), { sys: 'TT', Ra: 20, Ze: '' }).st, 'unchecked', String(rcdIdn));

@@ -125,13 +125,13 @@ test('BOYUTLANDIR özeti ve rapor: seçici olmayan / kısmi çiftler adıyla, ka
 });
 
 test('K ve Z eğrisi: pano cetveli B eğrisi saymaz, öbür görünümlerle aynı yargıyı verir', () => {
-  // Elle: K40 en geç 14 · 40 = 560 A ≥ C63 en erken 5 · 63 = 315 A → Ik = 300 A'de de seçici değil (B sayılsaydı 5 · 40 = 200 A < 315 A: "tam")
+  // Elle: K40 en geç 14,4 · 40 = 576 A ≥ C63 en erken 5 · 63 = 315 A → Ik = 300 A'de de seçici değil (B sayılsaydı 5 · 40 = 200 A < 315 A: "tam")
   assert.deepEqual(levels(pano({ mainIn: 63, mainKind: 'MCB', mainCurve: 'C', Ik3: 0.3 }, row({ In: 40, curve: 'K' }))), ['yok', 'yok', 'yok', 'yok']);
-  // Elle: Z40 en geç 3 · 40 = 120 A, alma 45,2…58 A; B160 kompakt kabul en erken 3 · 160 = 480 A, alma 168 A → Ik = 300 A'de tam
+  // Elle: Z40 en geç 3,6 · 40 = 144 A, alma 45,2…58 A; B160 kompakt kabul en erken 3 · 160 = 480 A, alma 168 A → Ik = 300 A'de tam
   assert.deepEqual(levels(pano({ mainIn: 160, mainKind: 'MCB', mainCurve: 'B', Ik3: 0.3 }, row({ In: 40, curve: 'Z' }))), ['tam', 'tam', 'tam', 'tam']);
-  // Otomatik kesme, K16: Ia = 14 · 16 = 224 A; Zs = 1,5 Ω → 336 V > 230 V uygun değil (5 · In sayılsaydı 120 V: "uygun"). Zs = 1 Ω → 224 V ≤ 230 V
-  const z = (Ze, curve) => loopCheck({ Ze, L: 0, S: 2.5, curve, In: 16 });
-  assert.equal(z(1.5, 'K').Ia, 224); assert.equal(z(1.5, 'K').ok, false); assert.equal(z(1, 'K').ok, true); assert.equal(z(1.5, 'Z').Ia, 48);
+  // Otomatik kesme, K16: Ia = 14,4 · 16 = 230,4 A; Zs = 1,5 Ω → 346 V > 230 V uygun değil (5 · In sayılsaydı 120 V: "uygun"). Zs = 0,95 Ω → 219 V ≤ 230 V. Z16: 3,6 · 16 = 57,6 A
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`), z = (Ze, curve) => loopCheck({ Ze, L: 0, S: 2.5, curve, In: 16 });
+  near(z(1.5, 'K').Ia, 230.4); assert.equal(z(1.5, 'K').ok, false); assert.equal(z(0.95, 'K').ok, true); near(z(1.5, 'Z').Ia, 57.6);
 });
 
 test('Ik alma akımının altında: raporda "kısmi" değil "?" yazılır', async () => {

@@ -268,7 +268,7 @@ function mcbModel(d) {
   const fLo = curveFn([[c.Int * In, c.t], [c.I255 * In, c.t255min], [m1 * In, tMag]], { beyond: 'inf' });
   const fHi = curveFn([[c.It * In, c.t], [c.I255 * In, In > 32 ? c.t255maxGt32 : c.t255maxLe32], [m2 * In, tMag]], { beyond: 'inf' });
   return {
-    basis: isTyp(d) ? t('Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1', { curve: d.device.curve, m1, m2 }) : t('IEC 60898-1 madde 8.6.1 noktaları ({curve}: {m1}…{m2}·In)', { curve: d.device.curve, m1, m2 }),
+    basis: isTyp(d) ? t('Ani açma aralığı tipik üretici değeri ({curve}: {m1}…{m2}·In); öbür noktalar IEC 60898-1 madde 8.6.1', { curve: d.device.curve, m1, m2: String(m2).replace('.', decimalSep()) }) : t('IEC 60898-1 madde 8.6.1 noktaları ({curve}: {m1}…{m2}·In)', { curve: d.device.curve, m1, m2 }),
     std: { magLo: m1 * In, magHi: m2 * In },
     // alt sınırın kendisinde cihaz açmaz (IEC 60898-1 Tablo 7; kompakt şalterde IEC 60947-2 8.3.3.1.2): açma onun üstünde başlar
     tmin: (I) => (I > m1 * In * (1 + 1e-9) ? tMin : I > c.Int * In ? fLo(I) : Infinity),

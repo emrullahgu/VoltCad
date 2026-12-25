@@ -164,7 +164,7 @@ export function minSectionForIn(In, o = {}) {
 }
 
 // ---- TN sisteminde otomatik kesme (IEC 60364-4-41, 411.4.4): Zs · Ia ≤ U0 ----
-// MCB ani açma eşiği (IEC 60898-1 üst sınır): B 5·In, C 10·In, D 20·In; K ve Z tipik üretici üst sınırı (tek kaynak: data/tcc/tolerance-presets.json)
+// MCB ani açma eşiği (IEC 60898-1 üst sınır): B 5·In, C 10·In, D 20·In; K 14,4 ve Z 3,6·In, üretici belgelerindeki en yüksek üst sınır (tek kaynak: data/tcc/tolerance-presets.json)
 export const MAGNETIC = Object.fromEntries(Object.entries(P.mcb.mag).map(([k, m]) => [k, m[1]]));
 /** IEC 60898-1'de tanımlı olmayan eğriler: ani açma aralığı yalnız tipik üretici değeridir */
 export const typicalCurve = (c) => c === 'K' || c === 'Z';

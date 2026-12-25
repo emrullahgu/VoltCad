@@ -2,5 +2,9 @@
   " (katalog kaydı: {dev})": " (Katalogeintrag: {dev})",
   "cihaz kaydında geçerli açma eğrisi yok": "der Gerätedatensatz enthält keine gültige Auslösekennlinie",
   "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "Für die automatische Abschaltung wurde der Gerätedatensatz (Katalog / TCC) verwendet: {list}",
-  "Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ω, {dev} (Gerätedatensatz) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, größte Leitungslänge {lmax} m"
+  "Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ω, {dev} (Gerätedatensatz) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, größte Leitungslänge {lmax} m",
+  "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In alındı (üretici belgelerindeki en yüksek değer), üretici verisiyle doğrulayın": "Kennlinie {curve} ist in IEC 60898-1 nicht definiert: als Obergrenze der unverzögerten Auslösung wurde {m}·In angesetzt (höchster Wert in Herstellerunterlagen), mit Herstellerdaten bestätigen",
+  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14,4·In, Z: 3,6·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: Obergrenze der unverzögerten Auslösung des Leitungsschutzschalters (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14,4·In, Z: 3,6·In, typische Herstellerwerte); über 125 A Kompaktleistungsschalter, 1,2·Ii (IEC 60947-2, Toleranz 20 %; ohne Eingabe von Ii: 10·In).",
+  "K (tipik 8…14,4)": "K (typisch 8…14,4)",
+  "Z (tipik 2…3,6)": "Z (typisch 2…3,6)"
 }

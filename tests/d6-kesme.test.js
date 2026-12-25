@@ -122,3 +122,18 @@ test('PANO penceresi ve hesap raporu kullanılan kaydı ve Ia değerini yazar', 
     const r = await rapor([p]); if (r) { assert.match(r, /D16 \(IEC 60898-1\) \(cihaz kaydı\) Ia = 320 A/); assert.match(r, /Icn 6 kA \(katalog kaydı: devre 1\)/); assert.doesNotMatch(r, /5 · 16 = 320/); }
   } finally { off(); }
 });
+
+test('K ve Z: otomatik kesmede üretici belgelerindeki en yüksek üst sınır (14,4 ve 3,6·In), seçicilikte en düşük alt sınır (8 ve 2·In)', () => {
+  // Elle: K 12·In ± %20 → 9,6…14,4·In; Z 3·In ± %20 → 2,4…3,6·In; öbür belgelerde K 8–14, Z 2–3·In. Üst: 14,4 / 3,6; alt: 8 / 2.
+  // K16: Ia = 14,4 · 16 = 230,4 A; Zs = Ze + 0,05367. Ze = 0,96: Zs·224 = 227 V (14·In ile uygun), Zs·230,4 = 233,5 V > 230 V
+  const p = pano({ Ze: 0.96 }, row({ curve: 'K' }));
+  const { res, D } = both([p]), r = res.get('ADP').rows[0];
+  near(r.loop.Ia, 230.4, 0.01); assert.equal(r.loop.ok, false); near(D.rows[0].Ia, 230.4, 0.01);
+  assert.match(rowIssues(p, r).map((i) => i.text).join('\n'), /14,4·In alındı \(üretici belgelerindeki en yüksek değer\)/);
+  assert.match(D.rows[0].criteria.c3.lines.join('\n'), /14,4·In/);
+  // Z10: Ia = 3,6 · 10 = 36 A
+  near(computeProject([pano({ Ze: 1 }, row({ curve: 'Z', In: 10, P: 2 }))]).get('ADP').rows[0].loop.Ia, 36, 0.01);
+  assert.deepEqual([SEL.MAG.K, SEL.MAG.Z], [[8, 14.4], [2, 3.6]]);
+  // üst cihaz: K40 en erken 8 · 40 = 320 A (değişmedi)
+  near(SEL.band({ kind: 'MCB', curve: 'K', In: 40 }).magLo, 320, 0.01);
+});

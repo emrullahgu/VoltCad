@@ -150,7 +150,7 @@ export const ROW_RULES = [
     kind: 'curveTyp', code: 'PNL.CURVETYP', severity: 'warning', warn: true, clause: 'IEC 60898-1',
     fix: t('Ani açma sınırlarını üretici verisinden doğrulayın'),
     when: (x) => typicalCurve(usedCurve(x.row)) && !!((x.row.loop && !x.row.loop.tt) || x.row.motor),
-    text: (x) => t('{curve} eğrisi IEC 60898-1\'de tanımlı değil: ani açma üst sınırı {m}·In tipik üretici değeridir, üretici verisiyle doğrulayın', { curve: usedCurve(x.row), m: x.nf(MAGNETIC[usedCurve(x.row)], 1) }),
+    text: (x) => t('{curve} eğrisi IEC 60898-1\'de tanımlı değil: ani açma üst sınırı {m}·In alındı (üretici belgelerindeki en yüksek değer), üretici verisiyle doğrulayın', { curve: usedCurve(x.row), m: x.nf(MAGNETIC[usedCurve(x.row)], 1) }),
   },
   {
     kind: 'rcd', code: 'PNL.RCD', severity: 'error', clause: 'IEC 60364-4-41 411.3.3',

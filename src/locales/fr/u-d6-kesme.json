@@ -2,5 +2,9 @@
   " (katalog kaydı: {dev})": " (fiche du catalogue : {dev})",
   "cihaz kaydında geçerli açma eğrisi yok": "la fiche de l’appareil ne contient pas de courbe de déclenchement valide",
   "Otomatik kesmede cihaz kaydı (katalog / TCC) kullanıldı: {list}": "Fiche de l’appareil (catalogue / TCC) utilisée pour la coupure automatique : {list}",
-  "Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ω, {dev} (fiche de l’appareil) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, longueur maximale {lmax} m"
+  "Zs = {zs} Ω, {dev} (cihaz kaydı) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, en büyük hat boyu {lmax} m": "Zs = {zs} Ω, {dev} (fiche de l’appareil) Ia = {ia} A, Zs·Ia = {zsia} V {op} {u0} V, I\"k1min = {ik} A, longueur maximale {lmax} m",
+  "{curve} eğrisi IEC 60898-1'de tanımlı değil: ani açma üst sınırı {m}·In alındı (üretici belgelerindeki en yüksek değer), üretici verisiyle doğrulayın": "La courbe {curve} n’est pas définie dans l’IEC 60898-1 : limite supérieure de déclenchement instantané prise à {m}·In (valeur la plus élevée des documents des fabricants), à confirmer avec les données du fabricant",
+  "Ia: devre kesici ani açma üst sınırı (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1; K: 14,4·In, Z: 3,6·In, tipik üretici değeri); 125 A üstünde kompakt şalter, 1,2·Ii (IEC 60947-2, tolerans %20; Ii girilmemişse 10·In).": "Ia: limite supérieure du déclenchement instantané du disjoncteur (B: 5·In, C: 10·In, D: 20·In, IEC 60898-1 ; K: 14,4·In, Z: 3,6·In, valeurs typiques du fabricant) ; au-delà de 125 A, disjoncteur boîtier moulé, 1,2·Ii (IEC 60947-2, tolérance 20 % ; 10·In si Ii n’est pas saisi).",
+  "K (tipik 8…14,4)": "K (typique 8…14,4)",
+  "Z (tipik 2…3,6)": "Z (typique 2…3,6)"
 }
