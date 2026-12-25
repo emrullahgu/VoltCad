@@ -256,10 +256,10 @@ const DYN_TYPE = /^DWG_TYPE_(DYNAMICBLOCK|BLOCK(VISIBILITY|LINEAR|POLAR|XY|ROTAT
 
 /**
  * libredwg örneğinden x2 yapısı. db: convert() çıktısı. Her nesne ayrı ayrı korunur: okunamayan atlanır.
- * Dönüş: {layers…} + plots: AD → çiftler, pages: [{name, pairs, x}], dynObjs: sayı
+ * Dönüş: {layers…} + plots: AD → çiftler, plotX: AD → VoltCAD alanları (JSON), pages: [{name, pairs, x}], dynObjs: sayı
  */
 export function x2FromLibredwg(lib, ptr, db, T, version = '', xd = null) {
-  const o = { layers: {}, brs: {}, lays: {}, vps: {}, lh: {}, lt: {}, bh: {}, objs: {}, cls: {}, ovr: [], sort: {}, eff: {}, dyn: [], plots: {}, pages: [], dynObjs: 0, dwg: true };
+  const o = { layers: {}, brs: {}, lays: {}, vps: {}, lh: {}, lt: {}, bh: {}, objs: {}, cls: {}, ovr: [], sort: {}, eff: {}, dyn: [], plots: {}, plotX: {}, pages: [], dynObjs: 0, dwg: true };
   const ent = (n) => db?.tables?.[n]?.entries || [];
   for (const [n, k] of [['LAYER', 'lh'], ['LTYPE', 'lt'], ['BLOCK_RECORD', 'bh']]) for (const l of ent(n)) { const h = normH(l?.handle); if (h && l.name != null) o[k][h] = String(l.name); }
   const dicts = new Map(), xrecs = new Map();
@@ -304,6 +304,7 @@ export function x2FromLibredwg(lib, ptr, db, T, version = '', xd = null) {
   const tn = Object.fromEntries(Object.entries(T).filter(([, v]) => typeof v === 'number').map(([k, v]) => [v, k]));
   const n = lib.dwg_get_num_objects(ptr);
   const refs = (tio, f, c) => { const p = lib.dwg_dynapi_entity_data(tio, f); return p ? (lib.dwg_ptr_to_object_ref_ptr_array(p, c) || []).map((q) => (q ? normH(lib.dwg_ref_get_id(q)) : null)) : []; };
+  const pageX = (obj) => { try { const q = xd?.page && lib.dwg_object_to_object(obj); return q ? xd.page(lib.dwg_object_entity_get_xdata(q)) : ''; } catch { return ''; } }; // VoltCAD'in kendi sayfa ayarı alanları
   for (let i = 0; i < n; i++) {
     try {
       const obj = lib.dwg_get_object(ptr, i);
@@ -326,7 +327,7 @@ export function x2FromLibredwg(lib, ptr, db, T, version = '', xd = null) {
         if (lib.dwg_dynapi_entity_field_offset(tio, 'plotsettings') !== 8 || lib.dwg_dynapi_entity_field_offset(tio, 'layout_name') !== 208) continue; // başka derleme: yapı bilinmiyor
         const h = hex(lib.dwg_object_get_handle_object(obj)), lay = (db?.objects?.LAYOUT || []).find((l) => normH(l.handle) === h);
         const ps = lay && plotStruct(lib, tio + 8, wide);
-        if (ps) o.plots[up(lay.layoutName)] = ps;
+        if (ps) { o.plots[up(lay.layoutName)] = ps; o.plotX[up(lay.layoutName)] = pageX(obj); }
       } else if (nm === 'DWG_TYPE_VIEW') { // adlandırılmış görünüm (src/ext/views.js)
         const tio = lib.dwg_object_to_object_tio(obj), g = (f) => { const r = lib.dwg_dynapi_entity_value(tio, f); return r?.success ? r.data : undefined; };
         const h = g('VIEWSIZE'), c = g('VIEWCTR'), v3 = (p) => (p ? [p.x, p.y, p.z] : undefined);
@@ -334,7 +335,7 @@ export function x2FromLibredwg(lib, ptr, db, T, version = '', xd = null) {
         if (v) (o.views ||= []).push(v);
       } else if (nm === 'DWG_TYPE_PLOTSETTINGS') {
         const tio = lib.dwg_object_to_object_tio(obj), ps = plotStruct(lib, tio, wide), name = ps?.find((p) => p[0] === 1)?.[1];
-        if (name?.trim()) o.pages.push({ name, pairs: ps, x: '' });
+        if (name?.trim()) o.pages.push({ name, pairs: ps, x: pageX(obj) });
       } else if (DYN_TYPE.test(nm)) {
         o.dynObjs++;
         if (nm !== 'DWG_TYPE_BLOCKREPRESENTATION') continue;

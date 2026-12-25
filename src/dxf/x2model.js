@@ -36,7 +36,7 @@ export function applyX2(db, doc) {
   }
   applySort(doc, x.sort);
   for (const L of doc.layouts || []) L.srcName = up(L.name); // pafta yeniden adlandırılsa da kaynağındaki veri bulunur
-  const { plots, pages, vps, sort, ...keep } = x;
+  const { plots, plotX, pages, vps, sort, ...keep } = x;
   const live = {};
   for (const h of byH.keys()) if (vps[h]) live[h] = vps[h];
   // sayfa ayarlarının ham grupları: VoltCAD'in modellemediği yazıcı / kâğıt / bayrak tam yazımda da korunur
