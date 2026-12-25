@@ -68,3 +68,45 @@ test('ZOOM betikte / LISP içinde seçenekleriyle çalışır (nX, Merkez, köş
   const p = cizim(); await p.script('RECTANG 0,0 100,50\n-LAYOUT N PL1\n-LAYOUT S PL1\nMSPACE\nZOOM 1/50XP\nPSPACE\n');
   const vp = p.doc.layouts[0].viewports[0]; assert.ok(Math.abs(vp.viewHeight / vp.height - 50) < 1e-9);
 });
+
+test('COPY birden çok nokta, Dizi, Enter ile yer değiştirme; MOVE Enter — betikte ve LISP içinde, sonraki komut yutulmaz', async () => {
+  const xs = (c) => c.all('CIRCLE').map((e) => [e.center.x, e.center.y, e.radius].map((v) => +v.toFixed(6)).join());
+  const nl = '\n', bas = 'CIRCLE 8,0 1' + nl, son = nl + 'CIRCLE 0,0 3' + nl;
+  const B = async (s) => { const c = await run(bas + s + son); assert.deepEqual(c.errs(), []); assert.equal(c.ed.tool, null); return xs(c); };
+  assert.deepEqual(await B('COPY L  0,0 20,0 40,0 '), ['8,0,1', '28,0,1', '48,0,1', '0,0,3']);
+  assert.deepEqual(await B('COPY L  0,0 A 3 20,0 '), ['8,0,1', '28,0,1', '48,0,1', '0,0,3']);
+  assert.deepEqual(await B('COPY L  20,5 '), ['8,0,1', '28,5,1', '0,0,3']);
+  assert.deepEqual(await B('MOVE L  20,5 '), ['28,5,1', '0,0,3']);
+  assert.deepEqual(await B('COPY L  0,0 20,0'), ['8,0,1', '28,0,1', '0,0,3']); // sondaki Enter'sız eski betik
+  const c = await run(bas);
+  await c.lsp('(command "_.COPY" (entlast) "" (list 0 0) (list 20 0) (list 40 0) "")');
+  assert.deepEqual(xs(c), ['8,0,1', '28,0,1', '48,0,1']);
+  c.go('U'); assert.equal(xs(c).length, 1); // tek geri alma adımı
+});
+
+test('LISP dilden bağımsız sözcükler: _non nokta, -LAYER _M / _C Enter / _LW, CHPROP _LW, ZOOM _W, MIRROR _Y, TEXT _J', async () => {
+  const L = async (s) => { const c = await run('CIRCLE 8,0 1'); await c.lsp(s); assert.deepEqual(c.errs(), []); assert.equal(c.ed.tool, null); return c; };
+  const at = (c) => c.all('CIRCLE').map((e) => [e.center.x, e.center.y].map((v) => +v.toFixed(6) + 0));
+  assert.deepEqual(at(await L('(command "_.MOVE" "_L" "" "_non" (list 0 0) "_non" (list 5 5))')), [[13, 5]]);
+  assert.deepEqual(at(await L('(command "_.ROTATE" "_L" "" "_non" (list 0 0) 90)')), [[0, 8]]);
+  assert.deepEqual(at(await L('(command "_.MIRROR" "_L" "" "_non" (list 0 0) "_non" (list 0 1) "_Y")')), [[-8, 0]]);
+  assert.deepEqual(at(await L('(command "_.MIRROR" "_L" "" (list 0 0) (list 0 1) "_N")')), [[8, 0], [-8, 0]]);
+  const la = (await L('(command "_.-LAYER" "_M" "X1" "_C" "1" "" "_LW" "0.5" "" "_OFF" "0" "")')).doc.layers; // Enter: geçerli katman
+  assert.deepEqual([la.get('X1').color, la.get('X1').lw, !!la.get('0').off], ['#ff0000', 50, true]);
+  const ch = (await L('(command "_.CHPROP" "_L" "" "_LA" "Q" "_LW" "0.5" "")')).last('CIRCLE');
+  assert.equal(ch.layer, 'Q'); assert.ok(ch.lineweight > 0);
+  const z = (await L('(command "_.ZOOM" "_W" "_non" (list 0 0) (list 10 10))')).app.renderer.view;
+  assert.deepEqual([z.s, z.cx, z.cy], [60, 5, 5]);
+  const tx = (await L('(command "_.TEXT" "_J" "_MC" "_non" (list 0 0) 2.5 0 "AB")')).last('TEXT');
+  assert.deepEqual([tx.halign, tx.valign, tx.text], [1, 2, 'AB']);
+});
+
+test('düzenleyiciye yönlenen betik komutu belirteç başına zamanlayıcı beklemez', async () => {
+  const real = globalThis.setTimeout; let n = 0;
+  globalThis.setTimeout = (...a) => { n++; return real(...a); };
+  try {
+    const c = await run(Array(20).fill('DIMLINEAR 0,0 10,0 5,-5').join(String.fromCharCode(10)));
+    assert.equal(c.all('DIMENSION').length, 20);
+  } finally { globalThis.setTimeout = real; }
+  assert.ok(n <= 60, `${n} zamanlayıcı`); // önce: komut başına belirteç sayısı + 1
+});

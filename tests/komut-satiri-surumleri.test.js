@@ -174,3 +174,16 @@ test('Döndürülmüş UCS: MTEXT kutusu ve TEXT açısı UCS eksenlerine göred
   c.ed.ucs = null; c.go('TEXT', '', 'd', ''); near(c.last('TEXT').rotation, Math.PI / 2); // altına devam: aynı doğrultu
   c.go('TEXT', '0,0', '5', '0', 'e', ''); near(c.last('TEXT').rotation, 0);
 });
+
+test('ATTREQ 0: -INSERT ve betikte öznitelik sorulmaz, varsayılan değer yazılır', async () => {
+  const c = cizim();
+  try {
+    c.go('C', '0,0', '5', '-ATTDEF', '', 'NO', 'No', 'K0', '0,0', '2', '0', '-B', 'B1', '0,0', 'ALL', '', 'ATTREQ', '0', '-I', 'B1', '20,0', '1', '1', '0');
+    assert.equal(c.ed.tool, null);
+    await c.script('INSERT B1 40,0 1 1 0\n');
+    assert.deepEqual(c.all('INSERT').map((e) => e.attribs[0].text), ['K0', 'K0']);
+    c.go('ATTREQ', '1', '-I', 'B1', '60,0', '1', '1', '0', 'K9');
+    assert.equal(c.last('INSERT').attribs[0].text, 'K9');
+    assert.deepEqual(c.errs(), []);
+  } finally { SYSVARS.set('ATTREQ', 1); }
+});

@@ -142,9 +142,23 @@ function baseOf(ed) {
 /** Ü1.7: imleç çevresindeki kesin şekiller — çekirdekte (editor.snapShapes; blok içi geometri dahil, TAN/PER/NEA blokta da) */
 function nearShapes(ed, x, y, tol) { return ed.snapShapes(x, y, tol); }
 
+const HOVER = new Set(['end', 'mid', 'quad']);
+/** Yazılan END / MID / QUA: nesnenin neresine tıklanırsa tıklansın o parçanın en yakın ucu, ortası ya da çeyreği (AutoCAD) */
+function hoverPoint(ed, x, y, tol, k) {
+  for (const n of nearShapes(ed, x, y, tol)) {
+    const it = ed.doc.items.get(n.id);
+    const pts = n.approx ? ed.snapsOf(it).filter((s) => s.k === k).map((s) => [s.x, s.y]) : k === 'end' ? S.endpointsOf(n.sh) : k === 'quad' ? S.quadPts(n.sh) : S.midsOf(n.sh);
+    let best = null, bd = Infinity;
+    for (const p of pts) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = p; } }
+    if (best) return { x: best[0], y: best[1], k, d: S.hoverD(tol) };
+  }
+  return null;
+}
+
 function snapExtra(ed, x, y, tol, best, bd, all) {
   sync(ed);
   const kinds = activeKinds();
+  if (!best && HOVER.has(st.ov)) { const c = hoverPoint(ed, x, y, tol, st.ov); if (c) { all?.push(c); return c; } }
   if (!S.EXTRA_KINDS.some((k) => kinds.has(k))) { st.dwell = null; return best; }
   const base = baseOf(ed);
   const near = nearShapes(ed, x, y, tol);
@@ -226,7 +240,7 @@ function onToolPoint(ed, tt, op, p, e) {
     const ov = st.ov;
     setOv(ed, null);
     if (picked && ov !== 'none' && snap?.k !== ov) {
-      ed.app.message(t('{v} noktası bulunamadı — geçersiz nokta', { v: S.SNAP_NAMES[ov] }), true);
+      ed.app.message(t('{v} noktası bulunamadı — geçersiz nokta', { v: S.SNAP_NAMES[ov].replace(/ nokta(sı)?$/, '') }), true); // "Uç noktası bulunamadı"
       ed.app.prompt(st.chain ? chainPrompt(tt) : tt.prompt);
       return undefined;
     }

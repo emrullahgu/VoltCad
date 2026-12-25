@@ -2,7 +2,7 @@
 // Saklama yeri AutoCAD ile aynıdır:
 //   çizim (drawing)   FILLETRAD, CHAMFERA…D, PLINEWID, PDMODE, PDSIZE, MIRRTEXT, PELLIPSE, SPLINESEGS, SPLINETYPE
 //                     → doc.header; .vcad ile (docExt.actrec) ve DXF başlığıyla saklanır
-//   kullanıcı (registry) OFFSETGAPTYPE, TRIMMODE, TRIMEXTENDMODE, EDGEMODE, PROJMODE, ARRAYTYPE, ARRAYASSOCIATIVITY, PEDITACCEPT
+//   kullanıcı (registry) OFFSETGAPTYPE, TRIMMODE, TRIMEXTENDMODE, EDGEMODE, PROJMODE, ARRAYTYPE, ARRAYASSOCIATIVITY, PEDITACCEPT, ATTREQ
 //   oturum (session)  OFFSETDIST, CIRCLERAD, POLYSIDES, CHAMMODE, COPYMODE, SPLMETHOD, SPLKNOTS, SPLDEGREE, AREA, PERIMETER, DISTANCE, LASTANGLE
 import { SYSVARS, docOf, toNumber, normalizeTyped } from './sysvars.js';
 import { t } from './i18n.js';
@@ -71,6 +71,7 @@ reg('PROJMODE', 1, [0, 1, 2], t('KIRP ve UZAT izdüşümü (0 yok, 1 UCS, 2 gör
 reg('ARRAYTYPE', 0, [0, 1, 2], t('Varsayılan dizi türü (0 dikdörtgen, 1 yol, 2 polar)'));
 reg('ARRAYASSOCIATIVITY', 1, [0, 1], t('Yeni diziler ilişkili (1) ya da ayrı nesneler (0)'));
 reg('PEDITACCEPT', 0, [0, 1], t('PEDIT polyline olmayan nesneyi sormadan dönüştürür (1)'));
+reg('ATTREQ', 1, [0, 1], t('Blok eklerken öznitelik değerleri sorulur (1) ya da varsayılanlar kullanılır (0)'));
 
 // ---- oturum
 SYSVARS.define('OFFSETDIST', {

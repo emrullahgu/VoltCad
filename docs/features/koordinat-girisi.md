@@ -34,8 +34,9 @@ Nesne isteyen istemlerde (YUVARLA, ÖTELE, KIRP …) sürekli yakalama ve ızgar
 
 ## Betik ve LISP
 
-- LINE `U`, PLINE yay, CIRCLE `3P`/`2P`/`TTR`, ARC, RECTANG, POLYGON, ROTATE/SCALE `C` ve `R`, DIMLINEAR ve DIMALIGNED seçenekleri betikte de yazılan komutla aynı sonucu verir. Düz kullanım hızlı yoldan çizilir.
+- LINE `U`, PLINE yay, CIRCLE `3P`/`2P`/`TTR`, ARC, RECTANG, POLYGON, ROTATE/SCALE `C` ve `R`, COPY (birden çok nokta, `A`, `O`, Enter ile yer değiştirme), MOVE (`D`, Enter), DIMLINEAR ve DIMALIGNED seçenekleri betikte de yazılan komutla aynı sonucu verir. Düz kullanım hızlı yoldan çizilir.
 - INSERT, dönme açısından sonra öznitelik değerlerini blok tanımındaki sırayla okur. `""` ya da eksik değer varsayılanı bırakır. Sabit ve önceden ayarlı öznitelikler sorulmaz; `ATTREQ` 0 iken hiçbiri sorulmaz.
+- Dilden bağımsız önekli sözcükler (`_M`, `_LA`, `_W`, `_Y`) ve noktadan önceki `_non` kabul edilir. `-LAYER` içinde `C`, `LT`, `LW` sonrasında katman adı yerine `""` geçerli katmandır.
 
 ## Sınırlar
 

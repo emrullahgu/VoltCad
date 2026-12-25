@@ -53,6 +53,13 @@ const storage = () => { try { return globalThis.localStorage || null; } catch { 
 const DXF_TYPE = { POLYLINE2D: 'POLYLINE', POLYLINE3D: 'POLYLINE', MLEADER: 'MULTILEADER' };
 const RECORDER_TOOLS = new Set(['actrecord', 'actstop', 'actplay', 'actmanager', 'actbasepoint', 'actuserinput', 'actusermessage', 'sysvarmonitor']);
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+/** Zamanlayıcısız nefes: setTimeout(0) belirteç başına 4–15 ms bekletir (binlerce ölçülü betik dakikalar sürerdi) */
+let chan = null; const waiting = [];
+const breath = () => new Promise((r) => {
+  if (typeof setImmediate === 'function') { setImmediate(r); return; }
+  if (!chan) { chan = new MessageChannel(); chan.port1.onmessage = () => waiting.shift()?.(); }
+  waiting.push(r); chan.port2.postMessage(0);
+});
 const dialogOpen = () => { try { return !!globalThis.document?.getElementById('dlg')?.open; } catch { return false; } };
 
 SYSVARS.attachStorage(storage());
@@ -369,7 +376,7 @@ export async function driveCommand(raw, eng) {
       L.lisp.runCommand(up).catch((err) => { if (!err?.lispCancel) msg(`${up}: ${err.message}`, true); }).finally(() => { lispDone = true; if (ed.tool?.name === 'lispask') ed.cancel(true); });
     } else ed.run(name0);
     for (let guard = 0; guard < 1e6; guard++) {
-      await tick();
+      await (ed.tool && !ed.tool.busy && lispDone ? breath() : tick()); // araç girdi bekliyorsa beklenecek bir şey yok
       if (dialogOpen()) { await tick(80); continue; }
       if (eng.q !== myQ) { await tick(20); continue; } // LISP içi (command …) çalışıyor: kendi belirteçleri var
       const active = !!(ed.tool || ed.lispSelect || ed.pendingCommand);

@@ -82,3 +82,22 @@ test('CIRCLE 2N TAN TAN: doğru dairenin merkezinden geçse de çözülür; büy
   const d = cizim().go('L', '5000000,0', '5000100,0', '', 'C', '5000050,50', '10', 'C', '2P', 'TAN', [5000050, 0], 'TAN', [5000050, 60]);
   near(d.last('CIRCLE').radius, 30);
 });
+
+test('yazılan END / MID / QUA nesnenin herhangi bir yerine tıklanınca bulunur (AutoCAD); sürekli yakalama değişmez', () => {
+  const son = (k, p, ...ciz) => { const c = cizim(); Object.assign(c.ed.r.view, { s: 20, cx: 0, cy: 0 }); c.go(...ciz, 'L', k, p); assert.deepEqual(c.errs(), []); return c.ed.tool.pts?.at(-1) ?? c.ed.lastPoint; };
+  const P = (p, x, y) => { near(p[0], x); near(p[1], y); };
+  P(son('END', [2, 0], 'L', '0,0', '10,0', ''), 0, 0);
+  P(son('END', [7, 0], 'L', '0,0', '10,0', ''), 10, 0);
+  P(son('MID', [2, 0], 'L', '0,0', '10,0', ''), 5, 0);
+  P(son('MID', [10, 1], 'REC', '0,0', '10,6'), 10, 3); // tıklanan kenarın ortası
+  P(son('QUA', [3 * Math.cos(1), 3 * Math.sin(1)], 'C', '0,0', '3'), 0, 3);
+  P(son('MID', [5 * Math.cos(0.3), 5 * Math.sin(0.3)], 'A', 'C', '0,0', '5,0', '0,5'), 5 * Math.SQRT1_2, 5 * Math.SQRT1_2);
+  // spline çizim parçalarıyla değil kendi uçlarıyla
+  P(son('END', [0.4, 0], 'SPL', '0,0', '5,0', '10,0', ''), 0, 0);
+  // boşa tıklama: nokta alınmaz, ileti düzgün
+  const c = cizim().go('L', 'END', [50, 50]);
+  assert.match(c.msg, /^Uç noktası bulunamadı/);
+  // sürekli END uzaktan çekmez
+  const d = cizim(); Object.assign(d.ed.r.view, { s: 20, cx: 0, cy: 0 }); d.go('L', '0,0', '10,0', '', 'L', [2, 0]);
+  P(d.ed.lastPoint, 2, 0);
+});

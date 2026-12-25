@@ -210,6 +210,13 @@ export function endpointsOf(sh) {
   return [ellPoint(sh, sh.u0), ellPoint(sh, sh.u1)];
 }
 
+/** Şeklin orta noktası (sınırlı doğru, açık yay / elips yayı) */
+export function midsOf(sh) {
+  if (sh.t === 'seg') return sh.inf ? [] : [midBetween(sh.a, sh.b)];
+  if (sh.full) return [];
+  return [sh.t === 'arc' ? arcPoint(sh, (sh.a0 + sh.a1) / 2) : ellPoint(sh, (sh.u0 + sh.u1) / 2)];
+}
+
 /** Doğruda parametre: t ∈ ℝ, ayak noktası */
 function segProj(sh, q) {
   const d = sub(sh.b, sh.a), L2 = dot(d, d);

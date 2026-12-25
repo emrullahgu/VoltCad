@@ -7,7 +7,7 @@ import { explodeEntity } from './modify.js';
 import { ACI, setLayerColor } from './colors.js';
 import { erasing } from './oops.js';
 import { runUndoTokens, mergeSince } from './undomem.js';
-import { parseModeList } from './snaps.js';
+import { parseModeList, parseOverride } from './snaps.js';
 import { parseOnOff, parseSnapGridOpt } from './tracking.js'; // Ü1.8
 import { SYSVARS } from './sysvars.js';
 import { registry as EXT } from './ext-api.js';
@@ -15,7 +15,7 @@ import { t } from './i18n.js';
 import { parseCoord, coordPoint } from './cmdline/coord.js';
 import { attdefList, planInsert } from './block/core.js';
 import { linearDim, autoRotation } from './smartdim.js';
-import { needsEditorCommand, isOptionWord } from './cmdline/scriptroute.js';
+import { needsEditorCommand, isOptionWord, moveNeedsEditor } from './cmdline/scriptroute.js';
 import { SELECT_KW, allIds, lastId, groupIds } from './selectobj.js'; // Ü3.2
 import { matchKeyword } from './prompt.js';
 import { addArea } from './selection.js'; // Ü3.4
@@ -23,6 +23,8 @@ import { polySelect, ptsBox } from './selectgeom.js';
 import { pgpState, lookupDefault, upName } from './cmdline/pgp.js'; // Ü1.3
 
 const D2R = Math.PI / 180;
+/** Dilden bağımsız önek ("_M", "_.Y") atılmış seçenek sözcüğü */
+const bare = (v) => String(v ?? '').replace(/^[_.]+(?=[a-z?])/i, '');
 const COLOR_NAMES = { RED: 1, KIRMIZI: 1, YELLOW: 2, SARI: 2, GREEN: 3, YESIL: 3, 'YEŞİL': 3, CYAN: 4, BLUE: 5, MAVI: 5, 'MAVİ': 5, MAGENTA: 6, WHITE: 7, BEYAZ: 7, BYLAYER: 256, BYBLOCK: 0 };
 const JUST = { L: [0, 0], C: [1, 0], R: [2, 0], A: [3, 0], M: [4, 0], F: [5, 0], TL: [0, 3], TC: [1, 3], TR: [2, 3], ML: [0, 2], MC: [1, 2], MR: [2, 2], BL: [0, 1], BC: [1, 1], BR: [2, 1] };
 
@@ -106,6 +108,7 @@ export class CommandEngine {
       if (tk == null) throw new LispError('*İptal*');
       if (typeof tk === 'string') return this.parsePoint(tk, base);
     }
+    while (typeof tk === 'string' && parseOverride(tk)?.none) tk = await this.next(); // "_non" nokta: betikte zaten yakalama yoktur
     if (Array.isArray(tk)) { const p = toPoint(tk); this.host.lastPoint = p; return p; }
     if (typeof tk === 'string') return this.parsePoint(tk, base);
     throw new LispError(t('nokta bekleniyordu: {tok}', { tok: String(tk) }));
@@ -209,6 +212,14 @@ export class CommandEngine {
     return false;
   }
 
+  /** Yarıda kalan kısa yolu düzenleyicinin komutuna devreder: verilen belirteçler kalanların önüne geçer */
+  async driveFrom(raw, ...tokens) {
+    this.q.unshift(...tokens);
+    if (await this.drive(raw)) return true;
+    this.q.splice(0, tokens.length);
+    return false;
+  }
+
   async exec(raw) {
     const name = raw.toUpperCase().replace(/^[_.]+/, '').replace(/^[_.]+/, '');
     const n = name.replace(/^-/, '');
@@ -276,8 +287,8 @@ export class CommandEngine {
       case 'TEXT': case 'DTEXT': case 'DT': {
         let ha = 0, va = 0;
         let tk = this.peek();
-        if (typeof tk === 'string' && /^(J|JUSTIFY|Y|YASLA)$/i.test(tk)) { this.q.shift(); const j = String(await this.next()).toUpperCase(); [ha, va] = JUST[j] || [0, 0]; }
-        else if (typeof tk === 'string' && JUST[tk.toUpperCase()] && !/[,<@]/.test(tk)) { this.q.shift(); [ha, va] = JUST[tk.toUpperCase()]; }
+        if (typeof tk === 'string' && /^(J|JUSTIFY|Y|YASLA)$/i.test(bare(tk))) { this.q.shift(); const j = bare(await this.next()).toUpperCase(); [ha, va] = JUST[j] || [0, 0]; }
+        else if (typeof tk === 'string' && JUST[bare(tk).toUpperCase()] && !/[,<@]/.test(tk)) { this.q.shift(); [ha, va] = JUST[bare(tk).toUpperCase()]; }
         const p = await this.point(null, t('Başlangıç noktası: '));
         const h = await this.number(t('Yükseklik: '));
         const rot = await this.number(t('Açı: '));
@@ -288,7 +299,9 @@ export class CommandEngine {
       }
       case 'ERASE': case 'E': { const ids = await this.selection(); erasing(this.doc, ids, () => this.doc.deleteIds(t('Sil'), ids)); return; }
       case 'MOVE': case 'M': case 'COPY': case 'CO': case 'CP': {
-        const ids = await this.selection(); const b = await this.point(); const d = await this.point(b);
+        const ids = await this.selection();
+        if (ids.length && moveNeedsEditor(this.q, !n.startsWith('M'))) { this.q.unshift(new PickSet(ids), ''); if (await this.drive(raw)) return; this.q.splice(0, 2); } // çoklu kopya, Enter ile yer değiştirme, seçenekler
+        const b = await this.point(); const d = await this.point(b);
         this.doc.transformIds(n.startsWith('M') ? t('Taşı') : t('Kopyala'), ids, translate(d[0] - b[0], d[1] - b[1]), !n.startsWith('M'));
         if (!n.startsWith('M') && this.isEnd(this.peek()) && this.q.length) this.q.shift();
         return;
@@ -307,7 +320,7 @@ export class CommandEngine {
       }
       case 'MIRROR': case 'MI': {
         const ids = await this.selection(); const p1 = await this.point(), p2 = await this.point(p1);
-        let del = false; const tk = this.peek(); if (typeof tk === 'string' && /^[YyEeNnHh]$/.test(tk)) { this.q.shift(); del = /^[YyEe]$/.test(tk); } else if (tk === '') this.q.shift();
+        let del = false; const tk = this.peek(); if (typeof tk === 'string' && /^([YyEeNnHh]|yes|no|evet|hayır)$/i.test(bare(tk))) { this.q.shift(); del = /^[YyEe]/.test(bare(tk)); } else if (tk === '') this.q.shift();
         const a = Math.atan2(p2[1] - p1[1], p2[0] - p1[0]), c = Math.cos(2 * a), s = Math.sin(2 * a);
         this.doc.transformIds(t('Aynala'), ids, mul(translate(p1[0], p1[1]), mul([c, s, s, -c, 0, 0], translate(-p1[0], -p1[1]))), !del);
         return;
@@ -319,15 +332,16 @@ export class CommandEngine {
       }
       case 'CHPROP': case 'CHANGE': case 'CH': {
         const ids = await this.selection();
-        if (n === 'CHANGE' && typeof this.peek() === 'string' && /^P$/i.test(this.peek())) this.q.shift();
+        if (n === 'CHANGE' && typeof this.peek() === 'string' && /^P$/i.test(bare(this.peek()))) this.q.shift();
         for (;;) {
           const tk = await this.next();
           if (this.isEnd(tk)) break;
-          const k = String(tk).toUpperCase();
+          const k = bare(tk).toUpperCase();
           if (k === 'LA' || k === 'LAYER') { const v = await this.text(); if (!this.doc.layers.has(v)) this.doc.addLayer(v); this.doc.modifyIds(t('Katman'), ids, (e) => { e.layer = v; }); }
           else if (k === 'C' || k === 'COLOR') { const v = colorOf(await this.text()); this.doc.modifyIds(t('Renk'), ids, (e) => { e.colorIndex = v; delete e.color; }); }
           else if (k === 'LT' || k === 'LTYPE') { const v = await this.text(); this.doc.modifyIds(t('Çizgi tipi'), ids, (e) => { e.lineType = v.toUpperCase(); }); }
           else if (k === 'S' || k === 'LTSCALE') { const v = await this.number(); this.doc.modifyIds(t('Tip ölçeği'), ids, (e) => { e.lineTypeScale = v; }); }
+          else if (/^(LW|LWEIGHT|T|THICKNESS|TR|TRANSPARENCY)$/.test(k) && await this.driveFrom('CHPROP', new PickSet(ids), '', tk)) return;
           else throw new LispError(t('CHPROP: bilinmeyen özellik "{tok}"', { tok: tk }));
         }
         return;
@@ -336,20 +350,22 @@ export class CommandEngine {
         for (;;) {
           const tk = await this.next();
           if (this.isEnd(tk)) break;
-          const k = String(tk).toUpperCase();
+          const k = bare(tk).toUpperCase();
           const names = async () => String(await this.text()).split(',').map((s) => s.trim()).filter(Boolean);
           const match = (pat) => [...this.doc.layers.values()].filter((L) => pat.some((p) => wc(L.name, p)));
+          const target = async () => { const l = await names(); return l.length ? match(l) : [this.doc.layers.get(ed.currentLayer)].filter(Boolean); }; // Enter: geçerli katman
           if (k === 'M' || k === 'MAKE') { const v = await this.text(); this.doc.addLayer(v); ed.currentLayer = v; }
           else if (k === 'S' || k === 'SET') { const v = await this.text(); if (!this.doc.layers.has(v)) throw new LispError(t('katman yok: {name}', { name: v })); ed.currentLayer = v; }
           else if (k === 'N' || k === 'NEW') for (const v of await names()) this.doc.addLayer(v);
-          else if (k === 'C' || k === 'COLOR') { const col = colorOf(await this.text()); const ls = match(await names()); for (const L of ls) if (ACI[col]) setLayerColor(L, ACI[col], col); }
-          else if (k === 'LT' || k === 'LTYPE') { const lt = (await this.text()).toUpperCase(); for (const L of match(await names())) L.lt = lt; }
+          else if (k === 'C' || k === 'COLOR') { const col = colorOf(await this.text()); const ls = await target(); for (const L of ls) if (ACI[col]) setLayerColor(L, ACI[col], col); }
+          else if (k === 'L' || k === 'LT' || k === 'LTYPE') { const lt = (await this.text()).toUpperCase(); for (const L of await target()) L.lt = lt; }
           else if (k === 'ON') for (const L of match(await names())) L.off = false;
           else if (k === 'OFF') for (const L of match(await names())) L.off = true;
           else if (k === 'F' || k === 'FREEZE') for (const L of match(await names())) L.frozen = true;
           else if (k === 'T' || k === 'THAW') for (const L of match(await names())) L.frozen = false;
           else if (k === 'LO' || k === 'LOCK') for (const L of match(await names())) L.locked = true;
           else if (k === 'U' || k === 'UNLOCK') for (const L of match(await names())) L.locked = false;
+          else if (/^(LW|LWEIGHT|P|PLOT|TR|TRANSPARENCY|R|RENAME|[?])$/.test(k) && await this.driveFrom('-LAYER', tk)) return; // gerçek komut buradan sürdürür
           else throw new LispError(t('LAYER: bilinmeyen seçenek "{tok}"', { tok: tk }));
         }
         this.host.app?.onLayers?.(); this.host.app?.renderer.request();
@@ -382,7 +398,7 @@ export class CommandEngine {
         return;
       }
       case 'ZOOM': case 'Z': {
-        const tk = String(await this.next() ?? 'E').toUpperCase();
+        const tk = bare(await this.next() ?? 'E').toUpperCase();
         if (tk === 'W' || tk === 'WINDOW') { const a = await this.point(), b = await this.point(); this.host.app?.renderer.zoomBox([Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]); }
         else this.host.app?.renderer.zoomExtents();
         return;

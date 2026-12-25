@@ -1,6 +1,8 @@
 // Betik / LISP (command …): motorun kısa yolu yalnız düz çizimi bilir (LINE noktalar, CIRCLE merkez yarıçap …). Seçenek
 // kullanılan satır düzenleyicinin gerçek komutuna yönlendirilir (src/ext/actrec.js driveCommand): istem sırası, seçenekler ve
 // varsayılanlar yazılan komutla aynı olur. Karar yalnız sıradaki belirteçlere bakılarak, hiçbiri tüketilmeden verilir.
+import { parseCoord } from './coord.js';
+
 const WORD = /^[_.]*[a-zçğıöşü]/i; // anahtar sözcük ("C", "_CLOSE", "yaRıçap")
 const DIGIT_KW = /^_?[23][PN]$/i;  // CIRCLE 3P / 2P
 const word = (v) => typeof v === 'string' && (WORD.test(v) || DIGIT_KW.test(v)) && !/[,<]/.test(v);
@@ -32,3 +34,10 @@ export function needsEditorCommand(n, q) {
 }
 /** ROTATE / SCALE: taban noktasından sonra Kopya / Referans */
 export const isOptionWord = word;
+/** MOVE / COPY, seçimden sonra (q: baz noktası, ikinci nokta …): seçenek, Enter ile yer değiştirme ya da birden çok kopya var mı */
+export function moveNeedsEditor(q, copy) {
+  if (word(q[0]) || word(q[1]) || (q.length > 1 && (q[1] === '' || q[1] === null))) return true;
+  if (!copy) return false;
+  // ikinci noktadan sonraki sözcük yeni komut olabilir (sondaki Enter'ı yazılmamış eski betikler): yalnız nokta kopyayı sürdürür
+  return Array.isArray(q[2]) || (typeof q[2] === 'string' && !!parseCoord(q[2]));
+}
