@@ -1,6 +1,7 @@
 // Dosyadan gelen (blok grafikli) ölçünün *D bloğundaki değer yazısı — saf mantık (geometry.js kullanır).
 // Ölçü ölçeklenince ya da metni değişince blok içindeki sayı da güncellenir; AutoCAD yeniden ürettiğinde aynı değeri yazar.
 import { dimIsUnit, dimLengthText, parseLength } from './units.js';
+import { shownMeasures, xfScale } from './dim/measure.js';
 
 const NUM_RE = /\d+(?:[.,]\d+)?/g;
 /** MTEXT biçim kodlarının (\H2.5x; \A1; \C1; …) içindeki sayılar değer sayılmaz: aynı uzunlukta boşlukla örtülür */
@@ -66,9 +67,6 @@ export function retextDim(ents, from, to, dd = null) {
   return false;
 }
 
-/** Açısal ölçü mü (ölçekle değeri değişmez) */
-export const isAngularDim = (e) => e?.type === 'DIMENSION' && [2, 5].includes((e.dimensionType ?? 0) & 15);
-
 const cache = new WeakMap();
 /**
  * Ekran: ölçeklenmiş (e._xf) ya da metni değişmiş blok grafikli ölçünün blok içeriği; değişiklik yoksa blk'nin kendisi.
@@ -77,14 +75,14 @@ const cache = new WeakMap();
 export function dimDisplayBlock(e, blk) {
   const p = e?._pass, sn = p?.snap;
   if (!sn || !Array.isArray(blk?.entities)) return blk;
-  const x = e._xf, sc = x ? Math.sqrt(Math.abs(x[0] * x[3] - x[1] * x[2])) || 1 : 1;
+  const sc = xfScale(e);
   const txt = typeof e.text === 'string' ? e.text : '';
   if (Math.abs(sc - 1) < 1e-9 && txt === (sn.text ?? '')) return blk;
   const key = sc + '|' + txt, hit = cache.get(e);
   if (hit && hit.key === key && hit.src === blk.entities) return hit.b;
   const entities = blk.entities.map((q) => (q?.type === 'MTEXT' || q?.type === 'TEXT' ? { ...q } : q));
-  const m0 = (Number(sn.measurement) || 0) * (p.dd?.lfac || 1);
-  retextDim(entities, { text: sn.text ?? '', m: m0 }, { text: txt, m: isAngularDim(e) ? m0 : m0 * sc }, p.dd);
+  const { m0, m } = shownMeasures(e);
+  retextDim(entities, { text: sn.text ?? '', m: m0 }, { text: txt, m }, p.dd);
   const b = { ...blk, entities };
   cache.set(e, { key, src: blk.entities, b });
   return b;

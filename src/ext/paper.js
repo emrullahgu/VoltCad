@@ -21,14 +21,14 @@ import { syncTransDims, rebindTransDims } from '../layout/transdim.js';
 import { scalePicker } from './scalelist.js';
 import { modelVports } from './tiles.js';
 import { isReviewActive } from './review.js';
-import { layoutUnitMm } from '../plot/pagesetup.js';
+import { layoutPageUnitMm } from '../plot/layoutpage.js';
 import { t, tn } from '../i18n.js';
 
 /** Yeni pencerelerin katmanı: çizdirilmez (VoltCAD çerçeveyi hiç çizdirmez; bayrak dosyayı başka programda açanlar içindir) */
 export const VP_LAYER = 'PENCERE';
 const H = () => getHost(), md = () => H().modelDoc;
 /** 1 model birimi kaç kâğıt birimi: kâğıt mm ya da inçtir (sayfa ayarı) */
-const unit = () => H().unitMm() / layoutUnitMm(md(), curL()?.name);
+const unit = () => H().unitMm() / layoutPageUnitMm(md(), curL()?.name);
 const say = (m, bad = false) => H().app.message?.(m, bad);
 /** Akış araç ed.tool olduktan sonra başlar (autoRun): hiç istem göstermeden biten komut (pencere yok, kilitli…) açık kalmaz */
 const paperTool = (name, start) => registerTool(name, (ed) => { const z = promptTool(ed, { start() {}, autoRun: () => start(ed, z) }); return z; });

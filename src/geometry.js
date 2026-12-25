@@ -3,6 +3,7 @@
 import { clipNested } from './xclip.js'; // döngüsel içe aktarma: yalnız çağrı anında kullanılır
 import { mlinePaths } from './mline.js';
 import { dimDisplayBlock } from './dimblock.js'; // Ü2.10b
+import { shownMeasures, isAngularDim } from './dim/measure.js';
 import { tessRaster, imgBox } from './raster/prims.js'; // Ü2.4
 import { tameAngle } from './angle.js'; // Ü7
 import { checkSplineDegree } from './drawinglimits.js';
@@ -691,7 +692,7 @@ export function tess(e, ctx, out) {
       } else if (e.type === 'ACAD_TABLE') {
         tableGrid(e, pl, text); // u2-1-ole: grafik bloğu çözülemeyen tablo hücre verisinden çizilir
       } else if (e.type !== 'INSERT' && e.textPoint) {
-        dtext(e.textPoint.x, e.textPoint.y, 2.5, e.textRotation || 0, e.text || String(+(e.measurement || 0).toFixed(2)), 'center', 'middle');
+        dtext(e.textPoint.x, e.textPoint.y, 2.5, e.textRotation || 0, e.text || String(+(shownMeasures(e).m * (isAngularDim(e) ? 180 / Math.PI : 1)).toFixed(2)), 'center', 'middle');
       }
       if (e.attribs?.length) for (const [dx, dy] of e.columnCount > 1 || e.rowCount > 1 ? cellOffsets(e, ctx.pass?.full) : ONE_CELL) { // MINSERT: öznitelikler her hücrede
         const extra = dx || dy, am = extra ? mul(m, translate(dx, dy)) : m, bud = ctx.budget || (extra ? ctx.pass : null);

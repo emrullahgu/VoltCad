@@ -10,6 +10,7 @@ import { layoutMText } from '../text/mtextlayout.js';
 import { hasFormatting } from '../text/mtext.js';
 import { dv, tickSize, arrowKey, arrowParts, ARROWS } from './vars.js';
 import { dimString } from './format.js';
+import { xfScale } from './measure.js'; // bloksuz dosya ölçüsü ölçeklenince
 
 const TAU = Math.PI * 2;
 const XY = (x, y) => ({ x, y });
@@ -185,7 +186,7 @@ function drawLinear(pen) {
   const u = XY(G.ux * flip, G.uy * flip), D = hyp(G.q1, G.q2), base = Math.atan2(G.uy, G.ux), dirA = Math.atan2(u.y, u.x);
   const at = (s, n = 0) => XY(G.q1.x + u.x * s + up.x * n, G.q1.y + u.y * s + up.y * n);
   const rot0 = readable(base), up = XY(-Math.sin(rot0), Math.cos(rot0));
-  const [above, below] = splitX(dimString(e, G.meas));
+  const [above, below] = splitX(dimString(e, e._native ? G.meas : G.meas * xfScale(e)));
   const tb = textBlock(e, above, o), tb2 = textBlock(e, below, o);
   const a1 = pen.len(0), a2 = pen.len(1), w = Math.max(tb?.w || 0, tb2?.w || 0);
   const outer = (G.off1 + G.off2) * (up.x * G.nx + up.y * G.ny) >= 0 ? 1 : -1; // ölçü çizgisinin tanım noktalarından uzak yanı

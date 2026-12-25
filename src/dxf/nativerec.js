@@ -13,7 +13,8 @@ import { cannoOut, writeCanno } from './canno.js'; // CANNOSCALE
 import { scaleListOf } from '../scalelist.js';
 import { dimIsUnit } from '../units.js';
 import { stylePtr } from './styledicts.js'; // dosya uyumu: stil sözlükleri
-import { retextDim, isAngularDim } from '../dimblock.js';
+import { retextDim } from '../dimblock.js';
+import { shownMeasures } from '../dim/measure.js';
 import { dimStyleRecords, dimStylePairs, DXF_CODES, LATE_CODES } from '../dimstyle.js';
 import { lateOf, LATE_PAIR, LATE_KEY } from '../dim/dxfref.js';
 
@@ -259,8 +260,8 @@ function dimBlockFor(e, w, st, { M, sc, retext, prefix = null }) {
   }
   const ents = structuredClone(b.entities.filter(Boolean).map(plain));
   for (const x of ents) { delete x.handle; delete x.uid; for (const a of x.attribs || []) if (a) { delete a.handle; delete a.uid; } }
-  const p = e._pass, sn = p?.snap || {}, m0 = (Number(sn.measurement ?? e.measurement) || 0) * (p?.dd?.lfac || 1);
-  if (retext || (M && !near(sc, 1))) retextDim(ents, { text: sn.text ?? '', m: m0 }, { text: typeof e.text === 'string' ? e.text : '', m: isAngularDim(e) ? m0 : m0 * sc }, p?.dd);
+  const p = e._pass, sn = p?.snap || {}, { m0, m } = shownMeasures(e);
+  if (retext || (M && !near(sc, 1))) retextDim(ents, { text: sn.text ?? '', m: m0 }, { text: typeof e.text === 'string' ? e.text : '', m }, p?.dd);
   if (M) for (const x of ents) transformEntity(x, M);
   const name = w.dimName(prefix || 'D');
   w.addBlock(name, ents);

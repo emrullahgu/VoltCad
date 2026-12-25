@@ -4,14 +4,14 @@ import { CadDocument } from '../src/document.js';
 import { writeDxf2004 } from '../src/dxf2004.js';
 import { parseDrawing } from '../src/parsecore.js';
 let libP = null;
-export async function openDxf(txt) {
+export async function openDxf(txt, doc = new CadDocument()) {
   const { LibreDwg, Dwg_File_Type, Dwg_Object_Type } = await import('@mlightcad/libredwg-web');
   libP ||= LibreDwg.create(fileURLToPath(new URL('../node_modules/@mlightcad/libredwg-web/wasm/', import.meta.url)) + '/');
   const buf = Buffer.from(txt);
   const db = parseDrawing(await libP, { Dwg_File_Type, Dwg_Object_Type }, 'x.dxf', buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length));
-  const doc = new CadDocument();
   doc.load(db, 'x');
   return doc;
 }
-export const reopen = (doc) => openDxf(writeDxf2004(doc));
+/** into: içine açılacak belge (ör. komut düzeneğinin çizimi) */
+export const reopen = (doc, into) => openDxf(writeDxf2004(doc), into);
 export const dims = (doc) => doc.order.map((id) => doc.items.get(id).e).filter((e) => e.type === 'DIMENSION');

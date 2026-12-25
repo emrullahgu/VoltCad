@@ -7,33 +7,9 @@ import { varsFromPairs } from './dxfref.js';
 import { LATE_VARS } from './vars.js';
 import { transformEntity } from '../document.js';
 import { restoreNative } from '../dimassoc.js';
+import { planePoint as P, rawOf, twoLine } from './measure.js';
 
 const R2D = 180 / Math.PI;
-const P = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: p.x, y: p.y, z: 0 } : null);
-const near = (p, q) => p && q && Math.hypot(p.x - q.x, p.y - q.y) <= 1e-6 * Math.max(1, Math.abs(p.x), Math.abs(p.y));
-
-/** Ham kayıttan ölçü alanları (alt sınıf başına ilk değer) — nokta uyuşmuyorsa (nesne düzenlendi) null */
-function rawOf(e) {
-  const rec = e._pass?.rec;
-  if (!Array.isArray(rec)) return null;
-  const v = {};
-  let sub = '';
-  for (const [c, x] of rec) {
-    if (c === 100) { sub = String(x).trim(); continue; }
-    if (c >= 1000) break;
-    if (!/^AcDb.*Dimension/.test(sub)) continue;
-    if (v[c] === undefined) v[c] = x;
-  }
-  const pt = (c) => (v[c] !== undefined && v[c + 10] !== undefined ? { x: +v[c], y: +v[c + 10], z: 0 } : null);
-  if (e.definitionPoint && !near(pt(10), e.definitionPoint)) return null;
-  return { v, pt, sub };
-}
-const cross = (a, b, c, d) => {
-  const ux = b.x - a.x, uy = b.y - a.y, wx = d.x - c.x, wy = d.y - c.y, den = ux * wy - uy * wx;
-  if (Math.abs(den) < 1e-12 * (Math.hypot(ux, uy) * Math.hypot(wx, wy) || 1)) return null;
-  const t = ((c.x - a.x) * wy - (c.y - a.y) * wx) / den;
-  return { x: a.x + ux * t, y: a.y + uy * t, z: 0 };
-};
 /** XDATA'dan ACAD DSTYLE bölümünü çıkarır (değerler ölçünün kendi alanlarına geçti) */
 export function stripDstyle(xd) {
   const out = [];
@@ -46,17 +22,6 @@ export function stripDstyle(xd) {
   }
   return out.filter((p, i) => !(p[0] === 1001 && String(p[1]).trim().toUpperCase() === 'ACAD' && (i === out.length - 1 || out[i + 1][0] === 1001)));
 }
-/** İki doğrulu açı: X merkezden, konumun bulunduğu bölgeyi sınırlayan uçlar */
-function twoLine(a, b, c, d, loc) {
-  const X = cross(a, b, c, d);
-  if (!X) return null;
-  const dir = (p, q) => { const f = Math.hypot(p.x - X.x, p.y - X.y) >= Math.hypot(q.x - X.x, q.y - X.y) ? p : q; return { x: f.x - X.x, y: f.y - X.y }; };
-  const u = dir(a, b), w = dir(c, d), l = { x: loc.x - X.x, y: loc.y - X.y }, den = u.x * w.y - u.y * w.x;
-  const s = Math.sign((l.x * w.y - l.y * w.x) / den) || 1, t = Math.sign((u.x * l.y - u.y * l.x) / den) || 1; // konum = s·u + t·w bölgesi
-  const p = { x: X.x + u.x * s, y: X.y + u.y * s, z: 0 }, q = { x: X.x + w.x * t, y: X.y + w.y * t, z: 0 };
-  return { centerPoint: X, firstPoint: p, arcPoint: q };
-}
-
 /** Temel değişkenler (DXF_CODES) çiftlerden; out'ta bulunanlar korunur */
 function basicVars(m, out) {
   for (const [k, c] of Object.entries(DXF_CODES)) {

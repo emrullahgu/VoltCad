@@ -14,6 +14,7 @@
 import { isTiltedOcs, ocsMatrix, ocsApply, planeCopy } from './ocs.js';
 import { t } from './i18n.js';
 import { dimString } from './dim/format.js';
+import { rawMeasure, isAngularDim } from './dim/measure.js';
 
 export const TAU = Math.PI * 2;
 /** AutoCAD varsayılanı: DIMDLI 3,75 / DIMTXT 2,5 = 1,5 */
@@ -196,6 +197,7 @@ export const ordinateAxis = (feature, leader, ang = 0) => { const [x, y] = rotV(
 
 /** Ölçü değeri (çizim birimi; açısal: derece) — iletiler ve testler için */
 export function dimValue(e) {
+  if (e?.type === 'DIMENSION' && !e._native && !e._kind) { const v = rawMeasure(e); return isAngularDim(e) ? (v * 180) / Math.PI : v; } // dosyadan gelen ölçü: bekleyen ölçekle
   const info = dimInfo(e);
   if (e?._kind === 'rad' || e?._kind === 'jog') return e.radius;
   if (e?._kind === 'dia') return 2 * e.radius;
