@@ -32,6 +32,7 @@ import { importPdf, importPoints, loadPdfjs } from './pdfimport.js';
 import { SAMPLE_LISP, SAMPLE_LISP_NAME } from './lisp-samples.js';
 import { HATCH_PATTERNS } from './editor.js';
 import { installStaleGuard } from './ui/stale.js';
+import { hasWork } from './tabs/emptydoc.js';
 import { renderCalc, selectionLengthM } from './ui/calc-panel.js';
 import { initPanelUI, boqDialog, panelDialog } from './ui/panel-ui.js';
 import { stringifyIdle, recordBytes } from './bigjson.js'; // otomatik kayıt çizimi dondurmaz
@@ -1851,7 +1852,7 @@ const IDB = {
 let lastAutosave = 0;
 setInterval(async () => { // Ü5.9: sekmeler etkinken kurtarma kaydı bütün çizimler için src/ext/filetabs.js'tedir
   if (EXT.fileTabs) return;
-  if (!doc.dirty || !doc.items.size || Date.now() - lastAutosave < 60000) return;
+  if (!doc.dirty || Date.now() - lastAutosave < 60000 || !hasWork(doc)) return;
   try { await IDB.put('recovery', { name: app.fileName, time: Date.now(), vcad: await stringifyIdle(vcadData()) }); lastAutosave = Date.now(); } catch { /* yok say */ }
 }, 15000);
 onDoc((k, info) => { if (k === 'load' && !info?.switch && !EXT.fileTabs) IDB.del('recovery').catch(() => {}); });

@@ -8,6 +8,7 @@
 //                 Açılışta kalıntı varsa kendiliğinden açılır.   DRAWINGRECOVERYHIDE  yöneticiyi kapatır.
 // Kayıt her zaman atomiktir (geçici dosya + fsync + yeniden adlandırma) ve AutoCAD'in .dwl/.dwl2 kilitleri okunup yazılır
 // (bkz. src/ext/checkout.js, electron/main.cjs). Ağ erişimi yok.
+import { hasWork } from '../tabs/emptydoc.js';
 import { registerCommand, registerAction, registerSysvar, registerInit, getSysvar, getHost, onActiveDoc, registerDocState, registry } from '../ext-api.js';
 import { encodeVcadIdle } from '../vcadfile.js';
 import { newSessionKey, autosaveDue, recoveryRows, recoveredName, fmtSize, SAVETIME_DEFAULT, SAVETIME_MAX, shouldAutoOpen, seenAfterShow, parseSeen } from '../savesafe.js';
@@ -72,7 +73,7 @@ function tick() {
   if (!doc) return;
   if (!doc.dirty) { cur.dirtySince = null; if (cur.file) removeCurrent(); return; } // kaydedildi / yeni çizim: .sv$ gereksiz
   if (cur.dirtySince == null) cur.dirtySince = Date.now();
-  if (!doc.items?.size) return;
+  if (!cur.file && !hasWork(doc)) return; // yeni, dokunulmamış çizim. Boşaltılmış model de yazılır
   if (autosaveDue({ dirty: true, dirtySince: cur.dirtySince, lastWrite: cur.lastWrite, minutes: getSysvar('SAVETIME', SAVETIME_DEFAULT) })) writeNow();
 }
 

@@ -9,6 +9,7 @@ import { pathKey, neighbor, afterClose, moveTab, uniqueName, memoryPressure } fr
 import { packView, savedModelView } from '../layout/spaceview.js';
 import { recKey, newId } from './session.js';
 import { stringifyIdle } from '../bigjson.js';
+import { rememberStart, hasWork } from './emptydoc.js';
 import { projectKeys, projectFor, storeProject, projectSig, readProjects } from './projects.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -33,7 +34,7 @@ export function createTabs(o) {
   const tabs = [mk(H.modelDoc)];
   let active = tabs[0];
   let startProject = null; // ana modül bu sırada hâlâ kuruluyor (proje sonra tanımlanır): açılıştaki proje bir sonraki görevde okunur
-  setTimeout(() => { try { startProject ??= safeJson(H.project?.()); } catch { /* yok say */ } }, 0);
+  setTimeout(() => { try { startProject ??= safeJson(H.project?.()); } catch { /* yok say */ } if (!tabs[0]?.doc.dirty) rememberStart(tabs[0].doc); }, 0);
   const blankProject = () => safeJson(core.newProject());
   function safeJson(x) { try { return JSON.stringify(x ?? null); } catch { return ''; } }
 
@@ -291,7 +292,7 @@ export function createTabs(o) {
     if (recBusy || entering) return;
     const at = now();
     const due = tabs.filter((x) => {
-      if (!unsaved(x) || !(x.doc.items.size || x.projDirty)) return false;
+      if (!unsaved(x)) return false;
       if (x === active && x.rec && at - x.recT >= REC_MAX) return true; // her değişiklik iz bırakmaz
       if (x.rec && sigOf(x) === x.recRev) return false;
       x.chgT ??= at;
@@ -302,14 +303,15 @@ export function createTabs(o) {
   }
   function tick() { keepProject(); return recTick(0); }
 
+      if (!x.rec && !x.projDirty && !hasWork(x.doc)) return false; // yeni, dokunulmamış çizim
   /** İşletim sistemi oturumu kapanıyor: kaydedilmemiş bütün çizimlerin kurtarma kaydı hemen yazılır */
-  async function flush() { for (const x of [...tabs]) if (unsaved(x) && (x.doc.items.size || x.projDirty)) await writeRec(x); }
+  async function flush() { for (const x of [...tabs]) if (unsaved(x) && (x.rec || x.projDirty || hasWork(x.doc))) await writeRec(x); }
 
   // ---------------- belge olayları ----------------
   function onDoc(kind, inf) {
     if (inf?.switch) return;
     active.rev++; undrop([active]);
-    if (kind === 'load') { const x = active; entering = null; x.projSig = null; x.projDirty = false; setTimeout(() => { if (x === active) x.projSig = projSigNow(); keepProject(); checkMemory(); changed('open'); }, 0); }
+    if (kind === 'load') { const x = active; entering = null; x.projSig = null; x.projDirty = false; setTimeout(() => { if (x === active) x.projSig = projSigNow(); if (!x.doc.dirty) rememberStart(x.doc); keepProject(); checkMemory(); changed('open'); }, 0); }
   }
   function background(doc, kind) {
     const x = tabs.find((q) => q.doc === doc);
