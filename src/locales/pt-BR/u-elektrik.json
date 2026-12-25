@@ -1,0 +1,15 @@
+{
+  "{n} sembolün gücü (GUC) boş ya da okunamıyor": "a potência (GUC) de {n} símbolo(s) está vazia ou ilegível",
+  "{n} sembol blok ya da ilişkili dizi içinde (EXPLODE ile parçalayın)": "{n} símbolo(s) dentro de um bloco ou matriz associativa (exploda com EXPLODE)",
+  "{field}: okunamayan değer (\"{v}\")": "{field}: valor ilegível (\"{v}\")",
+  "Rastgele yük [A]": "Carga aleatória [A]",
+  "Paralel dizi": "Strings em paralelo",
+  "{no}: {n} sembol blok ya da ilişkili dizi içinde, gücü P değerine katılmadı (EXPLODE ile parçalayıp yeniden güncelleyin)": "{no}: {n} símbolo(s) estão dentro de um bloco ou matriz associativa; a potência deles não foi incluída em P (exploda com EXPLODE e atualize novamente)",
+  "{no}: {n} sembolün gücü boş ya da okunamadı; P = {P} kW eksik olabilir": "{no}: a potência de {n} símbolo(s) está vazia ou ilegível; P = {P} kW pode estar baixo demais",
+  "Gücü tam okunamayan devreler": "Circuitos cuja potência não pode ser lida por completo",
+  "Devrelere atanmış bütün sembollerin gücü okunuyor.": "A potência de todos os símbolos atribuídos a circuitos pode ser lida.",
+  "paralel kablo sayısı tam sayı olmalı": "o número de cabos em paralelo deve ser inteiro",
+  "çizimdeki sembollerin bir bölümünün gücü": "potência de parte dos símbolos do desenho",
+  "Pano alanlarındaki eksi, kesirli ya da sayı olmayan değerleri düzeltin": "Corrija os valores negativos, fracionários ou não numéricos nos campos do quadro",
+  "Geçersiz pano değeri, sonuç denetlenemedi: {liste}": "Valor do quadro inválido, não foi possível verificar o resultado: {liste}"
+}

@@ -8,6 +8,7 @@ import { insXY, planAngle, ocsMatrix, ocsApply } from './ocs.js';
 import { SYMBOLS, DYNAMIC_SYMBOLS } from './symbols.js';
 import { polyLength as polyLen } from './gripedit.js';
 import { withSection } from './cabletext.js';
+import { blockEntities, insertCount, visState } from './count.js';
 import { lowerFirst, fmtNum, t } from './i18n.js';
 import { mul, translate, rotate, scale, apply } from './geometry.js';
 
@@ -113,7 +114,39 @@ export const powerText = (W) => String(+(+W).toFixed(2));
 
 export const circuitKey = (pano, devre) => `${pano}/${devre}`;
 
-/** Çizimdeki atanmış yük sembolleri: 'PANO/DEVRE' → {pano, devre, ids, W, types: Map(label → adet), pts} */
+/**
+ * Blok ya da ilişkili dizi içinde kalmış atanmış yük sembolleri: 'PANO/DEVRE' → {key, pano, devre, n, ids: üst eklemeler}.
+ * Devrenin yükü bunlarla daha büyüktür; bloğun kaç kez eklendiği devre sayısını da değiştirebileceğinden güçleri toplanmaz,
+ * devre "denetlenemedi" sayılır (EXPLODE sonrası toplanır). Dış referanslar başka çizimdir, bakılmaz.
+ */
+export function nestedCircuits(doc) {
+  const out = new Map(), memo = new Map(), none = new Map();
+  const inside = (e, stack) => { // bir eklemenin içindekiler: anahtar → adet
+    const b = doc.blocks.get(e.name);
+    if (!b || b._xref || stack.includes(e.name)) return none;
+    const mk = `${e.name}\n${visState(b, e)?.name ?? ''}`;
+    if (memo.has(mk)) return memo.get(mk);
+    const m = new Map(), put = (k, n) => m.set(k, (m.get(k) || 0) + n);
+    for (const x of blockEntities(b, e)) {
+      if (x?.type !== 'INSERT') continue;
+      const n = insertCount(x);
+      if (isLoadSymbol(x)) { const p = getAttr(x, 'PANO'), d = getAttr(x, 'DEVRE'); if (p && d) put(JSON.stringify([p, d]), n); } else for (const [k, v] of inside(x, [...stack, e.name])) put(k, v * n);
+    }
+    memo.set(mk, m);
+    return m;
+  };
+  for (const id of doc.order) {
+    const e = doc.items.get(id)?.e;
+    if (e?.type !== 'INSERT' || isLoadSymbol(e)) continue;
+    for (const [k, v] of inside(e, [])) {
+      const [pano, devre] = JSON.parse(k), key = circuitKey(pano, devre), r = out.get(key) || { key, pano, devre, n: 0, ids: [] };
+      r.n += v * insertCount(e); r.ids.push(id); out.set(key, r);
+    }
+  }
+  return out;
+}
+
+/** Çizimdeki atanmış yük sembolleri: 'PANO/DEVRE' → {pano, devre, ids, W, badPower: gücü boş / okunamayan adet, types: Map(label → adet), pts} */
 export function collectCircuits(doc) {
   const m = new Map();
   const unassigned = [];
@@ -125,7 +158,7 @@ export function collectCircuits(doc) {
     const k = circuitKey(pano, devre);
     const c = m.get(k) || { pano, devre, ids: [], W: 0, types: new Map(), cats: new Set(), pts: [], keys: new Set(), badPower: 0 };
     const n = Math.max(1, e.columnCount || 1) * Math.max(1, e.rowCount || 1);
-    const guc = getAttr(e, 'GUC'), W = guc == null || guc.trim() === '' ? 0 : parsePowerW(guc);
+    const guc = getAttr(e, 'GUC'), W = parsePowerW(guc); // boş güç de bilinmiyordur: 0 sayılsaydı devrenin gücü eksik çıkardı
     c.ids.push(id); c.W += (W ?? 0) * n; if (W == null) c.badPower += n;
     const t = typeKey(e); c.types.set(t.label, (c.types.get(t.label) || 0) + n); c.cats.add(t.cat); c.keys.add(t.key);
     c.pts.push(insXY(e));
@@ -223,9 +256,14 @@ export function lightestPhase(pn) {
   return Object.keys(s).sort((a, b) => s[a] - s[b])[0];
 }
 
+/** Blok / dizi içindeki semboller bildirimi */
+export const nestedText = (no, n) => t('{no}: {n} sembol blok ya da ilişkili dizi içinde, gücü P değerine katılmadı (EXPLODE ile parçalayıp yeniden güncelleyin)', { no, n });
+
 /**
  * Çizimden pano cetveline aktarım.
  * - Sembolü olan her devre için P = ΣGUC, açıklama = içerik özeti (elle değiştirilmişse korunur), faz/kablo korunur
+ * - Gücü boş / okunamayan ya da blok / dizi içinde kalan sembolü olan devrede P yalnız alt sınırdır: küçültülmez, satıra
+ *   _gucEksik = P yazılır ve devre "denetlenemedi" sayılır (panel.js); P elle değiştirilince ya da eksik giderilince kalkar
  * - Güzergâhı olan devrelerde L = güzergâh × m/birim × (1 + pay%) + düşey pay (m)
  * - Cetvelde olmayan devre numaraları yeni satır olarak eklenir (kategoriye göre varsayılan kesit)
  * autoPhase: yeni tek fazlı satır en az yüklü faza yazılır (kapalıysa L1).
@@ -233,7 +271,7 @@ export function lightestPhase(pn) {
  */
 export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhase = false } = {}) {
   const { circuits } = collectCircuits(doc);
-  const routes = routeLengths(doc);
+  const routes = routeLengths(doc), nested = nestedCircuits(doc);
   const changes = [], added = [];
   const num = (v) => fmtNum(v) || '—'; // arayüz dilinde ondalık ayırıcı
   for (const c of circuits.values()) {
@@ -247,8 +285,12 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
     }
     const summary = [...c.types].map(([k, n]) => `${n} ${lowerFirst(k)}`).join(', ');
     const P = +(c.W / 1000).toFixed(3);
-    if (c.badPower) changes.push(t('{no}: {n} sembolün gücü okunamadı, P değiştirilmedi', { no: row.no, n: c.badPower }));
-    else if (+row.P !== P) { changes.push(`${row.no}: P ${num(row.P)} → ${num(P)} kW`); row.P = P; }
+    const inBlk = nested.get(circuitKey(pn.name, c.devre))?.n || 0, gap = c.badPower || inBlk;
+    const Pn = gap ? Math.max(+row.P || 0, P) : P; // eksikte bilinen toplam alt sınırdır
+    if (+row.P !== Pn) { changes.push(`${row.no}: P ${num(row.P)} → ${num(Pn)} kW`); row.P = Pn; }
+    if (inBlk) changes.push(nestedText(row.no, inBlk));
+    if (c.badPower) changes.push(t('{no}: {n} sembolün gücü boş ya da okunamadı; P = {P} kW eksik olabilir', { no: row.no, n: c.badPower, P: num(row.P) }));
+    if (gap) row._gucEksik = Pn; else delete row._gucEksik;
     if (!row.desc || row.desc === row._autoDesc) { row.desc = summary; }
     row._autoDesc = summary;
     const r = routes.get(circuitKey(pn.name, c.devre));
@@ -258,7 +300,13 @@ export function syncPanel(pn, doc, unitM, { extraPct = 0, vertical = 0, autoPhas
     }
   }
   // sembolü kalmamış (silinmiş, geri alınmış, başka devreye taşınmış) satırlar: silinmez, bildirilir
-  const stale = pn.circuits.filter((r) => r._autoDesc != null && !circuits.has(circuitKey(pn.name, r.no))).map((r) => String(r.no));
+  for (const [k, q] of nested) {
+    if (q.pano !== pn.name || circuits.has(k)) continue;
+    const row = pn.circuits.find((x) => String(x.no) === String(q.devre));
+    if (row) row._gucEksik = +row.P || 0;
+    changes.push(nestedText(q.devre, q.n));
+  }
+  const stale = pn.circuits.filter((r) => r._autoDesc != null && !circuits.has(circuitKey(pn.name, r.no)) && !nested.has(circuitKey(pn.name, r.no))).map((r) => String(r.no));
   if (stale.length) changes.push(t('Çizimde sembolü kalmayan devreler: {list}', { list: stale.join(', ') }));
   pn.circuits.sort((a, b) => String(a.no).localeCompare(String(b.no), 'tr', { numeric: true }));
   return { changes, added, stale };

@@ -32,7 +32,7 @@ export function rowDataProblem({ pn, row }) {
 }
 /** Ib biliniyor ama dizide onu karşılayan anma akımı yok: eksik girdi değil, uygunsuzluktur */
 const noRating = (row) => row.I > 0 && !row.InUsed;
-const MISSING = { P: () => t('güç P'), cos: () => 'cos φ', load: () => t('tali pano yükü'), lim: () => t('%e sınırı'), x: () => t('reaktans x′ geçersiz'), Spe: () => t('PE kesiti geçersiz'), IDN: () => t('KAK IΔn (mA)'), bwX: () => t('bara kanalı X′') };
+const MISSING = { P: () => t('güç P'), cos: () => 'cos φ', load: () => t('tali pano yükü'), guc: () => t('çizimdeki sembollerin bir bölümünün gücü'), lim: () => t('%e sınırı'), x: () => t('reaktans x′ geçersiz'), Spe: () => t('PE kesiti geçersiz'), IDN: () => t('KAK IΔn (mA)'), bwX: () => t('bara kanalı X′') };
 /** computePanel'in bulduğu eksik girdiler (gerilim ve kesit "data" kuralında, hat boyu "len" kuralında) */
 const missingOf = (row) => (row.missing || []).filter((k) => MISSING[k]);
 const conflictText = (q) => ({
