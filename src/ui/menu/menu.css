@@ -30,9 +30,9 @@ body.vc-menubar .tb-param, body.vc-menubar .tb-tools { display: none; }
 .vc-rb:hover, .vc-rp-c:hover { background: var(--bg3); border-color: var(--line); }
 .vc-rb svg { width: 16px; height: 16px; flex: none; }
 .vc-rb .l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
-.vc-rb.big, .vc-rp-c { flex-direction: column; justify-content: flex-start; gap: 3px; width: 70px; padding: 5px 2px; text-align: center; }
+.vc-rb.big, .vc-rp-c { flex-direction: column; justify-content: flex-start; gap: 3px; width: min-content; min-width: 70px; padding: 5px 2px; text-align: center; } /* en uzun sözcük kadar: "Eigenschaften" bölünmez */
 .vc-rb.big svg, .vc-rp-c svg { width: 26px; height: 26px; }
-.vc-rb.big .l, .vc-rp-c .l { white-space: normal; line-height: 1.15; max-width: 68px; max-height: 2.4em; overflow: hidden; overflow-wrap: break-word; }
+.vc-rb.big .l, .vc-rp-c .l { white-space: normal; line-height: 1.15; min-width: 66px; max-height: 3.5em; overflow: hidden; overflow-wrap: break-word; }
 .vc-rp-t { padding: 1px 4px 2px; border: 0; background: none; color: var(--muted); font-size: 11px; text-align: center; white-space: nowrap; }
 button.vc-rp-t { cursor: pointer; border-radius: 3px; } button.vc-rp-t:hover { background: var(--bg3); color: var(--fg); }
 .vc-rp-c { display: none; align-items: center; border: 1px solid transparent; border-radius: 4px; background: none; cursor: pointer; font-size: 12px; height: 88px; }

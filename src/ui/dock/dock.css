@@ -83,11 +83,11 @@ body.dock-on .canvas-wrap { grid-area: cv; isolation: isolate; }
 /* simge rayı */
 .dock-rail { grid-area: rail; display: flex; flex-direction: column; gap: 2px; padding: 4px 3px; background: var(--bg2); border-left: 1px solid var(--line); overflow-y: auto; scrollbar-width: none; z-index: 8; }
 [dir="rtl"] .dock-rail { border-left: 0; border-right: 1px solid var(--line); }
-.dock-rail button { width: 58px; padding: 6px 2px 5px; display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: 0; border-radius: 6px; color: var(--muted); font-size: 10px; line-height: 1.15; cursor: pointer; flex: none; }
-.dock-rail button span { max-width: 54px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-rail button { min-width: 58px; padding: 6px 2px 5px; display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: 0; border-radius: 6px; color: var(--muted); font-size: 10px; line-height: 1.15; cursor: pointer; flex: none; }
+.dock-rail button span { max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dock-rail button:hover { background: var(--bg3); color: var(--fg); }
 .dock-rail button.on { color: var(--on-primary); background: var(--active); }
-.dock-rail.icons button { width: 32px; height: 32px; justify-content: center; } .dock-rail.icons button span { display: none; }
+.dock-rail.icons button { min-width: 0; width: 32px; height: 32px; justify-content: center; } .dock-rail.icons button span { display: none; }
 .dock-rail hr { width: 80%; height: 1px; border: 0; background: var(--line); margin: 4px auto; flex: none; }
 .dock-rail .sp { flex: 1; }
 

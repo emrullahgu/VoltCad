@@ -76,7 +76,8 @@ button { font: inherit; color: inherit; }
 .busy.on { display: grid; }
 .spinner { width: 34px; height: 34px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.toast { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: var(--overlay); border: 1px solid var(--line); padding: 8px 14px; border-radius: 8px; max-width: calc(100% - 32px); opacity: 0; transition: opacity .2s; pointer-events: none; white-space: pre-wrap; }
+/* üstte: altta son komut satırları (.cmd-recent) ve pafta sekmeleri var */
+.toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: var(--overlay); border: 1px solid var(--line); padding: 8px 14px; border-radius: 8px; max-width: calc(100% - 32px); opacity: 0; transition: opacity .2s; pointer-events: none; white-space: pre-wrap; }
 .toast.on { opacity: 1; }
 .toast.err { border-color: var(--danger); color: var(--toast-error); }
 

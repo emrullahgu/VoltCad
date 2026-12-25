@@ -115,10 +115,13 @@ registerInit((H) => {
 .vc-sample { display: grid; gap: 2px; text-align: start; }
 .empty-card { max-height: 100%; overflow: auto; box-sizing: border-box; }
 .empty-card .vc-sample span { display: none; }
-.empty-card .vc-samples { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
-.empty-card .vc-sample { font-size: 12px; text-align: center; }
+.empty-card .vc-samples { display: flex; flex-wrap: wrap; }
+.empty-card .vc-sample { flex: 1 1 100px; min-width: min-content; align-content: center; font-size: 12px; text-align: center; }
 .vc-start-links { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: center; font-size: 12px; margin-top: 10px; }
 .vc-tour { position: absolute; inset-inline-end: 16px; bottom: 52px; z-index: 6; width: min(320px, calc(100% - 32px)); padding: 12px 14px; border: 1px solid var(--accent); border-radius: 10px; background: var(--bg2, #1b1f27); color: var(--fg); box-shadow: 0 6px 24px #0006; }
+/* tur kartı başlangıç ekranının düğmelerini örtmez: ekran ona yer açar */
+@media (min-width: 1200px) { .canvas-wrap:has(.vc-tour) .empty { padding-inline-end: 352px; } }
+@media (max-width: 1199px) { .canvas-wrap:has(.vc-tour) .empty { padding-bottom: 230px; } }
 .vc-tour p { margin: 8px 0 12px; line-height: 1.45; }
 .vc-tour-head { display: flex; align-items: baseline; gap: 10px; font-size: 12px; }
 .vc-tour-head .link { margin-inline-start: auto; }
