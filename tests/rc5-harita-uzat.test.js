@@ -52,3 +52,24 @@ test('KIRP: elipsin elipsle kesişiminde yeni uç kesen eğrinin üzerinde (hari
     for (const q of r.add) { const C = curveOf(q); for (const u of [C.t0, C.t1]) near(nearestParam(curveOf(b), ...C.ev(u)).d, 0, 2e-8, `uç ${g}`); }
   }
 });
+
+test('UZAT / KIRP: kısa sınırın tam ucuna (köşeye) gelen çizgi harita koordinatında da sınırı bulur', () => {
+  // çizgi (0; 0)'dan a° yönünde; sınır w boyunda, başı çizginin üzerinde L = 2 uzaklıkta. Beklenen yeni uç: L = 2
+  const uz = (e, X, Y) => Math.hypot(e.endPoint.x - X, e.endPoint.y - Y), rad = Math.PI / 180;
+  for (const [X, Y, k] of [[0, 0, 1], [500123.4, 4300567.8, 1], [500123400, 4300567800, 1000]]) for (const w of [0.02, 0.1, 0.5]) for (let i = 0; i < 180; i++) {
+    const a = (2 * i + 0.37) * rad, b = a + (30 + (i * 37) % 120) * rad, c = Math.cos(a), s = Math.sin(a), hx = X + 2 * k * c, hy = Y + 2 * k * s, m = `${X} w=${w} ${i}`;
+    const S = line(hx, hy, hx + w * k * Math.cos(b), hy + w * k * Math.sin(b));
+    const cember = { type: 'CIRCLE', center: { x: X, y: Y, z: 0 }, radius: 2 * k };
+    const kisa = line(X, Y, X + k * c, Y + k * s), uzun = line(X, Y, X + 3 * k * c, Y + 3 * k * s);
+    const u = extendAt(kisa, kisa.endPoint.x, kisa.endPoint.y, edges(S)); assert.ok(u, `uzat ${m}`); near(uz(u.e, X, Y), 2 * k, 2e-8 * k, `uzat ${m}`);
+    const t = trimAt(uzun, uzun.endPoint.x, uzun.endPoint.y, edges(S)); assert.equal(t.add.length, 1, `kırp ${m}`); near(uz(t.add[0], X, Y), 2 * k, 2e-8 * k, `kırp ${m}`);
+    // sınır, çemberin üzerinde biter (dışa doğru): yay da ucu bulur
+    const D = line(hx, hy, hx + w * k * c, hy + w * k * s), yay = { ...cember, type: 'ARC', startAngle: a - 1, endAngle: a - 0.5 };
+    const y = extendAt(yay, X + 2 * k * Math.cos(a - 0.5), Y + 2 * k * Math.sin(a - 0.5), edges(D)); assert.ok(y, `yay ${m}`);
+    near(Math.abs(Math.sin(y.e.endAngle - a)), 0, 1e-8, `yay ${m}`);
+    // sınır yaydır ve çizginin üzerinde başlar (yarıçap w; başlangıç açısı b, merkez = uç − w·(cos b; sin b))
+    const Y0 = { type: 'ARC', center: { x: hx - w * k * Math.cos(b), y: hy - w * k * Math.sin(b), z: 0 }, radius: w * k, startAngle: b, endAngle: b + 0.2 };
+    if (Math.abs(((i * 37) % 120) - 60) < 10) continue; // çizgi yaya teğete yakın: kesişim yuvarlamaya duyarlı
+    const q = trimAt(uzun, uzun.endPoint.x, uzun.endPoint.y, edges(Y0)); assert.ok(q.add.length >= 1, `yay sınır ${m}`);
+  }
+});
