@@ -43,6 +43,7 @@ Kilitli katmanların ekrandaki soldurma oranı (%, varsayılan 50, en çok 90). 
 ### LAYMCH, LAYMRG, LAYDEL
 
 - **Ad** seçeneği katman listesini açar. `-LAYMCH`, `-LAYMRG`, `-LAYDEL` adı komut satırından sorar (birleştirme ve silmede virgül ve `*`, `?` jokeri geçerlidir).
+- Nesneler dış referansa bağlı katmana (`ad|katman`) konamaz; LAYMCH, LAYMRG, COPYTOLAYER ve CHPROP reddeder. LAYMCH ve LAYCUR kilitli katmanda kaldığı için taşınmayan nesne sayısını yazar.
 - Birleştirme ve silme blok tanımlarını, öznitelikleri, bütün paftaları ve görünüm pencerelerini de kapsar; ikisi de onay ister (varsayılan Hayır).
 - `0`, `Defpoints` ve dış referans katmanları birleştirilemez ve silinemez. Geçerli katman silinemez; birleştirilirse hedef katman geçerli olur (bu durumda donmuş katman hedef seçilemez).
 

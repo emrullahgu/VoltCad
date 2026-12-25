@@ -1,0 +1,4 @@
+{
+  "Bazı nesnelerin ek verisi (XDATA) DWG'ye tam yazılamadı": "Die erweiterten Daten (XDATA) einiger Objekte konnten nicht vollständig in die DWG geschrieben werden",
+  "Nesneler dış referansa bağlı katmana konamaz: {name}": "Objekte können nicht auf einen XRef-abhängigen Layer gelegt werden: {name}"
+}

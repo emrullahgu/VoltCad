@@ -44,10 +44,10 @@ export function scanDxfPlotProps(u8, label = 'windows-1252') {
   if (str(0, Math.min(n, 18)) === 'AutoCAD Binary DXF') return null;
   const layers = new Map(), ents = new Map(), dec = new TextDecoder(label); // katman adı dosyanın kodlamasıyla (tutamaçsız R12)
   let pos = n > 2 && u8[0] === 0xef && u8[1] === 0xbb && u8[2] === 0xbf ? 3 : 0;
-  let section = '', type = '', handle = null, sub = 0, group = false, app = null, plot = true, tr = null, code440 = null, wantSection = false, flags = null, off = null, name = '', aci = 0, desc = [];
+  let section = '', type = '', handle = null, sub = 0, group = false, app = null, plot = true, tr = null, code440 = null, wantSection = false, flags = null, off = null, name = '', aci = 0, desc = [], lw = false;
   const flush = () => {
     // tutamaçsız eski DXF (R12): katman adıyla ('n|AD')
-    if (type === 'LAYER' && section === 'TABLES') { if (handle || name) layers.set(handle || 'n|' + name, { plot, tr: tr ?? 0, flags, off, aci, ...(desc.length > 1 ? { desc: desc[desc.length - 1] } : {}) }); return; }
+    if (type === 'LAYER' && section === 'TABLES') { if (handle || name) layers.set(handle || 'n|' + name, { plot, tr: tr ?? 0, flags, off, aci, ...(desc.length > 1 ? { desc: desc[desc.length - 1] } : {}), ...(lw ? {} : { noLw: true }) }); return; }
     if (!handle) return;
     if (code440 != null && (section === 'ENTITIES' || section === 'BLOCKS')) ents.set(handle, code440);
   };
@@ -66,7 +66,7 @@ export function scanDxfPlotProps(u8, label = 'windows-1252') {
     if (neg) continue;
     if (code === 0) {
       flush();
-      type = str(a, b).toUpperCase(); handle = null; sub = 0; group = false; app = null; plot = true; tr = null; code440 = null; flags = null; off = null; name = ''; aci = 0; desc = [];
+      type = str(a, b).toUpperCase(); handle = null; sub = 0; group = false; app = null; plot = true; tr = null; code440 = null; flags = null; off = null; name = ''; aci = 0; desc = []; lw = false;
       wantSection = type === 'SECTION';
       if (type === 'ENDSEC') section = '';
       continue;
@@ -83,6 +83,7 @@ export function scanDxfPlotProps(u8, label = 'windows-1252') {
     else if (code === 70 && type === 'LAYER') flags = parseInt(str(a, b), 10) || 0;
     else if (code === 62 && type === 'LAYER') { const c = parseInt(str(a, b), 10) || 0; off = c < 0; if (aci >= 0) aci = Math.abs(c); }
     else if (code === 420 && type === 'LAYER') aci = -1; // gerçek renk
+    else if (code === 370 && type === 'LAYER') lw = true;
     else if (code === 290 && type === 'LAYER') plot = parseInt(str(a, b), 10) !== 0;
     else if (code === 440 && sub <= 1) code440 = parseInt(str(a, b), 10) >>> 0; // yalnız AcDbEntity bölümü
   }
@@ -102,6 +103,7 @@ export function applyDxfPlotProps(db, buffer, label) {
   for (const L of db?.tables?.LAYER?.entries || []) {
     const r = (L?.handle != null && scan?.layers.get(normH(L.handle))) || scan?.layers.get('n|' + nameKey(L?.name));
     L.plotFlag = r && !r.plot ? 0 : 1;
+    if (r?.noLw) L.lineweight = 31; // 370 yok (R12 …): kalınlık Varsayılan'dır; okuyucu 0 (0,00 mm) verir
     if (r?.tr) L.transparencyPct = r.tr;
     if (r?.desc?.length) { const d = text(r.desc); if (d) L.layerDescription = d; }
     // Ü2.10a: LibreDWG DXF girişinde katman durumunu yanlış bitlerden okur (kilitli → "yeni pencerede donuk", "yeni pencerede donuk" → kapalı,

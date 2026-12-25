@@ -1,0 +1,4 @@
+{
+  "Bazı nesnelerin ek verisi (XDATA) DWG'ye tam yazılamadı": "일부 객체의 확장 데이터(XDATA)를 DWG에 완전히 기록하지 못했습니다",
+  "Nesneler dış referansa bağlı katmana konamaz: {name}": "외부 참조 종속 도면층에는 객체를 배치할 수 없습니다: {name}"
+}

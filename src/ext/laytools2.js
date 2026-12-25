@@ -10,6 +10,7 @@ import { newId } from '../editor.js';
 import { translate } from '../geometry.js';
 import { freshIdentity } from '../dxfident.js';
 import { applyLayerEdits } from '../layertable.js';
+import { layerTargetError } from '../laytools.js';
 import { applyVpOp, editVpLayers } from '../vplayers.js';
 import { pickMany, pickPreview, hitAt, rawPoint } from '../props/picker.js';
 
@@ -112,7 +113,7 @@ registerTool('copytolayer', (ed) => {
     onKeyword: () => {
       prompt(ed, z, t('Hedef katman adı'), { title, inputKind: 'string', spaces: true, onEnter: () => { target(ids); return true; }, onValue: (s) => {
         const n = layerNamed(mdoc(ed), s);
-        if (n == null) say(ed, t('"{name}" katmanı bulunamadı.', { name: s }), true); else place(ids, n);
+        if (n == null || layerTargetError(n)) say(ed, n == null ? t('"{name}" katmanı bulunamadı.', { name: s }) : layerTargetError(n), true); else place(ids, n);
         return true;
       } });
       return true;

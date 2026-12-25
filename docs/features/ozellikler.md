@@ -54,6 +54,7 @@ Kaynak nesne (önceden tek nesne seçiliyse o), sonra hedefler: tık ya da boş 
 - `COLOR` (`COL`) ve `LWEIGHT` (`LW`) yeni nesnelerin rengini ve kalınlığını seçer; `-COLOR`, `-LWEIGHT` komut satırından sorar. Renk: ByLayer, ByBlock, 1–255, renk adı ya da `r,g,b`. `CECOLOR` değişkeni aynı değeri okur ve yazar; geçerli katman gibi çizimle saklanır.
 - `CHPROP` / `CHANGE`: renk, katman, çizgi tipi, tip ölçeği, çizgi kalınlığı, yükselme, saydamlık. Seçenekler toplanır, Enter hepsini **tek geri alma adımıyla** uygular. Olmayan katman ve yüklü olmayan çizgi tipi reddedilir. CHANGE'in değişim noktası seçeneği yoktur. Betikte olmayan katman oluşturulur (eski davranış).
 - `SETBYLAYER`: seçilen nesnelerin renk, çizgi tipi, kalınlık ve saydamlığını ByLayer yapar; istenirse ByBlock değerleri ve blok tanımlarını da. `SETBYLAYERMODE` bitleri: 1, 2, 4, 32, 64, 128. Dış referans tanımlarına dokunmaz.
+- Bu komutlarda ve LAYMCH, LAYCUR, COPYTOLAYER, SELECTSIMILAR'da seçim istemi bütün seçim seçeneklerini kabul eder (Tümü, Pencere, Son, Önceki, Çıkar …). Betikte ve LISP `command` içinde `COLOR` ile `LWEIGHT` pencere açmaz, değeri okur; renk ve kalınlık yazımları komut satırındakiyle aynıdır.
 
 ### FILTER (FI)
 

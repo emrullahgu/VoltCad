@@ -9,6 +9,7 @@
 // DXF'te src/dxfpass.js taraması kayıtları buraya verir; DWG'de libredwg nesnelerinden (dwg_free öncesi) okunur.
 
 import { viewFromPairs, sanitizeView } from '../views.js';
+import { codeToTr } from '../layerstates.js';
 const up = (s) => String(s ?? '').trim().toUpperCase();
 const normH = (h) => { const s = up(h).replace(/^0+/, ''); return /^[0-9A-F]{1,16}$/.test(s) ? s : null; };
 const decU = (s) => { const v = String(s ?? ''); return v.includes('\\U+') ? v.replace(/\\U\+([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))) : v; };
@@ -293,8 +294,13 @@ export function x2FromLibredwg(lib, ptr, db, T, version = '', xd = null) {
     if (!h) return;
     const nm = kind === 'layer' ? o.lh[h] : kind === 'br' ? o.bh[h] : (db?.objects?.LAYOUT || []).find((l) => normH(l.handle) === h)?.layoutName;
     let f = X.foreign(tags, kind);
-    const ds = kind === 'layer' && xd.groups(tags).find((g) => up(g[0][1]) === 'ACAECLAYERSTANDARD')?.filter((p) => p[0] === 1000); // katman açıklaması: ikinci dizgi
-    if (ds?.length > 1) { const L = (db?.tables?.LAYER?.entries || []).find((l) => normH(l.handle) === h), d = decU(ds.at(-1)[1]).trim(); if (d && L) L.layerDescription = d; else if (wide) o.dwgLost++; }
+    if (kind === 'layer') { // saydamlık (1071) ve açıklama (ikinci dizgi); çatal yazıcı iki uygulamayı AcCmTransparency altında birleştirir
+      const L = (db?.tables?.LAYER?.entries || []).find((l) => normH(l.handle) === h), g = xd.groups(tags), of = (app) => g.find((q) => up(q[0][1]) === app) || [];
+      const tr = codeToTr(of('ACCMTRANSPARENCY').find((p) => p[0] === 1071)?.[1]), str = (app) => of(app).filter((p) => p[0] === 1000);
+      if (tr && L) L.transparencyPct = tr;
+      const ds = [str('ACAECLAYERSTANDARD'), str('ACCMTRANSPARENCY')].find((l) => l.length > 1);
+      if (ds) { const d = decU(ds.at(-1)[1]).trim(); if (d && L) L.layerDescription = d; else if (wide) o.dwgLost++; }
+    }
     if (wide) f = xd.groups(f).filter((g) => { const bad = g.some((p) => p[0] === 1000 && p[1] === ''); if (bad) o.dwgLost++; return !bad; }).flat(); // R2007+: libredwg metni boş döndürebiliyor; bozuk veri yazılmaz
     if (nm == null || !f.length) return;
     const m = kind === 'layer' ? o.layers : kind === 'br' ? o.brs : o.lays;

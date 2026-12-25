@@ -1,0 +1,4 @@
+{
+  "Bazı nesnelerin ek verisi (XDATA) DWG'ye tam yazılamadı": "Расширенные данные (XDATA) некоторых объектов не удалось полностью записать в DWG",
+  "Nesneler dış referansa bağlı katmana konamaz: {name}": "Нельзя поместить объекты на слой, зависящий от внешней ссылки: {name}"
+}

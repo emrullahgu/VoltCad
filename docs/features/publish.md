@@ -43,7 +43,7 @@ Helvetica kodlaması Türkçe karakterleri zaten doğru basar (cp1254 + `/Differ
 - Saf modüller DOM kullanmaz; testler kendi ürettiği TrueType yazı tipiyle (`tests/_ttf-fixture.js`) ve PNG/JPEG baytlarıyla çalışır.
 
 ## Sınırlamalar
-- DWG'de katman saydamlığı okunamaz (libredwg-web katman XDATA'sını vermiyor); nesne saydamlığı yalnız ayrıştırıcı geçerli bir alfa baytı verirse kullanılır. DXF'te ikisi de ham dosyadan okunur.
+- DWG'de katman saydamlığı katman kaydının XDATA'sından (`AcCmTransparency`) okunur; nesne saydamlığı yalnız ayrıştırıcı geçerli bir alfa baytı verirse kullanılır. DXF'te ikisi de ham dosyadan okunur. DXF'te kalınlığı (370) yazılmamış katman Varsayılan kalınlıktadır.
 - Blok içindeki nesnelerin kendi saydamlığı kullanılmaz: eklemenin (INSERT) ya da içerik katmanının saydamlığı geçerlidir.
 - DXF 2004 kaydı katmanın çizdirme bayrağını (290), katman saydamlığını (`AcCmTransparency`) ve nesne saydamlığını (440) yazar. DWG R2000'de nesne saydamlığı yoktur.
 - CTB/STB çizim stili tablosu yalnız paftanın sayfa ayarından (PAGESETUP) gelir; yayın listesinin kendi seçeneği renkli / siyah-beyazdır ([plotstyles.md](plotstyles.md)).

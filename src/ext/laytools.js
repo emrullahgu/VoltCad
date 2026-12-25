@@ -12,7 +12,7 @@ import { wcmatch, namesMatching } from '../layerstates.js';
 import { layerNamed } from '../props/current.js';
 import { pickMany, pickPreview, hitAt, rawPoint } from '../props/picker.js';
 import {
-  layerEdits, commitLayerEdits, isolateEdits, unisolateEdits, moveToLayer, layerRemovable, removeLayers, countByLayer, walkEdits, walkView, setWalkView, lockFade,
+  layerEdits, commitLayerEdits, isolateEdits, unisolateEdits, moveToLayer, layerRemovable, layerTargetError, removeLayers, countByLayer, walkEdits, walkView, setWalkView, lockFade,
 } from '../laytools.js';
 
 const H = () => getHost();
@@ -243,10 +243,12 @@ function askNames(ed, z, o, done) {
 
 // ------------------------------------------------------------------ LAYMCH / LAYCUR
 function moveObjects(ed, ids, name) {
-  const ch = moveToLayer(ed.doc, ids, name);
+  const why = layerTargetError(name);
+  if (why) { ed.selectionChanged(); say(ed, why, true); return; }
+  const ch = moveToLayer(ed.doc, ids, name), locked = ids.filter((id) => { const it = ed.doc.items.get(id); return it && it.e.layer !== name && ed.doc.isLocked(it); }).length;
   if (ch.length) ed.doc.commit(t('Katman değiştir → {name}', { name }), ch);
   ed.selectionChanged();
-  say(ed, tn('{n} nesne "{name}" katmanına taşındı.', ch.length, { name }));
+  say(ed, tn('{n} nesne "{name}" katmanına taşındı.', ch.length, { name }) + (locked ? ' · ' + tn('{n} nesne kilitli katmanda', locked) : ''));
 }
 registerCommand(['LAYMCH', '-LAYMCH', 'KATMANESLE'], 'laymch');
 registerTool('laymch', (ed) => tool(ed, (z) => {
@@ -255,7 +257,7 @@ registerTool('laymch', (ed) => tool(ed, (z) => {
     const go = (name) => { ed.sel.clear(); ed.finishTool(); moveObjects(ed, ids, name); };
     const ask = () => pickOne(ed, z, {
       title, text: t('Hedef katmandaki nesneyi seçin'), keywords: [KW.name], onPick: (it) => go(it.e.layer),
-      onKeyword: () => { askNames(ed, z, { title, text: t('Nesnelerin taşınacağı katman') }, (v) => (v.length ? go(v[0]) : ask())); return true; },
+      onKeyword: () => { askNames(ed, z, { title, text: t('Nesnelerin taşınacağı katman'), blocked: layerTargetError }, (v) => (v.length ? go(v[0]) : ask())); return true; },
     });
     ask();
   };
@@ -294,7 +296,7 @@ registerTool('laymrg', (ed) => tool(ed, (z) => {
   const title = 'LAYMRG';
   collectLayers(ed, z, title, { text: t('Birleştirilecek katmandaki nesneyi seçin'), allowCurrent: true }, (names) => {
     const cur = names.includes(ed.currentLayer); // geçerli katman birleştiriliyor: hedef geçerli olur
-    const blocked = (n) => (cur && ed.doc.layers.get(n)?.frozen ? t('Donmuş katman geçerli yapılamaz.') : null);
+    const blocked = (n) => layerTargetError(n) || (cur && ed.doc.layers.get(n)?.frozen ? t('Donmuş katman geçerli yapılamaz.') : null);
     const go = (to) => {
       const why = blocked(to);
       if (why) { say(ed, why, true); ask(); return; }

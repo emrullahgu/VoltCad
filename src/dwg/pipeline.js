@@ -6,6 +6,7 @@ import { scanDxf } from './dxfscan.js';
 import { expectedFromDxf, inventoryFromLibredwg, compareInventories } from './selfcheck.js';
 import { prepareDxfForDwg, dwgErrorNames, fixChains, parseDxfPairs, serializeDxfPairs } from './forkprep.js';
 import { fixForkColors } from './forkfix.js';
+import { fixForkXdata } from './forkxdata.js';
 import { r2000LossNotes } from './r2000loss.js';
 import { N_ } from '../i18n.js';
 
@@ -138,6 +139,9 @@ export function writeDwgFromDxf(dxfText, { lib, fork = null, backend = 'auto', d
       let fx = null;
       try { fx = fixForkColors(bytes, scan); bytes = fx.bytes; } catch { /* kap çözülemedi */ }
       if (!fx || fx.left) notes.push(N_('Bazı katman ya da nesne renk indeksleri ve çizdirme bayrakları DWG\'ye yazılamadı'));
+      let xd = null; // birden çok uygulamanın XDATA'sı tek uygulamada birleşiyordu
+      try { xd = fixForkXdata(bytes, scan); bytes = xd.bytes; } catch { /* kap çözülemedi */ }
+      if (!xd || xd.left) notes.push(N_('Bazı nesnelerin ek verisi (XDATA) DWG\'ye tam yazılamadı'));
       if (fw.rc) notes.push(dwgMsg(N_('LibreDWG yazma uyarı kodu {code} ({names}; kritik değil)'), { code: fw.rc, names: dwgErrorNames(fw.rc).join(', ') }));
     } catch (err) {
       if (backend === 'wasm') throw err;

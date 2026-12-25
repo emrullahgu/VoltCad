@@ -119,7 +119,7 @@ test('COLOR / CECOLOR / LWEIGHT: girdiler ve yeni nesne özellikleri', () => {
   const { ed, type, msgs } = mk();
   assert.deepEqual(['ByLayer', '0', '256', '257', 'Mavi', 'kırmızı', '10,20,30', '#FF0000', '300,1,1', ''].map(parseEntityColor), [256, 0, 256, null, 5, 1, '#0a141e', '#ff0000', null, null]);
   assert.deepEqual(['ByLayer', 'varsayılan', '0,25', '.5', '0.26', 'x'].map((x) => parseEntityLw(x)), [29, 31, 7, 11, null, null]);
-  ed.run('-COLOR'); type('1,2,3'); assert.equal(ed.currentColor, '#010203'); assert.equal(getSysvar('CECOLOR'), 'RGB:1,2,3');
+  ed.run('-COLOR'); type('1,2,3'); assert.equal(ed.currentColor, '#010203'); assert.equal(getSysvar('CECOLOR'), 'RGB:1,2,3'); assert.equal(getSysvar('CECOLOR'), 'RGB:1,2,3');
   setSysvar('CECOLOR', 'RED'); assert.equal(ed.currentColor, 1); assert.throws(() => setSysvar('CECOLOR', '999'));
   ed.run('-LWEIGHT'); type('abc'); assert.match(msgs.at(-1), /Geçersiz kalınlık/); type('0,5');
   const p = ed.newEntityProps(); assert.equal(p.colorIndex, 1); assert.equal(p.lineweight, 11);
@@ -470,4 +470,139 @@ test('yazılan katman adı desenden önce gelir: KAT.1 yalnız kendisini, E#1 ke
   assert.deepEqual(LS.namesMatching(n, 'KABLO_İ'), ['KABLO_İ']);
   assert.deepEqual(LS.namesMatching(n, 'KAT*'), ['KAT.1', 'KAT-1']);
   assert.deepEqual(LS.namesMatching(n, 'E.1'), []);
+});
+
+test('nesne seçim istemi: CHPROP / SETBYLAYER / LAYMCH ALL, Last, Previous, pencere; LAYISO ALL ve kilitli katman', () => {
+  const { ed, doc, type, E, L, ids } = mk();
+  ed.run('CHPROP'); type('ALL', 'R', '0,0', '', '_C', '1', ''); // R: seçimden çıkar
+  assert.deepEqual([0, 1, 2, 3].map((i) => E(i).colorIndex), [256, 1, 1, 1]);
+  ed.sel.clear(); ed.run('CHPROP'); type('W', '-5,15', '105,45', '', '_LW', '0.50', '');
+  assert.deepEqual([0, 1, 2, 3].map((i) => E(i).lineweight), [undefined, 11, 11, undefined]);
+  ed.sel.clear(); ed.run('CHPROP'); type('P', '', '_S', '3', '');
+  assert.deepEqual([0, 1, 2, 3].map((i) => E(i).lineTypeScale || 1), [1, 3, 3, 1]);
+  ed.sel.clear(); L('B').locked = true;
+  ed.run('SETBYLAYER'); type('all', '', '', '');
+  assert.deepEqual([1, 2, 3].map((i) => E(i).colorIndex), [1, 256, 256]); assert.equal(E(2).lineweight, 29); // kilitli katman atlanır
+  ed.sel.clear(); ed.run('LAYMCH'); type('L', '', 'N', 'a'); assert.equal(E(3).layer, 'A');
+  ed.sel.clear(); L('C').frozen = true;
+  ed.run('LAYISO'); type('ALL', ''); // kilitli katmandaki seçilir, donuk olan seçilmez
+  assert.deepEqual(['0', 'A', 'B', 'C'].map((n) => L(n).locked), [true, false, true, true]);
+  assert.equal(doc.items.size, ids.length);
+});
+
+test('CLAYER harf duyarsız eşleşir ve donuk katmanı reddeder; CECOLOR BYLAYER / BYBLOCK döndürür', () => {
+  const { ed, L } = mk();
+  setSysvar('CLAYER', 'b'); assert.equal(ed.currentLayer, 'B');
+  L('A').frozen = true;
+  assert.throws(() => setSysvar('CLAYER', 'A'), /Donmuş/); assert.throws(() => setSysvar('CLAYER', 'yok'), /yok/);
+  assert.equal(ed.currentLayer, 'B');
+  ed.currentColor = 256; assert.equal(getSysvar('CECOLOR'), 'BYLAYER');
+  setSysvar('CECOLOR', 'byblock'); assert.equal(getSysvar('CECOLOR'), 'BYBLOCK'); assert.equal(ed.currentColor, 0);
+});
+
+test('betik: COLOR ve LWEIGHT pencere açmadan değeri okur', async () => {
+  const { ed, doc, app } = mk();
+  const eng = new CommandEngine({ doc, editor: ed, app, print() {}, evalLisp() {}, getSelection: async () => null });
+  await eng.run(parseScript('_.COLOR 3\n')); assert.equal(ed.currentColor, 3);
+  await eng.run(parseScript('-COLOR T 1,2,3\n')); assert.equal(ed.currentColor, '#010203'); assert.equal(getSysvar('CECOLOR'), 'RGB:1,2,3');
+  await eng.run(parseScript('COLOR _BYLAYER\n')); assert.equal(ed.currentColor, 256);
+  await eng.run(parseScript('LWEIGHT 0.5\n')); assert.equal(getSysvar('CELWEIGHT'), 50);
+  await assert.rejects(eng.run(parseScript('COLOR 999\n')), /eçersiz renk/);
+});
+
+test('palet: aynı değeri yazmak geri alma adımı oluşturmaz', () => {
+  const { doc, ids } = mk(), n = doc.undoStack.length, c = ctxOf({ doc });
+  for (const d of defsFor('LINE', doc.items.get(ids[0]).e, c)) if (d.set) assert.equal(applyField(doc, [ids[0]], d, d.get(doc.items.get(ids[0]).e, c), { doc }).n, 0, d.key);
+  assert.equal(doc.undoStack.length, n);
+});
+
+test('yükselme (thickness) ve nesnenin ByBlock / Continuous çizgi tipi açılışta okunur; nesne değişince dosyadan düşmez', async () => {
+  const env = await createEnv(), { SAVERS } = await import('./roundtrip/harness.js');
+  const doc = new CadDocument(), P = (x, y) => ({ x, y, z: 0 }), o = { layer: 'H', colorIndex: 256, thickness: 5 };
+  doc.addLayer('H'); doc.layers.get('H').lt = 'HIDDEN';
+  doc.addEntities('x', [line(0, 'H', { thickness: 5 }), { type: 'CIRCLE', ...o, center: P(0, 0), radius: 4 }, { type: 'ARC', ...o, center: P(0, 0), radius: 4, startAngle: 0, endAngle: 1 }, { type: 'POINT', ...o, position: P(1, 1) },
+    line(1, 'H', { lineType: 'CONTINUOUS' }), line(2, 'H', { lineType: 'BYBLOCK' }), line(3, 'H')]);
+  for (const id of ['dxf2004', 'dwg2000-js', 'dwg2000-wasm']) {
+    const s = SAVERS.find((x) => x.id === id);
+    if (s.available && !s.available(env)) continue;
+    const r = openDocument(env, 't.' + s.ext, await s.save({ env, doc })).doc, es = r.order.map((i) => r.items.get(i).e);
+    assert.deepEqual(es.map((e) => e.thickness || 0), [5, 5, 5, 5, 0, 0, 0], id);
+    assert.deepEqual(es.map((e) => String(e.lineType || '').toUpperCase()), ['', '', '', '', 'CONTINUOUS', 'BYBLOCK', ''], id);
+    r.modifyIds('renk', [...r.order], (e) => { e.colorIndex = 3; }); // kayıt yeniden yazılır
+    const b = openDocument(env, 'u.dxf', new TextEncoder().encode(writeDxf2004(r))).doc;
+    assert.deepEqual(b.order.map((i) => b.items.get(i).e.thickness || 0), [5, 5, 5, 5, 0, 0, 0], id);
+  }
+});
+
+test('DWG: katman saydamlığı ve açıklaması okunur', async () => {
+  const env = await createEnv(), { SAVERS } = await import('./roundtrip/harness.js');
+  // AutoCAD'in yazdığı örnek dosya
+  const f = openDocument(env, 'a.dwg', new Uint8Array(fs.readFileSync(new URL('../samples/example_2000.dwg', import.meta.url)))).doc;
+  assert.equal(f.layers.get('ADSK_SYSTEM_LIGHTS').desc, 'Special layer for Autodesk lights, do not use');
+  const doc = new CadDocument();
+  doc.addLayer('ŞEFFAF'); Object.assign(doc.layers.get('ŞEFFAF'), { transparency: 50, desc: 'açıklama ğ' }); doc.addLayer('YARI'); doc.layers.get('YARI').transparency = 20;
+  doc.addEntities('x', [line(0, 'ŞEFFAF'), line(1, 'YARI')]);
+  for (const s of SAVERS.filter((x) => /^dwg2000/.test(x.id) && (!x.available || x.available(env)))) {
+    const r = openDocument(env, 't.dwg', await s.save({ env, doc })).doc, L = r.layers.get('ŞEFFAF');
+    assert.deepEqual([L.transparency, L.desc, r.layers.get('YARI').transparency, r.layers.get('YARI').desc], [50, 'açıklama ğ', 20, undefined], s.id);
+  }
+});
+
+test('DWG (çatal yazıcı): birden çok uygulamanın XDATA\'sı kendi uygulamasında kalır; katman açıklaması saydamlığa karışmaz', async (tc) => {
+  const env = await createEnv();
+  if (!env.hasFork) { tc.skip('çatal WASM yok'); return; }
+  const { writeDwgFromDxf } = await import('../src/dwg/pipeline.js'), { InplaceR2000 } = await import('../src/dwg/inplace/edit.js'), { splitEed } = await import('../src/dwg/forkxdata.js');
+  const doc = new CadDocument();
+  doc.addLayer('A'); Object.assign(doc.layers.get('A'), { transparency: 50, desc: 'x' });
+  doc.addEntities('x', [{ type: 'CIRCLE', layer: 'A', colorIndex: 256, center: { x: 0, y: 0, z: 0 }, radius: 1 }]);
+  const app = (n, h) => `  0\nAPPID\n  5\n${h}\n330\n9\n100\nAcDbSymbolTableRecord\n100\nAcDbRegAppTableRecord\n  2\n${n}\n 70\n0\n`;
+  let txt = writeDxf2004(doc).replace(/\r\n/g, '\n');
+  const at = txt.search(/ *0\nENDTAB\n/g) < 0 ? -1 : txt.indexOf('ENDTAB', txt.search(/TABLE\n\s*2\nAPPID\n/)), cut = txt.lastIndexOf('\n', txt.lastIndexOf('\n', at) - 1) + 1;
+  txt = txt.slice(0, cut) + app('ZED1', 'FA1') + app('ZED2', 'FA2') + txt.slice(cut);
+  const had = txt;
+  txt = txt.replace(/(AcDbCircle\n(?:\s*\d+\n[^\n]*\n)*?)(\s*0\n)/, '$11001\nZED1\n1000\nbir\n1010\n1.0\n1020\n2.0\n1030\n3.0\n1070\n5\n1001\nZED2\n1002\n{\n1040\n2.5\n1002\n}\n$2');
+  assert.notEqual(txt, had);
+  const r = writeDwgFromDxf(txt, { lib: env.lib, fork: await env.newFork(), backend: 'wasm' });
+  assert.ok(r.check.ok); assert.ok(!r.notes.some((n) => /XDATA/.test(n)), String(r.notes));
+  const S = new InplaceR2000(r.bytes), eed = [...S.doc.objects.keys()].map((h) => { try { return S.open(h).o; } catch { return null; } }).filter((o) => o?.eed?.length > 1);
+  assert.deepEqual(eed.find((o) => o.name === 'A').eed.map((x) => x.data[0]), [71, 0]); // AcCmTransparency 1071 · AcAecLayerStandard 1000
+  const c = openDocument(env, 't.dwg', r.bytes).doc, back = writeDxf2004(c).replace(/\r\n/g, '\n');
+  assert.match(back, /1001\nZED1\n\s*1000\nbir\n/); assert.match(back, /1001\nZED2\n\s*1002\n\{\n\s*1040\n2\.5\n/);
+  assert.deepEqual([c.layers.get('A').transparency, c.layers.get('A').desc], [50, 'x']);
+  assert.equal(splitEed([70, 1, 0, 99], [{ app: 1, codes: [70] }, { app: 2, codes: [70] }]), null); // örtüşmeyen veri ayrılmaz
+});
+
+test('nesneler dış referans katmanına konamaz (LAYMCH, LAYMRG, COPYTOLAYER, CHPROP, betik); kilitli katmandaki atlanan nesne bildirilir', async () => {
+  const { ed, doc, type, E, L, app, msgs, sel } = mk();
+  doc.addLayer('REF|K');
+  const none = () => assert.ok([...doc.items.values()].every((i) => !i.e.layer.includes('|')));
+  sel(0); ed.run('-LAYMCH'); type('N', 'REF|K'); assert.match(msgs.at(-1), /REF\|K/); ed.finishTool(); none();
+  ed.sel.clear(); ed.run('-LAYMRG'); type('N', 'A', '', 'N', 'REF|K'); ed.finishTool(); assert.ok(L('A')); none();
+  sel(0); ed.run('COPYTOLAYER'); type('N', 'REF|K'); assert.match(msgs.at(-1), /REF\|K/); ed.finishTool(); assert.equal(doc.items.size, 4);
+  sel(0); ed.run('CHPROP'); type('LA', 'REF|K'); assert.match(msgs.at(-1), /REF\|K/); ed.finishTool(); none();
+  const eng = new CommandEngine({ doc, editor: ed, app, print() {}, evalLisp() {}, getSelection: async () => null });
+  await assert.rejects(eng.run(parseScript('CHPROP ALL  LA REF|K \n')), /REF\|K/); none();
+  L('B').locked = true;
+  sel(0, 1); ed.run('LAYCUR'); assert.equal(E(0).layer, '0'); assert.equal(E(1).layer, 'B'); assert.match(msgs.at(-1), /1 nesne kilitli katmanda/);
+});
+
+test('betik ve komut satırı aynı renk ve kalınlık yazımlarını kabul eder', async () => {
+  const { ed, doc, app, E } = mk();
+  const eng = new CommandEngine({ doc, editor: ed, app, print() {}, evalLisp() {}, getSelection: async () => null });
+  await eng.run(parseScript('COL eflatun\n')); assert.equal(ed.currentColor, 6);
+  await eng.run(parseScript('COLOR #0A0b0C\n')); assert.equal(ed.currentColor, '#0a0b0c');
+  await eng.run(parseScript('LW 0.22\nCHPROP ALL  LW 0.22 \n')); assert.equal(getSysvar('CELWEIGHT'), 20);
+  assert.equal(E(0).lineweight, parseEntityLw('0.22', true));
+  await assert.rejects(eng.run(parseScript('LWEIGHT kalin\n')), /kalınlığı: kalin/); assert.equal(getSysvar('CELWEIGHT'), 20);
+});
+
+test('DXF: kalınlığı yazılmamış katman (370 yok, R12) Varsayılan kalınlıkta açılır, 0,00 mm sayılmaz', async () => {
+  const env = await createEnv(), { writeDxf } = await import('../src/dxfwriter.js'), open = (s) => openDocument(env, 'k.dxf', new TextEncoder().encode(s)).doc;
+  const doc = new CadDocument(); doc.addLayer('A'); doc.addLayer('İNCE').lw = 0; doc.addLayer('K').lw = 35; doc.addEntities('x', [line(0, 'A')]);
+  const full = writeDxf2004(doc), lw = (d) => ['0', 'A', 'İNCE', 'K'].map((n) => d.layers.get(n).lw);
+  assert.deepEqual(lw(open(full)), [null, null, 0, 35]); // yazılmış 0 mm aynen kalır
+  assert.deepEqual(lw(open(full.replace(/^ *370\r?\n[^\n]*\n/gm, ''))), [null, null, null, null]);
+  const r12 = open(writeDxf(doc)); assert.deepEqual([...r12.layers.values()].map((L) => L.lw), [null, null, null, null]);
+  const out = [...writeDxf2004(r12).matchAll(/AcDbLayerTableRecord[\s\S]*?\n *370\r?\n([^\r\n]*)/g)].map((m) => m[1].trim());
+  assert.ok(out.length > 3 && out.every((v) => v === '-3'), String(out)); // yeniden kayıtta 0 mm'ye dönüşmez
 });

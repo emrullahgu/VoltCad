@@ -78,6 +78,9 @@ export function moveToLayer(doc, ids, layer) {
   return out;
 }
 
+/** Nesne bu katmana konabilir mi → hata metni | null: dış referansa bağlı katman (ad|katman) çizimin kendi nesnesini taşımaz (AutoCAD) */
+export const layerTargetError = (name) => (String(name).includes('|') ? t('Nesneler dış referansa bağlı katmana konamaz: {name}', { name }) : null);
+
 /** Katman silinebilir / birleştirilebilir mi → hata metni | null. AutoCAD: 0, Defpoints, geçerli ve dış referans katmanları olmaz */
 export function layerRemovable(doc, name, current) {
   if (!doc.layers.has(name)) return t('"{name}" katmanı bulunamadı.', { name });

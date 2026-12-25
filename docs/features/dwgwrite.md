@@ -176,6 +176,8 @@ Ayrıca aynı DXF'in LibreDWG DXF okuması ile DWG okuması varlık varlık (geo
   okunmaz kılıyordu.
 - JS yazıcıda ölçüler düzenlenebilir DIMENSION olarak değil, `*D` blok eklemesi olarak yazılır (çatal LibreDWG yolunda
   DIMENSION olarak kalır; yay uzunluğu ölçüsü blok eklemesi olur).
+- Çatal yazıcı birden çok uygulamanın XDATA'sını ilk uygulamanın altında birleştirir; `src/dwg/forkxdata.js` sınırları kaynak DXF'e göre
+  yeniden koyar. Yeniden kodlanamayan nesnede (ör. 3DSOLID, REGION) birleşik kalır ve kayıt notunda bildirilir.
 - Çatal yolda öz denetim aynı okuyucuya (libredwg-web) dayanır; okuyucunun göremediği kayıplar bu denetimde görünmez.
   AutoCAD / ODA ile açılabilirlik bu ortamda doğrulanmamıştır (bkz. aşağıdaki el ile denetim).
 - Çizgi tipi gömülü metinleri 256 baytlık metin alanıyla sınırlıdır; XDATA 1003 kodları yazılmaz.

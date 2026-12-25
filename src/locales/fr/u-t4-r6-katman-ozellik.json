@@ -1,0 +1,4 @@
+{
+  "Bazı nesnelerin ek verisi (XDATA) DWG'ye tam yazılamadı": "Les données étendues (XDATA) de certains objets n'ont pas pu être entièrement écrites dans le DWG",
+  "Nesneler dış referansa bağlı katmana konamaz: {name}": "Impossible de placer des objets sur un calque dépendant d'une xréf : {name}"
+}
