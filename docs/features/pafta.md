@@ -38,7 +38,7 @@ Pafta (layout) kâğıttır; görünüm penceresi modelin bir bölümünü ölç
 - Yeni pencere modeli çizimin ölçek listesindeki ilk yeterli ölçekle gösterir ve çizdirilmeyen `PENCERE` katmanına konur. VoltCAD pencere çerçevesini hiçbir katmanda çizdirmez; kırpma sınırı olarak seçilen nesne ise sıradan nesnedir ve kendi katmanına göre çizdirilir.
 - `VPCLIP Delete` ile kırpma kaldırıldığında seçilmiş sınır nesnesi korunur. Komutun oluşturduğu çokgen sınır silinir. DXF/DWG'den açılan sınırlar mevcut nesne sayılır.
 - Durum çubuğunda **KÂĞIT / MODEL**, seçili ya da etkin pencerenin ölçeği ve kilidi bulunur. Ölçek listesi `SCALELISTEDIT` ile düzenlenir. Kilitli pencerede ölçeği, merkezi veya dönüşü değiştirmek için kilidi açın.
-- Kilitli pencerede MSPACE içindeki yakınlaştırma pencereyi değil kâğıdı büyütür. MSPACE'te `ZOOM 1/50` yerine `0.02XP` yazılır.
+- Kilitli pencerede MSPACE içindeki yakınlaştırma pencereyi değil kâğıdı büyütür. MSPACE'te `ZOOM 1/50XP` (ya da `0.02XP`) etkin pencereye ölçek verir: 1 kâğıt birimi (mm) = 50 model birimi.
 - Köşe tutamacı, `STRETCH` ve boyut özellikleri ölçeği ve modelin kâğıttaki yerini korur.
 - Dönük pencere MSPACE'te dönük görünür: çizim, yakalama, pencere seçimi ve kaydırma dönüşe göre çalışır.
 - Model ve her pafta kendi görünümünü hatırlar; sekme değiştirmek yakınlaştırmayı sıfırlamaz. `.vcad` model görünümünü saklar.

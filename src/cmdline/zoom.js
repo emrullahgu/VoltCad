@@ -28,10 +28,11 @@ export function parseZoomInput(s) {
   if (!v) return null;
   if (ZOOM_KEYWORDS[v]) return { opt: ZOOM_KEYWORDS[v] };
   // "1,5" tek başına nokta sözdizimiyle (x,y) karışır: virgüllü ondalık yalnız X sonekiyle ("0,5X") kabul edilir
-  const m = v.match(/^(\d+(?:[.,]\d*)?|[.,]\d+)(XP|X)?$/);
-  if (!m || (!m[2] && m[1].includes(','))) return null;
-  const f = parseFloat(m[1].replace(',', '.'));
-  return f > 0 ? { scale: f, rel: !!m[2] } : null;
+  // kesir: "1/50XP" pafta penceresine 1:50 ölçek vermenin AutoCAD'deki alışılmış yolu
+  const m = v.match(/^(\d+(?:[.,]\d*)?|[.,]\d+)(?:\/(\d+(?:[.,]\d*)?|[.,]\d+))?(XP|X)?$/);
+  if (!m || (!m[3] && (m[1] + (m[2] || '')).includes(','))) return null;
+  const f = parseFloat(m[1].replace(',', '.')) / (m[2] ? parseFloat(m[2].replace(',', '.')) : 1);
+  return f > 0 && Number.isFinite(f) ? { scale: f, rel: !!m[3] } : null;
 }
 
 /** ZOOM seçenekleri (AutoCAD anahtar sözcüğü + Türkçe karşılık) */
@@ -58,13 +59,15 @@ export function zoomTool(ed, { linePath = () => {} } = {}) {
   let z;
   const done = (fn) => { ed.pushView(); fn(); r.request?.(); ed.finishTool(); };
   const about = (s) => { r.view = centerView(r, regionCenter(r), s); }; // bölgenin ortası sabit: tuval, etkin bölme (VPORTS) ya da pencere (MSPACE)
+  /** nXP pencere içinde (MSPACE) kâğıt birimine göredir; başka yerde nX gibi */
+  const relScale = (o) => (o.xp && r.layout?.active ? r.paperView() : r.view).s * o.scale;
+  const isXp = (s) => /xp\s*$/i.test(s);
   const scaleBy = (o) => done(() => {
-    if (o.xp && r.layout?.active) about(r.paperView().s * o.scale); // nXP: kâğıt birimine göre (MSPACE)
-    else if (o.rel) about(r.view.s * o.scale); // nX: geçerli görünüme göre
+    if (o.rel) about(relScale(o)); // nX: geçerli görünüme, nXP: kâğıt birimine göre
     else { r.zoomExtents(); about(r.view.s * o.scale); } // n: tam görünüme göre
   });
   /** sayı ya da nX/nXP metni; değilse false (nokta olabilir) */
-  const scaleText = (s) => { const o = parseZoomInput(s); if (o?.scale) { scaleBy({ ...o, xp: /xp\s*$/i.test(s) }); return true; } return false; };
+  const scaleText = (s) => { const o = parseZoomInput(s); if (o?.scale) { scaleBy({ ...o, xp: isXp(s) }); return true; } return false; };
 
   const main = () => {
     z.pts = []; z.mode = null; z.realtime = null; delete z.realtimeTool;
@@ -126,7 +129,7 @@ export function zoomTool(ed, { linePath = () => {} } = {}) {
         // yükseklik isteminde nokta beklenmez: "2,5" virgüllü ondalıktır (x,y değil)
         const o = parseZoomInput(s) || parseZoomInput(String(s).trim().replace(',', '.'));
         if (!o?.scale) { ed.app.message?.(t('Geçersiz giriş'), true); return true; }
-        done(() => { r.view = centerView(r, c, o.rel ? r.view.s * o.scale : regionOf(r)[3] / o.scale); });
+        done(() => { r.view = centerView(r, c, o.rel ? relScale({ ...o, xp: isXp(s) }) : regionOf(r)[3] / o.scale); });
         return true;
       },
       onEnter: () => { done(() => { r.view = centerView(r, c, r.view.s); }); },

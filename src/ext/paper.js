@@ -143,9 +143,9 @@ paperTool('mview', (ed, z) => {
     onPoint: (a) => { z.base = () => a; z.preview = (ctx, r, c) => rect(ctx, r, a, c); prompt(ed, z, t('Karşı köşeyi belirtin'), { title, onPoint: (b) => { if (addVps(pd, [box2(a, b)]).length) ed.finishTool(); } }); },
     onKeyword: (id) => {
       if (id === 'fit') { addVps(pd, [fitBox()]); ed.finishTool(); }
-      else if (id === 'on') state(t('Pencereyi aç'), (v) => { v.off = false; });
-      else if (id === 'off') state(t('Pencereyi kapat'), (v) => { v.off = true; });
-      else if (id === 'lock') prompt(ed, z, t('Pencere görünümü kilitlensin mi?'), { title, or: false, inputKind: 'keyword', keywords: ONOFF, default: 'on', onKeyword: (k) => { state(k === 'on' ? t('Pencereyi kilitle') : t('Pencere kilidini aç'), (v) => { v.locked = k === 'on'; }); return true; } });
+      else if (id === 'on') state(t('Pencereyi aç'), (v) => { if (!vpOff(v)) return false; v.off = false; });
+      else if (id === 'off') state(t('Pencereyi kapat'), (v) => { if (vpOff(v)) return false; v.off = true; });
+      else if (id === 'lock') prompt(ed, z, t('Pencere görünümü kilitlensin mi?'), { title, or: false, inputKind: 'keyword', keywords: ONOFF, default: 'on', onKeyword: (k) => { state(k === 'on' ? t('Pencereyi kilitle') : t('Pencere kilidini aç'), (v) => { if (vpLocked(v) === (k === 'on')) return false; v.locked = k === 'on'; }); return true; } });
       else if (id === 'object') askObjects(ed, z, { title, text: t('Pencereye dönüşecek kapalı nesneyi seçin'), filter: (it) => clipCandidate(it?.e), onDone: (ids) => {
         const e = pd.items.get(ids[0])?.e;
         if (!e) { say(t('Kapalı çoklu çizgi, daire, elips, spline ya da bölge seçin'), true); ed.finishTool(); return; }
