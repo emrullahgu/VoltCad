@@ -70,6 +70,7 @@ import { createDialogs } from './ui/dialogs.js';
 import { ownsActivation } from './ui/focus.js';
 import { adoptCurrent, vcadCurrent } from './props/current.js';
 import * as i18n from './i18n.js';
+import { shownCommand } from './cmdnames.js';
 import { symText, blockText, stateText } from './symtext.js';
 import { applyDom, t, tn, tc, tOut, N_, numLocale, getOutLang, parseNum, fmtNumOut, unpackMessage } from './i18n.js'; // i18n/core: katalog boot.js'te yüklenir; statik HTML data-i18n öznitelikleri
 import { csvRow, csvCellQ } from './csvout.js';
@@ -300,7 +301,7 @@ $('#fileGroup').append(menu(btnParam, [
 if (EXT.menu.length) {
   const btnExt = setLbl(tbtn('matchprop', t('Araçlar'), t('Ek araçlar')), t('Araçlar ▾'));
   btnExt.classList.add('tb-tools');
-  $('#fileGroup').append(menu(btnExt, EXT.menu.map((it) => ({ label: it.label, kbd: it.kbd, run: () => { it.run(); canvas.focus(); } }))));
+  $('#fileGroup').append(menu(btnExt, EXT.menu.map((it) => ({ label: it.label, kbd: shownCommand(it.kbd), run: () => { it.run(); canvas.focus(); } }))));
 }
 const btnUndo = tbtn('undo', '', t('Geri al (Ctrl+Z)'), () => editor.run('U'));
 const btnRedo = tbtn('redo', '', t('Yinele (Ctrl+Y)'), () => editor.run('redo'));

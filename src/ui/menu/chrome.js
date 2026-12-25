@@ -2,6 +2,7 @@
 // Erişilebilirlik: menü çubuğu WAI-ARIA APG "menubar" (ok tuşları, Home/End, Aşağı ok açar), şerit sekmeleri "tablist".
 import { t } from '../../i18n.js';
 import { cmdIcon } from './icons.js';
+import { shownCommand } from '../../cmdnames.js';
 import { nextState, ribbonPrefs } from './model.js';
 import { arrowGroup } from '../focus.js';
 
@@ -106,7 +107,7 @@ export function createRibbon(o) {
   const cmdButton = (it, big) => el('button', { type: 'button', class: big ? 'vc-rb big' : 'vc-rb', 'data-tip-cmd': it.cmd, 'aria-label': it.label, svg: cmdIcon(it.cmd, it.label), onclick: () => { closePeek(); o.run(it.cmd); } }, el('span', { class: 'l' }, it.label));
   const flyout = (tab, p, anchor, focus) => {
     const r = anchor.getBoundingClientRect();
-    o.showMenu(r.left, r.bottom + 1, p.items.map((it) => ({ id: 'm:' + it.cmd, label: o.model.label(it.cmd), kbd: it.cmd, run: () => { closePeek(); o.run(it.cmd); } })), { title: p.label, focus });
+    o.showMenu(r.left, r.bottom + 1, p.items.map((it) => ({ id: 'm:' + it.cmd, label: o.model.label(it.cmd), kbd: shownCommand(it.cmd), run: () => { closePeek(); o.run(it.cmd); } })), { title: p.label, focus });
   };
   const MAX_SMALL = 9; // üç sütun; kalanı panel başlığındaki ▾ açılır listesinde
   function panel(tab, p) {

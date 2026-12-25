@@ -252,7 +252,7 @@ export async function buildTrReport(design = currentPvDesign(), meta = elecStore
   const model = trReportModel({ res: r, meta, checklist });
   return { model, bytes: await trReportPdf(model, { author: meta?.muellif || '', date: meta?.tarih || '' }) };
 }
-registerCommand(['GESRAPOR', 'FVRAPOR', 'LISANSSIZRAPOR'], 'pvtrreport');
+registerCommand(['GESRAPOR', 'FVRAPOR', 'LISANSSIZRAPOR', 'PVREPORT'], 'pvtrreport');
 registerAction('pvtrreport', () => {
   const H = getHost(), { h } = H;
   const st = elecStore();

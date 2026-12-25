@@ -819,7 +819,7 @@
   "Eşlenmemiş kalemler için poz önerisi (elle yapılan eşlemeler korunur)": "Price item suggestion for unmapped items (manual mappings are kept)",
   "{n} kalem eşlendi": "{n} items mapped",
   "Maliyet tablosu → CSV (Excel) — MALIYETCSV": "Cost table → CSV (Excel) — MALIYETCSV",
-  "Elektrik hesap raporuna (RAPOR) \"Keşif ve maliyet özeti\" bölümü ekler": "Adds a \"Bill of quantities and cost summary\" section to the electrical calculation report (RAPOR)",
+  "Elektrik hesap raporuna (RAPOR) \"Keşif ve maliyet özeti\" bölümü ekler": "Adds a \"Bill of quantities and cost summary\" section to the electrical calculation report (REPORT)",
   "Rapora ekle": "Add to report",
   "Eşlenmeyen / sorunlu": "Unmapped / problematic",
   "Süz…": "Filter…",

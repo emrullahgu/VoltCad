@@ -908,7 +908,7 @@
   "Eksik bileşen tamamlandı (Erbs / kapanış): DNI {dni}, DHI {dhi}, GHI {ghi} adım": "Missing component completed (Erbs / closure): DNI {dni}, DHI {dhi}, GHI {ghi} steps",
   "Eksik masada en az sütun": "Minimum columns in a partial table",
   "Eksik sembolleri üret": "Generate missing symbols",
-  "Elektrik hesap raporuna (RAPOR) hak ediş icmali bölümü ekler": "Adds a progress payment summary section to the electrical calculation report (RAPOR)",
+  "Elektrik hesap raporuna (RAPOR) hak ediş icmali bölümü ekler": "Adds a progress payment summary section to the electrical calculation report (REPORT)",
   "Elektrik hesap raporuna ekle": "Add to electrical calculation report",
   "Elektrik hesap raporuna ekle (3A. Ek hesaplar)": "Add to electrical calculation report (3A. Additional calculations)",
   "Elektriksel etki": "Electrical effect",

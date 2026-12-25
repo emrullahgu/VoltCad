@@ -18,6 +18,7 @@ import { showMenu } from './ctxmenu.js';
 import { isReviewActive } from './review.js';
 import { t, tn, N_ } from '../i18n.js';
 import { tName } from '../i18n-data.js';
+import { shownCommand } from '../cmdnames.js';
 import { symText } from '../symtext.js';
 import { uAngleIn } from '../units.js';
 
@@ -183,7 +184,7 @@ const readOnly = () => { if (!isReviewActive()) return false; H().toast(t('İnce
 /** Öğenin gösterilen adı: adı değiştirilmemiş sembol öğesi arayüz dilinde; kullanıcının verdiği ad aynen */
 export const itemLabel = (it) => (it.kind === 'symbol' && it.label === P.symbolLabel(it.symbol) ? symText(it.symbol) : it.label);
 /** Makro ipucu: açıklama satırları ("; …") VoltCAD'in kendi metniyse arayüz dilinde (saklanan makro değişmez) */
-const macroTip = (macro) => macro.split('\n').slice(0, 6).map((l) => (l.startsWith('; ') ? '; ' + tName(l.slice(2)) : l)).join('\n');
+const macroTip = (macro) => macro.split('\n').slice(0, 6).map((l) => (l.startsWith('; ') ? '; ' + tName(l.slice(2)) : shownCommand(l))).join('\n');
 function runItem(it) {
   const host = H(), ed = host.editor;
   toolProps?.end(); // önceki aracın katmanı / rengi yeni aracın "eski" değeri sayılmasın
@@ -402,10 +403,10 @@ function itemIcon(it) {
   }
   const { steps } = P.parseMacro(it.macro);
   const s0 = steps.find((s) => s.t !== 'cancel');
-  const badge = !s0 ? '…' : s0.t === 'lisp' ? 'λ' : (s0.t === 'word' ? s0.text : String(s0.tokens[0] ?? '')).replace(/^[-_.']+/, '').toUpperCase().slice(0, 7);
+  const badge = !s0 ? '…' : s0.t === 'lisp' ? 'λ' : shownCommand((s0.t === 'word' ? s0.text : String(s0.tokens[0] ?? '')).replace(/^[-_.']+/, '').toUpperCase()).slice(0, 7);
   return h('span', { class: 'pal-badge' }, badge + (steps.length > 1 ? '…' : ''));
 }
-function itemTitle(it) {
+export function itemTitle(it) {
   const b = bindingOf(it.id);
   const kind = P.ITEM_KINDS[it.kind];
   let extra = '';
