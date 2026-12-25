@@ -1483,6 +1483,19 @@ app.circuitAssign = async () => {
   if (!res) return;
   for (const [k, v] of res.power) symPower[k] = v;
   saveSymPower();
+  // pano yeri önce sorulur: Esc'te ne semboller ne blok tanımları (ensureAttdefs) değişmiş olur
+  let start = null, pid = null;
+  if (res.route) {
+    start = panelLocation(doc, res.pano);
+    if (!start) {
+      try {
+        const p = await editor.ask('point', t('DEVRE — {pano} panosunun yerini gösterin (pano sembolüne tıklarsanız sembol {pano} olarak etiketlenir)', { pano: res.pano }));
+        if (!p) return;
+        start = [p[0], p[1]];
+        pid = editor.hitTest(p[0], p[1], editor.tol(10), (it) => it.e.type === 'INSERT' && symbolInfo(it.e.name)?.cat === 'pano');
+      } catch { return; }
+    }
+  }
   // sembollere öznitelik
   const ch = [];
   for (const id of ids) {
@@ -1493,21 +1506,12 @@ app.circuitAssign = async () => {
   }
   const key = circuitKey(res.pano, res.devre);
   if (res.route) {
-    let start = panelLocation(doc, res.pano);
-    if (!start) {
-      try {
-        const p = await editor.ask('point', t('DEVRE — {pano} panosunun yerini gösterin (pano sembolüne tıklarsanız sembol {pano} olarak etiketlenir)', { pano: res.pano }));
-        if (!p) return;
-        start = [p[0], p[1]];
-        const pid = editor.hitTest(p[0], p[1], editor.tol(10), (it) => it.e.type === 'INSERT' && symbolInfo(it.e.name)?.cat === 'pano');
-        if (pid != null) {
-          const pb = doc.items.get(pid).e, pe = structuredClone(pb);
-          tagPanel(doc, pe, res.pano);
-          // pano sembolünde devre numarası gösterilmez
-          ch.push({ id: pid, before: structuredClone(pb), after: pe });
-          start = insXY(pe);
-        }
-      } catch { return; }
+    if (pid != null) {
+      const pb = doc.items.get(pid).e, pe = structuredClone(pb);
+      tagPanel(doc, pe, res.pano);
+      // pano sembolünde devre numarası gösterilmez
+      ch.push({ id: pid, before: structuredClone(pb), after: pe });
+      start = insXY(pe);
     }
     // aynı devrenin eski güzergâhı ve etiketi silinir
     const pnames = panelNames(doc, [res.pano, ...panelProject.list.map((p) => p.name)]), labels = routeLabels(doc, pnames);
