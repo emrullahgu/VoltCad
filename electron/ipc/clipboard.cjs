@@ -8,8 +8,8 @@
 
 const HEAD_RE = /^VOLTCAD-CLIP\/1 [0-9a-z]{25} \d{1,9}\r?\n/; // src/clipboard/clip.js HEAD_RE ile aynı
 
-function readClip(clipboard) {
-  const s = clipboard.readText();
+async function readClip(clipboard) { // Electron 45: readText Promise döndürür
+  const s = await clipboard.readText();
   return { text: typeof s === 'string' && HEAD_RE.test(s.slice(0, 80)) ? s : null };
 }
 
