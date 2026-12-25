@@ -22,10 +22,14 @@ function wrap(run) {
 /** Metin (saf): Arapça/İbranice harf içeriyorsa soldan sağa parçalar yalıtılır */
 export const isolateText = (s) => (RTL.test(s) ? s.replace(LTR_RUN, wrap) : s);
 
+/** İpucu (title) metni: yön özniteliği alamaz, her satır kendi yalıtımını taşır */
+export const isolateTitle = (s) => String(s).split('\n').map((l) => (RTL.test(l) ? isolateText(l) : /[\p{L}\p{N}]/u.test(l) ? LRI + l + PDI : l)).join('\n');
+
 /** Öğedeki metin düğümleri (yalnız sayfa sağdan solaysa) */
 export function isolateLtr(root, rtl = typeof document !== 'undefined' && document.documentElement?.dir === 'rtl') {
   if (!rtl || !root) return;
   for (const n of [...root.childNodes]) {
+    if (n.nodeType === 1 && n.getAttribute?.('title')) n.setAttribute('title', isolateTitle(n.getAttribute('title')));
     if (n.nodeType === 3) { const s = isolateText(n.data); if (s !== n.data) n.data = s; } else if (n.nodeType === 1) {
       // yalnız sayı / bağıntı taşıyan öğe kendi yönünü alır
       if (!RTL.test(n.textContent) && /[\p{L}\p{N}]/u.test(n.textContent)) {

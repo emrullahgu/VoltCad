@@ -22,6 +22,7 @@ import * as CAT from './catalog.js';
 import { reportFinding } from '../rules/calcfind.js';
 import { t, tOut, getLang, getOutLang, numLocale, tcOut } from '../i18n.js';
 import { toOut } from '../i18nout.js';
+import { isolateLtr } from '../ui/bidi.js';
 
 const KEY = 'dimension';
 let fallback = null;
@@ -187,6 +188,7 @@ async function dialog() {
       catch (err) { info.textContent = t('Hesaplanamadı: {message}', { message: err.message }); return; }
       info.textContent = t('{v} · Ik kaynağı: {v2}{v3}', { v: summaryText(R), v2: R.sc ? t('kısa devre hesabı (işletme modları)') : t('pano Ze / Ik3'), v3: R.issues.length ? ' · ' + R.issues.map((i) => i.text).join('; ') : '' });
       renderResults();
+      isolateLtr(info); isolateLtr(out);
     };
     const renderResults = () => {
       const rows = R.rows.map((r) => {
@@ -250,6 +252,7 @@ async function dialog() {
           H.toast(done.length ? t('Boyutlandırma uygulandı: {v}{v2}', { v: done.map((d) => `${d.pano}/${d.no} ${cfg(d.from)}→${cfg(d.to)}`).slice(0, 12).join(', '), v2: done.length > 12 ? ` … (+${done.length - 12})` : '' }) : R.counts.bad ? t('Değişiklik yok — yetersiz satırlar var') : R.counts.unchecked ? t('Değişiklik yok — bazı ölçütler denetlenemedi') : t('Değişiklik yok — tüm kesitler uygun'));
           resolve(done); close();
         } }, t('Uygula'))));
+    isolateLtr(f); // sağdan sola arayüzde "2×185" ve bağıntılar soldan sağa kalır
   });
 }
 function targetOf(P, r) {
